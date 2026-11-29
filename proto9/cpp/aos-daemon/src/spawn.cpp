@@ -105,6 +105,14 @@ struct PointRule {
     int rw_root = -1;
 };
 PointRule PR;
+// daemon 替這隻新開的 tmpfs（根、設定的 tmpfs、/dev、start -in 蓋在 parent 那塊上的）的 dev：每次起都是新的、主機與別隻看不到，
+// 不算可寫掛載（README「可寫掛載裡的掛載只能在第一層」；審查 6b0b00618 第 1 條）。ctl mount 時從 Spawned::priv_tmpfs 拿
+std::vector<dev_t> PRIV;
+bool priv_dev(dev_t d) { return std::find(PRIV.begin(), PRIV.end(), d) != PRIV.end(); }
+void note_priv(int fd) {
+    struct stat st;
+    if (fstat(fd, &st) == 0) PRIV.push_back(st.st_dev);
+}
 
 int open_point(int root, const std::string& rel, int flags) {
     if (!PR.in) return openat2_in(root, rel, flags);
@@ -403,6 +411,7 @@ void mount_fs(int root, const std::string& dst, const char* type, uint64_t attrs
     if (move_mount(m, "", t, "", MOVE_MOUNT_F_EMPTY_PATH | MOVE_MOUNT_T_EMPTY_PATH) != 0)
         die(std::string("mount ") + type + " at " + dst, errno);
     PR.fresh.push_back(mnt_id(m));   // daemon 新開的：上面的掛載點用 daemon 的權限建（start -in，N4）
+    if (std::string(type) == "tmpfs") note_priv(m);
     close(m);
     close(t);
 }
@@ -574,7 +583,7 @@ std::vector<MiRow> my_mountinfo() {
 }
 
 // ---- 可寫掛載裡的掛載要在它的第一層（舊的中風險 M-1，使用者 11-29 第 1 題乙【擬】，README「可寫掛載裡的掛載只能在第一層」）
-// 一個掛載要是落在可寫掛載（rw bind、可寫的 tmpfs）裡、離那個掛載的根兩層以上，proc 改中間那層夾的名字就把它整個帶走，原本的路徑
+// 一個掛載要是落在可寫掛載（rw bind，連主機上的 tmpfs 的夾；daemon 自己替這隻開的 tmpfs 不算，見 PRIV）裡、離那個掛載的根兩層以上，proc 改中間那層夾的名字就把它整個帶走，原本的路徑
 // 空出來給 proc 寫（外面的人在那個路徑看到的是 proc 寫的）。起動（照設定掛的每一個、start -in 的 child 自己的）與 ctl mount 時，
 // 掛之前先查、不對就拒（掛載點還沒建）；ctl mount -w 還要查會不會蓋住底下已經有的掛載（蓋住＝那個遮罩沒了）。
 
@@ -617,9 +626,11 @@ std::string layout_problem(int root, const std::string& dst, bool rw_new) {
         if (m.id == id) p = &m;
     if (!p || !st_ok || id < 0 || !under(where, p->point))
         return "mount at " + dst + ": cannot tell which mount it lands on (" + (at.empty() ? std::string("?") : at) + "); refused";
+    // daemon 自己替這隻開的 tmpfs（PRIV）不算：沒有主機那邊的夾，每次起都是新的，在裡面改名誰也看不到（跟根、/dev 那塊一樣）；
+    // 遮罩底下要是有主機的 bind，改名時連那個 bind 一起搬（掛在同一個 dentry 上），露不出來。主機上的 tmpfs 綁進來的照算可寫
     bool writable = !(sv.f_flag & ST_RDONLY) && sf.f_type != PROC_SUPER_MAGIC && sf.f_type != SYSFS_MAGIC &&
                     sf.f_type != CGROUP2_SUPER_MAGIC && sf.f_type != CGROUP_SUPER_MAGIC &&
-                    std::find(NOT_W.begin(), NOT_W.end(), id) == NOT_W.end();
+                    std::find(NOT_W.begin(), NOT_W.end(), id) == NOT_W.end() && !(sf.f_type == TMPFS_MAGIC && priv_dev(p->dev));
     if (writable) {
         std::string inner = where.substr(p->point == "/" ? 1 : std::min(where.size(), p->point.size() + 1));
         std::vector<std::string> folders;   // 從可寫掛載的根往下、到新掛載上一層為止的每個夾
@@ -637,12 +648,14 @@ std::string layout_problem(int root, const std::string& dst, bool rw_new) {
                    p->point + ", the root of the writable mount it is in: the proc could rename " + folders[0] +
                    " and take the mount along (M-1). Put it at the first level of a writable mount: make the writable mount deeper "
                    "(writable mounts at " + list +
-                   (p->fstype == "tmpfs" && p->root == "/" ? std::string()
-                                         : std::string(": bind the folders that are already there onto themselves, rw, each right "
-                                                       "where it shows (writable sources may not be nested otherwise)")) +
-                   ", so each folder on the way is its own mount), or cover the whole first-level folder " + folders[0] + " instead";
+                   ": bind the folders that are already there onto themselves, rw, each right where it shows (writable sources may "
+                   "not be nested otherwise), so each folder on the way is its own mount), or cover the whole first-level folder " + folders[0] + " instead";
         }
     }
+    // 反方向（新的可寫掛載會蓋住底下已經有的掛載）只在 ctl mount -w 查。起動時 attach／mount_fs 都傳 rw_new＝false：設定裡後列的
+    // 可寫 bind（或 tmpfs）疊在先掛的遮罩上面時，那個遮罩就被它蓋住、proc 看不到也碰不到（不是被搬走、空出原路徑），proc 看到的就是
+    // 設定最後寫的那樣——等於設定自己決定不要那個遮罩，proc 沒有多拿到什麼，所以不是能利用的洞（審查 6b0b00618 第 3 條）。
+    // ctl mount 不一樣：起動時立的遮罩是 daemon 答應過的，事後被一個可寫掛載蓋掉就沒了，所以拒
     if (rw_new)
         for (const auto& m : mi)
             if (m.point != where && under(m.point, where))
@@ -708,6 +721,7 @@ std::string nest_problem(int root, const std::string& dst, const SrcId& s, int c
         if (a.id == rid || std::find(sky.begin(), sky.end(), a.id) == sky.end() || a.ro || a.dev != s.dev) continue;
         if (a.fstype == "proc" || a.fstype == "sysfs" || a.fstype == "cgroup" || a.fstype == "cgroup2") continue;
         if (std::find(NOT_W.begin(), NOT_W.end(), a.id) != NOT_W.end()) continue;
+        if (a.fstype == "tmpfs" && priv_dev(a.dev)) continue;   // daemon 自己開的 tmpfs 不算可寫掛載（跟 layout_problem 同一個定義）
         bool stacked = false;   // 同一個位置上面又疊了一個（start -in 蓋在 parent 的 tmpfs 上的那塊）：底下這個走不到
         for (const auto& o : mi) stacked = stacked || (o.parent == a.id && o.point == a.point && o.id != a.id);
         if (stacked) continue;
@@ -761,6 +775,57 @@ std::string nest_problem(int root, const std::string& dst, const SrcId& s, int c
         }
     }
     return "";
+}
+
+// ---- 可寫 bind 帶進來的子掛載也照第一層規則（審查 6b0b00618 第 2 條；README「可寫掛載裡的掛載只能在第一層」）
+// 來源底下的掛載會被一起帶進天空的兩種：clone_src 不帶底下的複製被拒（EINVAL：底下有鎖住的掛載，例 daemon 跑在別人開的 user
+// namespace 裡）時改連底下的一起複製；start -in 的 PARENT 來源一定連底下的一起複製。layout_problem 只看設定寫的那個 dst，帶進來的
+// 不經過它。top＝剛掛上的可寫 bind 的掛載 id：它與它底下每個可寫的掛載，裡面的掛載都要在第一層，不然 proc 改中間那層的名字就把
+// 那個掛載搬走（在主機上也跟著搬：掛載跟著 dentry 走），原路徑空出來給它寫。被疊住的（start -in 蓋在 parent tmpfs 上的那塊底下）
+// 走不到，不看。回 "" 或拒的原因
+std::string sub_problem(long top, const std::string& dst) {
+    auto mi = my_mountinfo();
+    std::vector<long> todo{top};
+    while (!todo.empty()) {
+        long x = todo.back();
+        todo.pop_back();
+        auto it = std::find_if(mi.begin(), mi.end(), [&](const MiRow& r) { return r.id == x; });
+        if (it == mi.end()) continue;
+        const MiRow X = *it;
+        long over = -1;
+        for (const auto& o : mi)
+            if (o.parent == x && o.id != x && o.point == X.point) over = o.id;
+        if (over >= 0) {   // 上面疊了一個：底下這個與它底下的走不到，看疊上去的那個
+            todo.push_back(over);
+            continue;
+        }
+        bool w = !X.ro && X.fstype != "proc" && X.fstype != "sysfs" && X.fstype != "cgroup" && X.fstype != "cgroup2" &&
+                 std::find(NOT_W.begin(), NOT_W.end(), x) == NOT_W.end() && !(X.fstype == "tmpfs" && priv_dev(X.dev));
+        for (const auto& m : mi) {
+            if (m.parent != x || m.id == x) continue;
+            todo.push_back(m.id);
+            if (!w) continue;
+            size_t cut = X.point == "/" ? 1 : X.point.size() + 1;
+            if (m.point.size() <= cut || (X.point != "/" && m.point.compare(0, X.point.size() + 1, X.point + "/") != 0)) continue;
+            std::string inner = m.point.substr(cut);
+            size_t slash = inner.find('/');
+            if (slash == std::string::npos) continue;   // 第一層：掛載點本身改不了名（EBUSY）
+            size_t n = 1 + static_cast<size_t>(std::count(inner.begin(), inner.end(), '/'));
+            std::string first = (X.point == "/" ? "" : X.point) + "/" + inner.substr(0, slash);
+            return "writable bind at " + dst + " brings along the mount at " + m.point + " from under its source, " + std::to_string(n) +
+                   " levels below " + X.point + ", the root of the writable mount it is in: the proc could rename " + first +
+                   " and take that mount along (M-1; the mount moves on the host too). Bind a source with no mounts below its first "
+                   "level, or bind the folders on the way (" + first + " ...) separately so each is its own mount";
+        }
+    }
+    return "";
+}
+
+// B 行後面帶的 daemon 替它開的 tmpfs 的 dev（" P1,2,3"；ctl mount 時用）
+std::string priv_list() {
+    std::string l;
+    for (dev_t d : PRIV) l += (l.empty() ? " P" : ",") + std::to_string(static_cast<unsigned long long>(d));
+    return l;
 }
 
 // 開 parent 天空裡的路徑時，權限照 parent 算：fsuid／fsgid 換成它的 uid，effective 只留 SYS_ADMIN（複製掛載要）與 SYS_CHROOT
@@ -914,6 +979,7 @@ void scrub_copied(int root, long root_id, const std::vector<long>& tops, dev_t a
         if (move_mount(t, "", fd, "", MOVE_MOUNT_F_EMPTY_PATH | MOVE_MOUNT_T_EMPTY_PATH) != 0)
             die("put a fresh tmpfs over the parent's at " + m.point, errno);
         PR.fresh.push_back(mnt_id(t));
+        note_priv(t);
         close(t);
         close(fd);
         fresh.push_back(m.id);
@@ -1181,6 +1247,7 @@ long attach_tree(int clone, int root, const std::string& dst) {
     long root_id = mnt_id(root);
     PR.fresh.push_back(root_id);
     NOT_W.push_back(root_id);
+    note_priv(root);
     if (in.parent_pid > 0) {
         // parent 的根：抄夾與 symlink；根上的每個掛載（連底下的）掛回同一個位置；再整理（卸 daemon 的、tmpfs 蓋新的）
         int count = 0;
@@ -1193,9 +1260,13 @@ long attach_tree(int clone, int root, const std::string& dst) {
     size_t mi = 1 + in.parent_rows.size();
     for (const auto& e : cfg.ns) {
         if (e.kind == "bind") {
-            long id = e.in_src.empty() ? -1 : mnt_id(clones[mi]);
+            long cid = mnt_id(clones[mi]);
+            long id = e.in_src.empty() ? -1 : cid;
             attach(clones[mi], root, e.dst, e.rw, true, e.src, &sids[mi]);
             if (id >= 0) scrub_copied(root, root_id, {id}, aos_dev, cg_dev);
+            // 帶進來的子掛載（審查 6b0b00618 第 2 條）：起不來就整個不起，天空跟著這個行程沒了
+            if (e.rw)
+                if (std::string bad = sub_problem(cid, e.dst); !bad.empty()) layout_die(bad);
             ++mi;
         } else if (e.kind == "tmpfs") {
             mount_fs(root, e.dst, "tmpfs", MOUNT_ATTR_NOSUID | MOUNT_ATTR_NODEV, tmpfs_opts("1777", e.size));
@@ -1269,7 +1340,7 @@ long attach_tree(int clone, int root, const std::string& dst) {
     if (rk == 0) die("read the mount id of the root", errno);
     close(me);
     say(report_fd, std::string("B") + hp + " " + std::to_string(mst.st_dev) + " " + std::to_string(mst.st_ino) + " " + std::to_string(rk) +
-                       " " + std::to_string(nst.st_dev) + " " + std::to_string(nst.st_ino) + "\n");
+                       " " + std::to_string(nst.st_dev) + " " + std::to_string(nst.st_ino) + priv_list() + "\n");
     char g = 0;
     if (read(go, &g, 1) != 1 || g != 'G') _exit(1);
 
@@ -1626,6 +1697,13 @@ std::string spawn(const ProcConfig& cfg, bool init, long seq, Spawned& out, cons
         out.root_mnt = rk;
         out.netns_dev = static_cast<dev_t>(ndv);
         out.netns_ino = static_cast<ino_t>(nino);
+        out.priv_tmpfs.clear();
+        size_t pp = msg.find(" P");
+        for (size_t at = pp == std::string::npos ? pp : pp + 2; at != std::string::npos && at < msg.size();) {
+            out.priv_tmpfs.push_back(std::strtoull(msg.c_str() + at, nullptr, 10));
+            at = msg.find(',', at);
+            if (at != std::string::npos) ++at;
+        }
     }
     std::string now = iso_now();   // ns.json 的 at：天空組好的時間
     for (auto& m : out.mounts) m.at = now;
@@ -1658,6 +1736,7 @@ std::string live_mount(const Spawned& sp, int uid, const std::string& src, const
         PR.uid = uid;
         PR.fresh = {rid};
         PR.root = root;
+        PRIV.assign(sp.priv_tmpfs.begin(), sp.priv_tmpfs.end());   // 起的時候 daemon 替它開的 tmpfs（不算可寫掛載）
         // 可寫掛載裡兩層以上、或 -w 會蓋住底下已經有的掛載：拒，掛載點不建（M-1，使用者 11-29 第 1 題乙）
         if (std::string bad = layout_problem(root, dst, rw); !bad.empty()) layout_die(bad);
         int t = mkpoint(root, dst, is_dir_fd(c));
@@ -1667,6 +1746,16 @@ std::string live_mount(const Spawned& sp, int uid, const std::string& src, const
         PR.rw_root = -1;
         long nid = mnt_id(c);
         attach(c, root, dst, rw, true, src, &sid);
+        if (rw)
+            if (std::string bad = sub_problem(nid, dst); !bad.empty()) {
+                // 已經掛上了：先卸掉再拒（審查 6b0b00618 第 2 條）
+                auto mi = my_mountinfo();
+                auto it = std::find_if(mi.begin(), mi.end(), [&](const MiRow& r) { return r.id == nid; });
+                int fd = it == mi.end() ? -1 : open_mount(root, *it, mi);
+                if (fd < 0 || fchdir(W.procfd) != 0 || umount2(("self/fd/" + std::to_string(fd)).c_str(), MNT_DETACH) != 0)
+                    die("take back the mount at " + dst + " after refusing it (" + bad + ")", errno ? errno : EIO);
+                layout_die(bad);
+            }
         say(report_fd, "R" + esc(r) + "\t" + std::to_string(nid) + "\n");
     }, &got);
     size_t tab = got.rfind('\t');

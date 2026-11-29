@@ -4132,8 +4132,10 @@ def t_cover():
     check("cover: read-only bind over a single file 2 levels below /w -> cannot start (%s)" % r[2], refused(r, "/w/d/onefile", "/w"), r)
     r = start("crw", [bind(h + "/rw2", "/w/a/b", True)])
     check("cover: a writable bind 2 levels below /w counts too -> cannot start (%s)" % r[2], refused(r, "/w/a/b", "/w"), r)
-    r = start("ctmp", [bind(h + "/x", "/tmp/a/b")])
-    check("cover: a bind 2 levels below a writable tmpfs (/tmp/a/b) -> cannot start (%s)" % r[2], refused(r, "/tmp/a/b", "/tmp"), r)
+    # daemon 自己開的 tmpfs（每次起都是新的、主機看不到）不算可寫掛載（審查 6b0b00618 第 1 條）；主機上的 tmpfs 照算：
+    # h 在 TMP（主機的 /tmp，多半是 tmpfs）底下，上面 /w 的那幾項就是可寫 bind 一塊主機 tmpfs 的夾，照樣拒
+    r = start("ctmp", [bind(h + "/x", "/tmp/a/b"), ent("tmpfs", "/s"), bind(h + "/x", "/s/a/b/c"), ent("tmpfs", "/s/d/e")])
+    check("cover: deep mounts in the daemon's own fresh tmpfs (/tmp/a/b, /s/a/b/c, /s/d/e) -> starts", r == (0, "done", "-"), r)
     r = start("csl", [symlink("w", "/lw"), ent("tmpfs", "/lw/a/s")])
     check("cover: a config symlink on the way (/lw -> w, tmpfs at /lw/a/s lands at /w/a/s) -> cannot start, the mount point is not "
           "made on the host (%s)" % r[2],
@@ -4165,7 +4167,8 @@ def t_cover():
     r = d.ctl("mount lm -w %s /w/a/new" % (h + "/x"))
     check("cover: ctl mount -w 2 levels below /w -> refused (%s)" % r[2], refused(r, "/w/a/new", "/w") and not os.path.exists(h + "/rw/a/new"), r)
     r = d.ctl("mount lm %s /tmp/a/new" % (h + "/x"))
-    check("cover: ctl mount 2 levels below its tmpfs /tmp -> refused (%s)" % r[2], refused(r, "/tmp/a/new", "/tmp"), r)
+    r2 = d.ctl("mount lm -w %s /tmp/b/c/new" % (h + "/rr"))
+    check("cover: ctl mount 2 levels below its own tmpfs /tmp -> done (ro and -w)", r == (0, "done", "-") and r2 == (0, "done", "-"), (r, r2))
     r = d.ctl("mount lm %s /w/new" % (h + "/x"))
     r2 = d.ctl("mount lm %s /r/a/c" % (h + "/x"))
     check("cover: ctl mount at the first level of /w -> done; 2 levels down on the read-only bind /r (/r/a/c) -> done",
@@ -4187,10 +4190,39 @@ def t_cover():
     r2 = d.ctl("start -in pa " + kid(d, "k1", ["sleep"], [ent("tmpfs", "/w/y")]))
     check("cover: start -in: the child's tmpfs 2 levels below the parent's writable /w -> refused (%s); 1 level -> starts" % r1[2],
           r == (0, "done", "-") and refused(r1, "/w/sub/y", "/w") and r2 == (0, "done", "-"), (r, r1, r2))
+    # child 的 /tmp 是蓋在 parent 那塊上的新 tmpfs（parent 的 tmpfs 本來就不能綁給 child）：深的照樣可以
+    r1 = d.ctl("start -in pa " + kid(d, "k4", ["sleep"], [ent("tmpfs", "/tmp/a/b"), bind("/usr", "/tmp/c/d/u")]))
+    check("cover: start -in: deep mounts in the child's fresh tmpfs over the parent's /tmp -> starts", r1 == (0, "done", "-"), r1)
     # 可寫來源不能巢狀之後：child 的 rw bind 要掛在 /w/sub 自己的位置（以前掛在 /c）
     r1 = d.ctl("start -in pa " + kid(d, "k3", ["sleep"], [bind("/w/sub", "/w/sub", True), bind("/usr", "/w/sub/a/u")]))
     check("cover: start -in: the child's own writable bind /w/sub (of the parent's /w/sub) with a bind 2 levels below it -> refused (%s)" % r1[2],
           refused(r1, "/w/sub/a/u", "/w/sub"), r1)
+    d.stop()
+
+
+def t_submnt():
+    """可寫 bind 帶進來的子掛載也照第一層規則（審查 6b0b00618 第 2 條）：daemon 跑在別人開的 mount namespace 裡（這裡用
+    unshare -Urm 先在 H/a/b 掛一塊 tmpfs），H 底下的掛載在 daemon 那份裡是鎖住的，不帶底下的複製被拒（EINVAL）、改連底下的一起
+    複製：rw 綁 H 到 /w，那塊在 /w/a/b（兩層）-> 拒；綁 H/a（那塊在第一層）-> 可以；ctl mount -w 一樣拒、拒了不留掛載。"""
+    h = host_dir("submnt")
+    for q in ("a/b", "x"):
+        os.makedirs(os.path.join(h, q), exist_ok=True)
+    d = Daemon("submnt", cmd=lambda k: ["unshare", "-Urm", "sh", "-c", 'mount -t tmpfs sub "$0/a/b" && exec "$1" --init "$2"', h, BIN, k])
+    if not check("submnt: daemon up inside unshare -Urm with a tmpfs at H/a/b", d.pid and started(d, "main"), d.err()):
+        d.stop()
+        return
+    ns = base_ns(d.dir)
+    r = d.ctl("start " + config(d.dir, "deep", ["sleep"], ns=ns + [bind(h, "/w", True)]))
+    check("submnt: rw bind of H brings the mount at H/a/b along, 2 levels below /w -> cannot start (%s)" % r[2],
+          r[0] == errno.EIO and "brings along the mount at /w/a/b" in (r[2] or "") and r[2].startswith("ConfigBad"), r)
+    r = d.ctl("start " + config(d.dir, "one", ["sleep"], ns=ns + [bind(h + "/a", "/w", True)]))
+    check("submnt: rw bind of H/a (the mount at its first level) -> starts", r == (0, "done", "-"), r)
+    r = d.ctl("start " + config(d.dir, "ro", ["sleep"], ns=ns + [bind(h, "/w")]))
+    check("submnt: read-only bind of H (mount 2 levels down, nothing writable) -> starts", r == (0, "done", "-"), r)
+    r = d.ctl("mount ro -w %s /m" % h)
+    mi = read("/proc/%d/mountinfo" % d.hostpid("ro")) or ""
+    check("submnt: ctl mount -w of H -> refused, and nothing is left mounted at /m (%s)" % r[2],
+          r[0] == errno.EIO and r[2].startswith("MountFailed") and "brings along" in r[2] and " /m " not in mi and " /m/" not in mi, (r, mi))
     d.stop()
 
 
@@ -4284,7 +4316,7 @@ GROUPS = {"basic": t_basic, "procs": t_procs, "ns": t_ns, "nsconf": t_nsconf, "l
           "rinit": t_rinit, "iface": t_iface, "oldlinux": t_oldlinux, "beneath": t_beneath, "real": t_real,
           "irestart": t_irestart, "slave": t_slave, "notmp": t_notmp, "killgrp": t_killgrp, "tsize": t_tsize, "jdepth": t_jdepth,
           "ipc": t_ipc, "escape": t_escape, "inpack": t_inpack, "inpacksec": t_inpacksec, "netproc": t_netproc,
-          "livens": t_livens, "netrev": t_netrev, "livemount": t_livemount, "refer": t_refer, "refer2": t_refer2, "cover": t_cover, "nestsrc": t_nestsrc}
+          "livens": t_livens, "netrev": t_netrev, "livemount": t_livemount, "refer": t_refer, "refer2": t_refer2, "cover": t_cover, "nestsrc": t_nestsrc, "submnt": t_submnt}
 
 
 def stop_left_running(group):

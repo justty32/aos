@@ -161,6 +161,8 @@ struct Spawned {
     // daemon 放進它天空的每個掛載：（掛載 id、放的位置）。起動時從 exec 前的 mountinfo 量；ctl mount 加、ctl umount 後拿掉不在的。
     // ctl umount 只卸「daemon 放在 DST 的那個」：proc 改名搬走的、經它放的 symlink 走到的別的掛載都不卸（第三次審查 M2）
     std::vector<std::pair<long, std::string>> mnt_at;
+    // daemon 起它時替它開的 tmpfs 的 dev（根、設定的 tmpfs、/dev、start -in 蓋在 parent 那塊上的）：ctl mount 時不算可寫掛載
+    std::vector<unsigned long long> priv_tmpfs;
 };
 // 在另一隻的包裡起（start -in）時 spawn 要的：parent 的 cgroup 夾、network namespace 的 fd、它上過的 seccomp 過濾器
 struct Inside {
