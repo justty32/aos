@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
-"""run.py: the end-to-end scenario (tool covered three times, two packs' limits and masks, two helpers, three folders, a basket, a watcher, an agent that is init of its aos-daemon), with PASS/FAIL lines, numbers and a leftover check.
+"""run.py: the end-to-end scenario (tool covered three times, two packs' limits and masks, two helpers, three folders, a basket, a watcher, an agent), with PASS/FAIL lines, numbers and a leftover check. Two modes:
+
+  --mode agent-init (default): the agent is init of its aos-daemon and writes ctl itself.
+  --mode small-init: a small init (layers/sinit/opt/sinit/sinit.py) is the daemon's init; the agent is an ordinary proc
+      that asks the init on its request socket; then a malicious agent (evil.py) attacks the same init.
 
 Everything this makes lives in one pk1129s- temp folder, the llm kernel's scope pk1129s-llm-<PID>.scope and the private
-aos-daemon (its scope aos-daemon-*.scope; only the one it started is checked). Results: results/run.json, run.txt.
+aos-daemon (its scope aos-daemon-*.scope; only the one it started is checked). Results: results/run.json, run.txt
+(agent-init) or results/run-small-init.json, .txt (small-init).
 
-  python3 run.py [--poll 0.2] [--think 1.5] [--n 20] [--n-launch 200] [--keep]
+  python3 run.py [--mode agent-init|small-init] [--poll 0.2] [--think 1.5] [--n 20] [--n-launch 200] [--keep]
 """
 
 import argparse
@@ -37,6 +42,9 @@ RESULTS = os.path.join(HERE, "results")
 MARK = "pk1129s"
 UID = os.getuid()
 USER_CG = "/sys/fs/cgroup/user.slice/user-%d.slice/user@%d.service" % (UID, UID)
+
+IDLE_S = 3           # small-init: the init closes a connection idle this long (default 10; shorter so the test is quick)
+EVIL_TESTS = 27      # small-init: attempts evil.py makes (each one PASS / FAIL line)
 
 results = []
 log_lines = []
@@ -191,9 +199,12 @@ def main():
     ap.add_argument("--n", type=int, default=20, help="samples for start times and watcher latency")
     ap.add_argument("--n-launch", type=int, default=200, help="samples for the launcher cost")
     ap.add_argument("--keep", action="store_true", help="keep the temp folder")
+    ap.add_argument("--mode", choices=("agent-init", "small-init"), default="agent-init")
+    ap.add_argument("--no-evil", action="store_true", help="small-init: skip the malicious agent")
     a = ap.parse_args()
+    small = a.mode == "small-init"
     t_all = time.monotonic()
-    say("scenario: Linux %s, %s" % (os.uname().release, time.strftime("%Y-%m-%d %H:%M:%S")))
+    say("scenario (%s): Linux %s, %s" % (a.mode, os.uname().release, time.strftime("%Y-%m-%d %H:%M:%S")))
     before = snapshot()
     say("leftovers before: procs %d, mounts %d, scopes %d, tmps %d" % tuple(len(before[k]) for k in
                                                                          ("procs", "mounts", "scopes", "tmps")))
@@ -202,6 +213,8 @@ def main():
     daemon_cg = None
     nums = {}
     R = {}
+    E = {}
+    I = {}
     try:
         # the launcher
         r = sh(["cc", "-O2", "-Wall", "-o", DROP_BIN, DROP_SRC])
@@ -217,6 +230,12 @@ def main():
             f.write("the agent's own notes (the tool must not see these)\n")
         packs = os.path.join(T, "packs")
         os.makedirs(packs)
+        chan = os.path.join(T, "chan")           # small-init: the init's own writable folder (sockets, configs)
+        evilwork = os.path.join(T, "evilwork")
+        if small:
+            for d in ("agent", "evil", "cfg"):
+                os.makedirs(os.path.join(chan, d))
+            os.makedirs(evilwork)
 
         # live things on the host: the liveproc folder (/live/b) and the llm kernel (/llm)
         liveb = os.path.join(T, "liveb")
@@ -233,12 +252,14 @@ def main():
 
         # pack 1 (the agent's) and the two packs inside it (the tool's, the watcher's)
         t = time.monotonic()
+        mode_args = (["--at", "/aosreq=" + os.path.join(chan, "agent"), "--env", "SCN_MODE=small-init"] if small
+                     else ["--env", "SCN_HOST_WORK=" + work])
         out1 = pack_build(["-o", os.path.join(packs, "agent"), "--base", "/"] +
                           [os.path.join(LAYERS, x) for x in ("a", "b", "c", "d", "e", "agent")] + [MSTOOLS] +
                           ["--at", "/live/b=" + liveb, "--at", "/llm=" + llm.dir, "--at", "/packs=" + packs,
                            "--rw", "/work=" + work, "--hide", "/etc/hostname",
-                           "--cpu", "50%", "--mem", "512M", "--pids", "64",
-                           "--env", "SCN_HOST_WORK=" + work, "--env", "PYTHONDONTWRITEBYTECODE=1",
+                           "--cpu", "50%", "--mem", "512M", "--pids", "64"] + mode_args +
+                          ["--env", "PYTHONDONTWRITEBYTECODE=1",
                            "--env", "SCN_POLL=%s" % a.poll, "--env", "SCN_THINK=%s" % a.think,
                            "--env", "SCN_N=%d" % a.n, "--env", "SCN_N_LAUNCH=%d" % a.n_launch,
                            "--desc", "pack 1: the agent (layers a b c d e agent mstools on the host)"])
@@ -250,21 +271,50 @@ def main():
                            "--cpu", "10%", "--mem", "64M", "--pids", "4", "--hide", "/llm", "--hide", "/data",
                            "--desc", "the watcher's pack, inside the agent's pack"])
         nums["pack_build_3_ms"] = round((time.monotonic() - t) * 1000, 1)
+        if small:   # the small init's pack, the malicious agent's pack and its one tool pack
+            pack_build(["-o", os.path.join(packs, "init"), "--base", "/", os.path.join(LAYERS, "sinit"),
+                        "--rw", "/chan=" + chan, "--at", "/packs=" + packs, "--env", "PYTHONDONTWRITEBYTECODE=1",
+                        "--desc", "the small init: starts the agents, takes their requests", "-q"])
+            pack_build(["-o", os.path.join(packs, "evil"), "--base", "/", os.path.join(LAYERS, "agent"),
+                        "--rw", "/work=" + evilwork, "--at", "/aosreq=" + os.path.join(chan, "evil"),
+                        "--at", "/packs=" + packs, "--cpu", "50%", "--mem", "256M", "--pids", "64",
+                        "--env", "SCN_MODE=small-init", "--env", "SCN_IDLE=%s" % IDLE_S,
+                        "--env", "PYTHONDONTWRITEBYTECODE=1", "--desc", "a malicious agent", "-q"])
+            pack_build(["-o", os.path.join(packs, "evil-tool"), "--inside", os.path.join(packs, "evil"),
+                        "--pids", "16", "--mem", "64M", "--desc", "the malicious agent's tool pack", "-q"])
         for tag, o in (("pack 1 (agent)", out1), ("pack 2 (tool)", out2), ("watcher pack", out3)):
             say("--- pack build: %s" % tag)
             for l in o.strip().splitlines():
                 say("    " + l)
 
-        # the agent is init of a private aos-daemon (init gets the daemon's ctl at /aos)
-        p1 = json.load(open(os.path.join(packs, "agent", "pack.json")))
-        init = {k: v for k, v in p1.items() if k != "description"}
-        init.update(name="agent", argv=["/usr/bin/python3", "-u", "/opt/agent/agent.py"], cwd="/work",
-                    stdout=os.path.join(T, "agent.out"), stderr=os.path.join(T, "agent.err"))
+        if not small:   # the agent is init of a private aos-daemon (init gets the daemon's ctl at /aos)
+            p1 = json.load(open(os.path.join(packs, "agent", "pack.json")))
+            init = {k: v for k, v in p1.items() if k != "description"}
+            init.update(name="agent", argv=["/usr/bin/python3", "-u", "/opt/agent/agent.py"], cwd="/work",
+                        stdout=os.path.join(T, "agent.out"), stderr=os.path.join(T, "agent.err"))
+        else:           # the small init is init; it starts the agent (and then the malicious one) as ordinary procs
+            pi = json.load(open(os.path.join(packs, "init", "pack.json")))
+            init = {k: v for k, v in pi.items() if k != "description"}
+            init.update(name="init", argv=["/usr/bin/python3", "-u", "/opt/sinit/sinit.py", "/chan/sinit.json"],
+                        cwd="/", stdout=os.path.join(T, "init.out"), stderr=os.path.join(T, "init.err"))
+            # the init reads untrusted bytes: it too goes into its own Landlock domain (ctl still works; aos-daemon
+            # README "init", locks.landlock true)
+            init["locks"] = dict(init.get("locks", {}), landlock=True)
+            agents = [{"name": "agent", "pack": "agent", "packs": ["tool", "watcher"],
+                       "argv": ["/usr/bin/python3", "-u", "/opt/agent/agent.py"], "cwd": "/work",
+                       "stdout": os.path.join(T, "agent.out"), "stderr": os.path.join(T, "agent.err")}]
+            if not a.no_evil:
+                agents.append({"name": "evil", "pack": "evil", "packs": ["evil-tool"], "after": "agent",
+                               "argv": ["/usr/bin/python3", "-u", "/opt/agent/evil.py"], "cwd": "/work",
+                               "stdout": os.path.join(T, "evil.out"), "stderr": os.path.join(T, "evil.err")})
+            with open(os.path.join(chan, "sinit.json"), "w") as f:
+                json.dump({"host_chan": chan, "host_packs": packs, "limits": {"idle_s": IDLE_S}, "agents": agents}, f)
         with open(os.path.join(T, "init.json"), "w") as f:
             json.dump(init, f)
         with open(os.path.join(T, "daemon.json"), "w") as f:
             json.dump({"init": "init.json", "on_init_exit": "exit", "exit_code": "init", "cgroup": "auto"}, f)
-        say("--- the agent runs (init of aos-daemon; output below is its own log)")
+        say("--- the agent runs (%s; output below is its own log)" % (
+            "an ordinary proc; the small init runs it" if small else "init of aos-daemon"))
         t_d = time.monotonic()
         with open(os.path.join(T, "daemon.out"), "w") as o, open(os.path.join(T, "daemon.err"), "w") as e:
             daemon = subprocess.Popen([DAEMON_BIN, os.path.join(T, "daemon.json")], stdout=o, stderr=e,
@@ -287,11 +337,16 @@ def main():
             stop_proc(daemon)
             rc = daemon.returncode
         nums["daemon_up_to_exit_s"] = round(time.monotonic() - t_d, 2)
-        for l in open(os.path.join(T, "agent.out")).read().strip().splitlines():
-            say("    " + l)
-        agent_err = open(os.path.join(T, "agent.err")).read().strip()
-        if agent_err:
-            say("    agent stderr: " + agent_err[-1500:])
+        for who in (("init", "agent", "evil") if small else ("agent",)):
+            if not os.path.exists(os.path.join(T, who + ".out")):
+                continue
+            lines = open(os.path.join(T, who + ".out")).read().strip().splitlines()
+            say("--- %s's log" % who)
+            for l in lines:
+                say("    " + l)
+            err = open(os.path.join(T, who + ".err")).read().strip() if os.path.exists(os.path.join(T, who + ".err")) else ""
+            if err:
+                say("    %s stderr: %s" % (who, err[-1500:]))
         say("    daemon exit %s; daemon stderr (last lines): %s" % (rc, " | ".join(
             open(os.path.join(T, "daemon.err")).read().strip().splitlines()[-4:])))
         try:
@@ -303,9 +358,28 @@ def main():
         result_txt = open(os.path.join(work, "c", "result.txt")).read() if os.path.exists(
             os.path.join(work, "c", "result.txt")) else ""
         live_pid = live.pid
+        if small:
+            try:
+                I = json.load(open(os.path.join(chan, "init-result.json")))
+            except (OSError, ValueError) as e:
+                I = {"errors": ["no init-result.json: %s" % e]}
+            merge_init_record(R, I)
+            if not a.no_evil:
+                try:
+                    E = json.load(open(os.path.join(evilwork, "evil", "result.json")))
+                except (OSError, ValueError) as e:
+                    E = {"errors": ["no evil result.json: %s" % e], "tests": []}
         say("--- checks")
-        checks(R, rc, out1, out2, ledger, seen, result_txt, nonce, live_pid, a)
+        checks(R, rc, out1, out2, ledger, seen, result_txt, nonce, live_pid, a, I)
+        if small:
+            say("--- checks: the agent as an ordinary proc")
+            checks_small(R, I, a)
+            if not a.no_evil:
+                say("--- checks: a malicious agent against the small init (its own attempts)")
+                checks_evil(E, I)
         nums.update(numbers(R))
+        if small:
+            nums["init_rejections"] = I.get("rejected")
     finally:
         if daemon is not None:
             stop_proc(daemon)
@@ -331,9 +405,11 @@ def main():
     n_ok = sum(r["ok"] for r in results)
     say("%d of %d PASS" % (n_ok, len(results)))
     os.makedirs(RESULTS, exist_ok=True)
-    with open(os.path.join(RESULTS, "run.json"), "w") as f:
-        json.dump({"checks": results, "numbers": nums, "agent_result": R}, f, indent=1)
-    with open(os.path.join(RESULTS, "run.txt"), "w") as f:
+    base = "run" if not small else "run-small-init"
+    with open(os.path.join(RESULTS, base + ".json"), "w") as f:
+        json.dump({"mode": a.mode, "checks": results, "numbers": nums, "agent_result": R,
+                   "init_result": I or None, "evil_result": E or None}, f, indent=1)
+    with open(os.path.join(RESULTS, base + ".txt"), "w") as f:
         f.write("\n".join(log_lines) + "\n")
     return 0 if n_ok == len(results) else 1
 
@@ -355,6 +431,13 @@ def numbers(R):
     for k in ("m_start_ms", "m_launcher", "m_latency"):
         if k in R:
             out[k] = R[k]
+    sc = [x for x in R.get("start_calls", []) if re.fullmatch(r"min\d+", x[0]) and int(x[0][3:]) >= 2]
+    if sc and all(x[2] is not None for x in sc):
+        def st(xs):
+            xs = sorted(xs)
+            return {"n": len(xs), "median": round(xs[len(xs) // 2], 3), "p90": round(xs[int(len(xs) * 0.9)], 3)}
+        out["start_call_split_ms (start -in /bin/true: whole call; ctl write alone; the rest = the hop)"] = {
+            "whole": st([x[1] for x in sc]), "ctl": st([x[2] for x in sc]), "rest": st([x[1] - x[2] for x in sc])}
     tl = R.get("timeline")
     if tl:
         t0 = min(x[1] for x in tl if x[1] is not None)
@@ -362,10 +445,19 @@ def numbers(R):
     return out
 
 
-def checks(R, rc, out1, out2, ledger, seen, result_txt, nonce, live_pid, a):
+def checks(R, rc, out1, out2, ledger, seen, result_txt, nonce, live_pid, a, I=None):
     tool, me, tp = R.get("tool", {}), R.get("me", {}), R.get("tool_proc", {})
-    check("agent (init) ran to the end, daemon exit 0, no errors", rc == 0 and not R.get("errors"),
-          "exit %s, errors %s" % (rc, R.get("errors")))
+    small = a.mode == "small-init"
+    tname = r"agent\.tool1" if small else "tool1"
+    if not small:
+        check("agent (init) ran to the end, daemon exit 0, no errors", rc == 0 and not R.get("errors"),
+              "exit %s, errors %s" % (rc, R.get("errors")))
+    else:
+        check("init and agent ran to the end, daemon exit 0, no errors (agent's, init's)",
+              rc == 0 and not R.get("errors") and not I.get("errors") and
+              I.get("agents", {}).get("agent", {}).get("exit") == "code 0",
+              "exit %s, agent errors %s, init errors %s, agents %s" % (rc, R.get("errors"), I.get("errors"),
+                                                                       I.get("agents")))
     # 1. the tool's file, covered three times
     m = re.search(r"^\s*/usr/local/bin/tool: (.*)$", out1, re.M)
     check("build prints the winner: /usr/local/bin/tool from C over B over A",
@@ -384,8 +476,8 @@ def checks(R, rc, out1, out2, ledger, seen, result_txt, nonce, live_pid, a):
           and tp.get("parent_dir") == me.get("cgroup_dir") and tp.get("parent") == "agent",
           "%s: %s; parent folder %s" % (tp.get("cgroup_dir"), tcg, tp.get("parent_dir")))
     cgl = tool.get("cgroup", "")
-    check("the tool's /proc/self/cgroup is the chain .../p-agent-N/p-tool1-M/self",
-          re.search(r"/p-agent-\d+/p-tool1-\d+/self$", cgl) is not None, cgl.split("::")[-1][-90:])
+    check("the tool's /proc/self/cgroup is the chain .../p-agent-N/p-%s-M/self" % tname.replace("\\", ""),
+          re.search(r"/p-agent-\d+/p-%s-\d+/self$" % tname, cgl) is not None, cgl.split("::")[-1][-90:])
     mem_t, mem_a = tool.get("mem_200m", {}), me.get("mem_200m", {})
     check("memory: effective = the smaller one (200 MB: killed in the tool under 128M, fine in the agent under 512M)",
           mem_t.get("code") == -9 and mem_a.get("code") == 0,
@@ -419,9 +511,15 @@ def checks(R, rc, out1, out2, ledger, seen, result_txt, nonce, live_pid, a):
           am.get("/llm") not in ("dir with 0 entries", "absent"),
           "tool %s; agent %s" % ({k: tm.get(k) for k in ("/work/agent", "/data/a/private.txt", "/llm")},
                                   {k: am.get(k) for k in ("/work/agent", "/data/a/private.txt", "/llm")}))
-    check("the tool has no daemon directory (/aos, /cgroup); the agent (init) has",
-          tm.get("/aos") == "absent" and tm.get("/cgroup") == "absent" and am.get("/aos", "absent") != "absent",
-          "tool /aos %s, /cgroup %s; agent /aos %s" % (tm.get("/aos"), tm.get("/cgroup"), am.get("/aos")))
+    if not small:
+        check("the tool has no daemon directory (/aos, /cgroup); the agent (init) has",
+              tm.get("/aos") == "absent" and tm.get("/cgroup") == "absent" and am.get("/aos", "absent") != "absent",
+              "tool /aos %s, /cgroup %s; agent /aos %s" % (tm.get("/aos"), tm.get("/cgroup"), am.get("/aos")))
+    else:
+        check("neither the tool nor the agent has the daemon directory (/aos, /cgroup)",
+              tm.get("/aos") == tm.get("/cgroup") == am.get("/aos") == am.get("/cgroup") == "absent",
+              "tool /aos %s, /cgroup %s; agent /aos %s, /cgroup %s" % (tm.get("/aos"), tm.get("/cgroup"),
+                                                                       am.get("/aos"), am.get("/cgroup")))
     # 4. two helpers, three folders, each from a different base
     h1 = tool.get("helper1", {})
     check("helper1 ran from layer D (/opt/x/helper1)",
@@ -467,6 +565,77 @@ def checks(R, rc, out1, out2, ledger, seen, result_txt, nonce, live_pid, a):
     check("measurements done (start times, launcher, watcher latency %d of %d)" % (ml.get("n", 0), a.n),
           ml.get("n") == a.n and "m_start_ms" in R and "error" not in R.get("m_launcher", {"error": 1}) and
           R.get("m_launcher", {}).get("notes_written") == a.n_launch + 10, "")
+
+
+# ------------------------------------------------------------------ small-init mode
+
+def merge_init_record(R, I):
+    """the agent cannot read /aos or /cgroup any more: what it read there in agent-init mode comes from the init's
+    record (written right after each start, from its /aos/procs/<name>/)"""
+    P = I.get("procs", {})
+    ag, tl, wa = P.get("agent", {}), P.get("agent.tool1", {}), P.get("agent.watcher", {})
+    me = R.setdefault("me", {})
+    me["cgroup_dir"], me["cgroup_files"] = ag.get("cgroup_dir"), ag.get("cgroup_files", {})
+    tp = R.setdefault("tool_proc", {})
+    for k in ("cgroup_dir", "cgroup_files", "parent_dir", "parent", "locks"):
+        tp[k] = tl.get(k)
+    R["watcher_cgroup"] = wa.get("cgroup_dir")
+
+
+def checks_small(R, I, a):
+    P, me = I.get("procs", {}), R.get("me", {})
+    reach = me.get("reach", {})
+    al = P.get("agent", {}).get("locks", "")
+    il = I.get("me", {}).get("locks", "")
+    check("the agent is an ordinary proc: its own Landlock domain, no /aos, no /cgroup; the init has /aos",
+          al.startswith("landlock: own domain") and "daemon directory" not in al and not reach.get("aos_here", True)
+          and "daemon directory" in il,
+          "agent: %s | init: %s" % (al.splitlines()[0] if al else "?", il.splitlines()[0] if il else "?"))
+    ip = str(I.get("me", {}).get("pid"))
+    sig = reach.get("signal0", {})
+    to_init = [v for k, v in sig.items() if k.endswith(":" + ip)]
+    to_daemon = [v for k, v in sig.items() if k.endswith(":1")]
+    check("the agent cannot reach ctl: /proc/<pid>/root|cwd/aos/ctl|status of every other process refused; "
+          "signal 0 to the init and the daemon refused",
+          reach.get("ctl_paths") and "OPENED" not in reach.get("ctl_paths", {}) and to_init == ["EPERM"] and
+          to_daemon == ["EPERM"], "paths %s; signal 0: init (pid %s) %s, daemon %s; all %s" % (
+              reach.get("ctl_paths"), ip, to_init, to_daemon, sorted(set(sig.values()))))
+    mine = {k: v for k, v in P.items() if v.get("agent") == "agent"}
+    cgd = P.get("agent", {}).get("cgroup_dir", "?")
+    bad = {k: (v.get("parent"), v.get("pack")) for k, v in mine.items()
+           if v.get("parent") != "agent" or not str(v.get("cgroup_dir")).startswith(cgd + "/")
+           or v.get("pack") not in ("tool", "watcher") or not k.startswith("agent.")}
+    check("every proc the agent asked for was started -in agent (parent agent, cgroup under its, pack tool/watcher)",
+          len(mine) >= a.n + 4 and not bad, "%d procs; wrong: %s" % (len(mine), bad or "none"))
+    check("the agent is not told host paths (no SCN_HOST_WORK; the init writes the configs)",
+          reach.get("env_host_work") is False, "")
+    m = R.get("m_start_ms", {}).get("start call only (-> exec'd)") or {}
+    check("hop measured: request -> tool exec'd, N=%d" % a.n, m.get("n") == a.n,
+          "median %s ms (p90 %s); the init's own part (ctl write -> back) for tool1: %s ms of %s" % (
+              m.get("median"), m.get("p90"), R.get("tool_proc", {}).get("ctl_ms"), R.get("tool_proc", {}).get("init_ms")))
+
+
+def checks_evil(E, I):
+    for t in E.get("tests", []):
+        check("attack: " + t["name"], t["ok"], t.get("detail", ""))
+    check("the malicious agent made all %d attempts and did not crash" % EVIL_TESTS,
+          len(E.get("tests", [])) == EVIL_TESTS and not E.get("errors"),
+          "%d attempts; errors %s" % (len(E.get("tests", [])), E.get("errors")))
+    P = I.get("procs", {})
+    legit = {"evil.sig", "evil.probe", "evil.last"} | {"evil.c%d" % i for i in range(16)}
+    ev = {k: v for k, v in P.items() if k.startswith("evil.")}
+    bad = {k: (v.get("parent"), v.get("pack")) for k, v in ev.items()
+           if k not in legit or v.get("parent") != "evil" or v.get("pack") != "evil-tool"}
+    others = sorted(k for k in P if k not in ev and not k.startswith("agent.") and k not in ("agent", "evil"))
+    check("seen from the init: only the malicious agent's legal starts happened (evil-tool pack, parent evil); "
+          "no top-level proc besides the two agents", len(ev) == len(legit) and not bad and not others,
+          "%d started; wrong %s; others %s" % (len(ev), bad or "none", others or "none"))
+    pr = I.get("peers_refused", [])
+    check("seen from the init: the only refused peer is the probe started in the malicious agent's pack",
+          len(pr) == 1 and "/p-evil.probe-" in pr[0].get("cgroup", ""), json.dumps(pr)[:200])
+    check("the init survived: no errors inside it, the malicious agent ended normally (exit 0)",
+          not I.get("errors") and I.get("agents", {}).get("evil", {}).get("exit") == "code 0",
+          "errors %s; evil %s" % (I.get("errors"), I.get("agents", {}).get("evil")))
 
 
 if __name__ == "__main__":

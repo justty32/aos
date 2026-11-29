@@ -1,0 +1,1 @@
+scenario small-init layer: the small init (sinit.py) that starts the agents and takes their requests (start -in, kill, list, forget) under /opt/sinit

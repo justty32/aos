@@ -1,6 +1,12 @@
 #!/usr/bin/python3
-"""agent.py: the fake agent; it runs as init of its aos-daemon (so it is the kernel above its own tools): it starts the basket watcher and its tool inside its own pack (ctl start -in), hears the watcher's notes on an inbox socket, handles them (one fake LLM request), measures, and writes /work/agent/result.json."""
+"""agent.py: the fake agent. Two modes (SCN_MODE):
+  agent-init (default): it runs as init of its aos-daemon (so it is the kernel above its own tools) and writes ctl itself;
+  small-init: it is an ordinary proc (Landlock, no /aos); a small init (sinit.py) takes its requests on /aosreq/sock
+              and does the start -in / kill / list / forget for it.
+Either way it starts the basket watcher and its tool inside its own pack, hears the watcher's notes on an inbox socket,
+handles them (one fake LLM request), measures, and writes /work/agent/result.json."""
 
+import errno
 import json
 import os
 import queue
@@ -11,7 +17,8 @@ import threading
 import time
 
 AOS = os.environ.get("AOS_DAEMON", "/aos")
-HOST_WORK = os.environ["SCN_HOST_WORK"]      # where /work is on the host: ctl start wants a host path (see README)
+MODE = os.environ.get("SCN_MODE", "agent-init")
+HOST_WORK = os.environ.get("SCN_HOST_WORK")  # agent-init only: where /work is on the host (ctl start wants a host path)
 POLL = float(os.environ.get("SCN_POLL", "0.2"))
 THINK = float(os.environ.get("SCN_THINK", "1.5"))
 N = int(os.environ.get("SCN_N", "20"))
@@ -47,6 +54,12 @@ def text(path):
 
 # ------------------------------------------------------------------ the daemon (I am its init: /aos is mine)
 
+PROCS = None   # small-init: aosreq.Procs (the request socket)
+if MODE == "small-init":
+    sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+    import aosreq
+
+
 def ctl(line):
     try:
         fd = os.open(os.path.join(AOS, "ctl"), os.O_WRONLY)
@@ -61,20 +74,32 @@ def ctl(line):
 
 
 def pfile(name, f):
+    if PROCS is not None:   # small-init: only state and exit, from the init's list
+        return PROCS.info(name).get(f, "?")
     return text(os.path.join(AOS, "procs", name, f))
 
 
 def wait_dead(name, timeout=30):
     end = mono() + timeout
+    k = 0
     while mono() < end:
         if pfile(name, "state").strip() == "dead":
             return True
-        time.sleep(0.001)
+        k += 1   # small-init: each look is a request (the init allows 200/s); ctl mode: a file read
+        time.sleep(0.001 if PROCS is None or k < 20 else 0.01)
     return False
 
 
 def start(name, pack, argv, cwd="/", inside=True, env=None):
-    """write a config for `pack` (a pack.json under /packs) and ctl start it; inside: start -in me (paths in my sky)"""
+    """write a config for `pack` (a pack.json under /packs) and ctl start it; inside: start -in me (paths in my sky).
+    small-init: ask the init (it reads the pack itself; I name only pack, name, argv, cwd)"""
+    t0 = mono()
+    if PROCS is not None:
+        assert inside and not env
+        rep = PROCS.start(name, pack, argv, cwd)
+        LAST_START.update(rep)
+        R.setdefault("start_calls", []).append([name, round((mono() - t0) * 1000, 3), rep.get("ctl_ms")])
+        return rep["stdout"], rep["stderr"]
     pj = json.load(open("/packs/%s/pack.json" % pack))
     cfg = {k: v for k, v in pj.items() if k not in ("description", "inside")}
     cfg.update(name=name, argv=argv, cwd=cwd)
@@ -88,7 +113,9 @@ def start(name, pack, argv, cwd="/", inside=True, env=None):
         outs = (REQ + "/%s.out" % name, REQ + "/%s.err" % name)
     with open(os.path.join(REQ, name + ".json"), "w") as f:
         json.dump(cfg, f)
+    t1 = mono()
     ctl("start %s%s/agent/req/%s.json" % ("-in %s " % ME if inside else "", HOST_WORK, name))
+    R.setdefault("start_calls", []).append([name, round((mono() - t0) * 1000, 3), round((mono() - t1) * 1000, 3)])
     return outs
 
 
@@ -97,10 +124,13 @@ def finish(name, outs):
     ex = pfile(name, "exit").strip()
     o, e = text(outs[0]), text(outs[1])
     try:
-        ctl("forget -k " + name)
+        if PROCS is not None:
+            PROCS.forget(name)
+        else:
+            ctl("forget -k " + name)
     except RuntimeError as err:
         R["errors"].append(str(err))
-    for p in list(outs) + [os.path.join(REQ, name + ".json")]:
+    for p in list(outs) + ([] if PROCS is not None else [os.path.join(REQ, name + ".json")]):
         try:
             os.unlink(p)
         except OSError:
@@ -115,6 +145,7 @@ def cg_files(d):
 # ------------------------------------------------------------------ inbox (the watcher talks to me here)
 
 inq = queue.Queue()
+LAST_START = {}
 
 
 def inbox_server():
@@ -201,9 +232,12 @@ def my_view():
     v["tool_path"] = os.readlink("/usr/local/bin/tool")
     v["winners"] = text("/.aos/pack/winners")
     v["cgroup_self"] = text("/proc/self/cgroup").strip()
-    mycg = os.path.realpath(os.path.join(AOS, "procs", ME, "cgroup"))
-    v["cgroup_dir"] = mycg
-    v["cgroup_files"] = cg_files(mycg)
+    if PROCS is None:
+        mycg = os.path.realpath(os.path.join(AOS, "procs", ME, "cgroup"))
+        v["cgroup_dir"] = mycg
+        v["cgroup_files"] = cg_files(mycg)
+    else:   # no /aos, no /cgroup: run.py takes these from the init's record
+        v["reach"] = reach_daemon()
     v["limits_seen"] = {f: text("/.aos/pack/limits/" + f).strip() for f in ("cpu", "mem", "pids", "net")}
     r = subprocess.run([sys.executable, "-c", "x = b'x' * (200 << 20); print(len(x))"], capture_output=True, text=True)
     v["mem_200m"] = {"code": r.returncode, "out": r.stdout.strip()}
@@ -213,6 +247,38 @@ def my_view():
     v["cpu_share"] = round((time.process_time() - c0) / (mono() - w0), 3)
     v["net_devs"] = sorted(l.split(":")[0].strip() for l in open("/proc/net/dev").read().splitlines()[2:])
     return v
+
+
+def reach_daemon():
+    """small-init: try to get at the daemon's ctl and at other procs the ways a proc could: my own /aos, other
+    processes' /proc/<pid>/root and cwd, and a signal (0) to each of them"""
+    out = {"aos_here": os.path.lexists(AOS) or os.path.lexists("/cgroup"), "ctl_paths": {}, "signal0": {},
+           "env_host_work": "SCN_HOST_WORK" in os.environ}
+    me = os.getpid()
+    pids = sorted(int(p) for p in os.listdir("/proc") if p.isdigit() and int(p) != me)
+    for pid in pids:
+        try:
+            if os.getpgid(pid) == os.getpgid(me):
+                continue   # my own children (none here; just in case)
+        except OSError:
+            pass
+        for via in ("root", "cwd"):
+            for rel in ("aos/ctl", "aos/status"):
+                p = "/proc/%d/%s/%s" % (pid, via, rel)
+                try:
+                    fd = os.open(p, os.O_WRONLY if rel.endswith("ctl") else os.O_RDONLY)
+                    os.close(fd)
+                    r = "OPENED"
+                except OSError as e:
+                    r = errno.errorcode.get(e.errno, str(e.errno))
+                out["ctl_paths"][r] = out["ctl_paths"].get(r, 0) + 1
+        try:
+            os.kill(pid, 0)
+            r = "ok"
+        except OSError as e:
+            r = errno.errorcode.get(e.errno, str(e.errno))
+        out["signal0"][text("/proc/%d/comm" % pid).strip() + ":" + str(pid)] = r
+    return out
 
 
 def med(xs):
@@ -229,19 +295,24 @@ def stats(xs):
 
 
 def main():
-    say("up: pid %d, daemon dir %s, poll %.2f s, think %.1f s" % (os.getpid(), AOS, POLL, THINK))
+    global PROCS
+    say("up: pid %d, mode %s, daemon dir %s, poll %.2f s, think %.1f s" % (os.getpid(), MODE, AOS, POLL, THINK))
+    R["mode"] = MODE
+    if MODE == "small-init":
+        PROCS = aosreq.Procs()
     os.makedirs(REQ, exist_ok=True)
     threading.Thread(target=inbox_server, daemon=True).start()
     threading.Thread(target=handler, daemon=True).start()
     R["me"] = my_view()
-    say("my cgroup %s: %s" % (R["me"]["cgroup_dir"], R["me"]["cgroup_files"]))
+    say("my cgroup %s: %s" % (R["me"].get("cgroup_dir"), R["me"].get("cgroup_files")))
 
     # the watcher: a proc started inside my pack (its cgroup under mine), polling the basket
     w_outs = start("watcher", "watcher", ["/usr/bin/python3", "/opt/agent/watcher.py", "/work/basket", INBOX, str(POLL)])
-    R["watcher_cgroup"] = os.path.realpath(os.path.join(AOS, "procs", "watcher", "cgroup"))
+    if PROCS is None:
+        R["watcher_cgroup"] = os.path.realpath(os.path.join(AOS, "procs", "watcher", "cgroup"))
     if not hello.wait(10):
         R["errors"].append("watcher never said hello: " + text(w_outs[1]))
-    say("watcher up in %s" % R["watcher_cgroup"])
+    say("watcher up in %s" % R.get("watcher_cgroup", "(the init knows)"))
 
     # THE TOOL CALL: run /usr/local/bin/tool inside my pack, under the tool pack's tighter limits and masks
     mark("agent: tool call (ctl start -in)")
@@ -249,11 +320,14 @@ def main():
     outs = start("tool1", "tool", ["/usr/local/bin/tool", "summarize", "/data/a"], cwd="/work/c")
     t_started = mono()
     mark("ctl start returned (tool exec'd)", t_started)
-    tcg = os.path.realpath(os.path.join(AOS, "procs", "tool1", "cgroup"))
-    R["tool_proc"] = {"cgroup_dir": tcg, "cgroup_files": cg_files(tcg), "parent_dir": os.path.dirname(tcg),
-                      "parent_files": cg_files(os.path.dirname(tcg)), "parent": pfile("tool1", "parent").strip(),
-                      "locks": pfile("tool1", "locks"), "ns_lines": len(pfile("tool1", "ns").splitlines()),
-                      "start_ms": round((t_started - t_call) * 1000, 2)}
+    if PROCS is None:
+        tcg = os.path.realpath(os.path.join(AOS, "procs", "tool1", "cgroup"))
+        R["tool_proc"] = {"cgroup_dir": tcg, "cgroup_files": cg_files(tcg), "parent_dir": os.path.dirname(tcg),
+                          "parent_files": cg_files(os.path.dirname(tcg)), "parent": pfile("tool1", "parent").strip(),
+                          "locks": pfile("tool1", "locks"), "ns_lines": len(pfile("tool1", "ns").splitlines())}
+    else:
+        R["tool_proc"] = {"init_ms": LAST_START.get("init_ms"), "ctl_ms": LAST_START.get("ctl_ms")}
+    R["tool_proc"]["start_ms"] = round((t_started - t_call) * 1000, 2)
     dead = wait_dead("tool1", 30)
     t_dead = mono()
     mark("agent: tool proc dead", t_dead)
@@ -271,25 +345,34 @@ def main():
     R["chain"] = {"t_call": t_call, "t_started": t_started, "t_dead": t_dead}
 
     # measure 1: starting /bin/true: direct (subprocess, no daemon), top-level start (my pack), start -in (tool pack)
-    m = {"direct subprocess": [], "start (top level, agent pack)": [], "start -in agent (tool pack)": []}
+    # (and: the start call alone, ctl write -> returned, or request -> reply; the tool has exec'd when it returns)
+    m = {"direct subprocess": [], "start (top level, agent pack)": [], "start -in agent (tool pack)": [],
+         "start call only (-> exec'd)": []}
+    if PROCS is not None:
+        del m["start (top level, agent pack)"]   # an ordinary proc cannot start a top-level proc
     for i in range(N + 2):
         t = mono()
         subprocess.run(["/bin/true"])
         d = (mono() - t) * 1000
-        t = mono()
-        oo = start("mtop%d" % i, "agent", ["/bin/true"], inside=False)
-        wait_dead("mtop%d" % i)
-        a = (mono() - t) * 1000
-        finish("mtop%d" % i, oo)
+        a = None
+        if PROCS is None:
+            t = mono()
+            oo = start("mtop%d" % i, "agent", ["/bin/true"], inside=False)
+            wait_dead("mtop%d" % i)
+            a = (mono() - t) * 1000
+            finish("mtop%d" % i, oo)
         t = mono()
         oo = start("min%d" % i, "tool", ["/bin/true"])
+        c = (mono() - t) * 1000
         wait_dead("min%d" % i)
         b = (mono() - t) * 1000
         finish("min%d" % i, oo)
         if i >= 2:
             m["direct subprocess"].append(d)
-            m["start (top level, agent pack)"].append(a)
+            if a is not None:
+                m["start (top level, agent pack)"].append(a)
             m["start -in agent (tool pack)"].append(b)
+            m["start call only (-> exec'd)"].append(c)
     R["m_start_ms"] = {k: stats(v) for k, v in m.items()}
     say("start /bin/true medians: %s" % {k: v["median"] for k, v in R["m_start_ms"].items()})
 
@@ -320,7 +403,10 @@ def main():
 
     # done: stop the watcher, report
     if pfile("watcher", "state").strip() == "alive":
-        ctl("kill watcher TERM")
+        if PROCS is not None:
+            PROCS.kill("watcher", "TERM")
+        else:
+            ctl("kill watcher TERM")
         wait_dead("watcher", 10)
     ex, o, e = finish("watcher", w_outs)
     if ex != "signal 15 SIGTERM" and not ex.startswith("code 0"):
