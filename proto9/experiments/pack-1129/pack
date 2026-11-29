@@ -70,6 +70,40 @@ def is_live(path):
 SMALL_MAX = 64 << 10  # a layer's .aos/ files (description, hide, at) are small; more is refused
 
 
+def given_path(p):
+    """A path as given, made absolute without collapsing "..": "a/../b" is walked as written (M-A of round 4: the
+    kernel steps into a and back up, so a must not be in a writable source either)."""
+    return os.path.join(os.getcwd(), p)
+
+
+PACK_JSON_MAX = 16 << 20  # pack.json, build.json: more is refused (L-3 of round 4)
+
+
+def read_capped(path, cap, what=None):
+    """A regular file read without following a symlink at the last part, without hanging on a FIFO or reading forever:
+    at most cap bytes, strict UTF-8 (L-3 of round 4: pack.json, build.json, the aos/ files pack show prints)."""
+    what = what or path
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise PackError("%s: not a regular file" % what)
+        data = b""
+        while len(data) <= cap:
+            b = os.read(fd, cap + 1 - len(data))
+            if not b:
+                break
+            data += b
+        if len(data) > cap:
+            raise PackError("%s: more than %d bytes" % (what, cap))
+    finally:
+        os.close(fd)
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError as e:
+        raise PackError("%s: not UTF-8 text (%s)" % (what, e.reason))
+
+
 def read_small(path, what=None):
     """A small regular file inside a layer's .aos/, without following a symlink at the last part (the folder itself
     is checked not to be a symlink), without hanging on a FIFO or reading /dev/zero forever: at most SMALL_MAX bytes,
@@ -474,7 +508,7 @@ def split_kv(s, opt):
     dst, sep, src = s.partition("=")
     if not sep or not dst.startswith("/") or norm_abs(dst) == "/" or not src:
         raise PackError("%s wants DST=SRC with an absolute DST other than / (got %r)" % (opt, s))
-    return clean_dst(dst, "%s %s" % (opt, s)), os.path.abspath(src)
+    return clean_dst(dst, "%s %s" % (opt, s)), given_path(src)
 
 
 def uniq_name(name, used):
@@ -500,9 +534,8 @@ def read_outer(pd):
         raise PackError("--pack %s: no aos/build.json (made by an older pack tool that did not record its layers); "
                         "rebuild that pack with this tool first" % pd)
     try:
-        with open(bp) as f:
-            bj = json.load(f)
-    except (OSError, ValueError) as e:
+        bj = json.loads(read_capped(bp, PACK_JSON_MAX))
+    except (OSError, ValueError, PackError) as e:
         raise PackError("--pack %s: cannot read aos/build.json: %s" % (pd, e))
     if not isinstance(bj, dict) or bj.get("version") != BUILD_VERSION:
         raise PackError("--pack %s: aos/build.json version %r, this tool reads %d"
@@ -584,8 +617,7 @@ def write_out(out, fill, pack):
         os.chmod(stage, 0o755)  # a uid 1 proc reads it as /.aos/pack
         fill(stage)
         tmp = os.path.join(out, ".pack.json.tmp")
-        with open(tmp, "w") as f:
-            f.write(json_pack(pack))
+        write_new(tmp, json_pack(pack))  # L-4 of round 4: a symlink planted at that name is removed, not followed
         aosdir = os.path.join(out, "aos")
         if os.path.lexists(aosdir):
             old = tempfile.mkdtemp(prefix=".aos-old-", dir=out)
@@ -606,12 +638,12 @@ def build_inside(args):
     parent's own /.aos/pack/hide-dir or hide-file over it, --rw DST=SRC binds a place under a writable bind of the
     parent; limits go in the child's cgroup folder, under the parent's (both apply)."""
     t0 = time.monotonic()
-    out = os.path.abspath(args.o)
+    out = given_path(args.o)
     if args.dirs or args.base or args.at or args.pack or args.tmp_size:
         raise PackError("--inside: a child pack only narrows its parent: no layer folders, --base, --at, --pack or "
                         "--tmp-size (aos-daemon replays the parent's ns; paths are the parent's)")
-    given_pd = os.path.abspath(args.inside)
-    pd = os.path.realpath(given_pd)  # recorded by its real path (pack run --in checks it again against the live parent)
+    given_pd = given_path(args.inside)
+    pd = walk_path(given_pd)[1]  # recorded by its real path (pack run --in checks it again against the live parent)
     ppj = load_pack(pd)
     pns = ppj["ns"]
     if not any(e["type"] == "bind" and e["dst"] == "/.aos/pack" for e in pns):
@@ -622,7 +654,7 @@ def build_inside(args):
     if probs:
         raise PackError("the parent could rewrite this child pack (%s; choose OUT elsewhere, give the parent by its "
                         "real path):\n  %s" % (RULE9, "\n  ".join(probs)))
-    out = os.path.realpath(out)
+    out = walk_path(out)[1]
     notes, hidden_lines, ns, rws = [], [], [], []
 
     def entry_at(path):
@@ -706,6 +738,8 @@ def build_inside(args):
     # limits/: the effective values (the parent's and this pack's, the tighter one), as in a --pack build
     eff = dict(pack, locks={"cgroup": merge_cgroup(ppj.get("locks", {}).get("cgroup", {}), cg, [])})
     tmp_size = next((e.get("size", "") for e in pns if e["type"] == "tmpfs" and e["dst"] == "/tmp"), "") or "-"
+    if not isinstance(tmp_size, str) or "\n" in tmp_size:  # L-5 of round 4: written into limits/
+        raise PackError("--inside %s: the parent's /tmp size %r is not a size" % (pd, tmp_size))
 
     def fill(a):
         os.makedirs(os.path.join(a, "interfaces", "aos"))
@@ -738,7 +772,7 @@ def build(args):
     if args.inside:
         return build_inside(args)
     t0 = time.monotonic()
-    out = os.path.abspath(args.o)
+    out = given_path(args.o)
     if not args.dirs and not args.base and not args.at and not args.pack:
         raise PackError("nothing to build: give at least one layer folder, --base, --at or --pack")
     notes = []
@@ -749,10 +783,21 @@ def build(args):
     # outer packs (build-time pack-in-pack): read their recorded layers; they are merged with ours in one merge
     outers = []
     for pd in args.pack or []:
-        given.append(("--pack folder", os.path.abspath(pd), "holds"))
-        pd = os.path.realpath(pd)  # recorded by its real path
+        given.append(("--pack folder", given_path(pd), "holds"))
+        pd = walk_path(given_path(pd))[1]  # recorded by its real path
         pj, bj = read_outer(pd)
         outers.append((pd, pj, bj))
+        # M-B of round 4: the paths an outer pack recorded count as given: walked as written, and each must still be
+        # its own real path (as pack run checks the bind sources), not silently followed through a symlink
+        rec = [("base", bj["base"], "under")] if bj.get("base") else []
+        rec += [("layer", x["root"], "holds") for x in bj.get("static", [])]
+        rec += [("--at source", x["src"], "holds") for x in bj.get("at", [])]
+        rec += [("--rw source", x["src"], "rw") for x in bj.get("rw", [])]
+        rp = recorded_problems(rec)
+        if rp:
+            raise PackError("--pack %s: aos/build.json names a path that is no longer its own real path (rebuild that "
+                            "pack):\n  %s" % (pd, "\n  ".join(rp)))
+        given += [("--pack %s: %s" % (pd, w), x, h) for w, x, h in rec]
         g = outer_grants(pd, pj, bj)
         if g:  # always, even with -q: an outer pack is trusted like the command line (M1)
             warn("outer pack %s gives: %s" % (pd, "; ".join(g)))
@@ -765,7 +810,7 @@ def build(args):
                 notes.append("base: %s from outer pack %s replaces %s" % (bj["base"], pd, base))
             base, base_from = bj["base"], bj.get("base_from") or pd
     if args.base:
-        b = os.path.abspath(args.base)
+        b = given_path(args.base)
         given.append(("--base", b, "under"))  # its taken top folders: checked as the ns's sources below
         if base and base != b:
             notes.append("base: %s from this build replaces the outer pack's %s" % (b, base))
@@ -776,7 +821,7 @@ def build(args):
     if base:
         if not os.path.isdir(base):
             raise PackError("base %s: not a folder" % base)
-        base = os.path.realpath(base)  # M3: resolved once; the pack names the real folder
+        base = walk_path(base)[1]  # M3: resolved once; the pack names the real folder
         why = owner_problem(base, "base %s" % base)
         if why:
             raise PackError(why)
@@ -787,7 +832,7 @@ def build(args):
     packs = []  # every outer pack folder merged in, flattened (innermost first)
 
     def add_live(name, dst, src, frm, opt):
-        src = os.path.realpath(src)  # F-1 of round 2: recorded as the real path; pack run checks it still is
+        src = walk_path(src)[1]  # F-1 of round 2: recorded as the real path; pack run checks it still is
         info, p = check_layer(src, live_ok=True)
         if not info["has_aos"]:
             # a live folder without .aos (e.g. a procfs) is allowed; only a missing source is refused
@@ -803,7 +848,7 @@ def build(args):
     def add_rw(dst, src, frm):
         if not os.path.isdir(src) and not os.path.isfile(src):
             raise PackError("--rw %s=%s: source not there" % (dst, src))
-        src = os.path.realpath(src)  # F-1 of round 2: recorded as the real path; pack run checks it still is
+        src = walk_path(src)[1]  # F-1 of round 2: recorded as the real path; pack run checks it still is
         for x in rws:
             if x[0] == dst:
                 notes.append("--rw %s=%s replaces the earlier %s" % (dst, src, x[1]))
@@ -842,9 +887,9 @@ def build(args):
             add_rw(r["dst"], r["src"], r.get("from") or pd)
         packs += [x for x in bj.get("packs", []) if x not in packs] + ([pd] if pd not in packs else [])
     for d in args.dirs:
-        gd = os.path.abspath(d)
+        gd = given_path(d)
         given.append(("layer", gd, "holds"))
-        d = os.path.realpath(gd)  # M3: resolved once here; checked and recorded as the real folder
+        d = walk_path(gd)[1]  # M3: resolved once here; checked and recorded as the real folder
         info, p = check_layer(d)
         problems += p
         add_static(os.path.basename(gd.rstrip("/")) or "root", d, info, None)
@@ -873,7 +918,7 @@ def build(args):
         add_rw(dst, src, None)
     # rule 9 (H-1, F-1, F-2, N-2, N-3, N-4 in one check): the paths as given, and what they resolved to (with the outer
     # packs' recorded ones), against every writable source of this pack (its own --rw and the outer packs')
-    trusted = given + ([("base", base, "under")] if base else [])
+    trusted = given + tool_trusted() + ([("base", base, "under")] if base else [])
     for l in layers:
         if not l["base"]:
             trusted += [("layer", l["root"], "holds"), ("layer .aos", os.path.join(l["root"], ".aos"), "holds")]
@@ -882,7 +927,7 @@ def build(args):
     probs = trust_problems(trusted, [s for _, s, _ in rws])
     if probs:
         raise PackError("%s; choose those folders apart:\n  %s" % (RULE9, "\n  ".join(probs)))
-    out = os.path.realpath(out)  # recorded (the /.aos/pack bind source) by its real path, as every other source
+    out = walk_path(out)[1]  # recorded (the /.aos/pack bind source) by its real path, as every other source
     cg = resources(args)
 
     # one merge over every static layer (outer packs' and ours)
@@ -1160,7 +1205,7 @@ def entry_line(e):
 
 
 def show(args):
-    out = os.path.abspath(args.dir)
+    out = walk_path(given_path(args.dir))[1]
     pj = load_pack(out)
     print("# " + pj.get("description", ""))
     print("tmpfs - / ro")
@@ -1173,8 +1218,8 @@ def show(args):
         print("# cgroup %s: %s" % (k, v))
     for fn in ("layers", "winners", "hidden", "notes"):
         p = os.path.join(out, "aos", fn)
-        if os.path.exists(p):
-            lines = open(p).read().splitlines()
+        if os.path.lexists(p):
+            lines = read_capped(p, PACK_JSON_MAX).splitlines()
             print("# %s: %d" % (fn, len(lines)))
             for line in lines:
                 print("#   " + line)
@@ -1183,8 +1228,7 @@ def show(args):
 def load_pack(d):
     p = os.path.join(d, "pack.json")
     try:
-        with open(p) as f:
-            pj = json.load(f)
+        pj = json.loads(read_capped(p, PACK_JSON_MAX))
     except (OSError, ValueError) as e:
         raise PackError("cannot read %s: %s" % (p, e))
     if not isinstance(pj, dict):
@@ -1525,32 +1569,43 @@ SYMLINK_HOPS = 40  # the kernel's limit (MAXSYMLINKS) on symlinks followed in on
 
 
 def walk_path(p):
-    """Resolve abspath(p) the way the kernel does, one name at a time: every symlink met is read and its target walked in
-    turn (a symlink met inside a symlink's target too), at most SYMLINK_HOPS of them. Returns (holders, real): every
-    folder (a real path) that holds a symlink met on the way, and the real path p ends at. A name that is not there ends
-    the walk; the rest is taken as written (an OUT not made yet)."""
-    todo = [c for c in os.path.abspath(p).split("/") if c][::-1]
+    """Resolve p the way the kernel does, one name at a time, ".." included (M-A of round 4: never collapsed by hand
+    first; a relative p from the current folder): every symlink met is read and its target walked in turn (a symlink
+    met inside a symlink's target too), at most SYMLINK_HOPS of them. Returns (holders, real): holders = every folder
+    (a real path) the walk passed through (stepped into and out of, went up from with "..", or that held a symlink),
+    and the real path p ends at. A name that is not there ends the walk; the rest is taken as written (an OUT not made
+    yet), and a ".." after it is refused (where it leads depends on what gets made there)."""
+    todo = [c for c in given_path(p).split("/") if c][::-1]
     cur, holders, hops = "/", [], 0
+
+    def passed(d):
+        if d not in holders:
+            holders.append(d)
+
     while todo:
         c = todo.pop()
         if c == ".":
             continue
         if c == "..":
+            passed(cur)
             cur = os.path.dirname(cur)
             continue
         nxt = os.path.join(cur, c)
         try:
             st = os.lstat(nxt)
         except OSError:
-            return holders, os.path.normpath(os.path.join(nxt, *todo[::-1]))
+            rest = [x for x in todo[::-1] if x != "."]
+            if ".." in rest:
+                raise PackError("%s: '..' after %s, which is not there" % (p, nxt))
+            passed(cur)
+            return holders, os.path.join(nxt, *rest)
+        passed(cur)
         if not stat.S_ISLNK(st.st_mode):
             cur = nxt
             continue
         hops += 1
         if hops > SYMLINK_HOPS:
             raise PackError("%s: more than %d symlinks on the way" % (p, SYMLINK_HOPS))
-        if cur not in holders:
-            holders.append(cur)
         target = os.readlink(nxt)
         if target.startswith("/"):
             cur = "/"
@@ -1558,9 +1613,34 @@ def walk_path(p):
     return holders, cur
 
 
+def recorded_problems(rec):
+    """M-B of round 4: paths recorded in a pack (an outer pack's build.json) must each still be their own real path:
+    no symlink, no "..", nothing followed silently."""
+    probs = []
+    for what, x, _ in rec:
+        try:
+            real = walk_path(x)[1]
+        except (PackError, OSError) as e:
+            probs.append("%s %s: %s" % (what, x, e))
+            continue
+        if real != x and real != x.rstrip("/"):
+            probs.append("%s %s now resolves to %s" % (what, x, real))
+    return probs
+
+
+def tool_trusted():
+    """L-1 of round 4: the tool's own folder (as run, and its real one) and the daemon binary are trusted paths too."""
+    me = sys.argv[0] if sys.argv and sys.argv[0] else __file__
+    out = [("the pack tool's folder", HERE, "under"),
+           ("the pack tool's folder", os.path.dirname(given_path(me)), "under"),
+           ("the daemon binary", DAEMON_BIN, "under")]
+    return out
+
+
 RULE9 = ("rule 9: a path pack trusts (OUT, its temp folder, a layer and its .aos, --base, an --at or --rw source, an "
-         "outer --pack folder, the --inside parent's folder) must not be under, be, or hold a writable --rw source of "
-         "the pack (OUT must not be under, or hold, one), nor be named through a symlink sitting in one: the proc inside "
+         "outer --pack folder and the paths its build.json records, the --inside parent's folder, the pack tool's own "
+         "folder, the daemon binary) must not be under, be, or hold a writable --rw source of the pack (OUT must not be "
+         "under, or hold, one), and must not pass through one at all (no folder of it on the way, '..' included, no symlink sitting in one): the proc inside "
          "could change what the next build or run grants")
 
 
@@ -1588,6 +1668,22 @@ def trust_problems(trusted, writable):
         except (PackError, OSError) as e:
             probs.append("%s %s: %s" % (what, p, e))
             continue
+        # M-A of round 4 (and L-2's /proc/<pid>/root): the walked end must be the very file the path names now
+        try:
+            sg = os.stat(given_path(p))
+        except OSError:
+            sg = None
+        if sg is not None:
+            try:
+                sr = os.stat(real)
+            except OSError:
+                sr = None
+            if sr is None or (sg.st_dev, sg.st_ino) != (sr.st_dev, sr.st_ino):
+                probs.append("%s %s: not the same file as %s, where its names lead (a magic link or a change on the way)"
+                             % (what, p, real))
+                continue
+        if not ws:
+            continue
         others = ws
         if how == "rw":
             rid = path_ids(real)[0]
@@ -1599,8 +1695,9 @@ def trust_problems(trusted, writable):
         for h in holders:
             bad = rw_overlap(h, others, holds=False)
             if bad:
-                probs.append("%s %s is named through a symlink in %s, under the --rw source %s (the proc could repoint "
-                             "it)" % (what, p, h, ", ".join(bad)))
+                probs.append("%s %s passes through %s, in the --rw source %s (the proc could put a symlink there)"
+                             % (what, p, h, ", ".join(bad)))
+                break
     return probs
 
 
@@ -1627,7 +1724,7 @@ def source_problems(ns, extra_rw=(), trusted=()):
         except (PackError, OSError) as e:
             probs.append("%s %s: %s" % (what, s, e))
             continue
-        if holders or real != os.path.normpath(s):
+        if real != s and real != s.rstrip("/"):
             probs.append("%s %s now resolves to %s (a symlink on the way)" % (what, s, real))
     return probs + trust_problems(ns_trusted(ns) + list(trusted), rws)
 
@@ -1908,7 +2005,7 @@ def run_checks(pj, pack_dir, tmp, name, extra_ns=None):
                                                   for x in (".json", ".out", ".err")]
     if pack_dir:
         trusted.append(("pack", pack_dir, "holds"))
-    trusted += [("pack folder", d, "holds") for d in pack_out_dirs(pj)]
+    trusted += [("pack folder", d, "holds") for d in pack_out_dirs(pj)] + tool_trusted()
     probs = source_problems(pj["ns"] + extra, trusted=trusted)
     if probs:
         raise PackError("pack %s: %s; rebuild it with those folders apart (or set TMPDIR elsewhere):\n  %s"
@@ -1916,11 +2013,13 @@ def run_checks(pj, pack_dir, tmp, name, extra_ns=None):
 
 
 def run_in(daemon, pj, argv, name, cwd="/", tmp=None, timeout=None, keep=False, extra_ns=None, on_alive=None, inside=None,
-           pack_dir=None):
+           pack_dir=None, given_dir=None):
     """start one proc from pack pj in daemon (inside: in that running proc's pack, aos-daemon start -in), wait until
     dead; returns dict(out, err, exit, code, seconds). With inside and pack_dir (the child pack's folder) the child sees
     its own aos/ at /.aos/pack and the parent's at /.aos/parent; without pack_dir it sees only the parent's /.aos/pack."""
     tmp = tmp or daemon.tmp
+    if not tmp:  # L-6 of round 4
+        raise PackError("no temp folder: this daemon was not started by pack; give run_in a tmp folder")
     if not NAME_RE.fullmatch(name):
         raise PackError("name %r: letters, digits, _ - . (1-64, not starting with .)" % name)
     if inside is not None and not NAME_RE.fullmatch(inside):
@@ -1943,6 +2042,8 @@ def run_in(daemon, pj, argv, name, cwd="/", tmp=None, timeout=None, keep=False, 
             # temp folder and the config file in it (N-5), the child pack and the parent's folder as given
             prw = live_rw_sources(daemon, inside, sky.pid)
             trusted = [("temp folder", tmp, "under"), ("temp file", os.path.join(tmp, name + ".json"), "holds")]
+            if given_dir:
+                trusted.append(("the child pack as given", given_dir, "holds"))
             if pack_dir:
                 trusted += [("the child pack", pack_dir, "holds"),
                             ("its own pack folder (the running parent's)", pj["inside"], "holds")]
@@ -2037,8 +2138,11 @@ def exit_code(ex):
 
 
 def run(args):
-    # F-2 of round 2: pack.json is read at the real path; run_in refuses a given path whose symlink sits in an --rw source
-    pj = load_pack(os.path.realpath(args.dir))
+    # F-2 of round 2, M-A of round 4: the given path is walked once, ".." included; pack.json is read at that real end,
+    # and the checks below take both (the given one is walked again: it must not pass through a writable source)
+    given = given_path(args.dir)
+    real = walk_path(given)[1]
+    pj = load_pack(real)
     argv = args.cmd
     if argv and argv[0] == "--":
         argv = argv[1:]
@@ -2056,14 +2160,14 @@ def run(args):
     d = None
     try:
         if not args.inside and not pj.get("inside"):  # N-5: rule 9 before any daemon starts (run_in checks again)
-            run_checks(pj, os.path.abspath(args.dir), tmp, name)
+            run_checks(pj, given, tmp, name)  # run_in checks the real one
         if existing:
             d = Daemon(existing=existing)
         else:
             os.mkdir(os.path.join(tmp, "daemon"))
             d = Daemon(tmp=os.path.join(tmp, "daemon"))
         res = run_in(d, pj, argv, name, cwd=args.cwd, tmp=tmp, timeout=args.timeout, inside=args.inside,
-                     pack_dir=os.path.abspath(args.dir))
+                     pack_dir=real, given_dir=given)
         sys.stdout.write(res["out"])
         sys.stdout.flush()
         sys.stderr.write(res["err"])

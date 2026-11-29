@@ -486,6 +486,7 @@ def sec_tests(x, tmp):
     L = lambda n: os.path.join(C.LAYERS, n)  # noqa: E731
     P = lambda n: os.path.join(tmp, "sec", n)  # noqa: E731
     os.makedirs(P(""), exist_ok=True)
+    only4 = os.environ.get("PK_TEST_ROUND4_ONLY")  # only the round 4 checks (to see them fail on an older tool quickly)
 
     def pack_cmd(*argv, env=None):
         try:
@@ -503,6 +504,9 @@ def sec_tests(x, tmp):
     def no_tb(r):
         return "Traceback" not in r.stderr
 
+    if only4:
+        round4_tests(x, P, L, pack_cmd, edit_json, no_tb)
+        return
     # H1: an outer/parent pack's locks.cgroup key is a file name under limits/cgroup/, never a path
     build(P("h1o"), L("hello"))
     edit_json(P("h1o/pack.json"), lambda j: j.update(locks={"cgroup": {"../../../../pwned-h1": "x"}}))
@@ -988,6 +992,7 @@ def sec_tests(x, tmp):
           "device and inode; the under-only form (F-1's under_rw, now rw_overlap holds=False) too", got is not None and all(len(g) == 1 for g in got),
           (got, r and r.stderr[-300:]))
     round3_tests(x, P, L, pack_cmd, edit_json, no_tb)
+    round4_tests(x, P, L, pack_cmd, edit_json, no_tb)
 
 
 def round3_tests(x, P, L, pack_cmd, edit_json, no_tb):
@@ -1074,6 +1079,110 @@ def round3_tests(x, P, L, pack_cmd, edit_json, no_tb):
     r4 = pack_cmd("show", P("l4"))
     check("sec L-iv: a pack.json root_size that is not a size is refused", refused(r4) and "root_size" in r4.stderr,
           (r4.returncode, r4.stderr[-200:]))
+
+
+def round4_tests(x, P, L, pack_cmd, edit_json, no_tb):
+    """Round 4 (re-review of 02f7c2a15): rule 9 reads "a trusted path never passes through a writable source (.. too)";
+    M-A (.. walked lexically), M-B (an outer pack's recorded paths), L-1 (the tool's own folder), L-3, L-4."""
+    def refused(r):
+        return r.returncode == 2 and no_tb(r)
+
+    # M-A: OUT given as W/build/../../packs/out: lexically outside W, but it passes through W/build
+    W = P("mw")
+    os.makedirs(W + "/build")
+    os.makedirs(P("mpacks"))
+    ra = pack_cmd("build", "-o", W + "/build/../../mpacks/a", "--base", "/", L("hello"), "--rw", "/w=" + W)
+    ra_made = os.path.lexists(P("mpacks/a/pack.json"))
+    # the attack: a pack built at the plain path; the proc turns /w/build into a symlink to W/x/y and puts its own
+    # pack.json at W/mpacks/a, which `pack run W/build/../../mpacks/a` would then load
+    build(P("mpacks/a"), "--base", "/", L("hello"), "--rw", "/w=" + W)
+    os.makedirs(W + "/x/y")
+    os.makedirs(W + "/mpacks/a")
+    shutil.copy(P("mpacks/a/pack.json"), W + "/mpacks/a/pack.json")
+    edit_json(W + "/mpacks/a/pack.json", lambda j: j.update(description="the proc's own pack.json"))
+    os.rmdir(W + "/build")
+    os.symlink(W + "/x/y", W + "/build")
+    rr = pack_cmd("run", W + "/build/../../mpacks/a", "--", "/bin/echo", "ran-ma")
+    check("sec M-A: OUT given with .. through a folder in the --rw source: build refused (no pack.json); pack run "
+          "through a .. path the proc can repoint: refused, nothing runs",
+          refused(ra) and not ra_made and refused(rr) and "ran-ma" not in rr.stdout,
+          (ra.returncode, ra.stderr[-200:], rr.returncode, rr.stdout[-100:], rr.stderr[-200:]))
+
+    # M-A: a symlink (outside W) whose target walks through W/sub and back out with ..
+    W2 = P("mw2")
+    os.makedirs(W2 + "/sub")
+    os.makedirs(P("mdata"))
+    os.symlink(W2 + "/sub/../../mdata", P("mlink"))
+    rl = pack_cmd("build", "-o", P("mb1"), "--base", "/", L("hello"), "--rw", "/w=" + W2, "--at", "/d=" + P("mlink"))
+    # M-A: .. after a name that is not there (W2/missing/../../mdata)
+    rm = pack_cmd("build", "-o", P("mb2"), "--base", "/", L("hello"), "--rw", "/w=" + W2,
+                  "--at", "/d=" + W2 + "/missing/../../mdata")
+    rm2 = pack_cmd("build", "-o", P("mnot/missing/../mb3"), "--base", "/", L("hello"))
+    check("sec M-A: a link target that goes through a folder of the --rw source and back out with .., and .. after a "
+          "missing name: build refused, no pack.json",
+          refused(rl) and refused(rm) and refused(rm2)
+          and not any(os.path.lexists(P(n + "/pack.json")) for n in ("mb1", "mb2", "mb3")),
+          [(r.returncode, r.stderr[-200:]) for r in (rl, rm, rm2)])
+
+    # M-A cross-check (also L-2): /proc/<pid>/root/... of a process with its own mounts reads as "/" but is not the
+    # host's folder there: the given path and the walked one are not the same file
+    os.makedirs(P("mns/x"))
+    sl = None
+    try:
+        sl = subprocess.Popen(["unshare", "-Urm", "sh", "-c", 'mount -t tmpfs t "$1" && mkdir "$1/x" && echo ok '
+                               '&& exec sleep 60', "sh", P("mns")], stdout=subprocess.PIPE, text=True)
+        ok = sl.stdout.readline().strip() == "ok"
+        given = "/proc/%d/root%s/x" % (sl.pid, P("mns"))
+        rx = pack_cmd("build", "-o", P("mb4"), "--base", "/", L("hello"), "--at", "/d=" + given) if ok else None
+    finally:
+        if sl:
+            sl.kill()
+            sl.wait()
+    check("sec M-A: a path whose walked end is another file than the path itself (/proc/<pid>/root of other mounts): "
+          "build refused", rx is not None and refused(rx) and not os.path.lexists(P("mb4/pack.json")),
+          rx and (rx.returncode, rx.stderr[-200:]))
+
+    # M-B: an outer pack's recorded --at and --rw sources turned into symlinks after it was built
+    for n in ("bdata", "brw", "bsecret", "bsecret2"):
+        os.makedirs(P(n))
+    build(P("bouter"), "--base", "/", L("hello"), "--at", "/d=" + P("bdata"), "--rw", "/w=" + P("brw"))
+    os.rename(P("bdata"), P("bdata.old"))
+    os.symlink(P("bsecret"), P("bdata"))
+    r1 = pack_cmd("build", "-o", P("bin1"), L("tools"), "--pack", P("bouter"))
+    os.unlink(P("bdata"))
+    os.rename(P("bdata.old"), P("bdata"))
+    os.rename(P("brw"), P("brw.old"))
+    os.symlink(P("bsecret2"), P("brw"))
+    r2 = pack_cmd("build", "-o", P("bin2"), L("tools"), "--pack", P("bouter"))
+    check("sec M-B: an outer pack's recorded --at source, and --rw source, that became a symlink: build --pack refused, "
+          "no pack.json", refused(r1) and refused(r2)
+          and not os.path.lexists(P("bin1/pack.json")) and not os.path.lexists(P("bin2/pack.json")),
+          [(r.returncode, r.stderr[-200:]) for r in (r1, r2)])
+
+    # L-1: the tool's own folder under an --rw source
+    os.makedirs(P("ltool/bin"))
+    shutil.copy(C.PACK, P("ltool/bin/pack"))
+    env = dict(os.environ, AOS_DAEMON_BIN=pk.DAEMON_BIN)
+    rt = subprocess.run([sys.executable, P("ltool/bin/pack"), "build", "-o", P("lt1"), "--base", "/", L("hello"),
+                         "--rw", "/w=" + P("ltool")], capture_output=True, text=True, timeout=20, env=env)
+    check("sec L-1: the tool's own folder under an --rw source: build refused, no pack.json",
+          refused(rt) and not os.path.lexists(P("lt1/pack.json")), (rt.returncode, rt.stderr[-200:]))
+
+    # L-3: pack.json a FIFO: refused, no hang
+    os.makedirs(P("lfifo"))
+    os.mkfifo(P("lfifo/pack.json"))
+    rf = pack_cmd("show", P("lfifo"))
+    check("sec L-3: a pack.json that is a FIFO: pack show refused, no hang", refused(rf), (rf.returncode, rf.stderr[-200:]))
+
+    # L-4: a planted OUT/.pack.json.tmp symlink is not followed on a rebuild
+    build(P("ltmp"), L("hello"))
+    with open(P("ltarget"), "w") as f:
+        f.write("keep\n")
+    os.symlink(P("ltarget"), P("ltmp/.pack.json.tmp"))
+    rb = pack_cmd("build", "-o", P("ltmp"), L("tools"))
+    check("sec L-4: a planted OUT/.pack.json.tmp symlink: the rebuild does not write through it, pack.json is a file",
+          open(P("ltarget")).read() == "keep\n" and not os.path.islink(P("ltmp/pack.json")),
+          (rb.returncode, rb.stderr[-200:], open(P("ltarget")).read()[:80], os.path.islink(P("ltmp/pack.json"))))
 
 
 def main():
