@@ -34,6 +34,15 @@
 
 namespace d2 {
 
+unsigned long long mnt_key(int fd) {
+    struct statx sx{};
+    if (statx(fd, "", AT_EMPTY_PATH | AT_SYMLINK_NOFOLLOW, STATX_MNT_ID_UNIQUE, &sx) == 0 && (sx.stx_mask & STATX_MNT_ID_UNIQUE))
+        return sx.stx_mnt_id;
+    if (statx(fd, "", AT_EMPTY_PATH | AT_SYMLINK_NOFOLLOW, STATX_MNT_ID, &sx) == 0 && (sx.stx_mask & STATX_MNT_ID))
+        return sx.stx_mnt_id | (1ull << 63);
+    return 0;
+}
+
 namespace {
 
 // securebits：noroot、no_setuid_fixup、keep_caps_locked、no_cap_ambient_raise，全部鎖住
@@ -79,8 +88,46 @@ std::string ns_not_ours(pid_t pid, int nsfd, dev_t dev, ino_t ino) {
 // 天空裡的路徑 → 相對於根的相對路徑（"/a/b" → "a/b"）
 std::string rel_of(const std::string& p) { return p.size() > 1 ? p.substr(1) : ""; }
 
+void fs_as(int uid, bool on);
+long mnt_id(int fd);
+
+// start -in 時 child 的掛載點怎麼建（第二次審查 N4）。in＝true：路上一段 symlink 都不准經過（parent 在它可寫的地方放的 symlink
+// 帶不走掛載點）；要建夾或空檔時，上一層在 daemon 這次新開的掛載上（child 的根、tmpfs、proc、dev、蓋在 parent tmpfs 上的那塊，
+// fresh 記它們的掛載 id）用 daemon 的權限，在從 parent 拿來的掛載上用 parent 的 uid（fs_as）：parent 自己建不了的地方，daemon 不替它建
+struct PointRule {
+    bool in = false;
+    int uid = 0;
+    std::vector<long> fresh;
+};
+PointRule PR;
+
+int open_point(int root, const std::string& rel, int flags) {
+    if (!PR.in) return openat2_in(root, rel, flags);
+    open_how how{};
+    how.flags = static_cast<unsigned long long>(flags | O_CLOEXEC);
+    how.resolve = RESOLVE_IN_ROOT | RESOLVE_NO_SYMLINKS | RESOLVE_NO_MAGICLINKS;
+    return static_cast<int>(syscall(SYS_openat2, root, rel.empty() ? "." : rel.c_str(), &how, sizeof how));
+}
+
+// 在 pfd 底下建 name（夾；或空檔：O_EXCL，已經在的不打開；link 非空＝指到 link 的 symlink）；回 0 或 -1（errno 照留）
+int make_at(int pfd, const std::string& name, bool dir, const std::string& link = "") {
+    bool as_parent = PR.in && std::find(PR.fresh.begin(), PR.fresh.end(), mnt_id(pfd)) == PR.fresh.end();
+    if (as_parent) fs_as(PR.uid, false);
+    int r = !link.empty() ? symlinkat(link.c_str(), pfd, name.c_str())
+            : dir         ? mkdirat(pfd, name.c_str(), 0755)
+                          : openat(pfd, name.c_str(), O_CREAT | O_EXCL | O_WRONLY | O_CLOEXEC | O_NOFOLLOW, 0644);
+    int e = errno;
+    if (link.empty() && !dir && r >= 0) {
+        close(r);
+        r = 0;
+    }
+    if (as_parent) fs_as(PR.uid, true);
+    errno = e;
+    return r;
+}
+
 // 在 root（天空的根）底下 mkdir -p 到 path 的上一層，回上一層的 fd；last 是最後一段。
-// 每一段都用 RESOLVE_IN_ROOT 從根開：天空裡的 symlink（含絕對路徑的）都只在天空裡解，不會碰到外面。
+// 每一段都用 RESOLVE_IN_ROOT 從根開：天空裡的 symlink（含絕對路徑的）都只在天空裡解，不會碰到外面（start -in 時一段都不准經過）。
 int parent_dir(int root, const std::string& path, std::string& last) {
     std::string rel = rel_of(path);
     size_t slash = rel.rfind('/');
@@ -93,9 +140,9 @@ int parent_dir(int root, const std::string& path, std::string& last) {
         std::string pp = s2 == std::string::npos ? "" : pre.substr(0, s2);
         std::string name = s2 == std::string::npos ? pre : pre.substr(s2 + 1);
         if (name.empty()) continue;
-        int pfd = openat2_in(root, pp, O_PATH | O_DIRECTORY);
+        int pfd = open_point(root, pp, O_PATH | O_DIRECTORY);
         if (pfd < 0) return -1;
-        int r = mkdirat(pfd, name.c_str(), 0755);
+        int r = make_at(pfd, name, true);
         int e = errno;
         close(pfd);
         if (r != 0 && e != EEXIST) {
@@ -103,25 +150,30 @@ int parent_dir(int root, const std::string& path, std::string& last) {
             return -1;
         }
     }
-    return openat2_in(root, up, O_PATH | O_DIRECTORY);
+    return open_point(root, up, O_PATH | O_DIRECTORY);
 }
 
 // 建掛載點（夾或空檔），回它的 O_PATH fd；已經在就直接用（唯讀的地方也行）
 int mkpoint(int root, const std::string& path, bool dir) {
-    int have = openat2_in(root, rel_of(path), O_PATH | (dir ? O_DIRECTORY : 0));
+    int have = open_point(root, rel_of(path), O_PATH | (dir ? O_DIRECTORY : 0));
     if (have >= 0) return have;
+    if (PR.in && errno == ELOOP) return -1;
     std::string last;
     int pfd = parent_dir(root, path, last);
     if (pfd < 0) return -1;
-    int r = dir ? mkdirat(pfd, last.c_str(), 0755) : openat(pfd, last.c_str(), O_CREAT | O_WRONLY | O_CLOEXEC | O_NOFOLLOW, 0644);
+    int r = make_at(pfd, last, dir);
     int e = errno;
-    if (!dir && r >= 0) close(r);
     close(pfd);
     if (r < 0 && e != EEXIST) {
         errno = e;
         return -1;
     }
-    return openat2_in(root, rel_of(path), O_PATH | (dir ? O_DIRECTORY : 0));
+    return open_point(root, rel_of(path), O_PATH | (dir ? O_DIRECTORY : 0));
+}
+
+// 建不了掛載點：說原因（start -in 時是 symlink 擋下的就說）
+[[noreturn]] void point_die(const std::string& dst, int e) {
+    die("mount point " + dst + (PR.in && e == ELOOP ? " (a symlink is on the way; give the real path)" : ""), e);
 }
 
 int set_attr(int dfd, const char* path, unsigned flags, uint64_t set, uint64_t clr = 0, uint64_t propagation = 0) {
@@ -263,7 +315,7 @@ bool is_dir_fd(int fd) {
 // 複製出來的那份要是不改，天空會在背後跟著外面變）
 void attach(int clone, int root, const std::string& dst, bool rw, bool nodev, const std::string& what) {
     int t = mkpoint(root, dst, is_dir_fd(clone));
-    if (t < 0) die("mount point " + dst, errno);
+    if (t < 0) point_die(dst, errno);
     uint64_t set = MOUNT_ATTR_NOSUID | (nodev ? MOUNT_ATTR_NODEV : 0) | (rw ? 0 : MOUNT_ATTR_RDONLY);
     if (set_attr(clone, "", AT_EMPTY_PATH | AT_RECURSIVE, set, 0, MS_PRIVATE) != 0) die("set flags on " + what, errno);
     if (move_mount(clone, "", t, "", MOVE_MOUNT_F_EMPTY_PATH | MOVE_MOUNT_T_EMPTY_PATH) != 0) die("attach " + what, errno);
@@ -275,12 +327,13 @@ void attach(int clone, int root, const std::string& dst, bool rw, bool nodev, co
 void mount_fs(int root, const std::string& dst, const char* type, uint64_t attrs,
               const std::vector<std::pair<std::string, std::string>>& opts) {
     int t = mkpoint(root, dst, true);
-    if (t < 0) die("mount point " + dst, errno);
+    if (t < 0) point_die(dst, errno);
     std::string step;
     int m = new_fs(type, attrs, opts, step);
     if (m < 0) die(step + " at " + dst, errno);
     if (move_mount(m, "", t, "", MOVE_MOUNT_F_EMPTY_PATH | MOVE_MOUNT_T_EMPTY_PATH) != 0)
         die(std::string("mount ") + type + " at " + dst, errno);
+    PR.fresh.push_back(mnt_id(m));   // daemon 新開的：上面的掛載點用 daemon 的權限建（start -in，N4）
     close(m);
     close(t);
 }
@@ -458,6 +511,8 @@ void fs_as(int uid, bool on) {
     if (!on) {
         setfsgid(static_cast<gid_t>(uid));
         setfsuid(static_cast<uid_t>(uid));
+        // 兩個都要換到（第二次審查 N5：setfsgid 以前沒查；-1 不是合法的 id，只回現在的值）
+        if (static_cast<int>(setfsgid(static_cast<gid_t>(-1))) != uid) die("setfsgid " + std::to_string(uid), EPERM);
         if (static_cast<int>(setfsuid(static_cast<uid_t>(-1))) != uid) die("setfsuid " + std::to_string(uid), EPERM);
     }
     if (syscall(SYS_capget, &h, d) != 0) die("capget", errno);
@@ -488,8 +543,11 @@ int open_in_parent(int proot, const std::string& path, int flags, mode_t mode, c
     return fd;
 }
 
-// 把 parent 的根那塊 tmpfs（唯讀、只有夾、空檔與 symlink：掛載點與設定裡的 symlink）照樣抄進 child 自己的根
-void copy_skel(int from, int to, int depth) {
+// 把 parent 的根那塊 tmpfs（唯讀、只有夾、空檔與 symlink：掛載點與設定裡的 symlink）照樣抄進 child 自己的根。
+// 條目最多 SKEL_MAX 個、最深 64 層，超過就不抄、起不來（第二次審查 N1 第 5 點：不讓一棵大樹拖到 10 秒逾時；parent 的根是 daemon
+// 照它的設定建的，正常只有幾十個）
+const int SKEL_MAX = 4096;
+void copy_skel(int from, int to, int depth, int& count) {
     if (depth > 64) die("copy the parent's root: too deep", ELOOP);
     int rd = openat(from, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
     DIR* dir = rd < 0 ? nullptr : fdopendir(rd);
@@ -497,6 +555,8 @@ void copy_skel(int from, int to, int depth) {
     while (dirent* e = readdir(dir)) {
         std::string n = e->d_name;
         if (n == "." || n == "..") continue;
+        if (++count > SKEL_MAX)
+            die("copy the parent's root: it holds more than " + std::to_string(SKEL_MAX) + " entries (mount points and symlinks); refused", E2BIG);
         struct stat st;
         if (fstatat(dirfd(dir), n.c_str(), &st, AT_SYMLINK_NOFOLLOW) != 0) die("copy the parent's root: stat " + n, errno);
         if (S_ISDIR(st.st_mode)) {
@@ -504,7 +564,7 @@ void copy_skel(int from, int to, int depth) {
             int a = openat(dirfd(dir), n.c_str(), O_PATH | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
             int b = openat(to, n.c_str(), O_PATH | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
             if (a < 0 || b < 0) die("copy the parent's root: open " + n, errno);
-            copy_skel(a, b, depth + 1);
+            copy_skel(a, b, depth + 1, count);
             close(a);
             close(b);
         } else if (S_ISLNK(st.st_mode)) {
@@ -593,6 +653,7 @@ void scrub_copied(int root, long root_id, const std::vector<long>& tops, dev_t a
         if (t < 0) die(step + " over the parent's tmpfs at " + m.point, errno);
         if (move_mount(t, "", fd, "", MOVE_MOUNT_F_EMPTY_PATH | MOVE_MOUNT_T_EMPTY_PATH) != 0)
             die("put a fresh tmpfs over the parent's at " + m.point, errno);
+        PR.fresh.push_back(mnt_id(t));
         close(t);
         close(fd);
         fresh.push_back(m.id);
@@ -603,7 +664,7 @@ void scrub_copied(int root, long root_id, const std::vector<long>& tops, dev_t a
 long attach_tree(int clone, int root, const std::string& dst) {
     long id = mnt_id(clone);
     int t = mkpoint(root, dst, is_dir_fd(clone));
-    if (t < 0) die("mount point " + dst, errno);
+    if (t < 0) point_die(dst, errno);
     if (set_attr(clone, "", AT_EMPTY_PATH | AT_RECURSIVE, 0, 0, MS_PRIVATE) != 0) die("set propagation on the copy of " + dst, errno);
     if (move_mount(clone, "", t, "", MOVE_MOUNT_F_EMPTY_PATH | MOVE_MOUNT_T_EMPTY_PATH) != 0) die("attach the copy of " + dst, errno);
     close(t);
@@ -630,9 +691,11 @@ long attach_tree(int clone, int root, const std::string& dst) {
         if (W.cgfd >= 0 && (cg_clone = open_tree(AT_FDCWD, "/cgroup", OPEN_TREE_CLONE | OPEN_TREE_CLOEXEC)) < 0)
             die("clone the cgroup directory", errno);
     }
-    // start -in：parent 的 mount namespace 與根先握住；daemon 的目錄（aos-procfs）與 cgroup 夾是哪個裝置也先記下
-    //（從 parent 複製來的樹裡有它們就卸掉：init 的 child 不帶 /aos、/cgroup）。daemon 的目錄照小世界的 mountinfo 看，不去問 FUSE
-    int pns = -1, proot = -1;
+    // start -in：parent 的 mount namespace 先握住；daemon 的目錄（aos-procfs）與 cgroup 夾是哪個裝置也先記下
+    //（從 parent 複製來的樹裡有它們就卸掉：init 的 child 不帶 /aos、/cgroup）。daemon 的目錄照小世界的 mountinfo 看，不去問 FUSE。
+    // 根不從 /proc/<PID>/root 拿（第二次審查 N1：主行程開了自己的 user namespace 就能 chroot，那個根就不是 daemon 給的）：
+    // 下面 setns 進那份 mount namespace 後的 "/" 就是它的根，再對 parent 起的時候記下的掛載 id
+    int pns = -1;
     dev_t aos_dev = 0, cg_dev = 0;
     if (in.parent_pid > 0) {
         for (const auto& m : my_mountinfo())
@@ -641,10 +704,16 @@ long attach_tree(int clone, int root, const std::string& dst) {
         if (W.cgfd >= 0 && fstat(W.cgfd, &cst) == 0) cg_dev = cst.st_dev;
         std::string base = std::to_string(in.parent_pid);
         pns = openat(W.procfd, (base + "/ns/mnt").c_str(), O_RDONLY | O_CLOEXEC);
-        proot = openat(W.procfd, (base + "/root").c_str(), O_PATH | O_DIRECTORY | O_CLOEXEC);
-        if (pns < 0 || proot < 0) die("open the mount namespace of " + in.parent, errno);
+        if (pns < 0) die("open the mount namespace of " + in.parent, errno);
         if (std::string why = ns_not_ours(in.parent_pid, pns, in.parent_mntns_dev, in.parent_mntns_ino); !why.empty())
             die(in.parent + ": " + why, EPERM);
+        // N5：主執行緒開的 netfd 要是 parent 起的時候量的那份 network namespace
+        struct stat nst;
+        if (netfd >= 0 && (fstat(netfd, &nst) != 0 || in.parent_netns_ino == 0 || nst.st_dev != in.parent_netns_dev ||
+                           nst.st_ino != in.parent_netns_ino))
+            die(in.parent + ": its main process is in a network namespace that is not the one it started with; not followed", EPERM);
+        PR.in = true;
+        PR.uid = in.parent_uid;
     }
 
     // 1. 進原本那一層（daemon 換根之前的世界、daemon 握著的那一層）：設定裡的路徑都照那一層解
@@ -711,17 +780,56 @@ long attach_tree(int clone, int root, const std::string& dst) {
         const std::string& pa = in.parent;
         if (setns(pns, CLONE_NEWNS) != 0) die("enter the mount namespace of " + pa, errno);
         close(pns);
+        // 第二次審查 N1：setns 之後這個行程的根就是那份 mount namespace 的根（上面疊的最上面那個），不經 /proc/<PID>/root。
+        // 它要是 daemon 替 parent 組的那塊：tmpfs、唯讀、掛載 id 跟 parent 起的時候量的一樣、mountinfo 裡就在 "/"
+        int proot = open("/", O_PATH | O_DIRECTORY | O_CLOEXEC);
+        if (proot < 0) die("open the root of " + pa + "'s ns", errno);
         fs_as(in.parent_uid, false);
-        if ((skel = open_tree(proot, "", OPEN_TREE_CLONE | OPEN_TREE_CLOEXEC | AT_EMPTY_PATH)) < 0) die("copy the root of " + pa, errno);
         long rid = mnt_id(proot);
         auto pmi = my_mountinfo();
+        {
+            struct statfs sf;
+            struct statvfs sv;
+            bool at_slash = false;
+            for (const auto& m : pmi) at_slash = at_slash || (m.id == rid && m.point == "/");
+            if (fstatfs(proot, &sf) != 0 || sf.f_type != TMPFS_MAGIC || fstatvfs(proot, &sv) != 0 || !(sv.f_flag & ST_RDONLY) ||
+                in.parent_root_mnt == 0 || mnt_key(proot) != in.parent_root_mnt || !at_slash)
+                die("the root of " + pa + "'s ns is not the read-only tmpfs the daemon made for it; not followed", EPERM);
+        }
+        if ((skel = open_tree(proot, "", OPEN_TREE_CLONE | OPEN_TREE_CLOEXEC | AT_EMPTY_PATH)) < 0) die("copy the root of " + pa, errno);
+        // 根上的每個掛載：從根往下開（一段 symlink 都不准經過），開到的要是 mountinfo 那一筆（或疊在它上面同一位置的）；
+        // 被別的根上的掛載整個蓋住的（點在它底下，例 /m/sub 被後掛的 /m 蓋住）照舊複製那個位置上看得到的
         for (const auto& m : pmi) {
             if (m.parent != rid || m.id == rid) continue;
-            bool seen = false;
+            bool seen = false, covered = false;
             for (const auto& t : tops) seen = seen || t.first == m.point;
             if (seen) continue;
-            int c = open_tree(proot, rel_of(m.point).c_str(), OPEN_TREE_CLONE | OPEN_TREE_CLOEXEC | AT_RECURSIVE | AT_SYMLINK_NOFOLLOW);
+            for (const auto& o : pmi)
+                covered = covered || (o.parent == rid && o.id != rid && o.point != m.point && m.point.rfind(o.point + "/", 0) == 0);
+            open_how how{};
+            how.flags = O_PATH | O_CLOEXEC;
+            how.resolve = RESOLVE_IN_ROOT | RESOLVE_NO_SYMLINKS | RESOLVE_NO_MAGICLINKS;
+            std::string rel = rel_of(m.point);
+            int fd = static_cast<int>(syscall(SYS_openat2, proot, rel.c_str(), &how, sizeof how));
+            if (fd < 0) {
+                int e = errno;
+                die("copy " + pa + "'s mount at " + m.point + (e == ELOOP ? " (a symlink is on the way)" : ""), e);
+            }
+            std::vector<long> chain{m.id};   // m 與疊在它上面、同一位置的
+            for (bool grew = true; grew;) {
+                grew = false;
+                for (const auto& o : pmi)
+                    if (o.point == m.point && std::find(chain.begin(), chain.end(), o.parent) != chain.end() &&
+                        std::find(chain.begin(), chain.end(), o.id) == chain.end()) {
+                        chain.push_back(o.id);
+                        grew = true;
+                    }
+            }
+            if (!covered && std::find(chain.begin(), chain.end(), mnt_id(fd)) == chain.end())
+                die("copy " + pa + "'s mount at " + m.point + ": another mount is there (did it move just now? try again)", EAGAIN);
+            int c = open_tree(fd, "", OPEN_TREE_CLONE | OPEN_TREE_CLOEXEC | AT_EMPTY_PATH | AT_RECURSIVE);
             if (c < 0) die("copy " + pa + "'s mount at " + m.point, errno);
+            close(fd);
             tops.emplace_back(m.point, c);
         }
         for (size_t i = 0; i < mounts.size(); ++i) {
@@ -758,16 +866,27 @@ long attach_tree(int clone, int root, const std::string& dst) {
             }
         }
         // stdout、stderr：要是一般的檔，不在 proc、sysfs、cgroup、FUSE（含 daemon 的目錄）上（那些檔的權限不只看檔案的權限位）
+        //（第二次審查 N3）先 O_PATH 開（不真的打開：parent 放的 FIFO 不會卡住、裝置不會被碰），沒有才建（O_EXCL、O_NONBLOCK）；
+        // 查過是一般的檔，再經 /proc/self/fd 照同一個 inode 開來寫（權限照 parent 的 uid）
         auto out_in_parent = [&](int& fd, const std::string& p, const char* what) {
             if (p.empty()) return;
             close(fd);
-            fd = open_in_parent(proot, p, O_WRONLY | O_CREAT | O_APPEND, 0644, what, pa);
+            open_how how{};
+            how.flags = O_PATH | O_CLOEXEC;
+            how.resolve = RESOLVE_IN_ROOT | RESOLVE_NO_SYMLINKS | RESOLVE_NO_MAGICLINKS;
+            int pf = static_cast<int>(syscall(SYS_openat2, proot, rel_of(p).c_str(), &how, sizeof how));
+            if (pf < 0 && errno == ENOENT)
+                close(open_in_parent(proot, p, O_WRONLY | O_CREAT | O_EXCL | O_NOCTTY | O_NONBLOCK, 0644, what, pa));
+            if (pf < 0) pf = open_in_parent(proot, p, O_PATH, 0, what, pa);
             struct stat st;
             struct statfs sf;
-            if (fstat(fd, &st) != 0 || fstatfs(fd, &sf) != 0) die(std::string(what) + " " + p + ": stat", errno);
+            if (fstat(pf, &st) != 0 || fstatfs(pf, &sf) != 0) die(std::string(what) + " " + p + ": stat", errno);
             if (!S_ISREG(st.st_mode) || sf.f_type == PROC_SUPER_MAGIC || sf.f_type == SYSFS_MAGIC || sf.f_type == CGROUP2_SUPER_MAGIC ||
                 sf.f_type == FUSE_SUPER_MAGIC || (aos_dev && st.st_dev == aos_dev) || (cg_dev && st.st_dev == cg_dev))
-                die(std::string(what) + " " + p + " in " + pa + "'s ns is not a plain file (proc, sysfs, cgroup and FUSE files are refused)", EPERM);
+                die(std::string(what) + " " + p + " in " + pa + "'s ns is not a plain file (FIFOs, devices, proc, sysfs, cgroup and FUSE files are refused)", EPERM);
+            fd = openat(W.procfd, ("self/fd/" + std::to_string(pf)).c_str(), O_WRONLY | O_APPEND | O_NOCTTY | O_CLOEXEC);
+            if (fd < 0) die(std::string(what) + " " + p + " in " + pa + "'s ns: open for writing", errno);
+            close(pf);
         };
         out_in_parent(fout, cfg.stdout_path, "stdout");
         out_in_parent(ferr, cfg.stderr_path, "stderr");
@@ -798,9 +917,11 @@ long attach_tree(int clone, int root, const std::string& dst) {
     if (root < 0) die(step + " (the root)", errno);
     if (move_mount(root, "", AT_FDCWD, "/", MOVE_MOUNT_F_EMPTY_PATH) != 0) die("attach the root tmpfs", errno);
     long root_id = mnt_id(root);
+    PR.fresh.push_back(root_id);
     if (in.parent_pid > 0) {
         // parent 的根：抄夾與 symlink；根上的每個掛載（連底下的）掛回同一個位置；再整理（卸 daemon 的、tmpfs 蓋新的）
-        copy_skel(skel, root, 0);
+        int count = 0;
+        copy_skel(skel, root, 0, count);
         close(skel);
         std::vector<long> ids;
         for (auto& [path, c] : tops) ids.push_back(attach_tree(c, root, path));
@@ -844,7 +965,10 @@ long attach_tree(int clone, int root, const std::string& dst) {
         } else if (e.kind == "symlink") {
             std::string last;
             int pfd = parent_dir(root, e.dst, last);
-            if (pfd < 0 || symlinkat(e.src.c_str(), pfd, last.c_str()) != 0) die("symlink " + e.dst, errno);
+            if (pfd < 0 || make_at(pfd, last, false, e.src) != 0) {
+                int er = errno;
+                die("symlink " + e.dst + (PR.in && er == ELOOP ? " (a symlink is on the way; give the real path)" : ""), er);
+            }
             close(pfd);
         }
     }
@@ -872,9 +996,16 @@ long attach_tree(int clone, int root, const std::string& dst) {
     // 6. 告訴 daemon 天空組好了（daemon 趁這時讀 mountinfo），等它說可以走
     //    連同自己的 mount namespace（dev、ino；之後 ctl mount／umount、start -in 只認這份，審查 F2）。自己量：start -in 的 fsuid 換過，
     //    daemon 從外面 stat 它的 /proc/<PID>/ns/mnt 會被拒
-    struct stat mst;
+    //    還有根那塊 tmpfs 的掛載 id 與自己的 network namespace（進它天空時先對，第二次審查 N1、N5）
+    struct stat mst, nst;
     if (fstatat(W.procfd, "self/ns/mnt", &mst, 0) != 0) die("stat own mount namespace", errno);
-    say(report_fd, std::string("B") + hp + " " + std::to_string(mst.st_dev) + " " + std::to_string(mst.st_ino) + "\n");
+    if (fstatat(W.procfd, "self/ns/net", &nst, 0) != 0) die("stat own network namespace", errno);
+    int me = open("/", O_PATH | O_DIRECTORY | O_CLOEXEC);
+    unsigned long long rk = me < 0 ? 0 : mnt_key(me);
+    if (rk == 0) die("read the mount id of the root", errno);
+    close(me);
+    say(report_fd, std::string("B") + hp + " " + std::to_string(mst.st_dev) + " " + std::to_string(mst.st_ino) + " " + std::to_string(rk) +
+                       " " + std::to_string(nst.st_dev) + " " + std::to_string(nst.st_ino) + "\n");
     char g = 0;
     if (read(go, &g, 1) != 1 || g != 'G') _exit(1);
 
@@ -1025,12 +1156,11 @@ std::string in_ns_helper(const Spawned& sp, const std::string& what, F fn, std::
         close(st[0]);
         report_fd = st[1];
         std::string base = std::to_string(sp.pid);
-        int rootfd = openat(W.procfd, (base + "/root").c_str(), O_PATH | O_DIRECTORY | O_CLOEXEC);
         int nsfd = openat(W.procfd, (base + "/ns/mnt").c_str(), O_RDONLY | O_CLOEXEC);
-        if (rootfd < 0 || nsfd < 0) die("open the proc's root", errno);
+        if (nsfd < 0) die("open the proc's mount namespace", errno);
         if (std::string why = ns_not_ours(sp.pid, nsfd, sp.mntns_dev, sp.mntns_ino); !why.empty()) die(why, EPERM);
         if (setns(W.orignsfd, CLONE_NEWNS) != 0) die("setns", errno);
-        fn(rootfd, nsfd);
+        fn(nsfd);
         _exit(0);
     }
     close(st[1]);
@@ -1052,9 +1182,14 @@ std::string in_ns_helper(const Spawned& sp, const std::string& what, F fn, std::
     return msg.empty() ? "" : msg.substr(1);
 }
 
-void enter_ns(int rootfd, int nsfd) {
+// 進那隻的 mount namespace：setns 之後這個行程的根就是那份的根，不經 /proc/<PID>/root（第二次審查 N2：主行程 chroot 過的話那不是
+// daemon 給的根）；要是它起的時候量的那塊（掛載 id 一樣）
+void enter_ns(int nsfd, const Spawned& sp) {
     if (setns(nsfd, CLONE_NEWNS) != 0) die("setns into the ns", errno);
-    if (fchdir(rootfd) != 0 || chroot(".") != 0 || chdir("/") != 0) die("chroot into the ns", errno);
+    if (chdir("/") != 0) die("chdir into the ns", errno);
+    int r = open("/", O_PATH | O_DIRECTORY | O_CLOEXEC);
+    if (r < 0 || sp.root_mnt == 0 || mnt_key(r) != sp.root_mnt) die("the root of its ns is not the one the daemon made for it; not followed", EPERM);
+    close(r);
 }
 
 }  // namespace
@@ -1063,6 +1198,7 @@ std::string spawn(const ProcConfig& cfg, bool init, long seq, Spawned& out, cons
     if ((!init || cfg.landlock) && W.landlock_abi < 1)
         return std::string("LandlockUnavailable this kernel has no Landlock; ") +
                (init ? "init asked for it (locks.landlock true)" : "only init may run without it");
+    if (init && cfg.role == "net") return "ConfigBad init cannot have \"role\": \"net\"";   // 審查 F3（設定那邊 uid 0 已經擋了，這裡再擋一次）
     if (cfg.landlock_scoped && (init || W.landlock_abi < 6))
         return init ? std::string("ConfigBad init cannot have locks.landlock \"scoped\"")
                     : "LandlockUnavailable locks.landlock \"scoped\" needs Landlock ABI 6 (Linux 6.12), have " + std::to_string(W.landlock_abi);
@@ -1190,11 +1326,15 @@ std::string spawn(const ProcConfig& cfg, bool init, long seq, Spawned& out, cons
     out.host_pid = std::atol(msg.c_str() + 1);
     // 它的 mount namespace（子行程還沒 exec、自己量的，是 daemon 組好的那份）：之後 ctl mount／umount、start -in 只認這份（審查 F2）
     {
-        unsigned long long dv = 0, ino = 0;
-        if (sscanf(msg.c_str() + 1, "%*s %llu %llu", &dv, &ino) != 2 || (dv == 0 && ino == 0))
-            return fail("Internal the child did not report its mount namespace");
+        unsigned long long dv = 0, ino = 0, rk = 0, ndv = 0, nino = 0;
+        if (sscanf(msg.c_str() + 1, "%*s %llu %llu %llu %llu %llu", &dv, &ino, &rk, &ndv, &nino) != 5 || (dv == 0 && ino == 0) || rk == 0 ||
+            nino == 0)
+            return fail("Internal the child did not report its mount namespace, root mount and network namespace");
         out.mntns_dev = static_cast<dev_t>(dv);
         out.mntns_ino = static_cast<ino_t>(ino);
+        out.root_mnt = rk;
+        out.netns_dev = static_cast<dev_t>(ndv);
+        out.netns_ino = static_cast<ino_t>(nino);
     }
     std::string now = iso_now();   // ns.json 的 at：天空組好的時間
     for (auto& m : out.mounts) m.at = now;
@@ -1209,11 +1349,11 @@ std::string spawn(const ProcConfig& cfg, bool init, long seq, Spawned& out, cons
 }
 
 std::string live_mount(const Spawned& sp, const std::string& src, const std::string& dst, bool rw, std::string& real) {
-    return in_ns_helper(sp, "mount", [&](int rootfd, int nsfd) {
+    return in_ns_helper(sp, "mount", [&](int nsfd) {
         std::string r, step;
         int c = clone_src(src, "", r, step);
         if (c < 0) die(step, errno);
-        enter_ns(rootfd, nsfd);
+        enter_ns(nsfd, sp);
         int root = open("/", O_PATH | O_DIRECTORY | O_CLOEXEC);
         // 掛載點不在而根是唯讀時：暫時把根改成可寫、建好再改回（sky-1125 的做法）
         int t = mkpoint(root, dst, is_dir_fd(c));
@@ -1224,7 +1364,7 @@ std::string live_mount(const Spawned& sp, const std::string& src, const std::str
             set_attr(root, "", AT_EMPTY_PATH, MOUNT_ATTR_RDONLY);
             errno = e;
         }
-        if (t < 0) die("mount point " + dst, errno);
+        if (t < 0) point_die(dst, errno);
         close(t);
         attach(c, root, dst, rw, true, src);
         say(report_fd, "R" + esc(r) + "\n");
@@ -1232,8 +1372,8 @@ std::string live_mount(const Spawned& sp, const std::string& src, const std::str
 }
 
 std::string live_umount(const Spawned& sp, const std::string& dst) {
-    return in_ns_helper(sp, "umount", [&](int rootfd, int nsfd) {
-        enter_ns(rootfd, nsfd);
+    return in_ns_helper(sp, "umount", [&](int nsfd) {
+        enter_ns(nsfd, sp);
         if (umount2(dst.c_str(), MNT_DETACH | UMOUNT_NOFOLLOW) != 0) die("umount " + dst, errno);
     });
 }

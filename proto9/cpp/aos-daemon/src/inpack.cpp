@@ -42,8 +42,9 @@ std::string inpack_config(const std::string& parent, const ProcConfig& pcfg, con
         return B + "net host: " + parent + " has its own network namespace (net none), so a proc inside it cannot have the host's";
     // 網路 proc 那一套不進包裡（【擬】）：放寬的 Landlock、tun、向網路 proc 要 netns 都只給頂層的；包裡的照舊跟 parent 的網路走
     if (child.net == "proc") return B + "net {\"proc\": …}: a proc started inside " + parent + " uses " + parent + "'s network; leave net out";
-    if (child.landlock_scoped) return B + "locks.landlock \"scoped\" is not for a proc started inside another";
-    if (pcfg.landlock_scoped) return B + parent + " has locks.landlock \"scoped\" (a net proc); procs cannot be started inside it";
+    // 審查 F3：網路 proc（"role": "net"）不在包裡起、也不當 parent（有沒有 scoped 都一樣）
+    if (child.role == "net" || child.landlock_scoped) return B + "a net proc (\"role\": \"net\") cannot be started inside another";
+    if (pcfg.role == "net" || pcfg.landlock_scoped) return B + parent + " is a net proc (\"role\": \"net\"); procs cannot be started inside it";
     // proc、dev 只在 parent 也有時給（新開的 proc 看得到整個 daemon 的 PID namespace、dev 給五個裝置檔：parent 沒有就是多給）。
     // tmpfs 照給：一塊新的空 tmpfs 碰不到誰的檔，頁算在 child 的 cgroup（在 parent 的底下）
     for (const auto& e : child.ns)

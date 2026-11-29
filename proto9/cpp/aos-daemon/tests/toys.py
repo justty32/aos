@@ -539,15 +539,16 @@ def unshro(out, name, uid_line, dst):
     time.sleep(1000)
 
 
-def unshchroot(out, name, uid_line):
+def unshchroot(out, name, uid_line, where="/tmp"):
     """審查 F2 的另一半：主行程只 unshare user namespace（mount namespace 還是 daemon 開的那份），用那裡的 CAP_SYS_CHROOT chroot 到
-    /tmp，寫 OUT/NAME.ready（chroot 之前開好的夾 fd），然後睡。"""
+    WHERE（預設 /tmp；"-"＝不 chroot，只開 user namespace），寫 OUT/NAME.ready（chroot 之前開好的夾 fd），然後睡。"""
     os.unshare(os.CLONE_NEWUSER)
     with open("/proc/self/uid_map", "w") as f:
         f.write(uid_line + "\n")
     od = os.open(out, os.O_RDONLY | os.O_DIRECTORY)
-    os.chroot("/tmp")
-    os.chdir("/")
+    if where != "-":
+        os.chroot(where)
+        os.chdir("/")
     fd = os.open("ready", os.O_WRONLY | os.O_CREAT, 0o644, dir_fd=od)
     os.close(fd)
     os.rename("ready", name + ".ready", src_dir_fd=od, dst_dir_fd=od)
@@ -788,8 +789,8 @@ def main():
         netproc(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], int(sys.argv[6]), sys.argv[7])
     elif mode == "unshro":    # unshro OUT NAME UID_MAP_LINE DST：見 unshro()（不回來）
         unshro(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5])
-    elif mode == "unshchroot":   # unshchroot OUT NAME UID_MAP_LINE：見 unshchroot()（不回來）
-        unshchroot(sys.argv[2], sys.argv[3], sys.argv[4])
+    elif mode == "unshchroot":   # unshchroot OUT NAME UID_MAP_LINE [WHERE]：見 unshchroot()（不回來）
+        unshchroot(sys.argv[2], sys.argv[3], sys.argv[4], *sys.argv[5:6])
     elif mode == "netc":      # netc OUT NAME：見 netc()，結果寫 OUT/NAME.txt，然後睡
         put(sys.argv[2], sys.argv[3] + ".txt", netc())
         time.sleep(1e6)

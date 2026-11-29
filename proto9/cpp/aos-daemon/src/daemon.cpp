@@ -245,6 +245,9 @@ std::string start_proc(const ProcConfig& cfg0, bool init, const std::string& par
             if (!np->alive) return "NetProcDead " + cfg.net_proc + " is not running";
             if (np->init) return "ConfigBad init cannot be a net proc";
             if (np->cfg.uid < 1) return "ConfigBad net proc " + cfg.net_proc + " runs as uid 0; a net proc needs a uid of 1 or more";
+            // 審查 F3：只認設定寫了 "role": "net" 的（普通 proc 的 socket 一個字都不送）
+            if (np->cfg.role != "net")
+                return "ConfigBad " + cfg.net_proc + " has no \"role\": \"net\" in its config, so it cannot be a net proc";
             if (np->cfg.uid == cfg.uid)
                 return "ConfigBad uid " + std::to_string(cfg.uid) + " is the uid of net proc " + cfg.net_proc +
                        " (it would own the network namespace it gets); use another uid";
@@ -277,6 +280,9 @@ std::string start_proc(const ProcConfig& cfg0, bool init, const std::string& par
         in.parent_uid = pp->cfg.uid;
         in.parent_mntns_dev = pp->sp.mntns_dev;
         in.parent_mntns_ino = pp->sp.mntns_ino;
+        in.parent_root_mnt = pp->sp.root_mnt;
+        in.parent_netns_dev = pp->sp.netns_dev;
+        in.parent_netns_ino = pp->sp.netns_ino;
         in.cgroup = pp->sp.cgroup;
         in.seccomp = pp->sp.seccomp;
         if (pp->cfg.net != "host" &&

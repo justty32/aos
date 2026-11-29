@@ -326,15 +326,24 @@ ProcConfig parse_config(const std::string& text, const std::string& path) {
                 c.net = str(v, "net");
                 if (c.net != "none" && c.net != "host") bad(what);
             }
+        } else if (k == "role") {
+            // 審查 F3（使用者 11-29：scoped 的 Landlock 只給網路 proc）：放寬（scoped、dev tun）要設定明寫自己是網路 proc
+            if (!v.is_string() || v.get<std::string>() != "net")
+                bad("role must be \"net\" (a net proc; the only role) or left out, not " + v.dump());
+            c.role = "net";
         } else if (k == "stdout" || k == "stderr") {
             (k == "stdout" ? c.stdout_path : c.stderr_path) = clean_path(str(v, k), k);
         } else {
-            bad("unknown key " + k + " (name, argv, env, cwd, ns, root_size, uid, locks, net, stdout, stderr, daemon_access, daemon_path)");
+            bad("unknown key " + k + " (name, argv, env, cwd, ns, root_size, uid, locks, net, role, stdout, stderr, daemon_access, daemon_path)");
         }
     }
     if (c.name.empty()) bad("name is missing");
-    if (c.landlock_scoped && c.uid < 1)
-        bad("locks.landlock \"scoped\" needs a uid of 1 or more (a net proc maps its own uid in its user namespace; uid 0 cannot)");
+    if (c.landlock_scoped && c.role != "net")
+        bad("locks.landlock \"scoped\" is only for a net proc (\"role\": \"net\" in its config)");
+    for (const auto& e : c.ns)
+        if (e.tun && c.role != "net") bad("dev \"tun\" is only for a net proc (\"role\": \"net\" in its config, with locks.landlock \"scoped\")");
+    if (c.role == "net" && c.uid < 1)
+        bad("\"role\": \"net\" needs a uid of 1 or more (a net proc maps its own uid in its user namespace; uid 0 cannot)");
     for (const auto& e : c.ns)
         if (e.tun && !c.landlock_scoped) bad("dev \"tun\" is only for a proc with locks.landlock \"scoped\" (a net proc)");
     if (c.net == "proc" && c.net_proc == c.name) bad("net.proc names the proc itself");

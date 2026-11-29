@@ -2956,6 +2956,7 @@ def t_inpacksec():
     r = d.ctl("start -in pn " + kid(d, "f6t", ["sleep"], [ent("tmpfs", "/t")]))
     check("inpacksec: 6. a tmpfs in a child of a parent without one -> done (a fresh empty tmpfs gives no file of anyone)",
           r == (0, "done", "-"), r)
+    inpacksec_review2(d, proj)
     check("inpacksec: SIGTERM -> daemon exits 0", d.stop() == 0, d.err()[-500:])
     # 5. 外面在 parent 起來之後才掛的（daemon 握著的那一層是 slave、會收到；parent 的天空是 private、收不到）：child 也不能看到
     if not shutil.which("unshare"):
@@ -2983,6 +2984,75 @@ def t_inpacksec():
     except subprocess.TimeoutExpired:
         rc = None
     check("inpacksec: 5. closing stdin stops the daemon (exit 0)", rc == 0, rc)
+
+
+def inpacksec_review2(d, proj):
+    """第二次審查（審 2b1631ab6）的 N1～N4：parent 自己開 user namespace（再 chroot 到可寫的 bind）、stdout 是 FIFO、child 的掛載點
+    路上有 parent 放的 symlink、掛載點建在 parent 寫不了的地方。pa 是 t_inpacksec 的那隻（uid 0，/work＝proj 可寫，/out 可寫）。"""
+    # N3：parent 在可寫的 /out 放一個 FIFO 當 child 的 stdout（沒有人讀，照舊會卡在 open 直到 10 秒逾時）
+    fifo = os.path.join(d.dir, "n3.fifo")
+    os.mkfifo(fifo)
+    t0 = time.monotonic()
+    r = d.ctl("start -in pa " + kid(d, "n3", ["sleep"], stdout="/out/n3.fifo"))
+    took = time.monotonic() - t0
+    check("inpacksec: N3 stdout is a FIFO the parent planted in its rw bind -> refused at once (%.1f s, not the 10 s timeout): %s" % (took, r[2]),
+          r[0] == errno.EIO and "StartFailed" in (r[2] or "") and "not a plain file" in (r[2] or "") and took < 5 and
+          not os.path.exists(d.root + "/procs/n3"), (r, took))
+    # N4：parent 在可寫的 /work 放 dl -> sub；child 的 tmpfs 掛在 /work/dl/x（照舊會跟著 symlink 在外面的 proj/sub 底下建 x）
+    os.symlink("sub", proj + "/dl")
+    r = d.ctl("start -in pa " + kid(d, "n4", ["sleep"], [ent("tmpfs", "/work/dl/x")]))
+    check("inpacksec: N4 a child's mount point through a symlink the parent planted -> refused, nothing made outside (%s)" % r[2],
+          r[0] == errno.EIO and "a symlink is on the way" in (r[2] or "") and not os.path.lexists(proj + "/sub/x"), r)
+    r = d.ctl("start -in pa " + kid(d, "n4ok", ["probe", "/out", "n4ok", "/work/sub/y"], [ent("tmpfs", "/work/sub/y")]))
+    check("inpacksec: N4 ... the same mount point by its real path -> done (the parent, uid 0, may make it)",
+          r == (0, "done", "-") and results(d, "n4ok").get("/work/sub/y", "").strip() == "ok" and os.path.isdir(proj + "/sub/y"), r)
+    if d.status().get("subuid", "none") == "none":
+        check("inpacksec: N1, N4 uid cases (skip) no subuid", True)
+        return
+    os.chmod(d.dir, 0o777)   # uid 1 的 parent 要寫 ready
+    # N4：uid 1 的 parent，可寫的 bind 底下是外面使用者的夾（0755，uid 1 寫不了）；child 的掛載點照舊由 daemon 用自己的權限建
+    nop, okw = os.path.join(d.dir, "nopriv"), os.path.join(d.dir, "okw")
+    os.makedirs(nop)
+    os.makedirs(okw)
+    os.chmod(okw, 0o777)
+    r = d.ctl("start " + config(d.dir, "pq", ["sleep"], ns=base_ns(d.dir) + [bind(nop, "/np", True), bind(okw, "/ok", True)], uid=1))
+    r1 = d.ctl("start -in pq " + kid(d, "n4u", ["sleep"], [ent("tmpfs", "/np/made")], uid=1))
+    check("inpacksec: N4 a uid-1 parent: a child's mount point in a folder uid 1 cannot write -> refused, not made by the daemon (%s)" % r1[2],
+          r == (0, "done", "-") and r1[0] == errno.EIO and "Permission denied" in (r1[2] or "") and not os.path.exists(nop + "/made"), (r, r1))
+    r1 = d.ctl("start -in pq " + kid(d, "n4s", ["sleep"], [symlink("/usr", "/np/lnk")], uid=1))
+    check("inpacksec: N4 ... a child's symlink entry in that folder -> refused, not made by the daemon (%s)" % r1[2],
+          r1[0] == errno.EIO and "Permission denied" in (r1[2] or "") and not os.path.lexists(nop + "/lnk"), r1)
+    r1 = d.ctl("start -in pq " + kid(d, "n4v", ["sleep"], [ent("tmpfs", "/ok/made")], uid=1))
+    check("inpacksec: N4 ... in a folder uid 1 can write -> done", r1 == (0, "done", "-") and os.path.isdir(okw + "/made"), r1)
+    # N1：uid 1 的 parent 自己 unshare user namespace，chroot 到自己可寫的 /work2（底下 a/s 有遮罩、天空裡有 /proc）
+    p2 = os.path.join(d.dir, "proj2")
+    write_json(p2 + "/a/s/hidden", "h")
+    for root, dirs, files in os.walk(p2):
+        os.chmod(root, 0o777)
+    for name, where, what in [("pc", "/work2", "unshared its user namespace and chrooted into its rw bind"),
+                              ("pu1", "-", "only unshared its user namespace")]:
+        r = d.ctl("start " + config(d.dir, name, ["unshchroot", "/out", name, "0 1 1", where],
+                                    ns=base_ns(d.dir) + [bind(p2, "/work2", True), ent("tmpfs", "/work2/a/s")], uid=1,
+                                    stderr=os.path.join(d.dir, name + ".err")))
+        ready = wait_for(lambda: os.path.exists(os.path.join(d.dir, name + ".ready")), 8)
+        if not check("inpacksec: N1 parent %s (uid 1) is up and %s" % (name, what), r == (0, "done", "-") and ready,
+                     (r, wait_for(lambda: read(os.path.join(d.dir, name + ".err")), 1))):
+            continue
+        before = sorted(os.listdir(p2))
+        r = d.ctl("start -in %s %s" % (name, kid(d, name + "k", ["probe", "/out", name + "k", "/a/s/hidden", "/work2/a/s/hidden", "/proc/1/root"],
+                                                  [bind("/work2/a", "/x")], uid=1)))
+        check("inpacksec: N1 start -in a parent that %s -> refused (%s)" % (what, r[2]),
+              r[0] == errno.EIO and "user namespace that is not the daemon's" in (r[2] or "") and
+              not os.path.exists(d.root + "/procs/%sk" % name), r)
+        check("inpacksec: N1 ... nothing leaked or made: no result file, its rw bind unchanged",
+              not os.path.exists(os.path.join(d.dir, name + "k.txt")) and sorted(os.listdir(p2)) == before, sorted(os.listdir(p2)))
+        d.ctl("kill %s KILL" % name)
+    # copy_skel 有上限：parent 的根那塊 tmpfs 裡條目太多就不抄（照舊會一個一個抄）
+    many = [symlink("/usr", "/many/l%05d" % i) for i in range(4100)]
+    r = d.ctl("start " + config(d.dir, "pbig", ["sleep"], ns=base_ns(d.dir) + many))
+    r1 = d.ctl("start -in pbig " + kid(d, "bigk", ["sleep"]))
+    check("inpacksec: a parent whose root holds more than 4096 entries -> start -in refused (%s)" % r1[2],
+          r == (0, "done", "-") and r1[0] == errno.EIO and "more than 4096 entries" in (r1[2] or ""), (r, r1))
 
 
 # ---------------------------------------------------------------- leftovers
@@ -3282,6 +3352,7 @@ def t_netproc():
 
     def netproc(name, mode="ok", maxn=2, peek="", uid=1, **extra):
         extra.setdefault("locks", {"landlock": "scoped"})
+        extra.setdefault("role", "net")
         extra.setdefault("stderr", os.path.join(d.dir, name + ".err"))
         return d.ctl("start " + config(d.dir, name, ["netproc", "/out", name, "/run/aos-net/ctl", mode, str(maxn), peek],
                                        ns=npns(), uid=uid, **extra))
@@ -3306,7 +3377,7 @@ def t_netproc():
     check("netproc: nor a sibling's /proc/<PID>/root (%s)" % got.get("root:%d" % sibpid),
           (got.get("root:%d" % sibpid) or "").startswith("err"), got)
     check("netproc: cannot signal init (%s)" % got.get("kill:%d" % initpid), (got.get("kill:%d" % initpid) or "").startswith("err"), got)
-    r = d.ctl("start " + config(d.dir, "smount", ["nsmount", "/out", "smount", "0 2 1"], uid=2, locks={"landlock": "scoped"},
+    r = d.ctl("start " + config(d.dir, "smount", ["nsmount", "/out", "smount", "0 2 1"], uid=2, locks={"landlock": "scoped"}, role="net",
                                 stderr=os.path.join(d.dir, "smount.err")))
     sm = results(d, "smount")
     check("netproc: a scoped proc can mount a tmpfs inside its own user+mount namespace", r[1] == "done" and sm.get("mount") == "ok",
@@ -3347,12 +3418,36 @@ def t_netproc():
     r = consumer("cs", "sib")
     check("netproc: a uid-0 proc as the net proc -> ConfigBad", eio(r, "runs as uid 0"), r)
     r = d.ctl("start " + config(d.dir, "t0", ["sleep"], ns=npns(), uid=3))
-    check("netproc: dev tun without locks.landlock scoped -> ConfigBad", eio(r, "only for a proc with locks.landlock"), r)
-    r = d.ctl("start " + config(d.dir, "t1", ["sleep"], locks={"landlock": "scoped"}))
+    check("netproc: dev tun without role net -> ConfigBad", eio(r, 'only for a net proc (\"role\": \"net\" in its config'), r)
+    r = d.ctl("start " + config(d.dir, "t0r", ["sleep"], ns=npns(), uid=3, role="net"))
+    check("netproc: dev tun with role net but without locks.landlock scoped -> ConfigBad", eio(r, "only for a proc with locks.landlock"), r)
+    r = d.ctl("start " + config(d.dir, "t1", ["sleep"], locks={"landlock": "scoped"}, role="net"))
     check("netproc: scoped with uid 0 -> ConfigBad", eio(r, "needs a uid of 1 or more"), r)
     for v in [{"proc": 5}, {"proc": "np", "x": 1}, {}, {"proc": "np", "socket": "rel"}]:
         r = d.ctl("start " + config(d.dir, "cb", ["sleep"], net=v))
         check("netproc: net %s -> ConfigBad" % json.dumps(v), eio(r, "ConfigBad"), r)
+    # F3（11-29 使用者「scoped 的 Landlock 只給網路 proc」）：放寬只給設定寫了 "role": "net" 的；普通設定加一個鍵拿不到
+    r = d.ctl("start " + config(d.dir, "f3a", ["sleep"], uid=2, locks={"landlock": "scoped"}))
+    check("netproc: F3 an ordinary config (no role) with locks.landlock scoped -> ConfigBad (%s)" % r[2],
+          eio(r, 'only for a net proc (\"role\": \"net\" in its config') and not os.path.exists(d.root + "/procs/f3a"), r)
+    r = d.ctl("start " + config(d.dir, "f3b", ["sleep"], ns=npns(), uid=3, locks={"landlock": "scoped"}))
+    check("netproc: F3 an ordinary config with dev tun (and scoped) -> ConfigBad (%s)" % r[2], eio(r, 'only for a net proc (\"role\": \"net\" in its config'), r)
+    for v, word in [("web", "role must be"), (1, "role must be")]:
+        r = d.ctl("start " + config(d.dir, "f3c", ["sleep"], uid=2, role=v))
+        check("netproc: F3 role %s -> ConfigBad" % json.dumps(v), eio(r, word), r)
+    r = d.ctl("start " + config(d.dir, "f3d", ["sleep"], role="net"))
+    check("netproc: F3 role net with uid 0 -> ConfigBad", eio(r, "needs a uid of 1 or more"), r)
+    r = d.ctl("start " + config(d.dir, "plain", ["sleep"], uid=2))
+    r1 = consumer("f3e", "plain")
+    check("netproc: F3 net {proc: X} where X has no role net -> ConfigBad, nothing asked of X (%s)" % r1[2],
+          r == (0, "done", "-") and eio(r1, 'has no \"role\": \"net\"') and not os.path.exists(d.root + "/procs/f3e"), (r, r1))
+    r = d.ctl("start " + config(d.dir, "rn", ["sleep"], uid=4, role="net"))
+    check("netproc: F3 role net alone (no scoped, no tun) starts with the ordinary locks", r == (0, "done", "-") and
+          re.sub(r"builtin \(\d+ syscalls", "builtin (N syscalls", d.fact("rn", "locks")) == ordinary_locks(abi), r)
+    r = d.ctl("start -in rn " + kid(d, "f3f", ["sleep"], uid=4))
+    check("netproc: F3 start -in a role-net proc (even without scoped) -> ConfigBad", eio(r, "procs cannot be started inside it"), r)
+    r = d.ctl("start -in sib " + kid(d, "f3g", ["sleep"], uid=5, role="net"))
+    check("netproc: F3 a role-net config started -in another -> ConfigBad", eio(r, "ConfigBad") and "role" in r[2], r)
     r = d.ctl("start -in c1 " + config(d.dir, "cin", ["sleep"], net={"proc": "np"}))
     check("netproc: net proc inside a pack -> ConfigBad", eio(r, "ConfigBad"), r)
     r = d.ctl("start -in np " + config(d.dir, "inn", ["sleep"], uid=1))
@@ -3423,6 +3518,14 @@ def t_netproc():
     check("netproc: init with net {proc} -> daemon does not start (ConfigBad)", code == 2 and "init cannot use net" in d.err(),
           (code, d.err()[-300:]))
     d.stop()
+    d = Daemon("netproc-irole", None, init_extra={"role": "net"})
+    try:
+        code = d.p.wait(10)
+    except subprocess.TimeoutExpired:
+        code = None
+    check("netproc: F3 init with role net -> daemon does not start (ConfigBad)", code == 2 and '"role": "net" needs a uid of 1 or more' in d.err(),
+          (code, d.err()[-300:]))
+    d.stop()
 
 
 def t_livens():
@@ -3436,7 +3539,7 @@ def t_livens():
     os.chmod(d.dir, 0o777)
     cases = [("ord", 0, {}, "an ordinary proc")]
     if abi >= 6:
-        cases.append(("scp", 2, {"locks": {"landlock": "scoped"}}, "a scoped proc"))
+        cases.append(("scp", 2, {"locks": {"landlock": "scoped"}, "role": "net"}, "a scoped proc"))
     for name, uid, extra, who in cases:
         src = os.path.join(d.dir, "ro-" + name)
         os.makedirs(src)
@@ -3475,6 +3578,18 @@ def t_livens():
     r = d.ctl("mount ch %s /ro" % src)
     check("livens: ctl mount into it -> EIO, its root is not the daemon's (%s)" % r[2],
           r[0] == errno.EIO and "user namespace that is not the daemon's" in (r[2] or ""), r)
+    # 第二次審查 N2：chroot 到自己可寫的 bind（外面的夾）：ctl mount 要是跟著它的根走，掛載點會建在外面那個夾裡
+    w = os.path.join(d.dir, "w-ch2")
+    os.makedirs(w)
+    os.chmod(w, 0o777)
+    r = d.ctl("start " + config(d.dir, "ch2", ["unshchroot", "/out", "ch2", "0 1 1", "/w"], uid=1, ns=base_ns(d.dir) + [bind(w, "/w", True)],
+                                stderr=os.path.join(d.dir, "ch2.err")))
+    ready = wait_for(lambda: os.path.exists(os.path.join(d.dir, "ch2.ready")), 8)
+    r2 = d.ctl("mount ch2 %s /made" % src)
+    r3 = d.ctl("umount ch2 /w")
+    check("livens: N2 a proc chrooted into its rw bind: ctl mount and umount -> EIO, nothing made in the outside folder (%s)" % r2[2],
+          r == (0, "done", "-") and ready and r2[0] == errno.EIO and "user namespace that is not the daemon's" in (r2[2] or "") and
+          r3[0] == errno.EIO and not os.listdir(w), (r, ready, r2, r3, os.listdir(w)))
     d.stop()
 
 
@@ -3496,7 +3611,7 @@ def t_netrev():
 
     def netproc(name, mode="ok", uid=1):
         return d.ctl("start " + config(d.dir, name, ["netproc", "/out", name, "/run/aos-net/ctl", mode, "4", ""], ns=npns, uid=uid,
-                                       locks={"landlock": "scoped"}, stderr=os.path.join(d.dir, name + ".err")))
+                                       locks={"landlock": "scoped"}, role="net", stderr=os.path.join(d.dir, name + ".err")))
 
     def consumer(name, np, uid=0, net=None):
         return d.ctl("start " + config(d.dir, name, ["netc", "/out", name], net=net or {"proc": np}, uid=uid))

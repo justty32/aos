@@ -63,7 +63,9 @@ struct ProcConfig {
     std::string path;                  // 從哪個檔讀來的
     bool landlock = false;             // 設定寫了 locks.landlock: true（其他 proc 不管寫不寫都進；init 寫了才進）
     bool landlock_scoped = false;      // locks.landlock: "scoped"（網路 proc 用）：domain 不管檔案系統、只管訊號與 abstract socket，
-                                       // 所以能在自己的 namespace 裡 mount；要 ABI 6、uid ≥ 1、不是 init
+                                       // 所以能在自己的 namespace 裡 mount；要 ABI 6、uid ≥ 1、不是 init、role "net"
+    std::string role;                  // ""（一般）或 "net"（網路 proc：才准 scoped、dev tun，別人的 net {"proc"} 才能指它；
+                                       // uid ≥ 1、不是 init、不在包裡起、不當 parent）——審查 F3：普通設定多寫一個鍵拿不到放寬
     std::string seccomp;               // locks.seccomp：""＝內建的擋單（預設）、"builtin"（同）、"off"、或外面的名單檔絕對路徑
     bool sc_default_allow = true;      // 名單檔的 "default"：allow（名單是擋的）或 deny（名單是放的）
     std::vector<int> sc_list;          // 名單檔解出來的號碼（load_seccomp_list 填）
@@ -152,6 +154,10 @@ struct Spawned {
     // daemon 替它開的 mount namespace（exec 之前量的）：ctl mount／umount、start -in 只進這一份；主行程後來自己 unshare 出去的不跟（審查 F2）
     dev_t mntns_dev = 0;
     ino_t mntns_ino = 0;
+    // 同時量的：它的根那塊 tmpfs 的掛載 id（mnt_key）、它的 network namespace。進它的天空時先對（第二次審查 N1、N5）
+    unsigned long long root_mnt = 0;
+    dev_t netns_dev = 0;
+    ino_t netns_ino = 0;
 };
 // 在另一隻的包裡起（start -in）時 spawn 要的：parent 的 cgroup 夾、network namespace 的 fd、它上過的 seccomp 過濾器
 struct Inside {
@@ -168,11 +174,16 @@ struct Inside {
     int parent_uid = 0;
     dev_t parent_mntns_dev = 0;       // parent 的 Spawned 記的那份 mount namespace（審查 F2）
     ino_t parent_mntns_ino = 0;
+    unsigned long long parent_root_mnt = 0;   // parent 的 Spawned 記的根那塊 tmpfs（第二次審查 N1）
+    dev_t parent_netns_dev = 0;               // parent 的 Spawned 記的 network namespace（N5：netfd 要是它）
+    ino_t parent_netns_ino = 0;
     std::vector<Mount> parent_rows;   // inpack_config 的 prows：插在根的後面
 };
 std::string spawn(const ProcConfig& cfg, bool init, long seq, Spawned& out, const Inside& in = Inside{});   // ""＝成功，否則 "代號 原因"
 std::string live_mount(const Spawned& sp, const std::string& src, const std::string& dst, bool rw, std::string& real);   // real：開到的真實位置
 std::string live_umount(const Spawned& sp, const std::string& dst);
+// fd 所在掛載的 id：有 STATX_MNT_ID_UNIQUE（Linux 6.8 起，不會重用）就用它，沒有就用舊的 id（最高位元記一下是哪種）；0＝量不到
+unsigned long long mnt_key(int fd);
 // 起不來的那隻（或卡住被 SIGKILL 的幫手）沒走掉時，它的 cgroup 夾刪不掉：記下來，主循環之後再刪（daemon.cpp；只在主執行緒叫）
 void cgroup_remove_later(const std::string& cg);
 
