@@ -1,5 +1,5 @@
 """aosreq.py: the agent's side of the small init's request socket (/aosreq/sock): one JSON object per line, one
-JSON line back. Used by agent.py (small-init mode) and evil.py."""
+JSON line back. Used by agent.py (small-init mode), evil.py and peer.py."""
 
 import json
 import os
@@ -96,6 +96,20 @@ class Procs:
         if not rep or not rep.get("ok"):
             return {"state": "?", "exit": "?", "error": rep}
         return rep["procs"][0]
+
+    def wait(self, name, timeout=30, step=10):
+        """until my proc `name` has ended (the init tells: it reads the daemon's events), or timeout seconds.
+        Each request waits at most `step` s (the init allows up to 30, and never past a connection's age); returns
+        the last reply: {"state": "dead", "exit": ..., "t_exit": ...} or {"state": "alive", "timed_out": true}"""
+        end = time.monotonic() + timeout
+        rep = None
+        while True:
+            left = end - time.monotonic()
+            rep = self.ask(op="wait", name=name, timeout=round(max(0, min(step, left)), 3))
+            if not rep or not rep.get("ok"):
+                raise RuntimeError("wait %s: %s" % (name, rep))
+            if rep.get("state") == "dead" or end - time.monotonic() <= 0:
+                return rep
 
     def kill(self, name, sig="TERM"):
         rep = self.ask(op="kill", name=name, signal=sig)

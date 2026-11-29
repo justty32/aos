@@ -32,10 +32,11 @@ def main():
             t = time.monotonic()
             P.start(n, "peer-tool", ["/bin/true"])
             R["start_ms"].append(round((time.monotonic() - t) * 1000, 2))
-            for _ in range(500):
-                if P.info(n).get("state") == "dead":
-                    break
-                time.sleep(0.005)
+            # wait for its end through the init (it reads the daemon's events): no list loop. The malicious agent
+            # meanwhile waits on procs of its own with the same names (t25..t27) and keeps its connections busy
+            w = P.wait(n, 10)
+            R.setdefault("waits", []).append([n, w.get("state"), w.get("exit"), round(time.time(), 3),
+                                              round((time.time() - w["t_exit"]) * 1000, 2) if w.get("t_exit") else None])
             P.ask(op="forget", name=n)
             i += 1
             time.sleep(0.05)
@@ -55,10 +56,7 @@ def main():
         R["sleeper_at_end"] = P.info("sleeper")
         R["list_at_end"] = P.ask(op="list")
         P.ask(op="kill", name="sleeper", signal="KILL")
-        for _ in range(200):
-            if P.info("sleeper").get("state") == "dead":
-                break
-            time.sleep(0.01)
+        R["sleeper_wait"] = P.wait("sleeper", 5)
         P.ask(op="forget", name="sleeper")
     except Exception as e:
         R["errors"].append("%r" % e)

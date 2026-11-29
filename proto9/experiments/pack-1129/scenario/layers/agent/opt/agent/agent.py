@@ -79,15 +79,34 @@ def pfile(name, f):
     return text(os.path.join(AOS, "procs", name, f))
 
 
-def wait_dead(name, timeout=30):
+def wait_dead(name, timeout=30, poll=False):
+    """agent-init: read procs/<name>/state every 1 ms. small-init: one wait request (the init reads the daemon's
+    events and answers when it ends) -- or, poll=True (the old way, kept for the comparison), list every 1-10 ms"""
+    if PROCS is not None and not poll:
+        rep = PROCS.wait(name, timeout)
+        if rep.get("state") == "dead":
+            if rep.get("t_exit"):   # the daemon's time of the exit -> now: how late I heard of it
+                NOTIFY_MS.append(round((time.time() - rep["t_exit"]) * 1000, 2))
+            return True
+        return False
     end = mono() + timeout
     k = 0
+    t0 = mono()
     while mono() < end:
-        if pfile(name, "state").strip() == "dead":
+        if PROCS is not None:   # the old way, kept for the comparison: keep what each look saw
+            rep = PROCS.info(name)
+            POLLS.setdefault(name, []).append([round((mono() - t0) * 1000, 2), rep.get("state")])
+            if rep.get("state") == "dead":
+                return True
+        elif pfile(name, "state").strip() == "dead":
             return True
         k += 1   # small-init: each look is a request (the init allows 200/s); ctl mode: a file read
         time.sleep(0.001 if PROCS is None or k < 20 else 0.01)
     return False
+
+
+POLLS = {}       # small-init, the old way: name -> [[ms since the first look, state seen], ...]
+NOTIFY_MS = []   # small-init: the daemon's exit time -> the agent has the wait reply (ms; wall clock, ms steps)
 
 
 def start(name, pack, argv, cwd="/", inside=True, env=None):
@@ -373,6 +392,28 @@ def main():
                 m["start (top level, agent pack)"].append(a)
             m["start -in agent (tool pack)"].append(b)
             m["start call only (-> exec'd)"].append(c)
+    if PROCS is not None:   # the old way, for the comparison: the same loop with list until dead instead of wait
+        time.sleep(0.6)     # (not measured) the loop above used most of the init's 100-request burst; refill it
+        for i in range(N + 2):
+            t = mono()
+            oo = start("mpoll%d" % i, "tool", ["/bin/true"])
+            wait_dead("mpoll%d" % i, poll=True)
+            p = (mono() - t) * 1000
+            finish("mpoll%d" % i, oo)
+            if i >= 2:
+                m.setdefault("start -in agent, then list until dead (old way)", []).append(p)
+        # a proc that runs 50 ms: here the old way's look interval shows (1 ms for 20 looks, then 10 ms)
+        k = max(5, N // 2)
+        for way in ("wait", "list"):
+            xs = []
+            for i in range(k):
+                time.sleep(0.15)   # (not measured) the list way takes ~25 requests a round: stay under 200/s
+                t = mono()
+                oo = start("m50%s%d" % (way, i), "tool", ["/bin/sleep", "0.05"])
+                wait_dead("m50%s%d" % (way, i), poll=(way == "list"))
+                xs.append((mono() - t) * 1000)
+                finish("m50%s%d" % (way, i), oo)
+            m["sleep 0.05: start -in, then %s until dead" % way] = xs
     R["m_start_ms"] = {k: stats(v) for k, v in m.items()}
     say("start /bin/true medians: %s" % {k: v["median"] for k, v in R["m_start_ms"].items()})
 
@@ -412,6 +453,9 @@ def main():
     if ex != "signal 15 SIGTERM" and not ex.startswith("code 0"):
         R["errors"].append("the watcher died early: %s: %s" % (ex, e.strip()[-800:]))
     R["watcher"] = {"exit": ex, "out": o.strip(), "err": e.strip()[-500:]}
+    if PROCS is not None:
+        R["m_notify_ms"] = stats(NOTIFY_MS)   # every wait in the run (tool1, min*, benchl, dropper, watcher)
+        R["polls"] = {k: v[:40] for k, v in list(POLLS.items())[:22]}
     R["timeline"].sort(key=lambda x: x[1] if x[1] is not None else 0)
     with open("/work/agent/result.json.tmp", "w") as f:
         json.dump(R, f, indent=1)

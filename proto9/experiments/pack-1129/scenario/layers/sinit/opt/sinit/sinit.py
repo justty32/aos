@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """sinit.py: a small init for aos-daemon. It starts the agents named in its config as ordinary procs (Landlock, no ctl),
-opens one request socket per agent, and does only this for them: start a proc inside that agent's pack (ctl start -in),
-kill, list and forget what that agent started. Everything an agent sends is untrusted.
+opens one request socket per agent, and does only this for them: start a proc inside that agent's pack (ctl start -in
+-json), kill, list, wait for and forget what that agent started. Everything an agent sends is untrusted.
 
   sinit.py CONFIG.json        (paths in its own sky; see the scenario README, "small init" mode, for the format)
 
@@ -9,6 +9,12 @@ Identity: the socket an agent can reach is bound only into its own sky (one fold
 peer must be that agent's own process: SO_PEERCRED / SO_PEERPIDFD -> /proc/<pid>/cgroup must be exactly the agent's
 cgroup (.../p-<agent>-N/self), not a proc started inside its pack. The pack a proc starts in is the agent's (start -in
 <agent>), never read from the request; the request may only name one of the packs the config allows for that agent.
+
+Proc ends: one thread reads the daemon's events file (/aos/events, opened once, before any agent starts) and hands each
+"exit <agent>.<name> ..." line to that agent's own table only; an agent's "wait" request sleeps on its own agent's
+condition, never on the reader. The reader never sends to an agent and never takes a lock an agent request holds
+for long (only the agent's table lock, held for dict updates). "lost A..B" (the reader fell behind the daemon's ring):
+every agent's live procs are read once from /aos/procs/<name>/state.
 """
 
 import errno
@@ -38,6 +44,7 @@ LIM = {
     "conn_s": 60.0,             # a connection lives at most this long (identity is checked once, at accept)
     "failed_starts": 20,        # starts the daemon refused, per agent, in the last failed_window_s; more: refused here
     "failed_window_s": 60.0,
+    "wait_s": 30.0,             # the longest one wait request may wait (and never past the connection's age, conn_s)
 }
 CAP = {"errors": 100, "handler_errors": 100, "procs": 500, "rejected": 200,   # the init's own log stays bounded
        "peers_refused": 10}   # refused peers, per agent: the first 10 and the last 10 kept, all counted
@@ -50,16 +57,20 @@ PACK_KEYS = {"env", "ns", "root_size", "uid", "locks", "net"}  # what a trusted 
 KEYS = {"start": ({"op", "pack", "name", "argv"}, {"cwd"}),
         "kill": ({"op", "name"}, {"signal"}),
         "list": ({"op"}, {"name"}),
+        "wait": ({"op", "name"}, {"timeout"}),
         "forget": ({"op", "name"}, set())}
 
 log_lock = threading.Lock()
 LOG = {"events": [], "procs": {}, "rejected": {}, "errors": [], "handler_errors": [], "conns": {}, "peers_refused": {},
-       "ctl_turns": {}}
+       "ctl_turns": {}, "reader": {"lines": 0, "exits": 0, "routed": {}, "not_ours": 0, "stale": 0, "lost": [],
+                                   "max_lag_ms": 0.0, "lag_ms": [], "end": None},
+       "waits": {}}
 # fixed reasons for the refusal counts (the keys never hold request text); anything else counts as "other"
 REASONS = {"duplicate key", "not JSON", "not UTF-8", "a request is one JSON object", "op must be one of", "keys not taken",
            "missing", "name", "pack", "argv", "argv[0]", "cwd", "signal", "too many procs", "too many names kept",
            "too many failed starts", "you are not running", "busy", "line too long", "line timeout", "idle", "rate",
-           "reply not taken", "daemon refused", "connection too old", "init error"}
+           "reply not taken", "daemon refused", "connection too old", "init error", "timeout", "start too big"}
+CTL_MAX = 131072   # one ctl write at most (aos-daemon README "start -json"), the newline included
 
 
 def log_err(kind, msg):
@@ -125,6 +136,7 @@ class FairCtl:
 
 
 CTL = FairCtl()
+CONN = threading.local()   # per connection thread: t_end (its age limit; a wait never runs past it)
 
 
 def mono():
@@ -172,6 +184,19 @@ def ctl(line, who="init"):
             raise CtlError("%s: %s" % (e.strerror, err[len("aos_ctl_error:"):].strip()[:400]))
         return (mono() - t) * 1000
     return CTL.run(who, write)
+
+
+def start_json(cfg, parent=None, who="init"):
+    """ctl start [-in PARENT] -json {...}: the whole config in the one write, no file (aos-daemon README "start -json").
+    json.dumps writes one line: control characters inside strings come out as \\n, \\u0001 ..., which the daemon
+    takes; ensure_ascii=False keeps non-ASCII text at its UTF-8 size (\\uXXXX would make it up to 3x longer).
+    Bind sources in the config are still paths outside the daemon (pack build wrote them)."""
+    line = "start %s-json %s" % ("-in %s " % parent if parent else "",
+                                 json.dumps(cfg, ensure_ascii=False, separators=(",", ":")))
+    if len(line.encode("utf-8")) + 1 > CTL_MAX:   # the daemon would refuse it whole (WriteTooBig); say it here
+        raise Bad("start too big: the config is %d bytes, one ctl write takes at most %d" % (
+            len(line.encode("utf-8")) + 1, CTL_MAX), why="start too big")
+    return ctl(line, who=who)
 
 
 def pfile(name, f):
@@ -303,18 +328,20 @@ class Agent:
         self.inflight = 0          # starts sent to the daemon, answer not back yet (they count toward that quota)
         self.done = threading.Event()
         self.exit = None
+        self.cv = threading.Condition(self.lock)   # wait requests sleep here; the events reader notifies
+        self.self_pid = None       # the agent's own main process (ns pid), from /aos/procs/<agent>/pid
+        self.self_exit = None      # (exit text, how we learned it) once the agent is gone
 
-    # -- starting the agent itself (a top-level proc: ctl start with a host path; see README, daemon item 2)
+    # -- starting the agent itself (a top-level proc: ctl start -json; its stdout / stderr are paths outside)
     def start_self(self):
         pj = self.load_pack(self.pack, top=True)
         c = dict(pj, name=self.name, argv=self.cfg["argv"], cwd=self.cfg.get("cwd", "/"),
                  stdout=self.cfg["stdout"], stderr=self.cfg["stderr"])
-        p = self.write_cfg(self.name, c)
-        try:
-            ms = ctl("start %s/cfg/%s.json" % (self.top["host_chan"], self.name))
-        finally:
-            self.drop_cfg(p)
+        ms = start_json(c)
         r = record(self.name, start_ms=round(ms, 2))
+        m = re.search(r"ns: (\d+)", pfile(self.name, "pid"))
+        with self.lock:
+            self.self_pid = int(m.group(1)) if m else None
         m = re.fullmatch(r"(.*/)?(p-[^/]+)", r["cgroup_dir"])
         if not m:
             raise RuntimeError("agent %s: no cgroup folder (%r)" % (self.name, r["cgroup_dir"]))
@@ -341,25 +368,6 @@ class Agent:
         elif os.path.normpath(str(inside)) != os.path.join(self.top["host_packs"], self.pack):
             raise Bad("pack %s: not built --inside this agent's pack" % pack)
         return pj
-
-    def write_cfg(self, dname, c):
-        """the config the daemon reads at ctl start; deleted again right after (drop_cfg), started or not"""
-        p = os.path.join("/chan/cfg", dname + ".json")
-        tmp = p + ".tmp"
-        try:
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(c, f, ensure_ascii=False)
-            os.replace(tmp, p)
-        except BaseException:
-            self.drop_cfg(tmp)
-            raise
-        return p
-
-    def drop_cfg(self, p):
-        try:
-            os.unlink(p)
-        except FileNotFoundError:
-            pass
 
     # -- the request socket
     def serve(self):
@@ -455,6 +463,7 @@ class Agent:
         buf = b""
         served = 0
         t_end = mono() + LIM["conn_s"]
+        CONN.t_end = t_end
         held = [True]
 
         def free():   # third review L-3: the slot is given back before the last line goes out, so a client that
@@ -663,21 +672,29 @@ class Agent:
             pj = self.load_pack(pack)
             outs = ("/tmp/%s.out" % n, "/tmp/%s.err" % n)   # in the agent's sky (start -in: PARENT's paths)
             c = dict(pj, name=dn, argv=argv, cwd=cwd, stdout=outs[0], stderr=outs[1])
-            p = self.write_cfg(dn, c)
-            try:
-                ms = ctl("start -in %s %s/cfg/%s.json" % (self.name, self.top["host_chan"], dn), who=self.name)
-            finally:
-                self.drop_cfg(p)
+            lost0 = READER.lost_n
+            ms = start_json(c, parent=self.name, who=self.name)
         except BaseException as e:
-            with self.lock:
+            with self.cv:
                 self.inflight -= 1
                 self.owned.pop(dn, None)
+                self.cv.notify_all()   # a wait on the name (another connection) ends: "forgotten"
                 if isinstance(e, CtlError):
                     self.failed.append(mono())
             raise
-        with self.lock:
+        m = re.search(r"ns: (\d+)", pfile(dn, "pid"))
+        pid = int(m.group(1)) if m else None
+        with self.cv:
             self.inflight -= 1
-            self.owned[dn] = {"req": n, "pack": pack, "outs": outs}
+            v = self.owned.setdefault(dn, {"req": n})
+            early = v.pop("early", [])
+            v.pop("starting", None)
+            v.update(pack=pack, outs=outs, pid=pid)
+            for e_pid, ex, t_ev in early:   # its exit event came before the start was back
+                if pid is None or e_pid == pid:
+                    self.mark_dead(v, ex, t_ev)
+        if READER.lost_n != lost0 or not READER.ok:   # events may have been lost while it started: read it once
+            READER.resync_one(self, dn)
         record(dn, agent=self.name, pack=pack, start_ms=round(ms, 2))
         note("started", agent=self.name, name=dn, pack=pack)
         return {"name": n, "stdout": outs[0], "stderr": outs[1], "ctl_ms": round(ms, 3)}
@@ -697,8 +714,9 @@ class Agent:
         if pfile(dn, "state") != "dead":
             raise Bad("name %s: still running (kill it first)" % n)
         ctl("forget -k %s" % dn, who=self.name)
-        with self.lock:
+        with self.cv:
             self.owned.pop(dn, None)
+            self.cv.notify_all()   # a wait on it (another connection) ends: "forgotten"
         return {"name": n}
 
     def op_list(self, req):
@@ -713,23 +731,85 @@ class Agent:
             ex = pfile(dn, "exit")
             if st == "dead":
                 with self.lock:
-                    if dn in self.owned:
-                        self.owned[dn]["dead"] = True
+                    if dn in self.owned and not self.owned[dn].get("dead"):
+                        self.mark_dead(self.owned[dn], ex, None)   # the exit line may still be on its way
             out.append({"name": dn.split(".", 1)[1], "state": st, "exit": ex})
         return {"procs": out}
 
+    def op_wait(self, req):
+        """wait until one of my procs has ended (its main process: state dead), at most timeout seconds (default 10,
+        at most wait_s) and never past this connection's age limit. Sleeps on this agent's own condition; the events
+        reader wakes it. Reply: state dead + exit + t_exit (the daemon's UTC time of the exit, seconds since 1970),
+        or state alive + timed_out"""
+        n, dn = self.mine(req)
+        to = req.get("timeout", 10)
+        if isinstance(to, bool) or not isinstance(to, (int, float)) or not 0 <= to <= LIM["wait_s"]:
+            raise Bad("timeout: a number of seconds, 0 to %g" % LIM["wait_s"], why="timeout")
+        t0 = mono()
+        end = min(t0 + to, getattr(CONN, "t_end", t0 + to))
+        with self.cv:
+            while True:
+                v = self.owned.get(dn)
+                if v is None:
+                    raise Bad("name %s: forgotten while you waited" % n, why="name")
+                left = end - mono()
+                if v.get("dead") or self.done.is_set() or not READER.ok or left <= 0:
+                    break
+                self.cv.wait(left)
+        if not v.get("dead") and not READER.ok:   # no events (the reader ended): read the daemon's state once
+            READER.resync_one(self, dn)
+        with self.lock:
+            w = LOG["waits"].setdefault(self.name, {"n": 0, "dead": 0, "timed_out": 0, "max_s": 0.0})
+            w["n"] += 1
+            w["max_s"] = round(max(w["max_s"], mono() - t0), 3)
+            if v.get("dead"):
+                w["dead"] += 1
+                return {"name": n, "state": "dead", "exit": v.get("exit"), "t_exit": v.get("t_exit")}
+            w["timed_out"] += 1
+        return {"name": n, "state": "alive", "timed_out": True}
+
+    def mark_dead(self, v, ex, t_ev):
+        """(lock held) the entry's main process has ended"""
+        v["dead"] = True
+        v["exit"] = ex
+        v["t_exit"] = t_ev
+
+    def on_exit(self, dn, pid, ex, t_ev):
+        """(the events reader) an exit line for a name of this agent, or for the agent itself. Only dict updates under
+        this agent's lock; never a send, never a read of /aos. Returns what it did (for the reader's counts)"""
+        with self.cv:
+            if dn == self.name:
+                if self.self_pid is None or pid is None or pid == self.self_pid:
+                    self.self_exit = (ex, "events")
+                    self.cv.notify_all()
+                    return "routed"
+                return "stale"
+            v = self.owned.get(dn)
+            if v is None:
+                return "not ours"      # never started by this agent, or forgotten already
+            if v.get("starting"):
+                if len(v.setdefault("early", [])) < 4:
+                    v["early"].append((pid, ex, t_ev))
+                return "routed"
+            if v.get("dead") and v.get("t_exit") is not None:
+                return "stale"
+            if pid is not None and v.get("pid") is not None and pid != v["pid"]:
+                return "stale"         # an older proc of the same name (forgotten and started again)
+            self.mark_dead(v, ex, t_ev)
+            self.cv.notify_all()
+            return "routed"
+
     # -- the agent went away
     def wait(self):
-        """wait on a pidfd of the agent's main process (no polling of /aos while it runs), then confirm with the daemon"""
-        m = re.search(r"ns: (\d+)", pfile(self.name, "pid"))
-        try:
-            pfd = os.pidfd_open(int(m.group(1)))
-            __import__("select").select([pfd], [], [])
-            os.close(pfd)
-        except (OSError, AttributeError, ValueError):
-            pass
-        while pfile(self.name, "state") == "alive":
+        """the agent's own exit comes from the events file (the reader sets self_exit); no polling while it runs.
+        If the reader has ended (the events file failed), fall back to reading its state"""
+        with self.cv:
+            while self.self_exit is None and READER.ok:
+                self.cv.wait(5)
+        how = self.self_exit[1] if self.self_exit else "state (events reader ended)"
+        while pfile(self.name, "state") == "alive":   # after an exit line the state is dead already (daemon README)
             time.sleep(0.05)
+        self.how = how
         self.exit = pfile(self.name, "exit")
         self.done.set()
         try:
@@ -739,16 +819,143 @@ class Agent:
         say("agent %s is gone (%s); %d procs it started are gone with it" % (self.name, self.exit, len(self.owned)))
 
 
+# ------------------------------------------------------------------ the daemon's events file
+
+def utc_s(ts):
+    """2026-11-29T11:21:22.010Z -> seconds since 1970 (None if it is not that shape)"""
+    m = re.fullmatch(r"(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(\.\d+)?Z", ts)
+    if not m:
+        return None
+    import calendar
+    return calendar.timegm(tuple(int(x) for x in m.groups()[:6]) + (0, 0, 0)) + float(m.group(7) or 0)
+
+
+class Reader:
+    """one thread, one fd of /aos/events (opened before any agent starts, so no exit is missed). It only parses lines
+    and hands exits to the owning agent (Agent.on_exit: dict updates under that agent's lock). An agent cannot make
+    it wait: it never sends to an agent, the only locks it takes are the agents' table locks (held only for dict
+    updates by everyone), and on "lost A..B" it reads /aos/procs/<name>/state for the live entries itself"""
+
+    def __init__(self):
+        self.agents = {}
+        self.fd = None
+        self.ok = False
+        self.lost_n = 0
+
+    def open(self):
+        self.fd = os.open(os.path.join(AOS, "events"), os.O_RDONLY)
+        self.ok = True
+        threading.Thread(target=self.run, daemon=True, name="events").start()
+
+    def run(self):
+        buf, end = b"", "EOF"
+        try:
+            while True:
+                b = os.read(self.fd, 65536)
+                if not b:
+                    break
+                buf += b
+                while b"\n" in buf:
+                    line, buf = buf.split(b"\n", 1)
+                    try:
+                        self.line(line.decode("utf-8", "replace"))
+                    except Exception as e:   # one odd line must not stop the reader
+                        log_err("handler_errors", "events line %r: %r" % (line[:100], e))
+                if len(buf) > 8192:   # the daemon's lines are at most 1024 bytes
+                    buf = b""
+        except Exception as e:
+            end = repr(e)[:200]
+        self.ok = False
+        with log_lock:
+            LOG["reader"]["end"] = end
+        for ag in list(self.agents.values()):   # waits fall back to reading the state
+            with ag.cv:
+                ag.cv.notify_all()
+
+    def line(self, l):
+        R = LOG["reader"]
+        now = time.time()
+        with log_lock:
+            R["lines"] += 1
+        if l.startswith("lost "):
+            with log_lock:
+                if len(R["lost"]) < 20:
+                    R["lost"].append(l[:60])
+            self.lost_n += 1
+            self.resync()
+            return
+        p = l.split(" ")
+        if len(p) < 4:
+            return
+        t_ev = utc_s(p[1])
+        if t_ev is not None:
+            lag = (now - t_ev) * 1000
+            with log_lock:
+                R["max_lag_ms"] = round(max(R["max_lag_ms"], lag), 2)
+                if len(R["lag_ms"]) < 5000:
+                    R["lag_ms"].append(round(lag, 2))
+        ev = p[2:]
+        if ev[0] != "exit" or len(ev) < 6 or ev[2] != "pid":
+            return
+        dn = ev[1]
+        try:
+            pid = int(ev[3])
+        except ValueError:   # not the daemon's shape: skipped (a pid is always a number)
+            with log_lock:
+                R["odd"] = R.get("odd", 0) + 1
+            return
+        ex = " ".join(ev[4:])
+        ag = self.agents.get(dn.split(".", 1)[0])
+        what = ag.on_exit(dn, pid, ex, t_ev) if ag is not None else "not ours"
+        with log_lock:
+            R["exits"] += 1
+            if what == "routed":
+                R["routed"][ag.name] = R["routed"].get(ag.name, 0) + 1
+                if len(R.setdefault("exit_log", [])) < 3000:
+                    R["exit_log"].append([dn, round(now, 3)])
+            else:
+                key = what.replace(" ", "_")
+                R[key] = R.get(key, 0) + 1
+
+    def resync_one(self, ag, dn):
+        """read one entry's state from the daemon (after lost events, or with no events); mark it if it is dead"""
+        if pfile(dn, "state") == "dead":
+            ex = pfile(dn, "exit")
+            with ag.cv:
+                v = ag.owned.get(dn)
+                if v is not None and not v.get("starting") and not v.get("dead"):
+                    ag.mark_dead(v, ex, None)
+                    ag.cv.notify_all()
+
+    def resync(self):
+        """events were lost: every agent's live entries (and the agents themselves) read once from /aos"""
+        for ag in list(self.agents.values()):
+            with ag.lock:
+                names = [d for d, v in ag.owned.items() if not v.get("dead") and not v.get("starting")]
+            for d in names:
+                self.resync_one(ag, d)
+            if ag.self_exit is None and ag.self_pid is not None and pfile(ag.name, "state") == "dead":
+                with ag.cv:
+                    ag.self_exit = (pfile(ag.name, "exit"), "state (after lost events)")
+                    ag.cv.notify_all()
+
+
+READER = Reader()
+
+
 def main():
     cfg = json.load(open(sys.argv[1]))
     LIM.update(cfg.get("limits", {}))
-    top = {"host_chan": cfg["host_chan"], "host_packs": cfg["host_packs"], "cg_root": my_cgroup_root()}
-    os.makedirs("/chan/cfg", exist_ok=True)
+    # host_packs: only to compare with a pack.json's "inside" (the path pack build wrote, outside the daemon); the
+    # init no longer writes config files for the daemon (ctl start -json), so it has no host folder of its own
+    top = {"host_packs": cfg["host_packs"], "cg_root": my_cgroup_root()}
+    READER.open()   # before any agent starts: from "now", nothing missed
     say("up: pid %d, daemon dir %s, cgroup root %s, limits %s" % (os.getpid(), AOS, top["cg_root"], LIM))
     agents = []
     rc = 0
     for a in cfg["agents"]:
         ag = Agent(a, top)
+        READER.agents[ag.name] = ag
         os.makedirs(ag.sockdir, exist_ok=True)
         ag.serve()              # the socket is there before the agent runs
         if a.get("after"):      # start only after that agent is gone (keeps the measurements apart)
@@ -766,7 +973,9 @@ def main():
         threading.Thread(target=ag.wait, daemon=True).start()
     for ag in agents:
         ag.done.wait()
-    LOG["agents"] = {ag.name: {"exit": ag.exit, "expect_cgroup": ag.expect_cg} for ag in agents}
+    LOG["agents"] = {ag.name: {"exit": ag.exit, "expect_cgroup": ag.expect_cg, "end_from": getattr(ag, "how", None)}
+                     for ag in agents}
+    LOG["reader"]["ok_at_end"] = READER.ok
     LOG["limits"] = LIM
     LOG["me"] = {"pid": os.getpid(), "locks": pfile(os.environ.get("AOS_NAME", "init"), "locks"), "cgroup_root": top["cg_root"],
                  "uptime_s": round(mono() - T0, 2), "threads_at_end": threading.active_count()}

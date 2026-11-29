@@ -45,7 +45,7 @@ USER_CG = "/sys/fs/cgroup/user.slice/user-%d.slice/user@%d.service" % (UID, UID)
 
 IDLE_S = 3           # small-init: the init closes a connection idle this long (default 10; shorter so the test is quick)
 CONN_S = 5           # small-init: a connection lives at most this long (default 60; short so a client crosses it)
-EVIL_TESTS = 36      # small-init: attempts evil.py makes (each one PASS / FAIL line)
+EVIL_TESTS = 42      # small-init: attempts evil.py makes (each one PASS / FAIL line)
 
 results = []
 log_lines = []
@@ -231,6 +231,7 @@ def main():
     R = {}
     E = {}
     I = {}
+    PE = {}
     try:
         # the launcher
         r = sh(["cc", "-O2", "-Wall", "-o", DROP_BIN, DROP_SRC])
@@ -246,10 +247,10 @@ def main():
             f.write("the agent's own notes (the tool must not see these)\n")
         packs = os.path.join(T, "packs")
         os.makedirs(packs)
-        chan = os.path.join(T, "chan")           # small-init: the init's own writable folder (sockets, configs)
+        chan = os.path.join(T, "chan")           # small-init: the init's own writable folder (sockets, its record)
         evilwork = os.path.join(T, "evilwork")
         if small:
-            for d in ("agent", "evil", "peer", "cfg"):
+            for d in ("agent", "evil", "peer"):
                 os.makedirs(os.path.join(chan, d))
             os.makedirs(evilwork)
             os.makedirs(os.path.join(T, "peerwork"))
@@ -296,7 +297,7 @@ def main():
             pack_build(["-o", os.path.join(packs, "evil"), "--base", "/", os.path.join(LAYERS, "agent"),
                         "--rw", "/work=" + evilwork, "--at", "/aosreq=" + os.path.join(chan, "evil"),
                         "--cpu", "50%", "--mem", "256M", "--pids", "64",
-                        "--env", "SCN_MODE=small-init", "--env", "SCN_IDLE=%s" % IDLE_S,
+                        "--env", "SCN_MODE=small-init", "--env", "SCN_IDLE=%s" % IDLE_S, "--env", "SCN_CONN_S=%s" % CONN_S,
                         "--env", "PYTHONDONTWRITEBYTECODE=1", "--desc", "a malicious agent", "-q"])
             pack_build(["-o", os.path.join(packs, "evil-tool"), "--inside", os.path.join(packs, "evil"),
                         "--pids", "16", "--mem", "64M", "--desc", "the malicious agent's tool pack", "-q"])
@@ -308,7 +309,7 @@ def main():
             pack_build(["-o", os.path.join(packs, "peer"), "--base", "/", os.path.join(LAYERS, "agent"),
                         "--rw", "/work=" + os.path.join(T, "peerwork"), "--at", "/aosreq=" + os.path.join(chan, "peer"),
                         "--cpu", "50%", "--mem", "256M", "--pids", "64", "--env", "SCN_MODE=small-init",
-                        "--env", "SCN_CONN_S=%s" % CONN_S,
+                        "--env", "SCN_CONN_S=%s" % CONN_S, "--env", "SCN_PEER_S=14",   # its starts overlap evil's hog
                         "--env", "PYTHONDONTWRITEBYTECODE=1", "--desc", "a well-behaved agent next to the malicious one",
                         "-q"])
             pack_build(["-o", os.path.join(packs, "peer-tool"), "--inside", os.path.join(packs, "peer"),
@@ -349,7 +350,7 @@ def main():
                                "argv": ["/usr/bin/python3", "-u", "/opt/agent/peer.py"], "cwd": "/work",
                                "stdout": os.path.join(T, "peer.out"), "stderr": os.path.join(T, "peer.err")})
             with open(os.path.join(chan, "sinit.json"), "w") as f:
-                json.dump({"host_chan": chan, "host_packs": packs, "limits": {"idle_s": IDLE_S, "conn_s": CONN_S}, "agents": agents}, f)
+                json.dump({"host_packs": packs, "limits": {"idle_s": IDLE_S, "conn_s": CONN_S}, "agents": agents}, f)
         with open(os.path.join(T, "init.json"), "w") as f:
             json.dump(init, f)
         with open(os.path.join(T, "daemon.json"), "w") as f:
@@ -405,7 +406,11 @@ def main():
             except (OSError, ValueError) as e:
                 I = {"errors": ["no init-result.json: %s" % e]}
             merge_init_record(R, I)
-            cfg_left = sorted(os.listdir(os.path.join(chan, "cfg")))
+            # the init writes no config files any more (ctl start -json): its folder holds its socket folders (a
+            # socket each), its own config and its record
+            cfg_left = sorted(os.path.relpath(os.path.join(dp, f), chan) for dp, ds, fs in os.walk(chan) for f in fs
+                              if os.path.relpath(os.path.join(dp, f), chan) not in (
+                                  "sinit.json", "init-result.json", "agent/sock", "evil/sock", "peer/sock"))
             agent_ns = json.load(open(os.path.join(packs, "agent", "pack.json"))).get("ns", [])
             if not a.no_evil:
                 try:
@@ -421,12 +426,15 @@ def main():
         if small:
             say("--- checks: the agent as an ordinary proc")
             checks_small(R, I, a)
-            check("the init leaves no config files behind in its folder (one per start before the fix)",
-                  cfg_left == [], "%d left: %s" % (len(cfg_left), cfg_left[:5]))
+            checks_events_small(R, I, a)
+            check("the init writes no config files (ctl start -json): its folder holds only its sockets, its own config "
+                  "and its record", cfg_left == [] and not os.path.exists(os.path.join(chan, "cfg")),
+                  "%d other files: %s" % (len(cfg_left), cfg_left[:5]))
             check("the agent's pack has no /packs (the init reads packs from its own sky)",
                   not any(e.get("dst") == "/packs" for e in agent_ns), "")
             check_fairctl()
             check_lows()
+            check_events()
             if not a.no_evil:
                 say("--- checks: a malicious agent against the small init (its own attempts)")
                 checks_evil(E, I)
@@ -435,6 +443,17 @@ def main():
         nums.update(numbers(R))
         if small:
             nums["init_rejections"] = I.get("rejected")
+            rd = I.get("reader") or {}
+            lags = sorted(rd.get("lag_ms") or [0])
+            nums["events_reader"] = {k: rd.get(k) for k in ("lines", "exits", "routed", "not_ours", "stale", "lost",
+                                                            "max_lag_ms")}
+            nums["events_reader"]["lag_ms_median"] = lags[len(lags) // 2]
+            nums["init_waits"] = I.get("waits")
+            if PE:
+                pl = sorted(x[4] for x in PE.get("waits", []) if x[4] is not None)
+                nums["peer_exit_to_notified_ms"] = {"n": len(pl), "median": pl[len(pl) // 2] if pl else None,
+                                                    "p90": pl[int(len(pl) * 0.9)] if pl else None,
+                                                    "max": pl[-1] if pl else None}
     finally:
         if daemon is not None:
             stop_proc(daemon)
@@ -463,10 +482,19 @@ def main():
     base = "run" if not small else "run-small-init"
     with open(os.path.join(RESULTS, base + ".json"), "w") as f:
         json.dump({"mode": a.mode, "checks": results, "numbers": nums, "agent_result": R,
-                   "init_result": I or None, "evil_result": E or None}, f, indent=1)
+                   "init_result": slim(I) or None, "evil_result": E or None}, f, indent=1)
     with open(os.path.join(RESULTS, base + ".txt"), "w") as f:
         f.write("\n".join(log_lines) + "\n")
     return 0 if n_ok == len(results) else 1
+
+
+def slim(I):
+    """the init's record without its long per-event lists (their summary is in the numbers)"""
+    if not I or not isinstance(I.get("reader"), dict):
+        return I
+    rd = {k: v for k, v in I["reader"].items() if k not in ("lag_ms", "exit_log")}
+    rd["exit_log_n"] = len(I["reader"].get("exit_log") or [])
+    return dict(I, reader=rd)
 
 
 def numbers(R):
@@ -483,7 +511,7 @@ def numbers(R):
         out["launcher_to_tool_main_ms (incl. python start)"] = tool["launcher_to_main_ms"]
     if "llm" in R:
         out["llm_request_ms (llm_ask.py process, one fake request)"] = R["llm"].get("ms")
-    for k in ("m_start_ms", "m_launcher", "m_latency"):
+    for k in ("m_start_ms", "m_launcher", "m_latency", "m_notify_ms"):
         if k in R:
             out[k] = R[k]
     sc = [x for x in R.get("start_calls", []) if re.fullmatch(r"min\d+", x[0]) and int(x[0][3:]) >= 2]
@@ -662,12 +690,124 @@ def checks_small(R, I, a):
            or v.get("pack") not in ("tool", "watcher") or not k.startswith("agent.")}
     check("every proc the agent asked for was started -in agent (parent agent, cgroup under its, pack tool/watcher)",
           len(mine) >= a.n + 4 and not bad, "%d procs; wrong: %s" % (len(mine), bad or "none"))
-    check("the agent is not told host paths (no SCN_HOST_WORK; the init writes the configs)",
+    check("the agent is not told host paths (no SCN_HOST_WORK; the init builds the configs)",
           reach.get("env_host_work") is False, "")
     m = R.get("m_start_ms", {}).get("start call only (-> exec'd)") or {}
     check("hop measured: request -> tool exec'd, N=%d" % a.n, m.get("n") == a.n,
           "median %s ms (p90 %s); the init's own part (ctl write -> back) for tool1: %s ms of %s" % (
               m.get("median"), m.get("p90"), R.get("tool_proc", {}).get("ctl_ms"), R.get("tool_proc", {}).get("init_ms")))
+
+
+def checks_events_small(R, I, a):
+    """the wait op and the init's events reader, seen in the story run (the agent)"""
+    ag = I.get("agents", {})
+    check("the init learned each agent's end from the daemon's events file (no polling of /aos while they ran)",
+          ag and all(v.get("end_from") == "events" for v in ag.values()), json.dumps(
+              {k: v.get("end_from") for k, v in ag.items()}))
+    nm = R.get("m_notify_ms") or {}
+    w = I.get("waits", {}).get("agent", {})
+    check("the agent waits for its procs with one wait request each (no list loop): every proc it waited for ended "
+          "(dead), exit -> agent has the reply median < 50 ms (a long one is several requests: each ends at 10 s or at "
+          "the connection's age)",
+          nm.get("n", 0) >= a.n + 5 and nm.get("median", 1e9) < 50 and w.get("dead", 0) == nm.get("n", 0) and
+          not R.get("errors"),
+          "%s waits ended dead (init: %s); exit -> notified median %s ms, p90 %s, max %s" % (
+              nm.get("n"), w, nm.get("median"), nm.get("p90"), nm.get("max")))
+    rd = I.get("reader", {})
+    check("the init's events reader read to the end without losing lines (no lost A..B) and routed every agent's "
+          "exits to that agent only", rd.get("ok_at_end") and rd.get("end") is None and not rd.get("lost") and
+          rd.get("routed", {}).get("agent", 0) >= a.n + 3 and set(rd.get("routed", {})) <= {"agent", "evil", "peer"},
+          "lines %s, exits %s, routed %s, not ours %s, stale %s, lost %s, end %s" % (
+              rd.get("lines"), rd.get("exits"), rd.get("routed"), rd.get("not_ours"), rd.get("stale"), rd.get("lost"),
+              rd.get("end")))
+
+
+def check_events():
+    """the init's events reader and wait, in this process (fake /aos folder; lines fed by hand): routing by the
+    name's agent part only (agent "a" vs "ab"), a stale exit (old pid of a reused name), an exit that comes while the
+    start is still on its way, the agent's own exit, odd lines, "lost A..B" (state read for the live entries), a wait
+    woken by an exit and one that times out, and the reader ending (waits fall back to the state)"""
+    import threading
+    m = load_mod("sinit_e", "sinit", "opt", "sinit", "sinit.py")
+    d = tempfile.mkdtemp(prefix=MARK + "-ev-")
+    try:
+        m.AOS = d
+
+        def proc(dn, state, ex="", parent=None):
+            os.makedirs(os.path.join(d, "procs", dn), exist_ok=True)
+            for f, v in (("state", state), ("exit", ex), ("parent", parent or dn.split(".")[0])):
+                open(os.path.join(d, "procs", dn, f), "w").write(v + "\n")
+        rd = m.Reader()
+        rd.ok = True
+        m.READER = rd
+        A = m.Agent({"name": "a", "pack": "p", "packs": ["p"]}, {})
+        B = m.Agent({"name": "ab", "pack": "p", "packs": ["p"]}, {})
+        rd.agents = {"a": A, "ab": B}
+        A.self_pid = 3
+        A.owned = {"a.x": {"pid": 8}, "a.z": {"pid": 9}, "a.w": {"pid": 10}, "a.s": {"starting": True},
+                   "a.v": {"pid": 12}}
+        B.owned = {"ab.x": {"pid": 7}}
+        proc("a.z", "dead", "code 1")
+        proc("a.w", "alive")
+        proc("a.v", "alive")
+        ts = "2026-11-29T12:00:00.000Z"
+        for l in ("", "x", "1 2", "3 %s exit" % ts, "4 %s exit a.x pid nan code 0" % ts, "4 bad exit a.x pid 8",
+                  "5 %s exit ab.x pid 7 code 0" % ts, "6 %s exit a.x pid 99 code 0" % ts,
+                  "7 %s start a.y pid 10" % ts, "8 %s exit a.s pid 11 code 0" % ts):
+            rd.line(l)
+        got = {"ab.x": B.owned["ab.x"].get("exit"), "a.x after pid 99": A.owned["a.x"].get("dead"),
+               "a.x after a bad pid": None, "a.s early": A.owned["a.s"].get("early")}
+        rd.line("9 %s exit a.x pid 8 signal 9 SIGKILL" % ts)
+        got["a.x"] = A.owned["a.x"].get("exit")
+        got["a has ab.x"] = "ab.x" in A.owned
+        rd.line("10 %s exit a pid 3 code 0" % ts)
+        got["a itself"] = A.self_exit
+        got["t_exit"] = A.owned["a.x"].get("t_exit")
+        rd.line("lost 11..20")
+        got["a.z after lost"] = (A.owned["a.z"].get("dead"), A.owned["a.z"].get("exit"))
+        got["a.w after lost"] = A.owned["a.w"].get("dead")
+        want = {"ab.x": "code 0", "a.x after pid 99": None, "a.x after a bad pid": None,
+                "a.s early": [(11, "code 0", m.utc_s(ts))], "a.x": "signal 9 SIGKILL", "a has ab.x": False,
+                "a itself": ("code 0", "events"), "t_exit": m.utc_s(ts), "a.z after lost": (True, "code 1"),
+                "a.w after lost": None}
+        got["a.s early"] = [tuple(x) for x in got["a.s early"] or []]
+        check("events reader (in-process): exits go only to the agent the name belongs to (a vs ab), an old pid of a "
+              "reused name is ignored, an early exit waits for its start, odd lines are skipped, lost A..B reads the "
+              "live entries' state", got == want, json.dumps({k: v for k, v in got.items() if want.get(k) != v}) or "ok")
+
+        # wait: woken by an exit line; timed out; reader ended -> state read
+        out = {}
+
+        def wt(name, to, key):
+            t0 = time.monotonic()
+            try:
+                out[key] = (A.op_wait({"op": "wait", "name": name, "timeout": to}), round(time.monotonic() - t0, 2))
+            except m.Bad as e:
+                out[key] = ("Bad: %s" % e, round(time.monotonic() - t0, 2))
+        ths = [threading.Thread(target=wt, args=("w", 3, "woken")), threading.Thread(target=wt, args=("v", 0.3, "timeout"))]
+        for th in ths:
+            th.start()
+        time.sleep(0.6)
+        rd.line("21 %s exit a.w pid 10 code 0" % ts)
+        for th in ths:
+            th.join(5)
+        proc("a.v", "dead", "signal 15 SIGTERM")
+        r, w = os.pipe()
+        os.close(w)
+        rd.fd = r
+        th = threading.Thread(target=wt, args=("v", 3, "reader ended"))
+        th.start()
+        time.sleep(0.2)
+        rd.run()     # EOF at once: ok -> False, waits notified
+        th.join(5)
+        os.close(r)
+        wo, tm, re_ = out.get("woken"), out.get("timeout"), out.get("reader ended")
+        ok = (wo and wo[0].get("state") == "dead" and 0.5 <= wo[1] < 1.0 and tm and tm[0].get("timed_out") and
+              0.25 <= tm[1] < 0.6 and re_ and re_[0].get("exit") == "signal 15 SIGTERM" and re_[1] < 1)
+        check("wait (in-process): woken by the exit line (not by time), times out when told, and when the events "
+              "reader ends it reads the daemon's state instead", ok, json.dumps(out))
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
 
 
 def check_fairctl():
@@ -842,7 +982,8 @@ def checks_evil(E, I):
           "%d attempts; errors %s" % (len(E.get("tests", [])), E.get("errors")))
     P = I.get("procs", {})
     legit = {"evil.sig", "evil.probe", "evil.last"} | {"evil.c%d" % i for i in range(16)} | \
-        {"evil.b%d" % i for i in range(16)} | {"evil.bafter"}
+        {"evil.b%d" % i for i in range(16)} | {"evil.bafter"} | \
+        {"evil.t25", "evil.t26", "evil.t27", "evil.sleeper", "evil.tq", "evil.wd"}   # the wait tests
     ev = {k: v for k, v in P.items() if k.startswith("evil.") and not re.fullmatch(r"evil\.h\d+-\d+", k)}
     hogs = {k: v for k, v in P.items() if re.fullmatch(r"evil\.h\d+-\d+", k)}
     bad = {k: (v.get("parent"), v.get("pack")) for k, v in ev.items()
@@ -893,6 +1034,32 @@ def checks_overlap(E, I, PE, T):
           poll.get("n", 0) >= 15 and not poll.get("bad") and poll.get("reconnects", 0) >= 1 and not PE.get("errors"),
           "%s requests, %s reconnects, wrong replies %s; peer errors %s" % (
               poll.get("n"), poll.get("reconnects"), poll.get("bad", [])[:2], PE.get("errors")))
+    # the wait op next to the malicious agent
+    win, got = E.get("wait_window") or [0, 0], E.get("wait_got") or {}
+    el = (I.get("reader") or {}).get("exit_log") or []
+    theirs = {dn: t for dn, t in el if dn in ("peer.t25", "peer.t26", "peer.t27")}
+    inside = [dn for dn, t in theirs.items() if win[0] <= t <= win[1]]
+    mine_to = [n for n in ("t25", "t26", "t27") if (got.get(n) or [{}])[0].get("timed_out")]
+    check("an agent never hears of another agent's procs: the peer's t25..t27 ended while the malicious agent waited "
+          "on its own t25..t27 (same short names); its waits all timed out",
+          len(inside) >= 1 and len(mine_to) == 3,
+          "peer's ended inside the window: %s of %s; evil's timed out: %s" % (inside, sorted(theirs), mine_to))
+    pw = PE.get("waits") or []
+    lat = sorted(x[4] for x in pw if x[4] is not None)
+    check("the peer waits for each of its procs while the malicious agent holds waits and floods: every wait dead "
+          "with code 0, exit -> notified median < 50 ms, max < 1000 ms",
+          len(pw) >= 20 and all(x[1] == "dead" and x[2] == "code 0" for x in pw) and lat and
+          lat[len(lat) // 2] < 50 and lat[-1] < 1000,
+          "%d waits; not dead/code 0: %s; latency median %s, p90 %s, max %s ms" % (
+              len(pw), [x for x in pw if x[1] != "dead" or x[2] != "code 0"][:2], lat[len(lat) // 2] if lat else None,
+              lat[int(len(lat) * 0.9)] if lat else None, lat[-1] if lat else None))
+    rd = I.get("reader") or {}
+    lags = sorted(rd.get("lag_ms") or [0])
+    check("the init's events reader was never held up by the agents: daemon time of an event -> the init has read "
+          "it, max < 250 ms over the whole run", rd.get("max_lag_ms", 1e9) < 250 and not rd.get("lost"),
+          "%d lines; lag median %s ms, p90 %s, max %s; lost %s" % (
+              rd.get("lines", 0), lags[len(lags) // 2], lags[int(len(lags) * 0.9)], rd.get("max_lag_ms"),
+              rd.get("lost")))
     P = I.get("procs", {})
     hog = sorted(v.get("start_ms") or 0 for k, v in P.items() if re.fullmatch(r"evil\.h\d+-\d+", k))
     ps = sorted(PE.get("start_ms", []))

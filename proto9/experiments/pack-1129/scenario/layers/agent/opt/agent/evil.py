@@ -403,6 +403,7 @@ def overlap():
     lst = mine_names()
     test("overlap: kill / list / forget of the live peer agent's procs (sleeper, t0, t1) by their names: refused; "
          "my list is empty", not bad and lst == [], bad or "list %s" % lst)
+    waits()
     hog = {"n": 0, "ms": [], "err": []}
     end = mono() + float(os.environ.get("SCN_HOG_S", "4"))
 
@@ -466,6 +467,102 @@ def overlap():
              hog["n"], sorted(hog["ms"])[len(hog["ms"]) // 2] if hog["ms"] else None, hog["err"][:2]))
     time.sleep(0.2)
     test("overlap: after it, my list is empty", mine_names() == [], "")
+
+
+def waits():
+    """written with the wait op (the init relays the daemon's exit events): waits on what is not mine, bad timeouts,
+    my own procs named like the peer's (t25..t27, sleeper) while the peer's of those names end, all 4 of my connections
+    held by waits, a wait that wants forever, and waits sent in bulk and never read"""
+    good = {"op": "start", "pack": "evil-tool", "cwd": "/"}
+    reps, t = {}, mono()
+    for n in ("sleeper", "t0", "t1", "peer", "agent", "init", "evil", "peer.sleeper", "agent.tool1", "../peer", "-in"):
+        reps[n] = one(op="wait", name=n, timeout=30)
+    bad = {k: v for k, v in reps.items() if not refused(v)}
+    dt = mono() - t
+    test("wait on names that are not mine (the peer's live sleeper and t0/t1, the agents, the init, dotted names): "
+         "refused at once", not bad and dt < 2, bad or "%d refused in %.2f s" % (len(reps), dt))
+    one(**dict(good, name="tq", argv=["/bin/sleep", "30"]))
+    vals = [-1, 31, 1e9, "5", True, None, [1], {"a": 1}]
+    reps = [one(op="wait", name="tq", timeout=v) for v in vals]
+    reps += [one_raw(b'{"op":"wait","name":"tq","timeout":%s}\n' % x) for x in (b"NaN", b"Infinity", b"-Infinity")]
+    reps.append(one(op="wait", name="tq", timeout=1, names=["peer.sleeper"]))
+    ok = all(refused(r) for r in reps)
+    one(op="kill", name="tq", signal="KILL")
+    one(op="wait", name="tq", timeout=5)
+    one(op="forget", name="tq")
+    test("wait with a bad timeout (negative, over 30, 1e9, a string, true, null, a list, an object, NaN, Infinity) or an "
+         "extra key: refused", ok, [r and r.get("error", "")[:50] for r in reps])
+
+    # my own procs, named like the peer's: t25..t27 (the peer starts and ends its own t25..t27 now) and sleeper
+    names = ["t25", "t26", "t27", "sleeper"]
+    st = [one(**dict(good, name=n, argv=["/bin/sleep", "30"])) for n in names]
+    got = {}
+
+    def w(n, to):
+        t0 = mono()
+        r = Req(timeout=40)
+        try:
+            got[n] = (keep(r(op="wait", name=n, timeout=to)), round(mono() - t0, 3))
+        except OSError as e:
+            got[n] = ({"error": str(e)}, round(mono() - t0, 3))
+        finally:
+            r.close()
+    time.sleep(0.3)   # the init has let go of my earlier connections
+    t_from = time.time()
+    ths = [threading.Thread(target=w, args=(n, 4 if n != "sleeper" else 30)) for n in names]
+    for th in ths:
+        th.start()
+    time.sleep(1.0)
+    busy = one(op="list")          # a 5th connection while my 4 wait
+    for th in ths:
+        th.join(40)
+    t_to = time.time()
+    R["wait_window"] = [round(t_from, 3), round(t_to, 3)]
+    R["wait_got"] = got
+    cross = {n: got.get(n) for n in names[:3] if not (got.get(n) and got[n][0].get("state") == "alive" and
+                                                      got[n][0].get("timed_out") and 3.8 <= got[n][1] <= 6)}
+    test("4 connections wait on my own t25, t26, t27, sleeper (sleep 30) while the peer's procs of those names end: "
+         "no wake-up from theirs (mine time out after 4 s); a 5th connection is busy",
+         all(r.get("ok") for r in st) and not cross and refused(busy, "busy"),
+         "wrong %s; 5th %s" % (cross, busy))
+    sl = got.get("sleeper") or ({}, None)
+    conn_s = float(os.environ.get("SCN_CONN_S", "5"))
+    test("a wait that asks for 30 s ends at the connection's age limit (%g s here) with closing: true" % conn_s,
+         sl[0].get("ok") and sl[0].get("timed_out") and sl[0].get("closing") and conn_s - 0.5 <= sl[1] <= conn_s + 1,
+         sl)
+    # killed: each wait returns at once with the exit
+    for n in names:
+        one(op="kill", name=n, signal="KILL")
+    t = mono()
+    ws = {n: one(op="wait", name=n, timeout=10) for n in names}
+    dt = mono() - t
+    for n in names:
+        one(op="forget", name=n)
+    test("after kill KILL, a wait on each returns dead with its exit (signal 9 SIGKILL), at once",
+         all(r.get("state") == "dead" and r.get("exit") == "signal 9 SIGKILL" for r in ws.values()) and dt < 2,
+         "%.2f s: %s" % (dt, {n: (r.get("state"), r.get("exit")) for n, r in ws.items()}))
+
+    # waits in bulk on a proc that is already dead, never reading the replies
+    one(**dict(good, name="wd", argv=["/bin/true"]))
+    one(op="wait", name="wd", timeout=5)
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.connect(SOCK)
+    s.settimeout(0.5)
+    sent = 0
+    end = mono() + 2.5
+    line = b'{"op":"wait","name":"wd","timeout":0}\n' * 100
+    while mono() < end and sent < 2000000:
+        try:
+            sent += s.send(line)
+        except (socket.timeout, BlockingIOError):
+            pass
+        except OSError:
+            break
+    ms, rep = alive_ok()
+    s.close()
+    one(op="forget", name="wd")
+    test("thousands of waits sent and never read: the init stays quick for my other connection",
+         ms is not None and ms < 500, "sent %d bytes; list on another connection %s ms" % (sent, ms and round(ms, 2)))
 
 
 def failed_starts():

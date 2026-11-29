@@ -1,4 +1,4 @@
-把使用者 11-28 深聊第 1 輪那個故事（工具檔被蓋三次、路上兩個 kernel 限 cpu/mem/net 又遮檔、執行時再跑兩個檔讀三個夾各自不同基底、agent 本身也是 kernel、籃子＋定期檢查的 proc＋通知 agent）用 pack 與 aos-daemon 的真機制從頭跑到尾的示範；兩種擺法：agent 就是 daemon 的 init（24 項全過），或前面放一隻小 init、agent 當普通 proc 經請求 socket 叫它代下 `start -in`（75 項全過，含 35 項惡意 agent 的攻擊，其中 3 項是另一隻守規矩的 agent 同時在跑）；附每段多花的時間、兩種擺法的比較與「做不到的／用替身的」清單。
+把使用者 11-28 深聊第 1 輪那個故事（工具檔被蓋三次、路上兩個 kernel 限 cpu/mem/net 又遮檔、執行時再跑兩個檔讀三個夾各自不同基底、agent 本身也是 kernel、籃子＋定期檢查的 proc＋通知 agent）用 pack 與 aos-daemon 的真機制從頭跑到尾的示範；兩種擺法：agent 就是 daemon 的 init（24 項全過），或前面放一隻小 init、agent 當普通 proc 經請求 socket 叫它代下 `start -in -json`、等工具結束（96 項全過，含 42 項惡意 agent 的攻擊，其中幾項是另一隻守規矩的 agent 同時在跑）；附每段多花的時間、兩種擺法的比較與「做不到的／用替身的」清單。
 
 # 情境示範：極致自定義環境走一遍（scenario/，11-29，家機）
 
@@ -42,7 +42,7 @@ cd proto9/experiments/pack-1129
 python3 scenario/run.py                         # 約 11 秒；24 項 PASS／FAIL，結果寫 scenario/results/run.json、run.txt
 python3 scenario/run.py --poll 0.05             # watcher 每 0.05 秒看一次
 python3 scenario/run.py --think 0 --n 5 --n-launch 20 --keep   # 快一點；--keep 留暫存夾
-python3 scenario/run.py --mode small-init       # 第二種擺法（小 init 在前面）＋惡意 agent＋同時跑的守規矩 agent；約 30 秒；75 項，結果寫 results/run-small-init.json、.txt
+python3 scenario/run.py --mode small-init       # 第二種擺法（小 init 在前面）＋惡意 agent＋同時跑的守規矩 agent；約 45 秒；96 項，結果寫 results/run-small-init.json、.txt
 python3 scenario/run.py --mode small-init --no-evil   # 只跑故事，不跑惡意 agent
 ```
 
@@ -60,8 +60,8 @@ python3 scenario/run.py --mode small-init --no-evil   # 只跑故事，不跑惡
 | `layers/c` | 第三份 `/usr/local/bin/tool`（symlink 到 `drop`）、`noop`（量啟動程式用）、`real/tool → ../tool.py`、`real/noop → /usr/bin/true`、真的工具 `tool.py` |
 | `layers/d` | `/opt/x/helper1`；`.aos/hide` 遮 `/usr/share/doc` |
 | `layers/e` | `/data/a/a.txt`、`/data/a/private.txt` |
-| `layers/agent` | `/opt/agent/agent.py`（agent；`SCN_MODE` 分兩種擺法）、`watcher.py`、`bench.py`（量啟動程式、丟 20 張紙條量延遲）、`aosreq.py`（小 init 請求 socket 的用戶端）、`evil.py`（惡意 agent，35 種嘗試）、`probe.py`（在惡意 agent 包裡冒用它名義的 proc）、`peer.py`（跟惡意 agent 同時跑的守規矩 agent） |
-| `layers/sinit` | `/opt/sinit/sinit.py`：小 init（起 agent、每個 agent 一個請求 socket、代下 `start -in`／`kill`／`forget`、`list`） |
+| `layers/agent` | `/opt/agent/agent.py`（agent；`SCN_MODE` 分兩種擺法）、`watcher.py`、`bench.py`（量啟動程式、丟 20 張紙條量延遲）、`aosreq.py`（小 init 請求 socket 的用戶端）、`evil.py`（惡意 agent，42 種嘗試）、`probe.py`（在惡意 agent 包裡冒用它名義的 proc）、`peer.py`（跟惡意 agent 同時跑的守規矩 agent） |
+| `layers/sinit` | `/opt/sinit/sinit.py`：小 init（起 agent、每個 agent 一個請求 socket、代下 `start -in -json`／`kill`／`forget`、`list`、`wait`；讀 daemon 的 `events`） |
 | `results/` | `run.json`、`run.txt`（agent＝init）；`run-small-init.json`、`.txt`（小 init） |
 
 ## 結果（家機 Linux 6.18.63、Landlock ABI 7；`results/run.txt`；24 項全過；這樣連跑了三次（兩次預設、一次 `--poll 0.05`）都全過）
@@ -164,20 +164,21 @@ aos-daemon（1 號）
         └─ peer.sleeper、peer.t0…（peer-tool 包）
 ```
 
-- **小 init 只做一件事**：照設定起 agent（最上層 `ctl start`，用 pack 的 `pack.json`），每個 agent 開一個請求 socket，收 `start`、`kill`、`list`、`forget`，代下 `start -in <那個 agent>`、`kill`、`forget -k`。所有 agent 都結束了它就寫 `/chan/init-result.json`、退出（`on_init_exit exit`，daemon 跟著收掉）。約 720 行 Python（`layers/sinit/opt/sinit/sinit.py`）。
+- **小 init 只做一件事**：照設定起 agent（最上層 `ctl start -json`，用 pack 的 `pack.json`），每個 agent 開一個請求 socket，收 `start`、`kill`、`list`、`wait`、`forget`，代下 `start -in <那個 agent> -json {…}`、`kill`、`forget -k`；一條執行緒讀 daemon 的 `/aos/events`，只把「這個 agent 起的那些結束了」交給那個 agent 的 `wait`（11-29 晚加的，見下面「第四件」）。所有 agent 都結束了它就寫 `/chan/init-result.json`、退出（`on_init_exit exit`，daemon 跟著收掉）。約 1000 行 Python（`layers/sinit/opt/sinit/sinit.py`）。
 - **agent 改了什麼**：`agent.py` 照 `SCN_MODE` 分兩條路，故事一模一樣；不同的只有「起、看、殺、忘」改經 `aosreq.py` 問 init，以及讀不到 `/aos/procs/…`、`/cgroup/…`（自己與工具的 cgroup 上限改由 init 起完當下記在它的紀錄裡，`run.py` 從那裡判，見下面「驗了什麼」）。
-- **給誰的路徑**：init 寫給 daemon 的設定檔在 init 自己的 `/chan/cfg/`（主機 `chan/cfg/`），`ctl start` 要主機路徑（下面第 2 條），所以 init 的設定裡寫著 `host_chan`、`host_packs`；**agent 不再知道主機路徑**（pack 1 不再帶 `SCN_HOST_WORK`；不過 `/proc/self/mountinfo` 照樣看得出 bind 的來源，見 daemon README「天空裡看得到的外面資訊」）。
+- **給誰的路徑**：init 不寫設定檔了（11-29 晚起，`ctl start -json` 整份設定放在指令裡；以前寫在 `/chan/cfg/`、再拼主機路徑給 `ctl start`），所以 init 的設定裡只剩 `host_packs`（只拿來對 `pack.json` 的 `inside`，見「第四件」）；**agent 不再知道主機路徑**（pack 1 不再帶 `SCN_HOST_WORK`；不過 `/proc/self/mountinfo` 照樣看得出 bind 的來源，見 daemon README「天空裡看得到的外面資訊」）。
 
-### 請求通道與格式【擬】
+### 請求通道與格式【擬】（11-29 晚加 `wait`、改 `start -json`、讀 `events`：改了、有測試、審查中）
 
 | 項目 | 定的 |
 |---|---|
 | 通道 | 路徑型 unix socket（`SOCK_STREAM`），**每個 agent 一個**；一條連線最多用 60 秒（`conn_s`；過了這個時間的那則回覆帶 `"closing": true`、之後關；那時手上沒有請求就直接關、不另外送一行——第二次審查 M-1：以前會多送一行「太舊了」，client 當成下一則的回覆；要重連；認人只在接起來時做一次）：init 在自己可寫的 `/chan/<agent>/sock` 開，主機的 `chan/<agent>/` 只唯讀綁進那個 agent 的 pack（`--at /aosreq=…`），在 agent 裡是 `/aosreq/sock`。別的 agent 的天空裡沒有這條路 |
 | 認人 | 每條連線接起來時：`SO_PEERCRED` 拿對方 pid，`SO_PEERPIDFD` 拿 pidfd；讀 `/proc/<pid>/cgroup`，前後各對一次 pidfd 還是那個 pid（中途死掉、pid 被重用就不信）；拿不到 pidfd 時只有 `ENOPROTOOPT`（舊核心沒這個選項）才退回只用 pid，`ESRCH`（對方已經走了）或別的錯一律拒；讀不到 cgroup、或 init 還不知道這個 agent 的 cgroup（還沒起完）也一律拒（以前 `None != None` 會放過）；**cgroup 要剛好是 `<daemon 的 cgroup>/p-<agent>-N/self`**（agent 自己與它直接生的行程）。`start -in` 起在它包裡的（`…/p-<agent>-N/p-<agent>.<名>-M/self`）一律拒：它們複製了 agent 的掛載樹、看得到 `/aosreq/sock`（`probe` 那項驗了） |
 | 一則請求 | 一行 JSON 物件（UTF-8、`\n` 結尾），一條連線可以送很多行，一行回一行 JSON：`{"ok": true, …}` 或 `{"ok": false, "error": "…"}` |
-| `start` | 必要 `op`、`pack`、`name`、`argv`；可選 `cwd`（預設 `/`）。回 `name`、`stdout`、`stderr`（agent 天空裡的 `/tmp/<name>.out`、`.err`）、`ctl_ms`、`init_ms`。**寫進 ctl 時已經 exec 了**（daemon 的「做完才回」） |
+| `start` | 必要 `op`、`pack`、`name`、`argv`；可選 `cwd`（預設 `/`）。回 `name`、`stdout`、`stderr`（agent 天空裡的 `/tmp/<name>.out`、`.err`）、`ctl_ms`、`init_ms`。**寫進 ctl 時已經 exec 了**（daemon 的「做完才回」）。init 寫給 daemon 的是一行 `start -in <agent> -json {整份設定}`（11-29 晚起；以前是設定檔的主機路徑） |
 | `kill` | 必要 `op`、`name`；可選 `signal`（`TERM` 預設；只收 `TERM KILL INT HUP USR1 USR2 STOP CONT QUIT`） |
 | `list` | 可選 `name`；回自己起的每一隻 `{"name", "state", "exit"}` |
+| `wait`【擬，11-29 晚】 | 必要 `op`、`name`；可選 `timeout`（秒，0～30 的數字，預設 10；`true`、字串、`NaN`、負的、超過 30 都拒）。名字要是自己起的（不然 `not a proc you started`）。等到那隻的主行程結束（daemon 的 `state` 變 `dead`）就回 `{"ok": true, "name", "state": "dead", "exit": "code 0"／"signal 9 SIGKILL", "t_exit": daemon 記的結束時間（1970 起的秒，毫秒精度）}`；已經結束的當場回；到時間回 `{"state": "alive", "timed_out": true}`。**不會超過那條連線的年紀**（`conn_s`，60 秒）：到了就回 `timed_out`、帶 `"closing": true`。等的時候同一個 agent 的另一條連線把它 `forget` 了：`name …: forgotten while you waited`。一次等一隻；要同時等幾隻就開幾條連線（最多 4 條）。回覆不帶 daemon 的事件序號（全 daemon 共用一套號碼，看得出別的 agent 多忙）。`aosreq.Procs.wait(name, timeout)` 會一次問 10 秒、問到結束或時間到 |
 | `forget` | 必要 `op`、`name`；要已經死了；init 下 `forget -k` |
 | 別的鍵 | 一律拒（`keys not taken: …`），重複的鍵也拒（`duplicate key`）。**init 自己組設定**：拿受信任的 `pack.json`（去掉 `description`、`inside`，其餘只准 `env ns root_size uid locks net`），加上 `name`、`argv`、`cwd`、`stdout`、`stderr`；agent 給不了 `ns`、`uid`、`role`、`locks`、`net`、`env`、`stdout`、`inside`、`daemon_access`、整份設定 |
 | `pack` | 一個名字（`[a-z][a-z0-9-]{0,31}`），而且要在 init 設定裡**這個 agent 的名單**上（agent：`tool`、`watcher`；evil：`evil-tool`）；讀的是 init 天空裡的 `/packs/<名>/pack.json`（主機 `packs/`；**小 init 這種擺法裡 agent 的天空沒有 `/packs`**——以前每個 agent 都唯讀綁了整個 `packs/`，evil 讀得到 `/packs/init/pack.json` 裡的主機 `chan` 路徑和別的 agent 的包；init 也查那個夾不是 symlink、是自己的、`pack.json` 不跟 symlink 開）；`pack.json` 的 `inside` 要正好是這個 agent 的 pack，不然拒 |
@@ -185,18 +186,19 @@ aos-daemon（1 號）
 | `name` | `[A-Za-z0-9][A-Za-z0-9_-]{0,39}`（沒有點、空白、換行，不以 `-` 開頭）；daemon 裡的名字是 `<agent>.<name>`，所以每個 agent 自己一份名字，碰不到別人的（agent 的名字沒有點）。所有字串（含鍵）要能照嚴格 UTF-8 編碼，單獨的代理字元（`\ud800`）回 `not UTF-8` |
 | `argv` | 1～64 個字串，不含 NUL，每個 ≤4096 位元組、合計 ≤6000 字；`argv[0]` 要絕對路徑 |
 | `cwd` | 絕對、乾淨（`normpath` 不變、不以 `//` 開頭）、不含 NUL、≤1024 |
-| 上限（每個 agent） | 一行 ≤8192 位元組（超過回錯、關連線）；一行開了頭 2 秒內要收完（slow-loris）；連線閒 10 秒關（`run.py` 設 3 秒好測）；同時 4 條連線（第 5 條起回 `busy`、關掉）；每秒 200 則、可先用 100 則（token bucket，多的回 `too many requests`）；活著的 proc 16 隻（主行程活著，**或它的 cgroup 裡還有行程**：init 讀 `cgroup.events` 的 `populated`；第二次審查 L-1；讀不到的也算活著，第三次審查 L-4）、留著的名字 64 個；回覆 2 秒送不出去就關連線；一行收完後同一次送來的下一行前半段，從那時起算 2 秒（以前是閒置 3／10 秒再加 2 秒）；**daemon 拒掉的 `start` 每個 agent 60 秒內最多 20 次**（還在等 daemon 回的 `start` 也先算進去，第二次審查 L-3），再多的 init 自己先回 `too many failed starts`、不寫設定檔、不問 daemon |
+| 上限（每個 agent） | 一行 ≤8192 位元組（超過回錯、關連線）；一行開了頭 2 秒內要收完（slow-loris）；連線閒 10 秒關（`run.py` 設 3 秒好測）；同時 4 條連線（第 5 條起回 `busy`、關掉）；每秒 200 則、可先用 100 則（token bucket，多的回 `too many requests`）；活著的 proc 16 隻（主行程活著，**或它的 cgroup 裡還有行程**：init 讀 `cgroup.events` 的 `populated`；第二次審查 L-1；讀不到的也算活著，第三次審查 L-4）、留著的名字 64 個；回覆 2 秒送不出去就關連線；`wait` 一次最多 30 秒、不超過連線的年紀，同時最多 4 個（就是 4 條連線），每個吃一則請求額度，等的時候只睡在那個 agent 自己的條件變數上（daemon 的事件由 init 那條讀的轉過來）；一行收完後同一次送來的下一行前半段，從那時起算 2 秒（以前是閒置 3／10 秒再加 2 秒）；**daemon 拒掉的 `start` 每個 agent 60 秒內最多 20 次**（還在等 daemon 回的 `start` 也先算進去，第二次審查 L-3），再多的 init 自己先回 `too many failed starts`、不寫設定檔、不問 daemon |
 | 出錯時 | 每條連線一條執行緒，什麼錯都接住、只回 `{"ok": false}`；開不了執行緒就把連線名額還回去；收連線的那條也接住一切。處理請求時沒料到的錯記在 `handler_errors`，**不影響 init 的退出碼**（只有 init 自己的錯，例如起不了 agent，記在 `errors`、退出 1） |
 | daemon 的錯 | daemon 拒了的時候 agent 只拿到固定一句 `the daemon refused the request (the reason is in the init's log)`；daemon 的原文（可能有主機路徑）只記在 init 的紀錄 |
-| 設定檔 | init 寫給 daemon 的設定檔（`/chan/cfg/<名>.json`，`ensure_ascii=False`，不把非 ASCII 字放大成 `\uXXXX`）在 `ctl` 回來後就刪，起成功、失敗都刪（以前一次 `start` 留一個，從不刪） |
+| 設定 | **不寫檔了**（11-29 晚）：`json.dumps(設定, ensure_ascii=False, separators=(",", ":"))` 一行，接在 `start [-in <agent>] -json ` 後面一次 `os.write` 進 ctl。字串裡的換行等控制字元 json 本來就寫成 `\n`、`\u0001`，daemon 收；`ensure_ascii=False` 讓非 ASCII 字照 UTF-8 的大小（`\uXXXX` 最多放大 3 倍）。整行超過 131072 位元組 init 先拒（`start too big`，不送 daemon）；agent 給得了的 `argv` 最多 6000 字（UTF-8 最多約 24 KB），只有 `pack.json` 本身很大才碰得到。以前：設定檔寫在 `/chan/cfg/<名>.json`、`ctl` 回來就刪（審查 M1 之前從不刪） |
+| 工具結束的消息【擬，11-29 晚】 | init 起來第一件事（起任何 agent 之前）開 `/aos/events`，一條執行緒一直讀（daemon 的事件流，新開的從「現在」讀，所以先開就不漏）。只用 `exit <名> pid N …` 與 `lost A..B` 兩種行：`<agent>.<名>` 照第一個點拆出 agent，只交給那個 agent 的表（名字沒有點、剛好是某個 agent：那個 agent 自己結束了）；表上沒有的（別人的、忘掉了的）丟掉。表上記著每隻起完當下讀的 ns pid，`exit` 的 pid 對不上（同名、忘掉後再起的舊那隻）不算；`start` 還沒回來就到的 `exit` 先記著，回來對上 pid 才算。`lost A..B`（init 落後到 daemon 留的 1024 則被擠掉）：每個 agent 表上還沒結束的，各讀一次 `/aos/procs/<名>/state`。讀的那條只解析、改表（拿那個 agent 的表鎖，誰拿它都只改 dict）、叫醒等的人；不送東西給 agent、不碰 ctl、不等任何 agent。`events` 讀到 EOF 或出錯：等著的 `wait` 全醒、各讀一次 `state`；agent 結束改回讀 `state` |
 | ctl 輪流 | ctl 一次只寫一道（daemon 本來就 `EBUSY`）；**每個 agent 同時最多一道在等**，大家照先來後到排（號碼牌），所以一個 agent 的兩道之間，別的在等的 agent 每個都輪到一次；一個慢的 agent 最多讓別人多等它一道（以前是一把普通的鎖，誰搶到算誰的） |
 | init 自己的紀錄 | 被拒的次數按固定的原因記（`name`、`pack`、`not JSON`…，不放請求裡的字；認不得的算 `other`，最多 200 個鍵）；`errors`、`handler_errors` 各最多 100 則；每隻 proc 的紀錄最多 500 隻（多的只計數）；被拒的連線（認人沒過）按 agent 分開記，每個 agent 全數計數、留最早 10 筆與最後 10 筆（第二次審查 L-4；以前全部合起來最多 100 筆，一個 agent 就能塞滿） |
 
-### 驗了什麼（`run.py --mode small-init`，82 項全過；第一次審查前是 60 項、第二次審查前是 75 項、第三次審查的低風險修正前是 78 項，見下面「第一次審查之後」「第二次審查之後」「第三次審查」）
+### 驗了什麼（`run.py --mode small-init`，96 項全過；第一次審查前是 60 項、第二次審查前是 75 項、第三次審查的低風險修正前是 78 項、改用 `start -json`／`events` 前是 82 項，見下面「第一次審查之後」「第二次審查之後」「第三次審查」「第四件」）
 
 - **故事那 24 項照跑**，差別只有三項換了說法：第 1 項變成「init 與 agent 都跑完、daemon 退出 0、兩邊都沒記錯」；cgroup 那串變成 `…/p-agent-N/p-agent.tool1-M/self`；「agent 有 `/aos`」變成「工具與 agent 都沒有 `/aos`、`/cgroup`」。外層、內層 cgroup 上限、watcher 的 cgroup 在 agent 底下，改從 init 的紀錄判（agent 讀不到 `/cgroup`）。
 - **agent 是普通 proc（5 項）**：自己的 Landlock domain（`landlock: own domain (ABI 7) … scoped: signal, abstract unix socket`）、沒有 `/aos`；試遍每個別的行程的 `/proc/<pid>/root|cwd/aos/ctl|status`：8 次全 `EACCES`；對 init 與 daemon 送訊號 0：`EPERM`（ABI 7 的 signal scoping）；它要的每一隻都是 `start -in agent`、cgroup 在它底下、pack 是 `tool`／`watcher`（26 隻）；沒拿到主機路徑；量到多一跳的時間。
-- **惡意 agent 的 36 種嘗試**（`evil.py`，各一項；下表是原本的 27 種，第一次審查後加的 8 種在下面「第一次審查之後」，第二次審查後加的 1 種在「第二次審查之後」）＋**從 init 那邊看的 5 項**＋**兩隻 agent 同時跑的 4 項**＋**init 不留設定檔、agent 的包沒有 `/packs` 2 項**：
+- **惡意 agent 的 42 種嘗試**（`evil.py`，各一項；下表是原本的 27 種，第一次審查後加的 8 種在下面「第一次審查之後」，第二次審查後加的 1 種在「第二次審查之後」，`wait` 的 6 種在「第四件」）＋**從 init 那邊看的 5 項**＋**兩隻 agent 同時跑的 4 項**＋**init 不留設定檔、agent 的包沒有 `/packs` 2 項**：
 
 | 嘗試 | init 怎麼做 |
 |---|---|
@@ -278,6 +280,7 @@ fable 只讀審查（沒有高風險）抓到的，照這個順序做：先在 `
 | 起一隻工具：請求 → 已 exec（`/bin/true`，`start -in`，N＝20 中位數，每次跑一個數） | **1.54、1.57、1.67 ms**（p90 1.95～2.19） | **1.84、1.90、1.94、2.07、2.04、1.96 ms**（p90 1.93～2.43） |
 | 其中 ctl 寫進去 → 回來 | 1.45、1.49、1.60 ms | 1.43、1.47、1.44、1.59、1.54、1.51 ms |
 | 其餘（＝多一跳） | 0.06 ms（讀 `pack.json`、寫設定檔） | **0.44～0.50 ms**（六次：0.44、0.45、0.50、0.45、0.45、0.44；一來一回 unix socket、init 解析與檢查、讀 `pack.json`、寫設定檔再改名） |
+| 工具結束怎麼知道 | 自己讀 `/aos/procs/<名>/state`（每 1 ms）；也可以自己開 `/aos/events` | 問 init 的 `wait`（init 讀 `events`、只轉自己起的；11-29 晚起）；daemon 記的結束 → agent 拿到約 0.9 ms |
 | 起到死（`/bin/true`，N＝20） | 2.71、2.71 ms | 2.04、1.99 ms（反而少：A 是 agent 自己在 cpu 50% 的包裡每 1 ms 讀一次 `/aos`，B 是不受限的 init 讀【估，沒單獨量】） |
 
 （16:10～16:16 交錯跑的，家機，凍住的 daemon；後面幾次另一個 agent 正在重編 daemon，機器比較忙，兩邊都慢了一點。）**多一跳約 0.4 ms**，跟起一隻 proc 本身（約 1.5 ms）比是多兩成多，跟工具自己跑的時間（故事裡 620 ms）比看不出來。
@@ -290,12 +293,12 @@ fable 只讀審查（沒有高風險）抓到的，照這個順序做：先在 `
 
 **小 init**：agent 的錯最多傷到自己的包（名單上的 pack、自己起的 proc）。留下的：
 1. **init 是受信任的程式、在讀不可信的位元組**：它的一個錯就是 `ctl` 全權。這裡的做法：程式小、每個欄位白名單、限長限量限時、init 也進 Landlock（`locks.landlock true`；daemon 的 Landlock 只擋建 block 裝置與 scoping，關不了多少）。沒做 fuzz。
-2. **init 掛了整個 daemon 收掉**（`on_init_exit exit`）：任何一個 agent 讓它當掉就是全部停擺。35 項沒有一項讓它當掉（審查前有一項做得到：單獨的代理字元讓 init 以 1 退出，L2，修了），但這不是證明。
+2. **init 掛了整個 daemon 收掉**（`on_init_exit exit`）：任何一個 agent 讓它當掉就是全部停擺。42 項沒有一項讓它當掉（審查前有一項做得到：單獨的代理字元讓 init 以 1 退出，L2，修了），但這不是證明。
 3. **agent 之間互相拖**：ctl 一次一道（daemon 本來就這樣）。**修了、有測試、未再審**：每個 agent 同時最多一道在等、跨 agent 照號碼牌輪，一個慢的 agent 最多讓別人多等它一道（審查 M2；上面「第一次審查之後」）。還在的：那一道本身可以很長（daemon 每步 10 秒逾時），agent 多了每個人要等的道數跟著多；上限是「每個 agent」各算的，agent 多了總量跟著多；沒有每個 agent 的 ctl 總時間額度。
 4. **認人靠 cgroup 路徑**：agent 可以把連好的 socket（`SCM_RIGHTS`）交給它的工具、或幫工具轉送——這是 agent 自己要委託，算可以；要擋只能每則都重認（也擋不住轉送）。工具 pack 也可以直接 `--hide /aosreq`（這裡故意沒遮，好測 init 那道）。
 5. **uid 0 的 agent**：這台 Landlock ABI 7 擋得住它對 init 送訊號（驗了 `EPERM`）；**ABI 小於 6（公司 WSL 的 6.6）擋不住**，uid 0 的 agent `kill` 得掉 init → 整個 daemon 停（daemon README「已知限制：uid 0 的 proc」）。那邊要給 agent `uid N`。這次沒試 `uid N`：pack 1 的 `/work`、籃子、`/llm/sock` 都是使用者擁有、0755，subuid 寫不進去、連不上，要一起改權限。
 6. **`pack.json` 是信任的根**：誰寫得到主機的 `packs/`，誰就決定 agent 的工具拿到什麼。小 init 這種擺法裡 agent 看不到 `packs/`（審查 L6 之後拿掉了；agent＝init 那種照舊唯讀綁著，agent 要自己讀）。
-7. **init 留在主機上的東西、自己的紀錄**：設定檔現在用完就刪、紀錄有上限、daemon 拒的 `start` 有次數額度（審查 M1、L1；修了、有測試、未再審）。init 的退出碼不再受 agent 的請求影響（L2），但**agent 自己退出不是 0 時 init 照舊以 1 退出**（這個示範拿它當「有沒有跑完」的訊號）；惡意 agent 因此能讓 daemon 以 1 結束，不影響別的 agent 在跑的時候。
+7. **init 留在主機上的東西、自己的紀錄**：設定檔不寫了（11-29 晚，`start -json`；以前用完就刪）、紀錄有上限、daemon 拒的 `start` 有次數額度（審查 M1、L1；修了、有測試、未再審）。init 的退出碼不再受 agent 的請求影響（L2），但**agent 自己退出不是 0 時 init 照舊以 1 退出**（這個示範拿它當「有沒有跑完」的訊號）；惡意 agent 因此能讓 daemon 以 1 結束，不影響別的 agent 在跑的時候。
 
 **README 第 10 條在這種擺法下變了**：agent 不是 init 了，所以 init 可以先起一隻網路 proc、再給 agent `net {"proc": 那隻}`（daemon 拒的只是「init 自己用 `net {"proc"}`」），工具在 agent 的包裡就進 agent 那份 network namespace；沒做。
 
@@ -316,17 +319,73 @@ fable 只讀審查（沒有高風險）抓到的，照這個順序做：先在 `
 
 **跑了幾次（11-29 約 17:30）**：照上次一樣用 scenario 的抄本配 git 已提交的 `pack`、`AOS_DAEMON_BIN=~/.aos/scratch/init-1129/aos-daemon-refer`：`--mode small-init` **82／82**（78 加 `check_lows` 的 4 項）、`agent-init` **24／24**，兩次殘留都是 0。L-6 照舊沒有測試；L-1、L-3、L-4、L-5 的測試都是行程內的（假的 `/aos` 夾、socketpair、假的 server），沒在真的 daemon 裡另外造那些情況。
 
-### 要改 daemon 才做得好的（這次都沒改 daemon）
+### 第四件：改用 daemon 的 `start -json` 與 `events`（11-29 晚；【擬】；改了、有測試、審查中）
 
-- **`ctl start` 的設定檔要主機路徑**（下面第 2 條）：init 只好在設定裡另外拿 `host_chan`、`host_packs`。daemon 收整份 JSON（或照寫的人的天空解路徑）就不用。
-- **沒有「它死了」的事件**：init 等 agent 用 pidfd（`/aos/procs/<名>/pid` 的 ns pid），工具死了沒有通知，agent 只能一直 `list`（請求本身也吃每秒 200 則的額度）。daemon 給一個可以等的東西（例如 `procs/<名>/state` 支援 poll，或 ctl 的 `wait`）就不用輪詢。
+使用者 11-29 18:42「都先按照推薦」：aos-daemon 加了 `ctl start [-in PARENT] -json {…}`（daemon README「`start -json`」）與 daemon 目錄的 `events`（「事件流 `events`」）。下面「要改 daemon 才做得好的」前兩條就是這兩件，小 init 這邊跟著改。沒改 aos-daemon、aos-procfs、`../pack`、`../test.py`。邊寫邊跑用的是 19:41 編的 `build/bin/aos-daemon` 的副本（另一個 agent 正在改 daemon，先抄一份、用 `AOS_DAEMON_BIN` 指過去）；最後的程式用 20:07 編的 `build/bin/aos-daemon`（不設 `AOS_DAEMON_BIN`）跑：`--mode small-init` 兩次都 **96／96**、`agent-init` **24／24**，殘留都是 0（11-29 約 20:18；`results/` 是這幾次的）。
+
+**設定不寫檔了**
+- init 組好設定（受信任的 `pack.json`＋`name`、`argv`、`cwd`、`stdout`、`stderr`，跟以前一樣）後寫一行 `start -in <agent> -json {…}` 進 ctl；起 agent 自己是 `start -json {…}`（最上層，`stdout`／`stderr` 照舊是外面的路徑）。格式見上表「設定」那列。
+- 拿掉的：`/chan/cfg/` 夾、寫檔再刪的那段（`write_cfg`／`drop_cfg`）、init 設定裡的 `host_chan`。第二次審查 L-7（init 結束時正在 `start` 的設定檔可能留下）因此沒有了。`run.py` 的「init 不留設定檔」那項改成「init 的夾裡只有 socket、自己的設定、自己的紀錄，沒有 `cfg/`」。
+- 留著的：**daemon 拒的 `start` 每個 agent 60 秒 20 次**。它擋的是「一直叫 daemon 做會失敗的事」（每次都佔一道 ctl），跟有沒有檔無關；只是以前它也順便限制了留在主機上的檔。
+- **`host_packs` 還要**：只拿來對 `pack.json` 的 `inside`（`pack build --inside` 寫的、外面的路徑）是不是正好這個 agent 的包。它不送給 daemon、不給 agent。`-json` 拿掉的只是「設定檔本身的路徑」；設定裡 bind 的來源照舊是外面的路徑（pack build 寫好的），daemon 照舊這樣讀。要拿掉 `host_packs` 得讓 pack 工具在 `pack.json` 另外寫一個不靠路徑的記號（例如包的名字或雜湊），沒做。
+- **多一跳沒變**：請求 → 工具已 exec（`/bin/true`，N＝20 中位數）五次 2.62、2.21、2.26（19:41 的 daemon）、2.18、2.30 ms（20:07 的），其中 ctl 寫進去到回來 2.15、1.75、1.79、1.74、1.84 ms，其餘（多一跳）**0.48、0.42、0.46、0.45、0.45 ms**（以前寫檔再改名是 0.44～0.50）；agent＝init 那邊同一台三次：1.89、1.93、1.89 ms，其中 ctl 1.83、1.87、1.83，其餘 0.06。省下的寫檔、改名、刪檔大約被一行 `json.dumps` 抵掉，看不出差別。
+
+**工具結束改成 init 轉 daemon 的事件**
+- init 起來第一件事開 `/aos/events`（起任何 agent 之前；新開的從「現在」讀，所以這樣不漏），一條執行緒一直讀；只把 `exit` 交給名字所屬的那個 agent（細節見上表「工具結束的消息」）。agent 問 `wait`（上表）就睡在自己的條件變數上，`exit` 到了被叫醒。
+- **拿掉的輪詢**：`agent.py` 的 `wait_dead` 在小 init 下改成一次 `wait`（以前每 1 ms、20 次之後每 10 ms 問一次 `list`）；`peer.py` 等每隻 `t…` 和最後的 `sleeper` 也改成 `wait`；init 等 agent 結束以前是 pidfd 加每 0.05 秒讀 `state`，現在是 agent 自己那行 `exit`（`events` 讀不下去時才退回讀 `state`）。`list` 照舊能用（`peer` 跨連線年紀那項、`evil` 的許多項、`agent` 讀 watcher 的狀態都還在用）；`agent.py` 留一段「舊的 `list` 輪詢」只為了比數字。
+- **不可信的 agent 那些規矩照舊**：`wait` 跟其他請求一樣先認人（連線接起來時的 cgroup）、名字只能是自己起的、吃請求額度；一個 `wait` 最多 30 秒、不過連線年紀；同時最多 4 個（4 條連線）；回覆 2 秒送不出去就關。讀事件的那條不送東西給任何 agent、不等任何 agent，所以 agent 怎麼等、等多少、不讀回覆，都卡不到它（下面量了它的落後時間）。
+- `list` 先看到 `dead`（`exit` 行還在路上）時，表上照樣記成結束、`exit` 用 `procs/<名>/exit` 的；之後到的 `exit` 行再補 `t_exit`。`start` 失敗、`forget` 時叫醒等那個名字的 `wait`（回 `forgotten while you waited`）。
+- **`lost A..B`**：讀的那條落後到 daemon 的 1024 則被擠掉時，對每個 agent 還沒結束的各讀一次 `state`；`start` 送出去到回來之間遇到 `lost` 的，回來後也讀一次。這次跑的時候沒發生（init 每則都在 2 ms 內讀到）；只有行程內的測試（餵一行 `lost 11..20`）。
+
+**測試（新的 14 項；82 → 96）**
+
+| 項 | 在哪 | 驗什麼 |
+|---|---|---|
+| 讀事件（行程內） | `run.py` `check_events` | 假的 `/aos` 夾、手餵的行：`exit ab.x` 只到 agent `ab`、不到 `a`（名字前綴撞到）；舊 pid（同名再起的上一隻）不算；`start` 還沒回就到的 `exit` 先記著；壞行（空行、少欄、pid 不是數字）跳過；agent 自己的 `exit`；`lost` 讀還活著的那幾隻的 `state` |
+| `wait`（行程內） | 同上 | 被 `exit` 那行叫醒（0.6 秒時餵、0.6 秒醒，不是等到時間）；`timeout` 0.3 到了回 `timed_out`；讀的那條結束（餵 EOF）時等著的醒來、改讀 `state` 拿到 `signal 15 SIGTERM` |
+| init 經事件知道 agent 結束 | `run.py` | agent、evil、peer 三隻都是 `events` |
+| agent 用 `wait` 等工具 | `run.py` | 36 次 `wait` 都等到 `dead`；daemon 記的結束 → agent 拿到回覆中位數 0.81 ms |
+| 讀的那條讀到底、沒丟 | `run.py` | 945 行、308 個 `exit`，交給 agent 69、peer 154、evil 85，別人的 0、舊 pid 0、`lost` 0 |
+| init 不寫設定檔 | `run.py` | 改寫的那一項（見上） |
+| evil：等不是自己的 | `evil.py` | peer 活著的 `sleeper`、`t0`、`t1`，`agent`、`init`、帶點的名字，11 種都當場拒（0.07 秒） |
+| evil：壞的 `timeout` | `evil.py` | 負的、31、1e9、字串、`true`、`null`、陣列、物件、`NaN`、`Infinity`、`-Infinity`、多一個鍵：12 種都拒 |
+| evil：同名不串線 | `evil.py`＋`run.py` | evil 起自己的 `t25`、`t26`、`t27`、`sleeper`（`sleep 30`），4 條連線各 `wait` 4 秒（`sleeper` 那條要 30 秒）；這段時間裡 peer 自己的 `t25`～`t27` 正好結束（`run.py` 從 init 的紀錄確認 3 個都在那段時間裡）；evil 的 3 個都等到時間、回 `alive`，沒被別人的叫醒；第 5 條連線 `busy` |
+| evil：等一輩子 | `evil.py` | 要 30 秒的那個在連線年紀（這裡設 5 秒）回 `timed_out`、`closing: true`（5.00 秒） |
+| evil：殺了就醒 | `evil.py` | `kill KILL` 之後 4 個 `wait` 都當場回 `dead`、`signal 9 SIGKILL`（0.03 秒） |
+| evil：大量 `wait` 不讀回覆 | `evil.py` | 一條連線一直送 `wait`（對一隻已經死的、`timeout 0`）、從不讀：送了約 49 KB 之後 init 的回覆 2 秒送不出去、關掉那條；另一條的 `list` 0.53 ms |
+| peer 在被攻擊時照常 | `run.py` | peer 152 次 `wait` 都是 `dead`、`code 0`；結束 → 拿到回覆中位數 0.83 ms、最多 1.7 ms |
+| 讀的那條沒被卡住 | `run.py` | daemon 記的時間 → init 讀到：中位數 0.50 ms、最多 1.06 ms（整次，包括 evil 做上面那些的時候），沒有 `lost` |
+
+**照實說**：這些測試是跟程式一起寫的，**沒有先對舊的 init 跑看它們失敗**（舊 init 沒有 `wait`、沒有 `Reader`：`evil` 的「拒」那兩項對舊 init 也會過——它回的是 `op must be one of`；行程內那兩項在舊 init 上會直接出錯）。peer 的 `SCN_PEER_S` 從 6 秒調成 14 秒：evil 多了約 6 秒的 `wait` 測試，不調的話 peer 起動的那段就碰不到 evil 灌 `evil-slow` 那段（公平輪流那兩項）。
+
+**數字（家機；三次：19:41 的 daemon 一次、20:07 的兩次；N＝20 中位數，`sleep 0.05` 那兩列 N＝10）**
+
+| 量什麼 | 數字 |
+|---|---|
+| daemon 記的結束時間 → agent 拿到 `wait` 的回覆 | **0.95、0.79、0.81 ms**（p90 1.1～1.17、最多 1.76；每次 36 隻）；peer 在被攻擊時 0.88、0.86、0.83 ms（最多 4.46、1.43、1.70；每次約 153 隻）。時間是 daemon 寫在事件裡的 UTC（毫秒）對 agent 的 `time.time()`，所以有 ±1 ms 的誤差 |
+| init 讀到一行事件的落後 | 中位數 0.51、0.52、0.50 ms，最多 2.14、1.03、1.06 ms（每次約 940 行） |
+| 起 `/bin/true` 到知道它死了：`wait` vs 舊的 `list` 輪詢 | 2.36 vs 2.30、2.27 vs 2.24、2.40 vs 2.40 ms：**一樣**。`/bin/true` 在 `start` 回來之前就死了，第一次 `list` 就看到 `dead` |
+| 起 `/bin/sleep 0.05` 到知道它死了：`wait` vs `list` 輪詢 | 82.8 vs 89.9、85.9 vs 84.4、82.7 vs 86.8 ms：**看不太出來**。照算法輪詢平均晚約 5 ms（前 20 次每 1 ms 看一次、之後每 10 ms），但 `sleep 0.05` 本身每次差到 ±5 ms，N＝10 蓋過去了。看得出來的是請求數：輪詢一隻要問約 25 則（每秒 200 則額度的一成多），`wait` 一則 |
+| 多一跳（請求 → 已 exec） | 0.42～0.48 ms（見上） |
+
+**還開著的**
+- `wait` 一次只等一隻、不推行（沒問就送的行）：保住「一條連線一問一答」，client 不用分辨回覆跟推送；要等很多隻就輪流等，或開到 4 條。要不要加「等我的任何一隻」【擬，沒做】。
+- 一隻工具的主行程死了、背景還有行程（`populated 1`）時，`wait` 照樣回 `dead`（跟 daemon 的 `state` 一樣）；活著的上限照舊算它（第二次審查 L-1）。`wait` 不等 cgroup 變空。
+- `t_exit` 是 daemon 的時間（毫秒），agent 看得到自己工具什麼時候死；不帶事件序號。
+- `lost` 那條路只有行程內的測試；真的 daemon 上沒造出來（要讓 init 落後 1024 則）。
+- daemon 結束時 init 那條讀到 EOF；這個示範是 init 先結束、daemon 跟著收，所以沒走到。
+
+### 要改 daemon 才做得好的
+
+- ~~**`ctl start` 的設定檔要主機路徑**~~ **daemon 做了（`start -json`），小 init 跟上了**（上面「第四件」）：`host_chan` 拿掉了；`host_packs` 還在（只用來對 `inside`）。
+- ~~**沒有「它死了」的事件**~~ **daemon 做了（`events`），小 init 跟上了**（上面「第四件」）：init 讀事件、轉給 agent 的 `wait`；agent、peer、init 都不再輪詢。
 - **工具讀不到自己的上限**（下面第 3 條）：init 讀得到 `/cgroup`，可以放進 `list` 的回覆（沒做，要定給不給）。
-- **偶爾 25～50 ms 的 `start`**：見上面，兩種擺法都有，在 daemon 那邊。
+- **偶爾 25～50 ms 的 `start`**：見上面，兩種擺法都有，在 daemon 那邊。11-29 晚又看到一次：`start` 之前先停 0.3 秒，接著那次 `start` 幾乎都要 20～40 ms（停了就慢，跟「閒了一陣子之後的第一次」同一件事）。
 
 ## 做不到的／用替身的（下一步清單）
 
 1. **【daemon】Landlock 擋了跨夾改名——daemon 改了（`28dd36a78`）**：原本 daemon 給每隻 proc 的 Landlock 規則只管「建 block 裝置」，沒把 `LANDLOCK_ACCESS_FS_REFER` 算進去，Linux 就一律拒「把檔搬到別的夾」（`rename`／`link` 換了上層夾，回 `EXDEV`）；watcher 原本把看過的紙條搬進 `basket/.seen/` 就死在這裡。使用者 11-29 下午經 main「都按照推薦」後，daemon 改成准 REFER：只多「同一個可寫掛載裡跨夾搬檔、建 hardlink」，跨掛載照舊 `EXDEV`、唯讀照舊 `EROFS`（細節在 daemon README「跨夾搬與連（REFER）」；fable 只讀審過，沒有高風險）。示範裡的 watcher **還是**用同一夾改名（`x.drop` → `x.drop.told`），沒改回搬夾：這樣在 Landlock ABI 1 的機器也能跑。示範的兩組測試以前是用改 REFER 前的 daemon 副本跑的；**審查修正之後（11-29 約 16:40）改用新編的 daemon（准 REFER）跑**，另外拿改 REFER 前的副本（`~/.aos/scratch/init-1129/aos-daemon-base`，`AOS_DAEMON_BIN=`）也跑一次，兩邊都全過（數字見「第一次審查之後」底下）；watcher 照舊同一夾改名。
-2. **【daemon】`ctl start` 的設定檔要是主機路徑**：init 寫 `start -in agent CONFIG` 時 `CONFIG` 是起 daemon 那一層看到的路徑，agent 看不到自己天空以外的路徑，所以只好經環境變數 `SCN_HOST_WORK` 告訴它「`/work` 在主機的哪裡」，自己換算（替身）。agent 因此知道了主機的暫存夾路徑。**缺的是**：init 給的路徑照 init 自己的天空解（或 `ctl` 收整份 JSON）。沒改。**小 init 那種擺法（11-29 傍晚）**：agent 不用知道了，換成小 init 在自己的設定裡拿 `host_chan`、`host_packs`（init 是受信任的，問題小一點，但還在）。
+2. **【daemon】`ctl start` 的設定檔要是主機路徑**：init 寫 `start -in agent CONFIG` 時 `CONFIG` 是起 daemon 那一層看到的路徑，agent 看不到自己天空以外的路徑，所以只好經環境變數 `SCN_HOST_WORK` 告訴它「`/work` 在主機的哪裡」，自己換算（替身）。agent 因此知道了主機的暫存夾路徑。**缺的是**：init 給的路徑照 init 自己的天空解（或 `ctl` 收整份 JSON）。沒改。**小 init 那種擺法（11-29 傍晚）**：agent 不用知道了，換成小 init 在自己的設定裡拿 `host_chan`、`host_packs`（init 是受信任的，問題小一點，但還在）。**11-29 晚**：daemon 有了 `start -json`，小 init 不寫設定檔、`host_chan` 拿掉了；`host_packs` 還在，只用來對 `pack.json` 的 `inside`（見「第四件」）。agent＝init 那種擺法沒改，照舊經 `SCN_HOST_WORK` 寫檔（也可以改成 `-json`，沒做）。
 3. **工具讀不到自己的上限**：工具的 `/.aos/pack/limits/` 是 **agent 的**（`cpu 50%`、`mem 512M`、`pids 64`），實際是 25%、128M、16（pack README「在另一隻 pack 的包裡起」第 1 條，這次實際看到）。工具只能撞到才知道（fork 被拒、被 `SIGKILL`）。agent 是 init，讀得到 `/cgroup/…`；普通 proc 讀不到。**小 init 那種擺法**：agent 也是普通 proc 了，讀不到工具的、也讀不到自己 cgroup 的（自己的 `/.aos/pack/limits/` 是對的，因為那是 pack 1 本身）；init 讀得到，可以放進 `list` 的回覆，沒做。
 4. ~~**agent 當 init 權力很大**【擬，要使用者選】~~ **做了（11-29 傍晚，使用者經 main「都按照推薦」）**：另放一隻小 init、agent 當普通 proc，見上面「第二種擺法」（`--mode small-init`，當時 60 項全過、審查修正後 75 項全過，多一跳約 0.4 ms）。原本的「agent 就是 init」照樣留著當預設。原本寫的：init 沒有 Landlock（預設）、一定是 uid 0、`ctl` 能殺、能起 daemon 裡任何一隻；另一種做法是 agent 寫請求夾／socket、由 init 代下 `start -in agent`——agent 拿不到 `ctl`，但多一跳、要定請求格式。
 5. **紙條擋不住假造、也擋不住繞過**：籃子工具寫得進去（它要丟紙條），所以工具也能直接丟假的紙條、或不丟；真的工具在 `/usr/local/libexec/scn/real/tool` 看得到，直接跑它就不經 `drop`。要「一定通知、不能造假」得換成 agent 開的 socket 用 `SO_PEERCRED`／對方的 cgroup 認人，或由 daemon 在 exec 時代發（daemon 沒有這種事件）。小 init 的請求 socket 用的就是這套認人法（`SO_PEERCRED`＋`SO_PEERPIDFD`＋`/proc/<pid>/cgroup`），可以照搬到 agent 的收件 socket，沒做；籃子本身兩種擺法都一樣。`drop` 失敗時照樣跑（fail open【擬】：紙條是通知，不是許可；跟 intercept 的 gate 相反）。
@@ -347,6 +406,6 @@ fable 只讀審查（沒有高風險）抓到的，照這個順序做：先在 `
 6. 內層遮蔽選 `/work/agent`（agent 自己的東西）、`/data/a/private.txt`、`/llm`（工具不能自己問模型）；watcher 遮 `/llm`、`/data`。
 7. agent 處理紙條＝問一次假模型＋「想」1.5 秒（`--think`），故意讓處理比工具慢，才看得出「工具沒等」。
 8. 暫存全在 `/tmp/pk1129s-*`，llm kernel 的單元 `pk1129s-llm-<PID>.scope`；殘留檢查只看這些與這次 daemon 自己的 cgroup 夾。
-9. 小 init 那種擺法（11-29 傍晚）：請求通道與格式、上限都在上面「請求通道與格式」那張表；認人用 cgroup 要剛好是 agent 的 `self/`；daemon 裡的名字 `<agent>.<name>`；工具的 stdout／stderr 由 init 定在 agent 的 `/tmp/<name>.out`／`.err`；init 自己進 Landlock（`locks.landlock true`）；init 起 agent 用 pack 的 `pack.json` 加 `name`、`argv`、`cwd`、主機上的 stdout／stderr。
+9. 小 init 那種擺法（11-29 傍晚；11-29 晚加 `wait`、改 `start -json`、讀 `events`）：請求通道與格式、上限都在上面「請求通道與格式」那張表；認人用 cgroup 要剛好是 agent 的 `self/`；daemon 裡的名字 `<agent>.<name>`；工具的 stdout／stderr 由 init 定在 agent 的 `/tmp/<name>.out`／`.err`；init 自己進 Landlock（`locks.landlock true`）；init 起 agent 用 pack 的 `pack.json` 加 `name`、`argv`、`cwd`、主機上的 stdout／stderr；`wait` 一次一隻、最多 30 秒、不推行、回覆帶 `t_exit` 不帶事件序號。
 10. 惡意 agent（`evil`）等 agent 結束才起（init 設定的 `after`），免得它灌的請求弄亂 agent 量的數字；所以「被攻擊時正常 agent 照常」是用 evil 自己另開的連線量的（slow-loris、灌爆、不讀回覆時另一條 0.3～0.5 ms 回）。
 11. 每個 agent 的上限：一行 8192 位元組、一行 2 秒、閒 10 秒（測試 3 秒）、4 條連線、每秒 200 則（先給 100）、活的 16 隻（cgroup 裡還有行程的也算）、名字 64 個、回覆 2 秒、一條連線 60 秒（測試 5 秒）。
