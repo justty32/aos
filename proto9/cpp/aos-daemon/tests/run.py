@@ -4207,7 +4207,14 @@ def t_submnt():
     h = host_dir("submnt")
     for q in ("a/b", "x"):
         os.makedirs(os.path.join(h, q), exist_ok=True)
-    d = Daemon("submnt", cmd=lambda k: ["unshare", "-Urm", "sh", "-c", 'mount -t tmpfs sub "$0/a/b" && exec "$1" --init "$2"', h, BIN, k])
+    for f in ("go", "done"):
+        if os.path.exists(os.path.join(h, f)):
+            os.unlink(os.path.join(h, f))
+    d = Daemon("submnt", cmd=lambda k: ["unshare", "-Urm", "--propagation", "shared", "sh", "-c", 'mount -t tmpfs sub "$0/a/b" && { (i=0; while [ ! -e "$0/go" ] && [ $i -lt 400 ]; '
+                 'do sleep 0.05; i=$((i+1)); done; [ -e "$0/go" ] && t=$(cat "$0/go") && n=0 && while [ $n -lt 64 ]; do '
+                 'mount -t tmpfs -o mode=1777 l1 "$0/x" || break; [ "$(stat -c %d "$0/x")" = "$t" ] && touch "$0/done" && break; '
+                 'n=$((n+1)); done) & '
+                 'exec "$1" --init "$2"; }', h, BIN, k])
     if not check("submnt: daemon up inside unshare -Urm with a tmpfs at H/a/b", d.pid and started(d, "main"), d.err()):
         d.stop()
         return
@@ -4223,6 +4230,34 @@ def t_submnt():
     mi = read("/proc/%d/mountinfo" % d.hostpid("ro")) or ""
     check("submnt: ctl mount -w of H -> refused, and nothing is left mounted at /m (%s)" % r[2],
           r[0] == errno.EIO and r[2].startswith("MountFailed") and "brings along" in r[2] and " /m " not in mi and " /m/" not in mi, (r, mi))
+    # 審查 L2：唯讀 bind 帶進來的子掛載（主機那邊可寫的 tmpfs）也是唯讀（attach 用 AT_RECURSIVE 設 RDONLY）
+    row = [l.split() for l in mi.splitlines() if len(l.split()) > 5 and l.split()[4] == "/w/a/b"]
+    check("submnt: the mount brought along under the read-only bind of H (/w/a/b, a writable tmpfs outside) is read-only too",
+          len(row) == 1 and row[0][5].split(",")[0] == "ro", row)
+    # 審查 L1：ctl umount 卸掉設定裡的 tmpfs 之後，它的 dev 號碼不再算 daemon 開的。daemon 那份 namespace 裡接著新開一塊 tmpfs
+    #（多半拿到剛放出來的同一個號碼），-w 綁進來；在它裡面兩層要拒（舊的照「daemon 自己的 tmpfs」放行）
+    r = d.ctl("start " + config(d.dir, "um", ["sleep"], ns=ns + [ent("tmpfs", "/s")]))
+    mi = read("/proc/%d/mountinfo" % d.hostpid("um")) or ""
+    sdev = [l.split()[2] for l in mi.splitlines() if len(l.split()) > 4 and l.split()[4] == "/s"]
+    r1 = d.ctl("umount um /s")
+    # daemon 起之前留在它那份 namespace 裡的 sh 看到 go，就在 H/x 一塊一塊疊新的 tmpfs，直到拿到 /s 放出來的那個號碼（寫 done）
+    if sdev:
+        with open(h + "/go", "w") as f:
+            f.write("%d" % os.makedev(*map(int, sdev[0].split(":"))))
+    for _ in range(100):
+        if os.path.exists(h + "/done"):
+            break
+        time.sleep(0.05)
+    made = os.path.exists(h + "/done")
+    r2 = d.ctl("mount um -w %s /m" % (h + "/x"))
+    mi = read("/proc/%d/mountinfo" % d.hostpid("um")) or ""
+    mdev = [l.split()[2] for l in mi.splitlines() if len(l.split()) > 4 and l.split()[4] == "/m"]
+    r3 = d.ctl("mount um /usr /m/a/b")
+    r4 = d.ctl("mount um /usr /tmp/a/b")
+    check("submnt: after ctl umount of the config tmpfs /s (dev %s), a host tmpfs bound -w at /m (dev %s%s): a mount 2 levels "
+          "below /m -> refused (%s); 2 levels below its own /tmp -> still done" % (sdev, mdev, ", the same number" if sdev == mdev else ", NOT the same", r3[2]),
+          r == (0, "done", "-") and r1 == (0, "done", "-") and made and sdev == mdev and r2 == (0, "done", "-") and
+          r3[0] == errno.EIO and "below /m" in (r3[2] or "") and r4 == (0, "done", "-"), (r, r1, made, r2, r3, r4))
     d.stop()
 
 

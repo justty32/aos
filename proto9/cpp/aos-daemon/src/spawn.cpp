@@ -293,7 +293,7 @@ struct SrcId {
     ino_t sino = 0;
 };
 SrcId src_id(int fd);
-std::string nest_problem(int root, const std::string& dst, const SrcId& s, int clone);
+std::string nest_problem(int root, const std::string& dst, const SrcId& s, int clone, bool* pin = nullptr);
 
 int clone_src(const std::string& src, const std::string& beneath, std::string& real, std::string& step, SrcId* sid = nullptr) {
     int fd = open_src(src, beneath, 0, "bind source", step);
@@ -383,18 +383,23 @@ bool is_dir_fd(int fd) {
 
 std::string layout_problem(int root, const std::string& dst, bool rw_new);
 [[noreturn]] void layout_die(const std::string& msg);
+std::string landed_problem(int root, int t, int m, const std::string& dst, const SrcId* pin);
+[[noreturn]] void take_back(int m, const std::string& dst, const std::string& bad);
 
 // 複製來的掛載掛進天空：nosuid、（nodev）、唯讀與否；傳播設成 private（daemon 握著的那一層是 slave、會收外面的掛卸，
-// 複製出來的那份要是不改，天空會在背後跟著外面變）
+// 複製出來的那份要是不改，天空會在背後跟著外面變）。唯讀時 AT_RECURSIVE 把來源底下帶進來的掛載也一起改唯讀（審查 L2：所以
+// sub_problem 只要看可寫的 bind）
 void attach(int clone, int root, const std::string& dst, bool rw, bool nodev, const std::string& what, const SrcId* sid = nullptr) {
     if (std::string bad = layout_problem(root, dst, false); !bad.empty()) layout_die(bad);
+    bool pin = false;
     if (rw && sid)
-        if (std::string bad = nest_problem(root, dst, *sid, clone); !bad.empty()) layout_die(bad);
+        if (std::string bad = nest_problem(root, dst, *sid, clone, &pin); !bad.empty()) layout_die(bad);
     int t = mkpoint(root, dst, is_dir_fd(clone));
     if (t < 0) point_die(dst, errno);
     uint64_t set = MOUNT_ATTR_NOSUID | (nodev ? MOUNT_ATTR_NODEV : 0) | (rw ? 0 : MOUNT_ATTR_RDONLY);
     if (set_attr(clone, "", AT_EMPTY_PATH | AT_RECURSIVE, set, 0, MS_PRIVATE) != 0) die("set flags on " + what, errno);
     if (move_mount(clone, "", t, "", MOVE_MOUNT_F_EMPTY_PATH | MOVE_MOUNT_T_EMPTY_PATH) != 0) die("attach " + what, errno);
+    if (std::string bad = landed_problem(root, t, clone, dst, pin ? sid : nullptr); !bad.empty()) take_back(clone, dst, bad);
     close(t);
     close(clone);
 }
@@ -410,6 +415,7 @@ void mount_fs(int root, const std::string& dst, const char* type, uint64_t attrs
     if (m < 0) die(step + " at " + dst, errno);
     if (move_mount(m, "", t, "", MOVE_MOUNT_F_EMPTY_PATH | MOVE_MOUNT_T_EMPTY_PATH) != 0)
         die(std::string("mount ") + type + " at " + dst, errno);
+    if (std::string bad = landed_problem(root, t, m, dst, nullptr); !bad.empty()) take_back(m, dst, bad);
     PR.fresh.push_back(mnt_id(m));   // daemon 新開的：上面的掛載點用 daemon 的權限建（start -in，N4）
     if (std::string(type) == "tmpfs") note_priv(m);
     close(m);
@@ -700,7 +706,8 @@ SrcId src_id(int fd) {
 }
 
 // 在天空的 dst 放可寫 bind（來源 s，clone 是它還沒掛上的那份）之前查。回 "" 或拒的原因（英文，說怎麼改）
-std::string nest_problem(int root, const std::string& dst, const SrcId& s, int clone) {
+std::string nest_problem(int root, const std::string& dst, const SrcId& s, int clone, bool* pin) {
+    if (pin) *pin = false;
     if (!s.ok) return "writable bind at " + dst + ": cannot tell which folder its source is (writable sources may not be nested); refused";
     auto below = [](const std::string& p, const std::string& top) {   // p 在 top 底下（不含相等）
         return top == "/" ? p != "/" : p.size() > top.size() && p.compare(0, top.size(), top) == 0 && p[top.size()] == '/';
@@ -734,6 +741,7 @@ std::string nest_problem(int root, const std::string& dst, const SrcId& s, int c
                 pinned = fstat(fd, &st) == 0 && st.st_dev == s.sdev && st.st_ino == s.sino && fd_path(fd) == want;
                 close(fd);
             }
+            if (pinned && pin) *pin = true;   // 掛上之後 landed_problem 再確認一次真的蓋在來源自己上面（審查 L3）
             if (!pinned)
                 return "writable bind at " + dst + ": its source " + s.real + " is inside the folder of the writable mount at " + a.point +
                        " (writable sources may not be nested): through " + a.point + " the proc could rename the folder and take this "
@@ -819,6 +827,63 @@ std::string sub_problem(long top, const std::string& dst) {
         }
     }
     return "";
+}
+
+// ---- 掛上之後再查一次（審查 L3）
+// layout_problem 與 nest_problem 是掛之前照路徑查的；查完到 move_mount 之間，在跑的那隻（ctl mount）或 start -in 的 parent（child
+// 抄的是同一批 dentry）可以改名：把掛載點那個夾搬到可寫掛載的第二層以下、把釘住的那個夾換掉。所以掛上之後照 t（新掛載底下的那個
+// dentry）再查：t 所在的掛載可寫（跟 layout_problem 同一個定義）、t 又不是那個掛載的根時，t 的上一層要正好是那個掛載的根——經
+// 現在的路徑開 t 的上一層，要是那個掛載的根，而且從那裡往下那個名字走到的就是新掛載。掛上之後 t 是掛載點、改不了名（EBUSY），
+// 第一層的永遠在第一層、兩層以上的永遠不會變成第一層，所以這次查的結果不會再被改名推翻。pin：nest_problem 靠「同一個夾看兩次」
+// 准的，掛上之後 t 要正好是來源那個夾。不對就卸掉新掛的再拒（take_back）。m：新掛載（move_mount 之後 fd 指的就是它）
+std::string landed_problem(int root, int t, int m, const std::string& dst, const SrcId* pin) {
+    const std::string moved = "mount at " + dst + ": something on the way was renamed while it was being mounted, ";
+    struct stat st;
+    if (pin && (fstat(t, &st) != 0 || st.st_dev != pin->sdev || st.st_ino != pin->sino))
+        return moved + "and it no longer sits on its own source folder (writable sources may not be nested); taken back, try again";
+    struct statx sx{};
+    if (statx(t, "", AT_EMPTY_PATH | AT_SYMLINK_NOFOLLOW, STATX_MNT_ID, &sx) != 0 || !(sx.stx_mask & STATX_MNT_ID) ||
+        !(sx.stx_attributes_mask & STATX_ATTR_MOUNT_ROOT))
+        return "mount at " + dst + ": cannot tell where it landed; taken back";
+    if (sx.stx_attributes & STATX_ATTR_MOUNT_ROOT) return "";   // 疊在一個掛載的根上：那個掛載裡第 0 層
+    long id = static_cast<long>(sx.stx_mnt_id);
+    struct statvfs sv;
+    struct statfs sf;
+    if (fstatvfs(t, &sv) != 0 || fstatfs(t, &sf) != 0 || fstat(t, &st) != 0) return "mount at " + dst + ": cannot tell where it landed; taken back";
+    bool writable = !(sv.f_flag & ST_RDONLY) && sf.f_type != PROC_SUPER_MAGIC && sf.f_type != SYSFS_MAGIC &&
+                    sf.f_type != CGROUP2_SUPER_MAGIC && sf.f_type != CGROUP_SUPER_MAGIC &&
+                    std::find(NOT_W.begin(), NOT_W.end(), id) == NOT_W.end() && !(sf.f_type == TMPFS_MAGIC && priv_dev(st.st_dev));
+    if (!writable) return "";
+    std::string at = fd_path(t);
+    size_t s = at.rfind('/');
+    bool first = false;
+    if (!at.empty() && at[0] == '/' && s != std::string::npos && s + 1 < at.size()) {
+        std::string name = at.substr(s + 1);
+        open_how how{};
+        how.flags = O_PATH | O_DIRECTORY | O_CLOEXEC;
+        how.resolve = RESOLVE_IN_ROOT | RESOLVE_NO_SYMLINKS | RESOLVE_NO_MAGICLINKS;
+        int u = static_cast<int>(syscall(SYS_openat2, root, s == 0 ? "." : rel_of(at.substr(0, s)).c_str(), &how, sizeof how));
+        struct statx ux{};
+        if (u >= 0 && statx(u, "", AT_EMPTY_PATH | AT_SYMLINK_NOFOLLOW, STATX_MNT_ID, &ux) == 0 && (ux.stx_mask & STATX_MNT_ID) &&
+            (ux.stx_attributes & STATX_ATTR_MOUNT_ROOT) && static_cast<long>(ux.stx_mnt_id) == id) {
+            how.flags = O_PATH | O_CLOEXEC;
+            how.resolve = RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS | RESOLVE_NO_MAGICLINKS;
+            int v = static_cast<int>(syscall(SYS_openat2, u, name.c_str(), &how, sizeof how));
+            first = v >= 0 && mnt_id(v) == mnt_id(m) && mnt_id(m) >= 0;
+            if (v >= 0) close(v);
+        }
+        if (u >= 0) close(u);
+    }
+    if (!first)
+        return moved + "and it is no longer at the first level of the writable mount it is in (M-1); taken back, try again";
+    return "";
+}
+
+// 剛掛上的 m 卸掉再拒（起動時整片天空跟著這個行程沒了，卸不卸都一樣；ctl mount 時不留東西）
+void take_back(int m, const std::string& dst, const std::string& bad) {
+    if (fchdir(W.procfd) != 0 || umount2(("self/fd/" + std::to_string(m)).c_str(), MNT_DETACH) != 0)
+        die("take back the mount at " + dst + " after refusing it (" + bad + ")", errno ? errno : EIO);
+    layout_die(bad);
 }
 
 // B 行後面帶的 daemon 替它開的 tmpfs 的 dev（" P1,2,3"；ctl mount 時用）
@@ -1766,8 +1831,12 @@ std::string live_mount(const Spawned& sp, int uid, const std::string& src, const
 
 // 卸 DST（第三次審查 M2）：從它的根往下開，一段 symlink 都不准經過；開到的要是一個掛載的根，而且是 daemon 放在 DST 的那個
 //（sp.mnt_at 記的掛載 id 與位置）；再經那個 fd 卸（不再照路徑字串卸一次）
-std::string live_umount(const Spawned& sp, const std::string& dst) {
-    return in_ns_helper(sp, "umount", [&](int nsfd) {
+// priv：卸完還在它天空裡的、daemon 替它開的 tmpfs 的 dev（審查 L1：卸掉設定裡的 tmpfs 後那個 dev 號碼會放出來，之後主機上新開的
+// tmpfs 可能拿到同一個號碼；留在 Spawned::priv_tmpfs 的話，ctl mount 會把綁進來的那塊主機 tmpfs 當成 daemon 自己的、不算可寫。
+// 天空裡還有掛載用著那個 dev 時，那塊檔案系統還在、號碼不會給別人）
+std::string live_umount(const Spawned& sp, const std::string& dst, std::vector<unsigned long long>& priv) {
+    std::string got;
+    std::string e = in_ns_helper(sp, "umount", [&](int nsfd) {
         enter_ns(nsfd, sp);
         int root = open("/", O_PATH | O_DIRECTORY | O_CLOEXEC);
         if (root < 0) die("open the root of its ns", errno);
@@ -1792,7 +1861,26 @@ std::string live_umount(const Spawned& sp, const std::string& dst) {
                 " (did the proc rename or move something on the way?); not unmounted", EPERM);
         if (fchdir(W.procfd) != 0) die("chdir to the daemon's procfs", errno);
         if (umount2(("self/fd/" + std::to_string(fd)).c_str(), MNT_DETACH) != 0) die("umount " + dst, errno);
-    });
+        std::string keep;
+        auto mi = my_mountinfo();
+        for (unsigned long long d : sp.priv_tmpfs)
+            if (std::any_of(mi.begin(), mi.end(), [&](const MiRow& r) { return static_cast<unsigned long long>(r.dev) == d; }))
+                keep += (keep.empty() ? "" : ",") + std::to_string(d);
+        say(report_fd, "R" + keep + "\n");
+    }, &got);
+    priv.clear();
+    if (!e.empty()) {
+        // 失敗多半是卸之前就停了（號碼還在用）；只有逾時不知道卸了沒有：那時一個都不留（之後 ctl mount 照可寫算，只會更嚴）
+        if (e.rfind("Timeout", 0) != 0) priv = sp.priv_tmpfs;
+        return e;
+    }
+    for (size_t at = 0; at < got.size();) {
+        priv.push_back(std::strtoull(got.c_str() + at, nullptr, 10));
+        at = got.find(',', at);
+        if (at == std::string::npos) break;
+        ++at;
+    }
+    return "";
 }
 
 }  // namespace d2

@@ -836,7 +836,12 @@ void setup_ctl(pf::Ctl& ctl) {
                     p = find(name);
                     if (!p || !p->alive) return "ProcDead " + name;
                 }
-                std::string e = live_umount(p->sp, dst);
+                std::vector<unsigned long long> priv;
+                std::string e = live_umount(p->sp, dst, priv);
+                {
+                    std::lock_guard<std::mutex> g(S.mu);
+                    p->sp.priv_tmpfs = priv;   // 卸掉的 daemon 開的 tmpfs 不再算 daemon 的（審查 L1）
+                }
                 if (!e.empty()) return "UmountFailed " + e;
                 std::vector<Mount> m;
                 for (const auto& x : p->sp.mounts)

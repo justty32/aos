@@ -187,7 +187,7 @@ struct Inside {
 std::string spawn(const ProcConfig& cfg, bool init, long seq, Spawned& out, const Inside& in = Inside{});   // ""＝成功，否則 "代號 原因"
 // real：開到的真實位置；id：新掛載的掛載 id。uid：那隻的 uid（建掛載點用它的權限，第三次審查 M3）
 std::string live_mount(const Spawned& sp, int uid, const std::string& src, const std::string& dst, bool rw, std::string& real, long& id);
-std::string live_umount(const Spawned& sp, const std::string& dst);
+std::string live_umount(const Spawned& sp, const std::string& dst, std::vector<unsigned long long>& priv);   // priv：卸完還在的 priv_tmpfs
 // fd 所在掛載的 id：有 STATX_MNT_ID_UNIQUE（Linux 6.8 起，不會重用）就用它，沒有就用舊的 id（最高位元記一下是哪種）；0＝量不到
 unsigned long long mnt_key(int fd);
 // 起不來的那隻（或卡住被 SIGKILL 的幫手）沒走掉時，它的 cgroup 夾刪不掉：記下來，主循環之後再刪（daemon.cpp；只在主執行緒叫）
