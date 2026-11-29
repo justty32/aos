@@ -1,36 +1,38 @@
-scenario (agent-init): Linux 6.18.63-3-MANJARO, 2026-11-29 17:29:57
+scenario (agent-init): Linux 6.18.63-3-MANJARO, 2026-11-29 18:25:10
 leftovers before: procs 0, mounts 0, scopes 0, tmps 0
 --- pack build: pack 1 (agent)
-    built /tmp/pk1129s-61ytws9r/packs/agent/pack.json in 17.9 ms
-    layers: host(base), a(static), b(static), c(static), d(static), e(static), agent(static), mstools(static), liveb(live), 1-llm-172606(live), packs(live)
+    built /tmp/pk1129s-rn93xl8n/packs/agent/pack.json in 15.4 ms
+    layers: host(base), a(static), b(static), c(static), d(static), e(static), agent(static), mstools(static), liveb(live), 1-llm-621695(live), packs(live)
     entries: 33 (bind 22, dev 1, overlay 3, proc 1, symlink 5, tmpfs 1)
     winners: 1
       /usr/local/bin/tool: c wins over b, a
     hidden: /usr/share/doc empty-dir d; /etc/hostname empty-file --hide
     cgroup: cpu.max=50000 100000, memory.max=536870912, memory.swap.max=0, pids.max=64
-    note: --at /packs=/tmp/pk1129s-61ytws9r/packs has no .aos/ (taken as is)
+    note: --at /packs=/tmp/pk1129s-rn93xl8n/packs has no .aos/ (taken as is)
 --- pack build: pack 2 (tool)
-    built /tmp/pk1129s-61ytws9r/packs/tool/pack.json in 1.5 ms (inside /tmp/pk1129s-61ytws9r/packs/agent)
+    built /tmp/pk1129s-rn93xl8n/packs/tool/pack.json in 1.8 ms (inside /tmp/pk1129s-rn93xl8n/packs/agent)
     entries: 3
     hidden: /work/agent empty-dir --hide; /data/a/private.txt empty-file --hide; /llm empty-dir --hide
     cgroup: cpu.max=25000 100000, memory.max=134217728, memory.swap.max=0, pids.max=16
+    note: hide /llm: a folder inside it (/tmp/pk1129s-rn93xl8n/llm/1-llm-621695/.aos) is also at /.aos/layers/1-llm-621695 in this pack (the parent's bind /.aos/layers/1-llm-621695=/tmp/pk1129s-rn93xl8n/llm/1-llm-621695/.aos); that path is not hidden (a hide covers only the path given: add --hide /.aos/layers/1-llm-621695 if it should be)
 --- pack build: watcher pack
-    built /tmp/pk1129s-61ytws9r/packs/watcher/pack.json in 1.4 ms (inside /tmp/pk1129s-61ytws9r/packs/agent)
+    built /tmp/pk1129s-rn93xl8n/packs/watcher/pack.json in 1.7 ms (inside /tmp/pk1129s-rn93xl8n/packs/agent)
     entries: 2
     hidden: /llm empty-dir --hide; /data empty-dir --hide
     cgroup: cpu.max=10000 100000, memory.max=67108864, memory.swap.max=0, pids.max=4
+    note: hide /llm: a folder inside it (/tmp/pk1129s-rn93xl8n/llm/1-llm-621695/.aos) is also at /.aos/layers/1-llm-621695 in this pack (the parent's bind /.aos/layers/1-llm-621695=/tmp/pk1129s-rn93xl8n/llm/1-llm-621695/.aos); that path is not hidden (a hide covers only the path given: add --hide /.aos/layers/1-llm-621695 if it should be)
 --- the agent runs (init of aos-daemon; output below is its own log)
 --- agent's log
     agent   0.000 up: pid 5, mode agent-init, daemon dir /aos, poll 0.20 s, think 1.5 s
-    agent   0.456 my cgroup /cgroup/p-agent-1: {'cpu.max': '50000 100000', 'memory.max': '536870912', 'pids.max': '64', 'memory.swap.max': '0'}
-    agent   0.487 watcher up in /cgroup/p-agent-1/p-watcher-2
-    agent   0.546 notified: tool ran (/usr/local/bin/tool summarize /data/a); handling
-    agent   1.110 tool1 code 0 after 622.6 ms; waiting for the notice to be handled
-    agent   2.075 handled 35930.235651-10-tool.drop (llm code 200)
-    agent   2.245 start /bin/true medians: {'direct subprocess': 0.218, 'start (top level, agent pack)': 2.901, 'start -in agent (tool pack)': 2.753, "start call only (-> exec'd)": 1.585}
-    agent   4.527 launcher: {'ms': {'direct /usr/bin/true': {'n': 200, 'median': 0.227, 'p90': 0.347, 'min': 0.145}, 'launcher /usr/local/bin/noop': {'n': 200, 'median': 0.388, 'p90': 0.554, 'min': 0.298}}, 'notes_written': 210}
-    agent   9.752 watcher latency: {'n': 20, 'median': 131.873, 'p90': 187.429, 'min': 4.333, 'max': 196.355}
-    agent   9.805 result in /work/agent/result.json; bye
+    agent   0.425 my cgroup /cgroup/p-agent-1: {'cpu.max': '50000 100000', 'memory.max': '536870912', 'pids.max': '64', 'memory.swap.max': '0'}
+    agent   0.483 watcher up in /cgroup/p-agent-1/p-watcher-2
+    agent   0.529 notified: tool ran (/usr/local/bin/tool summarize /data/a); handling
+    agent   1.107 tool1 code 0 after 623.5 ms; waiting for the notice to be handled
+    agent   2.053 handled 39243.555923-10-tool.drop (llm code 200)
+    agent   2.260 start /bin/true medians: {'direct subprocess': 0.213, 'start (top level, agent pack)': 4.613, 'start -in agent (tool pack)': 3.074, "start call only (-> exec'd)": 1.895}
+    agent   4.556 launcher: {'ms': {'direct /usr/bin/true': {'n': 200, 'median': 0.237, 'p90': 0.376, 'min': 0.129}, 'launcher /usr/local/bin/noop': {'n': 200, 'median': 0.405, 'p90': 0.666, 'min': 0.272}}, 'notes_written': 210}
+    agent   9.742 watcher latency: {'n': 20, 'median': 91.031, 'p90': 179.199, 'min': 2.133, 'max': 195.413}
+    agent   9.786 result in /work/agent/result.json; bye
     daemon exit 0; daemon stderr (last lines): aos-daemon: proc watcher exited: code 0 | aos-daemon: forgot watcher (-k) | aos-daemon: proc agent exited: code 0 | aos-daemon: exiting (init code 0, on_init_exit exit, exit_code init), code 0
 --- checks
 PASS agent (init) ran to the end, daemon exit 0, no errors: exit 0, errors []
@@ -38,10 +40,10 @@ PASS build prints the winner: /usr/local/bin/tool from C over B over A: /usr/loc
 PASS the proc runs C's version (the launcher, then C's real tool): readlink ../libexec/scn/drop, tool C, exit code 0
 PASS outer limits on the agent's cgroup (pack 1: cpu 50%, mem 512M, pids 64): /cgroup/p-agent-1: {'cpu.max': '50000 100000', 'memory.max': '536870912', 'pids.max': '64', 'memory.swap.max': '0'}
 PASS inner limits on the tool's cgroup (pack 2: cpu 25%, mem 128M, pids 16), its folder under the agent's: /cgroup/p-agent-1/p-tool1-3: {'cpu.max': '25000 100000', 'memory.max': '134217728', 'pids.max': '16', 'memory.swap.max': '0'}; parent folder /cgroup/p-agent-1
-PASS the tool's /proc/self/cgroup is the chain .../p-agent-N/p-tool1-M/self: er-1000.slice/user@1000.service/app.slice/aos-daemon-172632.scope/p-agent-1/p-tool1-3/self
+PASS the tool's /proc/self/cgroup is the chain .../p-agent-N/p-tool1-M/self: er-1000.slice/user@1000.service/app.slice/aos-daemon-621721.scope/p-agent-1/p-tool1-3/self
 PASS memory: effective = the smaller one (200 MB: killed in the tool under 128M, fine in the agent under 512M): tool child exit -9, agent child exit 0
 PASS fork bomb stopped at the inner pids limit (16, not the agent's 64): forked 15, then Resource temporarily unavailable
-PASS cpu: the tool gets about 25% of a CPU, the agent about 50%: tool 0.224, agent 0.478 (busy loop 0.4 s each)
+PASS cpu: the tool gets about 25% of a CPU, the agent about 50%: tool 0.230, agent 0.511 (busy loop 0.4 s each)
 PASS net: none in both (the tool has only lo, connect fails; it shares the agent's netns): tool devs ['lo'], connect error: Network is unreachable; locks: net: agent's network namespace (loopback only)
 PASS outer masks (pack 1): /etc/hostname empty, /usr/share/doc empty, for the agent and the tool: host: 5 bytes, 295 entries; agent file of 0 bytes / dir with 0 entries; tool file of 0 bytes / dir with 0 entries
 PASS inner masks (pack 2): /work/agent, /data/a/private.txt, /llm hidden from the tool, visible to the agent: tool {'/work/agent': 'dir with 0 entries', '/data/a/private.txt': 'file of 0 bytes', '/llm': 'dir with 0 entries'}; agent {'/work/agent': 'dir with 3 entries', '/data/a/private.txt': 'file of 67 bytes', '/llm': 'dir with 4 entries'}
@@ -49,31 +51,31 @@ PASS the tool has no daemon directory (/aos, /cgroup); the agent (init) has: too
 PASS helper1 ran from layer D (/opt/x/helper1): helper1 from layer D (args: from-tool)
 PASS helper2 ran from the host base (/usr/bin/sha256sum, same bytes as the host's): binary sha 081340b4df70..., output 58186e55a482f8f6fc6b2f113a58fd30d8040fbb
 PASS /data/a read from layer E: 'data a from layer E\n'
-PASS /live/b read from the live proc (status changes, sock answers, its host PID): tick 2 time 1795944598.004 pid 172604 -> tick 3 time 1795944598.504 pid 172604; sock 'liveproc pid 172604 answer 1'
-PASS /work/c read and written (a --rw folder of the host): host result.txt: 'tool C was here; input was: input from the host for /work/c: nonce-172581-64c869'
-PASS the basket received the launcher's drop (the watcher renamed it to .told): ['35930.235651-10-tool.drop.told'], argv ['/usr/local/bin/tool', 'summarize', '/data/a']
-PASS the watcher (a proc started -in the agent, cgroup under the agent's) noticed it: 57.4 ms after the drop; watcher cgroup /cgroup/p-agent-1/p-watcher-2
+PASS /live/b read from the live proc (status changes, sock answers, its host PID): tick 2 time 1795947911.317 pid 621693 -> tick 3 time 1795947911.817 pid 621693; sock 'liveproc pid 621693 answer 1'
+PASS /work/c read and written (a --rw folder of the host): host result.txt: 'tool C was here; input was: input from the host for /work/c: nonce-621670-4c1dc8'
+PASS the basket received the launcher's drop (the watcher renamed it to .told): ['39243.555923-10-tool.drop.told'], argv ['/usr/local/bin/tool', 'summarize', '/data/a']
+PASS the watcher (a proc started -in the agent, cgroup under the agent's) noticed it: 43.5 ms after the drop; watcher cgroup /cgroup/p-agent-1/p-watcher-2
 PASS the agent was notified and handled it, with one fake LLM request through /llm: llm code 200, answer 'FAKE OK (llm kernel in fake mode; no model was cal', ledger lines 1
-PASS the tool did not wait: launcher passed in < 5 ms, the tool was dead before the agent finished handling: launcher 29.0 us; tool dead 966 ms before handled
+PASS the tool did not wait: launcher passed in < 5 ms, the tool was dead before the agent finished handling: launcher 29.0 us; tool dead 947 ms before handled
 PASS measurements done (start times, launcher, watcher latency 20 of 20)
 PASS leftovers after = 0 (processes, mounts, scopes, temp folders with pk1129s; the daemon's own cgroup): 0, 0, 0, 0
 --- numbers
-    llm_kernel_start_ms: 51.4
-    pack_build_3_ms: 141.8
-    daemon_up_to_exit_s: 10.02
-    chain_ms (tool call -> agent handled it; includes think): 1588.3
-    chain_ms (tool call -> agent notified): 59.4
-    tool_call_to_dead_ms: 622.6
-    ctl_start_in_ms (write -> exec'd): 1.86
-    drop_to_notified_ms (the story's drop): 57.5
+    llm_kernel_start_ms: 56.6
+    pack_build_3_ms: 142.2
+    daemon_up_to_exit_s: 10.08
+    chain_ms (tool call -> agent handled it; includes think): 1570.3
+    chain_ms (tool call -> agent notified): 45.9
+    tool_call_to_dead_ms: 623.5
+    ctl_start_in_ms (write -> exec'd): 2.35
+    drop_to_notified_ms (the story's drop): 43.6
     launcher_drop_us (inside the launcher: start -> note renamed): 29.0
-    launcher_to_tool_main_ms (incl. python start): 14.05
-    llm_request_ms (llm_ask.py process, one fake request): 28.7
-    m_start_ms: {"direct subprocess": {"n": 20, "median": 0.218, "p90": 0.284, "min": 0.174, "max": 0.33}, "start (top level, agent pack)": {"n": 20, "median": 2.901, "p90": 3.119, "min": 2.632, "max": 3.32}, "start -in agent (tool pack)": {"n": 20, "median": 2.753, "p90": 3.272, "min": 2.653, "max": 3.559}, "start call only (-> exec'd)": {"n": 20, "median": 1.585, "p90": 2.123, "min": 1.504, "max": 2.299}}
-    m_launcher: {"ms": {"direct /usr/bin/true": {"n": 200, "median": 0.227, "p90": 0.347, "min": 0.145}, "launcher /usr/local/bin/noop": {"n": 200, "median": 0.388, "p90": 0.554, "min": 0.298}}, "notes_written": 210}
-    m_latency: {"n": 20, "poll_s": 0.2, "dropper_exit": "code 0", "drop_to_notified_ms": {"n": 20, "median": 131.873, "p90": 187.429, "min": 4.333, "max": 196.355}, "drop_to_seen_ms": {"n": 20, "median": 131.607, "p90": 187.257, "min": 4.176, "max": 196.185}, "seen_to_notified_ms": {"n": 20, "median": 0.169, "p90": 0.318, "min": 0.138, "max": 0.328}}
-    start_call_split_ms (start -in /bin/true: whole call; ctl write alone; the rest = the hop): {"whole": {"n": 20, "median": 1.578, "p90": 2.117}, "ctl": {"n": 20, "median": 1.504, "p90": 2.057}, "rest": {"n": 20, "median": 0.061, "p90": 0.09}}
-    timeline_ms: [["watcher hello", 0.0], ["agent: tool call (ctl start -in)", 0.1], ["ctl start returned (tool exec'd)", 1.9], ["drop written by the launcher", 2.0], ["tool main() started", 16.0], ["watcher saw the drop", 59.4], ["agent notified", 59.5], ["llm answered", 88.3], ["tool finished its work", 618.1], ["agent: tool proc dead", 622.6], ["agent handled it", 1588.4]]
+    launcher_to_tool_main_ms (incl. python start): 15.17
+    llm_request_ms (llm_ask.py process, one fake request): 24.2
+    m_start_ms: {"direct subprocess": {"n": 20, "median": 0.213, "p90": 0.346, "min": 0.176, "max": 0.364}, "start (top level, agent pack)": {"n": 20, "median": 4.613, "p90": 5.449, "min": 4.337, "max": 5.557}, "start -in agent (tool pack)": {"n": 20, "median": 3.074, "p90": 3.493, "min": 2.887, "max": 3.618}, "start call only (-> exec'd)": {"n": 20, "median": 1.895, "p90": 2.295, "min": 1.737, "max": 2.426}}
+    m_launcher: {"ms": {"direct /usr/bin/true": {"n": 200, "median": 0.237, "p90": 0.376, "min": 0.129}, "launcher /usr/local/bin/noop": {"n": 200, "median": 0.405, "p90": 0.666, "min": 0.272}}, "notes_written": 210}
+    m_latency: {"n": 20, "poll_s": 0.2, "dropper_exit": "code 0", "drop_to_notified_ms": {"n": 20, "median": 91.031, "p90": 179.199, "min": 2.133, "max": 195.413}, "drop_to_seen_ms": {"n": 20, "median": 90.843, "p90": 179.049, "min": 1.986, "max": 195.275}, "seen_to_notified_ms": {"n": 20, "median": 0.15, "p90": 0.282, "min": 0.135, "max": 0.355}}
+    start_call_split_ms (start -in /bin/true: whole call; ctl write alone; the rest = the hop): {"whole": {"n": 20, "median": 1.888, "p90": 2.288}, "ctl": {"n": 20, "median": 1.828, "p90": 2.226}, "rest": {"n": 20, "median": 0.062, "p90": 0.09}}
+    timeline_ms: [["watcher hello", 0.0], ["agent: tool call (ctl start -in)", 0.1], ["drop written by the launcher", 2.4], ["ctl start returned (tool exec'd)", 2.4], ["tool main() started", 17.6], ["watcher saw the drop", 45.9], ["agent notified", 46.0], ["llm answered", 70.3], ["tool finished its work", 619.3], ["agent: tool proc dead", 623.6], ["agent handled it", 1570.4]]
     llm_kernel_last_line: "llm-kernel: pk1129s-llm: 1 answered (fake), 0 refused, 0 upstream errors; 1 of 5 used"
     whole_run_s: 10.47
 24 of 24 PASS
