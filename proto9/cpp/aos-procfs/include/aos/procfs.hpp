@@ -142,6 +142,46 @@ private:
     std::unique_ptr<Impl> impl_;
 };
 
+// ---------- 事件流 events（讀的時候會等；daemon職責第 48 條，11-29） ----------
+
+// 上限（預設保守）。事件只在記憶體裡、留最近的這些；滿了丟最舊的。
+struct EventLimits {
+    size_t max_events = 1024;         // 最多留幾則（至少 1）
+    size_t max_bytes = 256u << 10;    // 留著的合計最多幾 byte（含序號與換行；至少留最新的一則）
+    size_t max_line = 4096;           // 一則的文字最多幾 byte，超過的截掉（不切斷 UTF-8 的一個字）
+    size_t max_readers = 16;          // 同時開著幾個；再開＝EBUSY。等著的讀最多也是這麼多，再多＝那次讀 EBUSY
+    bool from_oldest = false;         // 新開的從哪讀：false＝從現在（只看開檔之後的），true＝從還留著最舊的那則
+};
+
+struct EventStats {
+    uint64_t last_seq = 0;            // 最後一則的序號（還沒有＝0）
+    uint64_t first_kept = 0;          // 還留著最舊那則的序號（沒有留著的＝0）
+    size_t kept = 0, bytes = 0;       // 留著幾則、合計幾 byte
+    size_t readers = 0, waiting = 0;  // 開著幾個、正在等的讀幾次
+    unsigned long long dropped = 0;   // 滿了丟掉的則數
+    bool ended = false;               // end() 過了（或已經卸載）
+};
+
+class Events {
+public:
+    // 推一則：一行 "<序號> <text>\n"（序號從 1 起、一則加 1；text 裡的換行與控制字元換成空白）。回序號；end() 之後回 0、不收。
+    // 執行緒安全、只碰記憶體、不阻塞（等著的讀在這裡當場回），哪條線都能叫（含回答的線上的 Producer、Check）。
+    uint64_t push(std::string_view text);
+    // 不再有事件：讀的人讀完留著的就拿到 EOF（cat 結束、退 0）。unmount() 會自己叫。
+    void end();
+    EventStats stats() const;   // O(1)，可以在 Producer 裡叫
+
+    struct Impl;
+    explicit Events(std::unique_ptr<Impl> impl);
+    ~Events();
+    Events(const Events&) = delete;
+    Events& operator=(const Events&) = delete;
+    Impl& impl() const { return *impl_; }
+
+private:
+    std::unique_ptr<Impl> impl_;
+};
+
 // ---------- 掛出來的目錄 ----------
 
 // 在回答的線上跑：只用記憶體裡的東西組字串，不可阻塞、不可碰任何檔案系統路徑
@@ -177,6 +217,9 @@ public:
     // 信箱資料夾：path/ 底下 tmp/（寄的人在這裡寫）、new/（搬進來＝寄到）、cur/（永遠是空的，只為了跟 Maildir 同形）。
     // 信存在記憶體裡；Mailbox 跟著 Fs 活。要在 mount 之前加。
     Mailbox& add_mailbox(const std::string& path, MailLimits limits = {}, Accept accept = {});
+    // 事件流：只讀的檔，讀的時候沒有新事件就等（回答的線不等，那次讀的回覆留著）。每個開檔的人各有自己讀到哪。
+    // 要在 mount 之前加；跟著 Fs 活（remove_tree 不給拿）。
+    Events& add_events(const std::string& path, EventLimits limits = {});
 
     // 掛上並起回答的線與每個 ctl 的做事的線。夾不在就建（unmount 時刪）。失敗丟 std::runtime_error。
     void mount(const std::string& mountpoint);

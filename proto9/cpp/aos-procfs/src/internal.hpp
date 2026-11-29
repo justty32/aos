@@ -5,6 +5,7 @@
 
 #include <atomic>
 #include <condition_variable>
+#include <deque>
 #include <cstring>
 #include <linux/fuse.h>
 #include <map>
@@ -54,9 +55,53 @@ struct Ctl::Impl : std::enable_shared_from_this<Ctl::Impl> {
     void run();
 };
 
+// ---------- 事件流（events.cpp） ----------
+
+struct Events::Impl {
+    EventLimits lim;
+    mutable std::mutex mu;                // 管下面全部；拿著它回覆（回覆只是寫 /dev/fuse，不等）
+    std::deque<std::string> ring;         // 留著的事件，每則已經寫成 "<序號> <文字>\n"
+    uint64_t first = 1;                   // ring.front() 的序號（ring 空＝下一則的序號）
+    uint64_t next_seq = 1;
+    size_t bytes = 0;
+    unsigned long long dropped = 0;
+    bool ended = false;
+
+    struct Reader {
+        uint64_t next = 1;                // 下一則要給的序號
+        std::string part;                 // 正在給的那一行（事件或 lost 行）
+        size_t part_off = 0;              // 那一行已經給到哪
+        uint64_t kh = 0;                  // poll 的 kh（armed＝有人在 poll、有東西時要通知核心）
+        bool armed = false;
+    };
+    std::unordered_map<uint64_t, Reader> readers;   // 照 fh
+    struct Held {
+        uint64_t unique, fh;
+        uint32_t size;
+    };
+    std::deque<Held> held;                // 留著沒回的 READ，照先來後到
+
+    // mount 時由 Fs 給、detach 時清掉（拿著 mu 改、拿著 mu 叫，所以 detach 之後不會再往 /dev/fuse 寫）
+    std::function<void(uint64_t unique, int err, const void* data, size_t len)> answer;
+    std::function<void(uint64_t kh)> wake;   // 送 FUSE_NOTIFY_POLL
+
+    // 回答的線上叫
+    int open(uint64_t fh);                // 0 或 EBUSY
+    void release(uint64_t fh);
+    void read(uint64_t unique, uint64_t fh, uint32_t size, bool nonblock);   // 有東西就回、沒有就留著
+    bool interrupt(uint64_t unique);      // 那次 READ 還留著就回 EINTR、回 true
+    uint32_t poll(uint64_t fh, uint64_t kh);
+    void finish();                        // end()：之後的讀回 EOF，留著的讀當場回 EOF
+    void detach();
+    // 以下拿著 mu 叫
+    bool take(Reader& r, uint32_t size, std::string& out);   // 照「整行」裝到 out；裝到東西回 true
+    bool ready(const Reader& r) const { return r.part_off < r.part.size() || r.next < next_seq || ended; }
+    void serve();                         // 回能回的留著的讀、通知在 poll 的人
+};
+
 // ---------- 節點表 ----------
 
-enum class Kind { Dir, Text, Json, Ctl, Link, Sock, MailDir, MailFile };
+enum class Kind { Dir, Text, Json, Ctl, Link, Sock, MailDir, MailFile, Events };
 // MailDir 是哪一個夾：信箱根、tmp/、new/、cur/，或一封信夾
 enum class Role : uint8_t { None, Root, Tmp, New, Cur, Letter };
 
@@ -70,6 +115,7 @@ struct Node {
     Producer produce;
     std::shared_ptr<const std::string> data;   // json 內容或 symlink 目標
     Ctl* ctl = nullptr;
+    Events::Impl* ev = nullptr;
     // 信箱的節點（mb 非空）。都在 Fs::Impl::mu 底下讀寫
     Mailbox::Impl* mb = nullptr;
     Role role = Role::None;
@@ -154,6 +200,8 @@ struct Fs::Impl {
     std::vector<std::unique_ptr<Ctl>> ctls;   // mount 之後不再改，回答的線讀它不用鎖
     bool any_wait = false;                // 有「做完才回」的 ctl（mount 時定）：要理 INTERRUPT
     std::vector<std::unique_ptr<Mailbox>> mailboxes;
+    std::vector<std::unique_ptr<Events>> events;   // mount 之後不再改，回答的線讀它不用鎖
+    std::unordered_map<uint64_t, Events::Impl*> evfh;   // 開著的事件流的 fh（在 mu 底下）
 
     int fd = -1;
     std::mutex nmu;                       // 寫通知（notify_gone）與 unmount 關 fd 互斥：不往關掉、可能被別人拿去用的 fd 寫
@@ -175,6 +223,7 @@ struct Fs::Impl {
     uint64_t kid(const Node& dir, const std::string& name) const;   // 沒有回 0
     // 叫核心丟掉 parent 底下 name 的快取（FUSE_NOTIFY_INVAL_ENTRY）；不拿著 mu 叫，不在回答的線上叫
     void notify_gone(uint64_t parent, const std::string& name);
+    void notify_poll(uint64_t kh);       // FUSE_NOTIFY_POLL：叫核心叫醒 poll 那個 kh 的人
 
     // 下面的 op_* 進來時拿著 mu、node 是 h.nodeid 那一個；回覆之前自己放開
     using Lock = std::unique_lock<std::mutex>;
@@ -187,6 +236,10 @@ struct Fs::Impl {
     void op_write(const Req& r, Lock& lk, Node& node);
     void op_opendir(const Req& r, Lock& lk, uint64_t nid, Node& node);
     void op_readdir(const Req& r, Lock& lk);
+    // 事件流（events.cpp）
+    void op_poll(const Req& r);          // 不拿著 mu 進來
+    bool ev_read(const Req& r, Lock& lk);   // 是事件流的 fh 就處理、回 true
+    void release_fh(uint64_t fh);        // 拿著 mu 叫：放掉一般檔或事件流的 fh
     // 信箱的節點：處理了回 true；false＝交給一般的（LOOKUP、GETATTR、OPENDIR…）
     bool mail_op(const Req& r, Lock& lk, uint64_t nid, Node& node);
     void mail_make(const Req& r, Lock& lk, uint64_t pid, const std::string& name, bool dir, uint32_t mode, bool open);

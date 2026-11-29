@@ -109,7 +109,7 @@ bool Fs::Impl::gone_op(const Req& r, Lock& lk) {
         // 開檔那刻拍的那份、開夾那刻拍的名單都還在：照舊讀完（信箱的檔不走 fh，找不到就照舊 ENOENT）
         fuse_read_in ri;
         r.in(ri);
-        bool have = r.h.opcode == FUSE_READ ? fhs.count(ri.fh) != 0 : dirs.count(ri.fh) != 0;
+        bool have = r.h.opcode == FUSE_READ ? fhs.count(ri.fh) + evfh.count(ri.fh) != 0 : dirs.count(ri.fh) != 0;
         if (!have) return false;
         if (r.h.opcode == FUSE_READ) op_read(r, lk);
         else op_readdir(r, lk);
@@ -119,7 +119,7 @@ bool Fs::Impl::gone_op(const Req& r, Lock& lk) {
     case FUSE_RELEASEDIR: {
         fuse_release_in ri;
         r.in(ri);
-        if (r.h.opcode == FUSE_RELEASE) fhs.erase(ri.fh);
+        if (r.h.opcode == FUSE_RELEASE) release_fh(ri.fh);
         else dirs.erase(ri.fh);
         lk.unlock();
         reply(r.h.unique, 0);
@@ -175,18 +175,23 @@ void Fs::Impl::dispatch(const char* buf, size_t len) {
     case FUSE_BATCH_FORGET:
         return;   // 協議規定這兩種不回；nodeid 不回收，所以不必記 lookup 次數
     case FUSE_INTERRUPT: {
-        // 沒有「做完才回」的 ctl：照舊不理（其他請求都當場回完）
+        // 沒有「做完才回」的 ctl、也沒有事件流：照舊不理（其他請求都當場回完）
         if (!any_wait) return;
         fuse_interrupt_in ii;
         r.in(ii);
         for (auto& c : ctls)
             if (c->impl()->interrupt(ii.unique)) return;   // 還留著的那次寫入：回了 EINTR
+        for (auto& e : events)
+            if (e->impl().interrupt(ii.unique)) return;   // 還留著的那次讀：回了 EINTR
         // 找不到：已經回了（核心會回 ENOENT、不再送），或那次 WRITE 還在別條回答的線上沒登記（核心會再送一次）
         reply(h.unique, EAGAIN);
         return;
     }
     case FUSE_DESTROY:
         reply(h.unique, 0);
+        return;
+    case FUSE_POLL:
+        op_poll(r);   // 只看 fh（事件流會等；其他的一律可讀可寫）
         return;
     default:
         break;
@@ -252,7 +257,7 @@ void Fs::Impl::dispatch(const char* buf, size_t len) {
     case FUSE_RELEASE: {
         fuse_release_in ri;
         r.in(ri);
-        fhs.erase(ri.fh);
+        release_fh(ri.fh);
         lk.unlock();
         reply(h.unique, 0);
         return;

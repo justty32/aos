@@ -1,5 +1,6 @@
 // main.cpp：aos-procfs-demo——一隻最小的 aos proc（status／ctl／settings／attrs／_metainfo.json／mailbox/），另有 --cleanup 收死掉的掛載。
 #include "aos/procfs.hpp"
+#include "events.hpp"
 #include "mail.hpp"
 #include "trees.hpp"
 
@@ -24,11 +25,11 @@ namespace {
 
 namespace pf = aos::procfs;
 
-const char* USAGE = "aos-procfs-demo [NAME MOUNTPOINT] [--threads N] [--socket] [--ctl-wait] [--persists PATH] [--obey WORDS] [--mail-* N] | --cleanup PATH [--force]";
+const char* USAGE = "aos-procfs-demo [NAME MOUNTPOINT] [--threads N] [--socket] [--ctl-wait] [--persists PATH] [--obey WORDS] [--mail-* N] [--events...] | --cleanup PATH [--force]";
 
 const char* HELP = R"(aos-procfs-demo - A minimal aos proc served over FUSE.
 
-usage: aos-procfs-demo NAME MOUNTPOINT [--threads N] [--socket] [--ctl-wait] [--persists PATH] [--obey WORDS] [--mail-* N]
+usage: aos-procfs-demo NAME MOUNTPOINT [--threads N] [--socket] [--ctl-wait] [--persists PATH] [--obey WORDS] [--mail-* N] [--events...]
        aos-procfs-demo --cleanup PATH [--force]
 
 Without NAME and MOUNTPOINT it uses $AOS_NAME and $AOS_MOUNT (set by aos-daemon), but only
@@ -126,6 +127,7 @@ int main(int argc, char** argv) {
     bool sock = false, force = false, ctl_wait = false;
     std::string persists, obey, clean;
     DemoMail dm;
+    DemoEvents de;
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
         auto need = [&](const char* f) -> std::string {
@@ -134,7 +136,7 @@ int main(int argc, char** argv) {
         };
         try {
             if (a == "-h" || a == "--help") {
-                std::cout << HELP;
+                std::cout << HELP << DEMO_EVENTS_HELP;
                 return 0;
             } else if (a == "--threads") {
                 threads = std::stoi(need("--threads"));
@@ -152,6 +154,8 @@ int main(int argc, char** argv) {
                 force = true;
             } else if (demo_mail_wants_value(a)) {
                 demo_mail_flag(a, need(a.c_str()), dm);
+            } else if (a == "--events" || a == "--events-oldest" || demo_events_wants_value(a)) {
+                demo_events_flag(a, demo_events_wants_value(a) ? need(a.c_str()) : "", de);
             } else if (a.rfind("-", 0) == 0) {
                 return fail("FlagUnknown", a);
             } else {
@@ -253,7 +257,8 @@ int main(int argc, char** argv) {
             return c.words.size() == 2 ? "" : "ArgumentsBad unlink NAME";
         });
 
-        demo_trees_setup(fs, *ctl);   // 測試用：trees/ 底下隨時加、拿掉一整棵（tree、rmtree）
+        demo_trees_setup(fs, *ctl);
+        demo_events_setup(fs, *ctl, de);   // 測試用：trees/ 底下隨時加、拿掉一整棵（tree、rmtree）
 
         if (ctl_wait) ctl->reply_when_done();
         fs.mount(mnt);

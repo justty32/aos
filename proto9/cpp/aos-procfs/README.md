@@ -1,4 +1,4 @@
-aos-procfs：讓一支行程用 FUSE（不靠 libfuse，自己照 `linux/fuse.h` 跟核心講）把自己的目錄掛出來、照 aos proc 介面回答的 C++20 小庫（含照 Maildir 收信的 `mailbox/` 夾、認環境變數是不是給自己的），附一隻最小的 aos proc 範例 `aos-procfs-demo` 與測試。
+aos-procfs：讓一支行程用 FUSE（不靠 libfuse，自己照 `linux/fuse.h` 跟核心講）把自己的目錄掛出來、照 aos proc 介面回答的 C++20 小庫（含照 Maildir 收信的 `mailbox/` 夾、讀的時候會等的事件流 `events`、認環境變數是不是給自己的），附一隻最小的 aos proc 範例 `aos-procfs-demo` 與測試。
 
 # aos-procfs（proto9 第一塊正式程式，11-25）
 
@@ -17,16 +17,18 @@ aos-procfs：讓一支行程用 FUSE（不靠 libfuse，自己照 `linux/fuse.h`
 | `src/mailbox.cpp` | 收信這一邊：`add_mailbox`、`take()`、`stats()`、丟掉過期的 `tmp/` |
 | `src/env.cpp` | `env_assignment()`：`AOS_NAME`、`AOS_MOUNT` 是不是給自己的 |
 | `src/ctl.cpp` | 指令檔：鎖、回饋四行、做事的線 |
+| `src/events.cpp` | 事件流：`add_events`、`push`、`end`、`stats`；讀的時候沒有新事件就把回覆留著、INTERRUPT、poll |
 | `src/fs.cpp` | 節點表（含拿掉整棵 `remove_tree`）、叫核心丟快取的通知、掛上／卸下的流程 |
 | `src/mount.cpp` | `fusermount3`＋socketpair、mountinfo、abort、清死掉的掛載 |
 | `src/kv.cpp` | 「名稱: 值」一行、json 字串跳脫 |
 | `src/internal.hpp` | 庫內部共用的型別 |
-| `demo/main.cpp`、`demo/mail.cpp`（＋`mail.hpp`）、`demo/trees.cpp`（＋`trees.hpp`）、`demo/files.hpp` | `aos-procfs-demo`；信箱那一部分在 `mail.cpp`；測試用的 `trees/`（`tree`、`rmtree`）在 `trees.cpp`；`status`、`settings`、`attrs` 的欄位表在 `files.hpp` |
+| `demo/main.cpp`、`demo/mail.cpp`（＋`mail.hpp`）、`demo/trees.cpp`（＋`trees.hpp`）、`demo/events.cpp`（＋`events.hpp`）、`demo/files.hpp` | `aos-procfs-demo`；事件流（`--events`）在 `events.cpp`；信箱那一部分在 `mail.cpp`；測試用的 `trees/`（`tree`、`rmtree`）在 `trees.cpp`；`status`、`settings`、`attrs` 的欄位表在 `files.hpp` |
 | `tests/fields_test.cpp` | 欄位表的測試（C++，編成 `build/bin/fields-test`） |
 | `tests/run.py` | 測試：ctl、status、abort、socket、symlink、環境變數（`tests/common.py` 是共用小工具） |
 | `tests/ctl_wait.py` | 「做完才回」的 ctl 的測試（demo `--ctl-wait`） |
 | `tests/mail.py`、`tests/mail_more.py` | 信箱的測試 |
 | `tests/tree.py` | 拿掉整棵（`remove_tree`）的測試（demo 的 `tree`、`rmtree`） |
+| `tests/events.py`、`tests/events_more.py` | 事件流的測試（demo `--events`；後半與小工具在 `events_more.py`） |
 | `tests/probe_abort.py` | 實測 abort 的細節（印觀察，不判對錯） |
 | `tests/bench.py` | 跟 Python 玩具比延遲與記憶體 |
 
@@ -35,7 +37,7 @@ aos-procfs：讓一支行程用 FUSE（不靠 libfuse，自己照 `linux/fuse.h`
 ```
 cd proto9/cpp/aos-procfs
 make                 # build/libaos-procfs.a、build/bin/aos-procfs-demo、build/bin/fields-test；-Wall -Wextra 沒有警告
-make test            # = build/bin/fields-test、tests/run.py、tests/ctl_wait.py、tests/mail.py 與 tests/tree.py；只跑某幾組：python3 tests/run.py basic kill、python3 tests/ctl_wait.py lock、python3 tests/mail.py clash big、python3 tests/tree.py basic
+make test            # = build/bin/fields-test、tests/run.py、tests/ctl_wait.py、tests/mail.py、tests/tree.py 與 tests/events.py；只跑事件流某幾組：python3 tests/events.py interrupt poll；只跑某幾組：python3 tests/run.py basic kill、python3 tests/ctl_wait.py lock、python3 tests/mail.py clash big、python3 tests/tree.py basic
 python3 tests/bench.py 500
 python3 tests/probe_abort.py
 ```
@@ -68,6 +70,8 @@ $ build/bin/aos-procfs-demo --cleanup <掛載點>   # 收 kill -9 之後留下�
 
 demo 的參數：`NAME MOUNTPOINT [--threads N] [--socket] [--ctl-wait] [--persists PATH] [--obey WORDS] [--mail-max-bytes N] [--mail-max-letters N] [--mail-max-total N] [--mail-stale S]`，或 `--cleanup PATH [--force]`。不給 NAME、MOUNTPOINT 時用 `$AOS_NAME`、`$AOS_MOUNT`，但只在 `$AOS_NAME_PID` 等於自己的 PID 時（見下面「環境變數」）。ctl 收 `stop`、`pause`、`resume`，測試用另有 `slow N`（做 N 秒）、`link 名 目標`／`unlink 名`（在 `links/` 底下隨時加、拿掉 symlink）、`tree 名`（在 `trees/` 底下加一整棵 `trees/<名>/`：`info`、`count`〔每開一次加 1〕、`sub/deep`、`link` → `info`，模擬 daemon 的 `procs/<名>/`）、`rmtree 路徑`（拿掉任何路徑連同底下；不給拿＝`failed`＋`RemoveRefused`）、`take`（從 `mailbox/new/` 拿走最早的一封；沒有信＝`failed`＋`MailEmpty`）、`refuse on|off`（拒收開關：開著時搬進 `new/` 那一步失敗、`EPERM`）。`--socket` 讓根夾可以放 unix socket，並在裡面 bind 一個 echo socket `sock`。`--ctl-wait` 讓 ctl 變成「做完才回」（見下面那一節；不給＝原本的「寫回來＝收到」）。`--persists PATH` 是 `settings` 的 `aos_persists`（沒給寫 `-`）；`--obey WORDS` 讓 `settings` 多一行 `aos_obey: WORDS`（例 `--obey "stop kill"`：被 register 進 daemon 時准 daemon 下這幾個字，見舊 aos-daemon 的 README（11-26 收掉，最後一版在 commit `068bfb2fb`）；沒給就沒有這行）。demo 一律擺 `mailbox/`，`attrs` 多一行 `aos_mailbox: yes`；`status` 多幾行不帶 `aos_` 的：`mail_waiting`（`new/` 幾封）、`mail_writing`（`tmp/` 幾項）、`mail_bytes`、`mail_delivered`、`mail_taken`、`mail_refused`、`mail_dropped_stale`、`mail_last_refusal`、`mail_refusing`、`mail_last_name`、`mail_last_bytes`（最後 `take` 的那封）。demo 不讀 eventfd，信等 ctl 的 `take` 才拿。
 
+`--events` 讓 demo 多擺一個事件流 `events` 與看它狀況的 `events_stats`（`last_seq`、`first_kept`、`kept`、`bytes`、`readers`、`waiting`、`dropped`、`ended` 八行），ctl 多三個字：`event 文字`（推一則）、`burst N`（一口氣推 `burst 1`…`burst N`）、`endevents`（結束這個流）。另有 `--events-oldest`、`--events-max N`、`--events-bytes N`、`--events-line N`、`--events-readers N`（給了任何一個也算 `--events`），對應 `EventLimits` 的五格。不給 `--events` 時 demo 跟以前一模一樣。
+
 ## 庫的介面一覽
 
 全部在 `namespace aos::procfs`。
@@ -84,8 +88,8 @@ demo 的參數：`NAME MOUNTPOINT [--threads N] [--socket] [--ctl-wait] [--persi
 | `mount(掛載點)`／`unmount()` | 掛上（夾不在就建）、起回答的線與每個 ctl 的做事的線；卸下見下 |
 | `Ctl::on(字, Action, Check)` | 註冊一個字。`Check` 在回答的線上看參數（回 `"代號 原因"` 就拒）；`Action` 在做事的線上做，回 `Result::done()`（`aos_ctl_state: done`、error `-`）／`failed("代號 原因")`（`failed`＋原因）／`hold_until_exit()` |
 | `Ctl::reply_when_done()` | 這個 ctl 改成「做完才回」：寫入等 `Action` 跑完才回來，`done`＝寫入成功、`failed`＝寫入失敗 `EIO`（見下面「做完才回的 ctl」）。要在 `mount` 之前叫；不叫＝原本的「寫回來＝收到」 |
-| `Ctl::MAX_LINE` | 一次寫入最多 131072 位元組（128 KiB）；超過的整次拒，見下面「一次寫入的上限」 |
 | `Ctl::show(f)` | 回饋的 `cmd` 怎麼寫（11-29，給 aos-daemon 的 `start -json`）：收下或拒的那一行先交給 `f`、記它回的字（例：設定整份放在指令裡時只記長度，env 不進 `status`）。在回答的線上叫、不可阻塞；要在 `mount` 之前叫；不叫＝照原樣 |
+| `Ctl::MAX_LINE` | 一次寫入最多 131072 位元組（128 KiB）；超過的整次拒，見下面「一次寫入的上限」 |
 | `Ctl::snapshot()` | 回饋四行的值（`Feedback` 這個欄位表），放進 status 的欄位表裡：`F(aos::procfs::Feedback, aos_ctl_, Embed)`；`Ctl::feedback()` 是同一份寫成純文字 |
 | `AOS_RECORD`、`to_text`、`to_json` | 欄位表（`aos/fields.hpp`），見下面 |
 | `kv_line` | 「名稱: 值」一行：值裡的換行換成空白、空值寫 `-`（以前的 `Kv` 拿掉了，改用欄位表） |
@@ -98,12 +102,16 @@ demo 的參數：`NAME MOUNTPOINT [--threads N] [--socket] [--ctl-wait] [--persi
 | `Mailbox::fd()` | eventfd：每寄到一封加 1；可讀＝有新信，讀掉 8 byte 清零再 `take()` 到拿不到 |
 | `Mailbox::stats()` | 幾封在等、幾項在寫、合計 byte、寄到／拿走／拒收／過期丟掉的次數、最後一次拒收的原因；O(1)，可以在 `status` 的 Producer 裡叫 |
 | `env_assignment()` | `AOS_NAME`、`AOS_MOUNT`，只在 `AOS_NAME_PID` 等於 `getpid()` 時給，否則 `nullopt` |
+| `add_events(path, EventLimits)` → `Events&` | 擺出一個事件流（只讀的檔，讀的時候沒有新事件就等），見下面「事件流」；要在 `mount` 之前加，`remove_tree` 不給拿 |
+| `Events::push(文字)` | 推一則，回它的序號（從 1 起）；`end()` 之後回 0。哪條線都能叫、只碰記憶體、不阻塞，等著的讀在這裡當場回 |
+| `Events::end()` | 不再有事件：讀的人讀完留著的就拿到 EOF。`unmount()` 會自己叫 |
+| `Events::stats()` | 最後的序號、留著最舊的序號、留著幾則幾 byte、開著幾個、正在等的讀幾次、丟掉幾則、結束了沒；可以在 `Producer` 裡叫 |
 
 **「回答的線不碰檔案系統」怎麼讓人難違反**：檔的內容只能經 `Producer` 給（介面文件寫明不可阻塞、不可碰路徑，連 `localtime` 都別叫——demo 的 `aos_started_at` 是起來時先算好的）；ctl 的事一律交給做事的線，回答的線上只跑 `Check`（只看參數）與信箱的 `Accept`（只看那封信）；庫裡會碰檔案系統或要跟核心講話的函數（`mount`、`unmount`、`abort_connection`、`cleanup_dead_mount`、`remove_tree`）在回答的線上叫就丟 `std::logic_error`。叫 `Producer` 時不拿著節點表的鎖。庫擋不住的是使用者在 `Producer`／`Check` 裡硬去讀檔——這只能靠文件。
 
 **掛載與卸載**：socketpair 一端給 `fusermount3`（環境 `_FUSE_COMMFD`，fork 之前就把 argv／envp 備好），另一端 `recvmsg(MSG_CMSG_CLOEXEC)` 收 `/dev/fuse` 的 fd，收到那刻就是 close-on-exec。選項 `fsname=<fsname>:<PID>,subtype=aosproc,default_permissions`（不用 `auto_unmount`，玩具實測這台不收）。`unmount()`：自己站在掛載點裡就先 `chdir("/")`，`fusermount3 -u`；失敗（別人站在裡面）才 `-u -z`，再 abort 那條連線讓回答的線醒來；等回答的線最多 2 秒；最後刪掉 mount 時建的夾。
 
-**避開的玩具十三坑**：`default_permissions` 有加（1）；ctl 的 SETATTR size=0 回成功、什麼都不動（2）；FORGET／BATCH_FORGET／INTERRUPT 不回（3；INTERRUPT 只有在有「做完才回」的 ctl 時才理，見下）；demo 掛好、回答的線起來之後才 chdir（4）；卸之前先離開自己的掛載點、失敗才 lazy（5）；回答的線不碰路徑（6）；fd close-on-exec（7）；`fusermount3` 子行程 cwd 是 `/`（8）；不靠 `auto_unmount`，給 `cleanup_dead_mount`（9）；symlink 與 socket 的 entry／attr 都不快取，其餘固定節點快取 1 秒（10）；C++ 一個來回快很多（11，見延遲）；bwrap（12）庫管不到，照舊；不認得的字讓寫入失敗、多行就拒（13，照草稿【定】）。另外：OPENDIR 那刻拍一份名單，`procs/` 分段讀時名單變了也不漏不重。
+**避開的玩具十三坑**：`default_permissions` 有加（1）；ctl 的 SETATTR size=0 回成功、什麼都不動（2）；FORGET／BATCH_FORGET／INTERRUPT 不回（3；INTERRUPT 只有在有「做完才回」的 ctl 或事件流時才理，見下）；demo 掛好、回答的線起來之後才 chdir（4）；卸之前先離開自己的掛載點、失敗才 lazy（5）；回答的線不碰路徑（6）；fd close-on-exec（7）；`fusermount3` 子行程 cwd 是 `/`（8）；不靠 `auto_unmount`，給 `cleanup_dead_mount`（9）；symlink 與 socket 的 entry／attr 都不快取，其餘固定節點快取 1 秒（10）；C++ 一個來回快很多（11，見延遲）；bwrap（12）庫管不到，照舊；不認得的字讓寫入失敗、多行就拒（13，照草稿【定】）。另外：OPENDIR 那刻拍一份名單，`procs/` 分段讀時名單變了也不漏不重。
 
 ## 做完才回的 ctl（`Ctl::reply_when_done()`，11-26）
 
@@ -136,6 +144,43 @@ demo 的參數：`NAME MOUNTPOINT [--threads N] [--socket] [--ctl-wait] [--persi
 **卸載**：`unmount()` 一開始先把還留著的寫入回 `ECONNABORTED`（不然那人拿著開著的檔，`fusermount3 -u` 會失敗、只能 lazy＋abort）；關 `/dev/fuse` 之前讓 ctl 不再回覆（之後才做完的指令，回覆不會寫進已經關掉、可能被別人拿去用的 fd）。
 
 測試（`tests/ctl_wait.py` 37 條全過）：預設的 ctl 照舊（大小 0、寫入當場回、做的時候失敗照樣寫入成功）；`pause` 寫入回來時 `status` 已經是 `done`、`paused`；`slow 1` 的寫入約 1 秒才回；做的時候失敗是 `EIO`＋`failed`＋原因；不認得的字照舊 `EINVAL`；空寫入；殼的 `echo` 也等；大小 1 GiB；`stop` 寫入成功、行程退 0；等著的時候讀 `status` 快、第二個人當場 `EBUSY`、回饋不動；兩人先開好檔再先後寫，第二個當場 `EBUSY`；SIGINT、SIGKILL 放開等的人、指令照做到 `done`（一條回答的線與 `--threads 4` 各一次）；等著的時候伺服器收到 SIGTERM，等的人拿到 `ECONNABORTED`、伺服器退 0、掛載沒了。
+
+## 事件流 `events`（`Fs::add_events`，11-29）【擬】改了、有測試、審查中
+
+使用者 11-29 18:42「都先按照推薦」：aos-daemon 的目錄要有一個 `events` 檔，讀的時候會等（[daemon職責-1126](../../../proto8/thinking/2026-11/26/daemon職責-1126.md) 第 48 條；調查在 `~/.aos/scratch/daemon-gaps-1129/gaps.md` 缺口 2 的乙）。這一步只做庫裡的一種新節點與 demo、測試；aos-daemon 接上（收屍、起動、`forget` 各推一行）是下一步。
+
+**給擁有者（daemon）的**：`Events& ev = fs.add_events("events", limits);`（`mount` 之前），之後隨時 `ev.push("…")`。庫在前面加序號：讀的人看到的一行是 `<序號> <文字>`（例 `17 2026-11-29T09:30:01Z agent.tool3 state alive -> dead (exit 0)`，文字長什麼樣是 daemon 的事）。文字裡的換行與控制字元換成空白，超過 `max_line` 截掉（不切半個 UTF-8 字）。
+
+**給讀的人的**：
+
+| 情形 | 讀到什麼 |
+|---|---|
+| 有比自己的位置新的事件 | 馬上回，一次回幾行**整行**（緩衝放不下一整行時才給一段，下次接著給，不丟） |
+| 沒有 | **等**，直到下一則推進來（等的時候收到訊號就放開，見下） |
+| 落後太多、要讀的那幾則已經被丟掉 | 先一行 `lost A..B`（A 到 B 這幾則丟了），接著從還留著最舊的那則讀；序號本身也看得出跳號 |
+| `O_NONBLOCK` 開（或之後 `fcntl` 設）、沒有新的 | `EAGAIN` |
+| 擁有者 `end()`、或 `unmount()`（例 daemon 正常結束） | 留著的讀完之後 **EOF**【擬】：`cat events` 結束、退 0；Python 讀到 `b""`（調查時寫的是卸載回 `ECONNABORTED`，跟「做完才回」的 ctl 一樣；改成 EOF，因為這是「流正常結束」，殼與迴圈都不必當成錯；死掉照舊是錯，分得出來） |
+| 伺服器被殺、連線被 abort | 核心給的錯（`ENOTCONN`、`ECONNABORTED`）——跟正常結束分得出來 |
+| 寫 | 不行（檔是 0444；`EACCES`） |
+
+- **新開的從哪讀【擬】：預設從「現在」**（只看開檔之後推的）。理由：這是「變化」的流，開檔就倒出一堆舊事件，等「某隻結束了」的人可能撞到同名的上一隻的 `exit`；`cat events` 也比較像 `tail -f`。要不漏的做法：**先開 `events`、再讀一次現況（`procs/`）、再開始讀 `events`**——開檔之後的變化一則都不會少。要看歷史的，擁有者可以設 `from_oldest = true`：新開的從還留著最舊的那則讀起（沒有 `lost` 行）。一個流只有一種（比用開檔參數挑簡單；要兩種就擺兩個檔）。
+- **每個開檔的人各自讀到哪**（照 fh 記，`dup`、`fork` 之後共用同一個位置），一個 fd 看得到全部。
+- **留多少**：`max_events`（預設 1024 則）與 `max_bytes`（預設 256 KiB，含序號與換行；至少留最新一則）先碰到哪個算哪個，滿了丟最舊的。只在記憶體裡，擁有者重起之後序號從 1 重來。
+- **人數上限**：同時開著最多 `max_readers`（預設 16）個，再開 `EBUSY`；正在等的讀最多也是這麼多（同一個 fd 好幾條線一起讀才會碰到），再多那次讀 `EBUSY`。關掉就空出來。
+
+**怎麼做到「讀的人等、回答的線不等」**：跟「做完才回」的 ctl 同一招。沒有新事件時，回答的線把那次 READ 的 unique 記在事件流上就去答別的請求（測試：16 個人都在等時讀 `status`、寫 ctl、`ls` 都在幾 ms 內回）。`push` 的那條線（daemon 自己的）推進來時，拿著事件流的鎖把留著的讀一個個回掉。卸載時先回完（EOF），關 `/dev/fuse` 之前讓事件流不再回覆。
+
+**訊號（INTERRUPT）**：有事件流時回答的線會理 INTERRUPT：那次讀還留著就當場回 `EINTR`，等的人馬上放開（測試量到約 2～3 ms；`kill -9`、`timeout 0.5 cat events` 也一樣）。Python 的 `os.read` 碰到 `EINTR` 會自己重讀（PEP 475），訊號處理丟例外才會出來（`Ctrl-C` 就是）。
+
+**poll／select／epoll**：有做。沒有新事件時回「不可讀」並記下核心給的 kh，有新事件（或結束）時送 `FUSE_NOTIFY_POLL` 叫醒（測試：`select` 先 0.3 秒不可讀、推一則就醒）。以前庫對 POLL 回 `ENOSYS`，核心就當整個掛載不支援、一律報可讀；現在庫自己回，**其他的檔照舊一律報可讀可寫**（內容都在記憶體裡，讀寫當場回；做完才回的 ctl 寫的時候會等，這點跟以前一樣不準）。
+
+**核心那邊要知道的兩件**：
+- 開檔回 `FOPEN_DIRECT_IO | FOPEN_STREAM | FOPEN_NONSEEKABLE`：不走頁快取、沒有檔案位置（不能 `lseek`，`stat` 大小是 0）。`STREAM` 也讓同一個 fd 好幾條線一起讀時不在核心的位置鎖上排隊（那個鎖等的時候殺不掉）。
+- 一次大的讀（例 Python `read(1 << 20)`）核心會拆成幾個 READ（每個最多約 `max_pages` 頁，128～140 KiB，見「一次寫入的上限」），**前一個被填滿才送下一個**——後面那個要是在這裡等，讀的人明明拿到東西了還回不來。所以庫回的東西**總是至少留 1 byte 不填滿**（整行裝不下就不裝），一行也不准超過 64 KiB（`max_line` 設更大會被壓回 64 KiB）。測試：推 12000 則（約 190 KB）再 `read(1 << 20)`，兩次讀拿完、不等。
+
+**沒做、要知道的**：沒有「從某個序號接著讀」（擁有者重起、或讀的人重開檔，從現在或最舊的開始）；序號重起從 1 來，讀的人分不出「daemon 重起了」，要靠事件文字（daemon 可以起來時推一行）；不擋讀的人是誰（能開這個檔的都能讀，權限照檔的 0444 與掛載點的路）；`Events` 跟著 `Fs` 活，`remove_tree` 不給拿。
+
+測試（`tests/events.py`＋`tests/events_more.py` 65 條全過）：檔是 0444、大小 0；等著的讀一推就醒（約 2 ms）、內容 `1 hello  world`（空白照留）；後開的從現在讀；寫不進去；`cat` 沒有新的就等（`timeout` 收掉）；`--events-oldest` 新開的拿到留著的 4..8、沒有 `lost`、接著 `EAGAIN`，統計對；5 個人同時讀 50 則，各自全拿、照順序、每次讀都是整行（一條回答的線與 `--threads 4` 各一次）；只留 8 則時落後的人拿到 `lost 1..12` 再 13..20，沒落後的人沒有 `lost`；`--events-bytes 60` 時留著的不超過 60 byte；5 byte 的小緩衝一段段拼回原樣；`--events-line 10` 截在 10 byte、不切半個 α；一次讀 1 MiB 拿 190 KB 不等；SIGUSR1、SIGKILL、`timeout 0.5 cat` 都當場放開、之後沒有留著的讀、再讀照常（一條與四條回答的線各一次）；`endevents` 時等著的人拿到剩下的再 EOF、還沒開始讀的也是、之後 `cat` 當場結束、再推失敗；4 個人等著時伺服器收到 SIGTERM，3 個 `cat` 都退 0、Python 讀到 EOF、伺服器退 0、掛載沒了；16 個人等著時 `status`、ctl、`ls` 都快，第 17 個開檔 `EBUSY`、關一個就開得了、一則叫醒全部 16 個；`O_NONBLOCK` 沒有新的當場 `EAGAIN`；`select` 推之前不可讀、推了就醒，`status` 的 `select` 照舊當場可讀。
 
 ## 拿掉整棵（`Fs::remove_tree`，11-26）
 
@@ -349,6 +394,8 @@ C++ 讀 `status` 比玩具快 5～8 倍，寫 ctl 快約 50 倍（玩具每道�
 
 `tests/tree.py` 36 條全過（見「拿掉整棵」）。
 
+`tests/events.py` 65 條全過（見「事件流」）。加了事件流之後（連同同一天「一次寫入的上限」的改動）整個 `make test` 全過：`fields-test` 5、`run.py` 40、`ctl_wait.py` 45、`mail.py` 36、`tree.py` 36、`events.py` 65（在工作副本的一份拷貝裡編、跑，沒動 `build/`）。
+
 `tests/run.py` 40 條全過（basic 19、kill 5、abort 3、socket 4、links 5、env 3，加最後一條「沒有殘留的行程與掛載」）。驗的有：status 八行；`pause` 後 `aos_phase: paused`；`slow 3` 進行中別人寫 `pause` 當場 busy、回饋沒動、`status` 照樣讀得到（約 5～9 ms）；兩人先開檔再先後寫第二個 EBUSY；不認得的字寫入失敗且 `rejected`；一次寫兩行被拒；收下了、做的時候失敗（`unlink` 不存在的）是 `failed`＋原因；`done` 時 error 是 `-`；`stop` 後退出、掛載與夾都沒了；`kill -9` 後 `/proc/<PID>/cwd` 馬上不見、死掛載留著、`--cleanup` 活著時不動、死了收得掉；abort；socket；symlink 隨時加、拿掉（拿掉後馬上走不到）；`AOS_NAME_PID` 三種情形（見上面「環境變數」）。
 
 **寫進 ctl 回來只代表「收到」**（預設的 ctl；「做完才回」的見上面那一節）：收下的那一刻 `aos_ctl_state` 已經是 `doing`（回答的線上設的），做完才變 `done`／`failed`。測試凡是「寫 ctl、再看狀態」的，都要等那一道做完再看（11-26 查過兩支的全部測試）：`basic` 的 `pause` 原本看到 `aos_phase: paused` 就讀回饋（phase 是做到一半改的，`done` 還沒記）；`mail.py` 的 `take` 原本只等 `mail_taken` 加 1 就看 `mail_last_name`（計數在 `take()` 裡就加了，名字要做事的線做完才寫），`refuse on` 之後馬上寫下一道可能撞到還沒放的鎖——都改成寫完等 `aos_ctl_state` 不是 `doing`（`mail_more.py` 的 `ctl_done`）。
@@ -361,7 +408,7 @@ C++ 讀 `status` 比玩具快 5～8 倍，寫 ctl 快約 50 倍（玩具每道�
 
 ## 行數
 
-庫（`include/`＋`src/`）2251 行（欄位表 `fields.hpp` 155）；demo 487 行；測試與量測 1338 行（11-26 加了 `remove_tree` 與 `tests/tree.py` 之後；之前是 2155、431、1189）。每個檔都在 300 行以內（最長 `demo/main.cpp` 295、`src/answer.cpp` 286）：原本 391 行的 `answer.cpp` 拆成 `answer.cpp`（分派、屬性）與 `ops.cpp`（一般節點的較長操作），信箱另三個檔。
+庫（`include/`＋`src/`）2671 行（欄位表 `fields.hpp` 155）；demo 593 行；測試與量測 1780 行（11-29：加了事件流 `src/events.cpp`、`demo/events.*`、`tests/events*.py`，連同同一天「一次寫入的上限」、`Ctl::show` 的改動；11-26 加了 `remove_tree` 與 `tests/tree.py` 之後是 2251、487、1338，再之前 2155、431、1189）。每個檔都在 300 行以內（最長 `demo/main.cpp`、`src/answer.cpp` 各 300）：原本 391 行的 `answer.cpp` 拆成 `answer.cpp`（分派、屬性）與 `ops.cpp`（一般節點的較長操作），信箱另三個檔。
 
 ## 還沒做的
 
@@ -370,6 +417,7 @@ C++ 讀 `status` 比玩具快 5～8 倍，寫 ctl 快約 50 倍（玩具每道�
 - 各檔的 json 版（`status.json`…）：欄位表生得出來，檔還沒擺；`persists` 在目錄裡怎麼擺（草稿第 12 節第 4 條）。
 - 卸載時回答的線 2 秒內醒不來（abort 也失敗）就只 detach、不關 fd；這時 `Fs` 若被解構，線會碰到已經釋放的記憶體——現在只有行程馬上要結束的情形會走到，沒處理。
 - 回答的線只靠文件守規矩：`Producer` 裡硬去讀檔，庫攔不到。
+- 事件流（11-29）：還沒接到 aos-daemon（下一步）；沒有「從某個序號接著讀」；擁有者重起序號從 1 來；卸載時給 EOF（調查時寫的是 `ECONNABORTED`，改成 EOF 讓 `cat` 正常結束，見「事件流」）；沒有逾時。
 - 做完才回的 ctl：沒有逾時；訊號只放開等的人、不取消指令（`Action` 沒有叫停的辦法）；一個 ctl 一個開關，同一個檔不能有的字做完才回、有的不用。
 - 收到的請求長度、名稱都有防越界，但沒做模糊測試；INIT 只對過這台的 7.39。
 - 別的 Linux 帳號、bwrap 沙箱裡用 socket：沒測。

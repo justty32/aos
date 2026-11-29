@@ -81,6 +81,21 @@ void Fs::Impl::op_open(const Req& r, Lock& lk, Node& node) {
         reply(r.h.unique, 0, &o, sizeof o);
         return;
     }
+    if (k == Kind::Events && (oi.flags & O_ACCMODE) == O_RDONLY) {
+        uint64_t fh = next_fh++;
+        int err = node.ev->open(fh);   // 拿著 mu 拿事件流的鎖（反過來從不）
+        if (!err) evfh[fh] = node.ev;
+        lk.unlock();
+        if (err) {
+            reply(r.h.unique, err);   // 開著的人到上限：EBUSY
+            return;
+        }
+        o.fh = fh;
+        // 沒有檔案位置（STREAM）：同一個 fd 幾條線一起讀也不在核心的位置鎖上排隊；直接到這裡、不走頁快取
+        o.open_flags = FOPEN_DIRECT_IO | FOPEN_STREAM | FOPEN_NONSEEKABLE;
+        reply(r.h.unique, 0, &o, sizeof o);
+        return;
+    }
     if (k == Kind::Ctl) {
         Ctl* c = node.ctl;
         lk.unlock();
@@ -101,6 +116,7 @@ void Fs::Impl::op_open(const Req& r, Lock& lk, Node& node) {
 }
 
 void Fs::Impl::op_read(const Req& r, Lock& lk) {
+    if (ev_read(r, lk)) return;   // 事件流：有東西就回，沒有就留著
     fuse_read_in ri;
     r.in(ri);
     auto f = fhs.find(ri.fh);

@@ -145,7 +145,8 @@ bool Fs::remove_tree(const std::string& path) {
         for (size_t i = 0; i < all.size(); ++i) {
             const Node& n = m.nodes.at(all[i]);
             // ctl 有自己的做事的線、信箱有收信的那一邊，跟著 Fs 活到底，不給拿
-            if (n.kind == Kind::Ctl || n.kind == Kind::MailDir || n.kind == Kind::MailFile || n.mb) return false;
+            if (n.kind == Kind::Ctl || n.kind == Kind::Events || n.kind == Kind::MailDir || n.kind == Kind::MailFile || n.mb)
+                return false;
             for (uint64_t k : n.kids) all.push_back(k);
         }
         const Node& top = m.nodes.at(nid);
@@ -212,6 +213,12 @@ void Fs::mount(const std::string& mountpoint) {
         if (c->impl()->wait_done) m.any_wait = true;
         c->impl()->start();
     }
+    for (auto& e : m.events) {
+        // 事件流的讀由推事件的那條線回；拿著事件流的鎖寫，unmount 先 detach 再關 fd
+        e->impl().answer = [&m](uint64_t unique, int err, const void* data, size_t len) { m.reply(unique, err, data, len); };
+        e->impl().wake = [&m](uint64_t kh) { m.notify_poll(kh); };
+        m.any_wait = true;
+    }
     m.live_threads = m.opt.threads;
     for (int i = 0; i < m.opt.threads; ++i) m.threads.emplace_back([&m] { m.loop(); });
 }
@@ -223,6 +230,8 @@ void Fs::unmount() {
     m.is_mounted = false;
     // 還在等「做完才回」的人：先放開（不然他拿著開著的檔，fusermount3 -u 會失敗）
     for (auto& c : m.ctls) c->impl()->cancel_pending(ECONNABORTED);
+    // 事件流：不再有事件，等著的讀當場拿到 EOF（cat 結束、退 0），之後的讀讀完留著的也是 EOF
+    for (auto& e : m.events) e->impl().finish();
     // 自己站在掛載點裡 umount 會 EBUSY，先離開
     char cwd[PATH_MAX];
     if (getcwd(cwd, sizeof cwd)) {
@@ -254,6 +263,7 @@ void Fs::unmount() {
     }
     m.threads.clear();
     for (auto& c : m.ctls) c->impl()->detach();   // 之後做完的指令不再往這個 fd 回
+    for (auto& e : m.events) e->impl().detach();
     {
         std::lock_guard<std::mutex> g(m.nmu);
         if (all_gone) close(m.fd);
