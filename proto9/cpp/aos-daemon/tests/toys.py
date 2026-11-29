@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# toys.py：測試時在天空裡跑的小程式（init、探路的 proc、照退出碼結束的、睡著的、時好時壞的 init、收到 SIGTERM 才收尾的 init、留下孩子的 proc 與 init、帶著孩子的 proc、試網路的 proc、試系統呼叫（seccomp）與開 namespace、mount 的 proc、送訊號與冒名送訊號的 proc、建與找 SysV IPC／POSIX mqueue 的 proc、在 127.0.0.1 收連線的、試著生 N 個孩子的），外加在外面跑的：故意不回答的 FUSE（stuckfuse）、在 unshare 出來的那一層起 daemon 並在那一層掛卸 tmpfs（outer）、在沒有 /tmp 的根裡起 daemon（notmp）。
+# toys.py：測試時在天空裡跑的小程式（init、探路的 proc、照退出碼結束的、睡著的、時好時壞的 init、收到 SIGTERM 才收尾的 init、留下孩子的 proc 與 init、帶著孩子的 proc、試網路的 proc、試系統呼叫（seccomp）與開 namespace、mount 的 proc、送訊號與冒名送訊號的 proc、建與找 SysV IPC／POSIX mqueue 的 proc、在 127.0.0.1 收連線的、試著生 N 個孩子的、自己 unshare user＋mount namespace 後試清掉唯讀的、只開 user namespace 再 chroot 的），外加在外面跑的：故意不回答的 FUSE（stuckfuse）、在 unshare 出來的那一層起 daemon 並在那一層掛卸 tmpfs（outer）、在沒有 /tmp 的根裡起 daemon（notmp）。
 import errno, os, signal, socket, sys, time
 
 # init 拿到的 AOS_DAEMON（它的 daemon_path，預設 /aos）；其他 proc 沒有（沒有時當 /proc/1/cwd，讀了會被擋）
@@ -494,12 +494,74 @@ def nsmount(uid_line):
     return "\n".join(res) + "\n"
 
 
+def unshro(out, name, uid_line, dst):
+    """審查 F2：主行程自己 unshare user＋mount namespace（寫 uid_map），寫 OUT/NAME.ready，等 OUT/NAME.go（外面在那之間 ctl mount
+    唯讀的 DST）；再試：直接寫、mount_setattr 清掉 RDONLY 後寫、MS_REMOUNT|MS_BIND（不帶 RDONLY）後寫，結果寫 OUT/NAME.txt。"""
+    ctypes, c = libc()
+    c.syscall.restype = ctypes.c_long
+    res = []
+    try:
+        os.unshare(os.CLONE_NEWUSER | os.CLONE_NEWNS)
+        res.append("unshare ok")
+    except OSError as e:
+        res.append("unshare err " + errname(e))
+    try:
+        with open("/proc/self/uid_map", "w") as f:
+            f.write(uid_line + "\n")
+    except OSError:
+        pass
+    put(out, name + ".ready", "x")
+    end = time.monotonic() + 30
+    while not os.path.exists(os.path.join(out, name + ".go")) and time.monotonic() < end:
+        time.sleep(0.02)
+
+    def tryw(tag):
+        try:
+            with open(os.path.join(dst, tag), "w") as f:
+                f.write("x")
+            res.append(tag + " ok")
+        except OSError as e:
+            res.append(tag + " err " + errname(e))
+
+    class MountAttr(ctypes.Structure):
+        _fields_ = [("attr_set", ctypes.c_uint64), ("attr_clr", ctypes.c_uint64), ("propagation", ctypes.c_uint64),
+                    ("userns_fd", ctypes.c_uint64)]
+    res.append("mounted " + ("yes" if os.path.ismount(dst) else "no"))
+    tryw("w0")
+    a = MountAttr(0, 1, 0, 0)   # attr_clr MOUNT_ATTR_RDONLY
+    r = c.syscall(ctypes.c_long(442), ctypes.c_long(-100), dst.encode(), ctypes.c_long(0), ctypes.byref(a), ctypes.c_long(32))
+    res.append("setattr " + ("ok" if r == 0 else "err " + errno.errorcode.get(ctypes.get_errno(), "?")))
+    tryw("w1")
+    r = c.mount(None, dst.encode(), None, ctypes.c_ulong(0x20 | 0x1000), None)   # MS_REMOUNT | MS_BIND
+    res.append("remount " + ("ok" if r == 0 else "err " + errno.errorcode.get(ctypes.get_errno(), "?")))
+    tryw("w2")
+    put(out, name + ".txt", "\n".join(res) + "\n")
+    time.sleep(1000)
+
+
+def unshchroot(out, name, uid_line):
+    """審查 F2 的另一半：主行程只 unshare user namespace（mount namespace 還是 daemon 開的那份），用那裡的 CAP_SYS_CHROOT chroot 到
+    /tmp，寫 OUT/NAME.ready（chroot 之前開好的夾 fd），然後睡。"""
+    os.unshare(os.CLONE_NEWUSER)
+    with open("/proc/self/uid_map", "w") as f:
+        f.write(uid_line + "\n")
+    od = os.open(out, os.O_RDONLY | os.O_DIRECTORY)
+    os.chroot("/tmp")
+    os.chdir("/")
+    fd = os.open("ready", os.O_WRONLY | os.O_CREAT, 0o644, dir_fd=od)
+    os.close(fd)
+    os.rename("ready", name + ".ready", src_dir_fd=od, dst_dir_fd=od)
+    time.sleep(1000)
+
+
 def netproc(out, name, sock, mode, maxn, peek):
     """假的網路 proc（net {"proc": 名字} 的另一端；不用 pasta，用 ip、unshare、nsenter）：開自己的 user namespace（只對應自己的
     uid：0 N 1）＋network namespace（外層），在外層 0.0.0.0:7777 開一個 echo；試 peek（逗號分開的 PID）的 /proc/<PID>/root 與送訊號 0、
     看有沒有 /dev/net/tun，寫 OUT/NAME.txt；之後在 SOCK 收「attach 名字 PID」：mode ok＝每個開一個新的 netns、接一條 veth
     （外層 vpK 10.77.K.1、裡面 eth0 10.77.K.2、預設路由走 vpK），回 "ok" 與那個 netns 的 fd，超過 maxn 個回 "err max_attach reached"；
-    stall＝收了不回；link=TARGET＝socket 的位置是指到 TARGET 的 symlink；initial／outer／file／two＝回錯的 fd（起動時的 netns、自己的外層、/dev/null、兩個 fd）。每個 attach 記一行到 OUT/NAME.attach。"""
+    stall＝收了不回；link=TARGET＝socket 的位置是指到 TARGET 的 symlink；initial／outer／file／two＝回錯的 fd（起動時的 netns、自己的外層、/dev/null、兩個 fd）；
+    outernd＝同 outer，但先把自己設成不可 dump（daemon 讀它的 /proc/<PID>/ns/net 會被拒，審查 F6）；errbin＝回 "err " 加控制字元與非 ASCII 的位元組（F7）。
+    每個 attach 記一行到 OUT/NAME.attach。"""
     import subprocess, threading
     initial = os.open("/proc/self/ns/net", os.O_RDONLY)
     uid, gid = os.getuid(), os.getgid()
@@ -507,6 +569,9 @@ def netproc(out, name, sock, mode, maxn, peek):
     for f, v in (("uid_map", "0 %d 1" % uid), ("setgroups", "deny"), ("gid_map", "0 %d 1" % gid)):
         with open("/proc/self/" + f, "w") as fh:
             fh.write(v + "\n")
+    if mode == "outernd":
+        ctypes, c = libc()
+        c.prctl(4, 0, 0, 0, 0)   # PR_SET_DUMPABLE 0
     ip = lambda *a: subprocess.run(["/usr/bin/ip", *a], check=True, capture_output=True)
     ip("link", "set", "lo", "up")
     res = ["tun %s" % ("yes" if os.path.exists("/dev/net/tun") else "no")]
@@ -546,7 +611,9 @@ def netproc(out, name, sock, mode, maxn, peek):
         try:
             if mode == "initial":
                 socket.send_fds(conn, [b"ok\n"], [initial])
-            elif mode == "outer":
+            elif mode == "errbin":
+                conn.sendall(b"err bad\x1b[31m \xff\xfe\x80 \xe4\xb8\xad end\n")
+            elif mode in ("outer", "outernd"):
                 fd = os.open("/proc/self/ns/net", os.O_RDONLY)
                 socket.send_fds(conn, [b"ok\n"], [fd])
                 os.close(fd)
@@ -719,6 +786,10 @@ def main():
         time.sleep(1000)
     elif mode == "netproc":   # netproc OUT NAME SOCK MODE MAX PEEK：見 netproc()（不回來）
         netproc(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], int(sys.argv[6]), sys.argv[7])
+    elif mode == "unshro":    # unshro OUT NAME UID_MAP_LINE DST：見 unshro()（不回來）
+        unshro(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5])
+    elif mode == "unshchroot":   # unshchroot OUT NAME UID_MAP_LINE：見 unshchroot()（不回來）
+        unshchroot(sys.argv[2], sys.argv[3], sys.argv[4])
     elif mode == "netc":      # netc OUT NAME：見 netc()，結果寫 OUT/NAME.txt，然後睡
         put(sys.argv[2], sys.argv[3] + ".txt", netc())
         time.sleep(1e6)

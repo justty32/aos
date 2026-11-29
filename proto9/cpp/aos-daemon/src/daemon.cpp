@@ -42,6 +42,10 @@ struct Proc {
     std::string started_at, ended_at = "-";
     std::weak_ptr<Proc> parent;   // start -in 時的那隻（它的包）；空＝不在別人的包裡
     std::string parent_name;
+    // net {"proc"} 的那隻：起的時候網路 proc 的名字與 uid（它的 netns 屬於那個 uid 開的 user namespace）；-1＝不是。
+    // 在它的包裡起的都在同一個 netns，uid 不能是這個（審查 F1）
+    std::string netproc;
+    int netproc_uid = -1;
 };
 
 // 表：名字 → 那隻。資訊目錄的 procs/<名>/ 是真的夾，放上表時建、從表上拿掉時連同底下整個拿掉（aos-procfs 的 remove_tree）。
@@ -252,6 +256,12 @@ std::string start_proc(const ProcConfig& cfg0, bool init, const std::string& par
             pp = find(parent);
             if (!pp) return "ProcUnknown " + parent;
             if (!pp->alive) return "ProcDead " + parent + " is not running";
+            // 審查 F1：包（一層一層往上）裡有拿網路 proc 網路的，這隻會在同一個 netns；uid 跟那個網路 proc 一樣就擁有那個 netns 的
+            // user namespace、對它有全部 caps。跟上面「拿網路的那隻自己不能同 uid」同一條規則
+            for (auto q = pp; q; q = q->parent.lock())
+                if (q->netproc_uid >= 0 && q->netproc_uid == cfg.uid)
+                    return "ConfigBad uid " + std::to_string(cfg.uid) + " is the uid of net proc " + q->netproc + " (whose network namespace " +
+                           q->cfg.name + " uses, and a proc started inside " + parent + " shares; it would own it); use another uid";
         }
     }
     if (!init && !cfg.daemon_access.empty())
@@ -265,6 +275,8 @@ std::string start_proc(const ProcConfig& cfg0, bool init, const std::string& par
         in.parent = parent;
         in.parent_pid = pp->sp.pid;
         in.parent_uid = pp->cfg.uid;
+        in.parent_mntns_dev = pp->sp.mntns_dev;
+        in.parent_mntns_ino = pp->sp.mntns_ino;
         in.cgroup = pp->sp.cgroup;
         in.seccomp = pp->sp.seccomp;
         if (pp->cfg.net != "host" &&
@@ -276,6 +288,10 @@ std::string start_proc(const ProcConfig& cfg0, bool init, const std::string& par
     p->init = init;
     p->parent = pp;
     p->parent_name = parent;
+    if (!in.netproc.empty()) {
+        p->netproc = in.netproc;
+        p->netproc_uid = in.netproc_uid;
+    }
     std::string err = spawn(cfg, init, ++seq, p->sp, in);
     if (in.netfd >= 0) close(in.netfd);
     if (!err.empty()) {
@@ -769,7 +785,7 @@ void setup_ctl(pf::Ctl& ctl) {
                     if (!p || !p->alive) return "ProcDead " + name;
                 }
                 std::string real;
-                std::string e = live_mount(p->sp.pid, src, dst, rw, real);
+                std::string e = live_mount(p->sp, src, dst, rw, real);
                 if (!e.empty()) return "MountFailed " + e;
                 std::vector<Mount> m = p->sp.mounts;
                 Mount nm{"bind", src, dst, rw};
@@ -808,7 +824,7 @@ void setup_ctl(pf::Ctl& ctl) {
                     p = find(name);
                     if (!p || !p->alive) return "ProcDead " + name;
                 }
-                std::string e = live_umount(p->sp.pid, dst);
+                std::string e = live_umount(p->sp, dst);
                 if (!e.empty()) return "UmountFailed " + e;
                 std::vector<Mount> m;
                 for (const auto& x : p->sp.mounts)

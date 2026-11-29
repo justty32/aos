@@ -149,6 +149,9 @@ struct Spawned {
     std::vector<std::string> locks;
     std::string cgroup;            // cgroup 夾（W.cgfd 底下的相對路徑；在包裡起的是 parent 的夾/p-…），空＝沒有。行程在它的 self/
     std::vector<std::vector<sock_filter>> seccomp;   // 上了的 seccomp 過濾器，先上的在前（parent 的在前、自己的在最後）
+    // daemon 替它開的 mount namespace（exec 之前量的）：ctl mount／umount、start -in 只進這一份；主行程後來自己 unshare 出去的不跟（審查 F2）
+    dev_t mntns_dev = 0;
+    ino_t mntns_ino = 0;
 };
 // 在另一隻的包裡起（start -in）時 spawn 要的：parent 的 cgroup 夾、network namespace 的 fd、它上過的 seccomp 過濾器
 struct Inside {
@@ -163,11 +166,13 @@ struct Inside {
     // parent 的天空：起的時候進它的 mount namespace 把整棵樹複製過來（pid 0＝不是在包裡起）；開路徑時用 parent 的 uid 的權限
     pid_t parent_pid = 0;
     int parent_uid = 0;
+    dev_t parent_mntns_dev = 0;       // parent 的 Spawned 記的那份 mount namespace（審查 F2）
+    ino_t parent_mntns_ino = 0;
     std::vector<Mount> parent_rows;   // inpack_config 的 prows：插在根的後面
 };
 std::string spawn(const ProcConfig& cfg, bool init, long seq, Spawned& out, const Inside& in = Inside{});   // ""＝成功，否則 "代號 原因"
-std::string live_mount(pid_t pid, const std::string& src, const std::string& dst, bool rw, std::string& real);   // real：開到的真實位置
-std::string live_umount(pid_t pid, const std::string& dst);
+std::string live_mount(const Spawned& sp, const std::string& src, const std::string& dst, bool rw, std::string& real);   // real：開到的真實位置
+std::string live_umount(const Spawned& sp, const std::string& dst);
 // 起不來的那隻（或卡住被 SIGKILL 的幫手）沒走掉時，它的 cgroup 夾刪不掉：記下來，主循環之後再刪（daemon.cpp；只在主執行緒叫）
 void cgroup_remove_later(const std::string& cg);
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# run.py：aos-daemon 的測試——不用 root 起來、export 那行、/proc/<PID>/cwd 與 /proc/<PID>/root、start/kill/forget、退出碼、天空表對 mountinfo、Landlock、cgroup、跑的時候掛卸、init 重起規則、整片跟著 daemon 走、init 經 /aos 碰目錄（ptrace 收掉）、procs/<名>/ 是真的夾、daemon 設定檔、結束寬限、起動那一層死了留下、forget -k、改名 init、沒有 init、到重起上限留著、daemon_path、init 進 Landlock、exit_code、net none／host、seccomp（內建的擋單、off、自己的名單）、疊 daemon 量到的界線、--cgroup PATH、停止訊號只收外面與 init 送的、普通 proc 經 init 的 /proc/<PID>/root 進不去、bind 來源卡住時不跟著卡、ns.json 的 by／at、overlay、overlay 的 lower 一層一層給（沒有 255 字上限）、合併目錄 B、restart-init、介面宣告、舊版 Linux 的警告、bind 的 beneath、ns.json 的 real、init 重起前清舊 cgroup、daemon 握著的那一層跟著外面掛卸（slave）、外面沒有 /tmp、kill 送給整個 cgroup／行程組、tmpfs 與根的 size、太深的 json、每隻自己的 IPC namespace、照 Codex 與 srt 的逃脫測試改寫的一組、在另一隻的包裡起（start -in）、沒有殘留。
-# 用法：python3 tests/run.py [組名…]；組：basic procs nsconf ns landlock cgroup mount modes restart teardown access dirs stdio dconf grace pdeath forgetk rename noinit rlstay dpath ilandlock exitcode net seccomp nest cgpath sigsrc ipath stuck nsby overlay ovlayers merge rinit iface oldlinux beneath real irestart slave notmp killgrp tsize jdepth ipc escape inpack inpacksec netproc（最後一定跑 leftovers）
+# run.py：aos-daemon 的測試——不用 root 起來、export 那行、/proc/<PID>/cwd 與 /proc/<PID>/root、start/kill/forget、退出碼、天空表對 mountinfo、Landlock、cgroup、跑的時候掛卸、init 重起規則、整片跟著 daemon 走、init 經 /aos 碰目錄（ptrace 收掉）、procs/<名>/ 是真的夾、daemon 設定檔、結束寬限、起動那一層死了留下、forget -k、改名 init、沒有 init、到重起上限留著、daemon_path、init 進 Landlock、exit_code、net none／host、seccomp（內建的擋單、off、自己的名單）、疊 daemon 量到的界線、--cgroup PATH、停止訊號只收外面與 init 送的、普通 proc 經 init 的 /proc/<PID>/root 進不去、bind 來源卡住時不跟著卡、ns.json 的 by／at、overlay、overlay 的 lower 一層一層給（沒有 255 字上限）、合併目錄 B、restart-init、介面宣告、舊版 Linux 的警告、bind 的 beneath、ns.json 的 real、init 重起前清舊 cgroup、daemon 握著的那一層跟著外面掛卸（slave）、外面沒有 /tmp、kill 送給整個 cgroup／行程組、tmpfs 與根的 size、太深的 json、每隻自己的 IPC namespace、照 Codex 與 srt 的逃脫測試改寫的一組、在另一隻的包裡起（start -in）、向網路 proc 要網路、主行程自己 unshare 之後 ctl mount 不跟進去、net proc 的審查修補、沒有殘留。
+# 用法：python3 tests/run.py [組名…]；組：basic procs nsconf ns landlock cgroup mount modes restart teardown access dirs stdio dconf grace pdeath forgetk rename noinit rlstay dpath ilandlock exitcode net seccomp nest cgpath sigsrc ipath stuck nsby overlay ovlayers merge rinit iface oldlinux beneath real irestart slave notmp killgrp tsize jdepth ipc escape inpack inpacksec netproc livens netrev（最後一定跑 leftovers）
 import errno, json, os, re, select, shutil, signal, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -3425,6 +3425,135 @@ def t_netproc():
     d.stop()
 
 
+def t_livens():
+    """審查 F2（11-29）：proc 的主行程自己 unshare user＋mount namespace 之後，ctl mount／umount 不能跟著 /proc/<PID>/ns/mnt
+    進它自己的那份（那份屬於它的 user namespace，daemon 掛進去的東西沒鎖住，它有 CAP_SYS_ADMIN 能用 mount_setattr 清掉唯讀）。
+    普通 proc（預設的鎖）與 scoped 的 proc 各試一次。"""
+    d = Daemon("livens")
+    if not check("livens: daemon up", d.pid and started(d, "main"), d.err()):
+        return
+    abi = int(d.status().get("landlock_abi", "0"))
+    os.chmod(d.dir, 0o777)
+    cases = [("ord", 0, {}, "an ordinary proc")]
+    if abi >= 6:
+        cases.append(("scp", 2, {"locks": {"landlock": "scoped"}}, "a scoped proc"))
+    for name, uid, extra, who in cases:
+        src = os.path.join(d.dir, "ro-" + name)
+        os.makedirs(src)
+        os.chmod(src, 0o777)
+        r = d.ctl("start " + config(d.dir, name, ["unshro", "/out", name, "0 %d 1" % uid, "/tmp/ro"], uid=uid,
+                                    stderr=os.path.join(d.dir, name + ".err"), **extra))
+        ready = wait_for(lambda: os.path.exists(os.path.join(d.dir, name + ".ready")), 8)
+        check("livens: %s started and unshared user+mount" % who, r == (0, "done", "-") and ready, (r, d.err()[-300:]))
+        hp = d.hostpid(name)
+        own = os.readlink("/proc/%d/ns/mnt" % hp) != os.readlink("/proc/%d/ns/mnt" % d.hostpid("main"))
+        check("livens: %s: its main process is in a mount namespace of its own" % who, own)
+        r = d.ctl("mount %s %s /tmp/ro" % (name, src))
+        check("livens: %s: ctl mount into its own mount namespace -> EIO, not followed (%s)" % (who, r[2]),
+              r[0] == errno.EIO and "not the one the daemon made" in (r[2] or ""), r)
+        r2 = d.ctl("umount %s /tmp" % name)
+        check("livens: %s: ctl umount there -> EIO too (%s)" % (who, r2[2]),
+              r2[0] == errno.EIO and "not the one the daemon made" in (r2[2] or ""), r2)
+        if name == "ord":
+            r3 = d.ctl("start -in ord " + kid(d, "ordin", ["sleep"]))
+            check("livens: start -in a proc whose main process unshared its own mount namespace -> EIO (%s)" % r3[2],
+                  r3[0] == errno.EIO and "not the one the daemon made" in (r3[2] or "") and
+                  not os.path.exists(d.root + "/procs/ordin"), r3)
+        write_json(os.path.join(d.dir, name + ".go"), "x")
+        got = results(d, name)
+        check("livens: %s: it cannot write into the read-only folder (%s)" % (who, ", ".join("%s %s" % kv for kv in sorted(got.items()))),
+              got and not os.listdir(src), (got, os.listdir(src)))
+        d.ctl("kill %s KILL" % name)
+    # 只開 user namespace、chroot 到 /tmp：mount namespace 還是那份，但 /proc/<PID>/root 不是 daemon 給的根了（uid 1：uid 0 寫不了
+    # 自己的 uid_map，見 README「疊 daemon」第 1 道）
+    src = os.path.join(d.dir, "ro-ch")
+    os.makedirs(src)
+    r = d.ctl("start " + config(d.dir, "ch", ["unshchroot", "/out", "ch", "0 1 1"], uid=1, stderr=os.path.join(d.dir, "ch.err")))
+    ready = wait_for(lambda: os.path.exists(os.path.join(d.dir, "ch.ready")), 8)
+    check("livens: a proc that unshared only its user namespace and chrooted to /tmp is up", r == (0, "done", "-") and ready,
+          (r, wait_for(lambda: read(os.path.join(d.dir, "ch.err")), 1)))
+    r = d.ctl("mount ch %s /ro" % src)
+    check("livens: ctl mount into it -> EIO, its root is not the daemon's (%s)" % r[2],
+          r[0] == errno.EIO and "user namespace that is not the daemon's" in (r[2] or ""), r)
+    d.stop()
+
+
+def t_netrev():
+    """審查 11-29 對 net {"proc"} 的 F1、F4、F6、F7：在拿網路那隻的包裡起、uid 跟網路 proc 一樣的（會擁有那個 netns 的 user namespace）；
+    socket 是別人的；網路 proc 讀不到時當它自己那份；回的原因有怪字。"""
+    d = Daemon("netrev")
+    if not check("netrev: daemon up", d.pid and started(d, "main"), d.err()):
+        return
+    abi = int(d.status().get("landlock_abi", "0"))
+    if abi < 6:
+        check("netrev: (skip) Landlock ABI %d is older than 6" % abi, True)
+        d.stop()
+        return
+    os.chmod(d.dir, 0o777)
+    hsd = os.path.join(d.dir, "hs")
+    os.makedirs(hsd)
+    npns = [e if e.get("type") != "dev" else dict(e, tun=True) for e in base_ns(d.dir)] + [ent("tmpfs", "/run"), bind(hsd, "/hs")]
+
+    def netproc(name, mode="ok", uid=1):
+        return d.ctl("start " + config(d.dir, name, ["netproc", "/out", name, "/run/aos-net/ctl", mode, "4", ""], ns=npns, uid=uid,
+                                       locks={"landlock": "scoped"}, stderr=os.path.join(d.dir, name + ".err")))
+
+    def consumer(name, np, uid=0, net=None):
+        return d.ctl("start " + config(d.dir, name, ["netc", "/out", name], net=net or {"proc": np}, uid=uid))
+
+    def eio(r, word):
+        return r[0] == errno.EIO and r[1] == "failed" and word in (r[2] or "")
+
+    r = netproc("np")
+    check("netrev: net proc (uid 1) started", r == (0, "done", "-") and results(d, "np"), (r, d.err()[-300:]))
+    r = consumer("c", "np")
+    check("netrev: consumer (uid 0) started", r == (0, "done", "-") and results(d, "c").get("echo") == "ok", r)
+    # F1：c 的包裡起 uid 1 的
+    r = d.ctl("start -in c " + kid(d, "k1", ["sleep"], uid=1))
+    check("netrev: F1 start -in the consumer with the net proc's uid -> ConfigBad (%s)" % r[2],
+          eio(r, "ConfigBad uid 1 is the uid of net proc np") and not os.path.exists(d.root + "/procs/k1"), r)
+    r = d.ctl("start -in c " + kid(d, "k0", ["sleep"]))
+    check("netrev: F1 ... uid 0 inside it still starts", r == (0, "done", "-"), r)
+    r = d.ctl("start -in k0 " + kid(d, "k01", ["sleep"], uid=1))
+    check("netrev: F1 ... and a uid-1 proc one level further down is refused too (%s)" % r[2],
+          eio(r, "ConfigBad uid 1 is the uid of net proc np"), r)
+    # F4：socket 指到別人（這裡是起測試的人）的 socket（bind 進網路 proc 天空的 /hs）
+    import socket
+    hs = socket.socket(socket.AF_UNIX)
+    hs.bind(os.path.join(hsd, "host.sock"))
+    os.chmod(os.path.join(hsd, "host.sock"), 0o777)
+    hs.listen(4)
+    hs.setblocking(False)
+    r = consumer("cf4", "np", net={"proc": "np", "socket": "/hs/host.sock"})
+    try:
+        cn, _ = hs.accept()
+        cn.settimeout(1)
+        try:
+            got = cn.recv(256)
+        except OSError:
+            got = b""
+        cn.close()
+    except BlockingIOError:
+        got = b""
+    hs.close()
+    check("netrev: F4 a socket that is not the net proc's -> refused, nothing sent to it (%s)" % r[2],
+          eio(r, "not the net proc's uid") and not got and not os.path.exists(d.root + "/procs/cf4"), (r, got))
+    # F6：網路 proc 把自己設成不可 dump 再回自己那份（想讓 daemon 讀不到它的 /proc/<PID>/ns/net；這台 daemon 照樣讀得到，
+    # 所以這條改之前也過——讀不到時改成拒，是程式裡的改動，這條只確認沒變鬆）
+    netproc("nd", mode="outernd", uid=2)
+    results(d, "nd")
+    r = consumer("cf6", "nd")
+    check("netrev: F6 a net proc that made itself non-dumpable sends its own netns -> still refused (%s)" % r[2],
+          eio(r, "nd") and not os.path.exists(d.root + "/procs/cf6"), r)
+    # F7：回的原因有怪字
+    netproc("eb", mode="errbin", uid=3)
+    results(d, "eb")
+    r = consumer("cf7", "eb")
+    check("netrev: F7 the refusal reason is cut to printable ASCII (%r)" % r[2],
+          eio(r, "refused: bad") and all(0x20 <= ord(ch) < 0x7f for ch in (r[2] or "")), r)
+    d.stop()
+
+
 GROUPS = {"basic": t_basic, "procs": t_procs, "ns": t_ns, "nsconf": t_nsconf, "landlock": t_landlock, "cgroup": t_cgroup,
           "mount": t_mount, "modes": t_modes, "restart": t_restart, "teardown": t_teardown, "access": t_access,
           "dirs": t_dirs, "stdio": t_stdio, "dconf": t_dconf, "grace": t_grace, "pdeath": t_pdeath, "forgetk": t_forgetk,
@@ -3434,7 +3563,8 @@ GROUPS = {"basic": t_basic, "procs": t_procs, "ns": t_ns, "nsconf": t_nsconf, "l
           "merge": t_merge,
           "rinit": t_rinit, "iface": t_iface, "oldlinux": t_oldlinux, "beneath": t_beneath, "real": t_real,
           "irestart": t_irestart, "slave": t_slave, "notmp": t_notmp, "killgrp": t_killgrp, "tsize": t_tsize, "jdepth": t_jdepth,
-          "ipc": t_ipc, "escape": t_escape, "inpack": t_inpack, "inpacksec": t_inpacksec, "netproc": t_netproc}
+          "ipc": t_ipc, "escape": t_escape, "inpack": t_inpack, "inpacksec": t_inpacksec, "netproc": t_netproc,
+          "livens": t_livens, "netrev": t_netrev}
 
 
 def stop_left_running(group):

@@ -54,8 +54,26 @@ void say(int fd, const std::string& m) {
 int openat2_in(int root, const std::string& rel, int flags) {
     open_how how{};
     how.flags = static_cast<unsigned long long>(flags | O_CLOEXEC);
-    how.resolve = RESOLVE_IN_ROOT;
+    how.resolve = RESOLVE_IN_ROOT | RESOLVE_NO_MAGICLINKS;
     return static_cast<int>(syscall(SYS_openat2, root, rel.empty() ? "." : rel.c_str(), &how, sizeof how));
+}
+
+// 審查 F2：要進 pid 那隻的天空時（ctl mount／umount、start -in），nsfd（它的 /proc/<PID>/ns/mnt）要是 daemon 替它開的那份（dev、ino），
+// 而且它還在 daemon 的 user namespace 裡。主行程自己 unshare 了 user＋mount namespace 的話，那份屬於它的 user namespace，daemon 掛進去的
+// 東西沒鎖住、它有 CAP_SYS_ADMIN（mount_setattr 清得掉唯讀，Landlock 不管 mount_setattr）；只開 user namespace 的話它能 chroot，
+// /proc/<PID>/root 就不是 daemon 給的根。user namespace 一旦離開就回不來，所以先開好 root、ns 的 fd 再查：查過就表示 fd 是在那之前拿的。
+// 回 ""＝可以進；否則是原因
+std::string ns_not_ours(pid_t pid, int nsfd, dev_t dev, ino_t ino) {
+    struct stat a, b, c;
+    if (fstat(nsfd, &a) != 0) return "stat its mount namespace: " + errstr(errno);
+    if (dev == 0 && ino == 0) return "no mount namespace was recorded for it";
+    if (a.st_dev != dev || a.st_ino != ino)
+        return "its main process is in a mount namespace that is not the one the daemon made for it (it unshared its own); not followed";
+    if (fstatat(W.procfd, (std::to_string(pid) + "/ns/user").c_str(), &b, 0) != 0) return "stat its user namespace: " + errstr(errno);
+    if (fstatat(W.procfd, "self/ns/user", &c, 0) != 0) return "stat the daemon's user namespace: " + errstr(errno);
+    if (b.st_dev != c.st_dev || b.st_ino != c.st_ino)
+        return "its main process is in a user namespace that is not the daemon's (it unshared its own), so its root is not the one the daemon made; not followed";
+    return "";
 }
 
 // 天空裡的路徑 → 相對於根的相對路徑（"/a/b" → "a/b"）
@@ -329,6 +347,14 @@ void join_net_proc(const ProcConfig& cfg, const Inside& in) {
     if (fchdir(W.procfd) != 0) die("chdir to the daemon's procfs", errno);
     if (connect(s, reinterpret_cast<sockaddr*>(&a), sizeof a) != 0) die(who + ": connect " + sp, errno);
     close(sfd);
+    // 審查 F4：連到的要是網路 proc 自己開的 socket——聽的那邊的 uid（照 daemon 這層算）要是它的 uid；不是就什麼都不送
+    //（它天空裡看得到的別的 socket，例如使用者 bind 進去的，不會收到 attach）
+    ucred pc{};
+    socklen_t pcl = sizeof pc;
+    if (getsockopt(s, SOL_SOCKET, SO_PEERCRED, &pc, &pcl) != 0) die(who + ": SO_PEERCRED on " + sp, errno);
+    if (static_cast<int>(pc.uid) != in.netproc_uid)
+        die(who + ": " + sp + " in its ns is held by uid " + std::to_string(static_cast<int>(pc.uid)) + ", not the net proc's uid (" +
+            std::to_string(in.netproc_uid) + "); nothing sent", EPERM);
     std::string req = "attach " + cfg.name + " " + std::to_string(getpid()) + "\n";
     if (send(s, req.data(), req.size(), MSG_NOSIGNAL) != static_cast<ssize_t>(req.size())) die(who + ": send", errno);
     char buf[512];
@@ -353,15 +379,18 @@ void join_net_proc(const ProcConfig& cfg, const Inside& in) {
             }
     std::string text(buf, static_cast<size_t>(n));
     std::string line = text.substr(0, text.find('\n'));
-    for (char& ch : line)
-        if (static_cast<unsigned char>(ch) < 0x20 || ch == 0x7f) ch = '?';
+    for (char& ch : line)   // 審查 F7：只留可印的 ASCII（這段會進 status 的 aos_ctl_error）
+        if (static_cast<unsigned char>(ch) < 0x20 || static_cast<unsigned char>(ch) >= 0x7f) ch = '?';
     if (line.rfind("err ", 0) == 0) die(who + " refused: " + line.substr(4, 200), ECONNREFUSED);
     if (line != "ok" || (mh.msg_flags & MSG_CTRUNC) || fds.size() != 1)
         die(who + " answered " + (n == 0 ? std::string("nothing") : "\"" + line.substr(0, 200) + "\"") + " with " +
             std::to_string(fds.size()) + " fd(s) (want \"ok\" and one fd)", EPROTO);
     int fd = fds[0];
     // 查 fd：是 network namespace；屬於的 user namespace 的上一層是 daemon 的、擁有者是網路 proc 的 uid；不是網路 proc 自己那份
-    if (ioctl(fd, NS_GET_NSTYPE) != CLONE_NEWNET) die(who + " sent an fd that is not a network namespace", EPROTO);
+    // 審查 F7：先確認是 nsfs 的檔，才對它下 ioctl（別種檔的同號 ioctl 不知道會做什麼）
+    struct statfs sfs;
+    if (fstatfs(fd, &sfs) != 0 || sfs.f_type != NSFS_MAGIC || ioctl(fd, NS_GET_NSTYPE) != CLONE_NEWNET)
+        die(who + " sent an fd that is not a network namespace", EPROTO);
     int u = ioctl(fd, NS_GET_USERNS);
     if (u < 0) die(who + " sent a network namespace not owned by a user namespace inside the daemon's", errno);
     int up = ioctl(u, NS_GET_PARENT);
@@ -377,7 +406,9 @@ void join_net_proc(const ProcConfig& cfg, const Inside& in) {
     close(u);
     struct stat ns_fd, ns_its;
     if (fstat(fd, &ns_fd) != 0) die(who + ": stat the fd", errno);
-    if (fstatat(W.procfd, (base + "/ns/net").c_str(), &ns_its, 0) == 0 && ns_its.st_dev == ns_fd.st_dev && ns_its.st_ino == ns_fd.st_ino)
+    // 審查 F6：讀不到它自己那份就不算過
+    if (fstatat(W.procfd, (base + "/ns/net").c_str(), &ns_its, 0) != 0) die(who + ": cannot check its own network namespace", errno);
+    if (ns_its.st_dev == ns_fd.st_dev && ns_its.st_ino == ns_fd.st_ino)
         die(who + " sent its own network namespace (each proc gets one of its own)", EPERM);
     if (setns(fd, CLONE_NEWNET) != 0) die("join the network namespace from " + who, errno);
     close(fd);
@@ -612,6 +643,8 @@ long attach_tree(int clone, int root, const std::string& dst) {
         pns = openat(W.procfd, (base + "/ns/mnt").c_str(), O_RDONLY | O_CLOEXEC);
         proot = openat(W.procfd, (base + "/root").c_str(), O_PATH | O_DIRECTORY | O_CLOEXEC);
         if (pns < 0 || proot < 0) die("open the mount namespace of " + in.parent, errno);
+        if (std::string why = ns_not_ours(in.parent_pid, pns, in.parent_mntns_dev, in.parent_mntns_ino); !why.empty())
+            die(in.parent + ": " + why, EPERM);
     }
 
     // 1. 進原本那一層（daemon 換根之前的世界、daemon 握著的那一層）：設定裡的路徑都照那一層解
@@ -837,7 +870,11 @@ long attach_tree(int clone, int root, const std::string& dst) {
     }
 
     // 6. 告訴 daemon 天空組好了（daemon 趁這時讀 mountinfo），等它說可以走
-    say(report_fd, std::string("B") + hp + "\n");
+    //    連同自己的 mount namespace（dev、ino；之後 ctl mount／umount、start -in 只認這份，審查 F2）。自己量：start -in 的 fsuid 換過，
+    //    daemon 從外面 stat 它的 /proc/<PID>/ns/mnt 會被拒
+    struct stat mst;
+    if (fstatat(W.procfd, "self/ns/mnt", &mst, 0) != 0) die("stat own mount namespace", errno);
+    say(report_fd, std::string("B") + hp + " " + std::to_string(mst.st_dev) + " " + std::to_string(mst.st_ino) + "\n");
     char g = 0;
     if (read(go, &g, 1) != 1 || g != 'G') _exit(1);
 
@@ -975,7 +1012,7 @@ std::vector<std::string> locks_of(const ProcConfig& cfg, bool init, const Inside
 // 全部預備好的子行程（跑的時候掛／卸）：進 pid 那隻的天空，fn 在裡面做事；回 "" 或錯誤。
 // 幫手成功時可以寫一行 "R<路徑>"（跳脫過的）回來，放進 real
 template <class F>
-std::string in_ns_helper(pid_t pid, const std::string& what, F fn, std::string* real = nullptr) {
+std::string in_ns_helper(const Spawned& sp, const std::string& what, F fn, std::string* real = nullptr) {
     int st[2];
     if (pipe2(st, O_CLOEXEC) != 0) return "Internal pipe: " + errstr(errno);
     pid_t h = fork();
@@ -987,10 +1024,11 @@ std::string in_ns_helper(pid_t pid, const std::string& what, F fn, std::string* 
     if (h == 0) {
         close(st[0]);
         report_fd = st[1];
-        std::string base = std::to_string(pid);
+        std::string base = std::to_string(sp.pid);
         int rootfd = openat(W.procfd, (base + "/root").c_str(), O_PATH | O_DIRECTORY | O_CLOEXEC);
         int nsfd = openat(W.procfd, (base + "/ns/mnt").c_str(), O_RDONLY | O_CLOEXEC);
         if (rootfd < 0 || nsfd < 0) die("open the proc's root", errno);
+        if (std::string why = ns_not_ours(sp.pid, nsfd, sp.mntns_dev, sp.mntns_ino); !why.empty()) die(why, EPERM);
         if (setns(W.orignsfd, CLONE_NEWNS) != 0) die("setns", errno);
         fn(rootfd, nsfd);
         _exit(0);
@@ -1150,6 +1188,14 @@ std::string spawn(const ProcConfig& cfg, bool init, long seq, Spawned& out, cons
     if (msg.empty() || msg[0] != 'B') return fail("StartFailed " + (msg.empty() ? "child exited" : msg.substr(1)));
     out.pid = pid;
     out.host_pid = std::atol(msg.c_str() + 1);
+    // 它的 mount namespace（子行程還沒 exec、自己量的，是 daemon 組好的那份）：之後 ctl mount／umount、start -in 只認這份（審查 F2）
+    {
+        unsigned long long dv = 0, ino = 0;
+        if (sscanf(msg.c_str() + 1, "%*s %llu %llu", &dv, &ino) != 2 || (dv == 0 && ino == 0))
+            return fail("Internal the child did not report its mount namespace");
+        out.mntns_dev = static_cast<dev_t>(dv);
+        out.mntns_ino = static_cast<ino_t>(ino);
+    }
     std::string now = iso_now();   // ns.json 的 at：天空組好的時間
     for (auto& m : out.mounts) m.at = now;
     out.ns = ns_table(pid, out.mounts, out.ns_check, out.ns_json);
@@ -1162,8 +1208,8 @@ std::string spawn(const ProcConfig& cfg, bool init, long seq, Spawned& out, cons
     return "";
 }
 
-std::string live_mount(pid_t pid, const std::string& src, const std::string& dst, bool rw, std::string& real) {
-    return in_ns_helper(pid, "mount", [&](int rootfd, int nsfd) {
+std::string live_mount(const Spawned& sp, const std::string& src, const std::string& dst, bool rw, std::string& real) {
+    return in_ns_helper(sp, "mount", [&](int rootfd, int nsfd) {
         std::string r, step;
         int c = clone_src(src, "", r, step);
         if (c < 0) die(step, errno);
@@ -1185,8 +1231,8 @@ std::string live_mount(pid_t pid, const std::string& src, const std::string& dst
     }, &real);
 }
 
-std::string live_umount(pid_t pid, const std::string& dst) {
-    return in_ns_helper(pid, "umount", [&](int rootfd, int nsfd) {
+std::string live_umount(const Spawned& sp, const std::string& dst) {
+    return in_ns_helper(sp, "umount", [&](int rootfd, int nsfd) {
         enter_ns(rootfd, nsfd);
         if (umount2(dst.c_str(), MNT_DETACH | UMOUNT_NOFOLLOW) != 0) die("umount " + dst, errno);
     });

@@ -256,8 +256,8 @@ aos-daemon 正式要求 **Linux 6.12 以上**（Landlock ABI 6）。比較舊的
 | `start CONFIG_PATH` | 照設定檔起一隻。路徑是起 daemon 那一層看到的絕對路徑【擬】 |
 | `start -in PARENT CONFIG_PATH` | 在 PARENT（活著的 proc）的包裡起一隻，見下面「在另一隻的包裡起」（使用者 11-29 第 5 題甲）。PARENT 不在 `EINVAL ProcUnknown`、死了 `EINVAL ProcDead`；設定換不過去 `EIO ConfigBad` |
 | `kill NAME SIGNAL` | 送訊號（`TERM`、`SIGTERM`、`15` 都認）給**它整個 cgroup**（它與它生的、還在它 cgroup 夾裡的行程；`SIGKILL` 寫 `cgroup.kill`，其他訊號照 `self/cgroup.procs` 一隻一隻送）；**`KILL`、`TERM` 送給它整個包**（連在它包裡起的，見「在另一隻的包裡起」），其他訊號只送它自己的；**沒有 cgroup 時送給它的行程組**（每隻起動時 `setsid` 過，行程組號就是它的 PID；孩子自己 `setsid` 出去的就收不到）。使用者 11-26 定（daemon職責第 50 條）。那隻本身要還活著（死了 `EINVAL ProcDead`；它留下的孩子用 `forget -k` 收）。沒有「好好停」：要好好收，由 init 先送 TERM、等多久它定、再送 KILL |
-| `mount NAME [-w] SRC DST` | 把外面的 SRC 掛進一隻跑著的 proc 的天空 DST（預設唯讀）；DST 不在而根是唯讀時，暫時把根改成可寫、建好掛載點再改回。init 天空裡 daemon 放的兩個地方（`daemon_path` 與 `dirname(daemon_path)/cgroup`，預設 `/aos`、`/cgroup`）、它們底下、**它們的上層**（例 `daemon_path` `/run/aos` 時的 `/run`；審查小事 5）都不收（`EINVAL`、`PathReserved <那個地方> …`／`PathReserved /run in init's ns is above /run/aos, …`）；照 init 設定的位置算，`/aos` 不是 `daemon_path` 時就不保留。`ns.json` 的新那筆有 `real`（見「天空表的寫法」）；這個指令沒有 `beneath`（見「還沒做的」） |
-| `umount NAME DST` | 從它的天空卸掉 DST；init 的那兩個地方、底下與上層同上不收 |
+| `mount NAME [-w] SRC DST` | 把外面的 SRC 掛進一隻跑著的 proc 的天空 DST（預設唯讀）；DST 不在而根是唯讀時，暫時把根改成可寫、建好掛載點再改回。init 天空裡 daemon 放的兩個地方（`daemon_path` 與 `dirname(daemon_path)/cgroup`，預設 `/aos`、`/cgroup`）、它們底下、**它們的上層**（例 `daemon_path` `/run/aos` 時的 `/run`；審查小事 5）都不收（`EINVAL`、`PathReserved <那個地方> …`／`PathReserved /run in init's ns is above /run/aos, …`）；照 init 設定的位置算，`/aos` 不是 `daemon_path` 時就不保留。`ns.json` 的新那筆有 `real`（見「天空表的寫法」）；這個指令沒有 `beneath`（見「還沒做的」）。**那隻的主行程自己開了 mount 或 user namespace 時不收**（`EIO`、`MountFailed its main process is in a … namespace that is not the one the daemon made …`；見下面「`ctl mount`／`umount` 只進 daemon 開的那份」） |
+| `umount NAME DST` | 從它的天空卸掉 DST；init 的那兩個地方、底下與上層同上不收；主行程自己開了 mount 或 user namespace 時同上不收（`UmountFailed …`） |
 | `forget NAME` | 把死掉的從表上拿掉、`procs/<名>/` 連同底下整個拿掉（還活著就拒）；它的 cgroup 夾裡還有它留下的行程時也拒（`EIO`、`CgroupNotEmpty`，說明裡提示 `forget -k`；先寫 `cgroup.kill` 或用 `forget -k`）。在它包裡起的（都死了的）跟它一起拿掉；還有活著的就拒（`EIO`、`ProcAlive <那隻> (started inside NAME) …`），`-k` 時一起殺掉再拿 |
 | `restart-init` | init 不在時照 daemon 設定的 init 起一隻真正的 init，見下面「`restart-init`」（使用者 11-26 定） |
 | `forget -k NAME` | 跟 `forget` 一樣，但它的 cgroup 夾裡還有行程時，daemon 先寫 `cgroup.kill`、等到夾空了（最多 **5 秒【擬】**，monotonic）再照 `forget` 拿掉；逾時是 `EIO`、`aos_ctl_error` 寫 `Timeout … still has processes 5 s after writing cgroup.kill`，`cgroup.kill` 寫不進去是 `EIO`、`CgroupKillFailed`。那隻本身還活著照舊拒（`EINVAL`、`ProcAlive`：`forget` 是給死掉的，`-k` 只清它留下的孩子）。沒有 cgroup（`cgroup off`）時跟 `forget` 一樣（沒東西可清，留下的孩子照跑，daemon 結束時一起收）。使用者 11-26 定 |
@@ -271,6 +271,16 @@ aos-daemon 正式要求 **Linux 6.12 以上**（Landlock ABI 6）。比較舊的
 - 一道還在做時（例 `start` 在組天空），別人寫 `ctl` 照舊當場 `EBUSY`；讀 `status` 不受影響。
 - 最久等多久：`start` 的組天空、exec 各有 10 秒逾時；做事的線把事交給主執行緒後，60 秒內主執行緒還沒拿去做（前面排著別的事）就回 `EIO`＋`Timeout the main thread did not take the command within 60 s (cancelled, not done)`，**那件事標成取消，之後輪到它也不做**（審查小事 2：以前會「回報失敗、proc 卻起來了」）；已經拿去做了就等它做完（做的事自己都有上面的逾時）。之外沒有別的逾時。
 - `stat` 看到 `ctl` 的大小是 1073741824：aos-procfs「做完才回」的 ctl 都這樣報（讓先開好檔的第二個人當場拿到 `EBUSY`，見 aos-procfs 的 README）。
+
+#### `ctl mount`／`umount` 只進 daemon 開的那份（審查 F2，11-29）
+
+`mount`／`umount` 是經那隻主行程的 `/proc/<PID>/ns/mnt` 與 `/proc/<PID>/root` 進它的天空做的。**以前**主行程自己 `unshare(CLONE_NEWUSER | CLONE_NEWNS)` 之後（內建 seccomp 不擋），daemon 會跟進**它自己開的那份** mount namespace：那份屬於它自己的 user namespace，它在裡面有 `CAP_SYS_ADMIN`，daemon 掛進去的東西又沒被鎖住（Linux 只在「把一整份 namespace 抄給權限較少的 user namespace」時鎖旗標），所以它用 **`mount_setattr(2)` 清掉唯讀**就寫得進去。**普通 proc（預設的鎖）也中**：Landlock 擋 `mount`、`umount`、`move_mount`、`pivot_root`、`MS_REMOUNT`，**不擋 `mount_setattr`**。實測（`livens` 組，修之前）：普通 proc `MS_REMOUNT|MS_BIND` 是 `EPERM`（Landlock 擋了），`mount_setattr` 清唯讀 `ok`、之後寫檔 `ok`，外面那個本來唯讀給它的夾裡多了檔；`scoped` 的 proc 兩種都 `ok`、都寫得進去。這是 `ctl mount` 一開始就有的洞（不是 `net {"proc"}` 才有的）。
+
+現在：
+- 每隻起動時（組好天空、還沒 exec），子行程自己量自己的 mount namespace（dev、inode）回報給 daemon 記著。
+- `mount`／`umount` 的幫手先開好那隻的 `root` 與 `ns/mnt`，再查兩件：`ns/mnt` 是記著的那份；主行程還在 daemon 的 user namespace 裡。哪個不對就不進去，`EIO`、`MountFailed`／`UmountFailed its main process is in a mount namespace that is not the one the daemon made for it (it unshared its own); not followed`（或 `… user namespace that is not the daemon's …`）。查第二件是因為只開 user namespace 就能 `chroot`（`CAP_SYS_CHROOT` 在自己的 user namespace 裡就夠），`/proc/<PID>/root` 就不是 daemon 給的根了，daemon 照它建掛載點、暫時把根改可寫都會落在別處。user namespace 離開了就回不來，所以先開 fd 再查：查過就表示 fd 是在那之前拿的。
+- `start -in PARENT` 同一條：PARENT 的主行程自己開了 mount／user namespace 就不起（`StartFailed PARENT: its main process is in …`）。
+- 代價：網路 proc（自己開 user＋network namespace 的）不能再 `ctl mount`／`umount`，也不能當 `start -in` 的 PARENT（本來就不准）。主行程沒自己開 namespace 的照舊（`mount` 組照過）。
 
 daemon 不做的：自動重起（init 以外）、判卡住、准不准、kernel 登記表（判斷都歸 init）。
 
@@ -534,7 +544,7 @@ Landlock 的 domain 只管一種檔案系統的權限（建 block 裝置，本�
 使用者 11-26 要的：照預設的鎖（`net none`、內建 seccomp、Landlock、uid 0、沒有 caps、no_new_privs）起一隻 proc，裡面跑 `build/bin/aos-daemon`（binary 綁進天空），帶自己的 daemon.json 與 init。**量的結果：照預設的鎖起不來，有兩道是根本的，這版沒有放寬任何預設**（`nest` 組把這些界線寫成測試）：
 
 1. **uid 0 對照不了自己**：裡面那份要開新的 user namespace，對照表得把外面那層的 uid 0（proc 自己）放進去。Linux 5.12 起（`verify_root_map`），對照表裡有「上一層的 0 號」時，寫的人要在上一層有 **CAP_SETFCAP**（或建 namespace 的人當時有）；proc 的 caps 全清了，所以 `uid_map` 寫入 `EPERM`。實測：uid 0 的 proc 跑裡面那份，它以 2 結束、`could not write the uid/gid maps of the daemon`；`unshare -U` 本身行（seccomp 不擋），只是寫 `0 0 1` 被拒。用 subuid 的 uid（例 `"uid": 1`）就過得了這關（對照 `0 1 1` 不含上一層的 0 號，實測 OK）。`newuidmap` 也幫不上：no_new_privs 讓它的 setuid 不作用。
-2. **Landlock 不准動掛載**：只要 domain 管了任何一種檔案系統的權限（這裡管「建 block 裝置」），Linux 就不准 `mount`、`umount`、`pivot_root`、`move_mount`（Landlock 文件的已知限制）；init 以外的 proc 一定進 Landlock。實測：`"uid": 1` 的 proc 跑裡面那份，對照表寫得進去，下一步 `make mounts slave: Operation not permitted`、以 2 結束；`seccomp` 關掉也一樣（是 Landlock 不是 seccomp）；拆開試：uid 1 的 proc `unshare` 後 `uid_map` OK、`mount` 一塊 tmpfs `EPERM`。這台 6.6（ABI 3）沒辦法做「不管檔案系統的 Landlock domain」（建 ruleset 至少要一種權限，ABI 6 以上才有只管 signal／abstract socket 的 scoped；新核心那樣的 domain 擋不擋 mount 沒實測）。
+2. **Landlock 不准動掛載**：只要 domain 管了任何一種檔案系統的權限（這裡管「建 block 裝置」），Linux 就不准 `mount`、`umount`、`pivot_root`、`move_mount`（Landlock 文件的已知限制；**`mount_setattr` 不在裡面**，11-29 審查 F2 實測，見「`ctl mount`／`umount` 只進 daemon 開的那份」）；init 以外的 proc 一定進 Landlock。實測：`"uid": 1` 的 proc 跑裡面那份，對照表寫得進去，下一步 `make mounts slave: Operation not permitted`、以 2 結束；`seccomp` 關掉也一樣（是 Landlock 不是 seccomp）；拆開試：uid 1 的 proc `unshare` 後 `uid_map` OK、`mount` 一塊 tmpfs `EPERM`。這台 6.6（ABI 3）沒辦法做「不管檔案系統的 Landlock domain」（建 ruleset 至少要一種權限，ABI 6 以上才有只管 signal／abstract socket 的 scoped；新核心那樣的 domain 擋不擋 mount 沒實測）。
 3. **init 那條路也不通**：init 預設不進 Landlock，但它一定要 uid 0（使用者 11-26 定），撞上第 1 道。實測：init 跑裡面那份，以 2 結束（`could not write the uid/gid maps`），`--on-init-exit exit` 時外面那份也以 2 結束。
 4. 另外一道小的：天空的 `dev` 只有 null、zero、full、random、urandom，**沒有 `/dev/fuse`**；`bind` 一律 `nodev`，自己綁 `/dev/fuse` 也開不了。裡面那份的資訊目錄是 FUSE，要 `/dev/fuse`。
 
@@ -632,6 +642,13 @@ daemon 的目錄照 aoslua「存取得到＝有這個介面」擺靜態宣告（
   - **`locks.landlock: "scoped"`**：Landlock domain 不管檔案系統（只管訊號與 abstract socket；要 ABI 6，舊的回 `LandlockUnavailable`），所以它能在**自己開的** namespace 裡 mount（pasta 要）；uid 要 ≥ 1（寫 0 是 `ConfigBad`）；init、`start -in` 起的不能寫。照舊讀不到 init 與旁邊 proc 的 `/proc/<PID>/root`、送不了訊號給 init（Landlock 的 ptrace 與 signal 限制跟檔案系統無關）。`locks` 第一行寫 `landlock: own domain (ABI N), scoped (net proc): no fs access handled, so it may mount inside namespaces it makes; …`。
   - **`{"type": "dev", "dst": "/dev", "tun": true}`**：`/dev` 多一個 `net/tun`（從外面 bind、不設 nodev）；只給 `locks.landlock: "scoped"` 的（別的寫了 `ConfigBad`）；`locks` 多一行 `dev: /dev/net/tun (net proc)`。包裡重放 PARENT 的 `/dev` 時不帶 tun。
 - 這隻的 `locks` 寫 `net: own netns from net proc X (asked at /run/aos-net/ctl in its ns)`。
+- **11-29 審查之後加的**（`netrev` 組）：
+  - **在它包裡起的也不能跟 X 同 uid**（F1）：`start -in` 起的跟這隻在同一份 netns，uid 跟 X 一樣就擁有那份 netns 的 user namespace、對它有全部 caps。daemon 記著每隻拿網路的是哪個網路 proc、它的 uid；`start -in` 時沿著包一層一層往上查，碰到就 `EIO ConfigBad uid N is the uid of net proc X (whose network namespace C uses, and a proc started inside P shares; it would own it)`。以前只查拿網路的那隻自己。
+  - **連到的 socket 要是 X 的**（F4）：connect 之後看 `SO_PEERCRED`，聽的那邊的 uid（照 daemon 這層算）不是 X 的 uid 就什麼都不送，`StartFailed net proc X: PATH in its ns is held by uid N, not the net proc's uid (M); nothing sent`。以前 `socket` 寫成 X 天空裡看得到的別的 socket（例：使用者 bind 進去的、自己的 0600 socket）就會連過去、送 `attach`。找 socket 的 `openat2` 也多了 `RESOLVE_NO_MAGICLINKS`（`/proc/<PID>/fd/N` 這種連結不准經過；`openat2_in` 是共用的，組天空時找路徑也一起收緊）。沒做：「聽的行程在 X 的 cgroup 裡」這條（同 uid 已經夠擋使用者的 socket；X 同 uid 的別隻 proc 開的 socket 擋不到，見【擬】）。
+  - **第四關讀不到 X 自己那份就不算過**（F6）：以前讀 `/proc/<X 的 PID>/ns/net` 失敗時當成「不是它自己那份」放過。實測 X 把自己設成不可 dump 時 daemon 照樣讀得到（`netrev` 那條改之前也過），所以這條是照程式改、沒有重現。
+  - **收到的 fd 先確認是 nsfs 的檔才下 ioctl**（F7，`fstatfs` 的 `f_type` 要是 `NSFS_MAGIC`；別種檔的同號 ioctl 不知道會做什麼）；X 回的 `err` 原因只留**可印的 ASCII**（別的換成 `?`，最多 200 字），因為這段會進 `status` 的 `aos_ctl_error`。以前非 ASCII 的位元組照抄，`status` 就不是合法的 UTF-8（測試讀它時直接出錯）。
+- **不回答的網路 proc 會讓 daemon 停一下**（F5，照記不改）：問網路 proc 是在起動的子行程裡等、但主執行緒在等那個子行程，收送各最多 5 秒，所以 X 不回答時**每一次 `start` 拿它網路的，主執行緒就停約 5 秒**（這段時間別的 `start`、`kill`、收屍都排著；`netproc` 組量的 5.0～5.1 秒）。壞掉或故意不回的網路 proc 能這樣拖慢 daemon，但拖不過 10 秒的起動逾時，也不影響已經起來的。
+- **誰能寫 `scoped`**（F3，照記不改，要使用者定）：今天 **init 以外、uid ≥ 1、不在包裡的任何設定都能寫 `locks.landlock: "scoped"`**，daemon 不另外認定誰是網路 proc（init 或外面叫 `start` 的人決定給不給）。寫了等於這隻的 Landlock 不管檔案系統：它能在**自己開的** user＋mount（＋network）namespace 裡 `mount`／`umount`／`move_mount`／`pivot_root`，也就是**整個核心的掛載介面**（tmpfs、proc、overlay、bind、`mount_setattr`…）都對它開著；檔案的讀寫照舊只看 uid 與 daemon 給的天空（唯讀的 bind、唯讀的根在它自己的 namespace 裡被 Linux 鎖住、清不掉）。核心掛載程式有洞時，`scoped` 的比普通 proc 多曝露這一塊。
 - 實測（`netproc` 組，用假的網路 proc `toys.py netproc`：`ip`、`unshare`、`nsenter` 接 veth，不用 pasta）：見下面測試表。
 - mini 的 net kernel 換成真的網路 proc（pasta）**還沒做**：這台沒有 pasta。
 
@@ -655,6 +672,8 @@ daemon 的目錄照 aoslua「存取得到＝有這個介面」擺靜態宣告（
 
 ### 在另一隻的包裡起（`start -in`，使用者 11-29 第 5 題甲）
 
+> **⚠ 第二次審查（11-29）又找到一個高風險，還沒修**：PARENT 可以先開自己的 user namespace 再 `chroot` 到自己可寫的地方，daemon 照 `/proc/<pid>/root` 把那裡當 PARENT 的根，前面修掉的「child 拿到 PARENT 沒有的」（被遮的名字與內容、可寫的 `.git`）會復發（N1）。**修好、再審沒有高風險之前，只能用在信得過的 PARENT 上。** 下面「修了」說的是第一次審查的 6 條。細節：[thinking pack實驗-1129 第 14.2 節](../../../proto8/thinking/2026-11/29/pack實驗-1129.md#142-第二次審查fable只讀-2b1631ab6一個新的高風險)。
+
 > **11-29 審查的漏洞修了**（`inpacksec` 組 18 條，修之前 10 條失敗）：以前 child 的天空是照 PARENT 的設定與掛載表的**路徑字串**重放，PARENT 能靠子掛載、可寫處的 symlink、改資料夾名字、掛載的先後、外面後來掛的，讓 child 拿到 PARENT 自己沒有的（例：PARENT 唯讀的 `.git` 在 child 裡可寫、PARENT 用 tmpfs 遮住的東西 child 看得到）。現在改成**進 PARENT 的 mount namespace、照它「現在真的」那棵掛載樹複製**，所以遮罩、唯讀的子掛載都在它們真的在的地方。審查的 8 條：1～5 修了；6（stdout／stderr 寫到 PARENT 外面、加 PARENT 沒有的 `proc`／`dev`）修了；7、8 是限制，寫在下面。細節：[thinking pack實驗-1129 第 14 節](../../../proto8/thinking/2026-11/29/pack實驗-1129.md#14-第-1-題甲start--in做完與審查結果)。
 
 `start -in PARENT CONFIG_PATH`：在跑著的 PARENT 的「包」裡起一隻（下面叫 child）。使用者 11-29 經 main「先照推薦」定的：殺 PARENT 連包裡一起殺、PARENT 死了包裡的跟著走、child 設定裡的路徑是 PARENT 天空裡的路徑、uid 要跟 PARENT 一樣（或 PARENT 是 uid 0）、先只給 init 與外面叫（普通 proc 本來就沒有 `ctl`，不用另外擋）。`inpack` 組驗了下面每一條。
@@ -669,7 +688,8 @@ daemon 的目錄照 aoslua「存取得到＝有這個介面」擺靜態宣告（
   - **照舊是外面的路徑**【擬】：`CONFIG_PATH` 本身、`locks.seccomp` 的名單檔（叫的人是外面或 init，本來就給得了外面的路徑）。**`stdout`、`stderr` 11-29 改成 PARENT 天空裡的路徑**（審查第 6 條：以前 daemon 照外面的路徑建、寫，child 寫得到 PARENT 外面）；pack 的 `run --in` 改放在 PARENT 的 `/tmp`、從外面經 `/proc/<PID>/root` 讀。
 - **cgroup**：child 的夾開在 PARENT 的夾底下（`P/p-<名>-<N>`，行程在 `self/`，見「cgroup」），PARENT 的上限管整包、child 自己的上限再加在自己的夾上。`procs/<child>/cgroup` 是 `../../../cgroup/p-<PARENT>-<N>/p-<child>-<M>`。可以一層一層疊（`-in` 一隻 child）。
 - **網路**：PARENT 是 `net none` → child **進 PARENT 那一份 network namespace**（`127.0.0.1` 互通；`locks` 寫 `net: PARENT's network namespace (loopback only)`），child 寫 `"net": "host"` 就 `ConfigBad`。PARENT 是 `host` → child 照自己的設定（`none` 自己開一份、`host` 跟 daemon 同一份）。
-- **uid**：跟 PARENT 一樣，或 PARENT 是 uid 0（child 什麼 uid 都行）；不然 `ConfigBad uid …`。
+- **uid**：跟 PARENT 一樣，或 PARENT 是 uid 0（child 什麼 uid 都行）；不然 `ConfigBad uid …`。包（一層一層往上）裡有用 `net {"proc": X}` 的，child 不能是 X 的 uid（同一份 netns，會擁有它；審查 F1，見「向網路 proc 要網路」）。
+- PARENT 的主行程自己開了 mount 或 user namespace（`unshare`）就不起（`StartFailed PARENT: its main process is in …`；審查 F2，見「`ctl mount`／`umount` 只進 daemon 開的那份」）。
 - **seccomp**：先上 PARENT 上過的那幾層（照它當時的順序），再上自己的；Linux 每一層都看、最嚴的算，所以 child 寫 `locks.seccomp: "off"` 照樣被 PARENT 的擋單擋（`Seccomp_filters` 多一層；`inpack` 組：`kcmp` 照樣 `EPERM`）。PARENT 的名單擋了 `seccomp` 呼叫本身、child 又有自己的過濾器時會起不來（`StartFailed seccomp`；沒測，內建的擋單不擋 `seccomp`）。
 - **Landlock**：child **自己一個 domain，跟 PARENT 是兄弟、不在 PARENT 的 domain 裡面**（daemon 沒辦法把別的行程放進某個 domain；規則跟每隻一樣）。所以 PARENT 讀不到 child 的 `/proc/<PID>/root`、ABI 6 以上也送不了訊號給它，反過來一樣——比「PARENT 自己 fork 的孩子」隔得更開，沒有放寬。
 - **限制（審查第 7、8 條，照記不修）**：Landlock ABI 小於 6（公司 WSL 的 6.6）時 PARENT 與 child 在同一份 network namespace，**abstract unix socket 兩邊互通**（ABI 6 以上各自的 domain 會擋）；child 沒寫自己的 `memory.max` 時，它用的記憶體算在 PARENT 的夾的上限裡，**child 能把整包推到 OOM、被殺的也可能是 PARENT**（要隔開就給 child 自己的 `locks.cgroup`）。
@@ -695,6 +715,8 @@ daemon 的目錄照 aoslua「存取得到＝有這個介面」擺靜態宣告（
 **11-29 `net {"proc"}`（第 4 題甲）之後（家機，Linux 6.18.63）：828 PASS、0 FAIL**（約 80 秒）：加 `netproc`（46）。`landlock`、`nest`、`net`、`seccomp`、`ipath`、`escape` 六組 138 條跟改之前一字不差（改之前的 build 先跑一次存下來比；沒有放寬普通 proc 的哪道鎖）。
 
 **11-29 `start -in` 審查修完之後（家機，Linux 6.18.63）：846 PASS、0 FAIL**（約 80 秒）：加 `inpacksec`（18；先寫、對改之前的程式跑有 10 條失敗）；`inpack` 53 條照過，其中「經 PARENT 可寫處的 symlink」兩條的錯誤訊息從 `leads out of` 改成 `a symlink is on the way`（現在一段 symlink 都不准）。`landlock`、`nest`、`net`、`seccomp`、`ipath`、`escape`、`netproc` 七組 184 條跟改之前（HEAD 273a80f9b 的 build）逐行相同（只有 `netproc` 逾時那條印的秒數 5.0／5.1 不同）。pack 實驗 `test.py` 61 項全過、殘留 0。
+
+**11-29 審查 `net {"proc"}`（F1～F7）修完之後（家機，Linux 6.18.63）：869 PASS、0 FAIL**：加 `livens`（14；先寫、對改之前的程式跑有 8 條失敗——普通 proc 與 `scoped` 的都寫進了唯讀的夾、只開 user namespace 又 chroot 的那隻 `ctl mount` 照掛）、`netrev`（9；改之前 F1 兩條、F4、F7 失敗）。`landlock`、`nest`、`net`、`seccomp`、`ipath`、`escape`、`netproc`、`inpack`、`inpacksec` 九組 255 條跟改之前（HEAD 2b1631ab6 的 build）逐行相同（`netproc` 逾時那條兩邊都是 5.1 秒）。pack 實驗 `test.py` 61 項全過、殘留 0。
 
 **11-29 `start -in`（第 5 題甲）之後（家機，Linux 6.18.63）：782 PASS、0 FAIL**（約 75 秒）：加 `inpack`（53）；`cgroup`、`forgetk` 改讀 `self/cgroup.procs`（`cgroup` 那條多驗「P 本身的 `cgroup.procs` 是空的」），條數不變。`nest`、`landlock` 兩組的 22 條跟改之前一字不差（沒有放寬哪道鎖）。
 
@@ -760,6 +782,8 @@ daemon 的目錄照 aoslua「存取得到＝有這個介面」擺靜態宣告（
 | `inpack` | 見「在另一隻的包裡起」：PARENT（`net none`、`pids.max` 12、多綁一個夾與一個檔）裡起的 child 看得到 PARENT 的 bind（唯讀、可寫的、檔）與自己用 PARENT 路徑寫的 bind、PARENT 的 `/tmp` 是空的、`procs/c1/parent`、`locks` 的 `inside:`、`ns_check` ok、`ns.json` 的 `by parent`、同一個 `ns/net`；PARENT 的行程在 `self/`、child 在 `P/p-c1-N/self`、`cgroup` 連結；child 連得到 PARENT 在 `127.0.0.1` 聽的 port；child `seccomp off` 照樣 `kcmp` `EPERM`、過濾器多一層，自己有擋單多兩層；孫子（`-in c1`）看得到兩層的 bind、夾在兩層底下；child 自己的 `pids.max` 2（只生得出 1 個）、PARENT 的 12 管整包（`pids.current` 12）；五種 `ConfigBad`（外面的路徑、PARENT 的 tmpfs、唯讀上要 rw、overlay 的層在 proc 上、`net host`）、兩種經 PARENT 可寫處的 symlink `StartFailed … a symlink is on the way`、都不留夾；uid 1 的 PARENT 下 uid 0 拒、uid 1 可以、uid 0 的 PARENT 下 uid 2 可以；不在的 PARENT、用法錯；init 經 `/aos/ctl` `start -in main`：child 沒有 `/aos`、`/cgroup`、`AOS_DAEMON`；`kill` PARENT `KILL`／`TERM` 整包、`USR1` 只給 PARENT（child 再被 SIGKILL）；外面 `kill -9` PARENT → child 被殺、stderr 有記；死掉的 PARENT `ProcDead`；`forget` child 單獨、`forget` PARENT 連 child、夾刪掉；child 留下行程時 `forget` PARENT `CgroupNotEmpty`、`-k` 全收；daemon 結束後 scope 不見；`--cgroup off` 時照起、`TERM` 經行程組到 child |
 | `inpacksec` | 審查 11-29 的 1～6（修之前 18 條裡 10 條失敗：1 的兩條、2、3、4、5、6 的 stdout 兩條與 proc、dev；那時 stdout 寫 PARENT 的路徑也失敗）：PARENT `/work` 可寫、`.git` 唯讀蓋上、兩個夾用 tmpfs 遮住、`/m/sub` 先掛可寫的別處再被唯讀的 `/m` 蓋住。child `src: /work` rw 時 `.git` 寫入 `EROFS`、遮住的看不到（經 `/work` 與經 `/work/a`）；overlay 的層在有子掛載的掛載上拒；經 PARENT 可寫處相對 symlink 指到 `.git` 的 bind 拒、沒寫進去；PARENT 把遮住的夾改名、原處放空的誘餌後，child 在新名字底下照樣看不到；`/m/sub` rw 拒、別處沒寫進去；`stdout` 是 PARENT 天空外的路徑拒、沒建出來，`/out/…` 可以、落在 PARENT 的 `/out`，`stderr` 在唯讀的 `.git` 拒；PARENT 沒有 `proc`、`dev` 時 child 的 `ConfigBad`、`tmpfs` 可以；在 `unshare -Urm --propagation shared` 裡、PARENT 起來後外面才在 PARENT 綁的夾底下掛的 tmpfs，child（自己再綁那個夾）看不到 |
 | `netproc` | 見「向網路 proc 要網路」：網路 proc（`scoped`、tun、uid 1）有 `/dev/net/tun`、`locks` 寫 scoped 與 tun；它在自己 user namespace 裡有 caps 照樣讀不到 init 與旁邊 proc 的 `/proc/<PID>/root`（`EACCES`）、送不了訊號給 init（`EPERM`）；`scoped` 的 proc 在自己的 user＋mount namespace 裡 mount tmpfs 可以；拿網路的那隻有 `eth0`、`lo`，經 veth 連得到網路 proc 外層的 echo；它的 netns 跟網路 proc、daemon 的都不同，屬於網路 proc 的 user namespace，它自己還在 daemon 的 user namespace；網路 proc 收到 `attach c1 <PID>`；第二隻拿到另一份；超過 `max_attach` `EIO`、不留夾；同 uid、init、不在的、uid 0 的當網路 proc、tun 沒 scoped、scoped uid 0、四種寫錯的 `net`、包裡寫 `net proc`、在網路 proc 的包裡起，都拒；網路 proc 回錯的 fd（daemon 那層的 netns、daemon 開的 netns、它自己的外層、`/dev/null`、兩個 fd）都拒；socket 的位置是指到外面 socket 的 symlink：拒、外面那個 socket 沒被連；不回答的約 5 秒 `EIO`、daemon 照常；殺掉網路 proc：那隻的 `eth0` 沒了、它照跑，再要 `NetProcDead`；普通 proc 的 `locks` 跟以前一字不差（seccomp 的條數不比）、在自己的 user＋mount namespace 裡 mount 照樣 `EPERM`、沒有 `/dev/net/tun`；init 寫 `net proc` daemon 起不來 |
+| `livens` | 見「`ctl mount`／`umount` 只進 daemon 開的那份」（審查 F2；修之前 6 條失敗）：普通 proc（預設的鎖、uid 0）與 `scoped` 的 proc（uid 2）的主行程自己 `unshare` user＋mount namespace 之後，`ctl mount` 一個唯讀的夾、`ctl umount /tmp` 都 `EIO`（`not the one the daemon made`）；在普通那隻的包裡 `start -in` 也 `EIO`、不留 `procs/`；它之後試 `mount_setattr` 清唯讀、`MS_REMOUNT` 再寫檔，那個夾裡都沒多東西（修之前：普通的 `mount_setattr` 清得掉、寫得進去，`scoped` 的兩種都行） |
+| `netrev` | 見「向網路 proc 要網路」的「11-29 審查之後加的」（修之前 F1 兩條、F4、F7 失敗，F7 是 `status` 不是 UTF-8、讀的時候出錯）：拿網路的 c（uid 0）的包裡起 uid 1（網路 proc 的 uid）的 `ConfigBad`、uid 0 的照起、再往下一層的 uid 1 也 `ConfigBad`；`socket` 寫成網路 proc 天空裡起測試的人的 socket：拒、那個 socket 沒收到 `attach`；網路 proc 設成不可 dump 再回自己那份：照樣拒；回的 `err` 帶控制字元與非 ASCII：`aos_ctl_error` 只剩可印的 ASCII |
 | `leftovers`（最後一定跑） | 沒有留下行程（daemon、起動那一層、天空裡的 toys.py；exe 跟 `build/bin/aos-daemon` 是同一個檔（dev＋inode）的也算，天空裡的那份 readlink 看到的是天空裡的路徑）、systemd unit、`aos-daemon-*` cgroup、掛載、`ipc` 組用的 SysV key 與 mqueue（11-27） |
 
 ## 【擬】（不清楚時選保守的，之後可改）
@@ -853,7 +877,8 @@ daemon 的目錄照 aoslua「存取得到＝有這個介面」擺靜態宣告（
 - IPC namespace 不跟 PARENT 共用；seccomp 先上 PARENT 的、再上自己的。
 - `procs/<名>/parent` 只有 `-in` 起的才有（`dirs` 組的檔案清單不用改）；沒加 `children`。
 - 開不了某個 controller 給 `self/` 與包裡用時不算起不來，只記一行 log。
-- **以下是 11-29 `net {"proc"}`（第 4 題甲）實作時挑的**：socket 預設 `/run/aos-net/ctl`；一問一答的格式（`attach <名字> <PID>`／`ok`＋一個 fd／`err <原因>`）；收送各 5 秒；fd 的四關（netns、user namespace 上一層是 daemon 的、擁有者是網路 proc 的 uid、不是它自己那份；**不查**兩隻拿到同一份——那是網路 proc 自己的事）；`locks.landlock: "scoped"` 誰都能寫（要 uid ≥ 1、ABI 6、不是 init、不在包裡），daemon 不另外認定「誰是網路 proc」；`tun` 只給 `scoped` 的；包裡不准 `net proc`、不准在 `scoped` 的包裡起；跟網路 proc **同 uid 的別的 proc** 也是它 user namespace 的擁有者（手上沒有那些 namespace 的 fd 就用不到；建議網路 proc 自己一個 uid），daemon 沒擋。
+- **以下是 11-29 `net {"proc"}`（第 4 題甲）實作時挑的**：socket 預設 `/run/aos-net/ctl`；一問一答的格式（`attach <名字> <PID>`／`ok`＋一個 fd／`err <原因>`）；收送各 5 秒；fd 的四關（netns、user namespace 上一層是 daemon 的、擁有者是網路 proc 的 uid、不是它自己那份；**不查**兩隻拿到同一份——那是網路 proc 自己的事）；`locks.landlock: "scoped"` 誰都能寫（要 uid ≥ 1、ABI 6、不是 init、不在包裡），daemon 不另外認定「誰是網路 proc」；`tun` 只給 `scoped` 的；包裡不准 `net proc`、不准在 `scoped` 的包裡起；跟網路 proc **同 uid 的別的 proc** 也是它 user namespace 的擁有者（手上沒有那些 namespace 的 fd 就用不到；建議網路 proc 自己一個 uid），daemon 沒擋——11-29 審查 F1 之後只擋「跟它在同一份 netns 的」（拿網路那隻自己與在它包裡起的），別處同 uid 的照舊沒擋。
+- **以下是 11-29 審查（F1～F7）修補時挑的**：F1 的拒用 `ConfigBad`（跟拿網路那隻自己同 uid 的那條同一種），不另開代號；F2 的拒是 `EIO`＋`MountFailed`／`UmountFailed`／`StartFailed`，主行程只開 user namespace（沒開 mount namespace）也拒；F4 只比 uid、不比「聽的行程在 X 的 cgroup 裡」；`RESOLVE_NO_MAGICLINKS` 加在共用的 `openat2_in`（組天空、跑的時候掛時找掛載點也一起收緊，跑過的測試都沒碰到）；F7 的 `err` 原因非 ASCII 換 `?`。
 
 ## 還沒做的
 
