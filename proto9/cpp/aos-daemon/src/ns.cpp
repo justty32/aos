@@ -49,6 +49,22 @@ std::vector<MiLine> mountinfo(pid_t pid) {
     return out;
 }
 
+}  // namespace
+
+std::vector<std::pair<long, std::string>> mount_points(pid_t pid) {
+    std::vector<std::pair<long, std::string>> out;
+    std::istringstream in(read_fd_at(W.procfd, std::to_string(pid) + "/mountinfo"));
+    for (std::string line; std::getline(in, line);) {
+        std::istringstream ls(line);
+        long id = -1;
+        std::string parent, dev, root, point;
+        if (ls >> id >> parent >> dev >> root >> point) out.emplace_back(id, unesc(point));
+    }
+    return out;
+}
+
+namespace {
+
 bool under(const std::string& p, const std::string& top) {
     return top == "/" || p == top || (p.size() > top.size() && p.compare(0, top.size(), top) == 0 && p[top.size()] == '/');
 }

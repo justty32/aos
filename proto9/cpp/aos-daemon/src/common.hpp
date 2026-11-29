@@ -158,6 +158,9 @@ struct Spawned {
     unsigned long long root_mnt = 0;
     dev_t netns_dev = 0;
     ino_t netns_ino = 0;
+    // daemon 放進它天空的每個掛載：（掛載 id、放的位置）。起動時從 exec 前的 mountinfo 量；ctl mount 加、ctl umount 後拿掉不在的。
+    // ctl umount 只卸「daemon 放在 DST 的那個」：proc 改名搬走的、經它放的 symlink 走到的別的掛載都不卸（第三次審查 M2）
+    std::vector<std::pair<long, std::string>> mnt_at;
 };
 // 在另一隻的包裡起（start -in）時 spawn 要的：parent 的 cgroup 夾、network namespace 的 fd、它上過的 seccomp 過濾器
 struct Inside {
@@ -180,7 +183,8 @@ struct Inside {
     std::vector<Mount> parent_rows;   // inpack_config 的 prows：插在根的後面
 };
 std::string spawn(const ProcConfig& cfg, bool init, long seq, Spawned& out, const Inside& in = Inside{});   // ""＝成功，否則 "代號 原因"
-std::string live_mount(const Spawned& sp, const std::string& src, const std::string& dst, bool rw, std::string& real);   // real：開到的真實位置
+// real：開到的真實位置；id：新掛載的掛載 id。uid：那隻的 uid（建掛載點用它的權限，第三次審查 M3）
+std::string live_mount(const Spawned& sp, int uid, const std::string& src, const std::string& dst, bool rw, std::string& real, long& id);
 std::string live_umount(const Spawned& sp, const std::string& dst);
 // fd 所在掛載的 id：有 STATX_MNT_ID_UNIQUE（Linux 6.8 起，不會重用）就用它，沒有就用舊的 id（最高位元記一下是哪種）；0＝量不到
 unsigned long long mnt_key(int fd);
@@ -196,6 +200,7 @@ int syscall_number(const std::string& name);               // 不認得回 -1
 
 // ns.cpp
 std::string ns_table(pid_t pid, const std::vector<Mount>& planned, std::string& check, std::string& json);
+std::vector<std::pair<long, std::string>> mount_points(pid_t pid);   // 它的 mountinfo：（掛載 id、位置）
 std::string esc(const std::string& s);     // 空白、tab、換行、反斜線寫成 \040 這種八進位（跟 mountinfo 一樣）
 std::string unesc(const std::string& s);   // 反過來
 

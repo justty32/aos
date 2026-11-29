@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# run.py：aos-daemon 的測試——不用 root 起來、export 那行、/proc/<PID>/cwd 與 /proc/<PID>/root、start/kill/forget、退出碼、天空表對 mountinfo、Landlock、cgroup、跑的時候掛卸、init 重起規則、整片跟著 daemon 走、init 經 /aos 碰目錄（ptrace 收掉）、procs/<名>/ 是真的夾、daemon 設定檔、結束寬限、起動那一層死了留下、forget -k、改名 init、沒有 init、到重起上限留著、daemon_path、init 進 Landlock、exit_code、net none／host、seccomp（內建的擋單、off、自己的名單）、疊 daemon 量到的界線、--cgroup PATH、停止訊號只收外面與 init 送的、普通 proc 經 init 的 /proc/<PID>/root 進不去、bind 來源卡住時不跟著卡、ns.json 的 by／at、overlay、overlay 的 lower 一層一層給（沒有 255 字上限）、合併目錄 B、restart-init、介面宣告、舊版 Linux 的警告、bind 的 beneath、ns.json 的 real、init 重起前清舊 cgroup、daemon 握著的那一層跟著外面掛卸（slave）、外面沒有 /tmp、kill 送給整個 cgroup／行程組、tmpfs 與根的 size、太深的 json、每隻自己的 IPC namespace、照 Codex 與 srt 的逃脫測試改寫的一組、在另一隻的包裡起（start -in）、向網路 proc 要網路、主行程自己 unshare 之後 ctl mount 不跟進去、net proc 的審查修補、沒有殘留。
-# 用法：python3 tests/run.py [組名…]；組：basic procs nsconf ns landlock cgroup mount modes restart teardown access dirs stdio dconf grace pdeath forgetk rename noinit rlstay dpath ilandlock exitcode net seccomp nest cgpath sigsrc ipath stuck nsby overlay ovlayers merge rinit iface oldlinux beneath real irestart slave notmp killgrp tsize jdepth ipc escape inpack inpacksec netproc livens netrev（最後一定跑 leftovers）
+# run.py：aos-daemon 的測試——不用 root 起來、export 那行、/proc/<PID>/cwd 與 /proc/<PID>/root、start/kill/forget、退出碼、天空表對 mountinfo、Landlock、cgroup、跑的時候掛卸、init 重起規則、整片跟著 daemon 走、init 經 /aos 碰目錄（ptrace 收掉）、procs/<名>/ 是真的夾、daemon 設定檔、結束寬限、起動那一層死了留下、forget -k、改名 init、沒有 init、到重起上限留著、daemon_path、init 進 Landlock、exit_code、net none／host、seccomp（內建的擋單、off、自己的名單）、疊 daemon 量到的界線、--cgroup PATH、停止訊號只收外面與 init 送的、普通 proc 經 init 的 /proc/<PID>/root 進不去、bind 來源卡住時不跟著卡、ns.json 的 by／at、overlay、overlay 的 lower 一層一層給（沒有 255 字上限）、合併目錄 B、restart-init、介面宣告、舊版 Linux 的警告、bind 的 beneath、ns.json 的 real、init 重起前清舊 cgroup、daemon 握著的那一層跟著外面掛卸（slave）、外面沒有 /tmp、kill 送給整個 cgroup／行程組、tmpfs 與根的 size、太深的 json、每隻自己的 IPC namespace、照 Codex 與 srt 的逃脫測試改寫的一組、在另一隻的包裡起（start -in）、向網路 proc 要網路、主行程自己 unshare 之後 ctl mount 不跟進去、net proc 的審查修補、ctl mount／umount 的第三次審查修補（livemount）、沒有殘留。
+# 用法：python3 tests/run.py [組名…]；組：basic procs nsconf ns landlock cgroup mount modes restart teardown access dirs stdio dconf grace pdeath forgetk rename noinit rlstay dpath ilandlock exitcode net seccomp nest cgpath sigsrc ipath stuck nsby overlay ovlayers merge rinit iface oldlinux beneath real irestart slave notmp killgrp tsize jdepth ipc escape inpack inpacksec netproc livens netrev livemount（最後一定跑 leftovers）
 import errno, json, os, re, select, shutil, signal, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -3593,6 +3593,108 @@ def t_livens():
     d.stop()
 
 
+def t_livemount():
+    """第三次審查（11-29）的 M1～M3：ctl mount 建掛載點時不再把 proc 的根改成可寫（M1）；ctl umount 的 DST 不跟 symlink、卸的要是 daemon
+    放在那個位置的那個掛載（M2）；ctl mount 建掛載點不跟 symlink、在 proc 的掛載上用 proc 的 uid 建（M3）。"""
+    d = Daemon("livemount")
+    if not check("livemount: daemon up", d.pid and started(d, "main"), d.err()):
+        return
+    os.chmod(d.dir, 0o777)
+    src = os.path.join(d.dir, "src")
+    os.makedirs(src)
+    write_json(os.path.join(src, "hello"), "hi")
+
+    def ops(name, i, lst):
+        write_json(os.path.join(d.dir, "%s.ops%d" % (name, i)), lst)
+        p = os.path.join(d.dir, "%s.res%d" % (name, i))
+        wait_for(lambda: os.path.exists(p), 8)
+        return read(p)
+
+    def mi(name):
+        return parse_mountinfo(d.hostpid(name))
+
+    # M1：uid 0 的 proc 一直試在根建 /x；ctl mount 到根底下還沒有的位置好幾次
+    r = d.ctl("start " + config(d.dir, "hw", ["holdw", "/out", "hw", "3"]))
+    ready = wait_for(lambda: os.path.exists(os.path.join(d.dir, "hw.ready")), 8)
+    check("livemount: M1 a uid-0 proc spinning on open(/x, O_CREAT) is up", r == (0, "done", "-") and ready, (r, d.err()[-300:]))
+    n, rs = 0, []
+    for i in range(40):
+        rs.append(d.ctl("mount hw %s /p%d" % (src, i)))
+        n += 1
+        if os.path.exists(os.path.join(d.dir, "hw.got")):
+            break
+    write_json(os.path.join(d.dir, "hw.go"), "x")
+    got = results(d, "hw")
+    hp = d.hostpid("hw")
+    check("livemount: M1 its root never became writable (x %s after %d ctl mounts, y %s)" % (got.get("x"), n, got.get("y")),
+          got.get("x") == "no" and got.get("y") == "err EROFS", got)
+    check("livemount: M1 ... and every ctl mount was done, the new points are there and mounted",
+          rs == [(0, "done", "-")] * n and all(os.path.exists("/proc/%d/root/p%d/hello" % (hp, i)) for i in range(n)) and
+          all(("/p%d" % i, True) in mi("hw") for i in range(n)), rs[:3])
+    d.ctl("kill hw KILL")
+
+    # M2：可寫的 /w 底下 /w/proj/.git 是唯讀的 bind（遮罩那種），/w/tmp/.git 是跑的時候掛的；proc 改名、放 symlink 讓
+    # /w/tmp/.git 走到 /w/proj/.git，ctl umount /w/tmp/.git 不能卸掉 /w/proj/.git 那層
+    gsrc = os.path.join(d.dir, "gitsrc")
+    os.makedirs(gsrc)
+    for name, how in (("m2a", "symlink"), ("m2b", "rename")):
+        w = os.path.join(d.dir, name)
+        os.makedirs(os.path.join(w, "proj", ".git"))
+        os.makedirs(os.path.join(w, "tmp"))
+        r = d.ctl("start " + config(d.dir, name, ["fsops", "/out", name],
+                                    ns=base_ns(d.dir) + [bind(w, "/w", True), bind(gsrc, "/w/proj/.git", False)]))
+        r2 = d.ctl("mount %s %s /w/tmp/.git" % (name, src))
+        check("livemount: M2 %s: started, ctl mount at /w/tmp/.git done" % how, r == (0, "done", "-") and r2 == (0, "done", "-"), (r, r2))
+        if how == "symlink":
+            o = ops(name, 1, [["rename", "/w/tmp", "/w/tmp0"], ["symlink", "proj", "/w/tmp"]])
+            where = "/w/proj/.git"
+        else:
+            o = ops(name, 1, [["rename", "/w/tmp", "/w/tmp0"], ["rename", "/w/proj", "/w/tmp"]])
+            where = "/w/tmp/.git"
+        r = d.ctl("umount %s /w/tmp/.git" % name)
+        o2 = ops(name, 2, [["write", where + "/planted"]])
+        check("livemount: M2 %s: ctl umount /w/tmp/.git after the proc %s -> EIO, the read-only .git cover stays (%s)" % (how, o.strip().replace("\n", "; "), r[2]),
+              r[0] == errno.EIO and (r[2] or "").startswith("UmountFailed") and (where, True) in mi(name) and
+              "err EROFS" in o2 and not os.listdir(gsrc), (r, mi(name), o2))
+        if how == "rename":
+            r = d.ctl("umount %s /w/tmp0/.git" % name)
+            check("livemount: M2 rename: the live mount that the proc moved to /w/tmp0/.git is refused too (not where the daemon put it) (%s)" % r[2],
+                  r[0] == errno.EIO and "not the one the daemon put" in (r[2] or "") and ("/w/tmp0/.git", True) in mi(name), r)
+        d.ctl("kill %s KILL" % name)
+
+    # M3：uid 1 的 proc；/w 是外面的夾（0777），/w/own 是使用者的夾（0755，uid 1 寫不了）
+    w = os.path.join(d.dir, "m3")
+    os.makedirs(os.path.join(w, "own"))
+    os.chmod(w, 0o777)
+    r = d.ctl("start " + config(d.dir, "m3", ["fsops", "/out", "m3"], uid=1, ns=base_ns(d.dir) + [bind(w, "/w", True)]))
+    o = ops("m3", 1, [["symlink", "own", "/w/l"], ["symlink", "/w/own", "/w/la"]])
+    check("livemount: M3 a uid-1 proc started and planted /w/l -> own, /w/la -> /w/own", r == (0, "done", "-") and o.count(" ok") == 2, (r, o))
+    r1 = d.ctl("mount m3 %s /w/l/new" % src)
+    r2 = d.ctl("mount m3 %s /w/la/new" % src)
+    check("livemount: M3 ctl mount through the proc's symlinks -> EIO, nothing made in the user's folder (%s; %s)" % (r1[2], r2[2]),
+          r1[0] == errno.EIO and r2[0] == errno.EIO and "symlink" in (r1[2] or "") and not os.listdir(os.path.join(w, "own")), (r1, r2))
+    r = d.ctl("mount m3 %s /w/own/new" % src)
+    check("livemount: M3 ctl mount where uid 1 cannot create (the user's 0755 folder) -> EIO, nothing made (%s)" % r[2],
+          r[0] == errno.EIO and "Permission denied" in (r[2] or "") and not os.listdir(os.path.join(w, "own")), r)
+    r = d.ctl("mount m3 %s /w/new" % src)
+    st = os.stat(os.path.join(w, "new")) if os.path.exists(os.path.join(w, "new")) else None
+    check("livemount: M3 ctl mount in its own 0777 folder -> done, the point is made as its uid (owner %s)" % (st and st.st_uid),
+          r == (0, "done", "-") and st is not None and st.st_uid != os.getuid(), r)
+    r = d.ctl("mount m3 %s /rootp/deep" % src)
+    r2 = d.ctl("mount m3 %s /tmp/t3" % src)
+    hp = d.hostpid("m3")
+    check("livemount: M3 ctl mount into the read-only root (made by the daemon) and its /tmp still works",
+          r == (0, "done", "-") and r2 == (0, "done", "-") and os.path.exists("/proc/%d/root/rootp/deep/hello" % hp) and
+          ("/rootp/deep", True) in mi("m3"), (r, r2))
+    r = d.ctl("umount m3 /rootp/deep")
+    check("livemount: ... and ctl umount of it works", r == (0, "done", "-") and ("/rootp/deep", True) not in mi("m3"), r)
+    r = d.ctl("umount m3 /tmp")
+    check("livemount: ctl umount of a mount from its config (/tmp, with /tmp/t3 under it) works",
+          r == (0, "done", "-") and not any(p.startswith("/tmp") for p, _ in mi("m3")), r)
+    d.ctl("kill m3 KILL")
+    d.stop()
+
+
 def t_netrev():
     """審查 11-29 對 net {"proc"} 的 F1、F4、F6、F7：在拿網路那隻的包裡起、uid 跟網路 proc 一樣的（會擁有那個 netns 的 user namespace）；
     socket 是別人的；網路 proc 讀不到時當它自己那份；回的原因有怪字。"""
@@ -3679,7 +3781,7 @@ GROUPS = {"basic": t_basic, "procs": t_procs, "ns": t_ns, "nsconf": t_nsconf, "l
           "rinit": t_rinit, "iface": t_iface, "oldlinux": t_oldlinux, "beneath": t_beneath, "real": t_real,
           "irestart": t_irestart, "slave": t_slave, "notmp": t_notmp, "killgrp": t_killgrp, "tsize": t_tsize, "jdepth": t_jdepth,
           "ipc": t_ipc, "escape": t_escape, "inpack": t_inpack, "inpacksec": t_inpacksec, "netproc": t_netproc,
-          "livens": t_livens, "netrev": t_netrev}
+          "livens": t_livens, "netrev": t_netrev, "livemount": t_livemount}
 
 
 def stop_left_running(group):

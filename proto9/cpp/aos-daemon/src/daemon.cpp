@@ -791,8 +791,13 @@ void setup_ctl(pf::Ctl& ctl) {
                     if (!p || !p->alive) return "ProcDead " + name;
                 }
                 std::string real;
-                std::string e = live_mount(p->sp, src, dst, rw, real);
+                long id = -1;
+                std::string e = live_mount(p->sp, p->cfg.uid, src, dst, rw, real, id);
                 if (!e.empty()) return "MountFailed " + e;
+                // 新掛的記在 DST（第三次審查 M2）；連帶進來的子掛載記在 mountinfo 量到的位置
+                auto at = p->sp.mnt_at;
+                for (const auto& [i, point] : mount_points(p->sp.pid))
+                    if (std::none_of(at.begin(), at.end(), [&](const auto& x) { return x.first == i; })) at.emplace_back(i, i == id ? dst : point);
                 std::vector<Mount> m = p->sp.mounts;
                 Mount nm{"bind", src, dst, rw};
                 nm.by = "mount";   // 跑的時候 ctl 掛的
@@ -802,6 +807,7 @@ void setup_ctl(pf::Ctl& ctl) {
                 std::string check, nsj, ns = ns_table(p->sp.pid, m, check, nsj);
                 std::lock_guard<std::mutex> g(S.mu);
                 p->sp.mounts = m;
+                p->sp.mnt_at = at;
                 p->sp.ns = ns;
                 p->sp.ns_json = nsj;
                 p->sp.ns_check = check;
@@ -836,8 +842,14 @@ void setup_ctl(pf::Ctl& ctl) {
                 for (const auto& x : p->sp.mounts)
                     if (!(x.dst == dst || x.dst.rfind(dst + "/", 0) == 0)) m.push_back(x);
                 std::string check, nsj, ns = ns_table(p->sp.pid, m, check, nsj);
+                // 卸掉的（連底下的）從記著的掛載裡拿掉
+                auto now = mount_points(p->sp.pid);
+                std::vector<std::pair<long, std::string>> at;
+                for (const auto& x : p->sp.mnt_at)
+                    if (std::any_of(now.begin(), now.end(), [&](const auto& y) { return y.first == x.first; })) at.push_back(x);
                 std::lock_guard<std::mutex> g(S.mu);
                 p->sp.mounts = m;
+                p->sp.mnt_at = at;
                 p->sp.ns = ns;
                 p->sp.ns_json = nsj;
                 p->sp.ns_check = check;

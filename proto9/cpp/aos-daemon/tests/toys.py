@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# toys.py：測試時在天空裡跑的小程式（init、探路的 proc、照退出碼結束的、睡著的、時好時壞的 init、收到 SIGTERM 才收尾的 init、留下孩子的 proc 與 init、帶著孩子的 proc、試網路的 proc、試系統呼叫（seccomp）與開 namespace、mount 的 proc、送訊號與冒名送訊號的 proc、建與找 SysV IPC／POSIX mqueue 的 proc、在 127.0.0.1 收連線的、試著生 N 個孩子的、自己 unshare user＋mount namespace 後試清掉唯讀的、只開 user namespace 再 chroot 的），外加在外面跑的：故意不回答的 FUSE（stuckfuse）、在 unshare 出來的那一層起 daemon 並在那一層掛卸 tmpfs（outer）、在沒有 /tmp 的根裡起 daemon（notmp）。
+# toys.py：測試時在天空裡跑的小程式（init、探路的 proc、照退出碼結束的、睡著的、時好時壞的 init、收到 SIGTERM 才收尾的 init、留下孩子的 proc 與 init、帶著孩子的 proc、試網路的 proc、試系統呼叫（seccomp）與開 namespace、mount 的 proc、送訊號與冒名送訊號的 proc、建與找 SysV IPC／POSIX mqueue 的 proc、在 127.0.0.1 收連線的、試著生 N 個孩子的、自己 unshare user＋mount namespace 後試清掉唯讀的、只開 user namespace 再 chroot 的、一直試在唯讀的根建檔的、照指令改名放 symlink 的），外加在外面跑的：故意不回答的 FUSE（stuckfuse）、在 unshare 出來的那一層起 daemon 並在那一層掛卸 tmpfs（outer）、在沒有 /tmp 的根裡起 daemon（notmp）。
 import errno, os, signal, socket, sys, time
 
 # init 拿到的 AOS_DAEMON（它的 daemon_path，預設 /aos）；其他 proc 沒有（沒有時當 /proc/1/cwd，讀了會被擋）
@@ -555,6 +555,66 @@ def unshchroot(out, name, uid_line, where="/tmp"):
     time.sleep(1000)
 
 
+def holdw(out, name, spinners):
+    """第三次審查 M1：uid 0 的 proc 一直試 open("/x", O_CREAT|O_WRONLY)（SPINNERS 個行程一起轉）；哪一個開到了就寫 OUT/NAME.got、
+    握著 fd 睡（根改回唯讀會 EBUSY）。等 OUT/NAME.go 再試建 /y，結果寫 OUT/NAME.txt（"x ok|no"、"y ok|err ENAME"）。"""
+    go = os.path.join(out, name + ".go")
+    kids = []
+    for _ in range(spinners):
+        pid = os.fork()
+        if pid == 0:
+            while not os.path.exists(go):
+                for _ in range(2000):
+                    try:
+                        fd = os.open("/x", os.O_CREAT | os.O_WRONLY, 0o644)
+                    except OSError:
+                        continue
+                    put(out, name + ".got", "x")
+                    time.sleep(1000)
+                    os._exit(0)
+            os._exit(0)
+        kids.append(pid)
+    put(out, name + ".ready", "x")
+    while not os.path.exists(go):
+        time.sleep(0.02)
+    res = ["x " + ("ok" if os.path.exists(os.path.join(out, name + ".got")) else "no")]
+    try:
+        os.close(os.open("/y", os.O_CREAT | os.O_WRONLY, 0o644))
+        res.append("y ok")
+    except OSError as e:
+        res.append("y err " + errname(e))
+    put(out, name + ".txt", "\n".join(res) + "\n")
+    time.sleep(1000)
+
+
+def fsops(out, name):
+    """第三次審查 M2、M3：照 OUT/NAME.ops1、.ops2…（JSON 陣列，一項 [動作, 參數…]）在自己的天空裡改名、放 symlink、建夾、試寫，
+    每份的結果一行一項寫 OUT/NAME.res1、.res2…。動作：rename A B、symlink TARGET PATH、mkdir P、write P。"""
+    import json
+    for i in range(1, 100):
+        p = os.path.join(out, "%s.ops%d" % (name, i))
+        while not os.path.exists(p):
+            time.sleep(0.02)
+        res = []
+        with open(p) as f:
+            ops = json.load(f)
+        for op in ops:
+            try:
+                if op[0] == "rename":
+                    os.rename(op[1], op[2])
+                elif op[0] == "symlink":
+                    os.symlink(op[1], op[2])
+                elif op[0] == "mkdir":
+                    os.mkdir(op[1])
+                elif op[0] == "write":
+                    with open(op[1], "w") as f:
+                        f.write("x")
+                res.append("%s ok" % " ".join(op))
+            except OSError as e:
+                res.append("%s err %s" % (" ".join(op), errname(e)))
+        put(out, "%s.res%d" % (name, i), "\n".join(res) + "\n")
+
+
 def netproc(out, name, sock, mode, maxn, peek):
     """假的網路 proc（net {"proc": 名字} 的另一端；不用 pasta，用 ip、unshare、nsenter）：開自己的 user namespace（只對應自己的
     uid：0 N 1）＋network namespace（外層），在外層 0.0.0.0:7777 開一個 echo；試 peek（逗號分開的 PID）的 /proc/<PID>/root 與送訊號 0、
@@ -791,6 +851,10 @@ def main():
         unshro(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5])
     elif mode == "unshchroot":   # unshchroot OUT NAME UID_MAP_LINE [WHERE]：見 unshchroot()（不回來）
         unshchroot(sys.argv[2], sys.argv[3], sys.argv[4], *sys.argv[5:6])
+    elif mode == "holdw":     # holdw OUT NAME SPINNERS：見 holdw()（不回來）
+        holdw(sys.argv[2], sys.argv[3], int(sys.argv[4]))
+    elif mode == "fsops":     # fsops OUT NAME：見 fsops()（做完 99 份就結束）
+        fsops(sys.argv[2], sys.argv[3])
     elif mode == "netc":      # netc OUT NAME：見 netc()，結果寫 OUT/NAME.txt，然後睡
         put(sys.argv[2], sys.argv[3] + ".txt", netc())
         time.sleep(1e6)
