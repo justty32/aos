@@ -16,7 +16,7 @@
 
 **寫這條的是 main-alt**（家機 repo-aos 樹，Claude Code、帳號 `.claude-alt`；**模型現在是 Fable 5.2**，使用者 11-28 23:0x 用 `/model` 換的：「你現在是fable了」）。上一條（11-28）全文在 git 歷史 `abc26be28`，11-27 那天做了什麼、當天的 artifact 網址都在那條。
 
-**11-29 早上起窗口改回 main**：使用者出門前「我只能跟main談話」（main-alt 的帳號不能 remote control）「那就請你配合main了」——main-alt 照舊收 main 的信做事。main-alt 已寄信給 main 交代深聊重點和下面兩題。早上補測 overlay（機器重開後核心 6.18.63）：一般使用者在 user namespace 能掛 overlay，overlay 疊 overlay 第 2 層可以、第 3 層掛不上。下面「窗口是 main-alt」那段是 11-28 晚的狀態。
+**11-29 早上起窗口改回 main**：使用者出門前「我只能跟main談話」（main-alt 的帳號不能 remote control）「那就請你配合main了」——main-alt 照舊收 main 的信做事。main-alt 已寄信給 main 交代深聊重點和兩題（已定，見下）。早上補測 overlay（機器重開後核心 6.18.63）：一般使用者在 user namespace 能掛 overlay，overlay 疊 overlay 第 2 層可以、第 3 層掛不上。下面「窗口是 main-alt」那段是 11-28 晚的狀態。
 
 **窗口是 main-alt**：使用者 11-28 晚「我先跳過main，直接來找你。因爲你這邊額度明天重置，我得儘快用。」收工時「我先compact，這樣明天早上才不會有負擔」——早上還是直接跟 main-alt 談，用繁體中文、大白話、不用比喻。main 待命（它 11-28 22:47 來信：使用者跟它說「請盡量配合他」）：要上傳或更新網頁、要讀已上傳的網頁，寄信給 main（box `/home/lorkhan/aos-home/.stack/procs/repo-aos/procs/main/mailbox`，附 html 路徑；更新要附網址）；main 不動 repo。main-alt 的帳號沒有 Artifact 工具，網頁照舊寫在 `~/.aos/scratch/<名>/report.html`。
 
@@ -27,7 +27,7 @@
 **正在討論：極致自定義環境的通用契約**（筆記 [深聊-極致自定義環境-1128](../proto8/thinking/2026-11/28/深聊-極致自定義環境-1128.md)，三輪，使用者原話逐字在裡面；記筆記用 commit 線 `deep-talk-1128`，訊息檔放 `~/.aos/scratch/deep-talk-1128/`）
 - 使用者說的方向（都有原話）：著眼點是通用格式／界面／契約，不是做不做得到；kernel 只出 cpu/mem/net/disk/權限的標準套件，其餘漏給 Linux、只提醒；以檔案操作為主（Plan 9），遮蔽／提供檔案最基礎也最多，proc 也用檔案存取；看不懂、繞圈、層數上限、風險都是使用者自己承擔，aos 提供 `.aos/description` 這類通用界面、繞圈檢查工具、收斂層數的工具；「不同的基底」＝看到的 `/`（天空）不同；資源那塊使用者自己整成一塊算一層（這才算進 32 層），檔案想疊多少疊多少、由 aos 縮成一層再跟資源合起來，**這樣的一層＝一包 aos kernel pack**，使用者挑 pack 來疊；照 aoslua 的思路，只要能提供界面，即使是一個 `/proc/<PID>` 也能組進 pack 當子層，在靜態覆蓋上做執行路徑的攔截，讓 aos kernel 做到排程和資源管理。「呼叫者要不要等」他說先不管。
 - main-alt 的看法（未定）：pack≈aos-daemon 的 proc 設定（`ns`、`locks.cgroup`、`net`、`uid`）拿掉 argv，mini 多做的是一包套一包，合起來就是「mini 怎麼接進 aos 樹」的方向；proc 當子層在表上是一筆掛載、不佔層數；攔截三種強度（1 接上 proc 的資料夾、2 aoslua 的 `__meta`、3 FUSE），執行路徑的攔截用「同一路徑換成小啟動程式」就夠、不必 FUSE；天空表 11-26 早就在 aos-daemon 定了（main-alt 第 2 輪以為是新的，第 3 輪更正）。
-- 使用者收工時回「就是這樣，好了，我想睡了，今天先到這邊，感謝。」——main-alt 讀成對第 3 輪方向點頭，但他沒逐題回，**兩題還不算定，早上先用一句話確認**：(1) pack 的格式以 aos-daemon 的 proc 設定為底？(2) 標準套件先做強度 1 加「換檔」、強度 2 跟 aoslua、強度 3 留給擴充？
+- 使用者收工時回「就是這樣，好了，我想睡了，今天先到這邊，感謝。」——main-alt 讀成對第 3 輪方向點頭，但他沒逐題回，兩題 **11-29 早上經 main 問過、使用者都選推薦，已定**：(1) pack 的格式以 aos-daemon 的 proc 設定為底（拿掉 argv）；(2) 攔截的標準套件先只做「接上 proc 的資料夾」和「換成小啟動程式」，`__meta` 跟 aoslua 走，FUSE 留給擴充。沒有開新工作。
 - 還沒做、早上可以接的：aos-daemon 的 proc 設定與 mini 各 kernel 設定逐欄對照（對完才能擬 pack 格式）；overlay 在這台沒測成（跑著的核心 6.18.55、`/lib/modules` 只剩 6.18.63，要重開機才載得到 overlay 模組；FUSE 是內建的）。
 
 **停著的（使用者 11-28 晚：「四封等我回來再做的，先停着」）**
