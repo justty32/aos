@@ -1,0 +1,893 @@
+#!/usr/bin/env python3
+"""pack: merge folders shaped like / (each with a .aos/) into one aos kernel pack (an aos-daemon proc config without argv), without copying files, and run a command from it through aos-daemon."""
+
+import argparse
+import ctypes
+import json
+import os
+import re
+import shutil
+import signal
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+DAEMON_BIN = os.environ.get("AOS_DAEMON_BIN") or os.path.normpath(
+    os.path.join(HERE, "..", "..", "cpp", "aos-daemon", "build", "bin", "aos-daemon"))
+TMP_PREFIX = "pk1129-"  # every temp folder this tool makes starts with this (the leftover check looks for it)
+
+FUSE_MAGIC = 0x65735546
+PROC_MAGIC = 0x9FA0
+LIVE_FS = {FUSE_MAGIC: "fuse", PROC_MAGIC: "proc"}
+
+# host top-level names --base / does not bring in
+BASE_SKIP = {"dev", "proc", "sys", "run", "tmp", "home", "root", "mnt", "media", "srv", "boot", "lost+found"}
+# top-level names never taken from any static layer: .aos is pulled out per layer, the rest the pack always provides
+ALWAYS_SKIP = {".aos", "proc", "dev", "tmp"}
+LOWERDIR_MAX = 255  # fsconfig(FSCONFIG_SET_STRING) takes at most 255 bytes: aos-daemon passes all lowers in one string
+OVERLAY_MAX_LOWERS = 500  # overlayfs limit
+CG_MIN_KEYS = ("cpu.max", "memory.max", "memory.swap.max", "pids.max")
+PACK_KEYS = {"description", "env", "ns", "root_size", "uid", "locks", "net"}
+DEFAULT_ENV = {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": "/tmp", "AOS_PACK": "/.aos/pack"}
+
+
+class PackError(Exception):
+    pass
+
+
+def warn(msg):
+    print("pack: " + msg, file=sys.stderr)
+
+
+# ------------------------------------------------------------------ layer interface
+
+def fs_type(path):
+    """statfs f_type of path (0 if unknown)."""
+    libc = ctypes.CDLL(None, use_errno=True)
+    buf = ctypes.create_string_buffer(256)
+    if libc.statfs(os.fsencode(path), buf) != 0:
+        return 0
+    return int.from_bytes(buf.raw[:8], "little", signed=True) & 0xFFFFFFFF
+
+
+def is_live(path):
+    return LIVE_FS.get(fs_type(path))
+
+
+def read_line(path):
+    with open(path, encoding="utf-8", errors="replace") as f:
+        return f.read().strip()
+
+
+def check_layer(d, live_ok=False):
+    """Check one layer folder against the minimum interface. Returns (info, problems).
+    info: description, live (None/'fuse'/'proc'), hide (list), at (hint or None)."""
+    problems = []
+    info = {"dir": d, "description": None, "live": None, "hide": [], "at": None, "has_aos": False}
+    if not os.path.isdir(d):
+        return info, ["%s: not a folder" % d]
+    info["live"] = is_live(d)
+    if info["live"] and not live_ok:
+        hint = ""
+        try:
+            hint = read_line(os.path.join(d, ".aos", "at"))
+        except OSError:
+            pass
+        problems.append("%s is live (%s file system): live layers are not stacked; give it a place with --at DST=%s%s"
+                        % (d, info["live"], d, " (its .aos/at suggests %s)" % hint if hint else ""))
+    aos = os.path.join(d, ".aos")
+    info["has_aos"] = os.path.isdir(aos)
+    if not info["has_aos"]:
+        problems.append("%s: no .aos/ folder" % d)
+        return info, problems
+    try:
+        desc = read_line(os.path.join(aos, "description"))
+        if not desc:
+            problems.append("%s: .aos/description is empty" % d)
+        elif "\n" in desc:
+            problems.append("%s: .aos/description must be one line" % d)
+        info["description"] = desc.splitlines()[0] if desc else ""
+    except OSError as e:
+        problems.append("%s: .aos/description: %s" % (d, e.strerror))
+    if not os.path.isfile(os.path.join(aos, "interfaces", "aos", "layer")):
+        problems.append("%s: .aos/interfaces/aos/layer is missing (an empty file says this folder is a layer)" % d)
+    hp = os.path.join(aos, "hide")
+    if os.path.exists(hp):
+        try:
+            for n, line in enumerate(open(hp, encoding="utf-8").read().splitlines(), 1):
+                line = line.strip()
+                if not line or line.startswith("#"):
+                    continue
+                if not line.startswith("/") or line == "/":
+                    problems.append("%s: .aos/hide line %d: want an absolute path other than / (got %r)" % (d, n, line))
+                    continue
+                info["hide"].append(os.path.normpath(line))
+        except OSError as e:
+            problems.append("%s: .aos/hide: %s" % (d, e.strerror))
+    ap = os.path.join(aos, "at")
+    if os.path.exists(ap):
+        try:
+            info["at"] = read_line(ap) or None
+        except OSError:
+            pass
+    return info, problems
+
+
+# ------------------------------------------------------------------ merge
+
+def kind_of(path):
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return None
+    if stat.S_ISLNK(st.st_mode):
+        return "symlink"
+    if stat.S_ISDIR(st.st_mode):
+        return "dir"
+    return "file"
+
+
+def esc_len(p):
+    return len(p) + p.count(":") + p.count("\\")
+
+
+class Merger:
+    """Static layers -> ns entries. sources are (layer_index, root); a higher index covers a lower one."""
+
+    def __init__(self, layers):
+        self.layers = layers  # list of dicts: name, root, base(bool)
+        self.entries = []
+        self.winners = []  # (path, winner name, [loser names])
+        self.notes = []
+
+    def names_at(self, idx, root, rel):
+        p = root + rel if rel != "/" else root
+        try:
+            names = os.listdir(p)
+        except OSError:
+            return []
+        if rel == "/":
+            skip = ALWAYS_SKIP | (BASE_SKIP if self.layers[idx]["base"] else set())
+            names = [n for n in names if n not in skip]
+        return names
+
+    def run(self):
+        top = {}
+        for i, l in enumerate(self.layers):
+            for n in self.names_at(i, l["root"], "/"):
+                top.setdefault(n, []).append(i)
+        for n in sorted(top):
+            self.merge("/" + n, sorted(top[n], reverse=True))
+        self.entries.sort(key=lambda e: e["dst"])
+        return self.entries
+
+    def path(self, i, rel):
+        return os.path.join(self.layers[i]["root"], rel.lstrip("/"))
+
+    def win(self, rel, idxs):
+        self.winners.append((rel, self.layers[idxs[0]]["name"], [self.layers[i]["name"] for i in idxs[1:]]))
+
+    def merge(self, rel, idxs):
+        """idxs: layer indexes that have rel, top first."""
+        kinds = [(i, kind_of(self.path(i, rel))) for i in idxs]
+        kinds = [(i, k) for i, k in kinds if k]
+        if not kinds:
+            return
+        i0, k0 = kinds[0]
+        if k0 == "symlink":
+            if len(kinds) > 1:
+                self.win(rel, [i for i, _ in kinds])
+            self.entries.append({"type": "symlink", "target": os.readlink(self.path(i0, rel)), "dst": rel})
+            return
+        if k0 == "file":
+            if len(kinds) > 1:
+                self.win(rel, [i for i, _ in kinds])
+            self.entries.append({"type": "bind", "src": self.path(i0, rel), "dst": rel})
+            return
+        dirs = []
+        for i, k in kinds:
+            if k != "dir":
+                break
+            dirs.append(i)
+        if len(dirs) < len(kinds):
+            self.win(rel, [i for i, _ in kinds])  # a folder on top hides a file or symlink below
+        if len(dirs) == 1:
+            self.entries.append({"type": "bind", "src": self.path(dirs[0], rel), "dst": rel})
+            return
+        lowers = [os.path.realpath(self.path(i, rel)) for i in dirs]
+        spec = sum(esc_len(p) for p in lowers) + len(lowers) - 1
+        if spec <= LOWERDIR_MAX and len(lowers) <= OVERLAY_MAX_LOWERS:
+            self.entries.append({"type": "overlay", "lower": lowers, "dst": rel})
+            self.find_winners(rel, dirs)
+            return
+        # too many or too long for one overlay: go one level down and merge each child on its own
+        self.notes.append("%s: %d folders (%d bytes of lowerdir) do not fit one overlay, merged one level down"
+                          % (rel, len(dirs), spec))
+        children = {}
+        for i in dirs:
+            for n in self.names_at(i, self.layers[i]["root"], rel):
+                children.setdefault(n, []).append(i)
+        for n in sorted(children):
+            self.merge(rel.rstrip("/") + "/" + n, children[n])
+
+    def find_winners(self, rel, dirs):
+        """Same path (not folder-and-folder) in two or more lowers of one overlay: the top one wins."""
+        seen = {}  # sub path -> [(i, kind)]
+        walk = [i for i in dirs if not self.layers[i]["base"]]
+        base = [i for i in dirs if self.layers[i]["base"]]
+        for i in walk:
+            top = self.path(i, rel)
+            for dp, dns, fns in os.walk(top):
+                for n in dns + fns:
+                    p = os.path.join(dp, n)
+                    sub = rel + p[len(top):]
+                    seen.setdefault(sub, []).append((i, kind_of(p)))
+        for sub, have in seen.items():
+            for b in base:
+                k = kind_of(self.path(b, sub))
+                if k:
+                    have.append((b, k))
+            if len(have) > 1 and not all(k == "dir" for _, k in have):
+                have.sort(key=lambda x: -x[0])
+                self.win(sub, [i for i, _ in have])
+
+    def lookup(self, path):
+        """Kind of path in the merged view (top layer that has it), and that layer's name."""
+        for i in range(len(self.layers) - 1, -1, -1):
+            l = self.layers[i]
+            first = path.strip("/").split("/")[0]
+            if first in ALWAYS_SKIP or (l["base"] and first in BASE_SKIP):
+                continue
+            k = kind_of(self.path(i, path))
+            if k:
+                return k, l["name"]
+        return None, None
+
+
+# ------------------------------------------------------------------ resources
+
+SIZE_RE = re.compile(r"^(\d+(?:\.\d+)?)([kKmMgGtT]?)[bB]?$")
+
+
+def parse_size(s):
+    m = SIZE_RE.match(s.strip())
+    if not m:
+        raise PackError("bad size %r (want e.g. 512M, 2G, 65536)" % s)
+    mult = {"": 1, "k": 1 << 10, "m": 1 << 20, "g": 1 << 30, "t": 1 << 40}[m.group(2).lower()]
+    return int(float(m.group(1)) * mult)
+
+
+def cg_value_num(key, v):
+    """Comparable number for a limit value; None if not comparable. 'max' is infinite."""
+    v = str(v).strip()
+    if key == "cpu.max":
+        parts = v.split()
+        if parts[0] == "max":
+            return float("inf")
+        try:
+            return int(parts[0]) / int(parts[1] if len(parts) > 1 else 100000)
+        except ValueError:
+            return None
+    if v == "max":
+        return float("inf")
+    try:
+        return parse_size(v)
+    except PackError:
+        return None
+
+
+def resources(args):
+    cg = {}
+    if args.cpu:
+        m = re.match(r"^(\d+(?:\.\d+)?)%$", args.cpu.strip())
+        if not m or float(m.group(1)) <= 0:
+            raise PackError("--cpu wants a percent of one CPU, e.g. 20%% or 150%% (got %r)" % args.cpu)
+        cg["cpu.max"] = "%d 100000" % round(float(m.group(1)) * 1000)
+    if args.mem:
+        cg["memory.max"] = str(parse_size(args.mem))
+        cg["memory.swap.max"] = "0"
+    if args.pids is not None:
+        if args.pids < 1:
+            raise PackError("--pids wants a number >= 1")
+        cg["pids.max"] = str(args.pids)
+    for kv in args.cg or []:
+        k, sep, v = kv.partition("=")
+        if not sep or not k or "/" in k or k.startswith("cgroup."):
+            raise PackError("--cg wants FILE=VALUE with a cgroup file name not starting with cgroup. (got %r)" % kv)
+        cg[k] = v
+    return cg
+
+
+def merge_cgroup(outer, ours, notes):
+    out = dict(outer)
+    for k, v in ours.items():
+        if k not in out:
+            out[k] = v
+            continue
+        if k in CG_MIN_KEYS:
+            a, b = cg_value_num(k, out[k]), cg_value_num(k, v)
+            if a is not None and b is not None:
+                keep = out[k] if a <= b else v
+                if keep != v:
+                    notes.append("cgroup %s: kept the outer pack's %s (tighter than %s)" % (k, out[k], v))
+                out[k] = keep
+                continue
+        if out[k] != v:
+            notes.append("cgroup %s: %s from this build replaces the outer pack's %s" % (k, v, out[k]))
+        out[k] = v
+    return out
+
+
+# ------------------------------------------------------------------ build
+
+def split_kv(s, opt):
+    dst, sep, src = s.partition("=")
+    if not sep or not dst.startswith("/") or dst == "/" or not src:
+        raise PackError("%s wants DST=SRC with an absolute DST other than / (got %r)" % (opt, s))
+    return os.path.normpath(dst), os.path.abspath(src)
+
+
+def uniq_name(name, used):
+    name = re.sub(r"[^A-Za-z0-9_.-]", "_", name) or "layer"
+    n, k = name, 2
+    while n in used:
+        n = "%s-%d" % (name, k)
+        k += 1
+    used.add(n)
+    return n
+
+
+def build(args):
+    t0 = time.monotonic()
+    out = os.path.abspath(args.o)
+    if not args.dirs and not args.base and not args.at and not args.pack:
+        raise PackError("nothing to build: give at least one layer folder, --base, --at or --pack")
+    used = set()
+    layers = []  # static, bottom first
+    problems = []
+    if args.base:
+        b = os.path.abspath(args.base)
+        if not os.path.isdir(b):
+            raise PackError("--base %s: not a folder" % b)
+        layers.append({"name": uniq_name("host" if b == "/" else os.path.basename(b), used), "root": b,
+                       "base": True, "info": None})
+    for d in args.dirs:
+        d = os.path.abspath(d)
+        info, p = check_layer(d)
+        problems += p
+        layers.append({"name": uniq_name(os.path.basename(d.rstrip("/")) or "root", used), "root": d,
+                       "base": False, "info": info})
+    lives = []
+    for s in args.at or []:
+        dst, src = split_kv(s, "--at")
+        info, p = check_layer(src, live_ok=True)
+        if not info["has_aos"]:
+            p = []  # a live folder without .aos (e.g. a procfs) is allowed; noted below
+        problems += p
+        lives.append({"name": uniq_name(os.path.basename(src.rstrip("/")) or "live", used), "src": src, "dst": dst,
+                      "info": info})
+    if problems:
+        raise PackError("layer check failed:\n  " + "\n  ".join(problems))
+    rws = [split_kv(s, "--rw") for s in args.rw or []]
+    for dst, src in rws:
+        if not os.path.isdir(src) and not os.path.isfile(src):
+            raise PackError("--rw %s=%s: source not there" % (dst, src))
+    cg = resources(args)
+
+    m = Merger(layers)
+    entries = m.run()
+    notes = list(m.notes)
+
+    # outer packs (build-time pack-in-pack): their entries first
+    outer_ns, outer_cg, outer_env, outer_net, outer_uid, outer_root, outer_desc = [], {}, {}, None, None, None, []
+    for pd in args.pack or []:
+        pd = os.path.abspath(pd)
+        try:
+            pj = json.load(open(os.path.join(pd, "pack.json")))
+        except (OSError, ValueError) as e:
+            raise PackError("--pack %s: cannot read pack.json: %s" % (pd, e))
+        pname = uniq_name("pack-" + os.path.basename(pd.rstrip("/")), used)
+        for e in pj.get("ns", []):
+            e = dict(e)
+            if e["dst"] == "/.aos" or e["dst"].startswith("/.aos/"):
+                e["dst"] = "/.aos/outer/" + pname + e["dst"][len("/.aos"):]
+            outer_ns.append(e)
+        outer_cg = merge_cgroup(outer_cg, pj.get("locks", {}).get("cgroup", {}), notes)
+        outer_env.update(pj.get("env", {}))
+        if pj.get("net"):
+            outer_net = "none" if "none" in (outer_net, pj["net"]) else pj["net"]
+        if "uid" in pj:
+            outer_uid = pj["uid"]
+        if "root_size" in pj:
+            outer_root = pj["root_size"]
+        outer_desc.append(pj.get("description", pname))
+        lives.append({"name": pname, "src": pd, "dst": None, "kind": "pack", "info": None})
+
+    # hiding, after the merge
+    os.makedirs(os.path.join(out, "aos"), exist_ok=True)
+    aosdir = os.path.join(out, "aos")
+    hide_file = os.path.join(aosdir, "hide-file")
+    hide_dir = os.path.join(aosdir, "hide-dir")
+    hidden_lines, hide_entries = [], []
+    for l in layers:
+        if not l["info"]:
+            continue
+        for h in l["info"]["hide"]:
+            k, owner = m.lookup(h)
+            if k is None:
+                hidden_lines.append("%s absent %s" % (h, l["name"]))
+            elif k == "dir":
+                hide_entries.append({"type": "bind", "src": hide_dir, "dst": h})
+                hidden_lines.append("%s empty-dir %s" % (h, l["name"]))
+            elif k == "file":
+                hide_entries.append({"type": "bind", "src": hide_file, "dst": h})
+                hidden_lines.append("%s empty-file %s" % (h, l["name"]))
+            else:
+                hidden_lines.append("%s skipped-symlink %s" % (h, l["name"]))
+                notes.append("hide %s: it is a symlink in the merged view (from %s); not hidden" % (h, owner))
+
+    ns = []
+    ns += outer_ns
+    ns += entries
+    ns += [{"type": "proc", "dst": "/proc"}, {"type": "dev", "dst": "/dev"},
+           {"type": "tmpfs", "dst": "/tmp", "size": args.tmp_size}]
+    for lv in lives:
+        if lv["dst"]:
+            ns.append({"type": "bind", "src": lv["src"], "dst": lv["dst"]})
+    for dst, src in rws:
+        ns.append({"type": "bind", "src": src, "dst": dst, "rw": True})
+    ns += hide_entries
+    ns.append({"type": "bind", "src": aosdir, "dst": "/.aos/pack"})
+    for l in layers:
+        if l["info"]:
+            ns.append({"type": "bind", "src": os.path.join(l["root"], ".aos"), "dst": "/.aos/layers/" + l["name"]})
+    for lv in lives:
+        if lv["dst"] and lv["info"] and lv["info"]["has_aos"]:
+            ns.append({"type": "bind", "src": os.path.join(lv["src"], ".aos"), "dst": "/.aos/layers/" + lv["name"]})
+        elif lv["dst"]:
+            notes.append("--at %s=%s has no .aos/ (taken as is)" % (lv["dst"], lv["src"]))
+    # drop exact duplicates (an outer pack and this one both give proc /proc etc.): keep the first
+    seen, dedup = set(), []
+    for e in ns:
+        key = json.dumps(e, sort_keys=True)
+        if key in seen:
+            continue
+        seen.add(key)
+        dedup.append(e)
+    ns = dedup
+
+    descs = [l["info"]["description"] for l in layers if l["info"]] + \
+            [lv["info"]["description"] for lv in lives if lv["info"] and lv["info"]["description"]]
+    desc = args.desc or "pack of " + ", ".join([l["name"] for l in layers] + [lv["name"] for lv in lives])
+    env = dict(DEFAULT_ENV)
+    env.update(outer_env)
+    for kv in args.env or []:
+        k, sep, v = kv.partition("=")
+        if not sep or not k:
+            raise PackError("--env wants NAME=VALUE (got %r)" % kv)
+        env[k] = v
+    pack = {"description": desc, "env": env, "ns": ns}
+    cgroup = merge_cgroup(outer_cg, cg, notes)
+    if cgroup:
+        pack["locks"] = {"cgroup": cgroup}
+    net = args.net or outer_net or "none"
+    if outer_net == "none" and args.net == "host":
+        notes.append("net: the outer pack says none; kept none")
+        net = "none"
+    pack["net"] = net
+    if args.uid is not None:
+        pack["uid"] = args.uid
+    elif outer_uid is not None:
+        pack["uid"] = outer_uid
+    if outer_root is not None:
+        pack["root_size"] = outer_root
+
+    # generated info
+    if not os.path.isfile(hide_file) or os.path.getsize(hide_file):
+        if os.path.lexists(hide_file):
+            os.chmod(hide_file, 0o644)
+        open(hide_file, "w").close()
+    os.chmod(hide_file, 0o444)
+    os.makedirs(hide_dir, exist_ok=True)
+    os.chmod(hide_dir, 0o555)
+    os.makedirs(os.path.join(aosdir, "interfaces", "aos"), exist_ok=True)
+    open(os.path.join(aosdir, "interfaces", "aos", "pack"), "w").close()
+    with open(os.path.join(aosdir, "description"), "w") as f:
+        f.write(desc + "\n")
+    with open(os.path.join(aosdir, "layers"), "w") as f:
+        for l in layers:
+            f.write("%s %s %s %s\n" % (l["name"], "base" if l["base"] else "static", l["root"], "/"))
+        for lv in lives:
+            f.write("%s %s %s %s\n" % (lv["name"], lv.get("kind", "live"), lv["src"], lv["dst"] or "-"))
+        for dst, src in rws:
+            f.write("%s %s %s %s\n" % ("-", "rw", src, dst))
+    with open(os.path.join(aosdir, "winners"), "w") as f:
+        for p, w, losers in m.winners:
+            f.write("%s %s over %s\n" % (p, w, ",".join(losers)))
+    with open(os.path.join(aosdir, "hidden"), "w") as f:
+        f.write("".join(x + "\n" for x in hidden_lines))
+    with open(os.path.join(aosdir, "notes"), "w") as f:
+        f.write("".join(x + "\n" for x in notes))
+    with open(os.path.join(aosdir, "layer-descriptions"), "w") as f:
+        f.write("".join(x + "\n" for x in descs + outer_desc))
+    tmp = os.path.join(out, ".pack.json.tmp")
+    with open(tmp, "w") as f:
+        f.write(json_pack(pack))
+    os.replace(tmp, os.path.join(out, "pack.json"))
+    dt = time.monotonic() - t0
+    counts = {}
+    for e in ns:
+        counts[e["type"]] = counts.get(e["type"], 0) + 1
+    if not args.quiet:
+        print("built %s in %.1f ms" % (os.path.join(out, "pack.json"), dt * 1000))
+        print("layers: %s" % ", ".join(["%s(%s)" % (l["name"], "base" if l["base"] else "static") for l in layers] +
+                                       ["%s(%s)" % (lv["name"], lv.get("kind", "live")) for lv in lives]))
+        print("entries: %d (%s)" % (len(ns), ", ".join("%s %d" % kv for kv in sorted(counts.items()))))
+        print("winners: %d" % len(m.winners))
+        for p, w, losers in m.winners[:20]:
+            print("  %s: %s wins over %s" % (p, w, ", ".join(losers)))
+        if len(m.winners) > 20:
+            print("  ... (%d more in %s)" % (len(m.winners) - 20, os.path.join(aosdir, "winners")))
+        if hidden_lines:
+            print("hidden: " + "; ".join(hidden_lines))
+        if cgroup:
+            print("cgroup: " + ", ".join("%s=%s" % kv for kv in cgroup.items()))
+        for n in notes:
+            print("note: " + n)
+    return {"ns": len(ns), "winners": len(m.winners), "seconds": dt, "counts": counts}
+
+
+def json_pack(pack):
+    """pack.json: one ns entry per line, the rest indented."""
+    head = {k: v for k, v in pack.items() if k != "ns"}
+    s = json.dumps(head, indent=2, ensure_ascii=False)
+    lines = ",\n".join("    " + json.dumps(e, ensure_ascii=False) for e in pack["ns"])
+    return s[:-2] + ',\n  "ns": [\n' + lines + "\n  ]\n}\n"
+
+
+# ------------------------------------------------------------------ show
+
+def entry_line(e):
+    rw = "rw" if e.get("rw") or e["type"] in ("tmpfs", "proc") else "ro"
+    t = e["type"]
+    if t == "bind":
+        return "bind %s %s %s" % (e["src"], e["dst"], rw)
+    if t == "overlay":
+        return "overlay %s %s ro" % (":".join(e["lower"]), e["dst"])
+    if t == "symlink":
+        return "symlink %s %s -" % (e["target"], e["dst"])
+    return "%s - %s %s" % (t, e["dst"], rw)
+
+
+def show(args):
+    out = os.path.abspath(args.dir)
+    pj = load_pack(out)
+    print("# " + pj.get("description", ""))
+    print("tmpfs - / ro")
+    for e in pj["ns"]:
+        print(entry_line(e))
+    for k in ("net", "uid", "root_size"):
+        if k in pj:
+            print("# %s: %s" % (k, pj[k]))
+    for k, v in pj.get("locks", {}).get("cgroup", {}).items():
+        print("# cgroup %s: %s" % (k, v))
+    for fn in ("winners", "hidden", "notes"):
+        p = os.path.join(out, "aos", fn)
+        if os.path.exists(p):
+            lines = open(p).read().splitlines()
+            print("# %s: %d" % (fn, len(lines)))
+            for line in lines:
+                print("#   " + line)
+
+
+def load_pack(d):
+    p = os.path.join(d, "pack.json")
+    try:
+        pj = json.load(open(p))
+    except (OSError, ValueError) as e:
+        raise PackError("cannot read %s: %s" % (p, e))
+    bad = set(pj) - PACK_KEYS
+    if bad:
+        raise PackError("%s: keys a pack may not have: %s" % (p, ", ".join(sorted(bad))))
+    return pj
+
+
+# ------------------------------------------------------------------ daemon
+
+class Daemon:
+    """A private aos-daemon without init (or an existing one from AOS_DAEMON). stop() only signals the PID it started."""
+
+    def __init__(self, tmp=None, existing=None, cgroup="auto"):
+        self.own = existing is None
+        self.tmp = tmp or tempfile.mkdtemp(prefix=TMP_PREFIX + "d-")
+        self.made_tmp = tmp is None
+        self.proc = None
+        self.pid_host = None
+        self.dir = existing
+        self.start_seconds = None
+        if existing:
+            self.check()
+            return
+        if not os.access(DAEMON_BIN, os.X_OK):
+            raise PackError("no aos-daemon at %s (run make in proto9/cpp/aos-daemon, or set AOS_DAEMON_BIN)" % DAEMON_BIN)
+        cfg = os.path.join(self.tmp, "daemon.json")
+        with open(cfg, "w") as f:
+            json.dump({"cgroup": cgroup}, f)  # no "init": a daemon without init
+        self.out = os.path.join(self.tmp, "daemon.out")
+        self.err = os.path.join(self.tmp, "daemon.err")
+        t0 = time.monotonic()
+        with open(self.out, "w") as o, open(self.err, "w") as e:
+            self.proc = subprocess.Popen([DAEMON_BIN, cfg], stdout=o, stderr=e, stdin=subprocess.DEVNULL)
+        try:
+            self._wait_ready()
+        except BaseException:
+            self.stop()
+            raise
+        self.start_seconds = time.monotonic() - t0
+
+    def _wait_ready(self):
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            line = open(self.out).read()
+            m = re.search(r"export AOS_DAEMON=(/proc/(\d+)/cwd)", line)
+            if m:
+                self.dir, self.pid_host = m.group(1), int(m.group(2))
+                break
+            if self.proc.poll() is not None:
+                raise PackError("aos-daemon exited with %s before it was ready: %s"
+                                % (self.proc.returncode, open(self.err).read().strip()[-800:]))
+            time.sleep(0.002)
+        else:
+            raise PackError("aos-daemon did not get ready in 15 s")
+        self.check()
+
+    def check(self):
+        st = self.status()
+        if self.pid_host is None:
+            m = re.search(r"^pid_host: (\d+)", st, re.M)
+            self.pid_host = int(m.group(1)) if m else None
+
+    def status(self):
+        try:
+            return open(os.path.join(self.dir, "status")).read()
+        except OSError as e:
+            raise PackError("cannot read %s/status (daemon gone?): %s" % (self.dir, e.strerror))
+
+    def ctl(self, line):
+        try:
+            fd = os.open(os.path.join(self.dir, "ctl"), os.O_WRONLY)
+            try:
+                os.write(fd, (line + "\n").encode())
+            finally:
+                os.close(fd)
+        except OSError as e:
+            err = ""
+            try:
+                m = re.search(r"^aos_ctl_error: (.*)$", self.status(), re.M)
+                err = m.group(1) if m else ""
+            except PackError:
+                pass
+            raise PackError("ctl %r: %s%s" % (line, e.strerror, (": " + err) if err else ""))
+
+    def read(self, name, f):
+        try:
+            return open(os.path.join(self.dir, "procs", name, f)).read()
+        except OSError:
+            return None
+
+    def wait_dead(self, name, timeout=None, poll=0.001):
+        t_end = None if timeout is None else time.monotonic() + timeout
+        while True:
+            s = self.read(name, "state")
+            if s is None or s.strip() == "dead":
+                return s
+            if t_end and time.monotonic() > t_end:
+                return s
+            time.sleep(poll)
+
+    def cgroup_dir(self):
+        m = re.search(r"^cgroup: (/\S+)", self.status(), re.M)
+        return m.group(1) if m else None
+
+    def stop(self, timeout=10):
+        """SIGTERM to the daemon PID this object started; wait; SIGKILL that same PID if it hangs."""
+        if not self.own or self.proc is None:
+            return None
+        if self.proc.poll() is None:
+            self.proc.send_signal(signal.SIGTERM)
+            try:
+                self.proc.wait(timeout)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+                self.proc.wait(5)
+        rc = self.proc.returncode
+        self.proc = None
+        return rc
+
+    def cleanup(self):
+        self.stop()
+        if self.made_tmp:
+            shutil.rmtree(self.tmp, ignore_errors=True)
+
+
+def proc_config(pj, name, argv, cwd, tmp, extra_ns=None):
+    cfg = {k: v for k, v in pj.items() if k != "description"}
+    cfg["ns"] = list(cfg["ns"]) + list(extra_ns or [])
+    cfg["name"] = name
+    cfg["argv"] = argv
+    cfg["cwd"] = cwd
+    cfg["stdout"] = os.path.join(tmp, name + ".out")
+    cfg["stderr"] = os.path.join(tmp, name + ".err")
+    path = os.path.join(tmp, name + ".json")
+    with open(path, "w") as f:
+        json.dump(cfg, f)
+    return path, cfg
+
+
+def run_in(daemon, pj, argv, name, cwd="/", tmp=None, timeout=None, keep=False, extra_ns=None, on_alive=None):
+    """start one proc from pack pj in daemon, wait until dead; returns dict(out, err, exit, code, seconds)."""
+    tmp = tmp or daemon.tmp
+    path, cfg = proc_config(pj, name, argv, cwd, tmp, extra_ns)
+    open(cfg["stdout"], "w").close()
+    open(cfg["stderr"], "w").close()
+    t0 = time.monotonic()
+    daemon.ctl("start " + path)
+    t_alive = time.monotonic() - t0
+    extra = on_alive(daemon, name) if on_alive else None
+    state = daemon.wait_dead(name, timeout)
+    t_dead = time.monotonic() - t0
+    if state is not None and state.strip() != "dead":
+        daemon.ctl("kill %s KILL" % name)
+        daemon.wait_dead(name, 5)
+    ex = (daemon.read(name, "exit") or "").strip()
+    res = {"out": open(cfg["stdout"]).read(), "err": open(cfg["stderr"]).read(), "exit": ex, "code": exit_code(ex),
+           "seconds": t_dead, "start_seconds": t_alive, "extra": extra, "timeout": state is None or state.strip() != "dead"}
+    if not keep:
+        try:
+            daemon.ctl("forget -k " + name)
+        except PackError as e:
+            warn(str(e))
+        for p in (path, cfg["stdout"], cfg["stderr"]):
+            try:
+                os.unlink(p)
+            except OSError:
+                pass
+    return res
+
+
+def exit_code(ex):
+    m = re.match(r"code (\d+)", ex)
+    if m:
+        return int(m.group(1))
+    m = re.match(r"signal (\d+)", ex)
+    if m:
+        return 128 + int(m.group(1))
+    return 125
+
+
+def run(args):
+    pj = load_pack(os.path.abspath(args.dir))
+    argv = args.cmd
+    if argv and argv[0] == "--":
+        argv = argv[1:]
+    if not argv:
+        raise PackError("pack run: give a command after --")
+    name = args.name or "pack-%d" % os.getpid()
+    if not re.match(r"^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}$", name):
+        raise PackError("--name: letters, digits, _ - . (1-64, not starting with .)")
+    existing = os.environ.get("AOS_DAEMON") if args.reuse else None
+    tmp = tempfile.mkdtemp(prefix=TMP_PREFIX + "r-")
+    d = None
+    try:
+        if existing:
+            d = Daemon(existing=existing)
+        else:
+            os.mkdir(os.path.join(tmp, "daemon"))
+            d = Daemon(tmp=os.path.join(tmp, "daemon"))
+        res = run_in(d, pj, argv, name, cwd=args.cwd, tmp=tmp, timeout=args.timeout)
+        sys.stdout.write(res["out"])
+        sys.stdout.flush()
+        sys.stderr.write(res["err"])
+        if res["timeout"]:
+            warn("timed out after %s s; killed" % args.timeout)
+        if args.verbose or res["code"] != 0:
+            warn("%s exit: %s (%.1f ms from start to dead)" % (name, res["exit"], res["seconds"] * 1000))
+        return res["code"]
+    finally:
+        if d is not None:
+            d.stop()
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def check(args):
+    rc = 0
+    for d in args.dirs:
+        info, problems = check_layer(os.path.abspath(d), live_ok=args.live)
+        if problems:
+            rc = 1
+            for p in problems:
+                print("FAIL " + p)
+            continue
+        print("ok %s: %s" % (d, info["description"]))
+        print("  kind: %s" % ("live (%s)" % info["live"] if info["live"] else "static"))
+        if info["hide"]:
+            print("  hide: %s" % " ".join(info["hide"]))
+        if info["at"]:
+            print("  at (hint): %s" % info["at"])
+    return rc
+
+
+USAGE = """pack check DIR...                       check layer folders against the interface
+pack build -o OUT DIR... [options]      merge layers (later covers earlier) into OUT/pack.json + OUT/aos/
+pack show OUT                           print the table and the winners
+pack run OUT [--name N] [--cwd D] -- CMD...   start CMD from the pack in a private aos-daemon (no init), wait, clean up
+"""
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="pack", usage=USAGE)
+    sub = ap.add_subparsers(dest="cmd_name", required=True)
+    c = sub.add_parser("check", help="check layer folders")
+    c.add_argument("dirs", nargs="+")
+    c.add_argument("--live", action="store_true", help="do not complain that a folder is live")
+    b = sub.add_parser("build", help="build a pack")
+    b.add_argument("-o", required=True, metavar="OUT", help="output folder (pack.json, aos/)")
+    b.add_argument("dirs", nargs="*", metavar="DIR", help="static layers, shaped like /; later covers earlier")
+    b.add_argument("--base", metavar="DIR", help="bottom layer, normally / (host top-level folders minus dev, proc, ...)")
+    b.add_argument("--at", action="append", metavar="DST=SRC", help="live layer bound whole at DST (read-only)")
+    b.add_argument("--rw", action="append", metavar="DST=SRC", help="writable place")
+    b.add_argument("--cpu", metavar="P%", help="CPU limit, percent of one CPU (cpu.max)")
+    b.add_argument("--mem", metavar="SIZE", help="memory limit (memory.max; memory.swap.max 0)")
+    b.add_argument("--pids", type=int, metavar="N", help="process limit (pids.max)")
+    b.add_argument("--cg", action="append", metavar="FILE=VALUE", help="raw cgroup file and value")
+    b.add_argument("--pack", action="append", metavar="PACKDIR", help="outer pack: its entries go first")
+    b.add_argument("--net", choices=("none", "host"))
+    b.add_argument("--uid", type=int)
+    b.add_argument("--env", action="append", metavar="NAME=VALUE")
+    b.add_argument("--desc", help="description of the pack (default: pack of <layer names>)")
+    b.add_argument("--tmp-size", default="64m", help="size of the /tmp tmpfs (default 64m)")
+    b.add_argument("-q", "--quiet", action="store_true")
+    s = sub.add_parser("show", help="show a pack")
+    s.add_argument("dir", metavar="OUT")
+    r = sub.add_parser("run", help="run a command from a pack")
+    r.add_argument("dir", metavar="OUT")
+    r.add_argument("--name")
+    r.add_argument("--cwd", default="/")
+    r.add_argument("--timeout", type=float, default=None, help="kill the proc after this many seconds")
+    r.add_argument("--reuse", action="store_true", help="use the daemon in $AOS_DAEMON instead of a private one")
+    r.add_argument("-v", "--verbose", action="store_true")
+    r.add_argument("cmd", nargs=argparse.REMAINDER)
+    args = ap.parse_args(argv)
+    if args.cmd_name == "run" and "--" in args.cmd:
+        # options written after OUT but before -- (REMAINDER swallows them): parse them again
+        i = args.cmd.index("--")
+        pre, args.cmd = args.cmd[:i], args.cmd[i + 1:]
+        if pre:
+            r2 = argparse.ArgumentParser(prog="pack run")
+            for a in r._actions:
+                if a.option_strings and a.dest != "help":
+                    r2._add_action(a)
+            again = r2.parse_args(pre)
+            for k in ("name", "cwd", "timeout", "reuse", "verbose"):
+                if getattr(again, k) != r.get_default(k):
+                    setattr(args, k, getattr(again, k))
+    try:
+        if args.cmd_name == "check":
+            return check(args)
+        if args.cmd_name == "build":
+            build(args)
+            return 0
+        if args.cmd_name == "show":
+            show(args)
+            return 0
+        return run(args)
+    except PackError as e:
+        print("pack: error: %s" % e, file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,178 @@
+{
+ "results": [
+  {
+   "name": "check: example layers pass",
+   "ok": true
+  },
+  {
+   "name": "check: layer without .aos/interfaces/aos/layer fails",
+   "ok": true
+  },
+  {
+   "name": "build: live FUSE folder given positionally is refused with an --at hint",
+   "ok": true
+  },
+  {
+   "name": "kind 1 plain folder: /usr/local/bin/hello runs and reads /etc/greeting",
+   "ok": true
+  },
+  {
+   "name": "winners: build prints who wins a deliberate conflict",
+   "ok": true
+  },
+  {
+   "name": "winners: written to the pack's aos/winners",
+   "ok": true
+  },
+  {
+   "name": "winners: the later layer's file is the one seen",
+   "ok": true
+  },
+  {
+   "name": "kind 2 hide list: /etc/hostname empty, /usr/share/doc empty, rest of the merge there (host: 295 doc entries, hostname 'nien')",
+   "ok": true
+  },
+  {
+   "name": "hide: the hidden folder is read-only too",
+   "ok": true
+  },
+  {
+   "name": ".aos: / has only layers and pack under /.aos (not mixed)",
+   "ok": true
+  },
+  {
+   "name": ".aos: each layer's .aos at /.aos/layers/<name>",
+   "ok": true
+  },
+  {
+   "name": ".aos: layer content readable there (hider/hide, hello/description)",
+   "ok": true
+  },
+  {
+   "name": "read-only: writes into the merged view fail (EROFS)",
+   "ok": true
+  },
+  {
+   "name": "--rw: the writable place works and lands on the host folder",
+   "ok": true
+  },
+  {
+   "name": "kind 3 FUSE via --at (uid 0 proc): counter changes between two reads, .aos at /.aos/layers/fusemnt",
+   "ok": true
+  },
+  {
+   "name": "kind 3 FUSE via --at (uid 1 proc): Permission denied (no allow_other)",
+   "ok": true
+  },
+  {
+   "name": "kind 4 live proc via --at: status changes, the unix socket answers from inside",
+   "ok": true
+  },
+  {
+   "name": "kind 4 live proc via --at (uid 1 proc) also works",
+   "ok": true
+  },
+  {
+   "name": "cgroup: limits in the proc's cgroup files (via procs/<name>/cgroup)",
+   "ok": true
+  },
+  {
+   "name": "cgroup: pids.max 16 really stops forks (fewer than 40 children)",
+   "ok": true
+  },
+  {
+   "name": "cgroup: memory.max 128M stops a 400 MB allocation (killed or MemoryError)",
+   "ok": true
+  },
+  {
+   "name": "--pack: cgroup takes the minimum (memory.max 512M from outer, cpu.max 20%% from inner, pids 64)",
+   "ok": true
+  },
+  {
+   "name": "--pack: inner layer and outer pack both work in one proc (hi, hello, outer hide, /.aos/outer/...)",
+   "ok": true
+  },
+  {
+   "name": "--pack (recorded): an inner layer with /etc covers the outer pack's whole /etc",
+   "ok": true
+  },
+  {
+   "name": "runtime nesting (uid 0): pack run inside a pack proc -- recorded (expected to fail)",
+   "ok": true
+  },
+  {
+   "name": "runtime nesting (uid 1): pack run inside a pack proc -- recorded (expected to fail)",
+   "ok": true
+  },
+  {
+   "name": "pack run CLI: output and exit code 7 pass through, private daemon stopped",
+   "ok": true
+  },
+  {
+   "name": "leftovers: no processes, mounts, aos-daemon scopes or temp folders left",
+   "ok": true
+  }
+ ],
+ "record": {
+  "daemon_status_cgroup": "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-951709.scope",
+  "positional_fuse_error": "pack: error: layer check failed:\n  /tmp/pk1129t-7zqunrgb/fusemnt is live (fuse file system): live layers are not stacked; give it a place with --at DST=/tmp/pk1129t-7zqunrgb/fusemnt (its .aos/at suggests /live/fuse)",
+  "winners_build_output": "built /tmp/pk1129t-7zqunrgb/conf/pack.json in 0.6 ms\nlayers: host(base), hello(static), hello-alt(static)\nentries: 20 (bind 10, dev 1, overlay 2, proc 1, symlink 5, tmpfs 1)\nwinners: 1\n  /etc/greeting: hello-alt wins over hello",
+  "fuse_uid1": "1\ncat: /live/fuse/hello: Permission denied",
+  "live_uid1": {
+   "code": 0,
+   "out": "tick 3 time 1795918656.342 pid 951702\ntick 4 time 1795918656.842 pid 951702\nliveproc pid 951702 answer 2\nTrue",
+   "err": ""
+  },
+  "cgroup_files": {
+   "cpu.max": "20000 100000",
+   "memory.max": "134217728",
+   "memory.swap.max": "0",
+   "pids.max": "16",
+   "memory.high": "104857600",
+   "proc_self_cgroup": null,
+   "inside": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-951709.scope/p-t10-10"
+  },
+  "pids_effect": "forked 15 then Resource temporarily unavailable",
+  "mem_effect": {
+   "exit": "signal 9 SIGKILL",
+   "out": ""
+  },
+  "pack_in_pack_build": {
+   "output": "built /tmp/pk1129t-7zqunrgb/inner/pack.json in 0.5 ms\nlayers: tools(static), pack-outer(pack)\nentries: 25 (bind 15, dev 1, overlay 2, proc 1, symlink 5, tmpfs 1)\nwinners: 0\ncgroup: cpu.max=20000 100000, memory.max=536870912, memory.swap.max=0, pids.max=64, memory.high=300M\nnote: cgroup memory.max: kept the outer pack's 536870912 (tighter than 1073741824)",
+   "cgroup": {
+    "cpu.max": "20000 100000",
+    "memory.max": "536870912",
+    "memory.swap.max": "0",
+    "pids.max": "64",
+    "memory.high": "300M"
+   },
+   "entries": 25
+  },
+  "pack_in_pack_run": "hi from the tools layer\nhello from the hello layer: greeting from hello\nhostname=[]\nlayers\nouter\npack\npack-outer\nlayers\npack\ntools",
+  "pack_in_pack_cover": "cat: /etc/greeting: No such file or directory\nhostname=[cat: /etc/hostname: No such file or directory]",
+  "nest_uid0": {
+   "exit": "code 2",
+   "out": "",
+   "err": "pack: error: aos-daemon exited with 2 before it was ready: aos-daemon: error: could not write the uid/gid maps of the daemon (see aos-daemon --help)"
+  },
+  "nest_uid1": {
+   "exit": "code 2",
+   "out": "",
+   "err": "pack: error: aos-daemon exited with 2 before it was ready: aos-daemon: error: make mounts slave: Operation not permitted"
+  },
+  "daemon_exit": 0
+ },
+ "before": {
+  "procs": [],
+  "mounts": [],
+  "scopes": [],
+  "tmps": []
+ },
+ "after": {
+  "procs": [],
+  "mounts": [],
+  "scopes": [],
+  "tmps": []
+ },
+ "seconds": 24.5
+}

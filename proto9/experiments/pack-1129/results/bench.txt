@@ -1,0 +1,25 @@
+start: proc /bin/true start->dead 2.31 ms (ctl returns 1.17 ms), echo 2.09 ms; daemon ready 10.9 ms, stop 113.6 ms; pack run CLI 161.1 ms
+build   1 layers base=False wall    31.2 ms internal     0.3 ms entries    6 winners   0 true   None ms  overlay/bind
+build   1 layers base=True  wall    31.2 ms internal     0.5 ms entries   19 winners   0 true   2.23 ms  overlay/bind
+build  10 layers base=False wall    31.3 ms internal     0.8 ms entries   25 winners   1 true   None ms  descend
+build  10 layers base=True  wall    33.4 ms internal     2.6 ms entries  362 winners   1 true   6.06 ms  descend
+build 100 layers base=False wall    36.3 ms internal     5.4 ms entries  205 winners   1 true   None ms  descend
+build 100 layers base=True  wall    38.2 ms internal     7.2 ms entries  542 winners   1 true    8.2 ms  descend
+access host direct                                                    open/bottom 0.59  open/top 0.60  stat/bottom 0.21  stat/top 0.21  miss/miss 0.30
+access plain bind (1 layer)                                           open/bottom 0.61  stat/bottom 0.18  miss/miss 0.27
+access overlay 2 lowers                                               open/top 0.93  open/bottom 0.93  stat/top 0.22  stat/bottom 0.22  miss/miss 0.15
+access overlay 10 lowers                                              open/top 0.94  open/bottom 0.98  stat/top 0.22  stat/bottom 0.22  miss/miss 0.14
+access 100 layers (pack fell back to per-file binds, 123 entries)     open/top 0.61  open/bottom 0.61  stat/top 0.18  stat/bottom 0.18  miss/miss 0.26
+access overlay 100 lowers (raw mount(2) in unshare -Urm, not via aos-daemon) open/top 0.92  open/bottom 0.92  stat/top 0.25  stat/bottom 0.25  miss/miss 0.17
+access FUSE layer (host direct)                                       open/counter 6.44  open/hello 3.97  stat/counter 0.22  stat/hello 0.22  miss/miss 0.17
+access FUSE layer via --at                                            open/counter 6.41  open/hello 3.08  stat/counter 0.21  stat/hello 0.21  miss/miss 0.16
+access live proc folder (host direct)                                 open/status 0.58  stat/status 0.20  miss/miss 0.29
+access live proc folder via --at                                      open/status 0.62  stat/status 0.19  miss/miss 0.28
+mem pack: daemon RSS 5048 kB, starter RSS 4832 kB, proc (sleep) RSS 2040 kB, processes in tree 3, in scope 3, scope memory.current 4580 kB
+mini: true 120.2 ms (pack run CLI 192.8 ms, pack proc in a running daemon 2.20 ms); userns needed (explain) 2, innermost depth 2; hidden check '[]0'
+  open /usr/lib/os-release       host 0.65 us  mini 0.64 us  pack 0.69 us
+  open /etc/passwd               host 0.66 us  mini 0.65 us  pack 1.06 us
+  stat /usr/lib/os-release       host 0.18 us  mini 0.18 us  pack 0.19 us
+  stat /etc/passwd               host 0.17 us  mini 0.17 us  pack 0.22 us
+userns: host room measured 33 No space left on device; pack proc depth 1 (room 32); mini innermost depth 2
+leftovers: none; 13.0 s

@@ -1,0 +1,3 @@
+#!/bin/sh
+# hello: prints the greeting of the hello layer
+echo "hello from the hello layer: $(cat /etc/greeting)"

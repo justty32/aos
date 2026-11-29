@@ -39,6 +39,8 @@ temp/
 /_stack/
 # proto8/frontend 的 bin/ 是手寫的啟動檔（11-17 aos-view 改名 aos-frontend、搬到頂層）
 !proto8/frontend/bin/
+# proto9 pack 小實驗的範例子層照 / 的形狀擺，裡面的 usr/local/bin/、aostools/bin/ 是範例內容（11-29）
+!proto9/experiments/pack-1129/layers/**/bin/
 # proto8 的安裝產物（install.py 產生，不進版控；proto8/bin/ 已被上面的 bin/ 擋掉；lib/ 是 py/ 的抄本加 C++ 函式庫，11-18 S3 起）
 /proto8/include/
 /proto8/lib/

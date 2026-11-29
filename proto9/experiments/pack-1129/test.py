@@ -1,0 +1,249 @@
+#!/usr/bin/env python3
+"""test: end-to-end checks of the pack tool: four layer kinds run in a daemon-started proc, winners, .aos placement, read-only merge, --rw, cgroup limits, build-time --pack, a runtime nesting attempt, and a leftover check before and after."""
+
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import common as C  # noqa: E402
+
+pk = C.pk
+RESULTS = []
+RECORD = {}
+
+
+def check(name, ok, detail=""):
+    RESULTS.append((name, bool(ok), detail))
+    print("%s %s%s" % ("PASS" if ok else "FAIL", name, ("  -- " + str(detail)[:1500]) if detail and not ok else ""), flush=True)
+    return ok
+
+
+def build(out, *argv):
+    r = C.sh([sys.executable, C.PACK, "build", "-o", out] + list(argv))
+    if r.returncode:
+        raise RuntimeError("build %s failed: %s %s" % (argv, r.stdout, r.stderr))
+    return r.stdout
+
+
+def load(out):
+    return pk.load_pack(out)
+
+
+class Ctx:
+    n = 0
+
+    def __init__(self, d, tmp):
+        self.d, self.tmp = d, tmp
+
+    def run(self, out, script, timeout=20, uid=None, on_alive=None, argv=None):
+        Ctx.n += 1
+        pj = load(out)
+        if uid is not None:
+            pj = dict(pj, uid=uid)
+        argv = argv or ["/bin/sh", "-c", script]
+        return pk.run_in(self.d, pj, argv, "t%d" % Ctx.n, tmp=self.tmp, timeout=timeout, on_alive=on_alive)
+
+
+def tests(x, live, tmp):
+    L = lambda n: os.path.join(C.LAYERS, n)  # noqa: E731
+    P = lambda n: os.path.join(tmp, n)  # noqa: E731
+
+    # --- interface check
+    r = C.sh([C.PACK, "check", L("hello"), L("hider"), L("tools")])
+    check("check: example layers pass", r.returncode == 0, r.stdout + r.stderr)
+    r = C.sh([C.PACK, "check", L("bad")])
+    check("check: layer without .aos/interfaces/aos/layer fails", r.returncode == 1 and "interfaces/aos/layer" in r.stdout,
+          r.stdout)
+    r = C.sh([C.PACK, "build", "-o", P("x"), L("hello"), live.mnt])
+    check("build: live FUSE folder given positionally is refused with an --at hint",
+          r.returncode == 2 and "--at" in r.stderr and "/live/fuse" in r.stderr, r.stderr)
+    RECORD["positional_fuse_error"] = r.stderr.strip()
+
+    # --- (1) plain folder
+    build(P("plain"), "--base", "/", L("hello"))
+    r = x.run(P("plain"), "hello; ls /usr/bin/python3")
+    check("kind 1 plain folder: /usr/local/bin/hello runs and reads /etc/greeting",
+          r["code"] == 0 and "greeting from hello" in r["out"] and "/usr/bin/python3" in r["out"], r)
+
+    # --- conflict and winners
+    out = build(P("conf"), "--base", "/", L("hello"), L("hello-alt"))
+    check("winners: build prints who wins a deliberate conflict", "/etc/greeting: hello-alt wins over hello" in out, out)
+    w = open(P("conf/aos/winners")).read()
+    check("winners: written to the pack's aos/winners", "/etc/greeting hello-alt over hello" in w, w)
+    r = x.run(P("conf"), "cat /etc/greeting; cat /.aos/pack/winners")
+    check("winners: the later layer's file is the one seen", r["out"].startswith("greeting from hello-alt"), r)
+    RECORD["winners_build_output"] = out.strip()
+
+    # --- (2) folder with a hide list
+    host_doc = len(os.listdir("/usr/share/doc")) if os.path.isdir("/usr/share/doc") else -1
+    host_hn = open("/etc/hostname").read().strip() if os.path.exists("/etc/hostname") else ""
+    build(P("hide"), "--base", "/", L("hello"), L("hider"))
+    r = x.run(P("hide"), "printf 'hostname=[%s]\\n' \"$(cat /etc/hostname)\"; echo doc=$(ls -A /usr/share/doc | wc -l); "
+              "cat /etc/hider-note; hello; touch /usr/share/doc/x 2>&1")
+    check("kind 2 hide list: /etc/hostname empty, /usr/share/doc empty, rest of the merge there (host: %d doc entries, "
+          "hostname %r)" % (host_doc, host_hn),
+          "hostname=[]" in r["out"] and "doc=0" in r["out"] and "the hider layer was here" in r["out"]
+          and "greeting from hello" in r["out"] and host_doc > 0, r)
+    check("hide: the hidden folder is read-only too", "Read-only file system" in r["out"], r["out"])
+
+    # --- .aos placement
+    r = x.run(P("hide"), "ls -A /.aos; echo --; ls /.aos/layers; echo --; cat /.aos/layers/hider/hide; "
+              "cat /.aos/layers/hello/description; ls /.aos/pack; ls -A /etc | grep -c '^.aos$'; ls -A / | grep -c '^.aos$'")
+    parts = r["out"].split("--\n")
+    check(".aos: / has only layers and pack under /.aos (not mixed)", parts[0].split() == ["layers", "pack"], r["out"])
+    check(".aos: each layer's .aos at /.aos/layers/<name>",
+          parts[1].split() == ["hello", "hider"] if len(parts) > 1 else False, r["out"])
+    check(".aos: layer content readable there (hider/hide, hello/description)",
+          "/usr/share/doc" in r["out"] and "hello layer: a hello command" in r["out"], r["out"])
+
+    # --- read-only merge, --rw place
+    work = P("work")
+    os.mkdir(work)
+    build(P("rw"), "--base", "/", L("hello"), "--rw", "/work=" + work)
+    r = x.run(P("rw"), "touch /etc/x 2>&1; touch /usr/local/bin/x 2>&1; touch /newfile 2>&1; echo written > /work/f && "
+              "echo rw-ok")
+    check("read-only: writes into the merged view fail (EROFS)", r["out"].count("Read-only file system") == 3, r["out"])
+    check("--rw: the writable place works and lands on the host folder",
+          "rw-ok" in r["out"] and open(os.path.join(work, "f")).read() == "written\n", r["out"])
+
+    # --- (3) FUSE folder via --at
+    build(P("fuse"), "--base", "/", "--at", "/live/fuse=" + live.mnt)
+    r = x.run(P("fuse"), "cat /live/fuse/counter; cat /live/fuse/counter; cat /live/fuse/hello; "
+              "cat /.aos/layers/fusemnt/description")
+    lines = r["out"].splitlines()
+    check("kind 3 FUSE via --at (uid 0 proc): counter changes between two reads, .aos at /.aos/layers/fusemnt",
+          len(lines) >= 4 and lines[0] != lines[1] and lines[0].startswith("count") and "fuse layer" in lines[3], r)
+    r = x.run(P("fuse"), "id -u; cat /live/fuse/hello 2>&1", uid=1)
+    RECORD["fuse_uid1"] = r["out"].strip()
+    check("kind 3 FUSE via --at (uid 1 proc): Permission denied (no allow_other)", "Permission denied" in r["out"], r)
+
+    # --- (4) live proc folder via --at
+    build(P("live"), "--base", "/", "--at", "/live/proc=" + live.live)
+    script = ("import socket,time\n"
+              "a=open('/live/proc/status').read(); time.sleep(0.7); b=open('/live/proc/status').read()\n"
+              "s=socket.socket(socket.AF_UNIX); s.connect('/live/proc/sock'); c=s.recv(200).decode()\n"
+              "print(a.strip()); print(b.strip()); print(c.strip()); print(a!=b)\n")
+    r = x.run(P("live"), None, argv=["/usr/bin/python3", "-c", script])
+    check("kind 4 live proc via --at: status changes, the unix socket answers from inside",
+          r["code"] == 0 and r["out"].strip().endswith("True") and "liveproc pid" in r["out"], r)
+    r = x.run(P("live"), None, argv=["/usr/bin/python3", "-c", script], uid=1)
+    RECORD["live_uid1"] = {"code": r["code"], "out": r["out"].strip(), "err": r["err"].strip()[-300:]}
+    check("kind 4 live proc via --at (uid 1 proc) also works", r["code"] == 0 and "liveproc pid" in r["out"], r)
+
+    # --- cgroup limits
+    build(P("cg"), "--base", "/", L("hello"), "--cpu", "20%", "--mem", "128M", "--pids", "16", "--cg", "memory.high=100M")
+    seen = {}
+
+    def peek(d, name):
+        cg = os.path.join(d.dir, "procs", name, "cgroup")
+        for f in ("cpu.max", "memory.max", "memory.swap.max", "pids.max", "memory.high"):
+            try:
+                seen[f] = open(os.path.join(cg, f)).read().strip()
+            except OSError as e:
+                seen[f] = "error " + e.strerror
+        seen["proc_self_cgroup"] = None
+        return seen
+
+    r = x.run(P("cg"), "cat /proc/self/cgroup; sleep 0.3", on_alive=peek)
+    RECORD["cgroup_files"] = dict(seen, inside=r["out"].strip())
+    check("cgroup: limits in the proc's cgroup files (via procs/<name>/cgroup)",
+          seen.get("cpu.max") == "20000 100000" and seen.get("memory.max") == str(128 << 20)
+          and seen.get("pids.max") == "16" and seen.get("memory.swap.max") == "0"
+          and seen.get("memory.high") == str(100 << 20), seen)
+    forker = ("import os,time\nkids=[]\nfail=None\nfor i in range(40):\n"
+              "    try:\n        pid=os.fork()\n    except OSError as e:\n        fail=e.strerror; break\n"
+              "    if pid==0:\n        time.sleep(1); os._exit(0)\n    kids.append(pid)\n"
+              "print('forked', len(kids), 'then', fail)\nfor k in kids: os.waitpid(k,0)\n")
+    r = x.run(P("cg"), None, argv=["/usr/bin/python3", "-c", forker])
+    m = re.search(r"forked (\d+)", r["out"])
+    RECORD["pids_effect"] = r["out"].strip()
+    check("cgroup: pids.max 16 really stops forks (fewer than 40 children)",
+          m is not None and int(m.group(1)) < 16, r)
+    r = x.run(P("cg"), None, argv=["/usr/bin/python3", "-c", "b=bytearray(400<<20); print('allocated')"])
+    RECORD["mem_effect"] = {"exit": r["exit"], "out": r["out"].strip()}
+    check("cgroup: memory.max 128M stops a 400 MB allocation (killed or MemoryError)",
+          "allocated" not in r["out"], r)
+
+    # --- build-time pack-in-pack
+    build(P("outer"), "--base", "/", L("hello"), L("hider"), "--mem", "512M", "--cpu", "50%", "--pids", "64")
+    out = build(P("inner"), L("tools"), "--pack", P("outer"), "--mem", "1G", "--cpu", "20%", "--cg", "memory.high=300M")
+    pj = load(P("inner"))
+    cg = pj.get("locks", {}).get("cgroup", {})
+    RECORD["pack_in_pack_build"] = {"output": out.strip(), "cgroup": cg, "entries": len(pj["ns"])}
+    check("--pack: cgroup takes the minimum (memory.max 512M from outer, cpu.max 20%% from inner, pids 64)",
+          cg.get("memory.max") == str(512 << 20) and cg.get("cpu.max") == "20000 100000" and cg.get("pids.max") == "64"
+          and cg.get("memory.high") == "300M", cg)
+    r = x.run(P("inner"), "/aostools/bin/hi; hello; printf 'hostname=[%s]\\n' \"$(cat /etc/hostname)\"; ls /.aos; "
+              "ls /.aos/outer; ls /.aos/outer/pack-outer; ls /.aos/layers")
+    RECORD["pack_in_pack_run"] = r["out"].strip()
+    check("--pack: inner layer and outer pack both work in one proc (hi, hello, outer hide, /.aos/outer/...)",
+          "hi from the tools layer" in r["out"] and "greeting from hello" in r["out"] and "hostname=[]" in r["out"]
+          and "pack-outer" in r["out"], r)
+    # the order rule covers whole top-level folders: an inner layer with /etc covers the outer's /etc
+    build(P("inner2"), L("hider"), "--pack", P("outer"))
+    r = x.run(P("inner2"), "cat /etc/greeting 2>&1; printf 'hostname=[%s]\\n' \"$(cat /etc/hostname 2>&1)\"")
+    RECORD["pack_in_pack_cover"] = r["out"].strip()
+    check("--pack (recorded): an inner layer with /etc covers the outer pack's whole /etc",
+          "No such file" in r["out"], r["out"])
+
+    # --- runtime nesting attempt: a proc started from a pack runs `pack run` itself
+    repo9 = os.path.dirname(os.path.dirname(C.HERE))
+    build(P("nest"), "--base", "/", "--at", "%s=%s" % (repo9, repo9), "--at", "%s=%s" % (tmp, tmp))
+    for uid in (0, 1):
+        r = x.run(P("nest"), None, uid=uid, timeout=30,
+                  argv=["/usr/bin/python3", C.PACK, "run", "-v", P("plain"), "--", "/bin/true"])
+        RECORD["nest_uid%d" % uid] = {"exit": r["exit"], "out": r["out"].strip()[-400:], "err": r["err"].strip()[-1200:]}
+        check("runtime nesting (uid %d): pack run inside a pack proc -- recorded (expected to fail)" % uid, True)
+        print("    uid %d: exit %s; %s" % (uid, r["exit"], r["err"].strip().splitlines()[-1] if r["err"].strip() else ""))
+
+    # --- the CLI end to end (own private daemon, exit code passes through)
+    r = C.sh([C.PACK, "run", P("plain"), "--", "/bin/sh", "-c", "echo via-cli; exit 7"])
+    check("pack run CLI: output and exit code 7 pass through, private daemon stopped",
+          r.returncode == 7 and r.stdout == "via-cli\n", r)
+
+
+def main():
+    before = C.snapshot()
+    print("leftover snapshot before: %s" % json.dumps({k: len(v) for k, v in before.items()}))
+    tmp = C.mkdtemp("t")
+    os.chmod(tmp, 0o755)  # the uid 1 procs read packs in here
+    live = C.Live(tmp)
+    d = None
+    t0 = time.monotonic()
+    try:
+        live.start()
+        d = pk.Daemon(tmp=tmp)
+        RECORD["daemon_status_cgroup"] = d.cgroup_dir()
+        tests(Ctx(d, tmp), live, tmp)
+    except Exception as e:  # report and still clean up
+        import traceback
+        traceback.print_exc()
+        check("no exception", False, repr(e))
+    finally:
+        if d is not None:
+            rc = d.stop()
+            RECORD["daemon_exit"] = rc
+        live.stop()
+        C.cleanup_tmp(tmp)
+    time.sleep(0.5)  # systemd collects the scope
+    after = C.snapshot()
+    left = C.diff(before, after)
+    print("leftover snapshot after: %s" % json.dumps({k: len(v) for k, v in after.items()}))
+    check("leftovers: no processes, mounts, aos-daemon scopes or temp folders left", not left, json.dumps(left))
+    res_dir = os.path.join(C.HERE, "results")
+    os.makedirs(res_dir, exist_ok=True)
+    with open(os.path.join(res_dir, "test.json"), "w") as f:
+        json.dump({"results": [{"name": n, "ok": ok} for n, ok, _ in RESULTS], "record": RECORD,
+                   "before": before, "after": after, "seconds": round(time.monotonic() - t0, 1)}, f, indent=1)
+    bad = [n for n, ok, _ in RESULTS if not ok]
+    print("%d checks, %d failed, %.1f s" % (len(RESULTS), len(bad), time.monotonic() - t0))
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

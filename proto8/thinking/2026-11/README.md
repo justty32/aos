@@ -31,4 +31,4 @@
 | [2026-11-26](26/README.md) | 2 | aospl：通用循址字串、參考 Lua 的鴨子型別、存在＝存取得到、元介面 `xxx/__meta`；aos-exec 是普通程式、資料夾有 `_entry` 是一份介面；介面宣告檔起了頭 |
 | [2026-11-27](27/README.md) | 1 | proto9 的目標三句：讓 pi coding agent 安全行動的沙箱、基於 Plan 9／aoslua、選配與介面是核心；只剩 kernel、可用與獨占、執行不攔；pi 放進沙箱的原型（經 `/llm` 連腦） |
 | [2026-11-28](28/README.md) | 2 | aos 通用介面兩套（A 檔案夾式、B manifest 式）給使用者比，推薦 A，六題未定；深聊極致自定義環境第一輪（入口 kernel、等不等、overlay 沒測成），未定 |
-| [2026-11-29](29/README.md) | 1 | pack 欄位對照（daemon proc 設定 × mini kernel 設定）與第 4 輪帶 .aos 的資料夾，八題未定 |
+| [2026-11-29](29/README.md) | 2 | pack 欄位對照（daemon proc 設定 × mini kernel 設定）與第 4 輪帶 .aos 的資料夾，八題未定；pack 小實驗（資料夾合成一包、四種子層都跑過、overlay 255 字上限），兩題未定 |
