@@ -1,0 +1,1 @@
+miniswap tools layer: /usr/local/lib/miniswap/llm_ask.py (asks an aos/llm socket) and probe.py (prints what the process sees)

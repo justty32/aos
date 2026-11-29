@@ -1,0 +1,1 @@
+gate layer: the launcher at /usr/bin/git, /usr/local/bin/work, noop, noop-py, nope; real programs behind /usr/local/libexec/aos-gate/real/<name>

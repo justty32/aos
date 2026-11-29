@@ -1,0 +1,35 @@
+leftovers before: procs 0, mounts 0, tmps 0
+PASS gate.c compiles
+PASS pack build: /usr/bin/git from the gate layer wins over the host's: built /tmp/pk1129i-ovxt_2s4/p/pack.json in 0.8 ms
+PASS wiring: /usr/bin/git is the launcher, real git at /real/usr-bin/git, the call went through the scheduler: ../local/libexec/aos-gate/gate | /usr/bin/git | git version 2.56.1 | git version 2.56.1 | /usr/bin/git gate over host; log arrive:git go:git done:git
+PASS deny: scheduler answers deny -> launcher exits 77, real program not run: gate: nope: denied by the scheduler: nope is not allowed by this scheduler
+PASS (a) 6 jobs all ran (exit 0, start and end lines)
+PASS (a) never more than 2 at once (from the jobs' own start/end times): max overlap 2
+PASS (a) total time about 3 rounds of 0.3 s: 0.909 s
+PASS (a) FIFO: go order = arrival order: arrive ['13', '14', '16', '19', '17', '20'] go ['13', '14', '16', '19', '17', '20']
+PASS (a) status shows the queue (host side max queue 4, max running 2; inside the proc max queue >= 3): host max queue 4 running 2; in-proc max queue 4
+PASS (a) waiting time is the cost when the queue is the bottleneck: about 0, 0, 0.3, 0.3, 0.6, 0.6 s: 0.000 0.000 0.302 0.302 0.605 0.605
+     in-proc status at 0.0 s: running 2 queue 1 served 3
+     in-proc status at 0.1 s: running 2 queue 4 served 3
+     in-proc status at 0.2 s: running 2 queue 4 served 3
+     in-proc status at 0.3 s: running 2 queue 4 served 3
+PASS waiting longer than AOS_GATE_TIMEOUT is fine while the scheduler sends 'wait' every 0.5 s: timeout 1 s, longest wait 1.405 s
+PASS latency measured (N=200 each, interleaved, inside the pack proc, idle scheduler)
+     noop direct (/usr/bin/true)                median 0.189 ms  p90 0.288 ms  min 0.137 ms
+     noop via gate (C)                          median 0.453 ms  p90 0.611 ms  min 0.365 ms
+     noop via gate.py (Python)                  median 9.515 ms  p90 10.090 ms  min 8.915 ms
+     git --version direct (/real/usr-bin/git)   median 0.387 ms  p90 0.651 ms  min 0.303 ms
+     git --version via gate (/usr/bin/git)      median 0.686 ms  p90 0.954 ms  min 0.549 ms
+     added by the C launcher: median +0.264 ms (noop), +0.299 ms (git); Python launcher +9.326 ms (noop)
+PASS (b1) scheduler SIGKILLed with 2 running, 4 waiting: the 2 running finish, the 4 waiting refuse (exit 75, real program not run): ran 2, refused 4
+     waiting job's message: gate: work: scheduler not reachable at /live/sched/sock: connection closed while waiting in line; refusing to run (fail closed)
+PASS (b1) scheduler dead, socket file left behind -> refused at once: 'scheduler not reachable ... Connection refused', exit 75, real program not run: 0.5 ms: gate: work: scheduler not reachable at /live/sched/sock: Connection refused; refusing to run (fail closed)
+PASS scheduler started again in the same folder: the same pack works again (no rebuild)
+PASS (b1) scheduler stopped (socket removed) -> refused: 'No such file or directory', exit 75: gate: work: scheduler not reachable at /live/sched/sock: No such file or directory; refusing to run (fail closed)
+PASS (b2) scheduler hangs -> refused after the default 2 s: 'did not answer in 2.0 s', exit 75: 2.002 s: gate: work: scheduler at /live/sched/sock did not answer in 2.0 s; refusing to run (fail closed)
+PASS (b2) AOS_GATE_TIMEOUT=0.5 -> refused after 0.5 s: 0.501 s
+PASS (b2) Python launcher behaves the same: 0.510 s
+PASS (b2) scheduler frozen with SIGSTOP -> refused after 1 s; after SIGCONT it sees the closed connection and frees it: 1.002 s; status after SIGCONT running 0 queue 0
+PASS after SIGCONT the next job runs
+PASS leftovers: no new pk1129i- processes, mounts, temp folders; the private daemon's cgroup is gone: after: procs 0, mounts 0, tmps 0, cgroup gone
+22 passed, 0 failed

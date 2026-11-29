@@ -1,0 +1,532 @@
+{
+ "results": [
+  {
+   "name": "rofiles: pack check calls the mount live",
+   "ok": true
+  },
+  {
+   "name": "rofiles: build refuses the mount given positionally, hints --at and .aos/at /live/rofiles",
+   "ok": true
+  },
+  {
+   "name": "rofiles --at, uid 0 proc: reads the file and the layer's .aos",
+   "ok": true
+  },
+  {
+   "name": "rofiles --at, uid 1 proc: Permission denied (no allow_other)",
+   "ok": true
+  },
+  {
+   "name": "rofiles --at: a change made on the host side shows up inside (0.009 s after the write)",
+   "ok": true
+  },
+  {
+   "name": "rofiles --at, first look 1.5 s after the change: the full new content shows up (1.208 s after the write)",
+   "ok": true
+  },
+  {
+   "name": "rofiles: open+read latency measured (N=2000)",
+   "ok": true
+  },
+  {
+   "name": "rofiles: hand-made pack has /vdata as one overlay with the mount as the top lower",
+   "ok": true
+  },
+  {
+   "name": "rofiles as a static overlay lower, uid 0 proc: mount's file on top, plain layer's file below",
+   "ok": true
+  },
+  {
+   "name": "rofiles as a static overlay lower, uid 1 proc: CAN read (overlayfs reads lowers with the mounter's credentials, so the FUSE no-allow_other check sees uid 0 of the daemon = 1000)",
+   "ok": true
+  },
+  {
+   "name": "rofiles as an overlay lower: a host change shows up inside (0.011 s after the write)",
+   "ok": true
+  },
+  {
+   "name": "rofiles: unmounted with fusermount3 -u, the FUSE process exited",
+   "ok": true
+  },
+  {
+   "name": "sshfs: pack check calls the mount live",
+   "ok": true
+  },
+  {
+   "name": "sshfs: build refuses the mount given positionally, hints --at and .aos/at /live/sshfs",
+   "ok": true
+  },
+  {
+   "name": "sshfs --at, uid 0 proc: reads the file and the layer's .aos",
+   "ok": true
+  },
+  {
+   "name": "sshfs --at, uid 1 proc: Permission denied (no allow_other)",
+   "ok": true
+  },
+  {
+   "name": "sshfs --at: a change made on the host side shows up inside (0.011 s after the write)",
+   "ok": true
+  },
+  {
+   "name": "sshfs --at, first look 1.5 s after the change: the full new content shows up (1.709 s after the write)",
+   "ok": true
+  },
+  {
+   "name": "sshfs: open+read latency measured (N=2000)",
+   "ok": true
+  },
+  {
+   "name": "sshfs: hand-made pack has /vdata as one overlay with the mount as the top lower",
+   "ok": true
+  },
+  {
+   "name": "sshfs as a static overlay lower, uid 0 proc: mount's file on top, plain layer's file below",
+   "ok": true
+  },
+  {
+   "name": "sshfs as a static overlay lower, uid 1 proc: CAN read (overlayfs reads lowers with the mounter's credentials, so the FUSE no-allow_other check sees uid 0 of the daemon = 1000)",
+   "ok": true
+  },
+  {
+   "name": "sshfs as an overlay lower: a host change shows up inside (0.011 s after the write)",
+   "ok": true
+  },
+  {
+   "name": "sshfs: unmounted with fusermount3 -u, the FUSE process exited",
+   "ok": true
+  },
+  {
+   "name": "io.max: start refused with CgroupLimitFailed ... (that controller is not delegated here)",
+   "ok": true
+  },
+  {
+   "name": "io.max refused: no procs/<name> entry and no p-* cgroup left in the daemon",
+   "ok": true
+  },
+  {
+   "name": "build: /proc/interrupts, /proc/stat get a bind of the empty file, after the proc entry",
+   "ok": true
+  },
+  {
+   "name": "build: /dev/full is hidden after the dev entry; /proc/self (symlink) skipped, /proc/nothere absent",
+   "ok": true
+  },
+  {
+   "name": "daemon accepts binds over procfs files: the proc started, mountinfo has /proc/interrupts and /proc/stat, ns_check ok",
+   "ok": true
+  },
+  {
+   "name": "inside: /proc/interrupts and /proc/stat read empty (host: 16216, 3387 bytes)",
+   "ok": true
+  },
+  {
+   "name": "inside: writing /proc/stat fails (Read-only file system)",
+   "ok": true
+  },
+  {
+   "name": "inside: /dev/full reads 0 bytes when hidden, /dev/zero still 4",
+   "ok": true
+  },
+  {
+   "name": "recorded what changes when /proc/stat is hidden (top -bn1, vmstat, ps aux, ps -o pid,lstart)",
+   "ok": true
+  },
+  {
+   "name": "leftovers: no pk1129v processes, mounts or temp folders; our daemon's scope aos-daemon-1275533 gone",
+   "ok": true
+  }
+ ],
+ "record": {
+  "host": {
+   "uname": "6.18.63-3-MANJARO",
+   "uid": 1000,
+   "gid": 1001
+  },
+  "daemon": {
+   "pid": 1275533,
+   "cgroup": "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1275533.scope",
+   "exit": 0
+  },
+  "fuse_exit": {
+   "rofiles": -9,
+   "sshfs": 0
+  },
+  "fuse": {
+   "rofiles": {
+    "argv": [
+     "rofiles-fuse",
+     "/tmp/pk1129v-our5ridz/rofiles-src",
+     "/tmp/pk1129v-our5ridz/rofiles-mnt",
+     "-f",
+     "-o",
+     "fsname=pk1129vrofiles"
+    ],
+    "positional_error": "pack: error: layer check failed:\n  /tmp/pk1129v-our5ridz/rofiles-mnt is live (fuse file system): live layers are not stacked; give it a place with --at DST=/tmp/pk1129v-our5ridz/rofiles-mnt (its .aos/at suggests /live/rofiles)",
+    "at_uid0": "version 1\nrofiles mirror of a host folder (verify)\n974 1008 0:75 / /live/rofiles ro,nosuid,nodev,relatime - fuse pk1129vrofiles rw,user_id=1000,group_id=1001\n",
+    "at_uid1": "cat: /live/rofiles/vdata/f.txt: Permission denied\nls: cannot access '/live/rofiles': Permission denied",
+    "at_change": {
+     "first": "version 1\n",
+     "seen": [
+      [
+       -0.292,
+       "version 1\n"
+      ],
+      [
+       0.009,
+       "version 2, longer, changed on the host\n"
+      ]
+     ],
+     "got": 12250.567665903,
+     "delay_s": 0.009
+    },
+    "at_change_late": {
+     "first": "version 1\n",
+     "seen": [
+      [
+       -0.292,
+       "version 1\n"
+      ],
+      [
+       1.208,
+       "version 3, longer again, changed on the host\n"
+      ]
+     ],
+     "got": 12252.080918178,
+     "delay_s": 1.208
+    },
+    "lat_us": {
+     "host_src_open": 0.591,
+     "host_mnt_open": 5.981,
+     "at_open": 6.061,
+     "host_src_stat": 0.21,
+     "host_mnt_stat": 0.241,
+     "at_stat": 0.231,
+     "ov_open": 6.121,
+     "ov_stat": 0.25
+    },
+    "overlay_entry": {
+     "type": "overlay",
+     "lower": [
+      "/tmp/pk1129v-our5ridz/rofiles-mnt/vdata",
+      "/tmp/pk1129v-our5ridz/rofiles-other/vdata"
+     ],
+     "dst": "/vdata"
+    },
+    "ov_uid0": "version 1\nfrom the plain layer\n1007 1047 0:78 / /vdata ro,nosuid,nodev,relatime - overlay none ro,lowerdir+=/tmp/pk1129v-our5ridz/rofiles-mnt/vdata,lowerdir+=/tmp/pk1129v-our5ridz/rofiles-other/vdata,index=off\n",
+    "ov_uid1": "1\nversion 1",
+    "ov_change": {
+     "first": "version 1\n",
+     "seen": [
+      [
+       -0.29,
+       "version 1\n"
+      ],
+      [
+       0.011,
+       "version 2, longer, changed on the host\n"
+      ]
+     ],
+     "got": 12252.4695985,
+     "delay_s": 0.011
+    }
+   },
+   "sshfs": {
+    "argv": [
+     "sshfs",
+     "-f",
+     "-o",
+     "ssh_command=/tmp/pk1129v-our5ridz/fake-ssh,fsname=pk1129vsshfs",
+     "localhost:/tmp/pk1129v-our5ridz/sshfs-src",
+     "/tmp/pk1129v-our5ridz/sshfs-mnt"
+    ],
+    "positional_error": "pack: error: layer check failed:\n  /tmp/pk1129v-our5ridz/sshfs-mnt is live (fuse file system): live layers are not stacked; give it a place with --at DST=/tmp/pk1129v-our5ridz/sshfs-mnt (its .aos/at suggests /live/sshfs)",
+    "at_uid0": "version 1\nsshfs mirror of a host folder (verify)\n868 939 0:59 / /live/sshfs ro,nosuid,nodev,relatime - fuse.sshfs pk1129vsshfs rw,user_id=1000,group_id=1001\n",
+    "at_uid1": "cat: /live/sshfs/vdata/f.txt: Permission denied\nls: cannot access '/live/sshfs': Permission denied",
+    "at_change": {
+     "first": "version 1\n",
+     "seen": [
+      [
+       -0.291,
+       "version 1\n"
+      ],
+      [
+       0.011,
+       "version 2, longer, changed on the host\n"
+      ]
+     ],
+     "got": 12257.97051006,
+     "delay_s": 0.011
+    },
+    "at_change_late": {
+     "first": "version 1\n",
+     "seen": [
+      [
+       -0.292,
+       "version 1\n"
+      ],
+      [
+       1.209,
+       "version 3,"
+      ],
+      [
+       1.709,
+       "version 3, longer again, changed on the host\n"
+      ]
+     ],
+     "got": 12260.018467321,
+     "delay_s": 1.709
+    },
+    "lat_us": {
+     "host_src_open": 0.621,
+     "host_mnt_open": 22.733,
+     "at_open": 23.554,
+     "host_src_stat": 0.211,
+     "host_mnt_stat": 0.241,
+     "at_stat": 0.231,
+     "ov_open": 24.175,
+     "ov_stat": 0.25
+    },
+    "overlay_entry": {
+     "type": "overlay",
+     "lower": [
+      "/tmp/pk1129v-our5ridz/sshfs-mnt/vdata",
+      "/tmp/pk1129v-our5ridz/sshfs-other/vdata"
+     ],
+     "dst": "/vdata"
+    },
+    "ov_uid0": "version 1\nfrom the plain layer\n359 803 0:67 / /vdata ro,nosuid,nodev,relatime - overlay none ro,lowerdir+=/tmp/pk1129v-our5ridz/sshfs-mnt/vdata,lowerdir+=/tmp/pk1129v-our5ridz/sshfs-other/vdata,index=off\n",
+    "ov_uid1": "1\nversion 1",
+    "ov_change": {
+     "first": "version 1\n",
+     "seen": [
+      [
+       -0.292,
+       "version 1\n"
+      ],
+      [
+       0.011,
+       "version 2, longer, changed on the host\n"
+      ]
+     ],
+     "got": 12260.546944465,
+     "delay_s": 0.011
+    }
+   }
+  },
+  "io": {
+   "home_device": {
+    "partition": "259:4",
+    "whole_disk": "259:0"
+   },
+   "user_service_controllers": "cpu memory pids",
+   "user_service_subtree_control": "cpu memory pids",
+   "root_subtree_control": "cpu memory pids",
+   "root_controllers": "cpuset cpu io memory hugetlb pids rdma misc dmem",
+   "daemon_cgroup": "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1275533.scope",
+   "daemon_cgroup_controllers": "cpu memory pids",
+   "systemd_user_service": "Delegate=yes\nDelegateControllers=cpu memory pids",
+   "error": "ctl 'start /tmp/pk1129v-our5ridz/v19.json': Input/output error: CgroupLimitFailed io.max=259:0 rbps=1048576: No such file or directory (that controller is not delegated here)"
+  },
+  "proc_hide": {
+   "build_stdout": "built /tmp/pk1129v-our5ridz/pp/pack.json in 0.5 ms\nlayers: host(base), prochide(static), tools(live)\nentries: 23 (bind 15, dev 1, proc 1, symlink 5, tmpfs 1)\nwinners: 0\nhidden: /proc/interrupts empty-file prochide (procfs); /proc/stat empty-file prochide (procfs); /proc/self skipped-symlink prochide; /proc/nothere absent prochide; /dev/full empty-file prochide (dev)\nnote: hide /proc/self: it is a symlink in the pack's proc; not hidden\nnote: --at /vtools=/tmp/pk1129v-our5ridz/tools has no .aos/ (taken as is)\n",
+   "host_sizes": {
+    "/proc/interrupts": 16216,
+    "/proc/stat": 3387
+   },
+   "probe": {
+    "plain": {
+     "top -bn1": {
+      "rc": 0,
+      "lines": 11,
+      "err": "",
+      "first": "top - 10:55:29 up  3:24,  0 users,  load average: 2.18, 2.06, 2.33",
+      "has_load_line": true,
+      "has_cpu_line": true,
+      "has_mem_line": true
+     },
+     "vmstat": {
+      "rc": 0,
+      "lines": 3,
+      "err": "",
+      "first": "procs -----------memory---------- ---swap-- -----io---- -system-- -------cpu-------"
+     },
+     "ps -e": {
+      "rc": 0,
+      "lines": 4,
+      "err": "",
+      "first": "    PID TTY          TIME CMD"
+     },
+     "ps aux": {
+      "rc": 0,
+      "lines": 4,
+      "err": "",
+      "first": "USER         PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND"
+     },
+     "ps -o pid,lstart": {
+      "rc": 0,
+      "lines": 4,
+      "err": "",
+      "first": "    PID                  STARTED"
+     },
+     "uptime": {
+      "rc": 0,
+      "lines": 1,
+      "err": "",
+      "first": " 10:55:29 up  3:24,  0 users,  load average: 2.18, 2.06, 2.33"
+     },
+     "free -m": {
+      "rc": 0,
+      "lines": 3,
+      "err": "",
+      "first": "               total        used        free      shared  buff/cache   available"
+     },
+     "getconf _NPROCESSORS_ONLN": {
+      "rc": 0,
+      "lines": 1,
+      "err": "",
+      "first": "16"
+     },
+     "nproc": {
+      "rc": 0,
+      "lines": 1,
+      "err": "",
+      "first": "16"
+     },
+     "python os.getloadavg()": [
+      2.18017578125,
+      2.05908203125,
+      2.32958984375
+     ],
+     "python os.cpu_count()": 16,
+     "sizes": {
+      "/proc/interrupts": 16216,
+      "/proc/stat": 3387,
+      "/proc/loadavg": 25,
+      "/proc/softirqs": 2097,
+      "/proc/meminfo": 1615
+     },
+     "write /proc/stat": "Permission denied",
+     "mounts": [
+      "/dev/null",
+      "/dev/zero",
+      "/dev/full",
+      "/dev/random",
+      "/dev/urandom"
+     ],
+     "ns_check": "ok",
+     "start_exit": "code 0"
+    },
+    "hidden": {
+     "top -bn1": {
+      "rc": 0,
+      "lines": 7,
+      "err": "",
+      "first": "Tasks: 3 total, 1 running, 2 sleep, 0 d-sleep, 0 stopped, 0 zombie",
+      "has_load_line": false,
+      "has_cpu_line": false,
+      "has_mem_line": false
+     },
+     "vmstat": {
+      "rc": 1,
+      "lines": 0,
+      "err": "vmstat: Unable to create system stat structure",
+      "first": ""
+     },
+     "ps -e": {
+      "rc": 0,
+      "lines": 4,
+      "err": "",
+      "first": "    PID TTY          TIME CMD"
+     },
+     "ps aux": {
+      "rc": 1,
+      "lines": 2,
+      "err": "ps: Unable to get system boot time",
+      "first": "USER         PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND"
+     },
+     "ps -o pid,lstart": {
+      "rc": 1,
+      "lines": 2,
+      "err": "ps: Unable to get system boot time",
+      "first": "    PID                  STARTED"
+     },
+     "uptime": {
+      "rc": 0,
+      "lines": 1,
+      "err": "",
+      "first": " 10:55:29 up  3:24,  0 users,  load average: 2.18, 2.06, 2.33"
+     },
+     "free -m": {
+      "rc": 0,
+      "lines": 3,
+      "err": "",
+      "first": "               total        used        free      shared  buff/cache   available"
+     },
+     "getconf _NPROCESSORS_ONLN": {
+      "rc": 0,
+      "lines": 1,
+      "err": "",
+      "first": "16"
+     },
+     "nproc": {
+      "rc": 0,
+      "lines": 1,
+      "err": "",
+      "first": "16"
+     },
+     "python os.getloadavg()": [
+      2.18017578125,
+      2.05908203125,
+      2.32958984375
+     ],
+     "python os.cpu_count()": 16,
+     "sizes": {
+      "/proc/interrupts": 0,
+      "/proc/stat": 0,
+      "/proc/loadavg": 25,
+      "/proc/softirqs": 2097,
+      "/proc/meminfo": 1615
+     },
+     "write /proc/stat": "Read-only file system",
+     "mounts": [
+      "/dev/null",
+      "/dev/zero",
+      "/dev/full",
+      "/dev/random",
+      "/dev/urandom",
+      "/proc/interrupts",
+      "/proc/stat",
+      "/dev/full"
+     ],
+     "ns_check": "ok",
+     "start_exit": "code 0",
+     "dev_full_zero_bytes": [
+      "0",
+      "4"
+     ]
+    }
+   },
+   "changed": [
+    "top -bn1",
+    "vmstat",
+    "ps aux",
+    "ps -o pid,lstart"
+   ]
+  },
+  "leftovers": {
+   "before": {
+    "procs": [],
+    "mounts": [],
+    "tmps": []
+   },
+   "after": {
+    "procs": [],
+    "mounts": [],
+    "tmps": []
+   },
+   "scope_left": []
+  }
+ },
+ "seconds": 12.1
+}

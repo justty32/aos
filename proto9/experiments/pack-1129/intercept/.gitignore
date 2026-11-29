@@ -1,0 +1,4 @@
+# the compiled launcher (run.py builds it from gate.c)
+layers/gate/usr/local/libexec/aos-gate/gate
+# the repo root ignores every bin/; these are hand-made symlinks of the example layer
+!bin/

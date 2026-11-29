@@ -1,0 +1,7 @@
+#!/bin/sh
+# work.real: the real program behind /usr/local/bin/work. Prints "start NAME T", sleeps WORK_SLEEP seconds
+# (default 0.3), prints "end NAME T" (T = wall clock, seconds since 1970, same clock as the scheduler's log).
+name=${1:-work}
+echo "start $name $(date +%s.%N)"
+sleep "${WORK_SLEEP:-0.3}"
+echo "end $name $(date +%s.%N)"
