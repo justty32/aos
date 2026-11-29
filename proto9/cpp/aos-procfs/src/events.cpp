@@ -33,19 +33,26 @@ Events::~Events() = default;
 uint64_t Events::push(std::string_view text) {
     Impl& m = *impl_;
     std::string t = clean(text, m.lim.max_line);
-    std::lock_guard<std::mutex> g(m.mu);
-    if (m.ended) return 0;
-    uint64_t seq = m.next_seq++;
-    std::string line = std::to_string(seq) + " " + t + "\n";
-    m.bytes += line.size();
-    m.ring.push_back(std::move(line));
-    while (m.ring.size() > m.lim.max_events || (m.bytes > m.lim.max_bytes && m.ring.size() > 1)) {
-        m.bytes -= m.ring.front().size();
-        m.ring.pop_front();
-        ++m.first;
-        ++m.dropped;
+    uint64_t seq;
+    std::vector<uint64_t> kh;
+    std::function<void(uint64_t)> w;
+    {
+        std::lock_guard<std::mutex> g(m.mu);
+        if (m.ended) return 0;
+        seq = m.next_seq++;
+        std::string line = std::to_string(seq) + " " + t + "\n";
+        m.bytes += line.size();
+        m.ring.push_back(std::move(line));
+        while (m.ring.size() > m.lim.max_events || (m.bytes > m.lim.max_bytes && m.ring.size() > 1)) {
+            m.bytes -= m.ring.front().size();
+            m.ring.pop_front();
+            ++m.first;
+            ++m.dropped;
+        }
+        m.serve(kh, w);
     }
-    m.serve();
+    // 通知 poll 的人在放開 mu 之後：通知要拿 Fs 的鎖，拿著 mu 等它，回答的線一要 mu 就跟著等
+    Impl::wake_all(kh, w);
     return seq;
 }
 
@@ -111,8 +118,10 @@ bool Events::Impl::take(Reader& r, uint32_t size, std::string& out) {
             continue;
         }
         if (out.empty()) {
-            // 緩衝放不下一整行：給一段，下次接著給（不丟）
-            size_t n = std::min<size_t>(left, size);
+            // 緩衝放不下一整行（或剛好放滿）：給一段，下次接著給（不丟）。一樣留 1 byte 不填滿——
+            // 剛好填滿而那行也剛好給完時，核心送來的下一段 READ 會在這裡等（readv 很多小段時一段才幾十 byte）。
+            // 只有 1 byte 的 READ 沒辦法留，照給
+            size_t n = size > 1 ? size - 1 : 1;
             out.append(r.part, r.part_off, n);
             r.part_off += n;
         }
@@ -121,7 +130,7 @@ bool Events::Impl::take(Reader& r, uint32_t size, std::string& out) {
     return !out.empty();
 }
 
-void Events::Impl::serve() {
+void Events::Impl::serve(std::vector<uint64_t>& kh, std::function<void(uint64_t)>& w) {
     std::string out;
     for (auto it = held.begin(); it != held.end();) {
         auto rd = readers.find(it->fh);
@@ -141,8 +150,14 @@ void Events::Impl::serve() {
     for (auto& [fh, r] : readers)
         if (r.armed && ready(r)) {
             r.armed = false;
-            if (wake) wake(r.kh);
+            kh.push_back(r.kh);
         }
+    if (!kh.empty()) w = wake;
+}
+
+void Events::Impl::wake_all(const std::vector<uint64_t>& kh, const std::function<void(uint64_t)>& w) {
+    if (w)
+        for (uint64_t k : kh) w(k);
 }
 
 int Events::Impl::open(uint64_t fh) {
@@ -197,17 +212,23 @@ uint32_t Events::Impl::poll(uint64_t fh, uint64_t kh) {
     std::lock_guard<std::mutex> g(mu);
     auto rd = readers.find(fh);
     if (rd == readers.end()) return POLLERR;
-    if (ready(rd->second)) return POLLIN | POLLRDNORM;
-    // 協議准伺服器不管 SCHEDULE_NOTIFY 一律通知；有東西時通知一次就解除，核心會再來問
+    // 每次問都記下 kh、等下一則（現在就有東西也記）：EPOLLET 的人拿到可讀之後核心不會再來問，
+    // 要等我們通知才再問；只在「沒東西」時記，第一次之後的事件就都沒通知。協議准伺服器不管 SCHEDULE_NOTIFY
+    // 一律通知、多通知也無妨；通知一次就清，核心被叫醒會再來問、再記
     rd->second.kh = kh;
     rd->second.armed = true;
-    return 0;
+    return ready(rd->second) ? POLLIN | POLLRDNORM : 0;
 }
 
 void Events::Impl::finish() {
-    std::lock_guard<std::mutex> g(mu);
-    ended = true;
-    serve();
+    std::vector<uint64_t> kh;
+    std::function<void(uint64_t)> w;
+    {
+        std::lock_guard<std::mutex> g(mu);
+        ended = true;
+        serve(kh, w);
+    }
+    wake_all(kh, w);
 }
 
 void Events::Impl::detach() {
@@ -256,7 +277,9 @@ void Fs::Impl::op_poll(const Req& r) {
 }
 
 void Fs::Impl::notify_poll(uint64_t kh) {
-    std::lock_guard<std::mutex> g(nmu);
+    // pmu、不是 nmu：notify_gone 可能在核心裡等（見 internal.hpp），poll 的通知不排在它後面。FUSE_NOTIFY_POLL
+    // 在核心裡只叫醒等的人、不等任何東西
+    std::lock_guard<std::mutex> g(pmu);
     if (fd < 0) return;
     fuse_notify_poll_wakeup_out o{};
     o.kh = kh;

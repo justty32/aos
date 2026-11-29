@@ -166,6 +166,7 @@ bool Fs::remove_tree(const std::string& path) {
 }
 
 void Fs::Impl::notify_gone(uint64_t parent_nid, const std::string& leaf) {
+    // 這個 writev 可能在核心裡等到那夾還沒回的 LOOKUP 回了才回來：拿著 nmu 時別的通知都不用 nmu（poll 用 pmu）
     std::lock_guard<std::mutex> g(nmu);
     if (fd < 0) return;   // 沒掛、或 unmount 已經關掉
     fuse_notify_inval_entry_out o{};
@@ -216,7 +217,7 @@ void Fs::mount(const std::string& mountpoint) {
     for (auto& e : m.events) {
         // 事件流的讀由推事件的那條線回；拿著事件流的鎖寫，unmount 先 detach 再關 fd
         e->impl().answer = [&m](uint64_t unique, int err, const void* data, size_t len) { m.reply(unique, err, data, len); };
-        e->impl().wake = [&m](uint64_t kh) { m.notify_poll(kh); };
+        e->impl().wake = [&m](uint64_t kh) { m.notify_poll(kh); };   // 推事件的線放開事件流的鎖之後才叫
         m.any_wait = true;
     }
     m.live_threads = m.opt.threads;
@@ -265,7 +266,9 @@ void Fs::unmount() {
     for (auto& c : m.ctls) c->impl()->detach();   // 之後做完的指令不再往這個 fd 回
     for (auto& e : m.events) e->impl().detach();
     {
+        // 兩種通知的鎖都拿，之後誰都不再往這個 fd 寫。先 nmu 再 pmu：拿著 pmu 的人不等別的鎖，不會反過來等
         std::lock_guard<std::mutex> g(m.nmu);
+        std::lock_guard<std::mutex> g2(m.pmu);
         if (all_gone) close(m.fd);
         m.fd = -1;
     }

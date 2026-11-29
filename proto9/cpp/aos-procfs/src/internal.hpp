@@ -78,8 +78,8 @@ struct Events::Impl {
         uint64_t next = 1;                // 下一則要給的序號
         std::string part;                 // 正在給的那一行（事件或 lost 行）
         size_t part_off = 0;              // 那一行已經給到哪
-        uint64_t kh = 0;                  // poll 的 kh（armed＝有人在 poll、有東西時要通知核心）
-        bool armed = false;
+        uint64_t kh = 0;                  // poll 的 kh（armed＝核心問過 poll、下一次有東西時要通知核心）
+        bool armed = false;               // 每次 POLL 都設（有沒有東西都設：EPOLLET 的人只在被通知時才再問），通知一次就清
     };
     std::unordered_map<uint64_t, Reader> readers;   // 照 fh
     struct Held {
@@ -88,9 +88,11 @@ struct Events::Impl {
     };
     std::deque<Held> held;                // 留著沒回的 READ，照先來後到
 
-    // mount 時由 Fs 給、detach 時清掉（拿著 mu 改、拿著 mu 叫，所以 detach 之後不會再往 /dev/fuse 寫）
+    // mount 時由 Fs 給、detach 時清掉。answer 拿著 mu 改、拿著 mu 叫，所以 detach 之後不會再往 /dev/fuse 寫回覆
     std::function<void(uint64_t unique, int err, const void* data, size_t len)> answer;
-    std::function<void(uint64_t kh)> wake;   // 送 FUSE_NOTIFY_POLL
+    // 送 FUSE_NOTIFY_POLL。拿著 mu 抄一份、放開 mu 才叫（通知要拿 Fs 的 pmu；拿著 mu 等別的鎖，回答的線就可能跟著等）；
+    // detach 之後才叫到也沒關係：notify_poll 在 pmu 底下看 fd，unmount 關 fd 前會先拿 pmu
+    std::function<void(uint64_t kh)> wake;
 
     // 回答的線上叫
     int open(uint64_t fh);                // 0 或 EBUSY
@@ -103,7 +105,9 @@ struct Events::Impl {
     // 以下拿著 mu 叫
     bool take(Reader& r, uint32_t size, std::string& out);   // 照「整行」裝到 out；裝到東西回 true
     bool ready(const Reader& r) const { return r.part_off < r.part.size() || r.next < next_seq || ended; }
-    void serve();                         // 回能回的留著的讀、通知在 poll 的人
+    // 回能回的留著的讀；要通知的 poll 的 kh 放進 kh、wake 抄進 w，叫的人放開 mu 之後再叫 wake_all
+    void serve(std::vector<uint64_t>& kh, std::function<void(uint64_t)>& w);
+    static void wake_all(const std::vector<uint64_t>& kh, const std::function<void(uint64_t)>& w);   // 不拿著 mu 叫
 };
 
 // ---------- 節點表 ----------
@@ -214,7 +218,12 @@ struct Fs::Impl {
     std::atomic<bool> ctl_stream{false};  // 核心夠新（協議 7.31 起，一定認得 FOPEN_STREAM）：每次 write() 的第一段位置是 0
 
     int fd = -1;
-    std::mutex nmu;                       // 寫通知（notify_gone）與 unmount 關 fd 互斥：不往關掉、可能被別人拿去用的 fd 寫
+    // 寫通知與 unmount 關 fd 互斥：不往關掉、可能被別人拿去用的 fd 寫。兩種通知各一把：notify_gone 的 writev
+    // 可能在核心裡等（要拿夾的鎖，那夾有 LOOKUP 還沒回就等到回了），poll 的通知不能排在它後面——
+    // 推事件的線（aos-daemon 拿著自己的鎖推）會跟著等，回答的線要那把鎖時就再也回不了那個 LOOKUP。
+    // unmount 關 fd 時兩把都拿（先 nmu 再 pmu）；拿著 pmu 的人從不等別的鎖
+    std::mutex nmu;                       // notify_gone
+    std::mutex pmu;                       // notify_poll
     std::string mnt;
     bool created_dir = false;
     bool is_mounted = false;

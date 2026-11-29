@@ -170,19 +170,23 @@ demo 的參數：`NAME MOUNTPOINT [--threads N] [--socket] [--ctl-wait] [--no-ma
 - **留多少**：`max_events`（預設 1024 則）與 `max_bytes`（預設 256 KiB，含序號與換行；至少留最新一則）先碰到哪個算哪個，滿了丟最舊的。只在記憶體裡，擁有者重起之後序號從 1 重來。
 - **人數上限**：同時開著最多 `max_readers`（預設 16）個，再開 `EBUSY`；正在等的讀最多也是這麼多（同一個 fd 好幾條線一起讀才會碰到），再多那次讀 `EBUSY`。關掉就空出來。
 
-**怎麼做到「讀的人等、回答的線不等」**：跟「做完才回」的 ctl 同一招。沒有新事件時，回答的線把那次 READ 的 unique 記在事件流上就去答別的請求（測試：16 個人都在等時讀 `status`、寫 ctl、`ls` 都在幾 ms 內回）。`push` 的那條線（daemon 自己的）推進來時，拿著事件流的鎖把留著的讀一個個回掉。卸載時先回完（EOF），關 `/dev/fuse` 之前讓事件流不再回覆。
+**怎麼做到「讀的人等、回答的線不等」**：跟「做完才回」的 ctl 同一招。沒有新事件時，回答的線把那次 READ 的 unique 記在事件流上就去答別的請求（測試：16 個人都在等時讀 `status`、寫 ctl、`ls` 都在幾 ms 內回）。`push` 的那條線（daemon 自己的）推進來時，拿著事件流的鎖把留著的讀一個個回掉（回覆只是寫 `/dev/fuse`，不等）；要叫醒 poll 的人，**放開事件流的鎖之後**才送（見下一段）。卸載時先回完（EOF），關 `/dev/fuse` 之前讓事件流不再回覆。
+
+**跟 `remove_tree` 同時動不會卡死（11-29 晚，審查 H-1 的修正）**：`remove_tree` 送的 `FUSE_NOTIFY_INVAL_ENTRY` 在核心裡要拿那個夾的鎖，那夾有 LOOKUP 還沒回就**等到它回了**才回來。以前 poll 的通知跟它共用一把鎖、而且是拿著事件流的鎖送的：A 線 `remove_tree` 在核心裡等一個 LOOKUP → B 線推事件、拿著事件流的鎖等那把通知鎖 → 回答的線碰到任何事件流的請求（讀、poll、開、關）就等事件流的鎖 → 那個 LOOKUP 永遠沒人回。整個掛載卡死，行程殺不掉（D 狀態），只能 abort 連線（審查的人重現了；aos-daemon 的 `forget` 與收屍推 `exit` 就是這兩條線）。現在：(1) 推事件、`end()` 都只在鎖裡記下要叫醒誰，放開鎖才送通知，回答的線要事件流的鎖時不會等到核心；(2) poll 的通知自己一把鎖（`pmu`），不排在 `notify_gone` 後面——`FUSE_NOTIFY_POLL` 在核心裡只叫醒等的人、不等任何東西，所以 **`push` 不會卡住**，擁有者拿著自己的鎖推也安全（aos-daemon 拿著 `S.mu` 推 `kill`、`status` 也要 `S.mu`：以前就算只做了 (1)，`notify_gone` 在等時 `push` 還是會等那把共用的鎖，一條回答的線又在等 `S.mu`，照樣卡死；測試量到過）。`unmount` 關 fd 時兩把都拿（先 `nmu` 再 `pmu`），之後誰都不再往那個 fd 寫；放開事件流的鎖之後才送的通知遇到已經關掉的 fd 就不送。
 
 **訊號（INTERRUPT）**：有事件流時回答的線會理 INTERRUPT：那次讀還留著就當場回 `EINTR`，等的人馬上放開（測試量到約 2～3 ms；`kill -9`、`timeout 0.5 cat events` 也一樣）。Python 的 `os.read` 碰到 `EINTR` 會自己重讀（PEP 475），訊號處理丟例外才會出來（`Ctrl-C` 就是）。
 
-**poll／select／epoll**：有做。沒有新事件時回「不可讀」並記下核心給的 kh，有新事件（或結束）時送 `FUSE_NOTIFY_POLL` 叫醒（測試：`select` 先 0.3 秒不可讀、推一則就醒）。以前庫對 POLL 回 `ENOSYS`，核心就當整個掛載不支援、一律報可讀；現在庫自己回，**其他的檔照舊一律報可讀可寫**（內容都在記憶體裡，讀寫當場回；做完才回的 ctl 寫的時候會等，這點跟以前一樣不準）。
+**poll／select／epoll**：有做。沒有新事件時回「不可讀」；**每次核心來問（有沒有新事件都一樣）都記下它給的 kh**，下一則推進來（或結束）時送一次 `FUSE_NOTIFY_POLL` 叫醒，送了就清、等核心再來問（測試：`select` 先 0.3 秒不可讀、推一則就醒）。以前只在「不可讀」時記：`EPOLLET`（邊緣觸發）的 epoll 拿到一次可讀之後核心不會再來問，要被叫醒才問，所以第一則之後的事件都叫不醒它（11-29 晚審查 M-1，已修；測試：level 與 edge 各推 5 則，每則都醒）。多送的通知沒關係（核心看到沒人在等那個 kh 就丟掉）。以前庫對 POLL 回 `ENOSYS`，核心就當整個掛載不支援、一律報可讀；現在庫自己回，**其他的檔照舊一律報可讀可寫**（內容都在記憶體裡，讀寫當場回；做完才回的 ctl 寫的時候會等，這點跟以前一樣不準）。
 
 **核心那邊要知道的兩件**：
 - 開檔回 `FOPEN_DIRECT_IO | FOPEN_STREAM | FOPEN_NONSEEKABLE`：不走頁快取、沒有檔案位置（不能 `lseek`，`stat` 大小是 0）。`STREAM` 也讓同一個 fd 好幾條線一起讀時不在核心的位置鎖上排隊（那個鎖等的時候殺不掉）。
-- 一次大的讀（例 Python `read(1 << 20)`）核心會拆成幾個 READ（每個最多約 `max_pages` 頁，128～140 KiB，見「一次寫入的上限」），**前一個被填滿才送下一個**——後面那個要是在這裡等，讀的人明明拿到東西了還回不來。所以庫回的東西**總是至少留 1 byte 不填滿**（整行裝不下就不裝），一行也不准超過 64 KiB（`max_line` 設更大會被壓回 64 KiB）。測試：推 12000 則（約 190 KB）再 `read(1 << 20)`，兩次讀拿完、不等。
+- 一次大的讀（例 Python `read(1 << 20)`）核心會拆成幾個 READ（每個最多約 `max_pages` 頁，128～140 KiB，見「一次寫入的上限」），**前一個被填滿才送下一個**——後面那個要是在這裡等，讀的人明明拿到東西了還回不來。所以庫回的東西**總是至少留 1 byte 不填滿**（整行裝不下就不裝），一行也不准超過 64 KiB（`max_line` 設更大會被壓回 64 KiB）。測試：推 12000 則（約 190 KB）再 `read(1 << 20)`，兩次讀拿完、不等。「緩衝放不下一整行、給一段」那條路以前會剛好填滿：`readv` 給很多 1 byte 的小段時，核心一個 READ 只裝得下 `max_pages` 段（這台 34 byte），一行剛好 34 byte 就填滿、下一個 READ 在這裡等、`readv` 回不來（11-29 晚審查 L-3，重現了）。現在那條路也留 1 byte（給 `size - 1`，剩下的下次給）；只有 1 byte 的 READ 沒辦法留，照給。測試：`readv` 300 個 1 byte 的小段，推 4～125 byte 的行各一則，每則都當場拿到。
 
 **沒做、要知道的**：沒有「從某個序號接著讀」（擁有者重起、或讀的人重開檔，從現在或最舊的開始）；序號重起從 1 來，讀的人分不出「daemon 重起了」，要靠事件文字（daemon 可以起來時推一行）；不擋讀的人是誰（能開這個檔的都能讀，權限照檔的 0444 與掛載點的路）；`Events` 跟著 `Fs` 活，`remove_tree` 不給拿。
 
 測試（`tests/events.py`＋`tests/events_more.py` 65 條全過）：檔是 0444、大小 0；等著的讀一推就醒（約 2 ms）、內容 `1 hello  world`（空白照留）；後開的從現在讀；寫不進去；`cat` 沒有新的就等（`timeout` 收掉）；`--events-oldest` 新開的拿到留著的 4..8、沒有 `lost`、接著 `EAGAIN`，統計對；5 個人同時讀 50 則，各自全拿、照順序、每次讀都是整行（一條回答的線與 `--threads 4` 各一次）；只留 8 則時落後的人拿到 `lost 1..12` 再 13..20，沒落後的人沒有 `lost`；`--events-bytes 60` 時留著的不超過 60 byte；5 byte 的小緩衝一段段拼回原樣；`--events-line 10` 截在 10 byte、不切半個 α；一次讀 1 MiB 拿 190 KB 不等；SIGUSR1、SIGKILL、`timeout 0.5 cat` 都當場放開、之後沒有留著的讀、再讀照常（一條與四條回答的線各一次）；`endevents` 時等著的人拿到剩下的再 EOF、還沒開始讀的也是、之後 `cat` 當場結束、再推失敗；4 個人等著時伺服器收到 SIGTERM，3 個 `cat` 都退 0、Python 讀到 EOF、伺服器退 0、掛載沒了；16 個人等著時 `status`、ctl、`ls` 都快，第 17 個開檔 `EBUSY`、關一個就開得了、一則叫醒全部 16 個；`O_NONBLOCK` 沒有新的當場 `EAGAIN`；`select` 推之前不可讀、推了就醒，`status` 的 `select` 照舊當場可讀。
+
+11-29 晚審查 H-1、M-1、L-3 的修正另有 `tests/events_race.py`（8 條，還沒排進 `make test`：這件只動事件流的檔，`Makefile` 要再加一行 `python3 tests/events_race.py`，約 20 秒）：`race1`、`race4`——小伺服器 `tests/events_race.cpp`（測試自己用 g++ 連 `build/libaos-procfs.a` 編，不動 `Makefile`）一條線在 `procs/` 底下一直加夾、`remove_tree`，另一條拿著鎖 L 一直推事件，`status` 產生內容也要 L；外面 6 條線 `stat` 不存在的名字、3 條 poll＋讀 `events`、1 條開關 `events`、2 條讀 `status`，跑 6 秒，回答的線 1 條與 4 條各一次；兩邊的數字 3 秒不動就算卡住、abort 連線收場。`epollet`——level 與 edge 各推 5 則，每則 `epoll_wait` 都醒、都讀得到。`readv`——見上面「核心那邊」。改之前的庫：`race1`、`race4` 一兩秒內就卡住（abort 收場），`epollet` 的 edge 第 2 則起叫不醒，`readv` 在 34 byte 那行卡住；只做 (1)、poll 通知照舊用 `nmu` 時 `race1` 照樣卡住（`race4` 那次過了）。改之後連跑 6 次 8 條全過；整個 `make test` 照過（`fields-test` 5、`run.py` 40、`ctl_wait.py` 45、`ctl_split.py` 35、`mail.py` 36、`tree.py` 36、`events.py` 65，在 e353e6a0c 之後的 HEAD 的一份拷貝裡加上這件改動跑；`5 byte` 小讀現在一次拿 4 byte，照樣拼回原樣）。
 
 ## 拿掉整棵（`Fs::remove_tree`，11-26）
 
