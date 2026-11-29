@@ -275,10 +275,23 @@ int open_src(const std::string& src, const std::string& beneath, int flags, cons
     return fd;
 }
 
-int clone_src(const std::string& src, const std::string& beneath, std::string& real, std::string& step) {
+// 可寫 bind 的來源是哪個檔案系統的哪個夾（src_id 量；nest_problem 用）。README「可寫來源不能巢狀」【擬，main 加；可以單獨撤】
+struct SrcId {
+    bool ok = false;
+    dev_t dev = 0;        // mountinfo 的 major:minor（同一塊檔案系統的每個 bind 都一樣）
+    std::string path;     // 在那塊檔案系統裡的路徑（mountinfo 的 root 欄＋掛載點以下那段）
+    std::string real;     // 開到的位置（給訊息看）
+    dev_t sdev = 0;       // stat 的 dev、ino（「同一個夾」用）
+    ino_t sino = 0;
+};
+SrcId src_id(int fd);
+std::string nest_problem(int root, const std::string& dst, const SrcId& s, int clone);
+
+int clone_src(const std::string& src, const std::string& beneath, std::string& real, std::string& step, SrcId* sid = nullptr) {
     int fd = open_src(src, beneath, 0, "bind source", step);
     if (fd < 0) return -1;
     real = fd_path(fd);
+    if (sid) *sid = src_id(fd);
     int c = open_tree(fd, "", OPEN_TREE_CLONE | OPEN_TREE_CLOEXEC | AT_EMPTY_PATH);
     if (c < 0 && errno == EINVAL) c = open_tree(fd, "", OPEN_TREE_CLONE | OPEN_TREE_CLOEXEC | AT_EMPTY_PATH | AT_RECURSIVE);
     int e = errno;
@@ -365,8 +378,10 @@ std::string layout_problem(int root, const std::string& dst, bool rw_new);
 
 // 複製來的掛載掛進天空：nosuid、（nodev）、唯讀與否；傳播設成 private（daemon 握著的那一層是 slave、會收外面的掛卸，
 // 複製出來的那份要是不改，天空會在背後跟著外面變）
-void attach(int clone, int root, const std::string& dst, bool rw, bool nodev, const std::string& what) {
+void attach(int clone, int root, const std::string& dst, bool rw, bool nodev, const std::string& what, const SrcId* sid = nullptr) {
     if (std::string bad = layout_problem(root, dst, false); !bad.empty()) layout_die(bad);
+    if (rw && sid)
+        if (std::string bad = nest_problem(root, dst, *sid, clone); !bad.empty()) layout_die(bad);
     int t = mkpoint(root, dst, is_dir_fd(clone));
     if (t < 0) point_die(dst, errno);
     uint64_t set = MOUNT_ATTR_NOSUID | (nodev ? MOUNT_ATTR_NODEV : 0) | (rw ? 0 : MOUNT_ATTR_RDONLY);
@@ -533,7 +548,7 @@ long mnt_id(int fd) {
 struct MiRow {
     long id = -1, parent = -1;
     dev_t dev = 0;
-    std::string point, fstype;
+    std::string point, fstype, root;   // root：這個掛載的根在它那塊檔案系統裡的路徑（mountinfo 第 4 欄）
     bool ro = false;
 };
 
@@ -551,6 +566,7 @@ std::vector<MiRow> my_mountinfo() {
         unsigned ma = 0, mi = 0;
         if (sscanf(dev.c_str(), "%u:%u", &ma, &mi) == 2) r.dev = makedev(ma, mi);
         r.point = unesc(point);
+        r.root = unesc(root);
         r.ro = opts.rfind("ro", 0) == 0 && (opts.size() == 2 || opts[2] == ',');
         out.push_back(std::move(r));
     }
@@ -620,8 +636,11 @@ std::string layout_problem(int root, const std::string& dst, bool rw_new) {
             return "mount at " + where + (where != dst ? " (given as " + dst + ")" : "") + " is " + std::to_string(n) + " levels below " +
                    p->point + ", the root of the writable mount it is in: the proc could rename " + folders[0] +
                    " and take the mount along (M-1). Put it at the first level of a writable mount: make the writable mount deeper "
-                   "(writable mounts at " + list + ", so each folder on the way is its own mount), or cover the whole first-level "
-                   "folder " + folders[0] + " instead";
+                   "(writable mounts at " + list +
+                   (p->fstype == "tmpfs" && p->root == "/" ? std::string()
+                                         : std::string(": bind the folders that are already there onto themselves, rw, each right "
+                                                       "where it shows (writable sources may not be nested otherwise)")) +
+                   ", so each folder on the way is its own mount), or cover the whole first-level folder " + folders[0] + " instead";
         }
     }
     if (rw_new)
@@ -629,6 +648,118 @@ std::string layout_problem(int root, const std::string& dst, bool rw_new) {
             if (m.point != where && under(m.point, where))
                 return "mount at " + where + " would hide the mount at " + m.point + " under it (a writable mount over a cover takes "
                        "the cover away); mount it elsewhere, or unmount " + m.point + " first";
+    return "";
+}
+
+// ---- 可寫來源不能巢狀【擬，main 加；可以單獨撤】（README 同名一節；RESULT.md 的 A5）
+// 一隻 proc 裡的可寫掛載 A 的夾（在它那塊檔案系統裡）是新的可寫 bind B 的來源的上層夾時，proc 經 A 改 B 的來源（或中間哪一層）的
+// 名字，B 連同裡面的遮罩整個被帶走，原本的路徑空出來給它寫；不改名也能經 A 直接走到 B 裡面、繞過 B 的遮罩。只准一種：B 正好掛在
+// 它的來源在 A 裡出現的位置（掛之前那裡的夾就是 B 的來源：同一個夾看兩次），掛上去後那個夾是掛載點、經哪條路都改不了名（EBUSY），
+// 經 A 走過去也進的是 B。反過來（B 的來源是已經在天空裡的可寫掛載的上層夾）拒：外面那條要先掛；只准 B 自己帶進來的那份裡，
+// A 的夾那個位置（與中間每一層）本來就是掛載的根、而且是同一個夾（start -in 的 child 綁 PARENT 的夾，連底下的掛載一起複製）。
+// 同一個夾兩次不算巢狀。
+// 比的是檔案系統（mountinfo 的 dev）與裡面的路徑（root 欄），跟 daemon 開到的那個 fd 量：symlink、bind 換過的名字都照真的算。
+
+SrcId src_id(int fd) {
+    SrcId s;
+    long id = mnt_id(fd);
+    std::string at = fd_path(fd);
+    struct stat st;
+    if (id < 0 || at.empty() || at[0] != '/' || fstat(fd, &st) != 0) return s;
+    for (const auto& m : my_mountinfo()) {
+        if (m.id != id) continue;
+        std::string tail;
+        if (m.point == "/") tail = at == "/" ? "" : at;
+        else if (at == m.point) tail = "";
+        else if (at.size() > m.point.size() && at.compare(0, m.point.size(), m.point) == 0 && at[m.point.size()] == '/')
+            tail = at.substr(m.point.size());
+        else return s;
+        s.path = (m.root == "/" ? "" : m.root) + tail;
+        if (s.path.empty()) s.path = "/";
+        s.dev = m.dev;
+        s.real = at;
+        s.sdev = st.st_dev;
+        s.sino = st.st_ino;
+        s.ok = !m.root.empty() && m.root[0] == '/';
+        return s;
+    }
+    return s;
+}
+
+// 在天空的 dst 放可寫 bind（來源 s，clone 是它還沒掛上的那份）之前查。回 "" 或拒的原因（英文，說怎麼改）
+std::string nest_problem(int root, const std::string& dst, const SrcId& s, int clone) {
+    if (!s.ok) return "writable bind at " + dst + ": cannot tell which folder its source is (writable sources may not be nested); refused";
+    auto below = [](const std::string& p, const std::string& top) {   // p 在 top 底下（不含相等）
+        return top == "/" ? p != "/" : p.size() > top.size() && p.compare(0, top.size(), top) == 0 && p[top.size()] == '/';
+    };
+    long rid = mnt_id(root);
+    auto mi = my_mountinfo();
+    std::vector<long> sky{rid};   // 天空裡的掛載（根那塊與它底下的；組天空時舊的根還墊在下面，不算）
+    for (bool grew = true; grew;) {
+        grew = false;
+        for (const auto& m : mi)
+            if (m.id != m.parent && std::find(sky.begin(), sky.end(), m.parent) != sky.end() &&
+                std::find(sky.begin(), sky.end(), m.id) == sky.end()) {
+                sky.push_back(m.id);
+                grew = true;
+            }
+    }
+    for (const auto& a : mi) {
+        if (a.id == rid || std::find(sky.begin(), sky.end(), a.id) == sky.end() || a.ro || a.dev != s.dev) continue;
+        if (a.fstype == "proc" || a.fstype == "sysfs" || a.fstype == "cgroup" || a.fstype == "cgroup2") continue;
+        if (std::find(NOT_W.begin(), NOT_W.end(), a.id) != NOT_W.end()) continue;
+        bool stacked = false;   // 同一個位置上面又疊了一個（start -in 蓋在 parent 的 tmpfs 上的那塊）：底下這個走不到
+        for (const auto& o : mi) stacked = stacked || (o.parent == a.id && o.point == a.point && o.id != a.id);
+        if (stacked) continue;
+        if (below(s.path, a.root)) {
+            std::string want = (a.point == "/" ? "" : a.point) + s.path.substr(a.root == "/" ? 0 : a.root.size());
+            bool pinned = false;
+            int fd = open_point(root, rel_of(dst), O_PATH);
+            if (fd >= 0) {
+                struct stat st;
+                pinned = fstat(fd, &st) == 0 && st.st_dev == s.sdev && st.st_ino == s.sino && fd_path(fd) == want;
+                close(fd);
+            }
+            if (!pinned)
+                return "writable bind at " + dst + ": its source " + s.real + " is inside the folder of the writable mount at " + a.point +
+                       " (writable sources may not be nested): through " + a.point + " the proc could rename the folder and take this "
+                       "mount, with any cover in it, along, or walk around the covers. Bind it exactly where that folder already "
+                       "shows, at " + want + " (the same folder seen twice is pinned: it cannot be renamed), or use folders that do "
+                       "not contain each other";
+        } else if (below(a.root, s.path)) {
+            // 准的一種：B 自己帶著的那份裡，A 的夾那個位置本來就掛著同一個夾（B 是連底下的掛載一起複製的，例 start -in 的 child
+            // 綁 PARENT 的 /work、/work/a 是 PARENT 釘住的那條）：那個夾在這份裡是掛載點（改名 EBUSY），經 B 走過去進的是那個掛載
+            std::string rel = a.root.substr(s.path == "/" ? 1 : s.path.size() + 1);
+            bool brought = false;
+            open_how how{};
+            how.flags = O_PATH | O_CLOEXEC;
+            how.resolve = RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS | RESOLVE_NO_MAGICLINKS;
+            int f = static_cast<int>(syscall(SYS_openat2, clone, rel.c_str(), &how, sizeof how));
+            int g = open_point(root, rel_of(a.point), O_PATH);
+            auto mount_root = [&](const std::string& r) {   // B 那份裡這個位置是一個掛載的根（中間每一層也要是，不然中間那層改得了名）
+                int x = static_cast<int>(syscall(SYS_openat2, clone, r.c_str(), &how, sizeof how));
+                struct statx sx{};
+                bool yes = x >= 0 && statx(x, "", AT_EMPTY_PATH | AT_SYMLINK_NOFOLLOW, 0, &sx) == 0 &&
+                           (sx.stx_attributes_mask & STATX_ATTR_MOUNT_ROOT) && (sx.stx_attributes & STATX_ATTR_MOUNT_ROOT);
+                if (x >= 0) close(x);
+                return yes;
+            };
+            if (f >= 0 && g >= 0) {
+                struct stat fs, gs;
+                brought = mount_root(rel) && fstat(f, &fs) == 0 && fstat(g, &gs) == 0 && mnt_id(g) == a.id && fs.st_dev == gs.st_dev &&
+                          fs.st_ino == gs.st_ino;
+                for (size_t i = 0; brought && i < rel.size(); ++i)
+                    if (rel[i] == '/') brought = mount_root(rel.substr(0, i));
+            }
+            if (f >= 0) close(f);
+            if (g >= 0) close(g);
+            if (!brought)
+                return "writable bind at " + dst + ": its source " + s.real + " holds the folder of the writable mount already at " +
+                   a.point + " (writable sources may not be nested): through " + dst + " the proc could rename that folder and take " +
+                   a.point + ", with any cover in it, along, or walk around the covers. List this outer one first and bind the inner "
+                   "one exactly where its folder shows inside it, or use folders that do not contain each other";
+        }
+    }
     return "";
 }
 
@@ -863,13 +994,14 @@ long attach_tree(int clone, int root, const std::string& dst) {
     // 2. 來源先全部拿好（bind 複製成還沒掛上的掛載；overlay 照外面的路徑疊好、也是還沒掛上的掛載），順便量出真實位置
     //    （ns.json 的 real），一條一行 "R<第幾個>\t<路徑>…" 先告訴 daemon（路徑照天空表的寫法跳脫，不會有 tab、換行）
     std::vector<int> clones(mounts.size(), -1);
+    std::vector<SrcId> sids(mounts.size());   // 可寫 bind 的來源（可寫來源不能巢狀）
     for (size_t i = 0; i < mounts.size(); ++i) {
         std::string step;
         std::vector<std::string> reals;
         if (mounts[i].from_parent || !mounts[i].in_src.empty() || !mounts[i].in_lower.empty()) continue;   // 下面在 parent 那裡拿
         if (mounts[i].kind == "bind") {
             std::string real;
-            if ((clones[i] = clone_src(mounts[i].src, mounts[i].beneath, real, step)) < 0) die(step, errno);
+            if ((clones[i] = clone_src(mounts[i].src, mounts[i].beneath, real, step, &sids[i])) < 0) die(step, errno);
             reals.push_back(real);
         } else if (mounts[i].kind == "overlay") {
             // 量 real 的那個 fd 直接拿去疊（README「從同一個 fd 量與複製」），疊好才關。
@@ -965,6 +1097,7 @@ long attach_tree(int clone, int root, const std::string& dst) {
             std::string step;
             if (!mounts[i].in_src.empty()) {
                 int fd = open_in_parent(proot, mounts[i].in_src, O_PATH, 0, "bind source", pa);
+                sids[i] = src_id(fd);   // 照 parent 那份 mount namespace 的 mountinfo 算（跟 child 抄來的那些掛載同一套）
                 struct statvfs sv;
                 if (mounts[i].rw && (fstatvfs(fd, &sv) != 0 || (sv.f_flag & ST_RDONLY)))
                     die("bind source " + mounts[i].in_src + " is read-only in " + pa + "'s ns, so it cannot be rw inside it", EROFS);
@@ -1061,7 +1194,7 @@ long attach_tree(int clone, int root, const std::string& dst) {
     for (const auto& e : cfg.ns) {
         if (e.kind == "bind") {
             long id = e.in_src.empty() ? -1 : mnt_id(clones[mi]);
-            attach(clones[mi], root, e.dst, e.rw, true, e.src);
+            attach(clones[mi], root, e.dst, e.rw, true, e.src, &sids[mi]);
             if (id >= 0) scrub_copied(root, root_id, {id}, aos_dev, cg_dev);
             ++mi;
         } else if (e.kind == "tmpfs") {
@@ -1511,7 +1644,8 @@ std::string live_mount(const Spawned& sp, int uid, const std::string& src, const
     std::string got;
     std::string e = in_ns_helper(sp, "mount", [&](int nsfd) {
         std::string r, step;
-        int c = clone_src(src, "", r, step);
+        SrcId sid;
+        int c = clone_src(src, "", r, step, &sid);
         if (c < 0) die(step, errno);
         enter_ns(nsfd, sp);
         int root = open("/", O_PATH | O_DIRECTORY | O_CLOEXEC);
@@ -1532,7 +1666,7 @@ std::string live_mount(const Spawned& sp, int uid, const std::string& src, const
         if (PR.rw_root >= 0) close(PR.rw_root);   // 那份複製沒掛在哪裡，關掉就沒了
         PR.rw_root = -1;
         long nid = mnt_id(c);
-        attach(c, root, dst, rw, true, src);
+        attach(c, root, dst, rw, true, src, &sid);
         say(report_fd, "R" + esc(r) + "\t" + std::to_string(nid) + "\n");
     }, &got);
     size_t tab = got.rfind('\t');

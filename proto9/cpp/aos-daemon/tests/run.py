@@ -317,11 +317,11 @@ def t_ns():
     if not check("ns: daemon up", d.pid, d.err()):
         return
     started(d, "main")
-    src = os.path.join(d.dir, "data")
+    src = os.path.join(host_dir("ns"), "data")
     os.makedirs(src, exist_ok=True)
     with open(os.path.join(src, "f"), "w") as f:
         f.write("data")
-    spsrc = os.path.join(d.dir, "dir with space")
+    spsrc = os.path.join(host_dir("ns"), "dir with space")
     os.makedirs(spsrc, exist_ok=True)
     ns = base_ns(d.dir) + [bind(src, "/ro"), bind(src, "/rw", True), symlink("/ro/f", "/link"), ent("tmpfs", "/scratch"),
                            bind(spsrc, "/with space")]
@@ -2891,7 +2891,7 @@ def t_inpacksec():
     d = Daemon("inpacksec")
     if not check("inpacksec: daemon up", d.pid and started(d, "main"), d.err()):
         return
-    proj, other = os.path.join(d.dir, "proj"), os.path.join(d.dir, "other")
+    proj, other = os.path.join(host_dir("inpacksec"), "proj"), os.path.join(host_dir("inpacksec"), "other")
     write_json(proj + "/.git/secret", "s")
     write_json(proj + "/a/s/hidden", "h")
     write_json(proj + "/b/s/hidden", "h")
@@ -3015,7 +3015,7 @@ def inpacksec_review2(d, proj):
         return
     os.chmod(d.dir, 0o777)   # uid 1 的 parent 要寫 ready
     # N4：uid 1 的 parent，可寫的 bind 底下是外面使用者的夾（0755，uid 1 寫不了）；child 的掛載點照舊由 daemon 用自己的權限建
-    nop, okw = os.path.join(d.dir, "nopriv"), os.path.join(d.dir, "okw")
+    nop, okw = os.path.join(host_dir("inpacksec"), "nopriv"), os.path.join(host_dir("inpacksec"), "okw")
     os.makedirs(nop)
     os.makedirs(okw)
     os.chmod(okw, 0o777)
@@ -3029,7 +3029,7 @@ def inpacksec_review2(d, proj):
     r1 = d.ctl("start -in pq " + kid(d, "n4v", ["sleep"], [ent("tmpfs", "/ok/made")], uid=1))
     check("inpacksec: N4 ... in a folder uid 1 can write -> done", r1 == (0, "done", "-") and os.path.isdir(okw + "/made"), r1)
     # N1：uid 1 的 parent 自己 unshare user namespace，chroot 到自己可寫的 /work2（底下 a/s 有遮罩、天空裡有 /proc）
-    p2 = os.path.join(d.dir, "proj2")
+    p2 = os.path.join(host_dir("inpacksec"), "proj2")
     write_json(p2 + "/a/s/hidden", "h")
     for root, dirs, files in os.walk(p2):
         os.chmod(root, 0o777)
@@ -3158,16 +3158,16 @@ def t_escape():
     d = Daemon("escape")
     if not check("escape: daemon up", d.pid and init_up(d), d.err()):
         return
-    work = os.path.join(d.dir, "work")
+    work = os.path.join(host_dir("escape"), "work")
     os.makedirs(os.path.join(work, ".git", "hooks"))
     with open(os.path.join(work, ".git", "config"), "w") as f:
         f.write("[core]\n")
-    decoy = os.path.join(d.dir, "decoy")          # 第二個工作夾的 .git 是指到 decoy 的 symlink
+    decoy = os.path.join(host_dir("escape"), "decoy")          # 第二個工作夾的 .git 是指到 decoy 的 symlink
     os.makedirs(decoy)
-    work2 = os.path.join(d.dir, "work2")
+    work2 = os.path.join(host_dir("escape"), "work2")
     os.makedirs(work2)
     os.symlink(decoy, os.path.join(work2, ".git"))
-    secret = os.path.join(d.dir, "secret")        # 外面有、天空裡沒放的夾
+    secret = os.path.join(host_dir("escape"), "secret")        # 外面有、天空裡沒放的夾
     os.makedirs(secret)
     ns = base_ns(d.dir) + [bind(work, "/work", True), bind(os.path.join(work, ".git"), "/work/.git")]
     init_ns = d.hostpid("main")
@@ -3587,7 +3587,7 @@ def t_livens():
     check("livens: ctl mount into it -> EIO, its root is not the daemon's (%s)" % r[2],
           r[0] == errno.EIO and "user namespace that is not the daemon's" in (r[2] or ""), r)
     # 第二次審查 N2：chroot 到自己可寫的 bind（外面的夾）：ctl mount 要是跟著它的根走，掛載點會建在外面那個夾裡
-    w = os.path.join(d.dir, "w-ch2")
+    w = os.path.join(host_dir("livens"), "w-ch2")
     os.makedirs(w)
     os.chmod(w, 0o777)
     r = d.ctl("start " + config(d.dir, "ch2", ["unshchroot", "/out", "ch2", "0 1 1", "/w"], uid=1, ns=base_ns(d.dir) + [bind(w, "/w", True)],
@@ -3648,7 +3648,7 @@ def t_livemount():
     gsrc = os.path.join(d.dir, "gitsrc")
     os.makedirs(gsrc)
     for name, how in (("m2a", "symlink"), ("m2b", "rename")):
-        w = os.path.join(d.dir, name)
+        w = os.path.join(host_dir("livemount"), name)
         os.makedirs(os.path.join(w, "proj", ".git"))
         os.makedirs(os.path.join(w, "tmp"))
         r = d.ctl("start " + config(d.dir, name, ["fsops", "/out", name],
@@ -3674,19 +3674,20 @@ def t_livemount():
         d.ctl("kill %s KILL" % name)
 
     # M3：uid 1 的 proc；/w 是外面的夾（0777），/w/own 是使用者的夾（0755，uid 1 寫不了）
-    w = os.path.join(d.dir, "m3")
+    w = os.path.join(host_dir("livemount"), "m3")
     os.makedirs(os.path.join(w, "own"))
     os.chmod(w, 0o777)
-    # 11-29 M-1 乙：/w/own/new 在 /w 裡兩層，現在先被位置的規則拒；「uid 1 建不了」那條改用 /own（own 自己可寫地 bind 在根上）
+    # 11-29 M-1 乙：/w/own/new 在 /w 裡兩層，現在先被位置的規則拒；「uid 1 建不了」那條改成 own 自己可寫地 bind 在 /w/own
+    #（可寫來源不能巢狀之後要掛在它原本的位置：以前是 /own）
     r = d.ctl("start " + config(d.dir, "m3", ["fsops", "/out", "m3"], uid=1,
-                                ns=base_ns(d.dir) + [bind(w, "/w", True), bind(os.path.join(w, "own"), "/own", True)]))
+                                ns=base_ns(d.dir) + [bind(w, "/w", True), bind(os.path.join(w, "own"), "/w/own", True)]))
     o = ops("m3", 1, [["symlink", "own", "/w/l"], ["symlink", "/w/own", "/w/la"]])
     check("livemount: M3 a uid-1 proc started and planted /w/l -> own, /w/la -> /w/own", r == (0, "done", "-") and o.count(" ok") == 2, (r, o))
     r1 = d.ctl("mount m3 %s /w/l/new" % src)
     r2 = d.ctl("mount m3 %s /w/la/new" % src)
     check("livemount: M3 ctl mount through the proc's symlinks -> EIO, nothing made in the user's folder (%s; %s)" % (r1[2], r2[2]),
           r1[0] == errno.EIO and r2[0] == errno.EIO and "symlink" in (r1[2] or "") and not os.listdir(os.path.join(w, "own")), (r1, r2))
-    r = d.ctl("mount m3 %s /own/new" % src)
+    r = d.ctl("mount m3 %s /w/own/new" % src)
     check("livemount: M3 ctl mount where uid 1 cannot create (the user's 0755 folder) -> EIO, nothing made (%s)" % r[2],
           r[0] == errno.EIO and "Permission denied" in (r[2] or "") and not os.listdir(os.path.join(w, "own")), r)
     r = d.ctl("mount m3 %s /w/new" % src)
@@ -3811,7 +3812,7 @@ def t_refer():
     if not check("refer: daemon up", d.pid and started(d, "main"), d.err()):
         return
     abi = int(d.status().get("landlock_abi", "0"))
-    h = os.path.join(d.dir, "h")
+    h = os.path.join(host_dir("refer"), "h")
     for p in ("rw/a/d", "rw/b", "rw/hid", "rw/lo", "rw/hi", "ro/a", "ro/b", "rw2"):
         os.makedirs(os.path.join(h, p), exist_ok=True)
     for p in ("rw/a/f", "rw/a/d/k", "rw/hid/secret", "ro/a/f"):
@@ -3963,7 +3964,7 @@ def t_refer2():
         check("refer2: (skip) this Linux is ABI %d (no REFER)" % abi, True)
         d.stop()
         return
-    h = os.path.join(d.dir, "h")
+    h = os.path.join(host_dir("refer2"), "h")
     for p in ("rw/b", "rw/hid2", "rw/hid3", "rw/sub/git/hooks", "rw/sub2/hid", "rw/top", "late/a", "late/b", "lro/a",
               "cover3", "gitro/hooks", "ro1", "pa/sub/a", "pa/sub/b", "pa2", "pacov/d"):
         os.makedirs(os.path.join(h, p), exist_ok=True)
@@ -4001,13 +4002,14 @@ def t_refer2():
     d.ctl("kill lm KILL")
 
     # 2. start -in 的 child：在它 rw bind 的 parent 夾裡跨夾行；到 /tmp、/out、另一個抄來的掛載 EXDEV；抄來的唯讀遮罩 EROFS；mknod EACCES
-    pns = base_ns(d.dir) + [bind(h + "/pa", "/w", True), bind(h + "/pa2", "/w2", True), bind(h + "/pacov", "/w/cov")]
+    # 可寫來源不能巢狀之後：parent 的 /w 改成 pa/sub、child 綁整個 /w（同一個夾，不算巢狀）；以前 /w＝pa、child 綁 /w/sub 到 /c
+    pns = base_ns(d.dir) + [bind(h + "/pa/sub", "/w", True), bind(h + "/pa2", "/w2", True), bind(h + "/pacov", "/w/cov")]
     r = d.ctl("start " + config(d.dir, "pa", ["refer", "/out", "pa", "[]"], ns=pns))
     cops = [["rename", "/c/a/f", "/c/b/f"], ["link", "/c/b/f", "/c/a/g"], ["file", "/c/x"],
             ["rename", "/c/x", "/tmp/x"], ["link", "/c/x", "/tmp/x"], ["rename", "/c/x", "/out/ch-x"], ["link", "/c/x", "/out/ch-x"],
             ["rename", "/c/x", "/w2/x"], ["link", "/c/x", "/w2/x"], ["rename", "/c/x", "/w/x"],
             ["rename", "/w/cov/f", "/w/cov/d/f"], ["link", "/w/cov/f", "/w/cov/d/g"], ["blk", "/c/blk"], ["blk", "/tmp/blk"]]
-    rc = d.ctl("start -in pa " + kid(d, "ch", ["refer", "/out", "ch", json.dumps(cops)], [bind("/w/sub", "/c", True)]))
+    rc = d.ctl("start -in pa " + kid(d, "ch", ["refer", "/out", "ch", json.dumps(cops)], [bind("/w", "/c", True)]))
     got = refer_results(d, "ch")
     check("refer2: start -in child with an rw bind of the parent's dir: started", r == rc == (0, "done", "-"), (r, rc, d.err()[-300:]))
     check("refer2: ... cross-dir rename and link in its rw bind: ok (host sees it)", refer_want(got, {
@@ -4104,7 +4106,7 @@ def t_cover():
     d = Daemon("cover")
     if not check("cover: daemon up", d.pid and started(d, "main"), d.err()):
         return
-    h = os.path.join(d.dir, "h")
+    h = host_dir("cover")   # 不放在 d.dir（可寫的 /out）底下：可寫來源不能巢狀（t_nestsrc）
     for p in ("rw/sub/git/hooks", "rw/a/b/s", "rw/d", "rw/top", "rw/git", "gitro/hooks", "ro/a/b", "ro/a/c", "x", "rr", "rw2", "rw/l0/git"):
         os.makedirs(os.path.join(h, p), exist_ok=True)
     write_json(h + "/rw/d/onefile", "x")
@@ -4122,7 +4124,7 @@ def t_cover():
 
     r = start("c2", [bind(h + "/gitro", "/w/sub/git")])
     check("cover: read-only bind 2 levels below the writable /w (/w/sub/git) -> cannot start (%s)" % r[2],
-          refused(r, "/w/sub/git", "/w") and "/w/sub" in r[2] and not os.path.exists(d.root + "/procs/c2"), r)
+          refused(r, "/w/sub/git", "/w") and "/w/sub" in r[2] and "onto themselves" in r[2] and not os.path.exists(d.root + "/procs/c2"), r)
     r = start("c3", [ent("tmpfs", "/w/a/b/s")])
     check("cover: tmpfs 3 levels below /w (/w/a/b/s) -> cannot start; the message names both folders on the way (%s)" % r[2],
           refused(r, "/w/a/b/s", "/w") and "/w/a" in r[2] and "/w/a/b" in r[2], r)
@@ -4185,9 +4187,90 @@ def t_cover():
     r2 = d.ctl("start -in pa " + kid(d, "k1", ["sleep"], [ent("tmpfs", "/w/y")]))
     check("cover: start -in: the child's tmpfs 2 levels below the parent's writable /w -> refused (%s); 1 level -> starts" % r1[2],
           r == (0, "done", "-") and refused(r1, "/w/sub/y", "/w") and r2 == (0, "done", "-"), (r, r1, r2))
-    r1 = d.ctl("start -in pa " + kid(d, "k3", ["sleep"], [bind("/w/sub", "/c", True), bind("/usr", "/c/a/u")]))
-    check("cover: start -in: the child's own writable bind /c (of the parent's /w/sub) with a bind 2 levels below it -> refused (%s)" % r1[2],
-          refused(r1, "/c/a/u", "/c"), r1)
+    # 可寫來源不能巢狀之後：child 的 rw bind 要掛在 /w/sub 自己的位置（以前掛在 /c）
+    r1 = d.ctl("start -in pa " + kid(d, "k3", ["sleep"], [bind("/w/sub", "/w/sub", True), bind("/usr", "/w/sub/a/u")]))
+    check("cover: start -in: the child's own writable bind /w/sub (of the parent's /w/sub) with a bind 2 levels below it -> refused (%s)" % r1[2],
+          refused(r1, "/w/sub/a/u", "/w/sub"), r1)
+    d.stop()
+
+
+def host_dir(test):
+    """測試用的外面的夾，放在 d.dir 外面（d.dir 是 base_ns 裡可寫的 /out；可寫來源不能巢狀，見 t_nestsrc）。"""
+    p = os.path.join(TMP, test + ".host")
+    os.makedirs(p, exist_ok=True)
+    return p
+
+
+def t_nestsrc():
+    """可寫來源不能巢狀【擬，main 加；可以單獨撤】（RESULT.md 的 A5）：一隻 proc 裡兩條可寫的 bind，一條的來源在另一條的來源底下，
+    就拒——除非裡面那條正好掛在它的來源在外面那條裡出現的位置（同一個夾看兩次＝釘住，改名 EBUSY）。起動、ctl mount -w、start -in 都查。"""
+    d = Daemon("nestsrc")
+    if not check("nestsrc: daemon up", d.pid and started(d, "main"), d.err()):
+        return
+    hd = host_dir("nestsrc")
+    P = hd + "/p"
+    H = P + "/H"
+    for q in ("H/git", "H/sub/git/hooks", "H/a/b/git"):
+        os.makedirs(os.path.join(P, q), exist_ok=True)
+    os.makedirs(hd + "/gitro/hooks", exist_ok=True)
+    os.makedirs(hd + "/x", exist_ok=True)
+    ns0 = base_ns(d.dir)
+
+    def nested(r):
+        return r[0] == errno.EIO and r[1] == "failed" and "writable sources may not be nested" in (r[2] or "")
+
+    def start(name, extra, toy=("sleep",)):
+        return d.ctl("start " + config(d.dir, name, list(toy), ns=ns0 + extra))
+
+    def host_untouched():
+        return sorted(os.listdir(P)) == ["H"] and sorted(os.listdir(H)) == ["a", "git", "sub"]
+
+    # A5：/up 是 H 的上一層（可寫）、/w 是 H（可寫）、遮罩在 /w/git
+    r = start("a5", [bind(P, "/up", True), bind(H, "/w", True), bind(hd + "/gitro", "/w/git")])
+    check("nestsrc: A5 (/up = H's parent rw, /w = H rw, cover at /w/git) -> cannot start, ConfigBad says where to put it (%s)" % r[2],
+          nested(r) and r[2].startswith("ConfigBad") and "/up/H" in r[2] and host_untouched(), r)
+    r = start("a5r", [bind(H, "/w", True), bind(P, "/up", True), bind(hd + "/gitro", "/w/git")])
+    check("nestsrc: the same with the outer one listed second -> cannot start (%s)" % r[2], nested(r) and host_untouched(), r)
+    r = start("else", [bind(H, "/w", True), bind(H + "/sub", "/s", True)])
+    check("nestsrc: H rw at /w and H/sub rw at /s (not where it shows in /w) -> cannot start, says /w/sub (%s)" % r[2],
+          nested(r) and "/w/sub" in r[2], r)
+    # 准的：同一個夾看兩次（釘住），一路釘下去
+    ops = [["rename", "/up/H", "/up/H.old"], ["rename", "/up/H/sub", "/up/H/sub.old"], ["rename", "/up/H/sub/git", "/up/H/sub/g2"],
+           ["put", "/up/H/sub/git/hooks/pre-commit", "evil"], ["mkdir", "/up/H/new"], ["rename", "/up/H/new", "/up/H/new2"]]
+    r = start("pin", [bind(P, "/up", True), bind(H, "/up/H", True), bind(H + "/sub", "/up/H/sub", True),
+                      bind(hd + "/gitro", "/up/H/sub/git")], toy=("refer", "/out", "pin", json.dumps(ops)))
+    got = refer_results(d, "pin")
+    check("nestsrc: pinned (P rw at /up, H rw at /up/H, H/sub rw at /up/H/sub, cover at /up/H/sub/git) -> starts; renames EBUSY, "
+          "write EROFS, inside works",
+          r == (0, "done", "-") and refer_want(got, {
+              "rename /up/H /up/H.old": "err EBUSY", "rename /up/H/sub /up/H/sub.old": "err EBUSY",
+              "rename /up/H/sub/git /up/H/sub/g2": "err EBUSY", "put /up/H/sub/git/hooks/pre-commit evil": "err EROFS",
+              "mkdir /up/H/new": "ok", "rename /up/H/new /up/H/new2": "ok"}, "pin")[0] and
+          not os.path.exists(H + "/sub/git/hooks/pre-commit") and os.path.isdir(H + "/new2"), (r, got))
+    r = start("same", [bind(H, "/w", True), bind(H, "/w2", True)])
+    r2 = start("ro", [bind(P, "/up", True), bind(H, "/r"), bind(hd + "/x", "/up/x2")])
+    check("nestsrc: the same folder rw twice (/w, /w2) and a read-only bind inside a writable source -> start (not nesting)",
+          r == (0, "done", "-") and r2 == (0, "done", "-"), (r, r2))
+    # ctl mount -w
+    r0 = start("lm", [bind(H, "/w", True)])
+    r = d.ctl("mount lm -w %s /up" % P)
+    check("nestsrc: ctl mount -w of the parent folder of an existing writable source -> refused (%s)" % r[2],
+          r0 == (0, "done", "-") and nested(r) and r[2].startswith("MountFailed"), (r0, r))
+    r = d.ctl("mount lm -w %s /s" % (H + "/sub"))
+    check("nestsrc: ctl mount -w of a folder inside an existing writable source, elsewhere -> refused (%s)" % r[2], nested(r), r)
+    r = d.ctl("mount lm %s /up" % P)
+    check("nestsrc: ctl mount (read-only) of the parent folder -> done", r == (0, "done", "-"), r)
+    r = d.ctl("mount lm -w %s /w/sub" % (H + "/sub"))
+    check("nestsrc: ctl mount -w of H/sub right where it shows (/w/sub) -> done", r == (0, "done", "-"), r)
+    # start -in：child 自己的可寫 bind，來源在 parent 抄來的可寫 /w 裡
+    r = start("pa", [bind(H, "/w", True)])
+    r1 = d.ctl("start -in pa " + kid(d, "k1", ["sleep"], [bind("/w/sub", "/c", True)]))
+    r2 = d.ctl("start -in pa " + kid(d, "k2", ["sleep"], [bind("/w/sub", "/w/sub", True)]))
+    r3 = d.ctl("start -in pa " + kid(d, "k3", ["sleep"], [bind("/w", "/c", True)]))
+    check("nestsrc: start -in: the child's rw bind of the parent's /w/sub at /c -> refused (%s); at /w/sub (pinned) and of /w itself "
+          "-> start" % r1[2], r == (0, "done", "-") and nested(r1) and r2 == (0, "done", "-") and r3 == (0, "done", "-"), (r, r1, r2, r3))
+    for n in ("pin", "same", "ro", "lm", "k2", "k3", "pa"):
+        d.ctl("kill %s KILL" % n)
     d.stop()
 
 
@@ -4201,7 +4284,7 @@ GROUPS = {"basic": t_basic, "procs": t_procs, "ns": t_ns, "nsconf": t_nsconf, "l
           "rinit": t_rinit, "iface": t_iface, "oldlinux": t_oldlinux, "beneath": t_beneath, "real": t_real,
           "irestart": t_irestart, "slave": t_slave, "notmp": t_notmp, "killgrp": t_killgrp, "tsize": t_tsize, "jdepth": t_jdepth,
           "ipc": t_ipc, "escape": t_escape, "inpack": t_inpack, "inpacksec": t_inpacksec, "netproc": t_netproc,
-          "livens": t_livens, "netrev": t_netrev, "livemount": t_livemount, "refer": t_refer, "refer2": t_refer2, "cover": t_cover}
+          "livens": t_livens, "netrev": t_netrev, "livemount": t_livemount, "refer": t_refer, "refer2": t_refer2, "cover": t_cover, "nestsrc": t_nestsrc}
 
 
 def stop_left_running(group):

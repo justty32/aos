@@ -510,13 +510,42 @@ Landlock 的 domain 管兩種檔案系統的權限：建 block 裝置（本來�
 
 **怎麼改設定**（錯誤訊息也這樣寫）：
 
-- **把可寫掛載往下指**：讓遮罩上面每一層夾都是自己的掛載。例 `/w` 可寫、要遮 `/w/sub/git` → 多一條 `{"type": "bind", "src": "H/sub", "dst": "/w/sub", "rw": true}`（放在遮罩前面），遮罩就在 `/w/sub` 的第一層；三層（`/w/a/b/s`）就要 `/w/a`、`/w/a/b` 兩條。代價跟量過的「釘住」一樣（`RESULT.md` 第 b 節）：這幾個夾自己不能改名、不能刪（`EBUSY`），從外面搬進搬出、建 hardlink 變成兩個掛載之間（`rename`／`link` `EXDEV`，`mv` 悄悄改成複製；`git clone --local` 跨過去會失敗）。`cover` 組驗了照這樣改的設定起得來、改名 `EBUSY`、寫遮罩 `EROFS`。
+- **把可寫掛載往下指**：讓遮罩上面每一層夾都是自己的掛載。例 `/w` 可寫、要遮 `/w/sub/git` → 多一條 `{"type": "bind", "src": "H/sub", "dst": "/w/sub", "rw": true}`（放在遮罩前面；**來源要是那裡原本的那個夾、掛在它原本的位置**，不然被下一節「可寫來源不能巢狀」拒；可寫的是 `tmpfs` 時沒有這個限制，掛別的夾也行），遮罩就在 `/w/sub` 的第一層；三層（`/w/a/b/s`）就要 `/w/a`、`/w/a/b` 兩條。代價跟量過的「釘住」一樣（`RESULT.md` 第 b 節）：這幾個夾自己不能改名、不能刪（`EBUSY`），從外面搬進搬出、建 hardlink 變成兩個掛載之間（`rename`／`link` `EXDEV`，`mv` 悄悄改成複製；`git clone --local` 跨過去會失敗）。`cover` 組驗了照這樣改的設定起得來、改名 `EBUSY`、寫遮罩 `EROFS`。
 - **整個第一層的夾一起遮**：例不要 `/w/sub/git`，改遮 `/w/sub`（proc 就看不到 `sub` 裡的其他東西）。
 - 或把可寫的範圍縮小（例 `/w` 不給整個 H，只給 H 裡真的要寫的夾）。
 
-**跟「可寫來源不能巢狀」的關係**（另一件、還沒做）：這一節管的是**天空裡的位置**（掛載點離可寫掛載的根幾層）；那一件管的是**外面的來源**（兩條可寫的 bind 的來源一個在另一個底下）。量過的 A5（`RESULT.md` 第 a 節）：`/up` 是 H 的上一層（可寫）、`/w` 是 H（可寫）、遮罩在 `/w/git`（第一層，這一節准），proc 經 `/up` 改 `H` 自己的名字（`/w` 這個掛載的根不是掛載點，改得動），整個 `/w` 連遮罩一起走，再在 `/up/H/git` 寫——這一節擋不到，要靠那一件。反過來，那一件也擋不到這一節的（同一條可寫 bind 裡兩層的遮罩不牽涉兩個來源）。照建議的改法加的「同一個外面的夾的一段、rw、放在第一層」（`H` → `/w`、`H/sub` → `/w/sub`）兩個來源就是巢狀的：那一件要准這種「同一棵、位置也對得上」的，不然兩件會互相打架——做那一件時要定。
+**跟「可寫來源不能巢狀」的關係**（那一件見下一節【擬，main 加；可以單獨撤】）：這一節管的是**天空裡的位置**（掛載點離可寫掛載的根幾層）；那一件管的是**外面的來源**（兩條可寫的 bind 的來源一個在另一個底下）。量過的 A5（`RESULT.md` 第 a 節）：`/up` 是 H 的上一層（可寫）、`/w` 是 H（可寫）、遮罩在 `/w/git`（第一層，這一節准），proc 經 `/up` 改 `H` 自己的名字（`/w` 這個掛載的根不是掛載點，改得動），整個 `/w` 連遮罩一起走，再在 `/up/H/git` 寫——這一節擋不到，要靠那一件。反過來，那一件也擋不到這一節的（同一條可寫 bind 裡兩層的遮罩不牽涉兩個來源）。照建議的改法加的「同一個外面的夾的一段、rw、放在第一層」（`H` → `/w`、`H/sub` → `/w/sub`）兩個來源就是巢狀的：那一件要准這種「同一棵、位置也對得上」的，不然兩件會互相打架——那一件准的正是這種（見下一節），錯誤訊息也寫明「把原本的夾掛回它自己的位置」。
 
 **看得到的差別**：daemon 自己的測試改了 5 處（見「測試」11-29 M-1 那段）；pack 實驗的 `miniswap/run.py` part 1（`--at` 的唯讀 bind 落在包自己的 `/tmp` tmpfs 裡三層，預設 `TMPDIR` 時）照這條會起不來（不在本夾，沒改；用凍結的 daemon 副本的實驗不受影響）。
+
+#### 可寫來源不能巢狀（【擬，main 加；可以單獨撤】；改了、有測試、審查中）
+
+這條是 main 加的，使用者沒有另外被問過；改動只在 `spawn.cpp` 的 `SrcId`、`src_id`、`nest_problem` 與叫它們的四處（`clone_src` 多一個參數、`attach` 多一個參數、`child()` 的 `sids`、`live_mount`），上一節錯誤訊息多的那半句，測試的 `nestsrc` 組與 `host_dir`，可以單獨撤（撤了上一節照舊能用，只是 A5 又擋不到）。
+
+**為什麼**：量過的 A5（`~/.aos/scratch/m1-pin-1129/RESULT.md` 第 a 節）：`/up` 是 H 的上一層（可寫）、`/w` 是 H（可寫）、遮罩在 `/w/git`。proc `rename /up/H /up/H.old` 成功（H 是 `/w` 這個掛載的根，在 `/up` 那邊只是一個普通的夾、不是掛載點），`/w` 連同遮罩跟著走；proc 再建 `/up/H/git/hooks/…`，主機在 `H/git/hooks` 看到的是 proc 寫的。上一節（第一層）與「每層都釘」都擋不到。而且不改名也行：經 `/up/H/git` 直接走過去，根本沒經過 `/w/git` 那個遮罩。
+
+**規則【擬】**：同一隻 proc 天空裡，一條可寫的 bind（新掛的，叫它 B）跟天空裡已經有的任何一個可寫掛載（A）：
+
+- B 的來源在 A 的夾**底下**（不含相等）：拒——**只有一種准**：B 正好掛在它的來源在 A 裡出現的位置（例 A＝H 在 `/w`，B＝`H/sub` 掛在 `/w/sub`），而且掛之前那個位置上的夾就是 B 的來源（同一個 dev、ino）。這叫「同一個夾看兩次」：掛上去之後 `H/sub` 這個夾本身是掛載點，同一份 mount namespace 裡經哪條路改它的名字都是 `EBUSY`（核心照「這個夾在這份裡是不是掛載點」判斷，不管經哪個掛載走到它），經 `/w` 走到 `/w/sub` 進的也是 B。中間隔好幾層時，每一層都要是自己的掛載（上一節本來就要求），例 `/up`＝P、`/up/H`＝H、`/up/H/sub`＝`H/sub` 全都准。
+- B 的來源是 A 的夾的**上層**：拒（外面那條要先掛，裡面那條掛在它的位置上；所以設定裡兩條的先後有差：外面的要寫在前面）。**只有一種准**：B 自己帶進來的那份裡（B 是連來源底下的掛載一起複製的時候：`start -in` 的 child 綁 PARENT 天空裡的夾一律這樣，外面的夾底下有鎖住的子掛載時也是），A 的夾那個位置本來就掛著同一個夾，中間每一層也都是掛載的根。那樣那個夾在這份裡是掛載點（改名 `EBUSY`），經 B 走過去進的是帶進來的那個掛載（連它的遮罩）。例：PARENT 有 `/work`＝proj、`/work/a`＝`proj/a`（釘住），child 綁 PARENT 的 `/work` 到 `/w2`（`inpacksec` 第 1 條）。
+- 相等（同一個夾可寫地掛兩次，例 `/w`、`/w2` 都是 H）：**不算巢狀**，准。理由：兩邊都是掛載的根，上一層夾 proc 走不到，改不了名。但遮罩只蓋一條路徑（`RESULT.md` A4：`/w/git` 的遮罩經 `/w2/git` 繞得過去），那是另一個問題（pack 的 N-2／L-a 那一類），這條不管，交審查。
+- 唯讀的 bind 不算（來源在可寫來源底下、或包著可寫來源都准）：唯讀的掛載改不了裡面的名字，也寫不進去。
+- 「可寫掛載 A」跟上一節同一個定義（rw bind、可寫 tmpfs；天空的根、`/dev` 那塊、proc、sysfs、cgroup 不算），比的是**同一塊檔案系統裡的位置**：A 取天空 mountinfo 的 dev 與 root 欄（那個掛載的根在它那塊檔案系統裡的路徑），B 取 daemon 開到的那個來源 fd 所在掛載的同一兩樣，再接上掛載點底下那段（`src_id`）。所以 symlink、經別的 bind 換過的名字都照真的算；不同檔案系統的不比（主機上 H 底下另外掛著別的檔案系統、B 的來源在那裡面時，A 的那一份裡帶進來的子掛載本身就是一個可寫掛載，照它比）。「同一個夾」另外用 stat 的 dev、ino 對，位置用天空裡實際開到的路徑對（設定裡的 symlink 照 daemon 掛的時候一樣跟）。
+- 只算這隻天空裡的掛載（組天空時墊在底下的舊根不算）；同一個位置上又疊了一個的（`start -in` 蓋在 PARENT 可寫 tmpfs 上的那塊新 tmpfs）底下那個不算。
+
+**什麼時候查**：每條可寫的 bind **掛之前**（還沒建掛載點，被拒時主機上不多空夾）：起動時設定裡的（含 init 的設定）、`start -in` 的 child 自己的、`ctl mount -w`。先查上一節的位置，過了再查這條。起動時拒是 `ConfigBad`（`EIO`），`ctl mount` 是 `MountFailed`。訊息（英文）寫兩條各掛在哪、哪條的來源在哪條底下、proc 能做什麼，並給改法：例 `writable bind at /w: its source …/p/H is inside the folder of the writable mount at /up (writable sources may not be nested): … Bind it exactly where that folder already shows, at /up/H (the same folder seen twice is pinned: it cannot be renamed), or use folders that do not contain each other`；反過來的是 `… holds the folder of the writable mount already at /w … List this outer one first and bind the inner one exactly where its folder shows inside it …`。
+
+**`start -in` 的 child 怎麼算（定的）**：照「proc 能不能把一整個夾連它的遮罩一起搬走」來判斷——
+
+- child 自己的可寫 bind，來源在 PARENT 抄過來的可寫掛載（例 PARENT 的 `/w`＝H）裡、掛在別處（`/c`）：**算**，拒。child 天空裡也有一份 `/w`，child 經它就能改 `/w/sub` 的名字、把 `/c` 連 child 的遮罩一起搬走（或直接經 `/w/sub/…` 繞過遮罩）。掛在 `/w/sub` 自己的位置（同一個夾看兩次）照准。
+- child 自己的可寫 bind 是 PARENT 某個可寫掛載的上層：**算**，拒（child 經它搬得動 PARENT 抄來的那個掛載與 PARENT 的遮罩）。
+- child 的可寫 bind 就是 PARENT 的 `/w` 本身（相等）：不算，准（同上「相等」）。
+- PARENT 那隻（另一份 mount namespace）改 child 的來源的名字：不在這條管。child 的掛載跟著夾走、遮罩也跟著走，child 看到的照舊有遮罩；PARENT 本來就寫得到那裡，沒多拿到什麼。核心的 `EBUSY` 只看改名的那隻自己那份 namespace，所以 PARENT 照樣改得動——這是預期的。
+- 比的時候 child 的來源照 PARENT 那份 mount namespace 量（來源本來就在那裡開），A 照 child 天空裡抄來的那些掛載量；同一塊檔案系統、同一套 root 欄，比得起來。
+
+**對現有設定的影響**：最常見的是「可寫的 `/out` 是某個夾、另一條可寫的 bind 是那個夾底下的子夾」——這就是巢狀，現在起不來。daemon 自己的測試大多是這樣（`base_ns` 的 `/out` 是測試的夾，各組的「外面的夾」以前放在它底下），改成放在 `host_dir()`（測試暫存夾裡、`/out` 外面），見「測試」11-29 那段。pack 實驗沒看（不在本夾；pack 工具自己本來就有這條）。
+
+**開著的問題（交審查）**：相等的來源（A4）准不准；唯讀的 bind 包著可寫來源准（沒有新的路）；比位置是比 mountinfo 的 root 欄字串，btrfs 子卷、被刪掉的夾（`//deleted`）這些少見的寫法沒特別處理（比不出來就照「不在底下」算——會漏，不會多拒；開不出來源的位置則拒）；查到掛之間有一點時間，別的 proc 在同一個時候改名的話照舊（上一節也一樣）；PARENT 起來之後才被蓋住的 PARENT 的可寫掛載（不在同一個位置疊上去的）照樣算，可能多拒；「釘住」准的那種裡，B 的來源與 A 的夾之間隔好幾層、中間某層落在**唯讀**的掛載裡（例 `/w/a` 是 `H/a` 的唯讀 bind、B 在 `/w/a/c/b`）時，中間那層 `H/a/c` 不是掛載點——經唯讀的 `/w/a` 改不了它的名字、經 `/w` 又進不到它（`/w/a` 蓋著），我想不出別的路，但沒證明、也沒測；PARENT 已經釘住 `H/sub`（`/w/sub`），child 再把 `/w/sub` 綁到 `/c` 時照這條拒（改名其實已經 `EBUSY`，剩下的是「遮罩只蓋一條路徑」那個問題），可能多拒。
 
 #### 為什麼普通 proc 進不去 daemon 的目錄（11-26 實測改寫，daemon職責「實作時定的」第 36 條）
 
@@ -806,6 +835,8 @@ daemon 的目錄照 aoslua「存取得到＝有這個介面」擺靜態宣告（
 
 **11-29 REFER 審查（fable 只讀）之後補測試（家機，Linux 6.18.63，Landlock ABI 7）：962 PASS、0 FAIL**：加 `refer2`（24 條，daemon 的行為沒改，`spawn.cpp` 只加註解）。同一組對改 REFER 之前（28dd36a78^ 的 `spawn.cpp`）的 build 跑：21 過、8 失敗，失敗的都是「本來 Landlock 就先回 `EXDEV`」（後來掛的 `-w` 與 child 的 rw bind 裡跨夾、主機上看；掛載點與蓋單一個檔的 bind 改名 `EBUSY` 那幾個以前是 `EXDEV`；init 的 `/aos` `EACCES`、`/cgroup` `EPERM` 以前是 `EXDEV`）；兩條 `KNOWN M-1` 在改之前也過＝M-1 是舊的，不是 REFER 引進的。
 
+**11-29 可寫來源不能巢狀（【擬，main 加；可以單獨撤】）之後（家機，Linux 6.18.63，Landlock ABI 7）：994 PASS、0 FAIL**（改了、有測試、審查中；`make test`）：加 `nestsrc`（11 條）。先寫：`nestsrc` 對改之前的程式（這次改之前的 build）跑 11 條裡 6 條失敗（A5 與它反過來的先後、`H/sub` 掛在別處、`ctl mount -w` 上層夾與別處的子夾、`start -in` child 綁 `/w/sub` 到 `/c`）；准的那些（釘住、同一個夾兩次、唯讀的、`ctl mount -w` 掛在原位）改之前也過。被擋到的現有測試改擺法、不刪：`ns`、`escape`、`inpacksec`（`proj`、`other`、`nopriv`、`okw`、`proj2`）、`livens`（`w-ch2`）、`livemount`（M2 的 `m2a`／`m2b`、M3）、`refer`、`refer2`、`cover` 的外面的夾從 `d.dir`（可寫的 `/out`）底下搬到 `host_dir()`；`livemount` M3 的 `own` 從 `/own` 改掛在原位 `/w/own`（「uid 1 建不了」那條改成 `/w/own/new`，`/w/own` 現在自己是掛載、在它的第一層）；`refer2` 第 2 段 PARENT 的 `/w` 從 `pa` 改成 `pa/sub`、child 綁整個 `/w` 到 `/c`（以前綁 `/w/sub`）；`cover` 最後一條 child 的 rw bind 從 `/c` 改到原位 `/w/sub`、遮罩在 `/w/sub/a/u`；`cover` 第一條多驗訊息有「onto themselves」。沒有留不住的。改過的測試拿去對改之前的程式（HEAD 6b0b00618 的 build）跑 `ns escape inpacksec livens livemount refer refer2 cover mount nestsrc`：202 過、7 失敗＝`nestsrc` 那 6 條與 `cover` 第一條（多驗的那半句訊息是這次才加的）；其餘改過擺法的在改之前也過。
+
 **11-29 M-1 乙（可寫掛載裡的掛載只能在第一層）之後（家機，Linux 6.18.63，Landlock ABI 7）：983 PASS、0 FAIL**（改了、有測試、審查中）：加 `cover`（21 條＋`leftovers`）；`refer2` 24→25（兩條 `KNOWN M-1` 改成「這種設定起不來」，`/w/top` 那條拆出來另起一隻，多一條「外面什麼都沒寫」）；`livemount` 16→15（M2 改成 `/w/proj`、`/w/tmp` 各自是可寫的 bind：「proc 把 `/w/tmp` 改名」「把 `/w/proj` 改名成 `/w/tmp`」「搬到 `/w/tmp0/.git` 的也拒」做不出來了，改成「路上有 proc 放的 symlink 拒」與「改名 `EBUSY`、卸的是 daemon 放的那個」兩條；M3「uid 1 建不了」改掛 `/own/new`）。改了版面、照樣驗原本要驗的：`inpacksec` 的 PARENT（`/work/a`、`/work/b` 各自可寫的 bind）、N4（`dl -> .`、`/work/x`）、N1（`/work2/a` 可寫的 bind），`mount` 的 `-w`（`/out/live`）。先寫：`cover`、`refer2`、`mount`、`livemount`、`inpacksec` 五組對改之前的程式（HEAD 3ec40d22e 的 `spawn.cpp`）跑：93 過、17 失敗——`cover` 21 條裡 15 條（拒的那些；照起的那 6 條改之前也過）、`refer2` 的兩條「起不來」；改過版面的那幾條在改之前也過（版面本身在兩邊都行）。
 
 **11-29 Landlock 准 REFER 之後（家機，Linux 6.18.63，Landlock ABI 7）：938 PASS、0 FAIL**（改了、有測試；之後 fable 只讀審過，見「跨夾搬與連（REFER）」）：加 `refer`（28；先寫，對改之前（HEAD e3cbbc443 的 spawn.cpp）跑有 10 條失敗：同一個 bind 與 `/tmp` 裡跨夾、主機上看、搬夾後的 `mknod`、掛載點 `EBUSY`（改之前是 Landlock 的 `EXDEV`）、自己疊的層裡同權限與少權限的搬、`locks` 兩條、`locks.landlock: true` 的 init、ABI 1 shim 的 `locks` 字）。`netproc` 兩條拿 `ordinary_locks()` 比 `locks` 檔一字不差的，那個函式的 fs 那段跟著改成新的字（對改之前的程式跑這兩條失敗，就是這段字）。`landlock`、`ilandlock`、`nest`、`net`、`seccomp`、`ipath`、`escape`、`inpack`、`inpacksec`、`livens`、`livemount`、`netrev`、`mount`、`merge` 十四組 294 條跟改之前逐行相同。改之前與改之後的量測（pip、uv、cargo、git、tar 等，在 pack 實驗的包裡跑）在 `~/.aos/scratch/refer-1129/before/`、`after/`。
@@ -881,6 +912,7 @@ daemon 的目錄照 aoslua「存取得到＝有這個介面」擺靜態宣告（
 | `netrev` | 見「向網路 proc 要網路」的「11-29 審查之後加的」（修之前 F1 兩條、F4、F7 失敗，F7 是 `status` 不是 UTF-8、讀的時候出錯）：拿網路的 c（uid 0）的包裡起 uid 1（網路 proc 的 uid）的 `ConfigBad`、uid 0 的照起、再往下一層的 uid 1 也 `ConfigBad`；`socket` 寫成網路 proc 天空裡起測試的人的 socket：拒、那個 socket 沒收到 `attach`；網路 proc 設成不可 dump 再回自己那份：照樣拒；回的 `err` 帶控制字元與非 ASCII：`aos_ctl_error` 只剩可印的 ASCII |
 | `refer` | 見「跨夾搬與連（REFER）」（改了、有測試、fable 只讀審過；先寫，對改之前的程式（HEAD e3cbbc443 的 spawn.cpp）跑 28 條裡 10 條失敗）：普通 proc 在 `--rw` bind 與 `/tmp` 裡跨夾 rename、link、搬夾都行，主機上看檔真的搬了、連的是同一個 inode；搬夾前後在裡面 `mknod` 區塊裝置都 `EACCES`（Landlock 的 MAKE_BLOCK 沒被搬掉）；唯讀 bind → 可寫 `EXDEV`、唯讀 bind 裡 `EROFS`、`/usr` → `/tmp` `EXDEV`，主機上的檔沒動；兩個掛載之間（`--rw` bind 與 `/tmp`、同一個主機檔案系統的兩個 `--rw` bind）rename、link 都 `EXDEV`；tmpfs 蓋住的 `/w/hid`：從它搬出 `EXDEV`、底下的檔 link `ENOENT`、掛載點搬不動 `EBUSY`，主機上的檔沒動；proc 自己再疊一層規則不一樣的 Landlock（lo 沒有 WRITE_FILE、hi 有）：那層生效（lo 裡不能建檔）、lo → hi 的 rename 與 link `EXDEV`（Landlock 自己的「不能多拿權限」）、hi → lo 與 lo → lo/s 行；`locks` 寫 refer；網路 proc（scoped）跨夾照舊行、`mknod` `EPERM`、`locks` 沒寫 refer；沒有 Landlock 的 init 照舊行、`EPERM`；`locks.landlock: true` 的 init 跟普通 proc 一樣行、`EACCES`、`locks` 寫 refer；ABI 1：用 `LD_PRELOAD` 的小 shim 讓 daemon 以為是 ABI 1（問版本回 1，handled 帶 REFER 回 `EINVAL`）：`status` 是 `landlock_abi: 1` 加警告行、proc 照起（沒有 `EINVAL`）、跨夾 `EXDEV`、`locks` 寫 `no refer (needs ABI 2)`（沒有 `cc` 時換成一條 skip） |
 | `refer2` | REFER 審查（fable 只讀，11-29）只手動量過的補成測試（ABI 2 以下整組跳過）：`ctl mount` 後來掛的 `-w /late` 裡跨夾 rename、link、搬夾都行（主機上看是同一個 inode），`/late` 跟 `/w`、`/tmp` 之間 `EXDEV`；後來掛在 `/w/lro` 的唯讀：搬出來 `EXDEV`、裡面 `EROFS`、掛載點 `EBUSY`；`start -in` 的 child 在 rw bind 的 parent 夾 `/c` 裡跨夾行，到 `/tmp`、`/out`、`/w2`、`/w`（同一個主機夾的另一個掛載）`EXDEV`，抄來的唯讀遮罩 `EROFS`，`mknod` `EACCES`；stdio 三個 fd（`/dev/null` 與 daemon 開的兩個檔）經 `/proc/self/fd/N` `linkat(AT_SYMLINK_FOLLOW)` 到 `/out`、`/tmp` 都 `EXDEV`、主機上沒多東西；`/proc`、`/dev` → `/tmp` `EXDEV`，`/dev` 裡 `EROFS`；蓋單一個檔的唯讀 bind：link `EXDEV`、rename `EBUSY`；`tmpfs` 遮罩裡 proc 自己放了同名的檔、唯讀 bind 遮罩裡本來就有同名的檔：叫到的都是遮罩裡那個（搬、連 `EXDEV`），主機上原本的檔沒動；M-1 的兩種設定（唯讀 bind 在 `/w/sub/git`、`tmpfs` 在 `/w/sub2/hid`，在可寫的 `/w` 裡兩層）起不來（`ConfigBad mount at … is 2 levels below /w`、外面什麼都沒寫；11-29 M-1 乙以前這兩條標 **`KNOWN M-1`**、照「繞得過去」寫）、繞不過去的樣子（根正下方的遮罩 `/w/top`，另起一隻）照起、`EBUSY`；`locks.landlock: true` 的 init 在 `/aos` 跨夾 `EACCES`、`/cgroup` 裡 `EPERM`（cgroup 關著時那條跳過），一個都沒成 |
+| `nestsrc` | 見「可寫來源不能巢狀」（【擬，main 加；可以單獨撤】；改了、有測試、審查中；先寫，對改之前的程式跑 11 條裡 6 條失敗）：外面的夾放在 `host_dir()`。A5（`/up`＝H 的上一層 rw、`/w`＝H rw、遮罩 `/w/git`）起不來、訊息寫 `/up/H`、外面沒多東西；兩條反過來寫也起不來；`H/sub` rw 掛在 `/s`（不在 `/w/sub`）起不來、訊息寫 `/w/sub`；一路釘住（`/up`＝P、`/up/H`＝H、`/up/H/sub`＝`H/sub`、遮罩 `/up/H/sub/git`）起得來，`rename /up/H`、`/up/H/sub`、`/up/H/sub/git` 都 `EBUSY`、寫遮罩 `EROFS`、裡面建夾改名照常；同一個夾 rw 兩次、唯讀的 bind 在可寫來源底下照起；`ctl mount -w` 上層夾、別處的子夾都 `MountFailed`，唯讀的上層夾、掛在原位 `/w/sub` 的 `-w` done；`start -in` 的 child 綁 PARENT 的 `/w/sub` 到 `/c` 拒，到 `/w/sub`（原位）、綁整個 `/w` 照起 |
 | `cover` | 見「可寫掛載裡的掛載只能在第一層」（改了、有測試、審查中；先寫，對改之前的程式跑 26 條裡 15 條失敗）：可寫的 `/w` 裡兩層的唯讀 bind（`/w/sub/git`）、三層的 `tmpfs`（訊息列出 `/w/a` 與 `/w/a/b`）、蓋單一個檔的 bind、兩層的 `rw` bind、可寫的 `/tmp` 裡兩層的 bind、經設定裡的 symlink（`/lw -> w`）與外面夾裡的 symlink（`H/lnk -> l0`）落到兩層的：都起不來（`ConfigBad`，訊息寫真的位置與「given as」；外面沒建出掛載點）；第一層的唯讀 bind、`tmpfs`、單一個檔照起；唯讀 bind 與唯讀的根上多深都照起；照訊息改的（`/w/sub` 自己是可寫的 bind、遮罩在 `/w/sub/git`）起得來、改名 `EBUSY`、寫遮罩 `EROFS`；`ctl mount` 在 `/w`、`/tmp` 裡兩層（含 `-w`）拒、沒建掛載點，在 `/w` 第一層、唯讀 bind 裡兩層 done；`ctl mount -w` 在已有掛載的上面（`/q/a`、`/q` 上面有 `/q/a/b`；`/r` 本身是掛載、底下有 `/r/a/b`）拒、疊在 `/q/a/b` 同一個位置 done；`start -in` 的 child 自己的 `tmpfs` 在 PARENT 可寫的 `/w` 裡兩層拒、一層照起，child 自己的 rw bind `/c` 裡兩層的 bind 拒 |
 | `leftovers`（最後一定跑） | 沒有留下行程（daemon、起動那一層、天空裡的 toys.py；exe 跟 `build/bin/aos-daemon` 是同一個檔（dev＋inode）的也算，天空裡的那份 readlink 看到的是天空裡的路徑）、systemd unit、`aos-daemon-*` cgroup、掛載、`ipc` 組用的 SysV key 與 mqueue（11-27） |
 
@@ -983,7 +1015,7 @@ daemon 的目錄照 aoslua「存取得到＝有這個介面」擺靜態宣告（
 
 ## 還沒做的
 
-- **可寫來源不能巢狀**（daemon 還沒有，pack 工具有）：`RESULT.md` 量過的 A5（經上一層的可寫 bind 改可寫來源自己的名字，整個掛載連遮罩一起走）這一版擋不到，見「可寫掛載裡的掛載只能在第一層」最後那段。
+- **可寫來源不能巢狀**：【擬，main 加；可以單獨撤】改了、有測試、審查中，見同名一節；相等的來源（A4，遮罩只蓋一條路徑）還沒管。
 - `start -in` 的 child 看不到 PARENT 的 `tmpfs` 裡的東西（蓋一塊新的空的；PARENT 在它的 tmpfs 底下掛的東西也看不到）；PARENT 剛好在改名時起 child 可能 `StartFailed … try again`（對不上就失敗、不猜）；child 在 PARENT 可寫的 bind 底下的 `dst` 若不在，daemon 照舊用自己的權限建掛載點（空夾或空檔，不是照 PARENT 的 uid）；PARENT 起來之後 `ctl mount`／`umount` 的變化不會跟到已經起了的 child；普通 proc 自己叫不了 `start -in`（沒有 `ctl`；要給的話是另一題）；「PARENT 死了、包裡還活著」時 `forget` 的拒沒有測試（只在收屍前那一下子）。
 
 - seccomp 只有 x86_64；名單只認名字（不收號碼、不看參數；內建的擋單只有 `personality` 看參數）。
