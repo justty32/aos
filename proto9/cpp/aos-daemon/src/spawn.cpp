@@ -259,14 +259,14 @@ int open_src(const std::string& src, const std::string& beneath, int flags, cons
     if (beneath.empty()) {
         fd = open(src.c_str(), O_PATH | O_CLOEXEC | flags);
         int e = errno;
-        if (fd < 0) step = what + " " + src;
+        if (fd < 0) step = what + " " + shown_word(src, 256);
         errno = e;
         return fd;
     }
     int b = open(beneath.c_str(), O_PATH | O_CLOEXEC | O_DIRECTORY);
     if (b < 0) {
         int e = errno;
-        step = what.substr(0, what.find(' ')) + " beneath " + beneath;
+        step = what.substr(0, what.find(' ')) + " beneath " + shown_word(beneath, 256);
         errno = e;
         return -1;
     }
@@ -279,8 +279,8 @@ int open_src(const std::string& src, const std::string& beneath, int flags, cons
     close(b);
     errno = e;
     if (fd < 0)
-        step = what + " " + src + " beneath " + beneath +
-               (e == EXDEV ? " (a .. or a symlink leads out of " + beneath + ")"
+        step = what + " " + shown_word(src, 256) + " beneath " + shown_word(beneath, 256) +
+               (e == EXDEV ? " (a .. or a symlink leads out of " + shown_word(beneath, 256) + ")"
                            : e == ELOOP ? " (a /proc magic link or too many symlinks)" : "");
     errno = e;
     return fd;
@@ -308,7 +308,7 @@ int clone_src(const std::string& src, const std::string& beneath, std::string& r
     int e = errno;
     close(fd);
     errno = e;
-    if (c < 0) step = "bind source " + src;
+    if (c < 0) step = "bind source " + shown_word(src, 256);
     return c;
 }
 
@@ -1165,7 +1165,7 @@ long attach_tree(int clone, int root, const std::string& dst) {
     auto out_fd = [](const std::string& p) {
         // 沒設＝/dev/null（使用者 11-26 定；不再跟 daemon 的 stderr）
         int fd = p.empty() ? open("/dev/null", O_WRONLY | O_CLOEXEC) : open(p.c_str(), O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0644);
-        if (fd < 0) die("open " + (p.empty() ? std::string("/dev/null") : p), errno);
+        if (fd < 0) die("open " + (p.empty() ? std::string("/dev/null") : shown_word(p, 256)), errno);
         return fd;
     };
     // start -in：stdout、stderr 是 parent 天空裡的路徑，下面進 parent 的 mount namespace 再開
@@ -1194,9 +1194,9 @@ long attach_tree(int clone, int root, const std::string& dst) {
                 int fd = open_src(l, "", O_DIRECTORY, "overlay lower", step);
                 if (fd < 0) die(step, errno);
                 struct statfs sf;
-                if (fstatfs(fd, &sf) != 0) die("overlay lower " + l + ": statfs", errno);
+                if (fstatfs(fd, &sf) != 0) die("overlay lower " + shown_word(l, 256) + ": statfs", errno);
                 if (sf.f_type == FUSE_SUPER_MAGIC)
-                    die("overlay lower " + l + " is a FUSE mount: refused (overlay would read it as the daemon, "
+                    die("overlay lower " + shown_word(l, 256) + " is a FUSE mount: refused (overlay would read it as the daemon, "
                         "bypassing FUSE's own access check; bind it instead)", EPERM);
                 fds.push_back(fd);
                 reals.push_back(fd_path(fd));
@@ -1204,7 +1204,7 @@ long attach_tree(int clone, int root, const std::string& dst) {
             clones[i] = overlay_mount(fds, step);
             int e = errno;
             for (int fd : fds) close(fd);
-            if (clones[i] < 0) die(step + " (" + mounts[i].src + ")", e);
+            if (clones[i] < 0) die(step + " (" + shown_word(mounts[i].src, 256) + ")", e);
         }
         if (reals.empty()) continue;
         std::string line = "R" + std::to_string(i);
@@ -1281,9 +1281,9 @@ long attach_tree(int clone, int root, const std::string& dst) {
                 sids[i] = src_id(fd);   // 照 parent 那份 mount namespace 的 mountinfo 算（跟 child 抄來的那些掛載同一套）
                 struct statvfs sv;
                 if (mounts[i].rw && (fstatvfs(fd, &sv) != 0 || (sv.f_flag & ST_RDONLY)))
-                    die("bind source " + mounts[i].in_src + " is read-only in " + pa + "'s ns, so it cannot be rw inside it", EROFS);
+                    die("bind source " + shown_word(mounts[i].in_src, 256) + " is read-only in " + pa + "'s ns, so it cannot be rw inside it", EROFS);
                 if ((clones[i] = open_tree(fd, "", OPEN_TREE_CLONE | OPEN_TREE_CLOEXEC | AT_EMPTY_PATH | AT_RECURSIVE)) < 0)
-                    die("copy bind source " + mounts[i].in_src + " in " + pa + "'s ns", errno);
+                    die("copy bind source " + shown_word(mounts[i].in_src, 256) + " in " + pa + "'s ns", errno);
                 close(fd);
             } else if (!mounts[i].in_lower.empty()) {
                 // overlay 看不到下層夾底下的掛載（會露出被蓋住的）：那一層所在的掛載底下有別的掛載就不收
@@ -1291,21 +1291,21 @@ long attach_tree(int clone, int root, const std::string& dst) {
                 for (const auto& l : mounts[i].in_lower) {
                     int fd = open_in_parent(proot, l, O_PATH | O_DIRECTORY, 0, "overlay lower", pa);
                     struct statfs sf;
-                    if (fstatfs(fd, &sf) != 0) die("overlay lower " + l + ": statfs", errno);
+                    if (fstatfs(fd, &sf) != 0) die("overlay lower " + shown_word(l, 256) + ": statfs", errno);
                     if (sf.f_type == FUSE_SUPER_MAGIC)
-                        die("overlay lower " + l + " is a FUSE mount: refused (overlay would read it as the daemon, "
+                        die("overlay lower " + shown_word(l, 256) + " is a FUSE mount: refused (overlay would read it as the daemon, "
                             "bypassing FUSE's own access check; bind it instead)", EPERM);
                     long id = mnt_id(fd);
                     for (const auto& m : pmi)
                         if (m.parent == id && m.id != id)
-                            die("overlay lower " + l + ": " + pa + " has a mount at " + m.point + " on the same mount (an overlay "
+                            die("overlay lower " + shown_word(l, 256) + ": " + pa + " has a mount at " + m.point + " on the same mount (an overlay "
                                 "would show what it covers); bind it instead", EBUSY);
                     fds.push_back(fd);
                 }
                 clones[i] = overlay_mount(fds, step);
                 int e = errno;
                 for (int fd : fds) close(fd);
-                if (clones[i] < 0) die(step + " (" + mounts[i].src + ")", e);
+                if (clones[i] < 0) die(step + " (" + shown_word(mounts[i].src, 256) + ")", e);
             }
         }
         // stdout、stderr：要是一般的檔，不在 proc、sysfs、cgroup、FUSE（含 daemon 的目錄）上（那些檔的權限不只看檔案的權限位）
@@ -1513,7 +1513,7 @@ long attach_tree(int clone, int root, const std::string& dst) {
     }
 
     // 8. exec
-    if (chdir(cfg.cwd.c_str()) != 0) die("chdir " + cfg.cwd, errno);
+    if (chdir(cfg.cwd.c_str()) != 0) die("chdir " + shown_word(cfg.cwd, 256), errno);
     if (dup2(fin, 0) < 0 || dup2(fout, 1) < 0 || dup2(ferr, 2) < 0) die("dup2", errno);
     close_range(3, ~0u, CLOSE_RANGE_CLOEXEC);
     // seccomp：exec 前最後一步（no_new_privs、Landlock 之後），daemon 自己的預備不受影響；過濾器 fork 前就組好了。
@@ -1523,7 +1523,7 @@ long attach_tree(int clone, int root, const std::string& dst) {
         if (syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER, 0, &prog) != 0) die("seccomp", errno);
     }
     execve(argv[0], argv.data(), envp.data());
-    die("exec " + cfg.argv[0], errno);
+    die("exec " + shown_word(cfg.argv[0], 256), errno);
 }
 
 // 讀一行（到 \n 或 EOF）；timeout 秒內沒讀完回 false
@@ -1718,7 +1718,7 @@ std::string spawn(const ProcConfig& cfg, bool init, long seq, Spawned& out, cons
             if (!put(k, v)) {
                 int e = errno;
                 cg_rmtree(out.cgroup);
-                return "CgroupLimitFailed " + k + "=" + v + ": " + errstr(e) +
+                return "CgroupLimitFailed " + shown_key(k) + " (a value of " + std::to_string(v.size()) + " bytes): " + errstr(e) +
                        (e == ENOENT ? " (that controller is not delegated here)" : "");
             }
         }

@@ -25,7 +25,7 @@ std::string shown_word(const std::string& w, size_t max) {
     bool ok = w.size() <= max;
     for (size_t i = 0; ok && i < w.size(); ++i) {
         unsigned char c = static_cast<unsigned char>(w[i]);
-        ok = c >= 0x20 && c != 0x7f && c != '{' && c != '[' && c != '"';
+        ok = c >= 0x20 && c != 0x7f && c != '{' && c != '[' && c != '"' && c != '\'' && c != ':' && c != '=';
     }
     return ok ? w : "<" + std::to_string(w.size()) + " bytes>";
 }

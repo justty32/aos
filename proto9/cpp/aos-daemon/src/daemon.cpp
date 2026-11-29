@@ -251,7 +251,7 @@ std::string start_proc(const ProcConfig& cfg0, bool init, const std::string& par
         if (cfg.net == "proc") {
             if (init) return "ConfigBad init cannot use net {\"proc\": …}";
             auto np = find(cfg.net_proc);
-            if (!np) return "ProcUnknown net proc " + cfg.net_proc;
+            if (!np) return "ProcUnknown net proc " + shown_word(cfg.net_proc);
             if (!np->alive) return "NetProcDead " + cfg.net_proc + " is not running";
             if (np->init) return "ConfigBad init cannot be a net proc";
             if (np->cfg.uid < 1) return "ConfigBad net proc " + cfg.net_proc + " runs as uid 0; a net proc needs a uid of 1 or more";
@@ -267,8 +267,8 @@ std::string start_proc(const ProcConfig& cfg0, bool init, const std::string& par
         }
         if (!parent.empty()) {
             pp = find(parent);
-            if (!pp) return "ProcUnknown " + parent;
-            if (!pp->alive) return "ProcDead " + parent + " is not running";
+            if (!pp) return "ProcUnknown " + shown_word(parent);
+            if (!pp->alive) return "ProcDead " + shown_word(parent) + " is not running";
             // 審查 F1：包（一層一層往上）裡有拿網路 proc 網路的，這隻會在同一個 netns；uid 跟那個網路 proc 一樣就擁有那個 netns 的
             // user namespace、對它有全部 caps。跟上面「拿網路的那隻自己不能同 uid」同一條規則
             for (auto q = pp; q; q = q->parent.lock())
@@ -661,8 +661,8 @@ std::string check_name(const pf::Command& c, size_t argc, const char* usage, int
     std::lock_guard<std::mutex> g(S.mu);
     auto p = find(c.words[1]);
     if (!p) return "ProcUnknown " + shown_word(c.words[1]);   // 名字最多 64、沒有 { [ "：照抄的只會是像名字的字
-    if (need_alive == 1 && !p->alive) return "ProcDead " + c.words[1] + " is not running";
-    if (need_alive == 0 && p->alive) return "ProcAlive " + c.words[1] + " is still running (kill it first)";
+    if (need_alive == 1 && !p->alive) return "ProcDead " + shown_word(c.words[1]) + " is not running";
+    if (need_alive == 0 && p->alive) return "ProcAlive " + shown_word(c.words[1]) + " is still running (kill it first)";
     return "";
 }
 
@@ -751,9 +751,44 @@ StartLine start_line(const std::string& line) {
 
 // ctl 回饋的 cmd（status 的 aos_ctl_cmd）：設定內容不寫出來（env 會在裡面）。從第一個 -json 開頭、或帶 { [ " 的字起，換成長度：
 // "start -in pa -json {…}" → "start -in pa -json <N bytes>"。拒掉的（多行、太大、寫法不對）也一樣；沒有那種字的照原樣
+// start 這一道更嚴（第二輪審查 L-d）：只照印 start [-in 名字] -json <N bytes> 與 start [-in 名字] /一個路徑（不帶 ' : = 與 shown_word
+// 擋的字）；其餘（打錯的旗標、兩個字以上、不是絕對路徑、換行之後的字……）從那裡起一律 <N bytes>：
+// start -jsn name:a1 TOKEN=… → start <N bytes>；"start\nTOKEN …"（兩行，ctl 拒）→ start <N bytes>
+std::string shown_start(const std::string& line) {
+    std::string out = "start", w;
+    size_t at = 0;
+    next_word(line, at, w);   // start
+    size_t b = next_word(line, at, w);
+    auto rest = [&](size_t from) { return out + " <" + std::to_string(line.size() - from) + " bytes>"; };
+    if (w == "-in") {
+        std::string p;
+        next_word(line, at, p);
+        bool name = !p.empty() && p.size() <= 64 && p[0] != '.';
+        for (char ch : p) name = name && (isalnum(static_cast<unsigned char>(ch)) || ch == '_' || ch == '-' || ch == '.');
+        if (!name) return rest(b);
+        out += " -in " + p;
+        b = next_word(line, at, w);
+    }
+    if (w.empty()) return out;
+    if (w == "-json") {
+        while (at < line.size() && is_ws(line[at])) ++at;
+        return out + " -json <" + std::to_string(line.size() - at) + " bytes>";
+    }
+    std::string more;
+    next_word(line, at, more);
+    if (more.empty() && w[0] == '/' && shown_word(w, 256) == w) return out + " " + w;
+    return rest(b);
+}
+
 std::string shown_line(const std::string& line) {
     std::string out, w;
     size_t at = 0;
+    {
+        size_t s = 0;
+        std::string first;
+        next_word(line, s, first);
+        if (first == "start") return shown_start(line);
+    }
     for (;;) {
         size_t b = next_word(line, at, w);
         if (w.empty()) return line;
@@ -858,7 +893,7 @@ void setup_ctl(pf::Ctl& ctl) {
                 std::lock_guard<std::mutex> g(S.mu);
                 p = find(name);
                 if (!p) return pf::Result::failed("ProcUnknown " + shown_word(name));
-                if (p->alive) return pf::Result::failed("ProcAlive " + name);
+                if (p->alive) return pf::Result::failed("ProcAlive " + shown_word(name));
                 cg = p->sp.cgroup;
                 sub = descendants(p.get());
                 for (const auto& q : sub)
@@ -925,7 +960,7 @@ void setup_ctl(pf::Ctl& ctl) {
                 {
                     std::lock_guard<std::mutex> g(S.mu);
                     p = find(name);
-                    if (!p || !p->alive) return "ProcDead " + name;
+                    if (!p || !p->alive) return "ProcDead " + shown_word(name);
                 }
                 std::string real;
                 long id = -1;
@@ -987,7 +1022,7 @@ void setup_ctl(pf::Ctl& ctl) {
                 {
                     std::lock_guard<std::mutex> g(S.mu);
                     p = find(name);
-                    if (!p || !p->alive) return "ProcDead " + name;
+                    if (!p || !p->alive) return "ProcDead " + shown_word(name);
                 }
                 std::vector<unsigned long long> priv;
                 std::string e = live_umount(p->sp, dst, priv);

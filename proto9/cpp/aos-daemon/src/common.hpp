@@ -222,8 +222,10 @@ void log(const std::string& msg);   // "aos-daemon: msg" 寫到 stderr
 int signal_number(const std::string& s);   // 認 9、KILL、SIGKILL；不認得回 0
 std::string signal_name(int sig);
 std::string errstr(int e);
-// 錯誤字裡照抄外面給的字（名字、路徑、鍵）之前先過這關（審查 M1、L2，11-29）：超過 max 位元組、或帶 { [ " 或控制字元的不照抄，
-// 換成 "<N bytes>"（設定整份放在 ctl 指令裡時，寫錯的行會把設定送進錯誤字，env 就在裡面）
+// 錯誤字裡照抄外面給的字（名字、路徑、鍵）之前先過這關（審查 M1、L2，11-29）：超過 max 位元組、或帶 { [ " ' : = 或控制字元的
+// 不照抄，換成 "<N bytes>"（設定整份放在 ctl 指令裡時，寫錯的行會把設定送進錯誤字，env 就在裡面；' : = 是第二輪審查 L-d：
+// start 'name':'a1','TOKEN':'…'、TOKEN=… 這種沒有大括號的寫法）。StartFailed 帶的路徑（exec、open、chdir、bind source…）
+// 用 max 256（第二輪審查 L-a）
 std::string shown_word(const std::string& w, size_t max = 64);
 // 設定裡的鍵、type 這種「字」：1～32 個英文字母、數字、_ . 才照抄，其餘 "<N bytes>"
 std::string shown_key(const std::string& k);

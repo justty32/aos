@@ -4691,6 +4691,60 @@ def t_jstart():
           r[0] == errno.EIO and (r[2] or "").startswith("ConfigBad unknown key <300 bytes>"), r)
     check("jstart: after the wrong lines the env still shows nowhere", not leaks(), leaks())
 
+    # 第二輪審查（11-29）的 L-a～L-d：StartFailed 帶的路徑（exec、open、chdir、bind source）、CgroupLimitFailed 的值、
+    # 被拒的 start 行的 cmd，都不照抄設定裡的字；短的一般路徑、名字照印
+    MK = "Q{\"Q"
+    junk = "/nonexistent/" + "{\"Q" * 2000
+
+    def no_mark(r, mark):
+        st = read(d.root + "/status")
+        return mark not in (r[2] or "") and mark not in st and mark not in d.err()
+
+    for what, c, word in [
+        ("argv[0] of 6 KB {\"…", cfg("la1", argv=[junk, "--x"]), "exec"),
+        ("stdout of 6 KB {\"…", cfg("la2", stdout=junk), "open"),
+        ("cwd of 6 KB {\"…", cfg("la3", cwd=junk), "chdir"),
+        ("bind source of 6 KB {\"…", cfg("la4", ns=ns0 + [bind(junk, "/zz")]), "bind source"),
+    ]:
+        r = d.ctl(js(c))
+        want = "StartFailed %s <%d bytes>" % (word, len(junk))
+        check("jstart: %s -> EIO %s, the path is not echoed (%s)" % (what, want, (r[2] or "")[:100]),
+              r[0] == errno.EIO and (r[2] or "").startswith(want) and no_mark(r, MK) and not os.path.exists(d.root + "/procs/" + c["name"]),
+              (r[0], (r[2] or "")[:200]))
+    r = d.ctl(js(cfg("la5", argv=["/nonexistent/prog"])))
+    check("jstart: a short plain argv[0] is still echoed (%s)" % r[2],
+          r[0] == errno.EIO and r[2] == "StartFailed exec /nonexistent/prog: No such file or directory", r)
+    cgst = d.status().get("cgroup", "off")
+    if cgst.startswith("off"):
+        check("jstart: (skip) CgroupLimitFailed value: %s" % cgst, True)
+    else:
+        VAL = "fieldMARK%d" % os.getpid()
+        r = d.ctl(js(cfg("lb", locks={"cgroup": {"memory.max": VAL}})))
+        check("jstart: a bad cgroup limit value -> CgroupLimitFailed memory.max, the value is not echoed (%s)" % r[2],
+              r[0] == errno.EIO and (r[2] or "").startswith("CgroupLimitFailed memory.max ") and no_mark(r, VAL), r)
+    r = d.ctl("forget j1")
+    check("jstart: ProcAlive still names a live proc (%s)" % r[2], r[0] == errno.EINVAL and (r[2] or "").startswith("ProcAlive j1 "), r)
+    for what, line, word, head in [
+        ("start -jsn name:a1 TOKEN=…", "start -jsn name:a1 TOKEN=" + SECRET, "ArgumentsBad", "start"),
+        ("start 'name':'a1','TOKEN':'…'", "start 'name':'a1','TOKEN':'" + SECRET + "'", "PathNotAbsolute", "start"),
+        ("start -in main -jsn TOKEN=…", "start -in main -jsn TOKEN=" + SECRET, "ArgumentsBad", "start -in main"),
+        ("start /a/b TOKEN=… (two words)", "start /a/b TOKEN=" + SECRET, "ArgumentsBad", "start"),
+        ("start /a/TOKEN=… (= in the path)", "start /a/TOKEN=" + SECRET, "ConfigUnreadable", "start"),
+    ]:
+        r = d.ctl(line)
+        cmd = d.status().get("aos_ctl_cmd", "")
+        rest = line[len(head) + 1:]
+        check("jstart: wrong start line '%s' -> %s, cmd is '%s <N bytes>', the words show nowhere (%s; cmd %s)" % (what, word, head, r[2], cmd),
+              r[0] in (errno.EINVAL, errno.EIO) and (r[2] or "").startswith(word) and cmd == "%s <%d bytes>" % (head, len(rest)) and
+              no_mark(r, SECRET), (r, cmd))
+    r = raw(("start\nTOKEN " + SECRET + "\n").encode())
+    cmd = d.status().get("aos_ctl_cmd", "")
+    check("jstart: two-line write 'start\\nTOKEN …' -> EINVAL, cmd is 'start <N bytes>', the words show nowhere (%s; cmd %s)" % (r[2], cmd),
+          r[0] == errno.EINVAL and re.fullmatch(r"start <\d+ bytes>", cmd) is not None and no_mark(r, SECRET), (r, cmd))
+    r = d.ctl("start /nonexistent/plain.json")
+    check("jstart: a plain start path is still shown in cmd and the error (%s)" % r[2],
+          d.status().get("aos_ctl_cmd") == "start /nonexistent/plain.json" and (r[2] or "").startswith("ConfigUnreadable /nonexistent/plain.json:"), r)
+
     # init 也能用（經 $AOS_DAEMON/ctl）
     a = d.ask("ctl " + js(cfg("ji")))
     check("jstart: init writes start -json to its ctl -> ok, started", a == "ok" and started(d, "ji"), a)
