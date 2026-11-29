@@ -253,11 +253,79 @@
    "ok": true
   },
   {
-   "name": "--in: cost measured (N=20, /bin/true): top-level 5.7 ms, inside 4.6 ms",
+   "name": "--in: cost measured (N=20, /bin/true): top-level 2.4 ms, inside 2.6 ms",
    "ok": true
   },
   {
    "name": "--in: kill the parent -> the child inside dies too (and pack run of the parent returns)",
+   "ok": true
+  },
+  {
+   "name": "sec H1: a pack.json cgroup key with ../ is refused (--pack, --inside), no file written outside OUT",
+   "ok": true
+  },
+  {
+   "name": "sec H1: --cg ../x=1 refused",
+   "ok": true
+  },
+  {
+   "name": "sec M1: a build with --pack prints what the outer pack grants (rw, net host, env keys) on stderr",
+   "ok": true
+  },
+  {
+   "name": "sec M1: bad outer build.json entries refused with exit 2 (rw dst /, /proc/x, relative, missing src, at dst /.aos/pack, static not a list, bad tmp_size)",
+   "ok": true
+  },
+  {
+   "name": "sec M1: --at DST under /dev refused",
+   "ok": true
+  },
+  {
+   "name": "sec M2: .aos/description as a symlink to a host file is refused (not copied into /.aos/pack)",
+   "ok": true
+  },
+  {
+   "name": "sec M2: .aos/description as a FIFO: no hang, refused",
+   "ok": true
+  },
+  {
+   "name": "sec M2: invalid UTF-8 and a 70 KiB description are refused without a traceback",
+   "ok": true
+  },
+  {
+   "name": "sec M2: a layer whose .aos is a symlink is refused",
+   "ok": true
+  },
+  {
+   "name": "sec M3: a layer root writable by group, a .aos writable by others: both refused and why is printed",
+   "ok": true
+  },
+  {
+   "name": "sec M3: a layer given through a symlink is recorded by its real path (resolved once)",
+   "ok": true
+  },
+  {
+   "name": "sec L2: a leading // is collapsed in --hide and --at DST",
+   "ok": true
+  },
+  {
+   "name": "sec L3: an outer static name '..' does not become /.aos/layers/..",
+   "ok": true
+  },
+  {
+   "name": "sec L4: --name with a newline, --in with ../ or a newline refused before anything runs",
+   "ok": true
+  },
+  {
+   "name": "sec L5: a malformed pack.json / build.json gives exit 2 and a message, never a traceback",
+   "ok": true
+  },
+  {
+   "name": "sec H2: the parent's /tmp/.pack-<name>.out|err symlinks to host files are not followed (host files intact)",
+   "ok": true
+  },
+  {
+   "name": "sec H2: the child still runs and its output comes back (random names in the parent's /tmp); a planted FIFO does not hang it",
    "ok": true
   },
   {
@@ -270,17 +338,17 @@
   }
  ],
  "record": {
-  "daemon_status_cgroup": "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-2889941.scope",
-  "positional_fuse_error": "pack: error: layer check failed:\n  /tmp/pk1129t-8a9s4_b3/fusemnt is live (fuse file system): live layers are not stacked; give it a place with --at DST=/tmp/pk1129t-8a9s4_b3/fusemnt (its .aos/at suggests /live/fuse)",
-  "winners_build_output": "built /tmp/pk1129t-8a9s4_b3/conf/pack.json in 0.7 ms\nlayers: host(base), hello(static), hello-alt(static)\nentries: 20 (bind 10, dev 1, overlay 2, proc 1, symlink 5, tmpfs 1)\nwinners: 1\n  /etc/greeting: hello-alt wins over hello",
+  "daemon_status_cgroup": "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-2976390.scope",
+  "positional_fuse_error": "pack: error: layer check failed:\n  /tmp/pk1129t-slxhpjr9/fusemnt is live (fuse file system): live layers are not stacked; give it a place with --at DST=/tmp/pk1129t-slxhpjr9/fusemnt (its .aos/at suggests /live/fuse)",
+  "winners_build_output": "built /tmp/pk1129t-slxhpjr9/conf/pack.json in 0.7 ms\nlayers: host(base), hello(static), hello-alt(static)\nentries: 20 (bind 10, dev 1, overlay 2, proc 1, symlink 5, tmpfs 1)\nwinners: 1\n  /etc/greeting: hello-alt wins over hello",
   "fuse_uid1": "1\ncat: /live/fuse/hello: Permission denied",
   "live_uid1": {
    "code": 0,
-   "out": "tick 3 time 1795933848.937 pid 2889930\ntick 4 time 1795933849.438 pid 2889930\nliveproc pid 2889930 answer 2\nTrue",
+   "out": "tick 3 time 1795934471.568 pid 2976375\ntick 4 time 1795934472.068 pid 2976375\nliveproc pid 2976375 answer 2\nTrue",
    "err": ""
   },
   "run_hide": {
-   "build": "built /tmp/pk1129t-8a9s4_b3/runhide/pack.json in 0.5 ms\nlayers: host(base), run(live)\nentries: 20 (bind 12, dev 1, proc 1, symlink 5, tmpfs 1)\nwinners: 0\nhidden: /run/user/1000 empty-dir --hide (--at /run)\nnote: --at /run=/run has no .aos/ (taken as is)",
+   "build": "built /tmp/pk1129t-slxhpjr9/runhide/pack.json in 0.5 ms\nlayers: host(base), run(live)\nentries: 20 (bind 12, dev 1, proc 1, symlink 5, tmpfs 1)\nwinners: 0\nhidden: /run/user/1000 empty-dir --hide (--at /run)\nnote: --at /run=/run has no .aos/ (taken as is)",
    "out": "run=NetworkManager credentials cron.reboot crond.pid cryptsetup cups dbus dmeventd-client dmeventd-server faillock initramfs lock log lvm media mount mpd nvidia-xdriver-99ec4a1d openvpn-client openvpn-server ostree plymouth polkit samba sddm ssh-unix-local sudo systemd tmpfiles.d tpm2-tss udev udisks2 user utmp uuidd varlink wpa_supplicant xl2tpd\nuser=0\ntouch: cannot touch '/run/user/1000/x': Read-only file system\nbus-absent\nbus-refused No such file or directory\n2",
    "host_run": 38,
    "inside_run": 38,
@@ -293,7 +361,7 @@
    "pids.max": "16",
    "memory.high": "104857600",
    "proc_self_cgroup": null,
-   "inside": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-2889941.scope/p-t11-11/self\nlimit cpu=20%\nlimit mem=128M\nlimit net=none\nlimit pids=16\nlimit tmp=64m\nlimit cgroup/cpu.max=20000 100000\nlimit cgroup/memory.high=100M\nlimit cgroup/memory.max=134217728\nlimit cgroup/memory.swap.max=0\nlimit cgroup/pids.max=16"
+   "inside": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-2976390.scope/p-t11-11/self\nlimit cpu=20%\nlimit mem=128M\nlimit net=none\nlimit pids=16\nlimit tmp=64m\nlimit cgroup/cpu.max=20000 100000\nlimit cgroup/memory.high=100M\nlimit cgroup/memory.max=134217728\nlimit cgroup/memory.swap.max=0\nlimit cgroup/pids.max=16"
   },
   "limits_inside": {
    "cpu": "20%",
@@ -320,7 +388,7 @@
    "out": ""
   },
   "pack_in_pack_build": {
-   "output": "built /tmp/pk1129t-8a9s4_b3/inner/pack.json in 1.1 ms\nlayers: host(base, from outer), hello(static, from outer), hider(static, from outer), tools(static), inner-etc(static), liveproc(live, from outer)\nentries: 27 (bind 17, dev 1, overlay 2, proc 1, symlink 5, tmpfs 1)\nwinners: 1\n  /etc/greeting: inner-etc wins over hello\nhidden: /etc/hostname empty-file hider; /usr/share/doc empty-dir hider\ncgroup: cpu.max=20000 100000, memory.max=536870912, memory.swap.max=0, pids.max=64, memory.high=300M\nnote: env WHO: inner from this build replaces the outer pack's outer\nnote: cgroup memory.max: kept the outer pack's 536870912 (tighter than 1073741824)",
+   "output": "built /tmp/pk1129t-slxhpjr9/inner/pack.json in 1.2 ms\nlayers: host(base, from outer), hello(static, from outer), hider(static, from outer), tools(static), inner-etc(static), liveproc(live, from outer)\nentries: 27 (bind 17, dev 1, overlay 2, proc 1, symlink 5, tmpfs 1)\nwinners: 1\n  /etc/greeting: inner-etc wins over hello\nhidden: /etc/hostname empty-file hider; /usr/share/doc empty-dir hider\ncgroup: cpu.max=20000 100000, memory.max=536870912, memory.swap.max=0, pids.max=64, memory.high=300M\nnote: env WHO: inner from this build replaces the outer pack's outer\nnote: cgroup memory.max: kept the outer pack's 536870912 (tighter than 1073741824)",
    "cgroup": {
     "cpu.max": "20000 100000",
     "memory.max": "536870912",
@@ -335,13 +403,13 @@
     "hider static /home/lorkhan/repo/aos/proto9/experiments/pack-1129/layers/hider /",
     "tools static /home/lorkhan/repo/aos/proto9/experiments/pack-1129/layers/tools /",
     "inner-etc static /home/lorkhan/repo/aos/proto9/experiments/pack-1129/layers/inner-etc /",
-    "liveproc live /tmp/pk1129t-8a9s4_b3/liveproc /live/proc",
-    "- pack /tmp/pk1129t-8a9s4_b3/outer -"
+    "liveproc live /tmp/pk1129t-slxhpjr9/liveproc /live/proc",
+    "- pack /tmp/pk1129t-slxhpjr9/outer -"
    ]
   },
   "pack_in_pack_run": "hi from the tools layer\nhello from the hello layer: greeting from inner-etc\nthe hider layer was here\nthe inner-etc layer was here\nhostname=[]\ndoc=0\nenv=inner,outer\nlayers\npack\n--\nhello\nhider\ninner-etc\nliveproc\ntools\n--\nlive=tick\nlim=512M,20%,64,536870912,300M,",
   "pack_nested": {
-   "output": "built /tmp/pk1129t-8a9s4_b3/na/pack.json in 0.9 ms\nlayers: host(base, from nc), hello(static, from nc), hider(static, from nb), inner-etc(static)\nentries: 23 (bind 13, dev 1, overlay 2, proc 1, symlink 5, tmpfs 1)\nwinners: 1\n  /etc/greeting: inner-etc wins over hello\nhidden: /etc/hostname empty-file hider; /usr/share/doc empty-dir hider\ncgroup: pids.max=32",
+   "output": "built /tmp/pk1129t-slxhpjr9/na/pack.json in 0.9 ms\nlayers: host(base, from nc), hello(static, from nc), hider(static, from nb), inner-etc(static)\nentries: 23 (bind 13, dev 1, overlay 2, proc 1, symlink 5, tmpfs 1)\nwinners: 1\n  /etc/greeting: inner-etc wins over hello\nhidden: /etc/hostname empty-file hider; /usr/share/doc empty-dir hider\ncgroup: pids.max=32",
    "layers": [
     [
      "host",
@@ -370,11 +438,11 @@
    ]
   },
   "pack_hide_over_inner": {
-   "output": "built /tmp/pk1129t-8a9s4_b3/nshadow/pack.json in 1.0 ms\nlayers: host(base, from outer), hello(static, from outer), hider(static, from outer), shadow(static), liveproc(live, from outer)\nentries: 25 (bind 15, dev 1, overlay 2, proc 1, symlink 5, tmpfs 1)\nwinners: 1\n  /etc/hostname: shadow wins over host\nhidden: /etc/hostname empty-file hider; /usr/share/doc empty-dir hider\ncgroup: cpu.max=50000 100000, memory.max=536870912, memory.swap.max=0, pids.max=64\nnote: hide /etc/hostname (from hider) also hides what shadow, a layer above it, has there",
+   "output": "built /tmp/pk1129t-slxhpjr9/nshadow/pack.json in 1.0 ms\nlayers: host(base, from outer), hello(static, from outer), hider(static, from outer), shadow(static), liveproc(live, from outer)\nentries: 25 (bind 15, dev 1, overlay 2, proc 1, symlink 5, tmpfs 1)\nwinners: 1\n  /etc/hostname: shadow wins over host\nhidden: /etc/hostname empty-file hider; /usr/share/doc empty-dir hider\ncgroup: cpu.max=50000 100000, memory.max=536870912, memory.swap.max=0, pids.max=64\nnote: hide /etc/hostname (from hider) also hides what shadow, a layer above it, has there",
    "run": "hostname=[]"
   },
   "pack_same_layer_twice": {
-   "output": "built /tmp/pk1129t-8a9s4_b3/ndup/pack.json in 1.0 ms\nlayers: host(base, from outer), hello(static, from outer), hider(static), liveproc(live, from outer)\nentries: 24 (bind 14, dev 1, overlay 2, proc 1, symlink 5, tmpfs 1)\nwinners: 0\nhidden: /etc/hostname empty-file hider; /usr/share/doc empty-dir hider\ncgroup: cpu.max=50000 100000, memory.max=536870912, memory.swap.max=0, pids.max=64\nnote: layer /home/lorkhan/repo/aos/proto9/experiments/pack-1129/layers/hider given again: counted once, at the higher place",
+   "output": "built /tmp/pk1129t-slxhpjr9/ndup/pack.json in 1.0 ms\nlayers: host(base, from outer), hello(static, from outer), hider(static), liveproc(live, from outer)\nentries: 24 (bind 14, dev 1, overlay 2, proc 1, symlink 5, tmpfs 1)\nwinners: 0\nhidden: /etc/hostname empty-file hider; /usr/share/doc empty-dir hider\ncgroup: cpu.max=50000 100000, memory.max=536870912, memory.swap.max=0, pids.max=64\nnote: layer /home/lorkhan/repo/aos/proto9/experiments/pack-1129/layers/hider given again: counted once, at the higher place",
    "run": "the hider layer was here\nhello from the hello layer: greeting from hello\nhello hider liveproc",
    "exit": "code 0"
   },
@@ -389,10 +457,10 @@
    "err": "pack: error: aos-daemon exited with 2 before it was ready: aos-daemon: error: make mounts slave: Operation not permitted"
   },
   "inside_build": {
-   "output": "built /tmp/pk1129t-8a9s4_b3/kid/pack.json in 0.3 ms (inside /tmp/pk1129t-8a9s4_b3/par)\nentries: 3\nhidden: /etc/greeting empty-file --hide; /work/secret empty-file --hide\ncgroup: pids.max=8",
+   "output": "built /tmp/pk1129t-slxhpjr9/kid/pack.json in 0.3 ms (inside /tmp/pk1129t-slxhpjr9/par)\nentries: 3\nhidden: /etc/greeting empty-file --hide; /work/secret empty-file --hide\ncgroup: pids.max=8",
    "pack": {
     "description": "pack inside par",
-    "inside": "/tmp/pk1129t-8a9s4_b3/par",
+    "inside": "/tmp/pk1129t-slxhpjr9/par",
     "env": {
      "PATH": "/usr/local/bin:/usr/bin:/bin",
      "HOME": "/tmp",
@@ -427,7 +495,7 @@
   },
   "inside_run": {
    "rc": 0,
-   "out": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-2889941.scope/p-par-20/p-kid-21/self\ngreeting=[] secret=[] f=f\nhello from the hello layer: \nwrote\nown=8 parent=40 env=/.aos/parent\ndesc=[pack inside par] pdesc=[pack of host, hello, hider]\nsiblings=0 top=layers,pack,parent,\nmnt /.aos/pack ro,nosuid,nodev,noatime\nmnt /.aos/parent ro,nosuid,nodev,noatime\nmnt /.aos/parent/.children ro,nosuid,nodev,noatime\nmnt /.aos/pack ro,nosuid,nodev,noatime\nforked 7\n",
+   "out": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-2976390.scope/p-par-20/p-kid-21/self\ngreeting=[] secret=[] f=f\nhello from the hello layer: \nwrote\nown=8 parent=40 env=/.aos/parent\ndesc=[pack inside par] pdesc=[pack of host, hello, hider]\nsiblings=0 top=layers,pack,parent,\nmnt /.aos/pack ro,nosuid,nodev,noatime\nmnt /.aos/parent ro,nosuid,nodev,noatime\nmnt /.aos/parent/.children ro,nosuid,nodev,noatime\nmnt /.aos/pack ro,nosuid,nodev,noatime\nforked 7\n",
    "err": "touch: cannot touch '/.aos/pack/x': Read-only file system\nsh: line 1: /.aos/pack/limits/pids: Read-only file system\ntouch: cannot touch '/.aos/parent/x': Read-only file system\nsh: line 1: /.aos/parent/limits/pids: Read-only file system\nmkdir: cannot create directory '/.aos/parent/.children/y': Read-only file system\n"
   },
   "inside_pack_info": {
@@ -455,54 +523,60 @@
    "err": ""
   },
   "inside_cost_ms": {
-   "top_median": 5.72,
-   "inside_median": 4.58,
-   "top_wall_median": 6.04,
-   "inside_wall_median": 5.86,
+   "top_median": 2.38,
+   "inside_median": 2.64,
+   "top_wall_median": 2.61,
+   "inside_wall_median": 3.27,
    "top": [
-    36.94,
-    7.18,
-    9.93,
-    2.87,
-    2.45,
+    28.05,
+    2.49,
+    2.47,
+    2.34,
+    2.9,
+    2.38,
     2.36,
-    2.86,
-    4.78,
-    5.8,
-    7.41,
-    5.72,
-    9.67,
-    3.37,
-    3.58,
-    5.51,
-    4.82,
-    8.68,
-    6.01,
-    6.4,
-    5.35
+    2.67,
+    2.47,
+    2.28,
+    2.27,
+    2.54,
+    2.55,
+    2.37,
+    2.27,
+    2.31,
+    2.31,
+    2.34,
+    2.35,
+    2.99
    ],
    "inside": [
-    4.37,
-    7.95,
-    4.62,
-    2.6,
-    2.45,
+    2.85,
+    2.91,
     2.79,
-    10.08,
-    7.57,
-    6.73,
-    4.03,
-    13.24,
-    4.04,
-    2.76,
-    6.53,
-    3.91,
-    5.85,
-    3.42,
-    6.17,
-    4.58,
-    3.57
+    2.36,
+    2.79,
+    2.85,
+    2.64,
+    2.71,
+    2.35,
+    2.38,
+    2.7,
+    2.53,
+    2.36,
+    2.35,
+    2.73,
+    2.56,
+    2.33,
+    2.38,
+    2.91,
+    2.42
    ]
+  },
+  "sec_h2": {
+   "rc": 0,
+   "out": "child-ok\n",
+   "err": "",
+   "rc2": 0
   },
   "daemon_exit": 0
  },
@@ -518,5 +592,5 @@
   "scopes": [],
   "tmps": []
  },
- "seconds": 27.0
+ "seconds": 28.1
 }

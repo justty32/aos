@@ -17,12 +17,18 @@
  * any line, heartbeats included, resets it) -> message "scheduler not reachable ..." or "... did not answer ...",
  * exit 75, real program not run. "deny" -> exit 77. No real program -> 127.
  *
- * Env: AOS_GATE_SOCK (default /live/sched/sock), AOS_GATE_TIMEOUT (seconds, default 2), AOS_GATE_VERBOSE=1
+ * Env: AOS_GATE_SOCK (default /live/sched/sock), AOS_GATE_TIMEOUT (seconds, default 2; a value that is not a plain
+ * finite number, or is 0 or less, gives the default; others are kept within 0.05..3600), AOS_GATE_VERBOSE=1
  * (one line on stderr: how long it waited), AOS_GATE_HELD=1 (set for the child: a program started under a slot
  * that runs a gated name again goes straight through, so a parent holding a slot cannot deadlock on its child).
+ *
+ * TERM/INT/HUP/QUIT are blocked from just before the forwarding handlers go in until the child's PID is known (in the
+ * child: until its handlers are back to default), so a signal in that window reaches the real program instead of
+ * being dropped (security review, 11-29).
  */
 #define _GNU_SOURCE
 #include <errno.h>
+#include <math.h>
 #include <poll.h>
 #include <signal.h>
 #include <stdio.h>
@@ -81,8 +87,16 @@ int main(int argc, char **argv) {
     if (!sock || !*sock) sock = "/live/sched/sock";
     double tmo = 2.0;
     const char *t = getenv("AOS_GATE_TIMEOUT");
-    if (t && *t) tmo = atof(t);
-    if (tmo <= 0) tmo = 2.0;
+    if (t && *t) {
+        char *end = NULL;
+        errno = 0;
+        double v = strtod(t, &end);
+        if (end == t || *end || errno == ERANGE || !isfinite(v) || v <= 0)
+            fprintf(stderr, "gate: %s: AOS_GATE_TIMEOUT=%.40s is not a number of seconds above 0; using %.1f s\n",
+                    name, t, tmo);
+        else
+            tmo = v < 0.05 ? 0.05 : v > 3600 ? 3600 : v;
+    }
     int verbose = getenv("AOS_GATE_VERBOSE") && strcmp(getenv("AOS_GATE_VERBOSE"), "1") == 0;
     signal(SIGPIPE, SIG_IGN);
 
@@ -149,11 +163,16 @@ int main(int argc, char **argv) {
     if (verbose) fprintf(stderr, "gate: %s: go after %.3f s (last place in line %d)\n", name, now() - t0, pos);
 
     setenv("AOS_GATE_HELD", "1", 1);
+    int sigs[] = {SIGTERM, SIGINT, SIGHUP, SIGQUIT};
+    unsigned nsigs = sizeof sigs / sizeof sigs[0];
+    sigset_t block, old;
+    sigemptyset(&block);
+    for (unsigned i = 0; i < nsigs; i++) sigaddset(&block, sigs[i]);
+    sigprocmask(SIG_BLOCK, &block, &old);  /* held, not lost, until child is set (parent) or handlers reset (child) */
     struct sigaction sa2 = {0};
     sa2.sa_handler = forward;
     sigemptyset(&sa2.sa_mask);
-    int sigs[] = {SIGTERM, SIGINT, SIGHUP, SIGQUIT};
-    for (unsigned i = 0; i < sizeof sigs / sizeof sigs[0]; i++) sigaction(sigs[i], &sa2, NULL);
+    for (unsigned i = 0; i < nsigs; i++) sigaction(sigs[i], &sa2, NULL);
     pid_t c = fork();
     if (c < 0) {
         fprintf(stderr, "gate: %s: fork: %s\n", name, strerror(errno));
@@ -163,12 +182,14 @@ int main(int argc, char **argv) {
         signal(SIGPIPE, SIG_DFL);
         struct sigaction dfl = {0};
         dfl.sa_handler = SIG_DFL;
-        for (unsigned i = 0; i < sizeof sigs / sizeof sigs[0]; i++) sigaction(sigs[i], &dfl, NULL);
+        for (unsigned i = 0; i < nsigs; i++) sigaction(sigs[i], &dfl, NULL);
+        sigprocmask(SIG_SETMASK, &old, NULL);
         execv(real, argv);
         fprintf(stderr, "gate: %s: exec %s: %s\n", name, real, strerror(errno));
         _exit(127);
     }
     child = c;
+    sigprocmask(SIG_SETMASK, &old, NULL);  /* a signal that came meanwhile is delivered now and forwarded */
     int st = 0;
     while (waitpid(c, &st, 0) < 0 && errno == EINTR) {}
     n = snprintf(msg, sizeof msg, "done %d\n", st);

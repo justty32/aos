@@ -32,6 +32,7 @@ CG_MIN_KEYS = ("cpu.max", "memory.max", "memory.swap.max", "pids.max")
 # what aos-daemon's "dev" entry puts in /dev (src/spawn.cpp DEV_NODES and its four symlinks)
 DEV_NODES = {"null": "file", "zero": "file", "full": "file", "random": "file", "urandom": "file",
              "fd": "symlink", "stdin": "symlink", "stdout": "symlink", "stderr": "symlink"}
+NAME_RE = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}")  # a proc name (--name, --in)
 PACK_KEYS = {"description", "env", "ns", "root_size", "uid", "locks", "net", "inside"}
 DEFAULT_ENV = {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": "/tmp", "AOS_PACK": "/.aos/pack"}
 
@@ -66,14 +67,77 @@ def is_live(path):
     return LIVE_FS.get(fs_type(path))
 
 
+SMALL_MAX = 64 << 10  # a layer's .aos/ files (description, hide, at) are small; more is refused
+
+
+def read_small(path, what=None):
+    """A small regular file inside a layer's .aos/, without following a symlink at the last part (the folder itself
+    is checked not to be a symlink), without hanging on a FIFO or reading /dev/zero forever: at most SMALL_MAX bytes,
+    strict UTF-8. OSError when it is not there (FileNotFoundError) or cannot be opened; PackError when it is there
+    but not a small text file."""
+    what = what or path
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise PackError("%s: not a regular file" % what)
+        data = b""
+        while len(data) <= SMALL_MAX:
+            b = os.read(fd, SMALL_MAX + 1 - len(data))
+            if not b:
+                break
+            data += b
+        if len(data) > SMALL_MAX:
+            raise PackError("%s: more than %d bytes" % (what, SMALL_MAX))
+    finally:
+        os.close(fd)
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError as e:
+        raise PackError("%s: not UTF-8 text (%s)" % (what, e.reason))
+
+
 def read_line(path):
-    with open(path, encoding="utf-8", errors="replace") as f:
-        return f.read().strip()
+    return read_small(path).strip()
+
+
+def norm_abs(p):
+    """normpath of an absolute path, with a leading // collapsed too (normpath keeps exactly two)."""
+    return "/" + os.path.normpath(p).lstrip("/")
+
+
+DST_FORBID = ("/proc", "/dev", "/.aos")  # the pack's own procfs, /dev and .aos places: no bind goes there
+
+
+def clean_dst(dst, opt):
+    """A destination path in the sky (--at, --rw, and the same from an outer pack): absolute, normalized, not /, not
+    in /proc, /dev or /.aos."""
+    if not isinstance(dst, str) or not dst.startswith("/") or "\0" in dst or "\n" in dst:
+        raise PackError("%s: DST must be an absolute path (got %r)" % (opt, dst))
+    n = norm_abs(dst)
+    if n == "/" or any(n == p or n.startswith(p + "/") for p in DST_FORBID):
+        raise PackError("%s: DST %s may not be / or under %s" % (opt, n, ", ".join(DST_FORBID)))
+    return n
+
+
+def owner_problem(path, what):
+    """M3: a layer folder (its root or its .aos) another user can change is refused: owned by someone other than you
+    or root, or writable by group or others. Returns a problem text or None."""
+    try:
+        st = os.lstat(path)
+    except OSError as e:
+        return "%s: %s" % (what, e.strerror)
+    if st.st_uid not in (os.getuid(), 0):
+        return "%s is owned by uid %d (not you, not root): another user could change it; refused" % (what, st.st_uid)
+    if st.st_mode & 0o022:
+        return ("%s is writable by group or others (mode %o): another user could change it; refused "
+                "(chmod go-w it)" % (what, stat.S_IMODE(st.st_mode)))
+    return None
 
 
 def expand_hide(p):
     """{uid} in a hide path is the uid running pack on this machine (mini's mask writes /run/user/{uid} the same way)."""
-    return os.path.normpath(p.replace("{uid}", str(os.getuid())))
+    return norm_abs(p.replace("{uid}", str(os.getuid())))
 
 
 def kind_below(src, rest):
@@ -95,7 +159,9 @@ def kind_below(src, rest):
 
 def check_layer(d, live_ok=False):
     """Check one layer folder against the minimum interface. Returns (info, problems).
-    info: description, live (None/'fuse'/'proc'), hide (list), at (hint or None)."""
+    info: description, live (None/'fuse'/'proc'), hide (list), at (hint or None).
+    The folder and its .aos/ must not be changeable by another user (M3), .aos/ must not be a symlink, and the files
+    in it are read without following a symlink at the last part, at most 64 KiB, strict UTF-8 (M2)."""
     problems = []
     info = {"dir": d, "description": None, "live": None, "hide": [], "at": None, "has_aos": False}
     if not os.path.isdir(d):
@@ -104,16 +170,21 @@ def check_layer(d, live_ok=False):
     if info["live"] and not live_ok:
         hint = ""
         try:
-            hint = read_line(os.path.join(d, ".aos", "at"))
-        except OSError:
+            if not os.path.islink(os.path.join(d, ".aos")):
+                hint = read_line(os.path.join(d, ".aos", "at"))
+        except (OSError, PackError):
             pass
         problems.append("%s is live (%s file system): live layers are not stacked; give it a place with --at DST=%s%s"
                         % (d, info["live"], d, " (its .aos/at suggests %s)" % hint if hint else ""))
     aos = os.path.join(d, ".aos")
+    if os.path.islink(aos):
+        problems.append("%s: .aos is a symlink (it must be a real folder in the layer)" % d)
+        return info, problems
     info["has_aos"] = os.path.isdir(aos)
     if not info["has_aos"]:
         problems.append("%s: no .aos/ folder" % d)
         return info, problems
+    problems += [p for p in (owner_problem(d, d), owner_problem(aos, aos)) if p]
     try:
         desc = read_line(os.path.join(aos, "description"))
         if not desc:
@@ -123,27 +194,31 @@ def check_layer(d, live_ok=False):
         info["description"] = desc.splitlines()[0] if desc else ""
     except OSError as e:
         problems.append("%s: .aos/description: %s" % (d, e.strerror))
-    if not os.path.isfile(os.path.join(aos, "interfaces", "aos", "layer")):
+    except PackError as e:
+        problems.append("%s: .aos/description: %s" % (d, e))
+    lp = os.path.join(aos, "interfaces", "aos", "layer")
+    if not os.path.isfile(lp) or os.path.islink(lp):
         problems.append("%s: .aos/interfaces/aos/layer is missing (an empty file says this folder is a layer)" % d)
     hp = os.path.join(aos, "hide")
-    if os.path.exists(hp):
-        try:
-            for n, line in enumerate(open(hp, encoding="utf-8").read().splitlines(), 1):
-                line = line.strip()
-                if not line or line.startswith("#"):
-                    continue
-                if not line.startswith("/") or line == "/":
-                    problems.append("%s: .aos/hide line %d: want an absolute path other than / (got %r)" % (d, n, line))
-                    continue
-                info["hide"].append(os.path.normpath(line))
-        except OSError as e:
-            problems.append("%s: .aos/hide: %s" % (d, e.strerror))
-    ap = os.path.join(aos, "at")
-    if os.path.exists(ap):
-        try:
-            info["at"] = read_line(ap) or None
-        except OSError:
-            pass
+    try:
+        for n, line in enumerate(read_small(hp, ".aos/hide").splitlines(), 1):
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            if not line.startswith("/") or norm_abs(line) == "/":
+                problems.append("%s: .aos/hide line %d: want an absolute path other than / (got %r)" % (d, n, line))
+                continue
+            info["hide"].append(norm_abs(line))
+    except FileNotFoundError:
+        pass
+    except OSError as e:
+        problems.append("%s: .aos/hide: %s" % (d, e.strerror))
+    except PackError as e:
+        problems.append("%s: %s" % (d, e))
+    try:
+        info["at"] = read_line(os.path.join(aos, "at")) or None
+    except (OSError, PackError):
+        pass
     return info, problems
 
 
@@ -329,10 +404,23 @@ def resources(args):
         cg["pids.max"] = str(args.pids)
     for kv in args.cg or []:
         k, sep, v = kv.partition("=")
-        if not sep or not k or "/" in k or k.startswith("cgroup."):
+        if not sep:
             raise PackError("--cg wants FILE=VALUE with a cgroup file name not starting with cgroup. (got %r)" % kv)
+        check_cg(k, v, "--cg")
         cg[k] = v
     return cg
+
+
+CG_KEY_RE = re.compile(r"[a-z][a-z0-9_]*(\.[a-z0-9_]+)+")  # cpu.max, memory.swap.max, io.weight, ...
+
+
+def check_cg(k, v, where):
+    """A cgroup file name and value (from --cg or from a pack.json's locks.cgroup): a plain cgroup file name (no /,
+    no .., not cgroup.*), a value of one line. write_limits makes OUT/aos/limits/cgroup/<name> from it."""
+    if not isinstance(k, str) or not CG_KEY_RE.fullmatch(k) or k.startswith("cgroup."):
+        raise PackError("%s: %r is not a cgroup file name (want e.g. memory.high; not cgroup.*)" % (where, k))
+    if isinstance(v, bool) or not isinstance(v, (str, int)) or "\n" in str(v) or "\0" in str(v) or len(str(v)) > 256:
+        raise PackError("%s: cgroup %s: value must be one short line (got %r)" % (where, k, v))
 
 
 def net_arg(v):
@@ -384,13 +472,15 @@ def merge_cgroup(outer, ours, notes):
 
 def split_kv(s, opt):
     dst, sep, src = s.partition("=")
-    if not sep or not dst.startswith("/") or dst == "/" or not src:
+    if not sep or not dst.startswith("/") or norm_abs(dst) == "/" or not src:
         raise PackError("%s wants DST=SRC with an absolute DST other than / (got %r)" % (opt, s))
-    return os.path.normpath(dst), os.path.abspath(src)
+    return clean_dst(dst, "%s %s" % (opt, s)), os.path.abspath(src)
 
 
 def uniq_name(name, used):
-    name = re.sub(r"[^A-Za-z0-9_.-]", "_", name) or "layer"
+    name = re.sub(r"[^A-Za-z0-9_.-]", "_", name)
+    if not name.strip("."):  # "", ".", "..": it becomes /.aos/layers/<name>
+        name = "layer"
     n, k = name, 2
     while n in used:
         n = "%s-%d" % (name, k)
@@ -410,15 +500,78 @@ def read_outer(pd):
         raise PackError("--pack %s: no aos/build.json (made by an older pack tool that did not record its layers); "
                         "rebuild that pack with this tool first" % pd)
     try:
-        bj = json.load(open(bp))
+        with open(bp) as f:
+            bj = json.load(f)
     except (OSError, ValueError) as e:
         raise PackError("--pack %s: cannot read aos/build.json: %s" % (pd, e))
-    if bj.get("version") != BUILD_VERSION:
-        raise PackError("--pack %s: aos/build.json version %r, this tool reads %d" % (pd, bj.get("version"), BUILD_VERSION))
+    if not isinstance(bj, dict) or bj.get("version") != BUILD_VERSION:
+        raise PackError("--pack %s: aos/build.json version %r, this tool reads %d"
+                        % (pd, bj.get("version") if isinstance(bj, dict) else None, BUILD_VERSION))
     if pj.get("inside"):
         raise PackError("--pack %s: it was built --inside another pack (it only narrows a running proc); "
                         "it cannot be merged at build time" % pd)
+    check_outer(pd, pj, bj)
     return pj, bj
+
+
+def check_outer(pd, pj, bj):
+    """M1: an outer pack's build.json is checked like the command line (it gives the same things: writable host
+    folders, live folders, a base, hides); a malformed one is a PackError, not a traceback."""
+    w = "--pack %s: aos/build.json" % pd
+
+    def need(ok, what):
+        if not ok:
+            raise PackError("%s: %s" % (w, what))
+
+    def abs_str(v):
+        return isinstance(v, str) and v.startswith("/") and "\0" not in v and "\n" not in v
+
+    def items(key, fields):
+        v = bj.get(key, [])
+        need(isinstance(v, list), "%s must be a list" % key)
+        for x in v:
+            need(isinstance(x, dict) and all(isinstance(x.get(f), str) for f in fields),
+                 "every %s entry needs %s (strings)" % (key, ", ".join(fields)))
+        return v
+
+    need(bj.get("base") is None or abs_str(bj["base"]), "base must be an absolute path")
+    for s in items("static", ("name", "root")):
+        need(abs_str(s["root"]), "static root %r is not an absolute path" % s["root"])
+        need(isinstance(s.get("hide", []), list) and all(isinstance(h, str) for h in s.get("hide", [])),
+             "static hide must be a list of paths")
+    for a in items("at", ("name", "src", "dst")):
+        need(abs_str(a["src"]), "at src %r is not an absolute path" % a["src"])
+        a["dst"] = clean_dst(a["dst"], "%s: at" % w)
+    for r in items("rw", ("dst", "src")):
+        need(abs_str(r["src"]), "rw src %r is not an absolute path" % r["src"])
+        r["dst"] = clean_dst(r["dst"], "%s: rw" % w)
+        need(os.path.isdir(r["src"]) or os.path.isfile(r["src"]), "rw src %s is not there" % r["src"])
+    for h in items("hide", ("path",)):
+        need(abs_str(h["path"]) and norm_abs(h["path"]) != "/", "hide %r is not an absolute path other than /" % h["path"])
+        h["path"] = norm_abs(h["path"])
+    need(isinstance(bj.get("packs", []), list) and all(isinstance(x, str) for x in bj.get("packs", [])),
+         "packs must be a list of folders")
+    ts = bj.get("tmp_size")
+    need(ts is None or (isinstance(ts, str) and SIZE_RE.match(ts.strip())), "tmp_size %r is not a size" % ts)
+
+
+def outer_grants(pd, pj, bj):
+    """What an outer pack gives that opens something up (printed on every build with --pack, M1): an outer pack is
+    trusted like the command line; this shows what you are choosing to run."""
+    g = []
+    if bj.get("base"):
+        g.append("base %s (the host's top folders, read-only)" % bj["base"])
+    g += ["rw %s=%s (writable host place)" % (r["dst"], r["src"]) for r in bj.get("rw", [])]
+    g += ["at %s=%s (host folder, read-only)" % (a["dst"], a["src"]) for a in bj.get("at", [])]
+    if pj.get("net") not in (None, "none"):
+        g.append("net %s" % net_text(pj["net"]))
+    if "uid" in pj:
+        g.append("uid %s" % pj["uid"])
+    if "root_size" in pj:
+        g.append("root_size %s" % pj["root_size"])
+    if pj.get("env"):
+        g.append("env %s" % ",".join(sorted(pj["env"])))
+    return g
 
 
 def build_inside(args):
@@ -469,14 +622,14 @@ def build_inside(args):
         dst, sep, src = kv.partition("=")
         if not sep or not dst.startswith("/") or dst == "/" or not src.startswith("/"):
             raise PackError("--rw wants DST=SRC, both absolute paths (SRC in the parent's sky) (got %r)" % kv)
-        dst, src = os.path.normpath(dst), os.path.normpath(src)
+        dst, src = clean_dst(dst, "--rw %s" % kv), norm_abs(src)
         e = entry_at(src)
         if e is None or e["type"] != "bind" or not e.get("rw"):
             raise PackError("--rw %s=%s: %s is not under a writable bind of the parent pack" % (dst, src, src))
         rws.append((dst, src))
         ns.append({"type": "bind", "src": src, "dst": dst, "rw": True})
     for h in args.hide or []:
-        if not h.startswith("/") or os.path.normpath(h) == "/":
+        if not h.startswith("/") or norm_abs(h) == "/":
             raise PackError("--hide wants an absolute path other than / (got %r)" % h)
         h = expand_hide(h)
         look, tag = h, ""
@@ -564,6 +717,9 @@ def build(args):
         pd = os.path.abspath(pd)
         pj, bj = read_outer(pd)
         outers.append((pd, pj, bj))
+        g = outer_grants(pd, pj, bj)
+        if g:  # always, even with -q: an outer pack is trusted like the command line (M1)
+            warn("outer pack %s gives: %s" % (pd, "; ".join(g)))
 
     # base: this build's --base, else the last outer pack's
     base, base_from = None, None
@@ -583,6 +739,10 @@ def build(args):
     if base:
         if not os.path.isdir(base):
             raise PackError("base %s: not a folder" % base)
+        base = os.path.realpath(base)  # M3: resolved once; the pack names the real folder
+        why = owner_problem(base, "base %s" % base)
+        if why:
+            raise PackError(why)
         layers.append({"name": uniq_name("host" if base == "/" else os.path.basename(base), used), "root": base,
                        "base": True, "info": None, "from": base_from})
     lives = []  # --at, outer first
@@ -617,7 +777,7 @@ def build(args):
     def add_static(name, root, info, frm):
         # the same folder twice (outer and inner, or twice on one line): overlayfs refuses a lower given twice
         # (ELOOP), so it counts once, at its highest place, under its first name
-        real = os.path.realpath(root)
+        real = root  # callers give the realpath (M3: resolved once, checked, recorded)
         old = by_real.pop(real, None)
         if old is not None:
             notes.append("layer %s given again: counted once, at the higher place" % root)
@@ -630,9 +790,10 @@ def build(args):
 
     for pd, pj, bj in outers:
         for s in bj.get("static", []):
-            info, p = check_layer(s["root"])
+            real = os.path.realpath(s["root"])
+            info, p = check_layer(real)
             problems += ["--pack %s: %s" % (pd, x) for x in p]
-            add_static(s["name"], s["root"], info, s.get("from") or pd)
+            add_static(s["name"], real, info, s.get("from") or pd)
             if sorted(info["hide"]) != sorted(s.get("hide", [])):
                 notes.append("--pack %s: layer %s's .aos/hide changed since that pack was built; using it as it is now"
                              % (pd, s["name"]))
@@ -642,10 +803,11 @@ def build(args):
             add_rw(r["dst"], r["src"], r.get("from") or pd)
         packs += [x for x in bj.get("packs", []) if x not in packs] + ([pd] if pd not in packs else [])
     for d in args.dirs:
-        d = os.path.abspath(d)
+        given = os.path.abspath(d)
+        d = os.path.realpath(given)  # M3: resolved once here; checked and recorded as the real folder
         info, p = check_layer(d)
         problems += p
-        add_static(os.path.basename(d.rstrip("/")) or "root", d, info, None)
+        add_static(os.path.basename(given.rstrip("/")) or "root", d, info, None)
     for s in args.at or []:
         dst, src = split_kv(s, "--at")
         add_live(os.path.basename(src.rstrip("/")) or "live", dst, src, None, "--at")
@@ -657,9 +819,9 @@ def build(args):
             if x["path"] not in [p for p, _ in cmd_hides]:
                 cmd_hides.append((x["path"], x.get("from") or pd))
     for h in args.hide or []:
-        if not h.startswith("/") or os.path.normpath(h) == "/":
+        if not h.startswith("/") or norm_abs(h) == "/":
             raise PackError("--hide wants an absolute path other than / (got %r)" % h)
-        h = os.path.normpath(h)
+        h = norm_abs(h)
         if h not in [p for p, _ in cmd_hides]:
             cmd_hides.append((h, None))
     if problems:
@@ -915,6 +1077,9 @@ def write_limits(d, pack, tmp_size):
     if "pids.max" in cg:
         vals["pids"] = str(cg["pids.max"]).strip()
     for k, v in vals.items():
+        leaf = k[len("cgroup/"):] if k.startswith("cgroup/") else k
+        if "/" in leaf or leaf in ("", ".", ".."):
+            raise PackError("limits: %r is not a file name" % k)  # H1: never a path out of limits/
         with open(os.path.join(d, k), "w") as f:
             f.write(v + "\n")
 
@@ -965,12 +1130,40 @@ def show(args):
 def load_pack(d):
     p = os.path.join(d, "pack.json")
     try:
-        pj = json.load(open(p))
+        with open(p) as f:
+            pj = json.load(f)
     except (OSError, ValueError) as e:
         raise PackError("cannot read %s: %s" % (p, e))
+    if not isinstance(pj, dict):
+        raise PackError("%s: not a JSON object" % p)
     bad = set(pj) - PACK_KEYS
     if bad:
         raise PackError("%s: keys a pack may not have: %s" % (p, ", ".join(sorted(bad))))
+    # the shape this tool relies on (H1, L5): a pack.json made by hand or by someone else is a PackError, not a
+    # traceback, and its cgroup keys cannot name a path (write_limits makes a file per key)
+    ns = pj.get("ns")
+    if not isinstance(ns, list) or not all(isinstance(e, dict) and isinstance(e.get("type"), str)
+                                           and isinstance(e.get("dst"), str) for e in ns):
+        raise PackError("%s: ns must be a list of entries with type and dst" % p)
+    for e in ns:
+        if (e["type"] == "bind" and not isinstance(e.get("src"), str)) or \
+                (e["type"] == "overlay" and not (isinstance(e.get("lower"), list)
+                                                 and all(isinstance(x, str) for x in e["lower"]))):
+            raise PackError("%s: ns entry %s has no src/lower" % (p, e["dst"]))
+    env = pj.get("env", {})
+    if not isinstance(env, dict) or not all(isinstance(k, str) and k and "=" not in k and isinstance(v, str)
+                                            for k, v in env.items()):
+        raise PackError("%s: env must map names to strings" % p)
+    locks = pj.get("locks", {})
+    if not isinstance(locks, dict) or not isinstance(locks.get("cgroup", {}), dict):
+        raise PackError("%s: locks.cgroup must be an object" % p)
+    for k, v in locks.get("cgroup", {}).items():
+        check_cg(k, v, p)
+    net = pj.get("net", "none")
+    if not (net in ("none", "host") or (isinstance(net, dict) and set(net) == {"proc"} and isinstance(net["proc"], str))):
+        raise PackError("%s: net must be none, host or {\"proc\": NAME}" % p)
+    if "uid" in pj and (isinstance(pj["uid"], bool) or not isinstance(pj["uid"], int) or pj["uid"] < 0):
+        raise PackError("%s: uid must be a number >= 0" % p)
     return pj
 
 
@@ -1109,8 +1302,77 @@ def proc_config(pj, name, argv, cwd, tmp, extra_ns=None):
 
 CHILD_INFO = ".children"  # PARENTOUT/aos/.children/ = the parent's /.aos/pack/.children/: one copy per child started --in
 
+# openat2(2) (Linux 5.6+; the same number on every architecture): open a path in a running proc's sky from an fd of
+# /proc/<pid>/root without ever leaving that root and without following any symlink (H2: a path through
+# /proc/<pid>/root/... would follow the proc's absolute symlinks out to this machine's files)
+SYS_OPENAT2 = 437
+RESOLVE_NO_MAGICLINKS, RESOLVE_NO_SYMLINKS, RESOLVE_IN_ROOT = 0x02, 0x04, 0x10
+OUT_MAX = 64 << 20  # at most this much of a child's stdout or stderr is read back (pack run --in)
 
-def child_info_copy(pj, pack_dir, name, parent_pid):
+
+class _OpenHow(ctypes.Structure):
+    _fields_ = [("flags", ctypes.c_uint64), ("mode", ctypes.c_uint64), ("resolve", ctypes.c_uint64)]
+
+
+def open_in_root(rootfd, path, flags, mode=0):
+    """openat2(rootfd, path, flags | O_CLOEXEC, RESOLVE_IN_ROOT | RESOLVE_NO_SYMLINKS | RESOLVE_NO_MAGICLINKS)."""
+    libc = ctypes.CDLL(None, use_errno=True)
+    libc.syscall.restype = ctypes.c_long
+    how = _OpenHow(flags | os.O_CLOEXEC, mode, RESOLVE_IN_ROOT | RESOLVE_NO_SYMLINKS | RESOLVE_NO_MAGICLINKS)
+    fd = libc.syscall(ctypes.c_long(SYS_OPENAT2), ctypes.c_int(rootfd), ctypes.c_char_p(os.fsencode(path)),
+                      ctypes.byref(how), ctypes.c_size_t(ctypes.sizeof(how)))
+    if fd < 0:
+        e = ctypes.get_errno()
+        raise OSError(e, os.strerror(e), path)
+    return fd
+
+
+def read_fd(fd, cap=OUT_MAX):
+    """What a file we hold open has, from the start, at most cap bytes (a note is added when there is more)."""
+    chunks, n = [], 0
+    while n <= cap:
+        b = os.pread(fd, min(1 << 20, cap + 1 - n), n)
+        if not b:
+            break
+        chunks.append(b)
+        n += len(b)
+    data = b"".join(chunks)
+    more = len(data) > cap
+    text = data[:cap].decode("utf-8", errors="replace")
+    return text + ("\n[pack: output cut at %d bytes]\n" % cap if more else "")
+
+
+class ParentSky:
+    """The running parent proc's sky for pack run --in, opened once from /proc/<pid>/root; every later open goes
+    through open_in_root (never by a /proc/<pid>/root/... path)."""
+
+    def __init__(self, daemon, inside):
+        self.rootfd = self.tmpfd = None
+        m = re.search(r"host: (\d+)", daemon.read(inside, "pid") or "")
+        if not m:
+            raise PackError("--in %s: no such running proc in this daemon" % inside)
+        self.pid = m.group(1)
+        try:
+            self.rootfd = os.open("/proc/%s/root" % self.pid, os.O_PATH | os.O_DIRECTORY | os.O_CLOEXEC)
+        except OSError as e:
+            raise PackError("--in %s: cannot open its root (pid %s): %s" % (inside, self.pid, e.strerror))
+        # the pid must still be that proc's (not a new process that got the same number)
+        m2 = re.search(r"host: (\d+)", daemon.read(inside, "pid") or "")
+        if not m2 or m2.group(1) != self.pid or (daemon.read(inside, "state") or "").strip() != "alive":
+            self.close()
+            raise PackError("--in %s: it is not running" % inside)
+
+    def open(self, path, flags, mode=0):
+        return open_in_root(self.rootfd, path, flags, mode)
+
+    def close(self):
+        for fd in (self.tmpfd, self.rootfd):
+            if fd is not None:
+                os.close(fd)
+        self.rootfd = self.tmpfd = None
+
+
+def child_info_copy(pj, pack_dir, name, sky_root):
     """pack run --in: give the child its own /.aos/pack, and the parent's at /.aos/parent.
     The child's OUT/aos/ is on the host, not in the parent's sky, and aos-daemon start -in takes bind sources only from
     the parent's binds. So copy it on the host into PARENTOUT/aos/.children/<name>-XXXX/: in the parent that folder is
@@ -1121,6 +1383,8 @@ def child_info_copy(pj, pack_dir, name, parent_pid):
     for _ in range(5):  # another run may remove an empty .children/ between makedirs and mkdtemp
         try:
             os.makedirs(base, exist_ok=True)
+            if os.path.islink(base):
+                raise PackError("--in: %s is a symlink; refused" % base)
             host = tempfile.mkdtemp(prefix=name + "-", dir=base)
             break
         except FileNotFoundError:
@@ -1139,11 +1403,17 @@ def child_info_copy(pj, pack_dir, name, parent_pid):
                 if not os.path.islink(p):
                     os.chmod(p, 0o644)
         sky = "/.aos/pack/%s/%s" % (CHILD_INFO, os.path.basename(host))
-        # the running parent must have this very folder at that path (it was started from pj["inside"])
+        # the running parent must have this very folder at that path (it was started from pj["inside"]); looked up in
+        # its sky without following any symlink (H2)
+        seen, why = None, None
         try:
-            seen = os.stat("/proc/%s/root%s" % (parent_pid, sky))
+            fd = sky_root.open(sky, os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW)
+            try:
+                seen = os.fstat(fd)
+            finally:
+                os.close(fd)
         except OSError as e:
-            seen, why = None, e.strerror
+            why = e.strerror
         mine = os.stat(host)
         if seen is None or (seen.st_dev, seen.st_ino) != (mine.st_dev, mine.st_ino):
             raise PackError("--in: the running parent does not see %s at %s (%s): was it started from pack %s?"
@@ -1170,33 +1440,52 @@ def run_in(daemon, pj, argv, name, cwd="/", tmp=None, timeout=None, keep=False, 
     dead; returns dict(out, err, exit, code, seconds). With inside and pack_dir (the child pack's folder) the child sees
     its own aos/ at /.aos/pack and the parent's at /.aos/parent; without pack_dir it sees only the parent's /.aos/pack."""
     tmp = tmp or daemon.tmp
+    if not NAME_RE.fullmatch(name):
+        raise PackError("name %r: letters, digits, _ - . (1-64, not starting with .)" % name)
+    if inside is not None and not NAME_RE.fullmatch(inside):
+        raise PackError("--in %r: not a proc name (letters, digits, _ - ., 1-64)" % inside)
+    if re.search(r"\s", tmp):
+        raise PackError("the temp folder %r has white space; the daemon's ctl line cannot carry it (set TMPDIR)" % tmp)
     if inside and not pj.get("inside"):
         raise PackError("--in %s: this pack was not built --inside a parent pack (its paths are the host's, not the parent's)" % inside)
     if pj.get("inside") and not inside:
         raise PackError("this pack was built --inside %s: run it with --reuse --in NAME (a running proc of that pack)" % pj["inside"])
     path, cfg = proc_config(pj, name, argv, cwd, tmp, extra_ns)
     outs = {"stdout": cfg["stdout"], "stderr": cfg["stderr"]}
-    info = None
+    fds = {}  # --in: the stdout/stderr files in the parent's /tmp, held open from their making to their reading
+    info = sky = None
     try:
         if inside:
-            # start -in: stdout/stderr are paths in the parent's sky (aos-daemon opens them there, as the parent's uid); put
-            # them in the parent's own /tmp and read them from here through /proc/<its pid>/root
-            m = re.search(r"host: (\d+)", daemon.read(inside, "pid") or "")
-            if not m:
-                raise PackError("--in %s: no such running proc in this daemon" % inside)
+            # start -in: stdout/stderr are paths in the parent's sky (aos-daemon opens them there, as the parent's uid,
+            # only if they are regular files). Made here in the parent's own /tmp under a random name with O_EXCL,
+            # through openat2 from its root (no symlink followed, never outside its root: H2), and read back from the
+            # same open files, so nothing the parent puts in its /tmp can make this tool open a file of this machine.
+            sky = ParentSky(daemon, inside)
+            try:
+                sky.tmpfd = sky.open("/tmp", os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW)
+            except OSError as e:
+                raise PackError("--in %s: no /tmp folder in its sky: %s" % (inside, e.strerror))
+            tag = os.urandom(6).hex()
             for k in outs:
-                cfg[k] = "/tmp/.pack-%s.%s" % (name, k[3:])
-                outs[k] = "/proc/%s/root%s" % (m.group(1), cfg[k])
+                leaf = ".pack-%s-%s.%s" % (name, tag, k[3:])
+                cfg[k] = "/tmp/" + leaf
+                outs[k] = leaf
+                try:
+                    fds[k] = os.open(leaf, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_NONBLOCK
+                                     | os.O_CLOEXEC, 0o666, dir_fd=sky.tmpfd)
+                except OSError as e:
+                    raise PackError("--in %s: cannot make %s in its /tmp: %s" % (inside, leaf, e.strerror))
+                # made as this tool's uid; aos-daemon opens it as the parent's uid (uid 1 parents too)
+                os.fchmod(fds[k], 0o666)
             if pack_dir:
-                info, first = child_info_copy(pj, pack_dir, name, m.group(1))
+                info, first = child_info_copy(pj, pack_dir, name, sky)
                 cfg["ns"] = first + cfg["ns"]
                 cfg["env"] = dict(cfg.get("env", {}), AOS_PACK_PARENT="/.aos/parent")
             with open(path, "w") as f:
                 json.dump(cfg, f)
-        for k in outs:
-            open(outs[k], "w").close()
-            if inside:  # made here as the daemon's uid 0; aos-daemon opens it as the parent's uid (uid 1 parents too)
-                os.chmod(outs[k], 0o666)
+        else:
+            for k in outs:
+                open(outs[k], "w").close()
         t0 = time.monotonic()
         daemon.ctl("start " + ("-in %s " % inside if inside else "") + path)
         t_alive = time.monotonic() - t0
@@ -1207,19 +1496,36 @@ def run_in(daemon, pj, argv, name, cwd="/", tmp=None, timeout=None, keep=False, 
             daemon.ctl("kill %s KILL" % name)
             daemon.wait_dead(name, 5)
         ex = (daemon.read(name, "exit") or "").strip()
-        res = {"out": open(outs["stdout"]).read(), "err": open(outs["stderr"]).read(), "exit": ex, "code": exit_code(ex),
+        if inside:
+            got = {k: read_fd(fds[k]) for k in outs}
+        else:
+            got = {}
+            for k in outs:
+                with open(outs[k], errors="replace") as f:
+                    got[k] = f.read()
+        res = {"out": got["stdout"], "err": got["stderr"], "exit": ex, "code": exit_code(ex),
                "seconds": t_dead, "start_seconds": t_alive, "extra": extra, "timeout": state is None or state.strip() != "dead"}
         if not keep:
             try:
                 daemon.ctl("forget -k " + name)
             except PackError as e:
                 warn(str(e))
-            for p in (path, outs["stdout"], outs["stderr"]):
+            for p in [path] + ([] if inside else [outs["stdout"], outs["stderr"]]):
                 try:
                     os.unlink(p)
                 except OSError:
                     pass
+            if inside:
+                for k in outs:  # the name in the parent's /tmp, from the /tmp fd (no path through /proc/<pid>/root)
+                    try:
+                        os.unlink(outs[k], dir_fd=sky.tmpfd)
+                    except OSError:
+                        pass
     finally:
+        for fd in fds.values():
+            os.close(fd)
+        if sky:
+            sky.close()
         if info:
             child_info_remove(info)
     return res
@@ -1243,8 +1549,10 @@ def run(args):
     if not argv:
         raise PackError("pack run: give a command after --")
     name = args.name or "pack-%d" % os.getpid()
-    if not re.match(r"^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}$", name):
+    if not NAME_RE.fullmatch(name):  # fullmatch: "$" alone lets a trailing newline into the ctl line (L4)
         raise PackError("--name: letters, digits, _ - . (1-64, not starting with .)")
+    if args.inside is not None and not NAME_RE.fullmatch(args.inside):
+        raise PackError("--in: not a proc name (letters, digits, _ - ., 1-64, not starting with .)")
     existing = os.environ.get("AOS_DAEMON") if args.reuse else None
     if args.inside and not existing:
         raise PackError("--in NAME needs --reuse and $AOS_DAEMON (the daemon where NAME runs)")

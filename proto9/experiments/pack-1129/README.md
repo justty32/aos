@@ -2,6 +2,10 @@
 
 # kernel pack 合併工具（11-29，家機，小實驗）
 
+> **11-29 傍晚修了（等再審）**：下面這段的 H1、H2、M1～M4 與便宜的低風險都修了、有測試（修之前測試失敗、修之後全過），見〈[安全審查修了什麼](#安全審查修了什麼11-29-傍晚等再審)〉；再審沒有高風險才拿掉這段。
+>
+> **⚠ 已知漏洞（11-29 下午只讀審查，修正中）**：`pack` 工具目前**只能吃自己信得過的包和子層**。H1（高）：`--pack`／`--inside` 讀進來的外層包，`locks.cgroup` 鍵名沒驗，組包時能讓工具以你的身分寫任意主機檔；H2（高）：`pack run --in` 經父 proc 的 `/proc/<pid>/root/tmp` 照路徑建、讀輸出檔，父放 symlink 就能讓工具清空或讀出主機檔。另有 4 個中風險（外層包被當成命令列一樣信、讀子層 `.aos` 的檔會跟 symlink、子層組包後換成 symlink、排程 proc 的資源沒上限）。細節：[thinking pack實驗-1129 第 16.1 節](../../../proto8/thinking/2026-11/29/pack實驗-1129.md#161-非-daemon-程式的只讀審查fable審-head-的-pack-工具gatecschedpy假-net-proc2-高-4-中)。修完、再審沒有高風險才拿掉這段。
+
 ← [proto9](../../README.md)｜用的 daemon：[aos-daemon](../../cpp/aos-daemon/README.md)（設定檔格式、天空表、合併目錄 C、cgroup、疊 daemon）｜對照：[mini-sandbox](../../mini-sandbox/README.md)（`mini.py --kernels` 的遮蔽 kernel）｜背景：11-29 深聊第 4 輪（使用者經 main：「隨便指定幾個資料夾…只要他底下有.aos，並且符合指定介面…那他就能當kernel子層」「指定這幾個之後我們的程式會自動做合併覆蓋，配上指定的資源限制，最後弄出一層kernel pack」），使用者「都先按照推薦」，這裡照推薦做、選擇都標【擬】。
 
 沒有改 `proto9/cpp/aos-daemon`、`proto9/mini-sandbox` 的任何檔；只在 aos-daemon 夾跑過 `make`（`build/` 不進 git）。不用 sudo。（之後幾輪照使用者的題改過 aos-daemon：overlay 的 lower 一層一層給、FUSE 不能當 lower、`start -in`；各自的 commit 與 aos-daemon 的 README 有寫。）
@@ -232,7 +236,7 @@ daemon 那邊什麼都不用改：`/run` 的 bind 本來就連底下的掛載（
 
 ## 測試：`python3 test.py`
 
-67 項全過（`results/test.json`；11-29 第 4 題甲加 3 項：`--net proc:NAME`；11-29 晚加了 8 項：`--hide` 在 `/run` 底下 4 項、`limits/` 4 項；之後加 11 項：在另一隻 pack 的包裡起，見那一節；再之後 child 讀得到自己的 `/.aos/pack`：原本「看到的是 PARENT 的」那項換成 5 項、另加 uid 1 的 PARENT 1 項、PARENT 不是那個 pack 時拒 1 項，共＋6）。跑前跑後各做一次殘留檢查：`pgrep -u 1000 -f pk1129`（只讀）、`/proc/self/mountinfo` 裡有 `pk1129` 的行（含 FUSE 的 `fsname`）、`user@1000.service/*/aos-daemon-*.scope`、`/tmp/pk1129*`；兩次都是 0、0、0、0。
+84 項全過（11-29 傍晚加 17 項安全審查的，見〈安全審查修了什麼〉；`python3 test.py --sec` 只跑這 17 項）；以前是 67 項全過（`results/test.json`；11-29 第 4 題甲加 3 項：`--net proc:NAME`；11-29 晚加了 8 項：`--hide` 在 `/run` 底下 4 項、`limits/` 4 項；之後加 11 項：在另一隻 pack 的包裡起，見那一節；再之後 child 讀得到自己的 `/.aos/pack`：原本「看到的是 PARENT 的」那項換成 5 項、另加 uid 1 的 PARENT 1 項、PARENT 不是那個 pack 時拒 1 項，共＋6）。跑前跑後各做一次殘留檢查：`pgrep -u 1000 -f pk1129`（只讀）、`/proc/self/mountinfo` 裡有 `pk1129` 的行（含 FUSE 的 `fsname`）、`user@1000.service/*/aos-daemon-*.scope`、`/tmp/pk1129*`；兩次都是 0、0、0、0。
 
 | 項目 | 結果 |
 |---|---|
@@ -266,7 +270,7 @@ daemon 那邊什麼都不用改：`/run` 的 bind 本來就連底下的掛載（
 
 > 第二次審查（11-29，審 2b1631ab6）的 N1～N5 這一輪改了哪些（改完的程式過了第三次審查）：N1（高，PARENT 開自己的 user namespace 再 `chroot`，daemon 照 `/proc/<pid>/root` 把那裡當它的根）的前提已經被 a299b44a5 擋住（PARENT 的主行程離開 daemon 的 user namespace 就不起；測試在 a299b44a5 上就拒、在 2b1631ab6 上只開 user namespace 的那隻照起），這一輪再加：不用 `/proc/<pid>/root`、對根是 daemon 給 PARENT 組的那塊（tmpfs、唯讀、掛載 id 一樣）、根上的掛載不經 symlink 開並對掛載 id、抄 PARENT 的根最多 4096 個條目；N2（中，`ctl mount` 同樣照 `/proc/<pid>/root`）同樣改；N3（低，`stdout`／`stderr` 是 PARENT 放的 FIFO 會卡 10 秒）改成先看過是一般的檔才開；N4（低，child 的掛載點跟著 PARENT 放的 symlink、用 daemon 的權限建）改成不准經過 symlink、在 PARENT 的掛載上用 PARENT 的 uid 建；N5（小事）`setfsgid` 也查、child 進的 network namespace 要是 PARENT 起動時那份。細節：[aos-daemon 的 README](../../cpp/aos-daemon/README.md)「在另一隻的包裡起」、[thinking pack實驗-1129 第 14.2 節](../../../proto8/thinking/2026-11/29/pack實驗-1129.md#142-第二次審查fable只讀-2b1631ab6一個新的高風險)。
 
-> **第一次審查（11-29）的 6 條**（aos-daemon 那邊：child 的天空改成進 PARENT 的 mount namespace、照它真的掛載樹複製，不再照路徑字串重放；child 給的路徑在 PARENT 裡開、一段 symlink 都不准經過、用 PARENT 的 uid 算權限）：PARENT 放 symlink、改資料夾名字、靠掛載先後，都拿不到 PARENT 自己沒有的了。跟著改的一樣：child 的 `stdout`、`stderr` 現在也是 PARENT 天空裡的路徑，`pack run --in` 把它們放在 PARENT 的 `/tmp/.pack-<名>.out`／`.err`、從外面經 `/proc/<PARENT 的 PID>/root` 讀（PARENT 看得到、改得到這兩個檔）。留下的限制（Landlock ABI 小於 6 時 abstract socket 兩邊互通；child 沒自己的 `memory.max` 時能把整包推到 OOM）與細節見 [aos-daemon 的 README](../../cpp/aos-daemon/README.md)「在另一隻的包裡起」、[thinking pack實驗-1129 第 14 節](../../../proto8/thinking/2026-11/29/pack實驗-1129.md#14-第-1-題甲start--in做完與審查結果)。
+> **第一次審查（11-29）的 6 條**（aos-daemon 那邊：child 的天空改成進 PARENT 的 mount namespace、照它真的掛載樹複製，不再照路徑字串重放；child 給的路徑在 PARENT 裡開、一段 symlink 都不准經過、用 PARENT 的 uid 算權限）：PARENT 放 symlink、改資料夾名字、靠掛載先後，都拿不到 PARENT 自己沒有的了。跟著改的一樣：child 的 `stdout`、`stderr` 現在也是 PARENT 天空裡的路徑，`pack run --in` 把它們放在 PARENT 的 `/tmp/.pack-<名>.out`／`.err`、從外面經 `/proc/<PARENT 的 PID>/root` 讀（PARENT 看得到、改得到這兩個檔）（11-29 傍晚改：檔名加亂數 `/tmp/.pack-<名>-<亂數>.out`，用 openat2 從 PARENT 的根開、一段 symlink 都不跟、`O_EXCL` 新建，讀回用同一個開著的檔，見〈安全審查修了什麼〉H2）。留下的限制（Landlock ABI 小於 6 時 abstract socket 兩邊互通；child 沒自己的 `memory.max` 時能把整包推到 OOM）與細節見 [aos-daemon 的 README](../../cpp/aos-daemon/README.md)「在另一隻的包裡起」、[thinking pack實驗-1129 第 14 節](../../../proto8/thinking/2026-11/29/pack實驗-1129.md#14-第-1-題甲start--in做完與審查結果)。
 
 aos-daemon 加了 `start -in PARENT CONFIG`（見 [aos-daemon 的 README](../../cpp/aos-daemon/README.md)「在另一隻的包裡起」）：child 的 cgroup 開在 PARENT 的夾底下、天空是 PARENT 那棵掛載樹的複本再加 child 自己的條目（**路徑是 PARENT 天空裡的**）、PARENT 是 `net none` 時進同一份 network namespace、先上 PARENT 的 seccomp、PARENT 死了 child 跟著走。pack 這邊接上兩樣：
 
@@ -390,6 +394,20 @@ overlay 開檔比 bind 多約 0.3 µs，層數 2、10、100 幾乎一樣（100 �
 
 比不公平的地方：mini 從主機的 `/` 開始、只把要遮的遮掉，其他全漏（`/home`、`/run` 都在）；pack 從空的根開始，只放 `--base /` 挑過的最上層夾，所以「同一份遮蔽」兩邊看得到的東西本來就不一樣多。一次 `true` 的整支時間，pack 多出來的主要是收 daemon（約 110～160 ms，SIGTERM 到起動那一層清完 cgroup 結束），不是起 proc。mini 每次都是新起，沒有「daemon 已在跑」的對應數字。
 
+## 安全審查修了什麼（11-29 傍晚，等再審）
+
+審查（只讀，審 `606bae2df` 之前的 HEAD）找到 2 高、4 中、幾個低。每一條都先寫測試、拿 `606bae2df` 的工具跑看它失敗（`PK_TEST_PACK=<舊的 pack> python3 test.py --sec`：17 項裡 16 項失敗，`--cg ../x=1` 以前就擋了），再改，現在全過；整套 `test.py` 84 項全過、殘留 0。只改 `pack`、`test.py`、`intercept/` 與這份 README（aos-daemon 的測試玩具 `toys.py` 只加註解）。
+
+- **H1（高）外層／PARENT 包的 cgroup 鍵名能指到任何檔**：`write_limits` 照鍵名在 `limits/cgroup/` 底下開檔，鍵名寫 `../../../../家/.ssh/authorized_keys` 就以你的身分寫主機上的檔。現在 `load_pack`（`--pack`、`--inside`、`show`、`run` 都經過它）檢查 `locks.cgroup`：鍵名要像 `memory.high`（`[a-z][a-z0-9_]*` 加一段以上 `.xxx`）、不能是 `cgroup.*`，值是一行短字串或數字；`--cg` 用同一條；`write_limits` 再擋一次 `/`、`.`、`..`。測試：外層包的鍵名放 `../`，`--pack` 與 `--inside` 都退出 2、OUT 外面沒有多出檔（以前兩個檔都寫出來了）。
+- **H2（高）`pack run --in` 經 `/proc/<PARENT 的 PID>/root/tmp/…` 照路徑開檔**：PARENT 在自己的 `/tmp` 放 `.pack-<名>.out` → 主機絕對路徑的 symlink，工具就清空那個主機檔（讀回時也會讀主機檔、放 FIFO 會卡住）。現在：開一次 `/proc/<PID>/root`（`O_PATH`，開完再對一次 daemon 記的 PID 與 `alive`），之後全部用 openat2（`RESOLVE_IN_ROOT|RESOLVE_NO_SYMLINKS|RESOLVE_NO_MAGICLINKS`，Python 沒有，用 ctypes 叫 437 號）從那個 fd 開：先開 PARENT 的 `/tmp`，再在裡面用 `O_CREAT|O_EXCL|O_NOFOLLOW|O_NONBLOCK` 建 `/tmp/.pack-<名>-<12 位亂數>.out`／`.err`、`fchmod 0666`；檔一直開著，跑完從同一個開著的檔讀（最多 64 MiB，多的截掉並加一行說明），刪也是從 `/tmp` 的 fd `unlinkat`。daemon 那邊本來就只開一般的檔（第二次審查 N3）。測試：PARENT 放兩個指到主機檔的 symlink 與一個 FIFO，主機檔沒動、child 照跑、輸出拿得回來（以前主機檔被清空、FIFO 那次卡到逾時）。
+  - **child 讀得到自己的 pack 資料（`606bae2df` 加的）也照這樣看過**：確認「跑著的 PARENT 看得到那份」原本是 `os.stat("/proc/<PID>/root/.aos/pack/.children/…")`（會跟 symlink；只是 stat，PARENT 的 `/.aos/pack` 又是唯讀 bind，實際打不到），改成同一個 openat2 開（`O_PATH|O_DIRECTORY`）再 `fstat` 比裝置號＋inode；`PARENTOUT/aos/.children` 是 symlink 就拒。`rmtree` 的對象是工具自己 `mkdtemp` 出來的夾、名字前綴是驗過的 `--name`，沒改。stdout 檔的 0666 照舊，但現在是 `fchmod` 自己開著的檔，不經路徑。
+- **M1（中）`--pack` 把外層包當命令列一樣信**：現在外層的 `aos/build.json` 照命令列的規矩查（`rw`、`at` 的 `DST` 要絕對、正規化、不是 `/`、不在 `/proc`、`/dev`、`/.aos` 底下；`rw` 的來源要在；`base`、`static` 的 root 要是絕對路徑；`hide` 絕對；`tmp_size` 要像大小；格式不對退出 2、不吐 traceback），命令列的 `--at`／`--rw` 也加同一條 `DST` 規矩。每次 build 有 `--pack` 就在 stderr 印一行（`-q` 也印）：`pack: outer pack <夾> gives: base /; rw /work=…; at …; net host; uid 0; root_size …; env A,B`。**外層包跟命令列一樣可信——用它就是你選擇照它跑**；工具不問、不擋合法的內容，只把它給了什麼印出來。【擬】34
+- **M2（中）讀子層 `.aos/` 的檔會跟 symlink**：`description` 指到主機的一行檔，那行會抄進 `/.aos/pack/layer-descriptions`、包裡看得到；`/dev/zero` 吃光記憶體、FIFO 卡住、壞 UTF-8 吐 traceback。現在 `.aos` 本身是 symlink 就拒；`description`、`hide`、`at` 用 `O_NOFOLLOW|O_NONBLOCK` 開、`fstat` 要是一般的檔、最多 64 KiB、嚴格 UTF-8，不合就列成問題（`check` 退出 1、`build` 退出 2）；`interfaces/aos/layer` 是 symlink 也不算。
+- **M3（中）子層在檢查與使用之間被換掉**：現在子層與 `--base` 的路徑只 `realpath` 一次、檢查、記下的就是真的路徑（`build.json`、`pack.json` 都是）；子層的根與它的 `.aos` 要是你或 root 的、group 與 others 不能寫，不然拒並印原因（`… is writable by group or others (mode 775) … (chmod go-w it)`）。**還留著的**：build 到 daemon 起 proc 之間，daemon 照 `pack.json` 裡的路徑開 bind 來源；你自己（或 root）在這段時間把子層換成 symlink，daemon 還是會跟。要關掉得在 daemon 那邊用 `openat2(RESOLVE_BENEATH…)`／`open_tree` 開來源，沒改 daemon，先記下。
+- **M4（中）排程器 `intercept/sched.py` 沒上限**（另一個子 agent 做，`intercept/run.py` 31 項全過，見〈攔截示範〉）：一行超過 256 位元組就斷線；名字只准 1～64 個英數與 `. _ + -`、pid 只准 1～10 位數字，不合就回 deny、不寫進 log 與 status；同一個 client pid 最多 16 條連線、全部最多 256 條（`--max-per-peer`、`--max-conns`），超過的在 accept 時回 deny 並關掉；連上 5 秒沒送 run 也關掉（`--idle`）。status 改成先寫一個隨機的新暫存檔（`O_EXCL`、不跟 symlink）再改名蓋過去，寫不了就跳過、下一拍再試，不會讓排程器死掉；socket 建出來就是 0666，不再事後照路徑 chmod。
+- **低風險，修了的**：L2 開頭的 `//` 收成 `/`（`--hide`、`--at`、`.aos/hide`）；L3 外層 `static` 的名字只有點（`..`）時改叫 `layer`，不會變成 `/.aos/layers/..`；L4 `--name`、`--in` 用 `fullmatch`（以前 `$` 放得過結尾的換行，會變成第二行 ctl 指令；`--in` 以前完全沒驗、`../` 能讓工具讀 daemon 夾外的檔），暫存夾路徑有空白就拒；L5 壞掉的 `pack.json`／`build.json`（不是物件、`ns` 不是串列、`env` 值不是字串…）都是退出 2 加一行訊息。`gate.c`：`AOS_GATE_TIMEOUT` 改成 `strtod` 嚴格解析，不是正常的正數（`inf`、`nan`、`0.5x`、0 或負數）就用預設 2 秒，其他夾在 0.05～3600 秒；`fork` 前後擋住 TERM／INT／HUP／QUIT，這段時間來的訊號不會丟、會轉給真程式。
+- **還剩的低風險**：排程器的 client 沒有身分檢查，在上限內一個 proc 仍能排 16 個等待名額，很多個行程合起來能把 256 條佔滿、拖慢別人（pack 的 `pids.max` 限住它能用的行程數）；Python 版啟動器 `gate.py` 的 timeout 還是舊的解析（壞值會出錯，但一樣不跑真程式）；`fork` 那段的訊號沒有測試；`--in` 讀 PARENT 的 PID 到開 `/proc/<PID>/root` 之間 PID 被重用的窗很小（開完再對一次）；`toys.py` 的假網路 proc 只給測試用（不查誰連進來、開的 netns 不收、外層沒過濾），註解寫了。
+
 ## 沒做成的、跟原本以為的不同的
 
 1. **一條 overlay 最多 255 位元組的 lower**（11-29 白天；晚上 daemon 改了，Linux 6.8 以上已經沒有這個上限）：那時 aos-daemon 用 `fsconfig` 一次給整串，Linux 的字串參數上限 256 含結尾；repo 裡的子層路徑每條約 66 字，3 層加主機的 `/etc` 就用了約 210 位元組，bench 的暫存路徑約 33 字，10 層就超過，工具只好往下一層拆（條目變多、起動慢幾 ms）。使用者定第 10 題甲之後 aos-daemon 改成一層一層給：Linux 6.13 起 `fsconfig(FSCONFIG_SET_FD, "lowerdir+")` 直接給量過的 fd（家機 6.18 實測，`O_PATH` 的 fd 也收），6.8～6.12 是 `lowerdir+` 一次一個 `/proc/self/fd/N`，最多 500 層；更舊（公司 WSL 的 6.6）還是一整串，但串的是 `/proc/self/fd/N`，約 14 層。（這裡早先寫「overlayfs 6.5 起的 `lowerdir+`」是記錯了：`lowerdir+` 是 6.8 起、用 fd 給層是 6.13 起，照 Linux 的變更記錄，家機只驗得到 6.18。）工具也改回一個名字一條 overlay，只有超過 500 層（6.8 以前超過 12 層）才拆。
@@ -437,6 +455,7 @@ overlay 開檔比 bind 多約 0.3 µs，層數 2、10、100 幾乎一樣（100 �
 31. 順手修的：`pack run --reuse` 以前每次在 `/tmp` 留一個空的 `pk1129-d-*` 夾（`Daemon(existing=…)` 也開了暫存夾、沒人刪）；現在用現成 daemon 時不開。
 32. （11-29，第 4 題甲）`--net proc:NAME`＝`pack.json` 的 `"net": {"proc": "NAME"}`：aos-daemon 起它時向**正在跑的網路 proc NAME** 要一個自己的 network namespace（見 aos-daemon README「向網路 proc 要網路」）。合併（`--pack` 套）取嚴的：`none` ＞ `proc:X` ＞ `host`；兩個不同的網路 proc 拒（要用 `--net` 自己挑一個也拒，因為外層的照樣算）；`limits/net` 寫 `proc:NAME`。`--inside` 的 child 不能寫 `proc:`（daemon 不准包裡要網路 proc）；PARENT 是 `proc:X` 時 child 的 `net` 記 `none`、實際跟 PARENT 同一個 netns（notes 記一行）。`test.py` 加 3 條（只驗 build：`pack.json`、`limits/net`、合併、拒），沒有起網路 proc 跑一遍（假的網路 proc 在 aos-daemon 的 `tests/toys.py netproc`，那邊 `netproc` 組驗過真的拿到網路）。
 33. （11-29）`--in` 起的 child 的 `/.aos/pack` 是自己的、PARENT 的在 `/.aos/parent`：在主機上抄到 `PARENTOUT/aos/.children/<名>-XXXXXXXX/`（不是 PARENT 的 `--rw` 夾）、經 PARENT 唯讀的 `/.aos/pack` 綁進來；三條放在 child 條目的最前面；`/.aos/parent/.children` 用 PARENT 的 `hide-dir` 蓋掉；`env` 加 `AOS_PACK_PARENT`；PARENT 看到的不是同一個夾就拒；跑完刪。名字（`parent`、`.children`、`AOS_PACK_PARENT`）都可改。PARENT 的 stdout／stderr 檔改 0666 讓 uid 1 的 PARENT 也起得來。
+34. （11-29 傍晚，安全審查）外層包跟命令列一樣可信，工具不問、只在 stderr 印一行它給了什麼（`-q` 也印）；`DST` 不准 `/`、`/proc`、`/dev`、`/.aos` 底下（命令列與外層同一條）；子層的根與 `.aos` 要是你或 root 的、group／others 不能寫；`.aos/` 裡的檔最多 64 KiB、嚴格 UTF-8；`--in` 的輸出最多讀回 64 MiB、檔名 `/tmp/.pack-<名>-<12 位亂數>.out`。數字與規矩都可改。
 
 ## 攔截示範：同一路徑換成小啟動程式（intercept/）
 
@@ -514,7 +533,7 @@ rm -rf /tmp/pk1129i-demo
 
 （`TMPDIR=` 只是讓 `pack run` 自己的暫存夾也落在 `pk1129i-demo` 底下，方便收；平常不用。`pack run` 的命令要絕對路徑，`work x` 會被 daemon 以 `ConfigBad argv[0] must be an absolute path inside the ns` 擋下。）
 
-### 結果（`results/run.txt`，家機，22 項全過）
+### 結果（`results/run.txt`，家機，22 項全過；11-29 傍晚加安全審查 M4 與 gate 的 9 項後 31 項全過，見〈安全審查修了什麼〉）
 
 | 項目 | 結果 |
 |---|---|
@@ -897,3 +916,11 @@ AOS_ENV=/llm llm_ask.py where    → {"sock": "/tmp/pk1129m-…/1-llm-1300826/so
 3. pids：同樣 64，mini 的 agent 只 fork 得到 60 個、pack 63 個——mini 的 llm kernel 與 `unshare` 跟 agent 共用同一份額度。
 4. `--at /run=/run` 就把 session bus 帶回來了，`.aos/hide` 只記 `absent`、不報錯（11-29 晚改了：遮蔽會到 `--at` 的來源夾看，見「換不過去的」第 1 條）。
 5. pack 的 proc 看得到自己在主機上的 cgroup 路徑（`/proc/self/cgroup`），mini 的只看到 `/agent`。
+
+## 情境示範：深聊第 1 輪的故事走一遍（scenario/）
+
+11-29 加的，全部在 [`scenario/`](scenario/README.md)，沒改 `pack`、`test.py`、`common.py`、aos-daemon、mini-sandbox。把使用者 11-28 深聊第 1 輪的故事用真的機制串起來：`/usr/local/bin/tool` 由 a、b、c 三層蓋（c 贏，c 的那份是丟紙條的小啟動程式 `drop`）；agent 是 aos-daemon 的 **init**（pack 1：cpu 50%、512M、pids 64、`net none`、遮兩處），自己經 `/aos/ctl` 用 `start -in agent` 把工具起在自己的包裡（pack 2，`--inside`：25%、128M、16、再遮三處）；工具跑 d 層的 `/opt/x/helper1` 與主機的 `sha256sum`，讀 e 層的 `/data/a`、活行程夾 `/live/b`、可寫的 `/work/c`；紙條丟進 agent 的籃子 `/work/basket`（不等），agent 包裡的 watcher proc 每 0.2 秒看一次、經 unix socket 通知 agent，agent 經 `/llm`（mini 的 llm kernel，假上游）問一次。
+
+`python3 scenario/run.py`：**24 項全過，約 11 秒**，跑前跑後殘留 0。數字：`start -in` 跟最上層 `start` 一樣快（2.75／2.83 ms）；啟動程式多 0.26 ms（丟紙條本身 28 µs）；watcher 延遲中位數 89 ms（每 0.2 秒看）、20 ms（每 0.05 秒）；工具呼叫到 agent 收到通知 12～200 ms，工具死時 agent 還在處理（工具沒等）。
+
+新發現（daemon 的事，沒改）：daemon 的 Landlock 規則沒處理 `REFER`，**每隻非 init 的 proc 跨夾 `rename` 都是 `EXDEV`**（同夾改名可以）；init 給的 `ctl start` 設定檔路徑要是主機路徑。其他做不到的、用替身的（假 agent、工具讀不到自己的上限、紙條能被造假或繞過、沒用 pi、只做 `net none`）列在 [scenario/README](scenario/README.md)「做不到的／用替身的」。

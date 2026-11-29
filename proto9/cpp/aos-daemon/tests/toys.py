@@ -622,7 +622,9 @@ def netproc(out, name, sock, mode, maxn, peek):
     （外層 vpK 10.77.K.1、裡面 eth0 10.77.K.2、預設路由走 vpK），回 "ok" 與那個 netns 的 fd，超過 maxn 個回 "err max_attach reached"；
     stall＝收了不回；link=TARGET＝socket 的位置是指到 TARGET 的 symlink；initial／outer／file／two＝回錯的 fd（起動時的 netns、自己的外層、/dev/null、兩個 fd）；
     outernd＝同 outer，但先把自己設成不可 dump（daemon 讀它的 /proc/<PID>/ns/net 會被拒，審查 F6）；errbin＝回 "err " 加控制字元與非 ASCII 的位元組（F7）。
-    每個 attach 記一行到 OUT/NAME.attach。"""
+    每個 attach 記一行到 OUT/NAME.attach。
+    只給測試用，不能拿來當真的網路 proc（11-29 傍晚審查記下）：不查連進來的是誰（SO_PEERCRED 沒看，誰連得到 SOCK 誰就能要 netns）、
+    開的 netns 與 veth 不收（只靠整支結束時一起消失）、外層沒有任何過濾（裡面的 proc 連得到外層 echo，也能照路由往外送）。"""
     import subprocess, threading
     initial = os.open("/proc/self/ns/net", os.O_RDONLY)
     uid, gid = os.getuid(), os.getgid()

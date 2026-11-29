@@ -156,6 +156,134 @@ def waited(job):
     return float(m.group(1)) if m else None
 
 
+def sec_sched(tmp):
+    """Hostile clients against sched.py on the host (security review M4): long line, bad name / pid, too many
+    connections (per peer pid and in total), a symlink planted at the status temp path, a folder it cannot write."""
+    import socket
+    sd = os.path.join(tmp, "sec")
+    os.mkdir(sd)
+    victim = os.path.join(tmp, "victim")
+    with open(victim, "w") as f:
+        f.write("keep\n")
+    os.symlink(victim, os.path.join(sd, "status.tmp"))  # the temp name the old sched.py wrote through
+    s = Sched(sd)
+    socks = []
+
+    def conn(line=None):
+        c = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        c.settimeout(1.0)
+        c.connect(os.path.join(sd, "sock"))
+        socks.append(c)
+        if line is not None:
+            c.sendall(line)
+        return c
+
+    def answer(c):
+        """first line from sched, '' when it closed, None when it said nothing in 1 s."""
+        try:
+            data = b""
+            while b"\n" not in data:
+                k = c.recv(256)
+                if not k:
+                    return data.decode(errors="replace")
+                data += k
+            return data.decode(errors="replace").split("\n")[0]
+        except socket.timeout:
+            return None
+        except OSError:
+            return ""
+
+    def closed_soon(c, limit=1.0):
+        """True when sched closes c within limit (a "deny ..." line before the close is fine)."""
+        c.settimeout(limit)
+        got = b""
+        try:
+            while True:
+                k = c.recv(256)
+                if not k:
+                    return not got or got.startswith(b"deny")
+                got += k
+        except socket.timeout:
+            return False
+        except OSError:
+            return True
+
+    try:
+        try:
+            s.start("--max", "50", "--beat", "0.1", "--max-conns", "24", "--max-per-peer", "16")
+        except RuntimeError:  # an old sched.py without the cap options: the same, with its own (no) caps
+            s.stop()
+            s.start("--max", "50", "--beat", "0.1")
+        time.sleep(0.25)  # a couple of beats: status rewritten through status.tmp
+        check("sched: a symlink at the status temp path is not followed (the file it points to is untouched)",
+              open(victim).read() == "keep\n", repr(open(victim).read()[:40]))
+        c = conn(b"a" * 300)
+        check("sched: a line longer than 256 bytes (no newline) gets the client closed", closed_soon(c))
+        bad = {"slash": b"run bad/name 1\n", "long": b"run " + b"n" * 65 + b" 1\n", "pid": b"run okname 12ab\n",
+               "ctl": b"run na\x1bme 1\n", "bigpid": b"run okname 12345678901\n"}
+        got = {}
+        for k, line in bad.items():
+            got[k] = answer(conn(line))
+        lg = open(os.path.join(sd, "log"), "rb").read()
+        st = open(os.path.join(sd, "status"), "rb").read()
+        check("sched: bad name (/, 65 chars, control char) or pid (not digits, 11 digits) -> deny, not in log or status",
+              all((a or "").startswith("deny") for a in got.values())
+              and not any(x in lg + st for x in (b"bad/name", b"n" * 65, b"12ab", b"\x1b", b"12345678901")),
+              " ".join("%s=%r" % kv for kv in got.items()))
+        for c in socks:
+            c.close()
+        socks.clear()
+        time.sleep(0.2)
+        # 20 idle connections from this one PID: 16 kept, 4 closed at once
+        cs = [conn() for _ in range(20)]
+        time.sleep(0.3)
+        shut = sum(1 for c in cs if closed_soon(c, 0.05))
+        check("sched: at most 16 connections from one peer PID (20 tried, %d closed at once)" % shut, shut == 4)
+        for c in socks:
+            c.close()
+        socks.clear()
+        time.sleep(0.2)
+        st = s.status()
+        check("sched: after those clients it still runs and serves (status state running, pid, a good client gets go)",
+              st.get("state") == "running" and st.get("pid") == str(s.p.pid) and answer(conn(b"run good.name+1 42\n")) == "go",
+              str(st))
+        for c in socks:
+            c.close()
+        socks.clear()
+        time.sleep(0.2)
+        os.chmod(sd, 0o555)  # status and status temp cannot be written now
+        try:
+            a = answer(conn(b"run ok 7\n"))
+            time.sleep(0.35)  # a few beats with status unwritable
+            alive = s.p.poll() is None
+        finally:
+            os.chmod(sd, 0o755)
+        check("sched: status cannot be written -> it keeps serving (answers go, does not exit)", a == "go" and alive,
+              "answer %r alive %s" % (a, alive))
+        for c in socks:
+            c.close()
+        socks.clear()
+        s.stop()
+        s.start("--max", "50", "--beat", "0.1", "--max-conns", "6", "--max-per-peer", "100")
+        cs = [conn() for _ in range(9)]
+        time.sleep(0.3)
+        shut = sum(1 for c in cs if closed_soon(c, 0.05))
+        check("sched: total connection cap (--max-conns 6, 9 tried: 3 closed at once)", shut == 3, "%d closed" % shut)
+        check("sched: no temp files left in its folder (status written through a fresh temp name and renamed)",
+              not [n for n in os.listdir(sd) if n.startswith(".status") or (n.endswith(".tmp") and n != "status.tmp")],
+              " ".join(sorted(os.listdir(sd))))
+    except Exception as e:  # noqa: BLE001
+        check("sched hostile clients: no exception", False, "%s: %s" % (type(e).__name__, e))
+    finally:
+        for c in socks:
+            c.close()
+        s.stop()
+        try:
+            os.chmod(sd, 0o755)
+        except OSError:
+            pass
+
+
 def poll_status(sched, until, limit=10.0, every=0.01):
     """host side: read sched status until until(st) or limit; returns (samples, last)."""
     samples = []
@@ -175,7 +303,17 @@ def poll_status(sched, until, limit=10.0, every=0.01):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--n-lat", type=int, default=200)
+    ap.add_argument("--sec-only", action="store_true", help="only the host-side hostile-client checks of sched.py")
     a = ap.parse_args()
+    if a.sec_only:
+        tmp = tempfile.mkdtemp(prefix=MARK)
+        try:
+            sec_sched(tmp)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        bad = [x for x in results if not x["ok"]]
+        print("%d passed, %d failed" % (len(results) - len(bad), len(bad)))
+        return 1 if bad else 0
     before = snapshot()
     print("leftovers before: procs %d, mounts %d, tmps %d" % (len(before["procs"]), len(before["mounts"]), len(before["tmps"])))
     out = {"before": before}
@@ -189,6 +327,7 @@ def main():
         r = subprocess.run(["cc", "-O2", "-Wall", "-Wextra", "-o", GATE_BIN, os.path.join(HERE, "gate.c")],
                            capture_output=True, text=True)
         check("gate.c compiles", r.returncode == 0 and not r.stderr.strip(), r.stderr.strip())
+        sec_sched(tmp)
         sched.start("--max", "2", "--deny", "nope")
         pdir = os.path.join(tmp, "p")
         r = subprocess.run([PACK, "build", "-o", pdir, "--base", "/", GATE_LAYER, "--at", "/live/sched=" + sd,
@@ -340,6 +479,24 @@ def main():
         o = r["json"] or {}
         check("(b2) Python launcher behaves the same", o.get("code") == 75 and "did not answer in 0.5 s" in o.get("err", ""),
               "%.3f s" % o.get("seconds", 0))
+        # AOS_GATE_TIMEOUT that is not a plain finite number of seconds: the default 2 s (security review, gate.c low);
+        # a tiny one is raised to 0.05 s. The proc is killed after 6 s if the launcher waits forever.
+        bad_t = {}
+        for k, v in (("inf", "inf"), ("nan", "nan"), ("junk", "0.5x"), ("tiny", "1e-9")):
+            r = run(d, pj, ["/usr/bin/env", "AOS_GATE_TIMEOUT=" + v, "python3", "/demo/inproc.py", "one", "work", "x"], "gt-" + k, tmp,
+                    timeout=6)
+            try:
+                bad_t[k] = json.loads(r["out"])
+            except ValueError:
+                bad_t[k] = {"code": None, "seconds": None, "err": "proc killed after 6 s" if r["timeout"] else r["err"][-200:]}
+        ok_t = all(bad_t[k].get("code") == 75 and 1.95 <= (bad_t[k].get("seconds") or 0) <= 2.6
+                   and "did not answer in 2.0 s" in bad_t[k].get("err", "") for k in ("inf", "nan", "junk")) \
+            and bad_t["tiny"].get("code") == 75 and 0.04 <= (bad_t["tiny"].get("seconds") or 0) <= 0.5 \
+            and "in 0.0 s" not in bad_t["tiny"].get("err", "")
+        check("(b2) AOS_GATE_TIMEOUT inf / nan / 0.5x -> the default 2 s; 1e-9 -> 0.05 s (not 0, not forever)", ok_t,
+              "; ".join("%s %s %s" % (k, v.get("code"), v.get("seconds") if v.get("seconds") is None
+                                        else "%.3f s" % v["seconds"]) for k, v in bad_t.items()))
+        out["gate_timeout_env"] = bad_t
         sched.stop()
         sched.start("--max", "2")
         sched.p.send_signal(signal.SIGSTOP)

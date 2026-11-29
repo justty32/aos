@@ -4,6 +4,7 @@
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -12,6 +13,9 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import common as C  # noqa: E402
 
+if os.environ.get("PK_TEST_PACK"):  # run these tests against another copy of the tool (e.g. the HEAD one, to see them fail)
+    C.PACK = os.path.abspath(os.environ["PK_TEST_PACK"])
+    C.pk = C.load_pack()
 pk = C.pk
 RESULTS = []
 RECORD = {}
@@ -468,10 +472,196 @@ def tests(x, live, tmp):
                 pass
             par.wait(10)
 
+    sec_tests(x, tmp)
+
     # --- the CLI end to end (own private daemon, exit code passes through)
     r = C.sh([C.PACK, "run", P("plain"), "--", "/bin/sh", "-c", "echo via-cli; exit 7"])
     check("pack run CLI: output and exit code 7 pass through, private daemon stopped",
           r.returncode == 7 and r.stdout == "via-cli\n", r)
+
+
+def sec_tests(x, tmp):
+    """Security review fixes (11-29 review of the pack tool): H1, H2, M1-M3, L2-L5. Each check fails on 606bae2df."""
+    L = lambda n: os.path.join(C.LAYERS, n)  # noqa: E731
+    P = lambda n: os.path.join(tmp, "sec", n)  # noqa: E731
+    os.makedirs(P(""), exist_ok=True)
+
+    def pack_cmd(*argv, env=None):
+        try:
+            return subprocess.run([sys.executable, C.PACK] + list(argv), capture_output=True, text=True, timeout=20, env=env)
+        except subprocess.TimeoutExpired as e:
+            return subprocess.CompletedProcess(e.cmd, 124, "", "TIMEOUT (hung)")
+
+    def edit_json(path, fn):
+        with open(path) as f:
+            j = json.load(f)
+        fn(j)
+        with open(path, "w") as f:
+            json.dump(j, f)
+
+    def no_tb(r):
+        return "Traceback" not in r.stderr
+
+    # H1: an outer/parent pack's locks.cgroup key is a file name under limits/cgroup/, never a path
+    build(P("h1o"), L("hello"))
+    edit_json(P("h1o/pack.json"), lambda j: j.update(locks={"cgroup": {"../../../../pwned-h1": "x"}}))
+    r1 = pack_cmd("build", "-o", P("h1a"), L("tools"), "--pack", P("h1o"))
+    r2 = pack_cmd("build", "-o", P("h1b"), "--inside", P("h1o"))  # no /.aos/pack check comes after load_pack
+    build(P("h1p"), L("hello"))
+    edit_json(P("h1p/pack.json"), lambda j: j.update(locks={"cgroup": {"../../../../pwned-h1c": "x"}}))
+    r3 = pack_cmd("build", "-o", P("h1c"), "--inside", P("h1p"))
+    check("sec H1: a pack.json cgroup key with ../ is refused (--pack, --inside), no file written outside OUT",
+          r1.returncode == 2 and r3.returncode == 2 and r2.returncode == 2 and "not a cgroup file name" in r1.stderr
+          and "not a cgroup file name" in r3.stderr and not os.path.lexists(P("pwned-h1"))
+          and not os.path.lexists(P("pwned-h1c")) and not os.path.lexists(os.path.join(tmp, "pwned-h1")),
+          (r1.stderr[-300:], r3.stderr[-300:], os.listdir(P(""))))
+    r = pack_cmd("build", "-o", P("h1d"), L("hello"), "--cg", "../x=1")
+    check("sec H1: --cg ../x=1 refused", r.returncode == 2 and no_tb(r), r.stderr[-300:])
+
+    # M1: an outer pack's build.json is checked like the command line, and what it grants is printed
+    work = P("m1work")
+    os.mkdir(work)
+    build(P("m1o"), L("hello"), "--rw", "/work=" + work, "--env", "LD_PRELOAD=/x.so", "--net", "host")
+    r = pack_cmd("build", "-o", P("m1a"), L("tools"), "--pack", P("m1o"))
+    check("sec M1: a build with --pack prints what the outer pack grants (rw, net host, env keys) on stderr",
+          r.returncode == 0 and "outer pack" in r.stderr and "rw /work=" + work in r.stderr and "net host" in r.stderr
+          and "LD_PRELOAD" in r.stderr, r.stderr[-500:])
+    bad = []
+    for what, fn in (("rw dst /", lambda j: j["rw"][0].update(dst="/")),
+                     ("rw dst /proc/x", lambda j: j["rw"][0].update(dst="/proc/x")),
+                     ("rw dst relative", lambda j: j["rw"][0].update(dst="work")),
+                     ("rw src missing", lambda j: j["rw"][0].update(src=P("nothing-here"))),
+                     ("at dst /.aos/pack", lambda j: j.update(at=[{"name": "a", "src": work, "dst": "/.aos/pack"}])),
+                     ("static not a list", lambda j: j.update(static={"a": 1})),
+                     ("tmp_size bad", lambda j: j.update(tmp_size="1x; rm"))):
+        shutil.rmtree(P("m1x"), ignore_errors=True)
+        shutil.copytree(P("m1o"), P("m1x"))
+        edit_json(P("m1x/aos/build.json"), fn)
+        rr = pack_cmd("build", "-o", P("m1y"), L("tools"), "--pack", P("m1x"))
+        if rr.returncode != 2 or not no_tb(rr):
+            bad.append((what, rr.returncode, rr.stderr[-200:]))
+    check("sec M1: bad outer build.json entries refused with exit 2 (rw dst /, /proc/x, relative, missing src, "
+          "at dst /.aos/pack, static not a list, bad tmp_size)", not bad, bad)
+    r = pack_cmd("build", "-o", P("m1z"), L("hello"), "--at", "/dev/x=" + work)
+    check("sec M1: --at DST under /dev refused", r.returncode == 2 and no_tb(r), r.stderr[-300:])
+
+    # M2: files in a layer's .aos/ are read without following symlinks, no FIFO hang, size cap, strict UTF-8
+    def mk_layer(n, desc=None):
+        d = P(n)
+        os.makedirs(os.path.join(d, ".aos", "interfaces", "aos"))
+        open(os.path.join(d, ".aos", "interfaces", "aos", "layer"), "w").close()
+        if desc is not None:
+            with open(os.path.join(d, ".aos", "description"), "wb") as f:
+                f.write(desc)
+        return d
+    secret = P("host-secret")
+    with open(secret, "w") as f:
+        f.write("HOST-SECRET-LINE\n")
+    d1 = mk_layer("m2link")
+    os.symlink(secret, os.path.join(d1, ".aos", "description"))
+    r = pack_cmd("build", "-o", P("m2a"), d1)
+    leaked = os.path.exists(P("m2a/aos/layer-descriptions")) and "HOST-SECRET" in open(P("m2a/aos/layer-descriptions")).read()
+    check("sec M2: .aos/description as a symlink to a host file is refused (not copied into /.aos/pack)",
+          r.returncode == 2 and not leaked and no_tb(r), (r.returncode, r.stderr[-300:], leaked))
+    d2 = mk_layer("m2fifo")
+    os.mkfifo(os.path.join(d2, ".aos", "description"))
+    r = pack_cmd("check", d2)
+    check("sec M2: .aos/description as a FIFO: no hang, refused", r.returncode == 1 and no_tb(r), (r.returncode, r.stderr[-300:]))
+    d3 = mk_layer("m2utf", b"\xff\xfe bad\n")
+    d4 = mk_layer("m2big", b"x" * (70 << 10) + b"\n")
+    r = pack_cmd("check", d3, d4)
+    check("sec M2: invalid UTF-8 and a 70 KiB description are refused without a traceback",
+          r.returncode == 1 and no_tb(r) and r.stdout.count("FAIL") == 2, (r.stdout[-400:], r.stderr[-300:]))
+    d5 = P("m2aoslink")
+    os.makedirs(d5)
+    os.symlink(os.path.join(L("hello"), ".aos"), os.path.join(d5, ".aos"))
+    r = pack_cmd("check", d5)
+    check("sec M2: a layer whose .aos is a symlink is refused", r.returncode == 1 and ".aos is a symlink" in r.stdout,
+          r.stdout[-300:])
+
+    # M3: a layer another user could change is refused
+    d6 = mk_layer("m3gw", b"group-writable layer\n")
+    os.chmod(d6, 0o775)
+    d7 = mk_layer("m3aos", b"world-writable .aos\n")
+    os.chmod(os.path.join(d7, ".aos"), 0o777)
+    r = pack_cmd("check", d6, d7)
+    check("sec M3: a layer root writable by group, a .aos writable by others: both refused and why is printed",
+          r.returncode == 1 and r.stdout.count("writable by group or others") == 2, r.stdout[-400:])
+    os.chmod(d6, 0o755)
+    os.chmod(os.path.join(d7, ".aos"), 0o755)
+    os.symlink(L("hello"), P("m3sym"))
+    build(P("m3a"), P("m3sym"))
+    roots = [s["root"] for s in json.load(open(P("m3a/aos/build.json")))["static"]]
+    check("sec M3: a layer given through a symlink is recorded by its real path (resolved once)",
+          roots == [os.path.realpath(L("hello"))], roots)
+
+    # L2, L3, L4, L5
+    out = build(P("l2"), "--base", "/", "--hide", "//etc/hostname", "--at", "//live/x=" + work)
+    pj = load(P("l2"))
+    check("sec L2: a leading // is collapsed in --hide and --at DST",
+          any(e["dst"] == "/etc/hostname" for e in pj["ns"]) and any(e["dst"] == "/live/x" for e in pj["ns"])
+          and not any(e["dst"].startswith("//") for e in pj["ns"]), out)
+    build(P("l3o"), L("hello"))
+    edit_json(P("l3o/aos/build.json"), lambda j: j["static"][0].update(name=".."))
+    r = pack_cmd("build", "-o", P("l3a"), L("tools"), "--pack", P("l3o"))
+    dsts = [e["dst"] for e in load(P("l3a"))["ns"]] if r.returncode == 0 else []
+    check("sec L3: an outer static name '..' does not become /.aos/layers/..",
+          r.returncode == 0 and "/.aos/layers/.." not in dsts and "/.aos/layers/layer" in dsts, (r.stderr[-300:], dsts))
+    env = dict(os.environ, AOS_DAEMON=P("no-daemon"))
+    ra = pack_cmd("run", P("l2"), "--name", "x\n", "--", "/bin/true")
+    rb = pack_cmd("run", P("l2"), "--reuse", "--in", "../../etc", "--", "/bin/true", env=env)
+    rc = pack_cmd("run", P("l2"), "--reuse", "--in", "par\nkill par KILL", "--", "/bin/true", env=env)
+    check("sec L4: --name with a newline, --in with ../ or a newline refused before anything runs",
+          ra.returncode == 2 and "--name" in ra.stderr and rb.returncode == 2 and "--in" in rb.stderr
+          and "not a proc name" in rb.stderr and rc.returncode == 2 and "not a proc name" in rc.stderr,
+          (ra.stderr[-200:], rb.stderr[-200:], rc.stderr[-200:]))
+    os.makedirs(P("l5/aos"))
+    bad = []
+    for txt in ("[]", '{"ns": 5}', '{"ns": [], "env": {"A": 1}}', '{"ns": [{"type": "bind", "dst": "/x"}]}'):
+        with open(P("l5/pack.json"), "w") as f:
+            f.write(txt)
+        with open(P("l5/aos/build.json"), "w") as f:
+            f.write('{"version": 1, "static": 3}')
+        for argv in (("show", P("l5")), ("build", "-o", P("l5b"), L("tools"), "--pack", P("l5")),
+                     ("build", "-o", P("l5c"), "--inside", P("l5"))):
+            rr = pack_cmd(*argv)
+            if rr.returncode != 2 or not no_tb(rr):
+                bad.append((txt, argv[0], rr.returncode, rr.stderr[-200:]))
+    check("sec L5: a malformed pack.json / build.json gives exit 2 and a message, never a traceback", not bad, bad)
+
+    # H2: pack run --in never opens a file of this machine through the parent's planted symlinks
+    build(P("h2par"), "--base", "/", L("hello"))
+    build(P("h2kid"), "--inside", P("h2par"))
+    victim_out, victim_err = P("victim-out"), P("victim-err")
+    for v in (victim_out, victim_err):
+        with open(v, "w") as f:
+            f.write("PRECIOUS\n")
+    os.chmod(P(""), 0o755)
+    envd = dict(os.environ, AOS_DAEMON=x.d.dir)
+    plant = ("ln -s %s /tmp/.pack-h2kid.out; ln -s %s /tmp/.pack-h2kid.err; mkfifo /tmp/.pack-h2kid2.out; "
+             "echo planted; exec sleep 600" % (victim_out, victim_err))
+    par = subprocess.Popen([sys.executable, C.PACK, "run", P("h2par"), "--reuse", "--name", "h2par", "--", "/bin/sh", "-c", plant],
+                           env=envd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        t_end = time.monotonic() + 10
+        while (x.d.read("h2par", "state") or "").strip() != "alive" and time.monotonic() < t_end:
+            time.sleep(0.01)
+        time.sleep(0.3)  # the plant
+        r = pack_cmd("run", P("h2kid"), "--reuse", "--in", "h2par", "--name", "h2kid", "--", "/bin/echo", "child-ok", env=envd)
+        r2 = pack_cmd("run", P("h2kid"), "--reuse", "--in", "h2par", "--name", "h2kid2", "--", "/bin/echo", "child2-ok", env=envd)
+    finally:
+        try:
+            x.d.ctl("kill h2par KILL")
+        except pk.PackError:
+            pass
+        par.wait(10)
+    RECORD["sec_h2"] = {"rc": r.returncode, "out": r.stdout, "err": r.stderr[-300:], "rc2": r2.returncode}
+    check("sec H2: the parent's /tmp/.pack-<name>.out|err symlinks to host files are not followed (host files intact)",
+          open(victim_out).read() == "PRECIOUS\n" and open(victim_err).read() == "PRECIOUS\n",
+          (open(victim_out).read(), open(victim_err).read(), r.stderr[-300:]))
+    check("sec H2: the child still runs and its output comes back (random names in the parent's /tmp); a planted FIFO "
+          "does not hang it", r.returncode == 0 and r.stdout == "child-ok\n" and r2.returncode == 0
+          and r2.stdout == "child2-ok\n", (r.returncode, r.stdout, r.stderr[-300:], r2.returncode, r2.stderr[-300:]))
 
 
 def main():
@@ -483,10 +673,14 @@ def main():
     d = None
     t0 = time.monotonic()
     try:
-        live.start()
+        if "--sec" not in sys.argv:
+            live.start()
         d = pk.Daemon(tmp=tmp)
         RECORD["daemon_status_cgroup"] = d.cgroup_dir()
-        tests(Ctx(d, tmp), live, tmp)
+        if "--sec" in sys.argv:  # only the security checks (they need the daemon, not the live layers)
+            sec_tests(Ctx(d, tmp), tmp)
+        else:
+            tests(Ctx(d, tmp), live, tmp)
     except Exception as e:  # report and still clean up
         import traceback
         traceback.print_exc()
@@ -504,7 +698,7 @@ def main():
     check("leftovers: no processes, mounts, aos-daemon scopes or temp folders left", not left, json.dumps(left))
     res_dir = os.path.join(C.HERE, "results")
     os.makedirs(res_dir, exist_ok=True)
-    with open(os.path.join(res_dir, "test.json"), "w") as f:
+    with open(os.path.join(res_dir, "test-sec.json" if "--sec" in sys.argv else "test.json"), "w") as f:
         json.dump({"results": [{"name": n, "ok": ok} for n, ok, _ in RESULTS], "record": RECORD,
                    "before": before, "after": after, "seconds": round(time.monotonic() - t0, 1)}, f, indent=1)
     bad = [n for n, ok, _ in RESULTS if not ok]
