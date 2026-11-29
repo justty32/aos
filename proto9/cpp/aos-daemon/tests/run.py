@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # run.py：aos-daemon 的測試——不用 root 起來、export 那行、/proc/<PID>/cwd 與 /proc/<PID>/root、start/kill/forget、退出碼、天空表對 mountinfo、Landlock、cgroup、跑的時候掛卸、init 重起規則、整片跟著 daemon 走、init 經 /aos 碰目錄（ptrace 收掉）、procs/<名>/ 是真的夾、daemon 設定檔、結束寬限、起動那一層死了留下、forget -k、改名 init、沒有 init、到重起上限留著、daemon_path、init 進 Landlock、exit_code、net none／host、seccomp（內建的擋單、off、自己的名單）、疊 daemon 量到的界線、--cgroup PATH、停止訊號只收外面與 init 送的、普通 proc 經 init 的 /proc/<PID>/root 進不去、bind 來源卡住時不跟著卡、ns.json 的 by／at、overlay、overlay 的 lower 一層一層給（沒有 255 字上限）、合併目錄 B、restart-init、介面宣告、舊版 Linux 的警告、bind 的 beneath、ns.json 的 real、init 重起前清舊 cgroup、daemon 握著的那一層跟著外面掛卸（slave）、外面沒有 /tmp、kill 送給整個 cgroup／行程組、tmpfs 與根的 size、太深的 json、每隻自己的 IPC namespace、照 Codex 與 srt 的逃脫測試改寫的一組、在另一隻的包裡起（start -in）、沒有殘留。
-# 用法：python3 tests/run.py [組名…]；組：basic procs nsconf ns landlock cgroup mount modes restart teardown access dirs stdio dconf grace pdeath forgetk rename noinit rlstay dpath ilandlock exitcode net seccomp nest cgpath sigsrc ipath stuck nsby overlay ovlayers merge rinit iface oldlinux beneath real irestart slave notmp killgrp tsize jdepth ipc escape inpack（最後一定跑 leftovers）
+# 用法：python3 tests/run.py [組名…]；組：basic procs nsconf ns landlock cgroup mount modes restart teardown access dirs stdio dconf grace pdeath forgetk rename noinit rlstay dpath ilandlock exitcode net seccomp nest cgpath sigsrc ipath stuck nsby overlay ovlayers merge rinit iface oldlinux beneath real irestart slave notmp killgrp tsize jdepth ipc escape inpack netproc（最後一定跑 leftovers）
 import errno, json, os, re, select, shutil, signal, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -3125,6 +3125,205 @@ def t_leftovers():
     check("leftovers: no SysV IPC objects or POSIX mqueues from the ipc group", not il, il)
 
 
+# ---------------------------------------------------------------- netproc
+
+NS_GET_USERNS = 0xb701
+
+
+def netns_userns(hp):
+    """那隻的 network namespace 屬於哪個 user namespace（readlink 的字）。"""
+    import fcntl
+    fd = os.open("/proc/%d/ns/net" % hp, os.O_RDONLY)
+    try:
+        u = fcntl.ioctl(fd, NS_GET_USERNS)
+        try:
+            return os.readlink("/proc/self/fd/%d" % u)
+        finally:
+            os.close(u)
+    finally:
+        os.close(fd)
+
+
+def ordinary_locks(abi, uid0=True):
+    """普通 proc（net none、內建 seccomp、沒有 cgroup 上限）的 locks 檔：跟加 net proc 之前一字不差。"""
+    return ("landlock: own domain (ABI %d); fs: make_block handled, no other fs rule; scoped: signal, abstract unix socket\n"
+            "capabilities: none (bounding set empty)\n"
+            "net: none (own netns, loopback only)\n"
+            "ipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\n"
+            "securebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\n"
+            "no_new_privs\n"
+            "seccomp: builtin (N syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; "
+            "other arch and x32 calls kill the process)\n"
+            "groups: cleared\n"
+            "ns: root built from zero, read-only root, mount and umount need capabilities it does not have\n" % abi)
+
+
+def t_netproc():
+    """net {"proc": X}（11-29 第 4 題甲）：網路 proc X（locks.landlock "scoped"、dev tun、uid ≥ 1）開 netns、經 unix socket 交 fd；
+    這裡用 toys.py netproc（假的，不用 pasta）。"""
+    d = Daemon("netproc")
+    if not check("netproc: daemon up", d.pid and started(d, "main"), d.err()):
+        return
+    abi = int(d.status().get("landlock_abi", "0"))
+    if abi < 6:
+        check("netproc: (skip) Landlock ABI %d is older than 6" % abi, True)
+        d.stop()
+        return
+    os.chmod(d.dir, 0o777)   # uid 1～4 的（subuid）也要寫結果
+    mynet = os.readlink("/proc/self/ns/net")
+    d.ctl("start " + config(d.dir, "sib", ["sleep"]))
+    started(d, "sib")
+    initpid, sibpid = ns_pid(d, "main"), ns_pid(d, "sib")
+
+    def npns(tun=True):
+        ns = [e if e.get("type") != "dev" else dict(e, tun=True) for e in base_ns(d.dir)] if tun else base_ns(d.dir)
+        return ns + [ent("tmpfs", "/run")]
+
+    def netproc(name, mode="ok", maxn=2, peek="", uid=1, **extra):
+        extra.setdefault("locks", {"landlock": "scoped"})
+        extra.setdefault("stderr", os.path.join(d.dir, name + ".err"))
+        return d.ctl("start " + config(d.dir, name, ["netproc", "/out", name, "/run/aos-net/ctl", mode, str(maxn), peek],
+                                       ns=npns(), uid=uid, **extra))
+
+    def consumer(name, np, uid=0, **extra):
+        return d.ctl("start " + config(d.dir, name, ["netc", "/out", name], net={"proc": np}, uid=uid, **extra))
+
+    def eio(r, word):
+        return r[0] == errno.EIO and r[1] == "failed" and word in (r[2] or "")
+
+    # 網路 proc
+    r = netproc("np", peek="%d,%d" % (initpid, sibpid))
+    got = results(d, "np")
+    check("netproc: net proc (scoped, tun, uid 1) started", r == (0, "done", "-") and got,
+          (r, d.err()[-400:], wait_for(lambda: read(os.path.join(d.dir, "np.err")), 1)))
+    locks = d.fact("np", "locks")
+    check("netproc: its locks say scoped and tun", "scoped (net proc): no fs access handled" in locks and
+          "dev: /dev/net/tun (net proc)" in locks, locks)
+    check("netproc: it has /dev/net/tun", got.get("tun") == "yes", got)
+    check("netproc: with caps in its own user namespace it still cannot read init's /proc/<PID>/root (%s)" %
+          got.get("root:%d" % initpid), (got.get("root:%d" % initpid) or "").startswith("err"), got)
+    check("netproc: nor a sibling's /proc/<PID>/root (%s)" % got.get("root:%d" % sibpid),
+          (got.get("root:%d" % sibpid) or "").startswith("err"), got)
+    check("netproc: cannot signal init (%s)" % got.get("kill:%d" % initpid), (got.get("kill:%d" % initpid) or "").startswith("err"), got)
+    r = d.ctl("start " + config(d.dir, "smount", ["nsmount", "/out", "smount", "0 2 1"], uid=2, locks={"landlock": "scoped"},
+                                stderr=os.path.join(d.dir, "smount.err")))
+    sm = results(d, "smount")
+    check("netproc: a scoped proc can mount a tmpfs inside its own user+mount namespace", r[1] == "done" and sm.get("mount") == "ok",
+          (r, sm, read(os.path.join(d.dir, "smount.err"))))
+
+    # 一隻拿到網路
+    r = consumer("c1", "np")
+    c1 = results(d, "c1")
+    check("netproc: consumer started", r == (0, "done", "-"), (r, d.err()[-400:]))
+    check("netproc: consumer has eth0 and lo", c1.get("ifaces") == "eth0,lo", c1)
+    check("netproc: consumer reaches the net proc's echo through the veth (gw %s)" % c1.get("gw"), c1.get("echo") == "ok", c1)
+    hp1, hpn = d.hostpid("c1"), d.hostpid("np")
+    n1 = os.readlink("/proc/%d/ns/net" % hp1)
+    check("netproc: its netns is its own (not the net proc's, not the daemon's)",
+          n1 not in (os.readlink("/proc/%d/ns/net" % hpn), mynet, os.readlink("/proc/%d/ns/net" % d.pid)), n1)
+    check("netproc: its netns belongs to the net proc's user namespace", netns_userns(hp1) == os.readlink("/proc/%d/ns/user" % hpn))
+    check("netproc: the consumer itself stays in the daemon's user namespace",
+          os.readlink("/proc/%d/ns/user" % hp1) == os.readlink("/proc/%d/ns/user" % d.hostpid("sib")))
+    check("netproc: consumer locks say so", "net: own netns from net proc np (asked at /run/aos-net/ctl in its ns)" in d.fact("c1", "locks"),
+          d.fact("c1", "locks"))
+    check("netproc: the net proc got 'attach c1 <pid>'", re.fullmatch(r"attach c1 \d+\n", read(os.path.join(d.dir, "np.attach")) or ""),
+          read(os.path.join(d.dir, "np.attach")))
+    r = consumer("c2", "np")
+    c2 = results(d, "c2")
+    check("netproc: a second consumer gets another netns", r[1] == "done" and c2.get("echo") == "ok" and
+          os.readlink("/proc/%d/ns/net" % d.hostpid("c2")) != n1, (r, c2))
+    r = consumer("c3", "np")
+    check("netproc: past max_attach the net proc refuses -> EIO", eio(r, "refused: max_attach reached"), r)
+    check("netproc: ... and no procs/c3", not os.path.exists(d.root + "/procs/c3"))
+
+    # 規則
+    r = consumer("cu", "np", uid=1)
+    check("netproc: consumer with the net proc's uid -> ConfigBad", eio(r, "ConfigBad uid 1 is the uid of net proc np"), r)
+    r = consumer("ci", "main")
+    check("netproc: init as the net proc -> ConfigBad", eio(r, "init cannot be a net proc"), r)
+    r = consumer("cx", "nosuch")
+    check("netproc: unknown net proc -> ProcUnknown", eio(r, "ProcUnknown"), r)
+    r = consumer("cs", "sib")
+    check("netproc: a uid-0 proc as the net proc -> ConfigBad", eio(r, "runs as uid 0"), r)
+    r = d.ctl("start " + config(d.dir, "t0", ["sleep"], ns=npns(), uid=3))
+    check("netproc: dev tun without locks.landlock scoped -> ConfigBad", eio(r, "only for a proc with locks.landlock"), r)
+    r = d.ctl("start " + config(d.dir, "t1", ["sleep"], locks={"landlock": "scoped"}))
+    check("netproc: scoped with uid 0 -> ConfigBad", eio(r, "needs a uid of 1 or more"), r)
+    for v in [{"proc": 5}, {"proc": "np", "x": 1}, {}, {"proc": "np", "socket": "rel"}]:
+        r = d.ctl("start " + config(d.dir, "cb", ["sleep"], net=v))
+        check("netproc: net %s -> ConfigBad" % json.dumps(v), eio(r, "ConfigBad"), r)
+    r = d.ctl("start -in c1 " + config(d.dir, "cin", ["sleep"], net={"proc": "np"}))
+    check("netproc: net proc inside a pack -> ConfigBad", eio(r, "ConfigBad"), r)
+    r = d.ctl("start -in np " + config(d.dir, "inn", ["sleep"], uid=1))
+    check("netproc: start -in a net proc -> ConfigBad", eio(r, "procs cannot be started inside it"), r)
+
+    # 錯的 fd、不回答
+    for i, (mode, net, word) in enumerate([("initial", "host", "not owned by a user namespace inside"),
+                                            ("initial", "none", "not one made by a proc of this daemon"),
+                                            ("outer", "none", "its own network namespace"),
+                                            ("file", "none", "not a network namespace"),
+                                            ("two", "none", "2 fd(s)")]):
+        name = "bad%d" % i
+        netproc(name, mode=mode, net=net)
+        results(d, name)
+        r = consumer("cb%d" % i, name, uid=0)
+        check("netproc: net proc sends %s (%s) -> refused" % (mode, net), eio(r, word) and not os.path.exists(d.root + "/procs/cb%d" % i), r)
+    import socket
+    hs = socket.socket(socket.AF_UNIX)
+    hsp = os.path.join(d.dir, "host.sock")
+    hs.bind(hsp)
+    hs.listen(4)
+    hs.setblocking(False)
+    netproc("link", mode="link=" + hsp)
+    results(d, "link")
+    r = consumer("cl", "link")
+    try:
+        hs.accept()
+        reached = True
+    except BlockingIOError:
+        reached = False
+    hs.close()
+    check("netproc: the net proc's socket is a symlink to an outside socket -> refused, the outside socket got no connection",
+          eio(r, "is not a unix socket") and not reached, (r, reached))
+    netproc("stall", mode="stall")
+    results(d, "stall")
+    t0 = time.monotonic()
+    r = consumer("cst", "stall")
+    took = time.monotonic() - t0
+    check("netproc: a net proc that does not answer -> EIO in about 5 s (%.1f s)" % took, eio(r, "did not answer within 5 s") and took < 9, r)
+    check("netproc: daemon still answers after that", d.status().get("init_state") == "alive" and d.fact("c1", "state") == "alive\n")
+
+    # 網路 proc 死了
+    r = d.ctl("kill np KILL")
+    check("netproc: killing the net proc: consumer loses eth0", r[1] == "done" and wait_for(
+        lambda: "eth0" not in read("/proc/%d/net/dev" % hp1), 5), read("/proc/%d/net/dev" % hp1))
+    check("netproc: ... and keeps running", d.fact("c1", "state") == "alive\n" and not gone(hp1))
+    wait_for(lambda: d.fact("np", "state") == "dead\n", 5)
+    r = consumer("c4", "np")
+    check("netproc: dead net proc -> NetProcDead", eio(r, "NetProcDead"), r)
+
+    # 普通 proc 的鎖沒變
+    check("netproc: an ordinary proc's locks file is exactly as before (seccomp count aside)",
+          re.sub(r"builtin \(\d+ syscalls", "builtin (N syscalls", d.fact("sib", "locks")) == ordinary_locks(abi), d.fact("sib", "locks"))
+    r = d.ctl("start " + config(d.dir, "omount", ["nsmount", "/out", "omount", "0 4 1"], uid=4))
+    om = results(d, "omount")
+    check("netproc: an ordinary proc still cannot mount inside its own user+mount namespace (%s)" % om.get("mount"),
+          r[1] == "done" and om.get("mount") == "err EPERM", (r, om))
+    r = d.ctl("start " + config(d.dir, "otun", ["probe", "/out", "otun", "/dev/net/tun", "/dev/net"]))
+    ot = results(d, "otun")
+    check("netproc: an ordinary proc has no /dev/net/tun", (ot.get("/dev/net/tun") or "").startswith("err") and
+          (ot.get("/dev/net") or "").startswith("err"), ot)
+    d.stop()
+    d = Daemon("netproc-init", None, init_extra={"net": {"proc": "x"}})
+    try:
+        code = d.p.wait(10)
+    except subprocess.TimeoutExpired:
+        code = None
+    check("netproc: init with net {proc} -> daemon does not start (ConfigBad)", code == 2 and "init cannot use net" in d.err(),
+          (code, d.err()[-300:]))
+    d.stop()
+
+
 GROUPS = {"basic": t_basic, "procs": t_procs, "ns": t_ns, "nsconf": t_nsconf, "landlock": t_landlock, "cgroup": t_cgroup,
           "mount": t_mount, "modes": t_modes, "restart": t_restart, "teardown": t_teardown, "access": t_access,
           "dirs": t_dirs, "stdio": t_stdio, "dconf": t_dconf, "grace": t_grace, "pdeath": t_pdeath, "forgetk": t_forgetk,
@@ -3134,7 +3333,7 @@ GROUPS = {"basic": t_basic, "procs": t_procs, "ns": t_ns, "nsconf": t_nsconf, "l
           "merge": t_merge,
           "rinit": t_rinit, "iface": t_iface, "oldlinux": t_oldlinux, "beneath": t_beneath, "real": t_real,
           "irestart": t_irestart, "slave": t_slave, "notmp": t_notmp, "killgrp": t_killgrp, "tsize": t_tsize, "jdepth": t_jdepth,
-          "ipc": t_ipc, "escape": t_escape, "inpack": t_inpack}
+          "ipc": t_ipc, "escape": t_escape, "inpack": t_inpack, "netproc": t_netproc}
 
 
 def stop_left_running(group):

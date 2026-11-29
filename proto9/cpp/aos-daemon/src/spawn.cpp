@@ -9,6 +9,7 @@
 #include <linux/capability.h>
 #include <linux/landlock.h>
 #include <linux/magic.h>
+#include <linux/nsfs.h>
 #include <linux/seccomp.h>
 #include <linux/openat2.h>
 #include <net/if.h>
@@ -22,6 +23,7 @@
 #include <sys/stat.h>
 #include <sys/statfs.h>
 #include <sys/syscall.h>
+#include <sys/un.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -298,10 +300,97 @@ void loopback_up() {
     close(s);
 }
 
+// net {"proc": X}：向網路 proc 要一個 network namespace（子行程裡、丟 caps 之前叫）。經 X 的 /proc/<PID>/root 找它天空裡的
+// socket（RESOLVE_IN_ROOT，symlink 帶不出去），送 "attach <名字> <PID>\n"，收 "ok\n"＋一個 fd（SCM_RIGHTS）或 "err <原因>\n"。
+// fd 要是 network namespace、屬於 X 開的 user namespace（上一層是 daemon 的、擁有者是 X 的 uid）、不是 X 自己那份；查過才 setns。
+// 收發各最多 NET_WAIT 秒（整個起動另有 10 秒）
+const int NET_WAIT = 5;
+void join_net_proc(const ProcConfig& cfg, const Inside& in) {
+    const std::string who = "net proc " + in.netproc;
+    std::string base = std::to_string(in.netproc_pid);
+    int rootfd = openat(W.procfd, (base + "/root").c_str(), O_PATH | O_DIRECTORY | O_CLOEXEC);
+    if (rootfd < 0) die("open the root of " + who, errno);
+    // socket 本身先 O_PATH｜O_NOFOLLOW 開（中間的 symlink 只在它天空裡解）、要真的是 socket；connect 經 /proc/self/fd/N 連那個 inode
+    // （名字是 symlink 時直接 connect 會照這個子行程的根解、連到外面的 socket 去）
+    const std::string& sp = cfg.net_socket;
+    int sfd = openat2_in(rootfd, rel_of(sp), O_PATH | O_NOFOLLOW);
+    if (sfd < 0) die(who + ": open " + sp + " in its ns", errno);
+    close(rootfd);
+    struct stat sst;
+    if (fstat(sfd, &sst) != 0) die(who + ": stat " + sp, errno);
+    if (!S_ISSOCK(sst.st_mode)) die(who + ": " + sp + " in its ns is not a unix socket", ENOTSOCK);
+    int s = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    if (s < 0) die("socket", errno);
+    timeval tv{NET_WAIT, 0};
+    setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+    setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
+    sockaddr_un a{};
+    a.sun_family = AF_UNIX;
+    std::string via = "self/fd/" + std::to_string(sfd);
+    strncpy(a.sun_path, via.c_str(), sizeof a.sun_path - 1);
+    // 相對的名字照 cwd 解：cwd 換到 daemon 那一層的 procfs（之後組天空時會再 fchdir 到根）
+    if (fchdir(W.procfd) != 0) die("chdir to the daemon's procfs", errno);
+    if (connect(s, reinterpret_cast<sockaddr*>(&a), sizeof a) != 0) die(who + ": connect " + sp, errno);
+    close(sfd);
+    std::string req = "attach " + cfg.name + " " + std::to_string(getpid()) + "\n";
+    if (send(s, req.data(), req.size(), MSG_NOSIGNAL) != static_cast<ssize_t>(req.size())) die(who + ": send", errno);
+    char buf[512];
+    alignas(cmsghdr) char cbuf[CMSG_SPACE(sizeof(int) * 4)];
+    iovec iov{buf, sizeof buf - 1};
+    msghdr mh{};
+    mh.msg_iov = &iov;
+    mh.msg_iovlen = 1;
+    mh.msg_control = cbuf;
+    mh.msg_controllen = sizeof cbuf;
+    ssize_t n = recvmsg(s, &mh, MSG_CMSG_CLOEXEC);
+    if (n < 0) die(who + (errno == EAGAIN ? " did not answer within " + std::to_string(NET_WAIT) + " s" : ": receive"),
+                   errno == EAGAIN ? ETIMEDOUT : errno);
+    close(s);
+    std::vector<int> fds;
+    for (cmsghdr* c = CMSG_FIRSTHDR(&mh); c; c = CMSG_NXTHDR(&mh, c))
+        if (c->cmsg_level == SOL_SOCKET && c->cmsg_type == SCM_RIGHTS)
+            for (size_t k = 0; k < (c->cmsg_len - CMSG_LEN(0)) / sizeof(int); ++k) {
+                int fd;
+                memcpy(&fd, CMSG_DATA(c) + k * sizeof(int), sizeof fd);
+                fds.push_back(fd);
+            }
+    std::string text(buf, static_cast<size_t>(n));
+    std::string line = text.substr(0, text.find('\n'));
+    for (char& ch : line)
+        if (static_cast<unsigned char>(ch) < 0x20 || ch == 0x7f) ch = '?';
+    if (line.rfind("err ", 0) == 0) die(who + " refused: " + line.substr(4, 200), ECONNREFUSED);
+    if (line != "ok" || (mh.msg_flags & MSG_CTRUNC) || fds.size() != 1)
+        die(who + " answered " + (n == 0 ? std::string("nothing") : "\"" + line.substr(0, 200) + "\"") + " with " +
+            std::to_string(fds.size()) + " fd(s) (want \"ok\" and one fd)", EPROTO);
+    int fd = fds[0];
+    // 查 fd：是 network namespace；屬於的 user namespace 的上一層是 daemon 的、擁有者是網路 proc 的 uid；不是網路 proc 自己那份
+    if (ioctl(fd, NS_GET_NSTYPE) != CLONE_NEWNET) die(who + " sent an fd that is not a network namespace", EPROTO);
+    int u = ioctl(fd, NS_GET_USERNS);
+    if (u < 0) die(who + " sent a network namespace not owned by a user namespace inside the daemon's", errno);
+    int up = ioctl(u, NS_GET_PARENT);
+    struct stat mine, st;
+    bool ok = up >= 0 && fstatat(W.procfd, "self/ns/user", &mine, 0) == 0 && fstat(up, &st) == 0 &&
+              st.st_dev == mine.st_dev && st.st_ino == mine.st_ino;
+    if (up >= 0) close(up);
+    if (!ok) die(who + " sent a network namespace whose user namespace is not one made by a proc of this daemon", EPERM);
+    uid_t owner = static_cast<uid_t>(-1);
+    if (ioctl(u, NS_GET_OWNER_UID, &owner) != 0 || owner != static_cast<uid_t>(in.netproc_uid))
+        die(who + " sent a network namespace whose user namespace is owned by uid " + std::to_string(static_cast<int>(owner)) +
+            ", not by the net proc (uid " + std::to_string(in.netproc_uid) + ")", EPERM);
+    close(u);
+    struct stat ns_fd, ns_its;
+    if (fstat(fd, &ns_fd) != 0) die(who + ": stat the fd", errno);
+    if (fstatat(W.procfd, (base + "/ns/net").c_str(), &ns_its, 0) == 0 && ns_its.st_dev == ns_fd.st_dev && ns_its.st_ino == ns_fd.st_ino)
+        die(who + " sent its own network namespace (each proc gets one of its own)", EPERM);
+    if (setns(fd, CLONE_NEWNET) != 0) die("join the network namespace from " + who, errno);
+    close(fd);
+}
+
 // 子行程：exec 之前全部在這裡做；失敗就把原因寫回 report_fd、_exit(127)
 [[noreturn]] void child(const ProcConfig& cfg, bool init, const std::vector<Mount>& mounts,
                         const std::string& cgroup, std::vector<char*>& argv, std::vector<char*>& envp, int go,
-                        std::vector<std::vector<sock_filter>>& filters, int netfd) {
+                        std::vector<std::vector<sock_filter>>& filters, const Inside& in) {
+    int netfd = in.netfd;
     sigset_t none;
     sigemptyset(&none);
     sigprocmask(SIG_SETMASK, &none, nullptr);
@@ -380,6 +469,9 @@ void loopback_up() {
     if (netfd >= 0) {
         if (setns(netfd, CLONE_NEWNET) != 0) die("join the parent's network namespace", errno);
         close(netfd);
+    } else if (cfg.net == "proc") {
+        join_net_proc(cfg, in);
+        loopback_up();
     } else if (cfg.net == "none") {
         if (unshare(CLONE_NEWNET) != 0) die("unshare network namespace", errno);
         loopback_up();
@@ -407,6 +499,10 @@ void loopback_up() {
             ++mi;
             for (const char* n : DEV_NODES) {
                 attach(clones[mi], root, e.dst + "/" + n, true, false, std::string("/dev/") + n);
+                ++mi;
+            }
+            if (e.tun) {
+                attach(clones[mi], root, e.dst + "/net/tun", true, false, "/dev/net/tun");
                 ++mi;
             }
             const char* links[][2] = {{"fd", "/proc/self/fd"}, {"stdin", "/proc/self/fd/0"},
@@ -466,7 +562,8 @@ void loopback_up() {
     set_caps(0);
     if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) die("no_new_privs", errno);
     if (!init || cfg.landlock) {
-        LandlockAttr a{LANDLOCK_ACCESS_FS_MAKE_BLOCK, 0, 0};
+        // scoped（網路 proc）：不管檔案系統（Linux 只在 domain 管了檔案系統權限時擋 mount），只管訊號與 abstract socket；spawn 先查過 ABI ≥ 6
+        LandlockAttr a{cfg.landlock_scoped ? 0 : static_cast<uint64_t>(LANDLOCK_ACCESS_FS_MAKE_BLOCK), 0, 0};
         size_t sz = sizeof(uint64_t);
         if (W.landlock_abi >= 6) {
             a.scoped = 0x3;   // LANDLOCK_SCOPE_ABSTRACT_UNIX_SOCKET | LANDLOCK_SCOPE_SIGNAL
@@ -545,7 +642,10 @@ std::vector<std::string> locks_of(const ProcConfig& cfg, bool init, const Inside
         l.push_back("inside: " + in.parent + " (its ns replayed first, tmpfs ones fresh and empty; cgroup under its cgroup; " +
                     (in.netfd >= 0 ? "its network namespace; " : "") + std::to_string(in.seccomp.size()) +
                     " seccomp filter(s) of it first; landlock domain beside it, not inside it)");
-    if (!init || cfg.landlock) {
+    if (cfg.landlock_scoped) {
+        l.push_back("landlock: own domain (ABI " + std::to_string(W.landlock_abi) + "), scoped (net proc): no fs access handled, "
+                    "so it may mount inside namespaces it makes; scoped: signal, abstract unix socket");
+    } else if (!init || cfg.landlock) {
         std::string s = "landlock: own domain (ABI " + std::to_string(W.landlock_abi) + "); fs: make_block handled, no other fs rule; ";
         s += W.landlock_abi >= 6 ? "scoped: signal, abstract unix socket"
                                  : "signal and abstract unix socket scoping not available (needs ABI 6)";
@@ -563,7 +663,10 @@ std::vector<std::string> locks_of(const ProcConfig& cfg, bool init, const Inside
         l.push_back("signals: can signal init and other uid-0 procs (Landlock ABI " + std::to_string(W.landlock_abi) +
                     " has no signal scoping; the daemon ignores stop signals from it)");
     l.push_back(in.netfd >= 0 ? "net: " + in.parent + "'s network namespace (loopback only)"
+                : cfg.net == "proc" ? "net: own netns from net proc " + cfg.net_proc + " (asked at " + cfg.net_socket + " in its ns)"
                 : cfg.net == "none" ? "net: none (own netns, loopback only)" : "net: host (the daemon's network namespace)");
+    for (const auto& e : cfg.ns)
+        if (e.tun) l.push_back("dev: " + e.dst + "/net/tun (net proc)");
     l.push_back("ipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)");
     l.push_back("securebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)");
     l.push_back("no_new_privs");
@@ -627,6 +730,9 @@ std::string spawn(const ProcConfig& cfg, bool init, long seq, Spawned& out, cons
     if ((!init || cfg.landlock) && W.landlock_abi < 1)
         return std::string("LandlockUnavailable this kernel has no Landlock; ") +
                (init ? "init asked for it (locks.landlock true)" : "only init may run without it");
+    if (cfg.landlock_scoped && (init || W.landlock_abi < 6))
+        return init ? std::string("ConfigBad init cannot have locks.landlock \"scoped\"")
+                    : "LandlockUnavailable locks.landlock \"scoped\" needs Landlock ABI 6 (Linux 6.12), have " + std::to_string(W.landlock_abi);
     if (cfg.uid > 0 && cfg.uid > W.subuid_count)
         return "UidUnavailable uid " + std::to_string(cfg.uid) + " needs a subuid range of at least that size (have " +
                std::to_string(W.subuid_count) + ")";
@@ -712,7 +818,7 @@ std::string spawn(const ProcConfig& cfg, bool init, long seq, Spawned& out, cons
         close(st[0]);
         close(go[1]);
         report_fd = st[1];
-        child(cfg, init, out.mounts, out.cgroup, argv, envp, go[0], out.seccomp, in.netfd);
+        child(cfg, init, out.mounts, out.cgroup, argv, envp, go[0], out.seccomp, in);
     }
     close(st[1]);
     close(go[0]);

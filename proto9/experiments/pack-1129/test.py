@@ -204,6 +204,21 @@ def tests(x, live, tmp):
     RECORD["limits_uid_net"] = vals
     check("limits: --uid 1 --net host --cg cpu.max=max -> uid 1, net host, cpu max; unset mem/pids absent",
           vals == {"cgroup/cpu.max": "max 100000\n", "cpu": "max\n", "net": "host\n", "tmp": "64m\n", "uid": "1\n"}, vals)
+    # --net proc:NAME（11-29 第 4 題甲）：pack.json 寫 {"proc": NAME}；合併 none > proc:X > host；兩個不同的網路 proc 拒
+    build(P("np1"), L("hello"), "--net", "proc:netk")
+    npj = load(P("np1"))
+    lnet = open(P("np1/aos/limits/net")).read()
+    check("net proc: --net proc:netk -> pack.json net {\"proc\": \"netk\"}, limits/net proc:netk",
+          npj.get("net") == {"proc": "netk"} and lnet == "proc:netk\n", (npj.get("net"), lnet))
+    build(P("np2"), "--pack", P("np1"), "--net", "host")
+    build(P("np3"), "--pack", P("np1"), "--net", "none")
+    check("net proc: merge: outer proc:netk + --net host keeps proc:netk; + --net none gives none",
+          load(P("np2")).get("net") == {"proc": "netk"} and load(P("np3")).get("net") == "none",
+          (load(P("np2")).get("net"), load(P("np3")).get("net")))
+    rr = C.sh([sys.executable, C.PACK, "build", "-o", P("np4"), "--pack", P("np1"), "--net", "proc:other"])
+    rb = C.sh([sys.executable, C.PACK, "build", "-o", P("np5"), L("hello"), "--net", "proc:"])
+    check("net proc: two different net procs refused; --net proc: (no name) refused",
+          rr.returncode != 0 and "two different net procs" in rr.stderr and rb.returncode == 2, (rr.stderr[-300:], rb.stderr[-300:]))
     forker = ("import os,time\nkids=[]\nfail=None\nfor i in range(40):\n"
               "    try:\n        pid=os.fork()\n    except OSError as e:\n        fail=e.strerror; break\n"
               "    if pid==0:\n        time.sleep(1); os._exit(0)\n    kids.append(pid)\n"

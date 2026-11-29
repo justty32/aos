@@ -232,6 +232,22 @@ std::string start_proc(const ProcConfig& cfg0, bool init, const std::string& par
     {
         std::lock_guard<std::mutex> g(S.mu);
         if (find(cfg.name)) return "ProcExists " + cfg.name + " (forget it first if it is dead)";
+        // net {"proc": X}：X 要活著、不是 init、uid ≥ 1、跟這隻不同 uid（同 uid＝這隻會是 X 那個 user namespace 的擁有者，
+        // 對它拿到的 netns 有全部 caps）。收屍在主執行緒，所以 spawn 那段裡 X 的 PID 不會讓給別人
+        if (cfg.net == "proc") {
+            if (init) return "ConfigBad init cannot use net {\"proc\": …}";
+            auto np = find(cfg.net_proc);
+            if (!np) return "ProcUnknown net proc " + cfg.net_proc;
+            if (!np->alive) return "NetProcDead " + cfg.net_proc + " is not running";
+            if (np->init) return "ConfigBad init cannot be a net proc";
+            if (np->cfg.uid < 1) return "ConfigBad net proc " + cfg.net_proc + " runs as uid 0; a net proc needs a uid of 1 or more";
+            if (np->cfg.uid == cfg.uid)
+                return "ConfigBad uid " + std::to_string(cfg.uid) + " is the uid of net proc " + cfg.net_proc +
+                       " (it would own the network namespace it gets); use another uid";
+            in.netproc = cfg.net_proc;
+            in.netproc_pid = np->sp.pid;
+            in.netproc_uid = np->cfg.uid;
+        }
         if (!parent.empty()) {
             pp = find(parent);
             if (!pp) return "ProcUnknown " + parent;
@@ -924,6 +940,8 @@ void cgroup_remove_later(const std::string& cg) {
         if (ICFG.uid != 0)
             fatal("ConfigBad init must run as uid 0 in its ns (its \"uid\" is " + std::to_string(ICFG.uid) +
                   "): ctl is 0200 and only the daemon's uid may use the mounted directory, in " + O.init_path);
+        if (ICFG.net == "proc")
+            fatal("ConfigBad init cannot use net {\"proc\": …} (a net proc is started by init, after it), in " + O.init_path);
         if (ICFG.landlock && W.landlock_abi < 1)
             fatal("ConfigBad init asks for Landlock (locks.landlock true) but this Linux has none, in " + O.init_path);
         // cgroup 夾這時已經握住了（有沒有 cgroup 定了）

@@ -103,6 +103,8 @@ NsEntry parse_ns_entry(const nlohmann::json& j) {
         allowed.push_back("target");
     } else if (e.kind == "overlay") {
         allowed.push_back("lower");
+    } else if (e.kind == "dev") {
+        allowed.push_back("tun");
     } else if (e.kind != "proc" && e.kind != "dev") {
         bad("unknown ns entry type " + e.kind + " (bind, tmpfs, proc, dev, symlink, overlay)");
     }
@@ -153,6 +155,12 @@ NsEntry parse_ns_entry(const nlohmann::json& j) {
             e.lower.push_back(clean_path(l.get<std::string>(), "overlay lower"));
         }
         if (e.lower.size() > 500) bad("overlay \"lower\" takes at most 500 layers (the Linux limit), got " + std::to_string(e.lower.size()));
+    } else if (e.kind == "dev") {
+        auto f = j.find("tun");
+        if (f != j.end()) {
+            if (!f->is_boolean()) bad("ns entry \"tun\" must be true or false: " + j.dump());
+            e.tun = f->get<bool>();
+        }
     }
     if (e.dst == "/") bad("the root is always a fresh tmpfs; an entry with dst / is not allowed");
     return e;
@@ -185,6 +193,7 @@ std::vector<Mount> plan_mounts(const ProcConfig& c) {
         else if (e.kind == "dev") {
             out.push_back({"dev", "-", e.dst, false});
             for (const char* n : DEV_NODES) out.push_back({"bind", std::string("/dev/") + n, e.dst + "/" + n, true});
+            if (e.tun) out.push_back({"bind", "/dev/net/tun", e.dst + "/net/tun", true});
         }
         if (!e.by.empty())
             for (size_t i = first; i < out.size(); ++i) out[i].by = e.by;
@@ -255,7 +264,11 @@ ProcConfig parse_config(const std::string& text, const std::string& path) {
             if (!v.is_object()) bad("locks must be an object");
             for (const auto& [lk, lv] : v.items()) {
                 if (lk == "landlock") {
-                    if (lv != true) bad("locks.landlock cannot be turned off (only init runs without it, and init only when it does not ask for it)");
+                    if (lv == "scoped") {
+                        c.landlock = c.landlock_scoped = true;
+                        continue;
+                    }
+                    if (lv != true) bad("locks.landlock must be true or \"scoped\" (for a net proc); it cannot be turned off (only init runs without it, and init only when it does not ask for it)");
                     c.landlock = true;
                 } else if (lk == "cgroup") {
                     if (!lv.is_object()) bad("locks.cgroup must be an object of file -> value");
@@ -290,8 +303,27 @@ ProcConfig parse_config(const std::string& text, const std::string& path) {
             if (init_cgroup_path(c) == c.daemon_path)
                 bad("daemon_path " + c.daemon_path + " is where the cgroup directory goes (dirname(daemon_path)/cgroup); choose another");
         } else if (k == "net") {
-            c.net = str(v, "net");
-            if (c.net != "none" && c.net != "host") bad("net must be \"none\" (own network namespace, loopback only) or \"host\"");
+            const char* what = "net must be \"none\" (own network namespace, loopback only), \"host\" or {\"proc\": NAME} (a network namespace from that net proc)";
+            if (v.is_object()) {
+                c.net = "proc";
+                c.net_socket = "/run/aos-net/ctl";
+                for (const auto& [nk, nv] : v.items()) {
+                    if (nk == "proc") {
+                        c.net_proc = str(nv, "net.proc");
+                        if (!name_ok(c.net_proc)) bad("net.proc must be a proc name");
+                    } else if (nk == "socket") {
+                        c.net_socket = str(nv, "net.socket");
+                        if (!abs_path_ok(c.net_socket) || c.net_socket == "/")
+                            bad("net.socket must be a clean absolute path in the net proc's ns: " + c.net_socket);
+                    } else {
+                        bad("unknown key " + nk + " in net (proc, socket)");
+                    }
+                }
+                if (c.net_proc.empty()) bad(what);
+            } else {
+                c.net = str(v, "net");
+                if (c.net != "none" && c.net != "host") bad(what);
+            }
         } else if (k == "stdout" || k == "stderr") {
             (k == "stdout" ? c.stdout_path : c.stderr_path) = clean_path(str(v, k), k);
         } else {
@@ -299,6 +331,11 @@ ProcConfig parse_config(const std::string& text, const std::string& path) {
         }
     }
     if (c.name.empty()) bad("name is missing");
+    if (c.landlock_scoped && c.uid < 1)
+        bad("locks.landlock \"scoped\" needs a uid of 1 or more (a net proc maps its own uid in its user namespace; uid 0 cannot)");
+    for (const auto& e : c.ns)
+        if (e.tun && !c.landlock_scoped) bad("dev \"tun\" is only for a proc with locks.landlock \"scoped\" (a net proc)");
+    if (c.net == "proc" && c.net_proc == c.name) bad("net.proc names the proc itself");
     if (c.argv.empty()) bad("argv is missing");
     return c;
 }

@@ -23,6 +23,7 @@ struct NsEntry {
     bool pinned = false;                     // bind：beneath 是 parent 的 real（完整、沒有 symlink 的路徑），開它時不准經過 symlink
     std::vector<std::string> lower_beneath;  // overlay：每一層從這個夾往下開（pinned 的開法）；空＝照舊直接開
     std::string by;                          // ns.json 的 by；空＝start（照 parent 的天空重放的寫 parent）
+    bool tun = false;   // dev：多一個 /dev/net/tun（只給 locks.landlock "scoped" 的，給網路 proc 開 pasta 這類用）
 };
 
 // 一個預定的掛載（設定展開後的樣子；symlink 不是掛載，不在這裡）。根 tmpfs 是第一個。
@@ -57,10 +58,15 @@ struct ProcConfig {
     std::string stdout_path, stderr_path;   // 外面的路徑；空＝/dev/null
     std::string path;                  // 從哪個檔讀來的
     bool landlock = false;             // 設定寫了 locks.landlock: true（其他 proc 不管寫不寫都進；init 寫了才進）
+    bool landlock_scoped = false;      // locks.landlock: "scoped"（網路 proc 用）：domain 不管檔案系統、只管訊號與 abstract socket，
+                                       // 所以能在自己的 namespace 裡 mount；要 ABI 6、uid ≥ 1、不是 init
     std::string seccomp;               // locks.seccomp：""＝內建的擋單（預設）、"builtin"（同）、"off"、或外面的名單檔絕對路徑
     bool sc_default_allow = true;      // 名單檔的 "default"：allow（名單是擋的）或 deny（名單是放的）
     std::vector<int> sc_list;          // 名單檔解出來的號碼（load_seccomp_list 填）
-    std::string net = "none";          // "none"（預設：自己一個 network namespace，只有 lo）或 "host"（跟 daemon 同一個）
+    std::string net = "none";          // "none"（預設：自己一個 network namespace，只有 lo）、"host"（跟 daemon 同一個）或
+                                       // "proc"（設定寫 {"proc": 名字}：網路 proc 開一個給它、經 unix socket 把 fd 交給 daemon）
+    std::string net_proc;              // net proc：網路 proc 的名字
+    std::string net_socket;            // net proc：網路 proc 天空裡的 socket 路徑（預設 /run/aos-net/ctl）
     // 下面兩個只有 init 的設定收；其他 proc 寫了就拒
     std::string daemon_access;         // 只收 "mount"（不寫也一樣）；"ptrace" 11-26 收掉了，寫了就拒
     std::string daemon_path;           // daemon 的目錄在 init 天空裡的位置；空＝/aos
@@ -145,6 +151,10 @@ struct Inside {
     std::string cgroup;            // parent 的 cgroup 夾（空＝沒有 cgroup）
     int netfd = -1;                // parent 的 network namespace；-1＝自己開（net none）或用 daemon 的（net host）
     std::vector<std::vector<sock_filter>> seccomp;
+    // net proc：網路 proc（主執行緒查過：活著、不是 init、uid ≥ 1、跟這隻的 uid 不同）；pid 0＝不用
+    std::string netproc;
+    pid_t netproc_pid = 0;
+    int netproc_uid = 0;
 };
 std::string spawn(const ProcConfig& cfg, bool init, long seq, Spawned& out, const Inside& in = Inside{});   // ""＝成功，否則 "代號 原因"
 std::string live_mount(pid_t pid, const std::string& src, const std::string& dst, bool rw, std::string& real);   // real：開到的真實位置

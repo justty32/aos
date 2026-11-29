@@ -12,7 +12,7 @@
 |---|---|
 | `pack` | 工具本體（Python 3 標準庫，一個檔）：`check`、`build`、`show`、`run` 四個子指令；輸出、訊息都是英文 |
 | `common.py` | `test.py`、`bench.py` 共用：載入 `pack`、起與收 FUSE 夾和活行程夾、跑前跑後的殘留檢查 |
-| `test.py` | 端到端測試（58 項，約 26 秒），結果寫 `results/test.json` |
+| `test.py` | 端到端測試（61 項，約 26 秒），結果寫 `results/test.json` |
 | `bench.py` | 量數字（約 13 秒；`--quick` 約 9 秒），結果寫 `results/bench.json`，表印到 stdout（這次的存在 `results/bench.txt`） |
 | `layers/hello` | 一般子層：`/usr/local/bin/hello`（印 `/etc/greeting`）、`/etc/greeting` |
 | `layers/hello-alt` | 故意跟 hello 撞名：另一份 `/etc/greeting` |
@@ -232,7 +232,7 @@ daemon 那邊什麼都不用改：`/run` 的 bind 本來就連底下的掛載（
 
 ## 測試：`python3 test.py`
 
-58 項全過（`results/test.json`；11-29 晚加了 8 項：`--hide` 在 `/run` 底下 4 項、`limits/` 4 項；之後加 11 項：在另一隻 pack 的包裡起，見那一節）。跑前跑後各做一次殘留檢查：`pgrep -u 1000 -f pk1129`（只讀）、`/proc/self/mountinfo` 裡有 `pk1129` 的行（含 FUSE 的 `fsname`）、`user@1000.service/*/aos-daemon-*.scope`、`/tmp/pk1129*`；兩次都是 0、0、0、0。
+61 項全過（`results/test.json`；11-29 第 4 題甲加 3 項：`--net proc:NAME`；11-29 晚加了 8 項：`--hide` 在 `/run` 底下 4 項、`limits/` 4 項；之後加 11 項：在另一隻 pack 的包裡起，見那一節）。跑前跑後各做一次殘留檢查：`pgrep -u 1000 -f pk1129`（只讀）、`/proc/self/mountinfo` 裡有 `pk1129` 的行（含 FUSE 的 `fsname`）、`user@1000.service/*/aos-daemon-*.scope`、`/tmp/pk1129*`；兩次都是 0、0、0、0。
 
 | 項目 | 結果 |
 |---|---|
@@ -425,6 +425,7 @@ overlay 開檔比 bind 多約 0.3 µs，層數 2、10、100 幾乎一樣（100 �
 29. 上限寫在 `OUT/aos/limits/`（一值一檔、檔在＝有設）：`cgroup/<檔>` 照交給 daemon 的原樣，另加 `cpu`、`mem`、`pids` 三個照 `--cpu`、`--mem`、`--pids` 的寫法，`net` 一定有，`uid` 有設才有，多一個 `tmp`（`/tmp` 大小）；寫生效（合過）的值。檔名、要不要再加（`root_size`、`/tmp` 以外的）都可改。
 30. （11-29，第 5 題甲）在包裡起的 child pack 用 `pack build --inside PARENTPACK` 做、只收窄（不收子層）；遮蔽綁 PARENT 天空裡的 `/.aos/pack/hide-dir`、`hide-file`；`pack.json` 多一個 `inside` 鍵；`pack run --in NAME` 一定要 `--reuse`；`--inside` 的 pack 只能 `--in` 跑、`--in` 只收這種 pack。`--uid` 不寫＝PARENT 的、`--net` 不寫＝PARENT 的、`env` 接在 PARENT 的後面。
 31. 順手修的：`pack run --reuse` 以前每次在 `/tmp` 留一個空的 `pk1129-d-*` 夾（`Daemon(existing=…)` 也開了暫存夾、沒人刪）；現在用現成 daemon 時不開。
+32. （11-29，第 4 題甲）`--net proc:NAME`＝`pack.json` 的 `"net": {"proc": "NAME"}`：aos-daemon 起它時向**正在跑的網路 proc NAME** 要一個自己的 network namespace（見 aos-daemon README「向網路 proc 要網路」）。合併（`--pack` 套）取嚴的：`none` ＞ `proc:X` ＞ `host`；兩個不同的網路 proc 拒（要用 `--net` 自己挑一個也拒，因為外層的照樣算）；`limits/net` 寫 `proc:NAME`。`--inside` 的 child 不能寫 `proc:`（daemon 不准包裡要網路 proc）；PARENT 是 `proc:X` 時 child 的 `net` 記 `none`、實際跟 PARENT 同一個 netns（notes 記一行）。`test.py` 加 3 條（只驗 build：`pack.json`、`limits/net`、合併、拒），沒有起網路 proc 跑一遍（假的網路 proc 在 aos-daemon 的 `tests/toys.py netproc`，那邊 `netproc` 組驗過真的拿到網路）。
 
 ## 攔截示範：同一路徑換成小啟動程式（intercept/）
 

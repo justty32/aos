@@ -494,6 +494,122 @@ def nsmount(uid_line):
     return "\n".join(res) + "\n"
 
 
+def netproc(out, name, sock, mode, maxn, peek):
+    """假的網路 proc（net {"proc": 名字} 的另一端；不用 pasta，用 ip、unshare、nsenter）：開自己的 user namespace（只對應自己的
+    uid：0 N 1）＋network namespace（外層），在外層 0.0.0.0:7777 開一個 echo；試 peek（逗號分開的 PID）的 /proc/<PID>/root 與送訊號 0、
+    看有沒有 /dev/net/tun，寫 OUT/NAME.txt；之後在 SOCK 收「attach 名字 PID」：mode ok＝每個開一個新的 netns、接一條 veth
+    （外層 vpK 10.77.K.1、裡面 eth0 10.77.K.2、預設路由走 vpK），回 "ok" 與那個 netns 的 fd，超過 maxn 個回 "err max_attach reached"；
+    stall＝收了不回；link=TARGET＝socket 的位置是指到 TARGET 的 symlink；initial／outer／file／two＝回錯的 fd（起動時的 netns、自己的外層、/dev/null、兩個 fd）。每個 attach 記一行到 OUT/NAME.attach。"""
+    import subprocess, threading
+    initial = os.open("/proc/self/ns/net", os.O_RDONLY)
+    uid, gid = os.getuid(), os.getgid()
+    os.unshare(os.CLONE_NEWUSER | os.CLONE_NEWNET)
+    for f, v in (("uid_map", "0 %d 1" % uid), ("setgroups", "deny"), ("gid_map", "0 %d 1" % gid)):
+        with open("/proc/self/" + f, "w") as fh:
+            fh.write(v + "\n")
+    ip = lambda *a: subprocess.run(["/usr/bin/ip", *a], check=True, capture_output=True)
+    ip("link", "set", "lo", "up")
+    res = ["tun %s" % ("yes" if os.path.exists("/dev/net/tun") else "no")]
+    for pid in [x for x in peek.split(",") if x]:
+        res.append("root:%s %s" % (pid, try_path("/proc/%s/root" % pid)))
+        res.append("kill:%s %s" % (pid, try_path("kill:" + pid)))
+    lis = socket.socket()
+    lis.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    lis.bind(("0.0.0.0", 7777))
+    lis.listen(16)
+
+    def echo():
+        while True:
+            c, _ = lis.accept()
+            c.sendall(c.recv(64))
+            c.close()
+    threading.Thread(target=echo, daemon=True).start()
+    os.makedirs(os.path.dirname(sock), exist_ok=True)
+    if mode.startswith("link="):   # link=TARGET：socket 的位置放一個指到 TARGET 的 symlink（外面的路徑），不收連線
+        os.symlink(mode[5:], sock)
+        put(out, name + ".txt", "\n".join(res) + "\n")
+        time.sleep(1e6)
+    srv = socket.socket(socket.AF_UNIX)
+    srv.bind(sock)
+    srv.listen(16)
+    put(out, name + ".txt", "\n".join(res) + "\n")
+    own = os.readlink("/proc/self/ns/net")
+    held, k = [], 0
+    while True:
+        conn, _ = srv.accept()
+        line = conn.recv(256).decode(errors="replace").strip()
+        with open(os.path.join(out, name + ".attach"), "a") as f:
+            f.write(line + "\n")
+        if mode == "stall":
+            held.append(conn)
+            continue
+        try:
+            if mode == "initial":
+                socket.send_fds(conn, [b"ok\n"], [initial])
+            elif mode == "outer":
+                fd = os.open("/proc/self/ns/net", os.O_RDONLY)
+                socket.send_fds(conn, [b"ok\n"], [fd])
+                os.close(fd)
+            elif mode == "file":
+                fd = os.open("/dev/null", os.O_RDONLY)
+                socket.send_fds(conn, [b"ok\n"], [fd])
+                os.close(fd)
+            elif mode == "two":
+                fd = os.open("/proc/self/ns/net", os.O_RDONLY)
+                socket.send_fds(conn, [b"ok\n"], [fd, fd])
+                os.close(fd)
+            elif k >= maxn:
+                conn.sendall(b"err max_attach reached\n")
+            else:
+                k += 1
+                h = subprocess.Popen(["/usr/bin/unshare", "--net", "/usr/bin/sleep", "1000"])
+                end = time.monotonic() + 5
+                while time.monotonic() < end and os.readlink("/proc/%d/ns/net" % h.pid) == own:
+                    time.sleep(0.005)
+                v = "vp%d" % k
+                ip("link", "add", v, "type", "veth", "peer", "name", "eth0", "netns", str(h.pid))
+                ip("addr", "add", "10.77.%d.1/24" % k, "dev", v)
+                ip("link", "set", v, "up")
+                inside = lambda *a: subprocess.run(["/usr/bin/nsenter", "-t", str(h.pid), "-n", "/usr/bin/ip", *a],
+                                                   check=True, capture_output=True)
+                inside("addr", "add", "10.77.%d.2/24" % k, "dev", "eth0")
+                inside("link", "set", "eth0", "up")
+                inside("route", "add", "default", "via", "10.77.%d.1" % k)
+                fd = os.open("/proc/%d/ns/net" % h.pid, os.O_RDONLY)
+                socket.send_fds(conn, [b"ok\n"], [fd])
+                os.close(fd)
+                h.kill()
+                h.wait()
+        except Exception as e:
+            try:
+                conn.sendall(("err %s\n" % e).replace("\n", " ").strip().encode() + b"\n")
+            except OSError:
+                pass
+        conn.close()
+
+
+def netc():
+    """net {"proc"} 的那隻：介面、預設路由的閘道、連閘道的 7777 送 "hi" 收回來。"""
+    res = []
+    with open("/proc/net/dev") as f:
+        res.append("ifaces " + ",".join(sorted(l.split(":")[0].strip() for l in f.read().splitlines()[2:])))
+    gw = None
+    with open("/proc/net/route") as f:
+        for l in f.read().splitlines()[1:]:
+            x = l.split()
+            if x[1] == "00000000":
+                gw = socket.inet_ntoa(int(x[2], 16).to_bytes(4, "little"))
+    res.append("gw %s" % gw)
+    try:
+        c = socket.create_connection((gw, 7777), timeout=3)
+        c.sendall(b"hi")
+        res.append("echo " + ("ok" if c.recv(64) == b"hi" else "bad"))
+        c.close()
+    except (OSError, TypeError) as e:
+        res.append("echo err " + (errname(e) if isinstance(e, OSError) else "no gateway"))
+    return "\n".join(res) + "\n"
+
+
 def die_arch(kind):
     """x32：號碼帶 0x40000000 的 getpid；i386：int 0x80 的 getpid（從一小段可執行的記憶體叫）。被 seccomp 擋就是整個行程被 SIGSYS 殺掉。"""
     ctypes, c = libc()
@@ -601,6 +717,11 @@ def main():
     elif mode == "ipc":     # ipc OUT NAME KEY MQNAME PROBE...：見 ipc_toy()，然後睡
         ipc_toy(sys.argv[2], sys.argv[3], int(sys.argv[4]), sys.argv[5], sys.argv[6:])
         time.sleep(1000)
+    elif mode == "netproc":   # netproc OUT NAME SOCK MODE MAX PEEK：見 netproc()（不回來）
+        netproc(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], int(sys.argv[6]), sys.argv[7])
+    elif mode == "netc":      # netc OUT NAME：見 netc()，結果寫 OUT/NAME.txt，然後睡
+        put(sys.argv[2], sys.argv[3] + ".txt", netc())
+        time.sleep(1e6)
     elif mode == "nsmount":   # nsmount OUT NAME UID_MAP_LINE：見 nsmount()，然後睡
         put(sys.argv[2], sys.argv[3] + ".txt", nsmount(sys.argv[4]))
         time.sleep(1000)

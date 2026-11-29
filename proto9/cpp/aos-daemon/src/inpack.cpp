@@ -39,6 +39,10 @@ std::string inpack_config(const std::string& parent, const ProcConfig& pcfg, con
                ") must have the same uid (only a uid-0 parent may hold other uids)";
     if (child.net == "host" && pcfg.net != "host")
         return B + "net host: " + parent + " has its own network namespace (net none), so a proc inside it cannot have the host's";
+    // 網路 proc 那一套不進包裡（【擬】）：放寬的 Landlock、tun、向網路 proc 要 netns 都只給頂層的；包裡的照舊跟 parent 的網路走
+    if (child.net == "proc") return B + "net {\"proc\": …}: a proc started inside " + parent + " uses " + parent + "'s network; leave net out";
+    if (child.landlock_scoped) return B + "locks.landlock \"scoped\" is not for a proc started inside another";
+    if (pcfg.landlock_scoped) return B + parent + " has locks.landlock \"scoped\" (a net proc); procs cannot be started inside it";
     out = child;
     out.ns.clear();
     // 1. parent 的天空：照它的設定順序（symlink 要在對的位置），掛載用量到的那張表（跑的時候卸掉的就不在；bind、overlay 用 real）
@@ -85,6 +89,7 @@ std::string inpack_config(const std::string& parent, const ProcConfig& pcfg, con
             // tmpfs（重開一塊空的：內容分不過來）、proc、dev（裡面的裝置檔 plan_mounts 再加）
             if (e.kind == "dev")
                 for (const char* d : DEV_NODES) take("bind", e.dst + "/" + d);
+            n.tun = false;
             out.ns.push_back(n);
         }
     }

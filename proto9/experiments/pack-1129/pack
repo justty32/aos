@@ -335,6 +335,31 @@ def resources(args):
     return cg
 
 
+def net_arg(v):
+    """--net: none, host or proc:NAME (pack.json "net": {"proc": NAME}: aos-daemon asks net proc NAME for a network
+    namespace of the proc's own; 11-29 question 4 A)."""
+    if v in ("none", "host"):
+        return v
+    if v.startswith("proc:") and v[5:]:
+        return {"proc": v[5:]}
+    raise argparse.ArgumentTypeError("--net wants none, host or proc:NAME (got %r)" % v)
+
+
+def net_text(n):
+    return "proc:" + n["proc"] if isinstance(n, dict) else str(n)
+
+
+def net_merge(a, b):
+    """The stricter of two nets: none > proc:X > host; two different net procs cannot be merged."""
+    if a is None or b is None:
+        return b if a is None else a
+    if "none" in (a, b):
+        return "none"
+    if isinstance(a, dict) and isinstance(b, dict) and a != b:
+        raise PackError("net: %s and %s are two different net procs; choose one with --net" % (net_text(a), net_text(b)))
+    return a if isinstance(a, dict) else b
+
+
 def merge_cgroup(outer, ours, notes):
     out = dict(outer)
     for k, v in ours.items():
@@ -471,6 +496,12 @@ def build_inside(args):
     pnet, puid = ppj.get("net", "none"), ppj.get("uid", 0)
     if args.net == "host" and pnet != "host":
         raise PackError("--net host: the parent pack has its own network namespace (net none); a child cannot have the host's")
+    if isinstance(args.net, dict):
+        raise PackError("--net proc:NAME: a child pack uses its parent's network (aos-daemon refuses net proc inside a pack)")
+    if isinstance(pnet, dict):
+        notes.append("net: the parent gets its network from net proc %s; the child shares the parent's network namespace"
+                     % pnet["proc"])
+        pnet = "none"   # aos-daemon: a proc started inside a pack with its own netns joins that netns
     if args.uid is not None and args.uid != puid and puid != 0:
         raise PackError("--uid %d: the parent pack runs as uid %d; a child must have the same uid" % (args.uid, puid))
     env = dict(ppj.get("env", {}))
@@ -755,7 +786,7 @@ def build(args):
     for pd, pj, bj in outers:
         outer_cg = merge_cgroup(outer_cg, pj.get("locks", {}).get("cgroup", {}), notes)
         if pj.get("net"):
-            outer_net = "none" if "none" in (outer_net, pj["net"]) else pj["net"]
+            outer_net = net_merge(outer_net, pj["net"])
         if "uid" in pj:
             outer_uid = pj["uid"]
         if "root_size" in pj:
@@ -763,10 +794,9 @@ def build(args):
     cgroup = merge_cgroup(outer_cg, cg, notes)
     if cgroup:
         pack["locks"] = {"cgroup": cgroup}
-    net = args.net or outer_net or "none"
-    if outer_net == "none" and args.net == "host":
-        notes.append("net: the outer pack says none; kept none")
-        net = "none"
+    net = net_merge(outer_net, args.net) or "none"
+    if args.net and net != args.net:
+        notes.append("net: the outer pack says %s; kept %s" % (net_text(outer_net), net_text(net)))
     pack["net"] = net
     if args.uid is not None:
         pack["uid"] = args.uid
@@ -864,7 +894,7 @@ def write_limits(d, pack, tmp_size):
     the same three in the form --cpu, --mem, --pids take; net always; uid only when set; tmp = size of /tmp."""
     shutil.rmtree(d, ignore_errors=True)
     os.makedirs(os.path.join(d, "cgroup"))
-    vals = {"net": pack["net"], "tmp": tmp_size}
+    vals = {"net": net_text(pack["net"]), "tmp": tmp_size}
     if "uid" in pack:
         vals["uid"] = str(pack["uid"])
     cg = pack.get("locks", {}).get("cgroup", {})
@@ -920,7 +950,7 @@ def show(args):
         print(entry_line(e))
     for k in ("net", "uid", "root_size"):
         if k in pj:
-            print("# %s: %s" % (k, pj[k]))
+            print("# %s: %s" % (k, net_text(pj[k]) if k == "net" else pj[k]))
     for k, v in pj.get("locks", {}).get("cgroup", {}).items():
         print("# cgroup %s: %s" % (k, v))
     for fn in ("layers", "winners", "hidden", "notes"):
@@ -1182,6 +1212,7 @@ pack build -o OUT DIR... [options]      merge layers (later covers earlier) into
 pack show OUT                           print the table and the winners
 pack run OUT [--name N] [--cwd D] -- CMD...   start CMD from the pack in a private aos-daemon (no init), wait, clean up
 pack build -o OUT --inside PARENT [--hide P] [--rw D=S] [--cpu/--mem/--pids/--cg] [--uid N] [--net none]
+   (pack build --net none|host|proc:NAME: proc:NAME = a network namespace of its own from the running net proc NAME)
                                         a child pack that narrows a running PARENT pack proc (paths in its sky)
 pack run OUT --reuse --in NAME -- CMD   start CMD inside the running proc NAME's pack ($AOS_DAEMON; aos-daemon start -in)
 """
@@ -1207,7 +1238,8 @@ def main(argv=None):
     b.add_argument("--cg", action="append", metavar="FILE=VALUE", help="raw cgroup file and value")
     b.add_argument("--pack", action="append", metavar="PACKDIR",
                    help="outer pack: its recorded layers go under this build's, merged in one merge")
-    b.add_argument("--net", choices=("none", "host"))
+    b.add_argument("--net", type=net_arg, metavar="none|host|proc:NAME",
+                   help="network: none (default), host, or a netns of its own from the running net proc NAME")
     b.add_argument("--uid", type=int)
     b.add_argument("--env", action="append", metavar="NAME=VALUE")
     b.add_argument("--desc", help="description of the pack (default: pack of <layer names>)")
