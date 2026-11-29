@@ -520,6 +520,9 @@ def sec_tests(x, tmp):
     if os.environ.get("PK_TEST_N1R2_ONLY"):  # only the checks from the first review of rule 10
         n1r2_tests(x, P, L, pack_cmd, edit_json, no_tb)
         return
+    if os.environ.get("PK_TEST_N1R3_ONLY"):  # only the checks from the second review of rule 10
+        n1r3_tests(x, P, L, pack_cmd, edit_json, no_tb)
+        return
     # H1: an outer/parent pack's locks.cgroup key is a file name under limits/cgroup/, never a path
     build(P("h1o"), L("hello"))
     edit_json(P("h1o/pack.json"), lambda j: j.update(locks={"cgroup": {"../../../../pwned-h1": "x"}}))
@@ -1010,6 +1013,7 @@ def sec_tests(x, tmp):
     n1_tests(x, P, L, pack_cmd, edit_json, no_tb)
     round6_tests(x, P, L, pack_cmd, edit_json, no_tb)
     n1r2_tests(x, P, L, pack_cmd, edit_json, no_tb)
+    n1r3_tests(x, P, L, pack_cmd, edit_json, no_tb)
 
 
 def n1r2_tests(x, P, L, pack_cmd, edit_json, no_tb):
@@ -1133,6 +1137,79 @@ def n1r2_tests(x, P, L, pack_cmd, edit_json, no_tb):
         if not refused(rr, word="normal"):
             bad.append((dst, rr.returncode, rr.stderr[-200:]))
     check("sec N-1 r2 L-4: a pack.json DST with .., ., // or a trailing / is refused at pack run", not bad, bad)
+
+
+def n1r3_tests(x, P, L, pack_cmd, edit_json, no_tb):
+    """The second review of rule 10: M-1 (an --at/--rw DST or a hide through a symlink INSIDE a source folder, not an ns
+    symlink entry: aos-daemon follows it and the cover lands deep in a writable place), L-1 (a hide that is a symlink
+    in a writable place: refused, not only noted), L-2 (run_checks passes every extra entry), L-3 (the --rw advice says
+    instead of, and rule 9 lines are not printed twice)."""
+    def refused(r, made=None, word="symlink"):
+        return r.returncode == 2 and no_tb(r) and word in r.stderr and not (made and os.path.lexists(made))
+
+    W, X, Y, E = P("r3w"), P("r3x"), P("r3y"), P("r3e")
+    for d in (W + "/deep/er", X, Y, E):
+        os.makedirs(d)
+    with open(W + "/deep/er/secret", "w") as f:
+        f.write("SECRET-DEEP\n")
+    os.symlink("deep/er", W + "/a")       # repro 1: a relative symlink in the --rw source
+    os.symlink("/w/deep", X + "/l")       # repro 2: an absolute symlink in a read-only --at source
+    r1 = pack_cmd("build", "-o", P("r3m1"), "--base", "/", "--rw", "/w=" + W, "--at", "/w/a=" + X)
+    r2 = pack_cmd("build", "-o", P("r3m2"), "--base", "/", "--rw", "/w=" + W, "--at", "/d=" + X, "--at", "/d/l/er=" + Y)
+    res = [(r1, "r3m1"), (r2, "r3m2")]
+    if os.path.islink("/var/run"):  # repro 3: the host's /var/run -> ../run is inside the --base / bind of /var
+        r3 = pack_cmd("build", "-o", P("r3m3"), "--base", "/", "--rw", "/run=" + W, "--at",
+                      "/var/run/user/1000=" + E)
+        res.append((r3, "r3m3"))
+    check("sec N-1 r3 M-1: a DST through a symlink inside a source folder (W/a -> deep/er under --rw /w=W; X/l -> /w/deep "
+          "in an --at source; the host's /var/run -> ../run under --base /): build refused, no pack.json",
+          all(refused(r, P(n + "/pack.json")) for r, n in res), [(r.returncode, r.stderr[-300:]) for r, _ in res])
+
+    # M-1 at run: built fine (W2/a a folder), then W2/a becomes a symlink: pack run refused before anything runs
+    W2 = P("r3w2")
+    os.makedirs(W2 + "/a")
+    os.makedirs(W2 + "/deep/er")
+    with open(W2 + "/deep/er/secret", "w") as f:
+        f.write("SECRET-DEEP2\n")
+    r = pack_cmd("build", "-o", P("r3m4"), "--base", "/", "--rw", "/w=" + W2, "--at", "/w/a=" + X)
+    ok = r.returncode == 0
+    if ok:
+        os.rmdir(W2 + "/a")
+        os.symlink("deep/er", W2 + "/a")
+        rr = pack_cmd("run", P("r3m4"), "--", "/bin/cat", "/w/deep/er/secret")
+    check("sec N-1 r3 M-1: a source folder that got a symlink after build (W/a -> deep/er): pack run refused, nothing ran",
+          ok and refused(rr) and "SECRET" not in rr.stdout, (r.returncode, r.stderr[-200:], ok and rr.stderr[-300:]))
+
+    # L-1: a hide that is a symlink in a writable place (first level): refused (the proc can repoint it anyway)
+    W3 = P("r3w3")
+    os.makedirs(W3 + "/real")
+    os.symlink("real", W3 + "/ln")
+    r = pack_cmd("build", "-o", P("r3l1"), "--base", "/", "--rw", "/w=" + W3, "--hide", "/w/ln")
+    check("sec N-1 r3 L-1: --rw /w=W --hide /w/ln (W/ln a symlink): refused, no pack.json",
+          refused(r, P("r3l1/pack.json")), (r.returncode, r.stderr[-300:]))
+
+    # L-2: run_checks gives every extra entry (a tmpfs too) to the rule 10 check
+    W4 = P("r3w4")
+    os.makedirs(W4 + "/a")
+    build(P("r3l2"), "--base", "/", L("hello"), "--rw", "/w=" + W4)
+    try:
+        pk.run_checks(load(P("r3l2")), P("r3l2"), P("r3tmp"), "r3", extra_ns=[{"type": "tmpfs", "dst": "/w/a/b"}])
+        got = "not refused"
+    except pk.PackError as e:
+        got = str(e)
+    check("sec N-1 r3 L-2: run_checks with an extra tmpfs at /w/a/b (2 levels below --rw /w): refused",
+          "first level" in got, got[-300:])
+
+    # L-3: the advice says "instead of" (an added --rw nested in the first one breaks rule 9); rule 9 lines once
+    W5 = P("r3w5")
+    os.makedirs(W5 + "/a")
+    ra = pack_cmd("build", "-o", P("r3l3"), "--base", "/", "--rw", "/w=" + W5, "--hide", "/w/a/secret")
+    rb = pack_cmd("build", "-o", P("r3l3b"), "--base", "/", "--rw", "/w=" + W5, "--rw", "/w/a=" + W5 + "/a",
+                  "--hide", "/w/a/secret")
+    lines = [l for l in rb.stderr.splitlines() if l.startswith("  ")]
+    check("sec N-1 r3 L-3: the --rw advice says 'instead of --rw /w=W'; rule 9 does not print a line twice",
+          refused(ra, word="instead of --rw /w=") and rb.returncode == 2 and lines and len(lines) == len(set(lines)),
+          (ra.stderr[-300:], rb.stderr[-600:]))
 
 
 def round6_tests(x, P, L, pack_cmd, edit_json, no_tb):

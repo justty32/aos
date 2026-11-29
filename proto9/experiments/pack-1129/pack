@@ -999,7 +999,7 @@ def build(args):
             hidden_lines.append("%s empty-%s %s %s" % (h, k, who, tag))
         else:
             hidden_lines.append("%s skipped-symlink %s %s" % (h, who, tag))
-            notes.append("hide %s: %s in %s=%s; not hidden" % (
+            notes.append("hide %s: %s in %s %s=%s; not hidden" % (
                 h, "a symlink is on the way" if k == "via-symlink" else "it is a symlink", opt, dst, src))
 
     hides = [(expand_hide(h), l["name"], li) for li, l in enumerate(layers) if l["info"] for h in l["info"]["hide"]]
@@ -1770,7 +1770,7 @@ def trust_problems(trusted, writable):
                 probs.append("%s %s passes through %s, in the --rw source %s (the proc could put a symlink there)"
                              % (what, p, h, ", ".join(bad)))
                 break
-    return probs
+    return list(dict.fromkeys(probs))  # L-3 of the second review of rule 10: a path given twice, its lines once
 
 
 def ns_trusted(ns):
@@ -1825,6 +1825,85 @@ def dst_normal(d):
     return isinstance(d, str) and fs_ok(d) and d.startswith("/") and norm_abs(d) == d
 
 
+def inner_symlink_problems(seq, n_places, extra, syms):
+    """M-1 of the second review of rule 10: a DST (or a hide) whose way in the sky goes through a symlink INSIDE a
+    source folder (not an ns symlink entry: W/a -> deep/er under --rw /w=W, X/l -> /w/deep in an --at source, the host's
+    /var/run -> ../run under --base /). aos-daemon follows it, so the cover lands where it points (two levels deep in a
+    writable place, or anywhere). Each DST of this pack's entries (not the places') and each hide asked for is walked
+    part by part: for every prefix, the entry on top there (by mount order, as deep_cover_problems) and what its source
+    has at the rest (lstat, now: pack run checks again, the sources can change). A symlink part is refused; the last part
+    too, except for a hide asked for outside a writable place (that one is only noted, as before: /proc/self). L-1 of
+    the same review: a hide that is a symlink in a writable --rw place is refused. seq, n_places, extra: as in
+    deep_cover_problems (places first; their SRC is a host path, the daemon's "real" when there; a child's SRC is a path
+    in the parent's sky). syms: the DSTs of the symlink entries (already reported by the caller). Returns problem lines."""
+    def above(h, p):
+        return h.get("type") != "symlink" and isinstance(h.get("dst"), str) and \
+            (h["dst"] == "/" or p == h["dst"] or p.startswith(h["dst"] + "/"))
+
+    def top_at(p, pos):
+        for j in range(pos - 1, n_places - 1, -1):  # this pack's: the last one mounted before pos
+            if above(seq[j], p):
+                return seq[j], j
+        best = None
+        for j in range(min(pos, n_places)):  # the parent's: the deepest (its order is not known here)
+            if above(seq[j], p) and (best is None or len(seq[j]["dst"]) >= len(best[0]["dst"])):
+                best = (seq[j], j)
+        return best or (None, -1)
+
+    def kind_at(p, pos, hops=0):
+        if p in syms:
+            return "symlink"
+        h, j = top_at(p, pos)
+        if h is None or h["dst"] == p or hops > 8:
+            return "dir"  # the root tmpfs (folders the daemon makes) or a mount point
+        rest = p if h["dst"] == "/" else p[len(h["dst"]):]
+        t = h.get("type")
+        if t == "bind":
+            s = h.get("real") if j < n_places and isinstance(h.get("real"), str) else h.get("src")
+            if not isinstance(s, str) or not s.startswith("/"):
+                return None
+            if j >= n_places > 0:  # a child's SRC is a path in the parent's sky
+                return kind_at(norm_abs(s.rstrip("/") + rest), n_places, hops + 1)
+            return kind_of(s.rstrip("/") + rest)
+        if t == "overlay":
+            for l in h.get("lower") or []:
+                k = kind_of(l.rstrip("/") + rest) if isinstance(l, str) else None
+                if k is not None:
+                    return k
+            return None
+        if t == "proc":
+            return kind_of("/proc" + rest)
+        if t == "dev":
+            return DEV_NODES.get(rest.strip("/")) if rest.count("/") == 1 else None
+        return None  # a tmpfs: new and empty each start
+
+    probs = []
+    todo = [(cover_kind(e), e["dst"], n_places + i, True) for i, e in enumerate(seq[n_places:])
+            if e.get("type") != "symlink"]
+    todo += [(what, p, len(seq), False) for what, p in extra]
+    for what, d, pos, entry in todo:
+        if any(d == s or d.startswith(s + "/") for s in syms):
+            continue  # reported as going through a symlink entry
+        parts = d.strip("/").split("/")
+        for k in range(1, len(parts) + 1):
+            p = "/" + "/".join(parts[:k])
+            if kind_at(p, pos) != "symlink":
+                continue
+            if k < len(parts):
+                probs.append("%s %s goes through %s, a symlink inside a source folder (aos-daemon would follow it and "
+                             "put this where the symlink points, maybe deep in a writable place): write the real path "
+                             "(where %s points)" % (what, d, p, p))
+            else:
+                h, _ = top_at(p, pos)
+                if entry or (h is not None and h.get("type") == "bind" and h.get("rw")):
+                    probs.append("%s %s is a symlink inside a source folder%s (aos-daemon would follow it; the proc "
+                                 "can repoint it): write the real path (where %s points)"
+                                 % (what, d, " (in the writable place %s)" % h["dst"] if h is not None and h.get("rw")
+                                    else "", d))
+            break
+    return probs
+
+
 def deep_cover_problems(ns, places=(), extra=()):
     """N-1 (the user 11-29 ~17:22 chose 乙)【擬】: a cover (any ns entry: a hide, an --at or layer bind, an overlay, a
     nested --rw bind, a symlink, a tmpfs; and the extra (what, path) asked for but not in ns, e.g. a hide not there at
@@ -1864,6 +1943,7 @@ def deep_cover_problems(ns, places=(), extra=()):
                 probs.append("%s %s goes through the symlink %s of the pack's sky: it would not be hidden (the hide "
                              "would land where the symlink points); hide the path it points to" % (what, p, s))
                 break
+    probs += inner_symlink_problems(seq, n_places, extra, set(syms))
     for i, e in enumerate(seq):  # H-1: an entry hidden under a later, shallower one
         if e.get("type") == "symlink":
             continue
@@ -1902,7 +1982,10 @@ def deep_cover_problems(ns, places=(), extra=()):
             fix += " (the writable place is the parent pack's)"
         else:
             src = h.get("src") or "SRC"
-            fix = "point the --rw deeper so it is at the first level (--rw %s=%s/%s)" % (first, src.rstrip("/"), rest[0])
+            # L-3 of the second review of rule 10: instead of, not as well (two --rw sources nested: rule 9 refuses)
+            fix = ("point the --rw deeper so it is at the first level: instead of --rw %s=%s use --rw %s=%s/%s (keep "
+                   "both and one writable source is inside the other, which rule 9 refuses)"
+                   % (hd, src, first, src.rstrip("/"), rest[0]))
             if "hide" in what:
                 fix += ", or hide the whole first-level folder (--hide %s)" % first
             else:
@@ -1910,10 +1993,10 @@ def deep_cover_problems(ns, places=(), extra=()):
         probs.append("%s %s is %d levels below the writable place %s (not its first level): the proc can rename %s and "
                      "the next run would cover a new empty folder there instead; %s"
                      % (what, d, len(rest), hd, first, fix))
-    return probs
+    return list(dict.fromkeys(probs))
 
 DEEP_COVER = ("N-1: a cover (hide, --at, a nested --rw, any entry) must be at the first level of a writable --rw place "
-              "or outside it")
+              "or outside it, and its path in the sky must not go through a symlink")
 
 
 def pack_rw_sources(pj):
@@ -2209,7 +2292,9 @@ def run_checks(pj, pack_dir, tmp, name, extra_ns=None):
     if pack_dir:
         trusted.append(("pack", pack_dir, "holds"))
     trusted += [("pack folder", d, "holds") for d in pack_out_dirs(pj)] + tool_trusted()
-    deep = deep_cover_problems(pj["ns"] + extra)  # N-1: also a pack made before this check
+    # N-1: also a pack made before this check; every extra entry (L-2 of the second review of rule 10), and the
+    # symlinks inside the sources are looked at again now (M-1 of the same review: a source can change after build)
+    deep = deep_cover_problems(pj["ns"] + [e for e in extra_ns or [] if isinstance(e, dict)])
     if deep:
         raise PackError("pack %s: %s; rebuild it:\n  %s" % (pack_dir or "", DEEP_COVER, "\n  ".join(deep)))
     probs = source_problems(pj["ns"] + extra, trusted=trusted)
