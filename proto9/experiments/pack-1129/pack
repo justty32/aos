@@ -3,6 +3,7 @@
 
 import argparse
 import ctypes
+import errno
 import json
 import os
 import re
@@ -79,11 +80,11 @@ def given_path(p):
 PACK_JSON_MAX = 16 << 20  # pack.json, build.json: more is refused (L-3 of round 4)
 
 
-def read_capped(path, cap, what=None):
+def read_capped(path, cap, what=None, dir_fd=None):
     """A regular file read without following a symlink at the last part, without hanging on a FIFO or reading forever:
     at most cap bytes, strict UTF-8 (L-3 of round 4: pack.json, build.json, the aos/ files pack show prints)."""
     what = what or path
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, dir_fd=dir_fd)
     try:
         st = os.fstat(fd)
         if not stat.S_ISREG(st.st_mode):
@@ -559,12 +560,18 @@ def check_outer(pd, pj, bj):
     def abs_str(v):
         return isinstance(v, str) and v.startswith("/") and "\0" not in v and "\n" not in v
 
+    def one_line(v):
+        return isinstance(v, str) and "\0" not in v and "\n" not in v
+
     def items(key, fields):
         v = bj.get(key, [])
         need(isinstance(v, list), "%s must be a list" % key)
         for x in v:
             need(isinstance(x, dict) and all(isinstance(x.get(f), str) for f in fields),
                  "every %s entry needs %s (strings)" % (key, ", ".join(fields)))
+            # L-2 of round 5: names and "from" go into aos/ files and messages: one line each, from an absolute path
+            need(all(one_line(x[f]) for f in fields), "%s entry with a newline or NUL" % key)
+            need(not x.get("from") or abs_str(x["from"]), "%s from %r is not an absolute path" % (key, x.get("from")))
         return v
 
     need(bj.get("base") is None or abs_str(bj["base"]), "base must be an absolute path")
@@ -582,8 +589,9 @@ def check_outer(pd, pj, bj):
     for h in items("hide", ("path",)):
         need(abs_str(h["path"]) and norm_abs(h["path"]) != "/", "hide %r is not an absolute path other than /" % h["path"])
         h["path"] = norm_abs(h["path"])
-    need(isinstance(bj.get("packs", []), list) and all(isinstance(x, str) for x in bj.get("packs", [])),
-         "packs must be a list of folders")
+    need(isinstance(bj.get("packs", []), list) and all(abs_str(x) for x in bj.get("packs", [])),
+         "packs must be a list of folders (absolute paths, one line each)")
+    need(not bj.get("base_from") or abs_str(bj["base_from"]), "base_from %r is not an absolute path" % (bj.get("base_from"),))
     ts = bj.get("tmp_size")
     need(ts is None or (isinstance(ts, str) and SIZE_RE.match(ts.strip())), "tmp_size %r is not a size" % ts)
 
@@ -650,7 +658,8 @@ def build_inside(args):
         raise PackError("--inside %s: the parent pack has no /.aos/pack (its hide-dir, hide-file are used)" % pd)
     # rule 9 (L-2, F-2, N-4): the child's OUT and the parent's folder, as given, against the parent's writable sources
     # (its pack.json says; pack run --in checks again with the running parent's real binds)
-    probs = trust_problems([("OUT", out, "holds"), ("--inside", given_pd, "holds")], pack_rw_sources(ppj))
+    probs = trust_problems([("OUT", out, "holds"), ("--inside", given_pd, "holds")] + tool_trusted(),  # L-6 of round 5
+                           pack_rw_sources(ppj))
     if probs:
         raise PackError("the parent could rewrite this child pack (%s; choose OUT elsewhere, give the parent by its "
                         "real path):\n  %s" % (RULE9, "\n  ".join(probs)))
@@ -1216,13 +1225,22 @@ def show(args):
             print("# %s: %s" % (k, net_text(pj[k]) if k == "net" else pj[k]))
     for k, v in pj.get("locks", {}).get("cgroup", {}).items():
         print("# cgroup %s: %s" % (k, v))
-    for fn in ("layers", "winners", "hidden", "notes"):
-        p = os.path.join(out, "aos", fn)
-        if os.path.lexists(p):
-            lines = read_capped(p, PACK_JSON_MAX).splitlines()
+    try:  # L-1 of round 5: aos/ itself is opened without following a symlink, its files read through that fd
+        afd = os.open(os.path.join(out, "aos"), DIR_FLAGS)
+    except OSError as e:
+        raise PackError("%s/aos: cannot open (%s); a symlink is refused" % (out, e.strerror))
+    try:
+        for fn in ("layers", "winners", "hidden", "notes"):
+            try:
+                os.lstat(fn, dir_fd=afd)
+            except FileNotFoundError:
+                continue
+            lines = read_capped(fn, PACK_JSON_MAX, what=os.path.join(out, "aos", fn), dir_fd=afd).splitlines()
             print("# %s: %d" % (fn, len(lines)))
             for line in lines:
                 print("#   " + line)
+    finally:
+        os.close(afd)
 
 
 def load_pack(d):
@@ -1574,7 +1592,9 @@ def walk_path(p):
     met inside a symlink's target too), at most SYMLINK_HOPS of them. Returns (holders, real): holders = every folder
     (a real path) the walk passed through (stepped into and out of, went up from with "..", or that held a symlink),
     and the real path p ends at. A name that is not there ends the walk; the rest is taken as written (an OUT not made
-    yet), and a ".." after it is refused (where it leads depends on what gets made there)."""
+    yet), and a ".." after it is refused (where it leads depends on what gets made there). Only ENOENT is "not
+    there" (L-4 of round 5: another error is refused), and a name that is neither a folder nor a symlink with more of
+    the path after it is refused (L-3 of round 5: ENOTDIR, as the kernel)."""
     todo = [c for c in given_path(p).split("/") if c][::-1]
     cur, holders, hops = "/", [], 0
 
@@ -1593,7 +1613,9 @@ def walk_path(p):
         nxt = os.path.join(cur, c)
         try:
             st = os.lstat(nxt)
-        except OSError:
+        except OSError as e:
+            if e.errno != errno.ENOENT:  # L-4 of round 5: only "not there" is not there; anything else is refused
+                raise PackError("%s: cannot look up %s (%s)" % (p, nxt, e.strerror))
             rest = [x for x in todo[::-1] if x != "."]
             if ".." in rest:
                 raise PackError("%s: '..' after %s, which is not there" % (p, nxt))
@@ -1601,6 +1623,8 @@ def walk_path(p):
             return holders, os.path.join(nxt, *rest)
         passed(cur)
         if not stat.S_ISLNK(st.st_mode):
+            if todo and not stat.S_ISDIR(st.st_mode):  # L-3 of round 5: a file in the middle, as the kernel: ENOTDIR
+                raise PackError("%s: %s is not a folder, and the path goes on after it" % (p, nxt))
             cur = nxt
             continue
         hops += 1
@@ -1648,8 +1672,9 @@ def trust_problems(trusted, writable):
     """Rule 9, the one check for every path the tool trusts (round 3: replaces H-1, F-1, F-2 and N-2..N-5 one by one).
     trusted: (what, path as given, how). how "holds": the path must not be under, be, or hold a writable source;
     "under": only not under or be one (the temp folder, whose own files are listed one by one; --base, whose taken top
-    folders are checked as the ns's bind sources and overlay lowers); "rw": a writable source itself, both ways against
-    the other writable sources (the same folder twice is not nested). writable: host paths of the pack's writable
+    folders are checked as the ns's bind sources and overlay lowers); "rw": a writable source itself, its end both ways
+    against the other writable sources (the same folder twice is not nested), the folders on its way against all of
+    them, itself included (M-2 of round 5). writable: host paths of the pack's writable
     sources (its own --rw, the outer packs' --rw, for --in the running parent's writable binds).
     Each path is walked hop by hop (walk_path); its real end is compared with every writable source both ways, and every
     folder that holds a symlink on the way must not be under, or be, a writable source (the proc could repoint the
@@ -1692,8 +1717,10 @@ def trust_problems(trusted, writable):
         bad = rw_overlap(real, others, holds=how != "under")
         if bad:
             probs.append("%s %s is under, is, or holds the --rw source %s" % (what, named, ", ".join(bad)))
+        # M-2 of round 5: the folders on the way are compared with every writable source, an --rw source's own one too
+        # (--rw /w=W/sub/.. or W/me -> . passes through W: the proc could repoint what the next build records)
         for h in holders:
-            bad = rw_overlap(h, others, holds=False)
+            bad = rw_overlap(h, ws, holds=False)
             if bad:
                 probs.append("%s %s passes through %s, in the --rw source %s (the proc could put a symlink there)"
                              % (what, p, h, ", ".join(bad)))
@@ -1884,6 +1911,11 @@ def child_info_copy(pj, pack_dir, name, sky_root, prw):
     of the running parent's writable binds, from the daemon's ns.json (M-1); a parent that can write PARENTOUT, or the
     child's own OUT (L-2), is refused. Returns (ChildInfo, ns entries put before the child pack's own)."""
     pdir = pj["inside"]
+    # L-7 of round 5: the recorded parent folder must still be its own real path (nothing followed on the way)
+    probs = recorded_problems([("--in: the parent pack", pdir, None)]) if isinstance(pdir, str) and pdir.startswith("/") \
+        else ["--in: the parent pack %r is not an absolute path" % (pdir,)]
+    if probs:
+        raise PackError("; ".join(probs))
     try:
         ppj = load_pack(pdir)
     except PackError as e:
@@ -2277,6 +2309,9 @@ def main(argv=None):
             return 0
         return run(args)
     except PackError as e:
+        print("pack: error: %s" % e, file=sys.stderr)
+        return 2
+    except OSError as e:  # L-5 of round 5: a line, not a traceback
         print("pack: error: %s" % e, file=sys.stderr)
         return 2
 

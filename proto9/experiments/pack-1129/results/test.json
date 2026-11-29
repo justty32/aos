@@ -253,7 +253,7 @@
    "ok": true
   },
   {
-   "name": "--in: cost measured (N=20, /bin/true): top-level 2.8 ms, inside 2.9 ms",
+   "name": "--in: cost measured (N=20, /bin/true): top-level 2.5 ms, inside 2.8 ms",
    "ok": true
   },
   {
@@ -421,7 +421,11 @@
    "ok": true
   },
   {
-   "name": "sec M-A: OUT given with .. through a folder in the --rw source: build refused (no pack.json); pack run through a .. path the proc can repoint: refused, nothing runs",
+   "name": "sec M-A: OUT given with .. through a folder in the --rw source: build refused (no pack.json); pack run through a .. path the proc can repoint, the planted pack.json still listing the --rw: refused, nothing runs",
+   "ok": true
+  },
+  {
+   "name": "sec KNOWN M-1 (open, not fixed): the planted pack.json without the --rw entry, run through the same .. path: pack run still goes ahead (current behaviour asserted; the rule for the user is in README)",
    "ok": true
   },
   {
@@ -449,6 +453,26 @@
    "ok": true
   },
   {
+   "name": "sec M-2: an --rw source that passes through itself (W/sub/.., W/me -> .): build refused, no pack.json; --rw /w=W itself still builds",
+   "ok": true
+  },
+  {
+   "name": "sec L-1 (round 5): pack show does not follow an OUT/aos symlink",
+   "ok": true
+  },
+  {
+   "name": "sec L-2 (round 5): an outer build.json with a non-string from or base_from, or a newline in packs: build --pack refused before anything is written",
+   "ok": true
+  },
+  {
+   "name": "sec L-3 (round 5): OUT through a file in the middle (R/file/../out): refused, no pack.json",
+   "ok": true
+  },
+  {
+   "name": "sec L-4/L-5 (round 5): OUT under a folder that cannot be searched: refused as 'cannot look up', no traceback",
+   "ok": true
+  },
+  {
    "name": "pack run CLI: output and exit code 7 pass through, private daemon stopped",
    "ok": true
   },
@@ -458,17 +482,17 @@
   }
  ],
  "record": {
-  "daemon_status_cgroup": "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-4070281.scope",
-  "positional_fuse_error": "pack: error: layer check failed:\n  /tmp/pk1129t-096p42_2/fusemnt is live (fuse file system): live layers are not stacked; give it a place with --at DST=/tmp/pk1129t-096p42_2/fusemnt (its .aos/at suggests /live/fuse)",
-  "winners_build_output": "built /tmp/pk1129t-096p42_2/conf/pack.json in 1.1 ms\nlayers: host(base), hello(static), hello-alt(static)\nentries: 20 (bind 10, dev 1, overlay 2, proc 1, symlink 5, tmpfs 1)\nwinners: 1\n  /etc/greeting: hello-alt wins over hello",
+  "daemon_status_cgroup": "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-4146702.scope",
+  "positional_fuse_error": "pack: error: layer check failed:\n  /tmp/pk1129t-12pa6hay/fusemnt is live (fuse file system): live layers are not stacked; give it a place with --at DST=/tmp/pk1129t-12pa6hay/fusemnt (its .aos/at suggests /live/fuse)",
+  "winners_build_output": "built /tmp/pk1129t-12pa6hay/conf/pack.json in 1.2 ms\nlayers: host(base), hello(static), hello-alt(static)\nentries: 20 (bind 10, dev 1, overlay 2, proc 1, symlink 5, tmpfs 1)\nwinners: 1\n  /etc/greeting: hello-alt wins over hello",
   "fuse_uid1": "1\ncat: /live/fuse/hello: Permission denied",
   "live_uid1": {
    "code": 0,
-   "out": "tick 3 time 1795942369.540 pid 4070271\ntick 4 time 1795942370.040 pid 4070271\nliveproc pid 4070271 answer 2\nTrue",
+   "out": "tick 3 time 1795942869.059 pid 4146693\ntick 5 time 1795942870.060 pid 4146693\nliveproc pid 4146693 answer 2\nTrue",
    "err": ""
   },
   "run_hide": {
-   "build": "built /tmp/pk1129t-096p42_2/runhide/pack.json in 0.8 ms\nlayers: host(base), run(live)\nentries: 20 (bind 12, dev 1, proc 1, symlink 5, tmpfs 1)\nwinners: 0\nhidden: /run/user/1000 empty-dir --hide (--at /run)\nnote: --at /run=/run has no .aos/ (taken as is)",
+   "build": "built /tmp/pk1129t-12pa6hay/runhide/pack.json in 0.7 ms\nlayers: host(base), run(live)\nentries: 20 (bind 12, dev 1, proc 1, symlink 5, tmpfs 1)\nwinners: 0\nhidden: /run/user/1000 empty-dir --hide (--at /run)\nnote: --at /run=/run has no .aos/ (taken as is)",
    "out": "run=NetworkManager credentials cron.reboot crond.pid cryptsetup cups dbus dmeventd-client dmeventd-server faillock initramfs lock log lvm media mount mpd nvidia-xdriver-99ec4a1d openvpn-client openvpn-server ostree plymouth polkit samba sddm ssh-unix-local sudo systemd tmpfiles.d tpm2-tss udev udisks2 user utmp uuidd varlink wpa_supplicant xl2tpd\nuser=0\ntouch: cannot touch '/run/user/1000/x': Read-only file system\nbus-absent\nbus-refused No such file or directory\n2",
    "host_run": 38,
    "inside_run": 38,
@@ -481,7 +505,7 @@
    "pids.max": "16",
    "memory.high": "104857600",
    "proc_self_cgroup": null,
-   "inside": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-4070281.scope/p-t11-11/self\nlimit cpu=20%\nlimit mem=128M\nlimit net=none\nlimit pids=16\nlimit tmp=64m\nlimit cgroup/cpu.max=20000 100000\nlimit cgroup/memory.high=100M\nlimit cgroup/memory.max=134217728\nlimit cgroup/memory.swap.max=0\nlimit cgroup/pids.max=16"
+   "inside": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-4146702.scope/p-t11-11/self\nlimit cpu=20%\nlimit mem=128M\nlimit net=none\nlimit pids=16\nlimit tmp=64m\nlimit cgroup/cpu.max=20000 100000\nlimit cgroup/memory.high=100M\nlimit cgroup/memory.max=134217728\nlimit cgroup/memory.swap.max=0\nlimit cgroup/pids.max=16"
   },
   "limits_inside": {
    "cpu": "20%",
@@ -508,7 +532,7 @@
    "out": ""
   },
   "pack_in_pack_build": {
-   "output": "built /tmp/pk1129t-096p42_2/inner/pack.json in 2.2 ms\nlayers: host(base, from outer), hello(static, from outer), hider(static, from outer), tools(static), inner-etc(static), liveproc(live, from outer)\nentries: 27 (bind 17, dev 1, overlay 2, proc 1, symlink 5, tmpfs 1)\nwinners: 1\n  /etc/greeting: inner-etc wins over hello\nhidden: /etc/hostname empty-file hider; /usr/share/doc empty-dir hider\ncgroup: cpu.max=20000 100000, memory.max=536870912, memory.swap.max=0, pids.max=64, memory.high=300M\nnote: env WHO: inner from this build replaces the outer pack's outer\nnote: cgroup memory.max: kept the outer pack's 536870912 (tighter than 1073741824)",
+   "output": "built /tmp/pk1129t-12pa6hay/inner/pack.json in 2.0 ms\nlayers: host(base, from outer), hello(static, from outer), hider(static, from outer), tools(static), inner-etc(static), liveproc(live, from outer)\nentries: 27 (bind 17, dev 1, overlay 2, proc 1, symlink 5, tmpfs 1)\nwinners: 1\n  /etc/greeting: inner-etc wins over hello\nhidden: /etc/hostname empty-file hider; /usr/share/doc empty-dir hider\ncgroup: cpu.max=20000 100000, memory.max=536870912, memory.swap.max=0, pids.max=64, memory.high=300M\nnote: env WHO: inner from this build replaces the outer pack's outer\nnote: cgroup memory.max: kept the outer pack's 536870912 (tighter than 1073741824)",
    "cgroup": {
     "cpu.max": "20000 100000",
     "memory.max": "536870912",
@@ -523,13 +547,13 @@
     "hider static /home/lorkhan/repo/aos/proto9/experiments/pack-1129/layers/hider /",
     "tools static /home/lorkhan/repo/aos/proto9/experiments/pack-1129/layers/tools /",
     "inner-etc static /home/lorkhan/repo/aos/proto9/experiments/pack-1129/layers/inner-etc /",
-    "liveproc live /tmp/pk1129t-096p42_2/liveproc /live/proc",
-    "- pack /tmp/pk1129t-096p42_2/outer -"
+    "liveproc live /tmp/pk1129t-12pa6hay/liveproc /live/proc",
+    "- pack /tmp/pk1129t-12pa6hay/outer -"
    ]
   },
   "pack_in_pack_run": "hi from the tools layer\nhello from the hello layer: greeting from inner-etc\nthe hider layer was here\nthe inner-etc layer was here\nhostname=[]\ndoc=0\nenv=inner,outer\nlayers\npack\n--\nhello\nhider\ninner-etc\nliveproc\ntools\n--\nlive=tick\nlim=512M,20%,64,536870912,300M,",
   "pack_nested": {
-   "output": "built /tmp/pk1129t-096p42_2/na/pack.json in 1.8 ms\nlayers: host(base, from nc), hello(static, from nc), hider(static, from nb), inner-etc(static)\nentries: 23 (bind 13, dev 1, overlay 2, proc 1, symlink 5, tmpfs 1)\nwinners: 1\n  /etc/greeting: inner-etc wins over hello\nhidden: /etc/hostname empty-file hider; /usr/share/doc empty-dir hider\ncgroup: pids.max=32",
+   "output": "built /tmp/pk1129t-12pa6hay/na/pack.json in 1.7 ms\nlayers: host(base, from nc), hello(static, from nc), hider(static, from nb), inner-etc(static)\nentries: 23 (bind 13, dev 1, overlay 2, proc 1, symlink 5, tmpfs 1)\nwinners: 1\n  /etc/greeting: inner-etc wins over hello\nhidden: /etc/hostname empty-file hider; /usr/share/doc empty-dir hider\ncgroup: pids.max=32",
    "layers": [
     [
      "host",
@@ -558,11 +582,11 @@
    ]
   },
   "pack_hide_over_inner": {
-   "output": "built /tmp/pk1129t-096p42_2/nshadow/pack.json in 1.9 ms\nlayers: host(base, from outer), hello(static, from outer), hider(static, from outer), shadow(static), liveproc(live, from outer)\nentries: 25 (bind 15, dev 1, overlay 2, proc 1, symlink 5, tmpfs 1)\nwinners: 1\n  /etc/hostname: shadow wins over host\nhidden: /etc/hostname empty-file hider; /usr/share/doc empty-dir hider\ncgroup: cpu.max=50000 100000, memory.max=536870912, memory.swap.max=0, pids.max=64\nnote: hide /etc/hostname (from hider) also hides what shadow, a layer above it, has there",
+   "output": "built /tmp/pk1129t-12pa6hay/nshadow/pack.json in 1.7 ms\nlayers: host(base, from outer), hello(static, from outer), hider(static, from outer), shadow(static), liveproc(live, from outer)\nentries: 25 (bind 15, dev 1, overlay 2, proc 1, symlink 5, tmpfs 1)\nwinners: 1\n  /etc/hostname: shadow wins over host\nhidden: /etc/hostname empty-file hider; /usr/share/doc empty-dir hider\ncgroup: cpu.max=50000 100000, memory.max=536870912, memory.swap.max=0, pids.max=64\nnote: hide /etc/hostname (from hider) also hides what shadow, a layer above it, has there",
    "run": "hostname=[]"
   },
   "pack_same_layer_twice": {
-   "output": "built /tmp/pk1129t-096p42_2/ndup/pack.json in 1.9 ms\nlayers: host(base, from outer), hello(static, from outer), hider(static), liveproc(live, from outer)\nentries: 24 (bind 14, dev 1, overlay 2, proc 1, symlink 5, tmpfs 1)\nwinners: 0\nhidden: /etc/hostname empty-file hider; /usr/share/doc empty-dir hider\ncgroup: cpu.max=50000 100000, memory.max=536870912, memory.swap.max=0, pids.max=64\nnote: layer /home/lorkhan/repo/aos/proto9/experiments/pack-1129/layers/hider given again: counted once, at the higher place",
+   "output": "built /tmp/pk1129t-12pa6hay/ndup/pack.json in 1.6 ms\nlayers: host(base, from outer), hello(static, from outer), hider(static), liveproc(live, from outer)\nentries: 24 (bind 14, dev 1, overlay 2, proc 1, symlink 5, tmpfs 1)\nwinners: 0\nhidden: /etc/hostname empty-file hider; /usr/share/doc empty-dir hider\ncgroup: cpu.max=50000 100000, memory.max=536870912, memory.swap.max=0, pids.max=64\nnote: layer /home/lorkhan/repo/aos/proto9/experiments/pack-1129/layers/hider given again: counted once, at the higher place",
    "run": "the hider layer was here\nhello from the hello layer: greeting from hello\nhello hider liveproc",
    "exit": "code 0"
   },
@@ -577,10 +601,10 @@
    "err": "pack: error: aos-daemon exited with 2 before it was ready: aos-daemon: error: make mounts slave: Operation not permitted"
   },
   "inside_build": {
-   "output": "built /tmp/pk1129t-096p42_2/kid/pack.json in 0.8 ms (inside /tmp/pk1129t-096p42_2/par)\nentries: 3\nhidden: /etc/greeting empty-file --hide; /work/secret empty-file --hide\ncgroup: pids.max=8",
+   "output": "built /tmp/pk1129t-12pa6hay/kid/pack.json in 1.4 ms (inside /tmp/pk1129t-12pa6hay/par)\nentries: 3\nhidden: /etc/greeting empty-file --hide; /work/secret empty-file --hide\ncgroup: pids.max=8",
    "pack": {
     "description": "pack inside par",
-    "inside": "/tmp/pk1129t-096p42_2/par",
+    "inside": "/tmp/pk1129t-12pa6hay/par",
     "env": {
      "PATH": "/usr/local/bin:/usr/bin:/bin",
      "HOME": "/tmp",
@@ -615,7 +639,7 @@
   },
   "inside_run": {
    "rc": 0,
-   "out": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-4070281.scope/p-par-20/p-kid-21/self\ngreeting=[] secret=[] f=f\nhello from the hello layer: \nwrote\nown=8 parent=40 env=/.aos/parent\ndesc=[pack inside par] pdesc=[pack of host, hello, hider]\nsiblings=0 top=layers,pack,parent,\nmnt /.aos/pack ro,nosuid,nodev,noatime\nmnt /.aos/parent ro,nosuid,nodev,noatime\nmnt /.aos/parent/.children ro,nosuid,nodev,noatime\nmnt /.aos/pack ro,nosuid,nodev,noatime\nforked 7\n",
+   "out": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-4146702.scope/p-par-20/p-kid-21/self\ngreeting=[] secret=[] f=f\nhello from the hello layer: \nwrote\nown=8 parent=40 env=/.aos/parent\ndesc=[pack inside par] pdesc=[pack of host, hello, hider]\nsiblings=0 top=layers,pack,parent,\nmnt /.aos/pack ro,nosuid,nodev,noatime\nmnt /.aos/parent ro,nosuid,nodev,noatime\nmnt /.aos/parent/.children ro,nosuid,nodev,noatime\nmnt /.aos/pack ro,nosuid,nodev,noatime\nforked 7\n",
    "err": "touch: cannot touch '/.aos/pack/x': Read-only file system\nsh: line 1: /.aos/pack/limits/pids: Read-only file system\ntouch: cannot touch '/.aos/parent/x': Read-only file system\nsh: line 1: /.aos/parent/limits/pids: Read-only file system\nmkdir: cannot create directory '/.aos/parent/.children/y': Read-only file system\n"
   },
   "inside_pack_info": {
@@ -643,53 +667,53 @@
    "err": ""
   },
   "inside_cost_ms": {
-   "top_median": 2.84,
-   "inside_median": 2.89,
-   "top_wall_median": 6.32,
-   "inside_wall_median": 4.6,
+   "top_median": 2.47,
+   "inside_median": 2.76,
+   "top_wall_median": 6.09,
+   "inside_wall_median": 4.5,
    "top": [
-    17.88,
-    2.82,
-    3.18,
-    2.71,
-    2.73,
-    2.61,
+    36.98,
     2.92,
-    2.77,
-    2.76,
-    2.53,
-    2.85,
-    2.99,
-    2.77,
+    2.74,
+    2.9,
+    2.46,
+    2.31,
+    2.29,
+    2.32,
+    2.35,
+    2.47,
+    2.91,
     2.61,
-    2.75,
-    3.05,
-    2.84,
-    2.96,
-    2.93,
-    3.5
+    2.45,
+    2.65,
+    2.31,
+    2.4,
+    2.29,
+    2.32,
+    2.86,
+    2.48
    ],
    "inside": [
-    3.05,
+    2.61,
+    2.76,
     2.83,
     2.73,
-    2.58,
-    2.68,
-    3.02,
-    2.89,
-    2.8,
-    2.94,
-    3.06,
-    2.7,
-    2.7,
-    2.59,
-    2.61,
-    3.07,
-    2.99,
+    2.47,
+    2.85,
+    2.34,
+    2.95,
+    2.9,
+    2.73,
+    2.35,
+    2.54,
+    2.51,
+    2.43,
+    2.56,
+    2.82,
+    2.92,
     2.96,
-    3.04,
-    2.58,
-    2.97
+    2.87,
+    2.87
    ]
   },
   "sec_h2": {
@@ -699,8 +723,8 @@
    "rc2": 0
   },
   "sec_ma": {
-   "rw_err": "_2/sec/marw/par is under, is, or holds the --rw source /tmp/pk1129t-096p42_2/sec/marw\n  its own pack folder (the running parent's) /tmp/pk1129t-096p42_2/sec/marw/par passes through /tmp/pk1129t-096p42_2/sec/marw, in the --rw source /tmp/pk1129t-096p42_2/sec/marw (the proc could put a symlink there)\n",
-   "swap_err": "--in: the running parent does not see /tmp/pk1129t-096p42_2/sec/maok/aos/.children/maswap-0fe24077 at /.aos/pack/.children/maswap-0fe24077 (Too many levels of symbolic links): was it started from pack /tmp/pk1129t-096p42_2/sec/maok?",
+   "rw_err": "ay/sec/marw/par is under, is, or holds the --rw source /tmp/pk1129t-12pa6hay/sec/marw\n  its own pack folder (the running parent's) /tmp/pk1129t-12pa6hay/sec/marw/par passes through /tmp/pk1129t-12pa6hay/sec/marw, in the --rw source /tmp/pk1129t-12pa6hay/sec/marw (the proc could put a symlink there)\n",
+   "swap_err": "--in: the running parent does not see /tmp/pk1129t-12pa6hay/sec/maok/aos/.children/maswap-18e9e7b1 at /.aos/pack/.children/maswap-18e9e7b1 (Too many levels of symbolic links): was it started from pack /tmp/pk1129t-12pa6hay/sec/maok?",
    "victim_mode": "0o700",
    "victim_list": [],
    "tmp_left": {
@@ -709,21 +733,26 @@
    }
   },
   "sec_h1x_build": [
-   "mp/pk1129t-096p42_2/sec/h1w\n  OUT /tmp/pk1129t-096p42_2/sec/h1w/par passes through /tmp/pk1129t-096p42_2/sec/h1w, in the --rw source /tmp/pk1129t-096p42_2/sec/h1w (the proc could put a symlink there)\n",
-   "129t-096p42_2/sec/h1w\n  OUT /tmp/pk1129t-096p42_2/sec/h1w-link/par2 passes through /tmp/pk1129t-096p42_2/sec/h1w, in the --rw source /tmp/pk1129t-096p42_2/sec/h1w (the proc could put a symlink there)\n",
-   " inside could change what the next build or run grants; choose those folders apart:\n  OUT /tmp/pk1129t-096p42_2/sec/h1hold is under, is, or holds the --rw source /tmp/pk1129t-096p42_2/sec/h1hold/data\n",
-   "129t-096p42_2/sec/h1ow\n  OUT /tmp/pk1129t-096p42_2/sec/h1ow/inner passes through /tmp/pk1129t-096p42_2/sec/h1ow, in the --rw source /tmp/pk1129t-096p42_2/sec/h1ow (the proc could put a symlink there)\n"
+   "mp/pk1129t-12pa6hay/sec/h1w\n  OUT /tmp/pk1129t-12pa6hay/sec/h1w/par passes through /tmp/pk1129t-12pa6hay/sec/h1w, in the --rw source /tmp/pk1129t-12pa6hay/sec/h1w (the proc could put a symlink there)\n",
+   "129t-12pa6hay/sec/h1w\n  OUT /tmp/pk1129t-12pa6hay/sec/h1w-link/par2 passes through /tmp/pk1129t-12pa6hay/sec/h1w, in the --rw source /tmp/pk1129t-12pa6hay/sec/h1w (the proc could put a symlink there)\n",
+   " inside could change what the next build or run grants; choose those folders apart:\n  OUT /tmp/pk1129t-12pa6hay/sec/h1hold is under, is, or holds the --rw source /tmp/pk1129t-12pa6hay/sec/h1hold/data\n",
+   "129t-12pa6hay/sec/h1ow\n  OUT /tmp/pk1129t-12pa6hay/sec/h1ow/inner passes through /tmp/pk1129t-12pa6hay/sec/h1ow, in the --rw source /tmp/pk1129t-12pa6hay/sec/h1ow (the proc could put a symlink there)\n"
   ],
   "sec_l2": {
-   "build": "p/pk1129t-096p42_2/sec/l2w\n  OUT /tmp/pk1129t-096p42_2/sec/l2w/kidb passes through /tmp/pk1129t-096p42_2/sec/l2w, in the --rw source /tmp/pk1129t-096p42_2/sec/l2w (the proc could put a symlink there)\n",
-   "run": "096p42_2/sec/l2w\n  the child pack /tmp/pk1129t-096p42_2/sec/l2w/kid passes through /tmp/pk1129t-096p42_2/sec/l2w, in the --rw source /tmp/pk1129t-096p42_2/sec/l2w (the proc could put a symlink there)\n",
+   "build": "p/pk1129t-12pa6hay/sec/l2w\n  OUT /tmp/pk1129t-12pa6hay/sec/l2w/kidb passes through /tmp/pk1129t-12pa6hay/sec/l2w, in the --rw source /tmp/pk1129t-12pa6hay/sec/l2w (the proc could put a symlink there)\n",
+   "run": "12pa6hay/sec/l2w\n  the child pack /tmp/pk1129t-12pa6hay/sec/l2w/kid passes through /tmp/pk1129t-12pa6hay/sec/l2w, in the --rw source /tmp/pk1129t-12pa6hay/sec/l2w (the proc could put a symlink there)\n",
    "big": "pack: error: the child pack's aos/: big is more than 65536 bytes; refused\n",
    "many": "pack: error: the child pack's aos/ has more than 256 names; refused\n"
   },
   "sec_f1_build": [
-   "c/f1proj\n  --rw source /tmp/pk1129t-096p42_2/sec/f1proj/cache passes through /tmp/pk1129t-096p42_2/sec/f1proj, in the --rw source /tmp/pk1129t-096p42_2/sec/f1proj (the proc could put a symlink there)\n",
-   "/sec/f1proj\n  --at source /tmp/pk1129t-096p42_2/sec/f1proj/ro passes through /tmp/pk1129t-096p42_2/sec/f1proj, in the --rw source /tmp/pk1129t-096p42_2/sec/f1proj (the proc could put a symlink there)\n",
-   "proj\n  layer .aos /tmp/pk1129t-096p42_2/sec/f1proj/tools/.aos passes through /tmp/pk1129t-096p42_2/sec/f1proj, in the --rw source /tmp/pk1129t-096p42_2/sec/f1proj (the proc could put a symlink there)\n"
+   "c/f1proj\n  --rw source /tmp/pk1129t-12pa6hay/sec/f1proj/cache passes through /tmp/pk1129t-12pa6hay/sec/f1proj, in the --rw source /tmp/pk1129t-12pa6hay/sec/f1proj (the proc could put a symlink there)\n",
+   "/sec/f1proj\n  --at source /tmp/pk1129t-12pa6hay/sec/f1proj/ro passes through /tmp/pk1129t-12pa6hay/sec/f1proj, in the --rw source /tmp/pk1129t-12pa6hay/sec/f1proj (the proc could put a symlink there)\n",
+   "proj\n  layer .aos /tmp/pk1129t-12pa6hay/sec/f1proj/tools/.aos passes through /tmp/pk1129t-12pa6hay/sec/f1proj, in the --rw source /tmp/pk1129t-12pa6hay/sec/f1proj (the proc could put a symlink there)\n"
+  ],
+  "known_m1": [
+   0,
+   "ran-m1\n",
+   ""
   ],
   "daemon_exit": 0
  },
@@ -739,5 +768,5 @@
   "scopes": [],
   "tmps": []
  },
- "seconds": 33.0
+ "seconds": 33.3
 }

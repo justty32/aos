@@ -506,6 +506,10 @@ def sec_tests(x, tmp):
 
     if only4:
         round4_tests(x, P, L, pack_cmd, edit_json, no_tb)
+        round5_tests(x, P, L, pack_cmd, edit_json, no_tb)
+        return
+    if os.environ.get("PK_TEST_ROUND5_ONLY"):  # only the round 5 checks
+        round5_tests(x, P, L, pack_cmd, edit_json, no_tb)
         return
     # H1: an outer/parent pack's locks.cgroup key is a file name under limits/cgroup/, never a path
     build(P("h1o"), L("hello"))
@@ -993,6 +997,7 @@ def sec_tests(x, tmp):
           (got, r and r.stderr[-300:]))
     round3_tests(x, P, L, pack_cmd, edit_json, no_tb)
     round4_tests(x, P, L, pack_cmd, edit_json, no_tb)
+    round5_tests(x, P, L, pack_cmd, edit_json, no_tb)
 
 
 def round3_tests(x, P, L, pack_cmd, edit_json, no_tb):
@@ -1104,9 +1109,19 @@ def round4_tests(x, P, L, pack_cmd, edit_json, no_tb):
     os.symlink(W + "/x/y", W + "/build")
     rr = pack_cmd("run", W + "/build/../../mpacks/a", "--", "/bin/echo", "ran-ma")
     check("sec M-A: OUT given with .. through a folder in the --rw source: build refused (no pack.json); pack run "
-          "through a .. path the proc can repoint: refused, nothing runs",
+          "through a .. path the proc can repoint, the planted pack.json still listing the --rw: refused, nothing runs",
           refused(ra) and not ra_made and refused(rr) and "ran-ma" not in rr.stdout,
           (ra.returncode, ra.stderr[-200:], rr.returncode, rr.stdout[-100:], rr.stderr[-200:]))
+    # KNOWN M-1 (round 5, open, the decision is the user's): pack run takes the writable list from the pack.json it
+    # reaches; the proc's planted pack.json simply leaves the --rw entry out, so nothing is writable to check against
+    # and the run goes ahead. This check asserts the CURRENT behaviour (it runs); it is not a fix. Until decided: run a
+    # pack only by the same path it was built with, never through a folder a pack can write.
+    edit_json(W + "/mpacks/a/pack.json", lambda j: j.update(ns=[e for e in j["ns"] if not e.get("rw")]))
+    rk = pack_cmd("run", W + "/build/../../mpacks/a", "--", "/bin/echo", "ran-m1")
+    RECORD["known_m1"] = (rk.returncode, rk.stdout[-100:], rk.stderr[-200:])
+    check("sec KNOWN M-1 (open, not fixed): the planted pack.json without the --rw entry, run through the same .. path: "
+          "pack run still goes ahead (current behaviour asserted; the rule for the user is in README)",
+          rk.returncode == 0 and "ran-m1" in rk.stdout, RECORD["known_m1"])
 
     # M-A: a symlink (outside W) whose target walks through W/sub and back out with ..
     W2 = P("mw2")
@@ -1183,6 +1198,74 @@ def round4_tests(x, P, L, pack_cmd, edit_json, no_tb):
     check("sec L-4: a planted OUT/.pack.json.tmp symlink: the rebuild does not write through it, pack.json is a file",
           open(P("ltarget")).read() == "keep\n" and not os.path.islink(P("ltmp/pack.json")),
           (rb.returncode, rb.stderr[-200:], open(P("ltarget")).read()[:80], os.path.islink(P("ltmp/pack.json"))))
+
+
+def round5_tests(x, P, L, pack_cmd, edit_json, no_tb):
+    """Round 5 (re-review of 164a51365): M-2 (an --rw source that passes through itself), L-1 (pack show and an aos
+    symlink), L-2 (an outer build.json's from/base_from/packs), L-3 (a file in the middle of a path), L-4 (an lstat
+    error other than "not there"), L-5 (an OSError is a pack: error line)."""
+    def refused(r):
+        return r.returncode == 2 and no_tb(r)
+
+    # M-2: --rw /w=R/W/sub/.. (really R/W) passes through R/W/sub, a folder of that very source: the proc can turn
+    # W/sub into a symlink and the next build records wherever it points as writable
+    W = P("r5w")
+    os.makedirs(W + "/sub")
+    r1 = pack_cmd("build", "-o", P("r5a"), "--base", "/", L("hello"), "--rw", "/w=" + W + "/sub/..")
+    # M-2: --rw /w=R/W2/me with W2/me -> . (a symlink sitting in the source itself)
+    W2 = P("r5w2")
+    os.makedirs(W2)
+    os.symlink(".", W2 + "/me")
+    r2 = pack_cmd("build", "-o", P("r5b"), "--base", "/", L("hello"), "--rw", "/w=" + W2 + "/me")
+    # the plain form is still fine
+    r3 = pack_cmd("build", "-o", P("r5c"), "--base", "/", L("hello"), "--rw", "/w=" + W)
+    check("sec M-2: an --rw source that passes through itself (W/sub/.., W/me -> .): build refused, no pack.json; "
+          "--rw /w=W itself still builds",
+          refused(r1) and refused(r2) and r3.returncode == 0 and not os.path.lexists(P("r5a/pack.json"))
+          and not os.path.lexists(P("r5b/pack.json")),
+          [(r.returncode, r.stderr[-200:]) for r in (r1, r2, r3)])
+
+    # L-1: pack show with OUT/aos a symlink to another folder: not followed
+    build(P("r5s"), L("hello"))
+    os.makedirs(P("r5secret"))
+    with open(P("r5secret/layers"), "w") as f:
+        f.write("SECRET-R5-L1\n")
+    shutil.rmtree(P("r5s/aos"))
+    os.symlink(P("r5secret"), P("r5s/aos"))
+    rs = pack_cmd("show", P("r5s"))
+    check("sec L-1 (round 5): pack show does not follow an OUT/aos symlink", "SECRET-R5-L1" not in rs.stdout and no_tb(rs),
+          (rs.returncode, rs.stdout[-200:], rs.stderr[-200:]))
+
+    # L-2: an outer pack's build.json with a non-string from, a non-string base_from, a newline in a packs entry
+    res = []
+    for i, fn in enumerate((lambda j: j["static"][0].update({"from": 5}),
+                            lambda j: j.update(base_from=["x"], base="/"),
+                            lambda j: j.update(packs=["/x\nextra line"]))):
+        o = P("r5o%d" % i)
+        build(o, L("hello"))
+        edit_json(o + "/aos/build.json", fn)
+        r = pack_cmd("build", "-o", P("r5i%d" % i), L("tools"), "--pack", o)
+        res.append((r, os.path.lexists(P("r5i%d/pack.json" % i))))
+    check("sec L-2 (round 5): an outer build.json with a non-string from or base_from, or a newline in packs: build "
+          "--pack refused before anything is written",
+          all(refused(r) and not made for r, made in res), [(r.returncode, made, r.stderr[-200:]) for r, made in res])
+
+    # L-3: a file in the middle of a path (R/file/../out): the kernel says ENOTDIR, so does walk_path
+    os.makedirs(P("r5f"))
+    open(P("r5f/file"), "w").close()
+    rf = pack_cmd("build", "-o", P("r5f/file/../out"), L("hello"))
+    check("sec L-3 (round 5): OUT through a file in the middle (R/file/../out): refused, no pack.json",
+          refused(rf) and not os.path.lexists(P("r5f/out/pack.json")), (rf.returncode, rf.stderr[-200:]))
+
+    # L-4 and L-5: a name that cannot be looked at (EACCES) is not "not there"; and no traceback
+    os.makedirs(P("r5l/locked"))
+    os.chmod(P("r5l/locked"), 0)
+    try:
+        rl = pack_cmd("build", "-o", P("r5l/locked/out"), L("hello"))
+    finally:
+        os.chmod(P("r5l/locked"), 0o755)
+    check("sec L-4/L-5 (round 5): OUT under a folder that cannot be searched: refused as 'cannot look up', no traceback",
+          refused(rl) and "cannot look up" in rl.stderr, (rl.returncode, rl.stderr[-300:]))
 
 
 def main():
