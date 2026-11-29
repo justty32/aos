@@ -1,0 +1,1 @@
+kernel inst-undeclared: its entry is an inst sheet (a JSON object with argv) but no format is declared

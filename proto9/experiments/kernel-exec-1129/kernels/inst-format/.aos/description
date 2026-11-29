@@ -1,0 +1,1 @@
+kernel inst-format: its entry is an aos-inst/1 sheet (JSON); feed it to an inst runner, aos-exec does not run it

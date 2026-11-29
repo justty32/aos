@@ -1,0 +1,1 @@
+{"format": "aos-inst/1", "note": "an inst sheet shape without argv: what to run is in steps", "steps": [{"run": ["/usr/bin/echo", "step 1"]}]}

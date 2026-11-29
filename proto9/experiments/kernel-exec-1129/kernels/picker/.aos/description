@@ -1,0 +1,1 @@
+kernel picker: one kernel, two ways to start (a JSON object without argv; AOS_ENTRY picks the key, default _entry)

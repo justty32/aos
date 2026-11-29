@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""aos-run: the standard call "aos-run CMD --kernel K": find K's declared entry (default .aos/exec) and hand over to aos-exec (experiment, 11-29)."""
+# usage: aos-run [--kernel K] CMD [ARGS...]      or      aos-run CMD --kernel K [ARGS...]
+# K defaults to $AOS_KERNEL. The entry is K/<path>, path = first line of K/.aos/interfaces/aos/exec/path,
+# default .aos/exec. If K/.aos/interfaces/aos/exec/format exists and is not "aos-exec", aos-run does not run it:
+# it prints the kernel's description and the format name and exits 2. Otherwise it execs
+#   aos-exec -- K/<path> CMD [ARGS...]
+# with AOS_RUN_KERNEL=<K, absolute> in the environment (aos-exec: $AOS_EXEC_BIN, else the proto9 build, else PATH).
+# K under /proc/ (a live proc's directory) gets a one-line reminder on stderr; AOS_RUN_QUIET=1 hides it.
+
+import os
+import shutil
+import sys
+
+PROG = "aos-run"
+USAGE = "usage: aos-run [--kernel K] CMD [ARGS...]  |  aos-run CMD --kernel K [ARGS...]"
+
+
+def die(msg, code=2):
+    sys.stderr.write("%s: error: %s\n" % (PROG, msg))
+    sys.exit(code)
+
+
+def first_line(p):
+    try:
+        with open(p, encoding="utf-8") as f:
+            return f.readline().rstrip("\n")
+    except FileNotFoundError:
+        return None
+    except (OSError, UnicodeDecodeError) as e:
+        die("cannot read %s: %s" % (p, getattr(e, "strerror", None) or e))
+
+
+def read_text(p):
+    try:
+        with open(p, encoding="utf-8", errors="replace") as f:
+            return f.read().strip()
+    except OSError:
+        return None
+
+
+def parse(argv):
+    kernel = None
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a == "--":
+            i += 1
+            break
+        if a == "--kernel":
+            if i + 1 >= len(argv):
+                die("--kernel needs a value (%s)" % USAGE)
+            kernel = argv[i + 1]
+            i += 2
+            continue
+        if a.startswith("--kernel="):
+            kernel = a[len("--kernel="):]
+            i += 1
+            continue
+        if a in ("-h", "--help"):
+            print(USAGE)
+            sys.exit(0)
+        if a.startswith("-") and a != "-":
+            die("unknown flag %s (%s)" % (a, USAGE))
+        break
+    rest = argv[i:]
+    if not rest:
+        die("no CMD (%s)" % USAGE)
+    cmd, args = rest[0], rest[1:]
+    if args[:1] == ["--kernel"] and len(args) >= 2:      # the user's order: aos-run CMD --kernel K ARGS...
+        kernel, args = args[1], args[2:]
+    elif args[:1] and args[0].startswith("--kernel="):
+        kernel, args = args[0][len("--kernel="):], args[1:]
+    if kernel is None:
+        kernel = os.environ.get("AOS_KERNEL")
+    if not kernel:
+        die("no kernel: give --kernel K or set AOS_KERNEL")
+    return kernel, cmd, args
+
+
+def aos_exec_bin():
+    b = os.environ.get("AOS_EXEC_BIN")
+    if b:
+        return b
+    here = os.path.dirname(os.path.realpath(__file__))
+    b = os.path.normpath(os.path.join(here, "..", "..", "cpp", "aos-exec", "build", "bin", "aos-exec"))
+    if os.access(b, os.X_OK):
+        return b
+    b = shutil.which("aos-exec")
+    if b:
+        return b
+    die("no aos-exec: set AOS_EXEC_BIN, build proto9/cpp/aos-exec, or put aos-exec on PATH")
+
+
+def main():
+    kernel, cmd, args = parse(sys.argv[1:])
+    if not os.path.isdir(kernel):
+        die("kernel %s is not a directory" % kernel)
+    decl = os.path.join(kernel, ".aos", "interfaces", "aos", "exec")
+    rel = first_line(os.path.join(decl, "path"))
+    if rel is None or rel == "":
+        rel = ".aos/exec"
+    if rel.startswith("/"):
+        die("%s/path: %r must be relative to the kernel" % (decl, rel))
+    entry = os.path.join(kernel, rel)
+    fmt = first_line(os.path.join(decl, "format"))
+    if fmt is not None and fmt != "aos-exec":
+        desc = read_text(os.path.join(decl, "description")) or read_text(os.path.join(kernel, ".aos", "description"))
+        sys.stderr.write("%s: error: the entry %s of kernel %s has format %r; aos-run only runs format \"aos-exec\" "
+                         "and does not guess how to use other ones\n" % (PROG, rel, kernel, fmt))
+        sys.stderr.write("%s: the kernel says: %s\n" % (PROG, desc if desc else "(no description)"))
+        sys.exit(2)
+    if not os.path.lexists(entry):
+        die("kernel %s has no entry at %s (the default is .aos/exec; another place can be declared in "
+            ".aos/interfaces/aos/exec/path)" % (kernel, rel))
+    absk = os.path.abspath(kernel)
+    if absk.startswith("/proc/") and not os.environ.get("AOS_RUN_QUIET"):
+        sys.stderr.write("%s: note: running %s's entry as you (uid %d); whoever can write that directory decides "
+                         "what runs\n" % (PROG, kernel, os.getuid()))
+    env = dict(os.environ, AOS_RUN_KERNEL=absk)
+    b = aos_exec_bin()
+    os.execve(b, [b, "--", entry, cmd] + args, env)
+
+
+if __name__ == "__main__":
+    main()
