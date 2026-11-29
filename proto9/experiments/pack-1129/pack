@@ -1372,37 +1372,160 @@ class ParentSky:
         self.rootfd = self.tmpfd = None
 
 
+DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+
+
+def path_overlap(a, b):
+    """a and b (real paths) are the same, or one is under the other."""
+    a, b = a.rstrip("/") or "/", b.rstrip("/") or "/"
+    return a == b or a.startswith(b.rstrip("/") + "/") or b.startswith(a.rstrip("/") + "/")
+
+
+def parent_rw_overlap(parent_dir):
+    """M-a: the host sources of the parent pack's writable binds (--rw, also those from its outer packs) that are PARENTOUT
+    or a folder above or below it. A running parent that can write PARENTOUT/aos could swap .children/ for a symlink
+    while this tool works there; such a parent is refused."""
+    ppj = load_pack(parent_dir)
+    out = os.path.realpath(parent_dir)
+    return [e["src"] for e in ppj["ns"] if e["type"] == "bind" and e.get("rw")
+            and path_overlap(out, os.path.realpath(e["src"]))]
+
+
+def copy_tree_fd(sfd, dfd):
+    """Copy the folder open at sfd into the empty folder open at dfd, only through dir fds (M-a): every new name is made
+    with O_EXCL / mkdirat and opened with O_NOFOLLOW, so nothing planted in dfd is followed. Files 0644, folders 0755
+    (the parent's uid, as which aos-daemon opens the bind source, must read them); symlinks are copied as symlinks."""
+    with os.scandir(sfd) as it:
+        ents = list(it)
+    for ent in ents:
+        n = ent.name
+        if ent.is_symlink():
+            os.symlink(os.readlink(n, dir_fd=sfd), n, dir_fd=dfd)
+        elif ent.is_dir(follow_symlinks=False):
+            os.mkdir(n, 0o700, dir_fd=dfd)
+            s2 = os.open(n, DIR_FLAGS, dir_fd=sfd)
+            try:
+                d2 = os.open(n, DIR_FLAGS, dir_fd=dfd)
+                try:
+                    copy_tree_fd(s2, d2)
+                    os.fchmod(d2, 0o755)
+                finally:
+                    os.close(d2)
+            finally:
+                os.close(s2)
+        elif ent.is_file(follow_symlinks=False):
+            s2 = os.open(n, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, dir_fd=sfd)
+            try:
+                d2 = os.open(n, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600, dir_fd=dfd)
+                try:
+                    while True:
+                        b = os.read(s2, 1 << 20)
+                        if not b:
+                            break
+                        while b:
+                            b = b[os.write(d2, b):]
+                    os.fchmod(d2, 0o644)
+                finally:
+                    os.close(d2)
+            finally:
+                os.close(s2)
+        # anything else (FIFO, socket, device) in a pack's aos/ is not copied
+
+
+class ChildInfo:
+    """The child's copy at PARENTOUT/aos/.children/<leaf>/, held by dir fds of PARENTOUT/aos and .children/ (M-a)."""
+
+    def __init__(self, aosfd, chfd, leaf, host):
+        self.aosfd, self.chfd, self.leaf, self.host = aosfd, chfd, leaf, host
+
+    def remove(self):
+        if self.chfd is not None and self.leaf:
+            shutil.rmtree(self.leaf, ignore_errors=True, dir_fd=self.chfd)  # symlink-safe (fd walk)
+        if self.aosfd is not None:
+            try:
+                os.rmdir(CHILD_INFO, dir_fd=self.aosfd)  # .children/ itself, when no other child uses it
+            except OSError:
+                pass
+        for fd in (self.chfd, self.aosfd):
+            if fd is not None:
+                os.close(fd)
+        self.aosfd = self.chfd = None
+
+
 def child_info_copy(pj, pack_dir, name, sky_root):
     """pack run --in: give the child its own /.aos/pack, and the parent's at /.aos/parent.
     The child's OUT/aos/ is on the host, not in the parent's sky, and aos-daemon start -in takes bind sources only from
-    the parent's binds. So copy it on the host into PARENTOUT/aos/.children/<name>-XXXX/: in the parent that folder is
-    under its read-only bind /.aos/pack, so the child can bind it from there (read-only; the parent cannot write it
-    either). Returns (host folder, ns entries put before the child pack's own)."""
-    base = os.path.join(pj["inside"], "aos", CHILD_INFO)
-    host = None
-    for _ in range(5):  # another run may remove an empty .children/ between makedirs and mkdtemp
-        try:
-            os.makedirs(base, exist_ok=True)
-            if os.path.islink(base):
-                raise PackError("--in: %s is a symlink; refused" % base)
-            host = tempfile.mkdtemp(prefix=name + "-", dir=base)
-            break
-        except FileNotFoundError:
-            continue
-        except OSError as e:
-            raise PackError("--in: cannot make the child's pack info in %s: %s" % (base, e.strerror))
-    if host is None:
-        raise PackError("--in: cannot make the child's pack info in %s" % base)
+    the parent's binds. So copy it on the host into PARENTOUT/aos/.children/<name>-XXXXXXXX/: in the parent that folder
+    is under its read-only bind /.aos/pack, so the child can bind it from there (read-only; the parent cannot write it
+    either). Everything on the host goes through dir fds opened without following symlinks (M-a), and a parent whose
+    --rw reaches PARENTOUT is refused. Returns (ChildInfo, ns entries put before the child pack's own)."""
+    pdir = pj["inside"]
     try:
-        os.chmod(base, 0o755)
-        shutil.copytree(os.path.join(pack_dir, "aos"), host, symlinks=True, dirs_exist_ok=True)
-        for d, dirs, files in os.walk(host):  # the parent's uid (aos-daemon opens the source as that uid) must read it
-            os.chmod(d, 0o755)
-            for fn in files:
-                p = os.path.join(d, fn)
-                if not os.path.islink(p):
-                    os.chmod(p, 0o644)
-        sky = "/.aos/pack/%s/%s" % (CHILD_INFO, os.path.basename(host))
+        ppj = load_pack(pdir)
+    except PackError as e:
+        raise PackError("--in: the parent pack: %s" % e)
+    if ppj.get("inside"):
+        raise PackError("--in: the parent pack %s was itself built --inside (its /.aos/pack is a copy, not %s/aos); "
+                        "a child of a child gets no /.aos/pack of its own" % (pdir, pdir))
+    bad = parent_rw_overlap(pdir)
+    if bad:
+        raise PackError("--in: the parent pack %s can write its own folder through --rw %s (OUT must not be under, or "
+                        "hold, a --rw source of the parent); rebuild the parent with OUT elsewhere"
+                        % (pdir, ", ".join(bad)))
+    base = os.path.join(pdir, "aos", CHILD_INFO)
+    info = ChildInfo(None, None, None, None)
+    try:
+        try:
+            pfd = os.open(pdir, os.O_PATH | os.O_DIRECTORY | os.O_CLOEXEC)
+            try:
+                info.aosfd = os.open("aos", DIR_FLAGS, dir_fd=pfd)
+            finally:
+                os.close(pfd)
+        except OSError as e:
+            raise PackError("--in: cannot open %s/aos (%s)%s" % (pdir, e.strerror, "; a symlink is refused"
+                                                               if os.path.islink(os.path.join(pdir, "aos")) else ""))
+        for _ in range(5):  # another run may remove an empty .children/ between our mkdir and our mkdir in it
+            if info.chfd is None:
+                try:
+                    os.mkdir(CHILD_INFO, 0o755, dir_fd=info.aosfd)
+                except FileExistsError:
+                    pass
+                try:
+                    info.chfd = os.open(CHILD_INFO, DIR_FLAGS, dir_fd=info.aosfd)
+                except FileNotFoundError:
+                    continue
+                except OSError as e:
+                    raise PackError("--in: %s is not a plain folder (%s); refused" % (base, e.strerror))
+                st = os.fstat(info.chfd)
+                if st.st_uid != os.geteuid():
+                    raise PackError("--in: %s is not this user's; refused" % base)
+                os.fchmod(info.chfd, 0o755)
+            leaf = "%s-%s" % (name, os.urandom(4).hex())
+            try:
+                os.mkdir(leaf, 0o700, dir_fd=info.chfd)
+                info.leaf = leaf
+                break
+            except FileExistsError:
+                continue
+            except FileNotFoundError:  # .children/ was removed under us: make it again
+                os.close(info.chfd)
+                info.chfd = None
+                continue
+        if info.leaf is None:
+            raise PackError("--in: cannot make the child's pack info in %s" % base)
+        info.host = os.path.join(base, info.leaf)
+        lfd = os.open(info.leaf, DIR_FLAGS, dir_fd=info.chfd)
+        try:
+            sfd = os.open(os.path.join(pack_dir, "aos"), DIR_FLAGS)
+            try:
+                copy_tree_fd(sfd, lfd)
+            finally:
+                os.close(sfd)
+            os.fchmod(lfd, 0o755)
+            mine = os.fstat(lfd)
+        finally:
+            os.close(lfd)
+        sky = "/.aos/pack/%s/%s" % (CHILD_INFO, info.leaf)
         # the running parent must have this very folder at that path (it was started from pj["inside"]); looked up in
         # its sky without following any symlink (H2)
         seen, why = None, None
@@ -1414,24 +1537,18 @@ def child_info_copy(pj, pack_dir, name, sky_root):
                 os.close(fd)
         except OSError as e:
             why = e.strerror
-        mine = os.stat(host)
         if seen is None or (seen.st_dev, seen.st_ino) != (mine.st_dev, mine.st_ino):
             raise PackError("--in: the running parent does not see %s at %s (%s): was it started from pack %s?"
-                            % (host, sky, why if seen is None else "another folder", pj["inside"]))
+                            % (info.host, sky, why if seen is None else "another folder", pj["inside"]))
+    except OSError as e:
+        info.remove()
+        raise PackError("--in: cannot make the child's pack info in %s: %s" % (base, e.strerror))
     except BaseException:
-        child_info_remove(host)
+        info.remove()
         raise
-    return host, [{"type": "bind", "src": "/.aos/pack", "dst": "/.aos/parent"},
+    return info, [{"type": "bind", "src": "/.aos/pack", "dst": "/.aos/parent"},
                   {"type": "bind", "src": "/.aos/pack/hide-dir", "dst": "/.aos/parent/" + CHILD_INFO},  # other children's
                   {"type": "bind", "src": sky, "dst": "/.aos/pack"}]
-
-
-def child_info_remove(host):
-    shutil.rmtree(host, ignore_errors=True)
-    try:
-        os.rmdir(os.path.dirname(host))  # .children/ itself, when no other child uses it
-    except OSError:
-        pass
 
 
 def run_in(daemon, pj, argv, name, cwd="/", tmp=None, timeout=None, keep=False, extra_ns=None, on_alive=None, inside=None,
@@ -1515,19 +1632,19 @@ def run_in(daemon, pj, argv, name, cwd="/", tmp=None, timeout=None, keep=False, 
                     os.unlink(p)
                 except OSError:
                     pass
-            if inside:
-                for k in outs:  # the name in the parent's /tmp, from the /tmp fd (no path through /proc/<pid>/root)
-                    try:
-                        os.unlink(outs[k], dir_fd=sky.tmpfd)
-                    except OSError:
-                        pass
     finally:
+        if not keep and sky is not None and sky.tmpfd is not None:
+            for k in fds:  # the names made in the parent's /tmp, from the /tmp fd (no path through /proc/<pid>/root);
+                try:       # also when something failed after making them (L-b)
+                    os.unlink(outs[k], dir_fd=sky.tmpfd)
+                except OSError:
+                    pass
         for fd in fds.values():
             os.close(fd)
         if sky:
             sky.close()
         if info:
-            child_info_remove(info)
+            info.remove()
     return res
 
 

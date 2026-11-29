@@ -663,6 +663,89 @@ def sec_tests(x, tmp):
           "does not hang it", r.returncode == 0 and r.stdout == "child-ok\n" and r2.returncode == 0
           and r2.stdout == "child2-ok\n", (r.returncode, r.stdout, r.stderr[-300:], r2.returncode, r2.stderr[-300:]))
 
+    # M-a (re-review of 7f3b6f4ac): the child's copy in PARENTOUT/aos/.children/ is made only through dir fds, and a
+    # parent that can write its own OUT (OUT under one of its --rw sources) is refused; L-b: an error after the
+    # stdout/stderr files were made in the parent's /tmp still removes them
+    def start_parent(out, name):
+        p = subprocess.Popen([sys.executable, C.PACK, "run", out, "--reuse", "--name", name, "--", "/usr/bin/sleep", "600"],
+                             env=envd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        t_end = time.monotonic() + 10
+        while (x.d.read(name, "state") or "").strip() != "alive" and time.monotonic() < t_end:
+            time.sleep(0.01)
+        return p
+
+    def stop_parent(p, name):
+        try:
+            x.d.ctl("kill %s KILL" % name)
+        except pk.PackError:
+            pass
+        p.wait(10)
+
+    def parent_tmp(name):
+        m = re.search(r"host: (\d+)", x.d.read(name, "pid") or "")
+        try:
+            return sorted(os.listdir("/proc/%s/root/tmp" % m.group(1))) if m else ["?no pid"]
+        except OSError as e:
+            return ["?" + e.strerror]
+
+    rwdir = P("marw")
+    os.mkdir(rwdir)
+    build(os.path.join(rwdir, "par"), "--base", "/", L("hello"), "--rw", "/w=" + rwdir)
+    build(P("marwkid"), "--inside", os.path.join(rwdir, "par"))
+    build(P("maok"), "--base", "/", L("hello"))
+    build(P("makid"), "--inside", P("maok"))
+    victim = P("ma-victim")
+    os.mkdir(victim, 0o700)
+    os.chmod(victim, 0o700)
+    tmp_left = {}
+    p1 = start_parent(os.path.join(rwdir, "par"), "marw")
+    try:
+        r = pack_cmd("run", P("marwkid"), "--reuse", "--in", "marw", "--name", "marwkid", "--", "/bin/echo", "x", env=envd)
+        tmp_left["rw"] = [n for n in parent_tmp("marw") if n.startswith(".pack-")]
+    finally:
+        stop_parent(p1, "marw")
+    check("sec M-a: run --in refused when the parent's OUT is under one of its own --rw sources (it could swap "
+          ".children/); no .children/ made", r.returncode == 2 and "OUT must not be under" in r.stderr and no_tb(r)
+          and not os.path.lexists(os.path.join(rwdir, "par", "aos", ".children")), (r.returncode, r.stderr[-300:]))
+
+    # the swap, simulated at the worst moment: right before the per-child folder is made in .children/, the real
+    # .children/ is moved away and a symlink to a 0700 folder of the user is put there
+    children = os.path.join(P("maok"), "aos", ".children")
+    real_mkdir, swapped, err = os.mkdir, [], None
+
+    def mkdir_swap(path, *a, **kw):
+        if not swapped and os.path.basename(os.fsdecode(path)).startswith("maswap-"):
+            swapped.append(1)
+            os.rename(children, children + ".real")
+            os.symlink(victim, children)
+        return real_mkdir(path, *a, **kw)
+    p2 = start_parent(P("maok"), "maok")
+    try:
+        os.mkdir = mkdir_swap
+        try:
+            pk.run_in(x.d, load(P("makid")), ["/bin/true"], "maswap", tmp=tmp, inside="maok", pack_dir=P("makid"))
+        except pk.PackError as e:
+            err = str(e)
+        finally:
+            os.mkdir = real_mkdir
+        tmp_left["swap"] = [n for n in parent_tmp("maok") if n.startswith(".pack-")]
+    finally:
+        stop_parent(p2, "maok")
+    vmode = oct(os.stat(victim).st_mode & 0o7777)
+    vlist = os.listdir(victim)
+    RECORD["sec_ma"] = {"rw_err": r.stderr[-300:], "swap_err": err, "victim_mode": vmode, "victim_list": vlist,
+                        "tmp_left": tmp_left}
+    check("sec M-a: .children/ swapped for a symlink to a 0700 folder after it was opened: refused, the folder keeps "
+          "mode 0700 and gets nothing", swapped and err is not None and vmode == "0o700" and vlist == [],
+          (swapped, err, vmode, vlist))
+    for n in (children, children + ".real"):
+        if os.path.islink(n):
+            os.unlink(n)
+        elif os.path.isdir(n):
+            shutil.rmtree(n)
+    check("sec L-b: an error after the stdout/stderr files were made (both refusals above) leaves no .pack-* in the "
+          "parent's /tmp", tmp_left.get("rw") == [] and tmp_left.get("swap") == [], tmp_left)
+
 
 def main():
     before = C.snapshot()
