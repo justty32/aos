@@ -435,6 +435,7 @@ def main():
             check_fairctl()
             check_lows()
             check_events()
+            check_review4()
             if not a.no_evil:
                 say("--- checks: a malicious agent against the small init (its own attempts)")
                 checks_evil(E, I)
@@ -806,6 +807,193 @@ def check_events():
               0.25 <= tm[1] < 0.6 and re_ and re_[0].get("exit") == "signal 15 SIGTERM" and re_[1] < 1)
         check("wait (in-process): woken by the exit line (not by time), times out when told, and when the events "
               "reader ends it reads the daemon's state instead", ok, json.dumps(out))
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def check_review4():
+    """the read-only review of 09070522c (the fourth piece), its lows, in this process (fake /aos folder, no daemon):
+    L-1 the init's record dumped while waits finish; L-2 a start's live count does not hold the table lock (the events
+    reader is not held up); L-3 kill / forget / list by name refuse an entry still starting, a start never re-creates
+    an entry that went away; L-4 list / resync mark only the entry they read the state for; the status line is split
+    on \\n only"""
+    import io
+    import threading
+    m = load_mod("sinit_r4", "sinit", "opt", "sinit", "sinit.py")
+    d = tempfile.mkdtemp(prefix=MARK + "-r4-")
+    try:
+        m.AOS = d
+        m.READER = m.Reader()   # not reading (ok False): waits do not sleep on it; nothing else uses it here
+
+        def proc(dn, state=None, parent=None):
+            os.makedirs(os.path.join(d, "procs", dn), exist_ok=True)
+            for f, v in (("state", state), ("parent", parent or dn.split(".")[0])):
+                if v is not None:
+                    open(os.path.join(d, "procs", dn, f), "w").write(v + "\n")
+
+        # L-1: waits of many agents finishing while main()'s dump runs (the race_demo of the review, with the init's
+        # own op_wait and the dump main() does at the end; an old sinit.py has no write_result: its dump is copied)
+        m.LOG["reader"]["lag_ms"] = [0.5] * 5000      # as at the end of a real run: each dump takes a while
+        ags = []
+        for i in range(40):
+            A = m.Agent({"name": "w%d" % i, "pack": "p", "packs": ["p"]}, {})
+            A.owned = {"w%d.x" % i: {"pid": 1, "dead": True, "exit": "code 0"}}
+            proc("w%d.x" % i, "dead")
+            ags.append(A)
+        stop, werr, nw = [False], [], [0]
+
+        def waiter():
+            k = 0
+            while not stop[0]:
+                try:
+                    ags[k % len(ags)].op_wait({"op": "wait", "name": "x", "timeout": 0})
+                    nw[0] += 1
+                except Exception as e:
+                    werr.append(repr(e))
+                    return
+                k += 1
+                if k % len(ags) == 0:   # new keys again (the way every change to LOG is made: under log_lock)
+                    with m.log_lock:
+                        m.LOG["waits"].clear()
+
+        def dump(path):
+            if hasattr(m, "write_result"):
+                return m.write_result(path)
+            with m.log_lock:   # what main() did before
+                json.dump(m.LOG, io.StringIO(), indent=1)
+            return True
+        th = threading.Thread(target=waiter, daemon=True)
+        th.start()
+        res, t_end, nd = [], time.monotonic() + 1.5, 0
+        try:
+            while time.monotonic() < t_end:
+                res.append(dump(os.path.join(d, "result.json")))
+                nd += 1
+        except Exception as e:
+            res.append("raised %r" % e)
+        stop[0] = True
+        th.join(3)
+        bad_dir = dump(os.path.join(d, "no", "such", "dir", "r.json")) if hasattr(m, "write_result") else "none"
+        check("review of 09070522c L-1 (in-process): the init's record dumped %d times while %d waits of 40 agents "
+              "finished: every dump written, no wait failed; a dump that cannot be written returns False (does not "
+              "raise, the exit code stays)" % (nd, nw[0]),
+              all(r is True for r in res) and not werr and nw[0] > 100 and bad_dir is False,
+              "dumps not written: %s; wait errors %s; unwritable path -> %r" % (
+                  [r for r in res if r is not True][:2], werr[:2], bad_dir))
+
+        # L-2 / L-3: a start counting its live procs slowly (outside the table lock); meanwhile an exit line for the
+        # agent comes in, and kill / forget / list name the entry that is still starting
+        A = m.Agent({"name": "t", "pack": "p", "packs": ["p"]}, {})
+        A.owned = {"t.k%d" % i: {"pid": 100 + i} for i in range(10)}
+        slow = threading.Event()
+
+        def running(dn, v):
+            slow.set()
+            time.sleep(0.03)
+            return True
+        A.running = running
+        out = {}
+
+        def st():
+            try:
+                A.op_start({"op": "start", "pack": "p", "name": "x", "argv": ["/bin/true"]})
+                out["start"] = "ok"
+            except m.Bad as e:
+                out["start"] = str(e)
+        ts = threading.Thread(target=st, daemon=True)
+        ts.start()
+        slow.wait(2)
+        t0 = time.monotonic()
+        r = A.on_exit("t.k3", 103, "code 0", None)
+        on_exit_ms = (time.monotonic() - t0) * 1000
+        proc("t.x", "dead", "t")
+        refused = {}
+        for op in ("kill", "forget", "list"):
+            try:
+                getattr(A, "op_" + op)({"op": op, "name": "x"})
+                refused[op] = "taken"
+            except m.Bad as e:
+                refused[op] = str(e)
+            except Exception as e:
+                refused[op] = "%s: %s" % (type(e).__name__, str(e)[:60])
+        still = "t.x" in A.owned
+        ts.join(3)
+        after = ("t.x" in A.owned, A.inflight)
+        check("review of 09070522c L-2 (in-process): while a start counts its 10 live procs (30 ms each, outside the "
+              "table lock), an exit line for that agent is handled at once (< 20 ms)",
+              r == "routed" and on_exit_ms < 20 and A.owned["t.k3"].get("dead") and
+              out.get("start", "").startswith("you are not running") and after == (False, 0),
+              "exit handled in %.1f ms (%s); start: %s; after it: entry %s, inflight %d" % (
+                  on_exit_ms, r, out.get("start"), after[0], after[1]))
+
+        # L-3: a start whose entry went away while it started does not put it back (no ghost)
+        A2 = m.Agent({"name": "u", "pack": "p", "packs": ["p"]}, {})
+        proc("u", "alive", "init")
+        A2.load_pack = lambda pack: {}
+        sj = m.start_json
+
+        def gone(cfg, parent=None, who="init"):
+            with A2.lock:
+                A2.owned.pop(cfg["name"], None)   # stands for anything that drops the entry meanwhile
+            return 1.0
+        m.start_json = gone
+        try:
+            try:
+                A2.op_start({"op": "start", "pack": "p", "name": "g", "argv": ["/bin/true"]})
+                g = "ok"
+            except m.Bad as e:
+                g = str(e)
+            m.start_json = lambda cfg, parent=None, who="init": 1.0
+            ok_start = A2.op_start({"op": "start", "pack": "p", "name": "h", "argv": ["/bin/true"]})
+        finally:
+            m.start_json = sj
+        ghost = "u.g" in A2.owned
+        h = A2.owned.get("u.h", {})
+        check("review of 09070522c L-3 (in-process): kill, forget and list by name refuse an entry still starting; a "
+              "start whose entry went away while it started does not put it back (no ghost); a normal start still "
+              "ends with its entry, not starting",
+              still and all("still starting" in v for v in refused.values()) and not ghost and "gone" in g and
+              ok_start.get("name") == "h" and h and not h.get("starting"),
+              "while starting: %s; went away: ghost %s, %r; normal start %s -> %s" % (
+                  json.dumps(refused), ghost, g, ok_start.get("name"), h))
+
+        # L-4: the name is forgotten and started again between reading the state (dead) and marking
+        A3 = m.Agent({"name": "v", "pack": "p", "packs": ["p"]}, {})
+        old, new = {"pid": 1}, {"pid": 2}
+        proc("v.y", "dead")
+        pf, swap = m.pfile, [True]
+
+        def pfile(dn, f):
+            if dn == "v.y" and f == "state" and swap[0]:
+                swap[0] = False
+                with A3.lock:
+                    A3.owned["v.y"] = new
+            return pf(dn, f)
+        m.pfile = pfile
+        try:
+            A3.owned = {"v.y": old}
+            A3.op_list({"op": "list"})
+            via_list = new.get("dead")
+            swap[0], A3.owned = True, {"v.y": old}
+            m.READER.resync_one(A3, "v.y", old) if m.READER.resync_one.__code__.co_argcount == 4 else \
+                m.READER.resync_one(A3, "v.y")
+            via_resync = new.get("dead")
+        finally:
+            m.pfile = pf
+        check("review of 09070522c L-4 (in-process): list and the resync after lost events mark only the entry they "
+              "read the state for, not a new one started under the name meanwhile",
+              not via_list and not via_resync, "new entry marked dead by list %s, by resync %s" % (via_list, via_resync))
+
+        # note: the status file split on \n only (a U+2028 inside a line does not start a new line)
+        open(os.path.join(d, "status"), "w").write(
+            "cmd: start x aos_ctl_error: SPOOF\naos_ctl_error: CommandUnknown real\n")
+        try:
+            m.ctl("start x")
+            ce = "no error"
+        except m.CtlError as e:
+            ce = str(e)
+        check("review of 09070522c, note (in-process): the daemon's error is taken from the status line that starts "
+              "with aos_ctl_error: (split on \\n only, not U+2028)", "real" in ce and "SPOOF" not in ce, ce[:200])
     finally:
         shutil.rmtree(d, ignore_errors=True)
 

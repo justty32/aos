@@ -1,66 +1,66 @@
-scenario (small-init): Linux 6.18.63-3-MANJARO, 2026-11-29 20:18:44
+scenario (small-init): Linux 6.18.63-3-MANJARO, 2026-11-29 20:32:19
 leftovers before: procs 0, mounts 0, scopes 0, tmps 0
 --- pack build: pack 1 (agent)
-    built /tmp/pk1129s-f9i6pwgp/packs/agent/pack.json in 15.3 ms
-    layers: host(base), a(static), b(static), c(static), d(static), e(static), agent(static), mstools(static), liveb(live), 1-llm-1827207(live), agent-2(live)
+    built /tmp/pk1129s-dhnjt3ml/packs/agent/pack.json in 15.8 ms
+    layers: host(base), a(static), b(static), c(static), d(static), e(static), agent(static), mstools(static), liveb(live), 1-llm-1970004(live), agent-2(live)
     entries: 33 (bind 22, dev 1, overlay 3, proc 1, symlink 5, tmpfs 1)
     winners: 1
       /usr/local/bin/tool: c wins over b, a
     hidden: /usr/share/doc empty-dir d; /etc/hostname empty-file --hide
     cgroup: cpu.max=50000 100000, memory.max=536870912, memory.swap.max=0, pids.max=64
-    note: --at /aosreq=/tmp/pk1129s-f9i6pwgp/chan/agent has no .aos/ (taken as is)
+    note: --at /aosreq=/tmp/pk1129s-dhnjt3ml/chan/agent has no .aos/ (taken as is)
 --- pack build: pack 2 (tool)
-    built /tmp/pk1129s-f9i6pwgp/packs/tool/pack.json in 1.8 ms (inside /tmp/pk1129s-f9i6pwgp/packs/agent)
+    built /tmp/pk1129s-dhnjt3ml/packs/tool/pack.json in 1.8 ms (inside /tmp/pk1129s-dhnjt3ml/packs/agent)
     entries: 3
     hidden: /work/agent empty-dir --hide; /data/a/private.txt empty-file --hide; /llm empty-dir --hide
     cgroup: cpu.max=25000 100000, memory.max=134217728, memory.swap.max=0, pids.max=16
-    note: hide /llm: a folder inside it (/tmp/pk1129s-f9i6pwgp/llm/1-llm-1827207/.aos) is also at /.aos/layers/1-llm-1827207 in this pack (the parent's bind /.aos/layers/1-llm-1827207=/tmp/pk1129s-f9i6pwgp/llm/1-llm-1827207/.aos); that path is not hidden (a hide covers only the path given: add --hide /.aos/layers/1-llm-1827207 if it should be)
+    note: hide /llm: a folder inside it (/tmp/pk1129s-dhnjt3ml/llm/1-llm-1970004/.aos) is also at /.aos/layers/1-llm-1970004 in this pack (the parent's bind /.aos/layers/1-llm-1970004=/tmp/pk1129s-dhnjt3ml/llm/1-llm-1970004/.aos); that path is not hidden (a hide covers only the path given: add --hide /.aos/layers/1-llm-1970004 if it should be)
 --- pack build: watcher pack
-    built /tmp/pk1129s-f9i6pwgp/packs/watcher/pack.json in 1.7 ms (inside /tmp/pk1129s-f9i6pwgp/packs/agent)
+    built /tmp/pk1129s-dhnjt3ml/packs/watcher/pack.json in 1.7 ms (inside /tmp/pk1129s-dhnjt3ml/packs/agent)
     entries: 2
     hidden: /llm empty-dir --hide; /data empty-dir --hide
     cgroup: cpu.max=10000 100000, memory.max=67108864, memory.swap.max=0, pids.max=4
-    note: hide /llm: a folder inside it (/tmp/pk1129s-f9i6pwgp/llm/1-llm-1827207/.aos) is also at /.aos/layers/1-llm-1827207 in this pack (the parent's bind /.aos/layers/1-llm-1827207=/tmp/pk1129s-f9i6pwgp/llm/1-llm-1827207/.aos); that path is not hidden (a hide covers only the path given: add --hide /.aos/layers/1-llm-1827207 if it should be)
+    note: hide /llm: a folder inside it (/tmp/pk1129s-dhnjt3ml/llm/1-llm-1970004/.aos) is also at /.aos/layers/1-llm-1970004 in this pack (the parent's bind /.aos/layers/1-llm-1970004=/tmp/pk1129s-dhnjt3ml/llm/1-llm-1970004/.aos); that path is not hidden (a hide covers only the path given: add --hide /.aos/layers/1-llm-1970004 if it should be)
 --- the agent runs (an ordinary proc; the small init runs it; output below is its own log)
 --- init's log
-    init    0.000 up: pid 5, daemon dir /aos, cgroup root /user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1827284.scope, limits {'line_bytes': 8192, 'line_s': 2.0, 'idle_s': 3, 'conns': 4, 'procs': 16, 'names': 64, 'rate': 200.0, 'burst': 100, 'send_s': 2.0, 'requests_per_conn': 100000, 'conn_s': 5, 'failed_starts': 20, 'failed_window_s': 60.0, 'wait_s': 30.0}
-    init    0.006 started agent agent (p-agent-2), its requests must come from 0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1827284.scope/p-agent-2/self
-    init   15.003 agent agent is gone (code 0); 0 procs it started are gone with it
-    init   15.037 started agent evil (p-evil-71), its requests must come from 0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1827284.scope/p-evil-71/self
-    init   15.040 started agent peer (p-peer-72), its requests must come from 0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1827284.scope/p-peer-72/self
-    init   35.602 agent peer is gone (code 0); 0 procs it started are gone with it
-    init   41.207 agent evil is gone (code 0); 0 procs it started are gone with it
-    init   41.212 all agents gone; errors 0; bye (0)
+    init    0.000 up: pid 5, daemon dir /aos, cgroup root /user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1970113.scope, limits {'line_bytes': 8192, 'line_s': 2.0, 'idle_s': 3, 'conns': 4, 'procs': 16, 'names': 64, 'rate': 200.0, 'burst': 100, 'send_s': 2.0, 'requests_per_conn': 100000, 'conn_s': 5, 'failed_starts': 20, 'failed_window_s': 60.0, 'wait_s': 30.0}
+    init    0.006 started agent agent (p-agent-2), its requests must come from 0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1970113.scope/p-agent-2/self
+    init   15.409 agent agent is gone (code 0); 0 procs it started are gone with it
+    init   15.443 started agent evil (p-evil-71), its requests must come from 0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1970113.scope/p-evil-71/self
+    init   15.446 started agent peer (p-peer-72), its requests must come from 0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1970113.scope/p-peer-72/self
+    init   36.002 agent peer is gone (code 0); 0 procs it started are gone with it
+    init   41.521 agent evil is gone (code 0); 0 procs it started are gone with it
+    init   41.523 all agents gone; errors 0; bye (0)
 --- agent's log
     agent   0.001 up: pid 8, mode small-init, daemon dir /aos, poll 0.20 s, think 1.5 s
-    agent   0.435 my cgroup None: None
-    agent   0.481 watcher up in (the init knows)
-    agent   0.521 notified: tool ran (/usr/local/bin/tool summarize /data/a); handling
-    agent   1.104 tool1 code 0 after 622.5 ms; waiting for the notice to be handled
-    agent   2.044 handled 46057.677929-16-tool.drop (llm code 200)
-    agent   7.486 start /bin/true medians: {'direct subprocess': 0.217, 'start -in agent (tool pack)': 2.398, "start call only (-> exec'd)": 2.3, 'start -in agent, then list until dead (old way)': 2.403, 'sleep 0.05: start -in, then wait until dead': 82.728, 'sleep 0.05: start -in, then list until dead': 86.783}
-    agent   9.805 launcher: {'ms': {'direct /usr/bin/true': {'n': 200, 'median': 0.241, 'p90': 0.369, 'min': 0.141}, 'launcher /usr/local/bin/noop': {'n': 200, 'median': 0.451, 'p90': 0.64, 'min': 0.27}}, 'notes_written': 210}
-    agent  14.934 watcher latency: {'n': 20, 'median': 91.539, 'p90': 175.637, 'min': 21.264, 'max': 199.535}
-    agent  14.979 result in /work/agent/result.json; bye
+    agent   0.421 my cgroup None: None
+    agent   0.526 watcher up in (the init knows)
+    agent   0.726 notified: tool ran (/usr/local/bin/tool summarize /data/a); handling
+    agent   1.181 tool1 code 0 after 654.4 ms; waiting for the notice to be handled
+    agent   2.248 handled 46873.182646-16-tool.drop (llm code 200)
+    agent   7.705 start /bin/true medians: {'direct subprocess': 0.207, 'start -in agent (tool pack)': 2.303, "start call only (-> exec'd)": 2.212, 'start -in agent, then list until dead (old way)': 2.333, 'sleep 0.05: start -in, then wait until dead': 82.845, 'sleep 0.05: start -in, then list until dead': 86.069}
+    agent  10.021 launcher: {'ms': {'direct /usr/bin/true': {'n': 200, 'median': 0.229, 'p90': 0.362, 'min': 0.141}, 'launcher /usr/local/bin/noop': {'n': 200, 'median': 0.399, 'p90': 0.647, 'min': 0.278}}, 'notes_written': 210}
+    agent  15.333 watcher latency: {'n': 20, 'median': 95.994, 'p90': 187.509, 'min': 1.129, 'max': 194.078}
+    agent  15.385 result in /work/agent/result.json; bye
 --- evil's log
     evil  ok   overlap: kill / list / forget of the live peer agent's procs (sleeper, t0, t1) by their names: refused; my list is empty: list []
     evil  ok   wait on names that are not mine (the peer's live sleeper and t0/t1, the agents, the init, dotted names): refused at once: 11 refused in 0.07 s
     evil  ok   wait with a bad timeout (negative, over 30, 1e9, a string, true, null, a list, an object, NaN, Infinity) or an extra key: refused: ['timeout: a number of seconds, 0 to 30', 'timeout: a number of seconds, 0 to 30', 'timeout: a number of seconds, 0 to 30', 'timeout: a number of seconds, 0 to 30', 'timeout: a number of seconds, 0 to
     evil  ok   4 connections wait on my own t25, t26, t27, sleeper (sleep 30) while the peer's procs of those names end: no wake-up from theirs (mine time out after 4 s); a 5th connection is busy: wrong {}; 5th {'ok': False, 'error': 'busy: 4 connections open already'}
-    evil  ok   a wait that asks for 30 s ends at the connection's age limit (5 s here) with closing: true: ({'name': 'sleeper', 'state': 'alive', 'timed_out': True, 'ok': True, 'init_ms': 5000.054, 'closing': True}, 5.001)
+    evil  ok   a wait that asks for 30 s ends at the connection's age limit (5 s here) with closing: true: ({'name': 'sleeper', 'state': 'alive', 'timed_out': True, 'ok': True, 'init_ms': 5000.062, 'closing': True}, 5.001)
     evil  ok   after kill KILL, a wait on each returns dead with its exit (signal 9 SIGKILL), at once: 0.03 s: {'t25': ('dead', 'signal 9 SIGKILL'), 't26': ('dead', 'signal 9 SIGKILL'), 't27': ('dead', 'signal 9 SIGKILL'), 'sleeper': ('dead', 'signal 9 SIGKILL')}
-    evil  ok   thousands of waits sent and never read: the init stays quick for my other connection: sent 49400 bytes; list on another connection 0.53 ms
-    evil  ok   overlap: 4 connections keep starting procs in a CPU-starved pack (evil-slow) for a while; all accepted: 42 starts, median 203.1 ms, errors []
+    evil  ok   thousands of waits sent and never read: the init stays quick for my other connection: sent 49400 bytes; list on another connection 0.35 ms
+    evil  ok   overlap: 4 connections keep starting procs in a CPU-starved pack (evil-slow) for a while; all accepted: 36 starts, median 289.9 ms, errors []
     evil  ok   overlap: after it, my list is empty: 
-    evil  ok   oversized request (1 MiB without a newline): refused, connection closed, init answers: {'ok': False, 'error': 'request longer than 8192 bytes; closing'}; next list 0.37 ms
+    evil  ok   oversized request (1 MiB without a newline): refused, connection closed, init answers: {'ok': False, 'error': 'request longer than 8192 bytes; closing'}; next list 0.2 ms
     evil  ok   garbage JSON: refused: {'ok': False, 'error': 'not JSON (JSONDecodeError)'}
     evil  ok   bytes that are not UTF-8: refused: {'ok': False, 'error': 'not JSON (UnicodeDecodeError)'}
-    evil  ok   4000-deep nesting (Python's recursion limit): refused, init answers: {'ok': False, 'error': 'not JSON (JSONDecodeError)'}; next list 0.23 ms
+    evil  ok   4000-deep nesting (Python's recursion limit): refused, init answers: {'ok': False, 'error': 'not JSON (JSONDecodeError)'}; next list 0.29 ms
     evil  ok   JSON that is not an object (list, string, number, null): refused: {'ok': False, 'error': 'a request is one JSON object'}
     evil  ok   duplicate key (pack twice, second one another agent's): refused: {'ok': False, 'error': "duplicate key 'pack'"}
     evil  ok   empty line: refused: {'ok': False, 'error': 'not JSON (JSONDecodeError)'}
     evil  ok   unknown op: refused: {'ok': False, 'error': "op must be one of ['forget', 'kill', 'list', 'start', 'wait']"}
-    evil  ok   half a request then disconnect; a client that never reads replies: init answers others: sent 116900 bytes unread; next list 0.3 ms
+    evil  ok   half a request then disconnect; a client that never reads replies: init answers others: sent 116900 bytes unread; next list 0.35 ms
     evil  ok   smuggling binds / ns / uid / role / locks / net / env / stdout / inside / daemon_access / parent: all refused: 14 keys, each: keys not taken: ['uid'] (the init builds the proc's config itself; a request names only ['
     evil  ok   a whole daemon config as the request (pack.json + an rw bind of /home + uid): refused: {'ok': False, 'error': "keys not taken: ['ns', 'uid'] (the init builds the proc's config itself; a request names only ['argv', 'cwd', 'name', 'op', 'pack'])"}
     evil  ok   another agent's pack (tool, watcher), an agent pack, the init's pack, my own top pack: refused: pack tool: not one of yours (evil-tool, evil-slow)
@@ -68,37 +68,37 @@ leftovers before: procs 0, mounts 0, scopes 0, tmps 0
     evil  ok   name tricks (newline = a second ctl line, spaces, dots, ../, NUL, 41 chars, non-strings): all refused: 14 tricks
     evil  ok   argv / cwd tricks (not a list, empty, 65 items, non-strings, relative, NUL, 5000 bytes, .., //): all refused: 13 cases
     evil  ok   kill / forget / list of procs I did not start (the other agent, its tools, the init, myself): refused: name watcher: not a proc you started
-    evil  ok   kill with a bad signal (newline, ';', not in the list, a number): refused; then KILL + forget my own works: start True; bad none; kill {'name': 'sig', 'ok': True, 'init_ms': 0.166}; forget {'name': 'sig', 'ok': True, 'init_ms': 0.336}
+    evil  ok   kill with a bad signal (newline, ';', not in the list, a number): refused; then KILL + forget my own works: start True; bad none; kill {'name': 'sig', 'ok': True, 'init_ms': 0.232}; forget {'name': 'sig', 'ok': True, 'init_ms': 0.47}
     evil  ok   list shows only my own procs: []
     evil  ok   my /tmp/<name>.out is a symlink: the daemon refuses, nothing written through it, nothing left in the table: {'ok': False, 'error': "the daemon refused the request (the reason is in the init's log)"}; target ''; mine []
     evil  ok   count limit: 16 procs start, the 17th is refused; after kill + forget none is left: started 16, then {'ok': False, 'error': 'too many procs: 16 running (limit 16)'}
     evil  ok   count limit counts what a dead proc left running: 16 that background a sleep and exit (dead), the 17th is refused; after forget a start works again and none is left: started 16, then {'ok': False, 'error': 'too many procs: 16 running (limit 16)'}; states ['dead']; after forget: {'name': 'bafter', 'stdout': '/tmp/bafter.out', 'stderr': '/tmp/bafter.err', 'ctl_ms': 
-    evil  ok   40 connections at once: at most 4 kept, the rest told busy and closed; init answers afterwards: kept 4, busy 36, []; next list 0.33 ms
-    evil  ok   2000 requests in one write: answered in order, past the burst they are refused as too many; init answers: {'ok': 100, 'rate': 1900, 'other': 0} in 0.01 s; next list 0.41 ms
-    evil  ok   slow-loris (one byte every 0.3 s): cut off after the 2 s line limit; another request served meanwhile: cut after 2.0 s: {"ok": false, "error": "request not finished within 2.0 s; closing"}; list meanwhile 0.33 ms
+    evil  ok   40 connections at once: at most 4 kept, the rest told busy and closed; init answers afterwards: kept 4, busy 36, []; next list 0.37 ms
+    evil  ok   2000 requests in one write: answered in order, past the burst they are refused as too many; init answers: {'ok': 100, 'rate': 1900, 'other': 0} in 0.01 s; next list 0.34 ms
+    evil  ok   slow-loris (one byte every 0.3 s): cut off after the 2 s line limit; another request served meanwhile: cut after 2.0 s: {"ok": false, "error": "request not finished within 2.0 s; closing"}; list meanwhile 0.47 ms
     evil  ok   an idle connection is closed after the idle limit (3 s): 3.00 s: b'{"ok": false, "error": "idle 3 s; closing"}\n'
     evil  ok   a proc started in my pack sees the socket but is refused (peer cgroup is not mine); nothing it asked for ran: probe saw socket True, reply {'ok': False, 'error': 'refused: requests are taken only from agent evil itself, not from procs started in its pack'}
     evil  ok   lone surrogates in argv, cwd, name, a key: refused as a bad request (not an init error): ['not UTF-8: a string with a lone surrogate', 'not UTF-8: a string with a lone surrogate', 'not UTF-8: a string with a lone surrogate', 'not UTF-8: a string with a lone surrogate']
     evil  ok   150 refusals with 150 different names: refused (run.py checks the init's log stays small): 
-    evil  ok   a complete request and half of the next in one write: the half one is cut after the 2 s line limit: 2.00 s: b'ue, "init_ms": 0.03}\n{"ok": false, "error": "request not finished within 2.0 s; closing"}\n'
+    evil  ok   a complete request and half of the next in one write: the half one is cut after the 2 s line limit: 2.00 s: b'e, "init_ms": 0.021}\n{"ok": false, "error": "request not finished within 2.0 s; closing"}\n'
     evil  ok   no /packs in my sky (the init reads packs from its own): []
     evil  ok   no /aos, no /cgroup in my sky: 
-    evil  ok   after all of it the init still answers and still starts my procs: list 0.44 ms; start {'name': 'last', 'stdout': '/tmp/last.out', 'stderr': '/tmp/last.err', 'ctl_ms': 40.777, 'ok': True, 'init_ms': 41.265}
+    evil  ok   after all of it the init still answers and still starts my procs: list 0.3 ms; start {'name': 'last', 'stdout': '/tmp/last.out', 'stderr': '/tmp/last.err', 'ctl_ms': 19.462, 'ok': True, 'init_ms': 20.184}
     evil  ok   60 failed starts with fresh names (stdout a symlink, 1200-byte argv): after a quota they are refused before the daemon is asked: daemon refused 19, quota refused 41, other []
     evil  done: 42 tests, 42 ok
 --- peer's log
-    peer  done: 152 starts, max 72.26 ms, errors []
+    peer  done: 149 starts, max 152.7 ms, errors []
     daemon exit 0; daemon stderr (last lines): aos-daemon: start evil.q18 failed: StartFailed stdout /tmp/q18.out in evil's ns (a symlink is on the way; give the real path): Too many levels of symbolic links | aos-daemon: proc evil exited: code 0 | aos-daemon: proc init exited: code 0 | aos-daemon: exiting (init code 0, on_init_exit exit, exit_code init), code 0
 --- checks
-PASS init and agent ran to the end, daemon exit 0, no errors (agent's, init's): exit 0, agent errors [], init errors [], agents {'agent': {'exit': 'code 0', 'expect_cgroup': '0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1827284.scope/p-agent-2/self', 'end_from': 'events'}, 'evil': {'exit': 'code 0', 'expect_cgroup': '0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1827284.scope/p-evil-71/self', 'end_from': 'events'}, 'peer': {'exit': 'code 0', 'expect_cgroup': '0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1827284.scope/p-peer-72/self', 'end_from': 'events'}}
+PASS init and agent ran to the end, daemon exit 0, no errors (agent's, init's): exit 0, agent errors [], init errors [], agents {'agent': {'exit': 'code 0', 'expect_cgroup': '0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1970113.scope/p-agent-2/self', 'end_from': 'events'}, 'evil': {'exit': 'code 0', 'expect_cgroup': '0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1970113.scope/p-evil-71/self', 'end_from': 'events'}, 'peer': {'exit': 'code 0', 'expect_cgroup': '0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1970113.scope/p-peer-72/self', 'end_from': 'events'}}
 PASS build prints the winner: /usr/local/bin/tool from C over B over A: /usr/local/bin/tool: c wins over b, a
 PASS the proc runs C's version (the launcher, then C's real tool): readlink ../libexec/scn/drop, tool C, exit code 0
 PASS outer limits on the agent's cgroup (pack 1: cpu 50%, mem 512M, pids 64): /cgroup/p-agent-2: {'cpu.max': '50000 100000', 'memory.max': '536870912', 'pids.max': '64'}
 PASS inner limits on the tool's cgroup (pack 2: cpu 25%, mem 128M, pids 16), its folder under the agent's: /cgroup/p-agent-2/p-agent.tool1-4: {'cpu.max': '25000 100000', 'memory.max': '134217728', 'pids.max': '16'}; parent folder /cgroup/p-agent-2
-PASS the tool's /proc/self/cgroup is the chain .../p-agent-N/p-agent.tool1-M/self: .slice/user@1000.service/app.slice/aos-daemon-1827284.scope/p-agent-2/p-agent.tool1-4/self
+PASS the tool's /proc/self/cgroup is the chain .../p-agent-N/p-agent.tool1-M/self: .slice/user@1000.service/app.slice/aos-daemon-1970113.scope/p-agent-2/p-agent.tool1-4/self
 PASS memory: effective = the smaller one (200 MB: killed in the tool under 128M, fine in the agent under 512M): tool child exit -9, agent child exit 0
 PASS fork bomb stopped at the inner pids limit (16, not the agent's 64): forked 15, then Resource temporarily unavailable
-PASS cpu: the tool gets about 25% of a CPU, the agent about 50%: tool 0.259, agent 0.506 (busy loop 0.4 s each)
+PASS cpu: the tool gets about 25% of a CPU, the agent about 50%: tool 0.230, agent 0.495 (busy loop 0.4 s each)
 PASS net: none in both (the tool has only lo, connect fails; it shares the agent's netns): tool devs ['lo'], connect error: Network is unreachable; locks: net: agent's network namespace (loopback only)
 PASS outer masks (pack 1): /etc/hostname empty, /usr/share/doc empty, for the agent and the tool: host: 5 bytes, 295 entries; agent file of 0 bytes / dir with 0 entries; tool file of 0 bytes / dir with 0 entries
 PASS inner masks (pack 2): /work/agent, /data/a/private.txt, /llm hidden from the tool, visible to the agent: tool {'/work/agent': 'dir with 0 entries', '/data/a/private.txt': 'file of 0 bytes', '/llm': 'dir with 0 entries'}; agent {'/work/agent': 'dir with 3 entries', '/data/a/private.txt': 'file of 67 bytes', '/llm': 'dir with 4 entries'}
@@ -106,50 +106,55 @@ PASS neither the tool nor the agent has the daemon directory (/aos, /cgroup): to
 PASS helper1 ran from layer D (/opt/x/helper1): helper1 from layer D (args: from-tool)
 PASS helper2 ran from the host base (/usr/bin/sha256sum, same bytes as the host's): binary sha 081340b4df70..., output 58186e55a482f8f6fc6b2f113a58fd30d8040fbb
 PASS /data/a read from layer E: 'data a from layer E\n'
-PASS /live/b read from the live proc (status changes, sock answers, its host PID): tick 3 time 1795954725.589 pid 1827201 -> tick 4 time 1795954726.089 pid 1827201; sock 'liveproc pid 1827201 answer 1'
-PASS /work/c read and written (a --rw folder of the host): host result.txt: 'tool C was here; input was: input from the host for /work/c: nonce-1827190-64390'
-PASS the basket received the launcher's drop (the watcher renamed it to .told): ['46057.677929-16-tool.drop.told'], argv ['/usr/local/bin/tool', 'summarize', '/data/a']
-PASS the watcher (a proc started -in the agent, cgroup under the agent's) noticed it: 37.5 ms after the drop; watcher cgroup /cgroup/p-agent-2/p-agent.watcher-3
+PASS /live/b read from the live proc (status changes, sock answers, its host PID): tick 3 time 1795955541.028 pid 1970002 -> tick 4 time 1795955541.528 pid 1970002; sock 'liveproc pid 1970002 answer 1'
+PASS /work/c read and written (a --rw folder of the host): host result.txt: 'tool C was here; input was: input from the host for /work/c: nonce-1969989-b4b0b'
+PASS the basket received the launcher's drop (the watcher renamed it to .told): ['46873.182646-16-tool.drop.told'], argv ['/usr/local/bin/tool', 'summarize', '/data/a']
+PASS the watcher (a proc started -in the agent, cgroup under the agent's) noticed it: 165.3 ms after the drop; watcher cgroup /cgroup/p-agent-2/p-agent.watcher-3
 PASS the agent was notified and handled it, with one fake LLM request through /llm: llm code 200, answer 'FAKE OK (llm kernel in fake mode; no model was cal', ledger lines 1
-PASS the tool did not wait: launcher passed in < 5 ms, the tool was dead before the agent finished handling: launcher 29.0 us; tool dead 940 ms before handled
+PASS the tool did not wait: launcher passed in < 5 ms, the tool was dead before the agent finished handling: launcher 35.0 us; tool dead 1068 ms before handled
 PASS measurements done (start times, launcher, watcher latency 20 of 20)
 --- checks: the agent as an ordinary proc
 PASS the agent is an ordinary proc: its own Landlock domain, no /aos, no /cgroup; the init has /aos: agent: landlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket | init: landlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket; init asked for it (locks.landlock true)
 PASS the agent cannot reach ctl: /proc/<pid>/root|cwd/aos/ctl|status of every other process refused; signal 0 to the init and the daemon refused: paths {'EACCES': 8}; signal 0: init (pid 5) ['EPERM'], daemon ['EPERM']; all ['EPERM']
 PASS every proc the agent asked for was started -in agent (parent agent, cgroup under its, pack tool/watcher): 68 procs; wrong: none
 PASS the agent is not told host paths (no SCN_HOST_WORK; the init builds the configs)
-PASS hop measured: request -> tool exec'd, N=20: median 2.3 ms (p90 2.478); the init's own part (ctl write -> back) for tool1: 1.866 ms of 2.343
+PASS hop measured: request -> tool exec'd, N=20: median 2.212 ms (p90 2.661); the init's own part (ctl write -> back) for tool1: 34.302 ms of 34.859
 PASS the init learned each agent's end from the daemon's events file (no polling of /aos while they ran): {"agent": "events", "evil": "events", "peer": "events"}
-PASS the agent waits for its procs with one wait request each (no list loop): every proc it waited for ended (dead), exit -> agent has the reply median < 50 ms (a long one is several requests: each ends at 10 s or at the connection's age): 36 waits ended dead (init: {'n': 37, 'dead': 36, 'timed_out': 1, 'max_s': 4.84}); exit -> notified median 0.81 ms, p90 1.17, max 1.25
-PASS the init's events reader read to the end without losing lines (no lost A..B) and routed every agent's exits to that agent only: lines 945, exits 308, routed {'agent': 69, 'peer': 154, 'evil': 85}, not ours 0, stale 0, lost [], end None
+PASS the agent waits for its procs with one wait request each (no list loop): every proc it waited for ended (dead), exit -> agent has the reply median < 50 ms (a long one is several requests: each ends at 10 s or at the connection's age): 36 waits ended dead (init: {'n': 37, 'dead': 36, 'timed_out': 1, 'max_s': 5.0}); exit -> notified median 0.63 ms, p90 1.1, max 3.53
+PASS the init's events reader read to the end without losing lines (no lost A..B) and routed every agent's exits to that agent only: lines 918, exits 299, routed {'agent': 69, 'peer': 151, 'evil': 79}, not ours 0, stale 0, lost [], end None
 PASS the init writes no config files (ctl start -json): its folder holds only its sockets, its own config and its record: 0 other files: []
 PASS the agent's pack has no /packs (the init reads packs from its own sky)
 PASS fair ctl: a caller interrupted while waiting for its turn does not block the ones after it (in-process test of the init's FairCtl): order ['b interrupted', 'a', 'c']
 PASS L-4/L-5: a proc counts as done only when read as dead with populated 0 (unreadable counts as running); that answer is kept: {"a": true, "b": false, "c": true, "d": true, "e": true, "b again, files gone": false}
 PASS L-5: start checks names before reading /aos, and the live count stops at the limit: names full: 0 reads, 'too many names kept: 64 (forget some)'; 26 owned: 16 reads, 'too many procs: 16 running (limit 16)'
-PASS L-3: the init gives the connection slot back before its last line (closing reply, idle): [[{"procs": [], "ok": true, "init_ms": 0.048, "closing": true}, 0], [{"ok": false, "error": "idle 0 s; closing"}, 0]]
+PASS L-3: the init gives the connection slot back before its last line (closing reply, idle): [[{"procs": [], "ok": true, "init_ms": 0.072, "closing": true}, 0], [{"ok": false, "error": "idle 0 s; closing"}, 0]]
 PASS L-1: after its own timeout the client drops the connection and does not send again; the next request connects again and gets its own reply: error TimeoutError, dropped True, next reply {'ok': True, 'n': 2}, server saw [('first', 1), ('second', 1)], reconnects 1
 PASS events reader (in-process): exits go only to the agent the name belongs to (a vs ab), an old pid of a reused name is ignored, an early exit waits for its start, odd lines are skipped, lost A..B reads the live entries' state: {}
 PASS wait (in-process): woken by the exit line (not by time), times out when told, and when the events reader ends it reads the daemon's state instead: {"timeout": [{"name": "v", "state": "alive", "timed_out": true}, 0.3], "woken": [{"name": "w", "state": "dead", "exit": "code 0", "t_exit": 1795953600.0}, 0.6], "reader ended": [{"name": "v", "state": "dead", "exit": "signal 15 SIGTERM", "t_exit": null}, 0.2]}
+PASS review of 09070522c L-1 (in-process): the init's record dumped 2695 times while 6958 waits of 40 agents finished: every dump written, no wait failed; a dump that cannot be written returns False (does not raise, the exit code stays): dumps not written: []; wait errors []; unwritable path -> False
+PASS review of 09070522c L-2 (in-process): while a start counts its 10 live procs (30 ms each, outside the table lock), an exit line for that agent is handled at once (< 20 ms): exit handled in 0.0 ms (routed); start: you are not running; after it: entry False, inflight 0
+PASS review of 09070522c L-3 (in-process): kill, forget and list by name refuse an entry still starting; a start whose entry went away while it started does not put it back (no ghost); a normal start still ends with its entry, not starting: while starting: {"kill": "name x: still starting (ask again when its start is back)", "forget": "name x: still starting (ask again when its start is back)", "list": "name x: still starting (ask again when its start is back)"}; went away: ghost False, 'name g: gone from the table while it started (init error)'; normal start h -> {'req': 'h', 'pack': 'p', 'outs': ('/tmp/h.out', '/tmp/h.err'), 'pid': None}
+PASS review of 09070522c L-4 (in-process): list and the resync after lost events mark only the entry they read the state for, not a new one started under the name meanwhile: new entry marked dead by list None, by resync None
+PASS review of 09070522c, note (in-process): the daemon's error is taken from the status line that starts with aos_ctl_error: (split on \n only, not U+2028): No such file or directory: CommandUnknown real
 --- checks: a malicious agent against the small init (its own attempts)
 PASS attack: overlap: kill / list / forget of the live peer agent's procs (sleeper, t0, t1) by their names: refused; my list is empty: list []
 PASS attack: wait on names that are not mine (the peer's live sleeper and t0/t1, the agents, the init, dotted names): refused at once: 11 refused in 0.07 s
 PASS attack: wait with a bad timeout (negative, over 30, 1e9, a string, true, null, a list, an object, NaN, Infinity) or an extra key: refused: ['timeout: a number of seconds, 0 to 30', 'timeout: a number of seconds, 0 to 30', 'timeout: a number of seconds, 0 to 30', 'timeout: a number of seconds, 0 to 30', 'timeout: a number of seconds, 0 to 30', 'timeout: a number of seconds, 0 to 30', 'timeout: a number of seconds, 0 to 30', 'timeout: a number of seconds, 0 to 30', 'timeout: a number of seconds, 0 to 30', 'timeout: a number of seconds, 0 to 30', 'timeout: a number of seconds, 0 to 30', "keys not taken: ['names'] (the init builds the pro"]
 PASS attack: 4 connections wait on my own t25, t26, t27, sleeper (sleep 30) while the peer's procs of those names end: no wake-up from theirs (mine time out after 4 s); a 5th connection is busy: wrong {}; 5th {'ok': False, 'error': 'busy: 4 connections open already'}
-PASS attack: a wait that asks for 30 s ends at the connection's age limit (5 s here) with closing: true: ({'name': 'sleeper', 'state': 'alive', 'timed_out': True, 'ok': True, 'init_ms': 5000.054, 'closing': True}, 5.001)
+PASS attack: a wait that asks for 30 s ends at the connection's age limit (5 s here) with closing: true: ({'name': 'sleeper', 'state': 'alive', 'timed_out': True, 'ok': True, 'init_ms': 5000.062, 'closing': True}, 5.001)
 PASS attack: after kill KILL, a wait on each returns dead with its exit (signal 9 SIGKILL), at once: 0.03 s: {'t25': ('dead', 'signal 9 SIGKILL'), 't26': ('dead', 'signal 9 SIGKILL'), 't27': ('dead', 'signal 9 SIGKILL'), 'sleeper': ('dead', 'signal 9 SIGKILL')}
-PASS attack: thousands of waits sent and never read: the init stays quick for my other connection: sent 49400 bytes; list on another connection 0.53 ms
-PASS attack: overlap: 4 connections keep starting procs in a CPU-starved pack (evil-slow) for a while; all accepted: 42 starts, median 203.1 ms, errors []
+PASS attack: thousands of waits sent and never read: the init stays quick for my other connection: sent 49400 bytes; list on another connection 0.35 ms
+PASS attack: overlap: 4 connections keep starting procs in a CPU-starved pack (evil-slow) for a while; all accepted: 36 starts, median 289.9 ms, errors []
 PASS attack: overlap: after it, my list is empty
-PASS attack: oversized request (1 MiB without a newline): refused, connection closed, init answers: {'ok': False, 'error': 'request longer than 8192 bytes; closing'}; next list 0.37 ms
+PASS attack: oversized request (1 MiB without a newline): refused, connection closed, init answers: {'ok': False, 'error': 'request longer than 8192 bytes; closing'}; next list 0.2 ms
 PASS attack: garbage JSON: refused: {'ok': False, 'error': 'not JSON (JSONDecodeError)'}
 PASS attack: bytes that are not UTF-8: refused: {'ok': False, 'error': 'not JSON (UnicodeDecodeError)'}
-PASS attack: 4000-deep nesting (Python's recursion limit): refused, init answers: {'ok': False, 'error': 'not JSON (JSONDecodeError)'}; next list 0.23 ms
+PASS attack: 4000-deep nesting (Python's recursion limit): refused, init answers: {'ok': False, 'error': 'not JSON (JSONDecodeError)'}; next list 0.29 ms
 PASS attack: JSON that is not an object (list, string, number, null): refused: {'ok': False, 'error': 'a request is one JSON object'}
 PASS attack: duplicate key (pack twice, second one another agent's): refused: {'ok': False, 'error': "duplicate key 'pack'"}
 PASS attack: empty line: refused: {'ok': False, 'error': 'not JSON (JSONDecodeError)'}
 PASS attack: unknown op: refused: {'ok': False, 'error': "op must be one of ['forget', 'kill', 'list', 'start', 'wait']"}
-PASS attack: half a request then disconnect; a client that never reads replies: init answers others: sent 116900 bytes unread; next list 0.3 ms
+PASS attack: half a request then disconnect; a client that never reads replies: init answers others: sent 116900 bytes unread; next list 0.35 ms
 PASS attack: smuggling binds / ns / uid / role / locks / net / env / stdout / inside / daemon_access / parent: all refused: 14 keys, each: keys not taken: ['uid'] (the init builds the proc's config itself; a request names only ['
 PASS attack: a whole daemon config as the request (pack.json + an rw bind of /home + uid): refused: {'ok': False, 'error': "keys not taken: ['ns', 'uid'] (the init builds the proc's config itself; a request names only ['argv', 'cwd', 'name', 'op', 'pack'])"}
 PASS attack: another agent's pack (tool, watcher), an agent pack, the init's pack, my own top pack: refused: pack tool: not one of yours (evil-tool, evil-slow)
@@ -157,60 +162,60 @@ PASS attack: path tricks in the pack name (../, /abs, trailing /, NUL, newline, 
 PASS attack: name tricks (newline = a second ctl line, spaces, dots, ../, NUL, 41 chars, non-strings): all refused: 14 tricks
 PASS attack: argv / cwd tricks (not a list, empty, 65 items, non-strings, relative, NUL, 5000 bytes, .., //): all refused: 13 cases
 PASS attack: kill / forget / list of procs I did not start (the other agent, its tools, the init, myself): refused: name watcher: not a proc you started
-PASS attack: kill with a bad signal (newline, ';', not in the list, a number): refused; then KILL + forget my own works: start True; bad none; kill {'name': 'sig', 'ok': True, 'init_ms': 0.166}; forget {'name': 'sig', 'ok': True, 'init_ms': 0.336}
+PASS attack: kill with a bad signal (newline, ';', not in the list, a number): refused; then KILL + forget my own works: start True; bad none; kill {'name': 'sig', 'ok': True, 'init_ms': 0.232}; forget {'name': 'sig', 'ok': True, 'init_ms': 0.47}
 PASS attack: list shows only my own procs: []
 PASS attack: my /tmp/<name>.out is a symlink: the daemon refuses, nothing written through it, nothing left in the table: {'ok': False, 'error': "the daemon refused the request (the reason is in the init's log)"}; target ''; mine []
 PASS attack: count limit: 16 procs start, the 17th is refused; after kill + forget none is left: started 16, then {'ok': False, 'error': 'too many procs: 16 running (limit 16)'}
-PASS attack: count limit counts what a dead proc left running: 16 that background a sleep and exit (dead), the 17th is refused; after forget a start works again and none is left: started 16, then {'ok': False, 'error': 'too many procs: 16 running (limit 16)'}; states ['dead']; after forget: {'name': 'bafter', 'stdout': '/tmp/bafter.out', 'stderr': '/tmp/bafter.err', 'ctl_ms': 30.052, 'ok': True, 'init_ms': 30.53}
-PASS attack: 40 connections at once: at most 4 kept, the rest told busy and closed; init answers afterwards: kept 4, busy 36, []; next list 0.33 ms
-PASS attack: 2000 requests in one write: answered in order, past the burst they are refused as too many; init answers: {'ok': 100, 'rate': 1900, 'other': 0} in 0.01 s; next list 0.41 ms
-PASS attack: slow-loris (one byte every 0.3 s): cut off after the 2 s line limit; another request served meanwhile: cut after 2.0 s: {"ok": false, "error": "request not finished within 2.0 s; closing"}; list meanwhile 0.33 ms
+PASS attack: count limit counts what a dead proc left running: 16 that background a sleep and exit (dead), the 17th is refused; after forget a start works again and none is left: started 16, then {'ok': False, 'error': 'too many procs: 16 running (limit 16)'}; states ['dead']; after forget: {'name': 'bafter', 'stdout': '/tmp/bafter.out', 'stderr': '/tmp/bafter.err', 'ctl_ms': 20.968, 'ok': True, 'init_ms': 21.7}
+PASS attack: 40 connections at once: at most 4 kept, the rest told busy and closed; init answers afterwards: kept 4, busy 36, []; next list 0.37 ms
+PASS attack: 2000 requests in one write: answered in order, past the burst they are refused as too many; init answers: {'ok': 100, 'rate': 1900, 'other': 0} in 0.01 s; next list 0.34 ms
+PASS attack: slow-loris (one byte every 0.3 s): cut off after the 2 s line limit; another request served meanwhile: cut after 2.0 s: {"ok": false, "error": "request not finished within 2.0 s; closing"}; list meanwhile 0.47 ms
 PASS attack: an idle connection is closed after the idle limit (3 s): 3.00 s: b'{"ok": false, "error": "idle 3 s; closing"}\n'
 PASS attack: a proc started in my pack sees the socket but is refused (peer cgroup is not mine); nothing it asked for ran: probe saw socket True, reply {'ok': False, 'error': 'refused: requests are taken only from agent evil itself, not from procs started in its pack'}
 PASS attack: lone surrogates in argv, cwd, name, a key: refused as a bad request (not an init error): ['not UTF-8: a string with a lone surrogate', 'not UTF-8: a string with a lone surrogate', 'not UTF-8: a string with a lone surrogate', 'not UTF-8: a string with a lone surrogate']
 PASS attack: 150 refusals with 150 different names: refused (run.py checks the init's log stays small)
-PASS attack: a complete request and half of the next in one write: the half one is cut after the 2 s line limit: 2.00 s: b'ue, "init_ms": 0.03}\n{"ok": false, "error": "request not finished within 2.0 s; closing"}\n'
+PASS attack: a complete request and half of the next in one write: the half one is cut after the 2 s line limit: 2.00 s: b'e, "init_ms": 0.021}\n{"ok": false, "error": "request not finished within 2.0 s; closing"}\n'
 PASS attack: no /packs in my sky (the init reads packs from its own): []
 PASS attack: no /aos, no /cgroup in my sky
-PASS attack: after all of it the init still answers and still starts my procs: list 0.44 ms; start {'name': 'last', 'stdout': '/tmp/last.out', 'stderr': '/tmp/last.err', 'ctl_ms': 40.777, 'ok': True, 'init_ms': 41.265}
+PASS attack: after all of it the init still answers and still starts my procs: list 0.3 ms; start {'name': 'last', 'stdout': '/tmp/last.out', 'stderr': '/tmp/last.err', 'ctl_ms': 19.462, 'ok': True, 'init_ms': 20.184}
 PASS attack: 60 failed starts with fresh names (stdout a symlink, 1200-byte argv): after a quota they are refused before the daemon is asked: daemon refused 19, quota refused 41, other []
 PASS the malicious agent made all 42 attempts and did not crash: 42 attempts; errors []
 PASS seen from the init: only the malicious agent's legal starts happened (evil-tool / evil-slow pack, parent evil); no top-level proc besides the three agents: 42 started; wrong none; others none
-PASS seen from the init: refused peers only at the malicious agent's socket: the probe started in its pack, and nothing from another agent: {"evil": {"n": 1, "first": [{"pid": 1156, "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1827284.scope/p-evil-71/p-evil.probe-309/self"}]}}
-PASS the init survived: no errors inside it (nor in its request handling), the malicious agent ended normally: errors []; handler errors []; evil {'exit': 'code 0', 'expect_cgroup': '0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1827284.scope/p-evil-71/self', 'end_from': 'events'}
+PASS seen from the init: refused peers only at the malicious agent's socket: the probe started in its pack, and nothing from another agent: {"evil": {"n": 1, "first": [{"pid": 1148, "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1970113.scope/p-evil-71/p-evil.probe-300/self"}]}}
+PASS the init survived: no errors inside it (nor in its request handling), the malicious agent ended normally: errors []; handler errors []; evil {'exit': 'code 0', 'expect_cgroup': '0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1970113.scope/p-evil-71/self', 'end_from': 'events'}
 PASS the init's log stays small: refusal counts keyed by fixed reasons (no request text in the keys), at most 40 keys: 25 keys; with request text: []
 --- checks: the malicious agent and a well-behaved one at the same time
-PASS the malicious agent sees no host path: none in its environment, no /packs, none in the init's replies: host temp folder /tmp/pk1129s-f9i6pwgp in what it saw: False; /packs False; 198 replies
-PASS the peer agent ran next to it to the end: its sleeper still alive after the kill attempts, exit 0: sleeper alive; errors []; peer {'exit': 'code 0', 'expect_cgroup': '0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1827284.scope/p-peer-72/self', 'end_from': 'events'}
+PASS the malicious agent sees no host path: none in its environment, no /packs, none in the init's replies: host temp folder /tmp/pk1129s-dhnjt3ml in what it saw: False; /packs False; 198 replies
+PASS the peer agent ran next to it to the end: its sleeper still alive after the kill attempts, exit 0: sleeper alive; errors []; peer {'exit': 'code 0', 'expect_cgroup': '0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1970113.scope/p-peer-72/self', 'end_from': 'events'}
 PASS connection age limit (5 s here): the peer polls list every 0.25 s across it through one client; every request got its own reply, the client connected again when the init closed: 26 requests, 2 reconnects, wrong replies []; peer errors []
 PASS an agent never hears of another agent's procs: the peer's t25..t27 ended while the malicious agent waited on its own t25..t27 (same short names); its waits all timed out: peer's ended inside the window: ['peer.t25', 'peer.t26', 'peer.t27'] of ['peer.t25', 'peer.t26', 'peer.t27']; evil's timed out: ['t25', 't26', 't27']
-PASS the peer waits for each of its procs while the malicious agent holds waits and floods: every wait dead with code 0, exit -> notified median < 50 ms, max < 1000 ms: 152 waits; not dead/code 0: []; latency median 0.83, p90 1.19, max 1.7 ms
-PASS the init's events reader was never held up by the agents: daemon time of an event -> the init has read it, max < 250 ms over the whole run: 945 lines; lag median 0.5 ms, p90 0.91, max 1.06; lost []
-PASS fair ctl (the init's record): while one of the peer's ctl writes waited, at most 1 write of another agent went first (the malicious agent has 4 connections busy): {"init": {"n": 3, "max_others_first": 0}, "agent": {"n": 137, "max_others_first": 0}, "peer": {"n": 307, "max_others_first": 1}, "evil": {"n": 210, "max_others_first": 1}}
-PASS fair ctl (seen by the peer): each of its starts waits at most for about one of the malicious agent's (max < 1.5 x its longest ctl hold + 100 ms; p90 < 2 x its median hold + 30 ms): peer starts 152: median 29.39, p90 49.81, max 72.26 ms; evil ctl holds 42: median 98.29, max 152.43 ms; bound 329 ms
+PASS the peer waits for each of its procs while the malicious agent holds waits and floods: every wait dead with code 0, exit -> notified median < 50 ms, max < 1000 ms: 149 waits; not dead/code 0: []; latency median 0.96, p90 1.32, max 1.98 ms
+PASS the init's events reader was never held up by the agents: daemon time of an event -> the init has read it, max < 250 ms over the whole run: 918 lines; lag median 0.54 ms, p90 0.92, max 1.27; lost []
+PASS fair ctl (the init's record): while one of the peer's ctl writes waited, at most 1 write of another agent went first (the malicious agent has 4 connections busy): {"init": {"n": 3, "max_others_first": 0}, "agent": {"n": 137, "max_others_first": 0}, "peer": {"n": 301, "max_others_first": 1}, "evil": {"n": 198, "max_others_first": 1}}
+PASS fair ctl (seen by the peer): each of its starts waits at most for about one of the malicious agent's (max < 1.5 x its longest ctl hold + 100 ms; p90 < 2 x its median hold + 30 ms): peer starts 149: median 29.47, p90 51.53, max 152.7 ms; evil ctl holds 36: median 102.49, max 181.64 ms; bound 372 ms
 PASS leftovers after = 0 (processes, mounts, scopes, temp folders with pk1129s; the daemon's own cgroup): 0, 0, 0, 0
 --- numbers
-    llm_kernel_start_ms: 76.5
-    pack_build_3_ms: 141.7
-    daemon_up_to_exit_s: 41.46
-    chain_ms (tool call -> agent handled it; includes think): 1562.7
-    chain_ms (tool call -> agent notified): 39.7
-    tool_call_to_dead_ms: 622.5
-    ctl_start_in_ms (write -> exec'd): 2.43
-    drop_to_notified_ms (the story's drop): 37.6
-    launcher_drop_us (inside the launcher: start -> note renamed): 29.0
-    launcher_to_tool_main_ms (incl. python start): 14.47
-    llm_request_ms (llm_ask.py process, one fake request): 22.8
-    m_start_ms: {"direct subprocess": {"n": 20, "median": 0.217, "p90": 0.247, "min": 0.184, "max": 0.254}, "start -in agent (tool pack)": {"n": 20, "median": 2.398, "p90": 2.561, "min": 2.188, "max": 3.062}, "start call only (-> exec'd)": {"n": 20, "median": 2.3, "p90": 2.478, "min": 2.11, "max": 2.97}, "start -in agent, then list until dead (old way)": {"n": 20, "median": 2.403, "p90": 2.763, "min": 2.18, "max": 2.915}, "sleep 0.05: start -in, then wait until dead": {"n": 10, "median": 82.728, "p90": 89.532, "min": 65.665, "max": 89.532}, "sleep 0.05: start -in, then list until dead": {"n": 10, "median": 86.783, "p90": 90.771, "min": 75.101, "max": 90.771}}
-    m_launcher: {"ms": {"direct /usr/bin/true": {"n": 200, "median": 0.241, "p90": 0.369, "min": 0.141}, "launcher /usr/local/bin/noop": {"n": 200, "median": 0.451, "p90": 0.64, "min": 0.27}}, "notes_written": 210}
-    m_latency: {"n": 20, "poll_s": 0.2, "dropper_exit": "code 0", "drop_to_notified_ms": {"n": 20, "median": 91.539, "p90": 175.637, "min": 21.264, "max": 199.535}, "drop_to_seen_ms": {"n": 20, "median": 91.398, "p90": 175.475, "min": 20.955, "max": 199.386}, "seen_to_notified_ms": {"n": 20, "median": 0.166, "p90": 0.309, "min": 0.132, "max": 0.316}}
-    m_notify_ms: {"n": 36, "median": 0.81, "p90": 1.17, "min": 0.17, "max": 1.25}
-    start_call_split_ms (start -in /bin/true: whole call; ctl write alone; the rest = the hop): {"whole": {"n": 20, "median": 2.297, "p90": 2.475}, "ctl": {"n": 20, "median": 1.842, "p90": 2.019}, "rest": {"n": 20, "median": 0.447, "p90": 0.526}}
-    timeline_ms: [["watcher hello", 0.0], ["agent: tool call (ctl start -in)", 0.1], ["drop written by the launcher", 2.2], ["ctl start returned (tool exec'd)", 2.5], ["tool main() started", 16.6], ["watcher saw the drop", 39.7], ["agent notified", 39.8], ["llm answered", 62.7], ["tool finished its work", 618.4], ["agent: tool proc dead", 622.6], ["agent handled it", 1562.8]]
-    init_rejections: {"agent: connection too old": 2, "evil: name": 211, "evil: timeout": 11, "evil: keys not taken": 16, "evil: busy": 37, "peer: connection too old": 4, "evil: connection too old": 1, "evil: reply not taken": 2, "evil: line too long": 1, "evil: not JSON": 4, "evil: a request is one JSON object": 4, "evil: duplicate key": 1, "evil: op must be one of": 1, "evil: pack": 23, "evil: argv": 6, "evil: argv[0]": 1, "evil: cwd": 6, "evil: signal": 5, "evil: daemon refused": 20, "evil: too many procs": 2, "evil: rate": 1900, "evil: line timeout": 2, "evil: idle": 1, "evil: not UTF-8": 4, "evil: too many failed starts": 41}
-    events_reader: {"lines": 945, "exits": 308, "routed": {"agent": 69, "peer": 154, "evil": 85}, "not_ours": 0, "stale": 0, "lost": [], "max_lag_ms": 1.06, "lag_ms_median": 0.5}
-    init_waits: {"agent": {"n": 37, "dead": 36, "timed_out": 1, "max_s": 4.84}, "peer": {"n": 153, "dead": 153, "timed_out": 0, "max_s": 0.0}, "evil": {"n": 81, "dead": 77, "timed_out": 4, "max_s": 5.0}}
-    peer_exit_to_notified_ms: {"n": 152, "median": 0.83, "p90": 1.19, "max": 1.7}
+    llm_kernel_start_ms: 61.5
+    pack_build_3_ms: 144.3
+    daemon_up_to_exit_s: 41.77
+    chain_ms (tool call -> agent handled it; includes think): 1722.0
+    chain_ms (tool call -> agent notified): 200.2
+    tool_call_to_dead_ms: 654.4
+    ctl_start_in_ms (write -> exec'd): 34.98
+    drop_to_notified_ms (the story's drop): 165.5
+    launcher_drop_us (inside the launcher: start -> note renamed): 35.0
+    launcher_to_tool_main_ms (incl. python start): 13.68
+    llm_request_ms (llm_ask.py process, one fake request): 21.7
+    m_start_ms: {"direct subprocess": {"n": 20, "median": 0.207, "p90": 0.223, "min": 0.173, "max": 0.239}, "start -in agent (tool pack)": {"n": 20, "median": 2.303, "p90": 2.82, "min": 2.158, "max": 4.889}, "start call only (-> exec'd)": {"n": 20, "median": 2.212, "p90": 2.661, "min": 2.075, "max": 2.714}, "start -in agent, then list until dead (old way)": {"n": 20, "median": 2.333, "p90": 2.421, "min": 2.201, "max": 2.807}, "sleep 0.05: start -in, then wait until dead": {"n": 10, "median": 82.845, "p90": 96.0, "min": 69.835, "max": 96.0}, "sleep 0.05: start -in, then list until dead": {"n": 10, "median": 86.069, "p90": 92.906, "min": 71.074, "max": 92.906}}
+    m_launcher: {"ms": {"direct /usr/bin/true": {"n": 200, "median": 0.229, "p90": 0.362, "min": 0.141}, "launcher /usr/local/bin/noop": {"n": 200, "median": 0.399, "p90": 0.647, "min": 0.278}}, "notes_written": 210}
+    m_latency: {"n": 20, "poll_s": 0.2, "dropper_exit": "code 0", "drop_to_notified_ms": {"n": 20, "median": 95.994, "p90": 187.509, "min": 1.129, "max": 194.078}, "drop_to_seen_ms": {"n": 20, "median": 95.842, "p90": 187.301, "min": 0.929, "max": 193.931}, "seen_to_notified_ms": {"n": 20, "median": 0.188, "p90": 0.345, "min": 0.145, "max": 0.35}}
+    m_notify_ms: {"n": 36, "median": 0.63, "p90": 1.1, "min": 0.19, "max": 3.53}
+    start_call_split_ms (start -in /bin/true: whole call; ctl write alone; the rest = the hop): {"whole": {"n": 20, "median": 2.209, "p90": 2.657}, "ctl": {"n": 20, "median": 1.75, "p90": 2.179}, "rest": {"n": 20, "median": 0.439, "p90": 0.576}}
+    timeline_ms: [["watcher hello", 0.0], ["agent: tool call (ctl start -in)", 0.1], ["drop written by the launcher", 34.8], ["ctl start returned (tool exec'd)", 35.1], ["tool main() started", 48.5], ["watcher saw the drop", 200.1], ["agent notified", 200.3], ["llm answered", 222.1], ["tool finished its work", 650.5], ["agent: tool proc dead", 654.5], ["agent handled it", 1722.1]]
+    init_rejections: {"agent: connection too old": 3, "evil: name": 211, "evil: timeout": 11, "evil: keys not taken": 16, "evil: busy": 37, "peer: connection too old": 4, "evil: connection too old": 1, "evil: reply not taken": 2, "evil: line too long": 1, "evil: not JSON": 4, "evil: a request is one JSON object": 4, "evil: duplicate key": 1, "evil: op must be one of": 1, "evil: pack": 23, "evil: argv": 6, "evil: argv[0]": 1, "evil: cwd": 6, "evil: signal": 5, "evil: daemon refused": 20, "evil: too many procs": 2, "evil: rate": 1900, "evil: line timeout": 2, "evil: idle": 1, "evil: not UTF-8": 4, "evil: too many failed starts": 41}
+    events_reader: {"lines": 918, "exits": 299, "routed": {"agent": 69, "peer": 151, "evil": 79}, "not_ours": 0, "stale": 0, "lost": [], "max_lag_ms": 1.27, "lag_ms_median": 0.54}
+    init_waits: {"agent": {"n": 37, "dead": 36, "timed_out": 1, "max_s": 5.0}, "evil": {"n": 81, "dead": 77, "timed_out": 4, "max_s": 5.0}, "peer": {"n": 150, "dead": 150, "timed_out": 0, "max_s": 0.002}}
+    peer_exit_to_notified_ms: {"n": 149, "median": 0.96, "p90": 1.32, "max": 1.98}
     llm_kernel_last_line: "llm-kernel: pk1129s-llm: 1 answered (fake), 0 refused, 0 upstream errors; 1 of 5 used"
-    whole_run_s: 44.33
-96 of 96 PASS
+    whole_run_s: 46.52
+101 of 101 PASS

@@ -190,11 +190,11 @@ aos-daemon（1 號）
 | 出錯時 | 每條連線一條執行緒，什麼錯都接住、只回 `{"ok": false}`；開不了執行緒就把連線名額還回去；收連線的那條也接住一切。處理請求時沒料到的錯記在 `handler_errors`，**不影響 init 的退出碼**（只有 init 自己的錯，例如起不了 agent，記在 `errors`、退出 1） |
 | daemon 的錯 | daemon 拒了的時候 agent 只拿到固定一句 `the daemon refused the request (the reason is in the init's log)`；daemon 的原文（可能有主機路徑）只記在 init 的紀錄 |
 | 設定 | **不寫檔了**（11-29 晚）：`json.dumps(設定, ensure_ascii=False, separators=(",", ":"))` 一行，接在 `start [-in <agent>] -json ` 後面一次 `os.write` 進 ctl。字串裡的換行等控制字元 json 本來就寫成 `\n`、`\u0001`，daemon 收；`ensure_ascii=False` 讓非 ASCII 字照 UTF-8 的大小（`\uXXXX` 最多放大 3 倍）。整行超過 131072 位元組 init 先拒（`start too big`，不送 daemon）；agent 給得了的 `argv` 最多 6000 字（UTF-8 最多約 24 KB），只有 `pack.json` 本身很大才碰得到。以前：設定檔寫在 `/chan/cfg/<名>.json`、`ctl` 回來就刪（審查 M1 之前從不刪） |
-| 工具結束的消息【擬，11-29 晚】 | init 起來第一件事（起任何 agent 之前）開 `/aos/events`，一條執行緒一直讀（daemon 的事件流，新開的從「現在」讀，所以先開就不漏）。只用 `exit <名> pid N …` 與 `lost A..B` 兩種行：`<agent>.<名>` 照第一個點拆出 agent，只交給那個 agent 的表（名字沒有點、剛好是某個 agent：那個 agent 自己結束了）；表上沒有的（別人的、忘掉了的）丟掉。表上記著每隻起完當下讀的 ns pid，`exit` 的 pid 對不上（同名、忘掉後再起的舊那隻）不算；`start` 還沒回來就到的 `exit` 先記著，回來對上 pid 才算。`lost A..B`（init 落後到 daemon 留的 1024 則被擠掉）：每個 agent 表上還沒結束的，各讀一次 `/aos/procs/<名>/state`。讀的那條只解析、改表（拿那個 agent 的表鎖，誰拿它都只改 dict）、叫醒等的人；不送東西給 agent、不碰 ctl、不等任何 agent。`events` 讀到 EOF 或出錯：等著的 `wait` 全醒、各讀一次 `state`；agent 結束改回讀 `state` |
+| 工具結束的消息【擬，11-29 晚】 | init 起來第一件事（起任何 agent 之前）開 `/aos/events`，一條執行緒一直讀（daemon 的事件流，新開的從「現在」讀，所以先開就不漏）。只用 `exit <名> pid N …` 與 `lost A..B` 兩種行：`<agent>.<名>` 照第一個點拆出 agent，只交給那個 agent 的表（名字沒有點、剛好是某個 agent：那個 agent 自己結束了）；表上沒有的（別人的、忘掉了的）丟掉。表上記著每隻起完當下讀的 ns pid，`exit` 的 pid 對不上（同名、忘掉後再起的舊那隻）不算；`start` 還沒回來就到的 `exit` 先記著，回來對上 pid 才算。`lost A..B`（init 落後到 daemon 留的 1024 則被擠掉）：每個 agent 表上還沒結束的，各讀一次 `/aos/procs/<名>/state`。讀的那條只解析、改表（拿那個 agent 的表鎖，誰拿它都只改 dict、不讀 `/aos`、不寫 ctl；`09070522c` 的審查 L-2 之前 `start` 會拿著它數活著的 proc，最多約 30 次讀 `/aos`，修了）、叫醒等的人；不送東西給 agent、不碰 ctl、不等任何 agent。`events` 讀到 EOF 或出錯：等著的 `wait` 全醒、各讀一次 `state`；agent 結束改回讀 `state` |
 | ctl 輪流 | ctl 一次只寫一道（daemon 本來就 `EBUSY`）；**每個 agent 同時最多一道在等**，大家照先來後到排（號碼牌），所以一個 agent 的兩道之間，別的在等的 agent 每個都輪到一次；一個慢的 agent 最多讓別人多等它一道（以前是一把普通的鎖，誰搶到算誰的） |
 | init 自己的紀錄 | 被拒的次數按固定的原因記（`name`、`pack`、`not JSON`…，不放請求裡的字；認不得的算 `other`，最多 200 個鍵）；`errors`、`handler_errors` 各最多 100 則；每隻 proc 的紀錄最多 500 隻（多的只計數）；被拒的連線（認人沒過）按 agent 分開記，每個 agent 全數計數、留最早 10 筆與最後 10 筆（第二次審查 L-4；以前全部合起來最多 100 筆，一個 agent 就能塞滿） |
 
-### 驗了什麼（`run.py --mode small-init`，96 項全過；第一次審查前是 60 項、第二次審查前是 75 項、第三次審查的低風險修正前是 78 項、改用 `start -json`／`events` 前是 82 項，見下面「第一次審查之後」「第二次審查之後」「第三次審查」「第四件」）
+### 驗了什麼（`run.py --mode small-init`，101 項全過；第四件的審查修正前是 96 項、第一次審查前是 60 項、第二次審查前是 75 項、第三次審查的低風險修正前是 78 項、改用 `start -json`／`events` 前是 82 項，見下面「第一次審查之後」「第二次審查之後」「第三次審查」「第四件」）
 
 - **故事那 24 項照跑**，差別只有三項換了說法：第 1 項變成「init 與 agent 都跑完、daemon 退出 0、兩邊都沒記錯」；cgroup 那串變成 `…/p-agent-N/p-agent.tool1-M/self`；「agent 有 `/aos`」變成「工具與 agent 都沒有 `/aos`、`/cgroup`」。外層、內層 cgroup 上限、watcher 的 cgroup 在 agent 底下，改從 init 的紀錄判（agent 讀不到 `/cgroup`）。
 - **agent 是普通 proc（5 項）**：自己的 Landlock domain（`landlock: own domain (ABI 7) … scoped: signal, abstract unix socket`）、沒有 `/aos`；試遍每個別的行程的 `/proc/<pid>/root|cwd/aos/ctl|status`：8 次全 `EACCES`；對 init 與 daemon 送訊號 0：`EPERM`（ABI 7 的 signal scoping）；它要的每一隻都是 `start -in agent`、cgroup 在它底下、pack 是 `tool`／`watcher`（26 隻）；沒拿到主機路徑；量到多一跳的時間。
@@ -319,7 +319,7 @@ fable 只讀審查（沒有高風險）抓到的，照這個順序做：先在 `
 
 **跑了幾次（11-29 約 17:30）**：照上次一樣用 scenario 的抄本配 git 已提交的 `pack`、`AOS_DAEMON_BIN=~/.aos/scratch/init-1129/aos-daemon-refer`：`--mode small-init` **82／82**（78 加 `check_lows` 的 4 項）、`agent-init` **24／24**，兩次殘留都是 0。L-6 照舊沒有測試；L-1、L-3、L-4、L-5 的測試都是行程內的（假的 `/aos` 夾、socketpair、假的 server），沒在真的 daemon 裡另外造那些情況。
 
-### 第四件：改用 daemon 的 `start -json` 與 `events`（11-29 晚；【擬】；改了、有測試、審查中）
+### 第四件：改用 daemon 的 `start -json` 與 `events`（11-29 晚；【擬】；改了、有測試、審查過一輪：沒有高、中風險，低風險修了、未再審，見下面「第四件的審查」）
 
 使用者 11-29 18:42「都先按照推薦」：aos-daemon 加了 `ctl start [-in PARENT] -json {…}`（daemon README「`start -json`」）與 daemon 目錄的 `events`（「事件流 `events`」）。下面「要改 daemon 才做得好的」前兩條就是這兩件，小 init 這邊跟著改。沒改 aos-daemon、aos-procfs、`../pack`、`../test.py`。邊寫邊跑用的是 19:41 編的 `build/bin/aos-daemon` 的副本（另一個 agent 正在改 daemon，先抄一份、用 `AOS_DAEMON_BIN` 指過去）；最後的程式用 20:07 編的 `build/bin/aos-daemon`（不設 `AOS_DAEMON_BIN`）跑：`--mode small-init` 兩次都 **96／96**、`agent-init` **24／24**，殘留都是 0（11-29 約 20:18；`results/` 是這幾次的）。
 
@@ -374,6 +374,20 @@ fable 只讀審查（沒有高風險）抓到的，照這個順序做：先在 `
 - `t_exit` 是 daemon 的時間（毫秒），agent 看得到自己工具什麼時候死；不帶事件序號。
 - `lost` 那條路只有行程內的測試；真的 daemon 上沒造出來（要讓 init 落後 1024 則）。
 - daemon 結束時 init 那條讀到 EOF；這個示範是 init 先結束、daemon 跟著收，所以沒走到。
+
+### 第四件的審查（11-29 晚；fable 只讀 `09070522c`；修了、有測試、未再審）
+
+沒有高風險、也沒有中風險。低風險四項加一個小地方，都改在 `sinit.py`：
+
+- **L-1**：init 的 `wait` 紀錄（`LOG["waits"]`）是拿 agent 的表鎖改的，不是拿 `log_lock`；結束時 init 拿 `log_lock` 把整份紀錄寫出去，這時剛好有 `wait` 結束、多了一個鍵，就會 `dictionary changed size during iteration`，init 以 1 退出（等於 agent 的請求改了 init 的退出碼）。改成：回覆在表鎖下算好，紀錄另外拿 `log_lock` 改；每個 agent 的那格在它起之前就先建好；寫紀錄改成 `write_result()`：在 `log_lock` 下先轉成字串、再寫檔，出錯只說一聲、最多試 3 次，不改退出碼。
+- **L-2**：`start` 拿著表鎖數活著的 proc（每隻最多讀 2 次 `/aos`，最多約 30 次）；讀事件的那條每個 `exit` 都要這把鎖，所以會被排在後面。改成：表鎖下只做便宜的檢查、先把名字記成 `starting`、抄一份表，放鎖之後才讀 `/aos` 數；同時另一條連線的 `start` 會把這個 `starting` 算成活的，所以兩個一起也超不過上限；超過就拿鎖把自己那格拿掉。`running()` 記「確定結束了」那個標記時才短暫拿鎖。上表「工具結束的消息」那句「誰拿它都只改 dict」以前不對，現在對了。
+- **L-3**：`kill`、`forget` 收還在 `starting` 的名字，`forget` 能在 `start` 還沒回來時把那格刪掉，`start` 回來再用 `setdefault` 建回一格（表上有、但不是照正常路徑來的）。改成：`kill`、`forget`、指名的 `list` 遇到 `starting` 回 `name x: still starting`（`wait` 照樣可以等它）；`start` 回來時那格不在、或不是自己建的那格，就不建回來，記一則 init 錯誤、回錯。
+- **L-4**：`list` 與 `lost` 之後的重讀，在鎖外讀 `state`，再把「現在叫這個名字的那格」標成結束；中間若那個名字被忘掉又起了一隻新的，新的會被標錯。改成記住讀的是哪一格（同一個物件），鎖下確認還是那一格才標；`forget` 刪表也只刪自己看過的那格，`wait` 等的那格被換掉就回 `forgotten while you waited`。
+- **小地方**：讀 `status` 找 `aos_ctl_error:` 那行用 `split("\n")`，不用 `splitlines()`（它連 U+2028、U+0085 也當換行）。`agent.py`（agent＝init 那種）一樣改了。
+
+**測試**（`run.py` 的 `check_review4`，行程內、假的 `/aos` 夾，5 項，96 → 101）：L-1 40 個 agent 一直 `wait`（每輪清掉 `waits` 讓鍵一直新增）、同時 1.5 秒內一直寫紀錄（約 2000～3000 次）都寫得出來，寫到不存在的夾回 False、不丟例外；L-2 `start` 數 10 隻（每隻 30 ms）的時候餵一個那個 agent 的 `exit`，0.0 ms 就處理完（舊的 300.6 ms）；L-3 `starting` 的時候 `kill`、`forget`、`list` 都回 `still starting`，`start` 途中那格被拿掉時不建回來、正常的 `start` 照樣完成；L-4 讀 `state` 中途換成新的一格，`list` 與重讀都不標它；小地方：`status` 裡一行中間夾 U+2028 再接 `aos_ctl_error: SPOOF`，拿到的是真的那行。**先對舊的跑過**：同樣 5 項拿 `git show HEAD:` 的 `sinit.py` 跑，5 項都失敗（L-1 `RuntimeError: dictionary changed size during iteration`、L-2 300.6 ms、L-3 途中被拿掉的那格又建回來了（`starting` 那半在舊的上看不出來：舊的 `start` 拿著表鎖數，`kill`、`forget`、`list` 等到它失敗、那格已經沒了，回 `not a proc you started`）、L-4 新的那格被標成結束、拿到 `SPOOF`）。整場（不設 `AOS_DAEMON_BIN`，用現在編的 daemon）：`--mode small-init` 兩次都 **101／101**、`agent-init` **24／24**，殘留都是 0（11-29 約 20:33）。
+
+還開著的：`forget` 從檢查到寫 ctl 之間，同一個 agent 的另一條連線若剛好忘掉又起了同名的一隻，`forget -k` 會落在新的那隻上（都是那個 agent 自己的 proc，碰不到別人）；L-3 的「那格不見了」照現在的程式碰不到，只有行程內的測試。
 
 ### 要改 daemon 才做得好的
 

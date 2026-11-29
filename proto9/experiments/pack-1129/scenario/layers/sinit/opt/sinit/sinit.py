@@ -13,8 +13,10 @@ cgroup (.../p-<agent>-N/self), not a proc started inside its pack. The pack a pr
 Proc ends: one thread reads the daemon's events file (/aos/events, opened once, before any agent starts) and hands each
 "exit <agent>.<name> ..." line to that agent's own table only; an agent's "wait" request sleeps on its own agent's
 condition, never on the reader. The reader never sends to an agent and never takes a lock an agent request holds
-for long (only the agent's table lock, held for dict updates). "lost A..B" (the reader fell behind the daemon's ring):
-every agent's live procs are read once from /aos/procs/<name>/state.
+for long: the only locks it takes are the agent's table lock and log_lock, and nobody reads /aos or writes ctl while
+holding either (review of 09070522c, L-2: start used to count the live procs, up to ~30 reads of /aos, under the
+table lock). "lost A..B" (the reader fell behind the daemon's ring): every agent's live procs are read once from
+/aos/procs/<name>/state.
 """
 
 import errno
@@ -180,7 +182,8 @@ def ctl(line, who="init"):
                 os.close(fd)
         except OSError as e:
             st = text(os.path.join(AOS, "status"))
-            err = next((l for l in st.splitlines() if l.startswith("aos_ctl_error:")), "")
+            # review of 09070522c, note: split("\n"), not splitlines() (that also splits on U+2028, U+0085, ...)
+            err = next((l for l in st.split("\n") if l.startswith("aos_ctl_error:")), "")
             raise CtlError("%s: %s" % (e.strerror, err[len("aos_ctl_error:"):].strip()[:400]))
         return (mono() - t) * 1000
     return CTL.run(who, write)
@@ -608,25 +611,33 @@ class Agent:
         Third review L-4: it is done only when read so -- state "dead" and "populated 0"; a file that cannot be read
         (or says something else) counts as running. L-5: that answer is final (a dead proc does not come back, and
         nothing can put a process into its cgroup: the tools have no cgroupfs), so it is kept in the owned entry
-        (v; a new start under the name makes a new entry)"""
+        (v; a new start under the name makes a new entry).
+        Review of 09070522c, L-2: called WITHOUT self.lock (it reads /aos); the mark is set under it"""
         if v.get("done"):
             return False
         if pfile(dn, "state") != "dead":
             return True
         ev = text(os.path.join(AOS, "procs", dn, "cgroup", "cgroup.events"), 4096)
         if re.search(r"^populated 0$", ev, re.M) and not re.search(r"^populated 1$", ev, re.M):
-            v["done"] = True
+            with self.lock:
+                v["done"] = True
             return False
         return True
 
-    def mine(self, req):
+    def mine(self, req, starting_ok=False):
+        """(name, daemon name, the table entry) of a proc this agent started. Review of 09070522c, L-3: an entry still
+        "starting" (its start not back from the daemon) is refused for kill / forget / list by name -- forget could
+        drop it while the start is on its way; only wait may name it (it sleeps until the start is back)"""
         n, dn = self.req_name(req)
         with self.lock:
-            if dn not in self.owned:
+            v = self.owned.get(dn)
+            if v is None:
                 raise Bad("name %s: not a proc you started" % n, why="name")
+            if v.get("starting") and not starting_ok:
+                raise Bad("name %s: still starting (ask again when its start is back)" % n, why="name")
         if pfile(dn, "parent") != self.name:   # belt and braces: the daemon's own record
             raise Bad("name %s: not a proc you started" % n, why="name")
-        return n, dn
+        return n, dn, v
 
     def op_start(self, req):
         n, dn = self.req_name(req)
@@ -658,15 +669,21 @@ class Agent:
             # that several connections at once cannot get more than the quota to the daemon
             if len(self.failed) + self.inflight >= LIM["failed_starts"]:
                 raise Bad("too many failed starts: %d in %.0f s (wait)" % (len(self.failed), LIM["failed_window_s"]))
+            # review of 09070522c, L-2: the name is taken ("starting") and the table copied under the lock; the live
+            # count reads /aos (up to ~2 reads per entry) OUTSIDE it, so the events reader (which needs this lock for
+            # every exit of this agent) is not held up. A start on another connection at the same time sees this
+            # entry as "starting" and counts it as live, so together they still cannot pass the limit
+            mine_v = {"req": n, "pack": pack, "starting": True}
+            self.owned[dn] = mine_v
+            self.inflight += 1
+            others = [(d, v) for d, v in self.owned.items() if d != dn]
+        try:
             live = 0
-            for d, v in self.owned.items():
+            for d, v in others:
                 if v.get("starting") or self.running(d, v):
                     live += 1
                     if live >= LIM["procs"]:
                         raise Bad("too many procs: %d running (limit %d)" % (live, LIM["procs"]))
-            self.owned[dn] = {"req": n, "pack": pack, "starting": True}
-            self.inflight += 1
-        try:
             if pfile(self.name, "state") != "alive":
                 raise Bad("you are not running")   # cannot happen for a live peer; kept for clarity
             pj = self.load_pack(pack)
@@ -677,7 +694,8 @@ class Agent:
         except BaseException as e:
             with self.cv:
                 self.inflight -= 1
-                self.owned.pop(dn, None)
+                if self.owned.get(dn) is mine_v:   # only this start's own entry
+                    del self.owned[dn]
                 self.cv.notify_all()   # a wait on the name (another connection) ends: "forgotten"
                 if isinstance(e, CtlError):
                     self.failed.append(mono())
@@ -686,21 +704,28 @@ class Agent:
         pid = int(m.group(1)) if m else None
         with self.cv:
             self.inflight -= 1
-            v = self.owned.setdefault(dn, {"req": n})
-            early = v.pop("early", [])
-            v.pop("starting", None)
-            v.update(pack=pack, outs=outs, pid=pid)
-            for e_pid, ex, t_ev in early:   # its exit event came before the start was back
-                if pid is None or e_pid == pid:
-                    self.mark_dead(v, ex, t_ev)
+            # review of 09070522c, L-3: never re-create the entry (setdefault made a ghost if it had been forgotten
+            # meanwhile); since L-3 nothing but this start removes a "starting" entry, so this is an init bug
+            gone = self.owned.get(dn) is not mine_v
+            if not gone:
+                early = mine_v.pop("early", [])
+                mine_v.pop("starting", None)
+                mine_v.update(pack=pack, outs=outs, pid=pid)
+                for e_pid, ex, t_ev in early:   # its exit event came before the start was back
+                    if pid is None or e_pid == pid:
+                        self.mark_dead(mine_v, ex, t_ev)
+                self.cv.notify_all()   # a wait that named it while it was starting
+        if gone:
+            log_err("handler_errors", "start %s: its entry went away while it started" % dn)
+            raise Bad("name %s: gone from the table while it started (init error)" % n, why="init error")
         if READER.lost_n != lost0 or not READER.ok:   # events may have been lost while it started: read it once
-            READER.resync_one(self, dn)
+            READER.resync_one(self, dn, mine_v)
         record(dn, agent=self.name, pack=pack, start_ms=round(ms, 2))
         note("started", agent=self.name, name=dn, pack=pack)
         return {"name": n, "stdout": outs[0], "stderr": outs[1], "ctl_ms": round(ms, 3)}
 
     def op_kill(self, req):
-        n, dn = self.mine(req)
+        n, dn, _ = self.mine(req)
         sig = req.get("signal", "TERM")
         if not isinstance(sig, str) or sig not in SIGNALS:
             raise Bad("signal: one of %s" % sorted(SIGNALS))
@@ -710,29 +735,33 @@ class Agent:
         return {"name": n}
 
     def op_forget(self, req):
-        n, dn = self.mine(req)
+        n, dn, v = self.mine(req)
         if pfile(dn, "state") != "dead":
             raise Bad("name %s: still running (kill it first)" % n)
         ctl("forget -k %s" % dn, who=self.name)
         with self.cv:
-            self.owned.pop(dn, None)
+            if self.owned.get(dn) is v:   # L-3/L-4: only the entry this request looked at
+                del self.owned[dn]
             self.cv.notify_all()   # a wait on it (another connection) ends: "forgotten"
         return {"name": n}
 
     def op_list(self, req):
         if "name" in req:
-            names = [self.mine(req)[1]]
+            _, dn, v = self.mine(req)
+            ents = [(dn, v)]
         else:
             with self.lock:
-                names = sorted(d for d, v in self.owned.items() if not v.get("starting"))
+                ents = sorted(((d, v) for d, v in self.owned.items() if not v.get("starting")), key=lambda x: x[0])
         out = []
-        for dn in names:
+        for dn, v in ents:
             st = pfile(dn, "state")
             ex = pfile(dn, "exit")
             if st == "dead":
                 with self.lock:
-                    if dn in self.owned and not self.owned[dn].get("dead"):
-                        self.mark_dead(self.owned[dn], ex, None)   # the exit line may still be on its way
+                    # review of 09070522c, L-4: the state was read outside the lock; mark only the entry it was read
+                    # for (not one forgotten and started again under the name meanwhile)
+                    if self.owned.get(dn) is v and not v.get("dead"):
+                        self.mark_dead(v, ex, None)   # the exit line may still be on its way
             out.append({"name": dn.split(".", 1)[1], "state": st, "exit": ex})
         return {"procs": out}
 
@@ -741,7 +770,7 @@ class Agent:
         at most wait_s) and never past this connection's age limit. Sleeps on this agent's own condition; the events
         reader wakes it. Reply: state dead + exit + t_exit (the daemon's UTC time of the exit, seconds since 1970),
         or state alive + timed_out"""
-        n, dn = self.mine(req)
+        n, dn, v0 = self.mine(req, starting_ok=True)
         to = req.get("timeout", 10)
         if isinstance(to, bool) or not isinstance(to, (int, float)) or not 0 <= to <= LIM["wait_s"]:
             raise Bad("timeout: a number of seconds, 0 to %g" % LIM["wait_s"], why="timeout")
@@ -750,23 +779,29 @@ class Agent:
         with self.cv:
             while True:
                 v = self.owned.get(dn)
-                if v is None:
+                if v is not v0:   # forgotten (and maybe started again: that is another proc)
                     raise Bad("name %s: forgotten while you waited" % n, why="name")
                 left = end - mono()
                 if v.get("dead") or self.done.is_set() or not READER.ok or left <= 0:
                     break
                 self.cv.wait(left)
         if not v.get("dead") and not READER.ok:   # no events (the reader ended): read the daemon's state once
-            READER.resync_one(self, dn)
-        with self.lock:
+            READER.resync_one(self, dn, v)
+        with self.lock:   # the reply from the entry, under the table lock
+            out = {"name": n, "state": "dead", "exit": v.get("exit"), "t_exit": v.get("t_exit")} if v.get("dead") \
+                else {"name": n, "state": "alive", "timed_out": True}
+        self.log_wait(out, mono() - t0)
+        return out
+
+    def log_wait(self, out, s):
+        """review of 09070522c, L-1: the init's record of waits is changed under log_lock only (main() dumps LOG under
+        it; a dict that changes size while json.dump walks it raised, and the init exited 1). The agent's entry is
+        made before it starts (main), setdefault stays for a wait that comes some other way"""
+        with log_lock:
             w = LOG["waits"].setdefault(self.name, {"n": 0, "dead": 0, "timed_out": 0, "max_s": 0.0})
             w["n"] += 1
-            w["max_s"] = round(max(w["max_s"], mono() - t0), 3)
-            if v.get("dead"):
-                w["dead"] += 1
-                return {"name": n, "state": "dead", "exit": v.get("exit"), "t_exit": v.get("t_exit")}
-            w["timed_out"] += 1
-        return {"name": n, "state": "alive", "timed_out": True}
+            w["max_s"] = round(max(w["max_s"], s), 3)
+            w["dead" if out["state"] == "dead" else "timed_out"] += 1
 
     def mark_dead(self, v, ex, t_ev):
         """(lock held) the entry's main process has ended"""
@@ -833,8 +868,9 @@ def utc_s(ts):
 class Reader:
     """one thread, one fd of /aos/events (opened before any agent starts, so no exit is missed). It only parses lines
     and hands exits to the owning agent (Agent.on_exit: dict updates under that agent's lock). An agent cannot make
-    it wait: it never sends to an agent, the only locks it takes are the agents' table locks (held only for dict
-    updates by everyone), and on "lost A..B" it reads /aos/procs/<name>/state for the live entries itself"""
+    it wait: it never sends to an agent, the only locks it takes are the agents' table locks and log_lock (both held
+    only for dict updates by everyone; review of 09070522c, L-2), and on "lost A..B" it reads
+    /aos/procs/<name>/state for the live entries itself"""
 
     def __init__(self):
         self.agents = {}
@@ -917,13 +953,14 @@ class Reader:
                 key = what.replace(" ", "_")
                 R[key] = R.get(key, 0) + 1
 
-    def resync_one(self, ag, dn):
-        """read one entry's state from the daemon (after lost events, or with no events); mark it if it is dead"""
+    def resync_one(self, ag, dn, v):
+        """read one entry's state from the daemon (after lost events, or with no events); mark it if it is dead.
+        Review of 09070522c, L-4: v is the entry the caller looked at; the state is read outside the lock, so only that
+        entry is marked (not one forgotten and started again under the name meanwhile)"""
         if pfile(dn, "state") == "dead":
             ex = pfile(dn, "exit")
             with ag.cv:
-                v = ag.owned.get(dn)
-                if v is not None and not v.get("starting") and not v.get("dead"):
+                if ag.owned.get(dn) is v and not v.get("starting") and not v.get("dead"):
                     ag.mark_dead(v, ex, None)
                     ag.cv.notify_all()
 
@@ -931,9 +968,9 @@ class Reader:
         """events were lost: every agent's live entries (and the agents themselves) read once from /aos"""
         for ag in list(self.agents.values()):
             with ag.lock:
-                names = [d for d, v in ag.owned.items() if not v.get("dead") and not v.get("starting")]
-            for d in names:
-                self.resync_one(ag, d)
+                ents = [(d, v) for d, v in ag.owned.items() if not v.get("dead") and not v.get("starting")]
+            for d, v in ents:
+                self.resync_one(ag, d, v)
             if ag.self_exit is None and ag.self_pid is not None and pfile(ag.name, "state") == "dead":
                 with ag.cv:
                     ag.self_exit = (pfile(ag.name, "exit"), "state (after lost events)")
@@ -941,6 +978,23 @@ class Reader:
 
 
 READER = Reader()
+
+
+def write_result(path):
+    """the init's record, written once at the end. Review of 09070522c, L-1: the text is made under log_lock (every
+    change to LOG is made under it) and written after; whatever goes wrong here is said and the init's exit code
+    stays what it was (a request -- e.g. a wait finishing just then -- never changes it). Returns True if written"""
+    for _ in range(3):
+        try:
+            with log_lock:
+                s = json.dumps(LOG, indent=1)
+            with open(path + ".tmp", "w") as f:
+                f.write(s)
+            os.replace(path + ".tmp", path)
+            return True
+        except Exception as e:
+            say("could not write %s: %r" % (path, e))
+    return False
 
 
 def main():
@@ -955,6 +1009,8 @@ def main():
     rc = 0
     for a in cfg["agents"]:
         ag = Agent(a, top)
+        with log_lock:   # L-1: made before the agent runs; a wait only changes numbers in it
+            LOG["waits"].setdefault(ag.name, {"n": 0, "dead": 0, "timed_out": 0, "max_s": 0.0})
         READER.agents[ag.name] = ag
         os.makedirs(ag.sockdir, exist_ok=True)
         ag.serve()              # the socket is there before the agent runs
@@ -979,10 +1035,7 @@ def main():
     LOG["limits"] = LIM
     LOG["me"] = {"pid": os.getpid(), "locks": pfile(os.environ.get("AOS_NAME", "init"), "locks"), "cgroup_root": top["cg_root"],
                  "uptime_s": round(mono() - T0, 2), "threads_at_end": threading.active_count()}
-    with log_lock:
-        with open("/chan/init-result.json.tmp", "w") as f:
-            json.dump(LOG, f, indent=1)
-    os.replace("/chan/init-result.json.tmp", "/chan/init-result.json")
+    write_result("/chan/init-result.json")
     if any(ag.exit != "code 0" for ag in agents) or LOG["errors"]:
         rc = rc or 1
     say("all agents gone; errors %d; bye (%d)" % (len(LOG["errors"]), rc))

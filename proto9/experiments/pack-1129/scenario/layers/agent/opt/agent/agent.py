@@ -69,7 +69,7 @@ def ctl(line):
             os.close(fd)
     except OSError as e:
         st = text(os.path.join(AOS, "status"))
-        err = next((l for l in st.splitlines() if l.startswith("aos_ctl_error:")), "")
+        err = next((l for l in st.split("\n") if l.startswith("aos_ctl_error:")), "")   # not splitlines (U+2028 ...)
         raise RuntimeError("ctl %r: %s %s" % (line, e.strerror, err))
 
 
