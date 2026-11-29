@@ -574,6 +574,32 @@ def outer_grants(pd, pj, bj):
     return g
 
 
+def write_out(out, fill, pack):
+    """L-iii: OUT/aos/ is written into a fresh folder in OUT (fill(folder)), then put in place of the old one, and
+    pack.json replaced last: a build refused before this point leaves nothing new, and never half of an old aos/."""
+    os.makedirs(out, exist_ok=True)
+    stage = tempfile.mkdtemp(prefix=".aos-new-", dir=out)
+    old = None
+    try:
+        os.chmod(stage, 0o755)  # a uid 1 proc reads it as /.aos/pack
+        fill(stage)
+        tmp = os.path.join(out, ".pack.json.tmp")
+        with open(tmp, "w") as f:
+            f.write(json_pack(pack))
+        aosdir = os.path.join(out, "aos")
+        if os.path.lexists(aosdir):
+            old = tempfile.mkdtemp(prefix=".aos-old-", dir=out)
+            os.rename(aosdir, os.path.join(old, "aos"))
+        os.rename(stage, aosdir)
+        os.replace(tmp, os.path.join(out, "pack.json"))
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)  # gone already when it was put in place
+        if old:
+            if not os.path.lexists(os.path.join(out, "aos")):  # failed between the two renames: the old one back
+                os.rename(os.path.join(old, "aos"), os.path.join(out, "aos"))
+            shutil.rmtree(old, ignore_errors=True)
+
+
 def build_inside(args):
     """--inside PARENT: a child pack for `pack run --in NAME` (aos-daemon `start -in NAME`): the daemon replays the parent
     proc's ns first, so this pack only narrows it. Every path here is a path in the parent's sky: --hide binds the
@@ -584,21 +610,19 @@ def build_inside(args):
     if args.dirs or args.base or args.at or args.pack or args.tmp_size:
         raise PackError("--inside: a child pack only narrows its parent: no layer folders, --base, --at, --pack or "
                         "--tmp-size (aos-daemon replays the parent's ns; paths are the parent's)")
-    pd = os.path.abspath(args.inside)
+    given_pd = os.path.abspath(args.inside)
+    pd = os.path.realpath(given_pd)  # recorded by its real path (pack run --in checks it again against the live parent)
     ppj = load_pack(pd)
     pns = ppj["ns"]
     if not any(e["type"] == "bind" and e["dst"] == "/.aos/pack" for e in pns):
         raise PackError("--inside %s: the parent pack has no /.aos/pack (its hide-dir, hide-file are used)" % pd)
-    # L-2: the child's OUT must not be writable by the parent (its pack.json says; pack run --in checks again with the
-    # running parent's real binds)
-    bad = rw_overlap(out, pack_rw_sources(ppj))
-    if bad:
-        raise PackError("OUT %s is under, or holds, the parent pack's --rw source %s: the parent could rewrite this child "
-                        "pack; choose OUT elsewhere" % (out, ", ".join(bad)))
-    hit = symlink_in_rw(out, pack_rw_sources(ppj))  # F-2 of round 2
-    if hit:
-        raise PackError("OUT %s is named through a symlink in %s, under the parent pack's --rw source %s: the parent "
-                        "could repoint it; give OUT by its real path" % (out, hit[0], ", ".join(hit[1])))
+    # rule 9 (L-2, F-2, N-4): the child's OUT and the parent's folder, as given, against the parent's writable sources
+    # (its pack.json says; pack run --in checks again with the running parent's real binds)
+    probs = trust_problems([("OUT", out, "holds"), ("--inside", given_pd, "holds")], pack_rw_sources(ppj))
+    if probs:
+        raise PackError("the parent could rewrite this child pack (%s; choose OUT elsewhere, give the parent by its "
+                        "real path):\n  %s" % (RULE9, "\n  ".join(probs)))
+    out = os.path.realpath(out)
     notes, hidden_lines, ns, rws = [], [], [], []
 
     def entry_at(path):
@@ -679,26 +703,25 @@ def build_inside(args):
     cg = resources(args)
     if cg:
         pack["locks"] = {"cgroup": cg}
-    aosdir = os.path.join(out, "aos")
-    os.makedirs(os.path.join(aosdir, "interfaces", "aos"), exist_ok=True)
-    open(os.path.join(aosdir, "interfaces", "aos", "pack"), "w").close()
-    for fn, text in (("description", desc + "\n"), ("hidden", "".join(x + "\n" for x in hidden_lines)),
-                     ("notes", "".join(x + "\n" for x in notes)),
-                     ("layers", "- inside %s -\n" % pd)):
-        with open(os.path.join(aosdir, fn), "w") as f:
-            f.write(text)
-    with open(os.path.join(aosdir, "build.json"), "w") as f:
-        json.dump({"version": BUILD_VERSION, "inside": pd, "rw": [{"dst": d, "src": s} for d, s in rws],
-                   "hide": [{"path": h} for h in args.hide or []]}, f, indent=1)
-        f.write("\n")
     # limits/: the effective values (the parent's and this pack's, the tighter one), as in a --pack build
     eff = dict(pack, locks={"cgroup": merge_cgroup(ppj.get("locks", {}).get("cgroup", {}), cg, [])})
     tmp_size = next((e.get("size", "") for e in pns if e["type"] == "tmpfs" and e["dst"] == "/tmp"), "") or "-"
-    write_limits(os.path.join(aosdir, "limits"), eff, tmp_size)
-    tmp = os.path.join(out, ".pack.json.tmp")
-    with open(tmp, "w") as f:
-        f.write(json_pack(pack))
-    os.replace(tmp, os.path.join(out, "pack.json"))
+
+    def fill(a):
+        os.makedirs(os.path.join(a, "interfaces", "aos"))
+        open(os.path.join(a, "interfaces", "aos", "pack"), "w").close()
+        for fn, text in (("description", desc + "\n"), ("hidden", "".join(x + "\n" for x in hidden_lines)),
+                         ("notes", "".join(x + "\n" for x in notes)),
+                         ("layers", "- inside %s -\n" % pd)):
+            with open(os.path.join(a, fn), "w") as f:
+                f.write(text)
+        with open(os.path.join(a, "build.json"), "w") as f:
+            json.dump({"version": BUILD_VERSION, "inside": pd, "rw": [{"dst": d, "src": s} for d, s in rws],
+                       "hide": [{"path": h} for h in args.hide or []]}, f, indent=1)
+            f.write("\n")
+        write_limits(os.path.join(a, "limits"), eff, tmp_size)
+
+    write_out(out, fill, pack)
     if not args.quiet:
         print("built %s in %.1f ms (inside %s)" % (os.path.join(out, "pack.json"), (time.monotonic() - t0) * 1000, pd))
         print("entries: %d" % len(ns))
@@ -720,11 +743,14 @@ def build(args):
         raise PackError("nothing to build: give at least one layer folder, --base, --at or --pack")
     notes = []
     problems = []
+    # rule 9: every path the tool trusts, as given (walked hop by hop before it is compared; see trust_problems)
+    given = [("OUT", out, "holds")]
 
     # outer packs (build-time pack-in-pack): read their recorded layers; they are merged with ours in one merge
     outers = []
     for pd in args.pack or []:
-        pd = os.path.abspath(pd)
+        given.append(("--pack folder", os.path.abspath(pd), "holds"))
+        pd = os.path.realpath(pd)  # recorded by its real path
         pj, bj = read_outer(pd)
         outers.append((pd, pj, bj))
         g = outer_grants(pd, pj, bj)
@@ -740,6 +766,7 @@ def build(args):
             base, base_from = bj["base"], bj.get("base_from") or pd
     if args.base:
         b = os.path.abspath(args.base)
+        given.append(("--base", b, "under"))  # its taken top folders: checked as the ns's sources below
         if base and base != b:
             notes.append("base: %s from this build replaces the outer pack's %s" % (b, base))
         base, base_from = b, None
@@ -815,13 +842,15 @@ def build(args):
             add_rw(r["dst"], r["src"], r.get("from") or pd)
         packs += [x for x in bj.get("packs", []) if x not in packs] + ([pd] if pd not in packs else [])
     for d in args.dirs:
-        given = os.path.abspath(d)
-        d = os.path.realpath(given)  # M3: resolved once here; checked and recorded as the real folder
+        gd = os.path.abspath(d)
+        given.append(("layer", gd, "holds"))
+        d = os.path.realpath(gd)  # M3: resolved once here; checked and recorded as the real folder
         info, p = check_layer(d)
         problems += p
-        add_static(os.path.basename(given.rstrip("/")) or "root", d, info, None)
+        add_static(os.path.basename(gd.rstrip("/")) or "root", d, info, None)
     for s in args.at or []:
         dst, src = split_kv(s, "--at")
+        given.append(("--at source", src, "holds"))
         add_live(os.path.basename(src.rstrip("/")) or "live", dst, src, None, "--at")
     # --hide: hides given on the command line (for places that are not a layer with their own .aos/hide, e.g. --at
     # /run=/run); the outer packs' come first, the same path once
@@ -840,34 +869,20 @@ def build(args):
         raise PackError("layer check failed:\n  " + "\n  ".join(problems))
     for s in args.rw or []:
         dst, src = split_kv(s, "--rw")
+        given.append(("--rw source", src, "rw"))
         add_rw(dst, src, None)
-    # H-1: OUT must not be writable from inside the pack (the proc could rewrite OUT/pack.json for the next run)
-    rw_srcs = [s for _, s, _ in rws]
-    bad = rw_overlap(out, rw_srcs)
-    if bad:
-        raise PackError("OUT %s is under, or holds, the --rw source %s: the proc inside could rewrite its own pack.json "
-                        "(OUT must not be under, or hold, a --rw source, also one from a --pack outer); choose OUT "
-                        "elsewhere" % (out, ", ".join(bad)))
-    # F-2 of round 2: OUT named through a symlink that sits in an --rw source (the proc could repoint it)
-    hit = symlink_in_rw(out, rw_srcs)
-    if hit:
-        raise PackError("OUT %s is named through a symlink in %s, under the --rw source %s: the proc inside could "
-                        "repoint it to a pack.json of its own making; give OUT by its real path" % (out, hit[0],
-                                                                                              ", ".join(hit[1])))
-    out = os.path.realpath(out)  # recorded (the /.aos/pack bind source) by its real path, as every other source
-    # F-1 of round 2: nothing the pack binds may be under (or be) one of its --rw sources: the proc could swap it for a
-    # symlink to any host folder, followed by aos-daemon on the next run; an --rw source under another one likewise
-    probs = ["--rw source %s is under the --rw source %s" % x for x in rw_nested(rw_srcs)]
-    for what, p in ([("base", base)] if base else []) + \
-            [("layer", l["root"]) for l in layers if not l["base"]] + \
-            [("--at source", lv["src"]) for lv in lives] + [("--pack folder", pd) for pd in packs]:
-        bad = under_rw(p, rw_srcs)
-        if bad:
-            probs.append("%s %s is under, or is, the --rw source %s" % (what, p, ", ".join(bad)))
+    # rule 9 (H-1, F-1, F-2, N-2, N-3, N-4 in one check): the paths as given, and what they resolved to (with the outer
+    # packs' recorded ones), against every writable source of this pack (its own --rw and the outer packs')
+    trusted = given + ([("base", base, "under")] if base else [])
+    for l in layers:
+        if not l["base"]:
+            trusted += [("layer", l["root"], "holds"), ("layer .aos", os.path.join(l["root"], ".aos"), "holds")]
+    trusted += [("--at source", lv["src"], "holds") for lv in lives] + [("--rw source", s, "rw") for _, s, _ in rws]
+    trusted += [("--pack folder", pd, "holds") for pd in packs]
+    probs = trust_problems(trusted, [s for _, s, _ in rws])
     if probs:
-        raise PackError("the proc inside could make a bind source point elsewhere for the next run (a layer, --at "
-                        "source or --pack folder must not be under, or be, a --rw source; a --rw source not under "
-                        "another one):\n  %s" % "\n  ".join(probs))
+        raise PackError("%s; choose those folders apart:\n  %s" % (RULE9, "\n  ".join(probs)))
+    out = os.path.realpath(out)  # recorded (the /.aos/pack bind source) by its real path, as every other source
     cg = resources(args)
 
     # one merge over every static layer (outer packs' and ours)
@@ -876,8 +891,7 @@ def build(args):
     notes += m.notes
 
     # hiding, after the whole merge: every layer's hide list (outer and ours) against the merged view
-    os.makedirs(os.path.join(out, "aos"), exist_ok=True)
-    aosdir = os.path.join(out, "aos")
+    aosdir = os.path.join(out, "aos")  # written last, through write_out (L-iii)
     hide_file = os.path.join(aosdir, "hide-file")
     hide_dir = os.path.join(aosdir, "hide-dir")
     hidden_lines, hide_entries = [], []
@@ -967,9 +981,10 @@ def build(args):
         seen.add(key)
         dedup.append(e)
     ns = dedup
-    probs = source_problems(ns)  # F-1 of round 2: the same check pack run does, on what is about to be written
+    probs = source_problems(ns)  # the same check pack run does, on what is about to be written
     if probs:
-        raise PackError("the pack would bind a source the proc could make point elsewhere:\n  " + "\n  ".join(probs))
+        raise PackError("the pack would bind a source the proc could make point elsewhere (%s):\n  %s"
+                        % (RULE9, "\n  ".join(probs)))
 
     descs = [l["info"]["description"] for l in layers if l["info"]] + \
             [lv["info"]["description"] for lv in lives if lv["info"]["description"]]
@@ -1009,27 +1024,39 @@ def build(args):
     if outer_root is not None:
         pack["root_size"] = outer_root
 
-    # generated info
-    if not os.path.isfile(hide_file) or os.path.getsize(hide_file):
-        if os.path.lexists(hide_file):
-            os.chmod(hide_file, 0o644)
-        open(hide_file, "w").close()
-    os.chmod(hide_file, 0o444)
-    os.makedirs(hide_dir, exist_ok=True)
-    os.chmod(hide_dir, 0o555)
-    os.makedirs(os.path.join(aosdir, "interfaces", "aos"), exist_ok=True)
-    open(os.path.join(aosdir, "interfaces", "aos", "pack"), "w").close()
-    with open(os.path.join(aosdir, "description"), "w") as f:
-        f.write(desc + "\n")
-    with open(os.path.join(aosdir, "layers"), "w") as f:
-        for l in layers:
-            f.write("%s %s %s %s\n" % (l["name"], "base" if l["base"] else "static", l["root"], "/"))
-        for lv in lives:
-            f.write("%s %s %s %s\n" % (lv["name"], "live", lv["src"], lv["dst"]))
-        for dst, src, _ in rws:
-            f.write("%s %s %s %s\n" % ("-", "rw", src, dst))
-        for pd in packs:
-            f.write("%s %s %s %s\n" % ("-", "pack", pd, "-"))
+    # generated info: written into a fresh folder, put in place at the end (L-iii)
+    def fill(a):
+        open(os.path.join(a, "hide-file"), "w").close()
+        os.chmod(os.path.join(a, "hide-file"), 0o444)
+        os.mkdir(os.path.join(a, "hide-dir"), 0o555)
+        os.chmod(os.path.join(a, "hide-dir"), 0o555)
+        os.makedirs(os.path.join(a, "interfaces", "aos"))
+        open(os.path.join(a, "interfaces", "aos", "pack"), "w").close()
+        with open(os.path.join(a, "description"), "w") as f:
+            f.write(desc + "\n")
+        with open(os.path.join(a, "layers"), "w") as f:
+            for l in layers:
+                f.write("%s %s %s %s\n" % (l["name"], "base" if l["base"] else "static", l["root"], "/"))
+            for lv in lives:
+                f.write("%s %s %s %s\n" % (lv["name"], "live", lv["src"], lv["dst"]))
+            for dst, src, _ in rws:
+                f.write("%s %s %s %s\n" % ("-", "rw", src, dst))
+            for pd in packs:
+                f.write("%s %s %s %s\n" % ("-", "pack", pd, "-"))
+        with open(os.path.join(a, "build.json"), "w") as f:
+            json.dump(record, f, indent=1)
+            f.write("\n")
+        with open(os.path.join(a, "winners"), "w") as f:
+            for p, w, losers in m.winners:
+                f.write("%s %s over %s\n" % (p, w, ",".join(losers)))
+        with open(os.path.join(a, "hidden"), "w") as f:
+            f.write("".join(x + "\n" for x in hidden_lines))
+        with open(os.path.join(a, "notes"), "w") as f:
+            f.write("".join(x + "\n" for x in notes))
+        with open(os.path.join(a, "layer-descriptions"), "w") as f:
+            f.write("".join(x + "\n" for x in descs))
+        write_limits(os.path.join(a, "limits"), pack, tmp_size)
+
     record = {
         "version": BUILD_VERSION,
         "base": base,
@@ -1042,23 +1069,7 @@ def build(args):
         "packs": packs,
         "tmp_size": tmp_size,
     }
-    with open(os.path.join(aosdir, "build.json"), "w") as f:
-        json.dump(record, f, indent=1)
-        f.write("\n")
-    with open(os.path.join(aosdir, "winners"), "w") as f:
-        for p, w, losers in m.winners:
-            f.write("%s %s over %s\n" % (p, w, ",".join(losers)))
-    with open(os.path.join(aosdir, "hidden"), "w") as f:
-        f.write("".join(x + "\n" for x in hidden_lines))
-    with open(os.path.join(aosdir, "notes"), "w") as f:
-        f.write("".join(x + "\n" for x in notes))
-    with open(os.path.join(aosdir, "layer-descriptions"), "w") as f:
-        f.write("".join(x + "\n" for x in descs))
-    write_limits(os.path.join(aosdir, "limits"), pack, tmp_size)
-    tmp = os.path.join(out, ".pack.json.tmp")
-    with open(tmp, "w") as f:
-        f.write(json_pack(pack))
-    os.replace(tmp, os.path.join(out, "pack.json"))
+    write_out(out, fill, pack)
     dt = time.monotonic() - t0
     counts = {}
     for e in ns:
@@ -1206,6 +1217,10 @@ def load_pack(d):
         raise PackError("%s: net must be none, host or {\"proc\": NAME}" % p)
     if "uid" in pj and (isinstance(pj["uid"], bool) or not isinstance(pj["uid"], int) or pj["uid"] < 0):
         raise PackError("%s: uid must be a number >= 0" % p)
+    rs = pj.get("root_size")  # L-iv of round 3
+    if "root_size" in pj and not ((isinstance(rs, int) and not isinstance(rs, bool) and rs >= 0)
+                                  or (isinstance(rs, str) and SIZE_RE.match(rs.strip()))):
+        raise PackError("%s: root_size must be a size (e.g. 64m) or a number of bytes >= 0" % p)
     return pj
 
 
@@ -1337,9 +1352,20 @@ def proc_config(pj, name, argv, cwd, tmp, extra_ns=None):
     cfg["stdout"] = os.path.join(tmp, name + ".out")
     cfg["stderr"] = os.path.join(tmp, name + ".err")
     path = os.path.join(tmp, name + ".json")
-    with open(path, "w") as f:
-        json.dump(cfg, f)
+    write_new(path, json.dumps(cfg))
     return path, cfg
+
+
+def write_new(path, text):
+    """Write a file of this tool's own (the proc config): an old one at that name removed first, the new one made with
+    O_EXCL | O_NOFOLLOW (nothing planted there is followed)."""
+    try:
+        os.unlink(path)
+    except FileNotFoundError:
+        pass
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o644)
+    with os.fdopen(fd, "w") as f:
+        f.write(text)
 
 
 CHILD_INFO = ".children"  # PARENTOUT/aos/.children/ = the parent's /.aos/pack/.children/: one copy per child started --in
@@ -1468,11 +1494,11 @@ def path_ids(p):
     return (own if there else None), [own] + up
 
 
-def rw_overlap(out, srcs, out_fd=None):
-    """H-1, L-1: the writable sources in srcs (host paths) that are the folder out, or a folder above or below it: by
-    real path, and by (st_dev, st_ino) of out and its folders above against each source and its folders above (a bind
-    mount of the same folder elsewhere has another path but the same ids). out_fd: out already open (its ids are taken
-    from that fd, not from the path). A pack whose OUT is writable from inside could rewrite its own pack.json."""
+def rw_overlap(out, srcs, out_fd=None, holds=True):
+    """The comparison behind rule 9 (H-1, L-1): the writable sources in srcs (host paths) that the folder out is, or is
+    under, or (holds=True) holds: by real path, and by (st_dev, st_ino) of out and its folders above against each source
+    and its folders above (a bind mount of the same folder elsewhere has another path but the same ids). out_fd: out
+    already open (its ids are taken from that fd, not from the path)."""
     if out_fd is not None:
         oup = ids_up(out_fd)
         oself = oup[0]
@@ -1488,93 +1514,122 @@ def rw_overlap(out, srcs, out_fd=None):
         sself, sup = path_ids(s)
         if sself is None:  # L-b of round 2: said so, not taken as an overlap through the folder above
             raise PackError("rw source missing: %s (a --rw source must be there)" % s)
-        if path_overlap(real, os.path.realpath(s)) or (sself is not None and sself in oup) or \
-                (oself is not None and oself in sup):
-            bad.append(s)
-    return bad
-
-
-def under_rw(p, srcs):
-    """F-1: the writable sources in srcs (host paths) that p is under, or is: by real path, and by (st_dev, st_ino) of
-    each source among p and its folders above (a second name of the same folder has the same ids). A bind source,
-    overlay lower, layer or pack folder there can be swapped by the proc for a symlink to any host folder, which
-    aos-daemon then follows on the next run."""
-    real = os.path.realpath(p)
-    _, pup = path_ids(p)
-    bad = []
-    for s in srcs:
-        sself, _ = path_ids(s)
-        if sself is None:
-            raise PackError("rw source missing: %s (a --rw source must be there)" % s)
         rs = os.path.realpath(s).rstrip("/") or "/"
-        if s not in bad and (real == rs or real.startswith(rs.rstrip("/") + "/") or sself in pup):
+        under = real == rs or real.startswith(rs.rstrip("/") + "/") or sself in oup
+        if under or (holds and (path_overlap(real, rs) or (oself is not None and oself in sup))):
             bad.append(s)
     return bad
 
 
-def rw_nested(srcs):
-    """F-1: (inner, outer) pairs of writable sources where inner is under outer (the proc could swap inner through the
-    outer bind). The same folder twice is not nested."""
+SYMLINK_HOPS = 40  # the kernel's limit (MAXSYMLINKS) on symlinks followed in one lookup
+
+
+def walk_path(p):
+    """Resolve abspath(p) the way the kernel does, one name at a time: every symlink met is read and its target walked in
+    turn (a symlink met inside a symlink's target too), at most SYMLINK_HOPS of them. Returns (holders, real): every
+    folder (a real path) that holds a symlink met on the way, and the real path p ends at. A name that is not there ends
+    the walk; the rest is taken as written (an OUT not made yet)."""
+    todo = [c for c in os.path.abspath(p).split("/") if c][::-1]
+    cur, holders, hops = "/", [], 0
+    while todo:
+        c = todo.pop()
+        if c == ".":
+            continue
+        if c == "..":
+            cur = os.path.dirname(cur)
+            continue
+        nxt = os.path.join(cur, c)
+        try:
+            st = os.lstat(nxt)
+        except OSError:
+            return holders, os.path.normpath(os.path.join(nxt, *todo[::-1]))
+        if not stat.S_ISLNK(st.st_mode):
+            cur = nxt
+            continue
+        hops += 1
+        if hops > SYMLINK_HOPS:
+            raise PackError("%s: more than %d symlinks on the way" % (p, SYMLINK_HOPS))
+        if cur not in holders:
+            holders.append(cur)
+        target = os.readlink(nxt)
+        if target.startswith("/"):
+            cur = "/"
+        todo.extend([x for x in target.split("/") if x][::-1])
+    return holders, cur
+
+
+RULE9 = ("rule 9: a path pack trusts (OUT, its temp folder, a layer and its .aos, --base, an --at or --rw source, an "
+         "outer --pack folder, the --inside parent's folder) must not be under, be, or hold a writable --rw source of "
+         "the pack (OUT must not be under, or hold, one), nor be named through a symlink sitting in one: the proc inside "
+         "could change what the next build or run grants")
+
+
+def trust_problems(trusted, writable):
+    """Rule 9, the one check for every path the tool trusts (round 3: replaces H-1, F-1, F-2 and N-2..N-5 one by one).
+    trusted: (what, path as given, how). how "holds": the path must not be under, be, or hold a writable source;
+    "under": only not under or be one (the temp folder, whose own files are listed one by one; --base, whose taken top
+    folders are checked as the ns's bind sources and overlay lowers); "rw": a writable source itself, both ways against
+    the other writable sources (the same folder twice is not nested). writable: host paths of the pack's writable
+    sources (its own --rw, the outer packs' --rw, for --in the running parent's writable binds).
+    Each path is walked hop by hop (walk_path); its real end is compared with every writable source both ways, and every
+    folder that holds a symlink on the way must not be under, or be, a writable source (the proc could repoint the
+    symlink), both by real path and by (st_dev, st_ino) (rw_overlap). Returns problem lines; [] = fine. A writable
+    source that is not there is a PackError."""
+    ws = []
+    for s in writable:
+        if s not in ws:
+            if path_ids(s)[0] is None:
+                raise PackError("rw source missing: %s (a --rw source must be there)" % s)
+            ws.append(s)
+    probs = []
+    for what, p, how in trusted:
+        try:
+            holders, real = walk_path(p)
+        except (PackError, OSError) as e:
+            probs.append("%s %s: %s" % (what, p, e))
+            continue
+        others = ws
+        if how == "rw":
+            rid = path_ids(real)[0]
+            others = [s for s in ws if os.path.realpath(s) != real and (rid is None or path_ids(s)[0] != rid)]
+        named = p if real == os.path.normpath(os.path.abspath(p)) else "%s (really %s)" % (p, real)
+        bad = rw_overlap(real, others, holds=how != "under")
+        if bad:
+            probs.append("%s %s is under, is, or holds the --rw source %s" % (what, named, ", ".join(bad)))
+        for h in holders:
+            bad = rw_overlap(h, others, holds=False)
+            if bad:
+                probs.append("%s %s is named through a symlink in %s, under the --rw source %s (the proc could repoint "
+                             "it)" % (what, p, h, ", ".join(bad)))
+    return probs
+
+
+def ns_trusted(ns):
+    """The host paths a pack's ns binds, as trusted entries for trust_problems."""
     out = []
-    for s in srcs:
-        sid = path_ids(s)[0]
-        others = [o for o in srcs if os.path.realpath(o) != os.path.realpath(s) and (sid is None or path_ids(o)[0] != sid)]
-        for o in under_rw(s, others):
-            out.append((s, o))
+    for e in ns:
+        if e["type"] == "bind":
+            out.append(("--rw source" if e.get("rw") else "bind source", e["src"], "rw" if e.get("rw") else "holds"))
+        elif e["type"] == "overlay":
+            out += [("overlay lower", x, "holds") for x in e["lower"]]
     return out
 
 
-def symlink_dirs(p):
-    """F-2: the folders (real paths) that hold a symlink met on the way of abspath(p), resolved one name at a time."""
-    cur, found = "/", []
-    for c in os.path.abspath(p).split("/"):
-        if not c:
-            continue
-        nxt = os.path.join(cur, c)
-        if os.path.islink(nxt):
-            found.append(cur)
-            nxt = os.path.realpath(nxt)
-        cur = nxt
-    return found
-
-
-def symlink_in_rw(p, srcs):
-    """F-2: (folder, sources) for the first symlink on the way of p that sits in a folder under, or equal to, one of the
-    writable sources srcs: the proc could repoint it (p would then name a folder of the proc's making), or None."""
-    for f in symlink_dirs(p):
-        bad = under_rw(f, srcs)
-        if bad:
-            return f, bad
-    return None
-
-
-def source_problems(ns, extra_rw=()):
-    """F-1: what is wrong with the host paths a pack's ns binds (bind sources, overlay lowers): each must still be its
-    own real path (no symlink got in since the build recorded it), none may be under, or be, a writable source of the
-    same pack, and a writable source may not be under another one."""
+def source_problems(ns, extra_rw=(), trusted=()):
+    """F-1 and rule 9 on a pack's ns (and on the extra trusted paths given): every bind source and overlay lower must
+    still be its own real path (recorded so at build; no symlink got in since), and trust_problems with the pack's
+    writable binds (and extra_rw) as the writable sources."""
     rws = [e["src"] for e in ns if e["type"] == "bind" and e.get("rw")] + list(extra_rw)
     probs = []
-    for s in rws:
-        if not os.path.exists(s):
-            raise PackError("rw source missing: %s (a --rw source must be there)" % s)
-    for inner, outer in rw_nested(rws):
-        probs.append("--rw source %s is under the --rw source %s" % (inner, outer))
-    for e in ns:
-        if e["type"] == "bind":
-            paths = [e["src"]]
-        elif e["type"] == "overlay":
-            paths = list(e["lower"])
-        else:
+    for what, s, _ in ns_trusted(ns):
+        try:
+            holders, real = walk_path(s)
+        except (PackError, OSError) as e:
+            probs.append("%s %s: %s" % (what, s, e))
             continue
-        for s in paths:
-            real = os.path.realpath(s)
-            if real != (os.path.normpath(s) if s.startswith("/") else s):
-                probs.append("bind source %s now resolves to %s (a symlink on the way)" % (s, real))
-            if not (e["type"] == "bind" and e.get("rw")):
-                bad = under_rw(s, rws)
-                if bad:
-                    probs.append("bind source %s is under, or is, the --rw source %s" % (s, ", ".join(bad)))
-    return probs
+        if holders or real != os.path.normpath(s):
+            probs.append("%s %s now resolves to %s (a symlink on the way)" % (what, s, real))
+    return probs + trust_problems(ns_trusted(ns) + list(trusted), rws)
 
 
 def pack_rw_sources(pj):
@@ -1739,24 +1794,24 @@ def child_info_copy(pj, pack_dir, name, sky_root, prw):
     if ppj.get("inside"):
         raise PackError("--in: the parent pack %s was itself built --inside (its /.aos/pack is a copy, not %s/aos); "
                         "a child of a child gets no /.aos/pack of its own" % (pdir, pdir))
-    for what, d in (("the child pack", pack_dir), ("the parent pack", pdir)):  # F-2 of round 2
-        hit = symlink_in_rw(d, prw)
-        if hit:
-            raise PackError("--in: %s %s is named through a symlink in %s, which the running parent can write through "
-                            "its writable bind of %s; use the real path %s" % (what, d, hit[0], ", ".join(hit[1]),
-                                                                               os.path.realpath(d)))
+    # rule 9 on the paths as given is run_in's (run_checks); here the same comparison on the very folders opened
     try:
         cfd, creal = open_host_dir(pack_dir)
     except OSError as e:
         raise PackError("--in: cannot open the child pack %s (%s)" % (pack_dir, e.strerror))
     try:
         bad = rw_overlap(creal, prw, out_fd=cfd)
+        if bad:
+            raise PackError("--in: the running parent can write this child pack's folder %s through its writable bind "
+                            "of %s (a child's OUT must not be under, or hold, a writable place of the parent); build the "
+                            "child with OUT elsewhere" % (creal, ", ".join(bad)))
+        # L-ii of round 3: the child's aos/ is opened from that very folder's fd, not by its path again
+        try:
+            sfd = os.open("aos", DIR_FLAGS, dir_fd=cfd)
+        except OSError as e:
+            raise PackError("--in: cannot open %s/aos (%s); a symlink is refused" % (creal, e.strerror))
     finally:
         os.close(cfd)
-    if bad:
-        raise PackError("--in: the running parent can write this child pack's folder %s through its writable bind of %s "
-                        "(a child's OUT must not be under, or hold, a writable place of the parent); build the child "
-                        "with OUT elsewhere" % (creal, ", ".join(bad)))
     base = os.path.join(pdir, "aos", CHILD_INFO)
     info = ChildInfo(None, None, None, None)
     try:
@@ -1811,11 +1866,7 @@ def child_info_copy(pj, pack_dir, name, sky_root, prw):
         try:
             st = os.fstat(lfd)
             info.leaf_id = (st.st_dev, st.st_ino)
-            sfd = os.open(os.path.join(pack_dir, "aos"), DIR_FLAGS)
-            try:
-                copy_tree_fd(sfd, lfd)
-            finally:
-                os.close(sfd)
+            copy_tree_fd(sfd, lfd)
             os.fchmod(lfd, 0o755)
             mine = os.fstat(lfd)
         finally:
@@ -1841,9 +1892,27 @@ def child_info_copy(pj, pack_dir, name, sky_root, prw):
     except BaseException:
         info.remove()
         raise
+    finally:
+        os.close(sfd)
     return info, [{"type": "bind", "src": "/.aos/pack", "dst": "/.aos/parent"},
                   {"type": "bind", "src": "/.aos/pack/hide-dir", "dst": "/.aos/parent/" + CHILD_INFO},  # other children's
                   {"type": "bind", "src": sky, "dst": "/.aos/pack"}]
+
+
+def run_checks(pj, pack_dir, tmp, name, extra_ns=None):
+    """Rule 9 before a top-level run starts anything (pack run calls it before its daemon starts too): every bind source
+    and overlay lower of the pack (still its own real path; F-1), the pack folder as given and the folder above its
+    /.aos/pack source (H-1, F-2), the temp folder and this run's files in it (N-5), against the pack's writable binds."""
+    extra = [e for e in extra_ns or [] if e.get("type") in ("bind", "overlay")]
+    trusted = [("temp folder", tmp, "under")] + [("temp file", os.path.join(tmp, name + x), "holds")
+                                                  for x in (".json", ".out", ".err")]
+    if pack_dir:
+        trusted.append(("pack", pack_dir, "holds"))
+    trusted += [("pack folder", d, "holds") for d in pack_out_dirs(pj)]
+    probs = source_problems(pj["ns"] + extra, trusted=trusted)
+    if probs:
+        raise PackError("pack %s: %s; rebuild it with those folders apart (or set TMPDIR elsewhere):\n  %s"
+                        % (pack_dir or "", RULE9, "\n  ".join(probs)))
 
 
 def run_in(daemon, pj, argv, name, cwd="/", tmp=None, timeout=None, keep=False, extra_ns=None, on_alive=None, inside=None,
@@ -1862,37 +1931,32 @@ def run_in(daemon, pj, argv, name, cwd="/", tmp=None, timeout=None, keep=False, 
         raise PackError("--in %s: this pack was not built --inside a parent pack (its paths are the host's, not the parent's)" % inside)
     if pj.get("inside") and not inside:
         raise PackError("this pack was built --inside %s: run it with --reuse --in NAME (a running proc of that pack)" % pj["inside"])
-    if not inside:  # H-1: a pack built earlier or elsewhere (or edited) whose OUT is writable from inside is not run
-        srcs = pack_rw_sources(pj) + [e["src"] for e in extra_ns or [] if e.get("type") == "bind" and e.get("rw")]
-        # F-1 of round 2: no bind source the proc could swap (under its --rw source), none moved behind a symlink
-        probs = source_problems(pj["ns"] + [e for e in extra_ns or [] if e.get("type") in ("bind", "overlay")])
-        if probs:
-            raise PackError("pack %s: the proc could make a bind source point elsewhere for the next run (a bind source "
-                            "or layer must not be under, or be, a --rw source; a --rw source not under another one):\n  %s"
-                            "\nrebuild it with those folders apart" % (pack_dir or "", "\n  ".join(probs)))
-        if pack_dir:  # F-2 of round 2: the pack named through a symlink the proc could repoint
-            hit = symlink_in_rw(pack_dir, srcs)
-            if hit:
-                raise PackError("pack %s is named through a symlink in %s, under its --rw source %s: the proc could "
-                                "repoint it to a pack of its own making; run it by its real path %s"
-                                % (pack_dir, hit[0], ", ".join(hit[1]), os.path.realpath(pack_dir)))
-        for out in pack_out_dirs(pj, pack_dir):
-            bad = rw_overlap(out, srcs)
-            if bad:
-                raise PackError("pack %s is writable from inside through --rw %s: the proc could rewrite its pack.json "
-                                "for the next run (OUT must not be under, or hold, a --rw source); rebuild it with OUT "
-                                "elsewhere" % (out, ", ".join(bad)))
-    path, cfg = proc_config(pj, name, argv, cwd, tmp, extra_ns)
-    outs = {"stdout": cfg["stdout"], "stderr": cfg["stderr"]}
-    fds = {}  # --in: the stdout/stderr files in the parent's /tmp, held open from their making to their reading
+    if not inside:
+        run_checks(pj, pack_dir, tmp, name, extra_ns)
+    fds = {}  # stdout/stderr, held open from their making to their reading (--in: in the parent's /tmp)
     info = sky = None
+    outs = {}
     try:
+        if inside:
+            sky = ParentSky(daemon, inside)
+            # rule 9 with the running parent's writable binds (M-1: the daemon's record, not PARENTOUT/pack.json): the
+            # temp folder and the config file in it (N-5), the child pack and the parent's folder as given
+            prw = live_rw_sources(daemon, inside, sky.pid)
+            trusted = [("temp folder", tmp, "under"), ("temp file", os.path.join(tmp, name + ".json"), "holds")]
+            if pack_dir:
+                trusted += [("the child pack", pack_dir, "holds"),
+                            ("its own pack folder (the running parent's)", pj["inside"], "holds")]
+            probs = trust_problems(trusted, prw)
+            if probs:
+                raise PackError("--in %s: the running parent could change what this run trusts (%s):\n  %s"
+                                % (inside, RULE9, "\n  ".join(probs)))
+        path, cfg = proc_config(pj, name, argv, cwd, tmp, extra_ns)
+        outs = {"stdout": cfg["stdout"], "stderr": cfg["stderr"]}
         if inside:
             # start -in: stdout/stderr are paths in the parent's sky (aos-daemon opens them there, as the parent's uid,
             # only if they are regular files). Made here in the parent's own /tmp under a random name with O_EXCL,
             # through openat2 from its root (no symlink followed, never outside its root: H2), and read back from the
             # same open files, so nothing the parent puts in its /tmp can make this tool open a file of this machine.
-            sky = ParentSky(daemon, inside)
             try:
                 sky.tmpfd = sky.open("/tmp", os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW)
             except OSError as e:
@@ -1910,15 +1974,19 @@ def run_in(daemon, pj, argv, name, cwd="/", tmp=None, timeout=None, keep=False, 
                 # made as this tool's uid; aos-daemon opens it as the parent's uid (uid 1 parents too)
                 os.fchmod(fds[k], 0o666)
             if pack_dir:
-                prw = live_rw_sources(daemon, inside, sky.pid)  # M-1: the daemon's record, not PARENTOUT/pack.json
                 info, first = child_info_copy(pj, pack_dir, name, sky, prw)
                 cfg["ns"] = first + cfg["ns"]
                 cfg["env"] = dict(cfg.get("env", {}), AOS_PACK_PARENT="/.aos/parent")
-            with open(path, "w") as f:
-                json.dump(cfg, f)
+            write_new(path, json.dumps(cfg))
         else:
+            # L-i of round 3: made fresh (no symlink followed), held open, read back at most OUT_MAX bytes, as --in
             for k in outs:
-                open(outs[k], "w").close()
+                try:
+                    os.unlink(outs[k])
+                except FileNotFoundError:
+                    pass
+                fds[k] = os.open(outs[k], os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_NONBLOCK
+                                 | os.O_CLOEXEC, 0o644)
         t0 = time.monotonic()
         daemon.ctl("start " + ("-in %s " % inside if inside else "") + path)
         t_alive = time.monotonic() - t0
@@ -1929,13 +1997,7 @@ def run_in(daemon, pj, argv, name, cwd="/", tmp=None, timeout=None, keep=False, 
             daemon.ctl("kill %s KILL" % name)
             daemon.wait_dead(name, 5)
         ex = (daemon.read(name, "exit") or "").strip()
-        if inside:
-            got = {k: read_fd(fds[k]) for k in outs}
-        else:
-            got = {}
-            for k in outs:
-                with open(outs[k], errors="replace") as f:
-                    got[k] = f.read()
+        got = {k: read_fd(fds[k]) for k in outs}
         res = {"out": got["stdout"], "err": got["stderr"], "exit": ex, "code": exit_code(ex),
                "seconds": t_dead, "start_seconds": t_alive, "extra": extra, "timeout": state is None or state.strip() != "dead"}
         if not keep:
@@ -1993,6 +2055,8 @@ def run(args):
     tmp = tempfile.mkdtemp(prefix=TMP_PREFIX + "r-")
     d = None
     try:
+        if not args.inside and not pj.get("inside"):  # N-5: rule 9 before any daemon starts (run_in checks again)
+            run_checks(pj, os.path.abspath(args.dir), tmp, name)
         if existing:
             d = Daemon(existing=existing)
         else:

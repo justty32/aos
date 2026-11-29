@@ -720,8 +720,9 @@ def sec_tests(x, tmp):
     os.mkdir(rwdir)
     os.mkdir(P("marw-x"))
     build(os.path.join(rwdir, "par"), "--base", "/", L("hello"), "--rw", "/w=" + P("marw-x"))
-    rw_to(os.path.join(rwdir, "par"), rwdir)
+    # the child is built before that (build --inside refuses a parent whose folder is under its --rw source: rule 9)
     build(P("marwkid"), "--inside", os.path.join(rwdir, "par"))
+    rw_to(os.path.join(rwdir, "par"), rwdir)
     build(P("maok"), "--base", "/", L("hello"))
     build(P("makid"), "--inside", P("maok"))
     victim = P("ma-victim")
@@ -972,7 +973,8 @@ def sec_tests(x, tmp):
             "l = importlib.machinery.SourceFileLoader('pk', sys.argv[1])\n"
             "s = importlib.util.spec_from_loader('pk', l); pk = importlib.util.module_from_spec(s); l.exec_module(pk)\n"
             "W = sys.argv[2]\n"
-            "u = pk.under_rw(W + '/mnt/A', [W + '/data/packs']) if hasattr(pk, 'under_rw') else []\n"
+            "u = pk.under_rw(W + '/mnt/A', [W + '/data/packs']) if hasattr(pk, 'under_rw') else "
+            "pk.rw_overlap(W + '/mnt/A', [W + '/data/packs'], holds=False)\n"
             "print(json.dumps([pk.rw_overlap(W + '/mnt/A', [W + '/data/packs']),"
             " pk.rw_overlap(W + '/data/packs/A', [W + '/mnt']), u]))\n")
     try:
@@ -983,8 +985,95 @@ def sec_tests(x, tmp):
         r, got = None, None
         RECORD["sec_l1_err"] = repr(e)
     check("sec L-1: an OUT reached through a bind-mount alias of its --rw source (and the other way) is caught by "
-          "device and inode; F-1's under_rw too", got is not None and all(len(g) == 1 for g in got),
+          "device and inode; the under-only form (F-1's under_rw, now rw_overlap holds=False) too", got is not None and all(len(g) == 1 for g in got),
           (got, r and r.stderr[-300:]))
+    round3_tests(x, P, L, pack_cmd, edit_json, no_tb)
+
+
+def round3_tests(x, P, L, pack_cmd, edit_json, no_tb):
+    """Round 3 (re-review of 6f81da483), N-2..N-5 folded into one rule: no path the tool trusts may be under, be, or
+    hold a writable source of the pack; symlinks resolved hop by hop. Plus the lows L-i, L-iii, L-iv."""
+    def refused(r):
+        return r.returncode == 2 and no_tb(r)
+
+    # N-2: an --rw source inside an outer --pack folder, or inside a layer's .aos
+    build(P("n2outer"), L("hello"))
+    shutil.copytree(L("hello"), P("n2lay"), symlinks=True)
+    ra = pack_cmd("build", "-o", P("n2a"), "--base", "/", L("tools"), "--pack", P("n2outer"),
+                  "--rw", "/o=" + P("n2outer/aos"))
+    rb = pack_cmd("build", "-o", P("n2b"), "--base", "/", P("n2lay"), "--rw", "/x=" + P("n2lay/.aos"))
+    rc = pack_cmd("build", "-o", P("n2c"), "--base", "/", P("n2lay"), "--rw", "/x=" + P("n2lay"))
+    check("sec N-2: an --rw source inside an outer --pack folder, inside a layer's .aos, or a layer root itself: build "
+          "refused, no pack.json", all(refused(r) for r in (ra, rb, rc))
+          and not any(os.path.lexists(P(n + "/pack.json")) for n in ("n2a", "n2b", "n2c")),
+          [(r.returncode, r.stderr[-200:]) for r in (ra, rb, rc)])
+
+    # N-3: chained symlinks: l1 (outside the rw source) -> proj/l2 (inside) -> store
+    os.makedirs(P("n3proj"))
+    os.makedirs(P("n3store/sub"))
+    os.symlink(P("n3store"), P("n3proj/l2"))
+    os.symlink(P("n3proj/l2"), P("n3l1"))
+    ro = pack_cmd("build", "-o", P("n3l1/A"), "--base", "/", L("hello"), "--rw", "/w=" + P("n3proj"))
+    rat = pack_cmd("build", "-o", P("n3B"), "--base", "/", L("hello"), "--rw", "/w=" + P("n3proj"),
+                   "--at", "/d=" + P("n3l1/sub"))
+    check("sec N-3: OUT and an --at source named through a chain of symlinks whose second link sits in the --rw source: "
+          "build refused, no pack.json", refused(ro) and refused(rat) and not os.path.lexists(P("n3store/A/pack.json"))
+          and not os.path.lexists(P("n3B/pack.json")), (ro.returncode, ro.stderr[-200:], rat.returncode, rat.stderr[-200:]))
+
+    # N-4: every other path argument named through a symlink inside an --rw source
+    os.makedirs(P("n4proj"))
+    for n in ("data", "rwdir", "basedir"):
+        os.makedirs(P("n4" + n))
+    shutil.copytree(L("hello"), P("n4lay"), symlinks=True)
+    build(P("n4outer"), L("tools"))
+    build(P("n4par"), "--base", "/", L("hello"), "--rw", "/w=" + P("n4proj"))
+    for link, target in (("datalink", "n4data"), ("rwlink", "n4rwdir"), ("laylink", "n4lay"), ("baselink", "n4basedir"),
+                         ("packlink", "n4outer"), ("parlink", "n4par")):
+        os.symlink(P(target), P("n4proj/" + link))
+    W = ["--rw", "/w=" + P("n4proj")]
+    n4 = {"--at": pack_cmd("build", "-o", P("n4a"), "--base", "/", L("hello"), "--at", "/d=" + P("n4proj/datalink"), *W),
+          "--rw": pack_cmd("build", "-o", P("n4b"), "--base", "/", L("hello"), "--rw", "/r=" + P("n4proj/rwlink"), *W),
+          "layer": pack_cmd("build", "-o", P("n4c"), "--base", "/", P("n4proj/laylink"), *W),
+          "--base": pack_cmd("build", "-o", P("n4d"), "--base", P("n4proj/baselink"), L("hello"), *W),
+          "--pack": pack_cmd("build", "-o", P("n4e"), "--base", "/", L("hello"), "--pack", P("n4proj/packlink"), *W),
+          "--inside": pack_cmd("build", "-o", P("n4f"), "--inside", P("n4proj/parlink"))}
+    made = [n for n in ("n4a", "n4b", "n4c", "n4d", "n4e", "n4f") if os.path.lexists(P(n + "/pack.json"))]
+    check("sec N-4: --at, --rw, a layer DIR, --base, --pack, --inside named through a symlink in an --rw source: each "
+          "build refused, no pack.json", all(refused(r) for r in n4.values()) and not made,
+          ({k: (r.returncode, r.stderr[-160:]) for k, r in n4.items()}, made))
+
+    # N-5: the tool's temp folder (TMPDIR) under the pack's --rw source: refused before the daemon starts
+    os.makedirs(P("n5proj/tmpd"))
+    build(P("n5"), "--base", "/", L("hello"), "--rw", "/w=" + P("n5proj"))
+    r5 = pack_cmd("run", P("n5"), "--", "/bin/echo", "ran", env=dict(os.environ, TMPDIR=P("n5proj/tmpd")))
+    r5ok = pack_cmd("run", P("n5"), "--", "/bin/echo", "ran-ok")
+    check("sec N-5: pack run with TMPDIR under the pack's --rw source is refused (nothing runs); with a normal TMPDIR "
+          "it runs", refused(r5) and "ran" not in r5.stdout and r5ok.returncode == 0 and r5ok.stdout == "ran-ok\n",
+          (r5.returncode, r5.stderr[-200:], r5ok.returncode, r5ok.stderr[-200:]))
+
+    # L-i: a top-level run's stdout is read at most OUT_MAX bytes (as --in)
+    build(P("li"), "--base", "/", L("hello"))
+    r = x.run(P("li"), "head -c %d /dev/zero | tr '\\0' a" % (pk.OUT_MAX + (1 << 20)), timeout=60)
+    check("sec L-i: a top-level run's stdout is cut at OUT_MAX with a note", len(r["out"]) <= pk.OUT_MAX + 100
+          and "output cut" in r["out"], (len(r["out"]), r["out"][-80:]))
+
+    # L-iii: a refused build leaves no OUT (or OUT/aos) behind; a refused rebuild leaves the old pack as it was
+    rr = pack_cmd("build", "-o", P("l3new"), L("hello"), "--env", "bad")
+    build(P("l3old"), L("hello"), "--desc", "old one")
+    before = (open(P("l3old/pack.json")).read(), open(P("l3old/aos/description")).read(), sorted(os.listdir(P("l3old/aos"))))
+    rr2 = pack_cmd("build", "-o", P("l3old"), L("tools"), "--desc", "new one", "--env", "bad")
+    after = (open(P("l3old/pack.json")).read(), open(P("l3old/aos/description")).read(), sorted(os.listdir(P("l3old/aos"))))
+    check("sec L-iii: a refused build makes no OUT/aos; a refused rebuild leaves the old pack.json and aos/ as they were",
+          refused(rr) and not os.path.lexists(P("l3new/aos")) and refused(rr2) and before == after
+          and sorted(os.listdir(P("l3old"))) == ["aos", "pack.json"],
+          (rr.returncode, os.path.lexists(P("l3new/aos")), before == after, os.listdir(P("l3old"))))
+
+    # L-iv: a pack.json root_size that is not a size is refused
+    build(P("l4"), L("hello"))
+    edit_json(P("l4/pack.json"), lambda j: j.update(root_size="1g; x"))
+    r4 = pack_cmd("show", P("l4"))
+    check("sec L-iv: a pack.json root_size that is not a size is refused", refused(r4) and "root_size" in r4.stderr,
+          (r4.returncode, r4.stderr[-200:]))
 
 
 def main():
