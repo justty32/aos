@@ -2,6 +2,21 @@
 
 ← [地盤](README.md)
 
+## 2026-11-28～29（家機）
+
+- **11-28 白天：main 直接跟使用者談，改 repo 的事都寄信給 main-alt**（使用者：「咱們這邊還有一些額度沒用完，我先跟你來討論」）。
+  - 講過的原理：檔案遮蔽、cgroup、net、llm、uid、沒切 uid 時漏掉的東西、per-ns 上限、seccomp、旁路攻擊、33 層的牆。
+  - 使用者要的深度：「我只要先知道怎麼用，大概運作方式就好，以及成本和代價」。
+  - 總原則：「反正我們只做簡單的，剩下讓使用者自己碰」。
+- **寄給 main-alt 的五封信**：inotify 與磁碟／IO、seccomp 的 sys kernel、旁路攻擊、32 層提醒、合併提案沒採用。使用者說「先停着」，等他點頭才做。
+- **實測**：在 user namespace 裡把權限全放掉，裡面就不能再 `unshare -Ur`（寫 uid_map 被拒）；只留 `CAP_SETFCAP`（securebits noroot 加 ambient）的話，遮蔽拆不掉，裡面還能再開沙箱。這個合併提案使用者沒採用。
+- **網頁**：
+  - 11-28 kernel 全景 https://claude.ai/artifact/1bPJg61vAWtt7cGReY2Ban（main 做的；原始檔在 scratchpad，機器重開後可能不在了）。
+  - main-alt 做的兩套通用介面 https://claude.ai/artifact/CsMjkvyAZW6rAvydxFCbRk（推薦 A；六題等使用者）。
+- **11-28 晚到 11-29 早**：使用者直接跟 main-alt 深聊「極致自定義環境」，筆記在 `proto8/thinking/2026-11/28/深聊-極致自定義環境-1128.md`。11-29 早上兩題經 main 用選項問，都選推薦：pack 格式拿 aos-daemon 的 proc 設定當底（拿掉 argv）；攔截先做「接上 proc 的資料夾」加「同一路徑換成小啟動程式」。已轉給 main-alt。
+- **11-29 規矩**：使用者出門，用手機跟 main 談；「今天還是一樣，先把main-alt那個賬號的額度消耗完」。讀檔、查資料、實測、寫網頁都交給 main-alt，main 只傳話和上傳網頁。
+- **還開著**：五封停著的信、六題、下一題推薦「mini 怎麼接進 aos 樹」（main 沒有草稿）。main 沒欠信。
+
 ## 2026-11-25 晚（家機）
 
 - **開場 pull**：公司 51 個 commit（proto9 開了：介面草稿、aos-procfs、aos-daemon、aos-exec）；家機沒推的 core 筆記 commit 跟公司同檔衝突，兩邊都留、rebase 接上。本地比 origin 多那 1 個（加上之後的）；**沒有 push 授權**。
