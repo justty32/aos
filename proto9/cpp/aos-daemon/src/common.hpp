@@ -163,7 +163,8 @@ struct Spawned {
     std::vector<std::pair<long, std::string>> mnt_at;
     // daemon 起它時替它開的 tmpfs 的 dev（根、設定的 tmpfs、/dev、start -in 蓋在 parent 那塊上的）：ctl mount 時不算可寫掛載
     std::vector<unsigned long long> priv_tmpfs;
-    // start -in 時 daemon 蓋在 parent 的 tmpfs 上的那幾塊新 tmpfs 的掛載 id：ctl umount 不准卸（第 3 輪審查 L-3）
+    // start -in 時 daemon 蓋在 parent 的 tmpfs 上的那幾塊新 tmpfs 的掛載 id：ctl umount 不准卸（第 3 輪審查 L-3）。
+    // 跟 mnt_at 一樣：ctl umount 後拿掉不在的，ctl mount 時丟掉新出現的 id 的舊紀錄（id 放出來會給新掛的，第 4 輪審查 L-A）
     std::vector<long> scrub_mnt;
 };
 // 在另一隻的包裡起（start -in）時 spawn 要的：parent 的 cgroup 夾、network namespace 的 fd、它上過的 seccomp 過濾器

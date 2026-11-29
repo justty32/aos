@@ -792,11 +792,26 @@ void setup_ctl(pf::Ctl& ctl) {
                 }
                 std::string real;
                 long id = -1;
+                auto before = mount_points(p->sp.pid);
                 std::string e = live_mount(p->sp, p->cfg.uid, src, dst, rw, real, id);
                 if (!e.empty()) return "MountFailed " + e;
+                // 掛載 id（mountinfo 第一欄）卸了就放出來、之後會給新掛的。記著的 id 已經不在天空裡（卸了；或 start -in 的 child 底下
+                // 那塊被 parent 那邊改名蓋掉、跟著消失）、又被這次新掛的拿到時，舊紀錄就會套到新掛載上：mnt_at 的舊位置讓新掛的
+                // 卸不掉、scrub_mnt 讓它被當成「蓋在 parent tmpfs 上的」不准卸（第 4 輪審查 L-A）。這次新出現的 id（掛之前不在、掛之後在，
+                // 加上新掛載本身的）一定是新的：那些 id 的舊紀錄全部丟掉；掛之後已經不在的也丟掉
+                auto now = mount_points(p->sp.pid);
+                auto had = [](const std::vector<std::pair<long, std::string>>& v, long i) {
+                    return std::any_of(v.begin(), v.end(), [&](const auto& y) { return y.first == i; });
+                };
+                auto stale = [&](long i) { return i == id || (had(now, i) && !had(before, i)) || !had(now, i); };
+                std::vector<std::pair<long, std::string>> at;
+                for (const auto& x : p->sp.mnt_at)
+                    if (!stale(x.first)) at.push_back(x);
+                std::vector<long> scrub;
+                for (long i : p->sp.scrub_mnt)
+                    if (!stale(i)) scrub.push_back(i);
                 // 新掛的記在 DST（第三次審查 M2）；連帶進來的子掛載記在 mountinfo 量到的位置
-                auto at = p->sp.mnt_at;
-                for (const auto& [i, point] : mount_points(p->sp.pid))
+                for (const auto& [i, point] : now)
                     if (std::none_of(at.begin(), at.end(), [&](const auto& x) { return x.first == i; })) at.emplace_back(i, i == id ? dst : point);
                 std::vector<Mount> m = p->sp.mounts;
                 Mount nm{"bind", src, dst, rw};
@@ -808,6 +823,7 @@ void setup_ctl(pf::Ctl& ctl) {
                 std::lock_guard<std::mutex> g(S.mu);
                 p->sp.mounts = m;
                 p->sp.mnt_at = at;
+                p->sp.scrub_mnt = scrub;
                 p->sp.ns = ns;
                 p->sp.ns_json = nsj;
                 p->sp.ns_check = check;
@@ -847,14 +863,20 @@ void setup_ctl(pf::Ctl& ctl) {
                 for (const auto& x : p->sp.mounts)
                     if (!(x.dst == dst || x.dst.rfind(dst + "/", 0) == 0)) m.push_back(x);
                 std::string check, nsj, ns = ns_table(p->sp.pid, m, check, nsj);
-                // 卸掉的（連底下的）從記著的掛載裡拿掉
+                // 卸掉的（連底下的）從記著的掛載裡拿掉；scrub_mnt 也一樣（第 4 輪審查 L-A：卸掉上面那塊時底下蓋著的 tmpfs 一起走了，
+                // 它的 id 之後會給 ctl mount 新掛的，留著就讓新掛的卸不掉）
                 auto now = mount_points(p->sp.pid);
+                auto had = [&](long i) { return std::any_of(now.begin(), now.end(), [&](const auto& y) { return y.first == i; }); };
                 std::vector<std::pair<long, std::string>> at;
                 for (const auto& x : p->sp.mnt_at)
-                    if (std::any_of(now.begin(), now.end(), [&](const auto& y) { return y.first == x.first; })) at.push_back(x);
+                    if (had(x.first)) at.push_back(x);
+                std::vector<long> scrub;
+                for (long i : p->sp.scrub_mnt)
+                    if (had(i)) scrub.push_back(i);
                 std::lock_guard<std::mutex> g(S.mu);
                 p->sp.mounts = m;
                 p->sp.mnt_at = at;
+                p->sp.scrub_mnt = scrub;
                 p->sp.ns = ns;
                 p->sp.ns_json = nsj;
                 p->sp.ns_check = check;

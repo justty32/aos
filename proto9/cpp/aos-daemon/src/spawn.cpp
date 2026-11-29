@@ -863,17 +863,23 @@ std::string landed_problem(int root, int t, int m, const std::string& dst, const
             open_how how{};
             how.flags = O_PATH | O_DIRECTORY | O_CLOEXEC;
             how.resolve = RESOLVE_IN_ROOT | RESOLVE_NO_SYMLINKS | RESOLVE_NO_MAGICLINKS;
+            // 這招靠的是核心的鎖：快取裡沒有的名字要走「慢的查找」（lookup_slow），那會拿上一層夾 inode 的 i_rwsem（共享）；rename
+            // 在 lock_rename 裡拿的是同一把鎖（獨佔），從查「是不是掛載點」到搬完都拿著。所以這次查找拿到鎖時，做到一半的改名一定已經
+            // 做完。查的結果不重要（本來就沒有那個名字，該是 ENOENT），但上一層開不了、或查找不是 ENOENT（例如 EACCES、ENOMEM、
+            // EINTR，可能根本沒拿到那把鎖），就不知道改名做完了沒有：當成「不知道落在哪」，拆掉再拒（第 4 輪審查 N-1）
             int u = static_cast<int>(syscall(SYS_openat2, root, s == 0 ? "." : rel_of(got.substr(0, s)).c_str(), &how, sizeof how));
-            if (u >= 0) {
-                static unsigned long n = 0;
-                struct timespec ts{};
-                clock_gettime(CLOCK_MONOTONIC, &ts);
-                std::string probe = ".aos-landed-" + std::to_string(getpid()) + "-" + std::to_string(++n) + "-" +
-                                    std::to_string(static_cast<long long>(ts.tv_sec) * 1000000000LL + ts.tv_nsec);
-                struct stat x;
-                if (fstatat(u, probe.c_str(), &x, AT_SYMLINK_NOFOLLOW) == 0) {}
-                close(u);
-            }
+            if (u < 0) return "mount at " + dst + ": cannot tell where it landed (cannot open the folder above it); taken back";
+            static unsigned long n = 0;
+            struct timespec ts{};
+            clock_gettime(CLOCK_MONOTONIC, &ts);
+            std::string probe = ".aos-landed-" + std::to_string(getpid()) + "-" + std::to_string(++n) + "-" +
+                                std::to_string(static_cast<long long>(ts.tv_sec) * 1000000000LL + ts.tv_nsec);
+            struct stat x;
+            int r = fstatat(u, probe.c_str(), &x, AT_SYMLINK_NOFOLLOW);
+            int e = errno;
+            close(u);
+            if (r == 0 || e != ENOENT)
+                return "mount at " + dst + ": cannot tell where it landed (the check in the folder above it failed); taken back";
             got = fd_path(m);
         }
         if (got != want)
@@ -1806,22 +1812,21 @@ std::string spawn(const ProcConfig& cfg, bool init, long seq, Spawned& out, cons
         out.root_mnt = rk;
         out.netns_dev = static_cast<dev_t>(ndv);
         out.netns_ino = static_cast<ino_t>(nino);
+        // 後面帶的照欄位切（空白分開）：前 6 欄（B 與 host pid、mnt ns 兩個、根掛載、net ns 兩個）固定，之後每欄第一個字是種類
+        //（S：蓋在 parent tmpfs 上的掛載 id；P：daemon 開的 tmpfs 的 dev），後面是逗號分開的數字；不在字串裡到處找 " S"（第 4 輪審查 N-2）
         out.scrub_mnt.clear();
-        if (size_t sp = msg.find(" S"); sp != std::string::npos) {
-            std::string l = msg.substr(sp + 2, msg.find(' ', sp + 2) - (sp + 2));
-            for (size_t at = 0; at < l.size();) {
-                out.scrub_mnt.push_back(std::atol(l.c_str() + at));
-                at = l.find(',', at);
+        out.priv_tmpfs.clear();
+        std::istringstream fields(msg);
+        std::string f;
+        for (int k = 0; fields >> f; ++k) {
+            if (k < 6 || f.size() < 2 || (f[0] != 'S' && f[0] != 'P')) continue;
+            for (size_t at = 1; at < f.size();) {
+                if (f[0] == 'S') out.scrub_mnt.push_back(std::atol(f.c_str() + at));
+                else out.priv_tmpfs.push_back(std::strtoull(f.c_str() + at, nullptr, 10));
+                at = f.find(',', at);
                 if (at == std::string::npos) break;
                 ++at;
             }
-        }
-        out.priv_tmpfs.clear();
-        size_t pp = msg.find(" P");
-        for (size_t at = pp == std::string::npos ? pp : pp + 2; at != std::string::npos && at < msg.size();) {
-            out.priv_tmpfs.push_back(std::strtoull(msg.c_str() + at, nullptr, 10));
-            at = msg.find(',', at);
-            if (at != std::string::npos) ++at;
         }
     }
     std::string now = iso_now();   // ns.json 的 at：天空組好的時間

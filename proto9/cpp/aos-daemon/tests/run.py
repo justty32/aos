@@ -4352,6 +4352,30 @@ def t_landed():
           at("k", "/t") == [], (r, got, r1, s0, t0_, u1, u2, s1, t1, u3))
     d.ctl("kill k KILL")
     d.ctl("kill pa KILL")
+    # 第 4 輪審查 L-A：卸掉蓋著 scrub tmpfs 的上一層（parent 可寫綁的 /a，底下有 parent 的 tmpfs /a/t、daemon 蓋的新 tmpfs）之後，
+    # 那塊新 tmpfs 的掛載 id 放出來，之後 ctl mount 新掛的會拿到；舊版 scrub_mnt 沒清，新掛的被當成「蓋在 parent tmpfs 上的」卸不掉
+    for q in ("rwa/t", "m1", "m2", "m3", "m4", "m5", "m6"):
+        os.makedirs(os.path.join(h, q), exist_ok=True)
+    ra = d.ctl("start " + config(d.dir, "pa2", ["sleep"], ns=base_ns(d.dir) + [bind(h + "/rwa", "/a", True), ent("tmpfs", "/a/t")]))
+    rk = d.ctl("start -in pa2 " + kid(d, "k2", ["sleep"], []))
+
+    def ids(name, point):
+        return [l.split()[0] for l in (read("/proc/%d/mountinfo" % d.hostpid(name)) or "").splitlines() if l.split()[4] == point]
+    scrub = ids("k2", "/a/t")
+    ua = d.ctl("umount k2 /a")
+    reused, ms, us = 0, [], []
+    for i in range(1, 7):
+        ms.append(d.ctl("mount k2 %s/m%d /m%d" % (h, i, i)))
+        reused += len(set(ids("k2", "/m%d" % i)) & set(scrub))
+    for i in range(1, 7):
+        us.append(d.ctl("umount k2 /m%d" % i))
+    check("landed: start -in child: after ctl umount of /a (with the fresh tmpfs over the parent's /a/t under it), later ctl mounts "
+          "unmount again even when they get its freed mount id (reused %d times)" % reused,
+          ra == (0, "done", "-") and rk == (0, "done", "-") and len(scrub) == 2 and ua == (0, "done", "-") and ids("k2", "/a/t") == [] and
+          all(m == (0, "done", "-") for m in ms) and all(u == (0, "done", "-") for u in us) and
+          all(ids("k2", "/m%d" % i) == [] for i in range(1, 7)), (ra, rk, scrub, ua, reused, ms, us))
+    d.ctl("kill k2 KILL")
+    d.ctl("kill pa2 KILL")
     d.stop()
 
 
