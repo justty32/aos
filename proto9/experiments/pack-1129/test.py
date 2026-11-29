@@ -390,7 +390,11 @@ def tests(x, live, tmp):
         print("    /bin/true start->dead median: top-level %.2f ms, inside par %.2f ms" % (med(top) * 1000, med(ins) * 1000))
         check("--in: cost measured (N=20, /bin/true): top-level %.1f ms, inside %.1f ms" % (med(top) * 1000, med(ins) * 1000), True)
         # parent killed -> the child goes too
-        path, _ = pk.proc_config(kpj, "kslp", ["/usr/bin/sleep", "600"], "/", tmp)
+        path, cfg = pk.proc_config(kpj, "kslp", ["/usr/bin/sleep", "600"], "/", tmp)
+        for k in ("stdout", "stderr"):  # start -in: these are paths in the parent's sky; this one needs none
+            cfg.pop(k)
+        with open(path, "w") as f:
+            json.dump(cfg, f)
         x.d.ctl("start -in par " + path)
         hp = int(re.search(r"host: (\d+)", x.d.read("kslp", "pid")).group(1))
         x.d.ctl("kill par KILL")

@@ -260,9 +260,11 @@ std::string start_proc(const ProcConfig& cfg0, bool init, const std::string& par
         return "ConfigBad daemon_path is only read from init's config (\"init\" in the daemon config, or --init)";
     if (pp) {
         // pp 的 cfg、sp.mounts 只在主執行緒換（ctl mount／umount 也經主執行緒），這裡讀不用鎖
-        std::string bad = inpack_config(parent, pp->cfg, pp->sp.mounts, cfg0, cfg);
+        std::string bad = inpack_config(parent, pp->cfg, pp->sp.mounts, cfg0, cfg, in.parent_rows);
         if (!bad.empty()) return bad;
         in.parent = parent;
+        in.parent_pid = pp->sp.pid;
+        in.parent_uid = pp->cfg.uid;
         in.cgroup = pp->sp.cgroup;
         in.seccomp = pp->sp.seccomp;
         if (pp->cfg.net != "host" &&

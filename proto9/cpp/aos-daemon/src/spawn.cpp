@@ -1,7 +1,10 @@
 // spawn.cpp：起一隻 proc（fork 出來的子行程進原本那一層拿來源、根從零組天空、換根、上鎖、exec）與跑的時候掛、卸。
 #include "common.hpp"
 
+#include <algorithm>
 #include <cerrno>
+#include <dirent.h>
+#include <sys/sysmacros.h>
 #include <csignal>
 #include <cstring>
 #include <fcntl.h>
@@ -17,11 +20,13 @@
 #include <sstream>
 #include <sched.h>
 #include <sys/mount.h>
+#include <sys/fsuid.h>
 #include <sys/ioctl.h>
 #include <sys/prctl.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/statfs.h>
+#include <sys/statvfs.h>
 #include <sys/syscall.h>
 #include <sys/un.h>
 #include <sys/wait.h>
@@ -119,9 +124,7 @@ std::string fd_path(int fd) {
 // 外面的一個路徑先 O_PATH 開（beneath 非空：從那個夾往下開，openat2 的 RESOLVE_BENEATH＋RESOLVE_NO_MAGICLINKS，.. 或 symlink
 // 帶出那個夾就失敗），讀出真實位置（real），再從這個 fd 複製成一個還沒掛上的掛載；底下有鎖住的子掛載時只能連它們一起帶
 // （sky-1125 坑 5）。失敗回 -1、errno 是那一步的，step 說是哪一步
-// 開 src（O_PATH＋flags）：beneath 空＝直接開；不空＝從 beneath 往下開（RESOLVE_BENEATH）。pinned（start -in 時 daemon 填的）：
-// beneath 是 parent 量到的 real（完整的路徑），開它本身也不准經過 symlink（RESOLVE_NO_SYMLINKS），換掉中間哪一段帶不到別處
-int open_src(const std::string& src, const std::string& beneath, bool pinned, int flags, const std::string& what, std::string& step) {
+int open_src(const std::string& src, const std::string& beneath, int flags, const std::string& what, std::string& step) {
     int fd;
     if (beneath.empty()) {
         fd = open(src.c_str(), O_PATH | O_CLOEXEC | flags);
@@ -130,16 +133,10 @@ int open_src(const std::string& src, const std::string& beneath, bool pinned, in
         errno = e;
         return fd;
     }
-    open_how bh{};
-    // pinned 而 src 就是 beneath（照 parent 重放的 bind，可能是一個檔）：直接開它，不要求是夾
-    bool self = pinned && src == beneath;
-    bh.flags = static_cast<unsigned long long>(O_PATH | O_CLOEXEC | (self ? flags : O_DIRECTORY));
-    bh.resolve = pinned ? RESOLVE_NO_SYMLINKS | RESOLVE_NO_MAGICLINKS : 0;
-    int b = static_cast<int>(syscall(SYS_openat2, AT_FDCWD, beneath.c_str(), &bh, sizeof bh));
-    if (self && b >= 0) return b;
+    int b = open(beneath.c_str(), O_PATH | O_CLOEXEC | O_DIRECTORY);
     if (b < 0) {
         int e = errno;
-        step = what.substr(0, what.find(' ')) + " beneath " + beneath + (pinned && e == ELOOP ? " (a symlink is in the way now)" : "");
+        step = what.substr(0, what.find(' ')) + " beneath " + beneath;
         errno = e;
         return -1;
     }
@@ -159,8 +156,8 @@ int open_src(const std::string& src, const std::string& beneath, bool pinned, in
     return fd;
 }
 
-int clone_src(const std::string& src, const std::string& beneath, std::string& real, std::string& step, bool pinned = false) {
-    int fd = open_src(src, beneath, pinned, 0, "bind source", step);
+int clone_src(const std::string& src, const std::string& beneath, std::string& real, std::string& step) {
+    int fd = open_src(src, beneath, 0, "bind source", step);
     if (fd < 0) return -1;
     real = fd_path(fd);
     int c = open_tree(fd, "", OPEN_TREE_CLONE | OPEN_TREE_CLOEXEC | AT_EMPTY_PATH);
@@ -386,6 +383,203 @@ void join_net_proc(const ProcConfig& cfg, const Inside& in) {
     close(fd);
 }
 
+// ---- start -in：parent 的掛載樹（審查 11-29 的 1～5：照它真的樹複製，不照路徑字串重放）
+
+// fd 所在的掛載的 id（跟 mountinfo 第一欄同一種號碼）
+long mnt_id(int fd) {
+    struct statx sx{};
+    if (statx(fd, "", AT_EMPTY_PATH | AT_SYMLINK_NOFOLLOW, STATX_MNT_ID, &sx) != 0 || !(sx.stx_mask & STATX_MNT_ID)) return -1;
+    return static_cast<long>(sx.stx_mnt_id);
+}
+
+struct MiRow {
+    long id = -1, parent = -1;
+    dev_t dev = 0;
+    std::string point, fstype;
+    bool ro = false;
+};
+
+// 這個行程自己的 mountinfo（路徑照它現在的根看）
+std::vector<MiRow> my_mountinfo() {
+    std::vector<MiRow> out;
+    std::istringstream in(read_fd_at(W.procfd, "self/mountinfo"));
+    for (std::string line; std::getline(in, line);) {
+        std::istringstream ls(line);
+        MiRow r;
+        std::string dev, root, point, opts, f;
+        ls >> r.id >> r.parent >> dev >> root >> point >> opts;
+        while (ls >> f && f != "-") {}
+        ls >> r.fstype;
+        unsigned ma = 0, mi = 0;
+        if (sscanf(dev.c_str(), "%u:%u", &ma, &mi) == 2) r.dev = makedev(ma, mi);
+        r.point = unesc(point);
+        r.ro = opts.rfind("ro", 0) == 0 && (opts.size() == 2 || opts[2] == ',');
+        out.push_back(std::move(r));
+    }
+    return out;
+}
+
+// 開 parent 天空裡的路徑時，權限照 parent 算：fsuid／fsgid 換成它的 uid，effective 只留 SYS_ADMIN（複製掛載要）與 SYS_CHROOT
+// （setns 回來要）——DAC_OVERRIDE、SYS_PTRACE 這些都拿掉，parent 自己進不去、寫不了的地方，daemon 不替它的 child 進。on＝true 換回來
+void fs_as(int uid, bool on) {
+    __user_cap_header_struct h{_LINUX_CAPABILITY_VERSION_3, 0};
+    __user_cap_data_struct d[2]{};
+    if (!on) {
+        setfsgid(static_cast<gid_t>(uid));
+        setfsuid(static_cast<uid_t>(uid));
+        if (static_cast<int>(setfsuid(static_cast<uid_t>(-1))) != uid) die("setfsuid " + std::to_string(uid), EPERM);
+    }
+    if (syscall(SYS_capget, &h, d) != 0) die("capget", errno);
+    uint64_t perm = d[0].permitted | static_cast<uint64_t>(d[1].permitted) << 32;
+    uint64_t eff = on ? perm : perm & ((1ull << CAP_SYS_ADMIN) | (1ull << CAP_SYS_CHROOT));
+    d[0].effective = static_cast<uint32_t>(eff);
+    d[1].effective = static_cast<uint32_t>(eff >> 32);
+    if (syscall(SYS_capset, &h, d) != 0) die("capset", errno);
+    if (on) {
+        setfsuid(0);
+        setfsgid(0);
+    }
+}
+
+// parent 天空裡的一個路徑，從它的根往下開：一段 symlink 都不准經過（RESOLVE_NO_SYMLINKS；parent 在可寫的地方放的 symlink
+// 帶不到別處）、.. 出不了根。呼叫前已經 setns 進 parent 的 mount namespace、fs_as 成 parent 的 uid
+int open_in_parent(int proot, const std::string& path, int flags, mode_t mode, const std::string& what, const std::string& parent) {
+    open_how how{};
+    // O_NOFOLLOW 不加：跟 O_PATH 一起時最後一段是 symlink 會開到 symlink 本身；RESOLVE_NO_SYMLINKS 本來就連最後一段也擋
+    how.flags = static_cast<unsigned long long>(flags | O_CLOEXEC);
+    how.mode = (flags & O_CREAT) ? mode : 0;
+    how.resolve = RESOLVE_IN_ROOT | RESOLVE_NO_SYMLINKS | RESOLVE_NO_MAGICLINKS;
+    int fd = static_cast<int>(syscall(SYS_openat2, proot, rel_of(path).empty() ? "." : rel_of(path).c_str(), &how, sizeof how));
+    if (fd < 0) {
+        int e = errno;
+        die(what + " " + path + " in " + parent + "'s ns" + (e == ELOOP ? " (a symlink is on the way; give the real path)" : ""), e);
+    }
+    return fd;
+}
+
+// 把 parent 的根那塊 tmpfs（唯讀、只有夾、空檔與 symlink：掛載點與設定裡的 symlink）照樣抄進 child 自己的根
+void copy_skel(int from, int to, int depth) {
+    if (depth > 64) die("copy the parent's root: too deep", ELOOP);
+    int rd = openat(from, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    DIR* dir = rd < 0 ? nullptr : fdopendir(rd);
+    if (!dir) die("copy the parent's root: open", errno);
+    while (dirent* e = readdir(dir)) {
+        std::string n = e->d_name;
+        if (n == "." || n == "..") continue;
+        struct stat st;
+        if (fstatat(dirfd(dir), n.c_str(), &st, AT_SYMLINK_NOFOLLOW) != 0) die("copy the parent's root: stat " + n, errno);
+        if (S_ISDIR(st.st_mode)) {
+            if (mkdirat(to, n.c_str(), 0755) != 0 && errno != EEXIST) die("copy the parent's root: mkdir " + n, errno);
+            int a = openat(dirfd(dir), n.c_str(), O_PATH | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+            int b = openat(to, n.c_str(), O_PATH | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+            if (a < 0 || b < 0) die("copy the parent's root: open " + n, errno);
+            copy_skel(a, b, depth + 1);
+            close(a);
+            close(b);
+        } else if (S_ISLNK(st.st_mode)) {
+            char buf[4096];
+            ssize_t k = readlinkat(dirfd(dir), n.c_str(), buf, sizeof buf - 1);
+            if (k < 0) die("copy the parent's root: readlink " + n, errno);
+            buf[k] = 0;
+            if (symlinkat(buf, to, n.c_str()) != 0) die("copy the parent's root: symlink " + n, errno);
+        } else if (S_ISREG(st.st_mode)) {
+            int f = openat(to, n.c_str(), O_CREAT | O_EXCL | O_WRONLY | O_CLOEXEC | O_NOFOLLOW, 0644);
+            if (f < 0) die("copy the parent's root: create " + n, errno);
+            close(f);
+        }
+    }
+    closedir(dir);
+}
+
+// child 的根底下某個從 parent 複製來的掛載 r：照它現在的位置開、確定開到的就是它（掛載 id 一樣）。被同一個位置後掛的蓋住了回 -1；
+// 位置變了（parent 剛好在改名）就失敗，不猜
+int open_mount(int root, const MiRow& r, const std::vector<MiRow>& mi) {
+    open_how how{};
+    how.flags = O_PATH | O_CLOEXEC | O_NOFOLLOW;
+    how.resolve = RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS | RESOLVE_NO_MAGICLINKS;
+    std::string rel = rel_of(r.point);
+    int fd = static_cast<int>(syscall(SYS_openat2, root, rel.empty() ? "." : rel.c_str(), &how, sizeof how));
+    if (fd < 0) die("find the copied mount at " + r.point + " (did the parent rename it just now? try again)", errno);
+    if (mnt_id(fd) == r.id) return fd;
+    close(fd);
+    for (const auto& m : mi)
+        if (m.parent == r.id && m.point == r.point) return -1;
+    die("find the copied mount at " + r.point + " (it moved while being copied; try again)", EAGAIN);
+}
+
+// 從 parent 複製來的樹（tops 這幾個掛載與它們底下的）整理一遍：daemon 的目錄（aos-procfs）與 cgroup 夾（init 才有）卸掉；
+// 可寫的 tmpfs 上面各蓋一塊新的空 tmpfs（內容不分給 child，parent 的那塊照樣墊在底下：它可能是遮罩）
+// tops 與它們底下的掛載 id
+std::vector<long> below_of(const std::vector<MiRow>& mi, std::vector<long> in) {
+    for (bool grew = true; grew;) {
+        grew = false;
+        for (const auto& m : mi)
+            if (std::find(in.begin(), in.end(), m.parent) != in.end() && std::find(in.begin(), in.end(), m.id) == in.end()) {
+                in.push_back(m.id);
+                grew = true;
+            }
+    }
+    return in;
+}
+
+void scrub_copied(int root, long root_id, const std::vector<long>& tops, dev_t aos_dev, dev_t cg_dev) {
+    auto mi = my_mountinfo();
+    std::vector<long> in = below_of(mi, tops), ours = below_of(mi, {root_id});
+    auto inside = [&](const MiRow& m) { return std::find(in.begin(), in.end(), m.id) != in.end(); };
+    // 外面（daemon 握著的那一層，這份 namespace 是從它抄來的）也有的檔案系統：是 bind 進來的外面的夾（例 /tmp 底下的），不是
+    // parent 自己的 tmpfs 條目，不蓋
+    std::vector<dev_t> outside;
+    for (const auto& m : mi)
+        if (std::find(ours.begin(), ours.end(), m.id) == ours.end()) outside.push_back(m.dev);
+    auto from_outside = [&](dev_t d) { return std::find(outside.begin(), outside.end(), d) != outside.end(); };
+    for (const auto& m : mi) {
+        if (!inside(m) || !((aos_dev && m.dev == aos_dev) || (cg_dev && m.dev == cg_dev))) continue;
+        int fd = open_mount(root, m, mi);
+        if (fd < 0) die("the daemon's directory or cgroup folder at " + m.point + " is covered", EBUSY);
+        if (fchdir(W.procfd) != 0) die("chdir to the daemon's procfs", errno);
+        if (umount2(("self/fd/" + std::to_string(fd)).c_str(), MNT_DETACH) != 0) die("drop " + m.point + " (the daemon's) from the copy", errno);
+        close(fd);
+        if (m.parent == root_id) unlinkat(root, rel_of(m.point).c_str(), AT_REMOVEDIR);   // 留下的空夾也拿掉（拿不掉就算了）
+    }
+    std::vector<long> fresh;
+    for (const auto& m : mi) {
+        if (!inside(m) || m.fstype != "tmpfs" || m.ro || from_outside(m.dev) || (aos_dev && m.dev == aos_dev) || (cg_dev && m.dev == cg_dev))
+            continue;
+        bool below = false;   // 上層已經蓋了新的就不用（蓋住了）
+        for (long p = m.parent; p >= 0 && !below;) {
+            below = std::find(fresh.begin(), fresh.end(), p) != fresh.end();
+            auto it = std::find_if(mi.begin(), mi.end(), [&](const MiRow& x) { return x.id == p; });
+            p = it == mi.end() ? -1 : it->parent;
+        }
+        if (below) continue;
+        int fd = open_mount(root, m, mi);
+        if (fd < 0) continue;
+        struct statfs sf;
+        if (fstatfs(fd, &sf) != 0) die("statfs the parent's tmpfs at " + m.point, errno);
+        std::string step;
+        int t = new_fs("tmpfs", MOUNT_ATTR_NOSUID | MOUNT_ATTR_NODEV,
+                       tmpfs_opts("1777", std::to_string(static_cast<unsigned long long>(sf.f_blocks) * sf.f_bsize)), step);
+        if (t < 0) die(step + " over the parent's tmpfs at " + m.point, errno);
+        if (move_mount(t, "", fd, "", MOVE_MOUNT_F_EMPTY_PATH | MOVE_MOUNT_T_EMPTY_PATH) != 0)
+            die("put a fresh tmpfs over the parent's at " + m.point, errno);
+        close(t);
+        close(fd);
+        fresh.push_back(m.id);
+    }
+}
+
+// 複製來的整棵樹掛進 child 的天空：每個掛載自己的旗標（唯讀、nosuid、nodev…）照留，只把傳播改 private
+long attach_tree(int clone, int root, const std::string& dst) {
+    long id = mnt_id(clone);
+    int t = mkpoint(root, dst, is_dir_fd(clone));
+    if (t < 0) die("mount point " + dst, errno);
+    if (set_attr(clone, "", AT_EMPTY_PATH | AT_RECURSIVE, 0, 0, MS_PRIVATE) != 0) die("set propagation on the copy of " + dst, errno);
+    if (move_mount(clone, "", t, "", MOVE_MOUNT_F_EMPTY_PATH | MOVE_MOUNT_T_EMPTY_PATH) != 0) die("attach the copy of " + dst, errno);
+    close(t);
+    close(clone);
+    return id;
+}
+
 // 子行程：exec 之前全部在這裡做；失敗就把原因寫回 report_fd、_exit(127)
 [[noreturn]] void child(const ProcConfig& cfg, bool init, const std::vector<Mount>& mounts,
                         const std::string& cgroup, std::vector<char*>& argv, std::vector<char*>& envp, int go,
@@ -405,6 +599,20 @@ void join_net_proc(const ProcConfig& cfg, const Inside& in) {
         if (W.cgfd >= 0 && (cg_clone = open_tree(AT_FDCWD, "/cgroup", OPEN_TREE_CLONE | OPEN_TREE_CLOEXEC)) < 0)
             die("clone the cgroup directory", errno);
     }
+    // start -in：parent 的 mount namespace 與根先握住；daemon 的目錄（aos-procfs）與 cgroup 夾是哪個裝置也先記下
+    //（從 parent 複製來的樹裡有它們就卸掉：init 的 child 不帶 /aos、/cgroup）。daemon 的目錄照小世界的 mountinfo 看，不去問 FUSE
+    int pns = -1, proot = -1;
+    dev_t aos_dev = 0, cg_dev = 0;
+    if (in.parent_pid > 0) {
+        for (const auto& m : my_mountinfo())
+            if (m.point == "/aos") aos_dev = m.dev;
+        struct stat cst;
+        if (W.cgfd >= 0 && fstat(W.cgfd, &cst) == 0) cg_dev = cst.st_dev;
+        std::string base = std::to_string(in.parent_pid);
+        pns = openat(W.procfd, (base + "/ns/mnt").c_str(), O_RDONLY | O_CLOEXEC);
+        proot = openat(W.procfd, (base + "/root").c_str(), O_PATH | O_DIRECTORY | O_CLOEXEC);
+        if (pns < 0 || proot < 0) die("open the mount namespace of " + in.parent, errno);
+    }
 
     // 1. 進原本那一層（daemon 換根之前的世界、daemon 握著的那一層）：設定裡的路徑都照那一層解
     if (setns(W.orignsfd, CLONE_NEWNS) != 0) die("setns", errno);
@@ -417,7 +625,8 @@ void join_net_proc(const ProcConfig& cfg, const Inside& in) {
         if (fd < 0) die("open " + (p.empty() ? std::string("/dev/null") : p), errno);
         return fd;
     };
-    int fout = out_fd(cfg.stdout_path), ferr = out_fd(cfg.stderr_path);
+    // start -in：stdout、stderr 是 parent 天空裡的路徑，下面進 parent 的 mount namespace 再開
+    int fout = out_fd(in.parent_pid > 0 ? "" : cfg.stdout_path), ferr = out_fd(in.parent_pid > 0 ? "" : cfg.stderr_path);
     if (fin < 0) die("open /dev/null", errno);
 
     // 2. 來源先全部拿好（bind 複製成還沒掛上的掛載；overlay 照外面的路徑疊好、也是還沒掛上的掛載），順便量出真實位置
@@ -426,19 +635,19 @@ void join_net_proc(const ProcConfig& cfg, const Inside& in) {
     for (size_t i = 0; i < mounts.size(); ++i) {
         std::string step;
         std::vector<std::string> reals;
+        if (mounts[i].from_parent || !mounts[i].in_src.empty() || !mounts[i].in_lower.empty()) continue;   // 下面在 parent 那裡拿
         if (mounts[i].kind == "bind") {
             std::string real;
-            if ((clones[i] = clone_src(mounts[i].src, mounts[i].beneath, real, step, mounts[i].pinned)) < 0) die(step, errno);
+            if ((clones[i] = clone_src(mounts[i].src, mounts[i].beneath, real, step)) < 0) die(step, errno);
             reals.push_back(real);
         } else if (mounts[i].kind == "overlay") {
             // 量 real 的那個 fd 直接拿去疊（README「從同一個 fd 量與複製」），疊好才關。
             // FUSE 不給當 lower（使用者 11-29 第 3 題甲）：overlay 用掛它的人（daemon）的身分去讀下層，繞過 FUSE 自己
             // 「只有掛的那個人能進」的檢查，subuid 的 proc 會讀到原本讀不到的東西；看的是開好的 fd，經 symlink 指過去的也擋得到
             std::vector<int> fds;
-            const auto& lb = mounts[i].lower_beneath;
             for (size_t k = 0; k < mounts[i].lower.size(); ++k) {
                 const std::string& l = mounts[i].lower[k];
-                int fd = open_src(l, k < lb.size() ? lb[k] : "", true, O_DIRECTORY, "overlay lower", step);
+                int fd = open_src(l, "", O_DIRECTORY, "overlay lower", step);
                 if (fd < 0) die(step, errno);
                 struct statfs sf;
                 if (fstatfs(fd, &sf) != 0) die("overlay lower " + l + ": statfs", errno);
@@ -457,6 +666,81 @@ void join_net_proc(const ProcConfig& cfg, const Inside& in) {
         std::string line = "R" + std::to_string(i);
         for (const auto& r : reals) line += "\t" + esc(r);
         say(report_fd, line + "\n");
+    }
+
+    // 2b. start -in：進 parent 的 mount namespace，照它「現在真的」掛載樹拿（審查 11-29 的 1～5）：根那塊 tmpfs（只抄裡面的夾、
+    //     symlink）、根上的每個掛載連底下的一起複製（遮罩、唯讀的子掛載都在它們真的在的地方，旗標照留）；child 自己的 bind 來源、
+    //     overlay 每層、stdout／stderr 都從 parent 的根往下開（一段 symlink 都不准經過），bind 也連底下的一起複製、要 rw 時那裡要可寫。
+    //     開路徑時用 parent 的 uid 算權限。parent 的天空是 private 的，外面後來掛的進不來，複製的也就沒有
+    std::vector<std::pair<std::string, int>> tops;
+    int skel = -1;
+    if (in.parent_pid > 0) {
+        const std::string& pa = in.parent;
+        if (setns(pns, CLONE_NEWNS) != 0) die("enter the mount namespace of " + pa, errno);
+        close(pns);
+        fs_as(in.parent_uid, false);
+        if ((skel = open_tree(proot, "", OPEN_TREE_CLONE | OPEN_TREE_CLOEXEC | AT_EMPTY_PATH)) < 0) die("copy the root of " + pa, errno);
+        long rid = mnt_id(proot);
+        auto pmi = my_mountinfo();
+        for (const auto& m : pmi) {
+            if (m.parent != rid || m.id == rid) continue;
+            bool seen = false;
+            for (const auto& t : tops) seen = seen || t.first == m.point;
+            if (seen) continue;
+            int c = open_tree(proot, rel_of(m.point).c_str(), OPEN_TREE_CLONE | OPEN_TREE_CLOEXEC | AT_RECURSIVE | AT_SYMLINK_NOFOLLOW);
+            if (c < 0) die("copy " + pa + "'s mount at " + m.point, errno);
+            tops.emplace_back(m.point, c);
+        }
+        for (size_t i = 0; i < mounts.size(); ++i) {
+            std::string step;
+            if (!mounts[i].in_src.empty()) {
+                int fd = open_in_parent(proot, mounts[i].in_src, O_PATH, 0, "bind source", pa);
+                struct statvfs sv;
+                if (mounts[i].rw && (fstatvfs(fd, &sv) != 0 || (sv.f_flag & ST_RDONLY)))
+                    die("bind source " + mounts[i].in_src + " is read-only in " + pa + "'s ns, so it cannot be rw inside it", EROFS);
+                if ((clones[i] = open_tree(fd, "", OPEN_TREE_CLONE | OPEN_TREE_CLOEXEC | AT_EMPTY_PATH | AT_RECURSIVE)) < 0)
+                    die("copy bind source " + mounts[i].in_src + " in " + pa + "'s ns", errno);
+                close(fd);
+            } else if (!mounts[i].in_lower.empty()) {
+                // overlay 看不到下層夾底下的掛載（會露出被蓋住的）：那一層所在的掛載底下有別的掛載就不收
+                std::vector<int> fds;
+                for (const auto& l : mounts[i].in_lower) {
+                    int fd = open_in_parent(proot, l, O_PATH | O_DIRECTORY, 0, "overlay lower", pa);
+                    struct statfs sf;
+                    if (fstatfs(fd, &sf) != 0) die("overlay lower " + l + ": statfs", errno);
+                    if (sf.f_type == FUSE_SUPER_MAGIC)
+                        die("overlay lower " + l + " is a FUSE mount: refused (overlay would read it as the daemon, "
+                            "bypassing FUSE's own access check; bind it instead)", EPERM);
+                    long id = mnt_id(fd);
+                    for (const auto& m : pmi)
+                        if (m.parent == id && m.id != id)
+                            die("overlay lower " + l + ": " + pa + " has a mount at " + m.point + " on the same mount (an overlay "
+                                "would show what it covers); bind it instead", EBUSY);
+                    fds.push_back(fd);
+                }
+                clones[i] = overlay_mount(fds, step);
+                int e = errno;
+                for (int fd : fds) close(fd);
+                if (clones[i] < 0) die(step + " (" + mounts[i].src + ")", e);
+            }
+        }
+        // stdout、stderr：要是一般的檔，不在 proc、sysfs、cgroup、FUSE（含 daemon 的目錄）上（那些檔的權限不只看檔案的權限位）
+        auto out_in_parent = [&](int& fd, const std::string& p, const char* what) {
+            if (p.empty()) return;
+            close(fd);
+            fd = open_in_parent(proot, p, O_WRONLY | O_CREAT | O_APPEND, 0644, what, pa);
+            struct stat st;
+            struct statfs sf;
+            if (fstat(fd, &st) != 0 || fstatfs(fd, &sf) != 0) die(std::string(what) + " " + p + ": stat", errno);
+            if (!S_ISREG(st.st_mode) || sf.f_type == PROC_SUPER_MAGIC || sf.f_type == SYSFS_MAGIC || sf.f_type == CGROUP2_SUPER_MAGIC ||
+                sf.f_type == FUSE_SUPER_MAGIC || (aos_dev && st.st_dev == aos_dev) || (cg_dev && st.st_dev == cg_dev))
+                die(std::string(what) + " " + p + " in " + pa + "'s ns is not a plain file (proc, sysfs, cgroup and FUSE files are refused)", EPERM);
+        };
+        out_in_parent(fout, cfg.stdout_path, "stdout");
+        out_in_parent(ferr, cfg.stderr_path, "stderr");
+        fs_as(in.parent_uid, true);
+        close(proot);
+        if (setns(W.orignsfd, CLONE_NEWNS) != 0) die("setns", errno);
     }
 
     // 3. 自己一份 mount namespace，根從一塊新的 tmpfs 組起；net none 時順便開自己的 network namespace、打開 lo。
@@ -480,10 +764,21 @@ void join_net_proc(const ProcConfig& cfg, const Inside& in) {
     int root = new_fs("tmpfs", MOUNT_ATTR_NOSUID | MOUNT_ATTR_NODEV, tmpfs_opts("0755", cfg.root_size), step);
     if (root < 0) die(step + " (the root)", errno);
     if (move_mount(root, "", AT_FDCWD, "/", MOVE_MOUNT_F_EMPTY_PATH) != 0) die("attach the root tmpfs", errno);
-    size_t mi = 1;
+    long root_id = mnt_id(root);
+    if (in.parent_pid > 0) {
+        // parent 的根：抄夾與 symlink；根上的每個掛載（連底下的）掛回同一個位置；再整理（卸 daemon 的、tmpfs 蓋新的）
+        copy_skel(skel, root, 0);
+        close(skel);
+        std::vector<long> ids;
+        for (auto& [path, c] : tops) ids.push_back(attach_tree(c, root, path));
+        scrub_copied(root, root_id, ids, aos_dev, cg_dev);
+    }
+    size_t mi = 1 + in.parent_rows.size();
     for (const auto& e : cfg.ns) {
         if (e.kind == "bind") {
+            long id = e.in_src.empty() ? -1 : mnt_id(clones[mi]);
             attach(clones[mi], root, e.dst, e.rw, true, e.src);
+            if (id >= 0) scrub_copied(root, root_id, {id}, aos_dev, cg_dev);
             ++mi;
         } else if (e.kind == "tmpfs") {
             mount_fs(root, e.dst, "tmpfs", MOUNT_ATTR_NOSUID | MOUNT_ATTR_NODEV, tmpfs_opts("1777", e.size));
@@ -639,7 +934,7 @@ bool kill_and_leave(pid_t pid, const std::string& what) {
 std::vector<std::string> locks_of(const ProcConfig& cfg, bool init, const Inside& in) {
     std::vector<std::string> l;
     if (!in.parent.empty())
-        l.push_back("inside: " + in.parent + " (its ns replayed first, tmpfs ones fresh and empty; cgroup under its cgroup; " +
+        l.push_back("inside: " + in.parent + " (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; " +
                     (in.netfd >= 0 ? "its network namespace; " : "") + std::to_string(in.seccomp.size()) +
                     " seccomp filter(s) of it first; landlock domain beside it, not inside it)");
     if (cfg.landlock_scoped) {
@@ -738,6 +1033,7 @@ std::string spawn(const ProcConfig& cfg, bool init, long seq, Spawned& out, cons
                std::to_string(W.subuid_count) + ")";
     out = Spawned{};
     out.mounts = plan_mounts(cfg);
+    out.mounts.insert(out.mounts.begin() + 1, in.parent_rows.begin(), in.parent_rows.end());
     if (init) {
         std::string bad = init_ns_conflict(cfg, W.cgfd >= 0);
         if (!bad.empty()) return bad;

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # run.py：aos-daemon 的測試——不用 root 起來、export 那行、/proc/<PID>/cwd 與 /proc/<PID>/root、start/kill/forget、退出碼、天空表對 mountinfo、Landlock、cgroup、跑的時候掛卸、init 重起規則、整片跟著 daemon 走、init 經 /aos 碰目錄（ptrace 收掉）、procs/<名>/ 是真的夾、daemon 設定檔、結束寬限、起動那一層死了留下、forget -k、改名 init、沒有 init、到重起上限留著、daemon_path、init 進 Landlock、exit_code、net none／host、seccomp（內建的擋單、off、自己的名單）、疊 daemon 量到的界線、--cgroup PATH、停止訊號只收外面與 init 送的、普通 proc 經 init 的 /proc/<PID>/root 進不去、bind 來源卡住時不跟著卡、ns.json 的 by／at、overlay、overlay 的 lower 一層一層給（沒有 255 字上限）、合併目錄 B、restart-init、介面宣告、舊版 Linux 的警告、bind 的 beneath、ns.json 的 real、init 重起前清舊 cgroup、daemon 握著的那一層跟著外面掛卸（slave）、外面沒有 /tmp、kill 送給整個 cgroup／行程組、tmpfs 與根的 size、太深的 json、每隻自己的 IPC namespace、照 Codex 與 srt 的逃脫測試改寫的一組、在另一隻的包裡起（start -in）、沒有殘留。
-# 用法：python3 tests/run.py [組名…]；組：basic procs nsconf ns landlock cgroup mount modes restart teardown access dirs stdio dconf grace pdeath forgetk rename noinit rlstay dpath ilandlock exitcode net seccomp nest cgpath sigsrc ipath stuck nsby overlay ovlayers merge rinit iface oldlinux beneath real irestart slave notmp killgrp tsize jdepth ipc escape inpack netproc（最後一定跑 leftovers）
+# 用法：python3 tests/run.py [組名…]；組：basic procs nsconf ns landlock cgroup mount modes restart teardown access dirs stdio dconf grace pdeath forgetk rename noinit rlstay dpath ilandlock exitcode net seccomp nest cgpath sigsrc ipath stuck nsby overlay ovlayers merge rinit iface oldlinux beneath real irestart slave notmp killgrp tsize jdepth ipc escape inpack inpacksec netproc（最後一定跑 leftovers）
 import errno, json, os, re, select, shutil, signal, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -2797,8 +2797,8 @@ def t_inpack():
     os.symlink("/etc", os.path.join(d.dir, "esc"))
     for i, ns in enumerate([[bind("/out/esc", "/e")], [{"type": "overlay", "lower": ["/out/esc", "/share"], "dst": "/o"}]]):
         r = d.ctl("start -in pa " + kid(d, "s%d" % i, ["sleep"], ns))
-        check("inpack: %s through a symlink in the parent's rw bind that leads out -> EIO StartFailed (beneath)" % ("bind src", "overlay lower")[i],
-              r[0] == errno.EIO and "StartFailed" in (r[2] or "") and "leads out of" in r[2], r)
+        check("inpack: %s through a symlink in the parent's rw bind that leads out -> EIO StartFailed (a symlink is on the way)" %
+              ("bind src", "overlay lower")[i], r[0] == errno.EIO and "StartFailed" in (r[2] or "") and "a symlink is on the way" in r[2], r)
     check("inpack: rejected ones left nothing in procs/", not any(n[0] in "bs" for n in os.listdir(d.root + "/procs")), os.listdir(d.root + "/procs"))
     if d.status().get("subuid", "none") != "none":
         d.ctl("start " + config(d.dir, "pu", ["sleep"], uid=1))
@@ -2882,6 +2882,107 @@ def t_inpack():
         check("inpack: --cgroup off: kill parent TERM reaches the child (its process group)",
               dead(d, "po") and dead(d, "co") and d.fact("co", "exit") == "signal 15 SIGTERM\n", d.fact("co", "exit"))
         d.stop()
+
+
+# ---------------------------------------------------------------- inpacksec（start -in 的審查發現 1～6：child 拿不到 parent 自己沒有的）
+
+def t_inpacksec():
+    d = Daemon("inpacksec")
+    if not check("inpacksec: daemon up", d.pid and started(d, "main"), d.err()):
+        return
+    proj, other = os.path.join(d.dir, "proj"), os.path.join(d.dir, "other")
+    write_json(proj + "/.git/secret", "s")
+    write_json(proj + "/a/s/hidden", "h")
+    write_json(proj + "/b/s/hidden", "h")
+    write_json(proj + "/sub/p", "p")
+    write_json(other + "/sub/f", "o")
+    # parent：/work 可寫，.git 唯讀蓋上，/work/a/s、/work/b/s 用 tmpfs 遮住；/m/sub 先掛 other（可寫），再用唯讀的 proj 蓋住整個 /m
+    ns = base_ns(d.dir) + [bind(proj, "/work", True), bind(proj + "/.git", "/work/.git"), ent("tmpfs", "/work/a/s"),
+                           ent("tmpfs", "/work/b/s"), bind(other + "/sub", "/m/sub", True), bind(proj, "/m")]
+    r = d.ctl("start " + config(d.dir, "pa", ["probe", "/out", "pa", "/work/.git/secret", "/work/a/s", "/m/sub"], ns=ns))
+    got = results(d, "pa")
+    if not check("inpacksec: parent pa started (its .git read-only, a/s masked, /m/sub is proj's, not other's)",
+                 r == (0, "done", "-") and got.get("/work/.git/secret") == "ok s" and got.get("/work/a/s") == "ok " and
+                 got.get("/m/sub") == "ok p", (r, got)):
+        d.stop()
+        return
+    # 1. 子掛載：child 拿 parent 的 /work（可寫）當來源，底下 parent 唯讀的 .git、遮住的 a/s 要照樣在
+    r = d.ctl("start -in pa " + kid(d, "f1", ["probe", "/out", "f1", "put:/w2/.git/pwn=1", "/w2/a/s/hidden", "/w3/s/hidden"],
+                                     [bind("/work", "/w2", True), bind("/work/a", "/w3")]))
+    got = results(d, "f1")
+    check("inpacksec: 1. bind src /work rw: the parent's read-only .git under it stays read-only (EROFS)",
+          r == (0, "done", "-") and got.get("put:/w2/.git/pwn=1") == "err EROFS" and not os.path.exists(proj + "/.git/pwn"), (r, got))
+    check("inpacksec: 1. ... the parent's tmpfs mask under it stays (a/s/hidden not readable via /w2 or /w3)",
+          got.get("/w2/a/s/hidden") == "err ENOENT" and got.get("/w3/s/hidden") == "err ENOENT", got)
+    # 2. symlink：parent 在可寫的 /work 放一個相對 symlink 指到 .git；child 經它拿可寫的 bind
+    os.symlink(".git", proj + "/lnk")
+    r = d.ctl("start -in pa " + kid(d, "f2", ["probe", "/out", "f2", "put:/o/pwn=1"], [bind("/work/lnk", "/o", True)]))
+    got = results(d, "f2", 3)
+    check("inpacksec: 2. bind src through a symlink in the parent's rw bind (to its read-only .git) -> refused, nothing written",
+          r[0] == errno.EIO and not os.path.exists(proj + "/.git/pwn"), (r, got))
+    # 3. 改名：parent 把 a 改名成 a2（遮罩跟著 dentry 走到 a2/s），再建一個空的 a/s 當誘餌；child 照 parent 的天空起
+    os.rename(proj + "/b", proj + "/b2")
+    os.makedirs(proj + "/b/s")
+    r = d.ctl("start -in pa " + kid(d, "f3", ["probe", "/out", "f3", "/work/b2/s/hidden", "/work/b2/s"]))
+    got = results(d, "f3")
+    check("inpacksec: 3. parent renamed its masked dir (b -> b2): the mask follows it in the child (b2/s/hidden not readable)",
+          r == (0, "done", "-") and got.get("/work/b2/s/hidden") == "err ENOENT", (r, got))
+    # 4. 順序：/m/sub（other，可寫）先掛、/m（proj，唯讀）後掛蓋住它；child 要 /m/sub rw
+    r = d.ctl("start -in pa " + kid(d, "f4", ["probe", "/out", "f4", "put:/x/pwn=1"], [bind("/m/sub", "/x", True)]))
+    got = results(d, "f4", 3)
+    check("inpacksec: 4. rw bind of a path whose top mount in the parent is read-only (an earlier, deeper rw bind is hidden) -> refused",
+          r[0] == errno.EIO and not os.path.exists(other + "/sub/pwn"), (r, got))
+    # 1. overlay 看不到下層夾底下的掛載：下層所在的掛載底下有別的掛載（parent 的唯讀 .git、遮罩）就不收
+    r = d.ctl("start -in pa " + kid(d, "f1o", ["sleep"], [{"type": "overlay", "lower": ["/work/a", "/toys"], "dst": "/o"}]))
+    check("inpacksec: 1. overlay lower on a parent mount that has mounts below it (the mask at a/s) -> refused",
+          r[0] == errno.EIO and "bind it instead" in (r[2] or ""), r)
+    # 6. stdout／stderr：child 的是 parent 天空裡的路徑；parent 天空外面（這裡是 parent 沒有的路徑）的不會被建出來
+    outside = os.path.join(d.dir, "outside.log")
+    r = d.ctl("start -in pa " + kid(d, "f6", ["sleep"], stdout=outside))
+    check("inpacksec: 6. stdout path outside the parent's ns -> refused, the file is not created",
+          r[0] == errno.EIO and not os.path.exists(outside), r)
+    r = d.ctl("start -in pa " + kid(d, "f6b", ["sleep"], stdout="/out/f6b.log"))
+    check("inpacksec: 6. stdout /out/f6b.log (a path in the parent's rw bind) -> done, lands in the parent's /out",
+          r == (0, "done", "-") and os.path.exists(os.path.join(d.dir, "f6b.log")), r)
+    r = d.ctl("start -in pa " + kid(d, "f6c", ["sleep"], stderr="/work/.git/err.log"))
+    check("inpacksec: 6. stderr in the parent's read-only .git -> refused", r[0] == errno.EIO and not os.path.exists(proj + "/.git/err.log"), r)
+    # 6. parent 沒有的 proc、dev
+    d.ctl("start " + config(d.dir, "pn", ["sleep"], ns=[bind("/usr", "/usr"), symlink("usr/bin", "/bin"), symlink("usr/lib", "/lib"),
+                                                          symlink("usr/lib64", "/lib64"), bind(TOYS, "/toys")]))
+    for kind in ("proc", "dev"):
+        r = d.ctl("start -in pn " + kid(d, "f6" + kind, ["sleep"], [ent(kind, "/" + kind)]))
+        check("inpacksec: 6. %s in a child of a parent without one -> EIO ConfigBad" % kind,
+              r[0] == errno.EIO and (r[2] or "").startswith("ConfigBad"), r)
+    r = d.ctl("start -in pn " + kid(d, "f6t", ["sleep"], [ent("tmpfs", "/t")]))
+    check("inpacksec: 6. a tmpfs in a child of a parent without one -> done (a fresh empty tmpfs gives no file of anyone)",
+          r == (0, "done", "-"), r)
+    check("inpacksec: SIGTERM -> daemon exits 0", d.stop() == 0, d.err()[-500:])
+    # 5. 外面在 parent 起來之後才掛的（daemon 握著的那一層是 slave、會收到；parent 的天空是 private、收不到）：child 也不能看到
+    if not shutil.which("unshare"):
+        check("inpacksec: 5. (skip) no unshare", True)
+        return
+    dd = os.path.join(TMP, "inpacksec5")
+    os.makedirs(os.path.join(dd, "sl", "m"))
+    d = Daemon("inpacksec5", stdin=subprocess.PIPE,
+               cmd=lambda k: ["unshare", "-Urm", "--propagation", "shared", sys.executable, os.path.join(TOYS, "toys.py"), "outer",
+                              BIN, "--cgroup", "off", "--subuid", "off", "--init", k])
+    if not check("inpacksec: 5. daemon up inside unshare -Urm --propagation shared", d.pid and init_up(d), d.err()):
+        return
+    r = d.ctl("start " + config(dd, "pa", ["sleep"], ns=base_ns(dd) + [bind(os.path.join(dd, "sl"), "/sl")]))
+    d.p.stdin.write(("mount " + os.path.join(dd, "sl", "m") + "\n").encode())
+    d.p.stdin.flush()
+    a = d._line(10)
+    r2 = d.ctl("start -in pa " + kid(d, "f5", ["probe", "/out", "f5", "/sl/m", "/x"], [bind("/sl/m", "/x")]))
+    got = results(d, "f5")
+    check("inpacksec: 5. a mount the outside made after the parent started is not in the child (parent's /sl/m is empty)",
+          r == (0, "done", "-") and a == "ok" and r2 == (0, "done", "-") and got.get("/sl/m") == "ok " and got.get("/x", "").strip() == "ok",
+          (r, a, r2, got))
+    d.p.stdin.close()
+    try:
+        rc = d.p.wait(10)
+    except subprocess.TimeoutExpired:
+        rc = None
+    check("inpacksec: 5. closing stdin stops the daemon (exit 0)", rc == 0, rc)
 
 
 # ---------------------------------------------------------------- leftovers
@@ -3333,7 +3434,7 @@ GROUPS = {"basic": t_basic, "procs": t_procs, "ns": t_ns, "nsconf": t_nsconf, "l
           "merge": t_merge,
           "rinit": t_rinit, "iface": t_iface, "oldlinux": t_oldlinux, "beneath": t_beneath, "real": t_real,
           "irestart": t_irestart, "slave": t_slave, "notmp": t_notmp, "killgrp": t_killgrp, "tsize": t_tsize, "jdepth": t_jdepth,
-          "ipc": t_ipc, "escape": t_escape, "inpack": t_inpack, "netproc": t_netproc}
+          "ipc": t_ipc, "escape": t_escape, "inpack": t_inpack, "inpacksec": t_inpacksec, "netproc": t_netproc}
 
 
 def stop_left_running(group):

@@ -14,8 +14,8 @@ aos-daemon：照「daemon 只提供資訊與工具、判斷全交給 init」重�
 |---|---|
 | `src/main.cpp` | 入口與「起動那一層」：讀 daemon 設定檔與參數（參數蓋過檔）、需要時經 `systemd-run --user --scope` 拿一個 cgroup、開 namespace、用 `newuidmap`／`newgidmap` 寫對照表、把訊號轉給 daemon、daemon 結束後清 cgroup |
 | `src/daemon.cpp` | daemon 本體（1 號）：握住要的 fd、擺目錄、換根進小世界、起 init、收屍、init 死了照起動參數做（重起前清掉舊 init 的 cgroup）、`procs/<名>/` 的建與拿、工具檔的六個指令（`kill` 送給整個 cgroup 或行程組；`start -in` 在另一隻的包裡起，那隻死了包裡的跟著走、`forget` 連包裡的一起拿）、停止訊號的寄件人、介面宣告、舊版 Linux 的警告 |
-| `src/spawn.cpp` | 起一隻 proc：子行程先在小世界拿 daemon 的目錄（init 才要）、進原本那一層拿來源（`beneath` 時從那個夾往下開）並量出真實位置、根從零組天空（每隻開自己的 IPC namespace；`net none` 時也開自己的 network namespace、打開 lo；在包裡起的進 parent 的那一份）、換根、進 cgroup（夾底下的 `self/`）、上鎖（在包裡起的先上 parent 的 seccomp）、exec；跑的時候掛、卸 |
-| `src/inpack.cpp` | `start -in` 的設定：parent 的天空照它量到的掛載表重放（不帶 init 的 `aos`、`cgroup`、tun），child 設定裡的路徑（parent 天空裡的）換成外面的路徑；uid、`net`、`scoped` 的規則 |
+| `src/spawn.cpp` | 起一隻 proc：子行程先在小世界拿 daemon 的目錄（init 才要）、進原本那一層拿來源（`beneath` 時從那個夾往下開）並量出真實位置、根從零組天空（每隻開自己的 IPC namespace；`net none` 時也開自己的 network namespace、打開 lo；在包裡起的進 parent 的那一份；在包裡起的先進 parent 的 mount namespace 複製它整棵掛載樹、用 parent 的 uid 開 child 的來源與 stdout／stderr，掛好後卸掉 daemon 的目錄、parent 的 tmpfs 上蓋新的）、換根、進 cgroup（夾底下的 `self/`）、上鎖（在包裡起的先上 parent 的 seccomp）、exec；跑的時候掛、卸 |
+| `src/inpack.cpp` | `start -in` 的設定檢查：uid、`net`、`scoped`、`proc`／`dev`、child 設定裡的路徑（parent 天空裡的）要在 parent 的 bind 上（照它的表先擋明顯不行的、換出給人看的外面路徑）；天空表該有的 parent 那幾行 |
 | `src/ns.cpp` | 天空表：讀那隻的 `/proc/<PID>/mountinfo`，一個掛載一行，對回設定標上來源 |
 | `src/config.cpp` | 讀設定檔（json）與天空的每一行（含 `beneath`、`size`、`root_size`）；太深的 json 不解；init 的 `daemon_path` 與 cgroup 夾的位置 |
 | `src/seccomp.cpp` | seccomp 過濾器（手寫 BPF）：內建的擋單、使用者名單檔、x86_64 系統呼叫名字表（`make` 時產生的 `build/gen/syscalls_x86_64.inc`）、`locks` 檔的那一行 |
@@ -655,21 +655,24 @@ daemon 的目錄照 aoslua「存取得到＝有這個介面」擺靜態宣告（
 
 ### 在另一隻的包裡起（`start -in`，使用者 11-29 第 5 題甲）
 
-> **⚠ 已知漏洞（11-29 審查，還沒修）**：只讀審查找到 3 個高風險、3 個中風險的問題——父 proc 能在自己可寫的地方放 symlink、改資料夾名字，或靠掛載順序，讓 child 拿到父自己都沒有的權限（例：父唯讀的 `.git` 在 child 裡變可寫）。**修好之前只能用在信得過的父 proc 上**；沒用 `-in` 的 proc 不受影響。細節與修法：[thinking pack實驗-1129 第 14 節](../../../proto8/thinking/2026-11/29/pack實驗-1129.md#14-第-1-題甲start--in做完與審查結果)。
-
+> **11-29 審查的漏洞修了**（`inpacksec` 組 18 條，修之前 10 條失敗）：以前 child 的天空是照 PARENT 的設定與掛載表的**路徑字串**重放，PARENT 能靠子掛載、可寫處的 symlink、改資料夾名字、掛載的先後、外面後來掛的，讓 child 拿到 PARENT 自己沒有的（例：PARENT 唯讀的 `.git` 在 child 裡可寫、PARENT 用 tmpfs 遮住的東西 child 看得到）。現在改成**進 PARENT 的 mount namespace、照它「現在真的」那棵掛載樹複製**，所以遮罩、唯讀的子掛載都在它們真的在的地方。審查的 8 條：1～5 修了；6（stdout／stderr 寫到 PARENT 外面、加 PARENT 沒有的 `proc`／`dev`）修了；7、8 是限制，寫在下面。細節：[thinking pack實驗-1129 第 14 節](../../../proto8/thinking/2026-11/29/pack實驗-1129.md#14-第-1-題甲start--in做完與審查結果)。
 
 `start -in PARENT CONFIG_PATH`：在跑著的 PARENT 的「包」裡起一隻（下面叫 child）。使用者 11-29 經 main「先照推薦」定的：殺 PARENT 連包裡一起殺、PARENT 死了包裡的跟著走、child 設定裡的路徑是 PARENT 天空裡的路徑、uid 要跟 PARENT 一樣（或 PARENT 是 uid 0）、先只給 init 與外面叫（普通 proc 本來就沒有 `ctl`，不用另外擋）。`inpack` 組驗了下面每一條。
 
-- **天空＝PARENT 的天空重放＋child 自己的**（daemon 起 child 時組，之後不跟著 PARENT 變）：
-  - 照 PARENT 的設定順序（symlink 才放得對位置），掛載用 PARENT **量到的那張表**（`ns.json` 那張）：bind 用它的 `real` 重開，而且開 `real` 時**一段 symlink 都不准經過**（`RESOLVE_NO_SYMLINKS`；`real` 是完整解開的路徑，中間哪一段後來被換成 symlink 就 `StartFailed`），檔的 bind 也行；overlay 每層用 `real` 照樣重開；`tmpfs` **重開一塊空的**（內容分不過來，例 PARENT 的 `/tmp` 裡的東西 child 看不到）；`proc`、`dev` 重開；跑的時候 `ctl mount` 掛上的也帶；卸掉的不帶。**init 的 `aos`（daemon 的目錄）、`cgroup` 兩條不帶**：init 的 child 沒有 `/aos`、`/cgroup`、`AOS_DAEMON`。
-  - child 自己的條目接在後面。bind 的 `src`（與 `beneath`）、overlay 的 `lower` 是 **PARENT 天空裡的路徑**：daemon 找蓋在那個路徑上最上面的掛載（`dst` 最長的；同一個位置取後掛的），**是 bind 才換得過去**：外面的路徑＝那個 bind 的 `real` 接上剩下的部分，而且**從那個 `real` 往下開**（同 `beneath`：`..`、絕對路徑的 symlink、帶出去的 symlink 都 `StartFailed … leads out of …`；PARENT 可以在自己可寫的地方放 symlink，所以這條要有）。落在 PARENT 的根、`tmpfs`、`proc`、`dev`、overlay、`aos`、`cgroup` 上的都 `EIO ConfigBad … is on PARENT's …`；`rw` 只在那個 bind 本身可寫時收（不然 `ConfigBad … is read-only in PARENT's ns`）。路上經過天空裡 symlink 的路徑換不過去（寫真的路徑）。`child` 的 `beneath` 要在同一個 bind 底下。`tmpfs`、`proc`、`dev`、`symlink` 照寫。
-  - `ns.json`：重放的那幾筆 `by` 是 `parent`；換過的 bind 的 `src` 是外面的路徑、`beneath` 是那個 `real`。
-  - **照舊是外面的路徑**【擬】：`CONFIG_PATH` 本身、`stdout`、`stderr`、`locks.seccomp` 的名單檔（叫的人是外面或 init，本來就給得了外面的路徑）。
+- **天空＝PARENT 那棵掛載樹的複本＋child 自己的**（daemon 起 child 時組，之後不跟著 PARENT 變）：
+  - 起 child 的子行程（還有 daemon 的權限）先 `setns` 進 PARENT 的 mount namespace：根那塊 tmpfs（唯讀）不帶掛載複製一份、把裡面的夾、空檔、symlink 抄進 child 自己的新根（所以 `root_size` 照 child 的設定）；根上的每個掛載用 `open_tree(OPEN_TREE_CLONE | AT_RECURSIVE)` **連底下的一起複製**，掛回同一個位置。每個掛載自己的旗標照留（唯讀的還是唯讀、nosuid、nodev 照舊），只把傳播改 private。PARENT 怎麼改名、在哪放 symlink、掛載誰蓋誰，複本都跟 PARENT 當下看到的一樣（遮罩跟著它真的那個夾走）。PARENT 的天空是 private 的，外面在 PARENT 起來之後才掛的進不了 PARENT，也就進不了 child。
+  - 複製完整理兩件事：**daemon 的目錄（aos-procfs）與 cgroup 夾卸掉**（照裝置號認，不照路徑；留下的空夾在根上就拿掉）：init 的 child 沒有 `/aos`、`/cgroup`、`AOS_DAEMON`。**PARENT 自己的每塊可寫 tmpfs 上面蓋一塊新的空 tmpfs**（大小跟 PARENT 那塊一樣；內容不分給 child，例 PARENT 的 `/tmp` 裡的東西 child 看不到）——PARENT 那塊照樣墊在底下，因為它可能是一個遮罩（例 pack 的 `--hide`）。外面 bind 進來、剛好是 tmpfs 的夾（例外面 `/tmp` 底下的夾）不算，照原樣。蓋了新的，PARENT 在那塊 tmpfs 底下掛的東西 child 也看不到（只會少給）。
+  - child 自己的條目接在後面。bind 的 `src`（與 `beneath`）、overlay 的 `lower`、**`stdout`、`stderr`** 都是 **PARENT 天空裡的路徑**，同樣在 PARENT 的 mount namespace 裡、從它的根往下開：**一段 symlink 都不准經過**（`openat2` 的 `RESOLVE_IN_ROOT | RESOLVE_NO_SYMLINKS | RESOLVE_NO_MAGICLINKS`；經過的 `EIO StartFailed … (a symlink is on the way; give the real path)`）。bind 也**連底下的掛載一起複製**（PARENT 在 `/work` 底下唯讀的 `.git`、遮住的夾，經 `src: /work` 拿到的照樣唯讀、遮著），複製來的也照上一條整理；要 `rw` 時那裡在 PARENT 要是可寫的（不然 `StartFailed … is read-only in PARENT's ns`）。overlay 看不到下層夾底下的掛載（會露出被蓋住的），所以**下層所在的那個掛載底下有別的掛載就不收**（`StartFailed overlay lower … (an overlay would show what it covers); bind it instead`）；FUSE 照舊不收。
+  - 開這些路徑時**用 PARENT 的 uid 算權限**：fsuid／fsgid 換成它的，effective 的 cap 只留複製掛載要的 `SYS_ADMIN` 與 `SYS_CHROOT`（`DAC_OVERRIDE`、`SYS_PTRACE` 這些拿掉）——PARENT 自己進不去、寫不了的地方，daemon 不替它的 child 進、寫。`stdout`、`stderr` 用 PARENT 的 uid 建（`O_CREAT | O_APPEND`），要是一般的檔，在 proc、sysfs、cgroup、FUSE（含 daemon 的目錄）上的都拒。
+  - 先擋掉明顯不行的（`EIO ConfigBad`，照 PARENT 的天空表看）：找蓋在那個路徑上**最上面**的掛載——表照掛上的先後排，蓋住它的裡面**最後掛的**那個在最上面（後掛的 `dst` 比較短也一樣蓋住先掛的；以前取 `dst` 最長的，審查第 4 條）。bind 的來源、overlay 的層要在 bind 上（落在 PARENT 的根、`tmpfs`、`proc`、`dev`、overlay、`aos`、`cgroup` 上的都 `ConfigBad … is on PARENT's …`），`rw` 要那個 bind 可寫（`ConfigBad … is read-only in PARENT's ns`）；`stdout`、`stderr` 要在可寫的 bind 或 PARENT 的 `tmpfs` 上。`child` 的 `proc`、`dev` 只在 PARENT 也有時收（不然 `ConfigBad proc at … : PARENT has no proc in its ns …`：新開的 proc 看得到整個 daemon 的 PID namespace、dev 給五個裝置檔，PARENT 沒有就是多給）；`tmpfs`、`symlink` 照收（一塊新的空 tmpfs 碰不到誰的檔，頁算在 child 的 cgroup，在 PARENT 的底下）**【擬】**。
+  - `ns.json`：PARENT 那幾行 `by` 是 `parent`（每個 tmpfs 位置多一行：蓋上去的那塊新的）；child 自己的 bind 的 `src`、`real` 是照 PARENT 的表換出來的外面路徑（只給人看；真的來源是上面那樣在 PARENT 裡開的）。PARENT 起來後改過名的，`ns_check` 會照實寫對不上。
+  - **照舊是外面的路徑**【擬】：`CONFIG_PATH` 本身、`locks.seccomp` 的名單檔（叫的人是外面或 init，本來就給得了外面的路徑）。**`stdout`、`stderr` 11-29 改成 PARENT 天空裡的路徑**（審查第 6 條：以前 daemon 照外面的路徑建、寫，child 寫得到 PARENT 外面）；pack 的 `run --in` 改放在 PARENT 的 `/tmp`、從外面經 `/proc/<PID>/root` 讀。
 - **cgroup**：child 的夾開在 PARENT 的夾底下（`P/p-<名>-<N>`，行程在 `self/`，見「cgroup」），PARENT 的上限管整包、child 自己的上限再加在自己的夾上。`procs/<child>/cgroup` 是 `../../../cgroup/p-<PARENT>-<N>/p-<child>-<M>`。可以一層一層疊（`-in` 一隻 child）。
 - **網路**：PARENT 是 `net none` → child **進 PARENT 那一份 network namespace**（`127.0.0.1` 互通；`locks` 寫 `net: PARENT's network namespace (loopback only)`），child 寫 `"net": "host"` 就 `ConfigBad`。PARENT 是 `host` → child 照自己的設定（`none` 自己開一份、`host` 跟 daemon 同一份）。
 - **uid**：跟 PARENT 一樣，或 PARENT 是 uid 0（child 什麼 uid 都行）；不然 `ConfigBad uid …`。
 - **seccomp**：先上 PARENT 上過的那幾層（照它當時的順序），再上自己的；Linux 每一層都看、最嚴的算，所以 child 寫 `locks.seccomp: "off"` 照樣被 PARENT 的擋單擋（`Seccomp_filters` 多一層；`inpack` 組：`kcmp` 照樣 `EPERM`）。PARENT 的名單擋了 `seccomp` 呼叫本身、child 又有自己的過濾器時會起不來（`StartFailed seccomp`；沒測，內建的擋單不擋 `seccomp`）。
 - **Landlock**：child **自己一個 domain，跟 PARENT 是兄弟、不在 PARENT 的 domain 裡面**（daemon 沒辦法把別的行程放進某個 domain；規則跟每隻一樣）。所以 PARENT 讀不到 child 的 `/proc/<PID>/root`、ABI 6 以上也送不了訊號給它，反過來一樣——比「PARENT 自己 fork 的孩子」隔得更開，沒有放寬。
+- **限制（審查第 7、8 條，照記不修）**：Landlock ABI 小於 6（公司 WSL 的 6.6）時 PARENT 與 child 在同一份 network namespace，**abstract unix socket 兩邊互通**（ABI 6 以上各自的 domain 會擋）；child 沒寫自己的 `memory.max` 時，它用的記憶體算在 PARENT 的夾的上限裡，**child 能把整包推到 OOM、被殺的也可能是 PARENT**（要隔開就給 child 自己的 `locks.cgroup`）。
 - **IPC namespace、mount namespace**：每隻自己一份，跟以前一樣（不跟 PARENT 共用【擬】）。之後對 PARENT 的 `ctl mount`／`umount` 不會跟著到 child（要就對 child 再做一次）。
 - **死、殺、忘**：
   - PARENT 死了（不管怎麼死：自己結束、被外面殺、`kill`），daemon 收屍時對包裡每隻送 SIGKILL（有 cgroup 寫它那個夾的 `cgroup.kill`，連它包裡的一起），stderr 記 `proc PARENT is gone: killed the procs started inside it: …`。PARENT 自己 `self/` 裡留下的孩子照舊不動（跟每隻一樣，用 `forget -k` 收）。
@@ -690,6 +693,8 @@ daemon 的目錄照 aoslua「存取得到＝有這個介面」擺靜態宣告（
 **11-29 FUSE 不能當 overlay lower（第 3 題甲）之後（家機，Linux 6.18.63）：729 PASS、0 FAIL**：`overlay` 15→18（FUSE 夾、指到它的 symlink 都 `StartFailed`，同一個夾 bind 照樣 done）。
 
 **11-29 `net {"proc"}`（第 4 題甲）之後（家機，Linux 6.18.63）：828 PASS、0 FAIL**（約 80 秒）：加 `netproc`（46）。`landlock`、`nest`、`net`、`seccomp`、`ipath`、`escape` 六組 138 條跟改之前一字不差（改之前的 build 先跑一次存下來比；沒有放寬普通 proc 的哪道鎖）。
+
+**11-29 `start -in` 審查修完之後（家機，Linux 6.18.63）：846 PASS、0 FAIL**（約 80 秒）：加 `inpacksec`（18；先寫、對改之前的程式跑有 10 條失敗）；`inpack` 53 條照過，其中「經 PARENT 可寫處的 symlink」兩條的錯誤訊息從 `leads out of` 改成 `a symlink is on the way`（現在一段 symlink 都不准）。`landlock`、`nest`、`net`、`seccomp`、`ipath`、`escape`、`netproc` 七組 184 條跟改之前（HEAD 273a80f9b 的 build）逐行相同（只有 `netproc` 逾時那條印的秒數 5.0／5.1 不同）。pack 實驗 `test.py` 61 項全過、殘留 0。
 
 **11-29 `start -in`（第 5 題甲）之後（家機，Linux 6.18.63）：782 PASS、0 FAIL**（約 75 秒）：加 `inpack`（53）；`cgroup`、`forgetk` 改讀 `self/cgroup.procs`（`cgroup` 那條多驗「P 本身的 `cgroup.procs` 是空的」），條數不變。`nest`、`landlock` 兩組的 22 條跟改之前一字不差（沒有放寬哪道鎖）。
 
@@ -752,7 +757,8 @@ daemon 的目錄照 aoslua「存取得到＝有這個介面」擺靜態宣告（
 | `jdepth` | 見「設定檔」的「太深的 json 不解」 |
 | `ipc` | 見「IPC namespace」：外面建的 shm／sem／msg／mqueue，init、a、b、`net host` 的 h 都看不到；a 建的讀得回來、`/proc/sysvipc` 只列自己的；b 用同 key 同名 `EXCL` 照建得成；外面看不到 a、b 建的（`/proc/sysvipc`、`/dev/mqueue` 也沒有）；後起的 c 看不到 a、b 的；六個 `ns/ipc` 都不同；`locks` 有 `ipc:` 那行；daemon 結束後外面什麼都沒留 |
 | `escape` | 照 Codex、srt 的逃脫測試的意思改寫（每條出處見 [vs-codex-srt.md](vs-codex-srt.md)）：可寫的 `/work` 上蓋唯讀的 `/work/.git`，`.git` 裡寫、建 hook、換名、刪、經 symlink 寫都不行，外面沒變；`.git` 是指到外面的 symlink 時 `start` `EIO`（fail closed）；symlink 指到 `/etc`、外面真的路徑寫不出去；`/usr` 唯讀；硬連結到 `/etc/passwd` `EXDEV`；`mkfifo` 可以；`umount /proc`、卸／重掛 `.git` 那層、掛 tmpfs 都 `EPERM`；daemon 與 init 的 `/proc/<PID>/mem` 開不了；`/dev` 五個裝置；`net none` 連 `1.1.1.1` `ENETUNREACH`；uid 1 跑 `sudo` 拿不到 root |
-| `inpack` | 見「在另一隻的包裡起」：PARENT（`net none`、`pids.max` 12、多綁一個夾與一個檔）裡起的 child 看得到 PARENT 的 bind（唯讀、可寫的、檔）與自己用 PARENT 路徑寫的 bind、PARENT 的 `/tmp` 是空的、`procs/c1/parent`、`locks` 的 `inside:`、`ns_check` ok、`ns.json` 的 `by parent`、同一個 `ns/net`；PARENT 的行程在 `self/`、child 在 `P/p-c1-N/self`、`cgroup` 連結；child 連得到 PARENT 在 `127.0.0.1` 聽的 port；child `seccomp off` 照樣 `kcmp` `EPERM`、過濾器多一層，自己有擋單多兩層；孫子（`-in c1`）看得到兩層的 bind、夾在兩層底下；child 自己的 `pids.max` 2（只生得出 1 個）、PARENT 的 12 管整包（`pids.current` 12）；五種 `ConfigBad`（外面的路徑、PARENT 的 tmpfs、唯讀上要 rw、overlay 的層在 proc 上、`net host`）、兩種經 PARENT 可寫處的 symlink 帶出去 `StartFailed`、都不留夾；uid 1 的 PARENT 下 uid 0 拒、uid 1 可以、uid 0 的 PARENT 下 uid 2 可以；不在的 PARENT、用法錯；init 經 `/aos/ctl` `start -in main`：child 沒有 `/aos`、`/cgroup`、`AOS_DAEMON`；`kill` PARENT `KILL`／`TERM` 整包、`USR1` 只給 PARENT（child 再被 SIGKILL）；外面 `kill -9` PARENT → child 被殺、stderr 有記；死掉的 PARENT `ProcDead`；`forget` child 單獨、`forget` PARENT 連 child、夾刪掉；child 留下行程時 `forget` PARENT `CgroupNotEmpty`、`-k` 全收；daemon 結束後 scope 不見；`--cgroup off` 時照起、`TERM` 經行程組到 child |
+| `inpack` | 見「在另一隻的包裡起」：PARENT（`net none`、`pids.max` 12、多綁一個夾與一個檔）裡起的 child 看得到 PARENT 的 bind（唯讀、可寫的、檔）與自己用 PARENT 路徑寫的 bind、PARENT 的 `/tmp` 是空的、`procs/c1/parent`、`locks` 的 `inside:`、`ns_check` ok、`ns.json` 的 `by parent`、同一個 `ns/net`；PARENT 的行程在 `self/`、child 在 `P/p-c1-N/self`、`cgroup` 連結；child 連得到 PARENT 在 `127.0.0.1` 聽的 port；child `seccomp off` 照樣 `kcmp` `EPERM`、過濾器多一層，自己有擋單多兩層；孫子（`-in c1`）看得到兩層的 bind、夾在兩層底下；child 自己的 `pids.max` 2（只生得出 1 個）、PARENT 的 12 管整包（`pids.current` 12）；五種 `ConfigBad`（外面的路徑、PARENT 的 tmpfs、唯讀上要 rw、overlay 的層在 proc 上、`net host`）、兩種經 PARENT 可寫處的 symlink `StartFailed … a symlink is on the way`、都不留夾；uid 1 的 PARENT 下 uid 0 拒、uid 1 可以、uid 0 的 PARENT 下 uid 2 可以；不在的 PARENT、用法錯；init 經 `/aos/ctl` `start -in main`：child 沒有 `/aos`、`/cgroup`、`AOS_DAEMON`；`kill` PARENT `KILL`／`TERM` 整包、`USR1` 只給 PARENT（child 再被 SIGKILL）；外面 `kill -9` PARENT → child 被殺、stderr 有記；死掉的 PARENT `ProcDead`；`forget` child 單獨、`forget` PARENT 連 child、夾刪掉；child 留下行程時 `forget` PARENT `CgroupNotEmpty`、`-k` 全收；daemon 結束後 scope 不見；`--cgroup off` 時照起、`TERM` 經行程組到 child |
+| `inpacksec` | 審查 11-29 的 1～6（修之前 18 條裡 10 條失敗：1 的兩條、2、3、4、5、6 的 stdout 兩條與 proc、dev；那時 stdout 寫 PARENT 的路徑也失敗）：PARENT `/work` 可寫、`.git` 唯讀蓋上、兩個夾用 tmpfs 遮住、`/m/sub` 先掛可寫的別處再被唯讀的 `/m` 蓋住。child `src: /work` rw 時 `.git` 寫入 `EROFS`、遮住的看不到（經 `/work` 與經 `/work/a`）；overlay 的層在有子掛載的掛載上拒；經 PARENT 可寫處相對 symlink 指到 `.git` 的 bind 拒、沒寫進去；PARENT 把遮住的夾改名、原處放空的誘餌後，child 在新名字底下照樣看不到；`/m/sub` rw 拒、別處沒寫進去；`stdout` 是 PARENT 天空外的路徑拒、沒建出來，`/out/…` 可以、落在 PARENT 的 `/out`，`stderr` 在唯讀的 `.git` 拒；PARENT 沒有 `proc`、`dev` 時 child 的 `ConfigBad`、`tmpfs` 可以；在 `unshare -Urm --propagation shared` 裡、PARENT 起來後外面才在 PARENT 綁的夾底下掛的 tmpfs，child（自己再綁那個夾）看不到 |
 | `netproc` | 見「向網路 proc 要網路」：網路 proc（`scoped`、tun、uid 1）有 `/dev/net/tun`、`locks` 寫 scoped 與 tun；它在自己 user namespace 裡有 caps 照樣讀不到 init 與旁邊 proc 的 `/proc/<PID>/root`（`EACCES`）、送不了訊號給 init（`EPERM`）；`scoped` 的 proc 在自己的 user＋mount namespace 裡 mount tmpfs 可以；拿網路的那隻有 `eth0`、`lo`，經 veth 連得到網路 proc 外層的 echo；它的 netns 跟網路 proc、daemon 的都不同，屬於網路 proc 的 user namespace，它自己還在 daemon 的 user namespace；網路 proc 收到 `attach c1 <PID>`；第二隻拿到另一份；超過 `max_attach` `EIO`、不留夾；同 uid、init、不在的、uid 0 的當網路 proc、tun 沒 scoped、scoped uid 0、四種寫錯的 `net`、包裡寫 `net proc`、在網路 proc 的包裡起，都拒；網路 proc 回錯的 fd（daemon 那層的 netns、daemon 開的 netns、它自己的外層、`/dev/null`、兩個 fd）都拒；socket 的位置是指到外面 socket 的 symlink：拒、外面那個 socket 沒被連；不回答的約 5 秒 `EIO`、daemon 照常；殺掉網路 proc：那隻的 `eth0` 沒了、它照跑，再要 `NetProcDead`；普通 proc 的 `locks` 跟以前一字不差（seccomp 的條數不比）、在自己的 user＋mount namespace 裡 mount 照樣 `EPERM`、沒有 `/dev/net/tun`；init 寫 `net proc` daemon 起不來 |
 | `leftovers`（最後一定跑） | 沒有留下行程（daemon、起動那一層、天空裡的 toys.py；exe 跟 `build/bin/aos-daemon` 是同一個檔（dev＋inode）的也算，天空裡的那份 readlink 看到的是天空裡的路徑）、systemd unit、`aos-daemon-*` cgroup、掛載、`ipc` 組用的 SysV key 與 mqueue（11-27） |
 
@@ -842,8 +848,8 @@ daemon 的目錄照 aoslua「存取得到＝有這個介面」擺靜態宣告（
 - `kill` 的 `KILL`、`TERM` 送整包，其他訊號只送 PARENT 自己的。
 - `forget PARENT` 連包裡（死了的）一起拿；包裡有活的就拒、`-k` 一起殺。init 重起時舊 init 包裡的一起拿掉。
 - PARENT 死時只殺包裡的 proc，不殺 PARENT 自己 `self/` 裡留下的孩子（跟以前「死了的 proc 留下的孩子用 `forget -k` 收」一樣）。
-- 重放 PARENT 的天空時 bind 用 `real` 且不准經過 symlink、child 的路徑從那個 bind 的 `real` 往下開；tmpfs 重開空的；`by` 寫 `parent`。
-- `CONFIG_PATH`、`stdout`、`stderr`、`locks.seccomp` 名單檔照舊是外面的路徑。
+- （11-29 審查之後改）PARENT 的天空不再照字串重放，改成進它的 mount namespace 複製整棵樹（見「在另一隻的包裡起」）；PARENT 的可寫 tmpfs 上蓋一塊一樣大的新的、PARENT 那塊留在底下；daemon 的目錄與 cgroup 夾照裝置號認、卸掉；child 的路徑在 PARENT 裡開、一段 symlink 都不准；用 PARENT 的 uid、effective 只留 `SYS_ADMIN`、`SYS_CHROOT`；overlay 的層所在的掛載底下有別的掛載就拒；`proc`、`dev` 要 PARENT 也有，`tmpfs` 照收；`by` 寫 `parent`。
+- `CONFIG_PATH`、`locks.seccomp` 名單檔照舊是外面的路徑；`stdout`、`stderr` 11-29 審查之後改成 PARENT 天空裡的路徑（可寫的 bind 或它的 tmpfs 上、一般的檔）。
 - IPC namespace 不跟 PARENT 共用；seccomp 先上 PARENT 的、再上自己的。
 - `procs/<名>/parent` 只有 `-in` 起的才有（`dirs` 組的檔案清單不用改）；沒加 `children`。
 - 開不了某個 controller 給 `self/` 與包裡用時不算起不來，只記一行 log。
@@ -851,7 +857,7 @@ daemon 的目錄照 aoslua「存取得到＝有這個介面」擺靜態宣告（
 
 ## 還沒做的
 
-- `start -in` 的 child 看不到 PARENT 的 `tmpfs` 裡的東西（重開空的）；PARENT 起來之後 `ctl mount`／`umount` 的變化不會跟到已經起了的 child；普通 proc 自己叫不了 `start -in`（沒有 `ctl`；要給的話是另一題）；「PARENT 死了、包裡還活著」時 `forget` 的拒沒有測試（只在收屍前那一下子）。
+- `start -in` 的 child 看不到 PARENT 的 `tmpfs` 裡的東西（蓋一塊新的空的；PARENT 在它的 tmpfs 底下掛的東西也看不到）；PARENT 剛好在改名時起 child 可能 `StartFailed … try again`（對不上就失敗、不猜）；child 在 PARENT 可寫的 bind 底下的 `dst` 若不在，daemon 照舊用自己的權限建掛載點（空夾或空檔，不是照 PARENT 的 uid）；PARENT 起來之後 `ctl mount`／`umount` 的變化不會跟到已經起了的 child；普通 proc 自己叫不了 `start -in`（沒有 `ctl`；要給的話是另一題）；「PARENT 死了、包裡還活著」時 `forget` 的拒沒有測試（只在收屍前那一下子）。
 
 - seccomp 只有 x86_64；名單只認名字（不收號碼、不看參數；內建的擋單只有 `personality` 看參數）。
 - **疊 daemon 照預設的鎖起不來**（見「疊 daemon」）；放寬要使用者定。外面那份把 proc 的 cgroup 夾交給它、綁進天空：量過、沒做（由深到淺刪 11-29 為 `start -in` 做了）。

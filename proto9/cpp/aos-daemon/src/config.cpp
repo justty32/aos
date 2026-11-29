@@ -175,7 +175,8 @@ std::vector<Mount> plan_mounts(const ProcConfig& c) {
         if (e.kind == "bind") {
             Mount m{"bind", e.src, e.dst, e.rw};
             m.beneath = e.beneath;
-            m.pinned = e.pinned;
+            m.in_src = e.in_src;
+            if (!e.in_src.empty()) m.real = e.real;
             out.push_back(m);
         } else if (e.kind == "tmpfs") {
             Mount m{"tmpfs", "-", e.dst, true};
@@ -187,7 +188,8 @@ std::vector<Mount> plan_mounts(const ProcConfig& c) {
             for (const auto& l : e.lower) joined += (joined.empty() ? "" : ":") + l;
             Mount m{"overlay", joined, e.dst, false};
             m.lower = e.lower;
-            m.lower_beneath = e.lower_beneath;
+            m.in_lower = e.in_lower;
+            if (!e.in_lower.empty()) m.real_lower = e.real_lower;
             out.push_back(m);
         }
         else if (e.kind == "dev") {

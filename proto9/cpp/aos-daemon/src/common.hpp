@@ -19,10 +19,13 @@ struct NsEntry {
     std::string beneath;   // bind：非空＝從這個外面的夾往下開 src（openat2 RESOLVE_BENEATH；出界或 symlink 帶出去就失敗）
     std::string size;      // tmpfs：非空＝大小上限（tmpfs 的 size=，例 64m）；空＝不給（Linux 的預設）
     std::vector<std::string> lower;   // overlay：外面的夾，第一個在最上面（跟 overlayfs 的 lowerdir 同序），至少兩個
-    // 下面三個只有 start -in（在另一隻的包裡起）時 daemon 自己填，設定檔裡寫不了
-    bool pinned = false;                     // bind：beneath 是 parent 的 real（完整、沒有 symlink 的路徑），開它時不准經過 symlink
-    std::vector<std::string> lower_beneath;  // overlay：每一層從這個夾往下開（pinned 的開法）；空＝照舊直接開
-    std::string by;                          // ns.json 的 by；空＝start（照 parent 的天空重放的寫 parent）
+    // 下面幾個只有 start -in（在另一隻的包裡起）時 daemon 自己填，設定檔裡寫不了
+    std::string in_src;                      // bind：非空＝來源是 parent 天空裡的這個路徑（daemon 進 parent 的 mount namespace 開、
+                                             // 一段 symlink 都不准經過、連底下的掛載一起複製）；src 那時是照 parent 的表換出來的外面路徑（只給人看）
+    std::vector<std::string> in_lower;       // overlay：同上，每一層是 parent 天空裡的路徑
+    std::string real;                        // in_src 時：照 parent 的表換出來的外面路徑（ns.json 的 real）
+    std::vector<std::string> real_lower;
+    std::string by;                          // ns.json 的 by；空＝start
     bool tun = false;   // dev：多一個 /dev/net/tun（只給 locks.landlock "scoped" 的，給網路 proc 開 pasta 這類用）
 };
 
@@ -41,8 +44,9 @@ struct Mount {
     std::vector<std::string> real_lower;   // overlay 每一層的 real
     std::string by = "start";         // ns.json 的 by：start（起動時照設定）、mount（跑的時候 ctl 掛的）、daemon（daemon 自己加的）
     std::string at;                   // ns.json 的 at：放上天空的時間（UTC）
-    bool pinned = false;              // 同 NsEntry
-    std::vector<std::string> lower_beneath;
+    std::string in_src;               // 同 NsEntry（start -in：來源在 parent 的 mount namespace 裡開）
+    std::vector<std::string> in_lower;
+    bool from_parent = false;         // start -in：parent 的樹整個複製過來的那些（只為天空表對得上；不另外掛）
 };
 
 // start 收的設定檔（json）讀出來的樣子。
@@ -86,10 +90,11 @@ bool abs_path_ok(const std::string& p);   // 絕對、乾淨（沒有 . .. 空�
 std::vector<Mount> plan_mounts(const ProcConfig& c);
 // init 的天空不能自己用 daemon_path 與 cgroup 夾的位置：用了回 "ConfigBad …"，沒有回 ""
 std::string init_ns_conflict(const ProcConfig& c, bool cgroup_on);
-// start -in：parent 的天空（它的 ns 設定與量到的掛載表）重放在前，child 自己的條目（路徑是 parent 天空裡的）換成外面的路徑接在後面；
-// 照 parent 重放時不帶 daemon 給 init 的 aos、cgroup。回 "" 或 "ConfigBad …"（out 是 daemon 實際拿去起的設定）
+// start -in：查 child 的設定能不能在 parent 的包裡起（uid、net、proc／dev、路徑要在 parent 的 bind 上、rw 要那裡可寫），child 自己的
+// 條目記下 parent 天空裡的路徑（in_src／in_lower）；prows＝parent 的樹複製過來後天空表該有的那幾行（不含 daemon 給 init 的 aos、cgroup，
+// parent 的每個 tmpfs 位置多一行：上面蓋一塊新的空 tmpfs）。回 "" 或 "ConfigBad …"（out 是 daemon 實際拿去起的設定）
 std::string inpack_config(const std::string& parent, const ProcConfig& pcfg, const std::vector<Mount>& pmounts,
-                          const ProcConfig& child, ProcConfig& out);
+                          const ProcConfig& child, ProcConfig& out, std::vector<Mount>& prows);
 extern const char* const DEV_NODES[5];
 
 // daemon 起動時握住的東西（之後換根進小世界，外面的檔案只能經這些 fd 碰）。
@@ -155,6 +160,10 @@ struct Inside {
     std::string netproc;
     pid_t netproc_pid = 0;
     int netproc_uid = 0;
+    // parent 的天空：起的時候進它的 mount namespace 把整棵樹複製過來（pid 0＝不是在包裡起）；開路徑時用 parent 的 uid 的權限
+    pid_t parent_pid = 0;
+    int parent_uid = 0;
+    std::vector<Mount> parent_rows;   // inpack_config 的 prows：插在根的後面
 };
 std::string spawn(const ProcConfig& cfg, bool init, long seq, Spawned& out, const Inside& in = Inside{});   // ""＝成功，否則 "代號 原因"
 std::string live_mount(pid_t pid, const std::string& src, const std::string& dst, bool rw, std::string& real);   // real：開到的真實位置

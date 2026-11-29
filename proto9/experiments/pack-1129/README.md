@@ -262,12 +262,11 @@ daemon 那邊什麼都不用改：`/run` 的 bind 本來就連底下的掛載（
 
 ## 在另一隻 pack 的包裡起（`--inside`、`--in`；11-29，使用者第 5 題甲）
 
-> **⚠ 已知漏洞（11-29 審查，還沒修）**：只讀審查找到 3 個高風險、3 個中風險的問題——父 proc 能在自己可寫的地方放 symlink、改資料夾名字，或靠掛載順序，讓 child 拿到父自己都沒有的權限（例：父唯讀的 `.git` 在 child 裡變可寫）。**修好之前只能用在信得過的父 proc 上**；沒用 `-in` 的 proc 不受影響。細節與修法：[thinking pack實驗-1129 第 14 節](../../../proto8/thinking/2026-11/29/pack實驗-1129.md#14-第-1-題甲start--in做完與審查結果)。
+> **11-29 審查的漏洞修了**（aos-daemon 那邊：child 的天空改成進 PARENT 的 mount namespace、照它真的掛載樹複製，不再照路徑字串重放；child 給的路徑在 PARENT 裡開、一段 symlink 都不准經過、用 PARENT 的 uid 算權限）：PARENT 放 symlink、改資料夾名字、靠掛載先後，都拿不到 PARENT 自己沒有的了。跟著改的一樣：child 的 `stdout`、`stderr` 現在也是 PARENT 天空裡的路徑，`pack run --in` 把它們放在 PARENT 的 `/tmp/.pack-<名>.out`／`.err`、從外面經 `/proc/<PARENT 的 PID>/root` 讀（PARENT 看得到、改得到這兩個檔）。留下的限制（Landlock ABI 小於 6 時 abstract socket 兩邊互通；child 沒自己的 `memory.max` 時能把整包推到 OOM）與細節見 [aos-daemon 的 README](../../cpp/aos-daemon/README.md)「在另一隻的包裡起」、[thinking pack實驗-1129 第 14 節](../../../proto8/thinking/2026-11/29/pack實驗-1129.md#14-第-1-題甲start--in做完與審查結果)。
 
+aos-daemon 加了 `start -in PARENT CONFIG`（見 [aos-daemon 的 README](../../cpp/aos-daemon/README.md)「在另一隻的包裡起」）：child 的 cgroup 開在 PARENT 的夾底下、天空是 PARENT 那棵掛載樹的複本再加 child 自己的條目（**路徑是 PARENT 天空裡的**）、PARENT 是 `net none` 時進同一份 network namespace、先上 PARENT 的 seccomp、PARENT 死了 child 跟著走。pack 這邊接上兩樣：
 
-aos-daemon 加了 `start -in PARENT CONFIG`（見 [aos-daemon 的 README](../../cpp/aos-daemon/README.md)「在另一隻的包裡起」）：child 的 cgroup 開在 PARENT 的夾底下、天空是 PARENT 的天空重放再加 child 自己的條目（**路徑是 PARENT 天空裡的**）、PARENT 是 `net none` 時進同一份 network namespace、先上 PARENT 的 seccomp、PARENT 死了 child 跟著走。pack 這邊接上兩樣：
-
-- **`pack build -o OUT --inside PARENTPACK …`**：做一份「只收窄」的 child pack。最簡單的做法【擬】：**不收子層**（位置參數、`--base`、`--at`、`--pack`、`--tmp-size` 都拒：天空已經是 PARENT 的，daemon 會重放），只收這幾樣，路徑都照 PARENT 的天空寫：
+- **`pack build -o OUT --inside PARENTPACK …`**：做一份「只收窄」的 child pack。最簡單的做法【擬】：**不收子層**（位置參數、`--base`、`--at`、`--pack`、`--tmp-size` 都拒：天空已經是 PARENT 的，daemon 會複製過來），只收這幾樣，路徑都照 PARENT 的天空寫：
   - `--hide PATH`：照 PARENT 的 `pack.json` 查那個路徑是什麼（蓋在上面最深的那條：bind 看主機的來源、overlay 從上層往下找、`/proc` 看主機的、`/dev` 看 daemon 放的那幾個；PARENT 的 tmpfs 在 child 裡本來就是空的，記 `absent`），是夾就綁 **PARENT 的 `/.aos/pack/hide-dir`**、是檔就綁 `/.aos/pack/hide-file`（主機上的那兩個不在 PARENT 的天空裡，綁不到）；落在自己的 `--rw` 位置底下的到那個來源查。
   - `--rw DST=SRC`：SRC 要在 PARENT 一條可寫的 bind 底下（不然 build 就拒）。
   - `--cpu`、`--mem`、`--pids`、`--cg`：寫在 child 自己的夾上；PARENT 的上限在上一層照樣管（兩層都算）。`aos/limits/` 寫兩邊合過、取緊的值。
@@ -290,7 +289,7 @@ export AOS_DAEMON=/proc/<PID>/cwd                       # 一份已經起好的 
 換不過去、跟原本以為的不同的：
 
 1. child 的 `/.aos/pack` 是 **PARENT 的**（child 自己的 `OUT/aos/` 在主機上、不在 PARENT 的天空裡，綁不進去）：child 讀 `/.aos/pack/limits/` 看到的是 PARENT 的上限，不是合過的。要的話得由 PARENT 那邊預先綁一個主機夾給 child 用【沒做】。
-2. 只能「收窄」：child 拿得到的只有 PARENT 天空裡已經有的東西（加上新的空 tmpfs、proc、dev）；PARENT 的唯讀處不能變可寫；PARENT 可寫的地方 child 也是可寫（要唯讀就 `--hide` 整個夾）。
+2. 只能「收窄」：child 拿得到的只有 PARENT 天空裡已經有的東西（加上新的空 tmpfs；`proc`、`dev` 要 PARENT 也有才給，11-29 審查之後）；PARENT 的唯讀處不能變可寫；PARENT 可寫的地方 child 也是可寫（要唯讀就 `--hide` 整個夾）。
 3. PARENT 的 `/tmp`（tmpfs）在 child 裡是**新的一塊、空的**（daemon 分不過來內容）；要共用暫存就讓 PARENT 用 `--rw` 綁主機夾。
 4. PARENT 起來之後 `ctl mount` 的變化不會跟到已經起了的 child。
 5. 從 PARENT 裡面叫不了（PARENT 沒有 `ctl`）：只有外面（`--reuse`）與 init 叫得到，使用者定的。
