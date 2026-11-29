@@ -938,6 +938,9 @@ def t_dconf():
         ("cgroup bad value", {"init": "main.json", "cgroup": True}, "cgroup"),
         ("init a number", {"init": 5}, '"init"'),
                 ("not JSON", "{", "not JSON"),
+        # 跟 proc 設定同一套查法（json_problem，審查 L3）：重複的鍵、太深都拒
+        ("duplicate key", '{"init": "main.json", "init": 5}', 'duplicate key "init"'),
+        ("nested 100 deep", '{"init": "main.json", "x": ' + "[" * 100 + "]" * 100 + "}", "nested deeper"),
         ("top level not an object", [], "object"),
         ("init file missing", {"init": "nope.json"}, "cannot read"),
         ("inline init without argv", {"init": {"name": "x"}}, "ConfigBad"),
@@ -4642,6 +4645,51 @@ def t_jstart():
     r = raw(b"start -json " + b"[" * 70000 + b"]" * 60000 + b"\n")
     check("jstart: 130000 bytes of [[[…]]] -> EIO ConfigBad nested deeper, the daemon is still there (%s)" % r[2],
           r[0] == errno.EIO and "nested deeper" in (r[2] or "") and d.status().get("pid_ns") == "1", r)
+
+    # 寫錯的行：設定內容不會經錯誤字或 cmd 跑到 status、log（審查 M1、L2，11-29）。錯誤字不照抄長的字、帶 { [ " 的字；
+    # cmd 從第一個帶 { [ " 的字起換成長度；設定裡的值（role、ns 那條、數字的原文、env 名字等號後面）不照抄
+    cj = json.dumps(cfg("lk"), separators=(",", ":"))
+    DIGITS = "918273645%d" % os.getpid()
+    lines = [
+        ("compact JSON without start -json", cj, "CommandUnknown"),
+        ("-json glued to compact JSON", "-json" + cj, "CommandUnknown"),
+        ("start \"{…}\"", 'start "' + cj + '"', "PathNotAbsolute"),
+        ("start x{…}", "start x" + cj, "PathNotAbsolute"),
+        ("start /x{…}", "start /x" + cj, "ConfigUnreadable"),
+        ("start -jsn '{…}' (typo, spaces)", "start -jsn '" + json.dumps(cfg("lk")) + "'", "ArgumentsBad"),
+        ("kill {…} KILL", "kill " + cj + " KILL", "ProcUnknown"),
+        ("kill main {…}", "kill main " + cj, "SignalUnknown"),
+        ("forget {…}", "forget " + cj, "ProcUnknown"),
+        ("forget -k {…}", "forget -k " + cj, "ProcUnknown"),
+        ("mount {…} /a /b", "mount " + cj + " /a /b", "ProcUnknown"),
+        ("umount {…} /b", "umount " + cj + " /b", "ProcUnknown"),
+        ("start -in x{…} -json {}", "start -in x" + cj + " -json {}", "ProcUnknown"),
+        ("role is the secret", js(cfg("lk", role=SECRET)), "ConfigBad"),
+        ("an ns entry that is not an object", js(cfg("lk", ns=ns0 + ["TOKEN=" + SECRET])), "ConfigBad"),
+        ("an ns entry without type", js(cfg("lk", ns=ns0 + [{"dst": "/z", "TOKEN": SECRET}])), "ConfigBad"),
+        ("an ns entry type that is not a string", js(cfg("lk", ns=ns0 + [{"type": [SECRET], "dst": "/z"}])), "ConfigBad"),
+        ("an unknown ns entry type", js(cfg("lk", ns=ns0 + [{"type": SECRET, "dst": "/z"}])), "ConfigBad"),
+        ("an env name with = in it", js(cfg("lk", env={"TOKEN=" + SECRET: ""})), "ConfigBad"),
+        ("root_size is the secret", js(cfg("lk", root_size=SECRET)), "ConfigBad"),
+        ("tmpfs size is the secret", js(cfg("lk", ns=ns0 + [{"type": "tmpfs", "dst": "/z", "size": SECRET}])), "ConfigBad"),
+        ("a number too big (the digits are the secret)", js(json.dumps(cfg("lk"))[:-1] + ', "uid": %se99999}' % DIGITS), "ConfigBad"),
+    ]
+    for what, line, word in lines:
+        r = d.ctl(line)
+        st = read(d.root + "/status")
+        seen = [w for w, t in (("status", st), ("log", d.err())) if SECRET in t or DIGITS in t]
+        check("jstart: wrong line '%s' -> %s, and the config shows nowhere (%s; cmd %s)" % (what, word, r[2], d.status().get("aos_ctl_cmd")),
+              r[0] in (errno.EINVAL, errno.EIO) and (r[2] or "").startswith(word) and not seen and not os.path.exists(d.root + "/procs/lk"),
+              (r, seen))
+    r = d.ctl("kill " + "k" * 300 + " KILL")
+    check("jstart: a 300-byte name in kill -> ProcUnknown <300 bytes>, the word is not echoed (%s)" % r[2],
+          r[0] == errno.EINVAL and r[2] == "ProcUnknown <300 bytes>", r)
+    r = d.ctl("kill nosuch KILL")
+    check("jstart: a short plain name is still echoed (ProcUnknown nosuch)", r[2] == "ProcUnknown nosuch", r)
+    r = d.ctl(js(cfg("lk", **{"k" * 300: 1})))
+    check("jstart: a 300-byte unknown key -> ConfigBad, the key is not echoed (%s)" % (r[2] or "")[:120],
+          r[0] == errno.EIO and (r[2] or "").startswith("ConfigBad unknown key <300 bytes>"), r)
+    check("jstart: after the wrong lines the env still shows nowhere", not leaks(), leaks())
 
     # init 也能用（經 $AOS_DAEMON/ctl）
     a = d.ask("ctl " + js(cfg("ji")))

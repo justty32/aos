@@ -1,6 +1,7 @@
 // util.cpp：小工具——經起動前握住的根讀外面的檔、時間字串、記錄、訊號名字。
 #include "common.hpp"
 
+#include <cctype>
 #include <cerrno>
 #include <csignal>
 #include <cstring>
@@ -18,6 +19,21 @@ World W;
 std::string errstr(int e) {
     const char* d = strerrordesc_np(e);
     return d ? d : ("errno " + std::to_string(e));
+}
+
+std::string shown_word(const std::string& w, size_t max) {
+    bool ok = w.size() <= max;
+    for (size_t i = 0; ok && i < w.size(); ++i) {
+        unsigned char c = static_cast<unsigned char>(w[i]);
+        ok = c >= 0x20 && c != 0x7f && c != '{' && c != '[' && c != '"';
+    }
+    return ok ? w : "<" + std::to_string(w.size()) + " bytes>";
+}
+
+std::string shown_key(const std::string& k) {
+    bool ok = !k.empty() && k.size() <= 32;
+    for (size_t i = 0; ok && i < k.size(); ++i) ok = isalnum(static_cast<unsigned char>(k[i])) || k[i] == '_' || k[i] == '.';
+    return ok ? k : "<" + std::to_string(k.size()) + " bytes>";
 }
 
 namespace {
@@ -44,7 +60,7 @@ std::string read_all(int fd, size_t limit, bool& too_big) {
 std::string read_host_file(const std::string& path, std::string& err) {
     err.clear();
     if (path.empty() || path[0] != '/') {
-        err = "PathNotAbsolute " + path;
+        err = "PathNotAbsolute " + shown_word(path, 256);
         return "";
     }
     // 根是起動前那一層：絕對路徑的 symlink 與 .. 都在那一層裡解（不會跑進小世界）
@@ -54,13 +70,13 @@ std::string read_host_file(const std::string& path, std::string& err) {
     std::string rel = path.substr(1).empty() ? "." : path.substr(1);
     int fd = static_cast<int>(syscall(SYS_openat2, W.rootfd, rel.c_str(), &how, sizeof how));
     if (fd < 0) {
-        err = "ConfigUnreadable " + path + ": " + errstr(errno);
+        err = "ConfigUnreadable " + shown_word(path, 256) + ": " + errstr(errno);
         return "";
     }
     bool big = false;
     std::string s = read_all(fd, 1 << 20, big);
     close(fd);
-    if (big) err = "ConfigTooBig " + path + " (over 1 MiB)";
+    if (big) err = "ConfigTooBig " + shown_word(path, 256) + " (over 1 MiB)";
     return s;
 }
 

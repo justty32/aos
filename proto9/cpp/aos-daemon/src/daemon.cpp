@@ -660,7 +660,7 @@ std::string check_name(const pf::Command& c, size_t argc, const char* usage, int
     if (c.words.size() != argc) return std::string("ArgumentsBad usage: ") + usage;
     std::lock_guard<std::mutex> g(S.mu);
     auto p = find(c.words[1]);
-    if (!p) return "ProcUnknown " + c.words[1];
+    if (!p) return "ProcUnknown " + shown_word(c.words[1]);   // 名字最多 64、沒有 { [ "：照抄的只會是像名字的字
     if (need_alive == 1 && !p->alive) return "ProcDead " + c.words[1] + " is not running";
     if (need_alive == 0 && p->alive) return "ProcAlive " + c.words[1] + " is still running (kill it first)";
     return "";
@@ -706,6 +706,10 @@ size_t next_word(const std::string& line, size_t& at, std::string& w) {
 // 看起來是設定內容的字：-json 開頭、或 { [ 開頭
 bool json_like(const std::string& w) { return w.rfind("-json", 0) == 0 || (!w.empty() && (w[0] == '{' || w[0] == '[')); }
 
+// 回饋的 cmd 從這個字起不寫出來：-json 開頭、或哪裡帶 { [ "（審查 M1：start "{…}"、start x{…}、kill {…} KILL 這種寫錯的行，
+// 設定一樣在裡面）
+bool hides_rest(const std::string& w) { return w.rfind("-json", 0) == 0 || w.find_first_of("{[\"") != std::string::npos; }
+
 struct StartLine {
     std::string parent;   // 空＝沒有 -in
     bool json = false;
@@ -745,7 +749,7 @@ StartLine start_line(const std::string& line) {
     return s;
 }
 
-// ctl 回饋的 cmd（status 的 aos_ctl_cmd）：設定內容不寫出來（env 會在裡面）。從第一個看起來是設定的字起，換成它的長度：
+// ctl 回饋的 cmd（status 的 aos_ctl_cmd）：設定內容不寫出來（env 會在裡面）。從第一個 -json 開頭、或帶 { [ " 的字起，換成長度：
 // "start -in pa -json {…}" → "start -in pa -json <N bytes>"。拒掉的（多行、太大、寫法不對）也一樣；沒有那種字的照原樣
 std::string shown_line(const std::string& line) {
     std::string out, w;
@@ -753,7 +757,7 @@ std::string shown_line(const std::string& line) {
     for (;;) {
         size_t b = next_word(line, at, w);
         if (w.empty()) return line;
-        if (json_like(w)) {
+        if (hides_rest(w)) {
             if (w == "-json") {
                 out += out.empty() ? "-json" : " -json";
                 while (at < line.size() && is_ws(line[at])) ++at;
@@ -819,7 +823,7 @@ void setup_ctl(pf::Ctl& ctl) {
                 std::string e = json_arg_problem(s.arg);
                 if (!e.empty()) return e;
             } else if (s.arg[0] != '/') {
-                return "PathNotAbsolute " + s.arg + " (a path as seen where the daemon was started)";
+                return "PathNotAbsolute " + shown_word(s.arg, 256) + " (a path as seen where the daemon was started)";
             }
             return s.parent.empty() ? "" : check_name(pf::Command{c.line, {"start", s.parent}}, 2, "start", 1);
         });
@@ -830,7 +834,7 @@ void setup_ctl(pf::Ctl& ctl) {
             int sig = signal_number(c.words[2]);
             std::lock_guard<std::mutex> g(S.mu);
             auto p = find(c.words[1]);
-            if (!p || !p->alive) return pf::Result::failed("ProcDead " + c.words[1] + " is not running");
+            if (!p || !p->alive) return pf::Result::failed("ProcDead " + shown_word(c.words[1]) + " is not running");
             // 拿著表的鎖：收屍也要這把鎖，所以 alive 的那隻還沒被收掉，PID（也是行程組號）不會已經讓給別人
             std::string err = signal_proc(*p, sig);
             if (!err.empty()) return pf::Result::failed(err);
@@ -839,7 +843,7 @@ void setup_ctl(pf::Ctl& ctl) {
             return pf::Result::done();
         },
         [](const pf::Command& c) -> std::string {
-            if (c.words.size() == 3 && !signal_number(c.words[2])) return "SignalUnknown " + c.words[2];
+            if (c.words.size() == 3 && !signal_number(c.words[2])) return "SignalUnknown " + shown_word(c.words[2]);
             return check_name(c, 3, "kill NAME SIGNAL", 1);
         });
     // forget [-k] NAME：-k＝那隻（一定要已經死了）的 cgroup 夾裡還有它留下的行程，先寫 cgroup.kill、等到空再拿掉；沒有 cgroup 時跟 forget 一樣
@@ -853,7 +857,7 @@ void setup_ctl(pf::Ctl& ctl) {
             {
                 std::lock_guard<std::mutex> g(S.mu);
                 p = find(name);
-                if (!p) return pf::Result::failed("ProcUnknown " + name);
+                if (!p) return pf::Result::failed("ProcUnknown " + shown_word(name));
                 if (p->alive) return pf::Result::failed("ProcAlive " + name);
                 cg = p->sp.cgroup;
                 sub = descendants(p.get());

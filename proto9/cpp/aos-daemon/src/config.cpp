@@ -16,14 +16,24 @@ namespace {
 
 [[noreturn]] void bad(const std::string& why) { throw std::runtime_error("ConfigBad " + why); }
 
+// 錯誤字裡講設定的值：字串不照抄（只說多長）、數字與 true／false 照寫（審查 L2，11-29：設定整份放在 ctl 指令裡時，錯誤字會進
+// status；值可能就是密碼）
+std::string what_is(const nlohmann::json& v) {
+    if (v.is_string()) return "a string of " + std::to_string(v.get_ref<const std::string&>().size()) + " bytes";
+    if (v.is_array()) return "an array";
+    if (v.is_object()) return "an object";
+    std::string d = v.dump();
+    return d.size() <= 24 ? d : "a number";
+}
+
 // 絕對路徑、沒有 . 與 ..、沒有空的段；尾巴的 / 拿掉
 std::string clean_path(const std::string& p, const std::string& what) {
-    if (p.empty() || p[0] != '/') bad(what + " must be an absolute path: " + p);
+    if (p.empty() || p[0] != '/') bad(what + " must be an absolute path: " + shown_word(p, 256));
     std::string out;
     std::istringstream in(p);
     for (std::string part; std::getline(in, part, '/');) {
         if (part.empty()) continue;
-        if (part == "." || part == "..") bad(what + " must not contain . or ..: " + p);
+        if (part == "." || part == "..") bad(what + " must not contain . or ..: " + shown_word(p, 256));
         for (char c : part)
             if (c == '\n' || c == '\0') bad(what + " has a control character");
         out += "/" + part;
@@ -36,11 +46,11 @@ std::string size_value(const nlohmann::json& v, const std::string& what) {
     std::string s;
     if (v.is_number_unsigned() || (v.is_number_integer() && v.get<long long>() > 0)) s = std::to_string(v.get<unsigned long long>());
     else if (v.is_string()) s = v.get<std::string>();
-    else bad(what + " must be a size like \"64m\" (digits with an optional k, m or g) or a number of bytes, not " + v.dump());
+    else bad(what + " must be a size like \"64m\" (digits with an optional k, m or g) or a number of bytes, not " + what_is(v));
     size_t n = 0;
     while (n < s.size() && isdigit(static_cast<unsigned char>(s[n]))) ++n;
     bool ok = n > 0 && n <= 18 && (n == s.size() || (n + 1 == s.size() && std::string("kmgKMG").find(s[n]) != std::string::npos));
-    if (!ok) bad(what + " must be a size like \"64m\" (digits with an optional k, m or g) or a number of bytes, not " + v.dump());
+    if (!ok) bad(what + " must be a size like \"64m\" (digits with an optional k, m or g) or a number of bytes, not " + what_is(v));
     if (s.find_first_not_of("0kmgKMG") == std::string::npos)
         bad(what + " must not be 0 (leave it out for no size option)");
     return s;
@@ -80,6 +90,10 @@ namespace {
 // nlohmann 的解析錯誤字尾巴帶「last read: '…'」＝出錯那一段的原文（例：沒關的字串整段，可能就是 env 的值）。拿掉那段，
 // 只留哪一行哪一欄、錯在哪（設定整份放在 ctl 指令裡時，錯誤字會進 status）
 std::string drop_last_read(std::string s) {
+    // 數字太大：nlohmann 寫 number overflow parsing '<原文>'，原文也拿掉（審查 L2）
+    const std::string ov = "number overflow parsing '";
+    size_t o = s.find(ov);
+    if (o != std::string::npos) return s.substr(0, o) + "number overflow (a number too big)";
     const std::string mark = "; last read: '";
     size_t b = s.find(mark);
     if (b == std::string::npos) return s;
@@ -111,8 +125,8 @@ std::string json_problem(const std::string& text) {
         return std::string("not json: ") + drop_last_read(e.what());
     }
     if (!dup.empty()) {
-        std::string shown = nlohmann::json(dup).dump();   // 照 json 寫（控制字元跳脫）、太長截短
-        if (shown.size() > 80) shown = shown.substr(0, 76) + "...\"";
+        std::string shown = shown_key(dup);   // 像名字的鍵才照抄（審查 L2）
+        if (shown == dup) shown = "\"" + dup + "\"";
         return "duplicate key " + shown + " (a key may appear only once in an object)";
     }
     return "";
@@ -129,11 +143,13 @@ bool abs_path_ok(const std::string& p) {
 // 設定的 ns 每條是一個 json 物件：{"type": "bind", "src", "dst", "rw"?, "beneath"?}、{"type": "tmpfs", "dst", "size"?}、
 // {"type": "proc"|"dev", "dst"}、
 // {"type": "symlink", "target", "dst"}、{"type": "overlay", "lower": [...], "dst"}。不認得的鍵、缺的鍵、型別不對、不認得的 type 都拒。
-NsEntry parse_ns_entry(const nlohmann::json& j) {
-    if (!j.is_object()) bad("ns entry must be an object like {\"type\": \"bind\", \"src\": \"/usr\", \"dst\": \"/usr\"}, not " + j.dump());
+NsEntry parse_ns_entry(const nlohmann::json& j, size_t idx) {
+    // 錯誤字指出是第幾條、不照抄那條的內容（審查 L2）
+    const std::string at = "entry " + std::to_string(idx) + " of ns, counting from 0";
+    if (!j.is_object()) bad("ns entry must be an object like {\"type\": \"bind\", \"src\": \"/usr\", \"dst\": \"/usr\"}, not " + at);
     auto it = j.find("type");
-    if (it == j.end()) bad("ns entry has no \"type\" (bind, tmpfs, proc, dev, symlink, overlay): " + j.dump());
-    if (!it->is_string()) bad("ns entry \"type\" must be a string: " + j.dump());
+    if (it == j.end()) bad("ns entry has no \"type\" (bind, tmpfs, proc, dev, symlink, overlay): " + at);
+    if (!it->is_string()) bad("ns entry \"type\" must be a string: " + at);
     NsEntry e;
     e.kind = it->get<std::string>();
     std::vector<std::string> allowed{"type", "dst"};
@@ -150,13 +166,13 @@ NsEntry parse_ns_entry(const nlohmann::json& j) {
     } else if (e.kind == "dev") {
         allowed.push_back("tun");
     } else if (e.kind != "proc" && e.kind != "dev") {
-        bad("unknown ns entry type " + e.kind + " (bind, tmpfs, proc, dev, symlink, overlay)");
+        bad("unknown ns entry type " + shown_key(e.kind) + " (bind, tmpfs, proc, dev, symlink, overlay)");
     }
     for (const auto& [k, v] : j.items()) {
         (void)v;
         bool ok = false;
         for (const auto& a : allowed) ok = ok || a == k;
-        if (!ok) bad("unknown key \"" + k + "\" in ns entry of type " + e.kind + " (allowed: " + [&] {
+        if (!ok) bad("unknown key \"" + shown_key(k) + "\" in ns entry of type " + e.kind + " (allowed: " + [&] {
             std::string l;
             for (const auto& a : allowed) l += (l.empty() ? "" : ", ") + a;
             return l;
@@ -164,8 +180,8 @@ NsEntry parse_ns_entry(const nlohmann::json& j) {
     }
     auto need = [&](const char* key) {
         auto f = j.find(key);
-        if (f == j.end()) bad(std::string("ns entry of type ") + e.kind + " needs \"" + key + "\": " + j.dump());
-        if (!f->is_string()) bad(std::string("ns entry \"") + key + "\" must be a string: " + j.dump());
+        if (f == j.end()) bad(std::string("ns entry of type ") + e.kind + " needs \"" + key + "\": " + at);
+        if (!f->is_string()) bad(std::string("ns entry \"") + key + "\" must be a string: " + at);
         return f->get<std::string>();
     };
     e.dst = clean_path(need("dst"), e.kind + " dst");
@@ -173,7 +189,7 @@ NsEntry parse_ns_entry(const nlohmann::json& j) {
         e.src = clean_path(need("src"), "bind src");
         auto f = j.find("rw");
         if (f != j.end()) {
-            if (!f->is_boolean()) bad("ns entry \"rw\" must be true or false: " + j.dump());
+            if (!f->is_boolean()) bad("ns entry \"rw\" must be true or false: " + at);
             e.rw = f->get<bool>();
         }
         // beneath：src 從這個夾往下開（RESOLVE_BENEATH）；src 要是它本身或它底下（照字串比，兩個都是乾淨的絕對路徑）
@@ -191,18 +207,18 @@ NsEntry parse_ns_entry(const nlohmann::json& j) {
     } else if (e.kind == "overlay") {
         // 唯讀的 overlay（沒有 upper）：Linux 要至少兩層 lower、最多 500 層；起動時疊好，之後不能加層
         auto f = j.find("lower");
-        if (f == j.end()) bad("ns entry of type overlay needs \"lower\" (an array of at least 2 absolute paths, top first): " + j.dump());
+        if (f == j.end()) bad("ns entry of type overlay needs \"lower\" (an array of at least 2 absolute paths, top first): " + at);
         if (!f->is_array() || f->size() < 2)
-            bad("overlay \"lower\" must be an array of at least 2 absolute paths (a read-only overlay needs 2 layers), top first: " + j.dump());
+            bad("overlay \"lower\" must be an array of at least 2 absolute paths (a read-only overlay needs 2 layers), top first: " + at);
         for (const auto& l : *f) {
-            if (!l.is_string()) bad("overlay \"lower\" items must be strings: " + j.dump());
+            if (!l.is_string()) bad("overlay \"lower\" items must be strings: " + at);
             e.lower.push_back(clean_path(l.get<std::string>(), "overlay lower"));
         }
         if (e.lower.size() > 500) bad("overlay \"lower\" takes at most 500 layers (the Linux limit), got " + std::to_string(e.lower.size()));
     } else if (e.kind == "dev") {
         auto f = j.find("tun");
         if (f != j.end()) {
-            if (!f->is_boolean()) bad("ns entry \"tun\" must be true or false: " + j.dump());
+            if (!f->is_boolean()) bad("ns entry \"tun\" must be true or false: " + at);
             e.tun = f->get<bool>();
         }
     }
@@ -289,14 +305,16 @@ ProcConfig parse_config(const std::string& text, const std::string& path) {
         } else if (k == "env") {
             if (!v.is_object()) bad("env must be an object of strings");
             for (const auto& [ek, ev] : v.items()) {
-                if (ek.empty() || ek.find('=') != std::string::npos) bad("env name " + ek);
+                if (ek.empty()) bad("env name is empty");
+                if (ek.find('=') != std::string::npos)   // 等號後面不照抄（"TOKEN=值" 這種寫錯，值就是密碼）
+                    bad("env name " + shown_key(ek.substr(0, ek.find('='))) + "=... has an = in it (a name must not contain =)");
                 c.env.push_back(ek + "=" + str(ev, "env value"));
             }
         } else if (k == "cwd") {
             c.cwd = clean_path(str(v, "cwd"), "cwd");
         } else if (k == "ns") {
             if (!v.is_array()) bad("ns must be an array of objects");
-            for (const auto& l : v) c.ns.push_back(parse_ns_entry(l));
+            for (const auto& l : v) c.ns.push_back(parse_ns_entry(l, c.ns.size()));
         } else if (k == "root_size") {
             c.root_size = size_value(v, "root_size");
         } else if (k == "uid") {
@@ -318,7 +336,7 @@ ProcConfig parse_config(const std::string& text, const std::string& path) {
                     for (const auto& [ck, cv] : lv.items()) {
                         bool ok = ck.find('/') == std::string::npos && ck.find('.') != std::string::npos &&
                                   ck.rfind("cgroup.", 0) != 0 && ck[0] != '.';
-                        if (!ok) bad("locks.cgroup key " + ck + " (a limit file like memory.max; not cgroup.*)");
+                        if (!ok) bad("locks.cgroup key " + shown_key(ck) + " (a limit file like memory.max; not cgroup.*)");
                         std::string val = cv.is_string() ? cv.get<std::string>() : cv.dump();
                         if (val.find('\n') != std::string::npos) bad("locks.cgroup value has a newline");
                         c.cgroup.emplace_back(ck, val);
@@ -328,9 +346,9 @@ ProcConfig parse_config(const std::string& text, const std::string& path) {
                     if (!lv.is_string()) bad("locks.seccomp must be \"off\", \"builtin\" or an absolute path to a list file");
                     c.seccomp = lv.get<std::string>();
                     if (c.seccomp != "off" && c.seccomp != "builtin" && !abs_path_ok(c.seccomp))
-                        bad("locks.seccomp must be \"off\", \"builtin\" or a clean absolute path to a list file (seen where the daemon was started), not " + c.seccomp);
+                        bad("locks.seccomp must be \"off\", \"builtin\" or a clean absolute path to a list file (seen where the daemon was started), not " + shown_word(c.seccomp, 256));
                 } else {
-                    bad("unknown lock " + lk + " (landlock, cgroup, seccomp)");
+                    bad("unknown lock " + shown_key(lk) + " (landlock, cgroup, seccomp)");
                 }
             }
         } else if (k == "daemon_access") {
@@ -342,7 +360,7 @@ ProcConfig parse_config(const std::string& text, const std::string& path) {
         } else if (k == "daemon_path") {
             c.daemon_path = str(v, "daemon_path");
             if (!abs_path_ok(c.daemon_path) || c.daemon_path == "/")
-                bad("daemon_path must be a clean absolute path other than / (no . or .., no empty part, no trailing /): " + c.daemon_path);
+                bad("daemon_path must be a clean absolute path other than / (no . or .., no empty part, no trailing /): " + shown_word(c.daemon_path, 256));
             if (init_cgroup_path(c) == c.daemon_path)
                 bad("daemon_path " + c.daemon_path + " is where the cgroup directory goes (dirname(daemon_path)/cgroup); choose another");
         } else if (k == "net") {
@@ -357,9 +375,9 @@ ProcConfig parse_config(const std::string& text, const std::string& path) {
                     } else if (nk == "socket") {
                         c.net_socket = str(nv, "net.socket");
                         if (!abs_path_ok(c.net_socket) || c.net_socket == "/")
-                            bad("net.socket must be a clean absolute path in the net proc's ns: " + c.net_socket);
+                            bad("net.socket must be a clean absolute path in the net proc's ns: " + shown_word(c.net_socket, 256));
                     } else {
-                        bad("unknown key " + nk + " in net (proc, socket)");
+                        bad("unknown key " + shown_key(nk) + " in net (proc, socket)");
                     }
                 }
                 if (c.net_proc.empty()) bad(what);
@@ -370,12 +388,12 @@ ProcConfig parse_config(const std::string& text, const std::string& path) {
         } else if (k == "role") {
             // 審查 F3（使用者 11-29：scoped 的 Landlock 只給網路 proc）：放寬（scoped、dev tun）要設定明寫自己是網路 proc
             if (!v.is_string() || v.get<std::string>() != "net")
-                bad("role must be \"net\" (a net proc; the only role) or left out, not " + v.dump());
+                bad("role must be \"net\" (a net proc; the only role) or left out, not " + what_is(v));
             c.role = "net";
         } else if (k == "stdout" || k == "stderr") {
             (k == "stdout" ? c.stdout_path : c.stderr_path) = clean_path(str(v, k), k);
         } else {
-            bad("unknown key " + k + " (name, argv, env, cwd, ns, root_size, uid, locks, net, role, stdout, stderr, daemon_access, daemon_path)");
+            bad("unknown key " + shown_key(k) + " (name, argv, env, cwd, ns, root_size, uid, locks, net, role, stdout, stderr, daemon_access, daemon_path)");
         }
     }
     if (c.name.empty()) bad("name is missing");

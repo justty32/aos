@@ -332,6 +332,10 @@ std::string load_daemon_config(const std::string& path, Options& o) {
     if (!f) return "cannot read the daemon config " + path + ": " + errstr(errno);
     std::string text((std::istreambuf_iterator<char>(f)), {});
     nlohmann::json j;
+    // 跟 proc 設定、seccomp 名單同一套查法（審查 L3）：太深、語法錯、同一物件重複的鍵都拒
+    std::string why = json_problem(text);
+    if (why.rfind("not json: ", 0) == 0) return "the daemon config " + path + " is not JSON: " + why.substr(10);
+    if (!why.empty()) return "the daemon config " + path + ": " + why;
     try {
         j = nlohmann::json::parse(text);
     } catch (const std::exception& e) {

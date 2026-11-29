@@ -88,7 +88,14 @@ int Ctl::Impl::write(std::string_view data, uint64_t unique, uint32_t size, size
     std::istringstream in(line);
     for (std::string w; in >> w;) c.words.push_back(w);
     auto it = table.find(c.words[0]);
-    if (it == table.end()) return reject("CommandUnknown " + c.words[0]);
+    if (it == table.end()) {
+        // 不認得的字不照抄：太長、或帶 { [ " 或控制字元的換成長度（寫錯的行，整份設定可能就在這個字裡）
+        const std::string& w = c.words[0];
+        bool plain = w.size() <= 64 && std::all_of(w.begin(), w.end(), [](unsigned char ch) {
+            return ch >= 0x20 && ch != 0x7f && ch != '{' && ch != '[' && ch != '"';
+        });
+        return reject("CommandUnknown " + (plain ? w : "<" + std::to_string(w.size()) + " bytes>"));
+    }
     if (it->second.check) {
         std::string why = it->second.check(c);
         if (!why.empty()) return reject(why);
