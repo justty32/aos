@@ -568,7 +568,8 @@ Landlock 的 domain 只管一種檔案系統的權限（建 block 裝置，本�
   2. Linux 6.8～6.12：上面那種第一層就 `EINVAL`，改成 `FSCONFIG_SET_STRING "lowerdir+" "/proc/self/fd/N"`，一次一層；overlay 跟著這個連結走到同一個夾。mountinfo 裡是 `lowerdir+=/proc/self/fd/N`。
   3. 更舊（例如公司 WSL 的 6.6）：一個 `lowerdir`，值是 `/proc/self/fd/N:…` 整串；整串還是最多 255 字（每層約 17 字，約 14 層），放不下就 `StartFailed overlay: N layers do not fit this Linux's 255-byte lowerdir option (Linux 6.8+ takes them one by one) …`。
   三種都是交量過的那個 fd，不照外面的路徑再解一次（量完到疊之間路徑被換掉騙不了）；路徑裡的 `:`、`\` 不用再跳脫。6.13 與 6.8 是照 Linux 的變更記錄記的，家機只能實測第 1 種；第 2、3 種是在家機上把程式改成直接從那一種開始試過（`overlay`、`ovlayers`、`real` 三組全過，第 3 種 20 層照預期 `StartFailed`），6.6 本機沒跑過。`ovlayers` 組驗了（見「測試」）。
-  `overlay` 組驗了（兩層都看得到、同名取上層、寫新檔與改舊檔都 `EROFS`、mountinfo 是 `overlay` 而且 `ro`、六種寫錯 `ConfigBad`、lower 不在 `StartFailed`）。
+  **FUSE 不能當 lower**（11-29，使用者定第 3 題甲）：overlay 讀下層時用的是掛 overlay 的人（daemon，外面的那個使用者）的身分，FUSE 自己「只有掛的那個人能進」的檢查（沒開 `allow_other`）就被繞過，subuid 的 proc 經 overlay 讀得到它直接讀不到的 FUSE 檔（pack 小實驗 verify 量到的）。所以每層開好後 `fstatfs` 看一下，是 FUSE 就 `start` 寫入 `EIO`、`StartFailed overlay lower <路徑> is a FUSE mount: refused (overlay would read it as the daemon, bypassing FUSE's own access check; bind it instead): Operation not permitted`。看的是開好的 fd，經 symlink 指到 FUSE 的也擋得到。要用 FUSE 的東西就 bind 進去（bind 不換身分，FUSE 照樣自己檢查）。只擋 FUSE：其他檔案系統（ext4、tmpfs、procfs 等）的權限是看 inode 上的 uid／mode，overlay 照樣會檢查讀的人，只有 FUSE 是「整塊只給掛的人」這種 overlay 不知道的規則；目前只量到 FUSE 有這個問題。
+  `overlay` 組驗了（兩層都看得到、同名取上層、寫新檔與改舊檔都 `EROFS`、mountinfo 是 `overlay` 而且 `ro`、六種寫錯 `ConfigBad`、lower 不在 `StartFailed`、lower 是 FUSE 夾或指到它的 symlink 都 `StartFailed … FUSE mount: refused`、同一個 FUSE 夾 bind 照樣 done）。
 - D. 用 FUSE 現算的合併目錄不在 daemon：歸某個 kernel 提供（使用者：「就當以後有人想提供這個介面」）。
 
 ### 介面宣告（aoslua，使用者 11-26 定，daemon職責「實作時定的」第 34 條、[kernel-1126](../../../proto8/thinking/2026-11/26/kernel-1126.md) 第 2 條）
@@ -643,6 +644,8 @@ daemon 的目錄照 aoslua「存取得到＝有這個介面」擺靜態宣告（
 
 **11-29 overlay 的 lower 一層一層給（第 10 題甲）之後（家機，Linux 6.18.63）：726 PASS、0 FAIL**（約 70 秒）：加 `ovlayers`（10）。公司 WSL（6.6）這輪沒跑；那邊 `ovlayers` 的 20 層換成「`StartFailed … do not fit`」一條，那組是 5 條（家機 10 條）。
 
+**11-29 FUSE 不能當 overlay lower（第 3 題甲）之後（家機，Linux 6.18.63）：729 PASS、0 FAIL**：`overlay` 15→18（FUSE 夾、指到它的 symlink 都 `StartFailed`，同一個夾 bind 照樣 done）。
+
 **家機**（Manjaro、Linux 6.18、Landlock ABI 7、cgroup v2、有 systemd --user、`/etc/subuid` 有範圍、有 `unshare`、`fusermount3`）11-27：**642 PASS、0 FAIL**（清 build 後連跑 3 次）。比公司 WSL 少 6 條，都是照環境換條數的，沒有哪組被跳過：
 - `sigsrc` 14 → 11（−3）：ABI 6 以上天空裡的 proc 送不出停止訊號（`EPERM`），「每個記一行 ignored」與兩條「冒名的寄件人不理」只在 ABI 小於 6 時驗。
 - `oldlinux` 4 → 2（−2）：ABI 小於 6 驗警告行的三條，ABI 6 以上換成「沒有這行」一條。
@@ -686,7 +689,7 @@ daemon 的目錄照 aoslua「存取得到＝有這個介面」擺靜態宣告（
 | `ipath` | uid 0 的普通 proc 經 `/proc/<init 在那一層的 PID>/root`、`cwd` 讀 `aos/status`、`aos/procs`、`root`、`cwd`，寫 `aos/ctl`：全部 `EACCES`（測試名字帶著量到的錯誤）、沒有東西被起起來；init 設 `locks.landlock: true` 時再驗一次 |
 | `stuck` | 故意不回答的 FUSE 先掛好再起 daemon：bind 來源在上面的 `start` 約 10 秒 `EIO Timeout building the ns`、子行程 SIGKILL 後仍 `D`、daemon 馬上能讀 `status`、另一個 `start` 馬上 done、表上沒有它、stderr 說沒等、cgroup 夾當場刪；程式在 FUSE 上的 `start` `EIO Timeout exec`、子行程 `D`、cgroup 夾留著等之後刪；`ctl mount` 來源在上面 `EIO MountFailed Timeout`、幫手 `D`、`ctl` 照用；FUSE 伺服器死掉後卡住的都被收掉（`/proc/<PID>` 不見）、cgroup 夾刪掉、SIGTERM 以 0 結束 |
 | `nsby` | `ns.json` 每筆有 `by`、`at`；`at` 是 UTC 時間；設定的是 `start`、被迫帶進來的是 `locked`；init 的 `/aos`、`/cgroup` 是 `daemon`；`ctl mount` 的是 `mount`、`at` 另記；重量表後其他筆不變；文字 `ns` 沒有 by／at |
-| `overlay` | `{"type": "overlay", "lower": [上, 下], "dst": "/ov"}`：兩層都看得到、同名取上層；新檔、舊檔都 `EROFS`；天空表 `overlay 上:下 /ov ro`；`ns.json` 有 `lower` 陣列、`rw` false、`by` start、沒有 `src`；`ns_check` ok；mountinfo 是 `overlay`、`ro`；一層、不是陣列、相對路徑、缺 `lower`、帶 `rw`、帶 `src` 都 `EIO ConfigBad`；lower 不在 `EIO StartFailed` |
+| `overlay` | `{"type": "overlay", "lower": [上, 下], "dst": "/ov"}`：兩層都看得到、同名取上層；新檔、舊檔都 `EROFS`；天空表 `overlay 上:下 /ov ro`；`ns.json` 有 `lower` 陣列、`rw` false、`by` start、沒有 `src`；`ns_check` ok；mountinfo 是 `overlay`、`ro`；一層、不是陣列、相對路徑、缺 `lower`、帶 `rw`、帶 `src` 都 `EIO ConfigBad`；lower 不在 `EIO StartFailed`；lower 是 FUSE 夾（借 `stuck` 組那個 FUSE，先掛好再起 daemon、只碰它的根）或指到它的 symlink：`EIO StartFailed overlay lower … is a FUSE mount: refused`、表上沒有；同一個夾 bind 照樣 done（11-29）；沒有 `fusermount3` 時這 3 條換成一條 skip |
 | `ovlayers` | lower 一層一層給（11-29）：20 層、路徑共約 3500 字、每層一個自己的檔加同名的 `common`：done、20 個檔都看得到、`common` 取最上層、`ns.json` 的 `lower`／`real` 都 20 筆、`ns_check` ok、mountinfo 是 `lowerdir+`（6.13 以上是真實路徑、6.8～6.12 是 `/proc/self/fd/N`；6.8 以前這條換成 `StartFailed … do not fit`）；一層的路徑本身就超過 255 字（家機 334 字）done、兩層都看得到；夾名帶 `:` 與 `\` done、`ns.json` 照原名；501 層 `EIO ConfigBad`（at most 500） |
 | `merge` | 合併目錄 B：init 的空 tmpfs `/merged`，`ctl mount` 兩個不同夾來的單一個檔：都 done、列得出兩個、內容對、天空表各一行、`by` mount、`ns_check` ok；卸一個後留下空的掛載點檔 |
 | `rinit` | `restart-init`：init 活著 `EINVAL InitAlive`、帶參數 `ArgumentsBad`；`gone` 後回 done、新 init alive、兩個次數 0、是真的 init（`AOS_DAEMON=/aos`、讀得到 status、天空有 `/aos`）、stderr 有記；時間窗重算（再死一次被自動重起）；`forget main` 之後也行；bind 來源不見時 `EIO`、`gone (restart-init failed …)`、daemon 照跑，補回再寫 done；同名一般 proc `EINVAL ProcExists`；沒有 init 的 daemon `EINVAL NoInit` |
@@ -782,6 +785,8 @@ daemon 的目錄照 aoslua「存取得到＝有這個介面」擺靜態宣告（
 - IPC namespace 每隻都開，init 與 `net host` 的也開；在 `unshare(CLONE_NEWNS)` 之後、開 network namespace 之前做；`locks` 多一行 `ipc: own ipc namespace (…)`；天空裡不另外掛 `/dev/mqueue`。
 - `.aos/interfaces/` 照搬舊的三樣，內容不變；舊的 `__meta` 不留（不做相容）。
 - 跟 Codex、srt 對照後加進擋單與沒加的，見 [vs-codex-srt.md](vs-codex-srt.md)。
+- **以下是 11-29 FUSE 不能當 overlay lower 這一輪自己挑的**（使用者定的是第 3 題甲：daemon 也拒 FUSE 當 lower）：
+- 只擋 FUSE（`fstatfs` 的 `f_type` 是 `FUSE_SUPER_MAGIC`，含 fuseblk），其他檔案系統照收（理由見「合併目錄」C）；看開好的 fd（解開 symlink 之後）；錯誤碼 `EPERM`、`start` 照舊是 `EIO StartFailed`；`fstatfs` 本身失敗也當 `StartFailed overlay lower …`。bind 與 `ctl mount` 不擋。
 
 ## 還沒做的
 

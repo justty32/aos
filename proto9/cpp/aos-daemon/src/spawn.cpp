@@ -8,6 +8,7 @@
 #include <grp.h>
 #include <linux/capability.h>
 #include <linux/landlock.h>
+#include <linux/magic.h>
 #include <linux/seccomp.h>
 #include <linux/openat2.h>
 #include <net/if.h>
@@ -18,6 +19,7 @@
 #include <sys/prctl.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/statfs.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -321,11 +323,18 @@ void loopback_up() {
             if ((clones[i] = clone_src(mounts[i].src, mounts[i].beneath, real, step)) < 0) die(step, errno);
             reals.push_back(real);
         } else if (mounts[i].kind == "overlay") {
-            // 量 real 的那個 fd 直接拿去疊（README「從同一個 fd 量與複製」），疊好才關
+            // 量 real 的那個 fd 直接拿去疊（README「從同一個 fd 量與複製」），疊好才關。
+            // FUSE 不給當 lower（使用者 11-29 第 3 題甲）：overlay 用掛它的人（daemon）的身分去讀下層，繞過 FUSE 自己
+            // 「只有掛的那個人能進」的檢查，subuid 的 proc 會讀到原本讀不到的東西；看的是開好的 fd，經 symlink 指過去的也擋得到
             std::vector<int> fds;
             for (const auto& l : mounts[i].lower) {
                 int fd = open(l.c_str(), O_PATH | O_DIRECTORY | O_CLOEXEC);
                 if (fd < 0) die("overlay lower " + l, errno);
+                struct statfs sf;
+                if (fstatfs(fd, &sf) != 0) die("overlay lower " + l + ": statfs", errno);
+                if (sf.f_type == FUSE_SUPER_MAGIC)
+                    die("overlay lower " + l + " is a FUSE mount: refused (overlay would read it as the daemon, "
+                        "bypassing FUSE's own access check; bind it instead)", EPERM);
                 fds.push_back(fd);
                 reals.push_back(fd_path(fd));
             }

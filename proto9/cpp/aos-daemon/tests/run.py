@@ -2029,6 +2029,20 @@ def t_nsby():
 # ---------------------------------------------------------------- overlay（ns 的 overlay，唯讀）
 
 def t_overlay():
+    # FUSE 當 lower 要擋（使用者 11-29 第 3 題甲）：借 stuck 組的 FUSE（只碰它的根，不碰 stuck… 名字，不會卡），先掛好再起 daemon
+    fdd = os.path.join(TMP, "overlay-fuse")
+    fp, fmnt, _, why = stuck_fuse(fdd)
+    try:
+        t_overlay_body(fp, fmnt, why)
+    finally:
+        if fp:
+            if fp.poll() is None:
+                fp.kill()
+                fp.wait(5)
+            subprocess.run(["fusermount3", "-u", "-z", fmnt], stderr=subprocess.DEVNULL)
+
+
+def t_overlay_body(fp, fmnt, why):
     d = Daemon("overlay")
     if not check("overlay: daemon up", d.pid and started(d, "main"), d.err()):
         return
@@ -2069,6 +2083,20 @@ def t_overlay():
     r = d.ctl("start " + config(d.dir, "onx", ["sleep"], ns=base_ns(d.dir) + [{"type": "overlay", "lower": [top, "/nonexistent/x"], "dst": "/z"}]))
     check("overlay: a lower that does not exist -> EIO, StartFailed (overlay)", r[0] == errno.EIO and
           (r[2] or "").startswith("StartFailed") and "overlay" in (r[2] or ""), r)
+    if not fp:
+        check("overlay: (skip) could not mount a FUSE for the FUSE-lower checks: %s" % why, True)
+    else:
+        link = os.path.join(d.dir, "to-fuse")
+        os.symlink(fmnt, link)
+        for k, (what, low) in enumerate((("a FUSE folder", fmnt), ("a symlink to a FUSE folder", link))):
+            r = d.ctl("start " + config(d.dir, "ofu%d" % k, ["sleep"],
+                                        ns=base_ns(d.dir) + [{"type": "overlay", "lower": [top, low], "dst": "/z"}]))
+            check("overlay: lower is %s -> EIO, StartFailed (overlay ... FUSE ... refused), not on the table" % what,
+                  r[0] == errno.EIO and r[1] == "failed" and (r[2] or "").startswith("StartFailed") and
+                  "overlay lower " + low + " is a FUSE mount: refused" in (r[2] or "") and
+                  not os.path.lexists(d.root + "/procs/ofu%d" % k), r)
+        r = d.ctl("start " + config(d.dir, "obf", ["sleep"], ns=base_ns(d.dir) + [bind(fmnt, "/fz")]))
+        check("overlay: a bind of the same FUSE folder still works (done)", r == (0, "done", "-") and started(d, "obf"), r)
     d.stop()
 
 
