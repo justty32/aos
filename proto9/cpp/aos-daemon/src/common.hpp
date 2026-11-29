@@ -19,6 +19,10 @@ struct NsEntry {
     std::string beneath;   // bind：非空＝從這個外面的夾往下開 src（openat2 RESOLVE_BENEATH；出界或 symlink 帶出去就失敗）
     std::string size;      // tmpfs：非空＝大小上限（tmpfs 的 size=，例 64m）；空＝不給（Linux 的預設）
     std::vector<std::string> lower;   // overlay：外面的夾，第一個在最上面（跟 overlayfs 的 lowerdir 同序），至少兩個
+    // 下面三個只有 start -in（在另一隻的包裡起）時 daemon 自己填，設定檔裡寫不了
+    bool pinned = false;                     // bind：beneath 是 parent 的 real（完整、沒有 symlink 的路徑），開它時不准經過 symlink
+    std::vector<std::string> lower_beneath;  // overlay：每一層從這個夾往下開（pinned 的開法）；空＝照舊直接開
+    std::string by;                          // ns.json 的 by；空＝start（照 parent 的天空重放的寫 parent）
 };
 
 // 一個預定的掛載（設定展開後的樣子；symlink 不是掛載，不在這裡）。根 tmpfs 是第一個。
@@ -36,6 +40,8 @@ struct Mount {
     std::vector<std::string> real_lower;   // overlay 每一層的 real
     std::string by = "start";         // ns.json 的 by：start（起動時照設定）、mount（跑的時候 ctl 掛的）、daemon（daemon 自己加的）
     std::string at;                   // ns.json 的 at：放上天空的時間（UTC）
+    bool pinned = false;              // 同 NsEntry
+    std::vector<std::string> lower_beneath;
 };
 
 // start 收的設定檔（json）讀出來的樣子。
@@ -74,6 +80,10 @@ bool abs_path_ok(const std::string& p);   // 絕對、乾淨（沒有 . .. 空�
 std::vector<Mount> plan_mounts(const ProcConfig& c);
 // init 的天空不能自己用 daemon_path 與 cgroup 夾的位置：用了回 "ConfigBad …"，沒有回 ""
 std::string init_ns_conflict(const ProcConfig& c, bool cgroup_on);
+// start -in：parent 的天空（它的 ns 設定與量到的掛載表）重放在前，child 自己的條目（路徑是 parent 天空裡的）換成外面的路徑接在後面；
+// 照 parent 重放時不帶 daemon 給 init 的 aos、cgroup。回 "" 或 "ConfigBad …"（out 是 daemon 實際拿去起的設定）
+std::string inpack_config(const std::string& parent, const ProcConfig& pcfg, const std::vector<Mount>& pmounts,
+                          const ProcConfig& child, ProcConfig& out);
 extern const char* const DEV_NODES[5];
 
 // daemon 起動時握住的東西（之後換根進小世界，外面的檔案只能經這些 fd 碰）。
@@ -126,9 +136,17 @@ struct Spawned {
     std::string ns_json;          // 同一張表的 JSON 陣列（一行一個物件），跟 ns 一起量、一起換
     std::string ns_check;         // "ok" 或哪裡對不上
     std::vector<std::string> locks;
-    std::string cgroup;            // cgroup 夾名（在 W.cgfd 底下），空＝沒有
+    std::string cgroup;            // cgroup 夾（W.cgfd 底下的相對路徑；在包裡起的是 parent 的夾/p-…），空＝沒有。行程在它的 self/
+    std::vector<std::vector<sock_filter>> seccomp;   // 上了的 seccomp 過濾器，先上的在前（parent 的在前、自己的在最後）
 };
-std::string spawn(const ProcConfig& cfg, bool init, long seq, Spawned& out);   // ""＝成功，否則 "代號 原因"
+// 在另一隻的包裡起（start -in）時 spawn 要的：parent 的 cgroup 夾、network namespace 的 fd、它上過的 seccomp 過濾器
+struct Inside {
+    std::string parent;            // 空＝不是在包裡起
+    std::string cgroup;            // parent 的 cgroup 夾（空＝沒有 cgroup）
+    int netfd = -1;                // parent 的 network namespace；-1＝自己開（net none）或用 daemon 的（net host）
+    std::vector<std::vector<sock_filter>> seccomp;
+};
+std::string spawn(const ProcConfig& cfg, bool init, long seq, Spawned& out, const Inside& in = Inside{});   // ""＝成功，否則 "代號 原因"
 std::string live_mount(pid_t pid, const std::string& src, const std::string& dst, bool rw, std::string& real);   // real：開到的真實位置
 std::string live_umount(pid_t pid, const std::string& dst);
 // 起不來的那隻（或卡住被 SIGKILL 的幫手）沒走掉時，它的 cgroup 夾刪不掉：記下來，主循環之後再刪（daemon.cpp；只在主執行緒叫）
@@ -149,6 +167,8 @@ std::string unesc(const std::string& s);   // 反過來
 // util.cpp
 std::string read_host_file(const std::string& path, std::string& err);   // 經 W.rootfd；err 空＝成功
 std::string read_fd_at(int dirfd, const std::string& rel);              // 讀不到回空字串
+std::vector<std::string> cg_subdirs(const std::string& cg);             // W.cgfd 底下 cg 夾裡的子夾名
+int cg_rmtree(const std::string& cg);                                   // 由深到淺刪 cg 與底下的夾（試一次）；回 0 或 errno（不在＝0）
 std::string iso_now();
 double mono_now();
 void log(const std::string& msg);   // "aos-daemon: msg" 寫到 stderr

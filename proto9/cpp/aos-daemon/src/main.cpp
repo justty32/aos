@@ -282,7 +282,18 @@ Cgroup prepare_cgroup(const Options& o, const std::vector<std::string>& reexec) 
     return c;
 }
 
-// daemon 結束後：清掉它開的 p-* 夾，自己搬回 scope、拿掉 daemon/，scope 由 systemd 收
+// 一個夾連同底下的夾由深到淺刪（proc 的夾底下有 self/ 與在它包裡起的 p-…/）；全刪掉回 true
+bool rmdir_tree(const std::string& dir) {
+    bool ok = true;
+    if (auto* d = opendir(dir.c_str())) {
+        while (auto* e = readdir(d))
+            if (e->d_type == DT_DIR && e->d_name[0] != '.') ok = rmdir_tree(dir + "/" + e->d_name) && ok;
+        closedir(d);
+    }
+    return rmdir(dir.c_str()) == 0 || errno == ENOENT;
+}
+
+// daemon 結束後：清掉它開的 p-* 夾（連同底下），自己搬回 scope、拿掉 daemon/，scope 由 systemd 收
 void cleanup_cgroup(const Cgroup& c) {
     if (c.dir.empty()) return;
     for (int round = 0; round < 100; ++round) {
@@ -290,7 +301,7 @@ void cleanup_cgroup(const Cgroup& c) {
         if (auto* d = opendir(c.dir.c_str())) {
             while (auto* e = readdir(d)) {
                 std::string n = e->d_name;
-                if (n.rfind("p-", 0) == 0 && e->d_type == DT_DIR && rmdir((c.dir + "/" + n).c_str()) != 0) left = true;
+                if (n.rfind("p-", 0) == 0 && e->d_type == DT_DIR && !rmdir_tree(c.dir + "/" + n)) left = true;
             }
             closedir(d);
         }

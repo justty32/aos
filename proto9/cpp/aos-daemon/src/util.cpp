@@ -5,6 +5,7 @@
 #include <csignal>
 #include <cstring>
 #include <ctime>
+#include <dirent.h>
 #include <fcntl.h>
 #include <linux/openat2.h>
 #include <sys/syscall.h>
@@ -70,6 +71,30 @@ std::string read_fd_at(int dirfd, const std::string& rel) {
     std::string s = read_all(fd, 4 << 20, big);
     close(fd);
     return s;
+}
+
+std::vector<std::string> cg_subdirs(const std::string& cg) {
+    std::vector<std::string> out;
+    int fd = openat(W.cgfd, cg.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (fd < 0) return out;
+    DIR* d = fdopendir(fd);
+    if (!d) {
+        close(fd);
+        return out;
+    }
+    while (auto* e = readdir(d))
+        if (e->d_type == DT_DIR && e->d_name[0] != '.') out.push_back(e->d_name);
+    closedir(d);
+    return out;
+}
+
+// 一隻 proc 的夾是 p-<名>-<流水號>（上限寫在這裡），行程在底下的 self/，在它包裡起的在底下的 p-…/：子夾先刪
+int cg_rmtree(const std::string& cg) {
+    if (cg.empty() || W.cgfd < 0) return 0;
+    for (const auto& s : cg_subdirs(cg))
+        if (int e = cg_rmtree(cg + "/" + s)) return e;
+    if (unlinkat(W.cgfd, cg.c_str(), AT_REMOVEDIR) == 0 || errno == ENOENT) return 0;
+    return errno;
 }
 
 std::string iso_now() {

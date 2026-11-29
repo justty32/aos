@@ -32,7 +32,7 @@ CG_MIN_KEYS = ("cpu.max", "memory.max", "memory.swap.max", "pids.max")
 # what aos-daemon's "dev" entry puts in /dev (src/spawn.cpp DEV_NODES and its four symlinks)
 DEV_NODES = {"null": "file", "zero": "file", "full": "file", "random": "file", "urandom": "file",
              "fd": "symlink", "stdin": "symlink", "stdout": "symlink", "stderr": "symlink"}
-PACK_KEYS = {"description", "env", "ns", "root_size", "uid", "locks", "net"}
+PACK_KEYS = {"description", "env", "ns", "root_size", "uid", "locks", "net", "inside"}
 DEFAULT_ENV = {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": "/tmp", "AOS_PACK": "/.aos/pack"}
 
 
@@ -390,10 +390,136 @@ def read_outer(pd):
         raise PackError("--pack %s: cannot read aos/build.json: %s" % (pd, e))
     if bj.get("version") != BUILD_VERSION:
         raise PackError("--pack %s: aos/build.json version %r, this tool reads %d" % (pd, bj.get("version"), BUILD_VERSION))
+    if pj.get("inside"):
+        raise PackError("--pack %s: it was built --inside another pack (it only narrows a running proc); "
+                        "it cannot be merged at build time" % pd)
     return pj, bj
 
 
+def build_inside(args):
+    """--inside PARENT: a child pack for `pack run --in NAME` (aos-daemon `start -in NAME`): the daemon replays the parent
+    proc's ns first, so this pack only narrows it. Every path here is a path in the parent's sky: --hide binds the
+    parent's own /.aos/pack/hide-dir or hide-file over it, --rw DST=SRC binds a place under a writable bind of the
+    parent; limits go in the child's cgroup folder, under the parent's (both apply)."""
+    t0 = time.monotonic()
+    out = os.path.abspath(args.o)
+    if args.dirs or args.base or args.at or args.pack or args.tmp_size:
+        raise PackError("--inside: a child pack only narrows its parent: no layer folders, --base, --at, --pack or "
+                        "--tmp-size (aos-daemon replays the parent's ns; paths are the parent's)")
+    pd = os.path.abspath(args.inside)
+    ppj = load_pack(pd)
+    pns = ppj["ns"]
+    if not any(e["type"] == "bind" and e["dst"] == "/.aos/pack" for e in pns):
+        raise PackError("--inside %s: the parent pack has no /.aos/pack (its hide-dir, hide-file are used)" % pd)
+    notes, hidden_lines, ns, rws = [], [], [], []
+
+    def entry_at(path):
+        """The parent's ns entry on top at path (longest dst; same dst: the later one), None = the root tmpfs."""
+        best = None
+        for e in pns:
+            if e["type"] != "symlink" and (path == e["dst"] or path.startswith(e["dst"].rstrip("/") + "/")) and \
+                    (best is None or len(e["dst"]) >= len(best["dst"])):
+                best = e
+        return best
+
+    def kind_in_parent(path):
+        for e in pns:
+            if e["type"] == "symlink" and (path == e["dst"] or path.startswith(e["dst"] + "/")):
+                return "symlink" if path == e["dst"] else "via-symlink"
+        e = entry_at(path)
+        if e is None or e["type"] == "tmpfs":
+            return None  # the parent's tmpfs comes back fresh and empty in the child
+        rest = path[len(e["dst"]):]
+        if e["type"] == "bind":
+            return kind_below(e["src"], rest)
+        if e["type"] == "overlay":
+            return next((k for k in (kind_below(l, rest) for l in e["lower"]) if k is not None), None)
+        if e["type"] == "proc":
+            return kind_below("/proc", rest)  # the same kernel
+        if e["type"] == "dev":
+            return DEV_NODES.get(rest.strip("/"))
+        return None
+
+    for kv in args.rw or []:
+        dst, sep, src = kv.partition("=")
+        if not sep or not dst.startswith("/") or dst == "/" or not src.startswith("/"):
+            raise PackError("--rw wants DST=SRC, both absolute paths (SRC in the parent's sky) (got %r)" % kv)
+        dst, src = os.path.normpath(dst), os.path.normpath(src)
+        e = entry_at(src)
+        if e is None or e["type"] != "bind" or not e.get("rw"):
+            raise PackError("--rw %s=%s: %s is not under a writable bind of the parent pack" % (dst, src, src))
+        rws.append((dst, src))
+        ns.append({"type": "bind", "src": src, "dst": dst, "rw": True})
+    for h in args.hide or []:
+        if not h.startswith("/") or os.path.normpath(h) == "/":
+            raise PackError("--hide wants an absolute path other than / (got %r)" % h)
+        h = expand_hide(h)
+        look, tag = h, ""
+        for dst, src in rws:  # inside one of this pack's --rw places: look it up where that place comes from
+            if h == dst or h.startswith(dst + "/"):
+                look, tag = src + h[len(dst):], " (--rw %s)" % dst
+        k = kind_in_parent(look)
+        if k in ("dir", "file"):
+            ns.append({"type": "bind", "src": "/.aos/pack/hide-" + k, "dst": h})
+            hidden_lines.append("%s empty-%s --hide%s" % (h, k, tag))
+        elif k is None:
+            hidden_lines.append("%s absent --hide%s" % (h, tag))
+        else:
+            hidden_lines.append("%s skipped-symlink --hide%s" % (h, tag))
+            notes.append("hide %s: %s in the parent's sky; not hidden" % (
+                h, "a symlink is on the way" if k == "via-symlink" else "it is a symlink"))
+    pnet, puid = ppj.get("net", "none"), ppj.get("uid", 0)
+    if args.net == "host" and pnet != "host":
+        raise PackError("--net host: the parent pack has its own network namespace (net none); a child cannot have the host's")
+    if args.uid is not None and args.uid != puid and puid != 0:
+        raise PackError("--uid %d: the parent pack runs as uid %d; a child must have the same uid" % (args.uid, puid))
+    env = dict(ppj.get("env", {}))
+    for kv in args.env or []:
+        k, sep, v = kv.partition("=")
+        if not sep or not k:
+            raise PackError("--env wants NAME=VALUE (got %r)" % kv)
+        env[k] = v
+    desc = args.desc or "pack inside %s" % os.path.basename(pd)
+    pack = {"description": desc, "inside": pd, "env": env, "ns": ns, "net": args.net or pnet,
+            "uid": args.uid if args.uid is not None else puid}
+    cg = resources(args)
+    if cg:
+        pack["locks"] = {"cgroup": cg}
+    aosdir = os.path.join(out, "aos")
+    os.makedirs(os.path.join(aosdir, "interfaces", "aos"), exist_ok=True)
+    open(os.path.join(aosdir, "interfaces", "aos", "pack"), "w").close()
+    for fn, text in (("description", desc + "\n"), ("hidden", "".join(x + "\n" for x in hidden_lines)),
+                     ("notes", "".join(x + "\n" for x in notes)),
+                     ("layers", "- inside %s -\n" % pd)):
+        with open(os.path.join(aosdir, fn), "w") as f:
+            f.write(text)
+    with open(os.path.join(aosdir, "build.json"), "w") as f:
+        json.dump({"version": BUILD_VERSION, "inside": pd, "rw": [{"dst": d, "src": s} for d, s in rws],
+                   "hide": [{"path": h} for h in args.hide or []]}, f, indent=1)
+        f.write("\n")
+    # limits/: the effective values (the parent's and this pack's, the tighter one), as in a --pack build
+    eff = dict(pack, locks={"cgroup": merge_cgroup(ppj.get("locks", {}).get("cgroup", {}), cg, [])})
+    tmp_size = next((e.get("size", "") for e in pns if e["type"] == "tmpfs" and e["dst"] == "/tmp"), "") or "-"
+    write_limits(os.path.join(aosdir, "limits"), eff, tmp_size)
+    tmp = os.path.join(out, ".pack.json.tmp")
+    with open(tmp, "w") as f:
+        f.write(json_pack(pack))
+    os.replace(tmp, os.path.join(out, "pack.json"))
+    if not args.quiet:
+        print("built %s in %.1f ms (inside %s)" % (os.path.join(out, "pack.json"), (time.monotonic() - t0) * 1000, pd))
+        print("entries: %d" % len(ns))
+        if hidden_lines:
+            print("hidden: " + "; ".join(hidden_lines))
+        if cg:
+            print("cgroup: " + ", ".join("%s=%s" % kv for kv in cg.items()))
+        for n in notes:
+            print("note: " + n)
+    return {"ns": len(ns), "seconds": time.monotonic() - t0}
+
+
 def build(args):
+    if args.inside:
+        return build_inside(args)
     t0 = time.monotonic()
     out = os.path.abspath(args.o)
     if not args.dirs and not args.base and not args.at and not args.pack:
@@ -825,8 +951,9 @@ class Daemon:
 
     def __init__(self, tmp=None, existing=None, cgroup="auto"):
         self.own = existing is None
-        self.tmp = tmp or tempfile.mkdtemp(prefix=TMP_PREFIX + "d-")
-        self.made_tmp = tmp is None
+        # an existing daemon (--reuse) gets no temp folder of its own (it was made and never removed before 11-29 evening)
+        self.tmp = tmp or (None if existing else tempfile.mkdtemp(prefix=TMP_PREFIX + "d-"))
+        self.made_tmp = tmp is None and not existing
         self.proc = None
         self.pid_host = None
         self.dir = existing
@@ -937,7 +1064,7 @@ class Daemon:
 
 
 def proc_config(pj, name, argv, cwd, tmp, extra_ns=None):
-    cfg = {k: v for k, v in pj.items() if k != "description"}
+    cfg = {k: v for k, v in pj.items() if k not in ("description", "inside")}
     cfg["ns"] = list(cfg["ns"]) + list(extra_ns or [])
     cfg["name"] = name
     cfg["argv"] = argv
@@ -950,14 +1077,19 @@ def proc_config(pj, name, argv, cwd, tmp, extra_ns=None):
     return path, cfg
 
 
-def run_in(daemon, pj, argv, name, cwd="/", tmp=None, timeout=None, keep=False, extra_ns=None, on_alive=None):
-    """start one proc from pack pj in daemon, wait until dead; returns dict(out, err, exit, code, seconds)."""
+def run_in(daemon, pj, argv, name, cwd="/", tmp=None, timeout=None, keep=False, extra_ns=None, on_alive=None, inside=None):
+    """start one proc from pack pj in daemon (inside: in that running proc's pack, aos-daemon start -in), wait until
+    dead; returns dict(out, err, exit, code, seconds)."""
     tmp = tmp or daemon.tmp
+    if inside and not pj.get("inside"):
+        raise PackError("--in %s: this pack was not built --inside a parent pack (its paths are the host's, not the parent's)" % inside)
+    if pj.get("inside") and not inside:
+        raise PackError("this pack was built --inside %s: run it with --reuse --in NAME (a running proc of that pack)" % pj["inside"])
     path, cfg = proc_config(pj, name, argv, cwd, tmp, extra_ns)
     open(cfg["stdout"], "w").close()
     open(cfg["stderr"], "w").close()
     t0 = time.monotonic()
-    daemon.ctl("start " + path)
+    daemon.ctl("start " + ("-in %s " % inside if inside else "") + path)
     t_alive = time.monotonic() - t0
     extra = on_alive(daemon, name) if on_alive else None
     state = daemon.wait_dead(name, timeout)
@@ -1002,6 +1134,8 @@ def run(args):
     if not re.match(r"^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}$", name):
         raise PackError("--name: letters, digits, _ - . (1-64, not starting with .)")
     existing = os.environ.get("AOS_DAEMON") if args.reuse else None
+    if args.inside and not existing:
+        raise PackError("--in NAME needs --reuse and $AOS_DAEMON (the daemon where NAME runs)")
     tmp = tempfile.mkdtemp(prefix=TMP_PREFIX + "r-")
     d = None
     try:
@@ -1010,7 +1144,7 @@ def run(args):
         else:
             os.mkdir(os.path.join(tmp, "daemon"))
             d = Daemon(tmp=os.path.join(tmp, "daemon"))
-        res = run_in(d, pj, argv, name, cwd=args.cwd, tmp=tmp, timeout=args.timeout)
+        res = run_in(d, pj, argv, name, cwd=args.cwd, tmp=tmp, timeout=args.timeout, inside=args.inside)
         sys.stdout.write(res["out"])
         sys.stdout.flush()
         sys.stderr.write(res["err"])
@@ -1047,6 +1181,9 @@ USAGE = """pack check DIR...                       check layer folders against t
 pack build -o OUT DIR... [options]      merge layers (later covers earlier) into OUT/pack.json + OUT/aos/
 pack show OUT                           print the table and the winners
 pack run OUT [--name N] [--cwd D] -- CMD...   start CMD from the pack in a private aos-daemon (no init), wait, clean up
+pack build -o OUT --inside PARENT [--hide P] [--rw D=S] [--cpu/--mem/--pids/--cg] [--uid N] [--net none]
+                                        a child pack that narrows a running PARENT pack proc (paths in its sky)
+pack run OUT --reuse --in NAME -- CMD   start CMD inside the running proc NAME's pack ($AOS_DAEMON; aos-daemon start -in)
 """
 
 
@@ -1075,6 +1212,8 @@ def main(argv=None):
     b.add_argument("--env", action="append", metavar="NAME=VALUE")
     b.add_argument("--desc", help="description of the pack (default: pack of <layer names>)")
     b.add_argument("--tmp-size", help="size of the /tmp tmpfs (default: the outer pack's, else 64m)")
+    b.add_argument("--inside", metavar="PARENTPACK",
+                   help="child pack for pack run --in: only --hide, --rw, limits, --uid, --net, --env; paths are the parent's")
     b.add_argument("-q", "--quiet", action="store_true")
     s = sub.add_parser("show", help="show a pack")
     s.add_argument("dir", metavar="OUT")
@@ -1084,6 +1223,7 @@ def main(argv=None):
     r.add_argument("--cwd", default="/")
     r.add_argument("--timeout", type=float, default=None, help="kill the proc after this many seconds")
     r.add_argument("--reuse", action="store_true", help="use the daemon in $AOS_DAEMON instead of a private one")
+    r.add_argument("--in", dest="inside", metavar="NAME", help="start inside the running proc NAME's pack (needs --reuse)")
     r.add_argument("-v", "--verbose", action="store_true")
     r.add_argument("cmd", nargs=argparse.REMAINDER)
     args = ap.parse_args(argv)
@@ -1097,7 +1237,7 @@ def main(argv=None):
                 if a.option_strings and a.dest != "help":
                     r2._add_action(a)
             again = r2.parse_args(pre)
-            for k in ("name", "cwd", "timeout", "reuse", "verbose"):
+            for k in ("name", "cwd", "timeout", "reuse", "inside", "verbose"):
                 if getattr(again, k) != r.get_default(k):
                     setattr(args, k, getattr(again, k))
     try:

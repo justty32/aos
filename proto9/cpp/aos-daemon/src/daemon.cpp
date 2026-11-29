@@ -40,6 +40,8 @@ struct Proc {
     bool alive = true;
     int code = -1, sig = 0;
     std::string started_at, ended_at = "-";
+    std::weak_ptr<Proc> parent;   // start -in 時的那隻（它的包）；空＝不在別人的包裡
+    std::string parent_name;
 };
 
 // 表：名字 → 那隻。資訊目錄的 procs/<名>/ 是真的夾，放上表時建、從表上拿掉時連同底下整個拿掉（aos-procfs 的 remove_tree）。
@@ -156,6 +158,7 @@ void make_proc_nodes(const std::shared_ptr<Proc>& proc) {
     });
     add("locks", [](const Proc& p) { return join(p.sp.locks); });
     add("config", [](const Proc& p) { return p.cfg.path + "\n"; });
+    if (!proc->parent_name.empty()) add("parent", [](const Proc& p) { return p.parent_name + "\n"; });
     // 相對連結：小世界裡是 /aos/procs/<名>/ → /cgroup/…；init 的天空把 cgroup 夾放在 daemon_path 旁邊的 cgroup，所以兩邊都通
     if (!proc->sp.cgroup.empty()) FS->add_symlink(d + "/cgroup", "../../../cgroup/" + proc->sp.cgroup);
     // 介面宣告（aoslua）：這個夾符合 aos/proc；靜態空檔。夾叫 .aos、裡面的名字不加 __（pi沙箱-1127「定了的」第 3 條；舊寫法 __meta/__interfaces 改名了）
@@ -200,20 +203,63 @@ std::shared_ptr<Proc> find(const std::string& name) {
     return it == S.procs.end() ? nullptr : it->second;
 }
 
-// 主執行緒
-std::string start_proc(const ProcConfig& cfg, bool init) {
+// 表上在 top 包裡起的（孩子、孫子…），深的在前（拿著 S.mu 叫）
+std::vector<std::shared_ptr<Proc>> descendants(const Proc* top) {
+    std::vector<std::pair<int, std::shared_ptr<Proc>>> v;
+    for (const auto& [n, q] : S.procs) {
+        int depth = 0;
+        for (auto up = q->parent.lock(); up; up = up->parent.lock()) {
+            ++depth;
+            if (up.get() == top) {
+                v.emplace_back(depth, q);
+                break;
+            }
+        }
+    }
+    std::stable_sort(v.begin(), v.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+    std::vector<std::shared_ptr<Proc>> out;
+    for (auto& [d, q] : v) out.push_back(q);
+    return out;
+}
+
+std::string signal_proc(const Proc& p, int sig);
+
+// 主執行緒。parent 非空＝start -in：在那隻的包裡起（它要活著；收屍也在主執行緒，所以這段裡它的 PID 不會讓給別人）
+std::string start_proc(const ProcConfig& cfg0, bool init, const std::string& parent = "") {
+    ProcConfig cfg = cfg0;
+    std::shared_ptr<Proc> pp;
+    Inside in;
     {
         std::lock_guard<std::mutex> g(S.mu);
         if (find(cfg.name)) return "ProcExists " + cfg.name + " (forget it first if it is dead)";
+        if (!parent.empty()) {
+            pp = find(parent);
+            if (!pp) return "ProcUnknown " + parent;
+            if (!pp->alive) return "ProcDead " + parent + " is not running";
+        }
     }
     if (!init && !cfg.daemon_access.empty())
         return "ConfigBad daemon_access is only read from init's config (\"init\" in the daemon config, or --init)";
     if (!init && !cfg.daemon_path.empty())
         return "ConfigBad daemon_path is only read from init's config (\"init\" in the daemon config, or --init)";
+    if (pp) {
+        // pp 的 cfg、sp.mounts 只在主執行緒換（ctl mount／umount 也經主執行緒），這裡讀不用鎖
+        std::string bad = inpack_config(parent, pp->cfg, pp->sp.mounts, cfg0, cfg);
+        if (!bad.empty()) return bad;
+        in.parent = parent;
+        in.cgroup = pp->sp.cgroup;
+        in.seccomp = pp->sp.seccomp;
+        if (pp->cfg.net != "host" &&
+            (in.netfd = openat(W.procfd, (std::to_string(pp->sp.pid) + "/ns/net").c_str(), O_RDONLY | O_CLOEXEC)) < 0)
+            return "StartFailed open the network namespace of " + parent + ": " + errstr(errno);
+    }
     auto p = std::make_shared<Proc>();
     p->cfg = cfg;
     p->init = init;
-    std::string err = spawn(cfg, init, ++seq, p->sp);
+    p->parent = pp;
+    p->parent_name = parent;
+    std::string err = spawn(cfg, init, ++seq, p->sp, in);
+    if (in.netfd >= 0) close(in.netfd);
     if (!err.empty()) {
         log("start " + cfg.name + " failed: " + err);
         return err;
@@ -221,7 +267,7 @@ std::string start_proc(const ProcConfig& cfg, bool init) {
     p->started_at = iso_now();
     put_proc(p);
     log("started " + cfg.name + " (pid " + std::to_string(p->sp.pid) + ", host pid " + std::to_string(p->sp.host_pid) +
-        (init ? ", init" : "") + ")");
+        (init ? ", init" : "") + (parent.empty() ? "" : ", inside " + parent) + ")");
     if (p->sp.ns_check != "ok") log("ns of " + cfg.name + " does not match its config: " + p->sp.ns_check);
     return "";
 }
@@ -247,24 +293,37 @@ void kill_old_init_cgroup(const std::string& cg) {
             usleep(10000);
         }
     }
-    if (unlinkat(W.cgfd, cg.c_str(), AT_REMOVEDIR) == 0 || errno == ENOENT) return;
+    if (cg_rmtree(cg) == 0) return;
     cgroup_remove_later(cg);
+}
+
+// 主執行緒：init 重起前，舊 init（與在它包裡起的，那些也被上面的 cgroup.kill 或死時的連帶收掉了）從表上拿掉；回舊 init 的 cgroup 夾
+std::string drop_init() {
+    std::vector<std::string> sub;
+    {
+        std::lock_guard<std::mutex> g(S.mu);
+        if (auto p = find(ICFG.name))
+            for (const auto& q : descendants(p.get())) sub.push_back(q->cfg.name);
+    }
+    for (const auto& n : sub) drop_proc(n);
+    return drop_proc(ICFG.name);
 }
 
 void rm_cgroup(const std::string& cg) {
     if (cg.empty() || W.cgfd < 0) return;
+    int e = 0;
     for (int k = 0; k < 100; ++k) {
-        if (unlinkat(W.cgfd, cg.c_str(), AT_REMOVEDIR) == 0 || errno == ENOENT) return;
-        if (errno != EBUSY) break;
+        if ((e = cg_rmtree(cg)) == 0) return;
+        if (e != EBUSY) break;
         usleep(10000);
     }
-    log("cgroup " + cg + " not removed: " + errstr(errno));
+    log("cgroup " + cg + " not removed: " + errstr(e));
 }
 
 // 主執行緒：記下來的 cgroup 夾再刪一次（每圈主循環；刪得掉或已經不在就拿掉）
 void retry_cgroups() {
     std::erase_if(cg_later, [](const std::string& cg) {
-        if (unlinkat(W.cgfd, cg.c_str(), AT_REMOVEDIR) == 0 || errno == ENOENT) {
+        if (cg_rmtree(cg) == 0) {
             log("removed cgroup " + cg + " (left over from a failed start)");
             return true;
         }
@@ -324,7 +383,7 @@ void init_died(const std::string& how, int as_code) {
         log(why + "; on_restart_limit stay: not restarting it, the daemon keeps running without init");
         return;
     }
-    kill_old_init_cgroup(drop_proc(ICFG.name));
+    kill_old_init_cgroup(drop_init());
     {
         std::lock_guard<std::mutex> g(S.mu);
         ++S.init_restarts;
@@ -360,6 +419,18 @@ void reap_all() {
         if (!hit) continue;   // 被收養的孫子、幫手（含逾時時沒等它走的那種）
         std::string how = exit_text(*hit);
         log("proc " + hit->cfg.name + " exited: " + how);
+        // 在它包裡起的跟著走（使用者 11-29 第 5 題甲）：每隻 SIGKILL（有 cgroup 寫它夾的 cgroup.kill，連它底下的一起）。
+        // 它自己留在 self/ 的孩子照舊不動（跟其他 proc 一樣，用 forget -k 收）
+        {
+            std::lock_guard<std::mutex> g(S.mu);
+            std::string names;
+            for (const auto& q : descendants(hit.get()))
+                if (q->alive) {
+                    signal_proc(*q, SIGKILL);
+                    names += " " + q->cfg.name;
+                }
+            if (!names.empty()) log("proc " + hit->cfg.name + " is gone: killed the procs started inside it:" + names);
+        }
         if (hit->init) {
             last_init_pid = pid;
             init_died(how, hit->sig ? 128 + hit->sig : hit->code);
@@ -433,7 +504,7 @@ std::string restart_init() {
         if (p && p->init && p->alive) return "InitAlive init " + ICFG.name + " is running";
         if (p && !p->init) return "ProcExists " + ICFG.name + " is a proc that is not init (forget it first)";
     }
-    kill_old_init_cgroup(drop_proc(ICFG.name));
+    kill_old_init_cgroup(drop_init());
     {
         std::lock_guard<std::mutex> g(S.mu);
         S.deaths.clear();
@@ -475,8 +546,24 @@ std::string clear_cgroup(const std::string& name, const std::string& cg) {
 
 // ---------- 工具檔 ctl ----------
 
-// kill 的做法（呼叫的人拿著 S.mu、p 是 alive）：有 cgroup 送給整個 cgroup，沒有送給行程組。回 "" 或 "KillFailed …"
+// cg 夾（與 deep 時底下每個夾）的 cgroup.procs 列的 PID（daemon 這一層的：daemon 自己的 PID namespace）
+void cg_pids(const std::string& cg, bool deep, std::vector<pid_t>& out) {
+    std::string procs = read_fd_at(W.cgfd, cg + "/cgroup.procs");
+    for (size_t at = 0; at < procs.size();) {
+        size_t nl = procs.find('\n', at);
+        pid_t pid = static_cast<pid_t>(std::atol(procs.c_str() + at));
+        if (pid > 0) out.push_back(pid);
+        at = nl == std::string::npos ? procs.size() : nl + 1;
+    }
+    if (deep)
+        for (const auto& s : cg_subdirs(cg)) cg_pids(cg + "/" + s, true, out);
+}
+
+// kill 的做法（呼叫的人拿著 S.mu、p 是 alive）：有 cgroup 送給它的 cgroup，沒有送給行程組。回 "" 或 "KillFailed …"。
+// KILL 與 TERM 送給整個包（它的夾底下全部：它自己的 self/ 與在它包裡起的；沒有 cgroup 時加上表上在它包裡起的那些的行程組），
+// 其他訊號只送它自己的（self/）【擬】
 std::string signal_proc(const Proc& p, int sig) {
+    bool pack = sig == SIGKILL || sig == SIGTERM;
     if (!p.sp.cgroup.empty() && W.cgfd >= 0) {
         if (sig == SIGKILL) {
             int fd = openat(W.cgfd, (p.sp.cgroup + "/cgroup.kill").c_str(), O_WRONLY | O_CLOEXEC);
@@ -486,22 +573,20 @@ std::string signal_proc(const Proc& p, int sig) {
             if (ok) return "";
             log("kill " + p.cfg.name + ": cgroup.kill: " + errstr(e) + "; sending SIGKILL one by one");
         }
-        // cgroup.procs 列的 PID 是 daemon 這一層的（daemon 自己的 PID namespace）
-        std::string procs = read_fd_at(W.cgfd, p.sp.cgroup + "/cgroup.procs");
+        std::vector<pid_t> pids;
+        cg_pids(pack ? p.sp.cgroup : p.sp.cgroup + "/self", pack, pids);
         bool main_hit = false;
-        for (size_t at = 0; at < procs.size();) {
-            size_t nl = procs.find('\n', at);
-            pid_t pid = static_cast<pid_t>(std::atol(procs.c_str() + at));
-            if (pid > 0) {
-                main_hit = main_hit || pid == p.sp.pid;
-                kill(pid, sig);   // 剛好走掉的不管
-            }
-            at = nl == std::string::npos ? procs.size() : nl + 1;
+        for (pid_t pid : pids) {
+            main_hit = main_hit || pid == p.sp.pid;
+            kill(pid, sig);   // 剛好走掉的不管
         }
         if (main_hit) return "";
         // 夾裡沒看到它（照理不會）：至少送給它本身
-    } else if (kill(-p.sp.pid, sig) == 0) {
-        return "";
+    } else {
+        if (pack)
+            for (const auto& q : descendants(&p))
+                if (q->alive) kill(-q->sp.pid, sig);
+        if (kill(-p.sp.pid, sig) == 0) return "";
     }
     if (kill(p.sp.pid, sig) != 0) return "KillFailed " + errstr(errno);
     return "";
@@ -540,26 +625,32 @@ bool abs_clean(const std::string& p) { return abs_path_ok(p); }
 void setup_ctl(pf::Ctl& ctl) {
     // 做完才回：start 等 exec 成功（或失敗）、mount／umount 等做完、kill 等送出、forget 等拿掉；做的時候失敗＝寫入失敗 EIO
     ctl.reply_when_done();
+    // start [-in PARENT] CONFIG：-in＝在 PARENT（活著的 proc）的包裡起（使用者 11-29 第 5 題甲）：cgroup 開在它的夾底下、天空是它的
+    // 天空重放再加自己的（設定裡的路徑是它天空裡的）、它有自己的 network namespace 就進它那一份、先上它的 seccomp。設定檔路徑照舊是外面的
     ctl.on("start",
         [](const pf::Command& c) {
+            const std::string& path = c.words.back();
+            std::string parent = c.words.size() == 4 ? c.words[2] : "";
             std::string err;
-            std::string text = read_host_file(c.words[1], err);
+            std::string text = read_host_file(path, err);
             if (!err.empty()) return pf::Result::failed(err);
             ProcConfig cfg;
             try {
-                cfg = parse_config(text, c.words[1]);
+                cfg = parse_config(text, path);
             } catch (const std::exception& e) {
                 return pf::Result::failed(e.what());
             }
             err = load_seccomp_list(cfg);   // locks.seccomp 是名單檔時：讀檔、名字換號碼（錯了 EIO＋ConfigBad）
             if (!err.empty()) return pf::Result::failed(err);
-            err = on_main([cfg] { return start_proc(cfg, false); });
+            err = on_main([cfg, parent] { return start_proc(cfg, false, parent); });
             return err.empty() ? pf::Result::done() : pf::Result::failed(err);
         },
         [](const pf::Command& c) -> std::string {
-            if (c.words.size() != 2) return "ArgumentsBad usage: start CONFIG_PATH";
-            if (c.words[1][0] != '/') return "PathNotAbsolute " + c.words[1] + " (a path as seen where the daemon was started)";
-            return "";
+            bool in = c.words.size() > 1 && c.words[1] == "-in";
+            if (c.words.size() != (in ? 4u : 2u)) return "ArgumentsBad usage: start [-in PARENT] CONFIG_PATH";
+            const std::string& path = c.words.back();
+            if (path[0] != '/') return "PathNotAbsolute " + path + " (a path as seen where the daemon was started)";
+            return in ? check_name(pf::Command{c.line, {c.words[0], c.words[2]}}, 2, "start [-in PARENT] CONFIG_PATH", 1) : "";
         });
     // kill NAME SIGNAL：送給它整個 cgroup（SIGKILL 寫 cgroup.kill，其他訊號照 cgroup.procs 逐一送）；沒有 cgroup 時送給它的
     // 行程組（每隻 setsid 過，行程組號＝它的 PID；自己 setsid 出去的孩子收不到）
@@ -585,12 +676,21 @@ void setup_ctl(pf::Ctl& ctl) {
             const std::string& name = c.words.back();
             std::string cg;
             std::shared_ptr<Proc> p;
+            std::vector<std::shared_ptr<Proc>> sub;   // 在它包裡起的：跟它一起拿掉（它的夾底下就是它們的夾）
             {
                 std::lock_guard<std::mutex> g(S.mu);
                 p = find(name);
                 if (!p) return pf::Result::failed("ProcUnknown " + name);
                 if (p->alive) return pf::Result::failed("ProcAlive " + name);
                 cg = p->sp.cgroup;
+                sub = descendants(p.get());
+                for (const auto& q : sub)
+                    if (q->alive) {
+                        if (!k)
+                            return pf::Result::failed("ProcAlive " + q->cfg.name + " (started inside " + name +
+                                                      ") is still running (kill it first, or use forget -k " + name + ")");
+                        if (cg.empty()) signal_proc(*q, SIGKILL);   // 有 cgroup 時下面 clear_cgroup 的 cgroup.kill 連它們一起
+                    }
             }
             if (k && !cg.empty()) {
                 std::string e = clear_cgroup(name, cg);
@@ -601,16 +701,22 @@ void setup_ctl(pf::Ctl& ctl) {
                 // 帶 -k：已經空了；剛被殺的還沒收屍時 rmdir 可能短暫 EBUSY，等一下
                 double end = mono_now() + (k ? FORGET_KILL_WAIT : 0);
                 for (;;) {
-                    if (unlinkat(W.cgfd, cg.c_str(), AT_REMOVEDIR) == 0 || errno == ENOENT) break;
-                    if (!k || errno != EBUSY || mono_now() > end)
-                        return pf::Result::failed("CgroupNotEmpty " + name + ": " + errstr(errno) +
+                    int e = cg_rmtree(cg);
+                    if (e == 0) break;
+                    if (!k || e != EBUSY || mono_now() > end)
+                        return pf::Result::failed("CgroupNotEmpty " + name + ": " + errstr(e) +
                                                   " (processes it left are still in its cgroup; write 1 to its cgroup/cgroup.kill, or use forget -k " +
                                                   name + ")");
                     usleep(10000);
                 }
             }
+            std::string also;
+            for (const auto& q : sub) {
+                drop_proc(q->cfg.name, q.get());
+                also += " " + q->cfg.name;
+            }
             drop_proc(name, p.get());   // 這段時間裡 init 被重起成同名的新一隻，就不拿那隻
-            log("forgot " + name + (k ? " (-k)" : ""));
+            log("forgot " + name + (k ? " (-k)" : "") + (also.empty() ? "" : ", with the procs started inside it:" + also));
             return pf::Result::done();
         },
         [](const pf::Command& c) -> std::string {

@@ -4,7 +4,7 @@
 
 ← [proto9](../../README.md)｜用的 daemon：[aos-daemon](../../cpp/aos-daemon/README.md)（設定檔格式、天空表、合併目錄 C、cgroup、疊 daemon）｜對照：[mini-sandbox](../../mini-sandbox/README.md)（`mini.py --kernels` 的遮蔽 kernel）｜背景：11-29 深聊第 4 輪（使用者經 main：「隨便指定幾個資料夾…只要他底下有.aos，並且符合指定介面…那他就能當kernel子層」「指定這幾個之後我們的程式會自動做合併覆蓋，配上指定的資源限制，最後弄出一層kernel pack」），使用者「都先按照推薦」，這裡照推薦做、選擇都標【擬】。
 
-沒有改 `proto9/cpp/aos-daemon`、`proto9/mini-sandbox` 的任何檔；只在 aos-daemon 夾跑過 `make`（`build/` 不進 git）。不用 sudo。
+沒有改 `proto9/cpp/aos-daemon`、`proto9/mini-sandbox` 的任何檔；只在 aos-daemon 夾跑過 `make`（`build/` 不進 git）。不用 sudo。（之後幾輪照使用者的題改過 aos-daemon：overlay 的 lower 一層一層給、FUSE 不能當 lower、`start -in`；各自的 commit 與 aos-daemon 的 README 有寫。）
 
 ## 夾裡有什麼
 
@@ -12,7 +12,7 @@
 |---|---|
 | `pack` | 工具本體（Python 3 標準庫，一個檔）：`check`、`build`、`show`、`run` 四個子指令；輸出、訊息都是英文 |
 | `common.py` | `test.py`、`bench.py` 共用：載入 `pack`、起與收 FUSE 夾和活行程夾、跑前跑後的殘留檢查 |
-| `test.py` | 端到端測試（47 項，約 25 秒），結果寫 `results/test.json` |
+| `test.py` | 端到端測試（58 項，約 26 秒），結果寫 `results/test.json` |
 | `bench.py` | 量數字（約 13 秒；`--quick` 約 9 秒），結果寫 `results/bench.json`，表印到 stdout（這次的存在 `results/bench.txt`） |
 | `layers/hello` | 一般子層：`/usr/local/bin/hello`（印 `/etc/greeting`）、`/etc/greeting` |
 | `layers/hello-alt` | 故意跟 hello 撞名：另一份 `/etc/greeting` |
@@ -232,7 +232,7 @@ daemon 那邊什麼都不用改：`/run` 的 bind 本來就連底下的掛載（
 
 ## 測試：`python3 test.py`
 
-47 項全過（`results/test.json`；11-29 晚加了 8 項：`--hide` 在 `/run` 底下 4 項、`limits/` 4 項）。跑前跑後各做一次殘留檢查：`pgrep -u 1000 -f pk1129`（只讀）、`/proc/self/mountinfo` 裡有 `pk1129` 的行（含 FUSE 的 `fsname`）、`user@1000.service/*/aos-daemon-*.scope`、`/tmp/pk1129*`；兩次都是 0、0、0、0。
+58 項全過（`results/test.json`；11-29 晚加了 8 項：`--hide` 在 `/run` 底下 4 項、`limits/` 4 項；之後加 11 項：在另一隻 pack 的包裡起，見那一節）。跑前跑後各做一次殘留檢查：`pgrep -u 1000 -f pk1129`（只讀）、`/proc/self/mountinfo` 裡有 `pk1129` 的行（含 FUSE 的 `fsname`）、`user@1000.service/*/aos-daemon-*.scope`、`/tmp/pk1129*`；兩次都是 0、0、0、0。
 
 | 項目 | 結果 |
 |---|---|
@@ -258,6 +258,39 @@ daemon 那邊什麼都不用改：`/run` 的 bind 本來就連底下的掛載（
 | 沒有 `aos/build.json` 的舊 pack 當 `--pack`：退出 2、訊息說要重新 build | 過 |
 | 跑的時候疊（proc 裡再 `pack run`，見下） | 照預期失敗，原因記下 |
 | `pack run` 命令列：輸出照印、退出碼 7 照傳、私用 daemon 收掉 | 過 |
+| 在另一隻 pack 的包裡起（`--inside`、`--in`，見下）：child pack 只有自己的 3 條；`--in par` 跑得起來、cgroup 在 `p-par-N/p-kid-M/self`、兩個遮蔽在 PARENT 的天空裡生效、`--rw /out=/work/sub` 落在主機、child 的 `pids.max 8`（生了 7 個）、沒有自己上限的 child 被 PARENT 的 40 管住（生了 38 個）、看到的 `/.aos/pack` 是 PARENT 的；四種拒；量了起的代價；殺 PARENT 時 child 跟著走、`pack run` PARENT 那支回來 | 過 |
+
+## 在另一隻 pack 的包裡起（`--inside`、`--in`；11-29，使用者第 5 題甲）
+
+aos-daemon 加了 `start -in PARENT CONFIG`（見 [aos-daemon 的 README](../../cpp/aos-daemon/README.md)「在另一隻的包裡起」）：child 的 cgroup 開在 PARENT 的夾底下、天空是 PARENT 的天空重放再加 child 自己的條目（**路徑是 PARENT 天空裡的**）、PARENT 是 `net none` 時進同一份 network namespace、先上 PARENT 的 seccomp、PARENT 死了 child 跟著走。pack 這邊接上兩樣：
+
+- **`pack build -o OUT --inside PARENTPACK …`**：做一份「只收窄」的 child pack。最簡單的做法【擬】：**不收子層**（位置參數、`--base`、`--at`、`--pack`、`--tmp-size` 都拒：天空已經是 PARENT 的，daemon 會重放），只收這幾樣，路徑都照 PARENT 的天空寫：
+  - `--hide PATH`：照 PARENT 的 `pack.json` 查那個路徑是什麼（蓋在上面最深的那條：bind 看主機的來源、overlay 從上層往下找、`/proc` 看主機的、`/dev` 看 daemon 放的那幾個；PARENT 的 tmpfs 在 child 裡本來就是空的，記 `absent`），是夾就綁 **PARENT 的 `/.aos/pack/hide-dir`**、是檔就綁 `/.aos/pack/hide-file`（主機上的那兩個不在 PARENT 的天空裡，綁不到）；落在自己的 `--rw` 位置底下的到那個來源查。
+  - `--rw DST=SRC`：SRC 要在 PARENT 一條可寫的 bind 底下（不然 build 就拒）。
+  - `--cpu`、`--mem`、`--pids`、`--cg`：寫在 child 自己的夾上；PARENT 的上限在上一層照樣管（兩層都算）。`aos/limits/` 寫兩邊合過、取緊的值。
+  - `--uid`（要跟 PARENT 一樣，或 PARENT 是 uid 0）、`--net none`（PARENT 是 `host` 時才有意義；PARENT 是 `none` 時寫 `host` 就拒）、`--env`（接在 PARENT 的 `env` 後面）、`--desc`。
+  - `pack.json` 多一個鍵 `inside`（PARENT pack 夾的絕對路徑；`run` 交給 daemon 前拿掉）。這種 pack 不能當別人的 `--pack`。
+- **`pack run OUT --reuse --in NAME -- CMD`**：在 `$AOS_DAEMON` 那份 daemon 裡跑著的 proc NAME 的包裡起（`ctl start -in NAME …`）。一定要 `--reuse`（PARENT 要已經在那份 daemon 裡跑）；`--inside` 做的 pack 只能用 `--in` 跑，`--in` 也只收這種 pack（一般 pack 的路徑是主機的，換不過去）。
+
+```
+export AOS_DAEMON=/proc/<PID>/cwd                       # 一份已經起好的 daemon
+./pack build -o /tmp/par --base / layers/hello layers/hider --pids 40 --rw /work=$HOME/work
+./pack run /tmp/par --reuse --name par -- /usr/bin/sleep 600 &
+./pack build -o /tmp/kid --inside /tmp/par --pids 8 --hide /etc/greeting --hide /work/secret --rw /out=/work/sub
+./pack run /tmp/kid --reuse --in par --name kid -- /bin/sh -c 'cat /proc/self/cgroup; hello; echo w > /out/w'
+```
+
+`test.py` 實際跑出來的（節錄）：`/tmp/kid/pack.json` 的 `ns` 只有三條（`/work/sub` → `/out` 可寫、`/.aos/pack/hide-file` → `/etc/greeting`、→ `/work/secret`）；child 裡 `/proc/self/cgroup` 是 `…/aos-daemon-<PID>.scope/p-par-20/p-kid-21/self`、`hello` 印 `hello from the hello layer: `（greeting 遮掉了）、`/work/secret` 空、`/work/sub/f` 讀得到、寫 `/out/w` 落在主機的 `work/sub/w`、fork 到第 8 個被擋（生了 7 個）；另一個沒有自己上限的 child 被 PARENT 的 `pids.max 40` 管住（生了 38 個：PARENT 的 `sleep` 與 child 自己各佔 1）；`kill par KILL` 後 child 的行程不見、背景那支 `pack run par` 回來。
+
+**多花多少**（家機、同一份 daemon、同一片天空＝PARENT 的 pack、`/bin/true`、start→dead、N＝20 的中位數；`results/test.json` 的 `inside_cost_ms`）：最上層起 **2.41 ms**、在包裡起 **2.20 ms**（另兩次 2.31／2.16、2.33／2.25）。**在包裡起沒有比較慢，還快約 0.1～0.2 ms**：最上層 `net none` 每次要開一份 network namespace、打開 lo，在包裡是進 PARENT 那一份。另外量了一次 N＝30（`net none` 2.28、`net host` 2.14、在包裡 2.14 ms）：扣掉開 network namespace 那段，`start -in` 多做的（換路徑、多建一個 `self/` 夾、開 controller）量不出來。
+
+換不過去、跟原本以為的不同的：
+
+1. child 的 `/.aos/pack` 是 **PARENT 的**（child 自己的 `OUT/aos/` 在主機上、不在 PARENT 的天空裡，綁不進去）：child 讀 `/.aos/pack/limits/` 看到的是 PARENT 的上限，不是合過的。要的話得由 PARENT 那邊預先綁一個主機夾給 child 用【沒做】。
+2. 只能「收窄」：child 拿得到的只有 PARENT 天空裡已經有的東西（加上新的空 tmpfs、proc、dev）；PARENT 的唯讀處不能變可寫；PARENT 可寫的地方 child 也是可寫（要唯讀就 `--hide` 整個夾）。
+3. PARENT 的 `/tmp`（tmpfs）在 child 裡是**新的一塊、空的**（daemon 分不過來內容）；要共用暫存就讓 PARENT 用 `--rw` 綁主機夾。
+4. PARENT 起來之後 `ctl mount` 的變化不會跟到已經起了的 child。
+5. 從 PARENT 裡面叫不了（PARENT 沒有 `ctl`）：只有外面（`--reuse`）與 init 叫得到，使用者定的。
 
 ## pack 套 pack
 
@@ -387,6 +420,8 @@ overlay 開檔比 bind 多約 0.3 µs，層數 2、10、100 幾乎一樣（100 �
 27. `{uid}` 換成跑 `pack build` 的主機 uid（`os.getuid()`），子層的 `.aos/hide` 與 `--hide` 都換；`build.json` 記換之前的，所以拿 `--pack` 套時是套的人的 uid。沒有別的變數（`{name}`、`{home}`…）。
 28. `--hide` 記在 `build.json` 的 `hide`，`--pack` 時跟著帶、同一路徑只算一次；格式版號照舊 1（多一個鍵，舊的 `build.json` 沒有就當空的）。
 29. 上限寫在 `OUT/aos/limits/`（一值一檔、檔在＝有設）：`cgroup/<檔>` 照交給 daemon 的原樣，另加 `cpu`、`mem`、`pids` 三個照 `--cpu`、`--mem`、`--pids` 的寫法，`net` 一定有，`uid` 有設才有，多一個 `tmp`（`/tmp` 大小）；寫生效（合過）的值。檔名、要不要再加（`root_size`、`/tmp` 以外的）都可改。
+30. （11-29，第 5 題甲）在包裡起的 child pack 用 `pack build --inside PARENTPACK` 做、只收窄（不收子層）；遮蔽綁 PARENT 天空裡的 `/.aos/pack/hide-dir`、`hide-file`；`pack.json` 多一個 `inside` 鍵；`pack run --in NAME` 一定要 `--reuse`；`--inside` 的 pack 只能 `--in` 跑、`--in` 只收這種 pack。`--uid` 不寫＝PARENT 的、`--net` 不寫＝PARENT 的、`env` 接在 PARENT 的後面。
+31. 順手修的：`pack run --reuse` 以前每次在 `/tmp` 留一個空的 `pk1129-d-*` 夾（`Daemon(existing=…)` 也開了暫存夾、沒人刪）；現在用現成 daemon 時不開。
 
 ## 攔截示範：同一路徑換成小啟動程式（intercept/）
 

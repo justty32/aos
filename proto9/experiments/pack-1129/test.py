@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""test: end-to-end checks of the pack tool: four layer kinds run in a daemon-started proc, winners, .aos placement, read-only merge, --rw, cgroup limits, build-time --pack (one merge with the outer pack's layers, nested), a runtime nesting attempt, and a leftover check before and after."""
+"""test: end-to-end checks of the pack tool: four layer kinds run in a daemon-started proc, winners, .aos placement, read-only merge, --rw, cgroup limits, build-time --pack (one merge with the outer pack's layers, nested), a runtime nesting attempt, a child pack started inside a running pack proc (--inside, --in), and a leftover check before and after."""
 
 import json
 import os
@@ -307,6 +307,95 @@ def tests(x, live, tmp):
         RECORD["nest_uid%d" % uid] = {"exit": r["exit"], "out": r["out"].strip()[-400:], "err": r["err"].strip()[-1200:]}
         check("runtime nesting (uid %d): pack run inside a pack proc -- recorded (expected to fail)" % uid, True)
         print("    uid %d: exit %s; %s" % (uid, r["exit"], r["err"].strip().splitlines()[-1] if r["err"].strip() else ""))
+
+    # --- start inside a running pack proc (aos-daemon start -in): pack build --inside, pack run --reuse --in
+    os.makedirs(P("work/sub"))
+    with open(P("work/secret"), "w") as f:
+        f.write("secret\n")
+    with open(P("work/sub/f"), "w") as f:
+        f.write("f\n")
+    build(P("par"), "--base", "/", L("hello"), L("hider"), "--pids", "40", "--rw", "/work=" + P("work"))
+    out = build(P("kid"), "--inside", P("par"), "--pids", "8", "--hide", "/etc/greeting", "--hide", "/work/secret",
+                "--rw", "/out=/work/sub")
+    build(P("kid2"), "--inside", P("par"))
+    kj = load(P("kid"))
+    RECORD["inside_build"] = {"output": out.strip(), "pack": kj}
+    check("--inside: the child pack has only its own narrowing entries (rw place, two hides with the parent's hide-file)",
+          kj["ns"] == [{"type": "bind", "src": "/work/sub", "dst": "/out", "rw": True},
+                       {"type": "bind", "src": "/.aos/pack/hide-file", "dst": "/etc/greeting"},
+                       {"type": "bind", "src": "/.aos/pack/hide-file", "dst": "/work/secret"}]
+          and kj.get("inside") == P("par") and kj["locks"]["cgroup"] == {"pids.max": "8"}, kj)
+    env = dict(os.environ, AOS_DAEMON=x.d.dir)
+    par = subprocess.Popen([sys.executable, C.PACK, "run", P("par"), "--reuse", "--name", "par", "--", "/usr/bin/sleep", "600"],
+                           env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    try:
+        t_end = time.monotonic() + 10
+        while (x.d.read("par", "state") or "").strip() != "alive" and time.monotonic() < t_end:
+            time.sleep(0.01)
+        forker = ("import os,time\nk=0\nfor i in range(60):\n    try:\n        p=os.fork()\n    except OSError:\n        break\n"
+                  "    if p==0:\n        time.sleep(2); os._exit(0)\n    k+=1\nprint('forked', k)\n")
+        script = ("cat /proc/self/cgroup; echo \"greeting=[$(cat /etc/greeting)] secret=[$(cat /work/secret)] f=$(cat /work/sub/f)\"; "
+                  "hello; echo w > /out/w && echo wrote; ls /.aos/pack/limits; python3 -c \"$1\"")
+        r = C.sh([sys.executable, C.PACK, "run", P("kid"), "--reuse", "--in", "par", "--name", "kid", "--",
+                  "/bin/sh", "-c", script, "sh", forker], env=env)
+        o = r.stdout
+        RECORD["inside_run"] = {"rc": r.returncode, "out": o, "err": r.stderr[-800:]}
+        check("--in: pack run --reuse --in par runs the child (exit 0)", r.returncode == 0, r)
+        check("--in: its cgroup is under the parent's (p-par-N/p-kid-M/self)", re.search(r"^0::.*/p-par-\d+/p-kid-\d+/self$", o, re.M), o)
+        check("--in: the child's hides apply in the parent's sky (/etc/greeting, /work/secret empty); the parent's rw /work is there",
+              "greeting=[] secret=[] f=f" in o and "hello from the hello layer: \n" in o, o)
+        check("--in: --rw /out=/work/sub (a place under the parent's writable bind) lands on the host folder",
+              "wrote" in o and open(P("work/sub/w")).read() == "w\n", o)
+        m = re.search(r"forked (\d+)", o)
+        check("--in: the child's tighter pids.max 8 applies (forked fewer than 8)", m and int(m.group(1)) < 8, o)
+        check("--in: the child sees the parent's /.aos/pack (its own aos/ is not in the parent's sky)", "cgroup" in o and "pids" in o, o)
+        r = C.sh([sys.executable, C.PACK, "run", P("kid2"), "--reuse", "--in", "par", "--name", "kid2", "--",
+                  "/usr/bin/python3", "-c", forker], env=env)
+        m = re.search(r"forked (\d+)", r.stdout)
+        RECORD["inside_parent_cap"] = r.stdout.strip()
+        check("--in: the parent's pids.max 40 still caps a child with no limit of its own (forked %s of 60)" % (m and m.group(1)),
+              r.returncode == 0 and m and int(m.group(1)) < 40, r)
+        rr = C.sh([sys.executable, C.PACK, "run", P("kid"), "--", "/bin/true"])
+        rr2 = C.sh([sys.executable, C.PACK, "run", P("par"), "--reuse", "--in", "par", "--", "/bin/true"], env=env)
+        rr3 = C.sh([sys.executable, C.PACK, "build", "-o", P("kid3"), "--inside", P("par"), L("tools")])
+        rr4 = C.sh([sys.executable, C.PACK, "build", "-o", P("kid4"), "--inside", P("par"), "--rw", "/o=/etc"])
+        check("--in/--inside refusals: inside pack without --in, --in with a host pack, layers with --inside, --rw over a read-only place",
+              all(z.returncode == 2 for z in (rr, rr2, rr3, rr4)) and "--in NAME" in rr.stderr and "not built --inside" in rr2.stderr
+              and "only narrows" in rr3.stderr and "not under a writable bind" in rr4.stderr,
+              [z.stderr.strip()[-200:] for z in (rr, rr2, rr3, rr4)])
+        # extra cost of starting inside: same sky (the parent's), /bin/true, start -> dead, N=20
+        ppj, kpj = load(P("par")), load(P("kid2"))
+        top, ins = [], []
+        for i in range(20):
+            top.append(pk.run_in(x.d, ppj, ["/bin/true"], "ct%d" % i, tmp=tmp)["seconds"])
+            ins.append(pk.run_in(x.d, kpj, ["/bin/true"], "ci%d" % i, tmp=tmp, inside="par")["seconds"])
+        med = lambda v: sorted(v)[len(v) // 2]  # noqa: E731
+        RECORD["inside_cost_ms"] = {"top_median": round(med(top) * 1000, 2), "inside_median": round(med(ins) * 1000, 2),
+                                    "top": [round(t * 1000, 2) for t in top], "inside": [round(t * 1000, 2) for t in ins]}
+        print("    /bin/true start->dead median: top-level %.2f ms, inside par %.2f ms" % (med(top) * 1000, med(ins) * 1000))
+        check("--in: cost measured (N=20, /bin/true): top-level %.1f ms, inside %.1f ms" % (med(top) * 1000, med(ins) * 1000), True)
+        # parent killed -> the child goes too
+        path, _ = pk.proc_config(kpj, "kslp", ["/usr/bin/sleep", "600"], "/", tmp)
+        x.d.ctl("start -in par " + path)
+        hp = int(re.search(r"host: (\d+)", x.d.read("kslp", "pid")).group(1))
+        x.d.ctl("kill par KILL")
+        t_end = time.monotonic() + 5
+        while os.path.exists("/proc/%d" % hp) and time.monotonic() < t_end:
+            time.sleep(0.01)
+        # par's own pack run then does forget -k par, which takes kslp off the table too
+        check("--in: kill the parent -> the child inside dies too (and pack run of the parent returns)",
+              not os.path.exists("/proc/%d" % hp) and par.wait(10) is not None, hp)
+        try:
+            x.d.ctl("forget kslp")  # par's own pack run may have forgotten it already (forget -k par takes its children)
+        except pk.PackError:
+            pass
+    finally:
+        if par.poll() is None:
+            try:
+                x.d.ctl("kill par KILL")
+            except pk.PackError:
+                pass
+            par.wait(10)
 
     # --- the CLI end to end (own private daemon, exit code passes through)
     r = C.sh([C.PACK, "run", P("plain"), "--", "/bin/sh", "-c", "echo via-cli; exit 7"])

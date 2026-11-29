@@ -163,9 +163,11 @@ std::vector<Mount> plan_mounts(const ProcConfig& c) {
     std::vector<Mount> out{{"tmpfs", "-", "/", false}};
     out[0].size = c.root_size;
     for (const auto& e : ns) {
+        size_t first = out.size();
         if (e.kind == "bind") {
             Mount m{"bind", e.src, e.dst, e.rw};
             m.beneath = e.beneath;
+            m.pinned = e.pinned;
             out.push_back(m);
         } else if (e.kind == "tmpfs") {
             Mount m{"tmpfs", "-", e.dst, true};
@@ -177,12 +179,15 @@ std::vector<Mount> plan_mounts(const ProcConfig& c) {
             for (const auto& l : e.lower) joined += (joined.empty() ? "" : ":") + l;
             Mount m{"overlay", joined, e.dst, false};
             m.lower = e.lower;
+            m.lower_beneath = e.lower_beneath;
             out.push_back(m);
         }
         else if (e.kind == "dev") {
             out.push_back({"dev", "-", e.dst, false});
             for (const char* n : DEV_NODES) out.push_back({"bind", std::string("/dev/") + n, e.dst + "/" + n, true});
         }
+        if (!e.by.empty())
+            for (size_t i = first; i < out.size(); ++i) out[i].by = e.by;
     }
     return out;
 }

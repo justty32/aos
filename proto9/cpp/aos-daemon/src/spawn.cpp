@@ -13,6 +13,7 @@
 #include <linux/openat2.h>
 #include <net/if.h>
 #include <poll.h>
+#include <sstream>
 #include <sched.h>
 #include <sys/mount.h>
 #include <sys/ioctl.h>
@@ -116,30 +117,48 @@ std::string fd_path(int fd) {
 // 外面的一個路徑先 O_PATH 開（beneath 非空：從那個夾往下開，openat2 的 RESOLVE_BENEATH＋RESOLVE_NO_MAGICLINKS，.. 或 symlink
 // 帶出那個夾就失敗），讀出真實位置（real），再從這個 fd 複製成一個還沒掛上的掛載；底下有鎖住的子掛載時只能連它們一起帶
 // （sky-1125 坑 5）。失敗回 -1、errno 是那一步的，step 說是哪一步
-int clone_src(const std::string& src, const std::string& beneath, std::string& real, std::string& step) {
+// 開 src（O_PATH＋flags）：beneath 空＝直接開；不空＝從 beneath 往下開（RESOLVE_BENEATH）。pinned（start -in 時 daemon 填的）：
+// beneath 是 parent 量到的 real（完整的路徑），開它本身也不准經過 symlink（RESOLVE_NO_SYMLINKS），換掉中間哪一段帶不到別處
+int open_src(const std::string& src, const std::string& beneath, bool pinned, int flags, const std::string& what, std::string& step) {
     int fd;
     if (beneath.empty()) {
-        fd = open(src.c_str(), O_PATH | O_CLOEXEC);
-        if (fd < 0) step = "bind source " + src;
-    } else {
-        int b = open(beneath.c_str(), O_PATH | O_DIRECTORY | O_CLOEXEC);
-        if (b < 0) {
-            step = "bind beneath " + beneath;
-            return -1;
-        }
-        std::string rel = src == beneath ? "." : src.substr(beneath == "/" ? 1 : beneath.size() + 1);
-        open_how how{};
-        how.flags = O_PATH | O_CLOEXEC;
-        how.resolve = RESOLVE_BENEATH | RESOLVE_NO_MAGICLINKS;
-        fd = static_cast<int>(syscall(SYS_openat2, b, rel.c_str(), &how, sizeof how));
+        fd = open(src.c_str(), O_PATH | O_CLOEXEC | flags);
         int e = errno;
-        close(b);
+        if (fd < 0) step = what + " " + src;
         errno = e;
-        if (fd < 0)
-            step = "bind source " + src + " beneath " + beneath +
-                   (e == EXDEV ? " (a .. or a symlink leads out of " + beneath + ")"
-                               : e == ELOOP ? " (a /proc magic link or too many symlinks)" : "");
+        return fd;
     }
+    open_how bh{};
+    // pinned 而 src 就是 beneath（照 parent 重放的 bind，可能是一個檔）：直接開它，不要求是夾
+    bool self = pinned && src == beneath;
+    bh.flags = static_cast<unsigned long long>(O_PATH | O_CLOEXEC | (self ? flags : O_DIRECTORY));
+    bh.resolve = pinned ? RESOLVE_NO_SYMLINKS | RESOLVE_NO_MAGICLINKS : 0;
+    int b = static_cast<int>(syscall(SYS_openat2, AT_FDCWD, beneath.c_str(), &bh, sizeof bh));
+    if (self && b >= 0) return b;
+    if (b < 0) {
+        int e = errno;
+        step = what.substr(0, what.find(' ')) + " beneath " + beneath + (pinned && e == ELOOP ? " (a symlink is in the way now)" : "");
+        errno = e;
+        return -1;
+    }
+    std::string rel = src == beneath ? "." : src.substr(beneath == "/" ? 1 : beneath.size() + 1);
+    open_how how{};
+    how.flags = static_cast<unsigned long long>(O_PATH | O_CLOEXEC | flags);
+    how.resolve = RESOLVE_BENEATH | RESOLVE_NO_MAGICLINKS;
+    fd = static_cast<int>(syscall(SYS_openat2, b, rel.c_str(), &how, sizeof how));
+    int e = errno;
+    close(b);
+    errno = e;
+    if (fd < 0)
+        step = what + " " + src + " beneath " + beneath +
+               (e == EXDEV ? " (a .. or a symlink leads out of " + beneath + ")"
+                           : e == ELOOP ? " (a /proc magic link or too many symlinks)" : "");
+    errno = e;
+    return fd;
+}
+
+int clone_src(const std::string& src, const std::string& beneath, std::string& real, std::string& step, bool pinned = false) {
+    int fd = open_src(src, beneath, pinned, 0, "bind source", step);
     if (fd < 0) return -1;
     real = fd_path(fd);
     int c = open_tree(fd, "", OPEN_TREE_CLONE | OPEN_TREE_CLOEXEC | AT_EMPTY_PATH);
@@ -282,7 +301,7 @@ void loopback_up() {
 // 子行程：exec 之前全部在這裡做；失敗就把原因寫回 report_fd、_exit(127)
 [[noreturn]] void child(const ProcConfig& cfg, bool init, const std::vector<Mount>& mounts,
                         const std::string& cgroup, std::vector<char*>& argv, std::vector<char*>& envp, int go,
-                        std::vector<sock_filter>& filter) {
+                        std::vector<std::vector<sock_filter>>& filters, int netfd) {
     sigset_t none;
     sigemptyset(&none);
     sigprocmask(SIG_SETMASK, &none, nullptr);
@@ -320,16 +339,18 @@ void loopback_up() {
         std::vector<std::string> reals;
         if (mounts[i].kind == "bind") {
             std::string real;
-            if ((clones[i] = clone_src(mounts[i].src, mounts[i].beneath, real, step)) < 0) die(step, errno);
+            if ((clones[i] = clone_src(mounts[i].src, mounts[i].beneath, real, step, mounts[i].pinned)) < 0) die(step, errno);
             reals.push_back(real);
         } else if (mounts[i].kind == "overlay") {
             // 量 real 的那個 fd 直接拿去疊（README「從同一個 fd 量與複製」），疊好才關。
             // FUSE 不給當 lower（使用者 11-29 第 3 題甲）：overlay 用掛它的人（daemon）的身分去讀下層，繞過 FUSE 自己
             // 「只有掛的那個人能進」的檢查，subuid 的 proc 會讀到原本讀不到的東西；看的是開好的 fd，經 symlink 指過去的也擋得到
             std::vector<int> fds;
-            for (const auto& l : mounts[i].lower) {
-                int fd = open(l.c_str(), O_PATH | O_DIRECTORY | O_CLOEXEC);
-                if (fd < 0) die("overlay lower " + l, errno);
+            const auto& lb = mounts[i].lower_beneath;
+            for (size_t k = 0; k < mounts[i].lower.size(); ++k) {
+                const std::string& l = mounts[i].lower[k];
+                int fd = open_src(l, k < lb.size() ? lb[k] : "", true, O_DIRECTORY, "overlay lower", step);
+                if (fd < 0) die(step, errno);
                 struct statfs sf;
                 if (fstatfs(fd, &sf) != 0) die("overlay lower " + l + ": statfs", errno);
                 if (sf.f_type == FUSE_SUPER_MAGIC)
@@ -355,7 +376,11 @@ void loopback_up() {
     // 每隻（含 init）自己一份 IPC namespace（最小方案第 5 節第 8 條：每隻都開、不做開關）：SysV 共享記憶體／號誌／訊息佇列與
     // POSIX mqueue 只在自己這份裡，外面、兄弟建的看不到，自己建的也出不去；新的這份屬於 daemon 的 user namespace
     if (unshare(CLONE_NEWIPC) != 0) die("unshare ipc namespace", errno);
-    if (cfg.net == "none") {
+    // 在 parent 的包裡起、parent 有自己的 network namespace：進它那一份（lo 已經開了），不另開
+    if (netfd >= 0) {
+        if (setns(netfd, CLONE_NEWNET) != 0) die("join the parent's network namespace", errno);
+        close(netfd);
+    } else if (cfg.net == "none") {
         if (unshare(CLONE_NEWNET) != 0) die("unshare network namespace", errno);
         loopback_up();
     }
@@ -413,9 +438,9 @@ void loopback_up() {
     if (chdir("/") != 0) die("chdir /", errno);
     close(root);
 
-    // 5. 進自己的 cgroup（改 uid 之前：cgroup 檔屬於天空裡的 0 號）
+    // 5. 進自己的 cgroup（改 uid 之前：cgroup 檔屬於天空裡的 0 號）：行程放在夾底下的 self/（夾本身寫上限、開 controller 給底下）
     if (!cgroup.empty()) {
-        int fd = openat(W.cgfd, (cgroup + "/cgroup.procs").c_str(), O_WRONLY | O_CLOEXEC);
+        int fd = openat(W.cgfd, (cgroup + "/self/cgroup.procs").c_str(), O_WRONLY | O_CLOEXEC);
         if (fd < 0 || write(fd, "0", 1) != 1) die("join cgroup " + cgroup, errno);
         close(fd);
     }
@@ -457,9 +482,10 @@ void loopback_up() {
     if (chdir(cfg.cwd.c_str()) != 0) die("chdir " + cfg.cwd, errno);
     if (dup2(fin, 0) < 0 || dup2(fout, 1) < 0 || dup2(ferr, 2) < 0) die("dup2", errno);
     close_range(3, ~0u, CLOSE_RANGE_CLOEXEC);
-    // seccomp：exec 前最後一步（no_new_privs、Landlock 之後），daemon 自己的預備不受影響；過濾器 fork 前就組好了
-    if (!filter.empty()) {
-        sock_fprog prog{static_cast<unsigned short>(filter.size()), filter.data()};
+    // seccomp：exec 前最後一步（no_new_privs、Landlock 之後），daemon 自己的預備不受影響；過濾器 fork 前就組好了。
+    // 在包裡起的先上 parent 上過的（照它當時的順序），再上自己的；Linux 每一層都看，最嚴的那個算
+    for (auto& f : filters) {
+        sock_fprog prog{static_cast<unsigned short>(f.size()), f.data()};
         if (syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER, 0, &prog) != 0) die("seccomp", errno);
     }
     execve(argv[0], argv.data(), envp.data());
@@ -513,8 +539,12 @@ bool kill_and_leave(pid_t pid, const std::string& what) {
     return false;
 }
 
-std::vector<std::string> locks_of(const ProcConfig& cfg, bool init) {
+std::vector<std::string> locks_of(const ProcConfig& cfg, bool init, const Inside& in) {
     std::vector<std::string> l;
+    if (!in.parent.empty())
+        l.push_back("inside: " + in.parent + " (its ns replayed first, tmpfs ones fresh and empty; cgroup under its cgroup; " +
+                    (in.netfd >= 0 ? "its network namespace; " : "") + std::to_string(in.seccomp.size()) +
+                    " seccomp filter(s) of it first; landlock domain beside it, not inside it)");
     if (!init || cfg.landlock) {
         std::string s = "landlock: own domain (ABI " + std::to_string(W.landlock_abi) + "); fs: make_block handled, no other fs rule; ";
         s += W.landlock_abi >= 6 ? "scoped: signal, abstract unix socket"
@@ -532,7 +562,8 @@ std::vector<std::string> locks_of(const ProcConfig& cfg, bool init) {
     if (!init && cfg.uid == 0 && W.landlock_abi < 6)
         l.push_back("signals: can signal init and other uid-0 procs (Landlock ABI " + std::to_string(W.landlock_abi) +
                     " has no signal scoping; the daemon ignores stop signals from it)");
-    l.push_back(cfg.net == "none" ? "net: none (own netns, loopback only)" : "net: host (the daemon's network namespace)");
+    l.push_back(in.netfd >= 0 ? "net: " + in.parent + "'s network namespace (loopback only)"
+                : cfg.net == "none" ? "net: none (own netns, loopback only)" : "net: host (the daemon's network namespace)");
     l.push_back("ipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)");
     l.push_back("securebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)");
     l.push_back("no_new_privs");
@@ -592,7 +623,7 @@ void enter_ns(int rootfd, int nsfd) {
 
 }  // namespace
 
-std::string spawn(const ProcConfig& cfg, bool init, long seq, Spawned& out) {
+std::string spawn(const ProcConfig& cfg, bool init, long seq, Spawned& out, const Inside& in) {
     if ((!init || cfg.landlock) && W.landlock_abi < 1)
         return std::string("LandlockUnavailable this kernel has no Landlock; ") +
                (init ? "init asked for it (locks.landlock true)" : "only init may run without it");
@@ -614,23 +645,40 @@ std::string spawn(const ProcConfig& cfg, bool init, long seq, Spawned& out) {
             out.mounts.push_back(c);
         }
     }
-    out.locks = locks_of(cfg, init);
+    out.locks = locks_of(cfg, init, in);
 
-    // cgroup：起動前開好、寫好上限
+    // cgroup：起動前開好、寫好上限。夾 P＝p-<名>-<流水號>（在包裡起的開在 parent 的夾底下），上限寫在 P；行程放 P/self；
+    // P 本身不放行程，所以 P 有的 controller 全開給底下（cgroup v2 有行程的夾不能開給底下：「no internal processes」），
+    // 之後在它包裡起的 P/p-… 才寫得了上限。P 的上限管 P 底下全部（它自己與在它包裡起的）
     if (W.cgfd >= 0) {
-        out.cgroup = "p-" + cfg.name + "-" + std::to_string(seq);
+        out.cgroup = (in.cgroup.empty() ? "" : in.cgroup + "/") + "p-" + cfg.name + "-" + std::to_string(seq);
         if (mkdirat(W.cgfd, out.cgroup.c_str(), 0755) != 0)
             return "CgroupFailed mkdir " + out.cgroup + ": " + errstr(errno);
-        for (const auto& [k, v] : cfg.cgroup) {
-            int fd = openat(W.cgfd, (out.cgroup + "/" + k).c_str(), O_WRONLY | O_CLOEXEC);
+        auto put = [&](const std::string& f, const std::string& v) {
+            int fd = openat(W.cgfd, (out.cgroup + "/" + f).c_str(), O_WRONLY | O_CLOEXEC);
             bool ok = fd >= 0 && write(fd, v.data(), v.size()) == static_cast<ssize_t>(v.size());
             int e = errno;
             if (fd >= 0) close(fd);
-            if (!ok) {
-                unlinkat(W.cgfd, out.cgroup.c_str(), AT_REMOVEDIR);
+            errno = e;
+            return ok;
+        };
+        for (const auto& [k, v] : cfg.cgroup) {
+            if (!put(k, v)) {
+                int e = errno;
+                cg_rmtree(out.cgroup);
                 return "CgroupLimitFailed " + k + "=" + v + ": " + errstr(e) +
                        (e == ENOENT ? " (that controller is not delegated here)" : "");
             }
+        }
+        std::string err;
+        if (mkdirat(W.cgfd, (out.cgroup + "/self").c_str(), 0755) != 0) err = "mkdir " + out.cgroup + "/self: " + errstr(errno);
+        // 開不了的 controller 不算起不來（照理不會）：記一行；之後在它包裡起的寫那種上限時才失敗（CgroupLimitFailed）
+        std::istringstream ctrls(read_fd_at(W.cgfd, out.cgroup + "/cgroup.controllers"));
+        for (std::string x; err.empty() && ctrls >> x;)
+            if (!put("cgroup.subtree_control", "+" + x)) log("cgroup: cannot enable " + x + " below " + out.cgroup + ": " + errstr(errno));
+        if (!err.empty()) {
+            cg_rmtree(out.cgroup);
+            return "CgroupFailed " + err;
         }
     } else if (!cfg.cgroup.empty()) {
         return "CgroupUnavailable " + W.cg_note;
@@ -649,7 +697,8 @@ std::string spawn(const ProcConfig& cfg, bool init, long seq, Spawned& out) {
     argv.push_back(nullptr);
     for (auto& e : env) envp.push_back(e.data());
     envp.push_back(nullptr);
-    std::vector<sock_filter> filter = seccomp_filter(cfg);
+    out.seccomp = in.seccomp;
+    if (std::vector<sock_filter> own = seccomp_filter(cfg); !own.empty()) out.seccomp.push_back(std::move(own));
 
     int st[2], go[2];
     if (pipe2(st, O_CLOEXEC) != 0) return "Internal pipe: " + errstr(errno);
@@ -663,7 +712,7 @@ std::string spawn(const ProcConfig& cfg, bool init, long seq, Spawned& out) {
         close(st[0]);
         close(go[1]);
         report_fd = st[1];
-        child(cfg, init, out.mounts, out.cgroup, argv, envp, go[0], filter);
+        child(cfg, init, out.mounts, out.cgroup, argv, envp, go[0], out.seccomp, in.netfd);
     }
     close(st[1]);
     close(go[0]);
@@ -673,8 +722,7 @@ std::string spawn(const ProcConfig& cfg, bool init, long seq, Spawned& out) {
         // 不用會一直等的 waitpid：卡在核心裡的子行程（bind 來源在不回應的檔案系統上）SIGKILL 也要等那個請求回來
         if (pid > 0) kill_and_leave(pid, "start " + cfg.name);
         // 卡在進 cgroup 之前的（例如拿 bind 來源時）夾是空的，照樣刪得掉；子行程還在夾裡（EBUSY）就記下來，主循環之後再刪
-        if (!out.cgroup.empty() && unlinkat(W.cgfd, out.cgroup.c_str(), AT_REMOVEDIR) != 0 && errno != ENOENT)
-            cgroup_remove_later(out.cgroup);
+        if (!out.cgroup.empty() && cg_rmtree(out.cgroup) != 0) cgroup_remove_later(out.cgroup);
         return why;
     };
     if (pid < 0) return fail("Internal fork: " + errstr(errno));

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# run.py：aos-daemon 的測試——不用 root 起來、export 那行、/proc/<PID>/cwd 與 /proc/<PID>/root、start/kill/forget、退出碼、天空表對 mountinfo、Landlock、cgroup、跑的時候掛卸、init 重起規則、整片跟著 daemon 走、init 經 /aos 碰目錄（ptrace 收掉）、procs/<名>/ 是真的夾、daemon 設定檔、結束寬限、起動那一層死了留下、forget -k、改名 init、沒有 init、到重起上限留著、daemon_path、init 進 Landlock、exit_code、net none／host、seccomp（內建的擋單、off、自己的名單）、疊 daemon 量到的界線、--cgroup PATH、停止訊號只收外面與 init 送的、普通 proc 經 init 的 /proc/<PID>/root 進不去、bind 來源卡住時不跟著卡、ns.json 的 by／at、overlay、overlay 的 lower 一層一層給（沒有 255 字上限）、合併目錄 B、restart-init、介面宣告、舊版 Linux 的警告、bind 的 beneath、ns.json 的 real、init 重起前清舊 cgroup、daemon 握著的那一層跟著外面掛卸（slave）、外面沒有 /tmp、kill 送給整個 cgroup／行程組、tmpfs 與根的 size、太深的 json、每隻自己的 IPC namespace、照 Codex 與 srt 的逃脫測試改寫的一組、沒有殘留。
-# 用法：python3 tests/run.py [組名…]；組：basic procs nsconf ns landlock cgroup mount modes restart teardown access dirs stdio dconf grace pdeath forgetk rename noinit rlstay dpath ilandlock exitcode net seccomp nest cgpath sigsrc ipath stuck nsby overlay ovlayers merge rinit iface oldlinux beneath real irestart slave notmp killgrp tsize jdepth ipc escape（最後一定跑 leftovers）
+# run.py：aos-daemon 的測試——不用 root 起來、export 那行、/proc/<PID>/cwd 與 /proc/<PID>/root、start/kill/forget、退出碼、天空表對 mountinfo、Landlock、cgroup、跑的時候掛卸、init 重起規則、整片跟著 daemon 走、init 經 /aos 碰目錄（ptrace 收掉）、procs/<名>/ 是真的夾、daemon 設定檔、結束寬限、起動那一層死了留下、forget -k、改名 init、沒有 init、到重起上限留著、daemon_path、init 進 Landlock、exit_code、net none／host、seccomp（內建的擋單、off、自己的名單）、疊 daemon 量到的界線、--cgroup PATH、停止訊號只收外面與 init 送的、普通 proc 經 init 的 /proc/<PID>/root 進不去、bind 來源卡住時不跟著卡、ns.json 的 by／at、overlay、overlay 的 lower 一層一層給（沒有 255 字上限）、合併目錄 B、restart-init、介面宣告、舊版 Linux 的警告、bind 的 beneath、ns.json 的 real、init 重起前清舊 cgroup、daemon 握著的那一層跟著外面掛卸（slave）、外面沒有 /tmp、kill 送給整個 cgroup／行程組、tmpfs 與根的 size、太深的 json、每隻自己的 IPC namespace、照 Codex 與 srt 的逃脫測試改寫的一組、在另一隻的包裡起（start -in）、沒有殘留。
+# 用法：python3 tests/run.py [組名…]；組：basic procs nsconf ns landlock cgroup mount modes restart teardown access dirs stdio dconf grace pdeath forgetk rename noinit rlstay dpath ilandlock exitcode net seccomp nest cgpath sigsrc ipath stuck nsby overlay ovlayers merge rinit iface oldlinux beneath real irestart slave notmp killgrp tsize jdepth ipc escape inpack（最後一定跑 leftovers）
 import errno, json, os, re, select, shutil, signal, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -486,7 +486,8 @@ def t_cgroup():
     link = "%s/procs/t/cgroup" % d.root
     check("cgroup: procs/<name>/cgroup is a usable directory", os.path.isfile(link + "/cgroup.freeze"))
     hp = d.hostpid("t")
-    check("cgroup: the proc is in that cgroup", str(hp) in read(link + "/cgroup.procs").split())
+    check("cgroup: the proc is in that cgroup's self/ (the folder holds the limits, its processes are one below)",
+          str(hp) in read(link + "/self/cgroup.procs").split() and read(link + "/cgroup.procs").split() == [])
     for k, v in limits.items():
         check("cgroup: %s set from the config" % k, read(link + "/" + k).strip() == v, read(link + "/" + k))
     with open(link + "/cgroup.freeze", "w") as f:
@@ -1147,7 +1148,7 @@ def t_forgetk():
     wait_for(lambda: d.fact("orph", "state") == "dead\n" and os.path.exists(os.path.join(d.dir, "orph.orphan")), 5)
     link = d.root + "/procs/orph/cgroup"
     host_cg = os.path.join(cg, os.readlink(link).split("/")[-1])
-    left = [int(x) for x in read(link + "/cgroup.procs").split()]
+    left = [int(x) for x in read(link + "/self/cgroup.procs").split()]
     check("forgetk: dead proc left a child in its cgroup", d.fact("orph", "state") == "dead\n" and left and
           not any(gone(p) for p in left), left)
     r = d.ctl("forget orph")
@@ -1175,7 +1176,7 @@ def t_forgetk():
           not os.path.lexists(d.root + "/procs/e0"), r)
     d.ctl("start " + config(d.dir, "orph2", ["orphan", "/out", "orph2"]))
     wait_for(lambda: d.fact("orph2", "state") == "dead\n" and os.path.exists(os.path.join(d.dir, "orph2.orphan")), 5)
-    left = [int(x) for x in read(d.root + "/procs/orph2/cgroup/cgroup.procs").split()]
+    left = [int(x) for x in read(d.root + "/procs/orph2/cgroup/self/cgroup.procs").split()]
     a = d.ask("ctl forget -k orph2")
     check("forgetk: init's forget -k through /aos/ctl works", a == "ok" and left and
           not os.path.lexists(d.root + "/procs/orph2") and wait_for(lambda: all(gone(p) for p in left), 3), (a, left))
@@ -2677,6 +2678,212 @@ def t_jdepth():
     check("jdepth: init config nested 100 deep -> exit 2 and says why", rc == 2 and "nested deeper" in d.err(), (rc, d.err()[-300:]))
 
 
+# ---------------------------------------------------------------- inpack（start -in：在另一隻的包裡起，使用者 11-29 第 5 題甲）
+
+def cg_of(hp):
+    """外面看到的那隻的 cgroup 路徑（/proc/<PID>/cgroup 的 0:: 那行）。"""
+    for l in read("/proc/%d/cgroup" % hp).splitlines():
+        if l.startswith("0::"):
+            return l[3:]
+    return ""
+
+
+def kid(d, name, toy, ns=(), **extra):
+    """在包裡起的那隻的設定（ns 只寫它自己加的，路徑是 parent 天空裡的；不套 base_ns）。"""
+    c = {"name": name, "argv": ["/usr/bin/python3", "/toys/toys.py"] + toy, "ns": list(ns)}
+    c.update(extra)
+    return write_json(os.path.join(d.dir, name + ".json"), c)
+
+
+def dead(d, name, timeout=5):
+    return wait_for(lambda: d.fact(name, "state") == "dead\n", timeout)
+
+
+def free_port():
+    import socket
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
+    return port
+
+
+def t_inpack():
+    d = Daemon("inpack")
+    if not check("inpack: daemon up", d.pid and started(d, "main"), d.err()):
+        return
+    cg = d.status().get("cgroup", "off")
+    cg_on = not cg.startswith("off")
+    ctrls = read(os.path.join(cg, "cgroup.subtree_control")).split() if cg_on else []
+    share = os.path.join(d.dir, "share")
+    os.makedirs(share + "/sub")
+    write_json(share + "/hello", "hi")
+    write_json(share + "/sub/deep", "deep")
+    port = free_port()
+    lim = {"pids.max": "12"} if "pids" in ctrls else {}
+    r = d.ctl("start " + config(d.dir, "pa", ["listen", "/out", "pa", str(port)], ns=base_ns(d.dir) + [bind(share, "/share"), bind(share + "/hello", "/hi")],
+                                locks={"cgroup": lim}))
+    if not check("inpack: parent pa started", r == (0, "done", "-") and wait_for(lambda: os.path.exists(os.path.join(d.dir, "pa.listen")), 5), r):
+        d.stop()
+        return
+    pa = d.hostpid("pa")
+    r = d.ctl("start -in pa " + kid(d, "c1", ["probe", "/out", "c1", "/share/hello", "/x/deep", "/out/pa.listen", "/hi", "/hi2", "/tmp"],
+                                     [bind("/share/sub", "/x"), bind("/hi", "/hi2")]))
+    got = results(d, "c1")
+    check("inpack: start -in pa -> done", r == (0, "done", "-"), r)
+    check("inpack: the child sees the parent's binds (ro /share, rw /out) and its own bind given as a path in the parent's ns",
+          got.get("/share/hello") == "ok hi" and got.get("/x/deep") == "ok deep" and got.get("/out/pa.listen", "").startswith("ok"), got)
+    check("inpack: the parent's tmpfs comes back fresh and empty", got.get("/tmp") == "ok", got)
+    check("inpack: a file bind of the parent is replayed, and a child bind of it works", got.get("/hi") == "ok hi" and got.get("/hi2") == "ok hi", got)
+    c1 = d.hostpid("c1")
+    check("inpack: procs/c1/parent says pa", d.fact("c1", "parent") == "pa\n")
+    check("inpack: locks say inside pa", "inside: pa (" in d.fact("c1", "locks"), d.fact("c1", "locks"))
+    check("inpack: ns_check ok", d.fact("c1", "ns_check") == "ok\n", d.fact("c1", "ns_check"))
+    nj = json.loads(d.fact("c1", "ns.json"))
+    check("inpack: ns.json marks the replayed rows by parent", any(j.get("by") == "parent" and j["dst"] == "/share" for j in nj) and
+          any(j.get("by") == "start" and j["dst"] == "/x" and j.get("src") == share + "/sub" for j in nj), nj)
+    check("inpack: same network namespace as the parent", os.readlink("/proc/%d/ns/net" % c1) == os.readlink("/proc/%d/ns/net" % pa))
+    top = ""
+    if cg_on:
+        pcg = cg_of(pa)
+        top = pcg[:-len("/self")]
+        check("inpack: parent's processes are in its folder's self/", pcg.endswith("/self") and top.split("/")[-1].startswith("p-pa-"), pcg)
+        ccg = cg_of(c1)
+        check("inpack: child's cgroup is under the parent's (P/p-c1-N/self)", re.fullmatch(re.escape(top) + r"/p-c1-\d+/self", ccg), (pcg, ccg))
+        link = os.readlink(d.root + "/procs/c1/cgroup")
+        check("inpack: procs/c1/cgroup points under the parent's folder", re.fullmatch(r"\.\./\.\./\.\./cgroup/p-pa-\d+/p-c1-\d+", link), link)
+    d.ctl("start -in pa " + kid(d, "c2", ["net", "/out", "c2", str(port)]))
+    got = results(d, "c2")
+    check("inpack: the child reaches the parent's listener on 127.0.0.1 (shared netns)", got.get("host") == "ok" and got.get("ifaces") == "lo", got)
+    mine = seccomp_filters()[1]
+    d.ctl("start -in pa " + kid(d, "c3", ["sys", "/out", "c3", "kcmp", "getpid"], locks={"seccomp": "off"}))
+    got = results(d, "c3")
+    check("inpack: seccomp off in the child: a call the parent's builtin list blocks is still EPERM",
+          got.get("kcmp") == "err EPERM" and got.get("getpid") == "ok", got)
+    check("inpack: ... it carries the parent's filter (Seccomp_filters %d)" % (mine + 1), seccomp_filters(d.hostpid("c3"))[1] == mine + 1,
+          seccomp_filters(d.hostpid("c3")))
+    d.ctl("start -in pa " + kid(d, "c4", ["sleep"]))
+    check("inpack: with its own builtin list: parent's + own (Seccomp_filters %d)" % (mine + 2),
+          started(d, "c4") and seccomp_filters(d.hostpid("c4"))[1] == mine + 2, seccomp_filters(d.hostpid("c4")))
+    d.ctl("start -in c1 " + kid(d, "g1", ["probe", "/out", "g1", "/x/deep", "/share/hello"]))
+    got = results(d, "g1")
+    check("inpack: a grandchild (-in c1) sees c1's ns (its own bind and pa's)", got.get("/x/deep") == "ok deep" and got.get("/share/hello") == "ok hi", got)
+    if cg_on:
+        check("inpack: ... its cgroup is two levels under pa", re.fullmatch(re.escape(top) + r"/p-c1-\d+/p-g1-\d+/self", cg_of(d.hostpid("g1"))),
+              cg_of(d.hostpid("g1")))
+    if lim:
+        d.ctl("start -in pa " + kid(d, "c6", ["forkn", "/out", "c6", "20"], locks={"cgroup": {"pids.max": "2"}}))
+        got = results(d, "c6")
+        check("inpack: the child's own tighter pids.max (2) applies: it forked 1", got.get("forked") == "1", got)
+        d.ctl("kill c6 KILL")
+        dead(d, "c6")
+        d.ctl("start -in pa " + kid(d, "c5", ["forkn", "/out", "c5", "20"]))
+        got = results(d, "c5")
+        cur = read(os.path.join(cg, top.split("/")[-1], "pids.current")).strip()
+        check("inpack: the parent's pids.max (12) caps parent and children together (forked %s, pids.current %s)" % (got.get("forked"), cur),
+              got.get("forked", "20").isdigit() and int(got.get("forked", "20")) < 20 and cur == "12", (got, cur))
+        d.ctl("kill c5 KILL")
+        dead(d, "c5")
+    # 拒的
+    bads = [("src outside the parent's binds", [bind("/var", "/v")], {}, "root tmpfs"),
+            ("src on the parent's tmpfs", [bind("/tmp", "/t2")], {}, "tmpfs at /tmp"),
+            ("rw over the parent's read-only bind", [bind("/share", "/s", True)], {}, "read-only"),
+            ("overlay lower on the parent's proc", [{"type": "overlay", "lower": ["/share", "/proc/self"], "dst": "/o"}], {}, "proc at /proc"),
+            ("net host under a net none parent", [], {"net": "host"}, "net host")]
+    for i, (what, ns, extra, word) in enumerate(bads):
+        r = d.ctl("start -in pa " + kid(d, "b%d" % i, ["sleep"], ns, **extra))
+        check("inpack: %s -> EIO ConfigBad" % what, r[0] == errno.EIO and (r[2] or "").startswith("ConfigBad") and word in r[2], r)
+    # parent 在自己可寫的夾裡放一個指到外面的 symlink（這裡從外面放，效果一樣）：child 經它拿 bind 來源或 overlay 的一層都出不去
+    os.symlink("/etc", os.path.join(d.dir, "esc"))
+    for i, ns in enumerate([[bind("/out/esc", "/e")], [{"type": "overlay", "lower": ["/out/esc", "/share"], "dst": "/o"}]]):
+        r = d.ctl("start -in pa " + kid(d, "s%d" % i, ["sleep"], ns))
+        check("inpack: %s through a symlink in the parent's rw bind that leads out -> EIO StartFailed (beneath)" % ("bind src", "overlay lower")[i],
+              r[0] == errno.EIO and "StartFailed" in (r[2] or "") and "leads out of" in r[2], r)
+    check("inpack: rejected ones left nothing in procs/", not any(n[0] in "bs" for n in os.listdir(d.root + "/procs")), os.listdir(d.root + "/procs"))
+    if d.status().get("subuid", "none") != "none":
+        d.ctl("start " + config(d.dir, "pu", ["sleep"], uid=1))
+        r = d.ctl("start -in pu " + kid(d, "bu", ["sleep"], uid=0))
+        check("inpack: uid 0 child under a uid-1 parent -> EIO ConfigBad", r[0] == errno.EIO and "ConfigBad uid 0" in (r[2] or ""), r)
+        r = d.ctl("start -in pu " + kid(d, "cu", ["sleep"], uid=1))
+        check("inpack: same uid under it -> done", r == (0, "done", "-"), r)
+        r = d.ctl("start -in pa " + kid(d, "c9", ["sleep"], uid=2))
+        check("inpack: any uid under a uid-0 parent -> done", r == (0, "done", "-"), r)
+    else:
+        check("inpack: (skip uid cases) no subuid", True)
+    r1, r2, r3 = d.ctl("start -in nosuch " + kid(d, "x1", ["sleep"])), d.ctl("start -in pa"), d.ctl("start -x pa " + kid(d, "x1", ["sleep"]))
+    check("inpack: unknown parent -> EINVAL ProcUnknown", r1[0] == errno.EINVAL and (r1[2] or "").startswith("ProcUnknown nosuch"), r1)
+    check("inpack: bad usage -> EINVAL ArgumentsBad", r2[0] == errno.EINVAL and r3[0] == errno.EINVAL and
+          (r2[2] or "").startswith("ArgumentsBad") and (r3[2] or "").startswith("ArgumentsBad"), (r2, r3))
+    # init 的包：沒有 daemon 的目錄、沒有 cgroup 夾；init 自己經 /aos/ctl 叫得到
+    a = d.ask("ctl start -in main " + kid(d, "c7", ["probe", "/out", "c7", "/aos", "/cgroup", "env:AOS_DAEMON", "/out/main.json"]))
+    got = results(d, "c7")
+    check("inpack: init asks through /aos/ctl: start -in main -> ok", a == "ok", a)
+    check("inpack: a child of init has no /aos, no /cgroup, no AOS_DAEMON (but init's other binds)",
+          got.get("/aos") == "err ENOENT" and got.get("/cgroup") == "err ENOENT" and got.get("env:AOS_DAEMON") == "err unset" and
+          got.get("/out/main.json", "").startswith("ok"), got)
+    check("inpack: ... its ns.json has no aos or cgroup row", not any(j["type"] in ("aos", "cgroup") for j in json.loads(d.fact("c7", "ns.json"))))
+    # 殺 parent、parent 死
+    d.ctl("start " + config(d.dir, "pk", ["sleep"]))
+    d.ctl("start -in pk " + kid(d, "ck", ["sleep"]))
+    ck = d.hostpid("ck")
+    r = d.ctl("kill pk KILL")
+    check("inpack: kill parent KILL -> the child dies too", r[1] == "done" and dead(d, "pk") and dead(d, "ck") and wait_for(lambda: gone(ck), 3), r)
+    d.ctl("start " + config(d.dir, "pt", ["sleep"]))
+    d.ctl("start -in pt " + kid(d, "ct", ["sleep"]))
+    d.ctl("kill pt TERM")
+    check("inpack: kill parent TERM -> TERM reaches the child too",
+          dead(d, "pt") and dead(d, "ct") and d.fact("ct", "exit") == "signal 15 SIGTERM\n", d.fact("ct", "exit"))
+    d.ctl("start " + config(d.dir, "p1", ["sleep"]))
+    d.ctl("start -in p1 " + kid(d, "c1b", ["sleep"]))
+    d.ctl("kill p1 USR1")
+    check("inpack: kill parent USR1 -> only the parent gets it; the child dies with it (SIGKILL)",
+          dead(d, "p1") and dead(d, "c1b") and d.fact("p1", "exit") == "signal 10 SIGUSR1\n" and d.fact("c1b", "exit") == "signal 9 SIGKILL\n",
+          (d.fact("p1", "exit"), d.fact("c1b", "exit")))
+    d.ctl("start " + config(d.dir, "pd", ["sleep"]))
+    d.ctl("start -in pd " + kid(d, "cd", ["sleep"]))
+    os.kill(d.hostpid("pd"), signal.SIGKILL)
+    check("inpack: parent dies (killed from outside the daemon) -> the child is killed",
+          dead(d, "pd") and dead(d, "cd") and d.fact("cd", "exit") == "signal 9 SIGKILL\n" and "killed the procs started inside it: cd" in d.err(),
+          d.fact("cd", "exit"))
+    r = d.ctl("start -in pd " + kid(d, "x2", ["sleep"]))
+    check("inpack: dead parent -> EINVAL ProcDead", r[0] == errno.EINVAL and (r[2] or "").startswith("ProcDead pd"), r)
+    # forget
+    pkdir = os.readlink(d.root + "/procs/pk/cgroup").split("/")[-1] if cg_on else ""
+    r = d.ctl("forget ct")
+    check("inpack: forget the child alone -> done, the parent stays", r[1] == "done" and not os.path.lexists(d.root + "/procs/ct") and
+          os.path.isdir(d.root + "/procs/pt"), r)
+    r = d.ctl("forget pk")
+    check("inpack: forget a dead parent -> done, its dead child goes with it", r[1] == "done" and not os.path.lexists(d.root + "/procs/ck") and
+          not os.path.lexists(d.root + "/procs/pk"), r)
+    if cg_on:
+        check("inpack: ... the parent's folder (with the child's under it) is removed", not os.path.exists(os.path.join(cg, pkdir)), pkdir)
+        d.ctl("start " + config(d.dir, "pf", ["sleep"]))
+        d.ctl("start -in pf " + kid(d, "cf", ["orphan", "/out", "cf"]))
+        dead(d, "cf")
+        orph = wait_for(lambda: os.path.exists(os.path.join(d.dir, "cf.orphan")) and
+                        ns_to_host(read(os.path.join(d.dir, "cf.orphan")).strip(), "orphan"), 5)
+        os.kill(d.hostpid("pf"), signal.SIGKILL)
+        dead(d, "pf")
+        r = d.ctl("forget pf")
+        check("inpack: forget a parent whose child left a process -> EIO CgroupNotEmpty", r[0] == errno.EIO and
+              (r[2] or "").startswith("CgroupNotEmpty") and orph and not gone(orph), (r, orph))
+        r = d.ctl("forget -k pf")
+        check("inpack: forget -k -> done, both gone, the leftover killed", r[1] == "done" and not os.path.lexists(d.root + "/procs/cf") and
+              not os.path.lexists(d.root + "/procs/pf") and orph and wait_for(lambda: gone(orph), 3), r)
+    check("inpack: SIGTERM -> daemon exits 0", d.stop() == 0, d.err()[-500:])
+    if cg_on:
+        check("inpack: no cgroup folders left (scope removed)", wait_for(lambda: not os.path.exists(cg), 5), cg)
+    d = Daemon("inpack-off", None, "--cgroup", "off")
+    if check("inpack: --cgroup off: daemon up", d.pid and started(d, "main"), d.err()):
+        d.ctl("start " + config(d.dir, "po", ["sleep"]))
+        r = d.ctl("start -in po " + kid(d, "co", ["sleep"]))
+        check("inpack: --cgroup off: start -in works", r == (0, "done", "-"), r)
+        d.ctl("kill po TERM")
+        check("inpack: --cgroup off: kill parent TERM reaches the child (its process group)",
+              dead(d, "po") and dead(d, "co") and d.fact("co", "exit") == "signal 15 SIGTERM\n", d.fact("co", "exit"))
+        d.stop()
+
+
 # ---------------------------------------------------------------- leftovers
 
 # ---------------------------------------------------------------- ipc（每隻自己一份 IPC namespace，11-27 最小方案第 5 節第 8 條）
@@ -2927,7 +3134,7 @@ GROUPS = {"basic": t_basic, "procs": t_procs, "ns": t_ns, "nsconf": t_nsconf, "l
           "merge": t_merge,
           "rinit": t_rinit, "iface": t_iface, "oldlinux": t_oldlinux, "beneath": t_beneath, "real": t_real,
           "irestart": t_irestart, "slave": t_slave, "notmp": t_notmp, "killgrp": t_killgrp, "tsize": t_tsize, "jdepth": t_jdepth,
-          "ipc": t_ipc, "escape": t_escape}
+          "ipc": t_ipc, "escape": t_escape, "inpack": t_inpack}
 
 
 def stop_left_running(group):

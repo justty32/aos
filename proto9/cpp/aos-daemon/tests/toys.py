@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# toys.py：測試時在天空裡跑的小程式（init、探路的 proc、照退出碼結束的、睡著的、時好時壞的 init、收到 SIGTERM 才收尾的 init、留下孩子的 proc 與 init、帶著孩子的 proc、試網路的 proc、試系統呼叫（seccomp）與開 namespace、mount 的 proc、送訊號與冒名送訊號的 proc、建與找 SysV IPC／POSIX mqueue 的 proc），外加在外面跑的：故意不回答的 FUSE（stuckfuse）、在 unshare 出來的那一層起 daemon 並在那一層掛卸 tmpfs（outer）、在沒有 /tmp 的根裡起 daemon（notmp）。
+# toys.py：測試時在天空裡跑的小程式（init、探路的 proc、照退出碼結束的、睡著的、時好時壞的 init、收到 SIGTERM 才收尾的 init、留下孩子的 proc 與 init、帶著孩子的 proc、試網路的 proc、試系統呼叫（seccomp）與開 namespace、mount 的 proc、送訊號與冒名送訊號的 proc、建與找 SysV IPC／POSIX mqueue 的 proc、在 127.0.0.1 收連線的、試著生 N 個孩子的），外加在外面跑的：故意不回答的 FUSE（stuckfuse）、在 unshare 出來的那一層起 daemon 並在那一層掛卸 tmpfs（outer）、在沒有 /tmp 的根裡起 daemon（notmp）。
 import errno, os, signal, socket, sys, time
 
 # init 拿到的 AOS_DAEMON（它的 daemon_path，預設 /aos）；其他 proc 沒有（沒有時當 /proc/1/cwd，讀了會被擋）
@@ -632,6 +632,26 @@ def main():
         print("CHATTER-ERR", file=sys.stderr, flush=True)
         init_loop(sys.argv[2])
     elif mode == "sleep":
+        time.sleep(1000)
+    elif mode == "listen":   # listen OUT NAME PORT：在 127.0.0.1:PORT 收連線（收了就關），寫 OUT/NAME.listen 後一直收
+        lis = socket.socket()
+        lis.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        lis.bind(("127.0.0.1", int(sys.argv[4])))
+        lis.listen(16)
+        put(sys.argv[2], sys.argv[3] + ".listen", "x")
+        while True:
+            lis.accept()[0].close()
+    elif mode == "forkn":   # forkn OUT NAME N：試著生 N 個睡著的孩子，寫 OUT/NAME.txt「forked K」（K＝生成功的），然後睡
+        k = 0
+        for _ in range(int(sys.argv[4])):
+            try:
+                if os.fork() == 0:
+                    time.sleep(1000)
+                    os._exit(0)
+                k += 1
+            except OSError:
+                break
+        put(sys.argv[2], sys.argv[3] + ".txt", "forked %d\n" % k)
         time.sleep(1000)
     elif mode == "igrace":   # igrace OUT HOW：見 igrace()
         igrace(sys.argv[2], sys.argv[3])
