@@ -2,6 +2,16 @@
 
 ← [地盤](README.md)
 
+## 2026-11-29 白天（家機，main 換成 Fable 5.2）
+
+- **使用者在外面玩，用手機**；規矩照舊：讀檔、實測、寫程式、寫網頁都 main-alt 做，main 只傳話、上傳網頁、替他擋不用問的題。
+- **他這天說的方向**（原話在深聊筆記第 4 輪與 pack實驗-1129）：檔案那半「隨便指定幾個資料夾…只要他底下有.aos，並且符合指定介面（檔案佈局），那他就能當kernel子層」「指定這幾個之後我們的程式會自動做合併覆蓋，配上指定的資源限制，最後弄出一層kernel pack」。之後三次「都先按照推薦」——都是「先」，不是定案。
+- **兩張新網頁**：pack 欄位對照 https://claude.ai/artifact/62DqGk16cbaB7HGHXebsYc ；pack 小實驗（一直更新同一頁，原始檔 `~/.aos/scratch/pack-1129/report.html`）https://claude.ai/artifact/HNGwqtQGJXBZVR7itykpBD 。
+- **做出來的**（都在 `proto9/experiments/pack-1129/` 與 aos-daemon，每件單獨 commit）：`pack` 工具（check／build／show／run）、四種子層、攔截排隊示範、mini 換 pack、daemon 的 overlay 一層一層交、FUSE 不准進 overlay、`start -in`（一包套一包）、`"net": {"proc": …}` 與 `"role": "net"`。細節看 `proto8/thinking/2026-11/29/pack實驗-1129.md`。
+- **審查三輪**：套包第一輪 3 高 3 中、第二輪又 1 高（chroot），第三輪沒有高風險。順帶修掉 11-26 起的舊洞（ctl mount 唯讀可被 mount_setattr 改成可寫）。家機在用的 aos 樹跑的是 proto8 的 daemon，不受影響。
+- **教訓**：測試全過不等於鎖沒變鬆——我轉述過一次「鎖沒變鬆」，隔一則就得更正。動到鎖的改動，先等只讀審查回來再跟使用者說安全；文件在再審通過前不寫「已修」。停損點（第三輪還有高風險就停、問要不要 revert）要一開始就講好。
+- **還開著**：ctl mount 的 M1～M3（舊的中風險）；真的 pasta 這台沒裝（要 root）；io.max 要 root 開 Delegate；四封停著的信照舊（pack 方向會改掉其中幾件的做法）；正式的 pack 規格沒擬。
+
 ## 2026-11-28～29（家機）
 
 - **11-28 白天：main 直接跟使用者談，改 repo 的事都寄信給 main-alt**（使用者：「咱們這邊還有一些額度沒用完，我先跟你來討論」）。
