@@ -2,7 +2,7 @@
 #
 # Usage:
 #   make            build/libaos-procfs.a, build/bin/aos-procfs-demo and build/bin/fields-test
-#   make test       build, then run build/bin/fields-test, tests/run.py, tests/ctl_wait.py, tests/mail.py, tests/tree.py and tests/events.py
+#   make test       build, then run build/bin/fields-test, tests/run.py, tests/ctl_wait.py, tests/ctl_split.py, tests/mail.py, tests/tree.py and tests/events.py
 #   make clean      remove build/
 
 BUILD    := build
@@ -40,6 +40,7 @@ test: all
 	$(FT)
 	python3 tests/run.py
 	python3 tests/ctl_wait.py
+	python3 tests/ctl_split.py
 	python3 tests/mail.py
 	python3 tests/tree.py
 	python3 tests/events.py

@@ -26,6 +26,7 @@ aos-procfs：讓一支行程用 FUSE（不靠 libfuse，自己照 `linux/fuse.h`
 | `tests/fields_test.cpp` | 欄位表的測試（C++，編成 `build/bin/fields-test`） |
 | `tests/run.py` | 測試：ctl、status、abort、socket、symlink、環境變數（`tests/common.py` 是共用小工具） |
 | `tests/ctl_wait.py` | 「做完才回」的 ctl 的測試（demo `--ctl-wait`） |
+| `tests/ctl_split.py` | 一次 `write()` 不會變成兩道指令（見「一次寫入的上限」） |
 | `tests/mail.py`、`tests/mail_more.py` | 信箱的測試 |
 | `tests/tree.py` | 拿掉整棵（`remove_tree`）的測試（demo 的 `tree`、`rmtree`） |
 | `tests/events.py`、`tests/events_more.py` | 事件流的測試（demo `--events`；後半與小工具在 `events_more.py`） |
@@ -68,7 +69,7 @@ $ echo stop > /proc/12345/cwd/ctl          # 行程退出、掛載與掛載點�
 $ build/bin/aos-procfs-demo --cleanup <掛載點>   # 收 kill -9 之後留下的死掛載
 ```
 
-demo 的參數：`NAME MOUNTPOINT [--threads N] [--socket] [--ctl-wait] [--persists PATH] [--obey WORDS] [--mail-max-bytes N] [--mail-max-letters N] [--mail-max-total N] [--mail-stale S]`，或 `--cleanup PATH [--force]`。不給 NAME、MOUNTPOINT 時用 `$AOS_NAME`、`$AOS_MOUNT`，但只在 `$AOS_NAME_PID` 等於自己的 PID 時（見下面「環境變數」）。ctl 收 `stop`、`pause`、`resume`，測試用另有 `slow N`（做 N 秒）、`link 名 目標`／`unlink 名`（在 `links/` 底下隨時加、拿掉 symlink）、`tree 名`（在 `trees/` 底下加一整棵 `trees/<名>/`：`info`、`count`〔每開一次加 1〕、`sub/deep`、`link` → `info`，模擬 daemon 的 `procs/<名>/`）、`rmtree 路徑`（拿掉任何路徑連同底下；不給拿＝`failed`＋`RemoveRefused`）、`take`（從 `mailbox/new/` 拿走最早的一封；沒有信＝`failed`＋`MailEmpty`）、`refuse on|off`（拒收開關：開著時搬進 `new/` 那一步失敗、`EPERM`）。`--socket` 讓根夾可以放 unix socket，並在裡面 bind 一個 echo socket `sock`。`--ctl-wait` 讓 ctl 變成「做完才回」（見下面那一節；不給＝原本的「寫回來＝收到」）。`--persists PATH` 是 `settings` 的 `aos_persists`（沒給寫 `-`）；`--obey WORDS` 讓 `settings` 多一行 `aos_obey: WORDS`（例 `--obey "stop kill"`：被 register 進 daemon 時准 daemon 下這幾個字，見舊 aos-daemon 的 README（11-26 收掉，最後一版在 commit `068bfb2fb`）；沒給就沒有這行）。demo 一律擺 `mailbox/`，`attrs` 多一行 `aos_mailbox: yes`；`status` 多幾行不帶 `aos_` 的：`mail_waiting`（`new/` 幾封）、`mail_writing`（`tmp/` 幾項）、`mail_bytes`、`mail_delivered`、`mail_taken`、`mail_refused`、`mail_dropped_stale`、`mail_last_refusal`、`mail_refusing`、`mail_last_name`、`mail_last_bytes`（最後 `take` 的那封）。demo 不讀 eventfd，信等 ctl 的 `take` 才拿。
+demo 的參數：`NAME MOUNTPOINT [--threads N] [--socket] [--ctl-wait] [--no-max-pages] [--persists PATH] [--obey WORDS] [--mail-max-bytes N] [--mail-max-letters N] [--mail-max-total N] [--mail-stale S]`，或 `--cleanup PATH [--force]`。不給 NAME、MOUNTPOINT 時用 `$AOS_NAME`、`$AOS_MOUNT`，但只在 `$AOS_NAME_PID` 等於自己的 PID 時（見下面「環境變數」）。ctl 收 `stop`、`pause`、`resume`，測試用另有 `slow N`（做 N 秒）、`link 名 目標`／`unlink 名`（在 `links/` 底下隨時加、拿掉 symlink）、`tree 名`（在 `trees/` 底下加一整棵 `trees/<名>/`：`info`、`count`〔每開一次加 1〕、`sub/deep`、`link` → `info`，模擬 daemon 的 `procs/<名>/`）、`rmtree 路徑`（拿掉任何路徑連同底下；不給拿＝`failed`＋`RemoveRefused`）、`take`（從 `mailbox/new/` 拿走最早的一封；沒有信＝`failed`＋`MailEmpty`）、`refuse on|off`（拒收開關：開著時搬進 `new/` 那一步失敗、`EPERM`）。`--socket` 讓根夾可以放 unix socket，並在裡面 bind 一個 echo socket `sock`。`--ctl-wait` 讓 ctl 變成「做完才回」（見下面那一節；不給＝原本的「寫回來＝收到」）。`--no-max-pages` 是測試用：不跟核心談 `FUSE_MAX_PAGES`，照 Linux 4.20 以前的核心走（見「一次寫入的上限」）。`--persists PATH` 是 `settings` 的 `aos_persists`（沒給寫 `-`）；`--obey WORDS` 讓 `settings` 多一行 `aos_obey: WORDS`（例 `--obey "stop kill"`：被 register 進 daemon 時准 daemon 下這幾個字，見舊 aos-daemon 的 README（11-26 收掉，最後一版在 commit `068bfb2fb`）；沒給就沒有這行）。demo 一律擺 `mailbox/`，`attrs` 多一行 `aos_mailbox: yes`；`status` 多幾行不帶 `aos_` 的：`mail_waiting`（`new/` 幾封）、`mail_writing`（`tmp/` 幾項）、`mail_bytes`、`mail_delivered`、`mail_taken`、`mail_refused`、`mail_dropped_stale`、`mail_last_refusal`、`mail_refusing`、`mail_last_name`、`mail_last_bytes`（最後 `take` 的那封）。demo 不讀 eventfd，信等 ctl 的 `take` 才拿。
 
 `--events` 讓 demo 多擺一個事件流 `events` 與看它狀況的 `events_stats`（`last_seq`、`first_kept`、`kept`、`bytes`、`readers`、`waiting`、`dropped`、`ended` 八行），ctl 多三個字：`event 文字`（推一則）、`burst N`（一口氣推 `burst 1`…`burst N`）、`endevents`（結束這個流）。另有 `--events-oldest`、`--events-max N`、`--events-bytes N`、`--events-line N`、`--events-readers N`（給了任何一個也算 `--events`），對應 `EventLimits` 的五格。不給 `--events` 時 demo 跟以前一模一樣。
 
@@ -78,7 +79,7 @@ demo 的參數：`NAME MOUNTPOINT [--threads N] [--socket] [--ctl-wait] [--persi
 
 | 東西 | 做什麼 |
 |---|---|
-| `Fs(Options)` | 一個要掛出來的目錄。`Options`：`fsname`（實際寫成 `<fsname>:<PID>`）、`threads`（回答的線幾條，預設 1）、`root_sockets`、`on_gone`（連線沒了時叫一次） |
+| `Fs(Options)` | 一個要掛出來的目錄。`Options`：`fsname`（實際寫成 `<fsname>:<PID>`）、`threads`（回答的線幾條，預設 1）、`root_sockets`、`on_gone`（連線沒了時叫一次）、`max_pages`（測試用，`false`＝不談 `FUSE_MAX_PAGES`） |
 | `add_dir(path, sockets=false)` | 子目錄；`sockets` 允許在裡面 bind unix socket |
 | `add_text(path, Producer)` | 只讀純文字。開檔那刻叫 `Producer` 產生一份、整次讀都讀那份；size 報 0＋`direct_io`。內容用欄位表的 `to_text(…)` 產生（見下面「欄位表」） |
 | `add_json(path, 內容)` | 只讀、內容不變（`_metainfo.json`）；報真長度、可快取 |
@@ -90,6 +91,7 @@ demo 的參數：`NAME MOUNTPOINT [--threads N] [--socket] [--ctl-wait] [--persi
 | `Ctl::reply_when_done()` | 這個 ctl 改成「做完才回」：寫入等 `Action` 跑完才回來，`done`＝寫入成功、`failed`＝寫入失敗 `EIO`（見下面「做完才回的 ctl」）。要在 `mount` 之前叫；不叫＝原本的「寫回來＝收到」 |
 | `Ctl::show(f)` | 回饋的 `cmd` 怎麼寫（11-29，給 aos-daemon 的 `start -json`）：收下或拒的那一行先交給 `f`、記它回的字（例：設定整份放在指令裡時只記長度，env 不進 `status`）。在回答的線上叫、不可阻塞；要在 `mount` 之前叫；不叫＝照原樣 |
 | `Ctl::MAX_LINE` | 一次寫入最多 131072 位元組（128 KiB）；超過的整次拒，見下面「一次寫入的上限」 |
+| `Fs::ctl_max_write()` | 這次掛載 ctl 一次寫入真正的上限：通常就是 `MAX_LINE`；核心沒給 `FUSE_MAX_PAGES`（舊核心）時是 31 頁（4 KiB 頁＝126976）。給 status、log 用，看得出是不是在舊核心上 |
 | `Ctl::snapshot()` | 回饋四行的值（`Feedback` 這個欄位表），放進 status 的欄位表裡：`F(aos::procfs::Feedback, aos_ctl_, Embed)`；`Ctl::feedback()` 是同一份寫成純文字 |
 | `AOS_RECORD`、`to_text`、`to_json` | 欄位表（`aos/fields.hpp`），見下面 |
 | `kv_line` | 「名稱: 值」一行：值裡的換行換成空白、空值寫 `-`（以前的 `Kv` 拿掉了，改用欄位表） |
@@ -334,7 +336,34 @@ C++ 沒有反射，所以一個有結構的檔（`status`、`settings`、`attrs`
 | 屬性快取 | 信箱裡的一切名字與屬性都不快取（`entry_valid`、`attr_valid` 都是 0），檔用 `direct_io` |
 | `AOS_NAME_PID` 對不上、或格式不對 | 當沒給（不報錯），程式照沒給環境變數的情形走 |
 
-**一次寫入的上限（11-29，改了、有測試、審查中）**：一次寫入最多 `Ctl::MAX_LINE`＝131072 位元組（128 KiB，連行尾換行）；超過的當場 `EINVAL`、`aos_ctl_state: rejected`、`aos_ctl_error: WriteTooBig at least N bytes in one write (at most 131072)`，後半截不會被當成另一道指令。以前的洞：核心把一次 `write` 照 max_write（128 KiB）**與每次請求最多幾頁**（沒談 `FUSE_MAX_PAGES` 時是 32 頁）切成幾次 WRITE；寫的人的緩衝不對齊頁時，一次請求只到 128 KiB 減掉頁內位置，所以連 128 KiB 以內的寫入也會被切成兩次，**每一段都被當成一道指令**（改之前的 demo 量到：`link` 加 13 萬個空白再接 `l0 t` 剛好 131072 位元組，被切成 `link`（`ArgumentsBad`）與 `l0 t` 兩道；`pause` 加 20 萬個空白再接 `stop`，`stop` 照做、demo 結束）。現在：FUSE 起動時核心有提供就談 `FUSE_MAX_PAGES`（Linux 4.20 起），每次請求最多 max_write 加一頁；max_write 改成 `MAX_LINE` 加一頁（135168），所以 131072 以內的寫入不管緩衝在哪都一次到，再大的第一段就超過 `MAX_LINE`、整次拒（第一段失敗，核心不送後面的段）。核心沒談成 `FUSE_MAX_PAGES` 的沒有這層保護【估，沒試】。信箱的寫入照舊照位置收，跟著每段變大一頁，沒別的影響（`mail.py` 照過）。`tests/ctl_wait.py` 的 `big` 驗了（預設的 ctl 與做完才回的各 4 條：131072 位元組在頁內位置 0、1、2049、4095 都是一道、131073 拒、20 萬空白後的 `stop` 沒做；對 HEAD 6319252d9 的庫跑 8 條裡 6 條失敗）。
+**一次寫入的上限（11-29，改了、有測試、審查中）**：一次寫入最多 `Ctl::MAX_LINE`＝131072 位元組（128 KiB，連行尾換行）；超過的當場 `EINVAL`、`aos_ctl_state: rejected`、`aos_ctl_error: WriteTooBig at least N bytes in one write (at most 131072)`，後半截不會被當成另一道指令。以前的洞：核心把一次 `write` 照 max_write（128 KiB）**與每次請求最多幾頁**（沒談 `FUSE_MAX_PAGES` 時是 32 頁）切成幾次 WRITE；寫的人的緩衝不對齊頁時，一次請求只到 128 KiB 減掉頁內位置，所以連 128 KiB 以內的寫入也會被切成兩次，**每一段都被當成一道指令**（改之前的 demo 量到：`link` 加 13 萬個空白再接 `l0 t` 剛好 131072 位元組，被切成 `link`（`ArgumentsBad`）與 `l0 t` 兩道；`pause` 加 20 萬個空白再接 `stop`，`stop` 照做、demo 結束）。現在：FUSE 起動時核心有提供就談 `FUSE_MAX_PAGES`（Linux 4.20 起），每次請求最多 max_write 加一頁；max_write 改成 `MAX_LINE` 加一頁（135168），所以 131072 以內的寫入不管緩衝在哪都一次到，再大的第一段就超過 `MAX_LINE`、整次拒（第一段失敗，核心不送後面的段）。核心沒談成 `FUSE_MAX_PAGES` 的沒有這層保護（11-29 晚補了：上限降成 31 頁，見下一段）。信箱的寫入照舊照位置收，跟著每段變大一頁，沒別的影響（`mail.py` 照過）。`tests/ctl_wait.py` 的 `big` 驗了（預設的 ctl 與做完才回的各 4 條：131072 位元組在頁內位置 0、1、2049、4095 都是一道、131073 拒、20 萬空白後的 `stop` 沒做；對 HEAD 6319252d9 的庫跑 8 條裡 6 條失敗）。
+
+**一次 `write()` 不會變成兩道指令（11-29 晚，審查 M2 之後，改了、有測試、審查中）**：上面那段只擋住「單一緩衝、不對齊頁」那種切法；審查找到另外三條路，一次 `write()` 照樣變成兩道指令，都重現了（對 HEAD db43f43c9 的庫）：
+
+1. **writev 的緩衝太多**：核心每個緩衝至少算一頁，34 頁（`max_pages`）滿了就切。`writev` 35 個小緩衝（共 47 位元組）就變成兩次 WRITE：前 34 個一段、第 35 個一段，各當一道指令（做完才回的 ctl 兩道都跑；一般的 ctl 後段剛好碰到前段還鎖著才拿 `EBUSY`，看時機）。
+2. **整段空白超過上限**：第一段（max_write＝135168）全是空白時，以前在查大小之前就當「空寫入」回 0，核心接著送後段，後段當成一道指令。
+3. **沒有 `FUSE_MAX_PAGES` 的核心（4.20 以前）**：上面那層保護整個不在，原來的洞照舊。
+
+改的：
+
+- **ctl 開成串流**（`FOPEN_STREAM | FOPEN_NONSEEKABLE`，Linux 5.2 起）：沒有檔案位置，每次 `write()` 都從位置 0 寫起；核心把一次 `write()` 切開時，後段的位置是前面幾段的長度。回答的線看到位置不是 0（做完才回的 ctl 附加寫的第一次是它報的大小 1 GiB，也收）就拒：`EINVAL`、`aos_ctl_state: rejected`、`aos_ctl_error: WriteSplit write at offset N, not at the start: …`，`aos_ctl_cmd` 只記 `<N bytes>`（後段可能從設定的半中間開始，`Ctl::show` 認不出來，原樣記會把 env 寫進 status）。**拒過一次的那個開著的檔，之後的寫入一律拒**（`WriteSplit an earlier write on this open file …`），關掉重開才行：照短寫把剩下的重送的程式（例 Rust 的 `write_all_vectored`），重送的是新的 `write()`、位置 0，跟新指令分不出來，所以整個檔不收。只在核心的 FUSE 協議 7.31 起做這個檢查（那一定認得 `FOPEN_STREAM`）；更舊的核心同一個 fd 的第二次寫本來就從後面的位置寫，不能這樣分。
+- **查大小移到「空白」之前**：整段空白但超過上限的也整次拒（`WriteTooBig`），後段不會送來。
+- **沒談到 `FUSE_MAX_PAGES`**（舊核心，或測試用的 `Options::max_pages = false`、demo `--no-max-pages`）：一次 WRITE 最多 32 頁，所以 ctl 一次寫入的上限降成 **31 頁（4 KiB 頁＝126976 位元組）**——這麼大的單一緩衝不管在頁裡哪裡最多佔 32 頁、一次到；更大的被切時第一段至少 31 頁加 1 byte，超過上限、整次拒，後段不會送來。上限在 `WriteTooBig … (at most 126976)` 看得到，程式裡用 `Fs::ctl_max_write()` 拿（給 status、log 用；daemon 還沒接）。
+
+**用法改變**（只在 ctl 上；信箱、事件流、純文字檔都不動，`mail.py`、`events.py`、`tree.py` 照過）：
+
+- `pwrite`／`pwritev` 寫 ctl → 核心當場回 `ESPIPE`，伺服器收不到（以前照收，位置不管）。
+- **用 `O_APPEND` 開 ctl（殼的 `>>`）→ `EINVAL`**（以前照收）。原因：附加寫的位置是核心記的大小，每寫一次核心就把它記大（寫過了檔尾），下一次的位置跟「被切開的後段」分不出來；不擋的話是「有時成、有時拒」（實測：兩次 `echo … >> ctl` 第二次被拒）。開檔之後才加的附加（`fcntl` 加 `O_APPEND`、`pwritev2` 的 `RWF_APPEND`）擋不到開檔這步，照位置規則：做完才回的 ctl 第一次收、之後拒；一般的 ctl 前面寫過就拒——都是寧可拒，不會變成兩道。repo 裡沒有人用 `>>` 寫 ctl（找過）。
+- aio、io_uring 給了位置的寫入：位置不是 0 就拒（同上）。
+- 同一個 fd 寫兩次照舊是兩道指令（串流：兩次都從位置 0）。
+
+**剩下的（寫明、沒擋住）**：
+
+- **writev 緩衝太多時，前段照樣當一道指令跑**——核心給的請求裡沒有「後面還有」的記號，前段的大小也看不出是不是被切過（34 個緩衝可以只有 34 位元組），回答前段時沒辦法知道。現在保證的是「一次 `write()` 最多一道指令」，不是「被切開的就一道都不跑」：前段可能是一道被截短的指令（例 `kill main` ＋後段的 ` KILL`，前段照預設的訊號做）。`write()` 回短的長度（前段的長度），回饋是 `rejected WriteSplit`（做完才回的 ctl 一定是；一般的 ctl 後段到的時候前段多半還鎖著，那時後段拿 `EBUSY`、回饋還是前段的，看時機）。要寫 ctl 就用一個緩衝、一般的 `write()`——殼的 `echo`、Python 的 `os.write`／`open().write`、C 的 `write` 都是。
+- **舊核心上的 writev 也一樣**（32 個緩衝起就切）；**協議 7.31 以前的核心**連後段都認不出來，writev 的後段照舊會變成第二道指令。31 頁上限擋得住單一緩衝的切法。
+- 沒在真的舊核心上試過：舊核心的路是在這台（6.18）用 `--no-max-pages` 不談 `FUSE_MAX_PAGES` 模擬的（核心照預設的 32 頁切，跟舊核心一樣【估】）；協議 7.31 以前的路沒法在這台模擬，沒試。
+
+測試先寫：`tests/ctl_split.py` 35 條（`split` 每種 ctl 13 條：writev 35 個緩衝、前段照跑、照短寫重送、重開照收、135168／139264／200000 個空白後接指令、`pwrite` 位置 99 與 0、同一個 fd 寫兩次、`O_APPEND` 開檔與殼的 `>>`／`>`、`RWF_APPEND`、停得掉；`oldkernel` 每種 4 條：`--no-max-pages` 下 126976 位元組在頁內位置 0、1、3000、4095 都是一道，131072 位元組在同樣四個位置都整次拒 `at most 126976`、什麼都沒跑、一般的寫照收、停得掉；加最後一條沒有殘留）。對 HEAD db43f43c9 的庫：`split` 26 條裡 17 條失敗（一般的 ctl 的 writev 那條在 HEAD 也過：後段剛好碰到前段還鎖著、拿 `EBUSY`），`oldkernel` 起不來（HEAD 沒有 `--no-max-pages`）。審查的人的 `p2.py` 對改過的庫（daemon 在暫存副本編）：writev 35 → 只起了 `v1`、後段 `rejected WriteSplit`；135168 個空白接指令 → `WriteTooBig`；`pwrite` → `ESPIPE`；`O_APPEND` → `EINVAL`。
 
 另外發現一件會影響「一次寫入一道」的事：**bash 的 `printf 'a\nb\n' > ctl` 會拆成兩次 write**，於是兩道各自被收（或第二道撞到鎖 EBUSY），不會被當成「多行就拒」。真正一次寫兩行（例 Python `os.write(fd, b"a\nb\n")`）才會被拒。測試用的是後者。
 
@@ -394,7 +423,7 @@ C++ 讀 `status` 比玩具快 5～8 倍，寫 ctl 快約 50 倍（玩具每道�
 
 `tests/tree.py` 36 條全過（見「拿掉整棵」）。
 
-`tests/events.py` 65 條全過（見「事件流」）。加了事件流之後（連同同一天「一次寫入的上限」的改動）整個 `make test` 全過：`fields-test` 5、`run.py` 40、`ctl_wait.py` 45、`mail.py` 36、`tree.py` 36、`events.py` 65（在工作副本的一份拷貝裡編、跑，沒動 `build/`）。
+`tests/events.py` 65 條全過（見「事件流」）。加了事件流之後（連同同一天「一次寫入的上限」的改動）整個 `make test` 全過：`fields-test` 5、`run.py` 40、`ctl_wait.py` 45、`mail.py` 36、`tree.py` 36、`events.py` 65（在工作副本的一份拷貝裡編、跑，沒動 `build/`）。11-29 晚加了 `ctl_split.py`（見「一次 `write()` 不會變成兩道指令」）之後：`fields-test` 5、`run.py` 40、`ctl_wait.py` 45、`ctl_split.py` 35、`mail.py` 36、`tree.py` 36、`events.py` 65，全過（一樣在拷貝裡；`mail.py` 的 proto8 `aos-post` 用的是 repo 裡編好的那支）。
 
 `tests/run.py` 40 條全過（basic 19、kill 5、abort 3、socket 4、links 5、env 3，加最後一條「沒有殘留的行程與掛載」）。驗的有：status 八行；`pause` 後 `aos_phase: paused`；`slow 3` 進行中別人寫 `pause` 當場 busy、回饋沒動、`status` 照樣讀得到（約 5～9 ms）；兩人先開檔再先後寫第二個 EBUSY；不認得的字寫入失敗且 `rejected`；一次寫兩行被拒；收下了、做的時候失敗（`unlink` 不存在的）是 `failed`＋原因；`done` 時 error 是 `-`；`stop` 後退出、掛載與夾都沒了；`kill -9` 後 `/proc/<PID>/cwd` 馬上不見、死掛載留著、`--cleanup` 活著時不動、死了收得掉；abort；socket；symlink 隨時加、拿掉（拿掉後馬上走不到）；`AOS_NAME_PID` 三種情形（見上面「環境變數」）。
 
@@ -408,7 +437,7 @@ C++ 讀 `status` 比玩具快 5～8 倍，寫 ctl 快約 50 倍（玩具每道�
 
 ## 行數
 
-庫（`include/`＋`src/`）2671 行（欄位表 `fields.hpp` 155）；demo 593 行；測試與量測 1780 行（11-29：加了事件流 `src/events.cpp`、`demo/events.*`、`tests/events*.py`，連同同一天「一次寫入的上限」、`Ctl::show` 的改動；11-26 加了 `remove_tree` 與 `tests/tree.py` 之後是 2251、487、1338，再之前 2155、431、1189）。每個檔都在 300 行以內（最長 `demo/main.cpp`、`src/answer.cpp` 各 300）：原本 391 行的 `answer.cpp` 拆成 `answer.cpp`（分派、屬性）與 `ops.cpp`（一般節點的較長操作），信箱另三個檔。
+庫（`include/`＋`src/`）2723 行（欄位表 `fields.hpp` 155）；demo 595 行；測試與量測 1971 行（11-29 晚：一次 `write()` 不會變成兩道指令、`tests/ctl_split.py`；之前 2671、593、1780。11-29：加了事件流 `src/events.cpp`、`demo/events.*`、`tests/events*.py`，連同同一天「一次寫入的上限」、`Ctl::show` 的改動；11-26 加了 `remove_tree` 與 `tests/tree.py` 之後是 2251、487、1338，再之前 2155、431、1189）。每個檔都在 300 行以內，只有 `demo/main.cpp` 302（`src/answer.cpp` 300）：原本 391 行的 `answer.cpp` 拆成 `answer.cpp`（分派、屬性）與 `ops.cpp`（一般節點的較長操作），信箱另三個檔。
 
 ## 還沒做的
 

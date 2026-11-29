@@ -15,8 +15,6 @@ namespace {
 constexpr uint32_t MAX_WRITE = Ctl::MAX_LINE + 4096;
 // 核心要求讀的緩衝至少放得下 header＋write_in＋max_write
 constexpr size_t BUF_SIZE = MAX_WRITE + 64 * 1024;
-// 做完才回的 ctl 報的大小：寫入不過檔尾，核心才讓先開好檔的人並行寫進來（拿到 EBUSY），不排在前一個人的鎖後面
-constexpr uint64_t WAIT_CTL_SIZE = 1ull << 30;
 
 uint32_t type_bits(Kind k) {
     switch (k) {
@@ -156,14 +154,16 @@ void Fs::Impl::dispatch(const char* buf, size_t len) {
         }
         o.max_readahead = ii.max_readahead;
         o.flags = 0;   // 不談選用功能（除了下面的 MAX_PAGES）：O_TRUNC 改走 SETATTR、沒有 writeback cache
-        // 一次請求最多幾頁：預設 32 頁（4 KiB 頁＝128 KiB），寫的人的緩衝不對齊頁時一次 WRITE 只到 128 KiB 減掉頁內位置，
-        // 一次寫入會被切成兩次（後半截會被當成另一道指令）。要到 max_write 加一頁才不管緩衝在哪都一次到（Linux 4.20 起）
-        if (ii.flags & FUSE_MAX_PAGES) {
-            long pg = sysconf(_SC_PAGESIZE);
-            if (pg <= 0) pg = 4096;
-            o.flags |= FUSE_MAX_PAGES;
-            o.max_pages = static_cast<uint16_t>((MAX_WRITE + pg - 1) / pg + 1);
-        }
+        // 一次請求最多幾頁：預設 32 頁，緩衝不對齊頁時 128 KiB 的寫入會被切成兩次；談 FUSE_MAX_PAGES（4.20 起）到 max_write 加一頁。
+        // 沒談到（舊核心、opt.max_pages=false）ctl 一次寫入降成 31 頁：單一緩衝最多佔 32 頁、一次到，更大的第一段就超過、整次拒
+        long pg = sysconf(_SC_PAGESIZE) > 0 ? sysconf(_SC_PAGESIZE) : 4096;
+        bool mp = (ii.flags & FUSE_MAX_PAGES) && opt.max_pages;
+        if (mp) o.flags |= FUSE_MAX_PAGES;
+        if (mp) o.max_pages = static_cast<uint16_t>((MAX_WRITE + pg - 1) / pg + 1);
+        ctl_limit = mp ? Ctl::MAX_LINE : std::min<size_t>(Ctl::MAX_LINE, static_cast<size_t>(31 * pg));
+        // 7.31 起的核心一定認得 FOPEN_STREAM（Linux 5.2 加的）：ctl 開成串流，write() 被切開的後段位置大於 0，認得出來（op_write）；
+        // 更舊的不認得，同一個 fd 的第二次寫本來就從後面的位置寫，不能這樣分
+        ctl_stream = o.minor >= 31;
         o.max_background = 16;
         o.congestion_threshold = 12;
         o.max_write = MAX_WRITE;

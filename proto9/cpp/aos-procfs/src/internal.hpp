@@ -12,8 +12,13 @@
 #include <mutex>
 #include <thread>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace aos::procfs {
+
+// 做完才回的 ctl 報的大小：寫入不過檔尾，核心才讓先開好檔的人並行寫進來（拿到 EBUSY），不排在前一個人的鎖後面。
+// 一般的 ctl 報 0。op_write 也拿它認「附加寫的第一次」的位置
+constexpr uint64_t WAIT_CTL_SIZE = 1ull << 30;
 
 // ---------- 指令檔 ----------
 
@@ -45,7 +50,9 @@ struct Ctl::Impl : std::enable_shared_from_this<Ctl::Impl> {
 
     static constexpr int HELD = -1;       // write 的回傳：收下了、回覆留著（做完才回）
     // 回答的線上叫：0＝收下（或空寫入），HELD＝收下、回覆留著，否則 errno（EBUSY／EINVAL）。
-    int write(std::string_view data, uint64_t unique = 0, uint32_t size = 0);
+    // limit＝這次掛載一次寫入的上限（Fs::ctl_max_write）；refuse 不空＝回答的線已經看出這次 WRITE 不能收（被切開的後段），照它拒
+    int write(std::string_view data, uint64_t unique = 0, uint32_t size = 0, size_t limit = Ctl::MAX_LINE,
+              std::string_view refuse = {});
     bool interrupt(uint64_t unique);      // 那次 WRITE 還留著就回 EINTR、回 true
     void cancel_pending(int err);         // 留著的那次（有的話）回 err
     void detach();                        // 之後不再回覆（Fs 要關 /dev/fuse 之前）
@@ -202,6 +209,9 @@ struct Fs::Impl {
     std::vector<std::unique_ptr<Mailbox>> mailboxes;
     std::vector<std::unique_ptr<Events>> events;   // mount 之後不再改，回答的線讀它不用鎖
     std::unordered_map<uint64_t, Events::Impl*> evfh;   // 開著的事件流的 fh（在 mu 底下）
+    std::unordered_set<uint64_t> ctl_split;   // 寫入被核心切開過的 ctl fh：關掉之前一律拒（在 mu 底下）
+    std::atomic<size_t> ctl_limit{Ctl::MAX_LINE};   // ctl 一次寫入的上限：INIT 時照核心給不給 FUSE_MAX_PAGES 定
+    std::atomic<bool> ctl_stream{false};  // 核心夠新（協議 7.31 起，一定認得 FOPEN_STREAM）：每次 write() 的第一段位置是 0
 
     int fd = -1;
     std::mutex nmu;                       // 寫通知（notify_gone）與 unmount 關 fd 互斥：不往關掉、可能被別人拿去用的 fd 寫

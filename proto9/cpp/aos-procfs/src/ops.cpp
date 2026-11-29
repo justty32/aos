@@ -104,9 +104,20 @@ void Fs::Impl::op_open(const Req& r, Lock& lk, Node& node) {
             reply(r.h.unique, EBUSY);
             return;
         }
-        o.open_flags = FOPEN_DIRECT_IO;
+        // O_APPEND（`>>`）不給開：附加寫的位置是核心記的大小，每寫一次核心就把它記大（寫過了檔尾），
+        // 下一次的位置跟「被切開的後段」分不出來（見 op_write）；與其有時成有時拒，不如一律拒
+        if (oi.flags & O_APPEND) {
+            reply(r.h.unique, EINVAL);
+            return;
+        }
+        lk.lock();
+        o.fh = next_fh++;   // 自己的 fh：切開過的那個開著的檔記在 ctl_split，RELEASE 時丟（release_fh）
+        lk.unlock();
+        // 串流（沒有檔案位置）：每次 write() 都從位置 0 寫起，核心把一次 write() 切成幾次 WRITE 時
+        // 後段的位置是前面幾段的長度，op_write 認得出來、拒；pwrite 由核心當場回 ESPIPE
+        o.open_flags = FOPEN_DIRECT_IO | FOPEN_STREAM | FOPEN_NONSEEKABLE;
         // 做完才回的寫入會在核心裡拿著這個檔的鎖等；先開好檔的第二個人要能當場拿到 EBUSY，不是排在鎖後面
-        //（核心只在「不寫過檔尾」時給並行寫，所以這種 ctl 的大小報得很大，見 fill_attr）
+        //（核心只在「不寫過檔尾」時給並行寫，所以這種 ctl 的大小報得很大，見 WAIT_CTL_SIZE）
         if (c->impl()->wait_done) o.open_flags |= FOPEN_PARALLEL_DIRECT_WRITES;
         reply(r.h.unique, 0, &o, sizeof o);
         return;
@@ -140,10 +151,24 @@ void Fs::Impl::op_write(const Req& r, Lock& lk, Node& node) {
         return;
     }
     Ctl* c = node.ctl;
+    // 一次 write() 不能變成兩道指令。ctl 開成串流，write() 的第一段位置一定是 0（附加寫是核心記的大小，第一次是報的大小）；
+    // 核心切開時（例：writev 的緩衝多過 max_pages、每個至少佔一頁）後段的位置是前面的長度 → 拒，
+    // 這個開著的檔之後也一律拒：照短寫把剩下的重送的人，送來的是新的 write()、位置 0，分不出來
+    std::string refuse;
+    if (ctl_split.count(wi.fh)) {
+        refuse = "WriteSplit an earlier write on this open file was refused as a piece; open ctl again";
+    } else if (ctl_stream && wi.offset != 0 && wi.offset != (c->impl()->wait_done ? WAIT_CTL_SIZE : 0)) {
+        ctl_split.insert(wi.fh);
+        // 也會是：RWF_APPEND／fcntl 加的 O_APPEND（第一次之後核心記的大小變了）、aio／io_uring 給了位置——一樣拒，寧可拒
+        refuse = "WriteSplit write at offset " + std::to_string(wi.offset) +
+                 ", not at the start: the rest of one write() the kernel cut in pieces (too many buffers in one writev?) "
+                 "or an append; refused, and so is every later write on this open file (a first piece, if any, was taken "
+                 "as a command); write the line from one buffer with plain write()";
+    }
     lk.unlock();
     size_t off = sizeof wi;
     size_t n = off < r.blen ? std::min<size_t>(wi.size, r.blen - off) : 0;
-    int err = c->impl()->write(std::string_view(r.body + off, n), r.h.unique, wi.size);
+    int err = c->impl()->write(std::string_view(r.body + off, n), r.h.unique, wi.size, ctl_limit, refuse);
     if (err == Ctl::Impl::HELD) return;   // 做完才回：做事的線做完時回
     if (err) {
         reply(r.h.unique, err);

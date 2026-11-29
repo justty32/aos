@@ -276,6 +276,8 @@ void Fs::unmount() {
 
 bool Fs::mounted() const { return impl_->is_mounted; }
 
+size_t Fs::ctl_max_write() const { return impl_->ctl_limit; }
+
 const std::string& Fs::mountpoint() const { return impl_->mnt; }
 
 }  // namespace aos::procfs

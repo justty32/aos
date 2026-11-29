@@ -65,7 +65,8 @@ public:
     // 回饋的 cmd 怎麼寫：給了就把收下（或拒）的那一行交給它、記它回的字（例：設定整份放在指令裡時只記長度，不把 env 寫進 status）。
     // 在回答的線上叫：只看字串、不可阻塞。不叫＝照原樣記。要在 Fs::mount 之前叫。
     void show(std::function<std::string(const std::string& line)> f);
-    // 一次寫入最多幾個位元組（MAX_LINE，128 KiB）；超過的整次寫入拒（rejected、EINVAL、WriteTooBig），不會被當成兩道指令
+    // 一次寫入最多幾個位元組（MAX_LINE，128 KiB）；超過的整次寫入拒（rejected、EINVAL、WriteTooBig），不會被當成兩道指令。
+    // 核心沒談到 FUSE_MAX_PAGES（Linux 4.20 以前）時上限降成 31 頁（4 KiB 頁＝126976），見 Fs::ctl_max_write
     static constexpr size_t MAX_LINE = 128 * 1024;
     // 回饋四行的值（還沒收過＝空字串，寫出來是 "-"）；在 Producer 裡叫，只拿一下鎖、不阻塞。
     Feedback snapshot() const;
@@ -192,6 +193,7 @@ struct Options {
     std::string fsname = "aosproc";    // /proc/mounts 第一欄的字首；實際是 "<fsname>:<PID>"，收屍時靠 PID 認活不活
     int threads = 1;                   // 回答的線幾條；一條就夠，多開只為了很多人同時讀
     bool root_sockets = false;         // 根夾允許 bind unix socket（同 add_dir 的 sockets）
+    bool max_pages = true;             // 測試用：false＝不跟核心談 FUSE_MAX_PAGES，照 Linux 4.20 以前的核心走（一次 WRITE 最多 32 頁）
     std::function<void()> on_gone;     // 連線沒了（被卸、被 abort）時，從最後一條回答的線叫一次；別在裡面做久的事
 };
 
@@ -226,6 +228,9 @@ public:
     // 正常結束：自己站在裡面先 chdir("/")、fusermount3 -u，失敗才 -u -z（此時順手 abort 連線好讓回答的線醒來）。
     void unmount();
     bool mounted() const;
+    // 這次掛載 ctl 一次寫入的上限（位元組）：通常 Ctl::MAX_LINE；核心沒給 FUSE_MAX_PAGES 時是 31 頁（126976）。
+    // 掛上之前是 Ctl::MAX_LINE。給 status 或 log 用，看得出是不是在舊核心上
+    size_t ctl_max_write() const;
     const std::string& mountpoint() const;
 
     struct Impl;

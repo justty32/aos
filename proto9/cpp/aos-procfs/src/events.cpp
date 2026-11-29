@@ -232,6 +232,7 @@ bool Fs::Impl::ev_read(const Req& r, Lock& lk) {
 
 void Fs::Impl::release_fh(uint64_t fh) {
     fhs.erase(fh);
+    ctl_split.erase(fh);
     auto e = evfh.find(fh);
     if (e == evfh.end()) return;
     Events::Impl* ev = e->second;

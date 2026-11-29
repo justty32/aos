@@ -25,11 +25,11 @@ namespace {
 
 namespace pf = aos::procfs;
 
-const char* USAGE = "aos-procfs-demo [NAME MOUNTPOINT] [--threads N] [--socket] [--ctl-wait] [--persists PATH] [--obey WORDS] [--mail-* N] [--events...] | --cleanup PATH [--force]";
+const char* USAGE = "aos-procfs-demo [NAME MOUNTPOINT] [--threads N] [--socket] [--ctl-wait] [--no-max-pages] [--persists PATH] [--obey WORDS] [--mail-* N] [--events...] | --cleanup PATH [--force]";
 
 const char* HELP = R"(aos-procfs-demo - A minimal aos proc served over FUSE.
 
-usage: aos-procfs-demo NAME MOUNTPOINT [--threads N] [--socket] [--ctl-wait] [--persists PATH] [--obey WORDS] [--mail-* N] [--events...]
+usage: aos-procfs-demo NAME MOUNTPOINT [--threads N] [--socket] [--ctl-wait] [--no-max-pages] [--persists PATH] [--obey WORDS] [--mail-* N] [--events...]
        aos-procfs-demo --cleanup PATH [--force]
 
 Without NAME and MOUNTPOINT it uses $AOS_NAME and $AOS_MOUNT (set by aos-daemon), but only
@@ -51,6 +51,7 @@ flags:
   --ctl-wait       a write to ctl returns only when the command is done: done = the write
                    succeeds, failed = the write fails with EIO (the reason is in status);
                    without it a write returns as soon as the command is accepted
+  --no-max-pages   for tests: act as on kernels before Linux 4.20 (no FUSE_MAX_PAGES)
   --persists PATH  value of aos_persists in settings (default -)
   --obey WORDS     add "aos_obey: WORDS" to settings: the ctl words a daemon this proc is
                    registered with may use on it, e.g. "stop kill" (default: no line, only rm)
@@ -124,7 +125,7 @@ void echo_server(int lfd) {
 int main(int argc, char** argv) {
     std::vector<std::string> pos;
     int threads = 1;
-    bool sock = false, force = false, ctl_wait = false;
+    bool sock = false, force = false, ctl_wait = false, no_max_pages = false;
     std::string persists, obey, clean;
     DemoMail dm;
     DemoEvents de;
@@ -142,8 +143,8 @@ int main(int argc, char** argv) {
                 threads = std::stoi(need("--threads"));
             } else if (a == "--socket") {
                 sock = true;
-            } else if (a == "--ctl-wait") {
-                ctl_wait = true;
+            } else if (a == "--ctl-wait" || a == "--no-max-pages") {
+                (a == "--ctl-wait" ? ctl_wait : no_max_pages) = true;
             } else if (a == "--persists") {
                 persists = need("--persists");
             } else if (a == "--obey") {
@@ -199,6 +200,7 @@ int main(int argc, char** argv) {
     pf::Options opt;
     opt.threads = threads;
     opt.root_sockets = sock;
+    opt.max_pages = !no_max_pages;
     opt.on_gone = wake;
     pf::Fs fs(opt);
     pf::Ctl* ctl = nullptr;

@@ -51,12 +51,11 @@ bool Ctl::Impl::open_ok() const {
     return !busy;
 }
 
-int Ctl::Impl::write(std::string_view data, uint64_t unique, uint32_t size) {
+int Ctl::Impl::write(std::string_view data, uint64_t unique, uint32_t size, size_t limit, std::string_view refuse) {
     std::string line = trim(data);
     std::lock_guard<std::mutex> g(mu);
     // 鎖著時一律先擋、不動回饋：先搶到的人的回饋才不會被蓋掉（草稿第 6 節）
     if (busy) return EBUSY;
-    if (line.empty()) return 0;   // `echo > ctl` 這種空寫入：沒有指令，什麼都不動
 
     auto shown = [&] { return show ? show(line) : line; };
     auto reject = [&](std::string why) {
@@ -66,11 +65,21 @@ int Ctl::Impl::write(std::string_view data, uint64_t unique, uint32_t size) {
         error = std::move(why);
         return EINVAL;
     };
-    // 一次寫入太大：核心照 max_write（answer.cpp 的 MAX_WRITE，比 MAX_LINE 大一頁）切成幾次 WRITE；第一段就超過 MAX_LINE，
-    // 整次拒，後面的段不會送來，所以後半截不會被當成另一道指令。size 是這次 WRITE 的長度（data 可能比它短）
+    if (!refuse.empty()) {
+        // 被核心切開的後段（op_write 看出來的）。cmd 只記長度：後段可能從設定的半中間開始，show 認不出來、會把 env 原樣記下
+        ++count;
+        cmd = "<" + std::to_string(std::max<size_t>(data.size(), size)) + " bytes>";
+        state = "rejected";
+        error = std::string(refuse);
+        return EINVAL;
+    }
+    // 一次寫入太大：核心照 max_write（answer.cpp 的 MAX_WRITE，比 MAX_LINE 大一頁）切成幾次 WRITE；第一段就超過上限，
+    // 整次拒，後面的段不會送來，所以後半截不會被當成另一道指令。size 是這次 WRITE 的長度（data 可能比它短）。
+    // 要在「空白」之前查：整段空白的第一段回 0 的話，核心會接著送後段，後段就被當成一道指令了
     size_t got = std::max<size_t>(data.size(), size);
-    if (got > Ctl::MAX_LINE)
-        return reject("WriteTooBig at least " + std::to_string(got) + " bytes in one write (at most " + std::to_string(Ctl::MAX_LINE) + ")");
+    if (got > limit)
+        return reject("WriteTooBig at least " + std::to_string(got) + " bytes in one write (at most " + std::to_string(limit) + ")");
+    if (line.empty()) return 0;   // `echo > ctl` 這種空寫入：沒有指令，什麼都不動
     size_t nl = std::count(line.begin(), line.end(), '\n');
     if (nl > 0) return reject("LinesTooMany " + std::to_string(nl + 1) + " lines in one write");
 
