@@ -802,6 +802,9 @@ def build_inside(args):
     deep = deep_cover_problems(ns, places=pns, extra=[("hide (--hide)", expand_hide(h)) for h in args.hide or []])
     if deep:
         raise PackError("%s; refused:\n  %s" % (DEEP_COVER, "\n  ".join(deep)))
+    nest = child_nest_problems(ns, pns)  # the daemon's nesting rule (main's 【擬】): said at build, not only at start -in
+    if nest:
+        raise PackError("%s; refused:\n  %s" % (CHILD_NEST, "\n  ".join(nest)))
     pnet, puid = ppj.get("net", "none"), ppj.get("uid", 0)
     if args.net == "host" and pnet != "host":
         raise PackError("--net host: the parent pack has its own network namespace (net none); a child cannot have the host's")
@@ -2068,6 +2071,16 @@ def deep_cover_problems(ns, places=(), extra=()):
             fix = ("hide the whole first-level folder (--hide %s)" % first if "hide" in what else
                    "put it at the first level (%s/%s) or outside the writable place" % (hd, rest[-1]))
             fix += " (the writable place is the parent pack's)"
+        elif n_places:  # a child's own --rw place (its SRC a path in the parent's sky): only the pinned form starts
+            src = h.get("src") or "SRC"
+            inner = "%s/%s" % (src.rstrip("/"), rest[0])
+            fix = ("point the --rw deeper, bound where that folder shows in the parent's sky: instead of --rw %s=%s use "
+                   "--rw %s=%s (aos-daemon refuses a child's writable source inside a writable folder placed elsewhere)"
+                   % (hd, src, inner, inner))
+            if "hide" in what:
+                fix += ", or hide the whole first-level folder (--hide %s)" % first
+            else:
+                fix += ", or put it at the first level (%s/%s) or outside the writable place" % (hd, rest[-1])
         else:
             src = h.get("src") or "SRC"
             # L-3 of the second review of rule 10: instead of, not as well (two --rw sources nested: rule 9 refuses)
@@ -2085,6 +2098,51 @@ def deep_cover_problems(ns, places=(), extra=()):
 
 DEEP_COVER = ("N-1: a cover (hide, --at, a nested --rw, any entry) must be at the first level of a writable --rw place "
               "or outside it, and its path in the sky must not go through a symlink")
+
+
+def child_nest_problems(ns, places):
+    """The child's side of aos-daemon's rule "writable sources may not be nested" (main's 【擬】 of commit 11e3f452f,
+    revertable on its own: if the daemon drops the rule, drop this check with it). A child (--inside / --in) --rw
+    DST=SRC whose SRC (a path in the parent's sky) is strictly inside the folder of a writable bind already in the sky
+    (the parent's, or one of the child's own mounted before it) must be bound exactly where that folder already shows
+    (the parent's: DST == SRC; "the same folder seen twice", a mount point the proc cannot rename); placed elsewhere,
+    the proc could rename the folder through the outer place and take this mount, with any cover in it, along.
+    A SRC that holds such a folder (the outer one mounted later) is refused too (the daemon's one exception there, a
+    parent with nested writable binds already pinned, is not looked for: pack never builds such a parent). The same
+    folder twice is not nested. ns: the child's entries in mount order; places: the parent's sky (its ns, or the
+    running parent's ns.json). Returns problem lines; [] = fine."""
+    def writable(e):
+        return (isinstance(e, dict) and e.get("rw") and e.get("type") not in ("tmpfs", "proc", "dev", "aos", "symlink")
+                and isinstance(e.get("dst"), str))
+
+    def inside(a, b):  # a strictly inside b
+        return a != b and a.startswith(b.rstrip("/") + "/")
+
+    held = [("the parent's writable bind", e["dst"], e["dst"]) for e in places if writable(e)]  # (what, folder, at)
+    probs = []
+    for e in ns:
+        if not (writable(e) and e.get("type") == "bind" and isinstance(e.get("src"), str)):
+            continue
+        dst, src = e["dst"], e["src"]
+        for what, folder, at in held:
+            if inside(src, folder):
+                shows = at.rstrip("/") + src[len(folder.rstrip("/")):]
+                if dst != shows:
+                    probs.append("--rw %s=%s: its source %s is inside the folder of %s at %s (writable sources may "
+                                 "not be nested): through %s the proc could rename the folder and take this mount, "
+                                 "with any cover in it, along. Bind it exactly where that folder already shows "
+                                 "(--rw %s=%s: the same folder seen twice is pinned, it cannot be renamed), or use a "
+                                 "folder that is not inside another writable one" % (dst, src, src, what, at, at, shows, src))
+            elif inside(folder, src):
+                probs.append("--rw %s=%s: its source %s holds the folder of %s at %s (writable sources may not be "
+                             "nested; the outer one is mounted later): bind the inner folder where it shows instead, "
+                             "or use folders that do not contain each other" % (dst, src, src, what, at))
+        held.append(("this pack's --rw %s" % dst, src, dst))
+    return list(dict.fromkeys(probs))
+
+
+CHILD_NEST = ("aos-daemon's rule (writable sources may not be nested; main's 【擬】, start -in refuses it too): a child "
+              "--rw whose source is inside a writable folder must be bound where that folder already shows")
 
 
 def pack_rw_sources(pj):
@@ -2431,9 +2489,14 @@ def run_in(daemon, pj, argv, name, cwd="/", tmp=None, timeout=None, keep=False, 
                 raise PackError("--in %s: the running parent could change what this run trusts (%s):\n  %s"
                                 % (inside, RULE9, "\n  ".join(probs)))
             # N-1: the child's covers against the running parent's sky (the daemon's ns.json) and the child's own
-            deep = deep_cover_problems(pj["ns"] + list(extra_ns or []), places=live_ns(daemon, inside))
+            pplaces = live_ns(daemon, inside)
+            deep = deep_cover_problems(pj["ns"] + list(extra_ns or []), places=pplaces)
             if deep:
                 raise PackError("--in %s: %s; rebuild the child pack:\n  %s" % (inside, DEEP_COVER, "\n  ".join(deep)))
+            # the daemon's nesting rule (main's 【擬】), against the running parent's writable binds: before start -in
+            nest = child_nest_problems(pj["ns"] + list(extra_ns or []), pplaces)
+            if nest:
+                raise PackError("--in %s: %s; rebuild the child pack:\n  %s" % (inside, CHILD_NEST, "\n  ".join(nest)))
         path, cfg = proc_config(pj, name, argv, cwd, tmp, extra_ns)
         outs = {"stdout": cfg["stdout"], "stderr": cfg["stderr"]}
         if inside:

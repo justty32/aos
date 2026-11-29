@@ -335,13 +335,29 @@ def tests(x, live, tmp):
     with open(P("work/sub/f"), "w") as f:
         f.write("f\n")
     build(P("par"), "--base", "/", L("hello"), L("hider"), "--pids", "40", "--rw", "/work=" + P("work"))
+    # aos-daemon's nesting rule (main's 【擬】, commit 11e3f452f): a child's writable source inside the parent's
+    # writable folder only where it already shows (pinned in place); --rw /out=/work/sub is refused, at build already
+    ro = C.sh([sys.executable, C.PACK, "build", "-o", P("kidold"), "--inside", P("par"), "--rw", "/out=/work/sub"])
+    check("--inside: --rw /out=/work/sub (a folder inside the parent's writable /work, placed elsewhere) refused at "
+          "build with the daemon's rule and the pinned form as advice; no pack.json",
+          ro.returncode == 2 and "Traceback" not in ro.stderr and "may not be nested" in ro.stderr
+          and "--rw /work/sub=/work/sub" in ro.stderr and not os.path.lexists(P("kidold/pack.json")),
+          (ro.returncode, ro.stderr[-500:]))
     out = build(P("kid"), "--inside", P("par"), "--pids", "8", "--hide", "/etc/greeting", "--hide", "/work/secret",
-                "--rw", "/out=/work/sub")
+                "--rw", "/work/sub=/work/sub")
     build(P("kid2"), "--inside", P("par"))
+    # an older child pack.json with the refused form (made by hand or by an older tool): run --in refuses it below
+    shutil.copytree(P("kid"), P("kidold2"))
+    kjo = load(P("kidold2"))
+    for e in kjo["ns"]:
+        if e.get("rw"):
+            e["dst"] = "/out"
+    with open(os.path.join(P("kidold2"), "pack.json"), "w") as f:
+        json.dump(kjo, f)
     kj = load(P("kid"))
     RECORD["inside_build"] = {"output": out.strip(), "pack": kj}
     check("--inside: the child pack has only its own narrowing entries (rw place, two hides with the parent's hide-file)",
-          kj["ns"] == [{"type": "bind", "src": "/work/sub", "dst": "/out", "rw": True},
+          kj["ns"] == [{"type": "bind", "src": "/work/sub", "dst": "/work/sub", "rw": True},
                        {"type": "bind", "src": "/.aos/pack/hide-file", "dst": "/etc/greeting"},
                        {"type": "bind", "src": "/.aos/pack/hide-file", "dst": "/work/secret"}]
           and kj.get("inside") == P("par") and kj["locks"]["cgroup"] == {"pids.max": "8"}, kj)
@@ -355,7 +371,7 @@ def tests(x, live, tmp):
         forker = ("import os,time\nk=0\nfor i in range(60):\n    try:\n        p=os.fork()\n    except OSError:\n        break\n"
                   "    if p==0:\n        time.sleep(2); os._exit(0)\n    k+=1\nprint('forked', k)\n")
         script = ("cat /proc/self/cgroup; echo \"greeting=[$(cat /etc/greeting)] secret=[$(cat /work/secret)] f=$(cat /work/sub/f)\"; "
-                  "hello; echo w > /out/w && echo wrote; "
+                  "hello; echo w > /work/sub/w && echo wrote; "
                   "echo \"own=$(cat /.aos/pack/limits/pids) parent=$(cat /.aos/parent/limits/pids) env=$AOS_PACK_PARENT\"; "
                   "echo \"desc=[$(cat /.aos/pack/description)] pdesc=[$(cat /.aos/parent/description)]\"; "
                   "echo \"siblings=$(ls -A /.aos/parent/.children | wc -l) top=$(ls -A /.aos | tr '\\n' ,)\"; "
@@ -373,8 +389,8 @@ def tests(x, live, tmp):
         check("--in: its cgroup is under the parent's (p-par-N/p-kid-M/self)", re.search(r"^0::.*/p-par-\d+/p-kid-\d+/self$", o, re.M), o)
         check("--in: the child's hides apply in the parent's sky (/etc/greeting, /work/secret empty); the parent's rw /work is there",
               "greeting=[] secret=[] f=f" in o and "hello from the hello layer: \n" in o, o)
-        check("--in: --rw /out=/work/sub (a place under the parent's writable bind) lands on the host folder",
-              "wrote" in o and open(P("work/sub/w")).read() == "w\n", o)
+        check("--in: --rw /work/sub=/work/sub (a place under the parent's writable bind, pinned where it shows) lands "
+              "on the host folder", "wrote" in o and open(P("work/sub/w")).read() == "w\n", o)
         m = re.search(r"forked (\d+)", o)
         check("--in: the child's tighter pids.max 8 applies (forked fewer than 8)", m and int(m.group(1)) < 8, o)
         check("--in: the child reads its own /.aos/pack/limits/pids (8) and the parent's at /.aos/parent (40); "
@@ -413,6 +429,13 @@ def tests(x, live, tmp):
         check("--in, uid 1 parent: the child (uid 1) reads its own pids 5 and the parent's 30; no .children left",
               r.returncode == 0 and "uid=1 own=5 parent=30" in r.stdout
               and not os.path.lexists(os.path.join(P("par1"), "aos", ".children")), r)
+        rk = C.sh([sys.executable, C.PACK, "run", P("kidold2"), "--reuse", "--in", "par", "--name", "kidold2", "--",
+                   "/bin/echo", "RAN"], env=env)
+        check("--in: an older child pack.json with --rw /out=/work/sub: run --in refused by the tool before start -in "
+              "(the daemon's rule, said by the tool), nothing ran",
+              rk.returncode == 2 and "Traceback" not in rk.stderr and "may not be nested" in rk.stderr
+              and "ConfigBad" not in rk.stderr and "RAN" not in rk.stdout
+              and not os.path.lexists(os.path.join(P("par"), "aos", ".children")), (rk.returncode, rk.stderr[-500:]))
         rr = C.sh([sys.executable, C.PACK, "run", P("kid"), "--", "/bin/true"])
         rr2 = C.sh([sys.executable, C.PACK, "run", P("par"), "--reuse", "--in", "par", "--", "/bin/true"], env=env)
         rr3 = C.sh([sys.executable, C.PACK, "build", "-o", P("kid3"), "--inside", P("par"), L("tools")])
@@ -1094,13 +1117,15 @@ def n1r2_tests(x, P, L, pack_cmd, edit_json, no_tb):
           "/w/a/secret refused; an entry hidden by a later one refused; shallow first is fine)",
           u1 and u2 and not u3, (u1, u2, u3))
 
-    # H-1 and L-2 with --inside: --rw /c/a=/w/x --rw /c=/w --hide /c/a/secret: /c first, the hide looked up in /w/x
+    # H-1 and L-2 with --inside: --rw /c/a=/w --rw /c=/w --hide /c/a/x: /c first, the hide looked up in /w/x (the
+    # place on top, /c/a); looked up through /c it would be /w/a/x, not there. (Was --rw /c/a=/w/x: aos-daemon's
+    # nesting rule, main's 【擬】, refuses a child's source inside the parent's writable /w placed elsewhere.)
     build(P("r2par"), "--base", "/", L("hello"), "--rw", "/w=" + W)
-    r = pack_cmd("build", "-o", P("r2k1"), "--inside", P("r2par"), "--rw", "/c/a=/w/x", "--rw", "/c=/w",
-                 "--hide", "/c/a/secret")
-    check("sec N-1 r2 H-1, L-2: build --inside --rw /c/a=/w/x --rw /c=/w --hide /c/a/secret: /c before /c/a, and the "
+    r = pack_cmd("build", "-o", P("r2k1"), "--inside", P("r2par"), "--rw", "/c/a=/w", "--rw", "/c=/w",
+                 "--hide", "/c/a/x")
+    check("sec N-1 r2 H-1, L-2: build --inside --rw /c/a=/w --rw /c=/w --hide /c/a/x: /c before /c/a, and the "
           "hide is made (looked up in /w/x, the place on top)",
-          r.returncode == 0 and order(P("r2k1"), "/c", "/c/a", "/c/a/secret"), (r.returncode, r.stderr[-300:]))
+          r.returncode == 0 and order(P("r2k1"), "/c", "/c/a", "/c/a/x"), (r.returncode, r.stderr[-300:]))
 
     # M-1: a layer symlink x -> /w/a; --rw /x/secret=B, --hide /x/secret, and the same in a child pack: refused
     sl = P("r2sl")
@@ -1125,9 +1150,10 @@ def n1r2_tests(x, P, L, pack_cmd, edit_json, no_tb):
           (r.returncode, r.stderr[-400:]))
 
     # L-3: a child's first-level hide is still there at the parent's path: a note says so
-    r = pack_cmd("build", "-o", P("r2k3"), "--inside", P("r2par"), "--rw", "/c=/w/a", "--hide", "/c/secret")
-    check("sec N-1 r2 L-3: build --inside --rw /c=/w/a --hide /c/secret builds with a note naming /w/a/secret",
-          r.returncode == 0 and "/w/a/secret" in r.stdout + r.stderr and "note" in r.stdout + r.stderr,
+    # (was --rw /c=/w/a --hide /c/secret: refused now by aos-daemon's nesting rule, main's 【擬】)
+    r = pack_cmd("build", "-o", P("r2k3"), "--inside", P("r2par"), "--rw", "/c=/w", "--hide", "/c/a")
+    check("sec N-1 r2 L-3: build --inside --rw /c=/w --hide /c/a builds with a note naming /w/a",
+          r.returncode == 0 and "still at /w/a " in r.stdout + r.stderr and "note" in r.stdout + r.stderr,
           (r.returncode, r.stdout[-400:], r.stderr[-300:]))
 
     # L-4: a DST in pack.json that is not a normal absolute path (.., ., //, a trailing /): pack run refused
@@ -1267,7 +1293,8 @@ def n1r4_tests(x, P, L, pack_cmd, edit_json, no_tb):
           r.returncode == 2 and no_tb(r) and "symlink" in r.stderr and not os.path.lexists(P("r4l3/pack.json")),
           (r.returncode, r.stderr[-300:]))
     # L-3 at run --in: built fine (/w/x a folder), then W/x becomes a symlink: run --in refused, nothing ran
-    build(P("r4kid3"), "--inside", P("r4par3"), "--rw", "/c=/w/x")
+    # (pinned where it shows, --rw /w/x=/w/x: aos-daemon's nesting rule, main's 【擬】, refuses /c=/w/x)
+    build(P("r4kid3"), "--inside", P("r4par3"), "--rw", "/w/x=/w/x")
     os.rmdir(W3 + "/x")
     os.symlink("real", W3 + "/x")
     path, _ = pk.proc_config(load(P("r4par3")), "r4par3", ["/usr/bin/sleep", "600"], "/", P(""))
@@ -1285,7 +1312,7 @@ def n1r4_tests(x, P, L, pack_cmd, edit_json, no_tb):
             x.d.ctl("forget -k r4par3")
         except pk.PackError:
             pass
-    check("sec N-1 r4 L-3: child --rw /c=/w/x, then W/x becomes a symlink: run --in refused by the tool, nothing ran",
+    check("sec N-1 r4 L-3: child --rw /w/x=/w/x, then W/x becomes a symlink: run --in refused by the tool, nothing ran",
           r.returncode == 2 and no_tb(r) and "symlink" in r.stderr and "RAN" not in r.stdout
           and "StartFailed" not in r.stderr,  # the tool says it, not only aos-daemon (it refuses too: O_NOFOLLOW)
           (r.returncode, r.stdout[-200:], r.stderr[-300:]))

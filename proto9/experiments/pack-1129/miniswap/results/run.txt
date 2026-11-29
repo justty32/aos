@@ -1,41 +1,41 @@
-miniswap: swap mini's aos/base and llm kernel into packs (2026-11-29 18:20, N=20)
-leftovers before: procs 0, mounts 0, scopes 0, tmps 0 (info: aos-daemon scopes 1, aos-mini runs 0)
+miniswap: swap mini's aos/base and llm kernel into packs (2026-11-29 18:32, N=20)
+leftovers before: procs 0, mounts 0, scopes 0, tmps 0 (info: aos-daemon scopes 0, aos-mini runs 0)
 
 == part 1: aos/base as a pack
-llm kernel for the pack (aos/llm/fake's config) on the machine: /tmp/pk1129m-p3dtv5o1/llm-base/1-llm-580900 (socket up in 73 ms)
-$ pack build -o /tmp/pk1129m-p3dtv5o1/pack-base --base / /home/lorkhan/repo/aos/proto9/experiments/pack-1129/miniswap/layers/mstools --at /tmp/pk1129m-p3dtv5o1/llm-base/1-llm-580900=/tmp/pk1129m-p3dtv5o1/llm-base/1-llm-580900 --rw /work=/tmp/pk1129m-p3dtv5o1/work --cpu 20% --mem 512M --pids 64 --env HOME=/work --env AOS_ENV=/tmp/pk1129m-p3dtv5o1/llm-base/1-llm-580900 --desc aos/base as a pack: host system, 20% CPU, 512M, 64 pids, mini's llm kernel (fake)
-  built /tmp/pk1129m-p3dtv5o1/pack-base/pack.json in 4.5 ms
-  layers: host(base), mstools(static), 1-llm-580900(live)
+llm kernel for the pack (aos/llm/fake's config) on the machine: /tmp/pk1129m-x6ft_0gb/llm-base/1-llm-700072 (socket up in 54 ms)
+$ pack build -o /tmp/pk1129m-x6ft_0gb/pack-base --base / /home/lorkhan/repo/aos/proto9/experiments/pack-1129/miniswap/layers/mstools --at /tmp/pk1129m-x6ft_0gb/llm-base/1-llm-700072=/tmp/pk1129m-x6ft_0gb/llm-base/1-llm-700072 --rw /work=/tmp/pk1129m-x6ft_0gb/work --cpu 20% --mem 512M --pids 64 --env HOME=/work --env AOS_ENV=/tmp/pk1129m-x6ft_0gb/llm-base/1-llm-700072 --desc aos/base as a pack: host system, 20% CPU, 512M, 64 pids, mini's llm kernel (fake)
+  built /tmp/pk1129m-x6ft_0gb/pack-base/pack.json in 4.7 ms
+  layers: host(base), mstools(static), 1-llm-700072(live)
   entries: 22 (bind 13, dev 1, overlay 1, proc 1, symlink 5, tmpfs 1)
   winners: 0
   cgroup: cpu.max=20000 100000, memory.max=536870912, memory.swap.max=0, pids.max=64
-private aos-daemon: pid 580915 (started in 10.9 ms)
+private aos-daemon: pid 700083 (started in 50.4 ms)
 PASS part1 mini probe ran: llm-kernel: aos/llm/fake: 0 answered (fake), 0 refused, 0 upstream errors; 0 of 50 used
 PASS part1 pack probe ran
 PASS part1 mask intent: mini covers /run/user/1000 (empty), the pack has no /run at all: mini 0 entries, pack /run absent
 PASS part1 pack: no /home, repo and the machine's /tmp not visible; mini: all three visible
 PASS part1 pack: HOME=/work and cwd /work writable, / read-only
-PASS part1 both: the aos/llm declaration is found by the $AOS_ENV rule and its socket path exists: mini /tmp/aos-mini-tr2wg8wr/3-llm-580936/sock, pack /tmp/pk1129m-p3dtv5o1/llm-base/1-llm-580900/sock
+PASS part1 both: the aos/llm declaration is found by the $AOS_ENV rule and its socket path exists: mini /tmp/aos-mini-lae60g81/3-llm-700110/sock, pack /tmp/pk1129m-x6ft_0gb/llm-base/1-llm-700072/sock
 PASS part1 declared kinds: mini cgroup+llm+mask, pack only llm (+ the layer mark run.py added): mini ['cgroup', 'llm', 'mask'], pack ['layer', 'llm']
 PASS part1 pids limit 64 holds in both (forks stop with EAGAIN): mini {'forks_ok': 60, 'then': 'Resource temporarily unavailable'}, pack {'forks_ok': 63, 'then': 'Resource temporarily unavailable'}
 PASS part1 memory limit 512M holds in both (a child filling 600 MB is killed): mini killed by signal 9, pack killed by signal 9
-PASS part1 both: one fake request through the declared socket answers 200: mini {"budget_before": {"requests_used": 0, "requests_limit": 50}, "model": "fake-model", "code": 200, "ms": 0.983, "answe..., pack {"budget_before": {"requests_used": 0, "requests_limit": 50}, "model": "fake-model", "code": 200, "ms": 0.882, "answe...
+PASS part1 both: one fake request through the declared socket answers 200: mini {"budget_before": {"requests_used": 0, "requests_limit": 50}, "model": "fake-model", "code": 200, "ms": 0.934, "answe..., pack {"budget_before": {"requests_used": 0, "requests_limit": 50}, "model": "fake-model", "code": 200, "ms": 0.842, "answe...
 
-$ pack build -o /tmp/pk1129m-p3dtv5o1/pack-run --base / --at /run=/run --hide /run/user/{uid}
-  built /tmp/pk1129m-p3dtv5o1/pack-run/pack.json in 0.8 ms
+$ pack build -o /tmp/pk1129m-x6ft_0gb/pack-run --base / --at /run=/run --hide /run/user/{uid}
+  built /tmp/pk1129m-x6ft_0gb/pack-run/pack.json in 1.0 ms
   layers: host(base), run(live)
   entries: 20 (bind 12, dev 1, proc 1, symlink 5, tmpfs 1)
   winners: 0
   hidden: /run/user/1000 empty-dir --hide (--at /run)
   note: --at /run=/run has no .aos/ (taken as is)
-$ pack run /tmp/pk1129m-p3dtv5o1/pack-run -- sh -c 'ls -A /run | wc -l; ls -A /run/user/1000 | wc -l; test -S /run/dbus/system_bus_socket && echo system-bus-there; XDG_RUNTIME_DIR=/run/user/1000 busctl --user --no-pager list 2>&1 | head -3'
+$ pack run /tmp/pk1129m-x6ft_0gb/pack-run -- sh -c 'ls -A /run | wc -l; ls -A /run/user/1000 | wc -l; test -S /run/dbus/system_bus_socket && echo system-bus-there; XDG_RUNTIME_DIR=/run/user/1000 busctl --user --no-pager list 2>&1 | head -3'
   38
   0
   system-bus-there
   Failed to connect to user scope bus via local transport: No such file or directory
 PASS part1 swaps now: --at /run=/run --hide /run/user/{uid} keeps /run (38 entries) and /run/user/1000 is empty (0)
 PASS part1 through that /run the session bus does not answer any more (busctl --user list fails): system-bus-there | Failed to connect to user scope bus via local transport: No such file or directory
-$ pack run /tmp/pk1129m-p3dtv5o1/pack-base -- sh -c 'cd /.aos/pack/limits && for f in * cgroup/*; do [ -f $f ] && echo "$f=$(cat $f)"; done'
+$ pack run /tmp/pk1129m-x6ft_0gb/pack-base -- sh -c 'cd /.aos/pack/limits && for f in * cgroup/*; do [ -f $f ] && echo "$f=$(cat $f)"; done'
   cpu=20%
   mem=512M
   net=none
@@ -49,7 +49,7 @@ PASS part1 the pack's limits are readable inside (/.aos/pack/limits: cpu 20%, me
 
 side by side (same probe; mini --kernels aos/base vs the pack):
   uid / uid_map                       | 0 / 0 0 1 1 1 65536                          | 0 / 0 1000 1 1 100000 65535
-  cwd (writable?)                     | /tmp/pk1129m-p3dtv5o1/minicwd (yes)          | /work (yes)
+  cwd (writable?)                     | /tmp/pk1129m-x6ft_0gb/minicwd (yes)          | /work (yes)
   HOME (writable?)                    | /home/lorkhan (yes)                          | /work (yes)
   env names                           | AOS_ENV HOME LANG LOGNAME MINI_UNIT PATH ... | AOS_ENV AOS_NAME AOS_PACK HOME LC_CTYPE PATH
   top of /                            | 25 names (the machine's /)                   | .aos .manjaro-tools bin data desktopfs-pkgs.txt dev etc l...
@@ -68,16 +68,16 @@ side by side (same probe; mini --kernels aos/base vs the pack):
   /sys/fs/cgroup/memory.max           | max                                          | error: No such file or directory
   pids: forks until refused           | 60                                           | 63
   child filling 600 MB                | killed by signal 9                           | killed by signal 9
-  $AOS_ENV                            | /tmp/aos-mini-tr2wg8wr/3-llm-580936          | /tmp/pk1129m-p3dtv5o1/llm-base/1-llm-580900
+  $AOS_ENV                            | /tmp/aos-mini-lae60g81/3-llm-700110          | /tmp/pk1129m-x6ft_0gb/llm-base/1-llm-700072
   $AOS_ENV/.aos                       | effective host_subuid host_uid interfaces... | description interfaces kernels
   $AOS_ENV/.aos/interfaces/aos        | cgroup llm mask                              | layer llm
   limits declared (cgroup cell)       | {"cpu": "20%", "mem": "512M", "pids": "64"}  | null
   mask declared                       | tmpfs /run/user/1000                         | null
   /.aos                               | error: No such file or directory             | ["layers", "pack"]
-  aos/llm path (exists?)              | /tmp/aos-mini-tr2wg8wr/3-llm-580936/sock ... | /tmp/pk1129m-p3dtv5o1/llm-base/1-llm-580900/sock (yes)
+  aos/llm path (exists?)              | /tmp/aos-mini-lae60g81/3-llm-700110/sock ... | /tmp/pk1129m-x6ft_0gb/llm-base/1-llm-700072/sock (yes)
 
 == part 2: mini's llm kernel as a live folder in a pack
-llm kernel (budget 3) on the machine: /tmp/pk1129m-p3dtv5o1/llm-llm3/1-llm-581533 (socket up in 34 ms)
+llm kernel (budget 3) on the machine: /tmp/pk1129m-x6ft_0gb/llm-llm3/1-llm-700641 (socket up in 33 ms)
 .aos in its folder (the kernel wrote all but the two run.py added: .aos/description, .aos/interfaces/aos/layer):
   .aos/description
   .aos/interfaces/aos/layer
@@ -95,67 +95,67 @@ llm kernel (budget 3) on the machine: /tmp/pk1129m-p3dtv5o1/llm-llm3/1-llm-58153
   .aos/interfaces/aos/llm/relay
   .aos/interfaces/aos/llm/status
   .aos/kernels
-its aos/llm declaration: {"kind": "socket", "path": "/tmp/pk1129m-p3dtv5o1/llm-llm3/1-llm-581533/sock", "protocol": "http/1.1", "api": "openai-completions", "base": "/v1", "models": "fake-model", "limit": "3", "status": "/tmp/pk1129m-p3dtv5o1/llm-llm3/1-llm-581533/status"}
-$ pack build -o /tmp/pk1129m-p3dtv5o1/pack-llm --base / /home/lorkhan/repo/aos/proto9/experiments/pack-1129/miniswap/layers/mstools --at /llm=/tmp/pk1129m-p3dtv5o1/llm-llm3/1-llm-581533
-  built /tmp/pk1129m-p3dtv5o1/pack-llm/pack.json in 1.2 ms
-  layers: host(base), mstools(static), 1-llm-581533(live)
+its aos/llm declaration: {"kind": "socket", "path": "/tmp/pk1129m-x6ft_0gb/llm-llm3/1-llm-700641/sock", "protocol": "http/1.1", "api": "openai-completions", "base": "/v1", "models": "fake-model", "limit": "3", "status": "/tmp/pk1129m-x6ft_0gb/llm-llm3/1-llm-700641/status"}
+$ pack build -o /tmp/pk1129m-x6ft_0gb/pack-llm --base / /home/lorkhan/repo/aos/proto9/experiments/pack-1129/miniswap/layers/mstools --at /llm=/tmp/pk1129m-x6ft_0gb/llm-llm3/1-llm-700641
+  built /tmp/pk1129m-x6ft_0gb/pack-llm/pack.json in 1.2 ms
+  layers: host(base), mstools(static), 1-llm-700641(live)
   entries: 21 (bind 12, dev 1, overlay 1, proc 1, symlink 5, tmpfs 1)
   winners: 0
-$ pack run /tmp/pk1129m-p3dtv5o1/pack-llm -- sh -c 'ls -A /llm; echo ---; /usr/bin/python3 /usr/local/lib/miniswap/llm_ask.py --sock /llm/sock --status /llm/status demo fake-model gpt-x; echo ---; /usr/bin/python3 /usr/local/lib/miniswap/llm_ask.py --sock /llm/sock --status /llm/status peek /llm/.. /tmp/pk1129m-p3dtv5o1/llm-llm3/1-llm-581533.state /tmp/pk1129m-p3dtv5o1/llm-llm3/1-llm-581533.state/budget.json; echo ---; AOS_ENV=/llm /usr/bin/python3 /usr/local/lib/miniswap/llm_ask.py where'
+$ pack run /tmp/pk1129m-x6ft_0gb/pack-llm -- sh -c 'ls -A /llm; echo ---; /usr/bin/python3 /usr/local/lib/miniswap/llm_ask.py --sock /llm/sock --status /llm/status demo fake-model gpt-x; echo ---; /usr/bin/python3 /usr/local/lib/miniswap/llm_ask.py --sock /llm/sock --status /llm/status peek /llm/.. /tmp/pk1129m-x6ft_0gb/llm-llm3/1-llm-700641.state /tmp/pk1129m-x6ft_0gb/llm-llm3/1-llm-700641.state/budget.json; echo ---; AOS_ENV=/llm /usr/bin/python3 /usr/local/lib/miniswap/llm_ask.py where'
   .aos
   relay
   sock
   status
   ---
   {"step": "before", "budget": {"requests_used": 0, "requests_limit": 3}}
-  {"step": "good", "model": "fake-model", "code": 200, "ms": 1.005, "answer": "FAKE OK (llm kernel in fake mode; no model was called)", "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}, "budget_after": {"requests_used": 1, "requests_limit": 3}}
-  {"step": "bad-model", "model": "gpt-x", "code": 403, "ms": 0.4, "error": "llm kernel: model 'gpt-x' is not allowed (allowed: fake-model)", "budget_after": {"requests_used": 1, "requests_limit": 3}}
-  {"step": "until-429", "model": "fake-model", "code": 200, "ms": 0.292, "answer": "FAKE OK (llm kernel in fake mode; no model was called)", "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}, "budget_after": {"requests_used": 2, "requests_limit": 3}}
-  {"step": "until-429", "model": "fake-model", "code": 200, "ms": 0.222, "answer": "FAKE OK (llm kernel in fake mode; no model was called)", "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}, "budget_after": {"requests_used": 3, "requests_limit": 3}}
-  {"step": "until-429", "model": "fake-model", "code": 429, "ms": 0.401, "error": "llm kernel: request budget used up (3 of 3)", "budget_after": {"requests_used": 3, "requests_limit": 3}}
+  {"step": "good", "model": "fake-model", "code": 200, "ms": 0.935, "answer": "FAKE OK (llm kernel in fake mode; no model was called)", "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}, "budget_after": {"requests_used": 1, "requests_limit": 3}}
+  {"step": "bad-model", "model": "gpt-x", "code": 403, "ms": 0.359, "error": "llm kernel: model 'gpt-x' is not allowed (allowed: fake-model)", "budget_after": {"requests_used": 1, "requests_limit": 3}}
+  {"step": "until-429", "model": "fake-model", "code": 200, "ms": 0.352, "answer": "FAKE OK (llm kernel in fake mode; no model was called)", "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}, "budget_after": {"requests_used": 2, "requests_limit": 3}}
+  {"step": "until-429", "model": "fake-model", "code": 200, "ms": 0.334, "answer": "FAKE OK (llm kernel in fake mode; no model was called)", "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}, "budget_after": {"requests_used": 3, "requests_limit": 3}}
+  {"step": "until-429", "model": "fake-model", "code": 429, "ms": 0.214, "error": "llm kernel: request budget used up (3 of 3)", "budget_after": {"requests_used": 3, "requests_limit": 3}}
   ---
   {"path": "/llm/..", "exists": true, "entries": [".aos", ".manjaro-tools", "bin", "data", "desktopfs-pkgs.txt", "dev", "etc", "lib", "lib64", "llm", "opt", "proc", "rootfs-pkgs.txt", "sbin", "snap", "swapfile", "tmp", "usr", "var"], "budget_json": "error: No such file or directory"}
-  {"path": "/tmp/pk1129m-p3dtv5o1/llm-llm3/1-llm-581533.state", "exists": false}
-  {"path": "/tmp/pk1129m-p3dtv5o1/llm-llm3/1-llm-581533.state/budget.json", "exists": false}
+  {"path": "/tmp/pk1129m-x6ft_0gb/llm-llm3/1-llm-700641.state", "exists": false}
+  {"path": "/tmp/pk1129m-x6ft_0gb/llm-llm3/1-llm-700641.state/budget.json", "exists": false}
   ---
-  {"sock": "/tmp/pk1129m-p3dtv5o1/llm-llm3/1-llm-581533/sock", "status": "/tmp/pk1129m-p3dtv5o1/llm-llm3/1-llm-581533/status", "found_by": "declaration /llm/.aos/interfaces/aos/llm", "sock_exists": false, "status_exists": false}
+  {"sock": "/tmp/pk1129m-x6ft_0gb/llm-llm3/1-llm-700641/sock", "status": "/tmp/pk1129m-x6ft_0gb/llm-llm3/1-llm-700641/status", "found_by": "declaration /llm/.aos/interfaces/aos/llm", "sock_exists": false, "status_exists": false}
 PASS part2 /llm in the pack has the kernel's folder: sock, status, relay, .aos: .aos relay sock status
 PASS part2 pack: one fake request answers 200 and the budget goes 0 -> 1: FAKE OK (llm kernel in fake mode; no model was called)
 PASS part2 pack: a model not on the list gets 403 and costs nothing: llm kernel: model 'gpt-x' is not allowed (allowed: fake-model)
 PASS part2 pack: after the budget is used up: 429 (budget 3 of 3): llm kernel: request budget used up (3 of 3)
-PASS part2 pack: the kernel's state folder (budget, ledger) is not there at all (never bound): [{"path": "/tmp/pk1129m-p3dtv5o1/llm-llm3/1-llm-581533.state", "exists": false}, {"path": "/tmp/pk1129m-p3dtv5o1/llm-llm3/1-llm-581533.state/budget.json", "exists": false}]
+PASS part2 pack: the kernel's state folder (budget, ledger) is not there at all (never bound): [{"path": "/tmp/pk1129m-x6ft_0gb/llm-llm3/1-llm-700641.state", "exists": false}, {"path": "/tmp/pk1129m-x6ft_0gb/llm-llm3/1-llm-700641.state/budget.json", "exists": false}]
 PASS part2 pack: next to /llm there is no .state folder: [".aos", ".manjaro-tools", "bin", "data", "desktopfs-pkgs.txt", "dev", "etc", "lib", "lib64", "llm", "opt", "proc", "rootfs-pkgs.txt", "sbin", "snap", "swapfile", "tmp", "usr", "var"]
-PASS part2 pack: AOS_ENV=/llm finds the declaration, but its path is the machine's path (not in the pack): {"sock": "/tmp/pk1129m-p3dtv5o1/llm-llm3/1-llm-581533/sock", "status": "/tmp/pk1129m-p3dtv5o1/llm-llm3/1-llm-581533/status", "found_by": "declaration /llm/.aos/interfaces/aos/llm", "sock_exists": f...
-ledger on the machine (/tmp/pk1129m-p3dtv5o1/llm-llm3/1-llm-581533.state/ledger.jsonl, one line per request):
-  {"result": "fake", "n": 1, "model": "fake-model", "peer_pid": 581560, "status": 200}
-  {"result": "refused", "why": "model", "model": "gpt-x", "peer_pid": 581560}
-  {"result": "fake", "n": 2, "model": "fake-model", "peer_pid": 581560, "status": 200}
-  {"result": "fake", "n": 3, "model": "fake-model", "peer_pid": 581560, "status": 200}
-  {"result": "refused", "why": "budget", "model": "fake-model", "peer_pid": 581560, "used": 3}
+PASS part2 pack: AOS_ENV=/llm finds the declaration, but its path is the machine's path (not in the pack): {"sock": "/tmp/pk1129m-x6ft_0gb/llm-llm3/1-llm-700641/sock", "status": "/tmp/pk1129m-x6ft_0gb/llm-llm3/1-llm-700641/status", "found_by": "declaration /llm/.aos/interfaces/aos/llm", "sock_exists": f...
+ledger on the machine (/tmp/pk1129m-x6ft_0gb/llm-llm3/1-llm-700641.state/ledger.jsonl, one line per request):
+  {"result": "fake", "n": 1, "model": "fake-model", "peer_pid": 700662, "status": 200}
+  {"result": "refused", "why": "model", "model": "gpt-x", "peer_pid": 700662}
+  {"result": "fake", "n": 2, "model": "fake-model", "peer_pid": 700662, "status": 200}
+  {"result": "fake", "n": 3, "model": "fake-model", "peer_pid": 700662, "status": 200}
+  {"result": "refused", "why": "budget", "model": "fake-model", "peer_pid": 700662, "used": 3}
 PASS part2 ledger on the machine has every request from the pack (200, 403, 200, 200, 429): fake refused/model fake fake refused/budget
 PASS part2 budget.json on the machine says 3 used of 3
 $ mini.py --kernels t/llm3 -- sh -c 'python3 /home/lorkhan/repo/aos/proto9/experiments/pack-1129/miniswap/layers/mstools/usr/local/lib/miniswap/llm_ask.py demo fake-model gpt-x; echo ---; python3 /home/lorkhan/repo/aos/proto9/experiments/pack-1129/miniswap/layers/mstools/usr/local/lib/miniswap/llm_ask.py peek @state'
   {"step": "before", "budget": {"requests_used": 0, "requests_limit": 3}}
-  {"step": "good", "model": "fake-model", "code": 200, "ms": 1.043, "answer": "FAKE OK (llm kernel in fake mode; no model was called)", "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}, "budget_after": {"requests_used": 1, "requests_limit": 3}}
-  {"step": "bad-model", "model": "gpt-x", "code": 403, "ms": 0.405, "error": "llm kernel: model 'gpt-x' is not allowed (allowed: fake-model)", "budget_after": {"requests_used": 1, "requests_limit": 3}}
-  {"step": "until-429", "model": "fake-model", "code": 200, "ms": 0.391, "answer": "FAKE OK (llm kernel in fake mode; no model was called)", "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}, "budget_after": {"requests_used": 2, "requests_limit": 3}}
-  {"step": "until-429", "model": "fake-model", "code": 200, "ms": 0.35, "answer": "FAKE OK (llm kernel in fake mode; no model was called)", "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}, "budget_after": {"requests_used": 3, "requests_limit": 3}}
-  {"step": "until-429", "model": "fake-model", "code": 429, "ms": 0.285, "error": "llm kernel: request budget used up (3 of 3)", "budget_after": {"requests_used": 3, "requests_limit": 3}}
+  {"step": "good", "model": "fake-model", "code": 200, "ms": 0.851, "answer": "FAKE OK (llm kernel in fake mode; no model was called)", "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}, "budget_after": {"requests_used": 1, "requests_limit": 3}}
+  {"step": "bad-model", "model": "gpt-x", "code": 403, "ms": 0.269, "error": "llm kernel: model 'gpt-x' is not allowed (allowed: fake-model)", "budget_after": {"requests_used": 1, "requests_limit": 3}}
+  {"step": "until-429", "model": "fake-model", "code": 200, "ms": 0.325, "answer": "FAKE OK (llm kernel in fake mode; no model was called)", "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}, "budget_after": {"requests_used": 2, "requests_limit": 3}}
+  {"step": "until-429", "model": "fake-model", "code": 200, "ms": 0.26, "answer": "FAKE OK (llm kernel in fake mode; no model was called)", "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}, "budget_after": {"requests_used": 3, "requests_limit": 3}}
+  {"step": "until-429", "model": "fake-model", "code": 429, "ms": 0.212, "error": "llm kernel: request budget used up (3 of 3)", "budget_after": {"requests_used": 3, "requests_limit": 3}}
   ---
-  {"path": "/tmp/aos-mini-v_k7uf1t/1-llm-581591.state", "exists": true, "entries": [], "budget_json": "error: No such file or directory"}
+  {"path": "/tmp/aos-mini-6z34t5pi/1-llm-700679.state", "exists": true, "entries": [], "budget_json": "error: No such file or directory"}
   (stderr) mini: added aos/mask/run-user innermost (a cgroup, net or llm kernel is on; --no-auto-mask leaves /run/user/1000 open)
   (stderr) llm-kernel: t/llm3: 3 answered (fake), 2 refused, 0 upstream errors; 3 of 3 used
 PASS part2 mini: one fake request answers 200 and the budget goes 0 -> 1: FAKE OK (llm kernel in fake mode; no model was called)
 PASS part2 mini: a model not on the list gets 403 and costs nothing: llm kernel: model 'gpt-x' is not allowed (allowed: fake-model)
 PASS part2 mini: after the budget is used up: 429 (budget 3 of 3): llm kernel: request budget used up (3 of 3)
-PASS part2 mini: the state folder is there but empty (an empty tmpfs over it), budget.json unreadable: {"path": "/tmp/aos-mini-v_k7uf1t/1-llm-581591.state", "exists": true, "entries": [], "budget_json": "error: No such file or directory"}
+PASS part2 mini: the state folder is there but empty (an empty tmpfs over it), budget.json unreadable: {"path": "/tmp/aos-mini-6z34t5pi/1-llm-700679.state", "exists": true, "entries": [], "budget_json": "error: No such file or directory"}
 
 == numbers (N=20, median)
-startup, one `true` start to end: mini aos/base 793.6 ms (without its llm kernel 289.3 ms, the llm kernel alone 613.8 ms); pack run (private daemon, Python, stop) 210.4 ms; daemon already running 2.66 ms
-llm kernel on the machine, start to socket up: [72.9, 33.5, 33.6] ms (under mini this is inside every start)
-request round trip (fake brain, after 2 warm-ups; two rounds where a list): machine direct [0.198, 0.181] ms; pack /llm [0.219, 0.256] ms; pack aos-base (20% CPU) via $AOS_ENV 0.284 ms; mini aos/base (20% CPU) 0.236 ms
-while a sleep runs, mini: 3 processes, RSS 33.0 MB, memory.current 15.3 MB: python3 llm_kernel.py 24.4M, sleep 2 4.2M, unshare --user 4.3M
-while a sleep runs, pack: 5 processes, RSS 40.0 MB, memory.current 14.8 MB: sleep 1.5 2.0M, aos-daemon-refer 4.7M, aos-daemon-refer 4.3M, python3 llm_kernel.py 24.7M, sleep 86400 4.3M
+startup, one `true` start to end: mini aos/base 837.6 ms (without its llm kernel 297.0 ms, the llm kernel alone 617.3 ms); pack run (private daemon, Python, stop) 199.8 ms; daemon already running 3.61 ms
+llm kernel on the machine, start to socket up: [54.0, 33.5, 33.5] ms (under mini this is inside every start)
+request round trip (fake brain, after 2 warm-ups; two rounds where a list): machine direct [0.22, 0.194] ms; pack /llm [0.187, 0.308] ms; pack aos-base (20% CPU) via $AOS_ENV 0.173 ms; mini aos/base (20% CPU) 0.244 ms
+while a sleep runs, mini: 3 processes, RSS 33.0 MB, memory.current 15.6 MB: python3 llm_kernel.py 24.4M, sleep 2 4.2M, unshare --user 4.3M
+while a sleep runs, pack: 5 processes, RSS 40.3 MB, memory.current 15.3 MB: sleep 1.5 2.0M, aos-daemon 4.8M, aos-daemon 4.4M, python3 llm_kernel.py 24.7M, sleep 86400 4.3M
 leftovers after: procs 0, mounts 0, scopes 0, tmps 0 (info: aos-daemon scopes 0, aos-mini runs 0)
 PASS leftovers: nothing of ours left (pk1129m processes, mounts, scopes, temp folders): {}
-27 checks, 0 failed (50 s)
+27 checks, 0 failed (51 s)

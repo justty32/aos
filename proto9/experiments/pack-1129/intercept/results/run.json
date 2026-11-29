@@ -4,10 +4,10 @@
   "mounts": [],
   "tmps": []
  },
- "build": "built /tmp/pk1129i-2h4i1rd1/p/pack.json in 1.4 ms\nlayers: host(base), gate(static), sched(live), bin(live), intercept(live)\nentries: 23 (bind 14, dev 1, overlay 1, proc 1, symlink 5, tmpfs 1)\nwinners: 1\n  /usr/bin/git: gate wins over host\nnote: --at /real/usr-bin=/usr/bin has no .aos/ (taken as is)\nnote: --at /demo=/home/lorkhan/repo/aos/proto9/experiments/pack-1129/intercept has no .aos/ (taken as is)\n",
+ "build": "built /tmp/pk1129i-uoiy3aec/p/pack.json in 1.4 ms\nlayers: host(base), gate(static), sched(live), bin(live), intercept(live)\nentries: 23 (bind 14, dev 1, overlay 1, proc 1, symlink 5, tmpfs 1)\nwinners: 1\n  /usr/bin/git: gate wins over host\nnote: --at /real/usr-bin=/usr/bin has no .aos/ (taken as is)\nnote: --at /demo=/home/lorkhan/repo/aos/proto9/experiments/pack-1129/intercept has no .aos/ (taken as is)\n",
  "wiring": "../local/libexec/aos-gate/gate\n/usr/bin/git\ngit version 2.56.1\ngit version 2.56.1\n/usr/bin/git gate over host\n",
  "queue": {
-  "wall": 0.9077167510986328,
+  "wall": 0.9067292213439941,
   "max_overlap": 2,
   "waits": [
    0.0,
@@ -22,7 +22,7 @@
    "14",
    "15",
    "16",
-   "19",
+   "17",
    "18"
   ],
   "go": [
@@ -30,14 +30,14 @@
    "14",
    "15",
    "16",
-   "19",
+   "17",
    "18"
   ],
   "in_proc_samples": [
    {
     "t": 0.0,
     "running": "2",
-    "queue": "2",
+    "queue": "1",
     "served": "3"
    },
    {
@@ -53,7 +53,7 @@
     "served": "3"
    },
    {
-    "t": 0.3,
+    "t": 0.301,
     "running": "2",
     "queue": "4",
     "served": "3"
@@ -117,7 +117,7 @@
     "4"
    ],
    [
-    0.041,
+    0.04,
     "2",
     "4"
    ],
@@ -162,12 +162,12 @@
     "4"
    ],
    [
-    0.132,
+    0.131,
     "2",
     "4"
    ],
    [
-    0.142,
+    0.141,
     "2",
     "4"
    ],
@@ -202,22 +202,22 @@
     "4"
    ],
    [
-    0.213,
+    0.212,
     "2",
     "4"
    ],
    [
-    0.223,
+    0.222,
     "2",
     "4"
    ],
    [
-    0.233,
+    0.232,
     "2",
     "4"
    ],
    [
-    0.243,
+    0.242,
     "2",
     "4"
    ],
@@ -242,32 +242,32 @@
     "4"
    ],
    [
-    0.294,
+    0.293,
     "2",
     "4"
    ],
    [
-    0.304,
+    0.303,
     "2",
     "4"
    ],
    [
-    0.314,
+    0.313,
     "2",
     "4"
    ],
    [
-    0.324,
+    0.323,
     "2",
     "2"
    ],
    [
-    0.334,
+    0.333,
     "2",
     "2"
    ],
    [
-    0.344,
+    0.343,
     "2",
     "2"
    ],
@@ -282,282 +282,282 @@
     "2"
    ],
    [
-    0.375,
+    0.374,
     "2",
     "2"
    ],
    [
-    0.385,
+    0.384,
     "2",
     "2"
    ],
    [
-    0.395,
+    0.394,
     "2",
     "2"
    ],
    [
-    0.405,
+    0.404,
     "2",
     "2"
    ],
    [
-    0.415,
+    0.414,
     "2",
     "2"
    ],
    [
-    0.425,
+    0.424,
     "2",
     "2"
    ],
    [
-    0.435,
+    0.434,
     "2",
     "2"
    ],
    [
-    0.445,
+    0.444,
     "2",
     "2"
    ],
    [
-    0.456,
+    0.454,
     "2",
     "2"
    ],
    [
-    0.466,
+    0.465,
     "2",
     "2"
    ],
    [
-    0.476,
+    0.475,
     "2",
     "2"
    ],
    [
-    0.486,
+    0.485,
     "2",
     "2"
    ],
    [
-    0.496,
+    0.495,
     "2",
     "2"
    ],
    [
-    0.506,
+    0.505,
     "2",
     "2"
    ],
    [
-    0.516,
+    0.515,
     "2",
     "2"
    ],
    [
-    0.526,
+    0.525,
     "2",
     "2"
    ],
    [
-    0.536,
+    0.535,
     "2",
     "2"
    ],
    [
-    0.546,
+    0.545,
     "2",
     "2"
    ],
    [
-    0.557,
+    0.555,
     "2",
     "2"
    ],
    [
-    0.567,
+    0.565,
     "2",
     "2"
    ],
    [
-    0.577,
+    0.576,
     "2",
     "2"
    ],
    [
-    0.587,
+    0.586,
     "2",
     "2"
    ],
    [
-    0.597,
+    0.596,
     "2",
     "2"
    ],
    [
-    0.607,
+    0.606,
     "2",
     "2"
    ],
    [
-    0.617,
+    0.616,
     "2",
     "2"
    ],
    [
-    0.627,
+    0.626,
     "2",
     "0"
    ],
    [
-    0.637,
+    0.636,
     "2",
     "0"
    ],
    [
-    0.648,
+    0.646,
     "2",
     "0"
    ],
    [
-    0.658,
+    0.656,
     "2",
     "0"
    ],
    [
-    0.668,
+    0.666,
     "2",
     "0"
    ],
    [
-    0.678,
+    0.677,
     "2",
     "0"
    ],
    [
-    0.688,
+    0.687,
     "2",
     "0"
    ],
    [
-    0.698,
+    0.697,
     "2",
     "0"
    ],
    [
-    0.708,
+    0.707,
     "2",
     "0"
    ],
    [
-    0.718,
+    0.717,
     "2",
     "0"
    ],
    [
-    0.728,
+    0.727,
     "2",
     "0"
    ],
    [
-    0.739,
+    0.737,
     "2",
     "0"
    ],
    [
-    0.749,
+    0.747,
     "2",
     "0"
    ],
    [
-    0.759,
+    0.757,
     "2",
     "0"
    ],
    [
-    0.769,
+    0.767,
     "2",
     "0"
    ],
    [
-    0.779,
+    0.777,
     "2",
     "0"
    ],
    [
-    0.789,
+    0.787,
     "2",
     "0"
    ],
    [
-    0.799,
+    0.798,
     "2",
     "0"
    ],
    [
-    0.809,
+    0.808,
     "2",
     "0"
    ],
    [
-    0.819,
+    0.818,
     "2",
     "0"
    ],
    [
-    0.83,
+    0.828,
     "2",
     "0"
    ],
    [
-    0.84,
+    0.838,
     "2",
     "0"
    ],
    [
-    0.85,
+    0.848,
     "2",
     "0"
    ],
    [
-    0.86,
+    0.858,
     "2",
     "0"
    ],
    [
-    0.87,
+    0.868,
     "2",
     "0"
    ],
    [
-    0.88,
+    0.878,
     "2",
     "0"
    ],
    [
-    0.89,
+    0.888,
     "2",
     "0"
    ],
    [
-    0.9,
+    0.898,
     "2",
     "0"
    ],
    [
-    0.911,
+    0.909,
     "2",
     "0"
    ],
    [
-    0.921,
+    0.919,
     "2",
     "0"
    ],
    [
-    0.931,
+    0.929,
     "0",
     "0"
    ]
@@ -566,44 +566,44 @@
    {
     "i": 0,
     "code": 0,
-    "out": "start job-0 1795947621.604267423\nend job-0 1795947621.905414856\n",
+    "out": "start job-0 1795948326.626837909\nend job-0 1795948326.927797487\n",
     "err": "gate: work: go after 0.000 s (last place in line 0)\n"
    },
    {
     "i": 1,
     "code": 0,
-    "out": "start job-1 1795947621.604603078\nend job-1 1795947621.905570246\n",
+    "out": "start job-1 1795948326.626887682\nend job-1 1795948326.927797797\n",
     "err": "gate: work: go after 0.000 s (last place in line 0)\n"
    },
    {
     "i": 2,
     "code": 0,
-    "out": "start job-2 1795947621.906618960\nend job-2 1795947622.207892530\n",
+    "out": "start job-2 1795948326.928920732\nend job-2 1795948327.229782497\n",
     "err": "gate: work: go after 0.302 s (last place in line 1)\n"
    },
    {
     "i": 3,
     "code": 0,
-    "out": "start job-3 1795947621.906936592\nend job-3 1795947622.208232303\n",
+    "out": "start job-3 1795948326.928977548\nend job-3 1795948327.229789991\n",
     "err": "gate: work: go after 0.302 s (last place in line 2)\n"
    },
    {
     "i": 4,
     "code": 0,
-    "out": "start job-4 1795947622.209214343\nend job-4 1795947622.510377188\n",
-    "err": "gate: work: go after 0.604 s (last place in line 2)\n"
+    "out": "start job-4 1795948327.231020127\nend job-4 1795948327.531927086\n",
+    "err": "gate: work: go after 0.604 s (last place in line 1)\n"
    },
    {
     "i": 5,
     "code": 0,
-    "out": "start job-5 1795947622.209166313\nend job-5 1795947622.510256483\n",
-    "err": "gate: work: go after 0.604 s (last place in line 1)\n"
+    "out": "start job-5 1795948327.231040275\nend job-5 1795948327.531927617\n",
+    "err": "gate: work: go after 0.604 s (last place in line 2)\n"
    }
   ],
   "status_after": {
    "state": "running",
    "mode": "normal",
-   "pid": "575441",
+   "pid": "695043",
    "max": "2",
    "running": "0",
    "queue": "0",
@@ -613,7 +613,7 @@
    "hung": "0",
    "refused": "0",
    "connections": "0",
-   "time": "1795947622.511",
+   "time": "1795948327.532",
    "running_jobs": "",
    "waiting_jobs": ""
   }
@@ -621,38 +621,38 @@
  "latency": {
   "noop direct (/usr/bin/true)": {
    "n": 200,
-   "median_ms": 0.199,
-   "p90_ms": 0.31,
-   "min_ms": 0.143
+   "median_ms": 0.188,
+   "p90_ms": 0.226,
+   "min_ms": 0.142
   },
   "noop via gate (C)": {
    "n": 200,
-   "median_ms": 0.484,
-   "p90_ms": 0.646,
-   "min_ms": 0.382
+   "median_ms": 0.453,
+   "p90_ms": 0.525,
+   "min_ms": 0.376
   },
   "noop via gate.py (Python)": {
    "n": 200,
-   "median_ms": 9.557,
-   "p90_ms": 10.007,
-   "min_ms": 8.924
+   "median_ms": 9.422,
+   "p90_ms": 9.821,
+   "min_ms": 8.996
   },
   "git --version direct (/real/usr-bin/git)": {
    "n": 200,
-   "median_ms": 0.395,
-   "p90_ms": 0.666,
-   "min_ms": 0.308
+   "median_ms": 0.369,
+   "p90_ms": 0.43,
+   "min_ms": 0.31
   },
   "git --version via gate (/usr/bin/git)": {
    "n": 200,
-   "median_ms": 0.702,
-   "p90_ms": 0.965,
-   "min_ms": 0.555
+   "median_ms": 0.655,
+   "p90_ms": 0.805,
+   "min_ms": 0.574
   },
   "status_after": {
    "state": "running",
    "mode": "normal",
-   "pid": "575441",
+   "pid": "695043",
    "max": "2",
    "running": "0",
    "queue": "0",
@@ -662,7 +662,7 @@
    "hung": "0",
    "refused": "0",
    "connections": "0",
-   "time": "1795947627.140",
+   "time": "1795948332.084",
    "running_jobs": "",
    "waiting_jobs": ""
   }
@@ -672,13 +672,13 @@
    {
     "i": 0,
     "code": 0,
-    "out": "start job-0 1795947627.189479158\nend job-0 1795947628.190646258\n",
+    "out": "start job-0 1795948332.139497958\nend job-0 1795948333.140401445\n",
     "err": "gate: work: go after 0.000 s (last place in line 0)\n"
    },
    {
     "i": 1,
     "code": 0,
-    "out": "start job-1 1795947627.189548537\nend job-1 1795947628.190698726\n",
+    "out": "start job-1 1795948332.139497437\nend job-1 1795948333.140389353\n",
     "err": "gate: work: go after 0.000 s (last place in line 0)\n"
    },
    {
@@ -706,11 +706,11 @@
     "err": "gate: work: scheduler not reachable at /live/sched/sock: connection closed while waiting in line; refusing to run (fail closed)\n"
    }
   ],
-  "kill_time": 1795947627.1944768,
+  "kill_time": 1795948332.1443934,
   "status_at_kill": {
    "state": "running",
    "mode": "normal",
-   "pid": "575441",
+   "pid": "695043",
    "max": "2",
    "running": "2",
    "queue": "4",
@@ -720,32 +720,32 @@
    "hung": "0",
    "refused": "0",
    "connections": "6",
-   "time": "1795947627.189",
-   "running_jobs": "work:1758/577866 work:1759/577867",
-   "waiting_jobs": "work:1760/577868 work:1763/577871 work:1765/577873 work:1761/577869"
+   "time": "1795948332.139",
+   "running_jobs": "work:1758/697465 work:1759/697466",
+   "waiting_jobs": "work:1760/697467 work:1761/697468 work:1763/697470 work:1765/697472"
   }
  },
  "dead": {
   "code": 75,
   "out": "",
   "err": "gate: work: scheduler not reachable at /live/sched/sock: No such file or directory; refusing to run (fail closed)\n",
-  "seconds": 0.0004229079931974411,
+  "seconds": 0.0003717840008903295,
   "status_after": {
    "state": "stopped",
-   "pid": "578003",
+   "pid": "697600",
    "served": "1",
-   "time": "1795947628.617"
+   "time": "1795948333.562"
   }
  },
  "hang": {
   "code": 75,
   "out": "",
   "err": "gate: work: scheduler at /live/sched/sock did not answer in 2.0 s; refusing to run (fail closed)\n",
-  "seconds": 2.0023858210042818,
+  "seconds": 2.002039213999524,
   "status_after": {
    "state": "running",
    "mode": "hang",
-   "pid": "578056",
+   "pid": "697669",
    "max": "2",
    "running": "0",
    "queue": "0",
@@ -755,7 +755,7 @@
    "hung": "1",
    "refused": "0",
    "connections": "1",
-   "time": "1795947630.697",
+   "time": "1795948335.639",
    "running_jobs": "",
    "waiting_jobs": ""
   }
@@ -765,11 +765,11 @@
    "code": 75,
    "out": "",
    "err": "gate: work: AOS_GATE_TIMEOUT=inf is not a number of seconds above 0; using 2.0 s\ngate: work: scheduler at /live/sched/sock did not answer in 2.0 s; refusing to run (fail closed)\n",
-   "seconds": 2.002279300002556,
+   "seconds": 2.001296699003433,
    "status_after": {
     "state": "running",
     "mode": "hang",
-    "pid": "578056",
+    "pid": "697669",
     "max": "2",
     "running": "0",
     "queue": "0",
@@ -779,7 +779,7 @@
     "hung": "4",
     "refused": "0",
     "connections": "4",
-    "time": "1795947633.702",
+    "time": "1795948338.644",
     "running_jobs": "",
     "waiting_jobs": ""
    }
@@ -788,11 +788,11 @@
    "code": 75,
    "out": "",
    "err": "gate: work: AOS_GATE_TIMEOUT=nan is not a number of seconds above 0; using 2.0 s\ngate: work: scheduler at /live/sched/sock did not answer in 2.0 s; refusing to run (fail closed)\n",
-   "seconds": 2.001852952002082,
+   "seconds": 2.002006301001529,
    "status_after": {
     "state": "running",
     "mode": "hang",
-    "pid": "578056",
+    "pid": "697669",
     "max": "2",
     "running": "0",
     "queue": "0",
@@ -802,7 +802,7 @@
     "hung": "5",
     "refused": "0",
     "connections": "5",
-    "time": "1795947635.704",
+    "time": "1795948340.646",
     "running_jobs": "",
     "waiting_jobs": ""
    }
@@ -811,11 +811,11 @@
    "code": 75,
    "out": "",
    "err": "gate: work: AOS_GATE_TIMEOUT=0.5x is not a number of seconds above 0; using 2.0 s\ngate: work: scheduler at /live/sched/sock did not answer in 2.0 s; refusing to run (fail closed)\n",
-   "seconds": 2.002420995995635,
+   "seconds": 2.002626743997098,
    "status_after": {
     "state": "running",
     "mode": "hang",
-    "pid": "578056",
+    "pid": "697669",
     "max": "2",
     "running": "0",
     "queue": "0",
@@ -825,7 +825,7 @@
     "hung": "6",
     "refused": "0",
     "connections": "6",
-    "time": "1795947637.707",
+    "time": "1795948342.649",
     "running_jobs": "",
     "waiting_jobs": ""
    }
@@ -834,11 +834,11 @@
    "code": 75,
    "out": "",
    "err": "gate: work: scheduler at /live/sched/sock did not answer in 0.1 s; refusing to run (fail closed)\n",
-   "seconds": 0.05046573199797422,
+   "seconds": 0.05043833099625772,
    "status_after": {
     "state": "running",
     "mode": "hang",
-    "pid": "578056",
+    "pid": "697669",
     "max": "2",
     "running": "0",
     "queue": "0",
@@ -848,7 +848,7 @@
     "hung": "7",
     "refused": "0",
     "connections": "7",
-    "time": "1795947638.005",
+    "time": "1795948343.021",
     "running_jobs": "",
     "waiting_jobs": ""
    }
@@ -888,7 +888,7 @@
   {
    "name": "sched: after those clients it still runs and serves (status state running, pid, a good client gets go)",
    "ok": true,
-   "detail": "{'state': 'running', 'mode': 'normal', 'pid': '575087', 'max': '50', 'running': '0', 'queue': '0', 'served': '0', 'denied': '0', 'left_line': '16', 'hung': '0', 'refused': '4', 'connections': '0', 'time': '1795947620.197', 'running_jobs': '', 'waiting_jobs': ''}"
+   "detail": "{'state': 'running', 'mode': 'normal', 'pid': '694710', 'max': '50', 'running': '0', 'queue': '0', 'served': '0', 'denied': '0', 'left_line': '16', 'hung': '0', 'refused': '4', 'connections': '0', 'time': '1795948325.239', 'running_jobs': '', 'waiting_jobs': ''}"
   },
   {
    "name": "sched: status cannot be written -> it keeps serving (answers go, does not exit)",
@@ -908,7 +908,7 @@
   {
    "name": "pack build: /usr/bin/git from the gate layer wins over the host's",
    "ok": true,
-   "detail": "built /tmp/pk1129i-2h4i1rd1/p/pack.json in 1.4 ms"
+   "detail": "built /tmp/pk1129i-uoiy3aec/p/pack.json in 1.4 ms"
   },
   {
    "name": "wiring: /usr/bin/git is the launcher, real git at /real/usr-bin/git, the call went through the scheduler",
@@ -933,12 +933,12 @@
   {
    "name": "(a) total time about 3 rounds of 0.3 s",
    "ok": true,
-   "detail": "0.908 s"
+   "detail": "0.907 s"
   },
   {
    "name": "(a) FIFO: go order = arrival order",
    "ok": true,
-   "detail": "arrive ['13', '14', '15', '16', '19', '18'] go ['13', '14', '15', '16', '19', '18']"
+   "detail": "arrive ['13', '14', '15', '16', '17', '18'] go ['13', '14', '15', '16', '17', '18']"
   },
   {
    "name": "(a) status shows the queue (host side max queue 4, max running 2; inside the proc max queue >= 3)",
@@ -993,12 +993,12 @@
   {
    "name": "(b2) Python launcher behaves the same",
    "ok": true,
-   "detail": "0.511 s"
+   "detail": "0.510 s"
   },
   {
    "name": "(b2) AOS_GATE_TIMEOUT inf / nan / 0.5x -> the default 2 s; 1e-9 -> 0.05 s (not 0, not forever)",
    "ok": true,
-   "detail": "inf 75 2.002 s; nan 75 2.002 s; junk 75 2.002 s; tiny 75 0.050 s"
+   "detail": "inf 75 2.001 s; nan 75 2.002 s; junk 75 2.003 s; tiny 75 0.050 s"
   },
   {
    "name": "(b2) scheduler frozen with SIGSTOP -> refused after 1 s; after SIGCONT it sees the closed connection and frees it",
