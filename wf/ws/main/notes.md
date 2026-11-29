@@ -10,8 +10,8 @@
 - **做出來的**（都在 `proto9/experiments/pack-1129/` 與 aos-daemon，每件單獨 commit）：`pack` 工具（check／build／show／run）、四種子層、攔截排隊示範、mini 換 pack、daemon 的 overlay 一層一層交、FUSE 不准進 overlay、`start -in`（一包套一包）、`"net": {"proc": …}` 與 `"role": "net"`。細節看 `proto8/thinking/2026-11/29/pack實驗-1129.md`。
 - **審查三輪**：套包第一輪 3 高 3 中、第二輪又 1 高（chroot），第三輪沒有高風險。順帶修掉 11-26 起的舊洞（ctl mount 唯讀可被 mount_setattr 改成可寫）。家機在用的 aos 樹跑的是 proto8 的 daemon，不受影響。
 - **教訓**：測試全過不等於鎖沒變鬆——我轉述過一次「鎖沒變鬆」，隔一則就得更正。動到鎖的改動，先等只讀審查回來再跟使用者說安全；文件在再審通過前不寫「已修」。停損點（第三輪還有高風險就停、問要不要 revert）要一開始就講好。
-- **ctl mount 的三個舊洞（M1～M3）也修了、審過**（`d236481f1`）。修法帶來一個用法改變：目標路徑經過 symlink 一律拒（要寫 `/usr/lib/x` 不寫 `/lib/x`）。main-alt 推薦甲（只跟 daemon 建在唯讀根上的 symlink），main 選乙先交、標【擬】，這題等使用者。
-- **還開著**：上面那題甲／乙；真的 pasta 這台沒裝（要 root）；io.max 要 root 開 Delegate；四封停著的信照舊（pack 方向會改掉其中幾件的做法）；正式的 pack 規格沒擬。
+- **ctl mount 的三個舊洞（M1～M3）也修了、審過**（`d236481f1`）。修法帶來一個用法改變：目標路徑經過 symlink 一律拒（要寫 `/usr/lib/x` 不寫 `/lib/x`）。main-alt 推薦甲（只跟 daemon 建在唯讀根上的 symlink），main 選乙先交；**使用者 11-29 下午回「乙」，定了**。
+- **還開著**：真的 pasta 這台沒裝（要 root）；io.max 要 root 開 Delegate；四封停著的信照舊（pack 方向會改掉其中幾件的做法）；正式的 pack 規格沒擬。
 
 ## 2026-11-28～29（家機）
 
