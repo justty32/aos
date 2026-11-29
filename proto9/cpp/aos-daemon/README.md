@@ -274,6 +274,8 @@ aos-daemon 正式要求 **Linux 6.12 以上**（Landlock ABI 6）。比較舊的
 
 #### `ctl mount`／`umount` 只進 daemon 開的那份（審查 F2，11-29）
 
+> **還有三個已知問題（第三次審查，11-29，沒修）**：M1 中——`ctl mount` 為了建掛載點暫時拿掉根的唯讀，uid 0 的 proc 趁這時開著一個寫入，改回唯讀會失敗而且沒檢查，根從此可寫（只在它自己的天空裡）；M2 中——`ctl umount` 的 DST 中段會跟著 proc 放的 symlink，可能卸到別的掛載（遮蔽或唯讀那層）；M3 低～中——`ctl mount` 建掛載點時用 daemon 的權限跟著 proc 的 symlink 建空夾／空檔。都要管理者下指令才會觸發。修法（待使用者決定要不要做）：M1 改成在根的私有 clone 上建掛載點、永遠不把 proc 的根改成可寫；M2 用 `openat2(IN_ROOT|NO_SYMLINKS)` 開 DST、確認是掛載的根再經 fd 卸；M3 照 `start -in` 的 N4 規則（不准 symlink、用 proc 的 uid 建）。
+
 `mount`／`umount` 是經那隻主行程的 `/proc/<PID>/ns/mnt`（11-29 第二次審查以前還有 `/proc/<PID>/root`）進它的天空做的。**以前**主行程自己 `unshare(CLONE_NEWUSER | CLONE_NEWNS)` 之後（內建 seccomp 不擋），daemon 會跟進**它自己開的那份** mount namespace：那份屬於它自己的 user namespace，它在裡面有 `CAP_SYS_ADMIN`，daemon 掛進去的東西又沒被鎖住（Linux 只在「把一整份 namespace 抄給權限較少的 user namespace」時鎖旗標），所以它用 **`mount_setattr(2)` 清掉唯讀**就寫得進去。**普通 proc（預設的鎖）也中**：Landlock 擋 `mount`、`umount`、`move_mount`、`pivot_root`、`MS_REMOUNT`，**不擋 `mount_setattr`**。實測（`livens` 組，修之前）：普通 proc `MS_REMOUNT|MS_BIND` 是 `EPERM`（Landlock 擋了），`mount_setattr` 清唯讀 `ok`、之後寫檔 `ok`，外面那個本來唯讀給它的夾裡多了檔；`scoped` 的 proc 兩種都 `ok`、都寫得進去。這是 `ctl mount` 一開始就有的洞（不是 `net {"proc"}` 才有的）。
 
 現在：
@@ -674,7 +676,9 @@ daemon 的目錄照 aoslua「存取得到＝有這個介面」擺靜態宣告（
 
 ### 在另一隻的包裡起（`start -in`，使用者 11-29 第 5 題甲）
 
-> **⚠ 只能用在信得過的 PARENT 上，直到第三次審查說沒有高風險為止。** 第二次審查（11-29，審 2b1631ab6）找到 N1（高）、N2（中）、N3～N4（低）、N5（小事），下面是這一輪改了哪些；**改完的程式正在等第三次審查**，在那之前不算修好。細節：[thinking pack實驗-1129 第 14.2 節](../../../proto8/thinking/2026-11/29/pack實驗-1129.md#142-第二次審查fable只讀-2b1631ab6一個新的高風險)。
+> **第三次審查（11-29，fable 只讀 `b99e666f4`）：沒有高風險。** `start -in` 與 `net {proc}` 沒有中、高風險；剩下的都在 `ctl mount`／`umount`，是今天以前就有的程式：M1（中，uid 0 的 proc 可以趁 `ctl mount` 暫時拿掉根的唯讀時一直開著寫入，讓根恢復唯讀失敗、從此可寫，`spawn.cpp:1364` 沒檢查回傳）、M2（中，`ctl umount` 的路徑中段會跟著 proc 放的 symlink，卸到別的掛載）、M3（低～中，`ctl mount` 建掛載點時用 daemon 的權限跟著 proc 的 symlink 建空夾／空檔）、L1～L3（低）。都要管理者下 `ctl mount`／`umount` 才會觸發。細節：[thinking pack實驗-1129 第 14.3 節](../../../proto8/thinking/2026-11/29/pack實驗-1129.md#143-第三次審查fable只讀-b99e666f4沒有高風險)。下面是第二次審查那一輪改了哪些（N1～N5，已過第三次審查）。
+
+> 第二次審查（11-29，審 2b1631ab6）找到 N1（高）、N2（中）、N3～N4（低）、N5（小事），下面是這一輪改了哪些；改完的程式過了第三次審查。細節：[thinking pack實驗-1129 第 14.2 節](../../../proto8/thinking/2026-11/29/pack實驗-1129.md#142-第二次審查fable只讀-2b1631ab6一個新的高風險)。
 >
 > 第二次審查的 N1～N5 這一輪做了什麼（`inpacksec` 組新加 13 條、`livens` 1 條；先寫測試、對改之前的程式跑）：
 > - **N1（高）PARENT 開自己的 user namespace 再 `chroot`，daemon 照 `/proc/<PID>/root` 把那裡當它的根**：a299b44a5（審查 F2 的修補）已經擋掉前提——PARENT 的主行程不在 daemon 的 user namespace 就不起，而 `chroot` 一定要先開自己的 user namespace。新測試（uid 1 的 PARENT `unshare(CLONE_NEWUSER)` 後 `chroot` 到自己可寫、底下有遮罩、天空裡有 `/proc` 的 bind；另一隻只開 user namespace）在 a299b44a5 上就是兩隻都 `EIO StartFailed … user namespace that is not the daemon's`、不留結果、bind 裡沒多東西；在 2b1631ab6 上只開 user namespace 那隻照起。這一輪再照審查建議加四道：(1) 不用 `/proc/<PID>/root`，`setns` 進 PARENT 的 mount namespace 後的 `/` 就是根；(2) mount namespace 的身分（起 PARENT 時量的）在起 child 的子行程裡、做任何事之前先對；(3) 根要是 daemon 給 PARENT 組的那塊：tmpfs、唯讀、掛載 id 跟 PARENT 起動時量的一樣、mountinfo 裡在 `/`，不然 `StartFailed the root of PARENT's ns is not the read-only tmpfs the daemon made for it`；(4) 根上的每個掛載改成 `openat2(RESOLVE_IN_ROOT | RESOLVE_NO_SYMLINKS | RESOLVE_NO_MAGICLINKS)` 開、確認開到的就是 mountinfo 那一筆（或疊在它上面同一位置的），再從 fd `open_tree`；(5) 抄 PARENT 根那塊 tmpfs 最多 4096 個條目，超過就不起（`StartFailed copy the parent's root: it holds more than 4096 entries …`）。(1)、(3)、(4) 在前提被擋住時碰不到，所以沒有能從外面觸發的測試，只驗了正常的 `start -in` 都過這幾道。
@@ -725,7 +729,7 @@ daemon 的目錄照 aoslua「存取得到＝有這個介面」擺靜態宣告（
 
 **11-29 `start -in` 審查修完之後（家機，Linux 6.18.63）：846 PASS、0 FAIL**（約 80 秒）：加 `inpacksec`（18；先寫、對改之前的程式跑有 10 條失敗）；`inpack` 53 條照過，其中「經 PARENT 可寫處的 symlink」兩條的錯誤訊息從 `leads out of` 改成 `a symlink is on the way`（現在一段 symlink 都不准）。`landlock`、`nest`、`net`、`seccomp`、`ipath`、`escape`、`netproc` 七組 184 條跟改之前（HEAD 273a80f9b 的 build）逐行相同（只有 `netproc` 逾時那條印的秒數 5.0／5.1 不同）。pack 實驗 `test.py` 61 項全過、殘留 0。
 
-**11-29 第二次審查 N1～N5 與 F3 改完之後（家機，Linux 6.18.63，Landlock ABI 7）：894 PASS、0 FAIL**（等第三次審查）：`inpacksec` 加 13（對改之前 a299b44a5 的 build 跑 5 條失敗：N3、N4 三條、4096 條目；N1 的 6 條在 a299b44a5 上已經過，在 2b1631ab6 上「只開 user namespace」那隻照起）、`livens` 加 1（N2；a299b44a5 上也過）、`netproc` 加 11（F3；網路 proc 的設定都加了 `"role": "net"`，「tun 沒 scoped」那條改成「tun 沒 role」並另加「有 role 沒 scoped」）。`landlock`、`nest`、`net`、`seccomp`、`ipath`、`escape`、`netrev`、`inpack` 八組 200 條跟改之前（HEAD a299b44a5 的 build）逐行相同；`netproc`、`livens`、`inpacksec` 原有的條目除了上面說的那條改字、`netproc` 逾時那條 5.1 對 5.0 秒，也逐行相同。pack 實驗 `test.py` 61 項全過、殘留 0。
+**11-29 第二次審查 N1～N5 與 F3 改完之後（家機，Linux 6.18.63，Landlock ABI 7）：894 PASS、0 FAIL**（第三次審查沒有高風險）：`inpacksec` 加 13（對改之前 a299b44a5 的 build 跑 5 條失敗：N3、N4 三條、4096 條目；N1 的 6 條在 a299b44a5 上已經過，在 2b1631ab6 上「只開 user namespace」那隻照起）、`livens` 加 1（N2；a299b44a5 上也過）、`netproc` 加 11（F3；網路 proc 的設定都加了 `"role": "net"`，「tun 沒 scoped」那條改成「tun 沒 role」並另加「有 role 沒 scoped」）。`landlock`、`nest`、`net`、`seccomp`、`ipath`、`escape`、`netrev`、`inpack` 八組 200 條跟改之前（HEAD a299b44a5 的 build）逐行相同；`netproc`、`livens`、`inpacksec` 原有的條目除了上面說的那條改字、`netproc` 逾時那條 5.1 對 5.0 秒，也逐行相同。pack 實驗 `test.py` 61 項全過、殘留 0。
 
 **11-29 審查 `net {"proc"}`（F1～F7）修完之後（家機，Linux 6.18.63）：869 PASS、0 FAIL**：加 `livens`（14；先寫、對改之前的程式跑有 8 條失敗——普通 proc 與 `scoped` 的都寫進了唯讀的夾、只開 user namespace 又 chroot 的那隻 `ctl mount` 照掛）、`netrev`（9；改之前 F1 兩條、F4、F7 失敗）。`landlock`、`nest`、`net`、`seccomp`、`ipath`、`escape`、`netproc`、`inpack`、`inpacksec` 九組 255 條跟改之前（HEAD 2b1631ab6 的 build）逐行相同（`netproc` 逾時那條兩邊都是 5.1 秒）。pack 實驗 `test.py` 61 項全過、殘留 0。
 
