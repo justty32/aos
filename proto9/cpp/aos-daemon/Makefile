@@ -30,15 +30,17 @@ $(BUILD)/obj/procfs/%.o: $(PROCFS)/src/%.cpp
 	$(CXX) $(XFLAGS) $(OPT) -c $< -o $@
 
 # x86_64 system call names for seccomp lists: generated from the asm/unistd_64.h the compiler finds (Arch: /usr/include/asm,
-# Ubuntu: /usr/include/x86_64-linux-gnu/asm), so the table is as new as the headers; remade when that header changes.
-$(SYSTAB):
+# Ubuntu: /usr/include/x86_64-linux-gnu/asm), so the table is as new as the headers. Regenerated on every make and
+# replaced only when the content differs: a header update can keep the old mtime (pacman did on 11-28 with
+# linux-api-headers 7.3), so a timestamp rule misses it. An unchanged table keeps its mtime, so seccomp.o is not rebuilt.
+$(SYSTAB): FORCE
 	@mkdir -p $(@D)
-	echo '#include <asm/unistd_64.h>' | $(CXX) -E -dM -MD -MP -MF $(GEN)/syscalls.d -MT $@ -x c++ - | \
+	@echo '#include <asm/unistd_64.h>' | $(CXX) -E -dM -x c++ - | \
 	  sed -n 's/^#define __NR_\([A-Za-z0-9_]*\) \([0-9][0-9]*\)$$/{"\1", \2},/p' | sort -t, -k2 -n > $@.tmp
 	@n=$$(wc -l < $@.tmp); if [ "$$n" -lt 300 ]; then \
 	  echo "only $$n syscall names found in asm/unistd_64.h (install the Linux API headers: linux-api-headers, linux-libc-dev)" >&2; \
 	  rm -f $@.tmp; exit 1; fi
-	mv $@.tmp $@
+	@if cmp -s $@.tmp $@; then rm -f $@.tmp; else mv $@.tmp $@; echo "syscall table updated: $$(wc -l < $@) names"; fi
 
 $(BUILD)/obj/src/seccomp.o: $(SYSTAB)
 
@@ -52,6 +54,8 @@ test: all
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all test clean
+.PHONY: all test clean FORCE
 
--include $(OBJ:.o=.d) $(PF_OBJ:.o=.d) $(GEN)/syscalls.d
+FORCE:
+
+-include $(OBJ:.o=.d) $(PF_OBJ:.o=.d)
