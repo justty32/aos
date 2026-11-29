@@ -2,7 +2,7 @@ aos-daemon：照「daemon 只提供資訊與工具、判斷全交給 init」重�
 
 # aos-daemon（proto9，11-26）
 
-← [proto9](../../README.md)｜設計：[daemon職責-1126](../../../proto8/thinking/2026-11/26/daemon職責-1126.md)（第 1～8 條；「實作時定的」第 1～37 條；第 39～45、50 條＝疊 daemon 等新版 Linux、舊版照跑講明風險、不用 bwrap、`beneath`／`real`、init 重起前清舊 cgroup、外面那一層改 slave、收掉 `daemon_access: ptrace`、審查小事；第 38、47、48 條還在跟使用者談；第 46 條（看得到什麼是路由、行程之間是牆）是立場，其中「每隻自己一個 PID namespace」先不做；第 49 條（FUSE kernel）是待辦；見下面「還沒做的」）、[daemon當容器-1125](../../../proto8/thinking/2026-11/25/daemon當容器-1125.md)（五樣）｜前身：[sky-1125 小實驗](../../experiments/sky-1125/README.md)（Python 玩具，這裡照它的做法改寫成 C++）｜用的庫：[aos-procfs](../aos-procfs/README.md)
+← [proto9](../../README.md)｜設計：[daemon職責-1126](../../../proto8/thinking/2026-11/26/daemon職責-1126.md)（第 1～8 條；「實作時定的」第 1～37 條；第 39～45、50 條＝疊 daemon 等新版 Linux、舊版照跑講明風險、不用 bwrap、`beneath`／`real`、init 重起前清舊 cgroup、外面那一層改 slave、收掉 `daemon_access: ptrace`、審查小事；第 38、47 條還在跟使用者談；第 48 條（`events`）11-29 照推薦做了【擬】；第 46 條（看得到什麼是路由、行程之間是牆）是立場，其中「每隻自己一個 PID namespace」先不做；第 49 條（FUSE kernel）是待辦；見下面「還沒做的」）、[daemon當容器-1125](../../../proto8/thinking/2026-11/25/daemon當容器-1125.md)（五樣）｜前身：[sky-1125 小實驗](../../experiments/sky-1125/README.md)（Python 玩具，這裡照它的做法改寫成 C++）｜用的庫：[aos-procfs](../aos-procfs/README.md)
 
 舊的 proto9 aos-daemon（照舊前提做的：判卡住、自動重起、register）11-26 使用者說收掉，最後一版在 commit `068bfb2fb`；這支原本叫 aos-daemon2，收掉舊的後改名。
 
@@ -13,7 +13,7 @@ aos-daemon：照「daemon 只提供資訊與工具、判斷全交給 init」重�
 | 檔 | 是什麼 |
 |---|---|
 | `src/main.cpp` | 入口與「起動那一層」：讀 daemon 設定檔與參數（參數蓋過檔）、需要時經 `systemd-run --user --scope` 拿一個 cgroup、開 namespace、用 `newuidmap`／`newgidmap` 寫對照表、把訊號轉給 daemon、daemon 結束後清 cgroup |
-| `src/daemon.cpp` | daemon 本體（1 號）：握住要的 fd、擺目錄、換根進小世界、起 init、收屍、init 死了照起動參數做（重起前清掉舊 init 的 cgroup）、`procs/<名>/` 的建與拿、工具檔的六個指令（`kill` 送給整個 cgroup 或行程組；`start -in` 在另一隻的包裡起，那隻死了包裡的跟著走、`forget` 連包裡的一起拿）、停止訊號的寄件人、介面宣告、舊版 Linux 的警告 |
+| `src/daemon.cpp` | daemon 本體（1 號）：握住要的 fd、擺目錄、換根進小世界、起 init、收屍、init 死了照起動參數做（重起前清掉舊 init 的 cgroup）、`procs/<名>/` 的建與拿、工具檔的六個指令（`kill` 送給整個 cgroup 或行程組；`start -in` 在另一隻的包裡起，那隻死了包裡的跟著走、`forget` 連包裡的一起拿）、停止訊號的寄件人、介面宣告、舊版 Linux 的警告、事件流 `events`（收屍、起、`kill`、`forget`、init 重起、結束時各推一行） |
 | `src/spawn.cpp` | 起一隻 proc：子行程先在小世界拿 daemon 的目錄（init 才要）、進原本那一層拿來源（`beneath` 時從那個夾往下開）並量出真實位置、根從零組天空（每隻開自己的 IPC namespace；`net none` 時也開自己的 network namespace、打開 lo；在包裡起的進 parent 的那一份；在包裡起的先進 parent 的 mount namespace 複製它整棵掛載樹、用 parent 的 uid 開 child 的來源與 stdout／stderr，掛好後卸掉 daemon 的目錄、parent 的 tmpfs 上蓋新的）、換根、進 cgroup（夾底下的 `self/`）、上鎖（在包裡起的先上 parent 的 seccomp）、exec；跑的時候掛、卸 |
 | `src/inpack.cpp` | `start -in` 的設定檢查：uid、`net`、網路 proc（`role`、`scoped`）、`proc`／`dev`、child 設定裡的路徑（parent 天空裡的）要在 parent 的 bind 上（照它的表先擋明顯不行的、換出給人看的外面路徑）；天空表該有的 parent 那幾行 |
 | `src/ns.cpp` | 天空表：讀那隻的 `/proc/<PID>/mountinfo`，一個掛載一行，對回設定標上來源 |
@@ -243,8 +243,9 @@ aos-daemon 正式要求 **Linux 6.12 以上**（Landlock ABI 6）。比較舊的
 
 | 路徑 | 內容 |
 |---|---|
-| `status` | daemon 的資訊：`pid_ns`（1）、`pid_host`、`started_at`、`config`（daemon 設定檔的絕對路徑，只用參數起是 `-`）、`init`（init 的名字；沒有 init 是 `-`）、`init_state`（`alive`、`dead`、`starting`、`none (no init in the daemon config)`、`gone (restart limit reached: …; on_restart_limit stay)`、`gone (restart-init failed: …)`）、`on_init_exit`、`restart_limit`、`on_restart_limit`（`exit`／`stay`）、`exit_code`（`init`／`own`）、`exit_grace`（`N s`）、`on_parent_death`（`exit`／`stay`）、`init_restarts`、`init_deaths_in_window`、`init_last_exit`、`landlock_abi`、`landlock_warning`（只在 ABI 小於 6 時有，見上面「Linux 版本」）、`cgroup`（外面的路徑或 `off (原因)`）、`subuid`、`init_access`（`mount <daemon_path>`，沒有 init 是 `-`；以前另有 `ptrace /proc/1/cwd`，11-26 收掉）、`procs`，加上 ctl 回饋四行 `aos_ctl_cmd`／`state`／`error`／`count` |
+| `status` | daemon 的資訊：`pid_ns`（1）、`pid_host`、`started_at`、`config`（daemon 設定檔的絕對路徑，只用參數起是 `-`）、`init`（init 的名字；沒有 init 是 `-`）、`init_state`（`alive`、`dead`、`starting`、`none (no init in the daemon config)`、`gone (restart limit reached: …; on_restart_limit stay)`、`gone (restart-init failed: …)`）、`on_init_exit`、`restart_limit`、`on_restart_limit`（`exit`／`stay`）、`exit_code`（`init`／`own`）、`exit_grace`（`N s`）、`on_parent_death`（`exit`／`stay`）、`init_restarts`、`init_deaths_in_window`、`init_last_exit`、`landlock_abi`、`landlock_warning`（只在 ABI 小於 6 時有，見上面「Linux 版本」）、`cgroup`（外面的路徑或 `off (原因)`）、`subuid`、`init_access`（`mount <daemon_path>`，沒有 init 是 `-`；以前另有 `ptrace /proc/1/cwd`，11-26 收掉）、`procs`、`events`（事件流的狀況：`last_seq N, first_kept N, kept N, bytes N, readers N, waiting N, dropped N`，見下面「事件流 `events`」；11-29 加），加上 ctl 回饋四行 `aos_ctl_cmd`／`state`／`error`／`count` |
 | `ctl` | 工具：一次寫一行，見下 |
+| `events` | 事件流（0444）：讀的時候沒有新的就等，一行一則（proc 起、送訊號、死、拿掉、init 重起、daemon 結束），見下面「事件流 `events`」（缺口 2 乙【擬】；改了、有測試、審查中） |
 | `.aos/interfaces/` | aoslua 的介面宣告（靜態、唯讀），見下面「介面宣告」：`aos/ctl/`（夾：`kind`、`path`、`commands`）、`aos/jsonpath`（空檔）。11-27 從舊寫法 `__meta/__interfaces/` 改名 |
 | `procs/<名>/` | 一隻 proc 的資訊（真的夾：`start` 成功時建，`forget`、init 重起時連同底下整個拿掉；`ls procs/` 列出來的就是表上還在的名字），每個一個檔：`name`、`pid`（`ns: N` 是 daemon 那一層、也就是天空裡 `/proc` 看到的；`host: N` 是起 aos-daemon 的那一層）、`state`（`alive`／`dead`）、`exit`（`-`、`code N`、`signal N SIGNAME`）、`started_at`、`ended_at`（UTC）、`ns`（天空表，一行一個掛載的文字）、`ns.json`（同一張表的 JSON，見下）、`ns_check`（`ok` 或對不上的地方）、`uid`（`ns: N`、`host: N`）、`locks`（上了哪些鎖，一行一種）、`config`（設定檔路徑）、`.aos/interfaces/aos/proc`（介面宣告，空檔）；`start -in` 起的多一個 `parent`（PARENT 的名字）；有 cgroup 時還有 `cgroup` → 那隻的 cgroup 夾（行程在它底下的 `self/`，見「cgroup」）（`cpu.max`、`memory.max`、`pids.max`、`cgroup.freeze`、`cgroup.kill` 直接寫就是開關；相對連結 `../../../cgroup/p-…`，外面、init 的 `daemon_path` 底下都通） |
 
@@ -306,6 +307,48 @@ aos-daemon 正式要求 **Linux 6.12 以上**（Landlock ABI 6）。比較舊的
 - **根不再從 `/proc/<PID>/root` 拿**（第二次審查 N2，11-29）：幫手 `setns` 進那份 mount namespace 之後，自己的根就是那份的根（Linux 換 namespace 時一起換），再對一次：根的掛載 id 要跟那隻起動時量的一樣（子行程 exec 前跟 mount namespace 一起回報；有 `STATX_MNT_ID_UNIQUE` 就用不會重用的那種 id），不一樣就 `EIO … the root of its ns is not the one the daemon made for it; not followed`。所以就算上一條哪天沒擋到，掛載點也只會照 daemon 組的那個根建。`livens` 組多一條：主行程只開 user namespace、`chroot` 到自己可寫的 bind（外面的夾）之後，`ctl mount`、`ctl umount` 都 `EIO`，外面那個夾裡什麼都沒多（改之前的程式也過：上一條的 user namespace 檢查就擋了）。
 - `start -in PARENT` 同一條：PARENT 的主行程自己開了 mount／user namespace 就不起（`StartFailed PARENT: its main process is in …`）。
 - 代價：網路 proc（自己開 user＋network namespace 的）不能再 `ctl mount`／`umount`，也不能當 `start -in` 的 PARENT（本來就不准）。主行程沒自己開 namespace 的照舊（`mount` 組照過）。
+
+#### 事件流 `events`（缺口 2 乙；使用者 11-29 18:42「都先按照推薦」【擬】；改了、有測試、審查中）
+
+daemon 目錄裡多一個 `events`：**讀的時候沒有新的就等**，有了吐一行。用的是 aos-procfs 的事件流（`Fs::add_events`，等著的讀怎麼留、訊號、poll 都見 aos-procfs README「事件流 `events`」）。一個 fd 看全部 proc 的起、死、拿掉，不用每隻一直讀 `state`，也不碰 `ctl` 的鎖。
+
+**怎麼用**：init 裡 `cat /aos/events`（`daemon_path` 不是 `/aos` 時照它的位置），外面 `cat /proc/<daemon PID>/cwd/events`。Python 的阻塞 `os.read`、`select`／`poll` 都行。
+
+**誰讀得到**：跟 `status` 一樣——讀得到 daemon 目錄的才讀得到：init（天空裡的 `daemon_path`）與外面。普通 proc 沒有這個目錄（`/aos/events` 是 `ENOENT`，`/proc/1/cwd/events`、`/proc/1/root/aos/events` 被 Landlock 擋，`events` 組驗了）。檔是 0444。內容本來就在 `procs/` 裡看得到，沒有多露東西。小 init 擺法下要讓 agent 知道「你起的那隻結束了」，由小 init 讀、只轉 agent 自己起的那些（示範的事，不是 daemon 的）。
+
+**一行的樣子**：`<序號> <時間> <事件>`，序號由庫加（從 1 起、一則加 1），時間是 UTC（跟 `started_at` 同格式）。例：
+
+```
+17 2026-11-29T11:21:21.578Z start w pid 12
+18 2026-11-29T11:21:22.003Z kill w signal 9 SIGKILL
+19 2026-11-29T11:21:22.010Z exit w pid 12 signal 9 SIGKILL
+20 2026-11-29T11:21:22.400Z forget w
+```
+
+| 事件 | 什麼時候推 | 看到時保證什麼 |
+|---|---|---|
+| `daemon started pid <外面的 PID>` | 起來時第一則（序號 1），mount 之前 | 見下面「daemon 重起」：照現在的「從現在讀」，沒有人讀得到這行 |
+| `start <名> pid <ns PID>`［` init`］［` in <PARENT>`］ | `start`（含 `-json`、`-in`）、init 起動與重起，exec 成功、`procs/<名>/` 擺好之後 | `procs/<名>/` 已經在、`state` 是 `alive`（除非接著就死了）；同一隻的 `exit` 一定在這行之後（收屍跟起都在主執行緒） |
+| `kill <名> signal <N> <SIGNAME>` | `ctl kill` 送出之後（還拿著表的鎖） | 只是「送了」；同一隻的 `exit` 一定在這行之後。在包裡起的跟著 PARENT 死（daemon 自己送的 SIGKILL）不推 `kill`，只有它們各自的 `exit` |
+| `exit <名> pid <ns PID> code <N>`／`… signal <N> <SIGNAME>` | 收屍、表上標成死的之後 | **讀到這行再讀 `procs/<名>/state`，一定是 `dead`**、`exit` 跟這行一樣（`events` 組 5 隻各驗一次）。pid 是死掉那一刻的 ns PID（同名重起的分得出來） |
+| `forget <名>` | `ctl forget`（`-k` 也是；包裡的每隻各一行，先包裡的、再它）、init 重起前拿掉舊 init 與它包裡的 | `procs/<名>/` 已經不在 |
+| `init-restart <名> auto`／`ctl` | init 死了照規則自動重起（`auto`）、`ctl restart-init`（`ctl`），在拿掉舊的之前 | 接著是舊的（與它包裡的）`forget`、新的 `start <名> pid N init` |
+| `init-gone <名>` | 到了重起上限而 `on_restart_limit stay`、或 `restart-init` 起不來 | `status` 的 `init_state` 是 `gone (…)` |
+| `daemon exiting code <N>` | daemon 正常結束（停止訊號、init 結束、到上限而 `exit`）最開始，接著事件流結束 | 最後一行；等著的讀拿到它之後 EOF（`cat` 退 0）。原因不寫（可能帶路徑），在 daemon 的 log |
+
+不推的：`ctl mount`／`umount`（帶外面的路徑）、被拒或失敗的指令（結果在 `status` 的 `aos_ctl_*`）、daemon 結束時一起收掉的 proc（不再各推 `exit`）。行裡**不放 env、設定內容、設定檔路徑、外面的路徑**（`events` 組查過 env 值、設定檔的夾、`.json` 都不在任何一行）。名字最多 64 個字（設定的規矩），一行最多 1024 byte（`max_line`，daemon 的行都遠短於此）。
+
+**新開的從哪讀**：從「現在」（只看開檔之後的；庫的預設）。要不漏：**先開 `events`、再讀一次 `procs/`、再開始讀**。理由見 aos-procfs README（開檔就倒舊事件，等「某隻結束」的人可能撞到同名上一隻的 `exit`）。
+
+**留多少、幾個人**：庫的預設——留最近 1024 則、合計最多 256 KiB（先碰到哪個算哪個），只在記憶體；同時最多 16 個開著，第 17 個 `EBUSY`。讀得慢或不讀的人**不會讓 daemon 的記憶體變大**：滿了丟最舊的，那個人下次讀先拿到一行 `lost A..B`（A 到 B 丟了），再從還留著最舊的讀（`events` 組：開著不讀、推 1100 則，拿到 `lost 22..98` 再 1024 行；一直在讀的沒有缺號）。`status` 多一行 `events: last_seq N, first_kept N, kept N, bytes N, readers N, waiting N, dropped N`。
+
+**等的時候**：等著的讀不佔回答的線（16 個開著、2 個在等時，init 經 `/aos/ctl` 的 `start`、`kill`、`forget` 與讀 `/aos/status` 都照常回，`events` 組驗了）；讀的人收到訊號當場放開（`timeout 0.5 cat events` 0.5 秒結束）。
+
+**daemon 結束、重起**【擬】：
+- 正常結束時先推 `daemon exiting code N` 再結束事件流：正在等的讀拿到這行、接著 EOF（`cat` 退 0，`events` 組驗了）；剛好不在讀（例 `cat` 正在寫 stdout）的那些，下一次讀在 daemon 還沒走完前也拿到 EOF，走完之後拿到核心的錯（`ENOTCONN`）。daemon 被 `SIGKILL`（例起動那一層死了的 `on_parent_death exit`）時沒有最後一行，讀的人拿到核心的錯——跟正常結束分得出來。aos-procfs 那邊「卸載給 EOF、不給 `ECONNABORTED`」對 daemon 這邊照收：正常結束本來就該讓 `cat` 退 0。
+- 重起的 daemon 序號從 1 來，而且是另一個 PID（外面的路徑 `/proc/<PID>/cwd` 也就不同）、init 也是新的一隻；讀的人一定是重開了檔，所以分得出來。`daemon started pid N` 那行照協調的要求推了，**但「從現在讀」之下沒有人讀得到它**（推的時候還沒掛上；從最舊讀才看得到）——要確認是不是同一個 daemon 看 `status` 的 `started_at`、`pid_host`。要不要改成「從最舊讀」或庫加「開檔先給一行目前的 daemon」是開著的問題。
+
+**沒做的**：缺口 2 的甲（`state` 給 poll）、丙（`ctl wait NAME`）沒做；沒有「從某個序號接著讀」；不分讀的人只看哪幾隻（init 自己挑）。
 
 daemon 不做的：自動重起（init 以外）、判卡住、准不准、kernel 登記表（判斷都歸 init）。
 
@@ -860,6 +903,8 @@ daemon 的目錄照 aoslua「存取得到＝有這個介面」擺靜態宣告（
 
 **11-29 REFER 審查（fable 只讀）之後補測試（家機，Linux 6.18.63，Landlock ABI 7）：962 PASS、0 FAIL**：加 `refer2`（24 條，daemon 的行為沒改，`spawn.cpp` 只加註解）。同一組對改 REFER 之前（28dd36a78^ 的 `spawn.cpp`）的 build 跑：21 過、8 失敗，失敗的都是「本來 Landlock 就先回 `EXDEV`」（後來掛的 `-w` 與 child 的 rw bind 裡跨夾、主機上看；掛載點與蓋單一個檔的 bind 改名 `EBUSY` 那幾個以前是 `EXDEV`；init 的 `/aos` `EACCES`、`/cgroup` `EPERM` 以前是 `EXDEV`）；兩條 `KNOWN M-1` 在改之前也過＝M-1 是舊的，不是 REFER 引進的。
 
+**11-29 事件流 `events`（缺口 2 乙【擬】）之後（家機，Linux 6.18.63，Landlock ABI 7）：1083 PASS、0 FAIL**（改了、有測試、審查中；`make test`，約 90 秒）：加 `events`（31 條：檔在、0444；init 與外面各開一個在等；普通 proc 碰不到；兩個在等時 `ctl start` 約 3 ms 回；`start`、`kill`、`exit`、`forget` 的行與順序；讀到 `exit` 當場讀 `state` 是 `dead`（5 隻）；行裡沒有 env 值與設定檔路徑；開到第 17 個 `EBUSY`、關一個就開得了；16 個開著、2 個在等時 init 的 `start`、`kill`、`forget`、讀 `status` 都回；不讀的人在 1100 則之後拿到 `lost` 再 1024 行、一直讀的沒缺號；`timeout 0.5 cat` 放開；init 被殺時 `kill`→`exit`→`init-restart auto`→`forget`→`start … init`；daemon 收 SIGTERM 時等著的 `cat` 拿到 `daemon exiting code 0`、退 0，讀的線拿到 EOF；到上限 `stay` 的 `init-gone`、`restart-init` 的 `init-restart ctl`）；`basic`、`access` 的目錄清單多了 `events`（條數不變）。先寫：對改之前的程式（工作樹裡當時的 build，19:10 編的）跑 `events basic access`，4 條失敗（`basic`、`access` 的清單，`events` 的「清單有 events」「檔在」，之後那組就停了）。`events basic access` 改完連跑 3 次都全過。aos-procfs 沒改，它的 `make test` 照過（`fields-test` 5、`run` 40、`ctl_wait` 45、`mail` 36、`tree` 36、`events` 65）。程式由 opus 子 agent 寫。
+
 **11-29 `start -json`（缺口 1 乙【擬】）之後（家機，Linux 6.18.63，Landlock ABI 7）：1052 PASS、0 FAIL**（改了、有測試、審查中；`make test`，約 90 秒）：加 `jstart`（46 條）。先寫：對改之前的程式（HEAD 6319252d9 的 aos-daemon＋aos-procfs，乾淨複製編的）跑 46 條裡 41 條失敗（過的 5 條是「daemon 起得來」、舊寫法兩條、多行照舊被拒、一條「看的那一刻沒露 env」（那一刻最後一道指令剛好不帶 env，不算數））。同一個工作樹裡當時另有人在改 aos-procfs（`events`），所以 1052 在兩處各跑一次：工作樹（含那份還沒交的 `events`）與「HEAD＋只有這次的改動」的乾淨複製，都是 1052／0。aos-procfs 的 `make test`（乾淨複製）：fields-test 5、`run.py` 40、`ctl_wait.py` 45（加 `big` 8 條）、`mail.py` 36、`tree.py` 36，全過。
 
 **11-29 第 4 輪審查（4c6e71b05，沒有高、也沒有中風險）的 N-1、L-A、N-2 之後（家機，Linux 6.18.63，Landlock ABI 7）：1006 PASS、0 FAIL**（改了、有測試、審查中；`make test`，在另一份複製的 build 跑，之後才在這裡 `make`）：`landed` 3→4 條（L-A；對改之前的程式（HEAD 4c6e71b05 的 build）失敗：拿到放出來的 id 的 2 個 `ctl umount` 被拒），其他組沒改、照過。N-1（探查失敗就拒）與 N-2（B 行照欄位切）沒有專門的測試（N-1 那種失敗排不出來；N-2 寫的格式沒變），整組照過＝沒有多拒現有的設定；審查的競速腳本（`ctl mount` 換名字、釘住的來源、`start -in` 時 PARENT 改名）重跑：沒有 `done` 卻落在別處、沒有拒了還留著掛載、也沒有一次走到新加的 `cannot tell where it landed`。L-B 只寫文件（「要使用者定的」第 11 條）；第 4 題（`start -in` 時 child 沒有掛載）查了是已接受的 PARENT 改名那類，只寫文件。
@@ -1079,7 +1124,7 @@ daemon 的目錄照 aoslua「存取得到＝有這個介面」擺靜態宣告（
 - **bwrap／runc 有、我們還沒有的**：見上面「為什麼不用 bwrap」那張表（`/dev/pts` 與終端機、`/dev/shm`、UTS／cgroup namespace、每隻自己的 PID namespace、遮 `/proc`、rlimit 等；IPC namespace 11-27 做了）。
 - `ctl mount` 沒有 `beneath`（只有設定檔的 bind 有）；`overlay` 的 `lower` 也沒有。
 - daemon 在 `$XDG_RUNTIME_DIR/aos-daemon/<名字>` 放固定位置的連結（daemon職責第 50 條）：daemon 還沒有名字設定，這版沒做；先照上面「寫 `ctl` 前先對一下 PID」。
-- daemon職責第 38 條（proc 預設用 subuid、除 init 禁 uid 0）、第 47 條（`start`／`mount` 的路徑照寫的人的天空解）、第 48 條（`events`）：還在跟使用者談，這版沒動；`aos/ctl` 宣告的形狀也還在談。第 49 條（FUSE kernel）：待辦。
+- daemon職責第 38 條（proc 預設用 subuid、除 init 禁 uid 0）、第 47 條（`start`／`mount` 的路徑照寫的人的天空解）：還在跟使用者談，這版沒動；第 48 條（`events`）11-29 照調查的乙做了【擬】（見「事件流 `events`」；甲 `ctl wait`、丙 `state` 給 poll 沒做）；`aos/ctl` 宣告的形狀也還在談。第 49 條（FUSE kernel）：待辦。
 - `on_main` 取消那條沒有測試（要讓主執行緒卡 60 秒以上才碰得到）。
 - 審查小事 13 的另一半（`daemon當容器-1125` 被取代的舊紀錄標註）在 proto8/thinking，不在這個夾，這輪沒動。
 - 沒試過：沒有 Landlock 的核心（含 init 寫 `locks.landlock: true` 時的拒）、沒有 systemd --user 而 `--cgroup auto`（照程式會寫 `off (no systemd --user …)`）、cgroup v1、沒開 IA32／x32 的核心（`seccomp` 組的「`off` 時照通」那兩條會不一樣）。

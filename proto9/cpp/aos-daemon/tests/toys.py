@@ -926,10 +926,46 @@ def igrace(out, how):
     init_loop(out, tick)
 
 
+def ievents(out):
+    """當 init；另一條線開 $AOS_DAEMON/events 一直讀，每一整行加到 out/ievents.log（開不了、讀錯、EOF 也記一行）。"""
+    import threading
+    log = os.path.join(out, "ievents.log")
+
+    def note(line):
+        with open(log, "a") as f:
+            f.write(line + "\n")
+
+    def run():
+        try:
+            fd = os.open(ROOT + "/events", os.O_RDONLY)
+        except OSError as e:
+            note("open err " + errname(e))
+            return
+        buf = b""
+        while True:
+            try:
+                b = os.read(fd, 65536)
+            except OSError as e:
+                note("read err " + errname(e))
+                return
+            if not b:
+                note("eof")
+                return
+            buf += b
+            while b"\n" in buf:
+                line, _, buf = buf.partition(b"\n")
+                note(line.decode())
+
+    threading.Thread(target=run, daemon=True).start()
+    init_loop(out)
+
+
 def main():
     mode = sys.argv[1]
     if mode == "init":
         init_loop(sys.argv[2])
+    elif mode == "ievents":   # ievents OUT：當 init，另一條線讀 $AOS_DAEMON/events，寫 OUT/ievents.log（見 ievents()）
+        ievents(sys.argv[2])
     elif mode == "probe":   # probe OUT NAME PATH...：每個路徑一行結果，然後睡
         out, name = sys.argv[2], sys.argv[3]
         put(out, name + ".txt", "".join("%s %s\n" % (p, try_path(p)) for p in sys.argv[4:]))

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-# run.py：aos-daemon 的測試——不用 root 起來、export 那行、/proc/<PID>/cwd 與 /proc/<PID>/root、start/kill/forget、退出碼、天空表對 mountinfo、Landlock、cgroup、跑的時候掛卸、init 重起規則、整片跟著 daemon 走、init 經 /aos 碰目錄（ptrace 收掉）、procs/<名>/ 是真的夾、daemon 設定檔、結束寬限、起動那一層死了留下、forget -k、改名 init、沒有 init、到重起上限留著、daemon_path、init 進 Landlock、exit_code、net none／host、seccomp（內建的擋單、off、自己的名單）、疊 daemon 量到的界線、--cgroup PATH、停止訊號只收外面與 init 送的、普通 proc 經 init 的 /proc/<PID>/root 進不去、bind 來源卡住時不跟著卡、ns.json 的 by／at、overlay、overlay 的 lower 一層一層給（沒有 255 字上限）、合併目錄 B、restart-init、介面宣告、舊版 Linux 的警告、bind 的 beneath、ns.json 的 real、init 重起前清舊 cgroup、daemon 握著的那一層跟著外面掛卸（slave）、外面沒有 /tmp、kill 送給整個 cgroup／行程組、tmpfs 與根的 size、太深的 json、每隻自己的 IPC namespace、照 Codex 與 srt 的逃脫測試改寫的一組、在另一隻的包裡起（start -in）、向網路 proc 要網路、主行程自己 unshare 之後 ctl mount 不跟進去、net proc 的審查修補、ctl mount／umount 的第三次審查修補（livemount）、Landlock 准 REFER（同一個可寫掛載裡跨夾搬與連）、可寫掛載裡的掛載只能在第一層（M-1）、start -json（整份設定放在指令裡）、沒有殘留。
-# 用法：python3 tests/run.py [組名…]；組：basic procs nsconf ns landlock cgroup mount modes restart teardown access dirs stdio dconf grace pdeath forgetk rename noinit rlstay dpath ilandlock exitcode net seccomp nest cgpath sigsrc ipath stuck nsby overlay ovlayers merge rinit iface oldlinux beneath real irestart slave notmp killgrp tsize jdepth ipc escape inpack inpacksec netproc livens netrev livemount refer refer2 cover nestsrc submnt landed jstart（最後一定跑 leftovers）
-import errno, json, os, re, select, shutil, signal, subprocess, sys, tempfile, time
+# run.py：aos-daemon 的測試——不用 root 起來、export 那行、/proc/<PID>/cwd 與 /proc/<PID>/root、start/kill/forget、退出碼、天空表對 mountinfo、Landlock、cgroup、跑的時候掛卸、init 重起規則、整片跟著 daemon 走、init 經 /aos 碰目錄（ptrace 收掉）、procs/<名>/ 是真的夾、daemon 設定檔、結束寬限、起動那一層死了留下、forget -k、改名 init、沒有 init、到重起上限留著、daemon_path、init 進 Landlock、exit_code、net none／host、seccomp（內建的擋單、off、自己的名單）、疊 daemon 量到的界線、--cgroup PATH、停止訊號只收外面與 init 送的、普通 proc 經 init 的 /proc/<PID>/root 進不去、bind 來源卡住時不跟著卡、ns.json 的 by／at、overlay、overlay 的 lower 一層一層給（沒有 255 字上限）、合併目錄 B、restart-init、介面宣告、舊版 Linux 的警告、bind 的 beneath、ns.json 的 real、init 重起前清舊 cgroup、daemon 握著的那一層跟著外面掛卸（slave）、外面沒有 /tmp、kill 送給整個 cgroup／行程組、tmpfs 與根的 size、太深的 json、每隻自己的 IPC namespace、照 Codex 與 srt 的逃脫測試改寫的一組、在另一隻的包裡起（start -in）、向網路 proc 要網路、主行程自己 unshare 之後 ctl mount 不跟進去、net proc 的審查修補、ctl mount／umount 的第三次審查修補（livemount）、Landlock 准 REFER（同一個可寫掛載裡跨夾搬與連）、可寫掛載裡的掛載只能在第一層（M-1）、start -json（整份設定放在指令裡）、事件流 events、沒有殘留。
+# 用法：python3 tests/run.py [組名…]；組：basic procs nsconf ns landlock cgroup mount modes restart teardown access dirs stdio dconf grace pdeath forgetk rename noinit rlstay dpath ilandlock exitcode net seccomp nest cgpath sigsrc ipath stuck nsby overlay ovlayers merge rinit iface oldlinux beneath real irestart slave notmp killgrp tsize jdepth ipc escape inpack inpacksec netproc livens netrev livemount refer refer2 cover nestsrc submnt landed jstart events（最後一定跑 leftovers）
+import errno, json, os, re, select, shutil, signal, stat, subprocess, sys, tempfile, threading, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BIN = os.path.normpath(os.path.join(HERE, "..", "build", "bin", "aos-daemon"))
@@ -212,7 +212,8 @@ def t_basic():
           os.path.samefile("/proc/%d/cwd" % d.pid, "/proc/%d/root/aos" % d.pid))
     check("basic: no host files through /proc/<PID>/root",
           not os.path.exists("/proc/%d/root/etc" % d.pid) and not os.path.exists("/proc/%d/root/usr" % d.pid))
-    check("basic: the directory holds .aos/, ctl, procs/, status (no slots/, no __meta/)", sorted(os.listdir(d.root)) == [".aos", "ctl", "procs", "status"],
+    check("basic: the directory holds .aos/, ctl, events, procs/, status (no slots/, no __meta/)",
+          sorted(os.listdir(d.root)) == [".aos", "ctl", "events", "procs", "status"],
           sorted(os.listdir(d.root)))
     kt = init_file(d)
     check("basic: init reads $AOS_DAEMON/status, AOS_DAEMON is /aos", kt.startswith("ok pid_ns: 1") and "\nroot /aos\n" in kt, kt)
@@ -673,7 +674,7 @@ def t_access():
           "capabilities: none" in d.fact("main", "locks") and "daemon directory: /aos" in d.fact("main", "locks"),
           d.fact("main", "locks"))
     a = d.ask("/aos")
-    check("access: init lists /aos", a == "ok .aos ctl procs status", a)
+    check("access: init lists /aos", a == "ok .aos ctl events procs status", a)
     cw = config(d.dir, "w", ["sleep"], locks={"cgroup": {"pids.max": "20"}} if cg_on else {})
     a = d.ask("ctl start " + cw)
     check("access: init writes 'start' into /aos/ctl; when the write returns the proc is alive",
@@ -4649,6 +4650,263 @@ def t_jstart():
     d.stop()
 
 
+# ---------------------------------------------------------------- events
+
+EV_RE = re.compile(r"(\d+) (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z) (\S.*)")
+
+
+def ev_stats(d):
+    """status 的 events 那行（last_seq N, first_kept N, kept N, bytes N, readers N, waiting N, dropped N）→ dict（整數）。"""
+    return {k: int(n) for k, n in re.findall(r"(\w+) (\d+)", d.status().get("events", ""))}
+
+
+class EvReader:
+    """開一個 events，一條線一直讀，每一整行放進 lines。on_line(line)：每收到一行就在讀的線上叫，回 True＝不再讀、關掉 fd。
+    end：'eof'、'stopped' 或錯誤名。"""
+
+    def __init__(self, path, on_line=None):
+        self.fd = os.open(path, os.O_RDONLY)
+        self.lines, self.end, self.on_line = [], None, on_line
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def _run(self):
+        buf = b""
+        try:
+            while True:
+                b = os.read(self.fd, 65536)
+                if not b:
+                    self.end = "eof"
+                    return
+                buf += b
+                while b"\n" in buf:
+                    line, _, buf = buf.partition(b"\n")
+                    self.lines.append(line.decode())
+                    if self.on_line and self.on_line(self.lines[-1]):
+                        os.close(self.fd)
+                        self.end = "stopped"
+                        return
+        except OSError as e:
+            self.end = errno.errorcode.get(e.errno, str(e.errno))
+
+    def texts(self):
+        """每一行序號與時間之後的字（lost 行不算）。"""
+        return [m.group(3) for m in map(EV_RE.fullmatch, self.lines) if m]
+
+    def wait(self, text, timeout=5):
+        return wait_for(lambda: text in self.texts(), timeout)
+
+    def order(self, *texts):
+        """這幾行都收到了、而且照這個順序（各取第一次出現的位置）。"""
+        t = self.texts()
+        return all(x in t for x in texts) and [t.index(x) for x in texts] == sorted(t.index(x) for x in texts)
+
+
+def t_events():
+    """事件流 events【擬，使用者 11-29 18:42「都先按照推薦」，缺口 2 乙】：daemon 目錄多一個 events（0444、讀的時候會等）；
+    一行「序號 時間 事件」：start、kill、exit、forget、init-restart、init-gone、daemon exiting。init 與外面讀得到，普通 proc 碰不到；
+    等著的讀不卡 ctl、status；exit 那行在 state 已經是 dead 之後才推；最多 16 個開著，第 17 個 EBUSY；落後的讀到 lost A..B；
+    訊號放開等著的讀；daemon 結束時等著的 cat 拿到 EOF、退 0；行裡沒有 env 值與設定檔路徑。"""
+    d = Daemon("events", ["ievents", "/out"])
+    if not check("events: daemon up", d.pid and started(d, "main"), d.err()):
+        return
+    names = sorted(os.listdir(d.root))
+    check("events: the directory holds .aos/, ctl, events, procs/, status", names == [".aos", "ctl", "events", "procs", "status"], names)
+    st = os.stat(d.root + "/events") if "events" in names else None
+    if not check("events: events is a regular read-only file (0444), size 0",
+                 st and stat.S_ISREG(st.st_mode) and (st.st_mode & 0o777) == 0o444 and st.st_size == 0, st):
+        d.stop()
+        return
+    ilog = os.path.join(d.dir, "ievents.log")
+    check("events: init opens /aos/events and waits on it (status events: readers 1, waiting 1)",
+          wait_for(lambda: ev_stats(d).get("waiting") == 1, 5), (ev_stats(d), os.path.exists(ilog) and read(ilog)))
+    s = ev_stats(d)
+    check("events: status events line has last_seq ≥ 2 (daemon started, start main), kept, bytes, dropped 0",
+          s.get("last_seq", 0) >= 2 and s.get("kept") == s.get("last_seq") and s.get("bytes", 0) > 0 and s.get("dropped") == 0,
+          d.status().get("events"))
+    ev = EvReader(d.root + "/events")
+    check("events: outside opens $AOS_DAEMON/events and waits too (readers 2, waiting 2)",
+          wait_for(lambda: ev_stats(d).get("waiting") == 2 and ev_stats(d).get("readers") == 2, 5), ev_stats(d))
+
+    # 普通 proc 碰不到
+    d.ctl("start " + config(d.dir, "np", ["probe", "/out", "np", "/aos/events", "/proc/1/cwd/events", "/proc/1/root/aos/events"]))
+    res = wait_for(lambda: os.path.exists(os.path.join(d.dir, "np.txt")) and read(os.path.join(d.dir, "np.txt")), 5) or ""
+    got = {l.split(" ")[0]: " ".join(l.split(" ")[1:]) for l in res.strip().splitlines()}
+    check("events: a proc that is not init has no /aos/events (ENOENT) and cannot reach it through /proc/1/cwd or /proc/1/root",
+          got.get("/aos/events") == "err ENOENT" and got.get("/proc/1/cwd/events") == "err EACCES" and
+          got.get("/proc/1/root/aos/events", "").startswith("err "), got)
+
+    # start：兩個讀在等時 ctl 照常回
+    SECRET = "evs3cr3t-%d" % os.getpid()
+    t0 = time.monotonic()
+    r = d.ctl("start " + config(d.dir, "w", ["sleep"], env={"TOK": SECRET}))
+    dt = time.monotonic() - t0
+    check("events: ctl start (and the status read after it) answers while 2 reads wait (%.0f ms)" % (dt * 1000),
+          r == (0, "done", "-") and dt < 5, r)
+    wpid = int(re.search(r"ns: (\d+)", d.fact("w", "pid")).group(1))
+    check("events: outside reader gets 'start w pid N'", ev.wait("start w pid %d" % wpid), ev.lines[-5:])
+    check("events: every line is '<seq> <ISO time> <text>'", ev.lines and all(EV_RE.fullmatch(l) for l in ev.lines), ev.lines)
+    check("events: init's reader gets it too",
+          wait_for(lambda: any(l.endswith(" start w pid %d" % wpid) for l in read(ilog).splitlines()), 5), read(ilog)[-300:])
+
+    # exit 那行：讀到就去讀 state，一定已經是 dead
+    want = {"e%d" % i for i in range(5)}
+    seen = {}
+
+    def on_exit(line):
+        m = EV_RE.fullmatch(line)
+        w = m.group(3).split() if m else []
+        if len(w) >= 2 and w[0] == "exit" and w[1] in want:
+            seen[w[1]] = (d.fact(w[1], "state"), d.fact(w[1], "exit"), " ".join(w[2:3] + w[4:]))
+        return len(seen) == len(want)
+
+    orr = EvReader(d.root + "/events", on_exit)
+    wait_for(lambda: ev_stats(d).get("waiting") == 3, 5)
+    for n in sorted(want):
+        d.ctl("start " + config(d.dir, n, ["exit", "3"]))
+    wait_for(lambda: orr.end, 10)
+    check("events: a reader that gets 'exit eN pid M code 3' and reads procs/eN/state and exit right then sees dead, code 3 (5 procs)",
+          len(seen) == 5 and all(v == ("dead\n", "code 3\n", "pid code 3") for v in seen.values()), seen)
+    check("events: for each eN, 'start' comes before 'exit'",
+          all(ev.order(*[t for t in ev.texts() if t.split()[:2] in (["start", n], ["exit", n])]) and
+              [t.split()[0] for t in ev.texts() if t.split()[1:2] == [n]] == ["start", "exit"] for n in want),
+          [t for t in ev.texts() if t.split()[1:2] and t.split()[1] in want])
+
+    # kill、forget
+    d.ctl("kill w KILL")
+    check("events: ctl kill -> 'kill w signal 9 SIGKILL', then 'exit w pid N signal 9 SIGKILL'",
+          ev.wait("exit w pid %d signal 9 SIGKILL" % wpid) and ev.order("kill w signal 9 SIGKILL", "exit w pid %d signal 9 SIGKILL" % wpid),
+          ev.texts()[-4:])
+    d.ctl("forget w")
+    check("events: ctl forget -> 'forget w', and procs/w is gone by then",
+          ev.wait("forget w") and not os.path.exists(d.root + "/procs/w"), ev.texts()[-3:])
+    check("events: no line has the env value or the config file path",
+          not any(SECRET in l or d.dir in l or ".json" in l for l in ev.lines + read(ilog).splitlines()), ev.lines)
+
+    # 開著的最多 16 個
+    extra, err = [], None
+    try:
+        while len(extra) < 40:
+            extra.append(os.open(d.root + "/events", os.O_RDONLY))
+    except OSError as e:
+        err = e.errno
+    s = ev_stats(d)
+    check("events: opening more and more: refused with EBUSY once 16 are open (status readers 16)",
+          err == errno.EBUSY and s.get("readers") == 16, (errno.errorcode.get(err), s, len(extra)))
+    if extra:
+        os.close(extra.pop())
+    try:
+        extra.append(os.open(d.root + "/events", os.O_RDONLY))
+        reopened = True
+    except OSError:
+        reopened = False
+    check("events: close one -> the next open works", reopened)
+    # 16 個開著、2 個在等：init 經 /aos/ctl start、kill、forget，讀 /aos/status；外面讀 status
+    t0 = time.monotonic()
+    a1 = d.ask("ctl start " + config(d.dir, "v", ["sleep"]))
+    a2 = d.ask("ctl kill v KILL")
+    wait_for(lambda: d.fact("v", "state") == "dead\n", 5)
+    a3 = d.ask("ctl forget v")
+    a4 = d.ask("/aos/status")
+    s = ev_stats(d)
+    dt = time.monotonic() - t0
+    check("events: with 16 open and 2 waiting, init's ctl start, kill, forget and status read all answer (%.0f ms)" % (dt * 1000),
+          (a1, a2, a3) == ("ok", "ok", "ok") and a4 and a4.startswith("ok pid_ns: 1") and dt < 10 and s.get("waiting") == 2,
+          (a1, a2, a3, (a4 or "")[:40], s))
+    check("events: ... and the outside reader gets start v, kill v, exit v, forget v in that order",
+          wait_for(lambda: ev.order(*[t for t in ev.texts() if t.split()[1:2] == ["v"]]) and
+                   [t.split()[0] for t in ev.texts() if t.split()[1:2] == ["v"]] == ["start", "kill", "exit", "forget"], 5),
+          [t for t in ev.texts() if t.split()[1:2] == ["v"]])
+    for fd in extra:
+        os.close(fd)
+
+    # 落後的讀：留最近 1024 則，再多丟最舊的；先一行 lost A..B
+    lf = os.open(d.root + "/events", os.O_RDONLY | os.O_NONBLOCK)
+    d.ctl("start " + config(d.dir, "x", ["sleep"]))
+    first = ev_stats(d)["last_seq"]   # lf 開檔之後的第一則（start x）
+    ctl = d.root + "/ctl"
+    for _ in range(1100):
+        fd = os.open(ctl, os.O_WRONLY)
+        try:
+            os.write(fd, b"kill x CONT\n")
+        finally:
+            os.close(fd)
+    s = ev_stats(d)
+    check("events: after 1100 more events the daemon keeps 1024 (dropped > 0, bytes ≤ 256 KiB)",
+          s.get("kept") == 1024 and s.get("dropped", 0) > 0 and s.get("bytes", 1 << 30) <= 256 << 10, s)
+    buf = b""
+    while True:
+        try:
+            b = os.read(lf, 1 << 16)
+        except BlockingIOError:
+            break
+        if not b:
+            break
+        buf += b
+    os.close(lf)
+    lines = buf.decode().splitlines()
+    seqs = [int(EV_RE.fullmatch(l).group(1)) for l in lines[1:] if EV_RE.fullmatch(l)]
+    want_lost = "lost %d..%d" % (first, s.get("first_kept", 0) - 1)
+    check("events: a reader that did not read gets '%s' first, then %d lines from the oldest kept to the newest, then EAGAIN" %
+          (want_lost, s.get("kept", 0)), lines and lines[0] == want_lost and seqs == list(range(s.get("first_kept", -1), s.get("last_seq", -1) + 1)),
+          (lines[:2], lines[-1:], len(lines)))
+    check("events: the reader that kept reading has no gap (seq goes up by 1, no lost line)",
+          wait_for(lambda: ev.lines and int(ev.lines[-1].split()[0]) == ev_stats(d).get("last_seq"), 5) and
+          [int(l.split()[0]) for l in ev.lines] == list(range(int(ev.lines[0].split()[0]), int(ev.lines[-1].split()[0]) + 1)),
+          ev.lines[-2:])
+
+    # 訊號放開等著的讀
+    t0 = time.monotonic()
+    p = subprocess.run(["timeout", "0.5", "cat", d.root + "/events"], capture_output=True)
+    dt = time.monotonic() - t0
+    check("events: 'timeout 0.5 cat events' ends when timeout signals it (exit 124, %.2f s)" % dt, p.returncode == 124 and dt < 2,
+          (p.returncode, dt))
+    check("events: ... and its waiting read is let go (waiting back to 2)", wait_for(lambda: ev_stats(d).get("waiting") == 2, 3), ev_stats(d))
+
+    # init 重起：exit、init-restart、forget、start … init
+    mpid = int(re.search(r"ns: (\d+)", d.fact("main", "pid")).group(1))
+    d.ctl("kill main KILL")
+    ok = wait_for(lambda: any(t.startswith("start main pid ") and t.endswith(" init") for t in ev.texts()), 8)
+    tail = [t for t in ev.texts() if t.split()[1:2] == ["main"]]
+    new = [t for t in tail if t.startswith("start main pid ")]
+    check("events: init killed -> kill main, exit main pid %d signal 9 SIGKILL, init-restart main auto, forget main, "
+          "start main pid M init (in that order)" % mpid,
+          ok and ev.order("kill main signal 9 SIGKILL", "exit main pid %d signal 9 SIGKILL" % mpid, "init-restart main auto",
+                          "forget main", new[-1] if new else "-") and new[-1] != "start main pid %d init" % mpid, tail)
+
+    # daemon 結束：等著的讀拿到最後一行與 EOF
+    wait_for(lambda: ev_stats(d).get("waiting") == 2, 5)   # 新的 init 也開了
+    cat = subprocess.Popen(["cat", d.root + "/events"], stdout=subprocess.PIPE)
+    wait_for(lambda: ev_stats(d).get("waiting") == 3, 5)
+    rc = d.stop()
+    try:
+        out, _ = cat.communicate(timeout=5)
+    except subprocess.TimeoutExpired:
+        cat.kill()
+        out, _ = cat.communicate()
+    last = out.decode().splitlines()[-1:]
+    check("events: daemon SIGTERM -> a waiting 'cat events' gets '… daemon exiting code 0' and ends with 0",
+          rc == 0 and cat.returncode == 0 and last and last[0].endswith(" daemon exiting code 0"), (rc, cat.returncode, out[-200:]))
+    check("events: ... and the outside reader thread gets EOF", wait_for(lambda: ev.end == "eof", 3), ev.end)
+
+    # 到重起上限、留著（init-gone），再 restart-init（init-restart main ctl）
+    d = Daemon("events2", ["sleep"], "--restart-limit", "0", "--on-restart-limit", "stay")
+    if not check("events: second daemon up (--restart-limit 0, --on-restart-limit stay)", d.pid and started(d, "main"), d.err()):
+        return
+    ev = EvReader(d.root + "/events")
+    wait_for(lambda: ev_stats(d).get("waiting") == 1, 5)
+    mpid = int(re.search(r"ns: (\d+)", d.fact("main", "pid")).group(1))
+    d.ctl("kill main KILL")
+    check("events: past the restart limit with stay -> exit main …, init-gone main",
+          ev.wait("init-gone main") and ev.order("exit main pid %d signal 9 SIGKILL" % mpid, "init-gone main"), ev.texts())
+    r = d.ctl("restart-init")
+    ok = wait_for(lambda: any(t.startswith("start main pid ") for t in ev.texts()), 5)
+    new = [t for t in ev.texts() if t.startswith("start main pid ")]
+    check("events: ctl restart-init -> init-restart main ctl, forget main, start main pid M init",
+          r == (0, "done", "-") and ok and ev.order("init-restart main ctl", "forget main", new[-1]) and new[-1].endswith(" init"),
+          (r, ev.texts()))
+    d.stop()
+
+
 GROUPS = {"basic": t_basic, "procs": t_procs, "ns": t_ns, "nsconf": t_nsconf, "landlock": t_landlock, "cgroup": t_cgroup,
           "mount": t_mount, "modes": t_modes, "restart": t_restart, "teardown": t_teardown, "access": t_access,
           "dirs": t_dirs, "stdio": t_stdio, "dconf": t_dconf, "grace": t_grace, "pdeath": t_pdeath, "forgetk": t_forgetk,
@@ -4660,7 +4918,7 @@ GROUPS = {"basic": t_basic, "procs": t_procs, "ns": t_ns, "nsconf": t_nsconf, "l
           "irestart": t_irestart, "slave": t_slave, "notmp": t_notmp, "killgrp": t_killgrp, "tsize": t_tsize, "jdepth": t_jdepth,
           "ipc": t_ipc, "escape": t_escape, "inpack": t_inpack, "inpacksec": t_inpacksec, "netproc": t_netproc,
           "livens": t_livens, "netrev": t_netrev, "livemount": t_livemount, "refer": t_refer, "refer2": t_refer2, "cover": t_cover, "nestsrc": t_nestsrc, "submnt": t_submnt,
-          "landed": t_landed, "jstart": t_jstart}
+          "landed": t_landed, "jstart": t_jstart, "events": t_events}
 
 
 def stop_left_running(group):

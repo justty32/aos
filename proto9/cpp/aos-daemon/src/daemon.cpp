@@ -65,6 +65,7 @@ ProcConfig ICFG;         // init 的設定；HAS_INIT false 時沒用
 bool HAS_INIT = false;
 pf::Fs* FS = nullptr;
 pf::Ctl* CTL = nullptr;
+pf::Events* EV = nullptr;   // 事件流 events（daemon 目錄裡；mount 之前擺好，之後一直在）
 // 放上表／拿掉時「表」與「目錄」一起改：主執行緒（start、init 重起）與做事的線（forget）不會交錯。
 // 回答的線（Producer）不拿它，所以拿著它跟核心講話（remove_tree 的通知）不會卡住回答的線。
 std::mutex DIR_MU;
@@ -122,6 +123,12 @@ std::string on_main(std::function<std::string()> fn) {
     }
     r->cv.wait(lk, [&] { return r->done; });
     return r->result;
+}
+
+// 事件流 events 推一則：「<時間> <文字>」（庫在前面加序號）。任何執行緒都能叫，只碰記憶體、不阻塞。
+// 文字只放名字、ns PID、訊號、退出碼這種短的東西：不放 env、設定內容、設定檔路徑、主機路徑（README「事件流 events」的表）
+void event(const std::string& text) {
+    if (EV) EV->push(iso_now() + " " + text);
 }
 
 std::string exit_text(const Proc& p) {
@@ -200,6 +207,8 @@ std::string drop_proc(const std::string& name, const Proc* only = nullptr) {
         S.procs.erase(it);
     }
     if (!FS->remove_tree("procs/" + name)) log("procs/" + name + "/ was not there to remove");
+    // procs/<名>/ 拿掉之後才推：讀到這行再去看，那個夾已經不在了
+    event("forget " + name);
     return cg;
 }
 
@@ -307,6 +316,8 @@ std::string start_proc(const ProcConfig& cfg0, bool init, const std::string& par
     }
     p->started_at = iso_now();
     put_proc(p);
+    // procs/<名>/ 擺好之後才推；收屍也在主執行緒，所以同一隻的 exit 一定在這行之後
+    event("start " + cfg.name + " pid " + std::to_string(p->sp.pid) + (init ? " init" : "") + (parent.empty() ? "" : " in " + parent));
     log("started " + cfg.name + " (pid " + std::to_string(p->sp.pid) + ", host pid " + std::to_string(p->sp.host_pid) +
         (init ? ", init" : "") + (parent.empty() ? "" : ", inside " + parent) + ")");
     if (p->sp.ns_check != "ok") log("ns of " + cfg.name + " does not match its config: " + p->sp.ns_check);
@@ -374,6 +385,10 @@ void retry_cgroups() {
 
 [[noreturn]] void shutdown(int code, const std::string& why) {
     log("exiting (" + why + "), code " + std::to_string(code));
+    // 事件流：最後一行，然後結束（等著的讀拿到這行再 EOF，cat 退 0）。原因不寫進去（可能帶路徑），在 log 裡。
+    // 下面收掉的 proc 不再各推一行 exit。之後 _exit：還沒讀的那些下一次讀拿到核心的錯（ENOTCONN）
+    event("daemon exiting code " + std::to_string(code));
+    if (EV) EV->end();
     // 1 號一走，Linux 也會收掉整片；這裡先收、等完，好把 cgroup 夾清掉
     kill(-1, SIGKILL);
     double end = mono_now() + 5;
@@ -422,8 +437,10 @@ void init_died(const std::string& how, int as_code) {
             S.init_gone = "restart limit reached: " + why + "; on_restart_limit stay";
         }
         log(why + "; on_restart_limit stay: not restarting it, the daemon keeps running without init");
+        event("init-gone " + ICFG.name);
         return;
     }
+    event("init-restart " + ICFG.name + " auto");
     kill_old_init_cgroup(drop_init());
     {
         std::lock_guard<std::mutex> g(S.mu);
@@ -460,6 +477,8 @@ void reap_all() {
         if (!hit) continue;   // 被收養的孫子、幫手（含逾時時沒等它走的那種）
         std::string how = exit_text(*hit);
         log("proc " + hit->cfg.name + " exited: " + how);
+        // 上面拿著表的鎖標成死的、放開之後才推：讀到這行再去讀 procs/<名>/state，一定是 dead
+        event("exit " + hit->cfg.name + " pid " + std::to_string(pid) + " " + how);
         // 在它包裡起的跟著走（使用者 11-29 第 5 題甲）：每隻 SIGKILL（有 cgroup 寫它夾的 cgroup.kill，連它底下的一起）。
         // 它自己留在 self/ 的孩子照舊不動（跟其他 proc 一樣，用 forget -k 收）
         {
@@ -545,6 +564,7 @@ std::string restart_init() {
         if (p && p->init && p->alive) return "InitAlive init " + ICFG.name + " is running";
         if (p && !p->init) return "ProcExists " + ICFG.name + " is a proc that is not init (forget it first)";
     }
+    event("init-restart " + ICFG.name + " ctl");
     kill_old_init_cgroup(drop_init());
     {
         std::lock_guard<std::mutex> g(S.mu);
@@ -555,8 +575,11 @@ std::string restart_init() {
     log("restart-init: starting init " + ICFG.name + " (restart count reset)");
     std::string err = start_proc(ICFG, true);
     if (!err.empty()) {
-        std::lock_guard<std::mutex> g(S.mu);
-        S.init_gone = "restart-init failed: " + err;
+        {
+            std::lock_guard<std::mutex> g(S.mu);
+            S.init_gone = "restart-init failed: " + err;
+        }
+        event("init-gone " + ICFG.name);
     }
     return err;
 }
@@ -811,6 +834,8 @@ void setup_ctl(pf::Ctl& ctl) {
             // 拿著表的鎖：收屍也要這把鎖，所以 alive 的那隻還沒被收掉，PID（也是行程組號）不會已經讓給別人
             std::string err = signal_proc(*p, sig);
             if (!err.empty()) return pf::Result::failed(err);
+            // 還拿著表的鎖：收屍要這把鎖，所以這行一定在它的 exit 之前
+            event("kill " + p->cfg.name + " signal " + std::to_string(sig) + " " + signal_name(sig));
             return pf::Result::done();
         },
         [](const pf::Command& c) -> std::string {
@@ -1041,6 +1066,13 @@ std::string status_text() {
     s += pf::kv_line("subuid", W.subuid_count ? std::to_string(W.subuid_start) + " " + std::to_string(W.subuid_count) : "none");
     s += pf::kv_line("init_access", !HAS_INIT ? "-" : "mount " + init_daemon_path(ICFG));
     s += pf::kv_line("procs", std::to_string(S.procs.size()));
+    if (EV) {
+        pf::EventStats e = EV->stats();
+        s += pf::kv_line("events", "last_seq " + std::to_string(e.last_seq) + ", first_kept " + std::to_string(e.first_kept) +
+                                       ", kept " + std::to_string(e.kept) + ", bytes " + std::to_string(e.bytes) + ", readers " +
+                                       std::to_string(e.readers) + ", waiting " + std::to_string(e.waiting) + ", dropped " +
+                                       std::to_string(e.dropped));
+    }
     s += CTL->feedback();
     return s;
 }
@@ -1155,6 +1187,12 @@ void cgroup_remove_later(const std::string& cg) {
         CTL = &fs.add_ctl("ctl", "aos_ctl_");
         setup_ctl(*CTL);
         fs.add_text("status", status_text);
+        // 事件流（使用者 11-29 18:42「都先按照推薦」，缺口 2 乙【擬】）：讀的時候沒有新的就等；新開的從現在讀；留最近 1024 則
+        // （合計最多 256 KiB）、同時最多 16 個開著——都是庫的預設，一則最多 1024 byte（daemon 的行都很短）
+        pf::EventLimits el;
+        el.max_line = 1024;
+        EV = &fs.add_events("events", el);
+        event("daemon started pid " + std::to_string(W.host_pid));
         fs.add_dir("procs");
         // 介面宣告（aoslua，使用者 11-26 定）：靜態、唯讀。aos/ctl 是夾（kind、path、commands），aos/jsonpath 是空檔。
         // 夾叫 .aos、裡面的名字不加 __（使用者 11-27 定，pi沙箱-1127「定了的」第 3 條；舊寫法 __meta/__interfaces 改名了）
