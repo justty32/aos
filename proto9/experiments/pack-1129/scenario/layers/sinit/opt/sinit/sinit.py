@@ -11,6 +11,7 @@ cgroup (.../p-<agent>-N/self), not a proc started inside its pack. The pack a pr
 <agent>), never read from the request; the request may only name one of the packs the config allows for that agent.
 """
 
+import errno
 import json
 import os
 import re
@@ -34,7 +35,11 @@ LIM = {
     "burst": 100,               # ... and its size
     "send_s": 2.0,              # a reply that cannot be sent within this: connection closed
     "requests_per_conn": 100000,
+    "conn_s": 60.0,             # a connection lives at most this long (identity is checked once, at accept)
+    "failed_starts": 20,        # starts the daemon refused, per agent, in the last failed_window_s; more: refused here
+    "failed_window_s": 60.0,
 }
+CAP = {"errors": 100, "handler_errors": 100, "procs": 500, "rejected": 200}   # the init's own log stays bounded
 SIGNALS = {"TERM", "KILL", "INT", "HUP", "USR1", "USR2", "STOP", "CONT", "QUIT"}
 NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,39}")  # what an agent may call its proc (no dots, no spaces,
                                                           # not starting with -); the daemon name is <agent>.<name>
@@ -46,9 +51,62 @@ KEYS = {"start": ({"op", "pack", "name", "argv"}, {"cwd"}),
         "list": ({"op"}, {"name"}),
         "forget": ({"op", "name"}, set())}
 
-ctl_lock = threading.Lock()
 log_lock = threading.Lock()
-LOG = {"events": [], "procs": {}, "rejected": {}, "errors": [], "conns": {}, "peers_refused": []}
+LOG = {"events": [], "procs": {}, "rejected": {}, "errors": [], "handler_errors": [], "conns": {}, "peers_refused": [],
+       "ctl_turns": {}}
+# fixed reasons for the refusal counts (the keys never hold request text); anything else counts as "other"
+REASONS = {"duplicate key", "not JSON", "not UTF-8", "a request is one JSON object", "op must be one of", "keys not taken",
+           "missing", "name", "pack", "argv", "argv[0]", "cwd", "signal", "too many procs", "too many names kept",
+           "too many failed starts", "you are not running", "busy", "line too long", "line timeout", "idle", "rate",
+           "reply not taken", "daemon refused", "connection too old", "init error"}
+
+
+def log_err(kind, msg):
+    """kind "errors": the init's own failures (they make its exit code 1); "handler_errors": something unexpected while
+    handling one agent request (kept, but an agent's request never changes the init's exit code)"""
+    with log_lock:
+        if len(LOG[kind]) < CAP[kind]:
+            LOG[kind].append(msg[:500])
+        else:
+            LOG[kind + "_dropped"] = LOG.get(kind + "_dropped", 0) + 1
+
+
+class FairCtl:
+    """ctl is one file and one daemon: one write at a time. Each caller (agent, or the init itself) has at most one
+    write in flight (its own lock) and waits in a FIFO ticket queue with everyone else, so between two writes of one
+    agent every other waiting agent gets its turn; a slow agent delays the others by at most one write of its own."""
+
+    def __init__(self):
+        self.cv = threading.Condition()
+        self.next = 0
+        self.serving = 0
+        self.own = {}
+
+    def mine(self, who):
+        with self.cv:
+            return self.own.setdefault(who, threading.Lock())
+
+    def run(self, who, fn):
+        with self.mine(who):
+            with self.cv:
+                t = self.next
+                self.next += 1
+                first = self.serving      # writes of others that go before this one: t - first
+                while self.serving != t:
+                    self.cv.wait()
+            try:
+                return fn()
+            finally:
+                with self.cv:
+                    self.serving += 1
+                    self.cv.notify_all()
+                with log_lock:   # for the run's checks: how many writes of others went first, at most
+                    r = LOG["ctl_turns"].setdefault(who, {"n": 0, "max_others_first": 0})
+                    r["n"] += 1
+                    r["max_others_first"] = max(r["max_others_first"], t - first)
+
+
+CTL = FairCtl()
 
 
 def mono():
@@ -79,8 +137,10 @@ class CtlError(Exception):
     pass
 
 
-def ctl(line):
-    with ctl_lock:
+def ctl(line, who="init"):
+    """one ctl write; who = the agent it is for (fair turns, see FairCtl). The daemon's error text can hold host paths:
+    it goes to the init's log only (CtlError), the agent gets a fixed sentence."""
+    def write():
         t = mono()
         try:
             fd = os.open(os.path.join(AOS, "ctl"), os.O_WRONLY)
@@ -93,6 +153,7 @@ def ctl(line):
             err = next((l for l in st.splitlines() if l.startswith("aos_ctl_error:")), "")
             raise CtlError("%s: %s" % (e.strerror, err[len("aos_ctl_error:"):].strip()[:400]))
         return (mono() - t) * 1000
+    return CTL.run(who, write)
 
 
 def pfile(name, f):
@@ -110,7 +171,10 @@ def record(name, **extra):
          "parent": pfile(name, "parent"), "locks": pfile(name, "locks"), "pid": pfile(name, "pid")}
     r.update(extra)
     with log_lock:
-        LOG["procs"][name] = r
+        if name in LOG["procs"] or len(LOG["procs"]) < CAP["procs"]:
+            LOG["procs"][name] = r
+        else:
+            LOG["procs_dropped"] = LOG.get("procs_dropped", 0) + 1
     return r
 
 
@@ -132,7 +196,9 @@ def peer_cgroup(conn):
     try:
         pfd = conn.getsockopt(socket.SOL_SOCKET, 77, 4)  # SO_PEERPIDFD (Linux 6.5)
         pfd = int.from_bytes(pfd, sys.byteorder, signed=True)
-    except OSError:
+    except OSError as e:
+        if e.errno != errno.ENOPROTOOPT:   # only an old kernel (no SO_PEERPIDFD) falls back to the pid alone;
+            return pid, None               # ESRCH (the peer is gone) or anything else: not believed
         pfd = None
     try:
         def pidfd_pid():
@@ -154,14 +220,46 @@ def peer_cgroup(conn):
 # ------------------------------------------------------------------ one agent
 
 class Bad(Exception):
-    """a request we refuse; the text goes back to the agent"""
+    """a request we refuse; the text goes back to the agent. why: a fixed reason for the counts (see REASONS)"""
+
+    def __init__(self, msg, why=None):
+        super().__init__(msg)
+        self.why = why
+
+
+def reason(e):
+    if e.why:
+        return e.why
+    head = str(e).split(":")[0]
+    if head in REASONS:
+        return head
+    first = head.split(" ")[0]
+    return first if first in ("name", "pack", "argv", "cwd", "signal") else "other"
+
+
+def strict_utf8(v):
+    """every string (keys too) must encode as UTF-8; a lone surrogate (\\ud800) is a bad request. A loop, not
+    recursion: a deep but valid request must not hit Python's recursion limit here"""
+    todo = [v]
+    while todo:
+        x = todo.pop()
+        if isinstance(x, str):
+            try:
+                x.encode("utf-8")
+            except UnicodeEncodeError:
+                raise Bad("not UTF-8: a string with a lone surrogate", why="not UTF-8")
+        elif isinstance(x, dict):
+            todo.extend(x.keys())
+            todo.extend(x.values())
+        elif isinstance(x, list):
+            todo.extend(x)
 
 
 def no_dups(pairs):
     d = {}
     for k, v in pairs:
         if k in d:
-            raise Bad("duplicate key %r" % k[:40])
+            raise Bad("duplicate key %r" % k[:40], why="duplicate key")
         d[k] = v
     return d
 
@@ -183,6 +281,7 @@ class Agent:
         self.tokens = float(LIM["burst"])
         self.t_tok = mono()
         self.expect_cg = None
+        self.failed = []           # monotonic times of starts the daemon refused (quota, see LIM failed_starts)
         self.done = threading.Event()
         self.exit = None
 
@@ -191,8 +290,11 @@ class Agent:
         pj = self.load_pack(self.pack, top=True)
         c = dict(pj, name=self.name, argv=self.cfg["argv"], cwd=self.cfg.get("cwd", "/"),
                  stdout=self.cfg["stdout"], stderr=self.cfg["stderr"])
-        self.write_cfg(self.name, c)
-        ms = ctl("start %s/cfg/%s.json" % (self.top["host_chan"], self.name))
+        p = self.write_cfg(self.name, c)
+        try:
+            ms = ctl("start %s/cfg/%s.json" % (self.top["host_chan"], self.name))
+        finally:
+            self.drop_cfg(p)
         r = record(self.name, start_ms=round(ms, 2))
         m = re.fullmatch(r"(.*/)?(p-[^/]+)", r["cgroup_dir"])
         if not m:
@@ -222,11 +324,23 @@ class Agent:
         return pj
 
     def write_cfg(self, dname, c):
+        """the config the daemon reads at ctl start; deleted again right after (drop_cfg), started or not"""
         p = os.path.join("/chan/cfg", dname + ".json")
         tmp = p + ".tmp"
-        with open(tmp, "w") as f:
-            json.dump(c, f)
-        os.replace(tmp, p)
+        try:
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(c, f, ensure_ascii=False)
+            os.replace(tmp, p)
+        except BaseException:
+            self.drop_cfg(tmp)
+            raise
+        return p
+
+    def drop_cfg(self, p):
+        try:
+            os.unlink(p)
+        except FileNotFoundError:
+            pass
 
     # -- the request socket
     def serve(self):
@@ -250,23 +364,24 @@ class Agent:
             except OSError as e:
                 if self.done.is_set():   # the agent is gone and its socket closed
                     break
-                with log_lock:
-                    LOG["errors"].append("accept %s: %s" % (self.name, e))
+                log_err("handler_errors", "accept %s: %s" % (self.name, e))
                 time.sleep(0.05)
                 continue
             try:
                 self.take(c)
             except Exception as e:  # nothing an agent does may stop this loop
-                with log_lock:
-                    LOG["errors"].append("take %s: %r" % (self.name, e))
+                log_err("handler_errors", "take %s: %r" % (self.name, e))
                 try:
                     c.close()
                 except OSError:
                     pass
 
     def take(self, c):
-        pid, cg = peer_cgroup(c)
-        if cg != self.expect_cg:
+        try:
+            pid, cg = peer_cgroup(c)
+        except OSError:
+            pid, cg = -1, None
+        if cg is None or self.expect_cg is None or cg != self.expect_cg:   # fail closed
             with log_lock:
                 if len(LOG["peers_refused"]) < 100:
                     LOG["peers_refused"].append({"agent": self.name, "pid": pid, "cgroup": (cg or "?")[-120:]})
@@ -283,7 +398,12 @@ class Agent:
             self.count("busy")
             self.reply_close(c, {"ok": False, "error": "busy: %d connections open already" % LIM["conns"]})
             return
-        threading.Thread(target=self.conn_loop, args=(c,), daemon=True).start()
+        try:
+            threading.Thread(target=self.conn_loop, args=(c,), daemon=True).start()
+        except Exception:   # no thread: give the slot back
+            with self.lock:
+                self.conns -= 1
+            raise
 
     def reply_close(self, c, msg):
         try:
@@ -297,18 +417,29 @@ class Agent:
             pass
 
     def count(self, why):
+        """why: one of REASONS (never request text)"""
+        if why not in REASONS:
+            why = "other"
         with log_lock:
             key = "%s: %s" % (self.name, why)
-            LOG["rejected"][key] = LOG["rejected"].get(key, 0) + 1
+            if key in LOG["rejected"] or len(LOG["rejected"]) < CAP["rejected"]:
+                LOG["rejected"][key] = LOG["rejected"].get(key, 0) + 1
 
     def conn_loop(self, c):
         buf = b""
         served = 0
+        t_end = mono() + LIM["conn_s"]
         try:
             while not self.done.is_set() and served < LIM["requests_per_conn"]:
-                # wait for a line: idle_s for its first byte, then line_s for the rest
+                if mono() >= t_end:
+                    self.count("connection too old")
+                    self.send(c, {"ok": False, "error": "connection older than %.0f s; closing (connect again)"
+                                  % LIM["conn_s"]})
+                    return
+                # wait for a line: idle_s for its first byte, then line_s for the rest (a part already here, sent
+                # together with the line before: line_s from now)
                 t_idle = mono() + LIM["idle_s"]
-                t_line = None
+                t_line = mono() + LIM["line_s"] if buf else None
                 while b"\n" not in buf:
                     if len(buf) >= LIM["line_bytes"]:
                         self.count("line too long")
@@ -341,8 +472,7 @@ class Agent:
                 if not self.send(c, out):
                     return
         except Exception as e:
-            with log_lock:
-                LOG["errors"].append("conn %s: %r" % (self.name, e))
+            log_err("handler_errors", "conn %s: %r" % (self.name, e))
         finally:
             try:
                 c.close()
@@ -379,12 +509,13 @@ class Agent:
             except Bad:
                 raise
             except (UnicodeDecodeError, ValueError, RecursionError) as e:
-                raise Bad("not JSON (%s)" % type(e).__name__)
+                raise Bad("not JSON (%s)" % type(e).__name__, why="not JSON")
+            strict_utf8(req)
             if not isinstance(req, dict):
                 raise Bad("a request is one JSON object")
             op = req.get("op")
             if not isinstance(op, str) or op not in KEYS:
-                raise Bad("op must be one of %s" % sorted(KEYS))
+                raise Bad("op must be one of %s" % sorted(KEYS), why="op must be one of")
             need, may = KEYS[op]
             extra = set(req) - need - may
             if extra:
@@ -398,31 +529,31 @@ class Agent:
             out["init_ms"] = round((mono() - t) * 1000, 3)
             return out
         except Bad as e:
-            self.count(str(e).split(":")[0][:60])
+            self.count(reason(e))
             note("refused", agent=self.name, why=str(e)[:200])
             return {"ok": False, "error": str(e)[:400]}
-        except CtlError as e:
+        except CtlError as e:   # full text (may hold host paths) only in the init's log
             self.count("daemon refused")
             note("daemon refused", agent=self.name, why=str(e)[:300])
-            return {"ok": False, "error": "the daemon refused: %s" % str(e)[:400]}
+            return {"ok": False, "error": "the daemon refused the request (the reason is in the init's log)"}
         except Exception as e:
-            with log_lock:
-                LOG["errors"].append("handle %s: %r" % (self.name, e))
+            log_err("handler_errors", "handle %s: %r" % (self.name, e))
+            self.count("init error")
             return {"ok": False, "error": "init error (%s)" % type(e).__name__}
 
     def req_name(self, req):
         n = req.get("name")
         if not isinstance(n, str) or not NAME_RE.fullmatch(n):
-            raise Bad("name: 1-40 of letters, digits, _ - (not starting with -)")
+            raise Bad("name: 1-40 of letters, digits, _ - (not starting with -)", why="name")
         return n, "%s.%s" % (self.name, n)
 
     def mine(self, req):
         n, dn = self.req_name(req)
         with self.lock:
             if dn not in self.owned:
-                raise Bad("name %s: not a proc you started" % n)
+                raise Bad("name %s: not a proc you started" % n, why="name")
         if pfile(dn, "parent") != self.name:   # belt and braces: the daemon's own record
-            raise Bad("name %s: not a proc you started" % n)
+            raise Bad("name %s: not a proc you started" % n, why="name")
         return n, dn
 
     def op_start(self, req):
@@ -451,6 +582,10 @@ class Agent:
                 raise Bad("too many procs: %d running (limit %d)" % (live, LIM["procs"]))
             if len(self.owned) >= LIM["names"]:
                 raise Bad("too many names kept: %d (forget some)" % len(self.owned))
+            now = mono()
+            self.failed = [t for t in self.failed if now - t < LIM["failed_window_s"]]
+            if len(self.failed) >= LIM["failed_starts"]:
+                raise Bad("too many failed starts: %d in %.0f s (wait)" % (len(self.failed), LIM["failed_window_s"]))
             self.owned[dn] = {"req": n, "pack": pack, "starting": True}
         try:
             if pfile(self.name, "state") != "alive":
@@ -458,11 +593,16 @@ class Agent:
             pj = self.load_pack(pack)
             outs = ("/tmp/%s.out" % n, "/tmp/%s.err" % n)   # in the agent's sky (start -in: PARENT's paths)
             c = dict(pj, name=dn, argv=argv, cwd=cwd, stdout=outs[0], stderr=outs[1])
-            self.write_cfg(dn, c)
-            ms = ctl("start -in %s %s/cfg/%s.json" % (self.name, self.top["host_chan"], dn))
-        except Exception:
+            p = self.write_cfg(dn, c)
+            try:
+                ms = ctl("start -in %s %s/cfg/%s.json" % (self.name, self.top["host_chan"], dn), who=self.name)
+            finally:
+                self.drop_cfg(p)
+        except Exception as e:
             with self.lock:
                 self.owned.pop(dn, None)
+                if isinstance(e, CtlError):
+                    self.failed.append(mono())
             raise
         with self.lock:
             self.owned[dn] = {"req": n, "pack": pack, "outs": outs}
@@ -477,14 +617,14 @@ class Agent:
             raise Bad("signal: one of %s" % sorted(SIGNALS))
         if pfile(dn, "state") != "alive":
             raise Bad("name %s: not running" % n)
-        ctl("kill %s %s" % (dn, sig))
+        ctl("kill %s %s" % (dn, sig), who=self.name)
         return {"name": n}
 
     def op_forget(self, req):
         n, dn = self.mine(req)
         if pfile(dn, "state") != "dead":
             raise Bad("name %s: still running (kill it first)" % n)
-        ctl("forget -k %s" % dn)
+        ctl("forget -k %s" % dn, who=self.name)
         with self.lock:
             self.owned.pop(dn, None)
         return {"name": n}
@@ -545,7 +685,7 @@ def main():
         try:
             ag.start_self()
         except Exception as e:
-            LOG["errors"].append("start agent %s: %r" % (ag.name, e))
+            log_err("errors", "start agent %s: %r" % (ag.name, e))
             ag.done.set()
             rc = 1
             agents.append(ag)

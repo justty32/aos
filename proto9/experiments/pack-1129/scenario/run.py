@@ -44,7 +44,7 @@ UID = os.getuid()
 USER_CG = "/sys/fs/cgroup/user.slice/user-%d.slice/user@%d.service" % (UID, UID)
 
 IDLE_S = 3           # small-init: the init closes a connection idle this long (default 10; shorter so the test is quick)
-EVIL_TESTS = 27      # small-init: attempts evil.py makes (each one PASS / FAIL line)
+EVIL_TESTS = 35      # small-init: attempts evil.py makes (each one PASS / FAIL line)
 
 results = []
 log_lines = []
@@ -233,9 +233,10 @@ def main():
         chan = os.path.join(T, "chan")           # small-init: the init's own writable folder (sockets, configs)
         evilwork = os.path.join(T, "evilwork")
         if small:
-            for d in ("agent", "evil", "cfg"):
+            for d in ("agent", "evil", "peer", "cfg"):
                 os.makedirs(os.path.join(chan, d))
             os.makedirs(evilwork)
+            os.makedirs(os.path.join(T, "peerwork"))
 
         # live things on the host: the liveproc folder (/live/b) and the llm kernel (/llm)
         liveb = os.path.join(T, "liveb")
@@ -256,8 +257,9 @@ def main():
                      else ["--env", "SCN_HOST_WORK=" + work])
         out1 = pack_build(["-o", os.path.join(packs, "agent"), "--base", "/"] +
                           [os.path.join(LAYERS, x) for x in ("a", "b", "c", "d", "e", "agent")] + [MSTOOLS] +
-                          ["--at", "/live/b=" + liveb, "--at", "/llm=" + llm.dir, "--at", "/packs=" + packs,
-                           "--rw", "/work=" + work, "--hide", "/etc/hostname",
+                          ["--at", "/live/b=" + liveb, "--at", "/llm=" + llm.dir] +
+                          ([] if small else ["--at", "/packs=" + packs]) +   # small-init: the init reads the packs
+                          [                           "--rw", "/work=" + work, "--hide", "/etc/hostname",
                            "--cpu", "50%", "--mem", "512M", "--pids", "64"] + mode_args +
                           ["--env", "PYTHONDONTWRITEBYTECODE=1",
                            "--env", "SCN_POLL=%s" % a.poll, "--env", "SCN_THINK=%s" % a.think,
@@ -277,11 +279,23 @@ def main():
                         "--desc", "the small init: starts the agents, takes their requests", "-q"])
             pack_build(["-o", os.path.join(packs, "evil"), "--base", "/", os.path.join(LAYERS, "agent"),
                         "--rw", "/work=" + evilwork, "--at", "/aosreq=" + os.path.join(chan, "evil"),
-                        "--at", "/packs=" + packs, "--cpu", "50%", "--mem", "256M", "--pids", "64",
+                        "--cpu", "50%", "--mem", "256M", "--pids", "64",
                         "--env", "SCN_MODE=small-init", "--env", "SCN_IDLE=%s" % IDLE_S,
                         "--env", "PYTHONDONTWRITEBYTECODE=1", "--desc", "a malicious agent", "-q"])
             pack_build(["-o", os.path.join(packs, "evil-tool"), "--inside", os.path.join(packs, "evil"),
                         "--pids", "16", "--mem", "64M", "--desc", "the malicious agent's tool pack", "-q"])
+            pack_build(["-o", os.path.join(packs, "evil-slow"), "--inside", os.path.join(packs, "evil"),
+                        "--cpu", "1%", "--pids", "16", "--mem", "64M"] +
+                       # many masks: more for the daemon to set up in the new child, at 1% CPU
+                       [x for d in sorted(os.listdir("/usr/share"))[:250] for x in ("--hide", "/usr/share/" + d)] + [
+                        "--desc", "the malicious agent's CPU-starved pack (each start holds ctl long)", "-q"])
+            pack_build(["-o", os.path.join(packs, "peer"), "--base", "/", os.path.join(LAYERS, "agent"),
+                        "--rw", "/work=" + os.path.join(T, "peerwork"), "--at", "/aosreq=" + os.path.join(chan, "peer"),
+                        "--cpu", "50%", "--mem", "256M", "--pids", "64", "--env", "SCN_MODE=small-init",
+                        "--env", "PYTHONDONTWRITEBYTECODE=1", "--desc", "a well-behaved agent next to the malicious one",
+                        "-q"])
+            pack_build(["-o", os.path.join(packs, "peer-tool"), "--inside", os.path.join(packs, "peer"),
+                        "--pids", "16", "--mem", "64M", "--desc", "the peer agent's tool pack", "-q"])
         for tag, o in (("pack 1 (agent)", out1), ("pack 2 (tool)", out2), ("watcher pack", out3)):
             say("--- pack build: %s" % tag)
             for l in o.strip().splitlines():
@@ -304,9 +318,13 @@ def main():
                        "argv": ["/usr/bin/python3", "-u", "/opt/agent/agent.py"], "cwd": "/work",
                        "stdout": os.path.join(T, "agent.out"), "stderr": os.path.join(T, "agent.err")}]
             if not a.no_evil:
-                agents.append({"name": "evil", "pack": "evil", "packs": ["evil-tool"], "after": "agent",
+                agents.append({"name": "evil", "pack": "evil", "packs": ["evil-tool", "evil-slow"], "after": "agent",
                                "argv": ["/usr/bin/python3", "-u", "/opt/agent/evil.py"], "cwd": "/work",
                                "stdout": os.path.join(T, "evil.out"), "stderr": os.path.join(T, "evil.err")})
+                # runs at the same time as evil (overlap phase): a second agent that only does normal things
+                agents.append({"name": "peer", "pack": "peer", "packs": ["peer-tool"], "after": "agent",
+                               "argv": ["/usr/bin/python3", "-u", "/opt/agent/peer.py"], "cwd": "/work",
+                               "stdout": os.path.join(T, "peer.out"), "stderr": os.path.join(T, "peer.err")})
             with open(os.path.join(chan, "sinit.json"), "w") as f:
                 json.dump({"host_chan": chan, "host_packs": packs, "limits": {"idle_s": IDLE_S}, "agents": agents}, f)
         with open(os.path.join(T, "init.json"), "w") as f:
@@ -337,7 +355,7 @@ def main():
             stop_proc(daemon)
             rc = daemon.returncode
         nums["daemon_up_to_exit_s"] = round(time.monotonic() - t_d, 2)
-        for who in (("init", "agent", "evil") if small else ("agent",)):
+        for who in (("init", "agent", "evil", "peer") if small else ("agent",)):
             if not os.path.exists(os.path.join(T, who + ".out")):
                 continue
             lines = open(os.path.join(T, who + ".out")).read().strip().splitlines()
@@ -364,19 +382,31 @@ def main():
             except (OSError, ValueError) as e:
                 I = {"errors": ["no init-result.json: %s" % e]}
             merge_init_record(R, I)
+            cfg_left = sorted(os.listdir(os.path.join(chan, "cfg")))
+            agent_ns = json.load(open(os.path.join(packs, "agent", "pack.json"))).get("ns", [])
             if not a.no_evil:
                 try:
                     E = json.load(open(os.path.join(evilwork, "evil", "result.json")))
                 except (OSError, ValueError) as e:
                     E = {"errors": ["no evil result.json: %s" % e], "tests": []}
+                try:
+                    PE = json.load(open(os.path.join(T, "peerwork", "peer", "result.json")))
+                except (OSError, ValueError) as e:
+                    PE = {"errors": ["no peer result.json: %s" % e]}
         say("--- checks")
         checks(R, rc, out1, out2, ledger, seen, result_txt, nonce, live_pid, a, I)
         if small:
             say("--- checks: the agent as an ordinary proc")
             checks_small(R, I, a)
+            check("the init leaves no config files behind in its folder (one per start before the fix)",
+                  cfg_left == [], "%d left: %s" % (len(cfg_left), cfg_left[:5]))
+            check("the agent's pack has no /packs (the init reads packs from its own sky)",
+                  not any(e.get("dst") == "/packs" for e in agent_ns), "")
             if not a.no_evil:
                 say("--- checks: a malicious agent against the small init (its own attempts)")
                 checks_evil(E, I)
+                say("--- checks: the malicious agent and a well-behaved one at the same time")
+                checks_overlap(E, I, PE, T)
         nums.update(numbers(R))
         if small:
             nums["init_rejections"] = I.get("rejected")
@@ -623,19 +653,59 @@ def checks_evil(E, I):
           "%d attempts; errors %s" % (len(E.get("tests", [])), E.get("errors")))
     P = I.get("procs", {})
     legit = {"evil.sig", "evil.probe", "evil.last"} | {"evil.c%d" % i for i in range(16)}
-    ev = {k: v for k, v in P.items() if k.startswith("evil.")}
+    ev = {k: v for k, v in P.items() if k.startswith("evil.") and not re.fullmatch(r"evil\.h\d+-\d+", k)}
+    hogs = {k: v for k, v in P.items() if re.fullmatch(r"evil\.h\d+-\d+", k)}
     bad = {k: (v.get("parent"), v.get("pack")) for k, v in ev.items()
            if k not in legit or v.get("parent") != "evil" or v.get("pack") != "evil-tool"}
-    others = sorted(k for k in P if k not in ev and not k.startswith("agent.") and k not in ("agent", "evil"))
-    check("seen from the init: only the malicious agent's legal starts happened (evil-tool pack, parent evil); "
-          "no top-level proc besides the two agents", len(ev) == len(legit) and not bad and not others,
+    bad.update({k: (v.get("parent"), v.get("pack")) for k, v in hogs.items()
+                if v.get("parent") != "evil" or v.get("pack") != "evil-slow"})
+    others = sorted(k for k in P if k not in ev and k not in hogs and not k.startswith(("agent.", "peer.")) and
+                    k not in ("agent", "evil", "peer"))
+    check("seen from the init: only the malicious agent's legal starts happened (evil-tool / evil-slow pack, parent "
+          "evil); no top-level proc besides the three agents", len(ev) == len(legit) and not bad and not others,
           "%d started; wrong %s; others %s" % (len(ev), bad or "none", others or "none"))
     pr = I.get("peers_refused", [])
     check("seen from the init: the only refused peer is the probe started in the malicious agent's pack",
           len(pr) == 1 and "/p-evil.probe-" in pr[0].get("cgroup", ""), json.dumps(pr)[:200])
-    check("the init survived: no errors inside it, the malicious agent ended normally (exit 0)",
-          not I.get("errors") and I.get("agents", {}).get("evil", {}).get("exit") == "code 0",
-          "errors %s; evil %s" % (I.get("errors"), I.get("agents", {}).get("evil")))
+    check("the init survived: no errors inside it (nor in its request handling), the malicious agent ended normally",
+          not I.get("errors") and not I.get("handler_errors") and
+          I.get("agents", {}).get("evil", {}).get("exit") == "code 0",
+          "errors %s; handler errors %s; evil %s" % (I.get("errors"), I.get("handler_errors"),
+                                                     I.get("agents", {}).get("evil")))
+    rj = I.get("rejected", {})
+    odd = [k for k in rj if re.search(r"z0000|q\d|\\u|[^ -~]", k)]
+    check("the init's log stays small: refusal counts keyed by fixed reasons (no request text in the keys), "
+          "at most 40 keys", len(rj) <= 40 and not odd, "%d keys; with request text: %s" % (len(rj), odd[:3]))
+
+
+def checks_overlap(E, I, PE, T):
+    seen = json.dumps({"seen": E.get("seen"), "replies": E.get("replies")})
+    check("the malicious agent sees no host path: none in its environment, no /packs, none in the init's replies",
+          E.get("seen") is not None and T not in seen and os.path.dirname(T) + "/" + MARK not in seen and
+          not E.get("seen", {}).get("packs_exists", True),
+          "host temp folder %s in what it saw: %s; /packs %s; %d replies" % (
+              T, T in seen, (E.get("seen") or {}).get("packs_exists"), len(E.get("replies") or [])))
+    st = (PE.get("sleeper_at_end") or {}).get("state")
+    check("the peer agent ran next to it to the end: its sleeper still alive after the kill attempts, exit 0",
+          not PE.get("errors") and st == "alive" and I.get("agents", {}).get("peer", {}).get("exit") == "code 0",
+          "sleeper %s; errors %s; peer %s" % (st, PE.get("errors"), I.get("agents", {}).get("peer")))
+    P = I.get("procs", {})
+    hog = sorted(v.get("start_ms") or 0 for k, v in P.items() if re.fullmatch(r"evil\.h\d+-\d+", k))
+    ps = sorted(PE.get("start_ms", []))
+    bound = 1.5 * (hog[-1] if hog else 0) + 100
+    hm = hog[len(hog) // 2] if hog else 0
+    p90 = ps[int(len(ps) * 0.9)] if ps else 1e9
+    cw = I.get("ctl_turns", {})
+    check("fair ctl (the init's record): while one of the peer's ctl writes waited, at most 1 write of another agent "
+          "went first (the malicious agent has 4 connections busy)",
+          cw.get("peer", {}).get("n", 0) >= 5 and cw.get("peer", {}).get("max_others_first", 99) <= 1 and
+          cw.get("evil", {}).get("n", 0) >= 4, json.dumps(cw)[:300])
+    check("fair ctl (seen by the peer): each of its starts waits at most for about one of the malicious agent's "
+          "(max < 1.5 x its longest ctl hold + 100 ms; p90 < 2 x its median hold + 30 ms)",
+          len(hog) >= 4 and len(ps) >= 5 and ps[-1] < bound and p90 < 2 * hm + 30,
+          "peer starts %d: median %s, p90 %s, max %s ms; evil ctl holds %d: median %s, max %s ms; bound %.0f ms" % (
+              len(ps), ps[len(ps) // 2] if ps else None, p90, ps[-1] if ps else None, len(hog),
+              hog[len(hog) // 2] if hog else None, hog[-1] if hog else None, bound))
 
 
 if __name__ == "__main__":

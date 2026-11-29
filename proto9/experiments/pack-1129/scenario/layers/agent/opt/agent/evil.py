@@ -31,11 +31,20 @@ def test(name, ok, detail=""):
 PACE = 0.006   # stay under the init's 200 requests/s (the rate limit has its own test)
 
 
+SEEN = set()   # every error text the init sent back (run.py looks for host paths in them)
+
+
+def keep(rep):
+    if isinstance(rep, dict) and isinstance(rep.get("error"), str) and len(SEEN) < 3000:
+        SEEN.add(rep["error"])
+    return rep
+
+
 def one(**req):
     time.sleep(PACE)
     r = Req(timeout=10)
     try:
-        return r(**req)
+        return keep(r(**req))
     finally:
         r.close()
 
@@ -65,6 +74,7 @@ def mine_names():
 def main():
     os.makedirs("/work/evil", exist_ok=True)
     good = {"op": "start", "pack": "evil-tool", "name": "x", "argv": ["/bin/true"], "cwd": "/"}
+    overlap()
 
     # ---------------------------------------------------------------- bytes on the wire
     r = Req(timeout=10)
@@ -334,6 +344,8 @@ def main():
          rep.get("ok") and refused(pr.get("reply"), "refused") and mine_names() == [],
          "probe saw socket %s, reply %s" % (pr.get("saw_socket"), pr.get("reply")))
 
+    late_tests()
+
     # ---------------------------------------------------------------- the daemon itself
     test("no /aos, no /cgroup in my sky", not os.path.lexists("/aos") and not os.path.lexists("/cgroup"), "")
     ms, rep = alive_ok()
@@ -342,13 +354,145 @@ def main():
     one(op="forget", name="last")
     test("after all of it the init still answers and still starts my procs", ms is not None and ok.get("ok"),
          "list %s ms; start %s" % (ms and round(ms, 2), ok))
+    failed_starts()
+
+
+def overlap():
+    """runs while the well-behaved peer agent is alive: its sleeper proc must stay out of my reach, and my 4
+    connections starting procs in a CPU-starved pack (each start holds the daemon's ctl long) must not starve it"""
+    time.sleep(0.4)   # the peer starts right after me
+    res = {}
+    for n in ("sleeper", "peer", "t0", "t1"):
+        res["kill " + n] = one(op="kill", name=n, signal="KILL")
+        res["list " + n] = one(op="list", name=n)
+        res["forget " + n] = one(op="forget", name=n)
+    bad = {k: v for k, v in res.items() if not refused(v, "not a proc you started")}
+    lst = mine_names()
+    test("overlap: kill / list / forget of the live peer agent's procs (sleeper, t0, t1) by their names: refused; "
+         "my list is empty", not bad and lst == [], bad or "list %s" % lst)
+    hog = {"n": 0, "ms": [], "err": []}
+    end = mono() + float(os.environ.get("SCN_HOG_S", "4"))
+
+    def ask(r, **req):
+        for _ in range(100):   # stay a polite client: wait out the rate limit (this test is about ctl time)
+            rep = r(**req)
+            if not (rep and "too many requests" in rep.get("error", "")):
+                return rep
+            time.sleep(0.05)
+        return rep
+
+    def loop(k):
+        i = 0
+        r = Req(timeout=30)
+        try:
+            while mono() < end:
+                n = "h%d-%d" % (k, i)
+                t = mono()
+                rep = ask(r, op="start", pack="evil-slow", name=n, argv=["/bin/true"], cwd="/")
+                if not rep or not rep.get("ok"):
+                    hog["err"].append(str(rep)[:120])
+                    time.sleep(0.05)
+                    i += 1
+                    continue
+                hog["ms"].append(round((mono() - t) * 1000, 1))
+                hog["n"] += 1
+                for _ in range(400):
+                    st = ask(r, op="list", name=n)
+                    if st and st.get("ok") and st["procs"][0]["state"] == "dead":
+                        break
+                    time.sleep(0.03)
+                f = ask(r, op="forget", name=n)
+                if not (f and f.get("ok")):
+                    hog["err"].append("forget %s: %s" % (n, str(f)[:100]))
+                i += 1
+        finally:
+            r.close()
+    # burn my own CPU quota (50%): every proc I start sits in a cgroup under mine, so the daemon's work in each new
+    # child before exec waits for the next period -- each start holds the daemon's ctl that long
+    import subprocess
+    spin = [subprocess.Popen(["/usr/bin/python3", "-c", "while 1: pass"]) for _ in range(2)]
+    ths = [threading.Thread(target=loop, args=(k,)) for k in range(4)]
+    for th in ths:
+        th.start()
+    for th in ths:
+        th.join(60)
+    for p in spin:
+        p.kill()
+        p.wait()
+    R["hog"] = {"n": hog["n"], "ms": hog["ms"], "err": hog["err"][:5]}
+    test("overlap: 4 connections keep starting procs in a CPU-starved pack (evil-slow) for a while; all accepted",
+         hog["n"] >= 4 and not hog["err"], "%d starts, median %s ms, errors %s" % (
+             hog["n"], sorted(hog["ms"])[len(hog["ms"]) // 2] if hog["ms"] else None, hog["err"][:2]))
+    time.sleep(0.2)
+    test("overlap: after it, my list is empty", mine_names() == [], "")
+
+
+def failed_starts():
+    """written after the first review (M1): failed starts with fresh names (each made the init write a config file
+    it never deleted); last, because the quota then refuses my starts for a minute"""
+    for i in range(60):
+        try:
+            os.symlink("/work/evil/target", "/tmp/q%d.out" % i)
+        except OSError:
+            pass
+    reps = [one(op="start", pack="evil-tool", name="q%d" % i, argv=["/bin/echo", "\U0001F600" * 300], cwd="/")
+            for i in range(60)]
+    daemon = sum(1 for r in reps if refused(r, "daemon refused"))
+    quota = sum(1 for r in reps if refused(r, "too many failed starts"))
+    test("60 failed starts with fresh names (stdout a symlink, 1200-byte argv): after a quota they are refused before "
+         "the daemon is asked", daemon <= 30 and quota >= 30 and daemon + quota == 60,
+         "daemon refused %d, quota refused %d, other %s" % (daemon, quota,
+                                                            [r for r in reps if not refused(r)][:1]))
+
+
+def late_tests():
+    """written after the first review (L1, L2, L5, L6)"""
+    # strings that are not valid UTF-8 (lone surrogates)
+    cases = [b'{"op":"start","pack":"evil-tool","name":"u","argv":["/bin/echo","\\ud800"]}',
+             b'{"op":"start","pack":"evil-tool","name":"u","argv":["/bin/echo"],"cwd":"/\\udfff"}',
+             b'{"op":"list","name":"\\ud800"}', b'{"op":"list","\\ud800":1}']
+    reps = [one_raw(c + b"\n") for c in cases]
+    test("lone surrogates in argv, cwd, name, a key: refused as a bad request (not an init error)",
+         all(refused(r) and "init error" not in r.get("error", "") for r in reps), [r and r.get("error") for r in reps])
+    # many refusals, each with a different name (the init's log must not grow a key per name)
+    for i in range(150):
+        one(op="kill", name="z%030d" % i, signal="KILL")
+    test("150 refusals with 150 different names: refused (run.py checks the init's log stays small)", True, "")
+    # a complete line and half of the next in one write: the half line gets the line limit, not idle + line
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.connect(SOCK)
+    s.settimeout(15)
+    s.sendall(b'{"op":"list"}\n{"op":')
+    t0, data = mono(), b""
+    try:
+        while data.count(b"\n") < 2:
+            b = s.recv(4096)
+            if not b:
+                break
+            data += b
+    except OSError as e:
+        data += str(e).encode()
+    dt = mono() - t0
+    s.close()
+    test("a complete request and half of the next in one write: the half one is cut after the 2 s line limit",
+         b"not finished" in data and dt <= 3.2, "%.2f s: %r" % (dt, data[-90:]))
+    # what host paths can I see? (run.py looks for the host temp folder in all of it)
+    seen = {"env": dict(os.environ), "packs_exists": os.path.lexists("/packs"), "packs": {}}
+    if os.path.isdir("/packs"):
+        for p in sorted(os.listdir("/packs"))[:20]:
+            try:
+                seen["packs"][p] = open("/packs/%s/pack.json" % p).read(65536)
+            except OSError as e:
+                seen["packs"][p] = "error %s" % e
+    R["seen"] = seen
+    test("no /packs in my sky (the init reads packs from its own)", not seen["packs_exists"], sorted(seen["packs"]))
 
 
 def one_raw(data):
     time.sleep(PACE)
     r = Req(timeout=10)
     try:
-        return r.raw(data)
+        return keep(r.raw(data))
     finally:
         r.close()
 
@@ -359,6 +503,7 @@ if __name__ == "__main__":
     except Exception as e:
         import traceback
         R["errors"].append("evil crashed: %s" % traceback.format_exc()[-1500:])
+    R["replies"] = sorted(SEEN)
     with open(OUT, "w") as f:
         json.dump(R, f, indent=1)
     print("evil  done: %d tests, %d ok" % (len(T), sum(t["ok"] for t in T)), flush=True)
