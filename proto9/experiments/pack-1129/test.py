@@ -511,6 +511,9 @@ def sec_tests(x, tmp):
     if os.environ.get("PK_TEST_ROUND5_ONLY"):  # only the round 5 checks
         round5_tests(x, P, L, pack_cmd, edit_json, no_tb)
         return
+    if os.environ.get("PK_TEST_N1_ONLY"):  # only the N-1 checks (covers deep in a writable place)
+        n1_tests(x, P, L, pack_cmd, edit_json, no_tb)
+        return
     # H1: an outer/parent pack's locks.cgroup key is a file name under limits/cgroup/, never a path
     build(P("h1o"), L("hello"))
     edit_json(P("h1o/pack.json"), lambda j: j.update(locks={"cgroup": {"../../../../pwned-h1": "x"}}))
@@ -998,6 +1001,126 @@ def sec_tests(x, tmp):
     round3_tests(x, P, L, pack_cmd, edit_json, no_tb)
     round4_tests(x, P, L, pack_cmd, edit_json, no_tb)
     round5_tests(x, P, L, pack_cmd, edit_json, no_tb)
+    n1_tests(x, P, L, pack_cmd, edit_json, no_tb)
+
+
+def n1_tests(x, P, L, pack_cmd, edit_json, no_tb):
+    """N-1 (third re-review; the user 11-29 ~17:22 chose 乙): a cover (hide, --at, a nested --rw, any ns entry) two or
+    more levels below a writable --rw place is refused: the proc can rename the folder above it, and the next run puts
+    the cover on a new empty folder. At the first level the cover is the mount point itself (rename: EBUSY)."""
+    def refused(r, made=None):
+        return r.returncode == 2 and no_tb(r) and "first level" in r.stderr and not (made and os.path.lexists(made))
+
+    W = P("n1w")
+    os.makedirs(W + "/a")
+    for f in ("a/secret", "secret"):
+        with open(os.path.join(W, f), "w") as fh:
+            fh.write("SECRET-N1\n")
+    src = P("n1src")
+    os.makedirs(src)
+
+    # the reproduction from the review: --rw /w=W --hide /w/a/secret
+    r = pack_cmd("build", "-o", P("n1a"), "--base", "/", L("hello"), "--rw", "/w=" + W, "--hide", "/w/a/secret")
+    check("sec N-1: --rw /w=W --hide /w/a/secret (two levels below the writable place): build refused, no pack.json; "
+          "the message says how (--rw /w/a=..., or --hide /w/a)",
+          refused(r, P("n1a/pack.json")) and "--rw /w/a=" in r.stderr and "--hide /w/a" in r.stderr,
+          (r.returncode, r.stderr[-600:]))
+    RECORD["n1_build_error"] = r.stderr.strip()
+
+    # the same through a layer's .aos/hide
+    lay = P("n1layer")
+    os.makedirs(os.path.join(lay, ".aos", "interfaces", "aos"))
+    open(os.path.join(lay, ".aos", "interfaces", "aos", "layer"), "w").close()
+    with open(os.path.join(lay, ".aos", "description"), "w") as f:
+        f.write("hides /w/a/secret (n1)\n")
+    with open(os.path.join(lay, ".aos", "hide"), "w") as f:
+        f.write("/w/a/secret\n")
+    r = pack_cmd("build", "-o", P("n1b"), "--base", "/", lay, "--rw", "/w=" + W)
+    check("sec N-1: the same hide from a layer's .aos/hide: build refused, no pack.json",
+          refused(r, P("n1b/pack.json")), (r.returncode, r.stderr[-400:]))
+
+    # through an outer pack: its --rw with an inner --hide; and an older outer pack whose build.json has the deep hide
+    build(P("n1o"), "--base", "/", L("hello"), "--rw", "/w=" + W, "--hide", "/w/secret")
+    r1 = pack_cmd("build", "-o", P("n1c"), L("tools"), "--pack", P("n1o"), "--hide", "/w/a/secret")
+    shutil.copytree(P("n1o"), P("n1o2"))
+    edit_json(P("n1o2/aos/build.json"), lambda j: j.update(hide=[{"path": "/w/a/secret", "from": None}]))
+    r2 = pack_cmd("build", "-o", P("n1d"), L("tools"), "--pack", P("n1o2"))
+    check("sec N-1: through an outer pack (its --rw, an inner --hide; an outer build.json with the deep hide): build "
+          "refused, no pack.json", refused(r1, P("n1c/pack.json")) and refused(r2, P("n1d/pack.json")),
+          [(r.returncode, r.stderr[-300:]) for r in (r1, r2)])
+
+    # an old pack (made before this check) with the deep hide in its pack.json: pack run refuses it, run_in too
+    shutil.copytree(P("n1o"), P("n1old"))
+
+    def deepen(j):
+        for e in j["ns"]:
+            if e["dst"] == "/w/secret":
+                e["dst"] = "/w/a/secret"
+    edit_json(P("n1old/pack.json"), deepen)
+    r = pack_cmd("run", P("n1old"), "--", "/bin/cat", "/w/a/secret")
+    try:
+        got = x.run(P("n1old"), "cat /w/a/secret")
+        why = None
+    except pk.PackError as e:
+        got, why = None, str(e)
+    check("sec N-1: an old pack.json with a cover two levels below its --rw place: pack run refused (nothing run), "
+          "run_in too", refused(r) and "SECRET" not in r.stdout and got is None and why and "first level" in why,
+          (r.returncode, r.stdout[-200:], r.stderr[-400:], got and got["out"], why))
+
+    # the first level still works, and the proc cannot rename the cover's mount point (EBUSY)
+    build(P("n1ok"), "--base", "/", L("hello"), "--rw", "/w=" + W, "--hide", "/w/secret")
+    r = x.run(P("n1ok"), "printf 'got=[%s]\\n' \"$(cat /w/secret)\"; mv /w/secret /w/moved 2>&1; ls /w")
+    check("sec N-1: --hide /w/secret (the first level of --rw /w) still builds and hides; mv of it fails (busy)",
+          "got=[]" in r["out"] and "busy" in r["out"].lower() and "moved" not in r["out"].split("busy")[-1], r)
+
+    # other covers: --at and a second --rw inside an --rw place; first level fine, deeper refused
+    ra = pack_cmd("build", "-o", P("n1e"), "--base", "/", "--rw", "/w=" + W, "--at", "/w/a/live=" + src)
+    rb = pack_cmd("build", "-o", P("n1f"), "--base", "/", "--rw", "/w=" + W, "--rw", "/w/a/b=" + src)
+    rc = pack_cmd("build", "-o", P("n1g"), "--base", "/", "--rw", "/w=" + W, "--at", "/w/live=" + src)
+    rd = pack_cmd("build", "-o", P("n1h"), "--base", "/", "--rw", "/w/a=" + W + "/a", "--hide", "/w/a/secret")
+    check("sec N-1: --at /w/a/live and --rw /w/a/b inside --rw /w refused; --at /w/live and the fix "
+          "(--rw /w/a=W/a --hide /w/a/secret) build",
+          refused(ra, P("n1e/pack.json")) and refused(rb, P("n1f/pack.json")) and rc.returncode == 0
+          and rd.returncode == 0, [(r.returncode, r.stderr[-300:]) for r in (ra, rb, rc, rd)])
+
+    # the pack's own /tmp (a fresh tmpfs every start) is not a writable place in this sense: a deep --at there builds
+    r = pack_cmd("build", "-o", P("n1t"), "--base", "/", "--at", "/tmp/x/y/live=" + src)
+    check("sec N-1: --at /tmp/x/y/live (under the pack's own fresh /tmp, not an --rw place) still builds",
+          r.returncode == 0, r.stderr[-300:])
+
+    # --inside: the parent's --rw places and the child's own count the same way
+    build(P("n1par"), "--base", "/", L("hello"), "--rw", "/w=" + W)
+    k1 = pack_cmd("build", "-o", P("n1k1"), "--inside", P("n1par"), "--hide", "/w/a/secret")
+    k2 = pack_cmd("build", "-o", P("n1k2"), "--inside", P("n1par"), "--rw", "/x=/w", "--hide", "/x/a/secret")
+    k3 = pack_cmd("build", "-o", P("n1k3"), "--inside", P("n1par"), "--hide", "/w/secret")
+    check("sec N-1: build --inside: a hide two levels below the parent's --rw place, or below the child's own --rw, "
+          "refused; the first level builds",
+          refused(k1, P("n1k1/pack.json")) and refused(k2, P("n1k2/pack.json")) and k3.returncode == 0,
+          [(r.returncode, r.stderr[-300:]) for r in (k1, k2, k3)])
+
+    # run --in: an old child pack.json with the deep hide is refused against the running parent's sky (ns.json)
+    shutil.copytree(P("n1k3"), P("n1k4"))
+    edit_json(P("n1k4/pack.json"), lambda j: [e.update(dst="/w/a/secret") for e in j["ns"] if e["dst"] == "/w/secret"])
+    path, _ = pk.proc_config(load(P("n1par")), "n1par", ["/usr/bin/sleep", "600"], "/", x.tmp)
+    x.d.ctl("start " + path)
+    t_end = time.monotonic() + 10
+    while (x.d.read("n1par", "state") or "").strip() != "alive" and time.monotonic() < t_end:
+        time.sleep(0.01)
+    got = why = None
+    try:
+        got = pk.run_in(x.d, load(P("n1k4")), ["/bin/cat", "/w/a/secret"], "n1kid", tmp=x.tmp, timeout=10,
+                        inside="n1par", pack_dir=P("n1k4"))
+    except pk.PackError as e:
+        why = str(e)
+    finally:
+        try:
+            x.d.ctl("kill n1par KILL")
+            x.d.wait_dead("n1par", 5)
+            x.d.ctl("forget -k n1par")
+        except pk.PackError:
+            pass
+    check("sec N-1: pack run --in with an old child pack.json whose hide is two levels below the parent's --rw place: "
+          "refused", got is None and why and "first level" in why, (got and got["out"], why))
 
 
 def round3_tests(x, P, L, pack_cmd, edit_json, no_tb):

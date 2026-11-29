@@ -721,6 +721,10 @@ def build_inside(args):
             hidden_lines.append("%s skipped-symlink --hide%s" % (h, tag))
             notes.append("hide %s: %s in the parent's sky; not hidden" % (
                 h, "a symlink is on the way" if k == "via-symlink" else "it is a symlink"))
+    # N-1: the child's covers against the parent's writable places and its own (paths in the parent's sky)
+    deep = deep_cover_problems(ns, places=pns, extra=[("hide (--hide)", expand_hide(h)) for h in args.hide or []])
+    if deep:
+        raise PackError("%s; refused:\n  %s" % (DEEP_COVER, "\n  ".join(deep)))
     pnet, puid = ppj.get("net", "none"), ppj.get("uid", 0)
     if args.net == "host" and pnet != "host":
         raise PackError("--net host: the parent pack has its own network namespace (net none); a child cannot have the host's")
@@ -1035,6 +1039,10 @@ def build(args):
         seen.add(key)
         dedup.append(e)
     ns = dedup
+    # N-1: no cover two or more levels below a writable place (the hides asked for count even when not there now)
+    deep = deep_cover_problems(ns, extra=[("hide (from %s)" % who, h) for h, who, _ in hides])
+    if deep:
+        raise PackError("%s; refused:\n  %s" % (DEEP_COVER, "\n  ".join(deep)))
     probs = source_problems(ns)  # the same check pack run does, on what is about to be written
     if probs:
         raise PackError("the pack would bind a source the proc could make point elsewhere (%s):\n  %s"
@@ -1756,6 +1764,66 @@ def source_problems(ns, extra_rw=(), trusted=()):
     return probs + trust_problems(ns_trusted(ns) + list(trusted), rws)
 
 
+def cover_kind(e):
+    """What an ns entry is, in words, for a deep-cover message."""
+    t = e.get("type")
+    if t == "bind":
+        if e.get("rw"):
+            return "--rw bind"
+        if os.path.basename(str(e.get("src", ""))) in ("hide-dir", "hide-file"):
+            return "hide"
+        return "read-only bind (--at, or a layer)"
+    return {"overlay": "overlay (layers)", "symlink": "symlink (a layer)"}.get(t, t)
+
+
+def deep_cover_problems(ns, places=(), extra=()):
+    """N-1 (the user 11-29 ~17:22 chose 乙)【擬】: a cover (any ns entry: a hide, an --at or layer bind, an overlay, a
+    nested --rw bind, a symlink, a tmpfs; and the extra (what, path) asked for but not in ns, e.g. a hide not there at
+    build) must not be two or more levels below a writable bind of the sky. The proc can rename a folder between the
+    writable place and the cover, make a new one with that name, and the next start (or an --in child, which replays
+    the ns) puts the cover by path on that new folder: what was covered is in the renamed folder, readable. At the first
+    level the cover is the mount point itself, which the proc cannot rename (EBUSY). Paths are paths in the sky,
+    compared after norm_abs; the place that holds a cover is the deepest entry above it (ns and places; a writable one
+    wins a tie), so a cover at the first level of a nested --rw, or under a read-only bind, is judged by that one.
+    ns: this pack's entries (checked as covers); places: more entries that only hold (the --inside parent's).
+    Returns problem lines; [] = fine. Not the host-path rule 9: these are paths in the pack's sky."""
+    holders = [e for e in list(places) + list(ns) if isinstance(e, dict) and isinstance(e.get("dst"), str)
+               and e.get("type") != "symlink"]
+    covers = [(what, p, None) for what, p in extra]  # first: they say where a hide came from
+    covers += [(cover_kind(e), e["dst"], e) for e in ns if isinstance(e, dict) and isinstance(e.get("dst"), str)]
+    probs, seen = [], set()
+    for what, dst, e in covers:
+        d = norm_abs(dst)
+        best = None
+        for h in holders:
+            hd = norm_abs(h["dst"])
+            if hd != "/" and d.startswith(hd + "/") and (best is None or len(hd) > len(best[0]) or
+                                                         (len(hd) == len(best[0]) and h.get("rw"))):
+                best = (hd, h)
+        if best is None or best[1].get("type") != "bind" or not best[1].get("rw"):
+            continue
+        hd, h = best
+        rest = d[len(hd) + 1:].split("/")
+        if len(rest) < 2 or d in seen:
+            continue
+        seen.add(d)
+        first = hd + "/" + rest[0]
+        src = h.get("src") or "SRC"
+        fix = "point the --rw deeper so it is at the first level (--rw %s=%s/%s)" % (first, src.rstrip("/"), rest[0])
+        if "hide" in what:
+            fix += ", or hide the whole first-level folder (--hide %s)" % first
+        else:
+            fix += ", or put it at the first level (%s/%s) or outside the writable place" % (hd, rest[-1])
+        probs.append("%s %s is %d levels below the writable place %s (not its first level): the proc can rename %s and "
+                     "the next run would cover a new empty folder there instead; %s"
+                     % (what, d, len(rest), hd, first, fix))
+    return probs
+
+
+DEEP_COVER = ("N-1: a cover (hide, --at, a nested --rw, any entry) must be at the first level of a writable --rw place "
+              "or outside it")
+
+
 def pack_rw_sources(pj):
     """Host sources of a pack.json's writable binds (a pack built --inside has paths in its parent's sky: none)."""
     if pj.get("inside"):
@@ -1772,6 +1840,17 @@ def pack_out_dirs(pj, pack_dir=None):
             if d not in outs:
                 outs.append(d)
     return outs
+
+
+def live_ns(daemon, name):
+    """The running proc name's sky table (the daemon's procs/<name>/ns.json), as a list of entries."""
+    try:
+        ns = json.loads(daemon.read(name, "ns.json") or "")
+    except ValueError:
+        ns = None
+    if not isinstance(ns, list):
+        raise PackError("--in %s: cannot read its ns.json from the daemon" % name)
+    return [e for e in ns if isinstance(e, dict)]
 
 
 def live_rw_sources(daemon, name, pid):
@@ -2038,6 +2117,9 @@ def run_checks(pj, pack_dir, tmp, name, extra_ns=None):
     if pack_dir:
         trusted.append(("pack", pack_dir, "holds"))
     trusted += [("pack folder", d, "holds") for d in pack_out_dirs(pj)] + tool_trusted()
+    deep = deep_cover_problems(pj["ns"] + extra)  # N-1: also a pack made before this check
+    if deep:
+        raise PackError("pack %s: %s; rebuild it:\n  %s" % (pack_dir or "", DEEP_COVER, "\n  ".join(deep)))
     probs = source_problems(pj["ns"] + extra, trusted=trusted)
     if probs:
         raise PackError("pack %s: %s; rebuild it with those folders apart (or set TMPDIR elsewhere):\n  %s"
@@ -2083,6 +2165,10 @@ def run_in(daemon, pj, argv, name, cwd="/", tmp=None, timeout=None, keep=False, 
             if probs:
                 raise PackError("--in %s: the running parent could change what this run trusts (%s):\n  %s"
                                 % (inside, RULE9, "\n  ".join(probs)))
+            # N-1: the child's covers against the running parent's sky (the daemon's ns.json) and the child's own
+            deep = deep_cover_problems(pj["ns"] + list(extra_ns or []), places=live_ns(daemon, inside))
+            if deep:
+                raise PackError("--in %s: %s; rebuild the child pack:\n  %s" % (inside, DEEP_COVER, "\n  ".join(deep)))
         path, cfg = proc_config(pj, name, argv, cwd, tmp, extra_ns)
         outs = {"stdout": cfg["stdout"], "stderr": cfg["stderr"]}
         if inside:
