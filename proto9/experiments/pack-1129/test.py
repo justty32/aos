@@ -135,13 +135,44 @@ def tests(x, live, tmp):
     RECORD["live_uid1"] = {"code": r["code"], "out": r["out"].strip(), "err": r["err"].strip()[-300:]}
     check("kind 4 live proc via --at (uid 1 proc) also works", r["code"] == 0 and "liveproc pid" in r["out"], r)
 
+    # --- hide inside an --at place: keep the machine's /run, hide only /run/user/<uid> (what mini's mask covers)
+    uid = os.getuid()
+    rud = "/run/user/%d" % uid
+    host_run = sorted(os.listdir("/run"))
+    out = build(P("runhide"), "--base", "/", "--at", "/run=/run", "--hide", "/run/user/{uid}")
+    script = ("echo run=$(ls -A /run | tr '\\n' ' '); echo user=$(ls -A %s | wc -l); touch %s/x 2>&1; "
+              "test -e %s/bus && echo bus-there || echo bus-absent; "
+              "python3 -c \"import socket; s=socket.socket(socket.AF_UNIX)\ntry:\n s.connect('%s/bus'); print('bus-connected')\n"
+              "except OSError as e: print('bus-refused', e.strerror)\"; grep -c ' %s ' /proc/self/mountinfo"
+              % (rud, rud, rud, rud, rud))
+    r = x.run(P("runhide"), script)
+    o = r["out"]
+    inside_run = (re.search(r"^run=(.*)$", o, re.M) or [None, ""])[1].split()
+    RECORD["run_hide"] = {"build": out.strip(), "out": o.strip(), "host_run": len(host_run), "inside_run": len(inside_run),
+                          "hidden": open(P("runhide/aos/hidden")).read().strip()}
+    check("--hide /run/user/{uid} with --at /run=/run: build looks it up in /run and hides it (empty-dir, after the bind)",
+          "%s empty-dir --hide (--at /run)" % rud in out
+          and [e["dst"] for e in load(P("runhide"))["ns"]].index(rud) >
+          [e["dst"] for e in load(P("runhide"))["ns"]].index("/run"), out)
+    check("--hide in /run: /run is there with the machine's entries (%d on the host)" % len(host_run),
+          "user" in inside_run and len(set(inside_run) & set(host_run)) >= len(host_run) - 2, (host_run, inside_run))
+    check("--hide in /run: %s is empty and read-only, the session bus socket %s/bus is not reachable" % (rud, rud),
+          "user=0" in o and "Read-only file system" in o and "bus-absent" in o and "bus-refused" in o
+          and "bus-connected" not in o and os.path.exists(rud + "/bus"), r)
+    out = build(P("runhide2"), L("tools"), "--pack", P("runhide"))
+    bj = json.load(open(P("runhide2/aos/build.json")))
+    check("--hide carries over with --pack (recorded in build.json, hidden again in the inner pack)",
+          "%s empty-dir --hide (--at /run)" % rud in out and bj.get("hide") == [{"path": "/run/user/{uid}",
+                                                                                   "from": P("runhide")}], (out, bj))
+
     # --- cgroup limits
     build(P("cg"), "--base", "/", L("hello"), "--cpu", "20%", "--mem", "128M", "--pids", "16", "--cg", "memory.high=100M")
     seen = {}
+    cgfiles = ("cpu.max", "memory.max", "memory.swap.max", "pids.max", "memory.high")
 
     def peek(d, name):
         cg = os.path.join(d.dir, "procs", name, "cgroup")
-        for f in ("cpu.max", "memory.max", "memory.swap.max", "pids.max", "memory.high"):
+        for f in cgfiles:
             try:
                 seen[f] = open(os.path.join(cg, f)).read().strip()
             except OSError as e:
@@ -149,12 +180,30 @@ def tests(x, live, tmp):
         seen["proc_self_cgroup"] = None
         return seen
 
-    r = x.run(P("cg"), "cat /proc/self/cgroup; sleep 0.3", on_alive=peek)
+    r = x.run(P("cg"), "cat /proc/self/cgroup; sleep 0.3; cd /.aos/pack/limits && for f in * cgroup/*; do "
+              "[ -f $f ] && echo \"limit $f=$(cat $f)\"; done", on_alive=peek)
     RECORD["cgroup_files"] = dict(seen, inside=r["out"].strip())
     check("cgroup: limits in the proc's cgroup files (via procs/<name>/cgroup)",
           seen.get("cpu.max") == "20000 100000" and seen.get("memory.max") == str(128 << 20)
           and seen.get("pids.max") == "16" and seen.get("memory.swap.max") == "0"
           and seen.get("memory.high") == str(100 << 20), seen)
+    lim = dict(re.findall(r"^limit (\S+?)=(.*)$", r["out"], re.M))
+    RECORD["limits_inside"] = lim
+    check("limits: /.aos/pack/limits/cgroup/<file> inside match the cgroup files the daemon applied "
+          "(memory.high given as 100M, read back in bytes)",
+          all(lim.get("cgroup/" + f) == seen.get(f) for f in cgfiles if f != "memory.high")
+          and pk.parse_size(lim.get("cgroup/memory.high", "x0")) == int(seen.get("memory.high", "-1"))
+          and sorted(k for k in lim if k.startswith("cgroup/")) == sorted("cgroup/" + f for f in cgfiles), (lim, seen))
+    check("limits: human forms and the rest (cpu 20%, mem 128M, pids 16, net none, tmp 64m, no uid file)",
+          lim.get("cpu") == "20%" and lim.get("mem") == "128M" and lim.get("pids") == "16" and lim.get("net") == "none"
+          and lim.get("tmp") == "64m" and "uid" not in lim, lim)
+    build(P("lim2"), L("hello"), "--uid", "1", "--net", "host", "--cg", "cpu.max=max 100000")
+    ld = P("lim2/aos/limits")
+    files = sorted(os.path.relpath(os.path.join(dp, f), ld) for dp, _, fs in os.walk(ld) for f in fs)
+    vals = {f: open(os.path.join(ld, f)).read() for f in files}
+    RECORD["limits_uid_net"] = vals
+    check("limits: --uid 1 --net host --cg cpu.max=max -> uid 1, net host, cpu max; unset mem/pids absent",
+          vals == {"cgroup/cpu.max": "max 100000\n", "cpu": "max\n", "net": "host\n", "tmp": "64m\n", "uid": "1\n"}, vals)
     forker = ("import os,time\nkids=[]\nfail=None\nfor i in range(40):\n"
               "    try:\n        pid=os.fork()\n    except OSError as e:\n        fail=e.strerror; break\n"
               "    if pid==0:\n        time.sleep(1); os._exit(0)\n    kids.append(pid)\n"
@@ -191,9 +240,12 @@ def tests(x, live, tmp):
           and etc[0]["lower"][3] == "/etc", etc)
     r = x.run(P("inner"), "/aostools/bin/hi; hello; cat /etc/hider-note /etc/inner-note; "
               "printf 'hostname=[%s]\\n' \"$(cat /etc/hostname)\"; echo doc=$(ls -A /usr/share/doc | wc -l); "
-              "echo env=$WHO,$KEEP; ls /.aos; echo --; ls /.aos/layers; echo --; echo live=$(head -c 5 /live/proc/status)")
+              "echo env=$WHO,$KEEP; ls /.aos; echo --; ls /.aos/layers; echo --; echo live=$(head -c 5 /live/proc/status); "
+              "cd /.aos/pack/limits; echo lim=$(cat mem cpu pids cgroup/memory.max cgroup/memory.high | tr '\\n' ,)")
     RECORD["pack_in_pack_run"] = r["out"].strip()
     o = r["out"]
+    check("--pack: /.aos/pack/limits has the merged values (mem 512M, cpu 20%, pids 64, memory.high 300M)",
+          "lim=512M,20%%,64,%d,300M," % (512 << 20) in o, o)
     check("--pack: outer /etc files and inner /etc file both seen (hider-note, inner-note)",
           "the hider layer was here" in o and "the inner-etc layer was here" in o, r)
     check("--pack: /etc/greeting comes from the inner layer (hello prints inner-etc's greeting)",

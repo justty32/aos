@@ -12,7 +12,7 @@
 |---|---|
 | `pack` | 工具本體（Python 3 標準庫，一個檔）：`check`、`build`、`show`、`run` 四個子指令；輸出、訊息都是英文 |
 | `common.py` | `test.py`、`bench.py` 共用：載入 `pack`、起與收 FUSE 夾和活行程夾、跑前跑後的殘留檢查 |
-| `test.py` | 端到端測試（39 項，約 25 秒），結果寫 `results/test.json` |
+| `test.py` | 端到端測試（47 項，約 25 秒），結果寫 `results/test.json` |
 | `bench.py` | 量數字（約 13 秒；`--quick` 約 9 秒），結果寫 `results/bench.json`，表印到 stdout（這次的存在 `results/bench.txt`） |
 | `layers/hello` | 一般子層：`/usr/local/bin/hello`（印 `/etc/greeting`）、`/etc/greeting` |
 | `layers/hello-alt` | 故意跟 hello 撞名：另一份 `/etc/greeting` |
@@ -34,7 +34,7 @@ layers/hider/
 ├── .aos/
 │   ├── description              一行說明（必要）
 │   ├── interfaces/aos/layer     空檔，說「這個夾是子層」（必要；照現有的 .aos/interfaces/aos/<種類> 慣例）
-│   ├── hide                     可選：一行一個絕對路徑，合併後遮掉（/proc、/dev 底下的也行，見「合併怎麼做」第 6 條）
+│   ├── hide                     可選：一行一個絕對路徑，合併後遮掉（/proc、/dev、--at／--rw 綁進來的夾底下的也行，{uid} 換成跑 pack 的 uid；見「合併怎麼做」第 6 條）
 │   └── at                       可選：活子層建議掛的位置（只當提示印出來，不自動用）
 └── etc/hider-note               其他就是長得像 / 的內容
 ```
@@ -54,6 +54,8 @@ layers/hider/
    以前（11-29 白天）還有一條「lower 路徑接起來超過 **255 位元組**也拆」：那時 aos-daemon 把全部 lower 接成一個字串交給 `fsconfig(FSCONFIG_SET_STRING, "lowerdir")`，Linux 對這種字串最多收 255 位元組（實測：255 回 `ENOENT`＝長度收了、256 回 `EINVAL`），10 個子層、或套 pack 時 `/etc` 五層就超過，拆出幾百條 `bind`。11-29 晚 aos-daemon 改成一層一層給（第 10 題甲；Linux 6.13 起直接給 fd、6.8 起一次一個 `/proc/self/fd/N`），路徑多長都沒關係，這條拿掉了。Linux 6.8 以前 daemon 還是一整串，但串的是 `/proc/self/fd/N`（每層約 17 字，約 14 層放得下），所以工具在那種 Linux 上 12 層以上就拆（照 `uname` 判斷，【擬】）。
 5. 最上層的 `.aos`、`proc`、`dev`、`tmp` 一律不從子層拿：pack 一定放 `proc /proc`、`dev /dev`、`tmpfs /tmp`（64m）。`--base /` 另外不拿 `dev proc sys run tmp home root mnt media srv boot lost+found`；主機的 symlink（`/bin → usr/bin` 等）照抄成 `symlink`。
 6. 遮蔽在合併之後：`.aos/hide` 的每個路徑在合併結果裡是夾 → 唯讀綁一個空夾 `OUT/aos/hide-dir`；是檔 → 唯讀綁一個空的一般檔 `OUT/aos/hide-file`（不用 `/dev/null`：daemon 的 bind 一律 `nodev`）；不在 → 記 `absent`；是 symlink → 不遮、記一行。
+   **在 `--at`／`--rw` 的位置底下的**（11-29 晚加）：路徑落在某個 `--at`／`--rw` 的 `DST` 底下（或就是 `DST`），就到那條的來源夾去看（`DST` 換成 `SRC`、後面照接；好幾條都蓋得到取最深的那條），是夾綁空夾、是檔綁空檔，`hidden` 那行後面多一個 `(--at /run)`／`(--rw /work)`。遮蔽條目本來就排在 `--at`、`--rw` 後面，所以蓋得上去。路上（最後一段以前）有 symlink 就不遮、記一行 `note`（裡面的 symlink 是 daemon 在 pack 的根裡解的，跟主機上解的不一定一樣）。活的夾是 build 時看的，跑的時候那個路徑換了種類（夾變檔）daemon 會掛不上。
+   **`--hide PATH`**（可重複，11-29 晚加）：命令列直接給遮蔽路徑，跟子層的 `.aos/hide` 一行一樣處理，`hidden` 那行的「哪層」寫 `--hide`。給 `--at /run=/run` 這種不是子層、沒有自己 `.aos/hide` 的夾用。路徑裡的 `{uid}`（`.aos/hide` 也一樣）換成跑 `pack build` 的那個 uid（主機上的，跟 mini 的 mask 寫 `/run/user/{uid}` 同一個意思）；`build.json` 記的是換之前的寫法。
    `/proc/…`、`/dev/…` 不是從子層來的（pack 自己放一份 procfs、daemon 的小 `/dev`），以前一律記成 `absent`、沒遮到；11-29 補驗起改成：`/proc/…` 照這台主機的 `/proc` 看是檔還是夾（同一個核心，檔名一樣），`/dev/…` 照 daemon 的 `dev` 放的那幾個（null、zero、full、random、urandom 是檔，fd、stdin、stdout、stderr 是 symlink、不遮），`hidden` 那行後面多一個 `(procfs)`／`(dev)`。遮蔽的條目本來就排在 `proc`、`dev` 那兩條後面，所以蓋得到 procfs 的檔（例：`/proc/interrupts`、`/proc/stat`，見「補驗」3）。`/tmp` 是新的空 tmpfs，照舊 `absent`。
 7. 每層的 `.aos` 不進合併結果，各自唯讀綁在 `/.aos/layers/<名>`（名＝夾的 basename，重名加 `-2`、`-3`；`--base /` 叫 `host`）；pack 自己產生的資訊唯讀綁在 `/.aos/pack`。所以 proc 裡的 `/.aos` 底下只有 `layers`、`pack`（套了別的 pack 也一樣，外層的子層也列在 `layers` 底下）。
 8. 同一個夾出現兩次（外層 pack 跟這次都有，或命令列寫了兩次）只算一次，放在比較高的那個位置、用第一次的名字，印一行 `note`。原因：overlayfs 不收同一個夾當兩個 lower（實測 `Too many levels of symbolic links`）。
@@ -91,9 +93,37 @@ aos-daemon 的 proc 設定拿掉 `argv`、`name`、`cwd`、`stdout`、`stderr`�
 }
 ```
 
-`OUT/aos/`（在 proc 裡是 `/.aos/pack`）：`description`、`layers`（一行一層：`名 種類 來源 位置`，種類 `base`／`static`／`live`／`rw`；外層 pack 的子層也列，另外每個合進來的外層 pack 一行 `- pack 夾 -`）、`build.json`（給之後的 `--pack` 讀的紀錄，見「pack 套 pack」）、`winners`（`路徑 贏的 over 輸的,…`）、`hidden`（`路徑 做法 哪層`）、`notes`、`layer-descriptions`、`hide-file`、`hide-dir`、`interfaces/aos/pack`（空檔）。
+`OUT/aos/`（在 proc 裡是 `/.aos/pack`）：`limits/`（上限，見下）、`description`、`layers`（一行一層：`名 種類 來源 位置`，種類 `base`／`static`／`live`／`rw`；外層 pack 的子層也列，另外每個合進來的外層 pack 一行 `- pack 夾 -`）、`build.json`（給之後的 `--pack` 讀的紀錄，見「pack 套 pack」）、`winners`（`路徑 贏的 over 輸的,…`）、`hidden`（`路徑 做法 哪層`）、`notes`、`layer-descriptions`、`hide-file`、`hide-dir`、`interfaces/aos/pack`（空檔）。
 
 資源：`--cpu 20%` → `cpu.max` `20000 100000`；`--mem 512M` → `memory.max`（位元組）加 `memory.swap.max` `0`；`--pids 64` → `pids.max`；`--cg 檔=值` 照原樣放。
+
+### 上限寫在哪：`OUT/aos/limits/`（proc 裡是 `/.aos/pack/limits/`，11-29 晚加）
+
+讓裡面的程式讀得到自己的上限（proc 裡沒有 `/sys`、看不到 `pack.json`）。照 `.aos` 的慣例：一個值一個檔、檔尾換行、**檔在＝有設，沒設就沒有那個檔**。寫的是**生效的值**（有 `--pack` 時是合過、取緊的那份，跟 `pack.json` 的 `locks.cgroup` 一樣）。每次 build 整個夾重寫。
+
+```
+limits/
+├── cgroup/<檔名>   pack 交給 aos-daemon 的每個 cgroup 檔，值照原樣（cpu.max、memory.max、memory.swap.max、pids.max、--cg 給的）
+├── cpu            cpu.max 換成 --cpu 的寫法：20%；cpu.max 是 max 就寫 max
+├── mem            memory.max 換成 --mem 的寫法：能整除就用 G／M／K（268435456 → 256M），不然位元組數；max 就寫 max
+├── pids           pids.max
+├── net            none 或 host（一定有）
+├── uid            proc 的 uid（只有 --uid 或外層 pack 給了才有）
+└── tmp            /tmp 那個 tmpfs 的大小（一定有，預設 64m）
+```
+
+`test.py` 實際跑出來的（`--cpu 20% --mem 128M --pids 16 --cg memory.high=100M`；proc 裡逐檔 `cat`；右邊是同一時間主機上讀 daemon 的 `procs/<名>/cgroup/` 的值）：
+
+| 檔 | proc 裡讀到 | daemon 設到 cgroup 的 |
+|---|---|---|
+| `cpu` `mem` `pids` `net` `tmp` | `20%` `128M` `16` `none` `64m` | — |
+| `cgroup/cpu.max` | `20000 100000` | `20000 100000` |
+| `cgroup/memory.max` | `134217728` | `134217728` |
+| `cgroup/memory.swap.max` | `0` | `0` |
+| `cgroup/pids.max` | `16` | `16` |
+| `cgroup/memory.high` | `100M` | `104857600` |
+
+`--cg` 給的值照原樣記（`memory.high=100M` 就是 `100M`，Linux 自己把它換成位元組），所以只有這種檔兩邊寫法不同，數值一樣。另一份 `--uid 1 --net host --cg cpu.max=max 100000`、沒給記憶體與行程數：只有 `cgroup/cpu.max`（`max 100000`）、`cpu`（`max`）、`net`（`host`）、`tmp`、`uid`（`1`）五個檔。注意：這是 pack 叫 daemon 設的值，不是 proc 實際受的全部限制（上面還有 daemon 自己那個 scope、使用者帳號的限制，proc 裡讀不到）。
 
 ## 用法（下面都是真的跑過的，輸出節錄）
 
@@ -173,11 +203,36 @@ $ ./pack show /tmp/pk1129-demo/p          # 天空表一行一條（daemon 的�
 ./pack build -o OUT --base / layers/hello --rw /work=/home/me/work     # 可寫的地方
 ```
 
+留主機的 `/run`、只遮 `/run/user/<uid>`（mini 的 `aos/base` mask 遮的那個；11-29 晚加 `--hide`；暫存夾名字縮短了、mountinfo 節錄）：
+
+```
+$ ./pack build -o /tmp/pk1129-man/p --base / --at /run=/run --hide '/run/user/{uid}' --mem 256M --cpu 20% --pids 64
+hidden: /run/user/1000 empty-dir --hide (--at /run)
+cgroup: cpu.max=20000 100000, memory.max=268435456, memory.swap.max=0, pids.max=64
+note: --at /run=/run has no .aos/ (taken as is)
+$ grep run /tmp/pk1129-man/p/pack.json
+    {"type": "bind", "src": "/run", "dst": "/run"},
+    {"type": "bind", "src": "/tmp/pk1129-man/p/aos/hide-dir", "dst": "/run/user/1000"},
+$ ./pack run /tmp/pk1129-man/p -- /bin/sh -c 'ls -A /run | wc -l; ls -A /run/user/1000 | wc -l; touch /run/user/1000/x; XDG_RUNTIME_DIR=/run/user/1000 busctl --user list; grep " /run" /proc/self/mountinfo; cat /.aos/pack/limits/mem'
+38
+0
+touch: cannot touch '/run/user/1000/x': Read-only file system
+Failed to connect to user scope bus via local transport: No such file or directory
+782 820 0:25 / /run ro,nosuid,nodev,relatime - tmpfs run rw,mode=755,inode64
+783 782 0:33 / /run/credentials/systemd-journald.service ro,… - tmpfs none …
+784 782 0:54 / /run/user/1000 ro,nosuid,nodev,relatime - tmpfs tmpfs rw,…,uid=1000,gid=1001,inode64
+785 784 0:63 / /run/user/1000/doc ro,nosuid,nodev,relatime - fuse.portal portal rw,…
+786 784 0:34 /pk1129-man/p/aos/hide-dir /run/user/1000 ro,nosuid,nodev,noatime - tmpfs tmpfs rw,inode64
+256M
+```
+
+daemon 那邊什麼都不用改：`/run` 的 bind 本來就連底下的掛載（`/run/user/1000` 那個 tmpfs、裡面的 `doc` FUSE）一起帶（`open_tree` 加 `AT_RECURSIVE`），遮蔽那條的掛載點 `mkpoint` 看到夾已經在就直接用（唯讀的地方也行），再蓋上去。proc 的能力全清，拆不掉上面那層。系統 D-Bus（`/run/dbus/system_bus_socket`）照樣看得到，跟 mini 一樣（mini 的 mask 也只遮 session 那個）。
+
 `pack run OUT [--name N] [--cwd D] [--timeout S] [--reuse] [-v] -- CMD...`：每次起一個私用的、沒有 init 的 aos-daemon（daemon 設定檔只有 `{"cgroup": "auto"}`，經 `systemd-run --user --scope` 拿 cgroup，上限才真的生效），寫出完整設定（pack＋`name`、`argv`、`cwd`、暫存夾裡的 `stdout`／`stderr` 檔），`ctl` 寫 `start`，等 `procs/<名>/state` 變 `dead`，印它的 stdout／stderr，`forget -k`，對自己起的那個 PID 送 SIGTERM 收掉 daemon，刪暫存夾；退出碼＝那隻的（被訊號殺是 128＋N）。`--reuse` 改用 `$AOS_DAEMON` 指的現成 daemon（不收它）。
 
 ## 測試：`python3 test.py`
 
-39 項全過（`results/test.json`）。跑前跑後各做一次殘留檢查：`pgrep -u 1000 -f pk1129`（只讀）、`/proc/self/mountinfo` 裡有 `pk1129` 的行（含 FUSE 的 `fsname`）、`user@1000.service/*/aos-daemon-*.scope`、`/tmp/pk1129*`；兩次都是 0、0、0、0。
+47 項全過（`results/test.json`；11-29 晚加了 8 項：`--hide` 在 `/run` 底下 4 項、`limits/` 4 項）。跑前跑後各做一次殘留檢查：`pgrep -u 1000 -f pk1129`（只讀）、`/proc/self/mountinfo` 裡有 `pk1129` 的行（含 FUSE 的 `fsname`）、`user@1000.service/*/aos-daemon-*.scope`、`/tmp/pk1129*`；兩次都是 0、0、0、0。
 
 | 項目 | 結果 |
 |---|---|
@@ -190,6 +245,11 @@ $ ./pack show /tmp/pk1129-demo/p          # 天空表一行一條（daemon 的�
 | **3 FUSE 夾 `--at`**（uid 0 的 proc）：`/counter` 兩次讀不同（`count 3…`、`count 4…`）、`.aos` 在 `/.aos/layers/fusemnt` | 過 |
 | FUSE 夾，uid 1 的 proc（`--uid 1`）：`Permission denied`（沒有 `allow_other`，跟 11-29 早上的實測一樣） | 照預期 |
 | **4 活行程夾 `--at`**：`status` 0.7 秒後變了、從 proc 裡連 `/live/proc/sock` 拿到 `liveproc pid … answer 1`；uid 1 的 proc 也行 | 過 |
+| **`--at /run=/run --hide /run/user/{uid}`**：build 印 `/run/user/1000 empty-dir --hide (--at /run)`，那條排在 `/run` 那條後面；proc 裡 `/run` 有主機的 38 個名字，`/run/user/1000` 0 個、`touch` 是 `Read-only file system`、`/run/user/1000/bus` 不在、`connect` 回 `No such file or directory`（主機上那個 socket 在） | 過 |
+| `--hide` 跟著 `--pack` 帶過去：記在 `build.json` 的 `hide`（`/run/user/{uid}`、`from` 外層），裡面那包 build 時一樣遮 | 過 |
+| **`limits/`**：proc 裡 `/.aos/pack/limits/cgroup/` 的 `cpu.max`、`memory.max`、`memory.swap.max`、`pids.max` 跟 daemon 設進 `procs/<名>/cgroup/` 的一字不差，`memory.high` 寫法不同、數值一樣（`100M`／`104857600`），檔名剛好那五個；`cpu 20%`、`mem 128M`、`pids 16`、`net none`、`tmp 64m`、沒有 `uid` | 過 |
+| `limits/`：`--uid 1 --net host --cg cpu.max=max 100000` → 只有 `cgroup/cpu.max`、`cpu`（`max`）、`net`（`host`）、`tmp`、`uid`（`1`） | 過 |
+| `limits/` 跟 `--pack`：裡面那包讀到合過的 `512M,20%,64,536870912,300M` | 過 |
 | cgroup：`procs/<名>/cgroup/` 讀到 `cpu.max 20000 100000`、`memory.max 134217728`、`memory.swap.max 0`、`pids.max 16`、`memory.high 104857600`；`pids.max 16` 時 fork 了 15 個之後 `Resource temporarily unavailable`；`memory.max 128M` 配 400 MB 被 `SIGKILL` | 過 |
 | build 時 pack 套 pack（見下）：外層（`--base /`＋hello＋hider＋活行程夾 `--at`）套進 tools＋inner-etc——一條 `/etc` overlay 四個 lower（inner-etc、hider、hello、主機）；外層的 `/etc/hider-note` 與這次的 `/etc/inner-note` 都在；`/etc/greeting` 是 inner-etc 的、build 印 `/etc/greeting: inner-etc wins over hello`；`/etc/hostname`、`/usr/share/doc` 還是遮著；`/live/proc/status` 還在；`env` 照鍵蓋；cgroup 取緊的；`/.aos/layers` 列出外層與這次的全部、沒有 `/.aos/outer` | 過 |
 | 三層套（C＝`--base /`＋hello、B＝hider `--pack C`、A＝inner-etc `--pack B`）：A 的 `aos/layers` 攤平成 host、hello、hider、inner-etc，合併、遮蔽、C 的 `pids.max 32` 都還在 | 過 |
@@ -203,10 +263,10 @@ $ ./pack show /tmp/pk1129-demo/p          # 天空表一行一條（daemon 的�
 
 **build 時（`--pack 另一個OUT`，可重複）是真的合併**（第 9 題甲，【擬】）：
 
-1. **紀錄**：每次 build 都寫 `OUT/aos/build.json`（JSON），記攤平後的：`base`（夾）與 `base_from`、`static`（靜態子層，從下到上，每層 `name`、`root`、`hide`、`from`＝最早是哪個 pack 放進來的，這次自己的是 `null`）、`at`（`name src dst from`）、`rw`（`dst src from`）、`packs`（合進來的外層 pack 夾，最裡面的在前）、`tmp_size`、`version`（現在 1）。`cgroup`、`env`、`net`、`uid`、`root_size` 不另記，直接讀外層的 `pack.json`。沒有 `build.json` 的舊 pack 拿來 `--pack` 會被拒（`no aos/build.json … rebuild that pack with this tool first`），不猜。
+1. **紀錄**：每次 build 都寫 `OUT/aos/build.json`（JSON），記攤平後的：`base`（夾）與 `base_from`、`static`（靜態子層，從下到上，每層 `name`、`root`、`hide`、`from`＝最早是哪個 pack 放進來的，這次自己的是 `null`）、`at`（`name src dst from`）、`rw`（`dst src from`）、`hide`（`--hide` 給的，`path` 照寫的、`{uid}` 不換，`from`）、`packs`（合進來的外層 pack 夾，最裡面的在前）、`tmp_size`、`version`（現在 1）。`cgroup`、`env`、`net`、`uid`、`root_size` 不另記，直接讀外層的 `pack.json`。沒有 `build.json` 的舊 pack 拿來 `--pack` 會被拒（`no aos/build.json … rebuild that pack with this tool first`），不猜。
 2. **順序**：`base` → 外層 pack 的靜態子層（照它記的順序；好幾個 `--pack` 照命令列順序）→ 這次的靜態子層。全部進**同一次合併**，所以同名的夾疊在同一條 overlay 裡（超過 500 層才往下一層拆），「誰贏」也會算到跨外層與這次的撞名。外層的子層這次會再查一次介面、重讀 `.aos/hide`（跟記的不同就印一行 `note`，用現在的）。
 3. **套好幾層**：外層的 `build.json` 本來就是攤平的，所以 A 套 B、B 套 C 時，A 讀 B 的紀錄就拿到 C 的子層，不用遞迴去讀 C。
-4. **遮蔽**：所有子層（外層的、這次的）的 `.aos/hide` 都在整個合併**之後**才做。所以外層遮的路徑，就算這次的子層也有，一樣遮掉（印 `note: hide /etc/hostname (from hider) also hides what shadow, a layer above it, has there`）。想讓內層的東西露出來，得換一個沒遮的外層 pack。【擬】
+4. **遮蔽**：所有子層（外層的、這次的）的 `.aos/hide` 與所有 `--hide`（外層的、這次的）都在整個合併**之後**才做。所以外層遮的路徑，就算這次的子層也有，一樣遮掉（印 `note: hide /etc/hostname (from hider) also hides what shadow, a layer above it, has there`）。想讓內層的東西露出來，得換一個沒遮的外層 pack。【擬】
 5. **base**：外層有、這次沒給 `--base` → 用外層的；兩邊都有又不一樣 → 用這次的，印一行 `note`；好幾個外層 pack 各有 → 後面那個的。【擬】
 6. **`--at`、`--rw`**：外層的照帶過來（`--at` 的夾一樣綁到 `/.aos/layers/<名>`）；同一個 `DST` 這次的取代外層的，印一行 `note`。
 7. **cgroup**：`cpu.max`、`memory.max`、`memory.swap.max`、`pids.max` 取緊的（緊的不是這次的就印 `kept the outer pack's …`）；其他 cgroup 檔這次的蓋外層的、印一行。**net**：有一邊 `none` 就 `none`。**env**：預設值 → 外層的 → 這次的 `--env`，一個鍵一個鍵蓋（蓋掉外層不同的值印一行 `note`）。**uid**：這次沒給就用外層的。**`--tmp-size`**：這次沒給就用外層的，都沒有就 `64m`。
@@ -298,7 +358,7 @@ overlay 開檔比 bind 多約 0.3 µs，層數 2、10、100 幾乎一樣（100 �
 
 ## 【擬】（我自己定的，都可改）
 
-1. 指令名 `check`、`build`、`show`、`run`；選項名 `--at`、`--rw`、`--cpu`、`--mem`、`--pids`、`--cg`、`--pack`、`--net`、`--uid`，另加 `--env NAME=VALUE`、`--desc`、`--tmp-size`（預設 `64m`）、`-q`；`run` 另加 `--timeout`、`--reuse`、`-v`。
+1. 指令名 `check`、`build`、`show`、`run`；選項名 `--at`、`--rw`、`--cpu`、`--mem`、`--pids`、`--cg`、`--pack`、`--net`、`--uid`、`--hide`（11-29 晚），另加 `--env NAME=VALUE`、`--desc`、`--tmp-size`（預設 `64m`）、`-q`；`run` 另加 `--timeout`、`--reuse`、`-v`。
 2. 輸出是一個夾：`OUT/pack.json`＋`OUT/aos/`（不是單一檔），因為遮蔽要用的空檔、空夾與 `/.aos/pack` 的資訊要有地方放。
 3. `--base` 收任何夾，不只 `/`；排除清單只對 `--base` 那層用。
 4. 最上層的 `proc`、`dev`、`tmp` 一律不從任何子層拿（pack 自己放）。
@@ -323,6 +383,10 @@ overlay 開檔比 bind 多約 0.3 µs，層數 2、10、100 幾乎一樣（100 �
 23. `.aos/hide` 寫 `/proc/…`、`/dev/…` 時（補驗 3）：`/proc` 底下照主機的 `/proc` 判斷是檔是夾，`/dev` 底下照 daemon `dev` 放的那幾個判斷；symlink（`/proc/self`、`/dev/fd`…）不遮、記一行；遮蔽一律排在 `proc`、`dev` 後面。工具只改了這一處（`Merger.lookup` 多兩個分支、遮蔽迴圈多一段、加 `DEV_NODES` 表），`test.py` 沒動。
 24. `verify/` 的暫存夾、FUSE 的 `fsname`、sftp-server 的 `-d` 參數都帶 `pk1129v`，殘留檢查只看自己的（同一個夾有別的 agent 同時在跑）；daemon 的 scope 只對自己起的那個 PID 查 `aos-daemon-<PID>.scope`。
 25. 補驗裡把 FUSE 夾放成 overlay 下層是**手改 `pack.json`**（先用來源夾 build，再把那個 lower 換成掛載點）；工具照舊拒絕把活的夾放在位置參數。要不要改成允許，等使用者（見「補驗」1 的 uid 1 那條）。
+26. （11-29 晚）遮蔽路徑落在 `--at`／`--rw` 的 `DST` 底下就到那條的來源夾看，取最深的那條；路上有 symlink 不遮、記一行。`--hide PATH` 可重複、跟 `.aos/hide` 一行一樣；`hidden` 的「哪層」寫 `--hide`，`--at`／`--rw` 裡的多一個 `(--at DST)`。
+27. `{uid}` 換成跑 `pack build` 的主機 uid（`os.getuid()`），子層的 `.aos/hide` 與 `--hide` 都換；`build.json` 記換之前的，所以拿 `--pack` 套時是套的人的 uid。沒有別的變數（`{name}`、`{home}`…）。
+28. `--hide` 記在 `build.json` 的 `hide`，`--pack` 時跟著帶、同一路徑只算一次；格式版號照舊 1（多一個鍵，舊的 `build.json` 沒有就當空的）。
+29. 上限寫在 `OUT/aos/limits/`（一值一檔、檔在＝有設）：`cgroup/<檔>` 照交給 daemon 的原樣，另加 `cpu`、`mem`、`pids` 三個照 `--cpu`、`--mem`、`--pids` 的寫法，`net` 一定有，`uid` 有設才有，多一個 `tmp`（`/tmp` 大小）；寫生效（合過）的值。檔名、要不要再加（`root_size`、`/tmp` 以外的）都可改。
 
 ## 攔截示範：同一路徑換成小啟動程式（intercept/）
 
@@ -603,7 +667,7 @@ $ ./pack run $T/pp -- /bin/sh -c 'wc -c /proc/interrupts /proc/stat /proc/loadav
 1. **`aos/base` 那一包**（`proto8/kernels/aos/base/`：cg 20%／512M／64、mask 蓋 `/run/user/<uid>`、`aos/llm/fake`）→ 一份 pack：`--base /`、`--cpu/--mem/--pids`、可寫的 `/work`（`HOME`、cwd），再把 mini 的 llm kernel 在主機上起起來、整個夾綁進 pack。
 2. **mini 的 llm kernel** → pack 裡的一個活夾：`llm_kernel.py` 原封不動在主機上跑，`pack build --at /llm=<它的夾>`，從 pack 起的 proc 經 unix socket 問劇本腦：200、403、429、額度一路往下。
 
-沒改 `pack`、`test.py`、`common.py`、`proto9/mini-sandbox`、`proto9/cpp/aos-daemon`、`proto8/kernels`；mini 的 kernel 設定抄到暫存夾、用 `MINI_KERNELS_PATH` 指過去（`AOS_HOME` 拿掉）。沒有呼叫真的模型。
+當時沒改 `pack`、`test.py`、`common.py`（11-29 晚為了補下面「換不過去的」第 1、2 條，`pack` 加了 `--hide` 與 `limits/`，`run.py` 跟著改兩段，見那一節）；沒改 `proto9/mini-sandbox`、`proto9/cpp/aos-daemon`、`proto8/kernels`；mini 的 kernel 設定抄到暫存夾、用 `MINI_KERNELS_PATH` 指過去（`AOS_HOME` 拿掉）。沒有呼叫真的模型。
 
 | 檔 | 是什麼 |
 |---|---|
@@ -611,7 +675,7 @@ $ ./pack run $T/pp -- /bin/sh -c 'wc -c /proc/interrupts /proc/stat /proc/loadav
 | `miniswap/layers/mstools/` | 一個子層（照 `/` 擺、帶 `.aos`）：`/usr/local/lib/miniswap/llm_ask.py`（找 socket：`--sock`，或照「先看 `$AOS_ENV`、沒設看 `/`」找 aos/llm 宣告；`where`／`ask`／`demo`／`bench`／`peek`）與 `probe.py`（印這隻看得到什麼，`--limits` 再試 pids 與記憶體上限）。放 `lib/` 不放 `bin/`：repo 的 `.gitignore` 擋 `bin/`，例外只開給 `pack-1129/layers/**/bin/` |
 | `miniswap/results/` | 這次跑出來的 `run.txt`、`run.json` |
 
-`python3 miniswap/run.py`：**26 項全過，約 50 秒**（N=20）。暫存全在 `/tmp/pk1129m-*`；三隻 llm kernel 各在自己的 scope `pk1129m-llm-<名>-<PID>.scope`；mini 用 `--name pk1129m`（scope `mini-pk1129m-<PID>.scope`）；aos-daemon 是 `run.py` 自己起的私用那隻（`pack` 模組的 `Daemon`，暫存夾指到自己的）。
+`python3 miniswap/run.py`：**27 項全過，約 50 秒**（N=20；11-29 晚重跑：原本「換不過去」的那一項改成「換得過去」、多一項讀上限）。暫存全在 `/tmp/pk1129m-*`；三隻 llm kernel 各在自己的 scope `pk1129m-llm-<名>-<PID>.scope`；mini 用 `--name pk1129m`（scope `mini-pk1129m-<PID>.scope`）；aos-daemon 是 `run.py` 自己起的私用那隻（`pack` 模組的 `Daemon`，暫存夾指到自己的）。
 
 ### llm kernel 怎麼單獨起
 
@@ -678,7 +742,7 @@ mini：`mini.py --name pk1129m --cwd <暫存>/minicwd --kernels aos/base -- pyth
 | `/tmp`：可寫／看得到主機的 `/tmp` | 是／是 | 是／否（自己的 64m tmpfs） | |
 | `/home`、repo | 看得到、看得到 | 沒有、沒有 | |
 | `/run` | 主機的 38 個 | **沒有** | |
-| `/run/user/1000` | 空的（mask 蓋上的 tmpfs） | 沒有（整個 `/run` 沒進來） | 遮的目的達到，做法不同；要「留 `/run`、只遮這個」換不過去（見下） |
+| `/run/user/1000` | 空的（mask 蓋上的 tmpfs） | 沒有（整個 `/run` 沒進來） | 遮的目的達到，做法不同；要「留 `/run`、只遮這個」：11-29 晚起 `--at /run=/run --hide /run/user/{uid}` 做得到（見下第 1 條），這份 pack 沒加【擬】 |
 | 系統 D-Bus `/run/dbus/system_bus_socket` | 看得到 | 沒有 | mini 的 mask 只蓋 session bus |
 | `/sys` | 有 | 沒有 | |
 | `/dev` | 主機的 218 個 | 9 個（daemon 的 `dev`） | |
@@ -686,7 +750,7 @@ mini：`mini.py --name pk1129m --cwd <暫存>/minicwd --kernels aos/base -- pyth
 | 網路 | 只有 `lo` | 只有 `lo` | 一樣 |
 | hostname | `nien` | `nien` | 兩邊都沒開 UTS namespace |
 | `/proc/self/cgroup` | `0::/agent`（自己的 cgroup namespace） | `0::/user.slice/…/aos-daemon-N.scope/p-ms1-1` | pack 的 proc 沒有 cgroup namespace，看得到自己在主機的哪裡 |
-| 讀得到自己的上限嗎 | `/sys/fs/cgroup/memory.max` 是 `max`（上限在看不到的祖先），但 `$AOS_ENV/.aos/interfaces/aos/cgroup/` 寫 `20%`、`512M`、`64`，`effective/` 有攤平後的值 | **讀不到**：沒有 `/sys`、`pack.json` 沒綁進去、`/.aos/pack/` 沒有 cgroup | 換不過去之一 |
+| 讀得到自己的上限嗎 | `/sys/fs/cgroup/memory.max` 是 `max`（上限在看不到的祖先），但 `$AOS_ENV/.aos/interfaces/aos/cgroup/` 寫 `20%`、`512M`、`64`，`effective/` 有攤平後的值 | 當時**讀不到**（沒有 `/sys`、`pack.json` 沒綁進去）；11-29 晚起 `/.aos/pack/limits/` 有 `cpu 20%`、`mem 512M`、`pids 64`、`cgroup/memory.max 536870912`… | 地方不同：mini 在 `$AOS_ENV/.aos/`，pack 在 `/.aos/pack/`（見下第 2 條） |
 | pids 64：fork 到被拒 | 60 個 | 63 個 | mini 的 llm kernel（主執行緒＋服務執行緒）與 leaf 的 `unshare` 跟 agent 在同一個 cgroup，吃掉額度；pack 的 llm kernel 在主機另一個 scope，不算 pack 的 |
 | 512M：子行程填 600 MB | `SIGKILL` | `SIGKILL` | 一樣 |
 | `$AOS_ENV` | mini run 夾裡的 `3-llm-N` | llm kernel 的夾（照主機路徑綁進來） | 【擬】 |
@@ -723,6 +787,8 @@ AOS_ENV=/llm llm_ask.py where    → {"sock": "/tmp/pk1129m-…/1-llm-1300826/so
 
 ### 數字（家機，N=20，中位數；`results/run.json`）
 
+（下表是當時那一輪。11-29 晚加 `--hide`、`limits/` 後重跑一次 N=20，`results/run.*` 現在是那一輪的：一次 `true` mini `aos/base` 796.5 ms、`pack run` 183.0 ms、daemon 已在跑 2.23 ms；來回 主機直接 0.17 ms、pack `/llm` 0.25 ms、pack aos-base 0.24 ms、mini 0.22 ms；跑 `sleep` 時 mini RSS 33.0 MB、pack 39.6 MB。跟下表同一個量級。）
+
 | 量什麼 | mini | pack |
 |---|---|---|
 | 一次 `true` 從起到結束 | `aos/base` **826 ms**（拿掉 llm kernel 288 ms；只有 llm kernel＋自動遮蔽 617 ms） | `pack run`（起私用 daemon、Python、收 daemon）**172 ms**，不含 llm kernel |
@@ -736,14 +802,31 @@ AOS_ENV=/llm llm_ask.py where    → {"sock": "/tmp/pk1129m-…/1-llm-1300826/so
 
 ### 換不過去的（照實寫）
 
-1. **「留著 `/run`、只遮 `/run/user/<uid>`」**：pack 的遮蔽只看合併出來的靜態子層，`--at` 綁進來的夾整個照給。實測（`run.py` 有這一項）：`--base /`＋一個 `.aos/hide` 寫 `/run/user/1000` 的子層＋`--at /run=/run`，build 記 `/run/user/1000 absent hide-run-user`，proc 裡 `/run/user/1000` 有 27 個名字，`XDG_RUNTIME_DIR=/run/user/1000 busctl --user list` 回得出 session bus 的名單——`net none` 擋不住路徑型 socket，這就是 mini 用 mask 要關的那條路（經 systemd --user 跳出去）。所以 pack 只能二選一：不要 `/run`（預設，比 mini 緊：連系統 D-Bus 都沒有）或整個 `/run`（比 mini 鬆）。要跟 mini 一樣得讓遮蔽也能蓋到 `--at` 的夾裡（改 `pack`，沒做）。
-2. **agent 讀不到自己的上限**：mini 有 `$AOS_ENV/.aos/interfaces/aos/cgroup/` 與 `effective/`；pack 的 proc 沒有 `/sys`、`pack.json` 不在裡面、`/.aos/pack/` 沒寫 cgroup。上限照樣生效（pids、記憶體都實測擋住），只是 agent 不知道。
+（11-29 晚對照使用者說的「五處換不過去」：第 1、2 條補上了；第 5 條寫了 mini 該怎麼改、沒動 mini；第 4、6 條是要使用者選的，列成待決。）
+
+1. **「留著 `/run`、只遮 `/run/user/<uid>`」——11-29 晚起做得到。** 當時：pack 的遮蔽只看合併出來的靜態子層，`--at` 綁進來的夾整個照給；`--base /`＋一個 `.aos/hide` 寫 `/run/user/1000` 的子層＋`--at /run=/run`，build 記 `/run/user/1000 absent hide-run-user`，proc 裡 `/run/user/1000` 有 27 個名字，`XDG_RUNTIME_DIR=/run/user/1000 busctl --user list` 回得出 session bus 的名單（`net none` 擋不住路徑型 socket，這就是 mini 用 mask 要關的那條路，經 systemd --user 跳出去）。只差在工具：遮蔽路徑落在 `--at`／`--rw` 底下時改到那條的來源夾去看、排在它後面（見「合併怎麼做」第 6 條），另加 `--hide`（`/run` 不是子層，沒有自己的 `.aos/hide`）與 `{uid}`。daemon 沒改、也不用改。現在 `run.py` 跑 `--base / --at /run=/run --hide /run/user/{uid}`：build 記 `/run/user/1000 empty-dir --hide (--at /run)`，proc 裡 `/run` 38 個名字、`/run/user/1000` 0 個、系統 D-Bus 的 socket 在（跟 mini 一樣）、`busctl --user list` 回 `Failed to connect to user scope bus via local transport: No such file or directory`。上面對照表那份 aos/base pack 還是不帶 `/run`（比 mini 緊）；要不要改成帶 `/run`＋遮 `/run/user/{uid}`、跟 mini 一樣，等使用者【擬：先不帶】。
+2. **agent 讀不到自己的上限——11-29 晚起讀得到。** mini 有 `$AOS_ENV/.aos/interfaces/aos/cgroup/` 與 `effective/`；pack 當時沒有 `/sys`、`pack.json` 不在裡面、`/.aos/pack/` 沒寫 cgroup。現在 build 寫 `OUT/aos/limits/`（見「上限寫在哪」），proc 裡 `/.aos/pack/limits/` 讀得到：`run.py` 實測 `cpu=20%`、`mem=512M`、`pids=64`、`net=none`、`tmp=64m`、`cgroup/cpu.max=20000 100000`、`cgroup/memory.max=536870912`、`cgroup/memory.swap.max=0`、`cgroup/pids.max=64`。跟 mini 不同的地方：位置是 `/.aos/pack/limits/` 不是 `$AOS_ENV/.aos/effective/cgroup/`，也沒有 mini 那種「誰定的」（`blame`）；兩邊要不要統一成同一個地方，連到通用介面那一題，等使用者。
 3. **`.aos/effective/`、`.aos/lock.json`、`.aos/kernels`、`host_uid` 這套一層一層抄下來的宣告夾**：pack 沒有對應的；pack 有的是 `/.aos/pack/`（layers、build.json、winners…）與 `/.aos/layers/<名>/`。這次 `$AOS_ENV/.aos` 裡只有 llm kernel 自己那一格，因為只有它真的跑了 mini 的那套。
-4. **llm kernel 不受 pack 的上限管**：它在主機另一個 scope，CPU、記憶體、pids 都不算進 pack 的 20%／512M／64（mini 是算進去的，所以 mini 的 agent 少 3 個 pids）；那個 scope 也沒設上限。要管就在 `systemd-run` 加 `-p CPUQuota=… -p MemoryMax=…`【擬，沒做】。
-5. **宣告裡是主機的絕對路徑**：llm kernel 寫的 `path`、`status`、`relay` 都是主機路徑（mini 讓內層看得到主機的 `/tmp`，所以在 mini 裡對得上）。綁到 `/llm` 時，照 `$AOS_ENV` 規矩找宣告的程式（`relay.js`、`llm_ask.py where`）找得到宣告、找不到 socket；所以換法一把夾綁在主機同一路徑。要綁在別的地方又要宣告對，得 llm kernel 寫相對路徑、或 pack 綁的時候改寫（都沒做）。
-6. **生命週期不同**：mini 每次跑都起一隻新的 llm kernel，額度每次重算；這裡 llm kernel 長住、給好幾次 `pack run` 共用，額度累計（換法一那隻 50 次被 `ask`＋bench 用掉 23 次；照打的那段第二個 pack 問的時候已經 3／3，回 429）。要每次重算就每次重起它。
+4. **llm kernel 不受 pack 的上限管【待決，要使用者選】**：它在主機另一個 scope，CPU、記憶體、pids 都不算進 pack 的 20%／512M／64（mini 是算進去的，所以 mini 的 agent 少 3 個 pids）；那個 scope 也沒設上限。可以選的：甲、llm kernel 自己的 scope 另外給上限（`systemd-run -p CPUQuota=… -p MemoryMax=…`），跟 pack 分開算；乙、算進 pack 的上限（要讓 llm kernel 跟 pack 的 proc 在同一個 cgroup 底下，例如 daemon 起它、或 pack 帶一個「起活子層」的步驟，牽到 daemon）；丙、照現在不管。沒做。
+5. **宣告裡是主機的絕對路徑**：llm kernel 寫的 `path`、`status`、`relay` 都是主機路徑（mini 讓內層看得到主機的 `/tmp`，所以在 mini 裡對得上）。綁到 `/llm` 時，照 `$AOS_ENV` 規矩找宣告的程式（`relay.js`、`llm_ask.py where`）找得到宣告、找不到 socket；所以換法一把夾綁在主機同一路徑。要綁在別的地方又要宣告對，得 llm kernel 寫相對路徑（mini 該怎麼改見下「宣告的路徑：mini 該怎麼改」，沒動 mini）。pack 綁的時候改寫不做：綁的是唯讀的活夾，改寫就得抄一份宣告、跟 llm kernel 自己後來的改動脫鉤。
+6. **生命週期不同【待決，要使用者選】**：mini 每次跑都起一隻新的 llm kernel，額度每次重算；這裡 llm kernel 長住、給好幾次 `pack run` 共用，額度累計（換法一那隻 50 次被 `ask`＋bench 用掉 23 次；照打的那段第二個 pack 問的時候已經 3／3，回 429）。可以選的：甲、額度就是跨次累計（一隻 llm kernel＝一筆預算，多包共用）；乙、每次 `pack run` 重起一隻（額度每次重算，但每次多 30～70 ms 起動、要有人管它的生命週期）；丙、llm kernel 加「每個連線者／每次 run 分開算」（改 mini）。沒做。
 7. **llm kernel 不能單獨跑**：一定要 `$AOS_ENV`、一定要包一個下一層、一定要自己的 cgroup（見「llm kernel 怎麼單獨起」）；所以這裡包了一隻 `sleep 86400`，多一隻行程。
 8. 其他照樣不同、沒去拉近的：mini 看得到主機的 `/sys`、`/dev`（218 個）、自己的 cgroup namespace；pack 沒有 `/sys`、`/dev` 只有 9 個、沒有 cgroup namespace（`/proc/self/cgroup` 看得到主機上的路徑）。
+
+### 宣告的路徑：mini 該怎麼改（11-29 晚寫的建議，沒改 mini）
+
+**誰寫了絕對路徑**：`proto9/mini-sandbox/llm_kernel.py` 的 `declare`（296 行起）——299 行 `"path": K.sock`、305 行 `"status": K.status`、306～308 行 `relay` 那句話裡兩次 `K.relay`；三個值都是 335 行 `os.path.join(env, …)` 拼出來的主機絕對路徑。299 行的註解寫了為什麼：「absolute: inner layers get a copy of this folder elsewhere」——`nest.py` 的 `new_env`（216 行）在 228 行把外層的整個 `.aos` 用 `shutil.copytree` 原樣抄進新的夾（同一個 run 夾裡的兄弟夾，例如 `2-mask-N`），相對路徑抄過去就會對到新的夾（`2-mask-N/sock`，不在）。
+
+**讀的那邊已經會解相對的**：`llm_kernel.py` 的 `read_decl` 95 行 `os.path.join(d, out["path"])`（`d`＝放 `.aos` 的那個夾；絕對的照舊）；`relay.js` 48 行 `path.resolve(llm, read("path"))`（`llm`＝`--llm` 或 `$AOS_ENV`）；這裡的 `miniswap/…/llm_ask.py` 57 行也是。aos-daemon 的 `aos/ctl/path` 本來就寫相對的 `ctl`（aos-daemon README 584 行），pi-sandbox 的 `aos/llm/path` 寫 `sock`（pi-sandbox-1127 README 97 行）。這幾處都把「宣告所在的夾」讀成**放 `.aos/` 的那個夾**（`$AOS_ENV`），不是 `.aos/interfaces/aos/llm/` 那一格；11-28 通用介面草稿 5.3 第 7 條「`/` 開頭是絕對，否則以宣告所在的夾起算」照這個讀法就對得上。
+
+**建議的改法（兩處，合起來約 15～20 行）**：
+
+1. `llm_kernel.py` `declare`：299 行改 `"path": "sock"`、305 行改 `"status": "status"`、306～308 行 `relay` 那句的開頭與 `node %s` 改成相對的 `relay`（約 3 行）。llm kernel 自己的夾（`1-llm-N`）裡的宣告從此是相對的，那個夾綁到哪（`--at /llm=…`）都對。
+2. `nest.py` `new_env`：228 行抄完之後，把新夾 `.aos/interfaces/*/*/` 底下 `path`、`status` 兩個檔（第 3 條規矩每格固定有 `status`）裡**不是 `/` 開頭的**值改寫成 `os.path.join(outer, 值)`（`outer`＝抄的來源夾），`relay` 只改第一個字（約 10～12 行，一個小函式＋一行呼叫）。內層看到的跟今天一樣是絕對路徑，所以 `llm_test.py` 147 行、mini README 906 行那種 `cut -d" " -f1 …/relay` 的用法不用改；已經是絕對的值照舊（一層層抄下去不會再動）。
+3. 另外一行（這邊的）：`miniswap/layers/mstools/usr/local/lib/miniswap/llm_ask.py` 60 行讀 `status` 時也照 57 行的做法解相對路徑（現在只解 `path`）。
+4. mini README 561 行「先記下」那一節的「路徑相對還是絕對」改成已定（相對、抄進內層時換成絕對），`net_kernel.py` 595 行的 `status` 同一類，要不要一起改跟著那一題。
+
+不能只做第 1 條：抄進內層的相對值會對到內層自己的夾（找不到 socket）。也不能改寫成兄弟夾的相對路徑（`../1-llm-N/sock`）：在 mini 裡對，但 pack 綁到 `/llm` 時會變成 `/1-llm-N/sock`。改完要重跑 mini 的 `llm_test.py`（劇本腦那幾組就夠，不用真的模型）與這裡的 `miniswap/run.py`（換法二那項「`AOS_ENV=/llm` 找得到宣告、路徑是主機的」會變成找得到 socket，要跟著改期望）。【估】行數照上面數的，沒實際改。
 
 ### 【擬】（這次自己定的）
 
@@ -754,12 +837,13 @@ AOS_ENV=/llm llm_ask.py where    → {"sock": "/tmp/pk1129m-…/1-llm-1300826/so
 5. aos/base 的 llm 設定照抄 `aos/llm/fake.json`（`fake-model`、50 次、劇本）；示範 403／429 用一隻額度 3 的（mini 那邊是暫存夾裡的 `t/llm3`）；bench 另起一隻額度 100000 的。
 6. 量 mini 拿掉 llm kernel 的起動用暫存夾裡的 `t/base-nollm`（`{"use": "aos/base", "without": ["aos/llm/fake"]}`）。
 7. 工具子層放 `usr/local/lib/miniswap/`（不放 `bin/`，原因見上）。
-8. 殘留檢查只認自己的：`pgrep -f pk1129m`、mountinfo 裡有 `pk1129m` 的、`pk1129m-*.scope` 與 `mini-pk1129m-*.scope`、`/tmp/pk1129m*`；新的 `aos-daemon-*.scope`、`/tmp/aos-mini-*` 只印出來（可能是別人的），結束後最多等 5 秒讓 scope 收掉。這次前後都是 0、0、0、0，資訊那兩項也是 0。
+9. （11-29 晚）`run.py` 的「留 `/run`」那項改用 `--at /run=/run --hide /run/user/{uid}`（拿掉原本那個只帶 `.aos/hide` 的暫時子層），期望從「換不過去」改成「換得過去」；另加一項在 aos/base 那份 pack 裡讀 `/.aos/pack/limits/`。aos/base 那份 pack 本身照舊不帶 `/run`。
+10. 殘留檢查只認自己的：`pgrep -f pk1129m`、mountinfo 裡有 `pk1129m` 的、`pk1129m-*.scope` 與 `mini-pk1129m-*.scope`、`/tmp/pk1129m*`；新的 `aos-daemon-*.scope`、`/tmp/aos-mini-*` 只印出來（可能是別人的），結束後最多等 5 秒讓 scope 收掉。這次前後都是 0、0、0、0，資訊那兩項也是 0。
 
 ### 意外
 
 1. mini 的 `aos/base` 起一次 `true` 要 0.8 秒，大半是 llm kernel 收尾等 `serve_forever` 的 0.5 秒那一圈（見「數字」）。
 2. llm kernel 會把它所在 cgroup 的**所有**行程搬進 `k-llm`：在 mini 的 scope 裡沒事，自己在 shell 裡起就會搬到別人；單獨起一定要先給它一個 scope。
 3. pids：同樣 64，mini 的 agent 只 fork 得到 60 個、pack 63 個——mini 的 llm kernel 與 `unshare` 跟 agent 共用同一份額度。
-4. `--at /run=/run` 就把 session bus 帶回來了，`.aos/hide` 只記 `absent`、不報錯。
+4. `--at /run=/run` 就把 session bus 帶回來了，`.aos/hide` 只記 `absent`、不報錯（11-29 晚改了：遮蔽會到 `--at` 的來源夾看，見「換不過去的」第 1 條）。
 5. pack 的 proc 看得到自己在主機上的 cgroup 路徑（`/proc/self/cgroup`），mini 的只看到 `/agent`。

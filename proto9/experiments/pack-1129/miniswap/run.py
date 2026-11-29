@@ -492,34 +492,40 @@ def body(tmp, n, res, llms):
     check("part1 both: one fake request through the declared socket answers 200",
           ma.get("code") == 200 and pa.get("code") == 200, "mini %s, pack %s" % (short(ma, 120), short(pa, 120)))
 
-    # mini keeps the machine's /run and covers only /run/user/<uid>; the nearest a pack gets: --at /run=/run plus a
-    # layer whose .aos/hide names /run/user/<uid>. Hiding only looks at the merged static layers, not inside --at.
-    hr = os.path.join(tmp, "hide-run-user")
-    os.makedirs(os.path.join(hr, ".aos", "interfaces", "aos"))
-    open(os.path.join(hr, ".aos", "interfaces", "aos", "layer"), "w").close()
-    with open(os.path.join(hr, ".aos", "description"), "w") as f:
-        f.write("hides %s (what mini's aos/base mask covers)\n" % mask_path)
-    with open(os.path.join(hr, ".aos", "hide"), "w") as f:
-        f.write(mask_path + "\n")
+    # mini keeps the machine's /run and covers only /run/user/<uid>. The pack: --at /run=/run plus --hide
+    # /run/user/{uid} (a hide inside an --at place is looked up in that place's source and bound after it).
     prun = os.path.join(tmp, "pack-run")
-    args = ["--base", "/", hr, "--at", "/run=/run"]
+    args = ["--base", "/", "--at", "/run=/run", "--hide", "/run/user/{uid}"]
     say("")
     say("$ pack build -o %s %s" % (prun, " ".join(args)))
     out = pack_build(prun, args)
     for l in out.splitlines():
         say("  " + l)
-    cmd = ("ls -A %s | wc -l; ls -A %s | head -5 | tr '\\n' ' '; echo; "
-           "XDG_RUNTIME_DIR=%s busctl --user --no-pager list 2>&1 | head -3" % (mask_path, mask_path, mask_path))
+    cmd = ("ls -A /run | wc -l; ls -A %s | wc -l; test -S /run/dbus/system_bus_socket && echo system-bus-there; "
+           "XDG_RUNTIME_DIR=%s busctl --user --no-pager list 2>&1 | head -3" % (mask_path, mask_path))
     say("$ pack run %s -- sh -c '%s'" % (prun, cmd))
     rr = run_pack(d, tmp, prun, ["/bin/sh", "-c", cmd])
     say("  " + rr["out"].replace("\n", "\n  ").rstrip())
     res["part1_run_variant"] = {"build": out, "out": rr["out"], "err": rr["err"]}
     lines = rr["out"].splitlines()
-    nvis = int(lines[0]) if lines and lines[0].strip().isdigit() else -1
-    check("part1 cannot swap: --at /run=/run brings /run/user/%d along (%d entries) and .aos/hide says absent there"
-          % (UID, nvis), nvis > 0 and ("%s absent" % mask_path) in out, "")
-    check("part1 (info) through that /run the session bus answers from inside the pack (busctl --user list)",
-          len(lines) > 2 and "NAME" in rr["out"], short(" | ".join(lines[2:]), 150))
+    nums = [int(x) for x in lines[:2] if x.strip().isdigit()]
+    nrun, nvis = (nums + [-1, -1])[:2]
+    check("part1 swaps now: --at /run=/run --hide /run/user/{uid} keeps /run (%d entries) and %s is empty (%d)"
+          % (nrun, mask_path, nvis), nrun > 0 and nvis == 0 and ("%s empty-dir --hide (--at /run)" % mask_path) in out,
+          "")
+    check("part1 through that /run the session bus does not answer any more (busctl --user list fails)",
+          "NAME" not in rr["out"] and len(lines) > 2, short(" | ".join(lines[2:]), 150))
+    # the limits the pack applies, read from inside (OUT/aos/limits, bound at /.aos/pack/limits)
+    lcmd = "cd /.aos/pack/limits && for f in * cgroup/*; do [ -f $f ] && echo \"$f=$(cat $f)\"; done"
+    lr = run_pack(d, tmp, p1, ["/bin/sh", "-c", lcmd], cwd="/work")
+    lim = dict(l.split("=", 1) for l in lr["out"].splitlines() if "=" in l)
+    res["part1_limits_inside"] = lim
+    say("$ pack run %s -- sh -c '%s'" % (p1, lcmd))
+    say("  " + lr["out"].replace("\n", "\n  ").rstrip())
+    check("part1 the pack's limits are readable inside (/.aos/pack/limits: cpu %s, mem %s, pids %s)"
+          % (cg["cpu"], cg["mem"], cg["pids"]),
+          lim.get("cpu") == cg["cpu"] and lim.get("mem") == cg["mem"] and lim.get("pids") == str(cg["pids"])
+          and lim.get("cgroup/memory.max") == str(pk.parse_size(cg["mem"])), json.dumps(lim))
 
     rows = table(m, p, mask_path)
     res["table"] = rows
