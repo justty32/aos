@@ -217,7 +217,23 @@
    "ok": true
   },
   {
-   "name": "--in: the child sees the parent's /.aos/pack (its own aos/ is not in the parent's sky)",
+   "name": "--in: the child reads its own /.aos/pack/limits/pids (8) and the parent's at /.aos/parent (40); AOS_PACK_PARENT=/.aos/parent",
+   "ok": true
+  },
+  {
+   "name": "--in: /.aos/pack is the child's own copy (its description), /.aos/parent the parent's; /.aos holds layers, pack, parent",
+   "ok": true
+  },
+  {
+   "name": "--in: both read-only: 5 writes into /.aos/pack, /.aos/parent fail with Read-only file system; every mount there ro",
+   "ok": true
+  },
+  {
+   "name": "--in: other children's copies are hidden (/.aos/parent/.children is empty; the child's own copy is in there)",
+   "ok": true
+  },
+  {
+   "name": "--in: after the run the copy is gone (no par/aos/.children left)",
    "ok": true
   },
   {
@@ -225,11 +241,19 @@
    "ok": true
   },
   {
+   "name": "--in, uid 1 parent: the child (uid 1) reads its own pids 5 and the parent's 30; no .children left",
+   "ok": true
+  },
+  {
    "name": "--in/--inside refusals: inside pack without --in, --in with a host pack, layers with --inside, --rw over a read-only place",
    "ok": true
   },
   {
-   "name": "--in: cost measured (N=20, /bin/true): top-level 2.4 ms, inside 2.3 ms",
+   "name": "--in: a child pack built --inside another pack than the running parent's is refused (exit 2), its copy removed",
+   "ok": true
+  },
+  {
+   "name": "--in: cost measured (N=20, /bin/true): top-level 5.7 ms, inside 4.6 ms",
    "ok": true
   },
   {
@@ -246,17 +270,17 @@
   }
  ],
  "record": {
-  "daemon_status_cgroup": "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-2419850.scope",
-  "positional_fuse_error": "pack: error: layer check failed:\n  /tmp/pk1129t-va_hk_kf/fusemnt is live (fuse file system): live layers are not stacked; give it a place with --at DST=/tmp/pk1129t-va_hk_kf/fusemnt (its .aos/at suggests /live/fuse)",
-  "winners_build_output": "built /tmp/pk1129t-va_hk_kf/conf/pack.json in 0.7 ms\nlayers: host(base), hello(static), hello-alt(static)\nentries: 20 (bind 10, dev 1, overlay 2, proc 1, symlink 5, tmpfs 1)\nwinners: 1\n  /etc/greeting: hello-alt wins over hello",
+  "daemon_status_cgroup": "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-2889941.scope",
+  "positional_fuse_error": "pack: error: layer check failed:\n  /tmp/pk1129t-8a9s4_b3/fusemnt is live (fuse file system): live layers are not stacked; give it a place with --at DST=/tmp/pk1129t-8a9s4_b3/fusemnt (its .aos/at suggests /live/fuse)",
+  "winners_build_output": "built /tmp/pk1129t-8a9s4_b3/conf/pack.json in 0.7 ms\nlayers: host(base), hello(static), hello-alt(static)\nentries: 20 (bind 10, dev 1, overlay 2, proc 1, symlink 5, tmpfs 1)\nwinners: 1\n  /etc/greeting: hello-alt wins over hello",
   "fuse_uid1": "1\ncat: /live/fuse/hello: Permission denied",
   "live_uid1": {
    "code": 0,
-   "out": "tick 3 time 1795930002.817 pid 2419839\ntick 4 time 1795930003.317 pid 2419839\nliveproc pid 2419839 answer 2\nTrue",
+   "out": "tick 3 time 1795933848.937 pid 2889930\ntick 4 time 1795933849.438 pid 2889930\nliveproc pid 2889930 answer 2\nTrue",
    "err": ""
   },
   "run_hide": {
-   "build": "built /tmp/pk1129t-va_hk_kf/runhide/pack.json in 0.5 ms\nlayers: host(base), run(live)\nentries: 20 (bind 12, dev 1, proc 1, symlink 5, tmpfs 1)\nwinners: 0\nhidden: /run/user/1000 empty-dir --hide (--at /run)\nnote: --at /run=/run has no .aos/ (taken as is)",
+   "build": "built /tmp/pk1129t-8a9s4_b3/runhide/pack.json in 0.5 ms\nlayers: host(base), run(live)\nentries: 20 (bind 12, dev 1, proc 1, symlink 5, tmpfs 1)\nwinners: 0\nhidden: /run/user/1000 empty-dir --hide (--at /run)\nnote: --at /run=/run has no .aos/ (taken as is)",
    "out": "run=NetworkManager credentials cron.reboot crond.pid cryptsetup cups dbus dmeventd-client dmeventd-server faillock initramfs lock log lvm media mount mpd nvidia-xdriver-99ec4a1d openvpn-client openvpn-server ostree plymouth polkit samba sddm ssh-unix-local sudo systemd tmpfiles.d tpm2-tss udev udisks2 user utmp uuidd varlink wpa_supplicant xl2tpd\nuser=0\ntouch: cannot touch '/run/user/1000/x': Read-only file system\nbus-absent\nbus-refused No such file or directory\n2",
    "host_run": 38,
    "inside_run": 38,
@@ -269,7 +293,7 @@
    "pids.max": "16",
    "memory.high": "104857600",
    "proc_self_cgroup": null,
-   "inside": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-2419850.scope/p-t11-11/self\nlimit cpu=20%\nlimit mem=128M\nlimit net=none\nlimit pids=16\nlimit tmp=64m\nlimit cgroup/cpu.max=20000 100000\nlimit cgroup/memory.high=100M\nlimit cgroup/memory.max=134217728\nlimit cgroup/memory.swap.max=0\nlimit cgroup/pids.max=16"
+   "inside": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-2889941.scope/p-t11-11/self\nlimit cpu=20%\nlimit mem=128M\nlimit net=none\nlimit pids=16\nlimit tmp=64m\nlimit cgroup/cpu.max=20000 100000\nlimit cgroup/memory.high=100M\nlimit cgroup/memory.max=134217728\nlimit cgroup/memory.swap.max=0\nlimit cgroup/pids.max=16"
   },
   "limits_inside": {
    "cpu": "20%",
@@ -296,7 +320,7 @@
    "out": ""
   },
   "pack_in_pack_build": {
-   "output": "built /tmp/pk1129t-va_hk_kf/inner/pack.json in 1.1 ms\nlayers: host(base, from outer), hello(static, from outer), hider(static, from outer), tools(static), inner-etc(static), liveproc(live, from outer)\nentries: 27 (bind 17, dev 1, overlay 2, proc 1, symlink 5, tmpfs 1)\nwinners: 1\n  /etc/greeting: inner-etc wins over hello\nhidden: /etc/hostname empty-file hider; /usr/share/doc empty-dir hider\ncgroup: cpu.max=20000 100000, memory.max=536870912, memory.swap.max=0, pids.max=64, memory.high=300M\nnote: env WHO: inner from this build replaces the outer pack's outer\nnote: cgroup memory.max: kept the outer pack's 536870912 (tighter than 1073741824)",
+   "output": "built /tmp/pk1129t-8a9s4_b3/inner/pack.json in 1.1 ms\nlayers: host(base, from outer), hello(static, from outer), hider(static, from outer), tools(static), inner-etc(static), liveproc(live, from outer)\nentries: 27 (bind 17, dev 1, overlay 2, proc 1, symlink 5, tmpfs 1)\nwinners: 1\n  /etc/greeting: inner-etc wins over hello\nhidden: /etc/hostname empty-file hider; /usr/share/doc empty-dir hider\ncgroup: cpu.max=20000 100000, memory.max=536870912, memory.swap.max=0, pids.max=64, memory.high=300M\nnote: env WHO: inner from this build replaces the outer pack's outer\nnote: cgroup memory.max: kept the outer pack's 536870912 (tighter than 1073741824)",
    "cgroup": {
     "cpu.max": "20000 100000",
     "memory.max": "536870912",
@@ -311,13 +335,13 @@
     "hider static /home/lorkhan/repo/aos/proto9/experiments/pack-1129/layers/hider /",
     "tools static /home/lorkhan/repo/aos/proto9/experiments/pack-1129/layers/tools /",
     "inner-etc static /home/lorkhan/repo/aos/proto9/experiments/pack-1129/layers/inner-etc /",
-    "liveproc live /tmp/pk1129t-va_hk_kf/liveproc /live/proc",
-    "- pack /tmp/pk1129t-va_hk_kf/outer -"
+    "liveproc live /tmp/pk1129t-8a9s4_b3/liveproc /live/proc",
+    "- pack /tmp/pk1129t-8a9s4_b3/outer -"
    ]
   },
   "pack_in_pack_run": "hi from the tools layer\nhello from the hello layer: greeting from inner-etc\nthe hider layer was here\nthe inner-etc layer was here\nhostname=[]\ndoc=0\nenv=inner,outer\nlayers\npack\n--\nhello\nhider\ninner-etc\nliveproc\ntools\n--\nlive=tick\nlim=512M,20%,64,536870912,300M,",
   "pack_nested": {
-   "output": "built /tmp/pk1129t-va_hk_kf/na/pack.json in 0.9 ms\nlayers: host(base, from nc), hello(static, from nc), hider(static, from nb), inner-etc(static)\nentries: 23 (bind 13, dev 1, overlay 2, proc 1, symlink 5, tmpfs 1)\nwinners: 1\n  /etc/greeting: inner-etc wins over hello\nhidden: /etc/hostname empty-file hider; /usr/share/doc empty-dir hider\ncgroup: pids.max=32",
+   "output": "built /tmp/pk1129t-8a9s4_b3/na/pack.json in 0.9 ms\nlayers: host(base, from nc), hello(static, from nc), hider(static, from nb), inner-etc(static)\nentries: 23 (bind 13, dev 1, overlay 2, proc 1, symlink 5, tmpfs 1)\nwinners: 1\n  /etc/greeting: inner-etc wins over hello\nhidden: /etc/hostname empty-file hider; /usr/share/doc empty-dir hider\ncgroup: pids.max=32",
    "layers": [
     [
      "host",
@@ -346,11 +370,11 @@
    ]
   },
   "pack_hide_over_inner": {
-   "output": "built /tmp/pk1129t-va_hk_kf/nshadow/pack.json in 0.9 ms\nlayers: host(base, from outer), hello(static, from outer), hider(static, from outer), shadow(static), liveproc(live, from outer)\nentries: 25 (bind 15, dev 1, overlay 2, proc 1, symlink 5, tmpfs 1)\nwinners: 1\n  /etc/hostname: shadow wins over host\nhidden: /etc/hostname empty-file hider; /usr/share/doc empty-dir hider\ncgroup: cpu.max=50000 100000, memory.max=536870912, memory.swap.max=0, pids.max=64\nnote: hide /etc/hostname (from hider) also hides what shadow, a layer above it, has there",
+   "output": "built /tmp/pk1129t-8a9s4_b3/nshadow/pack.json in 1.0 ms\nlayers: host(base, from outer), hello(static, from outer), hider(static, from outer), shadow(static), liveproc(live, from outer)\nentries: 25 (bind 15, dev 1, overlay 2, proc 1, symlink 5, tmpfs 1)\nwinners: 1\n  /etc/hostname: shadow wins over host\nhidden: /etc/hostname empty-file hider; /usr/share/doc empty-dir hider\ncgroup: cpu.max=50000 100000, memory.max=536870912, memory.swap.max=0, pids.max=64\nnote: hide /etc/hostname (from hider) also hides what shadow, a layer above it, has there",
    "run": "hostname=[]"
   },
   "pack_same_layer_twice": {
-   "output": "built /tmp/pk1129t-va_hk_kf/ndup/pack.json in 0.9 ms\nlayers: host(base, from outer), hello(static, from outer), hider(static), liveproc(live, from outer)\nentries: 24 (bind 14, dev 1, overlay 2, proc 1, symlink 5, tmpfs 1)\nwinners: 0\nhidden: /etc/hostname empty-file hider; /usr/share/doc empty-dir hider\ncgroup: cpu.max=50000 100000, memory.max=536870912, memory.swap.max=0, pids.max=64\nnote: layer /home/lorkhan/repo/aos/proto9/experiments/pack-1129/layers/hider given again: counted once, at the higher place",
+   "output": "built /tmp/pk1129t-8a9s4_b3/ndup/pack.json in 1.0 ms\nlayers: host(base, from outer), hello(static, from outer), hider(static), liveproc(live, from outer)\nentries: 24 (bind 14, dev 1, overlay 2, proc 1, symlink 5, tmpfs 1)\nwinners: 0\nhidden: /etc/hostname empty-file hider; /usr/share/doc empty-dir hider\ncgroup: cpu.max=50000 100000, memory.max=536870912, memory.swap.max=0, pids.max=64\nnote: layer /home/lorkhan/repo/aos/proto9/experiments/pack-1129/layers/hider given again: counted once, at the higher place",
    "run": "the hider layer was here\nhello from the hello layer: greeting from hello\nhello hider liveproc",
    "exit": "code 0"
   },
@@ -365,10 +389,10 @@
    "err": "pack: error: aos-daemon exited with 2 before it was ready: aos-daemon: error: make mounts slave: Operation not permitted"
   },
   "inside_build": {
-   "output": "built /tmp/pk1129t-va_hk_kf/kid/pack.json in 0.3 ms (inside /tmp/pk1129t-va_hk_kf/par)\nentries: 3\nhidden: /etc/greeting empty-file --hide; /work/secret empty-file --hide\ncgroup: pids.max=8",
+   "output": "built /tmp/pk1129t-8a9s4_b3/kid/pack.json in 0.3 ms (inside /tmp/pk1129t-8a9s4_b3/par)\nentries: 3\nhidden: /etc/greeting empty-file --hide; /work/secret empty-file --hide\ncgroup: pids.max=8",
    "pack": {
     "description": "pack inside par",
-    "inside": "/tmp/pk1129t-va_hk_kf/par",
+    "inside": "/tmp/pk1129t-8a9s4_b3/par",
     "env": {
      "PATH": "/usr/local/bin:/usr/bin:/bin",
      "HOME": "/tmp",
@@ -403,56 +427,81 @@
   },
   "inside_run": {
    "rc": 0,
-   "out": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-2419850.scope/p-par-20/p-kid-21/self\ngreeting=[] secret=[] f=f\nhello from the hello layer: \nwrote\ncgroup\nnet\npids\ntmp\nforked 7\n",
-   "err": ""
+   "out": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-2889941.scope/p-par-20/p-kid-21/self\ngreeting=[] secret=[] f=f\nhello from the hello layer: \nwrote\nown=8 parent=40 env=/.aos/parent\ndesc=[pack inside par] pdesc=[pack of host, hello, hider]\nsiblings=0 top=layers,pack,parent,\nmnt /.aos/pack ro,nosuid,nodev,noatime\nmnt /.aos/parent ro,nosuid,nodev,noatime\nmnt /.aos/parent/.children ro,nosuid,nodev,noatime\nmnt /.aos/pack ro,nosuid,nodev,noatime\nforked 7\n",
+   "err": "touch: cannot touch '/.aos/pack/x': Read-only file system\nsh: line 1: /.aos/pack/limits/pids: Read-only file system\ntouch: cannot touch '/.aos/parent/x': Read-only file system\nsh: line 1: /.aos/parent/limits/pids: Read-only file system\nmkdir: cannot create directory '/.aos/parent/.children/y': Read-only file system\n"
+  },
+  "inside_pack_info": {
+   "out": [
+    "own=8 parent=40 env=/.aos/parent",
+    "desc=[pack inside par] pdesc=[pack of host, hello, hider]",
+    "siblings=0 top=layers,pack,parent,",
+    "mnt /.aos/pack ro,nosuid,nodev,noatime",
+    "mnt /.aos/parent ro,nosuid,nodev,noatime",
+    "mnt /.aos/parent/.children ro,nosuid,nodev,noatime",
+    "mnt /.aos/pack ro,nosuid,nodev,noatime"
+   ],
+   "err": [
+    "touch: cannot touch '/.aos/pack/x': Read-only file system",
+    "sh: line 1: /.aos/pack/limits/pids: Read-only file system",
+    "touch: cannot touch '/.aos/parent/x': Read-only file system",
+    "sh: line 1: /.aos/parent/limits/pids: Read-only file system",
+    "mkdir: cannot create directory '/.aos/parent/.children/y': Read-only file system"
+   ]
   },
   "inside_parent_cap": "forked 38",
+  "inside_uid1": {
+   "rc": 0,
+   "out": "uid=1 own=5 parent=30",
+   "err": ""
+  },
   "inside_cost_ms": {
-   "top_median": 2.39,
-   "inside_median": 2.26,
+   "top_median": 5.72,
+   "inside_median": 4.58,
+   "top_wall_median": 6.04,
+   "inside_wall_median": 5.86,
    "top": [
-    29.47,
-    2.75,
-    2.33,
-    2.66,
-    2.29,
-    2.75,
-    2.69,
-    2.28,
-    2.46,
-    2.26,
-    2.24,
-    2.26,
-    2.31,
-    2.25,
-    2.39,
-    2.28,
-    2.39,
-    2.76,
-    2.72,
-    2.36
+    36.94,
+    7.18,
+    9.93,
+    2.87,
+    2.45,
+    2.36,
+    2.86,
+    4.78,
+    5.8,
+    7.41,
+    5.72,
+    9.67,
+    3.37,
+    3.58,
+    5.51,
+    4.82,
+    8.68,
+    6.01,
+    6.4,
+    5.35
    ],
    "inside": [
-    2.42,
-    2.23,
-    2.26,
-    2.21,
-    2.5,
-    2.36,
-    2.23,
-    2.19,
-    2.65,
-    2.17,
-    2.24,
-    2.16,
-    2.22,
-    2.24,
-    2.65,
-    2.21,
-    2.26,
-    2.74,
-    2.29,
-    2.49
+    4.37,
+    7.95,
+    4.62,
+    2.6,
+    2.45,
+    2.79,
+    10.08,
+    7.57,
+    6.73,
+    4.03,
+    13.24,
+    4.04,
+    2.76,
+    6.53,
+    3.91,
+    5.85,
+    3.42,
+    6.17,
+    4.58,
+    3.57
    ]
   },
   "daemon_exit": 0
@@ -469,5 +518,5 @@
   "scopes": [],
   "tmps": []
  },
- "seconds": 25.9
+ "seconds": 27.0
 }

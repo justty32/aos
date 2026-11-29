@@ -1107,9 +1107,68 @@ def proc_config(pj, name, argv, cwd, tmp, extra_ns=None):
     return path, cfg
 
 
-def run_in(daemon, pj, argv, name, cwd="/", tmp=None, timeout=None, keep=False, extra_ns=None, on_alive=None, inside=None):
+CHILD_INFO = ".children"  # PARENTOUT/aos/.children/ = the parent's /.aos/pack/.children/: one copy per child started --in
+
+
+def child_info_copy(pj, pack_dir, name, parent_pid):
+    """pack run --in: give the child its own /.aos/pack, and the parent's at /.aos/parent.
+    The child's OUT/aos/ is on the host, not in the parent's sky, and aos-daemon start -in takes bind sources only from
+    the parent's binds. So copy it on the host into PARENTOUT/aos/.children/<name>-XXXX/: in the parent that folder is
+    under its read-only bind /.aos/pack, so the child can bind it from there (read-only; the parent cannot write it
+    either). Returns (host folder, ns entries put before the child pack's own)."""
+    base = os.path.join(pj["inside"], "aos", CHILD_INFO)
+    host = None
+    for _ in range(5):  # another run may remove an empty .children/ between makedirs and mkdtemp
+        try:
+            os.makedirs(base, exist_ok=True)
+            host = tempfile.mkdtemp(prefix=name + "-", dir=base)
+            break
+        except FileNotFoundError:
+            continue
+        except OSError as e:
+            raise PackError("--in: cannot make the child's pack info in %s: %s" % (base, e.strerror))
+    if host is None:
+        raise PackError("--in: cannot make the child's pack info in %s" % base)
+    try:
+        os.chmod(base, 0o755)
+        shutil.copytree(os.path.join(pack_dir, "aos"), host, symlinks=True, dirs_exist_ok=True)
+        for d, dirs, files in os.walk(host):  # the parent's uid (aos-daemon opens the source as that uid) must read it
+            os.chmod(d, 0o755)
+            for fn in files:
+                p = os.path.join(d, fn)
+                if not os.path.islink(p):
+                    os.chmod(p, 0o644)
+        sky = "/.aos/pack/%s/%s" % (CHILD_INFO, os.path.basename(host))
+        # the running parent must have this very folder at that path (it was started from pj["inside"])
+        try:
+            seen = os.stat("/proc/%s/root%s" % (parent_pid, sky))
+        except OSError as e:
+            seen, why = None, e.strerror
+        mine = os.stat(host)
+        if seen is None or (seen.st_dev, seen.st_ino) != (mine.st_dev, mine.st_ino):
+            raise PackError("--in: the running parent does not see %s at %s (%s): was it started from pack %s?"
+                            % (host, sky, why if seen is None else "another folder", pj["inside"]))
+    except BaseException:
+        child_info_remove(host)
+        raise
+    return host, [{"type": "bind", "src": "/.aos/pack", "dst": "/.aos/parent"},
+                  {"type": "bind", "src": "/.aos/pack/hide-dir", "dst": "/.aos/parent/" + CHILD_INFO},  # other children's
+                  {"type": "bind", "src": sky, "dst": "/.aos/pack"}]
+
+
+def child_info_remove(host):
+    shutil.rmtree(host, ignore_errors=True)
+    try:
+        os.rmdir(os.path.dirname(host))  # .children/ itself, when no other child uses it
+    except OSError:
+        pass
+
+
+def run_in(daemon, pj, argv, name, cwd="/", tmp=None, timeout=None, keep=False, extra_ns=None, on_alive=None, inside=None,
+           pack_dir=None):
     """start one proc from pack pj in daemon (inside: in that running proc's pack, aos-daemon start -in), wait until
-    dead; returns dict(out, err, exit, code, seconds)."""
+    dead; returns dict(out, err, exit, code, seconds). With inside and pack_dir (the child pack's folder) the child sees
+    its own aos/ at /.aos/pack and the parent's at /.aos/parent; without pack_dir it sees only the parent's /.aos/pack."""
     tmp = tmp or daemon.tmp
     if inside and not pj.get("inside"):
         raise PackError("--in %s: this pack was not built --inside a parent pack (its paths are the host's, not the parent's)" % inside)
@@ -1117,41 +1176,52 @@ def run_in(daemon, pj, argv, name, cwd="/", tmp=None, timeout=None, keep=False, 
         raise PackError("this pack was built --inside %s: run it with --reuse --in NAME (a running proc of that pack)" % pj["inside"])
     path, cfg = proc_config(pj, name, argv, cwd, tmp, extra_ns)
     outs = {"stdout": cfg["stdout"], "stderr": cfg["stderr"]}
-    if inside:
-        # start -in: stdout/stderr are paths in the parent's sky (aos-daemon opens them there, as the parent's uid); put them in
-        # the parent's own /tmp and read them from here through /proc/<its pid>/root
-        m = re.search(r"host: (\d+)", daemon.read(inside, "pid") or "")
-        if not m:
-            raise PackError("--in %s: no such running proc in this daemon" % inside)
+    info = None
+    try:
+        if inside:
+            # start -in: stdout/stderr are paths in the parent's sky (aos-daemon opens them there, as the parent's uid); put
+            # them in the parent's own /tmp and read them from here through /proc/<its pid>/root
+            m = re.search(r"host: (\d+)", daemon.read(inside, "pid") or "")
+            if not m:
+                raise PackError("--in %s: no such running proc in this daemon" % inside)
+            for k in outs:
+                cfg[k] = "/tmp/.pack-%s.%s" % (name, k[3:])
+                outs[k] = "/proc/%s/root%s" % (m.group(1), cfg[k])
+            if pack_dir:
+                info, first = child_info_copy(pj, pack_dir, name, m.group(1))
+                cfg["ns"] = first + cfg["ns"]
+                cfg["env"] = dict(cfg.get("env", {}), AOS_PACK_PARENT="/.aos/parent")
+            with open(path, "w") as f:
+                json.dump(cfg, f)
         for k in outs:
-            cfg[k] = "/tmp/.pack-%s.%s" % (name, k[3:])
-            outs[k] = "/proc/%s/root%s" % (m.group(1), cfg[k])
-        with open(path, "w") as f:
-            json.dump(cfg, f)
-    for k in outs:
-        open(outs[k], "w").close()
-    t0 = time.monotonic()
-    daemon.ctl("start " + ("-in %s " % inside if inside else "") + path)
-    t_alive = time.monotonic() - t0
-    extra = on_alive(daemon, name) if on_alive else None
-    state = daemon.wait_dead(name, timeout)
-    t_dead = time.monotonic() - t0
-    if state is not None and state.strip() != "dead":
-        daemon.ctl("kill %s KILL" % name)
-        daemon.wait_dead(name, 5)
-    ex = (daemon.read(name, "exit") or "").strip()
-    res = {"out": open(outs["stdout"]).read(), "err": open(outs["stderr"]).read(), "exit": ex, "code": exit_code(ex),
-           "seconds": t_dead, "start_seconds": t_alive, "extra": extra, "timeout": state is None or state.strip() != "dead"}
-    if not keep:
-        try:
-            daemon.ctl("forget -k " + name)
-        except PackError as e:
-            warn(str(e))
-        for p in (path, outs["stdout"], outs["stderr"]):
+            open(outs[k], "w").close()
+            if inside:  # made here as the daemon's uid 0; aos-daemon opens it as the parent's uid (uid 1 parents too)
+                os.chmod(outs[k], 0o666)
+        t0 = time.monotonic()
+        daemon.ctl("start " + ("-in %s " % inside if inside else "") + path)
+        t_alive = time.monotonic() - t0
+        extra = on_alive(daemon, name) if on_alive else None
+        state = daemon.wait_dead(name, timeout)
+        t_dead = time.monotonic() - t0
+        if state is not None and state.strip() != "dead":
+            daemon.ctl("kill %s KILL" % name)
+            daemon.wait_dead(name, 5)
+        ex = (daemon.read(name, "exit") or "").strip()
+        res = {"out": open(outs["stdout"]).read(), "err": open(outs["stderr"]).read(), "exit": ex, "code": exit_code(ex),
+               "seconds": t_dead, "start_seconds": t_alive, "extra": extra, "timeout": state is None or state.strip() != "dead"}
+        if not keep:
             try:
-                os.unlink(p)
-            except OSError:
-                pass
+                daemon.ctl("forget -k " + name)
+            except PackError as e:
+                warn(str(e))
+            for p in (path, outs["stdout"], outs["stderr"]):
+                try:
+                    os.unlink(p)
+                except OSError:
+                    pass
+    finally:
+        if info:
+            child_info_remove(info)
     return res
 
 
@@ -1186,7 +1256,8 @@ def run(args):
         else:
             os.mkdir(os.path.join(tmp, "daemon"))
             d = Daemon(tmp=os.path.join(tmp, "daemon"))
-        res = run_in(d, pj, argv, name, cwd=args.cwd, tmp=tmp, timeout=args.timeout, inside=args.inside)
+        res = run_in(d, pj, argv, name, cwd=args.cwd, tmp=tmp, timeout=args.timeout, inside=args.inside,
+                     pack_dir=os.path.abspath(args.dir))
         sys.stdout.write(res["out"])
         sys.stdout.flush()
         sys.stderr.write(res["err"])
@@ -1227,6 +1298,7 @@ pack build -o OUT --inside PARENT [--hide P] [--rw D=S] [--cpu/--mem/--pids/--cg
    (pack build --net none|host|proc:NAME: proc:NAME = a network namespace of its own from the running net proc NAME)
                                         a child pack that narrows a running PARENT pack proc (paths in its sky)
 pack run OUT --reuse --in NAME -- CMD   start CMD inside the running proc NAME's pack ($AOS_DAEMON; aos-daemon start -in)
+                                        (the child reads its own OUT/aos at /.aos/pack, the parent's at /.aos/parent)
 """
 
 
