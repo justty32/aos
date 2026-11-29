@@ -983,6 +983,9 @@ void setup_ctl(pf::Ctl& ctl) {
                 std::vector<long> scrub;
                 for (long i : p->sp.scrub_mnt)
                     if (!stale(i)) scrub.push_back(i);
+                std::vector<long> copied;   // 同上（id 放出來給新掛的，不能讓新掛的被當成從 parent 複製來的）
+                for (long i : p->sp.copied_mnt)
+                    if (!stale(i)) copied.push_back(i);
                 // 新掛的記在 DST（第三次審查 M2）；連帶進來的子掛載記在 mountinfo 量到的位置
                 for (const auto& [i, point] : now)
                     if (std::none_of(at.begin(), at.end(), [&](const auto& x) { return x.first == i; })) at.emplace_back(i, i == id ? dst : point);
@@ -997,6 +1000,7 @@ void setup_ctl(pf::Ctl& ctl) {
                 p->sp.mounts = m;
                 p->sp.mnt_at = at;
                 p->sp.scrub_mnt = scrub;
+                p->sp.copied_mnt = copied;
                 p->sp.ns = ns;
                 p->sp.ns_json = nsj;
                 p->sp.ns_check = check;
@@ -1046,10 +1050,14 @@ void setup_ctl(pf::Ctl& ctl) {
                 std::vector<long> scrub;
                 for (long i : p->sp.scrub_mnt)
                     if (had(i)) scrub.push_back(i);
+                std::vector<long> copied;
+                for (long i : p->sp.copied_mnt)
+                    if (had(i)) copied.push_back(i);
                 std::lock_guard<std::mutex> g(S.mu);
                 p->sp.mounts = m;
                 p->sp.mnt_at = at;
                 p->sp.scrub_mnt = scrub;
+                p->sp.copied_mnt = copied;
                 p->sp.ns = ns;
                 p->sp.ns_json = nsj;
                 p->sp.ns_check = check;

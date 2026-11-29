@@ -116,6 +116,10 @@ void note_priv(int fd) {
 // start -in 時 scrub_copied 蓋在 parent 的 tmpfs 上的那幾塊新 tmpfs 的掛載 id：ctl umount 不准卸（卸了 parent 那塊就露給 child，
 // 第 3 輪審查 L-3）。起動回報的 B 行帶出去（" S<id>,..."），存在 Spawned::scrub_mnt
 std::vector<long> SCRUB;
+// start -in 時從 parent 複製來的掛載的 id（根上每個掛載連底下的、child 自己的 bind 從 parent 帶進來的子掛載；SCRUB 那幾塊不算）：
+// ctl umount 不准卸（卸了 parent 的遮罩或唯讀 bind，child 就看得到、寫得到 parent 擋給自己的；README「要使用者定的」第 11 條甲，
+// 使用者 11-30「都先按推薦」【擬】）。起動回報的 B 行帶出去（" C<id>,..."），存在 Spawned::copied_mnt
+std::vector<long> COPIED;
 
 int open_point(int root, const std::string& rel, int flags) {
     if (!PR.in) return openat2_in(root, rel, flags);
@@ -933,11 +937,13 @@ void take_back(int m, const std::string& dst, const std::string& bad) {
     layout_die(bad);
 }
 
-// B 行後面帶的：蓋在 parent tmpfs 上的那幾塊的掛載 id（" S7,8"，start -in 才有；ctl umount 時用）與 daemon 替它開的 tmpfs 的 dev
+// B 行後面帶的：蓋在 parent tmpfs 上的那幾塊的掛載 id（" S7,8"，start -in 才有；ctl umount 時用）、從 parent 複製來的掛載 id
+// （" C9,10"，start -in 才有；ctl umount 時用）與 daemon 替它開的 tmpfs 的 dev
 // （" P1,2,3"；ctl mount 時用）
 std::string priv_list() {
     std::string l;
     for (long id : SCRUB) l += (l.empty() ? " S" : ",") + std::to_string(id);
+    for (size_t i = 0; i < COPIED.size(); ++i) l += (i == 0 ? " C" : ",") + std::to_string(COPIED[i]);
     for (size_t i = 0; i < PRIV.size(); ++i) l += (i == 0 ? " P" : ",") + std::to_string(static_cast<unsigned long long>(PRIV[i]));
     return l;
 }
@@ -1050,6 +1056,15 @@ std::vector<long> below_of(const std::vector<MiRow>& mi, std::vector<long> in) {
             }
     }
     return in;
+}
+
+// 現在的 mountinfo 裡 tops 與它們底下的掛載，除了 SCRUB 的與 skip 的，記進 COPIED
+void note_copied(const std::vector<long>& tops, long skip) {
+    auto mi = my_mountinfo();
+    for (long id : below_of(mi, tops))
+        if (id != skip && std::find(SCRUB.begin(), SCRUB.end(), id) == SCRUB.end() &&
+            std::find(COPIED.begin(), COPIED.end(), id) == COPIED.end())
+            COPIED.push_back(id);
 }
 
 void scrub_copied(int root, long root_id, const std::vector<long>& tops, dev_t aos_dev, dev_t cg_dev) {
@@ -1371,6 +1386,7 @@ long attach_tree(int clone, int root, const std::string& dst) {
         std::vector<long> ids;
         for (auto& [path, c] : tops) ids.push_back(attach_tree(c, root, path));
         scrub_copied(root, root_id, ids, aos_dev, cg_dev);
+        note_copied(ids, -1);   // 整理完還在的：parent 的掛載（與底下的）都是複製來的
     }
     size_t mi = 1 + in.parent_rows.size();
     for (const auto& e : cfg.ns) {
@@ -1378,7 +1394,10 @@ long attach_tree(int clone, int root, const std::string& dst) {
             long cid = mnt_id(clones[mi]);
             long id = e.in_src.empty() ? -1 : cid;
             attach(clones[mi], root, e.dst, e.rw, true, e.src, &sids[mi]);
-            if (id >= 0) scrub_copied(root, root_id, {id}, aos_dev, cg_dev);
+            if (id >= 0) {
+                scrub_copied(root, root_id, {id}, aos_dev, cg_dev);
+                note_copied({id}, id);   // 最上面那個是 child 自己的條目（卸得掉）；底下跟著帶進來的是 parent 的
+            }
             // 帶進來的子掛載（審查 6b0b00618 第 2 條）：起不來就整個不起，天空跟著這個行程沒了
             if (e.rw)
                 if (std::string bad = sub_problem(cid, e.dst); !bad.empty()) layout_die(bad);
@@ -1813,15 +1832,18 @@ std::string spawn(const ProcConfig& cfg, bool init, long seq, Spawned& out, cons
         out.netns_dev = static_cast<dev_t>(ndv);
         out.netns_ino = static_cast<ino_t>(nino);
         // 後面帶的照欄位切（空白分開）：前 6 欄（B 與 host pid、mnt ns 兩個、根掛載、net ns 兩個）固定，之後每欄第一個字是種類
-        //（S：蓋在 parent tmpfs 上的掛載 id；P：daemon 開的 tmpfs 的 dev），後面是逗號分開的數字；不在字串裡到處找 " S"（第 4 輪審查 N-2）
+        //（S：蓋在 parent tmpfs 上的掛載 id；C：從 parent 複製來的掛載 id；P：daemon 開的 tmpfs 的 dev），後面是逗號分開的數字；
+        // 不在字串裡到處找 " S"（第 4 輪審查 N-2）
         out.scrub_mnt.clear();
+        out.copied_mnt.clear();
         out.priv_tmpfs.clear();
         std::istringstream fields(msg);
         std::string f;
         for (int k = 0; fields >> f; ++k) {
-            if (k < 6 || f.size() < 2 || (f[0] != 'S' && f[0] != 'P')) continue;
+            if (k < 6 || f.size() < 2 || (f[0] != 'S' && f[0] != 'C' && f[0] != 'P')) continue;
             for (size_t at = 1; at < f.size();) {
                 if (f[0] == 'S') out.scrub_mnt.push_back(std::atol(f.c_str() + at));
+                else if (f[0] == 'C') out.copied_mnt.push_back(std::atol(f.c_str() + at));
                 else out.priv_tmpfs.push_back(std::strtoull(f.c_str() + at, nullptr, 10));
                 at = f.find(',', at);
                 if (at == std::string::npos) break;
@@ -1916,6 +1938,12 @@ std::string live_umount(const Spawned& sp, const std::string& dst, std::vector<u
         if (std::find(sp.scrub_mnt.begin(), sp.scrub_mnt.end(), id) != sp.scrub_mnt.end())
             die("umount " + dst + ": the tmpfs there is the fresh one the daemon put over the parent's tmpfs when it started this proc "
                 "in the parent's pack; unmounting it would show the parent's tmpfs to the proc, so it stays", EPERM);
+        // 從 parent 複製來的（遮罩、唯讀或可寫的 bind、跟著 child 自己的 bind 帶進來的子掛載）：不卸。README「要使用者定的」第 11 條甲
+        //（使用者 11-30「都先按推薦」【擬】）。照開到的那個掛載的 id 認（路上不准有 symlink、從根往下開），不照路徑字串
+        if (std::find(sp.copied_mnt.begin(), sp.copied_mnt.end(), id) != sp.copied_mnt.end())
+            die("umount " + dst + ": the mount there was copied from the parent's ns when the daemon started this proc in the parent's pack; "
+                "unmounting it could show the proc what the parent's config hides from the parent, so it stays (stop the proc to drop it)",
+                EPERM);
         bool ours = false;
         for (const auto& [i, at] : sp.mnt_at) ours = ours || (i == id && at == dst);
         if (!ours)

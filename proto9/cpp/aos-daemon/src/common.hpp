@@ -168,6 +168,9 @@ struct Spawned {
     // start -in 時 daemon 蓋在 parent 的 tmpfs 上的那幾塊新 tmpfs 的掛載 id：ctl umount 不准卸（第 3 輪審查 L-3）。
     // 跟 mnt_at 一樣：ctl umount 後拿掉不在的，ctl mount 時丟掉新出現的 id 的舊紀錄（id 放出來會給新掛的，第 4 輪審查 L-A）
     std::vector<long> scrub_mnt;
+    // start -in 時從 parent 複製來的掛載的 id（parent 根上的每個掛載連底下的、child 自己的 bind 從 parent 帶進來的子掛載）：ctl umount
+    // 不准卸（README「要使用者定的」第 11 條甲，使用者 11-30「都先按推薦」【擬】）。跟 scrub_mnt 一樣跟著 ctl mount／umount 整理
+    std::vector<long> copied_mnt;
 };
 // 在另一隻的包裡起（start -in）時 spawn 要的：parent 的 cgroup 夾、network namespace 的 fd、它上過的 seccomp 過濾器
 struct Inside {

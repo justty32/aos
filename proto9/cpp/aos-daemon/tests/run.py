@@ -4357,29 +4357,111 @@ def t_landed():
     d.ctl("kill k KILL")
     d.ctl("kill pa KILL")
     # 第 4 輪審查 L-A：卸掉蓋著 scrub tmpfs 的上一層（parent 可寫綁的 /a，底下有 parent 的 tmpfs /a/t、daemon 蓋的新 tmpfs）之後，
-    # 那塊新 tmpfs 的掛載 id 放出來，之後 ctl mount 新掛的會拿到；舊版 scrub_mnt 沒清，新掛的被當成「蓋在 parent tmpfs 上的」卸不掉
+    # 那塊新 tmpfs 的掛載 id 放出來，之後 ctl mount 新掛的會拿到；舊版 scrub_mnt 沒清，新掛的被當成「蓋在 parent tmpfs 上的」卸不掉。
+    # 11-30（README「要使用者定的」第 11 條甲）起 child 從 parent 複製來的 /a 不准卸，改用 child 自己的 bind：parent 的 /a 綁到 /b，
+    # 帶進來 parent 的 /a/t（在 /b/t，複製來的）與 daemon 蓋在上面的新 tmpfs；卸 /b 放出這兩個 id（copied_mnt 也要跟著清）
     for q in ("rwa/t", "m1", "m2", "m3", "m4", "m5", "m6"):
         os.makedirs(os.path.join(h, q), exist_ok=True)
     ra = d.ctl("start " + config(d.dir, "pa2", ["sleep"], ns=base_ns(d.dir) + [bind(h + "/rwa", "/a", True), ent("tmpfs", "/a/t")]))
-    rk = d.ctl("start -in pa2 " + kid(d, "k2", ["sleep"], []))
+    rk = d.ctl("start -in pa2 " + kid(d, "k2", ["sleep"], [bind("/a", "/b", True)]))
 
     def ids(name, point):
         return [l.split()[0] for l in (read("/proc/%d/mountinfo" % d.hostpid(name)) or "").splitlines() if l.split()[4] == point]
-    scrub = ids("k2", "/a/t")
-    ua = d.ctl("umount k2 /a")
+    scrub = ids("k2", "/b/t")
+    ua = d.ctl("umount k2 /b")
     reused, ms, us = 0, [], []
     for i in range(1, 7):
         ms.append(d.ctl("mount k2 %s/m%d /m%d" % (h, i, i)))
         reused += len(set(ids("k2", "/m%d" % i)) & set(scrub))
     for i in range(1, 7):
         us.append(d.ctl("umount k2 /m%d" % i))
-    check("landed: start -in child: after ctl umount of /a (with the fresh tmpfs over the parent's /a/t under it), later ctl mounts "
-          "unmount again even when they get its freed mount id (reused %d times)" % reused,
-          ra == (0, "done", "-") and rk == (0, "done", "-") and len(scrub) == 2 and ua == (0, "done", "-") and ids("k2", "/a/t") == [] and
+    check("landed: start -in child: after ctl umount of its own bind /b (with the parent's /a/t copied at /b/t and the fresh tmpfs over "
+          "it under it), later ctl mounts unmount again even when they get a freed mount id (reused %d times)" % reused,
+          ra == (0, "done", "-") and rk == (0, "done", "-") and len(scrub) == 2 and ua == (0, "done", "-") and ids("k2", "/b/t") == [] and
           all(m == (0, "done", "-") for m in ms) and all(u == (0, "done", "-") for u in us) and
           all(ids("k2", "/m%d" % i) == [] for i in range(1, 7)), (ra, rk, scrub, ua, reused, ms, us))
     d.ctl("kill k2 KILL")
     d.ctl("kill pa2 KILL")
+    d.stop()
+
+
+def t_umountin():
+    """README「要使用者定的」第 11 條甲（使用者 11-30「都先按推薦」【擬】）：start -in 的 child 天空裡從 PARENT 複製來的掛載，
+    ctl umount 一律不准卸——遮罩（蓋在夾、檔上的唯讀 bind）、不是遮罩的（唯讀、可寫的 bind）、child 自己的 bind 從 PARENT 帶進來的
+    子掛載都一樣；照舊卸得掉的：child 自己設定的、之後 ctl mount 到 child 的（疊在複製來的上面的也是，卸掉的是上面那層）、
+    不是在包裡起的 proc（PARENT 自己）的。認的是掛載 id（起 child 時記下），不是路徑字串。"""
+    d = Daemon("umountin")
+    if not check("umountin: daemon up", d.pid and started(d, "main"), d.err()):
+        return
+    h = host_dir("umountin")
+    for q in ("proj/.git", "proj/sub", "data", "other", "own", "m"):
+        os.makedirs(os.path.join(h, q), exist_ok=True)
+    for f, text in (("proj/.git/config", "secret-git"), ("proj/secret.txt", "secret-file"), ("empty", ""), ("data/d", "data")):
+        with open(os.path.join(h, f), "w") as fh:
+            fh.write(text)
+    os.symlink(".git", os.path.join(h, "proj", "lnk"))
+    pns = base_ns(d.dir) + [bind(h + "/proj", "/w", True), bind(h + "/proj/.git", "/w/.git"), bind(h + "/empty", "/w/secret.txt"),
+                            bind(h + "/data", "/data")]
+    r = d.ctl("start " + config(d.dir, "pa", ["sleep"], ns=pns))
+    # child 自己的：tmpfs /t、bind PARENT 的 /w 到 /cw（帶進來 PARENT 的 /w/.git、/w/secret.txt 兩個遮罩，在 /cw/.git、/cw/secret.txt）
+    rk = d.ctl("start -in pa " + kid(d, "k", ["sleep"], [ent("tmpfs", "/t"), bind("/w", "/cw")]))
+    check("umountin: PARENT with a rw /w, read-only covers on the folder /w/.git and the file /w/secret.txt, a read-only /data; "
+          "a child started inside it with its own tmpfs /t and bind /w -> /cw",
+          r == (0, "done", "-") and rk == (0, "done", "-"), (r, rk))
+
+    def at(name, point):
+        return [l.split()[0] for l in (read("/proc/%d/mountinfo" % d.hostpid(name)) or "").splitlines() if l.split()[4] == point]
+
+    def refused(name, point, how):
+        before = at(name, point)
+        u = d.ctl("umount %s %s" % (name, point))
+        after = at(name, point)
+        check("umountin: child: ctl umount %s (%s) -> refused EIO UmountFailed, still mounted (%s)" % (point, how, u[2]),
+              u[0] == errno.EIO and (u[2] or "").startswith("UmountFailed") and "copied from the parent" in (u[2] or "") and
+              before and after == before, (u, before, after))
+
+    # (a) 遮罩：夾上的、檔上的、跟著 child 自己的 bind 帶進來的
+    refused("k", "/w/.git", "a read-only cover on a folder, copied from PARENT")
+    refused("k", "/w/secret.txt", "a read-only cover on a file, copied from PARENT")
+    refused("k", "/cw/.git", "PARENT's cover carried in under the child's own bind /cw")
+    refused("k", "/cw/secret.txt", "PARENT's file cover carried in under the child's own bind /cw")
+    # (b) 不是遮罩的：唯讀 bind、可寫 bind（它底下還有遮罩）、天空表的 /usr
+    refused("k", "/data", "a read-only bind copied from PARENT, not a cover")
+    refused("k", "/w", "PARENT's rw bind with covers under it")
+    refused("k", "/usr", "the /usr bind copied from PARENT")
+    # 路徑換個寫法也繞不過：經 symlink（/w/lnk -> .git）照舊 ELOOP；遮罩照在
+    g0 = at("k", "/w/.git")
+    u = d.ctl("umount k /w/lnk")
+    check("umountin: child: ctl umount /w/lnk (a symlink to .git) -> EIO, the cover at /w/.git stays (%s)" % u[2],
+          u[0] == errno.EIO and at("k", "/w/.git") == g0 and len(g0) == 1, (u, g0))
+    # (c) 疊在複製來的上面：ctl mount 到 /data 之後，第一次 umount 卸上面那層（child 自己的），第二次拒（下面是 PARENT 的）
+    d0 = at("k", "/data")
+    m = d.ctl("mount k %s/other /data" % h)
+    d1 = at("k", "/data")
+    u1 = d.ctl("umount k /data")
+    d2 = at("k", "/data")
+    check("umountin: child: ctl mount over the copied /data, then ctl umount /data -> done, takes off only the one on top",
+          m == (0, "done", "-") and len(d1) == len(d0) + 1 and u1 == (0, "done", "-") and d2 == d0, (m, d0, d1, u1, d2))
+    refused("k", "/data", "after the one on top is gone, the copied one under it")
+    # 照舊卸得掉的：child 自己設定的 tmpfs、自己設定的 bind（連帶進來的遮罩一起走）、ctl mount 到 child 的
+    u = d.ctl("umount k /t")
+    check("umountin: child: ctl umount /t (its own config tmpfs) -> done", u == (0, "done", "-") and at("k", "/t") == [], u)
+    m = d.ctl("mount k %s/m /m" % h)
+    u = d.ctl("umount k /m")
+    check("umountin: child: ctl mount /m then ctl umount /m -> done", m == (0, "done", "-") and u == (0, "done", "-") and at("k", "/m") == [],
+          (m, u))
+    u = d.ctl("umount k /cw")
+    check("umountin: child: ctl umount /cw (its own bind; PARENT's covers under it go with it) -> done",
+          u == (0, "done", "-") and at("k", "/cw") == [] and at("k", "/cw/.git") == [], u)
+    # 不是在包裡起的（PARENT 自己）：照以前
+    u1 = d.ctl("umount pa /w/.git")
+    u2 = d.ctl("umount pa /data")
+    check("umountin: PARENT (not started inside another): ctl umount of its own /w/.git cover and /data -> done, as before",
+          u1 == (0, "done", "-") and u2 == (0, "done", "-") and at("pa", "/w/.git") == [] and at("pa", "/data") == [], (u1, u2))
+    check("umountin: ... and the child's copies are still there (the child's ns does not follow PARENT)",
+          len(at("k", "/w/.git")) == 1 and len(at("k", "/data")) == 1, (at("k", "/w/.git"), at("k", "/data")))
+    d.ctl("kill k KILL")
+    d.ctl("kill pa KILL")
     d.stop()
 
 
@@ -5039,7 +5121,7 @@ GROUPS = {"basic": t_basic, "procs": t_procs, "ns": t_ns, "nsconf": t_nsconf, "l
           "irestart": t_irestart, "slave": t_slave, "notmp": t_notmp, "killgrp": t_killgrp, "tsize": t_tsize, "jdepth": t_jdepth,
           "ipc": t_ipc, "escape": t_escape, "inpack": t_inpack, "inpacksec": t_inpacksec, "netproc": t_netproc,
           "livens": t_livens, "netrev": t_netrev, "livemount": t_livemount, "refer": t_refer, "refer2": t_refer2, "cover": t_cover, "nestsrc": t_nestsrc, "submnt": t_submnt,
-          "landed": t_landed, "jstart": t_jstart, "events": t_events}
+          "landed": t_landed, "jstart": t_jstart, "events": t_events, "umountin": t_umountin}
 
 
 def stop_left_running(group):
