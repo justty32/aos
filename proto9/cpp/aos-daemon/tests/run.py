@@ -4975,6 +4975,25 @@ def t_events():
           ok and ev.order("kill main signal 9 SIGKILL", "exit main pid %d signal 9 SIGKILL" % mpid, "init-restart main auto",
                           "forget main", new[-1] if new else "-") and new[-1] != "start main pid %d init" % mpid, tail)
 
+    # forget 那行一定在 exit 之後（11-29 晚第 2 輪審查 L-2：以前 exit 在收屍放開表鎖之後才推，ctl 的 forget 一看到 dead 就拿掉、
+    # 推 forget，偶爾 forget 先進流裡）。起、KILL、一直 forget 到成功，40 隻
+    N = 40
+    cfgs = [config(d.dir, "q%d" % i, ["sleep"]) for i in range(N)]
+    for i in range(N):
+        d.ctl("start " + cfgs[i])
+        d.ctl("kill q%d KILL" % i)
+        t0 = time.monotonic()
+        while d.ctl("forget q%d" % i)[0] and time.monotonic() - t0 < 5:
+            pass
+    ok = wait_for(lambda: all(("forget q%d" % i) in ev.texts() for i in range(N)), 5)
+    bad = []
+    for i in range(N):
+        ts = [t.split()[0] for t in ev.texts() if t.split()[1:2] == ["q%d" % i]]
+        if ts != ["start", "kill", "exit", "forget"]:
+            bad.append((i, ts))
+    check("events: start, KILL, then forget as soon as it is dead, %d times: each 'forget qN' comes after 'exit qN'" % N,
+          ok and not bad, bad[:5])
+
     # daemon 結束：等著的讀拿到最後一行與 EOF
     wait_for(lambda: ev_stats(d).get("waiting") == 2, 5)   # 新的 init 也開了
     cat = subprocess.Popen(["cat", d.root + "/events"], stdout=subprocess.PIPE)

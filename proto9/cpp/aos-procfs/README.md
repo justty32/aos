@@ -11,13 +11,13 @@ aos-procfs：讓一支行程用 FUSE（不靠 libfuse，自己照 `linux/fuse.h`
 | `include/aos/procfs.hpp` | 對外介面 |
 | `include/aos/fields.hpp` | 欄位表：一個檔的內容宣告成一個 struct、每個欄位只寫一次，生出純文字與 json（procfs.hpp 會帶進來） |
 | `src/answer.cpp` | 回答的線：讀 `/dev/fuse`、分派、回覆、屬性 |
-| `src/ops.cpp` | 回答的線上一般節點較長的操作（開檔、讀寫、列夾、socket 節點） |
+| `src/ops.cpp` | 回答的線上一般節點較長的操作（開檔、讀寫、列夾、socket 節點）、POLL 與 poll 通知（11-29 晚從 `events.cpp` 搬來，`events.cpp` 才不超過 300 行） |
 | `src/mail_ops.cpp` | 回答的線上信箱的操作：分派、讀、刪、搬進 `new/`（不覆蓋、可拒收） |
 | `src/mail_write.cpp` | 回答的線上信箱的「寫」：在 `tmp/` 開檔或信夾、寫入、截短、改屬性，照上限擋 |
 | `src/mailbox.cpp` | 收信這一邊：`add_mailbox`、`take()`、`stats()`、丟掉過期的 `tmp/` |
 | `src/env.cpp` | `env_assignment()`：`AOS_NAME`、`AOS_MOUNT` 是不是給自己的 |
 | `src/ctl.cpp` | 指令檔：鎖、回饋四行、做事的線 |
-| `src/events.cpp` | 事件流：`add_events`、`push`、`end`、`stats`；讀的時候沒有新事件就把回覆留著、INTERRUPT、poll |
+| `src/events.cpp` | 事件流：`add_events`、`push`、`end`、`stats`；讀的時候沒有新事件就把回覆留著、INTERRUPT、poll 的回答（回 POLL 請求與送通知的在 `ops.cpp`） |
 | `src/fs.cpp` | 節點表（含拿掉整棵 `remove_tree`）、叫核心丟快取的通知、掛上／卸下的流程 |
 | `src/mount.cpp` | `fusermount3`＋socketpair、mountinfo、abort、清死掉的掛載 |
 | `src/kv.cpp` | 「名稱: 值」一行、json 字串跳脫 |
@@ -30,6 +30,7 @@ aos-procfs：讓一支行程用 FUSE（不靠 libfuse，自己照 `linux/fuse.h`
 | `tests/mail.py`、`tests/mail_more.py` | 信箱的測試 |
 | `tests/tree.py` | 拿掉整棵（`remove_tree`）的測試（demo 的 `tree`、`rmtree`） |
 | `tests/events.py`、`tests/events_more.py` | 事件流的測試（demo `--events`；後半與小工具在 `events_more.py`） |
+| `tests/events_race.py`（＋`tests/events_race.cpp`） | 事件流跟 `remove_tree` 同時動不卡死、`EPOLLET`、`readv`、一個開檔一個等著的讀、卸載後再掛上（小伺服器 `events_race.cpp` 由測試自己用 g++ 編成 `build/bin/events-race`） |
 | `tests/probe_abort.py` | 實測 abort 的細節（印觀察，不判對錯） |
 | `tests/bench.py` | 跟 Python 玩具比延遲與記憶體 |
 
@@ -38,7 +39,7 @@ aos-procfs：讓一支行程用 FUSE（不靠 libfuse，自己照 `linux/fuse.h`
 ```
 cd proto9/cpp/aos-procfs
 make                 # build/libaos-procfs.a、build/bin/aos-procfs-demo、build/bin/fields-test；-Wall -Wextra 沒有警告
-make test            # = build/bin/fields-test、tests/run.py、tests/ctl_wait.py、tests/mail.py、tests/tree.py 與 tests/events.py；只跑事件流某幾組：python3 tests/events.py interrupt poll；只跑某幾組：python3 tests/run.py basic kill、python3 tests/ctl_wait.py lock、python3 tests/mail.py clash big、python3 tests/tree.py basic
+make test            # = build/bin/fields-test、tests/run.py、tests/ctl_wait.py、tests/ctl_split.py、tests/mail.py、tests/tree.py、tests/events.py 與 tests/events_race.py；只跑事件流某幾組：python3 tests/events.py interrupt poll、python3 tests/events_race.py slots；只跑某幾組：python3 tests/run.py basic kill、python3 tests/ctl_wait.py lock、python3 tests/mail.py clash big、python3 tests/tree.py basic
 python3 tests/bench.py 500
 python3 tests/probe_abort.py
 ```
@@ -168,7 +169,7 @@ demo 的參數：`NAME MOUNTPOINT [--threads N] [--socket] [--ctl-wait] [--no-ma
 - **新開的從哪讀【擬】：預設從「現在」**（只看開檔之後推的）。理由：這是「變化」的流，開檔就倒出一堆舊事件，等「某隻結束了」的人可能撞到同名的上一隻的 `exit`；`cat events` 也比較像 `tail -f`。要不漏的做法：**先開 `events`、再讀一次現況（`procs/`）、再開始讀 `events`**——開檔之後的變化一則都不會少。要看歷史的，擁有者可以設 `from_oldest = true`：新開的從還留著最舊的那則讀起（沒有 `lost` 行）。一個流只有一種（比用開檔參數挑簡單；要兩種就擺兩個檔）。
 - **每個開檔的人各自讀到哪**（照 fh 記，`dup`、`fork` 之後共用同一個位置），一個 fd 看得到全部。
 - **留多少**：`max_events`（預設 1024 則）與 `max_bytes`（預設 256 KiB，含序號與換行；至少留最新一則）先碰到哪個算哪個，滿了丟最舊的。只在記憶體裡，擁有者重起之後序號從 1 重來。
-- **人數上限**：同時開著最多 `max_readers`（預設 16）個，再開 `EBUSY`；正在等的讀最多也是這麼多（同一個 fd 好幾條線一起讀才會碰到），再多那次讀 `EBUSY`。關掉就空出來。
+- **人數上限**：同時開著最多 `max_readers`（預設 16）個，再開 `EBUSY`；關掉就空出來。**一個開檔最多一個等著的讀**（11-29 晚第 2 輪審查 N-1，改了、有測試、審查中）：同一個 fd（含 `dup`、`fork` 來的）好幾條線一起讀、都沒有新事件時，第一條等，**第二條起當場 `EBUSY`**（選 `EBUSY` 不選 `EAGAIN`：`EAGAIN` 是「`O_NONBLOCK` 沒東西」，迴圈會當成「等一下再讀」去轉圈；`EBUSY` 跟開第 17 個一樣是「位子不夠」）。以前正在等的讀只算總數（最多 `max_readers`），一個 fd 開 16 條線一起讀就用光，別人開的檔一等就 `EBUSY`（審查的人重現了）。現在等著的讀不會比開檔多，總數那條碰不到、留著當保險。一個 fd 要好幾條線讀就自己排隊（本來每則也只會給其中一條）。測試 `events_race.py slots`：一個 fd 16 條線一起讀，1 條等、15 條當場 `EBUSY`、`status` 的 `waiting` 是 1；另一個 fd 的讀照樣等（`waiting` 2）、推一則就拿到。
 
 **怎麼做到「讀的人等、回答的線不等」**：跟「做完才回」的 ctl 同一招。沒有新事件時，回答的線把那次 READ 的 unique 記在事件流上就去答別的請求（測試：16 個人都在等時讀 `status`、寫 ctl、`ls` 都在幾 ms 內回）。`push` 的那條線（daemon 自己的）推進來時，拿著事件流的鎖把留著的讀一個個回掉（回覆只是寫 `/dev/fuse`，不等）；要叫醒 poll 的人，**放開事件流的鎖之後**才送（見下一段）。卸載時先回完（EOF），關 `/dev/fuse` 之前讓事件流不再回覆。
 
@@ -182,11 +183,13 @@ demo 的參數：`NAME MOUNTPOINT [--threads N] [--socket] [--ctl-wait] [--no-ma
 - 開檔回 `FOPEN_DIRECT_IO | FOPEN_STREAM | FOPEN_NONSEEKABLE`：不走頁快取、沒有檔案位置（不能 `lseek`，`stat` 大小是 0）。`STREAM` 也讓同一個 fd 好幾條線一起讀時不在核心的位置鎖上排隊（那個鎖等的時候殺不掉）。
 - 一次大的讀（例 Python `read(1 << 20)`）核心會拆成幾個 READ（每個最多約 `max_pages` 頁，128～140 KiB，見「一次寫入的上限」），**前一個被填滿才送下一個**——後面那個要是在這裡等，讀的人明明拿到東西了還回不來。所以庫回的東西**總是至少留 1 byte 不填滿**（整行裝不下就不裝），一行也不准超過 64 KiB（`max_line` 設更大會被壓回 64 KiB）。測試：推 12000 則（約 190 KB）再 `read(1 << 20)`，兩次讀拿完、不等。「緩衝放不下一整行、給一段」那條路以前會剛好填滿：`readv` 給很多 1 byte 的小段時，核心一個 READ 只裝得下 `max_pages` 段（這台 34 byte），一行剛好 34 byte 就填滿、下一個 READ 在這裡等、`readv` 回不來（11-29 晚審查 L-3，重現了）。現在那條路也留 1 byte（給 `size - 1`，剩下的下次給）；只有 1 byte 的 READ 沒辦法留，照給。測試：`readv` 300 個 1 byte 的小段，推 4～125 byte 的行各一則，每則都當場拿到。
 
+**卸載之後再掛上（同一個 `Fs` 物件；11-29 晚第 2 輪審查 N-2，改了、有測試、審查中）**：以前 `unmount()` 只清掉留著的讀，開檔的名單沒清（舊連線的開檔核心不會再送 RELEASE），也一直記著「結束了」：再掛上之後開檔的位子被舊的佔著、一讀就 EOF。現在 `unmount()` 把舊連線的開檔全清掉（事件流的讀的人，與 `Fs` 的 fh 表：一般檔、夾、事件流、被切過的 ctl），`mount()` 時事件流回到「沒結束」——**除非擁有者叫過 `end()`**，那就再掛上也照樣 EOF。留著的事件與序號不清：再掛上之後序號接著上一次（新開的照舊從「現在」或最舊的讀）。測試 `events_race.py slots`：卸載時開著 3 個，`readers` 回到 0；再掛上開得了、沒有新的是 `EAGAIN`（不是 EOF）、推一則就讀到、開得滿 16 個；`end()` 之後卸載再掛上，讀是 EOF。改之前的庫 `slots` 8 條裡 6 條失敗（`waiting` 16、別人的讀 `EBUSY`、卸載後 `readers` 3、再掛上讀到 EOF、只開得了 13 個）。只測了事件流；ctl 的做事的線卸載時停掉、`mount()` 再起，信箱照舊，再掛上的其他部分沒專門測。
+
 **沒做、要知道的**：沒有「從某個序號接著讀」（擁有者重起、或讀的人重開檔，從現在或最舊的開始）；序號重起從 1 來，讀的人分不出「daemon 重起了」，要靠事件文字（daemon 可以起來時推一行）；不擋讀的人是誰（能開這個檔的都能讀，權限照檔的 0444 與掛載點的路）；`Events` 跟著 `Fs` 活，`remove_tree` 不給拿。
 
 測試（`tests/events.py`＋`tests/events_more.py` 65 條全過）：檔是 0444、大小 0；等著的讀一推就醒（約 2 ms）、內容 `1 hello  world`（空白照留）；後開的從現在讀；寫不進去；`cat` 沒有新的就等（`timeout` 收掉）；`--events-oldest` 新開的拿到留著的 4..8、沒有 `lost`、接著 `EAGAIN`，統計對；5 個人同時讀 50 則，各自全拿、照順序、每次讀都是整行（一條回答的線與 `--threads 4` 各一次）；只留 8 則時落後的人拿到 `lost 1..12` 再 13..20，沒落後的人沒有 `lost`；`--events-bytes 60` 時留著的不超過 60 byte；5 byte 的小緩衝一段段拼回原樣；`--events-line 10` 截在 10 byte、不切半個 α；一次讀 1 MiB 拿 190 KB 不等；SIGUSR1、SIGKILL、`timeout 0.5 cat` 都當場放開、之後沒有留著的讀、再讀照常（一條與四條回答的線各一次）；`endevents` 時等著的人拿到剩下的再 EOF、還沒開始讀的也是、之後 `cat` 當場結束、再推失敗；4 個人等著時伺服器收到 SIGTERM，3 個 `cat` 都退 0、Python 讀到 EOF、伺服器退 0、掛載沒了；16 個人等著時 `status`、ctl、`ls` 都快，第 17 個開檔 `EBUSY`、關一個就開得了、一則叫醒全部 16 個；`O_NONBLOCK` 沒有新的當場 `EAGAIN`；`select` 推之前不可讀、推了就醒，`status` 的 `select` 照舊當場可讀。
 
-11-29 晚審查 H-1、M-1、L-3 的修正另有 `tests/events_race.py`（8 條，還沒排進 `make test`：這件只動事件流的檔，`Makefile` 要再加一行 `python3 tests/events_race.py`，約 20 秒）：`race1`、`race4`——小伺服器 `tests/events_race.cpp`（測試自己用 g++ 連 `build/libaos-procfs.a` 編，不動 `Makefile`）一條線在 `procs/` 底下一直加夾、`remove_tree`，另一條拿著鎖 L 一直推事件，`status` 產生內容也要 L；外面 6 條線 `stat` 不存在的名字、3 條 poll＋讀 `events`、1 條開關 `events`、2 條讀 `status`，跑 6 秒，回答的線 1 條與 4 條各一次；兩邊的數字 3 秒不動就算卡住、abort 連線收場。`epollet`——level 與 edge 各推 5 則，每則 `epoll_wait` 都醒、都讀得到。`readv`——見上面「核心那邊」。改之前的庫：`race1`、`race4` 一兩秒內就卡住（abort 收場），`epollet` 的 edge 第 2 則起叫不醒，`readv` 在 34 byte 那行卡住；只做 (1)、poll 通知照舊用 `nmu` 時 `race1` 照樣卡住（`race4` 那次過了）。改之後連跑 6 次 8 條全過；整個 `make test` 照過（`fields-test` 5、`run.py` 40、`ctl_wait.py` 45、`ctl_split.py` 35、`mail.py` 36、`tree.py` 36、`events.py` 65，在 e353e6a0c 之後的 HEAD 的一份拷貝裡加上這件改動跑；`5 byte` 小讀現在一次拿 4 byte，照樣拼回原樣）。
+11-29 晚審查 H-1、M-1、L-3 的修正另有 `tests/events_race.py`（原本 8 條；`make test` 有跑它，約 20 秒；第 2 輪審查 N-1、N-2 加了 `slots` 8 條，共 16 條）：`race1`、`race4`——小伺服器 `tests/events_race.cpp`（測試自己用 g++ 連 `build/libaos-procfs.a` 編，不動 `Makefile`）一條線在 `procs/` 底下一直加夾、`remove_tree`，另一條拿著鎖 L 一直推事件，`status` 產生內容也要 L；外面 6 條線 `stat` 不存在的名字、3 條 poll＋讀 `events`、1 條開關 `events`、2 條讀 `status`，跑 6 秒，回答的線 1 條與 4 條各一次；兩邊的數字 3 秒不動就算卡住、abort 連線收場。`epollet`——level 與 edge 各推 5 則，每則 `epoll_wait` 都醒、都讀得到。`readv`——見上面「核心那邊」。改之前的庫：`race1`、`race4` 一兩秒內就卡住（abort 收場），`epollet` 的 edge 第 2 則起叫不醒，`readv` 在 34 byte 那行卡住；只做 (1)、poll 通知照舊用 `nmu` 時 `race1` 照樣卡住（`race4` 那次過了）。改之後連跑 6 次 8 條全過；整個 `make test` 照過（`fields-test` 5、`run.py` 40、`ctl_wait.py` 45、`ctl_split.py` 35、`mail.py` 36、`tree.py` 36、`events.py` 65，在 e353e6a0c 之後的 HEAD 的一份拷貝裡加上這件改動跑；`5 byte` 小讀現在一次拿 4 byte，照樣拼回原樣）。
 
 ## 拿掉整棵（`Fs::remove_tree`，11-26）
 
@@ -427,7 +430,7 @@ C++ 讀 `status` 比玩具快 5～8 倍，寫 ctl 快約 50 倍（玩具每道�
 
 `tests/tree.py` 36 條全過（見「拿掉整棵」）。
 
-`tests/events.py` 65 條全過（見「事件流」）。加了事件流之後（連同同一天「一次寫入的上限」的改動）整個 `make test` 全過：`fields-test` 5、`run.py` 40、`ctl_wait.py` 45、`mail.py` 36、`tree.py` 36、`events.py` 65（在工作副本的一份拷貝裡編、跑，沒動 `build/`）。11-29 晚加了 `ctl_split.py`（見「一次 `write()` 不會變成兩道指令」）之後：`fields-test` 5、`run.py` 40、`ctl_wait.py` 45、`ctl_split.py` 35、`mail.py` 36、`tree.py` 36、`events.py` 65，全過（一樣在拷貝裡；`mail.py` 的 proto8 `aos-post` 用的是 repo 裡編好的那支）。
+`tests/events.py` 65 條全過（見「事件流」）。加了事件流之後（連同同一天「一次寫入的上限」的改動）整個 `make test` 全過：`fields-test` 5、`run.py` 40、`ctl_wait.py` 45、`mail.py` 36、`tree.py` 36、`events.py` 65（在工作副本的一份拷貝裡編、跑，沒動 `build/`）。11-29 晚加了 `ctl_split.py`（見「一次 `write()` 不會變成兩道指令」）之後：`fields-test` 5、`run.py` 40、`ctl_wait.py` 45、`ctl_split.py` 35、`mail.py` 36、`tree.py` 36、`events.py` 65，全過（一樣在拷貝裡；`mail.py` 的 proto8 `aos-post` 用的是 repo 裡編好的那支）。11-29 晚事件流第 2 輪審查 N-1、N-2 之後（`make test` 已經跑 `events_race.py`）：`fields-test` 5、`run.py` 40、`ctl_wait.py` 45、`ctl_split.py` 35、`mail.py` 36、`tree.py` 36、`events.py` 65、`events_race.py` 16，全過（在 repo 裡跑）。
 
 `tests/run.py` 40 條全過（basic 19、kill 5、abort 3、socket 4、links 5、env 3，加最後一條「沒有殘留的行程與掛載」）。驗的有：status 八行；`pause` 後 `aos_phase: paused`；`slow 3` 進行中別人寫 `pause` 當場 busy、回饋沒動、`status` 照樣讀得到（約 5～9 ms）；兩人先開檔再先後寫第二個 EBUSY；不認得的字寫入失敗且 `rejected`；一次寫兩行被拒；收下了、做的時候失敗（`unlink` 不存在的）是 `failed`＋原因；`done` 時 error 是 `-`；`stop` 後退出、掛載與夾都沒了；`kill -9` 後 `/proc/<PID>/cwd` 馬上不見、死掛載留著、`--cleanup` 活著時不動、死了收得掉；abort；socket；symlink 隨時加、拿掉（拿掉後馬上走不到）；`AOS_NAME_PID` 三種情形（見上面「環境變數」）。
 
@@ -441,7 +444,7 @@ C++ 讀 `status` 比玩具快 5～8 倍，寫 ctl 快約 50 倍（玩具每道�
 
 ## 行數
 
-庫（`include/`＋`src/`）2723 行（欄位表 `fields.hpp` 155）；demo 595 行；測試與量測 1971 行（11-29 晚：一次 `write()` 不會變成兩道指令、`tests/ctl_split.py`；之前 2671、593、1780。11-29：加了事件流 `src/events.cpp`、`demo/events.*`、`tests/events*.py`，連同同一天「一次寫入的上限」、`Ctl::show` 的改動；11-26 加了 `remove_tree` 與 `tests/tree.py` 之後是 2251、487、1338，再之前 2155、431、1189）。每個檔都在 300 行以內，只有 `demo/main.cpp` 302（`src/answer.cpp` 300）：原本 391 行的 `answer.cpp` 拆成 `answer.cpp`（分派、屬性）與 `ops.cpp`（一般節點的較長操作），信箱另三個檔。
+庫（`include/`＋`src/`）2795 行（欄位表 `fields.hpp` 155）；demo 595 行；測試與量測 2438 行（11-29 晚事件流第 2 輪審查 N-1、N-2：`tests/events_race.py` 的 `slots`；之前 2765、595、2316，那是加了 `events_race.py`／`.cpp` 之後；再之前 2723、595、1971，是一次 `write()` 不會變成兩道指令、`tests/ctl_split.py`；再之前 2671、593、1780。11-29：加了事件流 `src/events.cpp`、`demo/events.*`、`tests/events*.py`，連同同一天「一次寫入的上限」、`Ctl::show` 的改動；11-26 加了 `remove_tree` 與 `tests/tree.py` 之後是 2251、487、1338，再之前 2155、431、1189）。每個檔都在 300 行以內，只有 `demo/main.cpp` 302（`src/answer.cpp` 300）：原本 391 行的 `answer.cpp` 拆成 `answer.cpp`（分派、屬性）與 `ops.cpp`（一般節點的較長操作），信箱另三個檔。
 
 ## 還沒做的
 

@@ -216,8 +216,9 @@ void Fs::mount(const std::string& mountpoint) {
     }
     for (auto& e : m.events) {
         // 事件流的讀由推事件的那條線回；拿著事件流的鎖寫，unmount 先 detach 再關 fd
-        e->impl().answer = [&m](uint64_t unique, int err, const void* data, size_t len) { m.reply(unique, err, data, len); };
-        e->impl().wake = [&m](uint64_t kh) { m.notify_poll(kh); };   // 推事件的線放開事件流的鎖之後才叫
+        // 推事件的線放開事件流的鎖之後才叫 wake
+        e->impl().attach([&m](uint64_t unique, int err, const void* data, size_t len) { m.reply(unique, err, data, len); },
+                         [&m](uint64_t kh) { m.notify_poll(kh); });
         m.any_wait = true;
     }
     m.live_threads = m.opt.threads;
@@ -265,6 +266,14 @@ void Fs::unmount() {
     m.threads.clear();
     for (auto& c : m.ctls) c->impl()->detach();   // 之後做完的指令不再往這個 fd 回
     for (auto& e : m.events) e->impl().detach();
+    {
+        // 舊連線的開檔：核心不會再送 RELEASE，清掉（再掛上時 fh 也不會跟它們撞）
+        std::lock_guard<std::mutex> g(m.mu);
+        m.fhs.clear();
+        m.dirs.clear();
+        m.evfh.clear();
+        m.ctl_split.clear();
+    }
     {
         // 兩種通知的鎖都拿，之後誰都不再往這個 fd 寫。先 nmu 再 pmu：拿著 pmu 的人不等別的鎖，不會反過來等
         std::lock_guard<std::mutex> g(m.nmu);

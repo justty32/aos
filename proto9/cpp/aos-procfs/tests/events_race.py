@@ -6,6 +6,8 @@
 # epollet：EPOLLET（邊緣觸發）的 epoll 每一則新事件都要醒，不是只有第一則。
 # readv：readv 給很多 1 byte 的小段時核心把一次讀拆成很多個幾十 byte 的 READ；一行剛好填滿一個 READ 時，
 #   下一個 READ 不能在伺服器那邊等（讀的人明明已經拿到東西）。
+# slots：一個 fd 好幾條線一起讀，只有一條等、其他 EBUSY，別人的 fd 照樣能等；卸載時開著的檔不佔再掛上之後的位子、
+#   再掛上讀得到新事件（不是 EOF）；擁有者 end() 過的再掛上照樣 EOF。
 # 小伺服器 events_race.cpp 在這裡編（連 build/libaos-procfs.a），不動 Makefile。
 """用法：python3 tests/events_race.py [測試名 ...]   （不給＝全部；名字見 TESTS）"""
 import json, os, select, signal, subprocess, sys, time
@@ -241,7 +243,35 @@ def t_readv():
     check("readv stops", stop(p, root) == 0)
 
 
-TESTS = {"race1": t_race1, "race4": t_race4, "epollet": t_epollet, "readv": t_readv}
+def t_slots():
+    if not build():
+        check("slots: events-race builds", False)
+        return
+    os.makedirs(MNT, exist_ok=True)
+    mnt = os.path.join(MNT, "evslots-%d" % os.getpid())
+    srv = subprocess.Popen([BIN, mnt, "slots"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd="/")
+    _procs.append(srv)
+    try:
+        out, err = srv.communicate(timeout=20)
+    except subprocess.TimeoutExpired:
+        abort(mnt)
+        srv.kill()
+        out, err = srv.communicate()
+    got = dict(l.split(" ", 1) for l in out.splitlines() if " " in l)
+    check("slots: one fd, 16 threads read at once: 1 waits, the other 15 get EBUSY at once (status waiting 1)",
+          got.get("same_fd_busy") == "15" and got.get("same_fd_waiting") == "1", got)
+    check("slots: ... another fd's blocking read still waits (waiting 2) and gets the first event",
+          got.get("other_fd_waiting") == "2" and (got.get("other_fd_read") or "").startswith("data:1 a0"), got)
+    check("slots: ... the one waiting thread on the first fd gets data too", got.get("same_fd_got") == "1", got)
+    check("slots: unmount with 3 open: readers back to 0", got.get("after_unmount_readers") == "0", got)
+    check("slots: mount again: open works, read with nothing new is EAGAIN (not EOF), then gets the new event",
+          (got.get("remount_open"), got.get("remount_read_empty"), got.get("remount_read")) == ("ok", "EAGAIN", "again"), got)
+    check("slots: ... and 16 can be open again (the 3 from before the unmount hold no slot)", got.get("remount_opened") == "16", got)
+    check("slots: after the owner's end(), unmount and mount: read is EOF", got.get("ended_remount_read") == "eof", got)
+    check("slots: server ends with 0", srv.returncode == 0 and got.get("done") == "0", (srv.returncode, err[-300:]))
+
+
+TESTS = {"race1": t_race1, "race4": t_race4, "epollet": t_epollet, "readv": t_readv, "slots": t_slots}
 
 
 def main():

@@ -72,7 +72,8 @@ struct Events::Impl {
     uint64_t next_seq = 1;
     size_t bytes = 0;
     unsigned long long dropped = 0;
-    bool ended = false;
+    bool ended = false;                   // 不再有事件：end() 或卸載
+    bool owner_ended = false;             // 擁有者叫過 end()：再掛上也還是結束的（只因卸載而 ended 的，再掛上時清掉）
 
     struct Reader {
         uint64_t next = 1;                // 下一則要給的序號
@@ -86,7 +87,7 @@ struct Events::Impl {
         uint64_t unique, fh;
         uint32_t size;
     };
-    std::deque<Held> held;                // 留著沒回的 READ，照先來後到
+    std::deque<Held> held;                // 留著沒回的 READ，照先來後到；一個 fh 最多一個（第二個 EBUSY）
 
     // mount 時由 Fs 給、detach 時清掉。answer 拿著 mu 改、拿著 mu 叫，所以 detach 之後不會再往 /dev/fuse 寫回覆
     std::function<void(uint64_t unique, int err, const void* data, size_t len)> answer;
@@ -101,7 +102,9 @@ struct Events::Impl {
     bool interrupt(uint64_t unique);      // 那次 READ 還留著就回 EINTR、回 true
     uint32_t poll(uint64_t fh, uint64_t kh);
     void finish();                        // end()：之後的讀回 EOF，留著的讀當場回 EOF
-    void detach();
+    void detach();                        // 卸載：不再回覆，開著的與留著的讀都丟掉（核心那邊的連線已經沒了）
+    // mount 時：接上回覆與通知，ended 回到 owner_ended（卸載過再掛上照常能讀；序號接著上一次）
+    void attach(std::function<void(uint64_t, int, const void*, size_t)> a, std::function<void(uint64_t)> w);
     // 以下拿著 mu 叫
     bool take(Reader& r, uint32_t size, std::string& out);   // 照「整行」裝到 out；裝到東西回 true
     bool ready(const Reader& r) const { return r.part_off < r.part.size() || r.next < next_seq || ended; }

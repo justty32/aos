@@ -345,8 +345,8 @@ daemon 目錄裡多一個 `events`：**讀的時候沒有新的就等**，有了
 | `daemon started pid <外面的 PID>` | 起來時第一則（序號 1），mount 之前 | 見下面「daemon 重起」：照現在的「從現在讀」，沒有人讀得到這行 |
 | `start <名> pid <ns PID>`［` init`］［` in <PARENT>`］ | `start`（含 `-json`、`-in`）、init 起動與重起，exec 成功、`procs/<名>/` 擺好之後 | `procs/<名>/` 已經在、`state` 是 `alive`（除非接著就死了）；同一隻的 `exit` 一定在這行之後（收屍跟起都在主執行緒） |
 | `kill <名> signal <N> <SIGNAME>` | `ctl kill` 送出之後（還拿著表的鎖） | 只是「送了」；同一隻的 `exit` 一定在這行之後。在包裡起的跟著 PARENT 死（daemon 自己送的 SIGKILL）不推 `kill`，只有它們各自的 `exit` |
-| `exit <名> pid <ns PID> code <N>`／`… signal <N> <SIGNAME>` | 收屍、表上標成死的之後 | **讀到這行再讀 `procs/<名>/state`，一定是 `dead`**、`exit` 跟這行一樣（`events` 組 5 隻各驗一次）。pid 是死掉那一刻的 ns PID（同名重起的分得出來） |
-| `forget <名>` | `ctl forget`（`-k` 也是；包裡的每隻各一行，先包裡的、再它）、init 重起前拿掉舊 init 與它包裡的 | `procs/<名>/` 已經不在 |
+| `exit <名> pid <ns PID> code <N>`／`… signal <N> <SIGNAME>` | 收屍、拿著表的鎖標成死的同時（11-29 晚第 2 輪審查 L-2：以前是放開鎖之後才推） | **讀到這行再讀 `procs/<名>/state`，一定是 `dead`**（讀 `state` 要同一把鎖）、`exit` 跟這行一樣（`events` 組 5 隻各驗一次）。pid 是死掉那一刻的 ns PID（同名重起的分得出來） |
+| `forget <名>` | `ctl forget`（`-k` 也是；包裡的每隻各一行，先包裡的、再它）、init 重起前拿掉舊 init 與它包裡的 | `procs/<名>/` 已經不在；**同一隻的 `exit` 一定在這行之前**（`forget` 要在表的鎖底下看到它死了才拿，而標成死的與推 `exit` 是同一段鎖裡做的） |
 | `init-restart <名> auto`／`ctl` | init 死了照規則自動重起（`auto`）、`ctl restart-init`（`ctl`），在拿掉舊的之前 | 接著是舊的（與它包裡的）`forget`、新的 `start <名> pid N init` |
 | `init-gone <名>` | 到了重起上限而 `on_restart_limit stay`、或 `restart-init` 起不來 | `status` 的 `init_state` 是 `gone (…)` |
 | `daemon exiting code <N>` | daemon 正常結束（停止訊號、init 結束、到上限而 `exit`）最開始，接著事件流結束 | 最後一行；等著的讀拿到它之後 EOF（`cat` 退 0）。原因不寫（可能帶路徑），在 daemon 的 log |
@@ -355,7 +355,9 @@ daemon 目錄裡多一個 `events`：**讀的時候沒有新的就等**，有了
 
 **新開的從哪讀**：從「現在」（只看開檔之後的；庫的預設）。要不漏：**先開 `events`、再讀一次 `procs/`、再開始讀**。理由見 aos-procfs README（開檔就倒舊事件，等「某隻結束」的人可能撞到同名上一隻的 `exit`）。
 
-**留多少、幾個人**：庫的預設——留最近 1024 則、合計最多 256 KiB（先碰到哪個算哪個），只在記憶體；同時最多 16 個開著，第 17 個 `EBUSY`。讀得慢或不讀的人**不會讓 daemon 的記憶體變大**：滿了丟最舊的，那個人下次讀先拿到一行 `lost A..B`（A 到 B 丟了），再從還留著最舊的讀（`events` 組：開著不讀、推 1100 則，拿到 `lost 22..98` 再 1024 行；一直在讀的沒有缺號）。`status` 多一行 `events: last_seq N, first_kept N, kept N, bytes N, readers N, waiting N, dropped N`。
+**留多少、幾個人**：庫的預設——留最近 1024 則、合計最多 256 KiB（先碰到哪個算哪個），只在記憶體；同時最多 16 個開著，第 17 個 `EBUSY`；**一個開檔最多一條線在等**，同一個 fd 第二條線也在等時那次讀當場 `EBUSY`（aos-procfs 11-29 晚第 2 輪審查 N-1；以前一個 fd 開 16 條線一起讀，就讓別人的讀都 `EBUSY`）。讀得慢或不讀的人**不會讓 daemon 的記憶體變大**：滿了丟最舊的，那個人下次讀先拿到一行 `lost A..B`（A 到 B 丟了），再從還留著最舊的讀（`events` 組：開著不讀、推 1100 則，拿到 `lost 22..98` 再 1024 行；一直在讀的沒有缺號）。`status` 多一行 `events: last_seq N, first_kept N, kept N, bytes N, readers N, waiting N, dropped N`。
+
+**16 個位子是 init 與外面共用的（11-29 晚第 2 輪審查 L-1，照寫、沒改程式）**：先開先佔，不分誰。外面讀得到 daemon 目錄的（同一個使用者、能進 `/proc/<daemon PID>/cwd`）開滿 16 個，init 再開 `/aos/events` 就 `EBUSY`，反過來也一樣；status 的 `readers` 看得到開了幾個。沒有替 init 留位子：FUSE 的請求帶開檔的人的 pid 與 uid，但 init 與外面常常是同一個 uid（init 是 ns 裡的 0，對到外面就是起 daemon 的人），照 pid 分要先換算 PID namespace，不划算；而且能開滿的外面那個人本來就能 `kill` daemon、寫 `ctl`，擋這件不多擋什麼。要用的人：**開一個、一直開著讀**，別每次開新的不關；需要的話開檔前先看 `status` 的 `readers`。
 
 **等的時候**：等著的讀不佔回答的線（16 個開著、2 個在等時，init 經 `/aos/ctl` 的 `start`、`kill`、`forget` 與讀 `/aos/status` 都照常回，`events` 組驗了）；讀的人收到訊號當場放開（`timeout 0.5 cat events` 0.5 秒結束）。
 
@@ -917,6 +919,8 @@ daemon 的目錄照 aoslua「存取得到＝有這個介面」擺靜態宣告（
 **11-29 第三次審查 M1～M3 改完之後（家機，Linux 6.18.63）：910 PASS、0 FAIL**：加 `livemount`（16；先寫，對改之前（HEAD 041b9a1dc 的 build）跑有 7 條失敗：M1 一條、M2 三條、M3 三條；最後加的「卸設定裡的 `/tmp`」一條兩邊都過）。`landlock`、`nest`、`net`、`seccomp`、`ipath`、`escape`、`netproc`、`netrev`、`livens`、`inpack`、`inpacksec` 與用到 `ctl mount`／`umount` 的 `mount`、`merge`、`real`、`nsby`、`slave`、`dpath`、`access`、`stuck` 共十九組 425 條跟改之前逐行相同（只有 `netproc` 逾時那條 5.2 對 5.1 秒）。pack 實驗 `test.py` 61 項全過、殘留 0。
 
 **11-29 REFER 審查（fable 只讀）之後補測試（家機，Linux 6.18.63，Landlock ABI 7）：962 PASS、0 FAIL**：加 `refer2`（24 條，daemon 的行為沒改，`spawn.cpp` 只加註解）。同一組對改 REFER 之前（28dd36a78^ 的 `spawn.cpp`）的 build 跑：21 過、8 失敗，失敗的都是「本來 Landlock 就先回 `EXDEV`」（後來掛的 `-w` 與 child 的 rw bind 裡跨夾、主機上看；掛載點與蓋單一個檔的 bind 改名 `EBUSY` 那幾個以前是 `EXDEV`；init 的 `/aos` `EACCES`、`/cgroup` `EPERM` 以前是 `EXDEV`）；兩條 `KNOWN M-1` 在改之前也過＝M-1 是舊的，不是 REFER 引進的。
+
+**11-29 晚事件流第 2 輪審查（N-1、N-2、L-1、L-2）之後（家機，Linux 6.18.63，Landlock ABI 7）：1126 PASS、0 FAIL**（改了、有測試、審查中；`make test`，在 repo 裡跑，aos-procfs 是同一次改動的）。daemon 這邊只改 L-2：收屍時 `exit` 那行改在拿著表的鎖、標成死的同時推（`push` 只拿事件流自己的鎖、不等 FUSE，`kill` 本來就這樣推），所以 `forget` 那行一定在同一隻的 `exit` 之後。`events` 加 1 條：40 次「起、`KILL`、一看到死了就 `forget`」，每隻都是 `start`→`kill`→`exit`→`forget`。這條**對改之前的程式也過**（縫很小：審查的人的 `l2.py` 在這台對改之前的也是 150 次 0 次顛倒），改動是照推理做的、測試只防退步。L-1 照寫（「事件流」那節的「16 個位子是 init 與外面共用的」）。aos-procfs 那邊 N-1（一個開檔最多一個等著的讀）、N-2（卸載後再掛上）的改動也編進來了；它的 `make test`：`fields-test` 5、`run.py` 40、`ctl_wait.py` 45、`ctl_split.py` 35、`mail.py` 36、`tree.py` 36、`events.py` 65、`events_race.py` 16，全過。
 
 **11-29 `start -json` 第二輪審查 L-a～L-f 之後（家機，Linux 6.18.63，Landlock ABI 7）：1125 PASS、0 FAIL**（改了、有測試、審查中；`make test`，在 HEAD a045813b8 的乾淨複製（`git archive`）上放這次的 aos-daemon 改動跑，aos-procfs 是 HEAD 的）。`jstart` 加 14。先寫：對改之前的程式（同一份乾淨複製、HEAD 的 build）跑 14 條裡 11 條失敗（過的 3 條是不該變的：短的 `argv[0]` 照印、`ProcAlive j1` 照印、`start /一般路徑` 的 cmd 與錯誤字照印）。`ProcDead`／`ProcAlive`／`ProcUnknown net proc` 那幾處（L-c）照理碰不到：找得到的名字一定是合法的 proc 名字、`net.proc` 解析時就查過名字，所以只是統一經 `shown_word`，沒有會失敗的測試。
 

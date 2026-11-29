@@ -1,9 +1,13 @@
-// ops.cpp：回答的線上一般節點的幾個較長的操作——MKNOD／UNLINK（只給 socket）、OPEN／READ／WRITE、OPENDIR／READDIR。
+// ops.cpp：回答的線上一般節點的幾個較長的操作——MKNOD／UNLINK（只給 socket）、OPEN／READ／WRITE、OPENDIR／READDIR，
+// 與 POLL（事件流照它自己的、其他的檔一律可讀可寫）和送 poll 通知。
 #include "internal.hpp"
 
 #include <cerrno>
 #include <fcntl.h>
+#include <poll.h>
 #include <sys/stat.h>
+#include <sys/uio.h>
+#include <unistd.h>
 
 namespace aos::procfs {
 
@@ -229,6 +233,36 @@ void Fs::Impl::op_readdir(const Req& r, Lock& lk) {
         std::memcpy(&out[start + FUSE_NAME_OFFSET], e.name.data(), e.name.size());
     }
     reply(r.h.unique, 0, out.data(), out.size());
+}
+
+void Fs::Impl::op_poll(const Req& r) {
+    fuse_poll_in pi;
+    r.in(pi);
+    Events::Impl* ev = nullptr;
+    {
+        std::lock_guard<std::mutex> g(mu);
+        auto e = evfh.find(pi.fh);
+        if (e != evfh.end()) ev = e->second;
+    }
+    fuse_poll_out o{};
+    // 其他的檔：跟核心不支援 poll 時一樣，一律可讀可寫（內容都在記憶體裡，讀寫不會等；做完才回的 ctl 例外，照舊）
+    o.revents = ev ? ev->poll(pi.fh, pi.kh) : (POLLIN | POLLOUT | POLLRDNORM | POLLWRNORM);
+    reply(r.h.unique, 0, &o, sizeof o);
+}
+
+void Fs::Impl::notify_poll(uint64_t kh) {
+    // pmu、不是 nmu：notify_gone 可能在核心裡等（見 internal.hpp），poll 的通知不排在它後面。FUSE_NOTIFY_POLL
+    // 在核心裡只叫醒等的人、不等任何東西
+    std::lock_guard<std::mutex> g(pmu);
+    if (fd < 0) return;
+    fuse_notify_poll_wakeup_out o{};
+    o.kh = kh;
+    fuse_out_header h{};
+    h.len = static_cast<uint32_t>(sizeof h + sizeof o);
+    h.error = FUSE_NOTIFY_POLL;
+    h.unique = 0;
+    iovec iov[2] = {{&h, sizeof h}, {&o, sizeof o}};
+    while (writev(fd, iov, 2) < 0 && errno == EINTR) {}   // ENOENT＝核心已經不在等這個 kh，不管
 }
 
 }  // namespace aos::procfs

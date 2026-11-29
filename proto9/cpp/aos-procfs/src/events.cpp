@@ -6,8 +6,6 @@
 #include <fcntl.h>
 #include <poll.h>
 #include <stdexcept>
-#include <sys/uio.h>
-#include <unistd.h>
 
 namespace aos::procfs {
 
@@ -56,7 +54,13 @@ uint64_t Events::push(std::string_view text) {
     return seq;
 }
 
-void Events::end() { impl_->finish(); }
+void Events::end() {
+    {
+        std::lock_guard<std::mutex> g(impl_->mu);
+        impl_->owner_ended = true;
+    }
+    impl_->finish();
+}
 
 EventStats Events::stats() const {
     const Impl& m = *impl_;
@@ -193,6 +197,10 @@ void Events::Impl::read(uint64_t unique, uint64_t fh, uint32_t size, bool nonblo
     if (take(rd->second, size, out)) return answer(unique, 0, out.data(), out.size());
     if (ended) return answer(unique, 0, nullptr, 0);
     if (nonblock) return answer(unique, EAGAIN, nullptr, 0);
+    // 一個開檔最多留一個讀：同一個 fd 好幾條線一起等，第二條起當場 EBUSY（不然一個開檔能用光全部的 max_readers 個位子，
+    // 別人開的檔一等就 EBUSY）。開檔數已經不超過 max_readers，所以下面那條其實碰不到，留著當保險
+    for (const Held& h : held)
+        if (h.fh == fh) return answer(unique, EBUSY, nullptr, 0);
     if (held.size() >= lim.max_readers) return answer(unique, EBUSY, nullptr, 0);
     held.push_back({unique, fh, size});   // 回覆留著：push、end、INTERRUPT、卸載時回
 }
@@ -236,6 +244,14 @@ void Events::Impl::detach() {
     answer = nullptr;
     wake = nullptr;
     held.clear();
+    readers.clear();   // 舊連線的開檔都不會再有 RELEASE：不清，再掛上時位子被它們佔著
+}
+
+void Events::Impl::attach(std::function<void(uint64_t, int, const void*, size_t)> a, std::function<void(uint64_t)> w) {
+    std::lock_guard<std::mutex> g(mu);
+    answer = std::move(a);
+    wake = std::move(w);
+    ended = owner_ended;
 }
 
 // ---------- 回答的線上的入口（Fs::Impl） ----------
@@ -259,36 +275,6 @@ void Fs::Impl::release_fh(uint64_t fh) {
     Events::Impl* ev = e->second;
     evfh.erase(e);
     ev->release(fh);   // 順序：Fs::mu 之內拿 ev->mu（反過來從不）
-}
-
-void Fs::Impl::op_poll(const Req& r) {
-    fuse_poll_in pi;
-    r.in(pi);
-    Events::Impl* ev = nullptr;
-    {
-        std::lock_guard<std::mutex> g(mu);
-        auto e = evfh.find(pi.fh);
-        if (e != evfh.end()) ev = e->second;
-    }
-    fuse_poll_out o{};
-    // 其他的檔：跟核心不支援 poll 時一樣，一律可讀可寫（內容都在記憶體裡，讀寫不會等；做完才回的 ctl 例外，照舊）
-    o.revents = ev ? ev->poll(pi.fh, pi.kh) : (POLLIN | POLLOUT | POLLRDNORM | POLLWRNORM);
-    reply(r.h.unique, 0, &o, sizeof o);
-}
-
-void Fs::Impl::notify_poll(uint64_t kh) {
-    // pmu、不是 nmu：notify_gone 可能在核心裡等（見 internal.hpp），poll 的通知不排在它後面。FUSE_NOTIFY_POLL
-    // 在核心裡只叫醒等的人、不等任何東西
-    std::lock_guard<std::mutex> g(pmu);
-    if (fd < 0) return;
-    fuse_notify_poll_wakeup_out o{};
-    o.kh = kh;
-    fuse_out_header h{};
-    h.len = static_cast<uint32_t>(sizeof h + sizeof o);
-    h.error = FUSE_NOTIFY_POLL;
-    h.unique = 0;
-    iovec iov[2] = {{&h, sizeof h}, {&o, sizeof o}};
-    while (writev(fd, iov, 2) < 0 && errno == EINTR) {}   // ENOENT＝核心已經不在等這個 kh，不管
 }
 
 }  // namespace aos::procfs

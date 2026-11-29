@@ -471,14 +471,15 @@ void reap_all() {
                 hit->ended_at = iso_now();
                 if (WIFSIGNALED(st)) hit->sig = WTERMSIG(st);
                 else hit->code = WEXITSTATUS(st);
+                // 拿著表的鎖、標成死的同時推：forget 要先在同一把鎖底下看到它死了，所以 forget 那行一定在 exit 之後；
+                // 讀到這行再去讀 procs/<名>/state 也要等這把鎖，一定是 dead。push 只拿事件流自己的鎖、不等 FUSE（kill 也是這樣推）
+                event("exit " + hit->cfg.name + " pid " + std::to_string(pid) + " " + exit_text(*hit));
             }
         }
         if (!reaped) break;
         if (!hit) continue;   // 被收養的孫子、幫手（含逾時時沒等它走的那種）
         std::string how = exit_text(*hit);
         log("proc " + hit->cfg.name + " exited: " + how);
-        // 上面拿著表的鎖標成死的、放開之後才推：讀到這行再去讀 procs/<名>/state，一定是 dead
-        event("exit " + hit->cfg.name + " pid " + std::to_string(pid) + " " + how);
         // 在它包裡起的跟著走（使用者 11-29 第 5 題甲）：每隻 SIGKILL（有 cgroup 寫它夾的 cgroup.kill，連它底下的一起）。
         // 它自己留在 self/ 的孩子照舊不動（跟其他 proc 一樣，用 forget -k 收）
         {
