@@ -1075,7 +1075,20 @@ long attach_tree(int clone, int root, const std::string& dst) {
     if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) die("no_new_privs", errno);
     if (!init || cfg.landlock) {
         // scoped（網路 proc）：不管檔案系統（Linux 只在 domain 管了檔案系統權限時擋 mount），只管訊號與 abstract socket；spawn 先查過 ABI ≥ 6
-        LandlockAttr a{cfg.landlock_scoped ? 0 : static_cast<uint64_t>(LANDLOCK_ACCESS_FS_MAKE_BLOCK), 0, 0};
+        // REFER（使用者 11-29 照推薦准）：Linux 對每個管檔案系統的 domain 都預設不准 REFER（沒列進 handled 也一樣），跨夾 rename／link
+        // 一律 EXDEV（pip 從原始碼建、uv、cargo、git push／branch -m／mv、tar 的跨夾 hardlink 都壞）。這裡把 REFER 列進 handled，
+        // 再加一條規則：在自己的 "/" 往下只給 REFER。這樣多出來的只有「同一個掛載裡跨夾搬與連」，理由：
+        //   - 掛載邊界、唯讀、權限檢查都在 VFS，Landlock 之前：兩個掛載之間照樣 EXDEV，唯讀的照樣 EROFS，夾要可寫照樣要可寫；
+        //   - 蓋住的路徑叫不到名字，搬或連都要名字（叫到的是蓋在上面那個掛載）；
+        //   - 這個 domain 裡每個地方的權限都一樣（MAKE_BLOCK 哪裡都沒給，REFER 哪裡都給），搬過去拿不到新的權限；Landlock 自己的
+        //     「搬了不能多拿權限」檢查照樣跑，proc 自己再疊的層（規則不一樣）照樣擋；
+        //   - 規則掛在 "/" 這個 inode 上，Landlock 從路徑往上走到根都會經過它，之後 ctl mount 加的掛載也算在內；從根外面拿到的
+        //     fd（不經過 "/"）拿不到 REFER，只是更嚴，不是更鬆。
+        // ABI 1 沒有 REFER（列進 handled 會 EINVAL）：照舊只管 MAKE_BLOCK、不加規則，跨夾照舊 EXDEV，locks 裡寫明
+        bool refer = !cfg.landlock_scoped && W.landlock_abi >= 2;
+        LandlockAttr a{cfg.landlock_scoped ? 0
+                                           : static_cast<uint64_t>(LANDLOCK_ACCESS_FS_MAKE_BLOCK | (refer ? LANDLOCK_ACCESS_FS_REFER : 0)),
+                       0, 0};
         size_t sz = sizeof(uint64_t);
         if (W.landlock_abi >= 6) {
             a.scoped = 0x3;   // LANDLOCK_SCOPE_ABSTRACT_UNIX_SOCKET | LANDLOCK_SCOPE_SIGNAL
@@ -1083,6 +1096,15 @@ long attach_tree(int clone, int root, const std::string& dst) {
         }
         int rfd = static_cast<int>(syscall(SYS_landlock_create_ruleset, &a, sz, 0));
         if (rfd < 0) die("landlock ruleset", errno);
+        if (refer) {
+            int rootfd = open("/", O_PATH | O_DIRECTORY | O_CLOEXEC);
+            if (rootfd < 0) die("open / for the landlock refer rule", errno);
+            landlock_path_beneath_attr pb{};
+            pb.allowed_access = LANDLOCK_ACCESS_FS_REFER;
+            pb.parent_fd = rootfd;
+            if (syscall(SYS_landlock_add_rule, rfd, LANDLOCK_RULE_PATH_BENEATH, &pb, 0) != 0) die("landlock refer rule", errno);
+            close(rootfd);
+        }
         if (syscall(SYS_landlock_restrict_self, rfd, 0) != 0) die("landlock restrict", errno);
         close(rfd);
     }
@@ -1158,7 +1180,9 @@ std::vector<std::string> locks_of(const ProcConfig& cfg, bool init, const Inside
         l.push_back("landlock: own domain (ABI " + std::to_string(W.landlock_abi) + "), scoped (net proc): no fs access handled, "
                     "so it may mount inside namespaces it makes; scoped: signal, abstract unix socket");
     } else if (!init || cfg.landlock) {
-        std::string s = "landlock: own domain (ABI " + std::to_string(W.landlock_abi) + "); fs: make_block handled, no other fs rule; ";
+        std::string s = "landlock: own domain (ABI " + std::to_string(W.landlock_abi) + "); fs: make_block handled, " +
+                        (W.landlock_abi >= 2 ? std::string("refer: cross-directory rename and link inside one mount (one rule on /, refer only); ")
+                                             : std::string("no refer (needs ABI 2): cross-directory rename and link fail with EXDEV; "));
         s += W.landlock_abi >= 6 ? "scoped: signal, abstract unix socket"
                                  : "signal and abstract unix socket scoping not available (needs ABI 6)";
         if (init) s += "; init asked for it (locks.landlock true)";

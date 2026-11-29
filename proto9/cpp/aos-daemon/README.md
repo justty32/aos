@@ -187,6 +187,7 @@ aos-daemon 正式要求 **Linux 6.12 以上**（Landlock ABI 6）。比較舊的
   ```
 
   行名叫 `landlock_warning`、ABI 6 以上這行不在**【擬】**。`oldlinux` 組驗了（ABI 3：有這行、位置、提到 6.12 與三種風險、stderr 也有）。
+- Landlock ABI 1（Linux 5.13～5.18）沒有 REFER：普通 proc 裡跨夾 rename／link 照舊 `EXDEV`、`locks` 寫明（見「跨夾搬與連（REFER）」）。
 - 沒有 Landlock 的 Linux（ABI 0）：init 以外的 proc 一律起不來（daemon職責「實作時定的」第 20 條），警告行照印。
 - uid 0 的普通 proc 的 `locks` 檔另有一行 `signals: …`（見「已知限制：uid 0 的 proc」）。
 - overlay 的 lower 怎麼交給 Linux 也跟版本有關（11-29，見「合併目錄」C）：6.13 以上直接給 fd、6.8 以上一次給一層 `/proc/self/fd/N`，都沒有 255 字的上限（最多 500 層）；更舊（公司 WSL 的 6.6）還是整串最多 255 字，約 14 層。不印警告。
@@ -448,7 +449,22 @@ init 的 daemon 目錄與 cgroup 夾兩條在 `ns.json` 也一樣有，`by` 是 
 5. 告訴 daemon「組好了」，daemon 趁它停著讀 mountinfo 做天空表，再叫它走。
 6. 上鎖：清附加群組；securebits（noroot、no_setuid_fixup、keep_caps_locked、no_cap_ambient_raise，全部鎖住）；清空 bounding set；設 uid/gid；caps 清成 0（init 也是）；no_new_privs；進一個自己的 Landlock domain（init 只有設定寫了 `locks.landlock: true` 才進）；chdir、接好 0／1／2；**最後上 seccomp**（`locks.seccomp` 不是 `off` 的話；過濾器 fork 之前就組好）。exec。哪一步失敗，原因經 pipe 回 daemon，`start` 記 `failed`、不留在表上。
 
-Landlock 的 domain 只管一種檔案系統的權限（建 block 裝置，本來就做不到），沒有別的規則：要的是「自己一個 domain」帶來的隔開——不能讀 daemon、init 與旁邊 proc 的 `/proc/<PID>/root`、`cwd`、`environ`（domain 裡的行程不能 ptrace、也就不能看 domain 外的行程）。ABI 6 以上再加擋訊號與 abstract unix socket；公司 WSL（6.6，ABI 3）擋不住訊號，測試照實記下（同帳號的 proc 送得出訊號；daemon 自己不理天空裡 init 以外送的停止訊號，見上面「結束」；舊版的風險整理在上面「Linux 版本」）。
+Landlock 的 domain 管兩種檔案系統的權限：建 block 裝置（本來就做不到，哪裡都不給）與 REFER（跨夾 rename／link，在自己的 `/` 往下全給，見下面「跨夾搬與連（REFER）」）：要的是「自己一個 domain」帶來的隔開——不能讀 daemon、init 與旁邊 proc 的 `/proc/<PID>/root`、`cwd`、`environ`（domain 裡的行程不能 ptrace、也就不能看 domain 外的行程）。ABI 6 以上再加擋訊號與 abstract unix socket；公司 WSL（6.6，ABI 3）擋不住訊號，測試照實記下（同帳號的 proc 送得出訊號；daemon 自己不理天空裡 init 以外送的停止訊號，見上面「結束」；舊版的風險整理在上面「Linux 版本」）。
+
+#### 跨夾搬與連（REFER，使用者 11-29 照推薦准；改了、有測試、審查中）
+
+以前 domain 只管 MAKE_BLOCK、沒有規則。Linux 對每個管檔案系統的 domain 都預設不准 REFER（沒列進 handled 也一樣），所以普通 proc（與 `locks.landlock: true` 的 init）裡**跨夾的 `rename()`／`link()` 一律 `EXDEV`**，同一個夾裡的才行。量到壞掉的（11-29，`~/.aos/scratch/refer-1129/before/`）：pip 從原始碼建、uv、cargo 的 library crate、git push 到本機的庫、`git branch -m` 到子夾、`git mv` 跨夾、`git clone --local`、tar 的跨夾 hardlink、先寫別的夾的暫存檔再 `os.replace`。
+
+現在：ABI 2 以上，REFER 列進 handled，再加**一條規則：在 proc 自己的 `/` 往下只給 REFER**（`open("/", O_PATH)` 在 pivot_root 之後、上鎖時開）。多出來的只有「同一個掛載裡跨夾搬與連」：
+
+- 掛載邊界、唯讀、夾的權限都是 VFS 在 Landlock 之前查：兩個掛載之間（`--rw` bind 與 `/tmp`、同一個主機檔案系統的兩個 bind）照樣 `EXDEV`；唯讀的 bind 裡照樣 `EROFS`；從唯讀的地方搬或連到可寫的夾是兩個掛載，照樣 `EXDEV`。
+- 蓋住的路徑叫不到名字：叫到的是蓋在上面那個掛載（從它搬出來是兩個掛載，`EXDEV`；底下的檔 `ENOENT`），掛載點本身搬不動（`EBUSY`）。
+- 這個 domain 裡每個地方的權限都一樣（REFER 哪裡都給、MAKE_BLOCK 哪裡都不給），搬過去拿不到新的權限；Landlock 自己「搬了不能多拿權限」的檢查照樣跑：proc 自己再疊一層規則不一樣的 Landlock 時，從權限少的夾搬或連到權限多的夾照樣 `EXDEV`。
+- 規則掛在 `/` 這個 inode 上，Landlock 從路徑往上走一定經過它，所以之後 `ctl mount` 加的掛載也算在內；從根外面拿到的 fd（例如別人經 socket 交來的夾）往上走不經過 `/`，在那裡跨夾照舊 `EXDEV`（只是更嚴）。
+- 沒變的：網路 proc（`locks.landlock: "scoped"`，只管訊號與 abstract socket、不管檔案系統）本來就能跨夾，照舊；沒有 Landlock 的 init 照舊；`locks.landlock: true` 的 init 跟普通 proc 一樣拿到 REFER。
+- **ABI 1（Linux 5.13～5.18）沒有 REFER**（列進 handled 會 `EINVAL`）：照舊只管 MAKE_BLOCK、不加規則，跨夾照舊 `EXDEV`**【擬】**；`locks` 寫 `no refer (needs ABI 2): cross-directory rename and link fail with EXDEV`。不另印警告（這條是「做不到」，不是「擋不住」）。這台是 ABI 7，ABI 1 那條路沒實測。
+- `locks` 檔的 landlock 那行：`fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); …`。
+- 測試：`refer` 組（見「測試」）。
 
 **疊的層數**（審查小事 12）：Linux 的 Landlock 一個行程最多疊 **16 層** domain，比 user namespace 的 32 層先到。每疊一層 daemon，裡面的 proc 就多一層 domain（外面那份給的加上裡面那份給的），所以「proc 裡再起 daemon」最多疊到十幾層就會在建 domain 時失敗（`start` 回 `EIO`、`landlock restrict`）；疊 daemon 現在本來就起不來（見「疊 daemon」），這條是將來的上限。
 
@@ -738,6 +754,8 @@ daemon 的目錄照 aoslua「存取得到＝有這個介面」擺靜態宣告（
 
 **11-29 第三次審查 M1～M3 改完之後（家機，Linux 6.18.63）：910 PASS、0 FAIL**：加 `livemount`（16；先寫，對改之前（HEAD 041b9a1dc 的 build）跑有 7 條失敗：M1 一條、M2 三條、M3 三條；最後加的「卸設定裡的 `/tmp`」一條兩邊都過）。`landlock`、`nest`、`net`、`seccomp`、`ipath`、`escape`、`netproc`、`netrev`、`livens`、`inpack`、`inpacksec` 與用到 `ctl mount`／`umount` 的 `mount`、`merge`、`real`、`nsby`、`slave`、`dpath`、`access`、`stuck` 共十九組 425 條跟改之前逐行相同（只有 `netproc` 逾時那條 5.2 對 5.1 秒）。pack 實驗 `test.py` 61 項全過、殘留 0。
 
+**11-29 Landlock 准 REFER 之後（家機，Linux 6.18.63，Landlock ABI 7）：938 PASS、0 FAIL**（改了、有測試、審查中）：加 `refer`（28；先寫，對改之前（HEAD e3cbbc443 的 spawn.cpp）跑有 10 條失敗：同一個 bind 與 `/tmp` 裡跨夾、主機上看、搬夾後的 `mknod`、掛載點 `EBUSY`（改之前是 Landlock 的 `EXDEV`）、自己疊的層裡同權限與少權限的搬、`locks` 兩條、`locks.landlock: true` 的 init、ABI 1 shim 的 `locks` 字）。`netproc` 兩條拿 `ordinary_locks()` 比 `locks` 檔一字不差的，那個函式的 fs 那段跟著改成新的字（對改之前的程式跑這兩條失敗，就是這段字）。`landlock`、`ilandlock`、`nest`、`net`、`seccomp`、`ipath`、`escape`、`inpack`、`inpacksec`、`livens`、`livemount`、`netrev`、`mount`、`merge` 十四組 294 條跟改之前逐行相同。改之前與改之後的量測（pip、uv、cargo、git、tar 等，在 pack 實驗的包裡跑）在 `~/.aos/scratch/refer-1129/before/`、`after/`。
+
 **11-29 審查 `net {"proc"}`（F1～F7）修完之後（家機，Linux 6.18.63）：869 PASS、0 FAIL**：加 `livens`（14；先寫、對改之前的程式跑有 8 條失敗——普通 proc 與 `scoped` 的都寫進了唯讀的夾、只開 user namespace 又 chroot 的那隻 `ctl mount` 照掛）、`netrev`（9；改之前 F1 兩條、F4、F7 失敗）。`landlock`、`nest`、`net`、`seccomp`、`ipath`、`escape`、`netproc`、`inpack`、`inpacksec` 九組 255 條跟改之前（HEAD 2b1631ab6 的 build）逐行相同（`netproc` 逾時那條兩邊都是 5.1 秒）。pack 實驗 `test.py` 61 項全過、殘留 0。
 
 **11-29 `start -in`（第 5 題甲）之後（家機，Linux 6.18.63）：782 PASS、0 FAIL**（約 75 秒）：加 `inpack`（53）；`cgroup`、`forgetk` 改讀 `self/cgroup.procs`（`cgroup` 那條多驗「P 本身的 `cgroup.procs` 是空的」），條數不變。`nest`、`landlock` 兩組的 22 條跟改之前一字不差（沒有放寬哪道鎖）。
@@ -807,6 +825,7 @@ daemon 的目錄照 aoslua「存取得到＝有這個介面」擺靜態宣告（
 | `livens` | 見「`ctl mount`／`umount` 只進 daemon 開的那份」（審查 F2；修之前 6 條失敗）：普通 proc（預設的鎖、uid 0）與 `scoped` 的 proc（uid 2）的主行程自己 `unshare` user＋mount namespace 之後，`ctl mount` 一個唯讀的夾、`ctl umount /tmp` 都 `EIO`（`not the one the daemon made`）；在普通那隻的包裡 `start -in` 也 `EIO`、不留 `procs/`；它之後試 `mount_setattr` 清唯讀、`MS_REMOUNT` 再寫檔，那個夾裡都沒多東西（修之前：普通的 `mount_setattr` 清得掉、寫得進去，`scoped` 的兩種都行）。第二次審查 N2（11-29 加 1 條）：只開 user namespace、`chroot` 到自己可寫的 bind（外面的夾）的那隻，`ctl mount`、`ctl umount` 都 `EIO`、外面那個夾裡沒多東西（a299b44a5 上也過） |
 | `livemount` | 第三次審查 M1～M3（見「`ctl mount`／`umount` 只進 daemon 開的那份」開頭那段；先寫，對改之前的程式跑有 7 條失敗）：uid 0 的 proc 三個行程一直試 `open("/x", O_CREAT)`，`ctl mount` 40 次到根底下新的位置：根一直唯讀（`/y` `EROFS`）、40 次都 done、都掛上了；可寫的 `/w` 底下 `/w/proj/.git` 是唯讀的 bind、`/w/tmp/.git` 是 `ctl mount` 的：proc 把 `/w/tmp` 改名再放 `tmp -> proj`，`ctl umount /w/tmp/.git` `EIO`、`.git` 那層還在、寫不進去；proc 把 `/w/proj` 改名成 `/w/tmp`，同一道 `EIO`（不是 daemon 放在那裡的），搬到 `/w/tmp0/.git` 的那個也 `EIO`；uid 1 的 proc 放 `/w/l -> own`、`/w/la -> /w/own`，經它們的 `ctl mount` `EIO`、使用者的 `own/` 裡沒東西；`/w/own/new`（uid 1 寫不了）`EIO Permission denied`、沒建；`/w/new`（0777 的夾）done、掛載點屬於 uid 1；唯讀的根裡 `/rootp/deep` 與 `/tmp/t3` done、`ctl umount /rootp/deep` done；`ctl umount /tmp`（設定裡的、底下還有 `/tmp/t3`）done |
 | `netrev` | 見「向網路 proc 要網路」的「11-29 審查之後加的」（修之前 F1 兩條、F4、F7 失敗，F7 是 `status` 不是 UTF-8、讀的時候出錯）：拿網路的 c（uid 0）的包裡起 uid 1（網路 proc 的 uid）的 `ConfigBad`、uid 0 的照起、再往下一層的 uid 1 也 `ConfigBad`；`socket` 寫成網路 proc 天空裡起測試的人的 socket：拒、那個 socket 沒收到 `attach`；網路 proc 設成不可 dump 再回自己那份：照樣拒；回的 `err` 帶控制字元與非 ASCII：`aos_ctl_error` 只剩可印的 ASCII |
+| `refer` | 見「跨夾搬與連（REFER）」（改了、有測試、審查中；先寫，對改之前的程式（HEAD e3cbbc443 的 spawn.cpp）跑 28 條裡 10 條失敗）：普通 proc 在 `--rw` bind 與 `/tmp` 裡跨夾 rename、link、搬夾都行，主機上看檔真的搬了、連的是同一個 inode；搬夾前後在裡面 `mknod` 區塊裝置都 `EACCES`（Landlock 的 MAKE_BLOCK 沒被搬掉）；唯讀 bind → 可寫 `EXDEV`、唯讀 bind 裡 `EROFS`、`/usr` → `/tmp` `EXDEV`，主機上的檔沒動；兩個掛載之間（`--rw` bind 與 `/tmp`、同一個主機檔案系統的兩個 `--rw` bind）rename、link 都 `EXDEV`；tmpfs 蓋住的 `/w/hid`：從它搬出 `EXDEV`、底下的檔 link `ENOENT`、掛載點搬不動 `EBUSY`，主機上的檔沒動；proc 自己再疊一層規則不一樣的 Landlock（lo 沒有 WRITE_FILE、hi 有）：那層生效（lo 裡不能建檔）、lo → hi 的 rename 與 link `EXDEV`（Landlock 自己的「不能多拿權限」）、hi → lo 與 lo → lo/s 行；`locks` 寫 refer；網路 proc（scoped）跨夾照舊行、`mknod` `EPERM`、`locks` 沒寫 refer；沒有 Landlock 的 init 照舊行、`EPERM`；`locks.landlock: true` 的 init 跟普通 proc 一樣行、`EACCES`、`locks` 寫 refer；ABI 1：用 `LD_PRELOAD` 的小 shim 讓 daemon 以為是 ABI 1（問版本回 1，handled 帶 REFER 回 `EINVAL`）：`status` 是 `landlock_abi: 1` 加警告行、proc 照起（沒有 `EINVAL`）、跨夾 `EXDEV`、`locks` 寫 `no refer (needs ABI 2)`（沒有 `cc` 時換成一條 skip） |
 | `leftovers`（最後一定跑） | 沒有留下行程（daemon、起動那一層、天空裡的 toys.py；exe 跟 `build/bin/aos-daemon` 是同一個檔（dev＋inode）的也算，天空裡的那份 readlink 看到的是天空裡的路徑）、systemd unit、`aos-daemon-*` cgroup、掛載、`ipc` 組用的 SysV key 與 mqueue（11-27） |
 
 ## 【擬】（不清楚時選保守的，之後可改）

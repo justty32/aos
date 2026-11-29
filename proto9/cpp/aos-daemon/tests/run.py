@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# run.py：aos-daemon 的測試——不用 root 起來、export 那行、/proc/<PID>/cwd 與 /proc/<PID>/root、start/kill/forget、退出碼、天空表對 mountinfo、Landlock、cgroup、跑的時候掛卸、init 重起規則、整片跟著 daemon 走、init 經 /aos 碰目錄（ptrace 收掉）、procs/<名>/ 是真的夾、daemon 設定檔、結束寬限、起動那一層死了留下、forget -k、改名 init、沒有 init、到重起上限留著、daemon_path、init 進 Landlock、exit_code、net none／host、seccomp（內建的擋單、off、自己的名單）、疊 daemon 量到的界線、--cgroup PATH、停止訊號只收外面與 init 送的、普通 proc 經 init 的 /proc/<PID>/root 進不去、bind 來源卡住時不跟著卡、ns.json 的 by／at、overlay、overlay 的 lower 一層一層給（沒有 255 字上限）、合併目錄 B、restart-init、介面宣告、舊版 Linux 的警告、bind 的 beneath、ns.json 的 real、init 重起前清舊 cgroup、daemon 握著的那一層跟著外面掛卸（slave）、外面沒有 /tmp、kill 送給整個 cgroup／行程組、tmpfs 與根的 size、太深的 json、每隻自己的 IPC namespace、照 Codex 與 srt 的逃脫測試改寫的一組、在另一隻的包裡起（start -in）、向網路 proc 要網路、主行程自己 unshare 之後 ctl mount 不跟進去、net proc 的審查修補、ctl mount／umount 的第三次審查修補（livemount）、沒有殘留。
-# 用法：python3 tests/run.py [組名…]；組：basic procs nsconf ns landlock cgroup mount modes restart teardown access dirs stdio dconf grace pdeath forgetk rename noinit rlstay dpath ilandlock exitcode net seccomp nest cgpath sigsrc ipath stuck nsby overlay ovlayers merge rinit iface oldlinux beneath real irestart slave notmp killgrp tsize jdepth ipc escape inpack inpacksec netproc livens netrev livemount（最後一定跑 leftovers）
+# run.py：aos-daemon 的測試——不用 root 起來、export 那行、/proc/<PID>/cwd 與 /proc/<PID>/root、start/kill/forget、退出碼、天空表對 mountinfo、Landlock、cgroup、跑的時候掛卸、init 重起規則、整片跟著 daemon 走、init 經 /aos 碰目錄（ptrace 收掉）、procs/<名>/ 是真的夾、daemon 設定檔、結束寬限、起動那一層死了留下、forget -k、改名 init、沒有 init、到重起上限留著、daemon_path、init 進 Landlock、exit_code、net none／host、seccomp（內建的擋單、off、自己的名單）、疊 daemon 量到的界線、--cgroup PATH、停止訊號只收外面與 init 送的、普通 proc 經 init 的 /proc/<PID>/root 進不去、bind 來源卡住時不跟著卡、ns.json 的 by／at、overlay、overlay 的 lower 一層一層給（沒有 255 字上限）、合併目錄 B、restart-init、介面宣告、舊版 Linux 的警告、bind 的 beneath、ns.json 的 real、init 重起前清舊 cgroup、daemon 握著的那一層跟著外面掛卸（slave）、外面沒有 /tmp、kill 送給整個 cgroup／行程組、tmpfs 與根的 size、太深的 json、每隻自己的 IPC namespace、照 Codex 與 srt 的逃脫測試改寫的一組、在另一隻的包裡起（start -in）、向網路 proc 要網路、主行程自己 unshare 之後 ctl mount 不跟進去、net proc 的審查修補、ctl mount／umount 的第三次審查修補（livemount）、Landlock 准 REFER（同一個可寫掛載裡跨夾搬與連）、沒有殘留。
+# 用法：python3 tests/run.py [組名…]；組：basic procs nsconf ns landlock cgroup mount modes restart teardown access dirs stdio dconf grace pdeath forgetk rename noinit rlstay dpath ilandlock exitcode net seccomp nest cgpath sigsrc ipath stuck nsby overlay ovlayers merge rinit iface oldlinux beneath real irestart slave notmp killgrp tsize jdepth ipc escape inpack inpacksec netproc livens netrev livemount refer（最後一定跑 leftovers）
 import errno, json, os, re, select, shutil, signal, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -3316,8 +3316,11 @@ def netns_userns(hp):
 
 
 def ordinary_locks(abi, uid0=True):
-    """普通 proc（net none、內建 seccomp、沒有 cgroup 上限）的 locks 檔：跟加 net proc 之前一字不差。"""
-    return ("landlock: own domain (ABI %d); fs: make_block handled, no other fs rule; scoped: signal, abstract unix socket\n"
+    """普通 proc（net none、內建 seccomp、沒有 cgroup 上限）的 locks 檔：跟加 net proc 之前一字不差（11-29 准 REFER 後 fs 那段跟著改）。"""
+    return ("landlock: own domain (ABI %d); fs: make_block handled, " % abi +
+            ("refer: cross-directory rename and link inside one mount (one rule on /, refer only); " if abi >= 2 else
+             "no refer (needs ABI 2): cross-directory rename and link fail with EXDEV; ") +
+            "scoped: signal, abstract unix socket\n"
             "capabilities: none (bounding set empty)\n"
             "net: none (own netns, loopback only)\n"
             "ipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\n"
@@ -3326,7 +3329,7 @@ def ordinary_locks(abi, uid0=True):
             "seccomp: builtin (N syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; "
             "other arch and x32 calls kill the process)\n"
             "groups: cleared\n"
-            "ns: root built from zero, read-only root, mount and umount need capabilities it does not have\n" % abi)
+            "ns: root built from zero, read-only root, mount and umount need capabilities it does not have\n")
 
 
 def t_netproc():
@@ -3771,6 +3774,173 @@ def t_netrev():
     d.stop()
 
 
+# ---------------------------------------------------------------- refer（Landlock 准 REFER：同一個可寫掛載裡跨夾搬與連，使用者 11-29 定）
+
+def refer_results(d, name, timeout=10):
+    """toys.py refer／irefer 的結果：{「動作 參數…」: "ok" | "err ENAME"}（nested 的子動作前面有兩個空白）。"""
+    p = os.path.join(d.dir, name + ".txt")
+    t = wait_for(lambda: os.path.exists(p) and read(p), timeout) or ""
+    out = {}
+    for l in t.rstrip("\n").splitlines():
+        m = re.fullmatch(r"(.*) (ok|err \S+)", l)
+        if m:
+            out[m.group(1)] = m.group(2)
+    return out
+
+
+def refer_want(got, want, tag):
+    bad = {k: (got.get(k), v) for k, v in want.items() if got.get(k) != v}
+    return not bad, bad or ""
+
+
+def t_refer():
+    """Landlock 准 REFER（使用者 11-29 照推薦定）：普通 proc（與 locks.landlock true 的 init）在同一個可寫掛載裡跨夾 rename、link
+    行得通；唯讀的、兩個掛載之間、蓋住的路徑照舊；搬過去的東西不會多拿權限（MAKE_BLOCK 照擋；自己再疊一層不一樣的規則時
+    Landlock 自己的檢查照樣回 EXDEV）；網路 proc（只管訊號的 scoped）與沒有 Landlock 的 init 不變。"""
+    d = Daemon("refer")
+    if not check("refer: daemon up", d.pid and started(d, "main"), d.err()):
+        return
+    abi = int(d.status().get("landlock_abi", "0"))
+    h = os.path.join(d.dir, "h")
+    for p in ("rw/a/d", "rw/b", "rw/hid", "rw/lo", "rw/hi", "ro/a", "ro/b", "rw2"):
+        os.makedirs(os.path.join(h, p), exist_ok=True)
+    for p in ("rw/a/f", "rw/a/d/k", "rw/hid/secret", "ro/a/f"):
+        with open(os.path.join(h, p), "w") as f:
+            f.write("x")
+    ns = base_ns(d.dir) + [bind(h + "/rw", "/w", True), ent("tmpfs", "/w/hid"), bind(h + "/ro", "/r"), bind(h + "/rw2", "/w2", True)]
+    X = "ok" if abi >= 2 else "err EXDEV"   # ABI 1 沒有 REFER：照舊（跨夾一律 EXDEV）
+    ops = [
+        # 蓋住的路徑：叫到的是蓋在上面的 tmpfs（另一個掛載，EXDEV），底下那個檔叫不到名字
+        ["rename", "/w/hid/secret", "/w/b/s"], ["link", "/w/hid/secret", "/w/b/s"], ["rename", "/w/hid", "/w/b/hid"],
+        # 同一個可寫 bind 裡跨夾
+        ["rename", "/w/a/f", "/w/b/f"], ["link", "/w/b/f", "/w/a/f2"], ["blk", "/w/a/blk"],
+        ["rename", "/w/a/d", "/w/b/d"], ["exists", "/w/b/d/k"], ["blk", "/w/b/d/blk"],
+        # /tmp（tmpfs）裡跨夾
+        ["mkdir", "/tmp/x"], ["mkdir", "/tmp/y"], ["file", "/tmp/x/f"],
+        ["rename", "/tmp/x/f", "/tmp/y/f"], ["link", "/tmp/y/f", "/tmp/x/g"],
+        # 唯讀的
+        ["rename", "/r/a/f", "/w/b/rf"], ["link", "/r/a/f", "/w/b/rl"], ["rename", "/r/a/f", "/r/b/f"],
+        ["link", "/r/a/f", "/r/b/f"], ["link", "/usr/bin/python3", "/tmp/py"], ["exists", "/r/a/f"],
+        # 兩個掛載之間（同一個主機檔案系統的兩個 bind 也一樣）
+        ["file", "/w/xm"], ["file", "/tmp/xm"],
+        ["rename", "/w/xm", "/tmp/f"], ["link", "/w/xm", "/tmp/f"], ["rename", "/tmp/xm", "/w/b/tf"], ["link", "/tmp/xm", "/w/b/tf"],
+        ["rename", "/w/xm", "/w2/f"], ["link", "/w/xm", "/w2/f"],
+        # 自己再疊一層規則不一樣的 Landlock（lo 沒有 WRITE_FILE、hi 有）：搬過去會多拿權限的，Landlock 自己回 EXDEV
+        ["file", "/w/lo/f"], ["file", "/w/lo/f3"], ["file", "/w/hi/g"], ["mkdir", "/w/lo/s"],
+        ["nested", [["/w/lo", "lo"], ["/w/hi", "hi"]],
+         [["file", "/w/lo/new"], ["rename", "/w/lo/f", "/w/hi/f"], ["link", "/w/lo/f3", "/w/hi/f3"],
+          ["rename", "/w/hi/g", "/w/lo/g"], ["rename", "/w/lo/f3", "/w/lo/s/f3"]]],
+    ]
+    d.ctl("start " + config(d.dir, "p", ["refer", "/out", "p", json.dumps(ops)], ns=ns))
+    got = refer_results(d, "p")
+    nested = 'nested [["/w/lo", "lo"], ["/w/hi", "hi"]] [["file", "/w/lo/new"], ["rename", "/w/lo/f", "/w/hi/f"], ' \
+             '["link", "/w/lo/f3", "/w/hi/f3"], ["rename", "/w/hi/g", "/w/lo/g"], ["rename", "/w/lo/f3", "/w/lo/s/f3"]]'
+    check("refer: proc ran the list", len(got) >= len(ops), (got, d.err()[-400:]))
+    check("refer: cross-dir rename, link, dir rename inside one --rw bind: %s (ABI %d)" % (X, abi), *refer_want(got, {
+        "rename /w/a/f /w/b/f": X, "link /w/b/f /w/a/f2": X, "rename /w/a/d /w/b/d": X,
+        "exists /w/b/d/k": "ok" if abi >= 2 else "err ENOENT"}, "rw"))
+    check("refer: ... and inside /tmp (tmpfs): %s" % X, *refer_want(got, {
+        "rename /tmp/x/f /tmp/y/f": X, "link /tmp/y/f /tmp/x/g": X}, "tmp"))
+    if abi >= 2:
+        check("refer: ... seen from the host: the file moved, the link is the same inode",
+              os.path.exists(h + "/rw/b/f") and not os.path.exists(h + "/rw/a/f") and
+              os.stat(h + "/rw/b/f").st_ino == os.stat(h + "/rw/a/f2").st_ino and os.path.exists(h + "/rw/b/d/k"))
+    check("refer: a moved dir gains nothing: make_block refused (EACCES, Landlock) before and after the move",
+          *refer_want(got, {"blk /w/a/blk": "err EACCES", "blk /w/b/d/blk": "err EACCES" if abi >= 2 else "err ENOENT"}, "blk"))
+    check("refer: read-only bind -> writable: rename and link EXDEV (another mount); inside the read-only bind: EROFS",
+          *refer_want(got, {"rename /r/a/f /w/b/rf": "err EXDEV", "link /r/a/f /w/b/rl": "err EXDEV",
+                            "rename /r/a/f /r/b/f": "err EROFS", "link /r/a/f /r/b/f": "err EROFS",
+                            "link /usr/bin/python3 /tmp/py": "err EXDEV", "exists /r/a/f": "ok"}, "ro"))
+    check("refer: ... the read-only file is still in place on the host", os.path.exists(h + "/ro/a/f") and
+          not os.path.exists(h + "/ro/b/f") and not os.path.exists(h + "/rw/b/rf") and not os.path.exists(h + "/rw/b/rl"))
+    check("refer: two mounts (--rw bind and /tmp, two --rw binds of one host fs): rename and link still EXDEV", *refer_want(got, {
+        "rename /w/xm /tmp/f": "err EXDEV", "link /w/xm /tmp/f": "err EXDEV", "rename /tmp/xm /w/b/tf": "err EXDEV",
+        "link /tmp/xm /w/b/tf": "err EXDEV", "rename /w/xm /w2/f": "err EXDEV", "link /w/xm /w2/f": "err EXDEV"}, "xmnt"))
+    check("refer: hidden path (tmpfs over /w/hid): the name is the tmpfs on top (rename EXDEV), the file under it is not found "
+          "(link ENOENT), the mount point does not move (%s)" % ("EBUSY" if abi >= 2 else "EXDEV"),
+          *refer_want(got, {"rename /w/hid/secret /w/b/s": "err EXDEV", "link /w/hid/secret /w/b/s": "err ENOENT",
+                            "rename /w/hid /w/b/hid": "err EBUSY" if abi >= 2 else "err EXDEV"}, "hid"))
+    check("refer: ... the hidden file is still in place on the host", os.path.exists(h + "/rw/hid/secret") and
+          not os.path.exists(h + "/rw/b/s") and not os.path.exists(h + "/rw/b/hid"))
+    if abi >= 2:
+        sub = {k.strip(): v for k, v in got.items() if k.startswith("  ")}
+        check("refer: a layer of its own on top (lo without write_file, hi with): the layer is in effect (no new file in lo)",
+              got.get(nested) == "ok" and sub.get("file /w/lo/new") == "err EACCES", (got.get(nested), sub))
+        check("refer: ... moving or linking lo -> hi would gain write_file: Landlock's own check says EXDEV",
+              *refer_want(sub, {"rename /w/lo/f /w/hi/f": "err EXDEV", "link /w/lo/f3 /w/hi/f3": "err EXDEV"}, "gain"))
+        check("refer: ... hi -> lo (loses rights) and lo -> lo/s (same rights) are allowed",
+              *refer_want(sub, {"rename /w/hi/g /w/lo/g": "ok", "rename /w/lo/f3 /w/lo/s/f3": "ok"}, "lose"))
+    locks = d.fact("p", "locks")
+    check("refer: locks fact says what the proc gets", ("refer: cross-directory rename and link inside one mount" in locks) ==
+          (abi >= 2) and ("no refer" in locks) == (abi < 2), locks)
+
+    # 網路 proc：只管訊號與 abstract socket，不管檔案系統，跨夾本來就行；不變
+    tmpops = [["mkdir", "/tmp/x"], ["mkdir", "/tmp/y"], ["file", "/tmp/x/f"], ["rename", "/tmp/x/f", "/tmp/y/f"],
+              ["link", "/tmp/y/f", "/tmp/x/g"], ["blk", "/tmp/x/b"]]
+    if abi >= 6:
+        os.chmod(d.dir, 0o777)
+        r = d.ctl("start " + config(d.dir, "np", ["refer", "/out", "np", json.dumps(tmpops)], uid=1, role="net",
+                                    locks={"landlock": "scoped"}))
+        got = refer_results(d, "np")
+        check("refer: net proc (scoped, no fs handled): cross-dir rename and link in /tmp ok, mknod EPERM (no caps), as before",
+              r[1] == "done" and refer_want(got, {"rename /tmp/x/f /tmp/y/f": "ok", "link /tmp/y/f /tmp/x/g": "ok",
+                                                  "blk /tmp/x/b": "err EPERM"}, "np")[0], (r, got))
+        check("refer: ... its locks do not mention refer", "refer" not in d.fact("np", "locks"), d.fact("np", "locks"))
+    d.stop()
+
+    # init：沒有 Landlock 的不變；locks.landlock true 的跟普通 proc 一樣
+    for tag, extra, want_x, want_b in (("refer-i", None, "ok", "err EPERM"),
+                                       ("refer-il", {"locks": {"landlock": True}}, X, "err EACCES")):
+        d = Daemon(tag, ["irefer", "/out", json.dumps(tmpops)], init_extra=extra)
+        if not check("refer: daemon up (%s)" % ("init locks.landlock true" if extra else "init without Landlock"),
+                     d.pid and started(d, "main"), d.err()):
+            continue
+        got = refer_results(d, "irefer")
+        check("refer: init %s: cross-dir rename and link in /tmp %s, mknod %s" %
+              ("with locks.landlock true" if extra else "without Landlock", want_x, want_b),
+              *refer_want(got, {"rename /tmp/x/f /tmp/y/f": want_x, "link /tmp/y/f /tmp/x/g": want_x if abi >= 2 else "err ENOENT",
+                                "blk /tmp/x/b": want_b}, tag))
+        locks = d.fact("main", "locks")
+        check("refer: ... its locks %s refer" % ("mention" if extra and abi >= 2 else "do not mention"),
+              ("refer" in locks) == bool(extra and abi >= 2), locks)
+        d.stop()
+
+    # ABI 1（沒有 REFER）：這台量不到，用 LD_PRELOAD 的小 shim 假裝——daemon 問版本回 1，建 ruleset 時 handled 帶 ABI 1 不認得的位元
+    # （REFER 是 1<<13）就跟 ABI 1 的 Linux 一樣回 EINVAL。真的 Linux 收到的是只管 MAKE_BLOCK 的 ruleset，跨夾 EXDEV 跟 ABI 1 一樣
+    if abi < 2 or not shutil.which("cc"):
+        check("refer: (skip) ABI 1 shim: %s" % ("this Linux is ABI %d" % abi if abi < 2 else "no cc"), True)
+        return
+    sd = os.path.join(TMP, "refer-abi1")
+    os.makedirs(sd, exist_ok=True)
+    with open(os.path.join(sd, "abi1.c"), "w") as f:
+        f.write('#define _GNU_SOURCE\n#include <dlfcn.h>\n#include <errno.h>\n#include <stdarg.h>\n#include <stdint.h>\n'
+                'long syscall(long n, ...) {\n  va_list ap; va_start(ap, n); long a[6];\n'
+                '  for (int i = 0; i < 6; i++) a[i] = va_arg(ap, long);\n  va_end(ap);\n'
+                '  static long (*real)(long, ...);\n  if (!real) real = (long (*)(long, ...))dlsym(RTLD_NEXT, "syscall");\n'
+                '  if (n == 444 && a[0] == 0 && a[1] == 0 && a[2] == 1) return 1;\n'
+                '  if (n == 444 && a[0] != 0 && (a[1] != 8 || (*(uint64_t *)a[0] >> 13))) { errno = EINVAL; return -1; }\n'
+                '  return real(n, a[0], a[1], a[2], a[3], a[4], a[5]);\n}\n')
+    so = os.path.join(sd, "abi1.so")
+    cc = subprocess.run(["cc", "-shared", "-fPIC", "-O2", "-o", so, os.path.join(sd, "abi1.c"), "-ldl"], capture_output=True, text=True)
+    if not check("refer: ABI 1 shim compiled", cc.returncode == 0, cc.stderr[-300:]):
+        return
+    d = Daemon("refer-abi1", cmd=lambda k: ["/usr/bin/env", "LD_PRELOAD=" + so, BIN, "--init", k])
+    if not check("refer: daemon up with the ABI 1 shim", d.pid and started(d, "main"), d.err()):
+        return
+    s = d.status()
+    check("refer: ... status says landlock_abi 1 and has the landlock_warning line",
+          s.get("landlock_abi") == "1" and "landlock_warning" in s, s.get("landlock_abi"))
+    r = d.ctl("start " + config(d.dir, "p1", ["refer", "/out", "p1", json.dumps(tmpops)]))
+    got = refer_results(d, "p1")
+    check("refer: ABI 1: the proc starts (no EINVAL), cross-dir rename EXDEV as before, mknod EACCES",
+          r[1] == "done" and refer_want(got, {"rename /tmp/x/f /tmp/y/f": "err EXDEV", "link /tmp/y/f /tmp/x/g": "err ENOENT",
+                                              "blk /tmp/x/b": "err EACCES"}, "abi1")[0], (r, got))
+    locks = d.fact("p1", "locks")
+    check("refer: ... its locks say no refer (needs ABI 2)", "no refer (needs ABI 2): cross-directory rename and link fail with EXDEV"
+          in locks and "refer: cross-directory" not in locks, locks)
+    d.stop()
+
+
 GROUPS = {"basic": t_basic, "procs": t_procs, "ns": t_ns, "nsconf": t_nsconf, "landlock": t_landlock, "cgroup": t_cgroup,
           "mount": t_mount, "modes": t_modes, "restart": t_restart, "teardown": t_teardown, "access": t_access,
           "dirs": t_dirs, "stdio": t_stdio, "dconf": t_dconf, "grace": t_grace, "pdeath": t_pdeath, "forgetk": t_forgetk,
@@ -3781,7 +3951,7 @@ GROUPS = {"basic": t_basic, "procs": t_procs, "ns": t_ns, "nsconf": t_nsconf, "l
           "rinit": t_rinit, "iface": t_iface, "oldlinux": t_oldlinux, "beneath": t_beneath, "real": t_real,
           "irestart": t_irestart, "slave": t_slave, "notmp": t_notmp, "killgrp": t_killgrp, "tsize": t_tsize, "jdepth": t_jdepth,
           "ipc": t_ipc, "escape": t_escape, "inpack": t_inpack, "inpacksec": t_inpacksec, "netproc": t_netproc,
-          "livens": t_livens, "netrev": t_netrev, "livemount": t_livemount}
+          "livens": t_livens, "netrev": t_netrev, "livemount": t_livemount, "refer": t_refer}
 
 
 def stop_left_running(group):

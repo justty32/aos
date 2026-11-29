@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# toys.py：測試時在天空裡跑的小程式（init、探路的 proc、照退出碼結束的、睡著的、時好時壞的 init、收到 SIGTERM 才收尾的 init、留下孩子的 proc 與 init、帶著孩子的 proc、試網路的 proc、試系統呼叫（seccomp）與開 namespace、mount 的 proc、送訊號與冒名送訊號的 proc、建與找 SysV IPC／POSIX mqueue 的 proc、在 127.0.0.1 收連線的、試著生 N 個孩子的、自己 unshare user＋mount namespace 後試清掉唯讀的、只開 user namespace 再 chroot 的、一直試在唯讀的根建檔的、照指令改名放 symlink 的），外加在外面跑的：故意不回答的 FUSE（stuckfuse）、在 unshare 出來的那一層起 daemon 並在那一層掛卸 tmpfs（outer）、在沒有 /tmp 的根裡起 daemon（notmp）。
+# toys.py：測試時在天空裡跑的小程式（init、探路的 proc、照退出碼結束的、睡著的、時好時壞的 init、收到 SIGTERM 才收尾的 init、留下孩子的 proc 與 init、帶著孩子的 proc、試網路的 proc、試系統呼叫（seccomp）與開 namespace、mount 的 proc、送訊號與冒名送訊號的 proc、建與找 SysV IPC／POSIX mqueue 的 proc、在 127.0.0.1 收連線的、試著生 N 個孩子的、自己 unshare user＋mount namespace 後試清掉唯讀的、只開 user namespace 再 chroot 的、一直試在唯讀的根建檔的、照指令改名放 symlink 的、照指令跨夾搬與連（REFER）並可再疊一層自己的 Landlock 的），外加在外面跑的：故意不回答的 FUSE（stuckfuse）、在 unshare 出來的那一層起 daemon 並在那一層掛卸 tmpfs（outer）、在沒有 /tmp 的根裡起 daemon（notmp）。
 import errno, os, signal, socket, sys, time
 
 # init 拿到的 AOS_DAEMON（它的 daemon_path，預設 /aos）；其他 proc 沒有（沒有時當 /proc/1/cwd，讀了會被擋）
@@ -615,6 +615,88 @@ def fsops(out, name):
         put(out, "%s.res%d" % (name, i), "\n".join(res) + "\n")
 
 
+LL_REFER, LL_WRITE_FILE, LL_REMOVE_FILE, LL_MAKE_REG = 1 << 13, 1 << 1, 1 << 5, 1 << 8
+
+
+def nested_layer(dirs):
+    """在這個行程上再疊一層自己的 Landlock（refer 組用）：管 REFER、WRITE_FILE、REMOVE_FILE、MAKE_REG；dirs 是 [(夾, "lo"|"hi")]，
+    lo 給 REFER、REMOVE_FILE、MAKE_REG，hi 再多給 WRITE_FILE。從 lo 搬到 hi 會多拿 WRITE_FILE，Landlock 自己要回 EXDEV。"""
+    ctypes, c = libc()
+    c.syscall.restype = ctypes.c_long
+    L = ctypes.c_long
+    lo = LL_REFER | LL_REMOVE_FILE | LL_MAKE_REG
+    hi = lo | LL_WRITE_FILE
+    attr = (ctypes.c_uint64 * 1)(hi)
+    rfd = c.syscall(L(444), attr, L(8), L(0))
+    if rfd < 0:
+        raise OSError(ctypes.get_errno(), "landlock_create_ruleset")
+
+    class PB(ctypes.Structure):
+        _pack_ = 1
+        _fields_ = [("allowed", ctypes.c_uint64), ("fd", ctypes.c_int32)]
+    for p, kind in dirs:
+        fd = os.open(p, os.O_PATH | os.O_DIRECTORY)
+        pb = PB(lo if kind == "lo" else hi, fd)
+        if c.syscall(L(445), L(rfd), L(1), ctypes.byref(pb), L(0)) != 0:
+            raise OSError(ctypes.get_errno(), "landlock_add_rule " + p)
+        os.close(fd)
+    if c.syscall(L(446), L(rfd), L(0)) != 0:
+        raise OSError(ctypes.get_errno(), "landlock_restrict_self")
+    os.close(rfd)
+
+
+def refer_ops(ops):
+    """refer 組（REFER，使用者 11-29 准）：照 ops（JSON 陣列，一項 [動作, 參數…]）做，一項一行「動作 參數… ok|err ENAME」。
+    動作：mkdir P、file P、rename A B、link A B、blk P（mknod 區塊裝置 7,0）、exists P、
+    nested [[夾, lo|hi]…] [子動作…]（在孩子裡先疊一層自己的 Landlock，見 nested_layer，再做子動作；結果前面加「  」）。"""
+    import json
+    res = []
+    for op in ops:
+        label = " ".join(x if isinstance(x, str) else json.dumps(x) for x in op)
+        if op[0] == "nested":
+            r, w = os.pipe()
+            pid = os.fork()
+            if pid == 0:
+                os.close(r)
+                try:
+                    nested_layer(op[1])
+                    out = "%s ok\n" % label + "".join("  " + l + "\n" for l in refer_ops(op[2]))
+                except OSError as e:
+                    out = "%s err %s\n" % (label, errname(e))
+                os.write(w, out.encode())
+                os._exit(0)
+            os.close(w)
+            buf = b""
+            while True:
+                b = os.read(r, 65536)
+                if not b:
+                    break
+                buf += b
+            os.close(r)
+            os.waitpid(pid, 0)
+            res.extend(buf.decode().splitlines())
+            continue
+        try:
+            if op[0] == "mkdir":
+                os.makedirs(op[1], exist_ok=True)
+            elif op[0] == "file":
+                with open(op[1], "w") as f:
+                    f.write("x")
+            elif op[0] == "rename":
+                os.rename(op[1], op[2])
+            elif op[0] == "link":
+                os.link(op[1], op[2])
+            elif op[0] == "blk":
+                import stat
+                os.mknod(op[1], stat.S_IFBLK | 0o600, os.makedev(7, 0))
+            elif op[0] == "exists":
+                os.lstat(op[1])
+            res.append("%s ok" % label)
+        except OSError as e:
+            res.append("%s err %s" % (label, errname(e)))
+    return res
+
+
 def netproc(out, name, sock, mode, maxn, peek):
     """假的網路 proc（net {"proc": 名字} 的另一端；不用 pasta，用 ip、unshare、nsenter）：開自己的 user namespace（只對應自己的
     uid：0 N 1）＋network namespace（外層），在外層 0.0.0.0:7777 開一個 echo；試 peek（逗號分開的 PID）的 /proc/<PID>/root 與送訊號 0、
@@ -857,6 +939,14 @@ def main():
         holdw(sys.argv[2], sys.argv[3], int(sys.argv[4]))
     elif mode == "fsops":     # fsops OUT NAME：見 fsops()（做完 99 份就結束）
         fsops(sys.argv[2], sys.argv[3])
+    elif mode == "refer":     # refer OUT NAME OPS_JSON：見 refer_ops()，結果寫 OUT/NAME.txt，然後睡
+        import json
+        put(sys.argv[2], sys.argv[3] + ".txt", "\n".join(refer_ops(json.loads(sys.argv[4]))) + "\n")
+        time.sleep(1000)
+    elif mode == "irefer":    # irefer OUT OPS_JSON：當 init，先照 refer_ops() 做、寫 OUT/irefer.txt
+        import json
+        put(sys.argv[2], "irefer.txt", "\n".join(refer_ops(json.loads(sys.argv[3]))) + "\n")
+        init_loop(sys.argv[2])
     elif mode == "netc":      # netc OUT NAME：見 netc()，結果寫 OUT/NAME.txt，然後睡
         put(sys.argv[2], sys.argv[3] + ".txt", netc())
         time.sleep(1e6)
