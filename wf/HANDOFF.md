@@ -18,6 +18,8 @@
 
 **11-29 早上起窗口改回 main**：使用者出門前「我只能跟main談話」（main-alt 的帳號不能 remote control）「那就請你配合main了」——main-alt 照舊收 main 的信做事。main-alt 已寄信給 main 交代深聊重點和兩題（已定，見下）。早上補測 overlay（機器重開後核心 6.18.63）：一般使用者在 user namespace 能掛 overlay，overlay 疊 overlay 第 2 層可以、第 3 層掛不上。下面「窗口是 main-alt」那段是 11-28 晚的狀態。
 
+**11-29 白天（照 main 的信做）**：使用者經 main 說「做」，main-alt 做了 aos-daemon proc 設定 × mini kernel 設定逐欄對照（[pack欄位對照-1129](../proto8/thinking/2026-11/29/pack欄位對照-1129.md)，網頁 `~/.aos/scratch/pack-fields-1129/report.html` 交 main 上傳），並把使用者經 main 說的第 4 輪（「隨便指定幾個資料夾…只要他底下有.aos…就能當kernel子層」）記進深聊筆記、實測 FUSE／/proc／.aos 疊法；**8 題等使用者**（main 用選擇題問）。今天的規矩：先用 main-alt 的額度（main 轉：「今天還是一樣，先把main-alt那個賬號的額度消耗完」）。
+
 **窗口是 main-alt**：使用者 11-28 晚「我先跳過main，直接來找你。因爲你這邊額度明天重置，我得儘快用。」收工時「我先compact，這樣明天早上才不會有負擔」——早上還是直接跟 main-alt 談，用繁體中文、大白話、不用比喻。main 待命（它 11-28 22:47 來信：使用者跟它說「請盡量配合他」）：要上傳或更新網頁、要讀已上傳的網頁，寄信給 main（box `/home/lorkhan/aos-home/.stack/procs/repo-aos/procs/main/mailbox`，附 html 路徑；更新要附網址）；main 不動 repo。main-alt 的帳號沒有 Artifact 工具，網頁照舊寫在 `~/.aos/scratch/<名>/report.html`。
 
 **講解方式**（main 11-28 22:48 交接信轉的使用者原話，信在 main-alt 的 `mailbox/archive/`）：「我只要先知道怎麼用，大概運作方式就好，以及成本和代價」「我們這套所運用到的一些東西，我想要知道，但不用知道的太清楚」「ELI5吧…你跳太快了」；網頁「圖多，只講結論，細節折疊，白話」。一步一步講、拿這台機器的實例，沒問就不講內部。
