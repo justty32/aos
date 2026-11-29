@@ -16,6 +16,8 @@
 
 **寫這條的是 main-alt**（家機 repo-aos 樹，Claude Code、帳號 `.claude-alt`；**模型現在是 Fable 5.2**，使用者 11-28 23:0x 用 `/model` 換的：「你現在是fable了」）。上一條（11-28）全文在 git 歷史 `abc26be28`，11-27 那天做了什麼、當天的 artifact 網址都在那條。
 
+**11-29 早上起窗口改回 main**：使用者出門前「我只能跟main談話」（main-alt 的帳號不能 remote control）「那就請你配合main了」——main-alt 照舊收 main 的信做事。main-alt 已寄信給 main 交代深聊重點和下面兩題。早上補測 overlay（機器重開後核心 6.18.63）：一般使用者在 user namespace 能掛 overlay，overlay 疊 overlay 第 2 層可以、第 3 層掛不上。下面「窗口是 main-alt」那段是 11-28 晚的狀態。
+
 **窗口是 main-alt**：使用者 11-28 晚「我先跳過main，直接來找你。因爲你這邊額度明天重置，我得儘快用。」收工時「我先compact，這樣明天早上才不會有負擔」——早上還是直接跟 main-alt 談，用繁體中文、大白話、不用比喻。main 待命（它 11-28 22:47 來信：使用者跟它說「請盡量配合他」）：要上傳或更新網頁、要讀已上傳的網頁，寄信給 main（box `/home/lorkhan/aos-home/.stack/procs/repo-aos/procs/main/mailbox`，附 html 路徑；更新要附網址）；main 不動 repo。main-alt 的帳號沒有 Artifact 工具，網頁照舊寫在 `~/.aos/scratch/<名>/report.html`。
 
 **講解方式**（main 11-28 22:48 交接信轉的使用者原話，信在 main-alt 的 `mailbox/archive/`）：「我只要先知道怎麼用，大概運作方式就好，以及成本和代價」「我們這套所運用到的一些東西，我想要知道，但不用知道的太清楚」「ELI5吧…你跳太快了」；網頁「圖多，只講結論，細節折疊，白話」。一步一步講、拿這台機器的實例，沒問就不講內部。
