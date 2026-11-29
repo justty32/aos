@@ -299,6 +299,12 @@ fable 只讀審查（沒有高風險）抓到的，照這個順序做：先在 `
 
 **README 第 10 條在這種擺法下變了**：agent 不是 init 了，所以 init 可以先起一隻網路 proc、再給 agent `net {"proc": 那隻}`（daemon 拒的只是「init 自己用 `net {"proc"}`」），工具在 agent 的包裡就進 agent 那份 network namespace；沒做。
 
+### 第三次審查（11-29 傍晚；fable 只讀 `a9be12166`）
+
+**沒有高風險，也沒有中風險**；未改動的副本 78/78、殘留 0。審查回答了四個重點：client「重送一次」不會讓東西跑兩次（重送只發生在 init 還沒讀到請求的情況；就算回覆真的丟了，重送的 `start` 撞到「名字已用」、`forget` 撞到「不是你起的」，`kill` 也只會落在同一個 agent 自己的名字上）；讀 `cgroup.events` 的路徑只用驗過的名字組、檔是核心產生的，工具離不開自己的 cgroup（天空裡沒有 cgroupfs、`mount -t cgroup2` 被拒）；FairCtl 的略過號碼牌不會漏、不會死結；前兩輪的修正沒有退步。
+
+低風險 7 條，**沒修、只記**（都碰不到別的 agent）：L-1 client 自己 30 秒逾時後沒關連線，晚到的回覆會被當成下一則的（跟舊 M-1 同類，要 daemon 一步非常慢才會發生）；L-2 重送沒有請求編號，極少數掉回覆時成功的 `start`／`forget` 會回報成失敗、`USR1` 這類訊號會送兩次；L-3 `closing` 後馬上重連可能拿到 `busy`（名額在 `finally` 才還）；L-4 讀不到 `state`／`cgroup.events` 時算成沒在跑（找不到 agent 能造成的方法）；L-5 每次 `start` 先數活的（最多 64×2 次讀 `/aos`）才做便宜的檢查；L-6 `kill`／`forget` 查完到輪到 ctl 之間，同一個 agent 別條連線可能已經換掉那個名字（只傷自己）；L-7 `run.py` 的 `hidden_in()` 兩個小地方（輸入是受信任的 `pack.json`）。
+
 ### 要改 daemon 才做得好的（這次都沒改 daemon）
 
 - **`ctl start` 的設定檔要主機路徑**（下面第 2 條）：init 只好在設定裡另外拿 `host_chan`、`host_packs`。daemon 收整份 JSON（或照寫的人的天空解路徑）就不用。
