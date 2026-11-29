@@ -17,11 +17,11 @@
    "ok": true
   },
   {
-   "name": "rofiles --at: a change made on the host side shows up inside (0.012 s after the write)",
+   "name": "rofiles --at: a change made on the host side shows up inside (0.01 s after the write)",
    "ok": true
   },
   {
-   "name": "rofiles --at, first look 1.5 s after the change: the full new content shows up (1.21 s after the write)",
+   "name": "rofiles --at, first look 1.5 s after the change: the full new content shows up (1.208 s after the write)",
    "ok": true
   },
   {
@@ -57,7 +57,7 @@
    "ok": true
   },
   {
-   "name": "sshfs --at: a change made on the host side shows up inside (0.011 s after the write)",
+   "name": "sshfs --at: a change made on the host side shows up inside (0.01 s after the write)",
    "ok": true
   },
   {
@@ -117,7 +117,7 @@
    "ok": true
   },
   {
-   "name": "leftovers: no pk1129v processes, mounts or temp folders; our daemon's scope aos-daemon-448860 gone",
+   "name": "leftovers: no pk1129v processes, mounts or temp folders; our daemon's scope aos-daemon-579862 gone",
    "ok": true
   }
  ],
@@ -128,8 +128,8 @@
    "gid": 1001
   },
   "daemon": {
-   "pid": 448860,
-   "cgroup": "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-448860.scope",
+   "pid": 579862,
+   "cgroup": "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-579862.scope",
    "exit": 0
   },
   "fuse_exit": {
@@ -140,31 +140,16 @@
    "rofiles": {
     "argv": [
      "rofiles-fuse",
-     "/tmp/pk1129v-2mwfq_wp/rofiles-src",
-     "/tmp/pk1129v-2mwfq_wp/rofiles-mnt",
+     "/tmp/pk1129v-acmf2uoz/rofiles-src",
+     "/tmp/pk1129v-acmf2uoz/rofiles-mnt",
      "-f",
      "-o",
      "fsname=pk1129vrofiles"
     ],
-    "positional_error": "pack: error: layer check failed:\n  /tmp/pk1129v-2mwfq_wp/rofiles-mnt is live (fuse file system): live layers are not stacked; give it a place with --at DST=/tmp/pk1129v-2mwfq_wp/rofiles-mnt (its .aos/at suggests /live/rofiles)",
+    "positional_error": "pack: error: layer check failed:\n  /tmp/pk1129v-acmf2uoz/rofiles-mnt is live (fuse file system): live layers are not stacked; give it a place with --at DST=/tmp/pk1129v-acmf2uoz/rofiles-mnt (its .aos/at suggests /live/rofiles)",
     "at_uid0": "version 1\nrofiles mirror of a host folder (verify)\n803 836 0:68 / /live/rofiles ro,nosuid,nodev,relatime - fuse pk1129vrofiles rw,user_id=1000,group_id=1001\n",
     "at_uid1": "cat: /live/rofiles/vdata/f.txt: Permission denied\nls: cannot access '/live/rofiles': Permission denied",
     "at_change": {
-     "first": "version 1\n",
-     "seen": [
-      [
-       -0.292,
-       "version 1\n"
-      ],
-      [
-       0.012,
-       "version 2, longer, changed on the host\n"
-      ]
-     ],
-     "got": 37957.340758942,
-     "delay_s": 0.012
-    },
-    "at_change_late": {
      "first": "version 1\n",
      "seen": [
       [
@@ -172,42 +157,57 @@
        "version 1\n"
       ],
       [
-       1.21,
+       0.01,
+       "version 2, longer, changed on the host\n"
+      ]
+     ],
+     "got": 38972.71017299,
+     "delay_s": 0.01
+    },
+    "at_change_late": {
+     "first": "version 1\n",
+     "seen": [
+      [
+       -0.292,
+       "version 1\n"
+      ],
+      [
+       1.208,
        "version 3, longer again, changed on the host\n"
       ]
      ],
-     "got": 37958.900047755,
-     "delay_s": 1.21
+     "got": 38974.223479563,
+     "delay_s": 1.208
     },
     "lat_us": {
      "host_src_open": 0.601,
-     "host_mnt_open": 7.824,
-     "at_open": 6.452,
-     "host_src_stat": 0.211,
-     "host_mnt_stat": 0.241,
+     "host_mnt_open": 7.614,
+     "at_open": 8.857,
+     "host_src_stat": 0.21,
+     "host_mnt_stat": 0.25,
      "at_stat": 0.231
     },
     "overlay_entry": {
      "type": "overlay",
      "lower": [
-      "/tmp/pk1129v-2mwfq_wp/rofiles-mnt/vdata",
-      "/tmp/pk1129v-2mwfq_wp/rofiles-other/vdata"
+      "/tmp/pk1129v-acmf2uoz/rofiles-mnt/vdata",
+      "/tmp/pk1129v-acmf2uoz/rofiles-other/vdata"
      ],
      "dst": "/vdata"
     },
-    "ov_refused": "ctl 'start /tmp/pk1129v-2mwfq_wp/v6.json': Input/output error: StartFailed overlay lower /tmp/pk1129v-2mwfq_wp/rofiles-mnt/vdata is a FUSE mount: refused (overlay would read it as the daemon, bypassing FUSE's own access check; bind it instead): Operation not permitted"
+    "ov_refused": "ctl 'start /tmp/pk1129v-acmf2uoz/v6.json': Input/output error: StartFailed overlay lower /tmp/pk1129v-acmf2uoz/rofiles-mnt/vdata is a FUSE mount: refused (overlay would read it as the daemon, bypassing FUSE's own access check; bind it instead): Operation not permitted"
    },
    "sshfs": {
     "argv": [
      "sshfs",
      "-f",
      "-o",
-     "ssh_command=/tmp/pk1129v-2mwfq_wp/fake-ssh,fsname=pk1129vsshfs",
-     "localhost:/tmp/pk1129v-2mwfq_wp/sshfs-src",
-     "/tmp/pk1129v-2mwfq_wp/sshfs-mnt"
+     "ssh_command=/tmp/pk1129v-acmf2uoz/fake-ssh,fsname=pk1129vsshfs",
+     "localhost:/tmp/pk1129v-acmf2uoz/sshfs-src",
+     "/tmp/pk1129v-acmf2uoz/sshfs-mnt"
     ],
-    "positional_error": "pack: error: layer check failed:\n  /tmp/pk1129v-2mwfq_wp/sshfs-mnt is live (fuse file system): live layers are not stacked; give it a place with --at DST=/tmp/pk1129v-2mwfq_wp/sshfs-mnt (its .aos/at suggests /live/sshfs)",
-    "at_uid0": "version 1\nsshfs mirror of a host folder (verify)\n803 836 0:68 / /live/sshfs ro,nosuid,nodev,relatime - fuse.sshfs pk1129vsshfs rw,user_id=1000,group_id=1001\n",
+    "positional_error": "pack: error: layer check failed:\n  /tmp/pk1129v-acmf2uoz/sshfs-mnt is live (fuse file system): live layers are not stacked; give it a place with --at DST=/tmp/pk1129v-acmf2uoz/sshfs-mnt (its .aos/at suggests /live/sshfs)",
+    "at_uid0": "version 1\nsshfs mirror of a host folder (verify)\n804 901 0:68 / /live/sshfs ro,nosuid,nodev,relatime - fuse.sshfs pk1129vsshfs rw,user_id=1000,group_id=1001\n",
     "at_uid1": "cat: /live/sshfs/vdata/f.txt: Permission denied\nls: cannot access '/live/sshfs': Permission denied",
     "at_change": {
      "first": "version 1\n",
@@ -217,12 +217,12 @@
        "version 1\n"
       ],
       [
-       0.011,
+       0.01,
        "version 2, longer, changed on the host\n"
       ]
      ],
-     "got": 37959.525025843,
-     "delay_s": 0.011
+     "got": 38974.837812906,
+     "delay_s": 0.01
     },
     "at_change_late": {
      "first": "version 1\n",
@@ -232,7 +232,7 @@
        "version 1\n"
       ],
       [
-       1.21,
+       1.209,
        "version 3,"
       ],
       [
@@ -240,13 +240,13 @@
        "version 3, longer again, changed on the host\n"
       ]
      ],
-     "got": 37961.567031907,
+     "got": 38976.883180177,
      "delay_s": 1.71
     },
     "lat_us": {
-     "host_src_open": 0.601,
-     "host_mnt_open": 21.931,
-     "at_open": 23.864,
+     "host_src_open": 0.611,
+     "host_mnt_open": 22.882,
+     "at_open": 23.754,
      "host_src_stat": 0.21,
      "host_mnt_stat": 0.25,
      "at_stat": 0.231
@@ -254,12 +254,12 @@
     "overlay_entry": {
      "type": "overlay",
      "lower": [
-      "/tmp/pk1129v-2mwfq_wp/sshfs-mnt/vdata",
-      "/tmp/pk1129v-2mwfq_wp/sshfs-other/vdata"
+      "/tmp/pk1129v-acmf2uoz/sshfs-mnt/vdata",
+      "/tmp/pk1129v-acmf2uoz/sshfs-other/vdata"
      ],
      "dst": "/vdata"
     },
-    "ov_refused": "ctl 'start /tmp/pk1129v-2mwfq_wp/v12.json': Input/output error: StartFailed overlay lower /tmp/pk1129v-2mwfq_wp/sshfs-mnt/vdata is a FUSE mount: refused (overlay would read it as the daemon, bypassing FUSE's own access check; bind it instead): Operation not permitted"
+    "ov_refused": "ctl 'start /tmp/pk1129v-acmf2uoz/v12.json': Input/output error: StartFailed overlay lower /tmp/pk1129v-acmf2uoz/sshfs-mnt/vdata is a FUSE mount: refused (overlay would read it as the daemon, bypassing FUSE's own access check; bind it instead): Operation not permitted"
    }
   },
   "io": {
@@ -271,13 +271,13 @@
    "user_service_subtree_control": "cpu memory pids",
    "root_subtree_control": "cpu memory pids",
    "root_controllers": "cpuset cpu io memory hugetlb pids rdma misc dmem",
-   "daemon_cgroup": "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-448860.scope",
+   "daemon_cgroup": "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-579862.scope",
    "daemon_cgroup_controllers": "cpu memory pids",
    "systemd_user_service": "Delegate=yes\nDelegateControllers=cpu memory pids",
-   "error": "ctl 'start /tmp/pk1129v-2mwfq_wp/v13.json': Input/output error: CgroupLimitFailed io.max=259:0 rbps=1048576: No such file or directory (that controller is not delegated here)"
+   "error": "ctl 'start /tmp/pk1129v-acmf2uoz/v13.json': Input/output error: CgroupLimitFailed io.max=259:0 rbps=1048576: No such file or directory (that controller is not delegated here)"
   },
   "proc_hide": {
-   "build_stdout": "built /tmp/pk1129v-2mwfq_wp/pp/pack.json in 1.1 ms\nlayers: host(base), prochide(static), tools(live)\nentries: 23 (bind 15, dev 1, proc 1, symlink 5, tmpfs 1)\nwinners: 0\nhidden: /proc/interrupts empty-file prochide (procfs); /proc/stat empty-file prochide (procfs); /proc/self skipped-symlink prochide; /proc/nothere absent prochide; /dev/full empty-file prochide (dev)\nnote: hide /proc/self: it is a symlink in the pack's proc; not hidden\nnote: --at /vtools=/tmp/pk1129v-2mwfq_wp/tools has no .aos/ (taken as is)\n",
+   "build_stdout": "built /tmp/pk1129v-acmf2uoz/pp/pack.json in 1.1 ms\nlayers: host(base), prochide(static), tools(live)\nentries: 23 (bind 15, dev 1, proc 1, symlink 5, tmpfs 1)\nwinners: 0\nhidden: /proc/interrupts empty-file prochide (procfs); /proc/stat empty-file prochide (procfs); /proc/self skipped-symlink prochide; /proc/nothere absent prochide; /dev/full empty-file prochide (dev)\nnote: hide /proc/self: it is a symlink in the pack's proc; not hidden\nnote: --at /vtools=/tmp/pk1129v-acmf2uoz/tools has no .aos/ (taken as is)\n",
    "host_sizes": {
     "/proc/interrupts": 16216,
     "/proc/stat": 3471
@@ -288,7 +288,7 @@
       "rc": 0,
       "lines": 11,
       "err": "",
-      "first": "top - 18:03:50 up 10:32,  0 users,  load average: 2.71, 2.67, 2.73",
+      "first": "top - 18:20:45 up 10:49,  0 users,  load average: 3.40, 2.56, 2.39",
       "has_load_line": true,
       "has_cpu_line": true,
       "has_mem_line": true
@@ -321,7 +321,7 @@
       "rc": 0,
       "lines": 1,
       "err": "",
-      "first": " 18:03:50 up 10:32,  0 users,  load average: 2.71, 2.67, 2.73"
+      "first": " 18:20:45 up 10:49,  0 users,  load average: 3.40, 2.56, 2.39"
      },
      "free -m": {
       "rc": 0,
@@ -342,9 +342,9 @@
       "first": "16"
      },
      "python os.getloadavg()": [
-      2.7080078125,
-      2.67041015625,
-      2.732421875
+      3.40185546875,
+      2.56005859375,
+      2.3935546875
      ],
      "python os.cpu_count()": 16,
      "sizes": {
@@ -403,7 +403,7 @@
       "rc": 0,
       "lines": 1,
       "err": "",
-      "first": " 18:03:50 up 10:32,  0 users,  load average: 2.71, 2.67, 2.73"
+      "first": " 18:20:45 up 10:49,  0 users,  load average: 3.40, 2.56, 2.39"
      },
      "free -m": {
       "rc": 0,
@@ -424,9 +424,9 @@
       "first": "16"
      },
      "python os.getloadavg()": [
-      2.7080078125,
-      2.67041015625,
-      2.732421875
+      3.40185546875,
+      2.56005859375,
+      2.3935546875
      ],
      "python os.cpu_count()": 16,
      "sizes": {
@@ -476,5 +476,5 @@
    "scope_left": []
   }
  },
- "seconds": 6.6
+ "seconds": 6.4
 }

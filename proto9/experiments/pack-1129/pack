@@ -652,6 +652,48 @@ def write_out(out, fill, pack):
             shutil.rmtree(old, ignore_errors=True)
 
 
+def alias_notes(h, real, binds, hides, skip=()):
+    """L-1 of the third review of rule 10: a hide covers one path only. h shows real (a path in the binds' SRC terms);
+    binds: (what, dst, src) of the sky. Every other DST where the same thing (or a folder in it) shows, and no hide
+    covers, gets a note line: built anyway (the same source bound twice is an open question, aos-daemon side too)."""
+    out, seen = [], set()
+    for what, dst, src in binds:
+        if not (isinstance(src, str) and isinstance(dst, str) and src.startswith("/")):
+            continue
+        pre = src.rstrip("/")
+        if real == src or real.startswith(pre + "/"):
+            alias, how = norm_abs(dst + real[len(pre):]), "the same thing"
+        elif src.startswith(real.rstrip("/") + "/"):
+            alias, how = dst, "a folder inside it (%s)" % src
+        else:
+            continue
+        if alias == h or alias in skip or alias in seen or any(alias == x or alias.startswith(x.rstrip("/") + "/") for x in hides):
+            continue
+        seen.add(alias)
+        out.append("hide %s: %s is also at %s in this pack (%s %s=%s); that path is not hidden (a hide covers only "
+                   "the path given: add --hide %s if it should be)" % (h, how, alias, what, dst, src, alias))
+    return out
+
+
+def drop_under_hides(entries, hidden_lines, notes, dir_src):
+    """L-2 of the third review of rule 10: a hide under another hide's empty folder (--hide /w/a --hide /w/a/b) cannot
+    be mounted (its mount point is in the read-only hide-dir: aos-daemon fails EROFS) and is covered anyway: dropped,
+    with a note. entries: the hide binds (changed in place); returns the hidden lines without the dropped ones."""
+    dirs = [e["dst"] for e in entries if e["src"] == dir_src]
+    dropped = {}
+    for e in list(entries):
+        top = next((d for d in dirs if e["dst"].startswith(d + "/")), None)
+        if top:
+            entries.remove(e)
+            dropped[e["dst"]] = top
+            notes.append("hide %s: under the hide %s, which covers it already (an empty folder); dropped" % (e["dst"], top))
+    out = []
+    for l in hidden_lines:
+        d = next((d for d in dropped if l.startswith(d + " ")), None)
+        out.append(l if d is None else "%s under-hide %s" % (d, dropped[d]))
+    return out
+
+
 def build_inside(args):
     """--inside PARENT: a child pack for `pack run --in NAME` (aos-daemon `start -in NAME`): the daemon replays the parent
     proc's ns first, so this pack only narrows it. Every path here is a path in the parent's sky: --hide binds the
@@ -717,6 +759,7 @@ def build_inside(args):
     # H-1 of the first review of rule 10: shallow first (stable), so a place is mounted before what goes on it
     rws.sort(key=lambda x: mount_depth(x[0]))
     ns += [{"type": "bind", "src": src, "dst": dst, "rw": True} for dst, src in rws]
+    looks = []  # (hide, the path in the parent's sky it shows)
     for h in args.hide or []:
         if not h.startswith("/") or norm_abs(h) == "/":
             raise PackError("--hide wants an absolute path other than / (got %r)" % h)
@@ -729,6 +772,7 @@ def build_inside(args):
             notes.append("hide %s: the same thing is still at %s in this pack (the parent's path; the parent's ns is "
                          "replayed first): a hide covers only the path given" % (h, look))
         k = kind_in_parent(look)
+        looks.append((h, look))
         if k in ("dir", "file"):
             ns.append({"type": "bind", "src": "/.aos/pack/hide-" + k, "dst": h})
             hidden_lines.append("%s empty-%s --hide%s" % (h, k, tag))
@@ -738,7 +782,23 @@ def build_inside(args):
             hidden_lines.append("%s skipped-symlink --hide%s" % (h, tag))
             notes.append("hide %s: %s in the parent's sky; not hidden" % (
                 h, "a symlink is on the way" if k == "via-symlink" else "it is a symlink"))
-    # N-1: the child's covers against the parent's writable places and its own (paths in the parent's sky)
+    # L-2 of the third review of rule 10: a hide under another hide's empty folder: dropped (it could not be mounted)
+    hide_binds = [e for e in ns if e["type"] == "bind" and not e.get("rw")]
+    hidden_lines = drop_under_hides(hide_binds, hidden_lines, notes, "/.aos/pack/hide-dir")
+    ns = [e for e in ns if e.get("rw") or e in hide_binds]
+    # L-1 of the third review of rule 10: other paths of what a hide covers (this pack's --rw places, in the parent's
+    # sky terms; the parent's binds, in host terms), not covered by any hide: said, not refused
+    all_hides = [h for h, _ in looks] + [e["dst"] for e in pns if e["type"] == "bind"
+                                         and os.path.basename(str(e.get("src", ""))) in ("hide-dir", "hide-file")]
+    pbinds = [("the parent's bind", e["dst"], e["src"]) for e in pns if e["type"] == "bind"
+              and os.path.basename(str(e.get("src", ""))) not in ("hide-dir", "hide-file")]
+    pbinds += [("the parent's overlay", e["dst"], l) for e in pns if e["type"] == "overlay" for l in e.get("lower", [])]
+    for h, look in looks:
+        notes += alias_notes(h, look, [("--rw", d, s) for d, s in rws], all_hides)
+        e = entry_at(look)
+        if e is not None and e["type"] == "bind" and isinstance(e.get("src"), str):
+            real = norm_abs(e["src"].rstrip("/") + look[len(e["dst"]):]) if e["dst"] != "/" else norm_abs(e["src"] + look)
+            notes += alias_notes(h, real, [b for b in pbinds if b[1] != e["dst"]], all_hides, skip=(look,))    # N-1: the child's covers against the parent's writable places and its own (paths in the parent's sky)
     deep = deep_cover_problems(ns, places=pns, extra=[("hide (--hide)", expand_hide(h)) for h in args.hide or []])
     if deep:
         raise PackError("%s; refused:\n  %s" % (DEEP_COVER, "\n  ".join(deep)))
@@ -1034,6 +1094,19 @@ def build(args):
         else:
             hidden_lines.append("%s skipped-symlink %s" % (h, who))
             notes.append("hide %s: it is a symlink in the merged view (from %s); not hidden" % (h, owner))
+    # L-2 of the third review of rule 10: a hide under another hide's empty folder: dropped (it could not be mounted)
+    hidden_lines = drop_under_hides(hide_entries, hidden_lines, notes, hide_dir)
+    # L-1 of the third review of rule 10: a hide in an --at/--rw place covers that path only; the same folder bound
+    # at another place (or a layer bind of it) still shows it there: said, not refused
+    sky_binds = [(opt, dst, src) for opt, dst, src in places]
+    sky_binds += [("layer bind", e["dst"], e["src"]) for e in entries if e.get("type") == "bind"]
+    sky_binds += [("layer overlay", e["dst"], l) for e in entries if e.get("type") == "overlay" for l in e.get("lower", [])]
+    for h in dict.fromkeys(x for x, _, _ in hides):
+        pl = place_of(h)
+        if pl and not any(h.startswith(x + "/") for x, _, _ in hides):  # one under another hide: that one says it
+            opt, dst, src = pl
+            notes += alias_notes(h, norm_abs(src.rstrip("/") + h[len(dst):]) if h != dst else src,
+                                 [b for b in sky_binds if b != pl], [x for x, _, _ in hides])
 
     tmp_size = args.tmp_size or next((bj["tmp_size"] for _, _, bj in reversed(outers) if bj.get("tmp_size")), "64m")
     ns = list(entries)
@@ -1901,6 +1974,21 @@ def inner_symlink_problems(seq, n_places, extra, syms):
                                  % (what, d, " (in the writable place %s)" % h["dst"] if h is not None and h.get("rw")
                                     else "", d))
             break
+    # L-3 of the third review of rule 10: a child's bind SRC is a path in the parent's sky, walked the same way (any
+    # symlink part refused, the last one too): aos-daemon refuses it at start as well, but the proc could have put it
+    # there (a writable place of the parent), and this says which part
+    for e in seq[n_places:] if n_places else []:
+        s = e.get("src")
+        if e.get("type") != "bind" or not isinstance(s, str) or not dst_normal(s):
+            continue
+        parts = s.strip("/").split("/") if s != "/" else []
+        for k in range(1, len(parts) + 1):
+            p = "/" + "/".join(parts[:k])
+            if kind_at(p, n_places) == "symlink":
+                probs.append("%s %s: its source %s %s %s, a symlink in the parent's sky (the parent's proc can repoint "
+                             "it): give the real path" % (cover_kind(e), e["dst"], s, "is" if k == len(parts)
+                                                          else "goes through", p))
+                break
     return probs
 
 

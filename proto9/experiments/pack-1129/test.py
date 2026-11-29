@@ -523,6 +523,9 @@ def sec_tests(x, tmp):
     if os.environ.get("PK_TEST_N1R3_ONLY"):  # only the checks from the second review of rule 10
         n1r3_tests(x, P, L, pack_cmd, edit_json, no_tb)
         return
+    if os.environ.get("PK_TEST_N1R4_ONLY"):  # only the checks from the third review of rule 10
+        n1r4_tests(x, P, L, pack_cmd, edit_json, no_tb)
+        return
     # H1: an outer/parent pack's locks.cgroup key is a file name under limits/cgroup/, never a path
     build(P("h1o"), L("hello"))
     edit_json(P("h1o/pack.json"), lambda j: j.update(locks={"cgroup": {"../../../../pwned-h1": "x"}}))
@@ -1014,6 +1017,7 @@ def sec_tests(x, tmp):
     round6_tests(x, P, L, pack_cmd, edit_json, no_tb)
     n1r2_tests(x, P, L, pack_cmd, edit_json, no_tb)
     n1r3_tests(x, P, L, pack_cmd, edit_json, no_tb)
+    n1r4_tests(x, P, L, pack_cmd, edit_json, no_tb)
 
 
 def n1r2_tests(x, P, L, pack_cmd, edit_json, no_tb):
@@ -1210,6 +1214,81 @@ def n1r3_tests(x, P, L, pack_cmd, edit_json, no_tb):
     check("sec N-1 r3 L-3: the --rw advice says 'instead of --rw /w=W'; rule 9 does not print a line twice",
           refused(ra, word="instead of --rw /w=") and rb.returncode == 2 and lines and len(lines) == len(set(lines)),
           (ra.stderr[-300:], rb.stderr[-600:]))
+
+
+def n1r4_tests(x, P, L, pack_cmd, edit_json, no_tb):
+    """The third review of rule 10: L-1 (a hide does not cover another path of the same folder: said at build), L-2 (a
+    hide under another hide: dropped with a note, the pack starts), L-3 (a child's --rw SRC through a symlink in the
+    parent's sky: refused at build --inside and at run --in)."""
+    envd = dict(os.environ, AOS_DAEMON=x.d.dir)
+
+    def notes(out):
+        try:
+            with open(os.path.join(out, "aos", "notes")) as f:
+                return f.read()
+        except OSError:
+            return ""
+
+    # L-1: --rw /w=W --rw /w2=W --hide /w/secret: /w2/secret is the same folder, not hidden; a note says so
+    W = P("r4w")
+    os.makedirs(W + "/secret")
+    os.makedirs(W + "/d1/sub")
+    r = pack_cmd("build", "-o", P("r4l1"), "--base", "/", "--rw", "/w=" + W, "--rw", "/w2=" + W, "--hide", "/w/secret")
+    n = notes(P("r4l1"))
+    check("sec N-1 r4 L-1: --rw /w=W --rw /w2=W --hide /w/secret: builds, a note names /w2/secret (not hidden)",
+          r.returncode == 0 and "/w2/secret" in n and "not hidden" in n, (r.returncode, r.stderr[-300:], n))
+    # the child: --inside P --rw /c=/w --hide /w/d1: /c/d1 is the same folder
+    build(P("r4par"), "--base", "/", L("hello"), "--rw", "/w=" + W)
+    r = pack_cmd("build", "-o", P("r4kid"), "--inside", P("r4par"), "--rw", "/c=/w", "--hide", "/w/d1")
+    n = notes(P("r4kid"))
+    check("sec N-1 r4 L-1: child --inside P --rw /c=/w --hide /w/d1: builds, a note names /c/d1 (not hidden)",
+          r.returncode == 0 and "/c/d1" in n and "not hidden" in n, (r.returncode, r.stderr[-300:], n))
+
+    # L-2: --hide /w/a --hide /w/a/b: the deeper one is dropped (with a note), and the pack starts
+    W2 = P("r4w2")
+    os.makedirs(W2 + "/a/b")
+    r = pack_cmd("build", "-o", P("r4l2"), "--base", "/", L("hello"), "--rw", "/w=" + W2, "--hide", "/w/a",
+                 "--hide", "/w/a/b")
+    ok = r.returncode == 0
+    dsts = [e["dst"] for e in load(P("r4l2"))["ns"]] if ok else []
+    rr = pack_cmd("run", P("r4l2"), "--", "/bin/ls", "-A", "/w/a") if ok else None
+    check("sec N-1 r4 L-2: --hide /w/a --hide /w/a/b: /w/a/b dropped with a note, the pack starts (/w/a empty)",
+          ok and "/w/a/b" not in dsts and "/w/a" in dsts and "/w/a/b" in notes(P("r4l2")) and rr.returncode == 0
+          and rr.stdout.strip() == "", (r.returncode, r.stderr[-300:], dsts, rr and (rr.returncode, rr.stderr[-300:])))
+
+    # L-3 at build --inside: the child's --rw SRC goes through a symlink in the parent's writable source
+    W3 = P("r4w3")
+    os.makedirs(W3 + "/real")
+    os.makedirs(W3 + "/x")
+    os.symlink("real", W3 + "/ln")
+    build(P("r4par3"), "--base", "/", L("hello"), "--rw", "/w=" + W3)
+    r = pack_cmd("build", "-o", P("r4l3"), "--inside", P("r4par3"), "--rw", "/c=/w/ln")
+    check("sec N-1 r4 L-3: child --rw /c=/w/ln (W/ln a symlink in the parent's --rw source): build --inside refused",
+          r.returncode == 2 and no_tb(r) and "symlink" in r.stderr and not os.path.lexists(P("r4l3/pack.json")),
+          (r.returncode, r.stderr[-300:]))
+    # L-3 at run --in: built fine (/w/x a folder), then W/x becomes a symlink: run --in refused, nothing ran
+    build(P("r4kid3"), "--inside", P("r4par3"), "--rw", "/c=/w/x")
+    os.rmdir(W3 + "/x")
+    os.symlink("real", W3 + "/x")
+    path, _ = pk.proc_config(load(P("r4par3")), "r4par3", ["/usr/bin/sleep", "600"], "/", P(""))
+    x.d.ctl("start " + path)
+    t_end = time.monotonic() + 10
+    while (x.d.read("r4par3", "state") or "").strip() != "alive" and time.monotonic() < t_end:
+        time.sleep(0.01)
+    try:
+        r = pack_cmd("run", P("r4kid3"), "--reuse", "--in", "r4par3", "--name", "r4kid3", "--", "/bin/echo", "RAN",
+                     env=envd)
+    finally:
+        try:
+            x.d.ctl("kill r4par3 KILL")
+            x.d.wait_dead("r4par3", 5)
+            x.d.ctl("forget -k r4par3")
+        except pk.PackError:
+            pass
+    check("sec N-1 r4 L-3: child --rw /c=/w/x, then W/x becomes a symlink: run --in refused by the tool, nothing ran",
+          r.returncode == 2 and no_tb(r) and "symlink" in r.stderr and "RAN" not in r.stdout
+          and "StartFailed" not in r.stderr,  # the tool says it, not only aos-daemon (it refuses too: O_NOFOLLOW)
+          (r.returncode, r.stdout[-200:], r.stderr[-300:]))
 
 
 def round6_tests(x, P, L, pack_cmd, edit_json, no_tb):
