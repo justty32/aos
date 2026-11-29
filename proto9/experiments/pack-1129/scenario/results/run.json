@@ -29,7 +29,7 @@
   {
    "name": "the tool's /proc/self/cgroup is the chain .../p-agent-N/p-tool1-M/self",
    "ok": true,
-   "detail": "user-1000.slice/user@1000.service/app.slice/aos-daemon-7520.scope/p-agent-1/p-tool1-3/self"
+   "detail": "er-1000.slice/user@1000.service/app.slice/aos-daemon-172632.scope/p-agent-1/p-tool1-3/self"
   },
   {
    "name": "memory: effective = the smaller one (200 MB: killed in the tool under 128M, fine in the agent under 512M)",
@@ -44,7 +44,7 @@
   {
    "name": "cpu: the tool gets about 25% of a CPU, the agent about 50%",
    "ok": true,
-   "detail": "tool 0.248, agent 0.503 (busy loop 0.4 s each)"
+   "detail": "tool 0.224, agent 0.478 (busy loop 0.4 s each)"
   },
   {
    "name": "net: none in both (the tool has only lo, connect fails; it shares the agent's netns)",
@@ -84,22 +84,22 @@
   {
    "name": "/live/b read from the live proc (status changes, sock answers, its host PID)",
    "ok": true,
-   "detail": "tick 2 time 1795943253.166 pid 7489 -> tick 3 time 1795943253.666 pid 7489; sock 'liveproc pid 7489 answer 1'"
+   "detail": "tick 2 time 1795944598.004 pid 172604 -> tick 3 time 1795944598.504 pid 172604; sock 'liveproc pid 172604 answer 1'"
   },
   {
    "name": "/work/c read and written (a --rw folder of the host)",
    "ok": true,
-   "detail": "host result.txt: 'tool C was here; input was: input from the host for /work/c: nonce-7427-ac1cb8e0'"
+   "detail": "host result.txt: 'tool C was here; input was: input from the host for /work/c: nonce-172581-64c869'"
   },
   {
    "name": "the basket received the launcher's drop (the watcher renamed it to .told)",
    "ok": true,
-   "detail": "['34585.404602-10-tool.drop.told'], argv ['/usr/local/bin/tool', 'summarize', '/data/a']"
+   "detail": "['35930.235651-10-tool.drop.told'], argv ['/usr/local/bin/tool', 'summarize', '/data/a']"
   },
   {
    "name": "the watcher (a proc started -in the agent, cgroup under the agent's) noticed it",
    "ok": true,
-   "detail": "39.3 ms after the drop; watcher cgroup /cgroup/p-agent-1/p-watcher-2"
+   "detail": "57.4 ms after the drop; watcher cgroup /cgroup/p-agent-1/p-watcher-2"
   },
   {
    "name": "the agent was notified and handled it, with one fake LLM request through /llm",
@@ -109,7 +109,7 @@
   {
    "name": "the tool did not wait: launcher passed in < 5 ms, the tool was dead before the agent finished handling",
    "ok": true,
-   "detail": "launcher 30.0 us; tool dead 950 ms before handled"
+   "detail": "launcher 29.0 us; tool dead 966 ms before handled"
   },
   {
    "name": "measurements done (start times, launcher, watcher latency 20 of 20)",
@@ -123,60 +123,60 @@
   }
  ],
  "numbers": {
-  "llm_kernel_start_ms": 61.8,
-  "pack_build_3_ms": 134.1,
-  "daemon_up_to_exit_s": 10.08,
-  "chain_ms (tool call -> agent handled it; includes think)": 1573.4,
-  "chain_ms (tool call -> agent notified)": 42.1,
-  "tool_call_to_dead_ms": 623.9,
-  "ctl_start_in_ms (write -> exec'd)": 2.63,
-  "drop_to_notified_ms (the story's drop)": 39.4,
-  "launcher_drop_us (inside the launcher: start -> note renamed)": 30.0,
-  "launcher_to_tool_main_ms (incl. python start)": 14.61,
-  "llm_request_ms (llm_ask.py process, one fake request)": 31.2,
+  "llm_kernel_start_ms": 51.4,
+  "pack_build_3_ms": 141.8,
+  "daemon_up_to_exit_s": 10.02,
+  "chain_ms (tool call -> agent handled it; includes think)": 1588.3,
+  "chain_ms (tool call -> agent notified)": 59.4,
+  "tool_call_to_dead_ms": 622.6,
+  "ctl_start_in_ms (write -> exec'd)": 1.86,
+  "drop_to_notified_ms (the story's drop)": 57.5,
+  "launcher_drop_us (inside the launcher: start -> note renamed)": 29.0,
+  "launcher_to_tool_main_ms (incl. python start)": 14.05,
+  "llm_request_ms (llm_ask.py process, one fake request)": 28.7,
   "m_start_ms": {
    "direct subprocess": {
     "n": 20,
     "median": 0.218,
-    "p90": 0.355,
-    "min": 0.177,
-    "max": 0.357
+    "p90": 0.284,
+    "min": 0.174,
+    "max": 0.33
    },
    "start (top level, agent pack)": {
     "n": 20,
-    "median": 2.935,
-    "p90": 3.136,
-    "min": 2.583,
-    "max": 3.208
+    "median": 2.901,
+    "p90": 3.119,
+    "min": 2.632,
+    "max": 3.32
    },
    "start -in agent (tool pack)": {
     "n": 20,
-    "median": 2.909,
-    "p90": 3.217,
-    "min": 2.599,
-    "max": 3.276
+    "median": 2.753,
+    "p90": 3.272,
+    "min": 2.653,
+    "max": 3.559
    },
    "start call only (-> exec'd)": {
     "n": 20,
-    "median": 1.752,
-    "p90": 2.064,
-    "min": 1.454,
-    "max": 2.1
+    "median": 1.585,
+    "p90": 2.123,
+    "min": 1.504,
+    "max": 2.299
    }
   },
   "m_launcher": {
    "ms": {
     "direct /usr/bin/true": {
      "n": 200,
-     "median": 0.331,
-     "p90": 0.401,
-     "min": 0.153
+     "median": 0.227,
+     "p90": 0.347,
+     "min": 0.145
     },
     "launcher /usr/local/bin/noop": {
      "n": 200,
-     "median": 0.586,
-     "p90": 0.686,
-     "min": 0.295
+     "median": 0.388,
+     "p90": 0.554,
+     "min": 0.298
     }
    },
    "notes_written": 210
@@ -187,41 +187,41 @@
    "dropper_exit": "code 0",
    "drop_to_notified_ms": {
     "n": 20,
-    "median": 113.601,
-    "p90": 193.049,
-    "min": 22.762,
-    "max": 199.32
+    "median": 131.873,
+    "p90": 187.429,
+    "min": 4.333,
+    "max": 196.355
    },
    "drop_to_seen_ms": {
     "n": 20,
-    "median": 113.447,
-    "p90": 192.892,
-    "min": 22.615,
-    "max": 199.11
+    "median": 131.607,
+    "p90": 187.257,
+    "min": 4.176,
+    "max": 196.185
    },
    "seen_to_notified_ms": {
     "n": 20,
-    "median": 0.2,
-    "p90": 0.329,
-    "min": 0.147,
-    "max": 0.36
+    "median": 0.169,
+    "p90": 0.318,
+    "min": 0.138,
+    "max": 0.328
    }
   },
   "start_call_split_ms (start -in /bin/true: whole call; ctl write alone; the rest = the hop)": {
    "whole": {
     "n": 20,
-    "median": 1.744,
-    "p90": 2.058
+    "median": 1.578,
+    "p90": 2.117
    },
    "ctl": {
     "n": 20,
-    "median": 1.687,
-    "p90": 2.001
+    "median": 1.504,
+    "p90": 2.057
    },
    "rest": {
     "n": 20,
-    "median": 0.059,
-    "p90": 0.089
+    "median": 0.061,
+    "p90": 0.09
    }
   },
   "timeline_ms": [
@@ -234,40 +234,40 @@
     0.1
    ],
    [
-    "drop written by the launcher",
-    2.8
+    "ctl start returned (tool exec'd)",
+    1.9
    ],
    [
-    "ctl start returned (tool exec'd)",
-    2.8
+    "drop written by the launcher",
+    2.0
    ],
    [
     "tool main() started",
-    17.4
+    16.0
    ],
    [
     "watcher saw the drop",
-    42.0
+    59.4
    ],
    [
     "agent notified",
-    42.2
+    59.5
    ],
    [
     "llm answered",
-    73.5
+    88.3
    ],
    [
     "tool finished its work",
-    619.3
+    618.1
    ],
    [
     "agent: tool proc dead",
-    624.1
+    622.6
    ],
    [
     "agent handled it",
-    1573.6
+    1588.4
    ]
   ],
   "llm_kernel_last_line": "llm-kernel: pk1129s-llm: 1 answered (fake), 0 refused, 0 upstream errors; 1 of 5 used",
@@ -277,47 +277,47 @@
   "timeline": [
    [
     "watcher hello",
-    34585.401845495
+    35930.233690724
    ],
    [
     "agent: tool call (ctl start -in)",
-    34585.401991358
-   ],
-   [
-    "drop written by the launcher",
-    34585.404602
+    35930.233765374
    ],
    [
     "ctl start returned (tool exec'd)",
-    34585.404623193
+    35930.23562662
+   ],
+   [
+    "drop written by the launcher",
+    35930.235651
    ],
    [
     "tool main() started",
-    34585.419213211
+    35930.249697357
    ],
    [
     "watcher saw the drop",
-    34585.443885308
+    35930.2930776
    ],
    [
     "agent notified",
-    34585.444048813
+    35930.293192104
    ],
    [
     "llm answered",
-    34585.475313503
+    35930.322002728
    ],
    [
     "tool finished its work",
-    34586.021125525
+    35930.851759013
    ],
    [
     "agent: tool proc dead",
-    34586.025896425
+    35930.856338415
    ],
    [
     "agent handled it",
-    34586.97540256
+    35931.822079907
    ]
   ],
   "events": [],
@@ -336,7 +336,7 @@
    },
    "tool_path": "../libexec/scn/drop",
    "winners": "/usr/local/bin/tool c over b,a\n",
-   "cgroup_self": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-7520.scope/p-agent-1/self",
+   "cgroup_self": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-172632.scope/p-agent-1/self",
    "cgroup_dir": "/cgroup/p-agent-1",
    "cgroup_files": {
     "cpu.max": "50000 100000",
@@ -354,7 +354,7 @@
     "code": 0,
     "out": "209715200"
    },
-   "cpu_share": 0.503,
+   "cpu_share": 0.478,
    "net_devs": [
     "lo"
    ]
@@ -362,243 +362,243 @@
   "start_calls": [
    [
     "watcher",
-    35.491,
-    35.31
+    20.527,
+    20.412
    ],
    [
     "tool1",
-    2.622,
-    2.41
+    1.854,
+    1.746
    ],
    [
     "mtop0",
-    28.024,
-    27.759
+    31.362,
+    31.027
    ],
    [
     "min0",
-    1.77,
-    1.672
+    1.913,
+    1.837
    ],
    [
     "mtop1",
-    1.893,
-    1.698
+    1.813,
+    1.685
    ],
    [
     "min1",
-    1.812,
-    1.725
-   ],
-   [
-    "mtop2",
-    1.645,
-    1.464
-   ],
-   [
-    "min2",
-    1.985,
-    1.896
-   ],
-   [
-    "mtop3",
-    1.733,
-    1.549
-   ],
-   [
-    "min3",
-    1.601,
-    1.513
-   ],
-   [
-    "mtop4",
-    1.742,
-    1.564
-   ],
-   [
-    "min4",
-    2.092,
-    2.003
-   ],
-   [
-    "mtop5",
-    1.888,
-    1.703
-   ],
-   [
-    "min5",
-    1.694,
-    1.632
-   ],
-   [
-    "mtop6",
-    1.854,
-    1.735
-   ],
-   [
-    "min6",
-    1.537,
-    1.476
-   ],
-   [
-    "mtop7",
-    1.956,
-    1.84
-   ],
-   [
-    "min7",
-    1.448,
-    1.386
-   ],
-   [
-    "mtop8",
-    1.581,
-    1.458
-   ],
-   [
-    "min8",
-    1.524,
-    1.464
-   ],
-   [
-    "mtop9",
-    1.796,
-    1.646
-   ],
-   [
-    "min9",
-    1.519,
-    1.459
-   ],
-   [
-    "mtop10",
-    1.736,
-    1.62
-   ],
-   [
-    "min10",
-    1.744,
+    1.772,
     1.687
    ],
    [
+    "mtop2",
+    1.928,
+    1.8
+   ],
+   [
+    "min2",
+    2.117,
+    2.057
+   ],
+   [
+    "mtop3",
+    1.832,
+    1.713
+   ],
+   [
+    "min3",
+    1.852,
+    1.795
+   ],
+   [
+    "mtop4",
+    1.717,
+    1.537
+   ],
+   [
+    "min4",
+    1.555,
+    1.479
+   ],
+   [
+    "mtop5",
+    1.89,
+    1.764
+   ],
+   [
+    "min5",
+    1.855,
+    1.795
+   ],
+   [
+    "mtop6",
+    1.491,
+    1.373
+   ],
+   [
+    "min6",
+    1.966,
+    1.876
+   ],
+   [
+    "mtop7",
+    1.55,
+    1.424
+   ],
+   [
+    "min7",
+    1.537,
+    1.469
+   ],
+   [
+    "mtop8",
+    1.565,
+    1.428
+   ],
+   [
+    "min8",
+    1.506,
+    1.446
+   ],
+   [
+    "mtop9",
+    2.125,
+    1.928
+   ],
+   [
+    "min9",
+    1.56,
+    1.496
+   ],
+   [
+    "mtop10",
+    1.538,
+    1.41
+   ],
+   [
+    "min10",
+    1.584,
+    1.524
+   ],
+   [
     "mtop11",
-    1.473,
-    1.356
+    1.886,
+    1.764
    ],
    [
     "min11",
-    1.902,
-    1.844
+    2.291,
+    2.232
    ],
    [
     "mtop12",
-    1.874,
-    1.759
+    1.599,
+    1.432
    ],
    [
     "min12",
-    2.058,
-    2.001
+    1.514,
+    1.454
    ],
    [
     "mtop13",
-    1.971,
-    1.857
+    1.811,
+    1.69
    ],
    [
     "min13",
-    2.01,
-    1.953
+    1.499,
+    1.441
    ],
    [
     "mtop14",
-    1.95,
-    1.835
+    1.738,
+    1.611
    ],
    [
     "min14",
-    1.496,
-    1.439
+    1.574,
+    1.497
    ],
    [
     "mtop15",
-    1.97,
-    1.855
+    1.61,
+    1.479
    ],
    [
     "min15",
-    2.019,
-    1.961
+    1.563,
+    1.502
    ],
    [
     "mtop16",
-    1.456,
-    1.341
+    1.591,
+    1.42
    ],
    [
     "min16",
-    1.765,
-    1.708
+    1.578,
+    1.504
    ],
    [
     "mtop17",
-    1.483,
-    1.343
+    1.851,
+    1.663
    ],
    [
     "min17",
-    1.449,
-    1.393
+    1.567,
+    1.463
    ],
    [
     "mtop18",
-    1.428,
-    1.317
+    1.499,
+    1.373
    ],
    [
     "min18",
-    1.915,
-    1.857
+    1.517,
+    1.453
    ],
    [
     "mtop19",
-    1.599,
-    1.449
+    1.674,
+    1.538
    ],
    [
     "min19",
-    1.658,
-    1.597
+    1.894,
+    1.832
    ],
    [
     "mtop20",
-    2.055,
-    1.935
+    1.955,
+    1.808
    ],
    [
     "min20",
-    2.058,
-    1.999
+    1.811,
+    1.751
    ],
    [
     "mtop21",
-    1.61,
-    1.494
+    1.565,
+    1.438
    ],
    [
     "min21",
-    1.528,
-    1.473
+    1.624,
+    1.564
    ],
    [
     "benchl",
-    1.881,
-    1.818
+    2.209,
+    2.149
    ],
    [
     "dropper",
-    45.518,
-    45.44
+    23.22,
+    23.14
    ]
   ],
   "watcher_cgroup": "/cgroup/p-agent-1/p-watcher-2",
@@ -620,11 +620,11 @@
    "parent": "agent",
    "locks": "inside: agent (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: agent's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: cpu.max=25000 100000\ncgroup: memory.max=134217728\ncgroup: memory.swap.max=0\ncgroup: pids.max=16\n",
    "ns_lines": 38,
-   "start_ms": 2.63,
+   "start_ms": 1.86,
    "dead": true,
    "exit": "code 0",
    "stderr": "",
-   "run_ms": 623.9
+   "run_ms": 622.6
   },
   "llm": {
    "budget_before": {
@@ -633,7 +633,7 @@
    },
    "model": "fake-model",
    "code": 200,
-   "ms": 31.2,
+   "ms": 28.7,
    "answer": "FAKE OK (llm kernel in fake mode; no model was called)",
    "usage": {
     "prompt_tokens": 1,
@@ -653,15 +653,15 @@
     "/data/a"
    ],
    "pid": 10,
-   "t_main": 34585.419213211,
-   "scn_drop_t0": "34585.404602",
-   "scn_drop_t1": "34585.404632",
-   "scn_drop_file": "/work/basket/34585.404602-10-tool.drop",
-   "launcher_us": 30.0,
-   "launcher_to_main_ms": 14.61,
+   "t_main": 35930.249697357,
+   "scn_drop_t0": "35930.235651",
+   "scn_drop_t1": "35930.235680",
+   "scn_drop_file": "/work/basket/35930.235651-10-tool.drop",
+   "launcher_us": 29.0,
+   "launcher_to_main_ms": 14.05,
    "exe": "/usr/bin/python3.14",
    "readlink_tool": "../libexec/scn/drop",
-   "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-7520.scope/p-agent-1/p-tool1-3/self",
+   "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-172632.scope/p-agent-1/p-tool1-3/self",
    "helper1": {
     "argv": [
      "/opt/x/helper1",
@@ -683,9 +683,9 @@
    },
    "helper2_sha": "081340b4df7094fcd7e0bcce3ff97c9d19ae2668342b1b194dd70ebbeb0dd7a5",
    "data_a": "data a from layer E\n",
-   "live_b_status_1": "tick 2 time 1795943253.166 pid 7489\n",
-   "live_b_sock": "liveproc pid 7489 answer 1",
-   "work_c_input": "input from the host for /work/c: nonce-7427-ac1cb8e0\n",
+   "live_b_status_1": "tick 2 time 1795944598.004 pid 172604\n",
+   "live_b_sock": "liveproc pid 172604 answer 1",
+   "work_c_input": "input from the host for /work/c: nonce-172581-64c8696b\n",
    "work_c_write": "ok",
    "masks": {
     "/etc/hostname": "file of 0 bytes",
@@ -711,79 +711,79 @@
     "code": -9,
     "out": ""
    },
-   "cpu_share": 0.248,
+   "cpu_share": 0.224,
    "net_devs": [
     "lo"
    ],
    "net_connect": "error: Network is unreachable",
-   "live_b_status_2": "tick 3 time 1795943253.666 pid 7489\n",
-   "t_end": 34586.021125525
+   "live_b_status_2": "tick 3 time 1795944598.504 pid 172604\n",
+   "t_end": 35930.851759013
   },
   "handled": {
-   "file": "34585.404602-10-tool.drop",
+   "file": "35930.235651-10-tool.drop",
    "note": {
     "name": "tool",
     "pid": 10,
-    "t_drop": 34585.404602,
+    "t_drop": 35930.235651,
     "argv": [
      "/usr/local/bin/tool",
      "summarize",
      "/data/a"
     ]
    },
-   "t_drop": 34585.404602,
-   "t_seen": 34585.443885308,
-   "t_notified": 34585.444048813,
-   "t_handled": 34586.97540256
+   "t_drop": 35930.235651,
+   "t_seen": 35930.2930776,
+   "t_notified": 35930.293192104,
+   "t_handled": 35931.822079907
   },
   "chain": {
-   "t_call": 34585.401993001,
-   "t_started": 34585.404623193,
-   "t_dead": 34586.025896425
+   "t_call": 35930.233766155,
+   "t_started": 35930.23562662,
+   "t_dead": 35930.856338415
   },
   "m_start_ms": {
    "direct subprocess": {
     "n": 20,
     "median": 0.218,
-    "p90": 0.355,
-    "min": 0.177,
-    "max": 0.357
+    "p90": 0.284,
+    "min": 0.174,
+    "max": 0.33
    },
    "start (top level, agent pack)": {
     "n": 20,
-    "median": 2.935,
-    "p90": 3.136,
-    "min": 2.583,
-    "max": 3.208
+    "median": 2.901,
+    "p90": 3.119,
+    "min": 2.632,
+    "max": 3.32
    },
    "start -in agent (tool pack)": {
     "n": 20,
-    "median": 2.909,
-    "p90": 3.217,
-    "min": 2.599,
-    "max": 3.276
+    "median": 2.753,
+    "p90": 3.272,
+    "min": 2.653,
+    "max": 3.559
    },
    "start call only (-> exec'd)": {
     "n": 20,
-    "median": 1.752,
-    "p90": 2.064,
-    "min": 1.454,
-    "max": 2.1
+    "median": 1.585,
+    "p90": 2.123,
+    "min": 1.504,
+    "max": 2.299
    }
   },
   "m_launcher": {
    "ms": {
     "direct /usr/bin/true": {
      "n": 200,
-     "median": 0.331,
-     "p90": 0.401,
-     "min": 0.153
+     "median": 0.227,
+     "p90": 0.347,
+     "min": 0.145
     },
     "launcher /usr/local/bin/noop": {
      "n": 200,
-     "median": 0.586,
-     "p90": 0.686,
-     "min": 0.295
+     "median": 0.388,
+     "p90": 0.554,
+     "min": 0.298
     }
    },
    "notes_written": 210
@@ -794,24 +794,24 @@
    "dropper_exit": "code 0",
    "drop_to_notified_ms": {
     "n": 20,
-    "median": 113.601,
-    "p90": 193.049,
-    "min": 22.762,
-    "max": 199.32
+    "median": 131.873,
+    "p90": 187.429,
+    "min": 4.333,
+    "max": 196.355
    },
    "drop_to_seen_ms": {
     "n": 20,
-    "median": 113.447,
-    "p90": 192.892,
-    "min": 22.615,
-    "max": 199.11
+    "median": 131.607,
+    "p90": 187.257,
+    "min": 4.176,
+    "max": 196.185
    },
    "seen_to_notified_ms": {
     "n": 20,
-    "median": 0.2,
-    "p90": 0.329,
-    "min": 0.147,
-    "max": 0.36
+    "median": 0.169,
+    "p90": 0.318,
+    "min": 0.138,
+    "max": 0.328
    }
   },
   "watcher": {

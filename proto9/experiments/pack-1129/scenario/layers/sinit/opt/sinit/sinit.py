@@ -455,6 +455,14 @@ class Agent:
         buf = b""
         served = 0
         t_end = mono() + LIM["conn_s"]
+        held = [True]
+
+        def free():   # third review L-3: the slot is given back before the last line goes out, so a client that
+            # connects again right away (after "closing", "idle", ...) is not told "busy"
+            if held[0]:
+                held[0] = False
+                with self.lock:
+                    self.conns -= 1
         try:
             while not self.done.is_set() and served < LIM["requests_per_conn"]:
                 # wait for a line: idle_s for its first byte, then line_s for the rest (a part already here, sent
@@ -467,6 +475,7 @@ class Agent:
                 while b"\n" not in buf:
                     if len(buf) >= LIM["line_bytes"]:
                         self.count("line too long")
+                        free()
                         self.send(c, {"ok": False, "error": "request longer than %d bytes; closing" % LIM["line_bytes"]})
                         return
                     now = mono()
@@ -476,6 +485,7 @@ class Agent:
                     end = t_line if t_line is not None else min(t_idle, t_end)
                     if now >= end:   # (t_end is past only when t_line is None: that returned above)
                         self.count("line timeout" if t_line is not None else "idle")
+                        free()
                         self.send(c, {"ok": False, "error": ("request not finished within %.1f s; closing" % LIM["line_s"])
                                       if t_line is not None else "idle %.0f s; closing" % LIM["idle_s"]})
                         return
@@ -499,6 +509,7 @@ class Agent:
                 last = mono() >= t_end or served >= LIM["requests_per_conn"] or self.done.is_set()
                 if last:   # the client knows: this reply is the connection's last, connect again for the next
                     out["closing"] = True
+                    free()
                 if not self.send(c, out):
                     return
                 if last:
@@ -512,8 +523,7 @@ class Agent:
                 c.close()
             except OSError:
                 pass
-            with self.lock:
-                self.conns -= 1
+            free()
 
     def send(self, c, msg):
         try:
@@ -581,15 +591,24 @@ class Agent:
             raise Bad("name: 1-40 of letters, digits, _ - (not starting with -)", why="name")
         return n, "%s.%s" % (self.name, n)
 
-    def running(self, dn):
+    def running(self, dn, v):
         """second review L-1: a proc counts as running while its main process is alive OR its cgroup still has
         processes (a tool that put a loop in the background and exited shows dead but keeps running). The init
         reads the cgroup's cgroup.events ("populated 1": a process anywhere under it); forget (forget -k) takes
-        those leftovers. No cgroup (cgroup off): only the main process counts"""
-        if pfile(dn, "state") == "alive":
+        those leftovers. This init needs the cgroup on (my_cgroup_root), so every proc has one.
+        Third review L-4: it is done only when read so -- state "dead" and "populated 0"; a file that cannot be read
+        (or says something else) counts as running. L-5: that answer is final (a dead proc does not come back, and
+        nothing can put a process into its cgroup: the tools have no cgroupfs), so it is kept in the owned entry
+        (v; a new start under the name makes a new entry)"""
+        if v.get("done"):
+            return False
+        if pfile(dn, "state") != "dead":
             return True
         ev = text(os.path.join(AOS, "procs", dn, "cgroup", "cgroup.events"), 4096)
-        return bool(re.search(r"^populated 1$", ev, re.M))
+        if re.search(r"^populated 0$", ev, re.M) and not re.search(r"^populated 1$", ev, re.M):
+            v["done"] = True
+            return False
+        return True
 
     def mine(self, req):
         n, dn = self.req_name(req)
@@ -619,11 +638,9 @@ class Agent:
                 os.path.normpath(cwd) != cwd or cwd.startswith("//"):
             raise Bad("cwd: a clean absolute path")
         with self.lock:
+            # third review L-5: the cheap checks first; the live count (reads of /aos) last, and it stops at the limit
             if dn in self.owned:
                 raise Bad("name %s: in use (forget it first)" % n)
-            live = sum(1 for d, v in self.owned.items() if v.get("starting") or self.running(d))
-            if live >= LIM["procs"]:
-                raise Bad("too many procs: %d running (limit %d)" % (live, LIM["procs"]))
             if len(self.owned) >= LIM["names"]:
                 raise Bad("too many names kept: %d (forget some)" % len(self.owned))
             now = mono()
@@ -632,6 +649,12 @@ class Agent:
             # that several connections at once cannot get more than the quota to the daemon
             if len(self.failed) + self.inflight >= LIM["failed_starts"]:
                 raise Bad("too many failed starts: %d in %.0f s (wait)" % (len(self.failed), LIM["failed_window_s"]))
+            live = 0
+            for d, v in self.owned.items():
+                if v.get("starting") or self.running(d, v):
+                    live += 1
+                    if live >= LIM["procs"]:
+                        raise Bad("too many procs: %d running (limit %d)" % (live, LIM["procs"]))
             self.owned[dn] = {"req": n, "pack": pack, "starting": True}
             self.inflight += 1
         try:

@@ -197,12 +197,14 @@ def hidden_in(path, pack_json):
     """is host PATH covered by a tmpfs in that pack's sky (so the agent cannot see it)? With --base / a host path is
     at the same place in the sky; the deepest mount whose dst holds it decides"""
     rp = os.path.realpath(path)
-    best = None
+    best, bd = None, ""
     for e in json.load(open(pack_json)).get("ns", []):
-        d = e.get("dst", "")
-        if isinstance(e, dict) and (rp == d or rp.startswith(d.rstrip("/") + "/")):
-            if best is None or len(d) > len(best.get("dst", "")):
-                best = e
+        if not isinstance(e, dict) or not isinstance(e.get("dst"), str) or not e["dst"].startswith("/"):
+            continue   # third review L-7: check the type before .get; dst as a real path too
+        d = os.path.realpath(e["dst"])
+        if rp == d or rp.startswith(d.rstrip("/") + "/"):
+            if best is None or len(d) > len(bd):
+                best, bd = e, d
     return best is not None and best.get("type") == "tmpfs"
 
 
@@ -424,6 +426,7 @@ def main():
             check("the agent's pack has no /packs (the init reads packs from its own sky)",
                   not any(e.get("dst") == "/packs" for e in agent_ns), "")
             check_fairctl()
+            check_lows()
             if not a.no_evil:
                 say("--- checks: a malicious agent against the small init (its own attempts)")
                 checks_evil(E, I)
@@ -703,6 +706,132 @@ def check_fairctl():
     tc.join(2)
     check("fair ctl: a caller interrupted while waiting for its turn does not block the ones after it (in-process test "
           "of the init's FairCtl)", out == ["b interrupted", "a", "c"], "order %s" % out)
+
+
+def load_mod(name, *path):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(name, os.path.join(LAYERS, *path))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def check_lows():
+    """third review L-1, L-3, L-4, L-5, in this process: the init's Agent (no daemon: a fake /aos folder) and the
+    agent's client against a fake server"""
+    import socket
+    import threading
+    m = load_mod("sinit_l", "sinit", "opt", "sinit", "sinit.py")
+    d = tempfile.mkdtemp(prefix=MARK + "-low-")
+    try:
+        m.AOS = d
+
+        def proc(dn, state=None, events=None):
+            os.makedirs(os.path.join(d, "procs", dn, "cgroup"), exist_ok=True)
+            if state is not None:
+                open(os.path.join(d, "procs", dn, "state"), "w").write(state + "\n")
+            if events is not None:
+                open(os.path.join(d, "procs", dn, "cgroup", "cgroup.events"), "w").write(events)
+        A = m.Agent({"name": "t", "pack": "p", "packs": ["p"]}, {})
+        proc("t.a", "alive", "populated 1\nfrozen 0\n")
+        proc("t.b", "dead", "populated 0\nfrozen 0\n")
+        proc("t.c", "dead")                       # no cgroup.events
+        proc("t.d")                               # no state
+        proc("t.e", "dead", "populated 1\nfrozen 0\n")
+        V = {k: {} for k in "abcde"}
+        got = {k: A.running("t." + k, V[k]) for k in "abcde"}
+        shutil.rmtree(os.path.join(d, "procs", "t.b"))
+        got["b again, files gone"] = A.running("t.b", V["b"])
+        want = {"a": True, "b": False, "c": True, "d": True, "e": True, "b again, files gone": False}
+        check("L-4/L-5: a proc counts as done only when read as dead with populated 0 (unreadable counts as running); "
+              "that answer is kept", got == want, json.dumps(got))
+
+        calls = []
+        A.running = lambda dn, v: calls.append(dn) or True
+        req = {"op": "start", "pack": "p", "name": "x", "argv": ["/bin/true"]}
+        A.owned = {"t.n%d" % i: {} for i in range(m.LIM["names"])}
+        e1 = None
+        try:
+            A.op_start(req)
+        except m.Bad as e:
+            e1 = str(e)
+        n1 = len(calls)
+        A.owned = {"t.n%d" % i: {} for i in range(m.LIM["procs"] + 10)}
+        e2 = None
+        try:
+            A.op_start(req)
+        except m.Bad as e:
+            e2 = str(e)
+        check("L-5: start checks names before reading /aos, and the live count stops at the limit",
+              n1 == 0 and "names kept" in (e1 or "") and len(calls) == m.LIM["procs"] and "too many procs" in (e2 or ""),
+              "names full: %d reads, %r; %d owned: %d reads, %r" % (n1, e1, m.LIM["procs"] + 10, len(calls), e2))
+
+        # L-3: when the last reply (or "idle") arrives, the slot is already free
+        m.LIM.update(requests_per_conn=1, idle_s=0.3)
+        A.owned = {}
+        seen = []
+        for send in (b'{"op": "list"}\n', b""):
+            s1, s2 = socket.socketpair()
+            with A.lock:
+                A.conns += 1
+            th = threading.Thread(target=A.conn_loop, args=(s1,), daemon=True)
+            th.start()
+            s2.settimeout(3)
+            if send:
+                s2.sendall(send)
+            line = s2.recv(4096)
+            with A.lock:
+                seen.append((json.loads(line.split(b"\n")[0]), A.conns))
+            th.join(3)
+            s2.close()
+        check("L-3: the init gives the connection slot back before its last line (closing reply, idle)",
+              [c for _, c in seen] == [0, 0] and seen[0][0].get("closing") and "idle" in seen[1][0].get("error", "")
+              and A.conns == 0, json.dumps(seen))
+
+        # L-1: the client's own timeout drops the connection, nothing is sent again; the next request reconnects
+        q = load_mod("aosreq_l", "agent", "opt", "agent", "aosreq.py")
+        sp = os.path.join(d, "s")
+        srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        srv.bind(sp)
+        srv.listen(4)
+        log = []
+
+        def serve():
+            c1, _ = srv.accept()           # takes the request, never answers
+            c1.settimeout(5)
+            b1 = b""
+            while True:
+                x = c1.recv(4096)
+                if not x:
+                    break
+                b1 += x
+            log.append(("first", b1.count(b"\n")))
+            c2, _ = srv.accept()
+            c2.settimeout(5)
+            b2 = c2.recv(4096)
+            c2.sendall(b'{"ok": true, "n": 2}\n')
+            log.append(("second", b2.count(b"\n")))
+            c2.close()
+        th = threading.Thread(target=serve, daemon=True)
+        th.start()
+        P = q.Procs(sp, timeout=0.5)
+        err = None
+        try:
+            P.ask(op="list")
+        except OSError as e:
+            err = type(e).__name__
+        dropped = P.r is None
+        rep = P.ask(op="list")
+        th.join(3)
+        srv.close()
+        check("L-1: after its own timeout the client drops the connection and does not send again; the next request "
+              "connects again and gets its own reply",
+              err in ("TimeoutError", "timeout") and dropped and rep == {"ok": True, "n": 2} and
+              log == [("first", 1), ("second", 1)] and P.reconnects == 1,
+              "error %s, dropped %s, next reply %s, server saw %s, reconnects %d" % (err, dropped, rep, log,
+                                                                                      P.reconnects))
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
 
 
 def checks_evil(E, I):

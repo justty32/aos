@@ -47,23 +47,31 @@ class Req:
 class Procs:
     """start / state / exit / kill / forget through the init, shaped like agent.py's ctl helpers"""
 
-    def __init__(self):
-        self.r = Req()
+    def __init__(self, path=SOCK, timeout=30):
+        self.path, self.timeout = path, timeout
+        self.r = Req(path, timeout)
         self.reconnects = 0
 
     def ask(self, **req):
         """one request. The init closes a connection when it is idle (it says "idle ..." -- a line that comes
         before our request, so the request was not taken), when it is old ("closing": true on the last reply; or,
         if nothing was asked when the time came, just EOF), or when it shuts down. On "idle" or EOF the request was
-        not handled: connect again and send it once more; after a "closing" reply: connect again before the next"""
+        not handled: connect again and send it once more; after a "closing" reply: connect again before the next.
+        Anything else going wrong (our own timeout, a reply that is not JSON): the connection is out of step (a late
+        reply would be read as the next request's), so it is dropped and the error goes up; no resend (third review
+        L-1: the init may have taken the request)"""
         for i in (0, 1):
             if self.r is None:
-                self.r = Req()
+                self.r = Req(self.path, self.timeout)
                 self.reconnects += 1
             try:
                 rep = self.r(**req)
             except (BrokenPipeError, ConnectionResetError):
                 rep = None
+            except BaseException:
+                self.r.close()
+                self.r = None
+                raise
             if rep is not None and rep.get("closing"):
                 self.r.close()
                 self.r = None

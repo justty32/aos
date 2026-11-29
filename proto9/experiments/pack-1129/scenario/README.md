@@ -185,14 +185,14 @@ aos-daemon（1 號）
 | `name` | `[A-Za-z0-9][A-Za-z0-9_-]{0,39}`（沒有點、空白、換行，不以 `-` 開頭）；daemon 裡的名字是 `<agent>.<name>`，所以每個 agent 自己一份名字，碰不到別人的（agent 的名字沒有點）。所有字串（含鍵）要能照嚴格 UTF-8 編碼，單獨的代理字元（`\ud800`）回 `not UTF-8` |
 | `argv` | 1～64 個字串，不含 NUL，每個 ≤4096 位元組、合計 ≤6000 字；`argv[0]` 要絕對路徑 |
 | `cwd` | 絕對、乾淨（`normpath` 不變、不以 `//` 開頭）、不含 NUL、≤1024 |
-| 上限（每個 agent） | 一行 ≤8192 位元組（超過回錯、關連線）；一行開了頭 2 秒內要收完（slow-loris）；連線閒 10 秒關（`run.py` 設 3 秒好測）；同時 4 條連線（第 5 條起回 `busy`、關掉）；每秒 200 則、可先用 100 則（token bucket，多的回 `too many requests`）；活著的 proc 16 隻（主行程活著，**或它的 cgroup 裡還有行程**：init 讀 `cgroup.events` 的 `populated`；第二次審查 L-1）、留著的名字 64 個；回覆 2 秒送不出去就關連線；一行收完後同一次送來的下一行前半段，從那時起算 2 秒（以前是閒置 3／10 秒再加 2 秒）；**daemon 拒掉的 `start` 每個 agent 60 秒內最多 20 次**（還在等 daemon 回的 `start` 也先算進去，第二次審查 L-3），再多的 init 自己先回 `too many failed starts`、不寫設定檔、不問 daemon |
+| 上限（每個 agent） | 一行 ≤8192 位元組（超過回錯、關連線）；一行開了頭 2 秒內要收完（slow-loris）；連線閒 10 秒關（`run.py` 設 3 秒好測）；同時 4 條連線（第 5 條起回 `busy`、關掉）；每秒 200 則、可先用 100 則（token bucket，多的回 `too many requests`）；活著的 proc 16 隻（主行程活著，**或它的 cgroup 裡還有行程**：init 讀 `cgroup.events` 的 `populated`；第二次審查 L-1；讀不到的也算活著，第三次審查 L-4）、留著的名字 64 個；回覆 2 秒送不出去就關連線；一行收完後同一次送來的下一行前半段，從那時起算 2 秒（以前是閒置 3／10 秒再加 2 秒）；**daemon 拒掉的 `start` 每個 agent 60 秒內最多 20 次**（還在等 daemon 回的 `start` 也先算進去，第二次審查 L-3），再多的 init 自己先回 `too many failed starts`、不寫設定檔、不問 daemon |
 | 出錯時 | 每條連線一條執行緒，什麼錯都接住、只回 `{"ok": false}`；開不了執行緒就把連線名額還回去；收連線的那條也接住一切。處理請求時沒料到的錯記在 `handler_errors`，**不影響 init 的退出碼**（只有 init 自己的錯，例如起不了 agent，記在 `errors`、退出 1） |
 | daemon 的錯 | daemon 拒了的時候 agent 只拿到固定一句 `the daemon refused the request (the reason is in the init's log)`；daemon 的原文（可能有主機路徑）只記在 init 的紀錄 |
 | 設定檔 | init 寫給 daemon 的設定檔（`/chan/cfg/<名>.json`，`ensure_ascii=False`，不把非 ASCII 字放大成 `\uXXXX`）在 `ctl` 回來後就刪，起成功、失敗都刪（以前一次 `start` 留一個，從不刪） |
 | ctl 輪流 | ctl 一次只寫一道（daemon 本來就 `EBUSY`）；**每個 agent 同時最多一道在等**，大家照先來後到排（號碼牌），所以一個 agent 的兩道之間，別的在等的 agent 每個都輪到一次；一個慢的 agent 最多讓別人多等它一道（以前是一把普通的鎖，誰搶到算誰的） |
 | init 自己的紀錄 | 被拒的次數按固定的原因記（`name`、`pack`、`not JSON`…，不放請求裡的字；認不得的算 `other`，最多 200 個鍵）；`errors`、`handler_errors` 各最多 100 則；每隻 proc 的紀錄最多 500 隻（多的只計數）；被拒的連線（認人沒過）按 agent 分開記，每個 agent 全數計數、留最早 10 筆與最後 10 筆（第二次審查 L-4；以前全部合起來最多 100 筆，一個 agent 就能塞滿） |
 
-### 驗了什麼（`run.py --mode small-init`，78 項全過；第一次審查前是 60 項、第二次審查前是 75 項，見下面「第一次審查之後」「第二次審查之後」）
+### 驗了什麼（`run.py --mode small-init`，82 項全過；第一次審查前是 60 項、第二次審查前是 75 項、第三次審查的低風險修正前是 78 項，見下面「第一次審查之後」「第二次審查之後」「第三次審查」）
 
 - **故事那 24 項照跑**，差別只有三項換了說法：第 1 項變成「init 與 agent 都跑完、daemon 退出 0、兩邊都沒記錯」；cgroup 那串變成 `…/p-agent-N/p-agent.tool1-M/self`；「agent 有 `/aos`」變成「工具與 agent 都沒有 `/aos`、`/cgroup`」。外層、內層 cgroup 上限、watcher 的 cgroup 在 agent 底下，改從 init 的紀錄判（agent 讀不到 `/cgroup`）。
 - **agent 是普通 proc（5 項）**：自己的 Landlock domain（`landlock: own domain (ABI 7) … scoped: signal, abstract unix socket`）、沒有 `/aos`；試遍每個別的行程的 `/proc/<pid>/root|cwd/aos/ctl|status`：8 次全 `EACCES`；對 init 與 daemon 送訊號 0：`EPERM`（ABI 7 的 signal scoping）；它要的每一隻都是 `start -in agent`、cgroup 在它底下、pack 是 `tool`／`watcher`（26 隻）；沒拿到主機路徑；量到多一跳的時間。
@@ -303,7 +303,18 @@ fable 只讀審查（沒有高風險）抓到的，照這個順序做：先在 `
 
 **沒有高風險，也沒有中風險**；未改動的副本 78/78、殘留 0。審查回答了四個重點：client「重送一次」不會讓東西跑兩次（重送只發生在 init 還沒讀到請求的情況；就算回覆真的丟了，重送的 `start` 撞到「名字已用」、`forget` 撞到「不是你起的」，`kill` 也只會落在同一個 agent 自己的名字上）；讀 `cgroup.events` 的路徑只用驗過的名字組、檔是核心產生的，工具離不開自己的 cgroup（天空裡沒有 cgroupfs、`mount -t cgroup2` 被拒）；FairCtl 的略過號碼牌不會漏、不會死結；前兩輪的修正沒有退步。
 
-低風險 7 條，**沒修、只記**（都碰不到別的 agent）：L-1 client 自己 30 秒逾時後沒關連線，晚到的回覆會被當成下一則的（跟舊 M-1 同類，要 daemon 一步非常慢才會發生）；L-2 重送沒有請求編號，極少數掉回覆時成功的 `start`／`forget` 會回報成失敗、`USR1` 這類訊號會送兩次；L-3 `closing` 後馬上重連可能拿到 `busy`（名額在 `finally` 才還）；L-4 讀不到 `state`／`cgroup.events` 時算成沒在跑（找不到 agent 能造成的方法）；L-5 每次 `start` 先數活的（最多 64×2 次讀 `/aos`）才做便宜的檢查；L-6 `kill`／`forget` 查完到輪到 ctl 之間，同一個 agent 別條連線可能已經換掉那個名字（只傷自己）；L-7 `run.py` 的 `hidden_in()` 兩個小地方（輸入是受信任的 `pack.json`）。
+低風險 7 條（都碰不到別的 agent）：L-1 client 自己 30 秒逾時後沒關連線，晚到的回覆會被當成下一則的（跟舊 M-1 同類，要 daemon 一步非常慢才會發生）；L-2 重送沒有請求編號，極少數掉回覆時成功的 `start`／`forget` 會回報成失敗、`USR1` 這類訊號會送兩次；L-3 `closing` 後馬上重連可能拿到 `busy`（名額在 `finally` 才還）；L-4 讀不到 `state`／`cgroup.events` 時算成沒在跑（找不到 agent 能造成的方法）；L-5 每次 `start` 先數活的（最多 64×2 次讀 `/aos`）才做便宜的檢查；L-6 `kill`／`forget` 查完到輪到 ctl 之間，同一個 agent 別條連線可能已經換掉那個名字（只傷自己）；L-7 `run.py` 的 `hidden_in()` 兩個小地方（輸入是受信任的 `pack.json`）。
+
+**之後（11-29 傍晚）修了小的、不改正常行為的、不用新設計的；未再審**（`run.py` 多一組行程內的小測試 `check_lows`，小 init 那組多 4 項）：
+- L-1 **修了**：`aosreq.py` 的請求出了「init 關了」以外的錯（自己逾時、回覆不是 JSON），就關掉、丟掉這條連線，錯往上丟，**不重送**（init 可能已經收了）；下一則自己重連。有測試（假的 server 收了不回）。
+- L-2 **不修**：要在格式裡加請求編號、init 記住做過的編號，算新設計；現在只在回覆真的丟了才碰到，碰到的也只有那個 agent 自己。
+- L-3 **修了**：init 在送一條連線的最後一行（`closing`、`idle`、太長、一行太慢）之前就把名額還回去，client 馬上重連不會拿到 `busy`。有測試。
+- L-4 **修了**：只有「`state` 讀到 `dead`、而且 `cgroup.events` 讀到 `populated 0`」才算沒在跑；讀不到、讀到別的都算在跑（寧可少給）。這個 init 本來就要 cgroup 開著，所以每隻都有 `cgroup.events`。有測試（假的 `/aos` 夾）。
+- L-5 **修了**：`start` 先做便宜的檢查（名字用過、名字個數、失敗額度），最後才數活的；數到上限就停；「死了、cgroup 也空了」記在那筆上，之後不再讀（死了的不會再活，工具也沒辦法把行程放進那個 cgroup；同一個名字要先 `forget` 才能再起，那時是新的一筆）。有測試。上限的錯誤訊息裡的數字因此是「數到上限就停」的那個數。
+- L-6 **不修**：要把「還是不是剛才那筆」的檢查搬進 ctl 那一輪裡（FairCtl 的路），改動比問題大；只傷那個 agent 自己。
+- L-7 **修了**：`hidden_in()` 先看是不是物件、`dst` 是不是絕對路徑的字串，再取值；`dst` 也照主機的真路徑比。只有測試程式用，沒另寫測試。
+
+**跑了幾次（11-29 約 17:30）**：照上次一樣用 scenario 的抄本配 git 已提交的 `pack`、`AOS_DAEMON_BIN=~/.aos/scratch/init-1129/aos-daemon-refer`：`--mode small-init` **82／82**（78 加 `check_lows` 的 4 項）、`agent-init` **24／24**，兩次殘留都是 0。L-6 照舊沒有測試；L-1、L-3、L-4、L-5 的測試都是行程內的（假的 `/aos` 夾、socketpair、假的 server），沒在真的 daemon 裡另外造那些情況。
 
 ### 要改 daemon 才做得好的（這次都沒改 daemon）
 
