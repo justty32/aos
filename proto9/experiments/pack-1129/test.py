@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""test: end-to-end checks of the pack tool: four layer kinds run in a daemon-started proc, winners, .aos placement, read-only merge, --rw, cgroup limits, build-time --pack, a runtime nesting attempt, and a leftover check before and after."""
+"""test: end-to-end checks of the pack tool: four layer kinds run in a daemon-started proc, winners, .aos placement, read-only merge, --rw, cgroup limits, build-time --pack (one merge with the outer pack's layers, nested), a runtime nesting attempt, and a leftover check before and after."""
 
 import json
 import os
@@ -169,27 +169,82 @@ def tests(x, live, tmp):
     check("cgroup: memory.max 128M stops a 400 MB allocation (killed or MemoryError)",
           "allocated" not in r["out"], r)
 
-    # --- build-time pack-in-pack
-    build(P("outer"), "--base", "/", L("hello"), L("hider"), "--mem", "512M", "--cpu", "50%", "--pids", "64")
-    out = build(P("inner"), L("tools"), "--pack", P("outer"), "--mem", "1G", "--cpu", "20%", "--cg", "memory.high=300M")
+    # --- build-time pack-in-pack: the outer pack's recorded layers and ours go through one merge
+    build(P("outer"), "--base", "/", L("hello"), L("hider"), "--mem", "512M", "--cpu", "50%", "--pids", "64",
+          "--at", "/live/proc=" + live.live, "--env", "WHO=outer", "--env", "KEEP=outer")
+    out = build(P("inner"), L("tools"), L("inner-etc"), "--pack", P("outer"), "--mem", "1G", "--cpu", "20%",
+                "--cg", "memory.high=300M", "--env", "WHO=inner")
     pj = load(P("inner"))
     cg = pj.get("locks", {}).get("cgroup", {})
-    RECORD["pack_in_pack_build"] = {"output": out.strip(), "cgroup": cg, "entries": len(pj["ns"])}
-    check("--pack: cgroup takes the minimum (memory.max 512M from outer, cpu.max 20%% from inner, pids 64)",
+    RECORD["pack_in_pack_build"] = {"output": out.strip(), "cgroup": cg, "entries": len(pj["ns"]),
+                                    "layers": open(P("inner/aos/layers")).read().splitlines()}
+    check("--pack: cgroup takes the minimum (memory.max 512M from outer, cpu.max 20% from inner, pids 64)",
           cg.get("memory.max") == str(512 << 20) and cg.get("cpu.max") == "20000 100000" and cg.get("pids.max") == "64"
           and cg.get("memory.high") == "300M", cg)
-    r = x.run(P("inner"), "/aostools/bin/hi; hello; printf 'hostname=[%s]\\n' \"$(cat /etc/hostname)\"; ls /.aos; "
-              "ls /.aos/outer; ls /.aos/outer/pack-outer; ls /.aos/layers")
+    check("--pack: build prints the cross-pack winner (/etc/greeting: inner-etc wins over hello) and writes it",
+          "/etc/greeting: inner-etc wins over hello" in out
+          and "/etc/greeting inner-etc over hello" in open(P("inner/aos/winners")).read(), out)
+    etc = [e for e in pj["ns"] if e["dst"] == "/etc"]
+    check("--pack: one /etc overlay with outer and inner lowers (inner-etc, hider, hello, host)",
+          len(etc) == 1 and etc[0]["type"] == "overlay"
+          and [os.path.basename(os.path.dirname(p)) for p in etc[0]["lower"][:3]] == ["inner-etc", "hider", "hello"]
+          and etc[0]["lower"][3] == "/etc", etc)
+    r = x.run(P("inner"), "/aostools/bin/hi; hello; cat /etc/hider-note /etc/inner-note; "
+              "printf 'hostname=[%s]\\n' \"$(cat /etc/hostname)\"; echo doc=$(ls -A /usr/share/doc | wc -l); "
+              "echo env=$WHO,$KEEP; ls /.aos; echo --; ls /.aos/layers; echo --; echo live=$(head -c 5 /live/proc/status)")
     RECORD["pack_in_pack_run"] = r["out"].strip()
-    check("--pack: inner layer and outer pack both work in one proc (hi, hello, outer hide, /.aos/outer/...)",
-          "hi from the tools layer" in r["out"] and "greeting from hello" in r["out"] and "hostname=[]" in r["out"]
-          and "pack-outer" in r["out"], r)
-    # the order rule covers whole top-level folders: an inner layer with /etc covers the outer's /etc
-    build(P("inner2"), L("hider"), "--pack", P("outer"))
-    r = x.run(P("inner2"), "cat /etc/greeting 2>&1; printf 'hostname=[%s]\\n' \"$(cat /etc/hostname 2>&1)\"")
-    RECORD["pack_in_pack_cover"] = r["out"].strip()
-    check("--pack (recorded): an inner layer with /etc covers the outer pack's whole /etc",
-          "No such file" in r["out"], r["out"])
+    o = r["out"]
+    check("--pack: outer /etc files and inner /etc file both seen (hider-note, inner-note)",
+          "the hider layer was here" in o and "the inner-etc layer was here" in o, r)
+    check("--pack: /etc/greeting comes from the inner layer (hello prints inner-etc's greeting)",
+          "hello from the hello layer: greeting from inner-etc" in o, r)
+    check("--pack: the outer pack's hides stay (/etc/hostname empty, /usr/share/doc empty)",
+          "hostname=[]" in o and "doc=0" in o, r)
+    check("--pack: inner layer with a new top folder works too (/aostools/bin/hi)", "hi from the tools layer" in o, r)
+    check("--pack: the outer pack's --at live folder carries over (/live/proc/status)", "live=tick" in o, r)
+    check("--pack: env per key, inner over outer (WHO=inner, KEEP=outer)", "env=inner,outer" in o, r)
+    parts = o.split("--\n")
+    check("--pack: /.aos has only layers and pack; /.aos/layers lists outer and inner layers (no /.aos/outer)",
+          len(parts) >= 3 and parts[0].split()[-2:] == ["layers", "pack"]
+          and parts[1].split() == ["hello", "hider", "inner-etc", "liveproc", "tools"], o)
+    # nested: C (base + hello) <- B (hider) <- A (inner-etc): A flattens all of them
+    build(P("nc"), "--base", "/", L("hello"), "--pids", "32")
+    build(P("nb"), L("hider"), "--pack", P("nc"))
+    out = build(P("na"), L("inner-etc"), "--pack", P("nb"))
+    lay = [l.split()[:2] for l in open(P("na/aos/layers")).read().splitlines()]
+    RECORD["pack_nested"] = {"output": out.strip(), "layers": lay}
+    r = x.run(P("na"), "hello; cat /etc/hider-note; printf 'hostname=[%s]\\n' \"$(cat /etc/hostname)\"")
+    check("--pack nested (A <- B <- C): flattened to host, hello, hider, inner-etc; merge, hide and pids.max 32 kept",
+          [l for l in lay if l[1] in ("base", "static")] ==
+          [["host", "base"], ["hello", "static"], ["hider", "static"], ["inner-etc", "static"]]
+          and "greeting from inner-etc" in r["out"] and "the hider layer was here" in r["out"]
+          and "hostname=[]" in r["out"] and load(P("na"))["locks"]["cgroup"].get("pids.max") == "32", (lay, r))
+    # hides apply after the whole merge: an inner layer that brings a path the outer pack hid is hidden too
+    shadow = P("shadow")
+    os.makedirs(os.path.join(shadow, ".aos", "interfaces", "aos"))
+    open(os.path.join(shadow, ".aos", "interfaces", "aos", "layer"), "w").close()
+    open(os.path.join(shadow, ".aos", "description"), "w").write("brings its own /etc/hostname\n")
+    os.mkdir(os.path.join(shadow, "etc"))
+    open(os.path.join(shadow, "etc", "hostname"), "w").write("from-shadow\n")
+    out = build(P("nshadow"), shadow, "--pack", P("outer"))
+    r = x.run(P("nshadow"), "printf 'hostname=[%s]\\n' \"$(cat /etc/hostname)\"")
+    RECORD["pack_hide_over_inner"] = {"output": out.strip(), "run": r["out"].strip()}
+    check("--pack: an outer hide also hides an inner layer's file at that path (hides after the whole merge; noted)",
+          "hostname=[]" in r["out"] and "hide /etc/hostname (from hider) also hides what shadow" in out, (out, r))
+    # the same layer in the outer pack and in this build: counted once (overlayfs refuses a lower given twice)
+    out = build(P("ndup"), L("hider"), "--pack", P("outer"))
+    r = x.run(P("ndup"), "cat /etc/hider-note; hello; ls /.aos/layers | tr '\\n' ' '")
+    RECORD["pack_same_layer_twice"] = {"output": out.strip(), "run": r["out"].strip(), "exit": r["exit"]}
+    check("--pack: a layer in both outer and inner is counted once (starts, noted, one /.aos/layers/hider)",
+          r["code"] == 0 and "the hider layer was here" in r["out"] and "given again" in out
+          and "hider-2" not in r["out"], (out, r))
+    # an outer pack without aos/build.json (older tool) is refused with a clear message
+    os.makedirs(P("oldpack/aos"))
+    with open(P("oldpack/pack.json"), "w") as f:
+        json.dump({"description": "old", "ns": []}, f)
+    rr = C.sh([C.PACK, "build", "-o", P("x2"), L("tools"), "--pack", P("oldpack")])
+    check("--pack: an old pack without aos/build.json is refused with a clear message",
+          rr.returncode == 2 and "aos/build.json" in rr.stderr, rr.stderr)
 
     # --- runtime nesting attempt: a proc started from a pack runs `pack run` itself
     repo9 = os.path.dirname(os.path.dirname(C.HERE))

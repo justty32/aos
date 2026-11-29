@@ -12,12 +12,13 @@
 |---|---|
 | `pack` | 工具本體（Python 3 標準庫，一個檔）：`check`、`build`、`show`、`run` 四個子指令；輸出、訊息都是英文 |
 | `common.py` | `test.py`、`bench.py` 共用：載入 `pack`、起與收 FUSE 夾和活行程夾、跑前跑後的殘留檢查 |
-| `test.py` | 端到端測試（28 項，約 25 秒），結果寫 `results/test.json` |
+| `test.py` | 端到端測試（39 項，約 25 秒），結果寫 `results/test.json` |
 | `bench.py` | 量數字（約 13 秒；`--quick` 約 9 秒），結果寫 `results/bench.json`，表印到 stdout（這次的存在 `results/bench.txt`） |
 | `layers/hello` | 一般子層：`/usr/local/bin/hello`（印 `/etc/greeting`）、`/etc/greeting` |
 | `layers/hello-alt` | 故意跟 hello 撞名：另一份 `/etc/greeting` |
 | `layers/hider` | 帶遮蔽清單：`.aos/hide` 遮 `/etc/hostname`（檔）與 `/usr/share/doc`（夾）；另有 `/etc/hider-note` |
 | `layers/tools` | 加一個新的最上層夾 `/aostools/bin/hi`（pack 套 pack 的測試用） |
+| `layers/inner-etc` | 自己的 `/etc/inner-note` 和另一份 `/etc/greeting`（pack 套 pack 時跟外層的 `/etc` 合、故意撞名） |
 | `layers/bad` | 缺 `.aos/interfaces/aos/layer`（`check` 要擋下的例子） |
 | `layers/liveproc.py` | 活行程子層：顧一個夾，每 0.5 秒重寫 `status`，開一個路徑型 unix socket `sock`，每次連線回一行 |
 | `layers/fuselayer.c` | FUSE 子層（自己寫的，fuse3 高階 API）：`.aos/` 三個檔、`/hello`、每次開都不同的 `/counter`；沒有 `allow_other` |
@@ -43,7 +44,7 @@ layers/hider/
 
 ## 合併怎麼做（不抄檔）
 
-靜態子層照命令列順序，**後面的蓋前面的**；`--base /` 是最底層。對每個最上層的名字（`/etc`、`/usr`…）：
+靜態子層照命令列順序，**後面的蓋前面的**；`--base /` 是最底層；有 `--pack` 時外層 pack 的子層排在這次的下面、一起合（見「pack 套 pack」）。對每個最上層的名字（`/etc`、`/usr`…）：
 
 1. 只有一層有 → 一條唯讀 `bind`（檔或夾）。
 2. 最上面那層是 symlink → 一條 `symlink`；是檔 → `bind` 那個檔；下面的記成「誰贏」。
@@ -51,10 +52,11 @@ layers/hider/
 4. **一條 overlay 放不下時往下一層拆**：aos-daemon 把全部 lower 接成一個字串交給 `fsconfig(FSCONFIG_SET_STRING, "lowerdir")`，Linux 對這種字串最多收 **255 位元組**（實測：255 回 `ENOENT`＝長度收了、256 回 `EINVAL`）。超過就改成對這個夾底下的每個名字各做一次 1～4（掛載點由 daemon 在根的 tmpfs 裡建）。例：10 個子層各放 `/usr/share/packbench/<i>/`，路徑一長就拆到 `/usr/share/packbench/<i>` 各一條 `bind`；加 `--base /` 時 `/usr`、`/usr/share` 底下主機的幾百個名字也各一條。
 5. 最上層的 `.aos`、`proc`、`dev`、`tmp` 一律不從子層拿：pack 一定放 `proc /proc`、`dev /dev`、`tmpfs /tmp`（64m）。`--base /` 另外不拿 `dev proc sys run tmp home root mnt media srv boot lost+found`；主機的 symlink（`/bin → usr/bin` 等）照抄成 `symlink`。
 6. 遮蔽在合併之後：`.aos/hide` 的每個路徑在合併結果裡是夾 → 唯讀綁一個空夾 `OUT/aos/hide-dir`；是檔 → 唯讀綁一個空的一般檔 `OUT/aos/hide-file`（不用 `/dev/null`：daemon 的 bind 一律 `nodev`）；不在 → 記 `absent`；是 symlink → 不遮、記一行。
-7. 每層的 `.aos` 不進合併結果，各自唯讀綁在 `/.aos/layers/<名>`（名＝夾的 basename，重名加 `-2`、`-3`；`--base /` 叫 `host`）；pack 自己產生的資訊唯讀綁在 `/.aos/pack`。所以 proc 裡的 `/.aos` 底下只有 `layers`、`pack`（套了別的 pack 時多 `outer`）。
-8. 合併結果全部唯讀；要寫的地方另外用 `--rw DST=SRC`（可寫的 `bind`）。
+7. 每層的 `.aos` 不進合併結果，各自唯讀綁在 `/.aos/layers/<名>`（名＝夾的 basename，重名加 `-2`、`-3`；`--base /` 叫 `host`）；pack 自己產生的資訊唯讀綁在 `/.aos/pack`。所以 proc 裡的 `/.aos` 底下只有 `layers`、`pack`（套了別的 pack 也一樣，外層的子層也列在 `layers` 底下）。
+8. 同一個夾出現兩次（外層 pack 跟這次都有，或命令列寫了兩次）只算一次，放在比較高的那個位置、用第一次的名字，印一行 `note`。原因：overlayfs 不收同一個夾當兩個 lower（實測 `Too many levels of symbolic links`）。
+9. 合併結果全部唯讀；要寫的地方另外用 `--rw DST=SRC`（可寫的 `bind`）。
 
-條目順序：外層 pack 的條目 → 合併出來的（照路徑排，上層先）→ `proc`、`dev`、`tmp` → `--at` → `--rw` → 遮蔽 → `/.aos/pack` → `/.aos/layers/*`。完全一樣的條目只留第一條。
+條目順序：合併出來的（照路徑排，上層先）→ `proc`、`dev`、`tmp` → `--at` → `--rw` → 遮蔽 → `/.aos/pack` → `/.aos/layers/*`。完全一樣的條目只留第一條。
 
 ## pack.json
 
@@ -86,7 +88,7 @@ aos-daemon 的 proc 設定拿掉 `argv`、`name`、`cwd`、`stdout`、`stderr`�
 }
 ```
 
-`OUT/aos/`（在 proc 裡是 `/.aos/pack`）：`description`、`layers`（一行一層：`名 種類 來源 位置`，種類 `base`／`static`／`live`／`pack`／`rw`）、`winners`（`路徑 贏的 over 輸的,…`）、`hidden`（`路徑 做法 哪層`）、`notes`、`layer-descriptions`、`hide-file`、`hide-dir`、`interfaces/aos/pack`（空檔）。
+`OUT/aos/`（在 proc 裡是 `/.aos/pack`）：`description`、`layers`（一行一層：`名 種類 來源 位置`，種類 `base`／`static`／`live`／`rw`；外層 pack 的子層也列，另外每個合進來的外層 pack 一行 `- pack 夾 -`）、`build.json`（給之後的 `--pack` 讀的紀錄，見「pack 套 pack」）、`winners`（`路徑 贏的 over 輸的,…`）、`hidden`（`路徑 做法 哪層`）、`notes`、`layer-descriptions`、`hide-file`、`hide-dir`、`interfaces/aos/pack`（空檔）。
 
 資源：`--cpu 20%` → `cpu.max` `20000 100000`；`--mem 512M` → `memory.max`（位元組）加 `memory.swap.max` `0`；`--pids 64` → `pids.max`；`--cg 檔=值` 照原樣放。
 
@@ -132,20 +134,33 @@ pack: error: layer check failed:
   /proc is live (proc file system): live layers are not stacked; give it a place with --at DST=/proc
   /proc: no .aos/ folder
 
-$ ./pack build -o /tmp/pk1129-demo/q layers/tools --pack /tmp/pk1129-demo/p --mem 1G --cpu 50%
-built /tmp/pk1129-demo/q/pack.json in 0.5 ms
-layers: tools(static), pack-p(pack)
-entries: 26 (bind 16, dev 1, overlay 2, proc 1, symlink 5, tmpfs 1)
-winners: 0
+$ ./pack build -o /tmp/pk1129-demo/q layers/tools layers/inner-etc --pack /tmp/pk1129-demo/p --mem 1G --cpu 50%
+built /tmp/pk1129-demo/q/pack.json in 2.3 ms
+layers: host(base, from p), hello(static, from p), hello-alt(static, from p), hider(static, from p), tools(static), inner-etc(static)
+entries: 266 (bind 253, dev 1, overlay 1, proc 1, symlink 9, tmpfs 1)
+winners: 1
+  /etc/greeting: inner-etc wins over hello-alt, hello
+hidden: /etc/hostname empty-file hider; /usr/share/doc empty-dir hider
 cgroup: cpu.max=20000 100000, memory.max=268435456, memory.swap.max=0, pids.max=64
+note: /etc: 5 folders (288 bytes of lowerdir) do not fit one overlay, merged one level down
 note: cgroup cpu.max: kept the outer pack's 20000 100000 (tighter than 50000 100000)
 note: cgroup memory.max: kept the outer pack's 268435456 (tighter than 1073741824)
 
-$ ./pack run /tmp/pk1129-demo/q -v --name demo -- /aostools/bin/hi
+$ ./pack run /tmp/pk1129-demo/q -v -- /bin/sh -c 'hello; cat /etc/hider-note /etc/inner-note; printf "hostname=[%s]\n" "$(cat /etc/hostname)"; /aostools/bin/hi; ls /.aos/layers; cat /.aos/pack/winners'
+hello from the hello layer: greeting from inner-etc
+the hider layer was here
+the inner-etc layer was here
+hostname=[]
 hi from the tools layer
-pack: demo exit: code 0 (2.6 ms from start to dead)
+hello
+hello-alt
+hider
+inner-etc
+tools
+/etc/greeting inner-etc over hello-alt,hello
+pack: pack-1064800 exit: code 0 (8.5 ms from start to dead)
 
-$ ./pack show /tmp/pk1129-demo/p          # 天空表一行一條（daemon 的寫法，symlink 也列），加 cgroup、winners、hidden、notes
+$ ./pack show /tmp/pk1129-demo/p          # 天空表一行一條（daemon 的寫法，symlink 也列），加 cgroup、layers、winners、hidden、notes
 ```
 
 活子層（`test.py` 裡做的，路徑換成自己的）：
@@ -160,7 +175,7 @@ $ ./pack show /tmp/pk1129-demo/p          # 天空表一行一條（daemon 的�
 
 ## 測試：`python3 test.py`
 
-28 項全過（`results/test.json`）。跑前跑後各做一次殘留檢查：`pgrep -u 1000 -f pk1129`（只讀）、`/proc/self/mountinfo` 裡有 `pk1129` 的行（含 FUSE 的 `fsname`）、`user@1000.service/*/aos-daemon-*.scope`、`/tmp/pk1129*`；兩次都是 0、0、0、0。
+39 項全過（`results/test.json`）。跑前跑後各做一次殘留檢查：`pgrep -u 1000 -f pk1129`（只讀）、`/proc/self/mountinfo` 裡有 `pk1129` 的行（含 FUSE 的 `fsname`）、`user@1000.service/*/aos-daemon-*.scope`、`/tmp/pk1129*`；兩次都是 0、0、0、0。
 
 | 項目 | 結果 |
 |---|---|
@@ -174,15 +189,28 @@ $ ./pack show /tmp/pk1129-demo/p          # 天空表一行一條（daemon 的�
 | FUSE 夾，uid 1 的 proc（`--uid 1`）：`Permission denied`（沒有 `allow_other`，跟 11-29 早上的實測一樣） | 照預期 |
 | **4 活行程夾 `--at`**：`status` 0.7 秒後變了、從 proc 裡連 `/live/proc/sock` 拿到 `liveproc pid … answer 1`；uid 1 的 proc 也行 | 過 |
 | cgroup：`procs/<名>/cgroup/` 讀到 `cpu.max 20000 100000`、`memory.max 134217728`、`memory.swap.max 0`、`pids.max 16`、`memory.high 104857600`；`pids.max 16` 時 fork 了 15 個之後 `Resource temporarily unavailable`；`memory.max 128M` 配 400 MB 被 `SIGKILL` | 過 |
-| build 時 pack 套 pack（見下） | 過 |
+| build 時 pack 套 pack（見下）：外層（`--base /`＋hello＋hider＋活行程夾 `--at`）套進 tools＋inner-etc——一條 `/etc` overlay 四個 lower（inner-etc、hider、hello、主機）；外層的 `/etc/hider-note` 與這次的 `/etc/inner-note` 都在；`/etc/greeting` 是 inner-etc 的、build 印 `/etc/greeting: inner-etc wins over hello`；`/etc/hostname`、`/usr/share/doc` 還是遮著；`/live/proc/status` 還在；`env` 照鍵蓋；cgroup 取緊的；`/.aos/layers` 列出外層與這次的全部、沒有 `/.aos/outer` | 過 |
+| 三層套（C＝`--base /`＋hello、B＝hider `--pack C`、A＝inner-etc `--pack B`）：A 的 `aos/layers` 攤平成 host、hello、hider、inner-etc，合併、遮蔽、C 的 `pids.max 32` 都還在 | 過 |
+| 外層遮的路徑、內層的子層也有（暫時做一個帶 `/etc/hostname` 的子層）：照樣遮掉、build 印一行 `note` | 過 |
+| 同一個子層外層、內層都有（hider 套進有 hider 的 pack）：只算一次、跑得起來 | 過 |
+| 沒有 `aos/build.json` 的舊 pack 當 `--pack`：退出 2、訊息說要重新 build | 過 |
 | 跑的時候疊（proc 裡再 `pack run`，見下） | 照預期失敗，原因記下 |
 | `pack run` 命令列：輸出照印、退出碼 7 照傳、私用 daemon 收掉 | 過 |
 
 ## pack 套 pack
 
-**build 時（`--pack 另一個OUT`，可重複）**：外層 pack 的 `ns` 全部放前面、這次的放後面；外層條目裡 `/.aos/…` 改放 `/.aos/outer/pack-<名>/…`；`cpu.max`、`memory.max`、`memory.swap.max`、`pids.max` 取緊的（緊的不是這次的就印一行 `kept the outer pack's …`），其他 cgroup 檔這次的蓋外層的、印一行；`env` 外層當底、這次的蓋上；`net` 有一邊 `none` 就 `none`；`uid` 這次沒給就用外層的。實測：`tools` 套 `hello+hider` 的 pack，`/aostools/bin/hi`、`hello`、外層的遮蔽（`/etc/hostname` 空）在同一隻 proc 都對。
+**build 時（`--pack 另一個OUT`，可重複）是真的合併**（第 9 題甲，【擬】）：
 
-**但這是「照順序蓋」，不是合併**：外層與這次的在最上層的夾撞到時，這次那條整個蓋住外層的。實測：`hider` 套 `hello+hider` 的 pack，`hider` 有自己的 `/etc` → 這次合併出 `/etc` 只綁 `hider/etc`，蓋掉外層 `/etc` 那條 overlay，`/etc/greeting`、主機的 `/etc/hostname` 都不見（`No such file or directory`），這次的遮蔽清單也因為「合併結果裡沒有 `/etc/hostname`」記成 `absent`。要真的合，得讓這次的合併把外層的靜態層也當下層算進去（外層的 `aos/layers` 有來源可讀），這版沒做。
+1. **紀錄**：每次 build 都寫 `OUT/aos/build.json`（JSON），記攤平後的：`base`（夾）與 `base_from`、`static`（靜態子層，從下到上，每層 `name`、`root`、`hide`、`from`＝最早是哪個 pack 放進來的，這次自己的是 `null`）、`at`（`name src dst from`）、`rw`（`dst src from`）、`packs`（合進來的外層 pack 夾，最裡面的在前）、`tmp_size`、`version`（現在 1）。`cgroup`、`env`、`net`、`uid`、`root_size` 不另記，直接讀外層的 `pack.json`。沒有 `build.json` 的舊 pack 拿來 `--pack` 會被拒（`no aos/build.json … rebuild that pack with this tool first`），不猜。
+2. **順序**：`base` → 外層 pack 的靜態子層（照它記的順序；好幾個 `--pack` 照命令列順序）→ 這次的靜態子層。全部進**同一次合併**，所以同名的夾疊在同一條 overlay 裡（超過 255 位元組照樣往下一層拆），「誰贏」也會算到跨外層與這次的撞名。外層的子層這次會再查一次介面、重讀 `.aos/hide`（跟記的不同就印一行 `note`，用現在的）。
+3. **套好幾層**：外層的 `build.json` 本來就是攤平的，所以 A 套 B、B 套 C 時，A 讀 B 的紀錄就拿到 C 的子層，不用遞迴去讀 C。
+4. **遮蔽**：所有子層（外層的、這次的）的 `.aos/hide` 都在整個合併**之後**才做。所以外層遮的路徑，就算這次的子層也有，一樣遮掉（印 `note: hide /etc/hostname (from hider) also hides what shadow, a layer above it, has there`）。想讓內層的東西露出來，得換一個沒遮的外層 pack。【擬】
+5. **base**：外層有、這次沒給 `--base` → 用外層的；兩邊都有又不一樣 → 用這次的，印一行 `note`；好幾個外層 pack 各有 → 後面那個的。【擬】
+6. **`--at`、`--rw`**：外層的照帶過來（`--at` 的夾一樣綁到 `/.aos/layers/<名>`）；同一個 `DST` 這次的取代外層的，印一行 `note`。
+7. **cgroup**：`cpu.max`、`memory.max`、`memory.swap.max`、`pids.max` 取緊的（緊的不是這次的就印 `kept the outer pack's …`）；其他 cgroup 檔這次的蓋外層的、印一行。**net**：有一邊 `none` 就 `none`。**env**：預設值 → 外層的 → 這次的 `--env`，一個鍵一個鍵蓋（蓋掉外層不同的值印一行 `note`）。**uid**：這次沒給就用外層的。**`--tmp-size`**：這次沒給就用外層的，都沒有就 `64m`。
+8. **名字**：外層子層用原本的名字，這次的撞名加 `-2`；同一個夾兩邊都有只算一次（見「合併怎麼做」第 8 條）。`/.aos/layers/` 列全部子層，原本的 `/.aos/outer/…` 拿掉了（外層的條目不再原樣搬進來，沒東西可放）。
+
+實測（`test.py`）：外層＝`--base /`＋hello＋hider＋活行程夾 `--at /live/proc`，這次＝tools＋inner-etc：`/etc` 是一條四個 lower 的 overlay（inner-etc、hider、hello、主機），`hello` 印 `greeting from inner-etc`，`/etc/hider-note`、`/etc/inner-note` 都讀得到，`/etc/hostname` 空、`/usr/share/doc` 0 個，`/live/proc/status` 在，`/aostools/bin/hi` 跑得起來。上面「用法」那個例子外層多一層 hello-alt，`/etc` 變成五個 lower（288 位元組），超過 255 就拆成一個名字一條 `bind`（266 條），結果一樣對，但條目多很多——套 pack 會讓 255 的限制更早碰到。
 
 **跑的時候疊**（pack 起的 proc 裡再跑 `pack run`；把 `proto9/` 與暫存夾用 `--at` 綁在原路徑，daemon 執行檔、pack、子層都看得到）：
 
@@ -257,13 +285,14 @@ overlay 開檔比 bind 多約 0.3 µs，層數 2、10、100 幾乎一樣、檔�
 ## 沒做成的、跟原本以為的不同的
 
 1. **一條 overlay 最多 255 位元組的 lower**（aos-daemon 用 `fsconfig` 一次給整串；Linux 的字串參數上限 256 含結尾）。repo 裡的子層路徑每條約 66 字，3 層加主機的 `/etc` 就用了約 210 位元組；bench 的暫存路徑約 33 字，10 層就超過。工具改成往下一層拆，數字看起來沒差（拆成 bind 反而開檔快一點），但條目變多、起動慢幾 ms。daemon 那邊要放寬可以改用 overlayfs 6.5 起的 `lowerdir+`（一層一次），這次沒動 daemon。
-2. **build 時套 pack 是「照順序蓋」**：這次的最上層夾會整個蓋掉外層同名的那條，見上面。
-3. **FUSE 夾 uid 1 的 proc 讀不到**（沒有 `allow_other`；`/etc/fuse.conf` 沒開 `user_allow_other`）。uid 0 的 proc 可以。
-4. **跑的時候疊 daemon 不行**（uid 0：對照表；uid 1：Landlock 擋 mount），跟 daemon README 寫的一樣。
-5. **遮夾用唯讀空夾，不是小 tmpfs**：daemon 的 `tmpfs` 一定可寫（mode 1777），會跟「合併結果唯讀」衝突，所以改綁 `OUT/aos/hide-dir`（唯讀空夾）。【擬】
-6. `--at /hostproc=/proc` 綁進來的是 **daemon 那個 PID namespace 的 `/proc`**（只看得到 4 個行程、1 號是 aos-daemon），不是主機的。daemon 握著的那一層的 `/proc` 已經換成自己的了。
-7. `liveproc.py` 顧的夾在 tmpfs 上，`statfs` 判斷不出是活的（見「子層的 `.aos`」）。
-8. 路徑型 unix socket 在唯讀 bind 底下照樣連得上（Linux 只對一般檔、夾、symlink 擋唯讀），`net none` 的 proc 也連得上（路徑型 socket 不看 network namespace）。
+2. **套 pack 更容易碰到 255 位元組**：外層加這次的子層一起疊，同一個夾的 lower 變多，repo 裡的路徑 5 層就超過、拆成一個名字一條 `bind`（上面例子 266 條）。能用，但條目多、起動慢幾 ms。（早先「build 時套 pack 是照順序蓋、這次的 `/etc` 整個蓋掉外層的 `/etc`」那個問題，現在改成真的合併了，見「pack 套 pack」。）
+3. **同一個夾不能當兩個 lower**：overlayfs 回 `ELOOP`（`Too many levels of symbolic links`），所以同一個子層出現兩次只算一次。
+4. **FUSE 夾 uid 1 的 proc 讀不到**（沒有 `allow_other`；`/etc/fuse.conf` 沒開 `user_allow_other`）。uid 0 的 proc 可以。
+5. **跑的時候疊 daemon 不行**（uid 0：對照表；uid 1：Landlock 擋 mount），跟 daemon README 寫的一樣。
+6. **遮夾用唯讀空夾，不是小 tmpfs**：daemon 的 `tmpfs` 一定可寫（mode 1777），會跟「合併結果唯讀」衝突，所以改綁 `OUT/aos/hide-dir`（唯讀空夾）。【擬】
+7. `--at /hostproc=/proc` 綁進來的是 **daemon 那個 PID namespace 的 `/proc`**（只看得到 4 個行程、1 號是 aos-daemon），不是主機的。daemon 握著的那一層的 `/proc` 已經換成自己的了。
+8. `liveproc.py` 顧的夾在 tmpfs 上，`statfs` 判斷不出是活的（見「子層的 `.aos`」）。
+9. 路徑型 unix socket 在唯讀 bind 底下照樣連得上（Linux 只對一般檔、夾、symlink 擋唯讀），`net none` 的 proc 也連得上（路徑型 socket 不看 network namespace）。
 
 ## 【擬】（我自己定的，都可改）
 
@@ -274,13 +303,18 @@ overlay 開檔比 bind 多約 0.3 µs，層數 2、10、100 幾乎一樣、檔�
 5. 好幾層都是夾才 overlay；最上面是檔或 symlink 就整個取它，下面的夾也蓋掉（記 winners）。
 6. overlay 放不下（255 位元組或超過 500 層）就往下一層拆，印一行 `note`。
 7. 「誰贏」只記「同一路徑、不是都是夾」；`--base /` 那層不整棵走，只對子層有的路徑去主機看一下。
-8. 遮夾＝唯讀空夾（不是 tmpfs，見上面第 5 條）；遮檔＝唯讀空檔；symlink 不遮、記一行；合併結果裡沒有的記 `absent`。
-9. 每層 `.aos` 綁在 `/.aos/layers/<basename>`，重名加 `-2`；`--base /` 叫 `host`；`--at` 的夾也綁（沒有 `.aos` 的照收、記一行 `note`）；外層 pack 叫 `pack-<basename>`。
+8. 遮夾＝唯讀空夾（不是 tmpfs，見上面「沒做成的」第 6 條）；遮檔＝唯讀空檔；symlink 不遮、記一行；合併結果裡沒有的記 `absent`。
+9. 每層 `.aos` 綁在 `/.aos/layers/<basename>`，重名加 `-2`；`--base /` 叫 `host`；`--at` 的夾也綁（沒有 `.aos` 的照收、記一行 `note`）；外層 pack 的子層也綁在這裡，用它們在外層的名字。
 10. `--at` 的夾有 `.aos` 就查介面，沒有 `.aos`（例如 procfs）照收。
 11. `env` 預設 `PATH=/usr/local/bin:/usr/bin:/bin`、`HOME=/tmp`（根是唯讀的）、`AOS_PACK=/.aos/pack`。
 12. `net` 預設 `none`（跟 daemon 一樣）；`uid` 不給就不寫（daemon 預設 0）。
-13. pack 套 pack：外層條目在前、`/.aos/…` 改到 `/.aos/outer/<名>/…`；四個上限取緊的，其他 cgroup 檔這次的贏；`net` 任一邊 `none` 就 `none`；完全一樣的條目只留第一條。
-14. `pack run` 每次起私用 daemon（`{"cgroup": "auto"}`、沒有 init）、名字預設 `pack-<PID>`、`cwd` 預設 `/`、stdout／stderr 寫進暫存夾、等的時候每 1 ms 讀一次 `state`、結束後 `forget -k`；收 daemon 只送 SIGTERM 給自己起的 PID，10 秒不走才 SIGKILL 同一個 PID。
-15. 暫存夾都以 `pk1129` 開頭（殘留檢查就找這個）；FUSE 掛的 `fsname` 是 `pk1129fuse`。
-16. FUSE 範例：`entry_timeout`、`attr_timeout`、`negative_timeout` 都 1 秒；`/counter` 用 direct_io（每次開都問服務）。
-17. bench 的 overlay 層放在很短的暫存路徑（`/tmp/pk1129XXXXXXXX/<i>/b`），10 層才放得進 255 位元組；100 層的 overlay 只能在 daemon 外面量參考值。
+13. pack 套 pack（第 9 題甲）：讀外層的 `aos/build.json`，外層的靜態子層在下、這次的在上，同一次合併；`build.json` 用 JSON、放在 `OUT/aos/`；舊 pack 沒有它就拒絕，不從 `aos/layers` 猜。
+14. 遮蔽在整個合併之後：外層遮的路徑，這次的子層有也一樣遮。
+15. `base` 兩邊都有就用這次的；`--at`、`--rw` 同一個 `DST` 這次的取代外層的；`env` 一個鍵一個鍵、這次的蓋外層的；四個上限取緊的，其他 cgroup 檔這次的贏；`net` 任一邊 `none` 就 `none`；`uid`、`--tmp-size` 這次沒給就用外層的。
+16. 外層的子層這次 build 會再查介面、重讀 `.aos/hide`（用現在的、不同就記一行），不是只信紀錄。
+17. 同一個夾出現兩次只算一次，放在高的那個位置、用第一次的名字。
+18. `/.aos/outer/` 拿掉；外層 pack 只在 `aos/layers` 留一行 `- pack 夾 -`。
+19. `pack run` 每次起私用 daemon（`{"cgroup": "auto"}`、沒有 init）、名字預設 `pack-<PID>`、`cwd` 預設 `/`、stdout／stderr 寫進暫存夾、等的時候每 1 ms 讀一次 `state`、結束後 `forget -k`；收 daemon 只送 SIGTERM 給自己起的 PID，10 秒不走才 SIGKILL 同一個 PID。
+20. 暫存夾都以 `pk1129` 開頭（殘留檢查就找這個）；FUSE 掛的 `fsname` 是 `pk1129fuse`。
+21. FUSE 範例：`entry_timeout`、`attr_timeout`、`negative_timeout` 都 1 秒；`/counter` 用 direct_io（每次開都問服務）。
+22. bench 的 overlay 層放在很短的暫存路徑（`/tmp/pk1129XXXXXXXX/<i>/b`），10 層才放得進 255 位元組；100 層的 overlay 只能在 daemon 外面量參考值。

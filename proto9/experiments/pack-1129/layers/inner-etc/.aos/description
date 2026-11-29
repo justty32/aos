@@ -1,0 +1,1 @@
+inner-etc layer: its own /etc/greeting and /etc/inner-note (used by the pack-in-pack merge test)
