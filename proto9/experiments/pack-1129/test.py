@@ -517,6 +517,9 @@ def sec_tests(x, tmp):
     if os.environ.get("PK_TEST_ROUND6_ONLY"):  # only the round 6 checks
         round6_tests(x, P, L, pack_cmd, edit_json, no_tb)
         return
+    if os.environ.get("PK_TEST_N1R2_ONLY"):  # only the checks from the first review of rule 10
+        n1r2_tests(x, P, L, pack_cmd, edit_json, no_tb)
+        return
     # H1: an outer/parent pack's locks.cgroup key is a file name under limits/cgroup/, never a path
     build(P("h1o"), L("hello"))
     edit_json(P("h1o/pack.json"), lambda j: j.update(locks={"cgroup": {"../../../../pwned-h1": "x"}}))
@@ -1006,6 +1009,130 @@ def sec_tests(x, tmp):
     round5_tests(x, P, L, pack_cmd, edit_json, no_tb)
     n1_tests(x, P, L, pack_cmd, edit_json, no_tb)
     round6_tests(x, P, L, pack_cmd, edit_json, no_tb)
+    n1r2_tests(x, P, L, pack_cmd, edit_json, no_tb)
+
+
+def n1r2_tests(x, P, L, pack_cmd, edit_json, no_tb):
+    """The first review of rule 10 (N-1): H-1 (the place that holds a cover is the one on top in mount order, not the
+    deepest: a shallower --rw mounted later hides a deeper entry), M-1 (a DST or a hide through a symlink entry of the
+    sky), L-1 (--inside advice when the place is the parent's), L-2 (--inside hide lookup in the --rw on top), L-3 (a
+    note when a child's hide is still reachable at the parent's path), L-4 (a DST in pack.json that is not normal)."""
+    def refused(r, made=None, word="first level"):
+        return r.returncode == 2 and no_tb(r) and word in r.stderr and not (made and os.path.lexists(made))
+
+    def order(pdir, *dsts):
+        ns = [e["dst"] for e in load(pdir)["ns"]]
+        try:
+            return all(ns.index(a) < ns.index(b) for a, b in zip(dsts, dsts[1:]))
+        except ValueError:
+            return False
+
+    W, A, B = P("r2w"), P("r2a"), P("r2b")
+    for d in (W + "/a", W + "/x", A, B):
+        os.makedirs(d)
+    for f, text in ((W + "/a/secret", "SECRET-W-A"), (W + "/x/secret", "SECRET-W-X"), (A + "/secret", "SECRET-A"),
+                    (B + "/secret", "SECRET-B")):
+        with open(f, "w") as fh:
+            fh.write(text + "\n")
+
+    # H-1 (1): --rw /w/a=B --rw /w=W --hide /w/a/secret: the binds go shallow first (/w, then /w/a on it), so the hide is
+    # at the first level of /w/a and /w/a is a mount point the proc cannot rename (on HEAD /w came last and hid /w/a)
+    r = pack_cmd("build", "-o", P("r2l1"), "--base", "/", L("hello"), "--rw", "/w/a=" + B, "--rw", "/w=" + W,
+                 "--hide", "/w/a/secret")
+    ok = r.returncode == 0 and order(P("r2l1"), "/w", "/w/a", "/w/a/secret")
+    got = x.run(P("r2l1"), "printf 'got=[%s]\\n' \"$(cat /w/a/secret)\"; mv /w/a /w/a2 2>&1; echo LS; ls /w") if ok else None
+    check("sec N-1 r2 H-1: --rw /w/a=B --rw /w=W --hide /w/a/secret: ns has /w before /w/a; in the proc the hide holds "
+          "and mv /w/a fails (busy)",
+          ok and "got=[]" in got["out"] and "busy" in got["out"].lower() and "a2" not in got["out"].split("LS")[-1],
+          (r.returncode, r.stderr[-300:], got and got["out"][-300:]))
+
+    # H-1 (2): the deeper --rw from an outer pack (outer entries come first)
+    build(P("r2o"), "--base", "/", L("hello"), "--rw", "/w/a=" + B)
+    r = pack_cmd("build", "-o", P("r2l2"), L("tools"), "--pack", P("r2o"), "--rw", "/w=" + W, "--hide", "/w/a/secret")
+    check("sec N-1 r2 H-1: outer --rw /w/a=B, then --pack outer --rw /w=W --hide /w/a/secret: /w before /w/a",
+          r.returncode == 0 and order(P("r2l2"), "/w", "/w/a", "/w/a/secret"), (r.returncode, r.stderr[-300:]))
+
+    # H-1 (3): --at /w/a=A --rw /w=W --hide /w/a/secret (--at used to be written before every --rw)
+    r = pack_cmd("build", "-o", P("r2l3"), "--base", "/", "--at", "/w/a=" + A, "--rw", "/w=" + W, "--hide",
+                 "/w/a/secret")
+    check("sec N-1 r2 H-1: --at /w/a=A --rw /w=W --hide /w/a/secret: /w before /w/a before the hide",
+          r.returncode == 0 and order(P("r2l3"), "/w", "/w/a", "/w/a/secret"), (r.returncode, r.stderr[-300:]))
+
+    # H-1 on an old pack.json (or a hand-edited one) in the bad order: pack run refuses it, nothing runs
+    shutil.copytree(P("r2l1"), P("r2old")) if os.path.isdir(P("r2l1")) else os.makedirs(P("r2old"))
+
+    def bad_order(j):
+        ns = j["ns"]
+        i = next(k for k, e in enumerate(ns) if e["dst"] == "/w")
+        k = next(k for k, e in enumerate(ns) if e["dst"] == "/w/a")
+        if i < k:
+            ns[i], ns[k] = ns[k], ns[i]
+    try:
+        edit_json(P("r2old/pack.json"), bad_order)
+        r = pack_cmd("run", P("r2old"), "--", "/bin/cat", "/w/a/secret")
+    except (OSError, StopIteration, ValueError) as e:
+        r = subprocess.CompletedProcess([], 99, "", repr(e))
+    check("sec N-1 r2 H-1: a pack.json with --rw /w/a written before --rw /w (and the hide): pack run refused",
+          refused(r, word="") and "SECRET" not in r.stdout, (r.returncode, r.stdout[-200:], r.stderr[-400:]))
+
+    # H-1 in mount order, as the check sees it (parent entries first, then the child's): unit checks
+    rw = lambda d, s: {"type": "bind", "src": s, "dst": d, "rw": True}  # noqa: E731
+    hide = lambda d: {"type": "bind", "src": "/p/aos/hide-file", "dst": d}  # noqa: E731
+    u1 = pk.deep_cover_problems([rw("/w/a", "/h/b"), rw("/w", "/h/w"), hide("/w/a/secret")],
+                                places=[rw("/c", "/h/c")])
+    u2 = pk.deep_cover_problems([{"type": "bind", "src": "/h/a", "dst": "/w/a"}, rw("/w", "/h/w")])
+    u3 = pk.deep_cover_problems([rw("/w", "/h/w"), rw("/w/a", "/h/b"), hide("/w/a/secret")])
+    check("sec N-1 r2 H-1: deep_cover_problems goes by mount order (the child's /w/a then /w then a hide at "
+          "/w/a/secret refused; an entry hidden by a later one refused; shallow first is fine)",
+          u1 and u2 and not u3, (u1, u2, u3))
+
+    # H-1 and L-2 with --inside: --rw /c/a=/w/x --rw /c=/w --hide /c/a/secret: /c first, the hide looked up in /w/x
+    build(P("r2par"), "--base", "/", L("hello"), "--rw", "/w=" + W)
+    r = pack_cmd("build", "-o", P("r2k1"), "--inside", P("r2par"), "--rw", "/c/a=/w/x", "--rw", "/c=/w",
+                 "--hide", "/c/a/secret")
+    check("sec N-1 r2 H-1, L-2: build --inside --rw /c/a=/w/x --rw /c=/w --hide /c/a/secret: /c before /c/a, and the "
+          "hide is made (looked up in /w/x, the place on top)",
+          r.returncode == 0 and order(P("r2k1"), "/c", "/c/a", "/c/a/secret"), (r.returncode, r.stderr[-300:]))
+
+    # M-1: a layer symlink x -> /w/a; --rw /x/secret=B, --hide /x/secret, and the same in a child pack: refused
+    sl = P("r2sl")
+    os.makedirs(os.path.join(sl, ".aos", "interfaces", "aos"))
+    open(os.path.join(sl, ".aos", "interfaces", "aos", "layer"), "w").close()
+    with open(os.path.join(sl, ".aos", "description"), "w") as f:
+        f.write("a symlink x -> /w/a (r2)\n")
+    os.symlink("/w/a", os.path.join(sl, "x"))
+    r1 = pack_cmd("build", "-o", P("r2m1"), "--base", "/", sl, "--rw", "/w=" + W, "--rw", "/x/secret=" + B)
+    r2 = pack_cmd("build", "-o", P("r2m2"), "--base", "/", sl, "--rw", "/w=" + W, "--hide", "/x/secret")
+    build(P("r2spar"), "--base", "/", sl, "--rw", "/w=" + W)
+    r3 = pack_cmd("build", "-o", P("r2m3"), "--inside", P("r2spar"), "--hide", "/x/secret")
+    check("sec N-1 r2 M-1: a DST or a hide through a symlink of the sky (layer x -> /w/a): --rw /x/secret, --hide "
+          "/x/secret, --inside --hide /x/secret refused, no pack.json",
+          all(refused(r, P(n + "/pack.json"), "symlink") for r, n in ((r1, "r2m1"), (r2, "r2m2"), (r3, "r2m3"))),
+          [(r.returncode, r.stderr[-300:]) for r in (r1, r2, r3)])
+
+    # L-1: the parent's --rw place: the advice is only --hide of the first-level folder, not an --rw with a host path
+    r = pack_cmd("build", "-o", P("r2k2"), "--inside", P("r2par"), "--hide", "/w/a/secret")
+    check("sec N-1 r2 L-1: build --inside --hide /w/a/secret (the parent's --rw /w): refused, advice --hide /w/a only",
+          refused(r, P("r2k2/pack.json")) and "--hide /w/a" in r.stderr and "--rw /w/a=" not in r.stderr,
+          (r.returncode, r.stderr[-400:]))
+
+    # L-3: a child's first-level hide is still there at the parent's path: a note says so
+    r = pack_cmd("build", "-o", P("r2k3"), "--inside", P("r2par"), "--rw", "/c=/w/a", "--hide", "/c/secret")
+    check("sec N-1 r2 L-3: build --inside --rw /c=/w/a --hide /c/secret builds with a note naming /w/a/secret",
+          r.returncode == 0 and "/w/a/secret" in r.stdout + r.stderr and "note" in r.stdout + r.stderr,
+          (r.returncode, r.stdout[-400:], r.stderr[-300:]))
+
+    # L-4: a DST in pack.json that is not a normal absolute path (.., ., //, a trailing /): pack run refused
+    build(P("r2n"), "--base", "/", L("hello"), "--rw", "/w=" + W, "--hide", "/w/x")
+    bad = []
+    for i, dst in enumerate(("/w/a/../x", "/w/./x", "/w//x", "/w/x/")):
+        shutil.copytree(P("r2n"), P("r2n%d" % i))
+        edit_json(P("r2n%d/pack.json" % i),
+                  lambda j, dst=dst: [e.update(dst=dst) for e in j["ns"] if e["dst"] == "/w/x"])
+        rr = pack_cmd("run", P("r2n%d" % i), "--", "/bin/true")
+        if not refused(rr, word="normal"):
+            bad.append((dst, rr.returncode, rr.stderr[-200:]))
+    check("sec N-1 r2 L-4: a pack.json DST with .., ., // or a trailing / is refused at pack run", not bad, bad)
 
 
 def round6_tests(x, P, L, pack_cmd, edit_json, no_tb):

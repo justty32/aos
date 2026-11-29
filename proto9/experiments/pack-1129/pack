@@ -679,11 +679,11 @@ def build_inside(args):
     notes, hidden_lines, ns, rws = [], [], [], []
 
     def entry_at(path):
-        """The parent's ns entry on top at path (longest dst; same dst: the later one), None = the root tmpfs."""
+        """The parent's ns entry on top at path (the last one in mount order at or above it: H-1 of the first review
+        of rule 10), None = the root tmpfs."""
         best = None
         for e in pns:
-            if e["type"] != "symlink" and (path == e["dst"] or path.startswith(e["dst"].rstrip("/") + "/")) and \
-                    (best is None or len(e["dst"]) >= len(best["dst"])):
+            if e["type"] != "symlink" and (path == e["dst"] or path.startswith(e["dst"].rstrip("/") + "/")):
                 best = e
         return best
 
@@ -714,15 +714,20 @@ def build_inside(args):
         if e is None or e["type"] != "bind" or not e.get("rw"):
             raise PackError("--rw %s=%s: %s is not under a writable bind of the parent pack" % (dst, src, src))
         rws.append((dst, src))
-        ns.append({"type": "bind", "src": src, "dst": dst, "rw": True})
+    # H-1 of the first review of rule 10: shallow first (stable), so a place is mounted before what goes on it
+    rws.sort(key=lambda x: mount_depth(x[0]))
+    ns += [{"type": "bind", "src": src, "dst": dst, "rw": True} for dst, src in rws]
     for h in args.hide or []:
         if not h.startswith("/") or norm_abs(h) == "/":
             raise PackError("--hide wants an absolute path other than / (got %r)" % h)
         h = expand_hide(h)
         look, tag = h, ""
-        for dst, src in rws:  # inside one of this pack's --rw places: look it up where that place comes from
-            if h == dst or h.startswith(dst + "/"):
+        for dst, src in rws:  # inside one of this pack's --rw places: look it up where the one on top comes from
+            if h == dst or h.startswith(dst + "/"):  # (L-2: rws is in mount order, so the last match is on top)
                 look, tag = src + h[len(dst):], " (--rw %s)" % dst
+        if tag:  # L-3 of the first review of rule 10: the parent's ns comes first in the child, its path still shows it
+            notes.append("hide %s: the same thing is still at %s in this pack (the parent's path; the parent's ns is "
+                         "replayed first): a hide covers only the path given" % (h, look))
         k = kind_in_parent(look)
         if k in ("dir", "file"):
             ns.append({"type": "bind", "src": "/.aos/pack/hide-" + k, "dst": h})
@@ -967,11 +972,17 @@ def build(args):
     hidden_lines, hide_entries = [], []
     index = {l["name"]: i for i, l in enumerate(layers)}
 
+    # H-1 of the first review of rule 10: the --at and --rw binds (outer packs' and ours) are written shallow first
+    # (stable: same depth keeps the order, an --rw after an --at at the same DST wins as before), so a place is mounted
+    # before anything on it; place_of goes by that same order (the last one above h is the one on top)
+    places = sorted([("--at", lv["dst"], lv["src"]) for lv in lives] + [("--rw", d, s) for d, s, _ in rws],
+                    key=lambda x: mount_depth(x[1]))
+
     def place_of(h):
-        """The --at or --rw place h is in (the deepest; --rw binds go after --at), as (option, dst, src), or None."""
+        """The --at or --rw place h is in (the one on top: the last in mount order), as (option, dst, src), or None."""
         best = None
-        for opt, dst, src in [("--at", lv["dst"], lv["src"]) for lv in lives] + [("--rw", d, s) for d, s, _ in rws]:
-            if (h == dst or h.startswith(dst.rstrip("/") + "/")) and (best is None or len(dst) >= len(best[1])):
+        for opt, dst, src in places:
+            if h == dst or h.startswith(dst.rstrip("/") + "/"):
                 best = (opt, dst, src)
         return best
 
@@ -1028,10 +1039,9 @@ def build(args):
     ns = list(entries)
     ns += [{"type": "proc", "dst": "/proc"}, {"type": "dev", "dst": "/dev"},
            {"type": "tmpfs", "dst": "/tmp", "size": tmp_size}]
-    for lv in lives:
-        ns.append({"type": "bind", "src": lv["src"], "dst": lv["dst"]})
-    for dst, src, _ in rws:
-        ns.append({"type": "bind", "src": src, "dst": dst, "rw": True})
+    for opt, dst, src in places:  # shallow first (H-1 of the first review of rule 10)
+        ns.append({"type": "bind", "src": src, "dst": dst, "rw": True} if opt == "--rw" else
+                  {"type": "bind", "src": src, "dst": dst})
     ns += hide_entries  # after proc and dev: hides under /proc and /dev cover what those mounts put there
     ns.append({"type": "bind", "src": aosdir, "dst": "/.aos/pack"})
     for l in layers:
@@ -1803,49 +1813,104 @@ def cover_kind(e):
     return {"overlay": "overlay (layers)", "symlink": "symlink (a layer)"}.get(t, t)
 
 
+def mount_depth(dst):
+    """How deep a DST is ("/w" 1, "/w/a" 2): binds written shallow first (stable), so a place is mounted before what
+    goes on it (H-1 of the first review of rule 10)."""
+    return dst.rstrip("/").count("/")
+
+
+def dst_normal(d):
+    """L-4 of the first review of rule 10: a DST in the sky must already be a normal absolute path (no ., .., //, no
+    trailing /), so the check and aos-daemon see the same path."""
+    return isinstance(d, str) and fs_ok(d) and d.startswith("/") and norm_abs(d) == d
+
+
 def deep_cover_problems(ns, places=(), extra=()):
     """N-1 (the user 11-29 ~17:22 chose 乙)【擬】: a cover (any ns entry: a hide, an --at or layer bind, an overlay, a
     nested --rw bind, a symlink, a tmpfs; and the extra (what, path) asked for but not in ns, e.g. a hide not there at
     build) must not be two or more levels below a writable bind of the sky. The proc can rename a folder between the
     writable place and the cover, make a new one with that name, and the next start (or an --in child, which replays
     the ns) puts the cover by path on that new folder: what was covered is in the renamed folder, readable. At the first
-    level the cover is the mount point itself, which the proc cannot rename (EBUSY). Paths are paths in the sky,
-    compared after norm_abs; the place that holds a cover is the deepest entry above it (ns and places; a writable one
-    wins a tie), so a cover at the first level of a nested --rw, or under a read-only bind, is judged by that one.
-    ns: this pack's entries (checked as covers); places: more entries that only hold (the --inside parent's).
+    level the cover is the mount point itself, which the proc cannot rename (EBUSY).
+    Mount order (the first review of rule 10): aos-daemon mounts the entries one by one in this order (places first:
+    an --inside / --in parent's ns is replayed before the child's), so the place that holds a cover is the LAST entry
+    before it whose DST is above it (H-1; not the deepest one: a shallower bind mounted later hides a deeper one), and
+    an entry with a later entry's DST above it is refused (it would be hidden under that one: never meant; the tool
+    writes binds shallow first). Also refused: a DST that is not a normal absolute path (L-4), and a DST or a hide
+    through a symlink entry of the sky (M-1: aos-daemon follows it, the check would not).
+    ns: this pack's entries (checked as covers); places: more entries that only hold (the --inside parent's). Among
+    the places themselves the deepest holds and no shadow is judged (a live ns.json from aos-daemon lists the mounts in
+    mountinfo order, not in the order they were made; the parent's own order was checked when it was built and run).
     Returns problem lines; [] = fine. Not the host-path rule 9: these are paths in the pack's sky."""
-    holders = [e for e in list(places) + list(ns) if isinstance(e, dict) and isinstance(e.get("dst"), str)
-               and e.get("type") != "symlink"]
-    covers = [(what, p, None) for what, p in extra]  # first: they say where a hide came from
-    covers += [(cover_kind(e), e["dst"], e) for e in ns if isinstance(e, dict) and isinstance(e.get("dst"), str)]
-    probs, seen = [], set()
-    for what, dst, e in covers:
-        d = norm_abs(dst)
+    seq = [e for e in list(places) + list(ns) if isinstance(e, dict)]
+    n_places = len([e for e in places if isinstance(e, dict)])
+    bad = [e.get("dst") for e in seq if not dst_normal(e.get("dst"))]
+    bad += [p for _, p in extra if not dst_normal(p)]
+    if bad:  # L-4: nothing else is judged on paths the daemon would read otherwise
+        return ["DST %r is not a normal absolute path (no '.', '..', '//' or trailing '/'; aos-daemon would not mount "
+                "it where this check looks)" % d for d in bad]
+    probs = []
+    syms = [e["dst"] for e in seq if e.get("type") == "symlink"]
+    for e in seq:  # M-1: aos-daemon follows a symlink of the sky on the way to a DST
+        d = e["dst"]
+        for s in syms:
+            if d.startswith(s + "/") or (d == s and e.get("type") != "symlink"):
+                probs.append("%s %s %s the symlink %s of the pack's sky (aos-daemon would follow it, this check would "
+                             "not): give the path it points to" % (cover_kind(e), d, "is" if d == s else "goes through", s))
+                break
+    for what, p in extra:
+        for s in syms:
+            if p.startswith(s + "/"):
+                probs.append("%s %s goes through the symlink %s of the pack's sky: it would not be hidden (the hide "
+                             "would land where the symlink points); hide the path it points to" % (what, p, s))
+                break
+    for i, e in enumerate(seq):  # H-1: an entry hidden under a later, shallower one
+        if e.get("type") == "symlink":
+            continue
+        for f in seq[max(i + 1, n_places):]:  # not place against place: a live ns.json is in mountinfo order
+            if f.get("type") != "symlink" and f["dst"] != "/" and e["dst"].startswith(f["dst"] + "/"):
+                probs.append("%s %s is mounted before %s %s, so it would be hidden under it (a place must come before "
+                             "what goes on it: give the shallower one first, or rebuild the pack)"
+                             % (cover_kind(e), e["dst"], cover_kind(f), f["dst"]))
+                break
+    covers = [(what, p, len(seq)) for what, p in extra]  # first: they say where a hide came from; mounted last
+    covers += [(cover_kind(e), e["dst"], n_places + i) for i, e in enumerate(seq[n_places:])]
+    seen = set()
+    for what, d, pos in covers:
         best = None
-        for h in holders:
-            hd = norm_abs(h["dst"])
-            if hd != "/" and d.startswith(hd + "/") and (best is None or len(hd) > len(best[0]) or
-                                                         (len(hd) == len(best[0]) and h.get("rw"))):
-                best = (hd, h)
+        for j in range(pos - 1, n_places - 1, -1):  # the place on top: the last one mounted before it that is above it
+            h = seq[j]
+            if h.get("type") != "symlink" and h["dst"] != "/" and d.startswith(h["dst"] + "/"):
+                best = (h["dst"], h, j)
+                break
+        for j in range(n_places if best is None else 0):  # in the parent's: the deepest (a later one wins a tie); its
+            h = seq[j]  # order was checked when it was built and run, and a live ns.json is in mountinfo order
+            if h.get("type") != "symlink" and h["dst"] != "/" and d.startswith(h["dst"] + "/") and \
+                    (best is None or len(h["dst"]) >= len(best[0])):
+                best = (h["dst"], h, j)
         if best is None or best[1].get("type") != "bind" or not best[1].get("rw"):
             continue
-        hd, h = best
+        hd, h, j = best
         rest = d[len(hd) + 1:].split("/")
         if len(rest) < 2 or d in seen:
             continue
         seen.add(d)
         first = hd + "/" + rest[0]
-        src = h.get("src") or "SRC"
-        fix = "point the --rw deeper so it is at the first level (--rw %s=%s/%s)" % (first, src.rstrip("/"), rest[0])
-        if "hide" in what:
-            fix += ", or hide the whole first-level folder (--hide %s)" % first
+        if j < n_places:  # L-1: the parent's place: its SRC is a host path, no --rw advice in the child's terms
+            fix = ("hide the whole first-level folder (--hide %s)" % first if "hide" in what else
+                   "put it at the first level (%s/%s) or outside the writable place" % (hd, rest[-1]))
+            fix += " (the writable place is the parent pack's)"
         else:
-            fix += ", or put it at the first level (%s/%s) or outside the writable place" % (hd, rest[-1])
+            src = h.get("src") or "SRC"
+            fix = "point the --rw deeper so it is at the first level (--rw %s=%s/%s)" % (first, src.rstrip("/"), rest[0])
+            if "hide" in what:
+                fix += ", or hide the whole first-level folder (--hide %s)" % first
+            else:
+                fix += ", or put it at the first level (%s/%s) or outside the writable place" % (hd, rest[-1])
         probs.append("%s %s is %d levels below the writable place %s (not its first level): the proc can rename %s and "
                      "the next run would cover a new empty folder there instead; %s"
                      % (what, d, len(rest), hd, first, fix))
     return probs
-
 
 DEEP_COVER = ("N-1: a cover (hide, --at, a nested --rw, any entry) must be at the first level of a writable --rw place "
               "or outside it")
