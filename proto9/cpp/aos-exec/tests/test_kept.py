@@ -119,7 +119,9 @@ class Launch(TmpCase):
         self.put('a.json', ['sh', '-c', 'exit 7'])
         self.assertEqual(self.run_('a.json'), (7, '', ''))
 
-    def test_symlinked_entry_cds_to_real_folder(self):
+    def test_symlinked_entry_stays_in_link_folder(self):
+        # 11-30 (entry path taken as given, no realpath): CF is the link, cwd and CD stay in the link's folder.
+        # Until 11-30 this was test_symlinked_entry_cds_to_real_folder: CF=real/t, CD=real, PWD=real.
         self.put('real/t', ECHO_ENV, True)
         (self.d / 'p').mkdir()
         (self.d / 'p' / '_entry').symlink_to(self.d / 'real' / 't')
@@ -127,8 +129,8 @@ class Launch(TmpCase):
         self.put('real/.env', 'A=real\n')
         code, out, _ = self.run_('p')
         self.assertEqual(code, 0)
-        self.assertIn('A=p CF=%s/real/t CD=%s/real' % (self.d, self.d), out)
-        self.assertIn('PWD=%s/real' % self.d, out)
+        self.assertIn('A=p CF=%s/p/_entry CD=%s/p' % (self.d, self.d), out)
+        self.assertIn('PWD=%s/p' % self.d, out)
 
     def test_args_reach_argv_array(self):
         self.put('a.json', json.dumps(['echo', 'x']))

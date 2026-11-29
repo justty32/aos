@@ -39,7 +39,7 @@ enum class Kind {
 };
 // proto9: no Kind::Inst -- a JSON object with "argv" is EntryBad (inst sheets are not supported in proto9).
 
-// 一跳找到的東西。file＝實際那個檔（realpath，不帶 #/）；doc＝陣列或轉向的路徑（指示詞還沒解）。
+// 一跳找到的東西。file＝入口檔（照給的路徑、不解開捷徑，11-30；不帶 #/）；doc＝陣列或轉向的路徑（指示詞還沒解）。
 // 找完時已經 cd 到 file 所在的資料夾、AOS_WS 與 AOS_CF／AOS_CD／AOS_CO 都設好了。
 struct Found {
     Kind kind = Kind::Executable;

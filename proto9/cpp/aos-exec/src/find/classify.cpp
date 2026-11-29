@@ -83,17 +83,16 @@ Classified classify(const std::string& file, const std::string& pointer, Chain& 
         out.kind = Kind::Executable;
         return out;
     }
-    std::string key = file + "#" + pointer;
-    for (const std::string& k : chain.keys) {
-        if (k == key) {
+    for (const auto& [kf, kp] : chain.keys) {
+        if (kp == pointer && same_file(kf, file)) {   // 11-30：同一個檔（不比字面，捷徑與 `..` 不解開）＋同一個指標
             std::string loop;
-            for (const std::string& seen : chain.keys) {
-                loop += seen + " → ";
+            for (const auto& [sf, sp] : chain.keys) {
+                loop += sf + "#" + sp + " → ";
             }
-            throw Error{code::EntryBad, "bad entry: redirect loop: " + loop + key};
+            throw Error{code::EntryBad, "bad entry: redirect loop: " + loop + file + "#" + pointer};
         }
     }
-    chain.keys.push_back(key);
+    chain.keys.emplace_back(file, pointer);
 
     Json doc = read_doc(file);
     if (!pointer.empty()) {

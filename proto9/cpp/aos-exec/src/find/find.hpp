@@ -14,14 +14,16 @@
 #include "common/common.hpp"
 
 #include <set>
+#include <utility>
 #include <string>
 #include <vector>
 
 namespace aos::exec {
 
-// 字串轉向走過的位置（"實際檔#指標"），撞到同一個＝繞圈（跨跳都用同一條）。
+// 字串轉向走過的位置（檔＋指標），撞到同一個＝繞圈（跨跳都用同一條）。檔是照給的路徑（11-30 起不 realpath），
+// 所以比的是同一個檔（same_file：st_dev＋st_ino）加同一個指標，不比字面。
 struct Chain {
-    std::vector<std::string> keys;
+    std::vector<std::pair<std::string, std::string>> keys;
 };
 
 // 這一跳的旗標。apply＝每讀完一份 .env（檔或 JSON 的 .env key）就把旗標給的值蓋回去（旗標 ＞ .env，N-58）：--ws（proto9 沒有 --stack）。
@@ -50,7 +52,7 @@ struct Classified {
 // 或整份不是 JSON（沒 #! 的腳本，照舊交 execvp 退回 sh）。+x 的 JSON＝不是程式（/mnt/c 每個檔都 0777）。classify 與 argv0 共用。
 bool is_program(const std::string& file);
 
-// file＝實際的檔（realpath）、pointer＝`#` 後面（沒寫＝空；寫了一定是 / 開頭）。
+// file＝入口檔（照給的路徑，11-30 起不 realpath）、pointer＝`#` 後面（沒寫＝空；寫了一定是 / 開頭）。
 Classified classify(const std::string& file, const std::string& pointer, Chain& chain, const Layer& layer);
 
 }  // namespace aos::exec

@@ -6,7 +6,6 @@
 #include "util/files.hpp"
 
 #include <cerrno>
-#include <climits>
 #include <cstdlib>
 #include <cstring>
 
@@ -41,15 +40,6 @@ bool lexists(const std::string& path) {
     return lstat(path.c_str(), &st) == 0;
 }
 
-// 解開捷徑的絕對路徑；解不開（不在）＝空字串。
-std::string real(const std::string& path) {
-    char buf[PATH_MAX];
-    if (realpath(path.c_str(), buf) == nullptr) {
-        return "";
-    }
-    return buf;
-}
-
 // 最後一段（basename）裡有沒有 `.`
 bool has_extension(const std::string& path) {
     size_t slash = path.rfind('/');
@@ -77,13 +67,13 @@ Located locate(const std::string& spec, const std::string& base) {
     } catch (const Error&) {
         throw Error{code::EntryBad, "bad entry: " + spec + ": # must be followed by /"};
     }
-    std::string p = join(base, s.path);
+    std::string p = given_path(join(base, s.path));   // 11-30：照給的路徑，不 realpath（/proc/<PID>/cwd/… 解開會是別的 mount namespace 裡的路徑）
     Located out;
     if (is_dir(p)) {
         if (!s.pointer.empty()) {
             throw Error{code::EntryBad, "bad entry: a directory cannot take #/: " + spec};
         }
-        out.dir = real(p);
+        out.dir = p;
         return out;
     }
     std::string f;
@@ -94,9 +84,9 @@ Located locate(const std::string& spec, const std::string& base) {
     } else if (s.path.starts_with("/")) {
         throw Error{code::EntryMissing, "entry not found: " + spec};
     } else {   // 11-10 晚 two-machines B08：相對的多印從哪算、解成什麼（$ref 進來的檔、轉向寫的相對路徑常算錯基準點）
-        throw Error{code::EntryMissing, "entry not found: " + spec + " (relative paths count from " + base + ": " + aos::abspath(p) + ")"};
+        throw Error{code::EntryMissing, "entry not found: " + spec + " (relative paths count from " + base + ": " + p + ")"};
     }
-    out.file = real(f);
+    out.file = f;
     out.pointer = s.pointer;
     return out;
 }
@@ -118,11 +108,14 @@ std::set<std::string> enter(const std::string& dir, const std::string& cf, const
     return names;
 }
 
-void mark(std::set<std::string>& visited, const std::string& dir) {
-    if (visited.count(dir) > 0) {
-        throw Error{code::EntryBad, "bad entry: directory loop: " + dir};
+// 走過的資料夾：路徑字面不一定一樣（捷徑、`..` 留著），比的是同一個資料夾（st_dev＋st_ino，same_file）。
+void mark(std::vector<std::string>& visited, const std::string& dir) {
+    for (const std::string& seen : visited) {
+        if (same_file(seen, dir)) {
+            throw Error{code::EntryBad, "bad entry: directory loop: " + dir};
+        }
     }
-    visited.insert(dir);
+    visited.push_back(dir);
 }
 
 }  // namespace
@@ -141,7 +134,7 @@ Found hop(const std::string& spec, const std::string& base, const std::string& w
     if (f.empty()) {
         std::string d = loc.dir;
         names = enter(d, d, layer);
-        std::set<std::string> visited{d};
+        std::vector<std::string> visited{d};
         while (f.empty()) {
             std::string name = entry_name();
             std::vector<std::string> parts;   // 空的段不算（尾巴的 /、//）；全是 /＝.
@@ -160,11 +153,11 @@ Found hop(const std::string& spec, const std::string& base, const std::string& w
                 parts.push_back(".");
             }
             for (size_t k = 0; k + 1 < parts.size(); ++k) {   // 多段的 $AOS_ENTRY（例 sub/run）：沿路的資料夾都走進去（由外到內）
-                std::string nxt = real(join(d, parts[k]));
-                if (nxt.empty() || !is_dir(nxt)) {
+                std::string nxt = given_path(join(d, parts[k]));
+                if (!is_dir(nxt)) {
                     throw Error{code::EntryMissing, "entry not found: " + join(d, name) + " (" + join(d, parts[k]) + " is not a directory)"};
                 }
-                if (nxt != d) {   // . 不算走進新資料夾；走回走過的（例 sub/../sub/run）＝繞圈
+                if (!same_file(nxt, d)) {   // . 不算走進新資料夾；走回走過的（例 sub/../sub/run）＝繞圈
                     mark(visited, nxt);
                     d = nxt;
                     names = enter(nxt, nxt, layer);
@@ -172,7 +165,7 @@ Found hop(const std::string& spec, const std::string& base, const std::string& w
             }
             std::string last = join(d, parts.back());
             if (is_dir(last)) {   // 挑到資料夾＝走進去，照當下的 $AOS_ENTRY 再挑
-                std::string nxt = real(last);
+                std::string nxt = given_path(last);
                 mark(visited, nxt);
                 d = nxt;
                 names = enter(nxt, nxt, layer);
@@ -185,20 +178,12 @@ Found hop(const std::string& spec, const std::string& base, const std::string& w
                 throw Error{code::EntryMissing,
                             "entry not found: " + join(d, parts.back()) + " (no " + parts.back() + ".json either)"};
             }
-            f = real(last);
+            f = given_path(last);
         }
         if (names.count("AOS_CF") == 0) {
             setenv("AOS_CF", f.c_str(), 1);
         }
-        std::string fd = dirname(f);
-        if (fd != d) {   // 入口檔是指到別處的捷徑：cd 到實際的資料夾，那邊的 .env 不讀
-            if (chdir(fd.c_str()) != 0) {
-                throw Error{code::Internal, "cannot cd into " + fd + ": " + std::strerror(errno)};
-            }
-            if (names.count("AOS_CD") == 0) {
-                setenv("AOS_CD", fd.c_str(), 1);
-            }
-        }
+        // 11-30：入口檔是捷徑也不再 cd 到它指到的資料夾；照給的路徑，留在入口所在的資料夾（dirname(f) 就是 d）
     } else {
         names = enter(dirname(f), f, layer);
     }

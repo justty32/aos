@@ -6,16 +6,15 @@
 //    # 左邊一律檔案系統（從 base.dir 算）、右邊一律 json 內部：#/＝本檔根、#./＝所在物件、#../＝上一層；#、#/＝整份。
 //    寫法不合（#aaa、y.json#./、超出根…）＝DirectiveBad；$ref 不是字串、陣列空的或有一個元素不是字串、不知道檔或位置＝nullopt（原封不動，D15）。
 //    Python 那份（py/aos/refpath.py，index 路徑也用）跑同一張表 py/tests/ref_path_cases.json。
-// 2. 被 $ref 進來的檔＝它解開捷徑後所在的資料夾、位置＝取的那個指標
+// 2. 被 $ref 進來的檔＝它（照寫的路徑、11-30 起不解開捷徑）所在的資料夾、位置＝取的那個指標
 // 3. 同一個（檔＋指標）已經在鏈上＝繞圈
 // 4. 讀檔（第一行 #! 跳過）、解 JSON（讀不到、不是 JSON＝錯）、照指標取值（指不到＝錯），推上鏈、接著往下解
-// 5. 檔（解開捷徑後）以 .md 結尾＝不當 JSON 讀：照 md 的規則取值（md_get，src/md.cpp），整份＝原文（#! 不跳過）；取到的值不再往下解
+// 5. 檔（照寫的路徑，11-30 起不解開捷徑）以 .md 結尾＝不當 JSON 讀：照 md 的規則取值（md_get，src/md.cpp），整份＝原文（#! 不跳過）；取到的值不再往下解
 // 錯一律 DirectiveBad。
 #include "internal.hpp"
 
 #include "util/files.hpp"
 
-#include <cstdlib>
 #include <fstream>
 #include <iterator>
 #include <unordered_map>
@@ -24,17 +23,10 @@
 
 namespace aos::directive {
 
-namespace fs = std::filesystem;
-
-// 路徑 → realpath（絕對、捷徑解開）。檔不在就整理一下字面（反正接著讀檔會失敗）。
+// 路徑 → 絕對路徑，捷徑不解開（11-30，跟 aos-exec 的入口同一條：aos::given_path）。以前是 realpath；
+// 經 /proc/<PID>/cwd/… 的入口裡的 $ref（含 #/ 指入口檔自己）解開會是別的 mount namespace 裡的路徑。
 static std::string real_path(const std::string& p) {
-    char* r = ::realpath(p.c_str(), nullptr);
-    if (r == nullptr) {
-        return fs::path(aos::abspath(p)).lexically_normal().string();
-    }
-    std::string s = r;
-    std::free(r);
-    return s;
+    return aos::given_path(p);
 }
 
 // 讀一份 JSON 檔（第一行 #! 跳過）；讀不到（含資料夾）或不是 JSON＝DirectiveBad。
@@ -172,7 +164,7 @@ std::optional<std::vector<Fetched>> fetch_ref(const Json& d, const RefBase& base
         const std::string& ptr = spot.pointer;
         std::pair<std::string, std::string> here{file, ptr};
         for (const auto& seen : chain) {
-            if (seen == here) {
+            if (seen.second == ptr && aos::same_file(seen.first, file)) {   // 同一個檔（st_dev＋st_ino，不比字面）＋同一個指標
                 std::string walked;
                 for (const auto& s : chain) {
                     walked += s.first + (s.second.empty() ? "" : "#" + s.second) + " → ";

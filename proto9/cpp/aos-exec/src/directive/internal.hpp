@@ -15,13 +15,13 @@
 
 namespace aos::directive {
 
-// 正在解的 $ref 鏈：每一層是「實際的檔（realpath）＋指標」。指回鏈上同一個位置＝繞圈。
+// 正在解的 $ref 鏈：每一層是「檔（照寫的路徑，11-30 起不 realpath）＋指標」。指回鏈上同一個檔（st_dev＋st_ino）的同一個指標＝繞圈。
 using Chain = std::vector<std::pair<std::string, std::string>>;
 
 // 走一個值（遇到指示詞就換掉）。base＝這一層相對 $ref 的起點、寫著它的那份檔、這個值在那份檔裡的位置。
 Json walk(const Json& v, const RefBase& base, Chain& chain);
 
-// 被 $ref 進來的那份檔（realpath）往下解時的起點：它的資料夾＋它自己（`#/…` 指它）＋取的那個指標（`#./`、`#../` 從那裡算）。
+// 被 $ref 進來的那份檔（照寫的路徑）往下解時的起點：它的資料夾＋它自己（`#/…` 指它）＋取的那個指標（`#./`、`#../` 從那裡算）。
 RefBase base_of(const std::string& file, const std::string& ptr);
 
 // {"$ref": …}（整個物件 d）→ 每一份的原文（還沒往下解）＋位置（檔＋指標，推上鏈用）：$ref 是字串＝一份；

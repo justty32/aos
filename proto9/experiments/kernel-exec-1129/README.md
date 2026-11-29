@@ -1,4 +1,4 @@
-家機小實驗（11-29 深夜～11-30）：拿現成、一行沒改的 proto9 `aos-exec` 當「`aos-run xxx --kernel K`」的標準叫法，對六種 K（aos-daemon、pack、活 proc 當邊界、活 proc 自己決定、proc 從裡面叫、不是可執行檔的入口）真的跑過，附一支約 130 行的 `aos-run`、`run.py`（32 項：30 過、2 敗，兩次一樣）、三個後果的實際輸出、花費的時間與「要改現有程式才做得到的」清單。
+家機小實驗（11-29 深夜～11-30）：拿現成、一行沒改的 proto9 `aos-exec` 當「`aos-run xxx --kernel K`」的標準叫法，對六種 K（aos-daemon、pack、活 proc 當邊界、活 proc 自己決定、proc 從裡面叫、不是可執行檔的入口）真的跑過，附一支約 130 行的 `aos-run`、`run.py`（32 項：30 過、2 敗，兩次一樣；11-30 改了 aos-exec 之後 3a、3c 也過，32 項全過）、三個後果的實際輸出、花費的時間與「要改現有程式才做得到的」清單。
 
 # kernel-exec-1129
 
@@ -10,7 +10,7 @@
 
 - **大致是**：`aos-run xxx --kernel K` ＝「讀 K 的宣告找出入口位置，再 `exec aos-exec K/.aos/exec xxx …`」。入口是可執行檔、JSON 陣列、JSON 字串轉向、沒有 `argv` 的 JSON 物件（一個 kernel 好幾種起法），這四種 aos-exec 都照原樣接得上，pid 一路不變（1c），aos-exec 自己只花約 0.5 ms。
 - **對不上、而且要改現有程式才補得起來的兩處**：
-  1. **`--kernel /proc/<PID>/cwd`（使用者說的 `$AOS_AGENT_1_CWD`）用不了**：aos-exec 把入口路徑 `realpath` 開，`/proc/<PID>/cwd` 解出來是那隻 proc **天空裡**的路徑，在呼叫的人這邊不存在，報 `aos-exec: error: Internal cannot cd into : No such file or directory`（3a）；要是呼叫的人這邊剛好有同一條路徑，**跑的是呼叫者這邊的另一個檔**（3c 真的跑出 `DECOY`）。改用那個夾在主機上的路徑就能跑（3b、4、K3）。
+  1. **`--kernel /proc/<PID>/cwd`（使用者說的 `$AOS_AGENT_1_CWD`）用不了**：aos-exec 把入口路徑 `realpath` 開，`/proc/<PID>/cwd` 解出來是那隻 proc **天空裡**的路徑，在呼叫的人這邊不存在，報 `aos-exec: error: Internal cannot cd into : No such file or directory`（3a）；要是呼叫的人這邊剛好有同一條路徑，**跑的是呼叫者這邊的另一個檔**（3c 真的跑出 `DECOY`）。改用那個夾在主機上的路徑就能跑（3b、4、K3）。**11-30 改了 aos-exec 之後**（照給的路徑開、不 realpath，【擬】使用者 11-30「都先按推薦」，見 [aos-exec README](../../cpp/aos-exec/README.md#入口照給的路徑開11-30)），3a、3c 都過：`/proc/<PID>/cwd` 現在跑得起來，跑的是那隻 proc 的入口。
   2. **同一個 pack，外面看與裡面看佈局不一樣**：外面 K＝pack 夾，沒有 `.aos/`（pack 的資訊在 `OUT/aos/`）；裡面 proc 的 `/.aos` 只有 `layers`、`pack`（`run --in` 的 child 多 `parent`），**沒有 `/.aos/exec`**，pack 工具也不准在 `/.aos` 底下放東西（`--at /.aos/exec=…` → `DST /.aos/exec may not be / or under /proc, /dev, /.aos`）。各層與 pack 自己的入口在 `/.aos/layers/<名>/exec`、`/.aos/pack/exec`、`/.aos/parent/exec`，`aos-run --kernel /.aos/layers/l1` 照預設找 `.aos/exec` 找不到（K2）。這次的 `/.aos/exec` 是我在 daemon 設定裡手加一條 bind 做出來的。
 - **其他對不上的**是規矩層面的，`aos-run` 補得了：aos-exec 只認入口檔、不認 K；入口在 `K/.aos` 裡跑（cwd 換掉）；字串轉向之後「從哪個 kernel 來」就沒了；不是可執行檔時 aos-exec 只報錯、不印 kernel 的說明。見〈跟現成 aos-exec 對不上的〉。
 - **從裡面起同級的**：普通 proc 碰不到 daemon 的 `ctl`（5a），所以一定要有一個拿得到 `ctl` 的人代下。這次寫了一支 185 行的小 init（`procs/kinit.py`），proc 跑天空裡的 `/.aos/exec xxx` 就經它的 socket 起一支同一包 pack 的同級 proc（5b～5e）。
@@ -51,7 +51,8 @@ aos-run [--kernel K] CMD [ARGS...]      # 或照使用者的寫法：aos-run CMD
 | `kernels/inst-format`、`kernels/inst-undeclared`、`kernels/picker` | 第 6 種：入口不是可執行檔（宣告了格式的 JSON、沒宣告的 inst 單子）；沒有 `argv` 的 JSON 物件當「一個 kernel 好幾種起法」 |
 | `layers/l1`、`layers/l2` | 各帶自己 `.aos/exec` 的兩個子層（疊 pack 那個後果用） |
 | `stamp.c` | 量時間用：一跑起來就印 `CLOCK_MONOTONIC`（`run.py` 用 `cc` 編到暫存夾） |
-| `results/run-1.txt`、`run-2.txt` | 兩次 `python3 run.py` 的完整輸出；`results/run.json` 是最後一次的結構化結果（main-alt 驗收時又跑了一次，一樣 30 過、2 敗，數字跟前兩次差在雜訊內） |
+| `results/run-1130-1.txt`～`run-1130-3.txt` | 11-30 改了 aos-exec 之後的三次完整輸出（見最後一節） |
+| `results/run-1.txt`、`run-2.txt` | 兩次 `python3 run.py` 的完整輸出（11-29，改 aos-exec 之前）；`results/run.json` 是最後一次的結構化結果（main-alt 驗收時又跑了一次，一樣 30 過、2 敗，數字跟前兩次差在雜訊內；11-30 起被改了 aos-exec 之後的那次蓋掉） |
 
 ## 每種 K 跑出來怎樣
 
@@ -64,9 +65,9 @@ aos-run [--kernel K] CMD [ARGS...]      # 或照使用者的寫法：aos-run CMD
 | 2. pack 夾（`pack build` 做的）＋我加的 `.aos/exec` | 可執行檔（`pack run`） | 成：沒有 `AOS_ROOT` 時起私用 daemon；有的話 `--reuse` 進根 daemon | 2a、2b |
 | 2. pack 夾＋`.aos/exec` 是 JSON 字串 `"../../kernels/root/.aos/exec"` | 字串轉向到根 kernel 的入口 | 跑得起來，但用的是根 kernel 的天空：**「哪一包」沒帶過去** | 2d |
 | 2. 同上，再加 `.aos/.env`：`AOS_KERNEL_RECIPE=${AOS_CD}/..` | 字串轉向＋`.env` | 成：根的入口照那一包起；但呼叫的人環境裡本來就有 `AOS_KERNEL_RECIPE` 時 `.env` 不蓋，用的是呼叫者那一包 | 2e、2f |
-| 3. 活 proc 的目錄，用 `/proc/<PID>/cwd` 指 | JSON 陣列 `["…/daemon_entry.py", "--in", "live1"]`（proc 自己寫的） | **不成**：`aos-exec: error: Internal cannot cd into : No such file or directory` | 3a（FAIL） |
+| 3. 活 proc 的目錄，用 `/proc/<PID>/cwd` 指 | JSON 陣列 `["…/daemon_entry.py", "--in", "live1"]`（proc 自己寫的） | 11-29 **不成**：`aos-exec: error: Internal cannot cd into : No such file or directory`。11-30 改了 aos-exec 之後成：`start -in live1`、cgroup `…/p-live1-N/p-kx-…/self`、退出 0 | 3a（11-29 FAIL，11-30 PASS） |
 | 3. 同一個夾，用它在主機上的路徑指 | 同上 | 成：`start -in live1`，cgroup `…/p-live1-N/p-kx-…/self`、看得到 live1 那包的 `hello`、退出碼 4 傳回 | 3b |
-| 3. 活 proc 天空裡的 cwd 路徑剛好在呼叫者這邊也存在 | aos-exec `/proc/<PID>/cwd/.aos/exec` | **跑錯檔**：跑的是呼叫者這邊同路徑的 `.aos/exec`（印 `DECOY: the caller-side file at the same path ran`） | 3c（FAIL） |
+| 3. 活 proc 天空裡的 cwd 路徑剛好在呼叫者這邊也存在 | aos-exec `/proc/<PID>/cwd/.aos/exec` | 11-29 **跑錯檔**：跑的是呼叫者這邊同路徑的 `.aos/exec`（印 `DECOY: the caller-side file at the same path ran`）。11-30 改了 aos-exec 之後跑的是那隻 proc 的入口，沒有 `DECOY`、退出 0 | 3c（11-29 FAIL，11-30 PASS） |
 | 4. 活 proc 自己決定（主機路徑） | JSON 陣列 `["…/ask.py"]`，proc 在 `.aos/sock` 收 | 成：第 1 個請求照跑、輸出與退出碼傳回；第 2、4 個 `request N refused: this kernel refuses every second request`、第 3 個 `/usr/bin/rm is on this kernel's deny list`，退出 126。答應的那個在 proc 自己的 cgroup 裡跑（`…/p-live2-N/self`：它是那隻 proc 的一部分） | 4a、4b |
 | 5. 從裡面：pack 裡的 proc 跑 `/.aos/exec CMD` | `inside_exec.py`（bind 在 `/.aos/exec`）→ 小 init | 成：起了一支最上層、同一包的同級 proc（`…/p-par.s1-N/self`，看得到同一包的 `hello`），退出碼 6 傳回；`/.aos/pack/exec` 一樣；`aos-run CMD --kernel /` 也一樣（退出 5） | 5a～5d |
 | 5. 套包的 child（`pack run --in par`）跑 `/.aos/parent/exec CMD` | 同一支，從 `/.aos/parent/exec` 叫 | 成：用 **parent 那一包**起了一支最上層的 proc（`p-kid.s4-N`，不在 par 底下）。child 跑 `/.aos/exec`（從 parent 的掛載樹抄來的）被小 init 拒：它的 `/.aos/pack` 是工具抄出來的複本、旁邊沒有 `pack.json` | 5e、5f |
@@ -87,7 +88,7 @@ aos-run [--kernel K] CMD [ARGS...]      # 或照使用者的寫法：aos-run CMD
 
 ## 跟現成 aos-exec 對不上的
 
-1. **經 `/proc/<PID>/cwd` 的路徑**（3a、3c，量的）。aos-exec 的 `locate` 用 `realpath`（`src/find/find.cpp` 的 `real()`），規則寫在 proto8 docs 01「一跳」第 2、4 步與 03 的 `AOS_CF`＝「解開捷徑的絕對路徑」。`/proc/<PID>/cwd` 是核心的 magic link，`readlink` 給的是那隻 proc 自己天空裡的路徑（這次是 `/home/k`）。呼叫者這邊沒有這條路徑時 `realpath` 失敗、`real()` 回空字串、接著 `enter("")` 報 `Internal cannot cd into : No such file or directory`（退出 1）；有的時候就跑到呼叫者這邊的那個檔（3c）。後一種不只是用不了：**指向一隻 proc，跑到的卻是另一個檔**。
+1. **經 `/proc/<PID>/cwd` 的路徑**（3a、3c，量的）。aos-exec 的 `locate` 用 `realpath`（`src/find/find.cpp` 的 `real()`），規則寫在 proto8 docs 01「一跳」第 2、4 步與 03 的 `AOS_CF`＝「解開捷徑的絕對路徑」。`/proc/<PID>/cwd` 是核心的 magic link，`readlink` 給的是那隻 proc 自己天空裡的路徑（這次是 `/home/k`）。呼叫者這邊沒有這條路徑時 `realpath` 失敗、`real()` 回空字串、接著 `enter("")` 報 `Internal cannot cd into : No such file or directory`（退出 1）；有的時候就跑到呼叫者這邊的那個檔（3c）。後一種不只是用不了：**指向一隻 proc，跑到的卻是另一個檔**。11-30 改了 aos-exec 之後（入口照給的路徑開、cd、exec，不 realpath；`AOS_CF`／`AOS_CD` 是給的路徑），這兩項都過，這一條對不上的已經不在；規則與變差的地方見 [aos-exec README](../../cpp/aos-exec/README.md#入口照給的路徑開11-30)。
 2. **入口在 `K/.aos` 裡跑**（手測，不在 `run.py`）：aos-exec 一律 cd 進入口所在的夾。入口 `["/bin/sh","-c","echo cwd=$(pwd) AOS_WS=$AOS_WS arg=$1","sh"]`、在 `caller/` 裡叫 `aos-run ./data.txt --kernel ../k`，印 `cwd=…/k/.aos AOS_WS=…/caller arg=./data.txt`。所以 CMD、參數裡的相對路徑到了入口那邊是從 `K/.aos` 算；呼叫者的位置只剩 `AOS_WS`（aos-exec 給的絕對路徑）。
 3. **CMD 怎麼讀，每個入口各自決定**（2c，量的）：同樣是不帶 `/` 的 CMD，pack 的入口（`pack run`）交給 daemon 被拒 `ConfigBad argv[0] must be an absolute path inside the ns`，根 kernel 的入口自己在 `/usr/local/bin:/usr/bin:/bin` 找到 `sh`。aos-exec 不管 CMD 是什麼（它只是入口的第一個參數），這是「只規定最基礎的」的直接後果。
 4. **轉向之後「從哪個 kernel 來」沒了**（2d、2e、2f，量的）。字串轉向是「全新的一跳」（proto8 docs 02「種類」字串那條），`AOS_CF`／`AOS_CD` 換成目標的，目標的入口不知道是哪一包叫來的。能帶過去的只有環境變數：轉向前那一跳讀的 `.env` 會留到下一跳（2e 成）；但 `.env` 預設不蓋呼叫者已有的變數（docs 01「優先順序」），呼叫者環境裡剛好有同名變數時**默默用了呼叫者那一包**（2f：要 rec3 卻跑出 rec1 的 `greeting from hello`）。`aos-run` 另外 export 的 `AOS_RUN_KERNEL` 在轉向後照樣是原本的 K（2d 的輸出裡 `AOS_RUN_KERNEL …/packs/rec2`），這是 `aos-run` 的事，不是 aos-exec 的。
@@ -150,7 +151,7 @@ inside the proc that wrote this entry it was: no
 aos-run: note: running /proc/4007293/cwd's entry as you (uid 1000); whoever can write that directory decides what runs
 ```
 
-但只在 K 寫成 `/proc/…` 時印；同一個夾用主機路徑指（現在唯一跑得起來的寫法）就不印（K3b）。要對主機路徑也提醒，得知道「這個夾是哪隻 proc 寫得到的」，`aos-run` 不知道【推】。
+但只在 K 寫成 `/proc/…` 時印；同一個夾用主機路徑指（11-29 時唯一跑得起來的寫法；11-30 改了 aos-exec 之後 `/proc/…` 也跑得起來）就不印（K3b）。要對主機路徑也提醒，得知道「這個夾是哪隻 proc 寫得到的」，`aos-run` 不知道【推】。
 
 ## 從裡面起同級的（第 5 種）怎麼做、缺什麼
 
@@ -197,7 +198,7 @@ aos-run: note: running /proc/4007293/cwd's entry as you (uid 1000); whoever can 
 
 ## 要改現有程式才做得到的
 
-1. **aos-exec：經 `/proc/<PID>/cwd` 叫入口**（3a、3c）。要 aos-exec 對入口路徑不做 `realpath`（照給的路徑開、`AOS_CF`／`AOS_CD` 用給的路徑），或改成開 fd 後經 fd 走。不改的話只能用那個夾在主機上的路徑；daemon 的 `procs/<名>/ns.json` 有 `real`（主機路徑），`aos-run` 可以照它換，但要先知道是哪個 daemon、哪隻 proc（這次沒做）。
+1. **aos-exec：經 `/proc/<PID>/cwd` 叫入口**（3a、3c）。**11-30 改了**（照給的路徑開，不 realpath；aos-exec 的測試 `tests/test_given_path.py`；這裡的 3a、3c 過了），下面是 11-29 寫的原文：要 aos-exec 對入口路徑不做 `realpath`（照給的路徑開、`AOS_CF`／`AOS_CD` 用給的路徑），或改成開 fd 後經 fd 走。不改的話只能用那個夾在主機上的路徑；daemon 的 `procs/<名>/ns.json` 有 `real`（主機路徑），`aos-run` 可以照它換，但要先知道是哪個 daemon、哪隻 proc（這次沒做）。
 2. **aos-daemon：讓 `--kernel $AOS_ROOT` 直接能用**。daemon 的目錄是 aos-procfs 的唯讀節點，放不進 `.aos/exec`（1a）。要 daemon 自己在目錄裡擺一個入口（或 `.aos/interfaces/aos/exec/path` 指到一個入口），`procs/<名>/` 也一樣（現在只有 `.aos/interfaces/aos/proc`），才能「指 daemon 就起最上層、指 `procs/<名>` 就 `start -in`」。
 3. **pack 工具：`/.aos/exec`**。`DST_FORBID` 不准在 `/.aos` 底下放東西；要讓 proc 天空裡有 `/.aos/exec`（使用者說的位置），要 pack 工具自己放（例如收子層或 `OUT` 的入口、綁到 `/.aos/exec`），外面的 pack 夾也要有 `.aos/exec`（現在只有 `OUT/aos/`）。
 4. **aos-daemon：普通 proc 起同級的**。現在只有 init 與外面寫得到 `ctl`，所以要有一支 init 代下（這次的 `kinit.py`、scenario 的小 init）；不想每次都放 init，要 daemon 給普通 proc 一個「只能用自己這包起同級」的指令（使用者說這是選配）。
@@ -214,5 +215,6 @@ aos-run: note: running /proc/4007293/cwd's entry as you (uid 1000); whoever can 
 ## 跑了幾次、殘留檢查
 
 - 開發中用 `--n 3` 跑了三次：第一次 `pack build` 就停（暫存夾少建一個，沒跑到檢查）；第二次 26 過、6 敗，多出的 4 個是我自己的設定錯（`inside_exec.py` 少了 `+x`、小 init 的天空沒綁 pack 的夾），改了 `run.py` 與檔案權限；第三次 30 過、2 敗。
-- `--n 20` 完整跑了四次，四次都是 **30 passed, 2 failed**，失敗的都是 3a、3c（上面〈對不上的〉第 1 條）。前兩次〈數字〉表還沒有最上面三列（`stamp` 直接起、`SK` 兩列），輸出被後兩次蓋掉；`results/run-1.txt`、`run-2.txt` 是後兩次，每次約 16 秒。
+- **11-30 改了 aos-exec 之後**（只改 aos-exec，這個夾的程式與 `run.py` 沒改；3a、3c 本來就是照「該成」寫的）又完整跑了三次：第 1、3 次 **32 passed, 0 failed**；第 2 次 31 過、1 敗，敗的是最後一項 `residue`：多出一個 `aos-daemon-523829.scope`，看它的命令列是同時間另一個 agent 在跑的 aos-daemon 測試（`~/.aos/scratch/umountin-1130/…`），不是這個 `run.py` 起的，3a、3c 照樣過。輸出在 `results/run-1130-1.txt`～`3.txt`。aos-exec 自己的花費差不多（`aos-exec SK/.aos/exec x` 到 exec 三次 0.60／0.61／0.75 ms，11-29 是 0.64／0.67）。
+- `--n 20` 完整跑了四次（11-29），四次都是 **30 passed, 2 failed**，失敗的都是 3a、3c（上面〈對不上的〉第 1 條）。前兩次〈數字〉表還沒有最上面三列（`stamp` 直接起、`SK` 兩列），輸出被後兩次蓋掉；`results/run-1.txt`、`run-2.txt` 是後兩次，每次約 16 秒。
 - `run.py` 跑前跑後各查一次：命令列含這次暫存夾或 `kernel-exec-1129` 的行程、`/proc/self/mountinfo` 含 `kernel-exec-1129` 的行、`user@1000.service/app.slice/aos-daemon-*.scope`。兩次都是跑前 0、0、無，跑後 0、0、沒有新的 scope（最後一項 `residue` 過）。跑完後我另外手查：沒有 `aos-daemon-*.scope`、沒有相關掛載、`~/.aos/scratch/kernel-exec-1129/` 是空的。

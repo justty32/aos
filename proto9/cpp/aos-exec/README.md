@@ -44,7 +44,37 @@ argv 陣列的 `argv[0]` 帶 `/` 又 exec 不了時，會在前面插 `aos-exec`
 | `../third_party/nlohmann/` | `cpp/third_party/nlohmann`（json.hpp 3.12.0、LICENSE.MIT、VERSION） | 單檔標頭，原樣 | proto9 第一份 third_party |
 | `tests/data/*.json` | `py/tests/md_path_cases.json`（只留 get／missing 兩種案例）、`py/tests/ref_path_cases.json` | 資料 | 給 `test_directive_*` 用 |
 
-## 測試（11-25 最後一次：75 條，75 過、0 敗）
+## 入口照給的路徑開（11-30）
+
+【擬】使用者 11-30「都先按推薦」（[完全體規劃-1130](../../../proto8/thinking/2026-11/30/完全體規劃-1130.md) 的題 3 甲：aos-exec 照給的路徑開、不解開）。起因是 [kernel-exec-1129](../../experiments/kernel-exec-1129/README.md) 的 3a、3c：經 `/proc/<PID>/cwd/…` 叫入口時，以前的 `realpath` 解出來是那隻 proc 自己 mount namespace 裡的路徑，呼叫者這邊沒有就 `Internal cannot cd into : …`，剛好有同一條路徑就跑了呼叫者這邊的另一個檔。
+
+**規則**：XXX、資料夾裡挑到的入口、字串轉向的目標、`$ref` 的檔，一律照給的路徑開、cd、exec，不解開捷徑。相對的接在目前目錄後面（字串轉向從寫著它的那個檔所在的資料夾算，跟以前一樣）；整理字面時只拿掉 `.` 與重複的 `/`，`x/..` 只在 `x` 是真的資料夾（`lstat` 看，不是捷徑）時才消掉，`x` 是捷徑（含 `/proc/<PID>/cwd`）或不在就留著 `..`，交給核心照字面走（`src/util/files.cpp` 的 `given_path`）。
+
+- `AOS_CF`＝入口檔照給的路徑（絕對、捷徑沒解開）；`AOS_CD`＝它所在的資料夾（也是 aos-exec cd 進去的那個）；`AOS_CO` 不變。以前兩個都是 `realpath` 過的。
+- 入口檔是捷徑時，不再 cd 到它指到的資料夾，就在捷徑所在的資料夾跑（`AOS_CD` 也是那裡）；那邊的 `.env` 照舊不讀。
+- 繞圈偵測（資料夾繞圈、字串轉向繞圈、`$ref` 繞圈）以前比的是 `realpath` 的字面，現在比「是不是同一個檔」（`stat` 的 `st_dev`＋`st_ino`，`same_file`），經捷徑或 `..` 繞回來照樣抓得到（有測試）；錯誤訊息裡印的是給的路徑。
+- 沒有用 fd：開、cd、exec 都是照路徑再走一次（理由：改動最小，行為一樣好懂；要擋下面「中途被換掉」那條才值得改 fd）。
+- 測試：新加 `tests/test_given_path.py`（17 條）：沒 root 用 `unshare -Urm` 起一支小行程，在自己的 mount namespace 裡掛 tmpfs、cd 進去睡著，外面經 `/proc/<pid>/cwd/…` 叫資料夾、檔、JSON argv（含 `#/…` 與旁邊檔的 `$ref`）、字串轉向 `"../prog"`、`/proc/<pid>/cwd/../k/prog`，各兩組（呼叫者這邊同路徑沒有東西／放了會印 `DECOY` 的檔）；另有捷徑資料夾的 `AOS_CD`、四種經捷徑或 `..` 的繞圈。改之前 13 條敗（12 條 `/proc` 的、1 條捷徑資料夾），改之後全過。沒有 `unshare -Urm` 的機器那 12 條會 skip。
+
+改了的舊測試（照舊規則寫的，換成新規則；沒有刪、沒有放寬）：
+
+| 測試 | 以前要 | 現在要 |
+|---|---|---|
+| `test_kept.py` `test_symlinked_entry_cds_to_real_folder`，改名 `test_symlinked_entry_stays_in_link_folder` | `_entry` 是捷徑指 `real/t`：`CF=real/t`、`CD=real`、目前目錄 `real` | `CF=p/_entry`、`CD=p`、目前目錄 `p`（`real/.env` 照舊不讀） |
+| `test_entry_missing.py` `test_relative_from_cwd` | `agents/../nope`（`agents` 不在）印 `…: <d>/nope` | 印 `…: <d>/agents/../nope`（`agents` 不在，`..` 不消；核心實際走的就是這條，以前印的 `<d>/nope` 可能是一個存在的檔） |
+
+`make test`：改之前 75 條全過；加了新測試、還沒改程式時 92 條 79 過、13 敗；改了之後 92 條全過（`TMPDIR=~/.aos/scratch/aos-exec-1130`）。kernel-exec-1129 的 `run.py` 3a、3c 也過了（那邊 README 有數字）。
+
+變差的、要知道的：
+
+- **捷徑入口在捷徑那邊跑**：入口檔是捷徑時，cwd、`AOS_CD`、字串轉向與 `$ref` 的相對路徑都從捷徑所在的資料夾算，不是捷徑指到的那邊。靠「cd 到實際資料夾」找旁邊檔的捷徑入口會找不到。捷徑資料夾當 XXX 也一樣：`AOS_CD` 是捷徑的路徑，跟 `pwd -P` 不一樣。
+- **`.md` 看寫的名字**：`$ref` 的檔是不是 md，看寫的路徑是不是 `.md` 結尾；`x.json` 是捷徑指 `x.md` 時，以前當 md 讀，現在當 JSON 讀（反過來也是）。
+- **路徑裡會有 `..`**：`..` 前面那段是捷徑或不在時，`AOS_CF`／`AOS_CD`、錯誤訊息裡會留著 `..`。
+- **中途被換掉**：aos-exec 先照路徑看種類、讀 `.env`、cd，最後再照同一條路徑 exec。中間路徑上的捷徑被換掉、或經 `/proc/<PID>/cwd` 時那隻 proc 換了目錄或結束，exec 到的會是另一個檔或失敗。以前 `realpath` 之後只剩「檔本身被換掉」這一種；現在捷徑與 `/proc/<PID>/cwd` 也算在內。要擋得改用 fd（`O_PATH` 開資料夾、`fexecve`），這次沒做，未審。
+- **經 `/proc/<PID>/cwd` cd 進去之後的目前目錄**：入口裡 `getcwd`／`pwd -P` 給的是那隻 proc 那邊的路徑（在呼叫者這邊不存在，或核心加 `(unreachable)`），入口要找自己資料夾裡的檔請用 `$AOS_CD`，或相對路徑（相對路徑照舊能用，cwd 本身是對的）。
+- **沒改的**：`$ref` 字串本身的字面整理（`src/directive/spot.cpp` 的 `ref_spot`，`lexically_normal`）照舊會消 `..`，所以 `/proc/<PID>/cwd` 正下方的檔寫 `{"$ref": "../x.json"}` 會變成 `/proc/<PID>/x.json`。這條規則跟 proto8 的 Python `refpath`、`ref_path_cases.json` 共用，這次沒動。
+
+## 測試（11-25 最後一次：75 條，75 過、0 敗；11-30：92 條，92 過、0 敗）
 
 `make test` 跑 `tests/run.py`（unittest，只用這個夾 `build/bin/` 裡的兩支）。
 
@@ -53,9 +83,10 @@ argv 陣列的 `argv[0]` 帶 `/` 又 exec 不了時，會在前面插 `aos-exec`
 | `test_proto9_removed.py` | 12 | 這一版新加：拿掉的旗標都是 `FlagUnknown` 而且入口沒跑；沒有 `AOS_STACK` 時入口看不到它；工作區、資料夾裡不會冒出 `.stack`（含出錯時）；外面給的 `AOS_STACK`（相對、絕對、不在、空字串）原樣傳到入口、不建；inst 單子在檔、指標、物件裡、資料夾的 `_entry.json`、轉向之後、經插進去的 aos-exec、帶 `#!` 首行，一律 `EntryBad` |
 | `test_cli.py` | 6 | 旗標只認 XXX 前面、XXX 後原樣給入口（抄 proto8 `aos-util/tests/test_parse_cli.py` 的 `test_exec_args_stay_raw`）、`--`、`--help`、`ArgumentsBad`／`FlagUnknown`／`WsMissing` 的整行 |
 | `test_classify.py` | 6 | 抄 proto8 同名檔：種類看內容不只看 `+x`；`argv[0]` 是 `+x` 的 JSON 會插 aos-exec；其他 JSON 值 `EntryBad` |
-| `test_entry_missing.py` | 3 | 抄 proto8 同名檔（原樣） |
+| `test_entry_missing.py` | 3 | 抄 proto8 同名檔（11-30 改了一條的期望，見上一節） |
+| `test_given_path.py` | 17 | 11-30 新加：入口照給的路徑開（見上一節） |
 | `test_ref_hash.py` | 6 | 抄 proto8 同名檔：入口裡的 `#/…` 指入口檔自己；原本用 inst 單子的兩條改成 argv 陣列 |
-| `test_kept.py` | 16 | 這一版新加，給之後砍東西當警報：`.env`（展開、不蓋／`--dotenv-override`、錯不印值、Unicode 空白、JSON `.env` key）、`AOS_ENTRY` 多段、資料夾贏 `.json`、`.json` 補找、`#/` 與 `AOS_CO`、兩種繞圈、轉向是新的一跳、插 aos-exec、PATH、結束碼、捷徑入口 |
+| `test_kept.py` | 16 | 這一版新加，給之後砍東西當警報：`.env`（展開、不蓋／`--dotenv-override`、錯不印值、Unicode 空白、JSON `.env` key）、`AOS_ENTRY` 多段、資料夾贏 `.json`、`.json` 補找、`#/` 與 `AOS_CO`、兩種繞圈、轉向是新的一跳、插 aos-exec、PATH、結束碼、捷徑入口（11-30 改成留在捷徑所在的資料夾） |
 | `test_directive_hash.py`、`test_directive_spot.py`、`test_directive_md.py`、`test_directive_md_cases.py` | 9＋10＋6＋1 | 帶進來的指示詞程式：抄 proto8 `aos-directive/tests` 三份（經測試小工具 `resolve-check`，等於 aos-directive 命令列的瘦身版）、`aos-json/tests/test_md_cases.py` 的 get／missing 部分（共 77 個 md 案例） |
 
 proto8 沒搬過來的測試：
@@ -92,14 +123,14 @@ proto8 沒搬過來的測試：
 | `--dotenv-override` | 25 | `.env` 永遠蓋不過外面已有的變數。proto8 的 `ctl add` 會生 `["aos-exec", "--dotenv-override", "--", …]`，那種 argv 會變 `FlagUnknown` |
 | `argv[0]` 帶 `/` 又不能 exec 就插 `aos-exec`（`argv0`） | 25 | `["tools/stamp", "a"]` 這種「argv 第一格是資料夾程式」會 `LaunchFailed`，要自己寫 `["aos-exec", "tools/stamp", "a"]` |
 | `.json` 補找（`has_extension`、`locate` 與挑入口時補 `.json`） | 17 | `aos-exec tool` 找不到 `tool.json`、資料夾裡要叫 `_entry` 不能叫 `_entry.json` |
-| 入口是捷徑時 cd 到實際的資料夾、不讀那邊 `.env` | 10 | 捷徑入口會在捷徑所在的資料夾跑 |
+| ~~入口是捷徑時 cd 到實際的資料夾、不讀那邊 `.env`~~ | — | 11-30 已經拿掉（入口照給的路徑開，見〈入口照給的路徑開〉） |
 | `AOS_ENTRY=.env`（`.env` 本身當入口） | 6 | 少一個很少用的寫法 |
 | ENOEXEC → `/bin/sh` | 0（glibc 的 `execvp` 白送） | 砍反而要多寫：改用 `execve` 得自己照 PATH 找（約 30 行）。可以順手砍的是 `is_program` 裡「`+x` 又不是 JSON＝程式」那條（約 8 行，還要把整份檔讀進來試 JSON）；砍了 `+x` 沒 `#!` 的腳本會變 `EntryBad` |
 | 靜態庫＋公開標頭（給 fork 後叫 `run_cli` 的人） | 30（含 Makefile） | 只剩命令列；之後 daemon 想不 exec 就直接在子行程叫 `run_cli` 的路沒了 |
 
 ## 留下來的東西裡，跟 proto9 想法對不上的
 
-- **cd 會被 proc 自己蓋掉**：proto9 的 proc 起來後會 chdir 到自己掛出來的目錄（介面草稿：`/proc/<PID>/cwd` 就是它的目錄）。aos-exec 幫入口 cd 進資料夾這件事，只在 exec 那一刻有用；入口之後還要找自己資料夾裡的檔，要用 `$AOS_CD`（絕對路徑），不要靠目前目錄或相對路徑。
+- **cd 會被 proc 自己蓋掉**：proto9 的 proc 起來後會 chdir 到自己掛出來的目錄（介面草稿：`/proc/<PID>/cwd` 就是它的目錄）。aos-exec 幫入口 cd 進資料夾這件事，只在 exec 那一刻有用；入口之後還要找自己資料夾裡的檔，要用 `$AOS_CD`（絕對路徑），不要靠目前目錄或相對路徑。11-30 起 `$AOS_CD` 是給的路徑、不解開捷徑，`/proc/<PID>/cwd/…` 這種也照樣能用。
 - **`AOS_WS` 預設＝呼叫者的目前目錄**：沒給 `--ws`、外面也沒 `AOS_WS` 時，工作區就是叫它的人站的地方。proto9 的 daemon 站在自己的掛載目錄裡，從那裡叫 aos-exec，工作區會變成 daemon 自己的 FUSE 目錄；相對的 XXX 也從那裡算。接 daemon 時要明給絕對路徑。
 - **環境變數的名字是 proto8 那套**：aos-exec 只認、只設 `AOS_WS`、`AOS_ENTRY`、`AOS_CF`／`AOS_CD`／`AOS_CO`；proto9 的 `AOS_ROOT`、`AOS_NAME`、`AOS_MOUNT`、`AOS_NAME_PID` 它不知道，原樣傳。`.env` 不加旗標蓋不掉它們（好），加了 `--dotenv-override` 蓋得掉（daemon 給的名字可能被 `.env` 改掉）。
 - **「入口只收可執行檔與 argv 陣列」跟兩種帶路**：字串轉向、沒 `argv` 的 JSON 物件當資料夾，嚴格說不是入口種類，所以這次留著；要不要算進「先只收那兩種」，等使用者說。

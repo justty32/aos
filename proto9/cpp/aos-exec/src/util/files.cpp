@@ -8,6 +8,7 @@
 #include <vector>
 
 #include <fcntl.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 namespace aos {
@@ -40,6 +41,49 @@ std::string abspath(const std::string& path) {
         return "/";
     }
     return out;
+}
+
+std::string given_path(const std::string& path) {
+    std::string full = path;
+    if (!path.starts_with('/')) {
+        full = std::filesystem::current_path().string() + "/" + path;
+    }
+    std::vector<std::string> parts;
+    std::istringstream in(full);
+    std::string seg;
+    auto joined = [&parts]() {
+        std::string out;
+        for (const std::string& p : parts) {
+            out += "/" + p;
+        }
+        return out.empty() ? std::string("/") : out;
+    };
+    while (std::getline(in, seg, '/')) {
+        if (seg.empty() || seg == ".") {
+            continue;
+        }
+        if (seg == "..") {
+            if (parts.empty()) {   // /.. ＝ /
+                continue;
+            }
+            struct stat st;
+            if (parts.back() != ".." && lstat(joined().c_str(), &st) == 0 && S_ISDIR(st.st_mode)) {
+                parts.pop_back();
+                continue;
+            }
+        }
+        parts.push_back(seg);
+    }
+    return joined();
+}
+
+bool same_file(const std::string& a, const std::string& b) {
+    struct stat sa;
+    struct stat sb;
+    if (stat(a.c_str(), &sa) != 0 || stat(b.c_str(), &sb) != 0) {
+        return a == b;
+    }
+    return sa.st_dev == sb.st_dev && sa.st_ino == sb.st_ino;
 }
 
 std::string dirname(const std::string& path) {
