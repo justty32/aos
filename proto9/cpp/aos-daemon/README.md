@@ -642,6 +642,9 @@ daemon 的目錄照 aoslua「存取得到＝有這個介面」擺靜態宣告（
 
 ### 在另一隻的包裡起（`start -in`，使用者 11-29 第 5 題甲）
 
+> **⚠ 已知漏洞（11-29 審查，還沒修）**：只讀審查找到 3 個高風險、3 個中風險的問題——父 proc 能在自己可寫的地方放 symlink、改資料夾名字，或靠掛載順序，讓 child 拿到父自己都沒有的權限（例：父唯讀的 `.git` 在 child 裡變可寫）。**修好之前只能用在信得過的父 proc 上**；沒用 `-in` 的 proc 不受影響。細節與修法：[thinking pack實驗-1129 第 14 節](../../../proto8/thinking/2026-11/29/pack實驗-1129.md#14-第-1-題甲start--in做完與審查結果)。
+
+
 `start -in PARENT CONFIG_PATH`：在跑著的 PARENT 的「包」裡起一隻（下面叫 child）。使用者 11-29 經 main「先照推薦」定的：殺 PARENT 連包裡一起殺、PARENT 死了包裡的跟著走、child 設定裡的路徑是 PARENT 天空裡的路徑、uid 要跟 PARENT 一樣（或 PARENT 是 uid 0）、先只給 init 與外面叫（普通 proc 本來就沒有 `ctl`，不用另外擋）。`inpack` 組驗了下面每一條。
 
 - **天空＝PARENT 的天空重放＋child 自己的**（daemon 起 child 時組，之後不跟著 PARENT 變）：

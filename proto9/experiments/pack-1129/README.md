@@ -262,6 +262,9 @@ daemon 那邊什麼都不用改：`/run` 的 bind 本來就連底下的掛載（
 
 ## 在另一隻 pack 的包裡起（`--inside`、`--in`；11-29，使用者第 5 題甲）
 
+> **⚠ 已知漏洞（11-29 審查，還沒修）**：只讀審查找到 3 個高風險、3 個中風險的問題——父 proc 能在自己可寫的地方放 symlink、改資料夾名字，或靠掛載順序，讓 child 拿到父自己都沒有的權限（例：父唯讀的 `.git` 在 child 裡變可寫）。**修好之前只能用在信得過的父 proc 上**；沒用 `-in` 的 proc 不受影響。細節與修法：[thinking pack實驗-1129 第 14 節](../../../proto8/thinking/2026-11/29/pack實驗-1129.md#14-第-1-題甲start--in做完與審查結果)。
+
+
 aos-daemon 加了 `start -in PARENT CONFIG`（見 [aos-daemon 的 README](../../cpp/aos-daemon/README.md)「在另一隻的包裡起」）：child 的 cgroup 開在 PARENT 的夾底下、天空是 PARENT 的天空重放再加 child 自己的條目（**路徑是 PARENT 天空裡的**）、PARENT 是 `net none` 時進同一份 network namespace、先上 PARENT 的 seccomp、PARENT 死了 child 跟著走。pack 這邊接上兩樣：
 
 - **`pack build -o OUT --inside PARENTPACK …`**：做一份「只收窄」的 child pack。最簡單的做法【擬】：**不收子層**（位置參數、`--base`、`--at`、`--pack`、`--tmp-size` 都拒：天空已經是 PARENT 的，daemon 會重放），只收這幾樣，路徑都照 PARENT 的天空寫：
