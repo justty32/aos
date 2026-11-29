@@ -1,0 +1,4 @@
+# the compiled launcher (run.py builds it from drop.c)
+layers/c/usr/local/libexec/scn/drop
+# the repo root ignores every bin/; these are hand-made files and symlinks of the example layers
+!bin/

@@ -1,0 +1,3 @@
+#!/bin/sh
+# helper1: the first file the tool runs; lives in layer D at /opt/x/helper1
+echo "helper1 from layer D (args: $*)"

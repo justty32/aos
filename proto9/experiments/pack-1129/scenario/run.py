@@ -1,0 +1,473 @@
+#!/usr/bin/env python3
+"""run.py: the end-to-end scenario (tool covered three times, two packs' limits and masks, two helpers, three folders, a basket, a watcher, an agent that is init of its aos-daemon), with PASS/FAIL lines, numbers and a leftover check.
+
+Everything this makes lives in one pk1129s- temp folder, the llm kernel's scope pk1129s-llm-<PID>.scope and the private
+aos-daemon (its scope aos-daemon-*.scope; only the one it started is checked). Results: results/run.json, run.txt.
+
+  python3 run.py [--poll 0.2] [--think 1.5] [--n 20] [--n-launch 200] [--keep]
+"""
+
+import argparse
+import glob
+import hashlib
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+
+sys.dont_write_bytecode = True
+HERE = os.path.dirname(os.path.realpath(__file__))
+EXP = os.path.dirname(HERE)
+REPO = os.path.normpath(os.path.join(EXP, "..", "..", ".."))
+PACK = os.path.join(EXP, "pack")
+LAYERS = os.path.join(HERE, "layers")
+DROP_SRC = os.path.join(HERE, "drop.c")
+DROP_BIN = os.path.join(LAYERS, "c", "usr", "local", "libexec", "scn", "drop")
+LIVEPROC = os.path.join(EXP, "layers", "liveproc.py")
+MSTOOLS = os.path.join(EXP, "miniswap", "layers", "mstools")
+LLMK = os.path.join(REPO, "proto9", "mini-sandbox", "llm_kernel.py")
+DAEMON_BIN = os.environ.get("AOS_DAEMON_BIN") or os.path.join(REPO, "proto9", "cpp", "aos-daemon", "build", "bin",
+                                                               "aos-daemon")
+RESULTS = os.path.join(HERE, "results")
+MARK = "pk1129s"
+UID = os.getuid()
+USER_CG = "/sys/fs/cgroup/user.slice/user-%d.slice/user@%d.service" % (UID, UID)
+
+results = []
+log_lines = []
+
+
+def say(s=""):
+    print(s, flush=True)
+    log_lines.append(s)
+
+
+def check(name, ok, detail=""):
+    results.append({"name": name, "ok": bool(ok), "detail": detail})
+    say("%s %s%s" % ("PASS" if ok else "FAIL", name, (": " + detail) if detail else ""))
+    return ok
+
+
+def sh(argv, **kw):
+    return subprocess.run(argv, capture_output=True, text=True, **kw)
+
+
+def sha(path):
+    return hashlib.sha256(open(path, "rb").read()).hexdigest()
+
+
+# ------------------------------------------------------------------ leftovers (only ours)
+
+def ancestors():
+    out, p = set(), os.getpid()
+    while p > 1:
+        out.add(p)
+        try:
+            p = int(re.search(r"^PPid:\s+(\d+)", open("/proc/%d/status" % p).read(), re.M).group(1))
+        except (OSError, AttributeError):
+            break
+    return out
+
+
+def snapshot(daemon_cg=None):
+    me = ancestors()
+    procs = []
+    for p in sh(["pgrep", "-u", str(UID), "-f", MARK]).stdout.split():
+        p = int(p)
+        if p in me:
+            continue
+        try:
+            cmd = open("/proc/%d/cmdline" % p, "rb").read().replace(b"\0", b" ").decode(errors="replace")
+        except OSError:
+            continue
+        if "pgrep" not in cmd:
+            procs.append(p)
+    scopes = sorted(glob.glob(os.path.join(USER_CG, "*", MARK + "-*.scope")))
+    if daemon_cg and os.path.isdir(daemon_cg):
+        scopes.append(daemon_cg)
+    return {"procs": sorted(procs), "mounts": [l.strip() for l in open("/proc/self/mountinfo") if MARK in l],
+            "scopes": scopes, "tmps": sorted(glob.glob(os.path.join(tempfile.gettempdir(), MARK + "*")))}
+
+
+# ------------------------------------------------------------------ the llm kernel (as in miniswap/run.py)
+
+class LLM:
+    """mini's llm_kernel.py, unchanged, in its own systemd scope, wrapped around a long sleep (it only runs as a wrapper);
+    its folder (sock, status, .aos) is bound into the agent's pack at /llm."""
+
+    def __init__(self, tmp, cfg):
+        self.cfg = cfg
+        self.run = os.path.join(tmp, "llm")
+        self.root = os.path.join(self.run, "0-root")
+        os.makedirs(os.path.join(self.root, ".aos"))
+        open(os.path.join(self.root, ".aos", "kernels"), "w").close()
+        self.unit = "%s-llm-%d.scope" % (MARK, os.getpid())
+        self.p = None
+
+    def start(self):
+        self.err = os.path.join(self.run, "kernel.err")
+        argv = ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--unit", self.unit, "-p", "Delegate=yes",
+                "--", sys.executable, "-I", LLMK, "--name", MARK + "-llm", "--json", json.dumps(self.cfg), "--",
+                "sleep", "86400"]
+        t0 = time.monotonic()
+        with open(self.err, "w") as e:
+            self.p = subprocess.Popen(argv, env=dict(os.environ, AOS_ENV=self.root), stdin=subprocess.DEVNULL,
+                                      stdout=e, stderr=e, cwd=self.run, start_new_session=True)
+        end = time.monotonic() + 15
+        while time.monotonic() < end:
+            socks = glob.glob(os.path.join(self.run, "1-llm-*", "sock"))
+            if socks and os.path.exists(os.path.join(os.path.dirname(socks[0]), ".aos/interfaces/aos/llm/relay")):
+                self.dir = os.path.dirname(socks[0])
+                break
+            if self.p.poll() is not None:
+                raise RuntimeError("llm kernel exited: " + open(self.err).read())
+            time.sleep(0.005)
+        else:
+            raise RuntimeError("llm kernel: no socket in 15 s")
+        self.start_ms = (time.monotonic() - t0) * 1000
+        for rel, txt in ((".aos/description", "mini llm kernel (fake upstream): HTTP/1.1 on ./sock\n"),
+                         (".aos/interfaces/aos/layer", "")):
+            p = os.path.join(self.dir, rel)
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, "w") as f:
+                f.write(txt)
+        return self
+
+    def ledger(self):
+        try:
+            return [json.loads(l) for l in open(os.path.join(self.dir + ".state", "ledger.jsonl"))]
+        except OSError:
+            return []
+
+    def stop(self):
+        if self.p is None:
+            return None
+        if self.p.poll() is None:
+            self.p.send_signal(signal.SIGTERM)
+            try:
+                self.p.wait(10)
+            except subprocess.TimeoutExpired:
+                sh(["systemctl", "--user", "kill", "--signal=KILL", self.unit])
+                self.p.wait(5)
+        self.p = None
+        for _ in range(100):
+            if sh(["systemctl", "--user", "is-active", self.unit]).stdout.strip() not in ("active", "deactivating"):
+                break
+            time.sleep(0.05)
+        try:
+            return open(self.err).read().strip().splitlines()[-1]
+        except (OSError, IndexError):
+            return None
+
+
+def pack_build(args):
+    r = sh([sys.executable, PACK, "build"] + args)
+    if r.returncode:
+        raise RuntimeError("pack build %s failed: %s %s" % (args[:2], r.stdout, r.stderr))
+    return r.stdout
+
+
+def stop_proc(p):
+    if p is not None and p.poll() is None:
+        p.send_signal(signal.SIGTERM)
+        try:
+            p.wait(5)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            p.wait(5)
+
+
+# ------------------------------------------------------------------ main
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--poll", type=float, default=0.2, help="watcher: seconds between looks into the basket")
+    ap.add_argument("--think", type=float, default=1.5, help="agent: seconds it 'thinks' after the LLM answer")
+    ap.add_argument("--n", type=int, default=20, help="samples for start times and watcher latency")
+    ap.add_argument("--n-launch", type=int, default=200, help="samples for the launcher cost")
+    ap.add_argument("--keep", action="store_true", help="keep the temp folder")
+    a = ap.parse_args()
+    t_all = time.monotonic()
+    say("scenario: Linux %s, %s" % (os.uname().release, time.strftime("%Y-%m-%d %H:%M:%S")))
+    before = snapshot()
+    say("leftovers before: procs %d, mounts %d, scopes %d, tmps %d" % tuple(len(before[k]) for k in
+                                                                         ("procs", "mounts", "scopes", "tmps")))
+    T = tempfile.mkdtemp(prefix=MARK + "-")
+    live = llm = daemon = None
+    daemon_cg = None
+    nums = {}
+    R = {}
+    try:
+        # the launcher
+        r = sh(["cc", "-O2", "-Wall", "-o", DROP_BIN, DROP_SRC])
+        if r.returncode:
+            raise RuntimeError("cc drop.c: " + r.stderr)
+        work = os.path.join(T, "work")
+        for d in ("c", "basket", "agent/req"):
+            os.makedirs(os.path.join(work, d))
+        nonce = "nonce-%d-%s" % (os.getpid(), os.urandom(4).hex())
+        with open(os.path.join(work, "c", "input.txt"), "w") as f:
+            f.write("input from the host for /work/c: %s\n" % nonce)
+        with open(os.path.join(work, "agent", "notes.txt"), "w") as f:
+            f.write("the agent's own notes (the tool must not see these)\n")
+        packs = os.path.join(T, "packs")
+        os.makedirs(packs)
+
+        # live things on the host: the liveproc folder (/live/b) and the llm kernel (/llm)
+        liveb = os.path.join(T, "liveb")
+        os.makedirs(liveb)
+        live = subprocess.Popen([sys.executable, LIVEPROC, liveb], stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL)
+        end = time.monotonic() + 5
+        while not (os.path.exists(os.path.join(liveb, "sock")) and os.path.exists(os.path.join(liveb, "status"))):
+            if time.monotonic() > end:
+                raise RuntimeError("liveproc did not come up")
+            time.sleep(0.01)
+        llm = LLM(T, {"upstream": "fake", "models": ["fake-model"], "limit": 5}).start()
+        nums["llm_kernel_start_ms"] = round(llm.start_ms, 1)
+
+        # pack 1 (the agent's) and the two packs inside it (the tool's, the watcher's)
+        t = time.monotonic()
+        out1 = pack_build(["-o", os.path.join(packs, "agent"), "--base", "/"] +
+                          [os.path.join(LAYERS, x) for x in ("a", "b", "c", "d", "e", "agent")] + [MSTOOLS] +
+                          ["--at", "/live/b=" + liveb, "--at", "/llm=" + llm.dir, "--at", "/packs=" + packs,
+                           "--rw", "/work=" + work, "--hide", "/etc/hostname",
+                           "--cpu", "50%", "--mem", "512M", "--pids", "64",
+                           "--env", "SCN_HOST_WORK=" + work, "--env", "PYTHONDONTWRITEBYTECODE=1",
+                           "--env", "SCN_POLL=%s" % a.poll, "--env", "SCN_THINK=%s" % a.think,
+                           "--env", "SCN_N=%d" % a.n, "--env", "SCN_N_LAUNCH=%d" % a.n_launch,
+                           "--desc", "pack 1: the agent (layers a b c d e agent mstools on the host)"])
+        out2 = pack_build(["-o", os.path.join(packs, "tool"), "--inside", os.path.join(packs, "agent"),
+                           "--cpu", "25%", "--mem", "128M", "--pids", "16",
+                           "--hide", "/work/agent", "--hide", "/data/a/private.txt", "--hide", "/llm",
+                           "--desc", "pack 2: the tool, inside the agent's pack"])
+        out3 = pack_build(["-o", os.path.join(packs, "watcher"), "--inside", os.path.join(packs, "agent"),
+                           "--cpu", "10%", "--mem", "64M", "--pids", "4", "--hide", "/llm", "--hide", "/data",
+                           "--desc", "the watcher's pack, inside the agent's pack"])
+        nums["pack_build_3_ms"] = round((time.monotonic() - t) * 1000, 1)
+        for tag, o in (("pack 1 (agent)", out1), ("pack 2 (tool)", out2), ("watcher pack", out3)):
+            say("--- pack build: %s" % tag)
+            for l in o.strip().splitlines():
+                say("    " + l)
+
+        # the agent is init of a private aos-daemon (init gets the daemon's ctl at /aos)
+        p1 = json.load(open(os.path.join(packs, "agent", "pack.json")))
+        init = {k: v for k, v in p1.items() if k != "description"}
+        init.update(name="agent", argv=["/usr/bin/python3", "-u", "/opt/agent/agent.py"], cwd="/work",
+                    stdout=os.path.join(T, "agent.out"), stderr=os.path.join(T, "agent.err"))
+        with open(os.path.join(T, "init.json"), "w") as f:
+            json.dump(init, f)
+        with open(os.path.join(T, "daemon.json"), "w") as f:
+            json.dump({"init": "init.json", "on_init_exit": "exit", "exit_code": "init", "cgroup": "auto"}, f)
+        say("--- the agent runs (init of aos-daemon; output below is its own log)")
+        t_d = time.monotonic()
+        with open(os.path.join(T, "daemon.out"), "w") as o, open(os.path.join(T, "daemon.err"), "w") as e:
+            daemon = subprocess.Popen([DAEMON_BIN, os.path.join(T, "daemon.json")], stdout=o, stderr=e,
+                                      stdin=subprocess.DEVNULL)
+        end = time.monotonic() + 15
+        while time.monotonic() < end and daemon_cg is None and daemon.poll() is None:
+            m = re.search(r"export AOS_DAEMON=(/proc/\d+/cwd)", open(os.path.join(T, "daemon.out")).read())
+            if m:
+                try:
+                    st = open(os.path.join(m.group(1), "status")).read()
+                    c = re.search(r"^cgroup: (/\S+)", st, re.M)
+                    daemon_cg = c.group(1) if c else "off"
+                except OSError:
+                    pass
+            time.sleep(0.005)
+        try:
+            rc = daemon.wait(240)
+        except subprocess.TimeoutExpired:
+            say("daemon still running after 240 s: SIGTERM to the PID we started")
+            stop_proc(daemon)
+            rc = daemon.returncode
+        nums["daemon_up_to_exit_s"] = round(time.monotonic() - t_d, 2)
+        for l in open(os.path.join(T, "agent.out")).read().strip().splitlines():
+            say("    " + l)
+        agent_err = open(os.path.join(T, "agent.err")).read().strip()
+        if agent_err:
+            say("    agent stderr: " + agent_err[-1500:])
+        say("    daemon exit %s; daemon stderr (last lines): %s" % (rc, " | ".join(
+            open(os.path.join(T, "daemon.err")).read().strip().splitlines()[-4:])))
+        try:
+            R = json.load(open(os.path.join(work, "agent", "result.json")))
+        except (OSError, ValueError) as e:
+            R = {"errors": ["no result.json: %s" % e]}
+        ledger = llm.ledger()
+        seen = sorted(n for n in os.listdir(os.path.join(work, "basket")) if n.endswith(".drop.told"))
+        result_txt = open(os.path.join(work, "c", "result.txt")).read() if os.path.exists(
+            os.path.join(work, "c", "result.txt")) else ""
+        live_pid = live.pid
+        say("--- checks")
+        checks(R, rc, out1, out2, ledger, seen, result_txt, nonce, live_pid, a)
+        nums.update(numbers(R))
+    finally:
+        if daemon is not None:
+            stop_proc(daemon)
+        stop_proc(live)
+        if llm is not None:
+            nums["llm_kernel_last_line"] = llm.stop()
+        if not a.keep:
+            shutil.rmtree(T, ignore_errors=True)
+    nums["whole_run_s"] = round(time.monotonic() - t_all, 2)
+    end = time.monotonic() + 5
+    while True:
+        after = snapshot(daemon_cg)
+        new = {k: [x for x in after[k] if x not in before[k]] for k in before}
+        if not any(new.values()) or time.monotonic() > end or a.keep:
+            break
+        time.sleep(0.1)
+    check("leftovers after = 0 (processes, mounts, scopes, temp folders with %s; the daemon's own cgroup)" % MARK,
+          a.keep or not any(new.values()), "new: %s" % {k: v for k, v in new.items() if v} if any(new.values()) else
+          "0, 0, 0, 0")
+    say("--- numbers")
+    for k, v in nums.items():
+        say("    %s: %s" % (k, json.dumps(v)))
+    n_ok = sum(r["ok"] for r in results)
+    say("%d of %d PASS" % (n_ok, len(results)))
+    os.makedirs(RESULTS, exist_ok=True)
+    with open(os.path.join(RESULTS, "run.json"), "w") as f:
+        json.dump({"checks": results, "numbers": nums, "agent_result": R}, f, indent=1)
+    with open(os.path.join(RESULTS, "run.txt"), "w") as f:
+        f.write("\n".join(log_lines) + "\n")
+    return 0 if n_ok == len(results) else 1
+
+
+def numbers(R):
+    out = {}
+    ch, h, tool = R.get("chain", {}), R.get("handled", {}), R.get("tool", {})
+    if ch and h:
+        out["chain_ms (tool call -> agent handled it; includes think)"] = round((h["t_handled"] - ch["t_call"]) * 1000, 1)
+        out["chain_ms (tool call -> agent notified)"] = round((h["t_notified"] - ch["t_call"]) * 1000, 1)
+        out["tool_call_to_dead_ms"] = round((ch["t_dead"] - ch["t_call"]) * 1000, 1)
+        out["ctl_start_in_ms (write -> exec'd)"] = R.get("tool_proc", {}).get("start_ms")
+        out["drop_to_notified_ms (the story's drop)"] = round((h["t_notified"] - h["t_drop"]) * 1000, 1)
+    if "launcher_us" in tool:
+        out["launcher_drop_us (inside the launcher: start -> note renamed)"] = tool["launcher_us"]
+        out["launcher_to_tool_main_ms (incl. python start)"] = tool["launcher_to_main_ms"]
+    if "llm" in R:
+        out["llm_request_ms (llm_ask.py process, one fake request)"] = R["llm"].get("ms")
+    for k in ("m_start_ms", "m_launcher", "m_latency"):
+        if k in R:
+            out[k] = R[k]
+    tl = R.get("timeline")
+    if tl:
+        t0 = min(x[1] for x in tl if x[1] is not None)
+        out["timeline_ms"] = [[w, round((t - t0) * 1000, 1)] for w, t in tl if t is not None]
+    return out
+
+
+def checks(R, rc, out1, out2, ledger, seen, result_txt, nonce, live_pid, a):
+    tool, me, tp = R.get("tool", {}), R.get("me", {}), R.get("tool_proc", {})
+    check("agent (init) ran to the end, daemon exit 0, no errors", rc == 0 and not R.get("errors"),
+          "exit %s, errors %s" % (rc, R.get("errors")))
+    # 1. the tool's file, covered three times
+    m = re.search(r"^\s*/usr/local/bin/tool: (.*)$", out1, re.M)
+    check("build prints the winner: /usr/local/bin/tool from C over B over A",
+          bool(m) and re.match(r"c wins over b, a\b", m.group(1) or ""), m.group(0).strip() if m else "no line")
+    check("the proc runs C's version (the launcher, then C's real tool)",
+          tool.get("tool") == "C" and tool.get("readlink_tool") == "../libexec/scn/drop" and
+          tool.get("scn_drop_file", "-") != "-" and tp.get("exit") == "code 0",
+          "readlink %s, tool %s, exit %s" % (tool.get("readlink_tool"), tool.get("tool"), tp.get("exit")))
+    # 2. two kernels' limits
+    acg, tcg = me.get("cgroup_files", {}), tp.get("cgroup_files", {})
+    check("outer limits on the agent's cgroup (pack 1: cpu 50%, mem 512M, pids 64)",
+          acg.get("cpu.max") == "50000 100000" and acg.get("memory.max") == str(512 << 20) and acg.get("pids.max") == "64",
+          "%s: %s" % (me.get("cgroup_dir"), acg))
+    check("inner limits on the tool's cgroup (pack 2: cpu 25%, mem 128M, pids 16), its folder under the agent's",
+          tcg.get("cpu.max") == "25000 100000" and tcg.get("memory.max") == str(128 << 20) and tcg.get("pids.max") == "16"
+          and tp.get("parent_dir") == me.get("cgroup_dir") and tp.get("parent") == "agent",
+          "%s: %s; parent folder %s" % (tp.get("cgroup_dir"), tcg, tp.get("parent_dir")))
+    cgl = tool.get("cgroup", "")
+    check("the tool's /proc/self/cgroup is the chain .../p-agent-N/p-tool1-M/self",
+          re.search(r"/p-agent-\d+/p-tool1-\d+/self$", cgl) is not None, cgl.split("::")[-1][-90:])
+    mem_t, mem_a = tool.get("mem_200m", {}), me.get("mem_200m", {})
+    check("memory: effective = the smaller one (200 MB: killed in the tool under 128M, fine in the agent under 512M)",
+          mem_t.get("code") == -9 and mem_a.get("code") == 0,
+          "tool child exit %s, agent child exit %s" % (mem_t.get("code"), mem_a.get("code")))
+    fk = tool.get("fork", {})
+    check("fork bomb stopped at the inner pids limit (16, not the agent's 64)",
+          fk.get("refused") is not None and 10 <= fk.get("forked", 0) < 16,
+          "forked %s, then %s" % (fk.get("forked"), fk.get("refused")))
+    cs_t, cs_a = tool.get("cpu_share", 1), me.get("cpu_share", 0)
+    check("cpu: the tool gets about 25% of a CPU, the agent about 50%",
+          cs_t <= 0.33 and 0.38 <= cs_a <= 0.62, "tool %.3f, agent %.3f (busy loop 0.4 s each)" % (cs_t, cs_a))
+    check("net: none in both (the tool has only lo, connect fails; it shares the agent's netns)",
+          tool.get("net_devs") == ["lo"] and str(tool.get("net_connect", "")).startswith("error") and
+          me.get("net_devs") == ["lo"] and re.search(r"^net: agent's network namespace", tp.get("locks", ""), re.M),
+          "tool devs %s, connect %s; locks: %s" % (tool.get("net_devs"), tool.get("net_connect"),
+                                                    next((l for l in tp.get("locks", "").splitlines() if l.startswith("net")), "?")))
+    # 3. masks: outer (pack 1) and inner (pack 2)
+    tm, am = tool.get("masks", {}), me.get("masks", {})
+    host_hn = os.path.getsize("/etc/hostname")
+    host_doc = len(os.listdir("/usr/share/doc"))
+    check("outer masks (pack 1): /etc/hostname empty, /usr/share/doc empty, for the agent and the tool",
+          tm.get("/etc/hostname") == am.get("/etc/hostname") == "file of 0 bytes" and
+          tm.get("/usr/share/doc") == am.get("/usr/share/doc") == "dir with 0 entries",
+          "host: %d bytes, %d entries; agent %s / %s; tool %s / %s" % (
+              host_hn, host_doc, am.get("/etc/hostname"), am.get("/usr/share/doc"), tm.get("/etc/hostname"),
+              tm.get("/usr/share/doc")))
+    check("inner masks (pack 2): /work/agent, /data/a/private.txt, /llm hidden from the tool, visible to the agent",
+          tm.get("/work/agent") == "dir with 0 entries" and tm.get("/data/a/private.txt") == "file of 0 bytes" and
+          tm.get("/llm") == "dir with 0 entries" and am.get("/work/agent", "").startswith("dir with") and
+          am.get("/work/agent") != "dir with 0 entries" and am.get("/data/a/private.txt") != "file of 0 bytes" and
+          am.get("/llm") not in ("dir with 0 entries", "absent"),
+          "tool %s; agent %s" % ({k: tm.get(k) for k in ("/work/agent", "/data/a/private.txt", "/llm")},
+                                  {k: am.get(k) for k in ("/work/agent", "/data/a/private.txt", "/llm")}))
+    check("the tool has no daemon directory (/aos, /cgroup); the agent (init) has",
+          tm.get("/aos") == "absent" and tm.get("/cgroup") == "absent" and am.get("/aos", "absent") != "absent",
+          "tool /aos %s, /cgroup %s; agent /aos %s" % (tm.get("/aos"), tm.get("/cgroup"), am.get("/aos")))
+    # 4. two helpers, three folders, each from a different base
+    h1 = tool.get("helper1", {})
+    check("helper1 ran from layer D (/opt/x/helper1)",
+          h1.get("code") == 0 and h1.get("out", "").startswith("helper1 from layer D") and
+          tool.get("helper1_sha") == sha(os.path.join(LAYERS, "d", "opt", "x", "helper1")), h1.get("out", ""))
+    h2 = tool.get("helper2", {})
+    check("helper2 ran from the host base (/usr/bin/sha256sum, same bytes as the host's)",
+          h2.get("code") == 0 and tool.get("helper2_sha") == sha("/usr/bin/sha256sum") and
+          h2.get("out", "").split()[0:1] == [sha(os.path.join(LAYERS, "e", "data", "a", "a.txt"))],
+          "binary sha %s..., output %s" % (str(tool.get("helper2_sha"))[:12], h2.get("out", "")[:40]))
+    check("/data/a read from layer E", tool.get("data_a") == open(os.path.join(LAYERS, "e", "data", "a", "a.txt")).read(),
+          repr(tool.get("data_a")))
+    s1, s2, sk = tool.get("live_b_status_1", ""), tool.get("live_b_status_2", ""), tool.get("live_b_sock", "")
+    t1 = re.search(r"tick (\d+) .* pid (\d+)", s1)
+    t2 = re.search(r"tick (\d+) .* pid (\d+)", s2)
+    check("/live/b read from the live proc (status changes, sock answers, its host PID)",
+          bool(t1 and t2) and int(t2.group(1)) > int(t1.group(1)) and t1.group(2) == str(live_pid) and
+          ("pid %d " % live_pid) in sk, "%s -> %s; sock %r" % (s1.strip(), s2.strip(), sk))
+    check("/work/c read and written (a --rw folder of the host)",
+          nonce in tool.get("work_c_input", "") and tool.get("work_c_write") == "ok" and nonce in result_txt,
+          "host result.txt: %r" % result_txt[:80])
+    # 5. the basket, the watcher, the agent
+    hd = R.get("handled", {})
+    tool_drops = [s for s in seen if s.endswith("-tool.drop.told")]
+    check("the basket received the launcher's drop (the watcher renamed it to .told)",
+          len(tool_drops) == 1 and hd.get("note", {}).get("argv") == ["/usr/local/bin/tool", "summarize", "/data/a"],
+          "%s, argv %s" % (tool_drops, hd.get("note", {}).get("argv")))
+    check("the watcher (a proc started -in the agent, cgroup under the agent's) noticed it",
+          hd.get("t_seen") is not None and str(R.get("watcher_cgroup", "")).startswith(me.get("cgroup_dir", "?") + "/"),
+          "%.1f ms after the drop; watcher cgroup %s" % (((hd.get("t_seen") or 0) - (hd.get("t_drop") or 0)) * 1000,
+                                                         R.get("watcher_cgroup")))
+    llm = R.get("llm", {})
+    fake = [x for x in ledger if x.get("kind") == "fake" or "fake" in json.dumps(x)]
+    check("the agent was notified and handled it, with one fake LLM request through /llm",
+          hd.get("t_handled") is not None and llm.get("code") == 200 and len(ledger) == 1,
+          "llm code %s, answer %r, ledger lines %d" % (llm.get("code"), str(llm.get("answer"))[:50], len(ledger)))
+    t_dead = R.get("chain", {}).get("t_dead")
+    check("the tool did not wait: launcher passed in < 5 ms, the tool was dead before the agent finished handling",
+          tool.get("launcher_us", 1e9) < 5000 and t_dead is not None and hd.get("t_handled", 0) > t_dead,
+          "launcher %s us; tool dead %.0f ms before handled" % (tool.get("launcher_us"),
+                                                              ((hd.get("t_handled") or 0) - (t_dead or 0)) * 1000))
+    ml = R.get("m_latency", {})
+    check("measurements done (start times, launcher, watcher latency %d of %d)" % (ml.get("n", 0), a.n),
+          ml.get("n") == a.n and "m_start_ms" in R and "error" not in R.get("m_launcher", {"error": 1}) and
+          R.get("m_launcher", {}).get("notes_written") == a.n_launch + 10, "")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

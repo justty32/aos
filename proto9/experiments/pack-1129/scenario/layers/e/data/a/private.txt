@@ -1,0 +1,1 @@
+private note in layer E: the agent may read this, the tool may not
