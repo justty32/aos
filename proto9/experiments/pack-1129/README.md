@@ -382,7 +382,7 @@ overlay 開檔比 bind 多約 0.3 µs，層數 2、10、100 幾乎一樣（100 �
 1. **一條 overlay 最多 255 位元組的 lower**（11-29 白天；晚上 daemon 改了，Linux 6.8 以上已經沒有這個上限）：那時 aos-daemon 用 `fsconfig` 一次給整串，Linux 的字串參數上限 256 含結尾；repo 裡的子層路徑每條約 66 字，3 層加主機的 `/etc` 就用了約 210 位元組，bench 的暫存路徑約 33 字，10 層就超過，工具只好往下一層拆（條目變多、起動慢幾 ms）。使用者定第 10 題甲之後 aos-daemon 改成一層一層給：Linux 6.13 起 `fsconfig(FSCONFIG_SET_FD, "lowerdir+")` 直接給量過的 fd（家機 6.18 實測，`O_PATH` 的 fd 也收），6.8～6.12 是 `lowerdir+` 一次一個 `/proc/self/fd/N`，最多 500 層；更舊（公司 WSL 的 6.6）還是一整串，但串的是 `/proc/self/fd/N`，約 14 層。（這裡早先寫「overlayfs 6.5 起的 `lowerdir+`」是記錯了：`lowerdir+` 是 6.8 起、用 fd 給層是 6.13 起，照 Linux 的變更記錄，家機只驗得到 6.18。）工具也改回一個名字一條 overlay，只有超過 500 層（6.8 以前超過 12 層）才拆。
 2. **套 pack 更容易碰到 255 位元組**（11-29 白天；daemon 改了之後不再碰到）：外層加這次的子層一起疊，同一個夾的 lower 變多，repo 裡的路徑 5 層就超過、拆成一個名字一條 `bind`（上面例子 266 條，現在 26 條）。（早先「build 時套 pack 是照順序蓋、這次的 `/etc` 整個蓋掉外層的 `/etc`」那個問題，現在改成真的合併了，見「pack 套 pack」。）
 3. **同一個夾不能當兩個 lower**：overlayfs 回 `ELOOP`（`Too many levels of symbolic links`），所以同一個子層出現兩次只算一次。
-4. **FUSE 夾 uid 1 的 proc 讀不到**（沒有 `allow_other`；`/etc/fuse.conf` 沒開 `user_allow_other`）。uid 0 的 proc 可以。但同一個 FUSE 夾要是當成 overlay 的下層（工具不讓、手改 `pack.json` 才做得到），uid 1 的 proc **讀得到**：overlayfs 用掛它的人（daemon 那層的 0＝主機 1000）的身分去讀下層，FUSE 那道檢查看到的是 1000（補驗 1，rofiles-fuse、sshfs 都是）。
+4. **FUSE 夾 uid 1 的 proc 讀不到**（沒有 `allow_other`；`/etc/fuse.conf` 沒開 `user_allow_other`）。uid 0 的 proc 可以。同一個 FUSE 夾當成 overlay 的下層時，uid 1 的 proc 原本**讀得到**（overlayfs 用掛它的人＝daemon 那層的 0＝主機 1000 的身分讀下層）；使用者 11-29 第 3 題甲之後 aos-daemon 直接拒絕 FUSE 當 lower（`StartFailed … is a FUSE mount: refused`，commit `f2660d6d1`），工具本來也不讓。
 5. **跑的時候疊 daemon 不行**（uid 0：對照表；uid 1：Landlock 擋 mount），跟 daemon README 寫的一樣。
 6. **遮夾用唯讀空夾，不是小 tmpfs**：daemon 的 `tmpfs` 一定可寫（mode 1777），會跟「合併結果唯讀」衝突，所以改綁 `OUT/aos/hide-dir`（唯讀空夾）。【擬】
 7. `--at /hostproc=/proc` 綁進來的是 **daemon 那個 PID namespace 的 `/proc`**（只看得到 4 個行程、1 號是 aos-daemon），不是主機的。daemon 握著的那一層的 `/proc` 已經換成自己的了。
@@ -601,7 +601,7 @@ $ fusermount3 -u $T/mnt; fusermount3 -u $T/smnt
 | `--at`，uid 1 的 proc：`Permission denied`（連 `ls` 掛載點都不行） | 照預期 | 照預期 |
 | 主機那邊改檔（原地重寫、變長），proc 每 50 ms 讀一次：看到新內容 | 寫完後 0.016 s | 0.010 s |
 | 同上，但改完 1.2 s 才第一次讀、之後每 0.5 s | 1.21 s 就是完整的新內容 | 1.21 s 讀到**只有前 10 個字**（`version 3,`＝舊檔的長度），1.71 s 才完整 |
-| 當 overlay 下層（手改 `pack.json`，見【擬】25）：上面 FUSE 的 `g.txt`、下面另一層的 `other.txt` 都讀得到，`/vdata` 是一條 overlay | 過 | 過 |
+| 當 overlay 下層（手改 `pack.json`，見【擬】25）：11-29 第 3 題甲之後 aos-daemon 拒絕（`is a FUSE mount: refused`）；之前的實測是上下兩層都讀得到、uid 1 也讀得到 | 拒絕（過） | 拒絕（過） |
 | 當 overlay 下層，**uid 1 的 proc 讀得到**（`--at` 時讀不到） | 讀得到 | 讀得到 |
 | 當 overlay 下層，主機改檔 | 0.010 s 看到 | 0.011 s 看到 |
 | `fusermount3 -u` 卸掉、FUSE 行程（自己用 `-f` 起的）結束 | 過 | 過 |
@@ -619,7 +619,7 @@ $ fusermount3 -u $T/mnt; fusermount3 -u $T/smnt
 
 - 現成的 FUSE 跟自己寫的小程式一樣：`--at` 綁進來，uid 0 讀得到、subuid 讀不到。經不經 daemon、經不經 overlay，開檔成本差不到 0.2 µs；成本幾乎都在 FUSE 服務本身（rofiles 約 6 µs、sshfs 約 23 µs，每次開都要問服務）；stat 有核心 1 秒的快取，0.24 µs。
 - **sshfs 有自己的快取**：主機改了檔、過了核心 1 秒的屬性快取之後，sshfs 回的還是舊的長度（它自己的 stat 快取，預設 `dcache_timeout` 20 秒），所以讀到被截掉的內容。在主機上直接 `cat` 掛載點也一樣（手動重做：改成更長的內容、1.2 s 後 `cat` 讀到 `version 2 `，10 個字），不是 pack 或 daemon 造成的。這次 0.5 s 後就好了，什麼時候好不一定。要即時大概得掛的時候加 `-o dir_cache=no`（沒驗）。
-- **overlay 會繞過 `allow_other`**：FUSE 沒有 `allow_other` 時只讓掛它的那個帳號進來。`--at` 是 bind，proc 用自己的身分去碰 FUSE，subuid 被擋。overlay 是 daemon 那層的 0 號（＝主機 1000）掛的，overlayfs 用掛的人的身分去讀下層，FUSE 看到的是 1000，所以 uid 1 的 proc 照樣讀得到（overlay 自己那道權限位元照樣檢查，檔是 644 所以過）。工具現在拒絕把活的夾放成下層，所以平常走不到；要是之後允許，等於 subuid 的 proc 也能讀使用者的 FUSE 掛載，這是要的還是要擋的，等使用者決定。
+- **overlay 會繞過 `allow_other`**：FUSE 沒有 `allow_other` 時只讓掛它的那個帳號進來。`--at` 是 bind，proc 用自己的身分去碰 FUSE，subuid 被擋。overlay 是 daemon 那層的 0 號（＝主機 1000）掛的，overlayfs 用掛的人的身分去讀下層，FUSE 看到的是 1000，所以 uid 1 的 proc 照樣讀得到（overlay 自己那道權限位元照樣檢查，檔是 644 所以過）。使用者 11-29 選了擋（第 3 題甲）：工具本來就拒絕把活的夾放成下層，現在 aos-daemon 起 overlay 時也看 lower 的檔案系統種類，FUSE 一律拒絕；`verify/run.py` 改成驗「被拒絕」（30 項全過）。
 
 ### 2. `--cg io.max` 真的限得住嗎：這台限不了
 

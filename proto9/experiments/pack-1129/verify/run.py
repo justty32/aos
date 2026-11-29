@@ -322,28 +322,17 @@ def fuse_part(x, tmp, tools):
             open(os.path.join(pov, "pack.json"), "w").write(pk.json_pack(pj))
             check("%s: hand-made pack has /vdata as one overlay with the mount as the top lower" % kind,
                   n == 1 and rec["overlay_entry"]["lower"][0] == os.path.join(f.mnt, "vdata"), rec.get("overlay_entry"))
-            write(os.path.join(f.src, "vdata", "g.txt"), "version 1\n")
-            r = x.run(pov, "cat /vdata/g.txt /vdata/other.txt; grep ' /vdata ' /proc/self/mountinfo")
-            rec["ov_uid0"] = r["out"]
-            check("%s as a static overlay lower, uid 0 proc: mount's file on top, plain layer's file below" % kind,
-                  r["code"] == 0 and r["out"].startswith("version 1\nfrom the plain layer\n") and "overlay" in r["out"], r)
-            r = x.run(pov, "id -u; cat /vdata/g.txt 2>&1", uid=1)
-            rec["ov_uid1"] = r["out"].strip()
-            check("%s as a static overlay lower, uid 1 proc: CAN read (overlayfs reads lowers with the mounter's "
-                  "credentials, so the FUSE no-allow_other check sees uid 0 of the daemon = 1000)" % kind,
-                  "version 1" in r["out"], r)
-            w = watch(x, pov, "/vdata/g.txt", os.path.join(f.src, "vdata", "g.txt"),
-                      "version 1\n", "version 2, longer, changed on the host\n")
-            rec["ov_change"] = w
-            check("%s as an overlay lower: a host change shows up inside (%s s after the write)"
-                  % (kind, w.get("delay_s")), w.get("got") is not None, w)
-            if len(w.get("seen", [])) > 2:
-                info("%s overlay: in between the proc read %s" % (kind, [c for _, c in w["seen"][1:-1]]))
-            r = x.run(pov, "/vtools/lat open %d /vdata/l.txt; /vtools/lat stat %d /vdata/l.txt" % (N_LAT, N_LAT))
-            ins = lat_parse(r["out"])
-            rec["lat_us"]["ov_open"] = ins.get(("open", "/vdata/l.txt"))
-            rec["lat_us"]["ov_stat"] = ins.get(("stat", "/vdata/l.txt"))
-            info("%s latency (median us, N=%d): %s" % (kind, N_LAT, json.dumps(rec["lat_us"])))
+            # 11-29 later: aos-daemon refuses a FUSE overlay lower (commit f2660d6d1, 第 3 題甲): earlier runs showed
+            # a uid 1 proc could read the FUSE through the overlay (overlayfs reads lowers as the daemon), bypassing
+            # FUSE's no-allow_other check. Now the start must fail with StartFailed "is a FUSE mount: refused".
+            try:
+                r = x.run(pov, "cat /vdata/g.txt")
+                refused, why = False, r
+            except Exception as e:  # pack raises PackError when ctl start fails
+                refused, why = "is a FUSE mount" in str(e), str(e)
+            rec["ov_refused"] = str(why)[:400]
+            check("%s as a static overlay lower: aos-daemon refuses it (StartFailed, is a FUSE mount)" % kind,
+                  refused, why)
         finally:
             f.stop()
         check("%s: unmounted with fusermount3 -u, the FUSE process exited" % kind,
