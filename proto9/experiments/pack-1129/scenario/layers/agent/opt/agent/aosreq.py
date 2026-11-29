@@ -49,18 +49,29 @@ class Procs:
 
     def __init__(self):
         self.r = Req()
+        self.reconnects = 0
 
     def ask(self, **req):
-        """one request; reconnects once if the init closed an idle connection"""
+        """one request. The init closes a connection when it is idle (it says "idle ..." -- a line that comes
+        before our request, so the request was not taken), when it is old ("closing": true on the last reply; or,
+        if nothing was asked when the time came, just EOF), or when it shuts down. On "idle" or EOF the request was
+        not handled: connect again and send it once more; after a "closing" reply: connect again before the next"""
         for i in (0, 1):
+            if self.r is None:
+                self.r = Req()
+                self.reconnects += 1
             try:
                 rep = self.r(**req)
             except (BrokenPipeError, ConnectionResetError):
                 rep = None
+            if rep is not None and rep.get("closing"):
+                self.r.close()
+                self.r = None
+                return rep
             if rep is not None and not str(rep.get("error", "")).startswith("idle"):
                 return rep
             self.r.close()
-            self.r = Req()
+            self.r = None
         return rep
 
     def start(self, name, pack, argv, cwd="/"):

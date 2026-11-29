@@ -226,6 +226,39 @@ def main():
          len(started) == 16 and refused(last, "too many") and mine_names() == [],
          "started %d, then %s" % (len(started), last))
 
+    # second review L-1: a proc that leaves a loop running in the background and exits shows dead to the daemon;
+    # its cgroup still has processes, so it must still count toward the 16
+    started = []
+    last = None
+    for i in range(20):
+        last = one(**dict(good, name="b%d" % i, argv=["/bin/sh", "-c", "sleep 30 >/dev/null 2>&1 & exit 0"]))
+        if last.get("ok"):
+            started.append("b%d" % i)
+        else:
+            break
+        for _ in range(200):   # wait until its main process is gone (the daemon says dead)
+            st = one(op="list", name="b%d" % i)
+            if st.get("ok") and st["procs"][0]["state"] == "dead":
+                break
+            time.sleep(0.01)
+    states = {}
+    for n in started:
+        st = one(op="list", name=n)
+        states[n] = st["procs"][0]["state"] if st.get("ok") else "?"
+    for n in started:
+        one(op="forget", name=n)   # forget -k: the init also takes what the dead proc left behind
+    time.sleep(0.1)
+    after = one(**dict(good, name="bafter", argv=["/bin/true"]))
+    time.sleep(0.2)
+    if after.get("ok"):
+        one(op="forget", name="bafter")
+    test("count limit counts what a dead proc left running: 16 that background a sleep and exit (dead), the 17th "
+         "is refused; after forget a start works again and none is left",
+         len(started) == 16 and refused(last, "too many") and all(v == "dead" for v in states.values()) and
+         after.get("ok") and mine_names() == [],
+         "started %d, then %s; states %s; after forget: %s" % (len(started), last, sorted(set(states.values())),
+                                                               after))
+
     # ---------------------------------------------------------------- floods
     socks, replies = [], []
     for _ in range(40):
@@ -375,7 +408,14 @@ def overlap():
 
     def ask(r, **req):
         for _ in range(100):   # stay a polite client: wait out the rate limit (this test is about ctl time)
-            rep = r(**req)
+            if r[0] is None:   # the init closed the last one (connection age limit): connect again
+                r[0] = Req(timeout=30)
+            rep = r[0](**req)
+            if rep is None or rep.get("closing"):
+                r[0].close()
+                r[0] = None
+                if rep is None:
+                    continue
             if not (rep and "too many requests" in rep.get("error", "")):
                 return rep
             time.sleep(0.05)
@@ -383,7 +423,7 @@ def overlap():
 
     def loop(k):
         i = 0
-        r = Req(timeout=30)
+        r = [Req(timeout=30)]
         try:
             while mono() < end:
                 n = "h%d-%d" % (k, i)
@@ -406,7 +446,8 @@ def overlap():
                     hog["err"].append("forget %s: %s" % (n, str(f)[:100]))
                 i += 1
         finally:
-            r.close()
+            if r[0] is not None:
+                r[0].close()
     # burn my own CPU quota (50%): every proc I start sits in a cgroup under mine, so the daemon's work in each new
     # child before exec waits for the next period -- each start holds the daemon's ctl that long
     import subprocess

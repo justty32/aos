@@ -39,7 +39,8 @@ LIM = {
     "failed_starts": 20,        # starts the daemon refused, per agent, in the last failed_window_s; more: refused here
     "failed_window_s": 60.0,
 }
-CAP = {"errors": 100, "handler_errors": 100, "procs": 500, "rejected": 200}   # the init's own log stays bounded
+CAP = {"errors": 100, "handler_errors": 100, "procs": 500, "rejected": 200,   # the init's own log stays bounded
+       "peers_refused": 10}   # refused peers, per agent: the first 10 and the last 10 kept, all counted
 SIGNALS = {"TERM", "KILL", "INT", "HUP", "USR1", "USR2", "STOP", "CONT", "QUIT"}
 NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,39}")  # what an agent may call its proc (no dots, no spaces,
                                                           # not starting with -); the daemon name is <agent>.<name>
@@ -52,7 +53,7 @@ KEYS = {"start": ({"op", "pack", "name", "argv"}, {"cwd"}),
         "forget": ({"op", "name"}, set())}
 
 log_lock = threading.Lock()
-LOG = {"events": [], "procs": {}, "rejected": {}, "errors": [], "handler_errors": [], "conns": {}, "peers_refused": [],
+LOG = {"events": [], "procs": {}, "rejected": {}, "errors": [], "handler_errors": [], "conns": {}, "peers_refused": {},
        "ctl_turns": {}}
 # fixed reasons for the refusal counts (the keys never hold request text); anything else counts as "other"
 REASONS = {"duplicate key", "not JSON", "not UTF-8", "a request is one JSON object", "op must be one of", "keys not taken",
@@ -80,11 +81,20 @@ class FairCtl:
         self.cv = threading.Condition()
         self.next = 0
         self.serving = 0
+        self.skipped = set()   # tickets whose holder left before its turn (an exception while waiting)
         self.own = {}
 
     def mine(self, who):
         with self.cv:
             return self.own.setdefault(who, threading.Lock())
+
+    def _advance(self):
+        """(cv held) the current turn is over: the next ticket's, skipping those whose holders left"""
+        self.serving += 1
+        while self.serving in self.skipped:
+            self.skipped.discard(self.serving)
+            self.serving += 1
+        self.cv.notify_all()
 
     def run(self, who, fn):
         with self.mine(who):
@@ -92,14 +102,22 @@ class FairCtl:
                 t = self.next
                 self.next += 1
                 first = self.serving      # writes of others that go before this one: t - first
-                while self.serving != t:
-                    self.cv.wait()
+                # second review L-2: anything raised while waiting (a KeyboardInterrupt, a MemoryError) must not
+                # leave the ticket taken and every later caller waiting for it forever
+                try:
+                    while self.serving != t:
+                        self.cv.wait()
+                except BaseException:
+                    if self.serving == t:
+                        self._advance()
+                    else:
+                        self.skipped.add(t)
+                    raise
             try:
                 return fn()
             finally:
                 with self.cv:
-                    self.serving += 1
-                    self.cv.notify_all()
+                    self._advance()
                 with log_lock:   # for the run's checks: how many writes of others went first, at most
                     r = LOG["ctl_turns"].setdefault(who, {"n": 0, "max_others_first": 0})
                     r["n"] += 1
@@ -282,6 +300,7 @@ class Agent:
         self.t_tok = mono()
         self.expect_cg = None
         self.failed = []           # monotonic times of starts the daemon refused (quota, see LIM failed_starts)
+        self.inflight = 0          # starts sent to the daemon, answer not back yet (they count toward that quota)
         self.done = threading.Event()
         self.exit = None
 
@@ -382,9 +401,16 @@ class Agent:
         except OSError:
             pid, cg = -1, None
         if cg is None or self.expect_cg is None or cg != self.expect_cg:   # fail closed
+            # per agent, first and last few (second review L-4: one agent filling a global list -- e.g. with
+            # connections left in the backlog by its own procs that are gone -- hid what came after, even from others)
+            e = {"pid": pid, "cgroup": (cg or "?")[-120:]}
             with log_lock:
-                if len(LOG["peers_refused"]) < 100:
-                    LOG["peers_refused"].append({"agent": self.name, "pid": pid, "cgroup": (cg or "?")[-120:]})
+                r = LOG["peers_refused"].setdefault(self.name, {"n": 0, "first": [], "last": []})
+                r["n"] += 1
+                if len(r["first"]) < CAP["peers_refused"]:
+                    r["first"].append(e)
+                else:
+                    r["last"] = (r["last"] + [e])[-CAP["peers_refused"]:]
             self.reply_close(c, {"ok": False, "error": "refused: requests are taken only from agent %s itself, "
                                                        "not from procs started in its pack" % self.name})
             return
@@ -431,13 +457,11 @@ class Agent:
         t_end = mono() + LIM["conn_s"]
         try:
             while not self.done.is_set() and served < LIM["requests_per_conn"]:
-                if mono() >= t_end:
-                    self.count("connection too old")
-                    self.send(c, {"ok": False, "error": "connection older than %.0f s; closing (connect again)"
-                                  % LIM["conn_s"]})
-                    return
                 # wait for a line: idle_s for its first byte, then line_s for the rest (a part already here, sent
-                # together with the line before: line_s from now)
+                # together with the line before: line_s from now). The connection's age (conn_s) is never told with
+                # a line of its own -- the client would read it as the reply to its next request (second review
+                # M-1): the last reply before conn_s carries "closing": true; if conn_s passes while nothing of a
+                # request is here, the connection is closed without a word (the client sees EOF, connects again)
                 t_idle = mono() + LIM["idle_s"]
                 t_line = mono() + LIM["line_s"] if buf else None
                 while b"\n" not in buf:
@@ -446,8 +470,11 @@ class Agent:
                         self.send(c, {"ok": False, "error": "request longer than %d bytes; closing" % LIM["line_bytes"]})
                         return
                     now = mono()
-                    end = t_line if t_line is not None else t_idle
-                    if now >= end:
+                    if t_line is None and now >= t_end:
+                        self.count("connection too old")
+                        return
+                    end = t_line if t_line is not None else min(t_idle, t_end)
+                    if now >= end:   # (t_end is past only when t_line is None: that returned above)
                         self.count("line timeout" if t_line is not None else "idle")
                         self.send(c, {"ok": False, "error": ("request not finished within %.1f s; closing" % LIM["line_s"])
                                       if t_line is not None else "idle %.0f s; closing" % LIM["idle_s"]})
@@ -469,7 +496,14 @@ class Agent:
                     out = {"ok": False, "error": "too many requests (%.0f/s); slow down" % LIM["rate"]}
                 else:
                     out = self.handle(line)
+                last = mono() >= t_end or served >= LIM["requests_per_conn"] or self.done.is_set()
+                if last:   # the client knows: this reply is the connection's last, connect again for the next
+                    out["closing"] = True
                 if not self.send(c, out):
+                    return
+                if last:
+                    if mono() >= t_end:
+                        self.count("connection too old")
                     return
         except Exception as e:
             log_err("handler_errors", "conn %s: %r" % (self.name, e))
@@ -547,6 +581,16 @@ class Agent:
             raise Bad("name: 1-40 of letters, digits, _ - (not starting with -)", why="name")
         return n, "%s.%s" % (self.name, n)
 
+    def running(self, dn):
+        """second review L-1: a proc counts as running while its main process is alive OR its cgroup still has
+        processes (a tool that put a loop in the background and exited shows dead but keeps running). The init
+        reads the cgroup's cgroup.events ("populated 1": a process anywhere under it); forget (forget -k) takes
+        those leftovers. No cgroup (cgroup off): only the main process counts"""
+        if pfile(dn, "state") == "alive":
+            return True
+        ev = text(os.path.join(AOS, "procs", dn, "cgroup", "cgroup.events"), 4096)
+        return bool(re.search(r"^populated 1$", ev, re.M))
+
     def mine(self, req):
         n, dn = self.req_name(req)
         with self.lock:
@@ -577,16 +621,19 @@ class Agent:
         with self.lock:
             if dn in self.owned:
                 raise Bad("name %s: in use (forget it first)" % n)
-            live = sum(1 for d, v in self.owned.items() if v.get("starting") or pfile(d, "state") == "alive")
+            live = sum(1 for d, v in self.owned.items() if v.get("starting") or self.running(d))
             if live >= LIM["procs"]:
                 raise Bad("too many procs: %d running (limit %d)" % (live, LIM["procs"]))
             if len(self.owned) >= LIM["names"]:
                 raise Bad("too many names kept: %d (forget some)" % len(self.owned))
             now = mono()
             self.failed = [t for t in self.failed if now - t < LIM["failed_window_s"]]
-            if len(self.failed) >= LIM["failed_starts"]:
+            # second review L-3: starts still on their way to the daemon count as failed until they are back, so
+            # that several connections at once cannot get more than the quota to the daemon
+            if len(self.failed) + self.inflight >= LIM["failed_starts"]:
                 raise Bad("too many failed starts: %d in %.0f s (wait)" % (len(self.failed), LIM["failed_window_s"]))
             self.owned[dn] = {"req": n, "pack": pack, "starting": True}
+            self.inflight += 1
         try:
             if pfile(self.name, "state") != "alive":
                 raise Bad("you are not running")   # cannot happen for a live peer; kept for clarity
@@ -598,13 +645,15 @@ class Agent:
                 ms = ctl("start -in %s %s/cfg/%s.json" % (self.name, self.top["host_chan"], dn), who=self.name)
             finally:
                 self.drop_cfg(p)
-        except Exception as e:
+        except BaseException as e:
             with self.lock:
+                self.inflight -= 1
                 self.owned.pop(dn, None)
                 if isinstance(e, CtlError):
                     self.failed.append(mono())
             raise
         with self.lock:
+            self.inflight -= 1
             self.owned[dn] = {"req": n, "pack": pack, "outs": outs}
         record(dn, agent=self.name, pack=pack, start_ms=round(ms, 2))
         note("started", agent=self.name, name=dn, pack=pack)

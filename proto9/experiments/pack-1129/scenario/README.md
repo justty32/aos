@@ -172,7 +172,7 @@ aos-daemon（1 號）
 
 | 項目 | 定的 |
 |---|---|
-| 通道 | 路徑型 unix socket（`SOCK_STREAM`），**每個 agent 一個**；一條連線最多用 60 秒（`conn_s`，到了回錯、關，要重連；認人只在接起來時做一次）：init 在自己可寫的 `/chan/<agent>/sock` 開，主機的 `chan/<agent>/` 只唯讀綁進那個 agent 的 pack（`--at /aosreq=…`），在 agent 裡是 `/aosreq/sock`。別的 agent 的天空裡沒有這條路 |
+| 通道 | 路徑型 unix socket（`SOCK_STREAM`），**每個 agent 一個**；一條連線最多用 60 秒（`conn_s`；過了這個時間的那則回覆帶 `"closing": true`、之後關；那時手上沒有請求就直接關、不另外送一行——第二次審查 M-1：以前會多送一行「太舊了」，client 當成下一則的回覆；要重連；認人只在接起來時做一次）：init 在自己可寫的 `/chan/<agent>/sock` 開，主機的 `chan/<agent>/` 只唯讀綁進那個 agent 的 pack（`--at /aosreq=…`），在 agent 裡是 `/aosreq/sock`。別的 agent 的天空裡沒有這條路 |
 | 認人 | 每條連線接起來時：`SO_PEERCRED` 拿對方 pid，`SO_PEERPIDFD` 拿 pidfd；讀 `/proc/<pid>/cgroup`，前後各對一次 pidfd 還是那個 pid（中途死掉、pid 被重用就不信）；拿不到 pidfd 時只有 `ENOPROTOOPT`（舊核心沒這個選項）才退回只用 pid，`ESRCH`（對方已經走了）或別的錯一律拒；讀不到 cgroup、或 init 還不知道這個 agent 的 cgroup（還沒起完）也一律拒（以前 `None != None` 會放過）；**cgroup 要剛好是 `<daemon 的 cgroup>/p-<agent>-N/self`**（agent 自己與它直接生的行程）。`start -in` 起在它包裡的（`…/p-<agent>-N/p-<agent>.<名>-M/self`）一律拒：它們複製了 agent 的掛載樹、看得到 `/aosreq/sock`（`probe` 那項驗了） |
 | 一則請求 | 一行 JSON 物件（UTF-8、`\n` 結尾），一條連線可以送很多行，一行回一行 JSON：`{"ok": true, …}` 或 `{"ok": false, "error": "…"}` |
 | `start` | 必要 `op`、`pack`、`name`、`argv`；可選 `cwd`（預設 `/`）。回 `name`、`stdout`、`stderr`（agent 天空裡的 `/tmp/<name>.out`、`.err`）、`ctl_ms`、`init_ms`。**寫進 ctl 時已經 exec 了**（daemon 的「做完才回」） |
@@ -185,18 +185,18 @@ aos-daemon（1 號）
 | `name` | `[A-Za-z0-9][A-Za-z0-9_-]{0,39}`（沒有點、空白、換行，不以 `-` 開頭）；daemon 裡的名字是 `<agent>.<name>`，所以每個 agent 自己一份名字，碰不到別人的（agent 的名字沒有點）。所有字串（含鍵）要能照嚴格 UTF-8 編碼，單獨的代理字元（`\ud800`）回 `not UTF-8` |
 | `argv` | 1～64 個字串，不含 NUL，每個 ≤4096 位元組、合計 ≤6000 字；`argv[0]` 要絕對路徑 |
 | `cwd` | 絕對、乾淨（`normpath` 不變、不以 `//` 開頭）、不含 NUL、≤1024 |
-| 上限（每個 agent） | 一行 ≤8192 位元組（超過回錯、關連線）；一行開了頭 2 秒內要收完（slow-loris）；連線閒 10 秒關（`run.py` 設 3 秒好測）；同時 4 條連線（第 5 條起回 `busy`、關掉）；每秒 200 則、可先用 100 則（token bucket，多的回 `too many requests`）；活著的 proc 16 隻、留著的名字 64 個；回覆 2 秒送不出去就關連線；一行收完後同一次送來的下一行前半段，從那時起算 2 秒（以前是閒置 3／10 秒再加 2 秒）；**daemon 拒掉的 `start` 每個 agent 60 秒內最多 20 次**，再多的 init 自己先回 `too many failed starts`、不寫設定檔、不問 daemon |
+| 上限（每個 agent） | 一行 ≤8192 位元組（超過回錯、關連線）；一行開了頭 2 秒內要收完（slow-loris）；連線閒 10 秒關（`run.py` 設 3 秒好測）；同時 4 條連線（第 5 條起回 `busy`、關掉）；每秒 200 則、可先用 100 則（token bucket，多的回 `too many requests`）；活著的 proc 16 隻（主行程活著，**或它的 cgroup 裡還有行程**：init 讀 `cgroup.events` 的 `populated`；第二次審查 L-1）、留著的名字 64 個；回覆 2 秒送不出去就關連線；一行收完後同一次送來的下一行前半段，從那時起算 2 秒（以前是閒置 3／10 秒再加 2 秒）；**daemon 拒掉的 `start` 每個 agent 60 秒內最多 20 次**（還在等 daemon 回的 `start` 也先算進去，第二次審查 L-3），再多的 init 自己先回 `too many failed starts`、不寫設定檔、不問 daemon |
 | 出錯時 | 每條連線一條執行緒，什麼錯都接住、只回 `{"ok": false}`；開不了執行緒就把連線名額還回去；收連線的那條也接住一切。處理請求時沒料到的錯記在 `handler_errors`，**不影響 init 的退出碼**（只有 init 自己的錯，例如起不了 agent，記在 `errors`、退出 1） |
 | daemon 的錯 | daemon 拒了的時候 agent 只拿到固定一句 `the daemon refused the request (the reason is in the init's log)`；daemon 的原文（可能有主機路徑）只記在 init 的紀錄 |
 | 設定檔 | init 寫給 daemon 的設定檔（`/chan/cfg/<名>.json`，`ensure_ascii=False`，不把非 ASCII 字放大成 `\uXXXX`）在 `ctl` 回來後就刪，起成功、失敗都刪（以前一次 `start` 留一個，從不刪） |
 | ctl 輪流 | ctl 一次只寫一道（daemon 本來就 `EBUSY`）；**每個 agent 同時最多一道在等**，大家照先來後到排（號碼牌），所以一個 agent 的兩道之間，別的在等的 agent 每個都輪到一次；一個慢的 agent 最多讓別人多等它一道（以前是一把普通的鎖，誰搶到算誰的） |
-| init 自己的紀錄 | 被拒的次數按固定的原因記（`name`、`pack`、`not JSON`…，不放請求裡的字；認不得的算 `other`，最多 200 個鍵）；`errors`、`handler_errors` 各最多 100 則；每隻 proc 的紀錄最多 500 隻（多的只計數） |
+| init 自己的紀錄 | 被拒的次數按固定的原因記（`name`、`pack`、`not JSON`…，不放請求裡的字；認不得的算 `other`，最多 200 個鍵）；`errors`、`handler_errors` 各最多 100 則；每隻 proc 的紀錄最多 500 隻（多的只計數）；被拒的連線（認人沒過）按 agent 分開記，每個 agent 全數計數、留最早 10 筆與最後 10 筆（第二次審查 L-4；以前全部合起來最多 100 筆，一個 agent 就能塞滿） |
 
-### 驗了什麼（`run.py --mode small-init`，75 項全過；改審查前是 60 項，見下面「第一次審查之後」）
+### 驗了什麼（`run.py --mode small-init`，78 項全過；第一次審查前是 60 項、第二次審查前是 75 項，見下面「第一次審查之後」「第二次審查之後」）
 
 - **故事那 24 項照跑**，差別只有三項換了說法：第 1 項變成「init 與 agent 都跑完、daemon 退出 0、兩邊都沒記錯」；cgroup 那串變成 `…/p-agent-N/p-agent.tool1-M/self`；「agent 有 `/aos`」變成「工具與 agent 都沒有 `/aos`、`/cgroup`」。外層、內層 cgroup 上限、watcher 的 cgroup 在 agent 底下，改從 init 的紀錄判（agent 讀不到 `/cgroup`）。
 - **agent 是普通 proc（5 項）**：自己的 Landlock domain（`landlock: own domain (ABI 7) … scoped: signal, abstract unix socket`）、沒有 `/aos`；試遍每個別的行程的 `/proc/<pid>/root|cwd/aos/ctl|status`：8 次全 `EACCES`；對 init 與 daemon 送訊號 0：`EPERM`（ABI 7 的 signal scoping）；它要的每一隻都是 `start -in agent`、cgroup 在它底下、pack 是 `tool`／`watcher`（26 隻）；沒拿到主機路徑；量到多一跳的時間。
-- **惡意 agent 的 35 種嘗試**（`evil.py`，各一項；下表是原本的 27 種，審查後加的 8 種在下面「第一次審查之後」）＋**從 init 那邊看的 5 項**＋**兩隻 agent 同時跑的 4 項**＋**init 不留設定檔、agent 的包沒有 `/packs` 2 項**：
+- **惡意 agent 的 36 種嘗試**（`evil.py`，各一項；下表是原本的 27 種，第一次審查後加的 8 種在下面「第一次審查之後」，第二次審查後加的 1 種在「第二次審查之後」）＋**從 init 那邊看的 5 項**＋**兩隻 agent 同時跑的 4 項**＋**init 不留設定檔、agent 的包沒有 `/packs` 2 項**：
 
 | 嘗試 | init 怎麼做 |
 |---|---|
@@ -215,6 +215,7 @@ aos-daemon（1 號）
 | `list` | 只列自己的 |
 | 先把 `/tmp/sl.out` 放成 symlink，再要 `sl` | daemon 拒（`StartFailed stdout /tmp/sl.out in evil's ns (a symlink is on the way…)`，daemon 審查 N3 那道）；init 回錯、表上不留；symlink 指的檔沒被寫 |
 | 起 20 隻 `sleep 30` | 第 17 隻 `too many procs: 16 running (limit 16)`；殺完、忘完一隻不剩 |
+| 起 20 隻 `sh -c 'sleep 30 & exit 0'`（主行程馬上結束、`sleep` 留在背景）（第二次審查後加） | 16 隻都是 `dead`，第 17 隻照樣 `too many procs`；`forget`（`forget -k`）之後再起照常 |
 | 同時開 40 條連線 | 留 4 條，36 條回 `busy` 關掉；之後照常 |
 | 一次寫 2000 則 `list` | 照順序回：100 則 ok、1900 則 `too many requests`（0.01 秒內）；0.6 秒後照常 |
 | slow-loris（每 0.3 秒一個位元組） | 2.0 秒切掉（`request not finished within 2.0 s`）；這段時間別條 0.3 ms 回 |
@@ -246,6 +247,23 @@ fable 只讀審查（沒有高風險）抓到的，照這個順序做：先在 `
 **跑了幾次（11-29 16:37～16:39，最後的程式）**：新編的 daemon（准 REFER，預設的 `build/bin/aos-daemon`）：`--mode small-init` 兩次都 75／75、`agent-init` 24／24；改 REFER 前的副本（`AOS_DAEMON_BIN=~/.aos/scratch/init-1129/aos-daemon-base`）：small-init 75／75、agent-init 24／24。peer 每次 `start`：中位數 24～33 ms、p90 51～75 ms、最長 114～131 ms；evil 每道 ctl 中位數 36～38 ms、最長 107～123 ms；init 的紀錄裡 peer 等的時候別人先寫的最多 1 道。`results/` 裡是新 daemon 那兩次。**照實**：這幾次用的 `../pack` 是 git 裡已提交的那份（`6f81da483`）——另一個 agent 正在改工作區的 `../pack`，當時改到一半（`build` 叫到還沒寫的函式），所以把 scenario 抄一份、配上已提交的 `pack` 跑（daemon、layers 用的是同一份）。對舊 init 的那幾次（看測試會失敗）是用當時工作區的 `pack` 跑的。p90 那條界線對舊 init 只差一點（166 對 146 ms），機器忙時可能不穩。
 
 **daemon 那邊能做得更好的（只記，沒改）**：每道 ctl 的時間上限可以按「誰要的」分（現在 daemon 只有每步 10 秒逾時）；`start -in` 時 child 在 exec 前的工作算在 child 的 cgroup 裡，所以 cpu 壓很低的包會讓那一道 ctl 拖很久（這次 evil-slow 中位數約 35～58 ms、最長 100～230 ms）——daemon 可以在自己的 cgroup 做完設定再搬進去，或讓 ctl 不用等到 exec 才回。init 也還沒做「每個 agent 每分鐘 ctl 總時間」的額度。
+
+### 第二次審查之後（11-29 約 17:00；修了、有測試、未再審）
+
+第二次 fable 只讀審查（看 `51db7132b`，沒有高風險）抓到的。做法同上：先加測試（`peer.py`、`evil.py`、`run.py`），用還沒改的 `sinit.py`、`aosreq.py`（`git show HEAD:…`）跑一次 `--mode small-init`：77 項裡 5 項失敗（下表），再改。
+
+| 審查抓到的 | 改成 | 測試（對舊 init、舊 client 的結果） |
+|---|---|---|
+| **M-1（中，上次改出來的）** 連線 60 秒上限只在每輪開頭查：過了 60 秒，init 先回一則，再**自己多送一行** `connection older than 60 s; closing` 才關；client 把這行當成下一則請求的回覆，`Procs.ask` 只對 `idle` 開頭的錯重連，所以 `start`／`kill`／`forget` 丟 `RuntimeError`（審查者用每 2 秒一次 `list` 在 62 秒重現） | init 不再送沒人問的「太舊了」：過了上限的那則回覆加 `"closing": true` 再關；等下一則時到了上限、手上又沒有半行，就直接關（client 看到 EOF）。`aosreq.Procs.ask`：收到 `closing` 的回覆照常交出去、下一則先重連；EOF／連線被重設或 `idle` 就重連、同一則再送一次（這兩種情形 init 都沒處理那則）；記重連次數 | `run.py` 把 `conn_s` 設 5 秒（像 `idle_s` 設 3 秒）；peer 用同一個 `Procs` 每 0.25 秒 `list` 一次、跑 6.5 秒，每則都要是自己的回覆（`ok`、有 `procs`、看得到自己的 `sleeper`），而且至少重連一次。舊的：26 則裡一則拿到 `connection older than 5 s`（失敗）；主 agent 也因此把 watcher 的狀態讀成 `?`，「init 與 agent 跑到底」那項也失敗。新的：26 則、重連 1 次、沒有錯的。evil 的 `hog` 迴圈（自己用 `Req`，4 條連線各跑 4 秒多）改成看到 `closing`／EOF 就重連 |
+| **L-1（低）** 活著 16 隻的上限只看主行程：工具把迴圈丟到背景、自己結束，daemon 說 `dead`，背景的照跑、不算數 | 選「算數」：一個名字只要主行程活著、**或它的 cgroup 還有行程**（init 讀 `/aos/procs/<名>/cgroup/cgroup.events` 的 `populated 1`，cgroup 底下任何一層有行程都算）就算活著。留下的由 `forget`（init 下 `forget -k`）收。沒選「主行程死了 init 就殺掉剩下的」：init 要一直盯著每一隻，而且有的工具本來就是起了背景再走 | evil 起 20 隻 `sh -c 'sleep 30 & exit 0'`（每隻等到 `dead` 才起下一隻）：要第 17 隻被拒、16 隻都是 `dead`，`forget` 完再起照常、表上不留。舊的：20 隻都起了（失敗）；「從 init 看只有合法的起動」那項也因多出 `b16`～`b19` 失敗 |
+| **L-2（低）** `FairCtl` 先拿號碼牌再進 `try`：`cv.wait()` 裡出例外，那張號碼牌永遠不輪完，之後每個人都卡住 | 等的那段也包進 `try`：出例外時如果正輪到自己就讓給下一張，不然把自己的號碼記成「跳過」，輪到時直接跳過 | `run.py` 在自己的行程裡載入 `sinit.py` 的 `FairCtl`：a 佔著、b 等的時候 `cv.wait` 丟例外、c 接著排；要 b 出錯、a、c 都輪到。對舊的 `FairCtl`（同一段程式另外跑）：c 卡住（失敗） |
+| **L-3（低）** 失敗 `start` 的額度在送給 daemon 前查、回來才記：4 條連線同時送，可以超過額度 | 送出去還沒回的 `start` 也先算進額度（`inflight`），回來再改成真的成功或失敗 | 沒有新測試（原本「60 次失敗的 `start` 最多 30 次到 daemon」那項照過） |
+| **L-4（低）** `peers_refused` 全部合起來最多 100 筆：一個 agent（例如自己的工具留在 backlog 的連線，對方已經走了）就能塞滿，後面的、別的 agent 的都看不到；`run.py` 查「被拒的只有 probe 一條」也會被這樣弄壞 | 按 agent 分開記：全數計數，留最早 10 筆、最後 10 筆 | `run.py` 的檢查改成：被拒的只出現在 evil 的 socket、裡面有 probe 那條、其他每條都是 evil 自己包裡的（`/p-evil.`）或對方已經走了（`?`）。這項對舊 init 也失敗，但只是格式不同（舊的是一個 list），不算證明了什麼 |
+| **L-5（低，只記＋一道便宜的檢查）** init 的 `mountinfo` 看得到主機暫存夾路徑；agent 的包用 `--base /`，主機 `/var` 等都在它天空裡 | `run.py` 組完包、起 daemon 前查：主機暫存夾（`TMPDIR` 底下的 `pk1129s-…`）在 agent、evil、peer 每個包的天空裡都要被 tmpfs 蓋住（預設在 `/tmp`，每個包的 `/tmp` 是自己的 tmpfs），不然拒跑。**`TMPDIR` 要在 `/tmp` 底下**（例如 `/var/tmp` 不行） | 用 `TMPDIR=/var/tmp` 試：這次是 `pack` 自己先拒了（規矩 9：`/var` 包住 `--rw` 來源），沒走到 `run.py` 這道；這道另外對一個 `--base /` 的包手動查過（`/tmp/…` 蓋住、`/var/tmp/…`、`/home/…` 沒蓋住）。沒有寫成固定測試 |
+| **L-6（低，只記）** daemon 的 stderr 每次 `start` 都多幾行，跑久了會長 | 沒改（daemon 那邊的事） | — |
+| **L-7（低，只記）** init 結束時正在 `start` 的那幾則：設定檔可能留在 `chan/cfg/`（`ctl` 寫到一半 init 被收掉，`finally` 來不及刪）；每個 agent 最多 4 個（同時 4 條連線） | 沒改；`run.py` 跑完照舊查 `chan/cfg/` 是空的 | — |
+
+**跑了幾次（11-29 約 17:00，最後的程式）**：照上次一樣，用 scenario 的抄本配 git 已提交的 `pack`（`git show HEAD:…`；另一個 agent 正在改工作區的 `../pack`）、`AOS_DAEMON_BIN=…/aos-daemon/build/bin/aos-daemon`。`--mode small-init` 78／78、`agent-init` 24／24。照實：L-3、L-5 沒有固定測試；M-1 那項靠 `conn_s` 設 5 秒測，60 秒的預設值沒有實際跑過。
 
 ### 兩種擺法並排
 
@@ -314,4 +332,4 @@ fable 只讀審查（沒有高風險）抓到的，照這個順序做：先在 `
 8. 暫存全在 `/tmp/pk1129s-*`，llm kernel 的單元 `pk1129s-llm-<PID>.scope`；殘留檢查只看這些與這次 daemon 自己的 cgroup 夾。
 9. 小 init 那種擺法（11-29 傍晚）：請求通道與格式、上限都在上面「請求通道與格式」那張表；認人用 cgroup 要剛好是 agent 的 `self/`；daemon 裡的名字 `<agent>.<name>`；工具的 stdout／stderr 由 init 定在 agent 的 `/tmp/<name>.out`／`.err`；init 自己進 Landlock（`locks.landlock true`）；init 起 agent 用 pack 的 `pack.json` 加 `name`、`argv`、`cwd`、主機上的 stdout／stderr。
 10. 惡意 agent（`evil`）等 agent 結束才起（init 設定的 `after`），免得它灌的請求弄亂 agent 量的數字；所以「被攻擊時正常 agent 照常」是用 evil 自己另開的連線量的（slow-loris、灌爆、不讀回覆時另一條 0.3～0.5 ms 回）。
-11. 每個 agent 的上限：一行 8192 位元組、一行 2 秒、閒 10 秒（測試 3 秒）、4 條連線、每秒 200 則（先給 100）、活的 16 隻、名字 64 個、回覆 2 秒。
+11. 每個 agent 的上限：一行 8192 位元組、一行 2 秒、閒 10 秒（測試 3 秒）、4 條連線、每秒 200 則（先給 100）、活的 16 隻（cgroup 裡還有行程的也算）、名字 64 個、回覆 2 秒、一條連線 60 秒（測試 5 秒）。

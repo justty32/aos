@@ -18,6 +18,8 @@ def main():
     os.makedirs("/work/peer", exist_ok=True)
     R = {"errors": [], "start_ms": []}
     P = Procs()
+    if not hasattr(P, "reconnects"):   # an older aosreq.py (the test is run against it once, to see it fail)
+        P.reconnects = 0
     try:
         P.start("sleeper", "peer-tool", ["/bin/sleep", "60"])
         R["sleeper_started"] = time.time()
@@ -37,6 +39,19 @@ def main():
             P.ask(op="forget", name=n)
             i += 1
             time.sleep(0.05)
+        # second review M-1: one client keeps polling across the init's connection age limit (run.py sets it to
+        # SCN_CONN_S s); every request must get its own reply (a list reply with my procs), never a stale line
+        poll = {"n": 0, "bad": [], "reconnects_before": P.reconnects}
+        end = time.monotonic() + float(os.environ.get("SCN_CONN_S", "5")) + 1.5
+        while time.monotonic() < end:
+            rep = P.ask(op="list")
+            poll["n"] += 1
+            if not (rep and rep.get("ok") and isinstance(rep.get("procs"), list) and
+                    any(p.get("name") == "sleeper" for p in rep["procs"])):
+                poll["bad"].append(str(rep)[:160])
+            time.sleep(0.25)
+        poll["reconnects"] = P.reconnects - poll.pop("reconnects_before")
+        R["poll"] = poll
         R["sleeper_at_end"] = P.info("sleeper")
         R["list_at_end"] = P.ask(op="list")
         P.ask(op="kill", name="sleeper", signal="KILL")
