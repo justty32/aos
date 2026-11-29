@@ -4261,6 +4261,100 @@ def t_submnt():
     d.stop()
 
 
+def t_landed():
+    """第 3 輪審查（a3cc85330）的 L-1 與 L-3。
+    L-1：ctl mount 時那隻一直把 /w/x 改名成 /w/y、再建一個空的 /w/x（再換回來）：新掛載可能落在 /w/y（還是第一層，第一層規則照守），
+    舊版照樣回 done、記在 /w/x、之後卸不掉。現在掛上之後照 fd 對落點，不是 DST 就卸掉再拒。有時間差、抓不準，最多試 300 次（20 秒）：
+    要一次「done 卻落在別處」都沒有、done 的都卸得掉。
+    L-3：start -in 時 daemon 蓋在 parent 的 tmpfs 上的新 tmpfs（parent 設定裡的 /s、child 的 /tmp）ctl umount 不准卸（卸了 parent 那塊
+    就露給 child）；child 自己設定裡的 tmpfs 照樣卸得掉。"""
+    d = Daemon("landed")
+    if not check("landed: daemon up", d.pid and started(d, "main"), d.err()):
+        return
+    h = host_dir("landed")
+    for q in ("rw/x", "src"):
+        os.makedirs(os.path.join(h, q), exist_ok=True)
+    ns = base_ns(d.dir) + [bind(h + "/rw", "/w", True)]
+    gen = [0]
+
+    def fresh():
+        if gen[0]:
+            hp = d.hostpid("sw%d" % gen[0])
+            d.ctl("kill sw%d KILL" % gen[0])
+            wait_for(lambda: gone(hp), 3)
+        if os.path.isdir(h + "/rw/y"):   # 停在改名的半路：放回來
+            try:
+                os.rmdir(h + "/rw/x")
+            except OSError:
+                pass
+            try:
+                os.rename(h + "/rw/y", h + "/rw/x")
+            except OSError:
+                pass
+        os.makedirs(h + "/rw/x", exist_ok=True)
+        gen[0] += 1
+        return d.ctl("start " + config(d.dir, "sw%d" % gen[0], ["swap", "/w/x", "/w/y"], ns=ns))
+
+    r0 = fresh()
+    stats = {"done": 0, "landed": 0, "other": 0, "wrong": 0, "residue": 0, "umount": 0}
+    bad = []
+    t0 = time.monotonic()
+    for i in range(300):
+        if time.monotonic() - t0 > 20:
+            break
+        nm = "sw%d" % gen[0]
+        before = {l.split()[0] for l in (read("/proc/%d/mountinfo" % d.hostpid(nm)) or "").splitlines()}
+        r = d.ctl("mount %s %s%s /w/x" % (nm, "-w " if i % 2 else "", h + "/src"))
+        rows = [l.split() for l in (read("/proc/%d/mountinfo" % d.hostpid(nm)) or "").splitlines() if l.split()[0] not in before]
+        pts = [x[4] for x in rows]
+        if r[1] == "done" and pts != ["/w/x"]:
+            stats["wrong"] += 1
+            bad.append((r, pts))
+            fresh()
+            continue
+        if r[1] != "done" and rows:
+            stats["residue"] += 1
+            bad.append((r, pts))
+        if r[1] == "done":
+            stats["done"] += 1
+            u = d.ctl("umount %s /w/x" % nm)
+            if u != (0, "done", "-"):
+                stats["umount"] += 1
+                bad.append(("umount", u))
+                fresh()
+        elif "landed at /w/y instead of /w/x" in (r[2] or ""):
+            stats["landed"] += 1
+        else:
+            stats["other"] += 1
+    check("landed: ctl mount at /w/x while the proc keeps swapping /w/x away to /w/y: never done with the mount somewhere else, "
+          "nothing left after a refusal, every done one unmounts (%s)" % stats,
+          r0 == (0, "done", "-") and stats["done"] > 0 and stats["wrong"] == 0 and stats["residue"] == 0 and stats["umount"] == 0,
+          (r0, bad[:3]))
+    d.ctl("kill sw%d KILL" % gen[0])
+    # L-3
+    r = d.ctl("start " + config(d.dir, "pa", ["refer", "/out", "pa", json.dumps([["put", "/s/parentfile", "p"]])],
+                                ns=base_ns(d.dir) + [ent("tmpfs", "/s")]))
+    got = refer_results(d, "pa")
+    r1 = d.ctl("start -in pa " + kid(d, "k", ["sleep"], [ent("tmpfs", "/t")]))
+
+    def at(name, point):
+        return [l.split()[2] for l in (read("/proc/%d/mountinfo" % d.hostpid(name)) or "").splitlines() if l.split()[4] == point]
+    s0, t0_ = at("k", "/s"), at("k", "/tmp")
+    u1 = d.ctl("umount k /s")
+    u2 = d.ctl("umount k /tmp")
+    s1, t1 = at("k", "/s"), at("k", "/tmp")
+    u3 = d.ctl("umount k /t")
+    check("landed: start -in child: ctl umount of the fresh tmpfs the daemon put over the parent's /s and /tmp -> refused (%s), both "
+          "still covered; its own config tmpfs /t -> unmounts" % u1[2],
+          r == (0, "done", "-") and got.get("put /s/parentfile p") == "ok" and r1 == (0, "done", "-") and len(s0) == 2 and len(t0_) == 2 and
+          u1[0] == errno.EIO and (u1[2] or "").startswith("UmountFailed") and "over the parent's tmpfs" in u1[2] and
+          u2[0] == errno.EIO and "over the parent's tmpfs" in (u2[2] or "") and s1 == s0 and t1 == t0_ and u3 == (0, "done", "-") and
+          at("k", "/t") == [], (r, got, r1, s0, t0_, u1, u2, s1, t1, u3))
+    d.ctl("kill k KILL")
+    d.ctl("kill pa KILL")
+    d.stop()
+
+
 def host_dir(test):
     """測試用的外面的夾，放在 d.dir 外面（d.dir 是 base_ns 裡可寫的 /out；可寫來源不能巢狀，見 t_nestsrc）。"""
     p = os.path.join(TMP, test + ".host")
@@ -4351,7 +4445,8 @@ GROUPS = {"basic": t_basic, "procs": t_procs, "ns": t_ns, "nsconf": t_nsconf, "l
           "rinit": t_rinit, "iface": t_iface, "oldlinux": t_oldlinux, "beneath": t_beneath, "real": t_real,
           "irestart": t_irestart, "slave": t_slave, "notmp": t_notmp, "killgrp": t_killgrp, "tsize": t_tsize, "jdepth": t_jdepth,
           "ipc": t_ipc, "escape": t_escape, "inpack": t_inpack, "inpacksec": t_inpacksec, "netproc": t_netproc,
-          "livens": t_livens, "netrev": t_netrev, "livemount": t_livemount, "refer": t_refer, "refer2": t_refer2, "cover": t_cover, "nestsrc": t_nestsrc, "submnt": t_submnt}
+          "livens": t_livens, "netrev": t_netrev, "livemount": t_livemount, "refer": t_refer, "refer2": t_refer2, "cover": t_cover, "nestsrc": t_nestsrc, "submnt": t_submnt,
+          "landed": t_landed}
 
 
 def stop_left_running(group):

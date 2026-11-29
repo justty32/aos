@@ -113,6 +113,9 @@ void note_priv(int fd) {
     struct stat st;
     if (fstat(fd, &st) == 0) PRIV.push_back(st.st_dev);
 }
+// start -in 時 scrub_copied 蓋在 parent 的 tmpfs 上的那幾塊新 tmpfs 的掛載 id：ctl umount 不准卸（卸了 parent 那塊就露給 child，
+// 第 3 輪審查 L-3）。起動回報的 B 行帶出去（" S<id>,..."），存在 Spawned::scrub_mnt
+std::vector<long> SCRUB;
 
 int open_point(int root, const std::string& rel, int flags) {
     if (!PR.in) return openat2_in(root, rel, flags);
@@ -381,16 +384,17 @@ bool is_dir_fd(int fd) {
     return fstat(fd, &st) == 0 && S_ISDIR(st.st_mode);
 }
 
-std::string layout_problem(int root, const std::string& dst, bool rw_new);
+std::string layout_problem(int root, const std::string& dst, bool rw_new, std::string* where_out = nullptr);
 [[noreturn]] void layout_die(const std::string& msg);
-std::string landed_problem(int root, int t, int m, const std::string& dst, const SrcId* pin);
+std::string landed_problem(int root, int t, int m, const std::string& dst, const SrcId* pin, const std::string& where);
 [[noreturn]] void take_back(int m, const std::string& dst, const std::string& bad);
 
 // 複製來的掛載掛進天空：nosuid、（nodev）、唯讀與否；傳播設成 private（daemon 握著的那一層是 slave、會收外面的掛卸，
 // 複製出來的那份要是不改，天空會在背後跟著外面變）。唯讀時 AT_RECURSIVE 把來源底下帶進來的掛載也一起改唯讀（審查 L2：所以
 // sub_problem 只要看可寫的 bind）
 void attach(int clone, int root, const std::string& dst, bool rw, bool nodev, const std::string& what, const SrcId* sid = nullptr) {
-    if (std::string bad = layout_problem(root, dst, false); !bad.empty()) layout_die(bad);
+    std::string where;
+    if (std::string bad = layout_problem(root, dst, false, &where); !bad.empty()) layout_die(bad);
     bool pin = false;
     if (rw && sid)
         if (std::string bad = nest_problem(root, dst, *sid, clone, &pin); !bad.empty()) layout_die(bad);
@@ -399,7 +403,7 @@ void attach(int clone, int root, const std::string& dst, bool rw, bool nodev, co
     uint64_t set = MOUNT_ATTR_NOSUID | (nodev ? MOUNT_ATTR_NODEV : 0) | (rw ? 0 : MOUNT_ATTR_RDONLY);
     if (set_attr(clone, "", AT_EMPTY_PATH | AT_RECURSIVE, set, 0, MS_PRIVATE) != 0) die("set flags on " + what, errno);
     if (move_mount(clone, "", t, "", MOVE_MOUNT_F_EMPTY_PATH | MOVE_MOUNT_T_EMPTY_PATH) != 0) die("attach " + what, errno);
-    if (std::string bad = landed_problem(root, t, clone, dst, pin ? sid : nullptr); !bad.empty()) take_back(clone, dst, bad);
+    if (std::string bad = landed_problem(root, t, clone, dst, pin ? sid : nullptr, where); !bad.empty()) take_back(clone, dst, bad);
     close(t);
     close(clone);
 }
@@ -407,7 +411,8 @@ void attach(int clone, int root, const std::string& dst, bool rw, bool nodev, co
 // 新開一塊檔案系統掛到天空的 dst（掛載點用 fd，不經 /proc/self/fd 的路徑）
 void mount_fs(int root, const std::string& dst, const char* type, uint64_t attrs,
               const std::vector<std::pair<std::string, std::string>>& opts) {
-    if (std::string bad = layout_problem(root, dst, false); !bad.empty()) layout_die(bad);
+    std::string where;
+    if (std::string bad = layout_problem(root, dst, false, &where); !bad.empty()) layout_die(bad);
     int t = mkpoint(root, dst, true);
     if (t < 0) point_die(dst, errno);
     std::string step;
@@ -415,7 +420,7 @@ void mount_fs(int root, const std::string& dst, const char* type, uint64_t attrs
     if (m < 0) die(step + " at " + dst, errno);
     if (move_mount(m, "", t, "", MOVE_MOUNT_F_EMPTY_PATH | MOVE_MOUNT_T_EMPTY_PATH) != 0)
         die(std::string("mount ") + type + " at " + dst, errno);
-    if (std::string bad = landed_problem(root, t, m, dst, nullptr); !bad.empty()) take_back(m, dst, bad);
+    if (std::string bad = landed_problem(root, t, m, dst, nullptr, where); !bad.empty()) take_back(m, dst, bad);
     PR.fresh.push_back(mnt_id(m));   // daemon 新開的：上面的掛載點用 daemon 的權限建（start -in，N4）
     if (std::string(type) == "tmpfs") note_priv(m);
     close(m);
@@ -604,7 +609,8 @@ std::vector<long> NOT_W;
 
 // 在天空的 dst 放一個新掛載前查（路徑照 daemon 實際會走的解：設定裡的 symlink、bind 來源裡的 symlink 都照跟；start -in 與
 // ctl mount 一段 symlink 都不准經過，那種交給 mkpoint 說原因）。回 "" 或拒的原因（英文，說怎麼改）
-std::string layout_problem(int root, const std::string& dst, bool rw_new) {
+// where_out：算到的落點（照真的路徑；landed_problem 掛上之後拿來對，審查 a3cc85330 第 3 輪 L-1）
+std::string layout_problem(int root, const std::string& dst, bool rw_new, std::string* where_out) {
     std::string have = rel_of(dst), rest;   // have：已經在的最深那段；rest：還沒有、mkpoint 會建的幾段
     int fd;
     for (;;) {
@@ -626,6 +632,7 @@ std::string layout_problem(int root, const std::string& dst, bool rw_new) {
         return top == "/" ? !p.empty() && p[0] == '/' : p == top || (p.size() > top.size() && p.compare(0, top.size(), top) == 0 && p[top.size()] == '/');
     };
     const std::string where = rest.empty() ? at : (at == "/" ? "/" + rest : at + "/" + rest);
+    if (where_out) *where_out = where;
     auto mi = my_mountinfo();
     const MiRow* p = nullptr;
     for (const auto& m : mi)
@@ -833,11 +840,45 @@ std::string sub_problem(long top, const std::string& dst) {
 // layout_problem 與 nest_problem 是掛之前照路徑查的；查完到 move_mount 之間，在跑的那隻（ctl mount）或 start -in 的 parent（child
 // 抄的是同一批 dentry）可以改名：把掛載點那個夾搬到可寫掛載的第二層以下、把釘住的那個夾換掉。所以掛上之後照 t（新掛載底下的那個
 // dentry）再查：t 所在的掛載可寫（跟 layout_problem 同一個定義）、t 又不是那個掛載的根時，t 的上一層要正好是那個掛載的根——經
-// 現在的路徑開 t 的上一層，要是那個掛載的根，而且從那裡往下那個名字走到的就是新掛載。掛上之後 t 是掛載點、改不了名（EBUSY），
-// 第一層的永遠在第一層、兩層以上的永遠不會變成第一層，所以這次查的結果不會再被改名推翻。pin：nest_problem 靠「同一個夾看兩次」
-// 准的，掛上之後 t 要正好是來源那個夾。不對就卸掉新掛的再拒（take_back）。m：新掛載（move_mount 之後 fd 指的就是它）
-std::string landed_problem(int root, int t, int m, const std::string& dst, const SrcId* pin) {
+// 現在的路徑開 t 的上一層，要是那個掛載的根，而且從那裡往下那個名字走到的就是新掛載。掛上之後 t 是掛載點，在這份 namespace 裡
+// 改不了名（EBUSY），第一層的永遠在第一層、兩層以上的永遠不會變成第一層，所以這次查的結果不會再被改名推翻。
+// 只在同一份 mount namespace 裡成立：start -in 的 parent 在自己那份裡，同一個 dentry 在它那邊不是掛載點，它照樣改得了 child 掛載
+// 底下那個夾（或上面幾層）的名字、也能拿一個空夾改名蓋過去，child 那個掛載就被卸掉（detach）。這是 parent 本來就寫得到的地方，
+// 照「parent 與 child」那樣接受（README 第一層那節），這裡不擋（第 3 輪審查 L-2）。
+// 新掛載要真的落在要的地方才算（第 3 輪審查 L-1）：ctl mount 時那隻（或 start -in 時 parent）在查與掛之間把夾改名（/w/x 改成
+// /w/y、再建一個空的 /w/x），新掛載會落到別的第一層位置；那樣 init 收到 done、ns.json 記在 DST、卻卸不掉（ctl umount 只卸 daemon
+// 放在 DST 的）。要的地方：PR.in（ctl mount、start -in；路上不准有 symlink，DST 是乾淨的絕對路徑）就是 DST 本身——不能用 where，
+// layout_problem 算 where 時讀的那個夾也可能剛好被改了名；一般起動（天空裡還沒有別人）用 where（設定裡的 symlink 照跟）。
+// pin：nest_problem 靠「同一個夾看兩次」准的，掛上之後 t 要正好是來源那個夾。不對就卸掉新掛的再拒（take_back）。
+// m：新掛載（move_mount 之後 fd 指的就是它）
+std::string landed_problem(int root, int t, int m, const std::string& dst, const SrcId* pin, const std::string& where) {
     const std::string moved = "mount at " + dst + ": something on the way was renamed while it was being mounted, ";
+    const std::string& want = PR.in ? dst : where;
+    if (!want.empty()) {
+        std::string got = fd_path(m);
+        // 正在做的改名要先等它做完：核心的 rename 先查「是不是掛載點」再搬，中間只鎖著上一層夾（搬夾時不鎖夾本身），move_mount 正好
+        // 插在中間的話，新掛載掛上了、夾照樣被搬走（測試量到過：對完是 /w/x、之後在 /w/y）。在現在的上一層查一個沒有的名字
+        // （每次不同，不會從快取拿）要拿那一層的鎖，拿到時做到一半的改名已經做完；之後的改名都會看到掛載點、EBUSY。再讀一次真路徑
+        if (size_t s = got.rfind('/'); !got.empty() && got[0] == '/' && s != std::string::npos) {
+            open_how how{};
+            how.flags = O_PATH | O_DIRECTORY | O_CLOEXEC;
+            how.resolve = RESOLVE_IN_ROOT | RESOLVE_NO_SYMLINKS | RESOLVE_NO_MAGICLINKS;
+            int u = static_cast<int>(syscall(SYS_openat2, root, s == 0 ? "." : rel_of(got.substr(0, s)).c_str(), &how, sizeof how));
+            if (u >= 0) {
+                static unsigned long n = 0;
+                struct timespec ts{};
+                clock_gettime(CLOCK_MONOTONIC, &ts);
+                std::string probe = ".aos-landed-" + std::to_string(getpid()) + "-" + std::to_string(++n) + "-" +
+                                    std::to_string(static_cast<long long>(ts.tv_sec) * 1000000000LL + ts.tv_nsec);
+                struct stat x;
+                if (fstatat(u, probe.c_str(), &x, AT_SYMLINK_NOFOLLOW) == 0) {}
+                close(u);
+            }
+            got = fd_path(m);
+        }
+        if (got != want)
+            return moved + "and it landed at " + (got.empty() ? std::string("?") : got) + " instead of " + want + "; taken back, try again";
+    }
     struct stat st;
     if (pin && (fstat(t, &st) != 0 || st.st_dev != pin->sdev || st.st_ino != pin->sino))
         return moved + "and it no longer sits on its own source folder (writable sources may not be nested); taken back, try again";
@@ -886,10 +927,12 @@ void take_back(int m, const std::string& dst, const std::string& bad) {
     layout_die(bad);
 }
 
-// B 行後面帶的 daemon 替它開的 tmpfs 的 dev（" P1,2,3"；ctl mount 時用）
+// B 行後面帶的：蓋在 parent tmpfs 上的那幾塊的掛載 id（" S7,8"，start -in 才有；ctl umount 時用）與 daemon 替它開的 tmpfs 的 dev
+// （" P1,2,3"；ctl mount 時用）
 std::string priv_list() {
     std::string l;
-    for (dev_t d : PRIV) l += (l.empty() ? " P" : ",") + std::to_string(static_cast<unsigned long long>(d));
+    for (long id : SCRUB) l += (l.empty() ? " S" : ",") + std::to_string(id);
+    for (size_t i = 0; i < PRIV.size(); ++i) l += (i == 0 ? " P" : ",") + std::to_string(static_cast<unsigned long long>(PRIV[i]));
     return l;
 }
 
@@ -1044,6 +1087,7 @@ void scrub_copied(int root, long root_id, const std::vector<long>& tops, dev_t a
         if (move_mount(t, "", fd, "", MOVE_MOUNT_F_EMPTY_PATH | MOVE_MOUNT_T_EMPTY_PATH) != 0)
             die("put a fresh tmpfs over the parent's at " + m.point, errno);
         PR.fresh.push_back(mnt_id(t));
+        SCRUB.push_back(mnt_id(t));
         note_priv(t);
         close(t);
         close(fd);
@@ -1762,6 +1806,16 @@ std::string spawn(const ProcConfig& cfg, bool init, long seq, Spawned& out, cons
         out.root_mnt = rk;
         out.netns_dev = static_cast<dev_t>(ndv);
         out.netns_ino = static_cast<ino_t>(nino);
+        out.scrub_mnt.clear();
+        if (size_t sp = msg.find(" S"); sp != std::string::npos) {
+            std::string l = msg.substr(sp + 2, msg.find(' ', sp + 2) - (sp + 2));
+            for (size_t at = 0; at < l.size();) {
+                out.scrub_mnt.push_back(std::atol(l.c_str() + at));
+                at = l.find(',', at);
+                if (at == std::string::npos) break;
+                ++at;
+            }
+        }
         out.priv_tmpfs.clear();
         size_t pp = msg.find(" P");
         for (size_t at = pp == std::string::npos ? pp : pp + 2; at != std::string::npos && at < msg.size();) {
@@ -1854,6 +1908,9 @@ std::string live_umount(const Spawned& sp, const std::string& dst, std::vector<u
             die("umount " + dst + ": cannot tell whether it is a mount", ENOTSUP);
         if (!(sx.stx_attributes & STATX_ATTR_MOUNT_ROOT)) die("umount " + dst + ": nothing is mounted there", EINVAL);
         long id = static_cast<long>(sx.stx_mnt_id);
+        if (std::find(sp.scrub_mnt.begin(), sp.scrub_mnt.end(), id) != sp.scrub_mnt.end())
+            die("umount " + dst + ": the tmpfs there is the fresh one the daemon put over the parent's tmpfs when it started this proc "
+                "in the parent's pack; unmounting it would show the parent's tmpfs to the proc, so it stays", EPERM);
         bool ours = false;
         for (const auto& [i, at] : sp.mnt_at) ours = ours || (i == id && at == dst);
         if (!ours)

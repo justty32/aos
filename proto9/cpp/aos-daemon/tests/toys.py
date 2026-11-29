@@ -996,6 +996,19 @@ def main():
         r = die_arch(sys.argv[4])
         put(out, name + ".txt", "survived %d\n" % r)
         time.sleep(1000)
+    elif mode == "swap":    # swap REAL ALT：一直把 REAL 改名成 ALT、再建一個空的 REAL；然後拿掉空的、改回來（不回來；第 3 輪審查 L-1）
+        real, alt = sys.argv[2], sys.argv[3]
+        while True:
+            try:
+                os.rename(real, alt)
+                os.mkdir(real)
+            except OSError:
+                pass
+            try:
+                os.rmdir(real)
+                os.rename(alt, real)
+            except OSError:
+                pass
     elif mode == "exit":
         sys.exit(int(sys.argv[2]))
     elif mode == "chatter":   # chatter OUT：stdout 與 stderr 各寫一行，記下 OUT/chatter.done，然後睡
