@@ -143,7 +143,7 @@ NsEntry parse_ns_entry(const nlohmann::json& j) {
         e.src = need("target");
         if (e.src.empty()) bad("symlink \"target\" must not be empty");
     } else if (e.kind == "overlay") {
-        // 唯讀的 overlay（沒有 upper）：Linux 要至少兩層 lower；起動時疊好，之後不能加層
+        // 唯讀的 overlay（沒有 upper）：Linux 要至少兩層 lower、最多 500 層；起動時疊好，之後不能加層
         auto f = j.find("lower");
         if (f == j.end()) bad("ns entry of type overlay needs \"lower\" (an array of at least 2 absolute paths, top first): " + j.dump());
         if (!f->is_array() || f->size() < 2)
@@ -152,6 +152,7 @@ NsEntry parse_ns_entry(const nlohmann::json& j) {
             if (!l.is_string()) bad("overlay \"lower\" items must be strings: " + j.dump());
             e.lower.push_back(clean_path(l.get<std::string>(), "overlay lower"));
         }
+        if (e.lower.size() > 500) bad("overlay \"lower\" takes at most 500 layers (the Linux limit), got " + std::to_string(e.lower.size()));
     }
     if (e.dst == "/") bad("the root is always a fresh tmpfs; an entry with dst / is not allowed");
     return e;

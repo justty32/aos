@@ -4,8 +4,8 @@
   "cpu": "AMD Ryzen 7 9800X3D 8-Core Processor",
   "cpus": 16,
   "python": "3.14.10",
-  "load1": 2.6220703125,
-  "time": "2026-11-29T02:13:18Z",
+  "load1": 2.93359375,
+  "time": "2026-11-29T02:43:09Z",
   "quick": false
  },
  "build": [
@@ -13,7 +13,7 @@
    "layers": 1,
    "base": false,
    "n": 5,
-   "build_wall_ms": 31.21,
+   "build_wall_ms": 32.15,
    "build_internal_ms": 0.3,
    "entries": 6,
    "winners": 0,
@@ -24,78 +24,78 @@
    "layers": 1,
    "base": true,
    "n": 5,
-   "build_wall_ms": 31.21,
+   "build_wall_ms": 31.76,
    "build_internal_ms": 0.5,
    "entries": 19,
    "winners": 0,
-   "true_start_to_dead_ms": 2.23,
+   "true_start_to_dead_ms": 2.35,
    "overlay_or_descend": "overlay/bind"
   },
   {
    "layers": 10,
    "base": false,
    "n": 5,
-   "build_wall_ms": 31.28,
-   "build_internal_ms": 0.8,
-   "entries": 25,
+   "build_wall_ms": 32.43,
+   "build_internal_ms": 1.2,
+   "entries": 15,
    "winners": 1,
    "true_start_to_dead_ms": null,
-   "overlay_or_descend": "descend"
+   "overlay_or_descend": "overlay/bind"
   },
   {
    "layers": 10,
    "base": true,
    "n": 5,
-   "build_wall_ms": 33.38,
-   "build_internal_ms": 2.6,
-   "entries": 362,
+   "build_wall_ms": 33.08,
+   "build_internal_ms": 1.5,
+   "entries": 28,
    "winners": 1,
-   "true_start_to_dead_ms": 6.06,
-   "overlay_or_descend": "descend"
+   "true_start_to_dead_ms": 2.65,
+   "overlay_or_descend": "overlay/bind"
   },
   {
    "layers": 100,
    "base": false,
    "n": 5,
-   "build_wall_ms": 36.28,
-   "build_internal_ms": 5.4,
-   "entries": 205,
+   "build_wall_ms": 40.48,
+   "build_internal_ms": 8.9,
+   "entries": 105,
    "winners": 1,
    "true_start_to_dead_ms": null,
-   "overlay_or_descend": "descend"
+   "overlay_or_descend": "overlay/bind"
   },
   {
    "layers": 100,
    "base": true,
    "n": 5,
-   "build_wall_ms": 38.24,
-   "build_internal_ms": 7.2,
-   "entries": 542,
+   "build_wall_ms": 42.6,
+   "build_internal_ms": 10.8,
+   "entries": 118,
    "winners": 1,
-   "true_start_to_dead_ms": 8.2,
-   "overlay_or_descend": "descend"
+   "true_start_to_dead_ms": 4.91,
+   "overlay_or_descend": "overlay/bind"
   }
  ],
  "start": {
   "daemon_first": {
-   "ready_ms": 46.02
+   "ready_ms": 38.27
   },
   "proc_true": {
    "n": 20,
-   "ctl_start_returns_ms": 1.17,
-   "start_to_dead_ms": 2.31,
-   "min_ms": 2.09,
-   "max_ms": 3.04,
-   "echo_start_to_dead_ms": 2.09
+   "ctl_start_returns_ms": 1.39,
+   "start_to_dead_ms": 2.53,
+   "min_ms": 2.1,
+   "max_ms": 3.08,
+   "echo_start_to_dead_ms": 2.21
   },
   "daemon": {
    "n": 5,
-   "ready_ms": 10.94,
-   "stop_ms": 113.6
+   "ready_ms": 10.87,
+   "stop_ms": 163.62
   },
   "cli_pack_run_true": {
    "n": 10,
-   "wall_ms": 161.12,
+   "wall_ms": 161.2,
    "what": "python3 pack run: own daemon start + proc + stop + cleanup"
   }
  },
@@ -107,8 +107,8 @@
    "file": "bottom",
    "n": 5000,
    "fail": 0,
-   "median_us": 0.592,
-   "p90_us": 0.611
+   "median_us": 0.601,
+   "p90_us": 1.193
   },
   {
    "case": "host direct",
@@ -118,7 +118,7 @@
    "n": 5000,
    "fail": 0,
    "median_us": 0.601,
-   "p90_us": 0.611
+   "p90_us": 0.612
   },
   {
    "case": "host direct",
@@ -128,7 +128,7 @@
    "n": 5000,
    "fail": 0,
    "median_us": 0.21,
-   "p90_us": 0.22
+   "p90_us": 0.221
   },
   {
    "case": "host direct",
@@ -148,7 +148,7 @@
    "n": 5000,
    "fail": 5000,
    "median_us": 0.3,
-   "p90_us": 0.592
+   "p90_us": 0.311
   },
   {
    "case": "plain bind (1 layer)",
@@ -157,7 +157,7 @@
    "file": "bottom",
    "n": 5000,
    "fail": 0,
-   "median_us": 0.612,
+   "median_us": 0.611,
    "p90_us": 0.631
   },
   {
@@ -168,7 +168,7 @@
    "n": 5000,
    "fail": 0,
    "median_us": 0.18,
-   "p90_us": 0.19
+   "p90_us": 0.361
   },
   {
    "case": "plain bind (1 layer)",
@@ -178,7 +178,7 @@
    "n": 5000,
    "fail": 5000,
    "median_us": 0.271,
-   "p90_us": 0.361
+   "p90_us": 0.3
   },
   {
    "case": "overlay 2 lowers",
@@ -187,8 +187,8 @@
    "file": "top",
    "n": 5000,
    "fail": 0,
-   "median_us": 0.932,
-   "p90_us": 0.942
+   "median_us": 0.922,
+   "p90_us": 1.843
   },
   {
    "case": "overlay 2 lowers",
@@ -197,11 +197,61 @@
    "file": "bottom",
    "n": 5000,
    "fail": 0,
-   "median_us": 0.931,
-   "p90_us": 1.844
+   "median_us": 0.922,
+   "p90_us": 0.932
   },
   {
    "case": "overlay 2 lowers",
+   "where": "pack proc",
+   "mode": "stat",
+   "file": "top",
+   "n": 5000,
+   "fail": 0,
+   "median_us": 0.211,
+   "p90_us": 0.23
+  },
+  {
+   "case": "overlay 2 lowers",
+   "where": "pack proc",
+   "mode": "stat",
+   "file": "bottom",
+   "n": 5000,
+   "fail": 0,
+   "median_us": 0.22,
+   "p90_us": 0.23
+  },
+  {
+   "case": "overlay 2 lowers",
+   "where": "pack proc",
+   "mode": "miss",
+   "file": "miss",
+   "n": 5000,
+   "fail": 5000,
+   "median_us": 0.151,
+   "p90_us": 0.291
+  },
+  {
+   "case": "overlay 10 lowers",
+   "where": "pack proc",
+   "mode": "open",
+   "file": "top",
+   "n": 5000,
+   "fail": 0,
+   "median_us": 0.972,
+   "p90_us": 1.002
+  },
+  {
+   "case": "overlay 10 lowers",
+   "where": "pack proc",
+   "mode": "open",
+   "file": "bottom",
+   "n": 5000,
+   "fail": 0,
+   "median_us": 0.941,
+   "p90_us": 0.952
+  },
+  {
+   "case": "overlay 10 lowers",
    "where": "pack proc",
    "mode": "stat",
    "file": "top",
@@ -211,7 +261,7 @@
    "p90_us": 0.441
   },
   {
-   "case": "overlay 2 lowers",
+   "case": "overlay 10 lowers",
    "where": "pack proc",
    "mode": "stat",
    "file": "bottom",
@@ -219,56 +269,6 @@
    "fail": 0,
    "median_us": 0.22,
    "p90_us": 0.23
-  },
-  {
-   "case": "overlay 2 lowers",
-   "where": "pack proc",
-   "mode": "miss",
-   "file": "miss",
-   "n": 5000,
-   "fail": 5000,
-   "median_us": 0.15,
-   "p90_us": 0.281
-  },
-  {
-   "case": "overlay 10 lowers",
-   "where": "pack proc",
-   "mode": "open",
-   "file": "top",
-   "n": 5000,
-   "fail": 0,
-   "median_us": 0.942,
-   "p90_us": 0.962
-  },
-  {
-   "case": "overlay 10 lowers",
-   "where": "pack proc",
-   "mode": "open",
-   "file": "bottom",
-   "n": 5000,
-   "fail": 0,
-   "median_us": 0.982,
-   "p90_us": 1.002
-  },
-  {
-   "case": "overlay 10 lowers",
-   "where": "pack proc",
-   "mode": "stat",
-   "file": "top",
-   "n": 5000,
-   "fail": 0,
-   "median_us": 0.22,
-   "p90_us": 0.23
-  },
-  {
-   "case": "overlay 10 lowers",
-   "where": "pack proc",
-   "mode": "stat",
-   "file": "bottom",
-   "n": 5000,
-   "fail": 0,
-   "median_us": 0.22,
-   "p90_us": 0.231
   },
   {
    "case": "overlay 10 lowers",
@@ -278,57 +278,57 @@
    "n": 5000,
    "fail": 5000,
    "median_us": 0.141,
-   "p90_us": 0.18
+   "p90_us": 0.29
   },
   {
-   "case": "100 layers (pack fell back to per-file binds, 123 entries)",
+   "case": "overlay 100 lowers",
    "where": "pack proc",
    "mode": "open",
    "file": "top",
    "n": 5000,
    "fail": 0,
-   "median_us": 0.612,
-   "p90_us": 0.631
+   "median_us": 0.932,
+   "p90_us": 0.992
   },
   {
-   "case": "100 layers (pack fell back to per-file binds, 123 entries)",
+   "case": "overlay 100 lowers",
    "where": "pack proc",
    "mode": "open",
    "file": "bottom",
    "n": 5000,
    "fail": 0,
-   "median_us": 0.612,
-   "p90_us": 0.631
+   "median_us": 0.962,
+   "p90_us": 0.972
   },
   {
-   "case": "100 layers (pack fell back to per-file binds, 123 entries)",
+   "case": "overlay 100 lowers",
    "where": "pack proc",
    "mode": "stat",
    "file": "top",
    "n": 5000,
    "fail": 0,
-   "median_us": 0.18,
-   "p90_us": 0.19
+   "median_us": 0.221,
+   "p90_us": 0.441
   },
   {
-   "case": "100 layers (pack fell back to per-file binds, 123 entries)",
+   "case": "overlay 100 lowers",
    "where": "pack proc",
    "mode": "stat",
    "file": "bottom",
    "n": 5000,
    "fail": 0,
-   "median_us": 0.18,
-   "p90_us": 0.19
+   "median_us": 0.22,
+   "p90_us": 0.43
   },
   {
-   "case": "100 layers (pack fell back to per-file binds, 123 entries)",
+   "case": "overlay 100 lowers",
    "where": "pack proc",
    "mode": "miss",
    "file": "miss",
    "n": 5000,
    "fail": 5000,
-   "median_us": 0.261,
-   "p90_us": 0.521
+   "median_us": 0.15,
+   "p90_us": 0.291
   },
   {
    "case": "overlay 100 lowers (raw mount(2) in unshare -Urm, not via aos-daemon)",
@@ -337,8 +337,8 @@
    "file": "top",
    "n": 5000,
    "fail": 0,
-   "median_us": 0.921,
-   "p90_us": 0.932
+   "median_us": 0.922,
+   "p90_us": 0.941
   },
   {
    "case": "overlay 100 lowers (raw mount(2) in unshare -Urm, not via aos-daemon)",
@@ -347,8 +347,8 @@
    "file": "bottom",
    "n": 5000,
    "fail": 0,
-   "median_us": 0.922,
-   "p90_us": 0.932
+   "median_us": 0.961,
+   "p90_us": 1.893
   },
   {
    "case": "overlay 100 lowers (raw mount(2) in unshare -Urm, not via aos-daemon)",
@@ -357,7 +357,7 @@
    "file": "top",
    "n": 5000,
    "fail": 0,
-   "median_us": 0.251,
+   "median_us": 0.25,
    "p90_us": 0.261
   },
   {
@@ -368,7 +368,7 @@
    "n": 5000,
    "fail": 0,
    "median_us": 0.25,
-   "p90_us": 0.281
+   "p90_us": 0.26
   },
   {
    "case": "overlay 100 lowers (raw mount(2) in unshare -Urm, not via aos-daemon)",
@@ -387,8 +387,8 @@
    "file": "counter",
    "n": 1000,
    "fail": 0,
-   "median_us": 6.442,
-   "p90_us": 7.324
+   "median_us": 5.78,
+   "p90_us": 7.745
   },
   {
    "case": "FUSE layer (host direct)",
@@ -397,8 +397,8 @@
    "file": "hello",
    "n": 1000,
    "fail": 0,
-   "median_us": 3.967,
-   "p90_us": 4.168
+   "median_us": 3.346,
+   "p90_us": 3.937
   },
   {
    "case": "FUSE layer (host direct)",
@@ -418,7 +418,7 @@
    "n": 1000,
    "fail": 0,
    "median_us": 0.22,
-   "p90_us": 0.23
+   "p90_us": 0.221
   },
   {
    "case": "FUSE layer (host direct)",
@@ -427,8 +427,8 @@
    "file": "miss",
    "n": 1000,
    "fail": 1000,
-   "median_us": 0.17,
-   "p90_us": 0.331
+   "median_us": 0.161,
+   "p90_us": 0.171
   },
   {
    "case": "FUSE layer via --at",
@@ -437,8 +437,8 @@
    "file": "counter",
    "n": 1000,
    "fail": 0,
-   "median_us": 6.412,
-   "p90_us": 8.526
+   "median_us": 6.221,
+   "p90_us": 6.783
   },
   {
    "case": "FUSE layer via --at",
@@ -447,8 +447,8 @@
    "file": "hello",
    "n": 1000,
    "fail": 0,
-   "median_us": 3.076,
-   "p90_us": 3.486
+   "median_us": 3.506,
+   "p90_us": 3.727
   },
   {
    "case": "FUSE layer via --at",
@@ -457,8 +457,8 @@
    "file": "counter",
    "n": 1000,
    "fail": 0,
-   "median_us": 0.21,
-   "p90_us": 0.22
+   "median_us": 0.411,
+   "p90_us": 0.44
   },
   {
    "case": "FUSE layer via --at",
@@ -488,7 +488,7 @@
    "n": 5000,
    "fail": 0,
    "median_us": 0.581,
-   "p90_us": 0.592
+   "p90_us": 0.601
   },
   {
    "case": "live proc folder (host direct)",
@@ -498,7 +498,7 @@
    "n": 5000,
    "fail": 0,
    "median_us": 0.2,
-   "p90_us": 0.21
+   "p90_us": 0.4
   },
   {
    "case": "live proc folder (host direct)",
@@ -508,7 +508,7 @@
    "n": 5000,
    "fail": 5000,
    "median_us": 0.29,
-   "p90_us": 0.37
+   "p90_us": 0.35
   },
   {
    "case": "live proc folder via --at",
@@ -517,8 +517,8 @@
    "file": "status",
    "n": 5000,
    "fail": 0,
-   "median_us": 0.621,
-   "p90_us": 0.632
+   "median_us": 0.612,
+   "p90_us": 0.631
   },
   {
    "case": "live proc folder via --at",
@@ -528,7 +528,7 @@
    "n": 5000,
    "fail": 0,
    "median_us": 0.19,
-   "p90_us": 0.201
+   "p90_us": 0.371
   },
   {
    "case": "live proc folder via --at",
@@ -538,24 +538,24 @@
    "n": 5000,
    "fail": 5000,
    "median_us": 0.281,
-   "p90_us": 0.541
+   "p90_us": 0.551
   }
  ],
  "mem": {
   "pack": {
-   "starter_pid_rss_kb": 4832,
-   "daemon_rss_kb": 5048,
-   "proc_rss_kb": 2040,
+   "starter_pid_rss_kb": 4796,
+   "daemon_rss_kb": 4312,
+   "proc_rss_kb": 2088,
    "tree_processes": 3,
    "tree": [
-    "/home/lorkhan/repo/aos/proto9/cpp/aos-daemon/build/bin/aos-daemon /tmp/pk1129b-u",
-    "/home/lorkhan/repo/aos/proto9/cpp/aos-daemon/build/bin/aos-daemon /tmp/pk1129b-u",
+    "/home/lorkhan/repo/aos/proto9/cpp/aos-daemon/build/bin/aos-daemon /tmp/pk1129b-9",
+    "/home/lorkhan/repo/aos/proto9/cpp/aos-daemon/build/bin/aos-daemon /tmp/pk1129b-9",
     "/bin/sleep 1"
    ],
    "scope_processes": 3,
    "proc_userns_depth": 1,
    "daemon_userns_depth": 1,
-   "scope_memory_current_kb": 4580
+   "scope_memory_current_kb": 3380
   }
  },
  "userns": {
@@ -567,26 +567,26 @@
   "pack_proc_room": 32
  },
  "mini": {
-  "explain": "# 1 layers after expanding bundles\n  layer 1   mask   t/hider  file /tmp/pk1129b-unwghvv6/mk/t/hider.json\nflatten plan: 1 real layers instead of 1: [mask 1]\nuser namespaces: 2 needed (mask 1, innermost step 1); limit here 24 (33 can still be nested below this point, 9 kept for sandboxes the agent starts inside)\neffective (what the agent gets)  <- who decided it\n  mask   paths null /etc/hostname <- layer 1 t/hider\n  mask   paths tmpfs /usr/share/doc <- layer 1 t/hider",
+  "explain": "# 1 layers after expanding bundles\n  layer 1   mask   t/hider  file /tmp/pk1129b-9g524gzc/mk/t/hider.json\nflatten plan: 1 real layers instead of 1: [mask 1]\nuser namespaces: 2 needed (mask 1, innermost step 1); limit here 24 (33 can still be nested below this point, 9 kept for sandboxes the agent starts inside)\neffective (what the agent gets)  <- who decided it\n  mask   paths null /etc/hostname <- layer 1 t/hider\n  mask   paths tmpfs /usr/share/doc <- layer 1 t/hider",
   "userns_needed_by_explain": 2,
   "true_wall_ms": {
    "n": 10,
-   "median": 120.19
+   "median": 164.75
   },
   "pack_run_cli_true_wall_ms": {
    "n": 10,
-   "median": 192.76
+   "median": 187.33
   },
   "pack_proc_in_running_daemon_true_ms": {
    "n": 10,
-   "median": 2.2
+   "median": 2.36
   },
   "hidden_check": "[]0",
   "lat_mini": {
    "open /usr/lib/os-release": {
     "fail": 0,
     "median_us": 0.641,
-    "p90_us": 0.652
+    "p90_us": 0.661
    },
    "open /etc/passwd": {
     "fail": 0,
@@ -596,51 +596,51 @@
    "stat /usr/lib/os-release": {
     "fail": 0,
     "median_us": 0.181,
-    "p90_us": 0.361
+    "p90_us": 0.191
    },
    "stat /etc/passwd": {
     "fail": 0,
     "median_us": 0.17,
-    "p90_us": 0.221
+    "p90_us": 0.18
    }
   },
   "lat_pack": {
    "open /usr/lib/os-release": {
     "fail": 0,
-    "median_us": 0.692,
-    "p90_us": 0.711
+    "median_us": 0.701,
+    "p90_us": 1.383
    },
    "open /etc/passwd": {
     "fail": 0,
     "median_us": 1.062,
-    "p90_us": 1.072
+    "p90_us": 1.082
    },
    "stat /usr/lib/os-release": {
     "fail": 0,
-    "median_us": 0.191,
-    "p90_us": 0.381
+    "median_us": 0.201,
+    "p90_us": 0.401
    },
    "stat /etc/passwd": {
     "fail": 0,
-    "median_us": 0.22,
-    "p90_us": 0.23
+    "median_us": 0.221,
+    "p90_us": 0.231
    }
   },
   "lat_host": {
    "open /usr/lib/os-release": {
     "fail": 0,
-    "median_us": 0.651,
-    "p90_us": 0.672
+    "median_us": 0.641,
+    "p90_us": 0.652
    },
    "open /etc/passwd": {
     "fail": 0,
-    "median_us": 0.661,
-    "p90_us": 0.672
+    "median_us": 0.651,
+    "p90_us": 0.662
    },
    "stat /usr/lib/os-release": {
     "fail": 0,
-    "median_us": 0.181,
-    "p90_us": 0.191
+    "median_us": 0.2,
+    "p90_us": 0.371
    },
    "stat /etc/passwd": {
     "fail": 0,
@@ -657,10 +657,10 @@
    ]
   },
   "tree_processes": 3,
-  "tree_rss_kb": 36128,
+  "tree_rss_kb": 36156,
   "innermost_userns_depth": 2
  },
  "notes": [],
  "leftovers": {},
- "seconds": 13.0
+ "seconds": 12.4
 }

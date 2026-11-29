@@ -188,6 +188,7 @@ aos-daemon 正式要求 **Linux 6.12 以上**（Landlock ABI 6）。比較舊的
   行名叫 `landlock_warning`、ABI 6 以上這行不在**【擬】**。`oldlinux` 組驗了（ABI 3：有這行、位置、提到 6.12 與三種風險、stderr 也有）。
 - 沒有 Landlock 的 Linux（ABI 0）：init 以外的 proc 一律起不來（daemon職責「實作時定的」第 20 條），警告行照印。
 - uid 0 的普通 proc 的 `locks` 檔另有一行 `signals: …`（見「已知限制：uid 0 的 proc」）。
+- overlay 的 lower 怎麼交給 Linux 也跟版本有關（11-29，見「合併目錄」C）：6.13 以上直接給 fd、6.8 以上一次給一層 `/proc/self/fd/N`，都沒有 255 字的上限（最多 500 層）；更舊（公司 WSL 的 6.6）還是整串最多 255 字，約 14 層。不印警告。
 
 ## 為什麼不用 bwrap（使用者 11-26 定，daemon職責第 41 條）
 
@@ -307,7 +308,7 @@ init 的設定（`init`／`--init`）多收兩個鍵，見下面「init」；其
 - `name`：字母、數字、`_ - .`，1～64 字，不以 `.` 開頭。同名的還在表上（活的或死了沒 forget）就拒。
 - `argv[0]`：天空裡的絕對路徑。
 - `env`：不給就是 `PATH=/usr/local/bin:/usr/bin:/bin`、`HOME=/`。一律加上 `AOS_NAME=<名>`。`AOS_DAEMON` 只給 init（它的 `daemon_path`、預設 `/aos`）；沒有 init 時誰都沒有；其他 proc 讀不到 daemon 的目錄，所以不給，設定裡寫了也拿掉【擬】。
-- `ns`：根一定是一塊新的空 tmpfs（組好後改唯讀），每條一個 JSON 物件（**使用者 11-26 定**；不再收字串，字串當設定錯拒），照順序做：`{"type": "bind", "src": SRC, "dst": DST}`（預設唯讀，加 `"rw": true` 才可寫；`rw` 可不寫、只有 bind 收、要是布林；SRC 是外面的路徑；可選 `"beneath"`，見下面）、`{"type": "tmpfs", "dst": DST}`（mode 1777；可選 `"size"`，見下面）、`{"type": "proc", "dst": DST}`、`{"type": "dev", "dst": DST}`（tmpfs 加 null、zero、full、random、urandom 與 fd、stdin、stdout、stderr 四個 symlink，組好後唯讀）、`{"type": "symlink", "target": TARGET, "dst": DST}`、`{"type": "overlay", "lower": [TOP, …, BOTTOM], "dst": DST}`（使用者 11-26 定，見下面「合併目錄」C：起動時疊好、唯讀、起動後不能加層；`lower` 是外面的絕對路徑，**至少兩個【擬】**（Linux 的唯讀 overlay 沒有 upper 時要兩層）、**第一個在最上面【擬】**（跟 overlayfs 的 `lowerdir` 同序）；不收 `rw`、`src`）。不認得的鍵、缺的鍵、型別不對、不認得的 `type` 都拒（`ConfigBad`，說明哪一條哪裡錯；`start` 是 `EIO`、`--init` 的檔是退出碼 2）。天空裡的 symlink 只在天空裡解（`openat2` 的 `RESOLVE_IN_ROOT`），寫成絕對路徑也不會碰到外面。
+- `ns`：根一定是一塊新的空 tmpfs（組好後改唯讀），每條一個 JSON 物件（**使用者 11-26 定**；不再收字串，字串當設定錯拒），照順序做：`{"type": "bind", "src": SRC, "dst": DST}`（預設唯讀，加 `"rw": true` 才可寫；`rw` 可不寫、只有 bind 收、要是布林；SRC 是外面的路徑；可選 `"beneath"`，見下面）、`{"type": "tmpfs", "dst": DST}`（mode 1777；可選 `"size"`，見下面）、`{"type": "proc", "dst": DST}`、`{"type": "dev", "dst": DST}`（tmpfs 加 null、zero、full、random、urandom 與 fd、stdin、stdout、stderr 四個 symlink，組好後唯讀）、`{"type": "symlink", "target": TARGET, "dst": DST}`、`{"type": "overlay", "lower": [TOP, …, BOTTOM], "dst": DST}`（使用者 11-26 定，見下面「合併目錄」C：起動時疊好、唯讀、起動後不能加層；`lower` 是外面的絕對路徑，**至少兩個【擬】**（Linux 的唯讀 overlay 沒有 upper 時要兩層）、最多 500 個（Linux 的上限，多了 `ConfigBad`）、**第一個在最上面【擬】**（跟 overlayfs 的 `lowerdir` 同序）；不收 `rw`、`src`）。不認得的鍵、缺的鍵、型別不對、不認得的 `type` 都拒（`ConfigBad`，說明哪一條哪裡錯；`start` 是 `EIO`、`--init` 的檔是退出碼 2）。天空裡的 symlink 只在天空裡解（`openat2` 的 `RESOLVE_IN_ROOT`），寫成絕對路徑也不會碰到外面。
 - **bind 的 `beneath`**（使用者 11-26 定，daemon職責第 42 條）：`{"type": "bind", "src": "/home/me/work/out", "dst": "/out", "beneath": "/home/me/work"}`＝SRC 要從 `beneath` 這個外面的夾往下開。daemon 先照一般的方式開 `beneath`（它自己路徑上的 symlink 照跟），再用 `openat2` 的 `RESOLVE_BENEATH`（加 `RESOLVE_NO_MAGICLINKS`**【擬】**）開 SRC 剩下的那段：`..` 走出去、symlink 帶出去（絕對路徑的 symlink 一律算出去）、`/proc/<PID>/root` 那種 magic link，都失敗。用途：「只能往下傳自己有的」的判斷歸 init（daemon職責第 42 條），init 給孩子一個路徑時用 `beneath` 寫上「只准在這個夾裡」，proc 自己在可寫的夾裡放一個指到外面的 symlink 也帶不出去（sky-1125 實測交出過整個 home 的那條路）。
   - 規則：`beneath` 要是乾淨的絕對路徑，SRC 要等於它或在它底下（照字串比，兩個都是乾淨的路徑；不是就 `ConfigBad … is not under its "beneath" …`）**【擬】**；只有 bind 收（tmpfs 等寫了是不認得的鍵）；`beneath` `/` 也行（只擋 magic link）。
   - 出界：`start` 寫入 `EIO`、`StartFailed bind source <SRC> beneath <夾> (a .. or a symlink leads out of <夾>): Invalid cross-device link`；magic link 是 `… (a /proc magic link or too many symlinks)`；`beneath` 不在是 `StartFailed bind beneath <夾>: …`。
@@ -348,7 +349,7 @@ overlay 那行的來源是 `lower` 用 `:` 接起來（只給人看；路徑裡�
 |---|---|
 | `bind`（含 `dev` 底下的裝置檔、`ctl mount` 掛的） | 字串：symlink 解開後的位置（例 `src` 寫 `/home/me/la`、它是指到 `a` 的 symlink，`real` 是 `/home/me/a`） |
 | `locked` | 帶它進來的那條 bind 的 `real` 接上後面那段 |
-| `overlay` | 陣列，跟 `lower` 一一對應，每層解開後的位置；疊 overlay 時交給 Linux 的 `lowerdir` 用的也是這些**【擬】** |
+| `overlay` | 陣列，跟 `lower` 一一對應，每層解開後的位置；疊 overlay 時交給 Linux 的就是量這些時開的那個 fd（見「合併目錄」C） |
 | `cgroup`（init 的） | daemon 起動時開的 cgroup 夾（`status` 的 `cgroup`） |
 | `tmpfs`、`proc`、`dev`、`aos` | 沒有（不是從哪裡開來的） |
 
@@ -421,7 +422,7 @@ init 的 daemon 目錄與 cgroup 夾兩條在 `ns.json` 也一樣有，`by` 是 
 
 0. 只有 init：還在小世界時把小世界的 `/aos`（有 cgroup 時加 `/cgroup`）`open_tree(OPEN_TREE_CLONE)` 成還沒掛上的掛載（見下面「init」）。
 1. 進原本那一層（daemon 握著的那一層）；讀外面的 procfs 的 `self` 拿到自己在外面的 PID；開 stdin／stdout／stderr。
-2. 每個 bind 的來源先 `O_PATH` 開（有 `beneath` 就照它的規則開，見「設定檔」）、讀 `/proc/self/fd/N` 得到真實位置（`real`），再從同一個 fd `open_tree(OPEN_TREE_CLONE | AT_EMPTY_PATH)`；被拒（EINVAL：來源底下有鎖住的子掛載）就連子掛載一起（`AT_RECURSIVE`）。overlay 每層也先解成真實位置，再用 `fsopen`／`fsconfig`／`fsmount` 疊成還沒掛上的掛載（見上面「合併目錄」C）。真實位置一條一行（`R<第幾個>` 加跳脫過的路徑）先經 pipe 告訴 daemon。
+2. 每個 bind 的來源先 `O_PATH` 開（有 `beneath` 就照它的規則開，見「設定檔」）、讀 `/proc/self/fd/N` 得到真實位置（`real`），再從同一個 fd `open_tree(OPEN_TREE_CLONE | AT_EMPTY_PATH)`；被拒（EINVAL：來源底下有鎖住的子掛載）就連子掛載一起（`AT_RECURSIVE`）。overlay 每層也一樣先 `O_PATH` 開、讀出真實位置，再把同一批 fd 交給 `fsopen`／`fsconfig`／`fsmount` 疊成還沒掛上的掛載（見上面「合併目錄」C），疊好才關。真實位置一條一行（`R<第幾個>` 加跳脫過的路徑）先經 pipe 告訴 daemon。
 3. `unshare(CLONE_NEWNS)`、`unshare(CLONE_NEWIPC)`（每隻都開，見下面「IPC namespace」）；`net none` 時再 `unshare(CLONE_NEWNET)`、用 `ioctl(SIOCSIFFLAGS)` 打開 lo（見下面「網路」）。用 `fsopen`／`fsmount` 開一塊新 tmpfs 當根（`root_size` 有寫就帶 `size=`），**直接 `move_mount` 蓋在這份 mount namespace 的 `/` 上面**（不靠外面要有哪個夾當墊腳；以前墊在 `/tmp`，審查小事 7）**【擬】**；照設定一條一條做：bind 用 `mount_setattr` 設 nosuid、nodev、唯讀與**傳播 private**再 `move_mount`；`tmpfs`、`proc`、`dev` 也用 `fsopen`／`fsconfig`（`mode`、`size`）／`fsmount` 開好再 `move_mount` 到掛載點的 fd（不經 `/proc/self/fd/N` 的路徑）；init 再把第 0 步拿的兩個掛到 `daemon_path` 與 `dirname(daemon_path)/cgroup`（可寫，中間缺的夾在根的 tmpfs 裡建）。根改唯讀，`fchdir` 到根、`pivot_root(".", ".")`、舊的根（疊在新根上面）卸掉。
 4. 進自己的 cgroup（`p-<名>-<流水號>`，上限 daemon 先寫好了）。
 5. 告訴 daemon「組好了」，daemon 趁它停著讀 mountinfo 做天空表，再叫它走。
@@ -561,7 +562,13 @@ Landlock 的 domain 只管一種檔案系統的權限（建 block 裝置，本�
 
   名字撞了照 `PATH` 的順序先找到的算。天空表一條一行，看得出每個東西從哪來。
 - **B. 起動時留一個空的 `tmpfs`，跑的時候用 `ctl` 的 `mount` 把單一個檔一個一個掛進去**：設定放 `{"type": "tmpfs", "dst": "/merged"}`，之後 `mount NAME /外面/某個檔 /merged/tool-a`、`mount NAME /別處/另一個檔 /merged/tool-b`。掛載點（空檔）由 daemon 在那塊可寫的 tmpfs 裡建，所以夾一定要是可寫的 tmpfs（唯讀的根底下 daemon 會暫時把根改可寫建掛載點，但放進 tmpfs 比較乾淨）。每個檔在天空表各一行、`ns.json` 的 `by` 是 `mount`。`umount` 掉之後**留下一個空的掛載點檔**（實測；daemon 不刪）。`merge` 組驗了（init 的 `/merged` 掛兩個不同夾來的檔，列得出兩個、內容對、`ns_check` ok）。
-- **C. overlay**：設定的 `ns` 寫 `{"type": "overlay", "lower": ["/外面/上層", "/外面/下層"], "dst": "/tools"}`。起動時疊好（同名的取上面那層），**唯讀**、**起動後不能再加層**（沒有改層的指令；`ctl mount` 只能在上面再蓋一條 bind）。做法：子行程還在原本那一層時用 `fsopen("overlay")`、`fsconfig` 設 `lowerdir`（路徑裡的 `\`、`:` 加 `\`）與 `ro`、`fsmount` 成一個還沒掛上的掛載，再跟 bind 一樣 `move_mount` 進天空（user namespace 裡可以掛 overlay，Linux 5.11 起）。lower 不在或疊不起來：`start` 寫入 `EIO`、`StartFailed create overlay …`。天空表一行 `overlay 上層:下層 /tools ro`，`ns.json` 寫 `"lower": [...]`。`overlay` 組驗了（兩層都看得到、同名取上層、寫新檔與改舊檔都 `EROFS`、mountinfo 是 `overlay` 而且 `ro`、六種寫錯 `ConfigBad`、lower 不在 `StartFailed`）。
+- **C. overlay**：設定的 `ns` 寫 `{"type": "overlay", "lower": ["/外面/上層", "/外面/下層"], "dst": "/tools"}`。起動時疊好（同名的取上面那層），**唯讀**、**起動後不能再加層**（沒有改層的指令；`ctl mount` 只能在上面再蓋一條 bind）。做法：子行程還在原本那一層時每層 `O_PATH` 開（量 `real` 的那個 fd），用 `fsopen("overlay")`、`fsconfig` 一層一層交 lower（下面三種給法）、設 `ro`、`fsmount` 成一個還沒掛上的掛載，再跟 bind 一樣 `move_mount` 進天空（user namespace 裡可以掛 overlay，Linux 5.11 起）。lower 不在或疊不起來：`start` 寫入 `EIO`、`StartFailed overlay lower …`／`StartFailed create overlay …`。天空表一行 `overlay 上層:下層 /tools ro`，`ns.json` 寫 `"lower": [...]`。
+  **lower 怎麼交給 Linux**（11-29，使用者定第 10 題甲：一層一層給，拿掉 255 字的上限）：以前是把全部路徑用 `:` 接成一個 `lowerdir` 字串，Linux 收這種字串最多 255 字，路徑長一點三到八層就放不下。現在照 Linux 新舊挑：
+  1. Linux 6.13 起：`fsconfig(FSCONFIG_SET_FD, "lowerdir+", fd)`，一次一層、直接給 fd（`O_PATH` 的 fd 收；家機 6.18 實測）。mountinfo 裡是 `lowerdir+=<真實路徑>`。
+  2. Linux 6.8～6.12：上面那種第一層就 `EINVAL`，改成 `FSCONFIG_SET_STRING "lowerdir+" "/proc/self/fd/N"`，一次一層；overlay 跟著這個連結走到同一個夾。mountinfo 裡是 `lowerdir+=/proc/self/fd/N`。
+  3. 更舊（例如公司 WSL 的 6.6）：一個 `lowerdir`，值是 `/proc/self/fd/N:…` 整串；整串還是最多 255 字（每層約 17 字，約 14 層），放不下就 `StartFailed overlay: N layers do not fit this Linux's 255-byte lowerdir option (Linux 6.8+ takes them one by one) …`。
+  三種都是交量過的那個 fd，不照外面的路徑再解一次（量完到疊之間路徑被換掉騙不了）；路徑裡的 `:`、`\` 不用再跳脫。6.13 與 6.8 是照 Linux 的變更記錄記的，家機只能實測第 1 種；第 2、3 種是在家機上把程式改成直接從那一種開始試過（`overlay`、`ovlayers`、`real` 三組全過，第 3 種 20 層照預期 `StartFailed`），6.6 本機沒跑過。`ovlayers` 組驗了（見「測試」）。
+  `overlay` 組驗了（兩層都看得到、同名取上層、寫新檔與改舊檔都 `EROFS`、mountinfo 是 `overlay` 而且 `ro`、六種寫錯 `ConfigBad`、lower 不在 `StartFailed`）。
 - D. 用 FUSE 現算的合併目錄不在 daemon：歸某個 kernel 提供（使用者：「就當以後有人想提供這個介面」）。
 
 ### 介面宣告（aoslua，使用者 11-26 定，daemon職責「實作時定的」第 34 條、[kernel-1126](../../../proto8/thinking/2026-11/26/kernel-1126.md) 第 2 條）
@@ -634,6 +641,8 @@ daemon 的目錄照 aoslua「存取得到＝有這個介面」擺靜態宣告（
 
 **11-27 最小方案 #1、#2 與對照 Codex、srt 之後（家機）：716 PASS、0 FAIL**（清 build 後連跑 3 次，每次約 100 秒，前後 `ipcs` 一樣）：加 `ipc`（40）、`escape`（27）兩組；`seccomp` 47→52（`AF_VSOCK` 5 條，被擋的呼叫多試的 4 個併在原本的兩條裡）；`iface` 17→18（舊的 `__meta` 不在）；`leftovers` 多 1 條（`ipc` 組的 SysV key 與 mqueue）；共＋74。`basic`、`access`、`dirs` 的目錄清單裡 `__meta` 改成 `.aos`（條數不變）。公司 WSL 這輪沒跑，照上面的條數推是 722（648＋74，`escape` 的 sudo 那條沒有 setuid 的 `/usr/bin/sudo` 或沒有 subuid 時換成一條 skip）。
 
+**11-29 overlay 的 lower 一層一層給（第 10 題甲）之後（家機，Linux 6.18.63）：726 PASS、0 FAIL**（約 70 秒）：加 `ovlayers`（10）。公司 WSL（6.6）這輪沒跑；那邊 `ovlayers` 的 20 層換成「`StartFailed … do not fit`」一條，那組是 5 條（家機 10 條）。
+
 **家機**（Manjaro、Linux 6.18、Landlock ABI 7、cgroup v2、有 systemd --user、`/etc/subuid` 有範圍、有 `unshare`、`fusermount3`）11-27：**642 PASS、0 FAIL**（清 build 後連跑 3 次）。比公司 WSL 少 6 條，都是照環境換條數的，沒有哪組被跳過：
 - `sigsrc` 14 → 11（−3）：ABI 6 以上天空裡的 proc 送不出停止訊號（`EPERM`），「每個記一行 ignored」與兩條「冒名的寄件人不理」只在 ABI 小於 6 時驗。
 - `oldlinux` 4 → 2（−2）：ABI 小於 6 驗警告行的三條，ABI 6 以上換成「沒有這行」一條。
@@ -678,6 +687,7 @@ daemon 的目錄照 aoslua「存取得到＝有這個介面」擺靜態宣告（
 | `stuck` | 故意不回答的 FUSE 先掛好再起 daemon：bind 來源在上面的 `start` 約 10 秒 `EIO Timeout building the ns`、子行程 SIGKILL 後仍 `D`、daemon 馬上能讀 `status`、另一個 `start` 馬上 done、表上沒有它、stderr 說沒等、cgroup 夾當場刪；程式在 FUSE 上的 `start` `EIO Timeout exec`、子行程 `D`、cgroup 夾留著等之後刪；`ctl mount` 來源在上面 `EIO MountFailed Timeout`、幫手 `D`、`ctl` 照用；FUSE 伺服器死掉後卡住的都被收掉（`/proc/<PID>` 不見）、cgroup 夾刪掉、SIGTERM 以 0 結束 |
 | `nsby` | `ns.json` 每筆有 `by`、`at`；`at` 是 UTC 時間；設定的是 `start`、被迫帶進來的是 `locked`；init 的 `/aos`、`/cgroup` 是 `daemon`；`ctl mount` 的是 `mount`、`at` 另記；重量表後其他筆不變；文字 `ns` 沒有 by／at |
 | `overlay` | `{"type": "overlay", "lower": [上, 下], "dst": "/ov"}`：兩層都看得到、同名取上層；新檔、舊檔都 `EROFS`；天空表 `overlay 上:下 /ov ro`；`ns.json` 有 `lower` 陣列、`rw` false、`by` start、沒有 `src`；`ns_check` ok；mountinfo 是 `overlay`、`ro`；一層、不是陣列、相對路徑、缺 `lower`、帶 `rw`、帶 `src` 都 `EIO ConfigBad`；lower 不在 `EIO StartFailed` |
+| `ovlayers` | lower 一層一層給（11-29）：20 層、路徑共約 3500 字、每層一個自己的檔加同名的 `common`：done、20 個檔都看得到、`common` 取最上層、`ns.json` 的 `lower`／`real` 都 20 筆、`ns_check` ok、mountinfo 是 `lowerdir+`（6.13 以上是真實路徑、6.8～6.12 是 `/proc/self/fd/N`；6.8 以前這條換成 `StartFailed … do not fit`）；一層的路徑本身就超過 255 字（家機 334 字）done、兩層都看得到；夾名帶 `:` 與 `\` done、`ns.json` 照原名；501 層 `EIO ConfigBad`（at most 500） |
 | `merge` | 合併目錄 B：init 的空 tmpfs `/merged`，`ctl mount` 兩個不同夾來的單一個檔：都 done、列得出兩個、內容對、天空表各一行、`by` mount、`ns_check` ok；卸一個後留下空的掛載點檔 |
 | `rinit` | `restart-init`：init 活著 `EINVAL InitAlive`、帶參數 `ArgumentsBad`；`gone` 後回 done、新 init alive、兩個次數 0、是真的 init（`AOS_DAEMON=/aos`、讀得到 status、天空有 `/aos`）、stderr 有記；時間窗重算（再死一次被自動重起）；`forget main` 之後也行；bind 來源不見時 `EIO`、`gone (restart-init failed …)`、daemon 照跑，補回再寫 done；同名一般 proc `EINVAL ProcExists`；沒有 init 的 daemon `EINVAL NoInit` |
 | `iface` | 舊的 `__meta/` 不在（daemon 的目錄與 `procs/main/`）；`.aos/interfaces/aos` 有 `ctl/`、`jsonpath`；`ctl/` 有 `kind`（file）、`path`（ctl，指得到）、`commands`（六個，含 restart-init）；每個字 ctl 都認得、沒列的是 `CommandUnknown`；`jsonpath` 空檔；夾 0555、檔 0444，寫、建、刪都 `EACCES`；每隻 `procs/<名>/.aos/interfaces/aos/proc` 空檔；init 從 `/aos` 讀得到這些、寫 `kind` 失敗 |
@@ -748,13 +758,13 @@ daemon 的目錄照 aoslua「存取得到＝有這個介面」擺靜態宣告（
 - `locks` 的 `signals:` 那行只寫在 uid 0 的普通 proc 上（init、subuid 的不寫），寫法 `signals: can signal init and other uid-0 procs (Landlock ABI N has no signal scoping; the daemon ignores stop signals from it)`。
 - 逾時或失敗時送 SIGKILL 後最多等 0.5 秒（幫手正常結束最多等 1 秒），沒走就留給主循環；刪不掉的 cgroup 夾主循環每秒再試、daemon 結束時再刪。
 - `ns.json` 的 `at`：起動時的各筆都用「天空組好、量表」那一刻；`locked` 跟帶它進來的 bind 同一刻；對不上設定的 `unknown` 筆沒有 `by`、`at`。
-- overlay：`lower` 至少兩個、第一個在最上面；文字表的來源用 `:` 接；只收 `type`、`lower`、`dst`。
+- overlay：`lower` 至少兩個（最多 500 個是 Linux 的上限，不是【擬】）、第一個在最上面；文字表的來源用 `:` 接；只收 `type`、`lower`、`dst`。
 - `restart-init`：沒有 init 的 daemon、同名的一般 proc 在表上都是當場 `EINVAL`；`init_restarts` 與 `init_deaths_in_window` 都歸零；起不來回 `EIO`、不自動再試、`init_state` 寫 `gone (restart-init failed: …)`。
 - 介面宣告的三個小檔內容後面帶換行；`commands` 照收的字列、不隨狀態變。
 - **以下是 11-26 第 40～45、50 條這一輪自己挑的**（使用者定的是：正式要求 6.12、舊版照跑、`status` 多一行英文警告；不用 bwrap、記原因、列待辦、seccomp 註解記對照的清單；bind 的可選 `beneath`（`RESOLVE_BENEATH`）、`ns.json` 的 `real`；init 重起前殺舊 init 的 cgroup、沒 cgroup 時寫明做不到；外面那一層改 slave、天空那份 private、要實測；收掉 `daemon_access: ptrace`、寫了起動就拒；`kill` 送給整個 cgroup、沒 cgroup 送給行程組；`tmpfs` 與根的 `size`、預設不限；審查小事照建議修）：
 - 警告行叫 `landlock_warning`、緊接在 `landlock_abi` 後、ABI 6 以上不出現；起動時 stderr 也記一行。
 - `beneath`：SRC 要等於 `beneath` 或在它底下（照字串比）；`beneath` 自己照一般方式開（它路徑上的 symlink 照跟）；另加 `RESOLVE_NO_MAGICLINKS`；只有 bind 收；`ctl mount` 不加這個選項（ctl 的格式還在談）；`ns.json` 照寫 `beneath`。
-- `real`：bind 與 `ctl mount` 是字串、overlay 是跟 `lower` 對應的陣列、init 的 cgroup 那筆是 cgroup 夾、tmpfs／proc／dev／aos 沒有；`locked` 的接在帶它進來那條的 `real` 後面；overlay 疊的時候用解開後的路徑；從同一個 fd 量與複製。
+- `real`：bind 與 `ctl mount` 是字串、overlay 是跟 `lower` 對應的陣列、init 的 cgroup 那筆是 cgroup 夾、tmpfs／proc／dev／aos 沒有；`locked` 的接在帶它進來那條的 `real` 後面；overlay 疊的時候交量過的那個 fd（Linux 6.8～6.12 與更舊是 `/proc/self/fd/N`）；bind 與 overlay 都從同一個 fd 量與複製。
 - `size`／`root_size`：值收「數字＋k／m／g」的字串或正整數、照原樣給 tmpfs；`0` 與 `%` 拒；根的叫 `root_size`、放設定最上層（不在 `ns` 裡加一條 `dst` `/` 的寫法）；`dev` 那塊不收；不寫＝Linux 的預設（實體記憶體的一半），不另外限。
 - `kill`：`SIGKILL` 寫 `cgroup.kill`、其他照 `cgroup.procs` 逐一送（寫 `cgroup.kill` 失敗就退回逐一送）；那隻本身要活著（死了照舊 `ProcDead`）；拿著表的鎖送，收屍改成先 `waitid(WNOWAIT)` 看、拿鎖、再收（小事 1，沒有改用 pidfd）。
 - init 重起前清 cgroup：最多等 2 秒；等不到空就記下來之後再刪、照樣起新的；`restart-init` 也清；沒 cgroup 時不做「殺行程組」的半套。

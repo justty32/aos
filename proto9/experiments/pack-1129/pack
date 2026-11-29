@@ -27,11 +27,17 @@ LIVE_FS = {FUSE_MAGIC: "fuse", PROC_MAGIC: "proc"}
 BASE_SKIP = {"dev", "proc", "sys", "run", "tmp", "home", "root", "mnt", "media", "srv", "boot", "lost+found"}
 # top-level names never taken from any static layer: .aos is pulled out per layer, the rest the pack always provides
 ALWAYS_SKIP = {".aos", "proc", "dev", "tmp"}
-LOWERDIR_MAX = 255  # fsconfig(FSCONFIG_SET_STRING) takes at most 255 bytes: aos-daemon passes all lowers in one string
-OVERLAY_MAX_LOWERS = 500  # overlayfs limit
+OVERLAY_MAX_LOWERS = 500  # overlayfs limit; aos-daemon gives the lowers one by one (Linux 6.8+), so path length does not matter
 CG_MIN_KEYS = ("cpu.max", "memory.max", "memory.swap.max", "pids.max")
 PACK_KEYS = {"description", "env", "ns", "root_size", "uid", "locks", "net"}
 DEFAULT_ENV = {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": "/tmp", "AOS_PACK": "/.aos/pack"}
+
+
+def overlay_max_lowers():
+    """Before Linux 6.8 aos-daemon still passes all lowers in one 255-byte lowerdir string of /proc/self/fd/N (about 17 bytes
+    each, so about 14 layers); 12 leaves room for longer fd numbers."""
+    major, minor = (int(x) for x in re.findall(r"\d+", os.uname().release)[:2])
+    return OVERLAY_MAX_LOWERS if (major, minor) >= (6, 8) else 12
 
 
 class PackError(Exception):
@@ -130,10 +136,6 @@ def kind_of(path):
     return "file"
 
 
-def esc_len(p):
-    return len(p) + p.count(":") + p.count("\\")
-
-
 class Merger:
     """Static layers -> ns entries. sources are (layer_index, root); a higher index covers a lower one."""
 
@@ -198,14 +200,13 @@ class Merger:
             self.entries.append({"type": "bind", "src": self.path(dirs[0], rel), "dst": rel})
             return
         lowers = [os.path.realpath(self.path(i, rel)) for i in dirs]
-        spec = sum(esc_len(p) for p in lowers) + len(lowers) - 1
-        if spec <= LOWERDIR_MAX and len(lowers) <= OVERLAY_MAX_LOWERS:
+        if len(lowers) <= overlay_max_lowers():
             self.entries.append({"type": "overlay", "lower": lowers, "dst": rel})
             self.find_winners(rel, dirs)
             return
-        # too many or too long for one overlay: go one level down and merge each child on its own
-        self.notes.append("%s: %d folders (%d bytes of lowerdir) do not fit one overlay, merged one level down"
-                          % (rel, len(dirs), spec))
+        # too many for one overlay: go one level down and merge each child on its own
+        self.notes.append("%s: %d folders do not fit one overlay (at most %d on this Linux), merged one level down"
+                          % (rel, len(dirs), overlay_max_lowers()))
         children = {}
         for i in dirs:
             for n in self.names_at(i, self.layers[i]["root"], rel):

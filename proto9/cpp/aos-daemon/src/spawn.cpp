@@ -173,29 +173,46 @@ int new_fs(const char* type, uint64_t attrs, const std::vector<std::pair<std::st
 }
 
 // overlay（唯讀，沒有 upper）：用 fsopen／fsconfig／fsmount 疊成一個還沒掛上的掛載（跟 bind 的 clone 一樣之後再 attach）。
-// 在原本那一層叫：lower 照外面的路徑解；路徑裡的 \ 與 : 照 overlayfs 的寫法加 \。失敗回 -1、errno 是那一步的，step 說是哪一步
-int overlay_mount(const std::vector<std::string>& lower, std::string& step) {
-    std::string spec;
-    for (const auto& l : lower) {
-        if (!spec.empty()) spec += ':';
-        for (char c : l) {
-            if (c == '\\' || c == ':') spec += '\\';
-            spec += c;
-        }
-    }
-    int fs = fsopen("overlay", FSOPEN_CLOEXEC);
-    if (fs < 0) {
-        step = "fsopen overlay";
-        return -1;
-    }
+// lower 是量 real 時開的那些 fd（上層在前），交給 overlay，不照外面的路徑再解一次；前兩種一次給一層，沒有一整串 255 字的上限。依 Linux 新舊三種給法：
+//   0. 6.13 起：SET_FD "lowerdir+"，直接給 fd；
+//   1. 6.8 起：SET_STRING "lowerdir+" "/proc/self/fd/N"（overlay 跟著這個連結走到同一個夾）；
+//   2. 更舊：一個 "lowerdir"，值是 "/proc/self/fd/N:…" 整串，整串超過 255 字就放不下（約 14 層）。
+// 第一層就 EINVAL＝這版 Linux 不認這種給法，換下一種。失敗回 -1、errno 是那一步的，step 說是哪一步
+int overlay_mount(const std::vector<int>& lower, std::string& step) {
     int m = -1;
-    if (fsconfig(fs, FSCONFIG_SET_STRING, "lowerdir", spec.c_str(), 0) != 0) step = "overlay lowerdir";
-    else if (fsconfig(fs, FSCONFIG_SET_FLAG, "ro", nullptr, 0) != 0) step = "overlay ro";
-    else if (fsconfig(fs, FSCONFIG_CMD_CREATE, nullptr, nullptr, 0) != 0) step = "create overlay";
-    else if ((m = fsmount(fs, FSMOUNT_CLOEXEC, MOUNT_ATTR_RDONLY | MOUNT_ATTR_NOSUID | MOUNT_ATTR_NODEV)) < 0) step = "fsmount overlay";
-    int e = errno;
-    close(fs);
-    errno = e;
+    for (int tier = 0; tier < 3; ++tier) {
+        int fs = fsopen("overlay", FSOPEN_CLOEXEC);
+        if (fs < 0) {
+            step = "fsopen overlay";
+            return -1;
+        }
+        step.clear();
+        std::string joined;
+        for (size_t k = 0; k < lower.size() && step.empty(); ++k) {
+            std::string p = "/proc/self/fd/" + std::to_string(lower[k]);
+            int r = tier == 0 ? fsconfig(fs, FSCONFIG_SET_FD, "lowerdir+", nullptr, lower[k])
+                    : tier == 1 ? fsconfig(fs, FSCONFIG_SET_STRING, "lowerdir+", p.c_str(), 0)
+                                : (joined += (k ? ":" : "") + p, 0);
+            if (r != 0) step = "overlay lower " + std::to_string(k + 1);
+        }
+        bool retry = tier < 2 && step == "overlay lower 1" && errno == EINVAL;
+        if (step.empty() && tier == 2 && joined.size() > 255) {
+            step = "overlay: " + std::to_string(lower.size()) +
+                   " layers do not fit this Linux's 255-byte lowerdir option (Linux 6.8+ takes them one by one)";
+            errno = E2BIG;
+        } else if (step.empty() && tier == 2 && fsconfig(fs, FSCONFIG_SET_STRING, "lowerdir", joined.c_str(), 0) != 0) {
+            step = "overlay lowerdir";
+        }
+        if (!step.empty()) {
+            // 上面已經失敗
+        } else if (fsconfig(fs, FSCONFIG_SET_FLAG, "ro", nullptr, 0) != 0) step = "overlay ro";
+        else if (fsconfig(fs, FSCONFIG_CMD_CREATE, nullptr, nullptr, 0) != 0) step = "create overlay";
+        else if ((m = fsmount(fs, FSMOUNT_CLOEXEC, MOUNT_ATTR_RDONLY | MOUNT_ATTR_NOSUID | MOUNT_ATTR_NODEV)) < 0) step = "fsmount overlay";
+        int e = errno;
+        close(fs);
+        errno = e;
+        if (!retry) break;
+    }
     return m;
 }
 
@@ -304,13 +321,18 @@ void loopback_up() {
             if ((clones[i] = clone_src(mounts[i].src, mounts[i].beneath, real, step)) < 0) die(step, errno);
             reals.push_back(real);
         } else if (mounts[i].kind == "overlay") {
+            // 量 real 的那個 fd 直接拿去疊（README「從同一個 fd 量與複製」），疊好才關
+            std::vector<int> fds;
             for (const auto& l : mounts[i].lower) {
                 int fd = open(l.c_str(), O_PATH | O_DIRECTORY | O_CLOEXEC);
                 if (fd < 0) die("overlay lower " + l, errno);
+                fds.push_back(fd);
                 reals.push_back(fd_path(fd));
-                close(fd);
             }
-            if ((clones[i] = overlay_mount(reals, step)) < 0) die(step + " (" + mounts[i].src + ")", errno);
+            clones[i] = overlay_mount(fds, step);
+            int e = errno;
+            for (int fd : fds) close(fd);
+            if (clones[i] < 0) die(step + " (" + mounts[i].src + ")", e);
         }
         if (reals.empty()) continue;
         std::string line = "R" + std::to_string(i);

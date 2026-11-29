@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# run.py：aos-daemon 的測試——不用 root 起來、export 那行、/proc/<PID>/cwd 與 /proc/<PID>/root、start/kill/forget、退出碼、天空表對 mountinfo、Landlock、cgroup、跑的時候掛卸、init 重起規則、整片跟著 daemon 走、init 經 /aos 碰目錄（ptrace 收掉）、procs/<名>/ 是真的夾、daemon 設定檔、結束寬限、起動那一層死了留下、forget -k、改名 init、沒有 init、到重起上限留著、daemon_path、init 進 Landlock、exit_code、net none／host、seccomp（內建的擋單、off、自己的名單）、疊 daemon 量到的界線、--cgroup PATH、停止訊號只收外面與 init 送的、普通 proc 經 init 的 /proc/<PID>/root 進不去、bind 來源卡住時不跟著卡、ns.json 的 by／at、overlay、合併目錄 B、restart-init、介面宣告、舊版 Linux 的警告、bind 的 beneath、ns.json 的 real、init 重起前清舊 cgroup、daemon 握著的那一層跟著外面掛卸（slave）、外面沒有 /tmp、kill 送給整個 cgroup／行程組、tmpfs 與根的 size、太深的 json、每隻自己的 IPC namespace、照 Codex 與 srt 的逃脫測試改寫的一組、沒有殘留。
-# 用法：python3 tests/run.py [組名…]；組：basic procs nsconf ns landlock cgroup mount modes restart teardown access dirs stdio dconf grace pdeath forgetk rename noinit rlstay dpath ilandlock exitcode net seccomp nest cgpath sigsrc ipath stuck nsby overlay merge rinit iface oldlinux beneath real irestart slave notmp killgrp tsize jdepth ipc escape（最後一定跑 leftovers）
+# run.py：aos-daemon 的測試——不用 root 起來、export 那行、/proc/<PID>/cwd 與 /proc/<PID>/root、start/kill/forget、退出碼、天空表對 mountinfo、Landlock、cgroup、跑的時候掛卸、init 重起規則、整片跟著 daemon 走、init 經 /aos 碰目錄（ptrace 收掉）、procs/<名>/ 是真的夾、daemon 設定檔、結束寬限、起動那一層死了留下、forget -k、改名 init、沒有 init、到重起上限留著、daemon_path、init 進 Landlock、exit_code、net none／host、seccomp（內建的擋單、off、自己的名單）、疊 daemon 量到的界線、--cgroup PATH、停止訊號只收外面與 init 送的、普通 proc 經 init 的 /proc/<PID>/root 進不去、bind 來源卡住時不跟著卡、ns.json 的 by／at、overlay、overlay 的 lower 一層一層給（沒有 255 字上限）、合併目錄 B、restart-init、介面宣告、舊版 Linux 的警告、bind 的 beneath、ns.json 的 real、init 重起前清舊 cgroup、daemon 握著的那一層跟著外面掛卸（slave）、外面沒有 /tmp、kill 送給整個 cgroup／行程組、tmpfs 與根的 size、太深的 json、每隻自己的 IPC namespace、照 Codex 與 srt 的逃脫測試改寫的一組、沒有殘留。
+# 用法：python3 tests/run.py [組名…]；組：basic procs nsconf ns landlock cgroup mount modes restart teardown access dirs stdio dconf grace pdeath forgetk rename noinit rlstay dpath ilandlock exitcode net seccomp nest cgpath sigsrc ipath stuck nsby overlay ovlayers merge rinit iface oldlinux beneath real irestart slave notmp killgrp tsize jdepth ipc escape（最後一定跑 leftovers）
 import errno, json, os, re, select, shutil, signal, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -2072,6 +2072,69 @@ def t_overlay():
     d.stop()
 
 
+# ---------------------------------------------------------------- ovlayers（overlay 的 lower 一層一層給：沒有 255 字的上限）
+
+def kernel_at_least(*v):
+    return tuple(int(x) for x in re.findall(r"\d+", os.uname().release)[:2]) >= v
+
+
+def t_ovlayers():
+    """daemon 照 Linux 新舊挑給法：6.13 起 fsconfig SET_FD lowerdir+（直接給 fd）、6.8 起 lowerdir+ /proc/self/fd/N、更舊一個
+    lowerdir 整串（≤255 字，約 14 層）；這裡的預期跟著跑的那個 Linux 走。"""
+    d = Daemon("ovlayers")
+    if not check("ovlayers: daemon up", d.pid and started(d, "main"), d.err()):
+        return
+    def layer(path, files):
+        os.makedirs(path, exist_ok=True)
+        for n, v in files.items():
+            with open(os.path.join(path, n), "w") as f:
+                f.write(v)
+        return path
+    one_by_one = kernel_at_least(6, 8)
+    lows = [layer(os.path.join(d.dir, "L%02d_" % i + "x" * 140), {"u%02d" % i: str(i), "common": "C%02d" % i}) for i in range(20)]
+    total = len(":".join(lows))
+    ov = {"type": "overlay", "lower": lows, "dst": "/ov"}
+    names = ["u%02d" % i for i in range(20)]
+    r = d.ctl("start " + config(d.dir, "o20", ["probe", "/out", "o20", "/ov", "/ov/common"] + ["/ov/" + n for n in names],
+                                ns=base_ns(d.dir) + [ov]))
+    if one_by_one and check("ovlayers: 20 lowers, %d bytes of paths -> done" % total, total > 2500 and r == (0, "done", "-"),
+                            (total, r)):
+        got = results(d, "o20")
+        check("ovlayers: all 20 files and common in one folder", got.get("/ov") == "ok " + " ".join(sorted(names + ["common"])) and
+              all(got.get("/ov/u%02d" % i) == "ok %d" % i for i in range(20)), got)
+        check("ovlayers: common comes from the top layer", got.get("/ov/common") == "ok C00", got.get("/ov/common"))
+        row = [j for j in json.loads(d.fact("o20", "ns.json")) if j["dst"] == "/ov"]
+        check("ovlayers: ns.json lower and real have 20 layers, top first", len(row) == 1 and row[0]["lower"] == lows and
+              row[0].get("real") == lows, row)
+        check("ovlayers: ns_check ok", d.fact("o20", "ns_check") == "ok\n", d.fact("o20", "ns_check"))
+        mi = [l.split() for l in read("/proc/%d/mountinfo" % d.hostpid("o20")).splitlines()]
+        opts = [l[l.index("-") + 3] for l in mi if l[4] == "/ov"]
+        want = "lowerdir+=" + lows[0] if kernel_at_least(6, 13) else "lowerdir+=/proc/self/fd/"
+        check("ovlayers: mountinfo shows lowerdir+ (%s)" % ("Linux 6.13+: by fd, real paths" if kernel_at_least(6, 13) else
+                                                         "Linux 6.8-6.12: /proc/self/fd/N"), opts and want in opts[0], opts)
+    elif not one_by_one:
+        check("ovlayers: 20 lowers on Linux < 6.8 -> EIO, StartFailed (overlay ... do not fit)", r[0] == errno.EIO and
+              (r[2] or "").startswith("StartFailed") and "do not fit" in (r[2] or ""), r)
+    deep = layer(os.path.join(d.dir, "d" * 200, "e" * 100), {"deep": "D"})
+    bot = layer(os.path.join(d.dir, "bot"), {"b": "B"})
+    r = d.ctl("start " + config(d.dir, "olong", ["probe", "/out", "olong", "/ov/deep", "/ov/b"],
+                                ns=base_ns(d.dir) + [{"type": "overlay", "lower": [deep, bot], "dst": "/ov"}]))
+    check("ovlayers: one lower whose path alone is %d bytes -> done, both layers seen" % len(deep),
+          len(deep) > 255 and r == (0, "done", "-") and results(d, "olong") == {"/ov/deep": "ok D", "/ov/b": "ok B"}, r)
+    odd = layer(os.path.join(d.dir, "co:lon\\back"), {"odd": "O"})
+    r = d.ctl("start " + config(d.dir, "oodd", ["probe", "/out", "oodd", "/ov/odd", "/ov/b"],
+                                ns=base_ns(d.dir) + [{"type": "overlay", "lower": [odd, bot], "dst": "/ov"}]))
+    row = [j for j in json.loads(d.fact("oodd", "ns.json") or "[]") if j["dst"] == "/ov"] if r[0] == 0 else []
+    check("ovlayers: a lower named with ':' and '\\' -> done, seen, ns.json keeps the name",
+          r == (0, "done", "-") and results(d, "oodd") == {"/ov/odd": "ok O", "/ov/b": "ok B"} and
+          row and row[0]["lower"] == [odd, bot] and row[0].get("real") == [odd, bot], (r, row))
+    r = d.ctl("start " + config(d.dir, "o501", ["sleep"],
+                                ns=base_ns(d.dir) + [{"type": "overlay", "lower": [bot] * 501, "dst": "/ov"}]))
+    check("ovlayers: 501 lowers -> EIO, ConfigBad (at most 500)", r[0] == errno.EIO and "ConfigBad" in (r[2] or "") and
+          "at most 500" in (r[2] or ""), r)
+    d.stop()
+
+
 # ---------------------------------------------------------------- merge（合併目錄 B：留空 tmpfs，跑的時候一個一個檔掛進去）
 
 def t_merge():
@@ -2832,7 +2895,8 @@ GROUPS = {"basic": t_basic, "procs": t_procs, "ns": t_ns, "nsconf": t_nsconf, "l
           "dirs": t_dirs, "stdio": t_stdio, "dconf": t_dconf, "grace": t_grace, "pdeath": t_pdeath, "forgetk": t_forgetk,
           "rename": t_rename, "noinit": t_noinit, "rlstay": t_rlstay, "dpath": t_dpath, "ilandlock": t_ilandlock,
           "exitcode": t_exitcode, "net": t_net, "seccomp": t_seccomp, "nest": t_nest, "cgpath": t_cgpath,
-          "sigsrc": t_sigsrc, "ipath": t_ipath, "stuck": t_stuck, "nsby": t_nsby, "overlay": t_overlay, "merge": t_merge,
+          "sigsrc": t_sigsrc, "ipath": t_ipath, "stuck": t_stuck, "nsby": t_nsby, "overlay": t_overlay, "ovlayers": t_ovlayers,
+          "merge": t_merge,
           "rinit": t_rinit, "iface": t_iface, "oldlinux": t_oldlinux, "beneath": t_beneath, "real": t_real,
           "irestart": t_irestart, "slave": t_slave, "notmp": t_notmp, "killgrp": t_killgrp, "tsize": t_tsize, "jdepth": t_jdepth,
           "ipc": t_ipc, "escape": t_escape}

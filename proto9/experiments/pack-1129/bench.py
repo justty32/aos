@@ -263,7 +263,7 @@ for mode in ("open", "stat", "miss"):
 
 def bench_access(b, tmp, n, live):
     lat = os.path.join(b.lat_dir, "lat")
-    short = tempfile.mkdtemp(prefix=C.MARK)  # /tmp/pk1129XXXXXXXX: short layer paths, so 10 lowers fit 255 bytes of lowerdir
+    short = tempfile.mkdtemp(prefix=C.MARK)  # /tmp/pk1129XXXXXXXX: short layer paths (they fit the old 255-byte lowerdir; Linux < 6.8 still needs that)
     try:
         roots = []
         for i in range(100):
