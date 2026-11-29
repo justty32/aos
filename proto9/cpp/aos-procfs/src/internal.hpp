@@ -24,6 +24,7 @@ struct Ctl::Impl : std::enable_shared_from_this<Ctl::Impl> {
 
     std::string prefix;
     std::map<std::string, Entry> table;   // mount 之後不再改，回答的線讀它不用鎖
+    std::function<std::string(const std::string&)> show;   // 回饋的 cmd 怎麼寫（Ctl::show）；空＝原樣。mount 之後不再改
 
     mutable std::mutex mu;
     std::condition_variable cv;

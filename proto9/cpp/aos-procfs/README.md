@@ -84,6 +84,8 @@ demo 的參數：`NAME MOUNTPOINT [--threads N] [--socket] [--ctl-wait] [--persi
 | `mount(掛載點)`／`unmount()` | 掛上（夾不在就建）、起回答的線與每個 ctl 的做事的線；卸下見下 |
 | `Ctl::on(字, Action, Check)` | 註冊一個字。`Check` 在回答的線上看參數（回 `"代號 原因"` 就拒）；`Action` 在做事的線上做，回 `Result::done()`（`aos_ctl_state: done`、error `-`）／`failed("代號 原因")`（`failed`＋原因）／`hold_until_exit()` |
 | `Ctl::reply_when_done()` | 這個 ctl 改成「做完才回」：寫入等 `Action` 跑完才回來，`done`＝寫入成功、`failed`＝寫入失敗 `EIO`（見下面「做完才回的 ctl」）。要在 `mount` 之前叫；不叫＝原本的「寫回來＝收到」 |
+| `Ctl::MAX_LINE` | 一次寫入最多 131072 位元組（128 KiB）；超過的整次拒，見下面「一次寫入的上限」 |
+| `Ctl::show(f)` | 回饋的 `cmd` 怎麼寫（11-29，給 aos-daemon 的 `start -json`）：收下或拒的那一行先交給 `f`、記它回的字（例：設定整份放在指令裡時只記長度，env 不進 `status`）。在回答的線上叫、不可阻塞；要在 `mount` 之前叫；不叫＝照原樣 |
 | `Ctl::snapshot()` | 回饋四行的值（`Feedback` 這個欄位表），放進 status 的欄位表裡：`F(aos::procfs::Feedback, aos_ctl_, Embed)`；`Ctl::feedback()` 是同一份寫成純文字 |
 | `AOS_RECORD`、`to_text`、`to_json` | 欄位表（`aos/fields.hpp`），見下面 |
 | `kv_line` | 「名稱: 值」一行：值裡的換行換成空白、空值寫 `-`（以前的 `Kv` 拿掉了，改用欄位表） |
@@ -287,6 +289,8 @@ C++ 沒有反射，所以一個有結構的檔（`status`、`settings`、`attrs`
 | 屬性快取 | 信箱裡的一切名字與屬性都不快取（`entry_valid`、`attr_valid` 都是 0），檔用 `direct_io` |
 | `AOS_NAME_PID` 對不上、或格式不對 | 當沒給（不報錯），程式照沒給環境變數的情形走 |
 
+**一次寫入的上限（11-29，改了、有測試、審查中）**：一次寫入最多 `Ctl::MAX_LINE`＝131072 位元組（128 KiB，連行尾換行）；超過的當場 `EINVAL`、`aos_ctl_state: rejected`、`aos_ctl_error: WriteTooBig at least N bytes in one write (at most 131072)`，後半截不會被當成另一道指令。以前的洞：核心把一次 `write` 照 max_write（128 KiB）**與每次請求最多幾頁**（沒談 `FUSE_MAX_PAGES` 時是 32 頁）切成幾次 WRITE；寫的人的緩衝不對齊頁時，一次請求只到 128 KiB 減掉頁內位置，所以連 128 KiB 以內的寫入也會被切成兩次，**每一段都被當成一道指令**（改之前的 demo 量到：`link` 加 13 萬個空白再接 `l0 t` 剛好 131072 位元組，被切成 `link`（`ArgumentsBad`）與 `l0 t` 兩道；`pause` 加 20 萬個空白再接 `stop`，`stop` 照做、demo 結束）。現在：FUSE 起動時核心有提供就談 `FUSE_MAX_PAGES`（Linux 4.20 起），每次請求最多 max_write 加一頁；max_write 改成 `MAX_LINE` 加一頁（135168），所以 131072 以內的寫入不管緩衝在哪都一次到，再大的第一段就超過 `MAX_LINE`、整次拒（第一段失敗，核心不送後面的段）。核心沒談成 `FUSE_MAX_PAGES` 的沒有這層保護【估，沒試】。信箱的寫入照舊照位置收，跟著每段變大一頁，沒別的影響（`mail.py` 照過）。`tests/ctl_wait.py` 的 `big` 驗了（預設的 ctl 與做完才回的各 4 條：131072 位元組在頁內位置 0、1、2049、4095 都是一道、131073 拒、20 萬空白後的 `stop` 沒做；對 HEAD 6319252d9 的庫跑 8 條裡 6 條失敗）。
+
 另外發現一件會影響「一次寫入一道」的事：**bash 的 `printf 'a\nb\n' > ctl` 會拆成兩次 write**，於是兩道各自被收（或第二道撞到鎖 EBUSY），不會被當成「多行就拒」。真正一次寫兩行（例 Python `os.write(fd, b"a\nb\n")`）才會被拒。測試用的是後者。
 
 ## 實測一：伺服器不回答、abort
@@ -341,7 +345,7 @@ C++ 讀 `status` 比玩具快 5～8 倍，寫 ctl 快約 50 倍（玩具每道�
 
 `build/bin/fields-test` 5 條全過：同一個 struct 的純文字與 json 逐 byte 對照（攤平、`Embed` 不加 `.`、map 的鍵、空值 `-`／`null`、`OmitEmpty`、json 跳脫）。
 
-`tests/ctl_wait.py` 37 條全過（見「做完才回的 ctl」）。
+`tests/ctl_wait.py` 45 條全過（見「做完才回的 ctl」；11-29 加 `big` 8 條，見「一次寫入的上限」）。
 
 `tests/tree.py` 36 條全過（見「拿掉整棵」）。
 

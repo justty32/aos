@@ -110,13 +110,9 @@ std::string load_seccomp_list(ProcConfig& c) {
     std::string err, text = read_host_file(c.seccomp, err);
     if (!err.empty()) return "ConfigBad locks.seccomp list: " + err;
     std::string where = "ConfigBad locks.seccomp list " + c.seccomp + ": ";
-    if (!json_depth_ok(text)) return where + "nested deeper than " + std::to_string(JSON_MAX_DEPTH) + " levels of [ ] or { }";
-    nlohmann::json j;
-    try {
-        j = nlohmann::json::parse(text);
-    } catch (const std::exception& e) {
-        return where + "not json: " + e.what();
-    }
+    std::string why = json_problem(text);   // 深度、重複的鍵、語法（跟設定同一套）
+    if (!why.empty()) return where + why;
+    nlohmann::json j = nlohmann::json::parse(text);
     if (!j.is_object()) return where + "the top level must be an object like {\"default\": \"allow\", \"deny\": [\"ptrace\"]}";
     auto d = j.find("default");
     if (d == j.end() || !d->is_string() || (*d != "allow" && *d != "deny"))

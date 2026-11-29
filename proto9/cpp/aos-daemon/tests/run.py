@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# run.py：aos-daemon 的測試——不用 root 起來、export 那行、/proc/<PID>/cwd 與 /proc/<PID>/root、start/kill/forget、退出碼、天空表對 mountinfo、Landlock、cgroup、跑的時候掛卸、init 重起規則、整片跟著 daemon 走、init 經 /aos 碰目錄（ptrace 收掉）、procs/<名>/ 是真的夾、daemon 設定檔、結束寬限、起動那一層死了留下、forget -k、改名 init、沒有 init、到重起上限留著、daemon_path、init 進 Landlock、exit_code、net none／host、seccomp（內建的擋單、off、自己的名單）、疊 daemon 量到的界線、--cgroup PATH、停止訊號只收外面與 init 送的、普通 proc 經 init 的 /proc/<PID>/root 進不去、bind 來源卡住時不跟著卡、ns.json 的 by／at、overlay、overlay 的 lower 一層一層給（沒有 255 字上限）、合併目錄 B、restart-init、介面宣告、舊版 Linux 的警告、bind 的 beneath、ns.json 的 real、init 重起前清舊 cgroup、daemon 握著的那一層跟著外面掛卸（slave）、外面沒有 /tmp、kill 送給整個 cgroup／行程組、tmpfs 與根的 size、太深的 json、每隻自己的 IPC namespace、照 Codex 與 srt 的逃脫測試改寫的一組、在另一隻的包裡起（start -in）、向網路 proc 要網路、主行程自己 unshare 之後 ctl mount 不跟進去、net proc 的審查修補、ctl mount／umount 的第三次審查修補（livemount）、Landlock 准 REFER（同一個可寫掛載裡跨夾搬與連）、可寫掛載裡的掛載只能在第一層（M-1）、沒有殘留。
-# 用法：python3 tests/run.py [組名…]；組：basic procs nsconf ns landlock cgroup mount modes restart teardown access dirs stdio dconf grace pdeath forgetk rename noinit rlstay dpath ilandlock exitcode net seccomp nest cgpath sigsrc ipath stuck nsby overlay ovlayers merge rinit iface oldlinux beneath real irestart slave notmp killgrp tsize jdepth ipc escape inpack inpacksec netproc livens netrev livemount refer refer2 cover（最後一定跑 leftovers）
+# run.py：aos-daemon 的測試——不用 root 起來、export 那行、/proc/<PID>/cwd 與 /proc/<PID>/root、start/kill/forget、退出碼、天空表對 mountinfo、Landlock、cgroup、跑的時候掛卸、init 重起規則、整片跟著 daemon 走、init 經 /aos 碰目錄（ptrace 收掉）、procs/<名>/ 是真的夾、daemon 設定檔、結束寬限、起動那一層死了留下、forget -k、改名 init、沒有 init、到重起上限留著、daemon_path、init 進 Landlock、exit_code、net none／host、seccomp（內建的擋單、off、自己的名單）、疊 daemon 量到的界線、--cgroup PATH、停止訊號只收外面與 init 送的、普通 proc 經 init 的 /proc/<PID>/root 進不去、bind 來源卡住時不跟著卡、ns.json 的 by／at、overlay、overlay 的 lower 一層一層給（沒有 255 字上限）、合併目錄 B、restart-init、介面宣告、舊版 Linux 的警告、bind 的 beneath、ns.json 的 real、init 重起前清舊 cgroup、daemon 握著的那一層跟著外面掛卸（slave）、外面沒有 /tmp、kill 送給整個 cgroup／行程組、tmpfs 與根的 size、太深的 json、每隻自己的 IPC namespace、照 Codex 與 srt 的逃脫測試改寫的一組、在另一隻的包裡起（start -in）、向網路 proc 要網路、主行程自己 unshare 之後 ctl mount 不跟進去、net proc 的審查修補、ctl mount／umount 的第三次審查修補（livemount）、Landlock 准 REFER（同一個可寫掛載裡跨夾搬與連）、可寫掛載裡的掛載只能在第一層（M-1）、start -json（整份設定放在指令裡）、沒有殘留。
+# 用法：python3 tests/run.py [組名…]；組：basic procs nsconf ns landlock cgroup mount modes restart teardown access dirs stdio dconf grace pdeath forgetk rename noinit rlstay dpath ilandlock exitcode net seccomp nest cgpath sigsrc ipath stuck nsby overlay ovlayers merge rinit iface oldlinux beneath real irestart slave notmp killgrp tsize jdepth ipc escape inpack inpacksec netproc livens netrev livemount refer refer2 cover nestsrc submnt landed jstart（最後一定跑 leftovers）
 import errno, json, os, re, select, shutil, signal, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -4459,6 +4459,196 @@ def t_nestsrc():
     d.stop()
 
 
+def t_jstart():
+    """start [-in PARENT] -json {…}【擬，使用者 11-29 18:42「都先按照推薦」，缺口 1 乙】：整份設定放在指令裡（一次寫入、一行），
+    舊寫法（設定檔路徑）照留。兩種寫法走同一條檢查、拒的字一樣；status 的 aos_ctl_cmd 只印 start -json <N bytes>；換行、控制字元
+    帶不進第二道指令；一次寫入最多 128 KiB；壞的 json、重複的鍵、太深都乾淨地拒、daemon 照跑。"""
+    d = Daemon("jstart")
+    if not check("jstart: daemon up", d.pid and started(d, "main"), d.err()):
+        return
+    SECRET = "s3cr3t-%d-tok" % os.getpid()
+    h = host_dir("jstart")
+    for p in ("rw/a", "P/H"):
+        os.makedirs(os.path.join(h, p), exist_ok=True)
+    ns0 = base_ns(d.dir)
+
+    def cfg(name, toy=("sleep",), ns=None, **extra):
+        c = {"name": name, "argv": ["/usr/bin/python3", "/toys/toys.py"] + list(toy), "ns": ns0 if ns is None else ns,
+             "env": {"TOKEN": SECRET}}
+        c.update(extra)
+        return c
+
+    def js(c, parent=None):
+        return "start " + ("-in %s " % parent if parent else "") + "-json " + (c if isinstance(c, str) else json.dumps(c))
+
+    def leaks():
+        """設定裡的 env 出現在哪些看得到的地方（status、procs/*/ 的資訊檔、daemon 的 log）。"""
+        out = []
+        if SECRET in read(d.root + "/status"):
+            out.append("status")
+        for n in os.listdir(d.root + "/procs"):
+            for f in ("name", "config", "ns", "ns.json", "locks", "ns_check"):
+                try:
+                    if SECRET in d.fact(n, f):
+                        out.append("procs/%s/%s" % (n, f))
+                except OSError:
+                    pass
+        if SECRET in d.err():
+            out.append("log")
+        return out
+
+    def raw(data):
+        """原樣一次寫入（bytes 或 memoryview）；回 (errno 或 0, state, error)。"""
+        err = 0
+        try:
+            fd = os.open(d.root + "/ctl", os.O_WRONLY)
+            try:
+                os.write(fd, data)
+            finally:
+                os.close(fd)
+        except OSError as e:
+            err = e.errno
+        s = d.status()
+        return err, s.get("aos_ctl_state"), s.get("aos_ctl_error")
+
+    def alive(n):
+        return os.path.exists("%s/procs/%s" % (d.root, n)) and d.fact(n, "state") == "alive\n"
+
+    # 起得來；env 照樣交給它；看得到的地方都沒有 env
+    c1 = cfg("j1")
+    r = d.ctl(js(c1))
+    st = d.status()
+    check("jstart: start -json {…} -> done, alive", r == (0, "done", "-") and started(d, "j1"), r)
+    check("jstart: status aos_ctl_cmd is 'start -json <N bytes>' (%s)" % st.get("aos_ctl_cmd"),
+          st.get("aos_ctl_cmd") == "start -json <%d bytes>" % len(json.dumps(c1)), st.get("aos_ctl_cmd"))
+    check("jstart: procs/j1/config says it came with -json (%r)" % (d.fact("j1", "config") if alive("j1") else None),
+          alive("j1") and d.fact("j1", "config") == "-json (%d bytes)\n" % len(json.dumps(c1)))
+    env = ""
+    if alive("j1"):
+        try:
+            env = read("/proc/%d/environ" % d.hostpid("j1"))
+        except OSError as e:
+            env = repr(e)
+    check("jstart: ... and its env reached the proc (TOKEN in /proc/<pid>/environ)", ("TOKEN=" + SECRET) in env, env[:200])
+    check("jstart: the env shows nowhere (status, procs/*/, the log)", not leaks(), leaks())
+    # 舊寫法照留
+    r = d.ctl("start " + write_json(os.path.join(d.dir, "jf.json"), cfg("jf")))
+    check("jstart: the old form (config file path) still starts", r == (0, "done", "-") and started(d, "jf"), r)
+    check("jstart: ... status aos_ctl_cmd for the old form is the line as written",
+          d.status().get("aos_ctl_cmd") == "start " + os.path.join(d.dir, "jf.json"))
+
+    # 同一條檢查：檔拒的、-json 拒得一模一樣（errno、state、錯誤字）
+    lst = write_json(os.path.join(h, "badlist.json"), {"default": "allow", "deny": ["ptrace"], "extra": 1})
+    cases = [
+        ("bad role", json.dumps(cfg("x1", uid=2, role="web"))),
+        ("net proc is init", json.dumps(cfg("x2", net={"proc": "main"}))),
+        ("net proc unknown", json.dumps(cfg("x3", net={"proc": "nobody"}))),
+        ("deep cover in a writable bind", json.dumps(cfg("x4", ns=ns0 + [bind(h + "/rw", "/w", True), ent("tmpfs", "/w/a/b")]))),
+        ("nested writable sources", json.dumps(cfg("x5", ns=ns0 + [bind(h + "/P", "/up", True), bind(h + "/P/H", "/w", True)]))),
+        ("unknown key", json.dumps(cfg("x6", bogus=1))),
+        ("daemon_path outside init", json.dumps(cfg("x7", daemon_path="/x"))),
+        ("seccomp list with an unknown key", json.dumps(cfg("x8", locks={"seccomp": lst}))),
+        ("seccomp list missing", json.dumps(cfg("x9", locks={"seccomp": h + "/nolist.json"}))),
+        ("duplicate key", '{"name": "xa", "argv": ["/usr/bin/true"], "name": "xb"}'),
+        ("duplicate env key", '{"name": "xc", "argv": ["/usr/bin/true"], "env": {"A": "1", "A": "%s"}}' % SECRET),
+        ("not json (unclosed string)", '{"name": "xd", "argv": ["/usr/bin/true"], "env": {"TOKEN": "%s' % SECRET),
+        ("not json (trailing comma)", '{"name": "xe", "argv": ["/usr/bin/true"],}'),
+        ("not an object", '["xf"]'),
+        ("nested 100 deep", '{"name": "xg", "argv": ["/usr/bin/true"], "ns": ' + "[" * 100 + "]" * 100 + "}"),
+    ]
+    for i, (what, text) in enumerate(cases):
+        rf = d.ctl("start " + write_json(os.path.join(d.dir, "case%d.json" % i), text))
+        rj = d.ctl(js(text))
+        made = [n for n in os.listdir(d.root + "/procs") if n.startswith("x")]
+        check("jstart: same refusal by file and by -json: %s (%s)" % (what, rj[2]),
+              rf == rj and rf[0] == errno.EIO and rf[1] == "failed" and (rf[2] or "").startswith(("ConfigBad", "ProcUnknown")) and not made and
+              SECRET not in (rj[2] or ""), (rf, rj, made))
+    check("jstart: duplicate keys are named (%s)" % d.ctl(js(cases[9][1]))[2], "duplicate key \"name\"" in (d.ctl(js(cases[9][1]))[2] or ""))
+    check("jstart: after all that the env still shows nowhere, the daemon is still there",
+          not leaks() and d.status().get("pid_ns") == "1" and d.p.poll() is None, leaks())
+
+    # start -in PARENT -json
+    r = d.ctl("start " + config(d.dir, "pa", ["sleep"], ns=ns0 + [bind(h + "/rw", "/w", True)]))
+    kc = {"name": "k1", "argv": ["/usr/bin/python3", "/toys/toys.py", "sleep"], "ns": [ent("tmpfs", "/w/y")], "env": {"TOKEN": SECRET}}
+    rj = d.ctl(js(kc, "pa"))
+    check("jstart: start -in pa -json {…} -> done, its parent is pa; cmd 'start -in pa -json <N bytes>'",
+          r == (0, "done", "-") and rj == (0, "done", "-") and started(d, "k1") and d.fact("k1", "parent") == "pa\n" and
+          d.status().get("aos_ctl_cmd") == "start -in pa -json <%d bytes>" % len(json.dumps(kc)), (r, rj, d.status().get("aos_ctl_cmd")))
+    kb = dict(kc, name="k2", ns=[ent("tmpfs", "/w/sub/y")])
+    rf = d.ctl("start -in pa " + write_json(os.path.join(d.dir, "k2.json"), kb))
+    rj = d.ctl(js(kb, "pa"))
+    check("jstart: start -in: the same refusal by file and by -json (deep cover in the parent's /w: %s)" % rj[2],
+          rf == rj and rf[0] == errno.EIO and "first level" in (rf[2] or "") and not os.path.exists(d.root + "/procs/k2"), (rf, rj))
+    r = d.ctl(js(dict(kc, name="k3"), "nobody"))
+    check("jstart: start -in an unknown parent -json -> EINVAL ProcUnknown", r[0] == errno.EINVAL and (r[2] or "").startswith("ProcUnknown"), r)
+
+    # 帶不進第二道指令
+    c2 = cfg("j2")
+    r = d.ctl(js(c2) + "\nkill main KILL")
+    st = d.status()
+    check("jstart: 'start -json {…}\\nkill main KILL' in one write -> EINVAL LinesTooMany, nothing started, main alive (%s)" % r[2],
+          r[0] == errno.EINVAL and (r[2] or "").startswith("LinesTooMany") and not os.path.exists(d.root + "/procs/j2") and alive("main"), r)
+    check("jstart: ... and status does not show the config (%s)" % st.get("aos_ctl_cmd"),
+          SECRET not in read(d.root + "/status") and st.get("aos_ctl_cmd", "").startswith("start -json <"), st.get("aos_ctl_cmd"))
+    for what, line in (("a carriage return", js(c2) + "\rkill main KILL"), ("a tab", js(c2) + "\tkill main KILL"),
+                       ("a NUL", js(c2) + "\0kill main KILL"), ("a raw control character in a string",
+                                                                   js(c2).replace(SECRET, SECRET + "\x01"))):
+        r = d.ctl(line)
+        check("jstart: %s in the -json payload -> EINVAL ArgumentsBad, nothing started, main alive (%s)" % (what, r[2]),
+              r[0] == errno.EINVAL and (r[2] or "").startswith("ArgumentsBad") and "control character" in (r[2] or "") and
+              not os.path.exists(d.root + "/procs/j2") and alive("main") and SECRET not in read(d.root + "/status"), r)
+    r = d.ctl(js(c2) + " kill main KILL")
+    check("jstart: 'start -json {…} kill main KILL' -> EIO ConfigBad not json, main alive (%s)" % r[2],
+          r[0] == errno.EIO and "not json" in (r[2] or "") and alive("main") and not os.path.exists(d.root + "/procs/j2"), r)
+    for what, line, word in (("no payload", "start -json", "ArgumentsBad usage"),
+                             ("no space after -json", "start -json" + json.dumps(c2), "ArgumentsBad"),
+                             ("JSON without -json", "start " + json.dumps(c2), "ArgumentsBad"),
+                             ("JSON as the parent", "start -in " + json.dumps(c2).replace(" ", "") + " -json {}", "ArgumentsBad"),
+                             ("-json twice", "start -json -json " + json.dumps(c2), "ConfigBad")):
+        r = d.ctl(line)
+        check("jstart: %s -> %s, the config shows nowhere (%s; cmd %s)" % (what, word, r[2], d.status().get("aos_ctl_cmd")),
+              r[0] in (errno.EINVAL, errno.EIO) and (r[2] or "").startswith(word) and SECRET not in read(d.root + "/status") and
+              not os.path.exists(d.root + "/procs/j2"), r)
+
+    # 一次寫入最多 128 KiB（131072 位元組，含行尾換行）
+    def sized(name, total):
+        """一行 start -json，連行尾 \\n 剛好 total 位元組（用 env 的一個值墊）。"""
+        c = cfg(name)
+        c["env"]["PAD"] = ""
+        base = len((js(c) + "\n").encode())
+        c["env"]["PAD"] = "p" * (total - base)
+        b = (js(c) + "\n").encode()
+        assert len(b) == total, (len(b), total)
+        return b
+    big = bytearray(3 * 4096 + 140000)
+    okall = []
+    for k, off in enumerate((0, 1, 2049, 4095)):   # 緩衝放在頁內不同位置：核心切請求跟對齊有關，131072 都要一次到
+        b = sized("jl%d" % k, 131072)
+        big[off:off + len(b)] = b
+        r = raw(memoryview(big)[off:off + len(b)])
+        okall.append((off, r, started(d, "jl%d" % k)))
+    check("jstart: a write of exactly 131072 bytes (128 KiB) -> done, at buffer offsets 0, 1, 2049, 4095 in a page",
+          all(r == (0, "done", "-") and s for _, r, s in okall), okall)
+    r = raw(sized("jm", 131073))
+    check("jstart: a write of 131073 bytes -> EINVAL WriteTooBig, nothing started (%s)" % r[2],
+          r[0] == errno.EINVAL and (r[2] or "").startswith("WriteTooBig") and not os.path.exists(d.root + "/procs/jm"), r)
+    pad = (js(cfg("jn")) + " " * 200000 + "kill main KILL\n").encode()
+    r = raw(pad)
+    time.sleep(0.3)
+    check("jstart: 'start -json {…}' + 200000 spaces + 'kill main KILL' in one write -> EINVAL WriteTooBig; the tail is not run "
+          "as a second command (main alive), nothing started (%s)" % r[2],
+          r[0] == errno.EINVAL and (r[2] or "").startswith("WriteTooBig") and alive("main") and not os.path.exists(d.root + "/procs/jn"), r)
+    r = raw(b"start -json " + b"[" * 70000 + b"]" * 60000 + b"\n")
+    check("jstart: 130000 bytes of [[[…]]] -> EIO ConfigBad nested deeper, the daemon is still there (%s)" % r[2],
+          r[0] == errno.EIO and "nested deeper" in (r[2] or "") and d.status().get("pid_ns") == "1", r)
+
+    # init 也能用（經 $AOS_DAEMON/ctl）
+    a = d.ask("ctl " + js(cfg("ji")))
+    check("jstart: init writes start -json to its ctl -> ok, started", a == "ok" and started(d, "ji"), a)
+    check("jstart: in the end the env shows nowhere", not leaks(), leaks())
+    d.stop()
+
+
 GROUPS = {"basic": t_basic, "procs": t_procs, "ns": t_ns, "nsconf": t_nsconf, "landlock": t_landlock, "cgroup": t_cgroup,
           "mount": t_mount, "modes": t_modes, "restart": t_restart, "teardown": t_teardown, "access": t_access,
           "dirs": t_dirs, "stdio": t_stdio, "dconf": t_dconf, "grace": t_grace, "pdeath": t_pdeath, "forgetk": t_forgetk,
@@ -4470,7 +4660,7 @@ GROUPS = {"basic": t_basic, "procs": t_procs, "ns": t_ns, "nsconf": t_nsconf, "l
           "irestart": t_irestart, "slave": t_slave, "notmp": t_notmp, "killgrp": t_killgrp, "tsize": t_tsize, "jdepth": t_jdepth,
           "ipc": t_ipc, "escape": t_escape, "inpack": t_inpack, "inpacksec": t_inpacksec, "netproc": t_netproc,
           "livens": t_livens, "netrev": t_netrev, "livemount": t_livemount, "refer": t_refer, "refer2": t_refer2, "cover": t_cover, "nestsrc": t_nestsrc, "submnt": t_submnt,
-          "landed": t_landed}
+          "landed": t_landed, "jstart": t_jstart}
 
 
 def stop_left_running(group):

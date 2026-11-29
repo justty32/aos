@@ -74,8 +74,12 @@ Unknown keys, wrong types or bad values: refuse to start, exit 2.
 
 Directory:
   status           daemon facts and the feedback of the last ctl command
-  ctl              tools, one command per write:
+  ctl              tools, one command per write (at most 128 KiB):
                      start CONFIG_PATH            (a JSON file, path as seen where the daemon started)
+                     start -json {CONFIG}         (the whole config in the command: one line, one write,
+                                                   at most 128 KiB; status shows only its length.
+                                                   Paths inside it are still as seen where the daemon started)
+                     start -in PARENT CONFIG_PATH | -json {CONFIG}   (inside PARENT's pack)
                      kill NAME SIGNAL             (to its whole cgroup, or its process group without one;
                                                    no graceful stop: send TERM, wait, send KILL yourself)
                      mount NAME [-w] SRC DST      (bind SRC into a running proc's ns; read-only unless -w)

@@ -3,6 +3,7 @@
 
 #include "nlohmann/json.hpp"
 
+#include <set>
 #include <sstream>
 #include <stdexcept>
 
@@ -72,6 +73,49 @@ bool json_depth_ok(const std::string& text) {
         }
     }
     return true;
+}
+
+namespace {
+
+// nlohmann 的解析錯誤字尾巴帶「last read: '…'」＝出錯那一段的原文（例：沒關的字串整段，可能就是 env 的值）。拿掉那段，
+// 只留哪一行哪一欄、錯在哪（設定整份放在 ctl 指令裡時，錯誤字會進 status）
+std::string drop_last_read(std::string s) {
+    const std::string mark = "; last read: '";
+    size_t b = s.find(mark);
+    if (b == std::string::npos) return s;
+    size_t e = s.rfind("'; expected ");
+    return s.substr(0, b) + (e != std::string::npos && e > b ? s.substr(e + 1) : std::string());
+}
+
+}  // namespace
+
+std::string json_problem(const std::string& text) {
+    if (!json_depth_ok(text)) return "nested deeper than " + std::to_string(JSON_MAX_DEPTH) + " levels of [ ] or { }";
+    // 重複的鍵：nlohmann 預設留後面那個、不說話；設定裡寫兩次多半是錯（兩次 "env"、兩次 "ns" 只有一個算），一律拒
+    std::vector<std::set<std::string>> keys;   // 一層物件一組（深度上面已經限了 64）
+    std::string dup;
+    using E = nlohmann::json::parse_event_t;
+    auto cb = [&](int, E ev, nlohmann::json& parsed) {
+        if (ev == E::object_start) keys.emplace_back();
+        else if (ev == E::object_end && !keys.empty()) keys.pop_back();
+        else if (ev == E::key && !keys.empty() && parsed.is_string() && !keys.back().insert(parsed.get<std::string>()).second && dup.empty())
+            dup = parsed.get<std::string>();
+        return true;
+    };
+    try {
+        nlohmann::json all = nlohmann::json::parse(text, cb);   // 只為了跑一次 cb；查過了 parse_config 再解析一次
+        (void)all;
+    } catch (const nlohmann::json::parse_error& e) {
+        return std::string("not json: ") + drop_last_read(e.what());
+    } catch (const std::exception& e) {
+        return std::string("not json: ") + drop_last_read(e.what());
+    }
+    if (!dup.empty()) {
+        std::string shown = nlohmann::json(dup).dump();   // 照 json 寫（控制字元跳脫）、太長截短
+        if (shown.size() > 80) shown = shown.substr(0, 76) + "...\"";
+        return "duplicate key " + shown + " (a key may appear only once in an object)";
+    }
+    return "";
 }
 
 bool abs_path_ok(const std::string& p) {
@@ -223,13 +267,10 @@ std::string init_ns_conflict(const ProcConfig& c, bool cgroup_on) {
 }
 
 ProcConfig parse_config(const std::string& text, const std::string& path) {
-    if (!json_depth_ok(text)) bad("nested deeper than " + std::to_string(JSON_MAX_DEPTH) + " levels of [ ] or { }");
-    nlohmann::json j;
-    try {
-        j = nlohmann::json::parse(text);
-    } catch (const std::exception& e) {
-        bad(std::string("not json: ") + e.what());
-    }
+    // 深度、重複的鍵、語法都在 json_problem 查（錯誤字不帶設定的原文）；查過了才真的解析
+    std::string why = json_problem(text);
+    if (!why.empty()) bad(why);
+    nlohmann::json j = nlohmann::json::parse(text);
     if (!j.is_object()) bad("top level must be an object");
     ProcConfig c;
     c.path = path;

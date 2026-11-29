@@ -28,6 +28,8 @@ void Ctl::on(std::string word, Action action, Check check) {
 
 void Ctl::reply_when_done(bool on) { impl_->wait_done = on; }
 
+void Ctl::show(std::function<std::string(const std::string&)> f) { impl_->show = std::move(f); }
+
 Feedback Ctl::snapshot() const {
     std::lock_guard<std::mutex> g(impl_->mu);
     return Feedback{impl_->cmd, impl_->state, impl_->error, impl_->count};
@@ -56,13 +58,19 @@ int Ctl::Impl::write(std::string_view data, uint64_t unique, uint32_t size) {
     if (busy) return EBUSY;
     if (line.empty()) return 0;   // `echo > ctl` 這種空寫入：沒有指令，什麼都不動
 
+    auto shown = [&] { return show ? show(line) : line; };
     auto reject = [&](std::string why) {
         ++count;
-        cmd = line;
+        cmd = shown();
         state = "rejected";
         error = std::move(why);
         return EINVAL;
     };
+    // 一次寫入太大：核心照 max_write（answer.cpp 的 MAX_WRITE，比 MAX_LINE 大一頁）切成幾次 WRITE；第一段就超過 MAX_LINE，
+    // 整次拒，後面的段不會送來，所以後半截不會被當成另一道指令。size 是這次 WRITE 的長度（data 可能比它短）
+    size_t got = std::max<size_t>(data.size(), size);
+    if (got > Ctl::MAX_LINE)
+        return reject("WriteTooBig at least " + std::to_string(got) + " bytes in one write (at most " + std::to_string(Ctl::MAX_LINE) + ")");
     size_t nl = std::count(line.begin(), line.end(), '\n');
     if (nl > 0) return reject("LinesTooMany " + std::to_string(nl + 1) + " lines in one write");
 
@@ -77,7 +85,7 @@ int Ctl::Impl::write(std::string_view data, uint64_t unique, uint32_t size) {
         if (!why.empty()) return reject(why);
     }
     ++count;
-    cmd = line;
+    cmd = shown();
     state = "doing";
     error.clear();
     busy = true;

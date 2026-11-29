@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <condition_variable>
 #include <csignal>
+#include <cstdio>
 #include <cstring>
 #include <deque>
 #include <fcntl.h>
@@ -662,35 +663,142 @@ std::string reserved_dst(const std::string& name, const std::string& dst) {
 
 bool abs_clean(const std::string& p) { return abs_path_ok(p); }
 
+// ---- start 的兩種寫法（使用者 11-29 18:42「都先按照推薦」，缺口 1 乙【擬】）----
+// start [-in PARENT] CONFIG_PATH：設定檔（起 daemon 那一層看到的路徑，daemon 去讀）
+// start [-in PARENT] -json {…}：整份設定就在指令裡（一次寫入、一行；最多 128 KiB，aos-procfs 的 Ctl::MAX_LINE）
+// 兩種只差設定的字從哪來；之後同一條路（start_config）。切的時候照位置、不照 words：-json 之後整段原樣拿
+const char* const START_USAGE = "ArgumentsBad usage: start [-in PARENT] CONFIG_PATH, or start [-in PARENT] -json {CONFIG}";
+
+bool is_ws(char c) { return c == ' ' || c == '\t' || c == '\n' || c == '\v' || c == '\f' || c == '\r'; }   // 跟 ctl 切 words 一樣
+
+// 從 at 起跳過空白、拿一個字到 w；回那個字的開頭
+size_t next_word(const std::string& line, size_t& at, std::string& w) {
+    while (at < line.size() && is_ws(line[at])) ++at;
+    size_t b = at;
+    while (at < line.size() && !is_ws(line[at])) ++at;
+    w = line.substr(b, at - b);
+    return b;
+}
+
+// 看起來是設定內容的字：-json 開頭、或 { [ 開頭
+bool json_like(const std::string& w) { return w.rfind("-json", 0) == 0 || (!w.empty() && (w[0] == '{' || w[0] == '[')); }
+
+struct StartLine {
+    std::string parent;   // 空＝沒有 -in
+    bool json = false;
+    std::string arg;      // 設定檔路徑，或 -json 之後的整段
+    std::string bad;      // 非空＝寫法不對；不帶設定的內容
+};
+
+StartLine start_line(const std::string& line) {
+    StartLine s;
+    size_t at = 0;
+    std::string w;
+    next_word(line, at, w);   // start
+    next_word(line, at, w);
+    if (w == "-in") {
+        next_word(line, at, s.parent);
+        if (s.parent.empty() || json_like(s.parent)) {
+            s.bad = std::string(START_USAGE) + " (PARENT is a proc name)";
+            return s;
+        }
+        next_word(line, at, w);
+    }
+    if (w == "-json") {
+        s.json = true;
+        while (at < line.size() && is_ws(line[at])) ++at;
+        s.arg = line.substr(at);
+        if (s.arg.empty()) s.bad = START_USAGE;
+        return s;
+    }
+    if (json_like(w)) {
+        s.bad = std::string(START_USAGE) + " (a config in the command goes after -json and a space)";
+        return s;
+    }
+    s.arg = w;
+    std::string more;
+    next_word(line, at, more);
+    if (w.empty() || !more.empty()) s.bad = START_USAGE;
+    return s;
+}
+
+// ctl 回饋的 cmd（status 的 aos_ctl_cmd）：設定內容不寫出來（env 會在裡面）。從第一個看起來是設定的字起，換成它的長度：
+// "start -in pa -json {…}" → "start -in pa -json <N bytes>"。拒掉的（多行、太大、寫法不對）也一樣；沒有那種字的照原樣
+std::string shown_line(const std::string& line) {
+    std::string out, w;
+    size_t at = 0;
+    for (;;) {
+        size_t b = next_word(line, at, w);
+        if (w.empty()) return line;
+        if (json_like(w)) {
+            if (w == "-json") {
+                out += out.empty() ? "-json" : " -json";
+                while (at < line.size() && is_ws(line[at])) ++at;
+                b = at;
+            }
+            return out + (out.empty() ? "<" : " <") + std::to_string(line.size() - b) + " bytes>";
+        }
+        out += (out.empty() ? "" : " ") + w;
+    }
+}
+
+// -json 的內容：json 的字串裡不能有生的控制字元，字串外面也用不到（json.dumps 寫的一行沒有）；一律拒（換行 ctl 已經拒了）。
+// 在回答的線上、解析之前擋：帶 CR、tab 的那種當場 EINVAL，不進做事的線
+std::string json_arg_problem(const std::string& a) {
+    for (size_t i = 0; i < a.size(); ++i) {
+        unsigned char ch = static_cast<unsigned char>(a[i]);
+        if (ch < 0x20) {   // json 的規則：0x00～0x1f 在字串裡要跳脫、字串外只准空白（換行、CR、tab 也一律拒）；0x7f 照 json 是合法的
+            char hex[8];
+            snprintf(hex, sizeof hex, "0x%02x", ch);
+            return std::string("ArgumentsBad the -json config has a control character (byte ") + hex + " at " + std::to_string(i) +
+                   "); write it as one line of JSON, with control characters in strings escaped";
+        }
+    }
+    return "";
+}
+
+// 兩種寫法共用：設定的字 → 解析（parse_config）、seccomp 名單檔（load_seccomp_list）、交給主執行緒起（start_proc：名字、網路 proc、
+// -in 的包、第一層規則、可寫來源不能巢狀……全部在這裡面）。where 記在 procs/<名>/config
+pf::Result start_config(const std::string& text, const std::string& where, const std::string& parent) {
+    ProcConfig cfg;
+    try {
+        cfg = parse_config(text, where);
+    } catch (const std::exception& e) {
+        return pf::Result::failed(e.what());
+    }
+    std::string err = load_seccomp_list(cfg);   // locks.seccomp 是名單檔時：讀檔、名字換號碼（錯了 EIO＋ConfigBad）
+    if (!err.empty()) return pf::Result::failed(err);
+    err = on_main([cfg, parent] { return start_proc(cfg, false, parent); });
+    return err.empty() ? pf::Result::done() : pf::Result::failed(err);
+}
+
 void setup_ctl(pf::Ctl& ctl) {
     // 做完才回：start 等 exec 成功（或失敗）、mount／umount 等做完、kill 等送出、forget 等拿掉；做的時候失敗＝寫入失敗 EIO
     ctl.reply_when_done();
-    // start [-in PARENT] CONFIG：-in＝在 PARENT（活著的 proc）的包裡起（使用者 11-29 第 5 題甲）：cgroup 開在它的夾底下、天空是它的
-    // 天空重放再加自己的（設定裡的路徑是它天空裡的）、它有自己的 network namespace 就進它那一份、先上它的 seccomp。設定檔路徑照舊是外面的
+    // 回饋的 cmd 不寫設定內容（start -json 的 env）
+    ctl.show(shown_line);
+    // start [-in PARENT] CONFIG_PATH｜-json {…}：-in＝在 PARENT（活著的 proc）的包裡起（使用者 11-29 第 5 題甲）：cgroup 開在它的夾底下、
+    // 天空是它的天空重放再加自己的（設定裡的路徑是它天空裡的）、它有自己的 network namespace 就進它那一份、先上它的 seccomp。
+    // 設定檔路徑照舊是外面的；-json 不讀檔，其餘一樣
     ctl.on("start",
         [](const pf::Command& c) {
-            const std::string& path = c.words.back();
-            std::string parent = c.words.size() == 4 ? c.words[2] : "";
+            StartLine s = start_line(c.line);
+            if (s.json) return start_config(s.arg, "-json (" + std::to_string(s.arg.size()) + " bytes)", s.parent);
             std::string err;
-            std::string text = read_host_file(path, err);
+            std::string text = read_host_file(s.arg, err);
             if (!err.empty()) return pf::Result::failed(err);
-            ProcConfig cfg;
-            try {
-                cfg = parse_config(text, path);
-            } catch (const std::exception& e) {
-                return pf::Result::failed(e.what());
-            }
-            err = load_seccomp_list(cfg);   // locks.seccomp 是名單檔時：讀檔、名字換號碼（錯了 EIO＋ConfigBad）
-            if (!err.empty()) return pf::Result::failed(err);
-            err = on_main([cfg, parent] { return start_proc(cfg, false, parent); });
-            return err.empty() ? pf::Result::done() : pf::Result::failed(err);
+            return start_config(text, s.arg, s.parent);
         },
         [](const pf::Command& c) -> std::string {
-            bool in = c.words.size() > 1 && c.words[1] == "-in";
-            if (c.words.size() != (in ? 4u : 2u)) return "ArgumentsBad usage: start [-in PARENT] CONFIG_PATH";
-            const std::string& path = c.words.back();
-            if (path[0] != '/') return "PathNotAbsolute " + path + " (a path as seen where the daemon was started)";
-            return in ? check_name(pf::Command{c.line, {c.words[0], c.words[2]}}, 2, "start [-in PARENT] CONFIG_PATH", 1) : "";
+            StartLine s = start_line(c.line);
+            if (!s.bad.empty()) return s.bad;
+            if (s.json) {
+                std::string e = json_arg_problem(s.arg);
+                if (!e.empty()) return e;
+            } else if (s.arg[0] != '/') {
+                return "PathNotAbsolute " + s.arg + " (a path as seen where the daemon was started)";
+            }
+            return s.parent.empty() ? "" : check_name(pf::Command{c.line, {"start", s.parent}}, 2, "start", 1);
         });
     // kill NAME SIGNAL：送給它整個 cgroup（SIGKILL 寫 cgroup.kill，其他訊號照 cgroup.procs 逐一送）；沒有 cgroup 時送給它的
     // 行程組（每隻 setsid 過，行程組號＝它的 PID；自己 setsid 出去的孩子收不到）

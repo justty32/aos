@@ -60,7 +60,7 @@ struct ProcConfig {
     int uid = 0;                       // 0＝天空裡的 0 號（外面的使用者本人）；N＞0＝subuid 範圍裡第 N 個
     std::vector<std::pair<std::string, std::string>> cgroup;   // cgroup 檔名 → 值（起動前寫進那隻的 cgroup）
     std::string stdout_path, stderr_path;   // 外面的路徑；空＝/dev/null
-    std::string path;                  // 從哪個檔讀來的
+    std::string path;                  // 從哪個檔讀來的；start -json 的是 "-json (N bytes)"
     bool landlock = false;             // 設定寫了 locks.landlock: true（其他 proc 不管寫不寫都進；init 寫了才進）
     bool landlock_scoped = false;      // locks.landlock: "scoped"（網路 proc 用）：domain 不管檔案系統、只管訊號與 abstract socket，
                                        // 所以能在自己的 namespace 裡 mount；要 ABI 6、uid ≥ 1、不是 init、role "net"
@@ -88,6 +88,8 @@ ProcConfig parse_config(const std::string& text, const std::string& path);   // 
 // json 文字的括號最多疊幾層（字串裡的不算）；daemon（1 號）解外面給的 json 前先看，太深的不解（nlohmann 的 dump 是遞迴的）
 const int JSON_MAX_DEPTH = 64;
 bool json_depth_ok(const std::string& text);
+// 設定與 seccomp 名單共用的 json 檢查：太深（json_depth_ok）、語法錯（錯誤字不帶原文）、同一個物件裡重複的鍵。回 "" 或原因（不帶 ConfigBad）
+std::string json_problem(const std::string& text);
 bool abs_path_ok(const std::string& p);   // 絕對、乾淨（沒有 . .. 空段、尾巴 /）的路徑
 std::vector<Mount> plan_mounts(const ProcConfig& c);
 // init 的天空不能自己用 daemon_path 與 cgroup 夾的位置：用了回 "ConfigBad …"，沒有回 ""

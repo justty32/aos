@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ctl_wait.py：「做完才回」ctl 的測試（demo --ctl-wait）——寫入等做完才回、failed 寫入失敗 EIO、等的時候別人照讀照擋、被訊號放開、卸載時放開。
+# ctl_wait.py：「做完才回」ctl 的測試（demo --ctl-wait）——寫入等做完才回、failed 寫入失敗 EIO、等的時候別人照讀照擋、被訊號放開、卸載時放開；一次寫入最多 128 KiB（big）。
 """用法：python3 tests/ctl_wait.py [測試名 ...]   （不給＝全部；名字見 TESTS）"""
 import errno, os, signal, subprocess, sys, time
 from common import start_demo, sh, status, wait_until, mounted, cleanup, leftovers, check, RESULTS, _stuck
@@ -193,8 +193,58 @@ def t_teardown():
     check("... the server exits 0 and the mount is gone", code == 0 and not mounted(mnt), code)
 
 
+def t_big():
+    """一次寫入最多 128 KiB（Ctl::MAX_LINE）：剛好 131072 位元組不管緩衝在頁裡哪裡都一次到（FUSE_MAX_PAGES）；再大的整次拒
+    （WriteTooBig、EINVAL），後半截不會被當成第二道指令（以前核心照 32 頁切，緩衝不對齊時 128 KiB 以內也會切成兩次）。"""
+    for mode in ((), ("--ctl-wait",)):
+        tag = "big%s" % ("" if not mode else " (ctl-wait)")
+        p, pid, root, mnt = start_demo("cwbig", *mode)
+
+        def raw(data):
+            try:
+                fd = os.open(root + "/ctl", os.O_WRONLY)
+                try:
+                    os.write(fd, data)
+                finally:
+                    os.close(fd)
+                return 0
+            except OSError as e:
+                return e.errno
+
+        def count():
+            return int((status(root) or {}).get("aos_ctl_count", "-1"))
+
+        buf = bytearray(150000)
+        got = []
+        for off in (0, 1, 2049, 4095):
+            tail = b"l%d t\n" % off   # 切成兩次的話前半是 "link"（ArgumentsBad）、後半是 "l… t"（CommandUnknown）
+            line = b"link" + b" " * (131072 - 4 - len(tail)) + tail
+            c0 = count()
+            buf[off:off + len(line)] = line
+            e = raw(memoryview(buf)[off:off + len(line)])
+            wait_until(lambda: fb(root)[1] != "doing", 5)
+            got.append((off, len(line), e, count() - c0, fb(root)[1:], os.path.islink(root + "/links/l%d" % off)))
+        check("%s: a write of exactly 131072 bytes is one command (offsets 0, 1, 2049, 4095 in a page)" % tag,
+              all(n == 131072 and e == 0 and k == 1 and f == ("done", "-") and ln for _, n, e, k, f, ln in got), got)
+        raw(b"resume\n")
+        wait_until(lambda: fb(root)[1] != "doing", 5)
+        c0 = count()
+        e = raw(b"pause" + b" " * (131072 - 5) + b"\n")
+        c = fb(root)
+        check("%s: 131073 bytes -> EINVAL, rejected WriteTooBig, counted once" % tag,
+              e == errno.EINVAL and c[1] == "rejected" and (c[2] or "").startswith("WriteTooBig") and count() - c0 == 1, (e, c))
+        c0 = count()
+        e = raw(b"pause" + b" " * 200000 + b"stop\n")
+        time.sleep(0.3)
+        c = fb(root)
+        check("%s: 'pause' + 200000 spaces + 'stop' in one write -> EINVAL WriteTooBig; the tail is not run (still running, counted once)" % tag,
+              e == errno.EINVAL and (c[2] or "").startswith("WriteTooBig") and count() - c0 == 1 and p.poll() is None and
+              (status(root) or {}).get("aos_phase") == "running", (e, c, count() - c0))
+        check("%s stops" % tag, stop(p, root) == 0)
+
+
 TESTS = {"default": t_default, "basic": t_basic, "lock": t_lock, "interrupt": t_interrupt, "threads": t_threads,
-         "teardown": t_teardown}
+         "teardown": t_teardown, "big": t_big}
 
 
 def main():

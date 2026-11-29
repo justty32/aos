@@ -62,6 +62,11 @@ public:
     // 等的人收到訊號（Ctrl-C、kill）會當場拿到 EINTR 放開，指令照做、結果只在回饋裡；卸載時還沒回的拿到 ECONNABORTED。
     // 不叫＝原本的「寫回來＝收到」。要在 Fs::mount 之前叫。
     void reply_when_done(bool on = true);
+    // 回饋的 cmd 怎麼寫：給了就把收下（或拒）的那一行交給它、記它回的字（例：設定整份放在指令裡時只記長度，不把 env 寫進 status）。
+    // 在回答的線上叫：只看字串、不可阻塞。不叫＝照原樣記。要在 Fs::mount 之前叫。
+    void show(std::function<std::string(const std::string& line)> f);
+    // 一次寫入最多幾個位元組（MAX_LINE，128 KiB）；超過的整次寫入拒（rejected、EINVAL、WriteTooBig），不會被當成兩道指令
+    static constexpr size_t MAX_LINE = 128 * 1024;
     // 回饋四行的值（還沒收過＝空字串，寫出來是 "-"）；在 Producer 裡叫，只拿一下鎖、不阻塞。
     Feedback snapshot() const;
     // 同上，寫成四行純文字 <prefix>cmd／state／error／count。
