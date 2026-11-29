@@ -136,6 +136,18 @@ def read_line(path):
     return read_small(path).strip()
 
 
+def fs_ok(v):
+    """L-1 of round 6: a string a path or an aos/ file can hold: no NUL, and it encodes (a lone surrogate from JSON
+    does not; it would be a traceback later)."""
+    if not isinstance(v, str) or "\0" in v:
+        return False
+    try:
+        os.fsencode(v)
+    except UnicodeError:
+        return False
+    return True
+
+
 def norm_abs(p):
     """normpath of an absolute path, with a leading // collapsed too (normpath keeps exactly two)."""
     return "/" + os.path.normpath(p).lstrip("/")
@@ -147,7 +159,7 @@ DST_FORBID = ("/proc", "/dev", "/.aos")  # the pack's own procfs, /dev and .aos 
 def clean_dst(dst, opt):
     """A destination path in the sky (--at, --rw, and the same from an outer pack): absolute, normalized, not /, not
     in /proc, /dev or /.aos."""
-    if not isinstance(dst, str) or not dst.startswith("/") or "\0" in dst or "\n" in dst:
+    if not fs_ok(dst) or not dst.startswith("/") or "\n" in dst:
         raise PackError("%s: DST must be an absolute path (got %r)" % (opt, dst))
     n = norm_abs(dst)
     if n == "/" or any(n == p or n.startswith(p + "/") for p in DST_FORBID):
@@ -536,7 +548,7 @@ def read_outer(pd):
                         "rebuild that pack with this tool first" % pd)
     try:
         bj = json.loads(read_capped(bp, PACK_JSON_MAX))
-    except (OSError, ValueError, PackError) as e:
+    except (OSError, ValueError, RecursionError, PackError) as e:  # L-1 of round 6: very deep JSON too
         raise PackError("--pack %s: cannot read aos/build.json: %s" % (pd, e))
     if not isinstance(bj, dict) or bj.get("version") != BUILD_VERSION:
         raise PackError("--pack %s: aos/build.json version %r, this tool reads %d"
@@ -558,10 +570,10 @@ def check_outer(pd, pj, bj):
             raise PackError("%s: %s" % (w, what))
 
     def abs_str(v):
-        return isinstance(v, str) and v.startswith("/") and "\0" not in v and "\n" not in v
+        return fs_ok(v) and v.startswith("/") and "\n" not in v
 
     def one_line(v):
-        return isinstance(v, str) and "\0" not in v and "\n" not in v
+        return fs_ok(v) and "\n" not in v
 
     def items(key, fields):
         v = bj.get(key, [])
@@ -577,8 +589,8 @@ def check_outer(pd, pj, bj):
     need(bj.get("base") is None or abs_str(bj["base"]), "base must be an absolute path")
     for s in items("static", ("name", "root")):
         need(abs_str(s["root"]), "static root %r is not an absolute path" % s["root"])
-        need(isinstance(s.get("hide", []), list) and all(isinstance(h, str) for h in s.get("hide", [])),
-             "static hide must be a list of paths")
+        need(isinstance(s.get("hide", []), list) and all(abs_str(h) for h in s.get("hide", [])),
+             "static hide must be a list of absolute paths, one line each")  # L-2 of round 6
     for a in items("at", ("name", "src", "dst")):
         need(abs_str(a["src"]), "at src %r is not an absolute path" % a["src"])
         a["dst"] = clean_dst(a["dst"], "%s: at" % w)
@@ -1221,18 +1233,28 @@ def entry_line(e):
     return "%s - %s %s" % (t, e["dst"], rw)
 
 
+def shown(s):
+    """L-4 of round 6: text from a pack's files as printed to a terminal: a control character (or another one that does
+    not print) is written as an escape (\\x1b), newline and tab are kept."""
+    return "".join(c if c.isprintable() or c in "\n\t" else ascii(c)[1:-1] for c in s)
+
+
 def show(args):
     out = walk_path(given_path(args.dir))[1]
     pj = load_pack(out)
-    print("# " + pj.get("description", ""))
-    print("tmpfs - / ro")
+
+    def say(line):
+        print(shown(line))
+
+    say("# %s" % pj.get("description", ""))
+    say("tmpfs - / ro")
     for e in pj["ns"]:
-        print(entry_line(e))
+        say(entry_line(e))
     for k in ("net", "uid", "root_size"):
         if k in pj:
-            print("# %s: %s" % (k, net_text(pj[k]) if k == "net" else pj[k]))
+            say("# %s: %s" % (k, net_text(pj[k]) if k == "net" else pj[k]))
     for k, v in pj.get("locks", {}).get("cgroup", {}).items():
-        print("# cgroup %s: %s" % (k, v))
+        say("# cgroup %s: %s" % (k, v))
     try:  # L-1 of round 5: aos/ itself is opened without following a symlink, its files read through that fd
         afd = os.open(os.path.join(out, "aos"), DIR_FLAGS)
     except OSError as e:
@@ -1244,9 +1266,9 @@ def show(args):
             except FileNotFoundError:
                 continue
             lines = read_capped(fn, PACK_JSON_MAX, what=os.path.join(out, "aos", fn), dir_fd=afd).splitlines()
-            print("# %s: %d" % (fn, len(lines)))
+            say("# %s: %d" % (fn, len(lines)))
             for line in lines:
-                print("#   " + line)
+                say("#   " + line)
     finally:
         os.close(afd)
 
@@ -1255,11 +1277,14 @@ def load_pack(d):
     p = os.path.join(d, "pack.json")
     try:
         pj = json.loads(read_capped(p, PACK_JSON_MAX))
-    except (OSError, ValueError) as e:
+    except (OSError, ValueError, RecursionError) as e:  # L-1 of round 6: very deep JSON too
         raise PackError("cannot read %s: %s" % (p, e))
     if not isinstance(pj, dict):
         raise PackError("%s: not a JSON object" % p)
     bad = set(pj) - PACK_KEYS
+    ins = pj.get("inside")  # L-1 of round 6: a path (NUL, a lone surrogate: a traceback later)
+    if ins is not None and not (fs_ok(ins) and ins.startswith("/") and "\n" not in ins):
+        raise PackError("%s: inside must be an absolute path, one line" % p)
     if bad:
         raise PackError("%s: keys a pack may not have: %s" % (p, ", ".join(sorted(bad))))
     # the shape this tool relies on (H1, L5): a pack.json made by hand or by someone else is a PackError, not a
@@ -1604,6 +1629,8 @@ def walk_path(p):
     there" (L-4 of round 5: another error is refused), and a name that is neither a folder nor a symlink with more of
     the path after it is refused (L-3 of round 5: ENOTDIR, as the kernel)."""
     todo = [c for c in given_path(p).split("/") if c][::-1]
+    if given_path(p).endswith("/"):  # L-3 of round 6: "R/file/" as the kernel: the last name must be a folder
+        todo.insert(0, ".")
     cur, holders, hops = "/", [], 0
 
     def passed(d):
@@ -1846,7 +1873,7 @@ def live_ns(daemon, name):
     """The running proc name's sky table (the daemon's procs/<name>/ns.json), as a list of entries."""
     try:
         ns = json.loads(daemon.read(name, "ns.json") or "")
-    except ValueError:
+    except (ValueError, RecursionError):
         ns = None
     if not isinstance(ns, list):
         raise PackError("--in %s: cannot read its ns.json from the daemon" % name)
@@ -1860,7 +1887,7 @@ def live_rw_sources(daemon, name, pid):
     text = daemon.read(name, "ns.json")
     try:
         ns = json.loads(text) if text else None
-    except ValueError:
+    except (ValueError, RecursionError):
         ns = None
     if not isinstance(ns, list):
         raise PackError("--in %s: cannot read its ns.json from the daemon" % name)
@@ -2399,6 +2426,9 @@ def main(argv=None):
         return 2
     except OSError as e:  # L-5 of round 5: a line, not a traceback
         print("pack: error: %s" % e, file=sys.stderr)
+        return 2
+    except (ValueError, RecursionError) as e:  # L-1 of round 6: input this tool did not foresee: a line too
+        print("pack: error: %s" % shown(str(e) or type(e).__name__), file=sys.stderr)
         return 2
 
 

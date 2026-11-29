@@ -514,6 +514,9 @@ def sec_tests(x, tmp):
     if os.environ.get("PK_TEST_N1_ONLY"):  # only the N-1 checks (covers deep in a writable place)
         n1_tests(x, P, L, pack_cmd, edit_json, no_tb)
         return
+    if os.environ.get("PK_TEST_ROUND6_ONLY"):  # only the round 6 checks
+        round6_tests(x, P, L, pack_cmd, edit_json, no_tb)
+        return
     # H1: an outer/parent pack's locks.cgroup key is a file name under limits/cgroup/, never a path
     build(P("h1o"), L("hello"))
     edit_json(P("h1o/pack.json"), lambda j: j.update(locks={"cgroup": {"../../../../pwned-h1": "x"}}))
@@ -1002,6 +1005,85 @@ def sec_tests(x, tmp):
     round4_tests(x, P, L, pack_cmd, edit_json, no_tb)
     round5_tests(x, P, L, pack_cmd, edit_json, no_tb)
     n1_tests(x, P, L, pack_cmd, edit_json, no_tb)
+    round6_tests(x, P, L, pack_cmd, edit_json, no_tb)
+
+
+def round6_tests(x, P, L, pack_cmd, edit_json, no_tb):
+    """Round 6 (sixth re-review of e7d949474), the lows that were fixed: L-1 (a lone surrogate, a NUL, very deep JSON:
+    a pack: error line, not a traceback), L-2 (an outer pack's static hide with a newline), L-3 (R/file/ with a
+    trailing slash: ENOTDIR), L-4 (pack show escapes control characters)."""
+    def refused(r):
+        return r.returncode == 2 and no_tb(r) and "pack: error" in r.stderr
+
+    # L-1: a lone surrogate in an outer build.json's packs entry (build --pack)
+    o = P("r6o1")
+    build(o, L("hello"))
+    edit_json(o + "/aos/build.json", lambda j: j.update(packs=["/x\ud800"]))
+    r1 = pack_cmd("build", "-o", P("r6i1"), L("tools"), "--pack", o)
+    # L-1: a NUL in pack.json's inside (pack run --reuse --in)
+    k = P("r6k")
+    build(k, L("hello"))
+    edit_json(k + "/pack.json", lambda j: j.update(inside="/x\0y"))
+    r2 = pack_cmd("run", k, "--reuse", "--in", "par", "--", "/bin/true", env=dict(os.environ, AOS_DAEMON=x.d.dir))
+    # L-1: very deep JSON in pack.json (pack show) and in an outer build.json (build --pack)
+    dp = P("r6d")
+    build(dp, L("hello"))
+    with open(dp + "/pack.json", "w") as f:
+        f.write("[" * 200000 + "]" * 200000)
+    r3 = pack_cmd("show", dp)
+    o2 = P("r6o2")
+    build(o2, L("hello"))
+    with open(o2 + "/aos/build.json", "w") as f:
+        f.write("[" * 200000 + "]" * 200000)
+    r4 = pack_cmd("build", "-o", P("r6i2"), L("tools"), "--pack", o2)
+    check("sec L-1 (round 6): a lone surrogate in an outer packs entry, a NUL in inside, very deep JSON (pack.json, "
+          "build.json): a pack: error line, no traceback, no pack.json",
+          all(refused(r) for r in (r1, r2, r3, r4)) and not os.path.lexists(P("r6i1/pack.json"))
+          and not os.path.lexists(P("r6i2/pack.json")),
+          [(r.returncode, r.stderr[-200:]) for r in (r1, r2, r3, r4)])
+
+    # L-2: an outer pack's static hide with a newline (or not absolute)
+    res = []
+    for i, h in enumerate(("/etc/x\nextra line", "etc/x")):
+        o = P("r6h%d" % i)
+        build(o, L("hello"))
+        edit_json(o + "/aos/build.json", lambda j, h=h: j["static"][0].update(hide=[h]))
+        r = pack_cmd("build", "-o", P("r6hi%d" % i), L("tools"), "--pack", o)
+        res.append((r, os.path.lexists(P("r6hi%d/pack.json" % i))))
+    check("sec L-2 (round 6): an outer build.json's static hide with a newline, or not absolute: build --pack refused",
+          all(refused(r) and not made for r, made in res), [(r.returncode, made, r.stderr[-200:]) for r, made in res])
+
+    # L-3: R/file/ (a trailing slash after a file) is ENOTDIR, as the kernel; R/dir/ and a not-there R/new/ still walk
+    os.makedirs(P("r6f/dir"))
+    open(P("r6f/file"), "w").close()
+    os.symlink("file", P("r6f/lnk"))
+    bad, ok = [], []
+    for q in ("r6f/file/", "r6f/lnk/", "r6f/file/."):
+        try:
+            pk.walk_path(P(q))
+            bad.append(q)
+        except pk.PackError:
+            pass
+    for q, want in (("r6f/dir/", P("r6f/dir")), ("r6f/new/", P("r6f/new")), ("r6f/file", P("r6f/file"))):
+        try:
+            got = pk.walk_path(P(q))[1]
+        except pk.PackError as e:
+            got = str(e)
+        if os.path.realpath(got) != os.path.realpath(want):
+            ok.append((q, got))
+    check("sec L-3 (round 6): walk_path refuses R/file/, R/symlink-to-file/ (ENOTDIR); R/dir/, R/new/ and R/file walk",
+          not bad and not ok, (bad, ok))
+
+    # L-4: pack show escapes control characters from the pack's files (an ESC in the description, in aos/notes)
+    sp = P("r6s")
+    build(sp, L("hello"))
+    edit_json(sp + "/pack.json", lambda j: j.update(description="evil \x1b[2J\x07 desc\tok"))
+    with open(sp + "/aos/notes", "a") as f:
+        f.write("note \x1b]0;title\x07 here\n")
+    rs = pack_cmd("show", sp)
+    check("sec L-4 (round 6): pack show writes control characters as escapes (\\x1b), keeps tab",
+          rs.returncode == 0 and "\x1b" not in rs.stdout and "\x07" not in rs.stdout and "\\x1b[2J" in rs.stdout
+          and "\\x1b]0;title" in rs.stdout and "desc\tok" in rs.stdout, (rs.returncode, rs.stdout[:300], rs.stderr[-200:]))
 
 
 def n1_tests(x, P, L, pack_cmd, edit_json, no_tb):
