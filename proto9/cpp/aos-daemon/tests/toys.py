@@ -2,8 +2,8 @@
 # toys.py：測試時在天空裡跑的小程式（init、探路的 proc、照退出碼結束的、睡著的、時好時壞的 init、收到 SIGTERM 才收尾的 init、留下孩子的 proc 與 init、帶著孩子的 proc、試網路的 proc、試系統呼叫（seccomp）與開 namespace、mount 的 proc、送訊號與冒名送訊號的 proc、建與找 SysV IPC／POSIX mqueue 的 proc、在 127.0.0.1 收連線的、試著生 N 個孩子的、自己 unshare user＋mount namespace 後試清掉唯讀的、只開 user namespace 再 chroot 的、一直試在唯讀的根建檔的、照指令改名放 symlink 的、照指令跨夾搬與連（REFER）並可再疊一層自己的 Landlock 的），外加在外面跑的：故意不回答的 FUSE（stuckfuse）、在 unshare 出來的那一層起 daemon 並在那一層掛卸 tmpfs（outer）、在沒有 /tmp 的根裡起 daemon（notmp）。
 import errno, os, signal, socket, sys, time
 
-# init 拿到的 AOS_DAEMON（它的 daemon_path，預設 /aos）；其他 proc 沒有（沒有時當 /proc/1/cwd，讀了會被擋）
-ROOT = os.environ.get("AOS_DAEMON", "/proc/1/cwd")
+# init 拿到的 AOS_ROOT（它的 daemon_path，預設 /aos）；其他 proc 沒有（沒有時當 /proc/1/cwd，讀了會被擋）
+ROOT = os.environ.get("AOS_ROOT", "/proc/1/cwd")
 
 
 def try_path(p):
@@ -870,10 +870,10 @@ def put(out, name, text):
 
 
 def init_loop(out, tick=None):
-    """init：記下自己讀不讀得到 $AOS_DAEMON/status（第一行）、AOS_DAEMON 是什麼、讀不讀得到 /proc/1/cwd；
+    """init：記下自己讀不讀得到 $AOS_ROOT/status（第一行）、AOS_ROOT 是什麼、讀不讀得到 /proc/1/cwd；
     之後照 out/ask-* 做（讀路徑或寫 ctl），答案寫 out/ans-*。tick：每一圈先叫一次（igrace 用）。"""
     put(out, "init-%d.txt" % os.getpid(), "%s\nroot %s\nproc1 %s\n" % (
-        try_path(ROOT + "/status"), os.environ.get("AOS_DAEMON", "-"), try_path("/proc/1/cwd/status")))
+        try_path(ROOT + "/status"), os.environ.get("AOS_ROOT", "-"), try_path("/proc/1/cwd/status")))
     while True:
         if tick:
             tick()
@@ -927,7 +927,7 @@ def igrace(out, how):
 
 
 def ievents(out):
-    """當 init；另一條線開 $AOS_DAEMON/events 一直讀，每一整行加到 out/ievents.log（開不了、讀錯、EOF 也記一行）。"""
+    """當 init；另一條線開 $AOS_ROOT/events 一直讀，每一整行加到 out/ievents.log（開不了、讀錯、EOF 也記一行）。"""
     import threading
     log = os.path.join(out, "ievents.log")
 
@@ -964,7 +964,7 @@ def main():
     mode = sys.argv[1]
     if mode == "init":
         init_loop(sys.argv[2])
-    elif mode == "ievents":   # ievents OUT：當 init，另一條線讀 $AOS_DAEMON/events，寫 OUT/ievents.log（見 ievents()）
+    elif mode == "ievents":   # ievents OUT：當 init，另一條線讀 $AOS_ROOT/events，寫 OUT/ievents.log（見 ievents()）
         ievents(sys.argv[2])
     elif mode == "probe":   # probe OUT NAME PATH...：每個路徑一行結果，然後睡
         out, name = sys.argv[2], sys.argv[3]

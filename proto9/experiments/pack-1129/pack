@@ -1408,7 +1408,7 @@ def load_pack(d):
 # ------------------------------------------------------------------ daemon
 
 class Daemon:
-    """A private aos-daemon without init (or an existing one from AOS_DAEMON). stop() only signals the PID it started."""
+    """A private aos-daemon without init (or an existing one from AOS_ROOT). stop() only signals the PID it started."""
 
     def __init__(self, tmp=None, existing=None, cgroup="auto"):
         self.own = existing is None
@@ -1443,7 +1443,7 @@ class Daemon:
         deadline = time.monotonic() + 15
         while time.monotonic() < deadline:
             line = open(self.out).read()
-            m = re.search(r"export AOS_DAEMON=(/proc/(\d+)/cwd)", line)
+            m = re.search(r"export AOS_ROOT=(/proc/(\d+)/cwd)", line)
             if m:
                 self.dir, self.pid_host = m.group(1), int(m.group(2))
                 break
@@ -2599,9 +2599,9 @@ def run(args):
         raise PackError("--name: letters, digits, _ - . (1-64, not starting with .)")
     if args.inside is not None and not NAME_RE.fullmatch(args.inside):
         raise PackError("--in: not a proc name (letters, digits, _ - ., 1-64, not starting with .)")
-    existing = os.environ.get("AOS_DAEMON") if args.reuse else None
+    existing = os.environ.get("AOS_ROOT") if args.reuse else None
     if args.inside and not existing:
-        raise PackError("--in NAME needs --reuse and $AOS_DAEMON (the daemon where NAME runs)")
+        raise PackError("--in NAME needs --reuse and $AOS_ROOT (the daemon where NAME runs)")
     tmp = tempfile.mkdtemp(prefix=TMP_PREFIX + "r-")
     d = None
     try:
@@ -2653,7 +2653,7 @@ pack run OUT [--name N] [--cwd D] -- CMD...   start CMD from the pack in a priva
 pack build -o OUT --inside PARENT [--hide P] [--rw D=S] [--cpu/--mem/--pids/--cg] [--uid N] [--net none]
    (pack build --net none|host|proc:NAME: proc:NAME = a network namespace of its own from the running net proc NAME)
                                         a child pack that narrows a running PARENT pack proc (paths in its sky)
-pack run OUT --reuse --in NAME -- CMD   start CMD inside the running proc NAME's pack ($AOS_DAEMON; aos-daemon start -in)
+pack run OUT --reuse --in NAME -- CMD   start CMD inside the running proc NAME's pack ($AOS_ROOT; aos-daemon start -in)
                                         (the child reads its own OUT/aos at /.aos/pack, the parent's at /.aos/parent)
 """
 
@@ -2694,7 +2694,7 @@ def main(argv=None):
     r.add_argument("--name")
     r.add_argument("--cwd", default="/")
     r.add_argument("--timeout", type=float, default=None, help="kill the proc after this many seconds")
-    r.add_argument("--reuse", action="store_true", help="use the daemon in $AOS_DAEMON instead of a private one")
+    r.add_argument("--reuse", action="store_true", help="use the daemon in $AOS_ROOT instead of a private one")
     r.add_argument("--in", dest="inside", metavar="NAME", help="start inside the running proc NAME's pack (needs --reuse)")
     r.add_argument("-v", "--verbose", action="store_true")
     r.add_argument("cmd", nargs=argparse.REMAINDER)

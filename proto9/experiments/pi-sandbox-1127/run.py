@@ -275,7 +275,7 @@ class Run:
                     break
                 buf += c
         line = buf.decode().split("\n")[0] if b"\n" in buf else None
-        m = re.fullmatch(r"export AOS_DAEMON=/proc/(\d+)/cwd", line or "")
+        m = re.fullmatch(r"export AOS_ROOT=/proc/(\d+)/cwd", line or "")
         if not m:
             raise RuntimeError("daemon did not start: %r\n%s" % (line, read(self.p("logs", "daemon.err"))))
         self.dpid = m.group(1)

@@ -190,6 +190,7 @@ aos-run: note: running /proc/4007293/cwd's entry as you (uid 1000); whoever can 
 - 根 kernel＝daemon 旁邊我放的夾（daemon 的目錄放不進東西）：`.aos/exec`、`.aos/daemon`（symlink）、`sky.json`（最上層 proc 的天空，`/usr`、`/etc`、`/dev`、`/proc`、`/tmp` 加 `stamp` 的夾）。
 - `daemon_entry.py`：前景、等它結束、結束後才把輸出抄回來（不是邊跑邊印）；daemon 拒＝退 125、被訊號殺＝128＋N；CMD 不帶 `/` 時在呼叫者這邊的 `/usr/local/bin:/usr/bin:/bin` 找；名字 `kx-<pid>-<亂數>`、cwd `/`；輸出放 `$TMPDIR`（`--in` 時放 parent 的 `/tmp`、從外面經 `/proc/<PID>/root` 讀）；結束後 `forget -k`；`ctl` 回 `EBUSY` 時每 5 ms 再試、最多 200 次（小 init 也是）；先開 `events` 再 `start`，等 `exit <名>` 那行。
 - pack 的可執行入口就是 `pack run`；有 `AOS_ROOT` 時 `--reuse`。轉向帶「哪一包」用的變數名 `AOS_KERNEL_RECIPE`。
+- `AOS_ROOT`＝根 kernel 的資料夾，從自己站的地方看過去：外面是 `/proc/<PID>/cwd`，daemon 的 init 是 `/aos`。11-30 起 aos-daemon 給 init 的變數也叫 `AOS_ROOT`（之前叫 `AOS_DAEMON`），pack 工具 `--reuse` 讀的也改成 `AOS_ROOT`，所以 `recipe_entry.sh` 不用再把 `AOS_ROOT` 轉成 `AOS_DAEMON`。這個實驗的腳本沒有靠「裡面沒有 `AOS_ROOT`」：只有小 init 拿到它，小 init 不起子行程、也不叫入口；一般 proc 照舊沒有（K1a 那行的 `(unset)` 不變）。
 - 活 proc 把入口寫在自己可寫的 cwd（主機夾綁在 `/home/k`）；當邊界的入口要呼叫者給 `AOS_ROOT`（proc 不知道 daemon 在外面的路徑）。
 - 自己決定的 proc：單數號照跑、雙數號拒、`/usr/bin/rm`、`dd`、`curl` 拒；拒＝退 126；答應的由它自己跑（在它的 cgroup 裡，算它的一部分）。
 - 小 init：見上面〈從裡面起同級的〉；輸出經它可寫的 `/kout` 轉回；child 那包一律拒。

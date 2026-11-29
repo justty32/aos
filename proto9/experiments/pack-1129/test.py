@@ -361,7 +361,7 @@ def tests(x, live, tmp):
                        {"type": "bind", "src": "/.aos/pack/hide-file", "dst": "/etc/greeting"},
                        {"type": "bind", "src": "/.aos/pack/hide-file", "dst": "/work/secret"}]
           and kj.get("inside") == P("par") and kj["locks"]["cgroup"] == {"pids.max": "8"}, kj)
-    env = dict(os.environ, AOS_DAEMON=x.d.dir)
+    env = dict(os.environ, AOS_ROOT=x.d.dir)
     par = subprocess.Popen([sys.executable, C.PACK, "run", P("par"), "--reuse", "--name", "par", "--", "/usr/bin/sleep", "600"],
                            env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     try:
@@ -654,7 +654,7 @@ def sec_tests(x, tmp):
     dsts = [e["dst"] for e in load(P("l3a"))["ns"]] if r.returncode == 0 else []
     check("sec L3: an outer static name '..' does not become /.aos/layers/..",
           r.returncode == 0 and "/.aos/layers/.." not in dsts and "/.aos/layers/layer" in dsts, (r.stderr[-300:], dsts))
-    env = dict(os.environ, AOS_DAEMON=P("no-daemon"))
+    env = dict(os.environ, AOS_ROOT=P("no-daemon"))
     ra = pack_cmd("run", P("l2"), "--name", "x\n", "--", "/bin/true")
     rb = pack_cmd("run", P("l2"), "--reuse", "--in", "../../etc", "--", "/bin/true", env=env)
     rc = pack_cmd("run", P("l2"), "--reuse", "--in", "par\nkill par KILL", "--", "/bin/true", env=env)
@@ -684,7 +684,7 @@ def sec_tests(x, tmp):
         with open(v, "w") as f:
             f.write("PRECIOUS\n")
     os.chmod(P(""), 0o755)
-    envd = dict(os.environ, AOS_DAEMON=x.d.dir)
+    envd = dict(os.environ, AOS_ROOT=x.d.dir)
     plant = ("ln -s %s /tmp/.pack-h2kid.out; ln -s %s /tmp/.pack-h2kid.err; mkfifo /tmp/.pack-h2kid2.out; "
              "echo planted; exec sleep 600" % (victim_out, victim_err))
     par = subprocess.Popen([sys.executable, C.PACK, "run", P("h2par"), "--reuse", "--name", "h2par", "--", "/bin/sh", "-c", plant],
@@ -1246,7 +1246,7 @@ def n1r4_tests(x, P, L, pack_cmd, edit_json, no_tb):
     """The third review of rule 10: L-1 (a hide does not cover another path of the same folder: said at build), L-2 (a
     hide under another hide: dropped with a note, the pack starts), L-3 (a child's --rw SRC through a symlink in the
     parent's sky: refused at build --inside and at run --in)."""
-    envd = dict(os.environ, AOS_DAEMON=x.d.dir)
+    envd = dict(os.environ, AOS_ROOT=x.d.dir)
 
     def notes(out):
         try:
@@ -1334,7 +1334,7 @@ def round6_tests(x, P, L, pack_cmd, edit_json, no_tb):
     k = P("r6k")
     build(k, L("hello"))
     edit_json(k + "/pack.json", lambda j: j.update(inside="/x\0y"))
-    r2 = pack_cmd("run", k, "--reuse", "--in", "par", "--", "/bin/true", env=dict(os.environ, AOS_DAEMON=x.d.dir))
+    r2 = pack_cmd("run", k, "--reuse", "--in", "par", "--", "/bin/true", env=dict(os.environ, AOS_ROOT=x.d.dir))
     # L-1: very deep JSON in pack.json (pack show) and in an outer build.json (build --pack)
     dp = P("r6d")
     build(dp, L("hello"))

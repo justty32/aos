@@ -98,7 +98,7 @@ def pisandbox(work, quick):
         t = time.perf_counter()
         sb.d.start()
         out.append({"bench": "pisandbox", "case": "daemon-start", "ms": r2((time.perf_counter() - t) * 1000, 1),
-                    "how": "aos-daemon with daemon.json {} until it prints export AOS_DAEMON="})
+                    "how": "aos-daemon with daemon.json {} until it prints export AOS_ROOT="})
         marks, orig = [], sb.d.start_proc
 
         def timed(c, p):

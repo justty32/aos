@@ -79,7 +79,7 @@ struct ProcConfig {
 };
 
 // init（daemon 起的第一隻）碰 daemon 的目錄只有一種做法：目錄掛在它天空裡的 daemon_path（預設 /aos），有 cgroup 時
-// cgroup 夾在 dirname(daemon_path)/cgroup，一個 cap 都不給，AOS_DAEMON=daemon_path（ptrace 做法 11-26 收掉）
+// cgroup 夾在 dirname(daemon_path)/cgroup，一個 cap 都不給，AOS_ROOT=daemon_path（ptrace 做法 11-26 收掉）
 extern const char* const DEFAULT_DAEMON_PATH;   // "/aos"
 std::string init_daemon_path(const ProcConfig& c);   // daemon_path 或 /aos
 std::string init_cgroup_path(const ProcConfig& c);   // dirname(daemon_path)/cgroup

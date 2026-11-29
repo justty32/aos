@@ -6,6 +6,6 @@
 PACK=@PACK@
 k=$(dirname "$AOS_CD")
 if [ -n "$AOS_ROOT" ]; then
-    AOS_DAEMON=$AOS_ROOT exec "$PACK" run "$k" --reuse -- "$@"
+    exec "$PACK" run "$k" --reuse -- "$@"
 fi
 exec "$PACK" run "$k" -- "$@"

@@ -194,7 +194,7 @@ class Run:
                                   env=env, cwd="/")
         self.procs.append(self.d)
         line = self._line(10)
-        m = re.fullmatch(r"export AOS_DAEMON=/proc/(\d+)/cwd", line or "")
+        m = re.fullmatch(r"export AOS_ROOT=/proc/(\d+)/cwd", line or "")
         if not m:
             raise RuntimeError("daemon did not start: %r\n%s" % (line, read(self.err_path)))
         self.root = "/proc/%s/cwd" % m.group(1)

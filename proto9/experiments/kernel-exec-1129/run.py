@@ -90,7 +90,7 @@ class Daemon:
     def __init__(self, cfg_path, log):
         self.p = subprocess.Popen([DAEMON, cfg_path], stdout=subprocess.PIPE, stderr=open(log, "w"))
         line = self.p.stdout.readline().decode()
-        m = re.match(r"export AOS_DAEMON=(/proc/(\d+)/cwd)", line)
+        m = re.match(r"export AOS_ROOT=(/proc/(\d+)/cwd)", line)
         if not m:
             self.p.kill()
             raise SystemExit("aos-daemon did not start: %r (log %s)" % (line, log))
@@ -388,7 +388,7 @@ def main():
                       "/.aos/exec /usr/bin/true; echo rc2=$?; "
                       "ls /.aos/pack/exec; echo rc3=$?; cat /proc/self/cgroup")
         rc, so, se, _ = sh([PACK, "run", PK + "/kid", "--reuse", "--in", "par", "--name", "kid", "--", "/bin/sh", "-c",
-                            kid_script], env=dict(env0, AOS_DAEMON=R))
+                            kid_script], env=dict(env0, AOS_ROOT=R))
         OUT["5ef"] = so + se
         check("5e nested child (pack run --in par): /.aos/parent/exec starts a top-level proc with the parent's pack",
               "rc1=0" in so and re.search(r"/%s/p-kid\.s\d+-\d+/self" % re.escape(D.scope), so)
@@ -492,7 +492,7 @@ def main():
             "pack run REC1 -- STAMP (private daemon)": ([PACK, "run", PK + "/rec1", "--", STAMP], env0),
             "aos-run STAMP --kernel REC1 (entry = pack run)": ([AOS_RUN, STAMP, "--kernel", PK + "/rec1"], env0),
             "pack run REC1 --reuse -- STAMP (root daemon)": ([PACK, "run", PK + "/rec1", "--reuse", "--", STAMP],
-                                                            dict(env0, AOS_DAEMON=R)),
+                                                            dict(env0, AOS_ROOT=R)),
             "aos-run STAMP --kernel REC1, AOS_ROOT set (pack run --reuse)": ([AOS_RUN, STAMP, "--kernel", PK + "/rec1"], envr),
         }
         for k, v in runs.items():

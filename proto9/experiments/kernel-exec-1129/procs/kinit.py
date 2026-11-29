@@ -20,7 +20,7 @@ import struct
 import threading
 import time
 
-AOS = os.environ.get("AOS_DAEMON", "/aos")
+AOS = os.environ.get("AOS_ROOT", "/aos")
 SOCK = "/kreq/sock"
 KOUT = "/kout"
 HOST_KOUT = os.environ["KINIT_HOST_KOUT"]

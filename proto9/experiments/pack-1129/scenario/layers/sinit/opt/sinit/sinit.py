@@ -28,7 +28,7 @@ import sys
 import threading
 import time
 
-AOS = os.environ.get("AOS_DAEMON", "/aos")
+AOS = os.environ.get("AOS_ROOT", "/aos")
 T0 = time.monotonic()
 
 # limits (all can be changed in the config's "limits")

@@ -172,7 +172,7 @@ P 這次 1／100 層：fork 347／406 µs（量的行程比較胖，所以基準
 
 | 量什麼 | 值 | 怎麼量 | pi 在裡面會怎樣 |
 |---|---|---|---|
-| 起 daemon | 8～23 ms | `aos-daemon`、`daemon.json` 是 `{}`，到它印出 `export AOS_DAEMON=` | — |
+| 起 daemon | 8～23 ms | `aos-daemon`、`daemon.json` 是 `{}`，到它印出 `export AOS_ROOT=` | — |
 | 起一隻 llm kernel | 51 ms（最下面那隻）、56～67 ms（疊在上面的） | `ctl start` 到它的 `sock` 出現（python 起動佔大半） | — |
 | 起一隻 proc（只有 `/usr` 等） | ctl 回來 **0.99 ms**；跑完 `/usr/bin/true` 3.2 ms | 寫 `start CONFIG` 進 `ctl`（起好才回），再看 `procs/<名>/state` | pi 每叫一次 aos 起一隻 proc，只多約 1 ms |
 | 起一隻 proc（pi 的整片天空，13 筆） | ctl 回來 **1.06 ms**；跑完 3.2 ms | 同上 | 天空多幾筆幾乎不加時間 |

@@ -31,8 +31,8 @@ usage: aos-daemon DAEMON_CONFIG [flags]
 Starts without root: a new user namespace (you are uid 0 inside, plus your subuid range),
 a new PID namespace (the daemon is PID 1 there) and a new mount namespace. The daemon serves
 one directory and stands in it; once ready it prints
-    export AOS_DAEMON=/proc/<PID>/cwd
-on stdout. Only init gets AOS_DAEMON in its environment; other procs do not.
+    export AOS_ROOT=/proc/<PID>/cwd
+on stdout. Only init gets AOS_ROOT in its environment; other procs do not.
 The daemon itself then lives in a small world that holds only that directory (and the cgroup
 switches): /proc/<PID>/root shows nothing else.
 
@@ -40,10 +40,10 @@ init (CONFIG, same JSON format as `start`) is the first proc the daemon starts (
 Linux). It runs without a Landlock domain unless its config says "locks": {"landlock": true},
 and it must run as uid 0 in its ns (any other "uid": the daemon refuses to start, exit 2).
 The directory is mounted in its ns at "daemon_path" (default /aos; the cgroup directory, when
-there is one, at dirname(daemon_path)/cgroup), AOS_DAEMON=daemon_path, and it has no
+there is one, at dirname(daemon_path)/cgroup), AOS_ROOT=daemon_path, and it has no
 capabilities ("daemon_access": "ptrace" was removed: exit 2). Its own ns config may not use
 those two places (exit 2). A daemon config without "init" runs the daemon with no init: nobody
-gets AOS_DAEMON, and only the outside reaches the directory through /proc/<PID>/cwd.
+gets AOS_ROOT, and only the outside reaches the directory through /proc/<PID>/cwd.
 
 aos-daemon is meant for Linux 6.12 or newer (Landlock ABI 6). On older Linux it runs, and
 `status` says the risks in a landlock_warning line: procs with the same uid can signal each

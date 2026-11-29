@@ -94,7 +94,7 @@ class Daemon:
         self.p = subprocess.Popen(argv, stdout=subprocess.PIPE, stdin=stdin,
                                   stderr=open(self.err_path, "w"), cwd=cwd)
         self.line = self._line(wait)
-        m = re.fullmatch(r"export AOS_DAEMON=/proc/(\d+)/cwd", self.line or "")
+        m = re.fullmatch(r"export AOS_ROOT=/proc/(\d+)/cwd", self.line or "")
         self.pid = int(m.group(1)) if m else None
         self.root = "/proc/%d/cwd" % self.pid if self.pid else None
         STARTED.append((self.p, self.pid))
@@ -174,7 +174,7 @@ class Daemon:
 
 
 def init_file(d, timeout=5.0):
-    """init 起來時寫的 init-<PID>.txt（第一行 $AOS_DAEMON/status、root …、proc1 …）。"""
+    """init 起來時寫的 init-<PID>.txt（第一行 $AOS_ROOT/status、root …、proc1 …）。"""
     kf = wait_for(lambda: [n for n in os.listdir(d.dir) if n.startswith("init-")], timeout)
     return wait_for(lambda: read(os.path.join(d.dir, kf[0])), timeout) if kf else ""
 
@@ -216,7 +216,7 @@ def t_basic():
           sorted(os.listdir(d.root)) == [".aos", "ctl", "events", "procs", "status"],
           sorted(os.listdir(d.root)))
     kt = init_file(d)
-    check("basic: init reads $AOS_DAEMON/status, AOS_DAEMON is /aos", kt.startswith("ok pid_ns: 1") and "\nroot /aos\n" in kt, kt)
+    check("basic: init reads $AOS_ROOT/status, AOS_ROOT is /aos", kt.startswith("ok pid_ns: 1") and "\nroot /aos\n" in kt, kt)
     caps = re.search(r"CapEff:\s+(\w+)", read("/proc/%d/status" % d.hostpid("main"))).group(1)
     check("basic: init has no capabilities", int(caps, 16) == 0, caps)
     check("basic: SIGTERM -> daemon exits 0", d.stop() == 0)
@@ -649,7 +649,9 @@ def t_teardown():
 
 def t_access():
     """init 怎麼碰 daemon 的目錄：天空裡的 /aos、零 caps（daemon_access ptrace 11-26 收掉，寫了起不來）。"""
-    d = Daemon("access")
+    # init 的設定自己寫了 AOS_ROOT 與舊名 AOS_DAEMON：AOS_ROOT 照樣是 daemon_path（/aos），AOS_DAEMON 是一般變數
+    d = Daemon("access", init_extra={"env": {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": "/",
+                                             "AOS_ROOT": "/bogus", "AOS_DAEMON": "/old"}})
     if not check("access: daemon up", d.pid, d.err()):
         return
     started(d, "main")
@@ -659,7 +661,7 @@ def t_access():
     c = caps_of(hp)
     check("access: mount mode: init has zero capabilities (inh, prm, eff, bnd, amb)", not any(c.values()), c)
     kt = init_file(d)
-    check("access: AOS_DAEMON=/aos, reads /aos/status", kt.startswith("ok pid_ns: 1") and "\nroot /aos\n" in kt, kt)
+    check("access: AOS_ROOT=/aos, reads /aos/status", kt.startswith("ok pid_ns: 1") and "\nroot /aos\n" in kt, kt)
     check("access: ... and cannot read /proc/1/cwd (EACCES)", "\nproc1 err EACCES\n" in kt, kt)
     table = [l.split() for l in d.fact("main", "ns").splitlines()]
     cg_on = not s.get("cgroup", "off").startswith("off")
@@ -698,16 +700,25 @@ def t_access():
     a2 = d.ask("ctl forget w")
     check("access: init kills and forgets; /aos/procs/w is gone for it", a == "ok" and a2 == "ok" and
           d.ask("/aos/procs/w") == "err ENOENT", (a, a2))
-    # 非 init 的：沒有 /aos、讀不到 /proc/1/cwd、沒有 AOS_DAEMON
-    d.ctl("start " + config(d.dir, "np", ["probe", "/out", "np", "/aos", "/proc/1/cwd/status", "env:AOS_DAEMON",
+    # 非 init 的：沒有 /aos、讀不到 /proc/1/cwd、沒有 AOS_ROOT
+    d.ctl("start " + config(d.dir, "np", ["probe", "/out", "np", "/aos", "/proc/1/cwd/status", "env:AOS_ROOT",
                                            "env:AOS_NAME", "/cgroup"]))
     res = wait_for(lambda: os.path.exists(os.path.join(d.dir, "np.txt")) and read(os.path.join(d.dir, "np.txt")), 5) or ""
     got = {l.split(" ")[0]: " ".join(l.split(" ")[1:]) for l in res.strip().splitlines()}
     check("access: non-main proc has no /aos", got.get("/aos") == "err ENOENT", got)
     check("access: non-main proc has no /cgroup", got.get("/cgroup") == "err ENOENT", got)
     check("access: non-main proc cannot read /proc/1/cwd", got.get("/proc/1/cwd/status") == "err EACCES", got)
-    check("access: non-main proc gets no AOS_DAEMON (but gets AOS_NAME)",
-          got.get("env:AOS_DAEMON") == "err unset" and got.get("env:AOS_NAME") == "ok np", got)
+    check("access: non-main proc gets no AOS_ROOT (but gets AOS_NAME)",
+          got.get("env:AOS_ROOT") == "err unset" and got.get("env:AOS_NAME") == "ok np", got)
+    # 設定裡寫了 AOS_ROOT、AOS_NAME：拿掉（AOS_NAME 換成 daemon 給的）；舊名 AOS_DAEMON（11-26～11-30 的名字）照傳【擬】
+    d.ctl("start " + config(d.dir, "np2", ["probe", "/out", "np2", "env:AOS_ROOT", "env:AOS_NAME", "env:AOS_DAEMON"],
+                            env={"PATH": "/usr/bin:/bin", "AOS_ROOT": "/bogus", "AOS_NAME": "fake", "AOS_DAEMON": "/old"}))
+    res = wait_for(lambda: os.path.exists(os.path.join(d.dir, "np2.txt")) and read(os.path.join(d.dir, "np2.txt")), 5) or ""
+    got = {l.split(" ")[0]: " ".join(l.split(" ")[1:]) for l in res.strip().splitlines()}
+    check("access: a config that sets AOS_ROOT for a non-main proc has it removed; AOS_NAME is the daemon's; "
+          "the old name AOS_DAEMON is an ordinary variable",
+          got.get("env:AOS_ROOT") == "err unset" and got.get("env:AOS_NAME") == "ok np2" and
+          got.get("env:AOS_DAEMON") == "ok /old", got)
     bad = config(d.dir, "dacc", ["sleep"], daemon_access="mount")
     r = d.ctl("start " + bad)
     check("access: daemon_access in a non-main config -> EIO, failed ConfigBad",
@@ -817,7 +828,7 @@ def t_stdio():
     time.sleep(0.2)
     check("stdio: with only stderr set it lands in the file, stdout goes nowhere",
           r == (0, "done", "-") and read(fe2) == "CHATTER-ERR\n" and "CHATTER" not in d.err(), r)
-    check("stdio: the daemon's stdout stays at the export line only", d.line.startswith("export AOS_DAEMON="))
+    check("stdio: the daemon's stdout stays at the export line only", d.line.startswith("export AOS_ROOT="))
     d.stop()
 
 
@@ -882,7 +893,7 @@ def t_dconf():
         check("dconf: ... procs/inl/config is '<daemon.json>#/init'", d.fact("inl", "config") == dj + "#/init\n",
               d.fact("inl", "config"))
         kt = init_file(d)
-        check("dconf: ... and it reads $AOS_DAEMON/status", kt.startswith("ok pid_ns: 1"), kt)
+        check("dconf: ... and it reads $AOS_ROOT/status", kt.startswith("ok pid_ns: 1"), kt)
         d.stop()
 
     # 設定檔的值，與命令列蓋過它
@@ -1258,12 +1269,12 @@ def t_noinit():
           s.get("init_state", "").startswith("none") and s.get("init_access") == "-", s)
     check("noinit: procs/ is empty", os.listdir(d.root + "/procs") == [] and s.get("procs") == "0", os.listdir(d.root + "/procs"))
     check("noinit: the daemon logs that it has no init", "no init" in d.err(), d.err()[-300:])
-    r = d.ctl("start " + config(d.dir, "np", ["probe", "/out", "np", "env:AOS_DAEMON", "env:AOS_NAME", "/aos", "/proc/1/cwd/status"]))
+    r = d.ctl("start " + config(d.dir, "np", ["probe", "/out", "np", "env:AOS_ROOT", "env:AOS_NAME", "/aos", "/proc/1/cwd/status"]))
     check("noinit: start from outside (/proc/<PID>/cwd/ctl) works", r == (0, "done", "-") and started(d, "np"), r)
     res = wait_for(lambda: os.path.exists(os.path.join(d.dir, "np.txt")) and read(os.path.join(d.dir, "np.txt")), 5) or ""
     got = {l.split(" ")[0]: " ".join(l.split(" ")[1:]) for l in res.strip().splitlines()}
-    check("noinit: the proc gets no AOS_DAEMON (AOS_NAME yes), no /aos, no /proc/1/cwd",
-          got.get("env:AOS_DAEMON") == "err unset" and got.get("env:AOS_NAME") == "ok np" and got.get("/aos") == "err ENOENT" and
+    check("noinit: the proc gets no AOS_ROOT (AOS_NAME yes), no /aos, no /proc/1/cwd",
+          got.get("env:AOS_ROOT") == "err unset" and got.get("env:AOS_NAME") == "ok np" and got.get("/aos") == "err ENOENT" and
           got.get("/proc/1/cwd/status") == "err EACCES", got)
     r1 = d.ctl("kill np KILL")
     wait_for(lambda: d.fact("np", "state") == "dead\n", 5)
@@ -1326,7 +1337,7 @@ def t_dpath():
     cg_on = not s.get("cgroup", "off").startswith("off")
     check("dpath: status init_access: mount /run/aos", s.get("init_access") == "mount /run/aos", s)
     kt = init_file(d)
-    check("dpath: AOS_DAEMON=/run/aos and init reads $AOS_DAEMON/status", kt.startswith("ok pid_ns: 1") and "\nroot /run/aos\n" in kt, kt)
+    check("dpath: AOS_ROOT=/run/aos and init reads $AOS_ROOT/status", kt.startswith("ok pid_ns: 1") and "\nroot /run/aos\n" in kt, kt)
     table = [l.split() for l in d.fact("main", "ns").splitlines()]
     check("dpath: ns rows at the configured places ('aos - /run/aos rw'%s)" % (", cgroup at /run/cgroup" if cg_on else ""),
           ["aos", "-", "/run/aos", "rw"] in table and (not cg_on or ["cgroup", s["cgroup"], "/run/cgroup", "rw"] in table) and
@@ -1396,7 +1407,7 @@ def t_ilandlock():
           "init asked for it" in locks, locks)
     check("ilandlock: ... and still no capabilities", not any(caps_of(d.hostpid("main")).values()))
     kt = init_file(d)
-    check("ilandlock: init reads $AOS_DAEMON/status", kt.startswith("ok pid_ns: 1") and "\nroot /aos\n" in kt, kt)
+    check("ilandlock: init reads $AOS_ROOT/status", kt.startswith("ok pid_ns: 1") and "\nroot /aos\n" in kt, kt)
     cw = config(d.dir, "w", ["sleep"], locks={"cgroup": {"pids.max": "20"}} if cg_on else {})
     a = d.ask("ctl start " + cw)
     check("ilandlock: init starts a proc through /aos/ctl", a == "ok" and d.fact("w", "state") == "alive\n", a)
@@ -1537,7 +1548,7 @@ def t_seccomp():
     hp = d.hostpid("main")
     check("seccomp: init: /proc status shows mode 2 and one more filter than the outside", seccomp_filters(hp) == ("2", mine + 1),
           (seccomp_filters(hp), mine))
-    check("seccomp: init still does its job with the built-in list (reads $AOS_DAEMON/status)", init_file(d).startswith("ok pid_ns: 1"))
+    check("seccomp: init still does its job with the built-in list (reads $AOS_ROOT/status)", init_file(d).startswith("ok pid_ns: 1"))
     r = d.ask("ctl start " + config(d.dir, "via", ["sleep"]))
     check("seccomp: ... and starts a proc through its ctl", r == "ok" and started(d, "via"), r)
     check("seccomp: the daemon itself has no filter of its own (only what it inherited)", seccomp_filters(d.pid)[1] == mine,
@@ -1655,7 +1666,7 @@ def t_seccomp():
     lst = write_json(os.path.join(TMP, "seccomp-ilist", "deny.json"), {"default": "allow", "deny": ["kcmp"]})
     d = Daemon("seccomp-ilist", ["isys", "/out", "kcmp", "personality_aslr"], init_extra={"locks": {"seccomp": lst}})
     got = results(d, "isys") if d.pid else {}
-    check("seccomp: init with its own list: kcmp EPERM, personality(ADDR_NO_RANDOMIZE) ok, still reads $AOS_DAEMON",
+    check("seccomp: init with its own list: kcmp EPERM, personality(ADDR_NO_RANDOMIZE) ok, still reads $AOS_ROOT",
           got.get("kcmp") == "err EPERM" and got.get("personality_aslr") == "ok" and init_file(d).startswith("ok pid_ns: 1"), got)
     d.stop()
 
@@ -2226,7 +2237,7 @@ def t_rinit():
           r == (0, "done", "-") and s.get("init_state") == "alive" and s.get("init_restarts") == "0" and
           s.get("init_deaths_in_window") == "0" and d.fact("main", "state") == "alive\n" and d.hostpid("main") != hp, (r, s))
     kt = wait_for(lambda: read(os.path.join(d.dir, "init-%d.txt" % ns_pid(d, "main"))), 5) or ""   # init 記的是它自己看到的 PID
-    check("rinit: it is a real init: AOS_DAEMON=/aos, reads /aos/status; /aos in its ns", kt.startswith("ok pid_ns: 1") and
+    check("rinit: it is a real init: AOS_ROOT=/aos, reads /aos/status; /aos in its ns", kt.startswith("ok pid_ns: 1") and
           "\nroot /aos\n" in kt and ["aos", "-", "/aos", "rw"] in [l.split() for l in d.fact("main", "ns").splitlines()], kt)
     check("rinit: stderr says restart-init", "restart-init: starting init main" in d.err(), d.err()[-300:])
     hp = d.hostpid("main")
@@ -2820,11 +2831,11 @@ def t_inpack():
     check("inpack: bad usage -> EINVAL ArgumentsBad", r2[0] == errno.EINVAL and r3[0] == errno.EINVAL and
           (r2[2] or "").startswith("ArgumentsBad") and (r3[2] or "").startswith("ArgumentsBad"), (r2, r3))
     # init 的包：沒有 daemon 的目錄、沒有 cgroup 夾；init 自己經 /aos/ctl 叫得到
-    a = d.ask("ctl start -in main " + kid(d, "c7", ["probe", "/out", "c7", "/aos", "/cgroup", "env:AOS_DAEMON", "/out/main.json"]))
+    a = d.ask("ctl start -in main " + kid(d, "c7", ["probe", "/out", "c7", "/aos", "/cgroup", "env:AOS_ROOT", "/out/main.json"]))
     got = results(d, "c7")
     check("inpack: init asks through /aos/ctl: start -in main -> ok", a == "ok", a)
-    check("inpack: a child of init has no /aos, no /cgroup, no AOS_DAEMON (but init's other binds)",
-          got.get("/aos") == "err ENOENT" and got.get("/cgroup") == "err ENOENT" and got.get("env:AOS_DAEMON") == "err unset" and
+    check("inpack: a child of init has no /aos, no /cgroup, no AOS_ROOT (but init's other binds)",
+          got.get("/aos") == "err ENOENT" and got.get("/cgroup") == "err ENOENT" and got.get("env:AOS_ROOT") == "err unset" and
           got.get("/out/main.json", "").startswith("ok"), got)
     check("inpack: ... its ns.json has no aos or cgroup row", not any(j["type"] in ("aos", "cgroup") for j in json.loads(d.fact("c7", "ns.json"))))
     # 殺 parent、parent 死
@@ -4827,7 +4838,7 @@ def t_jstart():
     check("jstart: a plain start path is still shown in cmd and the error (%s)" % r[2],
           d.status().get("aos_ctl_cmd") == "start /nonexistent/plain.json" and (r[2] or "").startswith("ConfigUnreadable /nonexistent/plain.json:"), r)
 
-    # init 也能用（經 $AOS_DAEMON/ctl）
+    # init 也能用（經 $AOS_ROOT/ctl）
     a = d.ask("ctl " + js(cfg("ji")))
     check("jstart: init writes start -json to its ctl -> ok, started", a == "ok" and started(d, "ji"), a)
     check("jstart: in the end the env shows nowhere", not leaks(), leaks())
@@ -4908,7 +4919,7 @@ def t_events():
           s.get("last_seq", 0) >= 2 and s.get("kept") == s.get("last_seq") and s.get("bytes", 0) > 0 and s.get("dropped") == 0,
           d.status().get("events"))
     ev = EvReader(d.root + "/events")
-    check("events: outside opens $AOS_DAEMON/events and waits too (readers 2, waiting 2)",
+    check("events: outside opens $AOS_ROOT/events and waits too (readers 2, waiting 2)",
           wait_for(lambda: ev_stats(d).get("waiting") == 2 and ev_stats(d).get("readers") == 2, 5), ev_stats(d))
 
     # 普通 proc 碰不到

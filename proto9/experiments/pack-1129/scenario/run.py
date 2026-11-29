@@ -363,7 +363,7 @@ def main():
                                       stdin=subprocess.DEVNULL)
         end = time.monotonic() + 15
         while time.monotonic() < end and daemon_cg is None and daemon.poll() is None:
-            m = re.search(r"export AOS_DAEMON=(/proc/\d+/cwd)", open(os.path.join(T, "daemon.out")).read())
+            m = re.search(r"export AOS_ROOT=(/proc/\d+/cwd)", open(os.path.join(T, "daemon.out")).read())
             if m:
                 try:
                     st = open(os.path.join(m.group(1), "status")).read()

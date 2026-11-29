@@ -16,7 +16,7 @@ import sys
 import threading
 import time
 
-AOS = os.environ.get("AOS_DAEMON", "/aos")
+AOS = os.environ.get("AOS_ROOT", "/aos")
 MODE = os.environ.get("SCN_MODE", "agent-init")
 HOST_WORK = os.environ.get("SCN_HOST_WORK")  # agent-init only: where /work is on the host (ctl start wants a host path)
 POLL = float(os.environ.get("SCN_POLL", "0.2"))

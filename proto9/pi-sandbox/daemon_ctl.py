@@ -65,7 +65,7 @@ class Daemon:
                     break
                 buf += c
         line = buf.decode(errors="replace").split("\n")[0]
-        m = re.fullmatch(r"export AOS_DAEMON=/proc/(\d+)/cwd", line)
+        m = re.fullmatch(r"export AOS_ROOT=/proc/(\d+)/cwd", line)
         if not m:
             self.stop()
             raise DaemonError("aos-daemon did not start (%r): %s" % (line, read(self.err_path).strip()[-500:]))

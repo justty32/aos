@@ -1758,9 +1758,9 @@ std::string spawn(const ProcConfig& cfg, bool init, long seq, Spawned& out, cons
     // exec 要的東西 fork 之前備好
     std::vector<std::string> env = cfg.env;
     if (env.empty()) env = {"PATH=/usr/local/bin:/usr/bin:/bin", "HOME=/"};
-    std::erase_if(env, [](const std::string& e) { return e.rfind("AOS_DAEMON=", 0) == 0 || e.rfind("AOS_NAME=", 0) == 0; });
-    // AOS_DAEMON 只給 init：其他 proc 讀不到 daemon 的目錄，給了反而誤導【擬】
-    if (init) env.push_back("AOS_DAEMON=" + init_daemon_path(cfg));
+    std::erase_if(env, [](const std::string& e) { return e.rfind("AOS_ROOT=", 0) == 0 || e.rfind("AOS_NAME=", 0) == 0; });
+    // AOS_ROOT（根 kernel 的資料夾；11-26～11-30 叫 AOS_DAEMON）只給 init：其他 proc 讀不到 daemon 的目錄，給了反而誤導【擬】
+    if (init) env.push_back("AOS_ROOT=" + init_daemon_path(cfg));
     env.push_back("AOS_NAME=" + cfg.name);
     std::vector<std::string> args = cfg.argv;
     std::vector<char*> argv, envp;
