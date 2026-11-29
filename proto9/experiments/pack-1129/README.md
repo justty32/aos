@@ -262,6 +262,8 @@ daemon 那邊什麼都不用改：`/run` 的 bind 本來就連底下的掛載（
 
 ## 在另一隻 pack 的包裡起（`--inside`、`--in`；11-29，使用者第 5 題甲）
 
+> **⚠ 第二次審查（11-29）又找到一個高風險，還沒修**：PARENT 可以先開自己的 user namespace 再 `chroot` 到自己可寫的地方，daemon 照 `/proc/<pid>/root` 把那裡當 PARENT 的根，前面修掉的「child 拿到 PARENT 沒有的」（被遮的名字與內容、可寫的 `.git`）會復發（N1）。**修好、再審沒有高風險之前，只能用在信得過的 PARENT 上。** 下面「修了」說的是第一次審查的 6 條。細節：[thinking pack實驗-1129 第 14.2 節](../../../proto8/thinking/2026-11/29/pack實驗-1129.md#142-第二次審查fable只讀-2b1631ab6一個新的高風險)。
+
 > **11-29 審查的漏洞修了**（aos-daemon 那邊：child 的天空改成進 PARENT 的 mount namespace、照它真的掛載樹複製，不再照路徑字串重放；child 給的路徑在 PARENT 裡開、一段 symlink 都不准經過、用 PARENT 的 uid 算權限）：PARENT 放 symlink、改資料夾名字、靠掛載先後，都拿不到 PARENT 自己沒有的了。跟著改的一樣：child 的 `stdout`、`stderr` 現在也是 PARENT 天空裡的路徑，`pack run --in` 把它們放在 PARENT 的 `/tmp/.pack-<名>.out`／`.err`、從外面經 `/proc/<PARENT 的 PID>/root` 讀（PARENT 看得到、改得到這兩個檔）。留下的限制（Landlock ABI 小於 6 時 abstract socket 兩邊互通；child 沒自己的 `memory.max` 時能把整包推到 OOM）與細節見 [aos-daemon 的 README](../../cpp/aos-daemon/README.md)「在另一隻的包裡起」、[thinking pack實驗-1129 第 14 節](../../../proto8/thinking/2026-11/29/pack實驗-1129.md#14-第-1-題甲start--in做完與審查結果)。
 
 aos-daemon 加了 `start -in PARENT CONFIG`（見 [aos-daemon 的 README](../../cpp/aos-daemon/README.md)「在另一隻的包裡起」）：child 的 cgroup 開在 PARENT 的夾底下、天空是 PARENT 那棵掛載樹的複本再加 child 自己的條目（**路徑是 PARENT 天空裡的**）、PARENT 是 `net none` 時進同一份 network namespace、先上 PARENT 的 seccomp、PARENT 死了 child 跟著走。pack 這邊接上兩樣：
