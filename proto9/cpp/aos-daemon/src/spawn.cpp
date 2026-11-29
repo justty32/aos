@@ -1084,6 +1084,8 @@ long attach_tree(int clone, int root, const std::string& dst) {
         //     「搬了不能多拿權限」檢查照樣跑，proc 自己再疊的層（規則不一樣）照樣擋；
         //   - 規則掛在 "/" 這個 inode 上，Landlock 從路徑往上走到根都會經過它，之後 ctl mount 加的掛載也算在內；從根外面拿到的
         //     fd（不經過 "/"）拿不到 REFER，只是更嚴，不是更鬆。
+        //   - 這條靠的是「"/" 上面不會再掛東西」：設定的 dst "/" 與 `ctl mount … /` 現在都拒。哪天准了，蓋上來的掛載的根不是這個
+        //     inode，規則就悄悄對不到（往關的方向壞：跨夾又變回 EXDEV，不會變鬆），要記得一起改這裡（REFER 審查 11-29）。
         // ABI 1 沒有 REFER（列進 handled 會 EINVAL）：照舊只管 MAKE_BLOCK、不加規則，跨夾照舊 EXDEV，locks 裡寫明
         bool refer = !cfg.landlock_scoped && W.landlock_abi >= 2;
         LandlockAttr a{cfg.landlock_scoped ? 0

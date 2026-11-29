@@ -648,6 +648,8 @@ def nested_layer(dirs):
 def refer_ops(ops):
     """refer 組（REFER，使用者 11-29 准）：照 ops（JSON 陣列，一項 [動作, 參數…]）做，一項一行「動作 參數… ok|err ENAME」。
     動作：mkdir P、file P、rename A B、link A B、blk P（mknod 區塊裝置 7,0）、exists P、
+    flink A B（linkat(AT_FDCWD, A, AT_FDCWD, B, AT_SYMLINK_FOLLOW)：A 可以是 /proc/self/fd/N）、wait P（等 P 出現，最多 30 秒；
+    沒等到回 err ETIMEDOUT）、put P TEXT（寫入 TEXT）；參數裡有 * 的先把到最後一段有 * 的為止照 glob 換成第一個對到的（結果那行照原樣寫）、
     nested [[夾, lo|hi]…] [子動作…]（在孩子裡先疊一層自己的 Landlock，見 nested_layer，再做子動作；結果前面加「  」）。"""
     import json
     res = []
@@ -676,6 +678,17 @@ def refer_ops(ops):
             os.waitpid(pid, 0)
             res.extend(buf.decode().splitlines())
             continue
+        if any(isinstance(x, str) and "*" in x for x in op[1:]):
+            import glob
+
+            def expand(x):
+                if not isinstance(x, str) or "*" not in x:
+                    return x
+                parts = x.split("/")
+                k = max(i for i, q in enumerate(parts) if "*" in q) + 1
+                hits = sorted(glob.glob("/".join(parts[:k])))
+                return "/".join([hits[0]] + parts[k:]) if hits else x
+            op = [op[0]] + [expand(x) for x in op[1:]]
         try:
             if op[0] == "mkdir":
                 os.makedirs(op[1], exist_ok=True)
@@ -691,6 +704,20 @@ def refer_ops(ops):
                 os.mknod(op[1], stat.S_IFBLK | 0o600, os.makedev(7, 0))
             elif op[0] == "exists":
                 os.lstat(op[1])
+            elif op[0] == "flink":
+                ctypes, c = libc()
+                if c.linkat(-100, op[1].encode(), -100, op[2].encode(), 0x400) != 0:   # AT_FDCWD, AT_SYMLINK_FOLLOW
+                    e = ctypes.get_errno()
+                    raise OSError(e, os.strerror(e))
+            elif op[0] == "wait":
+                end = time.monotonic() + 30
+                while not os.path.exists(op[1]):
+                    if time.monotonic() > end:
+                        raise OSError(errno.ETIMEDOUT, "wait")
+                    time.sleep(0.02)
+            elif op[0] == "put":
+                with open(op[1], "w") as f:
+                    f.write(op[2])
             res.append("%s ok" % label)
         except OSError as e:
             res.append("%s err %s" % (label, errname(e)))

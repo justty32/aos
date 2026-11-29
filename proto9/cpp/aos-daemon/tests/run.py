@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # run.py：aos-daemon 的測試——不用 root 起來、export 那行、/proc/<PID>/cwd 與 /proc/<PID>/root、start/kill/forget、退出碼、天空表對 mountinfo、Landlock、cgroup、跑的時候掛卸、init 重起規則、整片跟著 daemon 走、init 經 /aos 碰目錄（ptrace 收掉）、procs/<名>/ 是真的夾、daemon 設定檔、結束寬限、起動那一層死了留下、forget -k、改名 init、沒有 init、到重起上限留著、daemon_path、init 進 Landlock、exit_code、net none／host、seccomp（內建的擋單、off、自己的名單）、疊 daemon 量到的界線、--cgroup PATH、停止訊號只收外面與 init 送的、普通 proc 經 init 的 /proc/<PID>/root 進不去、bind 來源卡住時不跟著卡、ns.json 的 by／at、overlay、overlay 的 lower 一層一層給（沒有 255 字上限）、合併目錄 B、restart-init、介面宣告、舊版 Linux 的警告、bind 的 beneath、ns.json 的 real、init 重起前清舊 cgroup、daemon 握著的那一層跟著外面掛卸（slave）、外面沒有 /tmp、kill 送給整個 cgroup／行程組、tmpfs 與根的 size、太深的 json、每隻自己的 IPC namespace、照 Codex 與 srt 的逃脫測試改寫的一組、在另一隻的包裡起（start -in）、向網路 proc 要網路、主行程自己 unshare 之後 ctl mount 不跟進去、net proc 的審查修補、ctl mount／umount 的第三次審查修補（livemount）、Landlock 准 REFER（同一個可寫掛載裡跨夾搬與連）、沒有殘留。
-# 用法：python3 tests/run.py [組名…]；組：basic procs nsconf ns landlock cgroup mount modes restart teardown access dirs stdio dconf grace pdeath forgetk rename noinit rlstay dpath ilandlock exitcode net seccomp nest cgpath sigsrc ipath stuck nsby overlay ovlayers merge rinit iface oldlinux beneath real irestart slave notmp killgrp tsize jdepth ipc escape inpack inpacksec netproc livens netrev livemount refer（最後一定跑 leftovers）
+# 用法：python3 tests/run.py [組名…]；組：basic procs nsconf ns landlock cgroup mount modes restart teardown access dirs stdio dconf grace pdeath forgetk rename noinit rlstay dpath ilandlock exitcode net seccomp nest cgpath sigsrc ipath stuck nsby overlay ovlayers merge rinit iface oldlinux beneath real irestart slave notmp killgrp tsize jdepth ipc escape inpack inpacksec netproc livens netrev livemount refer refer2（最後一定跑 leftovers）
 import errno, json, os, re, select, shutil, signal, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -3941,6 +3941,160 @@ def t_refer():
     d.stop()
 
 
+def t_refer2():
+    """REFER 審查（fable 只讀，11-29）L-1：只手動量過的幾條補成測試——ctl mount 後來加的掛載、start -in 的 child、從根外面來的
+    stdio fd、/proc 與 /dev、蓋單一個檔的唯讀 bind、locks.landlock true 的 init 在 /aos 與 /cgroup、蓋住的地方放了東西；
+    外加舊的中風險 M-1（多層的遮罩可以靠改上層夾的名字繞過）：照「現在的行為」寫、標 KNOWN M-1，不修（要協調的人定）。"""
+    d = Daemon("refer2")
+    if not check("refer2: daemon up", d.pid and started(d, "main"), d.err()):
+        return
+    abi = int(d.status().get("landlock_abi", "0"))
+    if abi < 2:
+        check("refer2: (skip) this Linux is ABI %d (no REFER)" % abi, True)
+        d.stop()
+        return
+    h = os.path.join(d.dir, "h")
+    for p in ("rw/b", "rw/hid2", "rw/hid3", "rw/sub/git/hooks", "rw/sub2/hid", "rw/top", "late/a", "late/b", "lro/a",
+              "cover3", "gitro/hooks", "ro1", "pa/sub/a", "pa/sub/b", "pa2", "pacov/d"):
+        os.makedirs(os.path.join(h, p), exist_ok=True)
+    for p, t in (("rw/hid2/secret", "orig"), ("rw/hid3/secret", "orig"), ("cover3/secret", "cover"), ("rw/onefile", "x"),
+                 ("ro1/onefile", "ro"), ("lro/a/f", "x"), ("late/a/f", "x"), ("rw/sub2/hid/secret", "orig"),
+                 ("gitro/hooks/pre-commit.sample", "sample"), ("pacov/f", "x"), ("pa/sub/a/f", "x")):
+        with open(os.path.join(h, p), "w") as f:
+            f.write(t)
+    ns = base_ns(d.dir) + [bind(h + "/rw", "/w", True)]
+    go = os.path.join(d.dir, "lm.go")
+
+    # 1. ctl mount 後來加的掛載：/late（-w）裡跨夾行；/late 到 /w、/tmp EXDEV；/w 底下後來掛的唯讀：搬出來 EXDEV、掛載點 EBUSY
+    ops = [["wait", "/out/lm.go"],
+           ["rename", "/late/a/f", "/late/b/f"], ["link", "/late/b/f", "/late/a/g"], ["rename", "/late/a", "/late/b/a"],
+           ["file", "/late/x"], ["rename", "/late/x", "/w/x"], ["link", "/late/x", "/w/x"], ["rename", "/late/x", "/tmp/x"],
+           ["link", "/late/x", "/tmp/x"], ["file", "/w/y"], ["rename", "/w/y", "/late/y"],
+           ["rename", "/w/lro/a/f", "/w/b/f"], ["link", "/w/lro/a/f", "/w/b/f"], ["rename", "/w/lro/a/f", "/w/lro/f"],
+           ["rename", "/w/lro", "/w/b/lro"], ["rename", "/w/lro", "/w/lro2"]]
+    r = d.ctl("start " + config(d.dir, "lm", ["refer", "/out", "lm", json.dumps(ops)], ns=ns))
+    r1 = d.ctl("mount lm -w %s /late" % (h + "/late"))
+    r2 = d.ctl("mount lm %s /w/lro" % (h + "/lro"))
+    write_json(go, "go")
+    got = refer_results(d, "lm")
+    check("refer2: ctl mount -w /late and ro /w/lro after start: done", r == r1 == r2 == (0, "done", "-"), (r, r1, r2))
+    check("refer2: ... cross-dir rename, link, dir move inside the late -w mount: ok", *refer_want(got, {
+        "rename /late/a/f /late/b/f": "ok", "link /late/b/f /late/a/g": "ok", "rename /late/a /late/b/a": "ok"}, "late"))
+    check("refer2: ... seen from the host", os.path.exists(h + "/late/b/f") and os.path.exists(h + "/late/b/a/g") and
+          os.stat(h + "/late/b/f").st_ino == os.stat(h + "/late/b/a/g").st_ino)
+    check("refer2: ... late mount <-> /w and /tmp: rename and link EXDEV", *refer_want(got, {
+        "rename /late/x /w/x": "err EXDEV", "link /late/x /w/x": "err EXDEV", "rename /late/x /tmp/x": "err EXDEV",
+        "link /late/x /tmp/x": "err EXDEV", "rename /w/y /late/y": "err EXDEV"}, "latex"))
+    check("refer2: ... late read-only mount under /w: out EXDEV, inside EROFS, its mount point EBUSY", *refer_want(got, {
+        "rename /w/lro/a/f /w/b/f": "err EXDEV", "link /w/lro/a/f /w/b/f": "err EXDEV", "rename /w/lro/a/f /w/lro/f": "err EROFS",
+        "rename /w/lro /w/b/lro": "err EBUSY", "rename /w/lro /w/lro2": "err EBUSY"}, "lro"))
+    d.ctl("kill lm KILL")
+
+    # 2. start -in 的 child：在它 rw bind 的 parent 夾裡跨夾行；到 /tmp、/out、另一個抄來的掛載 EXDEV；抄來的唯讀遮罩 EROFS；mknod EACCES
+    pns = base_ns(d.dir) + [bind(h + "/pa", "/w", True), bind(h + "/pa2", "/w2", True), bind(h + "/pacov", "/w/cov")]
+    r = d.ctl("start " + config(d.dir, "pa", ["refer", "/out", "pa", "[]"], ns=pns))
+    cops = [["rename", "/c/a/f", "/c/b/f"], ["link", "/c/b/f", "/c/a/g"], ["file", "/c/x"],
+            ["rename", "/c/x", "/tmp/x"], ["link", "/c/x", "/tmp/x"], ["rename", "/c/x", "/out/ch-x"], ["link", "/c/x", "/out/ch-x"],
+            ["rename", "/c/x", "/w2/x"], ["link", "/c/x", "/w2/x"], ["rename", "/c/x", "/w/x"],
+            ["rename", "/w/cov/f", "/w/cov/d/f"], ["link", "/w/cov/f", "/w/cov/d/g"], ["blk", "/c/blk"], ["blk", "/tmp/blk"]]
+    rc = d.ctl("start -in pa " + kid(d, "ch", ["refer", "/out", "ch", json.dumps(cops)], [bind("/w/sub", "/c", True)]))
+    got = refer_results(d, "ch")
+    check("refer2: start -in child with an rw bind of the parent's dir: started", r == rc == (0, "done", "-"), (r, rc, d.err()[-300:]))
+    check("refer2: ... cross-dir rename and link in its rw bind: ok (host sees it)", refer_want(got, {
+        "rename /c/a/f /c/b/f": "ok", "link /c/b/f /c/a/g": "ok"}, "ch")[0] and os.path.exists(h + "/pa/sub/b/f") and
+          os.stat(h + "/pa/sub/b/f").st_ino == os.stat(h + "/pa/sub/a/g").st_ino, got)
+    check("refer2: ... child bind -> /tmp, /out, another copied mount (/w2, and /w of the same host dir): EXDEV", *refer_want(got, {
+        "rename /c/x /tmp/x": "err EXDEV", "link /c/x /tmp/x": "err EXDEV", "rename /c/x /out/ch-x": "err EXDEV",
+        "link /c/x /out/ch-x": "err EXDEV", "rename /c/x /w2/x": "err EXDEV", "link /c/x /w2/x": "err EXDEV",
+        "rename /c/x /w/x": "err EXDEV"}, "chx"))
+    check("refer2: ... the parent's read-only cover, copied: EROFS; mknod EACCES", *refer_want(got, {
+        "rename /w/cov/f /w/cov/d/f": "err EROFS", "link /w/cov/f /w/cov/d/g": "err EROFS",
+        "blk /c/blk": "err EACCES", "blk /tmp/blk": "err EACCES"}, "chro"))
+    d.ctl("kill pa KILL")
+
+    # 3. 從根外面來的 stdio fd：linkat(/proc/self/fd/N, AT_SYMLINK_FOLLOW) 到 /out、/tmp 都 EXDEV
+    # 4. /proc、/dev：連出來 EXDEV；/dev 裡搬、連 EROFS
+    # 5. 蓋單一個檔的唯讀 bind：link EXDEV、rename EBUSY
+    # 7. 蓋住的地方放了東西：tmpfs 蓋 /w/hid2、proc 在 tmpfs 裡放同名的檔；唯讀 bind（有同名的檔）蓋 /w/hid3
+    sops = [["flink", "/proc/self/fd/%d" % i, "%s/fd%d-%s" % (where, i, where[1:])] for i in (0, 1, 2) for where in ("/out", "/tmp")]
+    sops += [["link", "/proc/self/status", "/tmp/ps"], ["rename", "/proc/self/status", "/tmp/ps"], ["link", "/dev/null", "/tmp/dn"],
+             ["rename", "/dev/null", "/tmp/dn"], ["link", "/dev/null", "/dev/shm/dn"], ["rename", "/dev/null", "/dev/shm/dn"],
+             ["link", "/dev/null", "/dev/dn"], ["rename", "/dev/null", "/dev/dn"],
+             ["link", "/w/onefile", "/w/b/of"], ["rename", "/w/onefile", "/w/b/of"], ["rename", "/w/onefile", "/w/of"],
+             ["put", "/w/hid2/secret", "mine"], ["link", "/w/hid2/secret", "/w/b/s2"], ["rename", "/w/hid2/secret", "/w/b/s2"],
+             ["link", "/w/hid3/secret", "/w/b/s3"], ["rename", "/w/hid3/secret", "/w/b/s3"]]
+    sns = ns + [bind(h + "/ro1/onefile", "/w/onefile"), ent("tmpfs", "/w/hid2"), bind(h + "/cover3", "/w/hid3")]
+    r = d.ctl("start " + config(d.dir, "sf", ["refer", "/out", "sf", json.dumps(sops)], ns=sns,
+                                stdout=os.path.join(d.dir, "sf.out"), stderr=os.path.join(d.dir, "sf.err")))
+    got = refer_results(d, "sf")
+    check("refer2: stdio fds opened outside its root (0 /dev/null, 1 and 2 files): linkat via /proc/self/fd into /out, /tmp: EXDEV",
+          r == (0, "done", "-") and refer_want(got, {"flink /proc/self/fd/%d %s/fd%d-%s" % (i, w, i, w[1:]): "err EXDEV"
+                                                     for i in (0, 1, 2) for w in ("/out", "/tmp")}, "fd")[0], (r, got))
+    check("refer2: ... nothing was linked on the host", not [n for n in os.listdir(d.dir) if n.startswith("fd")])
+    check("refer2: /proc and /dev -> /tmp: EXDEV; inside /dev: EROFS", *refer_want(got, {
+        "link /proc/self/status /tmp/ps": "err EXDEV", "rename /proc/self/status /tmp/ps": "err EXDEV",
+        "link /dev/null /tmp/dn": "err EXDEV", "rename /dev/null /tmp/dn": "err EXDEV",
+        "link /dev/null /dev/dn": "err EROFS", "rename /dev/null /dev/dn": "err EROFS"}, "pd"))
+    check("refer2: ... /dev/shm (if there is one) is another mount or read-only: not ok", got.get("link /dev/null /dev/shm/dn", "x") != "ok"
+          and got.get("rename /dev/null /dev/shm/dn", "x") != "ok", (got.get("link /dev/null /dev/shm/dn"),
+                                                                      got.get("rename /dev/null /dev/shm/dn")))
+    check("refer2: read-only bind over a single file in /w: link EXDEV, rename EBUSY (cross-dir and same-dir)", *refer_want(got, {
+        "link /w/onefile /w/b/of": "err EXDEV", "rename /w/onefile /w/b/of": "err EBUSY", "rename /w/onefile /w/of": "err EBUSY"}, "one"))
+    check("refer2: hidden path with something in the cover: the name is the cover's file (tmpfs: written there, link and rename "
+          "EXDEV; ro bind: link and rename EXDEV)", *refer_want(got, {
+              "put /w/hid2/secret mine": "ok", "link /w/hid2/secret /w/b/s2": "err EXDEV", "rename /w/hid2/secret /w/b/s2": "err EXDEV",
+              "link /w/hid3/secret /w/b/s3": "err EXDEV", "rename /w/hid3/secret /w/b/s3": "err EXDEV"}, "hid"))
+    check("refer2: ... the hidden originals are untouched on the host, nothing landed in /w/b",
+          read(h + "/rw/hid2/secret") == "orig" and read(h + "/rw/hid3/secret") == "orig" and read(h + "/cover3/secret") == "cover"
+          and read(h + "/rw/onefile") == "x" and not os.listdir(h + "/rw/b"), os.listdir(h + "/rw/b"))
+
+    # 8. KNOWN M-1（舊的中風險，改 REFER 之前就一樣；不修，等協調的人定）：遮罩不在可寫掛載的根正下方時，改上一層夾的名字
+    # 就把遮罩帶走，原本的路徑（外面看得到的 H/sub/git）變成可寫。這裡照「現在的行為」寫：繞得過去＝PASS（行為一變這條就會
+    # FAIL，提醒來改測試與 README）。遮罩在根正下方的（/w/top）掛載點搬不動，是安全的樣子
+    mops = [["rename", "/w/sub", "/w/sub.old"], ["mkdir", "/w/sub/git/hooks"], ["put", "/w/sub/git/hooks/pre-commit", "evil"],
+            ["exists", "/w/sub.old/git/hooks/pre-commit.sample"],
+            ["rename", "/w/sub2", "/w/sub2.old"], ["mkdir", "/w/sub2/hid"], ["put", "/w/sub2/hid/new", "mine"],
+            ["exists", "/w/sub2.old/hid/secret"],
+            ["rename", "/w/top", "/w/top.old"], ["rename", "/w/top", "/w/b/top"]]
+    mns = ns + [bind(h + "/gitro", "/w/sub/git"), ent("tmpfs", "/w/sub2/hid"), ent("tmpfs", "/w/top")]
+    r = d.ctl("start " + config(d.dir, "m1", ["refer", "/out", "m1", json.dumps(mops)], ns=mns))
+    got = refer_results(d, "m1")
+    check("refer2: KNOWN M-1 (not fixed; same before REFER): ro bind at /w/sub/git: renaming /w/sub takes the cover along, the proc "
+          "writes /w/sub/git/hooks/pre-commit and the host sees it at H/sub/git", r == (0, "done", "-") and refer_want(got, {
+              "rename /w/sub /w/sub.old": "ok", "mkdir /w/sub/git/hooks": "ok", "put /w/sub/git/hooks/pre-commit evil": "ok",
+              "exists /w/sub.old/git/hooks/pre-commit.sample": "ok"}, "m1")[0] and
+          read(h + "/rw/sub/git/hooks/pre-commit") == "evil" and not os.path.exists(h + "/gitro/hooks/pre-commit"), (r, got))
+    check("refer2: KNOWN M-1 ... tmpfs cover at /w/sub2/hid: same rename, the proc writes at H/sub2/hid (integrity only: the "
+          "hidden original moved with the cover and stays unreachable)", refer_want(got, {
+              "rename /w/sub2 /w/sub2.old": "ok", "put /w/sub2/hid/new mine": "ok", "exists /w/sub2.old/hid/secret": "err ENOENT"},
+              "m1t")[0] and read(h + "/rw/sub2/hid/new") == "mine" and read(h + "/rw/sub2.old/hid/secret") == "orig", got)
+    check("refer2: M-1 safe shape: a cover directly under the writable mount root (/w/top) does not move (EBUSY)", *refer_want(got, {
+        "rename /w/top /w/top.old": "err EBUSY", "rename /w/top /w/b/top": "err EBUSY"}, "top"))
+    d.ctl("kill m1 KILL")
+    d.stop()
+
+    # 6. locks.landlock true 的 init：/aos（FUSE）裡跨夾 EACCES、/cgroup 裡 EPERM，一個都沒成
+    iops = [["rename", "/aos/procs/main/name", "/aos/.aos/name"], ["link", "/aos/status", "/aos/procs/main/st"],
+            ["rename", "/aos/procs/main", "/aos/.aos/main"],
+            ["rename", "/cgroup/daemon/cgroup.procs", "/cgroup/p-main-*/cp"], ["link", "/cgroup/cgroup.procs", "/cgroup/daemon/cp"],
+            ["rename", "/cgroup/daemon", "/cgroup/p-main-*/daemon"]]
+    d = Daemon("refer2-il", ["irefer", "/out", json.dumps(iops)], init_extra={"locks": {"landlock": True}})
+    if not check("refer2: daemon up (init locks.landlock true)", d.pid and started(d, "main"), d.err()):
+        return
+    got = refer_results(d, "irefer")
+    check("refer2: init with locks.landlock true: cross-dir rename and link in /aos (FUSE): EACCES", *refer_want(got, {
+        "rename /aos/procs/main/name /aos/.aos/name": "err EACCES", "link /aos/status /aos/procs/main/st": "err EACCES",
+        "rename /aos/procs/main /aos/.aos/main": "err EACCES"}, "aos"))
+    if d.status().get("cgroup", "off").startswith("off"):
+        check("refer2: (skip) /cgroup: cgroup off", True)
+    else:
+        check("refer2: ... in /cgroup: EPERM", *refer_want(got, {
+            "rename /cgroup/daemon/cgroup.procs /cgroup/p-main-*/cp": "err EPERM", "link /cgroup/cgroup.procs /cgroup/daemon/cp": "err EPERM",
+            "rename /cgroup/daemon /cgroup/p-main-*/daemon": "err EPERM"}, "cg"))
+    check("refer2: ... nothing succeeded", got and "ok" not in got.values(), got)
+    d.stop()
+
+
 GROUPS = {"basic": t_basic, "procs": t_procs, "ns": t_ns, "nsconf": t_nsconf, "landlock": t_landlock, "cgroup": t_cgroup,
           "mount": t_mount, "modes": t_modes, "restart": t_restart, "teardown": t_teardown, "access": t_access,
           "dirs": t_dirs, "stdio": t_stdio, "dconf": t_dconf, "grace": t_grace, "pdeath": t_pdeath, "forgetk": t_forgetk,
@@ -3951,7 +4105,7 @@ GROUPS = {"basic": t_basic, "procs": t_procs, "ns": t_ns, "nsconf": t_nsconf, "l
           "rinit": t_rinit, "iface": t_iface, "oldlinux": t_oldlinux, "beneath": t_beneath, "real": t_real,
           "irestart": t_irestart, "slave": t_slave, "notmp": t_notmp, "killgrp": t_killgrp, "tsize": t_tsize, "jdepth": t_jdepth,
           "ipc": t_ipc, "escape": t_escape, "inpack": t_inpack, "inpacksec": t_inpacksec, "netproc": t_netproc,
-          "livens": t_livens, "netrev": t_netrev, "livemount": t_livemount, "refer": t_refer}
+          "livens": t_livens, "netrev": t_netrev, "livemount": t_livemount, "refer": t_refer, "refer2": t_refer2}
 
 
 def stop_left_running(group):
