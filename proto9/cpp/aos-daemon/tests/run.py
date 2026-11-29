@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# run.py：aos-daemon 的測試——不用 root 起來、export 那行、/proc/<PID>/cwd 與 /proc/<PID>/root、start/kill/forget、退出碼、天空表對 mountinfo、Landlock、cgroup、跑的時候掛卸、init 重起規則、整片跟著 daemon 走、init 經 /aos 碰目錄（ptrace 收掉）、procs/<名>/ 是真的夾、daemon 設定檔、結束寬限、起動那一層死了留下、forget -k、改名 init、沒有 init、到重起上限留著、daemon_path、init 進 Landlock、exit_code、net none／host、seccomp（內建的擋單、off、自己的名單）、疊 daemon 量到的界線、--cgroup PATH、停止訊號只收外面與 init 送的、普通 proc 經 init 的 /proc/<PID>/root 進不去、bind 來源卡住時不跟著卡、ns.json 的 by／at、overlay、overlay 的 lower 一層一層給（沒有 255 字上限）、合併目錄 B、restart-init、介面宣告、舊版 Linux 的警告、bind 的 beneath、ns.json 的 real、init 重起前清舊 cgroup、daemon 握著的那一層跟著外面掛卸（slave）、外面沒有 /tmp、kill 送給整個 cgroup／行程組、tmpfs 與根的 size、太深的 json、每隻自己的 IPC namespace、照 Codex 與 srt 的逃脫測試改寫的一組、在另一隻的包裡起（start -in）、向網路 proc 要網路、主行程自己 unshare 之後 ctl mount 不跟進去、net proc 的審查修補、ctl mount／umount 的第三次審查修補（livemount）、Landlock 准 REFER（同一個可寫掛載裡跨夾搬與連）、沒有殘留。
-# 用法：python3 tests/run.py [組名…]；組：basic procs nsconf ns landlock cgroup mount modes restart teardown access dirs stdio dconf grace pdeath forgetk rename noinit rlstay dpath ilandlock exitcode net seccomp nest cgpath sigsrc ipath stuck nsby overlay ovlayers merge rinit iface oldlinux beneath real irestart slave notmp killgrp tsize jdepth ipc escape inpack inpacksec netproc livens netrev livemount refer refer2（最後一定跑 leftovers）
+# run.py：aos-daemon 的測試——不用 root 起來、export 那行、/proc/<PID>/cwd 與 /proc/<PID>/root、start/kill/forget、退出碼、天空表對 mountinfo、Landlock、cgroup、跑的時候掛卸、init 重起規則、整片跟著 daemon 走、init 經 /aos 碰目錄（ptrace 收掉）、procs/<名>/ 是真的夾、daemon 設定檔、結束寬限、起動那一層死了留下、forget -k、改名 init、沒有 init、到重起上限留著、daemon_path、init 進 Landlock、exit_code、net none／host、seccomp（內建的擋單、off、自己的名單）、疊 daemon 量到的界線、--cgroup PATH、停止訊號只收外面與 init 送的、普通 proc 經 init 的 /proc/<PID>/root 進不去、bind 來源卡住時不跟著卡、ns.json 的 by／at、overlay、overlay 的 lower 一層一層給（沒有 255 字上限）、合併目錄 B、restart-init、介面宣告、舊版 Linux 的警告、bind 的 beneath、ns.json 的 real、init 重起前清舊 cgroup、daemon 握著的那一層跟著外面掛卸（slave）、外面沒有 /tmp、kill 送給整個 cgroup／行程組、tmpfs 與根的 size、太深的 json、每隻自己的 IPC namespace、照 Codex 與 srt 的逃脫測試改寫的一組、在另一隻的包裡起（start -in）、向網路 proc 要網路、主行程自己 unshare 之後 ctl mount 不跟進去、net proc 的審查修補、ctl mount／umount 的第三次審查修補（livemount）、Landlock 准 REFER（同一個可寫掛載裡跨夾搬與連）、可寫掛載裡的掛載只能在第一層（M-1）、沒有殘留。
+# 用法：python3 tests/run.py [組名…]；組：basic procs nsconf ns landlock cgroup mount modes restart teardown access dirs stdio dconf grace pdeath forgetk rename noinit rlstay dpath ilandlock exitcode net seccomp nest cgpath sigsrc ipath stuck nsby overlay ovlayers merge rinit iface oldlinux beneath real irestart slave notmp killgrp tsize jdepth ipc escape inpack inpacksec netproc livens netrev livemount refer refer2 cover（最後一定跑 leftovers）
 import errno, json, os, re, select, shutil, signal, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -534,8 +534,9 @@ def t_mount():
           len(nj) == len(d.fact("m", "ns").splitlines()), nj)
     check("mount: table still matches mountinfo",
           sorted((t[2], t[3] == "ro") for t in table) == sorted(parse_mountinfo(hp)))
-    r = d.ctl("mount m -w %s /out/sub/live" % src)
-    check("mount: -w into a writable place", r == (0, "done", "-") and ["bind", src, "/out/sub/live", "rw"] in
+    # 11-29 M-1 乙：可寫掛載裡的掛載要在它的第一層（以前是 /out/sub/live）
+    r = d.ctl("mount m -w %s /out/live" % src)
+    check("mount: -w into a writable place", r == (0, "done", "-") and ["bind", src, "/out/live", "rw"] in
           [l.split() for l in d.fact("m", "ns").splitlines()], r)
     r = d.ctl("umount m /live")
     table = [l.split() for l in d.fact("m", "ns").splitlines()]
@@ -2896,9 +2897,11 @@ def t_inpacksec():
     write_json(proj + "/b/s/hidden", "h")
     write_json(proj + "/sub/p", "p")
     write_json(other + "/sub/f", "o")
-    # parent：/work 可寫，.git 唯讀蓋上，/work/a/s、/work/b/s 用 tmpfs 遮住；/m/sub 先掛 other（可寫），再用唯讀的 proj 蓋住整個 /m
-    ns = base_ns(d.dir) + [bind(proj, "/work", True), bind(proj + "/.git", "/work/.git"), ent("tmpfs", "/work/a/s"),
-                           ent("tmpfs", "/work/b/s"), bind(other + "/sub", "/m/sub", True), bind(proj, "/m")]
+    # parent：/work 可寫，.git 唯讀蓋上，/work/a/s、/work/b/s 用 tmpfs 遮住；/m/sub 先掛 other（可寫），再用唯讀的 proj 蓋住整個 /m。
+    # 11-29 M-1 乙之後遮罩要在可寫掛載的第一層：/work/a、/work/b 各自是可寫的 bind（照錯誤訊息的改法），遮罩在它們的第一層
+    ns = base_ns(d.dir) + [bind(proj, "/work", True), bind(proj + "/.git", "/work/.git"), bind(proj + "/a", "/work/a", True),
+                           ent("tmpfs", "/work/a/s"), bind(proj + "/b", "/work/b", True), ent("tmpfs", "/work/b/s"),
+                           bind(other + "/sub", "/m/sub", True), bind(proj, "/m")]
     r = d.ctl("start " + config(d.dir, "pa", ["probe", "/out", "pa", "/work/.git/secret", "/work/a/s", "/m/sub"], ns=ns))
     got = results(d, "pa")
     if not check("inpacksec: parent pa started (its .git read-only, a/s masked, /m/sub is proj's, not other's)",
@@ -2998,14 +3001,15 @@ def inpacksec_review2(d, proj):
     check("inpacksec: N3 stdout is a FIFO the parent planted in its rw bind -> refused at once (%.1f s, not the 10 s timeout): %s" % (took, r[2]),
           r[0] == errno.EIO and "StartFailed" in (r[2] or "") and "not a plain file" in (r[2] or "") and took < 5 and
           not os.path.exists(d.root + "/procs/n3"), (r, took))
-    # N4：parent 在可寫的 /work 放 dl -> sub；child 的 tmpfs 掛在 /work/dl/x（照舊會跟著 symlink 在外面的 proj/sub 底下建 x）
-    os.symlink("sub", proj + "/dl")
+    # N4：parent 在可寫的 /work 放 dl -> .；child 的 tmpfs 掛在 /work/dl/x（照舊會跟著 symlink 在外面的 proj 底下建 x）。
+    # 11-29 M-1 乙之後 child 的掛載也要在可寫掛載的第一層，所以 symlink 指到 /work 自己（以前是 dl -> sub、真的路徑 /work/sub/x）
+    os.symlink(".", proj + "/dl")
     r = d.ctl("start -in pa " + kid(d, "n4", ["sleep"], [ent("tmpfs", "/work/dl/x")]))
     check("inpacksec: N4 a child's mount point through a symlink the parent planted -> refused, nothing made outside (%s)" % r[2],
-          r[0] == errno.EIO and "a symlink is on the way" in (r[2] or "") and not os.path.lexists(proj + "/sub/x"), r)
-    r = d.ctl("start -in pa " + kid(d, "n4ok", ["probe", "/out", "n4ok", "/work/sub/y"], [ent("tmpfs", "/work/sub/y")]))
+          r[0] == errno.EIO and "a symlink is on the way" in (r[2] or "") and not os.path.lexists(proj + "/x"), r)
+    r = d.ctl("start -in pa " + kid(d, "n4ok", ["probe", "/out", "n4ok", "/work/x"], [ent("tmpfs", "/work/x")]))
     check("inpacksec: N4 ... the same mount point by its real path -> done (the parent, uid 0, may make it)",
-          r == (0, "done", "-") and results(d, "n4ok").get("/work/sub/y", "").strip() == "ok" and os.path.isdir(proj + "/sub/y"), r)
+          r == (0, "done", "-") and results(d, "n4ok").get("/work/x", "").strip() == "ok" and os.path.isdir(proj + "/x"), r)
     if d.status().get("subuid", "none") == "none":
         check("inpacksec: N1, N4 uid cases (skip) no subuid", True)
         return
@@ -3032,7 +3036,8 @@ def inpacksec_review2(d, proj):
     for name, where, what in [("pc", "/work2", "unshared its user namespace and chrooted into its rw bind"),
                               ("pu1", "-", "only unshared its user namespace")]:
         r = d.ctl("start " + config(d.dir, name, ["unshchroot", "/out", name, "0 1 1", where],
-                                    ns=base_ns(d.dir) + [bind(p2, "/work2", True), ent("tmpfs", "/work2/a/s")], uid=1,
+                                    ns=base_ns(d.dir) + [bind(p2, "/work2", True), bind(p2 + "/a", "/work2/a", True),
+                                                         ent("tmpfs", "/work2/a/s")], uid=1,
                                     stderr=os.path.join(d.dir, name + ".err")))
         ready = wait_for(lambda: os.path.exists(os.path.join(d.dir, name + ".ready")), 8)
         if not check("inpacksec: N1 parent %s (uid 1) is up and %s" % (name, what), r == (0, "done", "-") and ready,
@@ -3636,8 +3641,10 @@ def t_livemount():
           all(("/p%d" % i, True) in mi("hw") for i in range(n)), rs[:3])
     d.ctl("kill hw KILL")
 
-    # M2：可寫的 /w 底下 /w/proj/.git 是唯讀的 bind（遮罩那種），/w/tmp/.git 是跑的時候掛的；proc 改名、放 symlink 讓
-    # /w/tmp/.git 走到 /w/proj/.git，ctl umount /w/tmp/.git 不能卸掉 /w/proj/.git 那層
+    # M2：可寫的 /w 底下 /w/proj/.git 是唯讀的 bind（遮罩那種），/w/tmp/.git 是跑的時候掛的；proc 放 symlink 讓別的路徑走到
+    # /w/proj/.git、或改名把 /w/tmp 換掉，ctl umount 不能卸掉 /w/proj/.git 那層。11-29 M-1 乙之後遮罩要在可寫掛載的第一層：
+    # /w/proj、/w/tmp 各自是可寫的 bind（照錯誤訊息的改法），所以 proc 改不了這兩個夾的名字（EBUSY），以前「proc 把掛載搬走」
+    # 那條（/w/tmp0/.git）做不出來了，改驗改名被擋、卸的是 daemon 放在 /w/tmp/.git 的那個、遮罩還在
     gsrc = os.path.join(d.dir, "gitsrc")
     os.makedirs(gsrc)
     for name, how in (("m2a", "symlink"), ("m2b", "rename")):
@@ -3645,38 +3652,41 @@ def t_livemount():
         os.makedirs(os.path.join(w, "proj", ".git"))
         os.makedirs(os.path.join(w, "tmp"))
         r = d.ctl("start " + config(d.dir, name, ["fsops", "/out", name],
-                                    ns=base_ns(d.dir) + [bind(w, "/w", True), bind(gsrc, "/w/proj/.git", False)]))
+                                    ns=base_ns(d.dir) + [bind(w, "/w", True), bind(w + "/proj", "/w/proj", True),
+                                                         bind(w + "/tmp", "/w/tmp", True), bind(gsrc, "/w/proj/.git", False)]))
         r2 = d.ctl("mount %s %s /w/tmp/.git" % (name, src))
         check("livemount: M2 %s: started, ctl mount at /w/tmp/.git done" % how, r == (0, "done", "-") and r2 == (0, "done", "-"), (r, r2))
         if how == "symlink":
-            o = ops(name, 1, [["rename", "/w/tmp", "/w/tmp0"], ["symlink", "proj", "/w/tmp"]])
-            where = "/w/proj/.git"
+            o = ops(name, 1, [["symlink", "proj", "/w/l"]])
+            r = d.ctl("umount %s /w/l/.git" % name)
+            o2 = ops(name, 2, [["write", "/w/proj/.git/planted"]])
+            check("livemount: M2 symlink: ctl umount /w/l/.git (the proc's /w/l -> proj) -> EIO, the read-only .git cover stays (%s)" % r[2],
+                  o.strip() == "symlink proj /w/l ok" and r[0] == errno.EIO and (r[2] or "").startswith("UmountFailed") and
+                  "symlink" in r[2] and ("/w/proj/.git", True) in mi(name) and "err EROFS" in o2 and not os.listdir(gsrc), (o, r, mi(name), o2))
         else:
-            o = ops(name, 1, [["rename", "/w/tmp", "/w/tmp0"], ["rename", "/w/proj", "/w/tmp"]])
-            where = "/w/tmp/.git"
-        r = d.ctl("umount %s /w/tmp/.git" % name)
-        o2 = ops(name, 2, [["write", where + "/planted"]])
-        check("livemount: M2 %s: ctl umount /w/tmp/.git after the proc %s -> EIO, the read-only .git cover stays (%s)" % (how, o.strip().replace("\n", "; "), r[2]),
-              r[0] == errno.EIO and (r[2] or "").startswith("UmountFailed") and (where, True) in mi(name) and
-              "err EROFS" in o2 and not os.listdir(gsrc), (r, mi(name), o2))
-        if how == "rename":
-            r = d.ctl("umount %s /w/tmp0/.git" % name)
-            check("livemount: M2 rename: the live mount that the proc moved to /w/tmp0/.git is refused too (not where the daemon put it) (%s)" % r[2],
-                  r[0] == errno.EIO and "not the one the daemon put" in (r[2] or "") and ("/w/tmp0/.git", True) in mi(name), r)
+            o = ops(name, 1, [["rename", "/w/tmp", "/w/tmp0"], ["rename", "/w/proj", "/w/tmp"], ["rename", "/w/proj/.git", "/w/proj/.g"]])
+            r = d.ctl("umount %s /w/tmp/.git" % name)
+            o2 = ops(name, 2, [["write", "/w/proj/.git/planted"]])
+            check("livemount: M2 rename: the proc cannot rename /w/tmp, /w/proj, /w/proj/.git (EBUSY); ctl umount /w/tmp/.git unmounts "
+                  "the daemon's mount there, the .git cover stays", o.count("err EBUSY") == 3 and r == (0, "done", "-") and
+                  ("/w/tmp/.git", True) not in mi(name) and ("/w/proj/.git", True) in mi(name) and "err EROFS" in o2 and
+                  not os.listdir(gsrc), (o, r, mi(name), o2))
         d.ctl("kill %s KILL" % name)
 
     # M3：uid 1 的 proc；/w 是外面的夾（0777），/w/own 是使用者的夾（0755，uid 1 寫不了）
     w = os.path.join(d.dir, "m3")
     os.makedirs(os.path.join(w, "own"))
     os.chmod(w, 0o777)
-    r = d.ctl("start " + config(d.dir, "m3", ["fsops", "/out", "m3"], uid=1, ns=base_ns(d.dir) + [bind(w, "/w", True)]))
+    # 11-29 M-1 乙：/w/own/new 在 /w 裡兩層，現在先被位置的規則拒；「uid 1 建不了」那條改用 /own（own 自己可寫地 bind 在根上）
+    r = d.ctl("start " + config(d.dir, "m3", ["fsops", "/out", "m3"], uid=1,
+                                ns=base_ns(d.dir) + [bind(w, "/w", True), bind(os.path.join(w, "own"), "/own", True)]))
     o = ops("m3", 1, [["symlink", "own", "/w/l"], ["symlink", "/w/own", "/w/la"]])
     check("livemount: M3 a uid-1 proc started and planted /w/l -> own, /w/la -> /w/own", r == (0, "done", "-") and o.count(" ok") == 2, (r, o))
     r1 = d.ctl("mount m3 %s /w/l/new" % src)
     r2 = d.ctl("mount m3 %s /w/la/new" % src)
     check("livemount: M3 ctl mount through the proc's symlinks -> EIO, nothing made in the user's folder (%s; %s)" % (r1[2], r2[2]),
           r1[0] == errno.EIO and r2[0] == errno.EIO and "symlink" in (r1[2] or "") and not os.listdir(os.path.join(w, "own")), (r1, r2))
-    r = d.ctl("mount m3 %s /w/own/new" % src)
+    r = d.ctl("mount m3 %s /own/new" % src)
     check("livemount: M3 ctl mount where uid 1 cannot create (the user's 0755 folder) -> EIO, nothing made (%s)" % r[2],
           r[0] == errno.EIO and "Permission denied" in (r[2] or "") and not os.listdir(os.path.join(w, "own")), r)
     r = d.ctl("mount m3 %s /w/new" % src)
@@ -3944,7 +3954,7 @@ def t_refer():
 def t_refer2():
     """REFER 審查（fable 只讀，11-29）L-1：只手動量過的幾條補成測試——ctl mount 後來加的掛載、start -in 的 child、從根外面來的
     stdio fd、/proc 與 /dev、蓋單一個檔的唯讀 bind、locks.landlock true 的 init 在 /aos 與 /cgroup、蓋住的地方放了東西；
-    外加舊的中風險 M-1（多層的遮罩可以靠改上層夾的名字繞過）：照「現在的行為」寫、標 KNOWN M-1，不修（要協調的人定）。"""
+    外加舊的中風險 M-1（多層的遮罩可以靠改上層夾的名字繞過）：11-29 使用者第 1 題乙之後這種設定起不來（以前照當時的行為寫、標 KNOWN M-1）。"""
     d = Daemon("refer2")
     if not check("refer2: daemon up", d.pid and started(d, "main"), d.err()):
         return
@@ -4048,29 +4058,22 @@ def t_refer2():
           read(h + "/rw/hid2/secret") == "orig" and read(h + "/rw/hid3/secret") == "orig" and read(h + "/cover3/secret") == "cover"
           and read(h + "/rw/onefile") == "x" and not os.listdir(h + "/rw/b"), os.listdir(h + "/rw/b"))
 
-    # 8. KNOWN M-1（舊的中風險，改 REFER 之前就一樣；不修，等協調的人定）：遮罩不在可寫掛載的根正下方時，改上一層夾的名字
-    # 就把遮罩帶走，原本的路徑（外面看得到的 H/sub/git）變成可寫。這裡照「現在的行為」寫：繞得過去＝PASS（行為一變這條就會
-    # FAIL，提醒來改測試與 README）。遮罩在根正下方的（/w/top）掛載點搬不動，是安全的樣子
-    mops = [["rename", "/w/sub", "/w/sub.old"], ["mkdir", "/w/sub/git/hooks"], ["put", "/w/sub/git/hooks/pre-commit", "evil"],
-            ["exists", "/w/sub.old/git/hooks/pre-commit.sample"],
-            ["rename", "/w/sub2", "/w/sub2.old"], ["mkdir", "/w/sub2/hid"], ["put", "/w/sub2/hid/new", "mine"],
-            ["exists", "/w/sub2.old/hid/secret"],
-            ["rename", "/w/top", "/w/top.old"], ["rename", "/w/top", "/w/b/top"]]
-    mns = ns + [bind(h + "/gitro", "/w/sub/git"), ent("tmpfs", "/w/sub2/hid"), ent("tmpfs", "/w/top")]
-    r = d.ctl("start " + config(d.dir, "m1", ["refer", "/out", "m1", json.dumps(mops)], ns=mns))
-    got = refer_results(d, "m1")
-    check("refer2: KNOWN M-1 (not fixed; same before REFER): ro bind at /w/sub/git: renaming /w/sub takes the cover along, the proc "
-          "writes /w/sub/git/hooks/pre-commit and the host sees it at H/sub/git", r == (0, "done", "-") and refer_want(got, {
-              "rename /w/sub /w/sub.old": "ok", "mkdir /w/sub/git/hooks": "ok", "put /w/sub/git/hooks/pre-commit evil": "ok",
-              "exists /w/sub.old/git/hooks/pre-commit.sample": "ok"}, "m1")[0] and
-          read(h + "/rw/sub/git/hooks/pre-commit") == "evil" and not os.path.exists(h + "/gitro/hooks/pre-commit"), (r, got))
-    check("refer2: KNOWN M-1 ... tmpfs cover at /w/sub2/hid: same rename, the proc writes at H/sub2/hid (integrity only: the "
-          "hidden original moved with the cover and stays unreachable)", refer_want(got, {
-              "rename /w/sub2 /w/sub2.old": "ok", "put /w/sub2/hid/new mine": "ok", "exists /w/sub2.old/hid/secret": "err ENOENT"},
-              "m1t")[0] and read(h + "/rw/sub2/hid/new") == "mine" and read(h + "/rw/sub2.old/hid/secret") == "orig", got)
-    check("refer2: M-1 safe shape: a cover directly under the writable mount root (/w/top) does not move (EBUSY)", *refer_want(got, {
-        "rename /w/top /w/top.old": "err EBUSY", "rename /w/top /w/b/top": "err EBUSY"}, "top"))
-    d.ctl("kill m1 KILL")
+    # 8. 舊的中風險 M-1（遮罩不在可寫掛載的根正下方時，改上一層夾的名字就把遮罩帶走）：11-29 使用者第 1 題乙，這種設定起不來
+    # （以前這兩條照「現在的行為」寫、標 KNOWN M-1、繞得過去＝PASS）。遮罩在根正下方的（/w/top）照起、掛載點搬不動
+    for name, entry, at in (("m1", bind(h + "/gitro", "/w/sub/git"), "/w/sub/git"), ("m1t", ent("tmpfs", "/w/sub2/hid"), "/w/sub2/hid")):
+        r = d.ctl("start " + config(d.dir, name, ["refer", "/out", name, "[]"], ns=ns + [entry]))
+        check("refer2: M-1 layout (%s 2 levels below the writable /w) cannot start: ConfigBad, says how to fix (%s)" % (at, r[2]),
+              r[0] == errno.EIO and (r[2] or "").startswith("ConfigBad mount at " + at + " is 2 levels below /w") and
+              "first level" in r[2] and not os.path.exists(d.root + "/procs/" + name), r)
+    check("refer2: ... nothing was written on the host", not os.path.exists(h + "/rw/sub/git/hooks/pre-commit") and
+          read(h + "/rw/sub2/hid/secret") == "orig" and sorted(os.listdir(h + "/rw/sub2/hid")) == ["secret"])
+    mops = [["rename", "/w/top", "/w/top.old"], ["rename", "/w/top", "/w/b/top"]]
+    r = d.ctl("start " + config(d.dir, "m1s", ["refer", "/out", "m1s", json.dumps(mops)], ns=ns + [ent("tmpfs", "/w/top")]))
+    got = refer_results(d, "m1s")
+    check("refer2: M-1 safe shape: a cover directly under the writable mount root (/w/top) starts and does not move (EBUSY)",
+          r == (0, "done", "-") and refer_want(got, {"rename /w/top /w/top.old": "err EBUSY", "rename /w/top /w/b/top": "err EBUSY"}, "top")[0],
+          (r, got))
+    d.ctl("kill m1s KILL")
     d.stop()
 
     # 6. locks.landlock true 的 init：/aos（FUSE）裡跨夾 EACCES、/cgroup 裡 EPERM，一個都沒成
@@ -4095,6 +4098,99 @@ def t_refer2():
     d.stop()
 
 
+def t_cover():
+    """可寫掛載裡的掛載要在它的第一層（舊的中風險 M-1，使用者 11-29 第 1 題乙）：起動、ctl mount、start -in 時，放在可寫掛載
+    （rw bind、可寫的 tmpfs）裡、離它的根兩層以上的掛載一律拒；ctl mount -w 會蓋住底下已經有的掛載也拒。"""
+    d = Daemon("cover")
+    if not check("cover: daemon up", d.pid and started(d, "main"), d.err()):
+        return
+    h = os.path.join(d.dir, "h")
+    for p in ("rw/sub/git/hooks", "rw/a/b/s", "rw/d", "rw/top", "rw/git", "gitro/hooks", "ro/a/b", "ro/a/c", "x", "rr", "rw2", "rw/l0/git"):
+        os.makedirs(os.path.join(h, p), exist_ok=True)
+    write_json(h + "/rw/d/onefile", "x")
+    write_json(h + "/onefile", "ro")
+    write_json(h + "/gitro/hooks/pre-commit.sample", "sample")
+    os.symlink("l0", h + "/rw/lnk")
+    ns = base_ns(d.dir) + [bind(h + "/rw", "/w", True)]
+
+    def refused(r, at, top):
+        return (r[0] == errno.EIO and r[1] == "failed" and ("mount at %s " % at) in (r[2] or "") and
+                ("below %s" % top) in (r[2] or "") and "first level" in (r[2] or ""))
+
+    def start(name, extra, base=None):
+        return d.ctl("start " + config(d.dir, name, ["sleep"], ns=(base or ns) + extra))
+
+    r = start("c2", [bind(h + "/gitro", "/w/sub/git")])
+    check("cover: read-only bind 2 levels below the writable /w (/w/sub/git) -> cannot start (%s)" % r[2],
+          refused(r, "/w/sub/git", "/w") and "/w/sub" in r[2] and not os.path.exists(d.root + "/procs/c2"), r)
+    r = start("c3", [ent("tmpfs", "/w/a/b/s")])
+    check("cover: tmpfs 3 levels below /w (/w/a/b/s) -> cannot start; the message names both folders on the way (%s)" % r[2],
+          refused(r, "/w/a/b/s", "/w") and "/w/a" in r[2] and "/w/a/b" in r[2], r)
+    r = start("cf", [bind(h + "/onefile", "/w/d/onefile")])
+    check("cover: read-only bind over a single file 2 levels below /w -> cannot start (%s)" % r[2], refused(r, "/w/d/onefile", "/w"), r)
+    r = start("crw", [bind(h + "/rw2", "/w/a/b", True)])
+    check("cover: a writable bind 2 levels below /w counts too -> cannot start (%s)" % r[2], refused(r, "/w/a/b", "/w"), r)
+    r = start("ctmp", [bind(h + "/x", "/tmp/a/b")])
+    check("cover: a bind 2 levels below a writable tmpfs (/tmp/a/b) -> cannot start (%s)" % r[2], refused(r, "/tmp/a/b", "/tmp"), r)
+    r = start("csl", [symlink("w", "/lw"), ent("tmpfs", "/lw/a/s")])
+    check("cover: a config symlink on the way (/lw -> w, tmpfs at /lw/a/s lands at /w/a/s) -> cannot start, the mount point is not "
+          "made on the host (%s)" % r[2],
+          refused(r, "/w/a/s", "/w") and "given as /lw/a/s" in r[2] and not os.path.exists(h + "/rw/a/s"), r)
+    r = start("csh", [bind(h + "/gitro", "/w/lnk/git")])
+    check("cover: a symlink in the host folder on the way (H/lnk -> l0, ro bind at /w/lnk/git lands at /w/l0/git) -> cannot start (%s)" % r[2],
+          refused(r, "/w/l0/git", "/w"), r)
+    r = start("ok1", [bind(h + "/gitro", "/w/git"), ent("tmpfs", "/w/top"), bind(h + "/onefile", "/w/d0")])
+    check("cover: covers at the first level of /w (ro bind, tmpfs, single file) -> starts", r == (0, "done", "-"), r)
+    r = start("ok2", [bind(h + "/ro", "/r"), ent("tmpfs", "/r/a/b"), ent("tmpfs", "/x/y/z")])
+    check("cover: deep mounts on a read-only bind (/r/a/b) and on the read-only root (/x/y/z) -> starts", r == (0, "done", "-"), r)
+    # 照錯誤訊息改：中間那層自己是可寫的 bind（在 /w 的第一層），遮罩落在它的第一層；改名搬不動、寫不進去
+    mops = [["rename", "/w/sub", "/w/sub.old"], ["rename", "/w/sub/git", "/w/sub/git2"], ["mkdir", "/w/sub/x"],
+            ["put", "/w/sub/git/hooks/pre-commit", "evil"]]
+    r = d.ctl("start " + config(d.dir, "fix", ["refer", "/out", "fix", json.dumps(mops)],
+                                ns=ns + [bind(h + "/rw/sub", "/w/sub", True), bind(h + "/gitro", "/w/sub/git")]))
+    got = refer_results(d, "fix")
+    check("cover: the fix the message gives (writable bind at /w/sub, ro bind at /w/sub/git) -> starts; renames EBUSY, write EROFS",
+          r == (0, "done", "-") and refer_want(got, {
+              "rename /w/sub /w/sub.old": "err EBUSY", "rename /w/sub/git /w/sub/git2": "err EBUSY", "mkdir /w/sub/x": "ok",
+              "put /w/sub/git/hooks/pre-commit evil": "err EROFS"}, "fix")[0] and not os.path.exists(h + "/rw/sub/git/hooks/pre-commit"),
+          (r, got))
+    # ctl mount
+    r0 = start("lm", [bind(h + "/ro", "/r"), ent("tmpfs", "/r/a/b"), ent("tmpfs", "/q/a/b")])
+    r = d.ctl("mount lm %s /w/sub/new" % (h + "/x"))
+    check("cover: ctl mount 2 levels below /w -> refused, the mount point is not made (%s)" % r[2],
+          r0 == (0, "done", "-") and refused(r, "/w/sub/new", "/w") and r[2].startswith("MountFailed") and
+          not os.path.exists(h + "/rw/sub/new"), (r0, r))
+    r = d.ctl("mount lm -w %s /w/a/new" % (h + "/x"))
+    check("cover: ctl mount -w 2 levels below /w -> refused (%s)" % r[2], refused(r, "/w/a/new", "/w") and not os.path.exists(h + "/rw/a/new"), r)
+    r = d.ctl("mount lm %s /tmp/a/new" % (h + "/x"))
+    check("cover: ctl mount 2 levels below its tmpfs /tmp -> refused (%s)" % r[2], refused(r, "/tmp/a/new", "/tmp"), r)
+    r = d.ctl("mount lm %s /w/new" % (h + "/x"))
+    r2 = d.ctl("mount lm %s /r/a/c" % (h + "/x"))
+    check("cover: ctl mount at the first level of /w -> done; 2 levels down on the read-only bind /r (/r/a/c) -> done",
+          r == (0, "done", "-") and r2 == (0, "done", "-"), (r, r2))
+    r = d.ctl("mount lm -w %s /q/a" % (h + "/rr"))
+    check("cover: ctl mount -w above a mount that is already there (/q/a over the tmpfs at /q/a/b) -> refused (%s)" % r[2],
+          r[0] == errno.EIO and "/q/a/b" in (r[2] or "") and "would hide" in (r[2] or ""), r)
+    r = d.ctl("mount lm -w %s /q" % (h + "/rr"))
+    check("cover: ... and two levels up (/q) -> refused (%s)" % r[2], r[0] == errno.EIO and "would hide" in (r[2] or ""), r)
+    r = d.ctl("mount lm -w %s /r" % (h + "/rr"))
+    check("cover: ctl mount -w on top of an existing mount (/r) that has mounts under it (/r/a/b) -> refused (%s)" % r[2],
+          r[0] == errno.EIO and "would hide" in (r[2] or "") and "/r/a/" in (r[2] or ""), r)
+    r = d.ctl("mount lm -w %s /q/a/b" % (h + "/rr"))
+    check("cover: ctl mount -w right on the existing tmpfs at /q/a/b (same point, nothing below) -> done", r == (0, "done", "-"), r)
+    d.ctl("kill lm KILL")
+    # start -in：parent 的可寫 /w 抄到 child；child 自己的掛載在裡面兩層 -> 拒，一層 -> 行
+    r = start("pa", [])
+    r1 = d.ctl("start -in pa " + kid(d, "k2", ["sleep"], [ent("tmpfs", "/w/sub/y")]))
+    r2 = d.ctl("start -in pa " + kid(d, "k1", ["sleep"], [ent("tmpfs", "/w/y")]))
+    check("cover: start -in: the child's tmpfs 2 levels below the parent's writable /w -> refused (%s); 1 level -> starts" % r1[2],
+          r == (0, "done", "-") and refused(r1, "/w/sub/y", "/w") and r2 == (0, "done", "-"), (r, r1, r2))
+    r1 = d.ctl("start -in pa " + kid(d, "k3", ["sleep"], [bind("/w/sub", "/c", True), bind("/usr", "/c/a/u")]))
+    check("cover: start -in: the child's own writable bind /c (of the parent's /w/sub) with a bind 2 levels below it -> refused (%s)" % r1[2],
+          refused(r1, "/c/a/u", "/c"), r1)
+    d.stop()
+
+
 GROUPS = {"basic": t_basic, "procs": t_procs, "ns": t_ns, "nsconf": t_nsconf, "landlock": t_landlock, "cgroup": t_cgroup,
           "mount": t_mount, "modes": t_modes, "restart": t_restart, "teardown": t_teardown, "access": t_access,
           "dirs": t_dirs, "stdio": t_stdio, "dconf": t_dconf, "grace": t_grace, "pdeath": t_pdeath, "forgetk": t_forgetk,
@@ -4105,7 +4201,7 @@ GROUPS = {"basic": t_basic, "procs": t_procs, "ns": t_ns, "nsconf": t_nsconf, "l
           "rinit": t_rinit, "iface": t_iface, "oldlinux": t_oldlinux, "beneath": t_beneath, "real": t_real,
           "irestart": t_irestart, "slave": t_slave, "notmp": t_notmp, "killgrp": t_killgrp, "tsize": t_tsize, "jdepth": t_jdepth,
           "ipc": t_ipc, "escape": t_escape, "inpack": t_inpack, "inpacksec": t_inpacksec, "netproc": t_netproc,
-          "livens": t_livens, "netrev": t_netrev, "livemount": t_livemount, "refer": t_refer, "refer2": t_refer2}
+          "livens": t_livens, "netrev": t_netrev, "livemount": t_livemount, "refer": t_refer, "refer2": t_refer2, "cover": t_cover}
 
 
 def stop_left_running(group):

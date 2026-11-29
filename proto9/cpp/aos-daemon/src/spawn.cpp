@@ -360,9 +360,13 @@ bool is_dir_fd(int fd) {
     return fstat(fd, &st) == 0 && S_ISDIR(st.st_mode);
 }
 
+std::string layout_problem(int root, const std::string& dst, bool rw_new);
+[[noreturn]] void layout_die(const std::string& msg);
+
 // 複製來的掛載掛進天空：nosuid、（nodev）、唯讀與否；傳播設成 private（daemon 握著的那一層是 slave、會收外面的掛卸，
 // 複製出來的那份要是不改，天空會在背後跟著外面變）
 void attach(int clone, int root, const std::string& dst, bool rw, bool nodev, const std::string& what) {
+    if (std::string bad = layout_problem(root, dst, false); !bad.empty()) layout_die(bad);
     int t = mkpoint(root, dst, is_dir_fd(clone));
     if (t < 0) point_die(dst, errno);
     uint64_t set = MOUNT_ATTR_NOSUID | (nodev ? MOUNT_ATTR_NODEV : 0) | (rw ? 0 : MOUNT_ATTR_RDONLY);
@@ -375,6 +379,7 @@ void attach(int clone, int root, const std::string& dst, bool rw, bool nodev, co
 // 新開一塊檔案系統掛到天空的 dst（掛載點用 fd，不經 /proc/self/fd 的路徑）
 void mount_fs(int root, const std::string& dst, const char* type, uint64_t attrs,
               const std::vector<std::pair<std::string, std::string>>& opts) {
+    if (std::string bad = layout_problem(root, dst, false); !bad.empty()) layout_die(bad);
     int t = mkpoint(root, dst, true);
     if (t < 0) point_die(dst, errno);
     std::string step;
@@ -550,6 +555,81 @@ std::vector<MiRow> my_mountinfo() {
         out.push_back(std::move(r));
     }
     return out;
+}
+
+// ---- 可寫掛載裡的掛載要在它的第一層（舊的中風險 M-1，使用者 11-29 第 1 題乙【擬】，README「可寫掛載裡的掛載只能在第一層」）
+// 一個掛載要是落在可寫掛載（rw bind、可寫的 tmpfs）裡、離那個掛載的根兩層以上，proc 改中間那層夾的名字就把它整個帶走，原本的路徑
+// 空出來給 proc 寫（外面的人在那個路徑看到的是 proc 寫的）。起動（照設定掛的每一個、start -in 的 child 自己的）與 ctl mount 時，
+// 掛之前先查、不對就拒（掛載點還沒建）；ctl mount -w 還要查會不會蓋住底下已經有的掛載（蓋住＝那個遮罩沒了）。
+
+// 組天空時還可寫、組好才改唯讀的掛載（根那塊、/dev 那塊）：不算可寫掛載
+std::vector<long> NOT_W;
+
+[[noreturn]] void layout_die(const std::string& msg) {
+    std::string m = "C" + msg + "\n";   // daemon 收到 C 開頭的回 ConfigBad（ctl mount 的幫手照樣是 MountFailed）
+    if (write(report_fd, m.data(), m.size()) < 0) {}
+    _exit(127);
+}
+
+// 在天空的 dst 放一個新掛載前查（路徑照 daemon 實際會走的解：設定裡的 symlink、bind 來源裡的 symlink 都照跟；start -in 與
+// ctl mount 一段 symlink 都不准經過，那種交給 mkpoint 說原因）。回 "" 或拒的原因（英文，說怎麼改）
+std::string layout_problem(int root, const std::string& dst, bool rw_new) {
+    std::string have = rel_of(dst), rest;   // have：已經在的最深那段；rest：還沒有、mkpoint 會建的幾段
+    int fd;
+    for (;;) {
+        fd = open_point(root, have, O_PATH);
+        if (fd >= 0) break;
+        if (errno != ENOENT || have.empty()) return "";
+        size_t s = have.rfind('/');
+        std::string last = s == std::string::npos ? have : have.substr(s + 1);
+        rest = rest.empty() ? last : last + "/" + rest;
+        have = s == std::string::npos ? "" : have.substr(0, s);
+    }
+    long id = mnt_id(fd);
+    std::string at = fd_path(fd);
+    struct statvfs sv;
+    struct statfs sf;
+    bool st_ok = fstatvfs(fd, &sv) == 0 && fstatfs(fd, &sf) == 0;
+    close(fd);
+    auto under = [](const std::string& p, const std::string& top) {
+        return top == "/" ? !p.empty() && p[0] == '/' : p == top || (p.size() > top.size() && p.compare(0, top.size(), top) == 0 && p[top.size()] == '/');
+    };
+    const std::string where = rest.empty() ? at : (at == "/" ? "/" + rest : at + "/" + rest);
+    auto mi = my_mountinfo();
+    const MiRow* p = nullptr;
+    for (const auto& m : mi)
+        if (m.id == id) p = &m;
+    if (!p || !st_ok || id < 0 || !under(where, p->point))
+        return "mount at " + dst + ": cannot tell which mount it lands on (" + (at.empty() ? std::string("?") : at) + "); refused";
+    bool writable = !(sv.f_flag & ST_RDONLY) && sf.f_type != PROC_SUPER_MAGIC && sf.f_type != SYSFS_MAGIC &&
+                    sf.f_type != CGROUP2_SUPER_MAGIC && sf.f_type != CGROUP_SUPER_MAGIC &&
+                    std::find(NOT_W.begin(), NOT_W.end(), id) == NOT_W.end();
+    if (writable) {
+        std::string inner = where.substr(p->point == "/" ? 1 : std::min(where.size(), p->point.size() + 1));
+        std::vector<std::string> folders;   // 從可寫掛載的根往下、到新掛載上一層為止的每個夾
+        std::string cur = p->point == "/" ? "" : p->point;
+        size_t n = 0;
+        for (size_t i = 0; !inner.empty() && i <= inner.size(); ++i)
+            if (i == inner.size() || inner[i] == '/') {
+                ++n;
+                if (i != inner.size()) folders.push_back(cur + "/" + inner.substr(0, i));
+            }
+        if (n >= 2) {
+            std::string list;
+            for (size_t i = 0; i < folders.size(); ++i) list += (i == 0 ? "" : i + 1 == folders.size() ? " and " : ", ") + folders[i];
+            return "mount at " + where + (where != dst ? " (given as " + dst + ")" : "") + " is " + std::to_string(n) + " levels below " +
+                   p->point + ", the root of the writable mount it is in: the proc could rename " + folders[0] +
+                   " and take the mount along (M-1). Put it at the first level of a writable mount: make the writable mount deeper "
+                   "(writable mounts at " + list + ", so each folder on the way is its own mount), or cover the whole first-level "
+                   "folder " + folders[0] + " instead";
+        }
+    }
+    if (rw_new)
+        for (const auto& m : mi)
+            if (m.point != where && under(m.point, where))
+                return "mount at " + where + " would hide the mount at " + m.point + " under it (a writable mount over a cover takes "
+                       "the cover away); mount it elsewhere, or unmount " + m.point + " first";
+    return "";
 }
 
 // 開 parent 天空裡的路徑時，權限照 parent 算：fsuid／fsgid 換成它的 uid，effective 只留 SYS_ADMIN（複製掛載要）與 SYS_CHROOT
@@ -967,6 +1047,7 @@ long attach_tree(int clone, int root, const std::string& dst) {
     if (move_mount(root, "", AT_FDCWD, "/", MOVE_MOUNT_F_EMPTY_PATH) != 0) die("attach the root tmpfs", errno);
     long root_id = mnt_id(root);
     PR.fresh.push_back(root_id);
+    NOT_W.push_back(root_id);
     if (in.parent_pid > 0) {
         // parent 的根：抄夾與 symlink；根上的每個掛載（連底下的）掛回同一個位置；再整理（卸 daemon 的、tmpfs 蓋新的）
         int count = 0;
@@ -994,6 +1075,7 @@ long attach_tree(int clone, int root, const std::string& dst) {
             ++mi;
         } else if (e.kind == "dev") {
             mount_fs(root, e.dst, "tmpfs", MOUNT_ATTR_NOSUID | MOUNT_ATTR_NOEXEC, tmpfs_opts("0755", ""));
+            NOT_W.push_back(PR.fresh.back());   // /dev 那塊組好會改唯讀
             ++mi;
             for (const char* n : DEV_NODES) {
                 attach(clones[mi], root, e.dst + "/" + n, true, false, std::string("/dev/") + n);
@@ -1396,6 +1478,7 @@ std::string spawn(const ProcConfig& cfg, bool init, long seq, Spawned& out, cons
         if (out.mounts[i].kind == "overlay") out.mounts[i].real_lower = reals;
         else out.mounts[i].real = reals[0];
     }
+    if (!msg.empty() && msg[0] == 'C') return fail("ConfigBad " + msg.substr(1));   // 掛載的位置不行（layout_problem）
     if (msg.empty() || msg[0] != 'B') return fail("StartFailed " + (msg.empty() ? "child exited" : msg.substr(1)));
     out.pid = pid;
     out.host_pid = std::atol(msg.c_str() + 1);
@@ -1441,6 +1524,8 @@ std::string live_mount(const Spawned& sp, int uid, const std::string& src, const
         PR.uid = uid;
         PR.fresh = {rid};
         PR.root = root;
+        // 可寫掛載裡兩層以上、或 -w 會蓋住底下已經有的掛載：拒，掛載點不建（M-1，使用者 11-29 第 1 題乙）
+        if (std::string bad = layout_problem(root, dst, rw); !bad.empty()) layout_die(bad);
         int t = mkpoint(root, dst, is_dir_fd(c));
         if (t < 0) point_die(dst, errno);
         close(t);
