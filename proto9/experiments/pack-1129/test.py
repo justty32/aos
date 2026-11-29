@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """test: end-to-end checks of the pack tool: four layer kinds run in a daemon-started proc, winners, .aos placement, read-only merge, --rw, cgroup limits, build-time --pack (one merge with the outer pack's layers, nested), a runtime nesting attempt, a child pack started inside a running pack proc (--inside, --in; its own /.aos/pack, the parent's at /.aos/parent), and a leftover check before and after."""
 
+import errno
 import json
 import os
 import re
@@ -809,7 +810,9 @@ def sec_tests(x, tmp):
     os.mkdir(P("m1w"))
     build(P("m1par"), "--base", "/", L("hello"), "--rw", "/w=" + P("m1w"))
     build(P("m1kid"), "--inside", P("m1par"))
-    rw_to(P("m1par"), P(""))  # the parent can write its own OUT (an older pack)
+    # the parent can write its own OUT (an older pack), but not the child's OUT: the refusal must come from the
+    # PARENTOUT check (L-e of round 2), not from the child-OUT one
+    rw_to(P("m1par"), P("m1par"))
     start_raw(P("m1par"), "m1par")
     try:
         edit_json(P("m1par/pack.json"), lambda j: [e.pop("rw") for e in j["ns"] if e.get("rw")])  # what the parent does
@@ -818,7 +821,8 @@ def sec_tests(x, tmp):
     finally:
         stop_raw("m1par")
     check("sec M-1: the parent edits its pack.json to drop \"rw\": run --in still refused (the daemon's ns.json of the "
-          "running parent is used)", r.returncode == 2 and "child-ran" not in r.stdout and no_tb(r)
+          "running parent is used; the message is the PARENTOUT one)", r.returncode == 2 and "child-ran" not in r.stdout
+          and no_tb(r) and "its own pack folder" in r.stderr
           and not os.path.lexists(P("m1par/aos/.children")), (r.returncode, r.stdout, r.stderr[-300:]))
 
     # L-2: the child's own OUT under a writable bind of the parent; a child aos/ with an oversized file or too many
@@ -857,6 +861,130 @@ def sec_tests(x, tmp):
           and "child-ran" not in rm.stdout and no_tb(rg) and no_tb(rm) and rok.returncode == 0
           and rok.stdout == "child-ok\n" and not os.path.lexists(P("l2par/aos/.children")),
           (rg.returncode, rg.stderr[-200:], rm.returncode, rm.stderr[-200:], rok.returncode, rok.stderr[-200:]))
+
+    # F-1 (round 2 re-review of 6a16440d6): a bind source inside one of the pack's own --rw sources can be swapped by
+    # the proc for a symlink to any host folder (the daemon follows it on the next run): --rw /c=proj/cache, --at
+    # /ro=proj/ro next to --rw /w=proj, a layer kept inside an --rw folder; all refused at build and at run
+    f1 = P("f1proj")
+    for n in ("cache", "ro"):
+        os.makedirs(os.path.join(f1, n))
+    shutil.copytree(L("hello"), os.path.join(f1, "tools"), symlinks=True)
+    f1r = [pack_cmd("build", "-o", P("f1a"), "--base", "/", L("hello"), "--rw", "/w=" + f1, "--rw",
+                    "/c=" + os.path.join(f1, "cache")),
+           pack_cmd("build", "-o", P("f1b"), "--base", "/", L("hello"), "--rw", "/w=" + f1, "--at",
+                    "/ro=" + os.path.join(f1, "ro")),
+           pack_cmd("build", "-o", P("f1c"), "--base", "/", os.path.join(f1, "tools"), "--rw", "/w=" + f1)]
+    made = [n for n in ("f1a", "f1b", "f1c") if os.path.lexists(P(n + "/pack.json"))]
+    RECORD["sec_f1_build"] = [r.stderr[-200:] for r in f1r]
+    check("sec F-1: pack build refuses an --rw source under another --rw source, an --at source under an --rw source, "
+          "a layer kept inside an --rw folder; no pack.json written",
+          all(r.returncode == 2 and no_tb(r) for r in f1r) and not made,
+          ([(r.returncode, r.stderr[-200:]) for r in f1r], made))
+    # the same packs made by an older tool (or edited): pack run refuses them, nothing runs
+    os.mkdir(P("f1rw"))
+    os.mkdir(P("f1ro"))
+    build(P("f1run"), "--base", "/", L("hello"), "--rw", "/w=" + P("f1rw"), "--at", "/ro=" + P("f1ro"))
+    os.mkdir(os.path.join(P("f1rw"), "ro"))
+    os.mkdir(os.path.join(P("f1rw"), "c"))
+    edit_json(P("f1run/pack.json"), lambda j: [e.update(src=os.path.join(P("f1rw"), "ro")) for e in j["ns"]
+                                               if e["type"] == "bind" and e["dst"] == "/ro"])
+    r1 = pack_cmd("run", P("f1run"), "--", "/bin/echo", "ran")
+    edit_json(P("f1run/pack.json"), lambda j: [e.update(src=P("f1ro")) for e in j["ns"]
+                                               if e["type"] == "bind" and e["dst"] == "/ro"])
+    edit_json(P("f1run/pack.json"), lambda j: j["ns"].append({"type": "bind", "src": os.path.join(P("f1rw"), "c"),
+                                                              "dst": "/c", "rw": True}))
+    r2 = pack_cmd("run", P("f1run"), "--", "/bin/echo", "ran")
+    check("sec F-1: pack run refuses a pack (made earlier or edited) with a bind source, or a second --rw source, "
+          "under its --rw source; nothing runs",
+          r1.returncode == 2 and r2.returncode == 2 and "ran" not in r1.stdout + r2.stdout and no_tb(r1) and no_tb(r2),
+          (r1.returncode, r1.stderr[-200:], r2.returncode, r2.stderr[-200:]))
+    # a recorded source that no longer resolves to itself (a symlink got in on the way): refused
+    os.mkdir(P("f1s-ro"))
+    os.mkdir(P("f1s-secret"))
+    build(P("f1s"), "--base", "/", L("hello"), "--at", "/ro=" + P("f1s-ro"))
+    os.rmdir(P("f1s-ro"))
+    os.symlink(P("f1s-secret"), P("f1s-ro"))
+    r3 = pack_cmd("run", P("f1s"), "--", "/bin/echo", "ran")
+    check("sec F-1: pack run refuses a pack whose recorded bind source now goes through a symlink",
+          r3.returncode == 2 and "ran" not in r3.stdout and no_tb(r3), (r3.returncode, r3.stderr[-200:]))
+
+    # F-2: OUT named through a symlink that lives in an --rw source (proj/packs -> store, --rw /w=proj): the proc could
+    # repoint /w/packs at a folder of its own with a forged pack.json; refused at build and at run
+    os.mkdir(P("f2proj"))
+    os.mkdir(P("f2store"))
+    os.symlink(P("f2store"), P("f2proj/packs"))
+    rb = pack_cmd("build", "-o", P("f2proj/packs/A"), "--base", "/", L("hello"), "--rw", "/w=" + P("f2proj"))
+    build(P("f2store/B"), "--base", "/", L("hello"), "--rw", "/w=" + P("f2proj"))
+    rr = pack_cmd("run", P("f2proj/packs/B"), "--", "/bin/echo", "ran")
+    rok = pack_cmd("run", P("f2store/B"), "--", "/bin/echo", "ran-ok")
+    check("sec F-2: OUT given through a symlink inside its own --rw source: pack build refuses (no pack.json), pack run "
+          "refuses (nothing runs); the same pack by its real path runs",
+          rb.returncode == 2 and not os.path.lexists(P("f2store/A/pack.json")) and no_tb(rb)
+          and rr.returncode == 2 and "ran" not in rr.stdout and no_tb(rr) and rok.returncode == 0
+          and rok.stdout == "ran-ok\n",
+          (rb.returncode, rb.stderr[-200:], rr.returncode, rr.stderr[-200:], rok.returncode, rok.stderr[-200:]))
+
+    # L-b: a missing path has no id of its own (not its folder's); a missing --rw source is said so, not a false overlap
+    own, _ = pk.path_ids(P("nope/x"))
+    try:
+        pk.rw_overlap(P("lbout"), [P("nope")])
+        lb_err = None
+    except pk.PackError as e:
+        lb_err = str(e)
+    build(P("lbrun"), "--base", "/", L("hello"), "--rw", "/w=" + P("f1ro"))
+    edit_json(P("lbrun/pack.json"), lambda j: [e.update(src=P("nope")) for e in j["ns"] if e.get("rw")])
+    rl = pack_cmd("run", P("lbrun"), "--", "/bin/echo", "ran")
+    check("sec L-b: path_ids of a missing path gives no id of its own; a missing --rw source is refused as missing",
+          own is None and lb_err is not None and "missing" in lb_err and rl.returncode == 2 and "missing" in rl.stderr
+          and no_tb(rl), (own, lb_err, rl.returncode, rl.stderr[-200:]))
+
+    # L-c: a writable row in the daemon's ns.json without "real" is refused, not skipped
+    class FakeD:
+        def read(self, name, f):
+            return {"ns.json": json.dumps([{"type": "tmpfs", "dst": "/tmp", "rw": True}, {"type": "bind", "src": "/x", "dst": "/w", "rw": True}]), "pid": "host: 42\n"}[f]
+    try:
+        pk.live_rw_sources(FakeD(), "x", "42")
+        lc_err = None
+    except pk.PackError as e:
+        lc_err = str(e)
+    check("sec L-c: a writable bind without its real host path in the daemon's ns.json is refused", lc_err is not None,
+          lc_err)
+
+    # L-e: open_in_root (behind open_host_dir) does not follow a symlink on the way
+    os.symlink(P(""), P("ohd-link"))
+    rfd = os.open("/", os.O_PATH | os.O_DIRECTORY)
+    try:
+        fd = pk.open_in_root(rfd, os.path.join(P("ohd-link"), "f1ro"), os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW)
+        os.close(fd)
+        ohd = None
+    except OSError as e:
+        ohd = e.errno
+    finally:
+        os.close(rfd)
+    check("sec L-e: open_in_root refuses a path with a symlink on the way (ELOOP)", ohd == errno.ELOOP, ohd)
+
+    # L-e / L-1: a second name of the same folder (bind mount, made in a user+mount namespace: no sudo) is caught by
+    # (st_dev, st_ino), both ways, for H-1 (rw_overlap) and F-1 (under_rw)
+    os.makedirs(P("l1/data/packs/A"))
+    os.mkdir(P("l1/mnt"))
+    code = ("import importlib.machinery, importlib.util, json, sys\n"
+            "sys.dont_write_bytecode = True\n"
+            "l = importlib.machinery.SourceFileLoader('pk', sys.argv[1])\n"
+            "s = importlib.util.spec_from_loader('pk', l); pk = importlib.util.module_from_spec(s); l.exec_module(pk)\n"
+            "W = sys.argv[2]\n"
+            "u = pk.under_rw(W + '/mnt/A', [W + '/data/packs']) if hasattr(pk, 'under_rw') else []\n"
+            "print(json.dumps([pk.rw_overlap(W + '/mnt/A', [W + '/data/packs']),"
+            " pk.rw_overlap(W + '/data/packs/A', [W + '/mnt']), u]))\n")
+    try:
+        r = subprocess.run(["unshare", "-Urm", "sh", "-c", 'mount --bind "$1/data/packs" "$1/mnt" && exec python3 -c "$2" '
+                            '"$3" "$1"', "sh", P("l1"), code, C.PACK], capture_output=True, text=True, timeout=20)
+        got = json.loads(r.stdout) if r.returncode == 0 else None
+    except (OSError, ValueError, subprocess.TimeoutExpired) as e:
+        r, got = None, None
+        RECORD["sec_l1_err"] = repr(e)
+    check("sec L-1: an OUT reached through a bind-mount alias of its --rw source (and the other way) is caught by "
+          "device and inode; F-1's under_rw too", got is not None and all(len(g) == 1 for g in got),
+          (got, r and r.stderr[-300:]))
 
 
 def main():
