@@ -589,6 +589,12 @@ def build_inside(args):
     pns = ppj["ns"]
     if not any(e["type"] == "bind" and e["dst"] == "/.aos/pack" for e in pns):
         raise PackError("--inside %s: the parent pack has no /.aos/pack (its hide-dir, hide-file are used)" % pd)
+    # L-2: the child's OUT must not be writable by the parent (its pack.json says; pack run --in checks again with the
+    # running parent's real binds)
+    bad = rw_overlap(out, pack_rw_sources(ppj))
+    if bad:
+        raise PackError("OUT %s is under, or holds, the parent pack's --rw source %s: the parent could rewrite this child "
+                        "pack; choose OUT elsewhere" % (out, ", ".join(bad)))
     notes, hidden_lines, ns, rws = [], [], [], []
 
     def entry_at(path):
@@ -829,6 +835,12 @@ def build(args):
     for s in args.rw or []:
         dst, src = split_kv(s, "--rw")
         add_rw(dst, src, None)
+    # H-1: OUT must not be writable from inside the pack (the proc could rewrite OUT/pack.json for the next run)
+    bad = rw_overlap(out, [s for _, s, _ in rws])
+    if bad:
+        raise PackError("OUT %s is under, or holds, the --rw source %s: the proc inside could rewrite its own pack.json "
+                        "(OUT must not be under, or hold, a --rw source, also one from a --pack outer); choose OUT "
+                        "elsewhere" % (out, ", ".join(bad)))
     cg = resources(args)
 
     # one merge over every static layer (outer packs' and ours)
@@ -1381,22 +1393,132 @@ def path_overlap(a, b):
     return a == b or a.startswith(b.rstrip("/") + "/") or b.startswith(a.rstrip("/") + "/")
 
 
-def parent_rw_overlap(parent_dir):
-    """M-a: the host sources of the parent pack's writable binds (--rw, also those from its outer packs) that are PARENTOUT
-    or a folder above or below it. A running parent that can write PARENTOUT/aos could swap .children/ for a symlink
-    while this tool works there; such a parent is refused."""
-    ppj = load_pack(parent_dir)
-    out = os.path.realpath(parent_dir)
-    return [e["src"] for e in ppj["ns"] if e["type"] == "bind" and e.get("rw")
-            and path_overlap(out, os.path.realpath(e["src"]))]
+def ids_up(fd):
+    """(st_dev, st_ino) of the folder open at fd and of every folder above it up to /, walked by ".." from the fd (no
+    path is looked up again, so a symlink or a second name of the same folder cannot hide where it is)."""
+    ids, fd = [], os.dup(fd)
+    try:
+        for _ in range(4096):
+            st = os.fstat(fd)
+            ids.append((st.st_dev, st.st_ino))
+            up = os.open("..", os.O_PATH | os.O_DIRECTORY | os.O_CLOEXEC, dir_fd=fd)
+            os.close(fd)
+            fd = up
+            st2 = os.fstat(fd)
+            if (st2.st_dev, st2.st_ino) == ids[-1]:
+                break
+    finally:
+        os.close(fd)
+    return ids
 
 
-def copy_tree_fd(sfd, dfd):
+def path_ids(p):
+    """(own id or None, ids of p and every folder above it). A file: its id, then its folder's chain; not there: the
+    chain of the nearest folder above that is there (own id None)."""
+    p = os.path.abspath(p)
+    own = None
+    while True:
+        try:
+            fd = os.open(p, os.O_PATH | os.O_CLOEXEC)
+            break
+        except OSError:
+            if p == "/":
+                return None, []
+            p = os.path.dirname(p)
+    try:
+        st = os.fstat(fd)
+        own = (st.st_dev, st.st_ino)
+        if stat.S_ISDIR(st.st_mode):
+            return own, ids_up(fd)
+    finally:
+        os.close(fd)
+    _, up = path_ids(os.path.dirname(p))
+    return own, [own] + up
+
+
+def rw_overlap(out, srcs, out_fd=None):
+    """H-1, L-1: the writable sources in srcs (host paths) that are the folder out, or a folder above or below it: by
+    real path, and by (st_dev, st_ino) of out and its folders above against each source and its folders above (a bind
+    mount of the same folder elsewhere has another path but the same ids). out_fd: out already open (its ids are taken
+    from that fd, not from the path). A pack whose OUT is writable from inside could rewrite its own pack.json."""
+    if out_fd is not None:
+        oup = ids_up(out_fd)
+        oself = oup[0]
+    else:
+        oself, oup = path_ids(out)
+        if not os.path.exists(out):
+            oself = None  # not made yet: nothing can be under it
+    real = os.path.realpath(out)
+    bad = []
+    for s in srcs:
+        if s in bad:
+            continue
+        sself, sup = path_ids(s)
+        if path_overlap(real, os.path.realpath(s)) or (sself is not None and sself in oup) or \
+                (oself is not None and oself in sup):
+            bad.append(s)
+    return bad
+
+
+def pack_rw_sources(pj):
+    """Host sources of a pack.json's writable binds (a pack built --inside has paths in its parent's sky: none)."""
+    if pj.get("inside"):
+        return []
+    return [e["src"] for e in pj["ns"] if e["type"] == "bind" and e.get("rw") and isinstance(e.get("src"), str)]
+
+
+def pack_out_dirs(pj, pack_dir=None):
+    """The pack's own folder(s) on the host: OUT as given, and the folder above its /.aos/pack bind source."""
+    outs = [os.path.abspath(pack_dir)] if pack_dir else []
+    for e in pj["ns"]:
+        if e["type"] == "bind" and e["dst"] == "/.aos/pack" and not pj.get("inside"):
+            d = os.path.dirname(os.path.abspath(e["src"]).rstrip("/"))
+            if d not in outs:
+                outs.append(d)
+    return outs
+
+
+def live_rw_sources(daemon, name, pid):
+    """M-1: the host sources of the writable binds the running proc name really has, from the daemon's own record
+    (procs/<name>/ns.json, field "real"; the proc cannot write it), so an edited PARENTOUT/pack.json, a bind added later
+    with ctl mount, or an --rw source that was a symlink do not hide one. pid: the proc must still be that one."""
+    text = daemon.read(name, "ns.json")
+    try:
+        ns = json.loads(text) if text else None
+    except ValueError:
+        ns = None
+    if not isinstance(ns, list):
+        raise PackError("--in %s: cannot read its ns.json from the daemon" % name)
+    m = re.search(r"host: (\d+)", daemon.read(name, "pid") or "")
+    if not m or m.group(1) != pid:
+        raise PackError("--in %s: it is not running" % name)
+    srcs = []
+    for e in ns:
+        if isinstance(e, dict) and e.get("rw") and isinstance(e.get("real"), str) and e["real"] not in srcs:
+            srcs.append(e["real"])
+    return srcs
+
+
+COPY_MAX_ENTRIES, COPY_MAX_BYTES, COPY_MAX_DEPTH = 256, 1 << 20, 8  # a child's aos/ is a few small files (L-2)
+
+
+def copy_tree_fd(sfd, dfd, budget=None, depth=0):
     """Copy the folder open at sfd into the empty folder open at dfd, only through dir fds (M-a): every new name is made
     with O_EXCL / mkdirat and opened with O_NOFOLLOW, so nothing planted in dfd is followed. Files 0644, folders 0755
-    (the parent's uid, as which aos-daemon opens the bind source, must read them); symlinks are copied as symlinks."""
+    (the parent's uid, as which aos-daemon opens the bind source, must read them); symlinks are copied as symlinks.
+    L-2: at most SMALL_MAX bytes a file, COPY_MAX_ENTRIES names, COPY_MAX_BYTES in all, COPY_MAX_DEPTH folders deep;
+    more is refused (PackError)."""
+    if budget is None:
+        budget = {"entries": 0, "bytes": 0}
+    if depth > COPY_MAX_DEPTH:
+        raise PackError("the child pack's aos/ is more than %d folders deep; refused" % COPY_MAX_DEPTH)
     with os.scandir(sfd) as it:
-        ents = list(it)
+        ents = []
+        for ent in it:
+            ents.append(ent)
+            budget["entries"] += 1
+            if budget["entries"] > COPY_MAX_ENTRIES:
+                raise PackError("the child pack's aos/ has more than %d names; refused" % COPY_MAX_ENTRIES)
     for ent in ents:
         n = ent.name
         if ent.is_symlink():
@@ -1407,7 +1529,7 @@ def copy_tree_fd(sfd, dfd):
             try:
                 d2 = os.open(n, DIR_FLAGS, dir_fd=dfd)
                 try:
-                    copy_tree_fd(s2, d2)
+                    copy_tree_fd(s2, d2, budget, depth + 1)
                     os.fchmod(d2, 0o755)
                 finally:
                     os.close(d2)
@@ -1416,12 +1538,21 @@ def copy_tree_fd(sfd, dfd):
         elif ent.is_file(follow_symlinks=False):
             s2 = os.open(n, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, dir_fd=sfd)
             try:
+                if not stat.S_ISREG(os.fstat(s2).st_mode):
+                    continue
                 d2 = os.open(n, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600, dir_fd=dfd)
                 try:
+                    got = 0
                     while True:
-                        b = os.read(s2, 1 << 20)
+                        b = os.read(s2, SMALL_MAX + 1 - got)
                         if not b:
                             break
+                        got += len(b)
+                        budget["bytes"] += len(b)
+                        if got > SMALL_MAX:
+                            raise PackError("the child pack's aos/: %s is more than %d bytes; refused" % (n, SMALL_MAX))
+                        if budget["bytes"] > COPY_MAX_BYTES:
+                            raise PackError("the child pack's aos/ has more than %d bytes; refused" % COPY_MAX_BYTES)
                         while b:
                             b = b[os.write(d2, b):]
                     os.fchmod(d2, 0o644)
@@ -1437,10 +1568,19 @@ class ChildInfo:
 
     def __init__(self, aosfd, chfd, leaf, host):
         self.aosfd, self.chfd, self.leaf, self.host = aosfd, chfd, leaf, host
+        self.leaf_id = None  # (st_dev, st_ino) of the leaf folder this tool made (L-3)
 
     def remove(self):
         if self.chfd is not None and self.leaf:
-            shutil.rmtree(self.leaf, ignore_errors=True, dir_fd=self.chfd)  # symlink-safe (fd walk)
+            try:
+                st = os.lstat(self.leaf, dir_fd=self.chfd)
+                same = self.leaf_id is None or (st.st_dev, st.st_ino) == self.leaf_id
+            except OSError:
+                same = False
+            if same:  # L-3: only the folder this tool made (not one put in its place)
+                shutil.rmtree(self.leaf, ignore_errors=True, dir_fd=self.chfd)  # symlink-safe (fd walk)
+            else:
+                warn("%s is not the folder this run made; left as it is" % (self.host or self.leaf))
         if self.aosfd is not None:
             try:
                 os.rmdir(CHILD_INFO, dir_fd=self.aosfd)  # .children/ itself, when no other child uses it
@@ -1452,13 +1592,25 @@ class ChildInfo:
         self.aosfd = self.chfd = None
 
 
-def child_info_copy(pj, pack_dir, name, sky_root):
+def open_host_dir(path):
+    """Open the real path of folder path (O_PATH) without following any symlink on the way (openat2 from /, RESOLVE_NO_SYMLINKS):
+    what is checked through this fd is the folder that is then used."""
+    real = os.path.realpath(path)
+    rfd = os.open("/", os.O_PATH | os.O_DIRECTORY | os.O_CLOEXEC)
+    try:
+        return open_in_root(rfd, real, os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW), real
+    finally:
+        os.close(rfd)
+
+
+def child_info_copy(pj, pack_dir, name, sky_root, prw):
     """pack run --in: give the child its own /.aos/pack, and the parent's at /.aos/parent.
     The child's OUT/aos/ is on the host, not in the parent's sky, and aos-daemon start -in takes bind sources only from
     the parent's binds. So copy it on the host into PARENTOUT/aos/.children/<name>-XXXXXXXX/: in the parent that folder
     is under its read-only bind /.aos/pack, so the child can bind it from there (read-only; the parent cannot write it
-    either). Everything on the host goes through dir fds opened without following symlinks (M-a), and a parent whose
-    --rw reaches PARENTOUT is refused. Returns (ChildInfo, ns entries put before the child pack's own)."""
+    either). Everything on the host goes through dir fds opened without following symlinks (M-a). prw: the host sources
+    of the running parent's writable binds, from the daemon's ns.json (M-1); a parent that can write PARENTOUT, or the
+    child's own OUT (L-2), is refused. Returns (ChildInfo, ns entries put before the child pack's own)."""
     pdir = pj["inside"]
     try:
         ppj = load_pack(pdir)
@@ -1467,23 +1619,38 @@ def child_info_copy(pj, pack_dir, name, sky_root):
     if ppj.get("inside"):
         raise PackError("--in: the parent pack %s was itself built --inside (its /.aos/pack is a copy, not %s/aos); "
                         "a child of a child gets no /.aos/pack of its own" % (pdir, pdir))
-    bad = parent_rw_overlap(pdir)
+    try:
+        cfd, creal = open_host_dir(pack_dir)
+    except OSError as e:
+        raise PackError("--in: cannot open the child pack %s (%s)" % (pack_dir, e.strerror))
+    try:
+        bad = rw_overlap(creal, prw, out_fd=cfd)
+    finally:
+        os.close(cfd)
     if bad:
-        raise PackError("--in: the parent pack %s can write its own folder through --rw %s (OUT must not be under, or "
-                        "hold, a --rw source of the parent); rebuild the parent with OUT elsewhere"
-                        % (pdir, ", ".join(bad)))
+        raise PackError("--in: the running parent can write this child pack's folder %s through its writable bind of %s "
+                        "(a child's OUT must not be under, or hold, a writable place of the parent); build the child "
+                        "with OUT elsewhere" % (creal, ", ".join(bad)))
     base = os.path.join(pdir, "aos", CHILD_INFO)
     info = ChildInfo(None, None, None, None)
     try:
         try:
-            pfd = os.open(pdir, os.O_PATH | os.O_DIRECTORY | os.O_CLOEXEC)
+            pfd, preal = open_host_dir(pdir)  # M-1: no symlink followed; the check below looks at this very folder
+        except OSError as e:
+            raise PackError("--in: cannot open the parent pack %s (%s); a symlink on the way is refused" % (pdir, e.strerror))
+        try:
+            bad = rw_overlap(preal, prw, out_fd=pfd)
+            if bad:
+                raise PackError("--in: the running parent can write its own pack folder %s through its writable bind of "
+                                "%s (OUT must not be under, or hold, a --rw source of the parent); rebuild the parent "
+                                "with OUT elsewhere" % (preal, ", ".join(bad)))
             try:
                 info.aosfd = os.open("aos", DIR_FLAGS, dir_fd=pfd)
-            finally:
-                os.close(pfd)
-        except OSError as e:
-            raise PackError("--in: cannot open %s/aos (%s)%s" % (pdir, e.strerror, "; a symlink is refused"
-                                                               if os.path.islink(os.path.join(pdir, "aos")) else ""))
+            except OSError as e:
+                raise PackError("--in: cannot open %s/aos (%s)%s" % (pdir, e.strerror, "; a symlink is refused"
+                                                                   if os.path.islink(os.path.join(pdir, "aos")) else ""))
+        finally:
+            os.close(pfd)
         for _ in range(5):  # another run may remove an empty .children/ between our mkdir and our mkdir in it
             if info.chfd is None:
                 try:
@@ -1516,6 +1683,8 @@ def child_info_copy(pj, pack_dir, name, sky_root):
         info.host = os.path.join(base, info.leaf)
         lfd = os.open(info.leaf, DIR_FLAGS, dir_fd=info.chfd)
         try:
+            st = os.fstat(lfd)
+            info.leaf_id = (st.st_dev, st.st_ino)
             sfd = os.open(os.path.join(pack_dir, "aos"), DIR_FLAGS)
             try:
                 copy_tree_fd(sfd, lfd)
@@ -1567,6 +1736,14 @@ def run_in(daemon, pj, argv, name, cwd="/", tmp=None, timeout=None, keep=False, 
         raise PackError("--in %s: this pack was not built --inside a parent pack (its paths are the host's, not the parent's)" % inside)
     if pj.get("inside") and not inside:
         raise PackError("this pack was built --inside %s: run it with --reuse --in NAME (a running proc of that pack)" % pj["inside"])
+    if not inside:  # H-1: a pack built earlier or elsewhere (or edited) whose OUT is writable from inside is not run
+        srcs = pack_rw_sources(pj) + [e["src"] for e in extra_ns or [] if e.get("type") == "bind" and e.get("rw")]
+        for out in pack_out_dirs(pj, pack_dir):
+            bad = rw_overlap(out, srcs)
+            if bad:
+                raise PackError("pack %s is writable from inside through --rw %s: the proc could rewrite its pack.json "
+                                "for the next run (OUT must not be under, or hold, a --rw source); rebuild it with OUT "
+                                "elsewhere" % (out, ", ".join(bad)))
     path, cfg = proc_config(pj, name, argv, cwd, tmp, extra_ns)
     outs = {"stdout": cfg["stdout"], "stderr": cfg["stderr"]}
     fds = {}  # --in: the stdout/stderr files in the parent's /tmp, held open from their making to their reading
@@ -1595,7 +1772,8 @@ def run_in(daemon, pj, argv, name, cwd="/", tmp=None, timeout=None, keep=False, 
                 # made as this tool's uid; aos-daemon opens it as the parent's uid (uid 1 parents too)
                 os.fchmod(fds[k], 0o666)
             if pack_dir:
-                info, first = child_info_copy(pj, pack_dir, name, sky)
+                prw = live_rw_sources(daemon, inside, sky.pid)  # M-1: the daemon's record, not PARENTOUT/pack.json
+                info, first = child_info_copy(pj, pack_dir, name, sky, prw)
                 cfg["ns"] = first + cfg["ns"]
                 cfg["env"] = dict(cfg.get("env", {}), AOS_PACK_PARENT="/.aos/parent")
             with open(path, "w") as f:

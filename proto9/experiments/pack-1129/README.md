@@ -2,7 +2,7 @@
 
 # kernel pack 合併工具（11-29，家機，小實驗）
 
-> **11-29 傍晚：審查找到的 H1、H2（高）與 M1～M4（中）修了、審過**（fable 只讀 `7f3b6f4ac`：沒有高風險；修之前測試失敗、修之後全過，見〈[安全審查修了什麼](#安全審查修了什麼11-29-傍晚等再審)〉）。再審新提的 M-a（中，只在父包的 OUT 放在父自己 `--rw` 底下時成立：抄 child 資訊那段照路徑建夾、chmod，父能把 `.children` 換成 symlink 讓工具 chmod 別的夾）再審之後也修了：抄、刪都改經資料夾的 fd、不跟 symlink；父包的 OUT 在父自己的 `--rw` 夾底下（或 `--rw` 夾在 OUT 底下）時 `pack run --in` 直接拒。加了測試（拿修之前的工具跑會失敗、修之後全過），M-a 這次的修改還沒再審。同時修了低風險 L-b：`--in` 中途出錯時，PARENT `/tmp` 裡那兩個輸出檔也會刪。其他低風險見那節。
+> **11-29 傍晚：審查找到的 H1、H2（高）與 M1～M4（中）修了、審過**（fable 只讀 `7f3b6f4ac`：沒有高風險；修之前測試失敗、修之後全過，見〈[安全審查修了什麼](#安全審查修了什麼11-29-傍晚等再審)〉）。再審新提的 M-a（中，只在父包的 OUT 放在父自己 `--rw` 底下時成立：抄 child 資訊那段照路徑建夾、chmod，父能把 `.children` 換成 symlink 讓工具 chmod 別的夾）再審之後也修了：抄、刪都改經資料夾的 fd、不跟 symlink；父包的 OUT 在父自己的 `--rw` 夾底下（或 `--rw` 夾在 OUT 底下）時 `pack run --in` 直接拒；同時修了低風險 L-b（`--in` 中途出錯時，PARENT `/tmp` 裡那兩個輸出檔也會刪）。**M-a 再審過了**（fable 只讀 `6222fafab`）：經資料夾 fd 抄與刪的做法站得住，M-a 關掉。這次再審另外找到兩條，**修了、有測試、未再審**（等下一次再審）：**H-1（高，以前就有）**——包的 OUT 放在自己的 `--rw` 夾底下時，包裡的 proc 改得到 `OUT/pack.json`（加一條綁任何主機夾的 bind、`net host`…），你下次 `pack run OUT` 就照它跑；現在 `build` 與 `run` 都拒（**OUT 絕對不能是包裡寫得到的地方**）。**M-1（中）**——`--in` 那個「父寫得到自己的 OUT 就拒」的檢查讀的是 `PARENTOUT/pack.json`，父能改掉它繞過；現在改看 daemon 記的、父改不到的 `procs/<名>/ns.json`。另修低風險 L-1～L-3。見〈[安全審查修了什麼](#安全審查修了什麼11-29-傍晚等再審)〉最後一段。其他低風險見那節。
 
 ← [proto9](../../README.md)｜用的 daemon：[aos-daemon](../../cpp/aos-daemon/README.md)（設定檔格式、天空表、合併目錄 C、cgroup、疊 daemon）｜對照：[mini-sandbox](../../mini-sandbox/README.md)（`mini.py --kernels` 的遮蔽 kernel）｜背景：11-29 深聊第 4 輪（使用者經 main：「隨便指定幾個資料夾…只要他底下有.aos，並且符合指定介面…那他就能當kernel子層」「指定這幾個之後我們的程式會自動做合併覆蓋，配上指定的資源限制，最後弄出一層kernel pack」），使用者「都先按照推薦」，這裡照推薦做、選擇都標【擬】。
 
@@ -14,7 +14,7 @@
 |---|---|
 | `pack` | 工具本體（Python 3 標準庫，一個檔）：`check`、`build`、`show`、`run` 四個子指令；輸出、訊息都是英文 |
 | `common.py` | `test.py`、`bench.py` 共用：載入 `pack`、起與收 FUSE 夾和活行程夾、跑前跑後的殘留檢查 |
-| `test.py` | 端到端測試（87 項，約 29 秒；`--sec` 只跑安全審查那 20 項），結果寫 `results/test.json` |
+| `test.py` | 端到端測試（92 項，約 30 秒；`--sec` 只跑安全審查那 25 項＋殘留檢查），結果寫 `results/test.json` |
 | `bench.py` | 量數字（約 13 秒；`--quick` 約 9 秒），結果寫 `results/bench.json`，表印到 stdout（這次的存在 `results/bench.txt`） |
 | `layers/hello` | 一般子層：`/usr/local/bin/hello`（印 `/etc/greeting`）、`/etc/greeting` |
 | `layers/hello-alt` | 故意跟 hello 撞名：另一份 `/etc/greeting` |
@@ -61,7 +61,7 @@ layers/hider/
    `/proc/…`、`/dev/…` 不是從子層來的（pack 自己放一份 procfs、daemon 的小 `/dev`），以前一律記成 `absent`、沒遮到；11-29 補驗起改成：`/proc/…` 照這台主機的 `/proc` 看是檔還是夾（同一個核心，檔名一樣），`/dev/…` 照 daemon 的 `dev` 放的那幾個（null、zero、full、random、urandom 是檔，fd、stdin、stdout、stderr 是 symlink、不遮），`hidden` 那行後面多一個 `(procfs)`／`(dev)`。遮蔽的條目本來就排在 `proc`、`dev` 那兩條後面，所以蓋得到 procfs 的檔（例：`/proc/interrupts`、`/proc/stat`，見「補驗」3）。`/tmp` 是新的空 tmpfs，照舊 `absent`。
 7. 每層的 `.aos` 不進合併結果，各自唯讀綁在 `/.aos/layers/<名>`（名＝夾的 basename，重名加 `-2`、`-3`；`--base /` 叫 `host`）；pack 自己產生的資訊唯讀綁在 `/.aos/pack`。所以 proc 裡的 `/.aos` 底下只有 `layers`、`pack`（套了別的 pack 也一樣，外層的子層也列在 `layers` 底下）；`pack run --in` 起的 child 多一個 `parent`（PARENT 的 `/.aos/pack`，見「在另一隻 pack 的包裡起」）。
 8. 同一個夾出現兩次（外層 pack 跟這次都有，或命令列寫了兩次）只算一次，放在比較高的那個位置、用第一次的名字，印一行 `note`。原因：overlayfs 不收同一個夾當兩個 lower（實測 `Too many levels of symbolic links`）。
-9. 合併結果全部唯讀；要寫的地方另外用 `--rw DST=SRC`（可寫的 `bind`）。
+9. 合併結果全部唯讀；要寫的地方另外用 `--rw DST=SRC`（可寫的 `bind`）。**OUT 不能在 SRC 底下、也不能包住 SRC**（不然包裡改得到自己的 `pack.json`；`build`、`run` 都拒，見〈安全審查修了什麼〉H-1）。
 
 條目順序：合併出來的（照路徑排，上層先）→ `proc`、`dev`、`tmp` → `--at` → `--rw` → 遮蔽 → `/.aos/pack` → `/.aos/layers/*`。完全一樣的條目只留第一條。遮蔽排在 `proc`、`dev` 後面，`/proc`、`/dev` 底下的遮蔽才蓋得上去（daemon 照順序掛，後掛的蓋先掛的）。
 
@@ -234,7 +234,7 @@ daemon 那邊什麼都不用改：`/run` 的 bind 本來就連底下的掛載（
 
 ## 測試：`python3 test.py`
 
-87 項全過（11-29 傍晚加 17 項安全審查的、再審後補 3 項 M-a／L-b，見〈安全審查修了什麼〉；`python3 test.py --sec` 只跑這 20 項）；之前 84 項；以前是 67 項全過（`results/test.json`；11-29 第 4 題甲加 3 項：`--net proc:NAME`；11-29 晚加了 8 項：`--hide` 在 `/run` 底下 4 項、`limits/` 4 項；之後加 11 項：在另一隻 pack 的包裡起，見那一節；再之後 child 讀得到自己的 `/.aos/pack`：原本「看到的是 PARENT 的」那項換成 5 項、另加 uid 1 的 PARENT 1 項、PARENT 不是那個 pack 時拒 1 項，共＋6）。跑前跑後各做一次殘留檢查：`pgrep -u 1000 -f pk1129`（只讀）、`/proc/self/mountinfo` 裡有 `pk1129` 的行（含 FUSE 的 `fsname`）、`user@1000.service/*/aos-daemon-*.scope`、`/tmp/pk1129*`；兩次都是 0、0、0、0。
+92 項全過（11-29 傍晚加 17 項安全審查的、再審後補 3 項 M-a／L-b，再審 `6222fafab` 之後補 5 項 H-1／M-1／L-2，見〈安全審查修了什麼〉；`python3 test.py --sec` 只跑這 25 項加殘留檢查）；之前 87 項、84 項；以前是 67 項全過（`results/test.json`；11-29 第 4 題甲加 3 項：`--net proc:NAME`；11-29 晚加了 8 項：`--hide` 在 `/run` 底下 4 項、`limits/` 4 項；之後加 11 項：在另一隻 pack 的包裡起，見那一節；再之後 child 讀得到自己的 `/.aos/pack`：原本「看到的是 PARENT 的」那項換成 5 項、另加 uid 1 的 PARENT 1 項、PARENT 不是那個 pack 時拒 1 項，共＋6）。跑前跑後各做一次殘留檢查：`pgrep -u 1000 -f pk1129`（只讀）、`/proc/self/mountinfo` 裡有 `pk1129` 的行（含 FUSE 的 `fsname`）、`user@1000.service/*/aos-daemon-*.scope`、`/tmp/pk1129*`；兩次都是 0、0、0、0。
 
 | 項目 | 結果 |
 |---|---|
@@ -280,7 +280,7 @@ aos-daemon 加了 `start -in PARENT CONFIG`（見 [aos-daemon 的 README](../../
   - `pack.json` 多一個鍵 `inside`（PARENT pack 夾的絕對路徑；`run` 交給 daemon 前拿掉）。這種 pack 不能當別人的 `--pack`。
 - **`pack run OUT --reuse --in NAME -- CMD`**：在 `$AOS_DAEMON` 那份 daemon 裡跑著的 proc NAME 的包裡起（`ctl start -in NAME …`）。一定要 `--reuse`（PARENT 要已經在那份 daemon 裡跑）；`--inside` 做的 pack 只能用 `--in` 跑，`--in` 也只收這種 pack（一般 pack 的路徑是主機的，換不過去）。
 - **child 的 `/.aos/pack` 是它自己的，PARENT 的在 `/.aos/parent`**（11-29 加【擬】，daemon 沒改）。難處：child 自己的 `OUT/aos/` 在主機上，而 `start -in` 的 bind 來源只能是 PARENT 天空裡、落在 PARENT 某條 bind 上的路徑（落在 PARENT 的根、tmpfs、`proc`、`dev`、overlay 上的都 `ConfigBad`；見 aos-daemon README「在另一隻的包裡起」），主機的夾綁不進去。做法：PARENT 的 `/.aos/pack` 本來就是一條 bind（主機的 `PARENTOUT/aos/`，唯讀），bind 看到的是那個夾現在的內容，所以 `pack run --in` 每次：
-  1. 在**主機上**把 child 的 `OUT/aos/` 整個抄到 `PARENTOUT/aos/.children/<名>-XXXXXXXX/`（夾改 0755、檔 0644，因為 daemon 用 PARENT 的 uid 開來源，uid 1 的 PARENT 也要讀得到）。抄和刪都經資料夾的 fd（M-a）：`PARENTOUT/aos` 開一次（`O_NOFOLLOW`，是 symlink 就拒），`.children` 對著它建、開（`O_NOFOLLOW`，要是這個使用者的），那個夾用隨機名對著 `.children` 的 fd 建，檔一個一個用 `O_CREAT|O_EXCL|O_NOFOLLOW` 建，刪用 `rmtree(dir_fd=…)`；中途有人把 `.children` 換成 symlink，工具也不會跟過去。**PARENT 包的 OUT 不能在 PARENT 自己的 `--rw` 夾底下**（`--rw` 夾也不能在 OUT 底下）：看 PARENT 的 `pack.json` 裡可寫的 bind，重疊就拒（`OUT must not be under, or hold, a --rw source of the parent`）；PARENT 包自己是 `--inside` 做的也拒。不經 `/proc/<PID>/root` 寫，只用它**對一次**：`/proc/<PARENT 的 PID>/root` 開成根 fd，從那裡用 openat2（不跟 symlink、不出根）開 `/.aos/pack/.children/<那個夾>`，看 PARENT 看到的是不是同一個夾（裝置號＋inode 一樣），不是就拒（`was it started from pack …?`，例：child pack 是 `--inside` 別的 pack 做的），抄的刪掉。
+  1. 在**主機上**把 child 的 `OUT/aos/` 整個抄到 `PARENTOUT/aos/.children/<名>-XXXXXXXX/`（夾改 0755、檔 0644，因為 daemon 用 PARENT 的 uid 開來源，uid 1 的 PARENT 也要讀得到）。抄和刪都經資料夾的 fd（M-a）：`PARENTOUT/aos` 開一次（`O_NOFOLLOW`，是 symlink 就拒），`.children` 對著它建、開（`O_NOFOLLOW`，要是這個使用者的），那個夾用隨機名對著 `.children` 的 fd 建，檔一個一個用 `O_CREAT|O_EXCL|O_NOFOLLOW` 建，刪用 `rmtree(dir_fd=…)`；中途有人把 `.children` 換成 symlink，工具也不會跟過去。**PARENT 包的 OUT 不能在 PARENT 自己的 `--rw` 夾底下**（`--rw` 夾也不能在 OUT 底下）：看的是 daemon 記的、跑著那隻 PARENT 真的有的可寫掛載（`$AOS_DAEMON/procs/<NAME>/ns.json` 裡 `"rw": true` 那幾條的 `real`；PARENT 改不到，`PARENTOUT/pack.json` 它可能改得到，所以不看那份；事後 `ctl mount` 加的、`--rw` 來源是 symlink 的也算進去），`PARENTOUT` 照真的路徑一段一段開、不跟 symlink，比路徑也比裝置號＋inode（同一個夾 bind 到別處、路徑不同也抓得到），重疊就拒（`OUT must not be under, or hold, a --rw source of the parent`）；**child 自己的 OUT 也照同一條查**（在 PARENT 寫得到的地方就拒；`build --inside` 先照 PARENT 的 `pack.json` 擋一次）；PARENT 包自己是 `--inside` 做的也拒。child 的 `aos/` 抄過去有上限：一個檔 64 KiB、全部 256 個名字、1 MiB、8 層夾，超過就拒。不經 `/proc/<PID>/root` 寫，只用它**對一次**：`/proc/<PARENT 的 PID>/root` 開成根 fd，從那裡用 openat2（不跟 symlink、不出根）開 `/.aos/pack/.children/<那個夾>`，看 PARENT 看到的是不是同一個夾（裝置號＋inode 一樣），不是就拒（`was it started from pack …?`，例：child pack 是 `--inside` 別的 pack 做的），抄的刪掉。
   2. child 的設定**最前面**多三條（都唯讀，接著才是 child pack 自己的條目；`pack.json` 裡沒有，`pack show` 看不到）：PARENT 的 `/.aos/pack` → `/.aos/parent`；PARENT 的 `/.aos/pack/hide-dir` → `/.aos/parent/.children`（別的同時在跑的 child 的那份看不到）；`/.aos/pack/.children/<那個夾>` → `/.aos/pack`。`env` 多一個 `AOS_PACK_PARENT=/.aos/parent`（`AOS_PACK` 照舊是 `/.aos/pack`，現在指的是自己的）。
   3. 跑完（不管成功、失敗、逾時）刪掉那個夾，`.children` 空了也刪。`pack run` 那支被 `kill -9` 時會留下，要自己刪（PARENT 重 build 不會清，因為可能還有 child 在用）。
   - 誰寫得到：child 不行（兩邊都是唯讀 bind，`touch`、`echo >`、`mkdir` 都 `Read-only file system`）；**PARENT 也不行**（那份在它唯讀的 `/.aos/pack` 底下；比原本想的放在 PARENT 的 `--rw` 夾好，也不用 PARENT 有 `--rw`）；**PARENT 讀得到**（它的 `/.aos/pack/.children/` 列出正在跑的每個 child 的那份，內容是 child 的上限、遮了什麼、說明）——PARENT 本來就比 child 大、child 的天空它都看得到，算可以。主機上跑 `pack` 的那個使用者改得到（本來就改得到 child 的 `OUT/`）。
@@ -405,6 +405,15 @@ overlay 開檔比 bind 多約 0.3 µs，層數 2、10、100 幾乎一樣（100 �
 - **M4（中）排程器 `intercept/sched.py` 沒上限**（另一個子 agent 做，`intercept/run.py` 31 項全過，見〈攔截示範〉）：一行超過 256 位元組就斷線；名字只准 1～64 個英數與 `. _ + -`、pid 只准 1～10 位數字，不合就回 deny、不寫進 log 與 status；同一個 client pid 最多 16 條連線、全部最多 256 條（`--max-per-peer`、`--max-conns`），超過的在 accept 時回 deny 並關掉；連上 5 秒沒送 run 也關掉（`--idle`）。status 改成先寫一個隨機的新暫存檔（`O_EXCL`、不跟 symlink）再改名蓋過去，寫不了就跳過、下一拍再試，不會讓排程器死掉；socket 建出來就是 0666，不再事後照路徑 chmod。
 - **低風險，修了的**：L2 開頭的 `//` 收成 `/`（`--hide`、`--at`、`.aos/hide`）；L3 外層 `static` 的名字只有點（`..`）時改叫 `layer`，不會變成 `/.aos/layers/..`；L4 `--name`、`--in` 用 `fullmatch`（以前 `$` 放得過結尾的換行，會變成第二行 ctl 指令；`--in` 以前完全沒驗、`../` 能讓工具讀 daemon 夾外的檔），暫存夾路徑有空白就拒；L5 壞掉的 `pack.json`／`build.json`（不是物件、`ns` 不是串列、`env` 值不是字串…）都是退出 2 加一行訊息。`gate.c`：`AOS_GATE_TIMEOUT` 改成 `strtod` 嚴格解析，不是正常的正數（`inf`、`nan`、`0.5x`、0 或負數）就用預設 2 秒，其他夾在 0.05～3600 秒；`fork` 前後擋住 TERM／INT／HUP／QUIT，這段時間來的訊號不會丟、會轉給真程式。
 - **還剩的低風險**：排程器的 client 沒有身分檢查，在上限內一個 proc 仍能排 16 個等待名額，很多個行程合起來能把 256 條佔滿、拖慢別人（pack 的 `pids.max` 限住它能用的行程數）；Python 版啟動器 `gate.py` 的 timeout 還是舊的解析（壞值會出錯，但一樣不跑真程式）；`fork` 那段的訊號沒有測試；`--in` 讀 PARENT 的 PID 到開 `/proc/<PID>/root` 之間 PID 被重用的窗很小（開完再對一次）；`toys.py` 的假網路 proc 只給測試用（不查誰連進來、開的 netns 不收、外層沒過濾），註解寫了。
+
+**再審 `6222fafab`（fable 只讀）之後：M-a 關掉；新找到的 H-1、M-1 與 L-1～L-3 修了、有測試、未再審。** 先寫 5 項測試，拿 `6222fafab` 的工具跑（`PK_TEST_PACK=<舊的 pack> python3 test.py --sec`）5 項都失敗，改完全過；`test.py` 92 項全過、`--sec` 25 項加殘留檢查全過，`intercept/` 31、`verify/` 30、`miniswap/` 27 全過。只改 `pack`、`test.py` 與這份 README。
+
+- **H-1（高，以前就有）包的 OUT 在自己的 `--rw` 夾底下**：包裡的 proc 改寫 `OUT/pack.json`（多一條綁任何主機夾的可寫 bind、`net host`、`uid`、`env`、`aos/` 的內容），你下次 `pack run OUT` 就照著跑。**規矩：OUT 絕對不能是包裡寫得到的地方**——不能在任何 `--rw` 來源底下、也不能包住一個 `--rw` 來源（外層 `--pack` 帶來的 `--rw` 一樣算）。現在 `build` 碰到就拒（退出 2、不寫 `pack.json`）；`run` 起之前也查一次（以前做的、別處做的、被改過的包），查 `OUT` 與 `/.aos/pack` 來源的上一層對所有可寫 bind 來源。比法見 L-1。`build --inside` 也照 PARENT 的 `pack.json` 擋 child 的 OUT 在 PARENT 的 `--rw` 底下。測試：`build` 的 OUT 在 `--rw` 底下、經 symlink 指過去、OUT 包住 `--rw` 來源、`--pack` 外層的 `--rw` 包住 OUT，四種都拒、沒寫出 `pack.json`；`pack.json` 的 `--rw` 來源改成 OUT 本身或 OUT 的上一層，`run` 拒、沒跑（以前跑了、在 OUT 裡寫出檔）。
+- **M-1（中）`--in` 的重疊檢查讀 `PARENTOUT/pack.json`**：寫得到自己 OUT 的 PARENT 把裡面的 `"rw": true` 拿掉就繞過。現在改看 daemon 記的 `procs/<NAME>/ns.json`（`"rw": true` 那幾條的 `real`，讀完再對一次 PID）；`PARENTOUT` 先 `realpath`、再從 `/` 用 openat2（`RESOLVE_NO_SYMLINKS`）開，檢查用的就是這個 fd（往上用 `..` 走、比裝置號＋inode），`aos` 也從這個 fd 開。測試：PARENT（舊式、OUT 寫得到）跑起來後把 `pack.json` 的 `rw` 拿掉，`--in` 照樣拒、沒做 `.children`（以前 child 跑了）。
+- **L-1（低）只比 `realpath` 字串**：同一個夾用 bind mount 掛在別處，路徑不同。現在另外比裝置號＋inode：OUT 與它上面每一層對每個可寫來源，可寫來源與它上面每一層對 OUT。沒有測試（要 bind mount，這台不用 sudo 做不到）。
+- **L-2（低）child 自己的 OUT 沒查、`copy_tree_fd` 沒上限**：child 的 OUT 在 PARENT 寫得到的地方，就照同一條拒；抄 child 的 `aos/` 一個檔最多 64 KiB、全部最多 256 個名字、1 MiB、8 層夾，超過就拒（不是截掉）、抄了一半的刪掉。測試：child OUT 在 PARENT 的 `--rw` 底下（`build --inside` 拒；搬過去的 `run --in` 拒）；child `aos/` 多一個 70 KiB 的檔、或 600 個檔，都拒，正常的 child 照跑。
+- **L-3（低）刪 child 的那份前沒對身分**：建好那個夾時記下裝置號＋inode，刪之前 `lstat` 對一次，不一樣就不刪、印一行。沒有測試。
+- **還留著的**：`ns.json` 讀完到抄完之間，PARENT 若有辦法叫 daemon `ctl mount`（例：它拿得到 daemon 的 ctl）加一條可寫的 bind，這次不會看到（之後的 `--in` 會）；`run` 的 H-1 檢查到 daemon 開 bind 來源之間，你自己（或 root）換掉路徑，daemon 還是照路徑開（跟 M3 留著的同一件事）。
 
 ## 沒做成的、跟原本以為的不同的
 

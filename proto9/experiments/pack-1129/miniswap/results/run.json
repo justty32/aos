@@ -1,6 +1,6 @@
 {
- "n": 5,
- "tmp": "/tmp/pk1129m-cm3ihl_7",
+ "n": 20,
+ "tmp": "/tmp/pk1129m-y2kzyols",
  "aos_base": {
   "chain": [
    "cg",
@@ -69,11 +69,11 @@
    ]
   }
  },
- "part1_build": "built /tmp/pk1129m-cm3ihl_7/pack-base/pack.json in 1.4 ms\nlayers: host(base), mstools(static), 1-llm-2987833(live)\nentries: 22 (bind 13, dev 1, overlay 1, proc 1, symlink 5, tmpfs 1)\nwinners: 0\ncgroup: cpu.max=20000 100000, memory.max=536870912, memory.swap.max=0, pids.max=64\n",
+ "part1_build": "built /tmp/pk1129m-y2kzyols/pack-base/pack.json in 0.8 ms\nlayers: host(base), mstools(static), 1-llm-3620479(live)\nentries: 22 (bind 13, dev 1, overlay 1, proc 1, symlink 5, tmpfs 1)\nwinners: 0\ncgroup: cpu.max=20000 100000, memory.max=536870912, memory.swap.max=0, pids.max=64\n",
  "probe_mini": {
   "uid": 0,
   "uid_map": "0 0 1 1 1 65536",
-  "cwd": "/tmp/pk1129m-cm3ihl_7/minicwd",
+  "cwd": "/tmp/pk1129m-y2kzyols/minicwd",
   "cwd_writable": true,
   "HOME": "/home/lorkhan",
   "home_writable": true,
@@ -128,7 +128,7 @@
   ],
   "cgroup_line": "0::/agent",
   "sys_memory_max": "max",
-  "AOS_ENV": "/tmp/aos-mini-s7x4chiw/3-llm-2987874",
+  "AOS_ENV": "/tmp/aos-mini-a_aekfix/3-llm-3620506",
   "aos_env_top": [
    "effective",
    "host_subuid",
@@ -152,7 +152,7 @@
   "run_user": "0 entries",
   "repo_visible": true,
   "host_tmp_marker_visible": true,
-  "llm_decl_path": "/tmp/aos-mini-s7x4chiw/3-llm-2987874/sock",
+  "llm_decl_path": "/tmp/aos-mini-a_aekfix/3-llm-3620506/sock",
   "llm_decl_path_exists": true,
   "pids_try": {
    "forks_ok": 60,
@@ -208,9 +208,9 @@
   "net_ifaces": [
    "lo"
   ],
-  "cgroup_line": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-2987853.scope/p-ms1-1/self",
+  "cgroup_line": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-3620494.scope/p-ms1-1/self",
   "sys_memory_max": "error: No such file or directory",
-  "AOS_ENV": "/tmp/pk1129m-cm3ihl_7/llm-base/1-llm-2987833",
+  "AOS_ENV": "/tmp/pk1129m-y2kzyols/llm-base/1-llm-3620479",
   "aos_env_top": [
    "description",
    "interfaces",
@@ -229,7 +229,7 @@
   "run_user": "absent",
   "repo_visible": false,
   "host_tmp_marker_visible": false,
-  "llm_decl_path": "/tmp/pk1129m-cm3ihl_7/llm-base/1-llm-2987833/sock",
+  "llm_decl_path": "/tmp/pk1129m-y2kzyols/llm-base/1-llm-3620479/sock",
   "llm_decl_path_exists": true,
   "pids_try": {
    "forks_ok": 63,
@@ -246,7 +246,7 @@
    },
    "model": "fake-model",
    "code": 200,
-   "ms": 4.147,
+   "ms": 1.105,
    "answer": "FAKE OK (llm kernel in fake mode; no model was called)",
    "usage": {
     "prompt_tokens": 1,
@@ -265,7 +265,7 @@
    },
    "model": "fake-model",
    "code": 200,
-   "ms": 3.181,
+   "ms": 1.338,
    "answer": "FAKE OK (llm kernel in fake mode; no model was called)",
    "usage": {
     "prompt_tokens": 1,
@@ -279,7 +279,7 @@
   }
  },
  "part1_run_variant": {
-  "build": "built /tmp/pk1129m-cm3ihl_7/pack-run/pack.json in 0.6 ms\nlayers: host(base), run(live)\nentries: 20 (bind 12, dev 1, proc 1, symlink 5, tmpfs 1)\nwinners: 0\nhidden: /run/user/1000 empty-dir --hide (--at /run)\nnote: --at /run=/run has no .aos/ (taken as is)\n",
+  "build": "built /tmp/pk1129m-y2kzyols/pack-run/pack.json in 0.5 ms\nlayers: host(base), run(live)\nentries: 20 (bind 12, dev 1, proc 1, symlink 5, tmpfs 1)\nwinners: 0\nhidden: /run/user/1000 empty-dir --hide (--at /run)\nnote: --at /run=/run has no .aos/ (taken as is)\n",
   "out": "38\n0\nsystem-bus-there\nFailed to connect to user scope bus via local transport: No such file or directory\n",
   "err": ""
  },
@@ -302,7 +302,7 @@
   ],
   [
    "cwd (writable?)",
-   "/tmp/pk1129m-cm3ihl_7/minicwd (yes)",
+   "/tmp/pk1129m-y2kzyols/minicwd (yes)",
    "/work (yes)"
   ],
   [
@@ -378,7 +378,7 @@
   [
    "/proc/self/cgroup",
    "0::/agent",
-   "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-2987853.scope/p-ms1-1/self"
+   "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-3620494.scope/p-ms1-1/self"
   ],
   [
    "/sys/fs/cgroup/memory.max",
@@ -397,8 +397,8 @@
   ],
   [
    "$AOS_ENV",
-   "/tmp/aos-mini-s7x4chiw/3-llm-2987874",
-   "/tmp/pk1129m-cm3ihl_7/llm-base/1-llm-2987833"
+   "/tmp/aos-mini-a_aekfix/3-llm-3620506",
+   "/tmp/pk1129m-y2kzyols/llm-base/1-llm-3620479"
   ],
   [
    "$AOS_ENV/.aos",
@@ -427,8 +427,8 @@
   ],
   [
    "aos/llm path (exists?)",
-   "/tmp/aos-mini-s7x4chiw/3-llm-2987874/sock (yes)",
-   "/tmp/pk1129m-cm3ihl_7/llm-base/1-llm-2987833/sock (yes)"
+   "/tmp/aos-mini-a_aekfix/3-llm-3620506/sock (yes)",
+   "/tmp/pk1129m-y2kzyols/llm-base/1-llm-3620479/sock (yes)"
   ]
  ],
  "llm_aos_files": [
@@ -451,15 +451,15 @@
  ],
  "llm_decl": {
   "kind": "socket",
-  "path": "/tmp/pk1129m-cm3ihl_7/llm-llm3/1-llm-2988440/sock",
+  "path": "/tmp/pk1129m-y2kzyols/llm-llm3/1-llm-3621082/sock",
   "protocol": "http/1.1",
   "api": "openai-completions",
   "base": "/v1",
   "models": "fake-model",
   "limit": "3",
-  "status": "/tmp/pk1129m-cm3ihl_7/llm-llm3/1-llm-2988440/status"
+  "status": "/tmp/pk1129m-y2kzyols/llm-llm3/1-llm-3621082/status"
  },
- "part2_pack_out": ".aos\nrelay\nsock\nstatus\n---\n{\"step\": \"before\", \"budget\": {\"requests_used\": 0, \"requests_limit\": 3}}\n{\"step\": \"good\", \"model\": \"fake-model\", \"code\": 200, \"ms\": 3.896, \"answer\": \"FAKE OK (llm kernel in fake mode; no model was called)\", \"usage\": {\"prompt_tokens\": 1, \"completion_tokens\": 1, \"total_tokens\": 2}, \"budget_after\": {\"requests_used\": 1, \"requests_limit\": 3}}\n{\"step\": \"bad-model\", \"model\": \"gpt-x\", \"code\": 403, \"ms\": 2.907, \"error\": \"llm kernel: model 'gpt-x' is not allowed (allowed: fake-model)\", \"budget_after\": {\"requests_used\": 1, \"requests_limit\": 3}}\n{\"step\": \"until-429\", \"model\": \"fake-model\", \"code\": 200, \"ms\": 3.333, \"answer\": \"FAKE OK (llm kernel in fake mode; no model was called)\", \"usage\": {\"prompt_tokens\": 1, \"completion_tokens\": 1, \"total_tokens\": 2}, \"budget_after\": {\"requests_used\": 2, \"requests_limit\": 3}}\n{\"step\": \"until-429\", \"model\": \"fake-model\", \"code\": 200, \"ms\": 3.298, \"answer\": \"FAKE OK (llm kernel in fake mode; no model was called)\", \"usage\": {\"prompt_tokens\": 1, \"completion_tokens\": 1, \"total_tokens\": 2}, \"budget_after\": {\"requests_used\": 3, \"requests_limit\": 3}}\n{\"step\": \"until-429\", \"model\": \"fake-model\", \"code\": 429, \"ms\": 3.295, \"error\": \"llm kernel: request budget used up (3 of 3)\", \"budget_after\": {\"requests_used\": 3, \"requests_limit\": 3}}\n---\n{\"path\": \"/llm/..\", \"exists\": true, \"entries\": [\".aos\", \".manjaro-tools\", \"bin\", \"data\", \"desktopfs-pkgs.txt\", \"dev\", \"etc\", \"lib\", \"lib64\", \"llm\", \"opt\", \"proc\", \"rootfs-pkgs.txt\", \"sbin\", \"snap\", \"swapfile\", \"tmp\", \"usr\", \"var\"], \"budget_json\": \"error: No such file or directory\"}\n{\"path\": \"/tmp/pk1129m-cm3ihl_7/llm-llm3/1-llm-2988440.state\", \"exists\": false}\n{\"path\": \"/tmp/pk1129m-cm3ihl_7/llm-llm3/1-llm-2988440.state/budget.json\", \"exists\": false}\n---\n{\"sock\": \"/tmp/pk1129m-cm3ihl_7/llm-llm3/1-llm-2988440/sock\", \"status\": \"/tmp/pk1129m-cm3ihl_7/llm-llm3/1-llm-2988440/status\", \"found_by\": \"declaration /llm/.aos/interfaces/aos/llm\", \"sock_exists\": false, \"status_exists\": false}\n",
+ "part2_pack_out": ".aos\nrelay\nsock\nstatus\n---\n{\"step\": \"before\", \"budget\": {\"requests_used\": 0, \"requests_limit\": 3}}\n{\"step\": \"good\", \"model\": \"fake-model\", \"code\": 200, \"ms\": 0.856, \"answer\": \"FAKE OK (llm kernel in fake mode; no model was called)\", \"usage\": {\"prompt_tokens\": 1, \"completion_tokens\": 1, \"total_tokens\": 2}, \"budget_after\": {\"requests_used\": 1, \"requests_limit\": 3}}\n{\"step\": \"bad-model\", \"model\": \"gpt-x\", \"code\": 403, \"ms\": 0.384, \"error\": \"llm kernel: model 'gpt-x' is not allowed (allowed: fake-model)\", \"budget_after\": {\"requests_used\": 1, \"requests_limit\": 3}}\n{\"step\": \"until-429\", \"model\": \"fake-model\", \"code\": 200, \"ms\": 0.477, \"answer\": \"FAKE OK (llm kernel in fake mode; no model was called)\", \"usage\": {\"prompt_tokens\": 1, \"completion_tokens\": 1, \"total_tokens\": 2}, \"budget_after\": {\"requests_used\": 2, \"requests_limit\": 3}}\n{\"step\": \"until-429\", \"model\": \"fake-model\", \"code\": 200, \"ms\": 0.37, \"answer\": \"FAKE OK (llm kernel in fake mode; no model was called)\", \"usage\": {\"prompt_tokens\": 1, \"completion_tokens\": 1, \"total_tokens\": 2}, \"budget_after\": {\"requests_used\": 3, \"requests_limit\": 3}}\n{\"step\": \"until-429\", \"model\": \"fake-model\", \"code\": 429, \"ms\": 0.217, \"error\": \"llm kernel: request budget used up (3 of 3)\", \"budget_after\": {\"requests_used\": 3, \"requests_limit\": 3}}\n---\n{\"path\": \"/llm/..\", \"exists\": true, \"entries\": [\".aos\", \".manjaro-tools\", \"bin\", \"data\", \"desktopfs-pkgs.txt\", \"dev\", \"etc\", \"lib\", \"lib64\", \"llm\", \"opt\", \"proc\", \"rootfs-pkgs.txt\", \"sbin\", \"snap\", \"swapfile\", \"tmp\", \"usr\", \"var\"], \"budget_json\": \"error: No such file or directory\"}\n{\"path\": \"/tmp/pk1129m-y2kzyols/llm-llm3/1-llm-3621082.state\", \"exists\": false}\n{\"path\": \"/tmp/pk1129m-y2kzyols/llm-llm3/1-llm-3621082.state/budget.json\", \"exists\": false}\n---\n{\"sock\": \"/tmp/pk1129m-y2kzyols/llm-llm3/1-llm-3621082/sock\", \"status\": \"/tmp/pk1129m-y2kzyols/llm-llm3/1-llm-3621082/status\", \"found_by\": \"declaration /llm/.aos/interfaces/aos/llm\", \"sock_exists\": false, \"status_exists\": false}\n",
  "part2_pack_demo": [
   {
    "step": "before",
@@ -472,7 +472,7 @@
    "step": "good",
    "model": "fake-model",
    "code": 200,
-   "ms": 3.896,
+   "ms": 0.856,
    "answer": "FAKE OK (llm kernel in fake mode; no model was called)",
    "usage": {
     "prompt_tokens": 1,
@@ -488,7 +488,7 @@
    "step": "bad-model",
    "model": "gpt-x",
    "code": 403,
-   "ms": 2.907,
+   "ms": 0.384,
    "error": "llm kernel: model 'gpt-x' is not allowed (allowed: fake-model)",
    "budget_after": {
     "requests_used": 1,
@@ -499,7 +499,7 @@
    "step": "until-429",
    "model": "fake-model",
    "code": 200,
-   "ms": 3.333,
+   "ms": 0.477,
    "answer": "FAKE OK (llm kernel in fake mode; no model was called)",
    "usage": {
     "prompt_tokens": 1,
@@ -515,7 +515,7 @@
    "step": "until-429",
    "model": "fake-model",
    "code": 200,
-   "ms": 3.298,
+   "ms": 0.37,
    "answer": "FAKE OK (llm kernel in fake mode; no model was called)",
    "usage": {
     "prompt_tokens": 1,
@@ -531,7 +531,7 @@
    "step": "until-429",
    "model": "fake-model",
    "code": 429,
-   "ms": 3.295,
+   "ms": 0.217,
    "error": "llm kernel: request budget used up (3 of 3)",
    "budget_after": {
     "requests_used": 3,
@@ -544,7 +544,7 @@
    "result": "fake",
    "n": 1,
    "model": "fake-model",
-   "peer_pid": 2988454,
+   "peer_pid": 3621103,
    "status": 200,
    "stream": false,
    "messages": 1,
@@ -556,20 +556,20 @@
    },
    "bytes": 318,
    "seconds": 0.0,
-   "at": "2026-11-29T06:42:26Z"
+   "at": "2026-11-29T08:05:06Z"
   },
   {
    "result": "refused",
    "why": "model",
    "model": "gpt-x",
-   "peer_pid": 2988454,
-   "at": "2026-11-29T06:42:26Z"
+   "peer_pid": 3621103,
+   "at": "2026-11-29T08:05:06Z"
   },
   {
    "result": "fake",
    "n": 2,
    "model": "fake-model",
-   "peer_pid": 2988454,
+   "peer_pid": 3621103,
    "status": 200,
    "stream": false,
    "messages": 1,
@@ -581,13 +581,13 @@
    },
    "bytes": 318,
    "seconds": 0.0,
-   "at": "2026-11-29T06:42:26Z"
+   "at": "2026-11-29T08:05:06Z"
   },
   {
    "result": "fake",
    "n": 3,
    "model": "fake-model",
-   "peer_pid": 2988454,
+   "peer_pid": 3621103,
    "status": 200,
    "stream": false,
    "messages": 1,
@@ -599,18 +599,18 @@
    },
    "bytes": 318,
    "seconds": 0.0,
-   "at": "2026-11-29T06:42:26Z"
+   "at": "2026-11-29T08:05:06Z"
   },
   {
    "result": "refused",
    "why": "budget",
    "model": "fake-model",
-   "peer_pid": 2988454,
+   "peer_pid": 3621103,
    "used": 3,
-   "at": "2026-11-29T06:42:26Z"
+   "at": "2026-11-29T08:05:06Z"
   }
  ],
- "part2_mini_out": "{\"step\": \"before\", \"budget\": {\"requests_used\": 0, \"requests_limit\": 3}}\n{\"step\": \"good\", \"model\": \"fake-model\", \"code\": 200, \"ms\": 1.043, \"answer\": \"FAKE OK (llm kernel in fake mode; no model was called)\", \"usage\": {\"prompt_tokens\": 1, \"completion_tokens\": 1, \"total_tokens\": 2}, \"budget_after\": {\"requests_used\": 1, \"requests_limit\": 3}}\n{\"step\": \"bad-model\", \"model\": \"gpt-x\", \"code\": 403, \"ms\": 0.437, \"error\": \"llm kernel: model 'gpt-x' is not allowed (allowed: fake-model)\", \"budget_after\": {\"requests_used\": 1, \"requests_limit\": 3}}\n{\"step\": \"until-429\", \"model\": \"fake-model\", \"code\": 200, \"ms\": 1.068, \"answer\": \"FAKE OK (llm kernel in fake mode; no model was called)\", \"usage\": {\"prompt_tokens\": 1, \"completion_tokens\": 1, \"total_tokens\": 2}, \"budget_after\": {\"requests_used\": 2, \"requests_limit\": 3}}\n{\"step\": \"until-429\", \"model\": \"fake-model\", \"code\": 200, \"ms\": 6.629, \"answer\": \"FAKE OK (llm kernel in fake mode; no model was called)\", \"usage\": {\"prompt_tokens\": 1, \"completion_tokens\": 1, \"total_tokens\": 2}, \"budget_after\": {\"requests_used\": 3, \"requests_limit\": 3}}\n{\"step\": \"until-429\", \"model\": \"fake-model\", \"code\": 429, \"ms\": 3.159, \"error\": \"llm kernel: request budget used up (3 of 3)\", \"budget_after\": {\"requests_used\": 3, \"requests_limit\": 3}}\n---\n{\"path\": \"/tmp/aos-mini-154cwo6s/1-llm-2988488.state\", \"exists\": true, \"entries\": [], \"budget_json\": \"error: No such file or directory\"}\n",
+ "part2_mini_out": "{\"step\": \"before\", \"budget\": {\"requests_used\": 0, \"requests_limit\": 3}}\n{\"step\": \"good\", \"model\": \"fake-model\", \"code\": 200, \"ms\": 0.908, \"answer\": \"FAKE OK (llm kernel in fake mode; no model was called)\", \"usage\": {\"prompt_tokens\": 1, \"completion_tokens\": 1, \"total_tokens\": 2}, \"budget_after\": {\"requests_used\": 1, \"requests_limit\": 3}}\n{\"step\": \"bad-model\", \"model\": \"gpt-x\", \"code\": 403, \"ms\": 0.563, \"error\": \"llm kernel: model 'gpt-x' is not allowed (allowed: fake-model)\", \"budget_after\": {\"requests_used\": 1, \"requests_limit\": 3}}\n{\"step\": \"until-429\", \"model\": \"fake-model\", \"code\": 200, \"ms\": 0.666, \"answer\": \"FAKE OK (llm kernel in fake mode; no model was called)\", \"usage\": {\"prompt_tokens\": 1, \"completion_tokens\": 1, \"total_tokens\": 2}, \"budget_after\": {\"requests_used\": 2, \"requests_limit\": 3}}\n{\"step\": \"until-429\", \"model\": \"fake-model\", \"code\": 200, \"ms\": 0.316, \"answer\": \"FAKE OK (llm kernel in fake mode; no model was called)\", \"usage\": {\"prompt_tokens\": 1, \"completion_tokens\": 1, \"total_tokens\": 2}, \"budget_after\": {\"requests_used\": 3, \"requests_limit\": 3}}\n{\"step\": \"until-429\", \"model\": \"fake-model\", \"code\": 429, \"ms\": 0.195, \"error\": \"llm kernel: request budget used up (3 of 3)\", \"budget_after\": {\"requests_used\": 3, \"requests_limit\": 3}}\n---\n{\"path\": \"/tmp/aos-mini-79zb8lra/1-llm-3621169.state\", \"exists\": true, \"entries\": [], \"budget_json\": \"error: No such file or directory\"}\n",
  "part2_mini_err": "mini: added aos/mask/run-user innermost (a cgroup, net or llm kernel is on; --no-auto-mask leaves /run/user/1000 open)\nllm-kernel: t/llm3: 3 answered (fake), 2 refused, 0 upstream errors; 3 of 3 used\n",
  "part2_mini_demo": [
   {
@@ -624,7 +624,7 @@
    "step": "good",
    "model": "fake-model",
    "code": 200,
-   "ms": 1.043,
+   "ms": 0.908,
    "answer": "FAKE OK (llm kernel in fake mode; no model was called)",
    "usage": {
     "prompt_tokens": 1,
@@ -640,7 +640,7 @@
    "step": "bad-model",
    "model": "gpt-x",
    "code": 403,
-   "ms": 0.437,
+   "ms": 0.563,
    "error": "llm kernel: model 'gpt-x' is not allowed (allowed: fake-model)",
    "budget_after": {
     "requests_used": 1,
@@ -651,7 +651,7 @@
    "step": "until-429",
    "model": "fake-model",
    "code": 200,
-   "ms": 1.068,
+   "ms": 0.666,
    "answer": "FAKE OK (llm kernel in fake mode; no model was called)",
    "usage": {
     "prompt_tokens": 1,
@@ -667,7 +667,7 @@
    "step": "until-429",
    "model": "fake-model",
    "code": 200,
-   "ms": 6.629,
+   "ms": 0.316,
    "answer": "FAKE OK (llm kernel in fake mode; no model was called)",
    "usage": {
     "prompt_tokens": 1,
@@ -683,7 +683,7 @@
    "step": "until-429",
    "model": "fake-model",
    "code": 429,
-   "ms": 3.159,
+   "ms": 0.195,
    "error": "llm kernel: request budget used up (3 of 3)",
    "budget_after": {
     "requests_used": 3,
@@ -692,95 +692,95 @@
   }
  ],
  "numbers": {
-  "mini_aos_base_true_ms": 933.218,
-  "mini_base_nollm_true_ms": 440.553,
-  "mini_llm_only_true_ms": 625.222,
-  "pack_run_true_ms": 190.223,
-  "pack_in_daemon_true_ms": 2.49,
+  "mini_aos_base_true_ms": 797.619,
+  "mini_base_nollm_true_ms": 283.103,
+  "mini_llm_only_true_ms": 617.104,
+  "pack_run_true_ms": 199.563,
+  "pack_in_daemon_true_ms": 2.384,
   "llm_kernel_start_ms": [
-   98.3,
-   53.6,
-   33.5
+   63.2,
+   33.4,
+   33.4
   ],
   "rt_host_direct_ms": [
-   0.297,
-   0.288
+   0.251,
+   0.174
   ],
   "rt_pack_llm_ms": [
-   0.287,
-   0.506
+   0.17,
+   0.202
   ],
-  "rt_pack_aos_base_ms": 0.282,
-  "rt_mini_aos_base_ms": 0.269,
+  "rt_pack_aos_base_ms": 0.247,
+  "rt_mini_aos_base_ms": 0.276,
   "memory": {
    "mini": {
     "procs": [
      {
-      "pid": 2990463,
+      "pid": 3627951,
       "what": "python3 llm_kernel.py",
-      "rss_kb": 25072,
-      "scope": "mini-pk1129m-2990452.scope"
+      "rss_kb": 25060,
+      "scope": "mini-pk1129m-3627945.scope"
      },
      {
-      "pid": 2990533,
+      "pid": 3628028,
       "what": "sleep 2",
-      "rss_kb": 4344,
-      "scope": "mini-pk1129m-2990452.scope"
+      "rss_kb": 4352,
+      "scope": "mini-pk1129m-3627945.scope"
      },
      {
-      "pid": 2990498,
+      "pid": 3627986,
       "what": "unshare --user",
-      "rss_kb": 4428,
-      "scope": "mini-pk1129m-2990452.scope"
+      "rss_kb": 4424,
+      "scope": "mini-pk1129m-3627945.scope"
      }
     ],
     "n": 3,
-    "rss_mb": 33.1,
-    "memory_current_mb": 16.5
+    "rss_mb": 33.0,
+    "memory_current_mb": 16.7
    },
    "pack": {
     "procs": [
      {
-      "pid": 2990789,
+      "pid": 3628292,
       "what": "sleep 1.5",
-      "rss_kb": 2028,
-      "scope": "aos-daemon-2987853.scope"
+      "rss_kb": 2024,
+      "scope": "aos-daemon-3620494.scope"
      },
      {
-      "pid": 2987853,
-      "what": "aos-daemon",
-      "rss_kb": 4964,
-      "scope": "aos-daemon-2987853.scope"
+      "pid": 3620494,
+      "what": "aos-daemon-base",
+      "rss_kb": 4888,
+      "scope": "aos-daemon-3620494.scope"
      },
      {
-      "pid": 2987856,
-      "what": "aos-daemon",
-      "rss_kb": 4440,
-      "scope": "aos-daemon-2987853.scope"
+      "pid": 3620497,
+      "what": "aos-daemon-base",
+      "rss_kb": 4532,
+      "scope": "aos-daemon-3620494.scope"
      },
      {
-      "pid": 2987833,
+      "pid": 3620479,
       "what": "python3 llm_kernel.py",
-      "rss_kb": 25276,
-      "scope": "pk1129m-llm-base-2987822.scope"
+      "rss_kb": 25324,
+      "scope": "pk1129m-llm-base-3620468.scope"
      },
      {
-      "pid": 2987847,
+      "pid": 3620487,
       "what": "sleep 86400",
       "rss_kb": 4452,
-      "scope": "pk1129m-llm-base-2987822.scope"
+      "scope": "pk1129m-llm-base-3620468.scope"
      }
     ],
     "n": 5,
-    "rss_mb": 40.2,
-    "memory_current_mb": 15.6
+    "rss_mb": 40.3,
+    "memory_current_mb": 16.0
    }
   }
  },
  "llm_summaries": [
-  "llm-kernel: pk1129m-llm-base: 8 answered (fake), 0 refused, 0 upstream errors; 8 of 50 used",
+  "llm-kernel: pk1129m-llm-base: 23 answered (fake), 0 refused, 0 upstream errors; 23 of 50 used",
   "llm-kernel: pk1129m-llm-llm3: 3 answered (fake), 2 refused, 0 upstream errors; 3 of 3 used",
-  "llm-kernel: pk1129m-llm-bench: 28 answered (fake), 0 refused, 0 upstream errors; 28 of 100000 used"
+  "llm-kernel: pk1129m-llm-bench: 88 answered (fake), 0 refused, 0 upstream errors; 88 of 100000 used"
  ],
  "leftovers_before": {
   "procs": [],
@@ -828,7 +828,7 @@
   {
    "name": "part1 both: the aos/llm declaration is found by the $AOS_ENV rule and its socket path exists",
    "ok": true,
-   "detail": "mini /tmp/aos-mini-s7x4chiw/3-llm-2987874/sock, pack /tmp/pk1129m-cm3ihl_7/llm-base/1-llm-2987833/sock"
+   "detail": "mini /tmp/aos-mini-a_aekfix/3-llm-3620506/sock, pack /tmp/pk1129m-y2kzyols/llm-base/1-llm-3620479/sock"
   },
   {
    "name": "part1 declared kinds: mini cgroup+llm+mask, pack only llm (+ the layer mark run.py added)",
@@ -848,7 +848,7 @@
   {
    "name": "part1 both: one fake request through the declared socket answers 200",
    "ok": true,
-   "detail": "mini {\"budget_before\": {\"requests_used\": 0, \"requests_limit\": 50}, \"model\": \"fake-model\", \"code\": 200, \"ms\": 4.147, \"answe..., pack {\"budget_before\": {\"requests_used\": 0, \"requests_limit\": 50}, \"model\": \"fake-model\", \"code\": 200, \"ms\": 3.181, \"answe..."
+   "detail": "mini {\"budget_before\": {\"requests_used\": 0, \"requests_limit\": 50}, \"model\": \"fake-model\", \"code\": 200, \"ms\": 1.105, \"answe..., pack {\"budget_before\": {\"requests_used\": 0, \"requests_limit\": 50}, \"model\": \"fake-model\", \"code\": 200, \"ms\": 1.338, \"answe..."
   },
   {
    "name": "part1 swaps now: --at /run=/run --hide /run/user/{uid} keeps /run (38 entries) and /run/user/1000 is empty (0)",
@@ -888,7 +888,7 @@
   {
    "name": "part2 pack: the kernel's state folder (budget, ledger) is not there at all (never bound)",
    "ok": true,
-   "detail": "[{\"path\": \"/tmp/pk1129m-cm3ihl_7/llm-llm3/1-llm-2988440.state\", \"exists\": false}, {\"path\": \"/tmp/pk1129m-cm3ihl_7/llm-llm3/1-llm-2988440.state/budget.json\", \"exists\": false}]"
+   "detail": "[{\"path\": \"/tmp/pk1129m-y2kzyols/llm-llm3/1-llm-3621082.state\", \"exists\": false}, {\"path\": \"/tmp/pk1129m-y2kzyols/llm-llm3/1-llm-3621082.state/budget.json\", \"exists\": false}]"
   },
   {
    "name": "part2 pack: next to /llm there is no .state folder",
@@ -898,7 +898,7 @@
   {
    "name": "part2 pack: AOS_ENV=/llm finds the declaration, but its path is the machine's path (not in the pack)",
    "ok": true,
-   "detail": "{\"sock\": \"/tmp/pk1129m-cm3ihl_7/llm-llm3/1-llm-2988440/sock\", \"status\": \"/tmp/pk1129m-cm3ihl_7/llm-llm3/1-llm-2988440/status\", \"found_by\": \"declaration /llm/.aos/interfaces/aos/llm\", \"sock_exists\":..."
+   "detail": "{\"sock\": \"/tmp/pk1129m-y2kzyols/llm-llm3/1-llm-3621082/sock\", \"status\": \"/tmp/pk1129m-y2kzyols/llm-llm3/1-llm-3621082/status\", \"found_by\": \"declaration /llm/.aos/interfaces/aos/llm\", \"sock_exists\":..."
   },
   {
    "name": "part2 ledger on the machine has every request from the pack (200, 403, 200, 200, 429)",
@@ -928,7 +928,7 @@
   {
    "name": "part2 mini: the state folder is there but empty (an empty tmpfs over it), budget.json unreadable",
    "ok": true,
-   "detail": "{\"path\": \"/tmp/aos-mini-154cwo6s/1-llm-2988488.state\", \"exists\": true, \"entries\": [], \"budget_json\": \"error: No such file or directory\"}"
+   "detail": "{\"path\": \"/tmp/aos-mini-79zb8lra/1-llm-3621169.state\", \"exists\": true, \"entries\": [], \"budget_json\": \"error: No such file or directory\"}"
   },
   {
    "name": "leftovers: nothing of ours left (pk1129m processes, mounts, scopes, temp folders)",

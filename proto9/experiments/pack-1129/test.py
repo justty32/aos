@@ -688,9 +688,38 @@ def sec_tests(x, tmp):
         except OSError as e:
             return ["?" + e.strerror]
 
+    def start_raw(out, name):
+        """Start a proc from pack OUT straight through the daemon (not pack run): for packs pack run now refuses
+        (made by an older tool, or edited by hand), to check what --in does with such a parent."""
+        path, _ = pk.proc_config(load(out), name, ["/usr/bin/sleep", "600"], "/", tmp)
+        x.d.ctl("start " + path)
+        t_end = time.monotonic() + 10
+        while (x.d.read(name, "state") or "").strip() != "alive" and time.monotonic() < t_end:
+            time.sleep(0.01)
+
+    def stop_raw(name):
+        try:
+            x.d.ctl("kill %s KILL" % name)
+            x.d.wait_dead(name, 5)
+            x.d.ctl("forget -k " + name)
+        except pk.PackError:
+            pass
+
+    def rw_to(out, src):
+        """Point pack OUT's (only) --rw bind at src: a pack whose OUT is writable from inside, as an older tool built it."""
+        def fn(j):
+            for e in j["ns"]:
+                if e.get("rw") and e["type"] == "bind" and not e["src"].startswith("/dev/"):
+                    e["src"] = src
+        edit_json(os.path.join(out, "pack.json"), fn)
+
+    # the parent whose OUT is under its own --rw source: pack build refuses that now (H-1), so it is made the way an
+    # older tool made it (built with --rw elsewhere, then pack.json pointed at the folder holding OUT) and started raw
     rwdir = P("marw")
     os.mkdir(rwdir)
-    build(os.path.join(rwdir, "par"), "--base", "/", L("hello"), "--rw", "/w=" + rwdir)
+    os.mkdir(P("marw-x"))
+    build(os.path.join(rwdir, "par"), "--base", "/", L("hello"), "--rw", "/w=" + P("marw-x"))
+    rw_to(os.path.join(rwdir, "par"), rwdir)
     build(P("marwkid"), "--inside", os.path.join(rwdir, "par"))
     build(P("maok"), "--base", "/", L("hello"))
     build(P("makid"), "--inside", P("maok"))
@@ -698,12 +727,12 @@ def sec_tests(x, tmp):
     os.mkdir(victim, 0o700)
     os.chmod(victim, 0o700)
     tmp_left = {}
-    p1 = start_parent(os.path.join(rwdir, "par"), "marw")
+    start_raw(os.path.join(rwdir, "par"), "marw")
     try:
         r = pack_cmd("run", P("marwkid"), "--reuse", "--in", "marw", "--name", "marwkid", "--", "/bin/echo", "x", env=envd)
         tmp_left["rw"] = [n for n in parent_tmp("marw") if n.startswith(".pack-")]
     finally:
-        stop_parent(p1, "marw")
+        stop_raw("marw")
     check("sec M-a: run --in refused when the parent's OUT is under one of its own --rw sources (it could swap "
           ".children/); no .children/ made", r.returncode == 2 and "OUT must not be under" in r.stderr and no_tb(r)
           and not os.path.lexists(os.path.join(rwdir, "par", "aos", ".children")), (r.returncode, r.stderr[-300:]))
@@ -745,6 +774,89 @@ def sec_tests(x, tmp):
             shutil.rmtree(n)
     check("sec L-b: an error after the stdout/stderr files were made (both refusals above) leaves no .pack-* in the "
           "parent's /tmp", tmp_left.get("rw") == [] and tmp_left.get("swap") == [], tmp_left)
+
+    # H-1 (re-review of 6222fafab): a pack whose OUT is under (or holds) one of its own --rw sources lets the proc
+    # inside rewrite OUT/pack.json (add a bind of any host folder, net host, ...) for the user's next pack run
+    hw = P("h1w")
+    os.makedirs(os.path.join(hw, "sub"))
+    os.symlink(hw, P("h1w-link"))
+    ra = pack_cmd("build", "-o", os.path.join(hw, "par"), "--base", "/", L("hello"), "--rw", "/w=" + hw)
+    rb = pack_cmd("build", "-o", os.path.join(P("h1w-link"), "par2"), L("hello"), "--rw", "/w=" + P("h1w-link"))
+    os.makedirs(P("h1hold/data"))
+    rc = pack_cmd("build", "-o", P("h1hold"), L("hello"), "--rw", "/d=" + P("h1hold/data"))
+    os.mkdir(P("h1ow"))
+    build(P("h1outer"), L("hello"), "--rw", "/w=" + P("h1ow"))
+    rd = pack_cmd("build", "-o", os.path.join(P("h1ow"), "inner"), L("tools"), "--pack", P("h1outer"))
+    made = [p for p in (os.path.join(hw, "par", "pack.json"), os.path.join(hw, "par2", "pack.json"),
+                        P("h1hold/pack.json"), os.path.join(P("h1ow"), "inner", "pack.json")) if os.path.lexists(p)]
+    RECORD["sec_h1x_build"] = [r.stderr[-200:] for r in (ra, rb, rc, rd)]
+    check("sec H-1: pack build refuses OUT under its own --rw source (also through a symlink), OUT holding a --rw "
+          "source, and OUT under a --rw source from a --pack outer; no pack.json written",
+          all(r.returncode == 2 and no_tb(r) and "--rw" in r.stderr for r in (ra, rb, rc, rd)) and not made,
+          ([(r.returncode, r.stderr[-200:]) for r in (ra, rb, rc, rd)], made))
+    os.mkdir(P("h1runw"))
+    build(P("h1run"), "--base", "/", L("hello"), "--rw", "/w=" + P("h1runw"))
+    rw_to(P("h1run"), P("h1run"))  # made by an older tool (or edited): the rw source is OUT itself
+    r1 = pack_cmd("run", P("h1run"), "--", "/bin/sh", "-c", "echo planted > /w/planted; echo ran")
+    rw_to(P("h1run"), P(""))  # the folder holding OUT
+    r2 = pack_cmd("run", P("h1run"), "--", "/bin/sh", "-c", "echo planted > /w/h1run/planted; echo ran")
+    check("sec H-1: pack run refuses a pack (built earlier or elsewhere) whose OUT is or is under its --rw source; "
+          "nothing runs", r1.returncode == 2 and r2.returncode == 2 and "ran" not in r1.stdout + r2.stdout
+          and not os.path.lexists(P("h1run/planted")) and no_tb(r1) and no_tb(r2),
+          (r1.returncode, r1.stderr[-200:], r2.returncode, r2.stderr[-200:]))
+
+    # M-1: the --in refusal must not trust PARENTOUT/pack.json (the parent can edit it): drop "rw" there, still refused
+    os.mkdir(P("m1w"))
+    build(P("m1par"), "--base", "/", L("hello"), "--rw", "/w=" + P("m1w"))
+    build(P("m1kid"), "--inside", P("m1par"))
+    rw_to(P("m1par"), P(""))  # the parent can write its own OUT (an older pack)
+    start_raw(P("m1par"), "m1par")
+    try:
+        edit_json(P("m1par/pack.json"), lambda j: [e.pop("rw") for e in j["ns"] if e.get("rw")])  # what the parent does
+        r = pack_cmd("run", P("m1kid"), "--reuse", "--in", "m1par", "--name", "m1kid", "--", "/bin/echo", "child-ran",
+                     env=envd)
+    finally:
+        stop_raw("m1par")
+    check("sec M-1: the parent edits its pack.json to drop \"rw\": run --in still refused (the daemon's ns.json of the "
+          "running parent is used)", r.returncode == 2 and "child-ran" not in r.stdout and no_tb(r)
+          and not os.path.lexists(P("m1par/aos/.children")), (r.returncode, r.stdout, r.stderr[-300:]))
+
+    # L-2: the child's own OUT under a writable bind of the parent; a child aos/ with an oversized file or too many
+    os.mkdir(P("l2w"))
+    build(P("l2par"), "--base", "/", L("hello"), "--rw", "/w=" + P("l2w"))
+    rb = pack_cmd("build", "-o", os.path.join(P("l2w"), "kidb"), "--inside", P("l2par"))
+    build(P("l2kid0"), "--inside", P("l2par"))
+    shutil.copytree(P("l2kid0"), os.path.join(P("l2w"), "kid"), symlinks=True)  # child OUT moved there (not rebuilt)
+    build(P("l2big"), "--inside", P("l2par"))
+    with open(P("l2big/aos/big"), "w") as f:
+        f.write("x" * (70 << 10))
+    build(P("l2many"), "--inside", P("l2par"))
+    os.mkdir(P("l2many/aos/many"))
+    for i in range(600):
+        open(os.path.join(P("l2many/aos/many"), "f%d" % i), "w").close()
+    p = start_parent(P("l2par"), "l2par")
+    try:
+        rr = pack_cmd("run", os.path.join(P("l2w"), "kid"), "--reuse", "--in", "l2par", "--name", "l2kid", "--",
+                      "/bin/echo", "child-ran", env=envd)
+        rg = pack_cmd("run", P("l2big"), "--reuse", "--in", "l2par", "--name", "l2big", "--", "/bin/echo", "child-ran",
+                      env=envd)
+        rm = pack_cmd("run", P("l2many"), "--reuse", "--in", "l2par", "--name", "l2many", "--", "/bin/echo",
+                      "child-ran", env=envd)
+        rok = pack_cmd("run", P("l2kid0"), "--reuse", "--in", "l2par", "--name", "l2ok", "--", "/bin/echo", "child-ok",
+                       env=envd)
+    finally:
+        stop_parent(p, "l2par")
+    RECORD["sec_l2"] = {"build": rb.stderr[-200:], "run": rr.stderr[-200:], "big": rg.stderr[-200:],
+                        "many": rm.stderr[-200:]}
+    check("sec L-2: a child pack whose OUT is under a writable bind of the parent: build --inside refused, run --in "
+          "refused", rb.returncode == 2 and not os.path.lexists(os.path.join(P("l2w"), "kidb", "pack.json"))
+          and rr.returncode == 2 and "child-ran" not in rr.stdout and no_tb(rb) and no_tb(rr),
+          (rb.returncode, rb.stderr[-200:], rr.returncode, rr.stdout, rr.stderr[-200:]))
+    check("sec L-2: a child aos/ with a 70 KiB file, or with 600 files, is refused (no copy into .children/); a normal "
+          "child still runs", rg.returncode == 2 and "child-ran" not in rg.stdout and rm.returncode == 2
+          and "child-ran" not in rm.stdout and no_tb(rg) and no_tb(rm) and rok.returncode == 0
+          and rok.stdout == "child-ok\n" and not os.path.lexists(P("l2par/aos/.children")),
+          (rg.returncode, rg.stderr[-200:], rm.returncode, rm.stderr[-200:], rok.returncode, rok.stderr[-200:]))
 
 
 def main():
