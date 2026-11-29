@@ -12,7 +12,8 @@
 - **教訓**：測試全過不等於鎖沒變鬆——我轉述過一次「鎖沒變鬆」，隔一則就得更正。動到鎖的改動，先等只讀審查回來再跟使用者說安全；文件在再審通過前不寫「已修」。停損點（第三輪還有高風險就停、問要不要 revert）要一開始就講好。
 - **ctl mount 的三個舊洞（M1～M3）也修了、審過**（`d236481f1`）。修法帶來一個用法改變：目標路徑經過 symlink 一律拒（要寫 `/usr/lib/x` 不寫 `/lib/x`）。main-alt 推薦甲（只跟 daemon 建在唯讀根上的 symlink），main 選乙先交；**使用者 11-29 下午回「乙」，定了**。
 - **下午第二批**（使用者「我現在人還在外面你先繼續做」）：第 1 輪那個例子做成端到端示範（`scenario/`，24 項；agent 與模型是假的），網頁 https://claude.ai/artifact/DpAm3TwW8aBmg2CovmfVNF ；pack 工具自己審出 2 高 4 中、修了、再審沒有高風險；套包的子 proc 讀得到自己的 `/.aos/pack`；mini 的 llm 宣告路徑撞到 mini 現有承諾，照 D 不動、等通用介面「路徑怎麼寫」一起改。
-- **等使用者回的兩題**：(1) daemon 的 Landlock 要不要准 REFER（跨資料夾搬檔；實測 pip 從原始碼建、uv、cargo、git push 到本機 repo 會壞，git 日常不會——我先前憑記憶說「git commit 會壞」是錯的，已更正）；main 推薦放行。(2) agent 要不要自己當 daemon 的 init；main 推薦另放一支小的 init。
+- **那兩題使用者回了**（11-29 約 15:50，手機，逐字）：「都按照推薦。今天跟朋友玩太瘋了，大概六點才回到家」——(1) 准 REFER、(2) 另放一支小的 init，都照 main 的推薦做；15:5x 寄信派給 main-alt（REFER 先寫會失敗的測試、單獨 commit、做完只讀審查；小 init 先只動示範、agent 給的東西一律當不可信；順便補 M-a 的再審）。他沒細看就回的，回家後可能翻，頁上照實標。
+- **當時問的兩題（留底）**：(1) daemon 的 Landlock 要不要准 REFER（跨資料夾搬檔；實測 pip 從原始碼建、uv、cargo、git push 到本機 repo 會壞，git 日常不會——我先前憑記憶說「git commit 會壞」是錯的，已更正）；main 推薦放行。(2) agent 要不要自己當 daemon 的 init；main 推薦另放一支小的 init。
 - **還開著**：真的 pasta 這台沒裝（要 root）；io.max 要 root 開 Delegate；四封停著的信照舊（pack 方向會改掉其中幾件的做法）；正式的 pack 規格沒擬。
 
 ## 2026-11-28～29（家機）
