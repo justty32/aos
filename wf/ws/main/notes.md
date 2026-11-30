@@ -5,7 +5,7 @@
 ## 2026-11-30 凌晨（家機）
 
 - 23:00 push 完：main-alt 推了 89 個 commit（`abc26be28..b5210ce2f`），我 fetch 核對過，ahead 0。
-- 使用者 23:00 後直接跟 main-alt 聊（深聊筆記第 5 輪），睡前說「可以順便去做一些規劃」。main-alt 交了規劃筆記 `proto8/thinking/2026-11/30/完全體規劃-1130.md`、小試驗 `proto9/experiments/kernel-exec-1129/`（32 項 30 過 2 敗），網頁 `~/.aos/scratch/plan-1130/report.html` 請 main 上傳。**沒傳成**：main 換成 Opus 5.5 後這個 session 沒有 Artifact 工具，已回 BLOCKED。頁上四題等使用者，回了轉給 main-alt；題 3 選甲、要動現有程式的小試驗，使用者說做才做。
+- 使用者 23:00 後直接跟 main-alt 聊（深聊筆記第 5 輪），睡前說「可以順便去做一些規劃」。main-alt 交了規劃筆記 `proto8/thinking/2026-11/30/完全體規劃-1130.md`、小試驗 `proto9/experiments/kernel-exec-1129/`（32 項 30 過 2 敗），網頁 `~/.aos/scratch/plan-1130/report.html` 請 main 上傳。凌晨我以為 Artifact 工具不見了、回了 BLOCKED，其實是查錯地方（它不是延後載入的工具，ToolSearch 找不到是正常的）；11-30 白天傳了：https://claude.ai/artifact/8JARPAsW6bXep6QjVEz8DA 。頁上四題等使用者，回了轉給 main-alt；題 3 選甲、要動現有程式的小試驗，使用者說做才做。
 
 ## 2026-11-29 白天（家機，main 換成 Fable 5.2）
 
