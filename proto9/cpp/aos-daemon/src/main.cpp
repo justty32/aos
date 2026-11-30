@@ -1,5 +1,6 @@
 // main.cpp：aos-daemon 的入口與起動那一層——讀 daemon 設定檔與參數（參數蓋過檔）、備好 cgroup（需要時經 systemd-run 進一個 scope）、開 user／PID／mount namespace、寫 uid/gid 對照表、轉送訊號、收尾。
 #include "common.hpp"
+#include "entry.hpp"
 
 #include "nlohmann/json.hpp"
 
@@ -68,7 +69,11 @@ Daemon config (DAEMON_CONFIG, a JSON object; every key optional):
    "exit_grace": 0,                  seconds
    "on_parent_death": "exit",        exit | stay
    "cgroup": "auto",                 auto | off | /abs/path (use this delegated cgroup folder)
-   "subuid": "auto"}
+   "subuid": "auto",
+   "exec_template": {...}}           the config of a top-level proc started by the entry .aos/exec
+                                     (a path relative to the daemon config's folder, or an inline
+                                     object: a start config without name, argv, stdout, stderr);
+                                     leave it out and .aos/exec needs AOS_EXEC_CONFIG
 Flags override the file (aos-daemon daemon.json --exit-grace 10); --init beats "init".
 Unknown keys, wrong types or bad values: refuse to start, exit 2.
 
@@ -88,6 +93,10 @@ Directory:
                      forget -k NAME               (same, but first clear what it left in its cgroup:
                                                    write cgroup.kill, wait until empty, up to 5 s)
                      restart-init                 (start init again when it is not running)
+  .aos/exec        the entry: `.aos/exec CMD [ARGS...]` starts CMD as a top-level proc in the
+                   foreground with your stdin/stdout/stderr and exits with its code (125: nothing
+                   started); procs/NAME/.aos/exec does the same inside NAME. Needs aos-daemon-entry
+                   next to aos-daemon (make builds it); .aos/interfaces/aos/description says more
   procs/NAME/      a real folder per proc, with the files
                      name pid state exit started_at ended_at ns ns.json ns_check uid locks config
                    and, when there is a cgroup, cgroup -> its cgroup directory
@@ -324,7 +333,8 @@ std::string cwd_dir() {
 std::string absolute(const std::string& p, const std::string& base) { return p.empty() || p[0] == '/' ? p : base + "/" + p; }
 
 const char* const DCONF_KEYS =
-    "init, on_init_exit, restart_limit, restart_window, on_restart_limit, exit_code, exit_grace, on_parent_death, cgroup, subuid";
+    "init, on_init_exit, restart_limit, restart_window, on_restart_limit, exit_code, exit_grace, on_parent_death, cgroup, subuid, "
+    "exec_template";
 
 // daemon 設定檔（json 物件）蓋到 o 上；回 "" 或錯誤（起不來，退出碼 2）。path 已是絕對路徑。
 std::string load_daemon_config(const std::string& path, Options& o) {
@@ -364,6 +374,28 @@ std::string load_daemon_config(const std::string& path, Options& o) {
             } else {
                 e = where + "\"init\" must be a path (a non-empty string) or an inline init config (an object), not " + v.dump() +
                     " (leave the key out for a daemon with no init)";
+            }
+        } else if (k == "exec_template") {
+            // 入口（.aos/exec）起最上層的 proc 用的設定：name、argv、stdio 以外的部分（T3，11-30【擬】）。路徑（從 daemon 設定檔的夾算）或物件
+            std::string text, from = "\"exec_template\"";
+            if (v.is_string() && !v.get<std::string>().empty()) {
+                std::string tp = absolute(v.get<std::string>(), dir);
+                std::ifstream tf(tp);
+                if (!tf) {
+                    e = where + "\"exec_template\": cannot read " + tp + ": " + errstr(errno);
+                } else {
+                    text.assign((std::istreambuf_iterator<char>(tf)), {});
+                    from = "\"exec_template\" (" + tp + ")";
+                }
+            } else if (v.is_object()) {
+                text = v.dump();
+            } else {
+                e = where + "\"exec_template\" must be a path (a non-empty string) or an inline proc config without name and argv "
+                    "(an object), not " + v.dump() + " (leave the key out for no template)";
+            }
+            if (e.empty()) {
+                std::string why = exec_template_problem(text, o.exec_template);
+                if (!why.empty()) e = where + from + " " + why;
             }
         } else if (k == "on_init_exit") {
             e = choice(k, v, "restart", "exit", o.restart);
@@ -496,6 +528,15 @@ int main(int argc, char** argv) {
         reexec.push_back(i == conf_at ? o.config_path : kv ? absolute(argv[i], cwd) : std::string(argv[i]));
     }
 
+    // 入口（.aos/exec）的內容：跟自己同一個夾的 aos-daemon-entry（daemon 起來時讀進記憶體）；讀不到就不擺入口
+    {
+        char self[PATH_MAX];
+        ssize_t n = readlink("/proc/self/exe", self, sizeof self - 1);
+        if (n > 0) {
+            std::string me(self, static_cast<size_t>(n));
+            o.entry_path = me.substr(0, me.rfind('/') + 1) + "aos-daemon-entry";
+        }
+    }
     Cgroup cg = prepare_cgroup(o, reexec);   // 可能 exec systemd-run 再回到這裡（在 scope 裡）
     if (!cg.fatal.empty()) return usage_error(cg.fatal);
     if (!cg.dir.empty()) setenv("AOS_DAEMON_CGROUP", cg.dir.c_str(), 1);

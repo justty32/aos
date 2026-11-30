@@ -60,6 +60,8 @@ struct ProcConfig {
     int uid = 0;                       // 0＝天空裡的 0 號（外面的使用者本人）；N＞0＝subuid 範圍裡第 N 個
     std::vector<std::pair<std::string, std::string>> cgroup;   // cgroup 檔名 → 值（起動前寫進那隻的 cgroup）
     std::string stdout_path, stderr_path;   // 外面的路徑；空＝/dev/null
+    std::string stdio;                 // 非空＝stdin/stdout/stderr 用 .aos/entry/stdio 交來、這個 token 底下的三個 fd（入口用；不能跟
+                                       // stdout、stderr 一起寫；init 不收）【擬】
     std::string path;                  // 從哪個檔讀來的；start -json 的是 "-json (N bytes)"
     bool landlock = false;             // 設定寫了 locks.landlock: true（其他 proc 不管寫不寫都進；init 寫了才進）
     bool landlock_scoped = false;      // locks.landlock: "scoped"（網路 proc 用）：domain 不管檔案系統、只管訊號與 abstract socket，
@@ -134,6 +136,8 @@ struct Options {
     std::string cgroup_path;          // --cgroup PATH／"cgroup": "PATH"：用這個已經交給自己的 cgroup 夾（起動那一層看到的絕對路徑）；空＝auto／off
     std::string cgroup_off_note = "--cgroup off";   // cgroup 關掉時 status 寫的原因（命令列或設定檔）
     bool subuid_auto = true;
+    std::string exec_template;        // daemon 設定的 exec_template（一行的 json 物件）；空＝沒有（.aos/exec 起最上層的要 AOS_EXEC_CONFIG）
+    std::string entry_path;           // aos-daemon-entry（入口）的路徑：跟 aos-daemon 同一個夾；讀不到就不擺入口
 };
 std::string seconds_text(double s);   // 2 → "2"、0.5 → "0.5"
 inline bool has_init(const Options& o) { return !o.init_path.empty() || !o.init_text.empty(); }
@@ -191,6 +195,7 @@ struct Inside {
     dev_t parent_netns_dev = 0;               // parent 的 Spawned 記的 network namespace（N5：netfd 要是它）
     ino_t parent_netns_ino = 0;
     std::vector<Mount> parent_rows;   // inpack_config 的 prows：插在根的後面
+    int stdio[3] = {-1, -1, -1};      // 設定寫了 stdio：入口交來的 stdin/stdout/stderr（daemon 這邊的 fd）；-1＝照設定（/dev/null 或 stdout、stderr）
 };
 std::string spawn(const ProcConfig& cfg, bool init, long seq, Spawned& out, const Inside& in = Inside{});   // ""＝成功，否則 "代號 原因"
 // real：開到的真實位置；id：新掛載的掛載 id。uid：那隻的 uid（建掛載點用它的權限，第三次審查 M3）

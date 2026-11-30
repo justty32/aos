@@ -99,6 +99,16 @@ void Fs::add_json(const std::string& path, std::string content) {
     impl_->add_node(path, std::move(n));
 }
 
+void Fs::add_file(const std::string& path, std::shared_ptr<const std::string> content, uint32_t mode) {
+    if (mode != 0444 && mode != 0555) throw std::runtime_error("add_file mode must be 0444 or 0555: " + path);
+    if (!content) throw std::runtime_error("add_file without content: " + path);
+    Node n;
+    n.kind = Kind::Json;   // 同一種節點：內容不變、報真長度、FOPEN_KEEP_CACHE
+    n.mode = mode;
+    n.data = std::move(content);
+    impl_->add_node(path, std::move(n));
+}
+
 Ctl& Fs::add_ctl(const std::string& path, std::string prefix) {
     if (impl_->is_mounted) throw std::runtime_error("add_ctl after mount");
     auto ctl = std::make_unique<Ctl>(std::move(prefix));

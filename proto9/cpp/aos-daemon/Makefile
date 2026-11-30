@@ -1,7 +1,7 @@
-# Builds aos-daemon (src/*.cpp) under build/; the aos-procfs library sources are compiled here too (into build/obj/procfs/), so ../aos-procfs is only read.
+# Builds aos-daemon (src/*.cpp) and its entry helper (entry/entry.c, a static executable the daemon serves as .aos/exec) under build/; the aos-procfs library sources are compiled here too (into build/obj/procfs/), so ../aos-procfs is only read.
 #
 # Usage:
-#   make            build/bin/aos-daemon
+#   make            build/bin/aos-daemon and build/bin/aos-daemon-entry (the daemon reads the entry from next to itself)
 #   make test       build, then run tests/run.py
 #   make clean      remove build/
 
@@ -18,8 +18,16 @@ OBJ      := $(patsubst %.cpp,$(BUILD)/obj/%.o,$(SRC))
 PF_SRC   := $(wildcard $(PROCFS)/src/*.cpp)
 PF_OBJ   := $(patsubst $(PROCFS)/src/%.cpp,$(BUILD)/obj/procfs/%.o,$(PF_SRC))
 BIN      := $(BUILD)/bin/aos-daemon
+ENTRY    := $(BUILD)/bin/aos-daemon-entry
+CC       ?= cc
 
-all: $(BIN)
+all: $(BIN) $(ENTRY)
+
+# The entry runs in the caller's sky (outside, or in init's ns), where no library or interpreter can be assumed:
+# linked statically (needs the static libc: glibc's libc.a, in Arch's glibc and Ubuntu's libc6-dev).
+$(ENTRY): entry/entry.c
+	@mkdir -p $(@D)
+	$(CC) -std=c11 -Wall -Wextra -Os -static -s $< -o $@
 
 $(BUILD)/obj/%.o: %.cpp
 	@mkdir -p $(@D)

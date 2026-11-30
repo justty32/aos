@@ -1,4 +1,4 @@
-家機小實驗（11-29 深夜～11-30）：拿現成、一行沒改的 proto9 `aos-exec` 當「`aos-run xxx --kernel K`」的標準叫法，對六種 K（aos-daemon、pack、活 proc 當邊界、活 proc 自己決定、proc 從裡面叫、不是可執行檔的入口）真的跑過，附一支約 130 行的 `aos-run`、`run.py`（32 項：30 過、2 敗，兩次一樣；11-30 改了 aos-exec 之後 3a、3c 也過，32 項全過）、三個後果的實際輸出、花費的時間與「要改現有程式才做得到的」清單。
+家機小實驗（11-29 深夜～11-30）：拿現成、一行沒改的 proto9 `aos-exec` 當「`aos-run xxx --kernel K`」的標準叫法，對六種 K（aos-daemon、pack、活 proc 當邊界、活 proc 自己決定、proc 從裡面叫、不是可執行檔的入口）真的跑過，附一支約 130 行的 `aos-run`、`run.py`（32 項：30 過、2 敗，兩次一樣；11-30 改了 aos-exec 之後 3a、3c 也過，32 項全過；11-30 daemon 自己擺入口（T3）之後 1a 翻過來、加 D1～D5，37 項全過）、三個後果的實際輸出、花費的時間與「要改現有程式才做得到的」清單。
 
 # kernel-exec-1129
 
@@ -14,6 +14,7 @@
   2. **同一個 pack，外面看與裡面看佈局不一樣**：外面 K＝pack 夾，沒有 `.aos/`（pack 的資訊在 `OUT/aos/`）；裡面 proc 的 `/.aos` 只有 `layers`、`pack`（`run --in` 的 child 多 `parent`），**沒有 `/.aos/exec`**，pack 工具也不准在 `/.aos` 底下放東西（`--at /.aos/exec=…` → `DST /.aos/exec may not be / or under /proc, /dev, /.aos`）。各層與 pack 自己的入口在 `/.aos/layers/<名>/exec`、`/.aos/pack/exec`、`/.aos/parent/exec`，`aos-run --kernel /.aos/layers/l1` 照預設找 `.aos/exec` 找不到（K2）。這次的 `/.aos/exec` 是我在 daemon 設定裡手加一條 bind 做出來的。
 - **其他對不上的**是規矩層面的，`aos-run` 補得了：aos-exec 只認入口檔、不認 K；入口在 `K/.aos` 裡跑（cwd 換掉）；字串轉向之後「從哪個 kernel 來」就沒了；不是可執行檔時 aos-exec 只報錯、不印 kernel 的說明。見〈跟現成 aos-exec 對不上的〉。
 - **從裡面起同級的**：普通 proc 碰不到 daemon 的 `ctl`（5a），所以一定要有一個拿得到 `ctl` 的人代下。這次寫了一支 185 行的小 init（`procs/kinit.py`），proc 跑天空裡的 `/.aos/exec xxx` 就經它的 socket 起一支同一包 pack 的同級 proc（5b～5e）。
+- **11-30 T3：daemon 自己擺入口了**（[aos-daemon README「入口」](../../cpp/aos-daemon/README.md)，【擬】使用者 11-30「都先按推薦」「做」）：daemon 的目錄有 `.aos/exec`、每隻 `procs/<名>/` 也有，一行沒改的 `aos-run`、aos-exec 對 `--kernel /proc/<PID>/cwd`、`--kernel /proc/<PID>/cwd/procs/<名>` 直接能用，init 經 `/aos` 也一樣（1a、D1～D5）。入口是 daemon 擺的靜態 C 程式，所以 `aos-run --kernel R` 從約 25 ms 降到約 13.5 ms（剩下的大多是 `aos-run` 自己的 Python）。旁邊那個夾（1b～1d）照留著比。
 - **花費**：`aos-run` 本身是 Python，啟動約 10.5 ms；入口也是 Python 時再約 12.5 ms；daemon 從寫 `ctl` 到 exec 約 1.6 ms。所以 `aos-run xxx --kernel 根 kernel` 中位數約 25 ms，直接寫 `ctl` 約 1.65 ms。見〈數字〉。
 
 ## 怎麼跑
@@ -22,7 +23,7 @@
 cd proto9/cpp/aos-exec && make          # build/bin/aos-exec（這次之前沒有 build）
 cd ../aos-daemon && make                # build/bin/aos-daemon（這次 make 沒有東西要重編）
 cd ../../experiments/kernel-exec-1129
-python3 run.py                          # 約 16 秒；32 項 PASS／FAIL，最後一行 "N passed, M failed"；結果寫 results/run.json
+python3 run.py                          # 約 16 秒；37 項 PASS／FAIL，最後一行 "N passed, M failed"；結果寫 results/run.json
 python3 run.py --n 5 --keep             # 數字每種只量 5 次；留下暫存夾
 ```
 
@@ -47,10 +48,11 @@ aos-run [--kernel K] CMD [ARGS...]      # 或照使用者的寫法：aos-run CMD
 | `entries/ask.py` | 入口：不自己起，把 CMD 送到 kernel 自己的 socket（`$AOS_CD/sock`），由那隻 proc 決定 |
 | `entries/inside_exec.py` | proc 天空裡的入口（`/.aos/exec`、`/.aos/pack/exec`、`/.aos/parent/exec`）：經 `/kreq/sock` 請小 init 起一支同級的 |
 | `procs/live_kernel.py` | 在 daemon 底下跑的 proc，把自己的 cwd 做成 kernel（寫 `.aos/exec`）：`boundary`、`decider`、`trust` 三種 |
-| `procs/kinit.py` | 這次的小 init（daemon 的 init，拿得到 `/aos/ctl`）：收 `/kreq/sock` 的請求，認出是哪隻 proc、用它看得到的那包 pack 起一支最上層的同級 proc |
+| `procs/kinit.py` | 這次的小 init（daemon 的 init，拿得到 `/aos/ctl`）：收 `/kreq/sock` 的請求，認出是哪隻 proc、用它看得到的那包 pack 起一支最上層的同級 proc；11-30 起另有一條線照 `run.py` 丟進 `/kreq` 的 `run-<N>.json` 自己跑一個命令（D4、D5：從 init 裡 `aos-run --kernel /aos`），結果寫 `/kout/run-<N>.out` |
 | `kernels/inst-format`、`kernels/inst-undeclared`、`kernels/picker` | 第 6 種：入口不是可執行檔（宣告了格式的 JSON、沒宣告的 inst 單子）；沒有 `argv` 的 JSON 物件當「一個 kernel 好幾種起法」 |
 | `layers/l1`、`layers/l2` | 各帶自己 `.aos/exec` 的兩個子層（疊 pack 那個後果用） |
 | `stamp.c` | 量時間用：一跑起來就印 `CLOCK_MONOTONIC`（`run.py` 用 `cc` 編到暫存夾） |
+| `results/run-t3-1130-1.txt`、`run-t3-1130-2.txt` | 11-30 daemon 自己擺入口（T3）之後的兩次完整輸出，`results/run.json` 是第 2 次的（見最後一節：在暫存夾的複本裡跑、用 HEAD 的 pack-1129） |
 | `results/run-1130-1.txt`～`run-1130-3.txt` | 11-30 改了 aos-exec 之後的三次完整輸出（見最後一節） |
 | `results/run-1.txt`、`run-2.txt` | 兩次 `python3 run.py` 的完整輸出（11-29，改 aos-exec 之前）；`results/run.json` 是最後一次的結構化結果（main-alt 驗收時又跑了一次，一樣 30 過、2 敗，數字跟前兩次差在雜訊內；11-30 起被改了 aos-exec 之後的那次蓋掉） |
 
@@ -60,7 +62,9 @@ aos-run [--kernel K] CMD [ARGS...]      # 或照使用者的寫法：aos-run CMD
 
 | K 是什麼 | 入口是什麼 | 成不成 | 項 |
 |---|---|---|---|
-| 1. 跑著的 aos-daemon 的目錄本身（`/proc/<PID>/cwd`） | 放不進去：建 `.aos/exec` 是 `Permission denied`（aos-procfs 的唯讀節點） | 不成：`aos-run` 報 `has no entry at .aos/exec` | 1a |
+| 1. 跑著的 aos-daemon 的目錄本身（`/proc/<PID>/cwd`） | 11-29：放不進去（建 `.aos/exec` 是 `Permission denied`，aos-procfs 的唯讀節點）。**11-30 T3 起 daemon 自己擺**：`.aos/exec` 是 daemon 給的靜態 C 程式（照舊不能寫） | 11-29 不成（`has no entry at .aos/exec`）；**11-30 成**：`aos-run /bin/sh --kernel /proc/<PID>/cwd -c …` 起最上層的 proc（cgroup `…/aos-daemon-N.scope/p-exec-<pid>-<亂數>-N/self`），退出碼 7 傳回 | 1a（11-30 翻過來） |
+| 1. 同上的 `procs/live1`（`/proc/<PID>/cwd/procs/live1`） | daemon 擺的同一支 | 成：`start -in live1`，看得到 live1 那包的 `hello`、cgroup `…/p-live1-N/p-exec-…/self`，退出碼 4；不用 `AOS_ROOT`。不在的 `procs/nosuch` 是 `aos-run` 的 `is not a directory`（退 2）；daemon 拒的（`/nonexistent/prog`）退 125、帶 daemon 的原因；stdin 是呼叫者的（`cat` 讀得到管線） | D1、D2、D3 |
+| 1. init 從裡面：`--kernel /aos`、`--kernel /aos/procs/live1` | 同一支（init 天空裡的 `/aos/.aos/exec`） | 成：最上層的（退 3）、在 live1 裡的（看得到 `hello`） | D4、D5 |
 | 1. 根 kernel：我放在旁邊的夾（`.aos/exec`＝`daemon_entry.py` 的複本、`.aos/daemon`→daemon 目錄的 symlink、`sky.json`） | 可執行檔 | 成：最上層的 proc（cgroup `…/aos-daemon-N.scope/p-kx-…/self`）、等它結束、退出碼 7 傳回；daemon 拒的回 125 帶原因 | 1b、1c、1d |
 | 2. pack 夾（`pack build` 做的）＋我加的 `.aos/exec` | 可執行檔（`pack run`） | 成：沒有 `AOS_ROOT` 時起私用 daemon；有的話 `--reuse` 進根 daemon | 2a、2b |
 | 2. pack 夾＋`.aos/exec` 是 JSON 字串 `"../../kernels/root/.aos/exec"` | 字串轉向到根 kernel 的入口 | 跑得起來，但用的是根 kernel 的天空：**「哪一包」沒帶過去** | 2d |
@@ -174,20 +178,23 @@ aos-run: note: running /proc/4007293/cwd's entry as you (uid 1000); whoever can 
 | `aos-exec ROOT/.aos/exec stamp`（入口是 Python） | 14.19／14.40 | 16.61／16.86 |
 | **`aos-run stamp --kernel ROOT`** | **25.26／24.88** | 27.75／27.49 |
 | `aos-run stamp --kernel LIVE1`（`start -in`） | 24.56／24.31 | 26.91／26.70 |
+| **11-30 T3：`aos-exec R/.aos/exec stamp`**（daemon 自己擺的入口，靜態 C） | **2.34／2.39** | 2.60／2.64 |
+| **11-30 T3：`aos-run stamp --kernel R`** | **13.56／13.45** | 13.82／13.75 |
+| 11-30 T3：`aos-run stamp --kernel R/procs/live1`（`start -in`） | 13.12／12.94 | 13.38／13.22 |
 | 　其中：叫 `aos-run` → 入口寫 `ctl` 的那一刻 | 23.17／22.92 | — |
 | **`pack run REC1 -- stamp`**（私用 daemon） | **74.72／71.64** | 196.61／190.07 |
 | `aos-run stamp --kernel REC1`（入口＝`pack run`） | 87.25／87.09 | 207.00／201.83 |
 | `pack run REC1 --reuse -- stamp`（根 daemon） | 66.39／65.96 | 73.09／71.59 |
 | `aos-run stamp --kernel REC1`、有 `AOS_ROOT`（入口＝`pack run --reuse`） | 75.77／77.81 | 82.69／84.99 |
 
-怎麼讀（減法是我算的，各列是量的）：aos-exec 本身約 0.5 ms；`aos-run` 是 Python，啟動加讀宣告約 10.5 ms（11.2 − 0.65）；Python 的入口再約 12.5 ms（14.3 − 1.65）；daemon 從 `ctl` 到 exec 約 1.6 ms。所以「`aos-run` 對根 kernel」比直接寫 `ctl` 多約 23 ms，幾乎全是兩次 Python 啟動。pack 那條路本來就慢（`pack` 工具是 Python、私用 daemon 要起 scope），`aos-run` 加上去多 10～16 ms。【推】`aos-run` 與入口改成 C 或 sh，可以降到接近 aos-exec 的 0.5 ms 加 daemon 的 1.6 ms。
+怎麼讀（減法是我算的，各列是量的）：aos-exec 本身約 0.5 ms；`aos-run` 是 Python，啟動加讀宣告約 10.5 ms（11.2 − 0.65）；Python 的入口再約 12.5 ms（14.3 − 1.65）；daemon 從 `ctl` 到 exec 約 1.6 ms。所以「`aos-run` 對根 kernel」比直接寫 `ctl` 多約 23 ms，幾乎全是兩次 Python 啟動。11-30 T3 的三列（同一次 `run.py` 也重量了上面幾列，跟表上的差在 1 ms 內，沒改表）：daemon 自己的入口是 C，`aos-exec R/.aos/exec` 比直接寫 `ctl`（那次 1.68／1.66）多約 0.7 ms（入口交 fd、開 `events`、等 `exit`、`forget -k`）；`aos-run --kernel R` 再多約 11 ms，就是 `aos-run` 自己的 Python。pack 那條路本來就慢（`pack` 工具是 Python、私用 daemon 要起 scope），`aos-run` 加上去多 10～16 ms。【推】`aos-run` 與入口改成 C 或 sh，可以降到接近 aos-exec 的 0.5 ms 加 daemon 的 1.6 ms。
 
 ## 【擬】（我自己定的，都可改）
 
 - `aos-run` 的寫法：`aos-run [--kernel K] CMD [ARGS…]` 與使用者的 `aos-run CMD --kernel K [ARGS…]` 都收（`--kernel` 緊接在 CMD 後面時算 `aos-run` 的，其餘都是 CMD 的參數）；`K` 沒給用 `$AOS_KERNEL`，不預設 `./`。
 - 宣告：`K/.aos/interfaces/aos/exec/path`（第一行，相對於 K，絕對路徑拒）；`…/exec/format`（沒有或 `aos-exec`＝交給 aos-exec，其他就停）；說明先讀 `…/exec/description`，沒有再讀 `K/.aos/description`。這次用到的格式名 `aos-inst/1` 是我取的。
 - `aos-run` 自己出錯退 2；export `AOS_RUN_KERNEL`；`/proc/` 開頭的 K 印一行提醒、`AOS_RUN_QUIET=1` 不印；aos-exec 找法：`$AOS_EXEC_BIN` → proto9 的 build → PATH。
-- 根 kernel＝daemon 旁邊我放的夾（daemon 的目錄放不進東西）：`.aos/exec`、`.aos/daemon`（symlink）、`sky.json`（最上層 proc 的天空，`/usr`、`/etc`、`/dev`、`/proc`、`/tmp` 加 `stamp` 的夾）。
+- 根 kernel＝daemon 旁邊我放的夾（11-29 時 daemon 的目錄放不進東西；11-30 T3 之後 daemon 自己有入口，這個夾留著給 1b～1d 比）。11-30 起 daemon 設定多寫 `exec_template`（就是這個 `sky.json` 的天空，cwd `/`），daemon 自己的入口起最上層的 proc 用它。這個夾裡有：`.aos/exec`、`.aos/daemon`（symlink）、`sky.json`（最上層 proc 的天空，`/usr`、`/etc`、`/dev`、`/proc`、`/tmp` 加 `stamp` 的夾）。
 - `daemon_entry.py`：前景、等它結束、結束後才把輸出抄回來（不是邊跑邊印）；daemon 拒＝退 125、被訊號殺＝128＋N；CMD 不帶 `/` 時在呼叫者這邊的 `/usr/local/bin:/usr/bin:/bin` 找；名字 `kx-<pid>-<亂數>`、cwd `/`；輸出放 `$TMPDIR`（`--in` 時放 parent 的 `/tmp`、從外面經 `/proc/<PID>/root` 讀）；結束後 `forget -k`；`ctl` 回 `EBUSY` 時每 5 ms 再試、最多 200 次（小 init 也是）；先開 `events` 再 `start`，等 `exit <名>` 那行。
 - pack 的可執行入口就是 `pack run`；有 `AOS_ROOT` 時 `--reuse`。轉向帶「哪一包」用的變數名 `AOS_KERNEL_RECIPE`。
 - `AOS_ROOT`＝根 kernel 的資料夾，從自己站的地方看過去：外面是 `/proc/<PID>/cwd`，daemon 的 init 是 `/aos`。11-30 起 aos-daemon 給 init 的變數也叫 `AOS_ROOT`（之前叫 `AOS_DAEMON`），pack 工具 `--reuse` 讀的也改成 `AOS_ROOT`，所以 `recipe_entry.sh` 不用再把 `AOS_ROOT` 轉成 `AOS_DAEMON`。這個實驗的腳本沒有靠「裡面沒有 `AOS_ROOT`」：只有小 init 拿到它，小 init 不起子行程、也不叫入口；一般 proc 照舊沒有（K1a 那行的 `(unset)` 不變）。
@@ -200,7 +207,7 @@ aos-run: note: running /proc/4007293/cwd's entry as you (uid 1000); whoever can 
 ## 要改現有程式才做得到的
 
 1. **aos-exec：經 `/proc/<PID>/cwd` 叫入口**（3a、3c）。**11-30 改了**（照給的路徑開，不 realpath；aos-exec 的測試 `tests/test_given_path.py`；這裡的 3a、3c 過了），下面是 11-29 寫的原文：要 aos-exec 對入口路徑不做 `realpath`（照給的路徑開、`AOS_CF`／`AOS_CD` 用給的路徑），或改成開 fd 後經 fd 走。不改的話只能用那個夾在主機上的路徑；daemon 的 `procs/<名>/ns.json` 有 `real`（主機路徑），`aos-run` 可以照它換，但要先知道是哪個 daemon、哪隻 proc（這次沒做）。
-2. **aos-daemon：讓 `--kernel $AOS_ROOT` 直接能用**。daemon 的目錄是 aos-procfs 的唯讀節點，放不進 `.aos/exec`（1a）。要 daemon 自己在目錄裡擺一個入口（或 `.aos/interfaces/aos/exec/path` 指到一個入口），`procs/<名>/` 也一樣（現在只有 `.aos/interfaces/aos/proc`），才能「指 daemon 就起最上層、指 `procs/<名>` 就 `start -in`」。
+2. **aos-daemon：讓 `--kernel $AOS_ROOT` 直接能用**。**11-30 做了（T3，【擬】使用者 11-30「都先按推薦」「做」；改了、有測試、未審）**：daemon 自己擺 `.aos/exec` 與 `procs/<名>/.aos/exec`（見 [aos-daemon README「入口」](../../cpp/aos-daemon/README.md)），1a 翻過來、D1～D5 過。下面是 11-29 寫的原文：daemon 的目錄是 aos-procfs 的唯讀節點，放不進 `.aos/exec`（1a）。要 daemon 自己在目錄裡擺一個入口（或 `.aos/interfaces/aos/exec/path` 指到一個入口），`procs/<名>/` 也一樣（現在只有 `.aos/interfaces/aos/proc`），才能「指 daemon 就起最上層、指 `procs/<名>` 就 `start -in`」。
 3. **pack 工具：`/.aos/exec`**。`DST_FORBID` 不准在 `/.aos` 底下放東西；要讓 proc 天空裡有 `/.aos/exec`（使用者說的位置），要 pack 工具自己放（例如收子層或 `OUT` 的入口、綁到 `/.aos/exec`），外面的 pack 夾也要有 `.aos/exec`（現在只有 `OUT/aos/`）。
 4. **aos-daemon：普通 proc 起同級的**。現在只有 init 與外面寫得到 `ctl`，所以要有一支 init 代下（這次的 `kinit.py`、scenario 的小 init）；不想每次都放 init，要 daemon 給普通 proc 一個「只能用自己這包起同級」的指令（使用者說這是選配）。
 5. **pack 工具：`run --in` 的 child 的 `/.aos/pack`** 是抄出來的複本、旁邊沒有 `pack.json`，init 認不出 child 那一包（5f）。要 pack 一起抄 `pack.json`，或 daemon 記下來。
@@ -214,6 +221,8 @@ aos-run: note: running /proc/4007293/cwd's entry as you (uid 1000); whoever can 
 - 只在家機跑過；公司 WSL（6.6，Landlock ABI 3）沒試。
 
 ## 跑了幾次、殘留檢查
+
+- **11-30 daemon 自己擺入口（T3）之後**：`run.py` 改了三處——daemon 設定加 `exec_template`、1a 改成「daemon 的目錄有入口、`aos-run --kernel R` 成」、加 D1～D5（`--kernel R/procs/live1`、拒的、stdin、從 init 裡的 `--kernel /aos` 與 `/aos/procs/live1`）；`kinit.py` 多一條線照 `run.py` 的請求自己跑命令，kinit 那包多綁 aos-exec 的 build；花費多三列。先改 `run.py` 再改 daemon：對改之前的 daemon 跑，daemon 起不來（`unknown key "exec_template"`）。同一時間另一個 agent 在改 pack-1129（T4：pack 裡外同一種佈局），`pack` 工具本身改了，在 repo 裡跑是 30 過、7 敗，敗的 5a～5e、K1b、K2b 都是 pack 的 `/.aos` 新佈局（`/.aos` 多了 `exec`、`interfaces`），這個 `run.py` 還照舊佈局寫，跟 daemon 的入口無關。所以正式的兩次是在暫存夾的複本裡跑的：`pack-1129` 用 HEAD（`git archive`），這個夾用工作中的那份，`cpp/` 連到 repo 的 build：兩次都 **37 passed, 0 failed**（`results/run-t3-1130-1.txt`、`-2.txt`；殘留檢查兩次都過）。
 
 - 開發中用 `--n 3` 跑了三次：第一次 `pack build` 就停（暫存夾少建一個，沒跑到檢查）；第二次 26 過、6 敗，多出的 4 個是我自己的設定錯（`inside_exec.py` 少了 `+x`、小 init 的天空沒綁 pack 的夾），改了 `run.py` 與檔案權限；第三次 30 過、2 敗。
 - **11-30 改了 aos-exec 之後**（只改 aos-exec，這個夾的程式與 `run.py` 沒改；3a、3c 本來就是照「該成」寫的）又完整跑了三次：第 1、3 次 **32 passed, 0 failed**；第 2 次 31 過、1 敗，敗的是最後一項 `residue`：多出一個 `aos-daemon-523829.scope`，看它的命令列是同時間另一個 agent 在跑的 aos-daemon 測試（`~/.aos/scratch/umountin-1130/…`），不是這個 `run.py` 起的，3a、3c 照樣過。輸出在 `results/run-1130-1.txt`～`3.txt`。aos-exec 自己的花費差不多（`aos-exec SK/.aos/exec x` 到 exec 三次 0.60／0.61／0.75 ms，11-29 是 0.64／0.67）。

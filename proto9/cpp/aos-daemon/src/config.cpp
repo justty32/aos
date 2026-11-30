@@ -392,11 +392,17 @@ ProcConfig parse_config(const std::string& text, const std::string& path) {
             c.role = "net";
         } else if (k == "stdout" || k == "stderr") {
             (k == "stdout" ? c.stdout_path : c.stderr_path) = clean_path(str(v, k), k);
+        } else if (k == "stdio") {
+            // 入口（.aos/exec）用：stdin/stdout/stderr 是經 .aos/entry/stdio 交來的那三個 fd（T3，11-30【擬】）
+            c.stdio = str(v, "stdio");
+            if (c.stdio.empty()) bad("stdio must be a token from .aos/entry/stdio (a non-empty string)");
         } else {
-            bad("unknown key " + shown_key(k) + " (name, argv, env, cwd, ns, root_size, uid, locks, net, role, stdout, stderr, daemon_access, daemon_path)");
+            bad("unknown key " + shown_key(k) + " (name, argv, env, cwd, ns, root_size, uid, locks, net, role, stdout, stderr, stdio, daemon_access, daemon_path)");
         }
     }
     if (c.name.empty()) bad("name is missing");
+    if (!c.stdio.empty() && (!c.stdout_path.empty() || !c.stderr_path.empty()))
+        bad("stdio (the fds handed over through .aos/entry/stdio) and stdout/stderr cannot both be given");
     if (c.landlock_scoped && c.role != "net")
         bad("locks.landlock \"scoped\" is only for a net proc (\"role\": \"net\" in its config)");
     for (const auto& e : c.ns)

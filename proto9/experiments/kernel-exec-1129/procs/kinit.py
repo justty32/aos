@@ -10,6 +10,8 @@
 # The new proc is a top-level proc (start -json) with that pack plus a bind of $KINIT_EXEC_SRC at /.aos/exec.
 # Env: KINIT_HOST_KOUT (host path of this init's writable /kout, for the new proc's stdout/stderr),
 #      KINIT_EXEC_SRC (host path of the in-sky entry). Log: /kout/kinit.log.
+# 11-30: a second thread runs commands run.py drops into /kreq as run-<N>.json (checks D4, D5: aos-run --kernel /aos
+# from inside the init, using the daemon's own entry); see selftest().
 
 import errno
 import json
@@ -166,7 +168,32 @@ def handle(conn):
         conn.close()
 
 
+def selftest():
+    """run.py asks this init to run a command itself (checks D4, D5: aos-run --kernel /aos from inside the init): it drops
+    /kreq/run-<N>.json ({"argv": [...]}) into the host folder behind /kreq; the result goes to /kout/run-<N>.out
+    ({"rc", "stdout", "stderr"})."""
+    import subprocess
+    while True:
+        for n in sorted(os.listdir("/kreq")):
+            if not (n.startswith("run-") and n.endswith(".json")):
+                continue
+            p = os.path.join("/kreq", n)
+            try:
+                req = json.load(open(p))
+                os.unlink(p)
+                r = subprocess.run(req["argv"], capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+                res = {"rc": r.returncode, "stdout": r.stdout, "stderr": r.stderr}
+            except Exception as e:
+                res = {"rc": None, "stdout": "", "stderr": repr(e)}
+            tmp = os.path.join(KOUT, "." + n[:-5] + ".tmp")
+            with open(tmp, "w") as f:
+                json.dump(res, f)
+            os.rename(tmp, os.path.join(KOUT, n[:-5] + ".out"))
+        time.sleep(0.05)
+
+
 def main():
+    threading.Thread(target=selftest, daemon=True).start()
     try:
         os.unlink(SOCK)
     except FileNotFoundError:

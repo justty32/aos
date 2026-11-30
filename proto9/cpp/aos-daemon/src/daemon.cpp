@@ -1,5 +1,6 @@
 // daemon.cpp：daemon 本體——PID namespace 的 1 號；擺出資訊與工具的目錄、住進只有它的小世界、起 init（有設定的話）、收屍、照工具檔的指令做事。
 #include "common.hpp"
+#include "entry.hpp"
 
 #include "aos/procfs.hpp"
 
@@ -178,6 +179,8 @@ void make_proc_nodes(const std::shared_ptr<Proc>& proc) {
     FS->add_dir(d + "/.aos/interfaces");
     FS->add_dir(d + "/.aos/interfaces/aos");
     FS->add_text(d + "/.aos/interfaces/aos/proc", [] { return std::string(); });
+    // 入口（T3，11-30【擬】）：procs/<名>/.aos/exec CMD＝在它的包裡起 CMD（start -in）；宣告與說明
+    entry_proc_nodes(*FS, d);
 }
 
 // 主執行緒：放進表、擺出 procs/<名>/
@@ -239,10 +242,14 @@ std::vector<std::shared_ptr<Proc>> descendants(const Proc* top) {
 std::string signal_proc(const Proc& p, int sig);
 
 // 主執行緒。parent 非空＝start -in：在那隻的包裡起（它要活著；收屍也在主執行緒，所以這段裡它的 PID 不會讓給別人）
-std::string start_proc(const ProcConfig& cfg0, bool init, const std::string& parent = "") {
+std::string start_proc(const ProcConfig& cfg0, bool init, const std::string& parent = "",
+                       std::shared_ptr<StdioFds> stdio = nullptr) {
     ProcConfig cfg = cfg0;
     std::shared_ptr<Proc> pp;
     Inside in;
+    if (init && !cfg.stdio.empty()) return "ConfigBad init cannot use stdio (it is for the entry, .aos/exec)";
+    if (stdio)
+        for (int i = 0; i < 3; ++i) in.stdio[i] = stdio->fd[i];
     {
         std::lock_guard<std::mutex> g(S.mu);
         if (find(cfg.name)) return "ProcExists " + cfg.name + " (forget it first if it is dead)";
@@ -831,7 +838,10 @@ pf::Result start_config(const std::string& text, const std::string& where, const
     }
     std::string err = load_seccomp_list(cfg);   // locks.seccomp 是名單檔時：讀檔、名字換號碼（錯了 EIO＋ConfigBad）
     if (!err.empty()) return pf::Result::failed(err);
-    err = on_main([cfg, parent] { return start_proc(cfg, false, parent); });
+    // "stdio": token＝入口經 .aos/entry/stdio 交來的 stdin/stdout/stderr；拿走（只能用一次），起不起得來都在這道之後關掉
+    std::shared_ptr<StdioFds> fds;
+    if (!cfg.stdio.empty() && !(err = entry_take(cfg.stdio, fds)).empty()) return pf::Result::failed(err);
+    err = on_main([cfg, parent, fds] { return start_proc(cfg, false, parent, fds); });
     return err.empty() ? pf::Result::done() : pf::Result::failed(err);
 }
 
@@ -1191,6 +1201,7 @@ void cgroup_remove_later(const std::string& cg) {
         if (ICFG.uid != 0)
             fatal("ConfigBad init must run as uid 0 in its ns (its \"uid\" is " + std::to_string(ICFG.uid) +
                   "): ctl is 0200 and only the daemon's uid may use the mounted directory, in " + O.init_path);
+        if (!ICFG.stdio.empty()) fatal("ConfigBad init cannot use stdio (it is for the entry, .aos/exec), in " + O.init_path);
         if (ICFG.net == "proc")
             fatal("ConfigBad init cannot use net {\"proc\": …} (a net proc is started by init, after it), in " + O.init_path);
         if (ICFG.landlock && W.landlock_abi < 1)
@@ -1252,6 +1263,8 @@ void cgroup_remove_later(const std::string& cg) {
         fs.add_text(".aos/interfaces/aos/ctl/path", [] { return std::string("ctl\n"); });
         fs.add_text(".aos/interfaces/aos/ctl/commands", [] { return std::string(COMMANDS) + "\n"; });
         fs.add_text(".aos/interfaces/aos/jsonpath", [] { return std::string(); });
+        // 入口（T3，11-30【擬】）：.aos/exec CMD＝起最上層的 CMD；宣告、說明、範本、交 stdin/stdout/stderr 的夾
+        entry_nodes(fs, O);
         fs.mount(SMALL_AOS);
     } catch (const std::exception& e) {
         fatal(std::string("mount info directory: ") + e.what());
@@ -1262,6 +1275,7 @@ void cgroup_remove_later(const std::string& cg) {
     must(static_cast<int>(syscall(SYS_pivot_root, ".", ".")), "pivot_root");
     must(umount2(".", MNT_DETACH), "detach old root");
     must(chdir("/aos"), "chdir aos");
+    entry_listen(".aos/entry/stdio", W.cgfd);
 
     std::string line = "export AOS_ROOT=/proc/" + std::to_string(W.host_pid) + "/cwd\n";
     if (write(1, line.data(), line.size()) < 0) {}

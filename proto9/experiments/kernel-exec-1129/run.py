@@ -186,6 +186,7 @@ def main():
     build(PK + "/rec3", "--base", "/", hello, hello_alt)
     live_pj = build(PK + "/livebase", "--base", "/", hello, "--at", "%s=%s" % (EXP, EXP), "--at", "%s=%s" % (BIN, BIN))
     init_pj = build(PK + "/kinit", "--base", "/", "--at", "%s=%s" % (EXP, EXP), "--at", "%s=%s" % (PK, PK),
+                    "--at", "%s=%s" % (XBIN, XBIN),
                     "--rw", "/kreq=" + KREQ,
                     "--rw", "/kout=" + KOUT)
     os.makedirs(os.path.join(RW, "p5work"))
@@ -210,7 +211,15 @@ def main():
     init_cfg["env"] = dict(init_cfg["env"], KINIT_HOST_KOUT=KOUT,
                            KINIT_EXEC_SRC=os.path.join(EXP, "entries", "inside_exec.py"))
     write(os.path.join(S, "init.json"), json.dumps(init_cfg))
-    write(os.path.join(S, "daemon.json"), json.dumps({"init": "init.json", "on_init_exit": "exit", "cgroup": "auto"}))
+    # the sky of a top-level proc: the root kernel next to the daemon (1b-1d) reads it from sky.json; the daemon's own entry
+    # (11-30, D1-D5) from "exec_template" in the daemon config
+    sky = [{"type": "bind", "src": "/usr", "dst": "/usr"}, {"type": "bind", "src": "/etc", "dst": "/etc"},
+           {"type": "symlink", "target": "usr/bin", "dst": "/bin"}, {"type": "symlink", "target": "usr/lib", "dst": "/lib"},
+           {"type": "symlink", "target": "usr/lib", "dst": "/lib64"}, {"type": "dev", "dst": "/dev"},
+           {"type": "proc", "dst": "/proc"}, {"type": "tmpfs", "dst": "/tmp", "size": "16m"},
+           {"type": "bind", "src": BIN, "dst": BIN}]
+    write(os.path.join(S, "daemon.json"), json.dumps({"init": "init.json", "on_init_exit": "exit", "cgroup": "auto",
+                                                      "exec_template": {"ns": sky, "cwd": "/"}}))
     D = Daemon(os.path.join(S, "daemon.json"), os.path.join(S, "daemon.log"))
     R = D.dir
     print("daemon %s (scope %s)" % (R, D.scope))
@@ -226,11 +235,6 @@ def main():
         os.chmod(ROOT + "/.aos/exec", 0o755)
         os.symlink(R, ROOT + "/.aos/daemon")
         write(ROOT + "/.aos/description", "root kernel: starts CMD as a top-level proc of the aos-daemon at .aos/daemon\n")
-        sky = [{"type": "bind", "src": "/usr", "dst": "/usr"}, {"type": "bind", "src": "/etc", "dst": "/etc"},
-               {"type": "symlink", "target": "usr/bin", "dst": "/bin"}, {"type": "symlink", "target": "usr/lib", "dst": "/lib"},
-               {"type": "symlink", "target": "usr/lib", "dst": "/lib64"}, {"type": "dev", "dst": "/dev"},
-               {"type": "proc", "dst": "/proc"}, {"type": "tmpfs", "dst": "/tmp", "size": "16m"},
-               {"type": "bind", "src": BIN, "dst": BIN}]
         write(ROOT + "/sky.json", json.dumps(sky) + "\n")
         env0 = clean_env(TMPDIR=S)
 
@@ -240,10 +244,14 @@ def main():
             put = "created (unexpected)"
         except OSError as e:
             put = e.strerror
-        rc, so, se, _ = sh([AOS_RUN, "/usr/bin/true", "--kernel", R], env=env0)
-        check("1a root: the daemon's own directory cannot hold .aos/exec, so the root kernel is a folder we keep next to it",
-              put == "Permission denied" and rc == 2 and "has no entry at .aos/exec" in se,
-              "create %s/.aos/exec: %s\naos-run --kernel %s: rc %d: %s" % (R, put, R, rc, se.strip()))
+        rc, so, se, _ = sh([AOS_RUN, "/bin/sh", "--kernel", R, "-c", "echo hi; cat /proc/self/cgroup; exit 7"], env=env0)
+        cg = re.search(r"0::(\S+)", so)
+        OUT["1a"] = so + se
+        check("1a root: the daemon's own directory has .aos/exec (served by the daemon, still read-only): "
+              "aos-run /bin/sh --kernel /proc/<PID>/cwd starts a top-level proc, exit 7 back",
+              put == "Permission denied" and os.access(os.path.join(R, ".aos", "exec"), os.X_OK) and rc == 7 and "hi" in so and
+              cg and re.search(r"/%s/p-exec-[^/]+/self$" % re.escape(D.scope), cg.group(1)),
+              "create %s/.aos/exec: %s\naos-run --kernel %s: rc %d: %s" % (R, put, R, rc, (so + se).strip()))
         p = subprocess.Popen([AOS_RUN, "/bin/sh", "--kernel", ROOT, "-c", "echo hi; cat /proc/self/cgroup; exit 7"],
                              env=dict(env0, KEXEC_SAY="1"), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         so, se = p.communicate(timeout=30)
@@ -332,6 +340,45 @@ def main():
         OUT["3c"] = so + se
         check("3c live proc: aos-exec /proc/<PID>/cwd/.aos/exec runs that proc's entry (not some other file)",
               "DECOY" not in so and rc == 0, "rc %d: %s" % (rc, (so + se).strip()))
+
+        # ================= D. the daemon's own entries (11-30: the daemon serves .aos/exec and procs/<name>/.aos/exec) =================
+        rc, so, se, _ = sh([AOS_RUN, "/bin/sh", "--kernel", R + "/procs/live1", "-c", "hello; cat /proc/self/cgroup; exit 4"],
+                           env=env0)
+        OUT["D1"] = so + se
+        check("D1 daemon entry: aos-run CMD --kernel /proc/<PID>/cwd/procs/live1 starts CMD inside live1 (its pack's hello, "
+              "cgroup under p-live1-N), exit 4 back; no AOS_ROOT needed",
+              rc == 4 and "greeting from hello" in so and re.search(r"/p-live1-\d+/p-exec-[^/]+/self", so),
+              "rc %d: %s" % (rc, (so + se).strip()))
+        rc, so, se, _ = sh([AOS_RUN, "/nonexistent/prog", "--kernel", R], env=env0)
+        rc2, so2, se2, _ = sh([AOS_RUN, "/usr/bin/true", "--kernel", R + "/procs/nosuch"], env=env0)
+        check("D2 daemon entry: a refused start is exit 125 with the daemon's reason; a procs/<name> that is not there has no entry",
+              rc == 125 and "StartFailed exec /nonexistent/prog" in se and rc2 == 2 and "is not a directory" in se2,
+              "rc %d: %s\nrc %d: %s" % (rc, se.strip(), rc2, se2.strip()))
+        p = subprocess.Popen([AOS_RUN, "/usr/bin/cat", "--kernel", R], env=env0, stdin=subprocess.PIPE,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        so, se = p.communicate("piped through\n", timeout=30)
+        check("D3 daemon entry: stdin/stdout are the caller's own (cat gets the pipe and writes back to it)",
+              p.returncode == 0 and so == "piped through\n", "rc %s: %r %r" % (p.returncode, so, se))
+
+        def from_init(argv, n):
+            req = os.path.join(KREQ, "run-%d.json" % n)
+            write(req + ".tmp", json.dumps({"argv": argv}))
+            os.rename(req + ".tmp", req)
+            outp = os.path.join(KOUT, "run-%d.out" % n)
+            if not wait_file(outp, 60):
+                return None, "", "no answer from kinit"
+            r = json.load(open(outp))
+            return r["rc"], r["stdout"], r["stderr"]
+        rc, so, se = from_init([AOS_RUN, "/bin/sh", "--kernel", "/aos", "-c", "echo fromInit; cat /proc/self/cgroup; exit 3"], 1)
+        OUT["D4"] = "%s %s %s" % (rc, so, se)
+        check("D4 daemon entry from the init: aos-run CMD --kernel /aos (its AOS_ROOT) starts a top-level proc, exit 3 back",
+              rc == 3 and "fromInit" in so and re.search(r"/%s/p-exec-[^/]+/self" % re.escape(D.scope), so),
+              "rc %s: %s" % (rc, (so + se).strip()))
+        rc, so, se = from_init([AOS_RUN, "/bin/sh", "--kernel", "/aos/procs/live1", "-c", "hello; cat /proc/self/cgroup"], 2)
+        OUT["D5"] = "%s %s %s" % (rc, so, se)
+        check("D5 daemon entry from the init: aos-run CMD --kernel /aos/procs/live1 starts CMD inside live1",
+              rc == 0 and "greeting from hello" in so and re.search(r"/p-live1-\d+/p-exec-", so),
+              "rc %s: %s" % (rc, (so + se).strip()))
 
         seq = [["/usr/bin/echo", "one"], ["/usr/bin/echo", "two"], ["/usr/bin/rm", "-f", "/home/k/x"],
                ["/usr/bin/echo", "four"], ["/bin/sh", "-c", "cat /proc/self/cgroup; exit 3"]]
@@ -489,6 +536,10 @@ def main():
             "aos-exec ROOT/.aos/exec STAMP": ([AOS_EXEC, ROOT + "/.aos/exec", STAMP], env0),
             "aos-run STAMP --kernel ROOT": ([AOS_RUN, STAMP, "--kernel", ROOT], dict(env0, KEXEC_T_FILE=tfile)),
             "aos-run STAMP --kernel LIVE1 (start -in)": ([AOS_RUN, STAMP, "--kernel", L1], envr),
+            "aos-exec R/.aos/exec STAMP (daemon's own entry)": ([AOS_EXEC, R + "/.aos/exec", STAMP], env0),
+            "aos-run STAMP --kernel R (daemon's own entry)": ([AOS_RUN, STAMP, "--kernel", R], env0),
+            "aos-run STAMP --kernel R/procs/live1 (daemon's own entry, start -in)": ([AOS_RUN, STAMP, "--kernel", R + "/procs/live1"],
+                                                                                    env0),
             "pack run REC1 -- STAMP (private daemon)": ([PACK, "run", PK + "/rec1", "--", STAMP], env0),
             "aos-run STAMP --kernel REC1 (entry = pack run)": ([AOS_RUN, STAMP, "--kernel", PK + "/rec1"], env0),
             "pack run REC1 --reuse -- STAMP (root daemon)": ([PACK, "run", PK + "/rec1", "--reuse", "--", STAMP],

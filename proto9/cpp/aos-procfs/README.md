@@ -84,6 +84,7 @@ demo 的參數：`NAME MOUNTPOINT [--threads N] [--socket] [--ctl-wait] [--no-ma
 | `add_dir(path, sockets=false)` | 子目錄；`sockets` 允許在裡面 bind unix socket |
 | `add_text(path, Producer)` | 只讀純文字。開檔那刻叫 `Producer` 產生一份、整次讀都讀那份；size 報 0＋`direct_io`。內容用欄位表的 `to_text(…)` 產生（見下面「欄位表」） |
 | `add_json(path, 內容)` | 只讀、內容不變（`_metainfo.json`）；報真長度、可快取 |
+| `add_file(path, shared_ptr<const string>, mode)` | 同 `add_json`，但權限位自己給（只收 `0444`、`0555`），內容用 `shared_ptr` 給、好幾個節點共用一份。`0555` 的可以 exec（走頁快取、報真長度）。給 aos-daemon 擺入口 `.aos/exec` 用（11-30，aos-daemon 的 T3【擬】；這裡自己的測試沒加，用法在 aos-daemon 的 `entry` 組） |
 | `add_ctl(path, prefix)` → `Ctl&` | 只寫指令檔；`prefix` 例 `aos_ctl_`、`aos_procs_ctl_` |
 | `add_symlink(path, 目標)`／`remove(path)` | 隨時可加、拿掉；名字與屬性都不快取（entry_valid＝0）。`remove` 只拿 symlink 與 socket（不變） |
 | `remove_tree(path)` | 拿掉一個節點連同底下的一切（夾、純文字、json、symlink、socket；也可以只拿一個檔），路徑馬上走不到；它或底下有 ctl、信箱就不給拿（回 false）。見下面「拿掉整棵」 |

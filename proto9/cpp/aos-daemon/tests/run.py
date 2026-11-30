@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# run.py：aos-daemon 的測試——不用 root 起來、export 那行、/proc/<PID>/cwd 與 /proc/<PID>/root、start/kill/forget、退出碼、天空表對 mountinfo、Landlock、cgroup、跑的時候掛卸、init 重起規則、整片跟著 daemon 走、init 經 /aos 碰目錄（ptrace 收掉）、procs/<名>/ 是真的夾、daemon 設定檔、結束寬限、起動那一層死了留下、forget -k、改名 init、沒有 init、到重起上限留著、daemon_path、init 進 Landlock、exit_code、net none／host、seccomp（內建的擋單、off、自己的名單）、疊 daemon 量到的界線、--cgroup PATH、停止訊號只收外面與 init 送的、普通 proc 經 init 的 /proc/<PID>/root 進不去、bind 來源卡住時不跟著卡、ns.json 的 by／at、overlay、overlay 的 lower 一層一層給（沒有 255 字上限）、合併目錄 B、restart-init、介面宣告、舊版 Linux 的警告、bind 的 beneath、ns.json 的 real、init 重起前清舊 cgroup、daemon 握著的那一層跟著外面掛卸（slave）、外面沒有 /tmp、kill 送給整個 cgroup／行程組、tmpfs 與根的 size、太深的 json、每隻自己的 IPC namespace、照 Codex 與 srt 的逃脫測試改寫的一組、在另一隻的包裡起（start -in）、向網路 proc 要網路、主行程自己 unshare 之後 ctl mount 不跟進去、net proc 的審查修補、ctl mount／umount 的第三次審查修補（livemount）、Landlock 准 REFER（同一個可寫掛載裡跨夾搬與連）、可寫掛載裡的掛載只能在第一層（M-1）、start -json（整份設定放在指令裡）、事件流 events、沒有殘留。
-# 用法：python3 tests/run.py [組名…]；組：basic procs nsconf ns landlock cgroup mount modes restart teardown access dirs stdio dconf grace pdeath forgetk rename noinit rlstay dpath ilandlock exitcode net seccomp nest cgpath sigsrc ipath stuck nsby overlay ovlayers merge rinit iface oldlinux beneath real irestart slave notmp killgrp tsize jdepth ipc escape inpack inpacksec netproc livens netrev livemount refer refer2 cover nestsrc submnt landed jstart events（最後一定跑 leftovers）
+# run.py：aos-daemon 的測試——不用 root 起來、export 那行、/proc/<PID>/cwd 與 /proc/<PID>/root、start/kill/forget、退出碼、天空表對 mountinfo、Landlock、cgroup、跑的時候掛卸、init 重起規則、整片跟著 daemon 走、init 經 /aos 碰目錄（ptrace 收掉）、procs/<名>/ 是真的夾、daemon 設定檔、結束寬限、起動那一層死了留下、forget -k、改名 init、沒有 init、到重起上限留著、daemon_path、init 進 Landlock、exit_code、net none／host、seccomp（內建的擋單、off、自己的名單）、疊 daemon 量到的界線、--cgroup PATH、停止訊號只收外面與 init 送的、普通 proc 經 init 的 /proc/<PID>/root 進不去、bind 來源卡住時不跟著卡、ns.json 的 by／at、overlay、overlay 的 lower 一層一層給（沒有 255 字上限）、合併目錄 B、restart-init、介面宣告、舊版 Linux 的警告、bind 的 beneath、ns.json 的 real、init 重起前清舊 cgroup、daemon 握著的那一層跟著外面掛卸（slave）、外面沒有 /tmp、kill 送給整個 cgroup／行程組、tmpfs 與根的 size、太深的 json、每隻自己的 IPC namespace、照 Codex 與 srt 的逃脫測試改寫的一組、在另一隻的包裡起（start -in）、向網路 proc 要網路、主行程自己 unshare 之後 ctl mount 不跟進去、net proc 的審查修補、ctl mount／umount 的第三次審查修補（livemount）、Landlock 准 REFER（同一個可寫掛載裡跨夾搬與連）、可寫掛載裡的掛載只能在第一層（M-1）、start -json（整份設定放在指令裡）、事件流 events、daemon 自己擺的入口（.aos/exec、procs/<名>/.aos/exec）、沒有殘留。
+# 用法：python3 tests/run.py [組名…]；組：basic procs nsconf ns landlock cgroup mount modes restart teardown access dirs stdio dconf grace pdeath forgetk rename noinit rlstay dpath ilandlock exitcode net seccomp nest cgpath sigsrc ipath stuck nsby overlay ovlayers merge rinit iface oldlinux beneath real irestart slave notmp killgrp tsize jdepth ipc escape inpack inpacksec netproc livens netrev livemount refer refer2 cover nestsrc submnt landed jstart events umountin entry（最後一定跑 leftovers）
 import errno, json, os, re, select, shutil, signal, stat, subprocess, sys, tempfile, threading, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -2297,7 +2297,8 @@ def t_iface():
     check("iface: the old __meta/ is gone (renamed to .aos/, names inside without __), here and in procs/main/",
           not os.path.lexists(d.root + "/__meta") and not os.path.lexists(d.root + "/procs/main/__meta") and
           not os.path.lexists(d.root + "/.aos/__interfaces"))
-    check("iface: .aos/interfaces/aos holds ctl/ and jsonpath", sorted(os.listdir(base)) == ["ctl", "jsonpath"], os.listdir(base))
+    check("iface: .aos/interfaces/aos holds ctl/, jsonpath and (since the entry, 11-30) description, exec/",
+          sorted(os.listdir(base)) == ["ctl", "description", "exec", "jsonpath"], os.listdir(base))
     check("iface: aos/ctl is a folder with kind, path, commands", os.path.isdir(base + "/ctl") and
           sorted(os.listdir(base + "/ctl")) == ["commands", "kind", "path"])
     check("iface: aos/ctl/kind is file", read(base + "/ctl/kind") == "file\n", read(base + "/ctl/kind"))
@@ -2327,8 +2328,8 @@ def t_iface():
     started(d, "w")
     for n in ("main", "w"):
         p = "%s/procs/%s/.aos/interfaces/aos" % (d.root, n)
-        check("iface: procs/%s/ declares aos/proc (an empty file)" % n, os.listdir(p) == ["proc"] and read(p + "/proc") == "",
-              os.listdir(p))
+        check("iface: procs/%s/ declares aos/proc (an empty file), and (since the entry, 11-30) description, exec/" % n,
+              sorted(os.listdir(p)) == ["description", "exec", "proc"] and read(p + "/proc") == "", os.listdir(p))
     check("iface: init reads /aos/.aos/interfaces/aos/ctl/kind", d.ask("/aos/.aos/interfaces/aos/ctl/kind") == "ok file|")
     check("iface: init reads .../ctl/path and .../ctl/commands", d.ask("/aos/.aos/interfaces/aos/ctl/path") == "ok ctl|" and
           d.ask("/aos/.aos/interfaces/aos/ctl/commands") == "ok start kill mount umount forget restart-init|")
@@ -5121,6 +5122,313 @@ def t_events():
     d.stop()
 
 
+
+# ---------------------------------------------------------------- entry（daemon 自己擺的入口 .aos/exec、procs/<名>/.aos/exec；T3，11-30）
+
+ENTRY_BIN = os.path.normpath(os.path.join(HERE, "..", "build", "bin", "aos-daemon-entry"))
+AOS_EXEC_BIN = os.path.normpath(os.path.join(HERE, "..", "..", "aos-exec", "build", "bin", "aos-exec"))
+
+
+def entry_template():
+    """頂層 proc 的範本（daemon 設定的 exec_template）：天空跟 base_ns 差不多，沒有 /out。"""
+    return {"ns": [bind("/usr", "/usr"), bind("/etc", "/etc"), symlink("usr/bin", "/bin"), symlink("usr/lib", "/lib"),
+                   symlink("usr/lib64", "/lib64"), ent("dev", "/dev"), ent("proc", "/proc"), ent("tmpfs", "/tmp"),
+                   bind(TOYS, "/toys")], "cwd": "/"}
+
+
+def entry_daemon(test, template=True, extra=None, init_argv=None):
+    """daemon 設定檔（init＝main.json，Daemon 會寫）＋ exec_template；回 Daemon。"""
+    dd = os.path.join(TMP, test)
+    os.makedirs(dd, exist_ok=True)
+    dc = {"init": "main.json"}
+    if template is True:
+        dc["exec_template"] = entry_template()
+    elif template is not None:
+        dc["exec_template"] = template
+    dc.update(extra or {})
+    write_json(os.path.join(dd, "daemon.json"), dc)
+    return Daemon(test, init_argv, args=[os.path.join(dd, "daemon.json")])
+
+
+def run_entry(path, argv, timeout=30, **kw):
+    """跑入口；回 (退出碼, stdout, stderr)。"""
+    kw.setdefault("stdin", subprocess.DEVNULL)
+    r = subprocess.run([path] + argv, capture_output=True, text=True, timeout=timeout, **kw)
+    return r.returncode, r.stdout, r.stderr
+
+
+def proc_names(d):
+    return sorted(os.listdir(d.root + "/procs"))
+
+
+def stdio_token(d, fds):
+    """直接講入口用的 socket（.aos/entry/stdio）：把 fds 交給 daemon；回 (daemon 回的那一行, 連線)。連線要開著到 start 回來
+    （關了 daemon 就丟掉那一組，跟入口一樣）；叫的人自己關。"""
+    import socket as so
+    s = so.socket(so.AF_UNIX, so.SOCK_SEQPACKET)
+    s.settimeout(5)
+    try:
+        s.connect(d.root + "/.aos/entry/stdio")
+        s.sendmsg([b"stdio"], [(so.SOL_SOCKET, so.SCM_RIGHTS, bytes(__import__("array").array("i", fds)))])
+        return s.recv(256).decode(), s
+    except OSError:
+        s.close()
+        raise
+
+
+def t_entry():
+    check("entry: the entry helper is built (%s)" % ENTRY_BIN, os.access(ENTRY_BIN, os.X_OK))
+    d = entry_daemon("entry")
+    if not check("entry: daemon up with exec_template in the daemon config", d.pid and init_up(d), d.err()):
+        return
+    R = d.root
+    E = R + "/.aos/exec"
+    base = R + "/.aos/interfaces/aos"
+
+    # ---- 擺了什麼
+    try:
+        st = os.stat(E)
+        head = open(E, "rb").read(4)
+    except OSError as e:
+        st, head = None, repr(e)
+    check("entry: .aos/exec is a regular file, mode 0555, an ELF", st and stat.S_ISREG(st.st_mode) and
+          stat.S_IMODE(st.st_mode) == 0o555 and head == b"\x7fELF", (st, head))
+    check("entry: .aos/exec holds the same bytes as build/bin/aos-daemon-entry",
+          st and open(E, "rb").read() == open(ENTRY_BIN, "rb").read())
+    check("entry: .aos/interfaces/aos/exec/path says .aos/exec",
+          os.path.exists(base + "/exec/path") and read(base + "/exec/path") == ".aos/exec\n")
+    desc = read(base + "/description") if os.path.exists(base + "/description") else ""
+    check("entry: .aos/interfaces/aos/description says what the entry does (foreground, exit 125, exec_template)",
+          "foreground" in desc and "125" in desc and "exec_template" in desc, desc[:300])
+    check("entry: .aos/entry/template.json is the exec_template",
+          os.path.exists(R + "/.aos/entry/template.json") and json.loads(read(R + "/.aos/entry/template.json")) == entry_template())
+    pe = R + "/procs/main/.aos/exec"
+    check("entry: procs/main/.aos/exec is the same file (0555), with exec/path and description beside it",
+          os.path.isfile(pe) and stat.S_IMODE(os.stat(pe).st_mode) == 0o555 and open(pe, "rb").read() == open(ENTRY_BIN, "rb").read()
+          and read(R + "/procs/main/.aos/interfaces/aos/exec/path") == ".aos/exec\n"
+          and "inside" in read(R + "/procs/main/.aos/interfaces/aos/description"))
+    errs = []
+    for f in (lambda: os.close(os.open(E, os.O_WRONLY)), lambda: os.unlink(E),
+              lambda: os.close(os.open(R + "/.aos/entry/x", os.O_WRONLY | os.O_CREAT))):
+        try:
+            f()
+            errs.append("ok")
+        except OSError as e:
+            errs.append(errno.errorcode.get(e.errno, str(e.errno)))
+    check("entry: the entry cannot be written, removed, and no plain file can be made in .aos/entry (%s)" % " ".join(errs),
+          "ok" not in errs, errs)
+
+    # ---- 外面：起最上層的
+    count0 = d.status().get("aos_ctl_count")
+    rc, so, se = run_entry(E, ["/usr/bin/sh", "-c", "echo out; echo err >&2; cat /proc/self/cgroup; "
+                               "test -e /toys/toys.py && echo insky; test -e %s && echo seeshost; exit 7" % TMP])
+    cg = re.search(r"0::(\S+)", so)
+    check("entry: outside, .aos/exec /usr/bin/sh -c ... runs it as a top-level proc in the template's sky, exit 7 comes back",
+          rc == 7 and "out\n" in so and "err\n" in se and "insky" in so and "seeshost" not in so and cg and
+          re.search(r"/p-exec-\d+-[0-9a-f]+-\d+/self$", cg.group(1)), (rc, so, se))
+    rc, so, se = run_entry(E, ["/usr/bin/cat"], stdin=None, input="hello from stdin\n")
+    check("entry: the caller's stdin reaches CMD (cat echoes it)", rc == 0 and so == "hello from stdin\n", (rc, so, se))
+    rc, so, se = run_entry(E, ["sh", "-c", "exit 3"])
+    check("entry: a bare CMD name is looked up in /usr/local/bin:/usr/bin:/bin (sh -c 'exit 3' -> 3)", rc == 3, (rc, so, se))
+    rc, so, se = run_entry(E, ["/usr/bin/sh", "-c", "kill -9 $$"])
+    check("entry: CMD killed by signal 9 -> exit 137", rc == 137, (rc, so, se))
+    rc, so, se = run_entry(E, ["/nonexistent/prog"])
+    check("entry: a start the daemon refuses -> exit 125 with the daemon's reason",
+          rc == 125 and "StartFailed exec /nonexistent/prog" in se, (rc, so, se))
+    c1 = d.status().get("aos_ctl_count")
+    rc, so, se = run_entry(E, ["./relative"])
+    rc2, so2, se2 = run_entry(E, [])
+    check("entry: a relative CMD path and no CMD -> exit 125 before anything is written to ctl",
+          rc == 125 and "absolute" in se and rc2 == 125 and d.status().get("aos_ctl_count") == c1, (rc, se, rc2, se2))
+    check("entry: every run forgot its proc (procs/ holds only main again), and wrote ctl (count went up)",
+          proc_names(d) == ["main"] and count0 != d.status().get("aos_ctl_count"), (proc_names(d), count0))
+
+    # ---- Ctrl-C 傳過去
+    p = subprocess.Popen([E, "/usr/bin/sleep", "100"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    up = wait_for(lambda: [n for n in proc_names(d) if n.startswith("exec-") and d.fact(n, "state") == "alive\n"], 10)
+    p.send_signal(signal.SIGINT)
+    try:
+        rc = p.wait(10)
+    except subprocess.TimeoutExpired:
+        p.kill()
+        rc = None
+    p.communicate()
+    check("entry: SIGINT to the entry is passed on (ctl kill NAME INT): CMD dies, exit 130, its proc forgotten",
+          up and rc == 130 and wait_for(lambda: proc_names(d) == ["main"], 5), (up, rc, proc_names(d)))
+
+    # ---- 在某隻的包裡起
+    d.ctl("start " + config(d.dir, "w", ["sleep"]))
+    started(d, "w")
+    WE = R + "/procs/w/.aos/exec"
+    rc, so, se = run_entry(WE, ["/usr/bin/sh", "-c", "cat /proc/self/cgroup; test -d /out && echo seesout; echo $AOS_NAME; exit 6"])
+    cg = re.search(r"0::(\S+)", so)
+    check("entry: procs/w/.aos/exec starts CMD inside w (cgroup under p-w-N, w's sky with /out), exit 6 comes back",
+          rc == 6 and "seesout" in so and cg and re.search(r"/p-w-\d+/p-exec-\d+-[0-9a-f]+-\d+/self$", cg.group(1)),
+          (rc, so, se))
+    check("entry: ... and the proc inside w was forgotten", proc_names(d) == ["main", "w"], proc_names(d))
+    if d.status().get("subuid") != "none":
+        d.ctl("start " + config(d.dir, "wu", ["sleep"], uid=5))
+        started(d, "wu")
+        rc, so, se = run_entry(R + "/procs/wu/.aos/exec", ["/usr/bin/id", "-u"])
+        check("entry: inside a uid-5 proc the child gets uid 5 too", rc == 0 and so.strip() == "5", (rc, so, se))
+        d.ctl("kill wu KILL")
+    else:
+        check("entry: (skip) no subuid range for the uid-5 case", True)
+
+    # ---- aos-exec 照原樣叫
+    if os.access(AOS_EXEC_BIN, os.X_OK):
+        rc, so, se = run_entry(AOS_EXEC_BIN, ["--", E, "/usr/bin/sh", "-c", "echo viaexec; exit 5"])
+        rc2, so2, se2 = run_entry(AOS_EXEC_BIN, ["--", WE, "/usr/bin/sh", "-c", "test -d /out && echo inw; exit 4"])
+        check("entry: aos-exec -- R/.aos/exec CMD and aos-exec -- R/procs/w/.aos/exec CMD both work (exit 5, 4)",
+              rc == 5 and "viaexec" in so and rc2 == 4 and "inw" in so2, (rc, so, se, rc2, so2, se2))
+    else:
+        check("entry: (skip) no aos-exec build at %s" % AOS_EXEC_BIN, True)
+
+    # ---- init 經 /aos
+    d.ctl("start " + config(d.dir, "w2", ["sleep"]))
+    started(d, "w2")
+    a = d.ask("run:/aos/.aos/exec /usr/bin/python3 /toys/toys.py speak top 4", 30)
+    check("entry: init runs /aos/.aos/exec: a top-level proc, its output and exit 4 come back to init",
+          (a or "").startswith("ok rc=4 ") and "OUT top" in a and "ERR top" in a and re.search(r"/p-exec-\d+-[0-9a-f]+-\d+/self", a or ""), a)
+    a = d.ask("run:/aos/procs/w2/.aos/exec /usr/bin/python3 /toys/toys.py speak inner 0", 30)
+    check("entry: init runs /aos/procs/w2/.aos/exec: CMD inside w2, exit 0",
+          (a or "").startswith("ok rc=0 ") and "OUT inner" in a and re.search(r"/p-w2-\d+/p-exec-", a or ""), a)
+
+    # ---- 死掉的那隻
+    d.ctl("kill w2 KILL")
+    wait_for(lambda: d.fact("w2", "state") == "dead\n", 5)
+    rc, so, se = run_entry(R + "/procs/w2/.aos/exec", ["/usr/bin/true"])
+    check("entry: procs/<dead>/.aos/exec -> exit 125, ProcDead", rc == 125 and "ProcDead" in se, (rc, se))
+
+    # ---- 交 fd 的那條路
+    c1 = d.status().get("aos_ctl_count")
+    dfd = os.open(TMP, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        rc, so, se = run_entry(E, ["/usr/bin/true"], stdin=dfd)
+    finally:
+        os.close(dfd)
+    check("entry: a directory as stdin is refused (exit 125, nothing written to ctl)",
+          rc == 125 and "directory" in se and d.status().get("aos_ctl_count") == c1, (rc, se))
+    cfd = os.open(R + "/status", os.O_RDONLY)
+    try:
+        r = subprocess.run([E, "/usr/bin/true"], stdin=subprocess.DEVNULL, stdout=cfd, stderr=subprocess.PIPE, text=True, timeout=30)
+        rc, se = r.returncode, r.stderr
+    finally:
+        os.close(cfd)
+    check("entry: a file of the daemon's own directory as stdout is refused (exit 125)",
+          rc == 125 and "daemon's directory" in se, (rc, se))
+    r, w_ = os.pipe()
+    conn = None
+    try:
+        tok, conn = stdio_token(d, [r, w_, w_])
+    except OSError as e:
+        tok = repr(e)
+    m = re.fullmatch(r"ok ([0-9a-f]{32})\n", tok)
+    line = 'start -json {"name":"s1","argv":["/usr/bin/sh","-c","echo tokout"],"stdio":"%s"' % (m.group(1) if m else "x")
+    line += ',' + json.dumps(entry_template(), separators=(",", ":"))[1:]
+    r1 = d.ctl(line)
+    if conn:
+        conn.close()
+    got = b""
+    os.close(w_)
+    if r1[0] == 0:
+        got = wait_for(lambda: os.read(r, 100), 5)
+    os.close(r)
+    check("entry: .aos/entry/stdio takes 3 fds and gives a token; start -json with \"stdio\": token gives them to the proc",
+          m and r1 == (0, "done", "-") and got == b"tokout\n", (tok, r1, got))
+    wait_for(lambda: d.fact("s1", "state") == "dead\n", 5)
+    d.ctl("forget s1")
+    r2 = d.ctl(line)
+    check("entry: a token works once (the second start with it: EIO StdioUnknown)",
+          r2[0] == errno.EIO and (r2[2] or "").startswith("StdioUnknown"), r2)
+    r3 = d.ctl('start -json {"name":"s2","argv":["/usr/bin/true"],"stdio":"%s"}' % ("0" * 32))
+    r4 = d.ctl('start -json {"name":"s3","argv":["/usr/bin/true"],"stdio":"%s","stdout":"/tmp/x"}' % ("0" * 32))
+    r5 = d.ctl('start -json {"name":"s4","argv":["/usr/bin/true"],"stdio":5}')
+    check("entry: unknown token -> StdioUnknown; stdio with stdout -> ConfigBad; stdio not a string -> ConfigBad",
+          (r3[2] or "").startswith("StdioUnknown") and (r4[2] or "").startswith("ConfigBad") and "stdio" in (r4[2] or "")
+          and (r5[2] or "").startswith("ConfigBad") and "stdio" in (r5[2] or ""), (r3, r4, r5))
+    toks, conns = [], []
+    for i in range(65):
+        try:
+            t, c = stdio_token(d, [0, 1, 2])
+            toks.append(t)
+            conns.append(c)
+        except OSError as e:
+            toks.append(repr(e))
+    check("entry: at most 64 fd sets wait for their start; the 65th is refused",
+          all(t.startswith("ok ") for t in toks[:64]) and toks[64].startswith("error ") and "64" in toks[64], toks[60:])
+    for c in conns:
+        c.close()
+    # 連線一斷那組就丟：交了 fd 再關掉連線，用那個 token 起是 StdioUnknown；寫端被 daemon 放掉，讀端拿到 EOF
+    r, w_ = os.pipe()
+    tok, c = stdio_token(d, [r, w_, w_])
+    os.close(w_)
+    c.close()
+    t = tok.split()[1] if tok.startswith("ok ") else "x"
+    eof = wait_for(lambda: select.select([r], [], [], 0)[0] and os.read(r, 10) == b"" and "eof", 5)
+    os.close(r)
+    r6 = wait_for(lambda: d.ctl('start -json {"name":"s5","argv":["/usr/bin/true"],"stdio":"%s"}' % t)[2].startswith("StdioUnknown") and "x", 5)
+    check("entry: closing the connection drops the fds at once (the pipe's reader sees EOF; the token is unknown after)",
+          tok.startswith("ok ") and eof == "eof" and r6, (tok, eof, r6))
+
+    # ---- 權限沒變：普通 proc 碰到入口也起不了東西
+    c1, before = d.status().get("aos_ctl_count"), proc_names(d)
+    pcfg = config(d.dir, "p", ["entryprobe", "/out", "p"], ns=base_ns(d.dir) + [bind(ENTRY_BIN, "/entry/.aos/exec")])
+    d.ctl("start " + pcfg)
+    res = wait_for(lambda: read(os.path.join(d.dir, "p.txt")), 30) or ""
+    lines = dict(l.split(" ", 1) for l in res.splitlines() if " " in l)
+    check("entry: an ordinary proc cannot run /proc/1/cwd/.aos/exec (EACCES)", lines.get("procexec") == "err EACCES", res)
+    check("entry: ... cannot connect to /proc/1/cwd/.aos/entry/stdio (EACCES)", lines.get("sock") == "err EACCES", res)
+    check("entry: ... a copy of the entry bound into its sky refuses (exit 125: no daemon directory next to it)",
+          (lines.get("bound") or "").startswith("rc=125 "), res)
+    check("entry: ... a copy in a fake daemon directory it made itself only talks to that fake one (exit 125, nothing reaches the daemon)",
+          (lines.get("fake") or "").startswith("rc=125 "), res)
+    check("entry: ... and the daemon saw nothing from it: aos_ctl_count and procs/ unchanged (but p)",
+          d.status().get("aos_ctl_count") == str(int(c1) + 1) and proc_names(d) == sorted(before + ["p"]),
+          (c1, d.status().get("aos_ctl_count"), before, proc_names(d)))
+    d.stop()
+
+    # ---- 沒有範本
+    d = entry_daemon("entry-none", template=None)
+    if not check("entry: daemon up without exec_template", d.pid and init_up(d), d.err()):
+        return
+    c1 = d.status().get("aos_ctl_count")
+    rc, so, se = run_entry(d.root + "/.aos/exec", ["/usr/bin/true"])
+    check("entry: no exec_template and no AOS_EXEC_CONFIG -> the root entry refuses (exit 125, says exec_template), ctl untouched",
+          rc == 125 and "exec_template" in se and "AOS_EXEC_CONFIG" in se and d.status().get("aos_ctl_count") == c1 and
+          not os.path.exists(d.root + "/.aos/entry/template.json"), (rc, se))
+    tf = write_json(os.path.join(d.dir, "tpl.json"), json.dumps(entry_template(), indent=2))
+    rc, so, se = run_entry(d.root + "/.aos/exec", ["/usr/bin/sh", "-c", "test -e /toys/toys.py && echo tplfile"],
+                           env=dict(os.environ, AOS_EXEC_CONFIG=tf))
+    check("entry: ... with AOS_EXEC_CONFIG naming a template file (pretty-printed JSON) it runs", rc == 0 and "tplfile" in so, (rc, so, se))
+    d.ctl("start " + config(d.dir, "w", ["sleep"]))
+    started(d, "w")
+    rc, so, se = run_entry(d.root + "/procs/w/.aos/exec", ["/usr/bin/sh", "-c", "exit 9"])
+    check("entry: ... procs/w/.aos/exec needs no template (exit 9)", rc == 9, (rc, so, se))
+    d.stop()
+
+    # ---- exec_template 寫錯：起不來
+    for label, tpl in (("has name", dict(entry_template(), name="x")), ("has argv", dict(entry_template(), argv=["/x"])),
+                       ("has stdout", dict(entry_template(), stdout="/tmp/o")), ("has stdio", dict(entry_template(), stdio="t")),
+                       ("is a number", 5), ("has an unknown key", dict(entry_template(), bogus=1))):
+        dd = os.path.join(TMP, "entry-bad")
+        os.makedirs(dd, exist_ok=True)
+        config(dd, "main", ["init", "/out"])
+        write_json(os.path.join(dd, "daemon.json"), {"init": "main.json", "exec_template": tpl})
+        r = subprocess.run([BIN, os.path.join(dd, "daemon.json")], capture_output=True, text=True, timeout=20)
+        check("entry: exec_template %s -> the daemon does not start (exit 2, says exec_template)" % label,
+              r.returncode == 2 and "exec_template" in r.stderr, (r.returncode, r.stderr[-300:]))
+    # 路徑寫法（相對 daemon.json 的夾）
+    dd = os.path.join(TMP, "entry-path")
+    os.makedirs(dd, exist_ok=True)
+    write_json(os.path.join(dd, "tpl.json"), entry_template())
+    d = entry_daemon("entry-path", template="tpl.json")
+    if check("entry: exec_template as a path (relative to the daemon config's folder)", d.pid and init_up(d), d.err()):
+        rc, so, se = run_entry(d.root + "/.aos/exec", ["/usr/bin/sh", "-c", "exit 11"])
+        check("entry: ... is served and used (exit 11)", rc == 11 and
+              json.loads(read(d.root + "/.aos/entry/template.json")) == entry_template(), (rc, se))
+    d.stop()
+
 GROUPS = {"basic": t_basic, "procs": t_procs, "ns": t_ns, "nsconf": t_nsconf, "landlock": t_landlock, "cgroup": t_cgroup,
           "mount": t_mount, "modes": t_modes, "restart": t_restart, "teardown": t_teardown, "access": t_access,
           "dirs": t_dirs, "stdio": t_stdio, "dconf": t_dconf, "grace": t_grace, "pdeath": t_pdeath, "forgetk": t_forgetk,
@@ -5132,7 +5440,7 @@ GROUPS = {"basic": t_basic, "procs": t_procs, "ns": t_ns, "nsconf": t_nsconf, "l
           "irestart": t_irestart, "slave": t_slave, "notmp": t_notmp, "killgrp": t_killgrp, "tsize": t_tsize, "jdepth": t_jdepth,
           "ipc": t_ipc, "escape": t_escape, "inpack": t_inpack, "inpacksec": t_inpacksec, "netproc": t_netproc,
           "livens": t_livens, "netrev": t_netrev, "livemount": t_livemount, "refer": t_refer, "refer2": t_refer2, "cover": t_cover, "nestsrc": t_nestsrc, "submnt": t_submnt,
-          "landed": t_landed, "jstart": t_jstart, "events": t_events, "umountin": t_umountin}
+          "landed": t_landed, "jstart": t_jstart, "events": t_events, "umountin": t_umountin, "entry": t_entry}
 
 
 def stop_left_running(group):

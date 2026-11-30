@@ -862,6 +862,40 @@ def die_arch(kind):
     return ctypes.CFUNCTYPE(ctypes.c_int)(addr)()
 
 
+def entry_probe(out):
+    """entry 組：普通 proc（拿不到 daemon 的目錄）試著用 daemon 擺的入口，一行一種，回整份文字：
+    procexec＝直接跑 /proc/1/cwd/.aos/exec；sock＝連 /proc/1/cwd/.aos/entry/stdio；bound＝設定 bind 進來的入口複本 /entry/.aos/exec；
+    fake＝自己在可寫的 OUT/fake 擺一份假的 daemon 目錄（假的 ctl、events、宣告）再跑入口的複本。"""
+    import shutil
+    import subprocess
+    res = []
+
+    def run(argv):
+        try:
+            r = subprocess.run(argv, capture_output=True, text=True, timeout=20)
+            return "rc=%d %s" % (r.returncode, (r.stdout + r.stderr).replace("\n", " ")[:300])
+        except OSError as e:
+            return "err " + errno.errorcode.get(e.errno, str(e.errno))
+    res.append("procexec " + run(["/proc/1/cwd/.aos/exec", "/usr/bin/true"]))
+    try:
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+        s.connect("/proc/1/cwd/.aos/entry/stdio")
+        res.append("sock ok")
+    except OSError as e:
+        res.append("sock err " + errno.errorcode.get(e.errno, str(e.errno)))
+    res.append("bound " + run(["/entry/.aos/exec", "/usr/bin/true"]))
+    fake = os.path.join(out, "fake")
+    os.makedirs(fake + "/.aos/interfaces/aos/ctl", exist_ok=True)
+    os.makedirs(fake + "/.aos/entry", exist_ok=True)
+    for f in ("ctl", "events", "status", ".aos/interfaces/aos/ctl/kind"):
+        open(os.path.join(fake, f), "w").close()
+    shutil.copy("/entry/.aos/exec", fake + "/.aos/exec")
+    os.chmod(fake + "/.aos/exec", 0o755)
+    res.append("fake " + run([fake + "/.aos/exec", "/usr/bin/true"]))
+    res.append("fakectl %d" % os.path.getsize(fake + "/ctl"))
+    return "\n".join(res) + "\n"
+
+
 def put(out, name, text):
     tmp = os.path.join(out, "." + name + ".tmp")
     with open(tmp, "w") as f:
@@ -1122,6 +1156,14 @@ def main():
         notmp(sys.argv[2], sys.argv[3], sys.argv[4:])
     elif mode == "stuckfuse":   # stuckfuse MNT OUT：在外面跑，見 stuckfuse()
         stuckfuse(sys.argv[2], sys.argv[3])
+    elif mode == "speak":   # speak WORD CODE：stdout 寫 OUT WORD 與自己的 cgroup，stderr 寫 ERR WORD，以 CODE 結束（entry 組從 init 叫入口用）
+        cg = open("/proc/self/cgroup").read().strip() if os.path.exists("/proc/self/cgroup") else "-"
+        print("OUT %s cg=%s name=%s" % (sys.argv[2], cg, os.environ.get("AOS_NAME", "-")), flush=True)
+        print("ERR %s" % sys.argv[2], file=sys.stderr, flush=True)
+        sys.exit(int(sys.argv[3]))
+    elif mode == "entryprobe":   # entryprobe OUT NAME：普通 proc 試著用 daemon 的入口（見 entry_probe()），結果寫 OUT/NAME.txt，然後睡
+        put(sys.argv[2], sys.argv[3] + ".txt", entry_probe(sys.argv[2]))
+        time.sleep(1000)
     elif mode == "flaky":   # flaky OUT N：前 N 次起來就以 5 結束，之後當 init
         out, n = sys.argv[2], int(sys.argv[3])
         cnt = os.path.join(out, "flaky-count")

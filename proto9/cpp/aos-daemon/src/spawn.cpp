@@ -1176,7 +1176,9 @@ long attach_tree(int clone, int root, const std::string& dst) {
     if (setns(W.orignsfd, CLONE_NEWNS) != 0) die("setns", errno);
     char hp[32] = {0};
     if (readlinkat(W.hostprocfd, "self", hp, sizeof hp - 1) < 0) die("read host pid", errno);
-    int fin = open("/dev/null", O_RDONLY | O_CLOEXEC);
+    // 入口交來的 stdin/stdout/stderr（設定的 stdio，T3）：直接用（fork 帶過來的複本，close-on-exec；下面 dup2 到 0、1、2）
+    bool given = in.stdio[0] >= 0;
+    int fin = given ? in.stdio[0] : open("/dev/null", O_RDONLY | O_CLOEXEC);
     auto out_fd = [](const std::string& p) {
         // 沒設＝/dev/null（使用者 11-26 定；不再跟 daemon 的 stderr）
         int fd = p.empty() ? open("/dev/null", O_WRONLY | O_CLOEXEC) : open(p.c_str(), O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0644);
@@ -1184,7 +1186,8 @@ long attach_tree(int clone, int root, const std::string& dst) {
         return fd;
     };
     // start -in：stdout、stderr 是 parent 天空裡的路徑，下面進 parent 的 mount namespace 再開
-    int fout = out_fd(in.parent_pid > 0 ? "" : cfg.stdout_path), ferr = out_fd(in.parent_pid > 0 ? "" : cfg.stderr_path);
+    int fout = given ? in.stdio[1] : out_fd(in.parent_pid > 0 ? "" : cfg.stdout_path);
+    int ferr = given ? in.stdio[2] : out_fd(in.parent_pid > 0 ? "" : cfg.stderr_path);
     if (fin < 0) die("open /dev/null", errno);
 
     // 2. 來源先全部拿好（bind 複製成還沒掛上的掛載；overlay 照外面的路徑疊好、也是還沒掛上的掛載），順便量出真實位置
