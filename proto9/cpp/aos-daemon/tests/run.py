@@ -5176,6 +5176,259 @@ def stdio_token(d, fds):
         raise
 
 
+M1_PROBE = """import os
+r = []
+RD = os.O_RDONLY | os.O_NONBLOCK
+for fd, fl in ((0, os.O_WRONLY | os.O_TRUNC | os.O_NONBLOCK), (1, RD), (2, RD)):
+    try:
+        n = os.open("/proc/self/fd/%d" % fd, fl)
+        r.append("open%d" % fd)
+        if fl == RD:
+            r.append("read%d=%r" % (fd, os.read(n, 100)))
+        else:
+            os.write(n, b"PWNED\\n")
+            r.append("wrote%d" % fd)
+    except OSError as e:
+        r.append("err%d=%d" % (fd, e.errno))
+for fd in (0, 1, 2):
+    try:
+        os.fchmod(fd, 0o666)
+        r.append("chmod%d" % fd)
+    except OSError as e:
+        r.append("chmoderr%d=%d" % (fd, e.errno))
+print(" ".join(r), flush=True)
+"""
+
+
+def entry_review1(d, E):
+    """審查第一輪（11-30）：M1（檔與管子不直接交給 proc，入口轉）、轉的對不對、daemon 拒、L1、L2、L4、L5。"""
+    import socket as so_
+    R = d.root
+    W = os.path.join(d.dir, "rv1")
+    os.makedirs(W, exist_ok=True)
+
+    # ---- M1：uid 0 的 proc 經 /proc/self/fd 用更大的權限再開呼叫者的檔
+    inp, logf = W + "/input.txt", W + "/log.txt"
+    with open(inp, "w") as f:
+        f.write("ORIGINAL INPUT\n")
+    with open(logf, "w") as f:
+        f.write("EARLIER SECRET\n")
+    os.chmod(inp, 0o600)
+    os.chmod(logf, 0o600)
+    with open(inp, "rb") as fi, open(logf, "ab") as fo:
+        r = subprocess.run([E, "/usr/bin/python3", "-c", M1_PROBE], stdin=fi, stdout=fo, stderr=subprocess.PIPE, timeout=30)
+    got_in, got_log = open(inp).read(), open(logf).read()
+    probe_line = got_log.split("\n", 1)[1] if "\n" in got_log else ""
+    check("entry: M1 `< input.txt` (0600, outside the sky, uid 0 proc): CMD cannot reopen stdin for writing; the file is unchanged",
+          r.returncode == 0 and got_in == "ORIGINAL INPUT\n" and "wrote0" not in probe_line, (r.returncode, got_in, probe_line, r.stderr[-300:]))
+    check("entry: M1 `>> log.txt`: CMD cannot reopen stdout for reading (the earlier log content stays unread)",
+          got_log.startswith("EARLIER SECRET\n") and "EARLIER" not in probe_line and probe_line.strip(), (got_log, r.stderr[-300:]))
+    check("entry: M1 ... nor fchmod the caller's files through the fds (both stay 0600)",
+          stat.S_IMODE(os.stat(inp).st_mode) == 0o600 and stat.S_IMODE(os.stat(logf).st_mode) == 0o600,
+          (oct(os.stat(inp).st_mode), oct(os.stat(logf).st_mode), probe_line))
+    # 管子也一樣（匿名管子經 /proc/self/fd 能開另一頭，11-30 量的）
+    r = subprocess.run([E, "/usr/bin/python3", "-c", M1_PROBE], input=b"pipe input\n", capture_output=True, timeout=30)
+    check("entry: M1 with pipes: CMD cannot open the other end of the caller's stdin or stdout pipe",
+          r.returncode == 0 and "open0" not in r.stdout.decode() and "open1" not in r.stdout.decode() and "err0=6" in r.stdout.decode(),
+          (r.returncode, r.stdout, r.stderr[-300:]))
+
+    # ---- 轉的對不對
+    big = os.urandom(3 << 20)
+    bi, bo = W + "/big.bin", W + "/big.out"
+    with open(bi, "wb") as f:
+        f.write(big)
+    with open(bi, "rb") as fi, open(bo, "wb") as fo:
+        r = subprocess.run([E, "/usr/bin/cat"], stdin=fi, stdout=fo, stderr=subprocess.PIPE, timeout=60)
+    check("entry: relay: 3 MiB of binary data `< file > file` through cat arrive whole", r.returncode == 0 and open(bo, "rb").read() == big,
+          (r.returncode, os.path.getsize(bo), r.stderr[-300:]))
+    r = subprocess.run([E, "/usr/bin/cat"], input=big, capture_output=True, timeout=60)
+    check("entry: relay: 3 MiB of binary data through pipes (stdin and stdout) arrive whole", r.returncode == 0 and r.stdout == big,
+          (r.returncode, len(r.stdout), r.stderr[-300:]))
+    ap = W + "/append.txt"
+    with open(ap, "w") as f:
+        f.write("A\n")
+    with open(ap, "ab") as fo:
+        r = subprocess.run([E, "/usr/bin/sh", "-c", "echo 1; echo 2 >&2; echo 3; echo 4 >&2"], stdin=subprocess.DEVNULL, stdout=fo,
+                           stderr=fo, timeout=30)
+    check("entry: relay: `>> file 2>&1` appends, and stdout and stderr keep their order (A 1 2 3 4)",
+          r.returncode == 0 and open(ap).read() == "A\n1\n2\n3\n4\n", (r.returncode, open(ap).read()))
+    ef = W + "/err.txt"
+    with open(ef, "wb") as fe:
+        r = subprocess.run([E, "/usr/bin/sh", "-c", "echo out; echo e1 >&2; exit 3"], stdin=subprocess.DEVNULL,
+                           stdout=subprocess.PIPE, stderr=fe, timeout=30)
+    check("entry: relay: `2> file` gets stderr, stdout goes to the pipe, exit 3 comes back",
+          r.returncode == 3 and open(ef).read() == "e1\n" and r.stdout == b"out\n", (r.returncode, open(ef).read(), r.stdout))
+    sf = W + "/sig.txt"
+    with open(sf, "wb") as fo:
+        r = subprocess.run([E, "/usr/bin/sh", "-c", "echo before; kill -9 $$"], stdin=subprocess.DEVNULL, stdout=fo,
+                           stderr=subprocess.PIPE, timeout=30)
+    check("entry: relay: `> file`, CMD killed by signal 9: exit 137 and what it wrote before is in the file",
+          r.returncode == 137 and open(sf).read() == "before\n", (r.returncode, open(sf).read()))
+    lf = W + "/lots.out"
+    with open(lf, "wb") as fo:
+        r = subprocess.run([E, "/usr/bin/python3", "-c", "import sys; sys.stdout.buffer.write(b'x' * (5 << 20))"],
+                           stdin=subprocess.DEVNULL, stdout=fo, stderr=subprocess.PIPE, timeout=60)
+    check("entry: relay: CMD writes 5 MiB and exits at once: all of it is in the file before the entry exits",
+          r.returncode == 0 and os.path.getsize(lf) == 5 << 20, (r.returncode, os.path.getsize(lf)))
+    # 不讀 stdin 的 CMD：呼叫者的管子一直不關，入口也照樣在 CMD 結束時退
+    t0 = time.monotonic()
+    p = subprocess.Popen([E, "/usr/bin/sh", "-c", "echo ign"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        rc = p.wait(15)
+    except subprocess.TimeoutExpired:
+        p.kill()
+        rc = None
+    out = p.stdout.read()
+    p.stdin.close()
+    p.stdout.close()
+    p.stderr.close()
+    check("entry: relay: CMD that never reads stdin (the caller's pipe stays open): the entry exits with CMD, not waiting for EOF",
+          rc == 0 and out == b"ign\n" and time.monotonic() - t0 < 10, (rc, out))
+    r = subprocess.run([E, "/usr/bin/head", "-c", "10"], input=big, capture_output=True, timeout=60)
+    check("entry: relay: CMD exits before stdin is used up (head -c 10 of 3 MiB through a pipe): exit 0, 10 bytes",
+          r.returncode == 0 and r.stdout == big[:10], (r.returncode, len(r.stdout), r.stderr[-300:]))
+    with open(bi, "rb") as fi:
+        r = subprocess.run([E, "/usr/bin/sh", "-c", "exit 4"], stdin=fi, capture_output=True, timeout=60)
+    check("entry: relay: CMD exits at once with a 3 MiB file as stdin: exit 4, no hang", r.returncode == 4, (r.returncode, r.stderr[-300:]))
+    # stdin 是檔：CMD 沒讀到的部分留給呼叫者（照檔的位置退回去），`while read` 迴圈照常
+    lines = W + "/lines.txt"
+    with open(lines, "w") as f:
+        f.write("l1\nl2\nl3\n")
+    fd = os.open(lines, os.O_RDONLY)
+    try:
+        r = subprocess.run([E, "/usr/bin/sh", "-c", 'read x; echo "got $x"'], stdin=fd, capture_output=True, timeout=30)
+        rest = os.read(fd, 100)
+    finally:
+        os.close(fd)
+    check("entry: relay: stdin a file, CMD reads one line: the caller's file position is right after it (the rest is l2 l3)",
+          r.returncode == 0 and r.stdout == b"got l1\n" and rest == b"l2\nl3\n", (r.returncode, r.stdout, rest))
+    # stdout 的讀的人走了：CMD 跟直接拿管子時一樣收到 SIGPIPE（141）
+    p = subprocess.Popen([E, "/usr/bin/yes"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    first = p.stdout.read(4)
+    p.stdout.close()
+    try:
+        rc = p.wait(15)
+    except subprocess.TimeoutExpired:
+        p.kill()
+        rc = None
+    err = p.stderr.read()
+    p.stderr.close()
+    # 轉的時候：CMD 正卡在寫（socket 滿了）時讀的人走掉，核心給它 EPIPE、不給 SIGPIPE（yes 印 Broken pipe、退 1）；之後才寫的照樣 SIGPIPE
+    check("entry: relay: the reader of stdout goes away (yes | head): CMD stops (SIGPIPE 141, or EPIPE: yes exits 1 saying Broken pipe)",
+          first == b"y\ny\n" and (rc == 141 or (rc == 1 and b"Broken pipe" in err)), (first, rc, err))
+    # proc 拿到的是什麼：檔、管子 → socket；/dev/null、終端機照交
+    kinds = "import os\nprint(' '.join(os.readlink('/proc/self/fd/%d' % d).split(':')[0] for d in (0, 1, 2)))"
+    with open(inp, "rb") as fi:
+        r = subprocess.run([E, "/usr/bin/python3", "-c", kinds], stdin=fi, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=30)
+    r2 = subprocess.run([E, "/usr/bin/python3", "-c", kinds], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                        stderr=subprocess.DEVNULL, timeout=30)
+    check("entry: relay: a file and pipes reach the proc as sockets; /dev/null as /dev/null (socket socket /dev/null; /dev/null socket /dev/null)",
+          r.stdout == b"socket socket /dev/null\n" and r2.stdout == b"/dev/null socket /dev/null\n", (r.stdout, r2.stdout))
+    import pty
+    mfd, sfd = pty.openpty()
+    try:
+        r = subprocess.run([E, "/usr/bin/sh", "-c", "test -t 0 && test -t 2 && echo tty"], stdin=sfd, stdout=subprocess.PIPE,
+                           stderr=sfd, timeout=30)
+    finally:
+        os.close(sfd)
+        os.close(mfd)
+    check("entry: a terminal is handed over as it is (not relayed): CMD sees a tty on 0 and 2", r.returncode == 0 and r.stdout == b"tty\n",
+          (r.returncode, r.stdout))
+
+    # ---- daemon 這邊：別的程式自己講 socket，交檔或管子也拒
+    fi = os.open(inp, os.O_RDONLY)
+    pr, pw = os.pipe()
+    fifo = W + "/fifo"
+    os.mkfifo(fifo, 0o600)
+    ff = os.open(fifo, os.O_RDWR)
+    sa, sb = so_.socketpair()
+    nul = os.open("/dev/null", os.O_RDWR)
+    res = {}
+    try:
+        for label, fds in (("file", [fi, sb.fileno(), sb.fileno()]), ("pipe", [sb.fileno(), pw, sb.fileno()]),
+                           ("fifo", [sb.fileno(), sb.fileno(), ff]), ("ok", [nul, sb.fileno(), sb.fileno()])):
+            try:
+                tok, c = stdio_token(d, fds)
+                c.close()
+            except OSError as e:
+                tok = repr(e)
+            res[label] = tok
+    finally:
+        for x in (fi, pr, pw, ff, nul):
+            os.close(x)
+        sa.close()
+        sb.close()
+    check("entry: the daemon refuses a regular file, a pipe, a FIFO from any client of .aos/entry/stdio (says which and why)",
+          res["file"].startswith("error stdin is a regular file") and res["pipe"].startswith("error stdout is a pipe")
+          and res["fifo"].startswith("error stderr is a pipe") and "/proc/self/fd" in res["file"], res)
+    check("entry: ... and takes sockets and /dev/null", res["ok"].startswith("ok "), res)
+
+    # ---- L5：入口被 SIGKILL，daemon 殺掉它起的那隻
+    p = subprocess.Popen([E, "/usr/bin/sleep", "100"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    up = wait_for(lambda: [n for n in proc_names(d) if n.startswith("exec-") and d.fact(n, "state") == "alive\n"], 10)
+    p.kill()
+    p.wait(10)
+    p.stdout.close()
+    p.stderr.close()
+    dead = up and wait_for(lambda: d.fact(up[0], "state") == "dead\n", 5)
+    exitf = d.fact(up[0], "exit") if up else ""
+    check("entry: L5 the entry is SIGKILLed: its connection drops and the daemon kills the proc (dead within 5 s, signal 9)",
+          up and dead and "signal 9" in (exitf or ""), (up, exitf))
+    if up:
+        d.ctl("forget -k " + up[0])
+
+    # ---- L1：沒送東西的連線不擋別人
+    idle = []
+    for i in range(3):
+        s_ = so_.socket(so_.AF_UNIX, so_.SOCK_SEQPACKET)
+        s_.connect(R + "/.aos/entry/stdio")
+        idle.append(s_)
+    t0 = time.monotonic()
+    rc, so, se = run_entry(E, ["/usr/bin/true"])
+    took = time.monotonic() - t0
+    for s_ in idle:
+        s_.close()
+    check("entry: L1 three idle connections to .aos/entry/stdio do not hold up an entry (exit 0 in under 2 s)",
+          rc == 0 and took < 2, (rc, round(took, 2), se))
+
+    # ---- L4：假的夾裡的 .aos/exec 是指到真入口的 symlink：不當成 daemon
+    fake = W + "/fake"
+    os.makedirs(fake + "/.aos/interfaces/aos/ctl", exist_ok=True)
+    os.makedirs(fake + "/.aos/entry", exist_ok=True)
+    open(fake + "/ctl", "w").close()
+    open(fake + "/events", "w").close()
+    open(fake + "/.aos/interfaces/aos/ctl/kind", "w").write("file\n")
+    open(fake + "/.aos/entry/template.json", "w").write("{}")
+    os.symlink(E, fake + "/.aos/exec")
+    ls = so_.socket(so_.AF_UNIX, so_.SOCK_SEQPACKET)
+    ls.bind(fake + "/.aos/entry/stdio")
+    ls.listen(4)
+    ls.setblocking(False)
+    try:
+        rc, so, se = run_entry(fake + "/.aos/exec", ["/usr/bin/true"], timeout=20)
+    except subprocess.TimeoutExpired:
+        rc, so, se = None, "", "timed out"
+    try:
+        ls.accept()[0].close()
+        reached = True
+    except BlockingIOError:
+        reached = False
+    ls.close()
+    check("entry: L4 a fake folder whose .aos/exec is a symlink to the real entry: exit 125, the fake socket got no connection, the fake ctl stays empty",
+          rc == 125 and not reached and os.path.getsize(fake + "/ctl") == 0, (rc, reached, se))
+
+    # ---- L2：.aos/entry/stdio 被刪掉，daemon 一秒內重擺
+    try:
+        os.unlink(R + "/.aos/entry/stdio")
+        un = "unlinked"
+    except OSError as e:
+        un = repr(e)
+    back = wait_for(lambda: os.path.exists(R + "/.aos/entry/stdio"), 5)
+    rc, so, se = run_entry(E, ["/usr/bin/sh", "-c", "echo again"])
+    check("entry: L2 .aos/entry/stdio unlinked from outside: the daemon makes it again, the entry works again",
+          back and rc == 0 and so == "again\n", (un, back, rc, se))
+
+
 def t_entry():
     check("entry: the entry helper is built (%s)" % ENTRY_BIN, os.access(ENTRY_BIN, os.X_OK))
     d = entry_daemon("entry")
@@ -5313,27 +5566,41 @@ def t_entry():
     try:
         r = subprocess.run([E, "/usr/bin/true"], stdin=subprocess.DEVNULL, stdout=cfd, stderr=subprocess.PIPE, text=True, timeout=30)
         rc, se = r.returncode, r.stderr
+        try:
+            a, b = __import__("socket").socketpair()
+            tok, conn = stdio_token(d, [a.fileno(), cfd, b.fileno()])
+            conn.close()
+            a.close()
+            b.close()
+        except OSError as e:
+            tok = repr(e)
     finally:
         os.close(cfd)
-    check("entry: a file of the daemon's own directory as stdout is refused (exit 125)",
-          rc == 125 and "daemon's directory" in se, (rc, se))
-    r, w_ = os.pipe()
+    # 審查 M1 之後：入口不把檔交出去（轉），所以經入口是 0；自己講 socket 交過來的，daemon 照舊拒
+    check("entry: a file of the daemon's own directory as stdout: the entry relays it (exit 0); handed over directly, the daemon refuses it",
+          rc == 0 and tok.startswith("error ") and "daemon's directory" in tok, (rc, se, tok))
+    import socket as so_
+    ra, rb = so_.socketpair()
     conn = None
     try:
-        tok, conn = stdio_token(d, [r, w_, w_])
+        tok, conn = stdio_token(d, [rb.fileno(), rb.fileno(), rb.fileno()])
     except OSError as e:
         tok = repr(e)
     m = re.fullmatch(r"ok ([0-9a-f]{32})\n", tok)
     line = 'start -json {"name":"s1","argv":["/usr/bin/sh","-c","echo tokout"],"stdio":"%s"' % (m.group(1) if m else "x")
     line += ',' + json.dumps(entry_template(), separators=(",", ":"))[1:]
     r1 = d.ctl(line)
-    if conn:
-        conn.close()
     got = b""
-    os.close(w_)
+    rb.close()
     if r1[0] == 0:
-        got = wait_for(lambda: os.read(r, 100), 5)
-    os.close(r)
+        ra.settimeout(5)
+        try:
+            got = ra.recv(100)
+        except OSError as e:
+            got = repr(e)
+    ra.close()
+    if conn:   # 連線開著到 proc 結束（審查 L5 之後：連線一斷 daemon 就殺那隻）
+        conn.close()
     check("entry: .aos/entry/stdio takes 3 fds and gives a token; start -json with \"stdio\": token gives them to the proc",
           m and r1 == (0, "done", "-") and got == b"tokout\n", (tok, r1, got))
     wait_for(lambda: d.fact("s1", "state") == "dead\n", 5)
@@ -5348,9 +5615,10 @@ def t_entry():
           (r3[2] or "").startswith("StdioUnknown") and (r4[2] or "").startswith("ConfigBad") and "stdio" in (r4[2] or "")
           and (r5[2] or "").startswith("ConfigBad") and "stdio" in (r5[2] or ""), (r3, r4, r5))
     toks, conns = [], []
+    sa, sb = so_.socketpair()
     for i in range(65):
         try:
-            t, c = stdio_token(d, [0, 1, 2])
+            t, c = stdio_token(d, [sa.fileno(), sa.fileno(), sa.fileno()])
             toks.append(t)
             conns.append(c)
         except OSError as e:
@@ -5359,17 +5627,22 @@ def t_entry():
           all(t.startswith("ok ") for t in toks[:64]) and toks[64].startswith("error ") and "64" in toks[64], toks[60:])
     for c in conns:
         c.close()
-    # 連線一斷那組就丟：交了 fd 再關掉連線，用那個 token 起是 StdioUnknown；寫端被 daemon 放掉，讀端拿到 EOF
-    r, w_ = os.pipe()
-    tok, c = stdio_token(d, [r, w_, w_])
-    os.close(w_)
+    sa.close()
+    sb.close()
+    # 連線一斷那組就丟：交了 fd 再關掉連線，用那個 token 起是 StdioUnknown；另一頭被 daemon 放掉，這頭拿到 EOF
+    ra, rb = so_.socketpair()
+    tok, c = stdio_token(d, [rb.fileno(), rb.fileno(), rb.fileno()])
+    rb.close()
     c.close()
     t = tok.split()[1] if tok.startswith("ok ") else "x"
+    r = ra.fileno()
     eof = wait_for(lambda: select.select([r], [], [], 0)[0] and os.read(r, 10) == b"" and "eof", 5)
-    os.close(r)
+    ra.close()
     r6 = wait_for(lambda: d.ctl('start -json {"name":"s5","argv":["/usr/bin/true"],"stdio":"%s"}' % t)[2].startswith("StdioUnknown") and "x", 5)
     check("entry: closing the connection drops the fds at once (the pipe's reader sees EOF; the token is unknown after)",
           tok.startswith("ok ") and eof == "eof" and r6, (tok, eof, r6))
+
+    entry_review1(d, E)
 
     # ---- 權限沒變：普通 proc 碰到入口也起不了東西
     c1, before = d.status().get("aos_ctl_count"), proc_names(d)

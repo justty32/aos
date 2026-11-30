@@ -328,6 +328,23 @@ std::string start_proc(const ProcConfig& cfg0, bool init, const std::string& par
     log("started " + cfg.name + " (pid " + std::to_string(p->sp.pid) + ", host pid " + std::to_string(p->sp.host_pid) +
         (init ? ", init" : "") + (parent.empty() ? "" : ", inside " + parent) + ")");
     if (p->sp.ns_check != "ok") log("ns of " + cfg.name + " does not match its config: " + p->sp.ns_check);
+    // 審查 L5（11-30【擬】）：入口交 fd 的那條連線開到它結束；連線斷了（入口被 SIGKILL、整個呼叫者沒了）而這隻還活著，就殺掉它
+    // （跟 kill NAME KILL 一樣：整個包）。表上那筆照留（dead），要人 forget
+    if (stdio && stdio->conn >= 0) {
+        std::weak_ptr<Proc> w = p;
+        std::string name = cfg.name;
+        entry_watch(stdio->conn, [w, name] {
+            auto q = w.lock();
+            if (!q) return;
+            std::lock_guard<std::mutex> g(S.mu);
+            if (!q->alive) return;   // 拿著表的鎖：alive 的還沒被收，PID 沒讓給別人
+            std::string err = signal_proc(*q, SIGKILL);
+            log("the entry that started " + name + " is gone (its .aos/entry/stdio connection closed): " +
+                (err.empty() ? "killed it" : "could not kill it: " + err));
+            if (err.empty()) event("kill " + name + " signal 9 KILL");
+        });
+        stdio->conn = -1;
+    }
     return "";
 }
 

@@ -7,6 +7,11 @@
 //     $AOS_EXEC_CONFIG, when set, gives the other keys).
 //   Foreground: CMD gets this process's stdin, stdout and stderr (handed to the daemon over .aos/entry/stdio);
 //   the entry waits for "exit NAME" on events, then "forget -k NAME".
+//   Terminals, sockets and /dev/null (zero, full, random, urandom) are handed over as they are. Regular files, pipes,
+//   FIFOs, block devices and other character devices are relayed: CMD gets one end of a socket pair and the entry
+//   copies between it and the caller's fd (review M1, 11-30: through /proc/self/fd/N a proc could open those again
+//   with more access than the fd gives; a socket cannot be opened that way). When stdin is a regular file, what CMD
+//   did not read is given back (the file position is moved back), so `while read` loops keep working.
 //   Exit: CMD's code; 128+N when it was killed by signal N; 125 when nothing was started (reason on stderr).
 //   SIGINT, SIGTERM, SIGHUP, SIGQUIT are passed on with "kill NAME SIG".
 // It finds the daemon's directory from where it lies (the folder of argv[0], or the current folder when argv[0]
@@ -20,9 +25,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <linux/kcmp.h>
+#include <linux/sockios.h>
+#include <sys/ioctl.h>
 #include <sys/random.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
+#include <sys/sysmacros.h>
 #include <sys/un.h>
 #include <time.h>
 #include <unistd.h>
@@ -35,6 +45,8 @@ static const char* PROG = "aos-daemon entry";
 static int ROOT = -1;              /* the daemon's directory */
 static char NAME[96];              /* the proc this run starts */
 static volatile sig_atomic_t GOT = 0;
+static struct stat ME;             /* the running file (/proc/self/exe); ME_OK = 0 when there is no /proc */
+static int ME_OK = 0;
 
 static void say(const char* kind, const char* fmt, va_list ap) {
     char buf[4096];
@@ -207,11 +219,16 @@ static int open_dir_of(const char* a0) {
     else snprintf(dir, sizeof dir, "%.*s", (int)(slash - a0), a0);
     int d = open(dir, O_PATH | O_DIRECTORY | O_CLOEXEC);
     if (d < 0) die("cannot open the folder I was run from (%s): %s", dir, strerror(errno));
-    struct stat me, there;
-    if (fstatat(d, "exec", &there, 0) != 0)
+    struct stat there;
+    /* not following a symlink: a folder of someone else's whose .aos/exec points at the real entry is not the daemon's
+       (review L4, 11-30) */
+    if (fstatat(d, "exec", &there, AT_SYMLINK_NOFOLLOW) != 0)
         die("there is no exec in %s, the folder of argv[0] (%s); run me by my path, or through aos-exec", dir, a0);
+    if (S_ISLNK(there.st_mode))
+        die("%s/exec is a symlink; run the daemon's entry by its own path (in the daemon's directory), or through aos-exec", dir);
     /* when /proc is there, make sure that exec is me (argv[0] can be anything); without /proc trust argv[0] */
-    if (stat("/proc/self/exe", &me) == 0 && (me.st_dev != there.st_dev || me.st_ino != there.st_ino))
+    ME_OK = stat("/proc/self/exe", &ME) == 0;
+    if (ME_OK && (ME.st_dev != there.st_dev || ME.st_ino != there.st_ino))
         die("%s/exec is not the file that is running (argv[0] %s); run me by my path, or through aos-exec", dir, a0);
     return d;
 }
@@ -225,8 +242,179 @@ static int read_ns_uid(int k) {
     return uid;
 }
 
+/* ---------- relaying files and pipes (review M1, 11-30) ---------- */
+#define RBUF 65536
+typedef struct {
+    int on;          /* this stream is relayed */
+    int in;          /* 1: stdin (caller's fd 0 -> socket), 0: stdout/stderr (socket -> caller's fd) */
+    int src, dst;    /* read from / write to */
+    int peer;        /* stdin from a regular file: our copy of CMD's end (SIOCINQ: what CMD has not read); else -1 */
+    int dst_whole;   /* dst is a regular file or a block device: write all at once (it does not block on space) */
+    int eof, done;
+    char* buf;
+    size_t off, len;
+} Relay;
+static Relay RL[3];
+static int GIVE[3] = {0, 1, 2};   /* the fds handed to the daemon */
+
+/* 1 = relay this fd; 0 = hand it over as it is (terminals, sockets, /dev/null and its kin; also what the daemon
+   refuses anyway, such as directories and O_PATH, so that its reason is the one shown) */
+static int to_relay(int fd) {
+    struct stat st;
+    if (fstat(fd, &st) != 0) return 0;
+    int fl = fcntl(fd, F_GETFL);
+    if (fl >= 0 && (fl & O_PATH)) return 0;
+    if (S_ISSOCK(st.st_mode)) return 0;
+    if (S_ISCHR(st.st_mode)) {
+        if (isatty(fd)) return 0;
+        unsigned ma = major(st.st_rdev), mi = minor(st.st_rdev);
+        return !(ma == 1 && (mi == 3 || mi == 5 || mi == 7 || mi == 8 || mi == 9));
+    }
+    return S_ISREG(st.st_mode) || S_ISFIFO(st.st_mode) || S_ISBLK(st.st_mode);
+}
+
+static int whole_writes(int fd) {
+    struct stat st;
+    return fstat(fd, &st) == 0 && (S_ISREG(st.st_mode) || S_ISBLK(st.st_mode));
+}
+
+/* socket pairs for the fds that are relayed; GIVE[] = what goes to the daemon */
+static void relay_setup(void) {
+    int r[3];
+    for (int i = 0; i < 3; ++i) r[i] = to_relay(i);
+    /* stdout and stderr the same open file (`> f 2>&1`): one socket for both, so their order stays as CMD wrote it */
+    int same12 = r[1] && r[2] && syscall(SYS_kcmp, getpid(), getpid(), KCMP_FILE, 1, 2) == 0;
+    for (int i = 0; i < 3; ++i) {
+        if (!r[i]) continue;
+        if (i == 2 && same12) {
+            GIVE[2] = GIVE[1];
+            continue;
+        }
+        int sv[2];
+        if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, sv) != 0) die("socketpair: %s", strerror(errno));
+        Relay* x = &RL[i];
+        x->on = 1;
+        x->in = i == 0;
+        x->peer = -1;
+        x->buf = malloc(RBUF);
+        if (!x->buf) die("out of memory");
+        fcntl(sv[0], F_SETFL, O_NONBLOCK);   /* our end only; the caller's fd keeps its flags (others may share it) */
+        if (x->in) {
+            shutdown(sv[1], SHUT_WR);   /* CMD only reads its stdin */
+            x->src = 0;
+            x->dst = sv[0];
+            struct stat st;
+            if (fstat(0, &st) == 0 && S_ISREG(st.st_mode) && (x->peer = dup(sv[1])) >= 0)
+                fcntl(x->peer, F_SETFD, FD_CLOEXEC);
+        } else {
+            shutdown(sv[1], SHUT_RD);   /* CMD only writes its stdout/stderr */
+            x->src = sv[0];
+            x->dst = i;
+            x->dst_whole = whole_writes(i);
+        }
+        GIVE[i] = sv[1];
+    }
+}
+
+/* after the hand-over: CMD's ends are the daemon's now (our copies would keep CMD's stdout from ending) */
+static void relay_close_given(void) {
+    for (int i = 0; i < 3; ++i)
+        if (GIVE[i] != i && (i != 2 || GIVE[2] != GIVE[1])) close(GIVE[i]);
+}
+
+static void relay_finish(Relay* x) {
+    x->done = 1;
+    x->len = 0;
+    if (x->in) {
+        shutdown(x->dst, SHUT_WR);   /* CMD reads EOF */
+    } else {
+        /* CMD's next write gets EPIPE / SIGPIPE, as with the caller's own pipe (a close with unread data would give
+           it ECONNRESET instead) */
+        shutdown(x->src, SHUT_RD);
+    }
+}
+
+/* one step after poll said the side we wait on is ready */
+static void relay_step(Relay* x) {
+    if (x->len == 0) {
+        ssize_t k = read(x->src, x->buf, RBUF);
+        if (k > 0) {
+            x->off = 0;
+            x->len = (size_t)k;
+        } else if (k == 0 || (errno != EAGAIN && errno != EINTR)) {
+            x->eof = 1;
+            relay_finish(x);
+        }
+        return;
+    }
+    /* to a pipe: at most PIPE_BUF after POLLOUT, so a blocking pipe of the caller's does not block the entry */
+    size_t n = x->in || x->dst_whole ? x->len : (x->len < 4096 ? x->len : 4096);
+    ssize_t k = write(x->dst, x->buf + x->off, n);
+    if (k > 0) {
+        x->off += (size_t)k;
+        x->len -= (size_t)k;
+    } else if (k < 0 && errno != EAGAIN && errno != EINTR) {
+        relay_finish(x);   /* the reader went away (EPIPE) or the fd cannot be written: drop the rest */
+    }
+}
+
+/* adds the relays' poll entries; which[] = the relay of each */
+static int relay_poll(struct pollfd* pf, int* which, int only_out) {
+    int n = 0;
+    for (int i = 0; i < 3; ++i) {
+        Relay* x = &RL[i];
+        if (!x->on || x->done || (only_out && x->in)) continue;
+        pf[n].fd = x->len ? x->dst : x->src;
+        pf[n].events = x->len ? POLLOUT : POLLIN;
+        pf[n].revents = 0;
+        which[n++] = i;
+    }
+    return n;
+}
+
+/* CMD is gone: stdin stops; what it did not read of a regular file is given back (the file position moves back) */
+static void relay_stop_stdin(void) {
+    Relay* x = &RL[0];
+    if (!x->on) return;
+    if (x->peer >= 0) {
+        int q = 0;
+        long back = (long)x->len;
+        if (ioctl(x->peer, SIOCINQ, &q) == 0 && q > 0) back += q;
+        if (back > 0 && lseek(0, -back, SEEK_CUR) < 0) note("could not give back %ld unread bytes of stdin: %s", back, strerror(errno));
+        close(x->peer);
+        x->peer = -1;
+    }
+    if (!x->done) relay_finish(x);
+}
+
+/* CMD is gone: copy what is left of stdout/stderr until their sockets end (forget -k has killed what CMD left).
+   Gives up when nothing came for 2 s while waiting to read (a child outside any cgroup may hold the socket), or on a
+   forwarded signal; waiting for the caller's reader has no time limit */
+static void relay_drain(const sigset_t* open_mask) {
+    for (;;) {
+        struct pollfd pf[3];
+        int which[3];
+        int n = relay_poll(pf, which, 1);
+        if (n == 0 || GOT) return;
+        int reading = 1;
+        for (int j = 0; j < n; ++j)
+            if (pf[j].events == POLLOUT) reading = 0;
+        struct timespec t = {2, 0};
+        int r = ppoll(pf, (nfds_t)n, reading ? &t : NULL, open_mask);
+        if (r < 0 && errno == EINTR) continue;
+        if (r < 0) return;
+        if (r == 0) {
+            note("stdout/stderr of %s did not end 2 s after it exited (something it started still holds them); the rest is dropped", NAME);
+            return;
+        }
+        for (int j = 0; j < n; ++j)
+            if (pf[j].revents) relay_step(&RL[which[j]]);
+    }
+}
+
 /* ---------- handing stdin/stdout/stderr to the daemon ---------- */
-/* returns the connection: it stays open until the start is answered (the daemon drops the fds when it closes) */
+/* returns the connection: it stays open until the entry exits (the daemon drops the fds when it closes before the
+   start; after the start, the daemon kills the proc when it closes while the proc is alive: review L5) */
 static int hand_over(char* token, size_t tn) {
     int s = socket(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0);
     if (s < 0) die("socket: %s", strerror(errno));
@@ -239,7 +427,7 @@ static int hand_over(char* token, size_t tn) {
         die("cannot reach the daemon's .aos/entry/stdio: %s", strerror(errno));
     struct timeval tv = {5, 0};
     setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
-    int fds[3] = {0, 1, 2};
+    int fds[3] = {GIVE[0], GIVE[1], GIVE[2]};
     char cbuf[CMSG_SPACE(sizeof fds)];
     memset(cbuf, 0, sizeof cbuf);
     struct iovec io = {(void*)"stdio", 5};
@@ -312,11 +500,16 @@ static int wait_exit(int ev, const sigset_t* open_mask) {
             int e = ctl_str("kill %s %d\n", NAME, sig);
             if (e && e != EINVAL) note("could not pass signal %d on to %s: %s", sig, NAME, strerror(e));
         }
-        struct pollfd pf = {ev, POLLIN, 0};
-        if (ppoll(&pf, 1, NULL, open_mask) < 0) {
+        struct pollfd pf[4] = {{ev, POLLIN, 0}};
+        int which[3];
+        int n = 1 + relay_poll(pf + 1, which, 0);
+        if (ppoll(pf, (nfds_t)n, NULL, open_mask) < 0) {
             if (errno == EINTR) continue;
             die("waiting on the daemon's events: %s (%s may still be running)", strerror(errno), NAME);
         }
+        for (int j = 1; j < n; ++j)
+            if (pf[j].revents) relay_step(&RL[which[j - 1]]);
+        if (!pf[0].revents) continue;
         ssize_t r = read(ev, buf, sizeof buf);
         if (r < 0 && errno == EINTR) continue;
         if (r < 0) die("reading the daemon's events: %s (%s may still be running)", strerror(errno), NAME);
@@ -350,7 +543,8 @@ static const char* const USAGE =
     "usage: <this entry> CMD [ARGS...]\n"
     "aos-daemon's entry: in the daemon's directory it starts CMD as a top-level proc (config: the daemon's\n"
     "exec_template, or the file named by $AOS_EXEC_CONFIG); in procs/NAME/ it starts CMD inside NAME.\n"
-    "Foreground: CMD gets your stdin, stdout and stderr; exit = CMD's code, 128+N for signal N,\n"
+    "Foreground: CMD gets your stdin, stdout and stderr (files and pipes are relayed through a socket pair,\n"
+    "terminals, sockets and /dev/null are handed over); exit = CMD's code, 128+N for signal N,\n"
     "125 = nothing was started. CMD: an absolute path in the proc's ns, or a bare name looked up in\n" SEARCH " here.\n";
 
 int main(int argc, char** argv) {
@@ -391,6 +585,11 @@ int main(int argc, char** argv) {
         die("the folder above me is neither a daemon's directory (no ctl, no .aos/interfaces/aos/ctl) nor one of its "
             "procs/<name>/ folders; nothing started");
     }
+
+    /* the daemon's ctl lies on the same file system as the running entry (both are nodes of the daemon's directory) */
+    struct stat cs;
+    if (ME_OK && (fstatat(ROOT, "ctl", &cs, AT_SYMLINK_NOFOLLOW) != 0 || cs.st_dev != ME.st_dev))
+        die("the ctl next to me is not on the file system I am running from (not the daemon's directory); nothing started");
 
     /* 2. CMD */
     const char* cmd = argv[1];
@@ -436,8 +635,11 @@ int main(int argc, char** argv) {
 
     /* 4. hand stdin/stdout/stderr over, get a token (the socket path is relative to the daemon's directory) */
     if (fchdir(ROOT) != 0) die("cannot enter the daemon's directory: %s", strerror(errno));
+    signal(SIGPIPE, SIG_IGN);
+    relay_setup();
     char token[80];
     int held = hand_over(token, sizeof token);
+    relay_close_given();
 
     Buf line = {0};
     puts_(&line, "start ");
@@ -480,9 +682,7 @@ int main(int argc, char** argv) {
     memset(&sa, 0, sizeof sa);
     sa.sa_handler = on_signal;   /* no SA_RESTART: the read on events wakes up */
     for (size_t i = 0; i < sizeof fw / sizeof fw[0]; ++i) sigaction(fw[i], &sa, NULL);
-    signal(SIGPIPE, SIG_IGN);
     int e = ctl(line.p, line.n);
-    close(held);   /* the start took the fds, or was refused: either way the daemon need not keep them */
     if (e) {
         char why[2048];
         ctl_error(why, sizeof why);
@@ -498,5 +698,10 @@ int main(int argc, char** argv) {
         ctl_error(why, sizeof why);
         note("forget -k %s: %s: %s", NAME, strerror(e), why);
     }
+    /* CMD and what it left are gone: give back unread stdin, copy the rest of its output, then exit with its code
+       (the connection to .aos/entry/stdio closes with the entry; the proc is forgotten by then) */
+    relay_stop_stdin();
+    relay_drain(&old);
+    close(held);
     return code;
 }

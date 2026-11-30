@@ -6,10 +6,12 @@
 
 #include "nlohmann/json.hpp"
 
+#include <algorithm>
 #include <cerrno>
 #include <chrono>
 #include <cstring>
 #include <fcntl.h>
+#include <functional>
 #include <map>
 #include <poll.h>
 #include <sys/eventfd.h>
@@ -17,6 +19,7 @@
 #include <sys/random.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/sysmacros.h>
 #include <sys/un.h>
 #include <thread>
 #include <unistd.h>
@@ -28,7 +31,7 @@ namespace {
 std::shared_ptr<const std::string> BYTES;   // aos-daemon-entry 的內容（全部節點共用一份）；空＝沒擺入口
 
 // 等著被 start 拿走的 stdin/stdout/stderr：token → fd（daemon 這邊的複本，close-on-exec）與交來的那條連線。
-// 入口把連線開著直到 start 回來；連線一斷（入口結束、被殺、start 被當場拒）那組就丟掉，呼叫者的管子不會被 daemon 多拿著
+// 入口把連線開著；連線一斷（入口結束、被殺、start 被當場拒）那組就丟掉，呼叫者的東西不會被 daemon 多拿著
 struct Held {
     int fd[3];
     int conn;
@@ -36,11 +39,16 @@ struct Held {
 };
 std::mutex MU;
 std::map<std::string, Held> HELD;
+std::map<int, std::function<void()>> WATCH;   // 審查 L5：起了的那隻的連線 → 連線斷了要叫的（殺那隻）
 std::vector<int> TO_CLOSE;            // 拿走或丟掉的那幾組的連線：只由收 fd 的線在兩次 poll 之間關（號碼不會在 poll 時被重用）
 int WAKE = -1;                        // eventfd：叫收 fd 的線重排 poll
 const size_t HELD_MAX = 64;           // 【擬】同時最多 64 組在等
 const int HELD_SECONDS = 60;          // 【擬】60 秒沒被 start 拿走就關掉（連線還開著也一樣）
+const size_t PENDING_MAX = 64;        // 【擬】連上了、還沒送 fd 的連線最多 64 條（再多的當場回 error 關掉）
+const int PENDING_MS = 2000;          // 【擬】連上後 2 秒內要送 fd，不然關掉（各條各算，不擋別條：審查 L1）
 dev_t AOS_DEV = 0, CG_DEV = 0;        // daemon 的目錄、cgroup 夾所在的檔案系統：這兩處的 fd 不收
+std::string SOCK_PATH;                // 相對 daemon 目錄（daemon 的 cwd）的 socket 路徑
+ino_t SOCK_INO = 0;                   // bind 出來的那個節點（被刪或換掉就重擺：審查 L2）
 
 void close3(const int* f) {
     for (int i = 0; i < 3; ++i)
@@ -66,8 +74,11 @@ void expire() {
         it = now - it->second.at > std::chrono::seconds(HELD_SECONDS) ? drop(it) : std::next(it);
 }
 
-// 一個交來的 fd 收不收：夾、O_PATH、daemon 自己的目錄與 cgroup 夾上的檔不收（交給 proc 的是它的 stdin/stdout/stderr，
-// 不是一條通到別處的路；daemon 目錄裡的檔（ctl）交出去就等於把 ctl 交給那隻 proc）
+// 一個交來的 fd 收不收。收的只有 socket、終端機、/dev/null 一類（1 號主設備的 null、zero、full、random、urandom）。
+// 審查 M1（11-30）：普通檔、管子（匿名的也一樣）、FIFO、塊設備、其他字元設備，proc 能經 /proc/self/fd/N 用比這個 fd 大的權限
+// 再開一次（uid 0 的 proc 擁有呼叫者的檔：唯讀交來的檔開成可寫、只准附加的 log 開成可讀；fchmod 也行），所以不收——
+// 入口自己把這幾種轉成 socket（entry/entry.c）。socket 再開是 ENXIO；終端機照交（README「入口」寫了 CMD 拿到終端機能做的事）。
+// 另外：夾、O_PATH、daemon 自己的目錄與 cgroup 夾上的檔不收（daemon 目錄裡的檔（ctl）交出去就等於把 ctl 交給那隻 proc）
 std::string fd_problem(int fd, const char* what) {
     struct stat st;
     if (fstat(fd, &st) != 0) return std::string(what) + ": fstat: " + errstr(errno);
@@ -77,7 +88,26 @@ std::string fd_problem(int fd, const char* what) {
     if ((AOS_DEV && st.st_dev == AOS_DEV) || (CG_DEV && st.st_dev == CG_DEV))
         return std::string(what) + " is a file of the daemon's directory or its cgroup folder (that would hand ctl or the "
                                    "cgroup switches to the proc)";
-    return "";
+    if (S_ISSOCK(st.st_mode)) return "";
+    const char* kind = nullptr;
+    if (S_ISCHR(st.st_mode)) {
+        if (isatty(fd)) return "";
+        unsigned ma = major(st.st_rdev), mi = minor(st.st_rdev);
+        if (ma == 1 && (mi == 3 || mi == 5 || mi == 7 || mi == 8 || mi == 9)) return "";
+        kind = "a character device other than a terminal or /dev/null, /dev/zero, /dev/full, /dev/random, /dev/urandom";
+    } else if (S_ISREG(st.st_mode)) {
+        kind = "a regular file";
+    } else if (S_ISFIFO(st.st_mode)) {
+        kind = "a pipe or FIFO";
+    } else if (S_ISBLK(st.st_mode)) {
+        kind = "a block device";
+    } else {
+        kind = "neither a socket, a terminal nor /dev/null";
+    }
+    return std::string(what) + " is " + kind +
+           ": the proc could open it again through /proc/self/fd with more access than this fd gives (write a file handed "
+           "over for reading, read one handed over for appending); hand over a socket instead (the daemon's entry relays "
+           "files and pipes through a socket pair)";
 }
 
 std::string hex_token() {
@@ -98,11 +128,9 @@ std::string hex_token() {
     return t;
 }
 
-// 一個連線：收一則（3 個 fd），回 "ok <token>\n" 或 "error <原因>\n"
-void serve(int c) {
-    timeval tv{2, 0};
-    setsockopt(c, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
-    setsockopt(c, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
+// 一個讀得了的連線（非阻塞）：收一則（3 個 fd），回 "ok <token>\n" 或 "error <原因>\n"。回 false＝還沒東西（照舊等）；
+// true＝這條處理完了（放進 HELD，或回了 error、關掉）
+bool serve(int c) {
     char data[64];
     alignas(cmsghdr) char cbuf[CMSG_SPACE(sizeof(int) * 8)];
     iovec io{data, sizeof data};
@@ -111,21 +139,24 @@ void serve(int c) {
     m.msg_iovlen = 1;
     m.msg_control = cbuf;
     m.msg_controllen = sizeof cbuf;
-    ssize_t n = recvmsg(c, &m, MSG_CMSG_CLOEXEC);
+    ssize_t n = recvmsg(c, &m, MSG_CMSG_CLOEXEC | MSG_DONTWAIT);
+    if (n < 0 && (errno == EAGAIN || errno == EINTR)) return false;
+    if (n <= 0) {   // 對方關了（0）或出錯：沒有 fd 可收
+        close(c);
+        return true;
+    }
     std::vector<int> fds;
-    if (n >= 0)
-        for (cmsghdr* h = CMSG_FIRSTHDR(&m); h; h = CMSG_NXTHDR(&m, h))
-            if (h->cmsg_level == SOL_SOCKET && h->cmsg_type == SCM_RIGHTS) {
-                size_t k = (h->cmsg_len - CMSG_LEN(0)) / sizeof(int);
-                for (size_t i = 0; i < k; ++i) {
-                    int fd;
-                    memcpy(&fd, CMSG_DATA(h) + i * sizeof(int), sizeof fd);
-                    fds.push_back(fd);
-                }
+    for (cmsghdr* h = CMSG_FIRSTHDR(&m); h; h = CMSG_NXTHDR(&m, h))
+        if (h->cmsg_level == SOL_SOCKET && h->cmsg_type == SCM_RIGHTS) {
+            size_t k = (h->cmsg_len - CMSG_LEN(0)) / sizeof(int);
+            for (size_t i = 0; i < k; ++i) {
+                int fd;
+                memcpy(&fd, CMSG_DATA(h) + i * sizeof(int), sizeof fd);
+                fds.push_back(fd);
             }
+        }
     std::string reply;
-    if (n < 0) reply = "error nothing received: " + errstr(errno);
-    else if ((m.msg_flags & MSG_CTRUNC) || fds.size() != 3) reply = "error send exactly 3 fds (stdin, stdout, stderr)";
+    if ((m.msg_flags & MSG_CTRUNC) || fds.size() != 3) reply = "error send exactly 3 fds (stdin, stdout, stderr)";
     else {
         const char* what[3] = {"stdin", "stdout", "stderr"};
         for (int i = 0; i < 3 && reply.empty(); ++i) {
@@ -146,18 +177,173 @@ void serve(int c) {
         }
         if (reply.empty()) {
             std::string ok = "ok " + t + "\n";
-            if (send(c, ok.data(), ok.size(), MSG_NOSIGNAL) != static_cast<ssize_t>(ok.size())) {
+            if (send(c, ok.data(), ok.size(), MSG_NOSIGNAL | MSG_DONTWAIT) != static_cast<ssize_t>(ok.size())) {
                 std::lock_guard<std::mutex> g(MU);
                 auto it = HELD.find(t);
                 if (it != HELD.end()) drop(it);   // 連線由這條線下一圈關
             }
-            return;
+            return true;
         }
     }
     for (int fd : fds) close(fd);
     reply += "\n";
-    if (send(c, reply.data(), reply.size(), MSG_NOSIGNAL) < 0) {}
+    if (send(c, reply.data(), reply.size(), MSG_NOSIGNAL | MSG_DONTWAIT) < 0) {}
     close(c);
+    return true;
+}
+
+// 在 SOCK_PATH bind 一個新的（非阻塞）；回 fd 或 -1（errno 照留）。SOCK_INO 記下節點
+int make_listener() {
+    int s = socket(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
+    if (s < 0) return -1;
+    sockaddr_un a{};
+    a.sun_family = AF_UNIX;
+    snprintf(a.sun_path, sizeof a.sun_path, "%s", SOCK_PATH.c_str());
+    struct stat st;
+    if (bind(s, reinterpret_cast<sockaddr*>(&a), sizeof a) != 0 || listen(s, 16) != 0 || lstat(SOCK_PATH.c_str(), &st) != 0) {
+        int e = errno;
+        close(s);
+        errno = e;
+        return -1;
+    }
+    SOCK_INO = st.st_ino;
+    return s;
+}
+
+// 審查 L2：每秒看一次 socket 節點還是不是自己 bind 的那個；被刪了（外面或 init 都刪得了）或換成別的，就刪掉那裡的、重新 bind。
+// 不拿 MU（lstat 經 daemon 自己的 FUSE 掛載，回答的線不拿 MU）
+void keep_socket(int& s, bool& said) {
+    struct stat st;
+    bool there = lstat(SOCK_PATH.c_str(), &st) == 0;
+    if (there && S_ISSOCK(st.st_mode) && st.st_ino == SOCK_INO) return;
+    if (there && unlink(SOCK_PATH.c_str()) != 0) {
+        if (!said) log(SOCK_PATH + " is not the daemon's socket any more and cannot be removed: " + errstr(errno));
+        said = true;
+        return;
+    }
+    int n = make_listener();
+    if (n < 0) {
+        if (!said) log(SOCK_PATH + " was removed and cannot be made again: " + errstr(errno) + " (tries again every second)");
+        said = true;
+        return;
+    }
+    if (s >= 0) close(s);
+    s = n;
+    said = false;
+    log(SOCK_PATH + (there ? " was replaced by something else" : " was removed") + "; made it again");
+}
+
+void taker(int s) {
+    struct Pending {
+        int c;
+        std::chrono::steady_clock::time_point at;
+    };
+    using clock = std::chrono::steady_clock;
+    std::vector<Pending> pending;
+    auto pause_until = clock::now(), next_check = clock::now() + std::chrono::seconds(1);
+    std::string last_err;
+    auto last_err_at = clock::now() - std::chrono::hours(1);
+    bool said = false;
+    for (;;) {
+        std::vector<pollfd> pf{{WAKE, POLLIN, 0}};
+        size_t n_held = 0, n_watch = 0;
+        {
+            std::lock_guard<std::mutex> g(MU);
+            for (int c : TO_CLOSE) close(c);
+            TO_CLOSE.clear();
+            expire();
+            for (int c : TO_CLOSE) close(c);
+            TO_CLOSE.clear();
+            for (const auto& [t, h] : HELD) pf.push_back({h.conn, POLLIN, 0});
+            n_held = HELD.size();
+            for (const auto& [c, f] : WATCH) pf.push_back({c, POLLIN, 0});
+            n_watch = WATCH.size();
+        }
+        auto now = clock::now();
+        for (size_t i = 0; i < pending.size();)
+            if (now - pending[i].at > std::chrono::milliseconds(PENDING_MS)) {
+                close(pending[i].c);   // 2 秒沒送東西：關掉（只這一條）
+                pending.erase(pending.begin() + static_cast<long>(i));
+            } else {
+                ++i;
+            }
+        size_t p0 = pf.size();
+        for (const auto& p : pending) pf.push_back({p.c, POLLIN, 0});
+        bool listening = s >= 0 && now >= pause_until;
+        if (listening) pf.push_back({s, POLLIN, 0});
+        auto until = next_check;
+        for (const auto& p : pending) until = std::min(until, p.at + std::chrono::milliseconds(PENDING_MS) + std::chrono::milliseconds(1));
+        if (!listening && s >= 0) until = std::min(until, pause_until);
+        long ms = std::chrono::duration_cast<std::chrono::milliseconds>(until - now).count();
+        int r = poll(pf.data(), pf.size(), static_cast<int>(std::clamp(ms, 0L, 1000L)));
+        if (r < 0 && errno != EINTR) {
+            log(".aos/entry/stdio: poll: " + errstr(errno));
+            usleep(100000);
+            continue;
+        }
+        if (clock::now() >= next_check) {
+            keep_socket(s, said);
+            next_check = clock::now() + std::chrono::seconds(1);
+        }
+        if (r <= 0) continue;
+        if (pf[0].revents) {
+            uint64_t n;
+            if (read(WAKE, &n, sizeof n) < 0) {}
+        }
+        for (size_t i = 1; i < 1 + n_held; ++i) {
+            if (!pf[i].revents) continue;
+            std::lock_guard<std::mutex> g(MU);
+            for (auto it = HELD.begin(); it != HELD.end(); ++it)
+                if (it->second.conn == pf[i].fd) {   // 還在表上（沒被 start 拿走）：入口那頭斷了或亂寫，丟掉
+                    drop(it);
+                    break;
+                }
+        }
+        std::vector<std::function<void()>> gone;
+        for (size_t i = 1 + n_held; i < 1 + n_held + n_watch; ++i) {
+            if (!pf[i].revents) continue;
+            char b[256];
+            ssize_t k = recv(pf[i].fd, b, sizeof b, MSG_DONTWAIT);
+            if (k > 0 || (k < 0 && (errno == EAGAIN || errno == EINTR))) continue;   // 送來的字不管；斷了才算
+            std::lock_guard<std::mutex> g(MU);
+            auto it = WATCH.find(pf[i].fd);
+            if (it == WATCH.end()) continue;
+            gone.push_back(std::move(it->second));
+            WATCH.erase(it);
+            close(pf[i].fd);
+        }
+        {
+            std::vector<Pending> keep;
+            for (size_t i = 0; i < pending.size(); ++i)
+                if (!(pf[p0 + i].revents && serve(pending[i].c))) keep.push_back(pending[i]);
+            pending.swap(keep);
+        }
+        if (listening && pf.back().revents) {
+            for (int i = 0; i < 16; ++i) {
+                int c = accept4(s, nullptr, nullptr, SOCK_CLOEXEC | SOCK_NONBLOCK);
+                if (c < 0) {
+                    if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR || errno == ECONNABORTED) break;
+                    // 審查 L2：EMFILE 這類一時的錯不讓這條線停掉；先歇 200 ms（不然聽的 socket 一直可讀、空轉），每種錯 10 秒最多記一行
+                    std::string e = errstr(errno);
+                    if (e != last_err || clock::now() - last_err_at > std::chrono::seconds(10)) {
+                        log(".aos/entry/stdio: accept: " + e + "; tries again in 200 ms");
+                        last_err = e;
+                        last_err_at = clock::now();
+                    }
+                    pause_until = clock::now() + std::chrono::milliseconds(200);
+                    break;
+                }
+                if (pending.size() >= PENDING_MAX) {
+                    std::string busy = "error " + std::to_string(PENDING_MAX) + " connections are already waiting to send their fds; try again later\n";
+                    if (send(c, busy.data(), busy.size(), MSG_NOSIGNAL | MSG_DONTWAIT) < 0) {}
+                    close(c);
+                    continue;
+                }
+                pending.push_back({c, clock::now()});
+            }
+        }
+        for (auto& f : gone) f();   // 不拿 MU：on_drop 要拿表的鎖
+    }
 }
 
 }  // namespace
@@ -225,59 +411,16 @@ void entry_listen(const std::string& sock, int cgfd) {
     struct stat st;
     if (stat(".", &st) == 0) AOS_DEV = st.st_dev;
     if (cgfd >= 0 && fstat(cgfd, &st) == 0) CG_DEV = st.st_dev;
-    int s = socket(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0);
-    sockaddr_un a{};
-    a.sun_family = AF_UNIX;
-    snprintf(a.sun_path, sizeof a.sun_path, "%s", sock.c_str());
-    if (s < 0 || bind(s, reinterpret_cast<sockaddr*>(&a), sizeof a) != 0 || listen(s, 16) != 0) {
+    SOCK_PATH = sock;
+    int s = make_listener();
+    if (s < 0) {
         log("no .aos/entry/stdio (" + errstr(errno) + "): the entry cannot hand stdin/stdout/stderr over and refuses");
-        if (s >= 0) close(s);
         return;
     }
     WAKE = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
-    // 一條線：收新連線（一個一個，一個最多等 2 秒），看著每組等著的那條連線（斷了就丟那組），每秒丟一次等太久的。
-    // daemon 結束時整個行程走，不用收這條線
-    std::thread([s] {
-        for (;;) {
-            std::vector<pollfd> pf{{s, POLLIN, 0}, {WAKE, POLLIN, 0}};
-            {
-                std::lock_guard<std::mutex> g(MU);
-                for (int c : TO_CLOSE) close(c);
-                TO_CLOSE.clear();
-                expire();
-                for (int c : TO_CLOSE) close(c);
-                TO_CLOSE.clear();
-                for (const auto& [t, h] : HELD) pf.push_back({h.conn, POLLIN, 0});
-            }
-            if (poll(pf.data(), pf.size(), 1000) < 0) {
-                if (errno == EINTR) continue;
-                log(".aos/entry/stdio: poll: " + errstr(errno) + "; stops taking fds");
-                return;
-            }
-            if (pf[1].revents) {
-                uint64_t n;
-                if (read(WAKE, &n, sizeof n) < 0) {}
-            }
-            for (size_t i = 2; i < pf.size(); ++i) {
-                if (!pf[i].revents) continue;
-                std::lock_guard<std::mutex> g(MU);
-                for (auto it = HELD.begin(); it != HELD.end(); ++it)
-                    if (it->second.conn == pf[i].fd) {   // 還在表上（沒被 start 拿走）：入口那頭斷了或亂寫，丟掉
-                        drop(it);
-                        break;
-                    }
-            }
-            if (pf[0].revents) {
-                int c = accept4(s, nullptr, nullptr, SOCK_CLOEXEC);
-                if (c < 0) {
-                    if (errno == EINTR || errno == ECONNABORTED || errno == EAGAIN) continue;
-                    log(".aos/entry/stdio: accept: " + errstr(errno) + "; stops taking fds");
-                    return;
-                }
-                serve(c);
-            }
-        }
-    }).detach();
+    // 一條線：收新連線（各條各有 2 秒的期限，互不阻擋：審查 L1）、看著每組等著的那條連線（斷了就丟那組）、看著起了的那隻的連線
+    // （斷了就殺那隻：審查 L5）、每秒丟一次等太久的、每秒看一次 socket 節點還在不在（審查 L2）。daemon 結束時整個行程走，不用收這條線
+    std::thread(taker, s).detach();
 }
 
 std::string entry_take(const std::string& token, std::shared_ptr<StdioFds>& out) {
@@ -289,12 +432,25 @@ std::string entry_take(const std::string& token, std::shared_ptr<StdioFds>& out)
                ".aos/entry/stdio, used already, or older than " + std::to_string(HELD_SECONDS) + " s)";
     out = std::make_shared<StdioFds>();
     for (int i = 0; i < 3; ++i) out->fd[i] = it->second.fd[i];
-    TO_CLOSE.push_back(it->second.conn);
+    out->conn = it->second.conn;   // start 起得來就交給 entry_watch；不然跟著這組關（經收 fd 的線）
     HELD.erase(it);
     wake_taker();
     return "";
 }
 
-StdioFds::~StdioFds() { close3(fd); }
+void entry_watch(int conn, std::function<void()> on_drop) {
+    std::lock_guard<std::mutex> g(MU);
+    WATCH[conn] = std::move(on_drop);
+    wake_taker();
+}
+
+StdioFds::~StdioFds() {
+    close3(fd);
+    if (conn >= 0) {
+        std::lock_guard<std::mutex> g(MU);
+        TO_CLOSE.push_back(conn);
+        wake_taker();
+    }
+}
 
 }  // namespace d2

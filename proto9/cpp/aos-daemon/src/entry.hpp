@@ -3,6 +3,7 @@
 
 #include "common.hpp"
 
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -15,6 +16,7 @@ namespace d2 {
 // start 時從 .aos/entry/stdio 拿到的 stdin/stdout/stderr（daemon 這邊的複本，close-on-exec）；最後一個放手時關掉
 struct StdioFds {
     int fd[3] = {-1, -1, -1};
+    int conn = -1;   // 交來的那條連線（start 起得來就交給 entry_watch；沒交出去的跟著這組一起關）
     StdioFds() = default;
     StdioFds(const StdioFds&) = delete;
     StdioFds& operator=(const StdioFds&) = delete;
@@ -32,11 +34,15 @@ void entry_proc_nodes(aos::procfs::Fs& fs, const std::string& dir);
 void entry_listen(const std::string& sock, int cgfd);
 // start 的設定寫了 "stdio": token：拿走那一組（用過就沒了）。回 "" 或 "StdioUnknown …"
 std::string entry_take(const std::string& token, std::shared_ptr<StdioFds>& out);
+// 審查 L5（11-30【擬】）：start 起得來之後，交 fd 的那條連線由收 fd 的線看著；連線一斷（入口結束、被 SIGKILL）就叫 on_drop 一次
+// （在那條線上、不拿任何鎖叫）。conn 從此歸那條線關
+void entry_watch(int conn, std::function<void()> on_drop);
 
 inline const char* const ROOT_DESCRIPTION =
     "aos-daemon: a daemon's directory (status, ctl, events, procs/). Entry: .aos/exec CMD [ARGS...] starts CMD as a "
-    "top-level proc of this daemon, in the foreground: CMD gets the caller's stdin, stdout and stderr (handed to the "
-    "daemon over .aos/entry/stdio), the entry waits for it and exits with its code (128+N when killed by signal N; "
+    "top-level proc of this daemon, in the foreground: CMD gets the caller's stdin, stdout and stderr (terminals, sockets "
+    "and /dev/null are handed to the daemon over .aos/entry/stdio; regular files and pipes are relayed by the entry "
+    "through a socket pair), the entry waits for it and exits with its code (128+N when killed by signal N; "
     "125 = nothing was started, the reason on stderr), then forgets it (forget -k). SIGINT, SIGTERM, SIGHUP, SIGQUIT "
     "are passed on (ctl kill). The proc's config is the daemon's exec_template (daemon config; served as "
     ".aos/entry/template.json) or the file named by AOS_EXEC_CONFIG, plus name, argv and stdio. CMD is an absolute "
