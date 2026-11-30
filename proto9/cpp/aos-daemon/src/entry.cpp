@@ -1,4 +1,4 @@
-// entry.cpp：daemon 自己擺的入口（T3，11-30【擬】）——.aos/exec 與 procs/<名>/.aos/exec（靜態的 aos-daemon-entry）、宣告、範本（exec_template）、收呼叫者 stdin/stdout/stderr 的 socket（.aos/entry/stdio）與等著被 start 拿走的 fd。
+// entry.cpp：daemon 自己擺的入口（T3，11-30【擬】）——.aos/exec 與 procs/<名>/.aos/exec（靜態的 aos-daemon-entry）、宣告、範本（exec_template）、收呼叫者 stdin/stdout/stderr 與開轉送管子的 socket（.aos/entry/stdio）、等著被 start 拿走的 fd。
 #include "common.hpp"
 #include "entry.hpp"
 
@@ -77,7 +77,8 @@ void expire() {
 // 一個交來的 fd 收不收。收的只有 socket、終端機、/dev/null 一類（1 號主設備的 null、zero、full、random、urandom）。
 // 審查 M1（11-30）：普通檔、管子（匿名的也一樣）、FIFO、塊設備、其他字元設備，proc 能經 /proc/self/fd/N 用比這個 fd 大的權限
 // 再開一次（uid 0 的 proc 擁有呼叫者的檔：唯讀交來的檔開成可寫、只准附加的 log 開成可讀；fchmod 也行），所以不收——
-// 入口自己把這幾種轉成 socket（entry/entry.c）。socket 再開是 ENXIO；終端機照交（README「入口」寫了 CMD 拿到終端機能做的事）。
+// 入口要這幾種轉，管子由 daemon 開（審查第二輪；daemon 分不出送來的管子是新開的還是呼叫者自己的，所以送來的管子一律不收）。
+// socket 再開是 ENXIO；終端機照交（README「入口」寫了 CMD 拿到終端機能做的事）。
 // 另外：夾、O_PATH、daemon 自己的目錄與 cgroup 夾上的檔不收（daemon 目錄裡的檔（ctl）交出去就等於把 ctl 交給那隻 proc）
 std::string fd_problem(int fd, const char* what) {
     struct stat st;
@@ -106,8 +107,8 @@ std::string fd_problem(int fd, const char* what) {
     }
     return std::string(what) + " is " + kind +
            ": the proc could open it again through /proc/self/fd with more access than this fd gives (write a file handed "
-           "over for reading, read one handed over for appending); hand over a socket instead (the daemon's entry relays "
-           "files and pipes through a socket pair)";
+           "over for reading, read one handed over for appending); ask for a pipe instead (\"stdio pipe ...\": the daemon "
+           "makes it, and the daemon's entry copies between it and the caller's fd)";
 }
 
 std::string hex_token() {
@@ -128,7 +129,48 @@ std::string hex_token() {
     return t;
 }
 
-// 一個讀得了的連線（非阻塞）：收一則（3 個 fd），回 "ok <token>\n" 或 "error <原因>\n"。回 false＝還沒東西（照舊等）；
+// 審查第二輪（11-30【擬】）：要轉的串流，管子由 daemon 開。proc 拿這一頭，入口拿另一頭；proc 經 /proc/self/fd/N 再開只開得到
+// 這條管子（不是呼叫者的檔或管子），所以 M1 照樣擋住，而 /dev/stdout 這類照用、讀的人走了照樣 SIGPIPE。
+// 權限給 0666：管子的 inode 屬於 daemon 的 uid，uid 5 的 proc 再開自己的 /proc/self/fd/1 要過這一關；別人要碰到這條管子得先
+// 進得了拿著它的行程的 /proc/<PID>/fd（ptrace 的規矩），所以不多給誰什麼
+bool relay_pipe(int p[2]) {
+    if (pipe2(p, O_CLOEXEC) != 0) return false;
+    if (fchmod(p[0], 0666) != 0) {}
+    return true;
+}
+
+// 收到的那則的字："stdio"（舊的寫法＝fd fd fd）或 "stdio S0 S1 S2"，S 是 fd（附一個 fd）或 pipe（daemon 開管子），
+// S2 也可以是 pipe1（stderr 跟 stdout 同一條管子：stdout 要是 pipe）。回 "" 或原因；spec[i]：0＝fd、1＝pipe、2＝pipe1
+std::string parse_spec(const char* data, size_t n, int spec[3]) {
+    std::string t(data, n);
+    std::vector<std::string> w;
+    size_t i = 0;
+    while (i < t.size()) {
+        size_t j = t.find(' ', i);
+        if (j == std::string::npos) j = t.size();
+        if (j > i) w.push_back(t.substr(i, j - i));
+        i = j + 1;
+    }
+    const char* form = "send \"stdio\" with 3 fds, or \"stdio S0 S1 S2\" (S: fd, pipe; S2 may be pipe1) with one fd per fd";
+    if (w.empty() || w[0] != "stdio") return form;
+    if (w.size() == 1) {
+        spec[0] = spec[1] = spec[2] = 0;
+        return "";
+    }
+    if (w.size() != 4) return form;
+    for (int k = 0; k < 3; ++k) {
+        const std::string& x = w[1 + k];
+        if (x == "fd") spec[k] = 0;
+        else if (x == "pipe") spec[k] = 1;
+        else if (x == "pipe1" && k == 2) spec[k] = 2;
+        else return form;
+    }
+    if (spec[2] == 2 && spec[1] != 1) return "pipe1 (stderr on stdout's pipe) needs stdout to be pipe";
+    return "";
+}
+
+// 一個讀得了的連線（非阻塞）：收一則，回 "ok <token>\n"（要了管子的，附上入口那一頭：stdin 是寫的那頭加一份讀的那頭（入口拿來
+// 看 CMD 結束時還剩多少沒讀），stdout、stderr 是讀的那頭；pipe1 不另附）或 "error <原因>\n"。回 false＝還沒東西（照舊等）；
 // true＝這條處理完了（放進 HELD，或回了 error、關掉）
 bool serve(int c) {
     char data[64];
@@ -156,12 +198,52 @@ bool serve(int c) {
             }
         }
     std::string reply;
-    if ((m.msg_flags & MSG_CTRUNC) || fds.size() != 3) reply = "error send exactly 3 fds (stdin, stdout, stderr)";
-    else {
+    int spec[3] = {0, 0, 0};
+    if (m.msg_flags & MSG_TRUNC) reply = "error the request is longer than 64 bytes";
+    else reply = parse_spec(data, static_cast<size_t>(n), spec);
+    if (!reply.empty() && reply.compare(0, 6, "error ") != 0) reply = "error " + reply;
+    int want = 0;
+    for (int s : spec) want += s == 0;
+    if (reply.empty() && ((m.msg_flags & MSG_CTRUNC) || static_cast<int>(fds.size()) != want))
+        reply = "error send exactly one fd for each stream given as fd (" + std::to_string(want) + " here; got " +
+                std::to_string(fds.size()) + ")";
+    int proc[3] = {-1, -1, -1};   // proc 那邊的三個
+    std::vector<int> back;        // 給入口的（要了管子的那幾頭）
+    if (reply.empty()) {
         const char* what[3] = {"stdin", "stdout", "stderr"};
+        size_t next = 0;
+        for (int i = 0; i < 3 && reply.empty(); ++i)
+            if (spec[i] == 0) {
+                std::string p = fd_problem(fds[next], what[i]);
+                if (!p.empty()) reply = "error " + p;
+                proc[i] = fds[next++];
+            }
         for (int i = 0; i < 3 && reply.empty(); ++i) {
-            std::string p = fd_problem(fds[i], what[i]);
-            if (!p.empty()) reply = "error " + p;
+            int p[2];
+            if (spec[i] == 2) {
+                proc[i] = fcntl(proc[1], F_DUPFD_CLOEXEC, 0);
+                if (proc[i] < 0) reply = "error dup: " + errstr(errno);
+            } else if (spec[i] == 1) {
+                if (!relay_pipe(p)) {
+                    reply = "error pipe: " + errstr(errno);
+                } else if (i == 0) {
+                    proc[0] = p[0];
+                    back.push_back(p[1]);
+                    int r = fcntl(p[0], F_DUPFD_CLOEXEC, 0);
+                    if (r < 0) reply = "error dup: " + errstr(errno);
+                    else back.push_back(r);
+                } else {
+                    proc[i] = p[1];
+                    back.push_back(p[0]);
+                }
+            }
+        }
+        if (!reply.empty()) {
+            // 收來的 fd 下面整批關；這裡只關自己開的（spec 不是 fd 的那幾個）
+            for (int i = 0; i < 3; ++i)
+                if (spec[i] != 0 && proc[i] >= 0) close(proc[i]);
+            for (int b : back) close(b);
+            back.clear();
         }
     }
     if (reply.empty()) {
@@ -173,23 +255,71 @@ bool serve(int c) {
                 reply = "error " + std::to_string(HELD_MAX) + " fd sets are already waiting for their start; try again later";
             else if (!t.empty())
                 // 回 token 之前就放進表：入口一拿到就可能寫 start，那時一定要找得到
-                HELD[t] = Held{{fds[0], fds[1], fds[2]}, c, std::chrono::steady_clock::now()};
+                HELD[t] = Held{{proc[0], proc[1], proc[2]}, c, std::chrono::steady_clock::now()};
         }
         if (reply.empty()) {
             std::string ok = "ok " + t + "\n";
-            if (send(c, ok.data(), ok.size(), MSG_NOSIGNAL | MSG_DONTWAIT) != static_cast<ssize_t>(ok.size())) {
+            iovec oi{ok.data(), ok.size()};
+            msghdr om{};
+            om.msg_iov = &oi;
+            om.msg_iovlen = 1;
+            alignas(cmsghdr) char ob[CMSG_SPACE(sizeof(int) * 4)];
+            if (!back.empty()) {
+                memset(ob, 0, sizeof ob);
+                om.msg_control = ob;
+                om.msg_controllen = CMSG_SPACE(sizeof(int) * back.size());
+                cmsghdr* h = CMSG_FIRSTHDR(&om);
+                h->cmsg_level = SOL_SOCKET;
+                h->cmsg_type = SCM_RIGHTS;
+                h->cmsg_len = CMSG_LEN(sizeof(int) * back.size());
+                memcpy(CMSG_DATA(h), back.data(), sizeof(int) * back.size());
+            }
+            ssize_t w = sendmsg(c, &om, MSG_NOSIGNAL | MSG_DONTWAIT);
+            // 入口那幾頭交出去了（或交不出去）：daemon 的複本馬上關，不然 stdin 永遠不到底、stdout 的讀的人永遠在
+            for (int b : back) close(b);
+            if (w != static_cast<ssize_t>(ok.size())) {
                 std::lock_guard<std::mutex> g(MU);
                 auto it = HELD.find(t);
                 if (it != HELD.end()) drop(it);   // 連線由這條線下一圈關
             }
             return true;
         }
+        for (int i = 0; i < 3; ++i)
+            if (spec[i] != 0 && proc[i] >= 0) close(proc[i]);
+        for (int b : back) close(b);
     }
     for (int fd : fds) close(fd);
     reply += "\n";
     if (send(c, reply.data(), reply.size(), MSG_NOSIGNAL | MSG_DONTWAIT) < 0) {}
     close(c);
     return true;
+}
+
+// 審查第二輪 L-e：當場拒的連線，先把對方已經送來的收掉（帶來的 fd 關掉）再關。對方送的那則還在這頭沒讀就關，對方讀回覆時
+// 拿到的是 ECONNRESET、看不到 error 那句
+void refuse(int c, const std::string& line) {
+    if (send(c, line.data(), line.size(), MSG_NOSIGNAL | MSG_DONTWAIT) < 0) {}
+    shutdown(c, SHUT_WR);
+    for (int i = 0; i < 4; ++i) {
+        char data[64];
+        alignas(cmsghdr) char cbuf[CMSG_SPACE(sizeof(int) * 8)];
+        iovec io{data, sizeof data};
+        msghdr m{};
+        m.msg_iov = &io;
+        m.msg_iovlen = 1;
+        m.msg_control = cbuf;
+        m.msg_controllen = sizeof cbuf;
+        ssize_t n = recvmsg(c, &m, MSG_CMSG_CLOEXEC | MSG_DONTWAIT);
+        if (n <= 0) break;
+        for (cmsghdr* h = CMSG_FIRSTHDR(&m); h; h = CMSG_NXTHDR(&m, h))
+            if (h->cmsg_level == SOL_SOCKET && h->cmsg_type == SCM_RIGHTS)
+                for (size_t k = 0; k < (h->cmsg_len - CMSG_LEN(0)) / sizeof(int); ++k) {
+                    int fd;
+                    memcpy(&fd, CMSG_DATA(h) + k * sizeof(int), sizeof fd);
+                    close(fd);
+                }
+    }
+    close(c);
 }
 
 // 在 SOCK_PATH bind 一個新的（非阻塞）；回 fd 或 -1（errno 照留）。SOCK_INO 記下節點
@@ -334,9 +464,7 @@ void taker(int s) {
                     break;
                 }
                 if (pending.size() >= PENDING_MAX) {
-                    std::string busy = "error " + std::to_string(PENDING_MAX) + " connections are already waiting to send their fds; try again later\n";
-                    if (send(c, busy.data(), busy.size(), MSG_NOSIGNAL | MSG_DONTWAIT) < 0) {}
-                    close(c);
+                    refuse(c, "error " + std::to_string(PENDING_MAX) + " connections are already waiting to send their fds; try again later\n");
                     continue;
                 }
                 pending.push_back({c, clock::now()});

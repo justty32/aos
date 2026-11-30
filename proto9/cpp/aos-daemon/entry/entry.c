@@ -8,11 +8,13 @@
 //   Foreground: CMD gets this process's stdin, stdout and stderr (handed to the daemon over .aos/entry/stdio);
 //   the entry waits for "exit NAME" on events, then "forget -k NAME".
 //   Terminals, sockets and /dev/null (zero, full, random, urandom) are handed over as they are. Regular files, pipes,
-//   FIFOs, block devices and other character devices are relayed: CMD gets one end of a socket pair and the entry
-//   copies between it and the caller's fd (review M1, 11-30: through /proc/self/fd/N a proc could open those again
-//   with more access than the fd gives; a socket cannot be opened that way). When stdin is a regular file, what CMD
-//   did not read is given back (the file position is moved back), so `while read` loops keep working.
-//   Exit: CMD's code; 128+N when it was killed by signal N; 125 when nothing was started (reason on stderr).
+//   FIFOs, block devices and other character devices are relayed: the daemon makes a pipe, CMD gets one end and the
+//   entry copies between the other end and the caller's fd (review M1, 11-30: through /proc/self/fd/N a proc could
+//   open the caller's file or pipe again with more access than the fd gives; opened that way the daemon's pipe is only
+//   that pipe again. Review 2: a socket pair, used before, broke /dev/stdout and SIGPIPE). When stdin is a regular file,
+//   what CMD did not read is given back (the file position is moved back), so `while read` loops keep working.
+//   Exit: CMD's code; 128+N when it was killed by signal N; 1 when CMD exited 0 but a read or write on the caller's fd
+//   failed (a note says which); 125 when nothing was started (reason on stderr).
 //   SIGINT, SIGTERM, SIGHUP, SIGQUIT are passed on with "kill NAME SIG".
 // It finds the daemon's directory from where it lies (the folder of argv[0], or the current folder when argv[0]
 // has no "/", which is how aos-exec runs it), so it only ever talks to the ctl next to it.
@@ -26,7 +28,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <linux/kcmp.h>
-#include <linux/sockios.h>
 #include <sys/ioctl.h>
 #include <sys/random.h>
 #include <sys/socket.h>
@@ -242,20 +243,24 @@ static int read_ns_uid(int k) {
     return uid;
 }
 
-/* ---------- relaying files and pipes (review M1, 11-30) ---------- */
+/* ---------- relaying files and pipes (review M1; review 2, 11-30: through pipes the daemon makes) ---------- */
 #define RBUF 65536
 typedef struct {
     int on;          /* this stream is relayed */
-    int in;          /* 1: stdin (caller's fd 0 -> socket), 0: stdout/stderr (socket -> caller's fd) */
-    int src, dst;    /* read from / write to */
-    int peer;        /* stdin from a regular file: our copy of CMD's end (SIOCINQ: what CMD has not read); else -1 */
+    int in;          /* 1: stdin (caller's fd 0 -> pipe), 0: stdout/stderr (pipe -> caller's fd) */
+    int src, dst;    /* read from / write to (-1 once closed) */
+    int peer;        /* stdin from a regular file: a copy of the pipe's read end (FIONREAD: what CMD has not read); else -1 */
     int dst_whole;   /* dst is a regular file or a block device: write all at once (it does not block on space) */
-    int eof, done;
+    int done;
+    long long total; /* stdin: bytes read from the caller so far */
+    long long owed;  /* stdout/stderr when CMD has exited: bytes that were in the pipe then (copied with no time limit) */
     char* buf;
     size_t off, len;
 } Relay;
 static Relay RL[3];
-static int GIVE[3] = {0, 1, 2};   /* the fds handed to the daemon */
+static int SPEC[3];          /* per stream: 0 = hand the fd over as it is, 1 = relay through a pipe, 2 = stderr on stdout's pipe */
+static int IOERR = 0;        /* a read or a write on the caller's fd failed (review 2, L-a) */
+static const char* const STREAM[3] = {"stdin", "stdout", "stderr"};
 
 /* 1 = relay this fd; 0 = hand it over as it is (terminals, sockets, /dev/null and its kin; also what the daemon
    refuses anyway, such as directories and O_PATH, so that its reason is the one shown) */
@@ -273,76 +278,92 @@ static int to_relay(int fd) {
     return S_ISREG(st.st_mode) || S_ISFIFO(st.st_mode) || S_ISBLK(st.st_mode);
 }
 
+static int is_reg(int fd) {
+    struct stat st;
+    return fstat(fd, &st) == 0 && S_ISREG(st.st_mode);
+}
+
 static int whole_writes(int fd) {
     struct stat st;
     return fstat(fd, &st) == 0 && (S_ISREG(st.st_mode) || S_ISBLK(st.st_mode));
 }
 
-/* socket pairs for the fds that are relayed; GIVE[] = what goes to the daemon */
-static void relay_setup(void) {
-    int r[3];
-    for (int i = 0; i < 3; ++i) r[i] = to_relay(i);
-    /* stdout and stderr the same open file (`> f 2>&1`): one socket for both, so their order stays as CMD wrote it */
-    int same12 = r[1] && r[2] && syscall(SYS_kcmp, getpid(), getpid(), KCMP_FILE, 1, 2) == 0;
+/* `>> f 2>> f`: stdout and stderr are two opens of the same regular file, both appending, with the same flags. Every
+   write goes to the end of the file through either, so one pipe for both keeps CMD's order and writes the same bytes
+   (review 2, L-c; only fd 2's own file position is not moved, which appending writes do not use) */
+static int same_append(void) {
+    struct stat a, b;
+    int fa = fcntl(1, F_GETFL), fb = fcntl(2, F_GETFL);
+    return fa >= 0 && fa == fb && (fa & O_APPEND) && fstat(1, &a) == 0 && fstat(2, &b) == 0 && S_ISREG(a.st_mode) &&
+           S_ISREG(b.st_mode) && a.st_dev == b.st_dev && a.st_ino == b.st_ino;
+}
+
+/* which streams are relayed; stdout and stderr the same open file (`> f 2>&1`, by kcmp) or two appending opens of one
+   file: one pipe for both, so their order stays as CMD wrote it */
+static void relay_plan(void) {
+    for (int i = 0; i < 3; ++i) SPEC[i] = to_relay(i);
+    if (SPEC[1] && SPEC[2] && (syscall(SYS_kcmp, getpid(), getpid(), KCMP_FILE, 1, 2) == 0 || same_append())) SPEC[2] = 2;
+}
+
+/* the daemon's pipe ends (in stream order: stdin's write end and a copy of its read end, stdout's read end, stderr's
+   read end) */
+static void relay_take(const int* got) {
+    int k = 0;
     for (int i = 0; i < 3; ++i) {
-        if (!r[i]) continue;
-        if (i == 2 && same12) {
-            GIVE[2] = GIVE[1];
-            continue;
-        }
-        int sv[2];
-        if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, sv) != 0) die("socketpair: %s", strerror(errno));
+        if (SPEC[i] != 1) continue;
         Relay* x = &RL[i];
         x->on = 1;
         x->in = i == 0;
         x->peer = -1;
         x->buf = malloc(RBUF);
         if (!x->buf) die("out of memory");
-        fcntl(sv[0], F_SETFL, O_NONBLOCK);   /* our end only; the caller's fd keeps its flags (others may share it) */
         if (x->in) {
-            shutdown(sv[1], SHUT_WR);   /* CMD only reads its stdin */
             x->src = 0;
-            x->dst = sv[0];
-            struct stat st;
-            if (fstat(0, &st) == 0 && S_ISREG(st.st_mode) && (x->peer = dup(sv[1])) >= 0)
-                fcntl(x->peer, F_SETFD, FD_CLOEXEC);
+            x->dst = got[k++];
+            int rd = got[k++];
+            if (is_reg(0)) x->peer = rd;
+            else close(rd);
+            fcntl(x->dst, F_SETFL, O_NONBLOCK);   /* our end only; the caller's fd keeps its flags (others may share it) */
         } else {
-            shutdown(sv[1], SHUT_RD);   /* CMD only writes its stdout/stderr */
-            x->src = sv[0];
+            x->src = got[k++];
             x->dst = i;
             x->dst_whole = whole_writes(i);
+            fcntl(x->src, F_SETFL, O_NONBLOCK);
         }
-        GIVE[i] = sv[1];
     }
-}
-
-/* after the hand-over: CMD's ends are the daemon's now (our copies would keep CMD's stdout from ending) */
-static void relay_close_given(void) {
-    for (int i = 0; i < 3; ++i)
-        if (GIVE[i] != i && (i != 2 || GIVE[2] != GIVE[1])) close(GIVE[i]);
 }
 
 static void relay_finish(Relay* x) {
     x->done = 1;
-    x->len = 0;
     if (x->in) {
-        shutdown(x->dst, SHUT_WR);   /* CMD reads EOF */
+        /* CMD reads EOF (len is kept: what was not sent is given back) */
+        if (x->dst >= 0) close(x->dst);
+        x->dst = -1;
     } else {
-        /* CMD's next write gets EPIPE / SIGPIPE, as with the caller's own pipe (a close with unread data would give
-           it ECONNRESET instead) */
-        shutdown(x->src, SHUT_RD);
+        /* no reader left: CMD's next write gets SIGPIPE (EPIPE when it ignores it), as with the caller's own pipe */
+        x->len = 0;
+        if (x->src >= 0) close(x->src);
+        x->src = -1;
     }
 }
 
 /* one step after poll said the side we wait on is ready */
-static void relay_step(Relay* x) {
+static void relay_step(int i) {
+    Relay* x = &RL[i];
     if (x->len == 0) {
         ssize_t k = read(x->src, x->buf, RBUF);
         if (k > 0) {
             x->off = 0;
             x->len = (size_t)k;
-        } else if (k == 0 || (errno != EAGAIN && errno != EINTR)) {
-            x->eof = 1;
+            if (x->in) x->total += k;
+            else if (x->owed > 0) x->owed -= k;
+        } else if (k == 0) {
+            relay_finish(x);
+        } else if (errno != EAGAIN && errno != EINTR) {
+            if (x->in) {
+                note("reading the caller's stdin failed: %s; CMD sees the end of its input there", strerror(errno));
+                IOERR = 1;
+            }
             relay_finish(x);
         }
         return;
@@ -354,11 +375,18 @@ static void relay_step(Relay* x) {
         x->off += (size_t)k;
         x->len -= (size_t)k;
     } else if (k < 0 && errno != EAGAIN && errno != EINTR) {
-        relay_finish(x);   /* the reader went away (EPIPE) or the fd cannot be written: drop the rest */
+        /* stdin: CMD closed it or ended (EPIPE). stdout/stderr: EPIPE = the caller's reader went away (as in a pipeline,
+           nothing to say); any other error (ENOSPC, EFBIG, EIO) loses output, so say so and fail the run (review 2, L-a) */
+        if (!x->in && errno != EPIPE) {
+            note("writing %s of %s to the caller's fd failed: %s; the rest of it is dropped (CMD gets SIGPIPE or EPIPE when it "
+                 "writes more)", STREAM[i], NAME, strerror(errno));
+            IOERR = 1;
+        }
+        relay_finish(x);
     }
 }
 
-/* adds the relays' poll entries; which[] = the relay of each */
+/* adds the relays' poll entries; which[] = the stream of each */
 static int relay_poll(struct pollfd* pf, int* which, int only_out) {
     int n = 0;
     for (int i = 0; i < 3; ++i) {
@@ -372,49 +400,116 @@ static int relay_poll(struct pollfd* pf, int* which, int only_out) {
     return n;
 }
 
-/* CMD is gone: stdin stops; what it did not read of a regular file is given back (the file position moves back) */
+/* CMD is gone: stdin stops; what it did not read of a regular file is given back (the file position moves back by what
+   the entry still holds plus what is in the pipe, never by more than the entry read: CMD can write into its own stdin
+   pipe through /proc/self/fd/0) */
 static void relay_stop_stdin(void) {
     Relay* x = &RL[0];
     if (!x->on) return;
     if (x->peer >= 0) {
         int q = 0;
-        long back = (long)x->len;
-        if (ioctl(x->peer, SIOCINQ, &q) == 0 && q > 0) back += q;
-        if (back > 0 && lseek(0, -back, SEEK_CUR) < 0) note("could not give back %ld unread bytes of stdin: %s", back, strerror(errno));
+        long long back = (long long)x->len;
+        if (ioctl(x->peer, FIONREAD, &q) == 0 && q > 0) back += q;
+        if (back > x->total) back = x->total;
+        if (back > 0 && lseek(0, (off_t)-back, SEEK_CUR) < 0)
+            note("could not give back %lld unread bytes of stdin: %s", back, strerror(errno));
         close(x->peer);
         x->peer = -1;
     }
     if (!x->done) relay_finish(x);
 }
 
-/* CMD is gone: copy what is left of stdout/stderr until their sockets end (forget -k has killed what CMD left).
-   Gives up when nothing came for 2 s while waiting to read (a child outside any cgroup may hold the socket), or on a
-   forwarded signal; waiting for the caller's reader has no time limit */
+static long ms_left(const struct timespec* end) {
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return (long)(end->tv_sec - now.tv_sec) * 1000 + (end->tv_nsec - now.tv_nsec) / 1000000;
+}
+
+/* CMD is gone (forget -k has killed what it left, when the proc has a cgroup): copy what is left of stdout/stderr until
+   their pipes end. What was in the pipes when CMD had exited is copied with no time limit (the caller's reader may be
+   slow, `| less`); anything more can only come from processes CMD left (no cgroup), and is copied for 2 s in all
+   (review 2, L-d), then cut off with a note. Stops at once on a forwarded signal */
 static void relay_drain(const sigset_t* open_mask) {
+    for (int i = 1; i < 3; ++i) {
+        Relay* x = &RL[i];
+        int q = 0;
+        if (x->on && !x->done && ioctl(x->src, FIONREAD, &q) == 0 && q > 0) x->owed = q;
+    }
+    struct timespec end;
+    clock_gettime(CLOCK_MONOTONIC, &end);
+    end.tv_sec += 2;
     for (;;) {
+        if (GOT) return;
+        long left = ms_left(&end);
         struct pollfd pf[3];
-        int which[3];
-        int n = relay_poll(pf, which, 1);
-        if (n == 0 || GOT) return;
-        int reading = 1;
-        for (int j = 0; j < n; ++j)
-            if (pf[j].events == POLLOUT) reading = 0;
-        struct timespec t = {2, 0};
-        int r = ppoll(pf, (nfds_t)n, reading ? &t : NULL, open_mask);
+        int which[3], n = 0, timed = 0;
+        for (int i = 1; i < 3; ++i) {
+            Relay* x = &RL[i];
+            if (!x->on || x->done) continue;
+            if (x->len == 0 && x->owed <= 0) {
+                if (left <= 0) {
+                    note("%s of %s: something it left (no cgroup to end it) still held it 2 s after %s exited; cut off (its "
+                         "next write gets SIGPIPE or EPIPE)", STREAM[i], NAME, NAME);
+                    relay_finish(x);
+                    continue;
+                }
+                timed = 1;
+            }
+            pf[n].fd = x->len ? x->dst : x->src;
+            pf[n].events = x->len ? POLLOUT : POLLIN;
+            pf[n].revents = 0;
+            which[n++] = i;
+        }
+        if (n == 0) return;
+        struct timespec t = {left > 0 ? left / 1000 : 0, left > 0 ? (left % 1000) * 1000000L : 0};
+        int r = ppoll(pf, (nfds_t)n, timed ? &t : NULL, open_mask);
         if (r < 0 && errno == EINTR) continue;
         if (r < 0) return;
-        if (r == 0) {
-            note("stdout/stderr of %s did not end 2 s after it exited (something it started still holds them); the rest is dropped", NAME);
-            return;
-        }
         for (int j = 0; j < n; ++j)
-            if (pf[j].revents) relay_step(&RL[which[j]]);
+            if (pf[j].revents) relay_step(which[j]);
     }
 }
 
 /* ---------- handing stdin/stdout/stderr to the daemon ---------- */
-/* returns the connection: it stays open until the entry exits (the daemon drops the fds when it closes before the
-   start; after the start, the daemon kills the proc when it closes while the proc is alive: review L5) */
+/* one reply from .aos/entry/stdio (fds in got[], *ng of them); the length or -1 with errno. ECONNRESET means the
+   daemon closed with our message unread (it refused us at once); the reply is still queued, so read once more (review 2,
+   L-e) */
+static ssize_t get_reply(int s, char* rep, size_t n, int* got, int* ng, int flags) {
+    for (int tries = 0;; ++tries) {
+        char cbuf[CMSG_SPACE(sizeof(int) * 4)];
+        struct iovec io = {rep, n - 1};
+        struct msghdr m;
+        memset(&m, 0, sizeof m);
+        m.msg_iov = &io;
+        m.msg_iovlen = 1;
+        m.msg_control = cbuf;
+        m.msg_controllen = sizeof cbuf;
+        ssize_t r = recvmsg(s, &m, MSG_CMSG_CLOEXEC | flags);
+        if (r < 0 && errno == EINTR) continue;
+        if (r < 0 && errno == ECONNRESET && tries < 2) continue;
+        if (r < 0) return r;
+        *ng = 0;
+        for (struct cmsghdr* h = CMSG_FIRSTHDR(&m); h; h = CMSG_NXTHDR(&m, h))
+            if (h->cmsg_level == SOL_SOCKET && h->cmsg_type == SCM_RIGHTS) {
+                int k = (int)((h->cmsg_len - CMSG_LEN(0)) / sizeof(int));
+                for (int i = 0; i < k; ++i) {
+                    int fd;
+                    memcpy(&fd, CMSG_DATA(h) + (size_t)i * sizeof(int), sizeof fd);
+                    if (*ng < 4) got[(*ng)++] = fd;
+                    else close(fd);
+                }
+            }
+        rep[r] = 0;
+        char* nl = strchr(rep, '\n');
+        if (nl) *nl = 0;
+        return r;
+    }
+}
+
+/* asks per stream for "fd" (sends that fd: terminals, sockets, /dev/null) or "pipe" (the daemon makes a pipe, keeps the
+   proc's end and sends ours back; "pipe1" = stderr on stdout's pipe). Returns the connection: it stays open until the
+   entry exits (the daemon drops the fds when it closes before the start; after the start, the daemon kills the proc
+   when it closes while the proc is alive: review L5) */
 static int hand_over(char* token, size_t tn) {
     int s = socket(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0);
     if (s < 0) die("socket: %s", strerror(errno));
@@ -427,34 +522,50 @@ static int hand_over(char* token, size_t tn) {
         die("cannot reach the daemon's .aos/entry/stdio: %s", strerror(errno));
     struct timeval tv = {5, 0};
     setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
-    int fds[3] = {GIVE[0], GIVE[1], GIVE[2]};
+    static const char* const W[3] = {"fd", "pipe", "pipe1"};
+    char req[64];
+    snprintf(req, sizeof req, "stdio %s %s %s", W[SPEC[0]], W[SPEC[1]], W[SPEC[2]]);
+    int fds[3], nf = 0;
+    for (int i = 0; i < 3; ++i)
+        if (SPEC[i] == 0) fds[nf++] = i;
     char cbuf[CMSG_SPACE(sizeof fds)];
     memset(cbuf, 0, sizeof cbuf);
-    struct iovec io = {(void*)"stdio", 5};
+    struct iovec io = {req, strlen(req)};
     struct msghdr m;
     memset(&m, 0, sizeof m);
     m.msg_iov = &io;
     m.msg_iovlen = 1;
-    m.msg_control = cbuf;
-    m.msg_controllen = sizeof cbuf;
-    struct cmsghdr* c = CMSG_FIRSTHDR(&m);
-    c->cmsg_level = SOL_SOCKET;
-    c->cmsg_type = SCM_RIGHTS;
-    c->cmsg_len = CMSG_LEN(sizeof fds);
-    memcpy(CMSG_DATA(c), fds, sizeof fds);
-    if (sendmsg(s, &m, MSG_NOSIGNAL) < 0) die("cannot hand stdin/stdout/stderr to the daemon: %s", strerror(errno));
+    if (nf) {
+        m.msg_control = cbuf;
+        m.msg_controllen = CMSG_SPACE(sizeof(int) * (size_t)nf);
+        struct cmsghdr* c = CMSG_FIRSTHDR(&m);
+        c->cmsg_level = SOL_SOCKET;
+        c->cmsg_type = SCM_RIGHTS;
+        c->cmsg_len = CMSG_LEN(sizeof(int) * (size_t)nf);
+        memcpy(CMSG_DATA(c), fds, sizeof(int) * (size_t)nf);
+    }
     char rep[256];
-    ssize_t r;
-    do r = recv(s, rep, sizeof rep - 1, 0);
-    while (r < 0 && errno == EINTR);
+    int got[4], ng = 0;
+    if (sendmsg(s, &m, MSG_NOSIGNAL) < 0) {
+        /* the daemon may have answered and closed already (it refused us at once): show its answer */
+        int e = errno;
+        if ((e == EPIPE || e == ECONNRESET) && get_reply(s, rep, sizeof rep, got, &ng, MSG_DONTWAIT) > 0 && !strncmp(rep, "error ", 6))
+            die("the daemon did not take stdin/stdout/stderr: %s", rep + 6);
+        die("cannot hand stdin/stdout/stderr to the daemon: %s", strerror(e));
+    }
+    ssize_t r = get_reply(s, rep, sizeof rep, got, &ng, 0);
     if (r <= 0) die("no answer from the daemon's .aos/entry/stdio: %s", r == 0 ? "closed" : strerror(errno));
-    rep[r] = 0;
-    char* nl = strchr(rep, '\n');
-    if (nl) *nl = 0;
     if (strncmp(rep, "ok ", 3) != 0) die("the daemon did not take stdin/stdout/stderr: %s", strncmp(rep, "error ", 6) == 0 ? rep + 6 : rep);
     const char* t = rep + 3;
     size_t tl = strspn(t, "0123456789abcdef");
     if (tl != 32 || t[tl] || tn <= tl) die("the daemon's .aos/entry/stdio gave a token that is not 32 hex digits");
+    int want = (SPEC[0] == 1 ? 2 : 0) + (SPEC[1] == 1) + (SPEC[2] == 1);
+    if (ng != want) die("the daemon's .aos/entry/stdio sent %d fds back, not %d", ng, want);
+    for (int i = 0; i < ng; ++i) {
+        struct stat st;
+        if (fstat(got[i], &st) != 0 || !S_ISFIFO(st.st_mode)) die("the daemon's .aos/entry/stdio sent back something that is not a pipe");
+    }
+    relay_take(got);
     memcpy(token, t, tl + 1);
     return s;
 }
@@ -508,7 +619,7 @@ static int wait_exit(int ev, const sigset_t* open_mask) {
             die("waiting on the daemon's events: %s (%s may still be running)", strerror(errno), NAME);
         }
         for (int j = 1; j < n; ++j)
-            if (pf[j].revents) relay_step(&RL[which[j - 1]]);
+            if (pf[j].revents) relay_step(which[j - 1]);
         if (!pf[0].revents) continue;
         ssize_t r = read(ev, buf, sizeof buf);
         if (r < 0 && errno == EINTR) continue;
@@ -543,9 +654,9 @@ static const char* const USAGE =
     "usage: <this entry> CMD [ARGS...]\n"
     "aos-daemon's entry: in the daemon's directory it starts CMD as a top-level proc (config: the daemon's\n"
     "exec_template, or the file named by $AOS_EXEC_CONFIG); in procs/NAME/ it starts CMD inside NAME.\n"
-    "Foreground: CMD gets your stdin, stdout and stderr (files and pipes are relayed through a socket pair,\n"
-    "terminals, sockets and /dev/null are handed over); exit = CMD's code, 128+N for signal N,\n"
-    "125 = nothing was started. CMD: an absolute path in the proc's ns, or a bare name looked up in\n" SEARCH " here.\n";
+    "Foreground: CMD gets your stdin, stdout and stderr (for files and pipes the daemon makes a pipe and the\n"
+    "entry copies; terminals, sockets and /dev/null are handed over); exit = CMD's code, 128+N for signal N,\n"
+    "1 when CMD exited 0 but its output could not be written (a note says why), 125 = nothing was started. CMD: an absolute path in the proc's ns, or a bare name looked up in\n" SEARCH " here.\n";
 
 int main(int argc, char** argv) {
     if (argc < 2) die("no CMD\n%s", USAGE);
@@ -636,10 +747,10 @@ int main(int argc, char** argv) {
     /* 4. hand stdin/stdout/stderr over, get a token (the socket path is relative to the daemon's directory) */
     if (fchdir(ROOT) != 0) die("cannot enter the daemon's directory: %s", strerror(errno));
     signal(SIGPIPE, SIG_IGN);
-    relay_setup();
+    signal(SIGXFSZ, SIG_IGN);   /* a file size limit on the caller's output file: EFBIG and a note (review 2, L-a) */
+    relay_plan();
     char token[80];
     int held = hand_over(token, sizeof token);
-    relay_close_given();
 
     Buf line = {0};
     puts_(&line, "start ");
@@ -703,5 +814,7 @@ int main(int argc, char** argv) {
     relay_stop_stdin();
     relay_drain(&old);
     close(held);
+    /* output or input was lost on the caller's side while CMD itself succeeded: do not report success (review 2, L-a) */
+    if (IOERR && code == 0) code = 1;
     return code;
 }
