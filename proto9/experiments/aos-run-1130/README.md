@@ -1,12 +1,14 @@
-家機小實驗 T6（11-30）：把 kernel-exec-1129 的 `aos-run`（Python，約 130 行）照同一個命令列、同樣的行為再寫兩次：一次 C（靜態、只用 libc）、一次 POSIX sh。kernel-exec-1129 原本的 40 項檢查對三個版本都是 40 過、0 敗；`aos-run /usr/bin/true --kernel $AOS_ROOT` 從約 15 ms（Python）降到約 3.2 ms（C）、約 4.5 ms（sh），直接叫 daemon 的入口約 2.3 ms。
+家機小實驗 T6（11-30）：把 kernel-exec-1129 的 `aos-run`（Python，約 130 行）照同一個命令列、同樣的行為再寫兩次：一次 C（靜態、只用 libc）、一次 POSIX sh。kernel-exec-1129 原本的 40 項檢查對三個版本都是 40 過、0 敗；`aos-run /usr/bin/true --kernel $AOS_ROOT` 從約 15 ms（Python）降到約 3.2 ms（C）、約 4.5 ms（sh），直接叫 daemon 的入口約 2.3 ms。**11-30 晚上又改了一次【擬】**：宣告檔的「第一行」定到位元組（使用者「都按照推薦」，選甲：ASCII、到第一個 `\n`、不去空白；規則寫在 [kernel-exec-1129〈宣告檔怎麼讀〉](../kernel-exec-1129/README.md#宣告檔怎麼讀11-30擬)），三個版本照它改：C 488→360 行、sh 249→233 行、Python 126→165 行；並排比對 46→73 種情況，三個版本全部逐位元組一樣，sh 不再有宣告上的「停下來」。見〈宣告檔的規則（11-30 之後）〉。狀態：改了、有測試、未審。
 
 # aos-run-1130
 
 ← [proto9](../../README.md)｜原本的：[kernel-exec-1129](../kernel-exec-1129/README.md) 的 `aos-run` 與 `run.py`｜計時用的 daemon 設定：[aos-boot-1130](../aos-boot-1130/README.md) 的 `root/daemon.json`（抄到暫存夾用）
 
-沒改這個夾以外的任何檔（`cpp/`、kernel-exec-1129、pack-1129、aos-boot-1130 都沒動，也沒重新 make 它們）。沒用 sudo、沒裝東西。kernel-exec-1129 的 `run.py` 沒改，是 import 進來跑的；它的 `results/run.json` 沒被寫到（`run.py` 有一項檢查這件事）。
+第一次（T6）沒改這個夾以外的任何檔（`cpp/`、kernel-exec-1129、pack-1129、aos-boot-1130 都沒動，也沒重新 make 它們）。第二次（宣告規則）改了這個夾與 kernel-exec-1129（`aos-run`、它的 README、三個測試 kernel 的說明搬家、`run.py` 與 `procs/live_kernel.py` 寫說明的位置），`cpp/`、pack-1129、aos-boot-1130 沒動。沒用 sudo、沒裝東西。kernel-exec-1129 的 `run.py` 沒改，是 import 進來跑的；它的 `results/run.json` 沒被寫到（`run.py` 有一項檢查這件事）。
 
 ## 先講結論
+
+下面三條是第一次（T6）的結論；宣告的部分（第三條的「發現」）11-30 晚上已照使用者選的規則改掉，見〈宣告檔的規則（11-30 之後）〉。
 
 - **C 版**：`aos-run.c`（488 行，含註解）、`Makefile`，產出 `build/aos-run`（靜態，約 0.9 MB）。kernel-exec-1129 的 40 項全過；另外 46 種情況的並排比對（同一組參數、同一個環境，比退出碼、stdout、stderr 的每個位元組）加交給 aos-exec 的環境，跟 Python 版全一樣，包括 UTF-8 壞掉時 Python 印的那句 `'utf-8' codec can't decode …`。比 Python 快約 12 ms，比直接叫入口只多約 1 ms（多出來的大多是 aos-exec 本身，約 0.5 ms）。
 - **sh 版**：`aos-run.sh`（249 行）。40 項全過；46 種情況裡 39 種跟 Python 一樣，6 種照設計停下來（印 `the sh version stops here`、退 2），1 種不一樣；環境少一個 `_`（見下）。平常的路上只用 shell 內建的，只多一次 fork（找自己所在的夾）。sh 做不到的地方見〈sh 做不到的〉。
@@ -24,7 +26,7 @@ python3 run.py --skip-kexec --n 5     # 不跑 kernel-exec-1129 那 40 項，只
 `run.py` 做四件事：
 
 1. `make`。
-2. **U**（並排比對）：在暫存夾做 30 多個小 kernel、46 種叫法，三個版本用同樣的參數、環境、cwd 跑，aos-exec 換成一支只印參數與 `AOS_RUN_KERNEL` 的假程式（有一項用真的 aos-exec），比 `(退出碼, stdout, stderr)`。sh 有三種預期：一樣、停下來（要看到 `the sh version stops here`、退 2、stdout 空）、不一樣（印 `NOTE`，不算過或敗）。再比一次交給 aos-exec 的環境變數。
+2. **U**（並排比對）：在暫存夾做 50 多個小 kernel、73 種叫法（T6 時 46 種），三個版本用同樣的參數、環境、cwd 跑，aos-exec 換成一支只印參數與 `AOS_RUN_KERNEL` 的假程式（有一項用真的 aos-exec），比 `(退出碼, stdout, stderr)`；其中 50 種另外看 Python 的結果是不是宣告規則說的那樣。sh 的預期可以是一樣、停下來（要看到 `the sh version stops here`、退 2、stdout 空）、不一樣（印 `NOTE`，不算過或敗）；改照宣告規則之後 73 種都是「一樣」。再比一次交給 aos-exec 的環境變數。
 3. **kernel-exec-1129 的 40 項**：用 importlib 載入它的 `run.py`，把模組裡的 `AOS_RUN` 換成要測的那個版本，各跑一次（Python 先跑當對照，再 C、sh）。它的 `open` 換成一個包裝：寫 `results/run.json` 時改寫到暫存夾。它用 `pack build` 組包時，凡是帶 `--at <kernel-exec-1129>=<同>` 的，都多加一條 `--at <這個夾>=<同>`（三個版本都加），因為 5d、K2、N2、D4、D5 是在 proc 的天空裡叫 aos-run，新版本的檔要看得到。它的成本那段用 `--n 3`（`--kexec-n` 可改）。
 4. **計時**：起一個自己的 aos-daemon（aos-boot-1130 的 `daemon.json` 抄到暫存夾），每種叫法 30 次、輪流叫（避免機器忽快忽慢只影響某一種），取中位數；最後對它送 SIGTERM、等它結束，查沒有留下行程。
 
@@ -34,15 +36,30 @@ python3 run.py --skip-kexec --n 5     # 不跑 kernel-exec-1129 那 40 項，只
 
 | 檔 | 是什麼 |
 |---|---|
-| `aos-run.c` | C 版。一個檔，只用 libc |
+| `aos-run.c` | C 版。一個檔，只用 libc（360 行；T6 時 488 行） |
 | `Makefile` | `cc -O2 -static`，產出 `build/aos-run` |
-| `aos-run.sh` | sh 版（`#!/bin/sh`；這台的 `/bin/sh` 是 bash，沒有 dash 可以試） |
+| `aos-run.sh` | sh 版（`#!/bin/sh`；這台的 `/bin/sh` 是 bash，沒有 dash 可以試；233 行，T6 時 249 行） |
 | `run.py` | 測試與計時，印 PASS／FAIL 與 SUMMARY |
-| `results/run-1.txt`、`run-2.txt` | 兩次 `python3 run.py` 的完整輸出（家目錄換成 `~`） |
+| `results/run-rule-1.txt`、`run-rule-2.txt` | 改照宣告規則之後兩次 `python3 run.py` 的完整輸出（家目錄換成 `~`） |
+| `results/run-1.txt`、`run-2.txt` | T6 時兩次 `python3 run.py` 的完整輸出（家目錄換成 `~`） |
 
 ## 數字
 
-兩次 `python3 run.py`（家機，Linux 6.18.63）：
+改照宣告規則之後（11-30 晚上）兩次 `python3 run.py`（`results/run-rule-1.txt`、`-2.txt`）：兩次都 **205 passed, 0 failed**；kernel-exec-1129 的 40 項 py、C、sh 都 40/40；U 73 種情況，C＝Python 73/73、sh＝Python 73/73、其中 50 種另外對規則寫的結果（退出碼與訊息）；環境 C＝Python。計時（30 次中位數，ms）：
+
+| 叫法 | rule-1 | rule-2 | T6 的 run-1／run-2 |
+|---|---|---|---|
+| Python `aos-run /usr/bin/true --kernel $AOS_ROOT` | 14.80 | 14.61 | 15.14／15.43 |
+| C `aos-run /usr/bin/true --kernel $AOS_ROOT` | 2.97 | 3.01 | 3.21／3.30 |
+| sh `aos-run /usr/bin/true --kernel $AOS_ROOT` | 4.31 | 4.27 | 4.48／4.79 |
+| 直接叫入口 `$AOS_ROOT/.aos/exec /usr/bin/true` | 2.16 | 2.14 | 2.26／2.42 |
+| `aos-exec $AOS_ROOT/.aos/exec /usr/bin/true` | 2.77 | 2.66 | 2.79／2.92 |
+| C `aos-run -h` | 0.23 | 0.23 | 0.27／0.27 |
+| sh `aos-run -h` | 0.90 | 0.88 | 0.93／0.98 |
+
+C、sh 都沒變慢（差在雜訊內；這條路上 daemon 有 `path`、沒有 `format`，sh 讀 `path` 只用內建的）。
+
+下面是 T6 時的數字。兩次 `python3 run.py`（家機，Linux 6.18.63）：
 
 | | run-1 | run-2 |
 |---|---|---|
@@ -72,6 +89,8 @@ kernel-exec-1129 自己的成本表也跟著換了 aos-run（`--n 3`，只當參
 
 ## 跟 Python 版不一樣的地方
 
+（T6 時寫的。改照宣告規則之後，宣告與說明的部分三個版本一樣了：下面 C 的「`repr` 裡的非 ASCII 字」、sh 的「宣告檔第一行之後的內容不檢查」兩條已經沒有——錯誤訊息不再用 `repr`，第一行之後照規則誰都不看。其他照舊。）
+
 兩個新版本共同的：
 
 - **exec aos-exec 失敗時**：Python 印一大段 traceback、退 1。C 印一行 `aos-run: error: cannot run <路徑>: <原因>`、退 1。sh 是 shell 自己印 `aos-run.sh: line N: …`、退 127（找不到）或 126（不能執行）。
@@ -90,6 +109,8 @@ sh 版另外的（U 印 `NOTE` 的兩項）：
 
 ## sh 做不到的
 
+改照宣告規則之後只剩第 4 條（經 symlink 叫到又沒設 `AOS_EXEC_BIN`）；第 1～3 條是照 Python 的讀法才有的，規則改了就不用停。下面是 T6 時寫的。
+
 遇到下面這些，sh 版印 `aos-run: error: <哪裡> (the sh version stops here; use the C or Python version)`、退 2，不猜：
 
 1. **`path`、`format` 第一行有可印 ASCII 以外的位元組**（含 tab、非 ASCII、壞掉的 UTF-8）。要照 Python 那樣判斷 UTF-8 合不合法、錯在第幾個位元組、`repr` 怎麼跳脫，sh 內建的都做不到。
@@ -107,7 +128,9 @@ sh 版另外的（U 印 `NOTE` 的兩項）：
 - kernel-exec-1129 的 `run.py` 在同一個 Python 行程裡跑三次：它會改 `os.environ`（`TMPDIR`、刪掉 `AOS_*`），每次跑完要放回去，不然第二次的暫存夾會長在第一次的底下。
 - 跑的時候另一個 agent 在重編 aos-daemon（`build/bin/aos-daemon` 的時間在兩次之間變過）；兩次都全過，沒遇到檔不見。
 
-## 宣告格式的發現（只記，沒改）
+## 宣告格式的發現（T6 時只記；第 1～4 條 11-30 晚上關了）
+
+第 1～3 條照使用者選的規則（甲）定了、三個版本改了（見下一節）；第 4 條三個版本都改成只讀 `.aos/interfaces/aos/description`。第 5、6 條沒動。下面是 T6 時寫的原文。
 
 `.aos/interfaces/aos/exec/` 底下一個檔一個值（`path`、`format`），這本身對小程式很友善：C 是 open／read，sh 是 `read`。讓 C、sh 比較難照做的是這幾件：
 
@@ -119,3 +142,39 @@ sh 版另外的（U 印 `NOTE` 的兩項）：
 6. **找 aos-exec 靠「從自己的檔往上數幾層」**：C 有 `/proc/self/exe`，sh 沒有 `realpath`。這不是宣告格式的事，是 `aos-run` 找 aos-exec 的方法；裝到 PATH 上或設 `AOS_EXEC_BIN` 就沒這個問題。
 
 另記：daemon 的目錄有 `.aos/interfaces/aos/exec/path`（內容 `.aos/exec`），沒有 `format`（沒有＝aos-exec），所以計時那條路上 aos-run 每次讀一個檔、找不到一個檔。
+
+## 宣告檔的規則（11-30 之後）
+
+規則只寫在一個地方：[kernel-exec-1129〈宣告檔怎麼讀〉](../kernel-exec-1129/README.md#宣告檔怎麼讀11-30擬)（【擬】，使用者 11-30「都按照推薦」選甲）。一句話：值是檔裡到第一個 `\n`（或檔尾）的位元組，不去空白；每個位元組要是 0x20～0x7E；最多 4096 個；沒有這個檔（ENOENT）或值是空的＝預設；有但不是一般檔或讀不到＝停；說明只看 `.aos/interfaces/aos/description`，印它的第一行原樣（NUL 拿掉）。
+
+狀態：改了、有測試、未審。
+
+### 三個版本怎麼做
+
+- **Python**（`kernel-exec-1129/aos-run`，126→165 行）：`os.stat`（只有 `FileNotFoundError` 算沒有）、不是一般檔就停、`open(…, "rb").read(4097)`、找 `\n`、掃位元組。說明用 bytes 讀、寫到 `sys.stderr.buffer`。不再用 UTF-8 解碼、`strip`、`%r`。
+- **C**（`aos-run.c`，488→360 行）：`stat`、`open`、讀最多 4097 個位元組、`memchr` 找 `\n`、掃一遍。抄 Python 讀檔的那些（嚴格 UTF-8 解碼、8 KiB 一塊、universal newlines、Unicode 空白的 `strip`、`errors="replace"`、`repr`）全拿掉，約 130 行。
+- **sh**（`aos-run.sh`，249→233 行）：平常的路上只用內建的：
+  - 檔在：`[ -f ] && [ -r ]` 之後 `IFS= read -r`。bash 的 `read` 會把 NUL 丟掉，所以真正的長度從 `/proc/$$/fdinfo/<fd>` 的 `pos:` 讀（POSIX 規定 `read` 從可 seek 的檔讀完一行後，位置要停在那行的 `\n` 後面；bash 是這樣做的）。長度對不上（有 NUL）或 `case` 比到不可印的位元組，才叫 `od` 找出是哪個位元組、第幾個。檔放在 fd 4 上讀（大括號結束後放回呼叫者的 fd 4，交給 aos-exec 的 fd 不受影響），因為 fdinfo 是讀的那一刻才產生的，`read … < fdinfo/0` 會讀到 fdinfo 自己的位置。
+  - 檔不在：所在的目錄可以進（`-d`、`-x`）、那個名字什麼都沒有（`! -e`、`! -L`）＝ENOENT，沒錯；目錄更上面缺一層也一樣一層一層用 `test` 判斷。
+  - `test` 分不出來的（懸空或繞圈的 symlink、沒搜尋權限的目錄、中間一層是檔）：叫一次 `dd if=<檔> count=0`，取它錯誤訊息最後一個 `: ` 後面的字（`LC_ALL=C`，就是 `strerror`）。`No such file or directory`＝沒有，其他＝照印、停。這只在平常不會走的路上。
+  - `/proc` 沒掛時退回 `head -n 1 | wc -c` 量長度（沒在這台試過沒有 `/proc` 的情況）。
+
+### 測試先寫
+
+`run.py` 的 U 從 46 種情況改成 73 種（不是 root 時；root 少 3 種），三個版本一律要逐位元組一樣（`(退出碼, stdout, stderr)`），其中 50 種另外檢查 Python 的結果是規則說的那樣（退出碼加訊息裡的字）。新加或改寫的：CRLF、中間的 `\r`、tab、0x7F、NUL（第一行裡與第一行之後）、非 ASCII、壞的 UTF-8（第一行、第二行、第一行後被切斷）、行尾空白是值的一部分（`path` 與 `format` 都有）、沒有 `\n` 結尾、空的第一行與空檔（`path`、`format` 各兩種）、4096 個位元組（有 `\n`、沒有）、4097 個、太長又有 tab、太長是因為 NUL、`.aos` 是檔、`path` 是目錄、是 FIFO（不能卡住）、沒有讀權限、`exec/` 沒有搜尋權限、symlink 繞圈、懸空的 symlink（`path`、`format`）、指到檔的 symlink；說明：只看新位置（舊的兩個位置放了東西也印 `(no description)`）、第一行不去空白、第一行空的、CRLF 留 `\r`、UTF-8 照印、不是 UTF-8 照印原位元組、NUL 拿掉、20000 個位元組一行、是目錄、讀不到。
+
+對改之前的三個版本跑（新 `run.py`、`--skip-kexec`）：202 項 40 敗——28 項是 Python 的結果不是規則說的，12 項是 sh 跟 Python 不一樣（舊 sh 停下來或沒看到 NUL）；C 跟舊 Python 一項都沒差。改之後 0 敗。
+
+kernel-exec-1129 的 40 項沒有改任何一項檢查。它的 6a 靠 `kernels/inst-format` 的說明，那個檔從 `.aos/description` 搬到 `.aos/interfaces/aos/description`（`inst-undeclared`、`picker` 的也搬了，`run.py` 給根 kernel 寫說明的位置、`procs/live_kernel.py` 寫說明的位置也改到新位置），所以三個版本都不用留舊位置的退路。它的 `results/run.json` 沒換（檢查沒變，用 `git checkout` 放回），這次的輸出另存 `kernel-exec-1129/results/run-rule-1130-1.txt`（40 passed）。
+
+### 還是不一樣、或沒做的
+
+- **sh 讀很長的第一行**：C、Python 最多讀 4097 個位元組；sh 的 `read` 會把整行讀進來再看長度。結果一樣，只是對一個很大、沒有 `\n` 的一般檔 sh 比較慢、比較吃記憶體。
+- **sh 的 `\n` 後的位置靠 `/proc`**：這是 Linux 的東西；沒有 `/proc` 時多叫兩個外面的程式。
+- **sh 只在 `/bin/sh` 是 bash 的這台試過**：fdinfo 那招靠「`read` 完的位置停在 `\n` 後面」，POSIX 有規定，但 dash、busybox 沒試。
+- **經 symlink 叫 sh 版又沒設 `AOS_EXEC_BIN`**：照舊停下來（POSIX sh 沒有 `realpath`），這是找 aos-exec 的事，不是宣告的事。
+- **daemon、pack、aos-boot 跟這條規則的關係**（查了，沒改它們）：
+  - aos-daemon 只寫、不讀宣告：`src/entry.cpp` 529、538 行寫 `.aos/interfaces/aos/exec/path`＝`.aos/exec\n`，`src/daemon.cpp` 1279～1281 行寫 `ctl/kind`＝`file\n`、`ctl/path`＝`ctl\n`、`ctl/commands`＝一行指令名加 `\n`，`proc`、`jsonpath` 是空檔；都是 ASCII、值在第一行、後面接 `\n`，合規則。入口程式 `entry/entry.c` 711～726 行只看 `ctl/kind`、`proc` 在不在，不讀內容。
+  - pack 工具不讀 `exec/path`、`exec/format`（只在 `pack` 300～301 行看子層有沒有 `.aos/interfaces/aos/exec`）。它讀的是說明與自己的 `.aos/at`：子層的 `.aos/interfaces/aos/description`（268～298 行：嚴格 UTF-8、最多 64 KiB、去頭尾空白、要一行）與 `.aos/at`（254、322 行，`read_line`＝整個檔去空白）。說明不歸這條規則管；`.aos/at` 是 pack 自己的提示檔，不在 `interfaces/` 底下，也沒歸進來。要是之後把 `.aos/at` 也算宣告，改的是 `read_line`（135 行）的用法。它寫的 `OUT/.aos/interfaces/aos/description`（788 行）是一行加 `\n`，`interfaces/aos/pack` 是空檔。
+  - aos-boot-1130 的 `root/.aos/interfaces/aos/exec/format` 是 `aos-exec\n`，合規則。
+

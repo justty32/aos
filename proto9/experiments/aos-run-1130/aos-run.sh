@@ -2,26 +2,28 @@
 # aos-run (POSIX sh): the same command line and behaviour as kernel-exec-1129/aos-run (Python), experiment 11-30.
 # usage: aos-run [--kernel K] CMD [ARGS...]      or      aos-run CMD --kernel K [ARGS...]
 # K defaults to $AOS_KERNEL. The entry is K/<path>, path = first line of K/.aos/interfaces/aos/exec/path,
-# default .aos/exec. If K/.aos/interfaces/aos/exec/format exists and is not "aos-exec", aos-run does not run it:
-# it prints the kernel's description and the format name and exits 2. Otherwise it execs
+# default .aos/exec. If K/.aos/interfaces/aos/exec/format is there and is not "aos-exec", aos-run does not run it:
+# it prints the first line of K/.aos/interfaces/aos/description and the format name and exits 2. Otherwise it execs
 #   aos-exec -- K/<path> CMD [ARGS...]
 # with AOS_RUN_KERNEL=<K, absolute> in the environment (aos-exec: $AOS_EXEC_BIN, else the proto9 build, else PATH).
 # K under /proc/ gets a one-line reminder on stderr; AOS_RUN_QUIET=1 hides it.
+# Declaration files are read by the rule in kernel-exec-1129's README ("宣告檔怎麼讀", 11-30): bytes up to the first
+# \n, no stripping, printable ASCII, at most 4096 bytes; not there (ENOENT) = the default; there but not a readable
+# regular file = stop.
 #
-# Where sh cannot do what the Python version does, this script says so and stops (exit 2, "the sh version stops
-# here") instead of guessing. Those places: a declaration line (path, format) with bytes outside printable ASCII;
-# a symlink in the declaration path that does not resolve (dangling = no declaration, loop = error: sh cannot tell);
-# a description that is not valid UTF-8 or holds NUL bytes; this script reached through a symlink (Python finds
-# aos-exec next to the target). Not checked at all (Python would stop with "cannot read"): NUL bytes in a
-# declaration line, invalid UTF-8 after the first line of a declaration file. Only builtins on the usual path;
-# external programs only for: a relative K (pwd), this script's own folder, uid without /proc, the error branches.
+# One place where sh cannot do what the Python version does; it says so and stops (exit 2, "the sh version stops
+# here"): this script reached through a symlink without AOS_EXEC_BIN (Python finds aos-exec next to the target;
+# POSIX sh has no realpath). Only builtins on the usual path. External programs only for: a relative K (pwd), this
+# script's own folder, uid without /proc, and three branches off the usual path: dd when a declaration cannot be
+# shown to be missing with test (to get open(2)'s reason), od when a first line holds a bad byte (which byte, where),
+# head and wc when /proc/$$/fdinfo cannot be read (the line's real length: read drops NUL bytes).
 
 PROG=aos-run
 USAGE='usage: aos-run [--kernel K] CMD [ARGS...]  |  aos-run CMD --kernel K [ARGS...]'
-CR='' # one carriage return byte between the quotes
 NONPRINT='*[! -~]*'   # with LC_ALL=C: any byte that is not printable ASCII
+LINE_MAX=4096
 
-# byte-wise patterns; the caller's LC_ALL is put back before exec
+# byte-wise patterns and lengths; the caller's LC_ALL is put back before exec
 had_lc=${LC_ALL+1} old_lc=${LC_ALL-}
 LC_ALL=C
 
@@ -36,91 +38,73 @@ pjoin() {
   esac
 }
 
-# replace every $2 in $1 by $3 -> r
-repl() {
-  r= _s=$1
-  while :; do
-    case $_s in
-      *"$2"*) r=$r${_s%%"$2"*}$3; _s=${_s#*"$2"} ;;
-      *) r=$r$_s; break ;;
-    esac
+# $1 cannot be shown to be missing with test: ask open(2) (through dd). Returns if it opens; found=0 and returns
+# if the reason is ENOENT; stops with the reason otherwise.
+open_reason() {
+  if _e=$(dd if="$1" of=/dev/null count=0 2>&1); then return 0; fi
+  _e=${_e##*: }
+  [ "$_e" = "No such file or directory" ] && { found=0; return 0; }
+  die "cannot read $1: $_e"
+}
+
+# first line $2 bytes long of $1 holds a byte outside 0x20-0x7e: say which and where
+bad_byte() {
+  _i=0
+  for _b in $(od -An -v -tu1 -N "$2" -- "$1"); do
+    if [ "$_b" -lt 32 ] || [ "$_b" -gt 126 ]; then
+      _m="$1: byte $(printf '0x%02x' "$_b") at offset $_i of the first line; a declaration's first line is printable ASCII (0x20-0x7e) up to the first \\n"
+      [ "$_b" = 13 ] && _m="$_m; 0x0d is \\r: write the file with \\n line ends, not \\r\\n"
+      die "$_m"
+    fi
+    _i=$((_i + 1))
   done
+  die "cannot read $1: the first line changed while it was read"
 }
 
-# Python repr() of a printable-ASCII string -> q
-pyrepr() {
-  case $1 in
-    *"'"*) case $1 in *'"'*) _dq=1 ;; *) _dq=0 ;; esac ;;
-    *) _dq=1 ;;
-  esac
-  repl "$1" '\' '\\'
-  if [ "$_dq" = 0 ]; then q="\"$r\""; else repl "$r" "'" "\\'"; q="'$r'"; fi
+# read the first line of $_p (a readable regular file) into line, by the rule
+read_decl() {
+  # read drops NUL bytes, so the line's real length is where read left the file (POSIX: just past the \n), seen in
+  # /proc/$$/fdinfo. The file is on fd 4 (the caller's fd 4 is put back after the braces): fdinfo is made when it is
+  # read, and "read <&4" only borrows fd 0 for the read itself.
+  _pos=
+  {
+    IFS= read -r line <&4; _nl=$?
+    while read -r _k _v; do case $_k in pos:) _pos=$_v; break ;; esac; done 2>/dev/null < "/proc/$$/fdinfo/4"
+  } 4< "$_p"
+  if [ -n "$_pos" ]; then
+    _len=$_pos
+  else
+    _len=$(head -n 1 -- "$_p" | wc -c)
+    _len=$((_len))
+  fi
+  [ "$_nl" = 0 ] && _len=$((_len - 1))
+  [ "$_len" -gt "$LINE_MAX" ] && die "$_p: the first line is longer than $LINE_MAX bytes"
+  [ "${#line}" = "$_len" ] || bad_byte "$_p" "$_len"
+  case $line in $NONPRINT) bad_byte "$_p" "$_len" ;; esac
 }
 
-# first line of declaration file $1 (in $decl): found=1 and line=..., or found=0 (FileNotFoundError)
+# the value of declaration file $1 (in $decl): found=1 and line=..., or found=0 (not there: ENOENT)
 first_line() {
   pjoin "$decl" "$1"; _p=$r
-  _cur=$kernel
-  found=0
-  for _c in .aos interfaces aos exec "$1"; do
-    pjoin "$_cur" "$_c"; _nxt=$r
-    [ -x "$_cur" ] || die "cannot read $_p: Permission denied"
-    if [ -d "$_nxt" ]; then
-      [ "$_c" = "$1" ] && [ "$_nxt" = "$_p" ] && die "cannot read $_p: Is a directory"
-      _cur=$_nxt
-      continue
-    fi
-    if [ -e "$_nxt" ]; then
-      [ "$_nxt" = "$_p" ] || die "cannot read $_p: Not a directory"
-      [ -r "$_p" ] || die "cannot read $_p: Permission denied"
-      line=
-      IFS= read -r line < "$_p" || [ -n "$line" ] || :
-      line=${line%%"$CR"*}          # universal newlines: \r ends the line too
-      case $line in $NONPRINT) stop_here "$_p: the first line has bytes other than printable ASCII" ;; esac
-      found=1
-      return 0
-    fi
-    [ -L "$_nxt" ] && stop_here "$_nxt is a symlink that does not resolve (Python: no file if dangling, an error if it loops; sh cannot tell which)"
-    return 0
-  done
-}
-
-# Python's str.strip() whitespace, as bytes (UTF-8), one per argument
-py_ws() {
-  set -- ' ' "$(printf '\t')" "
-" "$(printf '\013')" "$(printf '\014')" "$(printf '\034')" "$(printf '\035')" "$(printf '\036')" "$(printf '\037')" \
-    "$(printf '\302\205')" "$(printf '\302\240')" "$(printf '\341\232\200')" "$(printf '\343\200\200')" \
-    "$(printf '\342\200\250')" "$(printf '\342\200\251')" "$(printf '\342\200\257')" "$(printf '\342\201\237')"
-  for _o in 200 201 202 203 204 205 206 207 210 211 212; do set -- "$@" "$(printf "\\342\\200\\$_o")"; done
-  _t=$text
-  _changed=1
-  while [ "$_changed" = 1 ]; do
-    _changed=0
-    for _w in "$@"; do
-      case $_t in "$_w"*) _t=${_t#"$_w"}; _changed=1 ;; esac
-      case $_t in *"$_w") _t=${_t%"$_w"}; _changed=1 ;; esac
-    done
-  done
-  text=$_t
-}
-
-# open(p, encoding="utf-8", errors="replace").read().strip() -> found=1 text=..., or found=0 on any OSError
-read_text() {
-  found=0
-  [ -e "$1" ] && [ ! -d "$1" ] && [ -r "$1" ] || return 0
-  if [ "$(wc -c < "$1")" != "$(tr -d '\000' < "$1" | wc -c)" ]; then stop_here "$1 holds NUL bytes"; fi
-  text=$(cat -- "$1"; echo .) || return 0   # the dot keeps trailing newlines
-  text=${text%.}
-  case $text in
-    $NONPRINT) iconv -f UTF-8 -t UTF-8 < "$1" > /dev/null 2>&1 ||
-                stop_here "$1 is not valid UTF-8 (Python replaces the bad bytes with U+FFFD; sh cannot)" ;;
-  esac
-  repl "$text" "$CR
-" "
-"; repl "$r" "$CR" "
-"; text=$r
-  py_ws
   found=1
+  if [ -f "$_p" ] && [ -r "$_p" ]; then read_decl; return 0; fi
+  # not there for sure: the folder is searchable and holds nothing by that name, not even a symlink
+  if [ -d "$decl" ] && [ -x "$decl" ] && [ ! -e "$_p" ] && [ ! -L "$_p" ]; then found=0; return 0; fi
+  # the same, a folder higher up (K/.aos/interfaces missing and the like)
+  _cur=$kernel
+  for _c in .aos interfaces aos exec; do
+    pjoin "$_cur" "$_c"; _nxt=$r
+    if [ -x "$_cur" ] && [ ! -e "$_nxt" ] && [ ! -L "$_nxt" ]; then found=0; return 0; fi
+    [ -d "$_nxt" ] || break
+    _cur=$_nxt
+  done
+  [ -e "$_p" ] && [ ! -f "$_p" ] && die "cannot read $_p: not a regular file"   # a folder, FIFO, device, socket
+  # test cannot tell (a symlink that does not resolve, a folder that is not searchable, a file on the way):
+  # ask open(2)
+  open_reason "$_p"
+  [ "$found" = 0 ] && return 0
+  [ -f "$_p" ] || die "cannot read $_p: not a regular file"
+  read_decl
 }
 
 # posixpath.normpath -> r
@@ -210,17 +194,17 @@ fi
 pjoin "$kernel" .aos/interfaces/aos/exec; decl=$r
 first_line path
 if [ "$found" = 1 ] && [ -n "$line" ]; then rel=$line; else rel=.aos/exec; fi
-case $rel in /*) pyrepr "$rel"; die "$decl/path: $q must be relative to the kernel" ;; esac
+case $rel in /*) die "$decl/path: \"$rel\" must be relative to the kernel" ;; esac
 pjoin "$kernel" "$rel"; entry=$r
 first_line format
-if [ "$found" = 1 ] && [ "$line" != aos-exec ]; then
-  fmt=$line
-  pjoin "$decl" description; read_text "$r"
-  if [ "$found" = 0 ] || [ -z "$text" ]; then pjoin "$kernel" .aos/description; read_text "$r"; fi
-  [ "$found" = 1 ] && [ -n "$text" ] || text='(no description)'
-  pyrepr "$fmt"
-  printf '%s: error: the entry %s of kernel %s has format %s; aos-run only runs format "aos-exec" and does not guess how to use other ones\n' \
-    "$PROG" "$rel" "$kernel" "$q" >&2
+if [ "$found" = 1 ] && [ -n "$line" ] && [ "$line" != aos-exec ]; then
+  # the description: its first line as raw bytes (read leaves out NUL bytes, as the rule says); none if not readable
+  pjoin "$kernel" .aos/interfaces/aos/description
+  text=
+  if [ -f "$r" ] && [ -r "$r" ]; then IFS= read -r text < "$r" || :; fi
+  [ -n "$text" ] || text='(no description)'
+  printf '%s: error: the entry %s of kernel %s has format "%s"; aos-run only runs format "aos-exec" and does not guess how to use other ones\n' \
+    "$PROG" "$rel" "$kernel" "$line" >&2
   printf '%s: the kernel says: %s\n' "$PROG" "$text" >&2
   exit 2
 fi

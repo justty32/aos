@@ -61,6 +61,13 @@ def clean_env(**kw):
 
 
 # ---------------------------------------------------------------- U: side by side
+# The declaration rule (kernel-exec-1129 README, "宣告檔怎麼讀"; 11-30 【擬】): the value is the bytes of the first line,
+# up to the first \n or the end of the file, no stripping; every byte printable ASCII 0x20-0x7e; at most 4096 bytes;
+# not there (ENOENT) or an empty first line = the default; there but not a regular file or not readable = stop.
+# The description: .aos/interfaces/aos/description only, its first line as raw bytes (NUL bytes left out).
+LINE_MAX = 4096
+
+
 def unit(S):
     U = os.path.join(S, "u")
     fake = os.path.join(U, "fake-aos-exec")
@@ -78,26 +85,49 @@ def unit(S):
         return k
 
     D = ".aos/interfaces/aos/exec/"
+    DESC = ".aos/interfaces/aos/description"
     k_plain = kern("plain")
     k_rel = kern("rel", {D + "path": "bin/run\n", "bin/run": "x"})
+    k_releof = kern("releof", {D + "path": "bin/run", "bin/run": "x"})
     k_relcrlf = kern("relcrlf", {D + "path": "bin/run\r\nignored\n", "bin/run": "x"})
     k_relcr = kern("relcr", {D + "path": "bin/run\rrest", "bin/run": "x"})
+    k_relsp = kern("relspace", {D + "path": "bin/run \n", "bin/run": "x", "bin/run ": "y"})
+    k_reltab = kern("reltab", {D + "path": "bin/run\t\n", "bin/run": "x"})
+    k_reldel = kern("reldel", {D + "path": b"bin/r\x7fun\n"})
+    k_relnul = kern("relnul", {D + "path": b"bin\x00/run\n", "bin/run": "x"})
+    k_relnul2 = kern("relnullater", {D + "path": b"bin/run\nx\x00y\n", "bin/run": "x"})
     k_empty = kern("emptypath", {D + "path": "\nsecond\n"})
+    k_empty0 = kern("emptyfile", {D + "path": ""})
     k_abs = kern("abspath", {D + "path": "/abs/entry\n"})
     k_absq = kern("absquote", {D + "path": "/it's\n"})
     k_absqq = kern("absboth", {D + "path": "/a'b\"c\\d\n"})
+    k_max = kern("max", {D + "path": "a" * LINE_MAX + "\n"})
+    k_maxeof = kern("maxeof", {D + "path": "b" * LINE_MAX})
+    k_long = kern("long", {D + "path": "c" * (LINE_MAX + 1) + "\n"})
+    k_longbad = kern("longbad", {D + "path": "d" * 10 + "\t" + "d" * LINE_MAX + "\n"})
+    k_longnul = kern("longnul", {D + "path": b"e" * (LINE_MAX - 100) + b"\x00" * 200 + b"\n"})
     k_fmt_ok = kern("fmtok", {D + "format": "aos-exec\n"})
+    k_fmt_okeof = kern("fmtokeof", {D + "format": "aos-exec"})
     k_fmt_okcr = kern("fmtokcr", {D + "format": "aos-exec\r\n"})
-    k_fmt = kern("fmt", {D + "format": "aos-inst/1\n", ".aos/interfaces/aos/description": "  declared description \n\n"})
-    k_fmt_fb = kern("fmtfb", {D + "format": "other\n", ".aos/interfaces/aos/description": " \n",
-                              ".aos/description": "fallback description\r\nsecond line\r\n"})
+    k_fmt_oksp = kern("fmtokspace", {D + "format": "aos-exec \n"})
+    k_fmt_empty = kern("fmtempty", {D + "format": "\n"})
+    k_fmt_empty0 = kern("fmtemptyfile", {D + "format": ""})
+    k_fmt = kern("fmt", {D + "format": "aos-inst/1\n", DESC: "  declared description \nsecond line\n"})
+    k_fmt_old1 = kern("fmtold1", {D + "format": "other\n", D + "description": "old place 1\n"})
+    k_fmt_old2 = kern("fmtold2", {D + "format": "other\n", ".aos/description": "old place 2\n"})
     k_fmt_none = kern("fmtnone", {D + "format": "x\n"})
-    k_fmt_uni = kern("fmtuni", {D + "format": "y\n",
-                                ".aos/description": "　  根 kernel 的說明 \n\x1f".encode()})
+    k_fmt_blank = kern("fmtblank", {D + "format": "x\n", DESC: "\nsecond line\n"})
+    k_fmt_crlf = kern("fmtcrlfdesc", {D + "format": "x\n", DESC: "with CR\r\nsecond\r\n"})
+    k_fmt_uni = kern("fmtuni", {D + "format": "y\n", DESC: "　  根 kernel 的說明 \n\x1f".encode()})
+    k_fmt_baddesc = kern("fmtbaddesc", {D + "format": "z\n", DESC: b"bad \xff byte\n"})
+    k_fmt_nuldesc = kern("fmtnuldesc", {D + "format": "z\n", DESC: b"nul \x00 byte"})
+    k_fmt_longdesc = kern("fmtlongdesc", {D + "format": "z\n", DESC: "w" * 20000 + "\nx\n"})
+    k_fmt_dirdesc = kern("fmtdirdesc", {D + "format": "z\n"})
+    os.makedirs(os.path.join(k_fmt_dirdesc, DESC))
+    k_fmt_permdesc = kern("fmtpermdesc", {D + "format": "z\n", DESC: "secret\n"})
+    os.chmod(os.path.join(k_fmt_permdesc, DESC), 0)
     k_fmt_nonascii = kern("fmtnonascii", {D + "format": "café\n"})
     k_fmt_tab = kern("fmttab", {D + "format": "a\tb\n"})
-    k_fmt_baddesc = kern("fmtbaddesc", {D + "format": "z\n", ".aos/description": b"bad \xff byte"})
-    k_fmt_nuldesc = kern("fmtnuldesc", {D + "format": "z\n", ".aos/description": b"nul \x00 byte"})
     k_noentry = kern("noentry", entry=False)
     k_dangling = kern("dangling", entry=False)
     os.symlink("nowhere", os.path.join(k_dangling, ".aos", "exec"))
@@ -109,74 +139,173 @@ def unit(S):
     wfile(os.path.join(k_notdir, ".aos"), "a file\n")
     k_isdir = kern("pathdir")
     os.makedirs(os.path.join(k_isdir, D + "path"))
+    k_fifo = kern("pathfifo")
+    os.makedirs(os.path.join(k_fifo, D))
+    os.mkfifo(os.path.join(k_fifo, D + "path"))
     k_perm = kern("pathperm", {D + "path": "bin/run\n"})
     os.chmod(os.path.join(k_perm, D + "path"), 0)
+    k_dirperm = kern("dirperm", {D + "path": "bin/run\n"})
+    os.chmod(os.path.join(k_dirperm, D), 0o600)        # readable, not searchable
     k_loop = kern("pathloop")
     os.makedirs(os.path.join(k_loop, D))
     os.symlink("path", os.path.join(k_loop, D + "path"))
+    k_dpath = kern("pathdangling")
+    os.makedirs(os.path.join(k_dpath, D))
+    os.symlink("nowhere", os.path.join(k_dpath, D + "path"))
+    k_dfmt = kern("fmtdangling")
+    os.makedirs(os.path.join(k_dfmt, D))
+    os.symlink("nowhere", os.path.join(k_dfmt, D + "format"))
+    k_lpath = kern("pathlink", {"decl/p": "bin/run\n", "bin/run": "x"})
+    os.makedirs(os.path.join(k_lpath, D))
+    os.symlink("../../../../decl/p", os.path.join(k_lpath, D + "path"))
 
     env = clean_env(AOS_EXEC_BIN=fake)
     q = dict(env, AOS_RUN_QUIET="1")
-    # (name, argv after the program, env, cwd, what sh does: same | stop | differs)
+
+    def P(k, name="path"):
+        return os.path.join(k, D + name)
+    RULE = "a declaration's first line is printable ASCII (0x20-0x7e) up to the first \\n"
+    # (name, argv after the program, env, cwd, what sh does: same | stop | differs, expected (rc, [bytes in out+err]))
     cases = [
-        ("help", ["-h"], env, None, "same"),
-        ("help-long", ["--help"], env, None, "same"),
-        ("no args", [], env, None, "same"),
-        ("--kernel without value", ["--kernel"], env, None, "same"),
-        ("unknown flag", ["-x", "y"], env, None, "same"),
-        ("'-' is a CMD", ["-", "--kernel", k_plain], env, None, "same"),
-        ("no kernel", ["/bin/x"], env, None, "same"),
-        ("AOS_KERNEL", ["/bin/x", "a"], dict(env, AOS_KERNEL=k_plain), None, "same"),
+        ("help", ["-h"], env, None, "same", None),
+        ("help-long", ["--help"], env, None, "same", None),
+        ("no args", [], env, None, "same", None),
+        ("--kernel without value", ["--kernel"], env, None, "same", None),
+        ("unknown flag", ["-x", "y"], env, None, "same", None),
+        ("'-' is a CMD", ["-", "--kernel", k_plain], env, None, "same", None),
+        ("no kernel", ["/bin/x"], env, None, "same", None),
+        ("AOS_KERNEL", ["/bin/x", "a"], dict(env, AOS_KERNEL=k_plain), None, "same", None),
         ("empty --kernel does not fall back to AOS_KERNEL", ["--kernel", "", "/bin/x"],
-         dict(env, AOS_KERNEL=k_plain), None, "same"),
-        ("CMD --kernel K ARGS", ["/bin/x", "--kernel", k_plain, "a", "--kernel", "b"], env, None, "same"),
-        ("CMD --kernel=K ARGS", ["/bin/x", "--kernel=" + k_plain, "a"], env, None, "same"),
-        ("--kernel K -- CMD", ["--kernel", k_plain, "--", "-weird", "a"], env, None, "same"),
-        ("CMD --kernel (no value) is an argument", ["/bin/x", "--kernel"], dict(env, AOS_KERNEL=k_plain), None, "same"),
-        ("kernel not a directory", ["/bin/x", "--kernel", fake], env, None, "same"),
-        ("relative kernel with ..", ["/bin/x", "--kernel", "u/plain/../plain/"], env, S, "same"),
-        ("kernel '.'", ["/bin/x", "--kernel", "."], env, k_plain, "same"),
-        ("declared path", ["/bin/x", "--kernel", k_rel], env, None, "same"),
-        ("declared path, CRLF", ["/bin/x", "--kernel", k_relcrlf], env, None, "same"),
-        ("declared path, CR in the middle ends the line", ["/bin/x", "--kernel", k_relcr], env, None, "same"),
-        ("empty first line = default", ["/bin/x", "--kernel", k_empty], env, None, "same"),
-        ("absolute path refused, repr", ["/bin/x", "--kernel", k_abs], env, None, "same"),
-        ("absolute path with ' (repr picks \")", ["/bin/x", "--kernel", k_absq], env, None, "same"),
-        ("absolute path with ' \" \\ (repr escapes)", ["/bin/x", "--kernel", k_absqq], env, None, "same"),
-        ("format aos-exec", ["/bin/x", "--kernel", k_fmt_ok], env, None, "same"),
-        ("format aos-exec CRLF", ["/bin/x", "--kernel", k_fmt_okcr], env, None, "same"),
-        ("other format, declared description (stripped)", ["/bin/x", "--kernel", k_fmt], env, None, "same"),
-        ("other format, blank declared description -> .aos/description (CRLF)", ["/bin/x", "--kernel", k_fmt_fb],
-         env, None, "same"),
-        ("other format, no description", ["/bin/x", "--kernel", k_fmt_none], env, None, "same"),
-        ("other format, Unicode whitespace stripped", ["/bin/x", "--kernel", k_fmt_uni], env, None, "same"),
-        ("format with non-ASCII (repr)", ["/bin/x", "--kernel", k_fmt_nonascii], env, None, "stop"),
-        ("format with a tab (repr \\t)", ["/bin/x", "--kernel", k_fmt_tab], env, None, "stop"),
-        ("description not UTF-8 (replace)", ["/bin/x", "--kernel", k_fmt_baddesc], env, None, "stop"),
-        ("description with NUL", ["/bin/x", "--kernel", k_fmt_nuldesc], env, None, "stop"),
-        ("no entry", ["/bin/x", "--kernel", k_noentry], env, None, "same"),
-        ("dangling entry symlink still counts", ["/bin/x", "--kernel", k_dangling], env, None, "same"),
-        ("path not UTF-8 on line 1", ["/bin/x", "--kernel", k_bad1], env, None, "stop"),
-        ("path not UTF-8 on line 2 (Python decodes the chunk)", ["/bin/x", "--kernel", k_bad2], env, None, "differs"),
-        ("path cut UTF-8 after line 1 (Python: no error)", ["/bin/x", "--kernel", k_bad3], env, None, "same"),
-        (".aos is a file", ["/bin/x", "--kernel", k_notdir], env, None, "same"),
-        ("path is a directory", ["/bin/x", "--kernel", k_isdir], env, None, "same"),
-        ("path symlink loop", ["/bin/x", "--kernel", k_loop], env, None, "stop"),
-        ("K under /proc: note", ["/bin/x", "--kernel", "/proc/self/cwd"], env, k_plain, "same"),
-        ("K under /proc: AOS_RUN_QUIET", ["/bin/x", "--kernel", "/proc/self/cwd"], q, k_plain, "same"),
+         dict(env, AOS_KERNEL=k_plain), None, "same", None),
+        ("CMD --kernel K ARGS", ["/bin/x", "--kernel", k_plain, "a", "--kernel", "b"], env, None, "same", None),
+        ("CMD --kernel=K ARGS", ["/bin/x", "--kernel=" + k_plain, "a"], env, None, "same", None),
+        ("--kernel K -- CMD", ["--kernel", k_plain, "--", "-weird", "a"], env, None, "same", None),
+        ("CMD --kernel (no value) is an argument", ["/bin/x", "--kernel"], dict(env, AOS_KERNEL=k_plain), None, "same",
+         None),
+        ("kernel not a directory", ["/bin/x", "--kernel", fake], env, None, "same", None),
+        ("relative kernel with ..", ["/bin/x", "--kernel", "u/plain/../plain/"], env, S, "same", None),
+        ("kernel '.'", ["/bin/x", "--kernel", "."], env, k_plain, "same", None),
+        # ---- declaration lines
+        ("declared path", ["/bin/x", "--kernel", k_rel], env, None, "same", (0, ["[%s/bin/run]" % k_rel])),
+        ("declared path, no \\n at the end", ["/bin/x", "--kernel", k_releof], env, None, "same",
+         (0, ["[%s/bin/run]" % k_releof])),
+        ("declared path, CRLF refused (0x0d)", ["/bin/x", "--kernel", k_relcrlf], env, None, "same",
+         (2, ["%s: byte 0x0d at offset 7 of the first line; %s; 0x0d is \\r: write the file with \\n line ends, "
+              "not \\r\\n" % (P(k_relcrlf), RULE)])),
+        ("declared path, CR in the middle refused", ["/bin/x", "--kernel", k_relcr], env, None, "same",
+         (2, ["byte 0x0d at offset 7"])),
+        ("declared path, trailing space is part of the value", ["/bin/x", "--kernel", k_relsp], env, None, "same",
+         (0, ["[%s/bin/run ]" % k_relsp])),
+        ("declared path with a tab refused", ["/bin/x", "--kernel", k_reltab], env, None, "same",
+         (2, ["byte 0x09 at offset 7"])),
+        ("declared path with DEL refused", ["/bin/x", "--kernel", k_reldel], env, None, "same",
+         (2, ["byte 0x7f at offset 5"])),
+        ("declared path with NUL refused", ["/bin/x", "--kernel", k_relnul], env, None, "same",
+         (2, ["byte 0x00 at offset 3"])),
+        ("NUL after the first line is not looked at", ["/bin/x", "--kernel", k_relnul2], env, None, "same",
+         (0, ["[%s/bin/run]" % k_relnul2])),
+        ("empty first line = default", ["/bin/x", "--kernel", k_empty], env, None, "same",
+         (0, ["[%s/.aos/exec]" % k_empty])),
+        ("empty path file = default", ["/bin/x", "--kernel", k_empty0], env, None, "same",
+         (0, ["[%s/.aos/exec]" % k_empty0])),
+        ("absolute path refused", ["/bin/x", "--kernel", k_abs], env, None, "same",
+         (2, ['path: "/abs/entry" must be relative to the kernel'])),
+        ("absolute path with ' (no escaping)", ["/bin/x", "--kernel", k_absq], env, None, "same",
+         (2, ['"/it\'s" must be'])),
+        ("absolute path with ' \" \\ (no escaping)", ["/bin/x", "--kernel", k_absqq], env, None, "same",
+         (2, ['"/a\'b"c\\d" must be'])),
+        ("first line of 4096 bytes is fine", ["/bin/x", "--kernel", k_max], env, None, "same",
+         (2, ["has no entry at " + "a" * LINE_MAX + " ("])),
+        ("4096 bytes, no \\n, is fine", ["/bin/x", "--kernel", k_maxeof], env, None, "same",
+         (2, ["has no entry at " + "b" * LINE_MAX + " ("])),
+        ("first line of 4097 bytes refused", ["/bin/x", "--kernel", k_long], env, None, "same",
+         (2, ["%s: the first line is longer than 4096 bytes" % P(k_long)])),
+        ("too long is said before a bad byte", ["/bin/x", "--kernel", k_longbad], env, None, "same",
+         (2, ["longer than 4096 bytes"])),
+        ("NUL bytes count in the length", ["/bin/x", "--kernel", k_longnul], env, None, "same",
+         (2, ["longer than 4096 bytes"])),
+        ("format aos-exec", ["/bin/x", "--kernel", k_fmt_ok], env, None, "same", (0, ["argv:"])),
+        ("format aos-exec, no \\n at the end", ["/bin/x", "--kernel", k_fmt_okeof], env, None, "same", (0, ["argv:"])),
+        ("format aos-exec CRLF refused", ["/bin/x", "--kernel", k_fmt_okcr], env, None, "same",
+         (2, ["%s: byte 0x0d at offset 8" % P(k_fmt_okcr, "format")])),
+        ("format 'aos-exec ' (trailing space) is another format", ["/bin/x", "--kernel", k_fmt_oksp], env, None,
+         "same", (2, ['has format "aos-exec "'])),
+        ("empty format first line = default aos-exec", ["/bin/x", "--kernel", k_fmt_empty], env, None, "same",
+         (0, ["argv:"])),
+        ("empty format file = default aos-exec", ["/bin/x", "--kernel", k_fmt_empty0], env, None, "same",
+         (0, ["argv:"])),
+        ("other format: the description's first line, not stripped", ["/bin/x", "--kernel", k_fmt], env, None,
+         "same", (2, ['has format "aos-inst/1"', "the kernel says:   declared description \n"])),
+        ("other format: exec/description (old place) is not read", ["/bin/x", "--kernel", k_fmt_old1], env, None,
+         "same", (2, ["the kernel says: (no description)\n"])),
+        ("other format: .aos/description (old place) is not read", ["/bin/x", "--kernel", k_fmt_old2], env, None,
+         "same", (2, ["the kernel says: (no description)\n"])),
+        ("other format, no description", ["/bin/x", "--kernel", k_fmt_none], env, None, "same",
+         (2, ["(no description)"])),
+        ("other format, empty first line of the description", ["/bin/x", "--kernel", k_fmt_blank], env, None, "same",
+         (2, ["the kernel says: (no description)\n"])),
+        ("other format, description CRLF: \\r kept", ["/bin/x", "--kernel", k_fmt_crlf], env, None, "same",
+         (2, ["the kernel says: with CR\r\n"])),
+        ("other format, description in UTF-8, as is", ["/bin/x", "--kernel", k_fmt_uni], env, None, "same",
+         (2, ["the kernel says: 　  根 kernel 的說明 \n".encode().decode("latin-1")])),
+        ("description not UTF-8: raw bytes", ["/bin/x", "--kernel", k_fmt_baddesc], env, None, "same",
+         (2, ["the kernel says: bad \xff byte\n"])),
+        ("description with NUL: NUL left out", ["/bin/x", "--kernel", k_fmt_nuldesc], env, None, "same",
+         (2, ["the kernel says: nul  byte\n"])),
+        ("description of 20000 bytes on one line", ["/bin/x", "--kernel", k_fmt_longdesc], env, None, "same",
+         (2, ["the kernel says: " + "w" * 20000 + "\n"])),
+        ("description is a folder", ["/bin/x", "--kernel", k_fmt_dirdesc], env, None, "same",
+         (2, ["(no description)"])),
+        ("format with non-ASCII refused", ["/bin/x", "--kernel", k_fmt_nonascii], env, None, "same",
+         (2, ["byte 0xc3 at offset 3"])),
+        ("format with a tab refused", ["/bin/x", "--kernel", k_fmt_tab], env, None, "same",
+         (2, ["byte 0x09 at offset 1"])),
+        ("no entry", ["/bin/x", "--kernel", k_noentry], env, None, "same", None),
+        ("dangling entry symlink still counts", ["/bin/x", "--kernel", k_dangling], env, None, "same", None),
+        ("path not UTF-8 on line 1 refused", ["/bin/x", "--kernel", k_bad1], env, None, "same",
+         (2, ["byte 0xff at offset 4"])),
+        ("path not UTF-8 on line 2: not looked at", ["/bin/x", "--kernel", k_bad2], env, None, "same", (0, ["argv:"])),
+        ("path cut UTF-8 after line 1: not looked at", ["/bin/x", "--kernel", k_bad3], env, None, "same", None),
+        # ---- not there vs there but not readable
+        (".aos is a file: stop", ["/bin/x", "--kernel", k_notdir], env, None, "same",
+         (2, ["cannot read %s: Not a directory" % P(k_notdir)])),
+        ("path is a directory: stop", ["/bin/x", "--kernel", k_isdir], env, None, "same",
+         (2, ["cannot read %s: not a regular file" % P(k_isdir)])),
+        ("path is a FIFO: stop, no hang", ["/bin/x", "--kernel", k_fifo], env, None, "same",
+         (2, ["cannot read %s: not a regular file" % P(k_fifo)])),
+        ("path symlink loop: stop", ["/bin/x", "--kernel", k_loop], env, None, "same",
+         (2, ["cannot read %s: Too many levels of symbolic links" % P(k_loop)])),
+        ("path dangling symlink = not there = default", ["/bin/x", "--kernel", k_dpath], env, None, "same",
+         (0, ["[%s/.aos/exec]" % k_dpath])),
+        ("format dangling symlink = not there = aos-exec", ["/bin/x", "--kernel", k_dfmt], env, None, "same",
+         (0, ["argv:"])),
+        ("path symlink to a file is followed", ["/bin/x", "--kernel", k_lpath], env, None, "same",
+         (0, ["[%s/bin/run]" % k_lpath])),
+        ("K under /proc: note", ["/bin/x", "--kernel", "/proc/self/cwd"], env, k_plain, "same", None),
+        ("K under /proc: AOS_RUN_QUIET", ["/bin/x", "--kernel", "/proc/self/cwd"], q, k_plain, "same", None),
         ("aos-exec from the proto9 build (no AOS_EXEC_BIN)", ["/bin/x", "--kernel", k_plain, "a"], clean_env(), None,
-         "same"),
+         "same", None),
         ("no aos-exec anywhere", ["/bin/x", "--kernel", k_plain], dict(clean_env(), PATH="/usr/bin"), None,
-         "same"),
+         "same", None),
     ]
     if os.getuid() != 0:
-        cases.append(("path unreadable", ["/bin/x", "--kernel", k_perm], env, None, "same"))
+        cases += [
+            ("path unreadable: stop", ["/bin/x", "--kernel", k_perm], env, None, "same",
+             (2, ["cannot read %s: Permission denied" % P(k_perm)])),
+            ("exec/ folder not searchable: stop", ["/bin/x", "--kernel", k_dirperm], env, None, "same",
+             (2, ["cannot read %s: Permission denied" % P(k_dirperm)])),
+            ("description unreadable", ["/bin/x", "--kernel", k_fmt_permdesc], env, None, "same",
+             (2, ["the kernel says: (no description)\n"])),
+        ]
 
     def run(impl, argv, e, cwd):
-        r = subprocess.run([IMPLS[impl]] + argv, capture_output=True, env=e, cwd=cwd, timeout=30)
-        return r.returncode, r.stdout, r.stderr
+        try:
+            r = subprocess.run([IMPLS[impl]] + argv, capture_output=True, env=e, cwd=cwd, timeout=10)
+            return r.returncode, r.stdout, r.stderr
+        except subprocess.TimeoutExpired:
+            return "timeout", b"", b""
 
-    for name, argv, e, cwd, sh_mode in cases:
+    for name, argv, e, cwd, sh_mode, want in cases:
         if name == "no aos-exec anywhere":
             # the proto9 build is found first; copy the programs where ../../cpp (../../../cpp for C) is empty
             iso = os.path.join(S, "iso", "a", "b", "c")
@@ -190,16 +319,24 @@ def unit(S):
         else:
             got = {impl: run(impl, argv, e, cwd) for impl in IMPLS}
         p = got["py"]
+        if want is not None:
+            text = (p[1] + p[2]).decode("latin-1")
+            miss = [w for w in want[1] if w not in text]
+            check("U %s: Python does what the rule says (rc %s)" % (name, want[0]), p[0] == want[0] and not miss,
+                  "py %r\nmissing %r" % (p, miss) if (p[0] != want[0] or miss) else "")
         check("U %s: C = Python" % name, got["c"] == p, "py %r\nc  %r" % (p, got["c"]) if got["c"] != p else "")
         s = got["sh"]
         if sh_mode == "same":
             check("U %s: sh = Python" % name, s == p, "py %r\nsh %r" % (p, s) if s != p else "")
         elif sh_mode == "stop":
-            check("U %s: sh stops and says so (Python: rc %d)" % (name, p[0]),
+            check("U %s: sh stops and says so (Python: rc %s)" % (name, p[0]),
                   s[0] == 2 and b"the sh version stops here" in s[2] and s[1] == b"",
                   "py %r\nsh %r" % (p, s))
         else:
             print("NOTE U %s: sh differs (expected, see README)\n     py %r\n     sh %r" % (name, p, s))
+    os.chmod(os.path.join(k_dirperm, D), 0o755)          # so the scratch folder can be removed
+    os.chmod(os.path.join(k_perm, D + "path"), 0o644)
+    os.chmod(os.path.join(k_fmt_permdesc, DESC), 0o644)
 
     # the environment aos-exec gets
     envs = {}
