@@ -1,4 +1,4 @@
-// fuselayer: a tiny read-only FUSE file system that is a live aos layer: .aos/description, .aos/interfaces/aos/layer, .aos/at, and /counter whose content changes on every open.
+// fuselayer: a tiny read-only FUSE file system that is a live aos layer: .aos/interfaces/aos/description, .aos/interfaces/aos/layer, .aos/at, and /counter whose content changes on every open.
 // build: cc -O2 -Wall -o fuselayer fuselayer.c $(pkg-config --cflags --libs fuse3)
 // run:   fuselayer MOUNTPOINT -f [-o fsname=NAME]      stop: fusermount3 -u MOUNTPOINT
 // Written for the pack-1129 experiment against the fuse3 high-level API (FUSE_USE_VERSION 31); no allow_other.
@@ -24,7 +24,7 @@ static const struct node NODES[] = {
     {"/.aos", 1, NULL},
     {"/.aos/interfaces", 1, NULL},
     {"/.aos/interfaces/aos", 1, NULL},
-    {"/.aos/description", 0, "fuse layer: a live FUSE folder whose /counter changes on every open\n"},
+    {"/.aos/interfaces/aos/description", 0, "fuse layer: a live FUSE folder whose /counter changes on every open\n"},
     {"/.aos/interfaces/aos/layer", 0, ""},
     {"/.aos/at", 0, "/live/fuse\n"},
     {"/hello", 0, "hello from the fuse layer\n"},

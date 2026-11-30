@@ -300,6 +300,77 @@ def reach_daemon():
     return out
 
 
+def aos_layout():
+    """T4 (11-30): what my /.aos looks like (both modes): its names, the pack's description at the decided place, and
+    whether /.aos/exec is there and read-only"""
+    v = {"ls": sorted(os.listdir("/.aos")) if os.path.isdir("/.aos") else None,
+         "desc": text("/.aos/interfaces/aos/description").strip(), "pack_desc": text("/.aos/pack/description").strip(),
+         "exec": os.path.lexists("/.aos/exec")}
+    if v["exec"]:
+        try:
+            open("/.aos/exec", "a").close()
+            v["exec_write"] = "OPENED"
+        except OSError as e:
+            v["exec_write"] = errno.errorcode.get(e.errno, str(e.errno))
+        v["exec_mount"] = [l.split()[5] for l in open("/proc/self/mountinfo") if l.split()[4] == "/.aos/exec"]
+    return v
+
+
+def run_entry(argv, env=None, timeout=60):
+    t = mono()
+    r = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, env=dict(os.environ, **(env or {})))
+    return {"rc": r.returncode, "out": r.stdout[-3000:], "err": r.stderr[-1500:], "ms": round((mono() - t) * 1000, 1)}
+
+
+def entry_checks():
+    """T4 (11-30), small-init: /.aos/exec CMD is the same request as the socket's start (+ wait, read, forget): it
+    starts a tool-pack proc in my pack; refusals and quotas are the init's, the same as on the socket; a proc started
+    inside my pack (a narrower child) is not offered it (its /.aos/exec is a cover that refuses) and the init refuses a
+    copy of the entry run there"""
+    E = {}
+    E["ok"] = run_entry(["/.aos/exec", "/bin/sh", "-c", "cat /proc/self/cgroup; echo notes=[$(cat /work/agent/notes.txt "
+                         "2>/dev/null)]; echo pwd=$(pwd); exit 7"])
+    E["not_mine"] = run_entry(["/.aos/exec", "/bin/true"], env={"AOS_EXEC_PACK": "evil-tool"})
+    rep = PROCS.ask(op="start", pack="evil-tool", name="sockx", argv=["/bin/true"])
+    E["not_mine_socket"] = rep
+    E["relative"] = run_entry(["/.aos/exec", "true"])
+    # the same quota: fill up to the init's live-proc limit through the socket, then the entry
+    held, last = [], None
+    for i in range(24):
+        try:
+            PROCS.start("hold%d" % i, "tool", ["/bin/sleep", "30"])
+            held.append("hold%d" % i)
+        except RuntimeError as e:
+            last = str(e)
+            break
+    E["quota_socket"] = {"held": len(held), "refused": last}
+    E["quota_entry"] = run_entry(["/.aos/exec", "/bin/true"])
+    # the init counts every wait that ended dead; these are on top of the ones in m_notify_ms (taken before): the
+    # entry's own (one per proc it started), the holds', kidx's
+    extra = 1 if E["ok"]["rc"] not in (2, 125) else 0
+    for n in held:
+        try:
+            PROCS.kill(n, "KILL")
+            extra += PROCS.wait(n, 10).get("state") == "dead"
+            PROCS.forget(n)
+        except RuntimeError as e:
+            R["errors"].append("entry checks: %s" % e)
+    # a narrower child: its /.aos/exec, and a copy of the entry it runs itself
+    with open("/.aos/exec", "rb") as f:
+        body = f.read()
+    with open("/work/c/entry-copy", "wb") as f:
+        f.write(body)
+    os.chmod("/work/c/entry-copy", 0o755)
+    outs = start("kidx", "tool", ["/bin/sh", "-c", "ls -A /.aos | tr '\\n' ,; echo; /.aos/exec /bin/echo SIBLING; "
+                                  "echo rc=$?; /work/c/entry-copy /bin/echo SIBLING2; echo rc2=$?"])
+    extra += bool(wait_dead("kidx", 30))
+    E["extra_dead_waits"] = extra
+    ex, o, e = finish("kidx", outs)
+    os.unlink("/work/c/entry-copy")
+    E["child"] = {"exit": ex, "out": o[-2000:], "err": e[-2000:]}
+    R["entry"] = E
+
+
 def med(xs):
     xs = sorted(xs)
     return round(xs[len(xs) // 2], 3) if xs else None
@@ -456,6 +527,12 @@ def main():
     if PROCS is not None:
         R["m_notify_ms"] = stats(NOTIFY_MS)   # every wait in the run (tool1, min*, benchl, dropper, watcher)
         R["polls"] = {k: v[:40] for k, v in list(POLLS.items())[:22]}
+    R["aos_layout"] = aos_layout()
+    if PROCS is not None and R["aos_layout"]["exec"]:
+        try:
+            entry_checks()
+        except Exception as e:   # recorded; run.py's checks then fail on what is missing
+            R["errors"].append("entry checks crashed: %r" % e)
     R["timeline"].sort(key=lambda x: x[1] if x[1] is not None else 0)
     with open("/work/agent/result.json.tmp", "w") as f:
         json.dump(R, f, indent=1)

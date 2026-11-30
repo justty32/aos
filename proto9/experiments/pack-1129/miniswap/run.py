@@ -6,7 +6,7 @@ Part 1, aos/base as a pack: the same probe runs under `mini.py --kernels aos/bas
 aos/llm/fake) started on the machine and bound into the pack at its own path, AOS_ENV pointing there; the two
 answers side by side.
 Part 2, the llm kernel as a live folder: mini's llm_kernel.py (unchanged) runs on the machine around a `sleep`, its
-folder gets .aos/description and .aos/interfaces/aos/layer, `pack build --at /llm=<folder>`; from inside the pack one
+folder gets .aos/interfaces/aos/description and .aos/interfaces/aos/layer, `pack build --at /llm=<folder>`; from inside the pack one
 good request (200), a model not allowed (403), then until the budget is used up (429); the budget file read after each;
 the kernel's state folder (budget, ledger) checked not to be there. The same under mini.
 Numbers: startup and request round trip, pack vs mini (median), memory and processes.
@@ -236,7 +236,7 @@ class LLM:
         self.sock = os.path.join(self.dir, "sock")
         self.status = os.path.join(self.dir, "status")
         # what the pack's layer interface asks for, added to the kernel's own folder (it is ours to write on the machine)
-        for rel, text in ((".aos/description", "mini llm kernel %s (llm_kernel.py, upstream %s): HTTP/1.1 on ./sock, "
+        for rel, text in ((".aos/interfaces/aos/description", "mini llm kernel %s (llm_kernel.py, upstream %s): HTTP/1.1 on ./sock, "
                            "budget in ./status\n" % (self.tag, self.cfg.get("upstream"))),
                           (".aos/interfaces/aos/layer", "")):
             p = os.path.join(self.dir, rel)
@@ -471,9 +471,9 @@ def body(tmp, n, res, llms):
     check("part1 both: the aos/llm declaration is found by the $AOS_ENV rule and its socket path exists",
           m.get("llm_decl_path_exists") and p.get("llm_decl_path_exists"),
           "mini %s, pack %s" % (m.get("llm_decl_path"), p.get("llm_decl_path")))
-    check("part1 declared kinds: mini cgroup+llm+mask, pack only llm (+ the layer mark run.py added)",
+    check("part1 declared kinds: mini cgroup+llm+mask, pack only llm (+ the layer mark and description run.py added)",
           set(m.get("aos_env_kinds") or []) >= {"cgroup", "llm", "mask"} and
-          [k for k in p.get("aos_env_kinds") or [] if k != "layer"] == ["llm"],
+          [k for k in p.get("aos_env_kinds") or [] if k not in ("layer", "description")] == ["llm"],
           "mini %s, pack %s" % (m.get("aos_env_kinds"), p.get("aos_env_kinds")))
     pt, mt = p.get("pids_try") or {}, m.get("pids_try") or {}
     check("part1 pids limit 64 holds in both (forks stop with EAGAIN)",

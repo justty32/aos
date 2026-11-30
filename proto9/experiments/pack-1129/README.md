@@ -2,6 +2,8 @@
 
 # kernel pack 合併工具（11-29，家機，小實驗）
 
+> **11-30（T4）：pack 夾的佈局改了【擬】，改了、有測試、未審。** pack 的資訊從 `OUT/aos/` 搬到 `OUT/.aos/pack/`（`OUT/aos` 留成指過去的 symlink 一版），`OUT/.aos/exec` 是這包的入口、`OUT/.aos/interfaces/aos/description` 是它的說明；proc 裡的 `/.aos` 多了 `interfaces/`，`/.aos/exec` 只在有人接時才有（`pack build --exec FILE`）；子層的說明改放 `.aos/interfaces/aos/description`（`.aos/description` 是舊位置，照讀）。見〈[裡外同一個樣子](#裡外同一個樣子pack-夾本身就是一個-kernel-的夾t411-30擬使用者-11-30都先按推薦做可以單獨撤)〉。下面 11-29 寫的各節與它們的實際輸出是改之前的樣子（`OUT/aos/…`、`/.aos` 只有 `layers pack`），沒有逐處改寫，對照那一節的表。
+
 > **11-29 傍晚：審查找到的 H1、H2（高）與 M1～M4（中）修了、審過**（fable 只讀 `7f3b6f4ac`：沒有高風險；修之前測試失敗、修之後全過，見〈[安全審查修了什麼](#安全審查修了什麼11-29-傍晚等再審)〉）。再審新提的 M-a（中，只在父包的 OUT 放在父自己 `--rw` 底下時成立：抄 child 資訊那段照路徑建夾、chmod，父能把 `.children` 換成 symlink 讓工具 chmod 別的夾）再審之後也修了：抄、刪都改經資料夾的 fd、不跟 symlink；父包的 OUT 在父自己的 `--rw` 夾底下（或 `--rw` 夾在 OUT 底下）時 `pack run --in` 直接拒；同時修了低風險 L-b（`--in` 中途出錯時，PARENT `/tmp` 裡那兩個輸出檔也會刪）。**M-a 再審過了**（fable 只讀 `6222fafab`）：經資料夾 fd 抄與刪的做法站得住，M-a 關掉。這次再審另外找到兩條，**修了、有測試、未再審**（等下一次再審）：**H-1（高，以前就有）**——包的 OUT 放在自己的 `--rw` 夾底下時，包裡的 proc 改得到 `OUT/pack.json`（加一條綁任何主機夾的 bind、`net host`…），你下次 `pack run OUT` 就照它跑；現在 `build` 與 `run` 都拒（**OUT 絕對不能是包裡寫得到的地方**）。**M-1（中）**——`--in` 那個「父寫得到自己的 OUT 就拒」的檢查讀的是 `PARENTOUT/pack.json`，父能改掉它繞過；現在改看 daemon 記的、父改不到的 `procs/<名>/ns.json`。另修低風險 L-1～L-3。見〈[安全審查修了什麼](#安全審查修了什麼11-29-傍晚等再審)〉最後一段。其他低風險見那節。**第二次再審**（fable 只讀 `6a16440d6`）又找到三條，**修了、有測試、未再審**：**F-1（高，以前就有）**——包要綁的來源（`--rw`／`--at` 來源、子層、外層包的夾）放在同一個包的 `--rw` 夾底下時，包裡的 proc 能把它換成指到主機任何夾的 symlink，下次跑 daemon 就照著跟過去；**F-2（中）**——OUT 的路徑經過一個放在 `--rw` 夾裡的 symlink，proc 能改指那個 symlink、讓你下次跑到它做的 `pack.json`；**F-3（中）**——別的包寫得到這個包的 OUT 或子層。前兩條現在 `build`、`run` 都拒，第三條是規矩（見規矩 9）。
 
 > ⚠ **使用者 11-29 約 17:22（手機，經 main，逐字）：「都按推薦，我人還在外面，繼續吧」。** 兩條等決定的照推薦：
@@ -17,13 +19,185 @@
 
 沒有改 `proto9/cpp/aos-daemon`、`proto9/mini-sandbox` 的任何檔；只在 aos-daemon 夾跑過 `make`（`build/` 不進 git）。不用 sudo。（之後幾輪照使用者的題改過 aos-daemon：overlay 的 lower 一層一層給、FUSE 不能當 lower、`start -in`；各自的 commit 與 aos-daemon 的 README 有寫。）
 
+## 裡外同一個樣子：pack 夾本身就是一個 kernel 的夾（T4，11-30）【擬】（使用者 11-30「都先按推薦」「做」；可以單獨撤）
+
+**狀態：改了、有測試、未審。** 出處：[完全體規劃-1130](../../../proto8/thinking/2026-11/30/完全體規劃-1130.md) 第二節讀法 4、5、6 與第四節（kernel 的佈局：`K/.aos/exec`、`K/.aos/interfaces/aos/description`）、[kernel-exec-1129](../kernel-exec-1129/README.md) 量到的「同一包外面看與裡面看不一樣、裡面沒有 `/.aos/exec`」。這一節以前各節寫的 `OUT/aos/…` 現在都是 `OUT/.aos/pack/…`（`OUT/aos` 留成指過去的 symlink，見下），子層的說明改放 `.aos/interfaces/aos/description`；全部改動列在下面〈用法改了什麼〉那張表。
+
+### 佈局
+
+外面（`pack build -o OUT …` 做出來的）：
+
+```
+OUT/
+├── pack.json
+├── aos -> .aos/pack                  舊位置，留一版（見下〈OUT/aos 怎麼處理〉）
+└── .aos/
+    ├── exec                          這包的入口：OUT/.aos/exec CMD [ARGS…] ＝ pack run OUT -- CMD（有 $AOS_ROOT 時加 --reuse）
+    ├── interfaces/aos/description    這包的說明（一行）
+    ├── interfaces/aos/pack           空檔：這個 kernel 夾是一包 pack
+    └── pack/                         這包的資訊（以前的 OUT/aos/）：description、layers、build.json、winners、hidden、
+                                      notes、layer-descriptions、limits/、hide-file、hide-dir、no-exec（新，見〈收窄〉）；
+                                      跑 --in 時另有 .children/
+```
+
+裡面（proc 的天空）：
+
+```
+/.aos/
+├── exec          只在有人接的時候有（見下表）；唯讀
+├── interfaces/   OUT/.aos/interfaces 唯讀綁進來：interfaces/aos/description、interfaces/aos/pack
+├── pack/         OUT/.aos/pack 唯讀綁進來（照舊在 /.aos/pack）
+├── layers/<名>/  各子層自己的 .aos（照舊）
+└── parent/       只有 run --in 的 child 有：PARENT 的 /.aos/pack（照舊；裡面沒有 exec）
+```
+
+同一個相對路徑，裡外讀到同一份：`test.py` 拿 `.aos/interfaces/aos/description`、`.aos/pack/description`、`.aos/pack/limits/pids`、`.aos/pack/layers` 四個檔，外面從 `OUT` 讀、裡面從 `/` 讀，逐字一樣。不一樣的地方有兩個，都是故意的：
+
+1. 外面沒有 `.aos/layers/`：子層在主機上就是它們自己的夾，列在 `.aos/pack/layers`。
+2. 外面的 `.aos/exec` 跟裡面的 `/.aos/exec` 不是同一個檔：外面的是「用這包起一隻」（`pack run`），在主機上跑；裡面的是「請管我的那一方起一隻」，要有人接。
+
+`run --in` 起的 child 看到的是它自己的 `interfaces/` 與 `pack/`（工具在主機上抄一份到 `PARENTOUT/.aos/pack/.children/<名>-XXXXXXXX/{interfaces,pack}`，跟以前抄 `aos/` 的做法一樣、同一個上限）。由 init 直接照 child 的 `pack.json` `start -in` 起的（scenario 的工具），看到的照舊是 PARENT 的 `interfaces/` 與 `pack/`（以前就是這樣，見〈換不過去〉第 1 條 (a)）。
+
+### `OUT/aos` 怎麼處理：搬到 `.aos/pack`，舊位置留一個 symlink 一版
+
+- 真的資料在 `OUT/.aos/pack/`；`OUT/aos` 是指到 `.aos/pack` 的相對 symlink，`pack build` 每次重做。
+- 為什麼留：另一個同時在改的實驗（kernel-exec-1129 的 `run.py`）會寫 `OUT/aos/exec`，別的腳本和照 README 打的指令讀 `OUT/aos/…`。直接拿掉的話它們會壞，而且有一種壞法不會報錯：寫的一方先 `mkdir -p OUT/aos` 再寫，檔就落在一個沒人綁進去的普通夾。留一版，讀寫都還落在新位置。
+- 工具自己一律用 `OUT/.aos/pack`，不經這個 symlink：`pack show`、`run --in` 抄 child 的資訊、讀外層的 `build.json` 都是一段一段開、不跟 symlink。
+- 要注意的：用「會跟 symlink」的方式複製一包（Python `shutil.copytree` 的預設）會把 `aos` 抄成一個普通夾，之後改那份不生效；`cp -a`、`copytree(symlinks=True)` 沒這個問題。`test.py` 的 sec M1 那項就是這樣踩到的（改成直接改 `.aos/pack/build.json`）。
+- 下一版拿掉，要不要拿等使用者。
+- 11-29 以前組的包：`pack run` 照舊跑得起來（它的 `pack.json` 綁的是舊的 `OUT/aos`，裡面就是舊的樣子，沒有 `/.aos/interfaces`）；拿來當 `--pack` 外層、`--inside` 或 `run --in` 的 PARENT、`run --in` 的 child 都拒，訊息叫你重組。
+
+### `/.aos/exec`：什麼時候有、是什麼
+
+原則【擬】：**有人接才有**（「存在＝用得到」，aoslua）。私用 daemon 沒有 init，沒有人接，所以那時**沒有** `/.aos/exec`（不選「有、但一跑就拒」：那樣 `ls /.aos`、`aos-run --kernel /` 都會以為有入口）。
+
+| 情形 | `/.aos/exec` |
+|---|---|
+| `pack run OUT`（私用 daemon、沒有 init） | 沒有。包組的時候給了 `--exec` 也拿掉，stderr 印 `pack: note: /.aos/exec left out: this private daemon has no init to answer it (pack run --reuse keeps it)`。拿掉之前照樣查（規矩 9），`--exec` 的檔被動過的包照拒 |
+| `pack run OUT --reuse`（`$AOS_ROOT` 那份 daemon）、程式直接叫 `run_in`、init 照 `pack.json` 起 | 組的時候給了 `--exec FILE` 就是 FILE（唯讀 bind），沒給就沒有。工具不知道那份 daemon 有沒有人接，由組包的人決定 |
+| scenario `--mode small-init` 的 agent | sinit 的 `entry.py`（`pack build --exec`）：送跟 socket 一模一樣的 `start` 請求，見 [scenario README〈/.aos/exec 接到小 init〉](scenario/README.md#aosexec-接到小-initt411-30擬) |
+| scenario 預設（agent 自己是 init） | 沒有（沒給 `--exec`；agent 自己有 `/aos/ctl`） |
+| 套包的 child（`run --in`，或 init `start -in` 一包 `--inside` 做的） | PARENT 有入口時：PARENT 的 `/.aos/pack/no-exec`，一跑就拒（退 126，stderr 說原因）；PARENT 沒有就沒有。見〈收窄〉 |
+| 子層自己的 `.aos/exec` | 永遠不升成 `/.aos/exec`。它在 `/.aos/layers/<名>/exec`（照舊）；`build` 印 `note: layer <名> has .aos/exec: it stays at /.aos/layers/<名>/exec …` |
+
+**`pack build --exec FILE`**（新選項）：把 FILE 唯讀綁在 `/.aos/exec`。這是放東西進 `/.aos` 的唯一一條路（`--at`、`--rw` 的 `DST` 照舊不准在 `/.aos` 底下）。FILE 要：在、是一般檔、可執行、是你或 root 的、group／others 不能寫（跟子層一樣）、照規矩 9 不在也不經過任何可寫來源（記真路徑，`pack run` 前再查一次，之後被換成 symlink 就拒）。誰在 `/.aos/exec` 看得到：`build` 印 `exec: /.aos/exec = FILE (--exec)`、`pack show` 列那條 bind、`.aos/pack/layers` 多一行 `- exec FILE /.aos/exec`、`build.json` 記 `exec`。外層包的 `--exec` 照帶過來（記錄的路徑跟其他記錄的路徑一樣查；`outer pack … gives` 那行會印 `exec FILE`）；這次也給了就用這次的、印一行 note。`--inside` 不收 `--exec`（child 沒有自己的入口）。
+
+**外面的 `OUT/.aos/exec`**：`build` 寫的一支 sh（每次重寫）：`exec <pack 工具的真路徑> run <OUT 的真路徑> [--reuse] -- "$@"`。兩條路徑寫死在裡面（包照組它時的路徑跑，規矩 9 的 M-1）；`$AOS_ROOT` 有值就 `--reuse` 用那份 daemon（值不是一份活的 daemon 時 `pack run` 報 `cannot read …/status (daemon gone?)`、退 2，不退回私用的；手測過）；沒給 CMD 印用法、退 2；CMD 跟 `pack run` 一樣要是包裡的絕對路徑。實測：沒有 `AOS_ROOT` 時退出碼 7 照傳、輸出照印；有 `AOS_ROOT` 時那隻的 cgroup 在那份 daemon 的 scope 底下；`aos-exec OUT/.aos/exec /bin/echo …`（現成的 proto9 aos-exec）照跑。`--inside` 做的 child 包沒有 `.aos/exec`（它不能自己起，要 `pack run --reuse --in NAME`）。
+
+### 收窄（規劃二-4，11-26 定的：新 proc 不能比請求者看得多、管得鬆）
+
+kernel-exec-1129 的 5e 量到：比較窄的 child 經 `/.aos/parent/exec` 起出一支用 PARENT 那包、不在 PARENT 底下的 proc。這裡兩道都做：
+
+1. **不提供**：
+   - `/.aos/parent` 只有 PARENT 的 pack 資訊（`.aos/pack`），這個工具不在裡面放入口，所以沒有 `/.aos/parent/exec`。
+   - child 從 PARENT 的掛載樹複製來的 `/.aos/exec`（PARENT 有的話）被蓋掉：`build --inside` 看到 PARENT 的 `pack.json` 有 `/.aos/exec`，就在 child 的 `ns` 加一條 `{"type": "bind", "src": "/.aos/pack/no-exec", "dst": "/.aos/exec"}`（路徑是 PARENT 天空裡的，跟 child 的遮蔽一樣）。`no-exec` 是工具寫在每包 `.aos/pack/` 裡的一支 sh：印 `/.aos/exec: not offered here: this proc was started inside another proc's pack (a narrower child); it may not start procs with the wider pack above it`、退 126。所以由 init 照 child 的 `pack.json` 起的工具也蓋得到。
+   - `pack run --in` 另外看 daemon 記的、跑著的 PARENT 真有的掛載（`ns.json`）：PARENT 有 `/.aos/exec` 而 child 的 `pack.json` 沒蓋（舊的、手改的）就補上；PARENT 沒有就把那條拿掉（沒東西可蓋）；child 的 `pack.json` 在 `/.aos/exec` 綁別的東西就拒。
+2. **收的那方拒**：scenario 的 sinit 本來就只收 cgroup 剛好是 agent 自己 `self/` 的連線；child 自己抄一份入口來跑，sinit 回 `refused: requests are taken only from agent agent itself, not from procs started in its pack`（scenario 測了）。蓋子擋的是「照標準路徑叫」，真正的關卡在收的那方（規劃讀法 4）。別人自製的 init 不守這條是使用者自己的風險。
+
+測試：`test.py --sec` 的 t4 narrowing 4 項（`build --inside` 加了蓋子；PARENT `--reuse` 跑有 `/.aos/exec`；child 有蓋子、手改拿掉蓋子的 child 兩種都：`ls -A /.aos` 是 `exec,interfaces,layers,pack,parent`、`/.aos/parent/exec` 不在、`/.aos/exec /bin/echo SIBLING` 退 126、`SIBLING` 沒印）；scenario small-init 2 項（見那邊）。
+
+### 子層說明的位置
+
+11-26 定的位置是 `.aos/interfaces/aos/description`；這個工具 11-29 用的 `.aos/description` 是 main-alt 自己擬的【擬】，現在是**舊位置**。
+
+- 兩個都收，先看定的那個：`.aos/interfaces/aos/description` 在就用它；不在才讀 `.aos/description`，`build`／`check` 印 `layer <名>: description at the old place .aos/description (read; the decided place is .aos/interfaces/aos/description)`；兩個都在時用定的那個，印 `layer <名>: .aos/description (old place) is not used: …`。
+- 定的那個讀得跟舊的一樣小心（安全審查 M2）：從子層的 `.aos` 開 `interfaces/aos/description`，路上任何一段是 symlink 都拒（openat2 `RESOLVE_NO_SYMLINKS`），不是一般檔（FIFO）不等、拒，最多 64 KiB、嚴格 UTF-8、一行。
+- repo 自己的 15 個子層都搬了（`layers/` 6 個含 `bad`、`scenario/layers/` 7 個、`intercept/layers/gate`、`miniswap/layers/mstools`），舊的 `.aos/description` 拿掉；會現做子層的腳本（`layers/fuselayer.c`、`intercept/sched.py`、`miniswap/run.py`、`verify/run.py`、`scenario/run.py` 的 llm kernel 夾）也改寫新位置。`test.py` 裡現做的子層多數照舊寫舊位置（順便測「舊位置照讀」與舊位置的 M2 檢查）；`bench.py` 也照舊寫舊位置（這次沒跑 bench，沒改它）。kernel-exec-1129 的 `layers/l1`、`l2` 不是這裡的，沒動（舊位置照讀）。
+- 順帶看到的：`.aos/interfaces/aos/` 底下的名字向來當成「宣告了哪幾種介面」來列（miniswap 的 probe 列 `$AOS_ENV/.aos/interfaces/aos`）；說明放進來之後，那張列表會多一個 `description`。miniswap 那項檢查改成不算 `description`（下面表裡有）。這是定位置時就帶進來的，要不要另外處理等使用者。
+
+### 新檔與信任規矩（規矩 9、10）
+
+先想了惡意子層與可寫來源能拿新檔做什麼，先寫測試（對改之前的工具 26 項 24 項失敗，見〈測試〉），再改：
+
+| 想擋的 | 怎麼擋 | 測試（`test.py --sec`，t4 sec） |
+|---|---|---|
+| 子層帶自己的 `.aos/exec`（還宣告了 `interfaces/aos/exec/path`），想變成包的入口 | 不升：只在 `/.aos/layers/<名>/exec`；`build` 印 note；有 `--exec` 時 `/.aos/exec` 是 `--exec` 那個檔 | 2 項：沒 `--exec` 時 `/.aos/exec` 不在、子層的照跑在原位、note 有印；有 `--exec` 時 `/.aos/exec` 是它、唯讀（寫、chmod 都 `Read-only file system`、掛載 `ro`）、`build` 與 `pack show` 講明是哪個檔 |
+| `--exec` 的檔放在可寫來源裡（包裡的 proc 改得到它，下次就跑它的） | 規矩 9：在 `--rw` 來源底下、經過裡面的 symlink、是指進去的 symlink 都拒；另外 group 可寫、是夾、不在也拒 | 1 項（6 種，都退 2、沒有 `pack.json`） |
+| 組好之後 `--exec` 的檔被換成 symlink | `pack run` 前照每條 bind 來源查（F-1），拒；私用 daemon 會拿掉 `/.aos/exec`，但拿掉之前先查 | 1 項（`RAN` 沒印） |
+| 組好之後 `OUT/.aos`、`.aos/pack`、`.aos/interfaces` 被換成 symlink（指到假的資訊） | 一樣是 bind 來源，`pack run` 拒 | 1 項（3 種） |
+| 重組時 `OUT/.aos` 已經是一個 symlink | 拒（`/.aos/pack`、`/.aos/interfaces` 的來源會經過它），沒寫進它指的夾 | 1 項 |
+| 子層的 `interfaces/aos/description` 是指到主機檔的 symlink、或 FIFO | 拒、不等、不抄進 `layer-descriptions` | 1 項 |
+| 外層包的 `build.json` 記一個在這次 `--rw` 裡的 `exec` | 記錄的路徑照命令列一樣查（規矩 9），拒；正常的照帶、`outer pack … gives` 印出來 | 1 項 |
+| 用 `--at`、`--rw` 放東西到 `/.aos/exec`、`/.aos/interfaces`、`/.aos` | 照舊拒（`DST` 不准在 `/.aos` 底下） | 1 項（以前就擋，回歸用；對改之前的工具也過） |
+| 私用 daemon 也放了 `/.aos/exec`（沒人接、叫了只會卡或報奇怪的錯） | 拿掉、印 note | 1 項 |
+| 窄的 child 經入口起出寬的 proc | 見〈收窄〉 | 4 項 |
+
+守住的前提照舊：OUT、`--exec` 的檔、子層都不能放在任何一包寫得到的地方（規矩 9 的跨包那段，工具只看得到這一包與 `--in` 的 PARENT）。`/.aos` 底下放的東西都是唯讀 bind，來源是 OUT（工具寫的）、子層的 `.aos`（照舊）、`--exec` 的檔（你給的、查過的）。
+
+### 用法改了什麼（舊 → 新）
+
+| 舊 | 新 |
+|---|---|
+| `OUT/aos/`（pack 的資訊：description、layers、build.json、winners、hidden、notes、layer-descriptions、limits/、hide-file、hide-dir、.children/） | `OUT/.aos/pack/`（同樣的檔，另加 `no-exec`）；`OUT/aos` 變成指到 `.aos/pack` 的 symlink，留一版 |
+| `OUT/aos/interfaces/aos/pack`（空檔） | `OUT/.aos/interfaces/aos/pack`；裡面是 `/.aos/interfaces/aos/pack` |
+| （沒有）pack 自己的說明在 kernel 佈局的位置 | `OUT/.aos/interfaces/aos/description`；裡面 `/.aos/interfaces/aos/description`（`OUT/.aos/pack/description` 照舊也有） |
+| （沒有）pack 夾的入口 | `OUT/.aos/exec CMD [ARGS…]`（`pack run`；有 `$AOS_ROOT` 時 `--reuse`）；`--inside` 的 child 包沒有 |
+| 裡面 `/.aos` 是 `layers pack`（child 多 `parent`） | `interfaces layers pack`（child 多 `parent`；有入口時多 `exec`） |
+| 裡面沒有 `/.aos/exec`，工具也不准放 | `pack build --exec FILE` 放；私用 daemon 的 `pack run` 拿掉；套包的 child 是拒絕的 `no-exec` |
+| `run --in` 的 child 抄到 `PARENTOUT/aos/.children/<名>-XXXX/`、綁那個夾到 `/.aos/pack` | 抄到 `PARENTOUT/.aos/pack/.children/<名>-XXXX/{pack,interfaces}`，分別綁到 `/.aos/pack`、`/.aos/interfaces` |
+| `--pack` 讀外層的 `aos/build.json`；沒有就拒 | 讀 `.aos/pack/build.json`；沒有（含 11-29 的 `aos/build.json`）就拒、叫你重組；`build.json` 多一個鍵 `exec`（版號照舊 1） |
+| 子層說明 `.aos/description` | `.aos/interfaces/aos/description`（舊的照讀，印 note） |
+| 子層的 `.aos/description` 在包裡是 `/.aos/layers/<名>/description` | `/.aos/layers/<名>/interfaces/aos/description`（子層搬了才是；沒搬的照舊） |
+| `pack show` 讀 `OUT/aos/` | 讀 `OUT/.aos/pack/`（`.aos` 與 `pack` 都不跟 symlink） |
+| `pack check` 印說明 | 照印，另印 note（舊位置）與 `entry:`（子層有 `.aos/exec` 時） |
+
+### 測試
+
+先寫測試、對改之前的工具跑（`PK_TEST_T4_ONLY=1 python3 test.py`，只跑 T4 那兩組）：**26 項 24 項失敗**，過的兩項是 `--at /.aos/…` 被拒（以前就擋）與殘留檢查。scenario：預設那種新加的 1 項失敗（25 項 24 過）；small-init 在組 agent 的包時就停（`unrecognized arguments: --exec`）。改完：
+
+| 跑什麼 | 之前 | 之後 |
+|---|---|---|
+| `python3 test.py` | 155 全過 | **180 全過**（＋11 t4、＋14 t4 sec） |
+| `python3 test.py --sec` | 87 全過 | **101 全過**（＋14 t4 sec） |
+| `scenario/run.py`（預設） | 24 全過 | **25 全過**（＋1） |
+| `scenario/run.py --mode small-init`（`TMPDIR=/tmp/t4-1130`） | 101 全過 | **110 全過**（＋9） |
+| `intercept/run.py` | 31 全過 | 31 全過（沒改檢查） |
+| `verify/run.py` | 30 全過 | 30 全過（改了 2 項的寫法，見下） |
+| `miniswap/run.py` | 27 全過 | 27 全過（改了 1 項，見下） |
+
+`test.py`、`--sec` 的暫存夾照舊在 `/tmp/pk1129t-*`（家目錄是 0700，uid 1 的 proc 要讀包，所以不放 `~/.aos/scratch`）；跑完殘留 0。`bench.py` 沒跑。
+
+改成新樣子的既有檢查（沒有放寬）：
+
+| 檔 | 檢查 | 改了什麼 |
+|---|---|---|
+| `test.py` | `.aos: / has only layers and pack under /.aos` | 要 `interfaces layers pack` |
+| `test.py` | `.aos: layer content readable there (hider/hide, hello/description)` | 讀 `/.aos/layers/hello/interfaces/aos/description` |
+| `test.py` | `kind 3 FUSE via --at …` | 讀 `/.aos/layers/fusemnt/interfaces/aos/description`（`fuselayer.c` 改了位置） |
+| `test.py` | `--pack: /.aos has only layers and pack …` | 最後三個要是 `interfaces layers pack`（以前只看最後兩個） |
+| `test.py` | `--pack: an old pack without aos/build.json is refused …` | 訊息要有 `.aos/pack/build.json`；另加一種：只有 11-29 的 `aos/build.json` 也拒、叫你重組 |
+| `test.py` | `--in: … /.aos holds layers, pack, parent` | 要 `interfaces,layers,pack,parent` |
+| `test.py` | `--in: after the run the copy is gone …` 等 5 項看 `.children` 的 | 看 `.aos/pack/.children` |
+| `test.py` | `sec L-iii: a refused build makes no OUT/aos …` | 也不能有 `OUT/.aos`；重組被拒時 `.aos/` 與 `.aos/pack/` 都不變；OUT 裡是 `.aos aos pack.json` |
+| `test.py` | `sec L-1 (round 5): pack show does not follow an OUT/aos symlink` | 換成 `OUT/.aos/pack`、`OUT/.aos` 兩種 symlink |
+| `test.py` | 讀寫 `X/aos/…` 的約 30 處（`winners`、`build.json`、`limits`、`layer-descriptions`…） | 改讀寫 `X/.aos/pack/…`（sec M1 那項非改不可：`copytree` 把 symlink 抄成夾，改的那份沒被讀到） |
+| `scenario/run.py` | `the agent waits for its procs with one wait request each …` | init 記的 `dead` 次數＝agent 量的次數＋T4 那段多出來的（agent 記在 `entry.extra_dead_waits`，這次 18） |
+| `scenario/run.py` | `seen from the init: refused peers only at the malicious agent's socket …` | agent 的 socket 准**剛好一個**被拒的連線，而且要是 T4 故意的 `p-agent.kidx-N`；evil 那邊的條件不變 |
+| `verify/run.py` | `rofiles --at …`、`sshfs --at …` | 讀 `…-mnt/interfaces/aos/description` |
+| `verify/run.py` | `build: /proc/interrupts, /proc/stat get a bind of the empty file …` | 來源要以 `/.aos/pack/hide-file` 結尾 |
+| `miniswap/run.py` | `part1 declared kinds: … pack only llm` | 列種類時不算 `description`（跟 `layer` 一樣） |
+
+### 對別的實驗的影響（沒動它們）
+
+- **kernel-exec-1129**（另一個 agent 正在改）：它的 `run.py` 有幾項寫的是舊樣子，照它的原文判斷，改了之後應該會變：K2b（「l1＋l2 做出來的 pack 夾沒有 `.aos/exec`」）、K1b 那項的後半（「外面 K=OUT 根本沒有 `.aos/exec`」）、5a（`/.aos` 只有 `exec layers pack`，現在多 `interfaces`）；它在 `OUT/.aos/exec` 寫自己的入口會蓋掉工具寫的那支（照樣能跑）；寫 `OUT/aos/exec` 經 symlink 落在 `.aos/pack/exec`，裡面照樣是 `/.aos/pack/exec`。**沒跑它**（它的結果檔不是這裡的）。
+- `bench.py`：子層照舊寫舊位置，沒跑。
+
+### 要審的人可以從這裡打
+
+1. `write_out` 換夾的順序（`.aos`、`aos` 兩個名字先搬開、再放新的，中途失敗時放回）與 `OUT/aos` symlink：有沒有一種擺法讓工具寫進別人的夾，或讓 `pack run` 讀到舊的。
+2. `read_small_beneath`（openat2 從子層的 `.aos` 開說明）跟舊路的差別；FUSE 子層上的行為。
+3. `--exec`：規矩 9 有沒有漏一種來源（例：FILE 經 bind mount 的別名在可寫來源裡、FILE 是硬連結到可寫來源裡的檔——後者工具看不出來，跟子層裡的檔一樣）。
+4. 私用 daemon 拿掉 `/.aos/exec`、`--reuse` 留著：有 `AOS_ROOT` 但那份 daemon 沒有 init 時，留著的入口叫了會怎樣（scenario 的 `entry.py` 會報 `no answer from the init`、退 125）。
+5. 收窄：蓋子靠 `build --inside` 時 PARENT 的 `pack.json`、`run --in` 時 daemon 的 `ns.json`；init 照 child 的 `pack.json` 起、PARENT 的包在 child 組好之後才加了 `--exec` 的情形，蓋子不在，只剩收的那方拒。
+6. child 抄 `interfaces/` 多了一個夾：`.children` 的上限、權限、刪的路是不是都照舊。
+
 ## 夾裡有什麼
 
 | 檔 | 是什麼 |
 |---|---|
 | `pack` | 工具本體（Python 3 標準庫，一個檔）：`check`、`build`、`show`、`run` 四個子指令；輸出、訊息都是英文 |
 | `common.py` | `test.py`、`bench.py` 共用：載入 `pack`、起與收 FUSE 夾和活行程夾、跑前跑後的殘留檢查 |
-| `test.py` | 端到端測試（92 項，約 30 秒；`--sec` 只跑安全審查那 25 項＋殘留檢查），結果寫 `results/test.json` |
+| `test.py` | 端到端測試（11-30：180 項，約 40 秒；`--sec` 只跑安全審查那些＋殘留檢查，101 項；`PK_TEST_T4_ONLY=1` 只跑 T4 那兩組），結果寫 `results/test.json`（`--sec` 寫 `results/test-sec.json`，不進 git） |
 | `bench.py` | 量數字（約 13 秒；`--quick` 約 9 秒），結果寫 `results/bench.json`，表印到 stdout（這次的存在 `results/bench.txt`） |
 | `layers/hello` | 一般子層：`/usr/local/bin/hello`（印 `/etc/greeting`）、`/etc/greeting` |
 | `layers/hello-alt` | 故意跟 hello 撞名：另一份 `/etc/greeting` |
@@ -32,7 +206,7 @@
 | `layers/inner-etc` | 自己的 `/etc/inner-note` 和另一份 `/etc/greeting`（pack 套 pack 時跟外層的 `/etc` 合、故意撞名） |
 | `layers/bad` | 缺 `.aos/interfaces/aos/layer`（`check` 要擋下的例子） |
 | `layers/liveproc.py` | 活行程子層：顧一個夾，每 0.5 秒重寫 `status`，開一個路徑型 unix socket `sock`，每次連線回一行 |
-| `layers/fuselayer.c` | FUSE 子層（自己寫的，fuse3 高階 API）：`.aos/` 三個檔、`/hello`、每次開都不同的 `/counter`；沒有 `allow_other` |
+| `layers/fuselayer.c` | FUSE 子層（自己寫的，fuse3 高階 API）：`.aos/` 三個檔（說明在 `.aos/interfaces/aos/description`，11-30 起）、`/hello`、每次開都不同的 `/counter`；沒有 `allow_other` |
 | `results/` | 這次跑出來的 `test.json`、`bench.json`、`bench.txt` |
 | `verify/run.py` | 補驗（見「補驗（verify/）」一節）：真的 FUSE（rofiles-fuse、sshfs）當活子層與 overlay 下層、`--cg io.max`、遮 `/proc` 底下的檔；34 項，約 12 秒，結果寫 `verify/result.json` |
 
@@ -43,8 +217,9 @@
 ```
 layers/hider/
 ├── .aos/
-│   ├── description              一行說明（必要）
+│   ├── interfaces/aos/description  一行說明（必要；11-30 起放這裡，11-26 定的位置。舊位置 .aos/description 照讀、build 印一行 note；兩個都有時用這裡的，見〈裡外同一個樣子〉）
 │   ├── interfaces/aos/layer     空檔，說「這個夾是子層」（必要；照現有的 .aos/interfaces/aos/<種類> 慣例）
+│   ├── exec                     可選：子層自己的入口；在包裡是 /.aos/layers/<名>/exec，不會變成 /.aos/exec（build 印一行 note）
 │   ├── hide                     可選：一行一個絕對路徑，合併後遮掉（/proc、/dev、--at／--rw 綁進來的夾底下的也行，{uid} 換成跑 pack 的 uid；見「合併怎麼做」第 6 條）
 │   └── at                       可選：活子層建議掛的位置（只當提示印出來，不自動用）
 └── etc/hider-note               其他就是長得像 / 的內容
@@ -254,7 +429,7 @@ daemon 那邊什麼都不用改：`/run` 的 bind 本來就連底下的掛載（
 
 ## 測試：`python3 test.py`
 
-100 項全過（11-29 傍晚加 17 項安全審查的、再審後補 3 項 M-a／L-b，再審 `6222fafab` 之後補 5 項 H-1／M-1／L-2，第二次再審 `6a16440d6` 之後補 8 項 F-1／F-2／L-b／L-c／L-e／L-1，見〈安全審查修了什麼〉；`python3 test.py --sec` 只跑這 33 項加殘留檢查）；之前 92 項、87 項、84 項；以前是 67 項全過（`results/test.json`；11-29 第 4 題甲加 3 項：`--net proc:NAME`；11-29 晚加了 8 項：`--hide` 在 `/run` 底下 4 項、`limits/` 4 項；之後加 11 項：在另一隻 pack 的包裡起，見那一節；再之後 child 讀得到自己的 `/.aos/pack`：原本「看到的是 PARENT 的」那項換成 5 項、另加 uid 1 的 PARENT 1 項、PARENT 不是那個 pack 時拒 1 項，共＋6）。跑前跑後各做一次殘留檢查：`pgrep -u 1000 -f pk1129`（只讀）、`/proc/self/mountinfo` 裡有 `pk1129` 的行（含 FUSE 的 `fsname`）、`user@1000.service/*/aos-daemon-*.scope`、`/tmp/pk1129*`；兩次都是 0、0、0、0。
+（11-30：180 項全過、`--sec` 101 項，見〈裡外同一個樣子〉〈測試〉。下面是 11-29 的。）100 項全過（11-29 傍晚加 17 項安全審查的、再審後補 3 項 M-a／L-b，再審 `6222fafab` 之後補 5 項 H-1／M-1／L-2，第二次再審 `6a16440d6` 之後補 8 項 F-1／F-2／L-b／L-c／L-e／L-1，見〈安全審查修了什麼〉；`python3 test.py --sec` 只跑這 33 項加殘留檢查）；之前 92 項、87 項、84 項；以前是 67 項全過（`results/test.json`；11-29 第 4 題甲加 3 項：`--net proc:NAME`；11-29 晚加了 8 項：`--hide` 在 `/run` 底下 4 項、`limits/` 4 項；之後加 11 項：在另一隻 pack 的包裡起，見那一節；再之後 child 讀得到自己的 `/.aos/pack`：原本「看到的是 PARENT 的」那項換成 5 項、另加 uid 1 的 PARENT 1 項、PARENT 不是那個 pack 時拒 1 項，共＋6）。跑前跑後各做一次殘留檢查：`pgrep -u 1000 -f pk1129`（只讀）、`/proc/self/mountinfo` 裡有 `pk1129` 的行（含 FUSE 的 `fsname`）、`user@1000.service/*/aos-daemon-*.scope`、`/tmp/pk1129*`；兩次都是 0、0、0、0。
 
 | 項目 | 結果 |
 |---|---|

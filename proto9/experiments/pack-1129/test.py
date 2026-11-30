@@ -78,7 +78,7 @@ def tests(x, live, tmp):
     # --- conflict and winners
     out = build(P("conf"), "--base", "/", L("hello"), L("hello-alt"))
     check("winners: build prints who wins a deliberate conflict", "/etc/greeting: hello-alt wins over hello" in out, out)
-    w = open(P("conf/aos/winners")).read()
+    w = open(P("conf/.aos/pack/winners")).read()
     check("winners: written to the pack's aos/winners", "/etc/greeting hello-alt over hello" in w, w)
     r = x.run(P("conf"), "cat /etc/greeting; cat /.aos/pack/winners")
     check("winners: the later layer's file is the one seen", r["out"].startswith("greeting from hello-alt"), r)
@@ -98,12 +98,13 @@ def tests(x, live, tmp):
 
     # --- .aos placement
     r = x.run(P("hide"), "ls -A /.aos; echo --; ls /.aos/layers; echo --; cat /.aos/layers/hider/hide; "
-              "cat /.aos/layers/hello/description; ls /.aos/pack; ls -A /etc | grep -c '^.aos$'; ls -A / | grep -c '^.aos$'")
+              "cat /.aos/layers/hello/interfaces/aos/description; ls /.aos/pack; ls -A /etc | grep -c '^.aos$'; ls -A / | grep -c '^.aos$'")
     parts = r["out"].split("--\n")
-    check(".aos: / has only layers and pack under /.aos (not mixed)", parts[0].split() == ["layers", "pack"], r["out"])
+    check(".aos: / has only interfaces, layers and pack under /.aos (not mixed; T4: interfaces added 11-30)",
+          parts[0].split() == ["interfaces", "layers", "pack"], r["out"])
     check(".aos: each layer's .aos at /.aos/layers/<name>",
           parts[1].split() == ["hello", "hider"] if len(parts) > 1 else False, r["out"])
-    check(".aos: layer content readable there (hider/hide, hello/description)",
+    check(".aos: layer content readable there (hider/hide, hello/interfaces/aos/description)",
           "/usr/share/doc" in r["out"] and "hello layer: a hello command" in r["out"], r["out"])
 
     # --- read-only merge, --rw place
@@ -119,7 +120,7 @@ def tests(x, live, tmp):
     # --- (3) FUSE folder via --at
     build(P("fuse"), "--base", "/", "--at", "/live/fuse=" + live.mnt)
     r = x.run(P("fuse"), "cat /live/fuse/counter; cat /live/fuse/counter; cat /live/fuse/hello; "
-              "cat /.aos/layers/fusemnt/description")
+              "cat /.aos/layers/fusemnt/interfaces/aos/description")
     lines = r["out"].splitlines()
     check("kind 3 FUSE via --at (uid 0 proc): counter changes between two reads, .aos at /.aos/layers/fusemnt",
           len(lines) >= 4 and lines[0] != lines[1] and lines[0].startswith("count") and "fuse layer" in lines[3], r)
@@ -154,7 +155,7 @@ def tests(x, live, tmp):
     o = r["out"]
     inside_run = (re.search(r"^run=(.*)$", o, re.M) or [None, ""])[1].split()
     RECORD["run_hide"] = {"build": out.strip(), "out": o.strip(), "host_run": len(host_run), "inside_run": len(inside_run),
-                          "hidden": open(P("runhide/aos/hidden")).read().strip()}
+                          "hidden": open(P("runhide/.aos/pack/hidden")).read().strip()}
     check("--hide /run/user/{uid} with --at /run=/run: build looks it up in /run and hides it (empty-dir, after the bind)",
           "%s empty-dir --hide (--at /run)" % rud in out
           and [e["dst"] for e in load(P("runhide"))["ns"]].index(rud) >
@@ -165,7 +166,7 @@ def tests(x, live, tmp):
           "user=0" in o and "Read-only file system" in o and "bus-absent" in o and "bus-refused" in o
           and "bus-connected" not in o and os.path.exists(rud + "/bus"), r)
     out = build(P("runhide2"), L("tools"), "--pack", P("runhide"))
-    bj = json.load(open(P("runhide2/aos/build.json")))
+    bj = json.load(open(P("runhide2/.aos/pack/build.json")))
     check("--hide carries over with --pack (recorded in build.json, hidden again in the inner pack)",
           "%s empty-dir --hide (--at /run)" % rud in out and bj.get("hide") == [{"path": "/run/user/{uid}",
                                                                                    "from": P("runhide")}], (out, bj))
@@ -203,7 +204,7 @@ def tests(x, live, tmp):
           lim.get("cpu") == "20%" and lim.get("mem") == "128M" and lim.get("pids") == "16" and lim.get("net") == "none"
           and lim.get("tmp") == "64m" and "uid" not in lim, lim)
     build(P("lim2"), L("hello"), "--uid", "1", "--net", "host", "--cg", "cpu.max=max 100000")
-    ld = P("lim2/aos/limits")
+    ld = P("lim2/.aos/pack/limits")
     files = sorted(os.path.relpath(os.path.join(dp, f), ld) for dp, _, fs in os.walk(ld) for f in fs)
     vals = {f: open(os.path.join(ld, f)).read() for f in files}
     RECORD["limits_uid_net"] = vals
@@ -212,7 +213,7 @@ def tests(x, live, tmp):
     # --net proc:NAME（11-29 第 4 題甲）：pack.json 寫 {"proc": NAME}；合併 none > proc:X > host；兩個不同的網路 proc 拒
     build(P("np1"), L("hello"), "--net", "proc:netk")
     npj = load(P("np1"))
-    lnet = open(P("np1/aos/limits/net")).read()
+    lnet = open(P("np1/.aos/pack/limits/net")).read()
     check("net proc: --net proc:netk -> pack.json net {\"proc\": \"netk\"}, limits/net proc:netk",
           npj.get("net") == {"proc": "netk"} and lnet == "proc:netk\n", (npj.get("net"), lnet))
     build(P("np2"), "--pack", P("np1"), "--net", "host")
@@ -246,13 +247,13 @@ def tests(x, live, tmp):
     pj = load(P("inner"))
     cg = pj.get("locks", {}).get("cgroup", {})
     RECORD["pack_in_pack_build"] = {"output": out.strip(), "cgroup": cg, "entries": len(pj["ns"]),
-                                    "layers": open(P("inner/aos/layers")).read().splitlines()}
+                                    "layers": open(P("inner/.aos/pack/layers")).read().splitlines()}
     check("--pack: cgroup takes the minimum (memory.max 512M from outer, cpu.max 20% from inner, pids 64)",
           cg.get("memory.max") == str(512 << 20) and cg.get("cpu.max") == "20000 100000" and cg.get("pids.max") == "64"
           and cg.get("memory.high") == "300M", cg)
     check("--pack: build prints the cross-pack winner (/etc/greeting: inner-etc wins over hello) and writes it",
           "/etc/greeting: inner-etc wins over hello" in out
-          and "/etc/greeting inner-etc over hello" in open(P("inner/aos/winners")).read(), out)
+          and "/etc/greeting inner-etc over hello" in open(P("inner/.aos/pack/winners")).read(), out)
     etc = [e for e in pj["ns"] if e["dst"] == "/etc"]
     check("--pack: one /etc overlay with outer and inner lowers (inner-etc, hider, hello, host)",
           len(etc) == 1 and etc[0]["type"] == "overlay"
@@ -276,14 +277,14 @@ def tests(x, live, tmp):
     check("--pack: the outer pack's --at live folder carries over (/live/proc/status)", "live=tick" in o, r)
     check("--pack: env per key, inner over outer (WHO=inner, KEEP=outer)", "env=inner,outer" in o, r)
     parts = o.split("--\n")
-    check("--pack: /.aos has only layers and pack; /.aos/layers lists outer and inner layers (no /.aos/outer)",
-          len(parts) >= 3 and parts[0].split()[-2:] == ["layers", "pack"]
+    check("--pack: /.aos has only interfaces, layers and pack; /.aos/layers lists outer and inner layers (no /.aos/outer)",
+          len(parts) >= 3 and parts[0].split()[-3:] == ["interfaces", "layers", "pack"]
           and parts[1].split() == ["hello", "hider", "inner-etc", "liveproc", "tools"], o)
     # nested: C (base + hello) <- B (hider) <- A (inner-etc): A flattens all of them
     build(P("nc"), "--base", "/", L("hello"), "--pids", "32")
     build(P("nb"), L("hider"), "--pack", P("nc"))
     out = build(P("na"), L("inner-etc"), "--pack", P("nb"))
-    lay = [l.split()[:2] for l in open(P("na/aos/layers")).read().splitlines()]
+    lay = [l.split()[:2] for l in open(P("na/.aos/pack/layers")).read().splitlines()]
     RECORD["pack_nested"] = {"output": out.strip(), "layers": lay}
     r = x.run(P("na"), "hello; cat /etc/hider-note; printf 'hostname=[%s]\\n' \"$(cat /etc/hostname)\"")
     check("--pack nested (A <- B <- C): flattened to host, hello, hider, inner-etc; merge, hide and pids.max 32 kept",
@@ -315,8 +316,13 @@ def tests(x, live, tmp):
     with open(P("oldpack/pack.json"), "w") as f:
         json.dump({"description": "old", "ns": []}, f)
     rr = C.sh([C.PACK, "build", "-o", P("x2"), L("tools"), "--pack", P("oldpack")])
-    check("--pack: an old pack without aos/build.json is refused with a clear message",
-          rr.returncode == 2 and "aos/build.json" in rr.stderr, rr.stderr)
+    # T4 (11-30): a pack made before 11-30 has its info in aos/ (aos/build.json there): refused the same way
+    with open(P("oldpack/aos/build.json"), "w") as f:
+        json.dump({"version": 1, "static": []}, f)
+    rr2 = C.sh([C.PACK, "build", "-o", P("x3"), L("tools"), "--pack", P("oldpack")])
+    check("--pack: an old pack without .aos/pack/build.json (none, or the 11-29 aos/build.json) is refused with a clear "
+          "message", rr.returncode == 2 and ".aos/pack/build.json" in rr.stderr and rr2.returncode == 2
+          and "rebuild" in rr2.stderr, (rr.stderr, rr2.stderr))
 
     # --- runtime nesting attempt: a proc started from a pack runs `pack run` itself
     repo9 = os.path.dirname(os.path.dirname(C.HERE))
@@ -396,7 +402,7 @@ def tests(x, live, tmp):
         check("--in: the child reads its own /.aos/pack/limits/pids (8) and the parent's at /.aos/parent (40); "
               "AOS_PACK_PARENT=/.aos/parent", "own=8 parent=40 env=/.aos/parent" in o, o)
         check("--in: /.aos/pack is the child's own copy (its description), /.aos/parent the parent's; /.aos holds layers, pack, parent",
-              "desc=[pack inside par] pdesc=[pack of host, hello, hider]" in o and "top=layers,pack,parent," in o, o)
+              "desc=[pack inside par] pdesc=[pack of host, hello, hider]" in o and "top=interfaces,layers,pack,parent," in o, o)
         mnts = re.findall(r"^mnt (\S+) (\S+)$", o, re.M)
         check("--in: both read-only: 5 writes into /.aos/pack, /.aos/parent fail with Read-only file system; every mount there ro",
               r.stderr.count("Read-only file system") == 5 and {m[0] for m in mnts} >= {"/.aos/pack", "/.aos/parent"}
@@ -404,7 +410,7 @@ def tests(x, live, tmp):
         check("--in: other children's copies are hidden (/.aos/parent/.children is empty; the child's own copy is in there)",
               "siblings=0 " in o, o)
         check("--in: after the run the copy is gone (no %s/aos/.children left)" % os.path.basename(P("par")),
-              not os.path.lexists(os.path.join(P("par"), "aos", ".children")), os.listdir(os.path.join(P("par"), "aos")))
+              not os.path.lexists(os.path.join(P("par"), ".aos", "pack", ".children")), os.listdir(os.path.join(P("par"), ".aos", "pack")))
         r = C.sh([sys.executable, C.PACK, "run", P("kid2"), "--reuse", "--in", "par", "--name", "kid2", "--",
                   "/usr/bin/python3", "-c", forker], env=env)
         m = re.search(r"forked (\d+)", r.stdout)
@@ -428,14 +434,14 @@ def tests(x, live, tmp):
         RECORD["inside_uid1"] = {"rc": r.returncode, "out": r.stdout.strip(), "err": r.stderr.strip()[-400:]}
         check("--in, uid 1 parent: the child (uid 1) reads its own pids 5 and the parent's 30; no .children left",
               r.returncode == 0 and "uid=1 own=5 parent=30" in r.stdout
-              and not os.path.lexists(os.path.join(P("par1"), "aos", ".children")), r)
+              and not os.path.lexists(os.path.join(P("par1"), ".aos", "pack", ".children")), r)
         rk = C.sh([sys.executable, C.PACK, "run", P("kidold2"), "--reuse", "--in", "par", "--name", "kidold2", "--",
                    "/bin/echo", "RAN"], env=env)
         check("--in: an older child pack.json with --rw /out=/work/sub: run --in refused by the tool before start -in "
               "(the daemon's rule, said by the tool), nothing ran",
               rk.returncode == 2 and "Traceback" not in rk.stderr and "may not be nested" in rk.stderr
               and "ConfigBad" not in rk.stderr and "RAN" not in rk.stdout
-              and not os.path.lexists(os.path.join(P("par"), "aos", ".children")), (rk.returncode, rk.stderr[-500:]))
+              and not os.path.lexists(os.path.join(P("par"), ".aos", "pack", ".children")), (rk.returncode, rk.stderr[-500:]))
         rr = C.sh([sys.executable, C.PACK, "run", P("kid"), "--", "/bin/true"])
         rr2 = C.sh([sys.executable, C.PACK, "run", P("par"), "--reuse", "--in", "par", "--", "/bin/true"], env=env)
         rr3 = C.sh([sys.executable, C.PACK, "build", "-o", P("kid3"), "--inside", P("par"), L("tools")])
@@ -448,7 +454,7 @@ def tests(x, live, tmp):
         rr5 = C.sh([sys.executable, C.PACK, "run", P("kid5"), "--reuse", "--in", "par", "--", "/bin/true"], env=env)
         check("--in: a child pack built --inside another pack than the running parent's is refused (exit 2), its copy removed",
               rr5.returncode == 2 and "was it started from pack" in rr5.stderr
-              and not os.path.lexists(os.path.join(P("plain"), "aos", ".children")), rr5.stderr.strip()[-300:])
+              and not os.path.lexists(os.path.join(P("plain"), ".aos", "pack", ".children")), rr5.stderr.strip()[-300:])
         # extra cost of starting inside: same sky (the parent's), /bin/true, start -> dead, N=20
         ppj, kpj = load(P("par")), load(P("kid2"))
         top, ins, walls = [], [], {"top": [], "inside": []}
@@ -497,6 +503,7 @@ def tests(x, live, tmp):
             par.wait(10)
 
     sec_tests(x, tmp)
+    t4_tests(x, tmp)
 
     # --- the CLI end to end (own private daemon, exit code passes through)
     r = C.sh([C.PACK, "run", P("plain"), "--", "/bin/sh", "-c", "echo via-cli; exit 7"])
@@ -583,7 +590,7 @@ def sec_tests(x, tmp):
                      ("tmp_size bad", lambda j: j.update(tmp_size="1x; rm"))):
         shutil.rmtree(P("m1x"), ignore_errors=True)
         shutil.copytree(P("m1o"), P("m1x"))
-        edit_json(P("m1x/aos/build.json"), fn)
+        edit_json(P("m1x/.aos/pack/build.json"), fn)
         rr = pack_cmd("build", "-o", P("m1y"), L("tools"), "--pack", P("m1x"))
         if rr.returncode != 2 or not no_tb(rr):
             bad.append((what, rr.returncode, rr.stderr[-200:]))
@@ -607,7 +614,7 @@ def sec_tests(x, tmp):
     d1 = mk_layer("m2link")
     os.symlink(secret, os.path.join(d1, ".aos", "description"))
     r = pack_cmd("build", "-o", P("m2a"), d1)
-    leaked = os.path.exists(P("m2a/aos/layer-descriptions")) and "HOST-SECRET" in open(P("m2a/aos/layer-descriptions")).read()
+    leaked = os.path.exists(P("m2a/.aos/pack/layer-descriptions")) and "HOST-SECRET" in open(P("m2a/.aos/pack/layer-descriptions")).read()
     check("sec M2: .aos/description as a symlink to a host file is refused (not copied into /.aos/pack)",
           r.returncode == 2 and not leaked and no_tb(r), (r.returncode, r.stderr[-300:], leaked))
     d2 = mk_layer("m2fifo")
@@ -638,7 +645,7 @@ def sec_tests(x, tmp):
     os.chmod(os.path.join(d7, ".aos"), 0o755)
     os.symlink(L("hello"), P("m3sym"))
     build(P("m3a"), P("m3sym"))
-    roots = [s["root"] for s in json.load(open(P("m3a/aos/build.json")))["static"]]
+    roots = [s["root"] for s in json.load(open(P("m3a/.aos/pack/build.json")))["static"]]
     check("sec M3: a layer given through a symlink is recorded by its real path (resolved once)",
           roots == [os.path.realpath(L("hello"))], roots)
 
@@ -649,7 +656,7 @@ def sec_tests(x, tmp):
           any(e["dst"] == "/etc/hostname" for e in pj["ns"]) and any(e["dst"] == "/live/x" for e in pj["ns"])
           and not any(e["dst"].startswith("//") for e in pj["ns"]), out)
     build(P("l3o"), L("hello"))
-    edit_json(P("l3o/aos/build.json"), lambda j: j["static"][0].update(name=".."))
+    edit_json(P("l3o/.aos/pack/build.json"), lambda j: j["static"][0].update(name=".."))
     r = pack_cmd("build", "-o", P("l3a"), L("tools"), "--pack", P("l3o"))
     dsts = [e["dst"] for e in load(P("l3a"))["ns"]] if r.returncode == 0 else []
     check("sec L3: an outer static name '..' does not become /.aos/layers/..",
@@ -662,12 +669,12 @@ def sec_tests(x, tmp):
           ra.returncode == 2 and "--name" in ra.stderr and rb.returncode == 2 and "--in" in rb.stderr
           and "not a proc name" in rb.stderr and rc.returncode == 2 and "not a proc name" in rc.stderr,
           (ra.stderr[-200:], rb.stderr[-200:], rc.stderr[-200:]))
-    os.makedirs(P("l5/aos"))
+    os.makedirs(P("l5/.aos/pack"))
     bad = []
     for txt in ("[]", '{"ns": 5}', '{"ns": [], "env": {"A": 1}}', '{"ns": [{"type": "bind", "dst": "/x"}]}'):
         with open(P("l5/pack.json"), "w") as f:
             f.write(txt)
-        with open(P("l5/aos/build.json"), "w") as f:
+        with open(P("l5/.aos/pack/build.json"), "w") as f:
             f.write('{"version": 1, "static": 3}')
         for argv in (("show", P("l5")), ("build", "-o", P("l5b"), L("tools"), "--pack", P("l5")),
                      ("build", "-o", P("l5c"), "--inside", P("l5"))):
@@ -783,11 +790,11 @@ def sec_tests(x, tmp):
         stop_raw("marw")
     check("sec M-a: run --in refused when the parent's OUT is under one of its own --rw sources (it could swap "
           ".children/); no .children/ made", r.returncode == 2 and "OUT must not be under" in r.stderr and no_tb(r)
-          and not os.path.lexists(os.path.join(rwdir, "par", "aos", ".children")), (r.returncode, r.stderr[-300:]))
+          and not os.path.lexists(os.path.join(rwdir, "par", ".aos", "pack", ".children")), (r.returncode, r.stderr[-300:]))
 
     # the swap, simulated at the worst moment: right before the per-child folder is made in .children/, the real
     # .children/ is moved away and a symlink to a 0700 folder of the user is put there
-    children = os.path.join(P("maok"), "aos", ".children")
+    children = os.path.join(P("maok"), ".aos", "pack", ".children")
     real_mkdir, swapped, err = os.mkdir, [], None
 
     def mkdir_swap(path, *a, **kw):
@@ -870,7 +877,7 @@ def sec_tests(x, tmp):
     check("sec M-1: the parent edits its pack.json to drop \"rw\": run --in still refused (the daemon's ns.json of the "
           "running parent is used; the message is the PARENTOUT one)", r.returncode == 2 and "child-ran" not in r.stdout
           and no_tb(r) and "its own pack folder" in r.stderr
-          and not os.path.lexists(P("m1par/aos/.children")), (r.returncode, r.stdout, r.stderr[-300:]))
+          and not os.path.lexists(P("m1par/.aos/pack/.children")), (r.returncode, r.stdout, r.stderr[-300:]))
 
     # L-2: the child's own OUT under a writable bind of the parent; a child aos/ with an oversized file or too many
     os.mkdir(P("l2w"))
@@ -879,12 +886,12 @@ def sec_tests(x, tmp):
     build(P("l2kid0"), "--inside", P("l2par"))
     shutil.copytree(P("l2kid0"), os.path.join(P("l2w"), "kid"), symlinks=True)  # child OUT moved there (not rebuilt)
     build(P("l2big"), "--inside", P("l2par"))
-    with open(P("l2big/aos/big"), "w") as f:
+    with open(P("l2big/.aos/pack/big"), "w") as f:
         f.write("x" * (70 << 10))
     build(P("l2many"), "--inside", P("l2par"))
-    os.mkdir(P("l2many/aos/many"))
+    os.mkdir(P("l2many/.aos/pack/many"))
     for i in range(600):
-        open(os.path.join(P("l2many/aos/many"), "f%d" % i), "w").close()
+        open(os.path.join(P("l2many/.aos/pack/many"), "f%d" % i), "w").close()
     p = start_parent(P("l2par"), "l2par")
     try:
         rr = pack_cmd("run", os.path.join(P("l2w"), "kid"), "--reuse", "--in", "l2par", "--name", "l2kid", "--",
@@ -906,7 +913,7 @@ def sec_tests(x, tmp):
     check("sec L-2: a child aos/ with a 70 KiB file, or with 600 files, is refused (no copy into .children/); a normal "
           "child still runs", rg.returncode == 2 and "child-ran" not in rg.stdout and rm.returncode == 2
           and "child-ran" not in rm.stdout and no_tb(rg) and no_tb(rm) and rok.returncode == 0
-          and rok.stdout == "child-ok\n" and not os.path.lexists(P("l2par/aos/.children")),
+          and rok.stdout == "child-ok\n" and not os.path.lexists(P("l2par/.aos/pack/.children")),
           (rg.returncode, rg.stderr[-200:], rm.returncode, rm.stderr[-200:], rok.returncode, rok.stderr[-200:]))
 
     # F-1 (round 2 re-review of 6a16440d6): a bind source inside one of the pack's own --rw sources can be swapped by
@@ -1041,6 +1048,7 @@ def sec_tests(x, tmp):
     n1r2_tests(x, P, L, pack_cmd, edit_json, no_tb)
     n1r3_tests(x, P, L, pack_cmd, edit_json, no_tb)
     n1r4_tests(x, P, L, pack_cmd, edit_json, no_tb)
+    t4_sec_tests(x, tmp)
 
 
 def n1r2_tests(x, P, L, pack_cmd, edit_json, no_tb):
@@ -1250,7 +1258,7 @@ def n1r4_tests(x, P, L, pack_cmd, edit_json, no_tb):
 
     def notes(out):
         try:
-            with open(os.path.join(out, "aos", "notes")) as f:
+            with open(os.path.join(out, ".aos", "pack", "notes")) as f:
                 return f.read()
         except OSError:
             return ""
@@ -1328,7 +1336,7 @@ def round6_tests(x, P, L, pack_cmd, edit_json, no_tb):
     # L-1: a lone surrogate in an outer build.json's packs entry (build --pack)
     o = P("r6o1")
     build(o, L("hello"))
-    edit_json(o + "/aos/build.json", lambda j: j.update(packs=["/x\ud800"]))
+    edit_json(o + "/.aos/pack/build.json", lambda j: j.update(packs=["/x\ud800"]))
     r1 = pack_cmd("build", "-o", P("r6i1"), L("tools"), "--pack", o)
     # L-1: a NUL in pack.json's inside (pack run --reuse --in)
     k = P("r6k")
@@ -1343,7 +1351,7 @@ def round6_tests(x, P, L, pack_cmd, edit_json, no_tb):
     r3 = pack_cmd("show", dp)
     o2 = P("r6o2")
     build(o2, L("hello"))
-    with open(o2 + "/aos/build.json", "w") as f:
+    with open(o2 + "/.aos/pack/build.json", "w") as f:
         f.write("[" * 200000 + "]" * 200000)
     r4 = pack_cmd("build", "-o", P("r6i2"), L("tools"), "--pack", o2)
     check("sec L-1 (round 6): a lone surrogate in an outer packs entry, a NUL in inside, very deep JSON (pack.json, "
@@ -1357,7 +1365,7 @@ def round6_tests(x, P, L, pack_cmd, edit_json, no_tb):
     for i, h in enumerate(("/etc/x\nextra line", "etc/x")):
         o = P("r6h%d" % i)
         build(o, L("hello"))
-        edit_json(o + "/aos/build.json", lambda j, h=h: j["static"][0].update(hide=[h]))
+        edit_json(o + "/.aos/pack/build.json", lambda j, h=h: j["static"][0].update(hide=[h]))
         r = pack_cmd("build", "-o", P("r6hi%d" % i), L("tools"), "--pack", o)
         res.append((r, os.path.lexists(P("r6hi%d/pack.json" % i))))
     check("sec L-2 (round 6): an outer build.json's static hide with a newline, or not absolute: build --pack refused",
@@ -1388,7 +1396,7 @@ def round6_tests(x, P, L, pack_cmd, edit_json, no_tb):
     sp = P("r6s")
     build(sp, L("hello"))
     edit_json(sp + "/pack.json", lambda j: j.update(description="evil \x1b[2J\x07 desc\tok"))
-    with open(sp + "/aos/notes", "a") as f:
+    with open(sp + "/.aos/pack/notes", "a") as f:
         f.write("note \x1b]0;title\x07 here\n")
     rs = pack_cmd("show", sp)
     check("sec L-4 (round 6): pack show writes control characters as escapes (\\x1b), keeps tab",
@@ -1435,7 +1443,7 @@ def n1_tests(x, P, L, pack_cmd, edit_json, no_tb):
     build(P("n1o"), "--base", "/", L("hello"), "--rw", "/w=" + W, "--hide", "/w/secret")
     r1 = pack_cmd("build", "-o", P("n1c"), L("tools"), "--pack", P("n1o"), "--hide", "/w/a/secret")
     shutil.copytree(P("n1o"), P("n1o2"))
-    edit_json(P("n1o2/aos/build.json"), lambda j: j.update(hide=[{"path": "/w/a/secret", "from": None}]))
+    edit_json(P("n1o2/.aos/pack/build.json"), lambda j: j.update(hide=[{"path": "/w/a/secret", "from": None}]))
     r2 = pack_cmd("build", "-o", P("n1d"), L("tools"), "--pack", P("n1o2"))
     check("sec N-1: through an outer pack (its --rw, an inner --hide; an outer build.json with the deep hide): build "
           "refused, no pack.json", refused(r1, P("n1c/pack.json")) and refused(r2, P("n1d/pack.json")),
@@ -1582,15 +1590,19 @@ def round3_tests(x, P, L, pack_cmd, edit_json, no_tb):
     check("sec L-i: a top-level run's stdout is cut at OUT_MAX with a note", len(r["out"]) <= pk.OUT_MAX + 100
           and "output cut" in r["out"], (len(r["out"]), r["out"][-80:]))
 
-    # L-iii: a refused build leaves no OUT (or OUT/aos) behind; a refused rebuild leaves the old pack as it was
+    # L-iii: a refused build leaves no OUT (or OUT/.aos, OUT/aos) behind; a refused rebuild leaves the old pack as it was
+    # (T4, 11-30: the pack info is in OUT/.aos/pack, OUT/aos is a symlink to it)
     rr = pack_cmd("build", "-o", P("l3new"), L("hello"), "--env", "bad")
     build(P("l3old"), L("hello"), "--desc", "old one")
-    before = (open(P("l3old/pack.json")).read(), open(P("l3old/aos/description")).read(), sorted(os.listdir(P("l3old/aos"))))
+    before = (open(P("l3old/pack.json")).read(), open(P("l3old/.aos/pack/description")).read(),
+              sorted(os.listdir(P("l3old/.aos/pack"))), sorted(os.listdir(P("l3old/.aos"))))
     rr2 = pack_cmd("build", "-o", P("l3old"), L("tools"), "--desc", "new one", "--env", "bad")
-    after = (open(P("l3old/pack.json")).read(), open(P("l3old/aos/description")).read(), sorted(os.listdir(P("l3old/aos"))))
-    check("sec L-iii: a refused build makes no OUT/aos; a refused rebuild leaves the old pack.json and aos/ as they were",
-          refused(rr) and not os.path.lexists(P("l3new/aos")) and refused(rr2) and before == after
-          and sorted(os.listdir(P("l3old"))) == ["aos", "pack.json"],
+    after = (open(P("l3old/pack.json")).read(), open(P("l3old/.aos/pack/description")).read(),
+             sorted(os.listdir(P("l3old/.aos/pack"))), sorted(os.listdir(P("l3old/.aos"))))
+    check("sec L-iii: a refused build makes no OUT/.aos or OUT/aos; a refused rebuild leaves the old pack.json and .aos/ "
+          "as they were",
+          refused(rr) and not os.path.lexists(P("l3new/aos")) and not os.path.lexists(P("l3new/.aos")) and refused(rr2)
+          and before == after and sorted(os.listdir(P("l3old"))) == [".aos", "aos", "pack.json"],
           (rr.returncode, os.path.lexists(P("l3new/aos")), before == after, os.listdir(P("l3old"))))
 
     # L-iv: a pack.json root_size that is not a size is refused
@@ -1740,16 +1752,22 @@ def round5_tests(x, P, L, pack_cmd, edit_json, no_tb):
           and not os.path.lexists(P("r5b/pack.json")),
           [(r.returncode, r.stderr[-200:]) for r in (r1, r2, r3)])
 
-    # L-1: pack show with OUT/aos a symlink to another folder: not followed
-    build(P("r5s"), L("hello"))
-    os.makedirs(P("r5secret"))
-    with open(P("r5secret/layers"), "w") as f:
-        f.write("SECRET-R5-L1\n")
-    shutil.rmtree(P("r5s/aos"))
-    os.symlink(P("r5secret"), P("r5s/aos"))
-    rs = pack_cmd("show", P("r5s"))
-    check("sec L-1 (round 5): pack show does not follow an OUT/aos symlink", "SECRET-R5-L1" not in rs.stdout and no_tb(rs),
-          (rs.returncode, rs.stdout[-200:], rs.stderr[-200:]))
+    # L-1: pack show with the pack info a symlink to another folder: not followed (T4, 11-30: the pack info is
+    # OUT/.aos/pack, so OUT/.aos/pack and OUT/.aos are the ones swapped; before, OUT/aos)
+    os.makedirs(P("r5secret/pack"))
+    for f_ in (P("r5secret/layers"), P("r5secret/pack/layers")):
+        with open(f_, "w") as f:
+            f.write("SECRET-R5-L1\n")
+    shows = []
+    for sub, target in ((".aos/pack", P("r5secret")), (".aos", P("r5secret"))):
+        o = P("r5s" + sub.replace("/", "_"))
+        build(o, L("hello"))
+        shutil.rmtree(os.path.join(o, sub))
+        os.symlink(target, os.path.join(o, sub))
+        shows.append(pack_cmd("show", o))
+    check("sec L-1 (round 5): pack show does not follow an OUT/.aos/pack or OUT/.aos symlink",
+          all("SECRET-R5-L1" not in rs.stdout and no_tb(rs) for rs in shows),
+          [(rs.returncode, rs.stdout[-200:], rs.stderr[-200:]) for rs in shows])
 
     # L-2: an outer pack's build.json with a non-string from, a non-string base_from, a newline in a packs entry
     res = []
@@ -1758,7 +1776,7 @@ def round5_tests(x, P, L, pack_cmd, edit_json, no_tb):
                             lambda j: j.update(packs=["/x\nextra line"]))):
         o = P("r5o%d" % i)
         build(o, L("hello"))
-        edit_json(o + "/aos/build.json", fn)
+        edit_json(o + "/.aos/pack/build.json", fn)
         r = pack_cmd("build", "-o", P("r5i%d" % i), L("tools"), "--pack", o)
         res.append((r, os.path.lexists(P("r5i%d/pack.json" % i))))
     check("sec L-2 (round 5): an outer build.json with a non-string from or base_from, or a newline in packs: build "
@@ -1783,6 +1801,328 @@ def round5_tests(x, P, L, pack_cmd, edit_json, no_tb):
           refused(rl) and "cannot look up" in rl.stderr, (rl.returncode, rl.stderr[-300:]))
 
 
+AOS_EXEC_BIN = os.path.normpath(os.path.join(C.HERE, "..", "..", "cpp", "aos-exec", "build", "bin", "aos-exec"))
+
+
+def t4_layer(d, desc_new=None, desc_old=None, exec_text=None):
+    """A layer folder for the T4 checks: description at the decided place (.aos/interfaces/aos/description) and/or the
+    old one (.aos/description), and optionally an .aos/exec of its own."""
+    os.makedirs(os.path.join(d, ".aos", "interfaces", "aos"))
+    open(os.path.join(d, ".aos", "interfaces", "aos", "layer"), "w").close()
+    if desc_new is not None:
+        with open(os.path.join(d, ".aos", "interfaces", "aos", "description"), "w") as f:
+            f.write(desc_new)
+    if desc_old is not None:
+        with open(os.path.join(d, ".aos", "description"), "w") as f:
+            f.write(desc_old)
+    if exec_text is not None:
+        with open(os.path.join(d, ".aos", "exec"), "w") as f:
+            f.write(exec_text)
+        os.chmod(os.path.join(d, ".aos", "exec"), 0o755)
+    return d
+
+
+def t4_entry(path, text):
+    with open(path, "w") as f:
+        f.write("#!/bin/sh\necho \"%s: $*\"\n" % text)
+    os.chmod(path, 0o755)
+    return path
+
+
+def t4_sh(argv, **kw):
+    """C.sh, but a command that cannot be started (no such file) is a result, not an exception."""
+    try:
+        return C.sh(argv, **kw)
+    except OSError as e:
+        return subprocess.CompletedProcess(argv, 127, "", "cannot run: %s" % e)
+
+
+def t4_tests(x, tmp):
+    """T4 (11-30): the pack looks the same from outside and inside. Outside OUT is a kernel folder (OUT/.aos/exec,
+    OUT/.aos/interfaces/aos/description, the pack info at OUT/.aos/pack); inside /.aos has interfaces, layers, pack (and
+    exec only when someone answers); layer descriptions at .aos/interfaces/aos/description (the old .aos/description is
+    still read)."""
+    L = lambda n: os.path.join(C.LAYERS, n)  # noqa: E731
+    P = lambda n: os.path.join(tmp, "t4", n)  # noqa: E731
+    os.makedirs(P(""), exist_ok=True)
+    o = P("lay")
+    build(o, "--base", "/", L("hello"), "--pids", "20", "--desc", "t4 pack")
+    a = os.path.join(o, ".aos")
+    ex = os.path.join(a, "exec")
+    want = {"description", "layers", "build.json", "winners", "hidden", "notes", "layer-descriptions", "limits",
+            "hide-file", "hide-dir", "no-exec"}
+    have = set(os.listdir(os.path.join(a, "pack"))) if os.path.isdir(os.path.join(a, "pack")) else set()
+    check("t4 outside: OUT/.aos/exec is a regular executable file; OUT/.aos/interfaces/aos/description is the pack's; "
+          "OUT/.aos/interfaces/aos/pack says it is a pack",
+          os.path.isfile(ex) and not os.path.islink(ex) and os.access(ex, os.X_OK)
+          and open(os.path.join(a, "interfaces", "aos", "description")).read() == "t4 pack\n"
+          and os.path.isfile(os.path.join(a, "interfaces", "aos", "pack")), sorted(os.listdir(a)) if os.path.isdir(a) else a)
+    check("t4 outside: the pack info is in OUT/.aos/pack/ (a real folder); OUT/aos is a symlink to .aos/pack "
+          "(the old place, kept one release)",
+          os.path.isdir(os.path.join(a, "pack")) and not os.path.islink(os.path.join(a, "pack")) and want <= have
+          and os.path.islink(os.path.join(o, "aos")) and os.readlink(os.path.join(o, "aos")) == ".aos/pack",
+          (sorted(have), sorted(want - have), os.path.islink(os.path.join(o, "aos"))))
+    pj = load(o)
+    dsts = {e["dst"]: e for e in pj["ns"]}
+    check("t4 pack.json: /.aos/pack is OUT/.aos/pack, /.aos/interfaces is OUT/.aos/interfaces (read-only); no /.aos/exec",
+          dsts.get("/.aos/pack", {}).get("src") == os.path.join(o, ".aos", "pack")
+          and dsts.get("/.aos/interfaces", {}).get("src") == os.path.join(o, ".aos", "interfaces")
+          and not dsts["/.aos/interfaces"].get("rw") and "/.aos/exec" not in dsts, [e for e in pj["ns"] if e["dst"].startswith("/.aos")])
+    rels = (".aos/interfaces/aos/description", ".aos/pack/description", ".aos/pack/limits/pids", ".aos/pack/layers")
+    r = x.run(o, "ls -A /.aos | tr '\\n' ,; echo; [ -e /.aos/exec ] && echo exec-there || echo no-exec; "
+              + "".join("echo '== %s'; cat /%s; " % (rel, rel) for rel in rels)
+              + "touch /.aos/interfaces/x; grep ' /\\.aos/interfaces ' /proc/self/mountinfo | cut -d' ' -f6")
+    outside = "".join("== %s\n%s" % (rel, open(os.path.join(o, rel)).read()) for rel in rels if os.path.exists(os.path.join(o, rel)))
+    RECORD["t4_inside"] = r["out"]
+    check("t4 inside: /.aos holds interfaces, layers, pack (plain run: nobody to ask, so no /.aos/exec)",
+          r["out"].startswith("interfaces,layers,pack,\nno-exec\n"), r)
+    check("t4 same path both ways: .aos/interfaces/aos/description, .aos/pack/description, .aos/pack/limits/pids, "
+          ".aos/pack/layers read the same inside (from /) and outside (from OUT)",
+          outside and outside in r["out"], (outside, r["out"]))
+    check("t4 inside: /.aos/interfaces is read-only", "Read-only file system" in r["err"]
+          and r["out"].rstrip().endswith("ro,nosuid,nodev,noatime"), r)
+    # the outside entry: CMD in a proc of this pack (pack run); private daemon, or $AOS_ROOT's daemon
+    env0 = {k: v for k, v in os.environ.items() if k != "AOS_ROOT"}
+    r1 = t4_sh([ex, "/bin/sh", "-c", "echo via-entry; cat /.aos/interfaces/aos/description; cat /proc/self/cgroup; exit 7"],
+              env=env0)
+    scope = os.path.basename(x.d.cgroup_dir() or "?")
+    r2 = t4_sh([ex, "/bin/sh", "-c", "cat /proc/self/cgroup"], env=dict(os.environ, AOS_ROOT=x.d.dir))
+    RECORD["t4_entry"] = {"private": [r1.returncode, r1.stdout, r1.stderr[-300:]], "root": [r2.returncode, r2.stdout],
+                          "scope": scope}
+    check("t4 OUT/.aos/exec CMD (no AOS_ROOT): runs CMD in a private daemon, output and exit code 7 pass through",
+          r1.returncode == 7 and r1.stdout.startswith("via-entry\nt4 pack\n") and scope not in r1.stdout, r1)
+    check("t4 OUT/.aos/exec CMD with AOS_ROOT: runs in that daemon (its scope %s in the proc's cgroup)" % scope,
+          r2.returncode == 0 and scope in r2.stdout, r2)
+    if os.access(AOS_EXEC_BIN, os.X_OK):
+        r3 = t4_sh([AOS_EXEC_BIN, ex, "/bin/echo", "via-aos-exec"], env=env0)
+        check("t4 aos-exec OUT/.aos/exec CMD: the standard call works on a pack folder", r3.returncode == 0
+              and r3.stdout == "via-aos-exec\n", r3)
+    else:
+        check("t4 aos-exec OUT/.aos/exec CMD: skipped (no %s)" % AOS_EXEC_BIN, True)
+    # layer descriptions: the decided place, the old place (still read, noted), both (the decided one wins, noted)
+    ln = t4_layer(P("lnew"), desc_new="new place\n")
+    lo = t4_layer(P("lold"), desc_old="old place\n")
+    lb = t4_layer(P("lboth"), desc_new="new wins\n", desc_old="old loses\n")
+    rc = C.sh([C.PACK, "check", ln, lo, lb])
+    rb = C.sh([C.PACK, "build", "-o", P("ldesc"), ln, lo, lb])
+    descs = open(P("ldesc/.aos/pack/layer-descriptions")).read() if os.path.exists(P("ldesc/.aos/pack/layer-descriptions")) else ""
+    check("t4 layer description: .aos/interfaces/aos/description read; old .aos/description still read with a note; "
+          "both: the decided place wins, noted",
+          rc.returncode == 0 and rb.returncode == 0 and descs == "new place\nold place\nnew wins\n"
+          and "lold: description at the old place .aos/description" in rb.stdout
+          and "lboth: .aos/description (old place) is not used" in rb.stdout, (rc.stdout, rb.stdout, rb.stderr, descs))
+    roots = [C.LAYERS] + [os.path.join(C.HERE, s, "layers") for s in ("scenario", "intercept", "miniswap")]
+    old, new = [], []
+    for root in roots:
+        for n in sorted(os.listdir(root)):
+            d = os.path.join(root, n, ".aos")
+            if os.path.isdir(d):
+                (old if os.path.exists(os.path.join(d, "description")) else new).append(os.path.relpath(d, C.HERE))
+                if not os.path.exists(os.path.join(d, "interfaces", "aos", "description")):
+                    old.append(os.path.relpath(d, C.HERE) + " (no new one)")
+    check("t4 the repo's own layers use .aos/interfaces/aos/description, none the old place (%d layers)" % len(new),
+          not old and len(new) >= 14, old)
+
+
+def t4_sec_tests(x, tmp):
+    """T4 (11-30) security: what a hostile layer or a writable source could do with the new files. The entry at
+    /.aos/exec only from --exec (a trusted path, rule 9; read-only; who it is shown), never a layer's .aos/exec; the new
+    layer description place read as carefully as the old one; the new OUT/.aos paths checked like OUT/aos was; a child
+    (--inside, pack run --in) is not offered the parent's entry (narrowing rule)."""
+    L = lambda n: os.path.join(C.LAYERS, n)  # noqa: E731
+    P = lambda n: os.path.join(tmp, "t4s", n)  # noqa: E731
+    os.makedirs(P(""), exist_ok=True)
+
+    def pack_cmd(*argv, env=None):
+        try:
+            return subprocess.run([sys.executable, C.PACK] + list(argv), capture_output=True, text=True, timeout=30, env=env)
+        except subprocess.TimeoutExpired as e:
+            return subprocess.CompletedProcess(e.cmd, 124, "", "TIMEOUT (hung)")
+
+    def no_tb(r):
+        return "Traceback" not in r.stderr
+
+    def bld(out, *argv):  # not build(): on the tool before T4 (--exec unknown) the checks below fail one by one
+        return pack_cmd("build", "-o", out, *argv).returncode == 0
+
+    entry = t4_entry(P("entry"), "entry from --exec")
+    hostile = t4_layer(P("hostile"), desc_new="a layer with its own entry\n",
+                       exec_text="#!/bin/sh\necho PWNED-LAYER-ENTRY\n")
+    os.makedirs(os.path.join(hostile, ".aos", "interfaces", "aos", "exec"))
+    with open(os.path.join(hostile, ".aos", "interfaces", "aos", "exec", "path"), "w") as f:
+        f.write("exec\n")
+    # a layer's .aos/exec is that layer's: at /.aos/layers/<name>/exec, never /.aos/exec; said at build
+    rb = pack_cmd("build", "-o", P("hl"), "--base", "/", hostile)
+    r = x.run(P("hl"), "[ -e /.aos/exec ] && echo exec-there || echo no-exec; /.aos/layers/hostile/exec") \
+        if rb.returncode == 0 else {"out": "", "err": "", "code": -1}
+    check("t4 sec: a layer's .aos/exec is not promoted to /.aos/exec (it stays at /.aos/layers/hostile/exec); build "
+          "says so", rb.returncode == 0 and r["out"] == "no-exec\nPWNED-LAYER-ENTRY\n"
+          and "hostile has .aos/exec" in rb.stdout and "/.aos/layers/hostile/exec" in rb.stdout, (rb.stdout, rb.stderr, r))
+    # --exec E: /.aos/exec is E (read-only), shown at build and in pack show; the layer's stays where it was
+    rb = pack_cmd("build", "-o", P("hx"), "--base", "/", hostile, "--exec", entry)
+    rs = pack_cmd("show", P("hx"))
+    r = x.run(P("hx"), "/.aos/exec a b; /.aos/layers/hostile/exec; echo x > /.aos/exec; chmod 777 /.aos/exec; "
+              "grep ' /\\.aos/exec ' /proc/self/mountinfo | cut -d' ' -f6") if rb.returncode == 0 else {"out": "", "err": ""}
+    check("t4 sec: --exec E puts E at /.aos/exec, read-only (write and chmod fail), the layer's entry stays at "
+          "/.aos/layers/hostile/exec; build and pack show say which file it is",
+          rb.returncode == 0 and r["out"].startswith("entry from --exec: a b\nPWNED-LAYER-ENTRY\n")
+          and r["out"].rstrip().endswith("ro,nosuid,nodev,noatime") and r["err"].count("Read-only file system") == 2
+          and ("exec: /.aos/exec = %s (--exec)" % entry) in rb.stdout and ("bind %s /.aos/exec ro" % entry) in rs.stdout,
+          (rb.stdout, rb.stderr[-300:], r, rs.stdout[-400:]))
+    # rule 9 for the entry: not in (or through) a writable source, not changeable by others, a regular file
+    W = P("w")
+    os.makedirs(W + "/d")
+    t4_entry(W + "/e", "entry in rw")
+    os.symlink(W + "/e", P("elink"))
+    os.symlink(entry, W + "/d/l")
+    gw = t4_entry(P("gw"), "group writable")
+    os.chmod(gw, 0o775)
+    res = []
+    for tag, e in (("under --rw", W + "/e"), ("symlink into --rw", P("elink")), ("through a symlink in --rw", W + "/d/l")):
+        rr = pack_cmd("build", "-o", P("bad-%d" % len(res)), "--base", "/", L("hello"), "--rw", "/w=" + W, "--exec", e)
+        res.append((tag, rr.returncode == 2 and "rule 9" in rr.stderr and no_tb(rr)
+                    and not os.path.exists(P("bad-%d/pack.json" % (len(res)))), rr.stderr[-200:]))
+    for tag, e, word in (("group writable", gw, "writable by group"), ("a folder", W, "regular file"),
+                         ("missing", P("nope"), "not there")):
+        rr = pack_cmd("build", "-o", P("bad-%d" % len(res)), "--base", "/", L("hello"), "--exec", e)
+        res.append((tag, rr.returncode == 2 and word in rr.stderr and no_tb(rr)
+                    and not os.path.exists(P("bad-%d/pack.json" % (len(res)))), rr.stderr[-200:]))
+    check("t4 sec: --exec refused (exit 2, no pack.json) when the file is under an --rw source, a symlink into one, "
+          "through a symlink in one (rule 9), group writable, a folder, missing", all(ok for _, ok, _ in res),
+          [z for z in res if not z[1]])
+    # after build: the entry source turned into a symlink -> pack run refused before anything starts
+    e2 = t4_entry(P("e2"), "entry two")
+    bld(P("hy"), "--base", "/", L("hello"), "--exec", e2)
+    os.rename(e2, P("e2-real"))
+    os.symlink(P("e2-real"), e2)
+    rr = pack_cmd("run", P("hy"), "--", "/bin/echo", "RAN")
+    check("t4 sec: the --exec source replaced by a symlink after build: pack run refused, nothing ran",
+          rr.returncode == 2 and "RAN" not in rr.stdout and "now resolves to" in rr.stderr, (rr.returncode, rr.stdout, rr.stderr[-300:]))
+    # the new OUT/.aos paths: swapped for a symlink after build -> pack run refused (the /.aos/pack and /.aos/interfaces
+    # bind sources must still be their own real paths)
+    os.makedirs(P("decoy/pack"))
+    os.makedirs(P("decoy/interfaces/aos"))
+    with open(P("decoy/pack/description"), "w") as f:
+        f.write("DECOY\n")
+    res = []
+    for sub in (".aos", ".aos/pack", ".aos/interfaces"):
+        o = P("sw-" + sub.replace("/", "_"))
+        bld(o, L("hello"))
+        real = os.path.join(o, sub)
+        if not os.path.lexists(real):
+            res.append((sub, False, "no %s" % real))
+            continue
+        os.rename(real, real + ".real")
+        os.symlink(P("decoy/" + os.path.basename(sub)) if sub != ".aos" else P("decoy"), real)
+        rr = pack_cmd("run", o, "--", "/bin/cat", "/.aos/pack/description")
+        res.append((sub, rr.returncode == 2 and "DECOY" not in rr.stdout and no_tb(rr), rr.stderr[-200:]))
+    check("t4 sec: OUT/.aos, OUT/.aos/pack or OUT/.aos/interfaces swapped for a symlink after build: pack run refused",
+          all(ok for _, ok, _ in res), res)
+    # a rebuild over a planted OUT/.aos symlink does not write through it
+    bld(P("pl"), L("hello"))
+    shutil.rmtree(P("pl/.aos"), ignore_errors=True)
+    os.makedirs(P("plt"))
+    os.symlink(P("plt"), P("pl/.aos"))
+    rr = pack_cmd("build", "-o", P("pl"), L("tools"))
+    check("t4 sec: a rebuild over a planted OUT/.aos symlink: nothing written through it (refused: the /.aos/pack and "
+          "/.aos/interfaces sources would resolve through it)",
+          os.listdir(P("plt")) == [] and rr.returncode == 2 and "now resolves to" in rr.stderr and no_tb(rr)
+          and os.path.islink(P("pl/.aos")), (rr.returncode, rr.stderr[-200:], os.listdir(P("plt"))))
+    # the new description place is read as carefully as the old one (M2): a symlink to a host file is refused
+    secret = P("host-secret")
+    with open(secret, "w") as f:
+        f.write("HOST-SECRET-T4\n")
+    d1 = t4_layer(P("dlink"), desc_old="fine\n")
+    os.symlink(secret, os.path.join(d1, ".aos", "interfaces", "aos", "description"))
+    d2 = t4_layer(P("dfifo"), desc_old="fine\n")
+    os.mkfifo(os.path.join(d2, ".aos", "interfaces", "aos", "description"))
+    r1 = pack_cmd("build", "-o", P("dl"), d1)
+    r2 = pack_cmd("check", d2)
+    leak = any(os.path.exists(p) and "HOST-SECRET" in open(p).read()
+               for p in (P("dl/.aos/pack/layer-descriptions"),))
+    check("t4 sec: .aos/interfaces/aos/description as a symlink to a host file or a FIFO: refused (no hang), not copied",
+          r1.returncode == 2 and r2.returncode == 1 and not leak and no_tb(r1) and no_tb(r2),
+          (r1.returncode, r1.stderr[-200:], r2.returncode, r2.stdout[-200:], leak))
+    # an outer pack's recorded entry is a recorded path like the others: under this build's --rw -> refused
+    W2 = P("w2")
+    os.makedirs(W2)
+    t4_entry(W2 + "/e", "outer entry in rw")
+    bld(P("outer"), L("hello"), "--exec", entry)
+    bp = P("outer/.aos/pack/build.json")
+    if os.path.exists(bp):
+        with open(bp) as f:
+            j = json.load(f)
+        j["exec"] = {"src": W2 + "/e", "from": None}
+        with open(bp, "w") as f:
+            json.dump(j, f)
+    rr = pack_cmd("build", "-o", P("inner"), L("tools"), "--pack", P("outer"), "--rw", "/w=" + W2)
+    r2 = pack_cmd("build", "-o", P("inner2"), L("tools"), "--pack", P("outer"))
+    check("t4 sec: an outer pack's recorded --exec under this build's --rw: refused; carried over otherwise and shown in "
+          "'outer pack gives'", rr.returncode == 2 and "rule 9" in rr.stderr and not os.path.exists(P("inner/pack.json"))
+          and r2.returncode == 0 and ("exec %s" % (W2 + "/e")) in r2.stderr
+          and any(e["dst"] == "/.aos/exec" for e in load(P("inner2"))["ns"]) if r2.returncode == 0 else False,
+          (rr.returncode, rr.stderr[-300:], r2.returncode, r2.stderr[-300:]))
+    # /.aos places stay closed to --at and --rw (only --exec puts something there)
+    rs = [pack_cmd("build", "-o", P("dst%d" % i), L("hello"), opt, "%s=%s" % (dst, src))
+          for i, (opt, dst, src) in enumerate((("--at", "/.aos/exec", entry), ("--rw", "/.aos/interfaces", W),
+                                                ("--at", "/.aos", W)))]
+    check("t4 sec: --at /.aos/exec, --rw /.aos/interfaces, --at /.aos refused", all(z.returncode == 2 and "may not be"
+                                                                                    in z.stderr for z in rs),
+          [z.stderr[-150:] for z in rs])
+    # plain pack run (private daemon, no init): nobody answers an entry, so a pack's --exec is left out (said)
+    rr = pack_cmd("run", P("hx"), "--", "/bin/sh", "-c", "[ -e /.aos/exec ] && echo exec-there || echo no-exec")
+    check("t4 sec: plain pack run of a pack with --exec: no /.aos/exec inside (nobody to ask), a note says so",
+          rr.returncode == 0 and rr.stdout == "no-exec\n" and "/.aos/exec left out" in rr.stderr, (rr.stdout, rr.stderr[-300:]))
+
+    # narrowing (plan 二-4): a run --in child is not offered the parent's entry
+    os.makedirs(P("pw"))
+    bld(P("par"), "--base", "/", L("hello"), "--exec", entry, "--pids", "40", "--desc", "t4 parent",
+        "--rw", "/pw=" + P("pw"))
+    rk = pack_cmd("build", "-o", P("kid"), "--inside", P("par"), "--pids", "8", "--desc", "t4 child")
+    kj = load(P("kid")) if rk.returncode == 0 else {"ns": []}
+    check("t4 narrowing: build --inside a pack with an entry adds a cover for /.aos/exec (the parent's no-exec)",
+          {"type": "bind", "src": "/.aos/pack/no-exec", "dst": "/.aos/exec"} in kj["ns"], (rk.stderr[-300:], kj["ns"]))
+    if rk.returncode == 0:
+        shutil.copytree(P("kid"), P("kidbare"), symlinks=True)
+        edit = load(P("kidbare"))
+        edit["ns"] = [e for e in edit["ns"] if e["dst"] != "/.aos/exec"]
+        with open(P("kidbare/pack.json"), "w") as f:
+            json.dump(edit, f)
+    envd = dict(os.environ, AOS_ROOT=x.d.dir)
+    par = subprocess.Popen([sys.executable, C.PACK, "run", P("par"), "--reuse", "--name", "t4par", "--", "/usr/bin/sleep",
+                            "600"], env=envd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        t_end = time.monotonic() + 10
+        while (x.d.read("t4par", "state") or "").strip() != "alive" and time.monotonic() < t_end:
+            time.sleep(0.01)
+        rp = pack_cmd("run", P("par"), "--reuse", "--name", "t4sib", "--", "/bin/sh", "-c",
+                      "/.aos/exec from-parent; ls -A /.aos | tr '\\n' ,", env=envd)
+        script = ("ls -A /.aos | tr '\\n' ,; echo; cat /.aos/interfaces/aos/description; ls -A /.aos/parent | tr '\\n' ,; "
+                  "echo; [ -e /.aos/parent/exec ] && echo parent-exec || echo no-parent-exec; /.aos/exec /bin/echo SIBLING; "
+                  "echo rc=$?")
+        rc1 = pack_cmd("run", P("kid"), "--reuse", "--in", "t4par", "--name", "t4kid", "--", "/bin/sh", "-c", script, env=envd)
+        rc2 = pack_cmd("run", P("kidbare"), "--reuse", "--in", "t4par", "--name", "t4kid2", "--", "/bin/sh", "-c", script,
+                       env=envd)
+    finally:
+        try:
+            x.d.ctl("kill t4par KILL")
+        except pk.PackError:
+            pass
+        par.wait(10)
+    RECORD["t4_narrowing"] = {"parent": [rp.returncode, rp.stdout, rp.stderr[-300:]],
+                              "child": [rc1.returncode, rc1.stdout, rc1.stderr[-400:]],
+                              "child_without_cover": [rc2.returncode, rc2.stdout, rc2.stderr[-400:]]}
+    check("t4 narrowing: the parent (pack run --reuse) has /.aos/exec (its --exec entry)",
+          rp.returncode == 0 and rp.stdout.startswith("entry from --exec: from-parent\nexec,interfaces,layers,pack,"), rp)
+    for tag, rc in (("with the cover from build --inside", rc1), ("a child pack.json without it (pack run --in adds it)", rc2)):
+        check("t4 narrowing, %s: the child sees its own interfaces (t4 child), /.aos/parent has no exec, and /.aos/exec "
+              "refuses (exit 126, says why); SIBLING never runs" % tag,
+              rc.returncode == 0 and rc.stdout.startswith("exec,interfaces,layers,pack,parent,\nt4 child\n")
+              and "no-parent-exec\n" in rc.stdout
+              and "SIBLING" not in rc.stdout and "rc=126" in rc.stdout and "narrower" in rc.stderr,
+              (rc.returncode, rc.stdout, rc.stderr[-400:]))
+
+
 def main():
     before = C.snapshot()
     print("leftover snapshot before: %s" % json.dumps({k: len(v) for k, v in before.items()}))
@@ -1796,7 +2136,11 @@ def main():
             live.start()
         d = pk.Daemon(tmp=tmp)
         RECORD["daemon_status_cgroup"] = d.cgroup_dir()
-        if "--sec" in sys.argv:  # only the security checks (they need the daemon, not the live layers)
+        if os.environ.get("PK_TEST_T4_ONLY"):  # only the T4 checks (layout, entry, narrowing; 11-30)
+            if "--sec" not in sys.argv:
+                t4_tests(Ctx(d, tmp), tmp)
+            t4_sec_tests(Ctx(d, tmp), tmp)
+        elif "--sec" in sys.argv:  # only the security checks (they need the daemon, not the live layers)
             sec_tests(Ctx(d, tmp), tmp)
         else:
             tests(Ctx(d, tmp), live, tmp)

@@ -139,7 +139,7 @@ class LLM:
         else:
             raise RuntimeError("llm kernel: no socket in 15 s")
         self.start_ms = (time.monotonic() - t0) * 1000
-        for rel, txt in ((".aos/description", "mini llm kernel (fake upstream): HTTP/1.1 on ./sock\n"),
+        for rel, txt in ((".aos/interfaces/aos/description", "mini llm kernel (fake upstream): HTTP/1.1 on ./sock\n"),
                          (".aos/interfaces/aos/layer", "")):
             p = os.path.join(self.dir, rel)
             os.makedirs(os.path.dirname(p), exist_ok=True)
@@ -270,8 +270,10 @@ def main():
 
         # pack 1 (the agent's) and the two packs inside it (the tool's, the watcher's)
         t = time.monotonic()
-        mode_args = (["--at", "/aosreq=" + os.path.join(chan, "agent"), "--env", "SCN_MODE=small-init"] if small
-                     else ["--env", "SCN_HOST_WORK=" + work])
+        # small-init: /.aos/exec in the agent is the init's entry (it sends the socket's start request); T4, 11-30
+        mode_args = (["--at", "/aosreq=" + os.path.join(chan, "agent"), "--env", "SCN_MODE=small-init",
+                      "--exec", os.path.join(LAYERS, "sinit", "opt", "sinit", "entry.py"), "--env", "AOS_EXEC_PACK=tool"]
+                     if small else ["--env", "SCN_HOST_WORK=" + work])
         out1 = pack_build(["-o", os.path.join(packs, "agent"), "--base", "/"] +
                           [os.path.join(LAYERS, x) for x in ("a", "b", "c", "d", "e", "agent")] + [MSTOOLS] +
                           ["--at", "/live/b=" + liveb, "--at", "/llm=" + llm.dir] +
@@ -423,6 +425,8 @@ def main():
                     PE = {"errors": ["no peer result.json: %s" % e]}
         say("--- checks")
         checks(R, rc, out1, out2, ledger, seen, result_txt, nonce, live_pid, a, I)
+        checks_t4(R, I, small, {n: json.load(open(os.path.join(packs, n, "pack.json"))).get("ns", [])
+                                for n in ("agent", "tool")})
         if small:
             say("--- checks: the agent as an ordinary proc")
             checks_small(R, I, a)
@@ -699,6 +703,52 @@ def checks_small(R, I, a):
               m.get("median"), m.get("p90"), R.get("tool_proc", {}).get("ctl_ms"), R.get("tool_proc", {}).get("init_ms")))
 
 
+def checks_t4(R, I, small, packs_ns):
+    """T4 (11-30): the agent's /.aos has the same layout as its pack folder outside; small-init: /.aos/exec (the
+    init's entry, from pack build --exec) sends the same start request as the socket, a narrower child is not offered it"""
+    L = R.get("aos_layout") or {}
+    want = ["exec", "interfaces", "layers", "pack"] if small else ["interfaces", "layers", "pack"]
+    check("T4: the agent's /.aos holds %s; /.aos/interfaces/aos/description is pack 1's description" % ", ".join(want),
+          L.get("ls") == want and L.get("desc", "").startswith("pack 1: the agent") and L.get("desc") == L.get("pack_desc"),
+          str(L))
+    if not small:
+        return
+    check("T4: /.aos/exec in the agent is read-only (open for writing: EROFS; its mount ro) and comes from the pack's "
+          "--exec (the init's entry file)", L.get("exec_write") == "EROFS" and L.get("exec_mount", [""])[0].startswith("ro,")
+          and any(e.get("dst") == "/.aos/exec" and e.get("src", "").endswith("/sinit/opt/sinit/entry.py")
+                  for e in packs_ns.get("agent", [])), str((L, [e for e in packs_ns.get("agent", []) if e.get("dst") == "/.aos/exec"])))
+    E = R.get("entry") or {}
+    ok = E.get("ok") or {}
+    P = I.get("procs", {})
+    xs = {k: v for k, v in P.items() if re.fullmatch(r"agent\.x[0-9a-f]{8}", k)}
+    check("T4: /.aos/exec CMD in the agent starts a tool-pack proc inside its pack: cgroup p-agent-N/p-agent.x…-M/self, "
+          "the tool pack's hide of /work/agent applies, cwd passed, output and exit code 7 come back",
+          ok.get("rc") == 7 and re.search(r"^0::.*/p-agent-\d+/p-agent\.x[0-9a-f]{8}-\d+/self$", ok.get("out", ""), re.M)
+          and "notes=[]" in ok.get("out", "") and "pwd=/work" in ok.get("out", ""), str(ok))
+    check("T4: the init's record has the entry's procs as pack tool, parent agent (the same start -in as the socket)",
+          xs and all(v.get("pack") == "tool" and v.get("parent") == "agent" for v in xs.values()),
+          str({k: (v.get("pack"), v.get("parent")) for k, v in xs.items()}))
+    nm, ns_ = E.get("not_mine") or {}, E.get("not_mine_socket") or {}
+    check("T4: a pack not on the agent's list: refused by the init the same way through /.aos/exec as on the socket "
+          "(exit 125, the init's words)", nm.get("rc") == 125 and ns_.get("ok") is False
+          and str(ns_.get("error")) in nm.get("err", "") and "not one of yours" in nm.get("err", ""), str((nm, ns_)))
+    rel = E.get("relative") or {}
+    check("T4: a relative CMD: the init's argv[0] check, through the entry", rel.get("rc") == 125
+          and "argv[0]" in rel.get("err", ""), str(rel))
+    qs, qe = E.get("quota_socket") or {}, E.get("quota_entry") or {}
+    check("T4: the same quota: after the socket hit 'too many procs', /.aos/exec is refused with the same words",
+          "too many procs" in str(qs.get("refused")) and qe.get("rc") == 125 and "too many procs" in qe.get("err", ""),
+          str((qs, qe)))
+    ch = E.get("child") or {}
+    o, e = ch.get("out", ""), ch.get("err", "")
+    check("T4 narrowing: in a proc started inside the agent's pack, /.aos/exec is the tool pack's cover: it refuses "
+          "(exit 126, says why), SIBLING never runs", ch.get("exit") == "code 0" and o.startswith("exec,interfaces,layers,pack,")
+          and "rc=126" in o and "narrower" in e and "SIBLING\n" not in o, str(ch))
+    check("T4 narrowing: a copy of the entry run in that child is refused by the init (requests only from the agent "
+          "itself), SIBLING2 never runs", "rc2=125" in o and "requests are taken only from agent agent itself" in e
+          and "SIBLING2" not in o, str(ch))
+
+
 def checks_events_small(R, I, a):
     """the wait op and the init's events reader, seen in the story run (the agent)"""
     ag = I.get("agents", {})
@@ -710,10 +760,12 @@ def checks_events_small(R, I, a):
     check("the agent waits for its procs with one wait request each (no list loop): every proc it waited for ended "
           "(dead), exit -> agent has the reply median < 50 ms (a long one is several requests: each ends at 10 s or at "
           "the connection's age)",
-          nm.get("n", 0) >= a.n + 5 and nm.get("median", 1e9) < 50 and w.get("dead", 0) == nm.get("n", 0) and
+          nm.get("n", 0) >= a.n + 5 and nm.get("median", 1e9) < 50 and
+          w.get("dead", 0) == nm.get("n", 0) + (R.get("entry") or {}).get("extra_dead_waits", 0) and
           not R.get("errors"),
-          "%s waits ended dead (init: %s); exit -> notified median %s ms, p90 %s, max %s" % (
-              nm.get("n"), w, nm.get("median"), nm.get("p90"), nm.get("max")))
+          "%s waits ended dead (+%s from the T4 entry checks; init: %s); exit -> notified median %s ms, p90 %s, max %s" % (
+              nm.get("n"), (R.get("entry") or {}).get("extra_dead_waits", 0), w, nm.get("median"), nm.get("p90"),
+              nm.get("max")))
     rd = I.get("reader", {})
     check("the init's events reader read to the end without losing lines (no lost A..B) and routed every agent's "
           "exits to that agent only", rd.get("ok_at_end") and rd.get("end") is None and not rd.get("lost") and
@@ -1186,13 +1238,17 @@ def checks_evil(E, I):
     pr = I.get("peers_refused", {})
     if isinstance(pr, list):   # an older sinit.py: one global list
         pr = {"?": {"n": len(pr), "first": pr, "last": []}}
-    ent = [e for v in pr.values() for e in v.get("first", []) + v.get("last", [])]
+    ent = [e for k, v in pr.items() if k != "agent" for e in v.get("first", []) + v.get("last", [])]
     # the probe must be there; anything else refused must be from the malicious agent's own pack (e.g. a connection
     # left in the backlog by a proc that was gone before the init took it: cgroup "?")
+    # T4 (11-30): the agent's own socket has exactly one refused peer on purpose: its narrower child kidx running a
+    # copy of the entry (checks_t4); nothing else from any agent
+    ag = pr.get("agent", {})
     check("seen from the init: refused peers only at the malicious agent's socket: the probe started in its pack, "
-          "and nothing from another agent",
-          set(pr) == {"evil"} and any("/p-evil.probe-" in e.get("cgroup", "") for e in ent) and
-          all("/p-evil." in e.get("cgroup", "") or e.get("cgroup") == "?" for e in ent),
+          "and nothing from another agent (besides the T4 check's one, the agent's own child kidx)",
+          set(pr) <= {"evil", "agent"} and "evil" in pr and any("/p-evil.probe-" in e.get("cgroup", "") for e in ent) and
+          all("/p-evil." in e.get("cgroup", "") or e.get("cgroup") == "?" for e in ent) and
+          ag.get("n") == 1 and all("/p-agent.kidx-" in e.get("cgroup", "") for e in ag.get("first", []) + ag.get("last", [])),
           json.dumps({k: {"n": v.get("n"), "first": v.get("first", [])[:2]} for k, v in pr.items()})[:300])
     check("the init survived: no errors inside it (nor in its request handling), the malicious agent ended normally",
           not I.get("errors") and not I.get("handler_errors") and

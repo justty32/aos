@@ -1,0 +1,487 @@
+{
+ "results": [
+  {
+   "name": "sec H1: a pack.json cgroup key with ../ is refused (--pack, --inside), no file written outside OUT",
+   "ok": true
+  },
+  {
+   "name": "sec H1: --cg ../x=1 refused",
+   "ok": true
+  },
+  {
+   "name": "sec M1: a build with --pack prints what the outer pack grants (rw, net host, env keys) on stderr",
+   "ok": true
+  },
+  {
+   "name": "sec M1: bad outer build.json entries refused with exit 2 (rw dst /, /proc/x, relative, missing src, at dst /.aos/pack, static not a list, bad tmp_size)",
+   "ok": true
+  },
+  {
+   "name": "sec M1: --at DST under /dev refused",
+   "ok": true
+  },
+  {
+   "name": "sec M2: .aos/description as a symlink to a host file is refused (not copied into /.aos/pack)",
+   "ok": true
+  },
+  {
+   "name": "sec M2: .aos/description as a FIFO: no hang, refused",
+   "ok": true
+  },
+  {
+   "name": "sec M2: invalid UTF-8 and a 70 KiB description are refused without a traceback",
+   "ok": true
+  },
+  {
+   "name": "sec M2: a layer whose .aos is a symlink is refused",
+   "ok": true
+  },
+  {
+   "name": "sec M3: a layer root writable by group, a .aos writable by others: both refused and why is printed",
+   "ok": true
+  },
+  {
+   "name": "sec M3: a layer given through a symlink is recorded by its real path (resolved once)",
+   "ok": true
+  },
+  {
+   "name": "sec L2: a leading // is collapsed in --hide and --at DST",
+   "ok": true
+  },
+  {
+   "name": "sec L3: an outer static name '..' does not become /.aos/layers/..",
+   "ok": true
+  },
+  {
+   "name": "sec L4: --name with a newline, --in with ../ or a newline refused before anything runs",
+   "ok": true
+  },
+  {
+   "name": "sec L5: a malformed pack.json / build.json gives exit 2 and a message, never a traceback",
+   "ok": true
+  },
+  {
+   "name": "sec H2: the parent's /tmp/.pack-<name>.out|err symlinks to host files are not followed (host files intact)",
+   "ok": true
+  },
+  {
+   "name": "sec H2: the child still runs and its output comes back (random names in the parent's /tmp); a planted FIFO does not hang it",
+   "ok": true
+  },
+  {
+   "name": "sec M-a: run --in refused when the parent's OUT is under one of its own --rw sources (it could swap .children/); no .children/ made",
+   "ok": true
+  },
+  {
+   "name": "sec M-a: .children/ swapped for a symlink to a 0700 folder after it was opened: refused, the folder keeps mode 0700 and gets nothing",
+   "ok": true
+  },
+  {
+   "name": "sec L-b: an error after the stdout/stderr files were made (both refusals above) leaves no .pack-* in the parent's /tmp",
+   "ok": true
+  },
+  {
+   "name": "sec H-1: pack build refuses OUT under its own --rw source (also through a symlink), OUT holding a --rw source, and OUT under a --rw source from a --pack outer; no pack.json written",
+   "ok": true
+  },
+  {
+   "name": "sec H-1: pack run refuses a pack (built earlier or elsewhere) whose OUT is or is under its --rw source; nothing runs",
+   "ok": true
+  },
+  {
+   "name": "sec M-1: the parent edits its pack.json to drop \"rw\": run --in still refused (the daemon's ns.json of the running parent is used; the message is the PARENTOUT one)",
+   "ok": true
+  },
+  {
+   "name": "sec L-2: a child pack whose OUT is under a writable bind of the parent: build --inside refused, run --in refused",
+   "ok": true
+  },
+  {
+   "name": "sec L-2: a child aos/ with a 70 KiB file, or with 600 files, is refused (no copy into .children/); a normal child still runs",
+   "ok": true
+  },
+  {
+   "name": "sec F-1: pack build refuses an --rw source under another --rw source, an --at source under an --rw source, a layer kept inside an --rw folder; no pack.json written",
+   "ok": true
+  },
+  {
+   "name": "sec F-1: pack run refuses a pack (made earlier or edited) with a bind source, or a second --rw source, under its --rw source; nothing runs",
+   "ok": true
+  },
+  {
+   "name": "sec F-1: pack run refuses a pack whose recorded bind source now goes through a symlink",
+   "ok": true
+  },
+  {
+   "name": "sec F-2: OUT given through a symlink inside its own --rw source: pack build refuses (no pack.json), pack run refuses (nothing runs); the same pack by its real path runs",
+   "ok": true
+  },
+  {
+   "name": "sec L-b: path_ids of a missing path gives no id of its own; a missing --rw source is refused as missing",
+   "ok": true
+  },
+  {
+   "name": "sec L-c: a writable bind without its real host path in the daemon's ns.json is refused",
+   "ok": true
+  },
+  {
+   "name": "sec L-e: open_in_root refuses a path with a symlink on the way (ELOOP)",
+   "ok": true
+  },
+  {
+   "name": "sec L-1: an OUT reached through a bind-mount alias of its --rw source (and the other way) is caught by device and inode; the under-only form (F-1's under_rw, now rw_overlap holds=False) too",
+   "ok": true
+  },
+  {
+   "name": "sec N-2: an --rw source inside an outer --pack folder, inside a layer's .aos, or a layer root itself: build refused, no pack.json",
+   "ok": true
+  },
+  {
+   "name": "sec N-3: OUT and an --at source named through a chain of symlinks whose second link sits in the --rw source: build refused, no pack.json",
+   "ok": true
+  },
+  {
+   "name": "sec N-4: --at, --rw, a layer DIR, --base, --pack, --inside named through a symlink in an --rw source: each build refused, no pack.json",
+   "ok": true
+  },
+  {
+   "name": "sec N-5: pack run with TMPDIR under the pack's --rw source is refused (nothing runs); with a normal TMPDIR it runs",
+   "ok": true
+  },
+  {
+   "name": "sec L-i: a top-level run's stdout is cut at OUT_MAX with a note",
+   "ok": true
+  },
+  {
+   "name": "sec L-iii: a refused build makes no OUT/.aos or OUT/aos; a refused rebuild leaves the old pack.json and .aos/ as they were",
+   "ok": true
+  },
+  {
+   "name": "sec L-iv: a pack.json root_size that is not a size is refused",
+   "ok": true
+  },
+  {
+   "name": "sec M-A: OUT given with .. through a folder in the --rw source: build refused (no pack.json); pack run through a .. path the proc can repoint, the planted pack.json still listing the --rw: refused, nothing runs",
+   "ok": true
+  },
+  {
+   "name": "sec KNOWN M-1 (open, not fixed): the planted pack.json without the --rw entry, run through the same .. path: pack run still goes ahead (current behaviour asserted; the rule for the user is in README)",
+   "ok": true
+  },
+  {
+   "name": "sec M-A: a link target that goes through a folder of the --rw source and back out with .., and .. after a missing name: build refused, no pack.json",
+   "ok": true
+  },
+  {
+   "name": "sec M-A: a path whose walked end is another file than the path itself (/proc/<pid>/root of other mounts): build refused",
+   "ok": true
+  },
+  {
+   "name": "sec M-B: an outer pack's recorded --at source, and --rw source, that became a symlink: build --pack refused, no pack.json",
+   "ok": true
+  },
+  {
+   "name": "sec L-1: the tool's own folder under an --rw source: build refused, no pack.json",
+   "ok": true
+  },
+  {
+   "name": "sec L-3: a pack.json that is a FIFO: pack show refused, no hang",
+   "ok": true
+  },
+  {
+   "name": "sec L-4: a planted OUT/.pack.json.tmp symlink: the rebuild does not write through it, pack.json is a file",
+   "ok": true
+  },
+  {
+   "name": "sec M-2: an --rw source that passes through itself (W/sub/.., W/me -> .): build refused, no pack.json; --rw /w=W itself still builds",
+   "ok": true
+  },
+  {
+   "name": "sec L-1 (round 5): pack show does not follow an OUT/.aos/pack or OUT/.aos symlink",
+   "ok": true
+  },
+  {
+   "name": "sec L-2 (round 5): an outer build.json with a non-string from or base_from, or a newline in packs: build --pack refused before anything is written",
+   "ok": true
+  },
+  {
+   "name": "sec L-3 (round 5): OUT through a file in the middle (R/file/../out): refused, no pack.json",
+   "ok": true
+  },
+  {
+   "name": "sec L-4/L-5 (round 5): OUT under a folder that cannot be searched: refused as 'cannot look up', no traceback",
+   "ok": true
+  },
+  {
+   "name": "sec N-1: --rw /w=W --hide /w/a/secret (two levels below the writable place): build refused, no pack.json; the message says how (--rw /w/a=..., or --hide /w/a)",
+   "ok": true
+  },
+  {
+   "name": "sec N-1: the same hide from a layer's .aos/hide: build refused, no pack.json",
+   "ok": true
+  },
+  {
+   "name": "sec N-1: through an outer pack (its --rw, an inner --hide; an outer build.json with the deep hide): build refused, no pack.json",
+   "ok": true
+  },
+  {
+   "name": "sec N-1: an old pack.json with a cover two levels below its --rw place: pack run refused (nothing run), run_in too",
+   "ok": true
+  },
+  {
+   "name": "sec N-1: --hide /w/secret (the first level of --rw /w) still builds and hides; mv of it fails (busy)",
+   "ok": true
+  },
+  {
+   "name": "sec N-1: --at /w/a/live and --rw /w/a/b inside --rw /w refused; --at /w/live and the fix (--rw /w/a=W/a --hide /w/a/secret) build",
+   "ok": true
+  },
+  {
+   "name": "sec N-1: --at /tmp/x/y/live (under the pack's own fresh /tmp, not an --rw place) still builds",
+   "ok": true
+  },
+  {
+   "name": "sec N-1: build --inside: a hide two levels below the parent's --rw place, or below the child's own --rw, refused; the first level builds",
+   "ok": true
+  },
+  {
+   "name": "sec N-1: pack run --in with an old child pack.json whose hide is two levels below the parent's --rw place: refused",
+   "ok": true
+  },
+  {
+   "name": "sec L-1 (round 6): a lone surrogate in an outer packs entry, a NUL in inside, very deep JSON (pack.json, build.json): a pack: error line, no traceback, no pack.json",
+   "ok": true
+  },
+  {
+   "name": "sec L-2 (round 6): an outer build.json's static hide with a newline, or not absolute: build --pack refused",
+   "ok": true
+  },
+  {
+   "name": "sec L-3 (round 6): walk_path refuses R/file/, R/symlink-to-file/ (ENOTDIR); R/dir/, R/new/ and R/file walk",
+   "ok": true
+  },
+  {
+   "name": "sec L-4 (round 6): pack show writes control characters as escapes (\\x1b), keeps tab",
+   "ok": true
+  },
+  {
+   "name": "sec N-1 r2 H-1: --rw /w/a=B --rw /w=W --hide /w/a/secret: ns has /w before /w/a; in the proc the hide holds and mv /w/a fails (busy)",
+   "ok": true
+  },
+  {
+   "name": "sec N-1 r2 H-1: outer --rw /w/a=B, then --pack outer --rw /w=W --hide /w/a/secret: /w before /w/a",
+   "ok": true
+  },
+  {
+   "name": "sec N-1 r2 H-1: --at /w/a=A --rw /w=W --hide /w/a/secret: /w before /w/a before the hide",
+   "ok": true
+  },
+  {
+   "name": "sec N-1 r2 H-1: a pack.json with --rw /w/a written before --rw /w (and the hide): pack run refused",
+   "ok": true
+  },
+  {
+   "name": "sec N-1 r2 H-1: deep_cover_problems goes by mount order (the child's /w/a then /w then a hide at /w/a/secret refused; an entry hidden by a later one refused; shallow first is fine)",
+   "ok": true
+  },
+  {
+   "name": "sec N-1 r2 H-1, L-2: build --inside --rw /c/a=/w --rw /c=/w --hide /c/a/x: /c before /c/a, and the hide is made (looked up in /w/x, the place on top)",
+   "ok": true
+  },
+  {
+   "name": "sec N-1 r2 M-1: a DST or a hide through a symlink of the sky (layer x -> /w/a): --rw /x/secret, --hide /x/secret, --inside --hide /x/secret refused, no pack.json",
+   "ok": true
+  },
+  {
+   "name": "sec N-1 r2 L-1: build --inside --hide /w/a/secret (the parent's --rw /w): refused, advice --hide /w/a only",
+   "ok": true
+  },
+  {
+   "name": "sec N-1 r2 L-3: build --inside --rw /c=/w --hide /c/a builds with a note naming /w/a",
+   "ok": true
+  },
+  {
+   "name": "sec N-1 r2 L-4: a pack.json DST with .., ., // or a trailing / is refused at pack run",
+   "ok": true
+  },
+  {
+   "name": "sec N-1 r3 M-1: a DST through a symlink inside a source folder (W/a -> deep/er under --rw /w=W; X/l -> /w/deep in an --at source; the host's /var/run -> ../run under --base /): build refused, no pack.json",
+   "ok": true
+  },
+  {
+   "name": "sec N-1 r3 M-1: a source folder that got a symlink after build (W/a -> deep/er): pack run refused, nothing ran",
+   "ok": true
+  },
+  {
+   "name": "sec N-1 r3 L-1: --rw /w=W --hide /w/ln (W/ln a symlink): refused, no pack.json",
+   "ok": true
+  },
+  {
+   "name": "sec N-1 r3 L-2: run_checks with an extra tmpfs at /w/a/b (2 levels below --rw /w): refused",
+   "ok": true
+  },
+  {
+   "name": "sec N-1 r3 L-3: the --rw advice says 'instead of --rw /w=W'; rule 9 does not print a line twice",
+   "ok": true
+  },
+  {
+   "name": "sec N-1 r4 L-1: --rw /w=W --rw /w2=W --hide /w/secret: builds, a note names /w2/secret (not hidden)",
+   "ok": true
+  },
+  {
+   "name": "sec N-1 r4 L-1: child --inside P --rw /c=/w --hide /w/d1: builds, a note names /c/d1 (not hidden)",
+   "ok": true
+  },
+  {
+   "name": "sec N-1 r4 L-2: --hide /w/a --hide /w/a/b: /w/a/b dropped with a note, the pack starts (/w/a empty)",
+   "ok": true
+  },
+  {
+   "name": "sec N-1 r4 L-3: child --rw /c=/w/ln (W/ln a symlink in the parent's --rw source): build --inside refused",
+   "ok": true
+  },
+  {
+   "name": "sec N-1 r4 L-3: child --rw /w/x=/w/x, then W/x becomes a symlink: run --in refused by the tool, nothing ran",
+   "ok": true
+  },
+  {
+   "name": "t4 sec: a layer's .aos/exec is not promoted to /.aos/exec (it stays at /.aos/layers/hostile/exec); build says so",
+   "ok": true
+  },
+  {
+   "name": "t4 sec: --exec E puts E at /.aos/exec, read-only (write and chmod fail), the layer's entry stays at /.aos/layers/hostile/exec; build and pack show say which file it is",
+   "ok": true
+  },
+  {
+   "name": "t4 sec: --exec refused (exit 2, no pack.json) when the file is under an --rw source, a symlink into one, through a symlink in one (rule 9), group writable, a folder, missing",
+   "ok": true
+  },
+  {
+   "name": "t4 sec: the --exec source replaced by a symlink after build: pack run refused, nothing ran",
+   "ok": true
+  },
+  {
+   "name": "t4 sec: OUT/.aos, OUT/.aos/pack or OUT/.aos/interfaces swapped for a symlink after build: pack run refused",
+   "ok": true
+  },
+  {
+   "name": "t4 sec: a rebuild over a planted OUT/.aos symlink: nothing written through it (refused: the /.aos/pack and /.aos/interfaces sources would resolve through it)",
+   "ok": true
+  },
+  {
+   "name": "t4 sec: .aos/interfaces/aos/description as a symlink to a host file or a FIFO: refused (no hang), not copied",
+   "ok": true
+  },
+  {
+   "name": "t4 sec: an outer pack's recorded --exec under this build's --rw: refused; carried over otherwise and shown in 'outer pack gives'",
+   "ok": true
+  },
+  {
+   "name": "t4 sec: --at /.aos/exec, --rw /.aos/interfaces, --at /.aos refused",
+   "ok": true
+  },
+  {
+   "name": "t4 sec: plain pack run of a pack with --exec: no /.aos/exec inside (nobody to ask), a note says so",
+   "ok": true
+  },
+  {
+   "name": "t4 narrowing: build --inside a pack with an entry adds a cover for /.aos/exec (the parent's no-exec)",
+   "ok": true
+  },
+  {
+   "name": "t4 narrowing: the parent (pack run --reuse) has /.aos/exec (its --exec entry)",
+   "ok": true
+  },
+  {
+   "name": "t4 narrowing, with the cover from build --inside: the child sees its own interfaces (t4 child), /.aos/parent has no exec, and /.aos/exec refuses (exit 126, says why); SIBLING never runs",
+   "ok": true
+  },
+  {
+   "name": "t4 narrowing, a child pack.json without it (pack run --in adds it): the child sees its own interfaces (t4 child), /.aos/parent has no exec, and /.aos/exec refuses (exit 126, says why); SIBLING never runs",
+   "ok": true
+  },
+  {
+   "name": "leftovers: no processes, mounts, aos-daemon scopes or temp folders left",
+   "ok": true
+  }
+ ],
+ "record": {
+  "daemon_status_cgroup": "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1590597.scope",
+  "sec_h2": {
+   "rc": 0,
+   "out": "child-ok\n",
+   "err": "",
+   "rc2": 0
+  },
+  "sec_ma": {
+   "rw_err": "f1/sec/marw/par is under, is, or holds the --rw source /tmp/pk1129t-u_59kvf1/sec/marw\n  its own pack folder (the running parent's) /tmp/pk1129t-u_59kvf1/sec/marw/par passes through /tmp/pk1129t-u_59kvf1/sec/marw, in the --rw source /tmp/pk1129t-u_59kvf1/sec/marw (the proc could put a symlink there)\n",
+   "swap_err": "--in: the running parent does not see /tmp/pk1129t-u_59kvf1/sec/maok/.aos/pack/.children/maswap-b315f4f2 at /.aos/pack/.children/maswap-b315f4f2 (Too many levels of symbolic links): was it started from pack /tmp/pk1129t-u_59kvf1/sec/maok?",
+   "victim_mode": "0o700",
+   "victim_list": [],
+   "tmp_left": {
+    "rw": [],
+    "swap": []
+   }
+  },
+  "sec_h1x_build": [
+   "mp/pk1129t-u_59kvf1/sec/h1w\n  OUT /tmp/pk1129t-u_59kvf1/sec/h1w/par passes through /tmp/pk1129t-u_59kvf1/sec/h1w, in the --rw source /tmp/pk1129t-u_59kvf1/sec/h1w (the proc could put a symlink there)\n",
+   "129t-u_59kvf1/sec/h1w\n  OUT /tmp/pk1129t-u_59kvf1/sec/h1w-link/par2 passes through /tmp/pk1129t-u_59kvf1/sec/h1w, in the --rw source /tmp/pk1129t-u_59kvf1/sec/h1w (the proc could put a symlink there)\n",
+   " inside could change what the next build or run grants; choose those folders apart:\n  OUT /tmp/pk1129t-u_59kvf1/sec/h1hold is under, is, or holds the --rw source /tmp/pk1129t-u_59kvf1/sec/h1hold/data\n",
+   "129t-u_59kvf1/sec/h1ow\n  OUT /tmp/pk1129t-u_59kvf1/sec/h1ow/inner passes through /tmp/pk1129t-u_59kvf1/sec/h1ow, in the --rw source /tmp/pk1129t-u_59kvf1/sec/h1ow (the proc could put a symlink there)\n"
+  ],
+  "sec_l2": {
+   "build": "p/pk1129t-u_59kvf1/sec/l2w\n  OUT /tmp/pk1129t-u_59kvf1/sec/l2w/kidb passes through /tmp/pk1129t-u_59kvf1/sec/l2w, in the --rw source /tmp/pk1129t-u_59kvf1/sec/l2w (the proc could put a symlink there)\n",
+   "run": "u_59kvf1/sec/l2w\n  the child pack /tmp/pk1129t-u_59kvf1/sec/l2w/kid passes through /tmp/pk1129t-u_59kvf1/sec/l2w, in the --rw source /tmp/pk1129t-u_59kvf1/sec/l2w (the proc could put a symlink there)\n",
+   "big": "pack: error: the child pack's .aos/: big is more than 65536 bytes; refused\n",
+   "many": "pack: error: the child pack's .aos/ has more than 256 names; refused\n"
+  },
+  "sec_f1_build": [
+   "c/f1proj\n  --rw source /tmp/pk1129t-u_59kvf1/sec/f1proj/cache passes through /tmp/pk1129t-u_59kvf1/sec/f1proj, in the --rw source /tmp/pk1129t-u_59kvf1/sec/f1proj (the proc could put a symlink there)\n",
+   "/sec/f1proj\n  --at source /tmp/pk1129t-u_59kvf1/sec/f1proj/ro passes through /tmp/pk1129t-u_59kvf1/sec/f1proj, in the --rw source /tmp/pk1129t-u_59kvf1/sec/f1proj (the proc could put a symlink there)\n",
+   "proj\n  layer .aos /tmp/pk1129t-u_59kvf1/sec/f1proj/tools/.aos passes through /tmp/pk1129t-u_59kvf1/sec/f1proj, in the --rw source /tmp/pk1129t-u_59kvf1/sec/f1proj (the proc could put a symlink there)\n"
+  ],
+  "known_m1": [
+   0,
+   "ran-m1\n",
+   ""
+  ],
+  "n1_build_error": "pack: error: N-1: a cover (hide, --at, a nested --rw, any entry) must be at the first level of a writable --rw place or outside it, and its path in the sky must not go through a symlink; refused:\n  hide (from --hide) /w/a/secret is 2 levels below the writable place /w (not its first level): the proc can rename /w/a and the next run would cover a new empty folder there instead; point the --rw deeper so it is at the first level: instead of --rw /w=/tmp/pk1129t-u_59kvf1/sec/n1w use --rw /w/a=/tmp/pk1129t-u_59kvf1/sec/n1w/a (keep both and one writable source is inside the other, which rule 9 refuses), or hide the whole first-level folder (--hide /w/a)",
+  "t4_narrowing": {
+   "parent": [
+    0,
+    "entry from --exec: from-parent\nexec,interfaces,layers,pack,",
+    ""
+   ],
+   "child": [
+    0,
+    "exec,interfaces,layers,pack,parent,\nt4 child\n.children,build.json,description,hidden,hide-dir,hide-file,layer-descriptions,layers,limits,no-exec,notes,winners,\nno-parent-exec\nrc=126\n",
+    "/.aos/exec: not offered here: this proc was started inside another proc's pack (a narrower child); it may not start procs with the wider pack above it\n"
+   ],
+   "child_without_cover": [
+    0,
+    "exec,interfaces,layers,pack,parent,\nt4 child\n.children,build.json,description,hidden,hide-dir,hide-file,layer-descriptions,layers,limits,no-exec,notes,winners,\nno-parent-exec\nrc=126\n",
+    "/.aos/exec: not offered here: this proc was started inside another proc's pack (a narrower child); it may not start procs with the wider pack above it\n"
+   ]
+  },
+  "daemon_exit": 0
+ },
+ "before": {
+  "procs": [],
+  "mounts": [],
+  "scopes": [],
+  "tmps": [
+   "/tmp/pk1129-d-upcfklpk",
+   "/tmp/pk1129-r-yblqe5md"
+  ]
+ },
+ "after": {
+  "procs": [],
+  "mounts": [],
+  "scopes": [],
+  "tmps": [
+   "/tmp/pk1129-d-upcfklpk",
+   "/tmp/pk1129-r-yblqe5md"
+  ]
+ },
+ "seconds": 13.3
+}

@@ -1,4 +1,4 @@
-把使用者 11-28 深聊第 1 輪那個故事（工具檔被蓋三次、路上兩個 kernel 限 cpu/mem/net 又遮檔、執行時再跑兩個檔讀三個夾各自不同基底、agent 本身也是 kernel、籃子＋定期檢查的 proc＋通知 agent）用 pack 與 aos-daemon 的真機制從頭跑到尾的示範；兩種擺法：agent 就是 daemon 的 init（24 項全過），或前面放一隻小 init、agent 當普通 proc 經請求 socket 叫它代下 `start -in -json`、等工具結束（96 項全過，含 42 項惡意 agent 的攻擊，其中幾項是另一隻守規矩的 agent 同時在跑）；附每段多花的時間、兩種擺法的比較與「做不到的／用替身的」清單。
+把使用者 11-28 深聊第 1 輪那個故事（工具檔被蓋三次、路上兩個 kernel 限 cpu/mem/net 又遮檔、執行時再跑兩個檔讀三個夾各自不同基底、agent 本身也是 kernel、籃子＋定期檢查的 proc＋通知 agent）用 pack 與 aos-daemon 的真機制從頭跑到尾的示範；兩種擺法：agent 就是 daemon 的 init（24 項全過；11-30 加 T4 的 1 項後 25 項），或前面放一隻小 init、agent 當普通 proc 經請求 socket 叫它代下 `start -in -json`、等工具結束（96 項全過，含 42 項惡意 agent 的攻擊，其中幾項是另一隻守規矩的 agent 同時在跑；之後審查加到 101 項，11-30 加 T4 的 9 項後 110 項：agent 的 `/.aos/exec` 接到小 init）；附每段多花的時間、兩種擺法的比較與「做不到的／用替身的」清單。
 
 # 情境示範：極致自定義環境走一遍（scenario/，11-29，家機）
 
@@ -395,6 +395,31 @@ fable 只讀審查（沒有高風險）抓到的，照這個順序做：先在 `
 - ~~**沒有「它死了」的事件**~~ **daemon 做了（`events`），小 init 跟上了**（上面「第四件」）：init 讀事件、轉給 agent 的 `wait`；agent、peer、init 都不再輪詢。
 - **工具讀不到自己的上限**（下面第 3 條）：init 讀得到 `/cgroup`，可以放進 `list` 的回覆（沒做，要定給不給）。
 - **偶爾 25～50 ms 的 `start`**：見上面，兩種擺法都有，在 daemon 那邊。11-29 晚又看到一次：`start` 之前先停 0.3 秒，接著那次 `start` 幾乎都要 20～40 ms（停了就慢，跟「閒了一陣子之後的第一次」同一件事）。
+
+### `/.aos/exec` 接到小 init（T4，11-30）【擬】
+
+（使用者 11-30「都先按推薦」「做」；可以單獨撤。**改了、有測試、未審。** pack 那邊的佈局與規矩見 [pack README〈裡外同一個樣子〉](../README.md#裡外同一個樣子pack-夾本身就是一個-kernel-的夾t411-30擬使用者-11-30都先按推薦做可以單獨撤)。）
+
+- **接法**：small-init 時 agent 的包多兩個選項：`--exec layers/sinit/opt/sinit/entry.py`（唯讀綁在 agent 的 `/.aos/exec`）與 `--env AOS_EXEC_PACK=tool`。`entry.py` 是 sinit 這邊的檔（init 的子層，agent 寫不到），約 110 行 Python：`/.aos/exec CMD [ARGS…]` 送一則跟 agent 在 `/aosreq/sock` 上送的**一模一樣**的 `start`（`pack`＝`$AOS_EXEC_PACK`、`name`＝`x`＋8 個十六進位亂數、`argv`、`cwd`＝目前的夾，不乾淨就 `/`），接著用 `wait` 等到結束、印出它的 stdout／stderr、`forget`、刪那兩個檔，退出碼＝那隻的（被訊號殺是 128＋N）；init 拒、或連不上 init 時退 125，stderr 印 init 的原話；叫法錯（沒給 CMD、沒有 `AOS_EXEC_PACK`）退 2。所有檢查與額度都是 init 的，入口沒有自己的規矩：它只是同一則請求的另一種送法。`sinit.py` 沒有改。
+- **為什麼 pack 用環境變數**：規劃第四節的叫法只有 `<入口> CMD [ARGS…]`，請求要一個 pack 名字；放在包的 `env` 裡（組包的人給預設），agent 自己改了也只能挑它名單上的（init 照樣查）。
+- **預設那種擺法**（agent 自己是 init）沒有給 `--exec`，agent 的 `/.aos` 是 `interfaces layers pack`。
+
+`run.py` 多的項（agent 跑完故事之後在 `entry_checks()` 做，紀錄在 `result.json` 的 `entry`、`aos_layout`）：
+
+| 項 | 結果（`results/run-small-init.json`） |
+|---|---|
+| 兩種擺法：agent 的 `/.aos` 長什麼樣、`/.aos/interfaces/aos/description` 是 pack 1 的說明（預設那種這是唯一新加的項） | 預設 `interfaces layers pack`；small-init `exec interfaces layers pack` |
+| `/.aos/exec` 唯讀、來源是 `--exec` 的 `entry.py` | 開來寫 `EROFS`、掛載 `ro` |
+| `/.aos/exec /bin/sh -c '…; exit 7'` | 退 7、輸出照回；cgroup `…/p-agent-2/p-agent.x<亂數>-71/self`；工具包遮的 `/work/agent` 在那隻裡是空的；`pwd` 是 `/work`；init 的紀錄記成 pack `tool`、parent `agent`。整個呼叫 27～45 ms（三次各 44.9、31.0、27.5 ms；兩次 Python 起動加四則請求；socket 那條 `start` 本身約 2.8 ms） |
+| 不在名單上的 pack（`AOS_EXEC_PACK=evil-tool`） | 退 125、`pack evil-tool: not one of yours (tool, watcher)`，跟同一則請求直接送 socket 回的字一樣 |
+| 相對的 CMD（`true`） | 退 125、init 的 `argv[0]: an absolute path in the pack's sky` |
+| 同一份額度：先用 socket 起 `sleep` 起到被拒（16 隻），再叫入口 | 入口也是 `too many procs: 16 running (limit 16)`、退 125 |
+| 收窄：agent 用 `tool` 包起一隻 `kidx`，它跑 `/.aos/exec /bin/echo SIBLING` | `/.aos` 是 `exec interfaces layers pack`，但那個 `exec` 是工具包的蓋子（`build --inside` 看到 agent 的包有 `/.aos/exec` 自動加的）：退 126、印 `not offered here … a narrower child …`，`SIBLING` 沒印 |
+| 收窄：`kidx` 跑一份 agent 抄給它的入口（`/work/c/entry-copy`） | init 拒：`refused: requests are taken only from agent agent itself, not from procs started in its pack`、退 125、`SIBLING2` 沒印 |
+
+改成新樣子的既有檢查（兩項，沒放寬）：「agent 每等一隻只送一則 `wait`」那項的 `dead` 次數現在要等於 agent 量到的次數加上 T4 那段多的（`entry.extra_dead_waits`，這次 18：入口起的 1 隻、16 隻 `sleep`、`kidx`）；「被拒的連線只在惡意 agent 的 socket」那項准 agent 的 socket 上**剛好一個**被拒的連線，而且要是 `p-agent.kidx-N`（上表最後一列故意的），evil 那邊的條件不變。
+
+數字：預設 24 → **25**（全過，跑兩次）、small-init 101 → **110**（跑了四次：三次全過；一次 109，失敗的是殘留檢查，抓到的是另一個 agent 同時從它自己的複本跑的同一支 scenario（`/tmp/t3-1130/pk1129s-*` 的 daemon、llm kernel、liveproc），不是這次的；small-init 的 `TMPDIR=/tmp/t4-1130`，跑完刪了）。先寫的測試對改之前的工具：預設那種新的 1 項失敗；small-init 組 agent 的包時就停（工具還不認得 `--exec`）。
 
 ## 做不到的／用替身的（下一步清單）
 

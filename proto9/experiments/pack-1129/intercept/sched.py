@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """sched: the scheduler, a live proc that keeps a layer folder (bound into a pack with --at /live/sched=DIR).
 
-DIR gets .aos/ (description, interfaces/aos/layer, at), status (rewritten on every change and every beat), log (one
+DIR gets .aos/ (interfaces/aos/description, interfaces/aos/layer, at), status (rewritten on every change and every beat), log (one
 line per event, wall-clock time first) and sock (a path unix socket). Policy: at most --max jobs run at once, the
 rest wait in FIFO order. Protocol (see gate.c): client "run NAME PID"; answers "wait POS" (at once when queued and
 again every beat while waiting), "go", or "deny REASON"; client "done STATUS" or closing frees the slot. A client
@@ -73,7 +73,7 @@ def main():
     a = ap.parse_args()
     d = os.path.abspath(a.dir)
     os.makedirs(os.path.join(d, ".aos", "interfaces", "aos"), exist_ok=True)
-    write(os.path.join(d, ".aos", "description"),
+    write(os.path.join(d, ".aos", "interfaces", "aos", "description"),
           "scheduler layer: at most %d jobs at once, FIFO; status, log, unix socket sock\n" % a.max)
     write(os.path.join(d, ".aos", "interfaces", "aos", "layer"), "")
     write(os.path.join(d, ".aos", "at"), "/live/sched\n")
