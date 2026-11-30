@@ -111,6 +111,23 @@ std::string fd_problem(int fd, const char* what) {
            "makes it, and the daemon's entry copies between it and the caller's fd)";
 }
 
+// 一則收到的訊息帶來的 fd（SCM_RIGHTS），全部拿出來。審查第三輪 L1：長度 0 的訊息也可能帶 fd（SEQPACKET 收到 0 不一定是
+// 對方關了），控制區太小（MSG_CTRUNC）時放得下的那幾個也已經裝進 daemon 了——所以每次 recvmsg 之後不管長度、不管有沒有
+// 截斷都先叫這個，提早回去之前把它們關掉
+std::vector<int> fds_of(msghdr& m) {
+    std::vector<int> fds;
+    for (cmsghdr* h = CMSG_FIRSTHDR(&m); h; h = CMSG_NXTHDR(&m, h))
+        if (h->cmsg_level == SOL_SOCKET && h->cmsg_type == SCM_RIGHTS && h->cmsg_len >= CMSG_LEN(0)) {
+            size_t k = (h->cmsg_len - CMSG_LEN(0)) / sizeof(int);
+            for (size_t i = 0; i < k; ++i) {
+                int fd;
+                memcpy(&fd, CMSG_DATA(h) + i * sizeof(int), sizeof fd);
+                fds.push_back(fd);
+            }
+        }
+    return fds;
+}
+
 std::string hex_token() {
     unsigned char r[16];
     size_t got = 0;
@@ -183,20 +200,12 @@ bool serve(int c) {
     m.msg_controllen = sizeof cbuf;
     ssize_t n = recvmsg(c, &m, MSG_CMSG_CLOEXEC | MSG_DONTWAIT);
     if (n < 0 && (errno == EAGAIN || errno == EINTR)) return false;
-    if (n <= 0) {   // 對方關了（0）或出錯：沒有 fd 可收
+    std::vector<int> fds = n < 0 ? std::vector<int>{} : fds_of(m);
+    if (n <= 0) {   // 對方關了、送了一則空的（帶來的 fd 也關掉：審查第三輪 L1）或出錯
+        for (int fd : fds) close(fd);
         close(c);
         return true;
     }
-    std::vector<int> fds;
-    for (cmsghdr* h = CMSG_FIRSTHDR(&m); h; h = CMSG_NXTHDR(&m, h))
-        if (h->cmsg_level == SOL_SOCKET && h->cmsg_type == SCM_RIGHTS) {
-            size_t k = (h->cmsg_len - CMSG_LEN(0)) / sizeof(int);
-            for (size_t i = 0; i < k; ++i) {
-                int fd;
-                memcpy(&fd, CMSG_DATA(h) + i * sizeof(int), sizeof fd);
-                fds.push_back(fd);
-            }
-        }
     std::string reply;
     int spec[3] = {0, 0, 0};
     if (m.msg_flags & MSG_TRUNC) reply = "error the request is longer than 64 bytes";
@@ -310,14 +319,9 @@ void refuse(int c, const std::string& line) {
         m.msg_control = cbuf;
         m.msg_controllen = sizeof cbuf;
         ssize_t n = recvmsg(c, &m, MSG_CMSG_CLOEXEC | MSG_DONTWAIT);
+        if (n >= 0)   // 長度 0 的那則帶來的 fd 也關（審查第三輪 L1）
+            for (int fd : fds_of(m)) close(fd);
         if (n <= 0) break;
-        for (cmsghdr* h = CMSG_FIRSTHDR(&m); h; h = CMSG_NXTHDR(&m, h))
-            if (h->cmsg_level == SOL_SOCKET && h->cmsg_type == SCM_RIGHTS)
-                for (size_t k = 0; k < (h->cmsg_len - CMSG_LEN(0)) / sizeof(int); ++k) {
-                    int fd;
-                    memcpy(&fd, CMSG_DATA(h) + k * sizeof(int), sizeof fd);
-                    close(fd);
-                }
     }
     close(c);
 }

@@ -13,8 +13,11 @@
 //   open the caller's file or pipe again with more access than the fd gives; opened that way the daemon's pipe is only
 //   that pipe again. Review 2: a socket pair, used before, broke /dev/stdout and SIGPIPE). When stdin is a regular file,
 //   what CMD did not read is given back (the file position is moved back), so `while read` loops keep working.
-//   Exit: CMD's code; 128+N when it was killed by signal N; 1 when CMD exited 0 but a read or write on the caller's fd
-//   failed (a note says which); 125 when nothing was started (reason on stderr).
+//   A stream open the wrong way round (stdin write-only, stdout or stderr read-only) is not relayed: CMD gets /dev/full
+//   (stdin) or /dev/null (stdout, stderr) opened the same way, so it fails with EBADF only when it reads or writes there.
+//   Exit: CMD's code; 128+N when it was killed by signal N, or when the entry got signal N while it was still copying
+//   CMD's output (a note says so); 1 when CMD exited 0 but a read or write on the caller's fd failed (a note says which);
+//   125 when nothing was started (reason on stderr).
 //   SIGINT, SIGTERM, SIGHUP, SIGQUIT are passed on with "kill NAME SIG".
 // It finds the daemon's directory from where it lies (the folder of argv[0], or the current folder when argv[0]
 // has no "/", which is how aos-exec runs it), so it only ever talks to the ctl next to it.
@@ -259,6 +262,7 @@ typedef struct {
 } Relay;
 static Relay RL[3];
 static int SPEC[3];          /* per stream: 0 = hand the fd over as it is, 1 = relay through a pipe, 2 = stderr on stdout's pipe */
+static int HAND[3] = {0, 1, 2}; /* per stream given as fd: the fd sent to the daemon (the caller's, or a stand-in: review 3, L2) */
 static int IOERR = 0;        /* a read or a write on the caller's fd failed (review 2, L-a) */
 static const char* const STREAM[3] = {"stdin", "stdout", "stderr"};
 
@@ -298,10 +302,30 @@ static int same_append(void) {
            S_ISREG(b.st_mode) && a.st_dev == b.st_dev && a.st_ino == b.st_ino;
 }
 
+/* review 3, L2: a stream the caller opened the wrong way round (stdin write-only, `0>f`; stdout or stderr read-only,
+   `1<f`) is not relayed: CMD gets a stand-in opened the same way, so a read on its stdin or a write on its stdout fails with
+   EBADF as it does natively, and only when CMD tries (`true 0>f` exits 0, `cat 0>f` gets EBADF and exits 1). Stand-ins:
+   stdin /dev/full write-only (a write on fd 0 fails with ENOSPC; natively it would go into the file), stdout and stderr
+   /dev/null read-only (a read gets EOF; natively it would read the file). Returns the stand-in, or -1 to go on as usual */
+static int stand_in(int i) {
+    int fl = fcntl(i, F_GETFL);
+    if (fl < 0 || !to_relay(i)) return -1;
+    int mode = fl & O_ACCMODE;
+    if (i == 0 ? mode != O_WRONLY : mode != O_RDONLY) return -1;
+    int fd = open(i == 0 ? "/dev/full" : "/dev/null", (i == 0 ? O_WRONLY : O_RDONLY) | O_CLOEXEC);
+    if (fd < 0) die("%s is open the wrong way round (%s) and %s cannot take its place: %s", STREAM[i],
+                    i == 0 ? "write-only" : "read-only", i == 0 ? "/dev/full" : "/dev/null", strerror(errno));
+    return fd;
+}
+
 /* which streams are relayed; stdout and stderr the same open file (`> f 2>&1`, by kcmp) or two appending opens of one
    file: one pipe for both, so their order stays as CMD wrote it */
 static void relay_plan(void) {
-    for (int i = 0; i < 3; ++i) SPEC[i] = to_relay(i);
+    for (int i = 0; i < 3; ++i) {
+        int s = stand_in(i);
+        if (s >= 0) HAND[i] = s;
+        SPEC[i] = s < 0 && to_relay(i);
+    }
     if (SPEC[1] && SPEC[2] && (syscall(SYS_kcmp, getpid(), getpid(), KCMP_FILE, 1, 2) == 0 || same_append())) SPEC[2] = 2;
 }
 
@@ -360,7 +384,8 @@ static void relay_step(int i) {
         } else if (k == 0) {
             relay_finish(x);
         } else if (errno != EAGAIN && errno != EINTR) {
-            if (x->in) {
+            /* EBADF: stdin cannot be read at all (stand_in() catches the usual case): CMD sees an empty input, no note */
+            if (x->in && errno != EBADF) {
                 note("reading the caller's stdin failed: %s; CMD sees the end of its input there", strerror(errno));
                 IOERR = 1;
             }
@@ -428,8 +453,9 @@ static long ms_left(const struct timespec* end) {
 /* CMD is gone (forget -k has killed what it left, when the proc has a cgroup): copy what is left of stdout/stderr until
    their pipes end. What was in the pipes when CMD had exited is copied with no time limit (the caller's reader may be
    slow, `| less`); anything more can only come from processes CMD left (no cgroup), and is copied for 2 s in all
-   (review 2, L-d), then cut off with a note. Stops at once on a forwarded signal */
-static void relay_drain(const sigset_t* open_mask) {
+   (review 2, L-d), then cut off with a note. Stops at once on a forwarded signal: returns that signal when output was
+   still left to copy (review 3, L3), else 0 */
+static int relay_drain(const sigset_t* open_mask) {
     for (int i = 1; i < 3; ++i) {
         Relay* x = &RL[i];
         int q = 0;
@@ -439,7 +465,10 @@ static void relay_drain(const sigset_t* open_mask) {
     clock_gettime(CLOCK_MONOTONIC, &end);
     end.tv_sec += 2;
     for (;;) {
-        if (GOT) return;
+        int open_ = 0;
+        for (int i = 1; i < 3; ++i) open_ |= RL[i].on && !RL[i].done;
+        if (!open_) return 0;
+        if (GOT) return GOT;
         long left = ms_left(&end);
         struct pollfd pf[3];
         int which[3], n = 0, timed = 0;
@@ -460,11 +489,11 @@ static void relay_drain(const sigset_t* open_mask) {
             pf[n].revents = 0;
             which[n++] = i;
         }
-        if (n == 0) return;
+        if (n == 0) return 0;
         struct timespec t = {left > 0 ? left / 1000 : 0, left > 0 ? (left % 1000) * 1000000L : 0};
         int r = ppoll(pf, (nfds_t)n, timed ? &t : NULL, open_mask);
         if (r < 0 && errno == EINTR) continue;
-        if (r < 0) return;
+        if (r < 0) return 0;
         for (int j = 0; j < n; ++j)
             if (pf[j].revents) relay_step(which[j]);
     }
@@ -527,7 +556,7 @@ static int hand_over(char* token, size_t tn) {
     snprintf(req, sizeof req, "stdio %s %s %s", W[SPEC[0]], W[SPEC[1]], W[SPEC[2]]);
     int fds[3], nf = 0;
     for (int i = 0; i < 3; ++i)
-        if (SPEC[i] == 0) fds[nf++] = i;
+        if (SPEC[i] == 0) fds[nf++] = HAND[i];
     char cbuf[CMSG_SPACE(sizeof fds)];
     memset(cbuf, 0, sizeof cbuf);
     struct iovec io = {req, strlen(req)};
@@ -655,7 +684,8 @@ static const char* const USAGE =
     "aos-daemon's entry: in the daemon's directory it starts CMD as a top-level proc (config: the daemon's\n"
     "exec_template, or the file named by $AOS_EXEC_CONFIG); in procs/NAME/ it starts CMD inside NAME.\n"
     "Foreground: CMD gets your stdin, stdout and stderr (for files and pipes the daemon makes a pipe and the\n"
-    "entry copies; terminals, sockets and /dev/null are handed over); exit = CMD's code, 128+N for signal N,\n"
+    "entry copies; terminals, sockets and /dev/null are handed over); exit = CMD's code, 128+N for signal N\n"
+    "(also when the entry gets signal N while it still copies CMD's output),\n"
     "1 when CMD exited 0 but its output could not be written (a note says why), 125 = nothing was started. CMD: an absolute path in the proc's ns, or a bare name looked up in\n" SEARCH " here.\n";
 
 int main(int argc, char** argv) {
@@ -812,8 +842,14 @@ int main(int argc, char** argv) {
     /* CMD and what it left are gone: give back unread stdin, copy the rest of its output, then exit with its code
        (the connection to .aos/entry/stdio closes with the entry; the proc is forgotten by then) */
     relay_stop_stdin();
-    relay_drain(&old);
+    int cut = relay_drain(&old);
     close(held);
+    /* a signal came while CMD's output was still being copied: the caller got only part of it, so not CMD's code but
+       128+N, as if the entry had been killed by it (review 3, L3) */
+    if (cut) {
+        note("signal %d while copying what %s wrote to the caller; the rest of its output is dropped", cut, NAME);
+        return 128 + cut;
+    }
     /* output or input was lost on the caller's side while CMD itself succeeded: do not report success (review 2, L-a) */
     if (IOERR && code == 0) code = 1;
     return code;

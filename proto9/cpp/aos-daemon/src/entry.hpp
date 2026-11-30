@@ -42,7 +42,7 @@ inline const char* const ROOT_DESCRIPTION =
     "aos-daemon: a daemon's directory (status, ctl, events, procs/). Entry: .aos/exec CMD [ARGS...] starts CMD as a "
     "top-level proc of this daemon, in the foreground: CMD gets the caller's stdin, stdout and stderr (terminals, sockets "
     "and /dev/null are handed to the daemon over .aos/entry/stdio; for regular files and pipes the daemon makes a pipe "
-    "and the entry copies between it and the caller's fd), the entry waits for it and exits with its code (128+N when killed by signal N; "
+    "and the entry copies between it and the caller's fd), the entry waits for it and exits with its code (128+N when killed by signal N, or when the entry gets signal N while it still copies CMD's output; "
     "125 = nothing was started, the reason on stderr), then forgets it (forget -k). SIGINT, SIGTERM, SIGHUP, SIGQUIT "
     "are passed on (ctl kill). The proc's config is the daemon's exec_template (daemon config; served as "
     ".aos/entry/template.json) or the file named by AOS_EXEC_CONFIG, plus name, argv and stdio. CMD is an absolute "

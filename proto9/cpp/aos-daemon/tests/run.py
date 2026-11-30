@@ -5626,6 +5626,114 @@ def entry_review2(d, E):
           msg.startswith("error "), (spec, msg))
 
 
+def entry_review3(d, E):
+    """審查第三輪（11-30）：L1 空訊息帶來的 fd 不留在 daemon、L2 開反了方向的 stdin/stdout 跟直接跑一樣、L3 轉到一半收到訊號不回 0。"""
+    import socket as so_
+    import array as ar_
+    R = d.root
+    W = os.path.join(d.dir, "rv3")
+    os.makedirs(W, exist_ok=True)
+
+    # ---- L1：長度 0 的訊息帶 8 個 fd（serve 那條路）、帶 12 個（控制區放不下、截斷）、64 條等著時被拒的那條路
+    def nfd():
+        return len(os.listdir("/proc/%d/fd" % d.pid))
+    time.sleep(0.5)
+    before = nfd()
+    nul = os.open("/dev/null", os.O_RDONLY)
+    try:
+        for k in (8, 12):
+            for _ in range(15):
+                s_ = so_.socket(so_.AF_UNIX, so_.SOCK_SEQPACKET)
+                s_.connect(R + "/.aos/entry/stdio")
+                s_.sendmsg([b""], [(so_.SOL_SOCKET, so_.SCM_RIGHTS, bytes(ar_.array("i", [nul] * k)))])
+                s_.close()
+        mid = wait_for(lambda: nfd() <= before + 2 and "ok", 5)
+        after1 = nfd()
+        idle = []
+        try:
+            for _ in range(64):
+                s_ = so_.socket(so_.AF_UNIX, so_.SOCK_SEQPACKET)
+                s_.connect(R + "/.aos/entry/stdio")
+                idle.append(s_)
+            time.sleep(0.3)
+            for _ in range(15):
+                s_ = so_.socket(so_.AF_UNIX, so_.SOCK_SEQPACKET)
+                s_.connect(R + "/.aos/entry/stdio")
+                try:   # 被拒的那條 daemon 可能已經關了
+                    s_.sendmsg([b""], [(so_.SOL_SOCKET, so_.SCM_RIGHTS, bytes(ar_.array("i", [nul] * 8)))])
+                except OSError:
+                    pass
+                time.sleep(0.02)
+                s_.close()
+        finally:
+            for s_ in idle:
+                s_.close()
+    finally:
+        os.close(nul)
+    end = wait_for(lambda: nfd() <= before + 2 and "ok", 6)
+    check("entry: L1 empty messages carrying fds (30 x 8, 15 x 12 with a truncated control buffer, 15 x 8 refused while 64 wait): "
+          "the daemon's fd count comes back to where it was", mid == "ok" and end == "ok", (before, after1, nfd()))
+
+    # ---- L2：開反了方向的 stdin（0>f）、stdout／stderr（1<f、2<f）：跟直接跑的退出碼一樣，入口不多說話
+    f = W + "/wrongway.txt"
+    with open(f, "w") as x:
+        x.write("keep\n")
+    def both(script, which):
+        """同一句 sh 直接跑與經入口跑（which 那個 fd 開反了方向）；回 [(退出碼, stdout, stderr)]x2"""
+        out = []
+        for argv in (["/usr/bin/sh", "-c", script], [E, "/usr/bin/sh", "-c", script]):
+            fd = os.open(f, os.O_WRONLY | os.O_APPEND if which == 0 else os.O_RDONLY)
+            try:
+                kw = {"stdin": subprocess.DEVNULL, "stdout": subprocess.PIPE, "stderr": subprocess.PIPE}
+                kw[("stdin", "stdout", "stderr")[which]] = fd
+                r = subprocess.run(argv, timeout=30, **kw)
+            finally:
+                os.close(fd)
+            out.append((r.returncode, r.stdout or b"", r.stderr or b""))
+        return out
+    res = {}
+    for name, script, which in (("true 0>f", "true", 0), ("cat 0>f", "cat", 0), ("true 1<f", "true", 1),
+                                ("echo 1<f", "/usr/bin/echo hi", 1), ("echo >&2 2<f", "/usr/bin/echo hi >&2; echo out", 2)):
+        res[name] = both(script, which)
+    ok = all(n[0] == e[0] and b"aos-daemon entry" not in e[2] for n, e in res.values())
+    check("entry: L2 a stream open the wrong way round (stdin write-only, stdout or stderr read-only): the same exit code as run "
+          "directly (true 0>f 0, cat 0>f 1, true 1<f 0, echo 1<f 1, echo >&2 2<f 1), and no note from the entry", ok, res)
+    n_, e_ = res["cat 0>f"]
+    check("entry: L2 ... cat 0>f reads EBADF as it does natively (the same `Bad file descriptor` line, nothing else, on stderr); the "
+          "file is unchanged",
+          b"Bad file descriptor" in n_[2] and e_[2] == n_[2] and open(f).read() == "keep\n", res["cat 0>f"])
+    check("entry: L2 ... with stderr read-only, stdout still arrives (echo >&2 2<f; echo out)", res["echo >&2 2<f"][1][1] == b"out\n",
+          res["echo >&2 2<f"])
+
+    # ---- L3：CMD 寫了 120,000 位元組就退 0（daemon 的管子與呼叫者的管子各 64 KiB 裝得下，CMD 不會卡住）；讀的人不讀；入口在轉剩下的時候收到 SIGTERM -> 128+15，一行 note
+    p = subprocess.Popen([E, "/usr/bin/sh", "-c", "head -c 120000 /dev/zero"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                         stderr=subprocess.PIPE)
+    time.sleep(1.5)   # CMD 寫完退了、被 forget：入口卡在把剩下的寫給不讀的呼叫者
+    gone = wait_for(lambda: not [n for n in proc_names(d) if n.startswith("exec-%d-" % p.pid)] and "gone", 15)
+    time.sleep(0.2)
+    p.send_signal(signal.SIGTERM)
+    got = 0
+    while True:
+        b_ = p.stdout.read(65536)
+        if not b_:
+            break
+        got += len(b_)
+    try:
+        rc = p.wait(15)
+    except subprocess.TimeoutExpired:
+        p.kill()
+        rc = None
+    err = p.stderr.read().decode(errors="replace")
+    p.stdout.close()
+    p.stderr.close()
+    check("entry: L3 SIGTERM to the entry while it still copies CMD's output (CMD exited 0, reader slow): exit 143, a note, "
+          "output short", gone == "gone" and rc == 143 and "note" in err and "signal 15" in err and got < 120000, (gone, rc, got, err[-300:]))
+    # 同樣的跑法不送訊號：全部到、退 0
+    r = subprocess.run([E, "/usr/bin/sh", "-c", "head -c 120000 /dev/zero"], stdin=subprocess.DEVNULL, capture_output=True, timeout=30)
+    check("entry: L3 ... without the signal: all 120,000 bytes, exit 0, nothing on stderr", r.returncode == 0 and len(r.stdout) == 120000
+          and r.stderr == b"", (r.returncode, len(r.stdout), r.stderr[-200:]))
+
+
 def t_entry():
     check("entry: the entry helper is built (%s)" % ENTRY_BIN, os.access(ENTRY_BIN, os.X_OK))
     d = entry_daemon("entry")
@@ -5845,6 +5953,7 @@ def t_entry():
 
     entry_review1(d, E)
     entry_review2(d, E)
+    entry_review3(d, E)
 
     # ---- 權限沒變：普通 proc 碰到入口也起不了東西
     c1, before = d.status().get("aos_ctl_count"), proc_names(d)
