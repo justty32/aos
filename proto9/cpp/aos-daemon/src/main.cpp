@@ -321,7 +321,12 @@ void cleanup_cgroup(const Cgroup& c) {
         if (!left) break;
         usleep(20000);
     }
-    for (auto it = c.enabled.rbegin(); it != c.enabled.rend(); ++it) write_file(c.dir + "/cgroup.subtree_control", "-" + *it);
+    // 關 controller 一次寫完（11-30【擬】）：核心每次寫 subtree_control 前都先等上一次關掉的 controller 在子夾（daemon/）裡
+    // 收完（要過一段 RCU），一個一個寫時要多等兩三次、一次幾十 ms；一次寫時沒有正在收的、不用等。一次寫不成才照舊一個一個寫
+    std::string off;
+    for (auto it = c.enabled.rbegin(); it != c.enabled.rend(); ++it) off += (off.empty() ? "-" : " -") + *it;
+    if (!off.empty() && !write_file(c.dir + "/cgroup.subtree_control", off))
+        for (auto it = c.enabled.rbegin(); it != c.enabled.rend(); ++it) write_file(c.dir + "/cgroup.subtree_control", "-" + *it);
     if (write_file(c.dir + "/cgroup.procs", "0")) rmdir((c.dir + "/daemon").c_str());
 }
 

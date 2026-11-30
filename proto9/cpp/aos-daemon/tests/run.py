@@ -644,6 +644,48 @@ def t_teardown():
           wait_for(lambda: gone(d.pid) and all(gone(p) for p in pids), 3))
     d.p.wait(5)
 
+    # 起動那一層清 cgroup 的時間（11-30【擬】）：daemon 走了以後，起動那一層清夾（刪 p-*、關 controller、搬回 scope、刪 daemon/）
+    # 要多久。原本 controller 一個一個關，每寫一次都要等核心收完上一次關掉的（一次幾十 ms），這裡量到五次的中位數 50～95 ms、
+    # 單次最短 37 ms；改成一次寫後這裡是 0～1 ms（剛起過 proc；閒了一陣子才停時多等核心一輪 RCU，約 20～40 ms）。
+    # 跑五次取中位數，要在 20 ms 內
+    def daemon_gone(pid):
+        try:
+            return gone(pid)
+        except OSError:
+            return True
+    extra, rcs, left = [], [], []
+    for i in range(5):
+        d = Daemon("teardown-cg%d" % i)
+        if not d.pid or not started(d, "main"):
+            check("teardown: cgroup cleanup time: daemon up", False, d.err())
+            d.stop()
+            return
+        cg = d.status().get("cgroup", "")
+        if cg.startswith("off"):
+            check("teardown: cgroup cleanup time: (skip) %s" % cg, True)
+            d.stop()
+            return
+        for n in ("s1", "s2", "s3"):
+            d.ctl("start " + config(d.dir, n, ["sleep"]))
+            started(d, n)
+        d.p.send_signal(signal.SIGTERM)
+        t_d = None
+        end = time.monotonic() + 10
+        while d.p.poll() is None and time.monotonic() < end:
+            if t_d is None and daemon_gone(d.pid):
+                t_d = time.monotonic()
+            time.sleep(0.001)
+        t_l = time.monotonic()
+        rcs.append(d.stop())
+        extra.append((t_l - t_d) * 1000 if t_d is not None else 0.0)   # 沒看到 daemon 先走：起動那一層比一輪查還快
+        if os.path.exists(cg):
+            left.append(cg)
+    med = sorted(extra)[len(extra) // 2]
+    check("teardown: SIGTERM with 4 procs in their cgroups: the launcher exits 0 each time", rcs == [0] * 5, rcs)
+    check("teardown: ... the launcher's cgroup cleanup after the daemon is gone: median of 5 < 20 ms (%s ms)" %
+          " ".join("%.1f" % x for x in extra), med < 20, extra)
+    check("teardown: ... its cgroup folders are gone", wait_for(lambda: not any(os.path.exists(c) for c in left), 5), left)
+
 
 # ---------------------------------------------------------------- access
 
