@@ -24,7 +24,7 @@ using namespace d2;
 
 namespace {
 
-const char* HELP = R"(aos-daemon - the daemon gives facts and tools; all judgement belongs to init.
+const char* HELP = R"HELP(aos-daemon - the daemon gives facts and tools; all judgement belongs to init.
 
 usage: aos-daemon DAEMON_CONFIG [flags]
        aos-daemon --init CONFIG [flags]
@@ -33,7 +33,12 @@ Starts without root: a new user namespace (you are uid 0 inside, plus your subui
 a new PID namespace (the daemon is PID 1 there) and a new mount namespace. The daemon serves
 one directory and stands in it; once ready it prints
     export AOS_ROOT=/proc/<PID>/cwd
-on stdout. Only init gets AOS_ROOT in its environment; other procs do not.
+on stdout and then lets go of stdout (the daemon and this launching process both turn their
+fd 1 into /dev/null), so a reader gets EOF right after that line. This launching process
+stays until the daemon ends, and a shell's $(...) waits for it, so run it in the background:
+    eval "$(aos-daemon DAEMON_CONFIG 2>daemon.log &)"
+(stop it with SIGTERM to the launching process, the parent of <PID>). Only init gets AOS_ROOT
+in its environment; other procs do not.
 The daemon itself then lives in a small world that holds only that directory (and the cgroup
 switches): /proc/<PID>/root shows nothing else.
 
@@ -126,7 +131,7 @@ flags:
 Exit code: 0 after SIGTERM/SIGINT/SIGHUP; with on_init_exit exit, init's code (128+signal)
 or 3 with --exit-code own; 1 when the restart limit is reached (on_restart_limit exit);
 2 on startup errors.
-)";
+)HELP";
 
 int usage_error(const std::string& why) {
     std::cerr << "aos-daemon: error: " << why << " (see aos-daemon --help)\n";
@@ -447,6 +452,15 @@ std::string load_daemon_config(const std::string& path, Options& o) {
 }  // namespace
 
 int main(int argc, char** argv) {
+    // fd 1 關著（>&-）時先補一個 /dev/null（11-30【擬】）：不然之後開的第一個 fd 會拿到 1 號（以前 daemon 的 /proc 就落在 1 號，
+    // export 那行寫進它），而 daemon 印完那行要把 1 號換成 /dev/null，會蓋掉它自己握著的 fd
+    if (fcntl(1, F_GETFD) < 0 && errno == EBADF) {
+        int fd = open("/dev/null", O_WRONLY);
+        if (fd >= 0 && fd != 1) {
+            dup2(fd, 1);
+            close(fd);
+        }
+    }
     // 先分出位置參數（daemon 設定檔）與命令列參數；順序：預設值 ← 設定檔 ← 命令列參數
     Options o;
     int conf_at = 0;                       // argv 裡 daemon 設定檔的位置；0＝沒有
@@ -571,6 +585,15 @@ int main(int argc, char** argv) {
         daemon_main(o, sync[0]);
     }
     close(sync[0]);
+    // 放開 stdout（使用者 11-30「都按照推薦」甲【擬】）：export 那行由 daemon 印（它 clone 時已經有自己的一份 fd 1），起動那一層
+    // 不印 stdout，現在就把自己的 fd 1 換成 /dev/null；daemon 印完也換，讀的人讀完那行就到 EOF（只是 $(…) 還要等這一層結束，不帶 & 的 eval "$(aos-daemon …)" 照樣不回來）。
+    // 用 dup2 不用 close：之後誤寫 fd 1 不會落到別的開檔裡。stderr 不動
+    if (int fd = open("/dev/null", O_WRONLY | O_CLOEXEC); fd >= 0) {
+        if (fd != 1) {
+            dup2(fd, 1);
+            close(fd);
+        }
+    }
 
     // uid/gid 對照表：自己＝裡面的 0 號；有 subuid 就接在 1 號起
     bool ok;

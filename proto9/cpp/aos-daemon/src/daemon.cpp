@@ -1191,6 +1191,8 @@ void cgroup_remove_later(const std::string& cg) {
     must(mount(nullptr, "/", nullptr, MS_REC | MS_SLAVE, nullptr), "make mounts slave");
     W.hostprocfd = open("/proc", O_PATH | O_DIRECTORY | O_CLOEXEC);
     W.rootfd = open("/", O_PATH | O_DIRECTORY | O_CLOEXEC);
+    // 印完 export 那行要換上 fd 1 的 /dev/null：換根之後小世界裡沒有 /dev，先在這裡開好
+    int devnull = open("/dev/null", O_WRONLY | O_CLOEXEC);
     const char* cg = getenv("AOS_DAEMON_CGROUP");
     W.cg_note = getenv("AOS_DAEMON_CGROUP_NOTE") ? getenv("AOS_DAEMON_CGROUP_NOTE") : "";
     if (cg && *cg) {
@@ -1296,6 +1298,12 @@ void cgroup_remove_later(const std::string& cg) {
 
     std::string line = "export AOS_ROOT=/proc/" + std::to_string(W.host_pid) + "/cwd\n";
     if (write(1, line.data(), line.size()) < 0) {}
+    // 放開 stdout（使用者 11-30「都按照推薦」甲【擬】）：stdout 只印這一行；印完把 fd 1 換成 /dev/null（不 close：之後誤寫 fd 1
+    // 不會落到別的開檔裡），起動那一層也早就換了，讀的人讀完這行就到 EOF。之後起的 init、proc 本來就不拿 daemon 的 fd 1
+    if (devnull >= 0) {
+        dup2(devnull, 1);
+        close(devnull);
+    }
     log("ready: pid " + std::to_string(W.host_pid) + ", landlock ABI " + std::to_string(W.landlock_abi) +
         ", cgroup " + (W.cgfd >= 0 ? W.cg_host : "off (" + W.cg_note + ")"));
     if (W.landlock_abi < 6) log("warning: " + old_linux_warning());

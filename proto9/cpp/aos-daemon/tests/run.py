@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# run.py：aos-daemon 的測試——不用 root 起來、export 那行、/proc/<PID>/cwd 與 /proc/<PID>/root、start/kill/forget、退出碼、天空表對 mountinfo、Landlock、cgroup、跑的時候掛卸、init 重起規則、整片跟著 daemon 走、init 經 /aos 碰目錄（ptrace 收掉）、procs/<名>/ 是真的夾、daemon 設定檔、結束寬限、起動那一層死了留下、forget -k、改名 init、沒有 init、到重起上限留著、daemon_path、init 進 Landlock、exit_code、net none／host、seccomp（內建的擋單、off、自己的名單）、疊 daemon 量到的界線、--cgroup PATH、停止訊號只收外面與 init 送的、普通 proc 經 init 的 /proc/<PID>/root 進不去、bind 來源卡住時不跟著卡、ns.json 的 by／at、overlay、overlay 的 lower 一層一層給（沒有 255 字上限）、合併目錄 B、restart-init、介面宣告、舊版 Linux 的警告、bind 的 beneath、ns.json 的 real、init 重起前清舊 cgroup、daemon 握著的那一層跟著外面掛卸（slave）、外面沒有 /tmp、kill 送給整個 cgroup／行程組、tmpfs 與根的 size、太深的 json、每隻自己的 IPC namespace、照 Codex 與 srt 的逃脫測試改寫的一組、在另一隻的包裡起（start -in）、向網路 proc 要網路、主行程自己 unshare 之後 ctl mount 不跟進去、net proc 的審查修補、ctl mount／umount 的第三次審查修補（livemount）、Landlock 准 REFER（同一個可寫掛載裡跨夾搬與連）、可寫掛載裡的掛載只能在第一層（M-1）、start -json（整份設定放在指令裡）、事件流 events、daemon 自己擺的入口（.aos/exec、procs/<名>/.aos/exec）、沒有殘留。
-# 用法：python3 tests/run.py [組名…]；組：basic procs nsconf ns landlock cgroup mount modes restart teardown access dirs stdio dconf grace pdeath forgetk rename noinit rlstay dpath ilandlock exitcode net seccomp nest cgpath sigsrc ipath stuck nsby overlay ovlayers merge rinit iface oldlinux beneath real irestart slave notmp killgrp tsize jdepth ipc escape inpack inpacksec netproc livens netrev livemount refer refer2 cover nestsrc submnt landed jstart events umountin entry（最後一定跑 leftovers）
+# run.py：aos-daemon 的測試——不用 root 起來、export 那行、/proc/<PID>/cwd 與 /proc/<PID>/root、start/kill/forget、退出碼、天空表對 mountinfo、Landlock、cgroup、跑的時候掛卸、init 重起規則、整片跟著 daemon 走、init 經 /aos 碰目錄（ptrace 收掉）、procs/<名>/ 是真的夾、印完 export 那行就放開 stdout（讀到 EOF、eval "$(…)" 會回來）、daemon 設定檔、結束寬限、起動那一層死了留下、forget -k、改名 init、沒有 init、到重起上限留著、daemon_path、init 進 Landlock、exit_code、net none／host、seccomp（內建的擋單、off、自己的名單）、疊 daemon 量到的界線、--cgroup PATH、停止訊號只收外面與 init 送的、普通 proc 經 init 的 /proc/<PID>/root 進不去、bind 來源卡住時不跟著卡、ns.json 的 by／at、overlay、overlay 的 lower 一層一層給（沒有 255 字上限）、合併目錄 B、restart-init、介面宣告、舊版 Linux 的警告、bind 的 beneath、ns.json 的 real、init 重起前清舊 cgroup、daemon 握著的那一層跟著外面掛卸（slave）、外面沒有 /tmp、kill 送給整個 cgroup／行程組、tmpfs 與根的 size、太深的 json、每隻自己的 IPC namespace、照 Codex 與 srt 的逃脫測試改寫的一組、在另一隻的包裡起（start -in）、向網路 proc 要網路、主行程自己 unshare 之後 ctl mount 不跟進去、net proc 的審查修補、ctl mount／umount 的第三次審查修補（livemount）、Landlock 准 REFER（同一個可寫掛載裡跨夾搬與連）、可寫掛載裡的掛載只能在第一層（M-1）、start -json（整份設定放在指令裡）、事件流 events、daemon 自己擺的入口（.aos/exec、procs/<名>/.aos/exec）、沒有殘留。
+# 用法：python3 tests/run.py [組名…]；組：basic procs nsconf ns landlock cgroup mount modes restart teardown access dirs stdio outeof dconf grace pdeath forgetk rename noinit rlstay dpath ilandlock exitcode net seccomp nest cgpath sigsrc ipath stuck nsby overlay ovlayers merge rinit iface oldlinux beneath real irestart slave notmp killgrp tsize jdepth ipc escape inpack inpacksec netproc livens netrev livemount refer refer2 cover nestsrc submnt landed jstart events umountin entry（最後一定跑 leftovers）
 import errno, json, os, re, select, shutil, signal, stat, subprocess, sys, tempfile, threading, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -9,6 +9,7 @@ TOYS = HERE
 TMP = tempfile.mkdtemp(prefix="aosd-test-")
 RESULTS = []
 STARTED = []   # (Popen, daemon pid)
+OTHER_LAUNCHERS = []   # 不是我們直接起的起動那一層（outeof 組經 sh 的 $(…) 起的）：收尾查 unit、cgroup 時也算
 
 
 def check(name, ok, detail=""):
@@ -875,6 +876,158 @@ def t_stdio():
     d.stop()
 
 
+# ---------------------------------------------------------------- outeof（印完 export 那行就放開 stdout，使用者 11-30「都按照推薦」甲【擬】）
+
+def fd_link(pid, n):
+    try:
+        return os.readlink("/proc/%d/fd/%d" % (pid, n))
+    except OSError as e:
+        return "err " + errno.errorcode.get(e.errno, str(e.errno))
+
+
+def kids(pid):
+    try:
+        return [int(x) for x in read("/proc/%d/task/%d/children" % (pid, pid)).split()]
+    except OSError:
+        return []
+
+
+def ppid(pid):
+    try:
+        st = read("/proc/%d/stat" % pid)
+        return int(st[st.rfind(")") + 2:].split()[1])
+    except OSError:
+        return None
+
+
+def stop_launcher(lp, dp, timeout=10.0):
+    """不是自己的孩子的起動那一層：送 SIGTERM，等它與 daemon 都不見；回 True／False。"""
+    try:
+        os.kill(lp, signal.SIGTERM)
+    except ProcessLookupError:
+        pass
+    return bool(wait_for(lambda: gone(lp) and (dp is None or gone(dp)), timeout))
+
+
+def t_outeof():
+    """export 那行印完，起動那一層與 daemon 都把 fd 1 換成 /dev/null：讀 stdout 的人讀到那一行就到 EOF，
+    eval "$(aos-daemon …)" 會回來；stdout 是檔、是管子、關著都照常起、照常停。"""
+    dd = os.path.join(TMP, "outeof")
+    os.makedirs(dd, exist_ok=True)
+    kcfg = config(dd, "main", ["init", "/out"])
+    dj = write_json(os.path.join(dd, "daemon.json"), {"init": "main.json"})
+    err = os.path.join(dd, "daemon.err")
+
+    # ---- 管子：讀到 EOF，只有一行；daemon 照跑；之後 SIGTERM 起動那一層照常停
+    p = subprocess.Popen([BIN, dj], stdout=subprocess.PIPE, stdin=subprocess.DEVNULL, stderr=open(err, "w"))
+    STARTED.append((p, None))
+    fd = p.stdout.fileno()
+    buf, eof, end = b"", False, time.monotonic() + 10
+    while time.monotonic() < end:
+        r, _, _ = select.select([fd], [], [], 0.05)
+        if r:
+            c = os.read(fd, 4096)
+            if not c:
+                eof = True
+                break
+            buf += c
+    m = re.fullmatch(rb"export AOS_ROOT=/proc/(\d+)/cwd\n", buf)
+    dp = int(m.group(1)) if m else None
+    check("outeof: stdout is a pipe: reading it reaches EOF within 10 s, after exactly one line (the export line)",
+          eof and m, (eof, buf[:200], read(err)[-300:]))
+    if not dp:
+        p.kill()
+        p.wait(5)
+        return
+    root = "/proc/%d/cwd" % dp
+    check("outeof: ... the launcher and the daemon are still running, status reads, init is up",
+          p.poll() is None and not gone(dp) and "pid_host: %d" % dp in read(root + "/status") and
+          wait_for(lambda: read(root + "/procs/main/state") == "alive\n", 5), (p.poll(), read(err)[-300:]))
+    lf, df = fd_link(p.pid, 1), fd_link(dp, 1)
+    check("outeof: ... fd 1 of the launcher and of the daemon is now /dev/null (fd 2 unchanged: the log file)",
+          lf == "/dev/null" and df == "/dev/null" and fd_link(p.pid, 2) == err and fd_link(dp, 2) == err, (lf, df))
+    hp = int(re.search(r"host: (\d+)", read(root + "/procs/main/pid")).group(1))
+    check("outeof: ... init's fd 1 is /dev/null as before", fd_link(hp, 1) == "/dev/null", fd_link(hp, 1))
+    r = subprocess.run(["sh", "-c", 'echo "start $0" > "$1/ctl"', config(dd, "w", ["sleep"]), root], capture_output=True, timeout=30)
+    check("outeof: ... start through ctl still works after stdout was let go",
+          r.returncode == 0 and wait_for(lambda: read(root + "/procs/w/state") == "alive\n", 5), r.stderr[-200:])
+    p.send_signal(signal.SIGTERM)
+    try:
+        rc = p.wait(10)
+    except subprocess.TimeoutExpired:
+        p.kill()
+        rc = None
+    check("outeof: ... SIGTERM to the launcher: exits 0, daemon gone, the log has the usual last line",
+          rc == 0 and wait_for(lambda: gone(dp), 3) and "exiting (got SIGTERM" in read(err), (rc, read(err)[-300:]))
+
+    # ---- eval "$(aos-daemon … &)" 與 eval "$( (aos-daemon … &) | head -n 1)"：在 10 秒內回來、AOS_ROOT 用得了。
+    # 不帶 & 的 eval "$(aos-daemon …)" 照樣不回來：sh、bash、zsh 的 $(…) 讀到 EOF 之後還要等裡面那個行程結束（拿它的退出碼），
+    # 而起動那一層要一直在（轉訊號、收尾）——放開 stdout 只解決「讀不到 EOF」那一半，見 README。
+    # 第二種以前就回得來（daemon 的 stdout 是到 head 的管子，不是 $(…) 那條），留著當不退步的檢查
+    for label, sub in (("eval \"$(aos-daemon DAEMON_CONFIG &)\"", '"$0" "$1" 2>"$2" &'),
+                       ("eval \"$( (aos-daemon DAEMON_CONFIG &) | head -n 1)\"", '("$0" "$1" 2>"$2" &) | head -n 1')):
+        script = 'eval "$(%s)"; echo "root=$AOS_ROOT"; grep pid_host "$AOS_ROOT/status"' % sub
+        t0 = time.monotonic()
+        q = subprocess.Popen(["sh", "-c", script, BIN, dj, err], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                             start_new_session=True)
+        try:
+            so, se = q.communicate(timeout=10)
+            took = time.monotonic() - t0
+        except subprocess.TimeoutExpired:
+            took = None
+            os.killpg(q.pid, signal.SIGTERM)
+            so, se = q.communicate(timeout=10)
+        m = re.search(r"^root=/proc/(\d+)/cwd$", so or "", re.M)
+        dp = int(m.group(1)) if m else None
+        lp = ppid(dp) if dp else None
+        if lp:
+            OTHER_LAUNCHERS.append(lp)
+        check("outeof: sh -c '%s; …' returns (%s s) with a usable AOS_ROOT (status says the same PID)" %
+              (label, "%.2f" % took if took is not None else "not within 10"),
+              took is not None and q.returncode == 0 and dp and ("pid_host: %d" % dp) in so, (q.returncode, so, se[-200:]))
+        if dp:
+            check("outeof: ... the daemon keeps running after the shell is gone; SIGTERM to its launcher (PID %s) stops both" % lp,
+                  lp and not gone(dp) and stop_launcher(lp, dp), (lp, read(err)[-300:]))
+
+    # ---- stdout 是檔：檔裡只有那一行；照常停
+    of = os.path.join(dd, "out.txt")
+    with open(of, "w") as fo:
+        p = subprocess.Popen([BIN, dj], stdout=fo, stdin=subprocess.DEVNULL, stderr=open(err, "w"))
+    STARTED.append((p, None))
+    line = wait_for(lambda: read(of) if read(of).endswith("\n") else None, 10) or ""
+    m = re.fullmatch(r"export AOS_ROOT=/proc/(\d+)/cwd\n", line)
+    dp = int(m.group(1)) if m else None
+    ok = dp and wait_for(lambda: read("/proc/%d/cwd/procs/main/state" % dp) == "alive\n", 5)
+    lf, df = fd_link(p.pid, 1), fd_link(dp, 1) if dp else None
+    p.send_signal(signal.SIGTERM)
+    try:
+        rc = p.wait(10)
+    except subprocess.TimeoutExpired:
+        p.kill()
+        rc = None
+    check("outeof: stdout is a file: it holds just the export line; fd 1 of launcher and daemon became /dev/null; SIGTERM -> exit 0",
+          ok and read(of) == line and lf == "/dev/null" and df == "/dev/null" and rc == 0, (read(of), lf, df, rc, read(err)[-300:]))
+
+    # ---- stdout 關著（>&-）：起得來、ctl 照用、fd 1 是 /dev/null（不是 daemon 自己握的 fd）、照常停
+    p = subprocess.Popen(["sh", "-c", 'exec "$0" "$1" >&- 2>"$2"', BIN, dj, err], stdin=subprocess.DEVNULL)
+    STARTED.append((p, None))
+    dp = wait_for(lambda: ([k for k in kids(p.pid) if os.path.exists("/proc/%d/cwd/status" % k)] or [None])[0], 10)
+    ok = dp and wait_for(lambda: read("/proc/%d/cwd/procs/main/state" % dp) == "alive\n", 5)
+    df = fd_link(dp, 1) if dp else None
+    r = subprocess.run(["sh", "-c", 'echo "start $0" > "$1/ctl"', config(dd, "w2", ["sleep"]), "/proc/%s/cwd" % dp],
+                       capture_output=True, timeout=30) if dp else None
+    ok2 = r is not None and r.returncode == 0 and wait_for(lambda: read("/proc/%d/cwd/procs/w2/state" % dp) == "alive\n", 5)
+    p.send_signal(signal.SIGTERM)
+    try:
+        rc = p.wait(10)
+    except subprocess.TimeoutExpired:
+        p.kill()
+        rc = None
+    check("outeof: stdout closed (>&-): the daemon starts, init is up, start through ctl works, SIGTERM -> exit 0",
+          ok and ok2 and rc == 0 and dp and wait_for(lambda: gone(dp), 3), (dp, ok, ok2, rc, read(err)[-300:]))
+    check("outeof: ... the daemon's fd 1 is /dev/null (not one of the fds it keeps, e.g. /proc)", df == "/dev/null", df)
+
+
 
 # ---------------------------------------------------------------- dconf（daemon 設定檔，使用者 11-26 定）
 
@@ -1134,7 +1287,7 @@ def t_grace():
 
 def our_scope_names():
     """proto8 的 daemon 也叫 aos-daemon，所以只認「aos-daemon-<我們起過的 PID>.scope」。"""
-    return {"aos-daemon-%d.scope" % p.pid for p, _ in STARTED}
+    return {"aos-daemon-%d.scope" % p.pid for p, _ in STARTED} | {"aos-daemon-%d.scope" % x for x in OTHER_LAUNCHERS}
 
 
 def units_left():
@@ -6078,7 +6231,7 @@ def t_entry():
 
 GROUPS = {"basic": t_basic, "procs": t_procs, "ns": t_ns, "nsconf": t_nsconf, "landlock": t_landlock, "cgroup": t_cgroup,
           "mount": t_mount, "modes": t_modes, "restart": t_restart, "teardown": t_teardown, "access": t_access,
-          "dirs": t_dirs, "stdio": t_stdio, "dconf": t_dconf, "grace": t_grace, "pdeath": t_pdeath, "forgetk": t_forgetk,
+          "dirs": t_dirs, "stdio": t_stdio, "outeof": t_outeof, "dconf": t_dconf, "grace": t_grace, "pdeath": t_pdeath, "forgetk": t_forgetk,
           "rename": t_rename, "noinit": t_noinit, "rlstay": t_rlstay, "dpath": t_dpath, "ilandlock": t_ilandlock,
           "exitcode": t_exitcode, "net": t_net, "seccomp": t_seccomp, "nest": t_nest, "cgpath": t_cgpath,
           "sigsrc": t_sigsrc, "ipath": t_ipath, "stuck": t_stuck, "nsby": t_nsby, "overlay": t_overlay, "ovlayers": t_ovlayers,

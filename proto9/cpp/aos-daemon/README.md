@@ -55,6 +55,18 @@ $ kill %1        # daemon 結束，底下整片跟著走
 
 **寫 `ctl` 前先對一下 PID**（審查小事 9）：`export AOS_ROOT=/proc/<PID>/cwd` 這個路徑會過期——daemon 結束、那個 PID 被別的行程拿去之後，`echo … > $AOS_ROOT/ctl` 會在別人的工作目錄裡建一個叫 `ctl` 的普通檔。手動用時先 `grep pid_host $AOS_ROOT/status`，對得上 export 那行的數字再寫（讀不到 `status` 就是 daemon 已經不在）。腳本裡同理。（固定位置的連結 `$XDG_RUNTIME_DIR/aos-daemon/<名字>` 這版沒做：daemon 還沒有名字設定。）
 
+**印完 export 那行就放開 stdout**【擬】（11-30；完全體規劃網頁的題「`eval "$(aos-boot root/)"` 要不要直接能用」，使用者答「都按照推薦」＝甲）。狀態：改了、有測試、未審。
+- 以前：daemon 印完那行之後 fd 1 一直開著，起動那一層（launcher）也一直拿著同一個 fd 1（init 與 proc 的 stdout 本來就是 `/dev/null` 或設定給的檔，不拿 daemon 的）。所以讀 stdout 的人讀完那行等不到 EOF。
+- 現在：起動那一層 clone 出 daemon 之後馬上把自己的 fd 1 換成 `/dev/null`（它自己不印 stdout）；daemon 寫完那一行也把 fd 1 換成 `/dev/null`（換根之前先開好）。用 `dup2` 不用 `close`：之後誤寫 fd 1 不會落到別的開檔裡。stderr 不動。讀 stdout 的人讀到那一行就到 EOF，daemon 照跑。
+- 叫的時候 fd 1 關著（`>&-`）：起動那一層一開始先補一個 `/dev/null` 到 fd 1。以前這種情形 daemon 握著的 `/proc`（`O_PATH`）會拿到 1 號，export 那行寫進它（寫不出去）；現在換 `/dev/null` 不會蓋掉 daemon 自己握著的 fd。
+- **`eval "$(aos-daemon daemon.json)"`（不帶 `&`）照樣不回來**：sh、bash、zsh 的 `$(…)` 讀到 EOF 之後還要等裡面那個行程結束（為了 `$?`），而起動那一層要一直在（轉訊號、等 daemon、清 cgroup）。這一半這次沒改（要改得讓起動那一層印完就退、daemon 交給別人收，退出碼、訊號轉送、cgroup 收尾都會跟著變，要使用者定）。現在能用的寫法：
+  ```
+  eval "$(build/bin/aos-daemon daemon.json 2>daemon.log &)"   # 約 0.01～0.05 s 回來；以前永遠不回來
+  grep pid_host "$AOS_ROOT/status"
+  kill <起動那一層的 PID>                                       # = /proc/<daemon PID>/stat 的 ppid；它轉 SIGTERM、收尾
+  ```
+  `aos-boot-1130` 那種經 `aos-exec root/` 起的一樣：`eval "$(aos-exec root/ 2>boot.log &)"`。
+
 起動參數：
 
 | 參數 | 意思 |
@@ -1113,6 +1125,7 @@ aos-run CMD --kernel $AOS_ROOT/procs/<名>
 | `teardown` | `kill -9` daemon：底下 4 隻 1 秒內全不見、起動那一層以 137 結束；`kill -9` 起動那一層：daemon 與底下跟著走；SIGTERM（4 隻在各自的 cgroup）：起動那一層退 0、daemon 走了以後清 cgroup 五次的中位數在 20 ms 內、scope 不見 |
 | `access` | `status` 寫 `init_access: mount /aos`；init 的 CapInh／Prm／Eff／Bnd／Amb 全 0；`AOS_ROOT=/aos`（init 的設定 `env` 自己寫了 `AOS_ROOT=/bogus` 也一樣）、讀得到 `/aos/status`、讀 `/proc/1/cwd` 是 `EACCES`；天空表有 `aos - /aos rw` 與 cgroup 那行、`ns_check` ok；mountinfo 裡 `/aos` 是 `fuse.aosproc`；`locks` 寫 caps none、目錄在 `/aos`；列 `/aos`；寫 `/aos/ctl` 的 `start` 回來時已經 `alive`、讀 `/aos/procs/w/state`；起不來的是 `EIO`、原因在 `/aos/status`；經 `/aos/procs/w/cgroup` 讀到 `pids.max`；`ctl` 卸 `/aos`、掛蓋 `/aos` 都 `EINVAL`（`PathReserved`）；`kill`、`forget` 後 `/aos/procs/w` 走不到。init 以外的：沒有 `/aos`、`/cgroup`，讀不到 `/proc/1/cwd`，沒有 `AOS_ROOT`（有 `AOS_NAME`）；設定的 `env` 寫了 `AOS_ROOT`、`AOS_NAME` 被拿掉（`AOS_NAME` 換成 daemon 給的）、舊名 `AOS_DAEMON` 照傳；設定寫 `daemon_access` 是 `EIO`＋`ConfigBad`；外面的 `/proc/<PID>/cwd` 照通。init 設定寫 `daemon_access: ptrace`（收掉了）：退出碼 2、說明 removed；寫 `mount` 照起。init 天空自己用 `/aos`：daemon 以 2 結束並說明；init uid 5：daemon 以 2 結束、說明要 uid 0 |
 | `dirs` | `procs/x` 是夾不是 symlink、裡面是那幾個檔；`ls procs/`；先讓核心快取那條路、開著一個檔，`forget` 回來時 `procs/x` 與底下都走不到、`ls procs/` 只剩 main、開著的檔照讀；同名再起是新的那隻；10 次 start／forget 每次都建、拿；最後 `procs/` 與 `status` 的 `procs` 對 |
+| `outeof` | 印完 export 那行就放開 stdout（11-30【擬】）：stdout 是管子時讀到那一行就到 EOF、只有那一行，起動那一層與 daemon 照跑、`status` 讀得到、init 起來了；兩個的 fd 1 是 `/dev/null`、fd 2 照舊是 log 檔；init 的 fd 1 照舊 `/dev/null`；之後 `ctl` 的 `start` 照用；SIGTERM 起動那一層退 0、log 最後一行照舊。`sh -c 'eval "$(aos-daemon daemon.json &)"; …'` 10 秒內回來、`AOS_ROOT` 用得了，shell 走了 daemon 照跑、對起動那一層送 SIGTERM 兩個都停；`eval "$( (aos-daemon … &) \| head -n 1)"` 同樣（這種以前就回得來，當不退步的檢查）。stdout 是檔：檔裡只有那一行、fd 1 換成 `/dev/null`、退 0。stdout 關著（`>&-`）：起得來、`ctl` 照用、退 0，daemon 的 fd 1 是 `/dev/null`（以前是它自己握的 `/proc`）。13 項，對改之前的程式 5 項失敗 |
 | `dconf` | 只用參數起照舊、`status` 的 `config` 是 `-`、`exit_grace`／`on_parent_death` 的預設；daemon.json 給 `init` 絕對路徑（`config` 是那個檔、`procs/main/config` 是 init 路徑、`cgroup auto` 經重跑照樣有 cgroup）；相對路徑從 daemon.json 的夾算（cwd 是 `/`）；daemon.json 本身給相對路徑（`config` 寫絕對、重跑也帶得過去）；內嵌的 init（`init` 是它的名字、`procs/<名>/config` 是 `<檔>#/init`、讀得到 `$AOS_ROOT/status`）；每個鍵都讀（`status` 各行，含 `on_restart_limit`、`exit_code`）；參數蓋過檔（`--on-init-exit`、`--restart-limit`、`--on-restart-limit`、`--exit-code`、`--exit-grace`、`--on-parent-death`、`--cgroup auto` 蓋過、`restart_window`／`subuid` 留檔裡的）；`--init` 蓋過 `init`；不認得的鍵、型別不對、值不對、`init` 是數字、不是 JSON、最上層不是物件、init 檔不在、內嵌的缺 `argv`、檔讀不到、兩個位置參數、`--exit-grace` 壞值、`--on-parent-death` 壞值都是退出碼 2＋說明；11-29 加：重複的鍵（`duplicate key "init"`）、100 層的陣列（`nested deeper`）也是（跟 proc 設定同一套 `json_problem`，審查 L3） |
 | `grace` | `--exit-grace 5`：收 SIGTERM 會收尾的 init 收完（檔在）、daemon 以 0 結束、init 一結束就不等（< 3 秒）、其他 proc 被殺、沒重起；不理 SIGTERM 的 init＋`--exit-grace 2`：等的時候 init 與其他 proc 都還活著、約 2 秒後以 0 結束、全收掉、說明原因；寬限裡以 3 結束的 init 不重起、daemon 馬上以 0 結束；init 在寬限裡經 `ctl` `kill`＋`forget`；寬限裡外面的 `start` 與 init 的 `kill` 照用、第二個 SIGTERM 不會提早收、3 秒後以 0 結束；預設 0：不收尾、馬上結束；SIGINT 一樣有寬限；`on_init_exit exit`、到重起上限時不等 |
 | `pdeath` | `--on-parent-death stay`：`status` 寫 `stay`；`kill -9` 起動那一層後 daemon 還在、`/proc/<PID>/cwd/status` 讀得到、proc 照跑、`ctl` 照用、scope 還在；對 daemon 送 SIGTERM 後 daemon 與 proc 都不見、scope 與 unit 由 systemd 收掉 |
@@ -1184,7 +1197,7 @@ aos-run CMD --kernel $AOS_ROOT/procs/<名>
 - daemon 設定檔沒有 `init` 但給了 `--init`：有 init。兩邊都沒有：有 daemon 設定檔就是沒有 init 的 daemon（使用者 11-26 定），只用參數就拒（見下）。
 - `forget -k` 最多等 5 秒；不帶 `-k` 的 `forget` 碰到 cgroup 裡還有行程照舊是 `EIO`（做下去才知道，跟以前一樣），不是 `EINVAL`。
 - `--cgroup auto` 重跑自己時只把 daemon 設定檔與 `--init` 的路徑換成絕對路徑，其他參數照原樣。
-- proc 的 stdout／stderr 沒設就是 `/dev/null`（**使用者 11-26 定**；含 init；daemon 自己的 stdout 只印 export 那行、stderr 只有 daemon 自己的訊息）；stdin 是 `/dev/null`；每隻 `setsid`。
+- proc 的 stdout／stderr 沒設就是 `/dev/null`（**使用者 11-26 定**；含 init；daemon 自己的 stdout 只印 export 那行（印完 daemon 與起動那一層都把 fd 1 換成 `/dev/null`，11-30【擬】，見上面「印完 export 那行就放開 stdout」）、stderr 只有 daemon 自己的訊息）；stdin 是 `/dev/null`；每隻 `setsid`。
 - `AOS_ROOT` 只給 init（`daemon_path` 或 `/proc/1/cwd`）；其他 proc 不給（讀不到 daemon 的目錄），設定裡寫了也拿掉。`AOS_NAME` 每隻都給。**（使用者 11-26 定：照這樣）**
 - 名字的意思是「根 kernel 的資料夾」（從自己站的地方看過去：init 是 `daemon_path`，外面是 `/proc/<PID>/cwd`）。11-26～11-30 這個變數叫 `AOS_DAEMON`（11-26 從 `AOS_ROOT` 改過去，見 [daemon職責-1126](../../../proto8/thinking/2026-11/26/daemon職責-1126.md) 第 8 條）；11-30 改回 `AOS_ROOT`【擬】（使用者 11-30「都先按推薦」，[完全體規劃-1130](../../../proto8/thinking/2026-11/30/完全體規劃-1130.md) 題 4），daemon 印的 export 那行也跟著改成 `export AOS_ROOT=…`。舊名 `AOS_DAEMON` 現在沒有特殊意思【擬】：設定的 `env` 寫了就當一般環境變數照傳（init 與其他 proc 都照拿到，daemon 不拿掉它）。proto8 的 `AOS_DAEMON` 是 proto8 自己的，跟這裡無關。
 - `forget` 時那隻的 cgroup 夾裡還有它留下的行程就拒；`forget -k` 先清（**使用者 11-26 定**）。
