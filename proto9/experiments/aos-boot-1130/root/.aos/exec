@@ -1,1 +1,50 @@
-["../../../../cpp/aos-daemon/build/bin/aos-daemon", "../daemon.json"]
+#!/bin/sh
+# Entry of the root kernel recipe (aos-boot-1130, 11-30, proposed).
+#   .aos/exec [DAEMON-FLAGS]     boot a daemon in the foreground (it prints export AOS_ROOT=/proc/<PID>/cwd);
+#                                the words go to aos-daemon after daemon.json (no CMD form, as before)
+#   .aos/exec CMD [ARGS...]      boot a private daemon, run CMD in it through the daemon's own entry
+#                                ($AOS_ROOT/.aos/exec), stop the daemon, exit with CMD's code
+# Rule: no words, or a first word starting with "-": no CMD form (all words are daemon flags).
+# Otherwise the first word is CMD. Exit 125: nothing was started (the daemon did not boot).
+# SIGINT/SIGTERM/SIGHUP/SIGQUIT while CMD runs go to the daemon's entry (it passes them to CMD);
+# the daemon is stopped afterwards. If this script is killed (SIGKILL), the daemon's launcher gets
+# SIGTERM from the kernel (parent-death signal) and the daemon stops.
+d=$(cd -- "$(dirname -- "$0")" && pwd) || exit 125
+daemon=$d/../../../../cpp/aos-daemon/build/bin/aos-daemon
+conf=$d/../daemon.json
+case ${1--} in -*) exec "$daemon" "$conf" "$@" ;; esac
+
+die() { echo "aos-boot-1130 root entry: error: $*" >&2; exit 125; }
+t=$(mktemp -d "${TMPDIR:-/tmp}/aos-boot.XXXXXX") || die "cannot make a temporary folder"
+mkfifo "$t/out" && : > "$t/log" || { rm -rf "$t"; die "cannot make a fifo in $t"; }
+# the daemon: own session (a terminal's Ctrl-C reaches only this script), SIGTERM when this script dies
+setsid setpriv --pdeathsig TERM "$daemon" "$conf" < /dev/null > "$t/out" 2> "$t/log" &
+lp=$!
+stop() { kill -TERM "$lp" 2>/dev/null; wait "$lp" 2>/dev/null; }
+for s in INT TERM HUP QUIT; do trap "stop; exit \$((128 + \$(kill -l $s)))" $s; done
+exec 3< "$t/out" 4< "$t/log"   # the fifo opens once the daemon side has opened it
+rm -rf "$t"                     # nothing left on disk; the two fds stay usable
+IFS= read -r line <&3
+case $line in
+  "export AOS_ROOT="/proc/*/cwd) root=${line#export AOS_ROOT=} ;;
+  *) stop; echo "aos-boot-1130 root entry: error: the daemon did not boot; its log:" >&2
+     cat <&4 >&2; exit 125 ;;
+esac
+
+# CMD through the daemon's entry; stdin passed explicitly (an async command otherwise gets /dev/null)
+if [ -e /proc/self/fd/0 ]; then exec 5<&0; else exec 5</dev/null; fi
+setsid "$root/.aos/exec" "$@" <&5 3<&- 4<&- 5<&- &
+cp=$!
+exec 5<&-
+n=0
+for s in INT TERM HUP QUIT; do trap "n=\$((n + 1)); kill -$s $cp 2>/dev/null" $s; done
+rc=
+while :; do
+  m=$n; wait "$cp"; r=$?
+  [ "$r" = 127 ] && [ -n "$rc" ] && break    # already reported by the wait before: keep that code
+  rc=$r
+  [ "$n" != "$m" ] && [ "$r" -gt 128 ] || break   # a trap cut the wait short: wait again for CMD's code
+done
+trap '' INT TERM HUP QUIT
+stop
+exit "$rc"

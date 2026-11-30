@@ -151,6 +151,74 @@ def residue(S):
     return procs, still, scopes
 
 
+def descendants(pid):
+    """all processes below pid (host view), by walking PPids in /proc"""
+    kids = {}
+    for p in os.listdir("/proc"):
+        if p.isdigit():
+            pp = ppid_of(int(p))
+            if pp:
+                kids.setdefault(pp, []).append(int(p))
+    out, todo = [], [pid]
+    while todo:
+        for c in kids.get(todo.pop(), []):
+            out.append(c)
+            todo.append(c)
+    return out
+
+
+def our_scopes():
+    try:
+        return set(x for x in os.listdir(CG_APP) if re.match(r"aos-daemon-\d+\.scope$", x))
+    except OSError:
+        return set()
+
+
+def daemons_of_root(S):
+    """processes whose command line names a root/daemon.json of this folder or of this run (daemons booted here)"""
+    out = []
+    for p in os.listdir("/proc"):
+        if not p.isdigit():
+            continue
+        try:
+            cmd = open("/proc/%s/cmdline" % p, "rb").read().replace(b"\0", b" ").decode("utf-8", "replace")
+        except OSError:
+            continue
+        if ("aos-boot-1130/root/" in cmd or S in cmd) and "daemon.json" in cmd and "run.py" not in cmd:
+            out.append(int(p))
+    return out
+
+
+def entry_signal(S, E, how):
+    """aos-run CMD --kernel root/ with CMD = sh that says 'started' and then sleeps; once it said so, signal the
+    entry (how = SIGTERM / SIGINT to its process group, like a terminal's Ctrl-C / SIGKILL);
+    returns (rc, seconds until it ended, processes below it before the signal that are still there 5 s later)"""
+    p = subprocess.Popen([AOS_RUN, "/bin/sh", "--kernel", ROOT, "-c", "echo started; exec /usr/bin/sleep 30"],
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, env=E, cwd=S,
+                         start_new_session=True)
+    import select
+    r, _, _ = select.select([p.stdout], [], [], 10)
+    first = p.stdout.readline().decode() if r else ""
+    below = descendants(p.pid)
+    LAUNCHERS.update(below)
+    t0 = time.monotonic()
+    if how == "INT-group":
+        os.killpg(p.pid, signal.SIGINT)
+    else:
+        os.kill(p.pid, getattr(signal, how))
+    try:
+        p.wait(10)
+    except subprocess.TimeoutExpired:
+        os.killpg(p.pid, signal.SIGKILL)
+        p.wait(5)
+    dt = time.monotonic() - t0
+    wait_gone(below, 5)
+    left = [x for x in below if alive(x)]
+    err = p.stderr.read().decode("utf-8", "replace").strip()
+    p.stdout.close(), p.stderr.close()
+    return first, p.returncode, dt, len(below), left, err
+
+
 def pty_shell(S, script_lines, t=10.0):
     """an interactive bash on a new pty (its controlling terminal); types the lines; returns (master fd, pid)"""
     m, s = pty.openpty()
@@ -187,6 +255,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--n", type=int, default=20, help="aos-run calls per cost measurement")
     ap.add_argument("--boots", type=int, default=5, help="boots per boot-time measurement")
+    ap.add_argument("--m", type=int, default=10, help="aos-run CMD --kernel root/ calls per cost measurement")
     a = ap.parse_args()
     for need in (AOS_EXEC, DAEMON, DAEMON + "-entry", AOS_RUN):
         if not os.access(need, os.X_OK):
@@ -293,9 +362,11 @@ def main():
 
         # ---------------- R: the recipe as a --kernel ----------------
         rc, so, se, _ = sh([AOS_RUN, "/usr/bin/true", "--kernel", ROOT], env=E, timeout=15)
-        check("R1 aos-run /usr/bin/true --kernel root/ (the recipe): the same call boots instead; the daemon refuses CMD as a "
-              "second config file, exit 2, nothing left running",
-              rc == 2 and "only one daemon config file" in se, "rc %d: %s" % (rc, (so + se).strip()))
+        # changed 11-30 (option B, proposed): before, the recipe's entry was aos-daemon itself and took CMD as a second
+        # config file (exit 2); now --kernel root/ means "run CMD in root/" like --kernel $AOS_ROOT
+        check("R1 aos-run /usr/bin/true --kernel root/ (the recipe) runs CMD, like --kernel $AOS_ROOT: exit 0, "
+              "no daemon error",
+              rc == 0 and "only one daemon config file" not in se, "rc %d: %s" % (rc, (so + se).strip()))
         B2 = Boot(S, "flags", argv=[AOS_EXEC, ROOT + "/", "--cgroup", "off"])
         st = open(os.path.join(B2.root, "status")).read() if B2.root else ""
         check("R2 arguments after root/ go to the daemon as its flags: aos-exec root/ --cgroup off boots with cgroup off",
@@ -309,6 +380,91 @@ def main():
         check("R4 aos-exec root/.aos/exec (the kernel entry itself, no _entry) boots the same way", b.root is not None,
               "line %r" % b.line)
         b.stop()
+
+        # ---------------- E: the recipe's entry with a CMD (11-30, option B, proposed) ----------------
+        # root/.aos/exec CMD: boot a private daemon, run CMD through the daemon's entry, stop the daemon
+        scopes0 = our_scopes()
+        rc, so, se, _ = sh([AOS_RUN, "/bin/sh", "--kernel", ROOT, "-c",
+                            "echo out; echo err >&2; cat /proc/self/cgroup; exit 7"], env=E, timeout=30)
+        cg = re.search(r"0::(\S+)", so)
+        check("E1 aos-run /bin/sh --kernel root/ -c '...; exit 7': CMD runs as a top-level proc of a new daemon "
+              "(its own scope); stdout and stderr are CMD's only (no daemon log), exit 7",
+              rc == 7 and so.startswith("out\n") and se == "err\n" and cg and
+              re.search(r"/aos-daemon-\d+\.scope/p-exec-[^/]+/self$", cg.group(1)),
+              "rc %d\nstdout %r\nstderr %r" % (rc, so, se))
+        rc0, so0, se0, _ = sh([AOS_RUN, "/usr/bin/true", "--kernel", ROOT], env=E)
+        rc1, so1, se1, _ = sh([AOS_RUN, "/usr/bin/false", "--kernel", ROOT], env=E)
+        rc2, so2, se2, _ = sh([AOS_RUN, "/bin/sh", "--kernel", ROOT, "-c", "kill -TERM $$"], env=E)
+        check("E2 exit codes come back: true 0, false 1, CMD killed by SIGTERM 143",
+              (rc0, rc1, rc2) == (0, 1, 143), "rc %d %d %d; %s" % (rc0, rc1, rc2, (se0 + se1 + se2).strip()))
+        rc, so, se, _ = sh([AOS_RUN, "/nonexistent/prog", "--kernel", ROOT], env=E)
+        check("E3 CMD not found: 125 (as the daemon's entry gives), the daemon's refusal on stderr",
+              rc == 125 and "nonexistent" in se, "rc %d: %s" % (rc, (so + se).strip()))
+        data = "".join("line %d\n" % i for i in range(100000))
+        rc, so, se, _ = sh([AOS_RUN, "/usr/bin/tr", "--kernel", ROOT, "a-z", "A-Z"], env=E, input=data)
+        rc2, so2, se2, _ = sh(["bash", "-c", 'seq 200000 | "$0" /usr/bin/wc --kernel "$1" -l | cat', AOS_RUN, ROOT], env=E)
+        check("E4 stdin and stdout through pipes: 100,000 lines through tr come back upper-cased; seq 200000 | ... wc -l | cat",
+              rc == 0 and so == data.upper() and rc2 == 0 and so2.strip() == "200000",
+              "tr rc %d, %d bytes (want %d) %s; wc rc %d %r %s" % (rc, len(so), len(data), se.strip()[:200], rc2, so2,
+                                                                  se2.strip()[:200]))
+        for tag, how, want in (("E5", "SIGTERM", 143), ("E6", "INT-group", 130)):
+            first, rc, dt, nb, left, err = entry_signal(S, E, how)
+            check("%s %s to the entry while CMD runs (%s): CMD gets it, exit %d, the daemon is stopped, nothing below the "
+                  "entry is left (%.2f s)" % (tag, how, "SIGTERM to its PID" if how == "SIGTERM" else
+                                               "SIGINT to its process group, as a terminal's Ctrl-C", want, dt),
+                  first == "started\n" and rc == want and nb >= 3 and not left,
+                  "first line %r, rc %s, %d processes below before, left %s; stderr %s" % (first, rc, nb, left, err[-300:]))
+        first, rc, dt, nb, left, err = entry_signal(S, E, "SIGKILL")
+        check("E7 SIGKILL to the entry while CMD runs: the daemon's launcher gets SIGTERM (parent-death signal), "
+              "daemon and CMD gone within 5 s",
+              first == "started\n" and rc == -9 and nb >= 3 and not left,
+              "first line %r, rc %s, %d processes below before, left %s" % (first, rc, nb, left))
+        # a copy of root/ with a daemon.json the daemon refuses; S/cpp -> proto9/cpp so the entry's relative path works
+        bad = os.path.join(S, "a", "b", "root")
+        shutil.copytree(ROOT, bad, symlinks=True)
+        os.symlink(os.path.join(P9, "cpp"), os.path.join(S, "cpp"))
+        open(os.path.join(bad, "daemon.json"), "w").write('{"no_such_key": 1}\n')
+        rc, so, se, ms = sh([AOS_RUN, "/usr/bin/true", "--kernel", bad], env=E)
+        check("E8 the daemon does not boot (bad daemon.json): exit 125, a clear line and the daemon's own error on "
+              "stderr, nothing left (%.0f ms)" % ms,
+              rc == 125 and "did not boot" in se and "no_such_key" in se and not daemons_of_root(S),
+              "rc %d: %s" % (rc, (so + se).strip()[:400]))
+        p1 = subprocess.Popen([AOS_RUN, "/bin/sh", "--kernel", ROOT, "-c", "cat /proc/self/cgroup; sleep 0.5; echo one"],
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=E, cwd=S)
+        p2 = subprocess.Popen([AOS_RUN, "/bin/sh", "--kernel", ROOT, "-c", "cat /proc/self/cgroup; sleep 0.5; echo two"],
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=E, cwd=S)
+        o1, e1 = p1.communicate(timeout=30)
+        o2, e2 = p2.communicate(timeout=30)
+        s1 = re.search(r"aos-daemon-(\d+)\.scope", o1)
+        s2 = re.search(r"aos-daemon-(\d+)\.scope", o2)
+        check("E9 two at once do not clash: both exit 0 with their own output, each in its own daemon (scope)",
+              p1.returncode == 0 and p2.returncode == 0 and o1.endswith("one\n") and o2.endswith("two\n") and
+              s1 and s2 and s1.group(1) != s2.group(1),
+              "rc %s %s; %r %r; %s %s" % (p1.returncode, p2.returncode, o1, o2, e1.strip(), e2.strip()))
+        ws3, ws4 = [], []
+        for i in range(a.m):
+            rc, _, _, ms = sh([AOS_RUN, "/usr/bin/true", "--kernel", ROOT], env=E)
+            if rc == 0:
+                ws3.append(ms)
+            try:
+                rc, _, _, ms = sh([os.path.join(ROOT, ".aos", "exec"), "/usr/bin/true"], env=E)
+            except OSError:     # the 11-30 morning entry was a JSON argv, not a program
+                rc = None
+            if rc == 0:
+                ws4.append(ms)
+        if ws3:
+            print("cost aos-run /usr/bin/true --kernel root/: median %.1f ms (min %.1f, max %.1f, %d/%d)" % (
+                statistics.median(ws3), min(ws3), max(ws3), len(ws3), a.m))
+        if ws4:
+            print("cost root/.aos/exec /usr/bin/true (no aos-run): median %.1f ms (min %.1f, max %.1f, %d/%d)" % (
+                statistics.median(ws4), min(ws4), max(ws4), len(ws4), a.m))
+        check("E10 every measured call worked (%d aos-run --kernel root/, %d root/.aos/exec)" % (a.m, a.m),
+              len(ws3) == a.m and len(ws4) == a.m)
+        time.sleep(0.3)
+        new = sorted(our_scopes() - scopes0)
+        procs = daemons_of_root(S)
+        check("E11 after all the E calls: no daemon of root/ running, no new aos-daemon scope left",
+              not procs and not new, "daemons %s; new scopes %s" % (procs, new))
 
         # ---------------- G: how the caller gets the line, what happens when its shell goes away ----------------
         p = subprocess.Popen(["bash", "-c", 'eval "$("$0" "$1" 2>/dev/null | head -n 1)"; echo "got $AOS_ROOT"',

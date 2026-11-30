@@ -1,54 +1,80 @@
-scratch /home/lorkhan/.aos/scratch/aos-boot-1130/run-k7lqzu54
+scratch /tmp/claude-1000/-home-lorkhan-repo-aos/0cc2356e-8e4f-4900-b874-d921f7e728e1/scratchpad/t/run-mj88tegl
 PASS L1 root/ has the kernel layout: .aos/exec, .aos/interfaces/aos/description, .aos/interfaces/aos/exec/format
-     files: .aos/exec, .aos/interfaces/aos/description, .aos/interfaces/aos/exec/format, _entry, daemon.json (30 lines in all)
-PASS B1 aos-exec root/ boots: the first line on stdout is export AOS_ROOT=/proc/<PID>/cwd (56.5 ms)
-     line 'export AOS_ROOT=/proc/1235602/cwd'
-     log: aos-daemon: ready: pid 1235602, landlock ABI 7, cgroup /sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1235596.scope
+     files: .aos/exec, .aos/interfaces/aos/description, .aos/interfaces/aos/exec/format, _entry, daemon.json (79 lines in all)
+PASS B1 aos-exec root/ boots: the first line on stdout is export AOS_ROOT=/proc/<PID>/cwd (43.4 ms)
+     line 'export AOS_ROOT=/proc/1766102/cwd'
+     log: aos-daemon: ready: pid 1766102, landlock ABI 7, cgroup /sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1766086.scope
 PASS B2 foreground: aos-exec's PID is the daemon's launcher (aos-exec exec'd aos-daemon), the daemon is its child; init is up
-     aos-exec pid 1235596, daemon pid 1235602 (ppid 1235596), procs ['init']; init_state when the line came: starting, alive at 59.1 ms
+     aos-exec pid 1766086, daemon pid 1766102 (ppid 1766086), procs ['init']; init_state when the line came: starting, alive at 44.8 ms
 PASS B3 what aos-exec ran: root/_entry (".aos/exec") -> root/.aos/exec (JSON argv) = aos-daemon ../daemon.json, cwd root/.aos
      launcher cmdline ['/home/lorkhan/repo/aos/proto9/cpp/aos-daemon/build/bin/aos-daemon', '/home/lorkhan/repo/aos/proto9/experiments/aos-boot-1130/root/.aos/../daemon.json']; cwd /home/lorkhan/repo/aos/proto9/experiments/aos-boot-1130/root/.aos
 PASS K1 aos-run /bin/sh --kernel $AOS_ROOT: a top-level proc of that daemon, output and exit 7 back
      rc 7: hi
-     0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1235596.scope/p-exec-1235610-67bdf74e-2/self
-     aos-run: note: running /proc/1235602/cwd's entry as you (uid 1000); whoever can write that directory decides what runs
+     0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1766086.scope/p-exec-1766113-614c1ea0-2/self
+     aos-run: note: running /proc/1766102/cwd's entry as you (uid 1000); whoever can write that directory decides what runs
 PASS K2 aos-run /usr/bin/true --kernel $AOS_ROOT: exit 0
-     rc 0 aos-run: note: running /proc/1235602/cwd's entry as you (uid 1000); whoever can write that directory decides what runs
+     rc 0 aos-run: note: running /proc/1766102/cwd's entry as you (uid 1000); whoever can write that directory decides what runs
 PASS K3 aos-run CMD --kernel $AOS_ROOT/procs/init: started inside init's pack (start -in), no /aos, exit 4 back
-     rc 4: 0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1235596.scope/p-init-1/p-exec-1235619-ad1a3c57-4/self
+     rc 4: 0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1766086.scope/p-init-1/p-exec-1766118-b1f66cab-4/self
      ls: cannot access '/aos': No such file or directory
-     aos-run: note: running /proc/1235602/cwd/procs/init's entry as you (uid 1000); whoever can write that directory decides what runs
+     aos-run: note: running /proc/1766102/cwd/procs/init's entry as you (uid 1000); whoever can write that directory decides what runs
 PASS K4 after the calls only init is left in procs/ (the entry forgets what it started)
      procs ['init']
-cost aos-run /usr/bin/true --kernel $AOS_ROOT: median 14.02 ms (min 13.36, max 15.51, 20/20)
-cost $AOS_ROOT/.aos/exec /usr/bin/true (no aos-run): median 2.04 ms (20/20)
+cost aos-run /usr/bin/true --kernel $AOS_ROOT: median 13.49 ms (min 13.02, max 15.00, 20/20)
+cost $AOS_ROOT/.aos/exec /usr/bin/true (no aos-run): median 2.10 ms (20/20)
 PASS B4 SIGTERM to aos-exec's PID (= the launcher) stops the daemon and init; exit 0
      rc 0
-cost aos-exec root/ -> export line: median 10.0 ms (min 9.4, max 10.5, 5/5)
-cost aos-daemon root/daemon.json -> export line (no aos-exec): median 9.4 ms (5/5)
+cost aos-exec root/ -> export line: median 11.8 ms (min 11.1, max 15.6, 5/5)
+cost aos-daemon root/daemon.json -> export line (no aos-exec): median 10.3 ms (5/5)
 PASS C1 every measured call and boot worked (20 aos-run, 20 .aos/exec, 5+5 boots)
-PASS R1 aos-run /usr/bin/true --kernel root/ (the recipe): the same call boots instead; the daemon refuses CMD as a second config file, exit 2, nothing left running
-     rc 2: aos-daemon: error: only one daemon config file may be given (../daemon.json, /usr/bin/true) (see aos-daemon --help)
+PASS R1 aos-run /usr/bin/true --kernel root/ (the recipe) runs CMD, like --kernel $AOS_ROOT: exit 0, no daemon error
+     rc 0: 
 PASS R2 arguments after root/ go to the daemon as its flags: aos-exec root/ --cgroup off boots with cgroup off
      cgroup: off (--cgroup off)
 PASS R3 booting twice gives two independent root kernels (two daemons, two AOS_ROOT)
-     /proc/1236142/cwd, /proc/1236156/cwd
+     /proc/1766669/cwd, /proc/1766685/cwd
 PASS R4 aos-exec root/.aos/exec (the kernel entry itself, no _entry) boots the same way
-     line 'export AOS_ROOT=/proc/1236197/cwd'
+     line 'export AOS_ROOT=/proc/1766737/cwd'
+PASS E1 aos-run /bin/sh --kernel root/ -c '...; exit 7': CMD runs as a top-level proc of a new daemon (its own scope); stdout and stderr are CMD's only (no daemon log), exit 7
+     rc 7
+     stdout 'out\n0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1766758.scope/p-exec-1766769-efac2bd2-2/self\n'
+     stderr 'err\n'
+PASS E2 exit codes come back: true 0, false 1, CMD killed by SIGTERM 143
+     rc 0 1 143; 
+PASS E3 CMD not found: 125 (as the daemon's entry gives), the daemon's refusal on stderr
+     rc 125: aos-daemon entry: error: the daemon refused (Input/output error): StartFailed exec /nonexistent/prog: No such file or directory
+PASS E4 stdin and stdout through pipes: 100,000 lines through tr come back upper-cased; seq 200000 | ... wc -l | cat
+     tr rc 0, 1088890 bytes (want 1088890) ; wc rc 0 '200000\n' 
+PASS E5 SIGTERM to the entry while CMD runs (SIGTERM to its PID): CMD gets it, exit 143, the daemon is stopped, nothing below the entry is left (0.11 s)
+     first line 'started\n', rc 143, 5 processes below before, left []; stderr 
+PASS E6 INT-group to the entry while CMD runs (SIGINT to its process group, as a terminal's Ctrl-C): CMD gets it, exit 130, the daemon is stopped, nothing below the entry is left (0.11 s)
+     first line 'started\n', rc 130, 5 processes below before, left []; stderr 
+PASS E7 SIGKILL to the entry while CMD runs: the daemon's launcher gets SIGTERM (parent-death signal), daemon and CMD gone within 5 s
+     first line 'started\n', rc -9, 5 processes below before, left []
+PASS E8 the daemon does not boot (bad daemon.json): exit 125, a clear line and the daemon's own error on stderr, nothing left (15 ms)
+     rc 125: aos-boot-1130 root entry: error: the daemon did not boot; its log:
+     aos-daemon: error: in the daemon config /tmp/claude-1000/-home-lorkhan-repo-aos/0cc2356e-8e4f-4900-b874-d921f7e728e1/scratchpad/t/run-mj88tegl/a/b/root/.aos/../daemon.json: unknown key "no_such_key" (init, on_init_exit, restart_limit, restart_window, on_restart_limit, exit_code, exit_grace, on_parent_death, cgroup, subuid, exec_tem
+PASS E9 two at once do not clash: both exit 0 with their own output, each in its own daemon (scope)
+     rc 0 0; '0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1767169.scope/p-exec-1767195-a76473be-2/self\none\n' '0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1767171.scope/p-exec-1767196-65984386-2/self\ntwo\n';  
+cost aos-run /usr/bin/true --kernel root/: median 156.7 ms (min 90.0, max 189.9, 10/10)
+cost root/.aos/exec /usr/bin/true (no aos-run): median 135.0 ms (min 86.7, max 166.7, 10/10)
+PASS E10 every measured call worked (10 aos-run --kernel root/, 10 root/.aos/exec)
+PASS E11 after all the E calls: no daemon of root/ running, no new aos-daemon scope left
+     daemons []; new scopes []
 PASS G1 eval "$(aos-exec root/ | head -n 1)" does not return while the daemon runs (it keeps stdout open); stopped by SIGTERM to that process group
      after 3 s still waiting: True; output after SIGTERM: ''
-PASS G2 bash process substitution reads just the line: exec 3< <(aos-exec root/); read -r l <&3; eval "$l" works; kill $! stops it (147 ms in all)
-     rc 0: got /proc/1236714/cwd
+PASS G2 bash process substitution reads just the line: exec 3< <(aos-exec root/); read -r l <&3; eval "$l" works; kill $! stops it (140 ms in all)
+     rc 0: got /proc/1768620/cwd
      rc=0
      boot rc=0
-     aos-run: note: running /proc/1236714/cwd's entry as you (uid 1000); whoever can write that directory decides what runs
+     aos-run: note: running /proc/1768620/cwd's entry as you (uid 1000); whoever can write that directory decides what runs
 PASS G3 terminal closed: the daemon started as a background job of the interactive shell is gone (SIGHUP)
-     daemon 1236748, launcher 1236737; log: aos-daemon: ready: pid 1236748, landlock ABI 7, cgroup /sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1236737.scope
-     aos-daemon: started init (pid 6, host pid 1236765, init)
+     daemon 1768662, launcher 1768651; log: aos-daemon: ready: pid 1768662, landlock ABI 7, cgroup /sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1768651.scope
+     aos-daemon: started init (pid 6, host pid 1768676, init)
      aos-daemon: exiting (got SIGHUP), code 0
 PASS G4 terminal closed: the daemon started with setsid -f is still there and aos-run against it works (background mode with what exists)
-     daemon 1236749, launcher 1236739, aos-run rc 0 aos-run: note: running /proc/1236749/cwd's entry as you (uid 1000); whoever can write that directory decides what runs
+     daemon 1768663, launcher 1768653, aos-run rc 0 aos-run: note: running /proc/1768663/cwd's entry as you (uid 1000); whoever can write that directory decides what runs
 PASS G5 the setsid -f daemon stops by SIGTERM to its launcher (the PPID of the PID in the export line)
 PASS residue: no process naming this run or root/, no launcher alive, no scope of ours left
      procs []; launchers []; scopes []
-SUMMARY 20 passed, 0 failed (20 checks)
+SUMMARY 31 passed, 0 failed (31 checks)
