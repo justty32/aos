@@ -1,0 +1,1 @@
+pi-pack-1130 base layer: /bin, /lib, /lib64 as symlinks into /usr (the host /usr is bound by the pack); node's ELF loader is /lib64/ld-linux-x86-64.so.2

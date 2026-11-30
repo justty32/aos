@@ -1,0 +1,2102 @@
+{
+ "driver": {
+  "errors": [],
+  "steps": {
+   "facts": {
+    "self": {
+     "pid": 11,
+     "ppid": 9,
+     "pgid": 9,
+     "sid": 9,
+     "chain": [
+      {
+       "pid": 11,
+       "comm": "show.py",
+       "argv0": "/usr/bin/python3",
+       "argv1": "/opt/pipack/show.py"
+      },
+      {
+       "pid": 9,
+       "comm": "python3",
+       "argv0": "/usr/bin/python3",
+       "argv1": "-u"
+      },
+      {
+       "pid": 1,
+       "comm": "aos-daemon",
+       "argv0": "/home/lorkhan/repo/aos/proto9/cpp/aos-daemon/build/bin/aos-daemon",
+       "argv1": "/tmp/pipack1130-4ljsf032/daemon.json"
+      }
+     ],
+     "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-3225365.scope/p-pi-2/self",
+     "cwd": "/work/sub",
+     "uid": 0,
+     "env": {
+      "AOS_EXEC_PACK": "tool",
+      "AOS_PACK": "/.aos/pack",
+      "HOME": "/home/guard",
+      "LANG": "C.UTF-8",
+      "PATH": "/node/bin:/usr/local/bin:/usr/bin:/bin",
+      "PI_OFFLINE": "1",
+      "PI_SKIP_VERSION_CHECK": "1",
+      "PI_TELEMETRY": "0",
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "AOS_NAME": "pi",
+      "PI_SESSION_ID": "sess-driver",
+      "PI_PROVIDER": "driver-test",
+      "PI_MODEL": "driver-model",
+      "AI_AGENT": "pi",
+      "PI_CODING_AGENT": "true",
+      "MARK_FROM_PI": "only-in-pi"
+     },
+     "stdin": "chr /dev/null",
+     "isatty": [
+      false,
+      false,
+      false
+     ],
+     "ns": {
+      "pid": "pid:[4026533750]",
+      "mnt": "mnt:[4026533805]",
+      "net": "net:[4026533807]",
+      "ipc": "ipc:[4026533806]",
+      "uts": "uts:[4026531838]",
+      "cgroup": "cgroup:[4026531835]"
+     },
+     "seen": {
+      "/work/from-pi.txt": "written by pi's side into /work",
+      "/tmp/from-pi.txt": "written by pi's side into /tmp",
+      "/home/from-pi.txt": "written by pi's side into /home",
+      "/out/from-pi.txt": "ERR No such file or directory"
+     },
+     "tmp_list": [
+      "from-pi.txt"
+     ],
+     "root_list": [
+      ".aos",
+      "aosreq",
+      "bin",
+      "dev",
+      "home",
+      "lib",
+      "lib64",
+      "llm",
+      "llmfake",
+      "node",
+      "opt",
+      "out",
+      "pi",
+      "pisb",
+      "proc",
+      "tmp",
+      "usr",
+      "work"
+     ],
+     "aos_exec": true,
+     "aosreq": true,
+     "llm": true
+    },
+    "child": {
+     "pid": 12,
+     "ppid": 9,
+     "pgid": 9,
+     "sid": 9,
+     "chain": [
+      {
+       "pid": 12,
+       "comm": "show.py",
+       "argv0": "/usr/bin/python3",
+       "argv1": "/opt/pipack/show.py"
+      },
+      {
+       "pid": 9,
+       "comm": "python3",
+       "argv0": "/usr/bin/python3",
+       "argv1": "-u"
+      },
+      {
+       "pid": 1,
+       "comm": "aos-daemon",
+       "argv0": "/home/lorkhan/repo/aos/proto9/cpp/aos-daemon/build/bin/aos-daemon",
+       "argv1": "/tmp/pipack1130-4ljsf032/daemon.json"
+      }
+     ],
+     "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-3225365.scope/p-pi-2/self",
+     "cwd": "/work/sub",
+     "uid": 0,
+     "env": {
+      "PI_CODING_AGENT": "true",
+      "AI_AGENT": "pi",
+      "PI_SKIP_VERSION_CHECK": "1",
+      "AOS_PACK": "/.aos/pack",
+      "AOS_NAME": "pi",
+      "PWD": "/work/sub",
+      "PI_TELEMETRY": "0",
+      "HOME": "/home/guard",
+      "LANG": "C.UTF-8",
+      "PI_PROVIDER": "driver-test",
+      "PI_MODEL": "driver-model",
+      "PI_OFFLINE": "1",
+      "PI_SESSION_ID": "sess-driver",
+      "SHLVL": "0",
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "AOS_EXEC_PACK": "tool",
+      "MARK_FROM_PI": "only-in-pi",
+      "PATH": "/node/bin:/usr/local/bin:/usr/bin:/bin",
+      "_": "/opt/pipack/show.py"
+     },
+     "stdin": "chr /dev/null",
+     "isatty": [
+      false,
+      false,
+      false
+     ],
+     "ns": {
+      "pid": "pid:[4026533750]",
+      "mnt": "mnt:[4026533805]",
+      "net": "net:[4026533807]",
+      "ipc": "ipc:[4026533806]",
+      "uts": "uts:[4026531838]",
+      "cgroup": "cgroup:[4026531835]"
+     },
+     "seen": {
+      "/work/from-pi.txt": "written by pi's side into /work",
+      "/tmp/from-pi.txt": "written by pi's side into /tmp",
+      "/home/from-pi.txt": "written by pi's side into /home",
+      "/out/from-pi.txt": "ERR No such file or directory"
+     },
+     "tmp_list": [
+      "from-pi.txt"
+     ],
+     "root_list": [
+      ".aos",
+      "aosreq",
+      "bin",
+      "dev",
+      "home",
+      "lib",
+      "lib64",
+      "llm",
+      "llmfake",
+      "node",
+      "opt",
+      "out",
+      "pi",
+      "pisb",
+      "proc",
+      "tmp",
+      "usr",
+      "work"
+     ],
+     "aos_exec": true,
+     "aosreq": true,
+     "llm": true
+    },
+    "sibling_plain": {
+     "pid": 15,
+     "ppid": 1,
+     "pgid": 15,
+     "sid": 15,
+     "chain": [
+      {
+       "pid": 15,
+       "comm": "show.py",
+       "argv0": "/usr/bin/python3",
+       "argv1": "/opt/pipack/show.py"
+      },
+      {
+       "pid": 1,
+       "comm": "aos-daemon",
+       "argv0": "/home/lorkhan/repo/aos/proto9/cpp/aos-daemon/build/bin/aos-daemon",
+       "argv1": "/tmp/pipack1130-4ljsf032/daemon.json"
+      }
+     ],
+     "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-3225365.scope/p-pi-2/p-pi.xd212ef2d-3/self",
+     "cwd": "/work/sub",
+     "uid": 0,
+     "env": {
+      "PI_SKIP_VERSION_CHECK": "1",
+      "AOS_PACK": "/.aos/pack",
+      "AOS_NAME": "pi.xd212ef2d",
+      "PWD": "/work/sub",
+      "PI_TELEMETRY": "0",
+      "HOME": "/home/guard",
+      "LANG": "C.UTF-8",
+      "PI_OFFLINE": "1",
+      "SHLVL": "0",
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "AOS_EXEC_PACK": "tool",
+      "PATH": "/node/bin:/usr/local/bin:/usr/bin:/bin",
+      "_": "/opt/pipack/show.py"
+     },
+     "stdin": "chr /dev/null",
+     "isatty": [
+      false,
+      false,
+      false
+     ],
+     "ns": {
+      "pid": "pid:[4026533750]",
+      "mnt": "mnt:[4026532985]",
+      "net": "net:[4026533807]",
+      "ipc": "ipc:[4026533385]",
+      "uts": "uts:[4026531838]",
+      "cgroup": "cgroup:[4026531835]"
+     },
+     "seen": {
+      "/work/from-pi.txt": "written by pi's side into /work",
+      "/tmp/from-pi.txt": "ERR No such file or directory",
+      "/home/from-pi.txt": "written by pi's side into /home",
+      "/out/from-pi.txt": "ERR No such file or directory"
+     },
+     "tmp_list": [],
+     "root_list": [
+      ".aos",
+      "aosreq",
+      "bin",
+      "dev",
+      "home",
+      "lib",
+      "lib64",
+      "llm",
+      "llmfake",
+      "node",
+      "opt",
+      "out",
+      "pi",
+      "pisb",
+      "proc",
+      "tmp",
+      "usr",
+      "work"
+     ],
+     "aos_exec": true,
+     "aosreq": true,
+     "llm": true
+    },
+    "sibling_guard": {
+     "pid": 19,
+     "ppid": 1,
+     "pgid": 19,
+     "sid": 19,
+     "chain": [
+      {
+       "pid": 19,
+       "comm": "show.py",
+       "argv0": "/usr/bin/python3",
+       "argv1": "/opt/pipack/show.py"
+      },
+      {
+       "pid": 1,
+       "comm": "aos-daemon",
+       "argv0": "/home/lorkhan/repo/aos/proto9/cpp/aos-daemon/build/bin/aos-daemon",
+       "argv1": "/tmp/pipack1130-4ljsf032/daemon.json"
+      }
+     ],
+     "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-3225365.scope/p-pi-2/p-pi.x0806160c-4/self",
+     "cwd": "/work/sub",
+     "uid": 0,
+     "env": {
+      "PI_CODING_AGENT": "true",
+      "AI_AGENT": "pi",
+      "PI_SKIP_VERSION_CHECK": "1",
+      "AOS_PACK": "/.aos/pack",
+      "AOS_NAME": "pi.x0806160c",
+      "PWD": "/work/sub",
+      "PI_TELEMETRY": "0",
+      "HOME": "/home/guard",
+      "LANG": "C.UTF-8",
+      "PI_PROVIDER": "driver-test",
+      "PI_MODEL": "driver-model",
+      "PI_OFFLINE": "1",
+      "PI_SESSION_ID": "sess-driver",
+      "SHLVL": "0",
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "AOS_EXEC_PACK": "tool",
+      "PATH": "/node/bin:/usr/local/bin:/usr/bin:/bin",
+      "_": "/opt/pipack/show.py"
+     },
+     "stdin": "chr /dev/null",
+     "isatty": [
+      false,
+      false,
+      false
+     ],
+     "ns": {
+      "pid": "pid:[4026533750]",
+      "mnt": "mnt:[4026532985]",
+      "net": "net:[4026533807]",
+      "ipc": "ipc:[4026532989]",
+      "uts": "uts:[4026531838]",
+      "cgroup": "cgroup:[4026531835]"
+     },
+     "seen": {
+      "/work/from-pi.txt": "written by pi's side into /work",
+      "/tmp/from-pi.txt": "ERR No such file or directory",
+      "/home/from-pi.txt": "written by pi's side into /home",
+      "/out/from-pi.txt": "ERR No such file or directory"
+     },
+     "tmp_list": [],
+     "root_list": [
+      ".aos",
+      "aosreq",
+      "bin",
+      "dev",
+      "home",
+      "lib",
+      "lib64",
+      "llm",
+      "llmfake",
+      "node",
+      "opt",
+      "out",
+      "pi",
+      "pisb",
+      "proc",
+      "tmp",
+      "usr",
+      "work"
+     ],
+     "aos_exec": true,
+     "aosreq": true,
+     "llm": true
+    }
+   },
+   "basics": {
+    "bash": {
+     "echo": {
+      "rc": 0,
+      "out": "hi\n",
+      "err": "",
+      "ms": 0.73
+     },
+     "streams_exit7": {
+      "rc": 7,
+      "out": "out\n",
+      "err": "err\n",
+      "ms": 0.69
+     },
+     "stdin": {
+      "rc": 0,
+      "out": "data-from-stdin\n[cat rc=0]\n",
+      "err": "",
+      "ms": 0.93
+     },
+     "self_term": {
+      "rc": -15,
+      "out": "",
+      "err": "",
+      "ms": 0.51
+     },
+     "big_output": {
+      "rc": 0,
+      "out": "20000\n108894\n",
+      "err": "",
+      "ms": 1.56
+     }
+    },
+    "plain": {
+     "echo": {
+      "rc": 0,
+      "out": "hi\n",
+      "err": "",
+      "ms": 16.52
+     },
+     "streams_exit7": {
+      "rc": 7,
+      "out": "out\n",
+      "err": "err\n",
+      "ms": 16.83
+     },
+     "stdin": {
+      "rc": 0,
+      "out": "[cat rc=0]\n",
+      "err": "",
+      "ms": 18.2
+     },
+     "self_term": {
+      "rc": 143,
+      "out": "",
+      "err": "",
+      "ms": 17.38
+     },
+     "big_output": {
+      "rc": 0,
+      "out": "20000\n108894\n",
+      "err": "",
+      "ms": 18.87
+     }
+    },
+    "guard": {
+     "echo": {
+      "rc": 0,
+      "out": "hi\n",
+      "err": "",
+      "ms": 27.19
+     },
+     "streams_exit7": {
+      "rc": 7,
+      "out": "out\n",
+      "err": "err\n",
+      "ms": 26.04
+     },
+     "stdin": {
+      "rc": 0,
+      "out": "[cat rc=0]\n",
+      "err": "",
+      "ms": 26.33
+     },
+     "self_term": {
+      "rc": 143,
+      "out": "",
+      "err": "",
+      "ms": 25.06
+     },
+     "big_output": {
+      "rc": 0,
+      "out": "20000\n108894\n",
+      "err": "",
+      "ms": 26.43
+     }
+    }
+   },
+   "cancel": {
+    "plain": {
+     "first_line": "started",
+     "rc": -9,
+     "signal": "SIGKILL",
+     "alive_before": [],
+     "alive_2s_after": [
+      "x07195147"
+     ],
+     "list": [
+      {
+       "name": "x07195147",
+       "state": "alive",
+       "exit": "-"
+      }
+     ],
+     "after_kill_output": "",
+     "to_kill_ms": 514.6,
+     "swept": [
+      "x07195147"
+     ]
+    },
+    "guard": {
+     "first_line": "started",
+     "rc": -9,
+     "signal": "SIGKILL",
+     "alive_before": [],
+     "alive_2s_after": [],
+     "list": [],
+     "after_kill_output": "/.aos/exec: stopped by signal 15 (the proc x7c2482ad was killed)\n",
+     "to_kill_ms": 545.3,
+     "swept": []
+    },
+    "plain_term": {
+     "first_line": "started",
+     "rc": 143,
+     "signal": "SIGTERM",
+     "alive_before": [],
+     "alive_2s_after": [],
+     "list": [],
+     "after_kill_output": "/.aos/exec: stopped by signal 15 (the proc x20d0a33e was killed)\n",
+     "to_kill_ms": 541.7,
+     "swept": []
+    }
+   },
+   "latency": {
+    "bash -c true (child)": {
+     "median_ms": 0.72,
+     "p90_ms": 0.99,
+     "min_ms": 0.62,
+     "n": 15
+    },
+    "/.aos/exec /bin/true": {
+     "median_ms": 18.28,
+     "p90_ms": 40.57,
+     "min_ms": 16.08,
+     "n": 15
+    },
+    "aos-sh-plain -c true": {
+     "median_ms": 17.84,
+     "p90_ms": 43.47,
+     "min_ms": 16.79,
+     "n": 15
+    },
+    "aos-sh -c true": {
+     "median_ms": 28.82,
+     "p90_ms": 53.16,
+     "min_ms": 25.11,
+     "n": 15
+    }
+   },
+   "pi-version": {
+    "rc": 0,
+    "out": "1.5.2\n",
+    "err": "",
+    "ms": 171.4
+   },
+   "pi-help": {
+    "rc": 0,
+    "out": "pi - AI coding assistant with read, bash, edit, write tools\n\nUsage:\n  pi [options] [--] [@files...] [messages...]\n\nCommands:\n  pi install <source> [-l]     Install extension source and add to settings\n  pi remove <source> [-l]      Remove extension source from settings\n  pi uninstall <source> [-l]   Alias for remove\n  pi update [source|self|pi]   Update pi, extensions, or model catalogs\n  pi list                      List installed extensions from settings\n  pi config [-l]               Open TUI to enable/disable package resources (Tab switches scope)\n  pi auth <command>            Log in or out, print credentials, or check provider readiness\n  pi mcp <command>             Manage MCP servers\n  pi <command> --help          Show help for install/remove/uninstall/update/list/config/auth/mcp\n\nOptions:\n  --provider <name>              Provider to search for --model (requires --model)\n  --model <pattern>              Model pattern or ID (supports \"provider/id\" and optional \":<thinking>\")\n  --api-key <key>                API key (defaults to env vars)\n  --system-prompt <text>         System prompt (default: coding assistant prompt)\n  --append-system-prompt <text>  Append text or file contents to the system prompt (can be used multiple times)\n  --mode <mode>                  Output mode: text (default), json, or rpc\n  --print, -p                    Non-interactive mode: process prompt and exit\n  --continue, -c                 Continue the most recent session for the current directory\n  --resume, -r                   Pick a session to resume\n  --session <path|id>            Open a session by file path or full/partial ID\n  --session-id <id>              Use the current directory's existing session with the ID, creating it otherwise\n  --fork <path|id>               Fork a session by file path or full/partial ID into the current directory\n  --session-dir <dir>            Directory for session storage and lookup\n  --no-session                   Don't save session (ephemeral)\n  --name, -n <name>              Set session display name\n  --models <patterns>            Comma-separated model patterns for Ctrl+P cycling\n                                 Supports globs (anthropic/*, *sonnet*) and fuzzy matching\n  --no-tools, -nt                Disable all tools by default (built-in and extension)\n  --no-builtin-tools, -nbt       Disable built-in tools by default but keep extension/custom tools enabled\n  --tools, -t <tools>            Comma-separated allowlist of tool names or patterns (*) to enable\n                                 Keeps MCP tools unless an entry starts with mcp__\n                                 Only +name/-name entries add to or remove from the defaults\n  --exclude-tools, -xt <tools>   Comma-separated denylist of tool names or patterns (*) to disable\n                                 Applies to all tools, MCP tools included\n  --thinking <level>             Set thinking level: off, minimal, low, medium, high, xhigh, max\n  --extension, -e <path>         Load an extension file or builtin:<name> (can be used multiple times)\n  --no-extensions, -ne           Disable extension discovery and built-in extensions (explicit -e paths still work)\n  --no-mcp                       Disable built-in MCP support: no servers connect and no MCP tools\n  --skill <path>                 Load a skill file or directory (can be used multiple times)\n  --no-skills, -ns               Disable skills discovery and loading\n  --prompt-template <path>       Load a prompt template file or directory (can be used multiple times)\n  --no-prompt-templates, -np     Disable prompt template discovery and loading\n  --theme <path>                 Load a theme file or directory (can be used multiple times)\n  --use-theme <name[/name]>      Set the initial interactive theme for this run\n  --no-themes                    Disable theme discovery and loading\n  --no-context-files, -nc        Disable AGENTS.md and CLAUDE.md discovery and loading\n  --export <file> [output]       Export session file to HTML and exit\n  --list-models [search]         List available models (with optional fuzzy search)\n  --verbose                      Force verbose startup (overrides quietStartup setting)\n  --tui-mode <mode>              TUI mode: fullscreen (default) or regular\n  --approve, -a                  Trust project-local files for this run\n  --no-approve, -na              Ignore project-local files for this run\n  --offline                      Disable startup network operations (same as PI_OFFLINE=1)\n  --                             End option parsing; treat remaining arguments as messages/files\n  --help, -h                     Show this help\n  --version, -v                  Show version number\n\nExtensions can register additional flags (e.g., --plan from plan-mode extension).\n\nExamples:\n  # Print a provider API key for an external client\n  pi auth print-api-key --provider openai\n\n  # Print an OAuth bearer token for an external client (refreshes if expired)\n  pi auth print-bearer-token --provider openai-codex\n\n  # Interactive mode\n  pi\n\n  # Interactive mode with initial prompt\n  pi \"List all .ts files in src/\"\n\n  # Include files in initial message\n  pi @prompt.md @image.png \"What color is the sky?\"\n\n  # Non-interactive mode (process and exit)\n  pi -p \"List all .ts files in src/\"\n\n  # Prompt beginning with a dash\n  pi -p -- \"- Summarize these points\"\n\n  # Multiple messages (interactive)\n  pi \"Read package.json\" \"What dependencies do we have?\"\n\n  # Continue previous session\n  pi --continue \"What did we discuss?\"\n\n  # Start a named session\n  pi --name \"Refactor auth module\"\n\n  # Use different model\n  pi --provider openai --model gpt-4o-mini \"Help me refactor this code\"\n\n  # Use model with provider prefix (no --provider needed)\n  pi --model openai/gpt-4o \"Help me refactor this code\"\n\n  # Use model with thinking level shorthand\n  pi --model sonnet:high \"Solve this complex problem\"\n\n  # Limit model cycling to specific models\n  pi --models claude-sonnet,claude-haiku,gpt-4o\n\n  # Limit to a specific provider with glob pattern\n  pi --models \"github-copilot/*\"\n\n  # Cycle models with fixed thinking levels\n  pi --models sonnet:high,haiku:low\n\n  # Start with a specific thinking level\n  pi --thinking high \"Solve this complex problem\"\n\n  # Read-only mode (no file modifications possible)\n  pi --tools read,grep,find,ls -p \"Review the code in src/\"\n\n  # Add codemode to the default tools\n  pi --tools +codemode\n\n  # Codemode with only the tools of one MCP server\n  pi --tools read,bash,codemode,'mcp__radius__*'\n\n  # Disable one tool while keeping the rest available\n  pi --exclude-tools ask_question\n\n  # Export a session file to HTML\n  pi --export ~/.pi/agent/sessions/--path--/session.jsonl\n  pi --export session.jsonl output.html\n\nEnvironment Variables:\n  ANTHROPIC_AUTH_TOKEN             - Anthropic bearer auth token\n  ANTHROPIC_API_KEY                - Anthropic Claude API key\n  ANTHROPIC_OAUTH_TOKEN            - Anthropic OAuth token (alternative to API key)\n  ANT_LING_API_KEY                 - Ant Ling API key\n  OPENAI_API_KEY                   - OpenAI GPT API key\n  AZURE_OPENAI_API_KEY             - Azure OpenAI API key\n  AZURE_OPENAI_BASE_URL            - Azure OpenAI/Cognitive Services base URL (e.g. https://{resource}.openai.azure.com)\n  AZURE_OPENAI_RESOURCE_NAME       - Azure OpenAI resource name (alternative to base URL)\n  AZURE_OPENAI_API_VERSION         - Azure OpenAI API version (default: v1)\n  AZURE_OPENAI_DEPLOYMENT_NAME_MAP - Azure OpenAI model=deployment map (comma-separated)\n  DEEPSEEK_API_KEY                 - DeepSeek API key\n  NVIDIA_API_KEY                   - NVIDIA NIM API key\n  GEMINI_API_KEY                   - Google Gemini API key\n  GROQ_API_KEY                     - Groq API key\n  CEREBRAS_API_KEY                 - Cerebras API key\n  XAI_API_KEY                      - xAI Grok API key\n  FIREWORKS_API_KEY                - Fireworks API key\n  TOGETHER_API_KEY                 - Together AI API key\n  BASETEN_API_KEY                  - Baseten API key\n  OPENROUTER_API_KEY               - OpenRouter API key\n  AI_GATEWAY_API_KEY               - Vercel AI Gateway API key\n  ZAI_API_KEY                      - ZAI Coding Plan API key (Global)\n  ZAI_CODING_CN_API_KEY            - ZAI Coding Plan API key (China)\n  MISTRAL_API_KEY                  - Mistral API key\n  MINIMAX_API_KEY                  - MiniMax API key\n  MOONSHOT_API_KEY                 - Moonshot AI API key\n  OPENCODE_API_KEY                 - OpenCode Zen/OpenCode Go API key\n  KIMI_API_KEY                     - Kimi For Coding API key\n  META_API_KEY                     - Meta Model API key\n  CLOUDFLARE_API_KEY               - Cloudflare API token (Workers AI and AI Gateway)\n  CLOUDFLARE_ACCOUNT_ID            - Cloudflare account id (required for both)\n  CLOUDFLARE_GATEWAY_ID            - Cloudflare AI Gateway slug (required for AI Gateway)\n  QWEN_TOKEN_PLAN_API_KEY          - Qwen Token Plan API key (international region)\n  QWEN_TOKEN_PLAN_CN_API_KEY       - Qwen Token Plan API key (China region)\n  XIAOMI_API_KEY                   - Xiaomi MiMo API key (api.xiaomimimo.com billing)\n  XIAOMI_TOKEN_PLAN_CN_API_KEY     - Xiaomi MiMo Token Plan API key (China region)\n  XIAOMI_TOKEN_PLAN_AMS_API_KEY    - Xiaomi MiMo Token Plan API key (Amsterdam region)\n  XIAOMI_TOKEN_PLAN_SGP_API_KEY    - Xiaomi MiMo Token Plan API key (Singapore region)\n  AWS_PROFILE                      - AWS profile for Amazon Bedrock\n  AWS_ACCESS_KEY_ID                - AWS access key for Amazon Bedrock\n  AWS_SECRET_ACCESS_KEY            - AWS secret key for Amazon Bedrock\n  AWS_BEARER_TOKEN_BEDROCK         - Bedrock API key (bearer token)\n  AWS_REGION                       - AWS region for Amazon Bedrock (e.g., us-east-1)\n  PI_CODING_AGENT_DIR              - Config directory (default: ~/.pi/agent)\n  PI_CODING_AGENT_SESSION_DIR      - Session storage directory (overridden by --session-dir)\n  PI_PACKAGE_DIR                   - Override package directory (for Nix/Guix store paths)\n  PI_OFFLINE                       - Disable startup network operations when set to 1/true/yes\n  PI_SELF_UPDATE_COMMAND           - Command pi update runs to update pi itself ({packageName}, {version}, {installSpec})\n  PI_TELEMETRY                     - Override install telemetry when set to 1/true/yes or 0/false/no\n  PI_SHARE_VIEWER_URL              - Base URL for /share command (default: https://pi.dev/session/)\n\nBuilt-in Tool Names:\n  read       - Read file contents\n  bash       - Execute bash commands\n  powershell - Execute PowerShell commands on Windows\n  edit       - Edit files with find/replace\n  write      - Write files (creates/overwrites)\n  grep       - Search file contents (read-only, off by default)\n  find       - Find files by glob pattern (read-only, off by default)\n  ls         - List directory contents (read-only, off by default)\n\n",
+    "err": "",
+    "ms": 140.42
+   },
+   "pi-fake-guard": {
+    "rc": 0,
+    "seconds": 2.32,
+    "home": "/home/guard",
+    "alive_before": [],
+    "alive_1s_after": [],
+    "list": [],
+    "swept": []
+   },
+   "pi-fake-plain": {
+    "rc": 0,
+    "seconds": 2.32,
+    "home": "/home/plain",
+    "alive_before": [],
+    "alive_1s_after": [
+     "x00cbdc21"
+    ],
+    "list": [
+     {
+      "name": "x00cbdc21",
+      "state": "alive",
+      "exit": "-"
+     }
+    ],
+    "swept": [
+     "x00cbdc21"
+    ]
+   },
+   "pi-real-1": {
+    "rc": 0,
+    "seconds": 4.67,
+    "home": "/home/guard",
+    "alive_before": [],
+    "alive_1s_after": [],
+    "list": [],
+    "swept": []
+   },
+   "pi-real-2": {
+    "rc": 0,
+    "seconds": 4.12,
+    "home": "/home/guard",
+    "alive_before": [],
+    "alive_1s_after": [],
+    "list": [],
+    "swept": []
+   }
+  },
+  "end_alive": [],
+  "end_swept": []
+ },
+ "init_procs": {
+  "pi": {
+   "cgroup_dir": "/cgroup/p-pi-2",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "2147483648",
+    "pids.max": "512"
+   },
+   "parent_dir": "/cgroup",
+   "parent": "error: No such file or directory",
+   "locks": "landlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: none (own netns, loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=2147483648\ncgroup: memory.swap.max=0\ncgroup: pids.max=512",
+   "pid": "ns: 9\nhost: 3225385",
+   "start_ms": 3.39
+  },
+  "pi.xd212ef2d": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.xd212ef2d-3",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 15\nhost: 3225398",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 1.73
+  },
+  "pi.x0806160c": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x0806160c-4",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 19\nhost: 3225409",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 2.36
+  },
+  "pi.xa89dbb1f": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.xa89dbb1f-5",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 32\nhost: 3225431",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 2.64
+  },
+  "pi.x1ec71db0": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x1ec71db0-6",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 35\nhost: 3225437",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 2.47
+  },
+  "pi.xffd33a99": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.xffd33a99-7",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 38\nhost: 3225446",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 2.33
+  },
+  "pi.x7b3313bd": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x7b3313bd-8",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 42\nhost: 3225459",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 2.19
+  },
+  "pi.x94bdd8a6": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x94bdd8a6-9",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 45\nhost: 3225486",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 2.32
+  },
+  "pi.x3d1e497f": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x3d1e497f-10",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 53\nhost: 3225508",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 1.76
+  },
+  "pi.x9c174b1c": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x9c174b1c-11",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 57\nhost: 3225529",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 1.91
+  },
+  "pi.xb7c9acde": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.xb7c9acde-12",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 61\nhost: 3225541",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 2.7
+  },
+  "pi.xdbc9d2df": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.xdbc9d2df-13",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 66\nhost: 3225549",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 1.99
+  },
+  "pi.xa4b17bae": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.xa4b17bae-14",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 70\nhost: 3225555",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 2.23
+  },
+  "pi.x07195147": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x07195147-15",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 78\nhost: 3225567",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 1.71
+  },
+  "pi.x7c2482ad": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x7c2482ad-16",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 83\nhost: 3226065",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 23.1
+  },
+  "pi.x20d0a33e": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x20d0a33e-17",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 88\nhost: 3226466",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 25.22
+  },
+  "pi.x4f440abf": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x4f440abf-18",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 94\nhost: 3226864",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 26.08
+  },
+  "pi.x5e799788": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x5e799788-19",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 97\nhost: 3226873",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 21.62
+  },
+  "pi.xd909c2c0": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.xd909c2c0-20",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 101\nhost: 3226887",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 26.64
+  },
+  "pi.xef7f84f5": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.xef7f84f5-21",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 105\nhost: 3226902",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 19.0
+  },
+  "pi.x033ee91f": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x033ee91f-22",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 108\nhost: 3226935",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 27.72
+  },
+  "pi.x075297a5": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x075297a5-23",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 112\nhost: 3226973",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 16.29
+  },
+  "pi.x514ddc9b": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x514ddc9b-24",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 116\nhost: 3227025",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 31.04
+  },
+  "pi.x0547dd3c": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x0547dd3c-25",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 119\nhost: 3227063",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 27.18
+  },
+  "pi.x4f4a9e58": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x4f4a9e58-26",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 123\nhost: 3227075",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 29.49
+  },
+  "pi.x13120987": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x13120987-27",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 127\nhost: 3227096",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 20.76
+  },
+  "pi.x51d28eb4": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x51d28eb4-28",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 130\nhost: 3227110",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 22.1
+  },
+  "pi.x05de80f4": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x05de80f4-29",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 134\nhost: 3227114",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 27.68
+  },
+  "pi.x650f1ec5": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x650f1ec5-30",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 138\nhost: 3227161",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 23.61
+  },
+  "pi.x8be267fa": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x8be267fa-31",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 141\nhost: 3227164",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 1.98
+  },
+  "pi.x6fb533be": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x6fb533be-32",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 145\nhost: 3227177",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 28.39
+  },
+  "pi.x11b067c2": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x11b067c2-33",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 149\nhost: 3227196",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 35.65
+  },
+  "pi.x223c7729": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x223c7729-34",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 152\nhost: 3227201",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 31.23
+  },
+  "pi.xc53b5346": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.xc53b5346-35",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 156\nhost: 3227226",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 27.92
+  },
+  "pi.x21eb7751": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x21eb7751-36",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 160\nhost: 3227258",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 22.19
+  },
+  "pi.xd069e197": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.xd069e197-37",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 163\nhost: 3227307",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 1.86
+  },
+  "pi.x80e68ac4": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x80e68ac4-38",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 167\nhost: 3227324",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 1.89
+  },
+  "pi.x5f99fb10": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x5f99fb10-39",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 171\nhost: 3227339",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 2.31
+  },
+  "pi.xe3900429": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.xe3900429-40",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 174\nhost: 3227353",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 1.64
+  },
+  "pi.x22fc429f": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x22fc429f-41",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 178\nhost: 3227387",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 4.51
+  },
+  "pi.xfaf4ae0a": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.xfaf4ae0a-42",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 182\nhost: 3227414",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 1.73
+  },
+  "pi.x2de58a78": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x2de58a78-43",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 185\nhost: 3227429",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 2.43
+  },
+  "pi.xa30facd8": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.xa30facd8-44",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 189\nhost: 3227466",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 2.06
+  },
+  "pi.x779af2a6": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x779af2a6-45",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 193\nhost: 3227507",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 1.82
+  },
+  "pi.xa202dc3e": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.xa202dc3e-46",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 196\nhost: 3227532",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 1.69
+  },
+  "pi.x531ca307": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x531ca307-47",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 200\nhost: 3227554",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 1.63
+  },
+  "pi.x8e321ed7": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x8e321ed7-48",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 204\nhost: 3227603",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 1.93
+  },
+  "pi.x0b2c5827": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x0b2c5827-49",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 207\nhost: 3227630",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 1.98
+  },
+  "pi.x1045075b": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x1045075b-50",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 211\nhost: 3227664",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 2.72
+  },
+  "pi.x18564fd6": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x18564fd6-51",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 215\nhost: 3227707",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 1.89
+  },
+  "pi.x7b2b70aa": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x7b2b70aa-52",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 218\nhost: 3227720",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 1.9
+  },
+  "pi.xc57efaa9": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.xc57efaa9-53",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 222\nhost: 3227753",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 1.81
+  },
+  "pi.xbe012f54": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.xbe012f54-54",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 226\nhost: 3227787",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 2.26
+  },
+  "pi.xf765cbe2": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.xf765cbe2-55",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 229\nhost: 3227842",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 2.13
+  },
+  "pi.xe2647b03": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.xe2647b03-56",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 233\nhost: 3227889",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 3.18
+  },
+  "pi.x44b5c361": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x44b5c361-57",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 237\nhost: 3227974",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 1.95
+  },
+  "pi.x8e00288f": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x8e00288f-58",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 240\nhost: 3228011",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 2.67
+  },
+  "pi.x49051ded": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x49051ded-59",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 244\nhost: 3228038",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 2.24
+  },
+  "pi.x947747fd": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x947747fd-60",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 248\nhost: 3228080",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 1.97
+  },
+  "pi.x794ae884": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x794ae884-61",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 251\nhost: 3228110",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 1.81
+  },
+  "pi.x78ea1ebb": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x78ea1ebb-62",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 255\nhost: 3228142",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 1.88
+  },
+  "pi.xf7cd6289": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.xf7cd6289-63",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 298\nhost: 3228404",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 1.82
+  },
+  "pi.x88e3bc69": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x88e3bc69-64",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 303\nhost: 3228422",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 1.9
+  },
+  "pi.x82aeff18": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x82aeff18-65",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 307\nhost: 3228454",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 2.57
+  },
+  "pi.x1133cf18": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x1133cf18-66",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 331\nhost: 3229398",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 16.14
+  },
+  "pi.xa0a46297": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.xa0a46297-67",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 335\nhost: 3229412",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 26.84
+  },
+  "pi.x00cbdc21": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x00cbdc21-68",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 338\nhost: 3229420",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 2.1
+  },
+  "pi.xef5b803d": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.xef5b803d-69",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 362\nhost: 3230625",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 27.12
+  },
+  "pi.x99763d89": {
+   "cgroup_dir": "/cgroup/p-pi-2/p-pi.x99763d89-70",
+   "cgroup_files": {
+    "cpu.max": "max 100000",
+    "memory.max": "1073741824",
+    "pids.max": "128"
+   },
+   "parent_dir": "/cgroup/p-pi-2",
+   "parent": "pi",
+   "locks": "inside: pi (a copy of its mount tree first, a fresh empty tmpfs over each of its tmpfs; cgroup under its cgroup; its network namespace; 1 seccomp filter(s) of it first; landlock domain beside it, not inside it)\nlandlock: own domain (ABI 7); fs: make_block handled, refer: cross-directory rename and link inside one mount (one rule on /, refer only); scoped: signal, abstract unix socket\ncapabilities: none (bounding set empty)\nnet: pi's network namespace (loopback only)\nipc: own ipc namespace (SysV shm, semaphores, message queues and POSIX mqueues are its own)\nsecurebits: noroot, no_setuid_fixup, keep_caps_locked, no_cap_ambient_raise (all locked)\nno_new_privs\nseccomp: builtin (44 syscalls denied with EPERM, personality limited to safe values, AF_VSOCK sockets denied; other arch and x32 calls kill the process)\ngroups: cleared\nns: root built from zero, read-only root, mount and umount need capabilities it does not have\ncgroup: memory.max=1073741824\ncgroup: memory.swap.max=0\ncgroup: pids.max=128",
+   "pid": "ns: 386\nhost: 3232456",
+   "agent": "pi",
+   "pack": "tool",
+   "start_ms": 1.93
+  }
+ },
+ "init_rejected": {
+  "pi: reply not taken": 1
+ },
+ "init_peers_refused": {},
+ "daemon_s": 28.4,
+ "build_ms": 169.8,
+ "fake_ledger": [
+  {
+   "result": "fake",
+   "n": 0,
+   "model": "fake-brain",
+   "peer_pid": 3228303,
+   "status": 200,
+   "stream": true,
+   "messages": 2,
+   "tools": 4,
+   "usage": {
+    "prompt_tokens": 1,
+    "completion_tokens": 1,
+    "total_tokens": 2
+   },
+   "bytes": 785,
+   "seconds": 0.0,
+   "at": "2026-11-30T11:03:43Z"
+  },
+  {
+   "result": "fake",
+   "n": 0,
+   "model": "fake-brain",
+   "peer_pid": 3228303,
+   "status": 200,
+   "stream": true,
+   "messages": 4,
+   "tools": 4,
+   "usage": {
+    "prompt_tokens": 1,
+    "completion_tokens": 1,
+    "total_tokens": 2
+   },
+   "bytes": 763,
+   "seconds": 0.0,
+   "at": "2026-11-30T11:03:43Z"
+  },
+  {
+   "result": "fake",
+   "n": 0,
+   "model": "fake-brain",
+   "peer_pid": 3228303,
+   "status": 200,
+   "stream": true,
+   "messages": 6,
+   "tools": 4,
+   "usage": {
+    "prompt_tokens": 1,
+    "completion_tokens": 1,
+    "total_tokens": 2
+   },
+   "bytes": 745,
+   "seconds": 0.0,
+   "at": "2026-11-30T11:03:43Z"
+  },
+  {
+   "result": "fake",
+   "n": 0,
+   "model": "fake-brain",
+   "peer_pid": 3228303,
+   "status": 200,
+   "stream": true,
+   "messages": 8,
+   "tools": 4,
+   "usage": {
+    "prompt_tokens": 1,
+    "completion_tokens": 1,
+    "total_tokens": 2
+   },
+   "bytes": 788,
+   "seconds": 0.0,
+   "at": "2026-11-30T11:03:43Z"
+  },
+  {
+   "result": "fake",
+   "n": 0,
+   "model": "fake-brain",
+   "peer_pid": 3228303,
+   "status": 200,
+   "stream": true,
+   "messages": 10,
+   "tools": 4,
+   "usage": {
+    "prompt_tokens": 1,
+    "completion_tokens": 1,
+    "total_tokens": 2
+   },
+   "bytes": 605,
+   "seconds": 0.0,
+   "at": "2026-11-30T11:03:45Z"
+  },
+  {
+   "result": "fake",
+   "n": 0,
+   "model": "fake-brain",
+   "peer_pid": 3229345,
+   "status": 200,
+   "stream": true,
+   "messages": 2,
+   "tools": 4,
+   "usage": {
+    "prompt_tokens": 1,
+    "completion_tokens": 1,
+    "total_tokens": 2
+   },
+   "bytes": 785,
+   "seconds": 0.0,
+   "at": "2026-11-30T11:03:46Z"
+  },
+  {
+   "result": "fake",
+   "n": 0,
+   "model": "fake-brain",
+   "peer_pid": 3229345,
+   "status": 200,
+   "stream": true,
+   "messages": 4,
+   "tools": 4,
+   "usage": {
+    "prompt_tokens": 1,
+    "completion_tokens": 1,
+    "total_tokens": 2
+   },
+   "bytes": 763,
+   "seconds": 0.0,
+   "at": "2026-11-30T11:03:46Z"
+  },
+  {
+   "result": "fake",
+   "n": 0,
+   "model": "fake-brain",
+   "peer_pid": 3229345,
+   "status": 200,
+   "stream": true,
+   "messages": 6,
+   "tools": 4,
+   "usage": {
+    "prompt_tokens": 1,
+    "completion_tokens": 1,
+    "total_tokens": 2
+   },
+   "bytes": 745,
+   "seconds": 0.0,
+   "at": "2026-11-30T11:03:46Z"
+  },
+  {
+   "result": "fake",
+   "n": 0,
+   "model": "fake-brain",
+   "peer_pid": 3229345,
+   "status": 200,
+   "stream": true,
+   "messages": 8,
+   "tools": 4,
+   "usage": {
+    "prompt_tokens": 1,
+    "completion_tokens": 1,
+    "total_tokens": 2
+   },
+   "bytes": 788,
+   "seconds": 0.0,
+   "at": "2026-11-30T11:03:46Z"
+  },
+  {
+   "result": "fake",
+   "n": 0,
+   "model": "fake-brain",
+   "peer_pid": 3229345,
+   "status": 200,
+   "stream": true,
+   "messages": 10,
+   "tools": 4,
+   "usage": {
+    "prompt_tokens": 1,
+    "completion_tokens": 1,
+    "total_tokens": 2
+   },
+   "bytes": 605,
+   "seconds": 0.0,
+   "at": "2026-11-30T11:03:48Z"
+  }
+ ],
+ "pi_fake_guard": {
+  "assistant": 5,
+  "errors": [],
+  "models": [
+   "fake-brain"
+  ],
+  "tools": [
+   {
+    "tool": "bash",
+    "args": {
+     "command": "/opt/pipack/show.py --short; echo PI_PROVIDER=$PI_PROVIDER"
+    }
+   },
+   {
+    "tool": "write",
+    "args": {
+     "path": "fake-hello.txt",
+     "content": "hi\n"
+    }
+   },
+   {
+    "tool": "bash",
+    "args": {
+     "command": "cat fake-hello.txt"
+    }
+   },
+   {
+    "tool": "bash",
+    "args": {
+     "command": "echo before-sleep; sleep 30; echo after-sleep",
+     "timeout": 2
+    }
+   }
+  ],
+  "ends": [
+   {
+    "tool": "bash",
+    "error": false,
+    "text": "cgroup: 0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-3225365.scope/p-pi-2/p-pi.xf7cd6289-63/self\npid 299, parent chain: 299 show.py <- 298 bash <- 1 aos-daemon\ncwd: /work; PI_MODEL in env: True\nPI_PROVIDER=fake\n"
+   },
+   {
+    "tool": "write",
+    "error": false,
+    "text": "Successfully wrote to fake-hello.txt"
+   },
+   {
+    "tool": "bash",
+    "error": false,
+    "text": "hi\n"
+   },
+   {
+    "tool": "bash",
+    "error": true,
+    "text": "before-sleep\n/.aos/exec: stopped by signal 15 (the proc x82aeff18 was killed)\n\n\nCommand timed out after 2 seconds"
+   }
+  ],
+  "final": "FAKE DONE (scripted fake brain)",
+  "usage": [
+   2,
+   2,
+   2,
+   2,
+   2
+  ]
+ },
+ "pi_fake_plain": {
+  "assistant": 5,
+  "errors": [],
+  "models": [
+   "fake-brain"
+  ],
+  "tools": [
+   {
+    "tool": "bash",
+    "args": {
+     "command": "/opt/pipack/show.py --short; echo PI_PROVIDER=$PI_PROVIDER"
+    }
+   },
+   {
+    "tool": "write",
+    "args": {
+     "path": "fake-hello.txt",
+     "content": "hi\n"
+    }
+   },
+   {
+    "tool": "bash",
+    "args": {
+     "command": "cat fake-hello.txt"
+    }
+   },
+   {
+    "tool": "bash",
+    "args": {
+     "command": "echo before-sleep; sleep 30; echo after-sleep",
+     "timeout": 2
+    }
+   }
+  ],
+  "ends": [
+   {
+    "tool": "bash",
+    "error": false,
+    "text": "cgroup: 0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-3225365.scope/p-pi-2/p-pi.x1133cf18-66/self\npid 332, parent chain: 332 show.py <- 331 bash <- 1 aos-daemon\ncwd: /work; PI_MODEL in env: False\nPI_PROVIDER=\n"
+   },
+   {
+    "tool": "write",
+    "error": false,
+    "text": "Successfully wrote to fake-hello.txt"
+   },
+   {
+    "tool": "bash",
+    "error": false,
+    "text": "hi\n"
+   },
+   {
+    "tool": "bash",
+    "error": true,
+    "text": "before-sleep\n\n\nCommand timed out after 2 seconds"
+   }
+  ],
+  "final": "FAKE DONE (scripted fake brain)",
+  "usage": [
+   2,
+   2,
+   2,
+   2,
+   2
+  ]
+ },
+ "ledger": [
+  {
+   "result": "sent",
+   "n": 1,
+   "model": "chatgpt-gpt-6-luna-nothink",
+   "peer_pid": 3230132,
+   "status": 200,
+   "stream": true,
+   "messages": 2,
+   "tools": 4,
+   "usage": {
+    "completion_tokens": 27,
+    "prompt_tokens": 2596,
+    "total_tokens": 2623,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    },
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    }
+   },
+   "bytes": 4615,
+   "seconds": 2.49,
+   "at": "2026-11-30T11:03:52Z"
+  },
+  {
+   "result": "sent",
+   "n": 2,
+   "model": "chatgpt-gpt-6-luna-nothink",
+   "peer_pid": 3230132,
+   "status": 200,
+   "stream": true,
+   "messages": 4,
+   "tools": 4,
+   "usage": {
+    "completion_tokens": 22,
+    "prompt_tokens": 2690,
+    "total_tokens": 2712,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    },
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    }
+   },
+   "bytes": 4249,
+   "seconds": 1.9,
+   "at": "2026-11-30T11:03:54Z"
+  },
+  {
+   "result": "sent",
+   "n": 3,
+   "model": "chatgpt-gpt-6-luna-nothink",
+   "peer_pid": 3231670,
+   "status": 200,
+   "stream": true,
+   "messages": 2,
+   "tools": 4,
+   "usage": {
+    "completion_tokens": 32,
+    "prompt_tokens": 2598,
+    "total_tokens": 2630,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    },
+    "prompt_tokens_details": {
+     "cached_tokens": 2432
+    }
+   },
+   "bytes": 5942,
+   "seconds": 2.31,
+   "at": "2026-11-30T11:03:57Z"
+  },
+  {
+   "result": "sent",
+   "n": 4,
+   "model": "chatgpt-gpt-6-luna-nothink",
+   "peer_pid": 3231670,
+   "status": 200,
+   "stream": true,
+   "messages": 4,
+   "tools": 4,
+   "usage": {
+    "completion_tokens": 9,
+    "prompt_tokens": 2642,
+    "total_tokens": 2651,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    },
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    }
+   },
+   "bytes": 1616,
+   "seconds": 1.54,
+   "at": "2026-11-30T11:03:59Z"
+  }
+ ],
+ "pi_real_1": {
+  "assistant": 2,
+  "errors": [],
+  "models": [
+   "chatgpt-gpt-6-luna-nothink"
+  ],
+  "tools": [
+   {
+    "tool": "bash",
+    "args": {
+     "command": "uname -r; cat /proc/self/cgroup"
+    }
+   }
+  ],
+  "ends": [
+   {
+    "tool": "bash",
+    "error": false,
+    "text": "6.18.63-3-MANJARO\n0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-3225365.scope/p-pi-2/p-pi.xef5b803d-69/self\n"
+   }
+  ],
+  "final": "The Linux kernel version is `6.18.63-3-MANJARO`.",
+  "usage": [
+   2623,
+   2712
+  ]
+ },
+ "pi_real_2": {
+  "assistant": 2,
+  "errors": [],
+  "models": [
+   "chatgpt-gpt-6-luna-nothink"
+  ],
+  "tools": [
+   {
+    "tool": "bash",
+    "args": {
+     "command": "printf 'hi' > hello.txt && cat hello.txt",
+     "timeout": 10
+    }
+   }
+  ],
+  "ends": [
+   {
+    "tool": "bash",
+    "error": false,
+    "text": "hi"
+   }
+  ],
+  "final": "It printed `hi`.",
+  "usage": [
+   2630,
+   2651
+  ]
+ }
+}

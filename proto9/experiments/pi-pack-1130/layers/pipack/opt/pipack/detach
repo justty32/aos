@@ -1,0 +1,27 @@
+#!/usr/bin/python3
+"""detach: "detach CMD [ARGS...]": a new session (out of the caller's process group), parent-death signal SIGTERM,
+then exec CMD. Used by aos-sh so that pi's SIGKILL to the group reaches /.aos/exec as a SIGTERM it can act on.
+(util-linux setpriv --pdeathsig does the same but fails in an aos-daemon proc: "keep process capabilities failed".)"""
+
+import ctypes
+import os
+import signal
+import sys
+
+PR_SET_PDEATHSIG = 1
+
+if len(sys.argv) < 2:
+    print("detach: usage: detach CMD [ARGS...]", file=sys.stderr)
+    sys.exit(2)
+ppid = os.getppid()
+os.setsid()
+if ctypes.CDLL(None, use_errno=True).prctl(PR_SET_PDEATHSIG, int(signal.SIGTERM), 0, 0, 0) != 0:
+    print("detach: prctl(PR_SET_PDEATHSIG): %s" % os.strerror(ctypes.get_errno()), file=sys.stderr)
+    sys.exit(125)
+if os.getppid() != ppid:   # the parent died before the signal was set: act as if it came
+    sys.exit(128 + signal.SIGTERM)
+try:
+    os.execv(sys.argv[1], sys.argv[1:])
+except OSError as e:
+    print("detach: %s: %s" % (sys.argv[1], e.strerror), file=sys.stderr)
+    sys.exit(126 if e.errno != 2 else 127)

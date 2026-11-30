@@ -1,0 +1,81 @@
+pi-pack-1130: Linux 6.18.63-3-MANJARO, 2026-11-30 19:03:31
+INFO  model  -- chatgpt-gpt-6-luna-nothink: listed by http://127.0.0.1:4000/v1
+PASS  pack build: init, pi, tool (inside pi) in 170 ms; pi's /.aos/exec is the scenario's entry.py  -- net none, layers base pipack + /usr + node + pi
+PASS  tool pack: /.aos/exec covered by no-exec (a command cannot start more siblings)
+    built /tmp/pipack1130-4ljsf032/packs/pi/pack.json in 18.6 ms | layers: base(static), pipack(static), usr(live), node(live), pi-coding-agent(live), launch.mjs(live), llmfake(live), llm(live), pi(live) | entries: 22 (bind 16, dev 1, proc 1, symlink 3, tmpfs 1) | winners: 0
+--- daemon up; the driver runs in the pi pack (log below)
+    pi.out: driver: up: pid 9, cwd /work
+    pi.out: driver: step facts done
+    pi.out: driver: step basics done
+    pi.out: driver: step cancel done
+    pi.out: driver: step latency done
+    pi.out: driver: pi fake-guard: rc 0 in 2.3 s; alive after: []
+    pi.out: driver: pi fake-plain: rc 0 in 2.3 s; alive after: ['x00cbdc21']
+    pi.out: driver: pi real-1: rc 0 in 4.7 s; alive after: []
+    pi.out: driver: pi real-2: rc 0 in 4.1 s; alive after: []
+    pi.out: driver: done; errors 0
+PASS  daemon exit 0 (init and agent ended well) in 28.4 s  -- rc 0; daemon stderr tail: aos-daemon: proc pi exited: code 0 | aos-daemon: proc init exited: code 0 | aos-daemon: exiting (init code 0, on_init_exit exit, exit_code init), code 0
+PASS  init: no errors  -- []
+PASS  driver: no errors  -- []
+PASS  child of pi: same cgroup as pi (.../p-pi-N/self), pi's pid in its parent chain  -- 0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-3225365.scope/p-pi-2/self
+PASS  through aos-sh: a sibling proc of its own (.../p-pi-N/p-pi.x<hex>-M/self), none of pi's processes in its parent chain  -- 0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-3225365.scope/p-pi-2/p-pi.x0806160c-4/self; chain 19 show.py <- 1 aos-daemon
+PASS  through aos-sh-plain: a sibling proc of its own (.../p-pi-N/p-pi.x<hex>-M/self), none of pi's processes in its parent chain  -- 0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-3225365.scope/p-pi-2/p-pi.xd212ef2d-3/self; chain 15 show.py <- 1 aos-daemon
+INFO  env: only in the child  -- ['AI_AGENT', 'MARK_FROM_PI', 'PI_CODING_AGENT', 'PI_MODEL', 'PI_PROVIDER', 'PI_SESSION_ID']
+INFO  env: only in the sibling (aos-sh-plain)  -- []
+INFO  env: same name, other value (child vs sibling)  -- ["AOS_NAME: 'pi' vs 'pi.xd212ef2d'"]
+INFO  env: aos-sh adds to the sibling  -- ['AI_AGENT', 'PI_CODING_AGENT', 'PI_MODEL', 'PI_PROVIDER', 'PI_SESSION_ID']
+PASS  cwd: the sibling starts in pi's cwd (/work/sub)  -- child /work/sub, sibling /work/sub
+PASS  files: the sibling sees what pi just wrote in /work and /home (same folders)  -- {"/work/from-pi.txt": "written by pi's side into /work", "/tmp/from-pi.txt": "ERR No such file or directory", "/home/from-pi.txt": "written by pi's side into /home", "/out/from-pi.txt": "ERR No such file or directory"}
+INFO  files: /tmp  -- child sees "written by pi's side into /tmp"; sibling sees 'ERR No such file or directory'; sibling /tmp has []
+INFO  stdin / tty  -- child stdin chr /dev/null, sibling stdin chr /dev/null; isatty child [False, False, False], sibling [False, False, False]
+INFO  namespaces (child vs sibling)  -- cgroup same; ipc differs; mnt differs; net same; pid same; uts same
+INFO  root folder  -- child ['.aos', 'aosreq', 'bin', 'dev', 'home', 'lib', 'lib64', 'llm', 'llmfake', 'node', 'opt', 'out', 'pi', 'pisb', 'proc', 'tmp', 'usr', 'work']; sibling ['.aos', 'aosreq', 'bin', 'dev', 'home', 'lib', 'lib64', 'llm', 'llmfake', 'node', 'opt', 'out', 'pi', 'pisb', 'proc', 'tmp', 'usr', 'work']
+PASS  PI_* session variables: lost through aos-sh-plain, passed on by aos-sh (through env in argv)
+PASS  plain: echo hi -> 'hi', exit 0  -- {'rc': 0, 'out': 'hi\n', 'err': '', 'ms': 16.52}
+PASS  plain: stdout and stderr kept apart, exit 7 comes back  -- {'rc': 7, 'out': 'out\n', 'err': 'err\n', 'ms': 16.83}
+PASS  plain: a command killed by SIGTERM -> 143  -- {'rc': 143, 'out': '', 'err': '', 'ms': 17.38}
+PASS  plain: 20000 lines of output come through  -- {'rc': 0, 'out': '20000\n108894\n', 'err': '', 'ms': 18.87}
+PASS  plain: stdin is NOT passed (the init's start has no stdin; known): cat reads nothing  -- '[cat rc=0]\n'
+PASS  guard: echo hi -> 'hi', exit 0  -- {'rc': 0, 'out': 'hi\n', 'err': '', 'ms': 27.19}
+PASS  guard: stdout and stderr kept apart, exit 7 comes back  -- {'rc': 7, 'out': 'out\n', 'err': 'err\n', 'ms': 26.04}
+PASS  guard: a command killed by SIGTERM -> 143  -- {'rc': 143, 'out': '', 'err': '', 'ms': 25.06}
+PASS  guard: 20000 lines of output come through  -- {'rc': 0, 'out': '20000\n108894\n', 'err': '', 'ms': 26.43}
+PASS  guard: stdin is NOT passed (the init's start has no stdin; known): cat reads nothing  -- '[cat rc=0]\n'
+PASS  bash (pi's own child, for comparison): stdin is passed
+PASS  cancel (SIGKILL to the group, as pi does) with aos-sh-plain: the sibling goes on running (it was swept by the driver afterwards)  -- alive 2 s after: ['x07195147']; rc -9
+PASS  cancel (SIGKILL to the group) with aos-sh (setsid + pdeathsig): the sibling is killed and forgotten  -- alive 2 s after: []; list []; rc -9
+PASS  SIGTERM to the group with aos-sh-plain: /.aos/exec kills and forgets the sibling  -- []
+INFO  latency bash -c true (child)  -- median 0.7 ms, p90 1.0, min 0.6 (n 15)
+INFO  latency /.aos/exec /bin/true  -- median 18.3 ms, p90 40.6, min 16.1 (n 15)
+INFO  latency aos-sh-plain -c true  -- median 17.8 ms, p90 43.5, min 16.8 (n 15)
+INFO  latency aos-sh -c true  -- median 28.8 ms, p90 53.2, min 25.1 (n 15)
+PASS  latency measured
+INFO  latency: the init's ctl start for one sibling  -- median 2.33 ms (n 68)
+PASS  pi starts inside the pack: --version  -- 1.5.2
+PASS  pi --help
+PASS  pi (fake brain, shellPath guard): ran, exit 0, 5 model turns, no error  -- rc 0, assistant 5, errors [], 2.3 s
+PASS  pi (guard): its bash tool's command ran as a sibling (cgroup .../p-pi.x<hex>-M/self)  -- cgroup: 0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-3225365.scope/p-pi-2/p-pi.xf7cd6289-63/self | pid 299, parent chain: 299 show.py <- 298 bash <- 1 aos-daemon | cwd: /work; PI_MODEL in env: True | PI_PROVIDER=fake | 
+PASS  pi (guard): the sibling had pi's PI_PROVIDER (passed on by aos-sh)
+PASS  pi (guard): write tool then 'cat' through /.aos/exec sees the file  -- hi
+
+PASS  pi (guard): bash timeout 2 s on 'sleep 30': pi reports the timeout  -- before-sleep | /.aos/exec: stopped by signal 15 (the proc x82aeff18 was killed) |  |  | Command timed out after 2 seconds
+PASS  pi (guard): after pi's timeout kill, nothing of pi's is left alive at the init  -- []
+PASS  pi (fake brain, shellPath plain): ran, exit 0, 5 model turns, no error  -- rc 0, assistant 5, errors [], 2.3 s
+PASS  pi (plain): its bash tool's command ran as a sibling (cgroup .../p-pi.x<hex>-M/self)  -- cgroup: 0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-3225365.scope/p-pi-2/p-pi.x1133cf18-66/self | pid 332, parent chain: 332 show.py <- 331 bash <- 1 aos-daemon | cwd: /work; PI_MODEL in env: False | PI_PROVIDER= | 
+PASS  pi (plain): write tool then 'cat' through /.aos/exec sees the file  -- hi
+
+PASS  pi (plain): bash timeout 2 s on 'sleep 30': pi reports the timeout  -- before-sleep |  |  | Command timed out after 2 seconds
+PASS  pi (plain): after pi's timeout kill, the 'sleep 30' sibling is still alive (leak; swept)  -- ['x00cbdc21']
+PASS  init's record: every sibling is pack 'tool', parent 'pi', cgroup under pi's (68 of them)
+PASS  init: refused no connection (every request came from pi's own cgroup)  -- {}
+PASS  real: every request went to chatgpt-gpt-6-luna-nothink only (proxy ledger: 4 sent, 0 refused)
+PASS  real 1: pi exit 0, no model error, used bash (2 model turns, 4.7 s)  -- errors []; final: The Linux kernel version is `6.18.63-3-MANJARO`.
+PASS  real 1: the command ran as a sibling and the answer has the kernel version 6.18.63-3-MANJARO  -- final: The Linux kernel version is `6.18.63-3-MANJARO`.
+PASS  real 1: nothing left alive at the init after pi ended
+PASS  real 2: pi exit 0, no model error, used bash (2 model turns, 4.1 s)  -- errors []; final: It printed `hi`.
+PASS  real 2: hello.txt on the host holds 'hi' and the answer says so  -- file 'hi'; final: It printed `hi`.
+PASS  real 2: nothing left alive at the init after pi ended
+PASS  real: pi's model turns (4) == requests the proxy sent (4)
+INFO  real budget file  -- {"used": 4, "limit": 12}
+PASS  leftovers: none of this run's processes, mounts, temp folders  -- procs [] mounts 0 tmps []
+SUMMARY ok: 50 passed, 0 failed (real model part: ran)
