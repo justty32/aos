@@ -15,8 +15,10 @@
 namespace aos::exec {
 
 // ws＝旗標 --ws 的值（沒給＝"-"）。"-"／空＝沿用 $AOS_WS，沒設用 "."。不是資料夾 WsMissing。
-// 回工作區的絕對路徑（旗標給的才要在每讀完一份 .env 後蓋回去，呼叫者自己記）。
-std::string check_ws(const std::string& ws_flag);
+// 回工作區的絕對路徑（旗標給的才要在每讀完一份 .env 後蓋回去，呼叫者自己記）。from_cwd＝這次是用 "."（目前目錄）定的。
+// cwd_ws＝之前從呼叫者的目前目錄定出來的字串（第二輪審查 L-b）：一樣就不再照字串 stat——那個資料夾當時是從真正的目前目錄
+// 檢查過的，字串只是 getcwd 給的、可能是別的 mount namespace 裡的路徑（這邊沒有或是另一個）。
+std::string check_ws(const std::string& ws_flag, const std::string& cwd_ws, bool& from_cwd);
 
 // 讀目前目錄的 .env（呼叫者已經 cd 進 dir；dir 只拿來印。沒有＝什麼都不做），回 .env 設過的名字。讀不到、壞都是 DotenvBad（只印檔名和行號、不印值）。
 // override 假＝開始讀這份檔時環境裡已有的名字那一行跳過（格式照驗）；同一份檔裡同名照樣後者贏（10-22）。

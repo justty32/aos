@@ -46,6 +46,18 @@ bool lexists_at(int dirfd, const std::string& name) {
     return fstatat(dirfd, name.c_str(), &st, AT_SYMLINK_NOFOLLOW) == 0;
 }
 
+// 開／查不了的原因：ENOENT、ENOTDIR（＝不在）照舊只說找不到；fd 用完這類（EMFILE、ENFILE、ENOMEM）＝Internal；
+// 其他（EACCES、ELOOP、ENAMETOOLONG…）照舊是 otherwise 的代號，後面補 (原因)（第二輪審查 L-a）。
+Error open_failed(int err, const std::string& what, Error otherwise) {
+    if (err == EMFILE || err == ENFILE || err == ENOMEM) {
+        return Error{code::Internal, "cannot open " + what + ": " + std::strerror(err)};
+    }
+    if (err != 0 && err != ENOENT && err != ENOTDIR) {
+        otherwise.msg += " (" + std::string(std::strerror(err)) + ")";
+    }
+    return otherwise;
+}
+
 // 最後一段（basename）裡有沒有 `.`
 bool has_extension(const std::string& path) {
     size_t slash = path.rfind('/');
@@ -98,28 +110,33 @@ Located locate(const std::string& spec, const aos::Dir& base) {
     }
     std::optional<aos::Dir> where = aos::open_dir(base, dirpart);
     if (!where) {
-        throw missing(shown.str());
+        throw open_failed(errno, shown.str(), missing(shown.str()));
     }
     Located out;
-    if (is_dir_at(where->fd, name)) {
+    struct stat st;
+    int err = 0;
+    if (fstatat(where->fd, name.c_str(), &st, 0) != 0) {
+        err = errno;
+    }
+    if (err == 0 && S_ISDIR(st.st_mode)) {
         if (!s.pointer.empty()) {
             throw Error{code::EntryBad, "bad entry: a directory cannot take #/: " + spec};
         }
         std::optional<aos::Dir> d = aos::open_dir(*where, name);
         if (!d) {
-            throw missing(shown.str());
+            throw open_failed(errno, shown.str(), missing(shown.str()));
         }
         d->shown = shown;
         out.is_dir = true;
         out.dir = *d;
         return out;
     }
-    if (is_file_at(where->fd, name)) {
+    if (err == 0 && S_ISREG(st.st_mode)) {
     } else if (!lexists_at(where->fd, name) && !has_extension(s.path) && is_file_at(where->fd, name + ".json")) {
         name += ".json";
         shown.parts.back() += ".json";
     } else {
-        throw missing(shown.str());
+        throw open_failed(err, shown.str(), missing(shown.str()));
     }
     where->shown = shown.parent();
     out.dir = *where;
@@ -159,11 +176,16 @@ void mark(std::vector<aos::Id>& visited, const aos::Dir& dir) {
 
 }  // namespace
 
-Found hop(const std::string& spec, const aos::Dir& base, const std::string& ws_flag, bool dotenv_override, Chain& chain) {
+Found hop(const std::string& spec, const aos::Dir& base, const std::string& ws_flag, bool dotenv_override, Chain& chain,
+          std::string& cwd_ws) {
     Layer layer;
     layer.dotenv_override = dotenv_override;
     layer.flag_ws = !(ws_flag == "-" || ws_flag.empty());
-    std::string ws = check_ws(ws_flag);
+    bool from_cwd = false;
+    std::string ws = check_ws(ws_flag, cwd_ws, from_cwd);
+    if (from_cwd) {
+        cwd_ws = ws;
+    }
     layer.ws = ws;
     Located loc = locate(spec, base);
     setenv("AOS_WS", ws.c_str(), 1);   // proto8 在 setup_stack 裡 export；proto9 沒有 stack，同一個時間點在這裡做
@@ -195,6 +217,10 @@ Found hop(const std::string& spec, const aos::Dir& base, const std::string& ws_f
             for (size_t k = 0; k + 1 < parts.size(); ++k) {   // 多段的 $AOS_ENTRY（例 sub/run）：沿路的資料夾都走進去（由外到內）
                 std::optional<aos::Dir> nxt = aos::open_dir(d, parts[k]);
                 if (!nxt) {
+                    int e = errno;
+                    if (e == EMFILE || e == ENFILE || e == ENOMEM) {
+                        throw open_failed(e, join(d.shown.str(), parts[k]), Error{});
+                    }
                     throw Error{code::EntryMissing, "entry not found: " + join(d.shown.str(), want) + " (" + join(d.shown.str(), parts[k]) + " is not a directory)"};
                 }
                 if (!(nxt->id == d.id)) {   // . 不算走進新資料夾；走回走過的（例 sub/../sub/run）＝繞圈
@@ -207,7 +233,11 @@ Found hop(const std::string& spec, const aos::Dir& base, const std::string& ws_f
             if (is_dir_at(d.fd, last)) {   // 挑到資料夾＝走進去，照當下的 $AOS_ENTRY 再挑
                 std::optional<aos::Dir> nxt = aos::open_dir(d, last);
                 if (!nxt) {
-                    throw Error{code::EntryMissing, "entry not found: " + join(d.shown.str(), last) + " (" + std::strerror(errno) + ")"};
+                    int e = errno;
+                    if (e == EMFILE || e == ENFILE || e == ENOMEM) {
+                        throw open_failed(e, join(d.shown.str(), last), Error{});
+                    }
+                    throw Error{code::EntryMissing, "entry not found: " + join(d.shown.str(), last) + " (" + std::strerror(e) + ")"};
                 }
                 mark(visited, *nxt);
                 d = *nxt;

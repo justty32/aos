@@ -43,8 +43,10 @@ struct Layer {
 };
 
 // 一跳。spec 的相對路徑從 base（資料夾 fd，11-30 審過一輪後不再是字串）算；ws_flag＝這一跳的 --ws（沒給＝"-"）、dotenv_override＝這一跳的
-// --dotenv-override（轉向後的跳一律 "-"、false）。
-Found hop(const std::string& spec, const aos::Dir& base, const std::string& ws_flag, bool dotenv_override, Chain& chain);
+// --dotenv-override（轉向後的跳一律 "-"、false）。cwd_ws＝從呼叫者的目前目錄定出來的工作區字串（還沒有＝空；
+// 第一跳定了就記在這，之後的跳碰到同一個字串不再照字串檢查，見 check_ws）。
+Found hop(const std::string& spec, const aos::Dir& base, const std::string& ws_flag, bool dotenv_override, Chain& chain,
+          std::string& cwd_ws);
 
 // classify 的結果：種類＋值、入口在檔裡的指標（AOS_CO）、最後讀的那份 JSON .env key 設過的名字（一份都沒讀＝沒有）。
 struct Classified {

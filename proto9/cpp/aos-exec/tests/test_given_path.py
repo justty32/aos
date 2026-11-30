@@ -51,6 +51,10 @@ class ProcCwd(TmpCase):
         self.inside('json/cmd.json', {'c': 'echo "$(cat ./marker)" "$@" "CF=$AOS_CF" "CD=$AOS_CD"'})
         self.inside('json/marker', 'inner-json')
         self.inside('redir/_entry', '"../prog"')
+        # $0 test (review 2): prints $0 and whether $0 still opens this very file from the entry's cwd
+        self.inside('zero/_entry', '#!/bin/sh\necho "self=$0"; grep -q inner-zero "$0" && echo reread-ok || echo reread-bad\n# inner-zero\n', True)
+        if self.decoy:
+            self.put('inner/k/zero/_entry', '#!/bin/sh\necho DECOY\n# decoy-zero\n', True)
 
     def stop(self):
         self.helper.kill()   # our own child only
@@ -106,6 +110,21 @@ class ProcCwd(TmpCase):
         # AOS_WS given: the default workspace (the caller's cwd) is the getcwd string too, which the next hop
         # checks again and which on this side is the empty or decoy folder (not fixed, see README)
         code, out, err = self.run_('redir', 'h', cwd=self.k, extra={'AOS_WS': str(self.d)})
+        self.assertEqual((code, err), (0, ''))
+        self.assertTrue(out.startswith('inner h CF='), out)
+
+    def test_dollar0_through_the_magic_link(self):
+        # review 2 (11-30): given /proc/<pid>/cwd/... the string leads to the same file from here: $0 is that string
+        self.assertEqual(self.run_(self.k + '/zero'), (0, 'self=%s/zero/_entry\nreread-ok' % self.k, ''))
+        # standing inside (M2): the getcwd string is not the same file from here, so ./_entry; either way the right
+        # file runs and $0 opens it from the entry's cwd
+        self.assertEqual(self.run_('zero', cwd=self.k), (0, 'self=./_entry\nreread-ok', ''))
+
+    def test_relative_redirect_from_a_cwd_inside_default_ws(self):
+        # L-b (review 2): no AOS_WS; the default workspace (the caller's cwd) was checked again by the next hop through
+        # its getcwd string (WsMissing here, or a decoy). Now it is checked through the cwd itself; the exported
+        # AOS_WS is still the getcwd string (cannot name the other namespace's folder from here; README)
+        code, out, err = self.run_('redir', 'h', cwd=self.k)
         self.assertEqual((code, err), (0, ''))
         self.assertTrue(out.startswith('inner h CF='), out)
 

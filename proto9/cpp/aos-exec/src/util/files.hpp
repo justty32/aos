@@ -11,6 +11,7 @@
 
 #include "util/io.hpp"
 
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -53,10 +54,12 @@ Shown shown_cwd();
 Shown shown_walk(const Shown& base, int basefd, const std::string& rel);
 
 // 一個資料夾：fd＝O_PATH|O_DIRECTORY|O_CLOEXEC（AT_FDCWD 也可以），shown＝照給的路徑，id＝身分。
+// 第二輪審查（L-a）：fd 由 own 共用持有，最後一份 Dir 不用了就關，往下走、轉向時舊的資料夾 fd 不留到 exec（ulimit -n 低也走得深）。
 struct Dir {
     int fd = -1;
     Shown shown;
     Id id;
+    std::shared_ptr<const int> own;
 };
 
 // 從 base 開 rel（要是資料夾）；開不了回 nullopt、errno 留著（ENOENT、ENOTDIR、EACCES…）。

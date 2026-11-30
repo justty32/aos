@@ -131,6 +131,14 @@ Shown shown_walk(const Shown& base, int basefd, const std::string& rel) {
     return out;
 }
 
+// 關 fd 的持有者（最後一份 Dir 不用了就關）
+static std::shared_ptr<const int> owned(int fd) {
+    return std::shared_ptr<const int>(new int(fd), [](const int* p) {
+        close(*p);
+        delete p;
+    });
+}
+
 std::optional<Dir> open_dir(const Dir& base, const std::string& rel) {
     int fd = openat(base.fd, rel.c_str(), O_PATH | O_DIRECTORY | O_CLOEXEC);
     if (fd < 0) {
@@ -138,6 +146,7 @@ std::optional<Dir> open_dir(const Dir& base, const std::string& rel) {
     }
     Dir out;
     out.fd = fd;
+    out.own = owned(fd);
     out.shown = shown_walk(base.shown, base.fd, rel);
     out.id = id_at(fd, "");
     return out;
@@ -150,6 +159,7 @@ Dir cwd_dir() {
     if (out.fd < 0) {
         throw Error{code::Internal, std::string("cannot open the current directory: ") + std::strerror(errno)};
     }
+    out.own = owned(out.fd);
     out.id = id_at(out.fd, "");
     return out;
 }

@@ -59,9 +59,10 @@ static int run(const std::vector<std::string>& argv) {
         bool dotenv_override = cli.opts.count("dotenv_override") > 0;
         aos::Dir base = aos::cwd_dir();   // 11-30 審過一輪後：相對的 XXX 從真正的目前目錄（fd）算，不從 getcwd 的字串（審查 M2）
         Chain chain;
+        std::string cwd_ws;
         int redirects = 0;
         while (true) {
-            Found found = hop(spec, base, ws, dotenv_override, chain);
+            Found found = hop(spec, base, ws, dotenv_override, chain, cwd_ws);
             if (found.kind != Kind::Redirect) {
                 return launch(found, args);
             }

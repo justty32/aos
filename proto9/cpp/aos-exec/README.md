@@ -76,11 +76,11 @@ argv 陣列的 `argv[0]` 帶 `/` 又 exec 不了時，會在前面插 `aos-exec`
 
 ### 審過一輪之後（11-30）
 
-一輪唯讀審查找到兩個中風險、四個低風險，都有重現。狀態：**改了、有測試、審過一輪（兩個中風險修了、未再審）**。
+一輪唯讀審查找到兩個中風險、四個低風險，都有重現。狀態見下一節〈審過兩輪之後〉。
 
 | 審查 | 問題 | 現在怎樣 |
 |---|---|---|
-| M1（中） | 存起來的路徑字串在每次 cd 之後又照字面走一次，經 aos-exec **自己的** `/proc/self/cwd`、`/proc/<自己的 pid>/cwd` 的路徑中途變了意思：`aos-exec /proc/self/cwd/p` 給 `EntryMissing`；有 `p/p/_entry` 時默默跑了裡面那個、配的是外面的 `.env` | 資料夾一律用 fd：`openat(…, O_PATH\|O_DIRECTORY)` 開一次、`fchdir` 進去，之後這一跳的找檔（`.env`、`$AOS_ENTRY` 一段段、入口檔、`.json` 補找、種類、讀 JSON）都從那個 fd（或 cd 之後的目前目錄）算；exec 走 `./名字`（`execvp` 帶 `/` 不找 PATH，`#!` 與沒 `#!` 退回 sh 都照舊；pid、argv0 的規矩、結束碼不變）。字串轉向的下一跳從寫著它的檔所在資料夾的 fd 算。argv 陣列與 JSON `.env` key 的 `$ref` 起點給相對的 `.`，不接成絕對字串 |
+| M1（中） | 存起來的路徑字串在每次 cd 之後又照字面走一次，經 aos-exec **自己的** `/proc/self/cwd`、`/proc/<自己的 pid>/cwd` 的路徑中途變了意思：`aos-exec /proc/self/cwd/p` 給 `EntryMissing`；有 `p/p/_entry` 時默默跑了裡面那個、配的是外面的 `.env` | 資料夾一律用 fd：`openat(…, O_PATH\|O_DIRECTORY)` 開一次、`fchdir` 進去，之後這一跳的找檔（`.env`、`$AOS_ENTRY` 一段段、入口檔、`.json` 補找、種類、讀 JSON）都從那個 fd（或 cd 之後的目前目錄）算；exec 走 `./名字`（`execvp` 帶 `/` 不找 PATH，`#!` 與沒 `#!` 退回 sh 都照舊；pid、argv0 的規矩、結束碼不變；第二輪審查後改回一般情形 exec 絕對路徑，見下一節）。字串轉向的下一跳從寫著它的檔所在資料夾的 fd 算。argv 陣列與 JSON `.env` key 的 `$ref` 起點給相對的 `.`，不接成絕對字串 |
 | M2（中） | 呼叫者站在別的 mount namespace 的資料夾裡（`cd /proc/<PID>/cwd` 之後）時，相對的 XXX 接的是 `getcwd()` 的字串，那是對方那邊的路徑：`aos-exec prog`、`./prog/_entry` 跑到呼叫者這邊同路徑的假檔，沒有就 `EntryMissing` | 相對的 XXX 從目前目錄的 fd（`open(".")`）算，不從字串算 |
 | L1（低） | 捷徑檔直接當 XXX 讀的是捷徑所在資料夾的 `.env`，README 沒寫、沒測試 | 照新規則，寫進上面〈規則〉、加測試 |
 | L2（低） | 硬連結：同一個檔放在兩個資料夾，相對路徑的意思不同，卻被當成轉向繞圈／`$ref` 繞圈 | 繞圈比「在哪個資料夾拿到（身分）＋哪個檔（身分）＋指標」；同一個資料夾裡經硬連結繞回來照樣是繞圈（有測試）。另加轉向次數上限 **64**【擬】：超過＝`EntryBad bad entry: too many redirects (more than 64): <檔>`（以前沒有上限；繞圈偵測不認跨資料夾的同一個檔之後，靠它保證停得下來）。`$ref` 沒加上限：資料夾、檔、指標都是有限的，鏈一定會撞到同一組 |
@@ -92,15 +92,36 @@ argv 陣列的 `argv[0]` 帶 `/` 又 exec 不了時，會在前面插 `aos-exec`
 這輪多了或變差的、要知道的：
 
 - **經自己的 `/proc/self/cwd` 給的 XXX**：`AOS_CF`／`AOS_CD` 是照給的字串（例 `/proc/self/cwd/p/_entry`），入口那邊的 `/proc/self/cwd` 已經是 `p` 了，所以那個字串在入口裡指的是別的地方（`p/p/_entry`）。入口要找自己資料夾的檔用相對路徑（cwd 是對的）。
-- **呼叫者在別的 mount namespace 裡、給相對的 XXX（M2 那種）**：入口跑的是對的，但 `AOS_CF`／`AOS_CD` 是對方那邊的路徑字串，在入口這邊指到別的地方（同路徑的假資料夾，或不存在）。**工作區沒改**：沒給 `--ws`／`AOS_WS` 時工作區＝`getcwd()` 的字串，有字串轉向時下一跳會再檢查一次它在不在，這邊沒有就 `WsMissing`、有假的就用假的（測試裡那條明給 `AOS_WS` 繞開）。
+- **呼叫者在別的 mount namespace 裡、給相對的 XXX（M2 那種）**：入口跑的是對的，但 `AOS_CF`／`AOS_CD` 是對方那邊的路徑字串，在入口這邊指到別的地方（同路徑的假資料夾，或不存在）。**工作區**：沒給 `--ws`／`AOS_WS` 時工作區＝`getcwd()` 的字串，有字串轉向時下一跳會再檢查一次它在不在，這邊沒有就 `WsMissing`、有假的就用假的（測試裡那條明給 `AOS_WS` 繞開）。第二輪審查後下一跳不再照字串檢查，見下一節 L-b。
 - **argv 陣列裡 `$ref` 的錯誤訊息**：路徑變成相對的（從入口檔所在的資料夾算，例 `$ref cannot read nope.json`），後面多一句 `(relative paths count from <AOS_CD>)`。`$ref` 繞圈的訊息也印相對路徑。`resolve-check`（測試小工具）給的起點是絕對的，訊息不變。
 - **轉向的絕對目標經 `/proc/self/cwd`**：在那一刻的 cwd（寫著轉向的檔所在的資料夾）算，跟核心在那一刻開它一樣。
-- **fd 沒關**：一跳開幾個 `O_PATH` 的 fd，帶 `O_CLOEXEC`，exec 時自動關；跳數有上限，資料夾繞圈會被擋，數量有限。
+- **fd 沒關**：一跳開幾個 `O_PATH` 的 fd，帶 `O_CLOEXEC`，exec 時自動關；跳數有上限，資料夾繞圈會被擋，數量有限。（第二輪審查後改成用不到就關，見下一節 L-a。）
 - `.md` 照寫的名字判斷、捷徑後面的 `..` 是指到的資料夾的上一層，這兩條照舊，這輪補了測試。
 
 測試：`tests/test_given_path.py` 17→40 條（多 23 條：M1 五條〔資料夾、經自己 pid、檔、JSON argv 帶 `$ref`、轉向，旁邊都放了會跑錯的 `p/p`〕；M2 三條×兩組〔相對的 `prog`、`./prog/_entry`（一條兩個 subTest）、相對的轉向、`/proc/<PID>/cwd` 正下方的 `$ref "../top.json"`〕；L4 五條〔尾巴 `/`、進不去的 `priv/..`、根的 `..`、捷徑後面的 `..`、真資料夾的 `..` 摺掉〕；L1 一條；`.md` 照寫的名字兩條；L2 四條〔轉向、`$ref` 經別的資料夾的硬連結、同資料夾硬連結照樣是繞圈、轉向上限〕）。先寫測試、程式還沒改時對 HEAD（eed3eecd5）跑：115 條 95 過、20 敗（16 個測試方法；subTest 各算一次），敗的正是 M1、M2、L2、L4 那些；`.md`、L1、根與捷徑的 `..`、同資料夾硬連結那 7 條本來就過（補的是釘住現狀）。沒有 `unshare -Urm` 的機器 `/proc/<PID>/cwd` 那兩組現在共 18 條會 skip。改了之後 115 條全過（`make test` 與 `TMPDIR=~/.aos/scratch/aos-exec-1130` 各跑一次）。kernel-exec-1129 的 `run.py` 照舊 32 過、0 敗（跑完把它改寫的 `results/run.json` 還原）。程式由 opus 子 agent 寫，未再審。
 
-## 測試（11-25 最後一次：75 條，75 過、0 敗；11-30：92 條，92 過、0 敗；11-30 審過一輪後：115 條，115 過、0 敗）
+### 審過兩輪之後（11-30）
+
+第二輪唯讀審查（看上一節改的）：沒有高風險，一個中風險（M-new，有重現），三個低風險。狀態：**改了、有測試、審過兩輪（第二輪一個中風險修了、未再審）**。
+
+| 審查 | 問題 | 現在怎樣 |
+|---|---|---|
+| M-new（中） | 上一節改成 exec `./名字` 之後，`#!` 腳本與沒 `#!` 的腳本拿到的 `$0` 變成相對的 `./_entry`（以前是入口的絕對路徑）：先 cd 再讀 `"$0"` 的腳本讀不到；python 的 `sys.argv[0]` 也是 `./py`；`/proc/<pid>/cmdline` 從 `/bin/sh /…/e/ps` 變 `/bin/sh ./ps`，`ps`、`pgrep -f` 看不出是哪個入口。ELF 的 `argv[0]` 本來就是 `./名字`，不受影響 | 【擬】exec 的路徑改成：照給的絕對路徑（`AOS_CF` 那個字串，`found.file`）**現在從這裡走、跟從資料夾 fd 找到的是同一個檔**（`stat` 那個字串與 `fstatat(資料夾 fd, 名字)` 的 `st_dev`＋`st_ino` 一樣）就 exec 它；不一樣或走不到（經 aos-exec 自己的 `/proc/self/cwd`、呼叫者站在別的 mount namespace 裡給相對的 XXX 這類）才退回 `./名字`。`argv[0]` 照舊一律 `./名字`。所以一般情形 `$0`、`sys.argv[0]`、cmdline 跟 eed3eecd5 之前一樣是絕對路徑；經別隻 proc 的 `/proc/<PID>/cwd/…` 給的，`$0` 就是那個字串（從入口那邊照樣開得到同一個檔） |
+| L-a（低） | (1) `locate` 開不了資料夾一律說 `entry not found`，蓋掉 `EMFILE`、`EACCES`；(2) 資料夾 fd 一路留到 exec，`ulimit -n` 低時，很深的資料夾（1100 層 `_entry` 資料夾、ulimit 1024）或 64 次轉向（ulimit 64）失敗，以前的程式可以 | (1) 不在（`ENOENT`、`ENOTDIR`）照舊；fd 用完（`EMFILE`、`ENFILE`、`ENOMEM`）＝`Internal cannot open <路徑>: Too many open files`；其他（`EACCES`、`ELOOP`…）照舊 `EntryMissing`，後面多 `(Permission denied)` 這類原因。(2) `Dir` 的 fd 改成共用持有，最後一份不用了就關：往下走、轉向時上一層的 fd 關掉，繞圈偵測只留記下的身分。1100 層＠ulimit 1024、64 次轉向＠ulimit 64 現在都跑得起來（手動各試一次）；ulimit 5 以下才跑不了 |
+| L-b（低） | 沒給 `--ws`／`AOS_WS`、呼叫者的目前目錄在別的 mount namespace 裡：`AOS_WS` 是 `getcwd()` 的字串，在呼叫者這邊指到別的資料夾（有同路徑的假資料夾就默默用它；有字串轉向時下一跳照字串再檢查一次，沒有就 `WsMissing`） | 修了一半：第一跳從真正的目前目錄（`.`）檢查工作區，記下那個字串；之後的跳碰到同一個字串就不再照字串 `stat`，所以不會再 `WsMissing`。**`AOS_WS` 的值照舊是 `getcwd()` 的字串**，在這種情形下指的是呼叫者這邊同路徑的資料夾（不存在或是假的）：從這邊沒有一條普通路徑能指到對方 mount namespace 裡的那個資料夾（`/proc/self/cwd` 會跟著入口的 cd 變、`/proc/<aos-exec 的 pid>/fd/N` exec 時就關了），所以沒辦法給一個對的字串。要正確就明給 `--ws`／`AOS_WS` |
+| L-c（低，舊程式也一樣） | `$ref` 的鏈 60000 個檔把堆疊用完（當掉）；扇出的 `$ref` 陣列（每層 `[a, a]`）跑很久；每個 `$ref` 都重讀、重解析那份檔 | **沒改，只記在這**：`$ref` 沒有深度上限、沒有快取。加深度上限要動 `src/directive/`（跟 proto8 的 Python 規則共用），這輪不動。入口檔是自己人寫的，這幾種只在入口刻意寫壞時發生 |
+
+測試：新加 `tests/test_exec_path.py`（13 條：`$0` 絕對〔`#!`、沒 `#!`、相對的 XXX〕、python `sys.argv[0]`、`/proc/$$/cmdline`、先 cd 再讀 `"$0"`、捷徑入口拿捷徑的路徑、ELF 的 `argv[0]` 照舊 `./_entry`、經自己的 `/proc/self/cwd` 退回 `./_entry`、argv 陣列與插進去的 aos-exec 不變；ulimit 32 走 120 層資料夾、ulimit 24 轉 60 次、`EACCES` 印出原因）；`tests/test_given_path.py` 40→44 條（`ProcCwd` 與 `ProcCwdWithDecoy` 各多兩條：經 `/proc/<PID>/cwd` 的 `$0`〔給絕對的＝那個字串、站在裡面給相對的＝`./_entry`，兩種都跑對的檔、從入口的目前目錄讀 `"$0"` 讀得到自己〕、沒給 `AOS_WS` 站在裡面的字串轉向）。先寫測試、程式還沒改時對 HEAD（8d146a568）跑：132 條 118 過、14 敗（M-new 10 條、L-a 3 條、L-b 沒有假資料夾那條）；本來就過的 4 條（ELF、`/proc/self/cwd` 退回、L-b 有假資料夾那條〔默默用假的，`AOS_WS` 照舊指著它〕）是釘住現狀。改了之後 132 條全過（`TMPDIR=~/.aos/scratch/aos-exec-1130`）。kernel-exec-1129 的 `run.py` 照舊 32 過、0 敗（跑完把 `results/run.json` 還原）。
+
+這輪要知道的：
+
+- **捷徑入口的 `$0`**：是捷徑的路徑（`…/p/_entry`），跟 eed3eecd5 起的規則一致；eed3eecd5 之前是捷徑指到的實際路徑。ELF 的 `argv[0]` 是 `./捷徑的名字`（之前是 `./實際的名字`）。
+- **經自己的 `/proc/self/cwd`、或站在別的 mount namespace 裡給相對的 XXX**：`$0` 是 `./名字`，入口先 cd 到別處再讀 `"$0"` 會讀不到（要用 `$AOS_CD` 或不 cd）。這兩種的 `AOS_CF` 也指到別處（上一節）。
+- **檢查與 exec 之間**：比完身分到 exec 之間，那個絕對路徑上的東西被換掉，exec 到的是新的那個（跟 eed3eecd5 之前一樣；上一節「中途被換掉」那條）。
+- argv 陣列的 `argv[0]`（含插 aos-exec 的那條）照舊是寫的字（相對的從入口所在資料夾算），沒動；`$ref` 錯誤訊息是相對路徑那條（上一節）也沒改回來。
+- 程式由 opus 子 agent 改，未再審。
+
+## 測試（11-25 最後一次：75 條，75 過、0 敗；11-30：92 條，92 過、0 敗；11-30 審過一輪後：115 條，115 過、0 敗；審過兩輪後：132 條，132 過、0 敗）
 
 `make test` 跑 `tests/run.py`（unittest，只用這個夾 `build/bin/` 裡的兩支）。
 
@@ -110,7 +131,8 @@ argv 陣列的 `argv[0]` 帶 `/` 又 exec 不了時，會在前面插 `aos-exec`
 | `test_cli.py` | 6 | 旗標只認 XXX 前面、XXX 後原樣給入口（抄 proto8 `aos-util/tests/test_parse_cli.py` 的 `test_exec_args_stay_raw`）、`--`、`--help`、`ArgumentsBad`／`FlagUnknown`／`WsMissing` 的整行 |
 | `test_classify.py` | 6 | 抄 proto8 同名檔：種類看內容不只看 `+x`；`argv[0]` 是 `+x` 的 JSON 會插 aos-exec；其他 JSON 值 `EntryBad` |
 | `test_entry_missing.py` | 3 | 抄 proto8 同名檔（11-30 改了一條的期望，見上一節） |
-| `test_given_path.py` | 40 | 11-30 新加：入口照給的路徑開；審過一輪後多 23 條（見〈審過一輪之後〉） |
+| `test_given_path.py` | 44 | 11-30 新加：入口照給的路徑開；審過一輪後多 23 條（見〈審過一輪之後〉），兩輪後多 4 條（見〈審過兩輪之後〉） |
+| `test_exec_path.py` | 13 | 11-30 第二輪審查後新加：exec 的路徑（腳本的 `$0`、cmdline、ELF 的 `argv[0]`）、`ulimit -n` 低時走得深、開不了的原因（見〈審過兩輪之後〉） |
 | `test_ref_hash.py` | 6 | 抄 proto8 同名檔：入口裡的 `#/…` 指入口檔自己；原本用 inst 單子的兩條改成 argv 陣列 |
 | `test_kept.py` | 16 | 這一版新加，給之後砍東西當警報：`.env`（展開、不蓋／`--dotenv-override`、錯不印值、Unicode 空白、JSON `.env` key）、`AOS_ENTRY` 多段、資料夾贏 `.json`、`.json` 補找、`#/` 與 `AOS_CO`、兩種繞圈、轉向是新的一跳、插 aos-exec、PATH、結束碼、捷徑入口（11-30 改成留在捷徑所在的資料夾） |
 | `test_directive_hash.py`、`test_directive_spot.py`、`test_directive_md.py`、`test_directive_md_cases.py` | 9＋10＋6＋1 | 帶進來的指示詞程式：抄 proto8 `aos-directive/tests` 三份（經測試小工具 `resolve-check`，等於 aos-directive 命令列的瘦身版）、`aos-json/tests/test_md_cases.py` 的 get／missing 部分（共 77 個 md 案例） |

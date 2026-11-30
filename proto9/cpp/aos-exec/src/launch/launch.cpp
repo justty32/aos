@@ -82,15 +82,26 @@ static std::vector<std::string> argv_of(const Json& doc, const aos::RefBase& dir
 }
 
 int launch(const Found& found, const std::vector<std::string>& args) {
-    // hop 已經 fchdir 到 found.dir：入口就是目前目錄裡的 found.name。exec 走 "./名字"，跟檢查看的是同一個資料夾
-    // （11-30 審過一輪後；以前照印出來的路徑字串再走一次，經 /proc/self/cwd 會在 cd 之後變意思，審查 M1）。
+    // hop 已經 fchdir 到 found.dir：入口就是目前目錄裡的 found.name。argv[0] 一律 "./名字"（ELF 看到的，跟以前一樣）。
+    // exec 的路徑（#! 與沒 #! 的腳本拿到的 $0、/proc/<pid>/cmdline 裡那一格）：照給的絕對路徑（found.file，就是 AOS_CF 那個），
+    // 只要它現在從這裡走得到、而且跟從資料夾 fd 找到的是同一個檔（st_dev＋st_ino）——一般情形跟 eed3eecd5 之前一樣是絕對路徑。
+    // 走不到或是別的檔（經自己的 /proc/self/cwd、呼叫者站在別的 mount namespace 裡給相對的 XXX 這類，審查 M1、M2）才退回 "./名字"
+    // （第二輪審查 M-new，11-30）。
     std::vector<std::string> argv;
     std::string here = "./" + found.name;
     if (found.kind == Kind::Executable) {
+        std::string prog = here;
+        struct stat by_name;
+        struct stat by_fd;
+        if (found.file.starts_with('/') && stat(found.file.c_str(), &by_name) == 0
+            && fstatat(found.dir.fd, found.name.c_str(), &by_fd, 0) == 0 && by_name.st_dev == by_fd.st_dev
+            && by_name.st_ino == by_fd.st_ino) {
+            prog = found.file;
+        }
         argv.push_back(here);
         argv.insert(argv.end(), args.begin(), args.end());
         std::vector<char*> cargv = c_argv(argv);
-        exec_vp(here, cargv, found.file);
+        exec_vp(prog, cargv, found.file);
     }
     argv = argv_of(found.doc, aos::RefBase{".", found.name}, found.dir.shown.str());
     argv.insert(argv.end(), args.begin(), args.end());
