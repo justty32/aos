@@ -1,0 +1,1 @@
+root kernel recipe (aos-boot-1130): running its entry starts a new aos-daemon (init = sleep) in the foreground; the daemon prints "export AOS_ROOT=/proc/<PID>/cwd" on stdout. Its entry takes no CMD: it boots, it does not start a proc in a running kernel.

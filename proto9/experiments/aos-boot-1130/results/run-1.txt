@@ -1,0 +1,54 @@
+scratch /home/lorkhan/.aos/scratch/aos-boot-1130/run-k7lqzu54
+PASS L1 root/ has the kernel layout: .aos/exec, .aos/interfaces/aos/description, .aos/interfaces/aos/exec/format
+     files: .aos/exec, .aos/interfaces/aos/description, .aos/interfaces/aos/exec/format, _entry, daemon.json (30 lines in all)
+PASS B1 aos-exec root/ boots: the first line on stdout is export AOS_ROOT=/proc/<PID>/cwd (56.5 ms)
+     line 'export AOS_ROOT=/proc/1235602/cwd'
+     log: aos-daemon: ready: pid 1235602, landlock ABI 7, cgroup /sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1235596.scope
+PASS B2 foreground: aos-exec's PID is the daemon's launcher (aos-exec exec'd aos-daemon), the daemon is its child; init is up
+     aos-exec pid 1235596, daemon pid 1235602 (ppid 1235596), procs ['init']; init_state when the line came: starting, alive at 59.1 ms
+PASS B3 what aos-exec ran: root/_entry (".aos/exec") -> root/.aos/exec (JSON argv) = aos-daemon ../daemon.json, cwd root/.aos
+     launcher cmdline ['/home/lorkhan/repo/aos/proto9/cpp/aos-daemon/build/bin/aos-daemon', '/home/lorkhan/repo/aos/proto9/experiments/aos-boot-1130/root/.aos/../daemon.json']; cwd /home/lorkhan/repo/aos/proto9/experiments/aos-boot-1130/root/.aos
+PASS K1 aos-run /bin/sh --kernel $AOS_ROOT: a top-level proc of that daemon, output and exit 7 back
+     rc 7: hi
+     0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1235596.scope/p-exec-1235610-67bdf74e-2/self
+     aos-run: note: running /proc/1235602/cwd's entry as you (uid 1000); whoever can write that directory decides what runs
+PASS K2 aos-run /usr/bin/true --kernel $AOS_ROOT: exit 0
+     rc 0 aos-run: note: running /proc/1235602/cwd's entry as you (uid 1000); whoever can write that directory decides what runs
+PASS K3 aos-run CMD --kernel $AOS_ROOT/procs/init: started inside init's pack (start -in), no /aos, exit 4 back
+     rc 4: 0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1235596.scope/p-init-1/p-exec-1235619-ad1a3c57-4/self
+     ls: cannot access '/aos': No such file or directory
+     aos-run: note: running /proc/1235602/cwd/procs/init's entry as you (uid 1000); whoever can write that directory decides what runs
+PASS K4 after the calls only init is left in procs/ (the entry forgets what it started)
+     procs ['init']
+cost aos-run /usr/bin/true --kernel $AOS_ROOT: median 14.02 ms (min 13.36, max 15.51, 20/20)
+cost $AOS_ROOT/.aos/exec /usr/bin/true (no aos-run): median 2.04 ms (20/20)
+PASS B4 SIGTERM to aos-exec's PID (= the launcher) stops the daemon and init; exit 0
+     rc 0
+cost aos-exec root/ -> export line: median 10.0 ms (min 9.4, max 10.5, 5/5)
+cost aos-daemon root/daemon.json -> export line (no aos-exec): median 9.4 ms (5/5)
+PASS C1 every measured call and boot worked (20 aos-run, 20 .aos/exec, 5+5 boots)
+PASS R1 aos-run /usr/bin/true --kernel root/ (the recipe): the same call boots instead; the daemon refuses CMD as a second config file, exit 2, nothing left running
+     rc 2: aos-daemon: error: only one daemon config file may be given (../daemon.json, /usr/bin/true) (see aos-daemon --help)
+PASS R2 arguments after root/ go to the daemon as its flags: aos-exec root/ --cgroup off boots with cgroup off
+     cgroup: off (--cgroup off)
+PASS R3 booting twice gives two independent root kernels (two daemons, two AOS_ROOT)
+     /proc/1236142/cwd, /proc/1236156/cwd
+PASS R4 aos-exec root/.aos/exec (the kernel entry itself, no _entry) boots the same way
+     line 'export AOS_ROOT=/proc/1236197/cwd'
+PASS G1 eval "$(aos-exec root/ | head -n 1)" does not return while the daemon runs (it keeps stdout open); stopped by SIGTERM to that process group
+     after 3 s still waiting: True; output after SIGTERM: ''
+PASS G2 bash process substitution reads just the line: exec 3< <(aos-exec root/); read -r l <&3; eval "$l" works; kill $! stops it (147 ms in all)
+     rc 0: got /proc/1236714/cwd
+     rc=0
+     boot rc=0
+     aos-run: note: running /proc/1236714/cwd's entry as you (uid 1000); whoever can write that directory decides what runs
+PASS G3 terminal closed: the daemon started as a background job of the interactive shell is gone (SIGHUP)
+     daemon 1236748, launcher 1236737; log: aos-daemon: ready: pid 1236748, landlock ABI 7, cgroup /sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1236737.scope
+     aos-daemon: started init (pid 6, host pid 1236765, init)
+     aos-daemon: exiting (got SIGHUP), code 0
+PASS G4 terminal closed: the daemon started with setsid -f is still there and aos-run against it works (background mode with what exists)
+     daemon 1236749, launcher 1236739, aos-run rc 0 aos-run: note: running /proc/1236749/cwd's entry as you (uid 1000); whoever can write that directory decides what runs
+PASS G5 the setsid -f daemon stops by SIGTERM to its launcher (the PPID of the PID in the export line)
+PASS residue: no process naming this run or root/, no launcher alive, no scope of ours left
+     procs []; launchers []; scopes []
+SUMMARY 20 passed, 0 failed (20 checks)
