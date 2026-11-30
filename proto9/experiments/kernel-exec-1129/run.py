@@ -58,10 +58,14 @@ def write(p, text, mode=None):
         os.chmod(p, mode)
 
 
+BUILD_OUT = {}
+
+
 def build(out, *args):
-    rc, so, se, _ = sh([PACK, "build", "-q", "-o", out] + list(args))
+    rc, so, se, _ = sh([PACK, "build", "-o", out] + list(args))
     if rc != 0:
         raise SystemExit("pack build %s failed: %s%s" % (out, so, se))
+    BUILD_OUT[os.path.basename(out)] = so + se
     return json.load(open(os.path.join(out, "pack.json")))
 
 
@@ -190,26 +194,25 @@ def main():
                     "--rw", "/kreq=" + KREQ,
                     "--rw", "/kout=" + KOUT)
     os.makedirs(os.path.join(RW, "p5work"))
+    # 11-30: the in-sky entry is given to the pack tool (pack build --exec); until then run.py added a bind of its own
+    INSIDE_EXEC = os.path.join(EXP, "entries", "inside_exec.py")
     p5_pj = build(PK + "/p5", "--base", "/", hello, "--at", "%s=%s" % (EXP, EXP), "--at", "%s=%s" % (XBIN, XBIN),
-                  "--at", "/kreq=" + KREQ, "--at", "%s=%s" % (KERN, KERN), "--rw", "/work=" + os.path.join(RW, "p5work"))
+                  "--at", "/kreq=" + KREQ, "--at", "%s=%s" % (KERN, KERN), "--rw", "/work=" + os.path.join(RW, "p5work"),
+                  "--exec", INSIDE_EXEC)
     build(PK + "/kid", "--inside", PK + "/p5", "--pids", "16")
     build(PK + "/stack", "--base", "/", os.path.join(EXP, "layers", "l1"), os.path.join(EXP, "layers", "l2"),
           "--at", "%s=%s" % (EXP, EXP), "--at", "%s=%s" % (XBIN, XBIN))
-    # recipe entries
-    rec_entry = open(os.path.join(EXP, "entries", "recipe_entry.sh")).read().replace("@PACK@", PACK)
-    write(PK + "/rec1/.aos/exec", rec_entry, 0o755)
+    # recipe entries: rec1 keeps the OUT/.aos/exec pack build wrote (11-30; until then run.py wrote its own there);
+    # rec2 and rec3 replace it on purpose with a JSON-string redirect (2d-2f)
     for r in ("rec2", "rec3"):
-        write(PK + "/%s/.aos/exec" % r, json.dumps(os.path.relpath(KERN + "/root/.aos/exec", PK + "/%s/.aos" % r)) + "\n")
+        write(PK + "/%s/.aos/exec" % r, json.dumps(os.path.relpath(KERN + "/root/.aos/exec", PK + "/%s/.aos" % r)) + "\n", 0o644)
     write(PK + "/rec3/.aos/.env", "AOS_KERNEL_RECIPE=${AOS_CD}/..\n")
-    shutil.copy(os.path.join(EXP, "entries", "inside_exec.py"), PK + "/p5/aos/exec")   # in the sky: /.aos/pack/exec
-    os.chmod(PK + "/p5/aos/exec", 0o755)
 
     # ---- the daemon (init = kinit) ----
     init_cfg = {k: v for k, v in init_pj.items() if k != "description"}
     init_cfg.update({"name": "kinit", "argv": ["/usr/bin/python3", os.path.join(EXP, "procs", "kinit.py")], "cwd": "/",
                      "stderr": os.path.join(S, "kinit.err")})
-    init_cfg["env"] = dict(init_cfg["env"], KINIT_HOST_KOUT=KOUT,
-                           KINIT_EXEC_SRC=os.path.join(EXP, "entries", "inside_exec.py"))
+    init_cfg["env"] = dict(init_cfg["env"], KINIT_HOST_KOUT=KOUT)
     write(os.path.join(S, "init.json"), json.dumps(init_cfg))
     # the sky of a top-level proc: the root kernel next to the daemon (1b-1d) reads it from sky.json; the daemon's own entry
     # (11-30, D1-D5) from "exec_template" in the daemon config
@@ -269,7 +272,7 @@ def main():
 
         # ================= 2. recipe =================
         rc, so, se, _ = sh([AOS_RUN, "/usr/local/bin/hello", "--kernel", PK + "/rec1"], env=env0)
-        check("2a recipe, executable entry (pack run, private daemon): runs from the pack",
+        check("2a recipe, executable entry (the OUT/.aos/exec pack build wrote: pack run, private daemon): runs from the pack",
               rc == 0 and "greeting from hello" in so, "rc %d: %s" % (rc, (so + se).strip()))
         rc, so, se, _ = sh([AOS_RUN, "/bin/sh", "--kernel", PK + "/rec1", "-c", "hello; cat /proc/self/cgroup"],
                            env=dict(env0, AOS_ROOT=R))
@@ -395,15 +398,17 @@ def main():
               and got[3][0] == 126, "\n".join("rc %d: %s %s" % g for g in got[1:4]))
 
         # ================= 5. from inside =================
+        # 11-30: par is started with p5's pack.json as it is; its /.aos/exec is the pack's own --exec bind
         par = {k: v for k, v in p5_pj.items() if k != "description"}
-        par["ns"] = p5_pj["ns"] + [{"type": "bind", "src": os.path.join(EXP, "entries", "inside_exec.py"),
-                                    "dst": "/.aos/exec"}]
+        exec_binds = [e for e in p5_pj["ns"] if e.get("dst") == "/.aos/exec"]
         script = (
             "ls -A /.aos > /work/ls-aos 2>&1; "
             "ls /aos > /work/ls-ctl 2>&1; echo rc=$? >> /work/ls-ctl; "
-            "/.aos/exec /bin/sh -c 'cat /proc/self/cgroup; echo started_by=$KX_STARTED_BY; hello; exit 6' "
+            "/.aos/exec /bin/sh -c 'cat /proc/self/cgroup; echo started_by=$KX_STARTED_BY; hello; ls -A /.aos; exit 6' "
             "> /work/sib1.out 2>&1; echo $? > /work/sib1.rc; "
-            "/.aos/pack/exec /bin/sh -c 'cat /proc/self/cgroup' > /work/sib2.out 2>&1; echo $? > /work/sib2.rc; "
+            "cat /.aos/interfaces/aos/description > /work/desc 2>&1; "
+            "ls /.aos/pack/exec > /work/packexec 2>&1; echo rc=$? >> /work/packexec; "
+            "( : > /.aos/exec ) > /work/rofs 2>&1; echo rc=$? >> /work/rofs; "
             "AOS_RUN_QUIET=1 %s /bin/sh --kernel / -c 'echo via-aos-run; exit 5' > /work/sib3.out 2>&1; "
             "echo $? > /work/sib3.rc; "
             "%s/root/.aos/exec /usr/bin/true > /work/c1.out 2>&1; echo $? > /work/c1.rc; "
@@ -418,31 +423,52 @@ def main():
             raise SystemExit("par did not finish its script")
         rd = lambda f: open(os.path.join(W, f)).read().strip()
         OUT["5"] = {f: rd(f) for f in sorted(os.listdir(W))}
-        check("5a inside a pack proc: no ctl (/aos is not in its sky); /.aos holds exec, layers, pack",
-              "No such file" in rd("ls-ctl") and rd("ls-aos").split() == ["exec", "layers", "pack"],
+        check("5a inside a pack proc: no ctl (/aos is not in its sky); /.aos holds exec, interfaces, layers, pack",
+              "No such file" in rd("ls-ctl") and rd("ls-aos").split() == ["exec", "interfaces", "layers", "pack"],
               "ls /aos: %s\nls -A /.aos: %s" % (rd("ls-ctl"), rd("ls-aos").replace("\n", " ")))
-        check("5b inside: /.aos/exec CMD (via the init's socket) starts a sibling: top-level, same pack, exit 6 back",
+        check("5b inside: /.aos/exec CMD starts a sibling through the init's socket: top-level, same pack, exit 6 back; "
+              "/.aos/exec is the pack's own (pack build --exec entries/inside_exec.py), run.py adds no bind; "
+              "the sibling has /.aos/exec too",
               rd("sib1.rc") == "6" and re.search(r"/%s/p-par\.s\d+-\d+/self" % re.escape(D.scope), rd("sib1.out"))
-              and "started_by=par" in rd("sib1.out") and "greeting from hello" in rd("sib1.out"),
-              "rc %s: %s" % (rd("sib1.rc"), rd("sib1.out")))
-        check("5c inside: /.aos/pack/exec (the pack's own aos/exec) does the same",
-              rd("sib2.rc") == "0" and re.search(r"/p-par\.s\d+-\d+/self", rd("sib2.out")),
-              "rc %s: %s" % (rd("sib2.rc"), rd("sib2.out")))
+              and "started_by=par" in rd("sib1.out") and "greeting from hello" in rd("sib1.out")
+              and len(exec_binds) == 1 and exec_binds[0].get("src") == INSIDE_EXEC and par["ns"] == p5_pj["ns"]
+              and "exec\ninterfaces\nlayers\npack" in rd("sib1.out"),
+              "rc %s: %s\npack.json binds at /.aos/exec: %s" % (rd("sib1.rc"), rd("sib1.out"), exec_binds))
+        desc_out = open(PK + "/p5/.aos/interfaces/aos/description").read().strip()
+        check("5c inside and outside are the same layout: /.aos/interfaces/aos/description reads the same as "
+              "OUT/.aos/interfaces/aos/description; /.aos/exec is read-only; /.aos/pack has no exec (the in-sky entry "
+              "is only /.aos/exec; until 11-30 run.py put a second one at /.aos/pack/exec)",
+              rd("desc") == desc_out and desc_out and "Read-only file system" in rd("rofs")
+              and "No such file" in rd("packexec"),
+              "inside: %s\noutside: %s\n: > /.aos/exec: %s\nls /.aos/pack/exec: %s" % (
+                  rd("desc"), desc_out, rd("rofs"), rd("packexec")))
         check("5d inside: aos-run CMD --kernel / (entry at /.aos/exec) works the same, exit 5 back",
               rd("sib3.rc") == "5" and "via-aos-run" in rd("sib3.out"), "rc %s: %s" % (rd("sib3.rc"), rd("sib3.out")))
-        kid_script = ("ls -A /.aos; "
-                      "/.aos/parent/exec /bin/sh -c 'cat /proc/self/cgroup; echo started_by=$KX_STARTED_BY'; echo rc1=$?; "
-                      "/.aos/exec /usr/bin/true; echo rc2=$?; "
-                      "ls /.aos/pack/exec; echo rc3=$?; cat /proc/self/cgroup")
+        kid_script = ("ls -A /.aos | tr '\\n' ' '; echo; echo parent: $(ls -A /.aos/parent); "
+                      "/.aos/parent/exec /bin/sh -c 'echo SIBLING1'; echo rc1=$?; "
+                      "/.aos/exec /bin/sh -c 'echo SIBLING2'; echo rc2=$?; "
+                      "/usr/bin/python3 %s /bin/sh -c 'echo SIBLING3'; echo rc3=$?; "
+                      "cat /proc/self/cgroup" % INSIDE_EXEC)
         rc, so, se, _ = sh([PACK, "run", PK + "/kid", "--reuse", "--in", "par", "--name", "kid", "--", "/bin/sh", "-c",
                             kid_script], env=dict(env0, AOS_ROOT=R))
         OUT["5ef"] = so + se
-        check("5e nested child (pack run --in par): /.aos/parent/exec starts a top-level proc with the parent's pack",
-              "rc1=0" in so and re.search(r"/%s/p-kid\.s\d+-\d+/self" % re.escape(D.scope), so)
-              and "started_by=kid" in so and "parent" in so, (so + se).strip())
-        check("5f nested child: /.aos/exec (copied from the parent's tree) is refused: the init looks at the child's own "
-              "/.aos/pack, a copy without pack.json; /.aos/pack/exec does not exist",
-              "rc2=126" in so + se and "not a pack's aos folder" in so + se and "rc3=2" in so, (so + se).strip())
+        klog = [json.loads(l) for l in open(os.path.join(KOUT, "kinit.log")) if l.startswith("{")]
+        kid_asks = [x for x in klog if x.get("asker") == "kid"]
+        pline = re.search(r"^parent: (.*)$", so, re.M)
+        ptoks = pline.group(1).split() if pline else []
+        check("5e nested child (pack run --in par): there is no /.aos/parent/exec any more (/.aos/parent is only "
+              "the parent's pack data); 11-29 this started a top-level proc with the parent's wider pack",
+              "rc1=127" in so and "SIBLING1" not in so and "description" in ptoks and "exec" not in ptoks
+              and "p-kid.s" not in so, (so + se).strip())
+        check("5f nested child: /.aos/exec is the pack tool's no-exec cover (exit 126, its message); the init is not asked",
+              "rc2=126" in so and "not offered here" in se and "SIBLING2" not in so
+              and re.search(r"^exec interfaces layers pack parent", so, re.M),
+              (so + se).strip())
+        check("5g nested child runs the entry program by its own path (a copy is in its sky): the init refuses, "
+              "because the asker was started inside par's pack (exit 126); nothing started",
+              "rc3=126" in so and "requests are taken only from top-level procs" in se and "SIBLING3" not in so
+              and len(kid_asks) == 1 and not kid_asks[0]["ok"],
+              "%s\nkinit log for kid: %s" % ((so + se).strip(), kid_asks))
 
         # ================= 6. not an executable =================
         k6 = os.path.join(EXP, "kernels")
@@ -465,25 +491,57 @@ def main():
         check("K1a caller's sky: the root entry works outside (1b) but fails inside par (its daemon link points to "
               "/proc/<host PID>/cwd, not in that sky)",
               rd("c1.rc") == "125" and "no daemon" in rd("c1.out"), "inside par: rc %s: %s" % (rd("c1.rc"), rd("c1.out")))
-        rc, so, se, _ = sh([AOS_EXEC, PK + "/p5/aos/exec", "/usr/bin/true"], env=env0)
-        rc2, so2, se2, _ = sh([AOS_RUN, "/usr/bin/true", "--kernel", PK + "/p5"], env=env0)
-        check("K1b caller's sky, the reverse: the pack's in-sky entry works inside (5c) but fails outside "
-              "(no /kreq/sock); and outside K=OUT has no .aos/exec at all (it is OUT/aos/exec)",
-              rc == 125 and "/kreq/sock" in se and rc2 == 2 and "has no entry" in se2,
-              "aos-exec OUT/aos/exec: rc %d: %s\naos-run --kernel OUT: rc %d: %s" % (rc, se.strip(), rc2, se2.strip()))
+        rc, so, se, _ = sh([AOS_EXEC, INSIDE_EXEC, "/usr/bin/true"], env=env0)
+        rc2, so2, se2, _ = sh([AOS_RUN, "/bin/sh", "--kernel", PK + "/p5", "-c", "hello; ls -A /.aos"], env=env0)
+        check("K1b caller's sky, the reverse: the pack's in-sky entry (the --exec file, /.aos/exec inside) fails outside "
+              "(no /kreq/sock); outside, K=OUT has its own .aos/exec, a different file (pack run): aos-run --kernel OUT "
+              "runs, and the private daemon leaves /.aos/exec out (nobody there to answer it)",
+              rc == 125 and "/kreq/sock" in se and rc2 == 0 and "greeting from hello" in so2
+              and so2.split()[-3:] == ["interfaces", "layers", "pack"] and "/.aos/exec left out" in se2
+              and open(PK + "/p5/.aos/exec").read() != open(INSIDE_EXEC).read(),
+              "aos-exec <the --exec file>: rc %d: %s\naos-run --kernel OUT: rc %d: %s%s" % (
+                  rc, se.strip(), rc2, so2.strip(), ("\n" + se2.strip()) if se2.strip() else ""))
         rc, so, se, _ = sh([PACK, "run", PK + "/stack", "--", "/bin/sh", "-c",
                             "ls -A /.aos; ls /.aos/layers; cat /etc/kx-l1 /etc/kx-l2; /.aos/layers/l1/exec a; "
                             "/.aos/layers/l2/exec b; ls /.aos/exec; echo rc=$?; "
                             "AOS_RUN_QUIET=1 %s x --kernel /.aos/layers/l1; echo rc=$?; "
                             "%s x --kernel /; echo rc=$?" % (AOS_RUN, AOS_RUN)], env=env0)
         OUT["K2"] = so + se
-        check("K2 stacking: each layer's .aos/exec is still reachable at /.aos/layers/<name>/exec; there is no "
-              "/.aos/exec; aos-run --kernel /.aos/layers/l1 and --kernel / find no entry",
+        check("K2 stacking: each layer's .aos/exec is still reachable at /.aos/layers/<name>/exec and is never made "
+              "/.aos/exec (pack build says so); /.aos holds interfaces, layers, pack; aos-run --kernel /.aos/layers/l1 "
+              "and --kernel / find no entry",
               "entry of layer l1 ran: a" in so and "entry of layer l2 ran: b" in so and so.count("rc=2") == 3
-              and "has no entry" in se, (so + se).strip())
-        rc2, so2, se2, _ = sh([AOS_RUN, "x", "--kernel", PK + "/stack"], env=env0)
-        check("K2b stacking, outside: the pack folder made from l1+l2 has no .aos/exec", rc2 == 2 and "has no entry" in se2,
-              se2.strip())
+              and "has no entry" in se and so.split()[:3] == ["interfaces", "layers", "pack"]
+              and "it stays at /.aos/layers/l1/exec" in BUILD_OUT["stack"]
+              and "it stays at /.aos/layers/l2/exec" in BUILD_OUT["stack"], (so + se).strip())
+        rc2, so2, se2, _ = sh([AOS_RUN, "/bin/sh", "--kernel", PK + "/stack", "-c", "cat /etc/kx-l1 /etc/kx-l2"], env=env0)
+        check("K2b stacking, outside: the pack folder made from l1+l2 has .aos/exec, the pack's own (pack run), not a "
+              "layer's: aos-run --kernel STACK runs CMD with both layers (until 11-30 there was no .aos/exec)",
+              rc2 == 0 and "the l1 layer was here" in so2 and "the l2 layer was here" in so2
+              and "entry of layer" not in so2 + se2 and "written by pack build" in open(PK + "/stack/.aos/exec").read(),
+              "rc %d: %s%s" % (rc2, so2.strip(), ("\n" + se2.strip()) if se2.strip() else ""))
+
+        # ================= N. the direct forms the pack tool gives since 11-30 =================
+        rc, so, se, _ = sh([AOS_RUN, "/bin/sh", "--kernel", PK + "/rec1", "-c", "hello; ls -A /.aos; exit 9"], env=env0)
+        OUT["N1"] = so + se
+        check("N1 aos-run CMD --kernel OUT with nothing added by the experiment: OUT/.aos/exec is the one pack build "
+              "wrote (pack run, private daemon), exit 9 back",
+              rc == 9 and "greeting from hello" in so and so.split()[-3:] == ["interfaces", "layers", "pack"]
+              and "written by pack build" in open(PK + "/rec1/.aos/exec").read(),
+              "rc %d: %s%s" % (rc, so.strip(), ("\n" + se.strip()) if se.strip() else ""))
+        rc, so, se, _ = sh([AOS_RUN, "/bin/sh", "--kernel", PK + "/p5", "-c",
+                            "ls -A /.aos | tr '\\n' ' '; echo; cat /proc/self/cgroup; "
+                            "AOS_RUN_QUIET=1 %s /bin/sh --kernel / -c 'cat /proc/self/cgroup; echo started_by=$KX_STARTED_BY; "
+                            "exit 8'; echo inner_rc=$?" % AOS_RUN], env=dict(env0, AOS_ROOT=R))
+        OUT["N2"] = so + se
+        m = re.search(r"/p-(pack-\d+)-\d+/self", so)
+        check("N2 outside in, both entries from the pack tool: AOS_ROOT=R aos-run CMD --kernel OUT (pack run --reuse) "
+              "gives a proc with /.aos/exec; in it aos-run CMD --kernel / starts a top-level sibling with the same "
+              "pack through the init, exit 8 back",
+              rc == 0 and so.startswith("exec interfaces layers pack") and m and "inner_rc=8" in so
+              and "started_by=%s" % m.group(1) in so
+              and re.search(r"/%s/p-%s\.s\d+-\d+/self" % (re.escape(D.scope), re.escape(m.group(1))), so),
+              "rc %d: %s%s" % (rc, so.strip(), ("\n" + se.strip()) if se.strip() else ""))
         rc, so, se, _ = sh([AOS_RUN, "/usr/bin/true", "--kernel", L3], env=env0)
         OUT["K3"] = so + se
         check("K3 trust: an entry written by a sandboxed proc runs as the caller, outside the sandbox",
@@ -541,7 +599,7 @@ def main():
             "aos-run STAMP --kernel R/procs/live1 (daemon's own entry, start -in)": ([AOS_RUN, STAMP, "--kernel", R + "/procs/live1"],
                                                                                     env0),
             "pack run REC1 -- STAMP (private daemon)": ([PACK, "run", PK + "/rec1", "--", STAMP], env0),
-            "aos-run STAMP --kernel REC1 (entry = pack run)": ([AOS_RUN, STAMP, "--kernel", PK + "/rec1"], env0),
+            "aos-run STAMP --kernel REC1 (entry = the pack's OUT/.aos/exec)": ([AOS_RUN, STAMP, "--kernel", PK + "/rec1"], env0),
             "pack run REC1 --reuse -- STAMP (root daemon)": ([PACK, "run", PK + "/rec1", "--reuse", "--", STAMP],
                                                             dict(env0, AOS_ROOT=R)),
             "aos-run STAMP --kernel REC1, AOS_ROOT set (pack run --reuse)": ([AOS_RUN, STAMP, "--kernel", PK + "/rec1"], envr),

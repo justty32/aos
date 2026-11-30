@@ -1,7 +1,8 @@
 #!/usr/bin/python3
-"""inside_exec.py: the entry a proc sees in its own sky (/.aos/exec, /.aos/pack/exec, /.aos/parent/exec): asks the experiment's init (kinit.py) over /kreq/sock to start CMD as a sibling under that pack."""
+"""inside_exec.py: the entry a proc sees at /.aos/exec in its own sky (pack build --exec): asks the experiment's init (kinit.py) over /kreq/sock to start CMD as a sibling with the asker's pack."""
 # inside_exec.py CMD [ARGS...]   (a proc has no ctl; only the init has, so this entry sends a request)
-# Sends {"argv": [...], "entry": <the path this entry was called by>}; the init picks the pack from that path.
+# Sends {"argv": [...], "entry": <the path this entry was called by>}; the init logs the path but picks the pack from
+# the asker's own /.aos/pack (until 11-30 also /.aos/pack/exec and /.aos/parent/exec, which the pack tool no longer has).
 # Yes: output copied, exit code = the sibling's. No: "inside_exec: refused: REASON", exit 126. No init: exit 125.
 
 import json

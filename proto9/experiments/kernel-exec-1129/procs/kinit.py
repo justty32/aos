@@ -1,15 +1,16 @@
 #!/usr/bin/python3
-"""kinit.py: a minimal aos-daemon init for this experiment: procs ask it over /kreq/sock to start a sibling under the pack they see at /.aos/pack (or /.aos/parent), because a normal proc has no ctl."""
+"""kinit.py: a minimal aos-daemon init for this experiment: answers the in-sky entry /.aos/exec (pack build --exec entries/inside_exec.py) by starting a sibling with the asker's own pack, because a normal proc has no ctl."""
 # Runs as the daemon's init (it has /aos/ctl). Listens on /kreq/sock (its writable /kreq; packs bind the same host
 # folder read-only at /kreq). One JSON line in: {"argv": [...], "entry": "<path of the entry in the asker's sky>"},
 # one JSON line out: {"ok": true, "name", "code", "stdout", "stderr", "asker", "pack"} or {"ok": false, "reason"}.
-# Who asks: SO_PEERCRED pid -> /proc/<pid>/cgroup -> the p-<name>-<N> segments (the last one is the asker).
-# Which pack: the asker's own bind at /.aos/parent when the entry path is under /.aos/parent/, else at /.aos/pack,
-# looked up in the daemon's procs/<asker>/ns.json ("real" = host path of OUT/aos; the asker cannot change it).
-# A pack made with --inside (a child pack) is refused: starting inside another proc is not done here.
-# The new proc is a top-level proc (start -json) with that pack plus a bind of $KINIT_EXEC_SRC at /.aos/exec.
-# Env: KINIT_HOST_KOUT (host path of this init's writable /kout, for the new proc's stdout/stderr),
-#      KINIT_EXEC_SRC (host path of the in-sky entry). Log: /kout/kinit.log.
+# Who asks: SO_PEERCRED pid -> /proc/<pid>/cgroup -> the p-<name>-<N> segments. Only top-level procs are answered:
+# a proc started inside another proc's pack (pack run --in) is refused, whatever entry path it claims (11-30, same
+# rule as the scenario's sinit; the pack tool also covers its /.aos/exec with no-exec).
+# Which pack: the asker's own bind at /.aos/pack, looked up in the daemon's procs/<asker>/ns.json ("real" = host path
+# of OUT/.aos/pack; the asker cannot change it); OUT/pack.json is that pack. A pack made with --inside is refused.
+# The new proc is a top-level proc (start -json) with that pack.json as it is: its /.aos/exec comes from the pack's
+# own --exec bind (11-30; before, this init added a bind of its own).
+# Env: KINIT_HOST_KOUT (host path of this init's writable /kout, for the new proc's stdout/stderr). Log: /kout/kinit.log.
 # 11-30: a second thread runs commands run.py drops into /kreq as run-<N>.json (checks D4, D5: aos-run --kernel /aos
 # from inside the init, using the daemon's own entry); see selftest().
 
@@ -26,7 +27,6 @@ AOS = os.environ.get("AOS_ROOT", "/aos")
 SOCK = "/kreq/sock"
 KOUT = "/kout"
 HOST_KOUT = os.environ["KINIT_HOST_KOUT"]
-EXEC_SRC = os.environ["KINIT_EXEC_SRC"]
 ctl_lock = threading.Lock()
 count = [0]
 count_lock = threading.Lock()
@@ -60,38 +60,41 @@ def ctl(line):
 
 
 def asker_of(conn):
+    """(asker, chain, cgroup): chain = the proc names on the cgroup path, the last one is the asker"""
     pid = struct.unpack("3i", conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))[0]
     cg = open("/proc/%d/cgroup" % pid).read().strip().split("::", 1)[-1]
     segs = cg.split("/")
     if not segs or segs[-1] != "self":
-        return None, cg
+        return None, [], cg
     chain = []
     for s in segs[:-1]:
         m = re.match(r"^p-(.+)-(\d+)$", s)
         if m:
             chain.append(m.group(1))
-    return (chain[-1] if chain else None), cg
+    return (chain[-1] if chain else None), chain, cg
 
 
-def pack_of(asker, entry):
-    want = "/.aos/parent" if entry.startswith("/.aos/parent/") else "/.aos/pack"
+def pack_of(asker):
     try:
         ns = json.load(open(os.path.join(AOS, "procs", asker, "ns.json")))
     except (OSError, ValueError):
         return None, "no procs/%s/ns.json in the daemon" % asker
     real = None
     for e in ns:
-        if e.get("type") == "bind" and e.get("dst") == want:
+        if e.get("type") == "bind" and e.get("dst") == "/.aos/pack":
             real = e.get("real") or e.get("src")
     if not real:
-        return None, "%s has no %s in its sky" % (asker, want)
-    out = os.path.dirname(real.rstrip("/"))
+        return None, "%s has no /.aos/pack in its sky" % asker
+    real = real.rstrip("/")
+    if not real.endswith("/.aos/pack"):
+        return None, "/.aos/pack (%s) is not a pack's OUT/.aos/pack (a child pack's copy?)" % real
+    out = real[:-len("/.aos/pack")]
     try:
         pj = json.load(open(os.path.join(out, "pack.json")))
     except (OSError, ValueError):
-        return None, "%s (%s) is not a pack's aos folder (no pack.json next to it; a child pack's copy?)" % (want, real)
+        return None, "/.aos/pack (%s) has no pack.json next to its .aos" % real
     if pj.get("inside"):
-        return None, "the pack at %s is a child pack (made with --inside); this init does not start inside another proc" % want
+        return None, "the pack at /.aos/pack is a child pack (made with --inside); this init does not start inside another proc"
     return (out, pj), None
 
 
@@ -101,7 +104,6 @@ def start(asker, argv, out, pj):
         n = count[0]
     name = "%s.s%d" % (asker, n)
     cfg = {k: v for k, v in pj.items() if k not in ("description", "inside")}
-    cfg["ns"] = list(cfg["ns"]) + [{"type": "bind", "src": EXEC_SRC, "dst": "/.aos/exec"}]
     cfg["env"] = dict(cfg.get("env", {}), KX_STARTED_BY=asker)
     cfg.update({"name": name, "argv": argv, "cwd": "/",
                 "stdout": os.path.join(HOST_KOUT, name + ".out"), "stderr": os.path.join(HOST_KOUT, name + ".err")})
@@ -140,7 +142,7 @@ def start(asker, argv, out, pj):
 def handle(conn):
     try:
         f = conn.makefile("rwb")
-        asker, cg = asker_of(conn)
+        asker, chain, cg = asker_of(conn)
         line = f.readline(65536)
         try:
             req = json.loads(line)
@@ -150,12 +152,15 @@ def handle(conn):
             ok = False
         if not asker:
             rep = {"ok": False, "reason": "who are you? (cgroup %s is not a proc of this daemon)" % cg}
+        elif len(chain) > 1:
+            rep = {"ok": False, "reason": "%s was started inside %s's pack; requests are taken only from top-level procs, "
+                                         "not from procs started inside another proc's pack" % (asker, chain[-2])}
         elif not ok:
             rep = {"ok": False, "reason": "bad request: one JSON line {\"argv\": [...], \"entry\": \"...\"}"}
         elif not argv[0].startswith("/"):
             rep = {"ok": False, "reason": "argv[0] must be an absolute path in the pack's sky"}
         else:
-            pk, why = pack_of(asker, entry)
+            pk, why = pack_of(asker)
             rep = {"ok": False, "reason": why} if pk is None else start(asker, argv, pk[0], pk[1])
         log(json.dumps({"asker": asker, "cgroup": cg, "argv": req.get("argv") if ok else None,
                         "entry": req.get("entry") if ok else None, "ok": rep["ok"], "reason": rep.get("reason"),

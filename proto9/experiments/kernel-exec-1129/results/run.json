@@ -1,19 +1,19 @@
 {
  "checks": [
   {
-   "name": "1a root: the daemon's own directory cannot hold .aos/exec, so the root kernel is a folder we keep next to it",
+   "name": "1a root: the daemon's own directory has .aos/exec (served by the daemon, still read-only): aos-run /bin/sh --kernel /proc/<PID>/cwd starts a top-level proc, exit 7 back",
    "ok": true,
-   "detail": "create /proc/563730/cwd/.aos/exec: Permission denied\naos-run --kernel /proc/563730/cwd: rc 2: aos-run: error: kernel /proc/563730/cwd has no entry at .aos/exec (the default is .aos/exec; another place can be declared in .aos/interfaces/aos/exec/path)"
+   "detail": "create /proc/1725391/cwd/.aos/exec: Permission denied\naos-run --kernel /proc/1725391/cwd: rc 7: hi\n0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1725382.scope/p-exec-1725407-249d637c-2/self\naos-run: note: running /proc/1725391/cwd's entry as you (uid 1000); whoever can write that directory decides what runs"
   },
   {
    "name": "1b root: aos-run /bin/sh --kernel ROOT starts it as a top-level proc, waits, passes back exit 7",
    "ok": true,
-   "detail": "rc 7; cgroup /user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-563717.scope/p-kx-563742-b7c9-2/self"
+   "detail": "rc 7; cgroup /user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1725382.scope/p-kx-1725410-b0ff-3/self"
   },
   {
    "name": "1c root: aos-run -> aos-exec -> entry is one exec chain (the entry's pid is the aos-run pid)",
    "ok": true,
-   "detail": "aos-run pid 563742, entry pid 563742"
+   "detail": "aos-run pid 1725410, entry pid 1725410"
   },
   {
    "name": "1d root: a start the daemon refuses comes back as exit 125 with the daemon's reason",
@@ -21,44 +21,44 @@
    "detail": "rc 125: daemon_entry: error: the daemon refused: Input/output error: StartFailed exec /nonexistent/prog: No such file or directory"
   },
   {
-   "name": "2a recipe, executable entry (pack run, private daemon): runs from the pack",
+   "name": "2a recipe, executable entry (the OUT/.aos/exec pack build wrote: pack run, private daemon): runs from the pack",
    "ok": true,
    "detail": "rc 0: hello from the hello layer: greeting from hello"
   },
   {
    "name": "2b recipe, executable entry with AOS_ROOT set: pack run --reuse puts it under the root daemon",
    "ok": true,
-   "detail": "rc 0: hello from the hello layer: greeting from hello\n0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-563717.scope/p-pack-563807-4/self"
+   "detail": "rc 0: hello from the hello layer: greeting from hello\n0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1725382.scope/p-pack-1725469-5/self"
   },
   {
    "name": "2c CMD is read by each entry its own way: 'hello' (no slash) is refused by the recipe entry (pack run), 'sh' is looked up by the root entry",
    "ok": true,
-   "detail": "recipe: rc 2: pack: error: ctl 'start /home/lorkhan/.aos/scratch/kernel-exec-1129/run-skjzn_d5/pk1129-r-odl8_2y3/pack-563818.json': Input/output error: ConfigBad argv[0] must be an absolute path inside the ns\nroot: rc 0: found"
+   "detail": "recipe: rc 2: pack: error: ctl 'start /home/lorkhan/.aos/scratch/kernel-exec-1129/run-oat55mne/pk1129-r-jlu1w_iv/pack-1725496.json': Input/output error: ConfigBad argv[0] must be an absolute path inside the ns\nroot: rc 0: found"
   },
   {
    "name": "2d recipe, JSON-string redirect to the root entry: runs, but in the root kernel's sky (which recipe is lost: AOS_CD is the root's; only aos-run's AOS_RUN_KERNEL still names rec2)",
    "ok": true,
-   "detail": "daemon_entry: kx-563865-7608 via /home/lorkhan/.aos/scratch/kernel-exec-1129/run-skjzn_d5/kernels/root/.aos/daemon (sky /home/lorkhan/.aos/scratch/kernel-exec-1129/run-skjzn_d5/kernels/root/sky.json; AOS_CD /home/lorkhan/.aos/scratch/kernel-exec-1129/run-skjzn_d5/kernels/root/.aos; AOS_RUN_KERNEL /home/lorkhan/.aos/scratch/kernel-exec-1129/run-skjzn_d5/packs/rec2)\ncat: /etc/greeting: No such file or directory"
+   "detail": "daemon_entry: kx-1725543-185c via /home/lorkhan/.aos/scratch/kernel-exec-1129/run-oat55mne/kernels/root/.aos/daemon (sky /home/lorkhan/.aos/scratch/kernel-exec-1129/run-oat55mne/kernels/root/sky.json; AOS_CD /home/lorkhan/.aos/scratch/kernel-exec-1129/run-oat55mne/kernels/root/.aos; AOS_RUN_KERNEL /home/lorkhan/.aos/scratch/kernel-exec-1129/run-oat55mne/packs/rec2)\ncat: /etc/greeting: No such file or directory"
   },
   {
    "name": "2e recipe, redirect + .env (AOS_KERNEL_RECIPE=${AOS_CD}/..): the recipe is carried to the root entry",
    "ok": true,
-   "detail": "greeting from hello-alt\ndaemon_entry: kx-563869-8320 via /home/lorkhan/.aos/scratch/kernel-exec-1129/run-skjzn_d5/kernels/root/.aos/daemon (recipe /home/lorkhan/.aos/scratch/kernel-exec-1129/run-skjzn_d5/packs/rec3; AOS_CD /home/lorkhan/.aos/scratch/kernel-exec-1129/run-skjzn_d5/kernels/root/.aos; AOS_RUN_KERNEL /home/lorkhan/.aos/scratch/kernel-exec-1129/run-skjzn_d5/packs/rec3)"
+   "detail": "greeting from hello-alt\ndaemon_entry: kx-1725547-8af5 via /home/lorkhan/.aos/scratch/kernel-exec-1129/run-oat55mne/kernels/root/.aos/daemon (recipe /home/lorkhan/.aos/scratch/kernel-exec-1129/run-oat55mne/packs/rec3; AOS_CD /home/lorkhan/.aos/scratch/kernel-exec-1129/run-oat55mne/kernels/root/.aos; AOS_RUN_KERNEL /home/lorkhan/.aos/scratch/kernel-exec-1129/run-oat55mne/packs/rec3)"
   },
   {
    "name": "2f recipe, redirect + .env when the caller already has AOS_KERNEL_RECIPE: .env does not override, the caller's recipe (rec1) is used",
    "ok": true,
-   "detail": "greeting from hello\ndaemon_entry: kx-563882-a52c via /home/lorkhan/.aos/scratch/kernel-exec-1129/run-skjzn_d5/kernels/root/.aos/daemon (recipe /home/lorkhan/.aos/scratch/kernel-exec-1129/run-skjzn_d5/packs/rec1; AOS_CD /home/lorkhan/.aos/scratch/kernel-exec-1129/run-skjzn_d5/kernels/root/.aos; AOS_RUN_KERNEL /home/lorkhan/.aos/scratch/kernel-exec-1129/run-skjzn_d5/packs/rec3)"
+   "detail": "greeting from hello\ndaemon_entry: kx-1725555-c286 via /home/lorkhan/.aos/scratch/kernel-exec-1129/run-oat55mne/kernels/root/.aos/daemon (recipe /home/lorkhan/.aos/scratch/kernel-exec-1129/run-oat55mne/packs/rec1; AOS_CD /home/lorkhan/.aos/scratch/kernel-exec-1129/run-oat55mne/kernels/root/.aos; AOS_RUN_KERNEL /home/lorkhan/.aos/scratch/kernel-exec-1129/run-oat55mne/packs/rec3)"
   },
   {
    "name": "3a live proc, boundary: aos-run CMD --kernel /proc/<PID>/cwd starts CMD inside the proc's pack",
    "ok": true,
-   "detail": "rc 0: hello from the hello layer: greeting from hello\n0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-563717.scope/p-live1-9/p-kx-563911-3e39-12/self\naos-run: note: running /proc/563892/cwd's entry as you (uid 1000); whoever can write that directory decides what runs"
+   "detail": "rc 0: hello from the hello layer: greeting from hello\n0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1725382.scope/p-live1-10/p-kx-1725589-0341-13/self\naos-run: note: running /proc/1725568/cwd's entry as you (uid 1000); whoever can write that directory decides what runs"
   },
   {
    "name": "3b live proc, boundary, K = the host folder behind its cwd: start -in, inside its pack, exit 4 back",
    "ok": true,
-   "detail": "rc 4: hello from the hello layer: greeting from hello\n0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-563717.scope/p-live1-9/p-kx-563928-0c65-13/self"
+   "detail": "rc 4: hello from the hello layer: greeting from hello\n0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1725382.scope/p-live1-10/p-kx-1725606-e5e9-14/self"
   },
   {
    "name": "3c live proc: aos-exec /proc/<PID>/cwd/.aos/exec runs that proc's entry (not some other file)",
@@ -66,9 +66,34 @@
    "detail": "rc 0: "
   },
   {
+   "name": "D1 daemon entry: aos-run CMD --kernel /proc/<PID>/cwd/procs/live1 starts CMD inside live1 (its pack's hello, cgroup under p-live1-N), exit 4 back; no AOS_ROOT needed",
+   "ok": true,
+   "detail": "rc 4: hello from the hello layer: greeting from hello\n0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1725382.scope/p-live1-10/p-exec-1725630-489e4385-17/self\naos-run: note: running /proc/1725391/cwd/procs/live1's entry as you (uid 1000); whoever can write that directory decides what runs"
+  },
+  {
+   "name": "D2 daemon entry: a refused start is exit 125 with the daemon's reason; a procs/<name> that is not there has no entry",
+   "ok": true,
+   "detail": "rc 125: aos-run: note: running /proc/1725391/cwd's entry as you (uid 1000); whoever can write that directory decides what runs\naos-daemon entry: error: the daemon refused (Input/output error): StartFailed exec /nonexistent/prog: No such file or directory\nrc 2: aos-run: error: kernel /proc/1725391/cwd/procs/nosuch is not a directory"
+  },
+  {
+   "name": "D3 daemon entry: stdin/stdout are the caller's own (cat gets the pipe and writes back to it)",
+   "ok": true,
+   "detail": "rc 0: 'piped through\\n' \"aos-run: note: running /proc/1725391/cwd's entry as you (uid 1000); whoever can write that directory decides what runs\\n\""
+  },
+  {
+   "name": "D4 daemon entry from the init: aos-run CMD --kernel /aos (its AOS_ROOT) starts a top-level proc, exit 3 back",
+   "ok": true,
+   "detail": "rc 3: fromInit\n0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1725382.scope/p-exec-39-4ed3beac-20/self"
+  },
+  {
+   "name": "D5 daemon entry from the init: aos-run CMD --kernel /aos/procs/live1 starts CMD inside live1",
+   "ok": true,
+   "detail": "rc 0: hello from the hello layer: greeting from hello\n0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1725382.scope/p-live1-10/p-exec-42-ec45c942-21/self"
+  },
+  {
    "name": "4a live proc decides: yes -> output and exit code back",
    "ok": true,
-   "detail": "rc 0: one \nrc 3: 0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-563717.scope/p-live2-10/self "
+   "detail": "rc 0: one \nrc 3: 0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1725382.scope/p-live2-11/self "
   },
   {
    "name": "4b live proc decides: no -> exit 126 and the kernel's reason (every second request; deny list)",
@@ -76,19 +101,19 @@
    "detail": "rc 126:  ask: the kernel refused: request 2 refused: this kernel refuses every second request\nrc 126:  ask: the kernel refused: request 3 refused: /usr/bin/rm is on this kernel's deny list\nrc 126:  ask: the kernel refused: request 4 refused: this kernel refuses every second request"
   },
   {
-   "name": "5a inside a pack proc: no ctl (/aos is not in its sky); /.aos holds exec, layers, pack",
+   "name": "5a inside a pack proc: no ctl (/aos is not in its sky); /.aos holds exec, interfaces, layers, pack",
    "ok": true,
-   "detail": "ls /aos: ls: cannot access '/aos': No such file or directory\nrc=2\nls -A /.aos: exec layers pack"
+   "detail": "ls /aos: ls: cannot access '/aos': No such file or directory\nrc=2\nls -A /.aos: exec interfaces layers pack"
   },
   {
-   "name": "5b inside: /.aos/exec CMD (via the init's socket) starts a sibling: top-level, same pack, exit 6 back",
+   "name": "5b inside: /.aos/exec CMD starts a sibling through the init's socket: top-level, same pack, exit 6 back; /.aos/exec is the pack's own (pack build --exec entries/inside_exec.py), run.py adds no bind; the sibling has /.aos/exec too",
    "ok": true,
-   "detail": "rc 6: 0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-563717.scope/p-par.s1-17/self\nstarted_by=par\nhello from the hello layer: greeting from hello"
+   "detail": "rc 6: 0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1725382.scope/p-par.s1-23/self\nstarted_by=par\nhello from the hello layer: greeting from hello\nexec\ninterfaces\nlayers\npack\npack.json binds at /.aos/exec: [{'type': 'bind', 'src': '/home/lorkhan/repo/aos/proto9/experiments/kernel-exec-1129/entries/inside_exec.py', 'dst': '/.aos/exec'}]"
   },
   {
-   "name": "5c inside: /.aos/pack/exec (the pack's own aos/exec) does the same",
+   "name": "5c inside and outside are the same layout: /.aos/interfaces/aos/description reads the same as OUT/.aos/interfaces/aos/description; /.aos/exec is read-only; /.aos/pack has no exec (the in-sky entry is only /.aos/exec; until 11-30 run.py put a second one at /.aos/pack/exec)",
    "ok": true,
-   "detail": "rc 0: 0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-563717.scope/p-par.s2-18/self"
+   "detail": "inside: pack of host, hello, kernel-exec-1129, bin, kreq, kernels\noutside: pack of host, hello, kernel-exec-1129, bin, kreq, kernels\n: > /.aos/exec: /bin/sh: line 1: /.aos/exec: Read-only file system\nrc=1\nls /.aos/pack/exec: ls: cannot access '/.aos/pack/exec': No such file or directory\nrc=2"
   },
   {
    "name": "5d inside: aos-run CMD --kernel / (entry at /.aos/exec) works the same, exit 5 back",
@@ -96,14 +121,19 @@
    "detail": "rc 5: via-aos-run"
   },
   {
-   "name": "5e nested child (pack run --in par): /.aos/parent/exec starts a top-level proc with the parent's pack",
+   "name": "5e nested child (pack run --in par): there is no /.aos/parent/exec any more (/.aos/parent is only the parent's pack data); 11-29 this started a top-level proc with the parent's wider pack",
    "ok": true,
-   "detail": "exec\nlayers\npack\nparent\n0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-563717.scope/p-kid.s4-21/self\nstarted_by=kid\nrc1=0\nrc2=126\nrc3=2\n0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-563717.scope/p-par-16/p-kid-20/self\ninside_exec: refused: /.aos/pack (/home/lorkhan/.aos/scratch/kernel-exec-1129/run-skjzn_d5/packs/p5/aos/.children/kid-c8176161) is not a pack's aos folder (no pack.json next to it; a child pack's copy?)\nls: cannot access '/.aos/pack/exec': No such file or directory"
+   "detail": "exec interfaces layers pack parent \nparent: .children build.json description hidden hide-dir hide-file layer-descriptions layers limits no-exec notes winners\nrc1=127\nrc2=126\nrc3=126\n0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1725382.scope/p-par-22/p-kid-25/self\n/bin/sh: line 1: /.aos/parent/exec: No such file or directory\n/.aos/exec: not offered here: this proc was started inside another proc's pack (a narrower child); it may not start procs with the wider pack above it\ninside_exec: refused: kid was started inside par's pack; requests are taken only from top-level procs, not from procs started inside another proc's pack"
   },
   {
-   "name": "5f nested child: /.aos/exec (copied from the parent's tree) is refused: the init looks at the child's own /.aos/pack, a copy without pack.json; /.aos/pack/exec does not exist",
+   "name": "5f nested child: /.aos/exec is the pack tool's no-exec cover (exit 126, its message); the init is not asked",
    "ok": true,
-   "detail": "exec\nlayers\npack\nparent\n0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-563717.scope/p-kid.s4-21/self\nstarted_by=kid\nrc1=0\nrc2=126\nrc3=2\n0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-563717.scope/p-par-16/p-kid-20/self\ninside_exec: refused: /.aos/pack (/home/lorkhan/.aos/scratch/kernel-exec-1129/run-skjzn_d5/packs/p5/aos/.children/kid-c8176161) is not a pack's aos folder (no pack.json next to it; a child pack's copy?)\nls: cannot access '/.aos/pack/exec': No such file or directory"
+   "detail": "exec interfaces layers pack parent \nparent: .children build.json description hidden hide-dir hide-file layer-descriptions layers limits no-exec notes winners\nrc1=127\nrc2=126\nrc3=126\n0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1725382.scope/p-par-22/p-kid-25/self\n/bin/sh: line 1: /.aos/parent/exec: No such file or directory\n/.aos/exec: not offered here: this proc was started inside another proc's pack (a narrower child); it may not start procs with the wider pack above it\ninside_exec: refused: kid was started inside par's pack; requests are taken only from top-level procs, not from procs started inside another proc's pack"
+  },
+  {
+   "name": "5g nested child runs the entry program by its own path (a copy is in its sky): the init refuses, because the asker was started inside par's pack (exit 126); nothing started",
+   "ok": true,
+   "detail": "exec interfaces layers pack parent \nparent: .children build.json description hidden hide-dir hide-file layer-descriptions layers limits no-exec notes winners\nrc1=127\nrc2=126\nrc3=126\n0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1725382.scope/p-par-22/p-kid-25/self\n/bin/sh: line 1: /.aos/parent/exec: No such file or directory\n/.aos/exec: not offered here: this proc was started inside another proc's pack (a narrower child); it may not start procs with the wider pack above it\ninside_exec: refused: kid was started inside par's pack; requests are taken only from top-level procs, not from procs started inside another proc's pack\nkinit log for kid: [{'asker': 'kid', 'cgroup': '/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1725382.scope/p-par-22/p-kid-25/self', 'argv': ['/bin/sh', '-c', 'echo SIBLING3'], 'entry': '/home/lorkhan/repo/aos/proto9/experiments/kernel-exec-1129/entries/inside_exec.py', 'ok': False, 'reason': \"kid was started inside par's pack; requests are taken only from top-level procs, not from procs started inside another proc's pack\", 'name': None}]"
   },
   {
    "name": "6a not executable, format declared (aos-inst/1): aos-run prints the description and the format, exit 2",
@@ -126,19 +156,29 @@
    "detail": "inside par: rc 125: daemon_entry: error: no daemon: neither $AOS_CD/daemon nor $AOS_ROOT (unset) has a ctl"
   },
   {
-   "name": "K1b caller's sky, the reverse: the pack's in-sky entry works inside (5c) but fails outside (no /kreq/sock); and outside K=OUT has no .aos/exec at all (it is OUT/aos/exec)",
+   "name": "K1b caller's sky, the reverse: the pack's in-sky entry (the --exec file, /.aos/exec inside) fails outside (no /kreq/sock); outside, K=OUT has its own .aos/exec, a different file (pack run): aos-run --kernel OUT runs, and the private daemon leaves /.aos/exec out (nobody there to answer it)",
    "ok": true,
-   "detail": "aos-exec OUT/aos/exec: rc 125: inside_exec: error: no answer from the init at /kreq/sock: [Errno 2] No such file or directory\naos-run --kernel OUT: rc 2: aos-run: error: kernel /home/lorkhan/.aos/scratch/kernel-exec-1129/run-skjzn_d5/packs/p5 has no entry at .aos/exec (the default is .aos/exec; another place can be declared in .aos/interfaces/aos/exec/path)"
+   "detail": "aos-exec <the --exec file>: rc 125: inside_exec: error: no answer from the init at /kreq/sock: [Errno 2] No such file or directory\naos-run --kernel OUT: rc 0: hello from the hello layer: greeting from hello\ninterfaces\nlayers\npack\npack: note: /.aos/exec left out: this private daemon has no init to answer it (pack run --reuse keeps it)"
   },
   {
-   "name": "K2 stacking: each layer's .aos/exec is still reachable at /.aos/layers/<name>/exec; there is no /.aos/exec; aos-run --kernel /.aos/layers/l1 and --kernel / find no entry",
+   "name": "K2 stacking: each layer's .aos/exec is still reachable at /.aos/layers/<name>/exec and is never made /.aos/exec (pack build says so); /.aos holds interfaces, layers, pack; aos-run --kernel /.aos/layers/l1 and --kernel / find no entry",
    "ok": true,
-   "detail": "layers\npack\nl1\nl2\nthe l1 layer was here\nthe l2 layer was here\nentry of layer l1 ran: a\nentry of layer l2 ran: b\nrc=2\nrc=2\nrc=2\nls: cannot access '/.aos/exec': No such file or directory\naos-run: error: kernel /.aos/layers/l1 has no entry at .aos/exec (the default is .aos/exec; another place can be declared in .aos/interfaces/aos/exec/path)\naos-run: error: kernel / has no entry at .aos/exec (the default is .aos/exec; another place can be declared in .aos/interfaces/aos/exec/path)"
+   "detail": "interfaces\nlayers\npack\nl1\nl2\nthe l1 layer was here\nthe l2 layer was here\nentry of layer l1 ran: a\nentry of layer l2 ran: b\nrc=2\nrc=2\nrc=2\nls: cannot access '/.aos/exec': No such file or directory\naos-run: error: kernel /.aos/layers/l1 has no entry at .aos/exec (the default is .aos/exec; another place can be declared in .aos/interfaces/aos/exec/path)\naos-run: error: kernel / has no entry at .aos/exec (the default is .aos/exec; another place can be declared in .aos/interfaces/aos/exec/path)"
   },
   {
-   "name": "K2b stacking, outside: the pack folder made from l1+l2 has no .aos/exec",
+   "name": "K2b stacking, outside: the pack folder made from l1+l2 has .aos/exec, the pack's own (pack run), not a layer's: aos-run --kernel STACK runs CMD with both layers (until 11-30 there was no .aos/exec)",
    "ok": true,
-   "detail": "aos-run: error: kernel /home/lorkhan/.aos/scratch/kernel-exec-1129/run-skjzn_d5/packs/stack has no entry at .aos/exec (the default is .aos/exec; another place can be declared in .aos/interfaces/aos/exec/path)"
+   "detail": "rc 0: the l1 layer was here\nthe l2 layer was here"
+  },
+  {
+   "name": "N1 aos-run CMD --kernel OUT with nothing added by the experiment: OUT/.aos/exec is the one pack build wrote (pack run, private daemon), exit 9 back",
+   "ok": true,
+   "detail": "rc 9: hello from the hello layer: greeting from hello\ninterfaces\nlayers\npack\npack: pack-1725946 exit: code 9 (5.0 ms from start to dead)"
+  },
+  {
+   "name": "N2 outside in, both entries from the pack tool: AOS_ROOT=R aos-run CMD --kernel OUT (pack run --reuse) gives a proc with /.aos/exec; in it aos-run CMD --kernel / starts a top-level sibling with the same pack through the init, exit 8 back",
+   "ok": true,
+   "detail": "rc 0: exec interfaces layers pack \n0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1725382.scope/p-pack-1725989-26/self\n0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1725382.scope/p-pack-1725989.s3-27/self\nstarted_by=pack-1725989\ninner_rc=8"
   },
   {
    "name": "K3 trust: an entry written by a sandboxed proc runs as the caller, outside the sandbox",
@@ -148,12 +188,12 @@
   {
    "name": "K3b trust reminder: aos-run prints one line for K under /proc/ (not for the same folder given by its host path)",
    "ok": true,
-   "detail": "/proc K: aos-run: note: running /proc/563901/cwd's entry as you (uid 1000); whoever can write that directory decides what runs\nshell-init: error retrieving current directory: getcwd: cannot access parent directories: No such file or directory\nhost K: (nothing)"
+   "detail": "/proc K: aos-run: note: running /proc/1725583/cwd's entry as you (uid 1000); whoever can write that directory decides what runs\nshell-init: error retrieving current directory: getcwd: cannot access parent directories: No such file or directory\nhost K: (nothing)"
   },
   {
    "name": "cost: every measured call reached the command (20 each)",
    "ok": true,
-   "detail": "STAMP alone 20/20, aos-exec SK/.aos/exec x 20/20, aos-run x --kernel SK 20/20, ctl start -json 20/20, aos-exec ROOT/.aos/exec STAMP 20/20, aos-run STAMP --kernel ROOT 20/20, aos-run STAMP --kernel LIVE1 20/20, pack run REC1 -- STAMP 20/20, aos-run STAMP --kernel REC1 20/20, pack run REC1 --reuse -- STAMP 20/20, aos-run STAMP --kernel REC1, AOS_ROOT set 20/20"
+   "detail": "STAMP alone 20/20, aos-exec SK/.aos/exec x 20/20, aos-run x --kernel SK 20/20, ctl start -json 20/20, aos-exec ROOT/.aos/exec STAMP 20/20, aos-run STAMP --kernel ROOT 20/20, aos-run STAMP --kernel LIVE1 20/20, aos-exec R/.aos/exec STAMP 20/20, aos-run STAMP --kernel R 20/20, aos-run STAMP --kernel R/procs/live1 20/20, pack run REC1 -- STAMP 20/20, aos-run STAMP --kernel REC1 20/20, pack run REC1 --reuse -- STAMP 20/20, aos-run STAMP --kernel REC1, AOS_ROOT set 20/20"
   },
   {
    "name": "residue: no process naming this run, no mount, no new aos-daemon scope left",
@@ -162,13 +202,17 @@
   }
  ],
  "outputs": {
-  "1b": "hi\n0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-563717.scope/p-kx-563742-b7c9-2/self\ndaemon_entry: kx-563742-b7c9 via /home/lorkhan/.aos/scratch/kernel-exec-1129/run-skjzn_d5/kernels/root/.aos/daemon (sky /home/lorkhan/.aos/scratch/kernel-exec-1129/run-skjzn_d5/kernels/root/sky.json; AOS_CD /home/lorkhan/.aos/scratch/kernel-exec-1129/run-skjzn_d5/kernels/root/.aos; AOS_RUN_KERNEL /home/lorkhan/.aos/scratch/kernel-exec-1129/run-skjzn_d5/kernels/root)\n",
-  "2d": "daemon_entry: kx-563865-7608 via /home/lorkhan/.aos/scratch/kernel-exec-1129/run-skjzn_d5/kernels/root/.aos/daemon (sky /home/lorkhan/.aos/scratch/kernel-exec-1129/run-skjzn_d5/kernels/root/sky.json; AOS_CD /home/lorkhan/.aos/scratch/kernel-exec-1129/run-skjzn_d5/kernels/root/.aos; AOS_RUN_KERNEL /home/lorkhan/.aos/scratch/kernel-exec-1129/run-skjzn_d5/packs/rec2)\ncat: /etc/greeting: No such file or directory\n",
-  "2e": "greeting from hello-alt\ndaemon_entry: kx-563869-8320 via /home/lorkhan/.aos/scratch/kernel-exec-1129/run-skjzn_d5/kernels/root/.aos/daemon (recipe /home/lorkhan/.aos/scratch/kernel-exec-1129/run-skjzn_d5/packs/rec3; AOS_CD /home/lorkhan/.aos/scratch/kernel-exec-1129/run-skjzn_d5/kernels/root/.aos; AOS_RUN_KERNEL /home/lorkhan/.aos/scratch/kernel-exec-1129/run-skjzn_d5/packs/rec3)\n",
-  "2f": "greeting from hello\ndaemon_entry: kx-563882-a52c via /home/lorkhan/.aos/scratch/kernel-exec-1129/run-skjzn_d5/kernels/root/.aos/daemon (recipe /home/lorkhan/.aos/scratch/kernel-exec-1129/run-skjzn_d5/packs/rec1; AOS_CD /home/lorkhan/.aos/scratch/kernel-exec-1129/run-skjzn_d5/kernels/root/.aos; AOS_RUN_KERNEL /home/lorkhan/.aos/scratch/kernel-exec-1129/run-skjzn_d5/packs/rec3)\n",
-  "3a": "hello from the hello layer: greeting from hello\n0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-563717.scope/p-live1-9/p-kx-563911-3e39-12/self\naos-run: note: running /proc/563892/cwd's entry as you (uid 1000); whoever can write that directory decides what runs\n",
-  "3b": "hello from the hello layer: greeting from hello\n0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-563717.scope/p-live1-9/p-kx-563928-0c65-13/self\n",
+  "1a": "hi\n0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1725382.scope/p-exec-1725407-249d637c-2/self\naos-run: note: running /proc/1725391/cwd's entry as you (uid 1000); whoever can write that directory decides what runs\n",
+  "1b": "hi\n0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1725382.scope/p-kx-1725410-b0ff-3/self\ndaemon_entry: kx-1725410-b0ff via /home/lorkhan/.aos/scratch/kernel-exec-1129/run-oat55mne/kernels/root/.aos/daemon (sky /home/lorkhan/.aos/scratch/kernel-exec-1129/run-oat55mne/kernels/root/sky.json; AOS_CD /home/lorkhan/.aos/scratch/kernel-exec-1129/run-oat55mne/kernels/root/.aos; AOS_RUN_KERNEL /home/lorkhan/.aos/scratch/kernel-exec-1129/run-oat55mne/kernels/root)\n",
+  "2d": "daemon_entry: kx-1725543-185c via /home/lorkhan/.aos/scratch/kernel-exec-1129/run-oat55mne/kernels/root/.aos/daemon (sky /home/lorkhan/.aos/scratch/kernel-exec-1129/run-oat55mne/kernels/root/sky.json; AOS_CD /home/lorkhan/.aos/scratch/kernel-exec-1129/run-oat55mne/kernels/root/.aos; AOS_RUN_KERNEL /home/lorkhan/.aos/scratch/kernel-exec-1129/run-oat55mne/packs/rec2)\ncat: /etc/greeting: No such file or directory\n",
+  "2e": "greeting from hello-alt\ndaemon_entry: kx-1725547-8af5 via /home/lorkhan/.aos/scratch/kernel-exec-1129/run-oat55mne/kernels/root/.aos/daemon (recipe /home/lorkhan/.aos/scratch/kernel-exec-1129/run-oat55mne/packs/rec3; AOS_CD /home/lorkhan/.aos/scratch/kernel-exec-1129/run-oat55mne/kernels/root/.aos; AOS_RUN_KERNEL /home/lorkhan/.aos/scratch/kernel-exec-1129/run-oat55mne/packs/rec3)\n",
+  "2f": "greeting from hello\ndaemon_entry: kx-1725555-c286 via /home/lorkhan/.aos/scratch/kernel-exec-1129/run-oat55mne/kernels/root/.aos/daemon (recipe /home/lorkhan/.aos/scratch/kernel-exec-1129/run-oat55mne/packs/rec1; AOS_CD /home/lorkhan/.aos/scratch/kernel-exec-1129/run-oat55mne/kernels/root/.aos; AOS_RUN_KERNEL /home/lorkhan/.aos/scratch/kernel-exec-1129/run-oat55mne/packs/rec3)\n",
+  "3a": "hello from the hello layer: greeting from hello\n0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1725382.scope/p-live1-10/p-kx-1725589-0341-13/self\naos-run: note: running /proc/1725568/cwd's entry as you (uid 1000); whoever can write that directory decides what runs\n",
+  "3b": "hello from the hello layer: greeting from hello\n0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1725382.scope/p-live1-10/p-kx-1725606-e5e9-14/self\n",
   "3c": "",
+  "D1": "hello from the hello layer: greeting from hello\n0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1725382.scope/p-live1-10/p-exec-1725630-489e4385-17/self\naos-run: note: running /proc/1725391/cwd/procs/live1's entry as you (uid 1000); whoever can write that directory decides what runs\n",
+  "D4": "3 fromInit\n0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1725382.scope/p-exec-39-4ed3beac-20/self\n ",
+  "D5": "0 hello from the hello layer: greeting from hello\n0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1725382.scope/p-live1-10/p-exec-42-ec45c942-21/self\n ",
   "4": [
    [
     0,
@@ -192,103 +236,124 @@
    ],
    [
     3,
-    "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-563717.scope/p-live2-10/self",
+    "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1725382.scope/p-live2-11/self",
     ""
    ]
   ],
   "5": {
    "c1.out": "daemon_entry: error: no daemon: neither $AOS_CD/daemon nor $AOS_ROOT (unset) has a ctl",
    "c1.rc": "125",
+   "desc": "pack of host, hello, kernel-exec-1129, bin, kreq, kernels",
    "done": "done",
-   "ls-aos": "exec\nlayers\npack",
+   "ls-aos": "exec\ninterfaces\nlayers\npack",
    "ls-ctl": "ls: cannot access '/aos': No such file or directory\nrc=2",
-   "sib1.out": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-563717.scope/p-par.s1-17/self\nstarted_by=par\nhello from the hello layer: greeting from hello",
+   "packexec": "ls: cannot access '/.aos/pack/exec': No such file or directory\nrc=2",
+   "rofs": "/bin/sh: line 1: /.aos/exec: Read-only file system\nrc=1",
+   "sib1.out": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1725382.scope/p-par.s1-23/self\nstarted_by=par\nhello from the hello layer: greeting from hello\nexec\ninterfaces\nlayers\npack",
    "sib1.rc": "6",
-   "sib2.out": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-563717.scope/p-par.s2-18/self",
-   "sib2.rc": "0",
    "sib3.out": "via-aos-run",
    "sib3.rc": "5"
   },
-  "5ef": "exec\nlayers\npack\nparent\n0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-563717.scope/p-kid.s4-21/self\nstarted_by=kid\nrc1=0\nrc2=126\nrc3=2\n0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-563717.scope/p-par-16/p-kid-20/self\ninside_exec: refused: /.aos/pack (/home/lorkhan/.aos/scratch/kernel-exec-1129/run-skjzn_d5/packs/p5/aos/.children/kid-c8176161) is not a pack's aos folder (no pack.json next to it; a child pack's copy?)\nls: cannot access '/.aos/pack/exec': No such file or directory\n",
+  "5ef": "exec interfaces layers pack parent \nparent: .children build.json description hidden hide-dir hide-file layer-descriptions layers limits no-exec notes winners\nrc1=127\nrc2=126\nrc3=126\n0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1725382.scope/p-par-22/p-kid-25/self\n/bin/sh: line 1: /.aos/parent/exec: No such file or directory\n/.aos/exec: not offered here: this proc was started inside another proc's pack (a narrower child); it may not start procs with the wider pack above it\ninside_exec: refused: kid was started inside par's pack; requests are taken only from top-level procs, not from procs started inside another proc's pack\n",
   "6a": [
    "aos-run: error: the entry .aos/exec of kernel /home/lorkhan/repo/aos/proto9/experiments/kernel-exec-1129/kernels/inst-format has format 'aos-inst/1'; aos-run only runs format \"aos-exec\" and does not guess how to use other ones\naos-run: the kernel says: kernel inst-format: its entry is an aos-inst/1 sheet (JSON); feed it to an inst runner, aos-exec does not run it\n",
    "aos-exec: error: EntryBad bad entry: /home/lorkhan/repo/aos/proto9/experiments/kernel-exec-1129/kernels/inst-format/.aos/exec is a JSON object without argv and has no _entry\n"
   ],
-  "K2": "layers\npack\nl1\nl2\nthe l1 layer was here\nthe l2 layer was here\nentry of layer l1 ran: a\nentry of layer l2 ran: b\nrc=2\nrc=2\nrc=2\nls: cannot access '/.aos/exec': No such file or directory\naos-run: error: kernel /.aos/layers/l1 has no entry at .aos/exec (the default is .aos/exec; another place can be declared in .aos/interfaces/aos/exec/path)\naos-run: error: kernel / has no entry at .aos/exec (the default is .aos/exec; another place can be declared in .aos/interfaces/aos/exec/path)\n",
+  "K2": "interfaces\nlayers\npack\nl1\nl2\nthe l1 layer was here\nthe l2 layer was here\nentry of layer l1 ran: a\nentry of layer l2 ran: b\nrc=2\nrc=2\nrc=2\nls: cannot access '/.aos/exec': No such file or directory\naos-run: error: kernel /.aos/layers/l1 has no entry at .aos/exec (the default is .aos/exec; another place can be declared in .aos/interfaces/aos/exec/path)\naos-run: error: kernel / has no entry at .aos/exec (the default is .aos/exec; another place can be declared in .aos/interfaces/aos/exec/path)\n",
+  "N1": "hello from the hello layer: greeting from hello\ninterfaces\nlayers\npack\npack: pack-1725946 exit: code 9 (5.0 ms from start to dead)\n",
+  "N2": "exec interfaces layers pack \n0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1725382.scope/p-pack-1725989-26/self\n0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1725382.scope/p-pack-1725989.s3-27/self\nstarted_by=pack-1725989\ninner_rc=8\n",
   "K3": "entry runs as: 1000 lorkhan\noutside path visible: yes\ninside the proc that wrote this entry it was: no\n",
   "cost": {
    "STAMP alone (subprocess start)": {
-    "to_exec_ms_median": 0.13,
-    "wall_ms_median": 0.16,
+    "to_exec_ms_median": 0.14,
+    "wall_ms_median": 0.17,
     "ok": 20,
     "n": 20
    },
    "aos-exec SK/.aos/exec x (entry = [STAMP], no daemon)": {
-    "to_exec_ms_median": 0.61,
-    "wall_ms_median": 0.65,
+    "to_exec_ms_median": 0.67,
+    "wall_ms_median": 0.72,
     "ok": 20,
     "n": 20
    },
    "aos-run x --kernel SK (entry = [STAMP], no daemon)": {
-    "to_exec_ms_median": 11.61,
-    "wall_ms_median": 11.67,
+    "to_exec_ms_median": 11.46,
+    "wall_ms_median": 11.52,
     "ok": 20,
     "n": 20
    },
    "ctl start -json (run.py writes ctl itself)": {
-    "to_exec_ms_median": 1.68,
+    "to_exec_ms_median": 1.66,
     "wall_ms_median": null,
     "ok": 20,
     "n": 20
    },
    "aos-exec ROOT/.aos/exec STAMP": {
-    "to_exec_ms_median": 14.97,
-    "wall_ms_median": 17.55,
+    "to_exec_ms_median": 14.88,
+    "wall_ms_median": 17.28,
     "ok": 20,
     "n": 20
    },
    "aos-run STAMP --kernel ROOT": {
-    "to_exec_ms_median": 25.49,
-    "wall_ms_median": 27.91,
+    "to_exec_ms_median": 25.24,
+    "wall_ms_median": 27.77,
     "ok": 20,
     "n": 20
    },
    "aos-run STAMP --kernel LIVE1 (start -in)": {
-    "to_exec_ms_median": 25.13,
-    "wall_ms_median": 27.46,
+    "to_exec_ms_median": 25.47,
+    "wall_ms_median": 27.98,
+    "ok": 20,
+    "n": 20
+   },
+   "aos-exec R/.aos/exec STAMP (daemon's own entry)": {
+    "to_exec_ms_median": 2.38,
+    "wall_ms_median": 2.66,
+    "ok": 20,
+    "n": 20
+   },
+   "aos-run STAMP --kernel R (daemon's own entry)": {
+    "to_exec_ms_median": 13.43,
+    "wall_ms_median": 13.71,
+    "ok": 20,
+    "n": 20
+   },
+   "aos-run STAMP --kernel R/procs/live1 (daemon's own entry, start -in)": {
+    "to_exec_ms_median": 13.21,
+    "wall_ms_median": 13.51,
     "ok": 20,
     "n": 20
    },
    "pack run REC1 -- STAMP (private daemon)": {
-    "to_exec_ms_median": 80.07,
-    "wall_ms_median": 207.1,
+    "to_exec_ms_median": 70.29,
+    "wall_ms_median": 177.57,
     "ok": 20,
     "n": 20
    },
-   "aos-run STAMP --kernel REC1 (entry = pack run)": {
-    "to_exec_ms_median": 96.17,
-    "wall_ms_median": 210.56,
+   "aos-run STAMP --kernel REC1 (entry = the pack's OUT/.aos/exec)": {
+    "to_exec_ms_median": 90.87,
+    "wall_ms_median": 210.0,
     "ok": 20,
     "n": 20
    },
    "pack run REC1 --reuse -- STAMP (root daemon)": {
-    "to_exec_ms_median": 70.83,
-    "wall_ms_median": 77.57,
+    "to_exec_ms_median": 72.55,
+    "wall_ms_median": 79.22,
     "ok": 20,
     "n": 20
    },
    "aos-run STAMP --kernel REC1, AOS_ROOT set (pack run --reuse)": {
-    "to_exec_ms_median": 83.17,
-    "wall_ms_median": 90.07,
+    "to_exec_ms_median": 83.11,
+    "wall_ms_median": 89.78,
     "ok": 20,
     "n": 20
    },
    "aos-run --kernel ROOT: call -> entry writes ctl": {
-    "to_exec_ms_median": 23.6,
+    "to_exec_ms_median": 23.13,
     "n": 20
    }
   }
  },
- "scratch": "/home/lorkhan/.aos/scratch/kernel-exec-1129/run-skjzn_d5",
+ "scratch": "/home/lorkhan/.aos/scratch/kernel-exec-1129/run-oat55mne",
  "kernel": "6.18.63-3-MANJARO"
 }
