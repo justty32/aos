@@ -24,6 +24,19 @@
 
 **11-30 白天（比上面新；使用者直接跟 main-alt 談）**：07:2x「都先按推薦」（規劃四題＋daemon README 第 11 條，都【擬】）、之後「做」（T3、T4）。做完並交了、最新一輪審查都沒有高中風險：aos-exec 照給的路徑開（`eed3eecd5`＋`8d146a568`＋`e1ecf5db4`，審三輪，132 項）；daemon 拒卸 child 從父複製來的掛載（`307b68021`）；`AOS_DAEMON` 改回 `AOS_ROOT`（`b41f0a117`）；daemon 自己擺入口 `.aos/exec`（`1af3f4f83`＋`d9901bfda`＋`4aa237c14`＋`15e430bd4`，審三輪，daemon 1235 項）；pack 裡外同一種佈局（`b47572ba1`＋`353c83998`，pack 190、--sec 111、scenario 25／112）；小試驗跟上（`416bbbdd4`，40 項）。細節與還開著的在 [完全體規劃-1130](../proto8/thinking/2026-11/30/完全體規劃-1130.md) 第三節後半。用法改變：pack 資料搬到 `OUT/.aos/pack/`、11-30 前組的包要重組才能套包、子層說明改放 `.aos/interfaces/aos/description`、`daemon.json` 多 `exec_template`、init 拿到的變數叫 `AOS_ROOT`、編 daemon 要靜態 libc、aos-exec 的 symlink 入口留在 link 的夾。沒做：T5、T6、T7。網頁 `~/.aos/scratch/plan-1130/report.html` 還是凌晨那版（main 沒有 Artifact 工具、沒上傳），內容已經落後。
 
+**11-30 下午～收工（比上面新；使用者 17:5x 出門後窗口是 main，20:1x 回來說「今天先到這邊，整理整理然後push。之後你跟main-alt我都要compact」）**：細節在 [完全體規劃](../proto8/thinking/2026-11/30/完全體規劃-1130.md) 第七～九節、網頁 https://claude.ai/artifact/8JARPAsW6bXep6QjVEz8DA（第 5 版，來源 `~/.aos/scratch/plan-1130/report.html`）。
+- 「好，去吧」：下午記的 SIGTERM 那件查了，不是毛病（命令在訊號到之前就跑完）。T5 `proto9/experiments/aos-boot-1130/`（`aos-exec root/` 當 `aos-boot`，`96f611d44`）。
+- 「好，都先按照着你說的」：配方入口照乙【擬】（帶 CMD 就起自己用的 daemon、跑、收；`fe5adbf89`，31 項）。
+- 「你隨便做」：daemon 停的時候關 controller 一次寫完（`7495ea7e4b`＋`57555334d6`，fable 審一輪沒有高中；對配方跑一次 155→約 33 ms）；T6 `proto9/experiments/aos-run-1130/`（C、sh 版 `aos-run`，`21c6a36e23`）。
+- 18:5x 經 main「都按照推薦」（網頁頁尾三題都甲【擬】）：
+  1. daemon 印完 `AOS_ROOT` 那行就放掉 stdout（`f4ae7469c0`＋`fc818ad59a`，fable 審一輪沒有高中，低風險改了）。**只做到一半**：不加 `&` 的 `eval "$(aos-boot root/)"` 還是不回來（shell 的 `$(…)` 等行程結束）；`eval "$(aos-exec root/ 2>boot.log &)"` 回得來。
+  2. 宣告檔怎麼讀寫成規則（`kernel-exec-1129/README`「宣告檔怎麼讀」；`acb7d8b708`、`b0e8931af6`、`added25f2a`、`91ed3f32a7`；fable 審兩輪，第一輪三個中風險改了、第二輪沒有高中）。
+  3. T7 `proto9/experiments/pi-pack-1130/`（pi 住進 pack、bash 工具經 `/.aos/exec` 另起 proc；`ae5b60276c`；真模型用非 claude 的，預算檔 `~/.aos/scratch/pi-pack-1130/budget.json` 4/12）。
+- 測試（main-alt 自己跑的最後數字）：aos-daemon 1258/0、aos-run-1130 279（含 kernel-exec 40×三版）、aos-boot-1130 31、pi-pack-1130 沒模型 42；pack test.py 190、--sec 111 是子 agent 在最後的 daemon 改動之前跑的。
+- **等使用者的一題（沒回、不動）**：不加 `&` 的 `eval "$(aos-boot root/)"` 要不要也回來——甲 照現在、呼叫的人加 `&`【推】／乙 `root/` 入口不帶 CMD 時自己把 daemon 放背景／丙 daemon 加「起來就回」的模式。
+- **還開著的**：sh 版 `aos-run` 兩個低風險（`dd` 那個縫會卡、可能留下行程；沒有 `/dev/null` 時略過宣告照跑預設入口——要用就用 C 版）；pi 住進 pack 要順的九處只列在它的 README、沒動（小 init 連線斷了就收 proc、輸出改用管線、`start` 收 `env`、`-in` 共用 `/tmp`、入口改 C 等）；`events` 組一項收尾時偶發（cat 拿到 ENOTCONN，README 已寫這個窗口）；`2>&-` 起 daemon 時 log 悄悄丟掉；aos-exec 五個低風險、pack 的 no-exec 沒查第二個名字——照舊。
+- 仍停著：11-28 的四封信、兩個介面筆記的六題（要照新方向重問）、正式 pack 規格、mini 的 llm 路徑。
+
 **窗口是 main-alt**：使用者 11-28 晚「我先跳過main，直接來找你。因爲你這邊額度明天重置，我得儘快用。」收工時「我先compact，這樣明天早上才不會有負擔」——早上還是直接跟 main-alt 談，用繁體中文、大白話、不用比喻。main 待命（它 11-28 22:47 來信：使用者跟它說「請盡量配合他」）：要上傳或更新網頁、要讀已上傳的網頁，寄信給 main（box `/home/lorkhan/aos-home/.stack/procs/repo-aos/procs/main/mailbox`，附 html 路徑；更新要附網址）；main 不動 repo。main-alt 的帳號沒有 Artifact 工具，網頁照舊寫在 `~/.aos/scratch/<名>/report.html`。
 
 **講解方式**（main 11-28 22:48 交接信轉的使用者原話，信在 main-alt 的 `mailbox/archive/`）：「我只要先知道怎麼用，大概運作方式就好，以及成本和代價」「我們這套所運用到的一些東西，我想要知道，但不用知道的太清楚」「ELI5吧…你跳太快了」；網頁「圖多，只講結論，細節折疊，白話」。一步一步講、拿這台機器的實例，沒問就不講內部。

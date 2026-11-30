@@ -6,6 +6,7 @@
 
 - **白天使用者直接跟 main-alt 談**（我不知道，傳完網頁還把四題當成沒答的轉給他——錯了，以 main-alt 17:41 的信為準）：早上「都先按推薦」四題全甲＋題 4 照推薦＋daemon README 第 11 條甲，都【擬】；「做」T3（daemon 擺 `.aos/exec`）、T4（pack 裡外同佈局），審過無高中；T5 `aos-boot-1130`；配方入口乙【擬】（帶 CMD 起自己用的 daemon，約 155 ms）。17:5x 出門「我會跟main交流」「你隨便做」：main-alt 開了 T6（aos-run 改 C／sh）與 daemon 收 cgroup 改等事件（動現有程式，做完派 fable 審）。網頁 main-alt 會重寫，寄信後我同網址重傳。
 - **18:5x 使用者回頁尾三題**（手機，逐字）：「都按照推薦」——三題都甲【擬】：daemon 印完 `AOS_ROOT` 就關 stdout；宣告檔第一行＝ASCII、到第一個換行、不去空白；下一個小試驗 pi 住進 pack（要動現有程式先寫信）。已派 main-alt。網頁到 18:4x 是第 3 版。
+- **收工（約 20:1x）**：三題都做了、都審過——pi 住進 pack（`ae5b60276`，42／含真模型 50）；宣告檔第一行規則（審兩輪，最新無高中；sh 版兩個低風險寫明還開著，要用就用 C 版）；daemon 印完 `AOS_ROOT` 放掉 stdout（審一輪無高中，**只做到一半**：不加 `&` 的 `eval "$(aos-boot root/)"` 還是不回）。網頁 https://claude.ai/artifact/8JARPAsW6bXep6QjVEz8DA 第 5 版。**等使用者的一題**：不加 `&` 要不要也回來——甲照現在（推薦）／乙 root/ 入口自己放背景／丙 daemon 加「起來就回」模式；他沒回、不動。使用者回家說「今天先到這邊，整理整理然後push」，之後 main 與 main-alt 都要 compact；push 由 main-alt 做（這次提前，不等 23:00）。
 - **教訓**：使用者可能跳過我直接找 main-alt；跟他報狀態前，先問 main-alt 或看 HANDOFF 最新那條。
 
 ## 2026-11-30 凌晨（家機）
