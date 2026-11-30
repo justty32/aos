@@ -647,7 +647,7 @@ def t_teardown():
     # 起動那一層清 cgroup 的時間（11-30【擬】）：daemon 走了以後，起動那一層清夾（刪 p-*、關 controller、搬回 scope、刪 daemon/）
     # 要多久。原本 controller 一個一個關，每寫一次都要等核心收完上一次關掉的（一次幾十 ms），這裡量到五次的中位數 50～95 ms、
     # 單次最短 37 ms；改成一次寫後這裡是 0～1 ms（剛起過 proc；閒了一陣子才停時多等核心一輪 RCU，約 20～40 ms）。
-    # 跑五次取中位數，要在 20 ms 內
+    # 跑五次取中位數，要在 50 ms 內（審查：20 ms 太貼近「閒一下才停」時核心多等一輪 RCU 的 20～35 ms；舊程式中位數 55～150 ms）
     def daemon_gone(pid):
         try:
             return gone(pid)
@@ -668,6 +668,7 @@ def t_teardown():
         for n in ("s1", "s2", "s3"):
             d.ctl("start " + config(d.dir, n, ["sleep"]))
             started(d, n)
+        t_sig = time.monotonic()
         d.p.send_signal(signal.SIGTERM)
         t_d = None
         end = time.monotonic() + 10
@@ -677,13 +678,13 @@ def t_teardown():
             time.sleep(0.001)
         t_l = time.monotonic()
         rcs.append(d.stop())
-        extra.append((t_l - t_d) * 1000 if t_d is not None else 0.0)   # 沒看到 daemon 先走：起動那一層比一輪查還快
+        extra.append((t_l - (t_d if t_d is not None else t_sig)) * 1000)   # 沒看到 daemon 先走：從送訊號算起（只會算多）
         if os.path.exists(cg):
             left.append(cg)
     med = sorted(extra)[len(extra) // 2]
     check("teardown: SIGTERM with 4 procs in their cgroups: the launcher exits 0 each time", rcs == [0] * 5, rcs)
-    check("teardown: ... the launcher's cgroup cleanup after the daemon is gone: median of 5 < 20 ms (%s ms)" %
-          " ".join("%.1f" % x for x in extra), med < 20, extra)
+    check("teardown: ... the launcher's cgroup cleanup after the daemon is gone: median of 5 < 50 ms (%s ms)" %
+          " ".join("%.1f" % x for x in extra), med < 50, extra)
     check("teardown: ... its cgroup folders are gone", wait_for(lambda: not any(os.path.exists(c) for c in left), 5), left)
 
 
