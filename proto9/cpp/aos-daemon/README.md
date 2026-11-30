@@ -55,7 +55,7 @@ $ kill %1        # daemon 結束，底下整片跟著走
 
 **寫 `ctl` 前先對一下 PID**（審查小事 9）：`export AOS_ROOT=/proc/<PID>/cwd` 這個路徑會過期——daemon 結束、那個 PID 被別的行程拿去之後，`echo … > $AOS_ROOT/ctl` 會在別人的工作目錄裡建一個叫 `ctl` 的普通檔。手動用時先 `grep pid_host $AOS_ROOT/status`，對得上 export 那行的數字再寫（讀不到 `status` 就是 daemon 已經不在）。腳本裡同理。（固定位置的連結 `$XDG_RUNTIME_DIR/aos-daemon/<名字>` 這版沒做：daemon 還沒有名字設定。）
 
-**印完 export 那行就放開 stdout**【擬】（11-30；完全體規劃網頁的題「`eval "$(aos-boot root/)"` 要不要直接能用」，使用者答「都按照推薦」＝甲）。狀態：改了、有測試、未審。
+**印完 export 那行就放開 stdout**【擬】（11-30；完全體規劃網頁的題「`eval "$(aos-boot root/)"` 要不要直接能用」，使用者答「都按照推薦」＝甲）。狀態：改了、有測試、審過一輪（fable 只讀，11-30：沒有高、也沒有中風險——init、proc、`start -in` 的 child、入口起的 CMD 拿到的 fd 新舊兩版一樣；那一行只印一次、EOF 不會早於它；沒有東西靠 fd 1 一直開著。三個低風險：呼叫者那邊的 `/dev/null` 是 FIFO 時起動那一層卡在開它上面（這次改出來的）、沒有 `/dev/null` 時悄悄退回不放開——兩個都改了：不阻塞地開、開了查它真的是裝置 (1,3)，不是或沒有就改把 `/` 的 O_PATH fd 擺上 fd 1（寫它只會 EBADF），`outeof` 組加 7 項、對改之前 3 項失敗；第三個是測試沒蓋到 stdout 是 socket、fd 0 與 2 也關著這幾種，還開著。低風險改了、未再審）。另記審查順手看到的、不是這次改的：`2>&-` 起的時候 daemon 自己的 fd 會落在 2 號、整份 log 悄悄丟掉（fd 1 有補、0 與 2 沒有），還開著。
 - 以前：daemon 印完那行之後 fd 1 一直開著，起動那一層（launcher）也一直拿著同一個 fd 1（init 與 proc 的 stdout 本來就是 `/dev/null` 或設定給的檔，不拿 daemon 的）。所以讀 stdout 的人讀完那行等不到 EOF。
 - 現在：起動那一層 clone 出 daemon 之後馬上把自己的 fd 1 換成 `/dev/null`（它自己不印 stdout）；daemon 寫完那一行也把 fd 1 換成 `/dev/null`（換根之前先開好）。用 `dup2` 不用 `close`：之後誤寫 fd 1 不會落到別的開檔裡。stderr 不動。讀 stdout 的人讀到那一行就到 EOF，daemon 照跑。
 - 叫的時候 fd 1 關著（`>&-`）：起動那一層一開始先補一個 `/dev/null` 到 fd 1。以前這種情形 daemon 握著的 `/proc`（`O_PATH`）會拿到 1 號，export 那行寫進它（寫不出去）；現在換 `/dev/null` 不會蓋掉 daemon 自己握著的 fd。

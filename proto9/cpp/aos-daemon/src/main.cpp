@@ -16,6 +16,7 @@
 #include <sched.h>
 #include <sstream>
 #include <sys/stat.h>
+#include <sys/sysmacros.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -451,11 +452,24 @@ std::string load_daemon_config(const std::string& path, Options& o) {
 
 }  // namespace
 
+// 拿一個可以擺在 fd 1 的「什麼都不收」的 fd（審查 11-30 低 1、低 2）：/dev/null 用不阻塞的方式開、開了查它真的是那個裝置（1,3）
+// ——呼叫者那邊的 /dev/null 可能是 FIFO（照普通開法會一直卡住）或別的檔（不該寫進去）；不是或沒有就改拿 / 的 O_PATH fd（寫它只會 EBADF）
+int quiet_fd() {
+    int fd = open("/dev/null", O_WRONLY | O_CLOEXEC | O_NONBLOCK | O_NOCTTY);
+    if (fd >= 0) {
+        struct stat st;
+        if (fstat(fd, &st) == 0 && S_ISCHR(st.st_mode) && st.st_rdev == makedev(1, 3)) return fd;
+        close(fd);
+    }
+    return open("/", O_PATH | O_CLOEXEC);
+}
+
 int main(int argc, char** argv) {
     // fd 1 關著（>&-）時先補一個 /dev/null（11-30【擬】）：不然之後開的第一個 fd 會拿到 1 號（以前 daemon 的 /proc 就落在 1 號，
     // export 那行寫進它），而 daemon 印完那行要把 1 號換成 /dev/null，會蓋掉它自己握著的 fd
     if (fcntl(1, F_GETFD) < 0 && errno == EBADF) {
-        int fd = open("/dev/null", O_WRONLY);
+        int fd = quiet_fd();
+        if (fd == 1) fcntl(1, F_SETFD, 0);
         if (fd >= 0 && fd != 1) {
             dup2(fd, 1);
             close(fd);
@@ -588,7 +602,7 @@ int main(int argc, char** argv) {
     // 放開 stdout（使用者 11-30「都按照推薦」甲【擬】）：export 那行由 daemon 印（它 clone 時已經有自己的一份 fd 1），起動那一層
     // 不印 stdout，現在就把自己的 fd 1 換成 /dev/null；daemon 印完也換，讀的人讀完那行就到 EOF（只是 $(…) 還要等這一層結束，不帶 & 的 eval "$(aos-daemon …)" 照樣不回來）。
     // 用 dup2 不用 close：之後誤寫 fd 1 不會落到別的開檔裡。stderr 不動
-    if (int fd = open("/dev/null", O_WRONLY | O_CLOEXEC); fd >= 0) {
+    if (int fd = quiet_fd(); fd >= 0) {
         if (fd != 1) {
             dup2(fd, 1);
             close(fd);

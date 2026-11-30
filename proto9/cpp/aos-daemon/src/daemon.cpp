@@ -25,6 +25,7 @@
 #include <sys/prctl.h>
 #include <sys/signalfd.h>
 #include <sys/stat.h>
+#include <sys/sysmacros.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -1192,7 +1193,16 @@ void cgroup_remove_later(const std::string& cg) {
     W.hostprocfd = open("/proc", O_PATH | O_DIRECTORY | O_CLOEXEC);
     W.rootfd = open("/", O_PATH | O_DIRECTORY | O_CLOEXEC);
     // 印完 export 那行要換上 fd 1 的 /dev/null：換根之後小世界裡沒有 /dev，先在這裡開好
-    int devnull = open("/dev/null", O_WRONLY | O_CLOEXEC);
+    // 不阻塞地開、查它真的是 (1,3)；不是或沒有就拿 / 的 O_PATH fd（審查 11-30 低 1、低 2，同 main.cpp 的 quiet_fd）
+    int devnull = open("/dev/null", O_WRONLY | O_CLOEXEC | O_NONBLOCK | O_NOCTTY);
+    if (devnull >= 0) {
+        struct stat nst;
+        if (fstat(devnull, &nst) != 0 || !S_ISCHR(nst.st_mode) || nst.st_rdev != makedev(1, 3)) {
+            close(devnull);
+            devnull = -1;
+        }
+    }
+    if (devnull < 0) devnull = open("/", O_PATH | O_CLOEXEC);
     const char* cg = getenv("AOS_DAEMON_CGROUP");
     W.cg_note = getenv("AOS_DAEMON_CGROUP_NOTE") ? getenv("AOS_DAEMON_CGROUP_NOTE") : "";
     if (cg && *cg) {

@@ -1030,6 +1030,54 @@ def t_outeof():
 
 
 # ---------------------------------------------------------------- dconf（daemon 設定檔，使用者 11-26 定）
+    t_outeof_null()
+
+
+def t_outeof_null():
+    """審查（11-30）低 1、低 2：呼叫者這邊的 /dev/null 不是那個裝置（是 FIFO、是一般檔）或根本沒有時，照樣起得來、
+    stdout 照樣放開（讀的人讀到一行就 EOF），不會卡在開 /dev/null 上，也不會寫進那個檔。"""
+    if subprocess.run(["unshare", "-Urm", "true"], capture_output=True).returncode != 0:
+        check("outeof: (skip) odd /dev/null cases: unshare -Urm does not work here", True)
+        return
+    for mode, setup in (("fifo", 'mkfifo "$D/n"; mount --bind "$D/n" /dev/null'),
+                        ("file", ': > "$D/n"; mount --bind "$D/n" /dev/null'),
+                        ("none", 'mkdir "$D/rd"; mount --rbind /dev "$D/rd"; mount -t tmpfs none /dev; : > /dev/fuse; '
+                                 'mount --bind "$D/rd/fuse" /dev/fuse')):
+        dd = os.path.join(TMP, "outeof-" + mode)
+        os.makedirs(dd, exist_ok=True)
+        dj = write_json(os.path.join(dd, "d.json"), {"cgroup": "off", "subuid": "off"})
+        err = os.path.join(dd, "daemon.err")
+        p = subprocess.Popen(["unshare", "-Urm", "--propagation", "private", "sh", "-c",
+                              'D="$2"; ' + setup + '; exec "$0" "$1" 2>"$D/daemon.err" </proc/self/fd/0', BIN, dj, dd],
+                             stdout=subprocess.PIPE, stdin=subprocess.PIPE)
+        STARTED.append((p, None))
+        fd = p.stdout.fileno()
+        buf, eof, end = b"", False, time.monotonic() + 5
+        while time.monotonic() < end:
+            r, _, _ = select.select([fd], [], [], 0.05)
+            if r:
+                c = os.read(fd, 4096)
+                if not c:
+                    eof = True
+                    break
+                buf += c
+        m = re.fullmatch(rb"export AOS_ROOT=/proc/(\d+)/cwd\n", buf)
+        check("outeof: /dev/null in the caller's namespace is %s: the daemon comes up, one line then EOF within 5 s" %
+              {"fifo": "a FIFO", "file": "a regular file", "none": "missing"}[mode], eof and m, (eof, buf[:200], read(err)[-300:]))
+        if p.poll() is None:
+            p.send_signal(signal.SIGTERM)
+        try:
+            rc = p.wait(5)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            p.wait(5)
+            rc = None
+        check("outeof: ... (%s) SIGTERM to the launcher: exits 0" % mode, rc == 0, (rc, read(err)[-300:]))
+        if mode == "file":
+            check("outeof: ... nothing was written into the file bound at /dev/null", read(os.path.join(dd, "n")) == "",
+                  read(os.path.join(dd, "n"))[:200])
+        p.stdout.close()
+        p.stdin.close()
 
 def t_dconf():
     d = Daemon("dconf-flags")
