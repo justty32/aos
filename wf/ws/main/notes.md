@@ -2,6 +2,11 @@
 
 ← [地盤](README.md)
 
+## 2026-11-30（家機）
+
+- **白天使用者直接跟 main-alt 談**（我不知道，傳完網頁還把四題當成沒答的轉給他——錯了，以 main-alt 17:41 的信為準）：早上「都先按推薦」四題全甲＋題 4 照推薦＋daemon README 第 11 條甲，都【擬】；「做」T3（daemon 擺 `.aos/exec`）、T4（pack 裡外同佈局），審過無高中；T5 `aos-boot-1130`；配方入口乙【擬】（帶 CMD 起自己用的 daemon，約 155 ms）。17:5x 出門「我會跟main交流」「你隨便做」：main-alt 開了 T6（aos-run 改 C／sh）與 daemon 收 cgroup 改等事件（動現有程式，做完派 fable 審）。網頁 main-alt 會重寫，寄信後我同網址重傳。
+- **教訓**：使用者可能跳過我直接找 main-alt；跟他報狀態前，先問 main-alt 或看 HANDOFF 最新那條。
+
 ## 2026-11-30 凌晨（家機）
 
 - 23:00 push 完：main-alt 推了 89 個 commit（`abc26be28..b5210ce2f`），我 fetch 核對過，ahead 0。
