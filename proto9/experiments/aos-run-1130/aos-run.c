@@ -7,8 +7,9 @@
  * with AOS_RUN_KERNEL=<K, absolute> in the environment (aos-exec: $AOS_EXEC_BIN, else the proto9 build, else PATH).
  * K under /proc/ gets a one-line reminder on stderr; AOS_RUN_QUIET=1 hides it.
  * Declaration files are read by the rule in kernel-exec-1129's README ("宣告檔怎麼讀", 11-30): bytes up to the first
- * \n, no stripping, printable ASCII, at most 4096 bytes. Copied from Python on purpose: os.path.join / abspath /
- * normpath, shutil.which (so messages and the paths handed to aos-exec match).
+ * \n, no stripping, printable ASCII, at most 4096 bytes; opened without blocking and checked to be a regular file;
+ * the description shows at most 4096 bytes with control bytes as '?'. Copied from Python on purpose:
+ * os.path.join / abspath / normpath, shutil.which (so messages and the paths handed to aos-exec match).
  */
 #define _GNU_SOURCE
 #include <errno.h>
@@ -77,26 +78,46 @@ static void die_read(const char *p, const char *reason) {
     die_buf(&m);
 }
 
-/* the value of declaration file p: bytes up to the first \n or the end, no stripping, printable ASCII, at most
- * LINE_MAX_BYTES. Returns 0 when it is not there (ENOENT); stops when it is there but not a readable regular file. */
-static int first_line(const char *p, buf *line) {
+/* open declaration file p for reading: stat first (a folder, FIFO or device is refused without being opened), then
+ * open without blocking and check the opened file again (a FIFO swapped in between cannot hang us).
+ * Returns the fd; -1 with errno ENOENT when it is not there; -2 when it is not a regular file; -1 with errno for
+ * other errors. */
+static int open_regular(const char *p) {
     struct stat st;
-    if (stat(p, &st) != 0) {
-        if (errno == ENOENT) return 0;
-        die_read(p, strerror(errno));
-    }
-    if (!S_ISREG(st.st_mode)) die_read(p, "not a regular file");
-    int fd = open(p, O_RDONLY | O_CLOEXEC);
-    if (fd < 0) die_read(p, strerror(errno));
-    unsigned char d[LINE_MAX_BYTES + 1];
+    if (stat(p, &st) != 0) return -1;
+    if (!S_ISREG(st.st_mode)) return -2;
+    int fd = open(p, O_RDONLY | O_NONBLOCK | O_NOCTTY | O_CLOEXEC);
+    if (fd < 0) return -1;
+    if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) { close(fd); return -2; }
+    return fd;
+}
+
+/* read at most max bytes of fd into d; returns the count, or -1 with errno */
+static ssize_t read_upto(int fd, unsigned char *d, size_t max) {
     size_t n = 0;
-    while (n < sizeof d) {
-        ssize_t r = read(fd, d + n, sizeof d - n);
+    while (n < max) {
+        ssize_t r = read(fd, d + n, max - n);
         if (r < 0 && errno == EINTR) continue;
-        if (r < 0) die_read(p, strerror(errno));
+        if (r < 0) return -1;
         if (r == 0) break;
         n += (size_t)r;
     }
+    return (ssize_t)n;
+}
+
+/* the value of declaration file p: bytes up to the first \n or the end, no stripping, printable ASCII, at most
+ * LINE_MAX_BYTES. Returns 0 when it is not there (ENOENT); stops when it is there but not a readable regular file. */
+static int first_line(const char *p, buf *line) {
+    int fd = open_regular(p);
+    if (fd == -2) die_read(p, "not a regular file");
+    if (fd < 0) {
+        if (errno == ENOENT) return 0;
+        die_read(p, strerror(errno));
+    }
+    unsigned char d[LINE_MAX_BYTES + 1];
+    ssize_t got = read_upto(fd, d, sizeof d);
+    if (got < 0) die_read(p, strerror(errno));
+    size_t n = (size_t)got;
     close(fd);
     unsigned char *nl = memchr(d, '\n', n);
     size_t end = nl ? (size_t)(nl - d) : n;
@@ -119,26 +140,25 @@ static int first_line(const char *p, buf *line) {
     return 1;
 }
 
-/* the first line of the description file p, raw bytes, NUL bytes left out; empty when not there or not readable */
+/* the description file p as it is shown: its first 4096 bytes up to the first \n; a byte below 0x20 or 0x7f is shown
+ * as '?', so is the pair 0xc2 0x80-0x9f (a C1 control in UTF-8); other bytes as they are. Empty when not there, not
+ * a regular file or not readable. */
 static void description(const char *p, buf *out) {
-    struct stat st;
     out->n = 0;
-    if (stat(p, &st) != 0 || !S_ISREG(st.st_mode)) return;
-    int fd = open(p, O_RDONLY | O_CLOEXEC);
+    int fd = open_regular(p);
     if (fd < 0) return;
-    for (;;) {
-        char chunk[65536];
-        ssize_t r = read(fd, chunk, sizeof chunk);
-        if (r < 0 && errno == EINTR) continue;
-        if (r < 0) { out->n = 0; break; }
-        if (r == 0) break;
-        char *nl = memchr(chunk, '\n', (size_t)r);
-        size_t k = nl ? (size_t)(nl - chunk) : (size_t)r;
-        for (size_t i = 0; i < k; i++)
-            if (chunk[i]) bput(out, chunk + i, 1);
-        if (nl) break;
-    }
+    unsigned char d[LINE_MAX_BYTES];
+    ssize_t got = read_upto(fd, d, sizeof d);
     close(fd);
+    if (got <= 0) return;
+    unsigned char *nl = memchr(d, '\n', (size_t)got);
+    size_t end = nl ? (size_t)(nl - d) : (size_t)got;
+    for (size_t i = 0; i < end; i++) {
+        unsigned char c = d[i];
+        if (c == 0xC2 && i + 1 < end && d[i + 1] >= 0x80 && d[i + 1] <= 0x9F) { bput(out, "?", 1); i++; continue; }
+        if (c < 0x20 || c == 0x7F) c = '?';
+        bput(out, &c, 1);
+    }
 }
 
 /* ---------- paths (posixpath) ---------- */

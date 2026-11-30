@@ -1,4 +1,4 @@
-家機小實驗 T6（11-30）：把 kernel-exec-1129 的 `aos-run`（Python，約 130 行）照同一個命令列、同樣的行為再寫兩次：一次 C（靜態、只用 libc）、一次 POSIX sh。kernel-exec-1129 原本的 40 項檢查對三個版本都是 40 過、0 敗；`aos-run /usr/bin/true --kernel $AOS_ROOT` 從約 15 ms（Python）降到約 3.2 ms（C）、約 4.5 ms（sh），直接叫 daemon 的入口約 2.3 ms。**11-30 晚上又改了一次【擬】**：宣告檔的「第一行」定到位元組（使用者「都按照推薦」，選甲：ASCII、到第一個 `\n`、不去空白；規則寫在 [kernel-exec-1129〈宣告檔怎麼讀〉](../kernel-exec-1129/README.md#宣告檔怎麼讀11-30擬)），三個版本照它改：C 488→360 行、sh 249→233 行、Python 126→165 行；並排比對 46→73 種情況，三個版本全部逐位元組一樣，sh 不再有宣告上的「停下來」。見〈宣告檔的規則（11-30 之後）〉。狀態：改了、有測試、未審。
+家機小實驗 T6（11-30）：把 kernel-exec-1129 的 `aos-run`（Python，約 130 行）照同一個命令列、同樣的行為再寫兩次：一次 C（靜態、只用 libc）、一次 POSIX sh。kernel-exec-1129 原本的 40 項檢查對三個版本都是 40 過、0 敗；`aos-run /usr/bin/true --kernel $AOS_ROOT` 從約 15 ms（Python）降到約 3.2 ms（C）、約 4.5 ms（sh），直接叫 daemon 的入口約 2.3 ms。**11-30 晚上又改了一次【擬】**：宣告檔的「第一行」定到位元組（使用者「都按照推薦」，選甲：ASCII、到第一個 `\n`、不去空白；規則寫在 [kernel-exec-1129〈宣告檔怎麼讀〉](../kernel-exec-1129/README.md#宣告檔怎麼讀11-30擬)），三個版本照它改：C 488→360 行、sh 249→233 行、Python 126→165 行；並排比對 46→73 種情況，三個版本全部逐位元組一樣，sh 不再有宣告上的「停下來」。見〈宣告檔的規則（11-30 之後）〉。**同一晚第一輪審查之後又改了一次【擬】**：讀檔一律有上限（說明檔 4096 個位元組、切掉不算錯）、C 與 Python 不阻塞地開檔再查是不是一般檔、說明裡的控制位元組印成 `?`、sh 的四個小問題；並排比對 73→92 種情況，另加 FIFO 換檔的競賽測試。見〈第一輪審查〉。狀態：改了、有測試、審過一輪（三個中風險改了、未再審）。
 
 # aos-run-1130
 
@@ -19,16 +19,17 @@
 ```
 cd proto9/experiments/aos-run-1130
 make                      # build/aos-run（build/ 被 repo 的 .gitignore「build/」擋掉，不進 git）
-python3 run.py            # 約 3 分鐘；PASS／FAIL 一行一項，最後一行 SUMMARY
+python3 run.py            # 幾分鐘（第一輪審查加了 M2 的競賽，sh 卡住的每次等 0.5 秒）；PASS／FAIL 一行一項，最後一行 SUMMARY
 python3 run.py --skip-kexec --n 5     # 不跑 kernel-exec-1129 那 40 項，只比對與計時
 ```
 
-`run.py` 做四件事：
+`run.py` 做五件事：
 
 1. `make`。
-2. **U**（並排比對）：在暫存夾做 50 多個小 kernel、73 種叫法（T6 時 46 種），三個版本用同樣的參數、環境、cwd 跑，aos-exec 換成一支只印參數與 `AOS_RUN_KERNEL` 的假程式（有一項用真的 aos-exec），比 `(退出碼, stdout, stderr)`；其中 50 種另外看 Python 的結果是不是宣告規則說的那樣。sh 的預期可以是一樣、停下來（要看到 `the sh version stops here`、退 2、stdout 空）、不一樣（印 `NOTE`，不算過或敗）；改照宣告規則之後 73 種都是「一樣」。再比一次交給 aos-exec 的環境變數。
-3. **kernel-exec-1129 的 40 項**：用 importlib 載入它的 `run.py`，把模組裡的 `AOS_RUN` 換成要測的那個版本，各跑一次（Python 先跑當對照，再 C、sh）。它的 `open` 換成一個包裝：寫 `results/run.json` 時改寫到暫存夾。它用 `pack build` 組包時，凡是帶 `--at <kernel-exec-1129>=<同>` 的，都多加一條 `--at <這個夾>=<同>`（三個版本都加），因為 5d、K2、N2、D4、D5 是在 proc 的天空裡叫 aos-run，新版本的檔要看得到。它的成本那段用 `--n 3`（`--kexec-n` 可改）。
-4. **計時**：起一個自己的 aos-daemon（aos-boot-1130 的 `daemon.json` 抄到暫存夾），每種叫法 30 次、輪流叫（避免機器忽快忽慢只影響某一種），取中位數；最後對它送 SIGTERM、等它結束，查沒有留下行程。
+2. **U**（並排比對）：在暫存夾做 60 多個小 kernel、92 種叫法（T6 時 46 種，宣告規則之後 73 種），三個版本用同樣的參數、環境、cwd 跑，aos-exec 換成一支只印參數與 `AOS_RUN_KERNEL` 的假程式（有一項用真的 aos-exec），比 `(退出碼, stdout, stderr)`；其中 50 種另外看 Python 的結果是不是宣告規則說的那樣。sh 的預期可以是一樣、停下來（要看到 `the sh version stops here`、退 2、stdout 空）、不一樣（印 `NOTE`，不算過或敗）；改照宣告規則之後全部都是「一樣」。再比一次交給 aos-exec 的環境變數。
+3. **M2**（第一輪審查加的）：一條執行緒不停把 `exec/path`（另一輪是說明檔）用 rename 換成一般檔、換成 FIFO；Python、C 各叫 100 次（每次最多等 1 秒），sh 叫 50 次（每次最多等 0.5 秒）。Python、C 要 0 次卡住；sh 卡住的次數只印出來（規則寫明 sh 做不到）；三個版本都要「叫完的每一次不是跑了入口就是說了原因」「被停掉之後沒有留下別的行程」（留下的由 `run.py` 照 PID 收掉、算敗）。
+4. **kernel-exec-1129 的 40 項**：用 importlib 載入它的 `run.py`，把模組裡的 `AOS_RUN` 換成要測的那個版本，各跑一次（Python 先跑當對照，再 C、sh）。它的 `open` 換成一個包裝：寫 `results/run.json` 時改寫到暫存夾。它用 `pack build` 組包時，凡是帶 `--at <kernel-exec-1129>=<同>` 的，都多加一條 `--at <這個夾>=<同>`（三個版本都加），因為 5d、K2、N2、D4、D5 是在 proc 的天空裡叫 aos-run，新版本的檔要看得到。它的成本那段用 `--n 3`（`--kexec-n` 可改）。
+5. **計時**：起一個自己的 aos-daemon（aos-boot-1130 的 `daemon.json` 抄到暫存夾），每種叫法 30 次、輪流叫（避免機器忽快忽慢只影響某一種），取中位數；最後對它送 SIGTERM、等它結束，查沒有留下行程。
 
 暫存夾在 `$TMPDIR`（沒設就是 `~/.aos/scratch/aos-run-1130`）底下的 `run-XXXX`，跑完刪掉（`--keep` 留著）。
 
@@ -36,14 +37,29 @@ python3 run.py --skip-kexec --n 5     # 不跑 kernel-exec-1129 那 40 項，只
 
 | 檔 | 是什麼 |
 |---|---|
-| `aos-run.c` | C 版。一個檔，只用 libc（360 行；T6 時 488 行） |
+| `aos-run.c` | C 版。一個檔，只用 libc（380 行；T6 時 488 行，宣告規則之後 360 行） |
 | `Makefile` | `cc -O2 -static`，產出 `build/aos-run` |
-| `aos-run.sh` | sh 版（`#!/bin/sh`；這台的 `/bin/sh` 是 bash，沒有 dash 可以試；233 行，T6 時 249 行） |
+| `aos-run.sh` | sh 版（`#!/bin/sh`；這台的 `/bin/sh` 是 bash，沒有 dash 可以試；294 行，T6 時 249 行，宣告規則之後 233 行） |
 | `run.py` | 測試與計時，印 PASS／FAIL 與 SUMMARY |
+| `results/run-review-1.txt`、`run-review-2.txt` | 第一輪審查改了之後兩次 `python3 run.py` 的完整輸出（家目錄換成 `~`） |
 | `results/run-rule-1.txt`、`run-rule-2.txt` | 改照宣告規則之後兩次 `python3 run.py` 的完整輸出（家目錄換成 `~`） |
 | `results/run-1.txt`、`run-2.txt` | T6 時兩次 `python3 run.py` 的完整輸出（家目錄換成 `~`） |
 
 ## 數字
+
+第一輪審查改了之後兩次 `python3 run.py`（`results/run-review-1.txt`、`-2.txt`）：兩次都 **279 passed, 0 failed**；kernel-exec-1129 的 40 項 py、C、sh 都 40/40；U 92 種情況，C＝Python、sh＝Python 都 92/92，其中 69 種另外對規則；M2 的 16 項都過，sh 卡住的次數兩次是 `path` 7／10、說明檔 12／10（50 次裡）。計時（30 次中位數，ms；「改之前」是同一個新 `run.py` 對 `git archive HEAD` 的舊三版跑的那次）：
+
+| 叫法 | 改之前 | review-1 | review-2 |
+|---|---|---|---|
+| Python `aos-run /usr/bin/true --kernel $AOS_ROOT` | 15.58 | 13.88 | 13.81 |
+| C `aos-run /usr/bin/true --kernel $AOS_ROOT` | 3.16 | 2.71 | 2.83 |
+| sh `aos-run /usr/bin/true --kernel $AOS_ROOT` | 4.80 | 4.78 | 4.81 |
+| 直接叫入口 `$AOS_ROOT/.aos/exec /usr/bin/true` | 2.27 | 2.01 | 2.06 |
+| `aos-exec $AOS_ROOT/.aos/exec /usr/bin/true` | 2.79 | 2.53 | 2.53 |
+| C `aos-run -h` | 0.25 | 0.27 | 0.26 |
+| sh `aos-run -h` | 0.95 | 0.86 | 0.94 |
+
+「改之前」那次機器比較忙（直接叫入口也慢了約 0.2 ms），三欄不能直接相減。另外手量了一次舊新六支輪流叫、各 200 次（不經 daemon：kernel 只有 `exec/path`，`AOS_EXEC_BIN=/usr/bin/true`）：sh 1.51 → 2.60 ms、C 0.43 → 0.34 ms、Python 10.92 → 11.25 ms。也就是 sh 每讀一個在的宣告檔多約 1.1 ms（叫一次 `od`）；C、Python 的差在雜訊內。
 
 改照宣告規則之後（11-30 晚上）兩次 `python3 run.py`（`results/run-rule-1.txt`、`-2.txt`）：兩次都 **205 passed, 0 failed**；kernel-exec-1129 的 40 項 py、C、sh 都 40/40；U 73 種情況，C＝Python 73/73、sh＝Python 73/73、其中 50 種另外對規則寫的結果（退出碼與訊息）；環境 C＝Python。計時（30 次中位數，ms）：
 
@@ -57,7 +73,7 @@ python3 run.py --skip-kexec --n 5     # 不跑 kernel-exec-1129 那 40 項，只
 | C `aos-run -h` | 0.23 | 0.23 | 0.27／0.27 |
 | sh `aos-run -h` | 0.90 | 0.88 | 0.93／0.98 |
 
-C、sh 都沒變慢（差在雜訊內；這條路上 daemon 有 `path`、沒有 `format`，sh 讀 `path` 只用內建的）。
+C、sh 都沒變慢（差在雜訊內；這條路上 daemon 有 `path`、沒有 `format`，sh 讀 `path` 只用內建的——第一輪審查之後不是了，sh 讀 `path` 要叫一次 `od`，見上）。
 
 下面是 T6 時的數字。兩次 `python3 run.py`（家機，Linux 6.18.63）：
 
@@ -145,9 +161,9 @@ sh 版另外的（U 印 `NOTE` 的兩項）：
 
 ## 宣告檔的規則（11-30 之後）
 
-規則只寫在一個地方：[kernel-exec-1129〈宣告檔怎麼讀〉](../kernel-exec-1129/README.md#宣告檔怎麼讀11-30擬)（【擬】，使用者 11-30「都按照推薦」選甲）。一句話：值是檔裡到第一個 `\n`（或檔尾）的位元組，不去空白；每個位元組要是 0x20～0x7E；最多 4096 個；沒有這個檔（ENOENT）或值是空的＝預設；有但不是一般檔或讀不到＝停；說明只看 `.aos/interfaces/aos/description`，印它的第一行原樣（NUL 拿掉）。
+規則只寫在一個地方：[kernel-exec-1129〈宣告檔怎麼讀〉](../kernel-exec-1129/README.md#宣告檔怎麼讀11-30擬)（【擬】，使用者 11-30「都按照推薦」選甲；第一輪審查之後收緊）。一句話：值是檔裡到第一個 `\n`（或檔尾）的位元組，不去空白；每個位元組要是 0x20～0x7E；最多 4096 個；沒有這個檔（ENOENT）或值是空的＝預設；有但不是一般檔或讀不到＝停；不阻塞地開、開了再查是不是一般檔、最多讀 4097 個位元組；說明只看 `.aos/interfaces/aos/description`，印它前 4096 個位元組裡的第一行，控制位元組印成 `?`。
 
-狀態：改了、有測試、未審。
+狀態：改了、有測試、審過一輪（三個中風險改了、未再審）。下面這一節是審查之前寫的，審查改了什麼見〈第一輪審查〉。
 
 ### 三個版本怎麼做
 
@@ -156,7 +172,7 @@ sh 版另外的（U 印 `NOTE` 的兩項）：
 - **sh**（`aos-run.sh`，249→233 行）：平常的路上只用內建的：
   - 檔在：`[ -f ] && [ -r ]` 之後 `IFS= read -r`。bash 的 `read` 會把 NUL 丟掉，所以真正的長度從 `/proc/$$/fdinfo/<fd>` 的 `pos:` 讀（POSIX 規定 `read` 從可 seek 的檔讀完一行後，位置要停在那行的 `\n` 後面；bash 是這樣做的）。長度對不上（有 NUL）或 `case` 比到不可印的位元組，才叫 `od` 找出是哪個位元組、第幾個。檔放在 fd 4 上讀（大括號結束後放回呼叫者的 fd 4，交給 aos-exec 的 fd 不受影響），因為 fdinfo 是讀的那一刻才產生的，`read … < fdinfo/0` 會讀到 fdinfo 自己的位置。
   - 檔不在：所在的目錄可以進（`-d`、`-x`）、那個名字什麼都沒有（`! -e`、`! -L`）＝ENOENT，沒錯；目錄更上面缺一層也一樣一層一層用 `test` 判斷。
-  - `test` 分不出來的（懸空或繞圈的 symlink、沒搜尋權限的目錄、中間一層是檔）：叫一次 `dd if=<檔> count=0`，取它錯誤訊息最後一個 `: ` 後面的字（`LC_ALL=C`，就是 `strerror`）。`No such file or directory`＝沒有，其他＝照印、停。這只在平常不會走的路上。
+  - `test` 分不出來的（懸空或繞圈的 symlink、沒搜尋權限的目錄、中間一層是檔）：叫一次 `dd if=<檔> count=0`，取它錯誤訊息最後一個 `: ` 後面的字。`No such file or directory`＝沒有，其他＝照印、停。這只在平常不會走的路上。（原本這裡寫「`LC_ALL=C`，就是 `strerror`」是錯的：腳本裡的 `LC_ALL=C` 沒有 export，`dd` 拿到的是呼叫者的語系，德文、中文環境下訊息被翻譯，懸空的 symlink 變成「讀不到」、退 2。第一輪審查的 L2，改了。）
   - `/proc` 沒掛時退回 `head -n 1 | wc -c` 量長度（沒在這台試過沒有 `/proc` 的情況）。
 
 ### 測試先寫
@@ -169,8 +185,8 @@ kernel-exec-1129 的 40 項沒有改任何一項檢查。它的 6a 靠 `kernels/
 
 ### 還是不一樣、或沒做的
 
-- **sh 讀很長的第一行**：C、Python 最多讀 4097 個位元組；sh 的 `read` 會把整行讀進來再看長度。結果一樣，只是對一個很大、沒有 `\n` 的一般檔 sh 比較慢、比較吃記憶體。
-- **sh 的 `\n` 後的位置靠 `/proc`**：這是 Linux 的東西；沒有 `/proc` 時多叫兩個外面的程式。
+- **sh 讀很長的第一行**：C、Python 最多讀 4097 個位元組；sh 的 `read` 會把整行讀進來再看長度。結果一樣，只是對一個很大、沒有 `\n` 的一般檔 sh 比較慢、比較吃記憶體。（審查量到的比這裡寫的嚴重：1 TiB 的稀疏檔 sh 要轉約 90 分鐘。第一輪審查之後 sh 改用 `od -N 4097`，這條沒有了。）
+- **sh 的 `\n` 後的位置靠 `/proc`**：這是 Linux 的東西；沒有 `/proc` 時多叫兩個外面的程式。（第一輪審查之後不用 fdinfo 了，這條沒有了。）
 - **sh 只在 `/bin/sh` 是 bash 的這台試過**：fdinfo 那招靠「`read` 完的位置停在 `\n` 後面」，POSIX 有規定，但 dash、busybox 沒試。
 - **經 symlink 叫 sh 版又沒設 `AOS_EXEC_BIN`**：照舊停下來（POSIX sh 沒有 `realpath`），這是找 aos-exec 的事，不是宣告的事。
 - **daemon、pack、aos-boot 跟這條規則的關係**（查了，沒改它們）：
@@ -178,3 +194,36 @@ kernel-exec-1129 的 40 項沒有改任何一項檢查。它的 6a 靠 `kernels/
   - pack 工具不讀 `exec/path`、`exec/format`（只在 `pack` 300～301 行看子層有沒有 `.aos/interfaces/aos/exec`）。它讀的是說明與自己的 `.aos/at`：子層的 `.aos/interfaces/aos/description`（268～298 行：嚴格 UTF-8、最多 64 KiB、去頭尾空白、要一行）與 `.aos/at`（254、322 行，`read_line`＝整個檔去空白）。說明不歸這條規則管；`.aos/at` 是 pack 自己的提示檔，不在 `interfaces/` 底下，也沒歸進來。要是之後把 `.aos/at` 也算宣告，改的是 `read_line`（135 行）的用法。它寫的 `OUT/.aos/interfaces/aos/description`（788 行）是一行加 `\n`，`interfaces/aos/pack` 是空檔。
   - aos-boot-1130 的 `root/.aos/interfaces/aos/exec/format` 是 `aos-exec\n`，合規則。
 
+## 第一輪審查（11-30 晚）
+
+一個只讀的審查（看 `acb7d8b70`、`b0e8931af` 的規則與三個版本、`run.py`）：沒有高風險，三個中風險、四個低風險，加上規則沒寫到的幾處。全部照下面改了【擬】；規則的新條文在 [kernel-exec-1129〈宣告檔怎麼讀〉](../kernel-exec-1129/README.md#宣告檔怎麼讀11-30擬) 第 7、9～12 條。狀態：改了、有測試、審過一輪（三個中風險改了、未再審）。
+
+| | 審查看到的 | 改成 |
+|---|---|---|
+| M1 | 讀檔沒有上限：說明檔三個版本都讀到第一個 `\n`，1 TiB 的稀疏說明檔三個都不回來，300 MB 沒換行的吃大量記憶體、往 stderr 寫 300 MB；sh 讀 `path`、`format` 時 `read` 先吃完整行才查 4096，1 TiB 的 `path` 要轉約 90 分鐘 | 說明檔最多讀 4096 個位元組、只印到第一個 `\n` 或第 4096 個位元組（切掉不算錯）；`path`、`format` 三個版本都最多讀 4097 個。C 是 `read` 到上限；Python 是 `os.read` 到上限（不再 `out += b`）；sh 改用 `od -An -v -tu1 -N 4097` 讀成數字、殼自己掃 |
+| M2 | 「不會卡在 FIFO 上」靠的是先 `stat` 再 `open`：rename 不停把一般檔與 FIFO 換來換去，Python 300 次卡 63 次、C 20 次、sh 95 次；sh 還會卡在 `dd`、留下沒人收的 `dd` | C、Python：`stat` 之後用 `O_RDONLY|O_NONBLOCK|O_NOCTTY|O_CLOEXEC` 開，再 `fstat` 開到的檔，不是一般檔就照「不是一般檔」辦；說明檔一樣。sh：沒有不阻塞的開法，改成殼自己開檔（`4<檔`），開到之後 `[ -f /dev/fd/4 ]` 查 fd，`od` 讀那個 fd；換成 FIFO 時卡住的是殼自己、停掉後不留下別的行程。這是規則第 10 條寫明的 sh 限制 |
+| M3 | 說明照原樣印，K 可以往呼叫者的 stderr 送終端機控制碼（ESC [2K、ESC [1A、OSC 視窗標題、BEL、CR），蓋掉 `aos-run` 自己印的字 | 0x20 以下與 0x7F 印成 `?`；UTF-8 的 C1（0xC2 0x80～0xC2 0x9F）印成一個 `?`；0x80 以上的其他位元組照印（中文說明照樣看得到）。三個版本都做得到、也都便宜，所以 C1 也收了 |
+| L1 | sh 把讀檔的錯當成檔尾，跑了預設的入口（`ln -s /proc/self/mem $K/$D/path`：Python、C 退 2 說 `Input/output error`；sh 印 bash 自己的錯、退 0） | sh 的 `od` 讀失敗就停，原因取 `od` 訊息最後一個 `: ` 後面的字（`LC_ALL=C`），跟 C、Python 一字不差 |
+| L2 | sh 判斷「沒有這個檔」靠 `dd` 的英文訊息，但腳本裡的 `LC_ALL=C` 沒有 export：`LANG=de_DE.UTF-8`、`zh_TW.UTF-8` 下懸空的 symlink 變成「讀不到」、退 2 | 叫外面程式的地方都寫成 `LC_ALL=C 程式 …`（`od`、`dd`、`ls`） |
+| L3 | 宣告檔的 symlink 可以指到 K 外面的、每個行程看到不一樣的檔（`/proc/self/comm`），三個版本讀到三個不同的入口；規則沒說 | 只寫進規則第 12 條（可以，是 K 的主人的選擇），不加檢查 |
+| L4 | sh 的 `AOS_EXEC_BIN` 沒有 `/` 時走 PATH 找（Python、C 是從 cwd 算）；`-` 開頭的值變成 `exec` 的選項 | 沒有 `/` 或 `-` 開頭時前面加 `./`。跟 Python、C 的差別只剩 aos-exec 看到的 `argv[0]` 多了 `./` |
+| 規則 | 說明檔的上限、FIFO 的保證、`path` 與 `format` 的順序、symlink 與 `..` 沒寫；kernel-exec-1129 README 寫「三個版本…所有宣告的情況下逐位元組一樣」太滿；本 README 寫 `dd` 是 `LC_ALL=C` 是錯的 | 規則改第 7、9 條、加第 10～12 條；「所有情況下一樣」改成「`run.py` 試過的情況下一樣，sh 的第 10 條限制例外，沒試過的不保證」；`LC_ALL=C` 那句改正（見上面〈三個版本怎麼做〉） |
+
+### sh 版現在怎麼讀
+
+- 宣告檔：`[ -f 檔 ]`（不是一般檔、不在，跟以前一樣用 `test` 判斷）→ 殼自己開在 fd 4（開不了時叫 `dd` 問原因，只在這條路上）→ `[ -f /dev/fd/4 ]` → `LC_ALL=C od -An -v -tu1 -N 4097 <&4` → 殼掃數字：到 10（`\n`）為止，第 4097 個還不是 10 就是太長，第一個不在 32～126 的記下來（先查長度、再報壞位元組），可印的用一張 95 格的 `case` 表換回字元。`od` 照實給每個位元組，NUL 也算，所以原本的 fdinfo 位置、`head | wc`、壞位元組時另叫 `od` 都拿掉了。
+- 路徑解不開（懸空、繞圈、沒搜尋權限、中間一層是檔）：原本叫 `dd`（會開檔，換成 FIFO 時會卡），改叫 `LC_ALL=C ls -dL`（只 `stat`、不開檔）取原因。
+- 說明檔：同樣的開法、`od -N 4096`，殼把每個位元組寫成 `\ooo`（或 `?`）組成一個 `printf` 的格式字串再印，所以 0x80 以上的位元組原樣出去、`%` 與 `\` 不會被當成格式。
+- POSIX sh 的 `read` 不能限位元組數（bash 的 `read -N` 可以，但 dash 沒有；公司 WSL 的 `/bin/sh` 是 dash），也會丟掉 NUL，所以選了 `od`：每個在的宣告檔多叫一次外面的程式。量到的代價：只讀一個 `path` 的 kernel、不經 daemon，sh 從 1.51 ms 到 2.60 ms（多約 1.1 ms）；經 daemon 的整個呼叫兩次都約 4.8 ms，跟改之前那次一樣（那次機器比較忙），見〈數字〉。bash 的 `read -N 4097` 加 fdinfo 可以留在內建的，但 dash 沒有 `-N`，沒選。
+
+### 還留著的（sh）
+
+- **開檔會卡**：`test` 與殼自己開檔之間被換成 FIFO，sh 卡在開檔上（M2 的測試裡 50 次卡 3～8 次），直到有人寫那個 FIFO 或呼叫的人停掉它；停掉後不留下別的行程（測試有查）。
+- **`dd` 還有一個很窄的縫**：一般檔、殼開不了（例如沒有讀權限），在叫 `dd` 問原因之前又被換成 FIFO，`dd` 會卡住，殼被 SIGKILL 時它會留下。只有「開不了」的檔才會走到這裡，換檔的競賽測試走不到。
+- 只在 `/bin/sh` 是 bash 的這台試過；`[ -f /dev/fd/4 ]` 在 dash 是 `stat("/dev/fd/4")`（Linux 上跟到開著的檔），沒試過。沒有 `/dev/fd` 的系統上每個宣告檔都會被說成「不是一般檔」（原本沒有 `/proc` 時的 `head | wc` 退路拿掉了），沒試過。
+
+### 測試先寫
+
+`run.py` 加了 19 種並排的情況（M1 三種：1 TiB 稀疏的說明與 `path`、每次最多等 5 秒、記憶體上限 1 GiB，5 MB 沒換行的說明另查 stderr 不超過 4696 個位元組；M3 四種：控制碼、C1、切在 C1 中間、中文切在 4096；順序兩種；L1 一種；L2 七種：`LANG=de_DE.UTF-8 LANGUAGE=de` 與 `LC_MESSAGES=zh_TW.UTF-8 LANGUAGE=zh_TW` 兩種環境，這台 `locale -a` 有這兩個語系；L4 兩種），改了三種舊的（說明的 `\r`、NUL、20000 個位元組，原本照「原樣印」寫），加 M2 的競賽（16 項）。也改了：叫的那一方逾時算敗（以前三個都逾時時「C＝Python」會過）。
+
+對改之前的三個版本跑（`git archive HEAD` 抄到暫存夾、換上新的 `run.py`、`--skip-kexec`）：276 項 28 敗；新加或改寫的 83 項裡就是這 28 項敗，其餘 55 項在舊程式上就過（例如三個版本一樣地照原樣印控制碼時「C＝Python」「sh＝Python」會過，敗的是「Python 照規則」那一項；順序那兩種舊程式本來就對）。敗的：說明的規則 9 項（舊的三種改寫加 M3 四種、M1 兩種）、M1 的比對 3 項（三個都逾時也算敗）與 stderr 大小 1 項、L1 1 項、L2 7 項、L4 2 項、M2 4 項（Python `path` 100 次卡 10 次、C 2 次，說明檔 Python 8 次、C 3 次）加 sh 留下 `dd` 1 項（那次 sh `path` 50 次卡 23 次、留下的 `bash` 子殼與 `dd` 由 `run.py` 照 PID 收掉）。改了之後 0 敗。

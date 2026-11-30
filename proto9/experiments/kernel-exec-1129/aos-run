@@ -9,7 +9,8 @@
 # K under /proc/ (a live proc's directory) gets a one-line reminder on stderr; AOS_RUN_QUIET=1 hides it.
 # How a declaration file is read (README "宣告檔怎麼讀", 11-30): bytes up to the first \n or the end of the file, no
 # stripping, each byte printable ASCII (0x20-0x7e), at most 4096; not there (ENOENT) or an empty line = the default;
-# there but not a regular file or not readable = stop.
+# there but not a regular file or not readable = stop; opened without blocking and checked on the open file. The
+# description: at most 4096 bytes, control bytes shown as ?.
 
 import os
 import shutil
@@ -28,19 +29,46 @@ def die(msg, code=2):
 LINE_MAX = 4096
 
 
+def open_regular(p):
+    """fd of declaration file p, None when it is not there (ENOENT), False when it is not a regular file; other errors
+    raise OSError. stat first (a folder, FIFO or device is refused without being opened), then open without blocking
+    and check the opened file again, so a FIFO swapped in between cannot hang us."""
+    try:
+        if not stat.S_ISREG(os.stat(p).st_mode):
+            return False
+        fd = os.open(p, os.O_RDONLY | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC)
+    except FileNotFoundError:
+        return None
+    if not stat.S_ISREG(os.fstat(fd).st_mode):
+        os.close(fd)
+        return False
+    return fd
+
+
+def read_upto(fd, n):
+    """at most n bytes of fd"""
+    try:
+        out = []
+        while n > 0:
+            b = os.read(fd, n)
+            if not b:
+                break
+            out.append(b)
+            n -= len(b)
+        return b"".join(out)
+    finally:
+        os.close(fd)
+
+
 def first_line(p):
     """The value of declaration file p (str), or None when it is not there."""
     try:
-        st = os.stat(p)
-    except FileNotFoundError:
-        return None
-    except OSError as e:
-        die("cannot read %s: %s" % (p, e.strerror))
-    if not stat.S_ISREG(st.st_mode):
-        die("cannot read %s: not a regular file" % p)
-    try:
-        with open(p, "rb") as f:
-            data = f.read(LINE_MAX + 1)
+        fd = open_regular(p)
+        if fd is False:
+            die("cannot read %s: not a regular file" % p)
+        if fd is None:
+            return None
+        data = read_upto(fd, LINE_MAX + 1)
     except OSError as e:
         die("cannot read %s: %s" % (p, e.strerror))
     end = data.find(b"\n")
@@ -56,24 +84,27 @@ def first_line(p):
     return data[:end].decode("ascii")
 
 
+SHOWN = bytes(0x3F if b < 0x20 or b == 0x7F else b for b in range(256))     # control bytes -> ?
+C1 = [b"\xc2" + bytes([x]) for x in range(0x80, 0xA0)]
+
+
 def description(p):
-    """The first line of the description file p as bytes (NUL bytes left out); b"" when not there or not readable."""
+    """The description file p as it is shown (bytes): its first 4096 bytes up to the first \\n; a byte below 0x20 or
+    0x7f is shown as ?, so is the pair 0xc2 0x80-0x9f (a C1 control in UTF-8); other bytes as they are. b"" when not
+    there, not a regular file or not readable."""
     try:
-        if not stat.S_ISREG(os.stat(p).st_mode):
+        fd = open_regular(p)
+        if fd is None or fd is False:
             return b""
-        out = b""
-        with open(p, "rb") as f:
-            while True:
-                b = f.read(65536)
-                if not b:
-                    break
-                end = b.find(b"\n")
-                out += b if end < 0 else b[:end]
-                if end >= 0:
-                    break
-        return out.replace(b"\0", b"")
+        data = read_upto(fd, LINE_MAX)
     except OSError:
         return b""
+    end = data.find(b"\n")
+    if end >= 0:
+        data = data[:end]
+    for c1 in C1:
+        data = data.replace(c1, b"?")
+    return data.translate(SHOWN)
 
 
 def parse(argv):

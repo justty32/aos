@@ -4,10 +4,12 @@
 #  1. make (build/aos-run, static C)
 #  2. U*: the three versions side by side on small kernels in a temp folder, with a stand-in aos-exec that prints
 #     what it got: same exit code, stdout, stderr (sh: some cases are expected to stop, see README)
-#  3. kernel-exec-1129/run.py, unchanged, imported and run once per version (Python as the control, then C, sh);
+#  3. M2: a thread keeps renaming a regular file and a FIFO over a declaration; C and Python must never block, sh's
+#     count is shown (README: sh cannot open without blocking) and it must leave no helper behind when killed
+#  4. kernel-exec-1129/run.py, unchanged, imported and run once per version (Python as the control, then C, sh);
 #     its results/run.json is written to this folder's scratch instead (its open() is wrapped), and the packs it
 #     builds with kernel-exec-1129 visible also get this folder (so the new aos-run can be called inside skies)
-#  4. timing: median of --n calls of "X /usr/bin/true --kernel $AOS_ROOT" on a private daemon (aos-boot-1130's
+#  5. timing: median of --n calls of "X /usr/bin/true --kernel $AOS_ROOT" on a private daemon (aos-boot-1130's
 #     daemon.json, copied to the scratch folder), X = Python / C / sh aos-run and the daemon's entry itself
 # Temporary files: $TMPDIR (default ~/.aos/scratch/aos-run-1130)/run-<pid>; removed unless --keep.
 
@@ -17,12 +19,14 @@ import importlib.util
 import io
 import os
 import re
+import resource
 import shutil
 import signal
 import statistics
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -64,7 +68,9 @@ def clean_env(**kw):
 # The declaration rule (kernel-exec-1129 README, "宣告檔怎麼讀"; 11-30 【擬】): the value is the bytes of the first line,
 # up to the first \n or the end of the file, no stripping; every byte printable ASCII 0x20-0x7e; at most 4096 bytes;
 # not there (ENOENT) or an empty first line = the default; there but not a regular file or not readable = stop.
-# The description: .aos/interfaces/aos/description only, its first line as raw bytes (NUL bytes left out).
+# The description: .aos/interfaces/aos/description only, at most 4096 bytes up to the first \n, bytes below 0x20 and
+# 0x7f shown as ?, so is 0xc2 0x80-0x9f; other bytes as they are (first review, 11-30).
+# Files are opened without blocking and checked to be regular files; at most 4097 bytes of path/format are read.
 LINE_MAX = 4096
 
 
@@ -158,9 +164,40 @@ def unit(S):
     k_lpath = kern("pathlink", {"decl/p": "bin/run\n", "bin/run": "x"})
     os.makedirs(os.path.join(k_lpath, D))
     os.symlink("../../../../decl/p", os.path.join(k_lpath, D + "path"))
+    # ---- first review (11-30): M1 bounded reads, M3 description shown safely, L1 read error, L2 locale, L4 AOS_EXEC_BIN
+    TIB = 1 << 40
+    k_m1desc = kern("m1desc", {D + "format": "z\n", DESC: b""})
+    os.truncate(os.path.join(k_m1desc, DESC), TIB)                 # sparse: 1 TiB of NUL, no \n
+    k_m1path = kern("m1path", {D + "path": b""})
+    os.truncate(os.path.join(k_m1path, D + "path"), TIB)
+    k_m1desc5 = kern("m1desc5mb", {D + "format": "z\n", DESC: b"w" * (5 << 20)})
+    k_m3ctl = kern("m3ctl", {D + "format": "z\n", DESC: b"a\x1b[2Kb\x07c\rd\x7fe\x00f\tg\x1b]0;title\x07h\x01\x1f\nx\n"})
+    k_m3c1 = kern("m3c1", {D + "format": "z\n", DESC: b"x\xc2\x9by\xc2\xa0z\xc2\xc2\x80w\xc2\x7f\xc2\n"})
+    k_m3cut = kern("m3cut", {D + "format": "z\n", DESC: b"a" * 4095 + b"\xc2\x9b" + b"tail\n"})
+    k_m3zh = kern("m3zh", {D + "format": "z\n", DESC: ("說明" * 700 + "尾巴\n").encode()})    # 4200 bytes on line 1
+    k_l1 = kern("l1mem")
+    os.makedirs(os.path.join(k_l1, D))
+    os.symlink("/proc/self/mem", os.path.join(k_l1, D + "path"))
+    k_order = kern("order", {D + "path": "bin/\trun\n"})
+    os.mkfifo(os.path.join(k_order, D + "format"))
+    k_order2 = kern("order2", {D + "path": "/abs\n", D + "format": "a\tb\n"})
+    bin_dir = os.path.join(U, "pathbin")
+    wfile(os.path.join(bin_dir, "fake-aos-exec"), "#!/bin/sh\necho WRONG: found on PATH\n", 0o755)
+    # an ELF stand-in: a #! script named -fake would hand "-fake" to /bin/sh as an option (the kernel's doing)
+    wfile(os.path.join(U, "fake.c"), '#include <stdio.h>\n#include <stdlib.h>\nint main(int c, char **v) {\n'
+          '  printf("argv:"); for (int i = 1; i < c; i++) printf(" [%s]", v[i]);\n'
+          '  const char *k = getenv("AOS_RUN_KERNEL"); printf("\\nAOS_RUN_KERNEL=%s\\n", k ? k : ""); return 0; }\n')
+    subprocess.run(["cc", "-O2", "-o", os.path.join(U, "-fake"), os.path.join(U, "fake.c")], check=True)
 
     env = clean_env(AOS_EXEC_BIN=fake)
     q = dict(env, AOS_RUN_QUIET="1")
+    de = {k: v for k, v in env.items() if not k.startswith("LC_")}
+    de.update(LANG="de_DE.UTF-8", LANGUAGE="de")
+    de_msg = {k: v for k, v in env.items() if not k.startswith("LC_")}
+    de_msg.update(LC_MESSAGES="zh_TW.UTF-8", LANGUAGE="zh_TW")
+    noslash = dict(env, AOS_EXEC_BIN="fake-aos-exec", PATH=bin_dir + ":/usr/bin:/bin")
+    dash = dict(env, AOS_EXEC_BIN="-fake")
+    M1 = {"timeout": 5, "rlimit": 1 << 30}
 
     def P(k, name="path"):
         return os.path.join(k, D + name)
@@ -244,16 +281,59 @@ def unit(S):
          (2, ["(no description)"])),
         ("other format, empty first line of the description", ["/bin/x", "--kernel", k_fmt_blank], env, None, "same",
          (2, ["the kernel says: (no description)\n"])),
-        ("other format, description CRLF: \\r kept", ["/bin/x", "--kernel", k_fmt_crlf], env, None, "same",
-         (2, ["the kernel says: with CR\r\n"])),
+        ("other format, description CRLF: \\r shown as ?", ["/bin/x", "--kernel", k_fmt_crlf], env, None, "same",
+         (2, ["the kernel says: with CR?\n"])),
         ("other format, description in UTF-8, as is", ["/bin/x", "--kernel", k_fmt_uni], env, None, "same",
          (2, ["the kernel says: 　  根 kernel 的說明 \n".encode().decode("latin-1")])),
         ("description not UTF-8: raw bytes", ["/bin/x", "--kernel", k_fmt_baddesc], env, None, "same",
          (2, ["the kernel says: bad \xff byte\n"])),
-        ("description with NUL: NUL left out", ["/bin/x", "--kernel", k_fmt_nuldesc], env, None, "same",
-         (2, ["the kernel says: nul  byte\n"])),
-        ("description of 20000 bytes on one line", ["/bin/x", "--kernel", k_fmt_longdesc], env, None, "same",
-         (2, ["the kernel says: " + "w" * 20000 + "\n"])),
+        ("description with NUL: NUL shown as ?", ["/bin/x", "--kernel", k_fmt_nuldesc], env, None, "same",
+         (2, ["the kernel says: nul ? byte\n"])),
+        ("description of 20000 bytes on one line: cut at 4096", ["/bin/x", "--kernel", k_fmt_longdesc], env, None,
+         "same", (2, ["the kernel says: " + "w" * 4096 + "\n"])),
+        # ---- first review: M1, M3
+        ("M1 description of 1 TiB (sparse, no \\n): first 4096 bytes, at once", ["/bin/x", "--kernel", k_m1desc],
+         env, None, "same", (2, ["the kernel says: " + "?" * 4096 + "\n"]), M1),
+        ("M1 path of 1 TiB (sparse, no \\n): too long, at once", ["/bin/x", "--kernel", k_m1path], env, None,
+         "same", (2, ["%s: the first line is longer than 4096 bytes" % P(k_m1path)]), M1),
+        ("M1 description of 5 MB, no \\n: cut at 4096, stderr bounded", ["/bin/x", "--kernel", k_m1desc5], env,
+         None, "same", (2, ["the kernel says: " + "w" * 4096 + "\n"]), dict(M1, max_err=4096 + 600)),
+        ("M3 description control bytes shown as ?", ["/bin/x", "--kernel", k_m3ctl], env, None, "same",
+         (2, ["the kernel says: a?[2Kb?c?d?e?f?g?]0;title?h??\n"])),
+        ("M3 description C1 (0xc2 0x80-0x9f) shown as ?, other UTF-8 kept", ["/bin/x", "--kernel", k_m3c1], env,
+         None, "same", (2, ["the kernel says: x?y\xc2\xa0z\xc2?w\xc2?\xc2\n"])),
+        ("M3 description cut at 4096 inside a C1 pair: the lone 0xc2 kept", ["/bin/x", "--kernel", k_m3cut], env,
+         None, "same", (2, ["the kernel says: " + "a" * 4095 + "\xc2\n"])),
+        ("M3 description in Chinese, cut at 4096 bytes", ["/bin/x", "--kernel", k_m3zh], env, None, "same",
+         (2, ["the kernel says: " + ("說明" * 700).encode()[:4096].decode("latin-1") + "\n"])),
+        # ---- order: path is read and checked first, then format
+        ("order: a bad path is said before a format that is a FIFO", ["/bin/x", "--kernel", k_order], env, None,
+         "same", (2, ["%s: byte 0x09 at offset 4" % P(k_order)])),
+        ("order: an absolute path is said before a bad format", ["/bin/x", "--kernel", k_order2], env, None, "same",
+         (2, ['path: "/abs" must be relative to the kernel'])),
+        # ---- L1: a read error stops
+        ("L1 path is a symlink to /proc/self/mem: read error stops", ["/bin/x", "--kernel", k_l1], env, None,
+         "same", (2, ["cannot read %s: Input/output error" % P(k_l1)])),
+        # ---- L2: the caller's locale does not change what is missing or the reason
+        ("L2 LANG=de: path dangling symlink = default", ["/bin/x", "--kernel", k_dpath], de, None, "same",
+         (0, ["[%s/.aos/exec]" % k_dpath])),
+        ("L2 LANG=de: format dangling symlink = aos-exec", ["/bin/x", "--kernel", k_dfmt], de, None, "same",
+         (0, ["argv:"])),
+        ("L2 LANG=de: symlink loop, English reason", ["/bin/x", "--kernel", k_loop], de, None, "same",
+         (2, ["cannot read %s: Too many levels of symbolic links" % P(k_loop)])),
+        ("L2 LANG=de: .aos is a file, English reason", ["/bin/x", "--kernel", k_notdir], de, None, "same",
+         (2, ["cannot read %s: Not a directory" % P(k_notdir)])),
+        ("L2 LANG=de: read error, English reason", ["/bin/x", "--kernel", k_l1], de, None, "same",
+         (2, ["cannot read %s: Input/output error" % P(k_l1)])),
+        ("L2 LC_MESSAGES=zh_TW: path dangling symlink = default", ["/bin/x", "--kernel", k_dpath], de_msg, None,
+         "same", (0, ["[%s/.aos/exec]" % k_dpath])),
+        ("L2 LC_MESSAGES=zh_TW: read error, English reason", ["/bin/x", "--kernel", k_l1], de_msg, None, "same",
+         (2, ["cannot read %s: Input/output error" % P(k_l1)])),
+        # ---- L4: AOS_EXEC_BIN without a slash is a file in the cwd (execve), not a PATH lookup, not an option
+        ("L4 AOS_EXEC_BIN without a slash: the file in the cwd, not PATH", ["/bin/x", "--kernel", k_plain],
+         noslash, U, "same", (0, ["argv: [--] [%s/.aos/exec] [/bin/x]" % k_plain])),
+        ("L4 AOS_EXEC_BIN starting with -: a file, not an option", ["/bin/x", "--kernel", k_plain], dash, U, "same",
+         (0, ["argv: [--] [%s/.aos/exec] [/bin/x]" % k_plain])),
         ("description is a folder", ["/bin/x", "--kernel", k_fmt_dirdesc], env, None, "same",
          (2, ["(no description)"])),
         ("format with non-ASCII refused", ["/bin/x", "--kernel", k_fmt_nonascii], env, None, "same",
@@ -298,14 +378,20 @@ def unit(S):
              (2, ["the kernel says: (no description)\n"])),
         ]
 
-    def run(impl, argv, e, cwd):
+    def run(impl, argv, e, cwd, timeout=10, rlimit=None):
+        def limit():
+            if rlimit:
+                resource.setrlimit(resource.RLIMIT_AS, (rlimit, rlimit))
         try:
-            r = subprocess.run([IMPLS[impl]] + argv, capture_output=True, env=e, cwd=cwd, timeout=10)
+            r = subprocess.run([IMPLS[impl]] + argv, capture_output=True, env=e, cwd=cwd, timeout=timeout,
+                               preexec_fn=limit if rlimit else None)
             return r.returncode, r.stdout, r.stderr
-        except subprocess.TimeoutExpired:
-            return "timeout", b"", b""
+        except subprocess.TimeoutExpired as x:
+            return "timeout", x.stdout or b"", (x.stderr or b"")[-300:]
 
-    for name, argv, e, cwd, sh_mode, want in cases:
+    for case in cases:
+        name, argv, e, cwd, sh_mode, want = case[:6]
+        opts = case[6] if len(case) > 6 else {}
         if name == "no aos-exec anywhere":
             # the proto9 build is found first; copy the programs where ../../cpp (../../../cpp for C) is empty
             iso = os.path.join(S, "iso", "a", "b", "c")
@@ -317,17 +403,27 @@ def unit(S):
                 r = subprocess.run([dst] + argv, capture_output=True, env=e, timeout=30)
                 got[impl] = (r.returncode, r.stdout, r.stderr)
         else:
-            got = {impl: run(impl, argv, e, cwd) for impl in IMPLS}
+            got = {impl: run(impl, argv, e, cwd, opts.get("timeout", 10), opts.get("rlimit")) for impl in IMPLS}
         p = got["py"]
+
+        def short(t):
+            r = repr(t)
+            return r if len(r) < 3000 else r[:1500] + " … (cut) … " + r[-1000:]
         if want is not None:
             text = (p[1] + p[2]).decode("latin-1")
             miss = [w for w in want[1] if w not in text]
             check("U %s: Python does what the rule says (rc %s)" % (name, want[0]), p[0] == want[0] and not miss,
-                  "py %r\nmissing %r" % (p, miss) if (p[0] != want[0] or miss) else "")
-        check("U %s: C = Python" % name, got["c"] == p, "py %r\nc  %r" % (p, got["c"]) if got["c"] != p else "")
+                  "py %s\nmissing %s" % (short(p), short(tuple(miss))) if (p[0] != want[0] or miss) else "")
+        same_c = got["c"] == p and p[0] != "timeout"
+        check("U %s: C = Python" % name, same_c, "" if same_c else "py %s\nc  %s" % (short(p), short(got["c"])))
+        if "max_err" in opts:
+            sizes = {impl: len(got[impl][2]) for impl in IMPLS}
+            check("U %s: stderr at most %d bytes in all three" % (name, opts["max_err"]),
+                  all(v <= opts["max_err"] for v in sizes.values()), "%r" % sizes)
         s = got["sh"]
         if sh_mode == "same":
-            check("U %s: sh = Python" % name, s == p, "py %r\nsh %r" % (p, s) if s != p else "")
+            same_s = s == p and p[0] != "timeout"
+            check("U %s: sh = Python" % name, same_s, "" if same_s else "py %s\nsh %s" % (short(p), short(s)))
         elif sh_mode == "stop":
             check("U %s: sh stops and says so (Python: rc %s)" % (name, p[0]),
                   s[0] == 2 and b"the sh version stops here" in s[2] and s[1] == b"",
@@ -351,6 +447,107 @@ def unit(S):
     dc, ds = diff(envs["py"], envs["c"]), diff(envs["py"], envs["sh"])
     check("U environment aos-exec gets: C = Python", not dc, "\n".join(dc))
     print("NOTE U environment aos-exec gets, sh vs Python: %s" % ("; ".join(ds) or "same"))
+
+
+# ---------------------------------------------------------------- M2: a FIFO swapped in between the checks
+def holders(d):
+    """pids (not this one) whose command line or open files name folder d"""
+    out = []
+    for x in os.listdir("/proc"):
+        if not x.isdigit() or int(x) == os.getpid():
+            continue
+        try:
+            if d.encode() in open("/proc/%s/cmdline" % x, "rb").read():
+                out.append(int(x))
+                continue
+            for fd in os.listdir("/proc/%s/fd" % x):
+                if os.readlink("/proc/%s/fd/%s" % (x, fd)).startswith(d):
+                    out.append(int(x))
+                    break
+        except OSError:
+            continue
+    return out
+
+
+def race(S, n_fast=100, n_sh=50):
+    """a thread keeps replacing a declaration file with a regular file and a FIFO (rename over it); each version is
+    called many times with a short timeout. The rule: an implementation opens without blocking and checks the opened
+    file, so C and Python never block; the sh version cannot open without blocking (README), so its count is shown,
+    but it must not leave a helper behind when the caller kills it."""
+    R = os.path.join(S, "race")
+    fake = os.path.join(S, "u", "fake-aos-exec")
+    D = ".aos/interfaces/aos/exec/"
+    for which in ("path", "description"):
+        k = os.path.join(R, which)
+        wfile(os.path.join(k, ".aos", "exec"), "#!/bin/sh\n", 0o755)
+        if which == "path":
+            target = os.path.join(k, D + "path")
+            data = b".aos/exec\n"
+        else:
+            wfile(os.path.join(k, D + "format"), "other\n")
+            target = os.path.join(k, ".aos/interfaces/aos/description")
+            data = b"a description\n"
+        wfile(target, data)
+        stop = threading.Event()
+
+        def swap():
+            i = 0
+            d = os.path.dirname(target)
+            while not stop.is_set():
+                t = os.path.join(d, ".r%d" % i)
+                with open(t, "wb") as f:
+                    f.write(data)
+                os.rename(t, target)
+                t = os.path.join(d, ".f%d" % i)
+                os.mkfifo(t)
+                os.rename(t, target)
+                i += 1
+        th = threading.Thread(target=swap, daemon=True)
+        th.start()
+        env = clean_env(AOS_EXEC_BIN=fake)
+        try:
+            for impl in ("py", "c", "sh"):
+                n = n_sh if impl == "sh" else n_fast
+                tmo = 0.5 if impl == "sh" else 1.0
+                blocked, odd, left = 0, [], []
+                for i in range(n):
+                    p = subprocess.Popen([IMPLS[impl], "/bin/x", "--kernel", k], stdout=subprocess.PIPE,
+                                         stderr=subprocess.PIPE, env=env)
+                    try:
+                        o, e = p.communicate(timeout=tmo)
+                        ok = (p.returncode == 0 and b"argv:" in o) or \
+                             (p.returncode == 2 and b"not a regular file" in e and which == "path") or \
+                             (p.returncode == 2 and b"the kernel says:" in e and which == "description")
+                        if not ok:
+                            odd.append((p.returncode, o[-200:], e[-200:]))
+                    except subprocess.TimeoutExpired:
+                        blocked += 1
+                        p.kill()                      # what a caller's timeout does: SIGKILL to aos-run only
+                        p.wait()
+                        p.stdout.close()              # not read: a helper left behind may hold the pipes
+                        p.stderr.close()
+                        time.sleep(0.05)
+                        hs = holders(k)
+                        for h in hs:                  # a helper the killed aos-run left behind: ours, stop it
+                            try:
+                                left.append("%d %s" % (h, open("/proc/%d/cmdline" % h, "rb").read()
+                                                       .replace(b"\0", b" ").decode("utf-8", "replace")[:100]))
+                                os.kill(h, signal.SIGKILL)
+                            except OSError:
+                                pass
+                if impl == "sh":
+                    print("NOTE M2 %s race, sh: %d of %d calls blocked (sh cannot open without blocking, see the "
+                          "rule)" % (which, blocked, n))
+                else:
+                    check("M2 %s race, %s: 0 of %d calls blocked on a FIFO swapped in" % (which, impl, n),
+                          blocked == 0, "%d blocked" % blocked if blocked else "")
+                check("M2 %s race, %s: every call that ended ran the entry or said why (%d calls)" % (which, impl, n),
+                      not odd, "%r" % odd[:3] if odd else "")
+                check("M2 %s race, %s: no helper left behind after a kill" % (which, impl), not left,
+                      "\n".join(left[:5]))
+        finally:
+            stop.set()
+            th.join(5)
 
 
 # ---------------------------------------------------------------- kernel-exec-1129/run.py, per version
@@ -488,6 +685,7 @@ def main():
     before_json = open(os.path.join(KEXEC, "results", "run.json"), "rb").read()
     try:
         unit(S)
+        race(S)
         counts = {}
         if not a.skip_kexec:
             for impl in ("py", "c", "sh"):

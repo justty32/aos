@@ -1,0 +1,193 @@
+scratch ~/.aos/scratch/kernel-exec-1129/run-cyw30fzb
+before: 0 procs, 0 mounts, scopes []
+daemon /proc/3645785/cwd (scope aos-daemon-3645777.scope)
+PASS 1a root: the daemon's own directory has .aos/exec (served by the daemon, still read-only): aos-run /bin/sh --kernel /proc/<PID>/cwd starts a top-level proc, exit 7 back
+     create /proc/3645785/cwd/.aos/exec: Permission denied
+     aos-run --kernel /proc/3645785/cwd: rc 7: hi
+     0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-3645777.scope/p-exec-3645794-294e5d0f-2/self
+     aos-run: note: running /proc/3645785/cwd's entry as you (uid 1000); whoever can write that directory decides what runs
+PASS 1b root: aos-run /bin/sh --kernel ROOT starts it as a top-level proc, waits, passes back exit 7
+     rc 7; cgroup /user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-3645777.scope/p-kx-3645801-ad2b-3/self
+PASS 1c root: aos-run -> aos-exec -> entry is one exec chain (the entry's pid is the aos-run pid)
+     aos-run pid 3645801, entry pid 3645801
+PASS 1d root: a start the daemon refuses comes back as exit 125 with the daemon's reason
+     rc 125: daemon_entry: error: the daemon refused: Input/output error: StartFailed exec /nonexistent/prog: No such file or directory
+PASS 2a recipe, executable entry (the OUT/.aos/exec pack build wrote: pack run, private daemon): runs from the pack
+     rc 0: hello from the hello layer: greeting from hello
+PASS 2b recipe, executable entry with AOS_ROOT set: pack run --reuse puts it under the root daemon
+     rc 0: hello from the hello layer: greeting from hello
+     0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-3645777.scope/p-pack-3645840-5/self
+PASS 2c CMD is read by each entry its own way: 'hello' (no slash) is refused by the recipe entry (pack run), 'sh' is looked up by the root entry
+     recipe: rc 2: pack: error: ctl 'start ~/.aos/scratch/kernel-exec-1129/run-cyw30fzb/pk1129-r-yvzuydk8/pack-3645853.json': Input/output error: ConfigBad argv[0] must be an absolute path inside the ns
+     root: rc 0: found
+PASS 2d recipe, JSON-string redirect to the root entry: runs, but in the root kernel's sky (which recipe is lost: AOS_CD is the root's; only aos-run's AOS_RUN_KERNEL still names rec2)
+     daemon_entry: kx-3645894-0580 via ~/.aos/scratch/kernel-exec-1129/run-cyw30fzb/kernels/root/.aos/daemon (sky ~/.aos/scratch/kernel-exec-1129/run-cyw30fzb/kernels/root/sky.json; AOS_CD ~/.aos/scratch/kernel-exec-1129/run-cyw30fzb/kernels/root/.aos; AOS_RUN_KERNEL ~/.aos/scratch/kernel-exec-1129/run-cyw30fzb/packs/rec2)
+     cat: /etc/greeting: No such file or directory
+PASS 2e recipe, redirect + .env (AOS_KERNEL_RECIPE=${AOS_CD}/..): the recipe is carried to the root entry
+     greeting from hello-alt
+     daemon_entry: kx-3645905-b69d via ~/.aos/scratch/kernel-exec-1129/run-cyw30fzb/kernels/root/.aos/daemon (recipe ~/.aos/scratch/kernel-exec-1129/run-cyw30fzb/packs/rec3; AOS_CD ~/.aos/scratch/kernel-exec-1129/run-cyw30fzb/kernels/root/.aos; AOS_RUN_KERNEL ~/.aos/scratch/kernel-exec-1129/run-cyw30fzb/packs/rec3)
+PASS 2f recipe, redirect + .env when the caller already has AOS_KERNEL_RECIPE: .env does not override, the caller's recipe (rec1) is used
+     greeting from hello
+     daemon_entry: kx-3645912-2dcc via ~/.aos/scratch/kernel-exec-1129/run-cyw30fzb/kernels/root/.aos/daemon (recipe ~/.aos/scratch/kernel-exec-1129/run-cyw30fzb/packs/rec1; AOS_CD ~/.aos/scratch/kernel-exec-1129/run-cyw30fzb/kernels/root/.aos; AOS_RUN_KERNEL ~/.aos/scratch/kernel-exec-1129/run-cyw30fzb/packs/rec3)
+PASS 3a live proc, boundary: aos-run CMD --kernel /proc/<PID>/cwd starts CMD inside the proc's pack
+     rc 0: hello from the hello layer: greeting from hello
+     0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-3645777.scope/p-live1-10/p-kx-3645948-a8b7-13/self
+     aos-run: note: running /proc/3645917/cwd's entry as you (uid 1000); whoever can write that directory decides what runs
+PASS 3b live proc, boundary, K = the host folder behind its cwd: start -in, inside its pack, exit 4 back
+     rc 4: hello from the hello layer: greeting from hello
+     0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-3645777.scope/p-live1-10/p-kx-3645956-ffa0-14/self
+PASS 3c live proc: aos-exec /proc/<PID>/cwd/.aos/exec runs that proc's entry (not some other file)
+     rc 0: 
+PASS D1 daemon entry: aos-run CMD --kernel /proc/<PID>/cwd/procs/live1 starts CMD inside live1 (its pack's hello, cgroup under p-live1-N), exit 4 back; no AOS_ROOT needed
+     rc 4: hello from the hello layer: greeting from hello
+     0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-3645777.scope/p-live1-10/p-exec-3645975-8ac6a267-17/self
+     aos-run: note: running /proc/3645785/cwd/procs/live1's entry as you (uid 1000); whoever can write that directory decides what runs
+PASS D2 daemon entry: a refused start is exit 125 with the daemon's reason; a procs/<name> that is not there has no entry
+     rc 125: aos-run: note: running /proc/3645785/cwd's entry as you (uid 1000); whoever can write that directory decides what runs
+     aos-daemon entry: error: the daemon refused (Input/output error): StartFailed exec /nonexistent/prog: No such file or directory
+     rc 2: aos-run: error: kernel /proc/3645785/cwd/procs/nosuch is not a directory
+PASS D3 daemon entry: stdin/stdout are the caller's own (cat gets the pipe and writes back to it)
+     rc 0: 'piped through\n' "aos-run: note: running /proc/3645785/cwd's entry as you (uid 1000); whoever can write that directory decides what runs\n"
+PASS D4 daemon entry from the init: aos-run CMD --kernel /aos (its AOS_ROOT) starts a top-level proc, exit 3 back
+     rc 3: fromInit
+     0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-3645777.scope/p-exec-39-059d2377-20/self
+PASS D5 daemon entry from the init: aos-run CMD --kernel /aos/procs/live1 starts CMD inside live1
+     rc 0: hello from the hello layer: greeting from hello
+     0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-3645777.scope/p-live1-10/p-exec-42-afd1b8ab-21/self
+PASS 4a live proc decides: yes -> output and exit code back
+     rc 0: one 
+     rc 3: 0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-3645777.scope/p-live2-11/self 
+PASS 4b live proc decides: no -> exit 126 and the kernel's reason (every second request; deny list)
+     rc 126:  ask: the kernel refused: request 2 refused: this kernel refuses every second request
+     rc 126:  ask: the kernel refused: request 3 refused: /usr/bin/rm is on this kernel's deny list
+     rc 126:  ask: the kernel refused: request 4 refused: this kernel refuses every second request
+PASS 5a inside a pack proc: no ctl (/aos is not in its sky); /.aos holds exec, interfaces, layers, pack
+     ls /aos: ls: cannot access '/aos': No such file or directory
+     rc=2
+     ls -A /.aos: exec interfaces layers pack
+PASS 5b inside: /.aos/exec CMD starts a sibling through the init's socket: top-level, same pack, exit 6 back; /.aos/exec is the pack's own (pack build --exec entries/inside_exec.py), run.py adds no bind; the sibling has /.aos/exec too
+     rc 6: 0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-3645777.scope/p-par.s1-23/self
+     started_by=par
+     hello from the hello layer: greeting from hello
+     exec
+     interfaces
+     layers
+     pack
+     pack.json binds at /.aos/exec: [{'type': 'bind', 'src': '~/repo/aos/proto9/experiments/kernel-exec-1129/entries/inside_exec.py', 'dst': '/.aos/exec'}]
+PASS 5c inside and outside are the same layout: /.aos/interfaces/aos/description reads the same as OUT/.aos/interfaces/aos/description; /.aos/exec is read-only; /.aos/pack has no exec (the in-sky entry is only /.aos/exec; until 11-30 run.py put a second one at /.aos/pack/exec)
+     inside: pack of host, hello, kernel-exec-1129, bin, kreq, kernels
+     outside: pack of host, hello, kernel-exec-1129, bin, kreq, kernels
+     : > /.aos/exec: /bin/sh: line 1: /.aos/exec: Read-only file system
+     rc=1
+     ls /.aos/pack/exec: ls: cannot access '/.aos/pack/exec': No such file or directory
+     rc=2
+PASS 5d inside: aos-run CMD --kernel / (entry at /.aos/exec) works the same, exit 5 back
+     rc 5: via-aos-run
+PASS 5e nested child (pack run --in par): there is no /.aos/parent/exec any more (/.aos/parent is only the parent's pack data); 11-29 this started a top-level proc with the parent's wider pack
+     exec interfaces layers pack parent 
+     parent: .children build.json description hidden hide-dir hide-file layer-descriptions layers limits no-exec notes winners
+     rc1=127
+     rc2=126
+     rc3=126
+     0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-3645777.scope/p-par-22/p-kid-25/self
+     /bin/sh: line 1: /.aos/parent/exec: No such file or directory
+     /.aos/exec: not offered here: this proc was started inside another proc's pack (a narrower child); it may not start procs with the wider pack above it
+     inside_exec: refused: kid was started inside par's pack; requests are taken only from top-level procs, not from procs started inside another proc's pack
+PASS 5f nested child: /.aos/exec is the pack tool's no-exec cover (exit 126, its message); the init is not asked
+     exec interfaces layers pack parent 
+     parent: .children build.json description hidden hide-dir hide-file layer-descriptions layers limits no-exec notes winners
+     rc1=127
+     rc2=126
+     rc3=126
+     0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-3645777.scope/p-par-22/p-kid-25/self
+     /bin/sh: line 1: /.aos/parent/exec: No such file or directory
+     /.aos/exec: not offered here: this proc was started inside another proc's pack (a narrower child); it may not start procs with the wider pack above it
+     inside_exec: refused: kid was started inside par's pack; requests are taken only from top-level procs, not from procs started inside another proc's pack
+PASS 5g nested child runs the entry program by its own path (a copy is in its sky): the init refuses, because the asker was started inside par's pack (exit 126); nothing started
+     exec interfaces layers pack parent 
+     parent: .children build.json description hidden hide-dir hide-file layer-descriptions layers limits no-exec notes winners
+     rc1=127
+     rc2=126
+     rc3=126
+     0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-3645777.scope/p-par-22/p-kid-25/self
+     /bin/sh: line 1: /.aos/parent/exec: No such file or directory
+     /.aos/exec: not offered here: this proc was started inside another proc's pack (a narrower child); it may not start procs with the wider pack above it
+     inside_exec: refused: kid was started inside par's pack; requests are taken only from top-level procs, not from procs started inside another proc's pack
+     kinit log for kid: [{'asker': 'kid', 'cgroup': '/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-3645777.scope/p-par-22/p-kid-25/self', 'argv': ['/bin/sh', '-c', 'echo SIBLING3'], 'entry': '~/repo/aos/proto9/experiments/kernel-exec-1129/entries/inside_exec.py', 'ok': False, 'reason': "kid was started inside par's pack; requests are taken only from top-level procs, not from procs started inside another proc's pack", 'name': None}]
+PASS 6a not executable, format declared (aos-inst/1): aos-run prints the description and the format, exit 2
+     aos-run: rc 2: aos-run: error: the entry .aos/exec of kernel ~/repo/aos/proto9/experiments/kernel-exec-1129/kernels/inst-format has format "aos-inst/1"; aos-run only runs format "aos-exec" and does not guess how to use other ones
+     aos-run: the kernel says: kernel inst-format: its entry is an aos-inst/1 sheet (JSON); feed it to an inst runner, aos-exec does not run it
+     aos-exec alone: rc 1: aos-exec: error: EntryBad bad entry: ~/repo/aos/proto9/experiments/kernel-exec-1129/kernels/inst-format/.aos/exec is a JSON object without argv and has no _entry
+PASS 6b not executable, nothing declared: aos-exec refuses (inst sheet), the kernel's description is not shown
+     aos-exec: error: EntryBad bad entry: ~/repo/aos/proto9/experiments/kernel-exec-1129/kernels/inst-undeclared/.aos/exec is an inst sheet (a JSON object with argv); inst sheets are not supported in proto9
+PASS 6c JSON object without argv = one kernel, several ways to start; AOS_ENTRY (from the caller's env) picks
+     picked _entry: /x y | AOS_ENTRY=detached: picked detached: /x y
+PASS K1a caller's sky: the root entry works outside (1b) but fails inside par (its daemon link points to /proc/<host PID>/cwd, not in that sky)
+     inside par: rc 125: daemon_entry: error: no daemon: neither $AOS_CD/daemon nor $AOS_ROOT (unset) has a ctl
+PASS K1b caller's sky, the reverse: the pack's in-sky entry (the --exec file, /.aos/exec inside) fails outside (no /kreq/sock); outside, K=OUT has its own .aos/exec, a different file (pack run): aos-run --kernel OUT runs, and the private daemon leaves /.aos/exec out (nobody there to answer it)
+     aos-exec <the --exec file>: rc 125: inside_exec: error: no answer from the init at /kreq/sock: [Errno 2] No such file or directory
+     aos-run --kernel OUT: rc 0: hello from the hello layer: greeting from hello
+     interfaces
+     layers
+     pack
+     pack: note: /.aos/exec left out: this private daemon has no init to answer it (pack run --reuse keeps it)
+PASS K2 stacking: each layer's .aos/exec is still reachable at /.aos/layers/<name>/exec and is never made /.aos/exec (pack build says so); /.aos holds interfaces, layers, pack; aos-run --kernel /.aos/layers/l1 and --kernel / find no entry
+     interfaces
+     layers
+     pack
+     l1
+     l2
+     the l1 layer was here
+     the l2 layer was here
+     entry of layer l1 ran: a
+     entry of layer l2 ran: b
+     rc=2
+     rc=2
+     rc=2
+     ls: cannot access '/.aos/exec': No such file or directory
+     aos-run: error: kernel /.aos/layers/l1 has no entry at .aos/exec (the default is .aos/exec; another place can be declared in .aos/interfaces/aos/exec/path)
+     aos-run: error: kernel / has no entry at .aos/exec (the default is .aos/exec; another place can be declared in .aos/interfaces/aos/exec/path)
+PASS K2b stacking, outside: the pack folder made from l1+l2 has .aos/exec, the pack's own (pack run), not a layer's: aos-run --kernel STACK runs CMD with both layers (until 11-30 there was no .aos/exec)
+     rc 0: the l1 layer was here
+     the l2 layer was here
+PASS N1 aos-run CMD --kernel OUT with nothing added by the experiment: OUT/.aos/exec is the one pack build wrote (pack run, private daemon), exit 9 back
+     rc 9: hello from the hello layer: greeting from hello
+     interfaces
+     layers
+     pack
+     pack: pack-3646246 exit: code 9 (5.3 ms from start to dead)
+PASS N2 outside in, both entries from the pack tool: AOS_ROOT=R aos-run CMD --kernel OUT (pack run --reuse) gives a proc with /.aos/exec; in it aos-run CMD --kernel / starts a top-level sibling with the same pack through the init, exit 8 back
+     rc 0: exec interfaces layers pack 
+     0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-3645777.scope/p-pack-3646270-26/self
+     0::/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-3645777.scope/p-pack-3646270.s3-27/self
+     started_by=pack-3646270
+     inner_rc=8
+PASS K3 trust: an entry written by a sandboxed proc runs as the caller, outside the sandbox
+     entry runs as: 1000 lorkhan
+     outside path visible: yes
+     inside the proc that wrote this entry it was: no
+PASS K3b trust reminder: aos-run prints one line for K under /proc/ (not for the same folder given by its host path)
+     /proc K: aos-run: note: running /proc/3645937/cwd's entry as you (uid 1000); whoever can write that directory decides what runs
+     shell-init: error retrieving current directory: getcwd: cannot access parent directories: No such file or directory
+     host K: (nothing)
+cost STAMP alone (subprocess start)                                 to exec     0.13 ms   whole call     0.17 ms   (20/20)
+cost aos-exec SK/.aos/exec x (entry = [STAMP], no daemon)           to exec     0.79 ms   whole call     0.83 ms   (20/20)
+cost aos-run x --kernel SK (entry = [STAMP], no daemon)             to exec    11.75 ms   whole call    11.79 ms   (20/20)
+cost ctl start -json (run.py writes ctl itself)                     to exec     1.68 ms   whole call     None ms   (20/20)
+cost aos-exec ROOT/.aos/exec STAMP                                  to exec    14.54 ms   whole call    16.98 ms   (20/20)
+cost aos-run STAMP --kernel ROOT                                    to exec     25.6 ms   whole call    28.05 ms   (20/20)
+cost aos-run STAMP --kernel LIVE1 (start -in)                       to exec    25.13 ms   whole call    27.47 ms   (20/20)
+cost aos-exec R/.aos/exec STAMP (daemon's own entry)                to exec     2.34 ms   whole call     2.62 ms   (20/20)
+cost aos-run STAMP --kernel R (daemon's own entry)                  to exec    13.32 ms   whole call     13.6 ms   (20/20)
+cost aos-run STAMP --kernel R/procs/live1 (daemon's own entry, start -in) to exec    12.94 ms   whole call     13.2 ms   (20/20)
+cost pack run REC1 -- STAMP (private daemon)                        to exec    54.52 ms   whole call    61.56 ms   (20/20)
+cost aos-run STAMP --kernel REC1 (entry = the pack's OUT/.aos/exec) to exec    91.13 ms   whole call    98.28 ms   (20/20)
+cost pack run REC1 --reuse -- STAMP (root daemon)                   to exec    70.31 ms   whole call    76.87 ms   (20/20)
+cost aos-run STAMP --kernel REC1, AOS_ROOT set (pack run --reuse)   to exec    85.73 ms   whole call    91.36 ms   (20/20)
+cost aos-run --kernel ROOT: call -> entry writes ctl                    23.1 ms
+PASS cost: every measured call reached the command (20 each)
+     STAMP alone 20/20, aos-exec SK/.aos/exec x 20/20, aos-run x --kernel SK 20/20, ctl start -json 20/20, aos-exec ROOT/.aos/exec STAMP 20/20, aos-run STAMP --kernel ROOT 20/20, aos-run STAMP --kernel LIVE1 20/20, aos-exec R/.aos/exec STAMP 20/20, aos-run STAMP --kernel R 20/20, aos-run STAMP --kernel R/procs/live1 20/20, pack run REC1 -- STAMP 20/20, aos-run STAMP --kernel REC1 20/20, pack run REC1 --reuse -- STAMP 20/20, aos-run STAMP --kernel REC1, AOS_ROOT set 20/20
+daemon stopped (rc 0)
+PASS residue: no process naming this run, no mount, no new aos-daemon scope left
+     procs []; mounts 0; new scopes []
+40 passed, 0 failed

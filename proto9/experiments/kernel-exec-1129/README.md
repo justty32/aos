@@ -1,4 +1,4 @@
-家機小實驗（11-29 深夜～11-30）：拿現成、一行沒改的 proto9 `aos-exec` 當「`aos-run xxx --kernel K`」的標準叫法，對六種 K（aos-daemon、pack、活 proc 當邊界、活 proc 自己決定、proc 從裡面叫、不是可執行檔的入口）真的跑過，附一支約 130 行的 `aos-run`、`run.py`（32 項：30 過、2 敗，兩次一樣；11-30 改了 aos-exec 之後 3a、3c 也過，32 項全過；11-30 daemon 自己擺入口（T3）之後 1a 翻過來、加 D1～D5，37 項全過；11-30 pack 改成裡外同一種佈局（`b47572ba1`）之後 5a～5f、K1b、K2b 改寫成新的樣子、加 5g、N1、N2，40 項全過，兩次一樣；11-30 晚上宣告檔的讀法定到位元組【擬】、`aos-run` 照它改、說明只讀 `.aos/interfaces/aos/description`，40 項沒改、照樣全過）、三個後果的實際輸出、花費的時間與「要改現有程式才做得到的」清單。
+家機小實驗（11-29 深夜～11-30）：拿現成、一行沒改的 proto9 `aos-exec` 當「`aos-run xxx --kernel K`」的標準叫法，對六種 K（aos-daemon、pack、活 proc 當邊界、活 proc 自己決定、proc 從裡面叫、不是可執行檔的入口）真的跑過，附一支約 130 行的 `aos-run`、`run.py`（32 項：30 過、2 敗，兩次一樣；11-30 改了 aos-exec 之後 3a、3c 也過，32 項全過；11-30 daemon 自己擺入口（T3）之後 1a 翻過來、加 D1～D5，37 項全過；11-30 pack 改成裡外同一種佈局（`b47572ba1`）之後 5a～5f、K1b、K2b 改寫成新的樣子、加 5g、N1、N2，40 項全過，兩次一樣；11-30 晚上宣告檔的讀法定到位元組【擬】、`aos-run` 照它改、說明只讀 `.aos/interfaces/aos/description`，40 項沒改、照樣全過；同一晚第一輪審查之後規則收緊（讀檔有上限、不阻塞地開、說明的控制位元組印成 `?`）、`aos-run` 照改，40 項照樣全過）、三個後果的實際輸出、花費的時間與「要改現有程式才做得到的」清單。
 
 # kernel-exec-1129
 
@@ -42,7 +42,7 @@ aos-run [--kernel K] CMD [ARGS...]      # 或照使用者的寫法：aos-run CMD
 
 使用者 11-30「都按照推薦」，答「宣告檔的『第一行』定成什麼」選甲：**只收 ASCII，到第一個 `\n`（或檔尾）為止，不去空白**。下面的細節是照這句、用最簡單的寫法定的，每條都是【擬】。這裡是唯一寫規則的地方；`aos-run` 的三個版本（這裡的 Python、[aos-run-1130](../aos-run-1130/README.md) 的 C 與 sh）照這裡做，別的地方連過來。
 
-管到的檔：`K/.aos/interfaces/aos/` 底下「一個檔一個值」的宣告，現在用到的是 `exec/path`、`exec/format`。說明檔不算（見最後一條）。
+管到的檔：`K/.aos/interfaces/aos/` 底下「一個檔一個值」的宣告，現在用到的是 `exec/path`、`exec/format`。說明檔只歸第 7、9～12 條管。第一輪審查之後（11-30 晚，【擬】）改了第 7、9 條，加了第 10～12 條，見〈第一輪審查〉。
 
 1. **值**：檔裡從頭到第一個 `\n` 之前的位元組；沒有 `\n` 就到檔尾。不去空白、不轉碼。`aos-exec `（多一個空白）不是 `aos-exec`；`bin/run `（多一個空白）指的是叫 `bin/run ` 的檔。
 2. **能用的位元組**：只有可印的 ASCII，0x20～0x7E（空白到 `~`）。其他的——NUL、tab、`\r`、其他控制字元、0x7F、0x80 以上（含 UTF-8 的中文、壞掉的 UTF-8）——值裡只要有一個就停，退 2，訊息說是哪個位元組、在第幾個位元組（從 0 數）：`aos-run: error: <檔>: byte 0x09 at offset 7 of the first line; a declaration's first line is printable ASCII (0x20-0x7e) up to the first \n`。
@@ -53,18 +53,33 @@ aos-run [--kernel K] CMD [ARGS...]      # 或照使用者的寫法：aos-run CMD
 7. **沒有這個檔 vs 有但讀不到**：
    - 沒有＝照著路徑找（symlink 跟過去）得到「沒有這個檔」（ENOENT），包括懸空的 symlink → 用預設。
    - 其他找不到的原因（中間有一層不是目錄、目錄沒有搜尋權限、symlink 繞圈……）→ 停，退 2：`cannot read <檔>: <原因>`，原因就是系統的錯誤字（`Not a directory`、`Permission denied`、`Too many levels of symbolic links`）。
-   - 找到了但不是一般檔（目錄、FIFO、裝置、socket）→ 停：`cannot read <檔>: not a regular file`。不會卡在 FIFO 上。
-   - 是一般檔但打不開或讀不了 → 停：`cannot read <檔>: <原因>`。
+   - 找到了但不是一般檔（目錄、FIFO、裝置、socket）→ 停：`cannot read <檔>: not a regular file`。第 10 條說怎麼開才不會卡在 FIFO 上。
+   - 是一般檔但打不開或讀不了（例如讀的時候出 `Input/output error`）→ 停：`cannot read <檔>: <原因>`。原因是英文的系統錯誤字，跟呼叫的人的語系無關。
 8. **值裡的 `"` `'` `\`** 照原樣印：錯誤訊息裡的值用雙引號包起來（`"/abs/entry" must be relative to the kernel`、`has format "aos-inst/1"`），不跳脫。
-9. **說明檔**（`K/.aos/interfaces/aos/description`，只看這一個地方）：自由文字，不歸上面管。讀的人取它的第一行（到第一個 `\n` 或檔尾），位元組照原樣印出來，不轉碼、不去空白，NUL 拿掉；沒有、讀不到、不是一般檔、第一行是空的，都印 `(no description)`。
+9. **說明檔**（`K/.aos/interfaces/aos/description`，只看這一個地方）：自由文字，不歸上面第 1～6 條管。最多讀 4096 個位元組；要印的是到第一個 `\n` 或第 4096 個位元組為止（先到的那個），更長的切掉、不算錯（說明只是給人看的）。印的時候：0x20 以下的位元組（含 NUL、tab、`\r`、ESC）與 0x7F 都印成 `?`；UTF-8 的 C1 控制字元（兩個位元組 0xC2 0x80～0xC2 0x9F）也印成一個 `?`；其他位元組（0x80 以上，例如 UTF-8 的中文、壞掉的 UTF-8）照原樣印。所以 kernel 的說明送不出終端機的控制碼（清行、移游標、改視窗標題、響鈴、`\r` 回行首），蓋不掉 `aos-run` 自己印的字。切在一個字的中間時，最後半個字照原樣印。沒有、讀不到、不是一般檔、第一行是空的，都印 `(no description)`。
+10. **怎麼開、讀多少**（`path`、`format`、說明檔都一樣）：先 `stat`，不是一般檔就不開；再用不阻塞的方式開（`O_NONBLOCK`），開到的檔再查一次是不是一般檔（`fstat`），不是就照「不是一般檔」辦。所以在兩步中間被換成 FIFO 也不會卡住。`path`、`format` 最多讀 4097 個位元組，說明檔最多讀 4096 個，檔再大也一樣快。**sh 版的限制**：POSIX sh 沒有不阻塞的開法，sh 版是殼自己開檔、開到之後查 fd 是不是一般檔，所以在 `test` 與開檔之間被換成 FIFO 時，sh 版會卡在開檔上，直到有人寫那個 FIFO 或呼叫的人把它停掉（卡住的是殼自己，停掉後不留下別的行程）。
+11. **順序**：先讀、查 `path`（含「不能是絕對路徑」），再讀、查 `format`，格式不是 `aos-exec` 時才讀說明檔；遇到第一個錯就停，後面的不讀。
+12. **symlink 與 `..`**：宣告檔可以是 symlink，跟過去讀（K 的主人本來就決定 K 裡的一切）；指到 `/proc/self/…` 這種每個行程看到不一樣的檔時，三個版本讀到的會不一樣，這是 K 的主人的選擇，不另外擋。`path` 的值可以有 `..`、可以指到 K 外面，不另外擋（aos-run-1130 的發現第 5 條）。
 
-為什麼這樣定：用 C 照做是 `stat`、`open`、讀 4097 個位元組、掃一遍；用 sh 照做是 `test` 加內建的 `read`，平常的路上不用叫外面的程式（sh 的細節見 [aos-run-1130](../aos-run-1130/README.md#宣告檔的規則11-30-之後)）。三個版本現在在所有宣告的情況下逐位元組一樣。
+為什麼這樣定：用 C 照做是 `stat`、`open(O_NONBLOCK)`、`fstat`、讀最多 4097 個位元組、掃一遍；用 sh 照做是殼自己開檔、`test -f /dev/fd/4`、`od -N 4097` 讀成數字再掃（POSIX sh 的 `read` 不能限位元組數、也會丟掉 NUL，所以每個在的宣告檔要叫一次 `od`；sh 的細節見 [aos-run-1130](../aos-run-1130/README.md#宣告檔的規則11-30-之後)）。三個版本在 aos-run-1130 的 `run.py` 試過的每一種情況下逐位元組一樣，只有第 10 條寫明的 sh 限制例外；沒試過的情況不保證。
+
+### 第一輪審查（11-30 晚）
+
+一個只讀的審查看了這條規則與三個版本（這裡的 Python、aos-run-1130 的 C 與 sh）：沒有高風險，三個中風險、四個低風險。上面第 7、9 條是照它改的，第 10～12 條是照它加的【擬】：
+
+- **M1 讀檔沒有上限**：說明檔讀到第一個 `\n` 為止，1 TiB 的稀疏說明檔三個版本都不回來，300 MB 沒換行的往 stderr 寫 300 MB；sh 讀 `path` 時先吃完整行。→ 說明檔最多讀 4096 個位元組、切掉不算錯（第 9 條）；`path`、`format` 三個版本都最多讀 4097 個（第 10 條）。
+- **M2 「不會卡在 FIFO 上」是先 `stat` 再 `open`**：中間被換成 FIFO 就卡（換檔的競賽裡三個版本都卡過）。→ 不阻塞地開、開了再 `fstat`（第 10 條）；sh 做不到，寫成 sh 的限制。
+- **M3 說明照原樣印**：K 能往呼叫者的終端機送控制碼。→ 控制位元組與 C1 印成 `?`（第 9 條）。
+- 低風險 L1～L4（sh 把讀檔錯誤當檔尾、sh 的錯誤訊息跟著語系、symlink 指到每個行程不一樣的檔、sh 的 `AOS_EXEC_BIN`）與規則沒寫到的順序、symlink、`..`：L3 與後兩者只寫進規則（第 11、12 條），其餘是 sh 版的事，見 [aos-run-1130〈第一輪審查〉](../aos-run-1130/README.md#第一輪審查11-30-晚)。
+- 這裡原本寫「三個版本現在在所有宣告的情況下逐位元組一樣」，太滿，改成上一段的說法。
+
+這個夾改的只有 `aos-run`（165→196 行：`open_regular` 先 `stat`、再 `os.open(O_NONBLOCK)`、再 `fstat`；`read_upto` 讀到上限；說明用 `bytes.translate` 把控制位元組換成 `?`、C1 先換），檢查在 aos-run-1130 的 `run.py`。狀態：改了、有測試、審過一輪（三個中風險改了、未再審）。
 
 ## 夾裡有什麼
 
 | 檔 | 是什麼 |
 |---|---|
-| `aos-run` | 標準叫法的小程式（Python 標準庫，165 行；11-30 改照〈宣告檔怎麼讀〉之前 126 行）：讀宣告、找入口、交給 aos-exec |
+| `aos-run` | 標準叫法的小程式（Python 標準庫，196 行；11-30 改照〈宣告檔怎麼讀〉之前 126 行、第一輪審查之前 165 行）：讀宣告、找入口、交給 aos-exec |
 | `run.py` | 全部情形跑一遍、判 PASS／FAIL、量數字、查殘留 |
 | `entries/daemon_entry.py` | 入口：經 daemon 的 `ctl` 起 CMD（最上層 `start -json`，或 `--in NAME` 用 `start -in`），等它結束、把輸出抄回來、退出碼傳回。根 kernel、轉向的目標、活 proc 當邊界都用它 |
 | `entries/ask.py` | 入口：不自己起，把 CMD 送到 kernel 自己的 socket（`$AOS_CD/sock`），由那隻 proc 決定 |
@@ -261,6 +276,8 @@ aos-run: note: running /proc/4007293/cwd's entry as you (uid 1000); whoever can 
 - 只在家機跑過；公司 WSL（6.6，Landlock ABI 3）沒試。
 
 ## 跑了幾次、殘留檢查
+
+- **11-30 晚上第一輪審查之後**（〈宣告檔怎麼讀〉第 7、9 條改、第 10～12 條加，【擬】；改了、有測試、審過一輪（三個中風險改了、未再審））：只改 `aos-run`（165→196 行）與這份 README，40 項檢查沒改。在 repo 裡直接跑 **40 passed, 0 failed**（`results/run-review-1130-1.txt`；`results/run.json` 被它重寫了，檢查沒變，用 `git checkout` 放回）。讀法的新檢查在 aos-run-1130 的 `run.py`（92 種並排情況加 FIFO 換檔的競賽），兩次 279 passed、0 failed，其中這 40 項三個版本各跑一次都 40/40。
 
 - **11-30 晚上宣告檔的讀法定到位元組之後**（〈宣告檔怎麼讀〉，【擬】；改了、有測試、未審）：`aos-run` 改照規則讀（126→165 行）；三個測試 kernel（`inst-format`、`inst-undeclared`、`picker`）的說明從 `.aos/description` 搬到 `.aos/interfaces/aos/description`，`run.py` 給根 kernel 寫說明、`procs/live_kernel.py` 給活 proc 寫說明的位置也改到那裡（舊位置 `aos-run` 不再讀）。40 項檢查一項都沒改：讀法的檢查在 [aos-run-1130](../aos-run-1130/README.md#宣告檔的規則11-30-之後) 的 `run.py`（三個版本並排、73 種情況）。在 repo 裡直接跑 **40 passed, 0 failed**（`results/run-rule-1130-1.txt`；`results/run.json` 沒換，因為檢查沒變）。開發中有兩次 39 過、1 敗，敗的都是 `residue`：同時間別的 agent 的 daemon（`/tmp/pipack1130-…/daemon.json`）與別人起的一次 kernel-exec-1129 `run.py` 被算進來，跟這次的改動無關；另有一次 daemon 的執行檔正在被別的 agent 重編、`run.py` 一開始就停，等它編好再跑。aos-run-1130 的 `run.py` 用 Python、C、sh 各跑一次這 40 項，兩次都 40/40。
 
