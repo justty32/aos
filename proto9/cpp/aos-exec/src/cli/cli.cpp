@@ -9,7 +9,6 @@
 
 #include <cstdio>
 #include <exception>
-#include <filesystem>
 
 namespace aos::exec {
 
@@ -58,8 +57,9 @@ static int run(const std::vector<std::string>& argv) {
             ws = cli.opts["ws"];
         }
         bool dotenv_override = cli.opts.count("dotenv_override") > 0;
-        std::string base = std::filesystem::current_path().string();
+        aos::Dir base = aos::cwd_dir();   // 11-30 審過一輪後：相對的 XXX 從真正的目前目錄（fd）算，不從 getcwd 的字串（審查 M2）
         Chain chain;
+        int redirects = 0;
         while (true) {
             Found found = hop(spec, base, ws, dotenv_override, chain);
             if (found.kind != Kind::Redirect) {
@@ -68,8 +68,11 @@ static int run(const std::vector<std::string>& argv) {
             // 字串轉向＝交給下一層、全新的一次 aos-exec（C-52）：旗標不帶過去、args 原樣接過去，
             // 下一層自己定工作區、cd、讀它那裡的 .env（疊在這層設好的環境上）。繞圈偵測沿用同一條鏈。
             // --dotenv-override 也不帶過去（10-22 ideas § 3.2 第 4 點：字串轉向＝全新一跳、不吃旗標）。
+            if (++redirects > MAX_REDIRECTS) {   // 【擬】11-30：繞圈偵測只認同一個資料夾裡的同一個檔，這條保證停得下來
+                throw Error{code::EntryBad, "bad entry: too many redirects (more than " + std::to_string(MAX_REDIRECTS) + "): " + found.file};
+            }
             spec = found.doc.get<std::string>();
-            base = dirname(found.file);
+            base = found.dir;
             ws = "-";
             dotenv_override = false;
         }

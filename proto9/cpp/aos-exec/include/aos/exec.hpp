@@ -18,7 +18,7 @@ namespace aos::exec {
 // 等同 `aos-exec args...`（args 不含程式名）。見上面。
 int run_cli(const std::vector<std::string>& args);
 
-// argv[0] 帶 / 又 exec 不了（join(cwd, argv[0]) 不是看內容像程式的一般檔：資料夾、沒 +x、+x 的 JSON〔11-10 /mnt/c〕、不在；或帶 #/）
+// argv[0] 帶 / 又 exec 不了（join(cwd, argv[0])；cwd 是 "." 就直接從目前目錄算、不接字串 不是看內容像程式的一般檔：資料夾、沒 +x、+x 的 JSON〔11-10 /mnt/c〕、不在；或帶 #/）
 // → 前面插 "aos-exec"；其他原樣（["tools/stamp", "a"]＝["aos-exec", "tools/stamp", "a"]；a 是 args）。
 std::vector<std::string> argv0(const std::vector<std::string>& argv, const std::string& cwd);
 

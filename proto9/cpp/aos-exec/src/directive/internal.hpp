@@ -8,6 +8,7 @@
 #pragma once
 
 #include "directive/directive.hpp"
+#include "util/files.hpp"
 
 #include <optional>
 #include <utility>
@@ -15,8 +16,16 @@
 
 namespace aos::directive {
 
-// 正在解的 $ref 鏈：每一層是「檔（照寫的路徑，11-30 起不 realpath）＋指標」。指回鏈上同一個檔（st_dev＋st_ino）的同一個指標＝繞圈。
-using Chain = std::vector<std::pair<std::string, std::string>>;
+// 正在解的 $ref 鏈：每一層是「檔（照寫的路徑，11-30 起不 realpath）＋指標」，加走到時記下的身分（那個檔、它所在的資料夾；st_dev＋st_ino）。
+// 同一個資料夾裡的同一個檔＋同一個指標＝繞圈（11-30 審過一輪後：只比檔的話，硬連結放在別的資料夾也算繞圈，但相對路徑在那裡意思不同，審查 L2）。
+// 身分走到時就記下，比的時候不再 stat（審查 L3）。資料夾、檔、指標都是有限的，所以鏈一定停得下來。
+struct Link {
+    std::string file;
+    std::string pointer;
+    aos::Id dir;
+    aos::Id id;
+};
+using Chain = std::vector<Link>;
 
 // 走一個值（遇到指示詞就換掉）。base＝這一層相對 $ref 的起點、寫著它的那份檔、這個值在那份檔裡的位置。
 Json walk(const Json& v, const RefBase& base, Chain& chain);
@@ -30,7 +39,7 @@ RefBase base_of(const std::string& file, const std::string& ptr);
 // md＝那份檔是 .md（值照 md 的規則取來，不再往下解指示詞）。
 struct Fetched {
     Json value;
-    std::pair<std::string, std::string> here;
+    Link here;
     bool md = false;
 };
 std::optional<std::vector<Fetched>> fetch_ref(const Json& d, const RefBase& base, const Chain& chain);

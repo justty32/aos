@@ -80,17 +80,11 @@ Json decorate(const Json& d, const Json& got) {
 
 namespace aos {
 
-// 起點整理成絕對路徑（file 空照舊空；位置照帶）。
-static RefBase absolute(const RefBase& b) {
-    RefBase a = b;
-    a.dir = aos::abspath(b.dir);
-    a.file = b.file.empty() ? "" : aos::abspath(b.file);
-    return a;
-}
-
+// 起點照給的用（11-30 審過一輪後不再 abspath）：相對的從目前目錄算，解的途中不 cd，所以跟絕對的一樣；
+// aos-exec 給 "."（入口檔所在的資料夾），不接 getcwd 的字串（經別的 mount namespace 的 /proc/<PID>/cwd 時那串在這邊是別的地方）。
 Json resolve(const Json& doc, const RefBase& base) {
     directive::Chain chain;
-    return directive::walk(doc, absolute(base), chain);
+    return directive::walk(doc, base, chain);
 }
 
 RefBase Resolved::dir_of(const std::string& key) const {

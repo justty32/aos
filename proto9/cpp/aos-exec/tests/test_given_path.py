@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import unittest
 
-from common import TmpCase
+from common import BIN as BIN_, ENV as ENV_, TmpCase
 
 SHOW = '#!/bin/sh\necho "$(cat ./marker)" "$@" "CF=$AOS_CF" "CD=$AOS_CD"\n'
 
@@ -92,6 +92,35 @@ class ProcCwd(TmpCase):
         self.assertEqual((code, err), (0, ''))
         self.assertEqual(out, 'inner e CF=%s/prog/_entry CD=%s/prog' % (self.k, self.k))
 
+    def test_relative_xxx_from_a_cwd_inside(self):
+        # M2 (review 11-30): the caller stands in the helper's folder (cd /proc/<pid>/cwd); getcwd() there gives the
+        # helper's path string, which on this side is the empty or decoy folder. The lookup must go through the real cwd.
+        # AOS_CF/AOS_CD are the getcwd string joined (display only, documented).
+        for spec in ('prog', './prog/_entry'):
+            with self.subTest(spec=spec):
+                code, out, err = self.run_(spec, 'g', cwd=self.k)
+                self.assertEqual((code, err), (0, ''))
+                self.assertEqual(out, 'inner g CF=%s/prog/_entry CD=%s/prog' % (self.inner_path, self.inner_path))
+
+    def test_relative_redirect_from_a_cwd_inside(self):
+        # AOS_WS given: the default workspace (the caller's cwd) is the getcwd string too, which the next hop
+        # checks again and which on this side is the empty or decoy folder (not fixed, see README)
+        code, out, err = self.run_('redir', 'h', cwd=self.k, extra={'AOS_WS': str(self.d)})
+        self.assertEqual((code, err), (0, ''))
+        self.assertTrue(out.startswith('inner h CF='), out)
+
+    def test_ref_dotdot_right_below_the_magic_link(self):
+        # {"$ref": "../x"} in a file right below /proc/<pid>/cwd: .. is the parent inside the helper's namespace
+        # (until this fix the $ref text was folded to /proc/<pid>/x.json)
+        Path(self.k, '..', 'top.json').write_text(json.dumps({'c': 'echo top "$(cat ./marker)"'}))
+        if self.decoy:
+            self.put('top.json', {'c': 'echo DECOY'})
+            self.put('inner/top.json', {'c': 'echo DECOY'})
+        self.inside('_entry', ['/bin/sh', '-c', {'$ref': '../top.json#/c'}])
+        self.inside('marker', 'k')
+        code, out, err = self.run_(self.k)
+        self.assertEqual((code, out, err), (0, 'top k', ''))
+
     def test_dotdot_right_after_the_magic_link_stays_inside(self):
         # /proc/<pid>/cwd is a link: its .. is the parent of the helper's folder (inside), not /proc/<pid>
         spec = self.k + '/../k/prog'
@@ -148,3 +177,168 @@ class Aliases(TmpCase):
         code, _, err = self.run_('x.json')
         self.assertEqual(code, 1)
         self.assertIn('EntryBad bad entry: cannot resolve directives in argv array: $ref loop: ', err)
+
+
+ECHO = '#!/bin/sh\necho "$(cat ./marker)" "A=${A-}" "$@" "CF=$AOS_CF" "CD=$AOS_CD"\n'
+
+
+class OwnProcCwd(TmpCase):
+    """M1 (review 11-30): a path through aos-exec's own /proc/self/cwd or /proc/<own pid>/cwd must keep the meaning it
+    had when aos-exec started; aos-exec's own cd must not change it. p/p/ is a nested look-alike that must not run."""
+    prefix = 'aos-exec-selfcwd-'
+
+    def setUp(self):
+        super().setUp()
+        for where, tag in (('p', 'p'), ('p/p', 'NESTED')):
+            self.put(where + '/_entry', ECHO, True)
+            self.put(where + '/marker', tag)
+            self.put(where + '/.env', 'A=%s\n' % tag)
+            self.put(where + '/j/_entry', ['sh', '-c', {'$ref': 'cmd.json#/c'}])
+            self.put(where + '/j/cmd.json', {'c': 'echo j-%s' % tag})
+        self.put('r.json', '"p"')
+        self.put('p/r.json', '"p/_entry"')
+
+    def test_folder(self):
+        self.assertEqual(self.run_('/proc/self/cwd/p', 'a'),
+                         (0, 'p A=p a CF=/proc/self/cwd/p/_entry CD=/proc/self/cwd/p', ''))
+
+    def test_folder_through_own_pid(self):
+        p = subprocess.run(['sh', '-c', 'exec "$0" /proc/$$/cwd/p b', BIN_], cwd=self.d, env=ENV_,
+                           capture_output=True, text=True, timeout=10)
+        self.assertEqual((p.returncode, p.stderr), (0, ''))
+        self.assertTrue(p.stdout.startswith('p A=p b CF=/proc/'), p.stdout)
+
+    def test_file(self):
+        self.assertEqual(self.run_('/proc/self/cwd/p/_entry', 'c'),
+                         (0, 'p A=p c CF=/proc/self/cwd/p/_entry CD=/proc/self/cwd/p', ''))
+
+    def test_json_argv_with_ref(self):
+        self.assertEqual(self.run_('/proc/self/cwd/p/j'), (0, 'j-p', ''))
+
+    def test_redirect(self):
+        code, out, err = self.run_('/proc/self/cwd/r.json', 'd')
+        self.assertEqual((code, err), (0, ''))
+        self.assertTrue(out.startswith('p A=p d '), out)
+
+
+class Lenient(TmpCase):
+    """L4 (review 11-30): the path is walked the way the kernel walks it (trailing slash on a file, .. in an
+    unsearchable folder), and the folding of the printed path (root .., a link's ..)."""
+    prefix = 'aos-exec-lenient-'
+
+    def test_trailing_slash_on_a_file(self):
+        self.put('a.json', ['echo', 'ran'])
+        for spec in ('a.json/', 'a.json/.', str(self.d / 'a.json') + '/'):
+            with self.subTest(spec=spec):
+                code, out, err = self.run_(spec)
+                self.assertEqual((code, out), (1, ''))
+                self.assertIn('EntryMissing', err)
+
+    def test_dotdot_in_an_unsearchable_folder(self):
+        self.put('x.json', ['echo', 'ran'])
+        (self.d / 'priv').mkdir()
+        (self.d / 'priv').chmod(0)
+        self.addCleanup((self.d / 'priv').chmod, 0o755)
+        code, out, err = self.run_('priv/../x.json')
+        self.assertEqual((code, out), (1, ''))
+        self.assertIn('EntryMissing', err)
+
+    def test_root_dotdot(self):
+        self.put('t', ECHO, True)
+        self.put('marker', 'top')
+        spec = '/../..' + str(self.d / 't')
+        self.assertEqual(self.run_(spec), (0, 'top A= CF=%s/t CD=%s' % (self.d, self.d), ''))
+
+    def test_dotdot_after_a_link_is_the_targets_parent(self):
+        self.put('a/x.json', ['echo', 'a'])
+        self.put('far/x.json', ['echo', 'far'])
+        (self.d / 'far' / 'deep').mkdir()
+        (self.d / 'a' / 'link').symlink_to(self.d / 'far' / 'deep')
+        self.assertEqual(self.run_('a/link/../x.json'), (0, 'far', ''))
+        code, out, err = self.run_('a/link/..')
+        self.assertEqual(code, 1)   # far has no _entry
+        self.assertIn('EntryMissing entry not found: %s/a/link/../_entry' % self.d, err)
+
+    def test_dotdot_after_a_real_folder_is_folded(self):
+        self.put('t', ECHO, True)
+        self.put('marker', 'top')
+        (self.d / 'sub').mkdir()
+        self.assertEqual(self.run_('sub/../t'), (0, 'top A= CF=%s/t CD=%s' % (self.d, self.d), ''))
+
+
+class LinkedFile(TmpCase):
+    """L1 (review 11-30): a symlinked file given directly as XXX runs in the link's folder and reads that .env."""
+    prefix = 'aos-exec-linkfile-'
+
+    def test_symlinked_file_reads_the_link_folders_env(self):
+        self.put('real/t', ECHO, True)
+        self.put('real/.env', 'A=real\n')
+        self.put('real/marker', 'real')
+        self.put('p/.env', 'A=p\n')
+        self.put('p/marker', 'p')
+        (self.d / 'p' / 'link').symlink_to(self.d / 'real' / 't')
+        self.assertEqual(self.run_('p/link'), (0, 'p A=p CF=%s/p/link CD=%s/p' % (self.d, self.d), ''))
+
+
+class MdByWrittenName(TmpCase):
+    """$ref: whether a file is read as .md goes by the written name, not the link's target."""
+    prefix = 'aos-exec-mdname-'
+
+    def test_md_name_on_a_json_file(self):
+        self.put('real.json', '{"a": 1}')
+        (self.d / 'link.md').symlink_to('real.json')
+        self.put('e.json', ['echo', {'$ref': 'link.md'}])
+        self.assertEqual(self.run_('e.json'), (0, '{"a": 1}', ''))
+
+    def test_json_name_on_an_md_file(self):
+        self.put('page.md', '# T\n\nhello\n')
+        (self.d / 'link.json').symlink_to('page.md')
+        self.put('e.json', ['echo', {'$ref': 'link.json#/T'}])
+        code, out, err = self.run_('e.json')
+        self.assertEqual((code, out), (1, ''))
+        self.assertIn('is not JSON', err)
+
+
+class HardLinks(TmpCase):
+    """L2 (review 11-30): the same file (hard link) in two folders means different things there (relative paths);
+    loops are the same file reached in the same folder. A plain hop limit still stops long redirect chains."""
+    prefix = 'aos-exec-hardlink-'
+
+    def test_redirect_through_a_hard_link_in_another_folder(self):
+        self.put('a/r.json', '"next.json"')
+        (self.d / 'b').mkdir()
+        os.link(self.d / 'a' / 'r.json', self.d / 'b' / 'r.json')
+        self.put('a/next.json', '"../b/r.json"')
+        self.put('b/next.json', ['echo', 'b-next'])
+        self.assertEqual(self.run_('a/r.json'), (0, 'b-next', ''))
+
+    def test_ref_through_a_hard_link_in_another_folder(self):
+        self.put('a/e.json', ['echo', {'$ref': 'y.json'}])
+        self.put('a/y.json', {'$ref': 'z.json'})
+        (self.d / 'b').mkdir()
+        os.link(self.d / 'a' / 'y.json', self.d / 'b' / 'y.json')
+        self.put('a/z.json', {'$ref': '../b/y.json'})
+        self.put('b/z.json', '"b-z"')
+        self.assertEqual(self.run_('a/e.json'), (0, 'b-z', ''))
+
+    def test_hard_link_loop_in_the_same_folder_is_still_a_loop(self):
+        self.put('l1.json', '"l2.json"')
+        os.link(self.d / 'l1.json', self.d / 'l2.json')
+        code, _, err = self.run_('l1.json')
+        self.assertEqual(code, 1)
+        self.assertIn('EntryBad bad entry: redirect loop: ', err)
+        self.put('e.json', ['echo', {'$ref': 'm1.json'}])
+        self.put('m1.json', {'$ref': 'm2.json'})
+        os.link(self.d / 'm1.json', self.d / 'm2.json')
+        code, _, err = self.run_('e.json')
+        self.assertEqual(code, 1)
+        self.assertIn('$ref loop: ', err)
+
+    def test_hop_limit(self):
+        for i in range(70):
+            self.put('r%d.json' % i, '"r%d.json"' % (i + 1))
+        self.put('r70.json', ['echo', 'end'])
+        self.assertEqual(self.run_('r10.json'), (0, 'end', ''))   # 60 redirects (61 hops)
+        code, out, err = self.run_('r0.json')   # 70 redirects
+        self.assertEqual((code, out), (1, ''))
+        self.assertIn('EntryBad bad entry: too many redirects (more than 64)', err)

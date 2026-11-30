@@ -18,7 +18,7 @@ namespace aos::exec {
 // 回工作區的絕對路徑（旗標給的才要在每讀完一份 .env 後蓋回去，呼叫者自己記）。
 std::string check_ws(const std::string& ws_flag);
 
-// 讀 dir/.env（沒有＝什麼都不做），回 .env 設過的名字。讀不到、壞都是 DotenvBad（只印檔名和行號、不印值）。
+// 讀目前目錄的 .env（呼叫者已經 cd 進 dir；dir 只拿來印。沒有＝什麼都不做），回 .env 設過的名字。讀不到、壞都是 DotenvBad（只印檔名和行號、不印值）。
 // override 假＝開始讀這份檔時環境裡已有的名字那一行跳過（格式照驗）；同一份檔裡同名照樣後者贏（10-22）。
 std::set<std::string> load_env(const std::string& dir, bool override);
 

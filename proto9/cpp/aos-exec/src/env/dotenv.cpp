@@ -168,13 +168,13 @@ std::string env_value(const std::string& rest, const std::string& bad, bool& exp
 
 std::set<std::string> load_env(const std::string& dir, bool override) {
     std::set<std::string> names;
-    std::string p = join(dir, ".env");
+    std::string p = join(dir, ".env");   // 只拿來印；讀的是目前目錄（已經 cd 進 dir）的 .env（11-30 審過一輪後，不照字串再走一次）
     struct stat st;
-    if (lstat(p.c_str(), &st) != 0) {
+    if (lstat(".env", &st) != 0) {
         return names;
     }
     int err = 0;
-    std::optional<std::string> text = read_file(p, err);
+    std::optional<std::string> text = read_file(".env", err);
     if (!text) {
         throw Error{code::DotenvBad, "cannot read .env: " + p + " (" + std::strerror(err) + ")"};
     }

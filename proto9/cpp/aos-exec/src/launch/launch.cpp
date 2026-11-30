@@ -15,6 +15,7 @@
 #include <cerrno>
 #include <cstring>
 
+#include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -34,10 +35,10 @@ static Error launch_failed(const std::string& what, int err) {
     return Error{code::LaunchFailed, msg};
 }
 
-// execvp；成功不回來，失敗丟 LaunchFailed。
-[[noreturn]] static void exec_vp(const std::string& prog, std::vector<char*>& cargv) {
+// execvp；成功不回來，失敗丟 LaunchFailed（印 shown，沒給＝prog）。
+[[noreturn]] static void exec_vp(const std::string& prog, std::vector<char*>& cargv, const std::string& shown = "") {
     execvp(prog.c_str(), cargv.data());
-    throw launch_failed(prog, errno);
+    throw launch_failed(shown.empty() ? prog : shown, errno);
 }
 
 std::vector<std::string> argv0(const std::vector<std::string>& argv, const std::string& cwd) {
@@ -45,13 +46,13 @@ std::vector<std::string> argv0(const std::vector<std::string>& argv, const std::
         return argv;
     }
     std::string p = argv[0];
-    if (!p.starts_with('/')) {
+    if (!p.starts_with('/') && cwd != ".") {
         p = cwd + "/" + p;
     }
     // 能直接 exec＝一般檔、看內容是程式（is_program：+x 且 #!／ELF 或不是 JSON；11-10 /mnt/c 每個檔都 +x，+x 的 JSON 交 aos-exec）
     struct stat st;
     bool runnable = argv[0].find("#/") == std::string::npos && stat(p.c_str(), &st) == 0 && S_ISREG(st.st_mode)
-                    && is_program(p);
+                    && is_program(AT_FDCWD, p);
     if (runnable) {
         return argv;
     }
@@ -61,12 +62,14 @@ std::vector<std::string> argv0(const std::vector<std::string>& argv, const std::
 }
 
 // argv 陣列解指示詞、驗全是字串。錯＝EntryBad（入口壞）。指示詞在六個 AOS_* 設好、.env 讀完之後解；$ref 從入口檔所在的資料夾算。
-static std::vector<std::string> argv_of(const Json& doc, const aos::RefBase& dir) {
+// 11-30 審過一輪後：$ref 從目前目錄（＝入口檔所在的資料夾）照相對路徑找，不接成絕對字串再走（審查 M1、M2）；
+// 所以錯誤訊息裡的路徑是相對的，後面補一句從哪算（shown＝AOS_CD 那個照給的路徑）。
+static std::vector<std::string> argv_of(const Json& doc, const aos::RefBase& dir, const std::string& shown) {
     Json v;
     try {
         v = aos::resolve(doc, dir);
     } catch (const Error& e) {
-        throw Error{code::EntryBad, "bad entry: cannot resolve directives in argv array: " + e.msg};
+        throw Error{code::EntryBad, "bad entry: cannot resolve directives in argv array: " + e.msg + " (relative paths count from " + shown + ")"};
     }
     std::vector<std::string> out;
     for (const Json& a : v) {
@@ -79,17 +82,19 @@ static std::vector<std::string> argv_of(const Json& doc, const aos::RefBase& dir
 }
 
 int launch(const Found& found, const std::vector<std::string>& args) {
-    std::string dir = aos::dirname(found.file);   // hop 已經 cd 到這裡
+    // hop 已經 fchdir 到 found.dir：入口就是目前目錄裡的 found.name。exec 走 "./名字"，跟檢查看的是同一個資料夾
+    // （11-30 審過一輪後；以前照印出來的路徑字串再走一次，經 /proc/self/cwd 會在 cd 之後變意思，審查 M1）。
     std::vector<std::string> argv;
+    std::string here = "./" + found.name;
     if (found.kind == Kind::Executable) {
-        argv.push_back("./" + found.file.substr(found.file.rfind('/') + 1));
+        argv.push_back(here);
         argv.insert(argv.end(), args.begin(), args.end());
         std::vector<char*> cargv = c_argv(argv);
-        exec_vp(found.file, cargv);
+        exec_vp(here, cargv, found.file);
     }
-    argv = argv_of(found.doc, aos::RefBase{dir, found.file});
+    argv = argv_of(found.doc, aos::RefBase{".", found.name}, found.dir.shown.str());
     argv.insert(argv.end(), args.begin(), args.end());
-    argv = argv0(argv, dir);
+    argv = argv0(argv, ".");
     std::vector<char*> cargv = c_argv(argv);
     exec_vp(argv[0], cargv);
 }

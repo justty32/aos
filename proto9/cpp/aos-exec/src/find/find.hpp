@@ -14,17 +14,24 @@
 #include "common/common.hpp"
 
 #include <set>
-#include <utility>
 #include <string>
 #include <vector>
 
 namespace aos::exec {
 
-// 字串轉向走過的位置（檔＋指標），撞到同一個＝繞圈（跨跳都用同一條）。檔是照給的路徑（11-30 起不 realpath），
-// 所以比的是同一個檔（same_file：st_dev＋st_ino）加同一個指標，不比字面。
+// 字串轉向走過的位置，撞到同一個＝繞圈（跨跳都用同一條）。11-30 審過一輪後：比「在哪個資料夾拿到（dir）＋哪個檔（file）
+// ＋指標」三樣的身分（st_dev＋st_ino），不比字面——同一個檔經硬連結放在兩個資料夾，相對路徑的意思不一樣，不算繞圈（審查 L2）。
+// 身分在走到時記下來，之後不再 stat（審查 L3）。shown＝照給的路徑，只拿來印。轉向最多 MAX_REDIRECTS 次（【擬】64）。
 struct Chain {
-    std::vector<std::pair<std::string, std::string>> keys;
+    struct Key {
+        aos::Id dir;
+        aos::Id file;
+        std::string pointer;
+        std::string shown;
+    };
+    std::vector<Key> keys;
 };
+inline constexpr int MAX_REDIRECTS = 64;
 
 // 這一跳的旗標。apply＝每讀完一份 .env（檔或 JSON 的 .env key）就把旗標給的值蓋回去（旗標 ＞ .env，N-58）：--ws（proto9 沒有 --stack）。
 // dotenv_override＝--dotenv-override（10-22）：這一跳讀的每份 .env 都蓋掉已有的；不往下傳。
@@ -35,9 +42,9 @@ struct Layer {
     void apply() const;
 };
 
-// 一跳。spec 的相對路徑從 base 算；ws_flag＝這一跳的 --ws（沒給＝"-"）、dotenv_override＝這一跳的
+// 一跳。spec 的相對路徑從 base（資料夾 fd，11-30 審過一輪後不再是字串）算；ws_flag＝這一跳的 --ws（沒給＝"-"）、dotenv_override＝這一跳的
 // --dotenv-override（轉向後的跳一律 "-"、false）。
-Found hop(const std::string& spec, const std::string& base, const std::string& ws_flag, bool dotenv_override, Chain& chain);
+Found hop(const std::string& spec, const aos::Dir& base, const std::string& ws_flag, bool dotenv_override, Chain& chain);
 
 // classify 的結果：種類＋值、入口在檔裡的指標（AOS_CO）、最後讀的那份 JSON .env key 設過的名字（一份都沒讀＝沒有）。
 struct Classified {
@@ -50,9 +57,11 @@ struct Classified {
 
 // 這個檔要當程式 exec 嗎（11-10 two-machines：看內容、不只看 +x）：要 +x，且開頭 `#!` 或 ELF（\x7fELF），
 // 或整份不是 JSON（沒 #! 的腳本，照舊交 execvp 退回 sh）。+x 的 JSON＝不是程式（/mnt/c 每個檔都 0777）。classify 與 argv0 共用。
-bool is_program(const std::string& file);
+// 相對的 file 從 dirfd 算。
+bool is_program(int dirfd, const std::string& file);
 
-// file＝入口檔（照給的路徑，11-30 起不 realpath）、pointer＝`#` 後面（沒寫＝空；寫了一定是 / 開頭）。
-Classified classify(const std::string& file, const std::string& pointer, Chain& chain, const Layer& layer);
+// 入口檔＝dir 裡的 name（已經 cd 進 dir）；shown＝它照給的路徑（只拿來印）；pointer＝`#` 後面（沒寫＝空；寫了一定是 / 開頭）。
+Classified classify(const aos::Dir& dir, const std::string& name, const std::string& shown, const std::string& pointer,
+                    Chain& chain, const Layer& layer);
 
 }  // namespace aos::exec

@@ -21,13 +21,13 @@
 
 namespace aos::exec {
 
-bool is_program(const std::string& file) {
-    if (access(file.c_str(), X_OK) != 0) {
+bool is_program(int dirfd, const std::string& file) {
+    if (faccessat(dirfd, file.c_str(), X_OK, 0) != 0) {
         return false;
     }
     char head[4] = {0, 0, 0, 0};
     ssize_t n = 0;
-    int fd = open(file.c_str(), O_RDONLY | O_CLOEXEC);
+    int fd = openat(dirfd, file.c_str(), O_RDONLY | O_CLOEXEC);
     if (fd >= 0) {
         n = read(fd, head, sizeof head);
         close(fd);
@@ -42,16 +42,16 @@ bool is_program(const std::string& file) {
         return true;
     }
     int err = 0;
-    std::optional<std::string> text = read_file(file, err);
+    std::optional<std::string> text = read_file(file, err, dirfd);
     if (!text) {
         return true;
     }
     return Json::parse(*text, nullptr, false).is_discarded();   // 是 JSON＝不是程式；不是＝沒 #! 的腳本，照舊交 sh
 }
 
-static Json read_doc(const std::string& file) {
+static Json read_doc(const aos::Dir& dir, const std::string& name, const std::string& file) {
     int err = 0;
-    std::optional<std::string> text = read_file(file, err);
+    std::optional<std::string> text = read_file(name, err, dir.fd);
     if (!text) {
         throw Error{code::EntryBad, "cannot read entry: " + file + " (" + std::strerror(err) + ")"};
     }
@@ -70,31 +70,35 @@ static Json read_doc(const std::string& file) {
     return doc;
 }
 
-Classified classify(const std::string& file, const std::string& pointer, Chain& chain, const Layer& layer) {
+Classified classify(const aos::Dir& dir, const std::string& name, const std::string& file, const std::string& pointer,
+                    Chain& chain, const Layer& layer) {
     std::string spec = file;
     if (!pointer.empty()) {
         spec += "#" + pointer;
     }
     Classified out;
-    if (is_program(file)) {
+    if (is_program(dir.fd, name)) {
         if (!pointer.empty()) {
             throw Error{code::EntryBad, "bad entry: an executable cannot take #/: " + spec};
         }
         out.kind = Kind::Executable;
         return out;
     }
-    for (const auto& [kf, kp] : chain.keys) {
-        if (kp == pointer && same_file(kf, file)) {   // 11-30：同一個檔（不比字面，捷徑與 `..` 不解開）＋同一個指標
+    Chain::Key key{dir.id, aos::id_at(dir.fd, name), pointer, file};
+    for (const Chain::Key& k : chain.keys) {
+        // 11-30 審過一輪後：同一個資料夾裡的同一個檔（身分，不比字面）＋同一個指標。硬連結到別的資料夾不算（相對路徑意思不同）
+        bool same = k.file.ok && key.file.ok ? k.dir == key.dir && k.file == key.file : k.shown == key.shown;
+        if (same && k.pointer == pointer) {
             std::string loop;
-            for (const auto& [sf, sp] : chain.keys) {
-                loop += sf + "#" + sp + " → ";
+            for (const Chain::Key& s : chain.keys) {
+                loop += s.shown + "#" + s.pointer + " → ";
             }
             throw Error{code::EntryBad, "bad entry: redirect loop: " + loop + file + "#" + pointer};
         }
     }
-    chain.keys.emplace_back(file, pointer);
+    chain.keys.push_back(key);
 
-    Json doc = read_doc(file);
+    Json doc = read_doc(dir, name, file);
     if (!pointer.empty()) {
         try {
             doc = doc.at(Json::json_pointer(pointer));
@@ -111,7 +115,7 @@ Classified classify(const std::string& file, const std::string& pointer, Chain& 
         if (entry_name() != ".env" && doc.contains(".env")) {
             std::vector<std::string> env_at = aos::pointer_tokens(out.at);   // .env 那一格在檔裡的位置（#./、#../ 從這裡算，11-13）
             env_at.push_back(".env");
-            out.names = json_env(doc[".env"], here, aos::RefBase{dirname(file), file, env_at}, layer.dotenv_override);   // 只留最後讀的那一份（10-21 ideas § 7）
+            out.names = json_env(doc[".env"], here, aos::RefBase{".", name, env_at}, layer.dotenv_override);   // 只留最後讀的那一份（10-21 ideas § 7）
             out.read_env = true;
             layer.apply();
         }

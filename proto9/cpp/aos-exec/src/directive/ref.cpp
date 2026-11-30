@@ -19,14 +19,17 @@
 #include <iterator>
 #include <unordered_map>
 
+#include <fcntl.h>
 #include <sys/stat.h>
 
 namespace aos::directive {
 
-// 路徑 → 絕對路徑，捷徑不解開（11-30，跟 aos-exec 的入口同一條：aos::given_path）。以前是 realpath；
-// 經 /proc/<PID>/cwd/… 的入口裡的 $ref（含 #/ 指入口檔自己）解開會是別的 mount namespace 裡的路徑。
-static std::string real_path(const std::string& p) {
-    return aos::given_path(p);
+// 檔照寫的路徑用（ref_spot 已經照字面整理過），不 realpath、也不接成絕對路徑（11-30；審過一輪後連 given_path 也拿掉）：
+// 相對的從目前目錄算——aos-exec 解 argv 陣列時目前目錄就是入口檔所在的資料夾、起點給的是 "."，
+// 所以經 /proc/<PID>/cwd、/proc/self/cwd 進來的入口裡的 $ref 不會被接成那條字串再走一次（審查 M1、M2）。
+static Link link_of(const std::string& file, const std::string& ptr) {
+    std::string dir = aos::dirname(file);
+    return Link{file, ptr, aos::id_at(AT_FDCWD, dir.empty() ? "." : dir), aos::id_at(AT_FDCWD, file)};
 }
 
 // 讀一份 JSON 檔（第一行 #! 跳過）；讀不到（含資料夾）或不是 JSON＝DirectiveBad。
@@ -160,14 +163,16 @@ std::optional<std::vector<Fetched>> fetch_ref(const Json& d, const RefBase& base
     std::vector<Fetched> out;
     for (const RefSpot& spot : specs) {
         // 2～3. 從這一層算、看繞圈（鏈＝往上那幾層；同一個陣列裡寫兩次同一份不算繞圈）
-        std::string file = real_path(spot.file);
+        const std::string& file = spot.file;
         const std::string& ptr = spot.pointer;
-        std::pair<std::string, std::string> here{file, ptr};
-        for (const auto& seen : chain) {
-            if (seen.second == ptr && aos::same_file(seen.first, file)) {   // 同一個檔（st_dev＋st_ino，不比字面）＋同一個指標
+        Link here = link_of(file, ptr);
+        for (const Link& seen : chain) {
+            // 同一個資料夾裡的同一個檔（身分，不比字面）＋同一個指標；stat 不了（之後讀也會失敗）就比字面
+            bool same = seen.id.ok && here.id.ok ? seen.dir == here.dir && seen.id == here.id : seen.file == here.file;
+            if (same && seen.pointer == ptr) {
                 std::string walked;
-                for (const auto& s : chain) {
-                    walked += s.first + (s.second.empty() ? "" : "#" + s.second) + " → ";
+                for (const Link& s : chain) {
+                    walked += s.file + (s.pointer.empty() ? "" : "#" + s.pointer) + " → ";
                 }
                 throw Error{code::DirectiveBad, "$ref loop: " + walked + file + (ptr.empty() ? "" : "#" + ptr)};
             }
@@ -191,7 +196,7 @@ std::optional<Json> resolve_ref(const Json& d, const RefBase& base, Chain& chain
     std::vector<Resolved> parts;
     for (Fetched& f : *fs) {
         chain.push_back(f.here);
-        RefBase in = base_of(f.here.first, f.here.second);
+        RefBase in = base_of(f.here.file, f.here.pointer);
         parts.push_back({f.md ? f.value : walk(f.value, in, chain), in, {}, {}});   // md 取到的值不再解指示詞
         chain.pop_back();
     }
