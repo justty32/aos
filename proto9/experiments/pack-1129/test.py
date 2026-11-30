@@ -1049,6 +1049,7 @@ def sec_tests(x, tmp):
     n1r3_tests(x, P, L, pack_cmd, edit_json, no_tb)
     n1r4_tests(x, P, L, pack_cmd, edit_json, no_tb)
     t4_sec_tests(x, tmp)
+    t4fix_tests(x, tmp)
 
 
 def n1r2_tests(x, P, L, pack_cmd, edit_json, no_tb):
@@ -2123,6 +2124,184 @@ def t4_sec_tests(x, tmp):
               (rc.returncode, rc.stdout, rc.stderr[-400:]))
 
 
+def tree_of(d):
+    """What is in folder d (not following symlinks): relative path -> ("dir",) / ("file", bytes, inode) / ("link", target)."""
+    out = {}
+    if not os.path.lexists(d):
+        return None
+    for root, dirs, files in os.walk(d, followlinks=False):
+        for n in dirs + files:
+            p = os.path.join(root, n)
+            st = os.lstat(p)
+            rel = os.path.relpath(p, d)
+            if os.path.islink(p):
+                out[rel] = ("link", os.readlink(p))
+            elif os.path.isdir(p):
+                out[rel] = ("dir",)
+            else:
+                with open(p, "rb") as f:
+                    out[rel] = ("file", f.read(), st.st_ino)
+    return out
+
+
+def t4fix_tests(x, tmp):
+    """The T4 review's lows (11-30): L1 a build never replaces an OUT/.aos or OUT/aos it did not write (a layer folder,
+    a folder of yours) and OUT is never one of the input layers; L2 the --exec file (and the pack's own hide-file) may
+    have no second hard link; L5 a failed build leaves OUT as it was (no mix of new and old, no temp files); L6 build
+    --inside a parent built before 11-30 is refused; pack check prints a layer's description filtered."""
+    L = lambda n: os.path.join(C.LAYERS, n)  # noqa: E731
+    P = lambda n: os.path.join(tmp, "t4f", n)  # noqa: E731
+    os.makedirs(P(""), exist_ok=True)
+
+    def pack_cmd(*argv):
+        try:
+            return subprocess.run([sys.executable, C.PACK] + list(argv), capture_output=True, text=True, timeout=60)
+        except subprocess.TimeoutExpired as e:
+            return subprocess.CompletedProcess(e.cmd, 124, "", "TIMEOUT (hung)")
+
+    def refused(r, word=None):
+        return r.returncode == 2 and "Traceback" not in r.stderr and (word is None or word in r.stderr)
+
+    def strays(d):
+        return [n for n in os.listdir(d) if n.startswith((".aos-new-", ".aos-old-", ".pack.json.tmp", ".aos-link"))]
+
+    # L1: OUT is a layer folder (given as a layer too): refused, the layer's .aos untouched
+    lay = t4_layer(P("lay1"), desc_new="my layer\n")
+    with open(os.path.join(lay, ".aos", "hide"), "w") as f:
+        f.write("/etc/hostname\n")
+    t0 = tree_of(lay)
+    r1 = pack_cmd("build", "-o", lay, "--base", "/", lay)
+    # OUT inside a layer, OUT holding a layer
+    r2 = pack_cmd("build", "-o", os.path.join(lay, "sub"), "--base", "/", lay)
+    cont_lay = t4_layer(P("cont/lay"), desc_new="inner layer\n")
+    r3 = pack_cmd("build", "-o", P("cont"), cont_lay)
+    check("t4fix L1: -o equal to, inside, or holding an input layer: refused (exit 2), the layer's .aos untouched, no "
+          "pack.json", refused(r1, "layer") and refused(r2, "layer") and refused(r3, "layer") and tree_of(lay) == t0
+          and not os.path.exists(P("cont/pack.json")) and not os.path.exists(os.path.join(lay, "pack.json")),
+          (r1.returncode, r1.stderr[-200:], r2.returncode, r2.stderr[-200:], r3.returncode, r3.stderr[-200:]))
+    # L1: an OUT whose .aos, aos or pack.json pack did not write: refused, nothing touched
+    res = []
+    for tag, files in ((".aos/precious/file", {".aos/precious/file": "precious\n"}),
+                       ("aos/mydata/f", {"aos/mydata/f": "mine\n"}),
+                       ("a layer's .aos", {".aos/interfaces/aos/layer": "", ".aos/interfaces/aos/description": "x\n"}),
+                       ("pack.json alone", {"pack.json": "{\"mine\": 1}\n"})):
+        u = P("u%d" % len(res))
+        for rel, text in files.items():
+            os.makedirs(os.path.dirname(os.path.join(u, rel)), exist_ok=True)
+            with open(os.path.join(u, rel), "w") as f:
+                f.write(text)
+        b = tree_of(u)
+        r = pack_cmd("build", "-o", u, L("hello"))
+        res.append((tag, refused(r, "not written by pack") and tree_of(u) == b, r.returncode, r.stderr[-200:]))
+    check("t4fix L1: an OUT holding a .aos, aos or pack.json pack did not write (a folder of yours, a layer's .aos): "
+          "refused, says why, nothing in OUT touched", all(z[1] for z in res), [z for z in res if not z[1]])
+    # rebuilding over a real earlier output still works: this tool's, and an 11-29 one (pack info in a real OUT/aos)
+    o = P("rb")
+    ra = pack_cmd("build", "-o", o, L("hello"))
+    rb = pack_cmd("build", "-o", o, L("tools"))
+    o2 = P("rb-old")
+    pack_cmd("build", "-o", o2, L("hello"))
+    if os.path.isdir(os.path.join(o2, ".aos", "pack")):
+        os.unlink(os.path.join(o2, "aos"))
+        os.rename(os.path.join(o2, ".aos", "pack"), os.path.join(o2, "aos"))
+        os.makedirs(os.path.join(o2, "aos", "interfaces", "aos"))
+        open(os.path.join(o2, "aos", "interfaces", "aos", "pack"), "w").close()
+        shutil.rmtree(os.path.join(o2, ".aos"))
+    rc = pack_cmd("build", "-o", o2, L("tools"))
+    check("t4fix L1: rebuilding over this tool's earlier output, and over an 11-29 output (OUT/aos a real folder), "
+          "still works (new layout after it)", ra.returncode == 0 and rb.returncode == 0 and rc.returncode == 0
+          and os.path.islink(os.path.join(o2, "aos")) and os.path.isdir(os.path.join(o2, ".aos", "pack"))
+          and not strays(o) and not strays(o2), (ra.stderr[-200:], rb.stderr[-200:], rc.stderr[-200:]))
+    # L1 (--inside): -o equal to the parent pack: refused, the parent untouched
+    pp = P("ipar")
+    pack_cmd("build", "-o", pp, "--base", "/", L("hello"))
+    tp = tree_of(pp)
+    ri = pack_cmd("build", "-o", pp, "--inside", pp, "--pids", "4")
+    check("t4fix L1: build --inside P -o P (the child over its own parent): refused, the parent untouched",
+          refused(ri) and tree_of(pp) == tp, (ri.returncode, ri.stderr[-200:]))
+
+    # L2: the --exec file with a second hard link (here inside an --rw source; outside one too: where the other name
+    # is cannot be told) is refused, saying why
+    W = P("w")
+    os.makedirs(W)
+    e = t4_entry(P("entry"), "entry")
+    os.link(e, os.path.join(W, "same-entry"))
+    rr = pack_cmd("build", "-o", P("hl1"), "--base", "/", L("hello"), "--rw", "/w=" + W, "--exec", e)
+    e2 = t4_entry(P("entry2"), "entry two")
+    os.link(e2, P("entry2-other-name"))
+    rn = pack_cmd("build", "-o", P("hl2"), L("hello"), "--exec", e2)
+    check("t4fix L2: --exec FILE with a second hard link (in an --rw source, or anywhere): refused, says 'hard link', "
+          "no pack.json", refused(rr, "hard link") and refused(rn, "hard link") and not os.path.exists(P("hl1/pack.json"))
+          and not os.path.exists(P("hl2/pack.json")), (rr.returncode, rr.stderr[-300:], rn.returncode, rn.stderr[-300:]))
+    # L2 after build: the entry, or the pack's own hide-file, given a second name later -> pack run refused
+    e3 = t4_entry(P("entry3"), "entry three")
+    ok3 = pack_cmd("build", "-o", P("hl3"), "--base", "/", L("hello"), "--exec", e3, "--hide", "/etc/hostname").returncode == 0
+    os.link(e3, os.path.join(W, "e3-later"))
+    r3a = pack_cmd("run", P("hl3"), "--", "/bin/echo", "RAN")
+    os.unlink(os.path.join(W, "e3-later"))
+    hf = P("hl3/.aos/pack/hide-file")
+    if os.path.exists(hf):
+        os.link(hf, os.path.join(W, "hide-file-later"))
+    r3b = pack_cmd("run", P("hl3"), "--", "/bin/echo", "RAN")
+    check("t4fix L2: after build, a second hard link to the --exec file or to the pack's hide-file: pack run refused, "
+          "nothing ran", ok3 and refused(r3a, "hard link") and refused(r3b, "hard link") and "RAN" not in r3a.stdout + r3b.stdout,
+          (ok3, r3a.returncode, r3a.stderr[-300:], r3b.returncode, r3b.stderr[-300:]))
+
+    # L5: OUT/pack.json is a non-empty folder: refused before anything is touched (old .aos, aos as they were, no temp)
+    o5 = P("mix")
+    pack_cmd("build", "-o", o5, L("hello"))
+    os.unlink(os.path.join(o5, "pack.json"))
+    os.makedirs(os.path.join(o5, "pack.json", "x"))
+    t5 = tree_of(o5)
+    r5 = pack_cmd("build", "-o", o5, L("tools"))
+    check("t4fix L5: OUT/pack.json a non-empty folder: the build is refused (exit 2, no traceback), OUT as it was, no "
+          "temp files left", refused(r5) and tree_of(o5) == t5 and not strays(o5), (r5.returncode, r5.stderr[-300:], strays(o5)))
+    # L5: a failure at the very last step (pack.json put in place) puts the old .aos, aos back (in-process)
+    o6 = P("mix2")
+    pack_cmd("build", "-o", o6, L("hello"))
+    t6 = tree_of(o6)
+    real_replace = pk.os.replace
+
+    def failing(a, b, *k, **kw):
+        if os.path.basename(str(b)) == "pack.json":
+            raise OSError(errno.EIO, "injected failure")
+        return real_replace(a, b, *k, **kw)
+    err = None
+    pk.os.replace = failing
+    try:
+        pk.write_out(o6, lambda a: open(os.path.join(a, "description"), "w").close(), {"description": "new", "ns": []}, "new", "#!/bin/sh\n")
+    except Exception as ex:  # noqa: BLE001
+        err = ex
+    finally:
+        pk.os.replace = real_replace
+    check("t4fix L5: the last step of a build fails: the old OUT/.aos, OUT/aos and pack.json are back as they were, no "
+          "temp files left", err is not None and tree_of(o6) == t6 and not strays(o6),
+          (repr(err), strays(o6), sorted(set(tree_of(o6) or {}) ^ set(t6 or {}))[:10]))
+
+    # L6: build --inside a parent built before 11-30 (pack info in a real OUT/aos, no /.aos/interfaces): refused
+    op = P("oldpar")
+    pack_cmd("build", "-o", op, "--base", "/", L("hello"))
+    if os.path.isdir(os.path.join(op, ".aos", "pack")):
+        os.unlink(os.path.join(op, "aos"))
+        os.rename(os.path.join(op, ".aos", "pack"), os.path.join(op, "aos"))
+        shutil.rmtree(os.path.join(op, ".aos"))
+        pj = json.load(open(os.path.join(op, "pack.json")))
+        pj["ns"] = [dict(e, src=os.path.join(op, "aos")) if e["dst"] == "/.aos/pack" else e for e in pj["ns"]
+                    if e["dst"] != "/.aos/interfaces"]
+        with open(os.path.join(op, "pack.json"), "w") as f:
+            json.dump(pj, f)
+    r6 = pack_cmd("build", "-o", P("oldkid"), "--inside", op, "--pids", "4")
+    check("t4fix L6: build --inside a parent built before 11-30: refused (rebuild it), no child pack.json",
+          refused(r6, "before 11-30") and not os.path.exists(P("oldkid/pack.json")), (r6.returncode, r6.stderr[-300:]))
+
+    # note: pack check prints a layer's description (and the rest from the layer) filtered, as build and show do
+    esc = t4_layer(P("esc"), desc_new="evil \x1b]0;title\x07\x1b[31mred\n")
+    rk = pack_cmd("check", esc)
+    check("t4fix note: pack check writes a layer description's control characters as escapes (no raw ESC, BEL)",
+          rk.returncode == 0 and "\x1b" not in rk.stdout and "\x07" not in rk.stdout and "\\x1b" in rk.stdout,
+          (rk.returncode, ascii(rk.stdout[-200:])))
+
+
 def main():
     before = C.snapshot()
     print("leftover snapshot before: %s" % json.dumps({k: len(v) for k, v in before.items()}))
@@ -2136,7 +2315,9 @@ def main():
             live.start()
         d = pk.Daemon(tmp=tmp)
         RECORD["daemon_status_cgroup"] = d.cgroup_dir()
-        if os.environ.get("PK_TEST_T4_ONLY"):  # only the T4 checks (layout, entry, narrowing; 11-30)
+        if os.environ.get("PK_TEST_T4FIX_ONLY"):  # only the checks of the T4 review's lows (11-30)
+            t4fix_tests(Ctx(d, tmp), tmp)
+        elif os.environ.get("PK_TEST_T4_ONLY"):  # only the T4 checks (layout, entry, narrowing; 11-30)
             if "--sec" not in sys.argv:
                 t4_tests(Ctx(d, tmp), tmp)
             t4_sec_tests(Ctx(d, tmp), tmp)

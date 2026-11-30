@@ -718,16 +718,65 @@ def entry_text(out):
             % (shown(out).replace("\n", " "), shlex.quote(os.path.realpath(__file__)), shlex.quote(out)))
 
 
+def out_problems(out):
+    """L1, L5 of the T4 review (11-30): what a build replaces in OUT (.aos, aos, pack.json) must be this tool's own
+    earlier output, and it must be replaceable; checked before anything is touched. Pack's output: OUT/.aos a folder
+    with interfaces/aos/pack (a file) and pack/ (a folder), OUT/aos the symlink to .aos/pack; or the 11-29 layout,
+    OUT/aos a folder with interfaces/aos/pack; pack.json a file, next to one of those. Anything else (a layer's .aos, a
+    folder of yours) is refused, not replaced. Returns problem texts."""
+    def lst(rel):
+        try:
+            return os.lstat(os.path.join(out, rel))
+        except FileNotFoundError:
+            return None
+        except OSError as e:  # e.g. a name on the way that is a file: not ours either
+            return e
+
+    def is_(st, test):
+        return isinstance(st, os.stat_result) and test(st.st_mode)
+
+    a, c, j = lst(".aos"), lst(COMPAT_LINK), lst("pack.json")
+    new_ok = is_(a, stat.S_ISDIR) and is_(lst(".aos/interfaces"), stat.S_ISDIR) and \
+        is_(lst(".aos/interfaces/aos"), stat.S_ISDIR) and is_(lst(".aos/interfaces/aos/pack"), stat.S_ISREG) and \
+        is_(lst(".aos/pack"), stat.S_ISDIR)
+    old_ok = is_(c, stat.S_ISDIR) and is_(lst("aos/interfaces"), stat.S_ISDIR) and \
+        is_(lst("aos/interfaces/aos"), stat.S_ISDIR) and is_(lst("aos/interfaces/aos/pack"), stat.S_ISREG)
+    probs = []
+    if a is not None and not new_ok:
+        probs.append("%s/.aos is there and was not written by pack (no .aos/interfaces/aos/pack and .aos/pack/: a "
+                     "layer's .aos, or a folder of yours)" % out)
+    if c is not None and not old_ok:
+        if not (is_(c, stat.S_ISLNK) and os.readlink(os.path.join(out, COMPAT_LINK)) == PACK_INFO and new_ok):
+            probs.append("%s/%s is there and was not written by pack (neither the symlink to %s next to pack's .aos, "
+                         "nor an 11-29 pack info folder with interfaces/aos/pack)" % (out, COMPAT_LINK, PACK_INFO))
+    if j is not None:
+        if not (is_(j, stat.S_ISREG) or is_(j, stat.S_ISLNK)):
+            probs.append("%s/pack.json is there and is not a file (it cannot be replaced)" % out)
+        elif not (new_ok or old_ok):
+            probs.append("%s/pack.json is there without pack's .aos/ (or 11-29 aos/) next to it: not written by pack"
+                         % out)
+    return probs
+
+
 def write_out(out, fill, pack, desc, exec_text=None):
     """L-iii: OUT/.aos/ is written into a fresh folder in OUT, then put in place of the old one, and pack.json replaced
     last: a build refused before this point leaves nothing new, and never half of an old .aos/.
     T4 (11-30) layout: OUT/.aos/pack/ (fill(folder): the pack info, was OUT/aos/), OUT/.aos/interfaces/aos/description
     and .../pack (empty: this kernel folder is a pack), OUT/.aos/exec (exec_text; none for a child pack), and OUT/aos a
-    symlink to .aos/pack. An old OUT/.aos or OUT/aos (a folder or a symlink) is moved aside, never followed."""
+    symlink to .aos/pack. An old OUT/.aos or OUT/aos (a folder or a symlink) is moved aside, never followed.
+    L1, L5 of the T4 review: refused before anything is touched when OUT holds a .aos, aos or pack.json this tool did
+    not write (out_problems); a failure after the old ones were moved aside takes the new ones out again and puts the
+    old ones back (pack.json is replaced last, in one rename: until then the old one stays); temp files are removed."""
+    probs = out_problems(out)
+    if probs:
+        raise PackError("OUT %s: refused, nothing touched (build into an empty folder, or one pack built before):\n  %s"
+                        % (out, "\n  ".join(probs)))
     os.makedirs(out, exist_ok=True)
     stage = tempfile.mkdtemp(prefix=".aos-new-", dir=out)
+    tmp = os.path.join(out, ".pack.json.tmp")
     old = None
-    moved = []
+    moved, placed = [], []
+    done = keep_old = False
     try:
         os.chmod(stage, 0o755)  # a uid 1 proc reads it (/.aos/pack, /.aos/interfaces)
         os.mkdir(os.path.join(stage, "pack"), 0o755)
@@ -745,7 +794,6 @@ def write_out(out, fill, pack, desc, exec_text=None):
             os.chmod(os.path.join(stage, "exec"), 0o755)
         link = os.path.join(stage, ".aos-link")
         os.symlink(PACK_INFO, link)
-        tmp = os.path.join(out, ".pack.json.tmp")
         write_new(tmp, json_pack(pack))  # L-4 of round 4: a symlink planted at that name is removed, not followed
         for name in (".aos", COMPAT_LINK):
             if os.path.lexists(os.path.join(out, name)):
@@ -755,18 +803,39 @@ def write_out(out, fill, pack, desc, exec_text=None):
                 moved.append(name)
         os.rename(link, os.path.join(out, ".aos-link"))
         os.rename(stage, os.path.join(out, ".aos"))
+        placed.append(".aos")
         os.rename(os.path.join(out, ".aos-link"), os.path.join(out, COMPAT_LINK))
+        placed.append(COMPAT_LINK)
         os.replace(tmp, os.path.join(out, "pack.json"))
+        done = True
     finally:
+        if not done:  # L5: the new pieces out again, the old ones back, the temp pack.json gone
+            for name in placed:
+                p = os.path.join(out, name)
+                if os.path.isdir(p) and not os.path.islink(p):
+                    shutil.rmtree(p, ignore_errors=True)
+                else:
+                    try:
+                        os.unlink(p)
+                    except OSError:
+                        pass
+            for name in moved:
+                if not os.path.lexists(os.path.join(out, name)):
+                    try:
+                        os.rename(os.path.join(old, name), os.path.join(out, name))
+                    except OSError as e:
+                        warn("could not put the old %s back (it is in %s): %s" % (name, old, e.strerror))
+                        keep_old = True  # kept, so nothing is lost
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
         shutil.rmtree(stage, ignore_errors=True)  # gone already when it was put in place
         try:
             os.unlink(os.path.join(out, ".aos-link"))
         except OSError:
             pass
-        if old:
-            for name in moved:  # failed between the renames: the old ones back
-                if not os.path.lexists(os.path.join(out, name)):
-                    os.rename(os.path.join(old, name), os.path.join(out, name))
+        if old and not keep_old:
             shutil.rmtree(old, ignore_errors=True)
 
 
@@ -831,6 +900,13 @@ def build_inside(args):
     pns = ppj["ns"]
     if not any(e["type"] == "bind" and e["dst"] == "/.aos/pack" for e in pns):
         raise PackError("--inside %s: the parent pack has no /.aos/pack (its hide-dir, hide-file are used)" % pd)
+    # L6 of the T4 review: a parent built before 11-30 (pack info in OUT/aos, no /.aos/interfaces) is refused here as
+    # pack run --in refuses it
+    pinfo = os.path.join(pd, PACK_INFO)
+    if not any(e["type"] == "bind" and e["dst"] == "/.aos/pack" and e["src"] == pinfo for e in pns) or \
+            not all(os.path.isdir(p) and not os.path.islink(p) for p in (os.path.join(pd, ".aos"), pinfo)):
+        raise PackError("--inside %s: its pack info is not in %s (a parent pack built before 11-30): rebuild it"
+                        % (pd, pinfo))
     # rule 9 (L-2, F-2, N-4): the child's OUT and the parent's folder, as given, against the parent's writable sources
     # (its pack.json says; pack run --in checks again with the running parent's real binds)
     probs = trust_problems([("OUT", out, "holds"), ("--inside", given_pd, "holds")] + tool_trusted(),  # L-6 of round 5
@@ -839,6 +915,11 @@ def build_inside(args):
         raise PackError("the parent could rewrite this child pack (%s; choose OUT elsewhere, give the parent by its "
                         "real path):\n  %s" % (RULE9, "\n  ".join(probs)))
     out = walk_path(out)[1]
+    # L1 of the T4 review: the child is never written over its parent (or into the parent's own .aos)
+    if out == pd or any(out == os.path.join(pd, n) or out.startswith(os.path.join(pd, n) + "/")
+                        for n in (".aos", COMPAT_LINK)):
+        raise PackError("OUT %s is the parent pack %s (or in its .aos): refused (the build would replace the parent's "
+                        "own .aos); choose OUT elsewhere" % (out, pd))
     notes, hidden_lines, ns, rws = [], [], [], []
 
     def entry_at(path):
@@ -1165,6 +1246,8 @@ def build(args):
             raise PackError(why)
         if not st.st_mode & 0o111:
             raise PackError("--exec %s: not executable (chmod +x it)" % exe[0])
+        if st.st_nlink > 1:  # L2 of the T4 review
+            raise PackError("--exec %s: %s" % (exe[0], hardlink_text(st.st_nlink)))
     # rule 9 (H-1, F-1, F-2, N-2, N-3, N-4 in one check): the paths as given, and what they resolved to (with the outer
     # packs' recorded ones), against every writable source of this pack (its own --rw and the outer packs')
     trusted = given + tool_trusted() + ([("base", base, "under")] if base else [])
@@ -1179,6 +1262,13 @@ def build(args):
     if probs:
         raise PackError("%s; choose those folders apart:\n  %s" % (RULE9, "\n  ".join(probs)))
     out = walk_path(out)[1]  # recorded (the /.aos/pack bind source) by its real path, as every other source
+    # L1 of the T4 review: OUT is never an input layer, in one, or holding one (the build replaces OUT/.aos: a layer's
+    # own .aos, or its files, would be lost or merged into the pack); --base only by being it or held by OUT
+    for l in layers:
+        r = l["root"]
+        if r == out or (not l["base"] and path_overlap(out, r)) or (l["base"] and r.startswith(out.rstrip("/") + "/")):
+            raise PackError("OUT %s is, is in, or holds the input layer %s (%s): refused (the build replaces OUT/.aos); "
+                            "choose OUT elsewhere" % (out, l["name"], r))
     cg = resources(args)
 
     # T4: what each layer said about its description place, and a layer's own entry (not promoted to /.aos/exec)
@@ -2638,6 +2728,34 @@ def child_info_copy(pj, pack_dir, name, sky_root, prw):
                   {"type": "bind", "src": sky + "/pack", "dst": "/.aos/pack"}]
 
 
+def hardlink_text(n):
+    return ("it has %d hard links: another name of the same file (one in a writable --rw source of this or another "
+            "pack, say) lets a proc change what runs or shows here, and where the other name is cannot be told; "
+            "refused (give a file of its own: cp it)" % n)
+
+
+def hardlink_problems(ns):
+    """L2 of the T4 review: the single files a pack binds read-only and trusts -- the entry at /.aos/exec and the
+    tool's own hide-file and no-exec -- must have no second hard link (a mode 0444 or 0555 does not help: the same uid
+    can chmod the other name). A bind-mount alias of the same file cannot be seen this way."""
+    out = []
+    for e in ns:
+        src = e.get("src")
+        if e.get("type") != "bind" or e.get("rw") or not isinstance(src, str):
+            continue
+        own = os.path.basename(src) in ("hide-file", NO_EXEC) and \
+            os.path.basename(os.path.dirname(src)) in ("pack", COMPAT_LINK)
+        if e.get("dst") != "/.aos/exec" and not own:
+            continue
+        try:
+            st = os.lstat(src)
+        except OSError:
+            continue  # not there: source_problems says it
+        if stat.S_ISREG(st.st_mode) and st.st_nlink > 1:
+            out.append("%s (bound at %s): %s" % (src, e["dst"], hardlink_text(st.st_nlink)))
+    return out
+
+
 def run_checks(pj, pack_dir, tmp, name, extra_ns=None):
     """Rule 9 before a top-level run starts anything (pack run calls it before its daemon starts too): every bind source
     and overlay lower of the pack (still its own real path; F-1), the pack folder as given and the folder above its
@@ -2657,6 +2775,9 @@ def run_checks(pj, pack_dir, tmp, name, extra_ns=None):
     if probs:
         raise PackError("pack %s: %s; rebuild it with those folders apart (or set TMPDIR elsewhere):\n  %s"
                         % (pack_dir or "", RULE9, "\n  ".join(probs)))
+    hl = hardlink_problems(pj["ns"] + extra)
+    if hl:
+        raise PackError("pack %s: a trusted file has a second name:\n  %s" % (pack_dir or "", "\n  ".join(hl)))
 
 
 def run_in(daemon, pj, argv, name, cwd="/", tmp=None, timeout=None, keep=False, extra_ns=None, on_alive=None, inside=None,
@@ -2860,18 +2981,19 @@ def check(args):
         if problems:
             rc = 1
             for p in problems:
-                print("FAIL " + p)
+                print("FAIL " + shown(p))
             continue
-        print("ok %s: %s" % (d, info["description"]))
+        # a layer's text is printed filtered, as build and show do (control characters as escapes)
+        print(shown("ok %s: %s" % (d, info["description"])))
         print("  kind: %s" % ("live (%s)" % info["live"] if info["live"] else "static"))
         for n in info["notes"]:
-            print("  note: " + n)
+            print("  note: " + shown(n))
         if info["has_exec"]:
             print("  entry: .aos/exec (in a pack it stays at /.aos/layers/<name>/exec)")
         if info["hide"]:
-            print("  hide: %s" % " ".join(info["hide"]))
+            print("  hide: %s" % shown(" ".join(info["hide"])))
         if info["at"]:
-            print("  at (hint): %s" % info["at"])
+            print("  at (hint): %s" % shown(info["at"]))
     return rc
 
 

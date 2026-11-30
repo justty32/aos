@@ -401,12 +401,52 @@
    "ok": true
   },
   {
+   "name": "t4fix L1: -o equal to, inside, or holding an input layer: refused (exit 2), the layer's .aos untouched, no pack.json",
+   "ok": true
+  },
+  {
+   "name": "t4fix L1: an OUT holding a .aos, aos or pack.json pack did not write (a folder of yours, a layer's .aos): refused, says why, nothing in OUT touched",
+   "ok": true
+  },
+  {
+   "name": "t4fix L1: rebuilding over this tool's earlier output, and over an 11-29 output (OUT/aos a real folder), still works (new layout after it)",
+   "ok": true
+  },
+  {
+   "name": "t4fix L1: build --inside P -o P (the child over its own parent): refused, the parent untouched",
+   "ok": true
+  },
+  {
+   "name": "t4fix L2: --exec FILE with a second hard link (in an --rw source, or anywhere): refused, says 'hard link', no pack.json",
+   "ok": true
+  },
+  {
+   "name": "t4fix L2: after build, a second hard link to the --exec file or to the pack's hide-file: pack run refused, nothing ran",
+   "ok": true
+  },
+  {
+   "name": "t4fix L5: OUT/pack.json a non-empty folder: the build is refused (exit 2, no traceback), OUT as it was, no temp files left",
+   "ok": true
+  },
+  {
+   "name": "t4fix L5: the last step of a build fails: the old OUT/.aos, OUT/aos and pack.json are back as they were, no temp files left",
+   "ok": true
+  },
+  {
+   "name": "t4fix L6: build --inside a parent built before 11-30: refused (rebuild it), no child pack.json",
+   "ok": true
+  },
+  {
+   "name": "t4fix note: pack check writes a layer description's control characters as escapes (no raw ESC, BEL)",
+   "ok": true
+  },
+  {
    "name": "leftovers: no processes, mounts, aos-daemon scopes or temp folders left",
    "ok": true
   }
  ],
  "record": {
-  "daemon_status_cgroup": "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1590597.scope",
+  "daemon_status_cgroup": "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/aos-daemon-1867806.scope",
   "sec_h2": {
    "rc": 0,
    "out": "child-ok\n",
@@ -414,8 +454,8 @@
    "rc2": 0
   },
   "sec_ma": {
-   "rw_err": "f1/sec/marw/par is under, is, or holds the --rw source /tmp/pk1129t-u_59kvf1/sec/marw\n  its own pack folder (the running parent's) /tmp/pk1129t-u_59kvf1/sec/marw/par passes through /tmp/pk1129t-u_59kvf1/sec/marw, in the --rw source /tmp/pk1129t-u_59kvf1/sec/marw (the proc could put a symlink there)\n",
-   "swap_err": "--in: the running parent does not see /tmp/pk1129t-u_59kvf1/sec/maok/.aos/pack/.children/maswap-b315f4f2 at /.aos/pack/.children/maswap-b315f4f2 (Too many levels of symbolic links): was it started from pack /tmp/pk1129t-u_59kvf1/sec/maok?",
+   "rw_err": "rk/sec/marw/par is under, is, or holds the --rw source /tmp/pk1129t-ea1gxhrk/sec/marw\n  its own pack folder (the running parent's) /tmp/pk1129t-ea1gxhrk/sec/marw/par passes through /tmp/pk1129t-ea1gxhrk/sec/marw, in the --rw source /tmp/pk1129t-ea1gxhrk/sec/marw (the proc could put a symlink there)\n",
+   "swap_err": "--in: the running parent does not see /tmp/pk1129t-ea1gxhrk/sec/maok/.aos/pack/.children/maswap-1b1ce28f at /.aos/pack/.children/maswap-1b1ce28f (Too many levels of symbolic links): was it started from pack /tmp/pk1129t-ea1gxhrk/sec/maok?",
    "victim_mode": "0o700",
    "victim_list": [],
    "tmp_left": {
@@ -424,28 +464,28 @@
    }
   },
   "sec_h1x_build": [
-   "mp/pk1129t-u_59kvf1/sec/h1w\n  OUT /tmp/pk1129t-u_59kvf1/sec/h1w/par passes through /tmp/pk1129t-u_59kvf1/sec/h1w, in the --rw source /tmp/pk1129t-u_59kvf1/sec/h1w (the proc could put a symlink there)\n",
-   "129t-u_59kvf1/sec/h1w\n  OUT /tmp/pk1129t-u_59kvf1/sec/h1w-link/par2 passes through /tmp/pk1129t-u_59kvf1/sec/h1w, in the --rw source /tmp/pk1129t-u_59kvf1/sec/h1w (the proc could put a symlink there)\n",
-   " inside could change what the next build or run grants; choose those folders apart:\n  OUT /tmp/pk1129t-u_59kvf1/sec/h1hold is under, is, or holds the --rw source /tmp/pk1129t-u_59kvf1/sec/h1hold/data\n",
-   "129t-u_59kvf1/sec/h1ow\n  OUT /tmp/pk1129t-u_59kvf1/sec/h1ow/inner passes through /tmp/pk1129t-u_59kvf1/sec/h1ow, in the --rw source /tmp/pk1129t-u_59kvf1/sec/h1ow (the proc could put a symlink there)\n"
+   "mp/pk1129t-ea1gxhrk/sec/h1w\n  OUT /tmp/pk1129t-ea1gxhrk/sec/h1w/par passes through /tmp/pk1129t-ea1gxhrk/sec/h1w, in the --rw source /tmp/pk1129t-ea1gxhrk/sec/h1w (the proc could put a symlink there)\n",
+   "129t-ea1gxhrk/sec/h1w\n  OUT /tmp/pk1129t-ea1gxhrk/sec/h1w-link/par2 passes through /tmp/pk1129t-ea1gxhrk/sec/h1w, in the --rw source /tmp/pk1129t-ea1gxhrk/sec/h1w (the proc could put a symlink there)\n",
+   " inside could change what the next build or run grants; choose those folders apart:\n  OUT /tmp/pk1129t-ea1gxhrk/sec/h1hold is under, is, or holds the --rw source /tmp/pk1129t-ea1gxhrk/sec/h1hold/data\n",
+   "129t-ea1gxhrk/sec/h1ow\n  OUT /tmp/pk1129t-ea1gxhrk/sec/h1ow/inner passes through /tmp/pk1129t-ea1gxhrk/sec/h1ow, in the --rw source /tmp/pk1129t-ea1gxhrk/sec/h1ow (the proc could put a symlink there)\n"
   ],
   "sec_l2": {
-   "build": "p/pk1129t-u_59kvf1/sec/l2w\n  OUT /tmp/pk1129t-u_59kvf1/sec/l2w/kidb passes through /tmp/pk1129t-u_59kvf1/sec/l2w, in the --rw source /tmp/pk1129t-u_59kvf1/sec/l2w (the proc could put a symlink there)\n",
-   "run": "u_59kvf1/sec/l2w\n  the child pack /tmp/pk1129t-u_59kvf1/sec/l2w/kid passes through /tmp/pk1129t-u_59kvf1/sec/l2w, in the --rw source /tmp/pk1129t-u_59kvf1/sec/l2w (the proc could put a symlink there)\n",
+   "build": "p/pk1129t-ea1gxhrk/sec/l2w\n  OUT /tmp/pk1129t-ea1gxhrk/sec/l2w/kidb passes through /tmp/pk1129t-ea1gxhrk/sec/l2w, in the --rw source /tmp/pk1129t-ea1gxhrk/sec/l2w (the proc could put a symlink there)\n",
+   "run": "ea1gxhrk/sec/l2w\n  the child pack /tmp/pk1129t-ea1gxhrk/sec/l2w/kid passes through /tmp/pk1129t-ea1gxhrk/sec/l2w, in the --rw source /tmp/pk1129t-ea1gxhrk/sec/l2w (the proc could put a symlink there)\n",
    "big": "pack: error: the child pack's .aos/: big is more than 65536 bytes; refused\n",
    "many": "pack: error: the child pack's .aos/ has more than 256 names; refused\n"
   },
   "sec_f1_build": [
-   "c/f1proj\n  --rw source /tmp/pk1129t-u_59kvf1/sec/f1proj/cache passes through /tmp/pk1129t-u_59kvf1/sec/f1proj, in the --rw source /tmp/pk1129t-u_59kvf1/sec/f1proj (the proc could put a symlink there)\n",
-   "/sec/f1proj\n  --at source /tmp/pk1129t-u_59kvf1/sec/f1proj/ro passes through /tmp/pk1129t-u_59kvf1/sec/f1proj, in the --rw source /tmp/pk1129t-u_59kvf1/sec/f1proj (the proc could put a symlink there)\n",
-   "proj\n  layer .aos /tmp/pk1129t-u_59kvf1/sec/f1proj/tools/.aos passes through /tmp/pk1129t-u_59kvf1/sec/f1proj, in the --rw source /tmp/pk1129t-u_59kvf1/sec/f1proj (the proc could put a symlink there)\n"
+   "c/f1proj\n  --rw source /tmp/pk1129t-ea1gxhrk/sec/f1proj/cache passes through /tmp/pk1129t-ea1gxhrk/sec/f1proj, in the --rw source /tmp/pk1129t-ea1gxhrk/sec/f1proj (the proc could put a symlink there)\n",
+   "/sec/f1proj\n  --at source /tmp/pk1129t-ea1gxhrk/sec/f1proj/ro passes through /tmp/pk1129t-ea1gxhrk/sec/f1proj, in the --rw source /tmp/pk1129t-ea1gxhrk/sec/f1proj (the proc could put a symlink there)\n",
+   "proj\n  layer .aos /tmp/pk1129t-ea1gxhrk/sec/f1proj/tools/.aos passes through /tmp/pk1129t-ea1gxhrk/sec/f1proj, in the --rw source /tmp/pk1129t-ea1gxhrk/sec/f1proj (the proc could put a symlink there)\n"
   ],
   "known_m1": [
    0,
    "ran-m1\n",
    ""
   ],
-  "n1_build_error": "pack: error: N-1: a cover (hide, --at, a nested --rw, any entry) must be at the first level of a writable --rw place or outside it, and its path in the sky must not go through a symlink; refused:\n  hide (from --hide) /w/a/secret is 2 levels below the writable place /w (not its first level): the proc can rename /w/a and the next run would cover a new empty folder there instead; point the --rw deeper so it is at the first level: instead of --rw /w=/tmp/pk1129t-u_59kvf1/sec/n1w use --rw /w/a=/tmp/pk1129t-u_59kvf1/sec/n1w/a (keep both and one writable source is inside the other, which rule 9 refuses), or hide the whole first-level folder (--hide /w/a)",
+  "n1_build_error": "pack: error: N-1: a cover (hide, --at, a nested --rw, any entry) must be at the first level of a writable --rw place or outside it, and its path in the sky must not go through a symlink; refused:\n  hide (from --hide) /w/a/secret is 2 levels below the writable place /w (not its first level): the proc can rename /w/a and the next run would cover a new empty folder there instead; point the --rw deeper so it is at the first level: instead of --rw /w=/tmp/pk1129t-ea1gxhrk/sec/n1w use --rw /w/a=/tmp/pk1129t-ea1gxhrk/sec/n1w/a (keep both and one writable source is inside the other, which rule 9 refuses), or hide the whole first-level folder (--hide /w/a)",
   "t4_narrowing": {
    "parent": [
     0,
@@ -483,5 +523,5 @@
    "/tmp/pk1129-r-yblqe5md"
   ]
  },
- "seconds": 13.3
+ "seconds": 14.7
 }

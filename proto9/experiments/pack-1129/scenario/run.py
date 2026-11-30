@@ -316,6 +316,13 @@ def main():
                         "-q"])
             pack_build(["-o", os.path.join(packs, "peer-tool"), "--inside", os.path.join(packs, "peer"),
                         "--pids", "16", "--mem", "64M", "--desc", "the peer agent's tool pack", "-q"])
+        if small:   # T4 review L3 (11-30): the tool pack as if built before the agent's pack got --exec: no no-exec
+            # cover in its pack.json; the init must add it (as pack run --in does), see checks_t4 "narrowing"
+            tp = os.path.join(packs, "tool", "pack.json")
+            tj = json.load(open(tp))
+            tj["ns"] = [e for e in tj["ns"] if e.get("dst") != "/.aos/exec"]
+            with open(tp, "w") as f:
+                json.dump(tj, f, indent=1)
         if small:   # second review L-5: the agent packs use --base / (the host's /var, /home ... are in their sky); the
             # host temp folder (configs, packs, the init's chan) must be under a tmpfs of every agent pack (/tmp)
             seen_t = [n for n in ("agent", "evil", "peer") if not hidden_in(T, os.path.join(packs, n, "pack.json"))]
@@ -437,6 +444,8 @@ def main():
             check("the agent's pack has no /packs (the init reads packs from its own sky)",
                   not any(e.get("dst") == "/packs" for e in agent_ns), "")
             check_fairctl()
+            check_exec_cover()
+            check_entry_signals()
             check_lows()
             check_events()
             check_review4()
@@ -741,9 +750,11 @@ def checks_t4(R, I, small, packs_ns):
           str((qs, qe)))
     ch = E.get("child") or {}
     o, e = ch.get("out", ""), ch.get("err", "")
-    check("T4 narrowing: in a proc started inside the agent's pack, /.aos/exec is the tool pack's cover: it refuses "
-          "(exit 126, says why), SIBLING never runs", ch.get("exit") == "code 0" and o.startswith("exec,interfaces,layers,pack,")
-          and "rc=126" in o and "narrower" in e and "SIBLING\n" not in o, str(ch))
+    check("T4 narrowing: in a proc started inside the agent's pack, /.aos/exec is the cover: it refuses (exit 126, says "
+          "why), SIBLING never runs; the tool pack.json has no cover (as if built before the agent's pack got --exec): "
+          "the init added it (T4 review L3)", ch.get("exit") == "code 0" and o.startswith("exec,interfaces,layers,pack,")
+          and "rc=126" in o and "narrower" in e and "SIBLING\n" not in o
+          and not any(x.get("dst") == "/.aos/exec" for x in packs_ns.get("tool", [])), str(ch))
     check("T4 narrowing: a copy of the entry run in that child is refused by the init (requests only from the agent "
           "itself), SIBLING2 never runs", "rc2=125" in o and "requests are taken only from agent agent itself" in e
           and "SIBLING2" not in o, str(ch))
@@ -1086,6 +1097,110 @@ def check_fairctl():
     tc.join(2)
     check("fair ctl: a caller interrupted while waiting for its turn does not block the ones after it (in-process test "
           "of the init's FairCtl)", out == ["b interrupted", "a", "c"], "order %s" % out)
+
+
+def check_exec_cover():
+    """T4 review L3, in this process: the init's exec_cover on a child pack's ns: the agent's pack has /.aos/exec ->
+    the no-exec cover is added (once, also when the child has it already); no entry above -> no cover; a child that
+    binds something else at /.aos/exec -> refused"""
+    m = load_mod("sinit_cov", "sinit", "opt", "sinit", "sinit.py")
+    cov = {"type": "bind", "src": "/.aos/pack/no-exec", "dst": "/.aos/exec"}
+    base = [{"type": "bind", "src": "/.aos/pack/hide-dir", "dst": "/work/agent"}]
+    got = [m.exec_cover(list(base), True), m.exec_cover(base + [cov], True), m.exec_cover(base + [cov], False),
+           m.exec_cover(list(base), False)]
+    refused = []
+    for bad in ({"type": "bind", "src": "/work/c/mine", "dst": "/.aos/exec"},
+                {"type": "bind", "src": "/work/c/mine", "dst": "/.aos//exec/"}):
+        try:
+            m.exec_cover(base + [bad], True)
+            refused.append(False)
+        except m.Bad as e:
+            refused.append("/.aos/exec" in str(e))
+    check("T4 review L3 (in-process): the init covers a child's /.aos/exec with the agent's no-exec when the agent has "
+          "an entry (added if missing, once), leaves it out when not, refuses a child binding something else there",
+          got == [base + [cov], base + [cov], base, base] and all(refused), str((got, refused)))
+
+
+def check_entry_signals():
+    """T4 review L4, in this process: the init's entry (entry.py) against a stand-in init on a socket here. While the
+    proc runs, its output shows (copied as it grows); SIGINT / SIGTERM / SIGHUP: the proc is killed and forgotten
+    through the socket, its output files removed, exit 128+N, no traceback"""
+    import select
+    import socket as so
+    import threading
+    entry = os.path.join(LAYERS, "sinit", "opt", "sinit", "entry.py")
+    d = tempfile.mkdtemp(prefix=MARK + "-entry-")
+    res = []
+    try:
+        for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            sock = os.path.join(d, "sock%d" % sig)
+            srv = so.socket(so.AF_UNIX, so.SOCK_STREAM)
+            srv.bind(sock)
+            srv.listen(8)
+            ops, killed, outs = [], threading.Event(), (os.path.join(d, "o%d.out" % sig), os.path.join(d, "o%d.err" % sig))
+
+            def serve(c):
+                try:
+                    serve1(c)
+                except OSError:   # the entry went away
+                    pass
+
+            def serve1(c):
+                f = c.makefile("rwb")
+                for line in f:
+                    req = json.loads(line)
+                    ops.append(req.get("op"))
+                    if req["op"] == "start":
+                        with open(outs[0], "w") as o:
+                            o.write("early-out\n")
+                        open(outs[1], "w").close()
+                        rep = {"ok": True, "name": req["name"], "stdout": outs[0], "stderr": outs[1]}
+                    elif req["op"] == "wait":
+                        rep = {"ok": True, "name": req["name"], "state": "dead", "exit": "signal 9"} \
+                            if killed.wait(req.get("timeout", 10)) else {"ok": True, "state": "alive", "timed_out": True}
+                    elif req["op"] == "kill":
+                        killed.set()
+                        rep = {"ok": True, "name": req["name"]}
+                    else:
+                        rep = {"ok": True, "name": req.get("name")}
+                    f.write((json.dumps(rep) + "\n").encode())
+                    f.flush()
+
+            def accept():
+                srv.settimeout(15)
+                try:
+                    while True:
+                        c, _ = srv.accept()
+                        threading.Thread(target=serve, args=(c,), daemon=True).start()
+                except OSError:
+                    pass
+            threading.Thread(target=accept, daemon=True).start()
+            p = subprocess.Popen([sys.executable, entry, "/bin/sleep", "30"], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                 env=dict(os.environ, AOS_REQ=sock, AOS_EXEC_PACK="tool"))
+            first = b""
+            try:
+                if select.select([p.stdout], [], [], 5)[0]:
+                    first = p.stdout.readline()   # the output shows while the proc still runs
+            finally:
+                end = time.monotonic() + 5
+                while "wait" not in ops and time.monotonic() < end:
+                    time.sleep(0.02)
+                p.send_signal(sig)
+                try:
+                    out, err = p.communicate(timeout=15)
+                except subprocess.TimeoutExpired:
+                    p.kill()
+                    out, err = p.communicate()
+                srv.close()
+            err = err.decode(errors="replace")
+            ok = (p.returncode == 128 + sig and first == b"early-out\n" and "Traceback" not in err and "kill" in ops
+                  and "forget" in ops and ops.index("forget") > ops.index("kill") and not any(map(os.path.exists, outs)))
+            res.append((int(sig), ok, p.returncode, first, ops, err[-300:]))
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+    check("T4 review L4 (in-process): the init's entry shows the proc's output while it runs; on SIGINT, SIGTERM, "
+          "SIGHUP it kills and forgets the proc through the socket, removes its output files, exits 128+N, no traceback",
+          all(r[1] for r in res), str([r for r in res if not r[1]])[:1500])
 
 
 def load_mod(name, *path):

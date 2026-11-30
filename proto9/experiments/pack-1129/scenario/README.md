@@ -398,9 +398,9 @@ fable 只讀審查（沒有高風險）抓到的，照這個順序做：先在 `
 
 ### `/.aos/exec` 接到小 init（T4，11-30）【擬】
 
-（使用者 11-30「都先按推薦」「做」；可以單獨撤。**改了、有測試、未審。** pack 那邊的佈局與規矩見 [pack README〈裡外同一個樣子〉](../README.md#裡外同一個樣子pack-夾本身就是一個-kernel-的夾t411-30擬使用者-11-30都先按推薦做可以單獨撤)。）
+（使用者 11-30「都先按推薦」「做」；可以單獨撤。**改了、有測試、審過一輪（低風險修了、未再審）**，審查見 pack README〈[第一輪審查](../README.md#第一輪審查11-30)〉，這邊的兩條（L3、L4）在本節最後。 pack 那邊的佈局與規矩見 [pack README〈裡外同一個樣子〉](../README.md#裡外同一個樣子pack-夾本身就是一個-kernel-的夾t411-30擬使用者-11-30都先按推薦做可以單獨撤)。）
 
-- **接法**：small-init 時 agent 的包多兩個選項：`--exec layers/sinit/opt/sinit/entry.py`（唯讀綁在 agent 的 `/.aos/exec`）與 `--env AOS_EXEC_PACK=tool`。`entry.py` 是 sinit 這邊的檔（init 的子層，agent 寫不到），約 110 行 Python：`/.aos/exec CMD [ARGS…]` 送一則跟 agent 在 `/aosreq/sock` 上送的**一模一樣**的 `start`（`pack`＝`$AOS_EXEC_PACK`、`name`＝`x`＋8 個十六進位亂數、`argv`、`cwd`＝目前的夾，不乾淨就 `/`），接著用 `wait` 等到結束、印出它的 stdout／stderr、`forget`、刪那兩個檔，退出碼＝那隻的（被訊號殺是 128＋N）；init 拒、或連不上 init 時退 125，stderr 印 init 的原話；叫法錯（沒給 CMD、沒有 `AOS_EXEC_PACK`）退 2。所有檢查與額度都是 init 的，入口沒有自己的規矩：它只是同一則請求的另一種送法。`sinit.py` 沒有改。
+- **接法**：small-init 時 agent 的包多兩個選項：`--exec layers/sinit/opt/sinit/entry.py`（唯讀綁在 agent 的 `/.aos/exec`）與 `--env AOS_EXEC_PACK=tool`。`entry.py` 是 sinit 這邊的檔（init 的子層，agent 寫不到），約 110 行 Python：`/.aos/exec CMD [ARGS…]` 送一則跟 agent 在 `/aosreq/sock` 上送的**一模一樣**的 `start`（`pack`＝`$AOS_EXEC_PACK`、`name`＝`x`＋8 個十六進位亂數、`argv`、`cwd`＝目前的夾，不乾淨就 `/`），接著用 `wait` 等到結束、印出它的 stdout／stderr、`forget`、刪那兩個檔，退出碼＝那隻的（被訊號殺是 128＋N）；init 拒、或連不上 init 時退 125，stderr 印 init 的原話；叫法錯（沒給 CMD、沒有 `AOS_EXEC_PACK`）退 2。所有檢查與額度都是 init 的，入口沒有自己的規矩：它只是同一則請求的另一種送法。（T4 時 `sinit.py` 沒有改；審查 L3 之後改了一處，見本節最後。）
 - **為什麼 pack 用環境變數**：規劃第四節的叫法只有 `<入口> CMD [ARGS…]`，請求要一個 pack 名字；放在包的 `env` 裡（組包的人給預設），agent 自己改了也只能挑它名單上的（init 照樣查）。
 - **預設那種擺法**（agent 自己是 init）沒有給 `--exec`，agent 的 `/.aos` 是 `interfaces layers pack`。
 
@@ -420,6 +420,13 @@ fable 只讀審查（沒有高風險）抓到的，照這個順序做：先在 `
 改成新樣子的既有檢查（兩項，沒放寬）：「agent 每等一隻只送一則 `wait`」那項的 `dead` 次數現在要等於 agent 量到的次數加上 T4 那段多的（`entry.extra_dead_waits`，這次 18：入口起的 1 隻、16 隻 `sleep`、`kidx`）；「被拒的連線只在惡意 agent 的 socket」那項准 agent 的 socket 上**剛好一個**被拒的連線，而且要是 `p-agent.kidx-N`（上表最後一列故意的），evil 那邊的條件不變。
 
 數字：預設 24 → **25**（全過，跑兩次）、small-init 101 → **110**（跑了四次：三次全過；一次 109，失敗的是殘留檢查，抓到的是另一個 agent 同時從它自己的複本跑的同一支 scenario（`/tmp/t3-1130/pk1129s-*` 的 daemon、llm kernel、liveproc），不是這次的；small-init 的 `TMPDIR=/tmp/t4-1130`，跑完刪了）。先寫的測試對改之前的工具：預設那種新的 1 項失敗；small-init 組 agent 的包時就停（工具還不認得 `--exec`）。
+
+**審查之後（11-30；改了、有測試、未再審）**：
+
+- **L3：init 自己起 child 包時要蓋 `/.aos/exec`。** 規矩：**自己照 child 的 `pack.json` 起 child 的 init，要做跟 `pack run --in` 一樣的事，不然就拒**——PARENT 有 `/.aos/exec` 時，child 的 `ns` 裡沒有 `{"type": "bind", "src": "/.aos/pack/no-exec", "dst": "/.aos/exec"}` 就補上；PARENT 沒有就拿掉那條；child 在 `/.aos/exec` 綁別的東西就拒；PARENT 沒有 `.aos/pack/no-exec`（11-30 以前組的）就拒。原因：child 包可能是在 PARENT 加 `--exec` 之前組的（`build --inside` 那時沒東西可蓋），照它的 `ns` 起，child 從 PARENT 複製來的掛載樹裡 `/.aos/exec` 就是真的入口；這時只剩收的那方擋（sinit 只收 agent 本人的連線）。`sinit.py` 現在這樣做：起 agent 時記下 agent 的包有沒有 `/.aos/exec`，起 child 時 `load_pack` 經 `exec_cover()` 補、拿掉或拒。small-init 的 `run.py` 組好包之後把工具包 `pack.json` 裡的蓋子拿掉（假裝它是 agent 加 `--exec` 之前組的），上表「收窄：…`kidx`…」那項照舊要退 126、`SIBLING` 沒印，才算 init 補上了；另有一項 in-process 檢查 `exec_cover` 的四種情形。
+- **L4：`entry.py` 接訊號、邊跑邊印。** SIGINT、SIGTERM、SIGHUP：另開一條連線向 init `kill` 那隻（KILL）、`wait` 到死（最多約 5 秒）、`forget`、刪 `/tmp/<名>.out` 與 `.err`，退 128＋N，不印 traceback（之前：traceback、那隻還活著、兩個檔留著）。輸出：`wait` 改成每次 0.5 秒，之間把兩個檔新長的部分抄到自己的 stdout、stderr（之前整份讀進記憶體、最後才印）。**stdin 沒做**：init 的 `start` 請求沒有 stdin 可以帶，CMD 拿不到呼叫者的 stdin。檢查：`run.py` 的 in-process 檢查拿一個假的 init（這個行程裡的 socket）讓 `entry.py` 起一隻 `sleep 30`，看到第一行輸出在它還在跑時就印出來，再送三種訊號各一次：退 130／143／129、沒有 traceback、`kill` 在 `forget` 之前、兩個檔都刪了。
+
+數字：預設 25 → **25**（沒加項）、small-init 110 → **112**（＋2 項 in-process；`TMPDIR=/tmp/t4fix-1130`，跑完刪了）。對改之前的 `sinit.py`、`entry.py`：兩項 in-process 都失敗；在 repo 外的複本裡換回改之前的 `sinit.py` 跑 small-init，「收窄：…`kidx`…」那項失敗（`rc=125`：child 跑到真的入口，被 init 以「只收 agent 本人」拒）。
 
 ## 做不到的／用替身的（下一步清單）
 
