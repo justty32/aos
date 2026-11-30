@@ -86,11 +86,12 @@ def main():
     os.makedirs(".aos/interfaces/aos/exec", exist_ok=True)
     name = os.environ.get("AOS_NAME", "?")
     if mode == "boundary":
-        write(".aos/description", "live proc %s as a kernel (boundary only): CMD starts inside its pack via the "
-                                  "daemon's start -in; needs $AOS_ROOT\n" % name)
+        write(".aos/interfaces/aos/description", "live proc %s as a kernel (boundary only): CMD starts inside its pack "
+                                                 "via the daemon's start -in; needs $AOS_ROOT\n" % name)
         write(".aos/exec", json.dumps([os.path.join(exp, "entries", "daemon_entry.py"), "--in", name]) + "\n")
     elif mode == "decider":
-        write(".aos/description", "live proc %s as a kernel that decides: send it a request, it may refuse\n" % name)
+        write(".aos/interfaces/aos/description",
+              "live proc %s as a kernel that decides: send it a request, it may refuse\n" % name)
         write(".aos/exec", json.dumps([os.path.join(exp, "entries", "ask.py")]) + "\n")
         threading.Thread(target=serve, args=(os.path.abspath(".aos/sock"), os.path.abspath(".aos/requests.log")),
                          daemon=True).start()
@@ -98,7 +99,7 @@ def main():
     elif mode == "trust":
         marker = os.environ.get("KX_MARKER", "/nonexistent")
         here = "yes" if os.path.exists(marker) else "no"
-        write(".aos/description", "a kernel whose entry was written by sandboxed proc %s\n" % name)
+        write(".aos/interfaces/aos/description", "a kernel whose entry was written by sandboxed proc %s\n" % name)
         write(".aos/exec", "#!/bin/sh\n"
                            "# written by the sandboxed proc %s\n"
                            "echo \"entry runs as: $(id -u) $(id -un 2>/dev/null)\"\n"

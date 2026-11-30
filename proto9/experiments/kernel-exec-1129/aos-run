@@ -2,14 +2,18 @@
 """aos-run: the standard call "aos-run CMD --kernel K": find K's declared entry (default .aos/exec) and hand over to aos-exec (experiment, 11-29)."""
 # usage: aos-run [--kernel K] CMD [ARGS...]      or      aos-run CMD --kernel K [ARGS...]
 # K defaults to $AOS_KERNEL. The entry is K/<path>, path = first line of K/.aos/interfaces/aos/exec/path,
-# default .aos/exec. If K/.aos/interfaces/aos/exec/format exists and is not "aos-exec", aos-run does not run it:
-# it prints the kernel's description and the format name and exits 2. Otherwise it execs
+# default .aos/exec. If K/.aos/interfaces/aos/exec/format is there and is not "aos-exec", aos-run does not run it:
+# it prints the first line of K/.aos/interfaces/aos/description and the format name and exits 2. Otherwise it execs
 #   aos-exec -- K/<path> CMD [ARGS...]
 # with AOS_RUN_KERNEL=<K, absolute> in the environment (aos-exec: $AOS_EXEC_BIN, else the proto9 build, else PATH).
 # K under /proc/ (a live proc's directory) gets a one-line reminder on stderr; AOS_RUN_QUIET=1 hides it.
+# How a declaration file is read (README "宣告檔怎麼讀", 11-30): bytes up to the first \n or the end of the file, no
+# stripping, each byte printable ASCII (0x20-0x7e), at most 4096; not there (ENOENT) or an empty line = the default;
+# there but not a regular file or not readable = stop.
 
 import os
 import shutil
+import stat
 import sys
 
 PROG = "aos-run"
@@ -21,22 +25,55 @@ def die(msg, code=2):
     sys.exit(code)
 
 
+LINE_MAX = 4096
+
+
 def first_line(p):
+    """The value of declaration file p (str), or None when it is not there."""
     try:
-        with open(p, encoding="utf-8") as f:
-            return f.readline().rstrip("\n")
+        st = os.stat(p)
     except FileNotFoundError:
         return None
-    except (OSError, UnicodeDecodeError) as e:
-        die("cannot read %s: %s" % (p, getattr(e, "strerror", None) or e))
-
-
-def read_text(p):
+    except OSError as e:
+        die("cannot read %s: %s" % (p, e.strerror))
+    if not stat.S_ISREG(st.st_mode):
+        die("cannot read %s: not a regular file" % p)
     try:
-        with open(p, encoding="utf-8", errors="replace") as f:
-            return f.read().strip()
+        with open(p, "rb") as f:
+            data = f.read(LINE_MAX + 1)
+    except OSError as e:
+        die("cannot read %s: %s" % (p, e.strerror))
+    end = data.find(b"\n")
+    if end < 0:
+        if len(data) > LINE_MAX:
+            die("%s: the first line is longer than %d bytes" % (p, LINE_MAX))
+        end = len(data)
+    for i, c in enumerate(data[:end]):
+        if not 0x20 <= c <= 0x7E:
+            cr = "; 0x0d is \\r: write the file with \\n line ends, not \\r\\n" if c == 0x0D else ""
+            die("%s: byte 0x%02x at offset %d of the first line; a declaration's first line is printable ASCII "
+                "(0x20-0x7e) up to the first \\n%s" % (p, c, i, cr))
+    return data[:end].decode("ascii")
+
+
+def description(p):
+    """The first line of the description file p as bytes (NUL bytes left out); b"" when not there or not readable."""
+    try:
+        if not stat.S_ISREG(os.stat(p).st_mode):
+            return b""
+        out = b""
+        with open(p, "rb") as f:
+            while True:
+                b = f.read(65536)
+                if not b:
+                    break
+                end = b.find(b"\n")
+                out += b if end < 0 else b[:end]
+                if end >= 0:
+                    break
+        return out.replace(b"\0", b"")
     except OSError:
-        return None
+        return b""
 
 
 def parse(argv):
@@ -98,17 +135,19 @@ def main():
         die("kernel %s is not a directory" % kernel)
     decl = os.path.join(kernel, ".aos", "interfaces", "aos", "exec")
     rel = first_line(os.path.join(decl, "path"))
-    if rel is None or rel == "":
+    if not rel:
         rel = ".aos/exec"
     if rel.startswith("/"):
-        die("%s/path: %r must be relative to the kernel" % (decl, rel))
+        die("%s/path: \"%s\" must be relative to the kernel" % (decl, rel))
     entry = os.path.join(kernel, rel)
     fmt = first_line(os.path.join(decl, "format"))
-    if fmt is not None and fmt != "aos-exec":
-        desc = read_text(os.path.join(decl, "description")) or read_text(os.path.join(kernel, ".aos", "description"))
-        sys.stderr.write("%s: error: the entry %s of kernel %s has format %r; aos-run only runs format \"aos-exec\" "
+    if fmt and fmt != "aos-exec":
+        desc = description(os.path.join(kernel, ".aos", "interfaces", "aos", "description"))
+        sys.stderr.write("%s: error: the entry %s of kernel %s has format \"%s\"; aos-run only runs format \"aos-exec\" "
                          "and does not guess how to use other ones\n" % (PROG, rel, kernel, fmt))
-        sys.stderr.write("%s: the kernel says: %s\n" % (PROG, desc if desc else "(no description)"))
+        sys.stderr.flush()
+        sys.stderr.buffer.write(b"%s: the kernel says: %s\n" % (PROG.encode(), desc or b"(no description)"))
+        sys.stderr.flush()
         sys.exit(2)
     if not os.path.lexists(entry):
         die("kernel %s has no entry at %s (the default is .aos/exec; another place can be declared in "

@@ -237,7 +237,7 @@ def main():
         shutil.copy(os.path.join(EXP, "entries", "daemon_entry.py"), ROOT + "/.aos/exec")
         os.chmod(ROOT + "/.aos/exec", 0o755)
         os.symlink(R, ROOT + "/.aos/daemon")
-        write(ROOT + "/.aos/description", "root kernel: starts CMD as a top-level proc of the aos-daemon at .aos/daemon\n")
+        write(ROOT + "/.aos/interfaces/aos/description", "root kernel: starts CMD as a top-level proc of the aos-daemon at .aos/daemon\n")
         write(ROOT + "/sky.json", json.dumps(sky) + "\n")
         env0 = clean_env(TMPDIR=S)
 

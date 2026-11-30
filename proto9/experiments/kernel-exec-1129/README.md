@@ -1,4 +1,4 @@
-家機小實驗（11-29 深夜～11-30）：拿現成、一行沒改的 proto9 `aos-exec` 當「`aos-run xxx --kernel K`」的標準叫法，對六種 K（aos-daemon、pack、活 proc 當邊界、活 proc 自己決定、proc 從裡面叫、不是可執行檔的入口）真的跑過，附一支約 130 行的 `aos-run`、`run.py`（32 項：30 過、2 敗，兩次一樣；11-30 改了 aos-exec 之後 3a、3c 也過，32 項全過；11-30 daemon 自己擺入口（T3）之後 1a 翻過來、加 D1～D5，37 項全過；11-30 pack 改成裡外同一種佈局（`b47572ba1`）之後 5a～5f、K1b、K2b 改寫成新的樣子、加 5g、N1、N2，40 項全過，兩次一樣）、三個後果的實際輸出、花費的時間與「要改現有程式才做得到的」清單。
+家機小實驗（11-29 深夜～11-30）：拿現成、一行沒改的 proto9 `aos-exec` 當「`aos-run xxx --kernel K`」的標準叫法，對六種 K（aos-daemon、pack、活 proc 當邊界、活 proc 自己決定、proc 從裡面叫、不是可執行檔的入口）真的跑過，附一支約 130 行的 `aos-run`、`run.py`（32 項：30 過、2 敗，兩次一樣；11-30 改了 aos-exec 之後 3a、3c 也過，32 項全過；11-30 daemon 自己擺入口（T3）之後 1a 翻過來、加 D1～D5，37 項全過；11-30 pack 改成裡外同一種佈局（`b47572ba1`）之後 5a～5f、K1b、K2b 改寫成新的樣子、加 5g、N1、N2，40 項全過，兩次一樣；11-30 晚上宣告檔的讀法定到位元組【擬】、`aos-run` 照它改、說明只讀 `.aos/interfaces/aos/description`，40 項沒改、照樣全過）、三個後果的實際輸出、花費的時間與「要改現有程式才做得到的」清單。
 
 # kernel-exec-1129
 
@@ -36,20 +36,42 @@ python3 run.py --n 5 --keep             # 數字每種只量 5 次；留下暫�
 aos-run [--kernel K] CMD [ARGS...]      # 或照使用者的寫法：aos-run CMD --kernel K [ARGS...]
 ```
 
-`K` 沒給就用 `$AOS_KERNEL`。入口位置＝`K/` 加上 `K/.aos/interfaces/aos/exec/path` 的第一行（沒有這個檔就是 `.aos/exec`）。`K/.aos/interfaces/aos/exec/format` 存在而且不是 `aos-exec` 時不跑，印 kernel 的說明與格式名、退出 2。其餘 `exec aos-exec -- K/<入口> CMD ARGS…`，環境多一個 `AOS_RUN_KERNEL=<K 的絕對路徑>`。K 在 `/proc/` 底下時先印一行提醒（`AOS_RUN_QUIET=1` 不印）。
+`K` 沒給就用 `$AOS_KERNEL`。入口位置＝`K/` 加上 `K/.aos/interfaces/aos/exec/path` 的值（沒有這個檔就是 `.aos/exec`）。`K/.aos/interfaces/aos/exec/format` 的值不是 `aos-exec` 時不跑，印 kernel 的說明（`K/.aos/interfaces/aos/description` 的第一行）與格式名、退出 2。其餘 `exec aos-exec -- K/<入口> CMD ARGS…`，環境多一個 `AOS_RUN_KERNEL=<K 的絕對路徑>`。K 在 `/proc/` 底下時先印一行提醒（`AOS_RUN_QUIET=1` 不印）。宣告檔的「值」怎麼讀見下一節。
+
+## 宣告檔怎麼讀（11-30【擬】）
+
+使用者 11-30「都按照推薦」，答「宣告檔的『第一行』定成什麼」選甲：**只收 ASCII，到第一個 `\n`（或檔尾）為止，不去空白**。下面的細節是照這句、用最簡單的寫法定的，每條都是【擬】。這裡是唯一寫規則的地方；`aos-run` 的三個版本（這裡的 Python、[aos-run-1130](../aos-run-1130/README.md) 的 C 與 sh）照這裡做，別的地方連過來。
+
+管到的檔：`K/.aos/interfaces/aos/` 底下「一個檔一個值」的宣告，現在用到的是 `exec/path`、`exec/format`。說明檔不算（見最後一條）。
+
+1. **值**：檔裡從頭到第一個 `\n` 之前的位元組；沒有 `\n` 就到檔尾。不去空白、不轉碼。`aos-exec `（多一個空白）不是 `aos-exec`；`bin/run `（多一個空白）指的是叫 `bin/run ` 的檔。
+2. **能用的位元組**：只有可印的 ASCII，0x20～0x7E（空白到 `~`）。其他的——NUL、tab、`\r`、其他控制字元、0x7F、0x80 以上（含 UTF-8 的中文、壞掉的 UTF-8）——值裡只要有一個就停，退 2，訊息說是哪個位元組、在第幾個位元組（從 0 數）：`aos-run: error: <檔>: byte 0x09 at offset 7 of the first line; a declaration's first line is printable ASCII (0x20-0x7e) up to the first \n`。
+3. **`\r`**：就是一個不能用的位元組，沒有特別待遇；所以 CRLF 的檔會被拒，訊息多一句 `; 0x0d is \r: write the file with \n line ends, not \r\n`。
+4. **長度**：值最多 4096 個位元組，再長就停，退 2：`<檔>: the first line is longer than 4096 bytes`。先看長度、再看位元組（太長又有壞位元組時說的是太長）。NUL 也算長度。
+5. **第一個 `\n` 之後**：不讀、不檢查（後面有壞位元組、NUL 都沒關係）。
+6. **空的值**（檔是空的，或第一個位元組就是 `\n`）：跟沒有這個檔一樣，用預設。`path` 與 `format` 同一條：`path` 空＝`.aos/exec`，`format` 空＝`aos-exec`。（以前 `format` 空的會被當成一種叫 `''` 的格式、拒跑。）
+7. **沒有這個檔 vs 有但讀不到**：
+   - 沒有＝照著路徑找（symlink 跟過去）得到「沒有這個檔」（ENOENT），包括懸空的 symlink → 用預設。
+   - 其他找不到的原因（中間有一層不是目錄、目錄沒有搜尋權限、symlink 繞圈……）→ 停，退 2：`cannot read <檔>: <原因>`，原因就是系統的錯誤字（`Not a directory`、`Permission denied`、`Too many levels of symbolic links`）。
+   - 找到了但不是一般檔（目錄、FIFO、裝置、socket）→ 停：`cannot read <檔>: not a regular file`。不會卡在 FIFO 上。
+   - 是一般檔但打不開或讀不了 → 停：`cannot read <檔>: <原因>`。
+8. **值裡的 `"` `'` `\`** 照原樣印：錯誤訊息裡的值用雙引號包起來（`"/abs/entry" must be relative to the kernel`、`has format "aos-inst/1"`），不跳脫。
+9. **說明檔**（`K/.aos/interfaces/aos/description`，只看這一個地方）：自由文字，不歸上面管。讀的人取它的第一行（到第一個 `\n` 或檔尾），位元組照原樣印出來，不轉碼、不去空白，NUL 拿掉；沒有、讀不到、不是一般檔、第一行是空的，都印 `(no description)`。
+
+為什麼這樣定：用 C 照做是 `stat`、`open`、讀 4097 個位元組、掃一遍；用 sh 照做是 `test` 加內建的 `read`，平常的路上不用叫外面的程式（sh 的細節見 [aos-run-1130](../aos-run-1130/README.md#宣告檔的規則11-30-之後)）。三個版本現在在所有宣告的情況下逐位元組一樣。
 
 ## 夾裡有什麼
 
 | 檔 | 是什麼 |
 |---|---|
-| `aos-run` | 標準叫法的小程式（Python 標準庫，126 行）：讀宣告、找入口、交給 aos-exec |
+| `aos-run` | 標準叫法的小程式（Python 標準庫，165 行；11-30 改照〈宣告檔怎麼讀〉之前 126 行）：讀宣告、找入口、交給 aos-exec |
 | `run.py` | 全部情形跑一遍、判 PASS／FAIL、量數字、查殘留 |
 | `entries/daemon_entry.py` | 入口：經 daemon 的 `ctl` 起 CMD（最上層 `start -json`，或 `--in NAME` 用 `start -in`），等它結束、把輸出抄回來、退出碼傳回。根 kernel、轉向的目標、活 proc 當邊界都用它 |
 | `entries/ask.py` | 入口：不自己起，把 CMD 送到 kernel 自己的 socket（`$AOS_CD/sock`），由那隻 proc 決定 |
 | `entries/inside_exec.py` | proc 天空裡的入口，11-30 起由 `pack build --exec` 綁在 `/.aos/exec`（11-29 另外還在 `/.aos/pack/exec`、`/.aos/parent/exec`）：經 `/kreq/sock` 請小 init 起一支同級的 |
 | `procs/live_kernel.py` | 在 daemon 底下跑的 proc，把自己的 cwd 做成 kernel（寫 `.aos/exec`）：`boundary`、`decider`、`trust` 三種 |
 | `procs/kinit.py` | 這次的小 init（daemon 的 init，拿得到 `/aos/ctl`）：收 `/kreq/sock` 的請求，認出是哪隻 proc、用它的 `/.aos/pack` 那包起一支最上層的同級 proc；11-30 起只收最上層 proc 的請求、不再自己加 `/.aos/exec` 的 bind、不再看 `/.aos/parent`；另有一條線照 `run.py` 丟進 `/kreq` 的 `run-<N>.json` 自己跑一個命令（D4、D5：從 init 裡 `aos-run --kernel /aos`），結果寫 `/kout/run-<N>.out` |
-| `kernels/inst-format`、`kernels/inst-undeclared`、`kernels/picker` | 第 6 種：入口不是可執行檔（宣告了格式的 JSON、沒宣告的 inst 單子）；沒有 `argv` 的 JSON 物件當「一個 kernel 好幾種起法」 |
+| `kernels/inst-format`、`kernels/inst-undeclared`、`kernels/picker` | 第 6 種：入口不是可執行檔（宣告了格式的 JSON、沒宣告的 inst 單子）；沒有 `argv` 的 JSON 物件當「一個 kernel 好幾種起法」。說明 11-30 從 `.aos/description` 搬到 `.aos/interfaces/aos/description` |
 | `layers/l1`、`layers/l2` | 各帶自己 `.aos/exec` 的兩個子層（疊 pack 那個後果用）；說明 11-30 搬到 `.aos/interfaces/aos/description` |
 | `stamp.c` | 量時間用：一跑起來就印 `CLOCK_MONOTONIC`（`run.py` 用 `cc` 編到暫存夾） |
 | `results/run-1130b-1.txt`、`run-1130b-2.txt` | 11-30 pack 改佈局（`b47572ba1`）之後、照新佈局改寫的兩次完整輸出，在 repo 裡直接跑；`results/run.json` 是第 2 次的 |
@@ -208,7 +230,7 @@ aos-run: note: running /proc/4007293/cwd's entry as you (uid 1000); whoever can 
 ## 【擬】（我自己定的，都可改）
 
 - `aos-run` 的寫法：`aos-run [--kernel K] CMD [ARGS…]` 與使用者的 `aos-run CMD --kernel K [ARGS…]` 都收（`--kernel` 緊接在 CMD 後面時算 `aos-run` 的，其餘都是 CMD 的參數）；`K` 沒給用 `$AOS_KERNEL`，不預設 `./`。
-- 宣告：`K/.aos/interfaces/aos/exec/path`（第一行，相對於 K，絕對路徑拒）；`…/exec/format`（沒有或 `aos-exec`＝交給 aos-exec，其他就停）；說明先讀 `…/exec/description`，沒有再讀 `K/.aos/description`。這次用到的格式名 `aos-inst/1` 是我取的。
+- 宣告：`K/.aos/interfaces/aos/exec/path`（第一行，相對於 K，絕對路徑拒）；`…/exec/format`（沒有或 `aos-exec`＝交給 aos-exec，其他就停）；說明先讀 `…/exec/description`，沒有再讀 `K/.aos/description`。這次用到的格式名 `aos-inst/1` 是我取的。**11-30 改了**：「第一行」怎麼讀定到位元組（〈宣告檔怎麼讀〉）；`format` 空的＝`aos-exec`；說明只讀 `K/.aos/interfaces/aos/description`（daemon、pack、aos-boot 的 `root/` 放的地方），`…/exec/description` 與 `K/.aos/description` 不再讀。
 - `aos-run` 自己出錯退 2；export `AOS_RUN_KERNEL`；`/proc/` 開頭的 K 印一行提醒、`AOS_RUN_QUIET=1` 不印；aos-exec 找法：`$AOS_EXEC_BIN` → proto9 的 build → PATH。
 - 根 kernel＝daemon 旁邊我放的夾（11-29 時 daemon 的目錄放不進東西；11-30 T3 之後 daemon 自己有入口，這個夾留著給 1b～1d 比）。11-30 起 daemon 設定多寫 `exec_template`（就是這個 `sky.json` 的天空，cwd `/`），daemon 自己的入口起最上層的 proc 用它。這個夾裡有：`.aos/exec`、`.aos/daemon`（symlink）、`sky.json`（最上層 proc 的天空，`/usr`、`/etc`、`/dev`、`/proc`、`/tmp` 加 `stamp` 的夾）。
 - `daemon_entry.py`：前景、等它結束、結束後才把輸出抄回來（不是邊跑邊印）；daemon 拒＝退 125、被訊號殺＝128＋N；CMD 不帶 `/` 時在呼叫者這邊的 `/usr/local/bin:/usr/bin:/bin` 找；名字 `kx-<pid>-<亂數>`、cwd `/`；輸出放 `$TMPDIR`（`--in` 時放 parent 的 `/tmp`、從外面經 `/proc/<PID>/root` 讀）；結束後 `forget -k`；`ctl` 回 `EBUSY` 時每 5 ms 再試、最多 200 次（小 init 也是）；先開 `events` 再 `start`，等 `exit <名>` 那行。
@@ -239,6 +261,8 @@ aos-run: note: running /proc/4007293/cwd's entry as you (uid 1000); whoever can 
 - 只在家機跑過；公司 WSL（6.6，Landlock ABI 3）沒試。
 
 ## 跑了幾次、殘留檢查
+
+- **11-30 晚上宣告檔的讀法定到位元組之後**（〈宣告檔怎麼讀〉，【擬】；改了、有測試、未審）：`aos-run` 改照規則讀（126→165 行）；三個測試 kernel（`inst-format`、`inst-undeclared`、`picker`）的說明從 `.aos/description` 搬到 `.aos/interfaces/aos/description`，`run.py` 給根 kernel 寫說明、`procs/live_kernel.py` 給活 proc 寫說明的位置也改到那裡（舊位置 `aos-run` 不再讀）。40 項檢查一項都沒改：讀法的檢查在 [aos-run-1130](../aos-run-1130/README.md#宣告檔的規則11-30-之後) 的 `run.py`（三個版本並排、73 種情況）。在 repo 裡直接跑 **40 passed, 0 failed**（`results/run-rule-1130-1.txt`；`results/run.json` 沒換，因為檢查沒變）。開發中有兩次 39 過、1 敗，敗的都是 `residue`：同時間別的 agent 的 daemon（`/tmp/pipack1130-…/daemon.json`）與別人起的一次 kernel-exec-1129 `run.py` 被算進來，跟這次的改動無關；另有一次 daemon 的執行檔正在被別的 agent 重編、`run.py` 一開始就停，等它編好再跑。aos-run-1130 的 `run.py` 用 Python、C、sh 各跑一次這 40 項，兩次都 40/40。
 
 - **11-30 pack 改佈局（`b47572ba1`）之後**：兩個改動都在 repo 裡時，照舊的 `run.py` 是 30 過、7 敗（5a～5e、K1b、K2b，都是照舊佈局寫的）。這次只改這個夾：
   - `run.py`：p5 用 `pack build --exec entries/inside_exec.py` 組，par 的設定就是那份 `pack.json`（拿掉自己加的 `/.aos/exec` bind、拿掉抄進 `OUT/aos/exec` 的那份）；rec1 用工具寫的 `OUT/.aos/exec`（拿掉 `recipe_entry.sh`，檔也刪了）；`pack build` 不加 `-q`，K2 要看它印的 note。
