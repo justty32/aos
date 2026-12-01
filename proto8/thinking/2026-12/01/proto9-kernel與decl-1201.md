@@ -25,3 +25,9 @@
 3. **`.aos/kernel/exec` 的叫法**沿用 `K/.aos/kernel/exec CMD [ARGS…]`（已在規範標【擬】）。
 4. **程式什麼時候跟著改名搬家？** 會動到 aos-daemon（daemon 目錄與每隻 proc 擺的宣告與入口、入口程式認宣告的那段、測試）、pack-1129、aos-boot-1130、pi-pack-1130、kernel-exec-1129、aos-run-1130、pi-sandbox 的 llm kernel、mini-sandbox 的網路 kernel 與文件。
    - 推薦：派一隻 opus 照舊做法改（單獨 commit、可撤；daemon 先同時認新舊名一版），再送 fable 審。今天公司這邊 16:45 收件來不及，下次開工做。
+
+**使用者回（逐字）：「都按照推薦。」** → 四項都照推薦，照規範的標法記【擬】（一次蓋多題）：
+1. `.aos/exec` 不定義；現有擺 `.aos/exec` 的入口全搬到 `.aos/kernel/exec`。
+2. `decl/cmd` 放了就算宣告，內容不規定。
+3. 叫法 `K/.aos/kernel/exec CMD [ARGS…]`。
+4. 程式改名搬家：下次開工派一隻 opus（單獨 commit、可撤、daemon 先新舊名都認一版），再送 fable 審。

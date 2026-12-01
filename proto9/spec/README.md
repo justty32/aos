@@ -149,7 +149,8 @@
 
 **要用 `K` 當 kernel 起另一支 proc，就執行 `K/.aos/kernel/exec`。**
 
-- 叫法照舊：`K/.aos/kernel/exec CMD [ARGS…]`【擬】（沿用 11-29 起 `.aos/exec` 的叫法，這次原話沒說）。
+- 叫法：`K/.aos/kernel/exec CMD [ARGS…]`【擬】（沿用 11-29 起 `.aos/exec` 的叫法；12-01「都按照推薦」）。
+- `.aos/exec` 不再定義（照頂層總原則，誰要用都可以）；現有擺在 `.aos/exec` 的入口都搬到 `.aos/kernel/exec`【擬】（12-01「都按照推薦」，程式還沒搬）。
 
 > 來源（使用者 12-01，逐字）：同第 13 條。
 > 來源（使用者 11-29 深夜，逐字）：「kernel那個佈局中，有一個/bin/aos-exec，要用這個kernel起東西，就執行這個程式。」
@@ -160,7 +161,7 @@
 
 **`K` 可以放一個 `K/.aos/kernel/decl/cmd`，宣告能直接寫成 `K CMD` 來用。**
 
-- 【擬】放了就算宣告，內容不規定（照頂層總原則）。
+- 【擬】放了就算宣告，內容不規定（照頂層總原則；12-01「都按照推薦」）。
 - 11-29 的「入口位置可以在 `/.aos/interfaces` 裡另外宣告」（舊第 15 條）跟著入口搬到 `.aos/kernel/` 不再適用；aos-daemon 現在寫的 `.aos/interfaces/aos/exec/path` 只有擱著的 aos-run 會讀。
 
 > 來源（使用者 12-01，逐字）：同第 13 條。
