@@ -2465,13 +2465,14 @@ def t_ovlayers():
         r = d.ctl("start " + config(d.dir, "obad", ["sleep"], ns=base_ns(d.dir) + [{"type": "overlay", "lower": ["/proc"] + lows[1:],
                                                                                    "dst": "/ov"}]))
         msg = r[2] or ""
-        head = msg.split(" [", 1)[0]
+        head = msg.split(" [", 1)[0].split(" (", 1)[0]   # 只有一種失敗時沒有 [...]，要再切掉「 (來源)」（12-01 第二輪審查 M-1）
         if r[0] == 0:
             check("ovlayers: L1 /proc as the top lower of 20 -> this Linux takes it (done; nothing to check)", r == (0, "done", "-"), r)
         elif caps["fd"]:
             check("ovlayers: L1 /proc as the top lower of 20 -> EIO, StartFailed with the real cause (create overlay / overlay lower 1: "
-                  "Invalid argument), not do not fit", r[0] == errno.EIO and head in ("StartFailed create overlay", "StartFailed overlay lower 1")
-                  and "do not fit" not in msg and msg.endswith(": Invalid argument"), r)
+                  "Invalid argument), do not fit at most inside [...]", r[0] == errno.EIO and
+                  head in ("StartFailed create overlay", "StartFailed overlay lower 1") and
+                  "do not fit" not in msg.split(" [", 1)[0] and msg.endswith(": Invalid argument"), r)
         else:
             check("ovlayers: L1 /proc as the top lower of 20 -> EIO, StartFailed with the real cause first (lowerdir+ /proc/self/fd/N: "
                   "create overlay or overlay lower 1, Invalid argument), the fd form's EBADF and the one-string form's do not fit "

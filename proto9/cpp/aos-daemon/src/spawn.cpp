@@ -382,8 +382,12 @@ int overlay_mount(const std::vector<int>& lower, std::string& step) {
             if (r != 0) s = "overlay lower " + std::to_string(k + 1);
         }
         if (s.empty() && tier == 2 && joined.size() > 255) {
-            s = "overlay: " + std::to_string(lower.size()) +
-                " layers do not fit this Linux's 255-byte lowerdir option (Linux 6.7+ takes them one by one)";
+            // 「6.7+ 一層一層收」的提示只在第 1 種是因為不認得 lowerdir+ 才換過來時給；第 1 種是在 create 才敗（這版認得 lowerdir+、
+            // 敗的是層本身）時不給，免得像在說這版 Linux 太舊（12-01 第二輪審查 L-1【擬】）
+            bool plus_unknown = !fails.empty() && fails.back().tier == 1 && fails.back().step == "overlay lower 1" &&
+                                fails.back().e == EINVAL;
+            s = "overlay: " + std::to_string(lower.size()) + " layers do not fit this Linux's 255-byte lowerdir option" +
+                (plus_unknown ? " (Linux 6.7+ takes them one by one)" : "");
             errno = E2BIG;
         } else if (s.empty() && tier == 2 && fsconfig(fs, FSCONFIG_SET_STRING, "lowerdir", joined.c_str(), 0) != 0) {
             s = "overlay lowerdir";
