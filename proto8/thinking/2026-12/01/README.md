@@ -6,4 +6,4 @@
 
 | 份 | 一句話 |
 |---|---|
-| [不要inst格式-1201](不要inst格式-1201.md) | 使用者想到「不需要 inst 格式，shebang／腳本就好，aos-exec／run 只剩設變數」：proto9 其實已拿掉 inst 單子；aos-exec 還多做「挑入口」與「路徑走對」；shebang 的八個邊緣；甲照現在／乙瘦成「設變數＋執行 `.aos/exec`」（eca-aos 傾向）／丙連 aos-exec 都不要；**都還沒定** |
+| [不要inst格式-1201](不要inst格式-1201.md) | 使用者想到「不需要 inst 格式，shebang／腳本就好」→ eca-aos 查現況與 shebang 的八個邊緣、攤甲乙丙 → **使用者定：共存**（一般可執行檔直接跑；aos 自己的格式由 aos-exec 讀）；四個細項（怎麼分、aos-run 對第一種直接執行、格式含哪些、變數）有推薦、未回 |
