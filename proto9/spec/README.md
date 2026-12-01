@@ -283,6 +283,34 @@
 
 ---
 
+### 第 41 條：kernel 由機制與一個 namespace 組成（定）
+
+**一個 kernel＝一些機制（cpu、mem、net、cgroup、seccomp…，有哪些依各 kernel 的實作而不同）＋一個 namespace（決定用這個 kernel 起的 proc 看到的世界）。**
+
+> 來源（使用者 12-01，逐字）：「然後我再多說一些：在proto9中，kernel就是由一些機制和一個namespace組成，機制包括cpu/mem/net等，各kernel依據其實作而各有不同，有些沒有cgroup，有些有seccomp...，然後namespace這塊就是決定了以該kernel啟動的proc能看到的世界，至於是否會占用32層中的一層，同樣依據各kernel的實作而各有不同，有些kernel的實作很簡單，只是普通的檔案遮蔽，沒啥大需求。假設現在有一百個kernel想要合併使用，那首先要確定他們是否有機制，如果有的話要怎麼處理，再來是看看namespace能否合併，綜上，將這一百個kernel盡量合併成一個新的kernel，如果不行的話，那就合併成數個需要串聯使用的kernel。」
+
+現在照這條做的程式：aos-daemon 的 proc 設定（`locks`、`net`、`uid` 是機制，`ns` 是 namespace）、pack-1129、mini-sandbox 的各 kernel（cgroup、網路、檔案遮蔽、uid 各一個）。
+
+### 第 42 條：佔不佔一層看實作（定）
+
+**一個 kernel 會不會佔掉 32 層中的一層，依它的實作而定；只做普通檔案遮蔽的 kernel 可以很輕。**
+
+> 來源（使用者 12-01，逐字）：同第 41 條。
+
+現在照這條做的程式：pack-1129（一包佔 1 層）、mini-sandbox 的檔案遮蔽 kernel。
+
+### 第 43 條：多個 kernel 盡量合成一個，不行就合成數個串聯（定）
+
+**多個 kernel 合用時，先看各有哪些機制、要怎麼處理，再看 namespace 能不能合；盡量合成一個新 kernel，不行就合成數個要串聯使用的 kernel。**
+
+- 第 26 條（一包 pack＝資源一層＋檔案縮成一層）是這條的特例。怎麼合的細節（要宣告什麼、合得對不對的判準、同種機制怎麼合）還沒定，見 [proto9-kernel與decl-1201](../../proto8/thinking/2026-12/01/proto9-kernel與decl-1201.md)。
+
+> 來源（使用者 12-01，逐字）：同第 41 條。
+
+現在照這條做的程式：pack-1129 的 `pack build`（幾個子層＋資源限制合成一份設定）；串聯：mini-sandbox 的 `--kernels a,b,c`。
+
+---
+
 ## 五、根基
 
 ### 第 29 條：根基是一般的腳本與執行檔（定）

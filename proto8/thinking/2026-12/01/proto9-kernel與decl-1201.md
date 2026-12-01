@@ -31,3 +31,16 @@
 2. `decl/cmd` 放了就算宣告，內容不規定。
 3. 叫法 `K/.aos/kernel/exec CMD [ARGS…]`。
 4. 程式改名搬家：下次開工派一隻 opus（單獨 commit、可撤、daemon 先新舊名都認一版），再送 fable 審。
+
+## 接著：kernel＝機制＋namespace、一百個 kernel 怎麼合（逐字）
+
+> 然後我再多說一些：在proto9中，kernel就是由一些機制和一個namespace組成，機制包括cpu/mem/net等，各kernel依據其實作而各有不同，有些沒有cgroup，有些有seccomp...，然後namespace這塊就是決定了以該kernel啟動的proc能看到的世界，至於是否會占用32層中的一層，同樣依據各kernel的實作而各有不同，有些kernel的實作很簡單，只是普通的檔案遮蔽，沒啥大需求。假設現在有一百個kernel想要合併使用，那首先要確定他們是否有機制，如果有的話要怎麼處理，再來是看看namespace能否合併，綜上，將這一百個kernel盡量合併成一個新的kernel，如果不行的話，那就合併成數個需要串聯使用的kernel。
+
+**定了的（寫進 proto9/spec：concept 第 8 條、規範第 41～43 條）**：kernel 由一些機制（cpu、mem、net、cgroup、seccomp…，各 kernel 有的不同）和一個 namespace（決定用它起的 proc 看到的世界）組成；佔不佔 32 層中的一層看各 kernel 的實作；多個 kernel 合用時，先看各有哪些機制、怎麼處理，再看 namespace 能不能合，盡量合成一個新 kernel，不行就合成數個串聯使用的 kernel。這是 11-29 kernel pack（資源一層＋檔案縮成一層，規範第 26 條）的一般化。
+
+**eca-aos 挖的邊緣（沒定，下次問）**：
+1. **合併要知道一個 kernel 有哪些機制、namespace 長什麼樣**，只有 `.aos/kernel/exec` 的 kernel 看不進去。推薦：kernel 在 `.aos/kernel/decl/` 宣告自己的機制與 namespace（名字之後定）；沒宣告的（含 `K CMD` 那種程式 kernel）不合、照順序串聯。
+2. **合得對不對的判準**。推薦：合出來的行為要跟照原順序串聯一樣；做不到就斷開成兩段串聯。
+3. **同種機制怎麼合**。推薦沿用 11-27 實測的「同一種疊兩層取較緊的」；不同種並存；表達不了的（例兩個不同的網路 namespace）斷開。
+4. **namespace 怎麼合**。11-29 pack 已有「後蓋前、合出來唯讀」等八條【擬】，推薦直接當 namespace 合併的起點。
+5. **順序**。串聯時誰在外層，沿用 11-27 mini-sandbox「寫在前面的是外層」。

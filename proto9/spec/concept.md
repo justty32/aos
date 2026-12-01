@@ -50,3 +50,9 @@
 **要的是 Plan 9「一切都是檔案」的想法，但哪些東西擺成檔案、哪些不擺，是自由的；Plan 9／Inferno 那些底層機制 proto9 先不管，借 Linux 現成的（v9fs 之類）就好。**
 
 > 來源（使用者 12-01，逐字）：「inferno先不管，linux本身的v9fs就很夠了，或者說，之所以想要用plan9或inferno，要的就是他的"一切都檔案"，可是依據aos的核心概念，其實要不要變成檔案都可以，你可以把一些東西暴露成檔案，一些不要，這是自由的，所以那些底層機制，我們在proto9中都先不管，我們就是有限度的借用plan9思想，也就是v9fs之類就好。」
+
+## 8. kernel＝機制＋namespace（定）
+
+**kernel 由一些機制（cpu、mem、net、cgroup、seccomp…，各 kernel 依實作而不同）和一個 namespace（決定用它起的 proc 看到的世界）組成；多個 kernel 合用時盡量合成一個新 kernel，不行就合成數個串聯使用的。**
+
+> 來源（使用者 12-01，逐字）：「然後我再多說一些：在proto9中，kernel就是由一些機制和一個namespace組成，機制包括cpu/mem/net等，各kernel依據其實作而各有不同，有些沒有cgroup，有些有seccomp...，然後namespace這塊就是決定了以該kernel啟動的proc能看到的世界，至於是否會占用32層中的一層，同樣依據各kernel的實作而各有不同，有些kernel的實作很簡單，只是普通的檔案遮蔽，沒啥大需求。假設現在有一百個kernel想要合併使用，那首先要確定他們是否有機制，如果有的話要怎麼處理，再來是看看namespace能否合併，綜上，將這一百個kernel盡量合併成一個新的kernel，如果不行的話，那就合併成數個需要串聯使用的kernel。」
