@@ -48,7 +48,7 @@ bash 也可以這樣，不用暫存檔（G2）：`exec 3< <(aos-exec root/ 2>boo
 |---|---|
 | `root/_entry` | 1 行：`".aos/exec"`。aos-exec 給資料夾時預設找 `_entry`，這行把它轉到 kernel 的入口 |
 | `root/.aos/exec` | 50 行 sh（11-30 傍晚，乙【擬】）：給 CMD 就起私用 daemon、跑 CMD、收掉；不給就 exec aos-daemon（照舊開機）。aos-daemon 的路徑從這支 sh 所在的夾算（`../../../../cpp/aos-daemon/build/bin/aos-daemon`）。改之前是 1 行 JSON argv |
-| `root/daemon.json` | 26 行：`init`（內嵌，`/usr/bin/sleep infinity`，天空只有 `/usr`、`/lib64`、`/dev`、`/proc`）與 `exec_template`（最上層 proc 的天空：`/usr`、`/etc`、`/bin` 等 symlink、`/dev`、`/proc`、16m 的 `/tmp`）；其他鍵都用預設 |
+| `root/daemon.json` | 26 行：`init`（內嵌，`/usr/bin/sleep infinity`，天空只有 `/usr`、`/lib64`、`/dev`、`/proc`）與 `exec_template`（最上層 proc 的天空：`/usr`、`/etc`、`/bin` 等 symlink、`/dev`、`/proc`、16m 的 `/tmp`）；其他鍵都用預設。`/lib64` 指 `usr/lib64`（12-01【擬】：以前指 `usr/lib`，只有 Arch 對——Ubuntu 的 ELF 載入器只在 `/usr/lib64/`、`/usr/lib/` 底下沒有；Arch 的 `/usr/lib64` 本身是指到 `lib` 的 symlink，所以兩邊都通，跟 aos-daemon 測試的 `exec_template` 同一種寫法） |
 | `root/.aos/interfaces/aos/description` | 1 行說明：給 CMD 時做什麼（起、跑、收，退出碼、125、訊號）、不給時做什麼（開機、留著） |
 | `root/.aos/interfaces/aos/exec/format` | 1 行：`aos-exec`（`aos-run` 看這個決定要不要交給 aos-exec；sh 檔 aos-exec 也照跑，所以沒改） |
 | `run.py` | 測試：31 項（11-30 傍晚加 E1～E11、改 R1），印 PASS／FAIL 與 SUMMARY，量花費，查殘留 |

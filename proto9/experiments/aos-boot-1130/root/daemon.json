@@ -5,7 +5,7 @@
     "cwd": "/",
     "ns": [
       {"type": "bind", "src": "/usr", "dst": "/usr"},
-      {"type": "symlink", "target": "usr/lib", "dst": "/lib64"},
+      {"type": "symlink", "target": "usr/lib64", "dst": "/lib64"},
       {"type": "dev", "dst": "/dev"},
       {"type": "proc", "dst": "/proc"}
     ]
@@ -17,7 +17,7 @@
       {"type": "bind", "src": "/etc", "dst": "/etc"},
       {"type": "symlink", "target": "usr/bin", "dst": "/bin"},
       {"type": "symlink", "target": "usr/lib", "dst": "/lib"},
-      {"type": "symlink", "target": "usr/lib", "dst": "/lib64"},
+      {"type": "symlink", "target": "usr/lib64", "dst": "/lib64"},
       {"type": "dev", "dst": "/dev"},
       {"type": "proc", "dst": "/proc"},
       {"type": "tmpfs", "dst": "/tmp", "size": "16m"}
