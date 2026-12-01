@@ -2,6 +2,20 @@
 
 ← [地盤](README.md)
 
+## 2026-12-01 晚（家機，main 換成 Fable 5.2）
+
+- **開場**：pull 了公司當天的 25 個 commit（到 `8edfafe72`）。公司那邊定的：不做 aos inst 格式、aos-run／aos-exec 擱著；入口 `.aos/exec`→`.aos/kernel/exec`、`.aos/interfaces`→`.aos/decl`（程式還沒跟上）；開了頂層 `spec/` 與 `proto9/spec/`；push 在公司是 17:00、回家才 23:00；11-30 留的那題（不加 `&` 的 eval）使用者早上答甲。
+- **今晚只討論、沒寫程式、沒改 spec**。使用者直接跟 main 談（中途要我 `/model` 換成 Fable）。他定的方向（都【擬】，原話逐字在 `proto8/thinking/2026-12/01/全都選配與三層架構-1201.md` 第一～七則、`v1規範草稿-1201.md` 第四～十則）：
+  - aos 全都選配、連最核心的也是，沒配的漏給 Linux；三層＝概念（固定）／規範（參考、也可選）／實作（各家，repo 只做基礎）。「隨意點」——別把例子當規定一條條追問。
+  - decl 是主觀宣稱，別人自己驗、自己記（就是現有的 aos index，不限 notes，之後接 agent 記憶架構）；規範不附檢查。
+  - 目標場景：`~/aos/procs/bob`、`./say "hello"`、看 `.aos/decl/kernel`、`echo "exec …" >> bob/.aos/kernel/procs_ctl`（名字沒定）。
+  - agent 六點他都回了：agent＝decl 有「可以跟我說話」的 proc（使用者自己也可以是一個路徑）；四樣工具就夠；看得到／停得掉參考現有 ctl；傳話信與 A2A 都可選、A2A 接信先做只會機械回「收到」的；**第一個 bob 先用甲**（現有 aos agent 補 decl 和包住 `aos-agent` 子指令的小執行檔）；他說現有 agent 太常往資料夾寫檔、想改很久（記著，之後處理）。
+- **網頁**：https://claude.ai/artifact/WrSXg5UDTcqnBYQwyEmyYf 第 3 版（使用者 12-02 車上看），原始檔 `~/.aos/scratch/v1-1201/report.html`；main-alt 先起的那版另存同夾 `report-mainalt-2213.html`（是第 1 版）。公司做的作業系統那頁：https://claude.ai/artifact/9mW41K8oT5kjXNtfKT37ug 。
+- **commit**（main-alt 交，都是文件）：`187be1796`、`4db2fca9d`、`aacf674db`、`e3dca1f7f`、`f463906bb`，23:00 推。
+- **等使用者**（頁尾第 2～6 題，都不急）：執行單位＝Linux proc 放頂層還是 proto9；proto9 概念第 4 條以今晚為準？；aos-run 要不要一起放棄；概念／規範／實作拆檔（推薦另開 impl.md）；控制檔名字（main 推 `procs_ctl`、main-alt 推 `.aos/kernel/ctl`）。另兩件沒列成題：kernel 看 `decl/kernel` 還是 `.aos/kernel`；核心是不是那三句。**甲還沒開工**，等他說做；A2A 的內容是我憑記憶寫的，做之前要上網對規格、先找 SDK。
+- **規矩鬆動**：使用者說「其實可以我們自己弄」——今晚草稿與網頁是 main（開分身）自己寫的，main-alt 只記原話、代交。是不是以後都這樣他沒說，下次照舊先問。
+- **教訓**：改派信晚到兩分鐘，main-alt 已做完、我的分身又去寫同一個草稿檔與網頁檔。派出去的工要改派時，先看對方做到哪；分身的輸出別寫在 main-alt 可能在寫的路徑上。
+
 ## 2026-11-30（家機）
 
 - **白天使用者直接跟 main-alt 談**（我不知道，傳完網頁還把四題當成沒答的轉給他——錯了，以 main-alt 17:41 的信為準）：早上「都先按推薦」四題全甲＋題 4 照推薦＋daemon README 第 11 條甲，都【擬】；「做」T3（daemon 擺 `.aos/exec`）、T4（pack 裡外同佈局），審過無高中；T5 `aos-boot-1130`；配方入口乙【擬】（帶 CMD 起自己用的 daemon，約 155 ms）。17:5x 出門「我會跟main交流」「你隨便做」：main-alt 開了 T6（aos-run 改 C／sh）與 daemon 收 cgroup 改等事件（動現有程式，做完派 fable 審）。網頁 main-alt 會重寫，寄信後我同網址重傳。
