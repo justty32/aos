@@ -23,7 +23,7 @@ python3 run.py --real no       # 不叫模型（假的腦照劇本叫工具，pi
 python3 run.py --keep --json /tmp/x.json   # 留下暫存夾；收到的東西寫成 JSON
 ```
 
-- 要有：`proto9/cpp/aos-daemon/build/bin/aos-daemon`；`~/.local/share/fnm/node-versions/v24.14.1/installation` 的 node 與 `@earendil-works/pi-coding-agent` 1.5.2；真的那段要外面 `127.0.0.1:4000` 有 LiteLLM、列得出 `--model`（預設 `chatgpt-gpt-6-luna-nothink`）。
+- 要有：`proto9/cpp/aos-daemon/build/bin/aos-daemon`；`~/.local/share/fnm/node-versions/v24.14.1/installation` 的 node 與 `@earendil-works/pi-coding-agent` 1.5.2（在別處的用 `--node 檔 --pi-pkg 夾` 或環境變數 `PIPACK_NODE`、`PIPACK_PI_PKG` 指定，參數蓋過環境變數，都沒給照這個路徑；12-01【擬】，例：公司 WSL 是 `--node ~/.nvm/versions/node/v24.19.0/bin/node --pi-pkg ~/.pi/agent/install/releases/1.5.2/node_modules/@earendil-works/pi-coding-agent`）；真的那段要外面 `127.0.0.1:4000` 有 LiteLLM、列得出 `--model`（預設 `chatgpt-gpt-6-luna-nothink`）。
 - **模型規矩**：`run.py` 看到名字裡有 claude、anthropic、opus、sonnet、haiku、fable 就拒（`--model` 也一樣）。真的請求記在 repo 外的 `~/.aos/scratch/pi-pack-1130/budget.json`（`{"used": 4, "limit": 12}`），好幾次跑加起來到 12 就被 proxy 拒（429）【擬】。
 - 暫存夾在 `$TMPDIR`（沒設就是 `/tmp`）底下的 `pipack1130-XXXX`，跑完刪掉。**`$TMPDIR` 路徑不能太長**：proxy 的 unix socket 路徑超過 108 位元組會起不來（`AF_UNIX path too long`），`run.py` 會停下來說。
 - 跑的步驟：起兩支 proxy（假的腦一支、真的一支，都在主機上）→ `pack build` 三包（init、pi、pi 裡面的 tool）→ 起一個自己的 aos-daemon（init＝sinit，它起 agent＝`driver.py`，在 pi 那包裡）→ driver 一步一步做、寫 `/out/driver.json` → 全部結束 daemon 自己退 → `run.py` 逐項判 → 停 proxy、刪暫存夾、查殘留。最後一行 `SUMMARY ok: N passed, 0 failed (real model part: ran|skipped)`。

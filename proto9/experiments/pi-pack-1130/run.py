@@ -6,6 +6,8 @@ sends each command to /.aos/exec (a sibling proc started by the kernel). Builds 
   python3 run.py                  # no-model part always; the real model part when the model is listed upstream
   python3 run.py --real no        # never call a model (the fake brain still drives pi through its tools)
   python3 run.py --keep           # keep the temp folder
+  python3 run.py --node N --pi-pkg D   # node binary and pi package folder (or $PIPACK_NODE, $PIPACK_PI_PKG);
+                                       # default: the home machine's fnm node v24.14.1 and the pi installed beside it
 
 The real model part never uses a claude-* / anthropic model (refused here). Real requests are counted in a budget file
 outside the repo (default ~/.aos/scratch/pi-pack-1130/budget.json, cap --limit for all runs together)."""
@@ -34,9 +36,10 @@ LAUNCH = os.path.join(PISB, "launch.mjs")
 PROXY = os.path.join(PISB, "llm_proxy.py")
 DAEMON_BIN = os.environ.get("AOS_DAEMON_BIN") or os.path.join(REPO, "proto9", "cpp", "aos-daemon", "build", "bin",
                                                                "aos-daemon")
-NODE_DIR = os.path.expanduser("~/.local/share/fnm/node-versions/v24.14.1/installation")
-NODE = os.path.join(NODE_DIR, "bin", "node")
-PI_PKG = os.path.join(NODE_DIR, "lib", "node_modules", "@earendil-works", "pi-coding-agent")
+NODE_DIR = os.path.expanduser("~/.local/share/fnm/node-versions/v24.14.1/installation")   # the default (home machine)
+NODE = os.environ.get("PIPACK_NODE") or os.path.join(NODE_DIR, "bin", "node")          # --node beats both
+PI_PKG = (os.environ.get("PIPACK_PI_PKG") or
+          os.path.join(NODE_DIR, "lib", "node_modules", "@earendil-works", "pi-coding-agent"))   # --pi-pkg beats both
 LAYERS = os.path.join(HERE, "layers")
 MARK = "pipack1130"
 UID = os.getuid()
@@ -185,6 +188,7 @@ SELF_RE = re.compile(r"/p-pi-\d+/self$")
 
 
 def main():
+    global NODE, PI_PKG
     ap = argparse.ArgumentParser()
     ap.add_argument("--real", choices=("auto", "yes", "no"), default="auto")
     ap.add_argument("--model", default="chatgpt-gpt-6-luna-nothink", help="non-Claude model id at the upstream")
@@ -194,7 +198,12 @@ def main():
     ap.add_argument("--n", type=int, default=15, help="samples per kind for the latency")
     ap.add_argument("--keep", action="store_true")
     ap.add_argument("--json", help="write the collected results here")
+    ap.add_argument("--node", default=NODE, help="node binary (default: $PIPACK_NODE, else the home machine's fnm node; "
+                    "now %(default)s)")
+    ap.add_argument("--pi-pkg", default=PI_PKG, help="the @earendil-works/pi-coding-agent folder (default: $PIPACK_PI_PKG, else "
+                    "the one beside the fnm node; now %(default)s)")
     a = ap.parse_args()
+    NODE, PI_PKG = os.path.abspath(a.node), os.path.abspath(a.pi_pkg)
 
     say("pi-pack-1130: Linux %s, %s" % (os.uname().release, time.strftime("%Y-%m-%d %H:%M:%S")))
     for p in (PACK, ENTRY, LAUNCH, PROXY, NODE, os.path.join(PI_PKG, "dist", "bundle", "cli.js")):
