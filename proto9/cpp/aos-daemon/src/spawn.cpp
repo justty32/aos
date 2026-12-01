@@ -340,49 +340,77 @@ int new_fs(const char* type, uint64_t attrs, const std::vector<std::pair<std::st
 }
 
 // overlay（唯讀，沒有 upper）：用 fsopen／fsconfig／fsmount 疊成一個還沒掛上的掛載（跟 bind 的 clone 一樣之後再 attach）。
-// lower 是量 real 時開的那些 fd（上層在前），交給 overlay，不照外面的路徑再解一次；前兩種一次給一層，沒有一整串 255 字的上限。依 Linux 新舊三種給法：
-//   0. 6.13 起：SET_FD "lowerdir+"，直接給 fd；
-//   1. 6.8 起：SET_STRING "lowerdir+" "/proc/self/fd/N"（overlay 跟著這個連結走到同一個夾）；
+// lower 是量 real 時開的那些 fd（上層在前），交給 overlay，不照外面的路徑再解一次；前兩種一次給一層，沒有一整串 255 字的上限。依 Linux 新舊三種給法
+// （版本照 Linux 原始碼；12-01 審查 M2 更正【擬】）：
+//   0. 6.15 起：SET_FD "lowerdir+"，直接給 fd（overlay 的 lowerdir+ 6.13 起收 fd，但 fsconfig 的 SET_FD 到 6.15 才改用 fget_raw、
+//      收 O_PATH 的 fd）；
+//   1. 6.7 起：SET_STRING "lowerdir+" "/proc/self/fd/N"（overlay 跟著這個連結走到同一個夾）；
 //   2. 更舊：一個 "lowerdir"，值是 "/proc/self/fd/N:…" 整串，整串超過 255 字就放不下（約 14 層）。
-// 第一層就失敗、而且是「這版 Linux 不認這種給法」的那幾個 errno，才換下一種：EINVAL（不認得 lowerdir+，或 lowerdir+ 只收字串
-// 不收 fd），第 0 種另外收 EBADF（fsconfig 自己用 fget 拿 fd、不收 O_PATH 的 fd，overlay 還沒看到就回；公司 WSL 6.6 實測）。
+// 失敗、而且是「這版 Linux 不認這種給法」的那幾種，才換下一種：
+//   第 0 種第一層 EBADF（6.14 以前 fsconfig 自己用 fget 拿 fd，O_PATH 的 fd 拿不到，overlay 還沒看到就回；公司 WSL 6.6 實測）
+//     或 EINVAL（lowerdir+ 只收字串、不收 fd：照主線原始碼碰不到，6.15 以前 fsconfig 先回 EBADF；留給 backport 的組合）；
+//   第 1 種第一層 EINVAL（6.5～6.6 主線：overlay 已經走新的掛載介面，不認得 lowerdir+ 這個鍵）；
+//   第 1 種 create overlay 回 EINVAL（6.4 以前：overlay 還走舊的掛載介面，fsconfig 對任何字串鍵都只先存起來、回 0
+//     （legacy_parse_param），每層 lowerdir+ 都「成功」，到 FSCONFIG_CMD_CREATE 交給 overlay 自己解析才因為不認得 lowerdir+ 回
+//     EINVAL；以前只看 "overlay lower 1"，這種 Linux 上永遠起不來。12-01 審查 M1【擬】；這台 6.6 驗不到，照原始碼推的）。
+// 其他 errno、或第一層以後才失敗，當真的錯，不換。上面這幾種 EINVAL 也可能是真的錯（例：第一層的檔案系統 overlay 不收），那就換了
+// 也照樣失敗；所以都失敗時報第一個失敗的 step 與 errno（第 0 種的 EBADF 只說「這版 fsconfig 不收 O_PATH 的 fd」，後面還有試的就
+// 跳過它），其他幾種的原因附在 step 後面的 [...] 裡，不讓後面的（例：層數多時第 2 種的「do not fit」＋E2BIG）蓋掉真原因（審查 L1【擬】）。
 // 失敗回 -1、errno 是那一步的，step 說是哪一步
 int overlay_mount(const std::vector<int>& lower, std::string& step) {
-    int m = -1;
+    static const char* const FORM[3] = {"lowerdir+ fd", "lowerdir+ /proc/self/fd/N", "one lowerdir string"};
+    struct Fail {
+        int tier;
+        std::string step;
+        int e;
+    };
+    std::vector<Fail> fails;
     for (int tier = 0; tier < 3; ++tier) {
+        int m = -1;
+        std::string s;
         int fs = fsopen("overlay", FSOPEN_CLOEXEC);
         if (fs < 0) {
-            step = "fsopen overlay";
-            return -1;
+            fails.push_back({tier, "fsopen overlay", errno});
+            break;
         }
-        step.clear();
         std::string joined;
-        for (size_t k = 0; k < lower.size() && step.empty(); ++k) {
+        for (size_t k = 0; k < lower.size() && s.empty(); ++k) {
             std::string p = "/proc/self/fd/" + std::to_string(lower[k]);
             int r = tier == 0 ? fsconfig(fs, FSCONFIG_SET_FD, "lowerdir+", nullptr, lower[k])
                     : tier == 1 ? fsconfig(fs, FSCONFIG_SET_STRING, "lowerdir+", p.c_str(), 0)
                                 : (joined += (k ? ":" : "") + p, 0);
-            if (r != 0) step = "overlay lower " + std::to_string(k + 1);
+            if (r != 0) s = "overlay lower " + std::to_string(k + 1);
         }
-        bool retry = tier < 2 && step == "overlay lower 1" && (errno == EINVAL || (tier == 0 && errno == EBADF));
-        if (step.empty() && tier == 2 && joined.size() > 255) {
-            step = "overlay: " + std::to_string(lower.size()) +
-                   " layers do not fit this Linux's 255-byte lowerdir option (Linux 6.8+ takes them one by one)";
+        if (s.empty() && tier == 2 && joined.size() > 255) {
+            s = "overlay: " + std::to_string(lower.size()) +
+                " layers do not fit this Linux's 255-byte lowerdir option (Linux 6.7+ takes them one by one)";
             errno = E2BIG;
-        } else if (step.empty() && tier == 2 && fsconfig(fs, FSCONFIG_SET_STRING, "lowerdir", joined.c_str(), 0) != 0) {
-            step = "overlay lowerdir";
+        } else if (s.empty() && tier == 2 && fsconfig(fs, FSCONFIG_SET_STRING, "lowerdir", joined.c_str(), 0) != 0) {
+            s = "overlay lowerdir";
         }
-        if (!step.empty()) {
+        if (!s.empty()) {
             // 上面已經失敗
-        } else if (fsconfig(fs, FSCONFIG_SET_FLAG, "ro", nullptr, 0) != 0) step = "overlay ro";
-        else if (fsconfig(fs, FSCONFIG_CMD_CREATE, nullptr, nullptr, 0) != 0) step = "create overlay";
-        else if ((m = fsmount(fs, FSMOUNT_CLOEXEC, MOUNT_ATTR_RDONLY | MOUNT_ATTR_NOSUID | MOUNT_ATTR_NODEV)) < 0) step = "fsmount overlay";
+        } else if (fsconfig(fs, FSCONFIG_SET_FLAG, "ro", nullptr, 0) != 0) s = "overlay ro";
+        else if (fsconfig(fs, FSCONFIG_CMD_CREATE, nullptr, nullptr, 0) != 0) s = "create overlay";
+        else if ((m = fsmount(fs, FSMOUNT_CLOEXEC, MOUNT_ATTR_RDONLY | MOUNT_ATTR_NOSUID | MOUNT_ATTR_NODEV)) < 0) s = "fsmount overlay";
         int e = errno;
         close(fs);
-        errno = e;
-        if (!retry) break;
+        if (m >= 0) return m;
+        fails.push_back({tier, s, e});
+        bool next = (s == "overlay lower 1" && (e == EINVAL || (tier == 0 && e == EBADF))) ||
+                    (tier == 1 && s == "create overlay" && e == EINVAL);
+        if (!next) break;
     }
-    return m;
+    size_t p = fails.size() > 1 && fails[0].tier == 0 && fails[0].e == EBADF ? 1 : 0;
+    step = fails[p].step;
+    if (fails.size() > 1) {
+        step += std::string(" [as ") + FORM[fails[p].tier] + "; the other forms failed too:";
+        for (size_t i = 0; i < fails.size(); ++i)
+            if (i != p) step += std::string(" ") + FORM[fails[i].tier] + ": " + fails[i].step + ": " + errstr(fails[i].e) + ";";
+        step.back() = ']';
+    }
+    errno = fails[p].e;
+    return -1;
 }
 
 bool is_dir_fd(int fd) {

@@ -45,12 +45,20 @@
 #define MAX_LINE 131072            /* ctl: one write, at most 128 KiB with the newline */
 #define SEARCH "/usr/local/bin:/usr/bin:/bin"
 #define CTL_DECL ".aos/interfaces/aos/ctl/file/path"   /* the daemon's ctl declaration (12-01 shape, no kind file) */
+/* what the daemon's .aos/interfaces/aos/ctl/file/{path,busy,error} say ("ctl", "EBUSY", "status aos_ctl_error"), written
+   in here, not read from there: the entry test checks these against the daemon's three files (12-01 review L6) */
+#define CTL_PATH "ctl"
+#define CTL_BUSY EBUSY
+#define CTL_ERROR_FILE "status"
+#define CTL_ERROR_KEY "aos_ctl_error"
 
 static const char* PROG = "aos-daemon entry";
 static int ROOT = -1;              /* the daemon's directory */
 static char NAME[96];              /* the proc this run starts */
 static volatile sig_atomic_t GOT = 0;
 static sigset_t FWD;               /* the signals passed on to CMD: blocked except inside ppoll */
+static sigset_t TAKE;              /* FWD less those the caller had blocked when it started us: take_pending takes only
+                                      these (ppoll keeps the caller's blocked ones blocked, so they are never passed on) */
 static struct stat ME;             /* the running file (/proc/self/exe); ME_OK = 0 when there is no /proc */
 static int ME_OK = 0;
 
@@ -176,8 +184,8 @@ static void sleep_ms(long ms) {
 static void ctl_error(char* out, size_t n) {
     Buf b = {0};
     snprintf(out, n, "?");
-    if (read_all(ROOT, "status", &b, 1 << 20) != 0 || !b.p) return;
-    const char* k = "\naos_ctl_error: ";
+    if (read_all(ROOT, CTL_ERROR_FILE, &b, 1 << 20) != 0 || !b.p) return;
+    const char* k = "\n" CTL_ERROR_KEY ": ";
     char* p = strstr(b.p, k);
     if (p) {
         p += strlen(k);
@@ -191,7 +199,7 @@ static void ctl_error(char* out, size_t n) {
 /* one command, one write; EBUSY (another writer holds ctl) is tried again for up to 2 s. 0 or errno */
 static int ctl(const char* line, size_t len) {
     for (int i = 0;; ++i) {
-        int fd = openat(ROOT, "ctl", O_WRONLY | O_CLOEXEC);
+        int fd = openat(ROOT, CTL_PATH, O_WRONLY | O_CLOEXEC);
         int e = 0;
         if (fd < 0) {
             e = errno;
@@ -201,7 +209,7 @@ static int ctl(const char* line, size_t len) {
             else if ((size_t)w != len) e = EIO;
             close(fd);
         }
-        if (e != EBUSY || i >= 400) return e;
+        if (e != CTL_BUSY || i >= 400) return e;
         sleep_ms(5);
     }
 }
@@ -454,11 +462,17 @@ static long ms_left(const struct timespec* end) {
 
 /* when ppoll returns ready fds it puts the old mask back without running the handler, even for a signal that came while
    it waited: the signal stays pending, and as long as some fd is ready at every ppoll it is never handled (12-01, seen on
-   Linux 6.6; the same on every Linux). So the loops around ppoll take a pending one themselves, as the handler would */
-static void take_pending(void) {
+   Linux 6.6; the same on every Linux). So the loops around ppoll take a pending one themselves, as the handler would:
+   only after a ppoll that did not return EINTR (and once before the first), since a signal can be left pending only
+   then -- one that comes while the signals are blocked is handled by the next ppoll, or left pending by it in turn
+   (12-01 review L3: no extra system call on every round). Only TAKE, not FWD: a signal the caller had blocked stays
+   pending and is never passed on, as before (12-01 review L2) */
+static void take_pending(int* due) {
+    if (!*due) return;
+    *due = 0;
     if (GOT) return;
     struct timespec zero = {0, 0};
-    int sig = sigtimedwait(&FWD, NULL, &zero);
+    int sig = sigtimedwait(&TAKE, NULL, &zero);
     if (sig > 0) GOT = sig;
 }
 
@@ -476,11 +490,12 @@ static int relay_drain(const sigset_t* open_mask) {
     struct timespec end;
     clock_gettime(CLOCK_MONOTONIC, &end);
     end.tv_sec += 2;
+    int due = 1;   /* take_pending: wait_exit's last ppoll may have left one */
     for (;;) {
         int open_ = 0;
         for (int i = 1; i < 3; ++i) open_ |= RL[i].on && !RL[i].done;
         if (!open_) return 0;
-        take_pending();
+        take_pending(&due);
         if (GOT) return GOT;
         long left = ms_left(&end);
         struct pollfd pf[3];
@@ -505,6 +520,7 @@ static int relay_drain(const sigset_t* open_mask) {
         if (n == 0) return 0;
         struct timespec t = {left > 0 ? left / 1000 : 0, left > 0 ? (left % 1000) * 1000000L : 0};
         int r = ppoll(pf, (nfds_t)n, timed ? &t : NULL, open_mask);
+        due = r >= 0;
         if (r < 0 && errno == EINTR) continue;
         if (r < 0) return 0;
         for (int j = 0; j < n; ++j)
@@ -641,14 +657,15 @@ static int code_from_files(void) {
 
 /* reads events until "exit NAME ..."; returns the exit code. The forwarded signals stay blocked except inside ppoll,
    so one that comes between the check and the wait is not left waiting for the next event; one left pending by a ppoll
-   that returned ready fds is taken at the top of the loop (take_pending) */
+   that returned ready fds is taken at the top of the next round (take_pending) */
 static int wait_exit(int ev, const sigset_t* open_mask) {
     char key[160];
     snprintf(key, sizeof key, "exit %s pid ", NAME);
     Buf line = {0};
     char buf[8192];
+    int due = 1;   /* take_pending: once before the first ppoll, then after each one that did not return EINTR */
     for (;;) {
-        take_pending();
+        take_pending(&due);
         if (GOT) {
             int sig = GOT;
             GOT = 0;
@@ -658,7 +675,9 @@ static int wait_exit(int ev, const sigset_t* open_mask) {
         struct pollfd pf[4] = {{ev, POLLIN, 0}};
         int which[3];
         int n = 1 + relay_poll(pf + 1, which, 0);
-        if (ppoll(pf, (nfds_t)n, NULL, open_mask) < 0) {
+        int pr = ppoll(pf, (nfds_t)n, NULL, open_mask);
+        due = pr >= 0;
+        if (pr < 0) {
             if (errno == EINTR) continue;
             die("waiting on the daemon's events: %s (%s may still be running)", strerror(errno), NAME);
         }
@@ -724,7 +743,7 @@ int main(int argc, char** argv) {
     char parent[80] = "";
     int parent_uid = -1;
     /* a daemon's directory: ctl plus its declaration .aos/interfaces/aos/ctl/file/path (12-01: no kind file any more) */
-    if (exists_at(k, "ctl") && exists_at(k, CTL_DECL)) {
+    if (exists_at(k, CTL_PATH) && exists_at(k, CTL_DECL)) {
         ROOT = k;
     } else if (exists_at(k, ".aos/interfaces/aos/proc") && exists_at(k, "name")) {
         Buf b = {0};
@@ -735,7 +754,7 @@ int main(int argc, char** argv) {
         free(b.p);
         parent_uid = read_ns_uid(k);
         ROOT = openat(k, "../..", O_PATH | O_DIRECTORY | O_CLOEXEC);
-        if (ROOT < 0 || !exists_at(ROOT, "ctl") || !exists_at(ROOT, CTL_DECL))
+        if (ROOT < 0 || !exists_at(ROOT, CTL_PATH) || !exists_at(ROOT, CTL_DECL))
             die("procs/%s/ is not inside a daemon's directory (no ctl, no " CTL_DECL " two levels up); nothing started",
                 parent);
         close(k);
@@ -746,7 +765,7 @@ int main(int argc, char** argv) {
 
     /* the daemon's ctl lies on the same file system as the running entry (both are nodes of the daemon's directory) */
     struct stat cs;
-    if (ME_OK && (fstatat(ROOT, "ctl", &cs, AT_SYMLINK_NOFOLLOW) != 0 || cs.st_dev != ME.st_dev))
+    if (ME_OK && (fstatat(ROOT, CTL_PATH, &cs, AT_SYMLINK_NOFOLLOW) != 0 || cs.st_dev != ME.st_dev))
         die("the ctl next to me is not on the file system I am running from (not the daemon's directory); nothing started");
 
     /* 2. CMD */
@@ -836,6 +855,9 @@ int main(int argc, char** argv) {
     int fw[] = {SIGINT, SIGTERM, SIGHUP, SIGQUIT};
     for (size_t i = 0; i < sizeof fw / sizeof fw[0]; ++i) sigaddset(&FWD, fw[i]);
     sigprocmask(SIG_BLOCK, &FWD, &old);   /* a signal during the start is passed on after it */
+    TAKE = FWD;
+    for (size_t i = 0; i < sizeof fw / sizeof fw[0]; ++i)
+        if (sigismember(&old, fw[i]) == 1) sigdelset(&TAKE, fw[i]);
     struct sigaction sa;
     memset(&sa, 0, sizeof sa);
     sa.sa_handler = on_signal;   /* no SA_RESTART: the read on events wakes up */

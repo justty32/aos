@@ -2373,15 +2373,18 @@ if libc.unshare(0x10000000 | 0x00020000) != 0:   # CLONE_NEWUSER | CLONE_NEWNS
 for f, v in (("setgroups", "deny"), ("uid_map", "0 %d 1" % uid), ("gid_map", "0 %d 1" % gid)):
     with open("/proc/self/" + f, "w") as x:
         x.write(v)
-d = os.open(sys.argv[1], os.O_PATH | os.O_DIRECTORY)
-def ok(cmd, val, aux):   # fsopen 430, fsconfig 431 (the same number on every arch)
+ds = [os.open(p, os.O_PATH | os.O_DIRECTORY) for p in sys.argv[1:3]]
+def ok(cmd, vals):   # fsopen 430, fsconfig 431 (the same number on every arch); FSCONFIG_CMD_CREATE 6
     fs = libc.syscall(430, b"overlay", 1)
     if fs < 0:
         sys.exit(4)
-    r = libc.syscall(431, fs, cmd, b"lowerdir+", val, aux)
+    r = 0
+    for val, aux in vals:
+        r = r or libc.syscall(431, fs, cmd, b"lowerdir+", val, aux)
+    r = r or libc.syscall(431, fs, 6, None, None, 0)
     os.close(fs)
     return r == 0
-print("fd" if ok(5, None, d) else "-", "plus" if ok(1, b"/proc/self/fd/%d" % d, 0) else "-")
+print("fd" if ok(5, [(None, d) for d in ds]) else "-", "plus" if ok(1, [(b"/proc/self/fd/%d" % d, 0) for d in ds]) else "-")
 """
 OVL_CAPS = []
 
@@ -2389,18 +2392,23 @@ OVL_CAPS = []
 def overlay_caps():
     """這個 Linux 的 overlay 收哪幾種一層一層的給法，照實際試出來的（不照版本號：公司 WSL 的 6.6 有 backport 進來的
     lowerdir+）：回 {"fd": SET_FD "lowerdir+" 收 O_PATH 的 fd, "plus": SET_STRING "lowerdir+" 收}；試不了回 None。
-    在另一個 python 裡開 user＋mount namespace、fsopen("overlay") 之後只做 fsconfig 那一步，不掛任何東西。"""
+    在另一個 python 裡開 user＋mount namespace、fsopen("overlay")、兩層一層一層給，一直試到 FSCONFIG_CMD_CREATE（建出一塊
+    overlay 但不 fsmount、不掛到任何地方）：6.4 以前 overlay 走舊的掛載介面，fsconfig 對任何字串鍵都先存起來回 0，到 create
+    才因為不認得 lowerdir+ 回 EINVAL，只試 fsconfig 那一步會把 plus 誤判成收（12-01 審查 M1）。"""
     if not OVL_CAPS:
-        r = subprocess.run([sys.executable, "-I", "-c", OVL_PROBE, TMP], capture_output=True, text=True, timeout=30)
+        ls = [os.path.join(TMP, "ovlprobe", n) for n in ("a", "b")]
+        for x in ls:
+            os.makedirs(x, exist_ok=True)
+        r = subprocess.run([sys.executable, "-I", "-c", OVL_PROBE] + ls, capture_output=True, text=True, timeout=30)
         w = r.stdout.split()
         OVL_CAPS.append({"fd": w[0] == "fd", "plus": w[1] == "plus"} if r.returncode == 0 and len(w) == 2 else None)
     return OVL_CAPS[0]
 
 
 def t_ovlayers():
-    """daemon 照 Linux 收哪種給法挑：fsconfig SET_FD lowerdir+（直接給 fd，6.13 起）、SET_STRING lowerdir+ /proc/self/fd/N
-    （6.8 起，也有 backport 到更舊的，例如公司 WSL 的 6.6）、都不收時一個 lowerdir 整串（≤255 字，約 14 層）；這裡的預期跟著
-    overlay_caps() 實際試出來的走，不看版本號。"""
+    """daemon 照 Linux 收哪種給法挑：fsconfig SET_FD lowerdir+（直接給 O_PATH 的 fd，6.15 起）、SET_STRING lowerdir+
+    /proc/self/fd/N（6.7 起，也有 backport 到更舊的，例如公司 WSL 的 6.6.114）、都不收時一個 lowerdir 整串（≤255 字，約 14 層）；
+    版本照 Linux 原始碼（12-01 審查 M2 更正，以前寫 6.13、6.8）。這裡的預期跟著 overlay_caps() 實際試出來的走，不看版本號。"""
     caps = overlay_caps()
     if not check("ovlayers: probed which lowerdir+ forms this Linux takes (%s)" % caps, caps is not None, caps):
         return
@@ -2451,6 +2459,26 @@ def t_ovlayers():
     check("ovlayers: a lower named with ':' and '\\' -> done, seen, ns.json keeps the name",
           r == (0, "done", "-") and results(d, "oodd") == {"/ov/odd": "ok O", "/ov/b": "ok B"} and
           row and row[0]["lower"] == [odd, bot] and row[0].get("real") == [odd, bot], (r, row))
+    # 12-01 審查 L1：第一層 overlay 不收（公司 WSL 6.6.114 上 /proc 當 lower 是 create overlay 回 EINVAL）、又是 20 層（第 3 種
+    # 一定放不下）：報的要是第一層那個真原因，第 3 種的 do not fit＋E2BIG 只附在 [...] 裡。兩種 lowerdir+ 都不收的 Linux 不驗
+    if one_by_one:
+        r = d.ctl("start " + config(d.dir, "obad", ["sleep"], ns=base_ns(d.dir) + [{"type": "overlay", "lower": ["/proc"] + lows[1:],
+                                                                                   "dst": "/ov"}]))
+        msg = r[2] or ""
+        head = msg.split(" [", 1)[0]
+        if r[0] == 0:
+            check("ovlayers: L1 /proc as the top lower of 20 -> this Linux takes it (done; nothing to check)", r == (0, "done", "-"), r)
+        elif caps["fd"]:
+            check("ovlayers: L1 /proc as the top lower of 20 -> EIO, StartFailed with the real cause (create overlay / overlay lower 1: "
+                  "Invalid argument), not do not fit", r[0] == errno.EIO and head in ("StartFailed create overlay", "StartFailed overlay lower 1")
+                  and "do not fit" not in msg and msg.endswith(": Invalid argument"), r)
+        else:
+            check("ovlayers: L1 /proc as the top lower of 20 -> EIO, StartFailed with the real cause first (lowerdir+ /proc/self/fd/N: "
+                  "create overlay or overlay lower 1, Invalid argument), the fd form's EBADF and the one-string form's do not fit "
+                  "only inside [...]", r[0] == errno.EIO and head in ("StartFailed create overlay", "StartFailed overlay lower 1") and
+                  msg.startswith(head + " [as lowerdir+ /proc/self/fd/N; the other forms failed too: lowerdir+ fd: overlay lower 1: "
+                                 "Bad file descriptor; one lowerdir string: overlay: 20 layers do not fit") and
+                  msg.endswith("): Invalid argument"), r)
     r = d.ctl("start " + config(d.dir, "o501", ["sleep"],
                                 ns=base_ns(d.dir) + [{"type": "overlay", "lower": [bot] * 501, "dst": "/ov"}]))
     check("ovlayers: 501 lowers -> EIO, ConfigBad (at most 500)", r[0] == errno.EIO and "ConfigBad" in (r[2] or "") and
@@ -6135,6 +6163,33 @@ def entry_review3(d, E):
           "with the signal still pending): passed on to CMD at once, exit 143, under 1 MiB copied after the signal",
           ok == "up" and rc == 143 and 0 < got < 1 << 20, (ok, rc, took, got, err[-300:]))
 
+    # ---- 12-01 審查 L2：呼叫者擋著 SIGTERM 起入口（遮罩跨 exec 帶進來）：ppoll 照原遮罩一直擋著它，以前就從來不轉；take_pending
+    # 也不准把它收走。CMD 先睡 1 秒再寫，SIGTERM 在它寫之前送到：之後每次 ppoll 回正數（"a"、"b"、exit 那行）都會去收一次
+    def run_blocked(script, then):
+        was = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})   # 子行程照這條執行緒的遮罩起（不用 preexec_fn）
+        try:
+            p = subprocess.Popen([E, "/usr/bin/sh", "-c", script], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                 stderr=subprocess.PIPE)
+        finally:
+            signal.pthread_sigmask(signal.SIG_SETMASK, was)
+        up = wait_for(lambda: [n for n in proc_names(d) if n.startswith("exec-%d-" % p.pid)] and "up", 10)
+        p.send_signal(signal.SIGTERM)
+        then(p)
+        try:
+            out, err = p.communicate(timeout=20)
+            rc = p.returncode
+        except subprocess.TimeoutExpired:
+            p.kill()
+            out, err = p.communicate()
+            rc = None
+        return up, rc, out, err
+    up, rc, out, err = run_blocked("sleep 1; echo a; sleep 1; echo b", lambda p: None)
+    check("entry: L2 (12-01 review) the caller started the entry with SIGTERM blocked: a SIGTERM is not passed on (CMD runs to "
+          "the end, exit 0, both lines, no note)", up == "up" and rc == 0 and out == b"a\nb\n" and err == b"", (up, rc, out, err[-300:]))
+    up, rc, out, err = run_blocked("sleep 100", lambda p: (time.sleep(0.3), p.send_signal(signal.SIGINT)))
+    check("entry: L2 ... the same with SIGTERM blocked and pending: a SIGINT after it is still passed on (exit 130)",
+          up == "up" and rc == 130, (up, rc, out, err[-300:]))
+
 
 def t_entry():
     check("entry: the entry helper is built (%s)" % ENTRY_BIN, os.access(ENTRY_BIN, os.X_OK))
@@ -6155,6 +6210,18 @@ def t_entry():
           stat.S_IMODE(st.st_mode) == 0o555 and head == b"\x7fELF", (st, head))
     check("entry: .aos/exec holds the same bytes as build/bin/aos-daemon-entry",
           st and open(E, "rb").read() == open(ENTRY_BIN, "rb").read())
+    # 12-01 審查 L6：入口寫死的 ctl、EBUSY、status aos_ctl_error（entry.c 的 CTL_* 四個 #define）跟 daemon 擺的三個宣告檔一致
+    esrc = open(os.path.join(HERE, "..", "entry", "entry.c")).read()
+    def define(n):
+        m = re.search(r'^#define %s ("?)([^"\s]+)\1\s' % n, esrc, re.M)
+        return m.group(2) if m else None
+    mine = [define("CTL_PATH"), define("CTL_BUSY"), "%s %s" % (define("CTL_ERROR_FILE"), define("CTL_ERROR_KEY"))]
+    fb = base + "/ctl/file/"
+    theirs = [read(fb + f).rstrip("\n") if os.path.exists(fb + f) else None for f in ("path", "busy", "error")]
+    check("entry: what the entry has written in (CTL_PATH, CTL_BUSY, CTL_ERROR_FILE CTL_ERROR_KEY in entry.c: %s) is what the "
+          "daemon's .aos/interfaces/aos/ctl/file/{path,busy,error} say, and the built entry has the error key in it" % mine,
+          None not in mine[:2] and None not in theirs and mine == theirs and
+          ("\n%s: " % define("CTL_ERROR_KEY")).encode() in open(ENTRY_BIN, "rb").read(), (mine, theirs))
     check("entry: .aos/interfaces/aos/exec/path says .aos/exec",
           os.path.exists(base + "/exec/path") and read(base + "/exec/path") == ".aos/exec\n")
     desc = read(base + "/description") if os.path.exists(base + "/description") else ""
