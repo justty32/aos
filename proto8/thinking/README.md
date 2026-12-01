@@ -16,6 +16,7 @@
 
 | 月份 | 份數 | 範圍 |
 |---|---|---|
+| [2026-12](2026-12/README.md) | 1 | 12-01～：不要 inst 格式？（每天一列見月份表） |
 | [2026-11](2026-11/README.md) | 142 | 11-01～11-12：試驗場、procs 合一、aos-post、aos-agent 與 loop／fsm agent、無痛遷移與 kernel／daemon、大重構、知識庫與 json 工具、self 一家與 goal、eca 與外部 MCP、kernel 條文（每天一列見月份表） |
 | [2026-10](2026-10/README.md) | 82 | 10-11 重來～10-31：inst／loop／daemon／fsm／agent 的概念與規範、JSON 入口與指示詞、命名、aos-exec 與 `.env`、10-24 的嘗試、介質、aos-tools、eca、parts 收斂（每天一列見月份表） |
 
