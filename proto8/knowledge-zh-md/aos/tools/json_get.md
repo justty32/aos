@@ -1,6 +1,6 @@
 # `knowledge/aos/tools/json_get.md` 的中文映照版，給人看；正本是 `knowledge/` 那份
 
-> 正本：`proto8/knowledge/aos/tools/json_get.md`，跟到正本 commit `fe053b828`（正本這頁最後一次改動）。英文譯成繁體中文，鍵名、指令、路徑、程式碼、錯誤代號照原樣；每個標題前一行的粗體 `#/…` 是那一節在正本裡的尋址，別頁寫的 `aos/tools/json_get.md#/…` 對的就是它。改請改正本，再照 [README](../../README.md) 的做法跟上這份。
+> 正本：`proto8/knowledge/aos/tools/json_get.md`，跟到正本 commit `b6b8c4222`（正本這頁最後一次改動）。英文譯成繁體中文，鍵名、指令、路徑、程式碼、錯誤代號照原樣；每個標題前一行的粗體 `#/…` 是那一節在正本裡的尋址，別頁寫的 `aos/tools/json_get.md#/…` 對的就是它。改請改正本，再照 [README](../../README.md) 的做法跟上這份。
 
 ---
 
@@ -59,6 +59,6 @@
 - `PointerBad`：`#` 前面沒東西，或 `#` 後面的指標不是以 `/` 開頭。
 - `PointerMissing`：沒有這個鍵或陣列項目；原因會指出缺它的那一層（`cfg.json has no zzz`）。用 `json_ls` 看上一層。路上遇到的 `$ref`/`$env` 物件不會穿過去；原因會這樣說（用 `jsonx_get` 加 `follow`）。
 - `FileMissing`：沒有這個檔案。`FileBad`：是資料夾、讀不了，或不是有效的 JSON。
-- `ArgumentsBad`：還包括 `max_bytes`、`limit` 或 `depth` 不是正整數、`key` 不是字串、`offset` 是負的、json_search 既沒給 `key` 也沒給 `value`。
+- `ArgumentsBad`：還包括 `max_bytes`、`limit` 或 `depth` 不是正整數、`key` 不是字串、`offset` 是負的、json_search 既沒給 `key` 也沒給 `value`，或給了空的 `key`。
 - `LaunchFailed`：輔助程式 `aos-json` 起不來（安裝設定問題：回報它）。`CommandFailed`：`aos-json` 失敗了但沒有原因行。
 - `WsMissing`：`aos/errors/common.md#/Codes from file work`。錯的或不認得的鍵（`ArgumentsBad`）：`aos/errors/common.md#/Codes about what you gave`。

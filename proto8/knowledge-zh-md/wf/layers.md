@@ -1,6 +1,6 @@
 # `knowledge/wf/layers.md` 的中文映照版，給人看；正本是 `knowledge/` 那份
 
-> 正本：`proto8/knowledge/wf/layers.md`，跟到正本 commit `33835099a`（正本這頁最後一次改動）。這一庫本來就是中文，內容照抄正本，標題就是尋址。改請改正本，再照 [README](../README.md) 的做法跟上這份。
+> 正本：`proto8/knowledge/wf/layers.md`，跟到正本 commit `8236c07f2`（正本這頁最後一次改動）。這一庫本來就是中文，內容照抄正本，標題就是尋址。改請改正本，再照 [README](../README.md) 的做法跟上這份。
 
 ---
 
@@ -25,6 +25,8 @@
 - 工作區的 `wf/knowledge/`＝**memory**：純知識與記錄（使用者偏好、慣例、code map、決策、踩坑、想法、驗證表、環境事實、調查筆記）。
 
 **判準一句話**：照著它**做事**的進 `workflows/`；拿來**查**、或做事時往裡**記**的進 `knowledge/`。
+
+一個工作區有好幾個 agent 時，還有第三種：工作區的 `wf/org/` 講**歸誰、做完交給誰**（有哪些位子、各管什麼、怎麼交接），不放做法、也不放記錄。從 org 範本 `$AOS_HOME/templates/orgs/basic` 抄（知識庫 `aos/orgs.md`）。
 
 舊檔常是「流程外殼包著一張記錄表或參考知識」：流程留在工作流節點，記錄與知識進 `knowledge/`，工作流用統一路徑指過去、不重抄。例：`wf/workflows/decisions.md` 只寫何時記、怎麼記，記錄在 `wf/knowledge/decisions.json#/records`。
 

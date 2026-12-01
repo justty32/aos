@@ -1,6 +1,6 @@
 # `knowledge/aos/me.md` 的中文映照版，給人看；正本是 `knowledge/` 那份
 
-> 正本：`proto8/knowledge/aos/me.md`，跟到正本 commit `76381cb2a`（正本這頁最後一次改動）。英文譯成繁體中文，鍵名、指令、路徑、程式碼、錯誤代號照原樣；每個標題前一行的粗體 `#/…` 是那一節在正本裡的尋址，別頁寫的 `aos/me.md#/…` 對的就是它。改請改正本，再照 [README](../README.md) 的做法跟上這份。
+> 正本：`proto8/knowledge/aos/me.md`，跟到正本 commit `10a3456ec`（正本這頁最後一次改動）。英文譯成繁體中文，鍵名、指令、路徑、程式碼、錯誤代號照原樣；每個標題前一行的粗體 `#/…` 是那一節在正本裡的尋址，別頁寫的 `aos/me.md#/…` 對的就是它。改請改正本，再照 [README](../README.md) 的做法跟上這份。
 
 ---
 
@@ -23,7 +23,7 @@
 - 你的系統文字：工具 `self_system`，像這樣呼叫 `{"op": "get"}`；所有呼叫和規則在 `aos/me/self_system.md`。
 - 你的對話歷史：工具 `self_history`，像這樣呼叫 `{"op": "ls"}`；所有呼叫和規則在 `aos/me/self_history.md`。
 - 你對話裡的一件工作，做完時摺成一份摘要（只有 agent-fsm）：工具 `do_task`，像這樣呼叫 `{"op": "start", "task": "..."}`；所有呼叫和規則在 `aos/me/do_task.md`。
-- 壓縮你的 agent-fsm 對話：怎麼回應 `[aos] compact:`、什麼會留下，以及 context_wrap 的控制，在 `aos/me/compact.md`；`/clear` 信（你的對話重新開始）在 `aos/me/compact.md#/clear: start the conversation over`。
+- 壓縮你的 agent-fsm 對話：怎麼回應 `[aos] compact:`、什麼會留下，以及 context_wrap 的控制，在 `aos/me/compact.md`；`/clear` 信（你的對話重新開始）在 `aos/me/compact.md#/clear: start the conversation over`；`/status`、`/usage` 和 `/exit` 信在 `aos/me/compact.md#/status, usage, exit: other slash letters`。
 - 你的 hook（你身上發生某件事時會跑的程式）：工具 `self_hook`，像這樣呼叫 `{"op": "ls"}`；所有呼叫和規則在 `aos/me/self_hook.md`。
 - 你要不要繼續：工具 `self_ctl`，像這樣呼叫 `{"op": "stop"}`；所有呼叫和規則在 `aos/me.md#/Stopping yourself: self_ctl`。
 
@@ -50,6 +50,7 @@
 - `hookeds.json`：你自己的 hook，由 `self_hook` 寫；`hookeds/<name>/`：每個 hook 自己的資料夾。
 - `subagents.json`：你自己的配額修改（`max_subagents`），當有人類設了的時候。
 - `mailbox/`：給你的信（`aos/mailbox.md`）。
+- `observed.jsonl`（agent-fsm）：每個腦的回答、每次工具呼叫各一列 JSON。腦的那一列有 `kind`（`think`，或 /compact 摘要時是 `compact`）、`letter`、`endpoint`、`model`、`reasoning_effort`、`usage`、`elapsed_ms`；工具的那一列有 `kind` `tool`、`name`、`code`、`elapsed_ms` 和幾個大小。`reasoning_effort` 是請求信送出的推理力度（kernel 回覆裡有自己的值時用那個），你的腦設定沒設時是 null。`model` 是端點包的模型名，看不出推理力度。你的身體盡力寫它（best effort）；`context_wrap` 從它讀 `usage`。
 - `tools/<name>/`：你呼叫的每個工具各有一個暫用資料夾（只有那個工具在裡面寫東西時才會建立）。
 
 哪些定義檔在這裡有你自己的複本，以及各自放什麼：`aos/definition.md#/Your own copy (overlay)`。
@@ -65,7 +66,7 @@
 - 每個部分的細節：`{"parts": ["all"]}`
 - 要一個 JSON 物件而不是文字：加上 `"json": true`
 
-十一個部分：`who`（名字、定義、工作區、stack；`parent`＝要求加你的那個人的 stack；`notify_box`＝要回報到哪裡（`subagent add` 會把它設成上層的 `<stack>/mailbox`；null＝回覆給你工作的那封信的 `reply_to`）；這兩個都是提出要求的人在 add 時寫的，不能證明是誰啟動你的；沒寫時是 null）、`state`（phase、你佇列裡的信、最後一次回覆）、`tools`、`llm`（腦的設定）、`system`（你的系統文字從哪來、大小和第一行）、`hooks`、`history`（多少則訊息、多大、最後幾則）、`mailbox`（在等的信）、`subagents`（你用 `subagent` 啟動的 agent，以及你的配額）、`resources`（限制、正在用的記憶體和 cpu 時間）、`time`（現在時間、你已經開了多久）。
+十一個部分：`who`（名字、定義、工作區、stack；`parent`＝要求加你的那個人的 stack；`notify_box`＝要回報到哪裡（`subagent add` 會把它設成上層的 `<stack>/mailbox`；null＝回覆給你工作的那封信的 `reply_to`）；這兩個都是提出要求的人在 add 時寫的，不能證明是誰啟動你的；沒寫時是 null）、`state`（phase、你佇列裡的信、最後一次回覆）、`tools`、`llm`（腦的設定）、`system`（你的系統文字從哪來、大小和第一行）、`hooks`、`history`（多少則訊息、多大、最後幾則）、`mailbox`（在等的信）、`subagents`（你用 `subagent` 啟動的 agent，以及你的配額）、`resources`（照計的對象分組的限制：每個行程、uid、整個 agent；整個 agent 用掉的記憶體、cpu 時間和行程數；例如 `limits each process: mem_mb=1024 cpu_s=60, whole agent: mem_total_mb=2048, whole uid: procs=64; whole agent uses memory 50.0 MiB, cpu 1.2 s, 3 processes`）、`time`（現在時間、你已經開了多久）。
 
 它只給事實和數字，不給建議。讀不到的部分會寫 `not available` 和原因；其他部分照樣顯示。
 

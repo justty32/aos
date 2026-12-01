@@ -1,6 +1,6 @@
 # `knowledge/aos/definition.md` 的中文映照版，給人看；正本是 `knowledge/` 那份
 
-> 正本：`proto8/knowledge/aos/definition.md`，跟到正本 commit `578a7c762`（正本這頁最後一次改動）。英文譯成繁體中文，鍵名、指令、路徑、程式碼、錯誤代號照原樣；每個標題前一行的粗體 `#/…` 是那一節在正本裡的尋址，別頁寫的 `aos/definition.md#/…` 對的就是它。改請改正本，再照 [README](../README.md) 的做法跟上這份。
+> 正本：`proto8/knowledge/aos/definition.md`，跟到正本 commit `10a3456ec`（正本這頁最後一次改動）。英文譯成繁體中文，鍵名、指令、路徑、程式碼、錯誤代號照原樣；每個標題前一行的粗體 `#/…` 是那一節在正本裡的尋址，別頁寫的 `aos/definition.md#/…` 對的就是它。改請改正本，再照 [README](../README.md) 的做法跟上這份。
 
 ---
 
@@ -36,10 +36,10 @@
 只有 agent-fsm：
 
 - `body.json`：身體，`aos-loop loop.json`。
-- `fsm.json`：四個 cell：`idle`（從佇列拿信）、`think`（問腦）、`wait`（等它的回覆）、`act`（執行工具呼叫）。
-- `idle.py`、`brain.py`、`wait.py`、`act.py`、`llm_settings.py`：那些 cell 的程式；`atomic_file.py`：idle 和 wait 共用的原子寫檔；`cell_common.py`：brain 和 act 共用的開頭幾步（讀對話歷史、選工具登記表）；`compact.py`：`/compact` 信怎麼處理，含 `before_compact`／`after_compact` hook 的規則，以及 `/clear` 信怎麼清空對話歷史（`aos/me/compact.md`）。
+- `fsm.json`：四個 cell：`idle`（從佇列拿信）、`think`（問腦）、`wait`（等它的回覆）、`act`（執行工具呼叫）。每個 cell 的 `argv` 把它的程式寫成 `{"$env": "AOS_HOME", "$path": "/lib/aos/apps/agent_fsm/idle.py"}`。
+- cell 的程式不在定義裡：它們放在 `$AOS_HOME/lib/aos/apps/agent_fsm/`，所有 agent-fsm 共用一份（範本、agent.py 裡的 `fsm=std.fsm()`、start-api 起手包的 `ann` 都指向那裡；範本只是拿來複製的）。`idle.py`、`brain.py`、`wait.py`、`act.py`、`llm_settings.py`：那些 cell 的程式；`atomic_file.py`：idle 和 wait 共用的原子寫檔；`cell_common.py`：brain 和 act 共用的開頭幾步（讀對話歷史、選工具登記表）；`compact.py`：`/compact` 信怎麼處理，含 `before_compact`／`after_compact` hook 的規則，以及 `/clear` 信怎麼清空對話歷史（`aos/me/compact.md`）；`slash.py`：`/status`、`/usage` 和 `/exit` 信的回答；`hooks.json`：cell 會觸發的 hook 點（`interfaces.json` 的 `hooks` 指向它）。
 - `subagents.json`：`max_subagents`，你同時最多能有幾個子 agent（工具 `subagent`）。
-- 定義可以一個程式都不帶：當它的 `fsm.json` 把它們寫成 `{"$env": "AOS_HOME", "$path": "/templates/agent-fsm/idle.py"}`（start-api 起手包的 `ann` 是這樣，agent.py 裡的 `fsm=std.fsm()` 也是），cell 就跑 `$AOS_HOME` 底下 agent-fsm 範本的那幾份，而它 `interfaces.json` 的 `hooks` 指向 agent-fsm 範本的 `hooks.json` 宣告，不自己帶一份。
+- 定義也可以改帶自己的一份：把那九個檔複製進去，每個 cell 的 `argv` 寫 `["python3", "idle.py"]`（相對於定義的名字），`interfaces.json` 的 `hooks` 寫 `"hooks.json"`。它的那幾份從此不跟著 `$AOS_HOME` 走；它們仍從 `$AOS_HOME/lib` import `aos.*`。
 
 只有 eca-claude（以及 eca-pi，一樣但少最後兩項）：
 

@@ -1,6 +1,6 @@
 # `knowledge/aos/eca_reading.md` 的中文映照版，給人看；正本是 `knowledge/` 那份
 
-> 正本：`proto8/knowledge/aos/eca_reading.md`，跟到正本 commit `65bb2891f`（正本這頁最後一次改動）。英文譯成繁體中文，鍵名、指令、路徑、程式碼、錯誤代號照原樣；每個標題前一行的粗體 `#/…` 是那一節在正本裡的尋址，別頁寫的 `aos/eca_reading.md#/…` 對的就是它。改請改正本，再照 [README](../README.md) 的做法跟上這份。
+> 正本：`proto8/knowledge/aos/eca_reading.md`，跟到正本 commit `b874277cd`（正本這頁最後一次改動）。英文譯成繁體中文，鍵名、指令、路徑、程式碼、錯誤代號照原樣；每個標題前一行的粗體 `#/…` 是那一節在正本裡的尋址，別頁寫的 `aos/eca_reading.md#/…` 對的就是它。改請改正本，再照 [README](../README.md) 的做法跟上這份。
 
 ---
 
@@ -36,10 +36,11 @@
 # 需要時再讀
 
 - `aos/me/self_hook.md`：掛在你自己事件上的 hook。先加入 `self_hook`。在 eca 上，`before_tool` / `after_tool` 只看得到 aos 工具，而 `before_compact` / `after_compact` 跟著 CLI 自己的壓縮（claude）。
-- `aos/clock.md`：時鐘信（先加入 `clock_register`）和 on_clock hook。
+- `aos/clock.md`：時鐘信（先加入 `clock_register`）和 on_clock hook。不要把背景 Bash 拿來當計時器或跑很久的指令：畫面關著時，它會在回合結束時被停掉（`aos/clock.md#/Doing something on a timer: which way`）。
 - `aos/me/self_system.md`、`aos/me/self_llm.md`、`aos/me/self_history.md`：你的系統文字、腦的設定和對話歷史。這三個工具在內建範本裡是關掉的；用 `self_tools` 加上它們。在 eca 上，你的腦的設定只有 `model` 和 `reasoning_effort` 有作用。
 - `aos/agents.md`：用 `agent_def` 做新的定義（先加入它）；`subagent` 工具包不在內建 eca 範本裡，所以旁支工作用你的 CLI 自己的幫手。
 - `aos/definition.md`、`aos/kits.md`：做或改定義（這是人的工作，或用 `agent_def`）。
+- `aos/orgs.md`：一個工作區有好幾個 agent 時的座位、角色卡和交接（org 範本）。
 - `aos/status.md`、`aos/world.md`、`aos/kernel.md`：daemon 的表、心裡的模型、kernel。
 - 你有的那些工具在 `aos/tools/` 底下的節點：json 工具、`index_view`、`math`、`peek_clock`、`peek_now_time`。
 

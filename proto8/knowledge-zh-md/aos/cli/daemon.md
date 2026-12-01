@@ -1,6 +1,6 @@
 # `knowledge/aos/cli/daemon.md` 的中文映照版，給人看；正本是 `knowledge/` 那份
 
-> 正本：`proto8/knowledge/aos/cli/daemon.md`，跟到正本 commit `fe053b828`（正本這頁最後一次改動）。英文譯成繁體中文，鍵名、指令、路徑、程式碼、錯誤代號照原樣；每個標題前一行的粗體 `#/…` 是那一節在正本裡的尋址，別頁寫的 `aos/cli/daemon.md#/…` 對的就是它。改請改正本，再照 [README](../../README.md) 的做法跟上這份。
+> 正本：`proto8/knowledge/aos/cli/daemon.md`，跟到正本 commit `56de0d0f2`（正本這頁最後一次改動）。英文譯成繁體中文，鍵名、指令、路徑、程式碼、錯誤代號照原樣；每個標題前一行的粗體 `#/…` 是那一節在正本裡的尋址，別頁寫的 `aos/cli/daemon.md#/…` 對的就是它。改請改正本，再照 [README](../../README.md) 的做法跟上這份。
 
 ---
 
@@ -26,7 +26,7 @@ add 會印出一個信名。loop 設定是一個有 `exec`、沒有 `argv` 的�
 
 # stop、sleep、pause、rm
 
-所有 proc 都能 stop、start、sleep、wake。stop 會寫這個 proc 的 ctl 窗口並等它結束（不會退而送 SIGTERM）：列變成 `stopped`，用 `start` 回來。sleep 送 SIGTERM（10 秒後送 SIGKILL）：列變成 `sleeping`，用 `wake` 回來。配錯對會得到 `PhaseBad`（sleep 也收 `stopping` 的列；pause／resume 只收 running 或卡住的列）；已經在那個狀態 = `NAME: already X`，以 0 結束。pause／resume 會把 `{"cmd": "pause", "seq": N}` 寫進 ctl 窗口，印出 N，然後最多等 `--timeout-s`（預設 5）讓它生效；逾時會警告並以 0 結束；要不要讀它由程式自己決定。rm 不問就卸下；stack 留著。ctl 檔名是上層寫的 loop 設定裡非空的 `ctl`，沒有就是 ctl.json。sleeping 的列會在下一次 daemon 啟動時醒來。
+所有 proc 都能 stop、start、sleep、wake。stop 會寫這個 proc 的 ctl 窗口並等它結束（不會退而送 SIGTERM）：列變成 `stopped`，用 `start` 回來。sleep 送 SIGTERM（10 秒後送 SIGKILL）：列變成 `sleeping`，用 `wake` 回來。配錯對會得到 `PhaseBad`（sleep 也收 `stopping` 的列；pause／resume 只收 running 或卡住的列）；已經在那個狀態 = `NAME: already X`，以 0 結束。pause／resume 會把 `{"cmd": "pause", "seq": N}` 寫進 ctl 窗口，印出 N，然後最多等 `--timeout-s`（預設 5）讓它生效；逾時會警告並以 0 結束；要不要讀它由程式自己決定。rm 不問就卸下；stack 留著。`aos-daemon-ctl -d D leftovers [-j]` 列出 `D/procs/` 裡沒有任何一列在用的資料夾（rm 留下的 stack）：NAME、LAST_CHANGE（UTC）、PATH；它什麼都不刪，用同樣的名字和 stack 做 add 會重新用上其中一個。ctl 檔名是上層寫的 loop 設定裡非空的 `ctl`，沒有就是 ctl.json。sleeping 的列會在下一次 daemon 啟動時醒來。
 
 **`#/Letters, waiting and the kernel`**
 

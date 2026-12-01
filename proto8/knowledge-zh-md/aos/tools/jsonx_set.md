@@ -1,6 +1,6 @@
 # `knowledge/aos/tools/jsonx_set.md` 的中文映照版，給人看；正本是 `knowledge/` 那份
 
-> 正本：`proto8/knowledge/aos/tools/jsonx_set.md`，跟到正本 commit `fe053b828`（正本這頁最後一次改動）。英文譯成繁體中文，鍵名、指令、路徑、程式碼、錯誤代號照原樣；每個標題前一行的粗體 `#/…` 是那一節在正本裡的尋址，別頁寫的 `aos/tools/jsonx_set.md#/…` 對的就是它。改請改正本，再照 [README](../../README.md) 的做法跟上這份。
+> 正本：`proto8/knowledge/aos/tools/jsonx_set.md`，跟到正本 commit `b6b8c4222`（正本這頁最後一次改動）。英文譯成繁體中文，鍵名、指令、路徑、程式碼、錯誤代號照原樣；每個標題前一行的粗體 `#/…` 是那一節在正本裡的尋址，別頁寫的 `aos/tools/jsonx_set.md#/…` 對的就是它。改請改正本，再照 [README](../../README.md) 的做法跟上這份。
 
 ---
 
@@ -29,7 +29,7 @@
 
 `aos/tools/json_get.md#/json_get, json_ls, json_search: errors` 和 `aos/tools/json_set.md#/json_set, json_add, json_del: errors` 裡的代號都適用（`KeyExists` 只在 jsonx_add）。另外：
 
-- `ArgumentsBad`：`value`、`text`、`from` 不是剛好一個（set、add；在 multi_set 的某一項裡，就是那一項的 `[error]` 行）；`up` 搭配 `follow` 或 `resolve`（search）。
+- `ArgumentsBad`：`value`、`text`、`from` 不是剛好一個（set、add；在 multi_set 的某一項裡，就是那一項的 `[error]` 行）；`up` 搭配 `follow` 或 `resolve`，或 `key` 是空的（search）。
 - `TextBad`：`text` 不是 JSON；原因裡有解析錯誤。
 - `FollowMissing`（只有 set、add、del；沒有 `follow` 時讀取會得到 `PointerMissing`）：路上有一個 `$ref`/`$env` 物件；給 `"follow": true`，或指向那個指令本身來取代它。
 - `DirectiveBad`：`$ref` 讀不了、指向不存在的地方或繞成一圈；有 `resolve` 時，某個 `$env` 沒設。

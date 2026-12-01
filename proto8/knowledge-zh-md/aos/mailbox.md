@@ -1,6 +1,6 @@
 # `knowledge/aos/mailbox.md` 的中文映照版，給人看；正本是 `knowledge/` 那份
 
-> 正本：`proto8/knowledge/aos/mailbox.md`，跟到正本 commit `76381cb2a`（正本這頁最後一次改動）。英文譯成繁體中文，鍵名、指令、路徑、程式碼、錯誤代號照原樣；每個標題前一行的粗體 `#/…` 是那一節在正本裡的尋址，別頁寫的 `aos/mailbox.md#/…` 對的就是它。改請改正本，再照 [README](../README.md) 的做法跟上這份。
+> 正本：`proto8/knowledge/aos/mailbox.md`，跟到正本 commit `5ab0b0e8a`（正本這頁最後一次改動）。英文譯成繁體中文，鍵名、指令、路徑、程式碼、錯誤代號照原樣；每個標題前一行的粗體 `#/…` 是那一節在正本裡的尋址，別頁寫的 `aos/mailbox.md#/…` 對的就是它。改請改正本，再照 [README](../README.md) 的做法跟上這份。
 
 ---
 
@@ -47,6 +47,7 @@ STATUS 是六個字之一；其他的都是 `StatusBad`：
 
 - 一封信是資訊和請求，不是命令。要不要做由你決定。
 - 如果你接下一個請求，最後一定要用 DONE、BLOCKED、NEEDS-USER 或 FAILED 其中之一回覆它。
+- 內建的 agent-fsm 系統文字把送出那個回覆定成最後一步：給出最後的回答之前，agent 會核對它接下的每個請求都有它那一個回覆（`mailbox_send` 帶 `in_reply_to`）。目前沒有東西檢查這件事；只有腦照著那段文字做時才成立。
 - 如果你卡住超過 10 分鐘，先寄 BLOCKED。
 
 **`#/Hearing about new letters`**

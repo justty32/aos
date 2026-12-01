@@ -1,6 +1,6 @@
 # `knowledge/aos/packs.md` 的中文映照版，給人看；正本是 `knowledge/` 那份
 
-> 正本：`proto8/knowledge/aos/packs.md`，跟到正本 commit `c7bc08dae`（正本這頁最後一次改動）。英文譯成繁體中文，鍵名、指令、路徑、程式碼、錯誤代號照原樣；每個標題前一行的粗體 `#/…` 是那一節在正本裡的尋址，別頁寫的 `aos/packs.md#/…` 對的就是它。改請改正本，再照 [README](../README.md) 的做法跟上這份。
+> 正本：`proto8/knowledge/aos/packs.md`，跟到正本 commit `c74a56b41`（正本這頁最後一次改動）。英文譯成繁體中文，鍵名、指令、路徑、程式碼、錯誤代號照原樣；每個標題前一行的粗體 `#/…` 是那一節在正本裡的尋址，別頁寫的 `aos/packs.md#/…` 對的就是它。改請改正本，再照 [README](../README.md) 的做法跟上這份。
 
 ---
 
@@ -35,7 +35,7 @@
 
 你的工具是一包一包註冊的：每個工具包是 $AOS_HOME/lib/packs/<pack>.json 裡的一份工具清單，而定義的 tools.json 用 "$override" 把它要的工具包疊起來。agent-fsm 有十一個工具包（look、change、delete、shell、gadgets、todo、self、mailbox、goal、json、index），其中四個 self 工具是關掉的：共 36 個工具。self 工具包裡只開了 self_tools 和 self_state；需要時自己加入 self_llm、self_system、self_history 或 self_ctl：self_tools {"op": "add", "path_json": {"$env": "AOS_HOME", "$path": "/lib/tools/agent/self_llm"}}。另外還有四個可選的工具包，不在任何內建範本（agent-fsm 或 eca）裡：events、subagent、def 和 jsonx。配給包（aos/kits.md）還會用到 comm 工具包（看板：你在做什麼、在等誰）。eca-claude 有五個（gadgets、self、mailbox、json、index；沒有 look、change、delete、shell、subagent、goal 或 todo 工具包：它的 CLI 有自己的檔案工具、shell、幫手、目標和待辦清單；也沒有 events、def 或 jsonx 工具包），並關掉 do_task（只有 agent-fsm）以及跟 agent-fsm 一樣的四個 self 工具（self_llm、self_system、self_history、self_ctl）：共 18 個工具；eca-pi 的清單一樣。在 eca 上，需要 events、def 或 jsonx 的某個工具時，自己一次加一個：self_tools {"op": "add", "path_json": {"$env": "AOS_HOME", "$path": "/lib/tools/agent/self_hook"}}（clock_register、agent_def 和 tools_def 也在 /lib/tools/agent/ 裡；jsonx 的工具在 /lib/tools/aos/ 裡，像 /lib/tools/aos/jsonx_get）。eca 的子 agent（tools_sub.json）沒有 jsonx。還有一個工具包 kernel_gate，不在任何內建定義裡：用 self_tools 自己加入它的工具（`aos/kernel.md#/Being a kernel yourself: kernel_gate`）。
 
-還有一個可選的工具包 ws-write（工具 ws_write），只在你自己的工作區裡寫文字檔（建立、附加、替換；每次呼叫 262144 位元組；在你自己的 stack 或定義裡的路徑、其他 agent 的 stack，或任何 .stack 資料夾都會被拒絕）。它不在任何內建定義裡；定義要在它的 "$override" 裡加上 lib/packs/ws-write.json。
+還有一個可選的工具包 ws-write（工具 ws_write），只在你自己的工作區裡寫文字檔（建立、附加、替換；每次呼叫 262144 位元組；在你自己的 stack 裡的路徑、其他 agent 的 stack，或任何 .stack 資料夾都會被拒絕（`PathBad`）；你自己的定義資料夾也一樣，ws_write 從 daemon 的表上找到它（沒有 daemon、或表上沒有你那一列時，它分不出來，就不查）；daemon 的表讀不了 = `TableBad`）。它不在任何內建定義裡；定義要在它的 "$override" 裡加上 lib/packs/ws-write.json。
 
 一個工具包的代價：你有的每個工具包，都會隨著每次對你的腦提問一起送出（每個工具的名字、說明和參數）。每個工具包送出時的字元數：
 
@@ -47,17 +47,17 @@
 | shell | 2 | 1,006 |
 | gadgets | 4 | 1,615 |
 | todo | 1 | 1,032 |
-| self | 6 | 5,439 |
+| self | 6 | 5,611 |
 | mailbox | 3 | 2,367 |
 | goal | 1 | 865 |
-| json | 9 | 5,856 |
+| json | 9 | 5,906 |
 | index | 1 | 998 |
 | events（可選） | 2 | 10,263 |
-| subagent（可選） | 3 | 10,940 |
+| subagent（可選） | 3 | 11,435 |
 | def（可選） | 2 | 6,427 |
-| jsonx（可選） | 8 | 11,961 |
+| jsonx（可選） | 8 | 12,011 |
 | comm（可選） | 5 | 6,120 |
-| ws-write（可選） | 1 | 1,067 |
+| ws-write（可選） | 1 | 1,200 |
 | kernel_gate（可選） | 1 | 1,442 |
 
 怎麼加入一個工具包：做定義的人在它 tools.json 的 "$override" 裡加一項，例如 {"$env": "AOS_HOME", "$path": "/lib/packs/subagent.json"}；配給包也可以加（aos/kits.md）。在做定義時就加，不要在 agent 跑的時候加：self_tools add 一次只加一個工具，而你工具清單的每次改動，都會讓腦失去你對話開頭的快取。
@@ -66,6 +66,8 @@
 - 替你自己關掉一個工具：self_tools {"op": "rm", "name": "shell"}。
 - 要關掉整個工具包，就把它從定義 tools.json 的 "$override" 清單裡移掉（這是人或定義的改動，不是一次工具呼叫）。
 - 說明開頭是 `[MCP server NAME]` 的工具，來自外部的 MCP server，不是內建工具包：`aos/cli/mcp_import.md#/Where an external tool comes from`。
+- `"$override"` 裡的工具包檔不見或壞掉（不存在、不是 JSON 或不是物件、有解不開的指示詞（directive））時，只丟掉它自己的工具；其他工具照常能用。stderr 會有一行警告（`pack <file> (from <file>#/$override/<i>) skipped (...)`），`self_tools` `{"op": "ls"}` 會顯示一行 `!<file>`，帶 `broken pack:` 和原因（`ls --json` 不會）。修好那個檔，或把它從 `"$override"` 拿掉。`$override` 檔互相繞成一圈、或登記表檔本身（最上面那個）壞掉，仍然是整個失敗。
+- eca：你自己 stack 裡的 `tools.json` 本身壞掉時，你會拿到定義的工具（mailbox 和其他基本工具照常能用）和一行警告；你加的工具要等那個檔修好、或 `aos-agent tools reset` 之後才回來。agent-fsm 還沒有這種退路。
 
 **`#/look`**
 
@@ -155,7 +157,7 @@
 
 # comm
 
-工具包 comm：看板（board），是你 stack 上一則簡短的公開便條，寫你在做什麼、在等誰，讓別人（以及使用者的總覽頁）在寄信給你之前可以先讀：board_set（貼出你的看板：狀態 here、busy、dnd 或 away，你在做什麼，什麼時候回來）、board_clear（撤下）、board_wait（加入或移除一行你在等誰）、board_read（讀一塊看板：某個 agent 的、使用者的或你自己的）和 board_ls（你 daemon 的表上的每一個）。不在任何內建定義裡；配給包會加入它（aos/kits.md）。這些工具還沒有自己的頁面：每個工具的說明會講怎麼呼叫。
+工具包 comm：看板（board），是你 stack 上一則簡短的公開便條，寫你在做什麼、在等誰，讓別人（以及使用者的總覽頁）在寄信給你之前可以先讀：board_set（貼出你的看板：狀態 here、busy、dnd 或 away，你在做什麼，什麼時候回來）、board_clear（撤下）、board_wait（加入或移除一行你在等誰）、board_read（讀一塊看板：某個 agent 的、使用者的或你自己的）和 board_ls（你 daemon 的表上的每一個；`{"scope": "deep"}` 連下面的表也走過；人用：`aos-comm -d <root stack> board ls --deep`）。不在任何內建定義裡；配給包會加入它（aos/kits.md）。這些工具還沒有自己的頁面：每個工具的說明會講怎麼呼叫。
 
 **`#/index`**
 

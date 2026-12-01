@@ -1,10 +1,10 @@
 # `knowledge/wf/source.md` 的中文映照版，給人看；正本是 `knowledge/` 那份
 
-> 正本：`proto8/knowledge/wf/source.md`，跟到正本 commit `33835099a`（正本這頁最後一次改動）。這一庫本來就是中文，內容照抄正本，標題就是尋址。改請改正本，再照 [README](../README.md) 的做法跟上這份。
+> 正本：`proto8/knowledge/wf/source.md`，跟到正本 commit `e8439c021`（正本這頁最後一次改動）。這一庫本來就是中文，內容照抄正本，標題就是尋址。改請改正本，再照 [README](../README.md) 的做法跟上這份。
 
 ---
 
-這一庫的內容從哪裡來、哪些沒帶進來。併入的經過與之後每一塊的搬遷紀錄在 aos repo 的 `proto8/thinking/2026-11/13/workflows-into-aos.md`。第 3、4 塊太大，拆在 `source/block-3.json`、`source/block-4.json`，`blocks` 裡原位放 `$ref`。
+這一庫的內容從哪裡來、哪些沒帶進來。併入的經過與之後每一塊的搬遷紀錄在 aos repo 的 `proto8/thinking/2026-11/13/workflows-into-aos.md`。第 3、4 塊太大，拆在 `source/block-3.md`、`source/block-4.md`，`blocks` 裡原位放 `$ref`。
 
 # commit_ids
 
@@ -215,10 +215,10 @@
   ]
  },
  {
-  "$ref": "source/block-3.json"
+  "$ref": "source/block-3.md"
  },
  {
-  "$ref": "source/block-4.json"
+  "$ref": "source/block-4.md"
  }
 ]
 ```

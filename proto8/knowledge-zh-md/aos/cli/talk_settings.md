@@ -1,6 +1,6 @@
 # `knowledge/aos/cli/talk_settings.md` 的中文映照版，給人看；正本是 `knowledge/` 那份
 
-> 正本：`proto8/knowledge/aos/cli/talk_settings.md`，跟到正本 commit `fe053b828`（正本這頁最後一次改動）。英文譯成繁體中文，鍵名、指令、路徑、程式碼、錯誤代號照原樣；每個標題前一行的粗體 `#/…` 是那一節在正本裡的尋址，別頁寫的 `aos/cli/talk_settings.md#/…` 對的就是它。改請改正本，再照 [README](../../README.md) 的做法跟上這份。
+> 正本：`proto8/knowledge/aos/cli/talk_settings.md`，跟到正本 commit `37a101e9a`（正本這頁最後一次改動）。英文譯成繁體中文，鍵名、指令、路徑、程式碼、錯誤代號照原樣；每個標題前一行的粗體 `#/…` 是那一節在正本裡的尋址，別頁寫的 `aos/cli/talk_settings.md#/…` 對的就是它。改請改正本，再照 [README](../../README.md) 的做法跟上這份。
 
 ---
 
@@ -18,13 +18,16 @@
 aos-agent say -t bob "what time is it"     # prints the letter name
 aos-agent listen -t bob --timeout-s 60     # waits for the answer, prints its text
 aos-agent listen -t bob --letter NAME      # waits for the answer to that letter
+aos-agent listen -t bob --letter NAME --mailbox "$AOS_STACK/mailbox"   # also ends on a letter that answers it
 aos-agent listen -t bob --last 3           # blocks: == #N, > question, answer
 aos-agent listen -t bob --follow           # new exchanges as they come
 ```
 
-say：字詞用空格接起來；沒有字詞或給 `-` 就讀 stdin；stdin 是終端機又沒有字詞 = `ArgumentsBad`。暫停或睡著的 agent 仍會把訊息排進佇列。`--from WHO`（say 和 chat）指定寄件人；沒給時，寄件人是 stack 裡有 `$AOS_STACK` 的那個 agent，不然就是你的登入名。只有 eca agent（有 `cli.json` 的定義）會拿到這個名字；畫面開著的 claude 身體會顯示它，並把這則訊息當成不是它的使用者打的（要以它的使用者身分講話，就打開畫面直接打字）。名字必須是一行、最多 64 個字元、不含 `" < > &`，不然 `ArgumentsBad`。沒設時限的 listen 可能永遠等下去；`--timeout-s S`（`0` = 不限）或 `--timeout-cycles N` 時間到就放棄，回 `AnswerMissing`。`--follow`（`-f`）有沒有 `--last` 都能用。不要把時限跟 `--last` 或 `--follow` 一起用。follow 中按 Ctrl-C 會 exit 0；等待中按則 exit 130。`aos-agent ask -t bob "what time is it"` 是一步做完 say 再 listen（像 subagent 工具的 op ask）：stdout 只有回覆，預設不限時（`--timeout-s S`，`0` = 不限，或 `--timeout-cycles N`），放棄時回 `AnswerMissing`。ask 等的是它自己那封信的回覆，所以同時跟同一個 agent 講話的其他人各拿各的回覆；一則回覆對應好幾封信時，會印給每個發問的人。ask 等待中按 Ctrl-C 會 exit 130；信已經寄出，stderr 會寫出信名：之後用 `aos-agent listen -t bob --letter NAME` 讀回覆。
+say：字詞用空格接起來；沒有字詞或給 `-` 就讀 stdin；stdin 是終端機又沒有字詞 = `ArgumentsBad`。暫停或睡著的 agent 仍會把訊息排進佇列。`--from WHO`（say 和 chat）指定寄件人；沒給時，寄件人是 stack 裡有 `$AOS_STACK` 的那個 agent，不然就是你的登入名。寄件人是別的 agent、或給了 `--from` 時，文字開頭會是 `[say from NAME] `（say、ask 和 chat；subagent 的 `say` / `ask`、以及 agent 在自己的 shell 裡打 `aos-agent say` 也一樣），agent-fsm 和 eca 都是。沒有這個開頭的文字，是人在終端機打的。eca agent（有 `cli.json` 的定義）還會在信裡拿到這個名字；畫面開著的 claude 身體會顯示它，並把這則訊息當成不是它的使用者打的（要以它的使用者身分講話，就打開畫面直接打字）。名字必須是一行、最多 64 個字元、不含 `" < > &`，不然 `ArgumentsBad`。沒設時限的 listen 可能永遠等下去；`--timeout-s S`（`0` = 不限）或 `--timeout-cycles N` 時間到就放棄，回 `AnswerMissing`。`--follow`（`-f`）有沒有 `--last` 都能用。不要把時限跟 `--last` 或 `--follow` 一起用。follow 中按 Ctrl-C 會 exit 0；等待中按則 exit 130。`aos-agent ask -t bob "what time is it"` 是一步做完 say 再 listen（像 subagent 工具的 op ask）：stdout 只有回覆，預設不限時（`--timeout-s S`，`0` = 不限，或 `--timeout-cycles N`），放棄時回 `AnswerMissing`。ask 等的是它自己那封信的回覆，所以同時跟同一個 agent 講話的其他人各拿各的回覆；一則回覆對應好幾封信時，會印給每個發問的人。ask 等待中按 Ctrl-C 會 exit 130；信已經寄出，stderr 會寫出信名：之後用 `aos-agent listen -t bob --letter NAME` 讀回覆。
 
 `listen --letter NAME` 等那封信（say 印出的名字）的回覆。沒給 `--letter`：等佇列裡還在的最新那封信，沒有就等 agent 拿走了還沒回覆的最後一封，再沒有就給最新的回覆。`LetterDropped`（ask、chat、listen）：agent 丟掉了那封信（不是有效訊息、被 `before_queue` hook 擋下，或 eca agent 的 CLI 在拿走信之後失敗），不會回覆；再說一次。身體還不會記錄信名的 agent（對話歷史裡沒有 `aos` 鍵）用舊方式對應，也就是最新的回覆，並在 stderr 印一則警告。
+
+`--mailbox DIR`（listen 和 ask，只在等待時；不能跟 `--last` / `--follow` 一起用）：也盯著那個信箱。裡面出現一封 `in_reply_to` 是正在等的那封信的信，就結束等待、exit 0；用 mailbox_send 回覆（例如 BLOCKED）的 agent 就是這樣被看到的。stdout 是一行 `[aos] listen: NAME answered LETTER with a letter in DIR, not with a reply: STATUS "TITLE" (letter X; it stays there, read it with mailbox_read)`，接著是那封信的內文。信留在信箱裡。還不存在的資料夾會一直盯到它出現。DIR 是空的 = `ArgumentsBad`。
 
 **`#/chat and screens`**
 

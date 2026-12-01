@@ -1,6 +1,6 @@
 # `knowledge/aos/world.md` 的中文映照版，給人看；正本是 `knowledge/` 那份
 
-> 正本：`proto8/knowledge/aos/world.md`，跟到正本 commit `fe053b828`（正本這頁最後一次改動）。英文譯成繁體中文，鍵名、指令、路徑、程式碼、錯誤代號照原樣；每個標題前一行的粗體 `#/…` 是那一節在正本裡的尋址，別頁寫的 `aos/world.md#/…` 對的就是它。改請改正本，再照 [README](../README.md) 的做法跟上這份。
+> 正本：`proto8/knowledge/aos/world.md`，跟到正本 commit `e3edcb02d`（正本這頁最後一次改動）。英文譯成繁體中文，鍵名、指令、路徑、程式碼、錯誤代號照原樣；每個標題前一行的粗體 `#/…` 是那一節在正本裡的尋址，別頁寫的 `aos/world.md#/…` 對的就是它。改請改正本，再照 [README](../README.md) 的做法跟上這份。
 
 ---
 
@@ -34,7 +34,7 @@
 
 ## 時間
 
-- 這棵樹有一個時鐘，像板子上的晶振：設了 `AOS_CLOCK` 時，它指名一個檔案，裡面放一個整數，就是目前的週期。根 daemon 用它 `procs` 裡一個普通的 `_clock` 列推進它；子 daemon 通常沒有時鐘列，跟著根的時鐘走。
+- 這棵樹有一個時鐘，像板子上的晶振：設了 `AOS_CLOCK` 時，它指名一個檔案，裡面放一個整數，就是目前的週期。根 daemon 用它 `procs` 裡一個普通的 `_clock` 列推進它；子 daemon 通常沒有時鐘列，跟著根的時鐘走。要開一個，複製 `$AOS_HOME/templates/daemons/daemon-sub`（沒有 `_clock` 列；它的 `.env` 只設 `AOS_HOME`，所以 `AOS_CLOCK` 和 `AOS_LLM_KERNEL` 來自上一層的 daemon）。
 - proc 之間，等待用週期寫：`subagent` 的 ask 收 `timeout_cycles` 而不是 `timeout_s`（給一個，不要兩個都給）。有時鐘時，等待在那麼多個週期後結束；時鐘暫停或樹在睡時，時間不會走，等待也不會逾時。
 - 沒有時鐘（沒設 `AOS_CLOCK`）：週期退回用真實時間，1 個週期 = `AOS_CLOCK_INTERVAL` ms（預設 1000）。這是給等待用的；`on_clock` hook 需要時鐘，沒有就不跑。
 - 等人、等外部服務、等 Linux 程序，仍然用秒或毫秒。

@@ -1,6 +1,6 @@
 # `knowledge/aos/tools_def.md` 的中文映照版，給人看；正本是 `knowledge/` 那份
 
-> 正本：`proto8/knowledge/aos/tools_def.md`，跟到正本 commit `fe053b828`（正本這頁最後一次改動）。英文譯成繁體中文，鍵名、指令、路徑、程式碼、錯誤代號照原樣；每個標題前一行的粗體 `#/…` 是那一節在正本裡的尋址，別頁寫的 `aos/tools_def.md#/…` 對的就是它。改請改正本，再照 [README](../README.md) 的做法跟上這份。
+> 正本：`proto8/knowledge/aos/tools_def.md`，跟到正本 commit `e3edcb02d`（正本這頁最後一次改動）。英文譯成繁體中文，鍵名、指令、路徑、程式碼、錯誤代號照原樣；每個標題前一行的粗體 `#/…` 是那一節在正本裡的尋址，別頁寫的 `aos/tools_def.md#/…` 對的就是它。改請改正本，再照 [README](../README.md) 的做法跟上這份。
 
 ---
 
@@ -72,4 +72,4 @@ fn.main(mul)
 - `python3 tool.py --compile [LOCATION]` 編譯 `tool.py` 並寫出 `_tooldef` 和 `_metainfo`（資料夾得到兩個檔案；`FILE.json#/POINTER` 得到兩個鍵）；`--dry-run` 把兩者印成一個 JSON 物件，什麼都不寫；`--tooldef` / `--metainfo` 印出其中一個。
 
 
-在 agent.py 裡，同一個函式可以直接放進 `tools=[..., add]`（而 `@fn.hook("before_tool", ...)` 函式放進 `hooks=[...]`）：編譯時會把每一個拉出來，放到定義夾的 `fn/<name>.py`，並讓 `tools.json` / `hookeds.json` 指向它。它只能用內建函式、它自己的變數、`fn` 和 agent.py 最上面 import 的模組；它裡面的相對路徑從 `fn/` 開始。見 templates/agent-python/README.md，"Functions as tools and hooks"。
+在 agent.py 裡，同一個函式可以直接放進 `tools=[..., add]`（而 `@fn.hook("before_tool", ...)` 函式放進 `hooks=[...]`）：編譯時會把每一個拉出來，放到定義夾的 `fn/<name>.py`，並讓 `tools.json` / `hookeds.json` 指向它。它只能用內建函式、它自己的變數、`fn` 和 agent.py 最上面 import 的模組；它裡面的相對路徑從 `fn/` 開始。見 templates/agents/agent-python/README.md，"Functions as tools and hooks"。

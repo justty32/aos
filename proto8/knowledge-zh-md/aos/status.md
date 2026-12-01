@@ -1,6 +1,6 @@
 # `knowledge/aos/status.md` 的中文映照版，給人看；正本是 `knowledge/` 那份
 
-> 正本：`proto8/knowledge/aos/status.md`，跟到正本 commit `fe053b828`（正本這頁最後一次改動）。英文譯成繁體中文，鍵名、指令、路徑、程式碼、錯誤代號照原樣；每個標題前一行的粗體 `#/…` 是那一節在正本裡的尋址，別頁寫的 `aos/status.md#/…` 對的就是它。改請改正本，再照 [README](../README.md) 的做法跟上這份。
+> 正本：`proto8/knowledge/aos/status.md`，跟到正本 commit `6f7f32352`（正本這頁最後一次改動）。英文譯成繁體中文，鍵名、指令、路徑、程式碼、錯誤代號照原樣；每個標題前一行的粗體 `#/…` 是那一節在正本裡的尋址，別頁寫的 `aos/status.md#/…` 對的就是它。改請改正本，再照 [README](../README.md) 的做法跟上這份。
 
 ---
 
@@ -22,7 +22,7 @@ Phase：
 | `stopping` | 正在做完目前這一輪再停 | 等 |
 | `stuck` | 活著，但它沒有及時回應控制請求（stop、pause ...）：只有在那一列設了 `stuck_after_cycles`／`stuck_after_ms` 時才會（沒設或 0 = 永不 stuck）。`reason` 寫著 `control window has not been answered within N cycles`。通常是某一步很長，或身體卡住了。它一回應就變回 `running`。daemon 只是標記它，除非那一列有 `restart_on_stuck`：這時它會被重新啟動，試 3 次都沒回應就停掉 | 等；指令把它當成 `running`。如果一直 stuck，告訴人（他們可以 `sleep` 或 `rm` 它） |
 
-一列不見了：那個 proc 做完了（結束碼 0）或被移除了（`rm`）。`rm` 保留它的 stack（只有帶 purge 的 `rm` 才刪掉）；用同一個 stack 再加回來，就會接上它。`ask` 之後，不見的列會顯示成 `InstanceMissing`。
+一列不見了：那個 proc 做完了（結束碼 0）或被移除了（`rm`）。`rm` 保留它的 stack（只有帶 purge 的 `rm` 才刪掉）；用同一個 stack 再加回來，就會接上它。留下來的 stack 沒有記號；怎麼找：`aos/agents/subagent.md`。`ask` 之後，不見的列會顯示成 `InstanceMissing`。
 
 `queue N`：它的 queue 裡有幾封信在等。`queue 0` 加上 phase `running` 表示閒著。
 

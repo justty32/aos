@@ -15,7 +15,9 @@ eca-aos-kb 的工作筆記：使用者交代的知識庫（proto8/knowledge/）�
 3. **改的句子不標記；拿不準的補上**（2026-11-22）：「改的句子不用標那個，這種東西都刪掉。拿不準的都補上。」
    - 改過的句子不加「since 2026-11-22」「no longer」「used to」這類話，只寫現況。
    - 回報時列成「拿不準」的缺漏，下一次就補上，不要一直留著。
-4. **中文映照版不碰**（2026-11-22）：「kb-zn不用管」——`proto8/knowledge-zh-md/` 不讀、不改、不跟著同步。
+4. **中文映照版不碰**（2026-11-22）：「kb-zn不用管」——改英文正本時，`proto8/knowledge-zh-md/` 不讀、不改、不跟著同步。
+   - 例外：eca-aos 派「中文版跟上」的線時照做。依據是同日的另一條規矩：使用者 11-22「可以的話我是希望knowledge zh md能夠跟上最新的」、「都先按照推薦」，寫在 knowledge-zh-md/README「怎麼跟上一頁」與 wf user/02「收工」。
+   - 12-01 線 `eca-aos-kb-1201` 是第一次照這個例外做。
 5. **知識庫使用感想的改法照我的推薦定**（2026-11-22）：「我人還在外面玩，總之先按推薦做」。依據是 [proposals/kb-feedback-1122.md](proposals/kb-feedback-1122.md)，裁定如下：
    - 頁太密＝1c：每頁開頭寫三到五行重點，內文一行只講一件事；不一次改完，用到哪頁才改哪頁。
    - fsm／eca 交錯＝先做 2c，寫一頁 `aos/eca_reading.md`，告訴 eca 該讀哪些、哪些可以跳過；2a 跟著題 1 一起改，同一個主題裡先寫 eca 那行、再寫 agent-fsm 那行，兩邊都適用的放最後。
@@ -61,6 +63,8 @@ eca-aos-kb 的工作筆記：使用者交代的知識庫（proto8/knowledge/）�
 - 11-25 線 `eca-aos-kb-1125i`（templates 9178c40793）：`aos/me/compact.md` 的 hooks 那條後面，補了一條指向 compact 範例 handler。
   - 措辭：eca 那邊寫成「為 eca-claude 寫的、測試只跑 agent-fsm」，沒寫成驗過。
   - 順手補了 agent-fsm 的 before_compact 也收 `restore`（對過 compact.py 第 43 行）。
+- 12-01 線 `eca-aos-kb-1201`：中文版知識庫跟上（36 stale＋1 missing → 0）。分四批交給 general-purpose 子 agent 譯，只改對應的行；我自己重跑查法、對過 org 的譯名、查過被點名的英文句。
+  - 英文版待修（回報了、沒改）：`aos/definition.md`「copy those nine files」現在是十個檔（九支 .py＋hooks.json）。是我在 10a3456ec 補 slash.py 時沒改數字。
 - 我的信箱回信地址：eca-aos 在 `/home/guanyu/aos-home/.stack/procs/repo-aos/procs/eca-aos/mailbox`（stack 11-24 搬家後）。
 
 # 下次照做

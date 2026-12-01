@@ -1,6 +1,6 @@
 # `knowledge/aos/cli/clock.md` 的中文映照版，給人看；正本是 `knowledge/` 那份
 
-> 正本：`proto8/knowledge/aos/cli/clock.md`，跟到正本 commit `fe053b828`（正本這頁最後一次改動）。英文譯成繁體中文，鍵名、指令、路徑、程式碼、錯誤代號照原樣；每個標題前一行的粗體 `#/…` 是那一節在正本裡的尋址，別頁寫的 `aos/cli/clock.md#/…` 對的就是它。改請改正本，再照 [README](../../README.md) 的做法跟上這份。
+> 正本：`proto8/knowledge/aos/cli/clock.md`，跟到正本 commit `74bedc157`（正本這頁最後一次改動）。英文譯成繁體中文，鍵名、指令、路徑、程式碼、錯誤代號照原樣；每個標題前一行的粗體 `#/…` 是那一節在正本裡的尋址，別頁寫的 `aos/cli/clock.md#/…` 對的就是它。改請改正本，再照 [README](../../README.md) 的做法跟上這份。
 
 ---
 
@@ -8,7 +8,7 @@
 
 # 時鐘與它的信
 
-root daemon 的 `_clock` 那一列每秒推進一個時鐘檔；旁邊有一份登記表，每 N 個週期、只一次、或在牆上時間（wall-clock）的某些時刻寄信。agent 改用工具 `peek_clock` 和 `clock_register`（`aos/clock.md`）。
+root daemon 的 `_clock` 那一列每秒推進一個時鐘檔；旁邊有一份登記表，每 N 個週期、只一次、或在牆上時間（wall-clock）的某些時刻寄信。agent 改用工具 `peek_clock` 和 `clock_register`（`aos/clock.md`）。子 daemon 沒有 `_clock` 列（範本 `daemon-sub`）。
 
 **`#/aos-clock: one cycle forward`**
 

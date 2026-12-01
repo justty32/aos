@@ -1,10 +1,10 @@
 # `knowledge/aos/kernel.md` 的中文映照版，給人看；正本是 `knowledge/` 那份
 
-> 正本：`proto8/knowledge/aos/kernel.md`，跟到正本 commit `c7bc08dae`（正本這頁最後一次改動）。英文譯成繁體中文，鍵名、指令、路徑、程式碼、錯誤代號照原樣；每個標題前一行的粗體 `#/…` 是那一節在正本裡的尋址，別頁寫的 `aos/kernel.md#/…` 對的就是它。改請改正本，再照 [README](../README.md) 的做法跟上這份。
+> 正本：`proto8/knowledge/aos/kernel.md`，跟到正本 commit `e3edcb02d`（正本這頁最後一次改動）。英文譯成繁體中文，鍵名、指令、路徑、程式碼、錯誤代號照原樣；每個標題前一行的粗體 `#/…` 是那一節在正本裡的尋址，別頁寫的 `aos/kernel.md#/…` 對的就是它。改請改正本，再照 [README](../README.md) 的做法跟上這份。
 
 ---
 
-aos 裡 kernel 是什麼、新板子一開始的 kernel 由什麼組成、請求要送到哪裡、$AOS_HOME/templates/kernel/ 裡的範例 kernel、怎麼自己當 kernel（kernel_gate），以及怎麼寫自己的 kernel。各節：what、where_to_send、templates、gate、write_your_own。
+aos 裡 kernel 是什麼、新板子一開始的 kernel 由什麼組成、請求要送到哪裡、$AOS_HOME/templates/kernels/ 裡的範例 kernel、怎麼自己當 kernel（kernel_gate），以及怎麼寫自己的 kernel。各節：what、where_to_send、templates、gate、write_your_own。
 
 **`#/What a kernel is`**
 
@@ -22,7 +22,8 @@ kernel 是資源管理加上排程，從寄件的一方看過去。當你有一�
 
 新板子拿到什麼（兩個部分加上一個最小的核心部分，再加一排可選的部分）：
 
-- 最小核心部分，一直都在：daemon（表、ctl 信箱、上限、重啟）、身分（信封上的 `sender` 是寄件者自己的 stack，自己報的、沒有查）、信箱（aos-post）、時鐘 `_clock` 和清掃程式 `_sweeper`。時鐘和清掃程式屬於核心部分：不要移除它們那幾列。
+- 最小核心部分，一直都在：daemon（表、ctl 信箱、上限、重啟）、身分（信封上的 `sender`，一個寄件者自己報、沒人查的路徑）、信箱（aos-post）、時鐘 `_clock` 和清掃程式 `_sweeper`。時鐘和清掃程式屬於核心部分：不要從根移除它們那幾列。子 daemon 只帶自己的 `_sweeper`，時鐘跟著根的走。
+- `sender` 這個路徑：用 aos-mailbox 或信箱工具寄的信、以及腦的請求，帶的是寄件者自己的 stack。用單純的 aos-post 寄的信，有設 `$AOS_WS` 就帶它，不然 `$AOS_STACK`，再不然 `$AOS_CF`，再不然目前的資料夾；`aos-agent ctl` 和 `aos-daemon-ctl` 的啟動、停止請求走的是這條，所以共用同一個 workspace 的 agent 在 kernel 看來是一樣的。
 - llm 部分：腦的 kernel（`$AOS_LLM_KERNEL`，aos/brain.md），通常是同一塊板子上的一列 `llm`。腦呼叫的預算也放在這裡。只有對不思考的 proc 來說它才是可選的：沒有它的 agent 在第一次腦呼叫時以 `LlmKernelMissing` 停下。
 - 權限部分：一個決定啟動請求的 kernel 站（`$AOS_KERNEL`，#/templates）。可選，預設關閉。guard 和 aos-sandbox 不屬於它。它是給守規矩的 proc 的規則，不是一道牆：寄件者可以丟掉 `AOS_KERNEL` 直接寄信給 daemon，只有分開的 Linux 帳號才是牆。不要為了繞過拒絕這樣做（aos/rules.md）。它開著的時候，站如果 3 秒內不回應，你的 who、信箱和時鐘呼叫就會以 `KernelFailed` 失敗（#/where_to_send）。
 - 更多可選部分：還沒決定。
@@ -62,7 +63,7 @@ kernel 是資源管理加上排程，從寄件的一方看過去。當你有一�
 
 # 範例 kernel
 
-在 `$AOS_HOME/templates/kernel/`（`AOS_HOME`＝放 lib、templates 和 knowledge 的 proto8 資料夾）：
+在 `$AOS_HOME/templates/kernels/`（`AOS_HOME`＝放 lib、templates 和 knowledge 的 proto8 資料夾）：
 
 | 資料夾 | 是什麼 |
 |---|---|
@@ -110,7 +111,7 @@ if "desc" in body:
 任何從信箱拿請求信、並決定它們怎麼處理的 proc，都是 kernel。從最省事到最費事：
 
 1. 想自己決定請求的 agent：`kernel_gate` 工具（`aos/kernel.md#/Being a kernel yourself: kernel_gate`）。
-2. 只有規則的站，做成一個 proc：複製 `templates/kernel/daemon-kernel/` 或 `templates/kernel/procs-kernel/` 然後編輯 `kernel.json`；或複製 `templates/kernel/kernel-python/`，在它的 `kernel.py` 寫規則和 hook，然後編譯（`python3 kernel.py --compile`；它的 README 有說怎麼做）。
+2. 只有規則的站，做成一個 proc：複製 `templates/kernels/daemon-kernel/` 或 `templates/kernels/procs-kernel/` 然後編輯 `kernel.json`；或複製 `templates/kernels/kernel-python/`，在它的 `kernel.py` 寫規則和 hook，然後編譯（`python3 kernel.py --compile`；它的 README 有說怎麼做）。
 3. 不用那個工具、用你已經有的東西（`self_hook`、你的檔案工具）在自己身上架一個站：
    - 在你的工作區寫 `gate/kernel.json`（例如 `{"allowed": ["worker"]}`）和一個可執行的 `gate/run`：
 

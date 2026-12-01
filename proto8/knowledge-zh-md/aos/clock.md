@@ -1,6 +1,6 @@
 # `knowledge/aos/clock.md` 的中文映照版，給人看；正本是 `knowledge/` 那份
 
-> 正本：`proto8/knowledge/aos/clock.md`，跟到正本 commit `c7bc08dae`（正本這頁最後一次改動）。英文譯成繁體中文，鍵名、指令、路徑、程式碼、錯誤代號照原樣；每個標題前一行的粗體 `#/…` 是那一節在正本裡的尋址，別頁寫的 `aos/clock.md#/…` 對的就是它。改請改正本，再照 [README](../README.md) 的做法跟上這份。
+> 正本：`proto8/knowledge/aos/clock.md`，跟到正本 commit `b874277cd`（正本這頁最後一次改動）。英文譯成繁體中文，鍵名、指令、路徑、程式碼、錯誤代號照原樣；每個標題前一行的粗體 `#/…` 是那一節在正本裡的尋址，別頁寫的 `aos/clock.md#/…` 對的就是它。改請改正本，再照 [README](../README.md) 的做法跟上這份。
 
 ---
 
@@ -70,3 +70,5 @@ every_ms 會換算成整數個時鐘週期、無條件進位：實際間隔可�
 3. 只在有新消息時才寫進你佇列的 `on_clock` hook：程式檢查某樣東西，只有那時才寄一封信到你的佇列。對話歷史只在那時變長。例子：現成的 `mail_notify` hook，預設開著（`aos/mailbox.md#/Hearing about new letters`）。另一個例子：在牆上時間做、先檢查有沒有工作的事（每天 09:00、每 3 天）：`aos/me/self_hook.md#/A job at a wall time (every day at 09:00)`。只是在牆上時間提醒、不用檢查：用 `clock_register` 加 `at` 或 `cron` 比較簡單。
 
 在 eca 身體上，每一次腦的回合都要花錢：優先用 2 或 3。已經在你對話歷史裡的訊息可以用 `self_history` 移除。程式怎麼寫：`aos/me/self_hook.md#/Writing the hook program`。
+
+在 eca 身體上，不要把 CLI 的背景 Bash（例如一個 `sleep`）拿來當計時器，或跑很久的指令。畫面關著時（`claude -p`），回合在你第一次回答時就結束。如果背景工作 3 秒後還在跑，aos 會停掉 CLI 和它啟動的所有東西（SIGTERM，2 秒後 SIGKILL），所以背景工作活不過這個回合（`aos/cli/eca.md#/aos-eca-turn: one turn`；帶 `"live_mail": true` 的身體還是會等它）。要用計時器叫醒自己，用 `clock_register`（先加上它：見本頁最上面）。

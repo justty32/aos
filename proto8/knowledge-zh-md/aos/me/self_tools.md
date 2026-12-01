@@ -1,6 +1,6 @@
 # `knowledge/aos/me/self_tools.md` 的中文映照版，給人看；正本是 `knowledge/` 那份
 
-> 正本：`proto8/knowledge/aos/me/self_tools.md`，跟到正本 commit `c7c05017a`（正本這頁最後一次改動）。英文譯成繁體中文，鍵名、指令、路徑、程式碼、錯誤代號照原樣；每個標題前一行的粗體 `#/…` 是那一節在正本裡的尋址，別頁寫的 `aos/me/self_tools.md#/…` 對的就是它。改請改正本，再照 [README](../../README.md) 的做法跟上這份。
+> 正本：`proto8/knowledge/aos/me/self_tools.md`，跟到正本 commit `2a9161dd0`（正本這頁最後一次改動）。英文譯成繁體中文，鍵名、指令、路徑、程式碼、錯誤代號照原樣；每個標題前一行的粗體 `#/…` 是那一節在正本裡的尋址，別頁寫的 `aos/me/self_tools.md#/…` 對的就是它。改請改正本，再照 [README](../../README.md) 的做法跟上這份。
 
 ---
 
@@ -32,6 +32,18 @@
 - `"env_file": "secrets/read.env"`：只存它的位置；每次呼叫時讀它。祕密用這個。
 - `"no_cache": true`：給可執行的工具用。
 - 不用 `path` 的話：`"path_json": {"$env": "AOS_HOME", "$path": "/lib/tools/base/math"}` 會照寫的原樣保留路徑，每次用的時候再去查。
+- `"uses": N`：這個工具成功呼叫 N 次（以 0 結束）之後，自己從你的清單上拿掉；`{"op": "add", "path": "tools/x", "uses": 1}` 就是只用一次。失敗或被砍掉的呼叫不算。
+  - 還剩幾次顯示在它 `ls` 那一行的最後（`[uses left: N]`），也在它說明的最後一句。
+  - 用 `"replace": true` 蓋過你定義裡的工具時，次數用完那個工具就會回來。
+  - 次數記在你的 stack 裡，所以重啟不會歸零；`reset` 會跟你其他的修改一起清掉它。
+
+**`#/Your own tools: note them, add them when needed`**
+
+# 你自己的工具：記下來，要用時才加
+
+- 你自己做的工具：在你的筆記裡寫下有哪些、各自的資料夾在哪。
+- 只在需要時才用 `self_tools` 加上，用完就 `rm` 掉，或加的時候帶 `"uses"`。你清單上的每個工具每次叫腦都會一起送出去。
+- 不要為了放它們架一個 MCP server。
 
 **`#/self_tools: rules and errors`**
 
