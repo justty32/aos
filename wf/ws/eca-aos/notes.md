@@ -937,3 +937,7 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 16:0x proto9/spec 回來（6＋40 條，定 37【擬】3），抽查原話、交件。要使用者看三件：kernel 兩種意思（第 13 vs 27 條）、「按照推薦」標法、aoslua 沒收的。
 - 16:1x 使用者：Inferno 不試、v9fs 就好；kernel＝有 .aos/kernel、.aos/kernel/exec、可選 .aos/kernel/decl/cmd；.aos/interfaces 可選、改名 .aos/decl。寫進 proto9/spec＋thinking proto9-kernel與decl-1201，交件。程式未改；問四細項（舊 .aos/exec 去留、decl/cmd 內容、叫法、何時搬）。
 - 16:0x 使用者「都按照推薦。」→ 四細項【擬】記進 spec＋thinking，交件。下次開工：派 opus 改名 .aos/interfaces→.aos/decl、入口 .aos/exec→.aos/kernel/exec（daemon 先新舊都認），再 fable 審。
+- 16:2x 使用者：kernel＝機制＋namespace、一百個 kernel 盡量合一不行就串聯 → spec concept 8、規範 41～43，thinking 列合併五邊緣（推薦：要宣告機制與 ns、判準＝跟串聯一樣、同種取較緊、ns 從 pack 八條起、前面是外層），沒問。
+- 16:51 push：164c82d6a..8edfafe72（25 個），本地與遠端一樣。這行之後的筆記沒交、沒推。
+- 17:0x 查 core：daemon 看是 running、閒著，還有 1 封信沒讀；它說在等第 2 刀測試跑完的通知，但 i3-suites.txt 從 08:32 起只有一行「== cpp/aos-idle/tests」，也沒有測試行程在跑，等於卡了一整天。寄 REQUEST（01796115714283866362…）：每組加 timeout 600 重跑、卡住就記下卡在哪一條與 ps、全過交件回 DONE、修不了回 BLOCKED。
+- 17:03 core 收信後開新一輪（claude -p），前景重跑 py/tests（580s）、aos-loop（300s）。之前卡住的原因（推測）：eca-claude 每封信開一次 claude -p，它早上把測試丟背景、說「等通知」就結束那一輪，-p 一收掉，通知沒人收、也不會再醒；我 17:0x 的信才叫醒它。坑：-p 模式下「丟背景等通知」一律會卡。要不要改範本或規矩，等使用者。
