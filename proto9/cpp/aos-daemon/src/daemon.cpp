@@ -87,7 +87,7 @@ const char* const SMALL = "/proc";
 const char* const SMALL_AOS = "/proc/aos";
 const char* const SMALL_CG = "/proc/cgroup";
 
-// ctl 的指令（aos/ctl 宣告的 commands 照這張寫）
+// ctl 的指令（aos/procctl 宣告的 commands 照這張寫；12-01 從 aos/ctl/commands 搬過去【擬】）
 const char* const COMMANDS = "start kill mount umount forget restart-init";
 
 // 做事的線把要 fork／收屍的事交給主執行緒（只有主執行緒 fork 與 waitpid）
@@ -1282,15 +1282,20 @@ void cgroup_remove_later(const std::string& cg) {
         EV = &fs.add_events("events", el);
         event("daemon started pid " + std::to_string(W.host_pid));
         fs.add_dir("procs");
-        // 介面宣告（aoslua，使用者 11-26 定）：靜態、唯讀。aos/ctl 是夾（kind、path、commands），aos/jsonpath 是空檔。
+        // 介面宣告（aoslua，使用者 11-26 定）：靜態、唯讀。aos/jsonpath 是空檔。
         // 夾叫 .aos、裡面的名字不加 __（使用者 11-27 定，pi沙箱-1127「定了的」第 3 條；舊寫法 __meta/__interfaces 改名了）
+        // 12-01【擬】（決策審查第 3 題，使用者「都先按照推薦做」）：aos/ctl 只講怎麼送一行，一種講法一個子夾、沒有 kind 檔；
+        // daemon 只有寫檔這種（aos/ctl/file/：path、busy、error）。收哪些指令另叫 aos/procctl（commands）。
         fs.add_dir(".aos");
         fs.add_dir(".aos/interfaces");
         fs.add_dir(".aos/interfaces/aos");
         fs.add_dir(".aos/interfaces/aos/ctl");
-        fs.add_text(".aos/interfaces/aos/ctl/kind", [] { return std::string("file\n"); });
-        fs.add_text(".aos/interfaces/aos/ctl/path", [] { return std::string("ctl\n"); });
-        fs.add_text(".aos/interfaces/aos/ctl/commands", [] { return std::string(COMMANDS) + "\n"; });
+        fs.add_dir(".aos/interfaces/aos/ctl/file");
+        fs.add_text(".aos/interfaces/aos/ctl/file/path", [] { return std::string("ctl\n"); });
+        fs.add_text(".aos/interfaces/aos/ctl/file/busy", [] { return std::string("EBUSY\n"); });
+        fs.add_text(".aos/interfaces/aos/ctl/file/error", [] { return std::string("status aos_ctl_error\n"); });
+        fs.add_dir(".aos/interfaces/aos/procctl");
+        fs.add_text(".aos/interfaces/aos/procctl/commands", [] { return std::string(COMMANDS) + "\n"; });
         fs.add_text(".aos/interfaces/aos/jsonpath", [] { return std::string(); });
         // 入口（T3，11-30【擬】）：.aos/exec CMD＝起最上層的 CMD；宣告、說明、範本、交 stdin/stdout/stderr 的夾
         entry_nodes(fs, O);

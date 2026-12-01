@@ -190,7 +190,7 @@ kernel-exec-1129 的 40 項沒有改任何一項檢查。它的 6a 靠 `kernels/
 - **sh 只在 `/bin/sh` 是 bash 的這台試過**：fdinfo 那招靠「`read` 完的位置停在 `\n` 後面」，POSIX 有規定，但 dash、busybox 沒試。
 - **經 symlink 叫 sh 版又沒設 `AOS_EXEC_BIN`**：照舊停下來（POSIX sh 沒有 `realpath`），這是找 aos-exec 的事，不是宣告的事。
 - **daemon、pack、aos-boot 跟這條規則的關係**（查了，沒改它們）：
-  - aos-daemon 只寫、不讀宣告：`src/entry.cpp` 529、538 行寫 `.aos/interfaces/aos/exec/path`＝`.aos/exec\n`，`src/daemon.cpp` 1279～1281 行寫 `ctl/kind`＝`file\n`、`ctl/path`＝`ctl\n`、`ctl/commands`＝一行指令名加 `\n`，`proc`、`jsonpath` 是空檔；都是 ASCII、值在第一行、後面接 `\n`，合規則。入口程式 `entry/entry.c` 711～726 行只看 `ctl/kind`、`proc` 在不在，不讀內容。
+  - aos-daemon 只寫、不讀宣告：`src/entry.cpp` 529、538 行寫 `.aos/interfaces/aos/exec/path`＝`.aos/exec\n`，`src/daemon.cpp` 1279～1281 行寫 `ctl/kind`＝`file\n`、`ctl/path`＝`ctl\n`、`ctl/commands`＝一行指令名加 `\n`，`proc`、`jsonpath` 是空檔；都是 ASCII、值在第一行、後面接 `\n`，合規則。入口程式 `entry/entry.c` 711～726 行只看 `ctl/kind`、`proc` 在不在，不讀內容。（12-01 改【擬】，決策審查第 3 題：daemon 拿掉 `ctl/kind`，改擺 `ctl/file/path`＝`ctl\n`、`ctl/file/busy`＝`EBUSY\n`、`ctl/file/error`＝`status aos_ctl_error\n`，`commands` 搬到 `procctl/commands`，入口改看 `ctl/file/path`；一樣合這條規則。見 aos-daemon README「介面宣告」。）
   - pack 工具不讀 `exec/path`、`exec/format`（只在 `pack` 300～301 行看子層有沒有 `.aos/interfaces/aos/exec`）。它讀的是說明與自己的 `.aos/at`：子層的 `.aos/interfaces/aos/description`（268～298 行：嚴格 UTF-8、最多 64 KiB、去頭尾空白、要一行）與 `.aos/at`（254、322 行，`read_line`＝整個檔去空白）。說明不歸這條規則管；`.aos/at` 是 pack 自己的提示檔，不在 `interfaces/` 底下，也沒歸進來。要是之後把 `.aos/at` 也算宣告，改的是 `read_line`（135 行）的用法。它寫的 `OUT/.aos/interfaces/aos/description`（788 行）是一行加 `\n`，`interfaces/aos/pack` 是空檔。
   - aos-boot-1130 的 `root/.aos/interfaces/aos/exec/format` 是 `aos-exec\n`，合規則。
 

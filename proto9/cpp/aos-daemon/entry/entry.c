@@ -44,6 +44,7 @@
 #define NOTHING_STARTED 125
 #define MAX_LINE 131072            /* ctl: one write, at most 128 KiB with the newline */
 #define SEARCH "/usr/local/bin:/usr/bin:/bin"
+#define CTL_DECL ".aos/interfaces/aos/ctl/file/path"   /* the daemon's ctl declaration (12-01 shape, no kind file) */
 
 static const char* PROG = "aos-daemon entry";
 static int ROOT = -1;              /* the daemon's directory */
@@ -722,7 +723,8 @@ int main(int argc, char** argv) {
     close(d);
     char parent[80] = "";
     int parent_uid = -1;
-    if (exists_at(k, "ctl") && exists_at(k, ".aos/interfaces/aos/ctl/kind")) {
+    /* a daemon's directory: ctl plus its declaration .aos/interfaces/aos/ctl/file/path (12-01: no kind file any more) */
+    if (exists_at(k, "ctl") && exists_at(k, CTL_DECL)) {
         ROOT = k;
     } else if (exists_at(k, ".aos/interfaces/aos/proc") && exists_at(k, "name")) {
         Buf b = {0};
@@ -733,11 +735,12 @@ int main(int argc, char** argv) {
         free(b.p);
         parent_uid = read_ns_uid(k);
         ROOT = openat(k, "../..", O_PATH | O_DIRECTORY | O_CLOEXEC);
-        if (ROOT < 0 || !exists_at(ROOT, "ctl") || !exists_at(ROOT, ".aos/interfaces/aos/ctl/kind"))
-            die("procs/%s/ is not inside a daemon's directory (no ctl two levels up); nothing started", parent);
+        if (ROOT < 0 || !exists_at(ROOT, "ctl") || !exists_at(ROOT, CTL_DECL))
+            die("procs/%s/ is not inside a daemon's directory (no ctl, no " CTL_DECL " two levels up); nothing started",
+                parent);
         close(k);
     } else {
-        die("the folder above me is neither a daemon's directory (no ctl, no .aos/interfaces/aos/ctl) nor one of its "
+        die("the folder above me is neither a daemon's directory (no ctl, no " CTL_DECL ") nor one of its "
             "procs/<name>/ folders; nothing started");
     }
 

@@ -562,7 +562,7 @@ mini: error: KernelOrderBad aos/net/base-litellm-proxy (net kernel) lets 127.0.0
 
 這次都**沒改**，照調查報告第 1 節列出來：
 
-- **`kind`**：llm 與 aos-daemon 的 `aos/ctl` 是「怎麼跟我講話」（`socket`／`file`）；net 是「網路怎麼接進來」（`veth`）。
+- **`kind`**：llm 與 aos-daemon 的 `aos/ctl` 是「怎麼跟我講話」（`socket`／`file`；aos-daemon 的 `aos/ctl` 12-01 拿掉 `kind`、改成一種講法一個子夾 `aos/ctl/file/`【擬】，llm 這邊沒跟著改）；net 是「網路怎麼接進來」（`veth`）。
 - **路徑相對還是絕對**：`aos/ctl`、pi-sandbox、單獨起的網路 kernel 寫相對（以宣告所在的夾起算）；mini 嵌套的 llm、net 寫絕對（宣告會一層層抄進內層的夾，相對的會對不上）。調查報告提的折衷：「`/` 開頭是絕對，否則以宣告所在的夾起算」。
 - **沒上限怎麼寫**：cgroup 寫 `max`；net 的 `quota`、`up`、`down` 是空檔。
 - 另外兩點（調查報告也列了，一起記）：`description` 在 mini 放在種類那一格（講那一層），pi-sandbox 與單獨起的 net 放在 `interfaces/aos/description`（講整個夾）；`.aos/kernels`、`host_uid`、`host_subuid` 直接放在 `.aos/` 頂層，照 aoslua 嚴格說該搬到 `interfaces/aos/` 底下。

@@ -2575,15 +2575,24 @@ def t_iface():
     check("iface: the old __meta/ is gone (renamed to .aos/, names inside without __), here and in procs/main/",
           not os.path.lexists(d.root + "/__meta") and not os.path.lexists(d.root + "/procs/main/__meta") and
           not os.path.lexists(d.root + "/.aos/__interfaces"))
-    check("iface: .aos/interfaces/aos holds ctl/, jsonpath and (since the entry, 11-30) description, exec/",
-          sorted(os.listdir(base)) == ["ctl", "description", "exec", "jsonpath"], os.listdir(base))
-    check("iface: aos/ctl is a folder with kind, path, commands", os.path.isdir(base + "/ctl") and
-          sorted(os.listdir(base + "/ctl")) == ["commands", "kind", "path"])
-    check("iface: aos/ctl/kind is file", read(base + "/ctl/kind") == "file\n", read(base + "/ctl/kind"))
-    check("iface: aos/ctl/path is ctl, and that is the ctl next to .aos", read(base + "/ctl/path") == "ctl\n" and
-          os.path.exists(os.path.join(d.root, read(base + "/ctl/path").strip())))
-    cmds = read(base + "/ctl/commands").split()
-    check("iface: aos/ctl/commands lists the commands, restart-init included",
+    check("iface: .aos/interfaces/aos holds ctl/, procctl/, jsonpath and (since the entry, 11-30) description, exec/",
+          sorted(os.listdir(base)) == ["ctl", "description", "exec", "jsonpath", "procctl"], os.listdir(base))
+    # 12-01【擬】（決策審查第 3 題）：aos/ctl 一種講法一個子夾、沒有 kind；daemon 只有 file；指令表搬到 aos/procctl
+    check("iface: aos/ctl is a folder holding only file/ (one subfolder per way of sending; no kind file)",
+          os.path.isdir(base + "/ctl") and sorted(os.listdir(base + "/ctl")) == ["file"], os.listdir(base + "/ctl"))
+    check("iface: aos/ctl/kind is gone (12-01)", not os.path.lexists(base + "/ctl/kind"))
+    fb = base + "/ctl/file"
+    check("iface: aos/ctl/file is a folder with path, busy, error",
+          os.path.isdir(fb) and sorted(os.listdir(fb)) == ["busy", "error", "path"], os.listdir(fb))
+    check("iface: aos/ctl/file/path is ctl, and that is the ctl next to .aos", read(fb + "/path") == "ctl\n" and
+          os.path.exists(os.path.join(d.root, read(fb + "/path").strip())))
+    check("iface: aos/ctl/file/busy is EBUSY", read(fb + "/busy") == "EBUSY\n", read(fb + "/busy"))
+    check("iface: aos/ctl/file/error is 'status aos_ctl_error', and status has that line",
+          read(fb + "/error") == "status aos_ctl_error\n" and "aos_ctl_error" in d.status(), read(fb + "/error"))
+    check("iface: aos/procctl is a folder with commands only",
+          os.path.isdir(base + "/procctl") and os.listdir(base + "/procctl") == ["commands"], os.listdir(base + "/procctl"))
+    cmds = read(base + "/procctl/commands").split()
+    check("iface: aos/procctl/commands lists the commands, restart-init included",
           cmds == ["start", "kill", "mount", "umount", "forget", "restart-init"], cmds)
     res = [d.ctl(c) for c in cmds]
     check("iface: ... and ctl knows every one of them (no CommandUnknown)",
@@ -2591,30 +2600,44 @@ def t_iface():
     r = d.ctl("frobnicate")
     check("iface: ... while a word not listed is CommandUnknown", (r[2] or "").startswith("CommandUnknown"), r)
     check("iface: aos/jsonpath is an empty file", os.path.isfile(base + "/jsonpath") and read(base + "/jsonpath") == "")
-    modes = {p: os.stat(p).st_mode & 0o777 for p in (d.root + "/.aos", d.root + "/.aos/interfaces", base, base + "/ctl", base + "/ctl/kind", base + "/jsonpath")}
-    check("iface: read-only (folders 0555, files 0444)", list(modes.values()) == [0o555, 0o555, 0o555, 0o555, 0o444, 0o444], modes)
+    modes = {p: os.stat(p).st_mode & 0o777 for p in (d.root + "/.aos", d.root + "/.aos/interfaces", base, base + "/ctl", fb,
+                                                      base + "/procctl", fb + "/path", fb + "/busy", fb + "/error",
+                                                      base + "/procctl/commands", base + "/jsonpath")}
+    check("iface: read-only (folders 0555, files 0444)", list(modes.values()) == [0o555] * 6 + [0o444] * 5, modes)
     errs = []
-    for f in (lambda: os.close(os.open(base + "/ctl/kind", os.O_WRONLY)), lambda: os.mkdir(base + "/x"),
-              lambda: os.close(os.open(base + "/new", os.O_WRONLY | os.O_CREAT)), lambda: os.unlink(base + "/jsonpath")):
+    for f in (lambda: os.close(os.open(fb + "/path", os.O_WRONLY)), lambda: os.close(os.open(fb + "/busy", os.O_WRONLY)),
+              lambda: os.close(os.open(fb + "/error", os.O_WRONLY)),
+              lambda: os.close(os.open(base + "/procctl/commands", os.O_WRONLY)), lambda: os.mkdir(base + "/x"),
+              lambda: os.close(os.open(base + "/new", os.O_WRONLY | os.O_CREAT)),
+              lambda: os.close(os.open(base + "/ctl/kind", os.O_WRONLY | os.O_CREAT)),
+              lambda: os.unlink(base + "/jsonpath"), lambda: os.unlink(fb + "/path")):
         try:
             f()
             errs.append("ok")
         except OSError as e:
             errs.append(errno.errorcode.get(e.errno, str(e.errno)))
-    check("iface: writing, making, removing under .aos all fail (%s)" % " ".join(errs), "ok" not in errs, errs)
+    check("iface: writing, making (ctl/kind included), removing under .aos all fail with EACCES (%s)" % " ".join(errs),
+          errs == ["EACCES"] * len(errs), errs)
     d.ctl("start " + config(d.dir, "w", ["sleep"]))
     started(d, "w")
     for n in ("main", "w"):
         p = "%s/procs/%s/.aos/interfaces/aos" % (d.root, n)
         check("iface: procs/%s/ declares aos/proc (an empty file), and (since the entry, 11-30) description, exec/" % n,
               sorted(os.listdir(p)) == ["description", "exec", "proc"] and read(p + "/proc") == "", os.listdir(p))
-    check("iface: init reads /aos/.aos/interfaces/aos/ctl/kind", d.ask("/aos/.aos/interfaces/aos/ctl/kind") == "ok file|")
-    check("iface: init reads .../ctl/path and .../ctl/commands", d.ask("/aos/.aos/interfaces/aos/ctl/path") == "ok ctl|" and
-          d.ask("/aos/.aos/interfaces/aos/ctl/commands") == "ok start kill mount umount forget restart-init|")
+    ib = "/aos/.aos/interfaces/aos"
+    check("iface: init reads /aos/.aos/interfaces/aos/ctl/file/path", d.ask(ib + "/ctl/file/path") == "ok ctl|")
+    check("iface: init reads .../ctl/file/busy, .../ctl/file/error and .../procctl/commands",
+          d.ask(ib + "/ctl/file/busy") == "ok EBUSY|" and d.ask(ib + "/ctl/file/error") == "ok status aos_ctl_error|" and
+          d.ask(ib + "/procctl/commands") == "ok start kill mount umount forget restart-init|",
+          [d.ask(ib + x) for x in ("/ctl/file/busy", "/ctl/file/error", "/procctl/commands")])
+    a = d.ask(ib + "/ctl/kind")
+    check("iface: init finds no /aos/.aos/interfaces/aos/ctl/kind (%s)" % a, a == "err ENOENT", a)
     check("iface: init reads .../aos/jsonpath and procs/w/.aos/interfaces/aos/proc",
           d.ask("/aos/.aos/interfaces/aos/jsonpath") == "ok" and d.ask("/aos/procs/w/.aos/interfaces/aos/proc") == "ok")
+    a = d.ask("put:/aos/.aos/interfaces/aos/ctl/file/path=sock")
+    check("iface: init cannot change the declaration: EACCES (%s)" % a, a == "err EACCES" and read(fb + "/path") == "ctl\n", a)
     a = d.ask("put:/aos/.aos/interfaces/aos/ctl/kind=socket")
-    check("iface: init cannot change the declaration (%s)" % a, (a or "").startswith("err") and read(base + "/ctl/kind") == "file\n", a)
+    check("iface: init cannot put a kind file back: EACCES (%s)" % a, a == "err EACCES" and not os.path.lexists(base + "/ctl/kind"), a)
     d.stop()
 
 
@@ -5706,11 +5729,11 @@ def entry_review1(d, E):
 
     # ---- L4：假的夾裡的 .aos/exec 是指到真入口的 symlink：不當成 daemon
     fake = W + "/fake"
-    os.makedirs(fake + "/.aos/interfaces/aos/ctl", exist_ok=True)
+    os.makedirs(fake + "/.aos/interfaces/aos/ctl/file", exist_ok=True)
     os.makedirs(fake + "/.aos/entry", exist_ok=True)
     open(fake + "/ctl", "w").close()
     open(fake + "/events", "w").close()
-    open(fake + "/.aos/interfaces/aos/ctl/kind", "w").write("file\n")
+    open(fake + "/.aos/interfaces/aos/ctl/file/path", "w").write("ctl\n")
     open(fake + "/.aos/entry/template.json", "w").write("{}")
     os.symlink(E, fake + "/.aos/exec")
     ls = so_.socket(so_.AF_UNIX, so_.SOCK_SEQPACKET)
@@ -5729,6 +5752,42 @@ def entry_review1(d, E):
     ls.close()
     check("entry: L4 a fake folder whose .aos/exec is a symlink to the real entry: exit 125, the fake socket got no connection, the fake ctl stays empty",
           rc == 125 and not reached and os.path.getsize(fake + "/ctl") == 0, (rc, reached, se))
+
+    # ---- 12-01【擬】：入口照新的宣告形狀（.aos/interfaces/aos/ctl/file/path）認 daemon 的目錄；只有舊的 ctl/kind 的照拒
+    #      （入口是真的複本、不是 symlink，所以走得到「認目錄」那一步；新形狀的假目錄過了這步、在後面才停：沒有範本、沒有 socket）
+    for shape in ("old", "new"):
+        fr = W + "/fake-" + shape
+        os.makedirs(fr + "/.aos/interfaces/aos/ctl", exist_ok=True)
+        os.makedirs(fr + "/procs/w/.aos/interfaces/aos", exist_ok=True)
+        for f in ("ctl", "events", "status"):
+            open(fr + "/" + f, "w").close()
+        if shape == "old":
+            open(fr + "/.aos/interfaces/aos/ctl/kind", "w").write("file\n")
+        else:
+            os.makedirs(fr + "/.aos/interfaces/aos/ctl/file", exist_ok=True)
+            open(fr + "/.aos/interfaces/aos/ctl/file/path", "w").write("ctl\n")
+        open(fr + "/procs/w/name", "w").write("w\n")
+        open(fr + "/procs/w/.aos/interfaces/aos/proc", "w").close()
+        for x in (fr + "/.aos/exec", fr + "/procs/w/.aos/exec"):
+            shutil.copy(ENTRY_BIN, x)
+            os.chmod(x, 0o755)
+        r1 = run_entry(fr + "/.aos/exec", ["/usr/bin/true"], timeout=20)
+        r2 = run_entry(fr + "/procs/w/.aos/exec", ["/usr/bin/true"], timeout=20)
+        empty = os.path.getsize(fr + "/ctl") == 0
+        if shape == "old":
+            check("entry: a copy of the entry in a fake folder with only the old .aos/interfaces/aos/ctl/kind (no ctl/file/path): "
+                  "exit 125, 'neither a daemon's directory', its ctl stays empty",
+                  r1[0] == 125 and "neither a daemon's directory (no ctl, no .aos/interfaces/aos/ctl/file/path)" in r1[2] and empty,
+                  (r1, empty))
+            check("entry: ... and from its procs/w/: exit 125, 'procs/w/ is not inside a daemon's directory'",
+                  r2[0] == 125 and "procs/w/ is not inside a daemon's directory" in r2[2] and empty, (r2, empty))
+        else:
+            check("entry: the same fake folder with the new .aos/interfaces/aos/ctl/file/path is taken for a daemon's directory "
+                  "(it stops later: no template; exit 125, its ctl stays empty)",
+                  r1[0] == 125 and "has no template for top-level procs" in r1[2] and "neither" not in r1[2] and empty, (r1, empty))
+            check("entry: ... and its procs/w/ is taken for a proc's folder in it (it stops at the missing .aos/entry/stdio)",
+                  r2[0] == 125 and "cannot reach the daemon's .aos/entry/stdio" in r2[2] and "not inside" not in r2[2] and empty,
+                  (r2, empty))
 
     # ---- L2：.aos/entry/stdio 被刪掉，daemon 一秒內重擺
     try:

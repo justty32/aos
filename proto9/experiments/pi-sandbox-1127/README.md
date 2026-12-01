@@ -93,7 +93,7 @@ pi 那隻的設定（`run.py` 產生的 `pi-main.json`，提示太長截掉）�
 
 | 路徑（以 `/llm` 起算） | 內容 | 意思 |
 |---|---|---|
-| `__meta/__interfaces/aos/llm/kind` | `socket` | 跟 `aos/ctl` 的 `kind` 同一組值（`file`／`socket`） |
+| `__meta/__interfaces/aos/llm/kind` | `socket` | 跟 `aos/ctl` 的 `kind` 同一組值（`file`／`socket`；aos-daemon 的 `aos/ctl` 12-01 拿掉 `kind`、改成子夾 `aos/ctl/file/`【擬】） |
 | `__meta/__interfaces/aos/llm/path` | `sock` | 以宣告所在的夾起算 |
 | `__meta/__interfaces/aos/llm/protocol` | `http/1.1` | socket 上講什麼 |
 | `__meta/__interfaces/aos/llm/api` | `openai-completions` | 請求的形狀：`POST <base>/chat/completions`，OpenAI chat 那種（名字照 pi 的 `api` 值） |

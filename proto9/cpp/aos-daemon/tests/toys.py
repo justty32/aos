@@ -885,9 +885,9 @@ def entry_probe(out):
         res.append("sock err " + errno.errorcode.get(e.errno, str(e.errno)))
     res.append("bound " + run(["/entry/.aos/exec", "/usr/bin/true"]))
     fake = os.path.join(out, "fake")
-    os.makedirs(fake + "/.aos/interfaces/aos/ctl", exist_ok=True)
+    os.makedirs(fake + "/.aos/interfaces/aos/ctl/file", exist_ok=True)
     os.makedirs(fake + "/.aos/entry", exist_ok=True)
-    for f in ("ctl", "events", "status", ".aos/interfaces/aos/ctl/kind"):
+    for f in ("ctl", "events", "status", ".aos/interfaces/aos/ctl/file/path"):
         open(os.path.join(fake, f), "w").close()
     shutil.copy("/entry/.aos/exec", fake + "/.aos/exec")
     os.chmod(fake + "/.aos/exec", 0o755)

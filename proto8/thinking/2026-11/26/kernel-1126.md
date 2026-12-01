@@ -39,6 +39,7 @@ daemon 收窄之後談 kernel：init 做最小的（照設定起第一批、把�
      3. init 第一版給別人的 ctl 用 socket（init 沒 FUSE）；配一支小工具讀宣告、自動選講法，腳本照樣一行。
      4. 「怎麼送一行」與「有哪些指令」分開命名：`aos/ctl` 只講怎麼送，起、殺、掛、卸、忘這一套另取名（例 `aos/procctl`）。
    - 跟 11-30 的關係：[完全體規劃](../30/完全體規劃-1130.md) 題 2 甲【擬】把起東西的共同起點改成 `/.aos/exec`，`/aos` 與 `aos/ctl` 退成 daemon、init 自己的做法。所以上面四條現在只管 daemon（與以後的 init）自己擺的宣告，不再是大家共用的契約；daemon 的宣告照第 1、2、4 條改（單獨 commit、可撤），第 3 條等真的寫 init 時照做。
+   - 12-01 做了（proto9 aos-daemon，單獨 commit）：`.aos/interfaces/aos/ctl/file/{path,busy,error}`（`ctl`、`EBUSY`、`status aos_ctl_error`）、拿掉 `kind`、指令集搬到 `aos/procctl/commands`；入口改認 `ctl/file/path`。`busy`、`error` 兩個檔的名字與寫法是子 agent 提的【擬】。
 
 ## 還沒談的（照該先談的排）
 

@@ -1220,7 +1220,7 @@ AOS_ENV=/llm llm_ask.py where    → {"sock": "/tmp/pk1129m-…/1-llm-1300826/so
 
 **誰寫了絕對路徑**：`proto9/mini-sandbox/llm_kernel.py` 的 `declare`（296 行起）——299 行 `"path": K.sock`、305 行 `"status": K.status`、306～308 行 `relay` 那句話裡兩次 `K.relay`；三個值都是 335 行 `os.path.join(env, …)` 拼出來的主機絕對路徑。299 行的註解寫了為什麼：「absolute: inner layers get a copy of this folder elsewhere」——`nest.py` 的 `new_env`（216 行）在 228 行把外層的整個 `.aos` 用 `shutil.copytree` 原樣抄進新的夾（同一個 run 夾裡的兄弟夾，例如 `2-mask-N`），相對路徑抄過去就會對到新的夾（`2-mask-N/sock`，不在）。
 
-**讀的那邊已經會解相對的**：`llm_kernel.py` 的 `read_decl` 95 行 `os.path.join(d, out["path"])`（`d`＝放 `.aos` 的那個夾；絕對的照舊）；`relay.js` 48 行 `path.resolve(llm, read("path"))`（`llm`＝`--llm` 或 `$AOS_ENV`）；這裡的 `miniswap/…/llm_ask.py` 57 行也是。aos-daemon 的 `aos/ctl/path` 本來就寫相對的 `ctl`（aos-daemon README 584 行），pi-sandbox 的 `aos/llm/path` 寫 `sock`（pi-sandbox-1127 README 97 行）。這幾處都把「宣告所在的夾」讀成**放 `.aos/` 的那個夾**（`$AOS_ENV`），不是 `.aos/interfaces/aos/llm/` 那一格；11-28 通用介面草稿 5.3 第 7 條「`/` 開頭是絕對，否則以宣告所在的夾起算」照這個讀法就對得上。
+**讀的那邊已經會解相對的**：`llm_kernel.py` 的 `read_decl` 95 行 `os.path.join(d, out["path"])`（`d`＝放 `.aos` 的那個夾；絕對的照舊）；`relay.js` 48 行 `path.resolve(llm, read("path"))`（`llm`＝`--llm` 或 `$AOS_ENV`）；這裡的 `miniswap/…/llm_ask.py` 57 行也是。aos-daemon 的 `aos/ctl/path` 本來就寫相對的 `ctl`（aos-daemon README 584 行；12-01 起在 `aos/ctl/file/path`，內容不變），pi-sandbox 的 `aos/llm/path` 寫 `sock`（pi-sandbox-1127 README 97 行）。這幾處都把「宣告所在的夾」讀成**放 `.aos/` 的那個夾**（`$AOS_ENV`），不是 `.aos/interfaces/aos/llm/` 那一格；11-28 通用介面草稿 5.3 第 7 條「`/` 開頭是絕對，否則以宣告所在的夾起算」照這個讀法就對得上。
 
 **建議的改法（兩處，合起來約 15～20 行）**：
 

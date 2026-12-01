@@ -99,7 +99,7 @@ def declare():
     d = os.path.join(A.dir, DECL)
     os.makedirs(d, exist_ok=True)
     files = {
-        "kind": "socket",               # like aos/ctl's kind: file | socket
+        "kind": "socket",               # file | socket (aos/ctl had this kind until 12-01; now aos/ctl/file/)
         "path": A.sock_name,            # relative to the declaring dir
         "protocol": "http/1.1",         # what is spoken on the socket
         "api": "openai-completions",    # POST <base>/chat/completions, the OpenAI chat shape (pi's name for it)
