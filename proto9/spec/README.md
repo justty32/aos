@@ -16,9 +16,13 @@
 
 ## 一、`.aos` 與介面宣告（在頂層第 1 條之上加的）
 
+**12-01 起 `.aos/decl` 改名 `.aos/decl`（定）。** 下面條文一律寫 `.aos/decl`；原話照抄舊名。**現有程式還用 `.aos/decl`，改名還沒做。**
+
+> 來源（使用者 12-01，逐字）：「對，就連.aos/interfaces也是可選的(老實說我想改名為.aos/decl)，這是一個集中式的介面宣告，方便大家查找，不過你也可以放在自己的一畝三分地。」
+
 ### 第 1 條：`.aos` 保留給 aos（定）
 
-**`.aos` 這個名字保留給 aos，`.aos` 裡面的名字不再加 `__`（例 `.aos/interfaces`、`.aos/exec`）。**
+**`.aos` 這個名字保留給 aos，`.aos` 裡面的名字不再加 `__`（例 `.aos/decl`、`.aos/exec`）。**
 
 > 來源（使用者 11-27，逐字）：「我覺得lua只是一個參考概念，或許我們應該遵從linux慣例？」「那就用.aos好了，這個簡化也很舒服，幸好現在proto9剛開始，還很好改。」
 
@@ -34,15 +38,19 @@
 
 ### 第 3 條：介面宣告＝存取得到（定）
 
-**能存取到 `X/.aos/interfaces/<介面名>`，`X` 就有這個介面；那個位置放什麼都可以，細節由讀的人自己處理。**
+**能存取到 `X/.aos/decl/<介面名>`，`X` 就有這個介面；那個位置放什麼都可以，細節由讀的人自己處理。**
 
 > 來源（使用者 11-26，逐字）：「只要我能存取到__meta/__interfaces/aos/name，那就代表他有aos/name這個介面，至於細節，他可以讀取name，那個name可以是任何東西，他就自己處理。」
+
+- （定，12-01）宣告本身也是可選的。`.aos/decl` 是集中放的地方，方便大家查找；也可以放在自己的地盤，例如 `.aos/kernel/decl/`（第 15 條）。
+
+> 來源（使用者 12-01，逐字）：「對，就連.aos/interfaces也是可選的(老實說我想改名為.aos/decl)，這是一個集中式的介面宣告，方便大家查找，不過你也可以放在自己的一畝三分地。」
 
 現在照這條做的程式：aos-daemon（`aos/ctl/`、`aos/procctl`、`aos/jsonpath`、`aos/proc`、`aos/exec/path`、`aos/description`）、llm kernel（`aos/llm`）、網路 kernel（`aos/net`）；aos-daemon 的入口認 daemon 目錄時只看宣告檔在不在。
 
 ### 第 4 條：哪一層算介面，由需求者認定（定）
 
-**介面名就是 `.aos/interfaces/` 底下的路徑；要的是 `aos` 還是 `aos/name`，由需求者各自去存取、各自認定。**
+**介面名就是 `.aos/decl/` 底下的路徑；要的是 `aos` 還是 `aos/name`，由需求者各自去存取、各自認定。**
 
 > 來源（使用者 11-26，逐字）：「1.隨意，大家就是自行處理，因為介面這東西，雖然有大家共同說好的，但也可以有自己主觀認定的，有些人說他想要aos介面，有些人說他想要aos/name，反正就各自存取。」
 
@@ -50,7 +58,7 @@
 
 ### 第 5 條：宣告不限形狀、可以現算（定）
 
-**`.aos/interfaces` 是資料夾、JSON 檔都行，也可以用自己的元表現算出來，存取得到就算。**
+**`.aos/decl` 是資料夾、JSON 檔都行，也可以用自己的元表現算出來，存取得到就算。**
 
 > 來源（使用者 11-26，逐字）：「2.對。3.可以。」（回「`__interfaces` 可以是 JSON 檔」「宣告可以用 `__index` 現算」兩點）
 
@@ -64,9 +72,9 @@
 
 現在照這條做的程式：aos-daemon 在每個 `procs/<名>/` 各擺一份自己的宣告，不靠 daemon 目錄那份往下傳。
 
-### 第 7 條：說明放 `.aos/interfaces/aos/description`（定；內容的寫法【擬】）
+### 第 7 條：說明放 `.aos/decl/aos/description`（定；內容的寫法【擬】）
 
-**一個東西給人看的說明放在 `X/.aos/interfaces/aos/description`，內容直接放在這個位置上。**
+**一個東西給人看的說明放在 `X/.aos/decl/aos/description`，內容直接放在這個位置上。**
 
 - 【擬】內容是 UTF-8 文字，第一行一句話摘要，後面可接長說明；只讀、不執行（eca-aos 11-26 建議，使用者沒反對）。
 
@@ -75,9 +83,9 @@
 
 現在照這條做的程式：aos-daemon（daemon 目錄與每個 `procs/<名>/`）、pack-1129 的子層說明（11-30 T4 起）、aos-boot-1130 的 `root/`。
 
-### 第 8 條：名字放 `.aos/interfaces/aos/name`（定）
+### 第 8 條：名字放 `.aos/decl/aos/name`（定）
 
-**`X/.aos/interfaces/aos/name` 是這一個東西給人看的名字，不是種類名（種類由它有哪些介面決定）。**
+**`X/.aos/decl/aos/name` 是這一個東西給人看的名字，不是種類名（種類由它有哪些介面決定）。**
 
 - 【擬】一行 UTF-8 文字；只讀、不執行；改它不改路徑（eca-aos 11-26 建議，使用者沒反對）。
 
@@ -87,7 +95,7 @@
 
 ### 第 9 條：`aos/jsonpath`（定）
 
-**能存取到 `X/.aos/interfaces/aos/jsonpath`，`X` 底下的位址就能用 `#` 加 JSON Pointer 存取 json 檔裡的東西（例 `procs/w/ns.json#/0/src`）。**
+**能存取到 `X/.aos/decl/aos/jsonpath`，`X` 底下的位址就能用 `#` 加 JSON Pointer 存取 json 檔裡的東西（例 `procs/w/ns.json#/0/src`）。**
 
 > 來源（使用者 11-26，逐字）：「utilpath應該改名叫jsonpath，也就是可以用#去存取json的東西。」
 
@@ -125,31 +133,39 @@
 
 ## 三、kernel 與入口
 
-### 第 13 條：kernel＝能寫成 `K CMD` 來用的東西（【擬】）
+**12-01 起 kernel 的入口在 `.aos/kernel/exec`（第 14 條）。** 第 16～25 條與原話裡的 `.aos/exec`、`/.aos/exec`、`/bin/aos-exec` 一律讀成它。**現有程式還把入口擺在 `.aos/exec`，搬家還沒做。**
 
-**kernel 就是能寫成 `K CMD` 來用的東西；只是一支程式的 kernel，就是自己選擇不提供 `.aos` 那套介面。**
+### 第 13 條：有 `.aos/kernel` 就是 kernel（定）
 
-> 來源（使用者 12-01，逐字）：「等等，一個kernel...或許也可以直接就是一個程式，直接K CMD...」「雖然這樣的話，沒辦法透過K/.aos/xxx來取得一些東西，但這就代表他捨棄了這套介面。」
+**`K` 有 `K/.aos/kernel`，`K` 就是 kernel。**
 
-現在照這條做的程式：沒有新寫的；現成的 `timeout`、`systemd-run`、`unshare` 這類照這個讀法也算。讀法是 eca-aos 12-01 整理的，使用者還沒明說。
+- 12-01 稍早的【擬】「kernel＝能寫成 `K CMD` 來用的東西」被這條取代；`K CMD` 變成可選的宣告（第 15 條）。
 
-### 第 14 條：資料夾 kernel 的入口是 `K/.aos/exec`（定）
+> 來源（使用者 12-01，逐字）：「然後kernel這塊我覺得可以更加簡單：只要你有.aos/kernel，那我們應該可以使用.aos/kernel/exec，讓你做為kernel，去啟用另一個proc。當然，你也可以放一個.aos/kernel/decl/cmd，宣告你可以用K CMD來使用。」
 
-**要提供介面的 kernel 做成資料夾，入口放在 `K/.aos/exec`，要用這個 kernel 起東西就執行它。**
+現在照這條做的程式：還沒有（現有程式擺的是 `.aos/exec`）。
 
-> 來源（使用者 11-29 深夜，逐字）：「kernel那個佈局中，有一個/bin/aos-exec，要用這個kernel起東西，就執行這個程式。」「隨意隨意。啊不過應該是/.aos/exec，具體位置可以在/.aos/interfaces中定義」
+### 第 14 條：用 `K/.aos/kernel/exec` 起另一支 proc（定）
 
-現在照這條做的程式：aos-daemon（daemon 目錄與每個 `procs/<名>/` 的 `.aos/exec`，一支靜態 C 程式）、pack-1129（`OUT/.aos/exec`、裡面的 `/.aos/exec`）、aos-boot-1130（`root/.aos/exec`）、pi-pack-1130（pi 的 bash 工具經 `/.aos/exec`）。
+**要用 `K` 當 kernel 起另一支 proc，就執行 `K/.aos/kernel/exec`。**
 
-### 第 15 條：入口位置可以另外宣告（定；宣告檔的名字【擬】且擱著）
+- 叫法照舊：`K/.aos/kernel/exec CMD [ARGS…]`【擬】（沿用 11-29 起 `.aos/exec` 的叫法，這次原話沒說）。
 
-**入口不在 `K/.aos/exec` 時，可以在 `K/.aos/interfaces` 裡宣告它在哪。**
+> 來源（使用者 12-01，逐字）：同第 13 條。
+> 來源（使用者 11-29 深夜，逐字）：「kernel那個佈局中，有一個/bin/aos-exec，要用這個kernel起東西，就執行這個程式。」
 
-- 【擬】宣告檔是 `K/.aos/interfaces/aos/exec/path`（一行、相對於 K）；它和 `exec/format`、〈宣告檔怎麼讀〉都跟著 aos-run 一起擱著（12-01）。
+現在照這條做的程式：還沒有。現有的入口在 `.aos/exec`：aos-daemon（daemon 目錄與每個 `procs/<名>/`，一支靜態 C 程式）、pack-1129（`OUT/.aos/exec`、裡面的 `/.aos/exec`）、aos-boot-1130（`root/.aos/exec`）、pi-pack-1130（pi 的 bash 工具經 `/.aos/exec`）。
 
-> 來源（使用者 11-29 深夜，逐字）：「具體位置可以在/.aos/interfaces中定義」
+### 第 15 條：`K/.aos/kernel/decl/cmd` 宣告能用 `K CMD`（定；內容【擬】）
 
-現在照這條做的程式：aos-daemon 照舊寫 `exec/path`；讀它的只有擱著的 aos-run（kernel-exec-1129、aos-run-1130）。
+**`K` 可以放一個 `K/.aos/kernel/decl/cmd`，宣告能直接寫成 `K CMD` 來用。**
+
+- 【擬】放了就算宣告，內容不規定（照頂層總原則）。
+- 11-29 的「入口位置可以在 `/.aos/interfaces` 裡另外宣告」（舊第 15 條）跟著入口搬到 `.aos/kernel/` 不再適用；aos-daemon 現在寫的 `.aos/interfaces/aos/exec/path` 只有擱著的 aos-run 會讀。
+
+> 來源（使用者 12-01，逐字）：同第 13 條。
+
+現在照這條做的程式：還沒有。
 
 ### 第 16 條：入口兩種共存（定）
 
@@ -225,9 +241,9 @@
 
 現在照這條做的程式：沒有擋繞圈的程式。
 
-### 第 25 條：起東西的共同起點是 `/.aos/exec`（【擬】）
+### 第 25 條：起東西的共同起點是 `/.aos/kernel/exec`（【擬】）
 
-**一隻 proc 要經頭上的 kernel 起東西，共同的起點是自己天空裡的 `/.aos/exec`；`/aos` 與 `aos/ctl` 退成 daemon、init 自己的做法，不是大家共同的契約。**
+**一隻 proc 要經頭上的 kernel 起東西，共同的起點是自己天空裡的 `/.aos/kernel/exec`（11-30 時是 `/.aos/exec`，12-01 跟第 14 條搬家）；`/aos` 與 `aos/ctl` 退成 daemon、init 自己的做法，不是大家共同的契約。**
 
 > 來源（使用者 11-29 深夜，逐字）：「起proc...我覺得就不管ctl啥的了」
 > 來源（使用者 11-30，逐字）：「都先按推薦」（完全體規劃題 2 甲）
@@ -251,6 +267,8 @@
 **不管是普通資料夾、FUSE、`/proc/<PID>` 還是別的，只要底下有 `.aos` 並且符合指定的介面（檔案佈局），就能當 kernel pack 的子層。**
 
 > 來源（使用者 11-29 早，經 main 轉，逐字）：「隨便指定幾個資料夾，不管他是普通檔案、fuse、proc，還是啥都好，只要他底下有.aos，並且符合指定介面（檔案佈局），那他就能當kernel子層。」「指定這幾個之後我們的程式會自動做合併覆蓋，配上指定的資源限制，最後弄出一層kernel pack」
+
+- 12-01 起 kernel＝有 `.aos/kernel`（第 13 條），子層不必是 kernel；原話的「kernel子層」讀成「pack 的子層」【擬】。
 
 現在照這條做的程式：pack-1129（四種子層：普通夾、帶遮蔽清單、FUSE、活 proc 的夾都跑過）。合併的細節（後蓋前、合出來的唯讀等八條）是「先照推薦」的【擬】，寫在 pack-1129 的 README。
 

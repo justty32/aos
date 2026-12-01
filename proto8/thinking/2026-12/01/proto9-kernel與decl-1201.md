@@ -1,0 +1,27 @@
+使用者 12-01 下午看完 proto9/spec 後說：Inferno 先不管、借 Linux 的 v9fs 就夠，有限度借用 Plan 9，要不要變成檔案是自由的；kernel＝有 `.aos/kernel`，用 `.aos/kernel/exec` 起另一支 proc，可放 `.aos/kernel/decl/cmd` 宣告能 `K CMD`；`.aos/interfaces` 可選、想改名 `.aos/decl`，也可放自己的地盤。已寫進 proto9/spec；程式還沒改，四個細項待定。
+
+# proto9：kernel 與 decl（12-01 下午，公司）
+
+← [2026-12-01](README.md)｜前情：[以unix路徑為核心-1201](以unix路徑為核心-1201.md)（proto9/spec 由來與「kernel 兩種意思」那題）、[不要inst格式-1201](不要inst格式-1201.md)、[完全體規劃-1130](../../2026-11/30/完全體規劃-1130.md) 題 1
+
+## 原話（逐字）
+
+> inferno先不管，linux本身的v9fs就很夠了，或者說，之所以想要用plan9或inferno，要的就是他的"一切都檔案"，可是依據aos的核心概念，其實要不要變成檔案都可以，你可以把一些東西暴露成檔案，一些不要，這是自由的，所以那些底層機制，我們在proto9中都先不管，我們就是有限度的借用plan9思想，也就是v9fs之類就好。然後kernel這塊我覺得可以更加簡單：只要你有.aos/kernel，那我們應該可以使用.aos/kernel/exec，讓你做為kernel，去啟用另一個proc。當然，你也可以放一個.aos/kernel/decl/cmd，宣告你可以用K CMD來使用。對，就連.aos/interfaces也是可選的(老實說我想改名為.aos/decl)，這是一個集中式的介面宣告，方便大家查找，不過你也可以放在自己的一畝三分地。
+
+## 定了的（已寫進 proto9/spec）
+
+1. Inferno 不試。proto9 有限度借用 Plan 9：要不要擺成檔案是自由的；底層機制先不管，借 Linux 現成的（v9fs 之類）。→ concept 第 7 條。
+2. **kernel＝有 `K/.aos/kernel`**；用 `K/.aos/kernel/exec` 起另一支 proc；可選的 `K/.aos/kernel/decl/cmd` 宣告能寫成 `K CMD`。→ 規範第 13～15 條改寫；早上【擬】的「kernel＝能 `K CMD` 的東西」被取代，「kernel 兩種意思」那題也跟著解了：pack 的子層不必是 kernel（第 27 條加一句【擬】）。
+3. **宣告可選；集中的叫 `.aos/decl`（從 `.aos/interfaces` 改名），也可以放自己的地盤**（例 `.aos/kernel/decl/`）。→ 規範第一節開頭與第 3 條。
+
+## 要使用者定的細項（eca-aos 列，附推薦）
+
+1. **舊的 `.aos/exec` 還要不要？** 11-30 題 1 甲【擬】把「執行這個東西本身」與「kernel 入口」合成 `.aos/exec`；現在 kernel 入口搬去 `.aos/kernel/exec`。
+   - 甲（推薦）：`.aos/exec` 先不定義（規範沒寫就是允許）；現有擺 `.aos/exec` 的程式全部搬到 `.aos/kernel/exec`。
+   - 乙：`.aos/exec` 留著當「執行這個東西本身」（就是 11-30 題 1 的乙）。多一個名字。
+2. **`decl/cmd` 裡面寫什麼？**
+   - 甲（推薦）：放了就算宣告，內容不規定。
+   - 乙：一行「放在 CMD 前面的命令」（例 `timeout 10`），讓工具照著拼。
+3. **`.aos/kernel/exec` 的叫法**沿用 `K/.aos/kernel/exec CMD [ARGS…]`（已在規範標【擬】）。
+4. **程式什麼時候跟著改名搬家？** 會動到 aos-daemon（daemon 目錄與每隻 proc 擺的宣告與入口、入口程式認宣告的那段、測試）、pack-1129、aos-boot-1130、pi-pack-1130、kernel-exec-1129、aos-run-1130、pi-sandbox 的 llm kernel、mini-sandbox 的網路 kernel 與文件。
+   - 推薦：派一隻 opus 照舊做法改（單獨 commit、可撤；daemon 先同時認新舊名一版），再送 fable 審。今天公司這邊 16:45 收件來不及，下次開工做。
