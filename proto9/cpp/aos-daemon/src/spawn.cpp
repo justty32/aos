@@ -344,7 +344,9 @@ int new_fs(const char* type, uint64_t attrs, const std::vector<std::pair<std::st
 //   0. 6.13 起：SET_FD "lowerdir+"，直接給 fd；
 //   1. 6.8 起：SET_STRING "lowerdir+" "/proc/self/fd/N"（overlay 跟著這個連結走到同一個夾）；
 //   2. 更舊：一個 "lowerdir"，值是 "/proc/self/fd/N:…" 整串，整串超過 255 字就放不下（約 14 層）。
-// 第一層就 EINVAL＝這版 Linux 不認這種給法，換下一種。失敗回 -1、errno 是那一步的，step 說是哪一步
+// 第一層就失敗、而且是「這版 Linux 不認這種給法」的那幾個 errno，才換下一種：EINVAL（不認得 lowerdir+，或 lowerdir+ 只收字串
+// 不收 fd），第 0 種另外收 EBADF（fsconfig 自己用 fget 拿 fd、不收 O_PATH 的 fd，overlay 還沒看到就回；公司 WSL 6.6 實測）。
+// 失敗回 -1、errno 是那一步的，step 說是哪一步
 int overlay_mount(const std::vector<int>& lower, std::string& step) {
     int m = -1;
     for (int tier = 0; tier < 3; ++tier) {
@@ -362,7 +364,7 @@ int overlay_mount(const std::vector<int>& lower, std::string& step) {
                                 : (joined += (k ? ":" : "") + p, 0);
             if (r != 0) step = "overlay lower " + std::to_string(k + 1);
         }
-        bool retry = tier < 2 && step == "overlay lower 1" && errno == EINVAL;
+        bool retry = tier < 2 && step == "overlay lower 1" && (errno == EINVAL || (tier == 0 && errno == EBADF));
         if (step.empty() && tier == 2 && joined.size() > 255) {
             step = "overlay: " + std::to_string(lower.size()) +
                    " layers do not fit this Linux's 255-byte lowerdir option (Linux 6.8+ takes them one by one)";

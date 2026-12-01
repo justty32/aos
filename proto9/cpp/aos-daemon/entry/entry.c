@@ -49,6 +49,7 @@ static const char* PROG = "aos-daemon entry";
 static int ROOT = -1;              /* the daemon's directory */
 static char NAME[96];              /* the proc this run starts */
 static volatile sig_atomic_t GOT = 0;
+static sigset_t FWD;               /* the signals passed on to CMD: blocked except inside ppoll */
 static struct stat ME;             /* the running file (/proc/self/exe); ME_OK = 0 when there is no /proc */
 static int ME_OK = 0;
 
@@ -450,6 +451,16 @@ static long ms_left(const struct timespec* end) {
     return (long)(end->tv_sec - now.tv_sec) * 1000 + (end->tv_nsec - now.tv_nsec) / 1000000;
 }
 
+/* when ppoll returns ready fds it puts the old mask back without running the handler, even for a signal that came while
+   it waited: the signal stays pending, and as long as some fd is ready at every ppoll it is never handled (12-01, seen on
+   Linux 6.6; the same on every Linux). So the loops around ppoll take a pending one themselves, as the handler would */
+static void take_pending(void) {
+    if (GOT) return;
+    struct timespec zero = {0, 0};
+    int sig = sigtimedwait(&FWD, NULL, &zero);
+    if (sig > 0) GOT = sig;
+}
+
 /* CMD is gone (forget -k has killed what it left, when the proc has a cgroup): copy what is left of stdout/stderr until
    their pipes end. What was in the pipes when CMD had exited is copied with no time limit (the caller's reader may be
    slow, `| less`); anything more can only come from processes CMD left (no cgroup), and is copied for 2 s in all
@@ -468,6 +479,7 @@ static int relay_drain(const sigset_t* open_mask) {
         int open_ = 0;
         for (int i = 1; i < 3; ++i) open_ |= RL[i].on && !RL[i].done;
         if (!open_) return 0;
+        take_pending();
         if (GOT) return GOT;
         long left = ms_left(&end);
         struct pollfd pf[3];
@@ -627,13 +639,15 @@ static int code_from_files(void) {
 }
 
 /* reads events until "exit NAME ..."; returns the exit code. The forwarded signals stay blocked except inside ppoll,
-   so one that comes between the check and the wait is not left waiting for the next event */
+   so one that comes between the check and the wait is not left waiting for the next event; one left pending by a ppoll
+   that returned ready fds is taken at the top of the loop (take_pending) */
 static int wait_exit(int ev, const sigset_t* open_mask) {
     char key[160];
     snprintf(key, sizeof key, "exit %s pid ", NAME);
     Buf line = {0};
     char buf[8192];
     for (;;) {
+        take_pending();
         if (GOT) {
             int sig = GOT;
             GOT = 0;
@@ -814,11 +828,11 @@ int main(int argc, char** argv) {
     if (ev < 0)
         die("cannot open the daemon's events: %s%s", strerror(errno),
             errno == EBUSY ? " (16 readers already; try again later)" : "");
-    sigset_t all, old;
-    sigemptyset(&all);
+    sigset_t old;
+    sigemptyset(&FWD);
     int fw[] = {SIGINT, SIGTERM, SIGHUP, SIGQUIT};
-    for (size_t i = 0; i < sizeof fw / sizeof fw[0]; ++i) sigaddset(&all, fw[i]);
-    sigprocmask(SIG_BLOCK, &all, &old);   /* a signal during the start is passed on after it */
+    for (size_t i = 0; i < sizeof fw / sizeof fw[0]; ++i) sigaddset(&FWD, fw[i]);
+    sigprocmask(SIG_BLOCK, &FWD, &old);   /* a signal during the start is passed on after it */
     struct sigaction sa;
     memset(&sa, 0, sizeof sa);
     sa.sa_handler = on_signal;   /* no SA_RESTART: the read on events wakes up */

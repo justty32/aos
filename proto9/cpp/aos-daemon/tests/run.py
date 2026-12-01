@@ -963,9 +963,10 @@ def t_outeof():
     # ---- eval "$(aos-daemon … &)" 與 eval "$( (aos-daemon … &) | head -n 1)"：在 10 秒內回來、AOS_ROOT 用得了。
     # 不帶 & 的 eval "$(aos-daemon …)" 照樣不回來：sh、bash、zsh 的 $(…) 讀到 EOF 之後還要等裡面那個行程結束（拿它的退出碼），
     # 而起動那一層要一直在（轉訊號、收尾）——放開 stdout 只解決「讀不到 EOF」那一半，見 README。
-    # 第二種以前就回得來（daemon 的 stdout 是到 head 的管子，不是 $(…) 那條），留著當不退步的檢查
+    # 第二種以前就回得來（daemon 的 stdout 是到 head 的管子，不是 $(…) 那條），留著當不退步的檢查。
+    # 第二種 $( 後面要空一格：`$((` 在 dash（Ubuntu 的 sh）會被當成算術開頭，語法錯
     for label, sub in (("eval \"$(aos-daemon DAEMON_CONFIG &)\"", '"$0" "$1" 2>"$2" &'),
-                       ("eval \"$( (aos-daemon DAEMON_CONFIG &) | head -n 1)\"", '("$0" "$1" 2>"$2" &) | head -n 1')):
+                       ("eval \"$( (aos-daemon DAEMON_CONFIG &) | head -n 1)\"", ' ("$0" "$1" 2>"$2" &) | head -n 1')):
         script = 'eval "$(%s)"; echo "root=$AOS_ROOT"; grep pid_host "$AOS_ROOT/status"' % sub
         t0 = time.monotonic()
         q = subprocess.Popen(["sh", "-c", script, BIN, dj, err], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
@@ -2363,13 +2364,46 @@ def t_overlay_body(fp, fmnt, why):
 
 # ---------------------------------------------------------------- ovlayers（overlay 的 lower 一層一層給：沒有 255 字的上限）
 
-def kernel_at_least(*v):
-    return tuple(int(x) for x in re.findall(r"\d+", os.uname().release)[:2]) >= v
+OVL_PROBE = r"""
+import ctypes, os, sys
+libc = ctypes.CDLL(None, use_errno=True)
+uid, gid = os.getuid(), os.getgid()
+if libc.unshare(0x10000000 | 0x00020000) != 0:   # CLONE_NEWUSER | CLONE_NEWNS
+    sys.exit(3)
+for f, v in (("setgroups", "deny"), ("uid_map", "0 %d 1" % uid), ("gid_map", "0 %d 1" % gid)):
+    with open("/proc/self/" + f, "w") as x:
+        x.write(v)
+d = os.open(sys.argv[1], os.O_PATH | os.O_DIRECTORY)
+def ok(cmd, val, aux):   # fsopen 430, fsconfig 431 (the same number on every arch)
+    fs = libc.syscall(430, b"overlay", 1)
+    if fs < 0:
+        sys.exit(4)
+    r = libc.syscall(431, fs, cmd, b"lowerdir+", val, aux)
+    os.close(fs)
+    return r == 0
+print("fd" if ok(5, None, d) else "-", "plus" if ok(1, b"/proc/self/fd/%d" % d, 0) else "-")
+"""
+OVL_CAPS = []
+
+
+def overlay_caps():
+    """這個 Linux 的 overlay 收哪幾種一層一層的給法，照實際試出來的（不照版本號：公司 WSL 的 6.6 有 backport 進來的
+    lowerdir+）：回 {"fd": SET_FD "lowerdir+" 收 O_PATH 的 fd, "plus": SET_STRING "lowerdir+" 收}；試不了回 None。
+    在另一個 python 裡開 user＋mount namespace、fsopen("overlay") 之後只做 fsconfig 那一步，不掛任何東西。"""
+    if not OVL_CAPS:
+        r = subprocess.run([sys.executable, "-I", "-c", OVL_PROBE, TMP], capture_output=True, text=True, timeout=30)
+        w = r.stdout.split()
+        OVL_CAPS.append({"fd": w[0] == "fd", "plus": w[1] == "plus"} if r.returncode == 0 and len(w) == 2 else None)
+    return OVL_CAPS[0]
 
 
 def t_ovlayers():
-    """daemon 照 Linux 新舊挑給法：6.13 起 fsconfig SET_FD lowerdir+（直接給 fd）、6.8 起 lowerdir+ /proc/self/fd/N、更舊一個
-    lowerdir 整串（≤255 字，約 14 層）；這裡的預期跟著跑的那個 Linux 走。"""
+    """daemon 照 Linux 收哪種給法挑：fsconfig SET_FD lowerdir+（直接給 fd，6.13 起）、SET_STRING lowerdir+ /proc/self/fd/N
+    （6.8 起，也有 backport 到更舊的，例如公司 WSL 的 6.6）、都不收時一個 lowerdir 整串（≤255 字，約 14 層）；這裡的預期跟著
+    overlay_caps() 實際試出來的走，不看版本號。"""
+    caps = overlay_caps()
+    if not check("ovlayers: probed which lowerdir+ forms this Linux takes (%s)" % caps, caps is not None, caps):
+        return
     d = Daemon("ovlayers")
     if not check("ovlayers: daemon up", d.pid and started(d, "main"), d.err()):
         return
@@ -2379,7 +2413,7 @@ def t_ovlayers():
             with open(os.path.join(path, n), "w") as f:
                 f.write(v)
         return path
-    one_by_one = kernel_at_least(6, 8)
+    one_by_one = caps["fd"] or caps["plus"]
     lows = [layer(os.path.join(d.dir, "L%02d_" % i + "x" * 140), {"u%02d" % i: str(i), "common": "C%02d" % i}) for i in range(20)]
     total = len(":".join(lows))
     ov = {"type": "overlay", "lower": lows, "dst": "/ov"}
@@ -2398,11 +2432,11 @@ def t_ovlayers():
         check("ovlayers: ns_check ok", d.fact("o20", "ns_check") == "ok\n", d.fact("o20", "ns_check"))
         mi = [l.split() for l in read("/proc/%d/mountinfo" % d.hostpid("o20")).splitlines()]
         opts = [l[l.index("-") + 3] for l in mi if l[4] == "/ov"]
-        want = "lowerdir+=" + lows[0] if kernel_at_least(6, 13) else "lowerdir+=/proc/self/fd/"
-        check("ovlayers: mountinfo shows lowerdir+ (%s)" % ("Linux 6.13+: by fd, real paths" if kernel_at_least(6, 13) else
-                                                         "Linux 6.8-6.12: /proc/self/fd/N"), opts and want in opts[0], opts)
-    elif not one_by_one:
-        check("ovlayers: 20 lowers on Linux < 6.8 -> EIO, StartFailed (overlay ... do not fit)", r[0] == errno.EIO and
+        want = "lowerdir+=" + lows[0] if caps["fd"] else "lowerdir+=/proc/self/fd/"
+        check("ovlayers: mountinfo shows lowerdir+ (%s)" % ("takes an O_PATH fd: real paths" if caps["fd"] else
+                                                         "takes the string only: /proc/self/fd/N"), opts and want in opts[0], opts)
+    else:
+        check("ovlayers: 20 lowers on a Linux that takes no lowerdir+ -> EIO, StartFailed (overlay ... do not fit)", r[0] == errno.EIO and
               (r[2] or "").startswith("StartFailed") and "do not fit" in (r[2] or ""), r)
     deep = layer(os.path.join(d.dir, "d" * 200, "e" * 100), {"deep": "D"})
     bot = layer(os.path.join(d.dir, "bot"), {"b": "B"})
@@ -5870,6 +5904,48 @@ def entry_review2(d, E):
           msg.startswith("error "), (spec, msg))
 
 
+def idle_cpu():
+    """entry_idle 用的那顆 CPU（這支測試可以跑的第一顆）"""
+    return min(os.sched_getaffinity(0))
+
+
+def entry_idle(E, argv, ready, after=6):
+    """跑入口 E argv，讓入口在 CPU 上排最後：入口 SCHED_IDLE、跟這支測試釘在同一顆 CPU，這支測試在讀的時候入口跑不到。
+    ready(p) 為真（最多等 15 秒；這段時間沒人讀 stdout，管子塞滿、入口睡在 ppoll 等呼叫者的管子可寫）就送 SIGTERM 給入口、
+    馬上一直讀 stdout：入口下一次跑到時，在 ppoll 裡重掃發現呼叫者的管子已經可寫，ppoll 回正數、核心把原本的遮罩放回去，
+    訊號留在 pending（12-01 公司 WSL 量到的情形，這樣排就每次都碰得到）；之後每次 ppoll 也都馬上有 fd 就緒。
+    回 (ready 的值, 退出碼（送訊號後 after 秒內沒讀到 EOF 就 SIGKILL 入口、回 None）, 送訊號到讀到 EOF 幾秒, 讀到幾位元組, stderr)"""
+    cpus = os.sched_getaffinity(0)
+    k = idle_cpu()
+    os.sched_setaffinity(0, {k})   # 只有這條執行緒
+    try:
+        p = subprocess.Popen([sys.executable, "-I", "-c", "import os, sys; os.sched_setaffinity(0, {%d}); "
+                              "os.sched_setscheduler(0, os.SCHED_IDLE, os.sched_param(0)); os.execv(sys.argv[1], sys.argv[1:])" % k,
+                              E] + argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        ok = wait_for(lambda: ready(p), 15)
+        p.send_signal(signal.SIGTERM)
+        t0 = time.monotonic()
+        got, killed = 0, False
+        fd = p.stdout.fileno()
+        while True:
+            if not killed and time.monotonic() - t0 > after:
+                p.kill()
+                killed = True
+            if select.select([fd], [], [], 0.2)[0]:
+                b_ = os.read(fd, 1 << 16)
+                if not b_:
+                    break
+                got += len(b_)
+        took = round(time.monotonic() - t0, 2)
+        rc = p.wait()
+        err = p.stderr.read().decode(errors="replace")
+        p.stdout.close()
+        p.stderr.close()
+        return ok, None if killed else rc, took, got, err
+    finally:
+        os.sched_setaffinity(0, cpus)
+
+
 def entry_review3(d, E):
     """審查第三輪（11-30）：L1 空訊息帶來的 fd 不留在 daemon、L2 開反了方向的 stdin/stdout 跟直接跑一樣、L3 轉到一半收到訊號不回 0。"""
     import socket as so_
@@ -5976,6 +6052,29 @@ def entry_review3(d, E):
     r = subprocess.run([E, "/usr/bin/sh", "-c", "head -c 120000 /dev/zero"], stdin=subprocess.DEVNULL, capture_output=True, timeout=30)
     check("entry: L3 ... without the signal: all 120,000 bytes, exit 0, nothing on stderr", r.returncode == 0 and len(r.stdout) == 120000
           and r.stderr == b"", (r.returncode, len(r.stdout), r.stderr[-200:]))
+
+    # ---- 訊號碰上就緒的 fd（12-01，公司 WSL 量到 L3 四次都回 0）：ppoll 因為 fd 就緒回正數時，核心把原本的遮罩放回去，訊號留在
+    # pending、處理函式沒跑。entry_idle 把入口排成每次都碰上這種情形。
+    # relay_drain：跟 L3 一樣（CMD 寫了 120,000 位元組就退 0、讀的人先不讀），送 SIGTERM 之後讀的人馬上一直讀：要 143、一行 note、輸出短
+    seen = []
+    def came_and_went(p):   # CMD 起了、又被 forget 掉：入口已經在 relay_drain，卡在把剩下的寫給不讀的呼叫者
+        here = [n for n in proc_names(d) if n.startswith("exec-%d-" % p.pid)]
+        seen.extend(here[:1])
+        return seen and not here and time.sleep(0.2) is None and "gone"
+    ok, rc, took, got, err = entry_idle(E, ["/usr/bin/sh", "-c", "head -c 120000 /dev/zero; sleep 0.5"], came_and_went)
+    check("entry: L3 ... the same, but the caller reads at once after the signal, before the entry runs again (ppoll then returns "
+          "ready fds with the signal still pending, in relay_drain): exit 143, a note, output short",
+          ok == "gone" and rc == 143 and "signal 15" in err and got < 120000, (ok, rc, took, got, err[-300:]))
+    # wait_exit：CMD 一直寫（cat /dev/zero，也釘在同一顆 CPU：入口一讀空 daemon 的管子它就搶先補滿），送 SIGTERM 之後讀的人一直讀：
+    # 入口每次 ppoll 都馬上有 fd 就緒、從不睡，要照樣把訊號轉給 CMD、退 143（以前一直轉下去不停）
+    ok, rc, took, got, err = entry_idle(E, ["/usr/bin/taskset", "-c", str(idle_cpu()), "/usr/bin/cat", "/dev/zero"],
+                                        lambda p: [n for n in proc_names(d) if n.startswith("exec-%d-" % p.pid)] and
+                                        time.sleep(0.3) is None and "up")
+    # 改之前（公司 WSL 量 8 次）：送訊號後還轉了 4～550 MB、0.1～6 秒，有一次 6 秒內沒停；改之後每次都是 196608（三個 64 KiB：
+    # 呼叫者的管子、入口手上的、daemon 的管子裡本來就有的）
+    check("entry: SIGTERM while CMD keeps writing, the caller reads at once after the signal (ppoll in wait_exit returns ready fds "
+          "with the signal still pending): passed on to CMD at once, exit 143, under 1 MiB copied after the signal",
+          ok == "up" and rc == 143 and 0 < got < 1 << 20, (ok, rc, took, got, err[-300:]))
 
 
 def t_entry():
