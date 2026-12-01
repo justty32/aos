@@ -18,6 +18,7 @@ proto9＝aos 第九版原型的起點：以「aos proc 介面」（一個 proc �
 
 | 東西 | 狀態 |
 |---|---|
+| [spec/](spec/README.md) | proto9 自己的概念（[concept.md](spec/concept.md)，6 條）與規範（[README.md](spec/README.md)，40 條：定 37、【擬】3），12-01 起；頂層 [spec/](../spec/README.md) 的概念、總原則、第 1 條在這裡一樣成立；每條附使用者原話，開發途中斟酌擢升到頂層 |
 | [docs/01-aos-proc介面草稿.md](docs/01-aos-proc介面草稿.md) | 草稿第 1 版：兩輪談話定下來的寫成一頁，沒定的標出來；含小實驗查到的 |
 | [docs/02-可以抄的現成做法.md](docs/02-可以抄的現成做法.md) | 介面每一塊可以抄哪個現成做法（Plan 9、Maildir、cgroup、varlink、s6、systemd、FUSE 實務）；原始報告在 `docs/refs/` |
 | [cpp/aos-procfs/](cpp/aos-procfs/README.md) | 第一塊正式程式：C++20 小庫（不靠 FUSE 的函式庫），讓一支行程把自己的目錄掛出來、照介面回答（`status`、`ctl` 的鎖與回饋、symlink、目錄裡的 unix socket）；另有 Maildir 式的信箱 `mailbox/`（proto8 的 `aos-post send` 原樣寄得進來）；附範例 proc 與 154 條測試；ctl 可選「做完才回」（做下去失敗＝寫入回 EIO，11-26）；掛上後可用 `remove_tree` 拿掉整個資料夾；狀態類檔案的欄位各宣告一次（`include/aos/fields.hpp`），純文字與 json 都由它產生 |
