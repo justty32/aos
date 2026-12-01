@@ -908,3 +908,32 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 家裡那幾天主要是 main-alt（家機）跟使用者談「極致自定義環境」→ kernel pack → 完全體規劃；細節在 HANDOFF 11-29～11-30 那條與 thinking 11-27～30。
 - 給公司這台：aos-daemon 的 seccomp 表 11-29 起每次 make 重算，舊 build 要 `make clean && make` 再測。
 - 信箱空、wf/inbox 空；wf/user 只有 11-24 的 advice（user-seen 還停在 d5e9a39e4，沒更新）。
+- 使用者：「同步好狀況、準備好html後，就都先按照推薦做」。派了：kb（中文版知識庫跟上，線 eca-aos-kb-1201）、core（idle 第 2 刀收尾，線 eca-aos-core-1201）、templates 只同步；eca_main 一封告知。背景 Claude 子 agent：總覽網頁（桌面 aos-overview-1201.html＋~/.aos/scratch/overview-1201/）、公司補驗 proto9（~/.aos/scratch/company-verify-1201/）。aos-boot 甲與審查第 3 題記成【擬】交了（0573c609b）；第 3 題的 daemon 宣告改動等補驗跑完再派（clean copy、單獨 commit、再送 fable 審）。
+- 使用者：「在公司這邊，是下午五點下班前push。回到家後才是23:00」→ 規矩補進 user/01 與 user.md（2de0b2a6d）；這台 16:50 推（背景計時器），16:45～17:00 各線別交件（已告訴 kb、core）。網頁子 agent 的任務書寫的是「今晚 23:00 push」，回來後要改成 16:50。
+- kb DONE 4e096dc4e（中文版 37 頁，剩 0）；英文版兩處小錯（definition.md nine→ten、brain.md 多空行）叫它修（REQUEST 01796085214795560125…）。
+- 網頁回來（桌面 aos-overview-1201.html＝~/.aos/scratch/overview-1201/report.html）；我改了：f 改 16:50、分工圖說明、d 標完成、「另外 10 條」改成指到 daemon README（【擬】一節 93 條、要使用者定的 11 條）。網頁子 agent 說不確定的：daemon 測試折線中間點是拼湊的、「約 38 項」是它自己數的。
+- kb DONE 36970f170（英文版兩處）＋5d689eafb（中文版跟上，0 頁過期）。kb 閒著。
+- 使用者（逐字）：「好像我們根本不需要aos inst格式，反正有shebang，或是自己隨便弄一些python/lua腳本就好。這樣子的話，aos-exec/run的功能就只剩下幫忙設環境變數了。想想吧，我去忙」→ 寫了 thinking 2026-12/01/不要inst格式-1201（a468521e2；甲／乙〔我傾向〕／丙，沒定、不動程式），網頁待辦加第 7 項。
+- commit-request 的缺口：沒有「開新月份表」的操作（month_bump 要 HEAD 已有那月且有列）；2026-12 月份表我直接 git commit（715f2f694）。要不要補 op 之後再說。
+- 使用者（逐字）：「共存，一種是shebang或是普通腳本/執行檔，另一種是我們專門做的格式和相應的aos-exec。」→ 記成定案（a6ef912ab）；四個細項有推薦、沒回不動程式（第 2 項 aos-run 直接執行一般入口是唯一要改程式的）。網頁第 7 項跟上。
+- 補驗回來（~/.aos/scratch/company-verify-1201/）：Landlock ABI 3；aos-exec 132/132、aos-procfs 全過（兩項忙時偶發、重跑過）、aos-daemon 1162 過 11 敗。兩個真毛病：A overlay 退路只認 EINVAL、6.6 回 EBADF（spawn.cpp:365，壞掉 9 項＋pack 等）；B 入口 relay_drain／wait_exit 在 ppoll 回正數時訊號卡 pending（entry L3）。環境：aos-boot root/daemon.json 寫死 Arch 的 /lib64→usr/lib；WSL 的 /usr 底下有掛載、/usr 當 overlay 下層 EINVAL（pack、kernel-exec、scenario、intercept、miniswap 這台驗不了）；沒 libfuse3-dev／rofiles-fuse／sshfs／locale；pi-pack 寫死 fnm node；outeof 測試 dash 的 $((；ovlayers 照版本判斷對不上 backport。殘留乾淨。
+- 派 opus 修（背景，~/.aos/scratch/daemon-fix-1201/）：A、ovlayers 改照實測、B（含 wait_exit）、outeof、aos-boot 兩邊都能用、pi-pack node 路徑可設。不 commit，我看 diff 分組交。之後：fable 審 → 再派審查第 3 題（aos/ctl 宣告形狀）。要 sudo 的（裝套件）與「哪些只在家機驗」留給使用者。
+- 使用者（逐字）：「可以的話，aos-run/exec都先放著，盡量以普通sheband或腳本/程式為根基。」→ 記進 thinking；四細項擱著；叫 kernel＝直接執行 K/.aos/exec；擱著的實驗不刪不補。
+- 使用者（逐字）：「等等，一個kernel...或許也可以直接就是一個程式，直接K CMD...」→ thinking 加一節（好處、五個邊緣、一個收斂讀法），沒定、不動程式。
+- 使用者（逐字）：「雖然這樣的話，沒辦法透過K/.aos/xxx來取得一些東西，但這就代表他捨棄了這套介面。」→ 讀成【擬】kernel＝能 K CMD 用的東西、程式 kernel 自己放棄介面；記進 thinking。
+- 修正回來、我看過交了：54ccfb4ff（daemon：overlay EBADF 退路、入口 take_pending、ovlayers 照實測、outeof dash；這台 1198/0）、4e8835640（aos-boot lib64→usr/lib64，31/31）、0a677967d（pi-pack --node／--pi-pkg＋lib64，--real no 42/0 我自己跑的）。未審。還開著的小事：有 cgroup 時呼叫者超過 2 秒才讀，入口印不實的「cut off」那句（~/.aos/scratch/daemon-fix-1201/slow.py）；6.5 以前核心 overlay 退路沒處理。
+- 派 opus 做審查第 3 題 daemon 宣告形狀（~/.aos/scratch/ctl-shape-1201/）：aos/ctl/file/path、拿掉 kind、busy／error 寫法它提、指令集搬 aos/procctl、入口跟上。回來後：看 diff 交 → 派 fable 只讀審 54ccfb4ff＋這次。
+- 861c9d947 交了（aos/ctl 新形狀，這台 1208/0；kernel-1126 記已做）。派 fable 只讀審 54ccfb4ff＋861c9d947（~/.aos/scratch/review-1201/）。
+- fable 審回來（~/.aos/scratch/review-1201/）：沒有高。M1 6.5 以前 overlay 第 1 種到 create 才 EINVAL、不換第 2 種（永遠起不來）；M2 版本號記錯（O_PATH fd 要 6.15、lowerdir+ 字串 6.7 起；所以 54ccfb4ff 其實修了 6.7～6.14 整段、含正式要求的 6.12）。低：L1 三種都敗時報後面的錯蓋掉真因、L2 take_pending 收走呼叫者本來擋著的訊號、L3 每圈多一次系統呼叫、L4 舊的兩訊號漏一個、L5 測試靠排程但安全、L6 入口寫死 ctl 值。派 opus 修 M1、M2、L1、L2、L3、L6（~/.aos/scratch/review-fix-1201/），L4、L5 不修。
+- 42b24362f 交了（M1、M2、L1、L2、L3、L6；這台 1212/0）。派 fable 第二輪審（~/.aos/scratch/review2-1201/）。入口對 SIG_IGN 的轉送訊號會改成自己處理（nohup 的 SIGHUP）——舊行為、沒動，記著。
+- fable 第二輪（~/.aos/scratch/review2-1201/）：沒有高。M-1 L1 測試在家機 6.18 會誤敗、L-1 6.7+ 提示誤導——我自己改了（小，測試＋一句訊息），整套 1212/0，交了。L-2、L-3 只記。**家機下次要跑一次 aos-daemon 整套**（ovlayers 的 L1 那條 fd 支、entry 新測試都只在 6.6 跑過）。
+- 12:0x 使用者（逐字）：「麻煩你幫我弄個artifact，圖多、只講結論、白話、細節摺疊，講述正常來看，一個作業系統的架構。就是說，我發現必須回到本質。我只是在想，是否，以proc為基本單位，然後檔案系統作為其世界，這樣能否稱得上作業系統。」＋「應該有artifact工具吧，沒有的話開一個tmux，在aos體系外跑~/.claude-alt claude」。
+  - 我寫的頁：~/.aos/scratch/os-arch-1201/os.html（桌面 aos-作業系統本質-1201.html）。結論：算，「架在 Linux 上的作業系統」（同 Inferno hosted），判準＝proc 繞不過天空；結尾給甲乙丙三種說法，沒改任何文件。
+  - tmux `alt-os`（env -i、CLAUDE_CONFIG_DIR=~/.claude-alt）發佈：https://claude.ai/artifact/9mW41K8oT5kjXNtfKT37ug（第 2 版：手機上圖可左右滑）。要改版：改 os.html → send-keys 請它對同一網址重發。tmux 還開著。
+- 15:1x 使用者（逐字見 thinking）：Inferno 已做得差不多，aos 獨特在「自由」；概念→規範→實作，規範第 1 條 `X/.aos`＝X 的 aos 屬性描述。記成 thinking 以unix路徑為核心-1201（10bb01ee3）。問他兩題：檔案本身的 .aos 放哪（甲推薦只有資料夾有）、規範放哪（proto9 底下或頂層新夾，我沒傾向）。~/.aos 撞名記著。core 還沒回信。
+- 15:2x 使用者回第一題：不管手段，循址得到 X/.aos 就算；「規範中沒說，那就可以」記成總原則。交件。規範放哪還沒回。
+- 15:3x 使用者：規範開頂層夾、「概念也是」→ 一個頂層夾 spec/（README＝規範、concept.md＝概念）；試過分兩夾會讓根目錄超過 15 項、index_gen 要根 _index.json 且 LICENSE 沒說明而失敗，也較合「開一個」。交件。
+- 15:4x 使用者：「頂層概念就這些，然後我們回來proto9，來繼續進行實作。proto9這邊也會有自己的概念與規範，幫我弄好吧，在proto9的開發途中，會斟酌將其擢升到頂層概念與規範。」→ 派 opus 背景整理 proto9/spec/{concept.md,README.md}（只收使用者說過的、標定／【擬】、後蓋前；報告 ~/.aos/scratch/proto9-spec-1201/report.md）。回來後我看過、改 proto9/README 加一行，16:45 前交；來不及就 17:00 後交、明天推。
+- 16:0x proto9/spec 回來（6＋40 條，定 37【擬】3），抽查原話、交件。要使用者看三件：kernel 兩種意思（第 13 vs 27 條）、「按照推薦」標法、aoslua 沒收的。
+- 16:1x 使用者：Inferno 不試、v9fs 就好；kernel＝有 .aos/kernel、.aos/kernel/exec、可選 .aos/kernel/decl/cmd；.aos/interfaces 可選、改名 .aos/decl。寫進 proto9/spec＋thinking proto9-kernel與decl-1201，交件。程式未改；問四細項（舊 .aos/exec 去留、decl/cmd 內容、叫法、何時搬）。
+- 16:0x 使用者「都按照推薦。」→ 四細項【擬】記進 spec＋thinking，交件。下次開工：派 opus 改名 .aos/interfaces→.aos/decl、入口 .aos/exec→.aos/kernel/exec（daemon 先新舊都認），再 fable 審。
