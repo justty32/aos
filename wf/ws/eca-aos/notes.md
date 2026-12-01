@@ -900,3 +900,11 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 下次開（約 12-01 週二）照 HANDOFF 最後一條接：先看背景 daemon 40～45、50 那隻的半成品（工作樹）、中文版知識庫 36 stale＋1 missing 派線、決策審查第 3 題。
 - alt-commute tmux 收掉（artifact 留著）。
 - 收工時背景 40～45、50 那隻剛好回來（648 條、沒違規、【擬】10 條）；我清 build 跑完一次 648／648 後使用者要下班、中斷第二次；照這樣交件、推，下次開再跑三次。欠使用者看的【擬】變成 8＋10 條。
+
+## 2026-12-01 早上（公司）：pull 家裡四天
+
+- 使用者：「早上好，現在是在公司，請先git pull，看看昨天我們在家做了啥。」
+- `git pull --ff-only`：`dfdb2b835..164c82d6a`，165 個（11-27 30、11-28 11、11-29 88、11-30 36），跟工作樹沒衝突。工作樹照舊留著 11-25/26 就在的未交改動（proto8/cpp Makefile/README/docs、hook_clock.py、stack.gitignore、test_agent_hooks.py、兩份位子筆記、`ls`、`proto8/cpp/aos-idle/`），沒動。
+- 家裡那幾天主要是 main-alt（家機）跟使用者談「極致自定義環境」→ kernel pack → 完全體規劃；細節在 HANDOFF 11-29～11-30 那條與 thinking 11-27～30。
+- 給公司這台：aos-daemon 的 seccomp 表 11-29 起每次 make 重算，舊 build 要 `make clean && make` 再測。
+- 信箱空、wf/inbox 空；wf/user 只有 11-24 的 advice（user-seen 還停在 d5e9a39e4，沒更新）。
