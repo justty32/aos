@@ -1,6 +1,6 @@
 # `knowledge/aos/brain.md` 的中文映照版，給人看；正本是 `knowledge/` 那份
 
-> 正本：`proto8/knowledge/aos/brain.md`，跟到正本 commit `cd9d62963`（正本這頁最後一次改動）。英文譯成繁體中文，鍵名、指令、路徑、程式碼、錯誤代號照原樣；每個標題前一行的粗體 `#/…` 是那一節在正本裡的尋址，別頁寫的 `aos/brain.md#/…` 對的就是它。改請改正本，再照 [README](../README.md) 的做法跟上這份。
+> 正本：`proto8/knowledge/aos/brain.md`，跟到正本 commit `36970f170`（正本這頁最後一次改動）。英文譯成繁體中文，鍵名、指令、路徑、程式碼、錯誤代號照原樣；每個標題前一行的粗體 `#/…` 是那一節在正本裡的尋址，別頁寫的 `aos/brain.md#/…` 對的就是它。改請改正本，再照 [README](../README.md) 的做法跟上這份。
 
 ---
 
@@ -20,7 +20,6 @@
 - 這跟你的腦設定（`llm.json`，用 `self_llm` 改，見 `aos/me/self_llm.md`）裡的 `model` 不是同一個。那裡的 `model` 是包的名字，你的身體會替你把它放進 `endpoint`。
 - 有哪些包：指令 `aos-llm ls` 會連同速度和花費印出來；`aos-llm ls --json` 還會顯示每個包接受的 `reasoning_efforts`。
 - 推理力度（reasoning effort，模型想得多用力）：在信裡 `endpoint` 旁邊寫 `"reasoning_effort": "high"`。它是給 llm kernel 的，跟你放在 `request` 裡的 `reasoning_effort` 不一樣（那個會原樣送到模型服務）。列了 `reasoning_efforts` 的包接受那些名字；它沒列的力度是 `RequestBad`；沒有這張清單的包會忽略這個鍵。在你的腦設定裡，它是鍵 `reasoning_effort`。範本的包在你改它的時候會保住 prompt cache。
-
 - `request.tools` 裡的工具：`"api": "responses"` 的包（`start-api` 範本的 gpt 包）會把它們轉成 Responses API 的形狀，沒寫 `strict` 的 function 工具送出時帶 `"strict": false`。不這樣的話，Responses API 會把工具當成 strict，把每個參數都變成必填。有寫 `strict` 的工具照寫的送。
 
 優先順序和預算：`aos/brain.md#/Priority and budgets`。錯誤代號：`aos/brain.md#/Brain error codes`。
