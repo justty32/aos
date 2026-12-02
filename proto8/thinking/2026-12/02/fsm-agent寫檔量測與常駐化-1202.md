@@ -420,3 +420,13 @@ eca-aos 的想法（【擬】，回覆時給使用者挑）：
 「不能用fuse嗎」eca-aos 讀成接著「`/proc/<PID>/` 裡加不了檔」問的，回答見對話；重點：FUSE 不能往真的 `/proc/<PID>` 裡加檔，但可以另掛一個夾，同時擺出 `/proc/<PID>` 的內容和 aos 的東西；這台有 `/dev/fuse` 與 `fusermount3`，缺開發套件，不裝的話要自己照 FUSE 協定寫【估，沒試過】。沒定做不做。
 
 第五輪 4d7ede95a 之後交件（見 git）；第六輪派工：預設存讀 `./.aos/agent/`、起來的四種情況、`--def`、標示 `running`、`proc`／`use` 兩個連結、放工具的夾預設在 `$XDG_RUNTIME_DIR/aos/proc/<PID>/`、存檔多記定義。
+
+## FUSE 先不做（12-02 14 點）
+
+> Hmmm，如果不做的話，那我們就只能用/proc/<PID>/cwd/.aos/agent/use/say來做事了，對嗎？
+
+eca-aos 答：對，從 PID 經 `/proc` 走就是那條；另有兩條不用 FUSE 也到得了同一支 `say`——`$XDG_RUNTIME_DIR/aos/proc/<PID>/say`（預設位置本來就用 PID 當夾名）、`<工作區>/.aos/agent/use/say`。兩點提醒：同一個夾有兩隻時，`/proc/<第二隻的 PID>/cwd/.aos/agent/use` 走到的是第一隻（第二隻用 `./.aos/agents/<名字>/`）；做了 FUSE 也不會變成 `/proc/<PID>/say`，FUSE 只能在別處掛一個夾。順帶提了「agent 開著放工具的夾、固定一個檔案代號，走 `/proc/<PID>/fd/9/say`」，不推薦當主要的路，使用者沒接。
+
+> 先不做fuse吧。
+
+→ **定**：FUSE 先不做。「同一個名字又能執行又能寫」「`cat` 直接讀到當下的值」這兩樣因此先沒有，照現在的 `say`／`say.in`、`state.out` 做法。

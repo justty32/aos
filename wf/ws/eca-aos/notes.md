@@ -1001,3 +1001,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 14:1x 使用者（逐字見 thinking）：cwd＝工作區、本體＝/proc/<PID>、say／save／load 都算放在 proc 裡；symlink 就這樣做；dir 這個名字或許換掉。→ 定前兩條；名字我推薦 use（備選 run）；提議 bob 夾預設放 $XDG_RUNTIME_DIR/aos/proc/<PID>/（tmpfs）、--dir 可省。等他挑。
 - 13:5x 第五輪回來，我重跑單元 60 項 OK，交件（見 git log，agent-sock-1202 第五輪）。使用者（逐字）：「不能用fuse嗎」「可以用use，預設位置也好」→ 定 use 與預設位置（$XDG_RUNTIME_DIR/aos/proc/<PID>/、--dir 可省）。FUSE 那句我回答能做什麼與代價，問他要不要做、裝不裝套件。背景派第六輪 opus（round6，不 commit）。
 - 14:0x aos 的 context_wrap 來信（35% 滿）叫收尾：HANDOFF 換成 14 點這條。**compact 後**：讀 HANDOFF 與這節末段 → 第六輪（背景 opus，round6）回來就重跑測試、交件、告訴使用者、改設計頁重發 → 派 fable 審第四～六輪 → 等使用者回 FUSE 做不做／裝不裝套件 → 16:50 push。回給使用者的最後一則：兩件記定（use、預設位置）＋FUSE 能做什麼與代價＋第五輪結果＋第六輪在做的；問他 FUSE 兩題。
+- 14:0x compact 完。使用者問不做 FUSE 是不是只能走 /proc/<PID>/cwd/.aos/agent/use/say → 答對，另有 $XDG_RUNTIME_DIR/aos/proc/<PID>/say 與 工作區/.aos/agent/use/say；同夾兩隻時第一條會指到第一隻。使用者（逐字）：「先不做fuse吧。」→ 定，記進 thinking 同份末節。等的只剩第六輪回來。
