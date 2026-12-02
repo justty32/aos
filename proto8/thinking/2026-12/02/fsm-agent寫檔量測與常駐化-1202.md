@@ -110,3 +110,22 @@ tmpfs 有（`/dev/shm` 7.7G、`/run/user/1000` 1.6G）；`/dev/fuse`、`fusermou
 - 【擬】問腦先經現有的 llm kernel（`aos-llm ask`），之後再給 kernel 開 socket。
 
 接著：派 opus 做 `proto9/experiments/agent-sock-1202/`（暫存 `~/.aos/scratch/agent-sock-1202/`，不 commit），回來 eca-aos 看 diff 交件，再派 fable 只讀審。
+
+## 使用者補一句：預設都不寫檔（12-02 近中午）
+
+> 我是希望都先不要寫檔啦，就是我在ctl下save/dump指令後，他才把一些東西弄出來，或是設定auto save/dump，他才定期做保存
+
+記成：
+
+- **定：預設什麼檔都不寫**，對話紀錄也放記憶體。上面「`history.jsonl` 只附加」那格被這條換掉。
+- **定：對 ctl 下 `save`／`dump` 才把東西弄出來；設了 auto save／dump 才定期保存。**
+
+細項（【擬】，eca-aos 的讀法，還沒問）：
+
+1. `save`＝agent 把能還原的東西寫成檔（對話紀錄與設定），重起時有這個檔就讀回來。
+2. `dump`＝把現在的東西印在那條連線上，不落檔；要存哪裡由叫的人自己導（`bob/ctl dump > x.jsonl`）。
+3. 自動保存只在有新內容時寫；閒著不寫，也不留計時器。
+4. `ctl` 做成一支工具，收 `save`、`dump`、`autosave <秒>|off`、`state`、`stop`。
+5. 後果：沒 `save` 過就當掉，整段對話都沒了。
+
+做的那隻（`agent-sock-1202`）是照「`history.jsonl` 只附加」出發的，這句到的時候它已經在跑；回來後再派一輪改。
