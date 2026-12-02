@@ -98,3 +98,15 @@ tmpfs 有（`/dev/shm` 7.7G、`/run/user/1000` 1.6G）；`/dev/fuse`、`fusermou
 
 1. 走 A、B 還是 C？（推薦 A）
 2. 小的兩條（附推薦）：回覆走同一條連線回來（推薦要）；問腦先經現有 llm kernel、之後再給 kernel 開 socket（推薦要）。
+
+## 使用者的回答（12-02 早上）
+
+> 好，都按推薦
+
+記成（照 `proto9/spec` 的標法：他自己挑的路是定，跟著推薦的細項標【擬】）：
+
+- **定：走 A**——在 proto9 新做一隻最小的常駐 agent，socket 當底；現有 proto8 fsm agent 不動。12-01 的「第一個 bob 先用甲（現有 aos agent 補 decl）」被這條換掉。
+- 【擬】回覆走同一條連線回來。
+- 【擬】問腦先經現有的 llm kernel（`aos-llm ask`），之後再給 kernel 開 socket。
+
+接著：派 opus 做 `proto9/experiments/agent-sock-1202/`（暫存 `~/.aos/scratch/agent-sock-1202/`，不 commit），回來 eca-aos 看 diff 交件，再派 fable 只讀審。
