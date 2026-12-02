@@ -430,3 +430,53 @@ eca-aos 答：對，從 PID 經 `/proc` 走就是那條；另有兩條不用 FUS
 > 先不做fuse吧。
 
 → **定**：FUSE 先不做。「同一個名字又能執行又能寫」「`cat` 直接讀到當下的值」這兩樣因此先沒有，照現在的 `say`／`say.in`、`state.out` 做法。
+
+## 照 `aos-agent` 的子指令補齊（12-02 14 點）
+
+> 去看看aos-agent xxxx這個，看看xxxx有啥
+
+eca-aos 列了 proto8 `aos-agent` 的 16 個子指令（說話：say／listen／ask／chat；`ctl` 底下的 add／rm／set-def／ls／where／who／stop／start／sleep／wake／pause／resume／retry／state；內容：tools／llm／system／history／hook／goal；畫面：open／close／watch／peek），並對照新的這隻有沒有。
+
+> say,listen,chat,tools,llm,system,history,hook,goal,compact,context,open,close,pause/resume，都做
+
+→ **定**：新的這隻要有這 14 樣。`compact`、`context` 不在 `aos-agent` 的子指令裡，是使用者另外點的。
+
+eca-aos 的讀法（**全部【擬】**，使用者還沒看；逐項回覆時給他挑）：
+
+| 項 | 讀成 |
+|---|---|
+| `say` | 已有（丟一句、印編號、不等）；`say.in` 照舊 |
+| `listen` | 等回答並印出；`--id N` 等某一句的、`--last N` 看最近幾輪、`--follow` 一直跟 |
+| `chat` | 一行一句、每句等回答，Ctrl-C 離開 |
+| `tools` | 模型的工具箱：`ls`／`get`／`add`／`rm`／`reset`。新增的工具＝一支可執行檔加一份說明（名字、描述、參數）；參數用 JSON 從 stdin 給、stdout 當結果、在 agent 的 cwd 跑 |
+| `llm` | 跑起來後改腦的設定：`ls`／`set KEY=VALUE`／`rm`／`reset`（模型、位址、溫度、時限…；鑰匙能設不能看） |
+| `system` | 系統提示：`get`／`set`／`reset` |
+| `history` | 改記憶體裡的對話：`ls`／`rm`／`summarize`／`set`；正在做一輪時不收 |
+| `hook` | 事件發生時跑的程式：`ls`／`get`／`add`／`rm`／`reset`。事件先做：一輪開始、一輪結束、叫工具前、叫工具後、停。程式從 stdin 拿一行 JSON；「叫工具前」退出碼不是 0 就擋下這次工具 |
+| `goal` | `get`／`set`／`done`／`pause`／`resume`／`clear`：一輪自己停下來、沒有排隊的話，提醒它目標還沒完成，有次數上限 |
+| `compact` | 請腦把舊的對話寫成一段摘要、換掉舊訊息；`compact auto 百分比｜off` 設自動 |
+| `context` | 印對話現在佔多少：訊息數、位元組、腦上次回報的 token 數、視窗大小、百分比 |
+| `open`／`close` | 這隻沒有畫面。讀成：`open`＝在你的終端機接上去看它做事（每一句、每次工具、每個回答都即時印），同時可以打字跟它說；`close`＝從別處把接著的都關掉。**最不確定的一項，要問** |
+| `pause`／`resume` | 放在 `ctl` 底下（`aos-agent` 也是）：`ctl pause`＝做完手上這一步（一次問腦或一次工具）就停住，新的話照樣排隊；`ctl resume` 繼續 |
+
+做法（【擬】）：每一樣都是 `use/` 夾裡一支能執行的工具，底下走 socket；不回話就能辦的另外收在 `ctl.in`。量大，分兩輪派：第七輪＝listen、chat、pause／resume、context、history、system、llm；第八輪＝compact、goal、hook、tools、open／close。第六輪交件後先派 fable 審第四～六輪（讀交件時的那份），第七輪同時開工。
+
+> 喔喔，這隻沒畫面，那就不給open/close。
+
+→ **定**：不做 `open`／`close`（這隻沒有畫面）。要補的剩 12 樣：say、listen、chat、tools、llm、system、history、hook、goal、compact、context、pause／resume。第八輪改成 compact、goal、hook、tools。回覆裡同時擺出的三個小【擬】（compact 請腦寫摘要＋`compact auto`、context 印佔用、`ctl pause` 做完手上這一步就停）使用者沒有反對，照做、仍標【擬】。
+
+## 多開 agent、一個檔最多三百行（12-02 14 點半）
+
+> 不能多開agent去做嗎
+
+eca-aos 答可以；卡點是整隻擠在 `agentd.py` 一個檔，多隻同時改會互撞，所以先一隻把它拆開（指令登記表＋接點，行為不變），再五隻同時做（甲 listen＋chat、乙 llm＋system＋context、丙 history＋compact、丁 goal＋hook＋pause／resume、戊 tools），各自在暫存夾的副本裡只加自己的檔，最後一隻收攏。不開 git 分支或 worktree。
+
+> 老天，一個檔案這麼大
+
+> 拜託，一個檔案最多三百行
+
+→ **定**：一個檔案最多三百行。當時 `agentd.py` 2571 行（`Agent` 這個類別 1375 行）、`test_agentd.py` 2407 行。eca-aos 的讀法【擬】：管單一個程式檔，測試檔也算；文件沒問、先不算。寫進 [`wf/workflows/common/user/02-交接與收工.md`](../../../../wf/workflows/common/user/02-交接與收工.md)。拆檔那一輪照這條做：每個檔不超過三百行，測試也拆。
+
+> 你不是fable嗎？先做架構啊
+
+→ eca-aos 親手寫了 [`proto9/experiments/agent-sock-1202/架構.md`](../../../../proto9/experiments/agent-sock-1202/架構.md)（整份【擬】）。重點：固定的部分放 `core/`（一個檔做一件事）、功能放 `parts/`（一樣一個檔，用 `attach(agent)` 做五種登記：指令、模型的工具、聽事件、狀態欄位、跟著存檔）；`use/` 裡的工具全是同一支 `client.py`，不懂任何指令，照 agent 回的做；請求改成 `{"op", "args", "stdin", "cwd"}`，舊寫法照收。`ctl pause`／`resume` 是 `core/` 的閘，併進拆檔那一輪。
