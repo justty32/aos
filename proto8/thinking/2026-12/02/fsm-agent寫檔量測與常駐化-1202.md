@@ -395,3 +395,18 @@ eca-aos 答：有，放一個 symlink。【擬】（第六輪一起做，使用�
 - 要知道的：
   - agent 被強制殺掉後，這個連結會留著、指到不存在的地方；那個行程號之後若被別的程式拿去用，連結就指到別人。所以要確定是不是這隻，得看 `running` 有沒有人鎖著（或對 `running` 裡記的起動時間）。下一隻起來時會換掉。
   - `/proc/<PID>` 底下看得到多少，照 Linux 的權限（同一個帳號都看得到）。
+
+## 本體是 `/proc/<PID>`、cwd 是工作區（12-02 14 點）
+
+> 就是說，這個agent的cwd就是他的工作區，而他的本體就是/proc/<PID>，我們說的這些save/load/say啥的，都是放在proc裡面的。你這個symlink是個好方法，就這樣做。不過./.aos/agent/dir/say....這個dir，或許可以換個名字？
+
+記成：
+
+- **定（概念）**：agent 的 cwd 是它的工作區；它的本體是 `/proc/<PID>`；`say`、`save`、`load` 這些都算是放在 proc 裡的東西。
+- **定**：`./.aos/agent/` 用 symlink 連到 agent（`proc` → `/proc/<PID>`，以及連到放工具與投遞目標那個夾的另一個連結）。
+- **沒定**：後面那個連結的名字，`dir` 要換。
+
+eca-aos 的想法（【擬】，回覆時給使用者挑）：
+
+- 名字推薦 **`use`**：對上概念裡的「給你用的」（工具與投遞目標），唸起來順——`./.aos/agent/use/say "hello"`、`./.aos/agent/use/ctl save`；旁邊的 `proc` 就是「給你看的」。備選 `run`（Unix 放 socket、管道的地方就叫 `/run`）。
+- 連帶的提議：Linux 的 `/proc/<PID>/` 加不了檔，所以 aos 這一半另外放。既然本體是 proc，這個夾就不必由人指定位置：預設放 `$XDG_RUNTIME_DIR/aos/proc/<PID>/`（記憶體檔案系統，重開機自動清），`--dir` 變成可省。這樣起一隻只要 `cd 工作區 && agentd`，而且連擺 `sock`、工具都不碰硬碟。

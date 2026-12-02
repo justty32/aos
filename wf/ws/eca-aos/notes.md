@@ -998,3 +998,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 13:5x 使用者（逐字）：「可以用--def」「--def和--load可以同時使用」→ 定。讀法【擬】：一起給＝定義照 --def、對話照 --load；只給 --def＝新的一隻、不自動讀；都沒給＝試讀 ./.aos/agent/。
 - 14:0x 使用者（逐字）：「好。」→ 起來的四種情況、--def 兩種、標示 running、存檔多記定義都照做。第五輪回來後派第六輪。
 - 14:0x 使用者（逐字）：「啊還有，./.aos/agent是否有方法可以讓人訪問到這個agent的/proc/<PID>呢？」→ 答：symlink ./.aos/agent/proc → /proc/<PID>（起來時擺、停時刪；kill -9 後留著、PID 重用會指到別人，要看 running 的鎖）；順便 ./.aos/agent/dir → bob 夾。【擬】，第六輪一起做。
+- 14:1x 使用者（逐字見 thinking）：cwd＝工作區、本體＝/proc/<PID>、say／save／load 都算放在 proc 裡；symlink 就這樣做；dir 這個名字或許換掉。→ 定前兩條；名字我推薦 use（備選 run）；提議 bob 夾預設放 $XDG_RUNTIME_DIR/aos/proc/<PID>/（tmpfs）、--dir 可省。等他挑。
