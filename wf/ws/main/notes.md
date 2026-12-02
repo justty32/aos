@@ -2,6 +2,22 @@
 
 ← [地盤](README.md)
 
+## 2026-12-02 晚（家機）
+
+- **開場**：pull 了公司 59 個 commit，到 `272e32614`。公司做了新的常駐 agent `proto9/experiments/agent-sock-1202/`，做到第九輪；總覽頁 https://claude.ai/artifact/Q6zYR42DPmrLBoktboTgAi 。
+- **使用者「開工，但我們自己來」**：這次又是 main 自己做（子 agent 也算），不經 main-alt。記憶 `main-alt-does-the-work` 已補上這條；下次開新工作，他沒說誰做就先問。
+- **做了什麼**（家機是 Python 3.14，另用 uv 的 3.12）：
+  - 跑了 `run.py` 和 `--e2e`，全過。測試暫存夾要用短路徑：socket 路徑上限 107 位元組，scratchpad 太長，第一次跑因此全錯。
+  - fable 審第七～九輪合起來的程式：高 0、中 3、低 14。中 1 是 3.13 以上停下時會刪掉工作區的 `./sock`，我自己重現過。
+  - 使用者「好，去吧」：opus 子 agent 修了中 1～3 和低 1、8、9、13，fable 再審這輪：高 0、中 0、低 6。
+  - commit `74a5289e7`（第十輪，走 commit-request）。報告在 scratchpad，會被清掉；重點已寫進 README 第十輪。
+- **還開著**：
+  - 第五次審查的低 6 條。其中「模型用 shell 叫 `use/goal resume` 繞過上限」要先跟使用者講清楚，不是已修好。
+  - 第四次審查其餘的低（包括存檔裡 hook 的 timeout 是 NaN 會讓整個 agent 卡死）。
+  - 公司 HANDOFF 那三件要使用者定的事。
+  - `away` 還沒做。
+  - 甲（第一個 bob）要不要改用這支新 agent：已跟使用者提了，還沒回。
+
 ## 2026-12-01 晚（家機，main 換成 Fable 5.2）
 
 - **開場**：pull 了公司當天的 25 個 commit（到 `8edfafe72`）。公司那邊定的：不做 aos inst 格式、aos-run／aos-exec 擱著；入口 `.aos/exec`→`.aos/kernel/exec`、`.aos/interfaces`→`.aos/decl`（程式還沒跟上）；開了頂層 `spec/` 與 `proto9/spec/`；push 在公司是 17:00、回家才 23:00；11-30 留的那題（不加 `&` 的 eval）使用者早上答甲。
