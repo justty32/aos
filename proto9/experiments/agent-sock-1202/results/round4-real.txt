@@ -1,0 +1,13 @@
+[PASS] 1 plain ask  1.19 s  1 model calls  (finish_reason=stop, message keys=['content', 'role'])
+    answer: "pong"
+[PASS] 2 shell tool  2.80 s  2 model calls  (tools used: ['shell']; uname -r here: 6.6.114.1-microsoft-standard-WSL2)
+    answer: "6.6.114.1-microsoft-standard-WSL2"
+[PASS] 3 write + read  4.56 s  3 model calls  (tools used: ['write', 'read']; note.txt = 'hello from bob\n')
+    answer: "hello from bob"
+[PASS] 4 save, kill -9, restart, recall  1.45 s  1 model calls  (restored turns/messages [3, 12]; saved 2400 bytes)
+    answer: "6.6.114.1-microsoft-standard-WSL2"
+[PASS] 5a ctl cancel during a call  0.01 s  1 model calls  (the asker got: cancelled; last message kept: '[agentd] Turn 5 ended without an answer: cancelled: the turn was cancelled before it finished. The messages above in thi')
+    answer: "cancelled turn 5"
+[PASS] 5b ctl stop during a call  0.04 s  1 model calls  (exit code 0; the asker got: stopped)
+    answer: {"ok": true, "status": "stopped", "dropped": [], "saved": false}
+SUMMARY 6/6 steps passed, 9 model calls

@@ -12,6 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 #   last message is a tool result      -> "after tool: <result>" (or, with LOOP in the user text, another tool call)
 #   HANG / SLOW                        -> never answers / answers after 30 s (both end when the server stops)
 #   FAIL500                            -> HTTP 500 with {"error": {"message": "fake failure"}}
+#   ECHOAUTH                           -> HTTP 401 whose error message repeats the Authorization header (a key leak)
 #   GARBAGE / NOCHOICES / ERROR200     -> 200 with non-JSON / {} / {"error": ...}
 #   CLOSE                              -> closes the connection without answering
 #   SURR                               -> content with a lone surrogate escape "\ud83d"
@@ -67,6 +68,9 @@ class Handler(BaseHTTPRequestHandler):
         if "SLOW" in user:
             if srv.stop_event.wait(30):
                 return self.close_connection_now()
+        if "ECHOAUTH" in user:
+            return self.reply({"error": {"message": "bad key; received %s" % self.headers.get("Authorization")}},
+                              chunked, nolen, 401)
         if "FAIL500" in user:
             return self.reply({"error": {"message": "fake failure", "type": "server_error"}}, chunked, nolen, 500)
         if "GARBAGE" in user:

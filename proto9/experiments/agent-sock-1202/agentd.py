@@ -23,12 +23,15 @@ import urllib.parse
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 TOOL_TEMPLATE = os.path.join(HERE, "bobtool.py")
+GUARD = os.path.join(HERE, "shellguard.py")      # runs each shell tool command; see that file
 TOOL_NAMES = ("say", "ask", "ctl", "history.out", "state.out")
 FIFO_NAMES = ("say.in", "ctl.in")
 SAVE_DIR = "save"
 SAVE_NAME = "saved.jsonl"
 SAVE_REL = SAVE_DIR + "/" + SAVE_NAME
-OLD_SAVE = "saved.jsonl"                  # round 2 kept it directly in the directory; read if save/ has none
+OLD_SAVE = "saved.jsonl"                  # round 2 kept it directly in the directory; no longer read
+MARKER = ".aos/agentd"                    # left by agentd in a directory it set up; later starts require it
+MARKER_TEXT = b"This directory was set up by agentd.py (agent-sock-1202) and belongs to a resident agent.\n"
 SAVE_FORMAT = 1
 CTL_WORDS = ("save", "dump", "state", "stop", "cancel", "autosave")
 CTL_NEEDS_REPLY = ("dump", "state")       # refused on ctl.in: a named pipe gives no reply
@@ -38,6 +41,9 @@ FIFO_FLUSH_S = 1.0                        # a pipe line without "\n" is taken as
 CONN_IDLE_S = 30.0                        # a connection that sends no request line in this time is closed
 SHELL_GRACE_S = 0.3                       # after the command's shell exits, wait this long for remaining output
 STEP_S = 5.0                              # bound for each waiting step of shutdown
+GUARD_WAIT_S = 3.0                        # how long the agent waits for the shell guard's clean-up report
+AUTOSAVE_MIN_S = 1.0                      # shorter autosave periods are refused
+AUTOSAVE_BACKOFF_MAX_S = 600.0            # after failed saves the next try waits up to this long
 PR_SET_PDEATHSIG = 1
 
 # permissions (owner only)
@@ -53,6 +59,7 @@ DESCRIPTION = """\
 Nothing is written to disk unless you ask: the conversation lives in memory only.
 If the agent dies before a save, the whole conversation is gone.
 This directory is not writable: only the agent changes it, and only when it starts and stops.
+.aos/agentd marks it as set up by agentd; agentd refuses any other non-empty directory.
 
 Tools (run them yourself). Exit codes: 0 ok, 1 the agent said no (e.g. the turn failed), 2 usage
 (bad option, nothing to send, text not UTF-8), 3 agent not reachable, 4 connection lost before the answer,
@@ -62,10 +69,12 @@ Tools (run them yourself). Exit codes: 0 ok, 1 the agent said no (e.g. the turn 
   ctl CMD        CMD is one of:
                    save              write {save} now (read back when the agent starts again)
                    dump              print the conversation as JSONL on stdout; writes nothing
-                   autosave SECONDS  save every SECONDS, but only when there is something new
+                   autosave SECONDS  save every SECONDS (at least 1), but only when there is something new;
+                                     after a failed save the wait doubles each time, up to 10 minutes
                    autosave off      stop saving by itself
                    state             print one JSON line: stage, queue, turns, autosave, dirty, pipe counters
-                   cancel            abort the current turn (the queue goes on)
+                   cancel            abort the current turn (the queue goes on); prints "cancelled turn N",
+                                     or "turn N is being cancelled" if it has not ended within 5 seconds
                    stop              shut down (aborts the current turn; saves first only if autosave is on)
   history.out    same as ctl dump; e.g. bob/history.out >> history.jsonl (cat history.out shows the program)
   state.out      same as ctl state
@@ -101,8 +110,9 @@ DECL_DIRS = (".aos", ".aos/decl", ".aos/decl/aos", ".aos/decl/aos/util", ".aos/d
 TOOL_DEFS = [
     {"type": "function", "function": {
         "name": "shell", "description": "Run a shell command (/bin/sh -c) in the workspace. Returns exit code, "
-                                        "stdout, stderr. Processes it leaves running in the background are killed "
-                                        "when the command's shell exits.",
+                                        "stdout, stderr. Every process the command starts is killed when the "
+                                        "command's shell exits (also ones in the background, in a new session or "
+                                        "process group): nothing keeps running after the call. timeout_s: seconds.",
         "parameters": {"type": "object", "properties": {
             "command": {"type": "string"}, "timeout_s": {"type": "number"}}, "required": ["command"]}}},
     {"type": "function", "function": {
@@ -120,13 +130,6 @@ TOOL_DEFS = [
             "required": ["path", "old_string", "new_string"]}}},
 ]
 
-# The shell tool's command runs under this guard. When the guard gets SIGTERM (sent by the kernel when the agent
-# dies, see die_with_parent) it kills its whole process group, so background children of the command die too.
-# When the command's shell exits, the guard reports the exit code on fd 3, lets go of the output pipes and waits
-# (interruptibly) to be killed by the agent together with anything the command left behind.
-SHELL_GUARD = ('trap "kill -KILL 0" TERM HUP; /bin/sh -c "$1" 3>&- & wait $!; echo $? >&3; exec 3>&- 1>&- 2>&-; '
-               'while :; do sleep 3600 & wait $!; done')
-
 _libc = ctypes.CDLL(None, use_errno=True)
 
 
@@ -142,22 +145,6 @@ def die_with_parent(sig, fd3=None):
         if fd3 is not None:
             os.dup2(fd3, 3)
     return hook
-
-
-def group_members(pgid, exclude_parent):
-    """PIDs in process group pgid, leaving out pgid itself and its direct children (the guard and its sleep)."""
-    out = []
-    for name in os.listdir("/proc"):
-        if not name.isdigit() or int(name) == pgid:
-            continue
-        try:
-            with open("/proc/%s/stat" % name, "rb") as f:
-                fields = f.read().rsplit(b")", 1)[1].split()
-        except OSError:
-            continue
-        if int(fields[2]) == pgid and int(fields[1]) != exclude_parent and fields[0] != b"Z":
-            out.append(int(name))
-    return out
 
 
 def now():
@@ -179,6 +166,14 @@ def clean_str(s):
         return s
     except UnicodeEncodeError:
         return s.encode("utf-8", "surrogatepass").decode("utf-8", "replace")
+
+
+def text_of(arg):
+    """A command-line string (non-UTF-8 bytes arrive as surrogate escapes) as clean text: one U+FFFD per bad byte."""
+    try:
+        return os.fsencode(arg).decode("utf-8", "replace")
+    except UnicodeError:
+        return clean_str(arg)
 
 
 def clean(obj):
@@ -226,8 +221,8 @@ def parse_ctl(text):
         secs = float(rest[0])
     except ValueError:
         secs = -1
-    if not secs > 0 or secs == float("inf"):
-        raise ValueError("autosave needs a number of seconds > 0, or off")
+    if not secs >= AUTOSAVE_MIN_S or secs == float("inf"):
+        raise ValueError("autosave needs a number of seconds >= %g, or off" % AUTOSAVE_MIN_S)
     return word, secs
 
 
@@ -251,14 +246,26 @@ class HttpError(Exception):
     pass
 
 
+def quote_target(s):
+    """Percent-encode what may not appear raw in an HTTP request target: spaces, control characters, non-ASCII."""
+    return "".join(c if 0x21 <= ord(c) < 0x7f else urllib.parse.quote(c, safe="") for c in s)
+
+
 class HttpBrain:
     """POST {base}/chat/completions (OpenAI shape, not streamed) over asyncio streams in the agent's own thread.
-    No thread pool, no child process; cancelling the awaiting task closes the connection at once."""
+    No thread pool, no child process; cancelling the awaiting task closes the connection at once.
+    Proxy variables (HTTP_PROXY, ...) are not used. For https, OpenSSL's default trust store is used; it honours
+    SSL_CERT_FILE and SSL_CERT_DIR. The API key is replaced by *** in everything derived from a reply or an error."""
+
+    NOLEN_QUIET_S = 0.2                  # body without a length: after this much quiet, a complete JSON body is done
 
     def __init__(self, url, model, api_key=None, timeout=300.0):
+        url = clean_str(url)
         u = urllib.parse.urlsplit(url)
         if u.scheme not in ("http", "https") or not u.hostname:
             raise ValueError("the model address must look like http://HOST[:PORT]/PATH or https://...; got %r" % url)
+        if not u.hostname.isascii():
+            raise ValueError("the host name in %r must be ASCII (use its xn-- form)" % url)
         if api_key is not None and not (api_key.isascii() and api_key.isprintable()):
             raise ValueError("OPENAI_API_KEY must be printable ASCII")
         self.https = u.scheme == "https"
@@ -267,8 +274,11 @@ class HttpBrain:
             self.port = u.port or (443 if self.https else 80)
         except ValueError:
             raise ValueError("bad port in %r" % url)
-        path = u.path.rstrip("/") + "/chat/completions"
-        self.target = path + ("?" + u.query if u.query else "")
+        path = u.path.rstrip("/")
+        if not path.endswith("/chat/completions"):      # a full address is used as it is
+            path += "/chat/completions"
+        path = quote_target(path)
+        self.target = path + ("?" + quote_target(u.query) if u.query else "")
         self.host_header = u.netloc.rsplit("@", 1)[-1]
         self.label = "%s://%s%s" % (u.scheme, self.host_header, path)
         self.model, self.api_key, self.timeout = model, api_key, timeout
@@ -280,6 +290,22 @@ class HttpBrain:
     def describe(self):
         return {"url": self.label, "model": self.model, **self.stats}
 
+    def redact(self, obj):
+        """The API key replaced by *** in every string inside obj (keys too)."""
+        if not self.api_key:
+            return obj
+        if isinstance(obj, str):
+            return obj.replace(self.api_key, "***")
+        if isinstance(obj, dict):
+            return {self.redact(k): self.redact(v) for k, v in obj.items()}
+        if isinstance(obj, list):
+            return [self.redact(v) for v in obj]
+        return obj
+
+    def _show(self, data, n):
+        """Bytes from the server, for an error message: decoded, key removed, then shortened."""
+        return repr(short(self.redact(data.decode("latin-1")), n))
+
     async def __call__(self, messages, tools):
         body = {"model": self.model, "messages": messages, "stream": False}
         if tools:
@@ -290,7 +316,7 @@ class HttpBrain:
         try:
             try:
                 async with asyncio.timeout(self.timeout):
-                    status, raw = await self._post(data)
+                    status, headers, raw = await self._post(data)
             except TimeoutError:
                 if time.monotonic() - t0 >= self.timeout * 0.99:
                     raise BrainError("no reply from %s within %g s" % (self.label, self.timeout))
@@ -307,11 +333,12 @@ class HttpBrain:
                 raise BrainError("bad HTTP reply from %s: %s" % (self.label, e))
             except OSError as e:
                 raise BrainError("talking to %s failed: %s" % (self.label, e.strerror or e))
-            msg = self._parse(status, raw)
+            msg = self._parse(status, headers, raw)
         except BrainError as e:
+            text = self.redact(str(e))
             self.stats["errors"] += 1
-            self.stats["last_error"] = "%s %s" % (now(), e)
-            raise
+            self.stats["last_error"] = "%s %s" % (now(), text)
+            raise BrainError(text) from None
         finally:
             self.stats["last_seconds"] = round(time.monotonic() - t0, 3)
         return msg
@@ -353,18 +380,17 @@ class HttpBrain:
                 status, headers = await self._read_head(reader)
                 if not (100 <= status < 200):
                     break
-            return status, await self._read_body(reader, headers)
+            return status, headers, await self._read_body(reader, headers)
         finally:
             writer.transport.abort()
 
-    @staticmethod
-    async def _read_head(reader):
+    async def _read_head(self, reader):
         line = await reader.readline()
         if not line:
             raise HttpError("connection closed before a reply")
         parts = line.decode("latin-1").split(None, 2)
         if len(parts) < 2 or not parts[0].startswith("HTTP/") or not parts[1].isdigit():
-            raise HttpError("not an HTTP status line: %r" % line[:80])
+            raise HttpError("not an HTTP status line: %s" % self._show(line, 80))
         headers, size = {}, 0
         while True:
             h = await reader.readline()
@@ -379,8 +405,7 @@ class HttpBrain:
             headers[k.strip().lower()] = v.strip()
         return int(parts[1]), headers
 
-    @staticmethod
-    async def _read_body(reader, headers):
+    async def _read_body(self, reader, headers):
         if "chunked" in headers.get("transfer-encoding", "").lower():
             out = bytearray()
             while True:
@@ -390,7 +415,7 @@ class HttpBrain:
                 try:
                     n = int(line.split(b";")[0].strip(), 16)
                 except ValueError:
-                    raise HttpError("bad chunk size line %r" % line[:40])
+                    raise HttpError("bad chunk size line %s" % self._show(line, 40))
                 if n == 0:
                     while (await reader.readline()) not in (b"\r\n", b"\n", b""):
                         pass                                     # trailers
@@ -403,19 +428,33 @@ class HttpBrain:
             try:
                 n = int(headers["content-length"])
             except ValueError:
-                raise HttpError("bad Content-Length %r" % headers["content-length"][:40])
+                raise HttpError("bad Content-Length %s" % self._show(headers["content-length"].encode("latin-1"), 40))
             if n > MAX_REPLY or n < 0:
                 raise HttpError("reply of %d bytes refused" % n)
             return await reader.readexactly(n)
-        out = bytearray()                                        # no length: the body ends when the server closes
-        while chunk := await reader.read(65536):
+        # No length: the body ends when the server closes. A server that keeps the connection open anyway is not
+        # waited for: once the body is a complete JSON document and nothing more came for NOLEN_QUIET_S, it is done.
+        out = bytearray()
+        while True:
+            try:
+                if out:
+                    chunk = await asyncio.wait_for(reader.read(65536), self.NOLEN_QUIET_S)
+                else:
+                    chunk = await reader.read(65536)
+            except TimeoutError:
+                try:
+                    json.loads(out.decode("utf-8"))
+                    return bytes(out)
+                except (ValueError, RecursionError):
+                    continue
+            if not chunk:
+                return bytes(out)
             out += chunk
             if len(out) > MAX_REPLY:
                 raise HttpError("reply larger than %d bytes" % MAX_REPLY)
-        return bytes(out)
 
-    def _parse(self, status, raw):
-        text = raw.decode("utf-8", "replace")
+    def _parse(self, status, headers, raw):
+        text = self.redact(raw.decode("utf-8", "replace"))
         try:
             obj = json.loads(text)
         except (ValueError, RecursionError):
@@ -425,7 +464,11 @@ class HttpBrain:
             e = obj.get("error") if isinstance(obj, dict) else None
             if isinstance(e, dict):
                 e = e.get("message") or e.get("type") or json.dumps(e)
-            return short(e) if e else ""
+            return short(self.redact(str(e))) if e else ""
+        if 300 <= status < 400:
+            where = self.redact(headers.get("location") or "")
+            raise BrainError("HTTP %d from %s: redirected to %s; agentd does not follow redirects (give that "
+                             "address with --llm-url)" % (status, self.label, short(where, 300) or "(no Location)"))
         if not 200 <= status < 300:
             raise BrainError("HTTP %d from %s: %s" % (status, self.label, err_detail() or short(text) or "(empty)"))
         if not isinstance(obj, dict):
@@ -436,9 +479,9 @@ class HttpBrain:
             d = err_detail()
             raise BrainError("reply from %s has no choices[0].message%s" % (self.label, ": " + d if d else ""))
         msg = choices[0]["message"]
-        self.stats["last_finish_reason"] = choices[0].get("finish_reason")
-        self.stats["last_message_keys"] = sorted(msg)
-        return clean(msg)
+        self.stats["last_finish_reason"] = self.redact(choices[0].get("finish_reason"))
+        self.stats["last_message_keys"] = sorted(self.redact(list(msg)))
+        return self.redact(clean(msg))
 
 
 class FakeBrain:
@@ -628,13 +671,13 @@ class Job:
 
 
 class Agent:
-    def __init__(self, directory, brain, ws=None, system=DEFAULT_SYSTEM, name=None, max_rounds=8,
+    def __init__(self, directory, brain, ws=None, system=DEFAULT_SYSTEM, name=None, max_rounds=30,
                  shell_timeout=60.0, output_cap=65536, autosave=None, conn_idle=CONN_IDLE_S):
         self.dir = os.path.abspath(directory)
         self.brain, self.ws = brain, os.path.abspath(ws or os.getcwd())
         self.system, self.max_rounds = system, max_rounds
         self.shell_timeout, self.output_cap, self.conn_idle = shell_timeout, output_cap, conn_idle
-        self.name = name or os.path.basename(self.dir)
+        self.name = text_of(name or os.path.basename(self.dir)).replace("\n", " ")    # bad bytes become U+FFFD
         self.records = []            # kept turns: {"turn", "at", "msg"} with msg in OpenAI shape
         self.cur = []                # records of the turn in progress
         self.queue = collections.deque()
@@ -646,9 +689,11 @@ class Agent:
         self.autosave = None
         self.autosave_handle = None
         self.dirty, self.saved_at, self.saves, self.autosaves, self.save_errors = False, None, 0, 0, 0
+        self.save_failing = 0        # failed saves in a row; the autosave timer backs off while > 0
         self.pipe = {"refused": 0, "bad": 0, "last_problem": None}
         self.dir_fd = self.save_fd = self.sock = self.server = self.worker_task = self.loop = None
         self.dir_mode0 = None
+        self.dir_read_only = None    # False when chmod did not take effect (some filesystems ignore it)
         self.fifos = [FifoIn(self, "say.in", self._say_line), FifoIn(self, "ctl.in", self._ctl_line)]
         self.sock_ino = None
         self.conns = {}              # handler task -> writer, for every open connection
@@ -658,14 +703,16 @@ class Agent:
         self.shutdown_task = None
         self.stop_waiters = []       # writers of ctl stop requests, answered at the end of shutdown
         self.stop_result = None
+        self.stop_answered = set()   # stop waiters already sent the final line
         self.stopped = None          # future, set when shutdown finished
+        self.early = {}              # main() notes here a signal that came before serve() took over the signals
 
     # ---- setup (synchronous, before serving): the only time besides stopping that the directory changes
 
     def setup(self):
         created = False
         try:
-            os.mkdir(self.dir, DIR_OPEN_MODE)
+            os.mkdir(self.dir, DIR_OPEN_MODE)        # never follows a symlink: an existing link is EEXIST
             created = True
         except FileExistsError:
             pass
@@ -673,7 +720,15 @@ class Agent:
             os.makedirs(os.path.dirname(self.dir), exist_ok=True)
             os.mkdir(self.dir, DIR_OPEN_MODE)
             created = True
-        self.dir_fd = os.open(self.dir, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+        try:
+            self.dir_fd = os.open(self.dir, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        except OSError as e:
+            if os.path.islink(self.dir):
+                raise SetupError("%s is a symbolic link; give the directory it points to (agentd does not follow "
+                                 "a link as the last part of --dir)" % self.dir)
+            if e.errno == errno.ENOTDIR:
+                raise SetupError("%s exists and is not a directory; not touching it" % self.dir)
+            raise
         st = os.fstat(self.dir_fd)
         if st.st_uid != os.getuid():
             self._close_fds()
@@ -690,10 +745,23 @@ class Agent:
             self._close_fds()
             raise SetupError("%s is owned by a running agent%s; stop it first with %s/ctl stop"
                              % (self.dir, hint, self.dir))
-        self.dir_mode0 = DIR_MODE if created else stat.S_IMODE(st.st_mode)
-        os.fchmod(self.dir_fd, DIR_OPEN_MODE)                       # writable only while setting up
         try:
+            fresh = not os.listdir(self.dir_fd)
+        except OSError as e:
+            self._close_fds()
+            raise SetupError("cannot list %s: %s" % (self.dir, e.strerror or e))
+        if not fresh and not self._has_marker():
+            self._close_fds()
+            raise SetupError("%s is not empty and was not set up by agentd (no %s in it); not touching it. "
+                             "Give a new or empty directory." % (self.dir, MARKER))
+        self.dir_mode0 = DIR_MODE if created else stat.S_IMODE(st.st_mode)
+        try:
+            os.fchmod(self.dir_fd, DIR_OPEN_MODE)                   # writable only while setting up
+            if fresh:                                               # first thing: mark the directory as ours
+                os.mkdir(".aos", DIR_OPEN_MODE, dir_fd=self.dir_fd)
+                self._put_file(MARKER, MARKER_TEXT, DECL_MODE)
             self._setup_inside()
+            os.fchmod(self.dir_fd, DIR_MODE)
         except BaseException:
             self._remove_runtime_files(None)
             try:
@@ -702,7 +770,37 @@ class Agent:
                 pass
             self._close_fds()
             raise
-        os.fchmod(self.dir_fd, DIR_MODE)
+        self.dir_read_only = not stat.S_IMODE(os.fstat(self.dir_fd).st_mode) & 0o222
+        if not self.dir_read_only:
+            log("warning: %s is still writable after chmod %o (the filesystem ignores chmod?); running anyway, "
+                "but writing to say.in while the agent is down will make a plain file" % (self.dir, DIR_MODE))
+
+    def abandon(self):
+        """Undo a finished setup without serving: remove sock and pipes, leave the directory 0500, unlock."""
+        try:
+            os.fchmod(self.dir_fd, DIR_OPEN_MODE)
+        except OSError:
+            pass
+        self._remove_runtime_files(None)
+        try:
+            os.fchmod(self.dir_fd, DIR_MODE)
+        except OSError:
+            pass
+        self._close_fds()
+
+    def _has_marker(self):
+        """MARKER is a regular file inside a real .aos directory (no symlinks followed)."""
+        try:
+            fd = os.open(".aos", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=self.dir_fd)
+        except OSError:
+            return False
+        try:
+            st = os.stat(os.path.basename(MARKER), dir_fd=fd, follow_symlinks=False)
+            return stat.S_ISREG(st.st_mode)
+        except OSError:
+            return False
+        finally:
+            os.close(fd)
 
     def _setup_inside(self):
         dfd = self.dir_fd
@@ -820,6 +918,7 @@ class Agent:
                 raise SetupError("%s/%s exists and is not a directory; not touching it" % (self.dir, d))
             if stat.S_IMODE(st.st_mode) != DIR_OPEN_MODE:
                 os.chmod(d, DIR_OPEN_MODE, dir_fd=dfd)
+        self._put_file(MARKER, MARKER_TEXT, DECL_MODE)
         self._put_file(".aos/decl/aos/name", (self.name + "\n").encode(), DECL_MODE)
         self._put_file(".aos/decl/aos/description",
                        DESCRIPTION.format(name=self.name, save=SAVE_REL).encode(), DECL_MODE)
@@ -852,15 +951,15 @@ class Agent:
             pass
         shown = SAVE_REL
         try:
+            os.stat(OLD_SAVE, dir_fd=self.dir_fd, follow_symlinks=False)
+            log("ignoring %s/%s: a save file of an older format (round 2), no longer read; saves go to %s"
+                % (self.dir, OLD_SAVE, SAVE_REL))
+        except OSError:
+            pass
+        try:
             fd = os.open(SAVE_NAME, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=self.save_fd)
         except FileNotFoundError:
-            try:
-                fd = os.open(OLD_SAVE, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=self.dir_fd)
-                shown = OLD_SAVE
-                log("no %s; reading the older %s (left in place; the next save goes to %s)"
-                    % (SAVE_REL, OLD_SAVE, SAVE_REL))
-            except FileNotFoundError:
-                return
+            return
         path = os.path.join(self.dir, shown)
         with os.fdopen(fd, "rb") as f:
             if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
@@ -892,7 +991,8 @@ class Agent:
         nid = head.get("next_id")
         self.next_id = max(nid if isinstance(nid, int) else 1, max(ids, default=0) + 1)
         a = head.get("autosave")
-        self.autosave = a if isinstance(a, (int, float)) and not isinstance(a, bool) and 0 < a < math.inf else None
+        self.autosave = (a if isinstance(a, (int, float)) and not isinstance(a, bool) and AUTOSAVE_MIN_S <= a < math.inf
+                         else None)
         self.saved_at = head.get("saved_at")
         log("loaded %d turns (%d messages) from %s" % (self.turns, len(records), shown))
 
@@ -922,6 +1022,7 @@ class Agent:
         os.fsync(self.save_fd)
         self.dirty, self.saved_at = False, head["saved_at"]
         self.saves += 1
+        self.save_failing = 0
         self._cancel_autosave()
         return {"ok": True, "status": "saved", "file": SAVE_REL, "turns": self.turns, "bytes": len(data),
                 "text": "saved %d turns to %s (%d bytes)" % (self.turns, SAVE_REL, len(data))}
@@ -931,18 +1032,26 @@ class Agent:
             return self.save()
         except Exception as e:
             self.save_errors += 1
-            log("%s failed: %s" % (why, e))
-            self._arm_autosave()                         # still dirty: try again after one period
+            self.save_failing += 1
+            self._arm_autosave()                         # still dirty: try again later, waiting longer each time
+            log("%s failed: %s%s" % (why, e, "; next autosave try in %g s" % self._autosave_delay()
+                                      if self.autosave_handle is not None else ""))
             return {"ok": False, "status": "save_failed", "error": "SaveFailed", "msg": str(e)}
 
     def _mark_dirty(self):
         self.dirty = True
         self._arm_autosave()
 
+    def _autosave_delay(self):
+        """The autosave period; after failed saves it doubles each time, up to AUTOSAVE_BACKOFF_MAX_S."""
+        if not self.save_failing:
+            return self.autosave
+        return max(self.autosave, min(self.autosave * 2 ** min(self.save_failing, 30), AUTOSAVE_BACKOFF_MAX_S))
+
     def _arm_autosave(self):
         # One timer, only while autosave is on and there is something unsaved; idle and clean = no timer at all.
         if self.autosave and self.dirty and self.autosave_handle is None and not self.stopping and self.loop:
-            self.autosave_handle = self.loop.call_later(self.autosave, self._autosave_fire)
+            self.autosave_handle = self.loop.call_later(self._autosave_delay(), self._autosave_fire)
 
     def _cancel_autosave(self):
         if self.autosave_handle is not None:
@@ -976,6 +1085,8 @@ class Agent:
                 pass
         self.worker_task = asyncio.ensure_future(self._worker())
         self._arm_autosave()
+        if self.early.get("signal"):                 # came between setup and here
+            self.begin_stop(self.early["signal"])
         log("serving %s/sock (pid %d, workspace %s, autosave %s)"
             % (self.dir, os.getpid(), self.ws, self.autosave or "off"))
         await self.stopped
@@ -1081,9 +1192,13 @@ class Agent:
                 return
             return await self._send(writer, {"ok": True, "status": "done", "lines": len(records)})
         if word == "stop":
+            if self.stop_result is not None:              # shutdown already finished: answer at once
+                return await self._send(writer, self.stop_result, timeout=2)
             self.stop_waiters.append(writer)
             task = self.begin_stop("ctl stop")
             await asyncio.wait({task}, timeout=STEP_S * 6)  # the reply is sent by _shutdown
+            if writer not in self.stop_answered and self.stop_result is not None:   # came in too late for it
+                await self._send(writer, self.stop_result, timeout=2)
             return
         if self.stopping:
             return await self._send(writer, self._stopping_reply())
@@ -1150,7 +1265,7 @@ class Agent:
                 "next_id": self.next_id, "spawned": self.spawned + getattr(self.brain, "spawned", 0),
                 "started_at": self.started_at, "autosave": self.autosave, "dirty": self.dirty,
                 "saved_at": self.saved_at, "saves": self.saves, "autosaves": self.autosaves,
-                "save_errors": self.save_errors,
+                "save_errors": self.save_errors, "dir_read_only": self.dir_read_only,
                 "pipes": {"say.in": self.fifos[0].lines, "ctl.in": self.fifos[1].lines, **self.pipe},
                 "brain": self.brain.describe() if hasattr(self.brain, "describe") else None}
 
@@ -1208,10 +1323,13 @@ class Agent:
             return
         tid = self.cur[0]["turn"]
         if note is not None:
-            answered = {r["msg"].get("tool_call_id") for r in self.cur if r["msg"].get("role") == "tool"}
-            last = next((r["msg"] for r in reversed(self.cur) if r["msg"].get("role") == "assistant"), None)
-            for c in (last or {}).get("tool_calls") or []:
-                if c["id"] not in answered:
+            # Tool results are recorded in call order right after their assistant message, so the calls after
+            # the first `answered` ones got none (matched by position: two calls may carry the same id).
+            i = next((i for i in range(len(self.cur) - 1, -1, -1) if self.cur[i]["msg"].get("role") == "assistant"),
+                     None)
+            if i is not None:
+                answered = sum(1 for r in self.cur[i + 1:] if r["msg"].get("role") == "tool")
+                for c in (self.cur[i]["msg"].get("tool_calls") or [])[answered:]:
                     self._record(tid, {"role": "tool", "tool_call_id": c["id"],
                                        "content": "error: no result: the turn ended before this call "
                                                   "finished (it may have started)"})
@@ -1321,18 +1439,37 @@ class Agent:
         self._write_text(path, text.replace(old, new, 1))
         return "edited %s" % args["path"]
 
+    def _shell_timeout(self, t):
+        """timeout_s from the model: a number or a numeric string; NaN, <= 0 or absent -> the default; at most
+        --shell-timeout. Anything else raises TypeError (the model gets an error result)."""
+        if t is None:
+            return self.shell_timeout
+        if isinstance(t, str):
+            try:
+                t = float(t.strip())
+            except ValueError:
+                raise TypeError("timeout_s must be a number of seconds, got %r" % short(t, 40))
+        elif isinstance(t, bool) or not isinstance(t, (int, float)):
+            raise TypeError("timeout_s must be a number of seconds, got %s" % type(t).__name__)
+        if not (math.isfinite(t) and t > 0):
+            return self.shell_timeout
+        return min(float(t), self.shell_timeout)
+
     async def _shell(self, args):
+        """Run the command under shellguard.py (a child subreaper in its own session). The guard reports the
+        command's exit code on a status pipe; when the command's shell has exited (plus SHELL_GRACE_S for output
+        still held by what it left behind), on timeout, on cancel or stop, the agent sends the guard SIGTERM and
+        the guard kills every descendant and reports how many it killed and how many it could not."""
         cmd = args["command"]
         if not isinstance(cmd, str) or not cmd.strip():
             raise TypeError("command must be a non-empty string")
-        t = args.get("timeout_s")
-        timeout = self.shell_timeout
-        if isinstance(t, (int, float)) and not isinstance(t, bool) and math.isfinite(t) and t > 0:
-            timeout = min(float(t), self.shell_timeout)
+        if "\0" in cmd:
+            raise TypeError("command contains a NUL character")
+        timeout = self._shell_timeout(args.get("timeout_s"))
         loop = asyncio.get_running_loop()
-        status_r, status_w = os.pipe()               # the guard writes the command's exit code here (its fd 3)
+        status_r, status_w = os.pipe()               # the guard's fd 3: "exit CODE", then "done KILLED ALIVE G"
         try:
-            p = subprocess.Popen(["/bin/sh", "-c", SHELL_GUARD, "agentd-shell", cmd], cwd=self.ws,
+            p = subprocess.Popen([sys.executable, "-I", "-S", GUARD, cmd], cwd=self.ws,
                                  stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                  start_new_session=True, close_fds=True, pass_fds=(3,),
                                  preexec_fn=die_with_parent(signal.SIGTERM, fd3=status_w))
@@ -1344,7 +1481,7 @@ class Agent:
         self.spawned += 1
         fds = [p.stdout.fileno(), p.stderr.fileno()]
         bufs, cut, open_fds = [bytearray(), bytearray()], [False, False], set(fds)
-        exited, eof = loop.create_future(), loop.create_future()
+        exited, eof, closed = loop.create_future(), loop.create_future(), loop.create_future()
         status = bytearray()
 
         def take(i):
@@ -1370,71 +1507,128 @@ class Agent:
 
         def on_status():
             try:
-                chunk = os.read(status_r, 64)
+                chunk = os.read(status_r, 256)
             except (BlockingIOError, InterruptedError):
                 return
             except OSError:
                 chunk = b""
-            status.extend(chunk)
-            if (not chunk or b"\n" in status) and not exited.done():
-                loop.remove_reader(status_r)
+            status.extend(chunk[:4096 - len(status)])
+            if (not chunk or b"exit " in status) and not exited.done():
                 exited.set_result(None)
+            if not chunk:                             # the guard is gone
+                loop.remove_reader(status_r)
+                if not closed.done():
+                    closed.set_result(None)
 
         for i, fd in enumerate(fds):
             os.set_blocking(fd, False)
             loop.add_reader(fd, take, i)
         os.set_blocking(status_r, False)
         loop.add_reader(status_r, on_status)
-        timed_out = leftover = False
-        code = None
+        timed_out = False
         try:
             done, _ = await asyncio.wait({exited}, timeout=timeout)
             timed_out = not done
-            if not timed_out:
-                try:
-                    code = int(status.strip())
-                except ValueError:
-                    code = None                       # the guard died without reporting
-                if not eof.done():                    # background children may still hold the pipes
-                    await asyncio.wait({eof}, timeout=SHELL_GRACE_S)
-                leftover = bool(group_members(p.pid, exclude_parent=p.pid))
+            if not timed_out and not eof.done():      # what the command left behind may still hold the pipes
+                await asyncio.wait({eof}, timeout=SHELL_GRACE_S)
         finally:
-            # Always kill whatever is left of the command's process group, the guard included. The guard stays
-            # alive until here, so an agent killed by SIGKILL at any moment still takes the group with it.
+            # Always end with the guard's clean-up. It stays alive until here, so an agent killed by SIGKILL at
+            # any moment still takes everything the command started with it (the guard gets SIGTERM then).
+            try:
+                os.kill(p.pid, signal.SIGTERM)
+            except OSError:
+                pass
+            try:
+                if not closed.done():
+                    await asyncio.wait({closed}, timeout=GUARD_WAIT_S)
+            except asyncio.CancelledError:            # cancelled again while waiting: do not wait any more
+                self._shell_hard_end(p, fds, open_fds, status_r, take, loop)
+                raise
+            self._shell_hard_end(p, fds, open_fds, status_r, take, loop)
+        words = {}
+        for line in status.decode("ascii", "replace").splitlines():
+            parts = line.split()
+            if parts:
+                words[parts[0]] = parts[1:]
+        code = None
+        if "exit" in words and not timed_out:
+            try:
+                code = int(words["exit"][0])
+            except (ValueError, IndexError):
+                pass
+        try:
+            killed, alive, guarded = (int(x) for x in words["done"][:3])
+        except (KeyError, ValueError):
+            killed = alive = guarded = None
+        if killed is None:                            # no clean-up by the guard: at least its process group
             try:
                 os.killpg(p.pid, signal.SIGKILL)
             except OSError:
                 pass
-            for i, fd in enumerate(fds):
-                if fd in open_fds:
-                    take(i)                           # what is already in the pipe
-                    try:
-                        loop.remove_reader(fd)
-                    except Exception:
-                        pass
-            for f in (p.stdout, p.stderr):
-                try:
-                    f.close()
-                except OSError:
-                    pass
-            try:
-                loop.remove_reader(status_r)
-            except Exception:
-                pass
-            os.close(status_r)
-            try:
-                p.wait(timeout=2)
-            except subprocess.TimeoutExpired:
-                log("shell guard %d did not die after SIGKILL" % p.pid)
-        out = {"exit_code": None if timed_out else code,
+        out = {"exit_code": code,
                "stdout": bufs[0].decode("utf-8", "replace"), "stderr": bufs[1].decode("utf-8", "replace")}
-        if timed_out:
-            out["timed_out"] = "killed after %g s" % timeout
-        if leftover:
-            out["background"] = "processes the command left running were killed when its shell exited"
+        if killed is None:
+            out["warning"] = ("the tool's process guard ended without cleaning up (did the command kill it?); "
+                              "processes the command started may still be running")
+            if timed_out:
+                out["timed_out"] = "no result within %g s; the command may still be running" % timeout
+        else:
+            if timed_out:
+                out["timed_out"] = ("killed after %g s" % timeout if not alive else
+                                    "stopped after %g s; see not_killed" % timeout)
+            elif "exit" not in words:                 # the guard got a signal before the shell exited
+                out["killed"] = ("the command did not finish: the tool's process guard got a signal (from the "
+                                 "command itself?) and killed %d process(es)" % killed)
+            elif killed:
+                out["background"] = ("%d process(es) the command left running were killed when its shell exited"
+                                     % killed)
+            if alive:
+                out["not_killed"] = ("%d process(es) the command started could not be killed and may still be "
+                                     "running" % alive)
+            if not guarded:
+                out["warning"] = ("the process guard could not become a subreaper; processes the command started "
+                                  "in the background may still be running")
         if cut[0] or cut[1]:
             out["truncated"] = "output cut at %d bytes per stream" % self.output_cap
         return json.dumps(out, ensure_ascii=False)
+
+    def _shell_hard_end(self, p, fds, open_fds, status_r, take, loop):
+        """Collect what is left in the pipes, close them, reap the guard. If the guard has not reported by now,
+        kill it and its process group (best effort; its adopted processes may then escape)."""
+        if p.poll() is None:
+            try:
+                p.wait(timeout=0.5)                   # after its report the guard exits at once
+            except subprocess.TimeoutExpired:
+                log("shell guard %d did not finish its clean-up; killing it" % p.pid)
+                for kill in (lambda: os.killpg(p.pid, signal.SIGKILL), lambda: os.kill(p.pid, signal.SIGKILL)):
+                    try:
+                        kill()
+                    except OSError:
+                        pass
+                try:
+                    p.wait(timeout=1)
+                except subprocess.TimeoutExpired:
+                    pass
+        for i, fd in enumerate(fds):
+            if fd in open_fds:
+                take(i)                               # what is already in the pipe
+                try:
+                    loop.remove_reader(fd)
+                except Exception:
+                    pass
+        for f in (p.stdout, p.stderr):
+            try:
+                f.close()
+            except OSError:
+                pass
+        try:
+            loop.remove_reader(status_r)
+        except Exception:
+            pass
+        try:
+            os.close(status_r)
+        except OSError:
+            pass
 
     # ---- shutdown: always completes; every wait is bounded
 
@@ -1516,8 +1710,10 @@ class Agent:
         finally:
             self.stop_result = {"ok": True, "status": "stopped", "dropped": dropped, "saved": saved}
             try:
-                for w in self.stop_waiters:
-                    await self._send(w, self.stop_result, timeout=2)
+                for w in self.stop_waiters:              # also the ones added while this loop runs
+                    if w not in self.stop_answered:
+                        self.stop_answered.add(w)
+                        await self._send(w, self.stop_result, timeout=2)
             except BaseException:
                 pass
             self._close_fds()                         # releases the directory lock
@@ -1525,7 +1721,30 @@ class Agent:
                 self.stopped.set_result(None)
 
 
+def take_api_key():
+    """Read OPENAI_API_KEY once and remove it from this process's environment, so no child (the shell tool's
+    commands) inherits it. Its bytes in the environment block the kernel shows as /proc/PID/environ are overwritten
+    with '*' first (that block is not changed by unsetenv)."""
+    key = os.environ.get("OPENAI_API_KEY")
+    if key is None:
+        return None
+    try:
+        env = ctypes.POINTER(ctypes.c_void_p).in_dll(_libc, "environ")
+        prefix = b"OPENAI_API_KEY="
+        i = 0
+        while env[i]:
+            entry = ctypes.string_at(env[i])
+            if entry.startswith(prefix):
+                ctypes.memset(env[i] + len(prefix), ord("*"), len(entry) - len(prefix))
+            i += 1
+    except (ValueError, AttributeError, OSError):
+        pass
+    os.environ.pop("OPENAI_API_KEY", None)
+    return key or None
+
+
 def build_brain(a):
+    key = take_api_key()                     # also with --brain echo: the shell tool never sees it
     if a.brain == "echo":
         return FakeBrain()
     url = a.llm_url or os.environ.get("OPENAI_BASE_URL")
@@ -1538,7 +1757,7 @@ def build_brain(a):
     if missing:
         raise SetupError("missing " + " and ".join(missing) + "; or use --brain echo to try it without a model")
     try:
-        return HttpBrain(url, model, os.environ.get("OPENAI_API_KEY") or None, a.llm_timeout)
+        return HttpBrain(url, model, key, a.llm_timeout)
     except ValueError as e:
         raise SetupError(str(e))
 
@@ -1562,29 +1781,55 @@ def positive(s):
     return v
 
 
+class Interrupted(BaseException):
+    pass
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Run a resident agent in DIR: tools say/ask/ctl/history.out/state.out, "
                                              "socket DIR/sock, write-only pipes DIR/say.in and DIR/ctl.in. Writes "
                                              "nothing to disk unless asked (ctl save, autosave). Runs in the "
-                                             "foreground. Environment: OPENAI_BASE_URL, OPENAI_API_KEY, "
-                                             "AOS_AGENT_MODEL (options win).")
-    ap.add_argument("--dir", required=True, help="the agent's directory (created if missing; owner-only)")
+                                             "foreground. Needs Python >= 3.11 on Linux.",
+                                 epilog="Environment: OPENAI_BASE_URL, OPENAI_API_KEY, AOS_AGENT_MODEL (options win); "
+                                        "the key is removed from the environment at start, so commands run by the "
+                                        "shell tool do not get it. Proxy variables (HTTP_PROXY, HTTPS_PROXY, "
+                                        "NO_PROXY, ...) are not used. For https, OpenSSL honours SSL_CERT_FILE "
+                                        "and SSL_CERT_DIR.")
+    ap.add_argument("--dir", required=True, help="the agent's directory: new or empty the first time (then it gets "
+                                                 "a marker, .aos/agentd); not a symlink; owner-only")
     ap.add_argument("--name", help="name written to DIR/.aos/decl/aos/name (default: DIR's base name)")
     ap.add_argument("--ws", help="workspace for the model's tools (default: current directory)")
     ap.add_argument("--brain", choices=("http", "echo"), default="http",
                     help="http = an OpenAI-compatible endpoint; echo = in-process fake that echoes (for trying it)")
-    ap.add_argument("--llm-url", help="base URL of the endpoint; POSTs to URL/chat/completions "
-                                      "(default: $OPENAI_BASE_URL; no built-in default)")
+    ap.add_argument("--llm-url", help="base URL of the endpoint; POSTs to URL/chat/completions, or to URL itself "
+                                      "if it ends in /chat/completions (default: $OPENAI_BASE_URL; no built-in "
+                                      "default)")
     ap.add_argument("--model", help="model name (default: $AOS_AGENT_MODEL; no built-in default)")
     ap.add_argument("--llm-timeout", type=positive, default=300.0,
                     help="seconds one model call may take in total (default 300)")
     ap.add_argument("--system", help="file with the system prompt")
     ap.add_argument("--autosave", type=autosave_arg, metavar="SECONDS|off",
-                    help="save every SECONDS when there is something new (default: as in the save file, else off)")
-    ap.add_argument("--max-rounds", type=int, default=8, help="model calls per turn at most (default 8)")
+                    help="save every SECONDS (>= %g) when there is something new (default: as in the save file, "
+                         "else off)" % AUTOSAVE_MIN_S)
+    ap.add_argument("--max-rounds", type=int, default=30, help="model calls per turn at most (default 30)")
     ap.add_argument("--shell-timeout", type=positive, default=60, help="seconds a shell command may run (default 60)")
     ap.add_argument("--output-cap", type=int, default=65536, help="bytes kept per tool output stream (default 65536)")
     a = ap.parse_args(argv)
+    if sys.version_info < (3, 11):
+        sys.stderr.write("agentd: error: needs Python 3.11 or newer (this is %d.%d)\n" % sys.version_info[:2])
+        return 1
+    # Until serve() takes over the signals: during setup a signal aborts it (setup cleans up after itself);
+    # between setup and serving it is remembered and serve() starts the shutdown at once.
+    phase = {"setup": True, "signal": None}
+
+    def early(sig, frame):
+        if phase["signal"] is None:
+            phase["signal"] = signal.Signals(sig).name
+            if phase["setup"]:
+                raise Interrupted(phase["signal"])
+    for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(sig, early)
+    agent = None
     try:
         system = DEFAULT_SYSTEM
         if a.system:
@@ -1592,10 +1837,17 @@ def main(argv=None):
                 system = f.read()
         agent = Agent(a.dir, build_brain(a), a.ws, system, a.name, a.max_rounds, a.shell_timeout, a.output_cap,
                       a.autosave)
+        agent.early = phase
         agent.setup()
-    except (SetupError, OSError, UnicodeDecodeError) as e:
+        phase["setup"] = False
+    except (SetupError, OSError, UnicodeError, Interrupted) as e:
+        if agent is not None and agent.dir_fd is not None:    # the signal came just after setup finished
+            agent.abandon()
         try:
-            sys.stderr.write("agentd: error: %s\n" % e)
+            if isinstance(e, Interrupted):
+                sys.stderr.write("agentd: stopped by %s while starting; nothing left running\n" % e)
+            else:
+                sys.stderr.write("agentd: error: %s\n" % e)
         except Exception:
             pass
         return 1

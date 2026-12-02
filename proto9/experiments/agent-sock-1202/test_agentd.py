@@ -8,6 +8,7 @@ import signal
 import socket
 import ssl
 import stat
+import struct
 import subprocess
 import sys
 import tempfile
@@ -23,7 +24,8 @@ import fakellm  # noqa: E402
 
 agentd.log = lambda msg: None                         # keep the in-process agent quiet
 
-SCRATCH = os.path.expanduser("~/.aos/scratch/agent-sock-1202/round3/ut")
+# where test directories go: $AGENTD_TEST_TMP, else the system temp directory ($TMPDIR, usually /tmp)
+SCRATCH = os.environ.get("AGENTD_TEST_TMP") or os.path.join(tempfile.gettempdir(), "agentd-tests-%d" % os.getuid())
 ENV = {k: v for k, v in os.environ.items() if k not in ("OPENAI_BASE_URL", "OPENAI_API_KEY", "AOS_AGENT_MODEL")}
 ENV["PYTHONDONTWRITEBYTECODE"] = "1"
 
@@ -55,18 +57,38 @@ def users(d):
 
 
 def leftovers(tmp):
-    """PIDs of processes whose command line mentions tmp."""
+    """PIDs of live processes whose command line mentions tmp or whose working directory is inside it."""
     pids = []
     for pid in filter(str.isdigit, os.listdir("/proc")):
-        if int(pid) == os.getpid():
+        if int(pid) == os.getpid() or not alive(int(pid)):
             continue
         try:
             with open("/proc/%s/cmdline" % pid, "rb") as f:
-                if tmp.encode() in f.read():
-                    pids.append(int(pid))
+                hit = tmp.encode() in f.read()
+            hit = hit or (os.readlink("/proc/%s/cwd" % pid) + "/").startswith(tmp + "/")
+        except OSError:
+            continue
+        if hit:
+            pids.append(int(pid))
+    return pids
+
+
+def kill_marked(marker):
+    """SIGKILL processes whose command line contains marker (for addCleanup)."""
+    for pid in filter(str.isdigit, os.listdir("/proc")):
+        try:
+            with open("/proc/%s/cmdline" % pid, "rb") as f:
+                if marker.encode() in f.read().replace(b"\0", b" ") and int(pid) != os.getpid():
+                    os.kill(int(pid), signal.SIGKILL)
         except OSError:
             pass
-    return pids
+
+
+def mark(d):
+    """Make d look like a directory agentd set up before (its marker), so planted leftovers are accepted."""
+    os.makedirs(os.path.join(d, ".aos"), exist_ok=True)
+    with open(os.path.join(d, agentd.MARKER), "wb") as f:
+        f.write(agentd.MARKER_TEXT)
 
 
 def wipe(d):
@@ -292,6 +314,8 @@ class TestLayout(Base):
                 self.assertEqual(km(n), ("dir", "0o500"), n)
             self.assertEqual(km("save"), ("dir", "0o700"))
             self.assertEqual(os.listdir(self.p("save")), [])
+            self.assertEqual(km(agentd.MARKER), ("file", "0o400"))      # "set up by agentd"
+            self.assertEqual(slurp(self.p(agentd.MARKER)).encode(), agentd.MARKER_TEXT)
             decl = ".aos/decl/aos/"
             for n in ("name", "description", "util/suffix/in", "util/suffix/out"):
                 self.assertEqual(km(decl + n), ("file", "0o400"), n)
@@ -391,7 +415,7 @@ class TestTools(Base):
             r = self.tool("ctl", "dance")
             self.assertEqual(r.returncode, 1)
             self.assertIn("save, dump, state, cancel, stop, autosave", r.stderr)
-            for bad in (["autosave"], ["autosave", "-1"], ["autosave", "soon"], ["save", "now"]):
+            for bad in (["autosave"], ["autosave", "-1"], ["autosave", "0.5"], ["autosave", "soon"], ["save", "now"]):
                 self.assertEqual(self.tool("ctl", *bad).returncode, 1, bad)
             self.assertEqual(self.tool("ctl", "autosave", "30").stdout,
                              "autosave every 30 s (only when there is something new)\n")
@@ -492,33 +516,35 @@ class TestTools(Base):
             self.assertEqual(out, [{"ok": True, "status": "queued", "id": 2, "position": 0}])
 
     def test_three_concurrent_asks_in_order(self):
-        brain = agentd.FakeBrain(delay=0.2)
+        brain = agentd.FakeBrain(delay=2.0)          # the first turn is still thinking when the state is asked
         with InProc(self.d, brain):
             socks = []
             for i in range(3):
                 s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-                s.settimeout(10)
+                s.settimeout(20)
                 s.connect(self.p("sock"))
                 s.sendall((json.dumps({"op": "ask", "text": "q%d" % i}) + "\n").encode())
-                socks.append(s)
-                time.sleep(0.05)           # arrival order = send order
+                f = s.makefile("rb")
+                self.assertEqual(json.loads(f.readline())["event"], "queued")   # queued before the next is sent
+                socks.append((s, f))
             st = state(self.d)
             self.assertEqual((st["stage"], st["queue"], st["waiting"]), ("thinking", 2, 3))
             finals = []
-            for s in socks:
-                finals.append([json.loads(x) for x in s.makefile("rb")][-1])
+            for s, f in socks:
+                finals.append([json.loads(x) for x in f][-1])
+                f.close()
                 s.close()
             self.assertEqual([f["answer"] for f in finals], ["echo: q0", "echo: q1", "echo: q2"])
             self.assertEqual([f["id"] for f in finals], [1, 2, 3])
             self.assertEqual([m["content"] for m in brain.calls[2] if m["role"] == "user"], ["q0", "q1", "q2"])
 
     def test_state_answers_during_slow_model_call(self):
-        with InProc(self.d, agentd.FakeBrain(delay=1.5)):
+        with InProc(self.d, agentd.FakeBrain(delay=4)):
             request(self.d, {"op": "say", "text": "slow"})
-            time.sleep(0.1)
+            wait_for(lambda: state(self.d)["stage"] == "thinking", what="thinking")
             t0 = time.monotonic()
             st = state(self.d)
-            self.assertLess(time.monotonic() - t0, 0.2)
+            self.assertLess(time.monotonic() - t0, 1.5)              # not held up by the 4 s model call
             self.assertEqual((st["stage"], st["current"]), ("thinking", 1))
             self.assertEqual(dump(self.d), [])            # the turn in progress is not in the dump
 
@@ -655,42 +681,44 @@ class TestSave(Base):
         self.assertEqual(r.returncode, 1)
         self.assertIn("line 4 (not UTF-8)", r.stderr)
         self.assertNotIn("Traceback", r.stderr)
-        # a round-2 save file directly in the directory is read when save/ has none, and left in place
+        # a round-2 save file directly in the directory is no longer read: mentioned once on stderr, left alone
         os.unlink(self.p("save/saved.jsonl"))
         os.chmod(self.d, 0o700)
         with open(self.p("saved.jsonl"), "w") as f:
             f.write(good)
         os.chmod(self.d, 0o500)
-        with InProc(self.d, agentd.FakeBrain()):
-            self.assertEqual(state(self.d)["turns"], 1)
-            ctl(self.d, "save")
+        p = self.start_proc("--brain", "echo")
+        self.assertEqual(wait_up(self.d, proc=p)["turns"], 0)
+        self.tool("ctl", "stop")
+        p.wait(10)
+        self.assertEqual(self.err().count("ignoring %s/saved.jsonl" % self.d), 1)
         self.assertEqual(slurp(self.p("saved.jsonl")), good)
-        self.assertTrue(os.path.exists(self.p("save/saved.jsonl")))
 
     def test_autosave_only_when_dirty(self):
         sf = self.p("save/saved.jsonl")
-        with InProc(self.d, agentd.FakeBrain(), autosave=0.3) as ip:
+        with InProc(self.d, agentd.FakeBrain(), autosave=1) as ip:
             a = ip.agent
-            time.sleep(0.8)
+            time.sleep(1.5)
             self.assertFalse(os.path.exists(sf))                       # nothing new: nothing written
             self.assertIsNone(a.autosave_handle)                        # and no timer armed
             self.tool("ask", "one")
-            wait_for(lambda: os.path.exists(sf), 3, "first autosave")
+            wait_for(lambda: os.path.exists(sf), 5, "first autosave")
             self.assertIsNone(a.autosave_handle)
             with Watch(self.d, os.path.join(self.tmp, "idle.tsv")) as w:
-                time.sleep(1.5)                                         # five periods, clean
+                time.sleep(2.5)                                         # more than two periods, clean
             self.assertEqual(w.events(), [])
             st = state(self.d)
             self.assertEqual((st["saves"], st["autosaves"], st["dirty"]), (1, 1, False))
-            for i in range(3):                                          # three turns inside one period
+            ctl(self.d, "autosave 5")                                   # three instant turns inside one period
+            for i in range(3):
                 request(self.d, {"op": "say", "text": "burst %d" % i})
-            wait_for(lambda: state(self.d)["autosaves"] == 2, 3, "second autosave")
-            time.sleep(0.8)
+            wait_for(lambda: state(self.d)["autosaves"] == 2, 10, "second autosave")
+            time.sleep(1)
             self.assertEqual(state(self.d)["autosaves"], 2)             # one write for the burst
             self.assertEqual(len(slurp(sf).splitlines()), 1 + 8)
             self.assertEqual(self.tool("ctl", "autosave", "off").returncode, 0)
             self.tool("ask", "unsaved")
-            time.sleep(0.8)
+            time.sleep(1.5)
             st = state(self.d)
             self.assertEqual((st["autosaves"], st["dirty"], st["autosave"]), (2, True, None))
             self.assertIsNone(a.autosave_handle)
@@ -706,10 +734,10 @@ class TestSave(Base):
             self.assertEqual((st["turns"], st["autosave"]), (6, 30))
 
     def test_autosave_option_and_saved_on_every_clean_stop(self):
-        p = self.start_proc("--autosave", "0.2")
-        self.assertEqual(wait_up(self.d, proc=p)["autosave"], 0.2)
+        p = self.start_proc("--autosave", "1")
+        self.assertEqual(wait_up(self.d, proc=p)["autosave"], 1)
         self.tool("ask", "x")
-        wait_for(lambda: os.path.exists(self.p("save/saved.jsonl")), 3, "autosave")
+        wait_for(lambda: os.path.exists(self.p("save/saved.jsonl")), 5, "autosave")
         p.kill()
         p.wait()
         p = self.start_proc("--autosave", "off")                      # the option wins over the saved setting
@@ -717,9 +745,11 @@ class TestSave(Base):
         self.assertEqual((st["turns"], st["autosave"]), (1, None))
         self.tool("ctl", "stop")
         p.wait(10)
-        r = subprocess.run([sys.executable, os.path.join(HERE, "agentd.py"), "--dir", self.d, "--autosave", "-3"],
-                           capture_output=True, text=True, env=ENV)
-        self.assertEqual(r.returncode, 2)
+        for bad in ("-3", "0.5", "nan"):                              # under 1 s is refused
+            r = subprocess.run([sys.executable, os.path.join(HERE, "agentd.py"), "--dir", self.d, "--autosave", bad],
+                               capture_output=True, text=True, env=ENV)
+            self.assertEqual(r.returncode, 2, bad)
+            self.assertIn("seconds >= 1", r.stderr)
         # autosave on + something new: SIGINT, SIGTERM, SIGHUP and ctl stop all save first
         for n, how in enumerate(("SIGINT", "SIGTERM", "SIGHUP", "ctl")):
             p = self.start_proc("--autosave", "3600")
@@ -804,7 +834,7 @@ class TestPipes(Base):
         p.wait(10)
 
     def test_leftover_pipe_on_start(self):
-        os.makedirs(self.d)
+        mark(self.d)
         os.mkfifo(self.p("say.in"), 0o200)                             # left by a crashed agent
         got = []
         writer = threading.Thread(target=lambda: got.append(put(self.p("say.in"), b"while down\n")), daemon=True)
@@ -883,6 +913,7 @@ class TestToolLoop(Base):
     def test_shell_timeout_cap_fifo_and_background(self):
         os.mkfifo(os.path.join(self.tmp, "fifo"))
         tag = "3%05d" % (os.getpid() % 100000)
+        self.addCleanup(kill_marked, "sleep %s" % tag)                  # even if an assertion below fails
         script = [{"content": None, "tool_calls": [
             call("shell", {"command": "sleep 30 & sleep 30", "timeout_s": 0.5}, "t"),
             call("shell", {"command": "head -c 200000 /dev/zero"}, "c"),
@@ -911,12 +942,12 @@ class TestToolLoop(Base):
         b = json.loads(tools[4])
         self.assertEqual((b["exit_code"], b["stdout"]), (0, "started\n"))
         self.assertIn("killed", b["background"])
-        self.assertEqual(json.loads(tools[5])["stdout"], "setsid\n")
-        self.assertEqual(json.loads(tools[6])["stdout"], "holds-pipe\n")
+        for t, out in ((tools[5], "setsid\n"), (tools[6], "holds-pipe\n")):  # a new session does not escape
+            t = json.loads(t)
+            self.assertEqual((t["stdout"], t["background"]),
+                             (out, "1 process(es) the command left running were killed when its shell exited"))
         left = subprocess.run(["pgrep", "-f", "sleep %s" % tag], capture_output=True, text=True).stdout.split()
-        self.assertEqual(len(left), 2)                  # only the two setsid ones escaped (documented)
-        for pid in left:
-            os.kill(int(pid), signal.SIGKILL)
+        self.assertEqual(left, [])
 
     def test_failed_turns_keep_their_work(self):
         brain = agentd.FakeBrain([{"content": None, "tool_calls": [call("shell", {"command": "echo did-it"})]}] * 3
@@ -1074,7 +1105,7 @@ class TestHttpBrain(Base):
 
 class TestLifecycle(Base):
     def test_stale_socket(self):
-        os.makedirs(self.d)
+        mark(self.d)
         s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         s.bind(self.p("sock"))
         s.close()                                         # socket file left, nobody listening
@@ -1082,7 +1113,7 @@ class TestLifecycle(Base):
             self.assertEqual(self.tool("ask", "hi").stdout, "echo: hi\n")
 
     def test_not_a_socket_is_left_alone(self):
-        os.makedirs(self.d)
+        mark(self.d)
         with open(self.p("sock"), "w") as f:
             f.write("mine")
         with self.assertRaises(agentd.SetupError):
@@ -1199,6 +1230,466 @@ class TestLifecycle(Base):
         self.assertEqual((r.returncode, r.stdout), (0, "stopped\n"))
         self.assertEqual(p.wait(5), 0)
         self.assertFalse(os.path.exists(self.p("sock")))
+
+
+def message_problems(msgs):
+    """What an OpenAI-style endpoint would refuse: every assistant tool call answered by exactly one tool message
+    right after it, in order; no tool message without a call."""
+    probs, pending = [], []
+    for i, m in enumerate(msgs):
+        if m["role"] == "tool":
+            if not pending:
+                probs.append("%d: tool message without a call" % i)
+            elif m.get("tool_call_id") != pending.pop(0):
+                probs.append("%d: tool message for the wrong call" % i)
+            continue
+        if pending:
+            probs.append("%d: %s while %d calls are unanswered" % (i, m["role"], len(pending)))
+            pending = []
+        if m["role"] == "assistant" and m.get("tool_calls"):
+            pending = [c["id"] for c in m["tool_calls"]]
+    if pending:
+        probs.append("end: %d calls unanswered" % len(pending))
+    return probs
+
+
+class RawSrv:
+    """A TCP server that answers each request with whatever behave(conn, request_bytes) does (for HTTP edge cases)."""
+
+    def __init__(self, behave, host="127.0.0.1", family=socket.AF_INET):
+        self.behave, self.requests = behave, []
+        self.s = socket.socket(family, socket.SOCK_STREAM)
+        self.s.bind((host, 0))
+        self.s.listen(16)
+        self.port = self.s.getsockname()[1]
+        self.url = "http://%s:%d" % ("[%s]" % host if ":" in host else host, self.port)
+        self.stop = threading.Event()
+        threading.Thread(target=self._loop, daemon=True).start()
+
+    def _loop(self):
+        self.s.settimeout(0.1)
+        while not self.stop.is_set():
+            try:
+                c, _ = self.s.accept()
+            except socket.timeout:
+                continue
+            except OSError:
+                return
+            threading.Thread(target=self._one, args=(c,), daemon=True).start()
+
+    def _one(self, c):
+        try:
+            c.settimeout(30)
+            buf = b""
+            while b"\r\n\r\n" not in buf:
+                d = c.recv(65536)
+                if not d:
+                    return
+                buf += d
+            head, _, body = buf.partition(b"\r\n\r\n")
+            n = int([x for x in head.split(b"\r\n") if x.lower().startswith(b"content-length:")][0].split(b":")[1])
+            while len(body) < n:
+                body += c.recv(65536)
+            self.requests.append(head.split(b"\r\n")[0].decode("latin-1"))
+            self.behave(c, self)
+        except OSError:
+            pass
+        finally:
+            c.close()
+
+    def close(self):
+        self.stop.set()
+        self.s.close()
+
+
+OK_BODY = json.dumps({"choices": [{"message": {"role": "assistant", "content": "hi"}, "finish_reason": "stop"}]}
+                     ).encode()
+
+
+def http_reply(body=OK_BODY, status="200 OK", headers=(), length=True):
+    head = ["HTTP/1.1 " + status, "Content-Type: application/json"] + list(headers)
+    if length:
+        head.append("Content-Length: %d" % len(body))
+    return ("\r\n".join(head) + "\r\n\r\n").encode() + body
+
+
+def brain_call(url, timeout=5.0, key=None):
+    """One HttpBrain call -> ('ok', content) or ('error', message), with the seconds it took."""
+    b = agentd.HttpBrain(url, "m", key, timeout)
+    t0 = time.monotonic()
+    try:
+        r = asyncio.run(b([{"role": "user", "content": "x"}], None))
+        return ("ok", r.get("content")), time.monotonic() - t0
+    except agentd.BrainError as e:
+        return ("error", str(e)), time.monotonic() - t0
+
+
+class TestRound4(Base):
+    """The second review's findings (round 4): M1-M3 and the small ones."""
+
+    def wrapper(self, body):
+        """A script that patches agentd before running its main(), for faults that need a hook."""
+        path = os.path.join(self.tmp, "wrap.py")
+        with open(path, "w") as f:
+            f.write("import os, signal, stat, sys, time\nsys.path.insert(0, %r)\nimport agentd\n%s\n"
+                    "sys.argv[0] = 'agentd.py'\nsys.exit(agentd.main())\n" % (HERE, body))
+        return [sys.executable, path, "--dir", self.d, "--ws", self.tmp, "--brain", "echo"]
+
+    # ---- M1
+    def test_existing_directory_needs_the_marker(self):
+        os.makedirs(os.path.join(self.d, ".aos/decl/aos"))
+        os.mkdir(os.path.join(self.d, "src"))
+        for rel, text in (("say", "my own file called say\n"), (".aos/decl/aos/description", "my own words\n"),
+                          ("notes.txt", "mine\n")):
+            with open(self.p(rel), "w") as f:
+                f.write(text)
+        os.chmod(self.d, 0o755)
+        before = snapshot(self.d)
+        p = self.start_proc("--brain", "echo")
+        self.assertEqual(p.wait(10), 1)
+        self.assertIn("is not empty and was not set up by agentd (no .aos/agentd in it); not touching it",
+                      self.err())
+        self.assertEqual(snapshot(self.d), before)                      # nothing changed, not even the mode
+        self.assertEqual(stat.S_IMODE(os.stat(self.d).st_mode), 0o755)
+        with self.assertRaises(agentd.SetupError):
+            agentd.Agent(self.d, agentd.FakeBrain()).setup()
+        self.assertEqual(snapshot(self.d), before)
+        # a symlink as --dir: refused, the directory it points to is not touched
+        target = os.path.join(self.tmp, "target")
+        os.mkdir(target, 0o755)
+        link = os.path.join(self.tmp, "link")
+        os.symlink(target, link)
+        r = subprocess.run([sys.executable, os.path.join(HERE, "agentd.py"), "--dir", link, "--brain", "echo"],
+                           capture_output=True, text=True, env=ENV, timeout=10)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("is a symbolic link", r.stderr)
+        self.assertEqual((os.listdir(target), stat.S_IMODE(os.stat(target).st_mode)), ([], 0o755))
+        os.unlink(link)
+        os.symlink(os.path.join(self.tmp, "nowhere"), link)            # dangling: refused, nothing made
+        r = subprocess.run([sys.executable, os.path.join(HERE, "agentd.py"), "--dir", link, "--brain", "echo"],
+                           capture_output=True, text=True, env=ENV, timeout=10)
+        self.assertIn("is a symbolic link", r.stderr)
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, "nowhere")))
+        # an existing empty directory is fine: it gets the marker, and later starts are accepted
+        os.chmod(target, 0o755)
+        with InProc(target, agentd.FakeBrain()):
+            self.assertTrue(os.path.isfile(os.path.join(target, agentd.MARKER)))
+        with InProc(target, agentd.FakeBrain()):
+            self.assertEqual(state(target)["ok"], True)
+
+    # ---- M2
+    def test_shell_kills_every_descendant(self):
+        tag = "5%05d" % (os.getpid() % 100000)
+        self.addCleanup(kill_marked, "sleep %s" % tag)
+        cmds = [("timeout 4000 sleep %s1" % tag, 1),                    # GNU timeout: its own process group
+                ("bash -c 'set -m; sleep %s2 & echo started'" % tag, None),
+                ("python3 -c \"import subprocess; subprocess.Popen(['sleep', '%s3'], start_new_session=True)\""
+                 % tag, None),
+                ("python3 -c \"import os, subprocess; subprocess.Popen(['sleep', '%s4'], "
+                 "preexec_fn=lambda: os.setpgid(0, 0))\"" % tag, None),
+                ("setsid -f sleep %s5 >/dev/null 2>&1" % tag, None),
+                ("sh -c '(sleep %s6 &) &'" % tag, None),                 # double fork: re-parented to the guard
+                ("grep SigIgn /proc/self/status", None),                 # no signal ignored (Low 1)
+                ("kill -TERM $PPID; sleep %s7" % tag, None),             # the command signals the guard
+                ("kill -KILL $PPID; echo guard gone", None)]             # ...or kills it: no promise then
+        script = [{"content": None, "tool_calls": [
+            call("shell", dict({"command": c}, **({"timeout_s": t} if t else {})), "s%d" % i)
+            for i, (c, t) in enumerate(cmds)]}, {"content": "ok"}]
+        with InProc(self.d, agentd.FakeBrain(script), ws=self.tmp):
+            self.assertEqual(request(self.d, {"op": "ask", "text": "go"}, timeout=60)[-1]["answer"], "ok")
+            res = [json.loads(h["msg"]["content"]) for h in dump(self.d) if h["msg"]["role"] == "tool"]
+        self.assertEqual(res[0]["timed_out"], "killed after 1 s")
+        for r in res[1:6]:
+            self.assertEqual(r["exit_code"], 0, r)
+            self.assertIn("were killed when its shell exited", r["background"])
+        self.assertEqual(res[6]["stdout"], "SigIgn:\t0000000000000000\n")
+        self.assertIn("got a signal (from the command itself?) and killed", res[7]["killed"])
+        self.assertIn("may still be running", res[8]["warning"])                  # never "killed" then
+        self.assertNotIn("background", res[8])
+        time.sleep(0.3)
+        self.assertEqual(subprocess.run(["pgrep", "-f", "sleep %s" % tag], capture_output=True).stdout, b"")
+
+    def test_foreground_timeout_dies_on_cancel_stop_sigkill_sighup(self):
+        tag = "6%05d" % (os.getpid() % 100000)
+        self.addCleanup(kill_marked, "sleep %s" % tag)
+
+        def running(n):
+            return subprocess.run(["pgrep", "-f", "sleep %s%d" % (tag, n)], capture_output=True).stdout != b""
+        for n, how in enumerate(("cancel", "stop", "SIGKILL", "SIGHUP")):
+            p = self.start_proc()
+            wait_up(self.d, proc=p)
+            a = self.ask_bg("SH:timeout 4000 sleep %s%d" % (tag, n))
+            wait_for(lambda: running(n), 5, "the command")
+            if how == "cancel":
+                self.assertEqual(self.tool("ctl", "cancel").stdout, "cancelled turn 1\n")
+                a.communicate(timeout=10)
+                wait_for(lambda: not running(n), 3, "the command to die on cancel")
+                self.tool("ctl", "stop")
+            elif how == "stop":
+                self.assertEqual(self.tool("ctl", "stop").returncode, 0)
+            elif how == "SIGKILL":
+                p.kill()
+            else:
+                p.send_signal(signal.SIGHUP)
+            self.assertEqual(p.wait(10), -9 if how == "SIGKILL" else 0, how)
+            a.communicate(timeout=10)
+            wait_for(lambda: not running(n), 3, "the command to die (%s)" % how)
+
+    # ---- M3
+    def test_api_key_never_leaks(self):
+        key = "sk-ROUND4-SECRET-0123456789"
+        p = self.start_proc("--autosave", "3600", env={"OPENAI_API_KEY": key})
+        st = wait_up(self.d, proc=p)
+        r = self.tool("ask", "ECHOAUTH please")                         # the endpoint echoes the key back
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("HTTP 401", r.stderr)
+        self.assertIn("received Bearer ***", r.stderr)
+        self.assertEqual(self.llm.requests[-1]["auth"], "Bearer " + key)  # it was sent
+        self.tool("ask", "SH:env | grep -c OPENAI_API_KEY; echo key=$OPENAI_API_KEY; "
+                         "tr '\\0' '\\n' < /proc/%d/environ | grep OPENAI_API_KEY" % st["pid"])
+        dumped = self.tool("ctl", "dump").stdout
+        out = json.loads([json.loads(x) for x in dumped.splitlines()][-2]["msg"]["content"])["stdout"]
+        self.assertEqual(out, "0\nkey=\nOPENAI_API_KEY=%s\n" % ("*" * len(key)))   # agent's block overwritten
+        places = {"state": self.tool("ctl", "state").stdout, "dump": dumped}
+        self.tool("ctl", "save")
+        places["save"] = slurp(self.p("save/saved.jsonl"))
+        self.tool("ask", "later")
+        places["later request"] = json.dumps(self.llm.requests[-1]["body"])
+        with open("/proc/%d/environ" % p.pid, "rb") as f:
+            places["/proc/PID/environ"] = f.read().decode("latin-1")
+        self.tool("ctl", "stop")
+        p.wait(10)
+        places["stderr"] = self.err()
+        for where, text in places.items():
+            self.assertNotIn(key, text, where)
+        self.assertIn("***", places["state"])                           # last_error, redacted
+
+    # ---- small ones
+    def test_timeout_strings_and_duplicate_ids_on_cancel(self):
+        flag = os.path.join(self.tmp, "second-started")
+        script = [{"content": None, "tool_calls": [
+            call("shell", {"command": "sleep 30", "timeout_s": "1"}, "a"),       # numeric string: used
+            call("shell", {"command": "echo x", "timeout_s": "soon"}, "b"),     # not a number: error
+            call("shell", {"command": "echo x", "timeout_s": [1]}, "c")]},
+            {"content": "t"},
+            {"content": None, "tool_calls": [call("shell", {"command": "echo one"}, "dup"),     # same id twice
+                                             call("shell", {"command": "touch %s; sleep 30" % flag}, "dup"),
+                                             call("shell", {"command": "echo three"}, "z")]}]
+        brain = agentd.FakeBrain(script)
+        with InProc(self.d, brain, ws=self.tmp):
+            self.assertEqual(request(self.d, {"op": "ask", "text": "t"}, timeout=30)[-1]["answer"], "t")
+            tools = [h["msg"]["content"] for h in dump(self.d) if h["msg"]["role"] == "tool"]
+            self.assertEqual(json.loads(tools[0])["timed_out"], "killed after 1 s")
+            self.assertEqual(tools[1], "error: bad arguments for shell: timeout_s must be a number of seconds, "
+                                       "got 'soon'")
+            self.assertEqual(tools[2], "error: bad arguments for shell: timeout_s must be a number of seconds, "
+                                       "got list")
+            a = self.ask_bg("cancel me during the 2nd of 3 calls")
+            wait_for(lambda: os.path.exists(flag), 10, "the second call")
+            self.assertEqual(self.tool("ctl", "cancel").stdout, "cancelled turn 2\n")
+            a.communicate(timeout=10)
+            turn = [r["msg"] for r in dump(self.d) if r["turn"] == 2]
+            self.assertEqual([m["role"] for m in turn], ["user", "assistant", "tool", "tool", "tool", "assistant"])
+            self.assertEqual([m["tool_call_id"] for m in turn[2:5]], ["dup", "dup", "z"])
+            self.assertEqual(json.loads(turn[2]["content"])["stdout"], "one\n")
+            for m in turn[3:5]:
+                self.assertIn("the turn ended before this call finished", m["content"])
+            self.assertEqual(self.tool("ask", "next").stdout, "echo: next\n")
+            self.assertEqual(message_problems(brain.calls[-1]), [])
+
+    def test_stop_during_tool_with_autosave_then_restart(self):
+        p = self.start_proc("--autosave", "3600")
+        wait_up(self.d, proc=p)
+        a = self.ask_bg("SH:sleep 30")
+        wait_for(lambda: state(self.d)["stage"] == "tool", 5, "tool")
+        self.assertEqual(self.tool("ctl", "stop").stdout, "stopped (saved first)\n")
+        self.assertEqual(p.wait(10), 0)
+        a.communicate(timeout=10)
+        p = self.start_proc()
+        self.assertEqual(wait_up(self.d, proc=p)["turns"], 1)
+        msgs = [r["msg"] for r in dump(self.d)]
+        self.assertEqual([m["role"] for m in msgs], ["user", "assistant", "tool", "assistant"])
+        self.assertIn("Turn 1 ended without an answer: stopped", msgs[-1]["content"])
+        self.assertEqual(self.tool("ask", "next").stdout, "fake: next\n")
+        self.assertEqual(message_problems(self.llm.requests[-1]["body"]["messages"]), [])
+        self.tool("ctl", "stop")
+        p.wait(10)
+
+    def test_odd_bytes_in_dir_and_name(self):
+        d = os.path.join(self.tmp.encode(), b"b\xffo")
+        p = subprocess.Popen([sys.executable, os.path.join(HERE, "agentd.py"), "--dir", d, "--name", b"n\xfe",
+                              "--brain", "echo", "--ws", self.tmp], env=ENV, stderr=subprocess.PIPE)
+        self.procs.append(p)
+        dd = d.decode("utf-8", "surrogateescape")
+        wait_up(dd, proc=p)
+        with open(os.path.join(d, b".aos/decl/aos/name"), "rb") as f:
+            self.assertEqual(f.read(), "n�\n".encode())
+        self.assertIn("�", state(dd)["name"])
+        ctl(dd, "stop")
+        _, err = p.communicate(timeout=10)
+        self.assertEqual(p.returncode, 0)
+        self.assertNotIn(b"Traceback", err)
+
+    def test_final_chmod_fails_or_is_ignored(self):
+        fail = self.wrapper(
+            "real = os.fchmod\n"
+            "def fake(fd, mode):\n"
+            "    if mode == agentd.DIR_MODE and stat.S_ISDIR(os.fstat(fd).st_mode) and not os.environ.get('DONE'):\n"
+            "        os.environ['DONE'] = '1'\n"
+            "        raise PermissionError(1, 'Operation not permitted')\n"
+            "    return real(fd, mode)\n"
+            "os.fchmod = fake\n")
+        r = subprocess.run(fail, capture_output=True, text=True, env=ENV, timeout=20)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("Operation not permitted", r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+        self.assertEqual([n for n in ("sock", "say.in", "ctl.in") if os.path.lexists(self.p(n))], [])
+        wipe(self.d)
+        noop = self.wrapper(
+            "real = os.fchmod\n"
+            "def fake(fd, mode):\n"
+            "    if mode == agentd.DIR_MODE and stat.S_ISDIR(os.fstat(fd).st_mode):\n"
+            "        return None\n"
+            "    return real(fd, mode)\n"
+            "os.fchmod = fake\n")
+        with open(os.path.join(self.tmp, "agentd.err"), "w") as err:
+            p = subprocess.Popen(noop, env=ENV, stderr=err)
+        self.procs.append(p)
+        st = wait_up(self.d, proc=p)
+        self.assertIs(st["dir_read_only"], False)
+        self.assertIn("is still writable after chmod 500", self.err())
+        self.tool("ctl", "stop")
+        self.assertEqual(p.wait(10), 0)
+        with InProc(self.d, agentd.FakeBrain()):
+            self.assertIs(state(self.d)["dir_read_only"], True)
+
+    def test_signals_while_starting(self):
+        slow = self.wrapper("orig = agentd.Agent._install_tools\n"
+                            "def slow(self):\n"
+                            "    open(os.path.join(os.path.dirname(self.dir), 'in-setup'), 'w').close()\n"
+                            "    time.sleep(3)\n"
+                            "    return orig(self)\n"
+                            "agentd.Agent._install_tools = slow\n")
+        p = subprocess.Popen(slow, env=ENV, stderr=subprocess.PIPE, text=True)
+        self.procs.append(p)
+        wait_for(lambda: os.path.exists(os.path.join(self.tmp, "in-setup")), 10, "setup")
+        p.send_signal(signal.SIGTERM)
+        _, err = p.communicate(timeout=10)
+        self.assertEqual(p.returncode, 1)
+        self.assertIn("stopped by SIGTERM while starting; nothing left running", err)
+        self.assertNotIn("Traceback", err)
+        self.assertEqual(sorted(os.listdir(self.d)), [".aos", "save"])   # no sock, no pipes
+        self.assertEqual(stat.S_IMODE(os.stat(self.d).st_mode), 0o500)
+        late = self.wrapper("orig = agentd.Agent.serve\n"                # between setup and serving
+                            "async def slow(self):\n"
+                            "    open(os.path.join(os.path.dirname(self.dir), 'set-up'), 'w').close()\n"
+                            "    time.sleep(2)\n"
+                            "    return await orig(self)\n"
+                            "agentd.Agent.serve = slow\n")
+        p = subprocess.Popen(late, env=ENV, stderr=subprocess.PIPE, text=True)
+        self.procs.append(p)
+        wait_for(lambda: os.path.exists(os.path.join(self.tmp, "set-up")), 10, "set up")
+        p.send_signal(signal.SIGINT)
+        _, err = p.communicate(timeout=10)
+        self.assertEqual(p.returncode, 0)
+        self.assertIn("shutting down (SIGINT)", err)
+        self.assertNotIn("Traceback", err)
+        self.assertEqual([n for n in ("sock", "say.in", "ctl.in") if os.path.lexists(self.p(n))], [])
+
+    def test_stop_after_shutdown_gets_a_final_line(self):
+        agent = agentd.Agent(self.d, agentd.FakeBrain(), ws=self.tmp)
+        agent.setup()
+
+        class W:
+            def __init__(self):
+                self.data = b""
+
+            def write(self, b):
+                self.data += b
+
+            async def drain(self):
+                pass
+
+        async def go():
+            serving = asyncio.ensure_future(agent.serve())
+            await asyncio.sleep(0.1)
+            await agent.begin_stop("test")
+            w = W()
+            await agent._ctl("stop", None, w)
+            await serving
+            return w.data
+        self.assertEqual(json.loads(asyncio.run(go()))["status"], "stopped")
+
+    def test_autosave_backs_off_after_failures(self):
+        with InProc(self.d, agentd.FakeBrain(), autosave=1):
+            os.chmod(self.p("save"), 0o500)                       # saving fails from now on
+            self.addCleanup(lambda: os.path.exists(self.p("save")) and os.chmod(self.p("save"), 0o700))
+            self.tool("ask", "x")
+            time.sleep(5)                                         # tries at about 1 s and 3 s, the next at 7 s
+            self.assertEqual(state(self.d)["save_errors"], 2)
+            os.chmod(self.p("save"), 0o700)
+            wait_for(lambda: state(self.d)["autosaves"] == 1, 10, "the save once it works again")
+        self.assertRaises(ValueError, agentd.parse_ctl, "autosave 0.5")
+
+
+class TestHttpEdges(Base):
+    def edge(self, behave, path="/v1", timeout=5.0, host="127.0.0.1", family=socket.AF_INET):
+        srv = RawSrv(behave, host, family)
+        self.addCleanup(srv.close)
+        return srv, brain_call(srv.url + path if host == "127.0.0.1" else
+                               "http://localhost:%d%s" % (srv.port, path), timeout)
+
+    def test_redirect_continue_and_target(self):
+        _, ((kind, msg), _) = self.edge(lambda c, s: c.sendall(http_reply(
+            b"", "301 Moved", ["Location: https://elsewhere.example/v1/chat/completions"])))
+        self.assertEqual(kind, "error")
+        self.assertIn("HTTP 301", msg)
+        self.assertIn("redirected to https://elsewhere.example/v1/chat/completions", msg)
+        _, (res, _) = self.edge(lambda c, s: c.sendall(b"HTTP/1.1 100 Continue\r\n\r\n" + http_reply()))
+        self.assertEqual(res, ("ok", "hi"))
+        srv, (res, _) = self.edge(lambda c, s: c.sendall(http_reply()), path="/v1/chat/completions/")
+        self.assertEqual((res, srv.requests[-1]), (("ok", "hi"), "POST /v1/chat/completions HTTP/1.1"))
+        srv, (res, _) = self.edge(lambda c, s: c.sendall(http_reply()), path="/my v1/ü?q=a b")
+        self.assertEqual(srv.requests[-1], "POST /my%20v1/%C3%BC/chat/completions?q=a%20b HTTP/1.1")
+
+    def test_body_ends(self):
+        def keep_open(c, s):                    # no length, complete JSON, never closes
+            c.sendall(http_reply(length=False))
+            time.sleep(10)
+        _, (res, secs) = self.edge(keep_open)
+        self.assertEqual(res, ("ok", "hi"))
+        self.assertLess(secs, 2)
+
+        def until_close_too_big(c, s):
+            c.sendall(b"HTTP/1.1 200 OK\r\n\r\n")
+            for _ in range(65):
+                c.sendall(b"A" * (1 << 20))
+        _, ((kind, msg), _) = self.edge(until_close_too_big, timeout=30)
+        self.assertIn("reply larger than 67108864 bytes", msg)
+
+        def reset_mid_body(c, s):
+            c.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\npartial")
+            time.sleep(0.1)
+            c.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+        _, ((kind, msg), _) = self.edge(reset_mid_body)
+        self.assertEqual(kind, "error")
+        self.assertTrue("reset" in msg or "closed the connection in the middle" in msg, msg)
+
+        def drip(c, s):                         # one byte every 50 ms: the total timeout still holds
+            for b in http_reply():
+                c.sendall(bytes([b]))
+                time.sleep(0.05)
+        _, ((kind, msg), secs) = self.edge(drip, timeout=1.0)
+        self.assertIn("no reply from", msg)
+        self.assertLess(secs, 1.5)
+
+    def test_localhost_falls_back_to_ipv6(self):
+        try:
+            srv = RawSrv(lambda c, s: c.sendall(http_reply()), "::1", socket.AF_INET6)
+        except OSError:
+            self.skipTest("no IPv6 loopback")
+        self.addCleanup(srv.close)
+        self.assertEqual(brain_call("http://localhost:%d/v1" % srv.port)[0], ("ok", "hi"))
 
 
 if __name__ == "__main__":

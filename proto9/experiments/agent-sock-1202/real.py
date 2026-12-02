@@ -15,7 +15,7 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 ap = argparse.ArgumentParser(description="five steps against a real model; about 10 model calls in total")
 ap.add_argument("--llm-url", required=True, help="e.g. http://localhost:4000/v1")
 ap.add_argument("--model", required=True, help="e.g. chatgpt-gpt-6-luna")
-ap.add_argument("--run", default=os.path.expanduser("~/.aos/scratch/agent-sock-1202/round3/real"),
+ap.add_argument("--run", default=os.path.expanduser("~/.aos/scratch/agent-sock-1202/round4/real"),
                 help="throwaway directory (wiped first)")
 ap.add_argument("--steps", default="1,2,3,4,5", help="which steps to run, e.g. 2 (4 needs 2 before it)")
 a = ap.parse_args()
