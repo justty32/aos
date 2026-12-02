@@ -1,0 +1,100 @@
+使用者 12-02 早上（公司）要 eca-aos 看 fsm agent「每次都要寫檔」，問能不能弄成 FUSE 或其他；被問在意哪一點，答「都有，然後socket也不錯。」。派 opus 只讀實測（`~/.aos/scratch/fsm-writes-1202/`）：**閒著時每拍 0 次寫入**（只有 5 秒一次的 hook 寫 3 檔），閒著的成本是每秒起 2.5 次程式；**處理一封信約 145 個檔案動作**（agent 自己 66、llm kernel 76、回信 3）；閘（第 3 刀）掛上後寫入不減反增。eca-aos 的方向與三條路**【擬】，使用者還沒定；沒動任何程式**。
+
+# fsm agent 寫檔量測與常駐化（12-02 早上，公司）
+
+← [2026-12-02](README.md)｜前情：[三種用法與看用之分-1202](三種用法與看用之分-1202.md)、[v1規範草稿-1201](../01/v1規範草稿-1201.md) 第十則（「現有的aos agent是能用，但是頻繁往資料夾寫檔，我其實一直想改很久了。不過沒關係，可以先用甲」）｜範本 [`agent-fsm`](../../../templates/agents/agent-fsm/README.md)
+
+## 原話（逐字）
+
+> 去看看fsm agent那塊，他現在是每次都要寫檔，能直接幫我弄成fuse嗎？或是其他的？
+
+eca-aos 問：在意寫檔的哪一點——硬碟一直被寫、慢、資料夾裡東西一直變很吵，還是覺得狀態本來就不該是檔案？
+
+> 都有，然後socket也不錯。
+
+## 量到的（opus 12-02，這台；重跑指令與原始紀錄在 `~/.aos/scratch/fsm-writes-1202/`）
+
+量法：自己寫的 inotify 監看程式，起一棵拋棄式的樹（root daemon、假腦 kernel、一隻範本原樣的 agent-fsm），閒置看 30 秒與 70 秒，再送一封信看到回信寄出。「哪支程式寫的」是對照程式碼推的，沒有 strace。
+
+### 閒著
+
+- **aos-loop、aos-fsm、idle.py 一拍裡都不寫檔。** `state.json`、`state_flux.json`、`stage.txt` 內容沒變就不寫，30 秒一次都沒寫。
+- 閒著時會寫的只有 on_clock hook：
+
+| hook | 多久一次 | 每次寫 |
+|---|---|---|
+| context_wrap | 5 秒 | 3 檔（`hookeds/context_wrap/on_clock.json`、`event.json`、`on_clock_next.json`），都是寫暫存檔再改名 |
+| mail_notify | 60 秒 | 2 檔 |
+| timer | 300 秒 | 2 檔（看程式推的） |
+
+- **閒著真正的成本是起程式和讀檔**：一拍約 0.4 秒，每拍起一次 aos-fsm 加一支 python3，開約 50 個檔再加約 22 個 `.pyc`。
+- 線上的 `mine_paper/procs/main` 看 20 秒，跟上面一致。
+
+### 處理一封信（2 次問腦、1 次工具、寄出回信，約 6.5 秒）
+
+| 哪裡 | 檔案動作數 | 最大的幾項 |
+|---|---|---|
+| agent 自己的 stack | 66 | `queue/` 收一封信約 17 個；`think/reply/` 每次腦回信建夾、改名、刪；`stage.txt` 7 次；`think/request.json` 每次問腦把整份對話重寫一遍（這次 26 KB，對話越長越大） |
+| llm kernel | 76（每次問腦約 38） | 請求信箱、每個請求一個小格（`loop.json`、`proc.json`、`state.json`、`request.json`、`reply.json`… 先寫後刪）、帳本 |
+| 回信的信箱 | 3 | |
+| **合計** | **約 145** | |
+
+有 fsync 的只有 `letters.json` 與信件本身。
+
+### 誰在讀（要換跑法時會動到的）
+
+別的程式會讀的：`history.jsonl`、`letters.json`、`observed.jsonl`、`stage.txt`、`state.json`、`state_flux.json`、`queue/`、`think/reply/`。讀的人有 `aos-agent` 的 `listen`／`ask`／`state`／`ctl ls`、subagent 工具、aos-daemon（判卡住）、hook、eca。其餘（`think/request.json`、`hookeds/*`、`on_clock_next.json`…）是私用的。
+
+### 閘（idle-polling 第 3 刀）掛上之後
+
+- **寫入不會變少**：閒置 30 秒從 18 次變 24 次（每次放行多寫一次 `idle_gate.json`）。
+- 省的是程式：python 從每秒 2.5 次降到 0.2 次。
+- **不在 idle 那格時，閘每拍都寫 `idle_gate.json`**：等腦回信時每秒多 2.5 次寫入，這一輪多 14 次。這是第 2 刀（493168e2a）帶進來的，掛範本前該改成沒變就不寫。
+
+### 這台機器
+
+tmpfs 有（`/dev/shm` 7.7G、`/run/user/1000` 1.6G）；`/dev/fuse`、`fusermount3`、`libfuse3.so.3` 有；**libfuse3 標頭與 Python 的 FUSE 套件都沒有**（要裝才能寫 FUSE 程式）。
+
+## 讀成什麼（【擬】）
+
+1. 「每次都要寫檔」精確地說是**每封信**約 145 個檔案動作，不是每一拍。每一拍的毛病是起程式。
+2. 兩個毛病是同一個原因：**agent 沒有一支一直活著的程式**。每拍起短命程式，所以狀態、收到的信、問腦的請求與回覆，全都要先落成檔案，下一支程式才接得到。
+3. 所以改放 tmpfs、沒變就不寫只能治「硬碟被寫」；使用者四點都在意，要治本就是**讓 agent 變成一支常駐程式**。
+
+## 常駐 agent 的樣子（【擬】）
+
+照[今天早上的概念](../../../../spec/concept.md)擺：
+
+| bob 底下 | 是哪一類 | 內容 |
+|---|---|---|
+| `sock` | 投遞目標 | unix socket；一條連線送一個請求，回覆走同一條連線回來 |
+| `say`、`ask`、`state`、`stop` | 工具 | 小程式，在叫的人那邊跑，裡面連 `sock` |
+| `history.jsonl` | 給你看的 | 對話紀錄，只附加，有新內容才寫 |
+| `.aos/decl/…` | 給你看的 | 說明 |
+
+- **狀態放記憶體**：現在哪一格、等誰回覆、排隊的信，都不落檔。
+- **回覆走同一條連線**：`ask` 送出去就在那條連線上等，不用 `letters.json` 配對，也不用輪詢 `history.jsonl`。
+- **閒著不花 CPU**：程式睡在 socket 上，有人連進來才醒；不需要每拍起程式，也就不需要閘。
+- **要留的只剩對話紀錄**：一輪寫 1～4 次附加。當掉重起時讀回 `history.jsonl`；正在做的那一輪會掉，寄的人那條連線斷掉就知道。要連這個都不掉，就多一份收信的流水帳（每封信多一次附加）。
+- **FUSE 是之後可選的一層**：同一支程式，想用 `cat` 看狀態的人再掛；不掛也能用。這台現在缺套件，裝了才能做。
+- **問腦**：先經現有的 llm kernel（鑰匙、額度、帳本都在那裡），所以 kernel 那邊每次問腦約 38 個檔案動作**還在**；第二步再給 kernel 開 socket。直接打 API 會繞過帳本，不推薦。
+
+## 三條路（要使用者定）
+
+| | 做法 | 大小【估，沒做過】 | 代價 |
+|---|---|---|---|
+| **A（推薦）** | 在 proto9 **新做一隻最小的常駐 agent**，就是上面那個樣子，當「第一個 bob」。現有 fsm agent 不動、照跑 | Python 400～700 行＋測試；只有收話、問腦、跑工具、回話 | 一開始沒有現有 agent 的 compact、goal、hook、subagent 那些，用到再加；12-01 定的「第一個 bob 先用甲（現有 agent 補 decl）」會被這條換掉 |
+| B | 把現有 proto8 fsm agent 改成常駐 | 很大：四格狀態、hook、`aos-agent` 指令、daemon 判卡住都要跟著改，測試五百多條 | 所有在跑的 agent 一起受影響；跟 11-25 定的「新 proc 介面在 proto9 做，proto8 不為它改」相反 |
+| C | 不換跑法，只砍最大的幾項：問腦改走 socket、`request.json` 不整份重寫、hook 的檔搬 tmpfs | 中 | 治不了「狀態不該是檔案」與每拍起程式 |
+
+推薦 A 的理由：四點都治得到；不碰在跑的樹；跟 11-25 的決定同方向；也正好是 v1 清單裡要做的 bob。
+
+## 跟著要處理的
+
+- **idle-polling 第 3 刀**：走 A 的話，新 agent 用不到閘。第 3 刀繼續擱著；若之後還是要掛，先修「不在 idle 時每拍寫 `idle_gate.json`」。core 還沒被告知這個發現。
+- eca-claude 這種 agent（包著 `claude -p` 的）也用 `queue/`、`letters.json`、`history.jsonl`，這次沒量、沒談。
+
+## 問使用者的
+
+1. 走 A、B 還是 C？（推薦 A）
+2. 小的兩條（附推薦）：回覆走同一條連線回來（推薦要）；問腦先經現有 llm kernel、之後再給 kernel 開 socket（推薦要）。
