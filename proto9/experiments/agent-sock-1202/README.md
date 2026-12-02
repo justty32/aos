@@ -1,14 +1,24 @@
-公司小實驗（12-02，eca-aos 派 opus）：一隻最小的常駐 agent——一支 Python 程式，腦是 OpenAI 形狀的 HTTP（`/chat/completions`）。做了六輪：第一、二輪把它做出來、改成預設不寫檔；第三輪不再靠 proto8、夾擺好後不能寫、加 `ctl cancel`；第四輪修第二次審查找到的 M1～M3 和小問題；第五輪拿掉 `--ws`、一輪不設上限、save／load 可以指定資料夾；第六輪照使用者 12-02 下午定的改：agent 的 cwd 是它的工作區，它的本體是 `/proc/<PID>`；工作區裡放 `.aos/agent/`；放工具的夾預設在 `$XDG_RUNTIME_DIR/aos/proc/<PID>/`；起來的四種情況、`--def`、同一個夾的第二支；第七輪（這份 README 寫的是第七輪做完的樣子）照 [架構.md](架構.md) 把 `agentd.py` 拆成 `core/` 和 `parts/`，每個檔最多 300 行，行為不變，加了給新功能用的接點。第一到五輪的程式是 9a6c6c6b3、737df56d4、44b466a9a、4d7ede95a、d7d790c2e；第三輪的程式審過兩次。第四到七輪的改動本身還沒有人審。
+公司小實驗（12-02，eca-aos 派 opus）：一隻最小的常駐 agent——一支 Python 程式，腦是 OpenAI 形狀的 HTTP（`/chat/completions`）。做了八輪：第一、二輪把它做出來、改成預設不寫檔；第三輪不再靠 proto8、夾擺好後不能寫、加 `ctl cancel`；第四輪修第二次審查找到的 M1～M3 和小問題；第五輪拿掉 `--ws`、一輪不設上限、save／load 可以指定資料夾；第六輪照使用者 12-02 下午定的改：agent 的 cwd 是它的工作區，它的本體是 `/proc/<PID>`；工作區裡放 `.aos/agent/`；放工具的夾預設在 `$XDG_RUNTIME_DIR/aos/proc/<PID>/`；起來的四種情況、`--def`、同一個夾的第二支；第七輪照 [架構.md](架構.md) 把 `agentd.py` 拆成 `core/` 和 `parts/`，每個檔最多 300 行，行為不變，加了給新功能用的接點；第八輪（這份 README 寫的是第八輪做完的樣子）把六隻同時做的功能（listen、chat、llm、system、context、history、compact、goal、hook、tools）和拆開的測試合回來。第一到五輪的程式是 9a6c6c6b3、737df56d4、44b466a9a、4d7ede95a、d7d790c2e，第七輪 3649653b7；第三輪的程式審過兩次。第四到六輪審過第三次（修正還沒合），第七、八輪的改動還沒有人審。
 
 # agent-sock-1202
 
 ← [proto9](../../README.md)｜為什麼做：[fsm-agent寫檔量測與常駐化-1202](../../../proto8/thinking/2026-12/02/fsm-agent寫檔量測與常駐化-1202.md)（第六輪照的是「預設存讀的地方」到最後那幾節）｜照的概念與規範：頂層 [concept](../../../spec/concept.md)、[spec](../../../spec/README.md) 第 1、2、3 條；[proto9 spec](../../spec/README.md) 第 7、8、44 條｜第三輪照的設計頁：`~/.aos/scratch/agent-sock-1202/design/agent-sock.html`
 
+第八輪只改了這個夾。沒跑 install.py。沒碰 `~/aos-home/.stack` 的活 agent。暫存在 `~/.aos/scratch/agent-sock-1202/round8/`（六份副本在 `r8/`）。測試、e2e、`perf.py`、`real.py`、`real2.py` 用的 `XDG_RUNTIME_DIR` 都是自己的暫存夾。
+
 第七輪只改了這個夾。沒跑 install.py。沒碰 `~/aos-home/.stack` 的活 agent。暫存在 `~/.aos/scratch/agent-sock-1202/round7/`（第六輪的 `agentd.py`、`bobtool.py`、`test_agentd.py` 也備份在那裡）。測試、e2e、`real.py` 用的 `XDG_RUNTIME_DIR` 都是自己的暫存夾，沒有用真的 `/run/user/1000`。
 
 ## 先講結論
 
-第七輪（拆檔）：
+第八輪（合六樣功能，細節見「第八輪」）：
+
+- **十樣新功能合進來了**：listen、chat、llm、system、context、history、compact、goal、hook、tools，加上第七輪就有的 say、ask、ctl（含 pause／resume），一共 15 個 parts。每個 `.py` 都不超過 300 行；舊的 `test_agentd.py`（68 項）拆進 `tests/` 13 個檔，`run.py` 沒有例外了。
+- **測試全過**：`run.py` 兩次（31 個檔 164 項）、`run.py --e2e` 一次；接真的模型 `real.py` 8 步、新的 `real2.py`（新功能各走一步、自己檢查）13 步。
+- **core 補了接點**：一組子指令的預設子指令（`goal`＝`goal get`、`llm -l`、`history -n 5`）、`away=` 可以照第一個參數分、`drop_tool`、存檔不寫 `None`、可取消的內部工作、`HttpBrain.extra`、事件 `paused`／`resumed`；綁 socket 前查路徑長度（太長就不起、說清楚）；指令出錯的 log 不帶參數。
+- **`--json` 是各指令自己的**；`client.py` 原樣印回覆的選項改叫 `--raw`。
+- 數字（一輪 0 個檔案事件、閒著 0 CPU、延遲）跟第七輪同一個量級；agent 起來約 0.24 秒，常駐記憶體約 24 MiB。
+
+第七輪（拆檔，當歷史；裡面說的 `test_agentd.py` 第八輪已經拆進 `tests/`）：
 
 - **`agentd.py` 拆完了。** 現在 `agentd.py` 11 行，叫 `core/main.py`。`core/` 26 個檔、`parts/` 5 個檔（say、ctl_run、ctl_save、shell、files）。除了 `test_agentd.py`（2419 行）以外，每個 `.py` 都不超過 300 行，最長的是 `e2e.py` 298 行、`core/brain_http.py` 262 行。`run.py` 先查行數，有超過的就算失敗。
 - **行為照舊。** 舊的 68 項單元測試照過（只改了怎麼叫到 core 的內部，見下方「第七輪」）；`run.py` 兩次、`run.py --e2e` 一次都全過；接真的模型 8 步全過。舊的請求寫法（`{"op","text"}`、`{"op","cmd"}`）照收，回的欄位一樣。和第六輪不一樣的地方列在「第七輪」那節，大多是工具的錯誤訊息和 `-h` 改由 agent 給。
@@ -64,6 +74,23 @@ python3 .../agentd.py --agent-dir .aos/agents/two ...   # 同一個夾的第二�
 python3 .../agentd.py --dir ~/bob ...       # 每支行程的夾放固定的地方（第五輪以前的用法）
 python3 .../agentd.py --brain echo          # 不問腦，回 "echo: ..."，試用
 printf '{"op":"ctl","cmd":"state"}\n' | nc -U ./.aos/agent/use/sock   # 沒有工具也行
+```
+
+第八輪加的（每個都有 `-h`；全部見「第八輪」的指令總表）：
+
+```
+./.aos/agent/use/listen --id 3              # 等第 3 句的回答（say 印的編號）；--last 5、--follow、--json
+printf 'hi\nand now?\n' | ./.aos/agent/use/chat   # 一行一句；在終端機上就是對話
+./.aos/agent/use/llm                        # 問腦的設定；llm set temperature=0.2 context_window=128000
+./.aos/agent/use/system set prompt.txt      # 換系統提示；system 看、system reset 還原
+./.aos/agent/use/context                    # 對話多大、上次用了多少 token
+./.aos/agent/use/history -n 10              # 最後 10 則；history rm t3、history summarize 4-9 "…"
+./.aos/agent/use/compact                    # 把最後 2 輪以前的換成一則摘要；compact auto 70
+./.aos/agent/use/goal set "make the tests pass"   # 它會一直做到自己標完成（最多提醒 10 次）
+./.aos/agent/use/hook add --event tool_before ./guard.sh   # 退出碼不是 0 就擋下那次工具
+./.aos/agent/use/tools add -n weather ./weather.py         # 一支程式變成模型的工具
+./.aos/agent/use/ctl pause ; ./.aos/agent/use/ctl resume
+./.aos/agent/use/ctl --raw state            # --raw 放最前面：原樣印 agent 回的每一行 JSON
 ```
 
 位址和模型名都沒有內建值。選項、`--def`、存檔、環境變數都沒有，就不起，訊息說缺哪一個。
@@ -251,56 +278,239 @@ $XDG_RUNTIME_DIR/aos/proc/    drwx------  沒有就建
 
 ## 夾裡有什麼
 
-第七輪把 `agentd.py` 拆成 `core/`（固定的部分）和 `parts/`（功能），每個程式檔最多 300 行（只有 `test_agentd.py` 例外）。每個檔管什麼見 [架構.md](架構.md)；要加功能看 [parts/README.md](parts/README.md)。
+第七輪把 `agentd.py` 拆成 `core/`（固定的部分）和 `parts/`（功能）；第八輪合進十樣功能、把舊的 68 項測試拆進 `tests/`。每個 `.py` 最多 300 行，沒有例外（`run.py` 會查）。每個檔管什麼見 [架構.md](架構.md)；要加功能看 [parts/README.md](parts/README.md)。
 
 | 檔 | 行數 | 是什麼 |
 |---|---|---|
 | `agentd.py` | 11 | 入口：叫 `core/main.py` |
-| `core/text.py` | 72 | 小工具、log |
-| `core/errors.py` | 19 | 錯誤種類 |
-| `core/definition.py` | 103 | 讀 `--def`、autosave 的值 |
-| `core/settings.py` | 151 | 設定的六層 |
-| `core/events.py` | 67 | 事件 |
-| `core/registry.py` | 99 | 登記表 |
-| `core/conv.py` | 94 | 記憶體裡的對話 |
-| `core/loop.py` | 229 | 排隊、閘、內部工作 |
-| `core/turn.py` | 80 | 一輪裡面：問腦、跑工具 |
-| `core/brain_http.py` | 262 | HTTP 的腦 |
-| `core/brain_fake.py` | 31 | 假腦（測試用） |
-| `core/reply.py` | 39 | 整理模型回的訊息 |
-| `core/call.py` | 202 | 一次請求（`Call`） |
-| `core/dispatch.py` | 137 | 找指令、交給指令、具名管道的行 |
-| `core/server.py` | 106 | socket |
-| `core/fifo.py` | 135 | 具名管道 |
-| `core/life.py` | 133 | 訊號、收尾 |
-| `core/savefile.py` | 133 | 存檔的格式 |
-| `core/store.py` | 165 | 存到哪、讀哪 |
-| `core/place_agent.py` | 178 | 工作區的 `.aos/agent/` |
-| `core/place_proc.py` | 208 | 每支行程的夾 |
-| `core/place_fixed.py` | 105 | `--dir` |
-| `core/install.py` | 184 | 擺工具、decl、description |
-| `core/parts.py` | 59 | 載入 `parts/` |
-| `core/agent.py` | 177 | 把上面接起來 |
-| `core/main.py` | 161 | 命令列 |
-| `parts/say.py` | 54 | `say`、`ask` |
-| `parts/ctl_run.py` | 99 | `ctl state`、`dump`、`cancel`、`stop`、`pause`、`resume`；`history.out`、`state.out` |
-| `parts/ctl_save.py` | 186 | `ctl save`、`load`、`autosave` |
-| `parts/shell.py` | 253 | 模型的工具 `shell` |
-| `parts/files.py` | 87 | 模型的工具 `read`、`write`、`edit` |
-| `parts/README.md` | | 怎麼寫一樣功能（五種登記、`call`、事件、loop／conv／settings 的接口、測試、例子） |
-| `client.py` | 186 | 工具（取代 `bobtool.py`）：每個工具名一份，不認得任何指令 |
-| `shellguard.py` | 155 | shell 工具的守門。第七輪沒改 |
-| `fakellm.py` | 177 | 測試用的假 `/chat/completions`。沒改 |
-| `test_agentd.py` | 2419 | 舊的 68 項單元測試（改成用 `core`） |
-| `tests/helper.py` | 167 | 新測試共用：同一支程式裡起一隻 agent、跑工具、等 |
-| `tests/test_events.py`、`test_registry.py`、`test_call.py`、`test_loop.py`、`test_conv_settings.py`、`test_example.py` | 137、148、169、156、154、45 | 新接口的測試，共 29 項 |
+| `core/text.py`、`errors.py`、`definition.py`、`settings.py` | 72、19、103、151 | 小工具與 log、錯誤種類、讀 `--def`、設定的六層 |
+| `core/events.py`、`registry.py`、`conv.py` | 69、128、94 | 事件、登記表（預設子指令、`away` 的表、`drop_tool`）、記憶體裡的對話 |
+| `core/loop.py`、`turn.py` | 242、81 | 排隊、閘（`paused`／`resumed`）、內部工作；一輪裡面 |
+| `core/brain_http.py`、`brain_fake.py`、`reply.py` | 263、31、39 | HTTP 的腦（`extra`）、假腦、整理模型回的訊息 |
+| `core/call.py`、`dispatch.py`、`server.py`、`fifo.py` | 202、142、106、135 | 一次請求、找指令並交給它、socket、具名管道 |
+| `core/life.py`、`savefile.py`、`store.py` | 133、133、167 | 訊號與收尾、存檔格式、存到哪讀哪 |
+| `core/place_agent.py`、`place_proc.py`、`place_fixed.py` | 178、208、105 | 工作區的 `.aos/agent/`、每支行程的夾、`--dir` |
+| `core/install.py`、`parts.py`、`agent.py`、`main.py` | 196、59、177、161 | 擺工具與 decl（綁 socket 前查路徑長度）、載入 `parts/`、接起來、命令列 |
+| `parts/say.py`、`ctl_run.py`、`ctl_save.py` | 54、99、186 | `say`、`ask`；`ctl state`／`dump`／`cancel`／`stop`／`pause`／`resume`、`history.out`、`state.out`；`ctl save`／`load`／`autosave` |
+| `parts/shell.py`、`files.py` | 253、87 | 模型的工具 `shell`；`read`、`write`、`edit` |
+| `parts/listen.py`、`chat.py`、`_listen_util.py` | 181、82、73 | `listen`、`chat`（第八輪，甲） |
+| `parts/llm.py`、`system.py`、`context.py` | 278、110、61 | `llm`、`system`、`context`（第八輪，乙） |
+| `parts/history.py`、`compact.py`、`_convo.py` | 186、228、196 | `history`、`compact`、自動壓縮（第八輪，丙） |
+| `parts/goal.py`、`hook.py`、`_hookrun.py` | 199、279、144 | `goal`（含模型的工具 `goal`）、`hook`（第八輪，丁） |
+| `parts/tools.py`、`_tools_run.py` | 265、161 | `tools`（第八輪，戊） |
+| `parts/README.md` | | 怎麼寫一樣功能（五種登記、`call`、事件、loop／conv／settings 的接口、大家一樣的地方、測試、例子） |
+| `client.py` | 192 | 工具：每個工具名一份，不認得任何指令；`--raw` 原樣印回覆 |
+| `shellguard.py` | 155 | shell 工具（和 `tools` 加的程式）的守門 |
+| `fakellm.py` | 177 | 測試用的假 `/chat/completions` |
+| `tests/helper.py`、`helper_base.py`、`helper_sock.py` | 167、170、258 | 共用：同一支程式裡起一隻 agent；agent 自己一支行程（假端點）；對著夾送請求、`InProc`、`old_tools` |
+| `tests/test_*.py` | 59～263 | 31 個檔。從 `test_agentd.py`（第七輪以前的 68 項，第八輪拆掉）搬來的 13 個（`test_layout`、`test_use_tools`、`test_pipes`、`test_save`、`test_save_dir`、`test_tool_loop`、`test_shell_kill`、`test_http_brain`、`test_http_edges`、`test_lifecycle`、`test_startup_faults`、`test_startup`、`test_agent_dir`；對照表 [TESTS-MAP.md](TESTS-MAP.md)），第七輪的接口 6 個，第八輪功能 11 個，`test_round8.py` |
 | `tests/part_note.py` | 28 | `parts/README.md` 裡的例子 |
-| `e2e.py`、`e2e_ops.py` | 298、43 | 端到端（`e2e_ops.py` 是從 `e2e.py` 搬出來的量測小函數） |
-| `real.py` | 245 | 接真的模型。第七輪只改暫存夾名 |
-| `run.py` | 148 | 一次跑完：先查行數（有超過 300 行的就算失敗）、`test_agentd.py`、`tests/test_*.py`、延遲、（`--e2e`）端到端 |
-| `inowatch.py` | 51 | inotify 監看，沒改 |
-| `results/round7-*.txt` | | 第七輪的結果 |
-| `results/round6-*`、`round5-*`、… | | 前幾輪的，當歷史 |
+| `e2e.py`、`e2e_ops.py` | 298、43 | 端到端（檔案事件、閒置、延遲） |
+| `perf.py` | 175 | 第八輪加：起來多久、記憶體、`ctl state`／`ask` 走工具與走 socket、載入 parts 多久 |
+| `real.py`、`real2.py` | 245、248 | 接真的模型：舊的 8 步；第八輪的新功能 13 步 |
+| `run.py` | 146 | 一次跑完：先查行數、`tests/test_*.py`、延遲、（`--e2e`）端到端 |
+| `inowatch.py` | 51 | inotify 監看 |
+| `TESTS-MAP.md` | | 舊的 68 項各在哪個檔 |
+| `results/round8-*.txt` | | 第八輪的結果；`round7-*`、`round6-*`、… 是前幾輪的 |
+
+## 第八輪：合六樣功能
+
+第七輪拆完後，六隻同時在各自的副本裡做：甲 listen＋chat、乙 llm＋system＋context、丙 history＋compact、丁 goal＋hook、戊 tools、己把 `test_agentd.py` 拆進 `tests/`。第八輪把六份合回這個夾，補 core 缺的接點，對齊各指令的樣子。第七隻（修第三次審查找到的問題）這一輪沒合。各隻的回報與 `CORE-NEEDS.md` 在 `~/.aos/scratch/agent-sock-1202/r8/<副本>/`。
+
+### 結論
+
+- **15 樣功能都在**（`parts/` 15 個檔、4 個共用小檔）：say、ask、ctl（含 pause／resume）、shell、read／write／edit，加上這輪的 listen、chat、llm、system、context、history、compact、goal、hook、tools。每個 `.py` 都不超過 300 行，`test_agentd.py` 拆掉了，`run.py` 不再有例外。
+- **測試**：`run.py` 連跑兩次全過（31 個測試檔、164 項；第七輪是 68＋29＝97 項）、`run.py --e2e` 全過。偶爾失敗的那項改了等待條件後單獨連跑 40 次都過。
+- **接真的模型**：`real.py` 8 步 全過（11 次問腦）；新的 `real2.py` 把新功能各走一步、自己檢查 13 步全過（19 次問腦）。
+- **core 加的接點**（都是副本裡已經做過、這輪合成一份的，加上收攏時定的）：一組子指令的預設子指令、`away=` 收表、`reg.drop_tool`、`dump()` 回 `None` 不寫進存檔、`exclusive(cancellable=)`、`HttpBrain.extra`、事件 `paused`／`resumed`、綁 socket 前查路徑長度、指令出錯時 log 不寫參數、一輪的用量取自回答的那個腦。
+- **`--json` 歸指令自己**：`client.py` 原樣印每一行的選項改名 `--raw`；寫了 `--json` 的指令都自己印 JSON。
+
+### 指令總表（`./.aos/agent/use/NAME`）
+
+| 指令 | 做什麼 |
+|---|---|
+| `say TEXT` | 排一句話，印編號就回 |
+| `ask TEXT` | 排一句話，等這輪做完，印回答 |
+| `listen` | 等最新那句的回答（沒有在排的就印最後一個回答）；`--id N` 第 N 句的；`--last K` 最後 K 輪；`--follow` 之後每輪結束就印；`--json` 每輪一行 JSON |
+| `chat` | 一行一句：打一行、等回答、再打；stdin 給也行；`-v` 在 stderr 印進度 |
+| `ctl save｜load｜dump｜state｜cancel｜stop｜autosave｜pause｜resume` | 存、讀、印對話、狀態、停這輪、停 agent、自動存、暫停、恢復（同第七輪；`ctl cancel` 也停得掉正在做的 `compact`） |
+| `history.out`、`state.out` | 同 `ctl dump`、`ctl state` |
+| `llm [ls]` | 列出問腦的設定（名字、值、從哪一層來）；`-l` 多說明、`--json` |
+| `llm set K=V…`、`llm rm K…`、`llm reset` | 改、拿掉、全部還原：`model`、`llm_url`、`api_key`（`api_key=-` 從 stdin 讀）、`llm_timeout`、`context_window`、`temperature` 這類送給端點的欄位 |
+| `system [get]`、`system set [FILE｜-]`、`system reset` | 看、換、還原系統提示 |
+| `context` | 對話多大（輪、則、位元組）、上次用了多少 token、佔視窗幾成；`--json` |
+| `history [ls]` | 一則一行列出對話（預設最後 20 則；`-a`、`-n K`、範圍 `N-M`／`tK-tM`；`-l`、`--json`） |
+| `history rm`、`history summarize`、`history set` | 刪一段、把一段換成一則摘要、換掉一則；`--keep FILE` 先把拿掉的寫進檔 |
+| `compact` | 叫模型把最後 K 輪以前的寫成一則摘要換上去；`compact auto PCT｜off` 自動做；`compact status` |
+| `goal [get]`、`goal set｜done｜pause｜resume｜clear` | 給 agent 一個目標，一輪結束、沒別的事時提醒它，直到它自己用工具 `goal` 標完成（最多提醒 N 次） |
+| `hook [ls]`、`hook add --event E PROGRAM`、`hook get｜rm｜reset` | 事件發生時跑一支程式；`tool_before` 的 hook 退出碼不是 0 就擋下那次工具 |
+| `tools [ls]`、`tools get｜add｜rm｜reset` | 看、加（把一支程式變成模型的工具）、拿掉（內建的也可以）、還原模型的工具 |
+
+模型的工具：`shell`、`read`、`write`、`edit`、`goal`，加上 `tools add` 加的。
+
+### 合的時候怎麼處理（收攏前定好的）
+
+- **預設子指令**（乙、丙、丁各做了一份）：留丙那份（`reg.command(..., default=True)`、`reg.default_sub(top)`）。第一個參數不是這組登記過的子指令時（沒有參數、`-` 開頭的選項、打錯的字），整串參數交給預設的那個；`-h`／`--help` 照樣印整組。所以 `goal`、`goal --json`、`llm -l`、`history -n 5`、`history 3-7` 都能動；`goal nope` 變成 `goal get nope`，退 2（丁原本是退 1）。
+- **`--json`**：`client.py` 的 `--json` 改名 `--raw`（只認第一個參數），`--json` 原樣交給 agent。listen、llm、system、context 原本靠工具原樣印最後一行，改成自己 `call.out`；listen 的 `--json` 改成每輪一行 `{"id","status","text","answer"}`（失敗的多 `msg`），不再印最後那行 `{"ok","turns"}`。`history ls --json` 的說明拿掉「要寫在 ls 後面」那句；`tools --json` 現在也能用。
+- **`away=` 收表**：`{"第一個參數": "read"|"spool"|None, "*": 其他}`；`Command.away_for(args)`。`tools` 用表（ls、get、沒參數＝read；add、rm、reset＝spool），`listen` 只有 `--last` 是 read。還是只存不做事。
+- **`dump()` 回 `None`**（乙、丙都做了）：留一份。`tools` 的 `dump()` 也改成沒改過就回 `None`（戊原本是 `{"added": [], "removed": []}`）。
+- **`exclusive(cancellable=)`**（丙）：收，連同「內部工作被取消會把 worker 弄掉」的修正。
+- **`HttpBrain.extra`**（乙）、**`drop_tool`**（戊）、**`store.mark_dirty()`**：收，寫進 `parts/README.md`。
+- **`client.py`**（甲）：每印一行就送出（`listen --follow | grep` 看得到）；提示行上的 Ctrl-C 當 Ctrl-D（`chat` 退 0）。
+- **`paused`／`resumed` 事件**：`Loop.pause()`／`resume()` 真的關開時發。`listen`／`chat` 等的時候改成聽 `paused`，不再每 0.25 秒去看。
+- **socket 路徑太長**：綁之前查 `realpath(夾)/sock` 的長度，超過 107 個位元組就不起，stderr：`the socket path … is N bytes; a unix socket path can be at most 107 bytes, so no tool could reach the agent. Use a shorter directory: set XDG_RUNTIME_DIR (or TMPDIR) to a shorter path, or give --dir SHORT_DIR`。測試預設的 `/tmp/agentd-tests-UID/…/xdg/aos/proc/PID/sock` 約 70 個位元組，夠短。
+- **寫死名單的舊測試**：`test_layout.py`、`test_pipes.py`、`test_save.py`、`test_agent_dir.py` 列夾裡檔名的五處改用 `helper_sock.old_tools()`（拿掉後來功能的工具名再比；`sock`、`.in`、`.aos` 照比，所以「停下後 sock 和管道刪了」照驗）；`test_registry.py`、`test_http_brain.py` 改成「至少有這些」。`test_example.py`、`test_conv_settings.py` 沒改也過（各功能預設時 `dump()` 回 `None`）。戊自己的 `test_tools.py` 寫死內建工具是四個，改成照登記表算（多了 `goal`）。
+- **測試檔撞名**：己的 `tests/test_tools.py` 改名 `tests/test_use_tools.py`，`TESTS-MAP.md` 跟著改。
+- **偶爾失敗的 `test_foreground_timeout_dies_on_cancel_stop_sigkill_sighup`**：「等指令開始」改用 `pgrep -f "^sleep TAG"`（只配到 sleep 本身，`ask` 工具的命令列開頭是 python）；斷言（含「指令死了」用的原本那個 pgrep）不動。單獨連跑 40 次：40 次過。
+- **`test_tools_run_in_cwd` 最後那個檢查**：改查 `core/`、`parts/` 所有 `.py` 都沒有 `round_cap`。
+- **`context_window`**：`llm` 管的。`compact` 改成跟 `context` 一樣讀 `agent.parts["llm"].value("context_window")`（丙原本讀 `agent.settings.get`，那裡沒有這個鍵）。`test_compact.py` 的 `test_auto` 改成用 `llm set context_window=1000` 設，接著 `compact auto 50` 能設、能觸發。
+- **自動壓縮之後至少再過 3 輪才再自動壓**（【擬】）：`ctl state` 的 `compact` 多 `turns_since_auto`。
+- **dispatch 的 log**：指令丟出非預期的錯時只記 `command NAME failed: 型別`，不記參數、不記訊息。
+- **`core/turn.py` 的用量**：問腦前先拿住那個腦，回來後讀它的 `usage`，問到一半 `llm set model=…` 換了腦也不會讀錯。有測試（`test_round8.py`）。
+- **`goal -h` 的續行**：`set`、`done` 這兩個長的子指令自己佔一行，說明換到下一行，和 `ctl -h`、`history -h`、`hook -h` 一樣從第 20 欄開始；`llm -h`、`system -h` 原本從第 25、26 欄開始，也對齊到第 20 欄。
+
+### 收攏時我自己判斷做的
+
+- `history ls` 沒印全時 stderr 那行改成 `history: note: lines 1-N not shown; -a shows all`（照 `listen: note: …` 的樣子）。
+- `hook -h` 的事件清單、`llm -h` 的鍵清單折成幾行；`hook ls` 的說明寫成 `ls [-l | --json]`（和 usage 一樣）。
+- `tools` 在 description 裡那句「ls/get answer from the save, add/rm/reset are kept for later」拿掉（`away` 還沒有作用，那句不對）。
+- 新加 `tests/test_round8.py`（7 項）：預設子指令收選項和打錯的字、`away` 的表與 `drop_tool`、`paused`／`resumed`、socket 路徑太長不起（`--brain echo` 起一支自己的行程，退 1、說清楚、每支行程的夾刪了、沒留 `running`）、指令出錯 log 不帶參數、自動壓縮隔 3 輪、用量取自回答的那個腦。
+- `run.py`、`e2e.py`、`real.py` 的暫存夾換成 `~/.aos/scratch/agent-sock-1202/round8/`。
+- 新加 `perf.py`（e2e 沒量的效能數字）、`real2.py`（新功能接真模型）。
+
+### 沒做、留著的（各隻提的）
+
+- `llm_timeout` 沒有設定層（乙）：`llm` 自己記一層，起來時的值叫 `start`。
+- 看不出鑰匙有沒有設、從哪來（乙）：`llm` 用 `bool(settings.secret())`。建議 core 給 `settings.key_info()`。
+- `reg.saved` 的 `load` 分不出是起來時還是 `ctl load`（乙）：`llm` 聽 `start` 自己分。建議 `load(value, who)`。
+- `test_tools_from_odd_places` 最後驗 `say` 退 3，註解說的是「用法由 agent 判斷」（己）：沒改。
+- `tools ls`、`tools add` 的錯誤訊息裡又寫了一次 `tools ls:`／`tools add:`（印出來是 `tools: error: tools add: …`）：沒改。
+- `away` 本身（`parts/away.py`、`client.py` 的堆放）：排在下一步。
+
+### 【擬】彙整（各隻自己定的，請看）
+
+**listen、chat（甲）**
+1. `listen` 不帶參數、什麼都沒說過也沒在排：退 1，`no answers yet`，不等下一句。
+2. `--id N` 不能跟 `--last`、`--follow` 一起；`--id N`、`--id=N` 都收；數字不對、`--last 0`、`--timeout-s` 負的、不認得的：退 2 附用法。
+3. `--follow --timeout-s S`：S 秒後停，退 0（看一段時間不算失敗）；等單一句超時退 1。
+4. `--follow` 遇到 agent 停下就結束，退 0；先掛上 `turn_end` 才印 `--last` 的舊輪，不漏。
+5. 失敗或被取消的那輪標題 `== #N (cancelled)`，內容 `error: 原因`；從對話找回的舊輪狀態是 `ended`。
+6. 暫停時 stderr 一行 `listen: note: the agent is paused; turns wait until ctl resume`（chat 開頭 `chat:`），每次變成暫停印一次。
+7. `chat` 每句的錯 `chat: error: #N STATUS: MSG`；有句失敗時最後印 `chat: error: K of M messages failed`、退 1。
+8. `chat` 後面帶文字退 2；舊寫法回 BadRequest。`chat -v` 在 stderr 印 `#N queued (position P)`、`started`、`tool NAME`。
+9. 等回答時 Ctrl-C：工具照舊退 130，那句留在佇列照做（之後 `listen --id N` 拿）；提示行上 Ctrl-C 才算正常結束、退 0。
+10. （收攏時改）`listen --json`：每輪一行，沒有最後的總結行。
+
+**llm、system、context（乙）**
+11. `llm` 每行 `名字⇥值⇥層`；層名沿用 core 的，`llm_timeout` 的底層叫 `start`。
+12. 能改的鍵與檢查：`model`、`llm_url`、`api_key`、`llm_timeout`（>0）、`context_window`（整數 ≥1），額外欄位 `temperature`、`top_p`、`max_tokens`、`max_completion_tokens`、`presence_penalty`、`frequency_penalty`、`seed`、`stop`、`reasoning_effort`、`parallel_tool_calls`；額外欄位有設才列、才送。
+13. `llm set` 全成或全不變；鍵不認得、值不對退 2；core 拒絕（網址不對等）退 1、說 nothing changed。
+14. `llm rm` 拿掉這次改的；額外欄位、`context_window`、`llm_timeout` 連存檔帶來的那層也拿掉；`model`、`llm_url` 只拿掉這次的。`llm reset` 只動 llm 管的鍵。
+15. `api_key=-` 從 stdin 讀、`api_key=` 明確不用；輸出、log、存檔、`ctl state` 都不出現鑰匙。
+16. 一輪中間改：不打斷，下一次問腦（同一輪的下一次也算）用新值。`ctl load` 時 llm 的設定不變（同 core 對 `model`）。
+17. `system set FILE｜-`（沒給讀 stdin），最大 1 MiB；空的或只有空白退 2；讀不到、是資料夾退 1；不是 UTF-8 退 2。`system -l` 第一行 `# from 層, N characters, N lines`。
+18. `context` 的「用掉幾成」＝上次回報的 `total_tokens` ÷ `context_window`（沒有 total 用 prompt＋completion）；重開後要問過一次腦才有用量。
+19. `away`：`llm ls`、`system get`、`context` 是 read，其餘 spool。
+
+**history、compact（丙）**
+20. 行號＝`conv.records` 第幾則（從 1）；範圍 `N`、`N-M`、`N-`、`tK`、`tK-tM`、`tK-`。
+21. `history ls` 預設最後 20 則（stderr 說前面沒印的）；一行「行號、t輪、角色、開頭 100 字」；工具呼叫印 `calls NAME(ARGS)`、結果印 `result of CALL_ID: …`。
+22. 工具呼叫和它的結果是一組：`rm`／`summarize` 只碰到一半就退 1，說該用哪個範圍（不自動擴大）。
+23. `history set` 先查訊息的樣子，再查能不能放回原位（同一個 `tool_call_id`、同樣的呼叫 id 和順序）。
+24. 正在做一輪或有排隊時，改的指令退 1（`busy`）；讀範圍後對話又變了也拒絕。
+25. `summarize` 預設角色 `user`（`--role` 可換 assistant、system），用原範圍第一則的輪號。
+26. `--keep FILE` 先附加寫進檔（JSON 行、0600、相對路徑照叫的人），寫成功才改對話。
+27. `compact` 預設留最近 2 輪；摘要是一則 `user` 訊息，開頭 `[agentd compact] Summary of the earlier conversation (turns A-B, N messages), written when it was compacted at TIME:`。
+28. 給摘要的腦的是純文字逐字稿（每則最多 4000 字）、不帶工具定義；系統提示要它保留事實、名字、數字、路徑、決定、工具找到的東西、沒做完的事。
+29. `compact` 沒東西可壓退 0；腦出錯或空摘要退 1、對話不動；`ctl cancel` 停掉退 1（`cancelled`）；做的時候 `stage` 是 `compacting`。
+30. `compact auto PCT`：0＜PCT＜100；沒設 `context_window` 就拒絕；只在一輪 `done` 後看 `prompt_tokens`（沒有看 `input_tokens`）；已經排著或輪數不超過 K 不再排。（收攏時加）做過一次後至少隔 3 輪。
+31. 改自動設定會標成沒存；存檔裡 `{"auto","keep_last"}`，預設時不寫。
+
+**goal、hook（丁）**
+32. 目標四種狀態：active、paused、done、abandoned；提醒上限預設 10（1～1000）。
+33. 閒著時 `goal set`／`resume` 馬上排一句 `[goal] New goal: …`（不算提醒次數）；忙或暫停時不排。
+34. 提醒只在：這輪 `done`、佇列空、沒 `ctl pause`、沒在收尾；到上限自動轉 paused（原因 `reminded N times without it being done`）。`ctl resume` 後不自己補提醒。
+35. `resume` 可以從 paused、done、abandoned 回 active，次數重算；記錄有 `set_by`、`changed_by`（command、model、goal）。
+36. hook 預設時限 10 秒、最多 3600；stdout、stderr 各留 64 KiB；stdin 一行 `{"event","hook","agent","at","data"}`；環境多 `AOS_HOOK_EVENT`、`AOS_HOOK_NAME`，拿掉 `OPENAI_API_KEY`。
+37. 程式名沒有 `/` 從 PATH 找、有 `/` 照叫的人的夾換成絕對；名字預設「事件-檔名」，重複加 `-2`；手給的重複就拒絕。
+38. 一輪裡的事件（`turn_start`、`brain_*`、`tool_*`）等 hook 跑完（`ctl cancel` 連 hook 收掉）；`stop` 也等，每支最多 2 秒；其他事件（含這輪加的 `paused`、`resumed`）在背景依序跑，最多排 100 筆，超過丟掉記 `dropped`。
+39. `tool_before`：退出碼不是 0、超時、起不來一律擋；模型拿到 `error: blocked by hook NAME (exit N): <stdout>`（空的用 stderr、再空 `(no output)`）；第一個擋下就停。
+40. 讀存檔時程式不在了：照樣留著、記 log、之後每次跑記失敗。`ctl state` 的 `hooks`；存檔只存設定。
+
+**tools（戊）**
+41. 名字沒給：程式檔名去副檔名、不合規定的字換 `_`；參數樣子沒給＝不收參數；描述沒給有一句預設的。
+42. 時限預設跟 shell 一樣（`--shell-timeout`），最多 3600 秒。
+43. 程式：有 `/` 照路徑（相對照叫的人的夾），沒有 `/` 先找叫的人的夾再找 PATH；要是能執行的一般檔。
+44. 只給一個參數而且是 `.json` 就當定義檔（只能再加 `--replace`）；`tools get` 印的可以直接拿回來 `add`；`--params` 開頭是 `{` 當 JSON、不然當檔名。
+45. 不經過 shell：交給 `shellguard.py` 的是 `exec '程式' '參數'…`（每個字加引號），模型的參數用加引號的 here-document 從 stdin 給；參數上限約 120 KB。
+46. 結果：stdout（沒有就 `(no output)`，太長截掉加 `[output cut at N bytes per stream]`）；退出碼不是 0：`error: NAME exited with code N` 加 stderr 最後 2000 字；超時、起不來各有一句。
+47. 檢查沒過退 1、用法錯退 2；`--replace` 換掉內建的也算拿掉，`tools reset` 照原本順序放回；`tools ls` 最後印 `removed: …`。
+48. 存檔 `{"added": [完整定義…], "removed": [名字…]}`；讀回時程式不在了照樣加、記 log；跟內建撞名的略過；呼叫次數只在記憶體。
+
+**收攏時定的**
+49. 預設子指令收打錯的字（交給預設的那個去回用法錯），不是 core 統一回「must be one of」。
+50. `away` 表用 `"*"` 表示「其他的字或沒有參數」。
+51. socket 路徑上限算 107 個位元組（`sun_path` 108 減結尾的 0），算的是 `realpath(夾)/sock`（工具連的就是這個）。
+
+### 跟第七輪行為不同的地方
+
+1. `client.py` 的 `--json` 改叫 `--raw`；`--json` 交給 agent。
+2. `client.py` 每印一行就送出；提示行的 Ctrl-C 等於 Ctrl-D（之前退 130）。
+3. 事件多 `paused`、`resumed`。
+4. 指令出錯時的 log 不再帶參數。
+5. 夾的路徑讓 `sock` 超過 107 個位元組時不起（之前起得來，但沒有工具連得上）。
+6. 存檔第一行的 `parts` 不再有值是 `null` 的名字（`dump()` 回 `None` 不寫）。
+7. 一輪的用量取自回答的那個腦。
+8. `ctl cancel` 在沒有輪、只有可取消的內部工作（`compact`）時，取消它（回 `"internal": "compacting"`）。
+9. 內部工作被取消時不再把 worker 弄掉。
+10. 多了 10 支工具（listen、chat、llm、system、context、history、compact、goal、hook、tools）和一個模型的工具 `goal`；description、`ctl state`（`context`、`compact`、`goal`、`hooks`、`tools`）跟著多。
+11. `test_agentd.py` 沒了，68 項在 `tests/` 13 個檔。
+
+### 結果（`results/round8-*.txt`，都是最後的程式跑的）
+
+| 跑什麼 | 結果 |
+|---|---|
+| `run.py`（`round8-run-1.txt`） | 沒有超過 300 行的檔；`tests/` 31 個檔 164 項 OK（約 145 秒） |
+| `run.py`（`round8-run-2.txt`） | 同上 |
+| `run.py --e2e`（`round8-e2e-1.txt`） | 同上，加端到端全部 CHECK ok：一輪在每支行程的夾、`.aos/agent`、run 夾其他地方都是 0 個檔案事件，agent write_bytes 0；閒 30 秒 CPU 0 ns、一條執行緒；停下後每支行程的夾刪了、`.aos/agent` 只剩 `saved.jsonl` |
+| `real.py`（`round8-real.txt`） | 8/8 步過，11 次問腦（localhost:4000，chatgpt-gpt-6-luna） |
+| `real2.py`（`round8-real2.txt`） | 13/13 步過，19 次問腦：`say`＋`listen --id`、`listen --last`（含 `--json`）、`chat` 管子餵兩行、`llm set` 後問、`system set` 後問（回答開頭是 Arr）、`context`、`history ls`＋`history rm t6`、`compact --keep-last 1` 後答得出先前的 `TEAL-4821`、`goal set` 到模型自己標完成、`hook add --event tool_before` 擋下 `rm victim.txt`（檔還在）、`tools add` 一支小程式模型叫了它（答出 7349）、`ctl pause` 時 `listen` 說暫停中、`resume` 後拿到回答、`ctl save`＋`stop`＋不給選項光起：llm／system／goal／hook／tools 都還在，也答得出 `TEAL-4821` |
+| 偶爾失敗的那項單獨連跑 40 次 | 40 次過（暫存在 `~/.aos/scratch/agent-sock-1202/round8/flaky40.txt`） |
+
+測試的暫存夾：我跑的時候設 `AGENTD_TEST_TMP=/tmp/agentd-r8m`（不跟同一台上另一隻共用預設的 `/tmp/agentd-tests-1000`）；長度跟預設的一樣短。
+
+### 效能（`results/round8-perf.txt`）
+
+假的 HTTP 端點（`fakellm.py`），agent 自己一支行程、不給 `--dir`。量的時候同一台機器上還有別的 agent 在跑（load average 約 9），延遲的數字會比較浮。
+
+| 項目 | 第八輪 | 第七輪（e2e） |
+|---|---|---|
+| 一輪（2 次問腦＋1 次 shell）：每支行程的夾／`.aos/agent`／run 夾其他地方的檔案事件 | 0／0／0 | 0／0／0 |
+| 一輪：agent 寫出的位元組（write_bytes）／寫的系統呼叫（都是 socket） | 0／3 | 0 |
+| 一輪所花時間 | 0.081 s | — |
+| 閒著 30 秒：CPU／執行緒 | 0 ns／1 | 0 ns／1 |
+| `say.in` 寫入 → 這輪開始，中位數（n=10） | 1.68 ms | 1.11 ms |
+| `ask` 走工具，中位數（e2e n=10／perf n=50） | 51.4／55.9 ms | 48.0 ms |
+| `ask` 直接走 socket，中位數（e2e／perf，n=50） | 5.06／8.59 ms | 5.11 ms |
+| 同樣的 HTTP 呼叫不經過 agent（n=50） | 5.23 ms | — |
+| `ctl state` 直接走 socket，中位數（e2e／perf，n=50） | 1.60／1.23 ms | 0.57 ms |
+| `ctl state` 走工具（`use/ctl state`），中位數（n=50） | 46.9 ms | — |
+| `state.out` 走工具（n=50） | 45.3 ms | — |
+| 起程式到 socket 能回 `ctl state`（n=5，中位數；最小／最大） | 235 ms（219／238） | — |
+| 常駐記憶體 RSS：剛起來／聊 50 輪後（50 輪、120 則、對話 17.7 KB）／再 100 次問答後 | 24.0／24.2／24.3 MiB | — |
+| 載入 15 個 parts：一支新程式裡第一次（import＋attach）／再一次（只 attach），中位數 | 52 ms／1.1 ms | — |
+
+`ctl state` 走 socket 比第七輪慢一點（0.57 → 1.2～1.6 ms）：`ctl state` 多了 `context`、`compact`、`goal`、`hooks`、`tools` 這些欄位；沒有細查是哪一欄花的。
+
+### 第八輪沒驗到的
+
+- 合起來之後沒有人審過（第三次審查的修正在另一份副本，這輪沒合）。
+- `away` 還沒有作用，read／spool 的表只驗了存得對。
+- 鑰匙設了之後真的送到要鑰匙的端點：只在假端點上驗（`llm set api_key=-`）。
+- 真模型上沒試：一輪中途 `llm set`、`ctl cancel` 停 `compact`、hook 超時、`tools` 的程式超時；這些單元測試有。
+- `--keep FILE` 寫到不准寫的地方：只驗了夾不存在。
+- 對話大到超過模型視窗時 `compact`：逐字稿沒有總長上限，太大時腦回錯、對話不動；沒實測。
+- 真的 `$XDG_RUNTIME_DIR`（tmpfs）照舊沒用過。
 
 ## 第七輪：拆檔
 
@@ -328,7 +538,7 @@ $XDG_RUNTIME_DIR/aos/proc/    drwx------  沒有就建
 | `test_conv_settings.py`（4） | `turns`、`messages`、`replace`、`size`；設定的六層、改了重做腦、做不出來就改回去、鑰匙能設不能看；存檔的 `parts` 和不認得的名字 |
 | `test_example.py`（2） | `parts/README.md` 的例子能跑，而且 README 裡的程式和 `tests/part_note.py` 一字不差 |
 
-`test_agentd.py` 的改法：開頭用 `core` 的東西組出一個叫 `agentd` 的物件，所以 68 項的內容幾乎沒動。真的改了的：看 autosave 計時器和 shell 次數的地方改看 `agent.parts["ctl_save"]`、`agent.parts["shell"]`；停下後再叫 `say` 的退出碼從 2 改成 3（用法錯現在由 agent 判斷，agent 不在就是連不上）。
+`test_agentd.py`（第八輪拆進 `tests/`，見「第八輪」）的改法：開頭用 `core` 的東西組出一個叫 `agentd` 的物件，所以 68 項的內容幾乎沒動。真的改了的：看 autosave 計時器和 shell 次數的地方改看 `agent.parts["ctl_save"]`、`agent.parts["shell"]`；停下後再叫 `say` 的退出碼從 2 改成 3（用法錯現在由 agent 判斷，agent 不在就是連不上）。
 
 ### 和第六輪不一樣的地方（行為）
 
@@ -353,7 +563,7 @@ $XDG_RUNTIME_DIR/aos/proc/    drwx------  沒有就建
 - 沒有人審過拆完的程式。
 - 舊的 68 項是改成用 `core` 之後過的；改測試本身可能漏掉原本要抓的東西，沒有逐項對照第六輪。
 - `call.away`、`away=` 沒有作用，沒測。
-- `client.py` 的退出碼 3、4 有測（`test_agentd.py`）；5（讀不到 stdin、寫不了 stdout）和 130（Ctrl-C）沒有測。
+- `client.py` 的退出碼 3、4 有測（當時在 `test_agentd.py`，第八輪起在 `tests/test_use_tools.py` 等）；5（讀不到 stdin、寫不了 stdout）和 130（Ctrl-C）沒有測。
 - 同一支程式裡起很多隻 agent（測試這樣用）以外，多隻 agent 同時載入不同 `parts/` 夾沒試。
 - 真的 `$XDG_RUNTIME_DIR` 照舊沒用過（見「沒驗到、做不到的」）。
 
@@ -363,12 +573,15 @@ $XDG_RUNTIME_DIR/aos/proc/    drwx------  沒有就建
 
 ```
 cd proto9/experiments/agent-sock-1202
-python3 run.py            # 單元測試＋延遲，約 2 分鐘
-python3 run.py --e2e      # 再加端到端，約 3 分半；不用 AOS home
+python3 run.py            # 單元測試＋延遲，約 2 分半
+python3 run.py --e2e      # 再加端到端，約 4 分鐘；不用 AOS home
 python3 real.py --llm-url http://localhost:4000/v1 --model chatgpt-gpt-6-luna   # 真的模型，約 11 次問腦
+python3 real2.py --llm-url http://localhost:4000/v1 --model chatgpt-gpt-6-luna  # 第八輪的新功能，約 19 次問腦
+python3 perf.py           # 起來多久、記憶體、走工具／走 socket 的延遲、載入 parts 多久，約 15 秒
+PYTHONDONTWRITEBYTECODE=1 python3 tests/test_goal.py   # 只跑一個檔
 ```
 
-單元測試的暫存夾放在系統的暫存目錄（`$TMPDIR`，通常 `/tmp`）下的 `agentd-tests-UID/`，要放別處就設 `AGENTD_TEST_TMP`。單元測試把 `XDG_RUNTIME_DIR` 設成那底下的一個暫存夾（自己的行程和它起的 agent 都是），跑完刪掉；不碰真的 `$XDG_RUNTIME_DIR`。`run.py` 的延遲量測、`e2e.py`、`real.py` 預設放 `~/.aos/scratch/agent-sock-1202/round7/`，可用 `AGENTD_SCRATCH`（`real.py` 用 `--run`）換。
+單元測試的暫存夾放在系統的暫存目錄（`$TMPDIR`，通常 `/tmp`）下的 `agentd-tests-UID/`，要放別處就設 `AGENTD_TEST_TMP`。單元測試把 `XDG_RUNTIME_DIR` 設成那底下的一個暫存夾（自己的行程和它起的 agent 都是），跑完刪掉；不碰真的 `$XDG_RUNTIME_DIR`。`run.py` 的延遲量測、`e2e.py`、`perf.py`、`real.py`、`real2.py` 預設放 `~/.aos/scratch/agent-sock-1202/round8/`，可用 `AGENTD_SCRATCH`（`real.py`、`real2.py` 用 `--run`）換。暫存夾的路徑要短：每支行程的夾裡的 `sock` 超過 107 個位元組時 agent 不起。
 
 ### 單元測試（第六輪：68 項；第七輪見「第七輪」那節）
 
@@ -594,7 +807,10 @@ q9（起不來時夾的權限有沒有改回去）前後一樣，都對。q1 其
 
 ## 已知限制
 
-- **對話不壓縮。** 對話只會越來越長。長到超過模型的 context 之後，每一輪都會失敗（`brain_error`）。
+- **對話不會自己壓縮，除非開了 `compact auto`。** 第八輪起有 `compact`（叫模型寫摘要換掉舊的輪）和 `compact auto PCT`（要先 `llm set context_window=N`）；沒開時對話只會越來越長，長到超過模型的 context 之後每一輪都會失敗（`brain_error`）。`compact` 的逐字稿沒有總長上限：對話已經大過模型視窗時，摘要那次也會失敗（對話不動）。
+- **`away` 還沒有作用。** 各指令標好了 read／spool（第八輪起可以照第一個參數分），agent 沒在跑時工具一律退 3。
+- **`llm_timeout`、`context_window`、送給端點的額外欄位不是 core 的設定**，是 `parts/llm.py` 自己管的層；`--def` 不能給它們。
+- **`goal`、`hook` 會讓 agent 自己動起來。** 目標沒完成時每輪結束提醒（最多 N 次）；`hook` 的程式在工作區跑、繼承 agent 的權限（鑰匙拿掉了）。
 - **一輪不設上限**，模型一直要工具時這輪就一直跑，直到 `ctl cancel`／`ctl stop`。看 `ctl state` 的 `rounds`。
 - **第五輪以前的存檔接不回來。** 格式 1 不讀，也沒有轉換的程式（使用者不要相容）。
 - **`proc` 連結在 kill -9 之後可能指到別人。** PID 被別的程式拿去用時，`./.aos/agent/proc` 指到的就是那個程式。要確定是不是這支 agent，看 `running` 有沒有人鎖著（例：`flock -n .aos/agent/running true` 成功就表示沒人在），或對 `running` 裡的 `proc_start`。下一支在同一個夾起來時會換掉。

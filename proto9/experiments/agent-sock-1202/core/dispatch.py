@@ -34,6 +34,10 @@ def find(agent, call):
         return c
     usage, short_usage = usage_of(reg, top), usage_of(reg, top, full=False)
     args = list(call.args)
+    dflt = reg.default_sub(top)                       # the first argument is no subcommand (an option too):
+    if dflt is not None and args[:1] not in (["-h"], ["--help"]) and (   # all of them go to the default one
+            not args or reg.find("%s %s" % (top, args[0])) is None):
+        return dflt                                   # history = history ls; history -n 5 = history ls -n 5
     while call.generic and args and args[0].startswith("-") and args[0] != "-":   # options before the word
         a = args.pop(0)
         if a == "--":
@@ -79,7 +83,8 @@ async def run(agent, call):
     except asyncio.CancelledError:
         raise
     except Exception as e:                        # a bug in a command: say so, keep serving
-        log("command %s %s: %r" % (call.name, " ".join(call.args)[:100], e))
+        c = call.cmd                              # no arguments, no message: they may hold a key
+        log("command %s failed: %s" % (c.name if c else call.name, type(e).__name__))
         code = call.result({"ok": False, "status": "error", "error": "InternalError",
                             "msg": "%s: %s" % (type(e).__name__, short(e, 300))})
     await call.finish(code)

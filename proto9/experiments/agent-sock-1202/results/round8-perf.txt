@@ -1,0 +1,36 @@
+# round 8 performance. perf.py (this run, load average about 9 from other agents on the machine) and, below, the e2e.py lines of results/round8-e2e-1.txt
+## perf.py
+parts loaded                                         15
+parts load, first in a process (import+attach), median ms 52.13
+parts load, again (attach only), median ms           1.124
+start -> socket answers, median ms (n=5)             234.8
+start -> socket answers, min/max ms                  [219.1, 237.7]
+RSS right after start, median KiB                    24596
+RSS right after start (the long-running one) KiB     24584
+after 50 turns: turns / messages / conversation bytes [50, 120, 17692]
+RSS after 50 turns KiB                               24804
+ctl state through the tool, median ms (n=50)         46.9
+ctl state on the socket, median ms (n=50)            1.229
+ask through the tool, fake model, median ms (n=50)   55.94
+ask on the socket, fake model, median ms (n=50)      8.588
+RSS at the end KiB                                   24880
+
+## e2e.py (from round8-e2e-1.txt)
+ask without tool: answer                     "fake: NOTOOL first question"
+ask with tool call: answer                   "after tool: {\"exit_code\": 0, \"stdout\": \"tool-ran\\n\", \"stderr\": \"\"}"
+turn: bob inotify events                     0
+turn: agentdir inotify events                0
+turn: run inotify events                     0
+turn: agent write_bytes / write syscalls     [0, 3]
+turn: seconds                                0.081
+turn: model calls / processes started        [2, 1]
+idle seconds                                 30.0
+idle agent CPU ns (schedstat)                0
+idle agent threads before/after              [1, 1]
+say.in -> turn start median ms (n=10)        1.68
+ask tool, HTTP fake model, median ms (n=10)  51.39
+ask raw socket, HTTP fake model, median ms (n=50) 5.056
+HTTP call alone, no agent, median ms (n=50)  5.23
+state.out tool median ms (n=50)              45.33
+state raw socket median ms (n=50)            1.598
+agent threads at the end                     1

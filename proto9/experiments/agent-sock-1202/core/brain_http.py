@@ -59,6 +59,7 @@ class HttpBrain:
         self.ssl = ssl.create_default_context() if self.https else None
         self.spawned = 0
         self.usage = None                # the last reply's "usage" (token counts), or None
+        self.extra = {}                  # more fields for the request body (temperature, ...); never model etc.
         self.stats = {"calls": 0, "errors": 0, "last_error": None, "last_seconds": None,
                       "last_finish_reason": None, "last_message_keys": None}
 
@@ -82,7 +83,7 @@ class HttpBrain:
         return repr(short(self.redact(data.decode("latin-1")), n))
 
     async def __call__(self, messages, tools):
-        body = {"model": self.model, "messages": messages, "stream": False}
+        body = {**self.extra, "model": self.model, "messages": messages, "stream": False}
         if tools:
             body["tools"] = tools
         data = jline(body)[:-1]

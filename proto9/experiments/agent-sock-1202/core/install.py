@@ -13,6 +13,7 @@ from core.text import log
 HERE = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 CLIENT = os.path.join(HERE, "client.py")
 TOOL_MODE, DECL_MODE, SOCK_UMASK = 0o500, 0o400, 0o177
+SOCK_PATH_MAX = 107                   # bytes of a unix socket path (sun_path is 108 with the final NUL)
 DECL_DIRS = (".aos", ".aos/decl", ".aos/decl/aos", ".aos/decl/aos/util", ".aos/decl/aos/util/suffix")
 SUFFIX_IN = ("In this directory, a name ending in .in is a write-only delivery target: write lines into it "
              "(echo \"hello\" > say.in). Nothing comes back; use a tool or the socket to see results.\n")
@@ -152,8 +153,19 @@ def install_decl(a):
         os.chmod(d, DIR_MODE, dir_fd=dfd)
 
 
+def check_sock_path(d):
+    """The tools connect to DIR/sock by its full path, which a unix socket allows up to SOCK_PATH_MAX bytes."""
+    p = os.path.join(os.path.realpath(d), "sock")
+    n = len(os.fsencode(p))
+    if n > SOCK_PATH_MAX:
+        raise SetupError("the socket path %s is %d bytes; a unix socket path can be at most %d bytes, so no tool "
+                         "could reach the agent. Use a shorter directory: set XDG_RUNTIME_DIR (or TMPDIR) to a "
+                         "shorter path, or give --dir SHORT_DIR" % (p, n, SOCK_PATH_MAX))
+
+
 def setup_inside(a):
     """A stale sock is removed (we hold the lock: its agent is dead); tools, declarations, pipes, then sock."""
+    check_sock_path(a.dir)
     dfd = a.dir_fd
     try:
         st = os.stat("sock", dir_fd=dfd, follow_symlinks=False)

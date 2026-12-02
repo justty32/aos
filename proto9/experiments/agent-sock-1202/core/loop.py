@@ -13,8 +13,9 @@ KEEP_RESULTS = 200                        # results of ended turns kept for resu
 
 
 class Job:
-    def __init__(self, tid, text, who, fn=None, stage=None):
+    def __init__(self, tid, text, who, fn=None, stage=None, cancellable=False):
         self.id, self.text, self.who, self.fn, self.stage = tid, text, who, fn, stage
+        self.cancellable, self.task = cancellable, None
         self.done = asyncio.get_running_loop().create_future()   # the result dict (a turn) or fn's value
         self.watchers = []
 
@@ -81,9 +82,10 @@ class Loop:
             return {"ok": True, "status": "ended", "id": tid, "answer": self.agent.conv.answer_of(tid)}
         return None
 
-    async def exclusive(self, fn, stage):
-        """Run `await fn()` when its place in the queue comes, while no turn runs. -> fn's value."""
-        job = Job(None, None, "internal", fn=fn, stage=stage)
+    async def exclusive(self, fn, stage, cancellable=False):
+        """Run `await fn()` when its place in the queue comes, while no turn runs. -> fn's value.
+        cancellable: ctl cancel stops it while it runs (fn gets CancelledError; the caller too)."""
+        job = Job(None, None, "internal", fn=fn, stage=stage, cancellable=cancellable)
         self.queue.append(job)
         self.wake.set()
         return await job.done
@@ -95,6 +97,7 @@ class Loop:
         self.paused = True
         if self._opened is not None:
             self._opened.clear()
+        self.agent.bus.emit_soon("paused", {})
         return True
 
     def resume(self):
@@ -104,6 +107,7 @@ class Loop:
         if self._opened is not None:
             self._opened.set()
             self.wake.set()
+        self.agent.bus.emit_soon("resumed", {})
         return True
 
     async def gate(self):
@@ -118,6 +122,12 @@ class Loop:
     async def cancel(self):
         """Abort the turn in progress (the queue goes on)."""
         job = self.current
+        work = self.internal
+        if job is None and work is not None and work.cancellable and work.task and not work.task.done():
+            work.task.cancel()
+            await asyncio.wait({work.task}, timeout=STEP_S)
+            return {"ok": True, "status": "cancelled", "cancelled": None, "internal": work.stage,
+                    "text": "cancelled %s" % work.stage}
         if job is None or self.turn_task is None or self.turn_task.done():
             return {"ok": True, "status": "idle", "cancelled": None, "text": "no turn in progress; nothing cancelled"}
         self.abort_reason = "cancelled"
@@ -171,14 +181,17 @@ class Loop:
     async def _internal(self, job):
         self.internal = job
         self.set_stage(job.stage or "internal")
+        job.task = asyncio.ensure_future(job.fn())
         try:
-            value = await job.fn()
+            value = await job.task
             if not job.done.done():
                 job.done.set_result(value)
         except asyncio.CancelledError:
             if not job.done.done():
                 job.done.cancel()
-            raise
+            if asyncio.current_task().cancelling():   # the worker itself: pass it on
+                job.task.cancel()
+                raise
         except Exception as e:
             if not job.done.done():
                 job.done.set_exception(e)

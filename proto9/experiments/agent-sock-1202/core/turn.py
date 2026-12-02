@@ -18,11 +18,12 @@ async def run_turn(agent, job):
         loop.set_stage("thinking")
         await bus.emit("brain_before", {"id": job.id, "round": rnd + 1})
         messages = conv.messages(agent.settings.get("system"))
+        brain = agent.brain                       # its usage is this call's even if llm set makes a new brain
         try:
-            msg, calls = normalize_reply(clean(await agent.brain(messages, agent.reg.model_tools())), job.id, rnd)
+            msg, calls = normalize_reply(clean(await brain(messages, agent.reg.model_tools())), job.id, rnd)
         except BrainError as e:
             raise TurnFailed("brain_error", str(e))
-        loop.usage = getattr(agent.brain, "usage", None)
+        loop.usage = getattr(brain, "usage", None)
         await bus.emit("brain_after", {"id": job.id, "round": rnd + 1, "message": msg, "usage": loop.usage})
         conv.record(job.id, msg)
         if not calls:

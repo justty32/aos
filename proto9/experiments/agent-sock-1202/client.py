@@ -4,7 +4,8 @@
 # name, owner read+execute only, first line changed to "#!<python> -I". It knows no command: it sends its own
 # name, its arguments and the directory it runs in to the sock next to it, gives its stdin when the agent asks,
 # and does what the reply lines say ("out" -> stdout, "err" -> stderr, "prompt" -> read a line, the last line's
-# "exit" -> its exit code). --json as the first argument: print every reply line as it is instead.
+# "exit" -> its exit code). --raw as the first argument: print every reply line as it is instead (any other
+# argument, --json too, goes to the agent).
 # Its own exit codes: 3 agent not reachable, 4 connection closed before the last line (or a line that is not
 # JSON), 5 local trouble (stdin unreadable, stdout broken other than a closed pipe, own location unknown),
 # 130 interrupted. Reads no environment variables.
@@ -39,6 +40,7 @@ def out(text):
     """Write to stdout; a reader that went away (history.out | head) is not an error."""
     try:
         sys.stdout.buffer.write(text.encode("utf-8", "replace"))
+        sys.stdout.buffer.flush()          # listen --follow, chat: each line shows when it comes
     except BrokenPipeError:
         raise StdoutGone()
     except OSError as e:
@@ -86,7 +88,11 @@ def read_line(prompt):
                 import readline  # noqa: F401  (line editing for input())
             except ImportError:
                 pass
-            return input(prompt)
+            try:
+                return input(prompt)
+            except KeyboardInterrupt:      # Ctrl-C at a prompt (chat) ends the input like Ctrl-D
+                err("\n")
+                return None
         line = sys.stdin.readline() if sys.stdin is not None else ""
         return line[:-1] if line.endswith("\n") else (line or None)
     except EOFError:
@@ -103,7 +109,7 @@ def main():
         die(5, "cannot find where this tool lives: %s" % e.strerror)
     TOOL, here = os.path.basename(me), os.path.dirname(me)
     args = sys.argv[1:]
-    raw = args[:1] == ["--json"]
+    raw = args[:1] == ["--raw"]
     if raw:
         args = args[1:]
     try:

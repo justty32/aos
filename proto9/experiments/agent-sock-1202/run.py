@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""run.py - run everything for agent-sock-1202: the 300-line check, the unit tests (test_agentd.py and every
-tests/test_*.py), the in-process latency bench, and (with --e2e) the end-to-end run against fakellm.py."""
+"""run.py - run everything for agent-sock-1202: the 300-line check, the unit tests (every tests/test_*.py), the
+in-process latency bench, and (with --e2e) the end-to-end run against fakellm.py."""
 import argparse
 import glob
 import asyncio
@@ -15,14 +15,13 @@ import threading
 import time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
-S = os.environ.get("AGENTD_SCRATCH") or os.path.expanduser("~/.aos/scratch/agent-sock-1202/round7")
+S = os.environ.get("AGENTD_SCRATCH") or os.path.expanduser("~/.aos/scratch/agent-sock-1202/round8")
 sys.dont_write_bytecode = True                        # no __pycache__ in the repo
 sys.path.insert(0, HERE)
 import core.text  # noqa: E402
 from core.agent import Agent  # noqa: E402
 from core.brain_fake import FakeBrain  # noqa: E402
 MAX_LINES = 300
-LONG_OK = {"test_agentd.py"}                          # split by someone else next (see 架構.md)
 
 
 def bench(n):
@@ -94,7 +93,7 @@ def bench(n):
 
 
 def too_long():
-    """Every .py here over MAX_LINES lines (test_agentd.py excepted) -> [(path, lines)]; prints them all."""
+    """Every .py here over MAX_LINES lines -> [(path, lines)]; prints them all."""
     bad = []
     for root, dirs, files in os.walk(HERE):
         dirs[:] = [d for d in dirs if d not in ("__pycache__", "results", ".git")]
@@ -104,9 +103,8 @@ def too_long():
                 with open(p, "rb") as fh:
                     n = fh.read().count(b"\n")
                 rel = os.path.relpath(p, HERE)
-                over = n > MAX_LINES and rel not in LONG_OK
-                print("%-28s %5d%s" % (rel, n, "  OVER %d" % MAX_LINES if over else
-                                       ("  (allowed for now)" if n > MAX_LINES else "")))
+                over = n > MAX_LINES
+                print("%-28s %5d%s" % (rel, n, "  OVER %d" % MAX_LINES if over else ""))
                 if over:
                     bad.append((rel, n))
     return bad
@@ -122,7 +120,7 @@ def main():
     print("== .py files and their lines (at most %d each)" % MAX_LINES)
     long_files = too_long()
     failed = []
-    for t in [os.path.join(HERE, "test_agentd.py")] + sorted(glob.glob(os.path.join(HERE, "tests", "test_*.py"))):
+    for t in sorted(glob.glob(os.path.join(HERE, "tests", "test_*.py"))):
         print("== %s" % os.path.relpath(t, HERE))
         if subprocess.run([sys.executable, t], timeout=900, env=env).returncode != 0:
             failed.append(os.path.relpath(t, HERE))

@@ -128,7 +128,9 @@ class Store:
         parts = {}
         for name, (dump, load) in self.agent.reg.saved_items().items():
             try:
-                parts[name] = dump()
+                v = dump()
+                if v is not None:                        # None: nothing to save (load gets None back)
+                    parts[name] = v
             except Exception as e:
                 log("part %s could not give its state for the save: %r" % (name, e))
         return {"aos_agent_save": SAVE_FORMAT, "saved_at": now(), "next_id": self.agent.loop.next_id,

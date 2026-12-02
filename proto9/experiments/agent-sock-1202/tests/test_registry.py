@@ -53,17 +53,18 @@ class TestRegistry(unittest.TestCase):
         self.assertEqual(reg.find("solo").away, None)
 
     def test_real_parts_registered(self):
-        with helper.Running() as r:
+        with helper.Running() as r:                 # at least the round-7 ones (later parts add more)
             reg = r.agent.reg
-            self.assertEqual(sorted(reg.tops()), ["ask", "ctl", "history.out", "say", "state.out"])
+            self.assertLessEqual({"ask", "ctl", "history.out", "say", "state.out"}, set(reg.tops()))
             self.assertEqual(reg.group_usage("ctl"), "save [DIR], load [DIR], dump, state, cancel, stop, "
                                                      "autosave SECONDS|off, pause, resume")
-            self.assertEqual([d["function"]["name"] for d in reg.model_tools()], ["shell", "read", "write", "edit"])
-            self.assertEqual(sorted(r.agent.parts), ["ctl_run", "ctl_save", "files", "say", "shell"])
-            self.assertEqual(reg.pipes(), ["ctl", "say"])
-            self.assertEqual({c.name: c.away for c in reg.commands() if c.away},
-                             {"ctl save": "spool", "ctl dump": "read", "ctl autosave": "spool",
-                              "ctl pause": "spool", "ctl resume": "spool", "history.out": "read", "say": "spool"})
+            self.assertEqual([d["function"]["name"] for d in reg.model_tools()][:4], ["shell", "read", "write", "edit"])
+            self.assertLessEqual({"ctl_run", "ctl_save", "files", "say", "shell"}, set(r.agent.parts))
+            self.assertLessEqual({"ctl", "say"}, set(reg.pipes()))
+            self.assertLessEqual({"ctl save": "spool", "ctl dump": "read", "ctl autosave": "spool",
+                                  "ctl pause": "spool", "ctl resume": "spool", "history.out": "read",
+                                  "say": "spool"}.items(),
+                                 {c.name: c.away for c in reg.commands() if c.away}.items())
 
     def test_a_part_adds_a_tool_a_pipe_help_and_description(self):
         with helper.Running(parts=[helper.part("greet", greet_part)]) as r:

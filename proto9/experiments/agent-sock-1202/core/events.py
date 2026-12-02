@@ -18,6 +18,8 @@ EVENTS = {
     "turn_end": "a turn ended: id, status (done, failed status, cancelled, stopped), answer",
     "idle": "a turn ended and nothing is queued: id, status",
     "conv_changed": "the conversation was changed other than by a turn: who",
+    "paused": "ctl pause closed the gate (loop.pause()): nothing",
+    "resumed": "ctl resume opened the gate (loop.resume()): nothing",
     "stop": "shutting down, after the current turn ended: reason, reply (the ctl stop reply; add keys to it)",
 }
 BLOCKABLE = ("tool_before",)

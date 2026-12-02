@@ -52,7 +52,7 @@ async def follow(agent, call):
 
 def part(agent):
     agent.reg.command("probe", probe, usage="usage: probe [CODE]")
-    agent.reg.command("chat", chat, usage="usage: chat")
+    agent.reg.command("lines", chat, usage="usage: lines")
     agent.reg.command("follow", follow, usage="usage: follow")
 
 
@@ -94,10 +94,10 @@ class TestCall(unittest.TestCase):
         out = r.request({"op": "probe", "args": [], "lazy_stdin": True}, answer=answer)
         self.assertEqual(out[0], {"read_stdin": True})
         self.assertIn({"err": "stdin=piped text\n"}, out)
-        out = r.request({"op": "chat", "args": []}, answer=answer)
+        out = r.request({"op": "lines", "args": []}, answer=answer)
         self.assertEqual([o.get("prompt") for o in out if "prompt" in o], ["first? ", "second? ", "third? "])
         self.assertEqual(out[-2], {"out": 'got ["FIRST? ", "SECOND? "]\n'})
-        out = r.request({"op": "chat", "cmd": "x"})                        # older form: no prompts
+        out = r.request({"op": "lines", "cmd": "x"})                       # older form: no prompts
         self.assertEqual(out, [{"ok": True, "status": "ok"}])
 
     def test_client_does_what_the_lines_say(self):
@@ -109,9 +109,9 @@ class TestCall(unittest.TestCase):
         self.assertEqual((res.returncode, res.stderr), (0, "stdin=from stdin\n"))
         res = r.tool("probe", "exit", "9")
         self.assertEqual((res.returncode, res.stderr), (9, "probe: error: asked to exit\n"))
-        res = r.tool("chat", input="one\ntwo\n")
+        res = r.tool("lines", input="one\ntwo\n")
         self.assertEqual(res.stdout, 'got ["one", "two"]\n')
-        res = subprocess.run([os.path.join(r.agent.dir, "probe"), "--json", "5"], capture_output=True, text=True,
+        res = subprocess.run([os.path.join(r.agent.dir, "probe"), "--raw", "5"], capture_output=True, text=True,
                              env=helper.ENV, stdin=subprocess.DEVNULL)
         lines = [json.loads(x) for x in res.stdout.splitlines()]
         self.assertEqual((res.returncode, lines[-1]), (5, {"ok": False, "status": "error", "exit": 5}))
