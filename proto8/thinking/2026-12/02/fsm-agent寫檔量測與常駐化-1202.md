@@ -211,3 +211,14 @@ eca-aos 推薦 `suffix`（Unix 自己就把檔名尾巴叫 suffix；`ext` 易讀
 > 等等，還是放X/.aos/decl/aos/util/suffix/in, out吧
 
 → **定**：`X/.aos/decl/aos/util/suffix/in`、`X/.aos/decl/aos/util/suffix/out`（前面「`.aos/decl/util/suffix/…`」被這條換掉）。`proto9/spec` 第 44 條跟著改。
+
+## 使用者：有 litellm proxy、三處都先用推薦（12-02 午後）
+
+> 我開了local litellm proxy，可以用localhost:4000訪問，用gpt系列的。可以都先用推薦
+
+記成：
+
+- 【擬】規範三處照推薦，寫進頂層 `spec/README.md`：第 2 條補「看的順序」與「投遞包括連上去再寫」；第 3 條補「投遞目標不在時，寫的人不該自己造出來」。
+- 【擬】程式：bob 夾擺好後改成不能寫，存檔另放子夾。
+- **接真的模型用 `localhost:4000` 的 litellm proxy，gpt 系列。** eca-aos 試過：不用鑰匙，OpenAI 的 chat completions 形狀，`chatgpt-gpt-6-luna` 回得來。
+- eca-aos 的做法【擬】：agent 加第三種腦——直接對這種 HTTP 位址問（標準庫就能做）。proxy 自己管鑰匙與用量，等於已經開了 socket 的 kernel，所以每次問腦在 llm kernel 那邊的約 47 個檔案動作也跟著沒了。`aos-llm ask` 那種腦照留。
