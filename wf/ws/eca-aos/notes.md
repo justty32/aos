@@ -989,3 +989,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 12:4x 背景派 fable 審第三輪（~/.aos/scratch/review2-agent-sock-1202/）。使用者（逐字）：「資料夾的話自然不適用於這些。」→ 定：頂層第 2 條不適用於資料夾，寫進 spec/README.md。另兩個卡點沒談。
 - 12:5x 使用者（逐字）：「另外兩個也都按照推薦」——那兩個我當時沒寫推薦，事後補：①只給主人維持預設、之後加選項開放（規範不改）；②第 44 條 .out 改「拿來執行的」＋一句說明（已改 proto9/spec）。回覆裡要講明推薦是補上的。
 - 13:1x fable 審第三輪回來（~/.aos/scratch/review2-agent-sock-1202/）：沒有高；中三件（--dir 指到既有夾會蓋檔、shell 殺不到離開行程組的〔timeout N 指令〕、鑰匙傳給子行程與進對話）；低若干。第三輪測試留的 sleep（pid 2692762）我確認後 kill 了。背景派第四輪 opus 修（~/.aos/scratch/agent-sock-1202/round4/，不 commit）。回來後：我重跑測試交件；改動若只是修正就不再審。
+- 13:0x 使用者（逐字）：「應該就沒有ws了，cwd就是他的目標。一輪不要設限」→ 定：拿掉 --ws（cwd 就是工具做事的地方）、拿掉輪數上限（--max-rounds、round_cap；第四輪的「改 30」作廢）。第四輪回來後派一小輪改＋設計頁改。
