@@ -12,23 +12,25 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-01 晚 家機（使用者跟 main 談，main-alt 代交）——只討論：全都選配、三層、v1 規範草稿、agent
+## 2026-12-02 早上 公司（eca-aos）——改名搬家做完；使用者要回頭做概念與規範，compact 後切 fable
 
-**授權**：push 公司 16:50、家機 23:00（不變）。今晚使用者 22:5x「好，今天先這樣，你整理一下，我要compact」。子 agent：普通工作 opus、想事情 fable。窗口：今晚使用者跟 main 講（main 中途換 Fable），main-alt 記原話、代交、push。
+**授權**：公司 16:50 push（今天還沒推；本地比遠端多 23361de09 起幾個 commit）、家機 23:00。子 agent：普通工作 opus、想事情 fable。使用者 09:3x「等等，我們先繼續做概念和規範，你整理一下，我要compact，然後把你切到fable」。
 
-**今晚做的**（只討論；沒寫程式、沒改 `spec/` 與 `proto9/spec/` 條文）：
-- [全都選配與三層架構-1201](../proto8/thinking/2026-12/01/全都選配與三層架構-1201.md)：aos 全都選配、連最核心的也是，沒配的漏給 Linux；執行單位就是 Linux proc；放棄 aos inst 格式；越權靠 Linux 權限；cpu／mem／net 自己準備；**三層：概念（固定）→ 規範（參考）→ 實作（各家）**，aos-daemon 是其中一種現成做法。列了 spec 要改的 16 處（只列沒改）與拆檔三選項。
-- [v1規範草稿-1201](../proto8/thinking/2026-12/01/v1規範草稿-1201.md)（main 寫的九條版，全【擬】）：decl 是主觀宣稱，別人驗過記在自己那邊（以 aos index 為前例）；目標場景 `~/aos/procs/bob`、`./say`、看能不能當 kernel、寫一行進控制檔；**agent 後半**：agent＝宣稱能說話的 proc、四樣基本工具、看與停兩樣參考介面、傳訊格式可選宣告（A2A 可參考，先做機械回「收到」的）。
-- 網頁 https://claude.ai/artifact/WrSXg5UDTcqnBYQwyEmyYf 第 3 版（使用者 12-02 車上看；原始檔 `~/.aos/scratch/v1-1201/report.html`）。
+**今天做的**：
+- pull：家機 12-01 晚 6 個（全都選配與三層、v1 規範草稿九條、agent 後半）rebase 進來。
+- proto9 程式跟上 spec 改名搬家 3027d8c5b：`.aos/interfaces`→`.aos/decl`、入口 `.aos/exec`→`.aos/kernel/exec`；aos-daemon 這一版新舊名都認（舊 `.aos/interfaces` 是指到 decl 的 symlink、舊 `.aos/exec` 是同內容另一節點），其他實驗直接新名。spec 第 19 行壞句修好。
+- 使用者「都按照推薦。」→ 632cf7553：三條【擬】記定（舊 .aos/exec 另一節點、aos/exec/path 宣告拿掉、pack 子層入口 `/.aos/layers/<名>/kernel/exec`）＋spec 第 29 條條文改新名；記在 thinking [proto9-kernel與decl-1201](../proto8/thinking/2026-12/01/proto9-kernel與decl-1201.md) 末節。
+- fable 只讀審 3027d8c5b（沒有安全洞）→ 修正 e6a3afd96（scenario 漏改、入口新位置也比對 `.aos`、測試 3 條、pack 舊 OUT 訊息、取代弄壞的註解）；這台 aos-daemon 1223/0。
+- core 交 idle 第 2 刀 493168e2a（aos-idle 閘；這刀還沒掛範本，活樹不受影響）。
 
-**使用者回了、還沒開工（等他說做）**：第一個 bob 先用甲——現有 aos agent 補 `.aos/decl`＋一支包住 aos-agent 子指令的小執行檔。記著：使用者「現有的aos agent……頻繁往資料夾寫檔，我其實一直想改很久了」。
+**等使用者的**：
+- 改名的【擬】剩 7 條，已問前三條（`.aos/interfaces` 用相對 symlink；`.aos/kernel/` 沒入口也一律擺〔fable 審第 6 條：spec 第 13 條「有 .aos/kernel 就是 kernel」，空夾等於宣稱 kernel 卻不能用〕；入口看所在夾判新舊、不看 argv[0]），沒回。
+- core 兩題（問了、他沒回、要先做概念規範）：install.py 裝不裝（推薦我裝）；第 3 刀何時開、准不准 core 跨 templates／knowledge（推薦准）。core 已收到「先擱著」。
+- 家機 HANDOFF 那條留下的：網頁頁尾第 2～6 題、第一個 bob 用甲（等他說做）、公司 12-01 的【擬】清單與決策審查第 4～10 題；要 root／sudo 的。
 
-**等使用者的**：網頁頁尾第 2～6 題（核心是哪幾句、kernel 看 `decl/kernel` 還是 `.aos/kernel`、控制檔名 `.aos/kernel/ctl` 或 `procs_ctl`、187be1796 那四題、v1 寫進哪）；公司那條留下的【擬】清單、決策審查第 4～10 題、照新方向要重問的；家機要 root 的（pasta、io）、公司要 sudo 的（libfuse3-dev、rofiles-fuse、sshfs、語系）。
+**下次開工先做**：照使用者，**繼續概念與規範**（頂層 [spec/](../spec/)、[proto9/spec/](../proto9/spec/)、thinking 12-01 的[全都選配與三層架構](../proto8/thinking/2026-12/01/全都選配與三層架構-1201.md)與[v1規範草稿](../proto8/thinking/2026-12/01/v1規範草稿-1201.md)——後兩份全【擬】，列了 spec 要改的 16 處沒改）。另記著：
+1. **家機要跑**：aos-daemon 整套（新測試只在 6.6 跑過）＋ pack `test.py`、scenario 兩種 mode、kernel-exec、pi-pack、mini-sandbox（改名在公司這台幾乎驗不到，跑過才算審完）。
+2. 範圍外還寫舊名：`proto8/kernels/README.md:12`、頂層 `spec/README.md:25`。
+3. `~/.aos` 照頂層第 1 條會變成「家目錄的描述」；commit-request 沒有「開新月份」的 op；eca-claude -p 模式下「丟背景等通知」會卡住（core 12-01 卡一天），要不要改範本或規矩沒問。
 
-**下次開工先做**（公司 12-01 那條排的，照舊）：
-1. 派 opus 把程式跟上 proto9/spec：`.aos/interfaces`→`.aos/decl`、入口 `.aos/exec`→`.aos/kernel/exec`（aos-daemon 含入口與測試、pack-1129、aos-boot、pi-pack、kernel-exec、aos-run、pi-sandbox、mini-sandbox；daemon 先新舊名都認一版；單獨 commit）→ fable 審。
-2. **家機跑一次 aos-daemon 整套**（公司補的新測試只在 6.6 跑過）。
-3. core 位子（線 eca-aos-core-1201）收尾 idle-polling 第 2 刀；工作樹的 proto8/cpp/aos-idle 等檔是它的，別動。
-4. 記著：`~/.aos` 照頂層第 1 條會變成「家目錄的描述」，實作時要搬；commit-request 沒有「開新月份」的 op。
-
-公司那條（proto9 補驗、頂層 spec/ 與 proto9/spec/ 開張）的細節看 git 歷史 2527ad4ca 與 eca-aos 筆記〈2026-12-01〉。
+細節看 eca-aos 筆記〈2026-12-02 早上（公司）〉。

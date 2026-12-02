@@ -941,3 +941,22 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 16:51 push：164c82d6a..8edfafe72（25 個），本地與遠端一樣。這行之後的筆記沒交、沒推。
 - 17:0x 查 core：daemon 看是 running、閒著，還有 1 封信沒讀；它說在等第 2 刀測試跑完的通知，但 i3-suites.txt 從 08:32 起只有一行「== cpp/aos-idle/tests」，也沒有測試行程在跑，等於卡了一整天。寄 REQUEST（01796115714283866362…）：每組加 timeout 600 重跑、卡住就記下卡在哪一條與 ps、全過交件回 DONE、修不了回 BLOCKED。
 - 17:03 core 收信後開新一輪（claude -p），前景重跑 py/tests（580s）、aos-loop（300s）。之前卡住的原因（推測）：eca-claude 每封信開一次 claude -p，它早上把測試丟背景、說「等通知」就結束那一輪，-p 一收掉，通知沒人收、也不會再醒；我 17:0x 的信才叫醒它。坑：-p 模式下「丟背景等通知」一律會卡。要不要改範本或規矩，等使用者。
+
+## 2026-12-02 早上（公司）：pull
+
+- 使用者：「早上好，新的一天，這是在公司，請先git pull看看狀況」。
+- 本地多一個（3688cce35 筆記）、遠端多 6 個（家機 12-01 晚：全都選配與三層、v1 規範草稿九條、agent 後半、HANDOFF）→ `git pull --rebase --autostash`，沒衝突，本地那個變 23361de09，還沒推。工作樹照舊（core 的 aos-idle 等檔、三份位子筆記）。
+- 機器 07:54 重開。信箱空。三個位子都 running、閒著。
+- core 昨天 17:03 那輪被打斷：py_tests.log 停在 17:05 的 test_entries_bad（沒跑完），aos-idle 32/32 過；history 停在 17:01；letters.json 還記著一封 pending、queue 是空的 → 不會自己醒，要再寄一封。
+- 使用者「好，去吧。」→ ① 寄 core REQUEST（01796170722041924801…）：前景加 timeout 600 重跑 py/tests、aos-loop，全過交件回 DONE，含第 3 刀要做什麼。② 背景派 opus 做 proto9 改名：`.aos/interfaces`→`.aos/decl`、入口 `.aos/exec`→`.aos/kernel/exec`，aos-daemon 這一版新舊名都認，其他直接改新名；暫存 ~/.aos/scratch/rename-decl-1202/；不 commit。spec 第 19 行被取代壞了（「.aos/decl 改名 .aos/decl」），也交代它修。回來後：看 diff、分組交、派 fable 只讀審。
+- 改名那隻回來，我看過 daemon.cpp、entry.cpp/hpp、entry.c 的 above_kernel_dir、spec diff，交了 3027d8c5b（125 檔，commit-request 單獨一個；沒先 claim 有警告、照樣成功）。aos-daemon 1220/0（改前 1212/0）；其他組改前改後一樣；mini-sandbox 只語法檢查。殘留 run 夾搬到 ~/.aos/scratch/rename-decl-1202/leftover-rundirs/。
+- 它的【擬】10 條（待給使用者，一次三條）：舊 .aos/exec 用同內容另一節點（入口不從 symlink 跑）；.aos/interfaces 用指到 decl 的相對 symlink；aos/exec/path 宣告拿掉；.aos/kernel/ 一律擺；入口看所在夾判新舊；procs/<名>/ 也一樣；pack 子層入口變 /.aos/layers/<名>/kernel/exec；kernel-exec 的 sock、daemon 連結、.env 搬進 .aos/kernel/；README 舊紀錄一律改寫成新名、results/ 不改；mv 不動 index。
+- 範圍外沒動：proto8/kernels/README.md:12 舊名；頂層 spec/README.md、HANDOFF、main／eca-aos 筆記有舊名；proto9/spec 第 1 條例子 `.aos/exec`、第 29 條條文 `K/.aos/exec CMD…`（第五節，要不要改問使用者）。
+- 派 fable 只讀審 3027d8c5b（~/.aos/scratch/review-rename-1202/）。core 還沒回信。
+- 使用者「都按照推薦。」→ 前三條【擬】＋spec 第 29 條改新名，記定（632cf7553，thinking proto9-kernel與decl-1201 加一節）。剩 7 條【擬】待給看（下次三條：.aos/interfaces 相對 symlink、.aos/kernel/ 一律擺、入口看所在夾判新舊）。
+- fable 審 3027d8c5b 回來（全文：~/.aos/scratch/review-rename-1202/ 的 log；報告在對話裡）：沒有安全洞；daemon 整套 1219/1（teardown 計時、單跑過）、入口 19 種跑法都對。該先處理：①scenario/run.py:1113 `"/.aos//exec/"` 漏改（實跑會敗）②pack、scenario、kernel-exec、pi-pack、mini-sandbox 這台等於沒驗，要家機跑過才算審過。值得想：③above_kernel_dir 新位置沒比對上一層是 .aos ④spec 153、165 改在條列裡（我判：內容是現況，留著）⑤第 29 條（已改）⑥沒入口也擺空 .aos/kernel/（＝待使用者那條【擬】）⑦pack 舊 OUT 訊息誤導 ⑧舊名缺 L4 測試。小事：測試註解與 kernel-exec 檢查名被取代弄壞、README 光禿舊字、收窄只擋剛好那路徑。
+- 派 opus 修 ①③⑦⑧＋小事（~/.aos/scratch/rename-fix-1202/），不 commit。家機要跑：pack test.py、scenario 兩種 mode、kernel-exec、pi-pack、mini-sandbox（記進 HANDOFF）。
+- 審查修正交了 e6a3afd96（1223/0；pack 舊 OUT 訊息改成也刪旁邊 aos symlink 與 pack.json，opus 實測的【擬】）。家機仍要跑 pack／scenario／kernel-exec／pi-pack／mini-sandbox。core 那時有 i5/i6 在跑（opus 看到行程）。
+- core DONE（信 01796174506890414197…）：第 2 刀交了 493168e2a（筆記 573dc588e），我看過 stat。摘要改放 stack 根 on_clock_next.json（沒 on_clock hook 的 agent 也不建 hookeds/）；補 cpp/third_party/README.md 給 index_gen。aos-idle 32、aos-loop 58、py 780、apps/agent 248、apps/eca 229 全過；templates/tests/agent-fsm 高負載下 wait 退 11≠10 的既有 flake（HEAD 原樣也有）。閘 0.82 ms 對 eca 閒置一輪 82 ms。沒跑 install.py。第 3 刀（範本 loop.json 掛 gate、hookeds context_wrap 間隔、已跑 agent 補法、文件）等一句，(1)(2)(4) 跨 templates／kb 範圍。→ 問使用者：裝不裝、第 3 刀何時開與跨範圍。還沒回 core。
+- 09:3x 使用者：「等等，我們先繼續做概念和規範，你整理一下，我要compact，然後把你切到fable」→ 回 core PROGRESS（01796176390196467366…：install 與第 3 刀先擱著）；HANDOFF 換成 12-02 早上這條。
+- **compact 後**：讀 HANDOFF 與這節 → 跟使用者做概念與規範（頂層 spec/、proto9/spec/、thinking 12-01 全都選配與三層、v1規範草稿）。改名剩 7 條【擬】（前三條問了沒回）、core 兩題都還等他。今天 16:50 推。
