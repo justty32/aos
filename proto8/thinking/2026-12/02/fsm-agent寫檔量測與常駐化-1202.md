@@ -255,3 +255,15 @@ eca-aos 把審查要定的四件與設計頁的四條【擬】講給使用者，
 > 都先按照推薦
 
 → 照做、仍標【擬】（可以撤）：問腦時限預設 300 秒；失敗的輪保留到失敗為止、加一句說明；加 `ctl cancel`；對話壓縮這輪不做；環境變數 `OPENAI_BASE_URL`／`OPENAI_API_KEY`／`AOS_AGENT_MODEL`；位址沒有預設值；拿掉 `aos-llm` 那條路；存檔搬 `save/`、bob 夾不能寫。
+
+## 第三輪結果（44b466a9a）
+
+- **真的模型接上了**：`localhost:4000` 的 `chatgpt-gpt-6-luna`。opus 的 `real.py` 六步全過（純問答、跑 `shell`、寫檔讀檔、存檔後 kill -9 再重起接著聊、做到一半 `ctl cancel`、`ctl stop`；共 9 次問腦）。eca-aos 另親手走過一遍：`ask`（模型用 `write` 建檔並回報大小）、`say.in`、`state.out`、`ctl save`、`ctl stop`、停後 `echo x > bob/say.in` 被擋（Permission denied）。
+- **不再靠 proto8**：腦直接連 OpenAI 形狀的位址，agent 自己那條執行緒做；只讀 `OPENAI_BASE_URL`、`OPENAI_API_KEY`、`AOS_AGENT_MODEL`。
+- **一輪（2 次問腦＋1 次工具）整條路 0 個檔案動作**（第二輪 kernel 那邊還有 93）。
+- 審查的高 3、中 8 都修了，修前修後都跑過探針（例：問腦時 Ctrl-C，修前 20 次卡 15 次，修後 40 次 0 次）。單元測試 39 項（eca-aos 重跑過）。
+- 佈局照設計頁：bob 夾 0500、`save/saved.jsonl`、全部只給主人、`aos/util/suffix` 兩個宣告。
+- 沒驗到的：https 與要鑰匙的端點；這一輪本身沒審；只在公司這台跑過。
+- 設計頁更新到第三輪，重發在同一個網址。
+
+第三輪回報的規範卡點（沒談）：頂層第 2 條沒說資料夾（資料夾的執行位元是「能進去」，不算工具）；全部只給主人之後，別的帳號連說明都讀不到；`.out`「只能執行」字面像 `--x`，腳本其實是 `r-x`。

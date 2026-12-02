@@ -984,3 +984,5 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 14:3x 背景派第三輪 opus（不 commit）：照設計頁（HTTP 腦、拿掉 aos-llm、三個環境變數、aos/util/suffix 宣告、bob 夾 0500＋save/、全部只給主人）＋修高中＋real.py 用 localhost:4000 chatgpt-gpt-6-luna 跑約 10 次。我先定的【擬】：問腦時限 300 秒、失敗輪保留到失敗為止＋一句說明、ctl cancel、空連線 30 秒關。回來後：我重跑測試、交件 → 告訴使用者；要不要再審一輪看改動大小。
 - **16:50 要 push**（公司）；16:45～17:00 不交件。
 - 14:4x 使用者（逐字）：「都先按照推薦」→ 審查四件＋設計頁四條照做、標【擬】（thinking 同份）。第三輪本來就照這些派的，不用改任務。
+- **更正**：今天 11 點以後我筆記裡寫的鐘點（13:xx、14:xx）是猜的、偏晚；實際第三輪回來是 12:27。
+- 12:3x 第三輪回來：我重跑單元 39 項 OK、親手用真模型（localhost:4000 chatgpt-gpt-6-luna）走過 ask＋write、say.in、state.out、ctl save、ctl stop、停後 echo 被擋 → 交 44b466a9a（含 proto9/spec 第 44 條「現在照這條做的程式」）。設計頁更新到第三輪、重發同一網址（tmux alt-agent-sock 還開著）。未審（第三輪改動大：agentd.py 971→1610 行）→ 問使用者要不要再派 fable 審一輪。規範卡點三條（資料夾的 x、只給主人、.out 字面）沒談。
