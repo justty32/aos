@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""real.py - opt-in smoke test of agentd.py against a real OpenAI-compatible endpoint (about 10 model calls); prints a report."""
+"""real.py - opt-in smoke test of agentd.py against a real OpenAI-compatible endpoint (about 11 model calls); prints a report."""
 import argparse
 import json
 import os
@@ -12,12 +12,13 @@ import threading
 import time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
-ap = argparse.ArgumentParser(description="five steps against a real model; about 10 model calls in total")
+ap = argparse.ArgumentParser(description="six steps against a real model; about 11 model calls in total")
 ap.add_argument("--llm-url", required=True, help="e.g. http://localhost:4000/v1")
 ap.add_argument("--model", required=True, help="e.g. chatgpt-gpt-6-luna")
-ap.add_argument("--run", default=os.path.expanduser("~/.aos/scratch/agent-sock-1202/round4/real"),
+ap.add_argument("--run", default=os.path.expanduser("~/.aos/scratch/agent-sock-1202/round5/real"),
                 help="throwaway directory (wiped first)")
-ap.add_argument("--steps", default="1,2,3,4,5", help="which steps to run, e.g. 2 (4 needs 2 before it)")
+ap.add_argument("--steps", default="1,2,3,4,4b,5", help="which steps to run, e.g. 2 (4 needs 2 before it; "
+                                                          "4b needs 3)")
 a = ap.parse_args()
 WANT = set(a.steps.split(","))
 R = os.path.abspath(a.run)
@@ -28,6 +29,7 @@ if os.path.exists(R):
             os.chmod(os.path.join(root, d), 0o700)
     shutil.rmtree(R)
 BOB, WS = os.path.join(R, "bob"), os.path.join(R, "ws")
+BOB2, SAVE2 = os.path.join(R, "bob2"), os.path.join(R, "save2")
 os.makedirs(WS)
 env = {k: v for k, v in os.environ.items() if k not in ("OPENAI_BASE_URL", "AOS_AGENT_MODEL")}
 env["PYTHONDONTWRITEBYTECODE"] = "1"
@@ -38,14 +40,15 @@ def say(*x):
     print(*x, flush=True)
 
 
-def start():
-    p = subprocess.Popen([sys.executable, os.path.join(HERE, "agentd.py"), "--dir", BOB, "--ws", WS,
-                          "--llm-url", a.llm_url, "--model", a.model], env=env,
+def start(bob=None, *extra):
+    """agentd in bob (default BOB), its cwd (where the model's tools work) WS."""
+    p = subprocess.Popen([sys.executable, os.path.join(HERE, "agentd.py"), "--dir", bob or BOB,
+                          "--llm-url", a.llm_url, "--model", a.model, *extra], env=env, cwd=WS,
                          stderr=open(os.path.join(R, "agentd.err"), "a"))
     end = time.monotonic() + 20
     while True:
         try:
-            state()
+            state(bob)
             return p
         except (OSError, ValueError, IndexError):
             if p.poll() is not None or time.monotonic() > end:
@@ -53,23 +56,23 @@ def start():
             time.sleep(0.05)
 
 
-def raw(obj, timeout=400):
+def raw(obj, timeout=400, bob=None):
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as c:
         c.settimeout(timeout)
-        c.connect(os.path.join(BOB, "sock"))
+        c.connect(os.path.join(bob or BOB, "sock"))
         c.sendall((json.dumps(obj) + "\n").encode())
         return [json.loads(x) for x in c.makefile("rb")]
 
 
-def state():
-    return raw({"op": "ctl", "cmd": "state"}, 5)[-1]
+def state(bob=None):
+    return raw({"op": "ctl", "cmd": "state"}, 5, bob)[-1]
 
 
-def ask(text):
-    c0 = state()["brain"]["calls"]
+def ask(text, bob=None):
+    c0 = state(bob)["brain"]["calls"]
     t0 = time.monotonic()
-    final = raw({"op": "ask", "text": text})[-1]
-    st = state()
+    final = raw({"op": "ask", "text": text}, bob=bob)[-1]
+    st = state(bob)
     return final, time.monotonic() - t0, st["brain"]["calls"] - c0, st["brain"]
 
 
@@ -97,9 +100,9 @@ try:
         used = [c["function"]["name"] for m in tools if m["role"] == "assistant" for c in m.get("tool_calls") or []]
         step("2 shell tool", f.get("ok") and kernel in (f.get("answer") or ""), dt, n, f.get("answer") or f,
              "tools used: %s; uname -r here: %s" % (used, kernel))
-    # 3. write + read in the workspace
+    # 3. write + read in the cwd (WS)
     if "3" in WANT:
-        f, dt, n, b = ask("In the workspace, use the write tool to create note.txt containing exactly the line "
+        f, dt, n, b = ask("Use the write tool to create note.txt containing exactly the line "
                           "'hello from bob', then use the read tool to read it back, and tell me what it contains.")
         path = os.path.join(WS, "note.txt")
         content = open(path).read() if os.path.exists(path) else None
@@ -123,6 +126,28 @@ try:
         step("4 save, kill -9, restart, recall", saved.get("ok") and kernel in (f.get("answer") or "") and n == 1,
              time.monotonic() - t0, n, f.get("answer") or f, "restored turns/messages %s; saved %s bytes"
              % (list(restored), saved.get("bytes")))
+    # 4b. save into a second directory; a second agent in another directory starts with --load from it
+    if "4b" in WANT:
+        t0 = time.monotonic()
+        saved = raw({"op": "ctl", "cmd": "save " + SAVE2}, 10)[-1]
+        second = start(BOB2, "--load", SAVE2)
+        try:
+            st = state(BOB2)
+            restored = (st["turns"], st["messages"], st["dirty"], st["cwd"], st["save_dir"])
+            f, dt, n, b = ask("Earlier in this conversation you created a file with the write tool. What was its "
+                              "name and what line did it contain? Answer from the conversation; do not run anything.",
+                              BOB2)
+            stop = raw({"op": "ctl", "cmd": "stop"}, 20, BOB2)[-1]
+            rc = second.wait(10)
+        finally:
+            if second.poll() is None:
+                second.send_signal(signal.SIGTERM)
+                second.wait(10)
+        ans = f.get("answer") or ""
+        step("4b save to another dir, second agent --load", saved.get("ok") and "note.txt" in ans
+             and "hello from bob" in ans and n == 1 and rc == 0 and stop.get("status") == "stopped",
+             time.monotonic() - t0, n, ans or f, "saved %s (%s bytes); second agent turns/messages/dirty/cwd/save_dir "
+             "%s; it exited %s" % (saved.get("file"), saved.get("bytes"), list(restored), rc))
     # 5. cancel during a call, then stop during a call
     if "5" not in WANT:
         raw({"op": "ctl", "cmd": "stop"}, 20)

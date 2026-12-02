@@ -15,7 +15,7 @@ import time
 import urllib.parse
 
 HERE = os.path.dirname(os.path.realpath(__file__))
-S = os.environ.get("AGENTD_SCRATCH") or os.path.expanduser("~/.aos/scratch/agent-sock-1202/round4")
+S = os.environ.get("AGENTD_SCRATCH") or os.path.expanduser("~/.aos/scratch/agent-sock-1202/round5")
 ap = argparse.ArgumentParser()
 ap.add_argument("--run", default=os.path.join(S, "e2e"), help="throwaway run directory (wiped first)")
 ap.add_argument("--idle-s", type=float, default=30)
@@ -154,8 +154,8 @@ try:
     procs.append(llm)
     URL = llm.stdout.readline().strip()
     out("fake endpoint", URL)
-    agent = subprocess.Popen([sys.executable, os.path.join(HERE, "agentd.py"), "--dir", BOB, "--ws", WS,
-                              "--llm-url", URL, "--model", "fake-model"], env=env,
+    agent = subprocess.Popen([sys.executable, os.path.join(HERE, "agentd.py"), "--dir", BOB,
+                              "--llm-url", URL, "--model", "fake-model"], env=env, cwd=WS,
                              stderr=open(os.path.join(R, "logs", "agentd.err"), "w"))
     procs.append(agent)
     end = time.monotonic() + 20
@@ -192,7 +192,8 @@ try:
     out("save: output", txt.strip())
     out("save: file bytes", os.path.getsize(os.path.join(BOB, "save", "saved.jsonl")))
     check("one save = 1 replace in bob/save, nothing else",
-          o == collections.Counter({("bob", "replace"): 1, ("bob", "modify"): o[("bob", "modify")]})
+          collections.Counter({k: v for k, v in o.items() if k[0] != "outside"})   # outside: other processes
+          == collections.Counter({("bob", "replace"): 1, ("bob", "modify"): o[("bob", "modify")]})
           and all(p.startswith(os.path.join(BOB, "save") + "/") for w_, m, p in rows if w_ == "bob")
           and not [r for r in rows if r[0] == "run"])
 

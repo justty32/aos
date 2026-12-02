@@ -33,7 +33,8 @@ OLD_SAVE = "saved.jsonl"                  # round 2 kept it directly in the dire
 MARKER = ".aos/agentd"                    # left by agentd in a directory it set up; later starts require it
 MARKER_TEXT = b"This directory was set up by agentd.py (agent-sock-1202) and belongs to a resident agent.\n"
 SAVE_FORMAT = 1
-CTL_WORDS = ("save", "dump", "state", "stop", "cancel", "autosave")
+CTL_WORDS = ("save", "load", "dump", "state", "stop", "cancel", "autosave")
+CTL_USAGE = "ctl command must be one of: save [DIR], load [DIR], dump, state, cancel, stop, autosave SECONDS|off"
 CTL_NEEDS_REPLY = ("dump", "state")       # refused on ctl.in: a named pipe gives no reply
 MAX_LINE = 1 << 20                        # longest request line accepted on the socket or a named pipe
 MAX_REPLY = 64 << 20                      # largest HTTP reply body accepted from the model endpoint
@@ -60,6 +61,9 @@ Nothing is written to disk unless you ask: the conversation lives in memory only
 If the agent dies before a save, the whole conversation is gone.
 This directory is not writable: only the agent changes it, and only when it starts and stops.
 .aos/agentd marks it as set up by agentd; agentd refuses any other non-empty directory.
+The model's tools (shell, read, write, edit) work in the directory the agent was started in (cwd in ctl state).
+A turn may call the model any number of times (no limit); ctl state shows the count so far as rounds.
+Stop a turn that does not end with ctl cancel.
 
 Tools (run them yourself). Exit codes: 0 ok, 1 the agent said no (e.g. the turn failed), 2 usage
 (bad option, nothing to send, text not UTF-8), 3 agent not reachable, 4 connection lost before the answer,
@@ -67,15 +71,28 @@ Tools (run them yourself). Exit codes: 0 ok, 1 the agent said no (e.g. the turn 
   say TEXT       deliver a message; prints its id once accepted
   ask TEXT       deliver a message, wait, print the agent's final answer
   ctl CMD        CMD is one of:
-                   save              write {save} now (read back when the agent starts again)
+                   save [DIR]        write saved.jsonl into DIR now; without DIR into the default save directory
+                                     ({save} unless the agent was started with --save-dir; save_dir in ctl state).
+                                     A missing DIR is made (owner only; its parent must exist). Saving to another
+                                     DIR is a copy: autosave still writes to the default one, and only a save to
+                                     the default one counts for dirty
+                   load [DIR]        replace the conversation in memory with the one saved in DIR (default: the
+                                     default save directory), autosave setting included; unsaved turns are
+                                     discarded. Refused (busy) while a turn runs or messages are queued.
+                                     A bad save changes nothing. After a load from another DIR, dirty is true
                    dump              print the conversation as JSONL on stdout; writes nothing
-                   autosave SECONDS  save every SECONDS (at least 1), but only when there is something new;
-                                     after a failed save the wait doubles each time, up to 10 minutes
+                   autosave SECONDS  save to the default save directory every SECONDS (at least 1), but only when
+                                     there is something new; after a failed save the wait doubles each time, up to
+                                     10 minutes
                    autosave off      stop saving by itself
-                   state             print one JSON line: stage, queue, turns, autosave, dirty, pipe counters
+                   state             print one JSON line: stage, rounds, queue, turns, cwd, save_dir, last_save,
+                                     autosave, dirty, pipe counters
                    cancel            abort the current turn (the queue goes on); prints "cancelled turn N",
                                      or "turn N is being cancelled" if it has not ended within 5 seconds
                    stop              shut down (aborts the current turn; saves first only if autosave is on)
+                 DIR: the rest of the line, spaces included. With the ctl tool a relative DIR is taken from
+                 your current directory; on ctl.in and the socket, from the agent's cwd. ~ is not expanded.
+                 DIR must not be a symbolic link (as its last part), must be yours and not writable by others.
   history.out    same as ctl dump; e.g. bob/history.out >> history.jsonl (cat history.out shows the program)
   state.out      same as ctl state
   TEXT may also come on stdin. Options (-h, -v, --) only before the text.
@@ -96,8 +113,10 @@ Delivery target with replies: sock (unix stream socket, owner only). One connect
   A connection that sends nothing for 30 seconds is closed.
   Example: printf '{{"op":"ctl","cmd":"state"}}\\n' | nc -U sock
 
-Saved file (exists only after a save): {save}. First line: settings {{"aos_agent_save": 1, "next_id", "autosave", ...}};
-then one line per message {{"turn", "at", "msg"}} (msg is an OpenAI-shaped chat message).
+Saved file (exists only after a save): saved.jsonl in a save directory. First line: settings
+{{"aos_agent_save": 1, "next_id", "autosave", ...}}; then one line per message {{"turn", "at", "msg"}}
+(msg is an OpenAI-shaped chat message). The agent reads the default save directory's file when it starts
+(unless started with --load DIR or --no-load).
 A turn that failed or was cancelled keeps what it did, followed by a note from agentd saying why it ended.
 ctl dump prints the same message lines without the settings line.
 """
@@ -109,14 +128,14 @@ DECL_DIRS = (".aos", ".aos/decl", ".aos/decl/aos", ".aos/decl/aos/util", ".aos/d
 
 TOOL_DEFS = [
     {"type": "function", "function": {
-        "name": "shell", "description": "Run a shell command (/bin/sh -c) in the workspace. Returns exit code, "
+        "name": "shell", "description": "Run a shell command (/bin/sh -c) in the agent's working directory. Returns exit code, "
                                         "stdout, stderr. Every process the command starts is killed when the "
                                         "command's shell exits (also ones in the background, in a new session or "
                                         "process group): nothing keeps running after the call. timeout_s: seconds.",
         "parameters": {"type": "object", "properties": {
             "command": {"type": "string"}, "timeout_s": {"type": "number"}}, "required": ["command"]}}},
     {"type": "function", "function": {
-        "name": "read", "description": "Read a text file (path relative to the workspace).",
+        "name": "read", "description": "Read a text file (a relative path is taken from the agent's working directory).",
         "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}}},
     {"type": "function", "function": {
         "name": "write", "description": "Write a whole file (creates or replaces it).",
@@ -204,15 +223,19 @@ def short(text, n=200):
 
 
 def parse_ctl(text):
-    """'autosave 30' -> ('autosave', 30.0); 'autosave off' -> ('autosave', None); 'save' -> ('save', None)."""
-    words = text.split() if isinstance(text, str) else []
-    if not words or words[0] not in CTL_WORDS:
-        raise ValueError("ctl command must be one of: save, dump, state, cancel, stop, autosave SECONDS|off")
-    word, rest = words[0], words[1:]
+    """'autosave 30' -> ('autosave', 30.0); 'autosave off' -> ('autosave', None); 'save' -> ('save', None);
+    'save my dir' -> ('save', 'my dir'): for save and load the rest of the line (trimmed) is a directory."""
+    parts = text.strip().split(None, 1) if isinstance(text, str) else []
+    if not parts or parts[0] not in CTL_WORDS:
+        raise ValueError(CTL_USAGE)
+    word, rest = parts[0], (parts[1].strip() if len(parts) > 1 else "")
+    if word in ("save", "load"):
+        return word, rest or None
     if word != "autosave":
         if rest:
             raise ValueError("ctl %s takes no argument" % word)
         return word, None
+    rest = rest.split()
     if len(rest) != 1:
         raise ValueError("usage: autosave SECONDS|off")
     if rest[0] == "off":
@@ -226,8 +249,106 @@ def parse_ctl(text):
     return word, secs
 
 
+def os_error(e):
+    """An OSError as 'file: reason'."""
+    return "%s: %s" % (e.filename, e.strerror) if e.filename and e.strerror else str(e)
+
+
+def open_save_dir(path, shown, create, dir_fd=None, fix_mode=False):
+    """Open a save directory. Its last part must not be a symbolic link; it must be ours and not writable by
+    group or others (fix_mode: make it 0700 instead; for DIR/save, which agentd owns). create: make it if
+    missing, owner only (its parent must exist). Raises SaveError."""
+    if create:
+        try:
+            os.mkdir(path, SAVE_DIR_MODE, dir_fd=dir_fd)
+        except FileExistsError:
+            pass
+        except FileNotFoundError:
+            raise SaveError("cannot make %s: its parent directory does not exist" % shown)
+        except OSError as e:
+            raise SaveError("cannot make %s: %s" % (shown, e.strerror or e))
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=dir_fd)
+    except FileNotFoundError:
+        raise SaveError("%s does not exist" % shown)
+    except OSError as e:
+        try:
+            link = stat.S_ISLNK(os.stat(path, dir_fd=dir_fd, follow_symlinks=False).st_mode)
+        except OSError:
+            link = False
+        if link:
+            raise SaveError("%s is a symbolic link; give the directory it points to" % shown)
+        if e.errno == errno.ENOTDIR:
+            raise SaveError("%s is not a directory" % shown)
+        raise SaveError("cannot open %s: %s" % (shown, e.strerror or e))
+    st = os.fstat(fd)
+    problem = None
+    if st.st_uid != os.getuid():
+        problem = "%s is owned by uid %d, not by you; refusing to use it" % (shown, st.st_uid)
+    elif fix_mode and stat.S_IMODE(st.st_mode) != SAVE_DIR_MODE:
+        os.fchmod(fd, SAVE_DIR_MODE)
+    elif st.st_mode & 0o022:
+        problem = "%s is writable by group or others (mode %o); refusing to use it" % (shown, stat.S_IMODE(st.st_mode))
+    if problem:
+        os.close(fd)
+        raise SaveError(problem)
+    return fd
+
+
+def read_save(dir_fd, path):
+    """Read saved.jsonl in the open directory dir_fd -> {"records", "turns", "next_id", "autosave", "saved_at"}.
+    FileNotFoundError if there is none; SaveError (naming path and line) if it cannot be used."""
+    try:
+        fd = os.open(SAVE_NAME, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK, dir_fd=dir_fd)
+    except FileNotFoundError:
+        raise
+    except OSError as e:
+        if e.errno == errno.ELOOP:
+            raise SaveError("%s is a symbolic link; not reading it" % path)
+        raise SaveError("cannot open %s: %s" % (path, e.strerror or e))
+    with os.fdopen(fd, "rb") as f:
+        st = os.fstat(f.fileno())
+        if not stat.S_ISREG(st.st_mode):
+            raise SaveError("%s is not a regular file" % path)
+        if st.st_uid != os.getuid():
+            raise SaveError("%s is owned by uid %d, not by you; not reading it" % (path, st.st_uid))
+        data = f.read()
+    records, head, ids = [], None, []
+    for n, raw in enumerate(data.splitlines(), 1):
+        try:
+            obj = json.loads(raw.decode("utf-8"))
+            if n == 1:
+                if not isinstance(obj, dict) or obj.get("aos_agent_save") != SAVE_FORMAT:
+                    raise ValueError("first line is not a save header of format %d" % SAVE_FORMAT)
+                head = obj
+                continue
+            tid = obj["turn"]
+            if not isinstance(tid, int) or not isinstance(obj.get("msg"), dict):
+                raise ValueError("not a {turn, at, msg} line")
+        except UnicodeDecodeError:
+            raise SaveError("cannot read %s line %d (not UTF-8)" % (path, n))
+        except (ValueError, KeyError, TypeError, AttributeError, RecursionError) as e:
+            raise SaveError("cannot read %s line %d (%s)" % (path, n, short(e, 120)))
+        records.append(clean(obj))
+        if not ids or ids[-1] != tid:
+            ids.append(tid)
+    if head is None:
+        raise SaveError("%s is empty" % path)
+    nid = head.get("next_id")
+    a = head.get("autosave")
+    return {"records": records, "turns": len(ids),
+            "next_id": max(nid if isinstance(nid, int) else 1, max(ids, default=0) + 1),
+            "autosave": (a if isinstance(a, (int, float)) and not isinstance(a, bool) and AUTOSAVE_MIN_S <= a < math.inf
+                         else None),
+            "saved_at": head.get("saved_at")}
+
+
 class SetupError(Exception):
     pass
+
+
+class SaveError(Exception):
+    """A save directory or save file that cannot be used; the message says why."""
 
 
 class BrainError(Exception):
@@ -671,11 +792,19 @@ class Job:
 
 
 class Agent:
-    def __init__(self, directory, brain, ws=None, system=DEFAULT_SYSTEM, name=None, max_rounds=30,
-                 shell_timeout=60.0, output_cap=65536, autosave=None, conn_idle=CONN_IDLE_S):
+    def __init__(self, directory, brain, system=DEFAULT_SYSTEM, name=None, shell_timeout=60.0, output_cap=65536,
+                 autosave=None, conn_idle=CONN_IDLE_S, save_dir=None, load=None, cwd=None):
+        """save_dir: the default save directory (None = DIR/save). load: None = read the default save directory's
+        save if there is one; False = start empty; a path = read that directory's save (it must have one).
+        cwd: where the model's tools work; the process's current directory (only tests give another)."""
+        self.cwd = os.path.abspath(cwd or os.getcwd())
         self.dir = os.path.abspath(directory)
-        self.brain, self.ws = brain, os.path.abspath(ws or os.getcwd())
-        self.system, self.max_rounds = system, max_rounds
+        self.brain, self.system = brain, system
+        self.save_dir_arg, self.load_arg = save_dir, load
+        self.save_dir = None         # absolute path of the default save directory (set up in setup())
+        self.save_in_dir = save_dir is None   # the default save directory is DIR/save: shown as save/saved.jsonl
+        self.last_save = None        # {"file", "at"} of the last successful save, to any directory
+        self.rounds = None           # model calls the turn in progress has made so far
         self.shell_timeout, self.output_cap, self.conn_idle = shell_timeout, output_cap, conn_idle
         self.name = text_of(name or os.path.basename(self.dir)).replace("\n", " ")    # bad bytes become U+FFFD
         self.records = []            # kept turns: {"turn", "at", "msg"} with msg in OpenAI shape
@@ -815,7 +944,10 @@ class Agent:
             log("removed stale socket %s/sock" % self.dir)
         for f in self.fifos:
             f.check()
-        self._open_save_dir()
+        try:
+            self._open_save_dir()
+        except SaveError as e:
+            raise SetupError(("--save-dir: %s" if not self.save_in_dir else "%s") % e)
         self._load_save()
         if self.autosave_arg is not None:
             self.autosave = self.autosave_arg or None
@@ -921,122 +1053,178 @@ class Agent:
         self._put_file(MARKER, MARKER_TEXT, DECL_MODE)
         self._put_file(".aos/decl/aos/name", (self.name + "\n").encode(), DECL_MODE)
         self._put_file(".aos/decl/aos/description",
-                       DESCRIPTION.format(name=self.name, save=SAVE_REL).encode(), DECL_MODE)
+                       DESCRIPTION.format(name=self.name, save=SAVE_DIR + "/").encode(), DECL_MODE)
         self._put_file(".aos/decl/aos/util/suffix/in", SUFFIX_IN.encode(), DECL_MODE)
         self._put_file(".aos/decl/aos/util/suffix/out", SUFFIX_OUT.encode(), DECL_MODE)
         for d in reversed(DECL_DIRS):
             os.chmod(d, DIR_MODE, dir_fd=dfd)
 
     def _open_save_dir(self):
-        dfd = self.dir_fd
-        try:
-            os.mkdir(SAVE_DIR, SAVE_DIR_MODE, dir_fd=dfd)
-        except FileExistsError:
-            pass
-        fd = os.open(SAVE_DIR, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=dfd)
-        st = os.fstat(fd)
-        if st.st_uid != os.getuid():
-            os.close(fd)
-            raise SetupError("%s/%s is not owned by you; refusing to use it" % (self.dir, SAVE_DIR))
-        if stat.S_IMODE(st.st_mode) != SAVE_DIR_MODE:
-            os.fchmod(fd, SAVE_DIR_MODE)
+        """Open (and make if missing) the default save directory; keep it open for the agent's lifetime."""
+        if self.save_in_dir:
+            self.save_dir = os.path.join(self.dir, SAVE_DIR)
+            fd = open_save_dir(SAVE_DIR, self.save_dir, create=True, dir_fd=self.dir_fd, fix_mode=True)
+        else:
+            self.save_dir = self._resolve(self.save_dir_arg)
+            fd = open_save_dir(self.save_dir, self.save_dir, create=True)
+            if os.path.samestat(os.fstat(fd), os.fstat(self.dir_fd)):
+                os.close(fd)
+                raise SaveError("--save-dir cannot be the agent's directory itself (it is not writable)")
         self.save_fd = fd
 
+    def _resolve(self, path):
+        """A directory given to save, load, --save-dir or --load: relative ones are taken from the agent's cwd."""
+        if not isinstance(path, str) or not path or "\0" in path:
+            raise SaveError("a directory name must be a non-empty string without NUL characters")
+        return path if os.path.isabs(path) else os.path.join(self.cwd, path)
+
+    def _shown(self, directory, default):
+        return SAVE_REL if default and self.save_in_dir else os.path.join(directory, SAVE_NAME)
+
+    def _open_target(self, path, create):
+        """(fd, is the default save directory, absolute directory, shown file name) for save/load DIR.
+        path None = the default save directory. The caller closes fd unless it is the default one."""
+        if path is None:
+            return self.save_fd, True, self.save_dir, self._shown(self.save_dir, True)
+        d = self._resolve(path)
+        fd = open_save_dir(d, d, create=create)
+        if os.path.samestat(os.fstat(fd), os.fstat(self.save_fd)):    # another name for the default one
+            os.close(fd)
+            return self.save_fd, True, self.save_dir, self._shown(self.save_dir, True)
+        return fd, False, d, self._shown(d, False)
+
     def _load_save(self):
+        """At start: read the save chosen by --load / --no-load / the default save directory."""
         tmp = ".%s.tmp" % SAVE_NAME
         try:
             os.unlink(tmp, dir_fd=self.save_fd)         # a save that crashed half-way; the real file is intact
-            log("removed half-written %s/%s" % (SAVE_DIR, tmp))
+            log("removed half-written %s" % os.path.join(self.save_dir, tmp))
         except FileNotFoundError:
             pass
-        shown = SAVE_REL
         try:
             os.stat(OLD_SAVE, dir_fd=self.dir_fd, follow_symlinks=False)
             log("ignoring %s/%s: a save file of an older format (round 2), no longer read; saves go to %s"
                 % (self.dir, OLD_SAVE, SAVE_REL))
         except OSError:
             pass
-        try:
-            fd = os.open(SAVE_NAME, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=self.save_fd)
-        except FileNotFoundError:
+        if self.load_arg is False:
+            log("not reading any save (--no-load)")
             return
-        path = os.path.join(self.dir, shown)
-        with os.fdopen(fd, "rb") as f:
-            if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
-                raise SetupError("%s is not a regular file; move it away to start empty" % path)
-            data = f.read()
-        records, head, ids = [], None, []
-        for n, raw in enumerate(data.splitlines(), 1):
-            try:
-                obj = json.loads(raw.decode("utf-8"))
-                if n == 1:
-                    if not isinstance(obj, dict) or obj.get("aos_agent_save") != SAVE_FORMAT:
-                        raise ValueError("first line is not a save header of format %d" % SAVE_FORMAT)
-                    head = obj
-                    continue
-                tid = obj["turn"]
-                if not isinstance(tid, int) or not isinstance(obj.get("msg"), dict):
-                    raise ValueError("not a {turn, at, msg} line")
-            except UnicodeDecodeError:
-                raise SetupError("cannot read %s line %d (not UTF-8); move it away to start empty" % (path, n))
-            except (ValueError, KeyError, TypeError, AttributeError, RecursionError) as e:
-                raise SetupError("cannot read %s line %d (%s); move it away to start empty"
-                                 % (path, n, short(e, 120)))
-            records.append(clean(obj))
-            if not ids or ids[-1] != tid:
-                ids.append(tid)
-        if head is None:
-            raise SetupError("%s is empty; move it away to start empty" % path)
-        self.records, self.turns = records, len(ids)
-        nid = head.get("next_id")
-        self.next_id = max(nid if isinstance(nid, int) else 1, max(ids, default=0) + 1)
-        a = head.get("autosave")
-        self.autosave = (a if isinstance(a, (int, float)) and not isinstance(a, bool) and AUTOSAVE_MIN_S <= a < math.inf
-                         else None)
-        self.saved_at = head.get("saved_at")
-        log("loaded %d turns (%d messages) from %s" % (self.turns, len(records), shown))
+        hint = "; move it away to start empty, or start with --no-load"
+        try:
+            fd, default, d, shown = self._open_target(self.load_arg, create=False)
+        except SaveError as e:
+            raise SetupError("--load: %s" % e)
+        try:
+            got = read_save(fd, os.path.join(d, SAVE_NAME))
+        except FileNotFoundError:
+            if self.load_arg is None:
+                return
+            raise SetupError("--load: there is no save in %s (no %s)" % (d, SAVE_NAME))
+        except SaveError as e:
+            raise SetupError(str(e) + hint)
+        finally:
+            if fd != self.save_fd:
+                os.close(fd)
+        self._take(got, default)
+        log("loaded %d turns (%d messages) from %s" % (self.turns, len(self.records), shown))
+
+    def _take(self, got, default):
+        """Put a read save in place of the conversation in memory."""
+        self.records, self.turns = got["records"], got["turns"]
+        self.next_id = max(self.next_id, got["next_id"])
+        self.autosave = got["autosave"]
+        if default:
+            self.dirty, self.saved_at = False, got["saved_at"]
+        else:
+            self.dirty = True                            # not in the default save directory yet
+
+    def load(self, path=None):
+        """ctl load [DIR]: replace the conversation with a saved one. Only between turns with nothing queued."""
+        if self.current is not None or self.queue:
+            return {"ok": False, "status": "busy", "error": "Busy",
+                    "msg": "a turn is running or messages are queued (current %s, queued %d); load only when idle "
+                           "(wait, or ctl cancel)" % (self.current.id if self.current else None, len(self.queue))}
+        fd = None
+        try:
+            fd, default, d, shown = self._open_target(path, create=False)
+            got = read_save(fd, os.path.join(d, SAVE_NAME))
+        except FileNotFoundError:
+            return {"ok": False, "status": "load_failed", "error": "LoadFailed",
+                    "msg": "there is no save in %s (no %s); nothing changed" % (d, SAVE_NAME)}
+        except (SaveError, OSError) as e:
+            return {"ok": False, "status": "load_failed", "error": "LoadFailed",
+                    "msg": "%s; nothing changed" % (e if isinstance(e, SaveError) else os_error(e))}
+        finally:
+            if fd is not None and fd != self.save_fd:
+                os.close(fd)
+        replaced, discarded = self.turns, self.dirty
+        self._cancel_autosave()
+        self.save_failing = 0
+        self._take(got, default)
+        self._arm_autosave()
+        log("loaded %d turns (%d messages) from %s; %d turns replaced" % (self.turns, len(self.records), shown,
+                                                                         replaced))
+        return {"ok": True, "status": "loaded", "file": shown, "turns": self.turns, "messages": len(self.records),
+                "replaced_turns": replaced, "discarded_unsaved": discarded, "autosave": self.autosave,
+                "dirty": self.dirty,
+                "text": "loaded %d turns from %s; replaced the %d turns that were in memory%s; autosave %s%s"
+                        % (self.turns, shown, replaced, " (unsaved ones discarded)" if discarded else "",
+                           "every %g s" % self.autosave if self.autosave else "off",
+                           "" if default else "; not in the default save directory yet (dirty)")}
 
     # ---- saving
 
-    def save(self):
-        """Write save/saved.jsonl: temp file, fsync, rename, fsync the save dir. A crash leaves the old file intact."""
-        tmp = ".%s.tmp" % SAVE_NAME
-        head = {"aos_agent_save": SAVE_FORMAT, "name": self.name, "saved_at": now(), "next_id": self.next_id,
-                "turns": self.turns, "autosave": self.autosave}
-        data = b"".join(jline(r) for r in [head] + self.records)
+    def save(self, path=None):
+        """Write saved.jsonl into the default save directory (path None) or into path: temp file, fsync, rename,
+        fsync the directory. A crash leaves the old file intact. Only a save to the default one clears dirty."""
+        fd, default, d, shown = self._open_target(path, create=True)
         try:
-            os.unlink(tmp, dir_fd=self.save_fd)
-        except FileNotFoundError:
-            pass
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600,
-                     dir_fd=self.save_fd)
-        try:
-            view = memoryview(data)
-            while view:
-                view = view[os.write(fd, view):]
+            tmp = ".%s.tmp" % SAVE_NAME
+            head = {"aos_agent_save": SAVE_FORMAT, "name": self.name, "saved_at": now(), "next_id": self.next_id,
+                    "turns": self.turns, "autosave": self.autosave}
+            data = b"".join(jline(r) for r in [head] + self.records)
+            try:
+                os.unlink(tmp, dir_fd=fd)
+            except FileNotFoundError:
+                pass
+            wfd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600, dir_fd=fd)
+            try:
+                view = memoryview(data)
+                while view:
+                    view = view[os.write(wfd, view):]
+                os.fsync(wfd)
+                os.fchmod(wfd, SAVE_MODE)
+            finally:
+                os.close(wfd)
+            os.rename(tmp, SAVE_NAME, src_dir_fd=fd, dst_dir_fd=fd)
             os.fsync(fd)
-            os.fchmod(fd, SAVE_MODE)
         finally:
-            os.close(fd)
-        os.rename(tmp, SAVE_NAME, src_dir_fd=self.save_fd, dst_dir_fd=self.save_fd)
-        os.fsync(self.save_fd)
-        self.dirty, self.saved_at = False, head["saved_at"]
+            if fd != self.save_fd:
+                os.close(fd)
         self.saves += 1
-        self.save_failing = 0
-        self._cancel_autosave()
-        return {"ok": True, "status": "saved", "file": SAVE_REL, "turns": self.turns, "bytes": len(data),
-                "text": "saved %d turns to %s (%d bytes)" % (self.turns, SAVE_REL, len(data))}
+        self.last_save = {"file": shown, "at": head["saved_at"]}
+        if default:
+            self.dirty, self.saved_at = False, head["saved_at"]
+            self.save_failing = 0
+            self._cancel_autosave()
+        return {"ok": True, "status": "saved", "file": shown, "turns": self.turns, "bytes": len(data),
+                "dirty": self.dirty,
+                "text": "saved %d turns to %s (%d bytes)%s" % (self.turns, shown, len(data), "" if default else
+                                                               "; a copy: the default save directory is unchanged")}
 
-    def _try_save(self, why):
+    def _try_save(self, why, path=None):
         try:
-            return self.save()
+            return self.save(path)
         except Exception as e:
             self.save_errors += 1
-            self.save_failing += 1
-            self._arm_autosave()                         # still dirty: try again later, waiting longer each time
-            log("%s failed: %s%s" % (why, e, "; next autosave try in %g s" % self._autosave_delay()
-                                      if self.autosave_handle is not None else ""))
-            return {"ok": False, "status": "save_failed", "error": "SaveFailed", "msg": str(e)}
+            if path is None:                             # the default save directory: autosave backs off
+                self.save_failing += 1
+                self._arm_autosave()                     # still dirty: try again later, waiting longer each time
+            msg = os_error(e) if isinstance(e, OSError) else str(e)
+            log("%s failed: %s%s" % (why, msg, "; next autosave try in %g s" % self._autosave_delay()
+                                     if path is None and self.autosave_handle is not None else ""))
+            return {"ok": False, "status": "save_failed", "error": "SaveFailed", "msg": msg}
 
     def _mark_dirty(self):
         self.dirty = True
@@ -1087,8 +1275,8 @@ class Agent:
         self._arm_autosave()
         if self.early.get("signal"):                 # came between setup and here
             self.begin_stop(self.early["signal"])
-        log("serving %s/sock (pid %d, workspace %s, autosave %s)"
-            % (self.dir, os.getpid(), self.ws, self.autosave or "off"))
+        log("serving %s/sock (pid %d, cwd %s, save dir %s, autosave %s)"
+            % (self.dir, os.getpid(), self.cwd, self.save_dir, self.autosave or "off"))
         await self.stopped
 
     def _on_signal(self, sig):
@@ -1203,7 +1391,9 @@ class Agent:
         if self.stopping:
             return await self._send(writer, self._stopping_reply())
         if word == "save":
-            return await self._send(writer, self._try_save("save"))
+            return await self._send(writer, self._try_save("save", arg))
+        if word == "load":
+            return await self._send(writer, self.load(arg))
         if word == "cancel":
             return await self._send(writer, await self.cancel_turn())
         return await self._send(writer, self.set_autosave(arg))
@@ -1251,7 +1441,11 @@ class Agent:
         if word == "stop":
             self.begin_stop("ctl.in stop")
         elif word == "save":
-            self._try_save("save from ctl.in")
+            self._try_save("save from ctl.in", arg)
+        elif word == "load":
+            res = self.load(arg)
+            if not res["ok"]:
+                self.pipe_problem("ctl.in", "load: %s" % res["msg"])
         elif word == "cancel":
             asyncio.ensure_future(self.cancel_turn())
         else:
@@ -1261,7 +1455,9 @@ class Agent:
         return {"ok": True, "status": "ok", "name": self.name, "pid": os.getpid(), "stage": self.stage,
                 "tool": self.tool, "current": self.current.id if self.current else None, "since": self.since,
                 "queue": len(self.queue), "waiting": sum(1 for j in self._jobs() if j.writer is not None),
-                "turns": self.turns, "failed_turns": self.failed_turns, "messages": len(self.records),
+                "rounds": self.rounds, "turns": self.turns, "failed_turns": self.failed_turns,
+                "messages": len(self.records), "cwd": self.cwd, "save_dir": self.save_dir,
+                "last_save": self.last_save,
                 "next_id": self.next_id, "spawned": self.spawned + getattr(self.brain, "spawned", 0),
                 "started_at": self.started_at, "autosave": self.autosave, "dirty": self.dirty,
                 "saved_at": self.saved_at, "saves": self.saves, "autosaves": self.autosaves,
@@ -1283,6 +1479,7 @@ class Agent:
                 continue
             job = self.current = self.queue.popleft()
             self.abort_reason = None
+            self.rounds = 0
             self._event(job, {"event": "started"})
             self._record(job.id, {"role": "user", "content": job.text})
             self.turn_task = asyncio.ensure_future(self._turn(job))
@@ -1303,7 +1500,7 @@ class Agent:
             except Exception as e:                    # a bug: fail this turn, keep serving
                 result = self._fail(job, "internal_error", "%s: %s" % (type(e).__name__, e))
             finally:
-                self.cur, self.current, self.turn_task = [], None, None
+                self.cur, self.current, self.turn_task, self.rounds = [], None, None, None
                 self._set_stage("idle")
                 if result is not None and not job.done.done():
                     job.done.set_result(result)
@@ -1343,7 +1540,11 @@ class Agent:
         self.cur.append({"turn": tid, "at": now(), "msg": msg})
 
     async def _turn(self, job):
-        for rnd in range(self.max_rounds):
+        """Ask the model, run the tools it asks for, again, until it answers without tools. No limit on the
+        number of rounds: a turn that never ends is stopped with ctl cancel (or ctl stop)."""
+        rnd = 0
+        while True:
+            self.rounds = rnd + 1
             self._set_stage("thinking")
             messages = [{"role": "system", "content": self.system}] + [r["msg"] for r in self.records + self.cur]
             try:
@@ -1359,7 +1560,7 @@ class Agent:
                 self._event(job, {"event": "tool", "name": name})
                 result = await self._run_tool(name, call["function"]["arguments"])
                 self._record(job.id, {"role": "tool", "tool_call_id": call["id"], "content": clean_str(result)})
-        raise TurnFailed("round_cap", "model still asked for tools after %d rounds" % self.max_rounds)
+            rnd += 1
 
     # ---- model tools; results are strings, errors start with "error: "
 
@@ -1395,7 +1596,7 @@ class Agent:
         p = args["path"]
         if not isinstance(p, str) or not p:
             raise TypeError("path must be a non-empty string")
-        return os.path.join(self.ws, p)
+        return os.path.join(self.cwd, p)
 
     def _open_regular(self, path, flags, mode=0o644):
         fd = os.open(path, flags | os.O_NONBLOCK | os.O_CLOEXEC, mode)   # a FIFO must not block the agent
@@ -1469,7 +1670,7 @@ class Agent:
         loop = asyncio.get_running_loop()
         status_r, status_w = os.pipe()               # the guard's fd 3: "exit CODE", then "done KILLED ALIVE G"
         try:
-            p = subprocess.Popen([sys.executable, "-I", "-S", GUARD, cmd], cwd=self.ws,
+            p = subprocess.Popen([sys.executable, "-I", "-S", GUARD, cmd], cwd=self.cwd,
                                  stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                  start_new_session=True, close_fds=True, pass_fds=(3,),
                                  preexec_fn=die_with_parent(signal.SIGTERM, fd3=status_w))
@@ -1787,9 +1988,10 @@ class Interrupted(BaseException):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Run a resident agent in DIR: tools say/ask/ctl/history.out/state.out, "
-                                             "socket DIR/sock, write-only pipes DIR/say.in and DIR/ctl.in. Writes "
-                                             "nothing to disk unless asked (ctl save, autosave). Runs in the "
-                                             "foreground. Needs Python >= 3.11 on Linux.",
+                                             "socket DIR/sock, write-only pipes DIR/say.in and DIR/ctl.in. The "
+                                             "model's tools work in the current directory. Writes nothing to disk "
+                                             "unless asked (ctl save, autosave). Runs in the foreground. Needs "
+                                             "Python >= 3.11 on Linux.",
                                  epilog="Environment: OPENAI_BASE_URL, OPENAI_API_KEY, AOS_AGENT_MODEL (options win); "
                                         "the key is removed from the environment at start, so commands run by the "
                                         "shell tool do not get it. Proxy variables (HTTP_PROXY, HTTPS_PROXY, "
@@ -1798,7 +2000,6 @@ def main(argv=None):
     ap.add_argument("--dir", required=True, help="the agent's directory: new or empty the first time (then it gets "
                                                  "a marker, .aos/agentd); not a symlink; owner-only")
     ap.add_argument("--name", help="name written to DIR/.aos/decl/aos/name (default: DIR's base name)")
-    ap.add_argument("--ws", help="workspace for the model's tools (default: current directory)")
     ap.add_argument("--brain", choices=("http", "echo"), default="http",
                     help="http = an OpenAI-compatible endpoint; echo = in-process fake that echoes (for trying it)")
     ap.add_argument("--llm-url", help="base URL of the endpoint; POSTs to URL/chat/completions, or to URL itself "
@@ -1811,7 +2012,13 @@ def main(argv=None):
     ap.add_argument("--autosave", type=autosave_arg, metavar="SECONDS|off",
                     help="save every SECONDS (>= %g) when there is something new (default: as in the save file, "
                          "else off)" % AUTOSAVE_MIN_S)
-    ap.add_argument("--max-rounds", type=int, default=30, help="model calls per turn at most (default 30)")
+    ap.add_argument("--save-dir", metavar="DIR", help="the default save directory: autosave and ctl save/load "
+                                                      "without DIR use it; made (owner only) if missing; a relative "
+                                                      "DIR is taken from the current directory (default: DIR/save)")
+    g = ap.add_mutually_exclusive_group()
+    g.add_argument("--load", metavar="DIR", help="at start, read the save in DIR (it must have one) instead of the "
+                                                 "default save directory's")
+    g.add_argument("--no-load", action="store_true", help="start with an empty conversation even if there is a save")
     ap.add_argument("--shell-timeout", type=positive, default=60, help="seconds a shell command may run (default 60)")
     ap.add_argument("--output-cap", type=int, default=65536, help="bytes kept per tool output stream (default 65536)")
     a = ap.parse_args(argv)
@@ -1835,8 +2042,8 @@ def main(argv=None):
         if a.system:
             with open(a.system, encoding="utf-8") as f:
                 system = f.read()
-        agent = Agent(a.dir, build_brain(a), a.ws, system, a.name, a.max_rounds, a.shell_timeout, a.output_cap,
-                      a.autosave)
+        agent = Agent(a.dir, build_brain(a), system, a.name, a.shell_timeout, a.output_cap, a.autosave,
+                      save_dir=a.save_dir, load=False if a.no_load else a.load)
         agent.early = phase
         agent.setup()
         phase["setup"] = False

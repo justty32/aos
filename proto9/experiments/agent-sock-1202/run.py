@@ -13,7 +13,7 @@ import threading
 import time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
-S = os.environ.get("AGENTD_SCRATCH") or os.path.expanduser("~/.aos/scratch/agent-sock-1202/round4")
+S = os.environ.get("AGENTD_SCRATCH") or os.path.expanduser("~/.aos/scratch/agent-sock-1202/round5")
 sys.dont_write_bytecode = True                        # no __pycache__ in the repo
 sys.path.insert(0, HERE)
 import agentd  # noqa: E402
@@ -31,7 +31,7 @@ def bench(n):
             started.append(time.monotonic())
             return {"content": "ok"}
         brain = agentd.FakeBrain()
-        agent = agentd.Agent(d, brain, ws=tmp)
+        agent = agentd.Agent(d, brain, cwd=tmp)
         agent.setup()
         th = threading.Thread(target=lambda: asyncio.run(agent.serve()), daemon=True)
         th.start()

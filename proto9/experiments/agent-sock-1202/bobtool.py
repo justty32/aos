@@ -19,8 +19,11 @@ USAGE = {
            "accepted.",
     "ask": "usage: ask [-v] [--] TEXT...  (or TEXT on stdin)\nDeliver a message and wait for the agent's final "
            "answer; prints it. -v: progress lines on stderr.",
-    "ctl": "usage: ctl save | dump | state | cancel | stop | autosave SECONDS | autosave off\n"
-           "  save      write the save file now (the agent reads it back when it starts again)\n"
+    "ctl": "usage: ctl save [DIR] | load [DIR] | dump | state | cancel | stop | autosave SECONDS | autosave off\n"
+           "  save      write the save now: into DIR, or into the default save directory (read back at start)\n"
+           "  load      replace the conversation in memory with the save in DIR (default: the default save\n"
+           "            directory); unsaved turns are discarded; refused while the agent is busy\n"
+           "            (a relative DIR is taken from your current directory)\n"
            "  dump      print the conversation as JSONL on stdout (nothing is written to disk)\n"
            "  autosave  save every SECONDS, only when there is something new; off turns it off\n"
            "  state     print one JSON line: what the agent is doing now\n"
@@ -114,6 +117,16 @@ def main():
     elif TOOL == "ctl":
         if not args:
             die(2, "no command\n" + USAGE[TOOL])
+        if args[0] in ("save", "load") and len(args) > 1:
+            path = " ".join(args[1:])       # the rest is one directory name, spaces included
+            if not path.strip():
+                die(2, "empty directory name\n" + USAGE[TOOL])
+            if not os.path.isabs(path):     # the agent would take it from its own cwd: send it absolute
+                try:
+                    path = os.path.join(os.getcwd(), path)
+                except OSError as e:
+                    die(5, "cannot find the current directory to resolve %s: %s" % (path, e.strerror))
+            args = [args[0], path]
         req = {"op": "ctl", "cmd": " ".join(args)}
     else:
         if args:
