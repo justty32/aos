@@ -1,0 +1,19 @@
+[PASS] 1 plain ask  3.48 s  1 model calls  (finish_reason=stop, message keys=['content', 'role'])
+    answer: "pong"
+[PASS] 2 shell tool  5.38 s  2 model calls  (tools used: ['shell']; uname -r here: 6.6.114.1-microsoft-standard-WSL2)
+    answer: "6.6.114.1-microsoft-standard-WSL2"
+[PASS] 3 write + read  4.03 s  3 model calls  (tools used: ['write', 'read']; note.txt = 'hello from bob\n')
+    answer: "hello from bob"
+[PASS] 4 save, kill -9, bare restart, recall  1.56 s  1 model calls  (saved 3 turns to .aos/agent/saved.jsonl (2608 bytes); left after kill -9: ['proc', 'running', 'saved.jsonl', 'use']; restored name/turns/messages/model/url ['bob', 3, 12, 'chatgpt-gpt-6-luna', 'http://localhost:4000/v1/chat/completions']; links replaced True; old per-process dir removed True)
+    answer: "6.6.114.1-microsoft-standard-WSL2"
+[PASS] 4b save to another dir, second agent --load  2.33 s  1 model calls  (saved /home/guanyu/.aos/scratch/agent-sock-1202/round7/real/save2/saved.jsonl (2959 bytes); second agent turns/messages/dirty/cwd/save_dir [4, 14, True, '/home/guanyu/.aos/scratch/agent-sock-1202/round7/real/ws2', '/home/guanyu/.aos/scratch/agent-sock-1202/round7/real/ws2/.aos/agent']; it exited 0)
+    answer: "`note.txt` contained the line `hello from bob`."
+[PASS] 5a ctl cancel during a call  0.00 s  1 model calls  (the asker got: cancelled; last message kept: '[agentd] Turn 5 ended without an answer: cancelled: the turn was cancelled before it finished. The messages above in thi')
+    answer: "cancelled turn 5"
+[PASS] 5b ctl stop during a call  0.07 s  1 model calls  (exit code 0; the asker got: stopped)
+    answer: {"ok": true, "status": "stopped", "dropped": [], "saved": false}
+[PASS] 6 --def file start  1.66 s  1 model calls  (name deffy, model chatgpt-gpt-6-luna; after stop .aos/agent has []; exit 0)
+    answer: "deffy"
+per-process directories left under the run's XDG_RUNTIME_DIR/aos/proc: none
+SUMMARY 8/8 steps passed, 11 model calls
+rc=0

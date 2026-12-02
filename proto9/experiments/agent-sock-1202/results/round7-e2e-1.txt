@@ -1,0 +1,301 @@
+== .py files and their lines (at most 300 each)
+agentd.py                       11
+client.py                      186
+e2e.py                         298
+e2e_ops.py                      43
+fakellm.py                     177
+inowatch.py                     51
+real.py                        245
+run.py                         148
+shellguard.py                  155
+test_agentd.py                2419  (allowed for now)
+parts/__init__.py                1
+parts/ctl_run.py                99
+parts/ctl_save.py              186
+parts/files.py                  87
+parts/say.py                    54
+parts/shell.py                 253
+tests/helper.py                167
+tests/part_note.py              28
+tests/test_call.py             169
+tests/test_conv_settings.py    154
+tests/test_events.py           137
+tests/test_example.py           45
+tests/test_loop.py             156
+tests/test_registry.py         148
+core/__init__.py                 1
+core/agent.py                  177
+core/brain_fake.py              31
+core/brain_http.py             262
+core/call.py                   202
+core/conv.py                    94
+core/definition.py             103
+core/dispatch.py               137
+core/errors.py                  19
+core/events.py                  67
+core/fifo.py                   135
+core/install.py                184
+core/life.py                   133
+core/loop.py                   229
+core/main.py                   161
+core/parts.py                   59
+core/place_agent.py            178
+core/place_fixed.py            105
+core/place_proc.py             208
+core/registry.py                99
+core/reply.py                   39
+core/savefile.py               133
+core/server.py                 106
+core/settings.py               151
+core/store.py                  165
+core/text.py                    72
+core/turn.py                    80
+== test_agentd.py
+test_cancel_keeps_queue_and_work (__main__.TestHttpBrain.test_cancel_keeps_queue_and_work) ... ok
+test_https (__main__.TestHttpBrain.test_https) ... ok
+test_jline_cannot_raise (__main__.TestHttpBrain.test_jline_cannot_raise) ... ok
+test_reply_shapes (__main__.TestHttpBrain.test_reply_shapes) ... ok
+test_surrogate_in_request_text (__main__.TestHttpBrain.test_surrogate_in_request_text) ... ok
+test_unreachable_and_timeout (__main__.TestHttpBrain.test_unreachable_and_timeout) ... ok
+test_body_ends (__main__.TestHttpEdges.test_body_ends) ... ok
+test_localhost_falls_back_to_ipv6 (__main__.TestHttpEdges.test_localhost_falls_back_to_ipv6) ... ok
+test_redirect_continue_and_target (__main__.TestHttpEdges.test_redirect_continue_and_target) ... ok
+test_config_needs_url_and_model (__main__.TestLayout.test_config_needs_url_and_model) ... ok
+test_layout_and_permissions (__main__.TestLayout.test_layout_and_permissions) ... ok
+test_refuses_foreign_or_open_directory (__main__.TestLayout.test_refuses_foreign_or_open_directory) ... ok
+test_broken_stderr (__main__.TestLifecycle.test_broken_stderr) ... ok
+test_not_a_socket_is_left_alone (__main__.TestLifecycle.test_not_a_socket_is_left_alone) ... ok
+test_second_instance_refused (__main__.TestLifecycle.test_second_instance_refused) ... ok
+test_shutdown_completes_when_dir_is_unreachable (__main__.TestLifecycle.test_shutdown_completes_when_dir_is_unreachable) ... ok
+test_sigkill_leaves_no_child (__main__.TestLifecycle.test_sigkill_leaves_no_child) ... ok
+test_signals_during_model_call_and_tool_always_exit (__main__.TestLifecycle.test_signals_during_model_call_and_tool_always_exit) ... ok
+test_stale_socket (__main__.TestLifecycle.test_stale_socket) ... ok
+test_stop_aborts_turn_and_drops_queue (__main__.TestLifecycle.test_stop_aborts_turn_and_drops_queue) ... ok
+test_zero_file_ops_across_turns (__main__.TestNoWrites.test_zero_file_ops_across_turns) ... ok
+test_ctl_in_delivery_and_refusals (__main__.TestPipes.test_ctl_in_delivery_and_refusals) ... ok
+test_idle_cpu_and_threads_with_pipes_open (__main__.TestPipes.test_idle_cpu_and_threads_with_pipes_open) ... ok
+test_leftover_pipe_on_start (__main__.TestPipes.test_leftover_pipe_on_start) ... ok
+test_over_long_line_without_newline_does_not_eat_the_next (__main__.TestPipes.test_over_long_line_without_newline_does_not_eat_the_next) ... ok
+test_say_in_delivery (__main__.TestPipes.test_say_in_delivery) ... ok
+test_api_key_never_leaks (__main__.TestRound4.test_api_key_never_leaks) ... ok
+test_autosave_backs_off_after_failures (__main__.TestRound4.test_autosave_backs_off_after_failures) ... ok
+test_existing_directory_needs_the_marker (__main__.TestRound4.test_existing_directory_needs_the_marker) ... ok
+test_final_chmod_fails_or_is_ignored (__main__.TestRound4.test_final_chmod_fails_or_is_ignored) ... ok
+test_foreground_timeout_dies_on_cancel_stop_sigkill_sighup (__main__.TestRound4.test_foreground_timeout_dies_on_cancel_stop_sigkill_sighup) ... ok
+test_odd_bytes_in_dir_and_name (__main__.TestRound4.test_odd_bytes_in_dir_and_name) ... ok
+test_shell_kills_every_descendant (__main__.TestRound4.test_shell_kills_every_descendant) ... ok
+test_signals_while_starting (__main__.TestRound4.test_signals_while_starting) ... ok
+test_stop_after_shutdown_gets_a_final_line (__main__.TestRound4.test_stop_after_shutdown_gets_a_final_line) ... ok
+test_stop_during_tool_with_autosave_then_restart (__main__.TestRound4.test_stop_during_tool_with_autosave_then_restart) ... ok
+test_timeout_strings_and_duplicate_ids_on_cancel (__main__.TestRound4.test_timeout_strings_and_duplicate_ids_on_cancel) ... ok
+test_autosave_still_goes_to_the_default_dir (__main__.TestRound5.test_autosave_still_goes_to_the_default_dir) ... ok
+test_load_refused_when_busy_and_bad_saves_change_nothing (__main__.TestRound5.test_load_refused_when_busy_and_bad_saves_change_nothing) ... ok
+test_no_cap_and_cancel_stops_an_endless_turn (__main__.TestRound5.test_no_cap_and_cancel_stops_an_endless_turn) ... ok
+test_relative_dirs_tool_vs_socket_and_ctl_in (__main__.TestRound5.test_relative_dirs_tool_vs_socket_and_ctl_in) ... ok
+test_save_dir_load_and_no_load_options (__main__.TestRound5.test_save_dir_load_and_no_load_options) ... ok
+test_save_to_dir_and_load_round_trip (__main__.TestRound5.test_save_to_dir_and_load_round_trip) ... ok
+test_tools_run_in_cwd (__main__.TestRound5.test_tools_run_in_cwd) ... ok
+test_def_file_and_directory_forms (__main__.TestRound6.test_def_file_and_directory_forms) ... ok
+test_kill9_then_restart_takes_over (__main__.TestRound6.test_kill9_then_restart_takes_over) ... ok
+test_marker_links_and_clean_stop (__main__.TestRound6.test_marker_links_and_clean_stop) ... ok
+test_per_process_dir_fallback_and_refusals (__main__.TestRound6.test_per_process_dir_fallback_and_refusals) ... ok
+test_second_agent_in_the_same_folder (__main__.TestRound6.test_second_agent_in_the_same_folder) ... ok
+test_second_agent_on_a_terminal (__main__.TestRound6.test_second_agent_on_a_terminal) ... ok
+test_startup_rules_and_precedence (__main__.TestRound6.test_startup_rules_and_precedence) ... ok
+test_zero_file_ops_in_both_directories (__main__.TestRound6.test_zero_file_ops_in_both_directories) ... ok
+test_autosave_only_when_dirty (__main__.TestSave.test_autosave_only_when_dirty) ... ok
+test_autosave_option_and_saved_on_every_clean_stop (__main__.TestSave.test_autosave_option_and_saved_on_every_clean_stop) ... ok
+test_half_written_broken_and_old_format_save_files (__main__.TestSave.test_half_written_broken_and_old_format_save_files) ... ok
+test_no_save_restart_starts_empty (__main__.TestSave.test_no_save_restart_starts_empty) ... ok
+test_save_kill_restart_restores (__main__.TestSave.test_save_kill_restart_restores) ... ok
+test_failed_turns_keep_their_work (__main__.TestToolLoop.test_failed_turns_keep_their_work) ... ok
+test_shell_read_write_edit (__main__.TestToolLoop.test_shell_read_write_edit) ... ok
+test_shell_timeout_cap_fifo_and_background (__main__.TestToolLoop.test_shell_timeout_cap_fifo_and_background) ... ok
+test_malformed_requests_and_idle_connections (__main__.TestTools.test_malformed_requests_and_idle_connections) ... ok
+test_out_tools_and_closed_stdout (__main__.TestTools.test_out_tools_and_closed_stdout) ... ok
+test_reply_on_same_connection (__main__.TestTools.test_reply_on_same_connection) ... ok
+test_say_ask_ctl_tools (__main__.TestTools.test_say_ask_ctl_tools) ... ok
+test_state_answers_during_slow_model_call (__main__.TestTools.test_state_answers_during_slow_model_call) ... ok
+test_three_concurrent_asks_in_order (__main__.TestTools.test_three_concurrent_asks_in_order) ... ok
+test_tool_arguments_and_input (__main__.TestTools.test_tool_arguments_and_input) ... ok
+test_tools_from_odd_places (__main__.TestTools.test_tools_from_odd_places) ... ok
+
+----------------------------------------------------------------------
+Ran 68 tests in 104.362s
+
+OK
+== tests/test_call.py
+test_client_does_what_the_lines_say (__main__.TestCall.test_client_does_what_the_lines_say) ... ok
+test_generic_request_lines (__main__.TestCall.test_generic_request_lines) ... ok
+test_gone_when_the_caller_hangs_up (__main__.TestCall.test_gone_when_the_caller_hangs_up) ... ok
+test_lazy_stdin_and_prompt_over_the_socket (__main__.TestCall.test_lazy_stdin_and_prompt_over_the_socket) ... ok
+test_older_forms_answer_as_before (__main__.TestCall.test_older_forms_answer_as_before) ... ok
+test_pipe_calls (__main__.TestCall.test_pipe_calls) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.582s
+
+OK
+== tests/test_conv_settings.py
+test_turns_messages_size_and_replace (__main__.TestConv.test_turns_messages_size_and_replace) ... ok
+test_parts_in_the_save_and_unknown_ones (__main__.TestSavedParts.test_parts_in_the_save_and_unknown_ones) ... ok
+test_a_brain_that_cannot_be_made_undoes_the_change (__main__.TestSettings.test_a_brain_that_cannot_be_made_undoes_the_change) ... ok
+test_get_set_unset_reset_layers (__main__.TestSettings.test_get_set_unset_reset_layers) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.109s
+
+OK
+== tests/test_events.py
+test_failing_listener_is_one_log_line (__main__.TestEvents.test_failing_listener_is_one_log_line) ... ok
+test_only_tool_before_can_block (__main__.TestEvents.test_only_tool_before_can_block) ... ok
+test_order_of_one_turn (__main__.TestEvents.test_order_of_one_turn) ... ok
+test_tool_before_blocks (__main__.TestEvents.test_tool_before_blocks) ... ok
+test_turn_end_statuses_conv_changed_and_stop (__main__.TestEvents.test_turn_end_statuses_conv_changed_and_stop) ... ok
+test_unknown_event_name_is_refused (__main__.TestEvents.test_unknown_event_name_is_refused) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.429s
+
+OK
+== tests/test_example.py
+test_note_part (__main__.TestExample.test_note_part) ... ok
+test_readme_shows_this_code (__main__.TestExample.test_readme_shows_this_code) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.369s
+
+OK
+== tests/test_loop.py
+test_cancel_and_stop_while_paused (__main__.TestLoop.test_cancel_and_stop_while_paused) ... ok
+test_enqueue_job_busy_result_exclusive (__main__.TestLoop.test_enqueue_job_busy_result_exclusive) ... ok
+test_http_brain_keeps_usage (__main__.TestLoop.test_http_brain_keeps_usage) ... ok
+test_pause_between_steps_and_resume (__main__.TestLoop.test_pause_between_steps_and_resume) ... ok
+test_pause_on_ctl_in_waits_before_the_next_turn (__main__.TestLoop.test_pause_on_ctl_in_waits_before_the_next_turn) ... ok
+test_usage (__main__.TestLoop.test_usage) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 5.974s
+
+OK
+== tests/test_registry.py
+test_a_part_adds_a_tool_a_pipe_help_and_description (__main__.TestRegistry.test_a_part_adds_a_tool_a_pipe_help_and_description) ... ok
+test_broken_parts_name_their_file (__main__.TestRegistry.test_broken_parts_name_their_file) ... ok
+test_main_does_not_start_with_a_broken_part (__main__.TestRegistry.test_main_does_not_start_with_a_broken_part)
+agentd's own parts folder is fixed; a wrapper points core.parts at another folder. ... ok
+test_real_parts_registered (__main__.TestRegistry.test_real_parts_registered) ... ok
+test_refusals_and_order (__main__.TestRegistry.test_refusals_and_order) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.700s
+
+OK
+== bench (in-process fake brain)
+ask raw socket median ms (n=50)        0.631
+ask tool median ms (n=50)              51.055
+state raw socket median ms (n=50)      0.711
+state.out tool median ms (n=50)        53.142
+say.in write -> turn start ms (n=50)   0.337
+bob after bench (nothing saved)        .aos ask ctl ctl.in history.out say say.in sock state.out
+== e2e (agentd process + fakellm.py over HTTP)
+fake endpoint                                "http://127.0.0.1:45861/v1"
+per-process dir                              "xdg/aos/proc/789365"
+agent dir after start                        ["proc", "running", "use"]
+ask without tool: answer                     "fake: NOTOOL first question"
+ask with tool call: answer                   "after tool: {\"exit_code\": 0, \"stdout\": \"tool-ran\\n\", \"stderr\": \"\"}"
+turn: bob inotify events                     0
+turn: bob ops (no MODIFY)                    0
+turn: agentdir inotify events                0
+turn: agentdir ops (no MODIFY)               0
+turn: run inotify events                     0
+turn: run ops (no MODIFY)                    0
+turn: outside inotify events                 0
+turn: outside ops (no MODIFY)                0
+turn: bob events                             []
+turn: agent dir events                       []
+turn: run dir events                         []
+turn: /tmp and ~ events (any process)        []
+turn: agent write_bytes / write syscalls     [0, 3]
+turn: seconds                                0.092
+turn: model calls / processes started        [2, 1]
+CHECK one turn = 2 model calls + 1 shell     ok
+CHECK one turn: 0 events in bob              ok
+CHECK one turn: 0 events in .aos/agent       ok
+CHECK one turn: 0 events in the rest of the run dir ok
+CHECK one turn: agent write_bytes 0          ok
+CHECK one turn: no save file                 ok
+save: bob inotify events                     0
+save: bob ops (no MODIFY)                    0
+save: agentdir inotify events                6
+save: agentdir ops (no MODIFY)               1
+save: run inotify events                     0
+save: run ops (no MODIFY)                    0
+save: outside inotify events                 0
+save: outside ops (no MODIFY)                0
+save: bob events                             []
+save: agent dir events                       ["CREATE .saved.jsonl.tmp", "MODIFY .saved.jsonl.tmp", "ATTRIB .saved.jsonl.tmp", "CLOSE_WRITE .saved.jsonl.tmp", "MOVED_FROM .saved.jsonl.tmp", "MOVED_TO saved.jsonl"]
+save: run dir events                         []
+save: /tmp and ~ events (any process)        []
+save: agent write_bytes / write syscalls     [4096, 1]
+save: output                                 "saved 3 turns to .aos/agent/saved.jsonl (1949 bytes)"
+save: file bytes                             1949
+CHECK one save = 1 replace in .aos/agent, nothing else ok
+autosave: bob inotify events                 0
+autosave: bob ops (no MODIFY)                0
+autosave: agentdir inotify events            6
+autosave: agentdir ops (no MODIFY)           1
+autosave: run inotify events                 0
+autosave: run ops (no MODIFY)                0
+autosave: outside inotify events             0
+autosave: outside ops (no MODIFY)            0
+autosave: bob events                         []
+autosave: agent dir events                   ["CREATE .saved.jsonl.tmp", "MODIFY .saved.jsonl.tmp", "ATTRIB .saved.jsonl.tmp", "CLOSE_WRITE .saved.jsonl.tmp", "MOVED_FROM .saved.jsonl.tmp", "MOVED_TO saved.jsonl"]
+autosave: run dir events                     []
+autosave: /tmp and ~ events (any process)    []
+autosave: agent write_bytes / write syscalls [4096, 1]
+autosave: saves during 1 turn + 7 s          1
+CHECK autosave: one write for one turn       ok
+idle autosave setting                        5.0
+idle seconds                                 30.0
+idle agent CPU ns (schedstat)                0
+idle agent threads before/after              [1, 1]
+idle processes started / saves / model calls [0, 0, 0]
+idle: bob / .aos/agent / run dir / (/tmp and ~, any process) events [0, 0, 0, 4]
+CHECK idle: 0 events in bob                  ok
+CHECK idle: 0 events in .aos/agent           ok
+CHECK idle: 0 events in the rest of the run dir ok
+CHECK idle: one thread, nothing started, nothing saved ok
+CHECK idle: CPU under 1 ms in 30 s           ok
+sayin: bob inotify events                    2
+sayin: bob ops (no MODIFY)                   1
+sayin: agentdir inotify events               0
+sayin: agentdir ops (no MODIFY)              0
+sayin: run inotify events                    0
+sayin: run ops (no MODIFY)                   0
+sayin: outside inotify events                0
+sayin: outside ops (no MODIFY)               0
+sayin: bob events                            ["MODIFY say.in", "CLOSE_WRITE say.in"]
+sayin: agent dir events                      []
+sayin: run dir events                        []
+sayin: /tmp and ~ events (any process)       []
+sayin: agent write_bytes / write syscalls    [0, 0]
+say.in one delivery -> turn start ms         1.96
+say.in -> turn start median ms (n=10)        1.11
+say.in -> turn start min/max ms              [0.81, 7.72]
+ask tool, HTTP fake model, median ms (n=10)  47.99
+ask raw socket, HTTP fake model, median ms (n=50) 5.106
+HTTP call alone, no agent, median ms (n=50)  4.147
+state.out tool median ms (n=50)              49.01
+state raw socket median ms (n=50)            0.571
+agent threads at the end                     1
+CHECK agent stays one thread                 ok
+stop                                         "stopped"
+agent exit code                              0
+CHECK clean exit                             ok
+per-process dir after stop                   false
+agent dir after stop                         ["saved.jsonl"]
+CHECK per-process dir removed                ok
+CHECK marker and links removed, save kept    ok
+e2e OK; logs in ~/.aos/scratch/agent-sock-1202/round7/e2e
+SUMMARY files over 300 lines none, unit tests OK, e2e OK
+rc=0

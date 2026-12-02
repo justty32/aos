@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""run.py - run everything for agent-sock-1202: unit tests, in-process latency bench, and (with --e2e) the end-to-end run against fakellm.py."""
+"""run.py - run everything for agent-sock-1202: the 300-line check, the unit tests (test_agentd.py and every
+tests/test_*.py), the in-process latency bench, and (with --e2e) the end-to-end run against fakellm.py."""
 import argparse
+import glob
 import asyncio
 import json
 import os
@@ -13,15 +15,19 @@ import threading
 import time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
-S = os.environ.get("AGENTD_SCRATCH") or os.path.expanduser("~/.aos/scratch/agent-sock-1202/round6")
+S = os.environ.get("AGENTD_SCRATCH") or os.path.expanduser("~/.aos/scratch/agent-sock-1202/round7")
 sys.dont_write_bytecode = True                        # no __pycache__ in the repo
 sys.path.insert(0, HERE)
-import agentd  # noqa: E402
+import core.text  # noqa: E402
+from core.agent import Agent  # noqa: E402
+from core.brain_fake import FakeBrain  # noqa: E402
+MAX_LINES = 300
+LONG_OK = {"test_agentd.py"}                          # split by someone else next (see 架構.md)
 
 
 def bench(n):
     """ask / state round trips against an in-process agent with the fake brain (no model cost)."""
-    agentd.log = lambda msg: None
+    core.text.quiet = True
     os.makedirs(S, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="bench-", dir=S) as tmp:
         d = os.path.join(tmp, "bob")
@@ -30,8 +36,8 @@ def bench(n):
         def stamp(messages, tools):
             started.append(time.monotonic())
             return {"content": "ok"}
-        brain = agentd.FakeBrain()
-        agent = agentd.Agent(d, brain, cwd=tmp)        # --dir mode: d is the per-process directory, tmp the work area
+        brain = FakeBrain()
+        agent = Agent(d, brain, cwd=tmp)        # --dir mode: d is the per-process directory, tmp the work area
         agent.setup()
         th = threading.Thread(target=lambda: asyncio.run(agent.serve()), daemon=True)
         th.start()
@@ -87,6 +93,25 @@ def bench(n):
         print("%-38s %s" % ("bob after bench (nothing saved)", " ".join(names)))
 
 
+def too_long():
+    """Every .py here over MAX_LINES lines (test_agentd.py excepted) -> [(path, lines)]; prints them all."""
+    bad = []
+    for root, dirs, files in os.walk(HERE):
+        dirs[:] = [d for d in dirs if d not in ("__pycache__", "results", ".git")]
+        for f in sorted(files):
+            if f.endswith(".py"):
+                p = os.path.join(root, f)
+                with open(p, "rb") as fh:
+                    n = fh.read().count(b"\n")
+                rel = os.path.relpath(p, HERE)
+                over = n > MAX_LINES and rel not in LONG_OK
+                print("%-28s %5d%s" % (rel, n, "  OVER %d" % MAX_LINES if over else
+                                       ("  (allowed for now)" if n > MAX_LINES else "")))
+                if over:
+                    bad.append((rel, n))
+    return bad
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--e2e", action="store_true", help="also run e2e.py (agent as its own process against fakellm.py)")
@@ -94,16 +119,29 @@ def main():
     a = ap.parse_args()
     sys.stdout.reconfigure(line_buffering=True)
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
-    r = subprocess.run([sys.executable, os.path.join(HERE, "test_agentd.py")], timeout=900, env=env)
+    print("== .py files and their lines (at most %d each)" % MAX_LINES)
+    long_files = too_long()
+    failed = []
+    for t in [os.path.join(HERE, "test_agentd.py")] + sorted(glob.glob(os.path.join(HERE, "tests", "test_*.py"))):
+        print("== %s" % os.path.relpath(t, HERE))
+        if subprocess.run([sys.executable, t], timeout=900, env=env).returncode != 0:
+            failed.append(os.path.relpath(t, HERE))
+    try:
+        os.rmdir(os.environ.get("AGENTD_TEST_TMP") or os.path.join(tempfile.gettempdir(), "agentd-tests-%d"
+                                                                    % os.getuid()))
+    except OSError:
+        pass                                          # not empty or not there
     print("== bench (in-process fake brain)")
     bench(a.n)
-    rc = r.returncode
+    e2e = 0
     if a.e2e:
         print("== e2e (agentd process + fakellm.py over HTTP)")
-        rc = rc or subprocess.run([sys.executable, os.path.join(HERE, "e2e.py")], timeout=900, env=env).returncode
-    print("SUMMARY unit tests %s%s" % ("OK" if r.returncode == 0 else "FAILED", "" if not a.e2e else
-                                       ", e2e %s" % ("OK" if rc == 0 else "FAILED")))
-    return rc
+        e2e = subprocess.run([sys.executable, os.path.join(HERE, "e2e.py")], timeout=900, env=env).returncode
+    print("SUMMARY files over %d lines %s, unit tests %s%s" % (
+        MAX_LINES, ", ".join("%s (%d)" % x for x in long_files) or "none",
+        "OK" if not failed else "FAILED: " + ", ".join(failed),
+        "" if not a.e2e else ", e2e %s" % ("OK" if e2e == 0 else "FAILED")))
+    return 1 if long_files or failed or e2e else 0
 
 
 if __name__ == "__main__":

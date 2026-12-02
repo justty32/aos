@@ -14,8 +14,11 @@ import sys
 import time
 import urllib.parse
 
+sys.dont_write_bytecode = True                        # no __pycache__ in the repo
+from e2e_ops import cpu_ticks, ops, proc_io, run_ns  # noqa: E402
+
 HERE = os.path.dirname(os.path.realpath(__file__))
-S = os.environ.get("AGENTD_SCRATCH") or os.path.expanduser("~/.aos/scratch/agent-sock-1202/round6")
+S = os.environ.get("AGENTD_SCRATCH") or os.path.expanduser("~/.aos/scratch/agent-sock-1202/round7")
 ap = argparse.ArgumentParser()
 ap.add_argument("--run", default=os.path.join(S, "e2e"), help="throwaway run directory (wiped first)")
 ap.add_argument("--idle-s", type=float, default=30)
@@ -63,22 +66,6 @@ def tool(name, *args, timeout=60):
     return r.stdout, time.monotonic() - t0
 
 
-def proc_io(pid):
-    with open("/proc/%d/io" % pid) as f:
-        return {k: int(v) for k, v in (line.split(": ") for line in f)}
-
-
-def cpu_ticks(pid):
-    with open("/proc/%d/stat" % pid) as f:
-        fields = f.read().rsplit(")", 1)[1].split()
-    return int(fields[11]) + int(fields[12]), int(fields[17])        # utime+stime, num_threads
-
-
-def run_ns(pid):
-    with open("/proc/%d/schedstat" % pid) as f:                       # time on CPU, nanoseconds
-        return int(f.read().split()[0])
-
-
 def watch(seconds, stopfile, log):
     return subprocess.Popen([sys.executable, os.path.join(HERE, "inowatch.py"), "--mode", "write", "--seconds",
                              str(seconds), "--stop", stopfile, "--out", log, "--flat", "/tmp",
@@ -106,29 +93,6 @@ def events(log):
         if place(p) != "logs":
             rows.append((place(p), m, p))
     return rows
-
-
-def ops(rows):
-    """Logical write operations, same rules as fsm-writes-1202's ops.py, plus MODIFY."""
-    n = collections.Counter()
-    for where, m, p in rows:
-        base, isdir = os.path.basename(p), "ISDIR" in m
-        if "|" in m and not isdir:
-            continue
-        kind = None
-        if m.startswith("MOVED_TO"):
-            kind = "replace"
-        elif m == "CLOSE_WRITE" and not base.startswith("."):
-            kind = "inplace"
-        elif m == "MODIFY":
-            kind = "modify"
-        elif m.startswith("DELETE") and not m.startswith("DELETE_SELF"):
-            kind = "unlink"
-        elif m.startswith("CREATE") and isdir:
-            kind = "mkdir"
-        if kind:
-            n[(where, kind)] += 1
-    return n
 
 
 def watched(name, fn, settle=1.0):

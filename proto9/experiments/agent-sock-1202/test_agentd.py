@@ -19,12 +19,23 @@ import unittest
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.dont_write_bytecode = True                        # no __pycache__ in the repo
 sys.path.insert(0, HERE)
-import agentd  # noqa: E402
 import fakellm  # noqa: E402
+import types  # noqa: E402
+import core.text  # noqa: E402
+from core import agent as _agent, brain_fake, brain_http, definition, errors, fifo, install, main as _main  # noqa
+from core import call as _call, place_agent, place_proc, settings as _settings  # noqa: E402
+# Round 7 split agentd.py into core/ and parts/; the tests below still say agentd.NAME (this namespace).
+agentd = types.SimpleNamespace(
+    Agent=_agent.Agent, FakeBrain=brain_fake.FakeBrain, HttpBrain=brain_http.HttpBrain, BrainError=errors.BrainError,
+    SetupError=errors.SetupError, jline=core.text.jline, proc_start=place_agent.proc_start, main=_main.main,
+    parse_autosave=definition.parse_autosave, MARKER=place_proc.MARKER, MARKER_TEXT=place_proc.MARKER_TEXT,
+    DIR_MODE=place_proc.DIR_MODE, DECL_DIRS=install.DECL_DIRS, MAX_LINE=_call.MAX_LINE,
+    FIFO_FLUSH_S=fifo.FIFO_FLUSH_S, DEFAULT_SYSTEM=_settings.DEFAULT_SYSTEM,
+    TOOL_NAMES=("say", "ask", "ctl", "history.out", "state.out"), FIFO_NAMES=("say.in", "ctl.in"))
 import pty  # noqa: E402
 import atexit  # noqa: E402
 
-agentd.log = lambda msg: None                         # keep the in-process agent quiet
+core.text.quiet = True                                # keep the in-process agent quiet
 
 # where test directories go: $AGENTD_TEST_TMP, else the system temp directory ($TMPDIR, usually /tmp)
 SCRATCH = os.environ.get("AGENTD_TEST_TMP") or os.path.join(tempfile.gettempdir(), "agentd-tests-%d" % os.getuid())
@@ -507,7 +518,7 @@ class TestTools(Base):
         r = self.tool("state.out")
         self.assertEqual(r.returncode, 3)
         self.assertIn("not running", r.stderr)
-        self.assertEqual(self.tool("say").returncode, 2)
+        self.assertEqual(self.tool("say").returncode, 3)    # round 7: usage is the agent's to check
 
     def test_out_tools_and_closed_stdout(self):
         with InProc(self.d, agentd.FakeBrain()):
@@ -731,10 +742,10 @@ class TestSave(Base):
             a = ip.agent
             time.sleep(1.5)
             self.assertFalse(os.path.exists(sf))                       # nothing new: nothing written
-            self.assertIsNone(a.autosave_handle)                        # and no timer armed
+            self.assertIsNone(a.parts["ctl_save"].handle)                        # and no timer armed
             self.tool("ask", "one")
             wait_for(lambda: os.path.exists(sf), 5, "first autosave")
-            self.assertIsNone(a.autosave_handle)
+            self.assertIsNone(a.parts["ctl_save"].handle)
             with Watch(self.d, os.path.join(self.tmp, "idle.tsv")) as w:
                 time.sleep(2.5)                                         # more than two periods, clean
             self.assertEqual(w.events(), [])
@@ -752,11 +763,11 @@ class TestSave(Base):
             time.sleep(1.5)
             st = state(self.d)
             self.assertEqual((st["autosaves"], st["dirty"], st["autosave"]), (2, True, None))
-            self.assertIsNone(a.autosave_handle)
+            self.assertIsNone(a.parts["ctl_save"].handle)
             ctl(self.d, "autosave 30")
-            self.assertIsNotNone(a.autosave_handle)                     # dirty: one timer
+            self.assertIsNotNone(a.parts["ctl_save"].handle)                     # dirty: one timer
             ctl(self.d, "save")
-            self.assertIsNone(a.autosave_handle)                        # saved by hand: timer gone
+            self.assertIsNone(a.parts["ctl_save"].handle)                        # saved by hand: timer gone
             self.tool("ask", "last")
             out = ctl(self.d, "stop")[-1]                               # autosave on + dirty: saved on stop
             self.assertEqual((out["status"], out["saved"]), ("stopped", True))
@@ -963,7 +974,7 @@ class TestToolLoop(Base):
             self.assertLess(time.monotonic() - t0, 5)
             tools = [h["msg"]["content"] for h in dump(self.d) if h["msg"]["role"] == "tool"]
             self.assertLessEqual(len(os.listdir("/proc/self/fd")), fd0)       # no pipe kept open
-            self.assertEqual(ip.agent.spawned, 5)
+            self.assertEqual(ip.agent.parts["shell"].spawned, 5)
         t = json.loads(tools[0])
         self.assertEqual(t["exit_code"], None)
         self.assertIn("killed after 0.5 s", t["timed_out"])
@@ -1368,8 +1379,9 @@ class TestRound4(Base):
         """A script that patches agentd before running its main(), for faults that need a hook."""
         path = os.path.join(self.tmp, "wrap.py")
         with open(path, "w") as f:
-            f.write("import os, signal, stat, sys, time\nsys.path.insert(0, %r)\nimport agentd\n%s\n"
-                    "sys.argv[0] = 'agentd.py'\nsys.exit(agentd.main())\n" % (HERE, body))
+            f.write("import os, signal, stat, sys, time\nsys.dont_write_bytecode = True\nsys.path.insert(0, %r)\n"
+                    "import core.agent, core.install, core.main, core.place_proc\n%s\n"
+                    "sys.argv[0] = 'agentd.py'\nsys.exit(core.main.main())\n" % (HERE, body))
         return [sys.executable, path, "--dir", self.d, "--brain", "echo"]
 
     # ---- M1
@@ -1571,7 +1583,7 @@ class TestRound4(Base):
         fail = self.wrapper(
             "real = os.fchmod\n"
             "def fake(fd, mode):\n"
-            "    if mode == agentd.DIR_MODE and stat.S_ISDIR(os.fstat(fd).st_mode) and not os.environ.get('DONE'):\n"
+            "    if mode == core.place_proc.DIR_MODE and stat.S_ISDIR(os.fstat(fd).st_mode) and not os.environ.get('DONE'):\n"
             "        os.environ['DONE'] = '1'\n"
             "        raise PermissionError(1, 'Operation not permitted')\n"
             "    return real(fd, mode)\n"
@@ -1585,7 +1597,7 @@ class TestRound4(Base):
         noop = self.wrapper(
             "real = os.fchmod\n"
             "def fake(fd, mode):\n"
-            "    if mode == agentd.DIR_MODE and stat.S_ISDIR(os.fstat(fd).st_mode):\n"
+            "    if mode == core.place_proc.DIR_MODE and stat.S_ISDIR(os.fstat(fd).st_mode):\n"
             "        return None\n"
             "    return real(fd, mode)\n"
             "os.fchmod = fake\n")
@@ -1601,12 +1613,12 @@ class TestRound4(Base):
             self.assertIs(state(self.d)["dir_read_only"], True)
 
     def test_signals_while_starting(self):
-        slow = self.wrapper("orig = agentd.Agent._install_tools\n"
+        slow = self.wrapper("orig = core.install.install_tools\n"
                             "def slow(self):\n"
                             "    open(os.path.join(os.path.dirname(self.dir), 'in-setup'), 'w').close()\n"
                             "    time.sleep(3)\n"
                             "    return orig(self)\n"
-                            "agentd.Agent._install_tools = slow\n")
+                            "core.install.install_tools = slow\n")
         p = subprocess.Popen(slow, env=ENV, stderr=subprocess.PIPE, text=True)
         self.procs.append(p)
         wait_for(lambda: os.path.exists(os.path.join(self.tmp, "in-setup")), 10, "setup")
@@ -1618,12 +1630,12 @@ class TestRound4(Base):
         self.assertEqual(sorted(os.listdir(self.d)), [".aos"])           # no sock, no pipes
         self.assertEqual(os.listdir(self.ad), [])                       # no marker, no links
         self.assertEqual(stat.S_IMODE(os.stat(self.d).st_mode), 0o500)
-        late = self.wrapper("orig = agentd.Agent.serve\n"                # between setup and serving
+        late = self.wrapper("orig = core.agent.Agent.serve\n"            # between setup and serving
                             "async def slow(self):\n"
                             "    open(os.path.join(os.path.dirname(self.dir), 'set-up'), 'w').close()\n"
                             "    time.sleep(2)\n"
                             "    return await orig(self)\n"
-                            "agentd.Agent.serve = slow\n")
+                            "core.agent.Agent.serve = slow\n")
         p = subprocess.Popen(late, env=ENV, stderr=subprocess.PIPE, text=True)
         self.procs.append(p)
         wait_for(lambda: os.path.exists(os.path.join(self.tmp, "set-up")), 10, "set up")
@@ -1654,7 +1666,7 @@ class TestRound4(Base):
             await asyncio.sleep(0.1)
             await agent.begin_stop("test")
             w = W()
-            await agent._ctl("stop", None, w)
+            await agent.server.request(_call.Call("ctl", ["stop"], writer=w, legacy=True))
             await serving
             return w.data
         self.assertEqual(json.loads(asyncio.run(go()))["status"], "stopped")
@@ -1668,7 +1680,7 @@ class TestRound4(Base):
             self.assertEqual(state(self.d)["save_errors"], 2)
             os.chmod(self.ad, 0o700)
             wait_for(lambda: state(self.d)["autosaves"] == 1, 10, "the save once it works again")
-        self.assertRaises(ValueError, agentd.parse_ctl, "autosave 0.5")
+        self.assertRaises(ValueError, agentd.parse_autosave, "0.5")
 
 
 class Endless:
@@ -1785,7 +1797,7 @@ class TestRound5(Base):
             self.tool("ask", "six")
             out = ctl(self.d, "save " + os.path.join(self.ad, "."))[-1]
             self.assertEqual((out["file"], out["dirty"]), (".aos/agent/saved.jsonl", False))
-            self.assertIsNone(ip.agent.autosave_handle)
+            self.assertIsNone(ip.agent.parts["ctl_save"].handle)
 
     def test_load_refused_when_busy_and_bad_saves_change_nothing(self):
         other = os.path.join(self.tmp, "other")
