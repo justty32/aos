@@ -1,0 +1,109 @@
+test_layout_and_permissions (__main__.TestBasics.test_layout_and_permissions) ... ok
+test_malformed_requests (__main__.TestBasics.test_malformed_requests) ... ok
+test_out_tools_from_other_cwd (__main__.TestBasics.test_out_tools_from_other_cwd) ... ok
+test_reply_on_same_connection (__main__.TestBasics.test_reply_on_same_connection) ... ok
+test_say_ask_ctl_tools (__main__.TestBasics.test_say_ask_ctl_tools) ... ok
+test_state_answers_during_slow_model_call (__main__.TestBasics.test_state_answers_during_slow_model_call) ... ok
+test_three_concurrent_asks_in_order (__main__.TestBasics.test_three_concurrent_asks_in_order) ... ok
+test_tools_from_other_cwd_and_absolute_path (__main__.TestBasics.test_tools_from_other_cwd_and_absolute_path) ... ok
+test_aos_llm_backend_and_dies_mid_turn (__main__.TestLifecycle.test_aos_llm_backend_and_dies_mid_turn) ... ok
+test_not_a_socket_is_left_alone (__main__.TestLifecycle.test_not_a_socket_is_left_alone) ... ok
+test_second_instance_refused (__main__.TestLifecycle.test_second_instance_refused) ... ok
+test_sigkill_leaves_no_child (__main__.TestLifecycle.test_sigkill_leaves_no_child) ... ok
+test_sigterm (__main__.TestLifecycle.test_sigterm) ... ok
+test_stale_socket (__main__.TestLifecycle.test_stale_socket) ... ok
+test_stop_aborts_turn_and_drops_queue (__main__.TestLifecycle.test_stop_aborts_turn_and_drops_queue) ... ok
+test_zero_file_ops_across_turns (__main__.TestNoWrites.test_zero_file_ops_across_turns) ... ok
+test_ctl_in_delivery_and_refusals (__main__.TestPipes.test_ctl_in_delivery_and_refusals) ... ok
+test_idle_cpu_with_pipes_open (__main__.TestPipes.test_idle_cpu_with_pipes_open) ... ok
+test_leftover_pipe_on_start (__main__.TestPipes.test_leftover_pipe_on_start) ... ok
+test_say_in_delivery (__main__.TestPipes.test_say_in_delivery) ... ok
+test_autosave_only_when_dirty (__main__.TestSave.test_autosave_only_when_dirty) ... ok
+test_autosave_option_on_start (__main__.TestSave.test_autosave_option_on_start) ... ok
+test_half_written_and_broken_save_file (__main__.TestSave.test_half_written_and_broken_save_file) ... ok
+test_no_save_restart_starts_empty (__main__.TestSave.test_no_save_restart_starts_empty) ... ok
+test_save_kill_restart_restores (__main__.TestSave.test_save_kill_restart_restores) ... ok
+test_brain_error_fails_turn_only (__main__.TestToolLoop.test_brain_error_fails_turn_only) ... ok
+test_broken_model_reply_fails_turn_only (__main__.TestToolLoop.test_broken_model_reply_fails_turn_only) ... ok
+test_round_cap (__main__.TestToolLoop.test_round_cap) ... ok
+test_shell_read_write_edit (__main__.TestToolLoop.test_shell_read_write_edit) ... ok
+test_shell_timeout_cap_and_fifo (__main__.TestToolLoop.test_shell_timeout_cap_and_fifo) ... ok
+
+----------------------------------------------------------------------
+Ran 30 tests in 19.268s
+
+OK
+== bench (in-process fake brain)
+ask raw socket median ms (n=50)        0.589
+ask tool median ms (n=50)              45.909
+state raw socket median ms (n=50)      0.308
+state.out tool median ms (n=50)        47.264
+say.in write -> turn start ms (n=50)   0.188
+bob after bench (nothing saved)        .aos ask ctl ctl.in history.out say say.in sock state.out
+== e2e (aos-llm + fake-brain llm kernel)
+ask without tool: answer           "plain answer"
+ask without tool: seconds          1.152
+ask with tool call: answer         "FAKE ANSWER to: RUNTOOL please (tool said: {\"exit_code\": 0, \"stdout\": \"tool-ran\\n\", \"stderr\": \"\"})"
+ask with tool call: seconds        2.668
+turn bob raw inotify events        0
+turn bob ops (no MODIFY)           0
+turn bob ops (with MODIFY)         0
+turn kernel raw inotify events     275
+turn kernel ops (no MODIFY)        93
+turn kernel ops (with MODIFY)      124
+turn bob events                    []
+turn: seconds                      2.364
+turn: save file exists             false
+save bob raw inotify events        6
+save bob ops (no MODIFY)           1
+save bob ops (with MODIFY)         2
+save kernel raw inotify events     5
+save kernel ops (no MODIFY)        0
+save kernel ops (with MODIFY)      0
+save bob events                    ["CREATE .saved.jsonl.tmp", "MODIFY .saved.jsonl.tmp", "ATTRIB .saved.jsonl.tmp", "CLOSE_WRITE .saved.jsonl.tmp", "MOVED_FROM .saved.jsonl.tmp", "MOVED_TO saved.jsonl"]
+save: output                       "saved 3 turns to saved.jsonl (1820 bytes)"
+save: file bytes                   1820
+autosave bob raw inotify events    6
+autosave bob ops (no MODIFY)       1
+autosave bob ops (with MODIFY)     2
+autosave kernel raw inotify events 162
+autosave kernel ops (no MODIFY)    47
+autosave kernel ops (with MODIFY)  64
+autosave bob events                ["CREATE .saved.jsonl.tmp", "MODIFY .saved.jsonl.tmp", "ATTRIB .saved.jsonl.tmp", "CLOSE_WRITE .saved.jsonl.tmp", "MOVED_FROM .saved.jsonl.tmp", "MOVED_TO saved.jsonl"]
+autosave: saves during 1 turn + 7 s 1
+autosave: dirty after              false
+idle autosave setting              5.0
+idle seconds                       30.0
+idle agent CPU seconds             0.0
+idle agent CPU ns (schedstat)      0
+idle agent threads before/after    [1, 1]
+idle processes spawned by agent    0
+idle saves                         0
+idle forks on whole machine        5581
+idle bob raw inotify events        0
+idle bob ops (no MODIFY)           0
+idle bob ops (with MODIFY)         0
+idle kernel raw inotify events     74
+idle kernel ops (no MODIFY)        0
+idle kernel ops (with MODIFY)      0
+sayin bob raw inotify events       2
+sayin bob ops (no MODIFY)          1
+sayin bob ops (with MODIFY)        2
+sayin kernel raw inotify events    143
+sayin kernel ops (no MODIFY)       47
+sayin kernel ops (with MODIFY)     63
+sayin bob events                   ["MODIFY say.in", "CLOSE_WRITE say.in"]
+say.in one delivery -> turn start ms 15.11
+say.in -> turn start median ms (n=10) 5.23
+say.in -> turn start min/max ms    [4.28, 31.13]
+ask via aos-llm median s (n=10)    1.3362
+ask via aos-llm min/max s          [1.2768, 1.4794]
+aos-llm ask alone median s (n=10)  1.3172
+state.out tool median s (n=50)     0.0485
+state raw socket median ms (n=50)  0.281
+stop                               "stopped"
+agent exit code                    0
+sock left behind                   false
+bob after stop                     [".aos", "ask", "ctl", "history.out", "saved.jsonl", "say", "state.out"]
+done; logs in ~/.aos/scratch/agent-sock-1202/e2e
+SUMMARY unit tests OK, e2e OK

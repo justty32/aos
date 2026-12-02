@@ -137,9 +137,45 @@ try:
     out("ask with tool call: answer", answer.strip())
     out("ask with tool call: seconds", round(dt, 3))
 
-    # idle: CPU, threads, spawned processes, file operations
-    time.sleep(2)
-    st0 = json.loads(tool("state")[0])
+    def watched(name, fn, settle=1.0):
+        """Run fn() under inowatch (bob + kernel dirs); return fn's result; print op counts and bob's raw events."""
+        stop = os.path.join(R, name + ".stop")
+        log = os.path.join(R, name + ".tsv")
+        w = watch(300, stop, log)
+        time.sleep(1)
+        res = fn()
+        time.sleep(settle)
+        open(stop, "w").close()
+        w.wait(30)
+        summarize(name, *count(log))
+        out("%s bob events" % name, [" ".join((x[2], os.path.relpath(x[4], BOB))) for x in
+                                     (line.rstrip("\n").split("\t") for line in open(log) if not line.startswith("#"))
+                                     if x[4].startswith(BOB)])
+        return res
+
+    def state():
+        return json.loads(tool("state.out")[0])
+
+    # one turn: 2 model calls + 1 tool call; nothing saved by default
+    answer, dt = watched("turn", lambda: tool("ask", "RUNTOOL again"))
+    out("turn: seconds", round(dt, 3))
+    out("turn: save file exists", os.path.exists(os.path.join(BOB, "saved.jsonl")))
+
+    # one save
+    out("save: output", watched("save", lambda: tool("ctl", "save")[0].strip()))
+    out("save: file bytes", os.path.getsize(os.path.join(BOB, "saved.jsonl")))
+
+    # autosave on: one new turn -> exactly one write, then idle with nothing new
+    tool("ctl", "autosave", "5")
+    s0 = state()
+    watched("autosave", lambda: (tool("ask", "NOTOOL for autosave"), time.sleep(7)))
+    s1 = state()
+    out("autosave: saves during 1 turn + 7 s", s1["autosaves"] - s0["autosaves"])
+    out("autosave: dirty after", s1["dirty"])
+
+    # idle with autosave on and nothing new: CPU, threads, spawned processes, file operations
+    time.sleep(1)
+    st0 = state()
     stop = os.path.join(R, "idle.stop")
     w = watch(a.idle_s + 30, stop, os.path.join(R, "idle.tsv"))
     time.sleep(1)
@@ -152,28 +188,44 @@ try:
     f1, t1 = forks_total(), time.monotonic()
     open(stop, "w").close()
     w.wait(30)
-    st1 = json.loads(tool("state")[0])
+    st1 = state()
     hz = os.sysconf("SC_CLK_TCK")
+    out("idle autosave setting", st1["autosave"])
     out("idle seconds", round(t1 - t0, 2))
     out("idle agent CPU seconds", (c1 - c0) / hz)
     out("idle agent CPU ns (schedstat)", n1 - n0)
     out("idle agent threads before/after", [th0, th1])
     out("idle processes spawned by agent", st1["spawned"] - st0["spawned"])
+    out("idle saves", st1["saves"] - st0["saves"])
     out("idle forks on whole machine", f1 - f0)
     summarize("idle", *count(os.path.join(R, "idle.tsv")))
+    tool("ctl", "autosave", "off")
 
-    # one turn: 2 model calls + 1 tool call
-    lines0 = sum(1 for _ in open(os.path.join(BOB, "history.jsonl")))
-    stop = os.path.join(R, "turn.stop")
-    w = watch(120, stop, os.path.join(R, "turn.tsv"))
-    time.sleep(1)
-    answer, dt = tool("ask", "RUNTOOL again")
-    time.sleep(1)
-    open(stop, "w").close()
-    w.wait(30)
-    out("turn: seconds", round(dt, 3))
-    out("turn: history lines appended", sum(1 for _ in open(os.path.join(BOB, "history.jsonl"))) - lines0)
-    summarize("turn", *count(os.path.join(R, "turn.tsv")))
+    # say.in: write one line -> the turn starts (polled on the socket every ~1 ms)
+    def raw_state():
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as c:
+            c.connect(os.path.join(BOB, "sock"))
+            c.sendall(b'{"op": "ctl", "cmd": "state"}\n')
+            return json.loads(c.makefile("rb").readline())
+
+    def via_fifo(i):
+        while raw_state()["stage"] != "idle":
+            time.sleep(0.01)
+        nid = raw_state()["next_id"]
+        t = time.monotonic()
+        fd = os.open(os.path.join(BOB, "say.in"), os.O_WRONLY)
+        os.write(fd, b"NOTOOL via say.in %d\n" % i)
+        os.close(fd)
+        while raw_state()["current"] != nid:
+            time.sleep(0.001)
+        return time.monotonic() - t
+
+    out("say.in one delivery -> turn start ms", round(watched("sayin", lambda: via_fifo(-1), settle=3) * 1000, 2))
+    rtt = [via_fifo(i) for i in range(a.n)]
+    out("say.in -> turn start median ms (n=%d)" % a.n, round(statistics.median(rtt) * 1000, 2))
+    out("say.in -> turn start min/max ms", [round(min(rtt) * 1000, 2), round(max(rtt) * 1000, 2)])
+    while raw_state()["stage"] != "idle":
+        time.sleep(0.05)
 
     # latency
     rtt = [tool("ask", "NOTOOL latency %d" % i)[1] for i in range(a.n)]
@@ -187,20 +239,21 @@ try:
                        env=dict(env, AOS_LLM_KERNEL=KST), timeout=60, check=True)
         rtt.append(time.monotonic() - t)
     out("aos-llm ask alone median s (n=%d)" % a.n, round(statistics.median(rtt), 4))
-    rtt = [tool("state")[1] for i in range(50)]
-    out("state tool median s (n=50)", round(statistics.median(rtt), 4))
+    rtt = [tool("state.out")[1] for i in range(50)]
+    out("state.out tool median s (n=50)", round(statistics.median(rtt), 4))
     rtt = []
     for i in range(50):
         t = time.monotonic()
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as c:
             c.connect(os.path.join(BOB, "sock"))
-            c.sendall(b'{"op": "state"}\n')
+            c.sendall(b'{"op": "ctl", "cmd": "state"}\n')
             c.makefile("rb").read()
         rtt.append(time.monotonic() - t)
     out("state raw socket median ms (n=50)", round(statistics.median(rtt) * 1000, 3))
-    out("stop", tool("stop")[0].strip())
+    out("stop", tool("ctl", "stop")[0].strip())
     out("agent exit code", agent.wait(10))
     out("sock left behind", os.path.exists(os.path.join(BOB, "sock")))
+    out("bob after stop", sorted(os.listdir(BOB)))
 finally:
     for p in procs:
         if p.poll() is None:

@@ -24,7 +24,13 @@ def bench(n):
     os.makedirs(S, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="bench-", dir=S) as tmp:
         d = os.path.join(tmp, "bob")
-        agent = agentd.Agent(d, agentd.FakeBrain(), ws=tmp)
+        started = []                                  # when the brain was first called for a turn
+
+        def stamp(messages, tools):
+            started.append(time.monotonic())
+            return {"content": "ok"}
+        brain = agentd.FakeBrain()
+        agent = agentd.Agent(d, brain, ws=tmp)
         agent.setup()
         th = threading.Thread(target=lambda: asyncio.run(agent.serve()), daemon=True)
         th.start()
@@ -44,21 +50,36 @@ def bench(n):
             fn()
             return time.monotonic() - t
 
-        raw({"op": "state"})
+        def via_fifo():
+            """echo-like write into say.in -> the turn's first brain call."""
+            brain.script.append(stamp)
+            k = len(started)
+            t = time.monotonic()
+            fd = os.open(os.path.join(d, "say.in"), os.O_WRONLY)
+            os.write(fd, b"q\n")
+            os.close(fd)
+            while len(started) == k:
+                time.sleep(0.0002)
+            return started[k] - t
+
+        state = {"op": "ctl", "cmd": "state"}
+        raw(state)
         res = {
             "ask raw socket median ms (n=%d)" % n: [timed(lambda: raw({"op": "ask", "text": "q"})) for _ in range(n)],
             "ask tool median ms (n=%d)" % n: [timed(lambda: subprocess.run([os.path.join(d, "ask"), "q"],
                                                                            capture_output=True)) for _ in range(n)],
-            "state raw socket median ms (n=%d)" % n: [timed(lambda: raw({"op": "state"})) for _ in range(n)],
-            "state tool median ms (n=%d)" % n: [timed(lambda: subprocess.run([os.path.join(d, "state")],
-                                                                             capture_output=True)) for _ in range(n)],
+            "state raw socket median ms (n=%d)" % n: [timed(lambda: raw(state)) for _ in range(n)],
+            "state.out tool median ms (n=%d)" % n: [timed(lambda: subprocess.run([os.path.join(d, "state.out")],
+                                                                                 capture_output=True))
+                                                    for _ in range(n)],
+            "say.in write -> turn start ms (n=%d)" % n: [via_fifo() for _ in range(n)],
         }
-        raw({"op": "stop"})
+        names = sorted(os.listdir(d))
+        raw({"op": "ctl", "cmd": "stop"})
         th.join(10)
         for k, v in res.items():
-            print("%-34s %.3f" % (k, statistics.median(v) * 1000))
-        hist = sum(1 for _ in open(os.path.join(d, "history.jsonl")))
-        print("%-34s %d (2 per turn: user, answer)" % ("history lines after bench", hist))
+            print("%-38s %.3f" % (k, statistics.median(v) * 1000))
+        print("%-38s %s" % ("bob after bench (nothing saved)", " ".join(names)))
 
 
 def main():
