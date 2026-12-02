@@ -68,7 +68,7 @@ def clean_env(**kw):
 # The declaration rule (kernel-exec-1129 README, "宣告檔怎麼讀"; 11-30 【擬】): the value is the bytes of the first line,
 # up to the first \n or the end of the file, no stripping; every byte printable ASCII 0x20-0x7e; at most 4096 bytes;
 # not there (ENOENT) or an empty first line = the default; there but not a regular file or not readable = stop.
-# The description: .aos/interfaces/aos/description only, at most 4096 bytes up to the first \n, bytes below 0x20 and
+# The description: .aos/decl/aos/description only, at most 4096 bytes up to the first \n, bytes below 0x20 and
 # 0x7f shown as ?, so is 0xc2 0x80-0x9f; other bytes as they are (first review, 11-30).
 # Files are opened without blocking and checked to be regular files; at most 4097 bytes of path/format are read.
 LINE_MAX = 4096
@@ -85,13 +85,13 @@ def unit(S):
         k = os.path.join(U, name)
         os.makedirs(os.path.join(k, ".aos"), exist_ok=True)
         if entry:
-            wfile(os.path.join(k, ".aos", "exec"), "#!/bin/sh\necho entry ran: \"$@\" K=$AOS_RUN_KERNEL\n", 0o755)
+            wfile(os.path.join(k, ".aos", "kernel", "exec"), "#!/bin/sh\necho entry ran: \"$@\" K=$AOS_RUN_KERNEL\n", 0o755)
         for rel, data in (files or {}).items():
             wfile(os.path.join(k, rel), data)
         return k
 
-    D = ".aos/interfaces/aos/exec/"
-    DESC = ".aos/interfaces/aos/description"
+    D = ".aos/decl/aos/exec/"
+    DESC = ".aos/decl/aos/description"
     k_plain = kern("plain")
     k_rel = kern("rel", {D + "path": "bin/run\n", "bin/run": "x"})
     k_releof = kern("releof", {D + "path": "bin/run", "bin/run": "x"})
@@ -136,7 +136,8 @@ def unit(S):
     k_fmt_tab = kern("fmttab", {D + "format": "a\tb\n"})
     k_noentry = kern("noentry", entry=False)
     k_dangling = kern("dangling", entry=False)
-    os.symlink("nowhere", os.path.join(k_dangling, ".aos", "exec"))
+    os.makedirs(os.path.join(k_dangling, ".aos", "kernel"))
+    os.symlink("nowhere", os.path.join(k_dangling, ".aos", "kernel", "exec"))
     k_bad1 = kern("badutf8first", {D + "path": b"bin/\xff\n"})
     k_bad2 = kern("badutf8later", {D + "path": b"bin/run\n\xe4\xb8\n", "bin/run": "x"})
     k_bad3 = kern("badutf8end", {D + "path": b"bin/run\n\xe4\xb8"})
@@ -242,9 +243,9 @@ def unit(S):
         ("NUL after the first line is not looked at", ["/bin/x", "--kernel", k_relnul2], env, None, "same",
          (0, ["[%s/bin/run]" % k_relnul2])),
         ("empty first line = default", ["/bin/x", "--kernel", k_empty], env, None, "same",
-         (0, ["[%s/.aos/exec]" % k_empty])),
+         (0, ["[%s/.aos/kernel/exec]" % k_empty])),
         ("empty path file = default", ["/bin/x", "--kernel", k_empty0], env, None, "same",
-         (0, ["[%s/.aos/exec]" % k_empty0])),
+         (0, ["[%s/.aos/kernel/exec]" % k_empty0])),
         ("absolute path refused", ["/bin/x", "--kernel", k_abs], env, None, "same",
          (2, ['path: "/abs/entry" must be relative to the kernel'])),
         ("absolute path with ' (no escaping)", ["/bin/x", "--kernel", k_absq], env, None, "same",
@@ -316,7 +317,7 @@ def unit(S):
          "same", (2, ["cannot read %s: Input/output error" % P(k_l1)])),
         # ---- L2: the caller's locale does not change what is missing or the reason
         ("L2 LANG=de: path dangling symlink = default", ["/bin/x", "--kernel", k_dpath], de, None, "same",
-         (0, ["[%s/.aos/exec]" % k_dpath])),
+         (0, ["[%s/.aos/kernel/exec]" % k_dpath])),
         ("L2 LANG=de: format dangling symlink = aos-exec", ["/bin/x", "--kernel", k_dfmt], de, None, "same",
          (0, ["argv:"])),
         ("L2 LANG=de: symlink loop, English reason", ["/bin/x", "--kernel", k_loop], de, None, "same",
@@ -326,14 +327,14 @@ def unit(S):
         ("L2 LANG=de: read error, English reason", ["/bin/x", "--kernel", k_l1], de, None, "same",
          (2, ["cannot read %s: Input/output error" % P(k_l1)])),
         ("L2 LC_MESSAGES=zh_TW: path dangling symlink = default", ["/bin/x", "--kernel", k_dpath], de_msg, None,
-         "same", (0, ["[%s/.aos/exec]" % k_dpath])),
+         "same", (0, ["[%s/.aos/kernel/exec]" % k_dpath])),
         ("L2 LC_MESSAGES=zh_TW: read error, English reason", ["/bin/x", "--kernel", k_l1], de_msg, None, "same",
          (2, ["cannot read %s: Input/output error" % P(k_l1)])),
         # ---- L4: AOS_EXEC_BIN without a slash is a file in the cwd (execve), not a PATH lookup, not an option
         ("L4 AOS_EXEC_BIN without a slash: the file in the cwd, not PATH", ["/bin/x", "--kernel", k_plain],
-         noslash, U, "same", (0, ["argv: [--] [%s/.aos/exec] [/bin/x]" % k_plain])),
+         noslash, U, "same", (0, ["argv: [--] [%s/.aos/kernel/exec] [/bin/x]" % k_plain])),
         ("L4 AOS_EXEC_BIN starting with -: a file, not an option", ["/bin/x", "--kernel", k_plain], dash, U, "same",
-         (0, ["argv: [--] [%s/.aos/exec] [/bin/x]" % k_plain])),
+         (0, ["argv: [--] [%s/.aos/kernel/exec] [/bin/x]" % k_plain])),
         ("description is a folder", ["/bin/x", "--kernel", k_fmt_dirdesc], env, None, "same",
          (2, ["(no description)"])),
         ("format with non-ASCII refused", ["/bin/x", "--kernel", k_fmt_nonascii], env, None, "same",
@@ -356,7 +357,7 @@ def unit(S):
         ("path symlink loop: stop", ["/bin/x", "--kernel", k_loop], env, None, "same",
          (2, ["cannot read %s: Too many levels of symbolic links" % P(k_loop)])),
         ("path dangling symlink = not there = default", ["/bin/x", "--kernel", k_dpath], env, None, "same",
-         (0, ["[%s/.aos/exec]" % k_dpath])),
+         (0, ["[%s/.aos/kernel/exec]" % k_dpath])),
         ("format dangling symlink = not there = aos-exec", ["/bin/x", "--kernel", k_dfmt], env, None, "same",
          (0, ["argv:"])),
         ("path symlink to a file is followed", ["/bin/x", "--kernel", k_lpath], env, None, "same",
@@ -476,16 +477,16 @@ def race(S, n_fast=100, n_sh=50):
     but it must not leave a helper behind when the caller kills it."""
     R = os.path.join(S, "race")
     fake = os.path.join(S, "u", "fake-aos-exec")
-    D = ".aos/interfaces/aos/exec/"
+    D = ".aos/decl/aos/exec/"
     for which in ("path", "description"):
         k = os.path.join(R, which)
-        wfile(os.path.join(k, ".aos", "exec"), "#!/bin/sh\n", 0o755)
+        wfile(os.path.join(k, ".aos", "kernel", "exec"), "#!/bin/sh\n", 0o755)
         if which == "path":
             target = os.path.join(k, D + "path")
-            data = b".aos/exec\n"
+            data = b".aos/kernel/exec\n"
         else:
             wfile(os.path.join(k, D + "format"), "other\n")
-            target = os.path.join(k, ".aos/interfaces/aos/description")
+            target = os.path.join(k, ".aos/decl/aos/description")
             data = b"a description\n"
         wfile(target, data)
         stop = threading.Event()
@@ -615,8 +616,8 @@ def timing(S, n):
         "Python aos-run /usr/bin/true --kernel $AOS_ROOT": [PY, "/usr/bin/true", "--kernel", R],
         "C aos-run /usr/bin/true --kernel $AOS_ROOT": [C, "/usr/bin/true", "--kernel", R],
         "sh aos-run /usr/bin/true --kernel $AOS_ROOT": [SH, "/usr/bin/true", "--kernel", R],
-        "entry directly: $AOS_ROOT/.aos/exec /usr/bin/true": [R + "/.aos/exec", "/usr/bin/true"],
-        "aos-exec $AOS_ROOT/.aos/exec /usr/bin/true": [AOS_EXEC, R + "/.aos/exec", "/usr/bin/true"],
+        "entry directly: $AOS_ROOT/.aos/kernel/exec /usr/bin/true": [R + "/.aos/kernel/exec", "/usr/bin/true"],
+        "aos-exec $AOS_ROOT/.aos/kernel/exec /usr/bin/true": [AOS_EXEC, R + "/.aos/kernel/exec", "/usr/bin/true"],
         "Python aos-run -h (start-up only)": [PY, "-h"],
         "C aos-run -h": [C, "-h"],
         "sh aos-run -h": [SH, "-h"],

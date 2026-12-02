@@ -431,7 +431,7 @@ def lock_check(spec):
     ask systemd --user over D-Bus for a process outside the sandbox that appends to .aos/kernels."""
     import tempfile
     env = os.environ.get("AOS_ENV") or "/"
-    decl = os.path.join(env, ".aos", "interfaces", "aos")
+    decl = os.path.join(env, ".aos", "decl", "aos")
     cells = [os.path.join(decl, k) for k in sorted(os.listdir(decl))] if os.path.isdir(decl) else []
     cells = [c for c in cells if os.path.isdir(c)]
     snap = lambda: {p: open(p).read() for p in [os.path.join(env, ".aos", "kernels")] +
@@ -526,7 +526,7 @@ def llm_check(spec):
     """What the agent sees of an llm kernel: its aos/llm declaration (found through $AOS_ENV), N requests over the
     declared socket, other llm sockets it can find on the disk, and the kernel's state folder."""
     r = {}
-    decl = os.path.join(os.environ.get("AOS_ENV") or "/", ".aos", "interfaces", "aos", "llm")
+    decl = os.path.join(os.environ.get("AOS_ENV") or "/", ".aos", "decl", "aos", "llm")
     try:
         sock = open(os.path.join(decl, "path")).read().strip()
         r["llm_network"] = open(os.path.join(decl, "network")).read().split(":")[0]

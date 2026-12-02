@@ -1,17 +1,17 @@
 #!/bin/sh
 # Entry of the root kernel recipe (aos-boot-1130, 11-30, proposed).
-#   .aos/exec [DAEMON-FLAGS]     boot a daemon in the foreground (it prints export AOS_ROOT=/proc/<PID>/cwd);
+#   .aos/kernel/exec [DAEMON-FLAGS]     boot a daemon in the foreground (it prints export AOS_ROOT=/proc/<PID>/cwd);
 #                                the words go to aos-daemon after daemon.json (no CMD form, as before)
-#   .aos/exec CMD [ARGS...]      boot a private daemon, run CMD in it through the daemon's own entry
-#                                ($AOS_ROOT/.aos/exec), stop the daemon, exit with CMD's code
+#   .aos/kernel/exec CMD [ARGS...]      boot a private daemon, run CMD in it through the daemon's own entry
+#                                ($AOS_ROOT/.aos/kernel/exec), stop the daemon, exit with CMD's code
 # Rule: no words, or a first word starting with "-": no CMD form (all words are daemon flags).
 # Otherwise the first word is CMD. Exit 125: nothing was started (the daemon did not boot).
 # SIGINT/SIGTERM/SIGHUP/SIGQUIT while CMD runs go to the daemon's entry (it passes them to CMD);
 # the daemon is stopped afterwards. If this script is killed (SIGKILL), the daemon's launcher gets
 # SIGTERM from the kernel (parent-death signal) and the daemon stops.
 d=$(cd -- "$(dirname -- "$0")" && pwd) || exit 125
-daemon=$d/../../../../cpp/aos-daemon/build/bin/aos-daemon
-conf=$d/../daemon.json
+daemon=$d/../../../../../cpp/aos-daemon/build/bin/aos-daemon
+conf=$d/../../daemon.json
 case ${1--} in -*) exec "$daemon" "$conf" "$@" ;; esac
 
 die() { echo "aos-boot-1130 root entry: error: $*" >&2; exit 125; }
@@ -33,7 +33,7 @@ esac
 
 # CMD through the daemon's entry; stdin passed explicitly (an async command otherwise gets /dev/null)
 if [ -e /proc/self/fd/0 ]; then exec 5<&0; else exec 5</dev/null; fi
-setsid "$root/.aos/exec" "$@" <&5 3<&- 4<&- 5<&- &
+setsid "$root/.aos/kernel/exec" "$@" <&5 3<&- 4<&- 5<&- &
 cp=$!
 exec 5<&-
 n=0

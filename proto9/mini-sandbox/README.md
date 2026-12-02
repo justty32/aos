@@ -4,6 +4,8 @@
 
 ← [proto9](../README.md)｜**效能成本：[PERF.md](PERF.md)**（每種 kernel 每層多少、攤平前後、靜態 vs FUSE、pi-sandbox 那條路；重跑用 [`perf/bench.py`](perf/README.md)，使用者 11-27 晚「有幫我記錄效能成本嗎」）｜使用者定的：[pi沙箱-1127](../../proto8/thinking/2026-11/27/pi沙箱-1127.md) 定了的第 10 條｜依據（不進 git，家機）：`~/.aos/scratch/proto9-smallproto-1127/net-report.md`（最小底層與網路模組調查）、`uid-report.md`（切 uid 調查）、給使用者看的 `report.html`｜旁邊那一版：[pi-sandbox](../pi-sandbox/README.md)（從零組天空、seccomp、`/llm`，跟這版並存、不被取代）
 
+> **12-02：跟上 proto9 spec 12-01 的改名。** 宣告夾 `.aos/interfaces` 改叫 `.aos/decl`（[spec](../spec/README.md) 第一節）。這個夾的程式、測試與資料夾直接換成新名、不留舊名（只有 aos-daemon 這一版新舊都認）；這份 README 裡 12-01 以前的紀錄也一律改寫成新名（講的是同一個東西）。
+
 我自己定的標【擬】。
 
 ## 結論先講
@@ -19,7 +21,7 @@
 
 **第五段（11-27 深夜，統一介面四題照推薦，再加「一包 kernel」；細節在「第五段：統一介面與一包 kernel」）**
 
-- **每個 kernel 那一格固定有的**：`$AOS_ENV/.aos/interfaces/aos/<種類>/` 底下一定有 `description`、`name`（設定的名字，一包展開的寫展開後的，例 `aos/base/cg`）、`layer`（第幾層，1＝最外，就是 `.aos/kernels` 的第幾行）、`status`（有活狀態＝狀態檔的絕對路徑；沒有＝空檔）；從一包來的多一個 `from`。狀態檔頭兩行固定 `state: running|stopped`、`updated: <UTC 時間>`（llm 的補上了）。
+- **每個 kernel 那一格固定有的**：`$AOS_ENV/.aos/decl/aos/<種類>/` 底下一定有 `description`、`name`（設定的名字，一包展開的寫展開後的，例 `aos/base/cg`）、`layer`（第幾層，1＝最外，就是 `.aos/kernels` 的第幾行）、`status`（有活狀態＝狀態檔的絕對路徑；沒有＝空檔）；從一包來的多一個 `from`。狀態檔頭兩行固定 `state: running|stopped`、`updated: <UTC 時間>`（llm 的補上了）。
 - **宣告夾鎖成唯讀**：每一層起內層之前，在自己的 mount namespace 把交出去的夾（連外層的夾與 mini 的 `0-root`）唯讀掛上，整個暫存夾也掛成一個掛載點（改不了名）；沒裝 kernel 時由最裡那步自己鎖。**pi 在裡面會怎樣**：讀得到、寫不進去（`Read-only file system`），改名、卸載、改回可寫、用新的掛載 API、自己再開一層 namespace 再拆，全部失敗（試法與結果見下）；kernel 在外面照樣每秒更新狀態檔，pi 看得到新的內容。**拆得掉的只有一條**：`/run/user` 沒蓋時（`--no-auto-mask` 或什麼 kernel 都不裝），pi 經 D-Bus 叫 systemd 在沙箱外起一隻行程，那隻寫得進去（實測）。
 - **pi 找宣告的規矩**：先看 `$AOS_ENV`，沒設就看 `/`；`relay.js`、最裡那步、各 kernel、`probe.py` 都照這個找。
 - **同名不同義的（`kind`、路徑相對或絕對、沒上限的寫法）沒改**，列在「先記下」一節，跟決策審查第 3 題一起定。
@@ -85,7 +87,7 @@
 ### 誰起誰、veth 誰拉
 
 1. 你先起網路 kernel：`net_kernel.py` 用 `unshare --user --net` 開外層 A（有 subuid 就順便把 1..65536 對到你的 subuid，切 uid 才用得到），在 A 裡跑一隻小 holder（root，管 `ip`、`nft`、`tc`）；再起 `pasta … <holder 的 PID>` 接進 A。規則載好後在它的夾裡開 `ctl`（unix socket）、寫宣告與狀態檔。
-2. `mini.py` 看設定的 `net` 指到哪個夾，讀那個夾的 `.aos/interfaces/aos/net/kind`（要是 `veth`）與 `ctl`，問 `info` 拿到 A 的 PID。
+2. `mini.py` 看設定的 `net` 指到哪個夾，讀那個夾的 `.aos/decl/aos/net/kind`（要是 `veth`）與 `ctl`，問 `info` 拿到 A 的 PID。
 3. `mini.py` 在自己的暫存夾（`$XDG_RUNTIME_DIR/aos-mini-*`，跑完刪）開一個只收一次的 `gate.sock`，然後跑那一行：`systemd-run … nsenter --user=/proc/<A>/ns/user --preserve-credentials unshare -UrmpnC … mini.py --inside --gate gate.sock -- …`。
 4. 沙箱裡第一支程式（`mini.py --inside`）連 `gate.sock` 說「好了」；外面的 `mini.py` 從連線的對方憑證拿到它在外面的 PID，叫網路 kernel `attach`。
 5. 網路 kernel 的 holder：`ip link add vpN type veth peer name eth0 netns /proc/<PID>/ns/net`，兩頭配位址（`10.77.N.1/30`、`.2/30`）、開 `lo`、設預設路由、在 vpN 掛下載整形。回「好」。
@@ -134,7 +136,7 @@ systemd-run --user --scope --quiet --collect --unit mini-t-2114095.scope -p CPUQ
 | `cpu` | 不限 | `"20%"`（一顆核的 20%）、`"150%"`；寫數字會補 `%` |
 | `mem` | 不限 | `"100M"`、`"2G"`；有寫就一起設 `MemorySwapMax=0`（不然超過時先吃 swap、不會馬上被砍） |
 | `pids` | 不限 | 整個沙箱同時最多幾隻行程／執行緒（`TasksMax`） |
-| `net` | `"none"` | `"none"`＝只有 `lo`；或一個網路 kernel 的夾（裡面有 `.aos/interfaces/aos/net/`） |
+| `net` | `"none"` | `"none"`＝只有 `lo`；或一個網路 kernel 的夾（裡面有 `.aos/decl/aos/net/`） |
 | `uid` | `0` | `0`＝你本人；`N≥1`＝外面看是你的 subuid 起點＋N−1（家機 `100000`） |
 
 ## 網路 kernel（`net_kernel.py`）
@@ -172,14 +174,14 @@ systemd-run --user --scope --quiet --collect --unit mini-t-2114095.scope -p CPUQ
 
 | 位置 | 內容 |
 |---|---|
-| `.aos/interfaces/aos/net/kind` | `veth`（給你一條 veth 進你自己的 netns，規則在另一頭） |
+| `.aos/decl/aos/net/kind` | `veth`（給你一條 veth 進你自己的 netns，規則在另一頭） |
 | `…/ctl` | `ctl`（以夾起算的 socket 路徑） |
 | `…/protocol` | `json-lines`：一行 json 進、一行出；`{"op":"info"}`、`{"op":"attach","pid":N}` |
 | `…/allow` | 一行一條：`tcp 1.1.1.1/32 443` |
 | `…/host_addr`、`…/host_ports` | `169.254.77.1`；一行一個 `tcp 4000`（沒放行時兩個都是空檔） |
 | `…/down`、`…/up`、`…/quota` | `16mbit`、`8mbit`、`12000000`（不限＝空檔） |
 | `…/max_attach`、`…/ipv6`、`…/dns`、`…/status` | `1`；`no`；`only if allowed above (by ip and port 53)`；`status` |
-| `.aos/interfaces/aos/description` | 一行英文：這隻 kernel 是什麼 |
+| `.aos/decl/aos/description` | 一行英文：這隻 kernel 是什麼 |
 | `status`（資訊，不是宣告） | `state`、`updated`、`attached`、`quota_bytes`／`quota_used`／`quota_left`、`up`／`down`／`denied`／`to_outer` 的封包數與位元組、每條白名單 `allow.N: tcp 1.1.1.1/32 443 new_connections 3 bytes 180`、`host.N: …`；每秒從 `nft -j list table inet aosnet` 讀出來重寫，收掉時寫 `state: stopped` |
 
 宣告「每個參數一個小檔」照 [pi-sandbox](../pi-sandbox/README.md) 的 `llm_kernel.py` 寫 `aos/llm` 的風格；欄位名與內容都是【擬】。
@@ -296,7 +298,7 @@ systemd-run --user --scope … -p Delegate=yes --                         ← mi
 ### 每層怎麼知道外層給了什麼：`$AOS_ENV`【擬】
 
 - 一個環境變數 `AOS_ENV` 指到一個夾，夾裡的 `.aos/` 就是「到這一層為止，外面給了什麼」：
-  - `.aos/interfaces/aos/<種類>/<欄位>`：每個欄位一個小檔（照第一段網路 kernel 的寫法）；
+  - `.aos/decl/aos/<種類>/<欄位>`：每個欄位一個小檔（照第一段網路 kernel 的寫法）；
   - `.aos/kernels`：從外到內一行一層，例 `cgroup aos/base-low`、`net aos/net/base-litellm-proxy`（第五段：從一包展開的多寫 ` from <包>`，例 `cgroup aos/base/cg from aos/base`；每一格另有 `name`、`layer`、`status`，見「第五段」）；
   - `.aos/host_uid`、`.aos/host_subuid`：你在外面的 uid 與 subuid 範圍（mini.py 在最外面寫一次）；
   - 第六段：`.aos/effective/`（整串攤平後 pi 真正拿到的值與 `blame`）、`.aos/lock.json`（每層的檔、雜湊、設定），mini.py 起之前寫在最外面，每層照抄。
@@ -364,7 +366,7 @@ mini-<名>-<PID>.scope         ← mini.py 開的（Delegate=yes，沒有上限�
 
 - 上限一層層往下算：子夾寫 500M、祖先是 200M，實際就是 200M（Linux 算的，實測見下表 b_cg_*）。
 - 內層改不了自己 namespace 根的上限（`Operation not permitted`），也搬不出根（第一段 `cgroup_ns_C` 量過）。
-- pi 在 `/sys/fs/cgroup` 看到自己的 `memory.max` 是 `max`（上限掛在它看不到的祖先上）；要知道自己的上限，讀 `$AOS_ENV/.aos/interfaces/aos/cgroup/`。
+- pi 在 `/sys/fs/cgroup` 看到自己的 `memory.max` 是 `max`（上限掛在它看不到的祖先上）；要知道自己的上限，讀 `$AOS_ENV/.aos/decl/aos/cgroup/`。
 - 每層要重掛一份 `/sys/fs/cgroup`，不然它看到的還是整台的樹、找不到自己：直接掛會 `EBUSY`（同一個 cgroup2 掛在同一點上），所以先蓋一小塊 tmpfs、在裡面掛、再 bind 過去（這次試出來的）。
 - pi 自己再起 mini（沙箱裡開沙箱）時，它的 cgroup 裡還有 pi 的其他行程，cgroup kernel 就在 namespace 根底下開一個兄弟夾 `k-<PID>`（還在外層的上限底下）；在最外面（主機的 cgroup namespace）不准這樣做，免得開到別人的 slice 去。這些空夾等外層結束時跟著 scope 一起收。
 
@@ -505,7 +507,7 @@ mini: error: KernelOrderBad aos/net/base-litellm-proxy (net kernel) lets 127.0.0
 
 ### 每一格固定有的（第 1 題）
 
-`$AOS_ENV/.aos/interfaces/aos/<種類>/` 底下：
+`$AOS_ENV/.aos/decl/aos/<種類>/` 底下：
 
 | 檔 | 內容 | 例 |
 |---|---|---|
@@ -565,7 +567,7 @@ mini: error: KernelOrderBad aos/net/base-litellm-proxy (net kernel) lets 127.0.0
 - **`kind`**：llm 與 aos-daemon 的 `aos/ctl` 是「怎麼跟我講話」（`socket`／`file`；aos-daemon 的 `aos/ctl` 12-01 拿掉 `kind`、改成一種講法一個子夾 `aos/ctl/file/`【擬】，llm 這邊沒跟著改）；net 是「網路怎麼接進來」（`veth`）。
 - **路徑相對還是絕對**：`aos/ctl`、pi-sandbox、單獨起的網路 kernel 寫相對（以宣告所在的夾起算）；mini 嵌套的 llm、net 寫絕對（宣告會一層層抄進內層的夾，相對的會對不上）。調查報告提的折衷：「`/` 開頭是絕對，否則以宣告所在的夾起算」。
 - **沒上限怎麼寫**：cgroup 寫 `max`；net 的 `quota`、`up`、`down` 是空檔。
-- 另外兩點（調查報告也列了，一起記）：`description` 在 mini 放在種類那一格（講那一層），pi-sandbox 與單獨起的 net 放在 `interfaces/aos/description`（講整個夾）；`.aos/kernels`、`host_uid`、`host_subuid` 直接放在 `.aos/` 頂層，照 aoslua 嚴格說該搬到 `interfaces/aos/` 底下。
+- 另外兩點（調查報告也列了，一起記）：`description` 在 mini 放在種類那一格（講那一層），pi-sandbox 與單獨起的 net 放在 `decl/aos/description`（講整個夾）；`.aos/kernels`、`host_uid`、`host_subuid` 直接放在 `.aos/` 頂層，照 aoslua 嚴格說該搬到 `decl/aos/` 底下。
 
 ### 一包 kernel
 
@@ -733,7 +735,7 @@ mini: error: KernelTooDeep this chain needs 28 nested user namespaces (net 13 x 
 | `llm/` | `models`（交集）、`limit`（最小）、`upstream`（最外那隻的）、`blame` | `limit 50 <- layer 3 aos/llm/fake from aos/base (its own ledger)` |
 | `uid/` | `uid`、`blame` | `uid 1 <- layer 7 aos/uid/1` |
 
-  另有 `effective/description` 一行說明。各種類那一格（`interfaces/aos/<種類>/`）照舊，當作「最裡那層自己寫的」；pi 要知道「我被怎樣限制」就讀 `effective/`。pi 自己在裡面再起 mini 時，外面那串的 lock 會接在前面一起算（層號接著外面的）。
+  另有 `effective/description` 一行說明。各種類那一格（`decl/aos/<種類>/`）照舊，當作「最裡那層自己寫的」；pi 要知道「我被怎樣限制」就讀 `effective/`。pi 自己在裡面再起 mini 時，外面那串的 lock 會接在前面一起算（層號接著外面的）。
 - **`.aos/lock.json`**：`{"kernels": [寫的名字], "layers": [{"layer", "kind", "name", "from", "file", "sha256", "config", "real", …}], "plan": [[1, 2], [3], …], "userns": N, …}`；`real` 是它跑在第幾個真層、`flattened` 是一起做的層號，自動加的有 `auto`、換上來的有 `replaced`、合成的有 `merged`（後面這幾個欄位【擬】）。
 - **`mini.py --explain --kernels …`**：不起任何東西，印每層（含檔）、去重／換掉／拿掉／搬 uid 的說明、攤平計畫、要幾層 user namespace 與上限、effective＋blame、寫得比外層鬆的每一項：
 
@@ -851,7 +853,7 @@ looser than an outer layer (the outer one applies): 3
 `llm_kernel.py --name aos/llm/fake --json {…} -- 下一支…`：
 
 1. 讀 `$AOS_ENV`（外層給了什麼），開自己的宣告夾 `/tmp/aos-mini-*/<第幾層>-llm-<PID>/`。
-2. 在那個夾開 `sock`（unix socket 上的 HTTP，講 OpenAI 的 chat completions）、放 `relay`（node 小轉接）、寫 `status`，宣告 `.aos/interfaces/aos/llm/`。
+2. 在那個夾開 `sock`（unix socket 上的 HTTP，講 OpenAI 的 chat completions）、放 `relay`（node 小轉接）、寫 `status`，宣告 `.aos/decl/aos/llm/`。
 3. **proxy 留在它自己這一層跑**（同一支行程的一條執行緒），把下一支起在新的 user＋mount namespace 裡；起之前先把自己的帳本夾蓋成空的（在網路 kernel 裡面時再給下一支一個新的空網路，見下）。
 4. 下一支結束 → stderr 印一行帳（`llm-kernel: aos/llm/fake: 5 answered (fake), 0 refused, 0 upstream errors; 5 of 50 used`）→ 收掉 socket → 退出碼照傳。
 
@@ -884,7 +886,7 @@ looser than an outer layer (the outer one applies): 3
 - pi 碰不到這個夾：llm kernel 起內層前把它蓋成空的（見「擺在疊的哪裡」第 3 條），pi 改不到額度。
 - 實測（`e_state_carries`）：上限 3、每次問 2 次、連跑兩次，有寫 `state` 時第二次回 `200、429`、額度檔 `{"used": 3, "limit": 3}`；沒寫時兩次都 `200、200`。
 
-### 宣告（`.aos/interfaces/aos/llm/`，每個欄位一個小檔）
+### 宣告（`.aos/decl/aos/llm/`，每個欄位一個小檔）
 
 | 檔 | 內容 |
 |---|---|
@@ -903,7 +905,7 @@ pi 只會講「HTTP 到某個網址」，所以跟 pi-sandbox 一樣在它前面
 
 ```
 mini.py --kernels aos/base-low,aos/llm/fake -- env PATH=<node 的夾>:/usr/bin:/bin HOME=<pi 的家> \
-  sh -c 'exec node "$(cut -d" " -f1 "$AOS_ENV/.aos/interfaces/aos/llm/relay")" --port 8787 -- "$@"' \
+  sh -c 'exec node "$(cut -d" " -f1 "$AOS_ENV/.aos/decl/aos/llm/relay")" --port 8787 -- "$@"' \
   sh <pi 的 cli.js> --mode json --thinking off --provider aosllm --model fake-model "<交代>"
 ```
 
@@ -973,7 +975,7 @@ pi 繞不過它，靠這幾件（都有驗收項）：
    - 乙：預設 `aos/base-low`。pi 有上限，但不裝遮蔽時上限照樣能一行繞過。
    - 丙：預設 `aos/base-low aos/mask/run-user`。pi 有上限、跳不出去、沒網路。
 4. **跟 `/llm`、`.aos` 宣告怎麼接**
-   - 推薦：pi-sandbox 的 llm kernel 也改成同一種包裝程式（例 `aos/llm/<名>`）：它在自己的環境裡開 `/llm` socket、宣告 `.aos/interfaces/aos/llm/`（現在已經是這個格式），內層照 `$AOS_ENV` 找到 socket；socket 放在宣告夾旁邊，遮蔽 kernel 自動留洞。pi 只會講 HTTP，還要那個小轉接（pi-sandbox 的 `/llm/relay`）。pi 在裡面會怎樣：不用網路 kernel 也問得到腦，而且只問得到這一個。
+   - 推薦：pi-sandbox 的 llm kernel 也改成同一種包裝程式（例 `aos/llm/<名>`）：它在自己的環境裡開 `/llm` socket、宣告 `.aos/decl/aos/llm/`（現在已經是這個格式），內層照 `$AOS_ENV` 找到 socket；socket 放在宣告夾旁邊，遮蔽 kernel 自動留洞。pi 只會講 HTTP，還要那個小轉接（pi-sandbox 的 `/llm/relay`）。pi 在裡面會怎樣：不用網路 kernel 也問得到腦，而且只問得到這一個。
    - 另一個小點：pi 現在拿得到 `AOS_ENV`【擬】。不給的話，pi 不知道外面給了它什麼（普通程式本來就不用知道）；給的話，懂 aos 的程式才找得到 `/llm` 這類介面。
 5. **跟 proto8 `aos-daemon-ctl add` 的參數衝不衝突、`--kernels` 怎麼擺**：現有旗標是 `--name --ws --stack --def --limits --auto-restart --reply-to --timeout-s --ws-json --stack-json --path-json`，`--kernels` 不撞名；但 `add … XXX [-- ARGS]` 的 XXX 是位置參數，草圖 `--kernels a b c XXX` 會分不清名字到哪裡結束。
    - 甲：`--kernels` 吃到下一個選項為止，XXX 用 `--def`／`--path-json` 給。

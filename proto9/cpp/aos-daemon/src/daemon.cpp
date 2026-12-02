@@ -176,11 +176,13 @@ void make_proc_nodes(const std::shared_ptr<Proc>& proc) {
     // 相對連結：小世界裡是 /aos/procs/<名>/ → /cgroup/…；init 的天空把 cgroup 夾放在 daemon_path 旁邊的 cgroup，所以兩邊都通
     if (!proc->sp.cgroup.empty()) FS->add_symlink(d + "/cgroup", "../../../cgroup/" + proc->sp.cgroup);
     // 介面宣告（aoslua）：這個夾符合 aos/proc；靜態空檔。夾叫 .aos、裡面的名字不加 __（pi沙箱-1127「定了的」第 3 條；舊寫法 __meta/__interfaces 改名了）
+    // 12-01 起宣告夾叫 .aos/decl（proto9 spec 第一節）；舊名 .aos/interfaces 這一版還留一個指到 decl 的 symlink（OLD_DECL）
     FS->add_dir(d + "/.aos");
-    FS->add_dir(d + "/.aos/interfaces");
-    FS->add_dir(d + "/.aos/interfaces/aos");
-    FS->add_text(d + "/.aos/interfaces/aos/proc", [] { return std::string(); });
-    // 入口（T3，11-30【擬】）：procs/<名>/.aos/exec CMD＝在它的包裡起 CMD（start -in）；宣告與說明
+    FS->add_dir(d + "/.aos/decl");
+    FS->add_dir(d + "/.aos/decl/aos");
+    FS->add_text(d + "/.aos/decl/aos/proc", [] { return std::string(); });
+    FS->add_symlink(d + "/" + OLD_DECL, "decl");
+    // 入口（T3，11-30【擬】；12-01 搬到 .aos/kernel/exec）：procs/<名>/.aos/kernel/exec CMD＝在它的包裡起 CMD（start -in）；說明
     entry_proc_nodes(*FS, d);
 }
 
@@ -248,7 +250,7 @@ std::string start_proc(const ProcConfig& cfg0, bool init, const std::string& par
     ProcConfig cfg = cfg0;
     std::shared_ptr<Proc> pp;
     Inside in;
-    if (init && !cfg.stdio.empty()) return "ConfigBad init cannot use stdio (it is for the entry, .aos/exec)";
+    if (init && !cfg.stdio.empty()) return "ConfigBad init cannot use stdio (it is for the entry, .aos/kernel/exec)";
     if (stdio)
         for (int i = 0; i < 3; ++i) in.stdio[i] = stdio->fd[i];
     {
@@ -1230,7 +1232,7 @@ void cgroup_remove_later(const std::string& cg) {
         if (ICFG.uid != 0)
             fatal("ConfigBad init must run as uid 0 in its ns (its \"uid\" is " + std::to_string(ICFG.uid) +
                   "): ctl is 0200 and only the daemon's uid may use the mounted directory, in " + O.init_path);
-        if (!ICFG.stdio.empty()) fatal("ConfigBad init cannot use stdio (it is for the entry, .aos/exec), in " + O.init_path);
+        if (!ICFG.stdio.empty()) fatal("ConfigBad init cannot use stdio (it is for the entry, .aos/kernel/exec), in " + O.init_path);
         if (ICFG.net == "proc")
             fatal("ConfigBad init cannot use net {\"proc\": …} (a net proc is started by init, after it), in " + O.init_path);
         if (ICFG.landlock && W.landlock_abi < 1)
@@ -1286,18 +1288,20 @@ void cgroup_remove_later(const std::string& cg) {
         // 夾叫 .aos、裡面的名字不加 __（使用者 11-27 定，pi沙箱-1127「定了的」第 3 條；舊寫法 __meta/__interfaces 改名了）
         // 12-01【擬】（決策審查第 3 題，使用者「都先按照推薦做」）：aos/ctl 只講怎麼送一行，一種講法一個子夾、沒有 kind 檔；
         // daemon 只有寫檔這種（aos/ctl/file/：path、busy、error）。收哪些指令另叫 aos/procctl（commands）。
+        // 12-01 起宣告夾叫 .aos/decl（proto9 spec 第一節）；舊名 .aos/interfaces 這一版還留一個指到 decl 的 symlink（OLD_DECL）
         fs.add_dir(".aos");
-        fs.add_dir(".aos/interfaces");
-        fs.add_dir(".aos/interfaces/aos");
-        fs.add_dir(".aos/interfaces/aos/ctl");
-        fs.add_dir(".aos/interfaces/aos/ctl/file");
-        fs.add_text(".aos/interfaces/aos/ctl/file/path", [] { return std::string("ctl\n"); });
-        fs.add_text(".aos/interfaces/aos/ctl/file/busy", [] { return std::string("EBUSY\n"); });
-        fs.add_text(".aos/interfaces/aos/ctl/file/error", [] { return std::string("status aos_ctl_error\n"); });
-        fs.add_dir(".aos/interfaces/aos/procctl");
-        fs.add_text(".aos/interfaces/aos/procctl/commands", [] { return std::string(COMMANDS) + "\n"; });
-        fs.add_text(".aos/interfaces/aos/jsonpath", [] { return std::string(); });
-        // 入口（T3，11-30【擬】）：.aos/exec CMD＝起最上層的 CMD；宣告、說明、範本、交 stdin/stdout/stderr 的夾
+        fs.add_dir(".aos/decl");
+        fs.add_dir(".aos/decl/aos");
+        fs.add_dir(".aos/decl/aos/ctl");
+        fs.add_dir(".aos/decl/aos/ctl/file");
+        fs.add_text(".aos/decl/aos/ctl/file/path", [] { return std::string("ctl\n"); });
+        fs.add_text(".aos/decl/aos/ctl/file/busy", [] { return std::string("EBUSY\n"); });
+        fs.add_text(".aos/decl/aos/ctl/file/error", [] { return std::string("status aos_ctl_error\n"); });
+        fs.add_dir(".aos/decl/aos/procctl");
+        fs.add_text(".aos/decl/aos/procctl/commands", [] { return std::string(COMMANDS) + "\n"; });
+        fs.add_text(".aos/decl/aos/jsonpath", [] { return std::string(); });
+        fs.add_symlink(OLD_DECL, "decl");
+        // 入口（T3，11-30【擬】；12-01 搬到 .aos/kernel/exec）：.aos/kernel/exec CMD＝起最上層的 CMD；說明、範本、交 stdin/stdout/stderr 的夾
         entry_nodes(fs, O);
         fs.mount(SMALL_AOS);
     } catch (const std::exception& e) {

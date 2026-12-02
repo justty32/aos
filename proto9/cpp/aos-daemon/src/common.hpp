@@ -136,7 +136,7 @@ struct Options {
     std::string cgroup_path;          // --cgroup PATH／"cgroup": "PATH"：用這個已經交給自己的 cgroup 夾（起動那一層看到的絕對路徑）；空＝auto／off
     std::string cgroup_off_note = "--cgroup off";   // cgroup 關掉時 status 寫的原因（命令列或設定檔）
     bool subuid_auto = true;
-    std::string exec_template;        // daemon 設定的 exec_template（一行的 json 物件）；空＝沒有（.aos/exec 起最上層的要 AOS_EXEC_CONFIG）
+    std::string exec_template;        // daemon 設定的 exec_template（一行的 json 物件）；空＝沒有（.aos/kernel/exec 起最上層的要 AOS_EXEC_CONFIG）
     std::string entry_path;           // aos-daemon-entry（入口）的路徑：跟 aos-daemon 同一個夾；讀不到就不擺入口
 };
 std::string seconds_text(double s);   // 2 → "2"、0.5 → "0.5"

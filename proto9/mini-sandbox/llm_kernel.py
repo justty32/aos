@@ -24,7 +24,7 @@ import nest  # noqa: E402
 
 PROG = "llm-kernel"
 HERE = os.path.dirname(os.path.abspath(__file__))
-DECL = os.path.join(".aos", "interfaces", "aos", "llm")
+DECL = os.path.join(".aos", "decl", "aos", "llm")
 LOCK = threading.Lock()
 K = None  # this kernel's settings (a SimpleNamespace-like object)
 
@@ -314,7 +314,7 @@ def declare(env):
     nest.declare(env, "llm", files, "llm kernel: the only way to the model here (HTTP on a unix socket); counts and "
                  "caps requests, only the listed models")
     if K.cut_net:  # what the inner layers get is an empty network: no aos/net any more
-        shutil.rmtree(os.path.join(env, ".aos", "interfaces", "aos", "net"), ignore_errors=True)
+        shutil.rmtree(os.path.join(env, ".aos", "decl", "aos", "net"), ignore_errors=True)
 
 
 def stage1(opts, cfg, nxt):

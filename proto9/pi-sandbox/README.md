@@ -4,6 +4,8 @@
 
 ← [proto9](../README.md)｜方案：最小方案報告（家機 `~/.aos/scratch/proto9-minplan-1127/report.md`，不進 git）第 1、3、5、7 節｜原型：[pi-sandbox-1127](../experiments/pi-sandbox-1127/README.md)（這裡是它搬正，原型夾沒動）｜使用者定的：[pi沙箱-1127](../../proto8/thinking/2026-11/27/pi沙箱-1127.md) 第 1～8 條與「天空的佈局」｜daemon：[aos-daemon](../cpp/aos-daemon/README.md)（這件的 #1、#2 與 vsock 在那邊改，同一批交）｜對照表：[compare.md](compare.md)
 
+> **12-02：跟上 proto9 spec 12-01 的改名。** 宣告夾 `.aos/interfaces` 改叫 `.aos/decl`（[spec](../spec/README.md) 第一節）。這個夾的程式、測試與資料夾直接換成新名、不留舊名（只有 aos-daemon 這一版新舊都認）；這份 README 裡 12-01 以前的紀錄也一律改寫成新名（講的是同一個東西）。
+
 我自己定的標【擬】。
 
 ## 結論先講
@@ -46,7 +48,7 @@ python3 compare.py --out /tmp/table.md                                          
 | pi 看到的 | 實體 | 唯讀／可寫 | 為什麼 |
 |---|---|---|---|
 | `/` | daemon 給的空 tmpfs | 唯讀 | 根是管它的那一方（aos-pi）的地方 |
-| `/.aos/interfaces/aos/description` | `<run>/sky/.aos/` | 唯讀 | 管它的那一方的宣告，一行英文，見下 |
+| `/.aos/decl/aos/description` | `<run>/sky/.aos/` | 唯讀 | 管它的那一方的宣告，一行英文，見下 |
 | `/usr` | 主機的 `/usr` | 唯讀 | node 要的 libc、bash、python3、curl |
 | `/bin`、`/lib`、`/lib64` | 照主機：是 symlink 就放同樣的 symlink（家機三個都是指到 `usr/…`），是夾就唯讀綁進來 | 唯讀 | 動態連結的載入器、`#!/bin/sh` |
 | `/dev` | daemon 的 `dev`（null、zero、full、random、urandom） | 唯讀 | 子行程的 stdin／stdout |
@@ -54,7 +56,7 @@ python3 compare.py --out /tmp/table.md                                          
 | `/opt/node/bin/node` | fnm 的 node（只綁這一個檔） | 唯讀 | pi 的執行環境 |
 | `/opt/pi` | pi 的套件夾 | 唯讀 | pi 本身 |
 | `/tmp` | tmpfs 256m | 可寫 | pi 的 bash 工具長輸出會存暫存檔 |
-| `/llm` | 最上面那隻 kernel 吐的夾 | 唯讀 | 腦的唯一出口：`sock`、`relay`、`status`、`.aos/interfaces/aos/llm/` |
+| `/llm` | 最上面那隻 kernel 吐的夾 | 唯讀 | 腦的唯一出口：`sock`、`relay`、`status`、`.aos/decl/aos/llm/` |
 | `/home/pi` | 外面 `~/.aos/sandbox/<名字>/home/` | 可寫 | 家目錄；pi 的 `~/.pi`（設定、對話紀錄）在這；**不自動清**，要清自己刪 |
 | `/home/pi/work` | 你給的工作夾（真檔） | 可寫 | pi 動的就是你的檔 |
 | `/home/pi/work/.git` | 工作夾的 `.git` | 唯讀 | 蓋在上面的一層：擋「pi 放 git hook、你下次 commit 在外面執行」；`--git-rw` 關掉；工作夾沒有 `.git` 就不放 |
@@ -67,8 +69,8 @@ python3 compare.py --out /tmp/table.md                                          
 
 | 位置（pi 看到的） | 誰寫 | 內容 |
 |---|---|---|
-| `/.aos/interfaces/aos/description` | aos-pi | `/ belongs to aos-pi, the side that runs you (read-only). Only your home /home/pi (your work dir is ~/work, its .git is read-only) and /tmp are writable. There is no network: the model is reached only through /llm (see /llm/.aos/interfaces/aos/llm).` |
-| `/llm/.aos/interfaces/aos/llm/kind` | llm kernel 起來時自己寫 | `socket` |
+| `/.aos/decl/aos/description` | aos-pi | `/ belongs to aos-pi, the side that runs you (read-only). Only your home /home/pi (your work dir is ~/work, its .git is read-only) and /tmp are writable. There is no network: the model is reached only through /llm (see /llm/.aos/decl/aos/llm).` |
+| `/llm/.aos/decl/aos/llm/kind` | llm kernel 起來時自己寫 | `socket` |
 | `…/path` | 同上 | `sock`（以 `/llm` 起算） |
 | `…/protocol` | 同上 | `http/1.1` |
 | `…/api` | 同上 | `openai-completions`（`POST <base>/chat/completions`） |
@@ -76,7 +78,7 @@ python3 compare.py --out /tmp/table.md                                          
 | `…/models` | 同上 | 收的模型，一行一個；別的 403 |
 | `…/status` | 同上 | `status`（狀態檔的位置） |
 | `…/relay` | 同上 | 第一個字是轉接的位置（`relay`），後面是用法：`node <dir>/relay --llm <dir> --port N [-- CMD ARGS...]`【擬：一行裡「位置＋用法」】 |
-| `/llm/.aos/interfaces/aos/description` | 同上 | `llm kernel: the only way to the model here; counts and caps requests` |
+| `/llm/.aos/decl/aos/description` | 同上 | `llm kernel: the only way to the model here; counts and caps requests` |
 | `~/.aos` | 沒人寫 | 沒有＝pi 沒宣告任何東西，合法 |
 
 `/llm/status`（資訊，不是宣告）：`requests_used`、`requests_limit`、`models`、`upstream`（`fake`／網址／`kernel <夾>`）。
@@ -92,7 +94,7 @@ python3 compare.py --out /tmp/table.md                                          
 
 ## `/llm/relay`（`relay.js`）
 
-原型的 `launch.mjs` 搬過來，改成由 kernel 放進它吐的夾：pi 只會講「HTTP 到某個網址」，relay 在 pi 自己的 loopback（`net none` 每隻一個）聽 8787、每個連線接到宣告裡的 socket，再把 pi 當孩子起起來、用它的退出碼結束。它讀 `/llm/.aos/interfaces/aos/llm/` 找 socket，`kind`／`protocol`／`api` 不對就拒。寫成 CommonJS，因為放進夾裡時沒有副檔名，node 把沒有副檔名的檔當 CommonJS 跑。換別的「只會講 HTTP」的 agent 也能用：`node /llm/relay --llm /llm --port N -- 它的指令`。備案是 socat（找輪子報告第 4 件）。
+原型的 `launch.mjs` 搬過來，改成由 kernel 放進它吐的夾：pi 只會講「HTTP 到某個網址」，relay 在 pi 自己的 loopback（`net none` 每隻一個）聽 8787、每個連線接到宣告裡的 socket，再把 pi 當孩子起起來、用它的退出碼結束。它讀 `/llm/.aos/decl/aos/llm/` 找 socket，`kind`／`protocol`／`api` 不對就拒。寫成 CommonJS，因為放進夾裡時沒有副檔名，node 把沒有副檔名的檔當 CommonJS 跑。換別的「只會講 HTTP」的 agent 也能用：`node /llm/relay --llm /llm --port N -- 它的指令`。備案是 socat（找輪子報告第 4 件）。
 
 ## 驗收（`accept.py`、`probe.sh`）
 
@@ -156,7 +158,7 @@ info 那幾項在 aos-pi 都擋住，只有 `unshare_userns` 是通的（見下�
 ## 我擬的（【擬】）
 
 - 檔名與指令名：`aos_pi.py`（指令名 aos-pi，沒做入口）、`llm_kernel.py`、`relay.js`、`fake_brain.py`、`daemon_ctl.py`；沙箱名預設 `pi`、根預設 `~/.aos/sandbox`。
-- `/.aos/interfaces/aos/description` 的英文句子；`/etc/passwd` 那一行（uid 0、shell `/bin/bash`）。
+- `/.aos/decl/aos/description` 的英文句子；`/etc/passwd` 那一行（uid 0、shell `/bin/bash`）。
 - `--lower-limit` 預設 `--limit` 的兩倍；額度用完的規矩、上面算了下面拒的那次照算。
 - 每次重寫 pi 的 `models.json`、`settings.json`；`<run>` 夾留到下一次才清；同名沙箱同時跑兩次沒擋（會撞）。
 - 驗收的必過與 info 怎麼分。

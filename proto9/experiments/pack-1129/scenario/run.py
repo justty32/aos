@@ -130,7 +130,7 @@ class LLM:
         end = time.monotonic() + 15
         while time.monotonic() < end:
             socks = glob.glob(os.path.join(self.run, "1-llm-*", "sock"))
-            if socks and os.path.exists(os.path.join(os.path.dirname(socks[0]), ".aos/interfaces/aos/llm/relay")):
+            if socks and os.path.exists(os.path.join(os.path.dirname(socks[0]), ".aos/decl/aos/llm/relay")):
                 self.dir = os.path.dirname(socks[0])
                 break
             if self.p.poll() is not None:
@@ -139,8 +139,8 @@ class LLM:
         else:
             raise RuntimeError("llm kernel: no socket in 15 s")
         self.start_ms = (time.monotonic() - t0) * 1000
-        for rel, txt in ((".aos/interfaces/aos/description", "mini llm kernel (fake upstream): HTTP/1.1 on ./sock\n"),
-                         (".aos/interfaces/aos/layer", "")):
+        for rel, txt in ((".aos/decl/aos/description", "mini llm kernel (fake upstream): HTTP/1.1 on ./sock\n"),
+                         (".aos/decl/aos/layer", "")):
             p = os.path.join(self.dir, rel)
             os.makedirs(os.path.dirname(p), exist_ok=True)
             with open(p, "w") as f:
@@ -270,7 +270,7 @@ def main():
 
         # pack 1 (the agent's) and the two packs inside it (the tool's, the watcher's)
         t = time.monotonic()
-        # small-init: /.aos/exec in the agent is the init's entry (it sends the socket's start request); T4, 11-30
+        # small-init: /.aos/kernel/exec in the agent is the init's entry (it sends the socket's start request); T4, 11-30
         mode_args = (["--at", "/aosreq=" + os.path.join(chan, "agent"), "--env", "SCN_MODE=small-init",
                       "--exec", os.path.join(LAYERS, "sinit", "opt", "sinit", "entry.py"), "--env", "AOS_EXEC_PACK=tool"]
                      if small else ["--env", "SCN_HOST_WORK=" + work])
@@ -320,7 +320,7 @@ def main():
             # cover in its pack.json; the init must add it (as pack run --in does), see checks_t4 "narrowing"
             tp = os.path.join(packs, "tool", "pack.json")
             tj = json.load(open(tp))
-            tj["ns"] = [e for e in tj["ns"] if e.get("dst") != "/.aos/exec"]
+            tj["ns"] = [e for e in tj["ns"] if e.get("dst") != "/.aos/kernel/exec"]
             with open(tp, "w") as f:
                 json.dump(tj, f, indent=1)
         if small:   # second review L-5: the agent packs use --base / (the host's /var, /home ... are in their sky); the
@@ -713,24 +713,24 @@ def checks_small(R, I, a):
 
 
 def checks_t4(R, I, small, packs_ns):
-    """T4 (11-30): the agent's /.aos has the same layout as its pack folder outside; small-init: /.aos/exec (the
+    """T4 (11-30): the agent's /.aos has the same layout as its pack folder outside; small-init: /.aos/kernel/exec (the
     init's entry, from pack build --exec) sends the same start request as the socket, a narrower child is not offered it"""
     L = R.get("aos_layout") or {}
-    want = ["exec", "interfaces", "layers", "pack"] if small else ["interfaces", "layers", "pack"]
-    check("T4: the agent's /.aos holds %s; /.aos/interfaces/aos/description is pack 1's description" % ", ".join(want),
+    want = ["decl", "kernel", "layers", "pack"] if small else ["decl", "layers", "pack"]
+    check("T4: the agent's /.aos holds %s; /.aos/decl/aos/description is pack 1's description" % ", ".join(want),
           L.get("ls") == want and L.get("desc", "").startswith("pack 1: the agent") and L.get("desc") == L.get("pack_desc"),
           str(L))
     if not small:
         return
-    check("T4: /.aos/exec in the agent is read-only (open for writing: EROFS; its mount ro) and comes from the pack's "
+    check("T4: /.aos/kernel/exec in the agent is read-only (open for writing: EROFS; its mount ro) and comes from the pack's "
           "--exec (the init's entry file)", L.get("exec_write") == "EROFS" and L.get("exec_mount", [""])[0].startswith("ro,")
-          and any(e.get("dst") == "/.aos/exec" and e.get("src", "").endswith("/sinit/opt/sinit/entry.py")
-                  for e in packs_ns.get("agent", [])), str((L, [e for e in packs_ns.get("agent", []) if e.get("dst") == "/.aos/exec"])))
+          and any(e.get("dst") == "/.aos/kernel/exec" and e.get("src", "").endswith("/sinit/opt/sinit/entry.py")
+                  for e in packs_ns.get("agent", [])), str((L, [e for e in packs_ns.get("agent", []) if e.get("dst") == "/.aos/kernel/exec"])))
     E = R.get("entry") or {}
     ok = E.get("ok") or {}
     P = I.get("procs", {})
     xs = {k: v for k, v in P.items() if re.fullmatch(r"agent\.x[0-9a-f]{8}", k)}
-    check("T4: /.aos/exec CMD in the agent starts a tool-pack proc inside its pack: cgroup p-agent-N/p-agent.x…-M/self, "
+    check("T4: /.aos/kernel/exec CMD in the agent starts a tool-pack proc inside its pack: cgroup p-agent-N/p-agent.x…-M/self, "
           "the tool pack's hide of /work/agent applies, cwd passed, output and exit code 7 come back",
           ok.get("rc") == 7 and re.search(r"^0::.*/p-agent-\d+/p-agent\.x[0-9a-f]{8}-\d+/self$", ok.get("out", ""), re.M)
           and "notes=[]" in ok.get("out", "") and "pwd=/work" in ok.get("out", ""), str(ok))
@@ -738,23 +738,23 @@ def checks_t4(R, I, small, packs_ns):
           xs and all(v.get("pack") == "tool" and v.get("parent") == "agent" for v in xs.values()),
           str({k: (v.get("pack"), v.get("parent")) for k, v in xs.items()}))
     nm, ns_ = E.get("not_mine") or {}, E.get("not_mine_socket") or {}
-    check("T4: a pack not on the agent's list: refused by the init the same way through /.aos/exec as on the socket "
+    check("T4: a pack not on the agent's list: refused by the init the same way through /.aos/kernel/exec as on the socket "
           "(exit 125, the init's words)", nm.get("rc") == 125 and ns_.get("ok") is False
           and str(ns_.get("error")) in nm.get("err", "") and "not one of yours" in nm.get("err", ""), str((nm, ns_)))
     rel = E.get("relative") or {}
     check("T4: a relative CMD: the init's argv[0] check, through the entry", rel.get("rc") == 125
           and "argv[0]" in rel.get("err", ""), str(rel))
     qs, qe = E.get("quota_socket") or {}, E.get("quota_entry") or {}
-    check("T4: the same quota: after the socket hit 'too many procs', /.aos/exec is refused with the same words",
+    check("T4: the same quota: after the socket hit 'too many procs', /.aos/kernel/exec is refused with the same words",
           "too many procs" in str(qs.get("refused")) and qe.get("rc") == 125 and "too many procs" in qe.get("err", ""),
           str((qs, qe)))
     ch = E.get("child") or {}
     o, e = ch.get("out", ""), ch.get("err", "")
-    check("T4 narrowing: in a proc started inside the agent's pack, /.aos/exec is the cover: it refuses (exit 126, says "
+    check("T4 narrowing: in a proc started inside the agent's pack, /.aos/kernel/exec is the cover: it refuses (exit 126, says "
           "why), SIBLING never runs; the tool pack.json has no cover (as if built before the agent's pack got --exec): "
-          "the init added it (T4 review L3)", ch.get("exit") == "code 0" and o.startswith("exec,interfaces,layers,pack,")
+          "the init added it (T4 review L3)", ch.get("exit") == "code 0" and o.startswith("decl,kernel,layers,pack,")
           and "rc=126" in o and "narrower" in e and "SIBLING\n" not in o
-          and not any(x.get("dst") == "/.aos/exec" for x in packs_ns.get("tool", [])), str(ch))
+          and not any(x.get("dst") == "/.aos/kernel/exec" for x in packs_ns.get("tool", [])), str(ch))
     check("T4 narrowing: a copy of the entry run in that child is refused by the init (requests only from the agent "
           "itself), SIBLING2 never runs", "rc2=125" in o and "requests are taken only from agent agent itself" in e
           and "SIBLING2" not in o, str(ch))
@@ -1100,23 +1100,23 @@ def check_fairctl():
 
 
 def check_exec_cover():
-    """T4 review L3, in this process: the init's exec_cover on a child pack's ns: the agent's pack has /.aos/exec ->
+    """T4 review L3, in this process: the init's exec_cover on a child pack's ns: the agent's pack has /.aos/kernel/exec ->
     the no-exec cover is added (once, also when the child has it already); no entry above -> no cover; a child that
-    binds something else at /.aos/exec -> refused"""
+    binds something else at /.aos/kernel/exec -> refused"""
     m = load_mod("sinit_cov", "sinit", "opt", "sinit", "sinit.py")
-    cov = {"type": "bind", "src": "/.aos/pack/no-exec", "dst": "/.aos/exec"}
+    cov = {"type": "bind", "src": "/.aos/pack/no-exec", "dst": "/.aos/kernel/exec"}
     base = [{"type": "bind", "src": "/.aos/pack/hide-dir", "dst": "/work/agent"}]
     got = [m.exec_cover(list(base), True), m.exec_cover(base + [cov], True), m.exec_cover(base + [cov], False),
            m.exec_cover(list(base), False)]
     refused = []
-    for bad in ({"type": "bind", "src": "/work/c/mine", "dst": "/.aos/exec"},
+    for bad in ({"type": "bind", "src": "/work/c/mine", "dst": "/.aos/kernel/exec"},
                 {"type": "bind", "src": "/work/c/mine", "dst": "/.aos//exec/"}):
         try:
             m.exec_cover(base + [bad], True)
             refused.append(False)
         except m.Bad as e:
-            refused.append("/.aos/exec" in str(e))
-    check("T4 review L3 (in-process): the init covers a child's /.aos/exec with the agent's no-exec when the agent has "
+            refused.append("/.aos/kernel/exec" in str(e))
+    check("T4 review L3 (in-process): the init covers a child's /.aos/kernel/exec with the agent's no-exec when the agent has "
           "an entry (added if missing, once), leaves it out when not, refuses a child binding something else there",
           got == [base + [cov], base + [cov], base, base] and all(refused), str((got, refused)))
 

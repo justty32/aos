@@ -16,7 +16,7 @@
 
 ## 一、`.aos` 與介面宣告（在頂層第 1 條之上加的）
 
-**12-01 起 `.aos/decl` 改名 `.aos/decl`（定）。** 下面條文一律寫 `.aos/decl`；原話照抄舊名。**現有程式還用 `.aos/decl`，改名還沒做。**
+**12-01 起 `.aos/interfaces` 改名 `.aos/decl`（定）。** 下面條文一律寫 `.aos/decl`；原話照抄舊名。**程式 12-02 跟上了：都用 `.aos/decl`；只有 aos-daemon 這一版還留舊名 `.aos/interfaces`（指到 `decl` 的 symlink），之後拿掉。**
 
 > 來源（使用者 12-01，逐字）：「對，就連.aos/interfaces也是可選的(老實說我想改名為.aos/decl)，這是一個集中式的介面宣告，方便大家查找，不過你也可以放在自己的一畝三分地。」
 
@@ -26,7 +26,7 @@
 
 > 來源（使用者 11-27，逐字）：「我覺得lua只是一個參考概念，或許我們應該遵從linux慣例？」「那就用.aos好了，這個簡化也很舒服，幸好現在proto9剛開始，還很好改。」
 
-現在照這條做的程式：aos-daemon（daemon 目錄與每個 `procs/<名>/` 的 `.aos/`）、pack-1129（`.aos/pack`、`.aos/exec`）、pi-sandbox 的 llm kernel（`.aos/interfaces/aos/llm/`）、mini-sandbox 的網路 kernel（`.aos/interfaces/aos/net/`）。
+現在照這條做的程式：aos-daemon（daemon 目錄與每個 `procs/<名>/` 的 `.aos/`）、pack-1129（`.aos/pack`、`.aos/decl`、`.aos/kernel/exec`）、pi-sandbox 的 llm kernel（`.aos/decl/aos/llm/`）、mini-sandbox 的網路 kernel（`.aos/decl/aos/net/`）。
 
 ### 第 2 條：沒有 `.aos` 也合法（定）
 
@@ -133,7 +133,7 @@
 
 ## 三、kernel 與入口
 
-**12-01 起 kernel 的入口在 `.aos/kernel/exec`（第 14 條）。** 第 16～25 條與原話裡的 `.aos/exec`、`/.aos/exec`、`/bin/aos-exec` 一律讀成它。**現有程式還把入口擺在 `.aos/exec`，搬家還沒做。**
+**12-01 起 kernel 的入口在 `.aos/kernel/exec`（第 14 條）。** 第 16～25 條與原話裡的 `.aos/exec`、`/.aos/exec`、`/bin/aos-exec` 一律讀成它。**程式 12-02 搬好了：入口都在 `.aos/kernel/exec`；只有 aos-daemon 這一版還在舊位置 `.aos/exec` 擺同一份，之後拿掉。**
 
 ### 第 13 條：有 `.aos/kernel` 就是 kernel（定）
 
@@ -143,26 +143,26 @@
 
 > 來源（使用者 12-01，逐字）：「然後kernel這塊我覺得可以更加簡單：只要你有.aos/kernel，那我們應該可以使用.aos/kernel/exec，讓你做為kernel，去啟用另一個proc。當然，你也可以放一個.aos/kernel/decl/cmd，宣告你可以用K CMD來使用。」
 
-現在照這條做的程式：還沒有（現有程式擺的是 `.aos/exec`）。
+現在照這條做的程式：aos-daemon（daemon 目錄與每個 `procs/<名>/` 都有 `.aos/kernel/`）、pack-1129（`OUT/.aos/kernel/`，有入口時）、aos-boot-1130（`root/.aos/kernel/`）。
 
 ### 第 14 條：用 `K/.aos/kernel/exec` 起另一支 proc（定）
 
 **要用 `K` 當 kernel 起另一支 proc，就執行 `K/.aos/kernel/exec`。**
 
 - 叫法：`K/.aos/kernel/exec CMD [ARGS…]`【擬】（沿用 11-29 起 `.aos/exec` 的叫法；12-01「都按照推薦」）。
-- `.aos/exec` 不再定義（照頂層總原則，誰要用都可以）；現有擺在 `.aos/exec` 的入口都搬到 `.aos/kernel/exec`【擬】（12-01「都按照推薦」，程式還沒搬）。
+- `.aos/exec` 不再定義（照頂層總原則，誰要用都可以）；現有擺在 `.aos/exec` 的入口都搬到 `.aos/kernel/exec`【擬】（12-01「都按照推薦」，程式 12-02 搬了）。
 
 > 來源（使用者 12-01，逐字）：同第 13 條。
 > 來源（使用者 11-29 深夜，逐字）：「kernel那個佈局中，有一個/bin/aos-exec，要用這個kernel起東西，就執行這個程式。」
 
-現在照這條做的程式：還沒有。現有的入口在 `.aos/exec`：aos-daemon（daemon 目錄與每個 `procs/<名>/`，一支靜態 C 程式）、pack-1129（`OUT/.aos/exec`、裡面的 `/.aos/exec`）、aos-boot-1130（`root/.aos/exec`）、pi-pack-1130（pi 的 bash 工具經 `/.aos/exec`）。
+現在照這條做的程式：aos-daemon（daemon 目錄與每個 `procs/<名>/`，一支靜態 C 程式；這一版舊位置 `.aos/exec` 還擺同一份）、pack-1129（`OUT/.aos/kernel/exec`、裡面的 `/.aos/kernel/exec`）、aos-boot-1130（`root/.aos/kernel/exec`）、pi-pack-1130（pi 的 bash 工具經 `/.aos/kernel/exec`）；kernel-exec-1129、aos-run-1130 的 aos-run 沒有宣告時也找 `.aos/kernel/exec`。
 
 ### 第 15 條：`K/.aos/kernel/decl/cmd` 宣告能用 `K CMD`（定；內容【擬】）
 
 **`K` 可以放一個 `K/.aos/kernel/decl/cmd`，宣告能直接寫成 `K CMD` 來用。**
 
 - 【擬】放了就算宣告，內容不規定（照頂層總原則；12-01「都按照推薦」）。
-- 11-29 的「入口位置可以在 `/.aos/interfaces` 裡另外宣告」（舊第 15 條）跟著入口搬到 `.aos/kernel/` 不再適用；aos-daemon 現在寫的 `.aos/interfaces/aos/exec/path` 只有擱著的 aos-run 會讀。
+- 11-29 的「入口位置可以在 `/.aos/interfaces` 裡另外宣告」（舊第 15 條）跟著入口搬到 `.aos/kernel/` 不再適用；aos-daemon 以前寫的 `aos/exec/path`（只有擱著的 aos-run 會讀）12-02 拿掉了；aos-run 讀不到就用預設 `.aos/kernel/exec`。
 
 > 來源（使用者 12-01，逐字）：同第 13 條。
 
@@ -200,7 +200,7 @@
 
 > 來源（使用者 11-29 深夜，逐字）：「1. 我希望兩個就是同一種東西，只要符合佈局就是。」
 
-現在照這條做的程式：pack-1129 的 `OUT/` 與它裡面的 `/.aos/exec` 同一種佈局（11-30 T4）；aos-boot-1130 的 `root/` 帶 CMD 時也是跑完就收（11-30 乙【擬】）。
+現在照這條做的程式：pack-1129 的 `OUT/` 與它裡面的 `/.aos/kernel/exec` 同一種佈局（11-30 T4）；aos-boot-1130 的 `root/` 帶 CMD 時也是跑完就收（11-30 乙【擬】）。
 
 ### 第 20 條：起同級的 proc 是選配（定）
 
@@ -208,7 +208,7 @@
 
 > 來源（使用者 11-29 深夜，逐字）：「假如我是一支某層kernel pack下的proc，我可以隨意執行任何我有權限執行的檔案，那執行這東西會起proc，這支proc算是我的一部分對吧。那我如果想要用我頭上那個kernel pack，產一個跟我同級的proc，……應該是走ctl那塊，不過我覺得這會是一個選配功能。畢竟大多時候前者就夠了。」
 
-現在照這條做的程式：aos-daemon 預設不給普通 proc 碰 `ctl`；pack 的 `/.aos/exec` 只在有人可以問時才有（pi-pack-1130 的 bash 工具就是經它起同級的）。
+現在照這條做的程式：aos-daemon 預設不給普通 proc 碰 `ctl`；pack 的 `/.aos/kernel/exec` 只在有人可以問時才有（pi-pack-1130 的 bash 工具就是經它起同級的）。
 
 ### 第 21 條：agent 也能當 kernel（定）
 
@@ -216,7 +216,7 @@
 
 > 來源（使用者 11-29 深夜，逐字）：「之後我又用類似的方式起了一個agent程式，並且因爲他有暴露一些東西，所以我可以透過/proc/<agent PID>/cwd訪問他的一些資料夾，……也就是把這個agent當kernel去起proc，agent本身也可以把自己當kernel去起proc」「2.隨agent自己決定」
 
-現在照這條做的程式：aos-daemon 的 `start -in <名>` 與 `procs/<名>/.aos/exec`（在某隻的包裡起）。
+現在照這條做的程式：aos-daemon 的 `start -in <名>` 與 `procs/<名>/.aos/kernel/exec`（在某隻的包裡起）。
 
 ### 第 22 條：起之前就定好在哪些 kernel 上（定）
 
@@ -249,7 +249,7 @@
 > 來源（使用者 11-29 深夜，逐字）：「起proc...我覺得就不管ctl啥的了」
 > 來源（使用者 11-30，逐字）：「都先按推薦」（完全體規劃題 2 甲）
 
-現在照這條做的程式：pack 的 `/.aos/exec`、pi-pack-1130；proto9 其他程式都不讀 `aos/ctl` 的宣告（12-01 查過）。
+現在照這條做的程式：pack 的 `/.aos/kernel/exec`、pi-pack-1130；proto9 其他程式都不讀 `aos/ctl` 的宣告（12-01 查過）。
 
 ---
 
@@ -319,7 +319,7 @@
 
 > 來源（使用者 12-01，逐字）：「可以的話，aos-run/exec都先放著，盡量以普通sheband或腳本/程式為根基。」
 
-現在照這條做的程式：aos-daemon 的入口、pack、pi-pack 都是直接執行 `.aos/exec`。
+現在照這條做的程式：aos-daemon 的入口、pack、pi-pack 都是直接執行 `.aos/kernel/exec`。
 
 ### 第 30 條：aos-run、aos-exec 先放著（定）
 

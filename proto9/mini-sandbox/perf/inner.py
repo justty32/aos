@@ -58,7 +58,7 @@ def main():
     out["touch256M_ms"] = round((time.perf_counter() - t) * 1000, 1)
     del a
     if "--llm" in args and env:
-        d = os.path.join(env, ".aos", "interfaces", "aos", "llm")
+        d = os.path.join(env, ".aos", "decl", "aos", "llm")
         path = open(os.path.join(d, "path")).read().strip()
         body = json.dumps({"model": "fake-model", "messages": [{"role": "user", "content": "hi"}]}).encode()
         req = (b"POST /v1/chat/completions HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\n"

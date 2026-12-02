@@ -207,7 +207,7 @@ def run_mode(a, stack, base):
         out = Outside(d)
         sb.start()
         cgroup = sb.d.status_field("cgroup")
-        decl = os.path.join(sb.kernels[-1]["dir"], ".aos", "interfaces", "aos", "llm")
+        decl = os.path.join(sb.kernels[-1]["dir"], ".aos", "decl", "aos", "llm")
         log("== stack %d: daemon %s, Landlock ABI %s; /llm declares: %s" % (
             stack, sb.d.pid, sb.d.status_field("landlock_abi"), " ".join(sorted(os.listdir(decl)))))
         # the probe: the same sky as pi, no model

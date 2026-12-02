@@ -393,7 +393,7 @@ ProcConfig parse_config(const std::string& text, const std::string& path) {
         } else if (k == "stdout" || k == "stderr") {
             (k == "stdout" ? c.stdout_path : c.stderr_path) = clean_path(str(v, k), k);
         } else if (k == "stdio") {
-            // 入口（.aos/exec）用：stdin/stdout/stderr 是經 .aos/entry/stdio 交來的那三個 fd（T3，11-30【擬】）
+            // 入口（.aos/kernel/exec）用：stdin/stdout/stderr 是經 .aos/entry/stdio 交來的那三個 fd（T3，11-30【擬】）
             c.stdio = str(v, "stdio");
             if (c.stdio.empty()) bad("stdio must be a token from .aos/entry/stdio (a non-empty string)");
         } else {

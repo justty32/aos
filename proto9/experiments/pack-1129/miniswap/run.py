@@ -6,7 +6,7 @@ Part 1, aos/base as a pack: the same probe runs under `mini.py --kernels aos/bas
 aos/llm/fake) started on the machine and bound into the pack at its own path, AOS_ENV pointing there; the two
 answers side by side.
 Part 2, the llm kernel as a live folder: mini's llm_kernel.py (unchanged) runs on the machine around a `sleep`, its
-folder gets .aos/interfaces/aos/description and .aos/interfaces/aos/layer, `pack build --at /llm=<folder>`; from inside the pack one
+folder gets .aos/decl/aos/description and .aos/decl/aos/layer, `pack build --at /llm=<folder>`; from inside the pack one
 good request (200), a model not allowed (403), then until the budget is used up (429); the budget file read after each;
 the kernel's state folder (budget, ledger) checked not to be there. The same under mini.
 Numbers: startup and request round trip, pack vs mini (median), memory and processes.
@@ -222,7 +222,7 @@ class LLM:
         deadline = time.monotonic() + 15
         while time.monotonic() < deadline:
             socks = glob.glob(os.path.join(self.run, "1-llm-*", "sock"))
-            if socks and os.path.exists(os.path.join(os.path.dirname(socks[0]), ".aos", "interfaces", "aos", "llm",
+            if socks and os.path.exists(os.path.join(os.path.dirname(socks[0]), ".aos", "decl", "aos", "llm",
                                                      "relay")):
                 self.dir = os.path.dirname(socks[0])
                 break
@@ -236,9 +236,9 @@ class LLM:
         self.sock = os.path.join(self.dir, "sock")
         self.status = os.path.join(self.dir, "status")
         # what the pack's layer interface asks for, added to the kernel's own folder (it is ours to write on the machine)
-        for rel, text in ((".aos/interfaces/aos/description", "mini llm kernel %s (llm_kernel.py, upstream %s): HTTP/1.1 on ./sock, "
+        for rel, text in ((".aos/decl/aos/description", "mini llm kernel %s (llm_kernel.py, upstream %s): HTTP/1.1 on ./sock, "
                            "budget in ./status\n" % (self.tag, self.cfg.get("upstream"))),
-                          (".aos/interfaces/aos/layer", "")):
+                          (".aos/decl/aos/layer", "")):
             p = os.path.join(self.dir, rel)
             os.makedirs(os.path.dirname(p), exist_ok=True)
             with open(p, "w") as f:
@@ -546,7 +546,7 @@ def body(tmp, n, res, llms):
     res["llm_aos_files"] = files
     for f in files:
         say("  " + f)
-    decl = {k: open(os.path.join(llm3.dir, ".aos", "interfaces", "aos", "llm", k)).read().strip()
+    decl = {k: open(os.path.join(llm3.dir, ".aos", "decl", "aos", "llm", k)).read().strip()
             for k in ("kind", "path", "protocol", "api", "base", "models", "limit", "status")}
     res["llm_decl"] = decl
     say("its aos/llm declaration: " + json.dumps(decl))
@@ -741,7 +741,7 @@ def table(m, p, mask_path):
         ("child filling 600 MB", m.get("mem_600m"), p.get("mem_600m")),
         ("$AOS_ENV", m.get("AOS_ENV"), p.get("AOS_ENV")),
         ("$AOS_ENV/.aos", " ".join(m.get("aos_env_top") or []), " ".join(p.get("aos_env_top") or [])),
-        ("$AOS_ENV/.aos/interfaces/aos", " ".join(m.get("aos_env_kinds") or []), " ".join(p.get("aos_env_kinds") or [])),
+        ("$AOS_ENV/.aos/decl/aos", " ".join(m.get("aos_env_kinds") or []), " ".join(p.get("aos_env_kinds") or [])),
         ("limits declared (cgroup cell)", m.get("declared_cgroup"), p.get("declared_cgroup")),
         ("mask declared", m.get("declared_mask"), p.get("declared_mask")),
         ("/.aos", m.get("slash_aos"), p.get("slash_aos")),

@@ -19,7 +19,7 @@ PORT = 8787
 PI_ARGS = ["--mode", "json", "--thinking", "off"]
 SKY_DESCRIPTION = ("/ belongs to aos-pi, the side that runs you (read-only). Only your home /home/pi (your work "
                    "dir is ~/work, its .git is read-only) and /tmp are writable. There is no network: the model "
-                   "is reached only through /llm (see /llm/.aos/interfaces/aos/llm).")
+                   "is reached only through /llm (see /llm/.aos/decl/aos/llm).")
 
 
 def fail(code, msg, exit_code=1):
@@ -69,7 +69,7 @@ def pi_sky(sky_files, home, work, llm_dir, node, pi_pkg, git_ro=True, extra=()):
 
 
 def write_sky_files(sky_files):
-    write(os.path.join(sky_files, ".aos", "interfaces", "aos", "description"), SKY_DESCRIPTION + "\n")
+    write(os.path.join(sky_files, ".aos", "decl", "aos", "description"), SKY_DESCRIPTION + "\n")
     write(os.path.join(sky_files, "passwd"), "pi:x:0:0:pi:/home/pi:/bin/bash\n")
 
 

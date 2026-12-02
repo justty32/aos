@@ -163,7 +163,7 @@ class NetKernel:
         return out
 
     def decl(self, key):
-        return open(os.path.join(self.dir, ".aos", "interfaces", "aos", "net", key)).read().strip()
+        return open(os.path.join(self.dir, ".aos", "decl", "aos", "net", key)).read().strip()
 
     def stop(self):
         if self.p.poll() is None:

@@ -1,9 +1,9 @@
 #!/bin/sh
 # aos-run (POSIX sh): the same command line and behaviour as kernel-exec-1129/aos-run (Python), experiment 11-30.
 # usage: aos-run [--kernel K] CMD [ARGS...]      or      aos-run CMD --kernel K [ARGS...]
-# K defaults to $AOS_KERNEL. The entry is K/<path>, path = first line of K/.aos/interfaces/aos/exec/path,
-# default .aos/exec. If K/.aos/interfaces/aos/exec/format is there and is not "aos-exec", aos-run does not run it:
-# it prints the first line of K/.aos/interfaces/aos/description and the format name and exits 2. Otherwise it execs
+# K defaults to $AOS_KERNEL. The entry is K/<path>, path = first line of K/.aos/decl/aos/exec/path,
+# default .aos/kernel/exec. If K/.aos/decl/aos/exec/format is there and is not "aos-exec", aos-run does not run it:
+# it prints the first line of K/.aos/decl/aos/description and the format name and exits 2. Otherwise it execs
 #   aos-exec -- K/<path> CMD [ARGS...]
 # with AOS_RUN_KERNEL=<K, absolute> in the environment (aos-exec: $AOS_EXEC_BIN, else the proto9 build, else PATH).
 # K under /proc/ gets a one-line reminder on stderr; AOS_RUN_QUIET=1 hides it.
@@ -123,9 +123,9 @@ first_line() {
   [ -e "$_p" ] && die "cannot read $_p: not a regular file"   # a folder, FIFO, device, socket
   # not there for sure: the folder is searchable and holds nothing by that name, not even a symlink
   if [ -d "$decl" ] && [ -x "$decl" ] && [ ! -L "$_p" ]; then found=0; return 0; fi
-  # the same, a folder higher up (K/.aos/interfaces missing and the like)
+  # the same, a folder higher up (K/.aos/decl missing and the like)
   _cur=$kernel
-  for _c in .aos interfaces aos exec; do
+  for _c in .aos decl aos exec; do
     pjoin "$_cur" "$_c"; _nxt=$r
     if [ -x "$_cur" ] && [ ! -e "$_nxt" ] && [ ! -L "$_nxt" ]; then found=0; return 0; fi
     [ -d "$_nxt" ] || break
@@ -250,14 +250,14 @@ fi
 
 # ---- the declaration ----
 [ -d "$kernel" ] || die "kernel $kernel is not a directory"
-pjoin "$kernel" .aos/interfaces/aos/exec; decl=$r
+pjoin "$kernel" .aos/decl/aos/exec; decl=$r
 first_line path
-if [ "$found" = 1 ] && [ -n "$line" ]; then rel=$line; else rel=.aos/exec; fi
+if [ "$found" = 1 ] && [ -n "$line" ]; then rel=$line; else rel=.aos/kernel/exec; fi
 case $rel in /*) die "$decl/path: \"$rel\" must be relative to the kernel" ;; esac
 pjoin "$kernel" "$rel"; entry=$r
 first_line format
 if [ "$found" = 1 ] && [ -n "$line" ] && [ "$line" != aos-exec ]; then
-  pjoin "$kernel" .aos/interfaces/aos/description
+  pjoin "$kernel" .aos/decl/aos/description
   desc_format "$r"
   printf '%s: error: the entry %s of kernel %s has format "%s"; aos-run only runs format "aos-exec" and does not guess how to use other ones\n' \
     "$PROG" "$rel" "$kernel" "$line" >&2
@@ -270,7 +270,7 @@ if [ "$found" = 1 ] && [ -n "$line" ] && [ "$line" != aos-exec ]; then
   exit 2
 fi
 [ -e "$entry" ] || [ -L "$entry" ] ||
-  die "kernel $kernel has no entry at $rel (the default is .aos/exec; another place can be declared in .aos/interfaces/aos/exec/path)"
+  die "kernel $kernel has no entry at $rel (the default is .aos/kernel/exec; another place can be declared in .aos/decl/aos/exec/path)"
 
 # ---- run ----
 case $kernel in /*) normpath "$kernel" ;; *) normpath "$(pwd -P)/$kernel" ;; esac

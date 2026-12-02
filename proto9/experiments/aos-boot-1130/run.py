@@ -270,16 +270,16 @@ def main():
         # ---------------- the recipe folder ----------------
         files = sorted(os.path.relpath(os.path.join(d, f), ROOT) for d, _, fs in os.walk(ROOT) for f in fs)
         lines = sum(len(open(os.path.join(ROOT, f)).read().splitlines()) for f in files)
-        check("L1 root/ has the kernel layout: .aos/exec, .aos/interfaces/aos/description, .aos/interfaces/aos/exec/format",
+        check("L1 root/ has the kernel layout: .aos/kernel/exec, .aos/decl/aos/description, .aos/decl/aos/exec/format",
               all(os.path.isfile(os.path.join(ROOT, f)) for f in
-                  (".aos/exec", ".aos/interfaces/aos/description", ".aos/interfaces/aos/exec/format")),
+                  (".aos/kernel/exec", ".aos/decl/aos/description", ".aos/decl/aos/exec/format")),
               "files: %s (%d lines in all)" % (", ".join(files), lines))
 
         # ---------------- B: boot = aos-exec root/ ----------------
         B = Boot(S, "boot")
         R = B.root
         check("B1 aos-exec root/ boots: the first line on stdout is export AOS_ROOT=/proc/<PID>/cwd (%.1f ms)" % B.ms,
-              R is not None and os.path.exists(os.path.join(R, "ctl")) and os.path.exists(os.path.join(R, ".aos", "exec")),
+              R is not None and os.path.exists(os.path.join(R, "ctl")) and os.path.exists(os.path.join(R, ".aos", "kernel", "exec")),
               "line %r\nlog: %s" % (B.line, B.logtext()))
         if R is None:
             raise SystemExit("no daemon; stopping")
@@ -298,10 +298,10 @@ def main():
               "aos-exec pid %d, daemon pid %d (ppid %s), procs %s; init_state when the line came: %s, alive at %.1f ms" % (
                   B.p.pid, B.dpid, ppid_of(B.dpid), os.listdir(os.path.join(R, "procs")), st0, init_ms))
         cmdl = open("/proc/%d/cmdline" % B.p.pid, "rb").read().split(b"\0")
-        check("B3 what aos-exec ran: root/_entry (\".aos/exec\") -> root/.aos/exec (JSON argv) = aos-daemon ../daemon.json, "
-              "cwd root/.aos",
-              cmdl[0].endswith(b"/aos-daemon") and cmdl[1].endswith(b"/root/.aos/../daemon.json") and
-              os.readlink("/proc/%d/cwd" % B.p.pid) == os.path.join(ROOT, ".aos"),
+        check("B3 what aos-exec ran: root/_entry (\".aos/kernel/exec\") -> root/.aos/kernel/exec (JSON argv) = aos-daemon ../../daemon.json, "
+              "cwd root/.aos/kernel",
+              cmdl[0].endswith(b"/aos-daemon") and cmdl[1].endswith(b"/root/.aos/kernel/../../daemon.json") and
+              os.readlink("/proc/%d/cwd" % B.p.pid) == os.path.join(ROOT, ".aos", "kernel"),
               "launcher cmdline %s; cwd %s" % ([c.decode() for c in cmdl if c], os.readlink("/proc/%d/cwd" % B.p.pid)))
 
         # ---------------- K: aos-run against the live root ----------------
@@ -331,12 +331,12 @@ def main():
                 ws.append(ms)
         ws2 = []
         for i in range(a.n):
-            rc, _, _, ms = sh([R + "/.aos/exec", "/usr/bin/true"], env=E)
+            rc, _, _, ms = sh([R + "/.aos/kernel/exec", "/usr/bin/true"], env=E)
             if rc == 0:
                 ws2.append(ms)
         print("cost aos-run /usr/bin/true --kernel $AOS_ROOT: median %.2f ms (min %.2f, max %.2f, %d/%d)" % (
             statistics.median(ws), min(ws), max(ws), len(ws), a.n))
-        print("cost $AOS_ROOT/.aos/exec /usr/bin/true (no aos-run): median %.2f ms (%d/%d)" % (
+        print("cost $AOS_ROOT/.aos/kernel/exec /usr/bin/true (no aos-run): median %.2f ms (%d/%d)" % (
             statistics.median(ws2), len(ws2), a.n))
         rc = B.stop()
         gone = wait_gone([B.p.pid, B.dpid])
@@ -357,7 +357,7 @@ def main():
             statistics.median(boots), min(boots), max(boots), len(boots), a.boots))
         print("cost aos-daemon root/daemon.json -> export line (no aos-exec): median %.1f ms (%d/%d)" % (
             statistics.median(direct), len(direct), a.boots))
-        check("C1 every measured call and boot worked (%d aos-run, %d .aos/exec, %d+%d boots)" % (a.n, a.n, a.boots, a.boots),
+        check("C1 every measured call and boot worked (%d aos-run, %d .aos/kernel/exec, %d+%d boots)" % (a.n, a.n, a.boots, a.boots),
               len(ws) == a.n and len(ws2) == a.n and len(boots) == a.boots and len(direct) == a.boots)
 
         # ---------------- R: the recipe as a --kernel ----------------
@@ -376,13 +376,13 @@ def main():
         check("R3 booting twice gives two independent root kernels (two daemons, two AOS_ROOT)",
               B3.root and B4.root and B3.dpid != B4.dpid, "%s, %s" % (B3.root, B4.root))
         B3.stop(), B4.stop()
-        b = Boot(S, "direct-entry", argv=[AOS_EXEC, ROOT + "/.aos/exec"])
-        check("R4 aos-exec root/.aos/exec (the kernel entry itself, no _entry) boots the same way", b.root is not None,
+        b = Boot(S, "direct-entry", argv=[AOS_EXEC, ROOT + "/.aos/kernel/exec"])
+        check("R4 aos-exec root/.aos/kernel/exec (the kernel entry itself, no _entry) boots the same way", b.root is not None,
               "line %r" % b.line)
         b.stop()
 
         # ---------------- E: the recipe's entry with a CMD (11-30, option B, proposed) ----------------
-        # root/.aos/exec CMD: boot a private daemon, run CMD through the daemon's entry, stop the daemon
+        # root/.aos/kernel/exec CMD: boot a private daemon, run CMD through the daemon's entry, stop the daemon
         scopes0 = our_scopes()
         rc, so, se, _ = sh([AOS_RUN, "/bin/sh", "--kernel", ROOT, "-c",
                             "echo out; echo err >&2; cat /proc/self/cgroup; exit 7"], env=E, timeout=30)
@@ -447,7 +447,7 @@ def main():
             if rc == 0:
                 ws3.append(ms)
             try:
-                rc, _, _, ms = sh([os.path.join(ROOT, ".aos", "exec"), "/usr/bin/true"], env=E)
+                rc, _, _, ms = sh([os.path.join(ROOT, ".aos", "kernel", "exec"), "/usr/bin/true"], env=E)
             except OSError:     # the 11-30 morning entry was a JSON argv, not a program
                 rc = None
             if rc == 0:
@@ -456,9 +456,9 @@ def main():
             print("cost aos-run /usr/bin/true --kernel root/: median %.1f ms (min %.1f, max %.1f, %d/%d)" % (
                 statistics.median(ws3), min(ws3), max(ws3), len(ws3), a.m))
         if ws4:
-            print("cost root/.aos/exec /usr/bin/true (no aos-run): median %.1f ms (min %.1f, max %.1f, %d/%d)" % (
+            print("cost root/.aos/kernel/exec /usr/bin/true (no aos-run): median %.1f ms (min %.1f, max %.1f, %d/%d)" % (
                 statistics.median(ws4), min(ws4), max(ws4), len(ws4), a.m))
-        check("E10 every measured call worked (%d aos-run --kernel root/, %d root/.aos/exec)" % (a.m, a.m),
+        check("E10 every measured call worked (%d aos-run --kernel root/, %d root/.aos/kernel/exec)" % (a.m, a.m),
               len(ws3) == a.m and len(ws4) == a.m)
         time.sleep(0.3)
         new = sorted(our_scopes() - scopes0)

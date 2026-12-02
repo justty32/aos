@@ -64,7 +64,7 @@ class Live:
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         t = time.monotonic() + 5
         while time.monotonic() < t:
-            if os.path.exists(os.path.join(self.mnt, ".aos", "interfaces", "aos", "description")) and \
+            if os.path.exists(os.path.join(self.mnt, ".aos", "decl", "aos", "description")) and \
                     os.path.exists(os.path.join(self.live, "status")) and os.path.exists(os.path.join(self.live, "sock")):
                 return self
             time.sleep(0.02)

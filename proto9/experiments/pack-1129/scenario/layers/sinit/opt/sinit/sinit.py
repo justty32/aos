@@ -283,22 +283,22 @@ def reason(e):
     return first if first in ("name", "pack", "argv", "cwd", "signal") else "other"
 
 
-NO_EXEC_ENTRY = {"type": "bind", "src": "/.aos/pack/no-exec", "dst": "/.aos/exec"}  # the parent's no-exec (pack tool)
+NO_EXEC_ENTRY = {"type": "bind", "src": "/.aos/pack/no-exec", "dst": "/.aos/kernel/exec"}  # the parent's no-exec (pack tool)
 
 
 def exec_cover(ns, parent_exec, pack="?"):
     """T4 review L3 (11-30): a child pack started inside an agent's pack must not be offered the agent's entry (the
-    narrowing rule): the child's copy of the agent's /.aos/exec is covered by the agent's /.aos/pack/no-exec, the same
+    narrowing rule): the child's copy of the agent's /.aos/kernel/exec is covered by the agent's /.aos/pack/no-exec, the same
     way pack run --in does it. A child pack.json built before its parent got --exec has no cover: added here; a cover
-    where the parent has no entry is left out (nothing to cover); a child that binds anything else at /.aos/exec is
+    where the parent has no entry is left out (nothing to cover); a child that binds anything else at /.aos/kernel/exec is
     refused. Returns the ns to start with."""
     if not isinstance(ns, list):
         raise Bad("pack %s: ns must be a list" % pack, why="pack")
     out = [e for e in ns if e != NO_EXEC_ENTRY]
     for e in out:
         dst = e.get("dst") if isinstance(e, dict) else None
-        if isinstance(dst, str) and dst.startswith("/") and os.path.normpath("/" + dst.lstrip("/")) in ("/.aos/exec",):
-            raise Bad("pack %s: binds something else at /.aos/exec; refused (a child is not offered an entry)" % pack,
+        if isinstance(dst, str) and dst.startswith("/") and os.path.normpath("/" + dst.lstrip("/")) in ("/.aos/kernel/exec",):
+            raise Bad("pack %s: binds something else at /.aos/kernel/exec; refused (a child is not offered an entry)" % pack,
                       why="pack")
     if parent_exec:
         out.append(dict(NO_EXEC_ENTRY))
@@ -356,12 +356,12 @@ class Agent:
         self.cv = threading.Condition(self.lock)   # wait requests sleep here; the events reader notifies
         self.self_pid = None       # the agent's own main process (ns pid), from /aos/procs/<agent>/pid
         self.self_exit = None      # (exit text, how we learned it) once the agent is gone
-        self.top_exec = False      # the agent's pack has /.aos/exec (then a child pack gets the no-exec cover)
+        self.top_exec = False      # the agent's pack has /.aos/kernel/exec (then a child pack gets the no-exec cover)
 
     # -- starting the agent itself (a top-level proc: ctl start -json; its stdout / stderr are paths outside)
     def start_self(self):
         pj = self.load_pack(self.pack, top=True)
-        self.top_exec = any(isinstance(e, dict) and e.get("dst") == "/.aos/exec" for e in pj.get("ns", []))
+        self.top_exec = any(isinstance(e, dict) and e.get("dst") == "/.aos/kernel/exec" for e in pj.get("ns", []))
         c = dict(pj, name=self.name, argv=self.cfg["argv"], cwd=self.cfg.get("cwd", "/"),
                  stdout=self.cfg["stdout"], stderr=self.cfg["stderr"])
         ms = start_json(c)
@@ -396,7 +396,7 @@ class Agent:
             raise Bad("pack %s: not built --inside this agent's pack" % pack)
         else:   # T4 review L3: the narrowing cover, as pack run --in adds it
             if self.top_exec and not os.path.isfile(os.path.join("/packs", self.pack, ".aos", "pack", "no-exec")):
-                raise Bad("pack %s: the agent's pack %s has /.aos/exec but no .aos/pack/no-exec (built before 11-30): "
+                raise Bad("pack %s: the agent's pack %s has /.aos/kernel/exec but no .aos/pack/no-exec (built before 11-30): "
                           "rebuild it" % (pack, self.pack), why="pack")
             pj["ns"] = exec_cover(pj.get("ns"), self.top_exec, pack)
         return pj

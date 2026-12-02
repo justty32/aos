@@ -14,7 +14,7 @@ import signal
 import socket
 import sys
 
-DECL = os.path.join(".aos", "interfaces", "aos")
+DECL = os.path.join(".aos", "decl", "aos")
 
 
 def ls(p):

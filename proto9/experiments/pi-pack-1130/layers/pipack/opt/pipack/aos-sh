@@ -1,11 +1,11 @@
 #!/bin/sh
-# aos-sh: pi's shellPath in this pack: "aos-sh -c CMD" runs "/.aos/exec /usr/bin/env PI_...=... /bin/bash -c CMD", a
+# aos-sh: pi's shellPath in this pack: "aos-sh -c CMD" runs "/.aos/kernel/exec /usr/bin/env PI_...=... /bin/bash -c CMD", a
 # sibling proc started by the kernel above (the small init), not a child of pi. Two additions over aos-sh-plain:
-#  1. pi cancels a command with SIGKILL to the whole process group; /.aos/exec cannot catch that and the sibling would
-#     go on running. So /.aos/exec runs in its own session (outside pi's group) with a parent-death signal SIGTERM
-#     (/opt/pipack/detach; util-linux setpriv --pdeathsig fails in a proc): when this sh is killed, /.aos/exec gets
+#  1. pi cancels a command with SIGKILL to the whole process group; /.aos/kernel/exec cannot catch that and the sibling would
+#     go on running. So /.aos/kernel/exec runs in its own session (outside pi's group) with a parent-death signal SIGTERM
+#     (/opt/pipack/detach; util-linux setpriv --pdeathsig fails in a proc): when this sh is killed, /.aos/kernel/exec gets
 #     SIGTERM and kills and forgets the sibling. This sh must stay the parent (no exec).
-#  2. The session variables pi sets for its shell (PI_*, AI_AGENT) are passed on in argv through env: /.aos/exec
+#  2. The session variables pi sets for its shell (PI_*, AI_AGENT) are passed on in argv through env: /.aos/kernel/exec
 #     sends no environment (the sibling gets the pack's env).
 if [ "$#" -ne 2 ] || [ "$1" != "-c" ]; then
     echo "aos-sh: usage: aos-sh -c CMD (got $# args)" >&2
@@ -20,6 +20,6 @@ for v in PI_SESSION_ID PI_SESSION_FILE PI_PROVIDER PI_MODEL PI_REASONING_LEVEL A
         set -- "$@" "$v=$val"
     fi
 done
-/opt/pipack/detach /.aos/exec /usr/bin/env "$@" /bin/bash -c "$cmd"
+/opt/pipack/detach /.aos/kernel/exec /usr/bin/env "$@" /bin/bash -c "$cmd"
 rc=$?
 exit "$rc"

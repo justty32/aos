@@ -62,7 +62,7 @@ def tests(x, live, tmp):
     r = C.sh([C.PACK, "check", L("hello"), L("hider"), L("tools")])
     check("check: example layers pass", r.returncode == 0, r.stdout + r.stderr)
     r = C.sh([C.PACK, "check", L("bad")])
-    check("check: layer without .aos/interfaces/aos/layer fails", r.returncode == 1 and "interfaces/aos/layer" in r.stdout,
+    check("check: layer without .aos/decl/aos/layer fails", r.returncode == 1 and "decl/aos/layer" in r.stdout,
           r.stdout)
     r = C.sh([C.PACK, "build", "-o", P("x"), L("hello"), live.mnt])
     check("build: live FUSE folder given positionally is refused with an --at hint",
@@ -98,13 +98,13 @@ def tests(x, live, tmp):
 
     # --- .aos placement
     r = x.run(P("hide"), "ls -A /.aos; echo --; ls /.aos/layers; echo --; cat /.aos/layers/hider/hide; "
-              "cat /.aos/layers/hello/interfaces/aos/description; ls /.aos/pack; ls -A /etc | grep -c '^.aos$'; ls -A / | grep -c '^.aos$'")
+              "cat /.aos/layers/hello/decl/aos/description; ls /.aos/pack; ls -A /etc | grep -c '^.aos$'; ls -A / | grep -c '^.aos$'")
     parts = r["out"].split("--\n")
-    check(".aos: / has only interfaces, layers and pack under /.aos (not mixed; T4: interfaces added 11-30)",
-          parts[0].split() == ["interfaces", "layers", "pack"], r["out"])
+    check(".aos: / has only decl, layers and pack under /.aos (not mixed; T4: the declarations added 11-30, decl since 12-01)",
+          parts[0].split() == ["decl", "layers", "pack"], r["out"])
     check(".aos: each layer's .aos at /.aos/layers/<name>",
           parts[1].split() == ["hello", "hider"] if len(parts) > 1 else False, r["out"])
-    check(".aos: layer content readable there (hider/hide, hello/interfaces/aos/description)",
+    check(".aos: layer content readable there (hider/hide, hello/decl/aos/description)",
           "/usr/share/doc" in r["out"] and "hello layer: a hello command" in r["out"], r["out"])
 
     # --- read-only merge, --rw place
@@ -120,7 +120,7 @@ def tests(x, live, tmp):
     # --- (3) FUSE folder via --at
     build(P("fuse"), "--base", "/", "--at", "/live/fuse=" + live.mnt)
     r = x.run(P("fuse"), "cat /live/fuse/counter; cat /live/fuse/counter; cat /live/fuse/hello; "
-              "cat /.aos/layers/fusemnt/interfaces/aos/description")
+              "cat /.aos/layers/fusemnt/decl/aos/description")
     lines = r["out"].splitlines()
     check("kind 3 FUSE via --at (uid 0 proc): counter changes between two reads, .aos at /.aos/layers/fusemnt",
           len(lines) >= 4 and lines[0] != lines[1] and lines[0].startswith("count") and "fuse layer" in lines[3], r)
@@ -277,8 +277,8 @@ def tests(x, live, tmp):
     check("--pack: the outer pack's --at live folder carries over (/live/proc/status)", "live=tick" in o, r)
     check("--pack: env per key, inner over outer (WHO=inner, KEEP=outer)", "env=inner,outer" in o, r)
     parts = o.split("--\n")
-    check("--pack: /.aos has only interfaces, layers and pack; /.aos/layers lists outer and inner layers (no /.aos/outer)",
-          len(parts) >= 3 and parts[0].split()[-3:] == ["interfaces", "layers", "pack"]
+    check("--pack: /.aos has only decl, layers and pack; /.aos/layers lists outer and inner layers (no /.aos/outer)",
+          len(parts) >= 3 and parts[0].split()[-3:] == ["decl", "layers", "pack"]
           and parts[1].split() == ["hello", "hider", "inner-etc", "liveproc", "tools"], o)
     # nested: C (base + hello) <- B (hider) <- A (inner-etc): A flattens all of them
     build(P("nc"), "--base", "/", L("hello"), "--pids", "32")
@@ -294,8 +294,8 @@ def tests(x, live, tmp):
           and "hostname=[]" in r["out"] and load(P("na"))["locks"]["cgroup"].get("pids.max") == "32", (lay, r))
     # hides apply after the whole merge: an inner layer that brings a path the outer pack hid is hidden too
     shadow = P("shadow")
-    os.makedirs(os.path.join(shadow, ".aos", "interfaces", "aos"))
-    open(os.path.join(shadow, ".aos", "interfaces", "aos", "layer"), "w").close()
+    os.makedirs(os.path.join(shadow, ".aos", "decl", "aos"))
+    open(os.path.join(shadow, ".aos", "decl", "aos", "layer"), "w").close()
     open(os.path.join(shadow, ".aos", "description"), "w").write("brings its own /etc/hostname\n")
     os.mkdir(os.path.join(shadow, "etc"))
     open(os.path.join(shadow, "etc", "hostname"), "w").write("from-shadow\n")
@@ -402,7 +402,7 @@ def tests(x, live, tmp):
         check("--in: the child reads its own /.aos/pack/limits/pids (8) and the parent's at /.aos/parent (40); "
               "AOS_PACK_PARENT=/.aos/parent", "own=8 parent=40 env=/.aos/parent" in o, o)
         check("--in: /.aos/pack is the child's own copy (its description), /.aos/parent the parent's; /.aos holds layers, pack, parent",
-              "desc=[pack inside par] pdesc=[pack of host, hello, hider]" in o and "top=interfaces,layers,pack,parent," in o, o)
+              "desc=[pack inside par] pdesc=[pack of host, hello, hider]" in o and "top=decl,layers,pack,parent," in o, o)
         mnts = re.findall(r"^mnt (\S+) (\S+)$", o, re.M)
         check("--in: both read-only: 5 writes into /.aos/pack, /.aos/parent fail with Read-only file system; every mount there ro",
               r.stderr.count("Read-only file system") == 5 and {m[0] for m in mnts} >= {"/.aos/pack", "/.aos/parent"}
@@ -602,8 +602,8 @@ def sec_tests(x, tmp):
     # M2: files in a layer's .aos/ are read without following symlinks, no FIFO hang, size cap, strict UTF-8
     def mk_layer(n, desc=None):
         d = P(n)
-        os.makedirs(os.path.join(d, ".aos", "interfaces", "aos"))
-        open(os.path.join(d, ".aos", "interfaces", "aos", "layer"), "w").close()
+        os.makedirs(os.path.join(d, ".aos", "decl", "aos"))
+        open(os.path.join(d, ".aos", "decl", "aos", "layer"), "w").close()
         if desc is not None:
             with open(os.path.join(d, ".aos", "description"), "wb") as f:
                 f.write(desc)
@@ -1138,8 +1138,8 @@ def n1r2_tests(x, P, L, pack_cmd, edit_json, no_tb):
 
     # M-1: a layer symlink x -> /w/a; --rw /x/secret=B, --hide /x/secret, and the same in a child pack: refused
     sl = P("r2sl")
-    os.makedirs(os.path.join(sl, ".aos", "interfaces", "aos"))
-    open(os.path.join(sl, ".aos", "interfaces", "aos", "layer"), "w").close()
+    os.makedirs(os.path.join(sl, ".aos", "decl", "aos"))
+    open(os.path.join(sl, ".aos", "decl", "aos", "layer"), "w").close()
     with open(os.path.join(sl, ".aos", "description"), "w") as f:
         f.write("a symlink x -> /w/a (r2)\n")
     os.symlink("/w/a", os.path.join(sl, "x"))
@@ -1430,8 +1430,8 @@ def n1_tests(x, P, L, pack_cmd, edit_json, no_tb):
 
     # the same through a layer's .aos/hide
     lay = P("n1layer")
-    os.makedirs(os.path.join(lay, ".aos", "interfaces", "aos"))
-    open(os.path.join(lay, ".aos", "interfaces", "aos", "layer"), "w").close()
+    os.makedirs(os.path.join(lay, ".aos", "decl", "aos"))
+    open(os.path.join(lay, ".aos", "decl", "aos", "layer"), "w").close()
     with open(os.path.join(lay, ".aos", "description"), "w") as f:
         f.write("hides /w/a/secret (n1)\n")
     with open(os.path.join(lay, ".aos", "hide"), "w") as f:
@@ -1806,20 +1806,21 @@ AOS_EXEC_BIN = os.path.normpath(os.path.join(C.HERE, "..", "..", "cpp", "aos-exe
 
 
 def t4_layer(d, desc_new=None, desc_old=None, exec_text=None):
-    """A layer folder for the T4 checks: description at the decided place (.aos/interfaces/aos/description) and/or the
-    old one (.aos/description), and optionally an .aos/exec of its own."""
-    os.makedirs(os.path.join(d, ".aos", "interfaces", "aos"))
-    open(os.path.join(d, ".aos", "interfaces", "aos", "layer"), "w").close()
+    """A layer folder for the T4 checks: description at the decided place (.aos/decl/aos/description) and/or the
+    old one (.aos/description), and optionally an .aos/kernel/exec of its own."""
+    os.makedirs(os.path.join(d, ".aos", "decl", "aos"))
+    open(os.path.join(d, ".aos", "decl", "aos", "layer"), "w").close()
     if desc_new is not None:
-        with open(os.path.join(d, ".aos", "interfaces", "aos", "description"), "w") as f:
+        with open(os.path.join(d, ".aos", "decl", "aos", "description"), "w") as f:
             f.write(desc_new)
     if desc_old is not None:
         with open(os.path.join(d, ".aos", "description"), "w") as f:
             f.write(desc_old)
     if exec_text is not None:
-        with open(os.path.join(d, ".aos", "exec"), "w") as f:
+        os.makedirs(os.path.join(d, ".aos", "kernel"))
+        with open(os.path.join(d, ".aos", "kernel", "exec"), "w") as f:
             f.write(exec_text)
-        os.chmod(os.path.join(d, ".aos", "exec"), 0o755)
+        os.chmod(os.path.join(d, ".aos", "kernel", "exec"), 0o755)
     return d
 
 
@@ -1839,9 +1840,9 @@ def t4_sh(argv, **kw):
 
 
 def t4_tests(x, tmp):
-    """T4 (11-30): the pack looks the same from outside and inside. Outside OUT is a kernel folder (OUT/.aos/exec,
-    OUT/.aos/interfaces/aos/description, the pack info at OUT/.aos/pack); inside /.aos has interfaces, layers, pack (and
-    exec only when someone answers); layer descriptions at .aos/interfaces/aos/description (the old .aos/description is
+    """T4 (11-30): the pack looks the same from outside and inside. Outside OUT is a kernel folder (OUT/.aos/kernel/exec,
+    OUT/.aos/decl/aos/description, the pack info at OUT/.aos/pack); inside /.aos has decl, layers, pack (and
+    kernel/exec only when someone answers); layer descriptions at .aos/decl/aos/description (the old .aos/description is
     still read)."""
     L = lambda n: os.path.join(C.LAYERS, n)  # noqa: E731
     P = lambda n: os.path.join(tmp, "t4", n)  # noqa: E731
@@ -1849,15 +1850,15 @@ def t4_tests(x, tmp):
     o = P("lay")
     build(o, "--base", "/", L("hello"), "--pids", "20", "--desc", "t4 pack")
     a = os.path.join(o, ".aos")
-    ex = os.path.join(a, "exec")
+    ex = os.path.join(a, "kernel", "exec")
     want = {"description", "layers", "build.json", "winners", "hidden", "notes", "layer-descriptions", "limits",
             "hide-file", "hide-dir", "no-exec"}
     have = set(os.listdir(os.path.join(a, "pack"))) if os.path.isdir(os.path.join(a, "pack")) else set()
-    check("t4 outside: OUT/.aos/exec is a regular executable file; OUT/.aos/interfaces/aos/description is the pack's; "
-          "OUT/.aos/interfaces/aos/pack says it is a pack",
+    check("t4 outside: OUT/.aos/kernel/exec is a regular executable file; OUT/.aos/decl/aos/description is the pack's; "
+          "OUT/.aos/decl/aos/pack says it is a pack",
           os.path.isfile(ex) and not os.path.islink(ex) and os.access(ex, os.X_OK)
-          and open(os.path.join(a, "interfaces", "aos", "description")).read() == "t4 pack\n"
-          and os.path.isfile(os.path.join(a, "interfaces", "aos", "pack")), sorted(os.listdir(a)) if os.path.isdir(a) else a)
+          and open(os.path.join(a, "decl", "aos", "description")).read() == "t4 pack\n"
+          and os.path.isfile(os.path.join(a, "decl", "aos", "pack")), sorted(os.listdir(a)) if os.path.isdir(a) else a)
     check("t4 outside: the pack info is in OUT/.aos/pack/ (a real folder); OUT/aos is a symlink to .aos/pack "
           "(the old place, kept one release)",
           os.path.isdir(os.path.join(a, "pack")) and not os.path.islink(os.path.join(a, "pack")) and want <= have
@@ -1865,41 +1866,41 @@ def t4_tests(x, tmp):
           (sorted(have), sorted(want - have), os.path.islink(os.path.join(o, "aos"))))
     pj = load(o)
     dsts = {e["dst"]: e for e in pj["ns"]}
-    check("t4 pack.json: /.aos/pack is OUT/.aos/pack, /.aos/interfaces is OUT/.aos/interfaces (read-only); no /.aos/exec",
+    check("t4 pack.json: /.aos/pack is OUT/.aos/pack, /.aos/decl is OUT/.aos/decl (read-only); no /.aos/kernel/exec",
           dsts.get("/.aos/pack", {}).get("src") == os.path.join(o, ".aos", "pack")
-          and dsts.get("/.aos/interfaces", {}).get("src") == os.path.join(o, ".aos", "interfaces")
-          and not dsts["/.aos/interfaces"].get("rw") and "/.aos/exec" not in dsts, [e for e in pj["ns"] if e["dst"].startswith("/.aos")])
-    rels = (".aos/interfaces/aos/description", ".aos/pack/description", ".aos/pack/limits/pids", ".aos/pack/layers")
-    r = x.run(o, "ls -A /.aos | tr '\\n' ,; echo; [ -e /.aos/exec ] && echo exec-there || echo no-exec; "
+          and dsts.get("/.aos/decl", {}).get("src") == os.path.join(o, ".aos", "decl")
+          and not dsts["/.aos/decl"].get("rw") and "/.aos/kernel/exec" not in dsts, [e for e in pj["ns"] if e["dst"].startswith("/.aos")])
+    rels = (".aos/decl/aos/description", ".aos/pack/description", ".aos/pack/limits/pids", ".aos/pack/layers")
+    r = x.run(o, "ls -A /.aos | tr '\\n' ,; echo; [ -e /.aos/kernel/exec ] && echo exec-there || echo no-exec; "
               + "".join("echo '== %s'; cat /%s; " % (rel, rel) for rel in rels)
-              + "touch /.aos/interfaces/x; grep ' /\\.aos/interfaces ' /proc/self/mountinfo | cut -d' ' -f6")
+              + "touch /.aos/decl/x; grep ' /\\.aos/decl ' /proc/self/mountinfo | cut -d' ' -f6")
     outside = "".join("== %s\n%s" % (rel, open(os.path.join(o, rel)).read()) for rel in rels if os.path.exists(os.path.join(o, rel)))
     RECORD["t4_inside"] = r["out"]
-    check("t4 inside: /.aos holds interfaces, layers, pack (plain run: nobody to ask, so no /.aos/exec)",
-          r["out"].startswith("interfaces,layers,pack,\nno-exec\n"), r)
-    check("t4 same path both ways: .aos/interfaces/aos/description, .aos/pack/description, .aos/pack/limits/pids, "
+    check("t4 inside: /.aos holds decl, layers, pack (plain run: nobody to ask, so no /.aos/kernel/exec)",
+          r["out"].startswith("decl,layers,pack,\nno-exec\n"), r)
+    check("t4 same path both ways: .aos/decl/aos/description, .aos/pack/description, .aos/pack/limits/pids, "
           ".aos/pack/layers read the same inside (from /) and outside (from OUT)",
           outside and outside in r["out"], (outside, r["out"]))
-    check("t4 inside: /.aos/interfaces is read-only", "Read-only file system" in r["err"]
+    check("t4 inside: /.aos/decl is read-only", "Read-only file system" in r["err"]
           and r["out"].rstrip().endswith("ro,nosuid,nodev,noatime"), r)
     # the outside entry: CMD in a proc of this pack (pack run); private daemon, or $AOS_ROOT's daemon
     env0 = {k: v for k, v in os.environ.items() if k != "AOS_ROOT"}
-    r1 = t4_sh([ex, "/bin/sh", "-c", "echo via-entry; cat /.aos/interfaces/aos/description; cat /proc/self/cgroup; exit 7"],
+    r1 = t4_sh([ex, "/bin/sh", "-c", "echo via-entry; cat /.aos/decl/aos/description; cat /proc/self/cgroup; exit 7"],
               env=env0)
     scope = os.path.basename(x.d.cgroup_dir() or "?")
     r2 = t4_sh([ex, "/bin/sh", "-c", "cat /proc/self/cgroup"], env=dict(os.environ, AOS_ROOT=x.d.dir))
     RECORD["t4_entry"] = {"private": [r1.returncode, r1.stdout, r1.stderr[-300:]], "root": [r2.returncode, r2.stdout],
                           "scope": scope}
-    check("t4 OUT/.aos/exec CMD (no AOS_ROOT): runs CMD in a private daemon, output and exit code 7 pass through",
+    check("t4 OUT/.aos/kernel/exec CMD (no AOS_ROOT): runs CMD in a private daemon, output and exit code 7 pass through",
           r1.returncode == 7 and r1.stdout.startswith("via-entry\nt4 pack\n") and scope not in r1.stdout, r1)
-    check("t4 OUT/.aos/exec CMD with AOS_ROOT: runs in that daemon (its scope %s in the proc's cgroup)" % scope,
+    check("t4 OUT/.aos/kernel/exec CMD with AOS_ROOT: runs in that daemon (its scope %s in the proc's cgroup)" % scope,
           r2.returncode == 0 and scope in r2.stdout, r2)
     if os.access(AOS_EXEC_BIN, os.X_OK):
         r3 = t4_sh([AOS_EXEC_BIN, ex, "/bin/echo", "via-aos-exec"], env=env0)
-        check("t4 aos-exec OUT/.aos/exec CMD: the standard call works on a pack folder", r3.returncode == 0
+        check("t4 aos-exec OUT/.aos/kernel/exec CMD: the standard call works on a pack folder", r3.returncode == 0
               and r3.stdout == "via-aos-exec\n", r3)
     else:
-        check("t4 aos-exec OUT/.aos/exec CMD: skipped (no %s)" % AOS_EXEC_BIN, True)
+        check("t4 aos-exec OUT/.aos/kernel/exec CMD: skipped (no %s)" % AOS_EXEC_BIN, True)
     # layer descriptions: the decided place, the old place (still read, noted), both (the decided one wins, noted)
     ln = t4_layer(P("lnew"), desc_new="new place\n")
     lo = t4_layer(P("lold"), desc_old="old place\n")
@@ -1907,7 +1908,7 @@ def t4_tests(x, tmp):
     rc = C.sh([C.PACK, "check", ln, lo, lb])
     rb = C.sh([C.PACK, "build", "-o", P("ldesc"), ln, lo, lb])
     descs = open(P("ldesc/.aos/pack/layer-descriptions")).read() if os.path.exists(P("ldesc/.aos/pack/layer-descriptions")) else ""
-    check("t4 layer description: .aos/interfaces/aos/description read; old .aos/description still read with a note; "
+    check("t4 layer description: .aos/decl/aos/description read; old .aos/description still read with a note; "
           "both: the decided place wins, noted",
           rc.returncode == 0 and rb.returncode == 0 and descs == "new place\nold place\nnew wins\n"
           and "lold: description at the old place .aos/description" in rb.stdout
@@ -1919,15 +1920,15 @@ def t4_tests(x, tmp):
             d = os.path.join(root, n, ".aos")
             if os.path.isdir(d):
                 (old if os.path.exists(os.path.join(d, "description")) else new).append(os.path.relpath(d, C.HERE))
-                if not os.path.exists(os.path.join(d, "interfaces", "aos", "description")):
+                if not os.path.exists(os.path.join(d, "decl", "aos", "description")):
                     old.append(os.path.relpath(d, C.HERE) + " (no new one)")
-    check("t4 the repo's own layers use .aos/interfaces/aos/description, none the old place (%d layers)" % len(new),
+    check("t4 the repo's own layers use .aos/decl/aos/description, none the old place (%d layers)" % len(new),
           not old and len(new) >= 14, old)
 
 
 def t4_sec_tests(x, tmp):
     """T4 (11-30) security: what a hostile layer or a writable source could do with the new files. The entry at
-    /.aos/exec only from --exec (a trusted path, rule 9; read-only; who it is shown), never a layer's .aos/exec; the new
+    /.aos/kernel/exec only from --exec (a trusted path, rule 9; read-only; who it is shown), never a layer's .aos/kernel/exec; the new
     layer description place read as carefully as the old one; the new OUT/.aos paths checked like OUT/aos was; a child
     (--inside, pack run --in) is not offered the parent's entry (narrowing rule)."""
     L = lambda n: os.path.join(C.LAYERS, n)  # noqa: E731
@@ -1949,26 +1950,26 @@ def t4_sec_tests(x, tmp):
     entry = t4_entry(P("entry"), "entry from --exec")
     hostile = t4_layer(P("hostile"), desc_new="a layer with its own entry\n",
                        exec_text="#!/bin/sh\necho PWNED-LAYER-ENTRY\n")
-    os.makedirs(os.path.join(hostile, ".aos", "interfaces", "aos", "exec"))
-    with open(os.path.join(hostile, ".aos", "interfaces", "aos", "exec", "path"), "w") as f:
+    os.makedirs(os.path.join(hostile, ".aos", "decl", "aos", "exec"))
+    with open(os.path.join(hostile, ".aos", "decl", "aos", "exec", "path"), "w") as f:
         f.write("exec\n")
-    # a layer's .aos/exec is that layer's: at /.aos/layers/<name>/exec, never /.aos/exec; said at build
+    # a layer's .aos/kernel/exec is that layer's: at /.aos/layers/<name>/kernel/exec, never /.aos/kernel/exec; said at build
     rb = pack_cmd("build", "-o", P("hl"), "--base", "/", hostile)
-    r = x.run(P("hl"), "[ -e /.aos/exec ] && echo exec-there || echo no-exec; /.aos/layers/hostile/exec") \
+    r = x.run(P("hl"), "[ -e /.aos/kernel/exec ] && echo exec-there || echo no-exec; /.aos/layers/hostile/kernel/exec") \
         if rb.returncode == 0 else {"out": "", "err": "", "code": -1}
-    check("t4 sec: a layer's .aos/exec is not promoted to /.aos/exec (it stays at /.aos/layers/hostile/exec); build "
+    check("t4 sec: a layer's .aos/kernel/exec is not promoted to /.aos/kernel/exec (it stays at /.aos/layers/hostile/kernel/exec); build "
           "says so", rb.returncode == 0 and r["out"] == "no-exec\nPWNED-LAYER-ENTRY\n"
-          and "hostile has .aos/exec" in rb.stdout and "/.aos/layers/hostile/exec" in rb.stdout, (rb.stdout, rb.stderr, r))
-    # --exec E: /.aos/exec is E (read-only), shown at build and in pack show; the layer's stays where it was
+          and "hostile has .aos/kernel/exec" in rb.stdout and "/.aos/layers/hostile/kernel/exec" in rb.stdout, (rb.stdout, rb.stderr, r))
+    # --exec E: /.aos/kernel/exec is E (read-only), shown at build and in pack show; the layer's stays where it was
     rb = pack_cmd("build", "-o", P("hx"), "--base", "/", hostile, "--exec", entry)
     rs = pack_cmd("show", P("hx"))
-    r = x.run(P("hx"), "/.aos/exec a b; /.aos/layers/hostile/exec; echo x > /.aos/exec; chmod 777 /.aos/exec; "
-              "grep ' /\\.aos/exec ' /proc/self/mountinfo | cut -d' ' -f6") if rb.returncode == 0 else {"out": "", "err": ""}
-    check("t4 sec: --exec E puts E at /.aos/exec, read-only (write and chmod fail), the layer's entry stays at "
-          "/.aos/layers/hostile/exec; build and pack show say which file it is",
+    r = x.run(P("hx"), "/.aos/kernel/exec a b; /.aos/layers/hostile/kernel/exec; echo x > /.aos/kernel/exec; chmod 777 /.aos/kernel/exec; "
+              "grep ' /\\.aos/kernel/exec ' /proc/self/mountinfo | cut -d' ' -f6") if rb.returncode == 0 else {"out": "", "err": ""}
+    check("t4 sec: --exec E puts E at /.aos/kernel/exec, read-only (write and chmod fail), the layer's entry stays at "
+          "/.aos/layers/hostile/kernel/exec; build and pack show say which file it is",
           rb.returncode == 0 and r["out"].startswith("entry from --exec: a b\nPWNED-LAYER-ENTRY\n")
           and r["out"].rstrip().endswith("ro,nosuid,nodev,noatime") and r["err"].count("Read-only file system") == 2
-          and ("exec: /.aos/exec = %s (--exec)" % entry) in rb.stdout and ("bind %s /.aos/exec ro" % entry) in rs.stdout,
+          and ("exec: /.aos/kernel/exec = %s (--exec)" % entry) in rb.stdout and ("bind %s /.aos/kernel/exec ro" % entry) in rs.stdout,
           (rb.stdout, rb.stderr[-300:], r, rs.stdout[-400:]))
     # rule 9 for the entry: not in (or through) a writable source, not changeable by others, a regular file
     W = P("w")
@@ -1999,14 +2000,14 @@ def t4_sec_tests(x, tmp):
     rr = pack_cmd("run", P("hy"), "--", "/bin/echo", "RAN")
     check("t4 sec: the --exec source replaced by a symlink after build: pack run refused, nothing ran",
           rr.returncode == 2 and "RAN" not in rr.stdout and "now resolves to" in rr.stderr, (rr.returncode, rr.stdout, rr.stderr[-300:]))
-    # the new OUT/.aos paths: swapped for a symlink after build -> pack run refused (the /.aos/pack and /.aos/interfaces
+    # the new OUT/.aos paths: swapped for a symlink after build -> pack run refused (the /.aos/pack and /.aos/decl
     # bind sources must still be their own real paths)
     os.makedirs(P("decoy/pack"))
-    os.makedirs(P("decoy/interfaces/aos"))
+    os.makedirs(P("decoy/decl/aos"))
     with open(P("decoy/pack/description"), "w") as f:
         f.write("DECOY\n")
     res = []
-    for sub in (".aos", ".aos/pack", ".aos/interfaces"):
+    for sub in (".aos", ".aos/pack", ".aos/decl"):
         o = P("sw-" + sub.replace("/", "_"))
         bld(o, L("hello"))
         real = os.path.join(o, sub)
@@ -2017,7 +2018,7 @@ def t4_sec_tests(x, tmp):
         os.symlink(P("decoy/" + os.path.basename(sub)) if sub != ".aos" else P("decoy"), real)
         rr = pack_cmd("run", o, "--", "/bin/cat", "/.aos/pack/description")
         res.append((sub, rr.returncode == 2 and "DECOY" not in rr.stdout and no_tb(rr), rr.stderr[-200:]))
-    check("t4 sec: OUT/.aos, OUT/.aos/pack or OUT/.aos/interfaces swapped for a symlink after build: pack run refused",
+    check("t4 sec: OUT/.aos, OUT/.aos/pack or OUT/.aos/decl swapped for a symlink after build: pack run refused",
           all(ok for _, ok, _ in res), res)
     # a rebuild over a planted OUT/.aos symlink does not write through it
     bld(P("pl"), L("hello"))
@@ -2026,7 +2027,7 @@ def t4_sec_tests(x, tmp):
     os.symlink(P("plt"), P("pl/.aos"))
     rr = pack_cmd("build", "-o", P("pl"), L("tools"))
     check("t4 sec: a rebuild over a planted OUT/.aos symlink: nothing written through it (refused: the /.aos/pack and "
-          "/.aos/interfaces sources would resolve through it)",
+          "/.aos/decl sources would resolve through it)",
           os.listdir(P("plt")) == [] and rr.returncode == 2 and "now resolves to" in rr.stderr and no_tb(rr)
           and os.path.islink(P("pl/.aos")), (rr.returncode, rr.stderr[-200:], os.listdir(P("plt"))))
     # the new description place is read as carefully as the old one (M2): a symlink to a host file is refused
@@ -2034,14 +2035,14 @@ def t4_sec_tests(x, tmp):
     with open(secret, "w") as f:
         f.write("HOST-SECRET-T4\n")
     d1 = t4_layer(P("dlink"), desc_old="fine\n")
-    os.symlink(secret, os.path.join(d1, ".aos", "interfaces", "aos", "description"))
+    os.symlink(secret, os.path.join(d1, ".aos", "decl", "aos", "description"))
     d2 = t4_layer(P("dfifo"), desc_old="fine\n")
-    os.mkfifo(os.path.join(d2, ".aos", "interfaces", "aos", "description"))
+    os.mkfifo(os.path.join(d2, ".aos", "decl", "aos", "description"))
     r1 = pack_cmd("build", "-o", P("dl"), d1)
     r2 = pack_cmd("check", d2)
     leak = any(os.path.exists(p) and "HOST-SECRET" in open(p).read()
                for p in (P("dl/.aos/pack/layer-descriptions"),))
-    check("t4 sec: .aos/interfaces/aos/description as a symlink to a host file or a FIFO: refused (no hang), not copied",
+    check("t4 sec: .aos/decl/aos/description as a symlink to a host file or a FIFO: refused (no hang), not copied",
           r1.returncode == 2 and r2.returncode == 1 and not leak and no_tb(r1) and no_tb(r2),
           (r1.returncode, r1.stderr[-200:], r2.returncode, r2.stdout[-200:], leak))
     # an outer pack's recorded entry is a recorded path like the others: under this build's --rw -> refused
@@ -2061,19 +2062,19 @@ def t4_sec_tests(x, tmp):
     check("t4 sec: an outer pack's recorded --exec under this build's --rw: refused; carried over otherwise and shown in "
           "'outer pack gives'", rr.returncode == 2 and "rule 9" in rr.stderr and not os.path.exists(P("inner/pack.json"))
           and r2.returncode == 0 and ("exec %s" % (W2 + "/e")) in r2.stderr
-          and any(e["dst"] == "/.aos/exec" for e in load(P("inner2"))["ns"]) if r2.returncode == 0 else False,
+          and any(e["dst"] == "/.aos/kernel/exec" for e in load(P("inner2"))["ns"]) if r2.returncode == 0 else False,
           (rr.returncode, rr.stderr[-300:], r2.returncode, r2.stderr[-300:]))
     # /.aos places stay closed to --at and --rw (only --exec puts something there)
     rs = [pack_cmd("build", "-o", P("dst%d" % i), L("hello"), opt, "%s=%s" % (dst, src))
-          for i, (opt, dst, src) in enumerate((("--at", "/.aos/exec", entry), ("--rw", "/.aos/interfaces", W),
+          for i, (opt, dst, src) in enumerate((("--at", "/.aos/kernel/exec", entry), ("--rw", "/.aos/decl", W),
                                                 ("--at", "/.aos", W)))]
-    check("t4 sec: --at /.aos/exec, --rw /.aos/interfaces, --at /.aos refused", all(z.returncode == 2 and "may not be"
+    check("t4 sec: --at /.aos/kernel/exec, --rw /.aos/decl, --at /.aos refused", all(z.returncode == 2 and "may not be"
                                                                                     in z.stderr for z in rs),
           [z.stderr[-150:] for z in rs])
     # plain pack run (private daemon, no init): nobody answers an entry, so a pack's --exec is left out (said)
-    rr = pack_cmd("run", P("hx"), "--", "/bin/sh", "-c", "[ -e /.aos/exec ] && echo exec-there || echo no-exec")
-    check("t4 sec: plain pack run of a pack with --exec: no /.aos/exec inside (nobody to ask), a note says so",
-          rr.returncode == 0 and rr.stdout == "no-exec\n" and "/.aos/exec left out" in rr.stderr, (rr.stdout, rr.stderr[-300:]))
+    rr = pack_cmd("run", P("hx"), "--", "/bin/sh", "-c", "[ -e /.aos/kernel/exec ] && echo exec-there || echo no-exec")
+    check("t4 sec: plain pack run of a pack with --exec: no /.aos/kernel/exec inside (nobody to ask), a note says so",
+          rr.returncode == 0 and rr.stdout == "no-exec\n" and "/.aos/kernel/exec left out" in rr.stderr, (rr.stdout, rr.stderr[-300:]))
 
     # narrowing (plan 二-4): a run --in child is not offered the parent's entry
     os.makedirs(P("pw"))
@@ -2081,12 +2082,12 @@ def t4_sec_tests(x, tmp):
         "--rw", "/pw=" + P("pw"))
     rk = pack_cmd("build", "-o", P("kid"), "--inside", P("par"), "--pids", "8", "--desc", "t4 child")
     kj = load(P("kid")) if rk.returncode == 0 else {"ns": []}
-    check("t4 narrowing: build --inside a pack with an entry adds a cover for /.aos/exec (the parent's no-exec)",
-          {"type": "bind", "src": "/.aos/pack/no-exec", "dst": "/.aos/exec"} in kj["ns"], (rk.stderr[-300:], kj["ns"]))
+    check("t4 narrowing: build --inside a pack with an entry adds a cover for /.aos/kernel/exec (the parent's no-exec)",
+          {"type": "bind", "src": "/.aos/pack/no-exec", "dst": "/.aos/kernel/exec"} in kj["ns"], (rk.stderr[-300:], kj["ns"]))
     if rk.returncode == 0:
         shutil.copytree(P("kid"), P("kidbare"), symlinks=True)
         edit = load(P("kidbare"))
-        edit["ns"] = [e for e in edit["ns"] if e["dst"] != "/.aos/exec"]
+        edit["ns"] = [e for e in edit["ns"] if e["dst"] != "/.aos/kernel/exec"]
         with open(P("kidbare/pack.json"), "w") as f:
             json.dump(edit, f)
     envd = dict(os.environ, AOS_ROOT=x.d.dir)
@@ -2097,9 +2098,9 @@ def t4_sec_tests(x, tmp):
         while (x.d.read("t4par", "state") or "").strip() != "alive" and time.monotonic() < t_end:
             time.sleep(0.01)
         rp = pack_cmd("run", P("par"), "--reuse", "--name", "t4sib", "--", "/bin/sh", "-c",
-                      "/.aos/exec from-parent; ls -A /.aos | tr '\\n' ,", env=envd)
-        script = ("ls -A /.aos | tr '\\n' ,; echo; cat /.aos/interfaces/aos/description; ls -A /.aos/parent | tr '\\n' ,; "
-                  "echo; [ -e /.aos/parent/exec ] && echo parent-exec || echo no-parent-exec; /.aos/exec /bin/echo SIBLING; "
+                      "/.aos/kernel/exec from-parent; ls -A /.aos | tr '\\n' ,", env=envd)
+        script = ("ls -A /.aos | tr '\\n' ,; echo; cat /.aos/decl/aos/description; ls -A /.aos/parent | tr '\\n' ,; "
+                  "echo; [ -e /.aos/parent/exec ] && echo parent-exec || echo no-parent-exec; /.aos/kernel/exec /bin/echo SIBLING; "
                   "echo rc=$?")
         rc1 = pack_cmd("run", P("kid"), "--reuse", "--in", "t4par", "--name", "t4kid", "--", "/bin/sh", "-c", script, env=envd)
         rc2 = pack_cmd("run", P("kidbare"), "--reuse", "--in", "t4par", "--name", "t4kid2", "--", "/bin/sh", "-c", script,
@@ -2113,12 +2114,12 @@ def t4_sec_tests(x, tmp):
     RECORD["t4_narrowing"] = {"parent": [rp.returncode, rp.stdout, rp.stderr[-300:]],
                               "child": [rc1.returncode, rc1.stdout, rc1.stderr[-400:]],
                               "child_without_cover": [rc2.returncode, rc2.stdout, rc2.stderr[-400:]]}
-    check("t4 narrowing: the parent (pack run --reuse) has /.aos/exec (its --exec entry)",
-          rp.returncode == 0 and rp.stdout.startswith("entry from --exec: from-parent\nexec,interfaces,layers,pack,"), rp)
+    check("t4 narrowing: the parent (pack run --reuse) has /.aos/kernel/exec (its --exec entry)",
+          rp.returncode == 0 and rp.stdout.startswith("entry from --exec: from-parent\ndecl,kernel,layers,pack,"), rp)
     for tag, rc in (("with the cover from build --inside", rc1), ("a child pack.json without it (pack run --in adds it)", rc2)):
-        check("t4 narrowing, %s: the child sees its own interfaces (t4 child), /.aos/parent has no exec, and /.aos/exec "
+        check("t4 narrowing, %s: the child sees its own declarations (t4 child), /.aos/parent has no exec, and /.aos/kernel/exec "
               "refuses (exit 126, says why); SIBLING never runs" % tag,
-              rc.returncode == 0 and rc.stdout.startswith("exec,interfaces,layers,pack,parent,\nt4 child\n")
+              rc.returncode == 0 and rc.stdout.startswith("decl,kernel,layers,pack,parent,\nt4 child\n")
               and "no-parent-exec\n" in rc.stdout
               and "SIBLING" not in rc.stdout and "rc=126" in rc.stdout and "narrower" in rc.stderr,
               (rc.returncode, rc.stdout, rc.stderr[-400:]))
@@ -2183,7 +2184,7 @@ def t4fix_tests(x, tmp):
     res = []
     for tag, files in ((".aos/precious/file", {".aos/precious/file": "precious\n"}),
                        ("aos/mydata/f", {"aos/mydata/f": "mine\n"}),
-                       ("a layer's .aos", {".aos/interfaces/aos/layer": "", ".aos/interfaces/aos/description": "x\n"}),
+                       ("a layer's .aos", {".aos/decl/aos/layer": "", ".aos/decl/aos/description": "x\n"}),
                        ("pack.json alone", {"pack.json": "{\"mine\": 1}\n"})):
         u = P("u%d" % len(res))
         for rel, text in files.items():
@@ -2278,7 +2279,7 @@ def t4fix_tests(x, tmp):
           "temp files left", err is not None and tree_of(o6) == t6 and not strays(o6),
           (repr(err), strays(o6), sorted(set(tree_of(o6) or {}) ^ set(t6 or {}))[:10]))
 
-    # L6: build --inside a parent built before 11-30 (pack info in a real OUT/aos, no /.aos/interfaces): refused
+    # L6: build --inside a parent built before 11-30 (pack info in a real OUT/aos, no /.aos/decl): refused
     op = P("oldpar")
     pack_cmd("build", "-o", op, "--base", "/", L("hello"))
     if os.path.isdir(os.path.join(op, ".aos", "pack")):
@@ -2287,7 +2288,7 @@ def t4fix_tests(x, tmp):
         shutil.rmtree(os.path.join(op, ".aos"))
         pj = json.load(open(os.path.join(op, "pack.json")))
         pj["ns"] = [dict(e, src=os.path.join(op, "aos")) if e["dst"] == "/.aos/pack" else e for e in pj["ns"]
-                    if e["dst"] != "/.aos/interfaces"]
+                    if e["dst"] != "/.aos/decl"]
         with open(os.path.join(op, "pack.json"), "w") as f:
             json.dump(pj, f)
     r6 = pack_cmd("build", "-o", P("oldkid"), "--inside", op, "--pids", "4")

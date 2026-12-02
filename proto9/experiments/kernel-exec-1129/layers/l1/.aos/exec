@@ -1,3 +1,0 @@
-#!/bin/sh
-# .aos/exec of layer l1: prints which entry ran and its arguments
-echo "entry of layer l1 ran: $*"

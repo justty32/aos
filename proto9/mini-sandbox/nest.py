@@ -10,7 +10,7 @@ import sys
 import time
 
 INIT_CGROUP_NS = "cgroup:[4026531835]"   # the init namespaces have fixed inode numbers
-DECL = os.path.join(".aos", "interfaces", "aos")
+DECL = os.path.join(".aos", "decl", "aos")
 CONTROLLERS = ("cpu", "memory", "pids")
 MS_RDONLY, MS_NOSUID, MS_NODEV, MS_NOEXEC, MS_REMOUNT, MS_BIND, MS_REC = 1, 2, 4, 8, 32, 4096, 16384
 MS_NOATIME, MS_NODIRATIME, MS_RELATIME = 1024, 2048, 1 << 21

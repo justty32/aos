@@ -16,7 +16,7 @@ function die(code, msg) {
 
 const argv = process.argv.slice(2);
 if (argv.includes("--help") || argv.includes("-h")) {
-  process.stdout.write(`usage: ${USAGE}\nListens on 127.0.0.1:N and joins each connection to the unix socket that DIR declares in .aos/interfaces/aos/llm/; with CMD, runs it (a .js/.mjs/.cjs CMD runs under this node) and exits with its code.\n`);
+  process.stdout.write(`usage: ${USAGE}\nListens on 127.0.0.1:N and joins each connection to the unix socket that DIR declares in .aos/decl/aos/llm/; with CMD, runs it (a .js/.mjs/.cjs CMD runs under this node) and exits with its code.\n`);
   process.exit(0);
 }
 if (argv.length === 0) die("ArgumentsBad", `no arguments (usage: ${USAGE})`);
@@ -32,7 +32,7 @@ const llm = opts.llm || path.dirname(__filename);
 const port = Number(opts.port || 8787);
 
 // reachable = has the interface; its parameters are the one-line files under it
-const decl = path.join(llm, ".aos/interfaces/aos/llm");
+const decl = path.join(llm, ".aos/decl/aos/llm");
 const read = (k) => {
   try {
     return fs.readFileSync(path.join(decl, k), "utf8").trim();

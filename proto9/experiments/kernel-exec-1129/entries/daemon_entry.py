@@ -1,9 +1,10 @@
 #!/usr/bin/python3
 """daemon_entry.py: a kernel entry that starts CMD as a proc through an aos-daemon's ctl, waits for it and passes back its exit code (root kernel, recipe redirect, and start -in for a live proc)."""
-# Called as a kernel's .aos/exec (an executable copy, or argv[0] of a JSON argv array) by aos-exec:
+# Called as a kernel's .aos/kernel/exec (an executable copy, or argv[0] of a JSON argv array) by aos-exec:
 #   daemon_entry.py [--in NAME] CMD [ARGS...]
 # Which daemon: $AOS_CD/daemon (a symlink the root kernel keeps next to its entry), else $AOS_ROOT.
-# Which sky (top level only): $AOS_KERNEL_RECIPE (a pack folder with pack.json), else $AOS_CD/../sky.json (a ns list).
+# Which sky (top level only): $AOS_KERNEL_RECIPE (a pack folder with pack.json), else $AOS_CD/../../sky.json (a ns list;
+# $AOS_CD is the entry's folder K/.aos/kernel since 12-01).
 # --in NAME: the daemon's "start -in NAME -json": the proc's sky is NAME's, its stdout goes to NAME's /tmp.
 # Output of the proc is copied to our stdout/stderr after it ends; exit code = its code, 128+N for signal N,
 # 125 when the daemon refused (the reason is printed). Timing: KEXEC_T_FILE=path appends "t_write_ns".
@@ -46,7 +47,7 @@ def top_sky():
         cfg = {k: v for k, v in pj.items() if k not in ("description", "inside")}
         return cfg, "recipe " + os.path.normpath(rec)
     cd = os.environ.get("AOS_CD", "")
-    p = os.path.join(cd, "..", "sky.json")
+    p = os.path.join(cd, "..", "..", "sky.json")
     try:
         return {"ns": json.load(open(p))}, "sky " + os.path.normpath(p)
     except OSError:

@@ -208,7 +208,7 @@ public:
     void add_dir(const std::string& path, bool sockets = false);   // sockets＝允許在裡面 bind unix socket（MKNOD S_IFSOCK）
     void add_text(const std::string& path, Producer produce);     // 只讀純文字：開檔那刻產生一份，整次讀都讀那份
     void add_json(const std::string& path, std::string content);  // 只讀、內容不變（_metainfo.json）
-    // 只讀、內容不變的檔，權限位自己給：只收 0444 或 0555（0555＝可執行，例 aos-daemon 擺的入口 .aos/exec；11-30）。
+    // 只讀、內容不變的檔，權限位自己給：只收 0444 或 0555（0555＝可執行，例 aos-daemon 擺的入口 .aos/kernel/exec；11-30）。
     // 內容是共用的：好幾個節點給同一個 shared_ptr 只存一份。報真長度、走頁快取（可以 exec、mmap）
     void add_file(const std::string& path, std::shared_ptr<const std::string> content, uint32_t mode = 0444);
     Ctl& add_ctl(const std::string& path, std::string prefix);    // 只寫指令檔；prefix 例 "aos_ctl_"、"aos_procs_ctl_"

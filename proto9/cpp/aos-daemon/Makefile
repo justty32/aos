@@ -1,4 +1,4 @@
-# Builds aos-daemon (src/*.cpp) and its entry helper (entry/entry.c, a static executable the daemon serves as .aos/exec) under build/; the aos-procfs library sources are compiled here too (into build/obj/procfs/), so ../aos-procfs is only read.
+# Builds aos-daemon (src/*.cpp) and its entry helper (entry/entry.c, a static executable the daemon serves as .aos/kernel/exec and, this version only, as .aos/exec) under build/; the aos-procfs library sources are compiled here too (into build/obj/procfs/), so ../aos-procfs is only read.
 #
 # Usage:
 #   make            build/bin/aos-daemon and build/bin/aos-daemon-entry (the daemon reads the entry from next to itself)

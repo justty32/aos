@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """show.py: print what this process sees as one JSON line (pid, parent chain, cgroup, cwd, env, stdin, tty, the files
-pi wrote in /work and /tmp, namespaces); run once as pi's child and once through /.aos/exec to compare.
+pi wrote in /work and /tmp, namespaces); run once as pi's child and once through /.aos/kernel/exec to compare.
   show.py            full JSON
   show.py --short    a few lines for a human (cgroup, parent chain), for the model-facing tests"""
 
@@ -66,7 +66,7 @@ def facts():
                for n in ("pid", "mnt", "net", "ipc", "uts", "cgroup")},
         "seen": seen, "tmp_list": sorted(os.listdir("/tmp")) if os.path.isdir("/tmp") else None,
         "root_list": sorted(os.listdir("/")),
-        "aos_exec": os.path.exists("/.aos/exec"), "aosreq": os.path.exists("/aosreq/sock"),
+        "aos_exec": os.path.exists("/.aos/kernel/exec"), "aosreq": os.path.exists("/aosreq/sock"),
         "llm": os.path.exists("/llm") or os.path.exists("/llmfake"),
     }
 

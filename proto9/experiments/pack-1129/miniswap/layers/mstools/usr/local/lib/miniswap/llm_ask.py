@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """llm_ask: talk to an aos/llm socket (mini's llm kernel) over HTTP/1.1 on a unix socket; standard library only.
 
-Where the socket is: --sock PATH, else the aos/llm declaration found by the usual rule ($AOS_ENV/.aos/interfaces/aos/llm,
-or /.aos/interfaces/aos/llm when AOS_ENV is not set). The status file (requests_used / requests_limit) is --status PATH,
+Where the socket is: --sock PATH, else the aos/llm declaration found by the usual rule ($AOS_ENV/.aos/decl/aos/llm,
+or /.aos/decl/aos/llm when AOS_ENV is not set). The status file (requests_used / requests_limit) is --status PATH,
 else the declaration's status, else <socket folder>/status.
 
   llm_ask.py where                     print where the socket and status file are, and whether they exist
@@ -20,7 +20,7 @@ import socket
 import sys
 import time
 
-DECL = os.path.join(".aos", "interfaces", "aos", "llm")
+DECL = os.path.join(".aos", "decl", "aos", "llm")
 
 
 class UnixHTTPConnection(http.client.HTTPConnection):

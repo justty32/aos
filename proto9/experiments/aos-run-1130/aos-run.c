@@ -1,8 +1,8 @@
 /* aos-run (C): the same command line and behaviour as kernel-exec-1129/aos-run (Python), experiment 11-30.
  * usage: aos-run [--kernel K] CMD [ARGS...]      or      aos-run CMD --kernel K [ARGS...]
- * K defaults to $AOS_KERNEL. The entry is K/<path>, path = first line of K/.aos/interfaces/aos/exec/path,
- * default .aos/exec. If K/.aos/interfaces/aos/exec/format is there and is not "aos-exec", aos-run does not run it:
- * it prints the first line of K/.aos/interfaces/aos/description and the format name and exits 2. Otherwise it execs
+ * K defaults to $AOS_KERNEL. The entry is K/<path>, path = first line of K/.aos/decl/aos/exec/path,
+ * default .aos/kernel/exec. If K/.aos/decl/aos/exec/format is there and is not "aos-exec", aos-run does not run it:
+ * it prints the first line of K/.aos/decl/aos/description and the format name and exits 2. Otherwise it execs
  *   aos-exec -- K/<path> CMD [ARGS...]
  * with AOS_RUN_KERNEL=<K, absolute> in the environment (aos-exec: $AOS_EXEC_BIN, else the proto9 build, else PATH).
  * K under /proc/ gets a one-line reminder on stderr; AOS_RUN_QUIET=1 hides it.
@@ -314,12 +314,12 @@ int main(int argc, char **argv) {
         bstr(&m, " is not a directory");
         die_buf(&m);
     }
-    buf d1 = pjoin(kernel, ".aos", 4), d2 = pjoin(d1.p, "interfaces", 10), d3 = pjoin(d2.p, "aos", 3);
+    buf d1 = pjoin(kernel, ".aos", 4), d2 = pjoin(d1.p, "decl", 4), d3 = pjoin(d2.p, "aos", 3);
     buf decl = pjoin(d3.p, "exec", 4);
     buf pathf = pjoin(decl.p, "path", 4), fmtf = pjoin(decl.p, "format", 6);
 
     buf rel = {0};
-    if (!first_line(pathf.p, &rel) || rel.n == 0) { rel.n = 0; bstr(&rel, ".aos/exec"); }
+    if (!first_line(pathf.p, &rel) || rel.n == 0) { rel.n = 0; bstr(&rel, ".aos/kernel/exec"); }
     if (rel.p[0] == '/') {
         buf m = {0};
         bstr(&m, decl.p);
@@ -354,7 +354,7 @@ int main(int argc, char **argv) {
         bstr(&m, kernel);
         bstr(&m, " has no entry at ");
         bput(&m, rel.p, rel.n);
-        bstr(&m, " (the default is .aos/exec; another place can be declared in .aos/interfaces/aos/exec/path)");
+        bstr(&m, " (the default is .aos/kernel/exec; another place can be declared in .aos/decl/aos/exec/path)");
         die_buf(&m);
     }
     buf absk = abspath(kernel);

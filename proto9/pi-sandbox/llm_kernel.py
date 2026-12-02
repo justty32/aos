@@ -20,7 +20,7 @@ import fake_brain  # noqa: E402
 
 PROG = "llm-kernel"
 HERE = os.path.dirname(os.path.abspath(__file__))
-DECL = os.path.join(".aos", "interfaces", "aos", "llm")
+DECL = os.path.join(".aos", "decl", "aos", "llm")
 LOCK = threading.Lock()
 A = None  # parsed arguments
 
@@ -113,7 +113,7 @@ def declare():
                           % (A.relay_name, A.relay_name))
     for k, v in files.items():
         write_atomic(os.path.join(d, k), v + "\n")
-    write_atomic(os.path.join(A.dir, ".aos", "interfaces", "aos", "description"), A.description + "\n")
+    write_atomic(os.path.join(A.dir, ".aos", "decl", "aos", "description"), A.description + "\n")
 
 
 def place_relay():
@@ -280,7 +280,7 @@ def main():
     ap = Parser(prog=PROG, description="llm kernel: OpenAI-style HTTP on a unix socket in the dir it puts out, "
                 "declared as aos/llm, counted and capped; forwards to an http URL or to another aos/llm dir")
     ap.add_argument("--dir", required=True, help="the dir it puts out (seen as /llm by the client): socket, relay, "
-                    ".aos/interfaces/aos/llm/, status")
+                    ".aos/decl/aos/llm/, status")
     ap.add_argument("--upstream", required=True, help="http(s)://host:port/v1 (e.g. LiteLLM), or the absolute path "
                     "of another dir that declares aos/llm (a lower kernel)")
     ap.add_argument("--model", action="append", required=True, help="allowed model id (repeat)")

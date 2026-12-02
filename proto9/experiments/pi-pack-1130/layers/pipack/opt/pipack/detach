@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """detach: "detach CMD [ARGS...]": a new session (out of the caller's process group), parent-death signal SIGTERM,
-then exec CMD. Used by aos-sh so that pi's SIGKILL to the group reaches /.aos/exec as a SIGTERM it can act on.
+then exec CMD. Used by aos-sh so that pi's SIGKILL to the group reaches /.aos/kernel/exec as a SIGTERM it can act on.
 (util-linux setpriv --pdeathsig does the same but fails in an aos-daemon proc: "keep process capabilities failed".)"""
 
 import ctypes

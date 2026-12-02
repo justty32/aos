@@ -1,12 +1,12 @@
 #!/usr/bin/python3
-"""live_kernel.py: a proc under aos-daemon that makes its own directory (its cwd) a kernel by writing .aos/exec there: boundary, decider or trust mode."""
+"""live_kernel.py: a proc under aos-daemon that makes its own directory (its cwd) a kernel by writing .aos/kernel/exec there: boundary, decider or trust mode."""
 # live_kernel.py MODE      (cwd = a writable folder of the proc, e.g. /home/k bound from the host)
-#   boundary: .aos/exec = ["<EXP>/entries/daemon_entry.py", "--in", "$AOS_NAME"]: the daemon starts CMD inside
+#   boundary: .aos/kernel/exec = ["<EXP>/entries/daemon_entry.py", "--in", "$AOS_NAME"]: the daemon starts CMD inside
 #             this proc's pack (start -in); this proc does nothing per request.
-#   decider:  .aos/exec = ["<EXP>/entries/ask.py"]; this proc listens on .aos/sock and decides: every second
+#   decider:  .aos/kernel/exec = ["<EXP>/entries/ask.py"]; this proc listens on .aos/kernel/sock ($AOS_CD/sock) and decides: every second
 #             request is refused, a command on the deny list is refused, others it runs itself (as part of itself)
 #             and sends back the exit code and output.
-#   trust:    .aos/exec = a sh script this proc wrote: prints who runs it and whether KX_MARKER (a path outside
+#   trust:    .aos/kernel/exec = a sh script this proc wrote: prints who runs it and whether KX_MARKER (a path outside
 #             this proc's sky) is visible. Harmless; shows that the caller's identity and sky run it.
 # EXP comes from $KX_EXP (the experiment folder, bound at the same path in this sky). Writes .aos/ready last.
 
@@ -83,24 +83,25 @@ def serve(sock_path, log):
 def main():
     mode = sys.argv[1]
     exp = os.environ["KX_EXP"]
-    os.makedirs(".aos/interfaces/aos/exec", exist_ok=True)
+    os.makedirs(".aos/decl/aos/exec", exist_ok=True)
+    os.makedirs(".aos/kernel", exist_ok=True)
     name = os.environ.get("AOS_NAME", "?")
     if mode == "boundary":
-        write(".aos/interfaces/aos/description", "live proc %s as a kernel (boundary only): CMD starts inside its pack "
+        write(".aos/decl/aos/description", "live proc %s as a kernel (boundary only): CMD starts inside its pack "
                                                  "via the daemon's start -in; needs $AOS_ROOT\n" % name)
-        write(".aos/exec", json.dumps([os.path.join(exp, "entries", "daemon_entry.py"), "--in", name]) + "\n")
+        write(".aos/kernel/exec", json.dumps([os.path.join(exp, "entries", "daemon_entry.py"), "--in", name]) + "\n")
     elif mode == "decider":
-        write(".aos/interfaces/aos/description",
+        write(".aos/decl/aos/description",
               "live proc %s as a kernel that decides: send it a request, it may refuse\n" % name)
-        write(".aos/exec", json.dumps([os.path.join(exp, "entries", "ask.py")]) + "\n")
-        threading.Thread(target=serve, args=(os.path.abspath(".aos/sock"), os.path.abspath(".aos/requests.log")),
+        write(".aos/kernel/exec", json.dumps([os.path.join(exp, "entries", "ask.py")]) + "\n")
+        threading.Thread(target=serve, args=(os.path.abspath(".aos/kernel/sock"), os.path.abspath(".aos/requests.log")),
                          daemon=True).start()
         time.sleep(0.05)
     elif mode == "trust":
         marker = os.environ.get("KX_MARKER", "/nonexistent")
         here = "yes" if os.path.exists(marker) else "no"
-        write(".aos/interfaces/aos/description", "a kernel whose entry was written by sandboxed proc %s\n" % name)
-        write(".aos/exec", "#!/bin/sh\n"
+        write(".aos/decl/aos/description", "a kernel whose entry was written by sandboxed proc %s\n" % name)
+        write(".aos/kernel/exec", "#!/bin/sh\n"
                            "# written by the sandboxed proc %s\n"
                            "echo \"entry runs as: $(id -u) $(id -un 2>/dev/null)\"\n"
                            "if [ -e '%s' ]; then echo 'outside path visible: yes'; else echo 'outside path visible: no'; fi\n"

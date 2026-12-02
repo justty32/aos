@@ -136,7 +136,7 @@ def read_line(path):
     return read_small(path).strip()
 
 
-DESC_REL = "interfaces/aos/description"  # in a .aos/: the decided place of a description (11-26); .aos/description is the old one
+DESC_REL = "decl/aos/description"  # in a .aos/: the decided place of a description (11-26); .aos/description is the old one
 
 
 def read_small_beneath(dirpath, rel, what):
@@ -265,7 +265,7 @@ def check_layer(d, live_ok=False):
         problems.append("%s: no .aos/ folder" % d)
         return info, problems
     problems += [p for p in (owner_problem(d, d), owner_problem(aos, aos)) if p]
-    # T4: the description at the decided place .aos/interfaces/aos/description (11-26); the old place .aos/description
+    # T4: the description at the decided place .aos/decl/aos/description (11-26); the old place .aos/description
     # (this tool's 11-29 【擬】) is still read when the decided one is not there, with a note
     name = os.path.basename(d.rstrip("/")) or d
     where, desc = ".aos/" + DESC_REL, None
@@ -296,12 +296,12 @@ def check_layer(d, live_ok=False):
         elif "\n" in desc:
             problems.append("%s: %s must be one line" % (d, where))
         info["description"] = desc.splitlines()[0] if desc else ""
-    # a layer's own entry (.aos/exec, .aos/interfaces/aos/exec/) stays that layer's: /.aos/layers/<name>/exec
-    info["has_exec"] = os.path.lexists(os.path.join(aos, "exec")) or \
-        os.path.lexists(os.path.join(aos, "interfaces", "aos", "exec"))
-    lp = os.path.join(aos, "interfaces", "aos", "layer")
+    # a layer's own entry (.aos/kernel/exec, .aos/decl/aos/exec/) stays that layer's: /.aos/layers/<name>/kernel/exec
+    info["has_exec"] = os.path.lexists(os.path.join(aos, "kernel", "exec")) or \
+        os.path.lexists(os.path.join(aos, "decl", "aos", "exec"))
+    lp = os.path.join(aos, "decl", "aos", "layer")
     if not os.path.isfile(lp) or os.path.islink(lp):
-        problems.append("%s: .aos/interfaces/aos/layer is missing (an empty file says this folder is a layer)" % d)
+        problems.append("%s: .aos/decl/aos/layer is missing (an empty file says this folder is a layer)" % d)
     hp = os.path.join(aos, "hide")
     try:
         for n, line in enumerate(read_small(hp, ".aos/hide").splitlines(), 1):
@@ -662,7 +662,7 @@ def check_outer(pd, pj, bj):
     need(not bj.get("base_from") or abs_str(bj["base_from"]), "base_from %r is not an absolute path" % (bj.get("base_from"),))
     ts = bj.get("tmp_size")
     need(ts is None or (isinstance(ts, str) and SIZE_RE.match(ts.strip())), "tmp_size %r is not a size" % ts)
-    ex = bj.get("exec")  # T4: the --exec file (the entry at /.aos/exec), or null
+    ex = bj.get("exec")  # T4: the --exec file (the entry at /.aos/kernel/exec), or null
     need(ex is None or (isinstance(ex, dict) and isinstance(ex.get("src"), str) and abs_str(ex["src"])
                         and (not ex.get("from") or abs_str(ex["from"]))),
          "exec must be null or {src: an absolute path, from}")
@@ -677,7 +677,7 @@ def outer_grants(pd, pj, bj):
     g += ["rw %s=%s (writable host place)" % (r["dst"], r["src"]) for r in bj.get("rw", [])]
     g += ["at %s=%s (host folder, read-only)" % (a["dst"], a["src"]) for a in bj.get("at", [])]
     if bj.get("exec"):
-        g.append("exec %s (the entry at /.aos/exec)" % bj["exec"]["src"])
+        g.append("exec %s (the entry at /.aos/kernel/exec)" % bj["exec"]["src"])
     if pj.get("net") not in (None, "none"):
         g.append("net %s" % net_text(pj["net"]))
     if "uid" in pj:
@@ -691,22 +691,22 @@ def outer_grants(pd, pj, bj):
 
 PACK_INFO = ".aos/pack"   # T4 (11-30): the pack info, OUT/.aos/pack (inside: /.aos/pack); was OUT/aos
 COMPAT_LINK = "aos"       # OUT/aos -> .aos/pack: the old place, kept one release for readers of OUT/aos/...
-NO_EXEC_ENTRY = {"type": "bind", "src": "/.aos/pack/no-exec", "dst": "/.aos/exec"}  # a child's cover (parent's sky)
-NO_EXEC = "no-exec"       # OUT/.aos/pack/no-exec: what a narrower child gets at /.aos/exec (see build_inside, run_in)
+NO_EXEC_ENTRY = {"type": "bind", "src": "/.aos/pack/no-exec", "dst": "/.aos/kernel/exec"}  # a child's cover (parent's sky)
+NO_EXEC = "no-exec"       # OUT/.aos/pack/no-exec: what a narrower child gets at /.aos/kernel/exec (see build_inside, run_in)
 NO_EXEC_TEXT = ("#!/bin/sh\n"
-                "# no-exec: put at /.aos/exec in a proc started inside another proc's pack (pack build --inside, pack "
+                "# no-exec: put at /.aos/kernel/exec in a proc started inside another proc's pack (pack build --inside, pack "
                 "run --in): the parent's entry is not offered to a narrower child (narrowing rule, plan 2-4)\n"
-                "echo \"/.aos/exec: not offered here: this proc was started inside another proc's pack (a narrower "
+                "echo \"/.aos/kernel/exec: not offered here: this proc was started inside another proc's pack (a narrower "
                 "child); it may not start procs with the wider pack above it\" >&2\n"
                 "exit 126\n")
 
 
 def entry_text(out):
-    """OUT/.aos/exec, the pack folder's own entry (outside): CMD in a proc of this pack, through pack run; the tool and
+    """OUT/.aos/kernel/exec, the pack folder's own entry (outside): CMD in a proc of this pack, through pack run; the tool and
     OUT are written in as real paths (a pack is run by the path it was built with: rule 9, M-1 of round 5)."""
     import shlex
     return ("#!/bin/sh\n"
-            "# .aos/exec of the pack %s (written by pack build; the next build writes it again): starts CMD (an "
+            "# .aos/kernel/exec of the pack %s (written by pack build; the next build writes it again): starts CMD (an "
             "absolute path in the pack's sky) in a proc of this pack and waits; the exit code is CMD's.\n"
             "# With $AOS_ROOT set: in that running aos-daemon (pack run --reuse); without: a private one for this one "
             "command.\n"
@@ -721,7 +721,7 @@ def entry_text(out):
 def out_problems(out):
     """L1, L5 of the T4 review (11-30): what a build replaces in OUT (.aos, aos, pack.json) must be this tool's own
     earlier output, and it must be replaceable; checked before anything is touched. Pack's output: OUT/.aos a folder
-    with interfaces/aos/pack (a file) and pack/ (a folder), OUT/aos the symlink to .aos/pack; or the 11-29 layout,
+    with decl/aos/pack (a file) and pack/ (a folder), OUT/aos the symlink to .aos/pack; or the 11-29 layout,
     OUT/aos a folder with interfaces/aos/pack; pack.json a file, next to one of those. Anything else (a layer's .aos, a
     folder of yours) is refused, not replaced. Returns problem texts."""
     def lst(rel):
@@ -736,14 +736,14 @@ def out_problems(out):
         return isinstance(st, os.stat_result) and test(st.st_mode)
 
     a, c, j = lst(".aos"), lst(COMPAT_LINK), lst("pack.json")
-    new_ok = is_(a, stat.S_ISDIR) and is_(lst(".aos/interfaces"), stat.S_ISDIR) and \
-        is_(lst(".aos/interfaces/aos"), stat.S_ISDIR) and is_(lst(".aos/interfaces/aos/pack"), stat.S_ISREG) and \
+    new_ok = is_(a, stat.S_ISDIR) and is_(lst(".aos/decl"), stat.S_ISDIR) and \
+        is_(lst(".aos/decl/aos"), stat.S_ISDIR) and is_(lst(".aos/decl/aos/pack"), stat.S_ISREG) and \
         is_(lst(".aos/pack"), stat.S_ISDIR)
     old_ok = is_(c, stat.S_ISDIR) and is_(lst("aos/interfaces"), stat.S_ISDIR) and \
         is_(lst("aos/interfaces/aos"), stat.S_ISDIR) and is_(lst("aos/interfaces/aos/pack"), stat.S_ISREG)
     probs = []
     if a is not None and not new_ok:
-        probs.append("%s/.aos is there and was not written by pack (no .aos/interfaces/aos/pack and .aos/pack/: a "
+        probs.append("%s/.aos is there and was not written by pack (no .aos/decl/aos/pack and .aos/pack/: a "
                      "layer's .aos, or a folder of yours)" % out)
     if c is not None and not old_ok:
         if not (is_(c, stat.S_ISLNK) and os.readlink(os.path.join(out, COMPAT_LINK)) == PACK_INFO and new_ok):
@@ -761,8 +761,8 @@ def out_problems(out):
 def write_out(out, fill, pack, desc, exec_text=None):
     """L-iii: OUT/.aos/ is written into a fresh folder in OUT, then put in place of the old one, and pack.json replaced
     last: a build refused before this point leaves nothing new, and never half of an old .aos/.
-    T4 (11-30) layout: OUT/.aos/pack/ (fill(folder): the pack info, was OUT/aos/), OUT/.aos/interfaces/aos/description
-    and .../pack (empty: this kernel folder is a pack), OUT/.aos/exec (exec_text; none for a child pack), and OUT/aos a
+    T4 (11-30) layout: OUT/.aos/pack/ (fill(folder): the pack info, was OUT/aos/), OUT/.aos/decl/aos/description
+    and .../pack (empty: this kernel folder is a pack), OUT/.aos/kernel/exec (exec_text; none for a child pack), and OUT/aos a
     symlink to .aos/pack. An old OUT/.aos or OUT/aos (a folder or a symlink) is moved aside, never followed.
     L1, L5 of the T4 review: refused before anything is touched when OUT holds a .aos, aos or pack.json this tool did
     not write (out_problems); a failure after the old ones were moved aside takes the new ones out again and puts the
@@ -778,20 +778,22 @@ def write_out(out, fill, pack, desc, exec_text=None):
     moved, placed = [], []
     done = keep_old = False
     try:
-        os.chmod(stage, 0o755)  # a uid 1 proc reads it (/.aos/pack, /.aos/interfaces)
+        os.chmod(stage, 0o755)  # a uid 1 proc reads it (/.aos/pack, /.aos/decl)
         os.mkdir(os.path.join(stage, "pack"), 0o755)
         os.chmod(os.path.join(stage, "pack"), 0o755)
         fill(os.path.join(stage, "pack"))
-        os.makedirs(os.path.join(stage, "interfaces", "aos"))
-        for d in ("interfaces", "interfaces/aos"):
+        os.makedirs(os.path.join(stage, "decl", "aos"))
+        for d in ("decl", "decl/aos"):
             os.chmod(os.path.join(stage, d), 0o755)
-        with open(os.path.join(stage, "interfaces", "aos", "description"), "w") as f:
+        with open(os.path.join(stage, "decl", "aos", "description"), "w") as f:
             f.write(desc.replace("\n", " ") + "\n")
-        open(os.path.join(stage, "interfaces", "aos", "pack"), "w").close()
-        if exec_text is not None:
-            with open(os.path.join(stage, "exec"), "w") as f:
+        open(os.path.join(stage, "decl", "aos", "pack"), "w").close()
+        if exec_text is not None:  # 12-01: the entry is at .aos/kernel/exec (proto9 spec 13-14)
+            os.mkdir(os.path.join(stage, "kernel"), 0o755)
+            os.chmod(os.path.join(stage, "kernel"), 0o755)
+            with open(os.path.join(stage, "kernel", "exec"), "w") as f:
                 f.write(exec_text)
-            os.chmod(os.path.join(stage, "exec"), 0o755)
+            os.chmod(os.path.join(stage, "kernel", "exec"), 0o755)
         link = os.path.join(stage, ".aos-link")
         os.symlink(PACK_INFO, link)
         write_new(tmp, json_pack(pack))  # L-4 of round 4: a symlink planted at that name is removed, not followed
@@ -889,7 +891,7 @@ def build_inside(args):
     t0 = time.monotonic()
     out = given_path(args.o)
     if args.exec:
-        raise PackError("--inside: a child pack has no entry of its own (--exec); in a running child /.aos/exec refuses "
+        raise PackError("--inside: a child pack has no entry of its own (--exec); in a running child /.aos/kernel/exec refuses "
                         "(narrowing rule)")
     if args.dirs or args.base or args.at or args.pack or args.tmp_size:
         raise PackError("--inside: a child pack only narrows its parent: no layer folders, --base, --at, --pack or "
@@ -900,7 +902,7 @@ def build_inside(args):
     pns = ppj["ns"]
     if not any(e["type"] == "bind" and e["dst"] == "/.aos/pack" for e in pns):
         raise PackError("--inside %s: the parent pack has no /.aos/pack (its hide-dir, hide-file are used)" % pd)
-    # L6 of the T4 review: a parent built before 11-30 (pack info in OUT/aos, no /.aos/interfaces) is refused here as
+    # L6 of the T4 review: a parent built before 11-30 (pack info in OUT/aos, no /.aos/decl) is refused here as
     # pack run --in refuses it
     pinfo = os.path.join(pd, PACK_INFO)
     if not any(e["type"] == "bind" and e["dst"] == "/.aos/pack" and e["src"] == pinfo for e in pns) or \
@@ -1007,14 +1009,14 @@ def build_inside(args):
     nest = child_nest_problems(ns, pns)  # the daemon's nesting rule (main's 【擬】): said at build, not only at start -in
     if nest:
         raise PackError("%s; refused:\n  %s" % (CHILD_NEST, "\n  ".join(nest)))
-    # T4, narrowing rule (plan 2-4): the parent's entry is not offered to this narrower child: its /.aos/exec is the
+    # T4, narrowing rule (plan 2-4): the parent's entry is not offered to this narrower child: its /.aos/kernel/exec is the
     # parent's /.aos/pack/no-exec (a path in the parent's sky, as every child source), which refuses
-    if any(e["dst"] == "/.aos/exec" for e in pns):
+    if any(e["dst"] == "/.aos/kernel/exec" for e in pns):
         if not os.path.isfile(os.path.join(pd, PACK_INFO, NO_EXEC)):
-            raise PackError("--inside %s: the parent pack has /.aos/exec but no %s/%s (built before 11-30): rebuild it"
+            raise PackError("--inside %s: the parent pack has /.aos/kernel/exec but no %s/%s (built before 11-30): rebuild it"
                             % (pd, PACK_INFO, NO_EXEC))
         ns.append(dict(NO_EXEC_ENTRY))
-        notes.append("/.aos/exec: the parent's entry is covered by its %s (a child is not offered it)" % NO_EXEC)
+        notes.append("/.aos/kernel/exec: the parent's entry is covered by its %s (a child is not offered it)" % NO_EXEC)
     pnet, puid = ppj.get("net", "none"), ppj.get("uid", 0)
     if args.net == "host" and pnet != "host":
         raise PackError("--net host: the parent pack has its own network namespace (net none); a child cannot have the host's")
@@ -1218,8 +1220,8 @@ def build(args):
         dst, src = split_kv(s, "--rw")
         given.append(("--rw source", src, "rw"))
         add_rw(dst, src, None)
-    # T4: the entry at /.aos/exec: only from --exec (this build's, else the last outer pack's), never a layer's own
-    # .aos/exec (that one stays at /.aos/layers/<name>/exec); a trusted path like the others (rule 9)
+    # T4: the entry at /.aos/kernel/exec: only from --exec (this build's, else the last outer pack's), never a layer's own
+    # .aos/kernel/exec (that one stays at /.aos/layers/<name>/kernel/exec); a trusted path like the others (rule 9)
     exe = None  # (real path, from)
     for pd, pj, bj in outers:
         if bj.get("exec"):
@@ -1240,7 +1242,7 @@ def build(args):
     if exe:
         st = os.stat(exe[0])
         if not stat.S_ISREG(st.st_mode):
-            raise PackError("--exec %s: not a regular file (the entry at /.aos/exec is one file)" % exe[0])
+            raise PackError("--exec %s: not a regular file (the entry at /.aos/kernel/exec is one file)" % exe[0])
         why = owner_problem(exe[0], "--exec %s" % exe[0])
         if why:
             raise PackError(why)
@@ -1271,13 +1273,13 @@ def build(args):
                             "choose OUT elsewhere" % (out, l["name"], r))
     cg = resources(args)
 
-    # T4: what each layer said about its description place, and a layer's own entry (not promoted to /.aos/exec)
+    # T4: what each layer said about its description place, and a layer's own entry (not promoted to /.aos/kernel/exec)
     for l in layers + lives:
         if l["info"]:
             notes += l["info"].get("notes", [])
             if l["info"].get("has_exec"):
-                notes.append("layer %s has .aos/exec: it stays at /.aos/layers/%s/exec (a layer's entry is not /.aos/exec; "
-                             "%s)" % (l["name"], l["name"], "/.aos/exec is %s (--exec)" % exe[0] if exe
+                notes.append("layer %s has .aos/kernel/exec: it stays at /.aos/layers/%s/kernel/exec (a layer's entry is not /.aos/kernel/exec; "
+                             "%s)" % (l["name"], l["name"], "/.aos/kernel/exec is %s (--exec)" % exe[0] if exe
                                       else "give --exec FILE to put one there"))
     # one merge over every static layer (outer packs' and ours)
     m = Merger(layers)
@@ -1376,10 +1378,10 @@ def build(args):
                   {"type": "bind", "src": src, "dst": dst})
     ns += hide_entries  # after proc and dev: hides under /proc and /dev cover what those mounts put there
     ns.append({"type": "bind", "src": aosdir, "dst": "/.aos/pack"})
-    # T4: the same layout as outside: the description at /.aos/interfaces/aos/description, the entry (--exec only)
-    ns.append({"type": "bind", "src": os.path.join(out, ".aos", "interfaces"), "dst": "/.aos/interfaces"})
+    # T4: the same layout as outside: the description at /.aos/decl/aos/description, the entry (--exec only)
+    ns.append({"type": "bind", "src": os.path.join(out, ".aos", "decl"), "dst": "/.aos/decl"})
     if exe:
-        ns.append({"type": "bind", "src": exe[0], "dst": "/.aos/exec"})
+        ns.append({"type": "bind", "src": exe[0], "dst": "/.aos/kernel/exec"})
     for l in layers:
         if l["info"]:
             ns.append({"type": "bind", "src": os.path.join(l["root"], ".aos"), "dst": "/.aos/layers/" + l["name"]})
@@ -1465,7 +1467,7 @@ def build(args):
             for pd in packs:
                 f.write("%s %s %s %s\n" % ("-", "pack", pd, "-"))
             if exe:
-                f.write("%s %s %s %s\n" % ("-", "exec", exe[0], "/.aos/exec"))
+                f.write("%s %s %s %s\n" % ("-", "exec", exe[0], "/.aos/kernel/exec"))
         with open(os.path.join(a, "build.json"), "w") as f:
             json.dump(record, f, indent=1)
             f.write("\n")
@@ -1516,7 +1518,7 @@ def build(args):
         if cgroup:
             print("cgroup: " + ", ".join("%s=%s" % kv for kv in cgroup.items()))
         if exe:
-            print("exec: /.aos/exec = %s (%s)" % (exe[0], "--exec" if not exe[1] else "--exec of outer pack %s" % exe[1]))
+            print("exec: /.aos/kernel/exec = %s (%s)" % (exe[0], "--exec" if not exe[1] else "--exec of outer pack %s" % exe[1]))
         for n in notes:
             print("note: " + n)
     return {"ns": len(ns), "winners": len(m.winners), "seconds": dt, "counts": counts}
@@ -2470,7 +2472,7 @@ def live_rw_sources(daemon, name, pid):
     return srcs
 
 
-COPY_MAX_ENTRIES, COPY_MAX_BYTES, COPY_MAX_DEPTH = 256, 1 << 20, 8  # a child's .aos/pack and .aos/interfaces: a few small files (L-2)
+COPY_MAX_ENTRIES, COPY_MAX_BYTES, COPY_MAX_DEPTH = 256, 1 << 20, 8  # a child's .aos/pack and .aos/decl: a few small files (L-2)
 
 
 def copy_tree_fd(sfd, dfd, budget=None, depth=0):
@@ -2531,11 +2533,11 @@ def copy_tree_fd(sfd, dfd, budget=None, depth=0):
                     os.close(d2)
             finally:
                 os.close(s2)
-        # anything else (FIFO, socket, device) in a pack's .aos/pack or .aos/interfaces is not copied
+        # anything else (FIFO, socket, device) in a pack's .aos/pack or .aos/decl is not copied
 
 
 class ChildInfo:
-    """The child's copy at PARENTOUT/.aos/pack/.children/<leaf>/ (T4: <leaf>/pack and <leaf>/interfaces), held by dir
+    """The child's copy at PARENTOUT/.aos/pack/.children/<leaf>/ (T4: <leaf>/pack and <leaf>/decl), held by dir
     fds of PARENTOUT/.aos/pack and .children/ (M-a)."""
 
     def __init__(self, aosfd, chfd, leaf, host):
@@ -2577,9 +2579,9 @@ def open_host_dir(path):
 
 def child_info_copy(pj, pack_dir, name, sky_root, prw):
     """pack run --in: give the child its own /.aos/pack, and the parent's at /.aos/parent.
-    The child's OUT/.aos/pack/ (and, T4, OUT/.aos/interfaces/) is on the host, not in the parent's sky, and aos-daemon
+    The child's OUT/.aos/pack/ (and, T4, OUT/.aos/decl/) is on the host, not in the parent's sky, and aos-daemon
     start -in takes bind sources only from the parent's binds. So copy them on the host into
-    PARENTOUT/.aos/pack/.children/<name>-XXXXXXXX/{pack,interfaces}: in the parent that folder
+    PARENTOUT/.aos/pack/.children/<name>-XXXXXXXX/{pack,decl}: in the parent that folder
     is under its read-only bind /.aos/pack, so the child can bind it from there (read-only; the parent cannot write it
     either). Everything on the host goes through dir fds opened without following symlinks (M-a). prw: the host sources
     of the running parent's writable binds, from the daemon's ns.json (M-1); a parent that can write PARENTOUT, or the
@@ -2609,20 +2611,20 @@ def child_info_copy(pj, pack_dir, name, sky_root, prw):
                             "of %s (a child's OUT must not be under, or hold, a writable place of the parent); build the "
                             "child with OUT elsewhere" % (creal, ", ".join(bad)))
         # L-ii of round 3: the child's pack info is opened from that very folder's fd, not by its path again; T4: its
-        # .aos/pack and .aos/interfaces (no symlink at any step)
+        # .aos/pack and .aos/decl (no symlink at any step)
         sfd = ifd = None
         try:
             dfd = os.open(".aos", DIR_FLAGS, dir_fd=cfd)
             try:
                 sfd = os.open("pack", DIR_FLAGS, dir_fd=dfd)
-                ifd = os.open("interfaces", DIR_FLAGS, dir_fd=dfd)
+                ifd = os.open("decl", DIR_FLAGS, dir_fd=dfd)
             finally:
                 os.close(dfd)
         except OSError as e:
             for fd in (sfd, ifd):
                 if fd is not None:
                     os.close(fd)
-            raise PackError("--in: cannot open %s/.aos/pack and .aos/interfaces (%s); a symlink is refused (a child "
+            raise PackError("--in: cannot open %s/.aos/pack and .aos/decl (%s); a symlink is refused (a child "
                             "pack built before 11-30: rebuild it)" % (creal, e.strerror))
     finally:
         os.close(cfd)
@@ -2685,7 +2687,7 @@ def child_info_copy(pj, pack_dir, name, sky_root, prw):
             st = os.fstat(lfd)
             info.leaf_id = (st.st_dev, st.st_ino)
             budget = {"entries": 0, "bytes": 0}
-            for sub, src in (("pack", sfd), ("interfaces", ifd)):  # T4: <leaf>/pack, <leaf>/interfaces
+            for sub, src in (("pack", sfd), ("decl", ifd)):  # T4: <leaf>/pack, <leaf>/decl
                 os.mkdir(sub, 0o700, dir_fd=lfd)
                 d2 = os.open(sub, DIR_FLAGS, dir_fd=lfd)
                 try:
@@ -2724,7 +2726,7 @@ def child_info_copy(pj, pack_dir, name, sky_root, prw):
     # every source is a path in the parent's sky (aos-daemon opens it there), so the order does not change what each is
     return info, [{"type": "bind", "src": "/.aos/pack", "dst": "/.aos/parent"},
                   {"type": "bind", "src": "/.aos/pack/hide-dir", "dst": "/.aos/parent/" + CHILD_INFO},  # other children's
-                  {"type": "bind", "src": sky + "/interfaces", "dst": "/.aos/interfaces"},
+                  {"type": "bind", "src": sky + "/decl", "dst": "/.aos/decl"},
                   {"type": "bind", "src": sky + "/pack", "dst": "/.aos/pack"}]
 
 
@@ -2735,7 +2737,7 @@ def hardlink_text(n):
 
 
 def hardlink_problems(ns):
-    """L2 of the T4 review: the single files a pack binds read-only and trusts -- the entry at /.aos/exec and the
+    """L2 of the T4 review: the single files a pack binds read-only and trusts -- the entry at /.aos/kernel/exec and the
     tool's own hide-file and no-exec -- must have no second hard link (a mode 0444 or 0555 does not help: the same uid
     can chmod the other name). A bind-mount alias of the same file cannot be seen this way."""
     out = []
@@ -2745,7 +2747,7 @@ def hardlink_problems(ns):
             continue
         own = os.path.basename(src) in ("hide-file", NO_EXEC) and \
             os.path.basename(os.path.dirname(src)) in ("pack", COMPAT_LINK)
-        if e.get("dst") != "/.aos/exec" and not own:
+        if e.get("dst") != "/.aos/kernel/exec" and not own:
             continue
         try:
             st = os.lstat(src)
@@ -2828,13 +2830,13 @@ def run_in(daemon, pj, argv, name, cwd="/", tmp=None, timeout=None, keep=False, 
             nest = child_nest_problems(pj["ns"] + list(extra_ns or []), pplaces)
             if nest:
                 raise PackError("--in %s: %s; rebuild the child pack:\n  %s" % (inside, CHILD_NEST, "\n  ".join(nest)))
-            # T4, narrowing rule: the running parent's /.aos/exec (its sky as the daemon records it) is never offered
+            # T4, narrowing rule: the running parent's /.aos/kernel/exec (its sky as the daemon records it) is never offered
             # to the child: covered by the parent's no-exec, also when the child pack.json lacks the cover (an older
             # or edited one); a cover where the parent has no entry is left out (nothing to cover)
-            has_exec = any(e.get("dst") == "/.aos/exec" for e in pplaces)
+            has_exec = any(e.get("dst") == "/.aos/kernel/exec" for e in pplaces)
             pj = dict(pj, ns=[e for e in pj["ns"] if e != NO_EXEC_ENTRY])
-            if any(e.get("dst") == "/.aos/exec" for e in pj["ns"]):
-                raise PackError("--in %s: the child pack binds something else at /.aos/exec; refused (a child is not "
+            if any(e.get("dst") == "/.aos/kernel/exec" for e in pj["ns"]):
+                raise PackError("--in %s: the child pack binds something else at /.aos/kernel/exec; refused (a child is not "
                                 "offered an entry: narrowing rule)" % inside)
             if has_exec:
                 pj["ns"] = pj["ns"] + [dict(NO_EXEC_ENTRY)]
@@ -2943,16 +2945,16 @@ def run(args):
     existing = os.environ.get("AOS_ROOT") if args.reuse else None
     if args.inside and not existing:
         raise PackError("--in NAME needs --reuse and $AOS_ROOT (the daemon where NAME runs)")
-    drop_exec = not existing and not pj.get("inside") and any(e["dst"] == "/.aos/exec" for e in pj["ns"])
+    drop_exec = not existing and not pj.get("inside") and any(e["dst"] == "/.aos/kernel/exec" for e in pj["ns"])
     tmp = tempfile.mkdtemp(prefix=TMP_PREFIX + "r-")
     d = None
     try:
         if not args.inside and not pj.get("inside"):  # N-5: rule 9 before any daemon starts (run_in checks again)
             run_checks(pj, given, tmp, name)  # run_in checks the real one
         if drop_exec:  # (checked above with it: a pack whose --exec file was tampered with is refused either way)
-            # T4: /.aos/exec only when someone answers it; a private daemon has no init, so nobody does
-            pj = dict(pj, ns=[e for e in pj["ns"] if e["dst"] != "/.aos/exec"])
-            warn("note: /.aos/exec left out: this private daemon has no init to answer it (pack run --reuse keeps it)")
+            # T4: /.aos/kernel/exec only when someone answers it; a private daemon has no init, so nobody does
+            pj = dict(pj, ns=[e for e in pj["ns"] if e["dst"] != "/.aos/kernel/exec"])
+            warn("note: /.aos/kernel/exec left out: this private daemon has no init to answer it (pack run --reuse keeps it)")
         if existing:
             d = Daemon(existing=existing)
         else:
@@ -2989,7 +2991,7 @@ def check(args):
         for n in info["notes"]:
             print("  note: " + shown(n))
         if info["has_exec"]:
-            print("  entry: .aos/exec (in a pack it stays at /.aos/layers/<name>/exec)")
+            print("  entry: .aos/kernel/exec (in a pack it stays at /.aos/layers/<name>/kernel/exec)")
         if info["hide"]:
             print("  hide: %s" % shown(" ".join(info["hide"])))
         if info["at"]:
@@ -3006,8 +3008,8 @@ pack build -o OUT --inside PARENT [--hide P] [--rw D=S] [--cpu/--mem/--pids/--cg
                                         a child pack that narrows a running PARENT pack proc (paths in its sky)
 pack run OUT --reuse --in NAME -- CMD   start CMD inside the running proc NAME's pack ($AOS_ROOT; aos-daemon start -in)
                                         (the child reads its own OUT/.aos/pack at /.aos/pack, the parent's at /.aos/parent)
-OUT/.aos/exec CMD...                    the pack folder's own entry: pack run OUT [--reuse when $AOS_ROOT is set] -- CMD
-pack build ... --exec FILE              FILE (read-only) at /.aos/exec in the sky: for an init that answers it
+OUT/.aos/kernel/exec CMD...                    the pack folder's own entry: pack run OUT [--reuse when $AOS_ROOT is set] -- CMD
+pack build ... --exec FILE              FILE (read-only) at /.aos/kernel/exec in the sky: for an init that answers it
 """
 
 
@@ -3038,7 +3040,7 @@ def main(argv=None):
     b.add_argument("--desc", help="description of the pack (default: pack of <layer names>)")
     b.add_argument("--tmp-size", help="size of the /tmp tmpfs (default: the outer pack's, else 64m)")
     b.add_argument("--exec", metavar="FILE",
-                   help="the entry at /.aos/exec in the sky (read-only; only when someone answers it, e.g. an init)")
+                   help="the entry at /.aos/kernel/exec in the sky (read-only; only when someone answers it, e.g. an init)")
     b.add_argument("--inside", metavar="PARENTPACK",
                    help="child pack for pack run --in: only --hide, --rw, limits, --uid, --net, --env; paths are the parent's")
     b.add_argument("-q", "--quiet", action="store_true")

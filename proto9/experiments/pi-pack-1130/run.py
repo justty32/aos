@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """pi-pack-1130 run.py: pi lives in a pack behind the scenario's small init; its bash tool's shell is a wrapper that
-sends each command to /.aos/exec (a sibling proc started by the kernel). Builds the packs, runs one private aos-daemon
+sends each command to /.aos/kernel/exec (a sibling proc started by the kernel). Builds the packs, runs one private aos-daemon
 (init = sinit.py, agent = driver.py in the pi pack), checks what came back; PASS/FAIL lines and a SUMMARY line.
 
   python3 run.py                  # no-model part always; the real model part when the model is listed upstream
@@ -263,7 +263,7 @@ def main():
                                  % (d, open(os.path.join(T, "state", ("fake-" if d == "llmfake" else "") + "proxy.err"))
                                     .read()[-300:]))
 
-        # packs: the init's, pi's (the agent), the tool pack inside pi's (where /.aos/exec starts the sibling)
+        # packs: the init's, pi's (the agent), the tool pack inside pi's (where /.aos/kernel/exec starts the sibling)
         packs = os.path.join(T, "packs")
         t = time.monotonic()
         pack_build(["-o", os.path.join(packs, "init"), os.path.join(LAYERS, "base"), SINIT_LAYER,
@@ -283,15 +283,15 @@ def main():
              "--env", "PI_TELEMETRY=0", "--env", "PYTHONDONTWRITEBYTECODE=1",
              "--mem", "2G", "--pids", "512", "--tmp-size", "256m", "--desc", "pi-pack-1130: pi (the agent)"])
         pack_build(["-o", os.path.join(packs, "tool"), "--inside", os.path.join(packs, "pi"), "--mem", "1G",
-                    "--pids", "128", "--desc", "pi-pack-1130: where pi's commands run (/.aos/exec)", "-q"])
+                    "--pids", "128", "--desc", "pi-pack-1130: where pi's commands run (/.aos/kernel/exec)", "-q"])
         build_ms = round((time.monotonic() - t) * 1000, 1)
         pj = json.load(open(os.path.join(packs, "pi", "pack.json")))
         tj = json.load(open(os.path.join(packs, "tool", "pack.json")))
-        ex = [e for e in pj["ns"] if e.get("dst") == "/.aos/exec"]
-        check("pack build: init, pi, tool (inside pi) in %.0f ms; pi's /.aos/exec is the scenario's entry.py" % build_ms,
+        ex = [e for e in pj["ns"] if e.get("dst") == "/.aos/kernel/exec"]
+        check("pack build: init, pi, tool (inside pi) in %.0f ms; pi's /.aos/kernel/exec is the scenario's entry.py" % build_ms,
               ex and ex[0].get("src") == ENTRY, "net %s, layers base pipack + /usr + node + pi" % pj.get("net"))
-        cover = [e for e in tj["ns"] if e.get("dst") == "/.aos/exec"]
-        check("tool pack: /.aos/exec covered by no-exec (a command cannot start more siblings)",
+        cover = [e for e in tj["ns"] if e.get("dst") == "/.aos/kernel/exec"]
+        check("tool pack: /.aos/kernel/exec covered by no-exec (a command cannot start more siblings)",
               cover and cover[0].get("src", "").endswith("/.aos/pack/no-exec"))
         say("    " + " | ".join(out_pi.strip().splitlines()[:4]))
 
@@ -340,7 +340,7 @@ def main():
         collected = {"driver": D, "init_procs": I.get("procs"), "init_rejected": I.get("rejected"),
                      "init_peers_refused": I.get("peers_refused"), "daemon_s": daemon_s, "build_ms": build_ms}
 
-        # ---- the same program, as pi's child and through /.aos/exec
+        # ---- the same program, as pi's child and through /.aos/kernel/exec
         F = S.get("facts", {})
         me, ch, sg, sp = F.get("self", {}), F.get("child", {}), F.get("sibling_guard", {}), F.get("sibling_plain", {})
         check("child of pi: same cgroup as pi (.../p-pi-N/self), pi's pid in its parent chain",
@@ -410,7 +410,7 @@ def main():
               c.get("first_line") == "started" and c.get("alive_2s_after") == [] and not c.get("list"),
               "alive 2 s after: %s; list %s; rc %s" % (c.get("alive_2s_after"), c.get("list"), c.get("rc")))
         c = C.get("plain_term", {})
-        check("SIGTERM to the group with aos-sh-plain: /.aos/exec kills and forgets the sibling",
+        check("SIGTERM to the group with aos-sh-plain: /.aos/kernel/exec kills and forgets the sibling",
               c.get("first_line") == "started" and c.get("alive_2s_after") == [], str(c.get("alive_2s_after")))
 
         # ---- latency
@@ -448,7 +448,7 @@ def main():
                   bool(SIB_RE.search(first)), first.replace("\n", " | ")[:300])
             if k == "guard":
                 check("pi (guard): the sibling had pi's PI_PROVIDER (passed on by aos-sh)", "PI_PROVIDER=fake" in first)
-            check("pi (%s): write tool then 'cat' through /.aos/exec sees the file" % k,
+            check("pi (%s): write tool then 'cat' through /.aos/kernel/exec sees the file" % k,
                   len(ends) > 2 and ends[2]["text"].strip() == "hi"
                   and open(os.path.join(T, "work", "fake-hello.txt")).read() == "hi\n",
                   ends[2]["text"][:80] if len(ends) > 2 else "")

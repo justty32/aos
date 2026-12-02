@@ -144,7 +144,7 @@ class Pi:
     def run(self, name, kernels, model="fake-model", timeout=240):
         """pi in the sandbox, behind the relay the llm kernel put out (found through $AOS_ENV)."""
         work = self.work(name)
-        relay = 'exec node "$(cut -d" " -f1 "$AOS_ENV/.aos/interfaces/aos/llm/relay")" --port %d -- "$@"' % RELAY_PORT
+        relay = 'exec node "$(cut -d" " -f1 "$AOS_ENV/.aos/decl/aos/llm/relay")" --port %d -- "$@"' % RELAY_PORT
         argv = ["env", "PATH=%s:/usr/bin:/bin" % os.path.dirname(self.node), "HOME=%s" % self.home(model),
                 "PI_OFFLINE=1", "PI_SKIP_VERSION_CHECK=1", "PI_TELEMETRY=0", "sh", "-c", relay, "sh", self.cli,
                 "--mode", "json", "--thinking", "off", "--provider", "aosllm", "--model", model, A.TASK]
@@ -272,7 +272,7 @@ def check_inside_net(pa):
     log("\n== e. llm inside a net kernel: the layers inside lose the network, the brain stays")
     test_kernel("llm-in", "aos/llm/fake")
     ks = ["t/net-a", "t/llm-in"]
-    r = mini("e-inside-net", ks, ["sh", "-c", 'ls "$AOS_ENV/.aos/interfaces/aos" | tr "\\n" " "; echo; exec "$@"',
+    r = mini("e-inside-net", ks, ["sh", "-c", 'ls "$AOS_ENV/.aos/decl/aos" | tr "\\n" " "; echo; exec "$@"',
                                   "sh"] + S.check_argv({"tcp": [[HOST, pa]], "llm": {"posts": 1}}), cwd="/")
     j = r.j
     kinds = (r.out.strip().splitlines() or [""])[0].split()

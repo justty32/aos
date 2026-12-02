@@ -1,9 +1,9 @@
-// entry.c：aos-daemon 擺在自己目錄裡的入口（.aos/exec、procs/<名>/.aos/exec）——在呼叫者的天空裡、用呼叫者的身分跑，照旁邊的 ctl 起 CMD、交出 stdin/stdout/stderr、等它結束、傳回退出碼（靜態連結，不靠直譯器與函式庫；T3，11-30）。
+// entry.c：aos-daemon 擺在自己目錄裡的入口（.aos/kernel/exec、procs/<名>/.aos/kernel/exec；舊名 .aos/exec 這一版還擺）——在呼叫者的天空裡、用呼叫者的身分跑，照旁邊的 ctl 起 CMD、交出 stdin/stdout/stderr、等它結束、傳回退出碼（靜態連結，不靠直譯器與函式庫；T3，11-30）。
 //
 // Usage: <entry> CMD [ARGS...]
-//   In the daemon's directory (K/.aos/exec, K has ctl): start CMD as a top-level proc
+//   In the daemon's directory (K/.aos/kernel/exec, K has ctl): start CMD as a top-level proc
 //     (ctl "start -json", config = the daemon's exec_template or the file named by $AOS_EXEC_CONFIG).
-//   In procs/NAME/.aos/exec: start CMD inside proc NAME (ctl "start -in NAME -json"; it takes NAME's ns;
+//   In procs/NAME/.aos/kernel/exec: start CMD inside proc NAME (ctl "start -in NAME -json"; it takes NAME's ns;
 //     $AOS_EXEC_CONFIG, when set, gives the other keys).
 //   Foreground: CMD gets this process's stdin, stdout and stderr (handed to the daemon over .aos/entry/stdio);
 //   the entry waits for "exit NAME" on events, then "forget -k NAME".
@@ -20,7 +20,8 @@
 //   125 when nothing was started (reason on stderr).
 //   SIGINT, SIGTERM, SIGHUP, SIGQUIT are passed on with "kill NAME SIG".
 // It finds the daemon's directory from where it lies (the folder of argv[0], or the current folder when argv[0]
-// has no "/", which is how aos-exec runs it), so it only ever talks to the ctl next to it.
+// has no "/", which is how aos-exec runs it), so it only ever talks to the ctl next to it. That folder is K/.aos/kernel
+// (12-01) or, this version only, the old K/.aos (the daemon serves the same entry as .aos/exec too).
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
@@ -44,8 +45,8 @@
 #define NOTHING_STARTED 125
 #define MAX_LINE 131072            /* ctl: one write, at most 128 KiB with the newline */
 #define SEARCH "/usr/local/bin:/usr/bin:/bin"
-#define CTL_DECL ".aos/interfaces/aos/ctl/file/path"   /* the daemon's ctl declaration (12-01 shape, no kind file) */
-/* what the daemon's .aos/interfaces/aos/ctl/file/{path,busy,error} say ("ctl", "EBUSY", "status aos_ctl_error"), written
+#define CTL_DECL ".aos/decl/aos/ctl/file/path"   /* the daemon's ctl declaration (12-01 shape, no kind file) */
+/* what the daemon's .aos/decl/aos/ctl/file/{path,busy,error} say ("ctl", "EBUSY", "status aos_ctl_error"), written
    in here, not read from there: the entry test checks these against the daemon's three files (12-01 review L6) */
 #define CTL_PATH "ctl"
 #define CTL_BUSY EBUSY
@@ -234,7 +235,7 @@ static int open_dir_of(const char* a0) {
     int d = open(dir, O_PATH | O_DIRECTORY | O_CLOEXEC);
     if (d < 0) die("cannot open the folder I was run from (%s): %s", dir, strerror(errno));
     struct stat there;
-    /* not following a symlink: a folder of someone else's whose .aos/exec points at the real entry is not the daemon's
+    /* not following a symlink: a folder of someone else's whose .aos/kernel/exec points at the real entry is not the daemon's
        (review L4, 11-30) */
     if (fstatat(d, "exec", &there, AT_SYMLINK_NOFOLLOW) != 0)
         die("there is no exec in %s, the folder of argv[0] (%s); run me by my path, or through aos-exec", dir, a0);
@@ -245,6 +246,26 @@ static int open_dir_of(const char* a0) {
     if (ME_OK && (ME.st_dev != there.st_dev || ME.st_ino != there.st_ino))
         die("%s/exec is not the file that is running (argv[0] %s); run me by my path, or through aos-exec", dir, a0);
     return d;
+}
+
+/* d = the folder I lie in: K/.aos/kernel (12-01), or the old K/.aos (kept for this version only; the daemon serves
+   the same entry as .aos/exec too). Which one is told by the folder itself, not by argv[0]: d is the "kernel" in the
+   folder above it, or the ".aos". Returns K (O_PATH) */
+static int above_kernel_dir(int d) {
+    struct stat me, x;
+    if (fstat(d, &me) != 0) die("cannot stat the folder I was run from: %s", strerror(errno));
+    int up = openat(d, "..", O_PATH | O_DIRECTORY | O_CLOEXEC);
+    if (up < 0) die("cannot open the folder above my own: %s", strerror(errno));
+    if (fstatat(up, "kernel", &x, AT_SYMLINK_NOFOLLOW) == 0 && x.st_dev == me.st_dev && x.st_ino == me.st_ino) {
+        int k = openat(up, "..", O_PATH | O_DIRECTORY | O_CLOEXEC);
+        if (k < 0) die("cannot open the folder above .aos: %s", strerror(errno));
+        close(up);
+        return k;
+    }
+    /* the old place K/.aos/exec: only this version (README, "the old names") */
+    if (fstatat(up, ".aos", &x, AT_SYMLINK_NOFOLLOW) == 0 && x.st_dev == me.st_dev && x.st_ino == me.st_ino) return up;
+    die("I am not at K/.aos/kernel/exec (nor at the old K/.aos/exec); nothing started");
+    return -1;
 }
 
 /* "ns: N" from a procs/<name>/uid file; -1 when unreadable */
@@ -737,15 +758,14 @@ int main(int argc, char** argv) {
 
     /* 1. where: the daemon's directory, or procs/<name>/ in it */
     int d = open_dir_of(argv[0]);
-    int k = openat(d, "..", O_PATH | O_DIRECTORY | O_CLOEXEC);
-    if (k < 0) die("cannot open the folder above my own: %s", strerror(errno));
+    int k = above_kernel_dir(d);
     close(d);
     char parent[80] = "";
     int parent_uid = -1;
-    /* a daemon's directory: ctl plus its declaration .aos/interfaces/aos/ctl/file/path (12-01: no kind file any more) */
+    /* a daemon's directory: ctl plus its declaration .aos/decl/aos/ctl/file/path (12-01: no kind file any more) */
     if (exists_at(k, CTL_PATH) && exists_at(k, CTL_DECL)) {
         ROOT = k;
-    } else if (exists_at(k, ".aos/interfaces/aos/proc") && exists_at(k, "name")) {
+    } else if (exists_at(k, ".aos/decl/aos/proc") && exists_at(k, "name")) {
         Buf b = {0};
         if (read_all(k, "name", &b, 128) != 0 || !b.p) die("cannot read the name of the proc I belong to");
         char* nl = strchr(b.p, '\n');

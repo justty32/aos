@@ -67,10 +67,10 @@ def ms(x):
 
 
 def mklayer(root, desc):
-    os.makedirs(os.path.join(root, ".aos", "interfaces", "aos"), exist_ok=True)
+    os.makedirs(os.path.join(root, ".aos", "decl", "aos"), exist_ok=True)
     with open(os.path.join(root, ".aos", "description"), "w") as f:
         f.write(desc + "\n")
-    open(os.path.join(root, ".aos", "interfaces", "aos", "layer"), "w").close()
+    open(os.path.join(root, ".aos", "decl", "aos", "layer"), "w").close()
 
 
 def write(path, text):

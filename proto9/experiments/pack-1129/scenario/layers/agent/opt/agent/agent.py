@@ -302,17 +302,17 @@ def reach_daemon():
 
 def aos_layout():
     """T4 (11-30): what my /.aos looks like (both modes): its names, the pack's description at the decided place, and
-    whether /.aos/exec is there and read-only"""
+    whether /.aos/kernel/exec is there and read-only"""
     v = {"ls": sorted(os.listdir("/.aos")) if os.path.isdir("/.aos") else None,
-         "desc": text("/.aos/interfaces/aos/description").strip(), "pack_desc": text("/.aos/pack/description").strip(),
-         "exec": os.path.lexists("/.aos/exec")}
+         "desc": text("/.aos/decl/aos/description").strip(), "pack_desc": text("/.aos/pack/description").strip(),
+         "exec": os.path.lexists("/.aos/kernel/exec")}
     if v["exec"]:
         try:
-            open("/.aos/exec", "a").close()
+            open("/.aos/kernel/exec", "a").close()
             v["exec_write"] = "OPENED"
         except OSError as e:
             v["exec_write"] = errno.errorcode.get(e.errno, str(e.errno))
-        v["exec_mount"] = [l.split()[5] for l in open("/proc/self/mountinfo") if l.split()[4] == "/.aos/exec"]
+        v["exec_mount"] = [l.split()[5] for l in open("/proc/self/mountinfo") if l.split()[4] == "/.aos/kernel/exec"]
     return v
 
 
@@ -323,17 +323,17 @@ def run_entry(argv, env=None, timeout=60):
 
 
 def entry_checks():
-    """T4 (11-30), small-init: /.aos/exec CMD is the same request as the socket's start (+ wait, read, forget): it
+    """T4 (11-30), small-init: /.aos/kernel/exec CMD is the same request as the socket's start (+ wait, read, forget): it
     starts a tool-pack proc in my pack; refusals and quotas are the init's, the same as on the socket; a proc started
-    inside my pack (a narrower child) is not offered it (its /.aos/exec is a cover that refuses) and the init refuses a
+    inside my pack (a narrower child) is not offered it (its /.aos/kernel/exec is a cover that refuses) and the init refuses a
     copy of the entry run there"""
     E = {}
-    E["ok"] = run_entry(["/.aos/exec", "/bin/sh", "-c", "cat /proc/self/cgroup; echo notes=[$(cat /work/agent/notes.txt "
+    E["ok"] = run_entry(["/.aos/kernel/exec", "/bin/sh", "-c", "cat /proc/self/cgroup; echo notes=[$(cat /work/agent/notes.txt "
                          "2>/dev/null)]; echo pwd=$(pwd); exit 7"])
-    E["not_mine"] = run_entry(["/.aos/exec", "/bin/true"], env={"AOS_EXEC_PACK": "evil-tool"})
+    E["not_mine"] = run_entry(["/.aos/kernel/exec", "/bin/true"], env={"AOS_EXEC_PACK": "evil-tool"})
     rep = PROCS.ask(op="start", pack="evil-tool", name="sockx", argv=["/bin/true"])
     E["not_mine_socket"] = rep
-    E["relative"] = run_entry(["/.aos/exec", "true"])
+    E["relative"] = run_entry(["/.aos/kernel/exec", "true"])
     # the same quota: fill up to the init's live-proc limit through the socket, then the entry
     held, last = [], None
     for i in range(24):
@@ -344,7 +344,7 @@ def entry_checks():
             last = str(e)
             break
     E["quota_socket"] = {"held": len(held), "refused": last}
-    E["quota_entry"] = run_entry(["/.aos/exec", "/bin/true"])
+    E["quota_entry"] = run_entry(["/.aos/kernel/exec", "/bin/true"])
     # the init counts every wait that ended dead; these are on top of the ones in m_notify_ms (taken before): the
     # entry's own (one per proc it started), the holds', kidx's
     extra = 1 if E["ok"]["rc"] not in (2, 125) else 0
@@ -355,13 +355,13 @@ def entry_checks():
             PROCS.forget(n)
         except RuntimeError as e:
             R["errors"].append("entry checks: %s" % e)
-    # a narrower child: its /.aos/exec, and a copy of the entry it runs itself
-    with open("/.aos/exec", "rb") as f:
+    # a narrower child: its /.aos/kernel/exec, and a copy of the entry it runs itself
+    with open("/.aos/kernel/exec", "rb") as f:
         body = f.read()
     with open("/work/c/entry-copy", "wb") as f:
         f.write(body)
     os.chmod("/work/c/entry-copy", 0o755)
-    outs = start("kidx", "tool", ["/bin/sh", "-c", "ls -A /.aos | tr '\\n' ,; echo; /.aos/exec /bin/echo SIBLING; "
+    outs = start("kidx", "tool", ["/bin/sh", "-c", "ls -A /.aos | tr '\\n' ,; echo; /.aos/kernel/exec /bin/echo SIBLING; "
                                   "echo rc=$?; /work/c/entry-copy /bin/echo SIBLING2; echo rc2=$?"])
     extra += bool(wait_dead("kidx", 30))
     E["extra_dead_waits"] = extra

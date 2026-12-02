@@ -4,6 +4,8 @@
 
 ← [proto9](../../README.md)｜原本的：[kernel-exec-1129](../kernel-exec-1129/README.md) 的 `aos-run` 與 `run.py`｜計時用的 daemon 設定：[aos-boot-1130](../aos-boot-1130/README.md) 的 `root/daemon.json`（抄到暫存夾用）
 
+> **12-02：跟上 proto9 spec 12-01 的改名。** 宣告夾 `.aos/interfaces` 改叫 `.aos/decl`，kernel 的入口從 `.aos/exec` 搬到 `.aos/kernel/exec`（[spec](../../spec/README.md) 第一節、第 13～15 條）。這個夾的程式、測試與資料夾直接換成新名、不留舊名（只有 aos-daemon 這一版新舊都認）；這份 README 裡 12-01 以前的紀錄也一律改寫成新名（講的是同一個東西）；`results/` 裡的舊輸出照原樣留著，用的是舊名。
+
 第一次（T6）沒改這個夾以外的任何檔（`cpp/`、kernel-exec-1129、pack-1129、aos-boot-1130 都沒動，也沒重新 make 它們）。第二次（宣告規則）改了這個夾與 kernel-exec-1129（`aos-run`、它的 README、三個測試 kernel 的說明搬家、`run.py` 與 `procs/live_kernel.py` 寫說明的位置），`cpp/`、pack-1129、aos-boot-1130 沒動。沒用 sudo、沒裝東西。kernel-exec-1129 的 `run.py` 沒改，是 import 進來跑的；它的 `results/run.json` 沒被寫到（`run.py` 有一項檢查這件事）。
 
 ## 先講結論
@@ -54,8 +56,8 @@ python3 run.py --skip-kexec --n 5     # 不跑 kernel-exec-1129 那 40 項，只
 | Python `aos-run /usr/bin/true --kernel $AOS_ROOT` | 15.58 | 13.88 | 13.81 |
 | C `aos-run /usr/bin/true --kernel $AOS_ROOT` | 3.16 | 2.71 | 2.83 |
 | sh `aos-run /usr/bin/true --kernel $AOS_ROOT` | 4.80 | 4.78 | 4.81 |
-| 直接叫入口 `$AOS_ROOT/.aos/exec /usr/bin/true` | 2.27 | 2.01 | 2.06 |
-| `aos-exec $AOS_ROOT/.aos/exec /usr/bin/true` | 2.79 | 2.53 | 2.53 |
+| 直接叫入口 `$AOS_ROOT/.aos/kernel/exec /usr/bin/true` | 2.27 | 2.01 | 2.06 |
+| `aos-exec $AOS_ROOT/.aos/kernel/exec /usr/bin/true` | 2.79 | 2.53 | 2.53 |
 | C `aos-run -h` | 0.25 | 0.27 | 0.26 |
 | sh `aos-run -h` | 0.95 | 0.86 | 0.94 |
 
@@ -68,8 +70,8 @@ python3 run.py --skip-kexec --n 5     # 不跑 kernel-exec-1129 那 40 項，只
 | Python `aos-run /usr/bin/true --kernel $AOS_ROOT` | 14.80 | 14.61 | 15.14／15.43 |
 | C `aos-run /usr/bin/true --kernel $AOS_ROOT` | 2.97 | 3.01 | 3.21／3.30 |
 | sh `aos-run /usr/bin/true --kernel $AOS_ROOT` | 4.31 | 4.27 | 4.48／4.79 |
-| 直接叫入口 `$AOS_ROOT/.aos/exec /usr/bin/true` | 2.16 | 2.14 | 2.26／2.42 |
-| `aos-exec $AOS_ROOT/.aos/exec /usr/bin/true` | 2.77 | 2.66 | 2.79／2.92 |
+| 直接叫入口 `$AOS_ROOT/.aos/kernel/exec /usr/bin/true` | 2.16 | 2.14 | 2.26／2.42 |
+| `aos-exec $AOS_ROOT/.aos/kernel/exec /usr/bin/true` | 2.77 | 2.66 | 2.79／2.92 |
 | C `aos-run -h` | 0.23 | 0.23 | 0.27／0.27 |
 | sh `aos-run -h` | 0.90 | 0.88 | 0.93／0.98 |
 
@@ -91,8 +93,8 @@ C、sh 都沒變慢（差在雜訊內；這條路上 daemon 有 `path`、沒有 
 | Python `aos-run /usr/bin/true --kernel $AOS_ROOT` | 15.14 | 15.43 |
 | C `aos-run /usr/bin/true --kernel $AOS_ROOT` | 3.21 | 3.30 |
 | sh `aos-run /usr/bin/true --kernel $AOS_ROOT` | 4.48 | 4.79 |
-| 直接叫入口 `$AOS_ROOT/.aos/exec /usr/bin/true` | 2.26 | 2.42 |
-| `aos-exec $AOS_ROOT/.aos/exec /usr/bin/true`（沒有 aos-run） | 2.79 | 2.92 |
+| 直接叫入口 `$AOS_ROOT/.aos/kernel/exec /usr/bin/true` | 2.26 | 2.42 |
+| `aos-exec $AOS_ROOT/.aos/kernel/exec /usr/bin/true`（沒有 aos-run） | 2.79 | 2.92 |
 | Python `aos-run -h`（只有起動） | 13.24 | 13.14 |
 | C `aos-run -h` | 0.27 | 0.27 |
 | sh `aos-run -h` | 0.93 | 0.98 |
@@ -146,22 +148,22 @@ sh 版另外的（U 印 `NOTE` 的兩項）：
 
 ## 宣告格式的發現（T6 時只記；第 1～4 條 11-30 晚上關了）
 
-第 1～3 條照使用者選的規則（甲）定了、三個版本改了（見下一節）；第 4 條三個版本都改成只讀 `.aos/interfaces/aos/description`。第 5、6 條沒動。下面是 T6 時寫的原文。
+第 1～3 條照使用者選的規則（甲）定了、三個版本改了（見下一節）；第 4 條三個版本都改成只讀 `.aos/decl/aos/description`。第 5、6 條沒動。下面是 T6 時寫的原文。
 
-`.aos/interfaces/aos/exec/` 底下一個檔一個值（`path`、`format`），這本身對小程式很友善：C 是 open／read，sh 是 `read`。讓 C、sh 比較難照做的是這幾件：
+`.aos/decl/aos/exec/` 底下一個檔一個值（`path`、`format`），這本身對小程式很友善：C 是 open／read，sh 是 `read`。讓 C、sh 比較難照做的是這幾件：
 
 1. **「第一行」沒有定義到位元組**。編碼、`\r`、NUL、行尾空白都沒說；現在的規則等於「Python 怎麼讀就怎麼算」。要是寫明「值是 ASCII（或任意位元組、不含 NUL），到第一個 `\n` 為止，不去空白」，sh 版就能整段照做，C 版可以少一百多行。
 2. **讀不到時分兩種**：檔不在＝用預設，其他錯（沒權限、不是目錄、symlink 繞圈、UTF-8 壞）＝停下來。sh 拿不到 errno，只好一層一層用 `test` 推。要是規則是「讀不到就當作沒有」或「只要路徑存在但讀不到就停」，sh 一行就能寫對。
-3. **空的 `path` 與空的 `format` 意思不一樣**：`path` 第一行是空的＝預設 `.aos/exec`；`format` 第一行是空的＝一種叫 `''` 的格式，拒跑、退 2。`format` 是 `aos-exec `（多一個空白）也拒跑。小程式照抄不難，但容易寫錯，而且規則上看不出是故意的。
-4. **說明放的地方對不上**（這是 `aos-run` 的事，不是格式的事）：`aos-run` 在格式不對時，印 `.aos/interfaces/aos/exec/description`，沒有就印 `.aos/description`。可是 aos-daemon 的目錄、pack 夾、aos-boot-1130 的 `root/` 都把說明放在 `.aos/interfaces/aos/description`（`exec/` 的上一層），`aos-run` 不看那裡。所以這些 kernel 要是哪天宣告了別的 `format`，`aos-run` 會印 `(no description)`。kernel-exec-1129 的 `kernels/inst-format` 用的是 `.aos/description`，所以它的 6a 看不出這件事。
+3. **空的 `path` 與空的 `format` 意思不一樣**：`path` 第一行是空的＝預設 `.aos/kernel/exec`；`format` 第一行是空的＝一種叫 `''` 的格式，拒跑、退 2。`format` 是 `aos-exec `（多一個空白）也拒跑。小程式照抄不難，但容易寫錯，而且規則上看不出是故意的。
+4. **說明放的地方對不上**（這是 `aos-run` 的事，不是格式的事）：`aos-run` 在格式不對時，印 `.aos/decl/aos/exec/description`，沒有就印 `.aos/description`。可是 aos-daemon 的目錄、pack 夾、aos-boot-1130 的 `root/` 都把說明放在 `.aos/decl/aos/description`（`exec/` 的上一層），`aos-run` 不看那裡。所以這些 kernel 要是哪天宣告了別的 `format`，`aos-run` 會印 `(no description)`。kernel-exec-1129 的 `kernels/inst-format` 用的是 `.aos/description`，所以它的 6a 看不出這件事。
 5. **`path` 可以指到 K 外面**（`../x`），只擋了開頭是 `/` 的。沒說是不是故意的；三個版本行為一樣。
 6. **找 aos-exec 靠「從自己的檔往上數幾層」**：C 有 `/proc/self/exe`，sh 沒有 `realpath`。這不是宣告格式的事，是 `aos-run` 找 aos-exec 的方法；裝到 PATH 上或設 `AOS_EXEC_BIN` 就沒這個問題。
 
-另記：daemon 的目錄有 `.aos/interfaces/aos/exec/path`（內容 `.aos/exec`），沒有 `format`（沒有＝aos-exec），所以計時那條路上 aos-run 每次讀一個檔、找不到一個檔。
+另記：daemon 的目錄有 `.aos/decl/aos/exec/path`（內容 `.aos/kernel/exec`），沒有 `format`（沒有＝aos-exec），所以計時那條路上 aos-run 每次讀一個檔、找不到一個檔。
 
 ## 宣告檔的規則（11-30 之後）
 
-規則只寫在一個地方：[kernel-exec-1129〈宣告檔怎麼讀〉](../kernel-exec-1129/README.md#宣告檔怎麼讀11-30擬)（【擬】，使用者 11-30「都按照推薦」選甲；第一輪審查之後收緊）。一句話：值是檔裡到第一個 `\n`（或檔尾）的位元組，不去空白；每個位元組要是 0x20～0x7E；最多 4096 個；沒有這個檔（ENOENT）或值是空的＝預設；有但不是一般檔或讀不到＝停；不阻塞地開、開了再查是不是一般檔、最多讀 4097 個位元組；說明只看 `.aos/interfaces/aos/description`，印它前 4096 個位元組裡的第一行，控制位元組印成 `?`。
+規則只寫在一個地方：[kernel-exec-1129〈宣告檔怎麼讀〉](../kernel-exec-1129/README.md#宣告檔怎麼讀11-30擬)（【擬】，使用者 11-30「都按照推薦」選甲；第一輪審查之後收緊）。一句話：值是檔裡到第一個 `\n`（或檔尾）的位元組，不去空白；每個位元組要是 0x20～0x7E；最多 4096 個；沒有這個檔（ENOENT）或值是空的＝預設；有但不是一般檔或讀不到＝停；不阻塞地開、開了再查是不是一般檔、最多讀 4097 個位元組；說明只看 `.aos/decl/aos/description`，印它前 4096 個位元組裡的第一行，控制位元組印成 `?`。
 
 狀態：改了、有測試、審過兩輪（第一輪三個中風險改了；第二輪沒有高、也沒有中風險，見最後〈第二輪審查〉）。下面這一節是審查之前寫的，審查改了什麼見〈第一輪審查〉。
 
@@ -181,7 +183,7 @@ sh 版另外的（U 印 `NOTE` 的兩項）：
 
 對改之前的三個版本跑（新 `run.py`、`--skip-kexec`）：202 項 40 敗——28 項是 Python 的結果不是規則說的，12 項是 sh 跟 Python 不一樣（舊 sh 停下來或沒看到 NUL）；C 跟舊 Python 一項都沒差。改之後 0 敗。
 
-kernel-exec-1129 的 40 項沒有改任何一項檢查。它的 6a 靠 `kernels/inst-format` 的說明，那個檔從 `.aos/description` 搬到 `.aos/interfaces/aos/description`（`inst-undeclared`、`picker` 的也搬了，`run.py` 給根 kernel 寫說明的位置、`procs/live_kernel.py` 寫說明的位置也改到新位置），所以三個版本都不用留舊位置的退路。它的 `results/run.json` 沒換（檢查沒變，用 `git checkout` 放回），這次的輸出另存 `kernel-exec-1129/results/run-rule-1130-1.txt`（40 passed）。
+kernel-exec-1129 的 40 項沒有改任何一項檢查。它的 6a 靠 `kernels/inst-format` 的說明，那個檔從 `.aos/description` 搬到 `.aos/decl/aos/description`（`inst-undeclared`、`picker` 的也搬了，`run.py` 給根 kernel 寫說明的位置、`procs/live_kernel.py` 寫說明的位置也改到新位置），所以三個版本都不用留舊位置的退路。它的 `results/run.json` 沒換（檢查沒變，用 `git checkout` 放回），這次的輸出另存 `kernel-exec-1129/results/run-rule-1130-1.txt`（40 passed）。
 
 ### 還是不一樣、或沒做的
 
@@ -190,9 +192,9 @@ kernel-exec-1129 的 40 項沒有改任何一項檢查。它的 6a 靠 `kernels/
 - **sh 只在 `/bin/sh` 是 bash 的這台試過**：fdinfo 那招靠「`read` 完的位置停在 `\n` 後面」，POSIX 有規定，但 dash、busybox 沒試。
 - **經 symlink 叫 sh 版又沒設 `AOS_EXEC_BIN`**：照舊停下來（POSIX sh 沒有 `realpath`），這是找 aos-exec 的事，不是宣告的事。
 - **daemon、pack、aos-boot 跟這條規則的關係**（查了，沒改它們）：
-  - aos-daemon 只寫、不讀宣告：`src/entry.cpp` 529、538 行寫 `.aos/interfaces/aos/exec/path`＝`.aos/exec\n`，`src/daemon.cpp` 1279～1281 行寫 `ctl/kind`＝`file\n`、`ctl/path`＝`ctl\n`、`ctl/commands`＝一行指令名加 `\n`，`proc`、`jsonpath` 是空檔；都是 ASCII、值在第一行、後面接 `\n`，合規則。入口程式 `entry/entry.c` 711～726 行只看 `ctl/kind`、`proc` 在不在，不讀內容。（12-01 改【擬】，決策審查第 3 題：daemon 拿掉 `ctl/kind`，改擺 `ctl/file/path`＝`ctl\n`、`ctl/file/busy`＝`EBUSY\n`、`ctl/file/error`＝`status aos_ctl_error\n`，`commands` 搬到 `procctl/commands`，入口改看 `ctl/file/path`；一樣合這條規則。見 aos-daemon README「介面宣告」。）
-  - pack 工具不讀 `exec/path`、`exec/format`（只在 `pack` 300～301 行看子層有沒有 `.aos/interfaces/aos/exec`）。它讀的是說明與自己的 `.aos/at`：子層的 `.aos/interfaces/aos/description`（268～298 行：嚴格 UTF-8、最多 64 KiB、去頭尾空白、要一行）與 `.aos/at`（254、322 行，`read_line`＝整個檔去空白）。說明不歸這條規則管；`.aos/at` 是 pack 自己的提示檔，不在 `interfaces/` 底下，也沒歸進來。要是之後把 `.aos/at` 也算宣告，改的是 `read_line`（135 行）的用法。它寫的 `OUT/.aos/interfaces/aos/description`（788 行）是一行加 `\n`，`interfaces/aos/pack` 是空檔。
-  - aos-boot-1130 的 `root/.aos/interfaces/aos/exec/format` 是 `aos-exec\n`，合規則。
+  - aos-daemon 只寫、不讀宣告：`src/entry.cpp` 529、538 行寫 `.aos/decl/aos/exec/path`＝`.aos/kernel/exec\n`，`src/daemon.cpp` 1279～1281 行寫 `ctl/kind`＝`file\n`、`ctl/path`＝`ctl\n`、`ctl/commands`＝一行指令名加 `\n`，`proc`、`jsonpath` 是空檔；都是 ASCII、值在第一行、後面接 `\n`，合規則。入口程式 `entry/entry.c` 711～726 行只看 `ctl/kind`、`proc` 在不在，不讀內容。（12-01 改【擬】，決策審查第 3 題：daemon 拿掉 `ctl/kind`，改擺 `ctl/file/path`＝`ctl\n`、`ctl/file/busy`＝`EBUSY\n`、`ctl/file/error`＝`status aos_ctl_error\n`，`commands` 搬到 `procctl/commands`，入口改看 `ctl/file/path`；一樣合這條規則。見 aos-daemon README「介面宣告」。）
+  - pack 工具不讀 `exec/path`、`exec/format`（只在 `pack` 300～301 行看子層有沒有 `.aos/decl/aos/exec`）。它讀的是說明與自己的 `.aos/at`：子層的 `.aos/decl/aos/description`（268～298 行：嚴格 UTF-8、最多 64 KiB、去頭尾空白、要一行）與 `.aos/at`（254、322 行，`read_line`＝整個檔去空白）。說明不歸這條規則管；`.aos/at` 是 pack 自己的提示檔，不在 `interfaces/` 底下，也沒歸進來。要是之後把 `.aos/at` 也算宣告，改的是 `read_line`（135 行）的用法。它寫的 `OUT/.aos/decl/aos/description`（788 行）是一行加 `\n`，`decl/aos/pack` 是空檔。
+  - aos-boot-1130 的 `root/.aos/decl/aos/exec/format` 是 `aos-exec\n`，合規則。
 
 ## 第一輪審查（11-30 晚）
 

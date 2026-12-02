@@ -296,7 +296,7 @@ def same_kind(pa, pb, pc, ssh_file):
         env = ["env", "XDG_RUNTIME_DIR=%s" % os.environ.get("XDG_RUNTIME_DIR", ""),
                "DBUS_SESSION_BUS_ADDRESS=%s" % os.environ.get("DBUS_SESSION_BUS_ADDRESS", "")]
         r = mini("b-mask2", ["aos/mask/run-user", "aos/mask/ssh"],
-                 env + ["sh", "-c", 'cat $AOS_ENV/.aos/interfaces/aos/mask/paths; exec "$@"', "sh"] +
+                 env + ["sh", "-c", 'cat $AOS_ENV/.aos/decl/aos/mask/paths; exec "$@"', "sh"] +
                  check_argv({"secret": ssh_file, "escape": [unit, os.path.join(BASE, "mask2.escape")]}))
         j = r.j
         blocked = not str(j.get("escape_busctl", "rc 0")).startswith("rc 0")

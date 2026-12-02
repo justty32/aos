@@ -25,7 +25,7 @@ import nest  # noqa: E402
 
 PROG = "net-kernel"
 HERE = os.path.dirname(os.path.abspath(__file__))
-DECL = os.path.join(".aos", "interfaces", "aos", "net")
+DECL = os.path.join(".aos", "decl", "aos", "net")
 TAP = "aosnet0"          # pasta's tap in the outer netns
 VETH = "vp"              # outer ends are vp0, vp1, ...; the sandbox end is always eth0
 DEFAULTS = {"allow": [], "host_ports": [], "down": None, "up": None, "quota": None, "subnet": "10.77.0.0/16",
@@ -412,7 +412,7 @@ class Kernel:
         os.makedirs(d, exist_ok=True)
         for k, v in decl_files(self.c).items():
             write_atomic(os.path.join(d, k), v + "\n" if v else "")
-        write_atomic(os.path.join(self.a.dir, ".aos", "interfaces", "aos", "description"),
+        write_atomic(os.path.join(self.a.dir, ".aos", "decl", "aos", "description"),
                      "net kernel: the outside network, only to the allowed ip:port, at the declared rates, "
                      "until the quota is used\n")
 
@@ -657,7 +657,7 @@ def main():
     ap = argparse.ArgumentParser(prog=PROG, description="net kernel for mini: an outer netns behind pasta with the "
                                  "allow list, quota and rates; sandboxes attach a veth to it through DIR/ctl")
     ap.error = lambda m: fail("ArgumentsBad", "%s (usage: %s --help)" % (m, PROG), 2)
-    ap.add_argument("--dir", required=True, help="the dir it puts out: ctl, status, .aos/interfaces/aos/net/")
+    ap.add_argument("--dir", required=True, help="the dir it puts out: ctl, status, .aos/decl/aos/net/")
     ap.add_argument("--config", required=True, help="json: allow, host_ports, down, up, quota, ... (see README)")
     ap.add_argument("--pasta", help="the pasta binary (default: pasta on PATH)")
     ap.add_argument("--dry-run", action="store_true", help="print the nft ruleset and the commands, start nothing")

@@ -10,7 +10,7 @@ import subprocess
 import sys
 
 PROG = "mini-leaf"
-NET_DECL = os.path.join(".aos", "interfaces", "aos", "net")
+NET_DECL = os.path.join(".aos", "decl", "aos", "net")
 
 
 def fail(code, msg, exit_code=125):

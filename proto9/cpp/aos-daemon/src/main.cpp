@@ -76,10 +76,10 @@ Daemon config (DAEMON_CONFIG, a JSON object; every key optional):
    "on_parent_death": "exit",        exit | stay
    "cgroup": "auto",                 auto | off | /abs/path (use this delegated cgroup folder)
    "subuid": "auto",
-   "exec_template": {...}}           the config of a top-level proc started by the entry .aos/exec
+   "exec_template": {...}}           the config of a top-level proc started by the entry .aos/kernel/exec
                                      (a path relative to the daemon config's folder, or an inline
                                      object: a start config without name, argv, stdout, stderr);
-                                     leave it out and .aos/exec needs AOS_EXEC_CONFIG
+                                     leave it out and .aos/kernel/exec needs AOS_EXEC_CONFIG
 Flags override the file (aos-daemon daemon.json --exit-grace 10); --init beats "init".
 Unknown keys, wrong types or bad values: refuse to start, exit 2.
 
@@ -99,10 +99,12 @@ Directory:
                      forget -k NAME               (same, but first clear what it left in its cgroup:
                                                    write cgroup.kill, wait until empty, up to 5 s)
                      restart-init                 (start init again when it is not running)
-  .aos/exec        the entry: `.aos/exec CMD [ARGS...]` starts CMD as a top-level proc in the
-                   foreground with your stdin/stdout/stderr and exits with its code (125: nothing
-                   started); procs/NAME/.aos/exec does the same inside NAME. Needs aos-daemon-entry
-                   next to aos-daemon (make builds it); .aos/interfaces/aos/description says more
+  .aos/kernel/exec the entry: `.aos/kernel/exec CMD [ARGS...]` starts CMD as a top-level proc in
+                   the foreground with your stdin/stdout/stderr and exits with its code (125: nothing
+                   started); procs/NAME/.aos/kernel/exec does the same inside NAME. Needs
+                   aos-daemon-entry next to aos-daemon (make builds it); .aos/decl/aos/description
+                   says more. Old names, this version only: .aos/exec (the same entry) and
+                   .aos/interfaces (a symlink to .aos/decl)
   procs/NAME/      a real folder per proc, with the files
                      name pid state exit started_at ended_at ns ns.json ns_check uid locks config
                    and, when there is a cgroup, cgroup -> its cgroup directory
@@ -387,7 +389,7 @@ std::string load_daemon_config(const std::string& path, Options& o) {
                     " (leave the key out for a daemon with no init)";
             }
         } else if (k == "exec_template") {
-            // 入口（.aos/exec）起最上層的 proc 用的設定：name、argv、stdio 以外的部分（T3，11-30【擬】）。路徑（從 daemon 設定檔的夾算）或物件
+            // 入口（.aos/kernel/exec）起最上層的 proc 用的設定：name、argv、stdio 以外的部分（T3，11-30【擬】）。路徑（從 daemon 設定檔的夾算）或物件
             std::string text, from = "\"exec_template\"";
             if (v.is_string() && !v.get<std::string>().empty()) {
                 std::string tp = absolute(v.get<std::string>(), dir);
@@ -561,7 +563,7 @@ int main(int argc, char** argv) {
         reexec.push_back(i == conf_at ? o.config_path : kv ? absolute(argv[i], cwd) : std::string(argv[i]));
     }
 
-    // 入口（.aos/exec）的內容：跟自己同一個夾的 aos-daemon-entry（daemon 起來時讀進記憶體）；讀不到就不擺入口
+    // 入口（.aos/kernel/exec 與舊名 .aos/exec）的內容：跟自己同一個夾的 aos-daemon-entry（daemon 起來時讀進記憶體）；讀不到就不擺入口
     {
         char self[PATH_MAX];
         ssize_t n = readlink("/proc/self/exe", self, sizeof self - 1);

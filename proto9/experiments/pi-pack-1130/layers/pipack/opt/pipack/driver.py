@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """driver.py: the agent proc's main program in the pi pack (started by the small init): compares a command run as pi's
-child with the same command run through /.aos/exec, tests the wrappers (output, exit code, stdin, cwd, env, signals,
+child with the same command run through /.aos/kernel/exec, tests the wrappers (output, exit code, stdin, cwd, env, signals,
 time), runs pi (version, a scripted fake brain, and the real model when the plan says so) with shellPath = a wrapper,
 and after each step asks the init (/aosreq/sock "list") what is still alive. Plan: /out/plan.json; result:
 /out/driver.json; pi's JSON events: /out/pi-*.jsonl."""
@@ -36,7 +36,7 @@ def save():
 
 
 class Init:
-    """the small init's request socket (the same one /.aos/exec uses): list, kill, forget what this agent started"""
+    """the small init's request socket (the same one /.aos/kernel/exec uses): list, kill, forget what this agent started"""
 
     def __init__(self):
         self.s = None
@@ -170,7 +170,7 @@ def step_latency(n):
         return {"median_ms": round(statistics.median(xs), 2), "p90_ms": round(xs[int(len(xs) * 0.9) - 1], 2),
                 "min_ms": round(xs[0], 2), "n": len(xs)}
     kinds = {"bash -c true (child)": ["/bin/bash", "-c", "true"],
-             "/.aos/exec /bin/true": ["/.aos/exec", "/bin/true"],
+             "/.aos/kernel/exec /bin/true": ["/.aos/kernel/exec", "/bin/true"],
              "aos-sh-plain -c true": [WRAP["plain"], "-c", "true"],
              "aos-sh -c true": [WRAP["guard"], "-c", "true"]}
     xs = {k: [] for k in kinds}

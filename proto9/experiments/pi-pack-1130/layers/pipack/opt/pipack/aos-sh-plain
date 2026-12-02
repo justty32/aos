@@ -1,9 +1,9 @@
 #!/bin/sh
-# aos-sh-plain: the smallest shellPath for pi: "aos-sh-plain -c CMD" runs "/.aos/exec /bin/bash -c CMD" (a sibling proc
+# aos-sh-plain: the smallest shellPath for pi: "aos-sh-plain -c CMD" runs "/.aos/kernel/exec /bin/bash -c CMD" (a sibling proc
 # started by the kernel above, not a child of pi). Nothing else: no env passed on, a SIGKILL to this process leaves the
 # sibling running (see aos-sh for the guarded one).
 if [ "$#" -ne 2 ] || [ "$1" != "-c" ]; then
     echo "aos-sh-plain: usage: aos-sh-plain -c CMD (got $# args)" >&2
     exit 2
 fi
-exec /.aos/exec /bin/bash -c "$2"
+exec /.aos/kernel/exec /bin/bash -c "$2"

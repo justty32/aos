@@ -1,4 +1,4 @@
-// entry.cpp：daemon 自己擺的入口（T3，11-30【擬】）——.aos/exec 與 procs/<名>/.aos/exec（靜態的 aos-daemon-entry）、宣告、範本（exec_template）、收呼叫者 stdin/stdout/stderr 與開轉送管子的 socket（.aos/entry/stdio）、等著被 start 拿走的 fd。
+// entry.cpp：daemon 自己擺的入口（T3，11-30【擬】）——.aos/kernel/exec 與 procs/<名>/.aos/kernel/exec（靜態的 aos-daemon-entry；12-01 從 .aos/exec 搬來，舊名這一版還擺）、說明、範本（exec_template）、收呼叫者 stdin/stdout/stderr 與開轉送管子的 socket（.aos/entry/stdio）、等著被 start 拿走的 fd。
 #include "common.hpp"
 #include "entry.hpp"
 
@@ -504,8 +504,9 @@ std::string exec_template_problem(const std::string& text, std::string& compact)
 }
 
 void entry_nodes(aos::procfs::Fs& fs, const Options& o) {
-    // 宣告與說明照擺（有沒有入口都一樣說清楚）；入口檔只在讀得到 aos-daemon-entry 時擺
-    fs.add_dir(".aos/interfaces/aos/exec");
+    // .aos/kernel/ 與說明照擺（有沒有入口都一樣說清楚）；入口檔只在讀得到 aos-daemon-entry 時擺。
+    // 12-01：入口搬到 .aos/kernel/exec（proto9 spec 第 13～14 條），舊的 aos/exec/path 宣告拿掉（第 15 條：不再適用）
+    fs.add_dir(".aos/kernel");
     if (!o.entry_path.empty()) {
         int fd = open(o.entry_path.c_str(), O_RDONLY | O_CLOEXEC);
         std::string s;
@@ -522,21 +523,25 @@ void entry_nodes(aos::procfs::Fs& fs, const Options& o) {
         }
         if (fd < 0 || s.size() < 4 || s.compare(0, 4, "\x7f" "ELF") != 0)
             log("no entry: cannot read " + o.entry_path + (fd < 0 ? ": " + errstr(errno) : " (not an ELF)") +
-                " (build it with make); .aos/exec and procs/<name>/.aos/exec are left out");
+                " (build it with make); .aos/kernel/exec and procs/<name>/.aos/kernel/exec are left out");
         else BYTES = std::make_shared<const std::string>(std::move(s));
     }
-    if (BYTES) fs.add_file(".aos/exec", BYTES, 0555);
-    fs.add_text(".aos/interfaces/aos/exec/path", [] { return std::string(".aos/exec\n"); });
-    fs.add_text(".aos/interfaces/aos/description", [] { return std::string(ROOT_DESCRIPTION); });
+    if (BYTES) {
+        fs.add_file(".aos/kernel/exec", BYTES, 0555);
+        fs.add_file(OLD_EXEC, BYTES, 0555);   // 舊名，只留這一版（同一份內容，不是 symlink：入口不從 symlink 跑）
+    }
+    fs.add_text(".aos/decl/aos/description", [] { return std::string(ROOT_DESCRIPTION); });
     fs.add_dir(".aos/entry", true);   // sockets: daemon 在這裡 bind stdio（夾 0755；別人也能 bind，但建不了普通檔）
     if (!o.exec_template.empty()) fs.add_json(".aos/entry/template.json", o.exec_template + "\n");
 }
 
 void entry_proc_nodes(aos::procfs::Fs& fs, const std::string& d) {
-    if (BYTES) fs.add_file(d + "/.aos/exec", BYTES, 0555);
-    fs.add_dir(d + "/.aos/interfaces/aos/exec");
-    fs.add_text(d + "/.aos/interfaces/aos/exec/path", [] { return std::string(".aos/exec\n"); });
-    fs.add_text(d + "/.aos/interfaces/aos/description", [] { return std::string(PROC_DESCRIPTION); });
+    fs.add_dir(d + "/.aos/kernel");
+    if (BYTES) {
+        fs.add_file(d + "/.aos/kernel/exec", BYTES, 0555);
+        fs.add_file(d + "/" + OLD_EXEC, BYTES, 0555);   // 舊名，只留這一版
+    }
+    fs.add_text(d + "/.aos/decl/aos/description", [] { return std::string(PROC_DESCRIPTION); });
 }
 
 void entry_listen(const std::string& sock, int cgfd) {

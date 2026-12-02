@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""liveproc: a running process that keeps a live layer folder: .aos/ (description, interfaces/aos/layer, at), a status file rewritten every 0.5 s, and a path unix socket sock that answers one line per connection."""
+"""liveproc: a running process that keeps a live layer folder: .aos/ (description, decl/aos/layer, at), a status file rewritten every 0.5 s, and a path unix socket sock that answers one line per connection."""
 
 import os
 import signal
@@ -21,9 +21,9 @@ def main():
         print("usage: liveproc.py DIR   (keeps DIR until SIGTERM)", file=sys.stderr)
         return 2
     d = os.path.abspath(sys.argv[1])
-    os.makedirs(os.path.join(d, ".aos", "interfaces", "aos"), exist_ok=True)
+    os.makedirs(os.path.join(d, ".aos", "decl", "aos"), exist_ok=True)
     write(os.path.join(d, ".aos", "description"), "liveproc layer: status rewritten every 0.5 s, a unix socket sock\n")
-    write(os.path.join(d, ".aos", "interfaces", "aos", "layer"), "")
+    write(os.path.join(d, ".aos", "decl", "aos", "layer"), "")
     write(os.path.join(d, ".aos", "at"), "/live/proc\n")
     sp = os.path.join(d, "sock")
     try:

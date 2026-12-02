@@ -1,14 +1,14 @@
 #!/usr/bin/python3
-"""kinit.py: a minimal aos-daemon init for this experiment: answers the in-sky entry /.aos/exec (pack build --exec entries/inside_exec.py) by starting a sibling with the asker's own pack, because a normal proc has no ctl."""
+"""kinit.py: a minimal aos-daemon init for this experiment: answers the in-sky entry /.aos/kernel/exec (pack build --exec entries/inside_exec.py) by starting a sibling with the asker's own pack, because a normal proc has no ctl."""
 # Runs as the daemon's init (it has /aos/ctl). Listens on /kreq/sock (its writable /kreq; packs bind the same host
 # folder read-only at /kreq). One JSON line in: {"argv": [...], "entry": "<path of the entry in the asker's sky>"},
 # one JSON line out: {"ok": true, "name", "code", "stdout", "stderr", "asker", "pack"} or {"ok": false, "reason"}.
 # Who asks: SO_PEERCRED pid -> /proc/<pid>/cgroup -> the p-<name>-<N> segments. Only top-level procs are answered:
 # a proc started inside another proc's pack (pack run --in) is refused, whatever entry path it claims (11-30, same
-# rule as the scenario's sinit; the pack tool also covers its /.aos/exec with no-exec).
+# rule as the scenario's sinit; the pack tool also covers its /.aos/kernel/exec with no-exec).
 # Which pack: the asker's own bind at /.aos/pack, looked up in the daemon's procs/<asker>/ns.json ("real" = host path
 # of OUT/.aos/pack; the asker cannot change it); OUT/pack.json is that pack. A pack made with --inside is refused.
-# The new proc is a top-level proc (start -json) with that pack.json as it is: its /.aos/exec comes from the pack's
+# The new proc is a top-level proc (start -json) with that pack.json as it is: its /.aos/kernel/exec comes from the pack's
 # own --exec bind (11-30; before, this init added a bind of its own).
 # Env: KINIT_HOST_KOUT (host path of this init's writable /kout, for the new proc's stdout/stderr). Log: /kout/kinit.log.
 # 11-30: a second thread runs commands run.py drops into /kreq as run-<N>.json (checks D4, D5: aos-run --kernel /aos

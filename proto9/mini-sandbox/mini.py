@@ -25,7 +25,7 @@ import nest  # noqa: E402
 
 PROG = "mini"
 HERE = os.path.dirname(os.path.abspath(__file__))
-NET_DECL = os.path.join(".aos", "interfaces", "aos", "net")
+NET_DECL = os.path.join(".aos", "decl", "aos", "net")
 KEYS = {"name", "argv", "cwd", "env", "cpu", "mem", "pids", "net", "uid"}
 INIT_CGROUP_NS = "cgroup:[4026531835]"
 
@@ -288,7 +288,7 @@ def root_env(run, lock, eff):
     (mini started by the agent), start from a copy of that one."""
     root = os.path.join(run, "0-root")
     outer = outer_dir()
-    if os.path.isdir(os.path.join(outer, ".aos", "interfaces")) or (outer != "/" and os.path.isdir(os.path.join(
+    if os.path.isdir(os.path.join(outer, ".aos", "decl")) or (outer != "/" and os.path.isdir(os.path.join(
             outer, ".aos"))):
         shutil.copytree(os.path.join(outer, ".aos"), os.path.join(root, ".aos"), symlinks=True)
         shutil.rmtree(os.path.join(root, ".aos", "effective"), ignore_errors=True)  # the outer chain's: ours replaces it

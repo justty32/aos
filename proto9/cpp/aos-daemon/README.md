@@ -1,4 +1,4 @@
-aos-daemon：照「daemon 只提供資訊與工具、判斷全交給 init」重做的第一版 daemon（C++20，不用 root）：自己開 user／PID／mount namespace 當 1 號，擺出一個資訊與工具的目錄（外面走 `/proc/<PID>/cwd`、init 在自己天空裡的 `daemon_path`（預設 `/aos`）讀寫，不給它任何權限），自己住進只有這個目錄的小世界，先起 init（有設定的話），其他 proc 由 `start` 起、各進一個 Landlock domain、預設各有自己的 network namespace（只有 lo）、每隻（含 init）各有自己的 IPC namespace（SysV IPC 與 POSIX mqueue 碰不到外面與兄弟）、每隻（含 init）exec 前都上一層 seccomp（預設內建的擋單）；每隻 proc 的資訊是一個真的夾 `procs/<名>/`，`forget` 就消失；停止訊號只收外面與 init 送的；目錄的 `.aos/interfaces/` 擺 aoslua 的介面宣告（`aos/ctl`、`aos/jsonpath`、`aos/proc`；舊寫法 `__meta/__interfaces` 11-27 改名）；`kill` 送給整個 cgroup；bind 可以限定「從某個夾往下開」、天空表記下實際開到的位置；daemon 握著的外面那一層跟著外面的掛卸走；`start -in` 在另一隻 proc 的包裡起一隻（cgroup 開在它底下、天空是它的重放再加自己的、同一個 network namespace、先上它的 seccomp；它死了裡面的跟著走）；目錄與每隻 `procs/<名>/` 各擺一個入口 `.aos/exec`（跑它＝在這裡起 CMD，前景、拿呼叫者的 stdin/stdout/stderr（檔與管子由入口轉）、傳回退出碼；11-30 T3【擬】）；正式要求 Linux 6.12，舊版照跑、`status` 講明風險。
+aos-daemon：照「daemon 只提供資訊與工具、判斷全交給 init」重做的第一版 daemon（C++20，不用 root）：自己開 user／PID／mount namespace 當 1 號，擺出一個資訊與工具的目錄（外面走 `/proc/<PID>/cwd`、init 在自己天空裡的 `daemon_path`（預設 `/aos`）讀寫，不給它任何權限），自己住進只有這個目錄的小世界，先起 init（有設定的話），其他 proc 由 `start` 起、各進一個 Landlock domain、預設各有自己的 network namespace（只有 lo）、每隻（含 init）各有自己的 IPC namespace（SysV IPC 與 POSIX mqueue 碰不到外面與兄弟）、每隻（含 init）exec 前都上一層 seccomp（預設內建的擋單）；每隻 proc 的資訊是一個真的夾 `procs/<名>/`，`forget` 就消失；停止訊號只收外面與 init 送的；目錄的 `.aos/decl/` 擺 aoslua 的介面宣告（`aos/ctl`、`aos/jsonpath`、`aos/proc`；舊寫法 `__meta/__interfaces` 11-27 改名，12-01 再改名 `decl`）；入口在 `.aos/kernel/exec`（12-01 搬家；舊名這一版還擺，見「舊名」）；`kill` 送給整個 cgroup；bind 可以限定「從某個夾往下開」、天空表記下實際開到的位置；daemon 握著的外面那一層跟著外面的掛卸走；`start -in` 在另一隻 proc 的包裡起一隻（cgroup 開在它底下、天空是它的重放再加自己的、同一個 network namespace、先上它的 seccomp；它死了裡面的跟著走）；目錄與每隻 `procs/<名>/` 各擺一個入口 `.aos/kernel/exec`（跑它＝在這裡起 CMD，前景、拿呼叫者的 stdin/stdout/stderr（檔與管子由入口轉）、傳回退出碼；11-30 T3【擬】）；正式要求 Linux 6.12，舊版照跑、`status` 講明風險。
 
 # aos-daemon（proto9，11-26）
 
@@ -20,7 +20,7 @@ aos-daemon：照「daemon 只提供資訊與工具、判斷全交給 init」重�
 | `src/config.cpp` | 讀設定檔（json）與天空的每一行（含 `beneath`、`size`、`root_size`）；太深的 json 不解；init 的 `daemon_path` 與 cgroup 夾的位置 |
 | `src/seccomp.cpp` | seccomp 過濾器（手寫 BPF）：內建的擋單、使用者名單檔、x86_64 系統呼叫名字表（`make` 時產生的 `build/gen/syscalls_x86_64.inc`）、`locks` 檔的那一行 |
 | `Makefile` | 編譯；另外從編譯器找得到的 `asm/unistd_64.h` 產生系統呼叫名字表（見下面「seccomp」的名單檔） |
-| `src/entry.cpp`、`src/entry.hpp` | 入口（11-30 T3【擬】）：把 `aos-daemon-entry` 讀進記憶體、擺成 `.aos/exec` 與每隻的 `procs/<名>/.aos/exec`、宣告與說明、`exec_template` 的檢查與 `.aos/entry/template.json`、收呼叫者 stdin/stdout/stderr 的 `.aos/entry/stdio`（等著被 `start` 拿走的 fd；只收 socket、終端機、`/dev/null` 一類；起了之後看著那條連線，斷了就殺那隻） |
+| `src/entry.cpp`、`src/entry.hpp` | 入口（11-30 T3【擬】）：把 `aos-daemon-entry` 讀進記憶體、擺成 `.aos/kernel/exec` 與每隻的 `procs/<名>/.aos/kernel/exec`、宣告與說明、`exec_template` 的檢查與 `.aos/entry/template.json`、收呼叫者 stdin/stdout/stderr 的 `.aos/entry/stdio`（等著被 `start` 拿走的 fd；只收 socket、終端機、`/dev/null` 一類；起了之後看著那條連線，斷了就殺那隻） |
 | `entry/entry.c` | 入口本身（`build/bin/aos-daemon-entry`，靜態連結的 C）：在呼叫者的天空裡跑，找旁邊的 `ctl`、交出 fd（檔與管子換成 socket、自己轉）、`start -json`／`start -in`、等 `events` 的 `exit`、`forget -k`、傳回退出碼 |
 | `src/util.cpp` | 小工具：經起動前握住的根讀外面的檔、時間、記錄、訊號名字 |
 | `src/common.hpp` | 共用的型別 |
@@ -113,7 +113,7 @@ $ kill %1        # daemon 結束，底下整片跟著走
 | `on_parent_death` | `"exit"`／`"stay"` | `--on-parent-death` |
 | `cgroup` | `"auto"`／`"off"`／絕對路徑（已經交給自己的 cgroup 夾，起動那一層看到的路徑；相對路徑拒） | `--cgroup` |
 | `subuid` | `"auto"`／`"off"` | `--subuid` |
-| `exec_template` | 物件：入口 `.aos/exec` 起最上層 proc 用的設定（跟 `start` 同一種格式，但不寫 `name`、`argv`、`stdout`、`stderr`、`stdio`、`daemon_access`、`daemon_path`）；或字串：放這份設定的檔的路徑（相對路徑從 daemon.json 所在的夾算）；不寫＝沒有範本。起動時檢查，錯了起不來（退出碼 2）。見下面「入口」（11-30 T3【擬】(使用者 11-30「都先按推薦」「做」；可以單獨撤)） | 沒有參數 |
+| `exec_template` | 物件：入口 `.aos/kernel/exec` 起最上層 proc 用的設定（跟 `start` 同一種格式，但不寫 `name`、`argv`、`stdout`、`stderr`、`stdio`、`daemon_access`、`daemon_path`）；或字串：放這份設定的檔的路徑（相對路徑從 daemon.json 所在的夾算）；不寫＝沒有範本。起動時檢查，錯了起不來（退出碼 2）。見下面「入口」（11-30 T3【擬】(使用者 11-30「都先按推薦」「做」；可以單獨撤)） | 沒有參數 |
 
 - **參數蓋過檔**：`aos-daemon daemon.json --exit-grace 10` 用檔裡的其他值、`exit_grace` 用 10。檔裡有 `init` 又給了 `--init`：用 `--init`（檔裡沒有 `init` 而給了 `--init` 也一樣有 init）。只給參數不給檔（`aos-daemon --init init.json …`）照舊能用，`status` 的 `config` 寫 `-`。
 - 不認得的鍵（含舊名 `kernel`、`on_kernel_exit`）、型別不對、值不對、檔讀不到、不是 JSON、**同一個物件裡重複的鍵、超過 64 層**（11-29 起，跟 proc 設定同一套查法，審查 L3；以前重複的鍵默默用後面那個）、最上層不是物件、給了兩個位置參數、只用參數又沒有 `--init`：起不來，退出碼 2，stderr 一行英文說明（跟其他起動錯誤一樣）。init 設定本身寫錯（路徑那份或內嵌那份）照舊由 daemon 讀時拒、退出碼 2。
@@ -262,10 +262,12 @@ aos-daemon 正式要求 **Linux 6.12 以上**（Landlock ABI 6）。比較舊的
 | `status` | daemon 的資訊：`pid_ns`（1）、`pid_host`、`started_at`、`config`（daemon 設定檔的絕對路徑，只用參數起是 `-`）、`init`（init 的名字；沒有 init 是 `-`）、`init_state`（`alive`、`dead`、`starting`、`none (no init in the daemon config)`、`gone (restart limit reached: …; on_restart_limit stay)`、`gone (restart-init failed: …)`）、`on_init_exit`、`restart_limit`、`on_restart_limit`（`exit`／`stay`）、`exit_code`（`init`／`own`）、`exit_grace`（`N s`）、`on_parent_death`（`exit`／`stay`）、`init_restarts`、`init_deaths_in_window`、`init_last_exit`、`landlock_abi`、`landlock_warning`（只在 ABI 小於 6 時有，見上面「Linux 版本」）、`cgroup`（外面的路徑或 `off (原因)`）、`subuid`、`init_access`（`mount <daemon_path>`，沒有 init 是 `-`；以前另有 `ptrace /proc/1/cwd`，11-26 收掉）、`procs`、`events`（事件流的狀況：`last_seq N, first_kept N, kept N, bytes N, readers N, waiting N, dropped N`，見下面「事件流 `events`」；11-29 加），加上 ctl 回饋四行 `aos_ctl_cmd`／`state`／`error`／`count` |
 | `ctl` | 工具：一次寫一行，見下 |
 | `events` | 事件流（0444）：讀的時候沒有新的就等，一行一則（proc 起、送訊號、死、拿掉、init 重起、daemon 結束），見下面「事件流 `events`」（缺口 2 乙【擬】；改了、有測試、審查中） |
-| `.aos/interfaces/` | aoslua 的介面宣告（靜態、唯讀），見下面「介面宣告」：`aos/ctl/file/`（夾：`path`、`busy`、`error`；12-01 拿掉 `kind`【擬】）、`aos/procctl/commands`（12-01 從 `aos/ctl/commands` 搬來【擬】）、`aos/jsonpath`（空檔）、`aos/exec/path`、`aos/description`（11-30 入口）。11-27 從舊寫法 `__meta/__interfaces/` 改名 |
-| `.aos/exec` | 入口（0555，靜態的 `aos-daemon-entry`）：`.aos/exec CMD [ARGS…]` 起一隻最上層的 proc，見下面「入口」（11-30 T3【擬】） |
+| `.aos/decl/` | aoslua 的介面宣告（靜態、唯讀），見下面「介面宣告」：`aos/ctl/file/`（夾：`path`、`busy`、`error`；12-01 拿掉 `kind`【擬】）、`aos/procctl/commands`（12-01 從 `aos/ctl/commands` 搬來【擬】）、`aos/jsonpath`（空檔）、`aos/description`（11-30 入口）。11-27 從舊寫法 `__meta/__interfaces/` 改名；12-01 照 proto9 spec 第一節改名 `decl`，以前的 `aos/exec/path` 拿掉（見「舊名」） |
+| `.aos/kernel/` | 有這個夾＝這個目錄是 kernel（proto9 spec 第 13 條）；有沒有入口都擺 |
+| `.aos/kernel/exec` | 入口（0555，靜態的 `aos-daemon-entry`）：`.aos/kernel/exec CMD [ARGS…]` 起一隻最上層的 proc，見下面「入口」（11-30 T3【擬】；12-01 從 `.aos/exec` 搬來，spec 第 14 條） |
+| `.aos/exec`、`.aos/interfaces` | **舊名，只留這一版**：`.aos/exec` 是跟 `.aos/kernel/exec` 同一份內容的另一個節點，`.aos/interfaces` 是指到 `decl` 的 symlink，見下面「舊名」 |
 | `.aos/entry/` | 入口用的：`stdio`（unix socket，入口把 stdin/stdout/stderr 交給 daemon；被刪掉 daemon 一秒內重擺）、`template.json`（`exec_template`，有寫才有）。這個夾准 bind socket（0755），普通檔照樣建不了 |
-| `procs/<名>/` | 一隻 proc 的資訊（真的夾：`start` 成功時建，`forget`、init 重起時連同底下整個拿掉；`ls procs/` 列出來的就是表上還在的名字），每個一個檔：`name`、`pid`（`ns: N` 是 daemon 那一層、也就是天空裡 `/proc` 看到的；`host: N` 是起 aos-daemon 的那一層）、`state`（`alive`／`dead`）、`exit`（`-`、`code N`、`signal N SIGNAME`）、`started_at`、`ended_at`（UTC）、`ns`（天空表，一行一個掛載的文字）、`ns.json`（同一張表的 JSON，見下）、`ns_check`（`ok` 或對不上的地方）、`uid`（`ns: N`、`host: N`）、`locks`（上了哪些鎖，一行一種）、`config`（設定檔路徑）、`.aos/interfaces/aos/proc`（介面宣告，空檔）、`.aos/exec`（入口：在它的包裡起 CMD）與 `.aos/interfaces/aos/exec/path`、`.aos/interfaces/aos/description`（11-30 T3【擬】）；`start -in` 起的多一個 `parent`（PARENT 的名字）；有 cgroup 時還有 `cgroup` → 那隻的 cgroup 夾（行程在它底下的 `self/`，見「cgroup」）（`cpu.max`、`memory.max`、`pids.max`、`cgroup.freeze`、`cgroup.kill` 直接寫就是開關；相對連結 `../../../cgroup/p-…`，外面、init 的 `daemon_path` 底下都通） |
+| `procs/<名>/` | 一隻 proc 的資訊（真的夾：`start` 成功時建，`forget`、init 重起時連同底下整個拿掉；`ls procs/` 列出來的就是表上還在的名字），每個一個檔：`name`、`pid`（`ns: N` 是 daemon 那一層、也就是天空裡 `/proc` 看到的；`host: N` 是起 aos-daemon 的那一層）、`state`（`alive`／`dead`）、`exit`（`-`、`code N`、`signal N SIGNAME`）、`started_at`、`ended_at`（UTC）、`ns`（天空表，一行一個掛載的文字）、`ns.json`（同一張表的 JSON，見下）、`ns_check`（`ok` 或對不上的地方）、`uid`（`ns: N`、`host: N`）、`locks`（上了哪些鎖，一行一種）、`config`（設定檔路徑）、`.aos/decl/aos/proc`（介面宣告，空檔）、`.aos/kernel/exec`（入口：在它的包裡起 CMD；12-01 從 `.aos/exec` 搬來）與 `.aos/decl/aos/description`（11-30 T3【擬】）、舊名 `.aos/exec`、`.aos/interfaces`（只留這一版）；`start -in` 起的多一個 `parent`（PARENT 的名字）；有 cgroup 時還有 `cgroup` → 那隻的 cgroup 夾（行程在它底下的 `self/`，見「cgroup」）（`cpu.max`、`memory.max`、`pids.max`、`cgroup.freeze`、`cgroup.kill` 直接寫就是開關；相對連結 `../../../cgroup/p-…`，外面、init 的 `daemon_path` 底下都通） |
 
 `ns` 是 Plan 9 的意思（這隻 proc 的天空表），跟 Linux 的 `/proc/<PID>/ns/`（namespace 連結的資料夾）不是同一個東西；使用者 11-26 定名。
 
@@ -797,25 +799,24 @@ Landlock 的 domain 管兩種檔案系統的權限：建 block 裝置（本來�
 
 daemon 的目錄照 aoslua「存取得到＝有這個介面」擺靜態宣告（aos-procfs 的唯讀節點：夾 0555、檔 0444，寫、建、刪都 `EACCES`）。
 
-**舊寫法 `__meta/__interfaces/` 改名了**（使用者 11-27 定，[pi沙箱-1127](../../../proto8/thinking/2026-11/27/pi沙箱-1127.md)「定了的」第 3 條）：元表的夾照 Linux「點開頭＝隱藏」叫 `.aos`，夾保留給 aos 之後裡面的名字不再加 `__`，所以是 `.aos/interfaces/…`（以後有 `__index`、`__call` 這類，同理寫成 `.aos/index`、`.aos/call`）。daemon 的目錄與每隻 `procs/<名>/` 都改了；舊的 `__meta` 不留（proto 一律當成沒有舊版）。llm kernel 等別的宣告照同一種寫法（`.aos/interfaces/aos/llm/` 之類）。
+**舊寫法 `__meta/__interfaces/` 改名了**（使用者 11-27 定，[pi沙箱-1127](../../../proto8/thinking/2026-11/27/pi沙箱-1127.md)「定了的」第 3 條）：元表的夾照 Linux「點開頭＝隱藏」叫 `.aos`，夾保留給 aos 之後裡面的名字不再加 `__`，所以當時是 `.aos/interfaces/…`（以後有 `__index`、`__call` 這類，同理寫成 `.aos/index`、`.aos/call`）。daemon 的目錄與每隻 `procs/<名>/` 都改了；舊的 `__meta` 不留（proto 一律當成沒有舊版）。llm kernel 等別的宣告照同一種寫法（`.aos/decl/aos/llm/` 之類）。**12-01 再改名 `.aos/decl/`**（proto9 spec 第一節，使用者 12-01 定）；舊名這一版還讀得到，見下面「舊名」。
 
 | 路徑（以 daemon 的目錄起算） | 內容 |
 |---|---|
-| `.aos/interfaces/aos/ctl/` | 夾：這個目錄收一行一行的指令（`aos/ctl` 只講**怎麼送一行**；一種講法一個子夾，12-01【擬】） |
-| `.aos/interfaces/aos/ctl/file/` | 夾：講法是「寫檔」——寫一行進那個檔（一次 write）、做完才回、失敗在寫入那一下回 errno。daemon 只有這種 |
-| `.aos/interfaces/aos/ctl/file/path` | `ctl`（以放 `.aos` 的目錄起算：外面是 `/proc/<PID>/cwd/ctl`、init 是 `/aos/ctl`） |
-| `.aos/interfaces/aos/ctl/file/busy` | `EBUSY`（寫入回這個 errno＝別人那一道還在做、這一行沒收，**自己過一下再寫**；daemon 不排隊）【擬】 |
-| `.aos/interfaces/aos/ctl/file/error` | `status aos_ctl_error`（寫入失敗時原因去哪讀：兩個字，前面是檔、以放 `.aos` 的目錄起算，後面是那個檔裡那一行的名字；daemon 的是 `status` 的 `aos_ctl_error: …` 那行）【擬】 |
-| `.aos/interfaces/aos/procctl/commands` | `start kill mount umount forget restart-init`（`aos/procctl`＝**有哪些指令**：起、殺、掛、卸、忘、重起 init 這一套；實際收的指令，空白分開；程式裡跟 ctl 用同一張表寫。12-01 從 `aos/ctl/commands` 搬來，內容不變【擬】） |
-| `.aos/interfaces/aos/jsonpath` | 空檔：底下可以用 `#` 加 JSON Pointer 存取 json 檔（例 `procs/w/ns.json#/0/src`；解析由讀的人做，daemon 只宣告） |
-| `procs/<名>/.aos/interfaces/aos/proc` | 空檔：每隻 proc 的夾符合 `aos/proc` |
-| `.aos/interfaces/aos/exec/path`、`procs/<名>/.aos/interfaces/aos/exec/path` | `.aos/exec`（完全體規劃第四節第 1 條：入口的位置，相對於這個目錄；11-30 T3【擬】） |
-| `.aos/interfaces/aos/description`、`procs/<名>/.aos/interfaces/aos/description` | 說明（規劃第四節第 4、5 條）：入口做什麼、前景、退出碼、CMD 怎麼讀、設定從哪來（英文，程式產生的字） |
+| `.aos/decl/aos/ctl/` | 夾：這個目錄收一行一行的指令（`aos/ctl` 只講**怎麼送一行**；一種講法一個子夾，12-01【擬】） |
+| `.aos/decl/aos/ctl/file/` | 夾：講法是「寫檔」——寫一行進那個檔（一次 write）、做完才回、失敗在寫入那一下回 errno。daemon 只有這種 |
+| `.aos/decl/aos/ctl/file/path` | `ctl`（以放 `.aos` 的目錄起算：外面是 `/proc/<PID>/cwd/ctl`、init 是 `/aos/ctl`） |
+| `.aos/decl/aos/ctl/file/busy` | `EBUSY`（寫入回這個 errno＝別人那一道還在做、這一行沒收，**自己過一下再寫**；daemon 不排隊）【擬】 |
+| `.aos/decl/aos/ctl/file/error` | `status aos_ctl_error`（寫入失敗時原因去哪讀：兩個字，前面是檔、以放 `.aos` 的目錄起算，後面是那個檔裡那一行的名字；daemon 的是 `status` 的 `aos_ctl_error: …` 那行）【擬】 |
+| `.aos/decl/aos/procctl/commands` | `start kill mount umount forget restart-init`（`aos/procctl`＝**有哪些指令**：起、殺、掛、卸、忘、重起 init 這一套；實際收的指令，空白分開；程式裡跟 ctl 用同一張表寫。12-01 從 `aos/ctl/commands` 搬來，內容不變【擬】） |
+| `.aos/decl/aos/jsonpath` | 空檔：底下可以用 `#` 加 JSON Pointer 存取 json 檔（例 `procs/w/ns.json#/0/src`；解析由讀的人做，daemon 只宣告） |
+| `procs/<名>/.aos/decl/aos/proc` | 空檔：每隻 proc 的夾符合 `aos/proc` |
+| `.aos/decl/aos/description`、`procs/<名>/.aos/decl/aos/description` | 說明（規劃第四節第 4、5 條）：入口做什麼、前景、退出碼、CMD 怎麼讀、設定從哪來（英文，程式產生的字） |
 
 - 小檔的內容後面有一個換行**【擬】**（跟其他資訊檔一樣；`$(cat …)` 會去掉）。
 - 宣告是靜態的：不隨狀態變（例 init 活著時 `restart-init` 會被拒，`commands` 照樣列著——列的是「收這個字」，不是「現在一定成功」）。
 - `aos/daemon` 不做（kernel-1126 第 2 條改成共同介面 `aos/ctl`）。
-- init 從自己天空的 `daemon_path` 讀得到：`iface` 組實測 init 讀 `/aos/.aos/interfaces/aos/ctl/file/path`（`ctl`）、`busy`、`error`、`aos/procctl/commands`、`aos/jsonpath`、`/aos/procs/w/.aos/interfaces/aos/proc` 都行，`ctl/kind` 是 `ENOENT`；寫 `ctl/file/path`、在 `ctl/` 建 `kind` 都是 `EACCES`。`procctl/commands` 列的每個字寫進 `ctl` 都不是 `CommandUnknown`（`iface` 組驗了）。
+- init 從自己天空的 `daemon_path` 讀得到：`iface` 組實測 init 讀 `/aos/.aos/decl/aos/ctl/file/path`（`ctl`）、`busy`、`error`、`aos/procctl/commands`、`aos/jsonpath`、`/aos/procs/w/.aos/decl/aos/proc` 都行，`ctl/kind` 是 `ENOENT`；寫 `ctl/file/path`、在 `ctl/` 建 `kind` 都是 `EACCES`。`procctl/commands` 列的每個字寫進 `ctl` 都不是 `CommandUnknown`（`iface` 組驗了）。
 
 **宣告的形狀（12-01 改【擬】，決策審查第 3 題；使用者 12-01「同步好狀況、準備好html後，就都先按照推薦做，我先忙公司的事情」，全文在 [kernel-1126](../../../proto8/thinking/2026-11/26/kernel-1126.md) 第 2 條「改【擬】」；可以單獨撤）**：
 
@@ -823,28 +824,28 @@ daemon 的目錄照 aoslua「存取得到＝有這個介面」擺靜態宣告（
 - **寫檔那種寫明「忙」與「原因在哪」**：`busy`＝`EBUSY`、`error`＝`status aos_ctl_error`，各一行字，跟 `path` 同一種寫法（一個小檔、值在第一行、相對路徑以放 `.aos` 的目錄起算）。選這樣的理由：(1) 跟現有的 `path`、`commands`、`exec/path` 一樣是「一個鍵一個小檔、一行字」，讀的人 `cat` 一下就拿到、不用解析說明文；(2) 機器讀得懂——`busy` 是 errno 的名字，程式拿寫入失敗的 errno 比就知道要不要重試；`error` 給「檔 鍵」兩個字，程式照著去讀那個檔裡那一行；(3) 寫進說明檔（`description`）只有人看得懂，而說明檔是入口的、不是 ctl 的。沒寫的（重試間隔、重試多久）不規定：入口自己是每 5 ms 一次、最多 2 秒。
 - **「怎麼送一行」與「有哪些指令」分開命名**：`aos/ctl` 只講怎麼送；起、殺、掛、卸、忘、`restart-init` 這一套指令另叫 **`aos/procctl`**，`commands` 搬到 `aos/procctl/commands`（內容不變）。`aos/procctl` 的指令經同一個目錄的 `aos/ctl` 送。
 - **init 給別人的 ctl（第 3 條）這次不做**：推薦是 init 第一版用 socket（init 沒 FUSE），宣告寫成 `aos/ctl/socket/path`、回一行 `ok` 或 `err <原因>`，配一支小工具讀宣告自動選講法；還沒有 init 程式，等寫 init 時照做。
-- 跟 11-30 的關係：起東西的共同起點已經改成 `/.aos/exec`（[完全體規劃-1130](../../../proto8/thinking/2026-11/30/完全體規劃-1130.md) 題 2 甲【擬】），`aos/ctl` 退成 daemon（與以後的 init）自己的宣告，所以這次只動 daemon 自己擺的宣告與讀它的入口；proto9 其他程式都不讀 `aos/ctl` 的宣告（12-01 grep 過）。
-- **入口照新的形狀認 daemon 的目錄**：上一層有 `ctl` 與 `.aos/interfaces/aos/ctl/file/path`；只有舊的 `ctl/kind` 的照拒（`entry` 組：入口的真複本放進只有 `kind` 的假目錄，退 125、`neither a daemon's directory (no ctl, no .aos/interfaces/aos/ctl/file/path)`；同一個假目錄改成新形狀就認得、停在後面的「沒有範本」）。
+- 跟 11-30 的關係：起東西的共同起點已經改成 `/.aos/kernel/exec`（[完全體規劃-1130](../../../proto8/thinking/2026-11/30/完全體規劃-1130.md) 題 2 甲【擬】），`aos/ctl` 退成 daemon（與以後的 init）自己的宣告，所以這次只動 daemon 自己擺的宣告與讀它的入口；proto9 其他程式都不讀 `aos/ctl` 的宣告（12-01 grep 過）。
+- **入口照新的形狀認 daemon 的目錄**：上一層有 `ctl` 與 `.aos/decl/aos/ctl/file/path`；只有舊的 `ctl/kind` 的照拒（`entry` 組：入口的真複本放進只有 `kind` 的假目錄，退 125、`neither a daemon's directory (no ctl, no .aos/decl/aos/ctl/file/path)`；同一個假目錄改成新形狀就認得、停在後面的「沒有範本」）。
 - **入口不讀 `path`、`busy`、`error` 的內容，值寫死在 `entry.c`**（12-01 審查 L6，加了測試【擬】）：`CTL_PATH`＝`"ctl"`、`CTL_BUSY`＝`EBUSY`、`CTL_ERROR_FILE`＋`CTL_ERROR_KEY`＝`"status"`＋`"aos_ctl_error"` 四個 `#define`（以前散在程式裡的字面值）。`entry` 組多 1 條：讀 `entry.c` 的這四個，跟起來的 daemon 擺的 `ctl/file/{path,busy,error}` 逐一比，編好的入口裡也要有 `\naos_ctl_error: ` 那串；哪邊改了沒跟著改就失敗（改之前的 `entry.c` 沒有這四個 `#define`，這條失敗）。
 
-### 入口：`.aos/exec` 與 `procs/<名>/.aos/exec`（完全體規劃 T3【擬】(使用者 11-30「都先按推薦」「做」；可以單獨撤)；改了、有測試、審過三輪（三輪都沒有高風險；第一輪一個中風險修了；低風險改了、未再審））
+### 入口：`.aos/kernel/exec` 與 `procs/<名>/.aos/kernel/exec`（完全體規劃 T3【擬】(使用者 11-30「都先按推薦」「做」；可以單獨撤)；改了、有測試、審過三輪（三輪都沒有高風險；第一輪一個中風險修了；低風險改了、未再審））
 
-背景：[完全體規劃-1130](../../../proto8/thinking/2026-11/30/完全體規劃-1130.md) 第四節說 kernel 是一個有入口 `K/.aos/exec` 的目錄，`aos-run CMD --kernel K` 就是跑那個入口，起東西的標準起點是入口，`ctl` 變成 daemon 自己藏在入口後面的做法。daemon 的目錄是 aos-procfs 的唯讀節點，以前放不進入口（[kernel-exec-1129](../../experiments/kernel-exec-1129/README.md) 的 1a），實驗只好在 daemon 旁邊另放一個夾。現在 daemon 自己擺。這一節的選擇都是【擬】(使用者 11-30「都先按推薦」「做」；可以單獨撤)。
+背景：[完全體規劃-1130](../../../proto8/thinking/2026-11/30/完全體規劃-1130.md) 第四節說 kernel 是一個有入口 `K/.aos/kernel/exec` 的目錄，`aos-run CMD --kernel K` 就是跑那個入口，起東西的標準起點是入口，`ctl` 變成 daemon 自己藏在入口後面的做法。daemon 的目錄是 aos-procfs 的唯讀節點，以前放不進入口（[kernel-exec-1129](../../experiments/kernel-exec-1129/README.md) 的 1a），實驗只好在 daemon 旁邊另放一個夾。現在 daemon 自己擺。這一節的選擇都是【擬】(使用者 11-30「都先按推薦」「做」；可以單獨撤)。
 
 **用法**（外面與 init 一樣，init 把 `$AOS_ROOT` 換成它的 `/aos`）：
 
 ```
-$AOS_ROOT/.aos/exec CMD [ARGS...]                 # 起一隻最上層的 proc
-$AOS_ROOT/procs/<名>/.aos/exec CMD [ARGS...]      # 在 <名> 的包裡起（start -in <名>）
+$AOS_ROOT/.aos/kernel/exec CMD [ARGS...]                 # 起一隻最上層的 proc
+$AOS_ROOT/procs/<名>/.aos/kernel/exec CMD [ARGS...]      # 在 <名> 的包裡起（start -in <名>）
 aos-run CMD --kernel $AOS_ROOT                    # kernel-exec-1129 的 aos-run、aos-exec 一行沒改就能用
 aos-run CMD --kernel $AOS_ROOT/procs/<名>
 ```
 
-**入口是什麼**：一支靜態連結的 C 程式 `aos-daemon-entry`（`entry/entry.c`，約 820 行，793 KB）。理由：入口在呼叫者的天空裡、用呼叫者的身分跑，不能假設那裡有 Python、sh 或函式庫（init 的天空可能只有幾個夾）。daemon 起來時把跟自己同一個夾（`/proc/self/exe` 的夾）的 `aos-daemon-entry` 讀進記憶體，用 aos-procfs 新加的 `add_file`（內容固定、權限 0555、報真長度、走頁快取，所以 exec 得了）擺在 `.aos/exec` 與每隻的 `procs/<名>/.aos/exec`，全部共用同一份記憶體。讀不到（沒 make 出來）daemon 照起，只是不擺這兩種入口檔，stderr 記一行。
+**入口是什麼**：一支靜態連結的 C 程式 `aos-daemon-entry`（`entry/entry.c`，約 820 行，793 KB）。理由：入口在呼叫者的天空裡、用呼叫者的身分跑，不能假設那裡有 Python、sh 或函式庫（init 的天空可能只有幾個夾）。daemon 起來時把跟自己同一個夾（`/proc/self/exe` 的夾）的 `aos-daemon-entry` 讀進記憶體，用 aos-procfs 新加的 `add_file`（內容固定、權限 0555、報真長度、走頁快取，所以 exec 得了）擺在 `.aos/kernel/exec` 與每隻的 `procs/<名>/.aos/kernel/exec`，全部共用同一份記憶體。讀不到（沒 make 出來）daemon 照起，只是不擺這兩種入口檔，stderr 記一行。
 
-**掛載旗標**：daemon 目錄的 FUSE 掛載是 `rw,nosuid,nodev`（fusermount3 給的，沒有 `noexec`；11-30 看 mountinfo）；init 天空裡那份是複製出來再 `mount_setattr` 成 nosuid、nodev，也沒有 `noexec`。外面經 `/proc/<PID>/cwd/.aos/exec`、init 經 `/aos/.aos/exec` 都 exec 得了（`entry` 組兩邊都跑過）。
+**掛載旗標**：daemon 目錄的 FUSE 掛載是 `rw,nosuid,nodev`（fusermount3 給的，沒有 `noexec`；11-30 看 mountinfo）；init 天空裡那份是複製出來再 `mount_setattr` 成 nosuid、nodev，也沒有 `noexec`。外面經 `/proc/<PID>/cwd/.aos/kernel/exec`、init 經 `/aos/.aos/kernel/exec` 都 exec 得了（`entry` 組兩邊都跑過）。
 
-**它怎麼找到 `ctl`**：照自己所在的位置，不讀環境變數。argv[0] 帶 `/` 就用它的夾，不帶（aos-exec 是 cd 進入口所在的夾、跑 `./exec`）就用目前的夾；那個夾的 `exec` 是 symlink 就拒（不跟過去看；審查 L4）；天空裡有 `/proc` 時再對一次那個 `exec` 就是正在跑的這個檔（st_dev＋st_ino），對不上就拒，找到的 `ctl` 也要跟正在跑的這個檔在同一個檔案系統（st_dev 一樣，都是 daemon 目錄的節點），不然拒。上一層有 `ctl` 與 `.aos/interfaces/aos/ctl/file/path`＝daemon 的目錄（起最上層的；12-01 以前認的是 `ctl/kind`，見上面「宣告的形狀」）；上一層有 `.aos/interfaces/aos/proc` 與 `name`＝`procs/<名>/`（名字讀 `name`，daemon 的目錄再上兩層）。之後 `ctl`、`events`、`status`、`.aos/entry/stdio` 都相對那個目錄開。
+**它怎麼找到 `ctl`**：照自己所在的位置，不讀環境變數。argv[0] 帶 `/` 就用它的夾，不帶（aos-exec 是 cd 進入口所在的夾、跑 `./exec`）就用目前的夾（12-01 起是 `K/.aos/kernel`，舊名 `K/.aos/exec` 這一版還在時是 `K/.aos`；是哪一種看夾本身、不看 argv[0]：上一層的 `kernel` 就是它＝新位置，`K` 再上兩層；上一層的 `.aos` 就是它＝舊位置，`K` 是上一層；都不是就退 125）；那個夾的 `exec` 是 symlink 就拒（不跟過去看；審查 L4）；天空裡有 `/proc` 時再對一次那個 `exec` 就是正在跑的這個檔（st_dev＋st_ino），對不上就拒，找到的 `ctl` 也要跟正在跑的這個檔在同一個檔案系統（st_dev 一樣，都是 daemon 目錄的節點），不然拒。`K` 有 `ctl` 與 `.aos/decl/aos/ctl/file/path`＝daemon 的目錄（起最上層的；12-01 以前認的是 `ctl/kind`，見上面「宣告的形狀」）；`K` 有 `.aos/decl/aos/proc` 與 `name`＝`procs/<名>/`（名字讀 `name`，daemon 的目錄再上兩層）。之後 `ctl`、`events`、`status`、`.aos/entry/stdio` 都相對那個目錄開。
 
 **一次呼叫做的事**：
 
@@ -860,7 +861,7 @@ aos-run CMD --kernel $AOS_ROOT/procs/<名>
 
 - stdout 與 stderr 是同一個開檔（`> f 2>&1`，用 `kcmp` 認）時兩個給同一條管子，先後順序跟 CMD 寫的一樣。是同一個普通檔開兩次、兩個都是附加、旗標一樣（`>> f 2>> f`）時也給同一條（審查第二輪 L-c）：附加的寫一律寫到檔尾，經哪一個開檔寫結果都一樣；只差 fd 2 那個開檔自己的位置不會往前走（附加的寫用不到它）。同一個檔開兩次、不是附加（`> f 2> f`）時照舊兩條，兩邊的先後不保證（不經入口時兩個開檔也是各寫各的位置、互相蓋掉）。
 - 呼叫者的 stdin 到底，入口把它那頭（寫的那頭）關掉，CMD 讀到 EOF。CMD 不讀 stdin、提早結束，入口都不等 stdin 到底：CMD 一結束就不再讀。
-- stdin 是普通檔時，CMD 沒讀到的部分還給呼叫者：daemon 另給入口一份 stdin 管子讀的那頭（入口自己不讀它），CMD 結束、`forget -k` 之後，入口用它問管子裡還剩多少（`FIONREAD`），把那個檔的位置往回移「入口手上還沒送出的＋管子裡還剩的」那麼多，但**最多移回入口從那個檔讀了的那麼多**（CMD 能經 `/proc/self/fd/0` 往自己的 stdin 管子寫東西，多出來的不算；最壞是位置退回到入口開始讀的地方，呼叫者再讀一次 CMD 已經讀過的，那本來就是拿到檔的程式自己 `lseek` 就做得到的事）。所以 `while read x; do .aos/exec CMD; done < file` 照常。限制：沒有 cgroup 時 CMD 留下的孩子可能還在讀那條管子，量的那一刻之後它再讀的就不準。stdin 是管子時做不到：入口先讀了、CMD 沒讀的那一段就沒了（跟 `ssh` 一樣）；不要 CMD 碰 stdin 就給 `< /dev/null`。
+- stdin 是普通檔時，CMD 沒讀到的部分還給呼叫者：daemon 另給入口一份 stdin 管子讀的那頭（入口自己不讀它），CMD 結束、`forget -k` 之後，入口用它問管子裡還剩多少（`FIONREAD`），把那個檔的位置往回移「入口手上還沒送出的＋管子裡還剩的」那麼多，但**最多移回入口從那個檔讀了的那麼多**（CMD 能經 `/proc/self/fd/0` 往自己的 stdin 管子寫東西，多出來的不算；最壞是位置退回到入口開始讀的地方，呼叫者再讀一次 CMD 已經讀過的，那本來就是拿到檔的程式自己 `lseek` 就做得到的事）。所以 `while read x; do .aos/kernel/exec CMD; done < file` 照常。限制：沒有 cgroup 時 CMD 留下的孩子可能還在讀那條管子，量的那一刻之後它再讀的就不準。stdin 是管子時做不到：入口先讀了、CMD 沒讀的那一段就沒了（跟 `ssh` 一樣）；不要 CMD 碰 stdin 就給 `< /dev/null`。
 - CMD 結束後，入口先 `forget -k`，再把 stdout、stderr 剩下的抄完才退出：那一刻已經在管子裡的（`FIONREAD` 量的）不設時限一定抄完（等呼叫者那邊讀，例 `| less`）；之後才寫進來的只可能來自 CMD 留下的行程（沒有 cgroup、`setsid` 出去的孩子），從 CMD 結束起**總共 2 秒**，過了就切掉、印一行 `aos-daemon entry: note: stdout of exec-…: something it left (no cgroup to end it) still held it 2 s after exec-… exited; cut off …`（審查第二輪 L-d；以前是「2 秒沒有新東西」才停，一直寫的孩子會讓入口永遠不走）。切掉之後那個孩子再寫就是 SIGPIPE／`EPIPE`。
 - 寫到呼叫者的管子一次最多 4096 位元組、先等 `POLLOUT`，呼叫者那邊讀得慢時入口不會卡在 `write` 裡（照樣轉送 Ctrl-C）；呼叫者那個 fd 的旗標不動（別人可能共用它）。
 - 呼叫者那邊讀的人走了（`| head`）：入口不再抄、把它那頭（讀的那頭）關掉，CMD 再寫就跟直接拿管子一樣被 SIGPIPE 殺掉（退 141；忽略 SIGPIPE 的拿到 `EPIPE`）。正卡在寫的時候也是 SIGPIPE（管子在讀的人都走了時會送訊號；第一輪用 socket 時這種情形只有 `EPIPE`，`yes` 退 1，現在 `entry` 組連跑五次都是 141）。
@@ -868,7 +869,7 @@ aos-run CMD --kernel $AOS_ROOT/procs/<名>
 - **開反了方向的串流不轉**（審查第三輪 L2）：stdin 是只寫的（`0>f`，或交來的是管子寫的那頭）、stdout 或 stderr 是只讀的（`1<f`、`2<f`）時，入口不要管子，改交一個同方向開的替身：stdin 給只寫的 `/dev/full`，stdout、stderr 給只讀的 `/dev/null`。所以 CMD 只有真的去讀 stdin、寫 stdout 時才拿到 `EBADF`，跟不經入口時一樣：`true 0>f` 退 0、`cat 0>f` 印 `cat: -: Bad file descriptor` 退 1、`echo hi 1<f` 印 `write error: Bad file descriptor` 退 1，入口自己不多說話（`entry` 組跟直接跑逐項比退出碼，`cat 0>f` 連 stderr 都一樣）。還在的不同：不經入口時 CMD 能往只寫的 stdin 寫（`echo x >&0` 寫進 f），經入口是 `ENOSPC`（`/dev/full`；選它而不是 `/dev/null`，是不讓寫的東西悄悄不見）；不經入口時能從只讀的 stdout 讀到 f 的內容，經入口讀到 EOF；`/proc/self/fd/0` 指的是 `/dev/full`，不是 f。
 - CMD 看到的 0、1、2 是管子，不是檔：要 `lseek`、`mmap` stdout 或檢查「是不是普通檔」的程式會不一樣（拿管子時本來也做不到）；`> /dev/stdout` 開的是管子，不會把呼叫者的檔清空，位置也不跟呼叫者的開檔共用。
 
-退出碼：CMD 的；被訊號 N 殺掉是 128＋N；CMD 結束後入口還在把它的輸出抄給呼叫者時，入口收到 SIGINT、SIGTERM、SIGHUP、SIGQUIT（N）就停、印一行 `aos-daemon entry: note: signal N while copying what exec-… wrote to the caller; the rest of its output is dropped`、退 128＋N（審查第三輪 L3；以前照 CMD 的退出碼，輸出少了也退 0；12-01 補上訊號碰上就緒的 fd 時也照這樣，見下面「訊號碰上就緒的 fd」）；CMD 退 0 但呼叫者那邊讀寫出錯是 1（見上）；**125＝什麼都沒起**（入口自己的錯、daemon 拒的、fd 交不出去），原因印在 stderr（`aos-daemon entry: error: …`；daemon 拒的照抄 `status` 的 `aos_ctl_error`，例 `the daemon refused (Input/output error): StartFailed exec /nonexistent/prog: No such file or directory`）。說明檔（`.aos/interfaces/aos/description`）寫了同樣的規則。實驗的 `daemon_entry.py` 是「跑完才把輸出抄回來」，而且輸出檔要寫外面的路徑，init 給不出來；交 fd（與轉）兩邊都一樣。
+退出碼：CMD 的；被訊號 N 殺掉是 128＋N；CMD 結束後入口還在把它的輸出抄給呼叫者時，入口收到 SIGINT、SIGTERM、SIGHUP、SIGQUIT（N）就停、印一行 `aos-daemon entry: note: signal N while copying what exec-… wrote to the caller; the rest of its output is dropped`、退 128＋N（審查第三輪 L3；以前照 CMD 的退出碼，輸出少了也退 0；12-01 補上訊號碰上就緒的 fd 時也照這樣，見下面「訊號碰上就緒的 fd」）；CMD 退 0 但呼叫者那邊讀寫出錯是 1（見上）；**125＝什麼都沒起**（入口自己的錯、daemon 拒的、fd 交不出去），原因印在 stderr（`aos-daemon entry: error: …`；daemon 拒的照抄 `status` 的 `aos_ctl_error`，例 `the daemon refused (Input/output error): StartFailed exec /nonexistent/prog: No such file or directory`）。說明檔（`.aos/decl/aos/description`）寫了同樣的規則。實驗的 `daemon_entry.py` 是「跑完才把輸出抄回來」，而且輸出檔要寫外面的路徑，init 給不出來；交 fd（與轉）兩邊都一樣。
 
 **`exec_template`**（daemon 設定檔的新鍵，見上面「daemon 設定檔」的表）：物件或檔的路徑；內容是一份 `start` 的設定，少了 `name`、`argv`、`stdout`、`stderr`、`stdio`（`daemon_access`、`daemon_path` 是 init 的，也不收）。起動時照 `start` 的規矩完整檢查一次（補一個假的 name、argv 交給 `parse_config`，讀 `locks.seccomp` 名單檔），寫錯 daemon 起不來（退出碼 2，訊息帶 `"exec_template"`；`entry` 組試了帶 name、argv、stdout、stdio、不認得的鍵、數字六種）。擺在 `.aos/entry/template.json`（一行的 json，0444），入口從那裡讀；init 與外面都讀得到，裡面的 `env` 也一樣（讀得到 daemon 目錄的人本來就能起任何 proc）。沒有對應的命令列參數。
 
@@ -876,13 +877,13 @@ aos-run CMD --kernel $AOS_ROOT/procs/<名>
 
 - `"stdio": "<token>"`：stdin、stdout、stderr 用經 `.aos/entry/stdio` 交來、這個 token 底下的三個 fd。跟 `stdout`／`stderr` 一起寫是 `ConfigBad`；init 的設定寫了 daemon 起不來；token 不在（沒交過、用過了、過期）是 `EIO`、`StdioUnknown …`。用一次就沒了：`start` 起得來、起不來，那三個 fd 在這道指令之後都關掉。
 - `.aos/entry/stdio` 是 daemon 在自己目錄裡 bind 的 SOCK_SEQPACKET socket。一個連線送一則：`stdio S0 S1 S2`（stdin、stdout、stderr 各一個字），`fd`＝附上那個 fd（照原樣交），`pipe`＝daemon 開一條管子（`pipe2`，權限 0666，見「審查第二輪」），proc 拿一頭、另一頭交回來；S2 可以是 `pipe1`＝stderr 用 stdout 那條（stdout 要是 `pipe`）。SCM_RIGHTS 附的 fd 個數要剛好是 `fd` 的個數。舊的寫法 `stdio` 加 3 個 fd 照收（＝`stdio fd fd fd`）。daemon 回 `ok <token>`（要了管子的，用 SCM_RIGHTS 附上入口那幾頭，照串流的順序：stdin 是寫的那頭加一份讀的那頭——入口拿來在 CMD 結束後量還剩多少沒讀——stdout、stderr 是讀的那頭；`pipe1` 不另附）或 `error <原因>`。交回的那幾頭 daemon 送出去就關掉自己的複本（不然 stdin 永遠不到底、stdout 的讀的人永遠在）。`fd` 的**只收** socket、終端機（`isatty`）、`/dev/null` 一類（1 號主設備的 3、5、7、8、9）；普通檔、管子與 FIFO、塊設備、其他字元設備、其他種類（審查 M1：proc 能經 `/proc/self/fd/N` 用更大的權限再開；不分 proc 的 uid，一律拒；daemon 分不出送來的管子是新開的還是呼叫者自己的，所以送來的管子也拒，要管子就說 `pipe`）、夾、O_PATH、daemon 目錄或 cgroup 夾上的檔（交出去等於把 `ctl` 或 cgroup 的開關交給那隻 proc）都拒，例 `error stdin is a regular file: the proc could open it again through /proc/self/fd with more access than this fd gives (write a file handed over for reading, read one handed over for appending); ask for a pipe instead ("stdio pipe ...": the daemon makes it, and the daemon's entry copies between it and the caller's fd)`。寫錯的（`pipe1` 不在 stderr、stdout 不是 `pipe`、不認得的字、字數不對、fd 個數不對）回 `error`。
-- **連線要開著**：`start` 之前連線一斷，那一組 fd 當場丟掉。所以入口被殺、或 `start` 在 `ctl` 收指令那一刻就被拒（例 `procs/<死掉的>/.aos/exec`：`ProcDead` 沒走到用 token 那一步），daemon 都不會多拿著呼叫者的東西。先寫的測試抓到過這個：沒有這條時 `subprocess.run` 等不到 EOF、卡到逾時。另外 60 秒沒被拿走也丟；同時最多 64 組在等，第 65 組回 `error 64 fd sets are already waiting for their start; try again later`。
+- **連線要開著**：`start` 之前連線一斷，那一組 fd 當場丟掉。所以入口被殺、或 `start` 在 `ctl` 收指令那一刻就被拒（例 `procs/<死掉的>/.aos/kernel/exec`：`ProcDead` 沒走到用 token 那一步），daemon 都不會多拿著呼叫者的東西。先寫的測試抓到過這個：沒有這條時 `subprocess.run` 等不到 EOF、卡到逾時。另外 60 秒沒被拿走也丟；同時最多 64 組在等，第 65 組回 `error 64 fd sets are already waiting for their start; try again later`。
 - **`start` 起來之後，連線一斷就殺那隻**（審查 L5，11-30【擬】(可以單獨撤)）：daemon 接著看那條連線；連線斷了而那隻還活著（入口被 SIGKILL、整個呼叫者沒了），就像 `kill <名> KILL` 一樣殺掉它整個包，`events` 有一行 `kill <名> signal 9 KILL`、log 記原因。表上那筆照留（`dead`），要人 `forget`。所以自己講這個 socket 的程式也要把連線開到那隻結束。
 - 收 fd 的是 daemon 裡另一條線：連上的各條各有 2 秒的期限（期限內沒送 fd 就關掉那一條），一起 `poll`，一條不送東西不會擋到別條（審查 L1）；還沒送的最多 64 條，再多的當場回 `error 64 connections are already waiting to send their fds; try again later` 關掉：daemon 先把對方已經送來的那則收掉（附的 fd 關掉）再關，入口送不出去（`EPIPE`）或讀回覆拿到 `ECONNRESET` 時也再讀一次回覆，所以入口印的是這一句（審查第二輪 L-e；以前印的是 `Connection reset by peer`、`Broken pipe`）。`accept` 出錯（例 `EMFILE`）不停掉這條線，歇 200 ms 再收，同一種錯 10 秒記一行（審查 L2）。`.aos/entry/stdio` 被刪掉（外面與 init 刪得了）或換成別的東西，這條線每秒看一次，發現了就刪掉那裡的、重新 bind，log 記一行（審查 L2）；在那一秒內跑的入口會失敗（125）。token 是 getrandom 的 16 個位元組；`status` 的 `aos_ctl_cmd` 照舊只寫 `start -json <N bytes>`，看不到 token。
 
-**權限沒變**：入口只是 `ctl` 的方便寫法。它在呼叫者那邊、用呼叫者的身分跑，只寫它旁邊那個 `ctl`、只連它旁邊那個 socket；寫不了 `ctl` 的人（普通 proc）用它什麼都起不了。`entry` 組驗了：普通 proc 直接跑 `/proc/1/cwd/.aos/exec`、連 `/proc/1/cwd/.aos/entry/stdio` 都是 `EACCES`（擋它的照舊是它自己的 Landlock domain，見「為什麼普通 proc 進不去 daemon 的目錄」）；設定把入口的複本 bind 進它的天空，跑起來退 125（旁邊沒有 daemon 的目錄）；它在自己可寫的夾裡擺一份假的 daemon 目錄（假的 `ctl`、`events`、宣告）再跑複本，也只碰那份假的、退 125；前後 daemon 的 `aos_ctl_count` 只多了起它那一道，`procs/` 只多它自己。daemon 這邊新多的兩樣（`stdio` 鍵、`.aos/entry/stdio`）也只有寫得了 `ctl`、進得了 daemon 目錄的人（外面、init）碰得到。
+**權限沒變**：入口只是 `ctl` 的方便寫法。它在呼叫者那邊、用呼叫者的身分跑，只寫它旁邊那個 `ctl`、只連它旁邊那個 socket；寫不了 `ctl` 的人（普通 proc）用它什麼都起不了。`entry` 組驗了：普通 proc 直接跑 `/proc/1/cwd/.aos/kernel/exec`、連 `/proc/1/cwd/.aos/entry/stdio` 都是 `EACCES`（擋它的照舊是它自己的 Landlock domain，見「為什麼普通 proc 進不去 daemon 的目錄」）；設定把入口的複本 bind 進它的天空，跑起來退 125（旁邊沒有 daemon 的目錄）；它在自己可寫的夾裡擺一份假的 daemon 目錄（假的 `ctl`、`events`、宣告）再跑複本，也只碰那份假的、退 125；前後 daemon 的 `aos_ctl_count` 只多了起它那一道，`procs/` 只多它自己。daemon 這邊新多的兩樣（`stdio` 鍵、`.aos/entry/stdio`）也只有寫得了 `ctl`、進得了 daemon 目錄的人（外面、init）碰得到。
 
-**看得到的改變**（對現有的使用者）：daemon 目錄的 `.aos/` 多了 `exec`、`entry/`，`.aos/interfaces/aos/` 多了 `exec/`、`description`，每隻 `procs/<名>/` 多了 `.aos/exec`、`.aos/interfaces/aos/exec/`、`.aos/interfaces/aos/description`（`iface` 組兩條目錄清單跟著改）；daemon 設定與 `start` 設定各多一個鍵，不認得的鍵的錯誤字裡的清單多了那個字；`make` 多編一支。其他行為沒變（全部組照過）。
+**看得到的改變**（對現有的使用者，11-30 當時；12-01 的搬家見「舊名」）：daemon 目錄的 `.aos/` 多了入口、`entry/`，宣告夾 `aos/` 多了 `exec/`（入口位置的宣告，12-01 拿掉）、`description`，每隻 `procs/<名>/` 多了入口、`exec/`、`description`（`iface` 組兩條目錄清單跟著改）；daemon 設定與 `start` 設定各多一個鍵，不認得的鍵的錯誤字裡的清單多了那個字；`make` 多編一支。其他行為沒變（全部組照過）。
 
 **要知道的**（給審查的人）：
 
@@ -899,10 +900,10 @@ aos-run CMD --kernel $AOS_ROOT/procs/<名>
 
 **審查第一輪**（11-30，只讀審查，對 `1af3f4f83`）：沒有高風險；一個中風險（M1），修了；低風險 L1、L2、L4、L5 修了，L7 記著。
 
-- **M1（中，修了）**：以前 0、1、2 一律把呼叫者的 fd 交給 CMD。`.aos/exec python3 cmd.py < input.txt >> log.txt`，兩個檔都是 0600、在 proc 的天空外，proc 照預設是 uid 0（ns 裡的 0＝外面的使用者，擁有那兩個檔）：CMD 用 `O_WRONLY|O_TRUNC` 再開 `/proc/self/fd/0`，把呼叫者只開來讀的 `input.txt` 蓋掉；用 `O_RDONLY` 再開 `/proc/self/fd/1`，讀到只准附加的 log 先前的內容；也能 `fchmod` 那兩個檔。Landlock 沒有檔的讀寫規則管這個，只看檔的擁有者；uid 5 的 proc 兩種再開都是 `EACCES`。stdout 那一半在舊的 `"stdout": 路徑` 設定也有，stdin 那一半與「照例把呼叫者任何檔交出去」是入口帶來的。11-30 量了哪幾種能再開（`unshare -r` 裡，呼叫者的檔、管子交進去再開 `/proc/self/fd/N`）：普通檔讀、寫、讀寫都開得了；**匿名管子也開得了另一頭**（stdin 的管子開成可寫、stdout 的管子開成可讀；跟「匿名管子再開不了」的說法相反）；FIFO 一樣；字元設備（`/dev/null`、終端機）開得了；socket 是 `ENXIO`。改法：入口把普通檔、管子、FIFO、塊設備、非終端機的字元設備換成 socket pair 自己轉（第二輪改成 daemon 開的管子，見「審查第二輪」）（上面「前景、輸出、退出碼」）；daemon 對任何送來的這幾種一律拒（不看 uid，規則簡單）。修完 `entry` 組驗：同一個例子 `input.txt` 內容與權限不變、CMD 讀不到 log 先前的內容（再開是 `ENXIO`），管子那個例子也開不到另一頭。
+- **M1（中，修了）**：以前 0、1、2 一律把呼叫者的 fd 交給 CMD。`.aos/kernel/exec python3 cmd.py < input.txt >> log.txt`，兩個檔都是 0600、在 proc 的天空外，proc 照預設是 uid 0（ns 裡的 0＝外面的使用者，擁有那兩個檔）：CMD 用 `O_WRONLY|O_TRUNC` 再開 `/proc/self/fd/0`，把呼叫者只開來讀的 `input.txt` 蓋掉；用 `O_RDONLY` 再開 `/proc/self/fd/1`，讀到只准附加的 log 先前的內容；也能 `fchmod` 那兩個檔。Landlock 沒有檔的讀寫規則管這個，只看檔的擁有者；uid 5 的 proc 兩種再開都是 `EACCES`。stdout 那一半在舊的 `"stdout": 路徑` 設定也有，stdin 那一半與「照例把呼叫者任何檔交出去」是入口帶來的。11-30 量了哪幾種能再開（`unshare -r` 裡，呼叫者的檔、管子交進去再開 `/proc/self/fd/N`）：普通檔讀、寫、讀寫都開得了；**匿名管子也開得了另一頭**（stdin 的管子開成可寫、stdout 的管子開成可讀；跟「匿名管子再開不了」的說法相反）；FIFO 一樣；字元設備（`/dev/null`、終端機）開得了；socket 是 `ENXIO`。改法：入口把普通檔、管子、FIFO、塊設備、非終端機的字元設備換成 socket pair 自己轉（第二輪改成 daemon 開的管子，見「審查第二輪」）（上面「前景、輸出、退出碼」）；daemon 對任何送來的這幾種一律拒（不看 uid，規則簡單）。修完 `entry` 組驗：同一個例子 `input.txt` 內容與權限不變、CMD 讀不到 log 先前的內容（再開是 `ENXIO`），管子那個例子也開不到另一頭。
 - **L1（修了）**：收 fd 的線以前一個連線一個連線處理、每個最多等 2 秒，3 條不送東西的連線就讓一個入口約 6 秒後失敗（測試量到 6.4 秒、退 125）。現在一起 `poll`、各條各有期限。
 - **L2（修了）**：`.aos/entry/stdio` 被外面或 init 刪掉後，入口一律失敗到 daemon 重起；一次 `accept` 出 `EMFILE` 這條線就永遠停了。現在每秒看一次、不見了就重擺；`accept` 出錯歇 200 ms 再收。`EMFILE` 那條沒有測試（要讓 daemon 的 fd 用完）。
-- **L4（修了）**：入口以前判斷「我是不是 daemon 的入口」時跟著 symlink 走：別人做一個假的夾、裡面的 `.aos/exec` 指到真的入口，入口會把它當成 daemon（呼叫者的 fd 送到假的 socket、`start` 寫到假的 `ctl`）。審查評低（呼叫者本來就跑了別人夾裡的路徑）。現在 `exec` 是 symlink 就拒，`ctl` 也要跟正在跑的入口在同一個檔案系統。
+- **L4（修了）**：入口以前判斷「我是不是 daemon 的入口」時跟著 symlink 走：別人做一個假的夾、裡面的 `.aos/kernel/exec` 指到真的入口，入口會把它當成 daemon（呼叫者的 fd 送到假的 socket、`start` 寫到假的 `ctl`）。審查評低（呼叫者本來就跑了別人夾裡的路徑）。現在 `exec` 是 symlink 就拒，`ctl` 也要跟正在跑的入口在同一個檔案系統。
 - **L5（修了，【擬】）**：入口被 SIGKILL 時 CMD 照跑、拿著呼叫者的管子，`forget -k` 說 `ProcAlive`（要先 `kill`）。現在 daemon 看著交 fd 的連線，斷了就殺。
 - **L7（記著，沒改）**：同時約 16 個入口、參數要合法 UTF-8、`start` 最多 131072 位元組，見上面。
 - 這一輪改的由第二輪審過（下面）。
@@ -910,8 +911,8 @@ aos-run CMD --kernel $AOS_ROOT/procs/<名>
 **審查第二輪**（11-30，只讀審查，對 `d9901bfda`）：沒有高風險，沒有中風險；低風險 L-a～L-e，大多是「CMD 的 0、1、2 變成 socket」帶來的。這一輪改了 L-a、L-b、L-c、L-d、L-e（【擬】），改的還沒再審。
 
 - **L-b（低，常會碰到；改了，【擬】）**：轉成 socket 之後 `/dev/stdin`、`/dev/stdout`、`/dev/stderr`、`/proc/self/fd/N` 開不了（`echo hi > /dev/stderr` 是 `No such device or address`，`tee /dev/stderr`、`-o /dev/stdout` 都壞）；讀的人走了（`yes | head`）是 `EPIPE`、退 1，不是 SIGPIPE、141；`lseek`、`mmap` 不一樣。改法：**轉送用普通的管子，由 daemon 開**。CMD 經 `/proc/self/fd/N` 再開這種管子，開到的只是同一條轉送的管子，碰不到呼叫者的檔或管子，所以 M1 照樣擋住，而 `/dev/stdout` 這類照用、SIGPIPE 跟一般管線一樣。為什麼要 daemon 開：daemon 分不出送來的管子是新開的還是呼叫者自己的，所以入口一律不送管子（送來的照舊拒），要轉的串流說 `pipe`，daemon 開好、自己留 proc 那頭、把另一頭交回入口（上面「`.aos/entry/stdio`」）。管子的權限設 0666：管子屬於 daemon 的 uid，uid 5 的 proc 再開自己的 `/proc/self/fd/1` 要過這一關（`entry` 組驗了 uid 5 的 `/dev/stdout`、`/dev/stdin`）；別人要碰到這條管子，得先進得了拿著它的行程的 `/proc/<PID>/fd`，所以這個權限不多給誰什麼。（審查第三輪 L5 改正：這裡原本寫「ptrace 的規矩：同 uid 或 root」，說得不對。uid 0 的 proc 都是外面的同一個使用者、沒有任何 capability，光看 uid 的 ptrace 規矩並不擋它們互開對方的 `/proc/<PID>/fd`；實際擋住的是每隻各自的 Landlock domain 的 ptrace 範圍限制（Landlock 只准 ptrace 自己 domain 裡的行程），見下面「審查第三輪」L5。）
-- **M1 用管子照樣擋住（實驗，11-30，家機）**：`.aos/exec python3 probe.py < input.txt >> log.txt`（兩個檔 0600），uid 0 與 uid 5 的 proc 各一次，再用呼叫者的兩條管子各一次。CMD 對 `/proc/self/fd/0` 用 `O_WRONLY|O_TRUNC`、`O_RDWR` 再開，對 `/proc/self/fd/1` 用 `O_RDONLY`、`O_RDWR` 再開，對 `/proc/self/fd/2` 用 `O_RDONLY` 再開：**全部開得到，開到的 inode 都是 CMD 自己那三條轉送管子的**，跟呼叫者那兩條管子的 inode 不同；`input.txt` 內容、權限（0600）、mtime 都沒變；`log.txt` 先前的內容 CMD 讀不到、權限沒變；`fchmod(0／1, 0666)` uid 0 的成功、但改的是管子（`entry` 組驗了檔的權限照舊 0600），uid 5 的是 `EPERM`。CMD 往自己的 stdin 管子寫（`INJECTED`）：之後它讀 stdin 讀到「呼叫者的資料＋INJECTED」，只是塞給自己；入口不讀那條管子，不受影響；stdin 是普通檔時，還回去的量最多是入口讀了的那麼多，所以呼叫者的檔的位置不會退到入口開始讀之前（`entry` 組：從位置 3 開始、CMD 塞 100 位元組什麼都不讀，結束後位置是 3）。CMD 從自己的 stdout 管子讀（先寫 `STEAL-ME` 再從再開的那頭讀）：讀得到自己剛寫的，那段就不會到呼叫者那邊（呼叫者拿到的少了那段），等於 CMD 自己沒寫；呼叫者其他的東西碰不到。
-- **L-a（低；改了）**：呼叫者的輸出檔寫不進去時（`trap '' XFSZ; ulimit -f 64; .aos/exec sh -c 'head -c 150000 /dev/zero' > lim.out`，代替 `ENOSPC`），以前入口退 0、檔只有 32768 位元組、什麼都沒說（不經入口時 `head` 會說、退 1）。現在印一行 note（串流與錯誤）、不再抄那個串流（CMD 再寫是 SIGPIPE／`EPIPE`）、CMD 退 0 時入口退 1；入口忽略 SIGXFSZ（上面「前景、輸出、退出碼」）。
+- **M1 用管子照樣擋住（實驗，11-30，家機）**：`.aos/kernel/exec python3 probe.py < input.txt >> log.txt`（兩個檔 0600），uid 0 與 uid 5 的 proc 各一次，再用呼叫者的兩條管子各一次。CMD 對 `/proc/self/fd/0` 用 `O_WRONLY|O_TRUNC`、`O_RDWR` 再開，對 `/proc/self/fd/1` 用 `O_RDONLY`、`O_RDWR` 再開，對 `/proc/self/fd/2` 用 `O_RDONLY` 再開：**全部開得到，開到的 inode 都是 CMD 自己那三條轉送管子的**，跟呼叫者那兩條管子的 inode 不同；`input.txt` 內容、權限（0600）、mtime 都沒變；`log.txt` 先前的內容 CMD 讀不到、權限沒變；`fchmod(0／1, 0666)` uid 0 的成功、但改的是管子（`entry` 組驗了檔的權限照舊 0600），uid 5 的是 `EPERM`。CMD 往自己的 stdin 管子寫（`INJECTED`）：之後它讀 stdin 讀到「呼叫者的資料＋INJECTED」，只是塞給自己；入口不讀那條管子，不受影響；stdin 是普通檔時，還回去的量最多是入口讀了的那麼多，所以呼叫者的檔的位置不會退到入口開始讀之前（`entry` 組：從位置 3 開始、CMD 塞 100 位元組什麼都不讀，結束後位置是 3）。CMD 從自己的 stdout 管子讀（先寫 `STEAL-ME` 再從再開的那頭讀）：讀得到自己剛寫的，那段就不會到呼叫者那邊（呼叫者拿到的少了那段），等於 CMD 自己沒寫；呼叫者其他的東西碰不到。
+- **L-a（低；改了）**：呼叫者的輸出檔寫不進去時（`trap '' XFSZ; ulimit -f 64; .aos/kernel/exec sh -c 'head -c 150000 /dev/zero' > lim.out`，代替 `ENOSPC`），以前入口退 0、檔只有 32768 位元組、什麼都沒說（不經入口時 `head` 會說、退 1）。現在印一行 note（串流與錯誤）、不再抄那個串流（CMD 再寫是 SIGPIPE／`EPIPE`）、CMD 退 0 時入口退 1；入口忽略 SIGXFSZ（上面「前景、輸出、退出碼」）。
 - **L-c（低；改了一半）**：`>> f 2>> f`（同一個檔開兩次）以前是兩條轉送，stdout、stderr 的先後亂掉（`> f 2>&1` 是準的）。兩個都是附加、旗標一樣時現在合成一條（先後照 CMD 寫的，`entry` 組 200 對交錯的行）；不是附加的（`> f 2> f`）照舊兩條、先後不保證，寫在上面。
 - **L-d（低；改了）**：`"cgroup": "off"` 時 CMD 留下一個 `setsid` 出去、每秒寫一次的孩子，入口在 CMD 結束後永遠不走（以前的 2 秒只看「沒有新東西」）。現在從 CMD 結束起總共 2 秒，之後切掉、印一行；那一刻已經在管子裡的照抄完、不設時限（上面「前景、輸出、退出碼」）。
 - **L-e（低；改了）**：64 條連線在等時，入口以前印 `Connection reset by peer`／`Broken pipe`，不是 daemon 回的那句。原因：daemon 回了 `error` 就關，對方送來的那則還沒讀，Linux 讓對方讀回覆時拿到 `ECONNRESET`。現在 daemon 先把送來的收掉再關，入口遇到 `EPIPE`／`ECONNRESET` 也再讀一次回覆（`entry` 組連三次都是那句）。
@@ -934,9 +935,30 @@ aos-run CMD --kernel $AOS_ROOT/procs/<名>
 - **呼叫者本來擋著的不收**（12-01 審查 L2，改了、有測試【擬】）：`ppoll` 打開的是入口起動時的原遮罩，呼叫者本來就擋著的轉送訊號（例：起入口的程式擋著 SIGTERM，遮罩跨 `exec` 帶進來）在 `ppoll` 裡也照擋、從來不轉；`take_pending` 以前用的是全部四個，會把它收走轉給 CMD。現在用四個扣掉原遮罩裡擋著的那幾個（`TAKE`），跟加 `take_pending` 以前一樣不轉。`entry` 組多 2 條：擋著 SIGTERM 起入口、CMD 先睡 1 秒再印兩行，送 SIGTERM：退 0、兩行都到、stderr 空（改之前退 143、只有一行）；同樣擋著 SIGTERM、送了之後再送 SIGINT：照轉、退 130（改之前也過，防扣過頭）。
 - 測試（`entry` 組多 2 條）：測試把入口排成每次都碰上這種情形——入口用 `SCHED_IDLE`、跟測試釘在同一顆 CPU，測試讀的時候入口跑不到，送訊號後入口再跑到時，呼叫者的管子已經被讀空、`ppoll` 一定回正數。`relay_drain`：L3 同樣的跑法，要 143、note、輸出短；`wait_exit`：CMD 是釘在同一顆 CPU 的 `cat /dev/zero`，要 143、送訊號後轉的不到 1 MiB（改之後每次都是 196,608＝三個 64 KiB，本來就在管子裡的）。拿改之前的入口跑兩次，兩條都失敗（另加原本的 L3 也失敗）；改之後跑兩次都過。
 
-**花費**（kernel-exec-1129 的 `run.py`，家機，每種 20 次的中位數，兩次）：`aos-exec R/.aos/exec STAMP` 到 exec 2.34／2.39 ms（直接寫 `ctl` 是 1.68／1.66 ms）；`aos-run STAMP --kernel R` 13.56／13.45 ms（實驗的 Python 入口 `--kernel ROOT` 是 25.08／25.44 ms）；`--kernel R/procs/live1`（`start -in`）13.12／12.94 ms。剩下的大多是 `aos-run` 自己（Python，約 11 ms）。審查第一輪、第二輪改成轉檔與管子之後的花費見「測試」那節 11-30 那兩段（起動量不出差別；第二輪改成管子後 `cat` 20 MiB 檔對檔約 7.5 ms）。
+**花費**（kernel-exec-1129 的 `run.py`，家機，每種 20 次的中位數，兩次）：`aos-exec R/.aos/kernel/exec STAMP` 到 exec 2.34／2.39 ms（直接寫 `ctl` 是 1.68／1.66 ms）；`aos-run STAMP --kernel R` 13.56／13.45 ms（實驗的 Python 入口 `--kernel ROOT` 是 25.08／25.44 ms）；`--kernel R/procs/live1`（`start -in`）13.12／12.94 ms。剩下的大多是 `aos-run` 自己（Python，約 11 ms）。審查第一輪、第二輪改成轉檔與管子之後的花費見「測試」那節 11-30 那兩段（起動量不出差別；第二輪改成管子後 `cat` 20 MiB 檔對檔約 7.5 ms）。
 
 **沒做的**：背景（起了就回）的寫法；轉送 SIGTSTP、SIGWINCH 等其他訊號；`aos-run` 本身照舊是實驗那支 Python。
+
+### 舊名 `.aos/interfaces` 與 `.aos/exec`（12-02，只留這一版、之後拿掉）
+
+proto9 spec 12-01 定了兩個改名：宣告夾 `.aos/interfaces` 改叫 `.aos/decl`（第一節），kernel 的入口從 `.aos/exec` 搬到 `.aos/kernel/exec`（第 13～15 條；`.aos/exec` 從此不再定義）。新名是主要的；**舊名這一版還擺、還讀得到**，好讓還沒跟上的東西不會壞：
+
+| 舊名（daemon 的目錄與每隻 `procs/<名>/` 都有） | 怎麼擺 |
+|---|---|
+| `.aos/interfaces` | 指到 `decl` 的 symlink（相對路徑，外面經 `/proc/<PID>/cwd`、init 經 `/aos` 都走得到），經它讀到的跟 `.aos/decl` 一模一樣 |
+| `.aos/exec` | 入口的另一個節點，跟 `.aos/kernel/exec` 共用同一份記憶體（`add_file` 同一個 `shared_ptr`），不是 symlink（入口不從 symlink 跑，審查 L4）；從這裡跑，入口認得出自己在舊位置（上一層的 `.aos` 就是它所在的夾），照舊找 `ctl` |
+
+以前的 `aos/exec/path`（內容 `.aos/exec`，「入口在哪」的宣告，完全體規劃第四節第 1 條）**拿掉了、不搬到 `decl`**：spec 第 15 條附註說舊第 15 條跟著入口搬到 `.aos/kernel/` 不再適用，有 `.aos/kernel` 就是 kernel、入口固定在 `.aos/kernel/exec`；唯一會讀它的是擱著的 aos-run（[aos-run-1130](../../experiments/aos-run-1130/README.md)、[kernel-exec-1129](../../experiments/kernel-exec-1129/README.md)），新的 aos-run 沒有這個宣告就用預設 `.aos/kernel/exec`；還沒跟上的舊 aos-run 經舊名讀不到它，就用它自己的預設 `.aos/exec`，那裡這一版也還在，結果一樣。
+
+**之後拿掉要改的地方**（都在這個夾）：
+
+- `src/entry.hpp`：`OLD_DECL`、`OLD_EXEC` 兩個常數，與 `ROOT_DESCRIPTION`、`PROC_DESCRIPTION` 最後講舊名的那句。
+- `src/daemon.cpp`：兩處 `add_symlink(… OLD_DECL, "decl")`（daemon 的目錄、`make_proc_nodes`）。
+- `src/entry.cpp`：`entry_nodes`、`entry_proc_nodes` 裡兩處 `add_file(… OLD_EXEC …)`。
+- `entry/entry.c`：`above_kernel_dir` 裡「the old place K/.aos/exec」那一段（拿掉後只認 `K/.aos/kernel`）；檔頭講舊名的那幾句。
+- `src/main.cpp`：說明裡「Old names, this version only」那兩行。
+- `tests/run.py`：`iface` 組的 `.aos` 清單（拿掉 `exec`、`interfaces`）、舊名 symlink 那條、每隻 `procs/<名>/.aos` 那條、init 經舊名讀那條；`entry` 組的「the old name .aos/exec」與「the old names still work」兩條。
+- 這份 README：上面的表、這一節、`.aos/` 一覽表裡舊名那一列。
 
 ### bind 來源卡住時（使用者 11-26 定，daemon職責「實作時定的」第 37 條）
 
@@ -1083,19 +1105,21 @@ aos-run CMD --kernel $AOS_ROOT/procs/<名>
 
 **11-30 入口審查第二輪的修正（L-a～L-e；轉送改經 daemon 開的管子）之後：1229 PASS、0 FAIL**（家機，Linux 6.18.63；`make test`，在 repo 裡跑；改了、有測試、審過兩輪（第二輪沒有高中風險；低風險改了、未再審））：`entry` 組 71→85 條。新的 14 條：L-b 三條（經管子轉時 `/dev/stdout`、`/dev/stderr`、`/proc/self/fd/1`、`cat /dev/stdin`、`tee /dev/stderr` 照用；檔對檔時 `cat /dev/stdin > /dev/stdout`、`>> /dev/stdout`；python `open('/dev/stdout')`）、uid 5 的 proc 裡 `/dev/stdout`、`/dev/stdin` 照用、`yes | head` 連五次都是 141、CMD 往自己的 stdin 管子塞 100 位元組時呼叫者的檔的位置只退回入口讀的那麼多、L-a（`ulimit -f` 的 note 與退出碼）、L-c（`>> f 2>> f` 200 對交錯的行先後不亂）、L-e（64 條連線在等時連三次印 daemon 那句）、送管子照舊拒（舊寫法與新寫法）、新寫法 `stdio pipe pipe pipe1` 拿回三個管子、用它的 token 起的 proc 經它們讀寫、寫錯的請求拒、L-d 兩條（`cgroup off` 的 daemon 起得來；`setsid` 的孩子一直寫時入口約 2 秒後退 0、印 cut off）。改了的舊檢查 4 條（原本寫死「socket」或第一輪的行為）：M1 `< input.txt` 那條改成「寫的方式再開 stdin 開到的只是 CMD 自己的轉送管子；檔的內容、大小、mtime 不變」（以前要求 `wrote0` 不出現）；M1 管子那條改成比 inode（CMD 的 0、1、2 與再開開到的都不是呼叫者那兩條管子；以前要求再開是 `ENXIO`）；`yes | head` 那條只收 141（以前 141 或 `EPIPE`、退 1 都收）；proc 看到的種類 `socket socket /dev/null` 改成 `pipe pipe /dev/null`。先寫的測試對改之前（HEAD `d9901bfda`）的 build 跑：`entry` 組 75 過、15 敗（L-b 四條含 uid 5、M1 管子那條、`yes | head` 兩條、種類、塞 stdin（`ENXIO`）、L-a、L-c、L-e、新寫法兩條、L-d）；過的新檢查是寫錯的請求那條（舊的也拒）。單跑 `entry` 組連三次都全過。aos-procfs 沒改。
 
-花費（家機，每種 25 次的中位數，兩輪；同一個時段裡改之前（HEAD 的 build 抄到暫存夾）／改之後）：`.aos/exec /usr/bin/true` 從叫到退出，stdout 是 `/dev/null` 2.03、2.00／2.09、2.08 ms，是管子 2.13、2.04／2.19、2.05 ms，是檔（`> f 2>&1`）2.12、2.06／2.05、2.13 ms，量不出差別。`cat` 20 MiB `< 檔 > 檔`（7 次中位數）改之前（socket）8.01、7.96 ms，改之後（管子）7.42、7.61 ms（約 2.7 GB/s）。上一段第一輪量的 12.6、12.1 ms 這次在同一份 HEAD 的 build 上量是 8.0 ms，原因沒查（同一份程式這次量是 8.0 ms，可能是當時機器比較忙）。
+花費（家機，每種 25 次的中位數，兩輪；同一個時段裡改之前（HEAD 的 build 抄到暫存夾）／改之後）：`.aos/kernel/exec /usr/bin/true` 從叫到退出，stdout 是 `/dev/null` 2.03、2.00／2.09、2.08 ms，是管子 2.13、2.04／2.19、2.05 ms，是檔（`> f 2>&1`）2.12、2.06／2.05、2.13 ms，量不出差別。`cat` 20 MiB `< 檔 > 檔`（7 次中位數）改之前（socket）8.01、7.96 ms，改之後（管子）7.42、7.61 ms（約 2.7 GB/s）。上一段第一輪量的 12.6、12.1 ms 這次在同一份 HEAD 的 build 上量是 8.0 ms，原因沒查（同一份程式這次量是 8.0 ms，可能是當時機器比較忙）。
 
 **11-30 入口審查第三輪的修正（L1～L3）之後：1235 PASS、0 FAIL**（家機，Linux 6.18.63；`make test`，在 repo 裡跑；改了、有測試、審過三輪（三輪都沒有高風險；第一輪一個中風險修了；低風險改了、未再審））：`entry` 組 85→91 條。新的 6 條：L1（空訊息帶 fd 的三條路之後 daemon 的 fd 數回到原來的）、L2 三條（開反了方向的五種跟直接跑退出碼一樣、入口不印；`cat 0>f` 的 stderr 跟直接跑一樣；`2<f` 時 stdout 照到）、L3 兩條（抄到一半收到 SIGTERM 退 143 帶 note；不送訊號時全到、退 0）。先寫：把 `4aa237c14` 的程式抄到暫存夾、配新的 `tests/run.py` 只跑 `entry` 組，4 條敗（L1、L2 的第一、二條、L3 的第一條：fd 數 13→253→373、`true 0>f` 退 1 帶 note、`cat 0>f` 多一行 note、SIGTERM 之後退 0、只到 65,536 位元組），其他照過；改之後 `entry` 組 96 過、0 敗。
 
 **11-30 入口審查第一輪的修正（M1、L1、L2、L4、L5）之後：1215 PASS、0 FAIL**（家機；改了、有測試、審過一輪（中風險修了、未再審））：`entry` 組 48→71 條（多 23 條：M1 的重現（`< input.txt >> log.txt`、uid 0、內容與權限、管子那一例）、轉的對不對（3 MiB 二進位經檔與經管子、`>> f 2>&1` 附加與先後、`2> file`、CMD 被 SIGKILL 前寫的有到、寫 5 MiB 立刻結束全部到、不讀 stdin 的 CMD 遇到一直不關的管子、讀不完 stdin 就結束、stdin 是檔時沒讀到的還回去、`| head` 讀的人走了、proc 看到的是 socket、終端機照交）、daemon 對自己講 socket 的程式拒檔、管子、FIFO（收 socket 與 `/dev/null`）、L5、L1、L4、L2）；舊的三條跟著改：daemon 目錄的檔當 stdout 經入口現在是轉（退 0），自己交才被拒；直接講 socket 的測試改用 socketpair，而且連線開到 proc 結束。先寫的測試對改之前的 build 跑：`entry` 組 60 過、11 敗（M1 四條、proc 看到的種類、daemon 拒、L5、L1（6.4 秒後退 125）、L4（入口連上了假的 socket）、L2（刪掉之後一直 `No such file or directory`），加上改過的 daemon 目錄那條）。在暫存的複本裡跑（`~/.aos/scratch/t3fix-1130`，因為同一時間另一個 agent 在用 repo 的 build）。aos-procfs 沒改。
 
-花費（家機，每種 25 次的中位數，兩輪；改之前／改之後）：`.aos/exec /usr/bin/true` 從叫到退出，stdout 是 `/dev/null` 2.16、2.03／2.11、2.06 ms，是管子 2.15、2.06／2.11、2.00 ms，是檔（`> f 2>&1`）2.13、2.10／2.09、2.05 ms——起動多開一對 socket 的花費量不出來。大量資料才看得到：`cat` 20 MiB `< 檔 > 檔`（7 次中位數）改之前 8.42、8.50 ms（`cat` 直接在兩個檔之間抄），改之後 12.6、12.1 ms（經入口轉，約 1.6 GB/s）。
+花費（家機，每種 25 次的中位數，兩輪；改之前／改之後）：`.aos/kernel/exec /usr/bin/true` 從叫到退出，stdout 是 `/dev/null` 2.16、2.03／2.11、2.06 ms，是管子 2.15、2.06／2.11、2.00 ms，是檔（`> f 2>&1`）2.13、2.10／2.09、2.05 ms——起動多開一對 socket 的花費量不出來。大量資料才看得到：`cat` 20 MiB `< 檔 > 檔`（7 次中位數）改之前 8.42、8.50 ms（`cat` 直接在兩個檔之間抄），改之後 12.6、12.1 ms（經入口轉，約 1.6 GB/s）。
 
 **11-30 `AOS_DAEMON` 改回 `AOS_ROOT`（完全體規劃題 4【擬】）之後（家機，Linux 6.18.63，Landlock ABI 7）：1144 PASS、0 FAIL**（改了、有測試、未審；`make test`）：改之前 1143。只改名（init 拿到的變數、export 那行、設定裡寫了要拿掉的那個），`access` 組多一條（設定寫 `AOS_ROOT`、`AOS_NAME`、`AOS_DAEMON` 給一般 proc：前兩個拿掉、`AOS_DAEMON` 照傳），init 那份設定也改成自己寫 `AOS_ROOT=/bogus`（照樣拿到 `/aos`）。下面各段的數字是當時的。
 
 **11-30 child 從 PARENT 複製來的掛載不卸（「要使用者定的」第 11 條甲【擬】）之後（家機，Linux 6.18.63，Landlock ABI 7）：1143 PASS、0 FAIL**（改了、有測試、審過一輪無高中風險；`make test`，在 repo 裡跑）：改之前同一台 1126 PASS、0 FAIL。加 `umountin`（17 條；先寫，對改之前的 build 跑 10 條失敗：拒的那 7 條、疊在上面卸掉之後再卸複製來的那條、child 的複本還在那條、經 symlink 那條（前面的卸掉了 `/w`，跟著失敗））；`landed` 的 L-A 那條換了做法（見「測試」表），條數不變。其他各組跟改之前逐行相同（只差暫存夾的名字、`ipc` 的 mqueue 名字、`landed` 的次數統計）。
 
 **12-01 公司 WSL 補驗找到的四件修完之後（公司 WSL，Linux 6.6.114.1-microsoft-standard-WSL2，Landlock ABI 3，/bin/sh 是 dash）：1198 PASS、0 FAIL**（`make clean && make` 沒有警告；`make test` 在 repo 裡跑一次約 110 秒；改到的 `overlay`、`ovlayers`、`real`、`outeof`、`entry` 五組另外單獨跑兩次，都 157 過、0 敗）。修之前同一台 1162 過、11 敗：`overlay`、`ovlayers`、`real` 的 overlay 每次 `StartFailed overlay lower 1 (…): Bad file descriptor`（見「合併目錄」C 的「什麼時候換下一種」）、`ovlayers` 照版本號預期 6.6 要 `do not fit`（改成照試出來的）、`outeof` 的 `$((` 在 dash 是算術開頭（測試的 sh 字串改成 `$( (`，只改測試）、`entry` 的 L3 （見「入口」的「訊號碰上就緒的 fd」）。條數的變化：`overlay` 5→18、`ovlayers` 5→11（多一條「試出來了」；這台收 `lowerdir+` 字串、不收 `O_PATH` fd，所以走 20 層 done 那幾條）、`real` 7→10（以前 overlay 起不來後面的沒跑到）、`outeof` 19→20、`entry` 91→93（新的 2 條）。照設計跳過的只有 `netproc`、`netrev` 兩組（Landlock ABI 3 小於 6）。家機（6.18）這輪沒跑。
+
+**12-02 `.aos/interfaces` 改名 `.aos/decl`、入口搬到 `.aos/kernel/exec`（proto9 spec 第一節、第 13～15 條）之後（公司 WSL，Linux 6.6.114.1-microsoft-standard-WSL2，Landlock ABI 3）：1220 PASS、0 FAIL**（改了、有測試、未審；在暫存夾 `make clean && make` 沒有警告，`tests/run.py` 約 118 秒）。改之前同一台、同一份 HEAD 1212 PASS、0 FAIL。`iface` 多 6 條（`.aos` 的清單、舊名 symlink 讀到的一樣、`.aos/kernel` 0555、每隻 `procs/<名>/.aos` 兩條、init 經舊名讀得到），`entry` 多 2 條（舊名 `.aos/exec` 是同一份內容、經舊名起最上層的與在 w 裡起的都還行）；「`exec/path` 說 `.aos/exec`」那條換成「沒有 `aos/exec/` 了」。
 
 **12-01 只讀審查（54ccfb4ff、861c9d947，沒有高風險）的 M1、M2、L1、L2、L3、L6 修完之後（公司 WSL，Linux 6.6.114.1-microsoft-standard-WSL2，Landlock ABI 3，/bin/sh 是 dash）：1212 PASS、0 FAIL**（使用者 12-01「都先按照推薦做」【擬】；改了、有測試、未審；`make clean && make` 沒有警告；`make test` 約 107 秒；只跳過照設計不跑的 `netproc`、`netrev`）。改之前 1208：`ovlayers` 多 1 條（L1）、`entry` 多 3 條（L6 1 條、L2 2 條）。`overlay`、`ovlayers`、`real`、`entry`、`iface`、`inpacksec` 另外單獨跑兩次，都 200 過、0 敗。新加的 4 條對改之前的程式（`HEAD` 861c9d947 另編一份、配新的 `run.py`）跑 3 條失敗（L1、L6、L2 第一條；L2 第二條照過，見「入口」）。M1（6.4 以前在 `create overlay` 換）、M2（版本號）這台驗不到，照 Linux 原始碼推的；L4（兩個訊號同時到漏一個）、L5（測試靠排程）照審查不修。aos-boot-1130 31/31、pi-pack-1130 `--real no` 42/0（沒叫模型）。
 
@@ -1177,7 +1201,7 @@ aos-run CMD --kernel $AOS_ROOT/procs/<名>
 | `ovlayers` | lower 一層一層給（11-29）：20 層、路徑共約 3500 字、每層一個自己的檔加同名的 `common`：done、20 個檔都看得到、`common` 取最上層、`ns.json` 的 `lower`／`real` 都 20 筆、`ns_check` ok、mountinfo 是 `lowerdir+`（Linux 收 `O_PATH` fd 的是真實路徑、只收字串的是 `/proc/self/fd/N`；兩種都不收的這條換成 `StartFailed … do not fit`）——**收哪種照實際試出來的，不看版本號**（12-01：公司 WSL 的 6.6.114 有 backport 的 `lowerdir+`，照版本號會預期 `do not fit` 而失敗）：測試先在另一個 python 裡開 user＋mount namespace、`fsopen("overlay")` 後各試一次兩種 `fsconfig`（不掛東西），多一條「試出來了」；一層的路徑本身就超過 255 字（家機 334 字）done、兩層都看得到；12-01 審查：「試出來了」改成試到 `FSCONFIG_CMD_CREATE`（M1：6.4 以前只試 `fsconfig` 會誤判成收），多一條 L1：`/proc` 加另外 19 層（這台 `/proc` 當 lower 是 `create overlay` 回 `EINVAL`），報的要是那個真原因、`do not fit` 只在 `[…]` 裡（直接給 fd 的 Linux 上不能有 `do not fit`；兩種 `lowerdir+` 都不收的不驗；改之前的程式報 `create overlay … Invalid argument`、沒有 `[…]`，這條失敗）；夾名帶 `:` 與 `\` done、`ns.json` 照原名；501 層 `EIO ConfigBad`（at most 500） |
 | `merge` | 合併目錄 B：init 的空 tmpfs `/merged`，`ctl mount` 兩個不同夾來的單一個檔：都 done、列得出兩個、內容對、天空表各一行、`by` mount、`ns_check` ok；卸一個後留下空的掛載點檔 |
 | `rinit` | `restart-init`：init 活著 `EINVAL InitAlive`、帶參數 `ArgumentsBad`；`gone` 後回 done、新 init alive、兩個次數 0、是真的 init（`AOS_ROOT=/aos`、讀得到 status、天空有 `/aos`）、stderr 有記；時間窗重算（再死一次被自動重起）；`forget main` 之後也行；bind 來源不見時 `EIO`、`gone (restart-init failed …)`、daemon 照跑，補回再寫 done；同名一般 proc `EINVAL ProcExists`；沒有 init 的 daemon `EINVAL NoInit` |
-| `iface` | 舊的 `__meta/` 不在（daemon 的目錄與 `procs/main/`）；`.aos/interfaces/aos` 有 `ctl/`、`procctl/`、`jsonpath`（與入口的 `description`、`exec/`）；`ctl/` 只有 `file/`、沒有 `kind`（12-01）；`ctl/file/` 有 `path`（ctl，指得到）、`busy`（EBUSY）、`error`（`status aos_ctl_error`，`status` 有那行）；`procctl/` 只有 `commands`（六個，含 restart-init）；每個字 ctl 都認得、沒列的是 `CommandUnknown`；`jsonpath` 空檔；夾 0555、檔 0444，寫四個宣告檔、建夾、建檔（含 `ctl/kind`）、刪都 `EACCES`；每隻 `procs/<名>/.aos/interfaces/aos/proc` 空檔；init 從 `/aos` 讀得到 `ctl/file/` 三個檔與 `procctl/commands`、`ctl/kind` 是 `ENOENT`、寫 `ctl/file/path` 與建 `ctl/kind` 都 `EACCES` |
+| `iface` | 舊的 `__meta/` 不在（daemon 的目錄與 `procs/main/`）；`.aos/decl/aos` 有 `ctl/`、`procctl/`、`jsonpath`（與入口的 `description`；12-01 起沒有 `exec/`）；`.aos` 有 `decl/`、`kernel/`（0555）、`entry/` 與舊名 `exec`、`interfaces`（指到 `decl` 的 symlink，經它讀到的一樣；每隻 `procs/<名>/.aos` 也是，只是沒有 `entry/`）；`ctl/` 只有 `file/`、沒有 `kind`（12-01）；`ctl/file/` 有 `path`（ctl，指得到）、`busy`（EBUSY）、`error`（`status aos_ctl_error`，`status` 有那行）；`procctl/` 只有 `commands`（六個，含 restart-init）；每個字 ctl 都認得、沒列的是 `CommandUnknown`；`jsonpath` 空檔；夾 0555、檔 0444，寫四個宣告檔、建夾、建檔（含 `ctl/kind`）、刪都 `EACCES`；每隻 `procs/<名>/.aos/decl/aos/proc` 空檔；init 從 `/aos` 讀得到 `ctl/file/` 三個檔與 `procctl/commands`（經舊名也讀得到 `ctl/file/path`）、`ctl/kind` 是 `ENOENT`、寫 `ctl/file/path` 與建 `ctl/kind` 都 `EACCES` |
 | `oldlinux` | ABI 小於 6：`status` 有 `landlock_warning`、緊接在 `landlock_abi` 後、提到 6.12 與三種風險、stderr 也記了；ABI 6 以上沒有這行 |
 | `beneath` | 見「設定檔」的 `beneath`：夾裡、夾裡的 symlink、SRC＝beneath、beneath `/` 都 done；`ns.json` 有 `beneath` 與 `real`、文字 `ns` 照舊；三種帶出去的 symlink `EIO … leads out of`、不留夾；不寫 beneath 照跟 symlink；magic link；beneath 不在；五種寫錯 `ConfigBad` |
 | `real` | init 的 bind 都有 `real`、`locked` 也有、tmpfs／proc／dev／aos 沒有、cgroup 那筆是 `status` 的 `cgroup`；經 symlink 的 bind、overlay 每層解開；`ctl mount` 經 symlink 的新那筆有 `real`、`by` mount；重量表後舊的不變 |
@@ -1207,7 +1231,7 @@ aos-run CMD --kernel $AOS_ROOT/procs/<名>
 
 ## 【擬】（不清楚時選保守的，之後可改）
 
-- **入口（11-30 T3，【擬】(使用者 11-30「都先按推薦」「做」；可以單獨撤)）**，細節見「入口：`.aos/exec` 與 `procs/<名>/.aos/exec`」：入口是靜態連結的 C 程式、daemon 讀進記憶體擺出來；前景、交呼叫者自己的 stdin/stdout/stderr（`.aos/entry/stdio`＋設定的 `stdio` 鍵；普通檔、管子這類經 daemon 開的管子由入口轉（審查 M1、審查第二輪；`/dev/stdout` 這類照用、SIGPIPE 照常），daemon 收來的 fd 只收 socket、終端機、`/dev/null` 一類；呼叫者那邊寫不進去時印一行、CMD 退 0 的改退 1；沒有 cgroup 時 CMD 結束後最多再抄 2 秒；stdin 是普通檔時把沒讀到的還回去；交 fd 的連線在 `start` 之後斷了就殺那隻，審查 L5）、125＝沒起、128＋N＝訊號；最上層的設定是 daemon 設定的 `exec_template` 或呼叫者的 `AOS_EXEC_CONFIG`，兩個都沒有就拒；`procs/<名>/` 的不用設定；名字 `exec-<pid>-<亂數>`；結束後 `forget -k`；不帶 `/` 的 CMD 在呼叫者這邊的 `/usr/local/bin:/usr/bin:/bin` 找；同時最多 64 組 fd 在等、60 秒過期。
+- **入口（11-30 T3，【擬】(使用者 11-30「都先按推薦」「做」；可以單獨撤)）**，細節見「入口：`.aos/kernel/exec` 與 `procs/<名>/.aos/kernel/exec`」：入口是靜態連結的 C 程式、daemon 讀進記憶體擺出來；前景、交呼叫者自己的 stdin/stdout/stderr（`.aos/entry/stdio`＋設定的 `stdio` 鍵；普通檔、管子這類經 daemon 開的管子由入口轉（審查 M1、審查第二輪；`/dev/stdout` 這類照用、SIGPIPE 照常），daemon 收來的 fd 只收 socket、終端機、`/dev/null` 一類；呼叫者那邊寫不進去時印一行、CMD 退 0 的改退 1；沒有 cgroup 時 CMD 結束後最多再抄 2 秒；stdin 是普通檔時把沒讀到的還回去；交 fd 的連線在 `start` 之後斷了就殺那隻，審查 L5）、125＝沒起、128＋N＝訊號；最上層的設定是 daemon 設定的 `exec_template` 或呼叫者的 `AOS_EXEC_CONFIG`，兩個都沒有就拒；`procs/<名>/` 的不用設定；名字 `exec-<pid>-<亂數>`；結束後 `forget -k`；不帶 `/` 的 CMD 在呼叫者這邊的 `/usr/local/bin:/usr/bin:/bin` 找；同時最多 64 組 fd 在等、60 秒過期。
 - 設定檔的格式（json 鍵、天空每條一個 JSON 物件的寫法、`uid` 的意思、`locks` 的樣子）。
 - `start` 的路徑是起 daemon 那一層看到的絕對路徑（init 住在自己的天空裡，未必知道那些路徑）。
 - 天空表一行的寫法（`種類 來源 位置 ro|rw [locked]`），從 mountinfo 量、對回設定。
@@ -1282,7 +1306,7 @@ aos-run CMD --kernel $AOS_ROOT/procs/<名>
 - `run.py`：某組拋例外時先收掉它起了還在跑的 daemon（SIGTERM、10 秒後 SIGKILL）、印一行 `NOTE`（不算一條測試）；`nest` 的「什麼都沒留下」照舊看全部（不只看自己起的），等待照舊 3 秒——查過不是等太短（見「測試」）。
 - **以下是 11-27 最小方案 #1、#2 與對照 Codex、srt 這一輪自己挑的**（使用者定的是：照 A、aos-daemon 照最小方案做；元表的夾改 `.aos`、裡面不加 `__`；最小方案第 5 節第 8 條「IPC namespace 每隻都開、不做開關」是 fable 擬、使用者照方案放行的）：
 - IPC namespace 每隻都開，init 與 `net host` 的也開；在 `unshare(CLONE_NEWNS)` 之後、開 network namespace 之前做；`locks` 多一行 `ipc: own ipc namespace (…)`；天空裡不另外掛 `/dev/mqueue`。
-- `.aos/interfaces/` 照搬舊的三樣，內容不變；舊的 `__meta` 不留（不做相容）。
+- 宣告夾（當時叫 `interfaces/`，12-01 改名 `decl/`）照搬舊的三樣，內容不變；舊的 `__meta` 不留（不做相容）。
 - 跟 Codex、srt 對照後加進擋單與沒加的，見 [vs-codex-srt.md](vs-codex-srt.md)。
 - **以下是 11-29 FUSE 不能當 overlay lower 這一輪自己挑的**（使用者定的是第 3 題甲：daemon 也拒 FUSE 當 lower）：
 - 只擋 FUSE（`fstatfs` 的 `f_type` 是 `FUSE_SUPER_MAGIC`，含 fuseblk），其他檔案系統照收（理由見「合併目錄」C）；看開好的 fd（解開 symlink 之後）；錯誤碼 `EPERM`、`start` 照舊是 `EIO StartFailed`；`fstatfs` 本身失敗也當 `StartFailed overlay lower …`。bind 與 `ctl mount` 不擋。

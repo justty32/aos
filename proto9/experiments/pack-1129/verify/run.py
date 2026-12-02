@@ -114,9 +114,9 @@ def must_build(out, *argv):
 
 
 def mklayer(root, desc, at=None, hide=None):
-    os.makedirs(os.path.join(root, ".aos", "interfaces", "aos"), exist_ok=True)
-    open(os.path.join(root, ".aos", "interfaces", "aos", "description"), "w").write(desc + "\n")
-    open(os.path.join(root, ".aos", "interfaces", "aos", "layer"), "w").close()
+    os.makedirs(os.path.join(root, ".aos", "decl", "aos"), exist_ok=True)
+    open(os.path.join(root, ".aos", "decl", "aos", "description"), "w").write(desc + "\n")
+    open(os.path.join(root, ".aos", "decl", "aos", "layer"), "w").close()
     if at:
         open(os.path.join(root, ".aos", "at"), "w").write(at + "\n")
     if hide:
@@ -195,7 +195,7 @@ class Fuse:
             self.proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=lg, stderr=lg)
         t = time.monotonic() + 5
         while time.monotonic() < t:
-            if pk.fs_type(self.mnt) == pk.FUSE_MAGIC and os.path.exists(os.path.join(self.mnt, ".aos", "interfaces", "aos", "description")):
+            if pk.fs_type(self.mnt) == pk.FUSE_MAGIC and os.path.exists(os.path.join(self.mnt, ".aos", "decl", "aos", "description")):
                 return self
             if self.proc.poll() is not None:
                 break
@@ -260,7 +260,7 @@ def fuse_part(x, tmp, tools):
             # live via --at
             pat = os.path.join(tmp, kind + "-at")
             must_build(pat, "--base", "/", "--at", "%s=%s" % (live, f.mnt), "--at", "/vtools=" + tools)
-            r = x.run(pat, "cat %s/vdata/f.txt; cat /.aos/layers/%s-mnt/interfaces/aos/description; grep ' %s ' /proc/self/mountinfo"
+            r = x.run(pat, "cat %s/vdata/f.txt; cat /.aos/layers/%s-mnt/decl/aos/description; grep ' %s ' /proc/self/mountinfo"
                       % (live, kind, live))
             rec["at_uid0"] = r["out"]
             check("%s --at, uid 0 proc: reads the file and the layer's .aos" % kind,

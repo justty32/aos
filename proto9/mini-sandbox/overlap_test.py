@@ -282,21 +282,21 @@ def q6_flatten():
     res = {}
     for name, ks in (("ten", ten), ("one", ["t/f/cg-flat"])):
         t0 = time.monotonic()
-        r = S.mini("m-cg-" + name, ks, env_dump([".aos/interfaces/aos/cgroup/flattened",
-                                                 ".aos/interfaces/aos/cgroup/layer"]) + S.check_argv(spec),
+        r = S.mini("m-cg-" + name, ks, env_dump([".aos/decl/aos/cgroup/flattened",
+                                                 ".aos/decl/aos/cgroup/layer"]) + S.check_argv(spec),
                    flags=("--no-auto-mask",))
         res[name] = (r.j or {}, first_json(r.out), time.monotonic() - t0)
     (a, da, ta), (b, db, tb) = res["ten"], res["one"]
     ok = abs(a.get("cpu_ratio", 9) - b.get("cpu_ratio", 0)) < 0.05 and a.get("forked") == b.get("forked") and \
         a.get("mem_end") == b.get("mem_end") == "killed by signal 9" and \
         abs(a.get("mem_reached_mb", 0) - b.get("mem_reached_mb", 999)) <= 20
-    record("m_cg_ten_vs_one", ok and (da.get(".aos/interfaces/aos/cgroup/flattened") or "").split() ==
+    record("m_cg_ten_vs_one", ok and (da.get(".aos/decl/aos/cgroup/flattened") or "").split() ==
            [str(i) for i in range(1, 11)],
            "10 layers flattened: cpu %s, forked %s, mem %s at %s MB, %.1fs (cell layer %s, flattened %s); 1 layer "
            "40%%/250M/45: cpu %s, forked %s, mem %s at %s MB, %.1fs" % (
                a.get("cpu_ratio"), a.get("forked"), a.get("mem_end"), a.get("mem_reached_mb"), ta,
-               (da.get(".aos/interfaces/aos/cgroup/layer") or "").strip(),
-               (da.get(".aos/interfaces/aos/cgroup/flattened") or "").strip(), b.get("cpu_ratio"), b.get("forked"),
+               (da.get(".aos/decl/aos/cgroup/layer") or "").strip(),
+               (da.get(".aos/decl/aos/cgroup/flattened") or "").strip(), b.get("cpu_ratio"), b.get("forked"),
                b.get("mem_end"), b.get("mem_reached_mb"), tb))
     d = os.path.join(BASE, "files")
     look = ("import json,os,ctypes;d=%r;o={}\n"
@@ -314,7 +314,7 @@ def q6_flatten():
     seen = {}
     for name, ks in (("table", ["t/f/mk1", "t/f/mk2", "t/f/mk3", "t/f/mk4"]), ("one", ["t/f/mk-one"])):
         r = S.mini("m-mask-" + name, ks, ["sh", "-c", 'python3 -I -c "$0"; exec "$@"', look] + env_dump(
-            [".aos/interfaces/aos/mask/paths", ".aos/interfaces/aos/mask/flattened"]) + S.check_argv({"lock": {}}),
+            [".aos/decl/aos/mask/paths", ".aos/decl/aos/mask/flattened"]) + S.check_argv({"lock": {}}),
             flags=("--no-auto-mask",))
         seen[name] = (first_json(r.out), [json.loads(l) for l in r.out.splitlines() if l.startswith("{")][1:2],
                       r.j or {})
@@ -323,11 +323,11 @@ def q6_flatten():
     want = {"secret": ["d"], "hole": "C", "file": "", "ro": "Read-only file system"}
     same = all(t.get(k) == o.get(k) == v for k, v in want.items())
     held = all(x != "ok" for x in t.get("umount", ["ok"]) + [t.get("remount_rw", "ok")])
-    decl = (td.get(".aos/interfaces/aos/mask/paths") or "").splitlines()
+    decl = (td.get(".aos/decl/aos/mask/paths") or "").splitlines()
     import bundle_test as B
     bad = B.lock_ok(tj)
     record("m_mask_table", same and held and not bad and len(decl) == 5 and decl[-1].startswith("absent ") and
-           (td.get(".aos/interfaces/aos/mask/flattened") or "").split() == ["1", "2", "3", "4"],
+           (td.get(".aos/decl/aos/mask/flattened") or "").split() == ["1", "2", "3", "4"],
            "4 mask kernels as one table vs 1 kernel with the same paths: %s vs %s; the agent undoing it: umount %s, "
            "remount rw %s, lock %s; declared %s" % (
                {k: t.get(k) for k in want}, {k: o.get(k) for k in want}, t.get("umount"), t.get("remount_rw"),
