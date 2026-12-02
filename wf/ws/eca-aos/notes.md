@@ -977,3 +977,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 12:2x 使用者（逐字）：「.in,.out這塊，幫我弄成decl，我想想...就用.aos/decl/util/dots/in還有/out吧」「副檔名感覺用dots不太對」→ 定：做成 decl、放 util/ 底下 in、out 各一；中段名字沒定，我推薦 suffix（備選 ext）。定了再寫 proto9/spec 第 44 條（第一節第 9 條後）＋agent-sock 擺宣告。
 - 12:3x 使用者（逐字）：「好，那就suffix」→ 定 .aos/decl/util/suffix/in、/out；寫進 proto9/spec 第 44 條（第一節第 9 條後）。agent-sock 還沒擺宣告，第二輪回來後的那一輪加。
 - 12:5x 第二輪回來、我重跑單元 30 項 OK，交了 737df56d4（bob 夾一輪 0 個檔案動作；save 1 個；autosave 閒置 0；kernel 那邊每次問腦約 47 個還在）。背景派 fable 只讀審 9a6c6c6b3＋737df56d4（~/.aos/scratch/review-agent-sock-1202/）。回來後：派 opus 修＋擺 util/suffix 兩個宣告＋（若使用者同意）bob 夾改不能寫、存檔放子夾。規範卡點 8 條記在 thinking 同份末節，先問使用者前三條（看權限的順序、socket 的寫是連線、投遞目標不在時不該自己造出來）。
+- 13:0x 使用者（逐字）：「等等，還是放X/.aos/decl/aos/util/suffix/in, out吧」→ 定，第 44 條改成 aos/util/suffix/in、out；agent-sock 擺宣告時用這個位置。

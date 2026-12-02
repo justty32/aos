@@ -205,3 +205,9 @@ eca-aos 推薦 `suffix`（Unix 自己就把檔名尾巴叫 suffix；`ext` 易讀
 6. **概念裡的例子 `echo "hello" >> bob/say`** 跟做出來的不一樣（做出來是工具 `say`＋投遞目標 `say.in`）。
 7. **預設不寫檔之後，「給你看的」幾乎只剩 `.aos/decl`**：要看對話得執行 `history.out`，「看」大多變成「用工具看」。
 8. 寫管道會改管道的修改時間（核心做的），所以「一輪 0 個檔案動作」對 `ask`、`say`、socket 成立，對 `say.in` 不算。
+
+## 宣告的位置改到 `aos/` 底下（12-02 午後）
+
+> 等等，還是放X/.aos/decl/aos/util/suffix/in, out吧
+
+→ **定**：`X/.aos/decl/aos/util/suffix/in`、`X/.aos/decl/aos/util/suffix/out`（前面「`.aos/decl/util/suffix/…`」被這條換掉）。`proto9/spec` 第 44 條跟著改。
