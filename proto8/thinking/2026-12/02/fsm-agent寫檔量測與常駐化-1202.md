@@ -145,3 +145,14 @@ eca-aos 答：照計畫 `ctl` 只能執行（工具，裡面連 `sock`），普�
 > 好，這不錯
 
 → **定**：第二輪加 `ctl.in`、`say.in` 兩個具名管道；`ctl` 這個名字維持只能執行。
+
+## `.out`（12-02 近中午）
+
+> 歐歐，那這樣的話，.out感覺就可以bob/history.out >> history.jsonl
+
+讀成（【擬】）：
+
+- 名字的尾巴說方向：**`X.in` 是往裡寫的（只能寫），`X.out` 是往外拿的**。
+- 照原話的寫法，`bob/history.out` 是被執行的那個（後面直接接 `>>`），所以 `history.out` 是一支只能執行的工具，執行它就把對話紀錄印出來，要存哪裡由叫的人自己導。跟 `ctl dump` 是同一件事的另一個名字。
+- 另一種做法是讀的具名管道（`cat bob/history.out >> history.jsonl`），照第 2 條那是「只能讀」。原話沒寫 `cat`，先照「執行」做。
+- 第二輪一起加 `history.out`、`state.out`；`ctl dump`、`ctl state` 照留。

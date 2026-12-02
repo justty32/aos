@@ -970,3 +970,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 11:3x 使用者（逐字）：「對，就是要這樣」→ save／dump／autosave／ctl 四細項與「沒 save 當掉全沒」記定（thinking 同節）。等做的那隻回來 → 派第二輪改成預設不寫檔＋ctl。
 - 11:4x 使用者（逐字）：「話說ctl是可執行和可寫入的？」→ 我答：照計畫 ctl 只能執行（工具），寫入走 sock；普通檔做不到同名兩種。想用 echo 寫就加 FIFO（ctl.in、say.in，只送不回；agent 當掉時寫的人會卡住）；同名兩種都收要 FUSE。打算第二輪一起加 FIFO【擬】，等他說不要才拿掉。另：sock 的權限設成只有讀寫、不帶 x，照第 2 條才讀得對。
 - 11:5x 使用者（逐字）：「好，這不錯」→ 定：第二輪加 ctl.in、say.in 具名管道，ctl 維持只能執行（thinking 同份末節）。
+- 11:5x 使用者（逐字）：「歐歐，那這樣的話，.out感覺就可以bob/history.out >> history.jsonl」→ 【擬】X.in 往裡寫、X.out 往外拿；history.out 照原話是被執行的（只能執行的工具，印對話紀錄），第二輪加 history.out、state.out，ctl dump／state 照留。跟他確認「執行」還是「cat 讀」。
