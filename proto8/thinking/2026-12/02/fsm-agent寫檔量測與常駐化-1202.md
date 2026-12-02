@@ -511,6 +511,6 @@ eca-aos 的讀法（【擬】）：
 
 > 具體要不要做，應該寫在def那邊
 
-→ **定**（改掉上面第 5 點「有宣告才做」，那句寫反了）：宣告是「我有做」的告示，個體做了才寫；要不要做寫在定義。寫進頂層 [`spec/README.md`](../../../../spec/README.md) 第 4 條。用在這裡：堆著等、讀存檔這兩樣的開關放在 `--def` 的定義檔（鍵名【擬】`"away": {"spool": true, "read": true}`，預設都不做）；agent 照定義做了，才寫出 `aos/agent/away/spool`、`aos/agent/away/save` 兩個宣告。「沒在跑時工具本身放哪」那一題使用者還沒回。
+→ **定**（改掉上面第 5 點「有宣告才做」，那句寫反了）：宣告是「我有做」的告示，個體做了才寫；要不要做寫在定義。先寫成頂層 `spec/README.md` 第 4 條；使用者接著說「這個宣告這塊，弄成概念」→ 搬到頂層 [`spec/concept.md`](../../../../spec/concept.md)「定義與宣告」一節，規範那條拿掉。用在這裡：堆著等、讀存檔這兩樣的開關放在 `--def` 的定義檔（鍵名【擬】`"away": {"spool": true, "read": true}`，預設都不做）；agent 照定義做了，才寫出 `aos/agent/away/spool`、`aos/agent/away/save` 兩個宣告。「沒在跑時工具本身放哪」那一題使用者還沒回。
 
 第六輪交件 be490afa6（我重跑單元 68 項 OK）。接著同時派出：第七輪 opus 照 `架構.md` 拆檔（core／parts／client.py、事件、登記表、閘與 `ctl pause`／`resume`、用量、`parts/README.md`；行為不變）；fable 只讀審第四～六輪（讀交件當下的快照 `~/.aos/scratch/review3-agent-sock-1202/snapshot/`）。
