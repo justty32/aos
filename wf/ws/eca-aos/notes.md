@@ -971,3 +971,6 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 11:4x 使用者（逐字）：「話說ctl是可執行和可寫入的？」→ 我答：照計畫 ctl 只能執行（工具），寫入走 sock；普通檔做不到同名兩種。想用 echo 寫就加 FIFO（ctl.in、say.in，只送不回；agent 當掉時寫的人會卡住）；同名兩種都收要 FUSE。打算第二輪一起加 FIFO【擬】，等他說不要才拿掉。另：sock 的權限設成只有讀寫、不帶 x，照第 2 條才讀得對。
 - 11:5x 使用者（逐字）：「好，這不錯」→ 定：第二輪加 ctl.in、say.in 具名管道，ctl 維持只能執行（thinking 同份末節）。
 - 11:5x 使用者（逐字）：「歐歐，那這樣的話，.out感覺就可以bob/history.out >> history.jsonl」→ 【擬】X.in 往裡寫、X.out 往外拿；history.out 照原話是被執行的（只能執行的工具，印對話紀錄），第二輪加 history.out、state.out，ctl dump／state 照留。跟他確認「執行」還是「cat 讀」。
+- 12:0x 第一版回來：proto9/experiments/agent-sock-1202/ 交了 9a6c6c6b3（單元 19 項我重跑 OK；一輪 bob 夾 4 個檔案動作〔fsm 66〕、kernel 那邊 94〔aos-llm ask 的回信信箱在 kernel 夾〕；閒置 0 寫入 0 CPU；ask 直走 socket 0.8 ms、經工具約 60 ms＝起 python3）。未審、沒接真模型；kill -9 時 aos-llm 子行程不會跟著死。它回報的規範卡點：socket 是「能寫」但不能 echo >>（要 connect，第 3 條「用附加」不適用）；同帳號時權限分不出給你看的與投遞目標；能執行的一定也能讀（建議：有 x 看 x、socket 看 w、r 只在沒 x 沒 w 時算給你看的）；ask 是工具但事是 agent 做的。→ 之後跟使用者談第 2、3 條的措辭。
+- 12:0x 背景派第二輪 opus（不 commit）：預設不寫檔、ctl 工具（save／dump／autosave／state／stop，拿掉獨立的 state、stop）、say.in／ctl.in 具名管道、history.out／state.out、PDEATHSIG、description 更新、重量。回來後：我看 diff 交件 → 派 fable 只讀審 9a6c6c6b3＋第二輪。
+- 12:1x 使用者（逐字）：「對，就是執行的那種。」→ 定：X.out＝執行就印出來的工具、X.in＝往裡寫（thinking 同份）。第二輪本來就照這個做，不用改任務。
