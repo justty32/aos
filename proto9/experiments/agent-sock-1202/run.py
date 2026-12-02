@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""run.py - run everything for agent-sock-1202: unit tests, in-process latency bench, and (with --e2e) the aos-llm end-to-end run."""
+"""run.py - run everything for agent-sock-1202: unit tests, in-process latency bench, and (with --e2e) the end-to-end run against fakellm.py."""
 import argparse
 import asyncio
 import json
@@ -13,7 +13,8 @@ import threading
 import time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
-S = os.path.expanduser("~/.aos/scratch/agent-sock-1202")
+S = os.path.expanduser("~/.aos/scratch/agent-sock-1202/round3")
+sys.dont_write_bytecode = True                        # no __pycache__ in the repo
 sys.path.insert(0, HERE)
 import agentd  # noqa: E402
 
@@ -77,6 +78,10 @@ def bench(n):
         names = sorted(os.listdir(d))
         raw({"op": "ctl", "cmd": "stop"})
         th.join(10)
+        for root, dirs, files in os.walk(d):          # the agent leaves its directory read-only
+            os.chmod(root, 0o700)
+            for x in dirs:
+                os.chmod(os.path.join(root, x), 0o700)
         for k, v in res.items():
             print("%-38s %.3f" % (k, statistics.median(v) * 1000))
         print("%-38s %s" % ("bob after bench (nothing saved)", " ".join(names)))
@@ -84,17 +89,18 @@ def bench(n):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--e2e", action="store_true", help="also run e2e.py (needs ~/.aos/scratch/agent-sock-1202/home)")
+    ap.add_argument("--e2e", action="store_true", help="also run e2e.py (agent as its own process against fakellm.py)")
     ap.add_argument("--n", type=int, default=50)
     a = ap.parse_args()
     sys.stdout.reconfigure(line_buffering=True)
-    r = subprocess.run([sys.executable, os.path.join(HERE, "test_agentd.py")], timeout=600)
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    r = subprocess.run([sys.executable, os.path.join(HERE, "test_agentd.py")], timeout=900, env=env)
     print("== bench (in-process fake brain)")
     bench(a.n)
     rc = r.returncode
     if a.e2e:
-        print("== e2e (aos-llm + fake-brain llm kernel)")
-        rc = rc or subprocess.run([sys.executable, os.path.join(HERE, "e2e.py")], timeout=900).returncode
+        print("== e2e (agentd process + fakellm.py over HTTP)")
+        rc = rc or subprocess.run([sys.executable, os.path.join(HERE, "e2e.py")], timeout=900, env=env).returncode
     print("SUMMARY unit tests %s%s" % ("OK" if r.returncode == 0 else "FAILED", "" if not a.e2e else
                                        ", e2e %s" % ("OK" if rc == 0 else "FAILED")))
     return rc

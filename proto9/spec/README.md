@@ -115,7 +115,7 @@
 > 來源（使用者 12-02，逐字）：「歐歐，那這樣的話，.out感覺就可以bob/history.out >> history.jsonl」「對，就是執行的那種。」
 > 來源（使用者 12-02，逐字）：「.in,.out這塊，幫我弄成decl，我想想...就用.aos/decl/util/dots/in還有/out吧」「副檔名感覺用dots不太對」「好，那就suffix」「等等，還是放X/.aos/decl/aos/util/suffix/in, out吧」
 
-現在照這條做的程式：還沒有（[agent-sock-1202](../experiments/agent-sock-1202/README.md) 第二輪有 `say.in`、`ctl.in`、`history.out`、`state.out`，宣告還沒擺）。
+現在照這條做的程式：[agent-sock-1202](../experiments/agent-sock-1202/README.md)（第三輪起擺兩個宣告；`say.in`、`ctl.in` 是只能寫的具名管道，`history.out`、`state.out` 是只能執行的工具）。
 
 ---
 

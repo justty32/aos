@@ -1,41 +1,64 @@
 #!/usr/bin/env python3
 # say - tool of a resident agent (agentd.py): connects to the agent's sock next to this file, sends one request.
 # agentd.py copies this file into the agent's directory as say, ask, ctl, history.out and state.out
-# (read+execute only), changing the TOOL line.
-# Exit: 0 ok, 1 the agent answered with an error, 2 usage, 3 agent not reachable, 4 connection closed before the final line.
-import json
-import os
-import socket
+# (owner read+execute only), changing the TOOL line and the first line (python3 -I). Reads no environment variables.
+# Exit: 0 ok, 1 the agent answered with an error, 2 usage, 3 agent not reachable, 4 connection closed before the
+# final line, 5 local trouble (stdin unreadable, stdout broken other than a closed pipe, own location unknown),
+# 130 interrupted.
 import sys
+if sys.path and not sys.flags.isolated:
+    del sys.path[0]                        # never import from the agent's directory (e.g. a json.py dropped there)
+import json  # noqa: E402
+import os  # noqa: E402
+import socket  # noqa: E402
 
 TOOL = "say"
-HERE = os.path.dirname(os.path.realpath(__file__))
+MAX_LINE = 1048576
 USAGE = {
-    "say": "usage: say [-v] TEXT...  (or TEXT on stdin)\nDeliver a message to the agent; prints its id once accepted.",
-    "ask": "usage: ask [-v] TEXT...  (or TEXT on stdin)\nDeliver a message and wait for the agent's final answer; "
-           "prints it. -v: progress lines on stderr.",
-    "ctl": "usage: ctl save | dump | state | stop | autosave SECONDS | autosave off\n"
+    "say": "usage: say [-v] [--] TEXT...  (or TEXT on stdin)\nDeliver a message to the agent; prints its id once "
+           "accepted.",
+    "ask": "usage: ask [-v] [--] TEXT...  (or TEXT on stdin)\nDeliver a message and wait for the agent's final "
+           "answer; prints it. -v: progress lines on stderr.",
+    "ctl": "usage: ctl save | dump | state | cancel | stop | autosave SECONDS | autosave off\n"
            "  save      write the save file now (the agent reads it back when it starts again)\n"
            "  dump      print the conversation as JSONL on stdout (nothing is written to disk)\n"
            "  autosave  save every SECONDS, only when there is something new; off turns it off\n"
            "  state     print one JSON line: what the agent is doing now\n"
+           "  cancel    abort the current turn; queued messages still run\n"
            "  stop      shut the agent down (the current turn is aborted); returns when it has stopped",
     "history.out": "usage: history.out\nPrint the conversation as JSONL on stdout (same as ctl dump).",
     "state.out": "usage: state.out\nPrint one JSON line: what the agent is doing now (same as ctl state).",
 }
 
 
+class StdoutGone(Exception):
+    pass
+
+
 def die(code, msg):
-    sys.stderr.write("%s: error: %s\n" % (TOOL, msg))
-    sys.exit(code)
-
-
-def connect():
-    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    path = os.path.join(HERE, "sock")
-    old = os.open(".", os.O_RDONLY | os.O_DIRECTORY)
     try:
-        os.chdir(HERE)                     # relative name: unix socket paths are limited to 107 bytes
+        sys.stderr.write("%s: error: %s\n" % (TOOL, msg))
+        sys.stderr.flush()
+    except Exception:
+        pass
+    raise SystemExit(code)
+
+
+def out(text):
+    """Write to stdout; a reader that went away (history.out | head) is not an error."""
+    try:
+        sys.stdout.buffer.write(text.encode("utf-8", "replace"))
+    except BrokenPipeError:
+        raise StdoutGone()
+    except OSError as e:
+        die(5, "cannot write to stdout: %s" % e.strerror)
+
+
+def connect(here):
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    path = os.path.join(here, "sock")
+    try:
+        os.chdir(here)                     # relative name: unix socket paths are limited to 107 bytes
         s.connect("sock")
     except FileNotFoundError:
         die(3, "the agent is not running (no %s)" % path)
@@ -45,21 +68,46 @@ def connect():
         die(3, "no permission to connect to %s" % path)
     except OSError as e:
         die(3, "cannot connect to %s: %s" % (path, e.strerror))
-    finally:
-        os.fchdir(old)
-        os.close(old)
     return s
 
 
 def main():
     args = sys.argv[1:]
-    if "-h" in args or "--help" in args:
-        print(USAGE[TOOL])
-        return 0
-    verbose = "-v" in args
-    args = [a for a in args if a != "-v"]
+    verbose = False
+    while args and args[0].startswith("-") and args[0] != "-":   # options only before the text
+        a = args.pop(0)
+        if a == "--":
+            break
+        if a in ("-h", "--help"):
+            out(USAGE[TOOL] + "\n")
+            return 0
+        if a == "-v" and TOOL in ("say", "ask"):
+            verbose = True
+            continue
+        die(2, "unknown option %s (put -- before text that starts with -)\n%s" % (a, USAGE[TOOL]))
+    for a in args:
+        try:
+            a.encode("utf-8")
+        except UnicodeEncodeError:
+            die(2, "an argument is not valid UTF-8 text")
+    try:
+        here = os.path.dirname(os.path.realpath(__file__))
+    except OSError as e:
+        die(5, "cannot find where this tool lives: %s" % e.strerror)
     if TOOL in ("say", "ask"):
-        text = " ".join(args) if args else ("" if sys.stdin.isatty() else sys.stdin.read())
+        if args:
+            text = " ".join(args)
+        elif sys.stdin is None or sys.stdin.isatty():
+            die(2, "nothing to send\n" + USAGE[TOOL])
+        else:
+            try:
+                data = sys.stdin.buffer.read()
+            except OSError as e:
+                die(5, "cannot read stdin: %s" % e.strerror)
+            try:
+                text = data.decode("utf-8")
+            except UnicodeDecodeError:
+                die(2, "stdin is not valid UTF-8 text")
         if not text.strip():
             die(2, "nothing to send\n" + USAGE[TOOL])
         req = {"op": TOOL, "text": text}
@@ -72,18 +120,20 @@ def main():
             die(2, "no arguments expected\n" + USAGE[TOOL])
         req = {"op": "ctl", "cmd": "dump" if TOOL == "history.out" else "state"}
     cmd = req.get("cmd", "").split()[:1]
-    s = connect()
-    out = sys.stdout
+    s = connect(here)
+    final = None
     try:
-        s.sendall((json.dumps(req, ensure_ascii=False) + "\n").encode())
-        final = None
+        try:
+            s.sendall((json.dumps(req, ensure_ascii=False) + "\n").encode("utf-8"))
+        except (BrokenPipeError, ConnectionResetError):
+            pass                           # e.g. a request over MAX_LINE: the agent answered and closed; read it
         for line in s.makefile("rb"):
             try:
                 obj = json.loads(line)
             except ValueError:
                 die(4, "the agent sent a line that is not JSON: %r" % line[:200])
             if "dump" in obj:
-                out.write(json.dumps(obj["dump"], ensure_ascii=False) + "\n")
+                out(json.dumps(obj["dump"], ensure_ascii=False) + "\n")
                 continue
             if "event" in obj:
                 if verbose:
@@ -91,36 +141,65 @@ def main():
                 continue
             final = obj
             break
-    except ConnectionError as e:
-        die(4, "connection to the agent broke: %s" % e.strerror)
+    except (ConnectionError, socket.timeout) as e:
+        die(4, "connection to the agent broke: %s" % (getattr(e, "strerror", None) or e))
     finally:
         s.close()
     if final is None:
         die(4, "the connection closed before the agent answered (it stopped or died; the message may be lost)")
     if not final.get("ok"):
         if cmd == ["stop"] and final.get("status") == "stopping":
-            print("stopping")
+            out("stopping\n")
             return 0
-        die(1, "%s: %s" % (final.get("status"), final.get("msg") or final.get("error")))
+        label = final.get("error") if final.get("status") == "error" else final.get("status")
+        die(1, "%s: %s" % (label, final.get("msg") or final.get("error")))
     if TOOL == "say":
-        print(final.get("id"))
+        out("%s\n" % final.get("id"))
     elif TOOL == "ask":
-        answer = final.get("answer") or ""
-        out.write(answer if answer.endswith("\n") else answer + "\n")
+        answer = final.get("answer")
+        if not isinstance(answer, str):
+            answer = "" if answer is None else json.dumps(answer, ensure_ascii=False)
+        out(answer if answer.endswith("\n") else answer + "\n")
     elif cmd == ["state"]:
-        print(json.dumps(final, ensure_ascii=False))
+        out(json.dumps(final, ensure_ascii=False) + "\n")
     elif cmd == ["stop"]:
-        print("stopped" + (" (saved first)" if final.get("saved") else ""))
+        out("stopped" + (" (saved first)" if final.get("saved") else "") + "\n")
     elif final.get("text"):
-        print(final["text"])
+        out(final["text"] + "\n")
     return 0
+
+
+def quiet_stdout():
+    try:
+        fd = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(fd, sys.stdout.fileno())
+    except OSError:
+        pass
 
 
 if __name__ == "__main__":
     try:
-        sys.exit(main())
+        code = main()
+        sys.stdout.flush()
+    except StdoutGone:
+        code = 0
+        quiet_stdout()
+    except BrokenPipeError:                # the final flush hit a reader that went away
+        code = 0
+        quiet_stdout()
     except KeyboardInterrupt:
-        die(130, "interrupted; a message already accepted stays queued (see ctl state)")
-    except BrokenPipeError:                # e.g. history.out | head
-        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
-        sys.exit(0)
+        try:
+            sys.stderr.write("%s: error: interrupted; a message already accepted stays queued (see ctl state)\n"
+                             % TOOL)
+        except Exception:
+            pass
+        code = 130
+    except SystemExit as e:
+        code = e.code
+        try:
+            sys.stdout.flush()
+        except BrokenPipeError:
+            quiet_stdout()
+        except OSError:
+            pass
+    sys.exit(code)

@@ -1,0 +1,19 @@
+# python3 real.py --llm-url http://localhost:4000/v1 --model chatgpt-gpt-6-luna   (all five steps)
+[PASS] 1 plain ask  1.10 s  1 model calls  (finish_reason=stop, message keys=['content', 'role'])
+    answer: "pong"
+[PASS] 2 shell tool  4.58 s  2 model calls  (tools used: ['shell']; uname -r here: 6.6.114.1-microsoft-standard-WSL2)
+    answer: "6.6.114.1-microsoft-standard-WSL2"
+[PASS] 3 write + read  4.10 s  3 model calls  (tools used: ['write', 'read']; note.txt = 'hello from bob')
+    answer: "hello from bob"
+[PASS] 4 save, kill -9, restart, recall  1.63 s  1 model calls  (restored turns/messages [3, 12]; saved 2395 bytes)
+    answer: "6.6.114.1-microsoft-standard-WSL2"
+[PASS] 5a ctl cancel during a call  0.00 s  1 model calls  (the asker got: cancelled; last message kept: '[agentd] Turn 5 ended without an answer: cancelled: the turn was cancelled before it finished. The messages above in thi')
+    answer: "cancelled turn 5"
+[PASS] 5b ctl stop during a call  0.05 s  1 model calls  (exit code 0; the asker got: stopped)
+    answer: {"ok": true, "status": "stopped", "dropped": [], "saved": false}
+SUMMARY 6/6 steps passed, 9 model calls
+
+# after the shell-tool change: python3 real.py ... --steps 2
+[PASS] 2 shell tool  3.96 s  2 model calls  (tools used: ['shell']; uname -r here: 6.6.114.1-microsoft-standard-WSL2)
+    answer: "6.6.114.1-microsoft-standard-WSL2"
+SUMMARY 1/1 steps passed, 2 model calls

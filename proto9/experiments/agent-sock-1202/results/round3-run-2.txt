@@ -1,0 +1,52 @@
+test_cancel_keeps_queue_and_work (__main__.TestHttpBrain.test_cancel_keeps_queue_and_work) ... ok
+test_https (__main__.TestHttpBrain.test_https) ... ok
+test_jline_cannot_raise (__main__.TestHttpBrain.test_jline_cannot_raise) ... ok
+test_reply_shapes (__main__.TestHttpBrain.test_reply_shapes) ... ok
+test_surrogate_in_request_text (__main__.TestHttpBrain.test_surrogate_in_request_text) ... ok
+test_unreachable_and_timeout (__main__.TestHttpBrain.test_unreachable_and_timeout) ... ok
+test_config_needs_url_and_model (__main__.TestLayout.test_config_needs_url_and_model) ... ok
+test_layout_and_permissions (__main__.TestLayout.test_layout_and_permissions) ... ok
+test_refuses_foreign_or_open_directory (__main__.TestLayout.test_refuses_foreign_or_open_directory) ... ok
+test_broken_stderr (__main__.TestLifecycle.test_broken_stderr) ... ok
+test_not_a_socket_is_left_alone (__main__.TestLifecycle.test_not_a_socket_is_left_alone) ... ok
+test_second_instance_refused (__main__.TestLifecycle.test_second_instance_refused) ... ok
+test_shutdown_completes_when_dir_is_unreachable (__main__.TestLifecycle.test_shutdown_completes_when_dir_is_unreachable) ... ok
+test_sigkill_leaves_no_child (__main__.TestLifecycle.test_sigkill_leaves_no_child) ... ok
+test_signals_during_model_call_and_tool_always_exit (__main__.TestLifecycle.test_signals_during_model_call_and_tool_always_exit) ... ok
+test_stale_socket (__main__.TestLifecycle.test_stale_socket) ... ok
+test_stop_aborts_turn_and_drops_queue (__main__.TestLifecycle.test_stop_aborts_turn_and_drops_queue) ... ok
+test_zero_file_ops_across_turns (__main__.TestNoWrites.test_zero_file_ops_across_turns) ... ok
+test_ctl_in_delivery_and_refusals (__main__.TestPipes.test_ctl_in_delivery_and_refusals) ... ok
+test_idle_cpu_and_threads_with_pipes_open (__main__.TestPipes.test_idle_cpu_and_threads_with_pipes_open) ... ok
+test_leftover_pipe_on_start (__main__.TestPipes.test_leftover_pipe_on_start) ... ok
+test_over_long_line_without_newline_does_not_eat_the_next (__main__.TestPipes.test_over_long_line_without_newline_does_not_eat_the_next) ... ok
+test_say_in_delivery (__main__.TestPipes.test_say_in_delivery) ... ok
+test_autosave_only_when_dirty (__main__.TestSave.test_autosave_only_when_dirty) ... ok
+test_autosave_option_and_saved_on_every_clean_stop (__main__.TestSave.test_autosave_option_and_saved_on_every_clean_stop) ... ok
+test_half_written_broken_and_old_save_files (__main__.TestSave.test_half_written_broken_and_old_save_files) ... ok
+test_no_save_restart_starts_empty (__main__.TestSave.test_no_save_restart_starts_empty) ... ok
+test_save_kill_restart_restores (__main__.TestSave.test_save_kill_restart_restores) ... ok
+test_failed_turns_keep_their_work (__main__.TestToolLoop.test_failed_turns_keep_their_work) ... ok
+test_shell_read_write_edit (__main__.TestToolLoop.test_shell_read_write_edit) ... ok
+test_shell_timeout_cap_fifo_and_background (__main__.TestToolLoop.test_shell_timeout_cap_fifo_and_background) ... ok
+test_malformed_requests_and_idle_connections (__main__.TestTools.test_malformed_requests_and_idle_connections) ... ok
+test_out_tools_and_closed_stdout (__main__.TestTools.test_out_tools_and_closed_stdout) ... ok
+test_reply_on_same_connection (__main__.TestTools.test_reply_on_same_connection) ... ok
+test_say_ask_ctl_tools (__main__.TestTools.test_say_ask_ctl_tools) ... ok
+test_state_answers_during_slow_model_call (__main__.TestTools.test_state_answers_during_slow_model_call) ... ok
+test_three_concurrent_asks_in_order (__main__.TestTools.test_three_concurrent_asks_in_order) ... ok
+test_tool_arguments_and_input (__main__.TestTools.test_tool_arguments_and_input) ... ok
+test_tools_from_odd_places (__main__.TestTools.test_tools_from_odd_places) ... ok
+
+----------------------------------------------------------------------
+Ran 39 tests in 37.522s
+
+OK
+== bench (in-process fake brain)
+ask raw socket median ms (n=50)        1.098
+ask tool median ms (n=50)              46.228
+state raw socket median ms (n=50)      0.368
+state.out tool median ms (n=50)        45.550
+say.in write -> turn start ms (n=50)   0.161
+bob after bench (nothing saved)        .aos ask ctl ctl.in history.out save say say.in sock state.out
+SUMMARY unit tests OK

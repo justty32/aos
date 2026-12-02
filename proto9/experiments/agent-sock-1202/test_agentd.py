@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""test_agentd.py - unit tests for agentd.py: in-process fake brain, plus subprocess runs with a fake aos-llm script."""
+"""test_agentd.py - unit tests for agentd.py: in-process fake brain, a local fake /chat/completions server, subprocess runs."""
 import asyncio
 import json
 import os
 import shutil
 import signal
 import socket
+import ssl
 import stat
 import subprocess
 import sys
@@ -15,36 +16,16 @@ import time
 import unittest
 
 HERE = os.path.dirname(os.path.realpath(__file__))
+sys.dont_write_bytecode = True                        # no __pycache__ in the repo
 sys.path.insert(0, HERE)
 import agentd  # noqa: E402
+import fakellm  # noqa: E402
 
 agentd.log = lambda msg: None                         # keep the in-process agent quiet
 
-SCRATCH = os.environ.get("AGENT_SOCK_SCRATCH", os.path.expanduser("~/.aos/scratch/agent-sock-1202"))
-
-# A stand-in for aos-llm: reads the body, answers "fake: <last user text>"; "SLOW" in the text = sleep 30 s first;
-# "FAIL" = exit 1 like an aos-llm error; "SHELL" = ask for the shell tool to start two background sleeps and write
-# their pids to ./pids, then wait (answers "after tool" once the tool result comes back). Bodies go to $FAKE_LLM_LOG.
-FAKE_AOS_LLM = r'''#!/usr/bin/env python3
-import json, os, sys, time
-assert sys.argv[1:] == ["ask"], sys.argv
-body = json.load(sys.stdin)
-with open(os.environ["FAKE_LLM_LOG"], "a") as f:
-    f.write(json.dumps({"body": body, "kernel": os.environ.get("AOS_LLM_KERNEL"), "pid": os.getpid()}) + "\n")
-msgs = body["request"]["messages"]
-text = [m for m in msgs if m["role"] == "user"][-1]["content"]
-if msgs[-1]["role"] == "tool":
-    print(json.dumps({"role": "assistant", "content": "after tool"})); sys.exit(0)
-if "SHELL" in text:
-    cmd = "sleep 300 & echo $! > pids; sleep 301 & echo $! >> pids; wait"
-    print(json.dumps({"role": "assistant", "content": None, "tool_calls": [{"id": "s", "type": "function",
-          "function": {"name": "shell", "arguments": json.dumps({"command": cmd})}}]})); sys.exit(0)
-if "SLOW" in text:
-    time.sleep(30)
-if "FAIL" in text:
-    sys.stderr.write("aos-llm: error: EndpointFailed fake failure\n"); sys.exit(1)
-print(json.dumps({"role": "assistant", "content": "fake: " + text}))
-'''
+SCRATCH = os.path.expanduser("~/.aos/scratch/agent-sock-1202/round3/ut")
+ENV = {k: v for k, v in os.environ.items() if k not in ("OPENAI_BASE_URL", "OPENAI_API_KEY", "AOS_AGENT_MODEL")}
+ENV["PYTHONDONTWRITEBYTECODE"] = "1"
 
 
 def request(d, obj, raw=None, timeout=10):
@@ -69,10 +50,16 @@ def dump(d):
     return [x["dump"] for x in ctl(d, "dump") if "dump" in x]
 
 
+def users(d):
+    return [r["msg"]["content"] for r in dump(d) if r["msg"]["role"] == "user"]
+
+
 def leftovers(tmp):
     """PIDs of processes whose command line mentions tmp."""
     pids = []
     for pid in filter(str.isdigit, os.listdir("/proc")):
+        if int(pid) == os.getpid():
+            continue
         try:
             with open("/proc/%s/cmdline" % pid, "rb") as f:
                 if tmp.encode() in f.read():
@@ -80,6 +67,16 @@ def leftovers(tmp):
         except OSError:
             pass
     return pids
+
+
+def wipe(d):
+    """rm -rf for a tree with read-only directories."""
+    for root, dirs, files in os.walk(d):
+        os.chmod(root, 0o700)
+        for n in dirs:
+            if not os.path.islink(os.path.join(root, n)):
+                os.chmod(os.path.join(root, n), 0o700)
+    shutil.rmtree(d)
 
 
 def slurp(path):
@@ -105,9 +102,11 @@ def wait_for(pred, secs=5, what="condition"):
     raise AssertionError("timed out waiting for %s" % what)
 
 
-def wait_up(d, secs=10):
+def wait_up(d, secs=10, proc=None):
     end = time.monotonic() + secs
     while time.monotonic() < end:
+        if proc is not None and proc.poll() is not None:
+            raise AssertionError("agent exited with %s" % proc.returncode)
         try:
             return state(d)
         except (OSError, ValueError, IndexError):
@@ -135,7 +134,7 @@ class Watch:
 
     def __enter__(self):
         self.p = subprocess.Popen([sys.executable, os.path.join(HERE, "inowatch.py"), "--mode", "write",
-                                   "--seconds", "120", "--stop", self.stop, "--out", self.log, self.d])
+                                   "--seconds", "120", "--stop", self.stop, "--out", self.log, self.d], env=ENV)
         wait_for(lambda: os.path.exists(self.log) and os.path.getsize(self.log) > 0, what="inowatch")
         return self
 
@@ -154,6 +153,11 @@ class Watch:
 def cpu_ns(pid):
     with open("/proc/%d/schedstat" % pid) as f:
         return int(f.read().split()[0])
+
+
+def threads(pid):
+    with open("/proc/%d/status" % pid) as f:
+        return int(next(line.split()[1] for line in f if line.startswith("Threads:")))
 
 
 class InProc:
@@ -199,6 +203,7 @@ class Base(unittest.TestCase):
         self.tmp = tempfile.mkdtemp(prefix="t-", dir=SCRATCH)
         self.d = os.path.join(self.tmp, "bob")
         self.procs = []
+        self._llm = None
 
     def tearDown(self):
         for p in self.procs:
@@ -206,66 +211,167 @@ class Base(unittest.TestCase):
                 p.kill()
             p.communicate()
         for pid in leftovers(self.tmp):                  # should be none; see test_sigkill_leaves_no_child
-            os.kill(pid, signal.SIGKILL)
-        for root, dirs, files in os.walk(self.tmp):
-            os.chmod(root, 0o755)
-        shutil.rmtree(self.tmp)
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        if self._llm:
+            self._llm.stop()
+        wipe(self.tmp)
 
-    def start_proc(self, *extra):
-        """Run agentd.py as its own process with the fake aos-llm script."""
-        fake = os.path.join(self.tmp, "fake-aos-llm")
-        if not os.path.exists(fake):
-            with open(fake, "w") as f:
-                f.write(FAKE_AOS_LLM)
-            os.chmod(fake, 0o755)
-        env = dict(os.environ, FAKE_LLM_LOG=os.path.join(self.tmp, "llm.log"))
-        p = subprocess.Popen([sys.executable, os.path.join(HERE, "agentd.py"), "--dir", self.d, "--ws", self.tmp,
-                              "--aos-llm", fake, "--kernel", self.tmp, *extra],
-                             env=env, stderr=subprocess.PIPE, text=True)
+    @property
+    def llm(self):
+        if self._llm is None:
+            self._llm = fakellm.FakeLLM().start()
+        return self._llm
+
+    def http_brain(self, **kw):
+        return agentd.HttpBrain(kw.pop("url", self.llm.url), kw.pop("model", "fake-model"), **kw)
+
+    def start_proc(self, *extra, url=None, env=None, stderr=None, session=False):
+        """Run agentd.py as its own process against the fake /chat/completions server."""
+        e = dict(ENV, **(env or {}))
+        args = [sys.executable, os.path.join(HERE, "agentd.py"), "--dir", self.d, "--ws", self.tmp]
+        if "--brain" not in extra:
+            args += ["--llm-url", url or self.llm.url, "--model", "fake-model"]
+        err = stderr if stderr is not None else open(os.path.join(self.tmp, "agentd.err"), "a")
+        try:
+            p = subprocess.Popen(args + list(extra), env=e, stderr=err, stdin=subprocess.DEVNULL,
+                                 start_new_session=session)
+        finally:
+            if stderr is None:
+                err.close()
         self.procs.append(p)
         return p
 
-    def tool(self, name, *args, cwd=None, timeout=20):
+    def err(self):
+        try:
+            return slurp(os.path.join(self.tmp, "agentd.err"))
+        except OSError:
+            return ""
+
+    def tool(self, name, *args, cwd=None, timeout=20, **kw):
+        kw.setdefault("stdin", subprocess.DEVNULL)
         return subprocess.run([os.path.join(self.d, name), *args], cwd=cwd or self.tmp, capture_output=True,
-                              text=True, timeout=timeout, stdin=subprocess.DEVNULL)
+                              text=True, timeout=timeout, env=ENV, **kw)
 
     def p(self, name):
         return os.path.join(self.d, name)
 
+    def ask_bg(self, text):
+        a = subprocess.Popen([self.p("ask"), text], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                             env=ENV)
+        self.procs.append(a)
+        return a
 
-class TestBasics(Base):
+
+KIND = {stat.S_IFREG: "file", stat.S_IFDIR: "dir", stat.S_IFSOCK: "sock", stat.S_IFIFO: "fifo"}
+
+
+class TestLayout(Base):
     def test_layout_and_permissions(self):
         with InProc(self.d, agentd.FakeBrain()):
-            self.assertEqual(sorted(os.listdir(self.d)),
-                             [".aos", "ask", "ctl", "ctl.in", "history.out", "say", "say.in", "sock", "state.out"])
-            kind = lambda n: stat.S_IFMT(os.lstat(self.p(n)).st_mode)          # noqa: E731
-            mode = lambda n: stat.S_IMODE(os.lstat(self.p(n)).st_mode)         # noqa: E731
-            for t in agentd.TOOL_NAMES:                       # tools: read+execute, no write
-                self.assertEqual((kind(t), mode(t)), (stat.S_IFREG, 0o555), t)
+            self.assertEqual(sorted(os.listdir(self.d)), [".aos", "ask", "ctl", "ctl.in", "history.out", "save",
+                                                          "say", "say.in", "sock", "state.out"])
+
+            def km(n):
+                st = os.lstat(self.p(n))
+                return KIND[stat.S_IFMT(st.st_mode)], oct(stat.S_IMODE(st.st_mode))
+            self.assertEqual(km("."), ("dir", "0o500"))
+            for t in agentd.TOOL_NAMES:                       # tools: owner read+execute, no write
+                self.assertEqual(km(t), ("file", "0o500"), t)
                 self.assertTrue(os.access(self.p(t), os.X_OK) and not os.access(self.p(t), os.W_OK), t)
-            self.assertEqual((kind("sock"), mode("sock")), (stat.S_IFSOCK, 0o600))
+                with open(self.p(t), "rb") as f:
+                    self.assertEqual(f.readline(), b"#!%s -I\n" % sys.executable.encode())
+            self.assertEqual(km("sock"), ("sock", "0o600"))
             for f in agentd.FIFO_NAMES:                       # write-only named pipes
-                self.assertEqual((kind(f), mode(f)), (stat.S_IFIFO, 0o200), f)
+                self.assertEqual(km(f), ("fifo", "0o200"), f)
                 self.assertEqual([os.access(self.p(f), m) for m in (os.R_OK, os.W_OK, os.X_OK)],
                                  [False, True, False], f)
-            for n in (".aos", ".aos/decl", ".aos/decl/aos"):
-                self.assertEqual((kind(n), mode(n)), (stat.S_IFDIR, 0o755), n)
-            for n in ("name", "description"):
-                self.assertEqual((kind(".aos/decl/aos/" + n), mode(".aos/decl/aos/" + n)), (stat.S_IFREG, 0o444))
-            with open(self.p(".aos/decl/aos/name")) as f:
-                self.assertEqual(f.read(), "bob\n")
-            with open(self.p(".aos/decl/aos/description")) as f:
-                desc = f.read()
-            for word in ("say TEXT", "ask TEXT", "ctl CMD", "autosave SECONDS", "history.out", "state.out",
-                         "say.in", "ctl.in", "sock", '"op": "ctl"', "Nothing is written to disk unless you ask",
-                         "the whole conversation is gone", "saved.jsonl"):
+            for n in agentd.DECL_DIRS:
+                self.assertEqual(km(n), ("dir", "0o500"), n)
+            self.assertEqual(km("save"), ("dir", "0o700"))
+            self.assertEqual(os.listdir(self.p("save")), [])
+            decl = ".aos/decl/aos/"
+            for n in ("name", "description", "util/suffix/in", "util/suffix/out"):
+                self.assertEqual(km(decl + n), ("file", "0o400"), n)
+            self.assertEqual(slurp(self.p(decl + "name")), "bob\n")
+            self.assertIn(".in is a write-only delivery target", slurp(self.p(decl + "util/suffix/in")))
+            self.assertIn(".out is a tool that prints", slurp(self.p(decl + "util/suffix/out")))
+            desc = slurp(self.p(decl + "description"))
+            for word in ("say TEXT", "ask TEXT", "ctl CMD", "autosave SECONDS", "cancel", "history.out",
+                         "state.out", "say.in", "ctl.in", "sock", '"op": "ctl"',
+                         "Nothing is written to disk unless you ask", "the whole conversation is gone",
+                         "save/saved.jsonl", "4096 bytes", "more than\n  1 second", "not writable", "5 local"):
                 self.assertIn(word, desc)
             self.assertNotIn(self.tmp, desc)                  # no absolute paths
+            r = subprocess.run("echo x > %s" % self.p("new-file"), shell=True, capture_output=True, text=True)
+            self.assertNotEqual(r.returncode, 0)              # nobody can create files in the directory
             ctl(self.d, "save")
-            self.assertEqual((kind("saved.jsonl"), mode("saved.jsonl")), (stat.S_IFREG, 0o444))
+            self.assertEqual(km("save/saved.jsonl"), ("file", "0o400"))
         self.assertEqual(sorted(os.listdir(self.d)),          # sock and pipes removed on a clean stop
-                         [".aos", "ask", "ctl", "history.out", "saved.jsonl", "say", "state.out"])
+                         [".aos", "ask", "ctl", "history.out", "save", "say", "state.out"])
+        self.assertEqual(stat.S_IMODE(os.stat(self.d).st_mode), 0o500)
+        r = subprocess.run("echo hello > %s" % self.p("say.in"), shell=True, capture_output=True, text=True)
+        self.assertNotEqual(r.returncode, 0)                  # fails loudly instead of creating a plain file
+        self.assertIn("ermission denied", r.stderr)
+        self.assertFalse(os.path.lexists(self.p("say.in")))
 
+    def test_refuses_foreign_or_open_directory(self):
+        os.makedirs(self.d)
+        os.chmod(self.d, 0o770)
+        with self.assertRaises(agentd.SetupError) as cm:
+            agentd.Agent(self.d, agentd.FakeBrain()).setup()
+        self.assertIn("writable by group or others", str(cm.exception))
+        self.assertEqual(stat.S_IMODE(os.stat(self.d).st_mode), 0o770)          # left alone
+        os.chmod(self.d, 0o755)
+        with InProc(self.d, agentd.FakeBrain()):                # 0755 is fine; it becomes 0500
+            self.assertEqual(stat.S_IMODE(os.stat(self.d).st_mode), 0o500)
+        r = subprocess.run([sys.executable, os.path.join(HERE, "agentd.py"), "--dir", "/", "--brain", "echo"],
+                           capture_output=True, text=True, env=ENV)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("not by you", r.stderr)
+
+    def test_config_needs_url_and_model(self):
+        base = [sys.executable, os.path.join(HERE, "agentd.py"), "--dir", self.d]
+        r = subprocess.run(base, capture_output=True, text=True, env=ENV)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("--llm-url URL or set OPENAI_BASE_URL", r.stderr)
+        self.assertIn("--model NAME or set AOS_AGENT_MODEL", r.stderr)
+        r = subprocess.run(base + ["--llm-url", "http://x/v1"], capture_output=True, text=True, env=ENV)
+        self.assertNotIn("OPENAI_BASE_URL", r.stderr)
+        self.assertIn("AOS_AGENT_MODEL", r.stderr)
+        r = subprocess.run(base + ["--llm-url", "ftp://x", "--model", "m"], capture_output=True, text=True, env=ENV)
+        self.assertIn("must look like http://", r.stderr)
+        self.assertFalse(os.path.exists(self.d))               # nothing made when the config is wrong
+        r = subprocess.run(base + ["--llm-timeout", "nan", "--brain", "echo"], capture_output=True, text=True,
+                           env=ENV)
+        self.assertEqual(r.returncode, 2)
+        p = self.start_proc("--brain", "echo", env={"OPENAI_BASE_URL": self.llm.url, "AOS_AGENT_MODEL": "m"})
+        wait_up(self.d, proc=p)
+        self.tool("ctl", "stop")
+        p.wait(10)
+        # environment variables are used when the options are absent; the key becomes a Bearer header
+        p = subprocess.Popen(base + ["--ws", self.tmp], env=dict(ENV, OPENAI_BASE_URL=self.llm.url,
+                                                                 AOS_AGENT_MODEL="env-model", OPENAI_API_KEY="k-1"),
+                             stderr=subprocess.DEVNULL)
+        self.procs.append(p)
+        wait_up(self.d, proc=p)
+        self.assertEqual(self.tool("ask", "hi").stdout, "fake: hi\n")
+        req = self.llm.requests[-1]
+        self.assertEqual((req["path"], req["auth"], req["body"]["model"], req["body"]["stream"]),
+                         ("/v1/chat/completions", "Bearer k-1", "env-model", False))
+        self.tool("ctl", "stop")
+        p.wait(10)
+        p = self.start_proc("--model", "opt-model", env={"AOS_AGENT_MODEL": "env-model"})   # options win
+        wait_up(self.d, proc=p)
+        self.tool("ask", "hi")
+        self.assertEqual((self.llm.requests[-1]["body"]["model"], self.llm.requests[-1]["auth"]), ("opt-model", None))
+        self.tool("ctl", "stop")
+        p.wait(10)
+
+
+class TestTools(Base):
     def test_say_ask_ctl_tools(self):
         with InProc(self.d, agentd.FakeBrain()):
             r = self.tool("say", "hello")
@@ -275,62 +381,106 @@ class TestBasics(Base):
             st = json.loads(self.tool("ctl", "state").stdout)
             self.assertEqual((st["stage"], st["queue"], st["turns"], st["autosave"], st["dirty"]),
                              ("idle", 0, 2, None, True))
-            r = subprocess.run([self.p("ask")], input="from stdin", capture_output=True, text=True)
+            r = subprocess.run([self.p("ask")], input="from stdin", capture_output=True, text=True, env=ENV)
             self.assertEqual(r.stdout, "echo: from stdin\n")
-            r = self.tool("ctl", "dump")
-            lines = [json.loads(x) for x in r.stdout.splitlines()]
+            lines = [json.loads(x) for x in self.tool("ctl", "dump").stdout.splitlines()]
             self.assertEqual([(x["turn"], x["msg"]["role"]) for x in lines],
                              [(1, "user"), (1, "assistant"), (2, "user"), (2, "assistant"),
                               (3, "user"), (3, "assistant")])
             self.assertEqual(self.tool("ctl").returncode, 2)                     # no command
             r = self.tool("ctl", "dance")
             self.assertEqual(r.returncode, 1)
-            self.assertIn("save, dump, state, stop, autosave", r.stderr)
+            self.assertIn("save, dump, state, cancel, stop, autosave", r.stderr)
             for bad in (["autosave"], ["autosave", "-1"], ["autosave", "soon"], ["save", "now"]):
                 self.assertEqual(self.tool("ctl", *bad).returncode, 1, bad)
             self.assertEqual(self.tool("ctl", "autosave", "30").stdout,
                              "autosave every 30 s (only when there is something new)\n")
             self.assertEqual(self.tool("ctl", "autosave", "off").stdout, "autosave off\n")
+            self.assertEqual(self.tool("ctl", "cancel").stdout, "no turn in progress; nothing cancelled\n")
             self.assertEqual(self.tool("state.out", "x").returncode, 2)
             r = self.tool("ctl", "stop")
             self.assertEqual((r.returncode, r.stdout), (0, "stopped\n"))
         self.assertFalse(os.path.exists(self.p("sock")))
-        self.assertFalse(os.path.exists(self.p("saved.jsonl")))             # stop without autosave: no save
+        self.assertFalse(os.path.exists(self.p("save/saved.jsonl")))        # stop without autosave: no save
 
-    def test_tools_from_other_cwd_and_absolute_path(self):
+    def test_tool_arguments_and_input(self):
         with InProc(self.d, agentd.FakeBrain()):
-            r = subprocess.run([self.p("ask"), "x"], cwd="/", capture_output=True, text=True)
+            self.assertEqual(self.tool("say", "what", "does", "-h", "mean").stdout, "1\n")
+            self.assertEqual(self.tool("say", "grep", "-v", "foo").stdout, "2\n")
+            self.assertEqual(self.tool("ask", "--", "-v").stdout, "echo: -v\n")
+            r = self.tool("ask", "-v", "--", "-h")
+            self.assertEqual(r.stdout, "echo: -h\n")
+            self.assertIn('"event": "started"', r.stderr)
+            self.assertEqual(self.tool("ask", "--help me please").returncode, 2)     # unknown option
+            self.assertIn("usage: ask", self.tool("ask", "-h", "ignored").stdout)
+            self.assertEqual(self.tool("ctl", "--", "state").returncode, 0)
+            self.assertEqual(self.tool("ctl", "-v", "save").returncode, 2)          # -v is for say/ask
+            wait_for(lambda: state(self.d)["turns"] == 4, what="4 turns")
+            self.assertEqual(users(self.d), ["what does -h mean", "grep -v foo", "-v", "-h"])
+            r = subprocess.run([self.p("say"), b"caf\xe9"], capture_output=True, env=ENV)
+            self.assertEqual((r.returncode, r.stderr), (2, b"say: error: an argument is not valid UTF-8 text\n"))
+            r = subprocess.run([self.p("say")], input=b"caf\xe9", capture_output=True, env=ENV)
+            self.assertEqual((r.returncode, r.stderr), (2, b"say: error: stdin is not valid UTF-8 text\n"))
+            r = subprocess.run([self.p("say")], input=b"x" * 3000000, capture_output=True, env=ENV, timeout=20)
+            self.assertEqual(r.returncode, 1)                                       # the agent's own BadRequest
+            self.assertIn(b"say: error: BadRequest: request line longer than 1048576 bytes", r.stderr)
+            self.assertEqual(len(users(self.d)), 4)
+
+    def test_tools_from_odd_places(self):
+        with InProc(self.d, agentd.FakeBrain()):
+            r = subprocess.run([self.p("ask"), "x"], cwd="/", capture_output=True, text=True, env=ENV)
             self.assertEqual(r.stdout, "echo: x\n")
             rel = os.path.relpath(self.p("state.out"), self.tmp)
-            r = subprocess.run(["./" + rel], cwd=self.tmp, capture_output=True, text=True)
+            r = subprocess.run(["./" + rel], cwd=self.tmp, capture_output=True, text=True, env=ENV)
             self.assertEqual(r.returncode, 0)
             link = os.path.join(self.tmp, "bob-ask")
             os.symlink(self.p("ask"), link)
-            r = subprocess.run([link, "via link"], cwd="/", capture_output=True, text=True)
+            r = subprocess.run([link, "via link"], cwd="/", capture_output=True, text=True, env=ENV)
             self.assertEqual(r.stdout, "echo: via link\n")
+            unread = os.path.join(self.tmp, "unreadable")
+            os.mkdir(unread, 0o111)
+            r = subprocess.run([self.p("state.out")], cwd=unread, capture_output=True, text=True, env=ENV)
+            self.assertEqual((r.returncode, r.stderr), (0, ""))
+            gone = os.path.join(self.tmp, "gone")
+            os.mkdir(gone)
+            r = subprocess.run("cd %s && rmdir %s && %s" % (gone, gone, self.p("state.out")), shell=True,
+                               capture_output=True, text=True, env=ENV)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            # a json.py dropped next to the tools is never imported (python3 -I, and sys.path[0] removed)
+            os.chmod(self.d, 0o700)
+            with open(self.p("json.py"), "w") as f:
+                f.write("raise SystemExit('planted json.py was imported')\n")
+            for argv in ([self.p("ask"), "isolated"], [sys.executable, self.p("ask"), "isolated"]):
+                r = subprocess.run(argv, capture_output=True, text=True, env=ENV)
+                self.assertEqual((r.returncode, r.stdout), (0, "echo: isolated\n"), r.stderr)
+            os.unlink(self.p("json.py"))
+            os.chmod(self.d, 0o500)
         r = self.tool("state.out")
         self.assertEqual(r.returncode, 3)
         self.assertIn("not running", r.stderr)
         self.assertEqual(self.tool("say").returncode, 2)
 
-    def test_out_tools_from_other_cwd(self):
+    def test_out_tools_and_closed_stdout(self):
         with InProc(self.d, agentd.FakeBrain()):
             self.tool("ask", "one")
             self.tool("ask", "two")
             out = os.path.join(self.tmp, "history.jsonl")
             for _ in range(2):                                # bob/history.out >> history.jsonl, from /
-                subprocess.run("%s >> %s" % (self.p("history.out"), out), shell=True, cwd="/", check=True)
-            with open(out) as f:
-                lines = [json.loads(x) for x in f]
+                subprocess.run("%s >> %s" % (self.p("history.out"), out), shell=True, cwd="/", check=True, env=ENV)
+            lines = [json.loads(x) for x in slurp(out).splitlines()]
             self.assertEqual(len(lines), 8)
             self.assertEqual(lines[:4], lines[4:])
             self.assertEqual([x["msg"]["content"] for x in lines[:4]], ["one", "echo: one", "two", "echo: two"])
             self.assertEqual(lines[:4], dump(self.d))
-            r = subprocess.run([self.p("state.out")], cwd="/", capture_output=True, text=True)
+            r = subprocess.run([self.p("state.out")], cwd="/", capture_output=True, text=True, env=ENV)
             self.assertEqual(json.loads(r.stdout)["turns"], 2)
-            r = subprocess.run("%s | head -c 10" % self.p("history.out"), shell=True, capture_output=True, text=True)
-            self.assertEqual(r.stderr, "")
-        self.assertFalse(os.path.exists(self.p("saved.jsonl")))
+            for i in range(4):                                # a long history: ~4.8 MB of dump
+                request(self.d, {"op": "say", "text": ("%d" % i) * 600000})
+            wait_for(lambda: state(self.d)["turns"] == 6, what="long turns")
+            for reader in ("head -c 10", "true", "head -n 1"):
+                r = subprocess.run("%s | %s >/dev/null; echo rc=${PIPESTATUS[0]}" % (self.p("history.out"), reader),
+                                   shell=True, executable="/bin/bash", capture_output=True, text=True, env=ENV)
+                self.assertEqual((r.stdout, r.stderr), ("rc=0\n", ""), reader)
 
     def test_reply_on_same_connection(self):
         with InProc(self.d, agentd.FakeBrain()):
@@ -356,8 +506,7 @@ class TestBasics(Base):
             self.assertEqual((st["stage"], st["queue"], st["waiting"]), ("thinking", 2, 3))
             finals = []
             for s in socks:
-                lines = [json.loads(x) for x in s.makefile("rb")]
-                finals.append(lines[-1])
+                finals.append([json.loads(x) for x in s.makefile("rb")][-1])
                 s.close()
             self.assertEqual([f["answer"] for f in finals], ["echo: q0", "echo: q1", "echo: q2"])
             self.assertEqual([f["id"] for f in finals], [1, 2, 3])
@@ -373,19 +522,27 @@ class TestBasics(Base):
             self.assertEqual((st["stage"], st["current"]), ("thinking", 1))
             self.assertEqual(dump(self.d), [])            # the turn in progress is not in the dump
 
-    def test_malformed_requests(self):
-        with InProc(self.d, agentd.FakeBrain()):
+    def test_malformed_requests_and_idle_connections(self):
+        with InProc(self.d, agentd.FakeBrain(), conn_idle=0.5):
             for raw in [b"garbage\n", b"[1,2]\n", b'{"op": "dance"}\n', b'{"op": "say"}\n',
                         b'{"op": "ask", "text": "  "}\n', b"\n", b'{"op": "say", "text": 5}\n',
                         b"\xff\xfe\n", b'{"op": "state"}\n', b'{"op": "ctl"}\n', b'{"op": "ctl", "cmd": 3}\n',
-                        b'{"op": "ctl", "cmd": "autosave 0"}\n']:
+                        b'{"op": "ctl", "cmd": "autosave 0"}\n', b"[" * 200000 + b"\n"]:
                 out = request(self.d, None, raw=raw)
-                self.assertEqual(len(out), 1, raw)
-                self.assertEqual((out[0]["ok"], out[0]["error"]), (False, "BadRequest"), raw)
+                self.assertEqual(len(out), 1, raw[:40])
+                self.assertEqual((out[0]["ok"], out[0]["error"]), (False, "BadRequest"), raw[:40])
             out = request(self.d, None, raw=b"x" * (agentd.MAX_LINE + 10))
             self.assertEqual(out[0]["error"], "BadRequest")
             s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)     # connect and hang up without a line
             s.connect(self.p("sock"))
+            s.close()
+            s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)     # connect and say nothing: closed
+            s.settimeout(5)
+            s.connect(self.p("sock"))
+            t0 = time.monotonic()
+            out = [json.loads(x) for x in s.makefile("rb")]
+            self.assertLess(time.monotonic() - t0, 2)
+            self.assertIn("no request line within 0.5 s", out[0]["msg"])
             s.close()
             self.assertEqual(request(self.d, {"op": "ask", "text": "still ok"})[-1]["answer"], "echo: still ok")
 
@@ -408,11 +565,9 @@ class TestNoWrites(Base):
                     request(self.d, {"op": "ask", "text": "plain %d" % i})
                 self.tool("say", "queued")
                 wait_for(lambda: state(self.d)["turns"] == 7, what="7 turns")
-                self.tool("ctl", "state")
-                self.tool("ctl", "dump")
-                self.tool("history.out")
-                self.tool("state.out")
-                self.tool("ctl", "autosave", "off")
+                for t in (("ctl", "state"), ("ctl", "dump"), ("history.out",), ("state.out",),
+                          ("ctl", "autosave", "off"), ("ctl", "cancel")):
+                    self.tool(*t)
             self.assertEqual(w.events(), [])
             self.assertEqual(snapshot(self.d), before)
             self.assertEqual(len(brain.calls), 10)
@@ -422,16 +577,17 @@ class TestNoWrites(Base):
 class TestSave(Base):
     def test_save_kill_restart_restores(self):
         p = self.start_proc()
-        wait_up(self.d)
+        wait_up(self.d, proc=p)
         self.tool("ask", "first")
-        self.tool("ask", "second")
+        self.tool("ask", "RUNTOOL second")
         with Watch(self.d, os.path.join(self.tmp, "save.tsv")) as w:
             r = self.tool("ctl", "save")
-        self.assertEqual((r.returncode, r.stdout), (0, "saved 2 turns to saved.jsonl (%d bytes)\n"
-                                                    % os.path.getsize(self.p("saved.jsonl"))))
+        size = os.path.getsize(self.p("save/saved.jsonl"))
+        self.assertEqual((r.returncode, r.stdout), (0, "saved 2 turns to save/saved.jsonl (%d bytes)\n" % size))
         events = w.events()
-        self.assertIn("MOVED_TO " + self.p("saved.jsonl"), events)
-        self.assertEqual({e.split()[1] for e in events}, {self.p(".saved.jsonl.tmp"), self.p("saved.jsonl")})
+        self.assertIn("MOVED_TO " + self.p("save/saved.jsonl"), events)
+        self.assertEqual({e.split()[1] for e in events},
+                         {self.p("save/.saved.jsonl.tmp"), self.p("save/saved.jsonl")})
         saved = dump(self.d)
         st = state(self.d)
         self.assertEqual((st["dirty"], st["saves"]), (False, 1))
@@ -439,60 +595,87 @@ class TestSave(Base):
         self.assertTrue(state(self.d)["dirty"])
         p.kill()
         p.wait()
+        self.assertEqual(stat.S_IMODE(os.stat(self.d).st_mode), 0o500)
         self.assertTrue(os.path.exists(self.p("say.in")))      # SIGKILL leaves sock and pipes behind
-        p = self.start_proc()
-        st = wait_up(self.d)
-        self.assertEqual((st["turns"], st["messages"], st["dirty"], st["next_id"]), (2, 4, False, 3))
+        p = self.start_proc()                                   # ...in a read-only directory; restart copes
+        st = wait_up(self.d, proc=p)
+        self.assertEqual((st["turns"], st["messages"], st["dirty"], st["next_id"]), (2, 6, False, 3))
         self.assertEqual(dump(self.d), saved)
         self.assertEqual(self.tool("ask", "fourth").stdout, "fake: fourth\n")
-        with open(os.path.join(self.tmp, "llm.log")) as f:
-            last = json.loads(f.readlines()[-1])["body"]["request"]["messages"]
-        self.assertEqual([m["content"] for m in last[1:]], ["first", "fake: first", "second", "fake: second", "fourth"])
+        last = self.llm.requests[-1]["body"]["messages"]
+        self.assertEqual([m["role"] for m in last], ["system", "user", "assistant", "user", "assistant", "tool",
+                                                     "assistant", "user"])
         self.assertEqual(request(self.d, {"op": "say", "text": "x"})[-1]["id"], 4)
         self.tool("ctl", "stop")
         p.wait(10)
 
     def test_no_save_restart_starts_empty(self):
         p = self.start_proc()
-        wait_up(self.d)
+        wait_up(self.d, proc=p)
         self.tool("ask", "one")
         p.kill()
         p.wait()
         p = self.start_proc()
-        self.assertEqual(wait_up(self.d)["turns"], 0)
+        self.assertEqual(wait_up(self.d, proc=p)["turns"], 0)
         self.tool("ask", "two")
         self.assertEqual(self.tool("ctl", "stop").stdout, "stopped\n")      # clean stop, autosave off: no save
         p.wait(10)
-        self.assertFalse(os.path.exists(self.p("saved.jsonl")))
+        self.assertFalse(os.path.exists(self.p("save/saved.jsonl")))
         p = self.start_proc()
-        self.assertEqual(wait_up(self.d)["turns"], 0)
+        self.assertEqual(wait_up(self.d, proc=p)["turns"], 0)
         self.tool("ctl", "stop")
         p.wait(10)
 
-    def test_half_written_and_broken_save_file(self):
+    def test_half_written_broken_and_old_save_files(self):
         with InProc(self.d, agentd.FakeBrain()):
             self.tool("ask", "one")
             ctl(self.d, "save")
-        with open(self.p(".saved.jsonl.tmp"), "w") as f:     # a save interrupted by a crash
+        good = slurp(self.p("save/saved.jsonl"))
+        with open(self.p("save/.saved.jsonl.tmp"), "w") as f:  # a save interrupted by a crash
             f.write('{"aos_agent_save": 1, "next_id": 9')
+        os.chmod(self.d, 0o700)
+        with open(self.p(".ask.new"), "w") as f:                # a tool install interrupted by a crash
+            f.write("half")
+        os.chmod(self.d, 0o500)
         with InProc(self.d, agentd.FakeBrain()):
             self.assertEqual(state(self.d)["turns"], 1)
-            self.assertFalse(os.path.exists(self.p(".saved.jsonl.tmp")))
-        os.chmod(self.p("saved.jsonl"), 0o644)
-        with open(self.p("saved.jsonl"), "a") as f:
+            self.assertFalse(os.path.exists(self.p("save/.saved.jsonl.tmp")))
+            self.assertFalse(os.path.exists(self.p(".ask.new")))
+        os.chmod(self.p("save/saved.jsonl"), 0o600)
+        with open(self.p("save/saved.jsonl"), "a") as f:
             f.write("not json\n")
         with self.assertRaises(agentd.SetupError) as cm:
             agentd.Agent(self.d, agentd.FakeBrain()).setup()
         self.assertIn("line 4", str(cm.exception))
+        self.assertEqual(stat.S_IMODE(os.stat(self.d).st_mode), 0o500)       # restored after the refusal
+        with open(self.p("save/saved.jsonl"), "wb") as f:
+            f.write(good.encode() + b'{"turn": 2, "at": "x", "msg": {"role": "user", "content": "caf\xe9"}}\n')
+        r = subprocess.run([sys.executable, os.path.join(HERE, "agentd.py"), "--dir", self.d, "--brain", "echo"],
+                           capture_output=True, text=True, env=ENV)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("line 4 (not UTF-8)", r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+        # a round-2 save file directly in the directory is read when save/ has none, and left in place
+        os.unlink(self.p("save/saved.jsonl"))
+        os.chmod(self.d, 0o700)
+        with open(self.p("saved.jsonl"), "w") as f:
+            f.write(good)
+        os.chmod(self.d, 0o500)
+        with InProc(self.d, agentd.FakeBrain()):
+            self.assertEqual(state(self.d)["turns"], 1)
+            ctl(self.d, "save")
+        self.assertEqual(slurp(self.p("saved.jsonl")), good)
+        self.assertTrue(os.path.exists(self.p("save/saved.jsonl")))
 
     def test_autosave_only_when_dirty(self):
+        sf = self.p("save/saved.jsonl")
         with InProc(self.d, agentd.FakeBrain(), autosave=0.3) as ip:
             a = ip.agent
             time.sleep(0.8)
-            self.assertFalse(os.path.exists(self.p("saved.jsonl")))     # nothing new: nothing written
+            self.assertFalse(os.path.exists(sf))                       # nothing new: nothing written
             self.assertIsNone(a.autosave_handle)                        # and no timer armed
             self.tool("ask", "one")
-            wait_for(lambda: os.path.exists(self.p("saved.jsonl")), 3, "first autosave")
+            wait_for(lambda: os.path.exists(sf), 3, "first autosave")
             self.assertIsNone(a.autosave_handle)
             with Watch(self.d, os.path.join(self.tmp, "idle.tsv")) as w:
                 time.sleep(1.5)                                         # five periods, clean
@@ -504,8 +687,7 @@ class TestSave(Base):
             wait_for(lambda: state(self.d)["autosaves"] == 2, 3, "second autosave")
             time.sleep(0.8)
             self.assertEqual(state(self.d)["autosaves"], 2)             # one write for the burst
-            with open(self.p("saved.jsonl")) as f:
-                self.assertEqual(len(f.readlines()), 1 + 8)
+            self.assertEqual(len(slurp(sf).splitlines()), 1 + 8)
             self.assertEqual(self.tool("ctl", "autosave", "off").returncode, 0)
             self.tool("ask", "unsaved")
             time.sleep(0.8)
@@ -519,25 +701,43 @@ class TestSave(Base):
             self.tool("ask", "last")
             out = ctl(self.d, "stop")[-1]                               # autosave on + dirty: saved on stop
             self.assertEqual((out["status"], out["saved"]), ("stopped", True))
-        with InProc(self.d, agentd.FakeBrain()) as ip:                  # the setting comes back too
+        with InProc(self.d, agentd.FakeBrain()):                        # the setting comes back too
             st = state(self.d)
             self.assertEqual((st["turns"], st["autosave"]), (6, 30))
 
-    def test_autosave_option_on_start(self):
+    def test_autosave_option_and_saved_on_every_clean_stop(self):
         p = self.start_proc("--autosave", "0.2")
-        self.assertEqual(wait_up(self.d)["autosave"], 0.2)
+        self.assertEqual(wait_up(self.d, proc=p)["autosave"], 0.2)
         self.tool("ask", "x")
-        wait_for(lambda: os.path.exists(self.p("saved.jsonl")), 3, "autosave")
+        wait_for(lambda: os.path.exists(self.p("save/saved.jsonl")), 3, "autosave")
         p.kill()
         p.wait()
         p = self.start_proc("--autosave", "off")                      # the option wins over the saved setting
-        st = wait_up(self.d)
+        st = wait_up(self.d, proc=p)
         self.assertEqual((st["turns"], st["autosave"]), (1, None))
         self.tool("ctl", "stop")
         p.wait(10)
         r = subprocess.run([sys.executable, os.path.join(HERE, "agentd.py"), "--dir", self.d, "--autosave", "-3"],
-                           capture_output=True, text=True)
+                           capture_output=True, text=True, env=ENV)
         self.assertEqual(r.returncode, 2)
+        # autosave on + something new: SIGINT, SIGTERM, SIGHUP and ctl stop all save first
+        for n, how in enumerate(("SIGINT", "SIGTERM", "SIGHUP", "ctl")):
+            p = self.start_proc("--autosave", "3600")
+            wait_up(self.d, proc=p)
+            self.tool("ask", "before %s" % how)
+            if how == "ctl":
+                self.assertEqual(self.tool("ctl", "stop").stdout, "stopped (saved first)\n")
+            else:
+                p.send_signal(getattr(signal, how))
+            self.assertEqual(p.wait(10), 0, how)
+            self.assertEqual(users_in_file(self.p("save/saved.jsonl"))[-1], "before %s" % how)
+            self.assertEqual(sorted(os.listdir(self.d)), [".aos", "ask", "ctl", "history.out", "save", "say",
+                                                          "state.out"], how)
+
+
+def users_in_file(path):
+    return [json.loads(x)["msg"]["content"] for x in slurp(path).splitlines()[1:]
+            if json.loads(x)["msg"]["role"] == "user"]
 
 
 class TestPipes(Base):
@@ -545,8 +745,7 @@ class TestPipes(Base):
         with InProc(self.d, agentd.FakeBrain()):
             put(self.p("say.in"), b"a\nb\n\nc\n")                     # several lines in one write; blank skipped
             wait_for(lambda: state(self.d)["turns"] == 3, what="3 turns")
-            self.assertEqual([r["msg"]["content"] for r in dump(self.d) if r["msg"]["role"] == "user"],
-                             ["a", "b", "c"])
+            self.assertEqual(users(self.d), ["a", "b", "c"])
             subprocess.run("echo 'from echo' > %s" % self.p("say.in"), shell=True, check=True, timeout=5)
             subprocess.run("echo 'appended' >> %s" % self.p("say.in"), shell=True, check=True, timeout=5)
             wait_for(lambda: state(self.d)["turns"] == 5, what="5 turns")
@@ -559,20 +758,29 @@ class TestPipes(Base):
             self.assertGreaterEqual(time.monotonic() - t0, agentd.FIFO_FLUSH_S * 0.9)
             put(self.p("say.in"), b"x" * (agentd.MAX_LINE + 100) + b"\nafter long\n")
             wait_for(lambda: state(self.d)["turns"] == 8, what="8 turns")
-            users = [r["msg"]["content"] for r in dump(self.d) if r["msg"]["role"] == "user"]
-            self.assertEqual(users[3:], ["from echo", "appended", "naïve", "no newline", "after long"])
+            self.assertEqual(users(self.d)[3:], ["from echo", "appended", "naïve", "no newline", "after long"])
             st = state(self.d)
             self.assertEqual((st["pipes"]["say.in"], st["pipes"]["bad"]), (8, 1))
             self.assertIn("longer than", st["pipes"]["last_problem"])
 
+    def test_over_long_line_without_newline_does_not_eat_the_next(self):
+        with InProc(self.d, agentd.FakeBrain()):
+            for n, extra in enumerate((1, 5000, 65536 * 3)):           # review probe p4 A / A2, and more
+                put(self.p("say.in"), b"x" * (agentd.MAX_LINE + extra))
+                time.sleep(agentd.FIFO_FLUSH_S + 0.5)
+                put(self.p("say.in"), b"hello %d\n" % n)
+                wait_for(lambda: users(self.d)[-1:] == ["hello %d" % n], 3, "line after over-long %d" % n)
+            self.assertEqual(users(self.d), ["hello 0", "hello 1", "hello 2"])
+            self.assertEqual(state(self.d)["pipes"]["bad"], 3)
+
     def test_ctl_in_delivery_and_refusals(self):
         with InProc(self.d, agentd.FakeBrain()):
             self.tool("ask", "one")
-            put(self.p("ctl.in"), b"autosave 60\ndump\nstate\nbogus\nsave\n")
-            wait_for(lambda: os.path.exists(self.p("saved.jsonl")), what="save via ctl.in")
+            put(self.p("ctl.in"), b"autosave 60\ndump\nstate\nbogus\ncancel\nsave\n")
+            wait_for(lambda: os.path.exists(self.p("save/saved.jsonl")), what="save via ctl.in")
             st = state(self.d)
             self.assertEqual((st["autosave"], st["saves"], st["dirty"]), (60, 1, False))
-            self.assertEqual((st["pipes"]["ctl.in"], st["pipes"]["refused"], st["pipes"]["bad"]), (5, 2, 1))
+            self.assertEqual((st["pipes"]["ctl.in"], st["pipes"]["refused"], st["pipes"]["bad"]), (6, 2, 1))
             self.assertIn("bogus", st["pipes"]["last_problem"])
             put(self.p("ctl.in"), b"autosave off\n")
             wait_for(lambda: state(self.d)["autosave"] is None, what="autosave off")
@@ -581,16 +789,17 @@ class TestPipes(Base):
         for n in agentd.FIFO_NAMES:
             self.assertFalse(os.path.exists(self.p(n)))
 
-    def test_idle_cpu_with_pipes_open(self):
+    def test_idle_cpu_and_threads_with_pipes_open(self):
         p = self.start_proc()
-        wait_up(self.d)
+        wait_up(self.d, proc=p)
         os.close(os.open(self.p("say.in"), os.O_WRONLY))               # writer opens and closes: no EOF spin
         os.close(os.open(self.p("ctl.in"), os.O_WRONLY))
-        self.tool("ask", "hi")
+        self.assertEqual(self.tool("ask", "RUNTOOL").returncode, 0)     # 2 HTTP model calls + 1 shell
         time.sleep(0.3)
         n0 = cpu_ns(p.pid)
         time.sleep(2)
         self.assertEqual(cpu_ns(p.pid) - n0, 0)
+        self.assertEqual(threads(p.pid), 1)                            # no thread pool, ever
         self.tool("ctl", "stop")
         p.wait(10)
 
@@ -600,6 +809,7 @@ class TestPipes(Base):
         got = []
         writer = threading.Thread(target=lambda: got.append(put(self.p("say.in"), b"while down\n")), daemon=True)
         os.chmod(self.p("say.in"), 0o600)
+        os.chmod(self.d, 0o500)
         writer.start()                                                  # blocks in open(): nobody reads yet
         time.sleep(0.3)
         self.assertTrue(writer.is_alive())
@@ -609,19 +819,24 @@ class TestPipes(Base):
             wait_for(lambda: state(self.d)["turns"] == 1, what="the blocked writer's message")
             self.assertEqual(dump(self.d)[0]["msg"]["content"], "while down")
             self.assertEqual(stat.S_IMODE(os.lstat(self.p("say.in")).st_mode), 0o200)
-        with open(self.p("ctl.in"), "w") as f:                          # echo save > ctl.in while stopped
+        os.chmod(self.d, 0o700)
+        with open(self.p("ctl.in"), "w") as f:                          # a plain file where a pipe goes
             f.write("save\n")
+        os.chmod(self.d, 0o500)
         with self.assertRaises(agentd.SetupError) as cm:
             agentd.Agent(self.d, agentd.FakeBrain()).setup()
         self.assertIn("not a named pipe", str(cm.exception))
-        with open(self.p("ctl.in")) as f:
-            self.assertEqual(f.read(), "save\n")                        # left alone
+        self.assertEqual(slurp(self.p("ctl.in")), "save\n")             # left alone
+        self.assertEqual(sorted(os.listdir(self.d)), [".aos", "ask", "ctl", "ctl.in", "history.out", "save", "say",
+                                                      "state.out"])     # nothing half-made left behind
 
 
 class TestToolLoop(Base):
     def test_shell_read_write_edit(self):
         ws = os.path.join(self.tmp, "ws")
         os.mkdir(ws)
+        with open(os.path.join(ws, "latin1.txt"), "wb") as f:
+            f.write(b"caf\xe9 one\n")
         script = [
             {"content": None, "tool_calls": [call("write", {"path": "a.txt", "content": "one two\n"}, "w"),
                                              call("edit", {"path": "a.txt", "old_string": "two",
@@ -631,14 +846,21 @@ class TestToolLoop(Base):
             {"content": None, "tool_calls": [call("edit", {"path": "a.txt", "old_string": "zzz", "new_string": ""}),
                                              call("nope", {}), call("read", {"path": "missing"}),
                                              {"id": "b", "function": {"name": "shell", "arguments": "{bad"}}]},
+            {"content": None, "tool_calls": [   # M1: these used to fail the whole turn
+                call("edit", {"path": "latin1.txt", "old_string": "one", "new_string": "two"}, "l"),
+                {"id": "u", "function": {"name": "write", "arguments":
+                                         '{"path": "s.txt", "content": "bad \\ud800 surrogate"}'}},
+                call("write", {"path": "x.txt"}, "k"),
+                call("shell", {"command": "echo hi", "timeout_s": float("nan")}, "n"),
+                call("shell", {"command": "echo hi", "timeout_s": -1}, "m")]},
             {"content": "all done"},
         ]
         brain = agentd.FakeBrain(script)
         with InProc(self.d, brain, ws=ws):
             self.assertEqual(request(self.d, {"op": "ask", "text": "go"})[-1]["answer"], "all done")
             hist = dump(self.d)
-        with open(os.path.join(ws, "a.txt")) as f:
-            self.assertEqual(f.read(), "one three\n")
+            ctl(self.d, "save")                                          # surrogates are gone: save works
+        self.assertEqual(slurp(os.path.join(ws, "a.txt")), "one three\n")
         tools = [h["msg"] for h in hist if h["msg"]["role"] == "tool"]
         self.assertEqual(tools[0]["content"], "wrote 8 bytes to a.txt")
         self.assertEqual(tools[1]["content"], "edited a.txt")
@@ -649,22 +871,35 @@ class TestToolLoop(Base):
         self.assertIn("no such tool", tools[5]["content"])
         self.assertTrue(tools[6]["content"].startswith("error: "))
         self.assertEqual(tools[7]["content"], "error: arguments are not JSON")
+        self.assertIn("not UTF-8 text", tools[8]["content"])
+        self.assertTrue(tools[9]["content"].startswith("wrote "), tools[9])
+        self.assertEqual(tools[10]["content"], "error: write needs the argument 'content'")
+        for t in tools[11:13]:                                        # bad timeouts: default used, not "nan s"
+            self.assertEqual(json.loads(t["content"]), {"exit_code": 0, "stdout": "hi\n", "stderr": ""})
         self.assertEqual([t["tool_call_id"] for t in tools[:4]], ["w", "e", "r", "s"])
-        self.assertEqual(len(brain.calls), 4)
-        self.assertEqual(brain.calls[3][-1]["role"], "tool")      # results were sent back to the model
+        self.assertEqual(len(brain.calls), 5)
+        self.assertEqual(brain.calls[4][-1]["role"], "tool")      # results were sent back to the model
 
-    def test_shell_timeout_cap_and_fifo(self):
+    def test_shell_timeout_cap_fifo_and_background(self):
         os.mkfifo(os.path.join(self.tmp, "fifo"))
+        tag = "3%05d" % (os.getpid() % 100000)
         script = [{"content": None, "tool_calls": [
             call("shell", {"command": "sleep 30 & sleep 30", "timeout_s": 0.5}, "t"),
             call("shell", {"command": "head -c 200000 /dev/zero"}, "c"),
             call("write", {"path": "fifo", "content": "x"}, "f"),
-            call("read", {"path": "fifo"}, "g")]}, {"content": "ok"}]
-        with InProc(self.d, agentd.FakeBrain(script), output_cap=1000):
+            call("read", {"path": "fifo"}, "g"),
+            call("shell", {"command": "sleep %s1 & echo started" % tag}, "b"),           # M5
+            call("shell", {"command": "setsid sleep %s2 >/dev/null 2>&1 & echo setsid" % tag}, "z"),
+            call("shell", {"command": "setsid sleep %s3 & echo holds-pipe" % tag}, "h")]},
+            {"content": "ok"}]
+        with InProc(self.d, agentd.FakeBrain(script), output_cap=1000, shell_timeout=20) as ip:
+            fd0 = len(os.listdir("/proc/self/fd"))
             t0 = time.monotonic()
-            self.assertEqual(request(self.d, {"op": "ask", "text": "go"})[-1]["answer"], "ok")
+            self.assertEqual(request(self.d, {"op": "ask", "text": "go"}, timeout=30)[-1]["answer"], "ok")
             self.assertLess(time.monotonic() - t0, 5)
             tools = [h["msg"]["content"] for h in dump(self.d) if h["msg"]["role"] == "tool"]
+            self.assertLessEqual(len(os.listdir("/proc/self/fd")), fd0)       # no pipe kept open
+            self.assertEqual(ip.agent.spawned, 5)
         t = json.loads(tools[0])
         self.assertEqual(t["exit_code"], None)
         self.assertIn("killed after 0.5 s", t["timed_out"])
@@ -673,35 +908,168 @@ class TestToolLoop(Base):
         self.assertIn("truncated", c)
         self.assertTrue(tools[2].startswith("error: "), tools[2])
         self.assertTrue(tools[3].startswith("error: "), tools[3])
+        b = json.loads(tools[4])
+        self.assertEqual((b["exit_code"], b["stdout"]), (0, "started\n"))
+        self.assertIn("killed", b["background"])
+        self.assertEqual(json.loads(tools[5])["stdout"], "setsid\n")
+        self.assertEqual(json.loads(tools[6])["stdout"], "holds-pipe\n")
+        left = subprocess.run(["pgrep", "-f", "sleep %s" % tag], capture_output=True, text=True).stdout.split()
+        self.assertEqual(len(left), 2)                  # only the two setsid ones escaped (documented)
+        for pid in left:
+            os.kill(int(pid), signal.SIGKILL)
 
-    def test_round_cap(self):
-        brain = agentd.FakeBrain([{"content": None, "tool_calls": [call("shell", {"command": "true"})]}] * 3)
+    def test_failed_turns_keep_their_work(self):
+        brain = agentd.FakeBrain([{"content": None, "tool_calls": [call("shell", {"command": "echo did-it"})]}] * 3
+                                 + [agentd.BrainError("HTTP 500 from x: boom")])
         with InProc(self.d, brain, max_rounds=3):
             out = request(self.d, {"op": "ask", "text": "loop"})[-1]
             self.assertEqual((out["ok"], out["status"]), (False, "round_cap"))
             self.assertEqual(len(brain.calls), 3)
             st = state(self.d)
-            self.assertEqual((st["turns"], st["dirty"]), (0, False))   # a failed turn is not kept
-            r = self.tool("ask", "again")
-            self.assertEqual(r.returncode, 0)
-            self.assertEqual([m["role"] for m in brain.calls[-1]], ["system", "user"])
-            self.assertEqual([r["turn"] for r in dump(self.d)], [2, 2])
-
-    def test_brain_error_fails_turn_only(self):
-        brain = agentd.FakeBrain([agentd.BrainError("aos-llm: error: EndpointFailed boom")])
-        with InProc(self.d, brain):
-            r = self.tool("ask", "x")
+            self.assertEqual((st["turns"], st["failed_turns"], st["dirty"]), (1, 1, True))
+            roles = [r["msg"]["role"] for r in dump(self.d)]
+            self.assertEqual(roles, ["user"] + ["assistant", "tool"] * 3 + ["assistant"])
+            note = dump(self.d)[-1]["msg"]["content"]
+            self.assertIn("Turn 1 ended without an answer: round_cap", note)
+            r = self.tool("ask", "again")                                # brain error: kept with a note too
             self.assertEqual(r.returncode, 1)
-            self.assertIn("brain_error", r.stderr)
-            self.assertIn("EndpointFailed boom", r.stderr)
-            self.assertEqual(self.tool("ask", "y").stdout, "echo: y\n")
+            self.assertIn("brain_error: HTTP 500 from x: boom", r.stderr)
+            self.assertEqual([m["role"] for m in brain.calls[-1]][-3:], ["tool", "assistant", "user"])
+            self.assertIn("brain_error", dump(self.d)[-1]["msg"]["content"])
+            self.assertEqual(self.tool("ask", "y").stdout, "echo: y\n")  # and the agent goes on
 
-    def test_broken_model_reply_fails_turn_only(self):
-        brain = agentd.FakeBrain([{"content": None, "tool_calls": ["not a call"]}])
-        with InProc(self.d, brain):
+
+class TestHttpBrain(Base):
+    def test_reply_shapes(self):
+        for chunked in (False, True):
+            self.llm.chunked = chunked
+            with InProc(self.d, self.http_brain(api_key="sk-test")):
+                ask = lambda t: request(self.d, {"op": "ask", "text": t})[-1]     # noqa: E731
+                self.assertEqual(ask("hello")["answer"], "fake: hello")
+                self.assertEqual(ask("NOLEN body")["answer"], "fake: NOLEN body")
+                self.assertEqual(ask("RUNTOOL")["answer"],
+                                 'after tool: {"exit_code": 0, "stdout": "tool-ran\\n", "stderr": ""}')
+                self.assertEqual(ask("ARGSDICT")["answer"],
+                                 'after tool: {"exit_code": 0, "stdout": "dict-args\\n", "stderr": ""}')
+                self.assertEqual(ask("LISTCONTENT")["answer"], "hello from a list")
+                self.assertEqual(ask("SURR")["answer"], "half ��� emoji")
+                for text, want in (("FAIL500", "HTTP 500 from http://127.0.0.1:%d/v1/chat/completions: fake failure"
+                                    % self.llm.server_address[1]),
+                                   ("GARBAGE", "is not a JSON object: this is not json"),
+                                   ("NOCHOICES", "has no choices[0].message"),
+                                   ("ERROR200", "has no choices[0].message: upstream failed"),
+                                   ("CLOSE", "connection closed before a reply"),
+                                   ("NOCONTENT", "neither text nor tool calls"),
+                                   ("BADCALLS", "tool_calls[0] has no function name")):
+                    out = ask(text)
+                    self.assertEqual((out["ok"], out["status"]), (False, "brain_error"), text)
+                    self.assertIn(want, out["msg"], text)
+                ctl(self.d, "save")                                       # nothing unencodable got in
+                st = state(self.d)
+                self.assertEqual((st["brain"]["calls"], st["brain"]["errors"], st["brain"]["model"]),
+                                 (15, 5, "fake-model"))     # endpoint errors only
+                ctl(self.d, "stop")
+            reqs = self.llm.requests
+            self.assertEqual({(r["path"], r["auth"], r["content_type"]) for r in reqs},
+                             {("/v1/chat/completions", "Bearer sk-test", "application/json")})
+            self.assertEqual([t["function"]["name"] for t in reqs[0]["body"]["tools"]],
+                             ["shell", "read", "write", "edit"])
+            tool_turn = reqs[5]["body"]["messages"]                    # ARGSDICT: the id was made up, args a string
+            self.assertEqual(tool_turn[-1]["role"], "tool")
+            self.assertTrue(tool_turn[-2]["tool_calls"][0]["id"].startswith("call_"))
+            self.assertIsInstance(tool_turn[-2]["tool_calls"][0]["function"]["arguments"], str)
+            wipe(self.d)
+            self.llm.requests.clear()
+
+    @unittest.skipUnless(shutil.which("openssl"), "needs openssl to make a test certificate")
+    def test_https(self):
+        key, crt = os.path.join(self.tmp, "k.pem"), os.path.join(self.tmp, "c.pem")
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", key, "-out", crt,
+                        "-days", "1", "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost"],
+                       check=True, capture_output=True)
+        srv = fakellm.FakeLLM()
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.load_cert_chain(crt, key)
+        srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
+        srv.start()
+        try:
+            url = "https://localhost:%d/v1" % srv.server_address[1]
+            brain = agentd.HttpBrain(url, "m", timeout=5)
+            with InProc(self.d, brain):
+                out = request(self.d, {"op": "ask", "text": "over tls"})[-1]   # the default context refuses it
+                self.assertEqual(out["status"], "brain_error")
+                self.assertIn("TLS error", out["msg"])
+                brain.ssl = ssl.create_default_context(cafile=crt)            # trust the test certificate
+                self.assertEqual(request(self.d, {"op": "ask", "text": "over tls"})[-1]["answer"], "fake: over tls")
+                self.assertEqual(request(self.d, {"op": "ask", "text": "CHUNKED tls"})[-1]["answer"],
+                                 "fake: CHUNKED tls")
+        finally:
+            srv.stop()
+
+    def test_unreachable_and_timeout(self):
+        s = socket.socket()
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+        s.close()                                                       # nobody listens there
+        with InProc(self.d, self.http_brain(url="http://localhost:%d/v1" % port)):
             out = request(self.d, {"op": "ask", "text": "x"})[-1]
-            self.assertEqual((out["ok"], out["status"]), (False, "internal_error"))
-            self.assertEqual(self.tool("ask", "y").stdout, "echo: y\n")
+            self.assertEqual(out["status"], "brain_error")
+            self.assertIn("connection refused by localhost:%d" % port, out["msg"])
+        wipe(self.d)
+        with InProc(self.d, self.http_brain(timeout=0.5)):
+            t0 = time.monotonic()
+            out = request(self.d, {"op": "ask", "text": "HANG"})[-1]
+            self.assertLess(time.monotonic() - t0, 2)
+            self.assertIn("no reply from http://127.0.0.1:%d/v1/chat/completions within 0.5 s"
+                          % self.llm.server_address[1], out["msg"])
+            self.assertEqual(request(self.d, {"op": "ask", "text": "ok now"})[-1]["answer"], "fake: ok now")
+
+    def test_cancel_keeps_queue_and_work(self):
+        with InProc(self.d, self.http_brain()):
+            self.assertEqual(request(self.d, {"op": "ask", "text": "RUNTOOL first"})[-1]["ok"], True)
+            a = self.ask_bg("HANG please")
+            wait_for(lambda: state(self.d)["stage"] == "thinking", what="thinking")
+            request(self.d, {"op": "say", "text": "queued after"})
+            t0 = time.monotonic()
+            r = self.tool("ctl", "cancel")
+            self.assertLess(time.monotonic() - t0, 1.5)
+            self.assertEqual((r.returncode, r.stdout), (0, "cancelled turn 2\n"))
+            _, err = a.communicate(timeout=5)
+            self.assertEqual(a.returncode, 1)
+            self.assertIn("cancelled: the turn was cancelled", err)
+            wait_for(lambda: state(self.d)["turns"] == 3, what="the queued message to run")
+            msgs = [r["msg"] for r in dump(self.d)]
+            self.assertEqual([m["content"] for m in msgs if m["role"] == "user"],
+                             ["RUNTOOL first", "HANG please", "queued after"])
+            note = [m for m in msgs if m["role"] == "assistant" and "[agentd]" in (m["content"] or "")]
+            self.assertEqual(len(note), 1)
+            self.assertIn("Turn 2 ended without an answer: cancelled", note[0]["content"])
+            a = self.ask_bg("SH:sleep 30")                                 # cancel while a tool runs
+            wait_for(lambda: state(self.d)["stage"] == "tool", what="tool")
+            self.assertEqual(self.tool("ctl", "cancel").stdout, "cancelled turn 4\n")
+            a.communicate(timeout=5)
+            last = [r["msg"] for r in dump(self.d) if r["turn"] == 4]
+            self.assertEqual([m["role"] for m in last], ["user", "assistant", "tool", "assistant"])
+            self.assertIn("the turn ended before this call finished", last[2]["content"])
+            self.assertEqual(last[2]["tool_call_id"], last[1]["tool_calls"][0]["id"])
+            self.assertEqual(request(self.d, {"op": "ask", "text": "next"})[-1]["answer"], "fake: next")
+            self.assertEqual(self.llm.requests[-1]["body"]["messages"][-5:-1], last)
+
+    def test_surrogate_in_request_text(self):
+        with InProc(self.d, agentd.FakeBrain(), autosave=3600):          # review probe p1
+            out = request(self.d, None, raw=b'{"op": "ask", "text": "hi \\ud800 there"}\n')[-1]
+            self.assertEqual(out["answer"], "echo: hi ��� there")
+            self.assertEqual(len(dump(self.d)), 2)
+            self.assertEqual(ctl(self.d, "save")[-1]["status"], "saved")
+            self.assertEqual(self.tool("history.out").returncode, 0)
+            self.assertEqual(ctl(self.d, "stop")[-1]["status"], "stopped")
+
+    def test_jline_cannot_raise(self):
+        self.assertEqual(json.loads(agentd.jline({"a": "\ud800"})), {"a": "\ud800"})
+        self.assertTrue(agentd.jline({"x": object()}).endswith(b"\n"))
+        loop = []
+        loop.append(loop)
+        self.assertIn(b"EncodeError", agentd.jline(loop))
 
 
 class TestLifecycle(Base):
@@ -719,84 +1087,61 @@ class TestLifecycle(Base):
             f.write("mine")
         with self.assertRaises(agentd.SetupError):
             agentd.Agent(self.d, agentd.FakeBrain()).setup()
+        self.assertEqual(slurp(self.p("sock")), "mine")
 
     def test_second_instance_refused(self):
         p = self.start_proc()
-        st = wait_up(self.d)
-        p2 = self.start_proc()
+        st = wait_up(self.d, proc=p)
+        p2 = self.start_proc(stderr=subprocess.PIPE)
         _, err = p2.communicate(timeout=10)
         self.assertEqual(p2.returncode, 1)
-        self.assertIn("owned by a running agent (pid %d)" % st["pid"], err)
+        self.assertIn("owned by a running agent (pid %d)" % st["pid"], err.decode())
         self.assertEqual(self.tool("ask", "still mine").stdout, "fake: still mine\n")
         self.assertEqual(self.tool("ctl", "stop").returncode, 0)
         self.assertEqual(p.wait(10), 0)
 
-    def test_aos_llm_backend_and_dies_mid_turn(self):
-        p = self.start_proc("--endpoint", "turn")
-        wait_up(self.d)
-        self.assertEqual(self.tool("ask", "hello").stdout, "fake: hello\n")
-        with open(os.path.join(self.tmp, "llm.log")) as f:
-            sent = json.loads(f.readline())
-        self.assertEqual(sent["kernel"], self.tmp)
-        self.assertEqual(sent["body"]["endpoint"], "turn")
-        self.assertEqual([t["function"]["name"] for t in sent["body"]["request"]["tools"]],
-                         ["shell", "read", "write", "edit"])
-        ask = subprocess.Popen([self.p("ask"), "SLOW"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-        self.procs.append(ask)
-        time.sleep(0.5)
-        t0 = time.monotonic()
-        st = state(self.d)                                 # the model call is a child process; state still answers
-        self.assertLess(time.monotonic() - t0, 0.2)
-        self.assertEqual((st["stage"], st["spawned"]), ("thinking", 2))
-        p.kill()
-        p.wait()
-        out, err = ask.communicate(timeout=10)
-        self.assertEqual(ask.returncode, 4)
-        self.assertIn("connection closed before the agent answered", err)
-        p = self.start_proc()                                # stale sock and pipes after SIGKILL: restart works
-        self.assertEqual(wait_up(self.d)["turns"], 0)        # nothing was saved
-        self.tool("ctl", "stop")
-        p.wait(10)
-
     def test_sigkill_leaves_no_child(self):
         p = self.start_proc()
-        wait_up(self.d)
-        ask = subprocess.Popen([self.p("ask"), "SLOW"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-        self.procs.append(ask)
-        wait_for(lambda: os.path.exists(os.path.join(self.tmp, "llm.log")), what="aos-llm child")
-        with open(os.path.join(self.tmp, "llm.log")) as f:
-            llm_pid = json.loads(f.readline())["pid"]
-        self.assertTrue(alive(llm_pid))
-        p.kill()
-        p.wait()
-        ask.communicate(timeout=10)
-        wait_for(lambda: not alive(llm_pid), 3, "aos-llm child to die with the agent")
-        # the shell tool: its command's background children die too
-        p = self.start_proc()
-        wait_up(self.d)
-        ask = subprocess.Popen([self.p("ask"), "SHELL"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-        self.procs.append(ask)
+        wait_up(self.d, proc=p)
+        ask = self.ask_bg("SH:sleep 300 & echo $! > pids; sleep 301 & echo $! >> pids; sleep 302")
         pidfile = os.path.join(self.tmp, "pids")
-        wait_for(lambda: os.path.exists(pidfile) and len(slurp(pidfile).split()) == 2, what="shell children")
+        wait_for(lambda: os.path.exists(pidfile) and slurp(pidfile).count("\n") == 2, what="shell children")
         kids = [int(x) for x in slurp(pidfile).split()]
         self.assertTrue(all(alive(k) for k in kids))
         self.assertEqual(state(self.d)["stage"], "tool")
         p.kill()
         p.wait()
-        ask.communicate(timeout=10)
+        _, err = ask.communicate(timeout=10)
+        self.assertEqual(ask.returncode, 4)
+        self.assertIn("connection closed before the agent answered", err)
         wait_for(lambda: not any(alive(k) for k in kids), 3, "shell children to die with the agent")
         wait_for(lambda: leftovers(self.tmp) == [], 3, "no process mentioning the test dir")
+        # the command's own shell has already exited; its background child still holds stdout (the agent waits
+        # SHELL_GRACE_S for it): a SIGKILL right then must still take the child along
+        p = self.start_proc()
+        wait_up(self.d, proc=p)
+        pidfile2 = os.path.join(self.tmp, "pids2")
+        ask = self.ask_bg("SH:sleep 303 & echo $! > pids2")
+        wait_for(lambda: os.path.exists(pidfile2) and slurp(pidfile2).endswith("\n"), what="background child")
+        kid = int(slurp(pidfile2))
+        p.kill()
+        p.wait()
+        ask.communicate(timeout=10)
+        wait_for(lambda: not alive(kid), 3, "background child of an exited command to die with the agent")
+        p = self.start_proc()                                # stale sock and pipes after SIGKILL: restart works
+        self.assertEqual(wait_up(self.d, proc=p)["turns"], 0)
+        self.tool("ctl", "stop")
+        p.wait(10)
 
     def test_stop_aborts_turn_and_drops_queue(self):
         p = self.start_proc()
-        wait_up(self.d)
-        ask = subprocess.Popen([self.p("ask"), "SLOW"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-        self.procs.append(ask)
-        time.sleep(0.4)
+        wait_up(self.d, proc=p)
+        ask = self.ask_bg("HANG")
+        wait_for(lambda: state(self.d)["stage"] == "thinking", what="thinking")
         self.assertEqual(self.tool("say", "queued one").stdout, "2\n")
         t0 = time.monotonic()
         out = ctl(self.d, "stop")
-        self.assertLess(time.monotonic() - t0, 6)
+        self.assertLess(time.monotonic() - t0, 2)
         self.assertEqual(out[-1], {"ok": True, "status": "stopped", "dropped": [2], "saved": False})
         _, err = ask.communicate(timeout=10)
         self.assertEqual(ask.returncode, 1)
@@ -804,15 +1149,56 @@ class TestLifecycle(Base):
         self.assertEqual(p.wait(10), 0)
         for n in ("sock",) + agentd.FIFO_NAMES:
             self.assertFalse(os.path.exists(self.p(n)), n)
-        self.assertEqual(leftovers(self.tmp), [])        # the aos-llm child was terminated, too
 
-    def test_sigterm(self):
-        p = self.start_proc()
-        wait_up(self.d)
+    def test_signals_during_model_call_and_tool_always_exit(self):
+        # review probe p10: Ctrl-C = SIGINT to the whole foreground process group, during a model call
+        for i in range(8):
+            p = self.start_proc(session=True)
+            wait_up(self.d, proc=p)
+            request(self.d, {"op": "say", "text": "HANG" if i % 2 == 0 else "SH:sleep 30"})
+            wait_for(lambda: state(self.d)["stage"] in ("thinking", "tool") and state(self.d)["current"], 3)
+            time.sleep(0.05)
+            os.killpg(p.pid, signal.SIGINT)
+            if i == 3:
+                time.sleep(0.01)
+                os.killpg(p.pid, signal.SIGINT)               # a second Ctrl-C during shutdown
+            self.assertEqual(p.wait(4), 0, "run %d" % i)
+            self.assertEqual([n for n in ("sock", "say.in", "ctl.in") if os.path.lexists(self.p(n))], [])
+        for sig in (signal.SIGTERM, signal.SIGHUP):
+            p = self.start_proc()
+            wait_up(self.d, proc=p)
+            request(self.d, {"op": "say", "text": "HANG"})
+            wait_for(lambda: state(self.d)["stage"] == "thinking", 3)
+            p.send_signal(sig)
+            time.sleep(0.01)
+            p.send_signal(sig)
+            self.assertEqual(p.wait(4), 0, sig)
+        self.assertEqual(leftovers(self.tmp), [])
+
+    def test_shutdown_completes_when_dir_is_unreachable(self):
+        p = self.start_proc()                                 # review probe p7 d
+        wait_up(self.d, proc=p)
+        os.chmod(self.d, 0)
         p.send_signal(signal.SIGTERM)
-        self.assertEqual(p.wait(10), 0)
-        for n in ("sock",) + agentd.FIFO_NAMES:
-            self.assertFalse(os.path.exists(self.p(n)), n)
+        self.assertEqual(p.wait(4), 0)
+        os.chmod(self.d, 0o500)
+        self.assertEqual([n for n in ("sock", "say.in", "ctl.in") if os.path.lexists(self.p(n))], [])
+
+    def test_broken_stderr(self):
+        r, w = os.pipe()                                      # review probe p2: the stderr reader goes away
+        p = self.start_proc(stderr=w)
+        os.close(w)
+        wait_up(self.d, proc=p)
+        os.close(r)
+        t0 = time.monotonic()
+        out = request(self.d, {"op": "ask", "text": "FAIL500"})[-1]   # logs a line: EPIPE
+        self.assertEqual(out["status"], "brain_error")
+        self.assertEqual(request(self.d, {"op": "ask", "text": "after"})[-1]["answer"], "fake: after")
+        self.assertLess(time.monotonic() - t0, 3)
+        r = self.tool("ctl", "stop")
+        self.assertEqual((r.returncode, r.stdout), (0, "stopped\n"))
+        self.assertEqual(p.wait(5), 0)
+        self.assertFalse(os.path.exists(self.p("sock")))
 
 
 if __name__ == "__main__":

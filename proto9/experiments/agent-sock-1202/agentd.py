@@ -1,39 +1,62 @@
 #!/usr/bin/env python3
-"""agentd.py - a minimal resident agent: one process, one directory, one unix socket, two write-only named pipes.
-Everything lives in memory; nothing is written to disk unless asked (ctl save, or autosave)."""
+"""agentd.py - a minimal resident agent: one process, one directory, one unix socket, two write-only named pipes;
+the brain is an OpenAI-compatible HTTP endpoint. Everything lives in memory; nothing is written unless asked."""
 import argparse
 import asyncio
+import collections
 import ctypes
 import datetime
 import errno
 import fcntl
+import ipaddress
 import json
+import math
 import os
 import signal
 import socket
+import ssl
 import stat
+import subprocess
 import sys
-import collections
+import time
+import urllib.parse
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 TOOL_TEMPLATE = os.path.join(HERE, "bobtool.py")
 TOOL_NAMES = ("say", "ask", "ctl", "history.out", "state.out")
 FIFO_NAMES = ("say.in", "ctl.in")
+SAVE_DIR = "save"
 SAVE_NAME = "saved.jsonl"
+SAVE_REL = SAVE_DIR + "/" + SAVE_NAME
+OLD_SAVE = "saved.jsonl"                  # round 2 kept it directly in the directory; read if save/ has none
 SAVE_FORMAT = 1
-CTL_WORDS = ("save", "dump", "state", "stop", "autosave")
-CTL_NEEDS_REPLY = ("dump", "state")     # refused on ctl.in: a named pipe gives no reply
-MAX_LINE = 1 << 20                      # longest request line accepted on the socket or a named pipe
-FIFO_FLUSH_S = 1.0                      # a pipe line without "\n" is taken as a whole line after this quiet time
+CTL_WORDS = ("save", "dump", "state", "stop", "cancel", "autosave")
+CTL_NEEDS_REPLY = ("dump", "state")       # refused on ctl.in: a named pipe gives no reply
+MAX_LINE = 1 << 20                        # longest request line accepted on the socket or a named pipe
+MAX_REPLY = 64 << 20                      # largest HTTP reply body accepted from the model endpoint
+FIFO_FLUSH_S = 1.0                        # a pipe line without "\n" is taken as a whole line after this quiet time
+CONN_IDLE_S = 30.0                        # a connection that sends no request line in this time is closed
+SHELL_GRACE_S = 0.3                       # after the command's shell exits, wait this long for remaining output
+STEP_S = 5.0                              # bound for each waiting step of shutdown
 PR_SET_PDEATHSIG = 1
+
+# permissions (owner only)
+DIR_MODE, DIR_OPEN_MODE = 0o500, 0o700    # the agent's directory: read+search; writable only during setup/teardown
+TOOL_MODE, DECL_MODE = 0o500, 0o400
+SAVE_DIR_MODE, SAVE_MODE = 0o700, 0o400
+SOCK_UMASK, FIFO_MODE = 0o177, 0o200
+
 DEFAULT_SYSTEM = ("You are a helpful agent. You can run shell commands and read, write and edit files "
                   "with the tools given. Answer briefly.")
 DESCRIPTION = """\
 {name}: a resident agent. Everything named here is in this directory (the one holding .aos/); tools work from any cwd.
 Nothing is written to disk unless you ask: the conversation lives in memory only.
 If the agent dies before a save, the whole conversation is gone.
+This directory is not writable: only the agent changes it, and only when it starts and stops.
 
-Tools (run them yourself; exit 0 ok, 1 the agent said no, 2 usage, 3 not running, 4 connection lost):
+Tools (run them yourself). Exit codes: 0 ok, 1 the agent said no (e.g. the turn failed), 2 usage
+(bad option, nothing to send, text not UTF-8), 3 agent not reachable, 4 connection lost before the answer,
+5 local trouble (cannot read stdin, cannot write stdout), 130 interrupted.
   say TEXT       deliver a message; prints its id once accepted
   ask TEXT       deliver a message, wait, print the agent's final answer
   ctl CMD        CMD is one of:
@@ -42,32 +65,44 @@ Tools (run them yourself; exit 0 ok, 1 the agent said no, 2 usage, 3 not running
                    autosave SECONDS  save every SECONDS, but only when there is something new
                    autosave off      stop saving by itself
                    state             print one JSON line: stage, queue, turns, autosave, dirty, pipe counters
+                   cancel            abort the current turn (the queue goes on)
                    stop              shut down (aborts the current turn; saves first only if autosave is on)
-  history.out    same as ctl dump; e.g. bob/history.out >> history.jsonl
+  history.out    same as ctl dump; e.g. bob/history.out >> history.jsonl (cat history.out shows the program)
   state.out      same as ctl state
-  TEXT may also come on stdin.
+  TEXT may also come on stdin. Options (-h, -v, --) only before the text.
 
 Write-only delivery targets (named pipes; no reply; one line = one item):
   say.in         echo "hello" > say.in     each line is one message, like say
   ctl.in         echo save > ctl.in        each line is one ctl command; dump and state are refused here
                                            (no reply possible); refusals are counted in ctl state
-  If the agent is not running, a writer either blocks (pipe left by a crash) or creates a plain file
-  (pipe removed on a clean stop). Check with ctl state first when it matters.
+  Lines longer than 4096 bytes from two writers at once may get mixed; a writer that pauses more than
+  1 second in the middle of a line splits it into two messages. A line over 1 MiB is dropped.
+  If the agent is not running, a writer either blocks (pipe left by a crash) or gets an error
+  (pipe removed on a clean stop; the directory is not writable). Check with ctl state first when it matters.
 
 Delivery target with replies: sock (unix stream socket, owner only). One connection = one request.
   Send one JSON line: {{"op": "say"|"ask", "text": "..."}} or {{"op": "ctl", "cmd": "save"}}.
   Every reply line is a JSON object: "event" = progress, "dump" = one conversation line,
   the last line has "ok" and "status"; then the agent closes the connection.
+  A connection that sends nothing for 30 seconds is closed.
   Example: printf '{{"op":"ctl","cmd":"state"}}\\n' | nc -U sock
 
 Saved file (exists only after a save): {save}. First line: settings {{"aos_agent_save": 1, "next_id", "autosave", ...}};
-then one line per message {{"turn", "at", "msg"}} (msg is an OpenAI-shaped chat message), completed turns only.
+then one line per message {{"turn", "at", "msg"}} (msg is an OpenAI-shaped chat message).
+A turn that failed or was cancelled keeps what it did, followed by a note from agentd saying why it ended.
 ctl dump prints the same message lines without the settings line.
 """
+SUFFIX_IN = ("In this directory, a name ending in .in is a write-only delivery target: write lines into it "
+             "(echo \"hello\" > say.in). Nothing comes back; use a tool or the socket to see results.\n")
+SUFFIX_OUT = ("In this directory, a name ending in .out is a tool that prints something when you run it "
+              "(./history.out >> history.jsonl). cat shows the program, not the output.\n")
+DECL_DIRS = (".aos", ".aos/decl", ".aos/decl/aos", ".aos/decl/aos/util", ".aos/decl/aos/util/suffix")
 
 TOOL_DEFS = [
     {"type": "function", "function": {
-        "name": "shell", "description": "Run a shell command (/bin/sh -c) in the workspace. Returns exit code, stdout, stderr.",
+        "name": "shell", "description": "Run a shell command (/bin/sh -c) in the workspace. Returns exit code, "
+                                        "stdout, stderr. Processes it leaves running in the background are killed "
+                                        "when the command's shell exits.",
         "parameters": {"type": "object", "properties": {
             "command": {"type": "string"}, "timeout_s": {"type": "number"}}, "required": ["command"]}}},
     {"type": "function", "function": {
@@ -78,28 +113,51 @@ TOOL_DEFS = [
         "parameters": {"type": "object", "properties": {
             "path": {"type": "string"}, "content": {"type": "string"}}, "required": ["path", "content"]}}},
     {"type": "function", "function": {
-        "name": "edit", "description": "Replace old_string with new_string in a file; old_string must occur exactly once.",
+        "name": "edit", "description": "Replace old_string with new_string in a UTF-8 file; old_string must occur "
+                                       "exactly once.",
         "parameters": {"type": "object", "properties": {
             "path": {"type": "string"}, "old_string": {"type": "string"}, "new_string": {"type": "string"}},
             "required": ["path", "old_string", "new_string"]}}},
 ]
 
-# The shell tool's command runs under this guard: when the guard gets SIGTERM (sent by the kernel when the agent
+# The shell tool's command runs under this guard. When the guard gets SIGTERM (sent by the kernel when the agent
 # dies, see die_with_parent) it kills its whole process group, so background children of the command die too.
-SHELL_GUARD = 'trap "kill -KILL 0" TERM HUP; /bin/sh -c "$1" & wait $!'
+# When the command's shell exits, the guard reports the exit code on fd 3, lets go of the output pipes and waits
+# (interruptibly) to be killed by the agent together with anything the command left behind.
+SHELL_GUARD = ('trap "kill -KILL 0" TERM HUP; /bin/sh -c "$1" 3>&- & wait $!; echo $? >&3; exec 3>&- 1>&- 2>&-; '
+               'while :; do sleep 3600 & wait $!; done')
 
 _libc = ctypes.CDLL(None, use_errno=True)
 
 
-def die_with_parent(sig):
-    """preexec_fn: the child gets `sig` when the agent dies, even by SIGKILL (Linux PR_SET_PDEATHSIG)."""
+def die_with_parent(sig, fd3=None):
+    """preexec_fn: the child gets `sig` when the agent dies, even by SIGKILL (Linux PR_SET_PDEATHSIG).
+    fd3: also make this fd the child's fd 3 (pass_fds=(3,) keeps it open through exec)."""
     parent = os.getpid()
 
     def hook():
         _libc.prctl(PR_SET_PDEATHSIG, int(sig), 0, 0, 0)
         if os.getppid() != parent:           # the agent died between fork and prctl
             os._exit(1)
+        if fd3 is not None:
+            os.dup2(fd3, 3)
     return hook
+
+
+def group_members(pgid, exclude_parent):
+    """PIDs in process group pgid, leaving out pgid itself and its direct children (the guard and its sleep)."""
+    out = []
+    for name in os.listdir("/proc"):
+        if not name.isdigit() or int(name) == pgid:
+            continue
+        try:
+            with open("/proc/%s/stat" % name, "rb") as f:
+                fields = f.read().rsplit(b")", 1)[1].split()
+        except OSError:
+            continue
+        if int(fields[2]) == pgid and int(fields[1]) != exclude_parent and fields[0] != b"Z":
+            out.append(int(name))
+    return out
 
 
 def now():
@@ -107,19 +165,54 @@ def now():
 
 
 def log(msg):
-    sys.stderr.write("agentd[%d]: %s\n" % (os.getpid(), msg))
-    sys.stderr.flush()
+    """One line on stderr. Never raises: a closed terminal or a dead pipe reader must not break the agent."""
+    try:
+        os.write(2, ("agentd[%d]: %s\n" % (os.getpid(), msg)).encode("utf-8", "backslashreplace"))
+    except Exception:
+        pass
+
+
+def clean_str(s):
+    """Lone surrogates (e.g. from a JSON "\\ud800" escape) cannot be encoded as UTF-8; replace them."""
+    try:
+        s.encode("utf-8")
+        return s
+    except UnicodeEncodeError:
+        return s.encode("utf-8", "surrogatepass").decode("utf-8", "replace")
+
+
+def clean(obj):
+    """clean_str on every string inside obj (keys too)."""
+    if isinstance(obj, str):
+        return clean_str(obj)
+    if isinstance(obj, dict):
+        return {clean_str(k) if isinstance(k, str) else k: clean(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [clean(v) for v in obj]
+    return obj
 
 
 def jline(obj):
-    return (json.dumps(obj, ensure_ascii=False) + "\n").encode()
+    """One JSON line as bytes. Never raises."""
+    try:
+        return (json.dumps(obj, ensure_ascii=False, default=str) + "\n").encode("utf-8")
+    except (UnicodeEncodeError, ValueError, TypeError, RecursionError):
+        try:
+            return (json.dumps(obj, ensure_ascii=True, default=str) + "\n").encode("ascii")
+        except Exception:
+            return b'{"ok": false, "status": "error", "error": "EncodeError", "msg": "could not encode a reply"}\n'
+
+
+def short(text, n=200):
+    text = " ".join(str(text).split())
+    return text if len(text) <= n else text[:n] + "..."
 
 
 def parse_ctl(text):
     """'autosave 30' -> ('autosave', 30.0); 'autosave off' -> ('autosave', None); 'save' -> ('save', None)."""
     words = text.split() if isinstance(text, str) else []
     if not words or words[0] not in CTL_WORDS:
-        raise ValueError("ctl command must be one of: save, dump, state, stop, autosave SECONDS|off")
+        raise ValueError("ctl command must be one of: save, dump, state, cancel, stop, autosave SECONDS|off")
     word, rest = words[0], words[1:]
     if word != "autosave":
         if rest:
@@ -154,50 +247,198 @@ class TurnFailed(Exception):
 
 # ---------------------------------------------------------------- brains: async callable(messages, tools) -> message
 
-class AosLlmBrain:
-    """Ask the llm kernel through `aos-llm ask` (body on stdin, assistant message on stdout), as a child process."""
+class HttpError(Exception):
+    pass
 
-    def __init__(self, aos_llm="aos-llm", kernel=None, endpoint=None):
-        self.aos_llm, self.kernel, self.endpoint = aos_llm, kernel, endpoint
+
+class HttpBrain:
+    """POST {base}/chat/completions (OpenAI shape, not streamed) over asyncio streams in the agent's own thread.
+    No thread pool, no child process; cancelling the awaiting task closes the connection at once."""
+
+    def __init__(self, url, model, api_key=None, timeout=300.0):
+        u = urllib.parse.urlsplit(url)
+        if u.scheme not in ("http", "https") or not u.hostname:
+            raise ValueError("the model address must look like http://HOST[:PORT]/PATH or https://...; got %r" % url)
+        if api_key is not None and not (api_key.isascii() and api_key.isprintable()):
+            raise ValueError("OPENAI_API_KEY must be printable ASCII")
+        self.https = u.scheme == "https"
+        self.host = u.hostname
+        try:
+            self.port = u.port or (443 if self.https else 80)
+        except ValueError:
+            raise ValueError("bad port in %r" % url)
+        path = u.path.rstrip("/") + "/chat/completions"
+        self.target = path + ("?" + u.query if u.query else "")
+        self.host_header = u.netloc.rsplit("@", 1)[-1]
+        self.label = "%s://%s%s" % (u.scheme, self.host_header, path)
+        self.model, self.api_key, self.timeout = model, api_key, timeout
+        self.ssl = ssl.create_default_context() if self.https else None
         self.spawned = 0
+        self.stats = {"calls": 0, "errors": 0, "last_error": None, "last_seconds": None,
+                      "last_finish_reason": None, "last_message_keys": None}
+
+    def describe(self):
+        return {"url": self.label, "model": self.model, **self.stats}
 
     async def __call__(self, messages, tools):
-        body = {"request": {"messages": messages}}
+        body = {"model": self.model, "messages": messages, "stream": False}
         if tools:
-            body["request"]["tools"] = tools
-        if self.endpoint:
-            body["endpoint"] = self.endpoint
-        env = dict(os.environ)
-        if self.kernel:
-            env["AOS_LLM_KERNEL"] = self.kernel
+            body["tools"] = tools
+        data = jline(body)[:-1]
+        self.stats["calls"] += 1
+        t0 = time.monotonic()
         try:
-            proc = await asyncio.create_subprocess_exec(
-                self.aos_llm, "ask", stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE, env=env,
-                preexec_fn=die_with_parent(signal.SIGTERM))    # SIGTERM: aos-llm withdraws its letter
-        except OSError as e:
-            raise BrainError("cannot start %s: %s" % (self.aos_llm, e.strerror))
-        self.spawned += 1
-        try:
-            out, err = await proc.communicate(json.dumps(body, ensure_ascii=False).encode())
-        except asyncio.CancelledError:
-            proc.terminate()
             try:
-                await asyncio.wait_for(proc.wait(), 5)
+                async with asyncio.timeout(self.timeout):
+                    status, raw = await self._post(data)
             except TimeoutError:
-                proc.kill()
-                await proc.wait()
+                if time.monotonic() - t0 >= self.timeout * 0.99:
+                    raise BrainError("no reply from %s within %g s" % (self.label, self.timeout))
+                raise BrainError("connecting to %s timed out" % self.label)
+            except ConnectionRefusedError:
+                raise BrainError("connection refused by %s:%d (is the endpoint running?)" % (self.host, self.port))
+            except socket.gaierror as e:
+                raise BrainError("cannot resolve %s: %s" % (self.host, e.strerror or e))
+            except ssl.SSLError as e:
+                raise BrainError("TLS error talking to %s: %s" % (self.label, e.reason or e))
+            except asyncio.IncompleteReadError:
+                raise BrainError("%s closed the connection in the middle of the reply" % self.label)
+            except (HttpError, ValueError, asyncio.LimitOverrunError) as e:
+                raise BrainError("bad HTTP reply from %s: %s" % (self.label, e))
+            except OSError as e:
+                raise BrainError("talking to %s failed: %s" % (self.label, e.strerror or e))
+            msg = self._parse(status, raw)
+        except BrainError as e:
+            self.stats["errors"] += 1
+            self.stats["last_error"] = "%s %s" % (now(), e)
             raise
-        if proc.returncode != 0:
-            lines = err.decode(errors="replace").strip().splitlines()
-            raise BrainError(lines[-1] if lines else "aos-llm exited %d" % proc.returncode)
-        try:
-            msg = json.loads(out)
-        except ValueError:
-            msg = None
-        if not isinstance(msg, dict):
-            raise BrainError("aos-llm printed something that is not a JSON object")
+        finally:
+            self.stats["last_seconds"] = round(time.monotonic() - t0, 3)
         return msg
+
+    def _addresses(self):
+        try:
+            ipaddress.ip_address(self.host)
+            return [self.host]
+        except ValueError:
+            pass
+        if self.host == "localhost":
+            return ["127.0.0.1", "::1"]
+        # Other names: a blocking lookup in the agent's thread (no thread pool). Usually /etc/hosts or a local cache.
+        infos = socket.getaddrinfo(self.host, self.port, type=socket.SOCK_STREAM)
+        return list(dict.fromkeys(i[4][0] for i in infos))
+
+    async def _post(self, data):
+        first = None
+        for addr in self._addresses():                   # e.g. localhost: 127.0.0.1, then ::1
+            try:
+                reader, writer = await asyncio.open_connection(
+                    addr, self.port, ssl=self.ssl, server_hostname=self.host if self.ssl else None, limit=1 << 16)
+                break
+            except ssl.SSLError:
+                raise                                    # reached the server; trying another address won't help
+            except OSError as e:
+                first = first or e
+        else:
+            raise first or OSError(errno.EHOSTUNREACH, "no address")
+        try:
+            head = ["POST %s HTTP/1.1" % self.target, "Host: %s" % self.host_header, "User-Agent: agentd",
+                    "Content-Type: application/json", "Accept: application/json", "Accept-Encoding: identity",
+                    "Connection: close", "Content-Length: %d" % len(data)]
+            if self.api_key:
+                head.append("Authorization: Bearer %s" % self.api_key)
+            writer.write(("\r\n".join(head) + "\r\n\r\n").encode("latin-1") + data)
+            await writer.drain()
+            while True:
+                status, headers = await self._read_head(reader)
+                if not (100 <= status < 200):
+                    break
+            return status, await self._read_body(reader, headers)
+        finally:
+            writer.transport.abort()
+
+    @staticmethod
+    async def _read_head(reader):
+        line = await reader.readline()
+        if not line:
+            raise HttpError("connection closed before a reply")
+        parts = line.decode("latin-1").split(None, 2)
+        if len(parts) < 2 or not parts[0].startswith("HTTP/") or not parts[1].isdigit():
+            raise HttpError("not an HTTP status line: %r" % line[:80])
+        headers, size = {}, 0
+        while True:
+            h = await reader.readline()
+            size += len(h)
+            if not h:
+                raise HttpError("connection closed inside the headers")
+            if h in (b"\r\n", b"\n"):
+                break
+            if size > 1 << 16 or len(headers) > 200:
+                raise HttpError("headers too large")
+            k, _, v = h.decode("latin-1").partition(":")
+            headers[k.strip().lower()] = v.strip()
+        return int(parts[1]), headers
+
+    @staticmethod
+    async def _read_body(reader, headers):
+        if "chunked" in headers.get("transfer-encoding", "").lower():
+            out = bytearray()
+            while True:
+                line = await reader.readline()
+                if not line:
+                    raise HttpError("connection closed inside a chunked reply")
+                try:
+                    n = int(line.split(b";")[0].strip(), 16)
+                except ValueError:
+                    raise HttpError("bad chunk size line %r" % line[:40])
+                if n == 0:
+                    while (await reader.readline()) not in (b"\r\n", b"\n", b""):
+                        pass                                     # trailers
+                    return bytes(out)
+                if len(out) + n > MAX_REPLY:
+                    raise HttpError("reply larger than %d bytes" % MAX_REPLY)
+                out += await reader.readexactly(n)
+                await reader.readexactly(2)
+        if "content-length" in headers:
+            try:
+                n = int(headers["content-length"])
+            except ValueError:
+                raise HttpError("bad Content-Length %r" % headers["content-length"][:40])
+            if n > MAX_REPLY or n < 0:
+                raise HttpError("reply of %d bytes refused" % n)
+            return await reader.readexactly(n)
+        out = bytearray()                                        # no length: the body ends when the server closes
+        while chunk := await reader.read(65536):
+            out += chunk
+            if len(out) > MAX_REPLY:
+                raise HttpError("reply larger than %d bytes" % MAX_REPLY)
+        return bytes(out)
+
+    def _parse(self, status, raw):
+        text = raw.decode("utf-8", "replace")
+        try:
+            obj = json.loads(text)
+        except (ValueError, RecursionError):
+            obj = None
+
+        def err_detail():
+            e = obj.get("error") if isinstance(obj, dict) else None
+            if isinstance(e, dict):
+                e = e.get("message") or e.get("type") or json.dumps(e)
+            return short(e) if e else ""
+        if not 200 <= status < 300:
+            raise BrainError("HTTP %d from %s: %s" % (status, self.label, err_detail() or short(text) or "(empty)"))
+        if not isinstance(obj, dict):
+            raise BrainError("reply from %s is not a JSON object: %s" % (self.label, short(text, 100) or "(empty)"))
+        choices = obj.get("choices")
+        if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict) \
+                or not isinstance(choices[0].get("message"), dict):
+            d = err_detail()
+            raise BrainError("reply from %s has no choices[0].message%s" % (self.label, ": " + d if d else ""))
+        msg = choices[0]["message"]
+        self.stats["last_finish_reason"] = choices[0].get("finish_reason")
+        self.stats["last_message_keys"] = sorted(msg)
+        return clean(msg)
 
 
 class FakeBrain:
@@ -206,6 +447,9 @@ class FakeBrain:
 
     def __init__(self, script=None, delay=0.0):
         self.script, self.delay, self.calls, self.spawned = list(script or []), delay, [], 0
+
+    def describe(self):
+        return {"fake": True, "calls": len(self.calls)}
 
     async def __call__(self, messages, tools):
         self.calls.append([dict(m) for m in messages])
@@ -217,9 +461,44 @@ class FakeBrain:
         item = self.script.pop(0)
         if callable(item):
             item = item(messages, tools)
-        if isinstance(item, Exception):
+        if isinstance(item, BaseException):
             raise item
         return dict(item, role="assistant")
+
+
+def normalize_reply(reply, tid, rnd):
+    """The model's message -> (assistant message to keep, its tool calls). Raises BrainError on shapes we cannot use."""
+    if not isinstance(reply, dict):
+        raise BrainError("the model's message is not a JSON object")
+    content = reply.get("content")
+    if isinstance(content, list):                         # content parts: keep the text ones
+        content = "".join(p["text"] for p in content if isinstance(p, dict) and isinstance(p.get("text"), str))
+    elif content is not None and not isinstance(content, str):
+        content = json.dumps(content, ensure_ascii=False)
+    if not content and isinstance(reply.get("refusal"), str):
+        content = reply["refusal"]
+    raw_calls = reply.get("tool_calls")
+    calls = []
+    if raw_calls not in (None, []):
+        if not isinstance(raw_calls, list):
+            raise BrainError("the model's tool_calls is not a list")
+        for i, c in enumerate(raw_calls):
+            fn = c.get("function") if isinstance(c, dict) else None
+            if not isinstance(fn, dict) or not isinstance(fn.get("name"), str) or not fn["name"]:
+                raise BrainError("the model's tool_calls[%d] has no function name" % i)
+            args = fn.get("arguments")
+            if args is None:
+                args = "{}"
+            elif not isinstance(args, str):                # some endpoints send an object, not a JSON string
+                args = json.dumps(args, ensure_ascii=False)
+            cid = c.get("id") if isinstance(c.get("id"), str) and c.get("id") else "call_%d_%d_%d" % (tid, rnd, i)
+            calls.append({"id": cid, "type": "function", "function": {"name": fn["name"], "arguments": args}})
+    if not calls and not (content and content.strip()):
+        raise BrainError("the model answered with neither text nor tool calls")
+    msg = {"role": "assistant", "content": content if content else None}
+    if calls:
+        msg["tool_calls"] = calls
+    return msg, calls
 
 
 # ---------------------------------------------------------------- write-only named pipes
@@ -230,36 +509,49 @@ class FifoIn:
 
     def __init__(self, agent, name, on_line):
         self.agent, self.name, self.on_line = agent, name, on_line
-        self.path = os.path.join(agent.dir, name)
         self.fd = self.ino = self.flush_handle = None
         self.buf, self.skipping = bytearray(), False
         self.lines = 0
+        self.reading = False
 
     def check(self):
         """Setup-time check: absent, or a named pipe (left by a crashed agent; reused, so blocked writers get through)."""
         try:
-            st = os.lstat(self.path)
+            st = os.stat(self.name, dir_fd=self.agent.dir_fd, follow_symlinks=False)
         except FileNotFoundError:
             return
         if not stat.S_ISFIFO(st.st_mode):
-            raise SetupError("%s exists and is not a named pipe (maybe someone wrote to it while the agent was "
-                             "stopped); not touching it. Move it away and start again." % self.path)
+            raise SetupError("%s exists and is not a named pipe; not touching it. Move it away and start again."
+                             % os.path.join(self.agent.dir, self.name))
 
     def open(self):
-        if os.path.lexists(self.path):
-            os.chmod(self.path, 0o600)
-            log("reusing named pipe %s left by an earlier run" % self.path)
-        else:
-            os.mkfifo(self.path, 0o600)
-        self.fd = os.open(self.path, os.O_RDWR | os.O_NONBLOCK | os.O_CLOEXEC)
-        os.chmod(self.path, 0o200)           # callers see write-only; the agent already holds it open
-        self.ino = os.fstat(self.fd).st_ino
-        asyncio.get_running_loop().add_reader(self.fd, self._readable)
+        dfd = self.agent.dir_fd
+        try:
+            os.mkfifo(self.name, 0o600, dir_fd=dfd)
+        except FileExistsError:
+            os.chmod(self.name, 0o600, dir_fd=dfd, follow_symlinks=True)   # checked above: a FIFO, not a link
+            log("reusing named pipe %s left by an earlier run" % self.name)
+        fd = os.open(self.name, os.O_RDWR | os.O_NONBLOCK | os.O_CLOEXEC | os.O_NOFOLLOW, dir_fd=dfd)
+        st = os.fstat(fd)
+        if not stat.S_ISFIFO(st.st_mode) or st.st_uid != os.getuid():
+            os.close(fd)
+            raise SetupError("%s is not a named pipe owned by this user; not using it" % self.name)
+        os.fchmod(fd, FIFO_MODE)             # callers see write-only; the agent already holds it open
+        self.fd, self.ino = fd, st.st_ino
+
+    def start(self, loop):
+        loop.add_reader(self.fd, self._readable)
+        self.reading = True
 
     def _readable(self):
         try:
             data = os.read(self.fd, 65536)
         except (BlockingIOError, InterruptedError):
+            return
+        except OSError as e:
+            self.agent.pipe_problem(self.name, "read failed: %s" % e)
+            return
+        if not data:
             return
         self.buf += data
         while True:
@@ -268,24 +560,27 @@ class FifoIn:
                 break
             line = bytes(self.buf[:i])
             del self.buf[:i + 1]
-            if self.skipping:                # tail of an over-long line
+            if self.skipping:                # the tail of an over-long line
                 self.skipping = False
                 continue
             if len(line) > MAX_LINE:
                 self.agent.pipe_problem(self.name, "a line longer than %d bytes was dropped" % MAX_LINE)
                 continue
             self._line(line)
-        if len(self.buf) > MAX_LINE:
+        if self.skipping:                    # still inside an over-long line: nothing to keep
+            self.buf.clear()
+        elif len(self.buf) > MAX_LINE:
             self.buf.clear()
             self.skipping = True
             self.agent.pipe_problem(self.name, "a line longer than %d bytes was dropped" % MAX_LINE)
         if self.flush_handle:
             self.flush_handle.cancel()
             self.flush_handle = None
-        if self.buf:                         # e.g. printf 'x' > say.in: no newline ever comes
+        if self.buf or self.skipping:        # e.g. printf 'x' > say.in: no newline ever comes
             self.flush_handle = asyncio.get_running_loop().call_later(FIFO_FLUSH_S, self._flush)
 
     def _flush(self):
+        """Quiet for FIFO_FLUSH_S with a partial line: the partial line is a whole line; an over-long one has ended."""
         self.flush_handle = None
         line, skipping = bytes(self.buf), self.skipping
         self.buf.clear()
@@ -294,26 +589,33 @@ class FifoIn:
             self._line(line)
 
     def _line(self, raw):
-        text = raw.decode(errors="replace").strip()
+        text = raw.decode("utf-8", "replace").strip()
         if text:
             self.lines += 1
             self.on_line(text)
 
-    def close(self):
+    def close(self, loop=None):
+        """Stop reading and remove the pipe (only the inode we made or adopted)."""
         if self.flush_handle:
             self.flush_handle.cancel()
+            self.flush_handle = None
         if self.fd is None:
             return
+        if self.reading and loop is not None:
+            try:
+                loop.remove_reader(self.fd)
+            except Exception:
+                pass
         try:
-            asyncio.get_running_loop().remove_reader(self.fd)
-        except RuntimeError:
-            pass
+            if os.stat(self.name, dir_fd=self.agent.dir_fd, follow_symlinks=False).st_ino == self.ino:
+                os.unlink(self.name, dir_fd=self.agent.dir_fd)
+        except OSError as e:
+            if not isinstance(e, FileNotFoundError):
+                log("could not remove %s: %s" % (self.name, e))
         try:
-            if os.lstat(self.path).st_ino == self.ino:
-                os.unlink(self.path)
-        except FileNotFoundError:
+            os.close(self.fd)
+        except OSError:
             pass
-        os.close(self.fd)
         self.fd = None
 
 
@@ -327,78 +629,138 @@ class Job:
 
 class Agent:
     def __init__(self, directory, brain, ws=None, system=DEFAULT_SYSTEM, name=None, max_rounds=8,
-                 shell_timeout=60.0, output_cap=65536, autosave=None):
+                 shell_timeout=60.0, output_cap=65536, autosave=None, conn_idle=CONN_IDLE_S):
         self.dir = os.path.abspath(directory)
         self.brain, self.ws = brain, os.path.abspath(ws or os.getcwd())
         self.system, self.max_rounds = system, max_rounds
-        self.shell_timeout, self.output_cap = shell_timeout, output_cap
+        self.shell_timeout, self.output_cap, self.conn_idle = shell_timeout, output_cap, conn_idle
         self.name = name or os.path.basename(self.dir)
-        self.sock_path = os.path.join(self.dir, "sock")
-        self.save_path = os.path.join(self.dir, SAVE_NAME)
-        self.records = []            # completed turns: {"turn", "at", "msg"} with msg in OpenAI shape
+        self.records = []            # kept turns: {"turn", "at", "msg"} with msg in OpenAI shape
         self.cur = []                # records of the turn in progress
         self.queue = collections.deque()
         self.wake = None
         self.stage, self.tool, self.current, self.since = "idle", None, None, now()
-        self.turns, self.next_id, self.spawned = 0, 1, 0
+        self.turns, self.next_id, self.spawned, self.failed_turns = 0, 1, 0, 0
         self.started_at = now()
         self.autosave_arg = autosave             # None = take it from the save file, else off; 0 = off
         self.autosave = None
         self.autosave_handle = None
         self.dirty, self.saved_at, self.saves, self.autosaves, self.save_errors = False, None, 0, 0, 0
         self.pipe = {"refused": 0, "bad": 0, "last_problem": None}
-        self.dir_fd = self.server = self.worker_task = self.loop = None
+        self.dir_fd = self.save_fd = self.sock = self.server = self.worker_task = self.loop = None
+        self.dir_mode0 = None
         self.fifos = [FifoIn(self, "say.in", self._say_line), FifoIn(self, "ctl.in", self._ctl_line)]
         self.sock_ino = None
         self.conns = {}              # handler task -> writer, for every open connection
         self.reading = set()         # writers whose request line has not arrived yet
+        self.turn_task, self.abort_reason = None, None
         self.stopping = False
+        self.shutdown_task = None
+        self.stop_waiters = []       # writers of ctl stop requests, answered at the end of shutdown
+        self.stop_result = None
         self.stopped = None          # future, set when shutdown finished
 
-    # ---- setup (synchronous, before serving); after this, the directory is only written on save
+    # ---- setup (synchronous, before serving): the only time besides stopping that the directory changes
 
     def setup(self):
-        os.makedirs(self.dir, exist_ok=True)
-        self.dir_fd = os.open(self.dir, os.O_RDONLY | os.O_DIRECTORY)
+        created = False
+        try:
+            os.mkdir(self.dir, DIR_OPEN_MODE)
+            created = True
+        except FileExistsError:
+            pass
+        except FileNotFoundError:
+            os.makedirs(os.path.dirname(self.dir), exist_ok=True)
+            os.mkdir(self.dir, DIR_OPEN_MODE)
+            created = True
+        self.dir_fd = os.open(self.dir, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+        st = os.fstat(self.dir_fd)
+        if st.st_uid != os.getuid():
+            self._close_fds()
+            raise SetupError("%s is owned by uid %d, not by you (uid %d); refusing to use it"
+                             % (self.dir, st.st_uid, os.getuid()))
+        if st.st_mode & 0o022:
+            self._close_fds()
+            raise SetupError("%s is writable by group or others (mode %o); refusing to use it. "
+                             "Fix with chmod go-w." % (self.dir, stat.S_IMODE(st.st_mode)))
         try:
             fcntl.flock(self.dir_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)   # held for the process lifetime; no lock file
         except BlockingIOError:
+            hint = self._owner_hint()
+            self._close_fds()
             raise SetupError("%s is owned by a running agent%s; stop it first with %s/ctl stop"
-                             % (self.dir, self._owner_hint(), self.dir))
+                             % (self.dir, hint, self.dir))
+        self.dir_mode0 = DIR_MODE if created else stat.S_IMODE(st.st_mode)
+        os.fchmod(self.dir_fd, DIR_OPEN_MODE)                       # writable only while setting up
         try:
-            st = os.lstat(self.sock_path)
+            self._setup_inside()
+        except BaseException:
+            self._remove_runtime_files(None)
+            try:
+                os.fchmod(self.dir_fd, self.dir_mode0)
+            except OSError:
+                pass
+            self._close_fds()
+            raise
+        os.fchmod(self.dir_fd, DIR_MODE)
+
+    def _setup_inside(self):
+        dfd = self.dir_fd
+        try:
+            st = os.stat("sock", dir_fd=dfd, follow_symlinks=False)
         except FileNotFoundError:
             st = None
         if st is not None:
             if not stat.S_ISSOCK(st.st_mode):
-                raise SetupError("%s exists and is not a socket; not touching it" % self.sock_path)
-            os.unlink(self.sock_path)
-            log("removed stale socket %s" % self.sock_path)
+                raise SetupError("%s/sock exists and is not a socket; not touching it" % self.dir)
+            os.unlink("sock", dir_fd=dfd)          # we hold the lock: it belongs to a dead agent
+            log("removed stale socket %s/sock" % self.dir)
         for f in self.fifos:
             f.check()
+        self._open_save_dir()
         self._load_save()
         if self.autosave_arg is not None:
             self.autosave = self.autosave_arg or None
         self._install_tools()
         self._install_decl()
+        for f in self.fifos:
+            f.open()
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        old_umask = os.umask(SOCK_UMASK)
+        try:
+            self._at_dir(lambda: s.bind("sock"))      # created owner-only (0600)
+        except BaseException:
+            s.close()
+            raise
+        finally:
+            os.umask(old_umask)
+        self.sock = s
+        self.sock_ino = os.stat("sock", dir_fd=dfd, follow_symlinks=False).st_ino
+
+    def _close_fds(self):
+        for attr in ("save_fd", "dir_fd"):
+            fd = getattr(self, attr)
+            if fd is not None:
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
+                setattr(self, attr, None)
 
     def _owner_hint(self):
         try:
-            s = self._client_socket()
-            s.settimeout(2)
-            s.sendall(jline({"op": "ctl", "cmd": "state"}))
-            return " (pid %s)" % json.loads(s.makefile("rb").readline()).get("pid")
+            s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            with s:
+                s.settimeout(2)
+                self._at_dir(lambda: s.connect("sock"))
+                s.sendall(jline({"op": "ctl", "cmd": "state"}))
+                return " (pid %s)" % json.loads(s.makefile("rb").readline()).get("pid")
         except (OSError, ValueError, AttributeError):
             return ""
 
-    def _client_socket(self):
-        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self._at_dir(lambda: s.connect("sock"))
-        return s
-
     def _at_dir(self, fn):
         # bind/connect by a relative name inside the dir: unix socket paths are limited to 107 bytes
-        old = os.open(".", os.O_RDONLY | os.O_DIRECTORY)
+        old = os.open(".", os.O_PATH | os.O_DIRECTORY | os.O_CLOEXEC)
         try:
             os.fchdir(self.dir_fd)
             return fn()
@@ -406,105 +768,168 @@ class Agent:
             os.fchdir(old)
             os.close(old)
 
-    def _put_file(self, path, data, mode):
+    def _put_file(self, rel, data, mode):
+        """Put a file at rel (inside the dir) with this content and mode, only if it differs. Setup time only."""
+        dfd = self.dir_fd
+        d, base = os.path.split(rel)
+        tmp = os.path.join(d, ".%s.new" % base)
         try:
-            with open(path, "rb") as f:
-                if f.read() == data and stat.S_IMODE(os.fstat(f.fileno()).st_mode) == mode:
+            os.unlink(tmp, dir_fd=dfd)                   # left by a setup that crashed
+        except FileNotFoundError:
+            pass
+        try:
+            fd = os.open(rel, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK, dir_fd=dfd)
+            with os.fdopen(fd, "rb") as f:
+                st = os.fstat(f.fileno())
+                if stat.S_ISREG(st.st_mode) and stat.S_IMODE(st.st_mode) == mode and f.read() == data:
                     return
         except OSError:
             pass
-        tmp = os.path.join(os.path.dirname(path), ".%s.new" % os.path.basename(path))
-        with open(tmp, "wb") as f:
-            f.write(data)
-        os.chmod(tmp, mode)
-        os.replace(tmp, path)
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600, dir_fd=dfd)
+        try:
+            view = memoryview(data)
+            while view:
+                view = view[os.write(fd, view):]
+            os.fchmod(fd, mode)
+        finally:
+            os.close(fd)
+        os.replace(tmp, rel, src_dir_fd=dfd, dst_dir_fd=dfd)
 
     def _install_tools(self):
         with open(TOOL_TEMPLATE, "rb") as f:
             template = f.read()
+        exe = sys.executable
+        if exe and os.path.isabs(exe) and not any(c.isspace() for c in exe):
+            # -I: the tool never imports from the agent's directory and ignores PYTHON* variables
+            template = template.replace(b"#!/usr/bin/env python3\n", b"#!%s -I\n" % exe.encode(), 1)
         for name in TOOL_NAMES:
             data = template.replace(b'TOOL = "say"', b'TOOL = "%s"' % name.encode(), 1)
             data = data.replace(b"# say - tool", b"# %s - tool" % name.encode(), 1)
-            self._put_file(os.path.join(self.dir, name), data, 0o555)
+            data = data.replace(b"MAX_LINE = 1048576", b"MAX_LINE = %d" % MAX_LINE, 1)
+            self._put_file(name, data, TOOL_MODE)
 
     def _install_decl(self):
-        d = os.path.join(self.dir, ".aos", "decl", "aos")
-        os.makedirs(d, exist_ok=True)
-        self._put_file(os.path.join(d, "name"), (self.name + "\n").encode(), 0o444)
-        self._put_file(os.path.join(d, "description"),
-                       DESCRIPTION.format(name=self.name, save=SAVE_NAME).encode(), 0o444)
+        dfd = self.dir_fd
+        for d in DECL_DIRS:
+            try:
+                st = os.stat(d, dir_fd=dfd, follow_symlinks=False)
+            except FileNotFoundError:
+                os.mkdir(d, DIR_OPEN_MODE, dir_fd=dfd)
+                continue
+            if not stat.S_ISDIR(st.st_mode):
+                raise SetupError("%s/%s exists and is not a directory; not touching it" % (self.dir, d))
+            if stat.S_IMODE(st.st_mode) != DIR_OPEN_MODE:
+                os.chmod(d, DIR_OPEN_MODE, dir_fd=dfd)
+        self._put_file(".aos/decl/aos/name", (self.name + "\n").encode(), DECL_MODE)
+        self._put_file(".aos/decl/aos/description",
+                       DESCRIPTION.format(name=self.name, save=SAVE_REL).encode(), DECL_MODE)
+        self._put_file(".aos/decl/aos/util/suffix/in", SUFFIX_IN.encode(), DECL_MODE)
+        self._put_file(".aos/decl/aos/util/suffix/out", SUFFIX_OUT.encode(), DECL_MODE)
+        for d in reversed(DECL_DIRS):
+            os.chmod(d, DIR_MODE, dir_fd=dfd)
+
+    def _open_save_dir(self):
+        dfd = self.dir_fd
+        try:
+            os.mkdir(SAVE_DIR, SAVE_DIR_MODE, dir_fd=dfd)
+        except FileExistsError:
+            pass
+        fd = os.open(SAVE_DIR, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=dfd)
+        st = os.fstat(fd)
+        if st.st_uid != os.getuid():
+            os.close(fd)
+            raise SetupError("%s/%s is not owned by you; refusing to use it" % (self.dir, SAVE_DIR))
+        if stat.S_IMODE(st.st_mode) != SAVE_DIR_MODE:
+            os.fchmod(fd, SAVE_DIR_MODE)
+        self.save_fd = fd
 
     def _load_save(self):
-        tmp = os.path.join(self.dir, ".%s.tmp" % SAVE_NAME)
-        if os.path.lexists(tmp):                         # a save that crashed half-way; the real file is intact
-            os.unlink(tmp)
-            log("removed half-written %s" % tmp)
+        tmp = ".%s.tmp" % SAVE_NAME
         try:
-            f = open(self.save_path, encoding="utf-8")
+            os.unlink(tmp, dir_fd=self.save_fd)         # a save that crashed half-way; the real file is intact
+            log("removed half-written %s/%s" % (SAVE_DIR, tmp))
         except FileNotFoundError:
-            return
+            pass
+        shown = SAVE_REL
+        try:
+            fd = os.open(SAVE_NAME, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=self.save_fd)
+        except FileNotFoundError:
+            try:
+                fd = os.open(OLD_SAVE, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=self.dir_fd)
+                shown = OLD_SAVE
+                log("no %s; reading the older %s (left in place; the next save goes to %s)"
+                    % (SAVE_REL, OLD_SAVE, SAVE_REL))
+            except FileNotFoundError:
+                return
+        path = os.path.join(self.dir, shown)
+        with os.fdopen(fd, "rb") as f:
+            if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+                raise SetupError("%s is not a regular file; move it away to start empty" % path)
+            data = f.read()
         records, head, ids = [], None, []
-        with f:
-            for n, line in enumerate(f, 1):
-                try:
-                    obj = json.loads(line)
-                    if n == 1:
-                        if obj.get("aos_agent_save") != SAVE_FORMAT:
-                            raise ValueError("first line is not a save header of format %d" % SAVE_FORMAT)
-                        head = obj
-                        continue
-                    tid = obj["turn"]
-                    if not isinstance(tid, int) or not isinstance(obj.get("msg"), dict):
-                        raise ValueError("not a {turn, at, msg} line")
-                except (ValueError, KeyError, TypeError, AttributeError) as e:
-                    raise SetupError("cannot read %s line %d (%s); move it away to start empty"
-                                     % (self.save_path, n, e))
-                records.append(obj)
-                if not ids or ids[-1] != tid:
-                    ids.append(tid)
+        for n, raw in enumerate(data.splitlines(), 1):
+            try:
+                obj = json.loads(raw.decode("utf-8"))
+                if n == 1:
+                    if not isinstance(obj, dict) or obj.get("aos_agent_save") != SAVE_FORMAT:
+                        raise ValueError("first line is not a save header of format %d" % SAVE_FORMAT)
+                    head = obj
+                    continue
+                tid = obj["turn"]
+                if not isinstance(tid, int) or not isinstance(obj.get("msg"), dict):
+                    raise ValueError("not a {turn, at, msg} line")
+            except UnicodeDecodeError:
+                raise SetupError("cannot read %s line %d (not UTF-8); move it away to start empty" % (path, n))
+            except (ValueError, KeyError, TypeError, AttributeError, RecursionError) as e:
+                raise SetupError("cannot read %s line %d (%s); move it away to start empty"
+                                 % (path, n, short(e, 120)))
+            records.append(clean(obj))
+            if not ids or ids[-1] != tid:
+                ids.append(tid)
         if head is None:
-            raise SetupError("%s is empty; move it away to start empty" % self.save_path)
+            raise SetupError("%s is empty; move it away to start empty" % path)
         self.records, self.turns = records, len(ids)
         nid = head.get("next_id")
         self.next_id = max(nid if isinstance(nid, int) else 1, max(ids, default=0) + 1)
         a = head.get("autosave")
-        self.autosave = a if isinstance(a, (int, float)) and a > 0 else None
+        self.autosave = a if isinstance(a, (int, float)) and not isinstance(a, bool) and 0 < a < math.inf else None
         self.saved_at = head.get("saved_at")
-        log("loaded %d turns (%d messages) from %s" % (self.turns, len(records), self.save_path))
+        log("loaded %d turns (%d messages) from %s" % (self.turns, len(records), shown))
 
     # ---- saving
 
     def save(self):
-        """Write the save file: temp file, fsync, rename, fsync the directory. A crash leaves the old file intact."""
-        tmp = os.path.join(self.dir, ".%s.tmp" % SAVE_NAME)
+        """Write save/saved.jsonl: temp file, fsync, rename, fsync the save dir. A crash leaves the old file intact."""
+        tmp = ".%s.tmp" % SAVE_NAME
         head = {"aos_agent_save": SAVE_FORMAT, "name": self.name, "saved_at": now(), "next_id": self.next_id,
                 "turns": self.turns, "autosave": self.autosave}
         data = b"".join(jline(r) for r in [head] + self.records)
         try:
-            os.unlink(tmp)
+            os.unlink(tmp, dir_fd=self.save_fd)
         except FileNotFoundError:
             pass
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_CLOEXEC, 0o600)
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600,
+                     dir_fd=self.save_fd)
         try:
             view = memoryview(data)
             while view:
                 view = view[os.write(fd, view):]
             os.fsync(fd)
-            os.fchmod(fd, 0o444)                         # to look at
+            os.fchmod(fd, SAVE_MODE)
         finally:
             os.close(fd)
-        os.rename(tmp, self.save_path)
-        os.fsync(self.dir_fd)
+        os.rename(tmp, SAVE_NAME, src_dir_fd=self.save_fd, dst_dir_fd=self.save_fd)
+        os.fsync(self.save_fd)
         self.dirty, self.saved_at = False, head["saved_at"]
         self.saves += 1
         self._cancel_autosave()
-        return {"ok": True, "status": "saved", "file": SAVE_NAME, "turns": self.turns, "bytes": len(data),
-                "text": "saved %d turns to %s (%d bytes)" % (self.turns, SAVE_NAME, len(data))}
+        return {"ok": True, "status": "saved", "file": SAVE_REL, "turns": self.turns, "bytes": len(data),
+                "text": "saved %d turns to %s (%d bytes)" % (self.turns, SAVE_REL, len(data))}
 
     def _try_save(self, why):
         try:
             return self.save()
-        except OSError as e:
+        except Exception as e:
             self.save_errors += 1
             log("%s failed: %s" % (why, e))
             self._arm_autosave()                         # still dirty: try again after one period
@@ -542,30 +967,36 @@ class Agent:
         self.loop = loop = asyncio.get_running_loop()
         self.wake, self.stopped = asyncio.Event(), loop.create_future()
         for f in self.fifos:
-            f.open()
-        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        old_umask = os.umask(0o177)
-        try:
-            self._at_dir(lambda: s.bind("sock"))      # created owner-only (0600)
-        finally:
-            os.umask(old_umask)
-        self.sock_ino = os.stat(self.sock_path).st_ino
-        self.server = await asyncio.start_unix_server(self._handle, sock=s, limit=MAX_LINE)
-        for sig in (signal.SIGTERM, signal.SIGINT):
+            f.start(loop)
+        self.server = await asyncio.start_unix_server(self._handle, sock=self.sock, limit=MAX_LINE, backlog=511)
+        for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
             try:
-                loop.add_signal_handler(sig, lambda: asyncio.ensure_future(self.shutdown("signal")))
+                loop.add_signal_handler(sig, self._on_signal, sig)
             except (ValueError, RuntimeError):        # not the main thread (in-process tests)
                 pass
         self.worker_task = asyncio.ensure_future(self._worker())
-        log("serving %s (pid %d, workspace %s, autosave %s)"
-            % (self.sock_path, os.getpid(), self.ws, self.autosave or "off"))
+        self._arm_autosave()
+        log("serving %s/sock (pid %d, workspace %s, autosave %s)"
+            % (self.dir, os.getpid(), self.ws, self.autosave or "off"))
         await self.stopped
 
-    async def _send(self, writer, obj):
+    def _on_signal(self, sig):
+        name = signal.Signals(sig).name
+        if self.shutdown_task is not None:
+            log("%s while stopping; already on the way out" % name)
+            return
+        self.begin_stop(name)
+
+    def begin_stop(self, reason):
+        if self.shutdown_task is None:
+            self.shutdown_task = asyncio.ensure_future(self._shutdown(reason))
+        return self.shutdown_task
+
+    async def _send(self, writer, obj, timeout=STEP_S * 4):
         try:
             writer.write(jline(obj))
-            await writer.drain()
-        except (ConnectionError, RuntimeError):
+            await asyncio.wait_for(writer.drain(), timeout)
+        except (ConnectionError, RuntimeError, TimeoutError, OSError):
             pass
 
     def _event(self, job, obj):
@@ -578,20 +1009,24 @@ class Agent:
         self.reading.add(writer)
         try:
             await self._handle_one(reader, writer)
+        except Exception as e:                        # never let one connection's trouble go further
+            log("connection handler: %r" % e)
         finally:
             self.conns.pop(task, None)
             self.reading.discard(writer)
             try:
                 writer.close()
-            except RuntimeError:
+            except Exception:
                 pass
 
     async def _handle_one(self, reader, writer):
         def bad(msg):
             return self._send(writer, {"ok": False, "status": "error", "error": "BadRequest", "msg": msg})
         try:
-            line = await reader.readline()
+            line = await asyncio.wait_for(reader.readline(), self.conn_idle)
             self.reading.discard(writer)
+        except TimeoutError:
+            return await bad("no request line within %g s; closing" % self.conn_idle)
         except (ValueError, asyncio.LimitOverrunError):
             return await bad("request line longer than %d bytes" % MAX_LINE)
         except ConnectionError:
@@ -600,8 +1035,8 @@ class Agent:
             return await bad("empty request; send one JSON line like {\"op\": \"ctl\", \"cmd\": \"state\"}")
         try:
             req = json.loads(line)
-        except ValueError as e:
-            return await bad("request is not JSON: %s" % e)
+        except (ValueError, RecursionError) as e:
+            return await bad("request is not JSON: %s" % short(e, 120))
         if not isinstance(req, dict) or req.get("op") not in ("say", "ask", "ctl"):
             return await bad("request must be a JSON object with \"op\": one of say, ask, ctl")
         op = req["op"]
@@ -616,7 +1051,7 @@ class Agent:
         text = req.get("text")
         if not isinstance(text, str) or not text.strip():
             return await bad("\"text\" must be a non-empty string")
-        job, position = self._enqueue(text, op, writer if op == "ask" else None)
+        job, position = self._enqueue(clean_str(text), op, writer if op == "ask" else None)
         if op == "say":
             return await self._send(writer, {"ok": True, "status": "queued", "id": job.id, "position": position})
         await self._send(writer, {"event": "queued", "id": job.id, "position": position})
@@ -641,19 +1076,37 @@ class Agent:
                 for r in records:
                     writer.write(jline({"dump": r}))
                     if writer.transport.get_write_buffer_size() > 1 << 20:
-                        await writer.drain()
-            except (ConnectionError, RuntimeError):
+                        await asyncio.wait_for(writer.drain(), STEP_S * 4)
+            except (ConnectionError, RuntimeError, TimeoutError, OSError):
                 return
             return await self._send(writer, {"ok": True, "status": "done", "lines": len(records)})
-        if self.stopping:
-            if word == "stop":
-                return await self.shutdown("stop request", writer)
-            return await self._send(writer, self._stopping_reply())
         if word == "stop":
-            return await self.shutdown("stop request", writer)
+            self.stop_waiters.append(writer)
+            task = self.begin_stop("ctl stop")
+            await asyncio.wait({task}, timeout=STEP_S * 6)  # the reply is sent by _shutdown
+            return
+        if self.stopping:
+            return await self._send(writer, self._stopping_reply())
         if word == "save":
             return await self._send(writer, self._try_save("save"))
+        if word == "cancel":
+            return await self._send(writer, await self.cancel_turn())
         return await self._send(writer, self.set_autosave(arg))
+
+    async def cancel_turn(self):
+        job = self.current
+        if job is None or self.turn_task is None or self.turn_task.done():
+            return {"ok": True, "status": "idle", "cancelled": None, "text": "no turn in progress; nothing cancelled"}
+        self.abort_reason = "cancelled"
+        self.turn_task.cancel()
+        try:
+            res = await asyncio.wait_for(asyncio.shield(job.done), STEP_S)
+        except TimeoutError:
+            return {"ok": True, "status": "cancelling", "cancelled": job.id,
+                    "text": "turn %d is being cancelled" % job.id}
+        return {"ok": True, "status": "cancelled", "cancelled": job.id, "turn_status": res.get("status"),
+                "text": "cancelled turn %d" % job.id if res.get("status") == "cancelled"
+                else "turn %d ended (%s) before the cancel took effect" % (job.id, res.get("status"))}
 
     # ---- named pipe lines
 
@@ -681,9 +1134,11 @@ class Agent:
         if self.stopping:
             return
         if word == "stop":
-            asyncio.ensure_future(self.shutdown("ctl.in stop"))
+            self.begin_stop("ctl.in stop")
         elif word == "save":
             self._try_save("save from ctl.in")
+        elif word == "cancel":
+            asyncio.ensure_future(self.cancel_turn())
         else:
             self.set_autosave(arg)
 
@@ -691,11 +1146,13 @@ class Agent:
         return {"ok": True, "status": "ok", "name": self.name, "pid": os.getpid(), "stage": self.stage,
                 "tool": self.tool, "current": self.current.id if self.current else None, "since": self.since,
                 "queue": len(self.queue), "waiting": sum(1 for j in self._jobs() if j.writer is not None),
-                "turns": self.turns, "messages": len(self.records), "next_id": self.next_id,
-                "spawned": self.spawned + self.brain.spawned, "started_at": self.started_at,
-                "autosave": self.autosave, "dirty": self.dirty, "saved_at": self.saved_at, "saves": self.saves,
-                "autosaves": self.autosaves, "save_errors": self.save_errors,
-                "pipes": {"say.in": self.fifos[0].lines, "ctl.in": self.fifos[1].lines, **self.pipe}}
+                "turns": self.turns, "failed_turns": self.failed_turns, "messages": len(self.records),
+                "next_id": self.next_id, "spawned": self.spawned + getattr(self.brain, "spawned", 0),
+                "started_at": self.started_at, "autosave": self.autosave, "dirty": self.dirty,
+                "saved_at": self.saved_at, "saves": self.saves, "autosaves": self.autosaves,
+                "save_errors": self.save_errors,
+                "pipes": {"say.in": self.fifos[0].lines, "ctl.in": self.fifos[1].lines, **self.pipe},
+                "brain": self.brain.describe() if hasattr(self.brain, "describe") else None}
 
     def _jobs(self):
         return ([self.current] if self.current else []) + list(self.queue)
@@ -704,81 +1161,117 @@ class Agent:
         self.stage, self.tool, self.since = stage, tool, now()
 
     async def _worker(self):
-        while True:
-            while not self.queue:
+        while not self.stopping:
+            if not self.queue:
                 self.wake.clear()
                 await self.wake.wait()
+                continue
             job = self.current = self.queue.popleft()
+            self.abort_reason = None
+            self._event(job, {"event": "started"})
+            self._record(job.id, {"role": "user", "content": job.text})
+            self.turn_task = asyncio.ensure_future(self._turn(job))
+            result = None
             try:
-                answer = await self._turn(job)
+                answer = await self.turn_task
                 result = {"ok": True, "status": "done", "id": job.id, "answer": answer}
-                self.records.extend(self.cur)
-                self.turns += 1
-                self._mark_dirty()
-            except TurnFailed as e:
-                result = {"ok": False, "status": e.status, "error": "TurnFailed", "id": job.id, "msg": str(e)}
-                log("turn %d failed: %s" % (job.id, e))
-            except Exception as e:                    # a bug or a broken model reply: fail this turn, keep serving
-                result = {"ok": False, "status": "internal_error", "error": type(e).__name__, "id": job.id,
-                          "msg": str(e)}
-                log("turn %d crashed: %r" % (job.id, e))
+                self._keep_turn()
             except asyncio.CancelledError:
-                job.done.set_result({"ok": False, "status": "stopped", "error": "Stopped", "id": job.id,
-                                     "msg": "the agent stopped before finishing this turn"})
-                raise
+                me = asyncio.current_task()
+                status = self.abort_reason or "stopped"
+                result = self._fail(job, status, "the turn was %s before it finished" % status)
+                if me.cancelling():                   # the worker itself is being cancelled: pass it on
+                    self.turn_task.cancel()
+                    raise
+            except TurnFailed as e:
+                result = self._fail(job, e.status, str(e))
+            except Exception as e:                    # a bug: fail this turn, keep serving
+                result = self._fail(job, "internal_error", "%s: %s" % (type(e).__name__, e))
             finally:
-                self.cur, self.current = [], None
+                self.cur, self.current, self.turn_task = [], None, None
                 self._set_stage("idle")
-            job.done.set_result(result)
+                if result is not None and not job.done.done():
+                    job.done.set_result(result)
+
+    def _fail(self, job, status, msg):
+        log("turn %d %s: %s" % (job.id, status, msg))
+        self.failed_turns += 1
+        self._keep_turn(note="[agentd] Turn %d ended without an answer: %s: %s. The messages above in this turn "
+                             "are what happened before that."
+                             % (job.id, status, short(msg, 300)))
+        return {"ok": False, "status": status, "error": "TurnFailed", "id": job.id, "msg": msg}
+
+    def _keep_turn(self, note=None):
+        """Move the turn in progress into the conversation. A failed turn keeps what it did: tool calls that got
+        no result get one saying so (the endpoint requires it), then a note says why the turn ended."""
+        if not self.cur:
+            return
+        tid = self.cur[0]["turn"]
+        if note is not None:
+            answered = {r["msg"].get("tool_call_id") for r in self.cur if r["msg"].get("role") == "tool"}
+            last = next((r["msg"] for r in reversed(self.cur) if r["msg"].get("role") == "assistant"), None)
+            for c in (last or {}).get("tool_calls") or []:
+                if c["id"] not in answered:
+                    self._record(tid, {"role": "tool", "tool_call_id": c["id"],
+                                       "content": "error: no result: the turn ended before this call "
+                                                  "finished (it may have started)"})
+            self._record(tid, {"role": "assistant", "content": note})
+        self.records.extend(self.cur)
+        self.cur = []
+        self.turns += 1
+        self._mark_dirty()
 
     def _record(self, tid, msg):
         self.cur.append({"turn": tid, "at": now(), "msg": msg})
 
     async def _turn(self, job):
-        self._event(job, {"event": "started"})
-        self._record(job.id, {"role": "user", "content": job.text})
-        for _ in range(self.max_rounds):
+        for rnd in range(self.max_rounds):
             self._set_stage("thinking")
             messages = [{"role": "system", "content": self.system}] + [r["msg"] for r in self.records + self.cur]
             try:
-                reply = await self.brain(messages, TOOL_DEFS)
+                msg, calls = normalize_reply(clean(await self.brain(messages, TOOL_DEFS)), job.id, rnd)
             except BrainError as e:
                 raise TurnFailed("brain_error", str(e))
-            msg = {"role": "assistant", "content": reply.get("content")}
-            calls = reply.get("tool_calls") or []
-            if calls:
-                msg["tool_calls"] = calls
             self._record(job.id, msg)
             if not calls:
-                return msg["content"] or ""
+                return msg["content"]
             for call in calls:
-                fn = (call or {}).get("function") or {}
-                name = fn.get("name")
+                name = call["function"]["name"]
                 self._set_stage("tool", name)
                 self._event(job, {"event": "tool", "name": name})
-                result = await self._run_tool(name, fn.get("arguments"))
-                self._record(job.id, {"role": "tool", "tool_call_id": (call or {}).get("id"), "content": result})
+                result = await self._run_tool(name, call["function"]["arguments"])
+                self._record(job.id, {"role": "tool", "tool_call_id": call["id"], "content": clean_str(result)})
         raise TurnFailed("round_cap", "model still asked for tools after %d rounds" % self.max_rounds)
 
     # ---- model tools; results are strings, errors start with "error: "
 
     async def _run_tool(self, name, raw):
+        if isinstance(raw, str) and not raw.strip():
+            raw = "{}"
         try:
-            args = json.loads(raw) if isinstance(raw, str) else (raw or {})
-        except ValueError:
+            args = json.loads(raw) if isinstance(raw, str) else raw
+        except (ValueError, RecursionError):
             return "error: arguments are not JSON"
         if not isinstance(args, dict):
             return "error: arguments must be a JSON object"
+        args = clean(args)
         try:
             if name == "shell":
                 return await self._shell(args)
             if name in ("read", "write", "edit"):
                 return getattr(self, "_" + name)(args)
             return "error: no such tool %r (have shell, read, write, edit)" % name
-        except (KeyError, TypeError) as e:
+        except KeyError as e:
+            return "error: %s needs the argument %s" % (name, e)
+        except TypeError as e:
             return "error: bad arguments for %s: %s" % (name, e)
+        except UnicodeDecodeError:
+            return "error: %s: the file is not UTF-8 text; edit only works on UTF-8 files (use write or shell)" \
+                % args.get("path")
         except OSError as e:
-            return "error: %s: %s" % (e.filename or name, e.strerror)
+            return "error: %s: %s" % (e.filename or name, e.strerror or e)
+        except Exception as e:                        # whatever it is, the model hears about it; the turn goes on
+            return "error: %s failed: %s: %s" % (name, type(e).__name__, e)
 
     def _path(self, args):
         p = args["path"]
@@ -800,11 +1293,11 @@ class Agent:
 
     def _read(self, args):
         data = self._read_bytes(self._path(args), self.output_cap)
-        text = data[:self.output_cap].decode(errors="replace")
+        text = data[:self.output_cap].decode("utf-8", "replace")
         return text + ("\n[truncated at %d bytes]" % self.output_cap if len(data) > self.output_cap else "")
 
     def _write_text(self, path, text):
-        data = text.encode()
+        data = text.encode("utf-8", "surrogatepass")
         with os.fdopen(self._open_regular(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC), "wb") as f:
             f.write(data)
         return len(data)
@@ -821,7 +1314,7 @@ class Agent:
         data = self._read_bytes(path, 16 << 20)
         if len(data) > 16 << 20:
             return "error: %s is larger than 16 MiB" % args["path"]
-        text = data.decode()
+        text = data.decode("utf-8")
         n = text.count(old)
         if n != 1:
             return "error: old_string found %d times in %s (must be exactly once)" % (n, args["path"])
@@ -832,94 +1325,222 @@ class Agent:
         cmd = args["command"]
         if not isinstance(cmd, str) or not cmd.strip():
             raise TypeError("command must be a non-empty string")
-        timeout = args.get("timeout_s", self.shell_timeout)
-        timeout = min(float(timeout), self.shell_timeout) if isinstance(timeout, (int, float)) else self.shell_timeout
-        proc = await asyncio.create_subprocess_exec(
-            "/bin/sh", "-c", SHELL_GUARD, "agentd-shell", cmd, cwd=self.ws, stdin=asyncio.subprocess.DEVNULL,
-            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE, start_new_session=True,
-            preexec_fn=die_with_parent(signal.SIGTERM))
+        t = args.get("timeout_s")
+        timeout = self.shell_timeout
+        if isinstance(t, (int, float)) and not isinstance(t, bool) and math.isfinite(t) and t > 0:
+            timeout = min(float(t), self.shell_timeout)
+        loop = asyncio.get_running_loop()
+        status_r, status_w = os.pipe()               # the guard writes the command's exit code here (its fd 3)
+        try:
+            p = subprocess.Popen(["/bin/sh", "-c", SHELL_GUARD, "agentd-shell", cmd], cwd=self.ws,
+                                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                 start_new_session=True, close_fds=True, pass_fds=(3,),
+                                 preexec_fn=die_with_parent(signal.SIGTERM, fd3=status_w))
+        except BaseException:
+            os.close(status_r)
+            raise
+        finally:
+            os.close(status_w)
         self.spawned += 1
-        bufs, cut = [bytearray(), bytearray()], [False, False]
+        fds = [p.stdout.fileno(), p.stderr.fileno()]
+        bufs, cut, open_fds = [bytearray(), bytearray()], [False, False], set(fds)
+        exited, eof = loop.create_future(), loop.create_future()
+        status = bytearray()
 
-        async def drain(stream, i):
-            while chunk := await stream.read(65536):
+        def take(i):
+            fd = fds[i]
+            while True:
+                try:
+                    chunk = os.read(fd, 65536)
+                except (BlockingIOError, InterruptedError):
+                    return
+                except OSError:
+                    chunk = b""
+                if not chunk:
+                    loop.remove_reader(fd)
+                    open_fds.discard(fd)
+                    if not open_fds and not eof.done():
+                        eof.set_result(None)
+                    return
                 room = self.output_cap - len(bufs[i])
                 bufs[i] += chunk[:max(room, 0)]
                 cut[i] = cut[i] or len(chunk) > room
+                if len(chunk) < 65536:
+                    return
 
-        timed_out = False
+        def on_status():
+            try:
+                chunk = os.read(status_r, 64)
+            except (BlockingIOError, InterruptedError):
+                return
+            except OSError:
+                chunk = b""
+            status.extend(chunk)
+            if (not chunk or b"\n" in status) and not exited.done():
+                loop.remove_reader(status_r)
+                exited.set_result(None)
+
+        for i, fd in enumerate(fds):
+            os.set_blocking(fd, False)
+            loop.add_reader(fd, take, i)
+        os.set_blocking(status_r, False)
+        loop.add_reader(status_r, on_status)
+        timed_out = leftover = False
+        code = None
         try:
-            await asyncio.wait_for(asyncio.gather(drain(proc.stdout, 0), drain(proc.stderr, 1), proc.wait()), timeout)
-        except TimeoutError:
-            timed_out = True
-        finally:                                      # timeout or stop: kill the whole process group
-            if proc.returncode is None or timed_out:
+            done, _ = await asyncio.wait({exited}, timeout=timeout)
+            timed_out = not done
+            if not timed_out:
                 try:
-                    os.killpg(proc.pid, signal.SIGKILL)
-                except ProcessLookupError:
+                    code = int(status.strip())
+                except ValueError:
+                    code = None                       # the guard died without reporting
+                if not eof.done():                    # background children may still hold the pipes
+                    await asyncio.wait({eof}, timeout=SHELL_GRACE_S)
+                leftover = bool(group_members(p.pid, exclude_parent=p.pid))
+        finally:
+            # Always kill whatever is left of the command's process group, the guard included. The guard stays
+            # alive until here, so an agent killed by SIGKILL at any moment still takes the group with it.
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except OSError:
+                pass
+            for i, fd in enumerate(fds):
+                if fd in open_fds:
+                    take(i)                           # what is already in the pipe
+                    try:
+                        loop.remove_reader(fd)
+                    except Exception:
+                        pass
+            for f in (p.stdout, p.stderr):
+                try:
+                    f.close()
+                except OSError:
                     pass
-                await proc.wait()
-        out = {"exit_code": None if timed_out else proc.returncode,
-               "stdout": bufs[0].decode(errors="replace"), "stderr": bufs[1].decode(errors="replace")}
+            try:
+                loop.remove_reader(status_r)
+            except Exception:
+                pass
+            os.close(status_r)
+            try:
+                p.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                log("shell guard %d did not die after SIGKILL" % p.pid)
+        out = {"exit_code": None if timed_out else code,
+               "stdout": bufs[0].decode("utf-8", "replace"), "stderr": bufs[1].decode("utf-8", "replace")}
         if timed_out:
             out["timed_out"] = "killed after %g s" % timeout
+        if leftover:
+            out["background"] = "processes the command left running were killed when its shell exited"
         if cut[0] or cut[1]:
             out["truncated"] = "output cut at %d bytes per stream" % self.output_cap
         return json.dumps(out, ensure_ascii=False)
 
-    # ---- shutdown
+    # ---- shutdown: always completes; every wait is bounded
 
-    async def shutdown(self, reason, requester=None):
-        if self.stopping:
-            if requester is not None:
-                await self.stopped
-                await self._send(requester, {"ok": True, "status": "stopped", "dropped": [], "saved": False})
-            return
-        self.stopping = True
-        log("shutting down (%s)" % reason)
-        self.server.close()
-        try:
-            if os.stat(self.sock_path).st_ino == self.sock_ino:
-                os.unlink(self.sock_path)
-        except FileNotFoundError:
-            pass
+    def _remove_runtime_files(self, loop):
+        """Remove sock and the pipes (only the inodes we made). Never raises."""
+        if self.sock is not None:
+            try:
+                self.sock.close()
+            except OSError:
+                pass
+        if self.sock_ino is not None and self.dir_fd is not None:
+            try:
+                if os.stat("sock", dir_fd=self.dir_fd, follow_symlinks=False).st_ino == self.sock_ino:
+                    os.unlink("sock", dir_fd=self.dir_fd)
+            except OSError as e:
+                if not isinstance(e, FileNotFoundError):
+                    log("could not remove sock: %s" % e)
         for f in self.fifos:
-            f.close()
-        dropped = []
-        while self.queue:
-            job = self.queue.popleft()
-            dropped.append(job.id)
-            job.done.set_result({"ok": False, "status": "stopped", "error": "Stopped", "id": job.id,
-                                 "msg": "the agent stopped before this message's turn began"})
-        self.worker_task.cancel()
+            try:
+                f.close(loop)
+            except Exception as e:
+                log("closing %s: %r" % (f.name, e))
+
+    async def _shutdown(self, reason):
+        self.stopping = True
+        dropped, saved = [], False
         try:
-            await self.worker_task
-        except asyncio.CancelledError:
-            pass
-        self._cancel_autosave()
-        saved = False
-        if self.autosave and self.dirty:              # autosave on: do not lose the last period on a clean stop
-            saved = bool(self._try_save("final autosave").get("ok"))
+            log("shutting down (%s)" % reason)
+            try:
+                self.server.close()
+            except Exception as e:
+                log("closing the server: %r" % e)
+            try:
+                os.fchmod(self.dir_fd, DIR_OPEN_MODE)
+            except OSError as e:
+                log("cannot make %s writable to clean up: %s" % (self.dir, e))
+            self._remove_runtime_files(self.loop)
+            try:
+                os.fchmod(self.dir_fd, DIR_MODE)
+            except OSError:
+                pass
+            while self.queue:
+                job = self.queue.popleft()
+                dropped.append(job.id)
+                if not job.done.done():
+                    job.done.set_result({"ok": False, "status": "stopped", "error": "Stopped", "id": job.id,
+                                         "msg": "the agent stopped before this message's turn began"})
+            if self.turn_task is not None and not self.turn_task.done():
+                self.abort_reason = "stopped"
+                self.turn_task.cancel()
+            self.wake.set()
+            if self.worker_task is not None:
+                await asyncio.wait({self.worker_task}, timeout=STEP_S)
+                if not self.worker_task.done():
+                    log("the current turn did not end in %g s; cancelling harder" % STEP_S)
+                    self.worker_task.cancel()
+                    await asyncio.wait({self.worker_task}, timeout=STEP_S)
             self._cancel_autosave()
-        for w in list(self.reading):                 # connected but never sent a request
-            w.close()
-        others = [t for t in self.conns if t is not asyncio.current_task()]
-        if others:                                    # waiting asks write their "stopped" line and close
-            await asyncio.wait(others, timeout=2)
-        for t, w in list(self.conns.items()):
-            if t is not asyncio.current_task():
-                w.close()
-        if requester is not None:
-            await self._send(requester, {"ok": True, "status": "stopped", "dropped": dropped, "saved": saved})
-        os.close(self.dir_fd)                         # releases the directory lock
-        self.stopped.set_result(None)
+            if self.autosave and self.dirty:          # autosave on: do not lose the last period on a clean stop
+                saved = bool(self._try_save("final autosave").get("ok"))
+                self._cancel_autosave()
+            for w in list(self.reading):              # connected but never sent a request
+                try:
+                    w.close()
+                except Exception:
+                    pass
+            others = [t for t, w in self.conns.items() if w not in self.stop_waiters
+                      and t is not asyncio.current_task()]
+            if others:                                # waiting asks write their "stopped" line and close
+                await asyncio.wait(others, timeout=2)
+            for t, w in list(self.conns.items()):
+                if w not in self.stop_waiters:
+                    try:
+                        w.close()
+                    except Exception:
+                        pass
+        except BaseException as e:
+            log("shutdown step failed: %r; finishing anyway" % e)
+        finally:
+            self.stop_result = {"ok": True, "status": "stopped", "dropped": dropped, "saved": saved}
+            try:
+                for w in self.stop_waiters:
+                    await self._send(w, self.stop_result, timeout=2)
+            except BaseException:
+                pass
+            self._close_fds()                         # releases the directory lock
+            if not self.stopped.done():
+                self.stopped.set_result(None)
 
 
 def build_brain(a):
     if a.brain == "echo":
         return FakeBrain()
-    kernel = a.kernel or os.environ.get("AOS_LLM_KERNEL")
-    return AosLlmBrain(a.aos_llm, os.path.abspath(kernel) if kernel else None, a.endpoint)
+    url = a.llm_url or os.environ.get("OPENAI_BASE_URL")
+    model = a.model or os.environ.get("AOS_AGENT_MODEL")
+    missing = []
+    if not url:
+        missing.append("the model's address (give --llm-url URL or set OPENAI_BASE_URL, e.g. http://localhost:4000/v1)")
+    if not model:
+        missing.append("the model's name (give --model NAME or set AOS_AGENT_MODEL)")
+    if missing:
+        raise SetupError("missing " + " and ".join(missing) + "; or use --brain echo to try it without a model")
+    try:
+        return HttpBrain(url, model, os.environ.get("OPENAI_API_KEY") or None, a.llm_timeout)
+    except ValueError as e:
+        raise SetupError(str(e))
 
 
 def autosave_arg(s):
@@ -931,24 +1552,37 @@ def autosave_arg(s):
         raise argparse.ArgumentTypeError(str(e))
 
 
+def positive(s):
+    try:
+        v = float(s)
+    except ValueError:
+        v = -1
+    if not (v > 0 and math.isfinite(v)):
+        raise argparse.ArgumentTypeError("needs a number of seconds > 0")
+    return v
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Run a resident agent in DIR: tools say/ask/ctl/history.out/state.out, "
                                              "socket DIR/sock, write-only pipes DIR/say.in and DIR/ctl.in. Writes "
                                              "nothing to disk unless asked (ctl save, autosave). Runs in the "
-                                             "foreground.")
-    ap.add_argument("--dir", required=True, help="the agent's directory (created if missing)")
+                                             "foreground. Environment: OPENAI_BASE_URL, OPENAI_API_KEY, "
+                                             "AOS_AGENT_MODEL (options win).")
+    ap.add_argument("--dir", required=True, help="the agent's directory (created if missing; owner-only)")
     ap.add_argument("--name", help="name written to DIR/.aos/decl/aos/name (default: DIR's base name)")
     ap.add_argument("--ws", help="workspace for the model's tools (default: current directory)")
-    ap.add_argument("--brain", choices=("aos-llm", "echo"), default="aos-llm",
-                    help="aos-llm = ask the llm kernel; echo = in-process fake that echoes (for trying it out)")
-    ap.add_argument("--endpoint", help="llm kernel endpoint code (default: the kernel's default)")
-    ap.add_argument("--aos-llm", default="aos-llm", help="path of aos-llm (default: found on PATH)")
-    ap.add_argument("--kernel", help="llm kernel stack (default: $AOS_LLM_KERNEL)")
+    ap.add_argument("--brain", choices=("http", "echo"), default="http",
+                    help="http = an OpenAI-compatible endpoint; echo = in-process fake that echoes (for trying it)")
+    ap.add_argument("--llm-url", help="base URL of the endpoint; POSTs to URL/chat/completions "
+                                      "(default: $OPENAI_BASE_URL; no built-in default)")
+    ap.add_argument("--model", help="model name (default: $AOS_AGENT_MODEL; no built-in default)")
+    ap.add_argument("--llm-timeout", type=positive, default=300.0,
+                    help="seconds one model call may take in total (default 300)")
     ap.add_argument("--system", help="file with the system prompt")
     ap.add_argument("--autosave", type=autosave_arg, metavar="SECONDS|off",
                     help="save every SECONDS when there is something new (default: as in the save file, else off)")
     ap.add_argument("--max-rounds", type=int, default=8, help="model calls per turn at most (default 8)")
-    ap.add_argument("--shell-timeout", type=float, default=60, help="seconds a shell command may run (default 60)")
+    ap.add_argument("--shell-timeout", type=positive, default=60, help="seconds a shell command may run (default 60)")
     ap.add_argument("--output-cap", type=int, default=65536, help="bytes kept per tool output stream (default 65536)")
     a = ap.parse_args(argv)
     try:
@@ -959,10 +1593,15 @@ def main(argv=None):
         agent = Agent(a.dir, build_brain(a), a.ws, system, a.name, a.max_rounds, a.shell_timeout, a.output_cap,
                       a.autosave)
         agent.setup()
-    except (SetupError, OSError) as e:
-        sys.stderr.write("agentd: error: %s\n" % e)
+    except (SetupError, OSError, UnicodeDecodeError) as e:
+        try:
+            sys.stderr.write("agentd: error: %s\n" % e)
+        except Exception:
+            pass
         return 1
     asyncio.run(agent.serve())
+    for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):   # stopped already; a late signal changes nothing
+        signal.signal(sig, signal.SIG_IGN)
     log("stopped")
     return 0
 
