@@ -974,3 +974,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 12:0x 第一版回來：proto9/experiments/agent-sock-1202/ 交了 9a6c6c6b3（單元 19 項我重跑 OK；一輪 bob 夾 4 個檔案動作〔fsm 66〕、kernel 那邊 94〔aos-llm ask 的回信信箱在 kernel 夾〕；閒置 0 寫入 0 CPU；ask 直走 socket 0.8 ms、經工具約 60 ms＝起 python3）。未審、沒接真模型；kill -9 時 aos-llm 子行程不會跟著死。它回報的規範卡點：socket 是「能寫」但不能 echo >>（要 connect，第 3 條「用附加」不適用）；同帳號時權限分不出給你看的與投遞目標；能執行的一定也能讀（建議：有 x 看 x、socket 看 w、r 只在沒 x 沒 w 時算給你看的）；ask 是工具但事是 agent 做的。→ 之後跟使用者談第 2、3 條的措辭。
 - 12:0x 背景派第二輪 opus（不 commit）：預設不寫檔、ctl 工具（save／dump／autosave／state／stop，拿掉獨立的 state、stop）、say.in／ctl.in 具名管道、history.out／state.out、PDEATHSIG、description 更新、重量。回來後：我看 diff 交件 → 派 fable 只讀審 9a6c6c6b3＋第二輪。
 - 12:1x 使用者（逐字）：「對，就是執行的那種。」→ 定：X.out＝執行就印出來的工具、X.in＝往裡寫（thinking 同份）。第二輪本來就照這個做，不用改任務。
+- 12:2x 使用者（逐字）：「.in,.out這塊，幫我弄成decl，我想想...就用.aos/decl/util/dots/in還有/out吧」「副檔名感覺用dots不太對」→ 定：做成 decl、放 util/ 底下 in、out 各一；中段名字沒定，我推薦 suffix（備選 ext）。定了再寫 proto9/spec 第 44 條（第一節第 9 條後）＋agent-sock 擺宣告。
