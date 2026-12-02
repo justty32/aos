@@ -129,3 +129,9 @@ tmpfs 有（`/dev/shm` 7.7G、`/run/user/1000` 1.6G）；`/dev/fuse`、`fusermou
 5. 後果：沒 `save` 過就當掉，整段對話都沒了。
 
 做的那隻（`agent-sock-1202`）是照「`history.jsonl` 只附加」出發的，這句到的時候它已經在跑；回來後再派一輪改。
+
+eca-aos 把上面細項 1～4 與後果（第 5 點）講給使用者，使用者回：
+
+> 對，就是要這樣
+
+→ 細項 1～5 **定**：`save` 寫成能還原的檔、重起讀回；`dump` 印在連線上不落檔；自動保存只在有新內容時寫；`ctl` 一支工具收 `save`、`dump`、`autosave <秒>|off`、`state`、`stop`；沒 `save` 過就當掉，整段對話都沒了。
