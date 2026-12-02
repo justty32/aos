@@ -996,3 +996,5 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 13:4x 使用者（逐字）：「啟動的時候如果沒指定定義，那或許就是接著試試看load？」→ 讀成：有指定定義照定義、沒有就試讀 ./.aos/agent/、再沒有用內建預設；存檔要多記系統提示、模型、位址、名字（不存鑰匙）；優先序 選項＞存檔＞環境變數＞內建。沒問：要不要定義夾（--def）。第五輪回來後一併派。
 - 13:5x 使用者（逐字見 thinking）：定義未必是夾、可以是檔，循址得到就好，照 decl 做；同夾多隻＝後起的看到 ./.aos/agent 有標示就提示、問要不要開 ./.aos/agents/xxx。→ 定兩條；【擬】四細項（--def 檔＝定義檔 JSON／夾＝看 .aos/decl/aos/agent/def/path；標示檔 ./.aos/agent/running＋鎖；終端機上問、非終端機不起並提示 --save-dir；存檔多記定義、優先序 選項＞--def＞存檔＞環境變數＞內建）。第五輪回來後派第六輪：預設存讀改 cwd/.aos/agent/、拿掉 bob/save/、起來的順序、--def、標示與提示。
 - 13:5x 使用者（逐字）：「可以用--def」「--def和--load可以同時使用」→ 定。讀法【擬】：一起給＝定義照 --def、對話照 --load；只給 --def＝新的一隻、不自動讀；都沒給＝試讀 ./.aos/agent/。
+- 14:0x 使用者（逐字）：「好。」→ 起來的四種情況、--def 兩種、標示 running、存檔多記定義都照做。第五輪回來後派第六輪。
+- 14:0x 使用者（逐字）：「啊還有，./.aos/agent是否有方法可以讓人訪問到這個agent的/proc/<PID>呢？」→ 答：symlink ./.aos/agent/proc → /proc/<PID>（起來時擺、停時刪；kill -9 後留著、PID 重用會指到別人，要看 running 的鎖）；順便 ./.aos/agent/dir → bob 夾。【擬】，第六輪一起做。
