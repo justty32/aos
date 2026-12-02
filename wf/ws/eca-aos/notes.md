@@ -968,3 +968,5 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 11:1x 使用者（逐字）：「好，都按推薦」→ 定 A（proto9 新做最小常駐 agent、socket 當底；12-01「第一個 bob 用甲」被換掉）；【擬】回覆走同一條連線、問腦先經現有 llm kernel（aos-llm ask）。背景派 opus 做 proto9/experiments/agent-sock-1202/（暫存 ~/.aos/scratch/agent-sock-1202/，不 commit）。回來後：我看 diff 交件 → 派 fable 只讀審。第 3 刀照舊擱著（idle_gate.json 每拍寫的毛病還沒告訴 core）。
 - 11:2x 使用者（逐字）：「我是希望都先不要寫檔啦，就是我在ctl下save/dump指令後，他才把一些東西弄出來，或是設定auto save/dump，他才定期做保存」→ 定：預設不寫檔（history 也放記憶體），ctl save／dump 才出、auto save 才定期。記進 thinking（細項五條【擬】：save 寫檔可還原、dump 印在連線上、自動保存只在有新內容時、ctl 一支工具、沒 save 當掉全沒）。做的那隻已出發（照 history 只附加），回來後再派一輪改。
 - 11:3x 使用者（逐字）：「對，就是要這樣」→ save／dump／autosave／ctl 四細項與「沒 save 當掉全沒」記定（thinking 同節）。等做的那隻回來 → 派第二輪改成預設不寫檔＋ctl。
+- 11:4x 使用者（逐字）：「話說ctl是可執行和可寫入的？」→ 我答：照計畫 ctl 只能執行（工具），寫入走 sock；普通檔做不到同名兩種。想用 echo 寫就加 FIFO（ctl.in、say.in，只送不回；agent 當掉時寫的人會卡住）；同名兩種都收要 FUSE。打算第二輪一起加 FIFO【擬】，等他說不要才拿掉。另：sock 的權限設成只有讀寫、不帶 x，照第 2 條才讀得對。
+- 11:5x 使用者（逐字）：「好，這不錯」→ 定：第二輪加 ctl.in、say.in 具名管道，ctl 維持只能執行（thinking 同份末節）。
