@@ -983,3 +983,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 14:2x fable 審 737df56d4 回來（~/.aos/scratch/review-agent-sock-1202/；摘要記在 thinking 同份）：不寫檔成立；高三件（Ctrl-C 收尾卡死、孤立代理字元弄壞 dump／save／stop、stderr 壞掉停不了），中八件，要使用者定四件（問腦時限、失敗輪留不留、對話只長不短、回覆只留 content＋tool_calls）。
 - 14:3x 背景派第三輪 opus（不 commit）：照設計頁（HTTP 腦、拿掉 aos-llm、三個環境變數、aos/util/suffix 宣告、bob 夾 0500＋save/、全部只給主人）＋修高中＋real.py 用 localhost:4000 chatgpt-gpt-6-luna 跑約 10 次。我先定的【擬】：問腦時限 300 秒、失敗輪保留到失敗為止＋一句說明、ctl cancel、空連線 30 秒關。回來後：我重跑測試、交件 → 告訴使用者；要不要再審一輪看改動大小。
 - **16:50 要 push**（公司）；16:45～17:00 不交件。
+- 14:4x 使用者（逐字）：「都先按照推薦」→ 審查四件＋設計頁四條照做、標【擬】（thinking 同份）。第三輪本來就照這些派的，不用改任務。

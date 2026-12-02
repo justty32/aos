@@ -249,3 +249,9 @@ eca-aos 推薦 `suffix`（Unix 自己就把檔名尾巴叫 suffix；`ext` 易讀
 - 低的與 README 對不上的幾處見第三輪的派工。
 
 **第三輪（opus，背景，不 commit）**：照設計頁做「下一輪」那些（直接問 OpenAI 形狀的 HTTP 位址、拿掉 proto8 的 `aos-llm`、三個環境變數、`aos/util/suffix` 兩個宣告、bob 夾不能寫＋存檔搬 `save/`、全部只給主人）＋修審查的高與中＋用 `localhost:4000` 的 `chatgpt-gpt-6-luna` 跑約 10 次真的模型。eca-aos 先定的【擬】：問腦時限預設 300 秒；失敗的輪保留到失敗為止、加一句說明；加 `ctl cancel`（中斷這一輪、排隊的留著）；連上不送話的連線 30 秒後關。
+
+eca-aos 把審查要定的四件與設計頁的四條【擬】講給使用者，使用者回：
+
+> 都先按照推薦
+
+→ 照做、仍標【擬】（可以撤）：問腦時限預設 300 秒；失敗的輪保留到失敗為止、加一句說明；加 `ctl cancel`；對話壓縮這輪不做；環境變數 `OPENAI_BASE_URL`／`OPENAI_API_KEY`／`AOS_AGENT_MODEL`；位址沒有預設值；拿掉 `aos-llm` 那條路；存檔搬 `save/`、bob 夾不能寫。
