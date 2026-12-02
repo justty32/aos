@@ -987,3 +987,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - **更正**：今天 11 點以後我筆記裡寫的鐘點（13:xx、14:xx）是猜的、偏晚；實際第三輪回來是 12:27。
 - 12:3x 第三輪回來：我重跑單元 39 項 OK、親手用真模型（localhost:4000 chatgpt-gpt-6-luna）走過 ask＋write、say.in、state.out、ctl save、ctl stop、停後 echo 被擋 → 交 44b466a9a（含 proto9/spec 第 44 條「現在照這條做的程式」）。設計頁更新到第三輪、重發同一網址（tmux alt-agent-sock 還開著）。未審（第三輪改動大：agentd.py 971→1610 行）→ 問使用者要不要再派 fable 審一輪。規範卡點三條（資料夾的 x、只給主人、.out 字面）沒談。
 - 12:4x 背景派 fable 審第三輪（~/.aos/scratch/review2-agent-sock-1202/）。使用者（逐字）：「資料夾的話自然不適用於這些。」→ 定：頂層第 2 條不適用於資料夾，寫進 spec/README.md。另兩個卡點沒談。
+- 12:5x 使用者（逐字）：「另外兩個也都按照推薦」——那兩個我當時沒寫推薦，事後補：①只給主人維持預設、之後加選項開放（規範不改）；②第 44 條 .out 改「拿來執行的」＋一句說明（已改 proto9/spec）。回覆裡要講明推薦是補上的。
