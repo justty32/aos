@@ -410,3 +410,13 @@ eca-aos 的想法（【擬】，回覆時給使用者挑）：
 
 - 名字推薦 **`use`**：對上概念裡的「給你用的」（工具與投遞目標），唸起來順——`./.aos/agent/use/say "hello"`、`./.aos/agent/use/ctl save`；旁邊的 `proc` 就是「給你看的」。備選 `run`（Unix 放 socket、管道的地方就叫 `/run`）。
 - 連帶的提議：Linux 的 `/proc/<PID>/` 加不了檔，所以 aos 這一半另外放。既然本體是 proc，這個夾就不必由人指定位置：預設放 `$XDG_RUNTIME_DIR/aos/proc/<PID>/`（記憶體檔案系統，重開機自動清），`--dir` 變成可省。這樣起一隻只要 `cd 工作區 && agentd`，而且連擺 `sock`、工具都不碰硬碟。
+
+> 不能用fuse嗎
+
+> 可以用use，預設位置也好
+
+→ **定**：連結叫 `use`；放工具與投遞目標的夾預設在 `$XDG_RUNTIME_DIR/aos/proc/<PID>/`，`--dir` 可省。
+
+「不能用fuse嗎」eca-aos 讀成接著「`/proc/<PID>/` 裡加不了檔」問的，回答見對話；重點：FUSE 不能往真的 `/proc/<PID>` 裡加檔，但可以另掛一個夾，同時擺出 `/proc/<PID>` 的內容和 aos 的東西；這台有 `/dev/fuse` 與 `fusermount3`，缺開發套件，不裝的話要自己照 FUSE 協定寫【估，沒試過】。沒定做不做。
+
+第五輪 4d7ede95a 之後交件（見 git）；第六輪派工：預設存讀 `./.aos/agent/`、起來的四種情況、`--def`、標示 `running`、`proc`／`use` 兩個連結、放工具的夾預設在 `$XDG_RUNTIME_DIR/aos/proc/<PID>/`、存檔多記定義。
