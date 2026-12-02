@@ -41,6 +41,12 @@ ABOUT = {
 }
 
 
+def bad_argv(argv):
+    """True unless argv is a list of strings without NUL (review 4, L1: such a hook cannot start). Checked by add
+    and by load (a save file's hooks)."""
+    return not isinstance(argv, list) or not all(isinstance(x, str) and "\0" not in x for x in argv)
+
+
 class Hook:
     def __init__(self, name, event, argv, timeout_s):
         self.name, self.event, self.argv, self.timeout_s = name, event, list(argv), float(timeout_s)
@@ -122,9 +128,10 @@ class Hooks:
             h.failures += 1
             h.last = {"at": now(), "event": event, "problem": "killed (the turn was cancelled or the agent stopped)"}
             raise
-        except OSError as e:
+        except Exception as e:                    # any failure to start is a problem: a tool_before hook blocks
+            why = e.strerror if isinstance(e, OSError) and e.strerror else short(str(e) or type(e).__name__, 200)
             res = {"exit": None, "timed_out": False, "stdout": "", "stderr": "", "ms": 0,
-                   "problem": "cannot start: %s" % (e.strerror or e)}
+                   "problem": "cannot start: %s" % why}
         finally:
             h.running = False
         h.runs += 1
@@ -199,6 +206,8 @@ class Hooks:
             raise Exit(2, "--event and a program are needed\n" + usage)
         if event not in EVENTS:
             raise Exit(2, "no event %r; events: %s" % (event, ", ".join(EVENTS)))
+        if bad_argv(args):
+            raise Exit(2, "the program or an argument contains a NUL character\n" + usage)
         prog = args[0]
         if "/" in prog:
             prog = os.path.normpath(call.path(prog))
@@ -257,6 +266,8 @@ class Hooks:
         self.hooks.clear()
         for c in value or []:
             try:
+                if bad_argv(c["argv"]):
+                    raise ValueError("argv must be a list of strings without NUL: %r" % (c["argv"],))
                 h = Hook(c["name"], c["event"], c["argv"], c.get("timeout_s", TIMEOUT_S))
                 if h.event not in EVENTS or not h.argv or not NAME_RE.match(h.name):
                     raise ValueError(h.event)

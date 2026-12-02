@@ -3,12 +3,17 @@ One connection = one request; the reply lines go back on the same connection, th
 import asyncio
 import json
 import os
+import sys
 
 from core import dispatch
 from core.call import MAX_LINE, Call
 from core.text import clean_str, jline, log, short
 
 CONN_IDLE_S = 30.0                        # a connection that sends no request line in this time is closed
+# Python >= 3.13 removes a unix server's socket file on close by default, by the name getsockname() gives. That
+# name is the relative "sock" (bound in the agent's directory), so it would remove ./sock in the work area (the
+# process's cwd): review 4, M1. The agent removes its own sock itself, by inode (core/place_proc.py).
+NO_CLEANUP = {"cleanup_socket": False} if sys.version_info >= (3, 13) else {}
 
 
 class Server:
@@ -19,7 +24,8 @@ class Server:
         self.reading = set()         # writers whose request line has not arrived yet
 
     async def start(self, sock):
-        self.server = await asyncio.start_unix_server(self.handle, sock=sock, limit=MAX_LINE, backlog=511)
+        self.server = await asyncio.start_unix_server(self.handle, sock=sock, limit=MAX_LINE, backlog=511,
+                                                         **NO_CLEANUP)
 
     def close(self):
         if self.server is not None:

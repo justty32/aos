@@ -9,7 +9,7 @@ import sys
 from core.agent import Agent
 from core.brain_fake import FakeBrain
 from core.brain_http import HttpBrain
-from core.definition import AUTOSAVE_MIN_S, DEF_DECL, parse_autosave, read_definition
+from core.definition import AUTOSAVE_MIN_S, DEF_DECL, parse_autosave, read_definition, read_small
 from core.errors import SetupError
 from core.settings import take_api_key
 from core.text import log
@@ -136,8 +136,10 @@ def main(argv=None):
         key = take_api_key()                     # also with --brain echo: the shell tool never sees it
         system = None
         if a.system:
-            with open(a.system, encoding="utf-8") as f:
-                system = f.read()
+            try:                                     # a regular file, at most MAX_DEF: a FIFO does not hang the
+                system = read_small(a.system, "--system").decode("utf-8")   # start (review 4, L9)
+            except UnicodeDecodeError:
+                raise SetupError("--system %s is not UTF-8 text" % a.system)
             if not system.strip():                   # (review 3, L7) not silently an empty system prompt
                 raise SetupError("--system %s is empty; give a file with the system prompt, or leave --system out "
                                  "for the default one" % a.system)

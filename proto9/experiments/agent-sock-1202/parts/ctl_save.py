@@ -139,8 +139,8 @@ class Saver:
         replaced, discarded = conv.count, self.store.dirty
         self.cancel()
         self.failing = 0
+        agent.settings.set("autosave", got["autosave"] or 0)   # before take(): it marks dirty; take settles it
         unknown = self.store.take(got, default, who="load")
-        agent.settings.set("autosave", got["autosave"] or 0)
         self.arm()
         log("loaded %d turns (%d messages) from %s; %d turns replaced" % (conv.count, len(conv.records), shown,
                                                                          replaced))
@@ -182,5 +182,6 @@ def attach(agent):
     for event in ("start", "turn_end", "conv_changed"):
         agent.bus.on(event, s.arm)
     agent.bus.on("stop", s.on_stop)
+    agent.store.on_dirty.append(s.arm)          # a change while idle is saved too, not only after the next turn
     agent.settings.watch(s.on_settings)
     return s

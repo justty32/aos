@@ -115,7 +115,7 @@ await agent.bus.emit(名字, data)   # 自己的事件不要用；這張表以�
 | `turn_start` | 一輪開始 | `id`、`text` | 否 |
 | `brain_before` | 每次問腦前 | `id`、`round`（1、2…） | 否 |
 | `brain_after` | 每次腦回了（回錯不發） | `id`、`round`、`message`、`usage` | 否 |
-| `tool_before` | 每次叫工具前（參數解得開才發） | `id`、`name`、`args` | **能**：回 `{"block": "理由"}`，工具不跑，模型拿到的結果就是那句理由 |
+| `tool_before` | 每次叫工具前（參數解得開才發） | `id`、`name`、`args` | **能**：回 `{"block": "理由"}`，工具不跑，模型拿到的結果就是那句理由；聽的函數出錯也算擋下（第十輪） |
 | `tool_after` | 每次工具回來（含被擋、參數錯） | `id`、`name`、`result` | 否 |
 | `turn_end` | 一輪結束（叫 `ask` 的人拿到回答之前） | `id`、`status`（`done`、`brain_error`、`internal_error`、`cancelled`、`stopped`）、`answer` | 否 |
 | `idle` | 一輪結束而且佇列是空的 | `id`、`status` | 否 |
@@ -124,7 +124,7 @@ await agent.bus.emit(名字, data)   # 自己的事件不要用；這張表以�
 | `resumed` | `ctl resume` 打開閘（`loop.resume()`，本來就開著不發） | `{}` | 否 |
 | `stop` | 收尾中、手上那輪已經停下之後 | `reason`、`reply`（`ctl stop` 的回覆；可以往裡加欄位，例 ctl_save 加 `saved`） | 否 |
 
-聽的函數出錯只記一行 log（`event NAME: listener … failed: …`），不影響那一輪。聽的函數在 agent 那條執行緒裡跑，要很快；要做久的事就 `asyncio.ensure_future(...)` 另外跑。
+聽的函數出錯只記一行 log（`event NAME: listener … failed: …`），不影響那一輪；只有 `tool_before` 例外：出錯就當成擋下，那次工具不跑（第十輪：檢查壞了要當成「不行」）。聽的函數在 agent 那條執行緒裡跑，要很快；要做久的事就 `asyncio.ensure_future(...)` 另外跑。
 
 ## 四、五：`ctl state` 的欄位、跟著存檔
 
@@ -135,7 +135,7 @@ agent.reg.saved(名字, dump, load) # 存檔時 dump() 的值放進第一行的 
                                   # 讀存檔（起來時、ctl load）時叫 load(值)；存檔裡沒有就 load(None)
 ```
 
-預設值就回 `None`（`goal`、`hook`、`llm`、`compact`、`tools` 都這樣），什麼都沒改的 agent 存出來的檔和以前一樣。改了要存的東西（不是對話）時叫 `agent.store.mark_dirty()`，autosave 和收尾的存檔才看得到（`ctl state` 的 `dirty` 變 `true`）。
+預設值就回 `None`（`goal`、`hook`、`llm`、`compact`、`tools` 都這樣），什麼都沒改的 agent 存出來的檔和以前一樣。改了要存的東西（不是對話）時叫 `agent.store.mark_dirty()`，autosave 和收尾的存檔才看得到（`ctl state` 的 `dirty` 變 `true`）；autosave 開著時它也排好計時器，閒著時改的也會存（第十輪）。`agent.settings` 裡的五樣（name、system、model、llm_url、autosave）改了，core 自己會叫，不用再叫。
 存檔裡有、但現在沒有登記的名字：略過，起來時 log 一行、`ctl load` 的字裡說一聲。
 
 ## 碰得到的 core

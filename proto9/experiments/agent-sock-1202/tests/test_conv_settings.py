@@ -77,7 +77,7 @@ class TestSettings(unittest.TestCase):
             self.assertEqual(made[-1], ("new-model", "k-2"))
             r.on_loop(lambda: s.set("autosave", 30))
             self.assertEqual(r.state()["autosave"], 30)
-            self.assertIsNone(r.agent.parts["ctl_save"].handle)          # nothing unsaved: no timer
+            self.assertIsNotNone(r.agent.parts["ctl_save"].handle)       # model changed: unsaved, timer (r10 M3)
             for bad in (("model", ""), ("autosave", 0.5), ("nonsense", "x"), ("name", 3)):
                 self.assertRaises(ValueError, s.set, *bad)
             self.assertEqual(s.get("model"), "new-model")

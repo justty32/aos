@@ -174,7 +174,8 @@ class Settings:
 
 def same_url(u):
     """An address in the form used to compare two: scheme and host in lower case, the default port and trailing
-    slashes dropped. None for None."""
+    slashes dropped, user:password@ dropped (the save drops it too, so a key given with it still goes to the same
+    scheme, host, port, path and query after a restart: review 4, L8). None for None."""
     if not u:
         return None
     u = u.strip()
@@ -186,8 +187,7 @@ def same_url(u):
     scheme = p.scheme.lower()
     if port == {"http": 80, "https": 443}.get(scheme):
         port = None
-    user = p.netloc.rpartition("@")[0]
-    netloc = (user + "@" if user else "") + ("[%s]" % host if ":" in host else host) + (":%d" % port if port else "")
+    netloc = ("[%s]" % host if ":" in host else host) + (":%d" % port if port else "")
     return urllib.parse.urlunsplit((scheme, netloc, p.path.rstrip("/"), p.query, ""))
 
 
@@ -205,7 +205,18 @@ def without_userinfo(u, mask=""):
 
 
 def shown_url(u):
-    return without_userinfo(u, "***")
+    """The address with user:password@ shown as ***@; also when it does not parse as one (no scheme, a bad
+    [IPv6] host): then whatever comes before the last @ of the part before the first / is masked."""
+    s = without_userinfo(u, "***")
+    if not isinstance(s, str) or s != u or "@" not in s:
+        return s
+    scheme, sep, rest = s.partition("://")
+    if not sep or "/" in scheme or "@" in scheme:
+        scheme, sep, rest = "", "", s
+    auth, slash, path = rest.partition("/")
+    if "@" not in auth:
+        return s
+    return scheme + sep + "***@" + auth.rpartition("@")[2] + slash + path
 
 
 def check_value(name, value):

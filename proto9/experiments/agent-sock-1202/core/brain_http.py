@@ -11,6 +11,7 @@ import time
 import urllib.parse
 
 from core.errors import BrainError
+from core.settings import shown_url
 from core.text import clean, clean_str, jline, log, now, short
 
 MAX_REPLY = 64 << 20                      # largest HTTP reply body accepted from the model endpoint
@@ -40,9 +41,10 @@ class HttpBrain:
         url = clean_str(url)
         u = urllib.parse.urlsplit(url)
         if u.scheme not in ("http", "https") or not u.hostname:
-            raise ValueError("the model address must look like http://HOST[:PORT]/PATH or https://...; got %r" % url)
+            raise ValueError("the model address must look like http://HOST[:PORT]/PATH or https://...; got %r"
+                             % shown_url(url))                       # no user:password@ (review 4, L13)
         if not u.hostname.isascii():
-            raise ValueError("the host name in %r must be ASCII (use its xn-- form)" % url)
+            raise ValueError("the host name in %r must be ASCII (use its xn-- form)" % shown_url(url))
         if api_key is not None and not (api_key.isascii() and api_key.isprintable()):
             raise ValueError("OPENAI_API_KEY must be printable ASCII")
         self.https = u.scheme == "https"
@@ -50,7 +52,7 @@ class HttpBrain:
         try:
             self.port = u.port or (443 if self.https else 80)
         except ValueError:
-            raise ValueError("bad port in %r" % url)
+            raise ValueError("bad port in %r" % shown_url(url))
         path = u.path.rstrip("/")
         if not path.endswith("/chat/completions"):      # a full address is used as it is
             path += "/chat/completions"

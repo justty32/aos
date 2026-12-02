@@ -333,7 +333,7 @@ $XDG_RUNTIME_DIR/aos/proc/    drwx------  沒有就建
 | `shellguard.py` | 174 | shell 工具（和 `tools` 加的程式）的守門 |
 | `fakellm.py` | 177 | 測試用的假 `/chat/completions` |
 | `tests/helper.py`、`helper_base.py`、`helper_sock.py` | 167、170、258 | 共用：同一支程式裡起一隻 agent；agent 自己一支行程（假端點）；對著夾送請求、`InProc`、`old_tools` |
-| `tests/test_*.py` | 59～263 | 37 個檔（第九輪加 `test_fix_guard`、`test_fix_key`、`test_fix_places`、`test_fix_save`〔g 寫的，共用 `tests/fixhelp.py`〕、`test_llm_key`、`test_r9_sweep`）。第八輪的 31 個：從 `test_agentd.py`（第七輪以前的 68 項，第八輪拆掉）搬來的 13 個（`test_layout`、`test_use_tools`、`test_pipes`、`test_save`、`test_save_dir`、`test_tool_loop`、`test_shell_kill`、`test_http_brain`、`test_http_edges`、`test_lifecycle`、`test_startup_faults`、`test_startup`、`test_agent_dir`；對照表 [TESTS-MAP.md](TESTS-MAP.md)），第七輪的接口 6 個，第八輪功能 11 個，`test_round8.py` |
+| `tests/test_*.py` | 59～263 | 38 個檔（第十輪加 `test_fix_r10`；第九輪加 `test_fix_guard`、`test_fix_key`、`test_fix_places`、`test_fix_save`〔g 寫的，共用 `tests/fixhelp.py`〕、`test_llm_key`、`test_r9_sweep`）。第八輪的 31 個：從 `test_agentd.py`（第七輪以前的 68 項，第八輪拆掉）搬來的 13 個（`test_layout`、`test_use_tools`、`test_pipes`、`test_save`、`test_save_dir`、`test_tool_loop`、`test_shell_kill`、`test_http_brain`、`test_http_edges`、`test_lifecycle`、`test_startup_faults`、`test_startup`、`test_agent_dir`；對照表 [TESTS-MAP.md](TESTS-MAP.md)），第七輪的接口 6 個，第八輪功能 11 個，`test_round8.py` |
 | `tests/part_note.py` | 28 | `parts/README.md` 裡的例子 |
 | `e2e.py`、`e2e_ops.py` | 298、43 | 端到端（檔案事件、閒置、延遲） |
 | `perf.py` | 175 | 第八輪加：起來多久、記憶體、`ctl state`／`ask` 走工具與走 socket、載入 parts 多久 |
@@ -342,6 +342,64 @@ $XDG_RUNTIME_DIR/aos/proc/    drwx------  沒有就建
 | `inowatch.py` | 51 | inotify 監看 |
 | `TESTS-MAP.md` | | 舊的 68 項各在哪個檔 |
 | `results/round9-*.txt` | | 第九輪的結果；`round8-*`、`round7-*`、… 是前幾輪的 |
+
+## 第十輪：第四次審查的七條
+
+第四次審查（審第七～九輪合起來的程式，fable：高 0、中 3、低 14）裡，修了中 1～3 和低 1、8、9、13。其他的低沒動；「別人的存檔裡的 hook、tools 光起就照用」那條已知限制也沒動（等使用者定）。每條都先寫會失敗的測試再修，測試在 `tests/test_fix_r10.py`（13 項）。
+
+### 每條改了什麼
+
+1. **中 1　停下時刪掉工作區的 `sock`（Python 3.13 以上）。** 3.13 起 asyncio 收 socket 時預設會刪掉那個檔，它用 `getsockname()` 拿到相對的 `sock`，刪的就是工作區（agent 的 cwd）的 `./sock`。`core/server.py` 在 3.13 以上傳 `cleanup_socket=False`（3.12 沒這個參數，不傳）。agent 自己的 `sock` 照舊由它自己對過 inode 再刪。對使用者：工作區裡叫 `sock` 的檔不會再不見。測試 `TestWorkspaceSockSurvives`（修前在 3.14 失敗；3.12 本來就不會刪，修前修後都過）。
+2. **中 2　模型自己把 goal 的提醒次數歸零。** 【擬】做法：模型的 `resume` 不歸零；模型的 `set` 換新目標時沿用目前的提醒次數，上限不能比目前的大（給大了就用目前的；本來沒有目標時最多是預設的 10）。人下的 `goal set`／`goal resume` 照舊歸零、可以調上限。對使用者：模型走 goal 工具時，`--limit N` 有效，最多被提醒 N 次就停；模型自己換的目標，次數接著算。**但模型有 shell 工具（預設有）時，它可以直接跑 `use/goal resume`，那算人下的指令，照樣歸零**（第五次審查低 1，有跑：42 輪沒停）。所以 shell 開著時，這個上限擋的是模型照說明亂叫，擋不住模型故意繞。工具說明也寫了這兩點。`parts/goal.py`。測試 `TestGoalLimitHolds` 兩項。
+3. **中 3　設定改了不算「沒存」；閒著時改了不排 autosave。**
+   - `core/agent.py`：`agent.settings` 裡會進存檔的五樣（name、system、model、llm_url、autosave）一改就 `mark_dirty()`，所以 `system set`／`reset`、`llm set model=…`／`llm_url=…`、`ctl autosave` 都算。`parts/llm.py`：`llm set`／`rm` 動到自己那層（temperature、context_window、llm_timeout…）也 `mark_dirty()`。鑰匙不進存檔，不算。
+   - `core/store.py`：`mark_dirty()` 會叫登記的函數；`parts/ctl_save.py` 把排 autosave 計時器登記上去，所以 `tools add`、`hook add`、`goal set`、`compact auto`、`system set` 在閒著時做，autosave 開著就會在一個週期後存，不用等下一輪結束。
+   - `ctl load` 改成先設 autosave 再換對話，不然設 autosave 會把剛讀回來的狀態標成沒存。
+   - 對使用者：上面這些改了之後 `ctl state` 的 `dirty` 是 `true`；autosave 開著時會自己存，`ctl stop` 時也會存。舊的測試 `test_conv_settings.py` 有一行說「改 model 之後沒東西要存、沒有計時器」，照新的規則改成「有計時器」。測試 `TestDirtyAndAutosave` 三項（第三項是修的時候防退步：從預設的夾 `ctl load` 之後不是 dirty）。
+4. **低 1　`tool_before` 的 hook 起不來時放行。**
+   - `parts/hook.py`：起 hook 時出任何例外（不只 `OSError`；例如參數裡有 NUL 的 `ValueError`、存檔裡參數不是字串的 `TypeError`）都算「起不來」，`tool_before` 就擋下，模型拿到 `error: blocked by hook NAME (cannot start: …)`。
+   - `core/events.py`：【擬】`tool_before` 的任何聽的函數出錯也算擋下（`error: blocked: a tool_before listener failed …`），不只 hook。別的事件照舊只記一行 log。`parts/README.md` 寫了。
+   - `hook add` 和讀存檔時檢查參數：要是字串的串列、不能有 NUL（存檔裡 `argv` 是字串、空的、有非字串的，那個 hook 不讀、記一行 log）。`hook add` 給 NUL 退 2。
+   - 測試 `TestToolBeforeFailsClosed` 三項。
+5. **低 8　`OPENAI_BASE_URL` 帶 `user:pass@` 時，重起後鑰匙不送。** `core/settings.py` 的 `same_url` 比位址時不看 `user:password@`；scheme、host、port、path、查詢字串還是要一樣才送。這改了第九輪的【擬】3（「帳密不同就當不同的位址」）。對使用者：用帶帳密的 `OPENAI_BASE_URL` 存檔、在同一個環境光起，鑰匙照送；兩個位址只差在帳密時，鑰匙也會送。測試 `TestKeyAfterRestartWithUserinfo` 兩項（設定的規則、真的重起一次看端點收到的 `Authorization`）。
+6. **低 13　起來時位址不對，錯誤訊息印出密碼。** `core/brain_http.py` 三處錯誤訊息改用 `shown_url()`（`user:password@` 變 `***@`）。`shown_url` 補了一種：位址解析不出 host（沒寫 `http://`、IPv6 括號沒關）時，第一個 `/` 前面最後一個 `@` 之前的也遮掉。測試 `TestStartErrorsHidePassword`（四種壞位址，stderr 都沒有密碼）。
+7. **低 9　`--system FILE` 直接 `open()`。** `core/main.py` 改用 `core/definition.py` 的 `read_small`（`O_NONBLOCK` 開、不是一般檔就拒絕、最多 1 MiB）。對使用者：給具名管道或大於 1 MiB 的檔，agent 不起、說清楚（以前是卡住、或整個讀進來）。不是 UTF-8 也說清楚。測試 `TestSystemFileIsRegular`。
+
+### 行為改變（跟第九輪比）
+
+1. 模型叫 goal 工具的 `resume`／`set` 不再歸零提醒次數，`set` 不能把上限調大。
+2. 設定和各功能的狀態改了就算沒存；autosave 開著時閒著改的也會存。
+3. `tool_before` 的 hook 起不來、或 `tool_before` 的聽的函數出錯：擋下那次工具（以前放行）。`hook add` 參數有 NUL 退 2。
+4. 比位址時不看帳密。
+5. 起來時的位址錯誤訊息遮掉密碼。
+6. `--system` 只收一般檔、最多 1 MiB。
+7. 工作區的 `sock` 在 3.13 以上不會被刪。
+
+### 結果（都是最後的程式跑的）
+
+| 跑什麼 | 結果 |
+|---|---|
+| 修前，只跑 `tests/test_fix_r10.py`（3.14） | 13 項裡 12 項失敗（`test_load_from_the_default_dir_is_not_dirty` 是防退步，修前就過） |
+| `run.py`，Python 3.14.10 | 沒有超過 300 行的檔；38 個測試檔 203 項 OK |
+| `run.py`，Python 3.12 | 同上，203 項 OK |
+| `run.py --e2e`，Python 3.14.10 | 同上，加端到端全部 CHECK ok |
+
+沒接真的模型（這輪沒有網路），沒重量效能。
+
+### 第五次審查（審第十輪的改動，fable，12-02 晚家機）
+
+高 0、中 0、低 6。七條裡五條關上，中 3 和低 13 是部分關上。新測試有用：把修好的程式一次退回一小塊，共退回 18 種，每種都至少讓一項測試失敗。
+
+六個低都沒修，留著：
+
+1. **模型用 shell 工具叫 `goal resume`，提醒次數照樣歸零。** 已寫進上面第 2 條。要真的擋，agent 得認得出指令是從自己的工具子行程來的。
+2. **`ctl load`（預設的夾）把 dirty 清掉，但記憶體裡還留著改過的設定**（system、temperature 等），停下時不存。修前也會丟。
+3. **四種寫壞的位址，起來時的錯誤訊息還是印出密碼**，例如 `http:/user:PW@h`、`http:///user:PW@h`、`https//u:PW@h`，以及密碼裡有沒編碼的 `/`。
+4. **`shown_url` 對沒有帳密、但查詢字串或 `#` 後面有 `@` 的位址會遮錯**，例如 `http://h:4000?mail=a@b`。只影響顯示，鑰匙送不送不受影響。
+5. **沒改到東西也算 dirty**，例如 `llm rm` 一個沒設的鍵、`ctl autosave` 給同一個值。結果只是多存一次，或 `ctl load` 後留一個空跑的計時器。
+6. **`--system FILE` 現在保留 `\r\n`**，以前文字模式會轉成 `\n`。
+
+**附帶，屬於第四次審查還開著的低 2**：存檔裡 hook 的 `timeout_s` 是 `NaN` 時，第一次叫工具，asyncio 的 `select` 就出 `ValueError`，整個事件迴圈死掉（有跑）。
 
 ## 第九輪：第三次審查的修正
 
@@ -1002,7 +1060,7 @@ q9（起不來時夾的權限有沒有改回去）前後一樣，都對。q1 其
 - **對話不會自己壓縮，除非開了 `compact auto`。** 第八輪起有 `compact`（叫模型寫摘要換掉舊的輪）和 `compact auto PCT`（要先 `llm set context_window=N`）；沒開時對話只會越來越長，長到超過模型的 context 之後每一輪都會失敗（`brain_error`）。`compact` 的逐字稿沒有總長上限：對話已經大過模型視窗時，摘要那次也會失敗（對話不動）。
 - **`away` 還沒有作用。** 各指令標好了 read／spool（第八輪起可以照第一個參數分），agent 沒在跑時工具一律退 3。
 - **`llm_timeout`、`context_window`、送給端點的額外欄位不是 core 的設定**，是 `parts/llm.py` 自己管的層；`--def` 不能給它們。
-- **`goal`、`hook` 會讓 agent 自己動起來。** 目標沒完成時每輪結束提醒（最多 N 次）；`hook` 的程式在工作區跑、繼承 agent 的權限（鑰匙拿掉了）。
+- **`goal`、`hook` 會讓 agent 自己動起來。** 目標沒完成時每輪結束提醒（最多 N 次；第十輪起模型自己歸零不了、也調不大）；`hook` 的程式在工作區跑、繼承 agent 的權限（鑰匙拿掉了）。
 - **一輪不設上限**，模型一直要工具時這輪就一直跑，直到 `ctl cancel`／`ctl stop`。看 `ctl state` 的 `rounds`。
 - **第五輪以前的存檔接不回來。** 格式 1 不讀，也沒有轉換的程式（使用者不要相容）。
 - **`proc` 連結在 kill -9 之後可能指到別人。** PID 被別的程式拿去用時，`./.aos/agent/proc` 指到的就是那個程式。要確定是不是這支 agent，看 `running` 有沒有人鎖著（例：`flock -n .aos/agent/running true` 成功就表示沒人在），或對 `running` 裡的 `proc_start`。下一支在同一個夾起來時會換掉。

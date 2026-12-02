@@ -1,7 +1,8 @@
 """Events: parts listen with on(name, fn); core sends them with await emit(name, data).
 A listener is a plain function or an async one, called as fn(data) in the order they were added. A listener that
-raises costs one log line and nothing else. Only tool_before can be blocked: a listener returns
-{"block": "reason"}, the tool is not run, and the model gets the reason as the tool's result."""
+raises costs one log line and nothing else, except for tool_before (it then blocks the tool call). Only tool_before
+can be blocked: a listener returns {"block": "reason"}, the tool is not run, and the model gets the reason as the
+tool's result."""
 import asyncio
 import inspect
 
@@ -52,7 +53,10 @@ class Bus:
             except asyncio.CancelledError:
                 raise
             except Exception as e:
-                log("event %s: listener %s failed: %s" % (name, getattr(fn, "__qualname__", fn), short(repr(e), 300)))
+                who = getattr(fn, "__qualname__", fn)
+                log("event %s: listener %s failed: %s" % (name, who, short(repr(e), 300)))
+                if name in BLOCKABLE and block is None:      # fail closed: a check that broke is a no (review 4, L1)
+                    block = "error: blocked: a %s listener failed (%s): %s" % (name, who, short(repr(e), 300))
                 continue
             if name in BLOCKABLE and block is None and isinstance(r, dict) and r.get("block") is not None:
                 block = str(r["block"])

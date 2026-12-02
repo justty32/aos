@@ -1,6 +1,7 @@
 """goal: one goal for the agent. When a turn ends well, nothing else is queued and the goal is still active, the
 agent gets a reminder ("[goal] ...") as its next message, up to a limit (then the goal pauses). Setting or
-resuming a goal while the agent is idle starts it at once. The model has a tool goal to read it and mark it done."""
+resuming a goal while the agent is idle starts it at once. The model has a tool goal to read it and mark it done
+(and to set, pause, resume it; it cannot reset the reminder count or raise the limit: only commands can)."""
 import json
 
 from core.call import Exit
@@ -29,7 +30,8 @@ DEFINITION = {"type": "function", "function": {
     "name": "goal",
     "description": "Your goal (set by a person or by you). op get: read it. op done: mark it done when it is done "
                    "(abandoned true + reason if it cannot be done); you are reminded of an active goal each time "
-                   "you stop. op set: a new goal (text). op pause / resume: stop / restart the reminders.",
+                   "you stop. op set: a new goal (text; it keeps the reminders so far and cannot raise the limit). "
+                   "op pause / resume: stop / restart the reminders (resume does not reset their count).",
     "parameters": {"type": "object", "properties": {
         "op": {"type": "string", "enum": ["get", "set", "done", "pause", "resume"]},
         "text": {"type": "string"}, "reason": {"type": "string"}, "abandoned": {"type": "boolean"},
@@ -45,19 +47,27 @@ class Goal:
         text = (text or "").strip()
         if not text:
             raise ValueError("the goal text is empty")
+        reminders, top = 0, MAX_LIMIT
+        if by == "model":                         # the model cannot buy itself more reminders (review 4, M2):
+            prev = self.g or {}                   # its new goal keeps the count, and at most the limit, there was
+            reminders, top = prev.get("reminders", 0), prev.get("limit", LIMIT)
+            if limit is None:
+                limit = top
+            elif isinstance(limit, int) and not isinstance(limit, bool):
+                limit = min(limit, top)
         if limit is None:
             limit = LIMIT
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= MAX_LIMIT:
             raise ValueError("limit must be a whole number from 1 to %d" % MAX_LIMIT)
         t = now()
-        self.g = {"text": text, "status": "active", "reason": None, "reminders": 0, "limit": limit,
+        self.g = {"text": text, "status": "active", "reason": None, "reminders": reminders, "limit": limit,
                   "set_at": t, "set_by": by, "changed_at": t, "changed_by": by}
         return self.changed(start=True)
 
     def mark(self, status, reason, by):
         if self.g is None:
             raise LookupError("there is no goal")
-        if status == "active":
+        if status == "active" and by != "model":  # a person's resume counts from 0; the model's does not (M2)
             self.g["reminders"] = 0
         self.g.update(status=status, reason=(reason or "").strip() or None, changed_at=now(), changed_by=by)
         return self.changed(start=status == "active")

@@ -99,6 +99,8 @@ class Agent:
             self.brain = self.make_brain(self.settings)
 
     def _settings_changed(self, names):
+        if set(names) & set(FIELDS):          # they go into the save (review 4, M3)
+            self.store.mark_dirty()
         if self.make_brain is not None and self.brain is not None and set(names) & {"model", "llm_url", "api_key"}:
             try:
                 self.brain = self.make_brain(self.settings)

@@ -20,6 +20,7 @@ class Store:
         self.dirty, self.saved_at, self.last_save = False, None, None
         self.saves = self.save_errors = 0
         self.known = None            # (dev, ino) of the default save file this agent read or wrote last
+        self.on_dirty = []           # fn() called by mark_dirty (the autosave timer: ctl_save part)
 
     # ---- paths
     def resolve(self, path):
@@ -185,7 +186,10 @@ class Store:
         return kept
 
     def mark_dirty(self):
+        """Something that goes into the save changed (review 4, M3: also arms autosave while idle)."""
         self.dirty = True
+        for fn in self.on_dirty:
+            fn()
 
     def state(self):
         return {"save_dir": self.dir, "last_save": self.last_save, "dirty": self.dirty, "saved_at": self.saved_at,

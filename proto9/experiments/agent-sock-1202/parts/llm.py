@@ -144,6 +144,8 @@ class Llm:
         if key is not None:
             self.key_changed = True
         self.layers["runtime"].update(own)
+        if own:                                          # they go into the save (model etc.: core marks those)
+            self.agent.store.mark_dirty()
         self.apply()
         changed = [n for n in NAMES if n in core or n in own or (n == KEY and key is not None)]
         log("llm: set %s" % ", ".join(changed))
@@ -192,6 +194,8 @@ class Llm:
                     self.layers["save"].pop(n, None)
         except ValueError as e:
             raise Exit(1, "%s cannot go back to the value below: %s" % (n, e))
+        if any(n not in CORE and n != KEY for n in names):
+            self.agent.store.mark_dirty()
         self.apply()
         log("llm: dropped %s" % ", ".join(names))
         rows = [r for r in self.table(names) if r[0] in names]
