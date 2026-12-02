@@ -101,6 +101,22 @@
 
 現在照這條做的程式：aos-daemon 的目錄擺了這個宣告（只宣告，解析由讀的人做）。
 
+### 第 44 條：`util/suffix/in`、`util/suffix/out`（定；內容【擬】）
+
+**能存取到 `X/.aos/decl/util/suffix/in`，`X` 底下名字以 `.in` 結尾的就是往裡寫的（只能寫）；能存取到 `X/.aos/decl/util/suffix/out`，`X` 底下名字以 `.out` 結尾的就是執行它就把東西印出來的工具（只能執行）。**
+
+- 例：`echo "hello" > bob/say.in`、`bob/history.out >> history.jsonl`。
+- 兩個宣告各自獨立，可以只放一個。
+- 這跟頂層[第 2 條](../../spec/README.md#第-2-條能怎麼用看權限)（能怎麼用看權限）是同一件事的兩面：權限說能寫還是能執行，名字的尾巴讓人不用看權限就先知道方向。
+- `.in` 沒有回覆；要看結果的用 `.out` 或別的工具。
+- 【擬】放了就算宣告，內容不規定；建議放一兩句說明（eca-aos 12-02，比照第 15 條）。
+- `util/` 是 `aos/` 以外第一個名字空間；`util/` 底下還放什麼沒談。
+
+> 來源（使用者 12-02，逐字）：「歐歐，那這樣的話，.out感覺就可以bob/history.out >> history.jsonl」「對，就是執行的那種。」
+> 來源（使用者 12-02，逐字）：「.in,.out這塊，幫我弄成decl，我想想...就用.aos/decl/util/dots/in還有/out吧」「副檔名感覺用dots不太對」「好，那就suffix」
+
+現在照這條做的程式：還沒有（[agent-sock-1202](../experiments/agent-sock-1202/README.md) 第二輪有 `say.in`、`ctl.in`、`history.out`、`state.out`，宣告還沒擺）。
+
 ---
 
 ## 二、存取

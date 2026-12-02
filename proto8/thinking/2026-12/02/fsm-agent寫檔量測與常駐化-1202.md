@@ -174,3 +174,9 @@ eca-aos 問 `.out` 是被執行的那種、還是用 `cat` 讀的那種，使用
 - **定**：`.in`、`.out` 這套名字的約定做成介面宣告，放 `util/` 底下，`in`、`out` 各一個宣告。`X` 有那個宣告，就是 `X` 說自己底下 `名字.in` 是往裡寫的、`名字.out` 是執行就印出來的。
 - **沒定**：中間那一段的名字。`dots` 使用者自己說不太對。eca-aos 推薦 `suffix`（`.aos/decl/util/suffix/in`、`/out`；`ext` 較短，但容易讀成 external）。
 - 名字定了才寫進 `proto9/spec`（預計第 44 條，放第一節第 9 條後面），並在 `agent-sock-1202` 擺這兩個宣告。`util/` 是 `aos/` 以外第一個出現的名字空間。
+
+eca-aos 推薦 `suffix`（Unix 自己就把檔名尾巴叫 suffix；`ext` 易讀成 external、`tail` 撞指令名、`io` 沒說出是靠檔名尾巴認的），使用者回：
+
+> 好，那就suffix
+
+→ **定**：`.aos/decl/util/suffix/in`、`.aos/decl/util/suffix/out`。寫進 [`proto9/spec` 第 44 條](../../../../proto9/spec/README.md)。`agent-sock-1202` 還沒擺這兩個宣告，下一輪加。

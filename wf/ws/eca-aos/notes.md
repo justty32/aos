@@ -975,3 +975,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 12:0x 背景派第二輪 opus（不 commit）：預設不寫檔、ctl 工具（save／dump／autosave／state／stop，拿掉獨立的 state、stop）、say.in／ctl.in 具名管道、history.out／state.out、PDEATHSIG、description 更新、重量。回來後：我看 diff 交件 → 派 fable 只讀審 9a6c6c6b3＋第二輪。
 - 12:1x 使用者（逐字）：「對，就是執行的那種。」→ 定：X.out＝執行就印出來的工具、X.in＝往裡寫（thinking 同份）。第二輪本來就照這個做，不用改任務。
 - 12:2x 使用者（逐字）：「.in,.out這塊，幫我弄成decl，我想想...就用.aos/decl/util/dots/in還有/out吧」「副檔名感覺用dots不太對」→ 定：做成 decl、放 util/ 底下 in、out 各一；中段名字沒定，我推薦 suffix（備選 ext）。定了再寫 proto9/spec 第 44 條（第一節第 9 條後）＋agent-sock 擺宣告。
+- 12:3x 使用者（逐字）：「好，那就suffix」→ 定 .aos/decl/util/suffix/in、/out；寫進 proto9/spec 第 44 條（第一節第 9 條後）。agent-sock 還沒擺宣告，第二輪回來後的那一輪加。
