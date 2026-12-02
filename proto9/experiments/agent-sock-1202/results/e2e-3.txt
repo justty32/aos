@@ -1,0 +1,33 @@
+ask without tool: answer           "plain answer"
+ask without tool: seconds          1.35
+ask with tool call: answer         "FAKE ANSWER to: RUNTOOL please (tool said: {\"exit_code\": 0, \"stdout\": \"tool-ran\\n\", \"stderr\": \"\"})"
+ask with tool call: seconds        2.904
+idle seconds                       30.0
+idle agent CPU seconds             0.0
+idle agent CPU ns (schedstat)      0
+idle agent threads before/after    [1, 1]
+idle processes spawned by agent    0
+idle forks on whole machine        4991
+idle bob raw inotify events        0
+idle bob ops (no MODIFY)           0
+idle bob ops (with MODIFY)         0
+idle kernel raw inotify events     70
+idle kernel ops (no MODIFY)        0
+idle kernel ops (with MODIFY)      0
+turn: seconds                      2.534
+turn: history lines appended       4
+turn bob raw inotify events        4
+turn bob ops (no MODIFY)           0
+turn bob ops (with MODIFY)         4
+turn kernel raw inotify events     280
+turn kernel ops (no MODIFY)        94
+turn kernel ops (with MODIFY)      126
+ask via aos-llm median s (n=10)    1.3767
+ask via aos-llm min/max s          [1.2228, 1.6564]
+aos-llm ask alone median s (n=10)  1.3689
+state tool median s (n=50)         0.0559
+state raw socket median ms (n=50)  0.43
+stop                               "stopped"
+agent exit code                    0
+sock left behind                   false
+done; logs in ~/.aos/scratch/agent-sock-1202/e2e
