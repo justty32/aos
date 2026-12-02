@@ -994,3 +994,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 13:3x 第四輪回來：我重跑單元 53 項 OK，交 4d7ede95a（含 proto9/spec 第 44 條說明用字）。未審。背景派第五輪 opus（~/.aos/scratch/agent-sock-1202/round5/，不 commit）：拿掉 --ws、拿掉輪數上限、save／load 指定資料夾（ctl load 新增、--load、--save-dir、--no-load【擬】）。回來後：重跑、交件、改設計頁重發（tmux alt-agent-sock）、告訴使用者。之後看要不要派 fable 審第四＋五輪。
 - 13:4x 使用者（逐字）：「save的時候，沒指定的話應該就是./.aos/agent/吧？load的時候也是？」→ 我讀成 agent 的 cwd 底下 .aos/agent/（存、讀、起來自動讀、自動保存都用它；bob 夾不再有 save/）。邊緣：同夾兩隻互蓋。第五輪照 bob/save/ 出發，回來後再改。
 - 13:4x 使用者（逐字）：「啟動的時候如果沒指定定義，那或許就是接著試試看load？」→ 讀成：有指定定義照定義、沒有就試讀 ./.aos/agent/、再沒有用內建預設；存檔要多記系統提示、模型、位址、名字（不存鑰匙）；優先序 選項＞存檔＞環境變數＞內建。沒問：要不要定義夾（--def）。第五輪回來後一併派。
+- 13:5x 使用者（逐字見 thinking）：定義未必是夾、可以是檔，循址得到就好，照 decl 做；同夾多隻＝後起的看到 ./.aos/agent 有標示就提示、問要不要開 ./.aos/agents/xxx。→ 定兩條；【擬】四細項（--def 檔＝定義檔 JSON／夾＝看 .aos/decl/aos/agent/def/path；標示檔 ./.aos/agent/running＋鎖；終端機上問、非終端機不起並提示 --save-dir；存檔多記定義、優先序 選項＞--def＞存檔＞環境變數＞內建）。第五輪回來後派第六輪：預設存讀改 cwd/.aos/agent/、拿掉 bob/save/、起來的順序、--def、標示與提示。
