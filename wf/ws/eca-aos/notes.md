@@ -1024,3 +1024,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 16:4x 總覽頁發佈：https://claude.ai/artifact/Q6zYR42DPmrLBoktboTgAi（源檔 design/overview.html，網址也在 design/overview-url.txt）。HANDOFF 換成 16:40 這條。16:47 push。第九輪還在背景跑，回來後照 HANDOFF「下次開工先做」第 1 點。
 - 16:47 push 完（56 個 commit，到 HANDOFF 那條為止）。16:5x 第九輪回來：g 的修正合回、鑰匙接 llm、掃到並修「具名管道讓 agent 卡死」；我重跑 run.py（190 項 OK）。17:00 後交件。**新的一題要使用者定**：別人放的存檔裡的 hook、tools 光起就會照用（hook 會跑它寫的程式）——我的推薦：存檔帶來的 hook 與加的 tools，如果存檔不是這支行程自己寫的（照中 4 的判斷法），起來時先停用並在 stderr 列出來，要 `hook enable`／`tools enable` 或 `--trust-save` 才用（【擬】，沒做）。
 - 17:0x 第九輪交 4f3307af8a（17:00 後交的，沒趕上 16:47 的 push，留本機）。總覽頁改成第九輪內容、重發同一網址（Updated）。HANDOFF 的程式現況與「下次開工先做」改成最新。背景沒有 agent 在跑。等使用者下班後看總覽頁回話。
+- 17:05 使用者（逐字）：「今天先到這邊，我要關機下班了，弄一弄就push，我要回家繼續」→ 中文版知識庫查過沒過期；總覽頁源檔進 repo（docs/overview.html）；HANDOFF 改成 17:05 收工這條（加回家那台要知道的）；push。公司機的 ~/.aos/scratch、tmux alt-agent-sock、localhost:4000 家裡都沒有。

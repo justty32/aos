@@ -543,3 +543,7 @@ eca-aos 的讀法（【擬】）：
 總覽頁發佈了：https://claude.ai/artifact/Q6zYR42DPmrLBoktboTgAi （源檔 `~/.aos/scratch/agent-sock-1202/design/overview.html`；opus 寫，資料引用實驗夾 README、`results/round8-*`、這份的舊 fsm 實測；頁上寫明新舊量法不同、第三次審查的修正「正在合回」）。第九輪交件後要改字重發。
 
 - **第九輪 4f3307af8a（合審查修正）**：中 4 低 11 都合回（守門漏殺 301 次 0 次；鑰匙只送到給它那時候的位址；短鑰匙不遮；蓋存檔前留 `saved.jsonl.prev`）；鑰匙規則接上 `llm`（`llm ls`、`ctl state` 看得出送不送）；掃第八輪新功能時找到並修掉「`system set`／`--keep`／`tools add` 給具名管道會讓 agent 整個卡住」。190 項、e2e、真模型 8/8＋13/13。**沒修、要使用者定**：別人放的存檔裡的 `hook`、`tools` 不給選項起來就會照用（hook 會跑它寫的程式）；eca-aos 推薦：存檔不是這支自己寫的時候，帶來的 hook 與工具先停用、stderr 列出、明說才用（【擬】，沒做）。總覽頁已改成第九輪的內容、重發同一網址。16:47 push 到第八輪與 HANDOFF 為止，第九輪還在本機。
+
+> 今天先到這邊，我要關機下班了，弄一弄就push，我要回家繼續
+
+→ 收工：總覽頁源檔放進 repo（`proto9/experiments/agent-sock-1202/docs/overview.html`，家裡沒有公司的暫存夾）、HANDOFF 加「回家那台要知道的」、push。

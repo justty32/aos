@@ -1,0 +1,1369 @@
+<title>agent-sock 總覽</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* layout: one reading column (about 46em) for prose; figures break out to a wider band and scroll sideways on their own.
+   palette: the three kinds of thing under an agent (look / tool / delivery target) carry the colour, everything else is ink on a cool grey */
+:root{
+  --bg:#f2f5f6; --surface:#ffffff; --sunk:#e7edef; --ink:#16202a; --muted:#56636f; --line:#cfd8dd;
+  --look:#3f55ad; --look-bg:#e5e9f8;
+  --tool:#9a5608; --tool-bg:#f6e9d5;
+  --target:#0a7366; --target-bg:#d8efea;
+  --warn:#a3322f; --warn-bg:#f8e2e0;
+  --next:#6a48a6; --next-bg:#ece4f8;
+  --ok:#2d7a3a; --ok-bg:#e0f0e2;
+  --s-new:#008a78; --s-old:#b35a00;
+  --sans:"PingFang TC","Noto Sans TC","Noto Sans CJK TC","Microsoft JhengHei",system-ui,sans-serif;
+  --mono:ui-monospace,"SFMono-Regular","JetBrains Mono",Menlo,Consolas,"Noto Sans Mono CJK TC",monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0f151b; --surface:#18212a; --sunk:#0b1015; --ink:#e2e8ee; --muted:#9aa8b6; --line:#2c3845;
+  --look:#9db0f5; --look-bg:#212b50;
+  --tool:#eaa955; --tool-bg:#3d2e19;
+  --target:#56cdbb; --target-bg:#133834;
+  --warn:#f08f8a; --warn-bg:#43201f;
+  --next:#c2a6f2; --next-bg:#32254d;
+  --ok:#7fd08d; --ok-bg:#1b3420;
+  --s-new:#2aa894; --s-old:#d4842a;
+  color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#0f151b; --surface:#18212a; --sunk:#0b1015; --ink:#e2e8ee; --muted:#9aa8b6; --line:#2c3845;
+  --look:#9db0f5; --look-bg:#212b50;
+  --tool:#eaa955; --tool-bg:#3d2e19;
+  --target:#56cdbb; --target-bg:#133834;
+  --warn:#f08f8a; --warn-bg:#43201f;
+  --next:#c2a6f2; --next-bg:#32254d;
+  --ok:#7fd08d; --ok-bg:#1b3420;
+  --s-new:#2aa894; --s-old:#d4842a;
+  color-scheme:dark }
+
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.75}
+.wrap{max-width:1040px;margin:0 auto;padding-block:32px 80px;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));
+  display:flex;flex-direction:column;gap:56px}
+.col{max-width:46em;display:flex;flex-direction:column;gap:14px;min-width:0}
+h1{font-size:2.1rem;line-height:1.2;font-weight:700;margin:0;text-wrap:balance}
+h2{font-size:1.4rem;line-height:1.35;font-weight:700;margin:0;text-wrap:balance}
+h3{font-size:1.02rem;line-height:1.4;font-weight:700;margin:0}
+p{margin:0}
+.lede{font-size:1.1rem}
+.muted{color:var(--muted)}
+.small{font-size:.88rem}
+section{display:flex;flex-direction:column;gap:18px;min-width:0;scroll-margin-top:16px}
+.eyebrow{font-family:var(--mono);font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.concl{font-size:1.04rem;border-left:3px solid var(--ink);padding:2px 0 2px 14px}
+code,pre,.mono{font-family:var(--mono);font-size:.87em}
+code{background:var(--sunk);padding:.06em .34em;border-radius:4px;overflow-wrap:anywhere}
+pre{margin:0;background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:12px 14px;overflow-x:auto;line-height:1.6;font-size:.82rem}
+pre code{background:none;padding:0;font-size:inherit;overflow-wrap:normal}
+.c{color:var(--muted)}
+ul,ol{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:6px}
+li{min-width:0}
+a{color:var(--look)}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--look);outline-offset:2px;border-radius:4px}
+
+/* header */
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font-size:.78rem;line-height:1.3;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--muted)}
+.chip b{color:var(--ink);font-weight:600}
+.toc{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.9rem}
+.toc a{text-decoration:none;border-bottom:1px solid var(--line);color:var(--ink)}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button{font:inherit;font-size:.85rem;padding:5px 12px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--muted)}
+
+/* stat tiles */
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.stat .k{font-size:.82rem;color:var(--muted)}
+.stat .v{font-family:var(--mono);font-size:1.7rem;font-weight:600;line-height:1.15;font-variant-numeric:tabular-nums}
+.stat .v s{color:var(--muted);font-weight:400;font-size:1.05rem;text-decoration-thickness:1px}
+.stat .v .arr{color:var(--muted);font-size:1rem;font-weight:400;margin:0 .2em}
+.stat .d{font-size:.8rem;color:var(--muted);line-height:1.5}
+@media (max-width:820px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:440px){.stats{grid-template-columns:1fr}}
+
+/* tags */
+.tag{display:inline-block;font-size:.72rem;line-height:1.25;padding:2px 7px;border-radius:4px;font-weight:600;white-space:nowrap;vertical-align:.08em}
+.t-look{background:var(--look-bg);color:var(--look)}
+.t-tool{background:var(--tool-bg);color:var(--tool)}
+.t-target{background:var(--target-bg);color:var(--target)}
+.t-warn{background:var(--warn-bg);color:var(--warn)}
+.t-next{background:var(--next-bg);color:var(--next)}
+.t-ok{background:var(--ok-bg);color:var(--ok)}
+.t-live{border:1px dashed var(--muted);color:var(--muted);background:transparent}
+.t-keep{background:var(--ink);color:var(--bg)}
+
+/* figures */
+figure{margin:0;display:flex;flex-direction:column;gap:8px;min-width:0}
+.fig{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px;overflow-x:auto}
+.fig svg{display:block;width:100%;height:auto}
+.fig.w760 svg{min-width:760px}
+.fig.w680 svg{min-width:680px}
+figcaption{font-size:.86rem;color:var(--muted);max-width:52em}
+svg text{font-family:var(--sans);fill:var(--ink);font-size:13px}
+svg .m{font-family:var(--mono);font-size:12px;white-space:pre}
+svg .s{fill:var(--muted);font-size:11.5px}
+svg .t{font-weight:700;font-size:14px}
+svg .box{fill:var(--surface);stroke:var(--line);stroke-width:1.2}
+svg .core{fill:var(--sunk);stroke:var(--ink);stroke-width:1.4}
+svg .inner{fill:var(--surface);stroke:var(--line);stroke-width:1}
+svg .mem{fill:var(--surface);stroke:var(--look);stroke-width:1.3;stroke-dasharray:5 3}
+svg .b-tool{fill:var(--tool-bg);stroke:var(--tool);stroke-width:1.2}
+svg .b-target{fill:var(--target-bg);stroke:var(--target);stroke-width:1.2}
+svg .b-look{fill:var(--look-bg);stroke:var(--look);stroke-width:1.2}
+svg .live{fill:none;stroke:var(--muted);stroke-width:1.2;stroke-dasharray:4 3}
+svg .ln{stroke:var(--muted);stroke-width:1.4;fill:none}
+svg .ln-d{stroke:var(--look);stroke-width:1.4;fill:none;stroke-dasharray:5 4}
+svg .ah{fill:var(--muted)}
+svg .ah-d{fill:var(--look)}
+svg .c-tool{fill:var(--tool)} svg .c-target{fill:var(--target)} svg .c-look{fill:var(--look)}
+.mermaid-box{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px;overflow-x:auto}
+pre.mermaid{background:none;border:0;padding:0;margin:0;font-family:var(--sans);font-size:.9rem;text-align:center}
+
+/* command groups */
+.groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.group{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.group h3{display:flex;align-items:baseline;gap:8px}
+.cmd{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:.88rem;line-height:1.5}
+.cmd dt{font-family:var(--mono);font-size:.82rem;color:var(--tool);white-space:nowrap}
+.cmd dd{margin:0;min-width:0}
+@media (max-width:860px){.groups{grid-template-columns:1fr}}
+
+/* io pair */
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.pair>div{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 16px;display:flex;flex-direction:column;gap:6px;min-width:0}
+@media (max-width:640px){.pair{grid-template-columns:1fr}}
+
+/* snapshots of .aos/agent */
+.snaps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.snap{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.snap h3{font-size:.95rem}
+.snap pre{font-size:.76rem;padding:8px 10px}
+.snap .x{color:var(--warn)}
+.snap p{font-size:.86rem}
+@media (max-width:860px){.snaps{grid-template-columns:1fr}}
+
+/* precedence chain */
+.chain{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.88rem}
+.chain span.n{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:3px 9px;font-family:var(--mono);font-size:.8rem}
+.chain span.gt{color:var(--muted)}
+
+/* bar charts */
+.chart{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.chart h3{font-size:.95rem}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.82rem;color:var(--muted)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px}
+.row{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:4px 12px;align-items:center;font-size:.85rem}
+.row .lab{line-height:1.35;min-width:0}
+.row .lab small{display:block;color:var(--muted);font-size:.74rem}
+.track{display:flex;flex-direction:column;gap:4px;min-width:0}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) 7.5em;align-items:center;gap:8px;min-width:0}
+.bar .plot{height:14px;min-width:0}
+.bar .fill{height:14px;border-radius:0 4px 4px 0;min-width:3px;display:flex;gap:2px;overflow:hidden}
+.bar .fill span{display:block;height:100%}
+.bar .val{font-family:var(--mono);font-size:.78rem;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink)}
+.bar .val small{color:var(--muted)}
+.f-new{background:var(--s-new)} .f-old{background:var(--s-old)}
+.zero{font-family:var(--mono);font-size:.78rem;border-left:3px solid var(--s-new);padding-left:6px}
+.axis{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:4px 12px;font-size:.85rem;color:var(--muted)}
+.axis .ticks{position:relative;height:1.4em;border-top:1px solid var(--line);margin-right:calc(6.375rem + 8px);font-family:var(--mono);font-size:.72rem}
+.axis .ticks span{position:absolute;top:2px;transform:translateX(-50%)}
+.axis .ticks span:first-child{transform:none}
+@media (max-width:560px){.row{grid-template-columns:1fr}.axis{grid-template-columns:minmax(0,1fr)}.axis>span:first-child{display:none}}
+
+/* file ruler */
+.ruler{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 24px}
+.fr{display:grid;grid-template-columns:8.5em minmax(0,1fr) 2.6em;gap:8px;align-items:center;font-size:.76rem}
+.fr .nm{font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fr .tr{height:8px;background:var(--sunk);border-radius:2px;position:relative}
+.fr .tr span{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:var(--muted)}
+.fr.part .tr span{background:var(--tool)}
+.fr .n{font-family:var(--mono);text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+@media (max-width:640px){.ruler{grid-template-columns:1fr}}
+
+/* tables */
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.tbl table{border-collapse:collapse;width:100%;min-width:560px}
+.tbl th,.tbl td{text-align:left;padding:7px 12px;border-top:1px solid var(--line);vertical-align:top;font-size:.88rem;line-height:1.55}
+.tbl th{border-top:0;font-weight:600;color:var(--muted);font-size:.78rem;background:var(--sunk)}
+.tbl td.nw{white-space:nowrap}
+.num{font-variant-numeric:tabular-nums;font-family:var(--mono);font-size:.84rem;white-space:nowrap}
+
+/* cards for concepts / proposals */
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.card .src{font-size:.78rem;color:var(--muted)}
+@media (max-width:720px){.cards{grid-template-columns:1fr}}
+.prop{display:flex;flex-direction:column;gap:0;border:1px solid var(--line);border-radius:10px;background:var(--surface);overflow:hidden}
+.prop li{list-style:none;display:grid;grid-template-columns:2.4em minmax(0,1fr);gap:10px;padding:10px 14px;border-top:1px solid var(--line);font-size:.92rem;line-height:1.6}
+.prop li:first-child{border-top:0}
+.prop{padding:0;margin:0}
+.prop .no{font-family:var(--mono);font-size:.78rem;color:var(--next);padding-top:3px}
+.prop .why{display:block;font-size:.82rem;color:var(--muted)}
+
+/* details */
+details{background:var(--surface);border:1px solid var(--line);border-radius:10px;min-width:0}
+details>summary{cursor:pointer;padding:10px 16px;font-weight:600;font-size:.93rem}
+details>.in{padding:2px 16px 16px;display:flex;flex-direction:column;gap:12px;min-width:0;font-size:.93rem}
+details .tbl,details pre{background:var(--bg)}
+.note{border-left:3px solid var(--warn);background:var(--warn-bg);padding:10px 14px;border-radius:0 8px 8px 0;font-size:.92rem}
+.ask{border-left:3px solid var(--next);background:var(--next-bg);padding:10px 14px;border-radius:0 8px 8px 0;font-size:.92rem}
+footer{font-size:.82rem;color:var(--muted);border-top:1px solid var(--line);padding-top:16px;display:flex;flex-direction:column;gap:6px}
+@media (prefers-reduced-motion: reduce){*{scroll-behavior:auto!important}}
+</style>
+
+<div class="wrap">
+
+<header class="col" style="max-width:none;gap:16px">
+  <div class="chips">
+    <span class="chip">proto9／experiments／<b>agent-sock-1202</b></span>
+    <span class="chip">程式：第九輪 <b>4f3307af8</b></span>
+    <span class="chip">第三次審查的修正：<b>已合回（第九輪）</b></span>
+    <span class="chip">寫於 12-02 傍晚</span>
+  </div>
+  <h1>agent-sock：住在資料夾裡的常駐 agent</h1>
+  <p class="lede" style="max-width:46em">一支一直開著的 Python 程式。你在哪個資料夾起它，它就在那裡做事；佇列、對話、設定都放在記憶體裡，<b>預設一個檔都不寫</b>，你下 <code>ctl save</code> 或開 autosave 才存。從工作區用 <code>./.aos/agent/use/ask "…"</code> 叫它。</p>
+  <div class="stats" role="list">
+    <div class="stat" role="listitem"><span class="k">一輪的檔案動作</span><span class="v"><s>145</s><span class="arr">→</span>0</span><span class="d">舊：fsm agent 處理一封信（agent 66、llm kernel 76、回信 3）。新：一輪 2 次問腦＋1 次 shell，三處 inotify 都是 0</span></div>
+    <div class="stat" role="listitem"><span class="k">閒著時</span><span class="v"><s>2.5/s</s><span class="arr">→</span>0</span><span class="d">舊：每秒起 2.5 次程式。新：閒 30 秒 CPU 0 ns、一條執行緒、沒起任何程式</span></div>
+    <div class="stat" role="listitem"><span class="k">常駐記憶體（RSS）</span><span class="v">24 MiB</span><span class="d">剛起來 24.0，聊 50 輪後 24.2，再 100 次問答後 24.3</span></div>
+    <div class="stat" role="listitem"><span class="k">起來到能回話</span><span class="v">0.24 s</span><span class="d">中位數 235 ms（n=5，最小 219、最大 238）</span></div>
+  </div>
+  <p class="small muted" style="max-width:52em">新舊兩組數字量法不同，也不是同一條路（新的直接連 litellm proxy，不經 llm kernel）。條件與限制見<a href="#perf">效能</a>一節。</p>
+  <nav class="toc" aria-label="目錄">
+    <a href="#map">全景圖</a><a href="#use">怎麼用</a><a href="#layout">資料夾布局</a><a href="#flow">運作流程</a><a href="#inside">裡面怎麼搭</a><a href="#perf">效能</a><a href="#concept">照的概念與規範</a><a href="#safety">安全與審查</a><a href="#todo">還沒做的</a><a href="#proposals">等你看的【擬】</a>
+  </nav>
+  <div class="toolbar"><button type="button" id="toggle-all">全部展開</button><span class="small muted">每節開頭是結論，細節都摺在灰色標題底下。</span></div>
+</header>
+
+<!-- ============ 全景圖 ============ -->
+<section id="map">
+  <div class="col">
+    <span class="eyebrow">全景圖</span>
+    <h2>人和程式從三個入口進來，一支行程在記憶體裡做完</h2>
+    <p class="concl">入口有三種：執行工具、寫具名管道、直接連 socket，最後都進同一支 agentd 行程。它一次做一輪：問腦、跑模型的工具、再問，直到模型不再叫工具。模型的工具在工作區（agent 的 cwd）裡做事。只有存檔時才往硬碟寫。</p>
+  </div>
+  <figure>
+    <div class="fig w760">
+      <svg viewBox="0 0 1080 560" role="img" aria-label="全景圖：你經由工具、具名管道或 socket 把請求送進 agentd 行程；agentd 在記憶體裡排隊、做一輪，問腦走 HTTP，模型的工具在工作區做事；工作區的 .aos/agent 用 proc 和 use 兩個連結指到行程本體與每支行程的夾；只有存檔時寫 saved.jsonl。">
+        <defs>
+          <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+          <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah-d"/></marker>
+        </defs>
+        <!-- caller -->
+        <rect x="16" y="86" width="150" height="256" rx="10" class="box"/>
+        <text x="91" y="190" text-anchor="middle" class="t">你</text>
+        <text x="91" y="212" text-anchor="middle" class="s">終端機、腳本</text>
+        <text x="91" y="230" text-anchor="middle" class="s">或別的程式</text>
+
+        <!-- per-process folder -->
+        <rect x="300" y="20" width="250" height="356" rx="10" class="live"/>
+        <text x="316" y="44" class="t">每支行程的夾</text>
+        <text x="316" y="62" class="m">$XDG_RUNTIME_DIR/aos/proc/&lt;PID&gt;/</text>
+        <text x="316" y="78" class="s">tmpfs・擺好後 0500・活著才有</text>
+        <rect x="316" y="90" width="218" height="106" rx="7" class="b-tool"/>
+        <text x="328" y="110" class="c-tool" font-weight="700">工具 -r-x（15 支）</text>
+        <text x="328" y="130" class="m">say ask listen chat ctl</text>
+        <text x="328" y="148" class="m">llm system context</text>
+        <text x="328" y="166" class="m">history compact goal hook</text>
+        <text x="328" y="184" class="m">tools  history.out state.out</text>
+        <line x1="425" y1="196" x2="425" y2="224" class="ln" marker-end="url(#a1)"/>
+        <text x="434" y="214" class="s">傳名字、參數、cwd</text>
+        <rect x="316" y="226" width="218" height="54" rx="7" class="b-target"/>
+        <text x="328" y="247" class="c-target" font-weight="700">sock（srw）</text>
+        <text x="328" y="267" class="s">一行 JSON 進，回覆走同一條連線</text>
+        <rect x="316" y="290" width="218" height="54" rx="7" class="b-target"/>
+        <text x="328" y="311" class="c-target" font-weight="700">具名管道（p-w）</text>
+        <text x="328" y="331" class="m">say.in  ctl.in<tspan class="s">  只送不回</tspan></text>
+        <text x="316" y="366" class="m c-look">.aos/decl/aos/…<tspan class="s">  宣告（給你看的）</tspan></text>
+
+        <!-- caller arrows -->
+        <line x1="166" y1="140" x2="314" y2="140" class="ln" marker-end="url(#a1)"/>
+        <text x="174" y="132" class="s">執行（在你這邊跑）</text>
+        <line x1="166" y1="252" x2="314" y2="252" class="ln" marker-end="url(#a1)"/>
+        <text x="174" y="244" class="s">connect，送一行</text>
+        <line x1="166" y1="316" x2="314" y2="316" class="ln" marker-end="url(#a1)"/>
+        <text x="174" y="308" class="s">echo … &gt; say.in</text>
+
+        <!-- into agentd -->
+        <path d="M534,252 H585 M534,316 H585 V100 H634" class="ln" marker-end="url(#a1)"/>
+        <text x="590" y="92" class="s">請求</text>
+
+        <!-- agentd -->
+        <rect x="620" y="20" width="230" height="356" rx="10" class="core"/>
+        <text x="636" y="44" class="t">agentd 行程</text>
+        <text x="636" y="62" class="s">一條執行緒（asyncio）</text>
+        <rect x="636" y="78" width="198" height="40" rx="6" class="inner"/>
+        <text x="648" y="103">收請求 → 找指令</text>
+        <rect x="636" y="128" width="198" height="40" rx="6" class="inner"/>
+        <text x="648" y="153">佇列，一次做一件（有閘）</text>
+        <rect x="636" y="178" width="198" height="40" rx="6" class="inner"/>
+        <text x="648" y="203" font-weight="700">一輪：問腦 ↔ 跑工具</text>
+        <rect x="636" y="228" width="198" height="40" rx="6" class="inner"/>
+        <text x="648" y="253">事件 → hook、goal、listen</text>
+        <rect x="636" y="280" width="198" height="80" rx="6" class="mem"/>
+        <text x="648" y="303" class="c-look" font-weight="700">記憶體</text>
+        <text x="648" y="323" class="s">對話、設定、佇列、</text>
+        <text x="648" y="341" class="s">各功能的狀態</text>
+        <line x1="735" y1="118" x2="735" y2="127" class="ln"/>
+        <line x1="735" y1="168" x2="735" y2="177" class="ln"/>
+
+        <!-- brain + model tools -->
+        <rect x="900" y="120" width="164" height="84" rx="10" class="box"/>
+        <text x="914" y="144" class="t">腦</text>
+        <text x="914" y="164" class="m">POST /chat/completions</text>
+        <text x="914" y="184" class="s">例 localhost:4000</text>
+        <path d="M834,194 C866,194 868,162 898,162" class="ln" marker-end="url(#a1)" marker-start="url(#a1)"/>
+        <text x="846" y="150" class="s">HTTP</text>
+        <rect x="900" y="234" width="164" height="98" rx="10" class="box"/>
+        <text x="914" y="258" class="t">模型的工具</text>
+        <text x="914" y="278" class="m">shell read write</text>
+        <text x="914" y="296" class="m">edit goal</text>
+        <text x="914" y="316" class="s">＋ tools add 加的</text>
+        <path d="M834,206 C866,206 868,282 898,282" class="ln" marker-end="url(#a1)"/>
+        <text x="878" y="230" class="s">叫</text>
+
+        <!-- work area -->
+        <rect x="300" y="424" width="764" height="120" rx="10" class="box"/>
+        <text x="316" y="448" class="t">工作區＝agent 的 cwd<tspan class="s" font-weight="400">（例 ~/proj，起來時所在的資料夾）</tspan></text>
+        <rect x="316" y="460" width="420" height="72" rx="7" class="inner"/>
+        <text x="328" y="482" class="m">.aos/agent/</text>
+        <text x="328" y="502" class="m">running  proc → /proc/&lt;PID&gt;</text>
+        <text x="328" y="520" class="m">use → 每支行程的夾  saved.jsonl</text>
+        <text x="760" y="484">模型在這裡讀寫檔、</text>
+        <text x="760" y="504">跑指令</text>
+        <text x="760" y="524" class="s">相對路徑都照它算</text>
+        <path d="M982,332 V422" class="ln" marker-end="url(#a1)"/>
+        <text x="990" y="384" class="s">在 cwd 做事</text>
+        <!-- links -->
+        <path d="M360,460 V378" class="ln" marker-end="url(#a1)"/>
+        <text x="366" y="406" class="s">use 連結</text>
+        <path d="M560,460 L700,378" class="ln" marker-end="url(#a1)"/>
+        <text x="600" y="412" text-anchor="end" class="s">proc 連結＝本體</text>
+        <path d="M790,376 L720,458" class="ln-d" marker-end="url(#a2)"/>
+        <text x="800" y="420" class="s">只在存檔時寫</text>
+        <!-- you to work area -->
+        <path d="M91,342 V496 H298" class="ln" marker-end="url(#a1)"/>
+        <text x="102" y="472" class="s">cd 工作區後</text><text x="102" y="488" class="s m">./.aos/agent/use/</text>
+      </svg>
+    </div>
+    <figcaption>工具（橘）在叫的人那邊跑；sock 和具名管道（綠）是投遞目標，由 agent 處理。虛線框的東西 agent 活著才有；虛線箭頭是唯一會寫硬碟的路。</figcaption>
+  </figure>
+  <details>
+    <summary>細節：誰在跑、在哪裡跑</summary>
+    <div class="in">
+      <ul>
+        <li><code>use/</code> 裡的 15 支工具是同一支 <code>client.py</code> 抄成不同名字，在叫的人的行程裡跑，只負責把名字、參數、所在資料夾送進 <code>sock</code>，再照 agent 回的字印出來、用 agent 給的退出碼結束。</li>
+        <li>agentd 是一條執行緒的 asyncio 程式。問腦是 HTTP，在這條執行緒裡做；<code>shell</code> 是子行程，外面套一支守門 <code>shellguard.py</code>。</li>
+        <li>agent 的 cwd 就是工作區，起來之後不會變。<code>read</code>、<code>write</code>、<code>edit</code> 的相對路徑照它算，<code>shell</code> 在它裡面跑，不限範圍。</li>
+        <li>agent 的本體是 <code>/proc/&lt;PID&gt;</code>（使用者定）。<code>cat ./.aos/agent/proc/status</code> 看得到它。</li>
+        <li>腦只認 OpenAI 形狀的 <code>/chat/completions</code>。<code>--llm-url</code> 給到 <code>/v1</code> 就好，agent 會接上後半段。不走代理，3xx 不跟。</li>
+        <li>要 Python 3.11 以上，只在 Linux 上跑（用到 <code>prctl</code>、<code>/proc</code>）。實際只跑過 3.12.3。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<!-- ============ 怎麼用 ============ -->
+<section id="use">
+  <div class="col">
+    <span class="eyebrow">怎麼用</span>
+    <h2>先 cd 到工作區、起它，再從 <code>./.aos/agent/use/</code> 叫</h2>
+    <p class="concl">前景跑，log 寫 stderr。位址和模型沒有內建值，選項、<code>--def</code>、存檔、環境變數都沒給就不起，訊息會說缺哪一個。下次在同一個夾什麼都不給，它會讀回存檔，回來的是同一支 agent。</p>
+  </div>
+<pre><code><span class="c"># 1. 到要它做事的資料夾</span>
+cd ~/proj
+<span class="c"># 2. 起它（前景；Ctrl-C、kill、關終端機、ctl stop 都會收乾淨）</span>
+python3 …/agent-sock-1202/agentd.py --llm-url http://localhost:4000/v1 --model chatgpt-gpt-6-luna &amp;
+<span class="c"># 3. 問一句</span>
+./.aos/agent/use/ask "list the files here"</code></pre>
+
+  <figure>
+    <figcaption><b style="color:var(--ink)">我實際跑的一段</b>（12-02 16:27，實驗夾的複本，接 localhost:4000 的 chatgpt-gpt-6-luna）</figcaption>
+<pre><code>$ ./.aos/agent/use/ask "Run uname -r with the shell tool and reply with only its output."
+6.6.114.1-microsoft-standard-WSL2                     <span class="c"># 4.2 秒，模型叫了一次 shell</span>
+$ ./.aos/agent/use/say "Reply with exactly: later-one"
+2                                                     <span class="c"># 印編號就回</span>
+$ ./.aos/agent/use/listen
+later-one
+$ ./.aos/agent/use/context
+turns	2
+messages	6
+bytes	1004
+tokens	prompt 2078, completion 6, total 2084 (the model's last reply)
+window	unknown (set it with: llm set context_window=TOKENS)
+$ ./.aos/agent/use/ctl save
+saved 2 turns to .aos/agent/saved.jsonl (1358 bytes)
+$ ./.aos/agent/use/ctl stop
+stopped</code></pre>
+  </figure>
+
+  <div class="groups">
+    <div class="group">
+      <h3>跟它說話</h3>
+      <dl class="cmd">
+        <dt>say</dt><dd>排一句話，印編號就回</dd>
+        <dt>ask</dt><dd>排一句話，等這輪做完，印回答</dd>
+        <dt>listen</dt><dd>等某句（<code>--id N</code>）或最新一句的回答；<code>--last K</code>、<code>--follow</code></dd>
+        <dt>chat</dt><dd>一行一句的對話；管子餵也行</dd>
+      </dl>
+    </div>
+    <div class="group">
+      <h3>管它 <span class="mono small muted">ctl …</span></h3>
+      <dl class="cmd">
+        <dt>state</dt><dd>一行 JSON：在做什麼、排了幾句、各種路徑</dd>
+        <dt>pause</dt><dd>手上這一步做完就停在閘前，新話照排</dd>
+        <dt>resume</dt><dd>繼續</dd>
+        <dt>cancel</dt><dd>停掉目前這輪，排隊的照做</dd>
+        <dt>stop</dt><dd>停掉整支 agent、收乾淨</dd>
+        <dt>save [DIR]</dt><dd>現在存；沒給就存 <code>.aos/agent/</code></dd>
+        <dt>load [DIR]</dt><dd>把記憶體裡的對話換成那一份</dd>
+        <dt>dump</dt><dd>把對話印成 JSONL，不寫檔</dd>
+        <dt>autosave N|off</dt><dd>每 N 秒、有新東西才存</dd>
+      </dl>
+    </div>
+    <div class="group">
+      <h3>看它、改它</h3>
+      <dl class="cmd">
+        <dt>llm</dt><dd>看或改問腦的設定（模型、位址、鑰匙、溫度、視窗…）</dd>
+        <dt>system</dt><dd>看、換、還原系統提示</dd>
+        <dt>context</dt><dd>對話多大、上次用了多少 token</dd>
+        <dt>history</dt><dd>列出對話；刪一段、換成摘要、換掉一則</dd>
+        <dt>compact</dt><dd>叫模型把舊的輪寫成一則摘要；可設自動</dd>
+        <dt>goal</dt><dd>給一個目標，它會一直做到自己標完成</dd>
+        <dt>hook</dt><dd>事件發生時跑一支程式；能擋下工具</dd>
+        <dt>tools</dt><dd>把一支程式變成模型的工具，或拿掉工具</dd>
+      </dl>
+    </div>
+  </div>
+
+  <div class="pair">
+    <div><h3><code>X.in</code>：往裡寫 <span class="tag t-target">投遞目標</span></h3><p class="small">具名管道，只能寫，不回話。<code>echo "do this later" &gt; ./.aos/agent/use/say.in</code>、<code>echo stop &gt; ctl.in</code>。要看結果用工具。（使用者定）</p></div>
+    <div><h3><code>X.out</code>：執行就印 <span class="tag t-tool">工具</span></h3><p class="small">執行它就把東西印到 stdout，存哪由你導。<code>./.aos/agent/use/history.out &gt;&gt; history.jsonl</code>。<code>cat</code> 它只會看到程式本身。（使用者定）</p></div>
+  </div>
+
+  <details>
+    <summary>每個指令的完整參數（<code>-h</code> 的原文）</summary>
+    <div class="in">
+      <p class="small muted">從我起的那支 agent 收下來的，一字未改。agent 沒在跑時 <code>-h</code> 也印不出來（工具只傳話）。</p>
+<pre><code>=== say
+usage: say [-v] [--] TEXT...  (or TEXT on stdin)
+Deliver a message to the agent; prints its id once accepted.
+=== ask
+usage: ask [-v] [--] TEXT...  (or TEXT on stdin)
+Deliver a message and wait for the agent's final answer; prints it. -v: progress lines on stderr.
+=== listen
+usage: listen [--id N] [--timeout-s S] [--json]
+       listen [--last K] [--follow] [--timeout-s S] [--json]
+Print the agent's answers.
+  (no option)    wait for the answer to the newest queued or running message and print it;
+                 with nothing queued, print the latest answer
+  --id N         wait for the answer to message N (the number say prints); an ended one at once.
+                 A turn that failed or was cancelled: prints why, exit 1
+  --last K       print the last K turns, one block each: "== #N", the message with "&gt; " before
+                 each line, then the answer
+  --follow       (after --last K, if given) print a block for every turn that ends from now on,
+                 until you stop it (Ctrl-C) or the agent stops
+  --timeout-s S  waiting longer than S seconds: exit 1 (with --follow: stop following, exit 0)
+  --json         one JSON line per turn instead: {"id", "status", "text", "answer"} (+ "msg" when it failed)
+=== chat
+usage: chat [-v]
+Talk to the agent: type a line, get the answer, again. Empty lines are skipped. Ends at end of input
+(Ctrl-D, or the end of a pipe): exit 0, or 1 if a message failed. Lines may also come on stdin:
+  printf 'hello\nwhat now?\n' | ./.aos/agent/use/chat
+-v: progress on stderr (queued, started, each tool the agent calls).
+=== ctl
+usage: ctl save [DIR] | load [DIR] | dump | state | cancel | stop | autosave SECONDS|off | pause | resume
+  save [DIR]        write saved.jsonl into DIR now; without DIR into the default save directory
+                    (the work area's .aos/agent/ unless the agent was started with --save-dir; save_dir in ctl state).
+                    A missing DIR is made (owner only; its parent must exist). Saving to another
+                    DIR is a copy: autosave still writes to the default one, and only a save to
+                    the default one counts for dirty
+  load [DIR]        replace the conversation in memory with the one saved in DIR (default: the
+                    default save directory), autosave setting included (name, system prompt
+                    and model stay); unsaved turns are discarded. Refused (busy) while a turn
+                    runs or messages are queued.
+                    A bad save changes nothing. After a load from another DIR, dirty is true
+  dump              print the conversation as JSONL on stdout; writes nothing
+  state             print one JSON line: stage, rounds, paused, queue, turns, the work area
+                    (cwd in ctl state), agent_dir, proc_dir, save_dir, last_save, autosave, dirty,
+                    pipe counters. A turn may call the model any number of times; rounds is the count
+                    so far
+  cancel            abort the current turn (the queue goes on); prints "cancelled turn N",
+                    or "turn N is being cancelled" if it has not ended within 5 seconds.
+  stop              shut down (aborts the current turn; saves first only if autosave is on)
+  autosave SECONDS  save to the default save directory every SECONDS (at least 1), but only when
+                    there is something new; after a failed save the wait doubles each time, up to
+                    10 minutes
+  autosave off      stop saving by itself
+  pause             let the step in progress (one model call or one tool) finish, then wait before
+                    the next; new messages still queue; cancel and stop still work
+  resume            go on after pause
+=== llm
+usage: llm ls [-l] [--json] | set KEY=VALUE... | rm KEY... | reset
+  ls [-l] [--json]  the settings, one per line: NAME&lt;TAB&gt;VALUE&lt;TAB&gt;LAYER (-l: and what it is);
+                    llm alone is llm ls (llm -l, llm --json too)
+  set KEY=VALUE...  change settings now (all or none); the next call to the model uses them.
+                    keys: model, llm_url, api_key, llm_timeout, context_window, temperature, top_p,
+                    max_tokens, max_completion_tokens, presence_penalty, frequency_penalty,
+                    seed, stop, reasoning_effort, parallel_tool_calls
+  rm KEY...         drop what was changed (a saved llm_timeout, context_window or extra field too)
+  reset             drop every change of model, llm_url, api_key and the fields above
+=== system
+usage: system get [-l] [--json] | set [FILE | -] | reset
+  get [-l] [--json] print the system prompt in use (-l: and where it comes from, its size);
+                    system alone is system get (system -l, system --json too)
+  set [FILE | -]    use FILE's text as the system prompt from the next call to the model on
+                    (- or nothing: stdin; a relative FILE is taken from your directory); an empty
+                    one is refused
+  reset             go back to the system prompt from the start (option, --def, save or built-in)
+=== context
+usage: context [--json]
+How much the conversation takes: turns, messages, bytes; the tokens the model reported for its last
+reply; the context window (llm set context_window=TOKENS) and the part of it used.
+=== history
+usage: history ls [-a | -n K | RANGE] [-l | --json] | rm [--keep FILE] (RANGE | -n K) | summarize [--keep FILE] [--role ROLE] (RANGE | -n K) [TEXT] | set [--keep FILE] LINE [JSON]
+  ls [-a | -n K | RANGE] [-l | --json]
+                    (also plain history) one line per message: line, turn, role, its start; tool calls show as
+                    "calls NAME(ARGS)", tool results as "result of CALL_ID: ...". Default: the last 20 lines;
+                    -a all, -n K the last K. RANGE: N, N-M, N- (lines) or tK, tK-tM, tK- (turns).
+                    -l adds the time and the size in bytes; --json prints each record {"turn","at","msg"} as is
+  rm [--keep FILE] (RANGE | -n K)
+                    remove those messages. A message with tool_calls and the tool results after it go
+                    together: a range that cuts them apart is refused (the reply says which range would do)
+  summarize [--keep FILE] [--role ROLE] (RANGE | -n K) [TEXT]
+                    replace those messages with one message saying TEXT (or stdin); ROLE: user (default),
+                    assistant or system
+  set [--keep FILE] LINE [JSON]
+                    replace one message with JSON (or stdin): an OpenAI chat message. It is checked: a tool result
+                    stays a result of the same call, a message with tool_calls keeps the same call ids, others
+                    get neither
+                    Changes are refused (busy) while a turn runs or messages are queued; they mark the
+                    conversation unsaved. --keep FILE appends what was removed or replaced to FILE (relative to
+                    your directory); without it, it is gone
+=== compact
+usage: compact [--keep-last K] [--keep FILE] [INSTRUCTIONS...] | compact auto PCT [--keep-last K] | compact auto off
+       | compact status
+Have the model summarize all but the last K turns (default 2) into one message that replaces them.
+INSTRUCTIONS go to the summarizer (e.g. what to keep). --keep FILE appends the replaced messages to FILE.
+auto PCT: after each turn, compact when the model's last prompt took more than PCT% of the context_window
+setting (llm set context_window=N); after doing it, not again for 3 turns.
+status: the auto setting and the last compaction.
+=== goal
+usage: goal get [--json] | set [--limit N] TEXT... | set [--limit N] - | done [--abandoned] [REASON...] | pause [REASON...] | resume | clear
+  get [--json]      the goal and where it stands (also: goal alone); exit 1 if there is none
+  set [--limit N] TEXT...
+                    give the agent a goal (replaces the one there is; - or no TEXT: stdin).
+                    When a turn ends and nothing is queued, the agent is reminded of it, at most N
+                    times (default 10; then the goal pauses). Set while idle: it starts at once
+  done [--abandoned] [REASON...]
+                    mark the goal done (or abandoned): no more reminders
+  pause [REASON...] no reminders until resume
+  resume            reminders again, counted from 0; starts at once if the agent is idle
+  clear             forget the goal
+=== hook
+usage: hook ls [-l | --json] | get NAME | add --event EVENT [-n NAME] [--timeout-s S] PROGRAM [ARG...] | rm NAME | reset
+  ls [-l | --json]  the hooks (also: hook alone); -l adds counters; --json one JSON list
+  get NAME          one hook as JSON: event, program, counters, last run
+  add --event EVENT [-n NAME] [--timeout-s S] PROGRAM [ARG...]
+                    run PROGRAM in the work area when EVENT happens; one JSON line on stdin
+                    ({"event", "hook", "agent", "at", "data"}); default limit 10 s. A tool_before
+                    hook that exits non-zero blocks the tool call (the model gets its stdout)
+                    events: start, queued, turn_start, brain_before, brain_after, tool_before,
+                    tool_after, turn_end, idle, conv_changed, paused, resumed, stop
+  rm NAME           remove a hook
+  reset             remove every hook
+=== tools
+usage: tools [ls] [-l | --json] | tools get NAME | tools add [OPTIONS] PROGRAM [ARG...]
+       | tools add [--replace] FILE.json | tools rm NAME... | tools reset
+The model's tools.
+  ls [-l | --json]   one line each: name, built-in or added, description; -l adds the parameters, the program,
+                     the timeout and how often it was called and failed
+  get NAME           the full definition (what the model sees; for an added one also command and timeout_s)
+  add PROGRAM [ARG...]  add a program as a tool. The model's arguments reach it as one line of JSON on stdin,
+                     its stdout is the result; exit code not 0 = an error with the end of its stderr
+      -n NAME          the tool's name (default: the program's file name)
+      --desc TEXT      what the model is told the tool does
+      --params JSON    the JSON schema of its arguments, or a file with it (default: none)
+      --timeout-s S    seconds before it is killed (default: the shell timeout)
+      --replace        replace a tool of the same name
+  add FILE.json      the same from a file: {"name", "description", "parameters", "command": [PROGRAM, ARG...],
+                     "timeout_s"}
+  rm NAME...         remove tools (built-in ones too)
+  reset              only the built-in tools again</code></pre>
+    </div>
+  </details>
+
+  <details>
+    <summary>起 agentd 的選項、環境變數</summary>
+    <div class="in">
+<pre><code>python3 agentd.py                         <span class="c"># 什麼都不給：讀回 ./.aos/agent 的存檔</span>
+python3 agentd.py --def ~/defs/bob.json   <span class="c"># 照定義起一支新的（不讀存檔）</span>
+python3 agentd.py --load ~/saves/x        <span class="c"># 讀那一份；定義照它記的</span>
+python3 agentd.py --def D --load ~/saves/x
+python3 agentd.py --no-load ...           <span class="c"># 有存檔也從空的開始</span>
+python3 agentd.py --agent-dir .aos/agents/two ...   <span class="c"># 同一個夾的第二支</span>
+python3 agentd.py --dir ~/bob ...         <span class="c"># 每支行程的夾放固定的地方（舊用法）</span>
+python3 agentd.py --brain echo            <span class="c"># 不問腦，回 "echo: ..."，試用</span></code></pre>
+      <p>其他選項：<code>--name</code>、<code>--system FILE</code>、<code>--autosave</code>、<code>--llm-timeout</code>（預設 300 秒）、<code>--save-dir</code>、<code>--shell-timeout</code>（預設 60 秒）、<code>--output-cap</code>（預設 65536）。</p>
+      <p>agent 自己讀的環境變數：<code>OPENAI_BASE_URL</code>、<code>OPENAI_API_KEY</code>、<code>AOS_AGENT_MODEL</code>、<code>XDG_RUNTIME_DIR</code>、<code>TMPDIR</code>。不看 <code>HTTP_PROXY</code> 這類，一律直連。<code>use/</code> 裡的工具一個環境變數都不讀。</p>
+      <p><code>--def</code> 的定義檔是一個 JSON 物件，鍵都可以不給：<code>system</code> 或 <code>system_file</code>、<code>model</code>、<code>llm_url</code>、<code>name</code>、<code>autosave</code>。PATH 是資料夾時，讀它的宣告 <code>.aos/decl/aos/agent/def/path</code> 找定義檔。</p>
+<pre><code>{"name": "bob", "model": "chatgpt-gpt-6-luna", "llm_url": "http://localhost:4000/v1", "system_file": "bob.txt"}</code></pre>
+    </div>
+  </details>
+
+  <details>
+    <summary>工具的退出碼、socket 上的格式</summary>
+    <div class="in">
+      <div class="tbl"><table>
+        <tr><th>碼</th><th>意思</th></tr>
+        <tr><td class="num">0</td><td>好</td></tr>
+        <tr><td class="num">1</td><td>agent 回了錯：這輪失敗、壞請求、存讀失敗、<code>busy</code></td></tr>
+        <tr><td class="num">2</td><td>用法錯（由 agent 判斷；agent 沒在跑時用法錯也是 3）</td></tr>
+        <tr><td class="num">3</td><td>連不上：沒在跑、kill -9 留下的舊 sock、沒權限</td></tr>
+        <tr><td class="num">4</td><td>最後一行之前連線斷了（agent 死了或停了）</td></tr>
+        <tr><td class="num">5</td><td>自己這邊的問題：讀不了 stdin、寫不了 stdout</td></tr>
+        <tr><td class="num">130</td><td>被 Ctrl-C 打斷（已經收下的話還在排隊）</td></tr>
+      </table></div>
+      <p>socket 上一條連線一個請求。送一行：</p>
+<pre><code>{"op": "goal", "args": ["set", "寫完報告"], "stdin": null, "cwd": "/home/x/work"}</code></pre>
+      <p>回零到多行，帶 <code>out</code>、<code>err</code>、<code>prompt</code>、<code>read_stdin</code>，最後一行有 <code>ok</code> 和 <code>exit</code>。舊的寫法 <code>{"op":"say"|"ask","text":…}</code>、<code>{"op":"ctl","cmd":"state"}</code> 照收。沒有工具也能用：</p>
+<pre><code>printf '{"op":"ctl","cmd":"state"}\n' | nc -U ./.aos/agent/use/sock</code></pre>
+      <p>工具的第一個參數寫 <code>--raw</code> 時，原樣印 agent 回的每一行 JSON。<code>--json</code> 是各指令自己的選項。</p>
+    </div>
+  </details>
+</section>
+
+<!-- ============ 資料夾布局 ============ -->
+<section id="layout">
+  <div class="col">
+    <span class="eyebrow">資料夾布局</span>
+    <h2>工作區只放一個小夾；工具和 socket 放在記憶體裡、活著才有</h2>
+    <p class="concl">工作區的 <code>.aos/agent/</code> 裡，<code>running</code>、<code>proc</code>、<code>use</code> 是活著才有的，正常停時刪掉；只有 <code>saved.jsonl</code> 會留下來，而且要存過才有。工具、<code>sock</code>、管道全在 <code>$XDG_RUNTIME_DIR/aos/proc/&lt;PID&gt;/</code>，正常停時整個夾刪掉。</p>
+  </div>
+  <figure>
+    <div class="fig w760">
+      <svg viewBox="0 0 1000 430" role="img" aria-label="資料夾布局：工作區的 .aos/agent 有 running、proc、use、saved.jsonl；proc 連到 /proc/PID，use 連到 $XDG_RUNTIME_DIR/aos/proc/PID 這個每支行程的夾，裡面有 sock、具名管道、15 支工具和宣告；/proc/PID/cwd 指回工作區。">
+        <defs>
+          <marker id="b1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+          <marker id="b2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-d"/></marker>
+        </defs>
+        <!-- work area -->
+        <rect x="16" y="16" width="470" height="290" rx="10" class="box"/>
+        <text x="32" y="42" class="t">工作區＝agent 的 cwd</text>
+        <text x="32" y="74" class="m">~/proj/</text>
+        <text x="32" y="100" class="m">└─ .aos/</text><text x="200" y="100" class="m s">0700</text>
+        <text x="32" y="126" class="m">   ├─ agent/</text><text x="200" y="126" class="m s">0700</text>
+        <text x="32" y="152" class="m">   │  ├─ running</text>
+        <text x="32" y="178" class="m">   │  ├─ proc</text>
+        <text x="32" y="204" class="m">   │  ├─ use</text>
+        <text x="32" y="230" class="m">   │  └─ saved.jsonl</text>
+        <text x="32" y="256" class="m">   └─ agents/&lt;名字&gt;/</text>
+        <text x="32" y="284" class="s">agents/&lt;名字&gt;/：同一個夾的第二支以後用，裡面同上</text>
+        <rect x="200" y="139" width="70" height="19" rx="4" class="live"/><text x="235" y="153" text-anchor="middle" class="s">活著才有</text>
+        <rect x="200" y="165" width="70" height="19" rx="4" class="live"/><text x="235" y="179" text-anchor="middle" class="s">活著才有</text>
+        <rect x="200" y="191" width="70" height="19" rx="4" class="live"/><text x="235" y="205" text-anchor="middle" class="s">活著才有</text>
+        <rect x="200" y="217" width="104" height="19" rx="4" style="fill:var(--ink)"/><text x="252" y="231" text-anchor="middle" style="fill:var(--bg);font-size:11.5px">留下來（存過才有）</text>
+                <!-- links -->
+        <path d="M276,174 C420,174 450,70 576,70" class="ln" marker-end="url(#b1)"/>
+        <path d="M276,200 C420,200 450,250 576,250" class="ln" marker-end="url(#b1)"/>
+
+        <!-- /proc -->
+        <rect x="576" y="16" width="408" height="104" rx="10" class="box"/>
+        <text x="592" y="42" class="t">/proc/&lt;PID&gt;/<tspan class="s" font-weight="400">　Linux 給的，agent 的本體</tspan></text>
+        <text x="592" y="68" class="m">status  cmdline  fd/  …</text>
+        <text x="592" y="94" class="m">cwd</text><text x="626" y="94" class="s">→ 指回工作區</text>
+        <path d="M592,100 C540,112 520,40 488,40" class="ln-d" marker-end="url(#b2)"/>
+
+        <!-- per-process -->
+        <rect x="576" y="140" width="408" height="276" rx="10" class="live"/>
+        <text x="592" y="166" class="t">每支行程的夾</text>
+        <text x="592" y="186" class="m">$XDG_RUNTIME_DIR/aos/proc/&lt;PID&gt;/<tspan class="s">  dr-x------</tspan></text>
+        <text x="592" y="216" class="m c-target">sock</text><text x="770" y="216" class="m s">srw-------</text><text x="866" y="216" class="s">投遞（連上去）</text>
+        <text x="592" y="242" class="m c-target">say.in  ctl.in</text><text x="770" y="242" class="m s">p-w-------</text><text x="866" y="242" class="s">投遞（往裡寫）</text>
+        <text x="592" y="268" class="m c-tool">say ask … tools</text><text x="770" y="268" class="m s">-r-x------</text><text x="866" y="268" class="s">工具 13 支</text>
+        <text x="592" y="294" class="m c-tool">history.out state.out</text><text x="770" y="294" class="m s">-r-x------</text><text x="866" y="294" class="s">執行就印</text>
+        <text x="592" y="320" class="m c-look">.aos/agentd</text><text x="770" y="320" class="m s">-r--------</text><text x="866" y="320" class="s">記號</text>
+        <text x="592" y="346" class="m c-look">.aos/decl/aos/…</text><text x="770" y="346" class="m s">-r--------</text><text x="866" y="346" class="s">宣告</text>
+        <text x="592" y="378" class="s">tmpfs，正常停時整個刪；kill -9 留下的，</text>
+        <text x="592" y="398" class="s">下一支用預設位置的 agent 起來時清掉</text>
+      </svg>
+    </div>
+    <figcaption>實線框留在硬碟上，虛線框是活著才有。全部只給主人（0700／0600／0500）。<code>/proc/&lt;PID&gt;/cwd/.aos/agent/use/say</code> 也走得到同一支 <code>say</code>。</figcaption>
+  </figure>
+
+  <details>
+    <summary>細節：每個名字裝什麼、權限、放不了 <code>XDG_RUNTIME_DIR</code> 時</summary>
+    <div class="in">
+      <ul>
+        <li><code>running</code>：一行 JSON <code>{"name","pid","proc_start","proc_dir","started_at"}</code>。<code>proc_start</code> 是 <code>/proc/&lt;PID&gt;/stat</code> 第 22 欄，PID 被別的程式拿去用時，對它就知道不是同一支。</li>
+        <li><code>.aos/decl/aos/</code> 底下：<code>name</code>、<code>description</code>、<code>util/suffix/in</code>、<code>util/suffix/out</code>（說這個夾裡 <code>.in</code> 是往裡寫、<code>.out</code> 是執行就印）。</li>
+        <li>每支行程的夾擺好後是 0500，所以 agent 停了以後 <code>echo x &gt; say.in</code> 不會在那裡造出一個沒人讀的普通檔。</li>
+        <li><code>XDG_RUNTIME_DIR</code> 沒設、不是自己的或別人可寫：改放 <code>$TMPDIR/aos-&lt;uid&gt;/proc/&lt;PID&gt;/</code>（沒設 <code>TMPDIR</code> 就是 <code>/tmp</code>），stderr 說一聲。</li>
+        <li><code>sock</code> 的完整路徑超過 107 個位元組時不起，訊息叫你換短一點的夾（unix socket 路徑的上限）。</li>
+        <li><code>--dir DIR</code> 時每支行程的夾放 DIR：第一次要是空的或不存在，擺過的有 <code>.aos/agentd</code> 記號，停下後留著（0500）。</li>
+        <li>工作區是 git repo 時，<code>git add -A</code> 會把 <code>.aos/agent/</code>（含存檔全文）收進去，<code>git clean -fdx</code> 會刪掉存檔。agentd 不自己寫 <code>.gitignore</code>。</li>
+      </ul>
+    </div>
+  </details>
+
+  <div class="col"><h3>同一個夾起第二支</h3>
+    <p>第二支發現 <code>running</code> 被活著的 agent 鎖著。在終端機上，它會說誰已經在這裡，問要不要改用 <code>.aos/agents/&lt;名字&gt;/</code>（使用者定的形狀）；不在終端機上就不起，叫你加 <code>--agent-dir</code>。兩支共用同一個 cwd，會看到、也會蓋掉對方寫的檔。</p>
+<pre><code>$ python3 agentd.py --brain echo &lt; /dev/null          <span class="c"># 我跑的，第一支還活著</span>
+agentd: error: an agent is already working in …/ws: agent (pid 1433730, since 2026-12-02T16:28:03.884+08:00).
+To run another agent in this folder, start it with --agent-dir .aos/agents/agent
+<span class="c"># 退出碼 1</span></code></pre>
+  </div>
+
+  <div class="col"><h3>原始碼的擺法</h3>
+    <p class="concl">每個 <code>.py</code> 最多三百行（使用者定），<code>run.py</code> 會查，沒有例外。<code>core/</code> 26 個檔是固定的部分，<code>parts/</code> 是 15 樣功能加 4 個共用小檔。入口 <code>agentd.py</code> 只有 11 行。</p>
+  </div>
+  <figure>
+    <div class="chart">
+      <div class="legend"><span><i style="background:var(--muted)"></i>core/（固定）</span><span><i style="background:var(--tool)"></i>parts/（功能）</span><span>軌道的全長＝300 行上限</span></div>
+      <div class="ruler" id="ruler"></div>
+    </div>
+    <figcaption>行數取自 README「夾裡有什麼」的表（第八輪）。第九輪合回審查修正後，幾個檔的行數略有變動，全部仍在 300 行以內。最長的是 <code>parts/hook.py</code> 279 行、<code>parts/llm.py</code> 278 行。</figcaption>
+  </figure>
+  <details>
+    <summary>其他檔：client、守門、測試</summary>
+    <div class="in">
+      <div class="tbl"><table>
+        <tr><th>檔</th><th>行數</th><th>是什麼</th></tr>
+        <tr><td class="mono">client.py</td><td class="num">192</td><td>放進 <code>use/</code> 的那支工具，每個名字一份，不認得任何指令</td></tr>
+        <tr><td class="mono">shellguard.py</td><td class="num">155</td><td><code>shell</code> 工具和 <code>tools add</code> 加的程式的守門</td></tr>
+        <tr><td class="mono">tests/</td><td class="num">37 檔</td><td>190 項單元測試；舊的 68 項拆在 13 個檔裡（對照表 <code>TESTS-MAP.md</code>）</td></tr>
+        <tr><td class="mono">e2e.py perf.py</td><td class="num">298、175</td><td>端到端（檔案事件、閒置、延遲）、效能</td></tr>
+        <tr><td class="mono">real.py real2.py</td><td class="num">245、248</td><td>接真的模型：舊的 8 步、新功能 13 步</td></tr>
+        <tr><td class="mono">run.py</td><td class="num">146</td><td>一次跑完：查行數、測試、延遲、（<code>--e2e</code>）端到端</td></tr>
+      </table></div>
+    </div>
+  </details>
+</section>
+
+<!-- ============ 運作流程 ============ -->
+<section id="flow">
+  <div class="col">
+    <span class="eyebrow">運作流程</span>
+    <h2>起來、做一輪、存讀、停下</h2>
+  </div>
+
+  <div class="col"><h3>起來：四種情況</h3>
+    <p class="concl">什麼都不給就讀回這個夾的存檔；給 <code>--def</code> 起一支新的；給 <code>--load</code> 讀那一份；兩個都給時，定義照 <code>--def</code>、對話照 <code>--load</code>。（使用者定）</p>
+  </div>
+  <div class="mermaid-box">
+<pre class="mermaid">
+flowchart TD
+  S["cd 工作區 &amp;&amp; agentd.py …"] --> Q{"給了什麼？"}
+  Q -->|"都沒給"| A{".aos/agent/ 裡&lt;br/&gt;有 saved.jsonl？"}
+  A -->|"有"| A1["讀回：定義照存檔&lt;br/&gt;對話接著聊"]
+  A -->|"沒有"| A2["用內建值&lt;br/&gt;起一支新的"]
+  Q -->|"只給 --def"| B["照定義起新的&lt;br/&gt;不讀存檔"]
+  Q -->|"只給 --load DIR"| C["讀那一份&lt;br/&gt;定義照它記的"]
+  Q -->|"--def 和 --load"| D["定義照 --def&lt;br/&gt;對話照 --load"]
+  Q -->|"--no-load"| E["從空的開始"]
+</pre>
+  </div>
+  <p class="small">每一項設定（系統提示、模型、位址、名字、autosave）各自照這個順序取第一個有給的。stderr 有一行 <code>settings: name from save, model from option, …</code> 說每一項從哪來。</p>
+  <div class="chain" aria-label="設定的優先序">
+    <span class="n">跑起來後改的（llm set、system set）</span><span class="gt">＞</span><span class="n">指令列選項</span><span class="gt">＞</span><span class="n">--def</span><span class="gt">＞</span><span class="n">存檔裡記的</span><span class="gt">＞</span><span class="n">環境變數</span><span class="gt">＞</span><span class="n">內建</span>
+  </div>
+  <details>
+    <summary>細節：存檔記了什麼、--def 錯了會怎樣</summary>
+    <div class="in">
+      <ul>
+        <li>存檔第一行記定義：名字、系統提示全文、模型、位址、autosave，加上各功能自己要存的（<code>parts</code>）。<b>不記鑰匙。</b>所以 kill -9 之後在同一個夾光起，回來的是同一支 agent。</li>
+        <li>環境變數只管位址（<code>OPENAI_BASE_URL</code>）和模型（<code>AOS_AGENT_MODEL</code>）兩項。</li>
+        <li><code>--def</code> 有錯（不認得的鍵、型別不對、讀不到）在擺任何東西之前就擋，什麼都不動。</li>
+        <li>只給 <code>--def</code> 而這裡原本有存檔：不讀，stderr 說一聲。第一次存檔前會先把舊的改名成 <code>saved.jsonl.prev</code>。</li>
+        <li>起來之後的 <code>ctl load</code> 只換對話和 autosave，名字、系統提示、模型、位址不換。<span class="tag t-next">【擬】</span></li>
+        <li>舊格式（第五輪以前）的存檔不讀，也沒有轉換程式（使用者不要相容）。</li>
+      </ul>
+    </div>
+  </details>
+
+  <div class="col"><h3>一句話的一生</h3>
+    <p class="concl">工具把話送進 socket，agent 排進佇列。輪到它時，agent 問腦、跑模型要的工具、再問，直到模型給出回答，然後從同一條連線把回答送回去。一輪問腦幾次不設上限（使用者定），要停用 <code>ctl cancel</code>。</p>
+  </div>
+  <div class="mermaid-box">
+<pre class="mermaid">
+sequenceDiagram
+  actor U as 你
+  participant T as use/ask（client.py）
+  participant A as agentd
+  participant B as 腦（HTTP）
+  participant X as 模型的工具
+  U->>T: ./.aos/agent/use/ask "…"
+  T->>A: 連 sock，送一行 JSON（op、args、cwd）
+  Note over A: 事件 queued：排進佇列
+  A-->>T: 進度 queued
+  Note over A: 輪到它，事件 turn_start（ctl pause 時停在閘前）
+  loop 模型還要工具就再來（不設上限）
+    A->>B: POST /chat/completions（brain_before）
+    B-->>A: 回答或工具呼叫（brain_after）
+    Note over A,X: tool_before：hook 退出碼不是 0 就擋下
+    A->>X: shell、read、write、edit、goal…
+    X-->>A: 結果（tool_after）
+  end
+  Note over A: turn_end，佇列空了再發 idle：goal 在這裡提醒
+  A-->>T: 最後一行 ok、answer、exit 0
+  T-->>U: 印回答，退 0
+</pre>
+  </div>
+  <details>
+    <summary>細節：事件表、hook 與 goal 掛在哪</summary>
+    <div class="in">
+      <div class="tbl"><table>
+        <tr><th>事件</th><th>什麼時候</th><th>誰在聽（主要的）</th></tr>
+        <tr><td class="mono nw">start</td><td>開始服務</td><td>llm、hook</td></tr>
+        <tr><td class="mono nw">queued</td><td>一句話排進佇列</td><td>hook</td></tr>
+        <tr><td class="mono nw">turn_start</td><td>一輪開始</td><td>hook</td></tr>
+        <tr><td class="mono nw">brain_before／brain_after</td><td>每次問腦前後</td><td>llm（帶上額外欄位）、hook</td></tr>
+        <tr><td class="mono nw">tool_before</td><td>每次叫工具前；<b>唯一能擋的</b></td><td>hook（退出碼不是 0 就擋）</td></tr>
+        <tr><td class="mono nw">tool_after</td><td>工具回來</td><td>hook</td></tr>
+        <tr><td class="mono nw">turn_end</td><td>一輪結束（done、brain_error、cancelled…）</td><td>listen、chat、compact auto、goal、hook</td></tr>
+        <tr><td class="mono nw">idle</td><td>一輪結束而且佇列空了</td><td>goal（提醒還沒完成的目標）</td></tr>
+        <tr><td class="mono nw">conv_changed</td><td>對話被換掉（<code>ctl load</code> 等）</td><td>hook</td></tr>
+        <tr><td class="mono nw">paused／resumed</td><td>閘真的關上／打開</td><td>listen、chat、hook</td></tr>
+        <tr><td class="mono nw">stop</td><td>收尾中、手上那輪停下之後</td><td>ctl_save（autosave 開著就先存）、listen、hook</td></tr>
+      </table></div>
+      <ul>
+        <li><code>say.in</code> 寫進去的話走同一條路，只是沒有連線可以回；之後用 <code>listen --id N</code> 拿回答。</li>
+        <li>叫 <code>ask</code> 的人中途斷線，那一輪照樣做完。</li>
+        <li>腦回錯就讓這輪失敗（<code>brain_error</code>），不重試；做過的留在對話裡，加一句說明。</li>
+        <li>聽事件的函數出錯只記一行 log，不影響那一輪。</li>
+      </ul>
+    </div>
+  </details>
+
+  <div class="col"><h3>存檔與讀檔：什麼時候才寫檔</h3>
+    <p class="concl">做事時一個檔都不寫（使用者定）。寫硬碟只有三種時候：你下 <code>ctl save</code>、autosave 到時間而且有新東西、autosave 開著時停下。一次存檔是一個檔案動作：寫暫存檔、fsync、改名。</p>
+  </div>
+  <div class="mermaid-box">
+<pre class="mermaid">
+flowchart LR
+  M["記憶體：對話、設定、&lt;br/&gt;各功能的狀態"]
+  F[".aos/agent/saved.jsonl&lt;br/&gt;（0400）"]
+  G["DIR/saved.jsonl&lt;br/&gt;（另存一份）"]
+  O["stdout：你導去哪就是哪"]
+  M -->|"ctl save、autosave（有新東西才寫）、&lt;br/&gt;停下時 autosave 開著"| F
+  F -->|"起來時什麼都沒給、ctl load"| M
+  M -->|"ctl save DIR"| G
+  G -->|"--load DIR、ctl load DIR"| M
+  M -->|"ctl dump、history.out&lt;br/&gt;不落檔"| O
+</pre>
+  </div>
+  <details>
+    <summary>細節：存檔格式、存讀的規則</summary>
+    <div class="in">
+<pre><code>{"aos_agent_save": 2, "saved_at", "next_id", "turns", "def": {"name","system","model","llm_url","autosave"}, "parts": {...}}
+{"turn": 1, "at": "…", "msg": {OpenAI 形狀的一則訊息}}
+{"turn": 1, "at": "…", "msg": {…}}
+…</code></pre>
+      <ul>
+        <li>只存結束了的輪。手動 <code>save</code> 不管有沒有新東西都寫；autosave 只在有新東西時寫，失敗就把間隔加倍，最多 10 分鐘。</li>
+        <li><code>ctl save DIR</code> 是一份拷貝：autosave 照樣寫預設那份。DIR 不存在就建一層（0700）；最後一段不能是 symlink、要是自己的、別人不能寫。</li>
+        <li><code>ctl load</code> 在有輪在跑或有排隊時不收（<code>busy</code>）；壞的存檔不動記憶體。</li>
+        <li>e2e 量到：一次 <code>ctl save</code> 在 <code>.aos/agent</code> 是 6 個 inotify 事件（建暫存檔、寫、改權限、關、改名兩個），agent 寫出 4096 位元組、1 次寫的系統呼叫，其他地方 0。</li>
+        <li><b>沒存過就當掉，整段對話就沒了</b>（使用者定，知道這個後果）。我實測：沒開 autosave 時 <code>say.in</code> 送的那輪，<code>ctl stop</code> 後再起就不在了。</li>
+      </ul>
+    </div>
+  </details>
+
+  <div class="col"><h3>停下、被 kill -9 之後、下一支怎麼接手</h3>
+    <p class="concl">正常停（<code>ctl stop</code>、Ctrl-C、SIGTERM、關終端機）會把活著才有的東西全部刪掉，只剩 <code>saved.jsonl</code>。被 kill -9 時那些東西會留著，但下一支在同一個夾起來時，發現 <code>running</code> 沒人鎖，就直接接手、清掉舊的夾。</p>
+  </div>
+  <div class="snaps">
+    <div class="snap">
+      <h3>跑著的時候</h3>
+<pre>.aos/agent/
+├─ proc -&gt; /proc/1427022
+├─ running
+├─ saved.jsonl
+└─ use -&gt; …/aos/proc/1427022</pre>
+      <p>每支行程的夾在、<code>sock</code> 在。</p>
+    </div>
+    <div class="snap">
+      <h3><code>ctl stop</code> 之後</h3>
+<pre>.aos/agent/
+└─ saved.jsonl
+
+$XDG_RUNTIME_DIR/aos/proc/
+（空的）</pre>
+      <p>回你 <code>stopped</code> 時已經刪完了，退出碼 0。排隊的話丟掉。</p>
+    </div>
+    <div class="snap">
+      <h3>kill -9 之後</h3>
+<pre>.aos/agent/
+├─ proc -&gt; /proc/1432624   <span class="x">指到已經不在的</span>
+├─ running                 <span class="x">沒人鎖</span>
+├─ saved.jsonl
+└─ use -&gt; …/1432624        <span class="x">舊 sock 還在</span></pre>
+      <p>這時 <code>use/ask</code> 退 3：<code>…/sock is left over from a dead agent</code>。</p>
+    </div>
+  </div>
+<pre><code><span class="c"># kill -9 之後在同一個夾光起（我跑的 stderr）</span>
+agentd[1433730]: taking over …/ws/.aos/agent: the agent that wrote running is gone
+agentd[1433730]: settings: name from save, system from save, model from save, llm_url from save; llm_url is http://localhost:4000/v1
+agentd[1433730]: removed …/x/aos/proc/1432624, left by an agent that is gone
+agentd[1433730]: loaded 2 turns (6 messages) from .aos/agent/saved.jsonl</code></pre>
+  <details>
+    <summary>細節：各種停法</summary>
+    <div class="in">
+      <div class="tbl"><table>
+        <tr><th>發生什麼</th><th>結果</th></tr>
+        <tr><td>ctl stop、ctl.in 的 stop、Ctrl-C、SIGTERM、SIGHUP</td><td>正在做的那輪中斷，做過的留在對話裡；排隊的丟掉；等著的連線收到 <code>stopped</code>；autosave 開著且有新東西就先存；刪掉每支行程的夾、<code>running</code>、<code>proc</code>、<code>use</code>；退 0。</td></tr>
+        <tr><td>ctl cancel</td><td>只停目前這輪，做過的留下加說明，排隊的照做。暫停中也有用。</td></tr>
+        <tr><td>起不來（設定錯、存檔壞、第二支被擋）</td><td>退 1，訊息說原因，擺過的都拿掉。</td></tr>
+        <tr><td>kill -9</td><td>沒存的對話沒了。shell 在跑的指令連它開的程式都死掉。<code>running</code>、<code>proc</code>、<code>use</code> 和每支行程的夾留著。</td></tr>
+        <tr><td>kill -9 後有人寫 <code>say.in</code></td><td>寫的人卡在 open，直到下一支用預設位置的 agent 起來清掉那個夾：清之前先把管道開來讀一下，寫的人就會醒來、拿到 Broken pipe。</td></tr>
+        <tr><td>kill -9 後 <code>proc</code> 連結</td><td>PID 被別的程式拿去用時會指到別人。要確定是不是這支，看 <code>running</code> 有沒有人鎖（<code>flock -n .aos/agent/running true</code> 成功＝沒人在）。</td></tr>
+      </table></div>
+    </div>
+  </details>
+</section>
+
+<!-- ============ 裡面怎麼搭 ============ -->
+<section id="inside">
+  <div class="col">
+    <span class="eyebrow">裡面怎麼搭的</span>
+    <h2>固定的 core、一樣一個檔的 parts、只傳話的工具</h2>
+    <p class="concl">加一樣功能＝在 <code>parts/</code> 加一個檔，不改 <code>core/</code>，也不改工具。<code>core/</code> 不認得任何一樣功能的名字，只提供登記的地方；每個 part 在起來時用 <code>attach(agent)</code> 做五種登記。</p>
+  </div>
+  <figure>
+    <div class="fig w760">
+      <svg viewBox="0 0 1000 330" role="img" aria-label="架構：use 裡的工具都是 client.py，只把 op、args、stdin、cwd 送進 core；core 的 dispatch 在登記表裡找指令，turn 在登記表裡找模型的工具、對登記的聽眾發事件，store 存讀登記的東西；parts 的 15 個檔起來時用 attach 往登記表做五種登記。">
+        <defs><marker id="c1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs>
+        <rect x="16" y="104" width="190" height="122" rx="10" class="b-tool"/>
+        <text x="30" y="130" class="t c-tool">use/ 裡的工具</text>
+        <text x="30" y="152" class="m">client.py × 15 個名字</text>
+        <text x="30" y="174" class="s">不認得任何指令</text>
+        <text x="30" y="194" class="s">照回的 out／err／exit 做</text>
+        <text x="30" y="214" class="s">送 op、args、stdin、cwd</text>
+        <line x1="206" y1="146" x2="298" y2="146" class="ln" marker-end="url(#c1)"/>
+        <text x="214" y="138" class="s">請求</text>
+        <line x1="298" y1="190" x2="206" y2="190" class="ln" marker-end="url(#c1)"/>
+        <text x="214" y="208" class="s">回覆</text>
+
+        <rect x="300" y="16" width="440" height="300" rx="10" class="core"/>
+        <text x="316" y="40" class="t">core/<tspan class="s" font-weight="400">　固定，不認得功能的名字</tspan></text>
+        <rect x="316" y="56" width="160" height="36" rx="6" class="inner"/><text x="328" y="79">server、fifo 收</text>
+        <rect x="316" y="104" width="160" height="36" rx="6" class="inner"/><text x="328" y="127">dispatch 找指令</text>
+        <rect x="316" y="152" width="160" height="36" rx="6" class="inner"/><text x="328" y="175">loop 排隊＋閘</text>
+        <rect x="316" y="200" width="160" height="36" rx="6" class="inner"/><text x="328" y="223">turn 問腦↔工具</text>
+        <rect x="316" y="248" width="160" height="52" rx="6" class="inner"/><text x="328" y="270">store、settings、</text><text x="328" y="290">conv、brain_http</text>
+        <line x1="396" y1="92" x2="396" y2="103" class="ln"/><line x1="396" y1="140" x2="396" y2="151" class="ln"/><line x1="396" y1="188" x2="396" y2="199" class="ln"/>
+
+        <rect x="520" y="56" width="204" height="244" rx="8" class="b-look"/>
+        <text x="534" y="80" class="t c-look">登記表 reg</text>
+        <text x="534" y="110">一、指令</text><text x="534" y="128" class="s">use/ 的工具、socket 的 op</text>
+        <text x="534" y="156">二、模型的工具</text>
+        <text x="534" y="190">三、聽事件（bus）</text>
+        <text x="534" y="224">四、ctl state 的欄位</text>
+        <text x="534" y="258">五、跟著存檔</text><text x="534" y="276" class="s">dump／load，鑰匙不存</text>
+        <path d="M476,122 H518" class="ln" marker-end="url(#c1)"/><text x="478" y="116" class="s">查</text>
+        <path d="M476,212 C498,212 498,152 518,152" class="ln" marker-end="url(#c1)"/>
+        <path d="M476,224 C500,224 500,186 518,186" class="ln" marker-end="url(#c1)"/>
+        <path d="M476,274 H518" class="ln" marker-end="url(#c1)"/>
+
+        <rect x="790" y="16" width="194" height="300" rx="10" class="box"/>
+        <text x="804" y="40" class="t">parts/<tspan class="s" font-weight="400">　一樣一個檔</tspan></text>
+        <text x="804" y="66" class="m c-tool">say</text><text x="890" y="66" class="m c-tool">ctl_run</text>
+        <text x="804" y="88" class="m c-tool">ctl_save</text><text x="890" y="88" class="m c-tool">shell</text>
+        <text x="804" y="110" class="m c-tool">files</text><text x="890" y="110" class="m c-tool">listen</text>
+        <text x="804" y="132" class="m c-tool">chat</text><text x="890" y="132" class="m c-tool">llm</text>
+        <text x="804" y="154" class="m c-tool">system</text><text x="890" y="154" class="m c-tool">context</text>
+        <text x="804" y="176" class="m c-tool">history</text><text x="890" y="176" class="m c-tool">compact</text>
+        <text x="804" y="198" class="m c-tool">goal</text><text x="890" y="198" class="m c-tool">hook</text>
+        <text x="804" y="220" class="m c-tool">tools</text>
+        <text x="804" y="250" class="s">共用小檔：_convo _hookrun</text>
+        <text x="804" y="268" class="s">_listen_util _tools_run</text>
+        <text x="804" y="296" class="s">起來時照檔名順序載入</text>
+        <path d="M788,178 H726" class="ln" marker-end="url(#c1)"/>
+        <text x="742" y="170" class="m s">attach</text>
+      </svg>
+    </div>
+    <figcaption>工具和 core 之間只有一種請求格式，所以加指令不用改工具（使用者：「喔對的對的，這樣可以。」）。</figcaption>
+  </figure>
+<pre><code>def attach(agent):
+    agent.reg.command("goal", run, pipe=False, usage=USAGE, about=ABOUT)   <span class="c"># 一、指令</span>
+    agent.reg.model_tool(DEFINITION, run_tool)                             <span class="c"># 二、模型能叫的工具</span>
+    agent.bus.on("turn_end", on_turn_end)                                  <span class="c"># 三、聽事件</span>
+    agent.reg.state("goal", lambda: {...})                                 <span class="c"># 四、ctl state 多一欄</span>
+    agent.reg.saved("goal", dump, load)                                    <span class="c"># 五、跟著存檔</span></code></pre>
+  <details>
+    <summary>加一樣功能要做什麼</summary>
+    <div class="in">
+      <ol>
+        <li>在 <code>parts/</code> 加 <code>NAME.py</code>，寫 <code>attach(agent)</code>，只做上面五種登記。功能自己的資料放在 <code>attach</code> 裡建的物件，不往 <code>agent</code> 上掛欄位。</li>
+        <li>指令是 <code>async def run(agent, call)</code>：從 <code>call.args</code>、<code>call.read_stdin()</code> 拿東西，用 <code>call.out</code>、<code>call.err</code> 印，回退出碼。<code>-h</code> 由 core 處理。</li>
+        <li>要用別人的資料走 <code>agent.loop</code>、<code>agent.conv</code>、<code>agent.settings</code>、<code>agent.bus</code>、<code>agent.reg</code>。<code>core/</code> 缺接點就回報，不自己繞路。</li>
+        <li>加 <code>tests/test_NAME.py</code>，<code>run.py</code> 會自動找到。每個檔不超過 300 行，印出來的字一律英文。</li>
+        <li>完整的說明和一個 28 行、有測試跑過的例子（<code>note</code>）在 <code>parts/README.md</code>。</li>
+      </ol>
+      <p>架構的整份設計在 <code>架構.md</code>（整份【擬】，使用者還沒逐條看）。已知沒做到的一條：<code>core/</code> 還留著幾處功能的名字（例如 <code>description</code> 和 <code>--help</code> 拿 <code>say</code>、<code>ctl</code> 當例子）。</p>
+    </div>
+  </details>
+</section>
+
+<!-- ============ 效能 ============ -->
+<section id="perf">
+  <div class="col">
+    <span class="eyebrow">效能</span>
+    <h2>做事不碰硬碟，閒著不吃 CPU；慢的那 50 ms 在叫的人那邊</h2>
+    <p class="concl">一輪下來，工作區、每支行程的夾和其他地方都是 0 個檔案事件，agent 寫出 0 位元組。閒 30 秒 CPU 0 ns。直接走 socket 問一句（假端點）約 5 ms，跟不經 agent 直接打同一個 HTTP 端點差不多。走工具約 50 ms，多出來的約 45 ms 花在叫的人那邊起一支 python 跑 <code>client.py</code>，不在 agent 裡。</p>
+  </div>
+
+  <div class="chart">
+    <h3>一輪的檔案動作</h3>
+    <div class="legend"><span><i class="f-old"></i>舊：fsm agent 處理一封信</span><span><i class="f-new"></i>新：agent-sock 一輪</span></div>
+    <div class="row" title="agent 自己 66、llm kernel 76、回信 3，合計約 145">
+      <div class="lab">fsm agent<small>2 次問腦、1 次工具、寄回信</small></div>
+      <div class="track"><div class="bar"><div class="plot"><div class="fill" style="width:100%;background:none"><span class="f-old" style="width:45.5%;opacity:1"></span><span class="f-old" style="width:52.4%;opacity:.7"></span><span class="f-old" style="width:2.1%;opacity:.45"></span></div></div><span class="val">約 145</span></div>
+      <div class="small muted">agent 自己 66 ｜ llm kernel 76 ｜ 回信 3</div></div>
+    </div>
+    <div class="row" title="三處 inotify 事件 0／0／0，write_bytes 0">
+      <div class="lab">agent-sock<small>2 次問腦、1 次 shell</small></div>
+      <div class="track"><span class="zero">0（每支行程的夾 0、.aos/agent 0、其他地方 0；寫出 0 位元組）</span></div>
+    </div>
+  </div>
+
+  <div class="chart">
+    <h3>閒著的時候</h3>
+    <div class="row" title="每秒起 2.5 次程式（aos-fsm 加一支 python3，約 50 個檔再加 22 個 .pyc）">
+      <div class="lab">fsm agent<small>每拍約 0.4 秒</small></div>
+      <div class="track"><div class="bar"><div class="plot"><div class="fill f-old" style="width:100%"></div></div><span class="val">2.5 次／秒</span></div></div>
+    </div>
+    <div class="row" title="閒 30 秒 CPU 0 ns，一條執行緒，沒起任何程式">
+      <div class="lab">agent-sock<small>閒 30 秒</small></div>
+      <div class="track"><span class="zero">0 次；CPU 0 ns、一條執行緒，睡在 socket 和管道上</span></div>
+    </div>
+  </div>
+
+  <div class="chart">
+    <h3>延遲（中位數，ms）</h3>
+    <div class="legend"><span><i class="f-new"></i>直接走 socket（或寫管道）</span><span><i class="f-old"></i>走 <code>use/</code> 的工具</span></div>
+    <div class="axis"><span></span><div class="ticks"><span style="left:0">0</span><span style="left:16.667%">10</span><span style="left:33.333%">20</span><span style="left:50%">30</span><span style="left:66.667%">40</span><span style="left:83.333%">50</span><span style="left:100%">60</span></div></div>
+    <div id="lat"></div>
+    <p class="small muted">「同樣的 HTTP 呼叫不經 agent」5.23 ms（n=50）。走 socket 的 <code>ask</code> 是 5.06 ms，所以 agent 本身幾乎沒有加時間。perf.py 的 8.59 ms 比 e2e 慢，量的時候機器比較忙。</p>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><span class="k">起程式到 socket 能回</span><span class="v">235 ms</span><span class="d">n=5，最小 219、最大 238</span></div>
+    <div class="stat"><span class="k">載入 15 個 parts</span><span class="v">52 ms</span><span class="d">新程式裡第一次（import＋attach）；再一次只 attach 1.1 ms</span></div>
+    <div class="stat"><span class="k">RSS 剛起來 → 50 輪後</span><span class="v">24.0 → 24.2</span><span class="d">MiB；50 輪、120 則、對話 17.7 KB。再 100 次問答後 24.3</span></div>
+    <div class="stat"><span class="k">一輪所花時間</span><span class="v">0.081 s</span><span class="d">假端點，2 次問腦＋1 次 shell</span></div>
+  </div>
+
+  <details open>
+    <summary>白話的結論</summary>
+    <div class="in">
+      <ul>
+        <li><b>走工具慢的那 50 ms 是起 python 的時間。</b>同一個 <code>ctl state</code>，走工具 46.9 ms、走 socket 1.23 ms；同一個 <code>ask</code>，走工具 55.9 ms、走 socket 8.59 ms（perf.py，n=50）。兩組都差約 46～47 ms（e2e 的兩組差 44～46 ms），是固定的成本，跟問什麼無關。我另外量：這台光起 <code>python3 -I -c pass</code> 中位數 28.1 ms（n=20，load 約 10.5），剩下的是 <code>client.py</code> 自己的 import 和連線。程式要省這段就直接連 <code>sock</code>。</li>
+        <li><b>agent 本身幾乎不加時間。</b>走 socket 的 <code>ask</code>（5.06 ms）和直接打同一個假端點（5.23 ms）一樣快。</li>
+        <li><b>寫 <code>say.in</code> 到這輪開始 1.68 ms。</b></li>
+        <li><b>記憶體不隨聊天長大多少。</b>50 輪只多 0.2 MiB。對話本身才 17.7 KB。</li>
+        <li><b>llm kernel 那段整個不見了。</b>這隻第二輪時還經 <code>aos-llm</code>＋假腦 kernel 問腦，一次約 1.3 秒（慢在 kernel）；改成直接連 OpenAI 形狀的 HTTP（litellm proxy）後，kernel 那邊每輪約 93 個檔案動作也跟著沒了。</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>量的條件與限制</summary>
+    <div class="in">
+      <ul>
+        <li><b>機器</b>：公司這台 WSL2，Linux 6.6.114.1，Python 3.12.3。只在這台量過。</li>
+        <li><b>負載</b>：perf.py 量的時候同一台還有別的 agent 在跑，load average 約 9，延遲會比較浮。</li>
+        <li><b>假的端點</b>：延遲都是對 <code>fakellm.py</code>（測試用的假 <code>/chat/completions</code>）量的，不含真模型想的時間。真模型一句約 1.6～4 秒（<code>real2.py</code> 各步）。</li>
+        <li><b>不是真的 tmpfs</b>：e2e 的每支行程的夾放在暫存夾（硬碟上），不是 <code>/run/user/1000</code>。照理 tmpfs 只會更快，沒量。</li>
+        <li><b>次數</b>：<code>say.in</code>、e2e 的 <code>ask</code> 走工具 n=10；其他延遲 n=50；起來 n=5。</li>
+        <li><b>舊數字是另一種量法</b>：12-02 早上用 inotify 看一棵拋棄式的樹（root daemon、假腦 kernel、一隻範本原樣的 agent-fsm），「哪支程式寫的」是對照程式碼推的，沒有 strace。新數字是 e2e.py 用 inotify＋<code>/proc/&lt;PID&gt;/io</code> 的 write_bytes。兩邊都數 inotify 事件，但處理的不是同一件事（一封信對一輪）。</li>
+        <li><b><code>ctl state</code> 比第七輪慢一點</b>（0.57 → 1.2～1.6 ms）：回的欄位變多了，沒細查是哪一欄。</li>
+        <li>沒量：<code>ctl load</code> 讀大存檔的時間、DNS 很慢時的影響（都在 agent 那條執行緒裡同步做）。</li>
+      </ul>
+      <p class="small muted">來源：<code>results/round8-perf.txt</code>、<code>results/round8-e2e-1.txt</code>、README「效能」表；舊數字：<code>proto8/thinking/2026-12/02/fsm-agent寫檔量測與常駐化-1202.md</code>「量到的」。<code>python3 -I</code> 那一個數字是我寫這頁時量的。</p>
+    </div>
+  </details>
+</section>
+
+<!-- ============ 概念與規範 ============ -->
+<section id="concept">
+  <div class="col">
+    <span class="eyebrow">照的概念與規範</span>
+    <h2>每樣東西用 unix 路徑找得到，權限說它怎麼用</h2>
+    <p class="concl">這隻是頂層 <code>spec/concept.md</code> 和 <code>spec/README.md</code> 的第一個實作。夾裡每個名字的權限就是它的用法：能執行的是工具，能寫的是投遞目標，只能讀的是給你看的。</p>
+  </div>
+  <div class="cards">
+    <div class="card"><h3>以 unix 路徑為核心</h3><p>agent 本身、它的工具、它的存檔，全部從路徑走得到：<code>./.aos/agent/use/ask</code>、<code>./.aos/agent/proc</code>、<code>/proc/&lt;PID&gt;/cwd/.aos/agent/use/say</code>。沒有另外的註冊表或服務。</p><span class="src">concept「以 unix 路徑為核心」</span></div>
+    <div class="card"><h3>用一個物件的三種方式</h3><p>寫入（<code>say.in</code>、連 <code>sock</code>）、執行（<code>ask</code>、<code>history.out</code>）、讀取（<code>.aos/decl/…</code>、<code>running</code>）。</p><span class="src">concept「用一個物件的三種方式」</span></div>
+    <div class="card"><h3>給你看的、給你用的：差在誰在跑</h3><p><code>use/ask</code> 是工具，在你的行程裡跑；<code>say.in</code>、<code>sock</code> 是投遞目標，由 agent 那邊做。同一件事兩個名字（<code>say</code> 與 <code>say.in</code>），因為普通檔沒辦法同時能執行又能寫。</p><span class="src">concept「給你看的、給你用的」；spec 第 2 條【擬】</span></div>
+    <div class="card"><h3>能怎麼用，看權限</h3><p>工具 <code>-r-x</code>、管道 <code>p-w</code>、<code>sock</code> <code>srw</code>、宣告 <code>-r--</code>。資料夾不適用這條（使用者定）。</p><span class="src">spec 第 2 條</span></div>
+    <div class="card"><h3>投遞目標不在時，不讓寫的人造出來</h3><p>每支行程的夾擺好後是 0500，正常停時整個刪掉。agent 不在時 <code>echo x &gt; say.in</code> 會失敗，不會留下一個沒人讀的普通檔。</p><span class="src">spec 第 3 條【擬】</span></div>
+    <div class="card"><h3>定義與宣告</h3><p>要做什麼寫在定義（<code>--def</code> 的定義檔）；做了才寫宣告。這隻真的處理 <code>.in</code>／<code>.out</code>，所以才擺 <code>.aos/decl/aos/util/suffix/in</code>、<code>out</code>。之後的「agent 沒在跑」也照這個方向：開關在定義，做了才寫 <code>aos/agent/away/…</code>。</p><span class="src">concept「定義與宣告」；proto9 spec 第 44 條</span></div>
+  </div>
+  <details>
+    <summary>照規範做時卡到的地方（給規範的回饋）</summary>
+    <div class="in">
+      <ul>
+        <li><code>.aos/agent/</code> 裡混了兩種東西：<code>running</code>、<code>proc</code>、<code>use</code> 是活著才有的，<code>saved.jsonl</code> 是留下來的。頂層第 1 條說 <code>X/.aos</code> 是 <code>X</code> 的描述，現在描述裡第一次有指到正在跑的行程的連結。之後要讓別的程式讀 <code>.aos/</code>，可能要把這兩種分開。</li>
+        <li>「這個夾是誰擺的」沒有規範（現在用 <code>.aos/agentd</code> 記號），清理也靠它判斷。</li>
+        <li><code>--def</code> 的資料夾形式用了一個新的宣告名 <code>aos/agent/def/path</code>（照 aos-daemon 的 <code>aos/ctl/file/path</code>）。要不要進規範還沒定。</li>
+        <li>全部只給主人之後，別的帳號什麼都不能用；要給別的帳號，之後另定 group 權限。</li>
+        <li>預設不寫檔之後，「給你看的」幾乎只剩 <code>.aos/decl</code>：要看對話得執行 <code>history.out</code>。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<!-- ============ 安全與審查 ============ -->
+<section id="safety">
+  <div class="col">
+    <span class="eyebrow">安全與審查</span>
+    <h2>鑰匙不外流、shell 收得乾淨；審查找到的都修了，最新三輪還沒審</h2>
+    <p class="concl">鑰匙讀一次就從環境拿掉，不進存檔、狀態、log。shell 指令開出來的所有程式在逾時、cancel、stop、agent 被殺時都會收掉，收不到的會照實告訴模型。第三次審查的中 4 低 11 都已修好並合回（第九輪）。第七到九輪合起來的程式還沒有人審。</p>
+  </div>
+  <div class="tbl"><table>
+    <tr><th>審查</th><th>審哪一份</th><th>找到</th><th>現在</th></tr>
+    <tr><td class="nw">第一次</td><td>第二輪 737df56d4</td><td><span class="tag t-warn">高 3</span> <span class="tag t-tool">中 8</span></td><td><span class="tag t-ok">已修</span> 第三輪修，修前修後都跑過探針（例：問腦時 Ctrl-C，修前 20 次卡 15 次，修後 40 次 0 次）</td></tr>
+    <tr><td class="nw">第二次</td><td>第三輪 44b466a9a</td><td>沒有高；<span class="tag t-tool">中 3</span>＋低若干</td><td><span class="tag t-ok">已修</span> 第四輪修</td></tr>
+    <tr><td class="nw">第三次</td><td>第四～六輪 be490afa6</td><td>沒有高；<span class="tag t-tool">中 4</span> 低 11</td><td><span class="tag t-next">已合回</span> 15 個都修了（第九輪 4f3307af8），新加 19 項測試（除了一項確認舊行為的，放進修前那份都會失敗）</td></tr>
+    <tr><td class="nw">—</td><td>第七～九輪（拆檔、合十樣功能、合審查修正）</td><td>—</td><td><span class="tag t-warn">沒人審</span></td></tr>
+  </table></div>
+  <details>
+    <summary>第三次審查的中 4，修前修後</summary>
+    <div class="in">
+      <div class="tbl"><table>
+        <tr><th></th><th>問題</th><th>修前</th><th>修後</th></tr>
+        <tr><td class="nw">中 1</td><td>shell 守門漏殺：背景裡的東西自己再 fork 一次，守門掃一遍 <code>/proc</code> 是空的就當清完，還跟模型說清乾淨了</td><td>審查時 105 次漏 29 次；修的人重跑 105 次漏 44 次</td><td>301 次 0 次；直接打守門 1000 次 0 卡 0 漏</td></tr>
+        <tr><td class="nw">中 2</td><td>光起時位址照存檔、鑰匙照環境變數：別人給的夾放一份存檔，鑰匙就送到它寫的位址</td><td>對方拿到 <code>Bearer sk-…</code></td><td>對方拿到 None；stderr 說沒送、為什麼、怎麼明說 <span class="tag t-next">【擬】</span></td></tr>
+        <tr><td class="nw">中 3</td><td>鑰匙很短（<code>none</code>、<code>e</code>）時，遮鑰匙會改掉模型的回答和要跑的指令</td><td>回答變成 <code>there are *** here</code>；鑰匙 <code>e</code> 每一輪都失敗</td><td>短於 16 字不遮、說一聲；只在錯誤訊息裡遮</td></tr>
+        <tr><td class="nw">中 4</td><td>在有存檔的夾用 <code>--load 別的夾</code> 起來，停下時默默把原本的存檔換掉</td><td>原本的存檔沒了，stderr 沒提</td><td>先改名留成 <code>saved.jsonl.prev</code>，stderr 說一聲</td></tr>
+      </table></div>
+      <p>低 11 個也都修了，例如：<code>--agent-dir</code> 指到已有東西的夾會蓋刪（現在不起）、<code>running</code> 被刪後能再起一支「第一支」（現在連夾本身也鎖）、清夾清到一半死掉留下的不再清（現在先改名成 <code>.&lt;PID&gt;.dead</code>）、位址裡的帳密進存檔（現在拿掉）、暫存檔名不帶 PID。低 11（工作區是 git repo）只寫進說明，沒自動寫 <code>.gitignore</code>。</p>
+      <p class="small muted">修正帶來的行為改變：在別人給的夾裡光起，如果端點要鑰匙，現在會回 401，要用 <code>--llm-url</code> 明說位址。</p>
+    </div>
+  </details>
+  <details>
+    <summary>鑰匙怎麼處理、shell 怎麼收乾淨</summary>
+    <div class="in">
+      <ul>
+        <li>鑰匙從 <code>OPENAI_API_KEY</code> 讀，或跑起來後 <code>llm set api_key=-</code> 從 stdin 給。讀完就從 agent 的環境拿掉，所以 shell 跑的指令、hook 的程式都看不到。</li>
+        <li>回給問的人、<code>ctl state</code>、<code>dump</code>、存檔、stderr、之後送給模型的請求，都不出現鑰匙（第二次審查的 M3 修後全部乾淨）。</li>
+        <li>鑰匙只送到給它那時候的位址（起來時是 <code>--llm-url</code>，沒給就是 <code>OPENAI_BASE_URL</code>）。</li>
+        <li><code>shell</code> 套一支守門 <code>shellguard.py</code>：它當 subreaper，指令結束、逾時、cancel、stop、agent 被 SIGKILL 時，把指令開出來的所有後代都殺掉。審查試過 <code>setsid</code>、<code>timeout</code>、<code>bash -c 'set -m'</code> 等 12 種逃法都殺掉了。</li>
+        <li>殺不到的照實回報（結果裡的 <code>background</code>、<code>killed</code>、<code>not_killed</code>、<code>warning</code>）：交給 <code>systemd-run --user</code>、tmux server、<code>at</code> 起的程式，set-uid 的程式，指令先把守門 kill -9 再開的。</li>
+        <li>夾和檔全部只給主人：<code>.aos/</code>、<code>.aos/agent/</code> 0700，<code>running</code> 0600，存檔 0400，每支行程的夾 0500。</li>
+        <li>要知道的：存檔裡有系統提示全文和位址；<code>hook</code>、<code>tools add</code> 的程式在工作區跑、有 agent 的權限（鑰匙拿掉了）；<code>goal</code> 和 <code>hook</code> 會讓 agent 自己動起來。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<!-- ============ 還沒做 ============ -->
+<section id="todo">
+  <div class="col">
+    <span class="eyebrow">還沒做的與已知限制</span>
+    <h2>「agent 沒在跑的時候」還沒做；只在這台跑過</h2>
+  </div>
+  <div class="cards">
+    <div class="card"><h3>還沒做</h3><ul>
+      <li><b>agent 沒在跑的時候</b>：堆著等（請求先附加到 <code>spool.jsonl</code>）、讀存檔回答。各指令已經標好 <code>away=</code>，但只存不做事；現在 agent 沒在跑時工具一律退 3。</li>
+      <li>你還沒回的一題：沒在跑時工具本身放哪（<code>use/</code> 指的夾那時已經刪了）。</li>
+      <li><b>要你定的新一題</b>：別人放的存檔裡帶的 <code>hook</code> 和加上去的 <code>tools</code>，不給選項起來就會照用，hook 會跑它寫的程式。現在沒有擋（第九輪掃出來的）。推薦：存檔不是這支自己寫的時候，帶來的 hook 和工具先停用、在 stderr 列出來，要明說才用。</li>
+      <li><code>core/</code> 還留著幾處功能的名字。</li>
+    </ul></div>
+    <div class="card"><h3>沒驗到</h3><ul>
+      <li>第七到九輪合起來的程式沒人審。</li>
+      <li>只在公司這台跑過（WSL2，Python 3.12.3）；3.11 和家機沒跑。</li>
+      <li>真的 <code>/run/user/&lt;uid&gt;</code>（tmpfs）沒用過，測試都指到自己的暫存夾。登出後會不會被收掉也沒驗。</li>
+      <li>真模型只接過 localhost:4000 的 chatgpt-gpt-6-luna；https、要鑰匙的真端點沒試。</li>
+      <li>真模型上沒試：一輪中途 <code>llm set</code>、<code>ctl cancel</code> 停 <code>compact</code>、hook 或 tools 的程式超時（單元測試有）。</li>
+    </ul></div>
+  </div>
+  <details>
+    <summary>已知限制（全部）</summary>
+    <div class="in">
+      <ul>
+        <li>對話不會自己壓縮，除非開了 <code>compact auto</code>（要先 <code>llm set context_window=N</code>）。長到超過模型視窗後每輪都會失敗；已經太大時連摘要那次也會失敗（對話不動）。</li>
+        <li>一輪不設上限，模型一直要工具就一直跑，直到 <code>ctl cancel</code>／<code>ctl stop</code>。看 <code>ctl state</code> 的 <code>rounds</code>。</li>
+        <li><code>llm_timeout</code>、<code>context_window</code>、送給端點的額外欄位是 <code>parts/llm.py</code> 自己管的，<code>--def</code> 不能給。</li>
+        <li>第五輪以前的存檔接不回來。</li>
+        <li>kill -9 之後 <code>proc</code> 連結可能指到別人；留下的每支行程的夾只在下一支用預設位置的 agent 起來時清。</li>
+        <li>同一個夾的兩支 agent 共用工作區；兩支共用一個存檔夾也不擋，最後存的贏。</li>
+        <li><code>ctl load</code> 同步讀整份存檔、DNS 同步查，都在 agent 那條執行緒裡，沒量。</li>
+        <li>每次 shell 呼叫多起一支 Python，約多 20 ms。</li>
+        <li>有些檔案系統不理 chmod：<code>--dir</code> 的夾就擋不住 <code>echo x &gt; say.in</code>。</li>
+        <li>終端機上的提示只用 pty 驗過；兩支同時在同一個夾起只靠 flock 和 inode 比對，沒壓力測試。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<!-- ============ 【擬】 ============ -->
+<section id="proposals">
+  <div class="col">
+    <span class="eyebrow">等你看的【擬】</span>
+    <h2>做的人先定、你還沒看的行為，最會影響使用的十條</h2>
+    <p class="concl">大方向都是你定的（見下方摺疊）。下面十條是細節裡最常碰到的；README 彙整了第八輪 51 條、更早幾輪 1～115 條（審查修正又加 115～126），其餘摺起來。編號是 README 裡的。</p>
+  </div>
+  <ol class="prop">
+    <li><span class="no">77</span><span><code>ctl load</code> 只換對話和 autosave；名字、系統提示、模型、位址照舊。<span class="why">起來時才照存檔的定義。想連定義一起換，要停下再用 <code>--load</code> 起。</span></span></li>
+    <li><span class="no">中2</span><span>鑰匙只送到「給它那時候」的位址；位址來自存檔或定義、又跟 <code>OPENAI_BASE_URL</code> 不同時不送，stderr 說。<span class="why">第九輪起生效。代價：別人給的夾裡光起，要鑰匙的端點會回 401，要用 <code>--llm-url</code> 明說。</span></span></li>
+    <li><span class="no">105</span><span>只給 <code>--def</code> 而這裡原本有存檔：不讀；之後存的會蓋掉它，蓋之前先改名留成 <code>saved.jsonl.prev</code>（只留一份）。<span class="why">你定了「只給 --def 就起新的」，沒說舊存檔怎麼辦。</span></span></li>
+    <li><span class="no">108</span><span>同一個夾的第二支不在終端機上就不起，訊息叫你加 <code>--agent-dir .aos/agents/&lt;名字&gt;</code>；終端機上只有答 <code>y</code>／<code>yes</code> 才算是。<span class="why">你定的是「提示、問要不要開 ./.aos/agents/xxx」；沒人可問時怎麼辦是擬的。</span></span></li>
+    <li><span class="no">32–34</span><span><code>goal</code>：閒著時 <code>goal set</code> 馬上開始；之後每輪結束、佇列空了就提醒，最多 10 次，到了自動暫停。<span class="why">agent 會自己一直動，直到模型用工具 <code>goal</code> 標完成。</span></span></li>
+    <li><span class="no">36、39</span><span><code>hook</code>：<code>tool_before</code> 的程式退出碼不是 0、超時（預設 10 秒）、起不來，一律擋下那次工具，模型拿到 <code>error: blocked by hook …</code>。<span class="why">一輪裡的事件會等 hook 跑完，其他事件在背景依序跑、最多排 100 筆。</span></span></li>
+    <li><span class="no">27、30</span><span><code>compact</code> 預設留最後 2 輪，其餘換成一則 <code>user</code> 訊息的摘要；<code>compact auto</code> 做過一次後至少隔 3 輪才再做。<span class="why">摘要給腦看的是純文字逐字稿、不帶工具定義。</span></span></li>
+    <li><span class="no">16</span><span>一輪中間 <code>llm set</code>：不打斷，下一次問腦（同一輪的下一次也算）就用新值。<span class="why"><code>ctl load</code> 時 llm 的設定不變。</span></span></li>
+    <li><span class="no">24</span><span><code>history rm／summarize／set</code> 在有輪在跑或有排隊時拒絕（<code>busy</code>）；工具呼叫和它的結果要一起刪，只碰到一半就退 1，告訴你該用哪個範圍。</span></li>
+    <li><span class="no">49</span><span>打錯的子指令交給預設的那個：<code>goal nope</code> 變成 <code>goal get nope</code>，退 2 附用法。<span class="why">所以 <code>goal</code>、<code>llm -l</code>、<code>history -n 5</code> 不用寫子指令也能用。</span></span></li>
+  </ol>
+
+  <details>
+    <summary>你已經定的（照原話記在 thinking 裡）</summary>
+    <div class="in">
+      <ul>
+        <li>走 A：在 proto9 新做一隻最小的常駐 agent，socket 當底；現有 proto8 fsm agent 不動。這隻不用配合 proto8。</li>
+        <li>預設什麼檔都不寫；下 <code>ctl save</code>／<code>dump</code> 才弄出來；設了 autosave 才定期存。沒存過就當掉，對話就沒了。</li>
+        <li><code>ctl</code> 只能執行；另開 <code>ctl.in</code>、<code>say.in</code> 兩個具名管道。<code>X.out</code> 是執行就印的工具，<code>X.in</code> 是往裡寫的。</li>
+        <li><code>.in</code>／<code>.out</code> 的約定做成宣告 <code>X/.aos/decl/aos/util/suffix/in</code>、<code>out</code>。</li>
+        <li>沒有 <code>--ws</code>，cwd 就是它的目標；一輪不設上限。</li>
+        <li>save／load 可以指定資料夾；沒指定時是 <code>./.aos/agent/</code>。</li>
+        <li>定義可以是檔，用 <code>--def</code>；<code>--def</code> 和 <code>--load</code> 可以一起給；沒給定義就試著讀存檔。</li>
+        <li>同一個夾有第二支時提示已經有人，問要不要開 <code>./.aos/agents/xxx</code>。</li>
+        <li>agent 的 cwd 是工作區，本體是 <code>/proc/&lt;PID&gt;</code>；<code>.aos/agent/</code> 用 symlink 連過去，連結叫 <code>use</code>；放工具的夾預設在 <code>$XDG_RUNTIME_DIR/aos/proc/&lt;PID&gt;/</code>。</li>
+        <li>FUSE 先不做。</li>
+        <li>要有 say、listen、chat、tools、llm、system、history、hook、goal、compact、context、pause／resume；open／close 不做（沒有畫面）。</li>
+        <li>一個檔案最多三百行。<code>use/</code> 裡的工具只傳話，不認得任何指令。</li>
+        <li>宣告是做了才寫的告示，要不要做寫在定義；資料夾不適用「看權限」那條。</li>
+        <li>接真的模型用 localhost:4000 的 litellm proxy。第三次審查中 2 照推薦做（仍標【擬】）。</li>
+      </ul>
+    </div>
+  </details>
+
+  <details>
+    <summary>第八輪其餘的【擬】（listen、chat、llm、system、context、history、compact、goal、hook、tools）</summary>
+    <div class="in">
+      <ol>
+        <li><code>listen</code> 不帶參數、什麼都沒說過也沒在排：退 1 <code>no answers yet</code>，不等下一句。</li>
+        <li><code>--id</code> 不能跟 <code>--last</code>、<code>--follow</code> 一起；數字不對、不認得的退 2。</li>
+        <li><code>--follow --timeout-s S</code>：S 秒後停、退 0；等單一句超時退 1。</li>
+        <li><code>--follow</code> 遇到 agent 停下就結束、退 0；先掛上 <code>turn_end</code> 才印舊輪，不漏。</li>
+        <li>失敗或取消的那輪標題 <code>== #N (cancelled)</code>，內容 <code>error: 原因</code>。</li>
+        <li>暫停時 stderr 印一行 <code>listen: note: the agent is paused…</code>。</li>
+        <li><code>chat</code> 有句失敗時最後印 <code>K of M messages failed</code>、退 1。</li>
+        <li><code>chat</code> 後面帶文字退 2；<code>-v</code> 在 stderr 印進度。</li>
+        <li>等回答時 Ctrl-C 退 130，那句留在佇列照做；提示行上 Ctrl-C 才是正常結束、退 0。</li>
+        <li><code>listen --json</code> 每輪一行，沒有總結行。</li>
+        <li><code>llm</code> 每行「名字⇥值⇥層」。</li>
+        <li>能改的鍵：<code>model</code>、<code>llm_url</code>、<code>api_key</code>、<code>llm_timeout</code>、<code>context_window</code>，加上送給端點的 <code>temperature</code>、<code>top_p</code>、<code>max_tokens</code>… 等十個；額外欄位有設才送。</li>
+        <li><code>llm set</code> 全成或全不變；鍵不認得、值不對退 2；core 拒絕退 1。</li>
+        <li><code>llm rm</code> 拿掉這次改的（額外欄位連存檔那層）；<code>llm reset</code> 只動 llm 管的鍵。</li>
+        <li><code>api_key=-</code> 從 stdin 讀、<code>api_key=</code> 明確不用；哪裡都不顯示鑰匙。</li>
+        <li>（見上方第 8 條）</li>
+        <li><code>system set</code> 最大 1 MiB；空的退 2。</li>
+        <li><code>context</code> 的佔用＝上次回報的 <code>total_tokens</code> ÷ <code>context_window</code>；重開後要問過一次腦才有。</li>
+        <li><code>away</code>：<code>llm ls</code>、<code>system get</code>、<code>context</code> 是 read，其餘 spool。</li>
+        <li><code>history</code> 行號從 1；範圍 <code>N</code>、<code>N-M</code>、<code>tK</code>、<code>tK-tM</code>…</li>
+        <li><code>history ls</code> 預設最後 20 則，一行「行號、輪、角色、開頭 100 字」。</li>
+        <li>工具呼叫和結果是一組，只碰到一半退 1。</li>
+        <li><code>history set</code> 先查訊息樣子、再查能不能放回原位。</li>
+        <li>（見上方第 9 條）</li>
+        <li><code>summarize</code> 預設角色 <code>user</code>。</li>
+        <li><code>--keep FILE</code> 先附加寫進檔（0600），寫成功才改對話。</li>
+        <li>（見上方第 7 條）</li>
+        <li>摘要的系統提示要它保留事實、名字、數字、路徑、決定、沒做完的事；每則逐字稿最多 4000 字。</li>
+        <li><code>compact</code> 沒東西可壓退 0；腦出錯或空摘要退 1、對話不動；做的時候 <code>stage</code> 是 <code>compacting</code>。</li>
+        <li><code>compact auto PCT</code>：0＜PCT＜100，沒設 <code>context_window</code> 就拒絕；只在一輪 <code>done</code> 後看 <code>prompt_tokens</code>。</li>
+        <li>改自動設定會標成沒存；預設時不寫進存檔。</li>
+        <li>目標四種狀態：active、paused、done、abandoned；提醒上限 1～1000。</li>
+        <li>（見上方第 5 條）</li>
+        <li>（同上）</li>
+        <li><code>resume</code> 可以從 paused、done、abandoned 回 active，次數重算。</li>
+        <li>hook 的 stdin 一行 JSON；環境多 <code>AOS_HOOK_EVENT</code>、<code>AOS_HOOK_NAME</code>，拿掉鑰匙。</li>
+        <li>hook 程式名沒有 <code>/</code> 從 PATH 找；名字預設「事件-檔名」。</li>
+        <li>一輪裡的事件等 hook 跑完；<code>stop</code> 也等，每支最多 2 秒；其他在背景最多排 100 筆。</li>
+        <li>（見上方第 6 條）</li>
+        <li>讀存檔時 hook 的程式不在了：照樣留著，之後每次跑記失敗。</li>
+        <li><code>tools add</code> 名字沒給就用檔名；參數樣子沒給＝不收參數。</li>
+        <li>時限預設跟 shell 一樣，最多 3600 秒。</li>
+        <li>程式沒有 <code>/</code> 先找叫的人的夾再找 PATH。</li>
+        <li>只給一個 <code>.json</code> 就當定義檔；<code>tools get</code> 印的能直接拿回來 <code>add</code>。</li>
+        <li>不經過 shell：模型的參數用 stdin 給，上限約 120 KB。</li>
+        <li>結果是 stdout；退出碼不是 0 附 stderr 最後 2000 字。</li>
+        <li>檢查沒過退 1、用法錯退 2；<code>tools reset</code> 照原本順序放回內建的。</li>
+        <li>存檔記加的完整定義和拿掉的名字；呼叫次數只在記憶體。</li>
+        <li>（見上方第 10 條）</li>
+        <li><code>away</code> 表用 <code>"*"</code> 表示其他的字或沒有參數。</li>
+        <li>socket 路徑上限算 107 個位元組。</li>
+      </ol>
+    </div>
+  </details>
+  <details>
+    <summary>更早幾輪的【擬】（摘要）</summary>
+    <div class="in">
+      <ul>
+        <li>前景跑、log 寫 stderr、不自己變背景；asyncio 一條執行緒。</li>
+        <li>名字內建是 <code>agent</code>（有 <code>--dir</code> 就是它的最後一段）。</li>
+        <li>問腦時限預設 300 秒；腦回錯不重試；失敗的輪保留做過的、加一句說明（你回「都先按照推薦」）。</li>
+        <li>連上了 30 秒不送一行就關。</li>
+        <li>存檔 0400，寫法是暫存檔＋fsync＋改名；手動 save 不管有沒有新東西都寫。</li>
+        <li>autosave 只算結束了的輪；失敗退避到 10 分鐘。</li>
+        <li><code>dirty</code>＝有還沒存進預設存讀的地方的東西；從別處 <code>load</code> 後是 true。</li>
+        <li>留下的每支行程的夾用「有沒有人鎖」判斷，要有記號或是空的才刪。</li>
+        <li><code>--def</code> 不認得的鍵就不起；宣告只看第一行。</li>
+        <li>每支行程的夾 fallback 跟著 <code>TMPDIR</code>（brief 寫的是 <code>/tmp/aos-&lt;uid&gt;</code>）。</li>
+        <li>第三次審查修正的人定的：短鑰匙門檻 16 字；鑰匙沒送只在 stderr 說，<code>ctl state</code> 看不出；<code>.prev</code> 只留一份。</li>
+      </ul>
+      <p class="small muted">全文：實驗夾 README 的「【擬】」一節（1～115）、修正的 <code>README-ADD.md</code>（115～126）。</p>
+    </div>
+  </details>
+</section>
+
+<footer>
+  <span>來源：<code>proto9/experiments/agent-sock-1202/</code> 的 <code>README.md</code>、<code>架構.md</code>、<code>parts/README.md</code>、<code>results/round8-*.txt</code>；<code>proto8/thinking/2026-12/02/fsm-agent寫檔量測與常駐化-1202.md</code>；<code>spec/concept.md</code>、<code>spec/README.md</code>；第三次審查 <code>review3-agent-sock-1202/report.md</code> 與修正回報 <code>r8/g-review-fixes/REPORT.md</code>。</span>
+  <span>「我實際跑的」幾段：12-02 16:27～16:28，在實驗夾的複本上（那時 repo 正在合審查修正，複本已含部分修正），<code>XDG_RUNTIME_DIR</code> 指到自己的暫存夾，接 localhost:4000 的 chatgpt-gpt-6-luna。</span>
+</footer>
+
+</div>
+
+<script>
+(function(){
+  // file ruler: line counts from README "夾裡有什麼" (round 8)
+  var core=[["text",72],["errors",19],["definition",103],["settings",151],["events",69],["registry",128],["conv",94],["loop",242],["turn",81],["brain_http",263],["brain_fake",31],["reply",39],["call",202],["dispatch",142],["server",106],["fifo",135],["life",133],["savefile",133],["store",167],["place_agent",178],["place_proc",208],["place_fixed",105],["install",196],["parts",59],["agent",177],["main",161]];
+  var parts=[["say",54],["ctl_run",99],["ctl_save",186],["shell",253],["files",87],["listen",181],["chat",82],["_listen_util",73],["llm",278],["system",110],["context",61],["history",186],["compact",228],["_convo",196],["goal",199],["hook",279],["_hookrun",144],["tools",265],["_tools_run",161]];
+  var r=document.getElementById("ruler");
+  function add(list,cls,prefix){
+    list.forEach(function(f){
+      var d=document.createElement("div");d.className="fr "+cls;d.title=prefix+f[0]+".py："+f[1]+" 行（上限 300）";
+      d.innerHTML='<span class="nm">'+prefix+f[0]+'</span><span class="tr"><span style="width:'+(f[1]/300*100).toFixed(1)+'%"></span></span><span class="n">'+f[1]+'</span>';
+      r.appendChild(d);
+    });
+  }
+  if(r){add(core,"core","core/");add(parts,"part","parts/");}
+
+  // latency rows: [label, sub, socket ms, tool ms]
+  var lat=[
+    ["ctl state","perf.py，n=50",1.229,46.9],
+    ["ask（假端點）","perf.py，n=50",8.588,55.94],
+    ["ask（假端點）","e2e，socket n=50、工具 n=10",5.056,51.39],
+    ["state","e2e，n=50；工具是 state.out",1.598,45.33],
+    ["say.in → 這輪開始","e2e，n=10；寫管道",1.68,null]
+  ];
+  var max=60, box=document.getElementById("lat");
+  lat.forEach(function(x){
+    var row=document.createElement("div");row.className="row";
+    var h='<div class="lab">'+x[0]+'<small>'+x[1]+'</small></div><div class="track">';
+    h+='<div class="bar" title="'+x[0]+'：直接 '+x[2]+' ms"><div class="plot"><div class="fill f-new" style="width:'+(x[2]/max*100).toFixed(2)+'%"></div></div><span class="val">'+x[2]+'</span></div>';
+    if(x[3]!==null){h+='<div class="bar" title="'+x[0]+'：走工具 '+x[3]+' ms"><div class="plot"><div class="fill f-old" style="width:'+(x[3]/max*100).toFixed(2)+'%"></div></div><span class="val">'+x[3]+' <small>工具</small></span></div>';}
+    h+='</div>';row.innerHTML=h;box.appendChild(row);
+  });
+
+  // expand / collapse all
+  var btn=document.getElementById("toggle-all");
+  btn.addEventListener("click",function(){
+    var ds=document.querySelectorAll("details");var open=btn.textContent==="全部展開";
+    ds.forEach(function(d){d.open=open;});
+    btn.textContent=open?"全部收合":"全部展開";
+  });
+})();
+</script>
