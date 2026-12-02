@@ -992,3 +992,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 13:0x 使用者（逐字）：「應該就沒有ws了，cwd就是他的目標。一輪不要設限」→ 定：拿掉 --ws（cwd 就是工具做事的地方）、拿掉輪數上限（--max-rounds、round_cap；第四輪的「改 30」作廢）。第四輪回來後派一小輪改＋設計頁改。
 - 13:1x 使用者（逐字）：「save/load應該要可以指定從哪個資料夾讀取/保存」→ 定：存讀都能指定資料夾。【擬】四條：ctl save [夾]（這次存別處、不改自動保存的地方）、新增 ctl load [夾]（做一輪時不收、沒存的會被換掉）、--load／--save-dir、相對路徑（工具照叫的人、socket／管道照 agent cwd）。第四輪回來後的小輪：這條＋拿掉 --ws＋拿掉輪數上限＋設計頁。
 - 13:3x 第四輪回來：我重跑單元 53 項 OK，交 4d7ede95a（含 proto9/spec 第 44 條說明用字）。未審。背景派第五輪 opus（~/.aos/scratch/agent-sock-1202/round5/，不 commit）：拿掉 --ws、拿掉輪數上限、save／load 指定資料夾（ctl load 新增、--load、--save-dir、--no-load【擬】）。回來後：重跑、交件、改設計頁重發（tmux alt-agent-sock）、告訴使用者。之後看要不要派 fable 審第四＋五輪。
+- 13:4x 使用者（逐字）：「save的時候，沒指定的話應該就是./.aos/agent/吧？load的時候也是？」→ 我讀成 agent 的 cwd 底下 .aos/agent/（存、讀、起來自動讀、自動保存都用它；bob 夾不再有 save/）。邊緣：同夾兩隻互蓋。第五輪照 bob/save/ 出發，回來後再改。
