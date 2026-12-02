@@ -743,8 +743,15 @@ def out_problems(out):
         is_(lst("aos/interfaces/aos"), stat.S_ISDIR) and is_(lst("aos/interfaces/aos/pack"), stat.S_ISREG)
     probs = []
     if a is not None and not new_ok:
-        probs.append("%s/.aos is there and was not written by pack (no .aos/decl/aos/pack and .aos/pack/: a "
-                     "layer's .aos, or a folder of yours)" % out)
+        p = "%s/.aos is there and was not written by pack (no .aos/decl/aos/pack and .aos/pack/: a " \
+            "layer's .aos, or a folder of yours)" % out
+        # an OUT built before 12-02 (.aos/interfaces/aos/pack, no .aos/decl/aos/pack): say why, still refused
+        if is_(a, stat.S_ISDIR) and is_(lst(".aos/interfaces"), stat.S_ISDIR) and \
+                is_(lst(".aos/interfaces/aos"), stat.S_ISDIR) and is_(lst(".aos/interfaces/aos/pack"), stat.S_ISREG):
+            p += "; it has .aos/interfaces/aos/pack: since 12-02 the declarations folder is called .aos/decl, so an " \
+                 "OUT built before that is not taken; remove %s/.aos first (and the aos symlink and pack.json next to it, " \
+                 "which go with it), then build again" % out
+        probs.append(p)
     if c is not None and not old_ok:
         if not (is_(c, stat.S_ISLNK) and os.readlink(os.path.join(out, COMPAT_LINK)) == PACK_INFO and new_ok):
             probs.append("%s/%s is there and was not written by pack (neither the symlink to %s next to pack's .aos, "

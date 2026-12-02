@@ -252,13 +252,17 @@ static int open_dir_of(const char* a0) {
    the same entry as .aos/exec too). Which one is told by the folder itself, not by argv[0]: d is the "kernel" in the
    folder above it, or the ".aos". Returns K (O_PATH) */
 static int above_kernel_dir(int d) {
-    struct stat me, x;
+    struct stat me, x, u, a;
     if (fstat(d, &me) != 0) die("cannot stat the folder I was run from: %s", strerror(errno));
     int up = openat(d, "..", O_PATH | O_DIRECTORY | O_CLOEXEC);
     if (up < 0) die("cannot open the folder above my own: %s", strerror(errno));
     if (fstatat(up, "kernel", &x, AT_SYMLINK_NOFOLLOW) == 0 && x.st_dev == me.st_dev && x.st_ino == me.st_ino) {
         int k = openat(up, "..", O_PATH | O_DIRECTORY | O_CLOEXEC);
         if (k < 0) die("cannot open the folder above .aos: %s", strerror(errno));
+        /* and the folder above "kernel" is the ".aos" in K (not K/<any name>/kernel/exec), like the old place below */
+        if (fstat(up, &u) != 0 || fstatat(k, ".aos", &a, AT_SYMLINK_NOFOLLOW) != 0 || a.st_dev != u.st_dev ||
+            a.st_ino != u.st_ino)
+            die("I am not at K/.aos/kernel/exec (nor at the old K/.aos/exec); nothing started");
         close(up);
         return k;
     }

@@ -516,7 +516,7 @@ def main():
               and "it stays at /.aos/layers/l2/kernel/exec" in BUILD_OUT["stack"], (so + se).strip())
         rc2, so2, se2, _ = sh([AOS_RUN, "/bin/sh", "--kernel", PK + "/stack", "-c", "cat /etc/kx-l1 /etc/kx-l2"], env=env0)
         check("K2b stacking, outside: the pack folder made from l1+l2 has .aos/kernel/exec, the pack's own (pack run), not a "
-              "layer's: aos-run --kernel STACK runs CMD with both layers (until 11-30 there was no .aos/kernel/exec)",
+              "layer's: aos-run --kernel STACK runs CMD with both layers (until 11-30 there was no .aos/exec, as the entry was called then)",
               rc2 == 0 and "the l1 layer was here" in so2 and "the l2 layer was here" in so2
               and "entry of layer" not in so2 + se2 and "written by pack build" in open(PK + "/stack/.aos/kernel/exec").read(),
               "rc %d: %s%s" % (rc2, so2.strip(), ("\n" + se2.strip()) if se2.strip() else ""))

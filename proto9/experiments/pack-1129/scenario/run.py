@@ -1110,7 +1110,7 @@ def check_exec_cover():
            m.exec_cover(list(base), False)]
     refused = []
     for bad in ({"type": "bind", "src": "/work/c/mine", "dst": "/.aos/kernel/exec"},
-                {"type": "bind", "src": "/work/c/mine", "dst": "/.aos//exec/"}):
+                {"type": "bind", "src": "/work/c/mine", "dst": "/.aos//kernel/exec/"}):
         try:
             m.exec_cover(base + [bad], True)
             refused.append(False)

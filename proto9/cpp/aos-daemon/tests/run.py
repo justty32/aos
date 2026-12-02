@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# run.py：aos-daemon 的測試——不用 root 起來、export 那行、/proc/<PID>/cwd 與 /proc/<PID>/root、start/kill/forget、退出碼、天空表對 mountinfo、Landlock、cgroup、跑的時候掛卸、init 重起規則、整片跟著 daemon 走、init 經 /aos 碰目錄（ptrace 收掉）、procs/<名>/ 是真的夾、印完 export 那行就放開 stdout（讀到 EOF、eval "$(…)" 會回來）、daemon 設定檔、結束寬限、起動那一層死了留下、forget -k、改名 init、沒有 init、到重起上限留著、daemon_path、init 進 Landlock、exit_code、net none／host、seccomp（內建的擋單、off、自己的名單）、疊 daemon 量到的界線、--cgroup PATH、停止訊號只收外面與 init 送的、普通 proc 經 init 的 /proc/<PID>/root 進不去、bind 來源卡住時不跟著卡、ns.json 的 by／at、overlay、overlay 的 lower 一層一層給（沒有 255 字上限）、合併目錄 B、restart-init、介面宣告、舊版 Linux 的警告、bind 的 beneath、ns.json 的 real、init 重起前清舊 cgroup、daemon 握著的那一層跟著外面掛卸（slave）、外面沒有 /tmp、kill 送給整個 cgroup／行程組、tmpfs 與根的 size、太深的 json、每隻自己的 IPC namespace、照 Codex 與 srt 的逃脫測試改寫的一組、在另一隻的包裡起（start -in）、向網路 proc 要網路、主行程自己 unshare 之後 ctl mount 不跟進去、net proc 的審查修補、ctl mount／umount 的第三次審查修補（livemount）、Landlock 准 REFER（同一個可寫掛載裡跨夾搬與連）、可寫掛載裡的掛載只能在第一層（M-1）、start -json（整份設定放在指令裡）、事件流 events、daemon 自己擺的入口（.aos/kernel/exec、procs/<名>/.aos/kernel/exec）、舊名 .aos/kernel/exec 與 .aos/decl 這一版還在、沒有殘留。
+# run.py：aos-daemon 的測試——不用 root 起來、export 那行、/proc/<PID>/cwd 與 /proc/<PID>/root、start/kill/forget、退出碼、天空表對 mountinfo、Landlock、cgroup、跑的時候掛卸、init 重起規則、整片跟著 daemon 走、init 經 /aos 碰目錄（ptrace 收掉）、procs/<名>/ 是真的夾、印完 export 那行就放開 stdout（讀到 EOF、eval "$(…)" 會回來）、daemon 設定檔、結束寬限、起動那一層死了留下、forget -k、改名 init、沒有 init、到重起上限留著、daemon_path、init 進 Landlock、exit_code、net none／host、seccomp（內建的擋單、off、自己的名單）、疊 daemon 量到的界線、--cgroup PATH、停止訊號只收外面與 init 送的、普通 proc 經 init 的 /proc/<PID>/root 進不去、bind 來源卡住時不跟著卡、ns.json 的 by／at、overlay、overlay 的 lower 一層一層給（沒有 255 字上限）、合併目錄 B、restart-init、介面宣告、舊版 Linux 的警告、bind 的 beneath、ns.json 的 real、init 重起前清舊 cgroup、daemon 握著的那一層跟著外面掛卸（slave）、外面沒有 /tmp、kill 送給整個 cgroup／行程組、tmpfs 與根的 size、太深的 json、每隻自己的 IPC namespace、照 Codex 與 srt 的逃脫測試改寫的一組、在另一隻的包裡起（start -in）、向網路 proc 要網路、主行程自己 unshare 之後 ctl mount 不跟進去、net proc 的審查修補、ctl mount／umount 的第三次審查修補（livemount）、Landlock 准 REFER（同一個可寫掛載裡跨夾搬與連）、可寫掛載裡的掛載只能在第一層（M-1）、start -json（整份設定放在指令裡）、事件流 events、daemon 自己擺的入口（.aos/kernel/exec、procs/<名>/.aos/kernel/exec）、舊名 .aos/exec 與 .aos/interfaces 這一版還在、沒有殘留。
 # 用法：python3 tests/run.py [組名…]；組：basic procs nsconf ns landlock cgroup mount modes restart teardown access dirs stdio outeof dconf grace pdeath forgetk rename noinit rlstay dpath ilandlock exitcode net seccomp nest cgpath sigsrc ipath stuck nsby overlay ovlayers merge rinit iface oldlinux beneath real irestart slave notmp killgrp tsize jdepth ipc escape inpack inpacksec netproc livens netrev livemount refer refer2 cover nestsrc submnt landed jstart events umountin entry（最後一定跑 leftovers）
 import errno, json, os, re, select, shutil, signal, stat, subprocess, sys, tempfile, threading, time
 
@@ -2594,7 +2594,7 @@ def t_rinit():
     d.stop()
 
 
-# ---------------------------------------------------------------- iface（介面宣告 .aos/decl，使用者 11-26 定；11-27 從舊寫法 __meta/__interfaces 改名；12-01 從 .aos/decl 改名 .aos/decl，舊名這一版留一個 symlink）
+# ---------------------------------------------------------------- iface（介面宣告 .aos/decl，使用者 11-26 定；11-27 從舊寫法 __meta/__interfaces 改名；12-01 從 .aos/interfaces 改名 .aos/decl，舊名這一版留一個 symlink）
 
 def t_iface():
     d = Daemon("iface")
@@ -5469,7 +5469,7 @@ def t_events():
 
 
 
-# ---------------------------------------------------------------- entry（daemon 自己擺的入口 .aos/kernel/exec、procs/<名>/.aos/kernel/exec；T3，11-30；12-01 從 .aos/kernel/exec 搬來，舊名這一版還擺）
+# ---------------------------------------------------------------- entry（daemon 自己擺的入口 .aos/kernel/exec、procs/<名>/.aos/kernel/exec；T3，11-30；12-01 從 .aos/exec 搬來，舊名這一版還擺）
 
 ENTRY_BIN = os.path.normpath(os.path.join(HERE, "..", "build", "bin", "aos-daemon-entry"))
 AOS_EXEC_BIN = os.path.normpath(os.path.join(HERE, "..", "..", "aos-exec", "build", "bin", "aos-exec"))
@@ -5798,6 +5798,49 @@ def entry_review1(d, E):
     ls.close()
     check("entry: L4 a fake folder whose .aos/kernel/exec is a symlink to the real entry: exit 125, the fake socket got no connection, the fake ctl stays empty",
           rc == 125 and not reached and os.path.getsize(fake + "/ctl") == 0, (rc, reached, se))
+    # 12-02 審查 L4：舊位置 .aos/exec 是 symlink 也一樣不跑
+    os.symlink(E, fake + "/.aos/exec")
+    ls = so_.socket(so_.AF_UNIX, so_.SOCK_SEQPACKET)
+    os.unlink(fake + "/.aos/entry/stdio")
+    ls.bind(fake + "/.aos/entry/stdio")
+    ls.listen(4)
+    ls.setblocking(False)
+    try:
+        rc, so, se = run_entry(fake + "/.aos/exec", ["/usr/bin/true"], timeout=20)
+    except subprocess.TimeoutExpired:
+        rc, so, se = None, "", "timed out"
+    try:
+        ls.accept()[0].close()
+        reached = True
+    except BlockingIOError:
+        reached = False
+    ls.close()
+    check("entry: L4 the same with the old place: a fake folder whose .aos/exec is a symlink to the real entry: exit 125 "
+          "'is a symlink', the fake socket got no connection, the fake ctl stays empty",
+          rc == 125 and "/.aos/exec is a symlink" in se and not reached and os.path.getsize(fake + "/ctl") == 0,
+          (rc, reached, se))
+
+    # ---- 12-02 審查：新位置要是 K/.aos/kernel/exec——上一層叫 kernel 還不夠，再上一層要是 K 的 .aos
+    #      （假目錄看起來像 daemon 的目錄；入口複本在 F/xxx/kernel/exec。xxx 旁邊的 .aos 是另一個真夾、或指到 xxx 的 symlink）
+    for how in ("dir", "symlink"):
+        fr = W + "/fake-notaos-" + how
+        os.makedirs(fr + "/.aos/decl/aos/ctl/file" if how == "dir" else fr, exist_ok=True)
+        os.makedirs(fr + "/xxx/decl/aos/ctl/file", exist_ok=True)
+        os.makedirs(fr + "/xxx/kernel", exist_ok=True)
+        for f in ("ctl", "events", "status"):
+            open(fr + "/" + f, "w").close()
+        if how == "dir":
+            open(fr + "/.aos/decl/aos/ctl/file/path", "w").write("ctl\n")
+        else:
+            os.symlink("xxx", fr + "/.aos")
+        open(fr + "/xxx/decl/aos/ctl/file/path", "w").write("ctl\n")
+        x = fr + "/xxx/kernel/exec"
+        shutil.copy(ENTRY_BIN, x)
+        os.chmod(x, 0o755)
+        r = run_entry(x, ["/usr/bin/true"], timeout=20)
+        check("entry: a copy of the entry at F/xxx/kernel/exec (F/.aos is %s, not xxx): exit 125 'I am not at "
+              "K/.aos/kernel/exec', F's ctl stays empty" % ("another folder" if how == "dir" else "a symlink to xxx"),
+              r[0] == 125 and "I am not at K/.aos/kernel/exec" in r[2] and os.path.getsize(fr + "/ctl") == 0, r)
 
     # ---- 12-01【擬】：入口照新的宣告形狀（.aos/decl/aos/ctl/file/path）認 daemon 的目錄；只有舊的 ctl/kind 的照拒
     #      （入口是真的複本、不是 symlink，所以走得到「認目錄」那一步；新形狀的假目錄過了這步、在後面才停：沒有範本、沒有 socket）
