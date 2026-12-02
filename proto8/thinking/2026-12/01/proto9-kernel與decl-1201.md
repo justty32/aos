@@ -44,3 +44,13 @@
 3. **同種機制怎麼合**。推薦沿用 11-27 實測的「同一種疊兩層取較緊的」；不同種並存；表達不了的（例兩個不同的網路 namespace）斷開。
 4. **namespace 怎麼合**。11-29 pack 已有「後蓋前、合出來唯讀」等八條【擬】，推薦直接當 namespace 合併的起點。
 5. **順序**。串聯時誰在外層，沿用 11-27 mini-sandbox「寫在前面的是外層」。
+
+## 12-02 程式跟上（3027d8c5b）與使用者的回答
+
+施工時 opus 替使用者先定了 10 條【擬】（eca-aos 筆記 12-02）。eca-aos 一次給了三條，連同「spec 第 29 條條文的 `K/.aos/exec` 改不改」（推薦改），使用者 12-02 回（逐字）：「都按照推薦。」
+
+- 定：aos-daemon 的舊位置 `.aos/exec` 擺入口同一份內容的另一個節點，不用 symlink（入口不從 symlink 跑）；這一版之後拿掉。
+- 定：aos-daemon 以前擺的 `aos/exec/path` 宣告拿掉，不搬到 `decl`；aos-run 讀不到就用預設 `.aos/kernel/exec`。
+- 定：pack 子層自己的入口在天空裡是 `/.aos/layers/<名>/kernel/exec`。
+- 定：spec 第 29 條條文改成 `K/.aos/kernel/exec CMD…`。
+- 還沒給使用者看的另 7 條【擬】：`.aos/interfaces` 用指到 `decl` 的相對 symlink；`.aos/kernel/` 一律擺（沒入口也擺）；入口看自己所在的夾判新舊位置、不看 argv[0]；`procs/<名>/` 也一樣有新舊兩處；kernel-exec 的 live kernel socket、`daemon` 連結、`.env` 搬進 `.aos/kernel/`；README 裡 12-01 以前的紀錄改寫成新名、`results/` 舊輸出不改；搬檔用普通 `mv`。
