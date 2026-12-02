@@ -10,8 +10,14 @@ Standard library only; prints nothing, never exits.
 
 API:
     CLOCK_STATE = "on_clock.json": $AOS_STACK/hookeds/NAME/on_clock.json, the cycle of the last run (or the base)
-    clock_tick(def_folder, stack, warn=None) -> [names run]; no such hook = only the list is read, no process;
+    clock_tick(def_folder, stack, warn=None) -> [names run]; no such hook = only the list is read (and NEXT written), no process;
                     a failing hook = one warning (on_clock cannot be blocked; hooks.fire)
+    NEXT = "on_clock_next.json": $AOS_STACK/on_clock_next.json, written by clock_tick (only when it changed) for the
+                    C++ gate aos-idle (idle-polling cut 2, 11-25): {"loop": [boot_id, pid, started_at_ticks],
+                    "clocks": [{"clock": PATH, "due": CYCLE}...] (the earliest cycle an on_clock hook on that clock is due),
+                    "lists": {PATH: [ino, size, mtime_ns, ctime_ns] or null}} (every hookeds list read and the definition's
+                    interfaces.json; null = not there). The gate passes when the loop differs, a clock reached its due cycle or
+                    a list changed; it never runs a hook itself.
 """
 import json
 import os
@@ -20,6 +26,7 @@ import subprocess
 from aos.agentlib import hooks
 
 CLOCK_STATE = "on_clock.json"                   # $AOS_STACK/hookeds/NAME/on_clock.json: the cycle of the last run (or the base)
+NEXT = "on_clock_next.json"                     # $AOS_STACK/on_clock_next.json: when the next on_clock hook is due (for aos-idle)
 LOOP_KEYS = ("boot_id", "pid", "started_at_ticks")   # which run of the loop: from STACK/state.json (aos-loop's state window)
 
 
@@ -100,6 +107,31 @@ def _put_state(path, doc):
     os.replace(tmp, path)
 
 
+def _stamp(path):
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    return [st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns]
+
+
+def _put_next(def_folder, stack, run_id, due):
+    """on_clock_next.json（給 aos-idle 看，11-25 idle-polling 第 2 刀）：內容跟現有的一樣就不寫；寫不了＝不管（閘讀不到就放行）。"""
+    lists = {p: _stamp(p) for p in hooks.layers(def_folder, stack) + [os.path.join(os.path.abspath(def_folder), "interfaces.json")]}
+    doc = {"loop": run_id, "clocks": [{"clock": c, "due": d} for c, d in sorted(due.items())], "lists": lists}
+    path = os.path.join(os.path.abspath(stack), NEXT)   # stack root, not hookeds/: no on_clock hook = still written, hookeds/ not made
+    try:
+        with open(path, encoding="utf-8") as f:
+            if json.load(f) == doc:
+                return
+    except (OSError, ValueError):
+        pass
+    try:
+        _put_state(path, doc)
+    except OSError:
+        pass
+
+
 def clock_tick(def_folder, stack, warn=None):
     """The on_clock check: each on_clock hook reads its clock and compares with hookeds/NAME/on_clock.json; due = run it.
     Due = cycle - last >= its cycles (every_cycles; every_ms = ceil(every_ms / AOS_CLOCK_INTERVAL)); after a run the last cycle is
@@ -110,8 +142,8 @@ def clock_tick(def_folder, stack, warn=None):
     Cannot write the state file = a warning and no run this time (so it does not run every tick). Returns the names run."""
     entries = hooks.load(def_folder, stack)
     names = sorted(n for n, e in entries.items() if e["event"] == hooks.CLOCK_EVENT)
-    run_id = _loop_run(stack) if names else None
-    ran = []
+    run_id = _loop_run(stack)
+    ran, due = [], {}
     for name in names:
         entry = entries[name]
         spath, st = _state(stack, name)
@@ -141,8 +173,10 @@ def clock_tick(def_folder, stack, warn=None):
             if not first and cycle - last < every:
                 if st.get("warned") or (named and st.get("clock_source") != source):
                     _put_state(spath, dict(remembered, clock=clock, cycle=last))
+                due[clock] = min(due.get(clock, last + every), last + every)
                 continue
             _put_state(spath, dict(remembered, clock=clock, cycle=cycle))             # record first, then run: a failing handler does not run every tick
+            due[clock] = min(due.get(clock, cycle + every), cycle + every)
         except OSError as e:
             if warn:
                 warn("hook %s (event %s): cannot write %s: %s" % (name, hooks.CLOCK_EVENT, spath, e))
@@ -153,4 +187,5 @@ def clock_tick(def_folder, stack, warn=None):
             data["config"] = entry["config"]
         hooks.fire(hooks.CLOCK_EVENT, data, entries, stack, warn=warn, only=[name])
         ran.append(name)
+    _put_next(def_folder, stack, run_id, due)
     return ran

@@ -123,6 +123,13 @@
    "source": "proto8/py/aos/apps/hook/main.py"
   },
   {
+   "command": "aos-idle",
+   "from": "proto8/cpp/Makefile",
+   "lang": "C++",
+   "module": "",
+   "source": "proto8/cpp/aos-idle/src/main.cpp"
+  },
+  {
    "command": "aos-json",
    "from": "proto8/cpp/Makefile",
    "lang": "C++",

@@ -1,4 +1,4 @@
-# Builds every aos C/C++ project (11 libraries, 9 executables) with plain make; replaces the old CMake files.
+# Builds every aos C/C++ project (12 libraries, 10 executables) with plain make; replaces the old CMake files.
 #
 # Usage (normally called by ../install.py):
 #   make -j8                         objects and libraries under build/, executables under build/bin
@@ -46,9 +46,10 @@ DEPS_loop      := exec directive util inst
 DEPS_fsm       := loop exec directive util inst
 DEPS_daemon    := loop post lock exec directive util inst
 DEPS_llm       := post lock util
+DEPS_idle      := util
 
-LIBS := util directive exec json lock post loop fsm daemon llm
-BINS := directive exec json lock post loop fsm daemon llm
+LIBS := util directive exec json lock post loop fsm daemon llm idle
+BINS := directive exec json lock post loop fsm daemon llm idle
 
 all: $(addprefix $(BINDIR)/aos-,$(BINS)) $(LIBDIR)/libaos-inst.so $(LIBDIR)/libaos-util.a
 

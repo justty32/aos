@@ -37,6 +37,10 @@
 **/a2a_acks.jsonl
 # loop 那邊記的 AOS_CLOCK 等環境變數（這台的絕對路徑；每圈照實重記，開畫面時照它給，11-13）
 **/env.json
+# 閒置閘 aos-idle 的記號與 on_clock 摘要（裡面是這台的 inode 與這次 loop；醒來第一拍重記，11-25 idle-polling 第 2 刀）
+**/idle_gate.json
+**/idle_gate.log
+**/on_clock_next.json
 **/tools/run_python/main.py
 # 可執行檔工具的定義快取（aos-tools 寫；key 是這台的絕對路徑、stamp 是這台的修改時間，可重建；11-10 aos-tools-cli）
 **/tooldef_cache.json

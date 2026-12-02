@@ -44,6 +44,14 @@
    "used_by": ""
   },
   {
+   "dir": "proto8/cpp/aos-idle",
+   "lang": "C++",
+   "links": "aos-util",
+   "products": "libaos-idle.a bin/aos-idle",
+   "project": "aos-idle",
+   "used_by": ""
+  },
+  {
    "dir": "proto8/cpp/aos-inst",
    "lang": "C",
    "links": "",
@@ -97,7 +105,7 @@
    "links": "",
    "products": "libaos-util.a",
    "project": "aos-util",
-   "used_by": "aos-daemon aos-directive aos-exec aos-fsm aos-json aos-llm aos-lock aos-loop aos-post"
+   "used_by": "aos-daemon aos-directive aos-exec aos-fsm aos-idle aos-json aos-llm aos-lock aos-loop aos-post"
   }
  ],
  "source": "proto8/cpp/Makefile"

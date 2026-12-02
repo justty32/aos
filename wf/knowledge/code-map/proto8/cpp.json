@@ -2,7 +2,7 @@
  "description": "proto8/cpp 逐檔表（生成物，別手改）：tree 照資料夾巢狀，字串＝檔、物件＝夾，值＝那個檔檔頭的一句話；工具夾的 _entry／_tooldef.json／_metainfo.json 併成一格「名/」。要改說明去改檔頭，再跑 python3 wf/tools/index_gen.py --apply。誰連誰、誰 import 誰、bin/ 指令對哪個檔看 wf/knowledge/code-map/deps/。",
  "generated_by": "wf/tools/index_gen.py",
  "tree": {
-  "Makefile": "Builds every aos C/C++ project (11 libraries, 9 executables) with plain make; replaces the old CMake files.",
+  "Makefile": "Builds every aos C/C++ project (12 libraries, 10 executables) with plain make; replaces the old CMake files.",
   "aos-daemon": {
    "examples": {
     "root": {
@@ -149,6 +149,22 @@
    "tests": {
     "test_ref_hash.py": "Check {\"$ref\": \"#/...\"} in fsm.json (a whole state, an inline exec inst) takes fsm.json itself (11-12).",
     "test_stack_make.py": "Check aos-fsm creates a missing $AOS_STACK at start (11-11, make_stack), runs the state and writes stage.txt as usual."
+   }
+  },
+  "aos-idle": {
+   "include": {
+    "aos": {
+     "idle.hpp": "閘的判斷——這一拍要不要起 Python（idle-polling 第 2 刀，11-25）。"
+    }
+   },
+   "src": {
+    "idle": {
+     "idle.cpp": "這一拍要不要跑（說明與判斷順序見 aos/idle.hpp）。"
+    },
+    "main.cpp": "aos-idle 命令列——閘（loop.json／daemon.json 的 gate）：0＝這拍要跑、10＝確定沒事跳過、1＝自己的錯（判斷見 aos/idle.hpp）。"
+   },
+   "tests": {
+    "test_parity.py": "aos-idle parity (idle-polling cut 2, 11-25; plan 02 \"對等驗證 一\"): for each sample stack the gate's answer is the expected one, and"
    }
   },
   "aos-inst": {

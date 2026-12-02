@@ -130,6 +130,28 @@ class AgentHandle(unittest.TestCase):
         self.assertEqual(empty.clock_tick(), [])
         self.assertFalse(empty.has("before_tool"))
 
+    def test_clock_tick_writes_the_summary_for_aos_idle(self):
+        """11-25 idle-polling 第 2 刀：clock_tick 寫 on_clock_next.json（這次 loop、每個時鐘最早哪個 cycle 到、hook 清單的記號），
+        沒變不重寫、清單改了跟著改；aos-idle 只讀它。"""
+        (self.stack / "state.json").write_text(json.dumps({"boot_id": "b", "pid": 5, "started_at_ticks": 9}))
+        self.handler("tick", "true", "on_clock", every_cycles=3, clock="./clockfile")
+        self.handler("slow", "true", "on_clock", every_cycles=10, clock="./clockfile")
+        (self.stack / "clockfile").write_text("7\n")
+        self.open().clock_tick()
+        path = self.stack / "on_clock_next.json"
+        doc = json.loads(path.read_text())
+        self.assertEqual(doc["loop"], ["b", 5, 9])
+        self.assertEqual(doc["clocks"], [{"clock": str(self.stack / "clockfile"), "due": 10}])     # the earliest of 7+3 and 7+10
+        self.assertEqual(sorted(doc["lists"]), sorted([str(self.defn / "hookeds.json"), str(self.stack / "hookeds.json"),
+                                                       str(self.defn / "interfaces.json")]))
+        self.assertIsNone(doc["lists"][str(self.stack / "hookeds.json")])                            # not there yet
+        stamp = path.stat().st_mtime_ns
+        self.open().clock_tick()                                                                      # nothing due, nothing new
+        self.assertEqual(path.stat().st_mtime_ns, stamp)
+        (self.stack / "hookeds.json").write_text("{}")
+        self.open().clock_tick()
+        self.assertIsNotNone(json.loads(path.read_text())["lists"][str(self.stack / "hookeds.json")])
+
     def test_no_declaration_needed(self):
         """A declaration is only for reading: hooks run without one; no hookeds = nobody listens."""
         self.handler("a", "exit 3", "after_tool")
