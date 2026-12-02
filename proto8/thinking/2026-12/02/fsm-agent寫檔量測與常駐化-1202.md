@@ -539,3 +539,5 @@ eca-aos 的讀法（【擬】）：
 - **第三次審查的修正**：另一隻 opus 在副本裡把中 4 低 11 全修（守門漏殺 105 次 44 次 → 301 次 0 次；鑰匙只送到給它那時候的位址；短鑰匙不遮；要蓋掉別的存檔前先留成 `saved.jsonl.prev`）。第九輪正在合回 repo。
 - **總覽頁**：使用者要「總覽全景圖artifact，圖多、講白話、只講結論、細節摺疊」，派 opus 寫 `~/.aos/scratch/agent-sock-1202/design/overview.html`，寫好後發佈。
 - 還沒做：「agent 沒在跑的時候」（堆著等、讀存檔；`away=` 只存不做事）；合起來的程式還沒有人審；使用者沒回的一題：沒在跑時工具本身放哪。
+
+總覽頁發佈了：https://claude.ai/artifact/Q6zYR42DPmrLBoktboTgAi （源檔 `~/.aos/scratch/agent-sock-1202/design/overview.html`；opus 寫，資料引用實驗夾 README、`results/round8-*`、這份的舊 fsm 實測；頁上寫明新舊量法不同、第三次審查的修正「正在合回」）。第九輪交件後要改字重發。
