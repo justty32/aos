@@ -21,13 +21,23 @@ sys.dont_write_bytecode = True                        # no __pycache__ in the re
 sys.path.insert(0, HERE)
 import agentd  # noqa: E402
 import fakellm  # noqa: E402
+import pty  # noqa: E402
+import atexit  # noqa: E402
 
 agentd.log = lambda msg: None                         # keep the in-process agent quiet
 
 # where test directories go: $AGENTD_TEST_TMP, else the system temp directory ($TMPDIR, usually /tmp)
 SCRATCH = os.environ.get("AGENTD_TEST_TMP") or os.path.join(tempfile.gettempdir(), "agentd-tests-%d" % os.getuid())
-ENV = {k: v for k, v in os.environ.items() if k not in ("OPENAI_BASE_URL", "OPENAI_API_KEY", "AOS_AGENT_MODEL")}
+os.makedirs(SCRATCH, exist_ok=True)
+# per-process directories of the tests go under a test XDG_RUNTIME_DIR, never the real one
+XDG = tempfile.mkdtemp(prefix="xdg-", dir=SCRATCH)
+for k in ("OPENAI_BASE_URL", "OPENAI_API_KEY", "AOS_AGENT_MODEL"):
+    os.environ.pop(k, None)                           # the in-process agents read the environment too
+os.environ["XDG_RUNTIME_DIR"] = XDG
+ENV = dict(os.environ)
 ENV["PYTHONDONTWRITEBYTECODE"] = "1"
+PROC_BASE = os.path.join(XDG, "aos", "proc")
+atexit.register(lambda: os.path.isdir(XDG) and wipe(XDG))
 
 
 def request(d, obj, raw=None, timeout=10):
@@ -110,7 +120,7 @@ def alive(pid):
     try:
         with open("/proc/%d/stat" % pid) as f:
             return f.read().rsplit(")", 1)[1].split()[0] != "Z"
-    except FileNotFoundError:
+    except (FileNotFoundError, ProcessLookupError):  # gone, also between open and read
         return False
 
 
@@ -220,14 +230,27 @@ def put(path, data):
 
 
 class Base(unittest.TestCase):
+    """Most tests run the agent with --dir TMP/bob (the fixed-location mode) and TMP as its work area, so its
+    agent directory is TMP/.aos/agent and the default save file TMP/.aos/agent/saved.jsonl (self.sf)."""
+
     def setUp(self):
         os.makedirs(SCRATCH, exist_ok=True)
         self.tmp = tempfile.mkdtemp(prefix="t-", dir=SCRATCH)
         self.d = os.path.join(self.tmp, "bob")
+        self.ad = os.path.join(self.tmp, ".aos", "agent")
+        self.sf = os.path.join(self.ad, "saved.jsonl")
         self.procs = []
         self._llm = None
+        os.chdir(self.tmp)                            # an Agent made without cwd works here, never in the repo
+
+    def reset(self):
+        """Forget an earlier run: its --dir directory and its saves."""
+        for d in (self.d, os.path.join(self.tmp, ".aos")):
+            if os.path.lexists(d):
+                wipe(d)
 
     def tearDown(self):
+        os.chdir(HERE)
         for p in self.procs:
             if p.poll() is None:
                 p.kill()
@@ -293,8 +316,8 @@ KIND = {stat.S_IFREG: "file", stat.S_IFDIR: "dir", stat.S_IFSOCK: "sock", stat.S
 class TestLayout(Base):
     def test_layout_and_permissions(self):
         with InProc(self.d, agentd.FakeBrain()):
-            self.assertEqual(sorted(os.listdir(self.d)), [".aos", "ask", "ctl", "ctl.in", "history.out", "save",
-                                                          "say", "say.in", "sock", "state.out"])
+            self.assertEqual(sorted(os.listdir(self.d)), [".aos", "ask", "ctl", "ctl.in", "history.out", "say",
+                                                          "say.in", "sock", "state.out"])
 
             def km(n):
                 st = os.lstat(self.p(n))
@@ -312,8 +335,8 @@ class TestLayout(Base):
                                  [False, True, False], f)
             for n in agentd.DECL_DIRS:
                 self.assertEqual(km(n), ("dir", "0o500"), n)
-            self.assertEqual(km("save"), ("dir", "0o700"))
-            self.assertEqual(os.listdir(self.p("save")), [])
+            self.assertEqual(sorted(os.listdir(self.ad)), ["proc", "running", "use"])   # no save yet
+            self.assertEqual(oct(stat.S_IMODE(os.stat(self.ad).st_mode)), "0o700")
             self.assertEqual(km(agentd.MARKER), ("file", "0o400"))      # "set up by agentd"
             self.assertEqual(slurp(self.p(agentd.MARKER)).encode(), agentd.MARKER_TEXT)
             decl = ".aos/decl/aos/"
@@ -326,16 +349,18 @@ class TestLayout(Base):
             for word in ("say TEXT", "ask TEXT", "ctl CMD", "autosave SECONDS", "cancel", "history.out",
                          "state.out", "say.in", "ctl.in", "sock", '"op": "ctl"',
                          "Nothing is written to disk unless you ask", "the whole conversation is gone",
-                         "save [DIR]", "load [DIR]", "(save/ unless the agent was started with --save-dir",
-                         "no limit", "(cwd in ctl state)", "4096 bytes", "more than\n  1 second", "not writable", "5 local"):
+                         "save [DIR]", "load [DIR]", "(the work area's .aos/agent/ unless the agent was "
+                         "started with --save-dir", "no limit", "(cwd in ctl state)", "proc_start", "use/ask",
+                         "--agent-dir", '"aos_agent_save": 2', "never the API key", "4096 bytes", "more than\n  1 second", "not writable", "5 local"):
                 self.assertIn(word, desc)
             self.assertNotIn(self.tmp, desc)                  # no absolute paths
             r = subprocess.run("echo x > %s" % self.p("new-file"), shell=True, capture_output=True, text=True)
             self.assertNotEqual(r.returncode, 0)              # nobody can create files in the directory
             ctl(self.d, "save")
-            self.assertEqual(km("save/saved.jsonl"), ("file", "0o400"))
+            self.assertEqual(oct(stat.S_IMODE(os.stat(self.sf).st_mode)), "0o400")
         self.assertEqual(sorted(os.listdir(self.d)),          # sock and pipes removed on a clean stop
-                         [".aos", "ask", "ctl", "history.out", "save", "say", "state.out"])
+                         [".aos", "ask", "ctl", "history.out", "say", "state.out"])
+        self.assertEqual(os.listdir(self.ad), ["saved.jsonl"])   # marker and links removed, the save stays
         self.assertEqual(stat.S_IMODE(os.stat(self.d).st_mode), 0o500)
         r = subprocess.run("echo hello > %s" % self.p("say.in"), shell=True, capture_output=True, text=True)
         self.assertNotEqual(r.returncode, 0)                  # fails loudly instead of creating a plain file
@@ -425,7 +450,7 @@ class TestTools(Base):
             r = self.tool("ctl", "stop")
             self.assertEqual((r.returncode, r.stdout), (0, "stopped\n"))
         self.assertFalse(os.path.exists(self.p("sock")))
-        self.assertFalse(os.path.exists(self.p("save/saved.jsonl")))        # stop without autosave: no save
+        self.assertFalse(os.path.exists(self.sf))        # stop without autosave: no save
 
     def test_tool_arguments_and_input(self):
         with InProc(self.d, agentd.FakeBrain()):
@@ -581,10 +606,12 @@ class TestNoWrites(Base):
                                                  call("write", {"path": "a.txt", "content": "x"}, "w")]},
                 {"content": "done"}]
         brain = agentd.FakeBrain(turn * 3)
+        ad = os.path.join(ws, ".aos", "agent")
         with InProc(self.d, brain, cwd=ws):
             time.sleep(0.2)
-            before = snapshot(self.d)
-            with Watch(self.d, os.path.join(self.tmp, "watch.tsv")) as w:
+            before = snapshot(self.d), snapshot(ad)
+            with Watch(self.d, os.path.join(self.tmp, "watch.tsv")) as w, \
+                    Watch(ad, os.path.join(self.tmp, "watch-ad.tsv")) as w2:
                 for i in range(3):                    # 3 turns, each 2 model calls + 2 tool calls
                     self.assertEqual(self.tool("ask", "turn %d" % i).stdout, "done\n")
                 for i in range(3):
@@ -594,10 +621,10 @@ class TestNoWrites(Base):
                 for t in (("ctl", "state"), ("ctl", "dump"), ("history.out",), ("state.out",),
                           ("ctl", "autosave", "off"), ("ctl", "cancel")):
                     self.tool(*t)
-            self.assertEqual(w.events(), [])
-            self.assertEqual(snapshot(self.d), before)
+            self.assertEqual((w.events(), w2.events()), ([], []))
+            self.assertEqual((snapshot(self.d), snapshot(ad)), before)
             self.assertEqual(len(brain.calls), 10)
-        self.assertEqual(sorted(os.listdir(ws)), ["a.txt"])
+        self.assertEqual(sorted(os.listdir(ws)), [".aos", "a.txt"])
 
 
 class TestSave(Base):
@@ -606,14 +633,14 @@ class TestSave(Base):
         wait_up(self.d, proc=p)
         self.tool("ask", "first")
         self.tool("ask", "RUNTOOL second")
-        with Watch(self.d, os.path.join(self.tmp, "save.tsv")) as w:
+        with Watch(self.ad, os.path.join(self.tmp, "save.tsv")) as w:
             r = self.tool("ctl", "save")
-        size = os.path.getsize(self.p("save/saved.jsonl"))
-        self.assertEqual((r.returncode, r.stdout), (0, "saved 2 turns to save/saved.jsonl (%d bytes)\n" % size))
+        size = os.path.getsize(self.sf)
+        self.assertEqual((r.returncode, r.stdout), (0, "saved 2 turns to .aos/agent/saved.jsonl (%d bytes)\n" % size))
         events = w.events()
-        self.assertIn("MOVED_TO " + self.p("save/saved.jsonl"), events)
+        self.assertIn("MOVED_TO " + self.sf, events)
         self.assertEqual({e.split()[1] for e in events},
-                         {self.p("save/.saved.jsonl.tmp"), self.p("save/saved.jsonl")})
+                         {os.path.join(self.ad, ".saved.jsonl.tmp"), self.sf})
         saved = dump(self.d)
         st = state(self.d)
         self.assertEqual((st["dirty"], st["saves"]), (False, 1))
@@ -646,18 +673,18 @@ class TestSave(Base):
         self.tool("ask", "two")
         self.assertEqual(self.tool("ctl", "stop").stdout, "stopped\n")      # clean stop, autosave off: no save
         p.wait(10)
-        self.assertFalse(os.path.exists(self.p("save/saved.jsonl")))
+        self.assertFalse(os.path.exists(self.sf))
         p = self.start_proc()
         self.assertEqual(wait_up(self.d, proc=p)["turns"], 0)
         self.tool("ctl", "stop")
         p.wait(10)
 
-    def test_half_written_broken_and_old_save_files(self):
+    def test_half_written_broken_and_old_format_save_files(self):
         with InProc(self.d, agentd.FakeBrain()):
             self.tool("ask", "one")
             ctl(self.d, "save")
-        good = slurp(self.p("save/saved.jsonl"))
-        with open(self.p("save/.saved.jsonl.tmp"), "w") as f:  # a save interrupted by a crash
+        good = slurp(self.sf)
+        with open(os.path.join(self.ad, ".saved.jsonl.tmp"), "w") as f:  # a save interrupted by a crash
             f.write('{"aos_agent_save": 1, "next_id": 9')
         os.chmod(self.d, 0o700)
         with open(self.p(".ask.new"), "w") as f:                # a tool install interrupted by a crash
@@ -665,37 +692,41 @@ class TestSave(Base):
         os.chmod(self.d, 0o500)
         with InProc(self.d, agentd.FakeBrain()):
             self.assertEqual(state(self.d)["turns"], 1)
-            self.assertFalse(os.path.exists(self.p("save/.saved.jsonl.tmp")))
+            self.assertFalse(os.path.exists(os.path.join(self.ad, ".saved.jsonl.tmp")))
             self.assertFalse(os.path.exists(self.p(".ask.new")))
-        os.chmod(self.p("save/saved.jsonl"), 0o600)
-        with open(self.p("save/saved.jsonl"), "a") as f:
+        os.chmod(self.sf, 0o600)
+        with open(self.sf, "a") as f:
             f.write("not json\n")
         with self.assertRaises(agentd.SetupError) as cm:
             agentd.Agent(self.d, agentd.FakeBrain()).setup()
         self.assertIn("line 4", str(cm.exception))
         self.assertEqual(stat.S_IMODE(os.stat(self.d).st_mode), 0o500)       # restored after the refusal
-        with open(self.p("save/saved.jsonl"), "wb") as f:
+        with open(self.sf, "wb") as f:
             f.write(good.encode() + b'{"turn": 2, "at": "x", "msg": {"role": "user", "content": "caf\xe9"}}\n')
         r = subprocess.run([sys.executable, os.path.join(HERE, "agentd.py"), "--dir", self.d, "--brain", "echo"],
                            capture_output=True, text=True, env=ENV)
         self.assertEqual(r.returncode, 1)
         self.assertIn("line 4 (not UTF-8)", r.stderr)
         self.assertNotIn("Traceback", r.stderr)
-        # a round-2 save file directly in the directory is no longer read: mentioned once on stderr, left alone
-        os.unlink(self.p("save/saved.jsonl"))
-        os.chmod(self.d, 0o700)
-        with open(self.p("saved.jsonl"), "w") as f:
-            f.write(good)
-        os.chmod(self.d, 0o500)
-        p = self.start_proc("--brain", "echo")
-        self.assertEqual(wait_up(self.d, proc=p)["turns"], 0)
-        self.tool("ctl", "stop")
-        p.wait(10)
-        self.assertEqual(self.err().count("ignoring %s/saved.jsonl" % self.d), 1)
-        self.assertEqual(slurp(self.p("saved.jsonl")), good)
+        self.assertEqual(os.listdir(self.ad), ["saved.jsonl"])                  # refused: no marker left behind
+        # a save of the round-5 format (1) is refused with a clear message, at start and by ctl load
+        head = json.loads(good.splitlines()[0])
+        old = json.dumps({"aos_agent_save": 1, "name": "bob", "next_id": head["next_id"], "autosave": None})
+        with open(self.sf, "w") as f:
+            f.write(old + "\n" + "".join(x + "\n" for x in good.splitlines()[1:]))
+        r = subprocess.run([sys.executable, os.path.join(HERE, "agentd.py"), "--dir", self.d, "--brain", "echo"],
+                           capture_output=True, text=True, env=ENV, timeout=10)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("is a save of format 1 (an older agentd); this agentd reads format 2 only; move it away to "
+                      "start empty, or start with --no-load", r.stderr)
+        with InProc(self.d, agentd.FakeBrain(), load=False):
+            out = ctl(self.d, "load")[-1]
+            self.assertEqual(out["status"], "load_failed")
+            self.assertIn("format 1 (an older agentd)", out["msg"])
+            self.assertIn("nothing changed", out["msg"])
 
     def test_autosave_only_when_dirty(self):
-        sf = self.p("save/saved.jsonl")
+        sf = self.sf
         with InProc(self.d, agentd.FakeBrain(), autosave=1) as ip:
             a = ip.agent
             time.sleep(1.5)
@@ -737,7 +768,7 @@ class TestSave(Base):
         p = self.start_proc("--autosave", "1")
         self.assertEqual(wait_up(self.d, proc=p)["autosave"], 1)
         self.tool("ask", "x")
-        wait_for(lambda: os.path.exists(self.p("save/saved.jsonl")), 5, "autosave")
+        wait_for(lambda: os.path.exists(self.sf), 5, "autosave")
         p.kill()
         p.wait()
         p = self.start_proc("--autosave", "off")                      # the option wins over the saved setting
@@ -760,9 +791,10 @@ class TestSave(Base):
             else:
                 p.send_signal(getattr(signal, how))
             self.assertEqual(p.wait(10), 0, how)
-            self.assertEqual(users_in_file(self.p("save/saved.jsonl"))[-1], "before %s" % how)
-            self.assertEqual(sorted(os.listdir(self.d)), [".aos", "ask", "ctl", "history.out", "save", "say",
+            self.assertEqual(users_in_file(self.sf)[-1], "before %s" % how)
+            self.assertEqual(sorted(os.listdir(self.d)), [".aos", "ask", "ctl", "history.out", "say",
                                                           "state.out"], how)
+            self.assertEqual(os.listdir(self.ad), ["saved.jsonl"], how)
 
 
 def users_in_file(path):
@@ -807,7 +839,7 @@ class TestPipes(Base):
         with InProc(self.d, agentd.FakeBrain()):
             self.tool("ask", "one")
             put(self.p("ctl.in"), b"autosave 60\ndump\nstate\nbogus\ncancel\nsave\n")
-            wait_for(lambda: os.path.exists(self.p("save/saved.jsonl")), what="save via ctl.in")
+            wait_for(lambda: os.path.exists(self.sf), what="save via ctl.in")
             st = state(self.d)
             self.assertEqual((st["autosave"], st["saves"], st["dirty"]), (60, 1, False))
             self.assertEqual((st["pipes"]["ctl.in"], st["pipes"]["refused"], st["pipes"]["bad"]), (6, 2, 1))
@@ -857,8 +889,9 @@ class TestPipes(Base):
             agentd.Agent(self.d, agentd.FakeBrain()).setup()
         self.assertIn("not a named pipe", str(cm.exception))
         self.assertEqual(slurp(self.p("ctl.in")), "save\n")             # left alone
-        self.assertEqual(sorted(os.listdir(self.d)), [".aos", "ask", "ctl", "ctl.in", "history.out", "save", "say",
+        self.assertEqual(sorted(os.listdir(self.d)), [".aos", "ask", "ctl", "ctl.in", "history.out", "say",
                                                       "state.out"])     # nothing half-made left behind
+        self.assertEqual(os.listdir(self.ad), [])                       # nor a marker
 
 
 class TestToolLoop(Base):
@@ -1006,7 +1039,7 @@ class TestHttpBrain(Base):
             self.assertEqual(tool_turn[-1]["role"], "tool")
             self.assertTrue(tool_turn[-2]["tool_calls"][0]["id"].startswith("call_"))
             self.assertIsInstance(tool_turn[-2]["tool_calls"][0]["function"]["arguments"], str)
-            wipe(self.d)
+            self.reset()
             self.llm.requests.clear()
 
     @unittest.skipUnless(shutil.which("openssl"), "needs openssl to make a test certificate")
@@ -1043,7 +1076,7 @@ class TestHttpBrain(Base):
             out = request(self.d, {"op": "ask", "text": "x"})[-1]
             self.assertEqual(out["status"], "brain_error")
             self.assertIn("connection refused by localhost:%d" % port, out["msg"])
-        wipe(self.d)
+        self.reset()
         with InProc(self.d, self.http_brain(timeout=0.5)):
             t0 = time.monotonic()
             out = request(self.d, {"op": "ask", "text": "HANG"})[-1]
@@ -1120,10 +1153,17 @@ class TestLifecycle(Base):
     def test_second_instance_refused(self):
         p = self.start_proc()
         st = wait_up(self.d, proc=p)
-        p2 = self.start_proc(stderr=subprocess.PIPE)
+        p2 = self.start_proc(stderr=subprocess.PIPE)                  # same work area: its marker is locked
+        _, err = p2.communicate(timeout=10)
+        self.assertEqual(p2.returncode, 1)
+        self.assertIn("an agent is already working in %s: bob (pid %d, since " % (self.tmp, st["pid"]), err.decode())
+        other = os.path.join(self.tmp, "other")
+        os.mkdir(other)
+        p2 = self.start_proc(stderr=subprocess.PIPE, cwd=other)       # same --dir from elsewhere: its lock
         _, err = p2.communicate(timeout=10)
         self.assertEqual(p2.returncode, 1)
         self.assertIn("owned by a running agent (pid %d)" % st["pid"], err.decode())
+        self.assertEqual(os.listdir(os.path.join(other, ".aos", "agent")), [])     # nothing left there
         self.assertEqual(self.tool("ask", "still mine").stdout, "fake: still mine\n")
         self.assertEqual(self.tool("ctl", "stop").returncode, 0)
         self.assertEqual(p.wait(10), 0)
@@ -1449,7 +1489,7 @@ class TestRound4(Base):
         self.assertEqual(out, "0\nkey=\nOPENAI_API_KEY=%s\n" % ("*" * len(key)))   # agent's block overwritten
         places = {"state": self.tool("ctl", "state").stdout, "dump": dumped}
         self.tool("ctl", "save")
-        places["save"] = slurp(self.p("save/saved.jsonl"))
+        places["save"] = slurp(self.sf)
         self.tool("ask", "later")
         places["later request"] = json.dumps(self.llm.requests[-1]["body"])
         with open("/proc/%d/environ" % p.pid, "rb") as f:
@@ -1575,7 +1615,8 @@ class TestRound4(Base):
         self.assertEqual(p.returncode, 1)
         self.assertIn("stopped by SIGTERM while starting; nothing left running", err)
         self.assertNotIn("Traceback", err)
-        self.assertEqual(sorted(os.listdir(self.d)), [".aos", "save"])   # no sock, no pipes
+        self.assertEqual(sorted(os.listdir(self.d)), [".aos"])           # no sock, no pipes
+        self.assertEqual(os.listdir(self.ad), [])                       # no marker, no links
         self.assertEqual(stat.S_IMODE(os.stat(self.d).st_mode), 0o500)
         late = self.wrapper("orig = agentd.Agent.serve\n"                # between setup and serving
                             "async def slow(self):\n"
@@ -1592,6 +1633,7 @@ class TestRound4(Base):
         self.assertIn("shutting down (SIGINT)", err)
         self.assertNotIn("Traceback", err)
         self.assertEqual([n for n in ("sock", "say.in", "ctl.in") if os.path.lexists(self.p(n))], [])
+        self.assertEqual(os.listdir(self.ad), [])
 
     def test_stop_after_shutdown_gets_a_final_line(self):
         agent = agentd.Agent(self.d, agentd.FakeBrain(), cwd=self.tmp)
@@ -1619,12 +1661,12 @@ class TestRound4(Base):
 
     def test_autosave_backs_off_after_failures(self):
         with InProc(self.d, agentd.FakeBrain(), autosave=1):
-            os.chmod(self.p("save"), 0o500)                       # saving fails from now on
-            self.addCleanup(lambda: os.path.exists(self.p("save")) and os.chmod(self.p("save"), 0o700))
+            os.chmod(self.ad, 0o500)                              # saving fails from now on
+            self.addCleanup(lambda: os.path.exists(self.ad) and os.chmod(self.ad, 0o700))
             self.tool("ask", "x")
             time.sleep(5)                                         # tries at about 1 s and 3 s, the next at 7 s
             self.assertEqual(state(self.d)["save_errors"], 2)
-            os.chmod(self.p("save"), 0o700)
+            os.chmod(self.ad, 0o700)
             wait_for(lambda: state(self.d)["autosaves"] == 1, 10, "the save once it works again")
         self.assertRaises(ValueError, agentd.parse_ctl, "autosave 0.5")
 
@@ -1716,10 +1758,10 @@ class TestRound5(Base):
             self.assertEqual(oct(stat.S_IMODE(os.stat(other).st_mode)), "0o700")         # made owner-only
             self.assertEqual(oct(stat.S_IMODE(os.stat(os.path.join(other, "saved.jsonl")).st_mode)), "0o400")
             self.assertEqual(os.listdir(other), ["saved.jsonl"])
-            self.assertEqual(os.listdir(self.p("save")), [])                    # the default one untouched
+            self.assertFalse(os.path.exists(self.sf))                           # the default one untouched
             st = state(self.d)
             self.assertEqual((st["dirty"], st["saved_at"], st["saves"], st["last_save"]["file"], st["save_dir"]),
-                             (True, None, 1, os.path.join(other, "saved.jsonl"), self.p("save")))
+                             (True, None, 1, os.path.join(other, "saved.jsonl"), self.ad))
             self.tool("ask", "three, unsaved")
             r = self.tool("ctl", "load", other)
             self.assertEqual(r.returncode, 0, r.stderr)
@@ -1731,7 +1773,7 @@ class TestRound5(Base):
             self.assertEqual((st["turns"], st["dirty"]), (2, True))
             self.assertEqual(request(self.d, {"op": "say", "text": "four"})[-1]["id"], 4)   # ids are not reused
             wait_for(lambda: state(self.d)["turns"] == 3, what="turn four")
-            self.assertEqual(ctl(self.d, "save")[-1]["file"], "save/saved.jsonl")          # default: clean
+            self.assertEqual(ctl(self.d, "save")[-1]["file"], ".aos/agent/saved.jsonl")    # default: clean
             self.assertFalse(state(self.d)["dirty"])
             self.assertEqual(self.save_users(other), ["one", "two"])           # the copy is not changed by it
             self.tool("ask", "five")
@@ -1741,8 +1783,8 @@ class TestRound5(Base):
             self.assertEqual(users(self.d), ["one", "two", "four"])
             # saving into the default directory by another name counts as the default one
             self.tool("ask", "six")
-            out = ctl(self.d, "save " + os.path.join(self.d, "save", "."))[-1]
-            self.assertEqual((out["file"], out["dirty"]), ("save/saved.jsonl", False))
+            out = ctl(self.d, "save " + os.path.join(self.ad, "."))[-1]
+            self.assertEqual((out["file"], out["dirty"]), (".aos/agent/saved.jsonl", False))
             self.assertIsNone(ip.agent.autosave_handle)
 
     def test_load_refused_when_busy_and_bad_saves_change_nothing(self):
@@ -1766,7 +1808,7 @@ class TestRound5(Base):
             bad = os.path.join(self.tmp, "bad")
             os.mkdir(bad, 0o700)
             with open(os.path.join(bad, "saved.jsonl"), "w") as f:
-                f.write('{"aos_agent_save": 1, "next_id": 2}\nnot json\n')
+                f.write('{"aos_agent_save": 2, "next_id": 2}\nnot json\n')
             empty = os.path.join(self.tmp, "empty")
             os.mkdir(empty, 0o700)
             link = os.path.join(self.tmp, "link")
@@ -1826,7 +1868,7 @@ class TestRound5(Base):
         p = self.start_proc("--save-dir", "saves")                              # relative: from the cwd (self.tmp)
         st = wait_up(self.d, proc=p)
         self.assertEqual((st["save_dir"], st["last_save"]), (saves, None))
-        self.assertNotIn("save", os.listdir(self.d))                            # no DIR/save then
+        self.assertEqual(sorted(os.listdir(self.ad)), ["proc", "running", "use"])   # no save in .aos/agent
         self.assertEqual(oct(stat.S_IMODE(os.stat(saves).st_mode)), "0o700")
         self.tool("ask", "one")
         self.assertEqual(self.tool("ctl", "save").stdout.split(" (")[0],
@@ -1842,14 +1884,14 @@ class TestRound5(Base):
         self.assertEqual(wait_up(self.d, proc=p)["turns"], 0)
         self.tool("ctl", "stop")
         p.wait(10)
-        p = self.start_proc("--load", "saves", "--autosave", "1")              # default dir is DIR/save (empty)
+        p = self.start_proc("--load", "saves", "--autosave", "1")              # the default dir has no save
         st = wait_up(self.d, proc=p)
-        self.assertEqual((st["turns"], st["dirty"], st["save_dir"]), (1, True, self.p("save")))
+        self.assertEqual((st["turns"], st["dirty"], st["save_dir"]), (1, True, self.ad))
         self.assertEqual(users(self.d), ["one"])
-        wait_for(lambda: os.path.exists(self.p("save/saved.jsonl")), 5, "autosave into the default dir")
+        wait_for(lambda: os.path.exists(self.sf), 5, "autosave into the default dir")
         self.tool("ctl", "stop")
         p.wait(10)
-        self.assertEqual(users_in_file(self.p("save/saved.jsonl")), ["one"])
+        self.assertEqual(users_in_file(self.sf), ["one"])
         for args, code, why in ((["--load", "nowhere"], 1, "nowhere does not exist"),
                                 (["--load", self.tmp], 1, "there is no save in %s" % self.tmp),
                                 (["--load", saves, "--no-load"], 2, "not allowed with"),
@@ -1875,14 +1917,430 @@ class TestRound5(Base):
             out = ctl(self.d, "save " + other)[-1]
             self.assertTrue(out["ok"])
             self.assertTrue(state(self.d)["dirty"])
-            wait_for(lambda: os.path.exists(self.p("save/saved.jsonl")), 5, "autosave")
+            wait_for(lambda: os.path.exists(self.sf), 5, "autosave")
             st = state(self.d)
             self.assertEqual((st["saves"], st["autosaves"], st["dirty"], st["last_save"]["file"]),
-                             (2, 1, False, "save/saved.jsonl"))
+                             (2, 1, False, ".aos/agent/saved.jsonl"))
             self.tool("ask", "two")
             wait_for(lambda: state(self.d)["autosaves"] == 2, 5, "second autosave")
         self.assertEqual(self.save_users(other), ["one"])
-        self.assertEqual(users_in_file(self.p("save/saved.jsonl")), ["one", "two"])
+        self.assertEqual(users_in_file(self.sf), ["one", "two"])
+
+
+def write_json(path, obj):
+    with open(path, "w") as f:
+        json.dump(obj, f)
+
+
+def read_pty(fd, until, secs=10):
+    """Read a pty master until `until` (bytes) shows up, the other side is gone, or secs pass."""
+    import select
+    out, end = b"", time.monotonic() + secs
+    while until not in out and time.monotonic() < end:
+        if not select.select([fd], [], [], 0.1)[0]:
+            continue
+        try:
+            chunk = os.read(fd, 4096)
+        except OSError:                                   # EIO: nobody holds the other side any more
+            break
+        if not chunk:
+            break
+        out += chunk
+    return out.decode("utf-8", "replace")
+
+
+class TestRound6(Base):
+    """Round 6: the agent's cwd is its work area; .aos/agent there (running, proc, use, the save); the per-process
+    directory under $XDG_RUNTIME_DIR/aos/proc/PID; the start-up rules; --def; a second agent in the same folder."""
+
+    def setUp(self):
+        super().setUp()
+        self.work = os.path.join(self.tmp, "work")
+        os.mkdir(self.work)
+        self.wad = os.path.join(self.work, ".aos", "agent")
+        self.use = os.path.join(self.wad, "use")
+        self.wsf = os.path.join(self.wad, "saved.jsonl")
+
+    def agent(self, *args, cwd=None, env=None, drop=(), stderr=None):
+        """agentd.py without --dir, in the work area (cwd self.work by default)."""
+        e = dict(ENV, **(env or {}))
+        for k in drop:
+            e.pop(k, None)
+        err = stderr if stderr is not None else open(os.path.join(self.tmp, "agentd.err"), "a")
+        try:
+            p = subprocess.Popen([sys.executable, os.path.join(HERE, "agentd.py"), *args], env=e, stderr=err,
+                                 stdin=subprocess.DEVNULL, cwd=cwd or self.work)
+        finally:
+            if stderr is None:
+                err.close()
+        self.procs.append(p)
+        return p
+
+    def refused(self, *args, env=None, drop=(), cwd=None):
+        e = dict(ENV, **(env or {}))
+        for k in drop:
+            e.pop(k, None)
+        r = subprocess.run([sys.executable, os.path.join(HERE, "agentd.py"), *args], env=e, capture_output=True,
+                           text=True, timeout=15, stdin=subprocess.DEVNULL, cwd=cwd or self.work)
+        self.assertEqual(r.returncode, 1, (args, r.stderr))
+        self.assertNotIn("Traceback", r.stderr)
+        return r.stderr
+
+    def stop(self, p, use=None):
+        self.assertEqual(ctl(use or self.use, "stop")[-1]["status"], "stopped")
+        self.assertEqual(p.wait(10), 0)
+
+    def ask(self, text, use=None):
+        return request(use or self.use, {"op": "ask", "text": text})[-1]
+
+    def sent(self):
+        """(system prompt, model) of the last request the fake endpoint got."""
+        body = self.llm.requests[-1]["body"]
+        return body["messages"][0]["content"], body["model"]
+
+    def head(self, path=None):
+        with open(path or self.wsf) as f:
+            return json.loads(f.readline())
+
+    def test_startup_rules_and_precedence(self):
+        url = self.llm.url
+        sysfile = os.path.join(self.tmp, "sys.txt")
+        with open(sysfile, "w") as f:
+            f.write("SYSTEM FROM OPTION")
+        deff = os.path.join(self.tmp, "def.json")
+        write_json(deff, {"name": "dee", "model": "def-model", "system": "SYSTEM FROM DEF"})
+        key = "sk-ROUND6-KEY-0123"
+        env = {"OPENAI_BASE_URL": url, "AOS_AGENT_MODEL": "env-model", "OPENAI_API_KEY": key}
+        # neither --def nor --load, no save: a new agent from the environment and the built-in defaults
+        p = self.agent(env=env)
+        st = wait_up(self.use, proc=p)
+        self.assertEqual((st["name"], st["turns"], st["brain"]["model"]), ("agent", 0, "env-model"))
+        self.assertEqual(self.ask("one")["answer"], "fake: one")
+        self.assertEqual(self.sent(), (agentd.DEFAULT_SYSTEM, "env-model"))
+        ctl(self.use, "save")
+        self.stop(p)
+        self.assertEqual(self.head()["def"], {"name": "agent", "system": agentd.DEFAULT_SYSTEM, "model": "env-model",
+                                              "llm_url": url, "autosave": None})
+        self.assertEqual(self.head()["aos_agent_save"], 2)
+        self.assertNotIn(key, slurp(self.wsf))                                 # never the key
+        # options win over the save and the environment; the save is still read
+        p = self.agent("--name", "opt", "--model", "opt-model", "--system", sysfile, "--autosave", "30", env=env)
+        st = wait_up(self.use, proc=p)
+        self.assertEqual((st["name"], st["turns"], st["autosave"], st["brain"]["model"]), ("opt", 1, 30, "opt-model"))
+        self.ask("two")
+        self.assertEqual(self.sent(), ("SYSTEM FROM OPTION", "opt-model"))
+        ctl(self.use, "save")
+        self.stop(p)
+        # nothing given again: the save brings back the same agent (its definition beats the environment)
+        p = self.agent(env=env)
+        st = wait_up(self.use, proc=p)
+        self.assertEqual((st["name"], st["turns"], st["autosave"], st["brain"]["model"], st["dirty"]),
+                         ("opt", 2, 30, "opt-model", False))
+        self.assertEqual(users(self.use), ["one", "two"])
+        self.ask("three")
+        self.assertEqual(self.sent(), ("SYSTEM FROM OPTION", "opt-model"))
+        self.stop(p)                                                           # autosave on: saved first
+        self.assertEqual(self.head()["turns"], 3)
+        # --def only: a new agent from the definition; the save is not read (and stays as it is)
+        p = self.agent("--def", deff, env=env)
+        st = wait_up(self.use, proc=p)
+        self.assertEqual((st["name"], st["turns"], st["autosave"], st["brain"]["model"]), ("dee", 0, None, "def-model"))
+        self.ask("new")
+        self.assertEqual(self.sent(), ("SYSTEM FROM DEF", "def-model"))
+        self.stop(p)
+        self.assertEqual(self.head()["turns"], 3)
+        self.assertIn("not reading %s: --def starts a new agent" % self.wsf, self.err())
+        # an option beats --def
+        p = self.agent("--def", deff, "--model", "cli-model", env=env)
+        st = wait_up(self.use, proc=p)
+        self.assertEqual((st["name"], st["brain"]["model"]), ("dee", "cli-model"))
+        self.stop(p)
+        # --load only: that save, with the definition it recorded
+        snap = os.path.join(self.tmp, "snap")
+        os.mkdir(snap, 0o700)
+        shutil.copy(self.wsf, os.path.join(snap, "saved.jsonl"))
+        p = self.agent("--load", snap, env=env)
+        st = wait_up(self.use, proc=p)
+        self.assertEqual((st["name"], st["turns"], st["brain"]["model"], st["dirty"]), ("opt", 3, "opt-model", True))
+        self.stop(p)                                                           # autosave 30 (recorded): saved
+        # both: the definition from --def, the conversation from --load; what --def leaves out, from the save
+        deff2 = os.path.join(self.tmp, "def2.json")
+        write_json(deff2, {"name": "both", "model": "both-model"})
+        p = self.agent("--def", deff2, "--load", snap, env=env)
+        st = wait_up(self.use, proc=p)
+        self.assertEqual((st["name"], st["turns"], st["autosave"], st["brain"]["model"]), ("both", 3, 30, "both-model"))
+        self.ask("four")
+        self.assertEqual(self.sent(), ("SYSTEM FROM OPTION", "both-model"))
+        self.stop(p)
+        # --no-load: empty, settings from the environment and the built-in defaults
+        p = self.agent("--no-load", env=env)
+        st = wait_up(self.use, proc=p)
+        self.assertEqual((st["name"], st["turns"], st["autosave"], st["brain"]["model"]), ("agent", 0, None, "env-model"))
+        self.stop(p)
+        self.assertNotIn(key, self.err())
+
+    def test_def_file_and_directory_forms(self):
+        env = {"OPENAI_BASE_URL": self.llm.url}
+        d = os.path.join(self.tmp, "defdir")
+        os.makedirs(os.path.join(d, ".aos", "decl", "aos", "agent", "def"))
+        os.makedirs(os.path.join(d, "conf"))
+        with open(os.path.join(d, ".aos", "decl", "aos", "agent", "def", "path"), "w") as f:
+            f.write("conf/agent.json\nanything after the first line is not read\n")
+        write_json(os.path.join(d, "conf", "agent.json"), {"name": "from-dir", "model": "dir-model",
+                                                           "system_file": "prompt.txt", "autosave": 5})
+        with open(os.path.join(d, "conf", "prompt.txt"), "w") as f:
+            f.write("PROMPT FROM A FILE")
+        p = self.agent("--def", "../defdir", env=env)                          # relative: from the cwd
+        st = wait_up(self.use, proc=p)
+        self.assertEqual((st["name"], st["autosave"], st["brain"]["model"]), ("from-dir", 5, "dir-model"))
+        self.ask("hi")
+        self.assertEqual(self.sent(), ("PROMPT FROM A FILE", "dir-model"))
+        self.stop(p)                                                           # autosave 5: saved first
+        self.assertEqual(self.head()["def"]["system"], "PROMPT FROM A FILE")
+        bad = os.path.join(self.tmp, "bad.json")
+        empty = os.path.join(self.tmp, "nodecl")
+        os.mkdir(empty)
+        cases = [(empty, None, "is a directory without the declaration .aos/decl/aos/agent/def/path"),
+                 (bad, {"nmae": "x", "model": "m"}, "has unknown keys nmae; known keys: system, system_file, model, "
+                                                    "llm_url, name, autosave"),
+                 (bad, {"system": "a", "system_file": "b"}, "gives both system and system_file"),
+                 (bad, {"system_file": "missing.txt"}, "cannot read the system prompt file"),
+                 (bad, {"autosave": 0.5}, "autosave must be a number of seconds >= 1"),
+                 (bad, {"model": 3}, "model must be a non-empty string"),
+                 (bad, [1], "must hold a JSON object"),
+                 (bad, "not json", "is not JSON"),
+                 (os.path.join(self.tmp, "missing.json"), None, "cannot read the definition file")]
+        for path, content, why in cases:
+            if content == "not json":
+                with open(path, "w") as f:
+                    f.write("{oops")
+            elif content is not None:
+                write_json(path, content)
+            err = self.refused("--def", path, "--brain", "echo")
+            self.assertIn(why, err)
+        with open(os.path.join(d, ".aos", "decl", "aos", "agent", "def", "path"), "w") as f:
+            f.write("conf/nothing.json\n")
+        self.assertIn("cannot read the definition file %s" % os.path.join(d, "conf", "nothing.json"),
+                      self.refused("--def", d, "--brain", "echo"))
+        self.assertEqual(os.listdir(self.wad), ["saved.jsonl"])               # refused before anything was made
+
+    def test_marker_links_and_clean_stop(self):
+        p = self.agent("--brain", "echo", "--name", "linky")
+        st = wait_up(self.use, proc=p)
+        pid = p.pid
+        self.assertEqual(st["proc_dir"], os.path.join(PROC_BASE, str(pid)))
+        self.assertEqual((st["cwd"], st["agent_dir"], st["save_dir"]), (self.work, self.wad, self.wad))
+        self.assertEqual(sorted(os.listdir(self.wad)), ["proc", "running", "use"])
+        self.assertEqual(os.readlink(os.path.join(self.wad, "proc")), "/proc/%d" % pid)
+        self.assertEqual(os.readlink(self.use), st["proc_dir"])
+        info = json.loads(slurp(os.path.join(self.wad, "running")))
+        self.assertEqual(sorted(info), ["name", "pid", "proc_dir", "proc_start", "started_at"])
+        self.assertEqual((info["name"], info["pid"], info["proc_dir"], info["proc_start"], info["started_at"]),
+                         ("linky", pid, st["proc_dir"], agentd.proc_start(pid), st["started_at"]))
+        self.assertIn("Pid:\t%d\n" % pid, slurp(os.path.join(self.wad, "proc", "status")))   # /proc/PID itself
+        for path, mode in ((os.path.join(self.work, ".aos"), 0o700), (self.wad, 0o700),
+                           (os.path.join(self.wad, "running"), 0o600), (os.path.join(XDG, "aos"), 0o700),
+                           (PROC_BASE, 0o700), (st["proc_dir"], 0o500)):
+            self.assertEqual(oct(stat.S_IMODE(os.stat(path).st_mode)), oct(mode), path)
+        self.assertEqual(sorted(os.listdir(st["proc_dir"])), [".aos", "ask", "ctl", "ctl.in", "history.out", "say",
+                                                              "say.in", "sock", "state.out"])
+        self.assertEqual(slurp(os.path.join(self.use, ".aos/decl/aos/name")), "linky\n")
+        # the tools through the link, from the work area
+        run = lambda *a: subprocess.run(list(a), cwd=self.work, capture_output=True, text=True, env=ENV,  # noqa
+                                        timeout=20, stdin=subprocess.DEVNULL)
+        self.assertEqual(run("./.aos/agent/use/ask", "via use").stdout, "echo: via use\n")
+        self.assertEqual(json.loads(run("./.aos/agent/use/ctl", "state").stdout)["turns"], 1)
+        r = run("./.aos/agent/use/ctl", "save")
+        self.assertEqual(r.stdout, "saved 1 turns to .aos/agent/saved.jsonl (%d bytes)\n" % os.path.getsize(self.wsf))
+        put(os.path.join(self.use, "say.in"), b"via the pipe\n")
+        wait_for(lambda: state(self.use)["turns"] == 2, what="say.in through use")
+        self.assertEqual(run("./.aos/agent/use/ctl", "stop").stdout, "stopped\n")
+        self.assertEqual(p.wait(10), 0)
+        self.assertEqual(os.listdir(self.wad), ["saved.jsonl"])               # running, proc, use removed
+        self.assertFalse(os.path.lexists(st["proc_dir"]))                     # the per-process directory too
+        self.assertTrue(os.path.isdir(PROC_BASE))
+
+    def test_kill9_then_restart_takes_over(self):
+        p = self.agent("--brain", "echo")
+        st = wait_up(self.use, proc=p)
+        self.ask("remember me")
+        ctl(self.use, "save")
+        old = st["proc_dir"]
+        # other per-process directories: one of a PID that is gone (stale), one held by a live process, one not
+        # made by agentd (no marker, not empty)
+        stale, held, foreign = (os.path.join(PROC_BASE, n) for n in ("4194999", "4194998", "4194997"))
+        for x in (stale, held, foreign):
+            os.mkdir(x, 0o700)
+        mark(stale)
+        with open(os.path.join(foreign, "keep"), "w") as f:
+            f.write("mine")
+        holder = subprocess.Popen([sys.executable, "-c", "import fcntl, os, sys, time\n"
+                                   "fd = os.open(sys.argv[1], os.O_RDONLY)\nfcntl.flock(fd, fcntl.LOCK_EX)\n"
+                                   "print('held', flush=True)\ntime.sleep(60)\n", held], stdout=subprocess.PIPE)
+        self.procs.append(holder)
+        self.assertEqual(holder.stdout.readline(), b"held\n")
+        p.kill()
+        p.wait()
+        # what a SIGKILL leaves behind: an unlocked marker, proc -> a dead PID, use -> the leftover directory
+        self.assertEqual(json.loads(slurp(os.path.join(self.wad, "running")))["pid"], p.pid)
+        self.assertFalse(os.path.exists(os.path.join(self.wad, "proc")))     # dangling
+        self.assertEqual(os.readlink(self.use), old)
+        self.assertTrue(os.path.exists(os.path.join(old, "sock")))
+        r = subprocess.run([os.path.join(self.use, "state.out")], capture_output=True, text=True, env=ENV)
+        self.assertEqual(r.returncode, 3)
+        self.assertIn("left over from a dead agent", r.stderr)
+        got = []                                                               # a writer blocks on the old say.in
+
+        def writer():
+            try:
+                put(os.path.join(old, "say.in"), b"lost\n")
+                got.append("written")
+            except OSError as e:
+                got.append(type(e).__name__)
+        th = threading.Thread(target=writer, daemon=True)
+        th.start()
+        time.sleep(0.3)
+        self.assertTrue(th.is_alive())
+        p2 = self.agent("--brain", "echo")                                     # a bare restart in the same folder
+        st2 = wait_up(self.use, proc=p2)
+        self.assertEqual((st2["turns"], st2["pid"]), (1, p2.pid))
+        self.assertEqual(users(self.use), ["remember me"])
+        self.assertEqual(os.readlink(os.path.join(self.wad, "proc")), "/proc/%d" % p2.pid)
+        self.assertEqual(os.readlink(self.use), st2["proc_dir"])
+        self.assertEqual(json.loads(slurp(os.path.join(self.wad, "running")))["pid"], p2.pid)
+        self.assertFalse(os.path.lexists(old))                                 # the killed agent's: removed
+        th.join(5)
+        self.assertEqual(got, ["BrokenPipeError"])                             # released, and told: not delivered
+        self.assertFalse(os.path.lexists(stale))
+        self.assertTrue(os.path.isdir(held) and os.path.isdir(foreign))       # locked / not agentd's: left alone
+        err = self.err()
+        self.assertIn("taking over %s: the agent that wrote running is gone" % self.wad, err)
+        self.assertIn("removed %s, left by an agent that is gone" % old, err)
+        self.assertIn("leaving %s alone: not locked, but no .aos/agentd in it" % foreign, err)
+        holder.kill()
+        holder.wait()
+        self.stop(p2)
+        for x in (held, foreign):
+            wipe(x)
+
+    def test_second_agent_in_the_same_folder(self):
+        a = self.agent("--brain", "echo", "--name", "first")
+        sa = wait_up(self.use, proc=a)
+        before = sorted(os.listdir(PROC_BASE))
+        err = self.refused("--brain", "echo", "--name", "second")             # not on a terminal: refused
+        self.assertIn("an agent is already working in %s: first (pid %d, since %s). To run another agent in this "
+                      "folder, start it with --agent-dir .aos/agents/second" % (self.work, a.pid, sa["started_at"]),
+                      err)
+        self.assertEqual(sorted(os.listdir(PROC_BASE)), before)                # no per-process directory made
+        self.assertEqual(sorted(os.listdir(self.wad)), ["proc", "running", "use"])
+        b = self.agent("--brain", "echo", "--name", "second", "--agent-dir", ".aos/agents/second")
+        bad = os.path.join(self.work, ".aos", "agents", "second")
+        buse = os.path.join(bad, "use")
+        sb = wait_up(buse, proc=b)
+        self.assertEqual((sb["agent_dir"], sb["save_dir"], sb["cwd"], sb["name"]), (bad, bad, self.work, "second"))
+        self.assertEqual(oct(stat.S_IMODE(os.stat(os.path.join(self.work, ".aos", "agents")).st_mode)), "0o700")
+        self.assertEqual(self.ask("to first")["answer"], "echo: to first")
+        self.assertEqual(self.ask("to second", buse)["answer"], "echo: to second")
+        self.assertEqual(ctl(self.use, "save")[-1]["file"], ".aos/agent/saved.jsonl")
+        self.assertEqual(ctl(buse, "save")[-1]["file"], ".aos/agents/second/saved.jsonl")
+        self.assertEqual(users_in_file(self.wsf), ["to first"])
+        self.assertEqual(users_in_file(os.path.join(bad, "saved.jsonl")), ["to second"])
+        err = self.refused("--brain", "echo", "--agent-dir", ".aos/agents/second")
+        self.assertIn("%s is taken: second (pid %d, since" % (bad, b.pid), err)
+        self.stop(b, buse)
+        self.stop(a)
+        self.assertEqual((os.listdir(self.wad), os.listdir(bad)), (["saved.jsonl"], ["saved.jsonl"]))
+        b = self.agent("--brain", "echo", "--agent-dir", ".aos/agents/second")   # its own save comes back
+        self.assertEqual(wait_up(buse, proc=b)["name"], "second")
+        self.assertEqual(users(buse), ["to second"])
+        self.stop(b, buse)
+
+    def test_second_agent_on_a_terminal(self):
+        a = self.agent("--brain", "echo", "--name", "first")
+        wait_up(self.use, proc=a)
+
+        def on_tty(answer):
+            master, slave = pty.openpty()
+            p = subprocess.Popen([sys.executable, os.path.join(HERE, "agentd.py"), "--brain", "echo", "--name", "bee"],
+                                 cwd=self.work, env=ENV, stdin=slave, stderr=slave, stdout=subprocess.DEVNULL)
+            os.close(slave)
+            self.procs.append(p)
+            self.addCleanup(os.close, master)
+            out = read_pty(master, b"[y/N] ")
+            os.write(master, answer + b"\n")
+            return p, master, out
+        p, m, out = on_tty(b"n")
+        self.assertIn("an agent is already working in %s: first (pid %d" % (self.work, a.pid), out)
+        self.assertIn("Use .aos/agents/bee/ for this agent instead? [y/N] ", out)
+        self.assertEqual(p.wait(10), 1)
+        self.assertIn("not started: an agent is already working in", read_pty(m, b"\n\n", 2))
+        self.assertFalse(os.path.exists(os.path.join(self.work, ".aos", "agents")))
+        p, m, out = on_tty(b"y")
+        bad = os.path.join(self.work, ".aos", "agents", "bee")
+        buse = os.path.join(bad, "use")
+        sb = wait_up(buse, proc=p)
+        self.assertEqual((sb["agent_dir"], sb["name"]), (bad, "bee"))
+        self.assertEqual(self.ask("hello bee", buse)["answer"], "echo: hello bee")
+        p3, m3, out3 = on_tty(b"y")                                           # another "bee": that one is taken too
+        self.assertEqual(p3.wait(10), 1)
+        self.assertIn("%s is taken too: bee (pid %d" % (bad, p.pid), read_pty(m3, b"\n\n", 2))
+        self.stop(p, buse)
+        self.stop(a)
+
+    def test_per_process_dir_fallback_and_refusals(self):
+        tmpd = os.path.join(self.tmp, "tmpdir")
+        os.mkdir(tmpd, 0o755)
+        root = os.path.join(tmpd, "aos-%d" % os.getuid())
+        p = self.agent("--brain", "echo", env={"TMPDIR": tmpd}, drop=("XDG_RUNTIME_DIR",))
+        st = wait_up(self.use, proc=p)
+        self.assertEqual(st["proc_dir"], os.path.join(root, "proc", str(p.pid)))
+        self.assertEqual([oct(stat.S_IMODE(os.stat(x).st_mode)) for x in (root, os.path.join(root, "proc"))],
+                         ["0o700", "0o700"])
+        self.assertIn("XDG_RUNTIME_DIR is not set; the per-process directory goes under %s/proc" % root, self.err())
+        self.stop(p)
+        self.assertEqual(os.listdir(os.path.join(root, "proc")), [])          # removed on a clean stop
+        loose = os.path.join(self.tmp, "loose-xdg")                            # writable by others: not used
+        os.mkdir(loose)
+        os.chmod(loose, 0o777)
+        p = self.agent("--brain", "echo", env={"TMPDIR": tmpd, "XDG_RUNTIME_DIR": loose})
+        st = wait_up(self.use, proc=p)
+        self.assertTrue(st["proc_dir"].startswith(root + "/"))
+        self.assertIn("XDG_RUNTIME_DIR (%s) is not a directory of yours that only you can write" % loose, self.err())
+        self.stop(p)
+        self.assertEqual(os.listdir(loose), [])
+        os.chmod(root, 0o755)                                                  # the shared place must be ours alone
+        err = self.refused("--brain", "echo", env={"TMPDIR": tmpd}, drop=("XDG_RUNTIME_DIR",))
+        self.assertIn("%s is not yours alone (owner uid %d, mode 755)" % (root, os.getuid()), err)
+        self.assertEqual(os.listdir(self.wad), [])                             # no marker left
+        os.chmod(root, 0o700)
+        link = os.path.join(tmpd, "elsewhere")
+        os.mkdir(link, 0o700)
+        os.rename(root, os.path.join(tmpd, "moved"))
+        os.symlink(link, root)                                                 # a symlink in its place: refused
+        self.assertIn("cannot use %s for the per-process directory" % root,
+                      self.refused("--brain", "echo", env={"TMPDIR": tmpd}, drop=("XDG_RUNTIME_DIR",)))
+        self.assertEqual(os.listdir(link), [])
+
+    def test_zero_file_ops_in_both_directories(self):
+        p = self.agent("--llm-url", self.llm.url, "--model", "m")
+        st = wait_up(self.use, proc=p)
+        time.sleep(0.2)
+        before = snapshot(st["proc_dir"]), snapshot(self.wad)
+        with Watch(st["proc_dir"], os.path.join(self.tmp, "w-proc.tsv")) as w1, \
+                Watch(self.wad, os.path.join(self.tmp, "w-agent.tsv")) as w2:
+            for i in range(2):                                                 # 2 model calls + 1 shell each
+                r = subprocess.run(["./.aos/agent/use/ask", "RUNTOOL %d" % i], cwd=self.work, capture_output=True,
+                                   text=True, env=ENV, timeout=20, stdin=subprocess.DEVNULL)
+                self.assertIn("after tool:", r.stdout)
+            self.assertEqual(self.ask("plain")["answer"], "fake: plain")
+            for t in (("say", "queued"), ("ctl", "state"), ("ctl", "dump"), ("history.out",), ("state.out",)):
+                subprocess.run([os.path.join(".aos/agent/use", t[0]), *t[1:]], cwd=self.work, capture_output=True,
+                               env=ENV, timeout=20, stdin=subprocess.DEVNULL)
+            wait_for(lambda: state(self.use)["turns"] == 4, what="4 turns")
+        self.assertEqual((w1.events(), w2.events()), ([], []))      # (a caller writing into say.in would show)
+        self.assertEqual((snapshot(st["proc_dir"]), snapshot(self.wad)), before)
+        self.assertEqual(state(self.use)["brain"]["calls"], 6)
+        self.stop(p)
 
 
 class TestHttpEdges(Base):

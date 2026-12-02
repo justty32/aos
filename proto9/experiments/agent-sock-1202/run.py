@@ -13,7 +13,7 @@ import threading
 import time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
-S = os.environ.get("AGENTD_SCRATCH") or os.path.expanduser("~/.aos/scratch/agent-sock-1202/round5")
+S = os.environ.get("AGENTD_SCRATCH") or os.path.expanduser("~/.aos/scratch/agent-sock-1202/round6")
 sys.dont_write_bytecode = True                        # no __pycache__ in the repo
 sys.path.insert(0, HERE)
 import agentd  # noqa: E402
@@ -31,7 +31,7 @@ def bench(n):
             started.append(time.monotonic())
             return {"content": "ok"}
         brain = agentd.FakeBrain()
-        agent = agentd.Agent(d, brain, cwd=tmp)
+        agent = agentd.Agent(d, brain, cwd=tmp)        # --dir mode: d is the per-process directory, tmp the work area
         agent.setup()
         th = threading.Thread(target=lambda: asyncio.run(agent.serve()), daemon=True)
         th.start()
@@ -78,7 +78,7 @@ def bench(n):
         names = sorted(os.listdir(d))
         raw({"op": "ctl", "cmd": "stop"})
         th.join(10)
-        for root, dirs, files in os.walk(d):          # the agent leaves its directory read-only
+        for root, dirs, files in os.walk(tmp):        # the agent leaves its --dir directory read-only
             os.chmod(root, 0o700)
             for x in dirs:
                 os.chmod(os.path.join(root, x), 0o700)

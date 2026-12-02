@@ -1,74 +1,70 @@
-公司小實驗（12-02，eca-aos 派 opus）：一隻最小的常駐 agent——一支 Python 程式住在一個資料夾裡（`bob/`），腦是 OpenAI 形狀的 HTTP（`/chat/completions`）。做了五輪：第一、二輪把它做出來、改成預設不寫檔；第三輪不再靠 proto8、夾擺好後不能寫、加 `ctl cancel`；第四輪修第二次審查找到的 M1～M3 和小問題；第五輪（這份 README 寫的是第五輪做完的樣子）照使用者定的三件改：拿掉 `--ws`、一輪不設上限、save／load 可以指定資料夾。第一到四輪的程式是 9a6c6c6b3、737df56d4、44b466a9a、4d7ede95a；第三輪的程式審過兩次。第四、五輪的改動本身還沒有人審。
+公司小實驗（12-02，eca-aos 派 opus）：一隻最小的常駐 agent——一支 Python 程式，腦是 OpenAI 形狀的 HTTP（`/chat/completions`）。做了六輪：第一、二輪把它做出來、改成預設不寫檔；第三輪不再靠 proto8、夾擺好後不能寫、加 `ctl cancel`；第四輪修第二次審查找到的 M1～M3 和小問題；第五輪拿掉 `--ws`、一輪不設上限、save／load 可以指定資料夾；第六輪（這份 README 寫的是第六輪做完的樣子）照使用者 12-02 下午定的改：agent 的 cwd 是它的工作區，它的本體是 `/proc/<PID>`；工作區裡放 `.aos/agent/`；放工具的夾預設在 `$XDG_RUNTIME_DIR/aos/proc/<PID>/`；起來的四種情況、`--def`、同一個夾的第二支。第一到五輪的程式是 9a6c6c6b3、737df56d4、44b466a9a、4d7ede95a、d7d790c2e；第三輪的程式審過兩次。第四到六輪的改動本身還沒有人審。
 
 # agent-sock-1202
 
-← [proto9](../../README.md)｜為什麼做：[fsm-agent寫檔量測與常駐化-1202](../../../proto8/thinking/2026-12/02/fsm-agent寫檔量測與常駐化-1202.md)｜照的概念與規範：頂層 [concept](../../../spec/concept.md)、[spec](../../../spec/README.md) 第 2、3 條；[proto9 spec](../../spec/README.md) 第 7、8、44 條｜第三輪照的設計頁：`~/.aos/scratch/agent-sock-1202/design/agent-sock.html`
+← [proto9](../../README.md)｜為什麼做：[fsm-agent寫檔量測與常駐化-1202](../../../proto8/thinking/2026-12/02/fsm-agent寫檔量測與常駐化-1202.md)（第六輪照的是「預設存讀的地方」到最後那幾節）｜照的概念與規範：頂層 [concept](../../../spec/concept.md)、[spec](../../../spec/README.md) 第 1、2、3 條；[proto9 spec](../../spec/README.md) 第 7、8、44 條｜第三輪照的設計頁：`~/.aos/scratch/agent-sock-1202/design/agent-sock.html`
 
-第五輪只改了這個夾。沒跑 install.py。沒碰 `~/aos-home/.stack` 的活 agent。暫存在 `~/.aos/scratch/agent-sock-1202/round5/`。
+第六輪只改了這個夾。沒跑 install.py。沒碰 `~/aos-home/.stack` 的活 agent。暫存在 `~/.aos/scratch/agent-sock-1202/round6/`。測試、e2e、`real.py` 用的 `XDG_RUNTIME_DIR` 都是自己的暫存夾，沒有用真的 `/run/user/1000`。
 
 ## 先講結論
 
-第五輪（使用者 12-02 13 點定的三件，原話在 thinking 的最後兩節）：
+第六輪：
 
-- **沒有 `--ws` 了。** agent 起來時所在的資料夾（cwd）就是模型的工具（`shell`、`read`、`write`、`edit`）做事的地方，不能另外指定。`ctl state` 多一個 `cwd`。給 `--ws` 現在是用法錯（退 2）。
-- **一輪問腦幾次不設上限。** `--max-rounds`、上限、`round_cap` 這個狀態全拿掉（程式、description、README、測試）。模型一直要工具，這輪就一直跑，要停用 `ctl cancel`。`ctl state` 多一個 `rounds`：這輪到現在問了腦幾次（沒有在做的輪時是 `null`），人看得出來是不是停不下來。
-- **save、load 可以指定資料夾。**
-  - `ctl save [DIR]`：沒給就存到預設的存檔夾；給了就存到 DIR（沒有就建、只給主人）。存到別處是「另存一份」：不改 autosave 寫的地方，也不算「存過了」（`dirty` 不變）。
-  - 新的 `ctl load [DIR]`：把記憶體裡的對話（連 autosave 設定）換成 DIR 裡存的。正在做一輪或有排隊的就不收（`busy`）。還沒存的會被丟掉，回的字會說。存檔壞了或不在就回錯，記憶體裡的對話不動。
-  - 起來時：`--save-dir DIR` 改預設的存檔夾（autosave 和不帶 DIR 的 save／load 都用它；沒給就是 `bob/save/`）；`--load DIR` 指定起來讀哪一份；`--no-load` 有存檔也從空的開始。
-  - 相對路徑：用 `ctl` 工具時照叫的人所在的資料夾算（工具先換成絕對路徑再送）；直接走 socket 或 `ctl.in` 時照 agent 的 cwd 算。
-  - 細項是 eca-aos 的讀法和我自己定的，都標【擬】（見【擬】的「第五輪」）。
-- **單元測試 60 項**（第四輪 53 項，加 7 項；改了 3 項的內容，見「單元測試」），`run.py` 兩次全過。`run.py --e2e` 第一次的端到端有一個檢查被這台 `/tmp` 裡別的程式的事件弄壞（不是 agent 寫的）；把那個檢查改成跟其他檢查一樣只看 bob 夾和 run 夾後，再跑一次全過。
-- **接真的模型照樣能用**，多一步：存到第二個資料夾，在另一個 bob 夾起第二支 agent、`--load` 指到那裡，問它只有第一支的對話才知道的事，答對（見「接真的模型」）。
+- **起法變了。** 先 `cd` 到要它做事的資料夾（工作區），再起 `agentd.py`，不用給 `--dir`。之後在工作區用 `./.aos/agent/use/ask "…"` 叫它。
+- **工作區裡有 `.aos/agent/`**（第一次起來時建，只給主人）：
+  - `running`：誰在這裡做事（JSON）。agent 活著時鎖著它。正常停時刪掉。
+  - `proc` → `/proc/<PID>`：agent 這支行程本身。`cat ./.aos/agent/proc/status` 看得到。
+  - `use` → 每支行程的夾：工具和投遞目標都在那裡。
+  - `saved.jsonl`：存過才有。這裡是預設存讀的地方（`ctl save`、`ctl load`、autosave、起來時自動讀）。
+- **每支行程的夾**（以前的 bob 夾）預設在 `$XDG_RUNTIME_DIR/aos/proc/<PID>/`（記憶體檔案系統）。裡面跟以前一樣，只是沒有 `save/` 了。正常停時整個刪掉。被 kill -9 留下的，下一支用預設位置的 agent 起來時清掉。沒有 `XDG_RUNTIME_DIR`（或不能用）時改放 `$TMPDIR/aos-<uid>/proc/<PID>/`（`TMPDIR` 沒設就是 `/tmp`）。`--dir` 還能用，就是固定位置，規則照舊。
+- **起來的四種情況**照使用者定的做（見「起來時怎麼決定」）：什麼都沒給就讀 `.aos/agent/` 的存檔，沒有存檔就用內建的值起一支新的；`--def` 起一支新的；`--load` 讀那一份；兩個都給就定義照 `--def`、對話照 `--load`。每一項設定的優先序：選項 ＞ `--def` ＞ 存檔裡記的 ＞ 環境變數 ＞ 內建。
+- **存檔多記了定義**（名字、系統提示、模型、位址、autosave；不記 key）。格式升到 2。第五輪的存檔（格式 1）不讀，訊息說清楚。所以 kill -9 之後在同一個夾光起，回來的是同一支 agent。
+- **`--def PATH`**：PATH 是檔就是定義檔（JSON）；是資料夾就看它的宣告 `.aos/decl/aos/agent/def/path` 說定義檔在哪。
+- **同一個夾起第二支**：在終端機上會問要不要改用 `.aos/agents/<名字>/`；不在終端機上就不起，訊息叫你加 `--agent-dir .aos/agents/<名字>`。
+- 做事時照樣不寫檔：一輪在每支行程的夾和 `.aos/agent/` 都是 0 個檔案動作（單元測試和 e2e 都驗了）。起來時寫 `running` 和兩個連結、停下時刪掉，跟擺 `sock`、工具同一類。
+- **順手修了 shell 守門的一個競爭（第四輪就有）。** 跑得很快的指令（例 `pwd`），守門在等 agent 的訊號時用 `signal.pause()`；訊號剛好在進 `pause()` 之前到，守門就永遠等下去，agent 等 3 秒後殺掉它，還跟模型說 `warning: the tool's process guard ended without cleaning up`。第六輪跑單元測試時碰到一次。探針：修前 300 次 `pwd` 有 3 次，修後 600 次 0 次。改成每 50 ms 看一次（`shellguard.py` 5 行）。
+- **單元測試 68 項**（第五輪 60 項，加 8 項；改了的見「單元測試」）。最後的程式上 `run.py` 兩次、`run.py --e2e` 一次都全過（中間兩次沒過的原因見「沒驗到」）。
+- **接真的模型 8 步全過**（`results/round6-real.txt`）。新加的兩步：kill -9 之後在同一個夾光起（環境裡沒有位址和模型），回來的名字、模型、位址都對，也記得之前的對話；`--def` 檔起一支新的，答得出定義裡給的名字。
 
-第四輪做的（當歷史）：
-
-- **第二次審查的三個 Medium 都修了，探針前後都跑了**（見「第二次審查的問題，修前修後」）：
-  - M1：`--dir` 指到一個已經有東西的夾，以前會蓋掉使用者的檔（例如自己的 `say`、`.aos/decl/aos/description`），還把夾留成 0500；指到 symlink 會跟過去。現在第一次用的夾必須是不存在或空的；agentd 擺好夾時會留一個記號 `.aos/agentd`；之後再起，夾裡要有這個記號。不空又沒記號就不起、什麼都不動。`--dir` 最後一段是 symlink 也不起。
-  - M2：shell 工具以前殺不到離開行程組的程式（`timeout`、`setsid`、`set -m`、Python 的 `setpgid`／`start_new_session`），還跟模型說「killed」。現在每個指令由一支小 Python 守門程式（`shellguard.py`）來跑。守門把自己設成 child subreaper，指令開的所有程式不管怎麼脫離都還掛在它底下；收尾時它沿著 `/proc` 的父子關係找出全部子孫、殺到一個不剩，再回報殺了幾個、有幾個殺不掉。審查的探針裡每一種逃法現在都殺得到。殺不到的情況照實寫在給模型的結果裡（`not_killed`、`warning`），不會說「killed」。指令現在跑在預設的訊號設定下（以前 SIGINT、SIGQUIT 被忽略）。
-  - M3：API key 不再外洩。起來時讀一次，然後從環境拿掉，shell 工具跑的指令拿不到；agent 自己的 `/proc/PID/environ` 那一段也蓋成 `*`。端點回的錯誤訊息如果帶著 key，進到任何地方之前都換成 `***`（回給問的人、`ctl state`、stderr、對話、存檔、之後送給模型的訊息）。
-- **小問題都修了**：`timeout_s` 收數字字串；同一個 id 的兩個工具呼叫被取消時補的結果數對了；`--name`、夾名有壞位元組不再 traceback；最後那一下 chmod 失敗時會收乾淨，chmod 沒效時照起但會說；HTTP 的 3xx 會說轉到哪、`--llm-url` 已經寫到 `/chat/completions` 就照用、路徑裡的空白與非 ASCII 會編碼、沒長度又不關連線的回覆收到完整 JSON 就算完；第二輪的舊存檔不再讀；autosave 失敗會越等越久、小於 1 秒的間隔不收；起來到一半收到訊號會收乾淨、不 traceback。
-- **接真的模型照樣能用。** localhost:4000 的 chatgpt-gpt-6-luna，六項全過，共 9 次問腦（`results/round4-real.txt`）。shell 工具與 HTTP 用戶端都改過，所以整套重跑了一次。
-- **單元測試 53 項**（第三輪 39 項，加 14 項），`run.py` 兩次、`run.py --e2e` 一次都全過。端到端的檢查（一輪 bob 夾 0 個檔案動作、write_bytes 0、閒著 0 CPU、一條執行緒）照舊全過。
-- 代價：每次 shell 呼叫多起一支 Python（守門），一個 `echo` 從約 20 ms 變約 40 ms。
+第五輪做的（當歷史）：拿掉 `--ws`（cwd 就是工具做事的地方）；一輪問腦不設上限（`ctl state` 的 `rounds`）；`ctl save [DIR]`、`ctl load [DIR]`、`--save-dir`、`--load`、`--no-load`。第四輪做的見「第二次審查的問題，修前修後」。
 
 ## 怎麼用
 
 ```
-export OPENAI_BASE_URL=http://localhost:4000/v1            # 或用 --llm-url
-cd ~/proj                                                  # 模型的工具就在這裡做事（agent 的 cwd）
-python3 agentd.py --dir ~/bob --model chatgpt-gpt-6-luna   # 前景跑；Ctrl-C、kill、關終端機、bob/ctl stop 都會收
-python3 agentd.py --dir /tmp/bob --brain echo              # 不問腦，回 "echo: ..."，試用
-python3 agentd.py --dir ~/bob --autosave 60 ...            # 起來就開 autosave
-python3 agentd.py --dir ~/bob --save-dir ~/saves/bob ...   # 預設的存檔夾改到別處（autosave、ctl save 都寫這裡）
-python3 agentd.py --dir ~/bob2 --load ~/saves/bob ...      # 起來時讀這一份（不是預設存檔夾的那份）
-python3 agentd.py --dir ~/bob --no-load ...                # 有存檔也從空的開始
-~/bob/ask "list the files here"      # 等答案、印出來
-~/bob/say "do this later"            # 印編號就回
-echo "do this later" > ~/bob/say.in  # 同上，不回東西
-~/bob/ctl save                       # 存到預設的存檔夾（沒給 --save-dir 就是 bob/save/saved.jsonl）
-~/bob/ctl save snap1                 # 另存一份到 ./snap1/saved.jsonl（照你所在的資料夾算）
-~/bob/ctl load snap1                 # 把記憶體裡的對話換成 ./snap1 存的那份；正在做事時不收
-~/bob/ctl load                       # 換回預設存檔夾那份
-~/bob/ctl dump > x.jsonl             # 對話印出來，自己導去哪
-~/bob/history.out >> history.jsonl   # 同 ctl dump
-~/bob/ctl autosave 60                # 有新東西時每 60 秒存到預設的存檔夾；ctl autosave off 關
-~/bob/ctl cancel                     # 停掉目前這輪，排隊的照做（一輪停不下來時就用這個）
-echo save > ~/bob/ctl.in             # 管道下指令；dump、state 會被擋
-echo "save my snaps" > ~/bob/ctl.in  # 管道裡的 DIR 是這行剩下的全部，照 agent 的 cwd 算
-~/bob/ctl state                      # 一行 JSON；同 bob/state.out（cwd、rounds、save_dir、last_save 都在裡面）
-~/bob/ctl stop
-printf '{"op":"ctl","cmd":"state"}\n' | nc -U ~/bob/sock                  # 沒有工具也行
+cd ~/proj                                   # 工作區：模型的工具在這裡做事（agent 的 cwd）
+python3 ~/aos/.../agentd.py --llm-url http://localhost:4000/v1 --model chatgpt-gpt-6-luna
+                                            # 前景跑；Ctrl-C、kill、關終端機、ctl stop 都會收
+./.aos/agent/use/ask "list the files here"  # 等答案、印出來（在工作區以外就給完整路徑）
+./.aos/agent/use/say "do this later"        # 印編號就回
+echo "do this later" > ./.aos/agent/use/say.in
+./.aos/agent/use/ctl save                   # 存到 ./.aos/agent/saved.jsonl
+./.aos/agent/use/ctl save snap1             # 另存 ./snap1/saved.jsonl（照你所在的資料夾算）
+./.aos/agent/use/ctl load snap1             # 把記憶體裡的對話換成那一份；正在做事時不收
+./.aos/agent/use/ctl load                   # 換回 ./.aos/agent 那份
+./.aos/agent/use/ctl state                  # 一行 JSON（cwd、agent_dir、proc_dir、save_dir 都在裡面）
+./.aos/agent/use/ctl cancel                 # 停掉目前這輪
+./.aos/agent/use/ctl stop
+cat ./.aos/agent/running                    # 誰在這裡做事
+cat ./.aos/agent/proc/status                # agent 這支行程（/proc/<PID>）
+
+python3 .../agentd.py                       # 之後在同一個夾什麼都不給：讀回 ./.aos/agent 的存檔，
+                                            #   名字、系統提示、模型、位址、autosave 都照存的
+python3 .../agentd.py --def ~/defs/bob.json # 照定義起一支新的（不讀存檔）
+python3 .../agentd.py --load ~/saves/x      # 讀那一份；定義照那一份記的
+python3 .../agentd.py --def D --load ~/saves/x   # 定義照 D，對話照 ~/saves/x
+python3 .../agentd.py --no-load ...         # 有存檔也從空的開始
+python3 .../agentd.py --agent-dir .aos/agents/two ...   # 同一個夾的第二支（見下）
+python3 .../agentd.py --dir ~/bob ...       # 每支行程的夾放固定的地方（第五輪以前的用法）
+python3 .../agentd.py --brain echo          # 不問腦，回 "echo: ..."，試用
+printf '{"op":"ctl","cmd":"state"}\n' | nc -U ./.aos/agent/use/sock   # 沒有工具也行
 ```
 
-`--dir` 第一次給的時候，必須是還不存在、或是空的夾。agentd 擺好後夾裡有 `.aos/agentd` 這個記號，之後再起就認得。不空又沒有記號的夾（例如不小心指到一個專案）不起，訊息會說原因，夾裡什麼都不動。`--dir` 本身是 symlink 也不起，要給它指到的那個夾。第三輪以前做的 bob 夾沒有記號，會被當成「別人的夾」擋下；要沿用就自己搬走或砍掉重來。
-
-位址和模型名都沒有預設值。兩個都沒給（選項或環境變數）就不起，訊息說缺哪一個。
+位址和模型名都沒有內建值。選項、`--def`、存檔、環境變數都沒有，就不起，訊息說缺哪一個。
 
 環境變數：
 
-- agent 自己讀三個：`OPENAI_BASE_URL`、`OPENAI_API_KEY`、`AOS_AGENT_MODEL`（`--llm-url`、`--model` 蓋過前後兩個）。有 key 就送 `Authorization: Bearer …`，沒有就不送。
-- key 讀完就從 agent 的環境拿掉，所以 shell 工具跑的指令看不到。指令拿到的是 agent 其餘的環境（PATH、HOME 那些照舊）。
+- agent 自己讀：`OPENAI_BASE_URL`、`OPENAI_API_KEY`、`AOS_AGENT_MODEL`（位址和模型在優先序裡排在存檔之後，見下）、`XDG_RUNTIME_DIR`（每支行程的夾放哪）、`TMPDIR`（`XDG_RUNTIME_DIR` 不能用時）。有 key 就送 `Authorization: Bearer …`，沒有就不送。
+- key 讀完就從 agent 的環境拿掉，所以 shell 工具跑的指令看不到。key 不進存檔。
 - 不用代理：`HTTP_PROXY`、`HTTPS_PROXY`、`NO_PROXY` 這些都不看，一律直接連。
 - https 用 OpenSSL 的預設信任清單；OpenSSL 自己會看 `SSL_CERT_FILE`、`SSL_CERT_DIR`。
 - 五支工具一個環境變數都不讀。
@@ -77,39 +73,98 @@ printf '{"op":"ctl","cmd":"state"}\n' | nc -U ~/bob/sock                  # 沒�
 
 `--llm-url` 平常給到 `/v1` 就好，agent 會接上 `/chat/completions`；如果已經寫到 `/chat/completions`，就照原樣用。
 
-其他選項：`--name`、`--llm-timeout`（一次問腦最多幾秒，預設 300）、`--system`（系統提示檔）、`--save-dir`、`--load`、`--no-load`（見上；`--load` 和 `--no-load` 不能一起給）、`--shell-timeout`（預設 60 秒）、`--output-cap`（預設 65536）。`python3 agentd.py -h` 有全部。第五輪拿掉了 `--ws` 和 `--max-rounds`，給了是用法錯（退 2）。
+其他選項：`--name`、`--system FILE`（系統提示檔）、`--autosave`、`--llm-timeout`（一次問腦最多幾秒，預設 300）、`--save-dir`、`--load`、`--no-load`（`--load` 和 `--no-load` 不能一起給）、`--shell-timeout`（預設 60 秒）、`--output-cap`（預設 65536）。`python3 agentd.py -h` 有全部。
 
-模型的工具在哪裡做事：agent 起來時的 cwd。`read`、`write`、`edit` 的相對路徑照它算；`shell` 的指令在它裡面跑。起來之後不會變，也沒有選項改。
+模型的工具在哪裡做事：agent 起來時的 cwd（工作區）。`read`、`write`、`edit` 的相對路徑照它算；`shell` 的指令在它裡面跑。起來之後不會變，也沒有選項改。
 
-save／load 給的資料夾（DIR）：
+save／load 給的資料夾（DIR）規則跟第五輪一樣：
 
 - 最後一段不能是 symlink；要是自己的；不能別人可寫（group 或 others 有 w 就不收）。
 - `save` 時 DIR 不存在就建一層（0700），它的上一層要已經在。已經存在的 DIR 權限不動。
 - 存檔夾裡只放一個 `saved.jsonl`（存的時候還有一個暫存的 `.saved.jsonl.tmp`）。
-- DIR 是一行剩下的全部，可以有空白；前後的空白去掉；`~` 不展開（你的 shell 會展開的照樣會）。
-- 相對的 DIR：`ctl` 工具照你所在的資料夾算，socket 和 `ctl.in` 照 agent 的 cwd 算；`--save-dir`、`--load` 照起 agent 時的 cwd 算（就是 agent 的 cwd）。
+- DIR 是一行剩下的全部，可以有空白；前後的空白去掉；`~` 不展開。
+- 相對的 DIR：`ctl` 工具照你所在的資料夾算，socket 和 `ctl.in` 照 agent 的 cwd 算；`--save-dir`、`--load`、`--def`、`--agent-dir` 照 agent 的 cwd 算。
 
-### bob 夾裡有什麼
+### 起來時怎麼決定
+
+| 給了什麼 | 結果 |
+|---|---|
+| `--def`、`--load` 都沒給 | 讀預設存讀的地方（`.aos/agent/`，或 `--save-dir`）的存檔；沒有存檔就用內建的值起一支新的 |
+| 只給 `--def PATH` | 照那份定義起一支新的；不自動讀存檔（預設存讀的地方有存檔時 stderr 說一聲：之後存的會蓋掉它） |
+| 只給 `--load DIR` | 讀那一份；定義照那一份記的 |
+| 兩個都給 | 定義照 `--def`，對話照 `--load` |
+| 加 `--no-load` | 從空的開始（不能跟 `--load` 一起給） |
+
+每一項設定（系統提示、模型、位址、名字、autosave）各自照這個順序，用第一個有給的：
+
+指令列選項 ＞ `--def` ＞ 起來時讀的存檔裡記的 ＞ 環境變數（只有位址 `OPENAI_BASE_URL`、模型 `AOS_AGENT_MODEL`）＞ 內建（名字：有 `--dir` 就是它的最後一段，不然是 `agent`；系統提示：內建的那句；autosave：關）。
+
+stderr 有一行 `settings: name from save, system from save, model from option, ...` 說每一項是從哪裡來的。
+
+`ctl load`（起來之後）只換對話和 autosave，名字、系統提示、模型、位址不變（見【擬】）。
+
+### `--def PATH`
+
+- PATH 是一般檔：它就是定義檔。內容是一個 JSON 物件，鍵都可以不給：`system`（字串）或 `system_file`（系統提示檔的路徑，相對於定義檔所在的夾）、`model`、`llm_url`、`name`、`autosave`（秒數，至少 1；`"off"`、`0`、`false`、`null` 是關）。
+- PATH 是資料夾 `D`：讀 `D/.aos/decl/aos/agent/def/path` 這個宣告的第一行，那是定義檔的路徑（相對於 `D`）。沒有這個宣告就不起，訊息說找的是哪個檔。（比照 aos-daemon 的 `aos/ctl/file/path`：宣告說東西在哪。）
+- 不認得的鍵、型別不對、`system` 和 `system_file` 都給、讀不到、不是 JSON：都不起，訊息說原因。這些都在擺任何東西之前檢查，所以不起時什麼都沒動。
+
+例：
 
 ```
-bob/                          dr-x------  擺好後不能寫；只在起來、停下時暫時 0700
-├── sock                      srw-------  投遞目標（connect；請求與回覆在同一條連線）
-├── say.in  ctl.in            p-w-------  投遞目標（具名管道，只能寫，不回）
-├── say  ask  ctl             -r-x------  工具
-├── history.out  state.out    -r-x------  執行就印東西的工具
-├── .aos/                     dr-x------（底下每一層都是）
-│   ├── agentd                          -r--------  記號：這個夾是 agentd 擺的
-│   └── decl/aos/name、description          -r--------
-│       decl/aos/util/suffix/in、out        -r--------  宣告：.in 是往裡寫的，.out 是執行就印的
-└── save/                     drwx------  預設的存檔夾；起來時建（給了 --save-dir 就不建）；agent 在 bob 夾裡只寫這裡
-    └── saved.jsonl           -r--------  只在 save 之後才有
-
-別處的存檔夾（--save-dir DIR、ctl save DIR）
-DIR/                          drwx------  agent 建的是 0700；本來就在的不改權限（別人可寫就不收）
-└── saved.jsonl               -r--------
+{"name": "bob", "model": "chatgpt-gpt-6-luna", "llm_url": "http://localhost:4000/v1", "system_file": "bob.txt"}
 ```
 
-`sock`、兩個管道在正常停的時候刪掉。被 kill -9 時會留著，夾是 0500；下次起來會先把夾改成 0700，刪掉舊 `sock`、接手舊管道，再改回 0500。
+### 同一個夾起第二支
+
+第二支起來時發現 `.aos/agent/running` 被活著的 agent 鎖著：
+
+- 在終端機上（stdin 和 stderr 都是終端機）：印出已經在這裡的是誰（名字、pid、從什麼時候），問要不要改用 `.aos/agents/<自己的名字>/`。答 `y` 就用那裡當它的 `.aos/agent/`（`running`、兩個連結、預設存讀的地方都在那裡）；其他回答就不起（退 1）。
+- 不在終端機上：不起（退 1），訊息是 `an agent is already working in <cwd>: <名字> (pid N, since …). To run another agent in this folder, start it with --agent-dir .aos/agents/<名字>`。
+- `--agent-dir DIR` 一開始就可以給：DIR 就是這支 agent 的 `.aos/agent/`（相對的照 cwd 算；沒有的層會建，0700）。
+- `.aos/agents/<名字>/` 也被活著的佔了：不起。
+- `running` 在、但沒人鎖（上一支被 kill -9）：不問，直接接手，換掉兩個連結。
+- 問的時候用的名字是起來前就知道的那個（`--name`、`--def`、`--dir`，不然 `agent`），不是存檔裡的。
+
+兩支在同一個夾時，工具都在同一個 cwd 做事，會互相看到對方寫的檔。
+
+### 兩個夾裡有什麼
+
+工作區那邊：
+
+```
+<cwd>/.aos/                   drwx------  沒有就建（0700）；已經在就不改權限
+<cwd>/.aos/agent/             drwx------  沒有就建；正常停時留著
+├── running                   -rw-------  {"name", "pid", "proc_start", "proc_dir", "started_at"}；活著時鎖著；正常停時刪掉
+├── proc -> /proc/<PID>       symlink     正常停時刪掉
+├── use  -> 每支行程的夾       symlink     正常停時刪掉
+└── saved.jsonl               -r--------  存過才有；正常停時留著
+<cwd>/.aos/agents/<名字>/      同上，給同一個夾的第二支以後
+```
+
+`proc_start` 是那支行程的起動時間（`/proc/<PID>/stat` 第 22 欄，開機後的 tick 數）。PID 被別的程式拿去用時，對它就知道不是同一支。
+
+每支行程的夾（預設 `$XDG_RUNTIME_DIR/aos/proc/<PID>/`；`--dir` 時是那裡）：
+
+```
+$XDG_RUNTIME_DIR/aos/         drwx------  沒有就建
+$XDG_RUNTIME_DIR/aos/proc/    drwx------  沒有就建
+└── <PID>/                    dr-x------  擺好後不能寫；正常停時整個刪掉（--dir 的留著，0500）
+    ├── sock                  srw-------  投遞目標（connect；請求與回覆在同一條連線）
+    ├── say.in  ctl.in        p-w-------  投遞目標（具名管道，只能寫，不回）
+    ├── say  ask  ctl         -r-x------  工具
+    ├── history.out  state.out -r-x------ 執行就印東西的工具
+    └── .aos/                 dr-x------（底下每一層都是）
+        ├── agentd                      -r--------  記號：這個夾是 agentd 擺的
+        └── decl/aos/name、description          -r--------
+            decl/aos/util/suffix/in、out        -r--------
+```
+
+跟第五輪比：每支行程的夾裡沒有 `save/` 了。
+
+`XDG_RUNTIME_DIR` 沒設、不是絕對路徑、不是自己的夾、或 group／others 可寫：改放 `$TMPDIR/aos-<uid>/proc/<PID>/`（`TMPDIR` 沒設就是 `/tmp`），stderr 說一聲為什麼。`aos-<uid>` 一定要是自己的、而且 group／others 什麼權限都沒有（0700）；不是就不起。`aos/`、`aos/proc/`、`aos-<uid>/` 是 symlink 也不起。
+
+`--dir DIR` 的規則照舊：第一次給的時候必須是不存在或空的夾；擺好後夾裡有記號 `.aos/agentd`；之後再起要有記號；不空又沒記號、或 `DIR` 本身是 symlink，就不起、什麼都不動。第五輪的 bob 夾可以照用（有記號），裡面的 `save/` 不再用，也不刪。
 
 `.aos/agentd` 的內容是一行：「This directory was set up by agentd.py (agent-sock-1202) and belongs to a resident agent.」
 
@@ -121,41 +176,39 @@ DIR/                          drwx------  agent 建的是 0700；本來就在的
 - 回的每一行都是 JSON 物件。有 `event` 的是進度（`queued`、`started`、`tool`）；有 `dump` 的是對話的一行；最後一行有 `ok` 和 `status`，然後 agent 關掉連線。
 - 連上了 30 秒都沒送一行，agent 回一行 BadRequest 就關。
 - `say` → `{"ok": true, "status": "queued", "id": 2, "position": 0}`
-- `ask` → 先 `{"event": "queued", ...}`，最後 `{"ok": true, "status": "done", "id": 3, "answer": "..."}`；失敗是 `{"ok": false, "status": "brain_error"|"cancelled"|"stopped"|"internal_error", ...}`（第五輪拿掉了 `round_cap`）
-- `ctl save [DIR]` → `{"ok": true, "status": "saved", "file", "turns", "bytes", "dirty", "text"}`。`file` 在預設存檔夾是 `bob/save/` 時寫 `save/saved.jsonl`（照 bob 夾算），其他一律是絕對路徑。存到別處時 `text` 後面加 `; a copy: the default save directory is unchanged`。寫不進去（含 DIR 是 symlink、不是自己的、別人可寫、上一層不在）是 `{"ok": false, "status": "save_failed", "error": "SaveFailed", "msg"}`
-- `ctl load [DIR]` → `{"ok": true, "status": "loaded", "file", "turns", "messages", "replaced_turns", "discarded_unsaved", "autosave", "dirty", "text"}`。`text` 例：`loaded 2 turns from /x/saved.jsonl; replaced the 3 turns that were in memory (unsaved ones discarded); autosave off; not in the default save directory yet (dirty)`。正在做一輪或有排隊的：`{"ok": false, "status": "busy", "error": "Busy", "msg"}`。存檔不在、讀不懂、DIR 不能用：`{"ok": false, "status": "load_failed", "error": "LoadFailed", "msg": "...; nothing changed"}`，記憶體裡的對話不動
+- `ask` → 先 `{"event": "queued", ...}`，最後 `{"ok": true, "status": "done", "id": 3, "answer": "..."}`；失敗是 `{"ok": false, "status": "brain_error"|"cancelled"|"stopped"|"internal_error", ...}`
+- `ctl save [DIR]` → `{"ok": true, "status": "saved", "file", "turns", "bytes", "dirty", "text"}`。`file`：存到工作區的 `.aos/agent/`（或 `.aos/agents/<名字>/`）時寫成照 cwd 算的 `.aos/agent/saved.jsonl`；其他一律是絕對路徑。存到別處時 `text` 後面加 `; a copy: the default save directory is unchanged`。寫不進去是 `{"ok": false, "status": "save_failed", "error": "SaveFailed", "msg"}`
+- `ctl load [DIR]` → `{"ok": true, "status": "loaded", "file", "turns", "messages", "replaced_turns", "discarded_unsaved", "autosave", "dirty", "text"}`。忙：`busy`。存檔不在、讀不懂、格式舊、DIR 不能用：`load_failed`，`msg` 結尾是 `nothing changed`。
 - `ctl dump` → 每行 `{"dump": {"turn", "at", "msg"}}`，最後 `{"ok": true, "status": "done", "lines": N}`
 - `ctl autosave N|off` → `{"ok": true, "status": "ok", "autosave": N|null, "text"}`。N 至少 1 秒。
-- `ctl cancel` → 三種：
-  - `{"ok": true, "status": "cancelled", "cancelled": 編號, "turn_status", "text"}`：那輪停了（`turn_status` 是 `cancelled`；剛好在生效前做完的是 `done`）。
-  - `{"ok": true, "status": "cancelling", "cancelled": 編號, "text": "turn N is being cancelled"}`：等了 5 秒那輪還沒停下（例如正在跑的工具要收尾）。之後會停，問的人會拿到 `cancelled`。
-  - `{"ok": true, "status": "idle", "cancelled": null, ...}`：沒有在做的輪。
-- `ctl state` → `{"ok": true, "stage": "idle"|"thinking"|"tool", "tool", "current", "since", "queue", "waiting", "rounds", "turns", "failed_turns", "messages", "cwd", "save_dir", "last_save", "next_id", "spawned", "autosave", "dirty", "saved_at", "saves", "autosaves", "save_errors", "dir_read_only", "pipes": {...}, "brain": {"url", "model", "calls", "errors", "last_error", "last_seconds", "last_finish_reason", "last_message_keys"}, "pid", ...}`。
+- `ctl cancel` → `cancelled`（那輪停了）、`cancelling`（等了 5 秒還沒停下）、`idle`（沒有在做的輪）。
+- `ctl state` → `{"ok": true, "name", "pid", "stage", "tool", "current", "since", "queue", "waiting", "rounds", "turns", "failed_turns", "messages", "cwd", "agent_dir", "proc_dir", "save_dir", "last_save", "next_id", "spawned", "started_at", "autosave", "dirty", "saved_at", "saves", "autosaves", "save_errors", "dir_read_only", "pipes": {...}, "brain": {"url", "model", "calls", "errors", "last_error", "last_seconds", "last_finish_reason", "last_message_keys"}}`。
+  - 第六輪新加：`agent_dir`（在用的 `.aos/agent`，絕對路徑）、`proc_dir`（每支行程的夾）。
+  - `cwd`：工作區。`save_dir`：預設存讀的地方（沒給 `--save-dir` 就等於 `agent_dir`）。
   - `rounds`：目前這輪到現在問了腦幾次；沒有在做的輪是 `null`。
-  - `cwd`：模型的工具做事的地方。`save_dir`：預設的存檔夾（絕對路徑）。
-  - `last_save`：最近一次成功的存檔（存到哪裡都算）`{"file", "at"}`，沒存過是 `null`。
-  - `dirty`：有沒有還沒存進預設存檔夾的東西。`saved_at`：最近一次存進預設存檔夾（或從那裡讀回）的時間。`saves`、`save_errors` 算所有的存。
-  - `dir_read_only` 是 `false` 表示 chmod 0500 沒生效（見【擬】）。
-- `ctl stop` → `{"ok": true, "status": "stopped", "dropped": [編號...], "saved": true|false}`
-- 壞掉的請求（不是 JSON、巢狀太深、不是物件、不認得的 op 或 cmd、沒 text、空行、超過 1 MiB）回 `{"ok": false, "status": "error", "error": "BadRequest", "msg": ...}`，agent 照常。
+  - `last_save`、`dirty`、`saved_at`、`dir_read_only` 的意思同第五輪。
+- `ctl stop` → `{"ok": true, "status": "stopped", "dropped": [編號...], "saved": true|false}`。拿到這行時 `running`、兩個連結、每支行程的夾都已經刪了。
+- 壞掉的請求回 `{"ok": false, "status": "error", "error": "BadRequest", "msg": ...}`，agent 照常。
 
-### 存檔格式（存檔夾裡的 `saved.jsonl`）
+### 存檔格式（`saved.jsonl`）
 
-一個存檔夾裡只有一個檔 `saved.jsonl`（第五輪照舊；brief 說先這樣）。第一行是設定：`{"aos_agent_save": 1, "name", "saved_at", "next_id", "turns", "autosave"}`。後面一行一則訊息：`{"turn", "at", "msg"}`（`msg` 是 OpenAI 形狀）。只有結束了的輪（做完的、失敗的、取消的；失敗和取消的最後一則是 agentd 的說明）。`ctl dump` 印的就是後面那些行，沒有第一行。
+第一行是設定：`{"aos_agent_save": 2, "saved_at", "next_id", "turns", "def": {"name", "system", "model", "llm_url", "autosave"}}`。`def` 是這支 agent 的定義（系統提示是全文；`model`、`llm_url` 用 `--brain echo` 時是 `null`）。API key 不存。後面一行一則訊息：`{"turn", "at", "msg"}`（`msg` 是 OpenAI 形狀）。只有結束了的輪。`ctl dump` 印的就是後面那些行。
+
+格式 1（第五輪以前）的存檔不讀：起來時不起，訊息 `... is a save of format 1 (an older agentd); this agentd reads format 2 only; move it away to start empty, or start with --no-load (or --def)`；`ctl load` 回 `load_failed`。沒有轉換的程式。
 
 ### 工具的退出碼
 
 | 碼 | 意思 |
 |---|---|
 | 0 | 好。`history.out \| head` 這種讀的人先關掉，也算 0、不印東西 |
-| 1 | agent 回了錯：這輪失敗（`brain_error`、`cancelled`、`stopped`、`internal_error`）、壞請求（例：送的東西超過 1 MiB，印的是 agent 的 BadRequest）、不認得的 ctl 指令、存檔失敗（`save_failed`）、讀檔失敗（`load_failed`）、正在忙不收 load（`busy`） |
-| 2 | 用法錯：不認得的選項、沒東西可送、參數或 stdin 不是 UTF-8、`history.out`／`state.out` 多給了參數、`ctl save ""`／`ctl load ""`（空的資料夾名） |
-| 3 | 連不上：沒在跑、留下的舊 sock、沒權限 |
+| 1 | agent 回了錯：這輪失敗（`brain_error`、`cancelled`、`stopped`、`internal_error`）、壞請求、不認得的 ctl 指令、`save_failed`、`load_failed`、`busy` |
+| 2 | 用法錯：不認得的選項、沒東西可送、參數或 stdin 不是 UTF-8、`history.out`／`state.out` 多給了參數、`ctl save ""`／`ctl load ""` |
+| 3 | 連不上：沒在跑、留下的舊 sock（例：kill -9 之後 `use` 還指著舊的夾）、沒權限 |
 | 4 | 連線在最後一行之前斷了（agent 死了或停了，那句話可能掉了），或 agent 送來的不是 JSON |
-| 5 | 自己這邊的問題：讀不了 stdin、寫不了 stdout（不是讀的人關掉那種）、找不到自己在哪、要換相對的 DIR 時找不到自己的 cwd（例如已經被刪掉） |
+| 5 | 自己這邊的問題：讀不了 stdin、寫不了 stdout、找不到自己在哪、要換相對的 DIR 時找不到自己的 cwd |
 | 130 | 被 Ctrl-C 打斷（已經收下的話還在排隊） |
 
-選項只認寫在最前面的：`-h`／`--help`、`-v`（只有 `say`、`ask`）、`--`。`bob/say what does -h mean` 會把整句送出去。要送開頭是 `-` 的話，前面加 `--`。
+選項只認寫在最前面的：`-h`／`--help`、`-v`（只有 `say`、`ask`）、`--`。工具經過 `use` 連結叫也一樣（工具找自己在哪時會解開連結）。
 
 ### shell 工具給模型的結果
 
@@ -176,36 +229,37 @@ DIR/                          drwx------  agent 建的是 0700；本來就在的
 
 | 發生什麼 | 結果 |
 |---|---|
-| `ctl stop`、`ctl.in` 的 stop、Ctrl-C（SIGINT）、SIGTERM、SIGHUP（關終端機） | 正在做的那輪中斷，做過的留在對話裡；排隊的丟掉（編號回給叫停的人）；在等的連線收到 `stopped`；開著 autosave 且有新東西就先存；刪掉 `sock` 和管道；退出碼 0。收尾每一步都有時間上限，第二個訊號不會打斷收尾。正在跑的 shell 指令連同它開的所有程式都殺掉。 |
-| 起來到一半（擺夾時）收到 SIGINT／SIGTERM／SIGHUP | 收乾淨（`sock`、管道刪掉，夾改回原本的權限），印一行 `stopped by SIG… while starting`，退出碼 1。擺好了、還沒開始服務時收到，就照正常停的路走，退出碼 0。 |
-| `ctl cancel`、`ctl.in` 的 cancel | 只停目前這輪。做過的留下，加說明；排隊的照做。正在跑的 shell 指令連同它開的都殺掉。 |
-| kill -9 | 沒存的對話沒了。問腦的連線跟著斷。shell 工具在跑的指令，連它開的所有程式（含 `setsid`、`timeout`、換了行程組的）都死掉：守門收到核心送的 SIGTERM 就收尾（測試有驗，3 秒內）。例外見「已知限制」。`sock`、管道留著，夾是 0500。 |
+| `ctl stop`、`ctl.in` 的 stop、Ctrl-C（SIGINT）、SIGTERM、SIGHUP（關終端機） | 正在做的那輪中斷，做過的留在對話裡；排隊的丟掉；在等的連線收到 `stopped`；開著 autosave 且有新東西就先存；刪掉 `sock`、管道、每支行程的夾（預設位置的整個刪；`--dir` 的留著、0500）、`running`、`proc`、`use`；退出碼 0。`.aos/agent/` 和裡面的 `saved.jsonl` 留著。 |
+| 起來到一半收到 SIGINT／SIGTERM／SIGHUP | 收乾淨（擺過的都拿掉），印一行 `stopped by SIG… while starting`，退出碼 1。擺好了、還沒開始服務時收到，就照正常停的路走，退出碼 0。 |
+| 起不來（設定錯、存檔壞、第二支被擋……） | 退 1，訊息說原因。已經擺的都拿掉：`running` 刪掉、每支行程的夾刪掉（`--dir` 的改回原本的權限）。`.aos/agent/` 這個夾如果是這次建的，會留著（空的）。 |
+| `ctl cancel`、`ctl.in` 的 cancel | 只停目前這輪。做過的留下，加說明；排隊的照做。 |
+| kill -9 | 沒存的對話沒了。shell 工具在跑的指令連它開的所有程式都死掉。留下來的：`running`（內容是死掉那支的，沒人鎖）、`proc`（指到已經不在的 `/proc/<PID>`；PID 之後被別的程式拿去用，就指到別人）、`use`（指到留下來的每支行程的夾，裡面有舊的 `sock` 和管道，夾是 0500）。這時叫 `./.aos/agent/use/ask` 退 3（`left over from a dead agent`）。 |
+| kill -9 之後在同一個夾再起（怎麼起都行） | 發現 `running` 沒人鎖，就接手：清掉內容、寫自己的、換掉兩個連結（stderr：`taking over ...`）。舊的每支行程的夾被清掉（stderr：`removed ..., left by an agent that is gone`）。讀不讀存檔照「起來時怎麼決定」。 |
+| 留下的每支行程的夾，誰來清 | 任何一支用預設位置的 agent 起來時，看 `aos/proc/` 底下每一個 `<PID>`：沒人鎖著就是留下的（活著的 agent 一定鎖著自己的夾），而且裡面有 `.aos/agentd` 記號或是空的，就刪掉。不是 agentd 擺的（沒記號又不空）不動，stderr 說一聲。 |
 | 在等答案時 agent 死了 | `ask` 退出碼 4，印清楚的訊息。 |
-| 同一個資料夾起第二支 | 第二支不起，說已經有人在跑（帶 pid）。 |
-| agent 沒在跑時 `echo x > bob/say.in` | 正常停過：`Permission denied`，什麼都沒造出來。kill -9 過：管道還在，寫的人卡在 open，直到 agent 再起來（起來後那句會收到）。 |
+| 同一個夾起第二支 | 見「同一個夾起第二支」。 |
+| 同一個 `--dir` 從別的夾起第二支 | 不起，說 `owned by a running agent (pid N)`（跟以前一樣）。 |
+| agent 沒在跑時 `echo x > use/say.in` | 正常停過：`use` 已經刪了，`No such file`。kill -9 過：管道還在，寫的人卡在 open，直到下一支用預設位置的 agent 起來清掉那個夾：清之前先把管道開來讀一下再關，卡著的 open 就回來，接著寫入失敗（`Broken pipe`），那句沒送到。`--dir` 的夾照舊：正常停過是 `Permission denied`，kill -9 過要等 agent 在同一個 `--dir` 再起來。 |
 
 ## 夾裡有什麼
 
 | 檔 | 行數 | 是什麼 |
 |---|---|---|
-| `agentd.py` | 2069 | agent 本身：起夾（記號、權限、上鎖、工具、decl、存檔夾、`sock`、管道）、讀回存檔、HTTP 腦（asyncio streams，http／https、Content-Length／chunked／讀到關）、socket 迴圈、排隊、四個模型工具、save／load／autosave、cancel、收尾 |
-| `shellguard.py` | 153 | 第四輪新加。shell 工具的守門：subreaper、用預設訊號跑 `/bin/sh -c`、收尾時沿 `/proc` 殺光子孫、在 fd 3 回報 |
-| `bobtool.py` | 218 | 工具的樣板；agentd 起來時抄成 `say`、`ask`、`ctl`、`history.out`、`state.out`（改 `TOOL` 那行和第一行），權限 0500。第五輪：`ctl save|load DIR` 的相對 DIR 先換成絕對路徑再送、用法說明 |
-| `fakellm.py` | 177 | 測試用的假 `/chat/completions`：照最後一句話裡的字決定回什麼。第五輪沒改 |
-| `test_agentd.py` | 1949 | 60 項單元測試 |
-| `e2e.py` | 319 | 端到端：agent 和 `fakellm.py` 各自一支行程；量一輪、一次 save、autosave、閒置、延遲，並檢查（不合就退 1）。第五輪：agent 起在 `ws/`（不給 `--ws`）；「一次 save」的檢查不再算 `/tmp`、家目錄裡別的程式的事件 |
-| `real.py` | 198 | 接真的模型的煙霧測試（要自己叫；約 10 次問腦；`--steps 2` 只跑一部分）。第五輪加 4b：存到第二個夾、第二支 agent `--load` 讀它 |
-| `run.py` | 110 | 一次跑完：單元測試、同一支程式裡的延遲、（`--e2e`）端到端。第五輪只改暫存夾名和 `cwd=` |
+| `agentd.py` | 2571 | agent 本身：工作區的 `.aos/agent/`（`running`、`proc`、`use`、上鎖、接手）、每支行程的夾（預設位置、清留下的、記號、權限、上鎖、工具、decl、`sock`、管道）、`--def`、起來的規則和優先序、讀回存檔、HTTP 腦、socket 迴圈、排隊、四個模型工具、save／load／autosave、cancel、收尾 |
+| `shellguard.py` | 155 | shell 工具的守門：subreaper、用預設訊號跑 `/bin/sh -c`、收尾時沿 `/proc` 殺光子孫、在 fd 3 回報。第六輪修了一個競爭（指令結束後等訊號那段改成每 50 ms 看一次；見「先講結論」） |
+| `bobtool.py` | 218 | 工具的樣板；agentd 起來時抄成 `say`、`ask`、`ctl`、`history.out`、`state.out`。第六輪沒改（它本來就解開 symlink 找自己在哪，所以從 `use/` 叫也行） |
+| `fakellm.py` | 177 | 測試用的假 `/chat/completions`。第六輪沒改 |
+| `test_agentd.py` | 2407 | 68 項單元測試 |
+| `e2e.py` | 334 | 端到端：agent 和 `fakellm.py` 各自一支行程。第六輪：agent 起在 `ws/`、不給 `--dir`，`XDG_RUNTIME_DIR` 指到 run 夾裡的 `xdg/`；工具從 `ws/.aos/agent/use/` 叫；事件分成每支行程的夾（bob）、`.aos/agent`、run 夾其他地方；停下後驗每支行程的夾刪掉了、`.aos/agent` 只剩 `saved.jsonl` |
+| `real.py` | 245 | 接真的模型的煙霧測試（要自己叫；約 11 次問腦）。第六輪：三個工作區 `ws/`、`ws2/`、`ws3/`，都不給 `--dir`；環境裡不放位址和模型（第一次起用選項給）；第 4 步改成 kill -9 後光起；加第 6 步 `--def` |
+| `run.py` | 110 | 一次跑完：單元測試、同一支程式裡的延遲、（`--e2e`）端到端。第六輪只改暫存夾名 |
 | `inowatch.py` | 51 | inotify 監看（ctypes），沒改 |
-| `results/round5-run-1.txt`、`round5-run-2.txt` | | 第五輪兩次 `python3 run.py` |
-| `results/round5-e2e-1.txt` | | 第五輪 `python3 run.py --e2e`（改了 e2e 的一個檢查之後那次） |
-| `results/round5-e2e-0-outside-noise.txt` | | 第五輪第一次 `--e2e`：單元測試過、e2e 的「一次 save」檢查被 `/tmp` 裡別的程式的事件弄壞（見「沒驗到」） |
-| `results/round5-real.txt` | | 第五輪接真的模型 |
-| `results/round4-*`、`round3-*`、`round2-*`、`run-*`、`e2e-3.txt`、`turn-kernel-ops.txt` | | 前幾輪的，當歷史 |
+| `results/round6-run-1.txt`、`round6-run-2.txt` | | 第六輪兩次 `python3 run.py` |
+| `results/round6-e2e-1.txt` | | 第六輪 `python3 run.py --e2e` |
+| `results/round6-real.txt` | | 第六輪接真的模型 |
+| `results/round5-*`、`round4-*`、`round3-*`、`round2-*`、`run-*`、`e2e-3.txt`、`turn-kernel-ops.txt` | | 前幾輪的，當歷史 |
 
-agentd.py 比第四輪（1862 行）多約 200 行：存檔夾的檢查（`open_save_dir`）、讀存檔搬成一個函數（`read_save`）、`ctl load`、`save DIR`、起來的 `--save-dir`／`--load`／`--no-load`、description 變長；拿掉 `--ws`、`--max-rounds`、`round_cap`。
-
-第四輪比第三輪（1610 行）多約 250 行：HTTP 用戶端的轉址、路徑編碼、遮 key、沒長度的回覆（約 70 行）；起夾的記號、symlink、chmod 驗證、起來到一半的訊號（約 80 行）；shell 工具改成跟守門講話、照實寫結果（約 60 行，舊的守門 sh 和找行程組的函數拿掉了）；autosave 退避、取消時照位置補結果、拿掉 key。
+agentd.py 比第五輪（2069 行）多約 500 行：`--def`（約 70 行）、每支行程的夾的預設位置與清留下的（約 110 行）、工作區的 `.aos/agent/`（上鎖、接手、連結、收掉，約 150 行）、起來的規則與優先序（約 40 行）、description、`--help`；拿掉 bob 夾裡的 `save/` 和讀第二輪舊存檔的那段。
 
 ## 測試與數字
 
@@ -213,86 +267,75 @@ agentd.py 比第四輪（1862 行）多約 200 行：存檔夾的檢查（`open_
 
 ```
 cd proto9/experiments/agent-sock-1202
-python3 run.py            # 單元測試＋延遲，約 80 秒
-python3 run.py --e2e      # 再加端到端，約 2 分半；不用 AOS home
+python3 run.py            # 單元測試＋延遲，約 2 分鐘
+python3 run.py --e2e      # 再加端到端，約 3 分半；不用 AOS home
 python3 real.py --llm-url http://localhost:4000/v1 --model chatgpt-gpt-6-luna   # 真的模型，約 11 次問腦
 ```
 
-單元測試的暫存夾放在系統的暫存目錄（`$TMPDIR`，通常 `/tmp`）下的 `agentd-tests-UID/`，要放別處就設 `AGENTD_TEST_TMP`。`run.py` 的延遲量測和 `e2e.py` 預設放 `~/.aos/scratch/agent-sock-1202/round5/`，可用 `AGENTD_SCRATCH` 換。
+單元測試的暫存夾放在系統的暫存目錄（`$TMPDIR`，通常 `/tmp`）下的 `agentd-tests-UID/`，要放別處就設 `AGENTD_TEST_TMP`。單元測試把 `XDG_RUNTIME_DIR` 設成那底下的一個暫存夾（自己的行程和它起的 agent 都是），跑完刪掉；不碰真的 `$XDG_RUNTIME_DIR`。`run.py` 的延遲量測、`e2e.py`、`real.py` 預設放 `~/.aos/scratch/agent-sock-1202/round6/`，可用 `AGENTD_SCRATCH`（`real.py` 用 `--run`）換。
 
-### 單元測試（60 項；`run.py` 兩次、`run.py --e2e` 裡一次，三次都全過）
+### 單元測試（68 項；`run.py` 兩次、`run.py --e2e` 裡一次，三次都全過）
 
-第五輪改的：
+第六輪改的：
 
-- 測試裡起 agent 不再給 `--ws`，改成用子行程的 cwd（同一支程式裡的用 `Agent(cwd=...)`）。
-- `test_failed_turns_keep_their_work`：以前是「到上限（`round_cap`）失敗＋腦回錯」；現在沒有上限，改成「3 次工具之後腦回錯」，驗失敗的輪留下做過的事和說明、之後照常。
-- `test_say_ask_ctl_tools`：`ctl save now` 現在是存到 `./now`，不再算壞指令；改用 `ctl dump now`。錯誤訊息改成 `save [DIR], load [DIR], dump, ...`。
-- 佈局：description 要有 `save [DIR]`、`load [DIR]`、`--save-dir`、`no limit`、`cwd in ctl state`。
+- 大部分舊測試照舊用 `--dir 暫存夾/bob`（固定位置那種），工作區是暫存夾本身，所以存檔在 `暫存夾/.aos/agent/saved.jsonl`。測試開始時 `chdir` 到暫存夾，不給 cwd 的 `Agent()` 也不會在 repo 裡建 `.aos/`。
+- 存檔的位置、回的檔名（`.aos/agent/saved.jsonl`）、`ctl state` 的 `save_dir` 照新的改；bob 夾的清單拿掉 `save`；停下後驗 `.aos/agent` 只剩 `saved.jsonl`；起不來時驗沒留下 `running`。
+- `test_half_written_broken_and_old_format_save_files`：第二輪舊存檔那段（相容的程式拿掉了）換成「格式 1 的存檔起來時不起、`ctl load` 回 `load_failed`，訊息說是舊格式」。
+- `test_second_instance_refused`：同一個工作區起第二支，現在擋下它的是 `.aos/agent/running` 的鎖（訊息帶名字、pid、從何時）；另外驗同一個 `--dir` 從別的夾起，照舊是 `owned by a running agent (pid N)`。
+- `test_zero_file_ops_across_turns`：多看工作區的 `.aos/agent`，也是 0 個事件、快照不變。
+- `test_save_kill_restart_restores`：save 的事件改看 `.aos/agent`（暫存檔＋改名，跟以前一樣）。
+- 佈局：description 多驗 `proc_start`、`use/ask`、`--agent-dir`、`"aos_agent_save": 2`、`never the API key`。
 
-第五輪新加的 7 項（`TestRound5`）：
+第六輪新加的 8 項（`TestRound6`，都不給 `--dir`，agent 起在 `work/`）：
 
-- 工具在 cwd 做事：agent 的 cwd 是 `work/`，叫的人在 `/`；`SH:pwd` 印的是 `work/`、`write` 寫進 `work/`；`ctl state` 的 `cwd` 對；`--ws`、`--max-rounds` 現在退 2；`agentd.py` 裡沒有 `round_cap` 這個字。
-- 沒有上限：假腦連要 60 次工具才回答，這輪做完（61 次問腦）；另一支 agent 的腦永遠要工具，等 `rounds` 過 100 後 `ctl cancel`，回 `cancelled`、問的人拿到 `cancelled`、之後腦不再被叫、`rounds` 回到 `null`、對話最後是說明。
-- 存到別處、讀回來：`ctl save DIR` 建出 0700 的夾和 0400 的檔、預設存檔夾沒動、`dirty` 還是 `true`、`last_save` 指到 DIR；再問一句（沒存）後 `ctl load DIR`，回的字說丟掉了沒存的、對話跟存的時候一樣、`dirty` 是 `true`；之後的編號不重複；`ctl save`（預設）清掉 `dirty`、DIR 的那份不變；`ctl load`（預設）之後 `dirty` 是 `false`；`save bob/save/.` 當成預設的。
-- 忙的時候不收、壞的存檔不動：一輪在想＋一則在排隊時，socket、工具、`ctl.in` 的 load 都回 `busy`（`ctl.in` 記在 `pipes.last_problem`）；讀壞的存檔（第 2 行不是 JSON）、空夾、不存在的夾、symlink 的夾、別人可寫的夾，都回 `load_failed`、說 `nothing changed`、dump 前後一樣；存到 symlink 的夾、別人可寫的夾、上一層不在的夾，都回 `save_failed`，symlink 指到的夾沒被寫。
-- 相對路徑：agent 的 cwd 和叫的人的 cwd 不同；工具的 `ctl save rel` 存到叫的人那邊；`ctl save "sp  ace dir"`（兩個空白）照原樣；socket 的 `save rel2` 存到 agent 那邊；`ctl.in` 的 `save my dir` 存到 agent 那邊的 `my dir/`；工具的 `ctl load rel`、`ctl.in` 的 `load rel2` 都讀得回來；`ctl load ""` 退 2。
-- 起來的選項：`--save-dir saves`（相對）→ `save_dir` 是絕對路徑、bob 夾裡沒有 `save/`、新建的夾是 0700、`ctl save` 寫到那裡；再起讀得回來且 `dirty` 是 `false`；加 `--no-load` 從空的開始；`--load saves --autosave 1`（預設存檔夾是空的 `bob/save/`）讀得回來、`dirty` 是 `true`、autosave 把它寫進 `bob/save/`；`--load` 不存在的夾、沒有存檔的夾退 1；`--load` 跟 `--no-load` 一起退 2；`--save-dir` 是 bob 夾本身退 1；`--save-dir`、`--load` 給 symlink 都退 1，bob 夾權限改回 0500。
-- `ctl save DIR` 之後 autosave 照樣寫預設存檔夾：開 autosave 1 秒，問一句、立刻存到別處（`dirty` 還是 `true`），1 秒後 autosave 寫進 `bob/save/`；`saves` 2、`autosaves` 1、`last_save` 是預設那份；再問一句，autosave 再寫；別處那份只有第一句。
+- 起來的規則與優先序：①什麼都沒給、沒存檔 → 名字 `agent`、內建系統提示、模型照環境變數；存檔的 `def` 對，key 不在存檔裡。②選項（名字、模型、系統提示檔、autosave）蓋過存檔和環境，存檔照讀。③什麼都沒給 → 回來的是②那支（名字、系統提示、模型、autosave 都對），環境變數的模型蓋不過存檔的。④只給 `--def` → 新的一支、不讀存檔、stderr 說了、存檔沒被動。⑤`--def`＋`--model` → 選項贏。⑥只給 `--load` → 定義照那份存的、`dirty` 是 `true`。⑦`--def`（只有名字、模型）＋`--load` → 名字、模型照 `--def`，系統提示和 autosave 照存檔。⑧`--no-load` → 空的、設定照環境和內建。stderr 從頭到尾沒有 key。
+- `--def` 的兩種形式和錯：資料夾＋宣告（宣告第一行 `conf/agent.json`，第二行不讀；`system_file` 照定義檔所在的夾找；相對的 `--def ../defdir` 照 cwd 算）→ 名字、模型、autosave、系統提示都對，存檔記的是檔裡的系統提示全文。沒有宣告的夾、不認得的鍵、`system` 和 `system_file` 都給、`system_file` 不在、autosave 0.5、型別錯、不是物件、不是 JSON、檔不在、宣告指到不在的檔：都退 1、說原因、沒有 traceback；`.aos/agent` 裡什麼都沒多。
+- 記號、連結、正常停：`proc_dir` 是 `XDG/aos/proc/<PID>`；`.aos/agent` 裡是 `proc`、`running`、`use`；`proc` 指到 `/proc/<PID>`、`use` 指到 `proc_dir`；`running` 的五個欄位都對（`proc_start` 跟 `/proc/<PID>/stat` 一樣）；`proc/status` 讀得到 `Pid:`；`.aos`、`.aos/agent`、`XDG/aos`、`XDG/aos/proc` 都是 0700，`running` 0600，每支行程的夾 0500；從工作區跑 `./.aos/agent/use/ask`、`use/ctl state`、`use/ctl save`、寫 `use/say.in` 都行；`use/ctl stop` 之後 `.aos/agent` 只剩 `saved.jsonl`，每支行程的夾不在了。
+- kill -9 後在同一個夾光起：kill 之後 `running` 還在（是舊 pid）、`proc` 懸空、`use` 指到留下的夾（裡面有 `sock`）、`use/state.out` 退 3；一個寫的人卡在舊的 `say.in` 上。光起之後：讀回存檔、兩個連結和 `running` 換成新的、舊的夾被刪、另放的一個「死掉的 PID」的夾（有記號）被刪、一個被別的行程鎖著的夾留著、一個沒記號又不空的夾留著（stderr 說了）；卡著的寫的人拿到 `BrokenPipeError`（沒有一直卡住）；stderr 有 `taking over`、`removed ...`。
+- 同一個夾的第二支（不在終端機上）：不起、訊息照上面寫的、沒有多建每支行程的夾；`--agent-dir .aos/agents/second` 起得來，兩支同時回話，各存各的（`.aos/agent/saved.jsonl`、`.aos/agents/second/saved.jsonl`）；`.aos/agents` 是 0700；第三支用同一個 `--agent-dir` → 不起（`is taken`）；兩支都停下後各自只剩 `saved.jsonl`；再用 `--agent-dir .aos/agents/second` 起，讀回的是第二支的對話。
+- 第二支在終端機上（pty）：印出第一支是誰、問 `Use .aos/agents/bee/ for this agent instead? [y/N]`；答 `n` → 退 1、`not started`、沒建 `.aos/agents`；答 `y` → 起在 `.aos/agents/bee/`；再一支同名的答 `y` → `is taken too`、退 1。
+- 每支行程的夾放哪：沒有 `XDG_RUNTIME_DIR` → `TMPDIR/aos-<uid>/proc/<PID>`，兩層都 0700，stderr 說原因，停下後刪掉；`XDG_RUNTIME_DIR` 是 0777 的夾 → 也改放 fallback、那個夾沒被動；`aos-<uid>` 改成 0755 → 不起（`is not yours alone`）、沒留 `running`；`aos-<uid>` 是 symlink → 不起、指到的夾沒被動。
+- 一輪 0 個檔案動作（預設位置）：2 輪各 2 次問腦＋1 次 shell（工具從 `use/` 叫）、1 輪直接 socket、1 句 `use/say`、`ctl state`、`ctl dump`、`history.out`、`state.out`；每支行程的夾和 `.aos/agent` 的 inotify 事件都是 0、快照不變。
 
-第四輪的單元測試（當歷史）。改的：
+第五輪、第四輪新加的測試（`TestRound5`、`TestRound4`）照留，內容見 git 裡第五輪的 README。
 
-- 佈局：多驗 `.aos/agentd` 記號（0400、內容）。
-- 測試用的暫存夾改用 `tempfile`；`leftovers()` 除了看命令列，也看工作目錄在不在測試夾裡，所以 tearDown 一定清得掉測試開的程式。`setsid sleep` 那項改成 `addCleanup` 清（斷言失敗也清得到）；那項現在驗的是 `setsid` 開的也被殺了、`pgrep` 找不到。
-- 對時間敏感的三項放寬：三個並排的 `ask` 改成等每個 `queued` 回來再送下一個、模型慢到 2 秒；問腦時 `ctl state` 的上限從 0.2 秒放到 1.5 秒（模型 4 秒）；autosave 那項改用 1 秒和 5 秒的間隔（不再有 0.3 秒）。
-- 第二輪的舊存檔：改成驗「不讀、stderr 說一次、檔不動」。
-- 先放東西再起的幾項（舊 sock、`sock` 不是 socket、留下的管道）先放記號，模擬 agentd 擺過的夾。
+### 數字（第六輪；`results/round6-e2e-1.txt`，假的 HTTP 端點）
 
-第四輪新加的 14 項：
-
-- M1：不空、沒記號的夾（含自己的 `say`、`.aos/decl/aos/description`）不起，整棵快照與權限完全不變；symlink 與斷掉的 symlink 不起，指到的夾不動；空的夾可以用，會有記號，之後再起認得。
-- M2：一次 9 個 shell 呼叫——前景的 `timeout 4000 sleep`（`timeout_s` 1）、`bash -c 'set -m; … &'`、Python `start_new_session`、Python `setpgid`、`setsid -f`、兩層 fork、`SigIgn` 全 0、指令 `kill -TERM $PPID`（`killed`）、指令 `kill -KILL $PPID`（`warning`、沒有「killed」）；之後 `pgrep` 一個都沒有。前景 `timeout 4000 sleep` 在 `ctl cancel`、`ctl stop`、agent 被 SIGKILL、agent 收到 SIGHUP 四種情況下都死。
-- M3：端點在 401 裡帶回 key；問的人看到 `Bearer ***`；指令的環境沒有 key、`/proc/<agent>/environ` 裡是一串 `*`；`ctl state`、dump、存檔、之後送給模型的請求、stderr 都沒有 key。
-- 小問題：`timeout_s` 是 `"1"` 照用、`"soon"` 和 `[1]` 回 `error:`；同一個 id 兩次、三個呼叫跑到第 2 個時 cancel，補的結果按位置對上（形狀與送給模型前的檢查都對）；跑工具時 stop（開著 autosave）、重起，對話形狀對、下一次問腦的訊息合法；夾名與 `--name` 有 `\xff` 照起、沒有 traceback、名字變成替代字；最後的 chmod 失敗（退 1、沒留 `sock` 與管道）和 chmod 沒效（照起、stderr 警告、`dir_read_only: false`）；擺夾到一半 SIGTERM（退 1、收乾淨、沒有 traceback）、擺好還沒服務時 SIGINT（退 0、收乾淨）；收尾做完才到的 stop 也拿到最後一行；autosave 寫不進去時 5 秒內只試 2 次（1 秒、3 秒，下一次在 7 秒）、修好後存成功；`autosave 0.5` 不收。
-- HTTP：301 帶 Location、100 Continue、`--llm-url` 寫到 `/chat/completions/` 照用、路徑有空白與 `ü` 會編碼；沒長度又不關連線 2 秒內收完；讀到關超過 64 MiB 擋下；回到一半被 RST；一次一個位元組慢慢滴、1 秒逾時照樣 1.5 秒內結束；`localhost` 只在 `::1` 有人聽時接得上。
-
-### 數字（第五輪；`results/round5-e2e-1.txt`，假的 HTTP 端點）
-
-| 項目 | 第五輪（e2e-1／e2e-0） | 第四輪 | 第三輪（e2e-1／e2e-2） |
+| 項目 | 第六輪 | 第五輪（e2e-1／e2e-0） | 第四輪 |
 |---|---|---|---|
-| 一輪（2 次問腦＋1 次工具）：bob 夾／run 夾其他地方的 inotify 事件 | 0／0 | 0／0 | 0／0 |
+| 一輪（2 次問腦＋1 次工具）：每支行程的夾／`.aos/agent`／run 夾其他地方的 inotify 事件 | 0／0／0 | 0／（沒有）／0 | 0／（沒有）／0 |
 | 一輪：agent 的 write_bytes | 0 | 0 | 0 |
-| 一輪所花時間 | 0.103／0.138 s | 0.155 s | 0.062／0.055 s |
-| 一次 `ctl save`：bob 夾動作（事件），全在 `save/` | 1（6） | 1（6） | 1（6） |
+| 一輪所花時間 | 0.111 s | 0.103／0.138 s | 0.155 s |
+| 一次 `ctl save`：檔案動作（事件），全在 `.aos/agent` | 1（6） | 1（6），在 `bob/save` | 1（6） |
 | autosave 5 秒、一輪＋7 秒：存了幾次 | 1 | 1 | 1 |
 | 閒著 30 秒：CPU／執行緒／起的程式 | 0 ns／1／0 | 0 ns／1／0 | 0 ns／1／0 |
-| `say.in` 寫入 → 這輪開始（n=10）中位數 | 1.11／1.56 ms | 1.39 ms | 1.23／1.26 ms |
-| `ask` 工具，假端點（n=10）中位數 | 63.9／67.4 ms | 54.8 ms | 51.1／66.0 ms |
-| `ask` socket 直接（n=50）中位數 | 8.64／7.72 ms | 4.24 ms | 5.67／6.21 ms |
-| `ctl state` socket 直接（n=50） | 0.54／0.32 ms | 0.35 ms | 0.56／0.49 ms |
+| `say.in` 寫入 → 這輪開始（n=10）中位數 | 0.93 ms | 1.11／1.56 ms | 1.39 ms |
+| `ask` 工具（經過 `use/`），假端點（n=10）中位數 | 52.1 ms | 63.9／67.4 ms | 54.8 ms |
+| `ask` socket 直接（n=50）中位數 | 5.15 ms | 8.64／7.72 ms | 4.24 ms |
+| `ctl state` socket 直接（n=50） | 0.35 ms | 0.54／0.32 ms | 0.35 ms |
 
-第五輪沒有動到一輪、存檔、閒著的路（只多了 `rounds` 的計數），數字跟第四輪同一個量級。e2e-1 跑的時候我同時在跑 `real.py`（另一支 agent 問真的模型），延遲那幾項可能被拖慢一點；e2e-0 沒有。`ask` socket 從約 4 ms 變約 8 ms 只量了這兩次，沒有追。
+第六輪 e2e 的每支行程的夾在 run 夾裡的 `xdg/`（硬碟上），不是真的 tmpfs；數字是在那裡量的。一輪、存檔、閒著的路沒有改，數字跟第五輪同一個量級。
 
-第四輪：一輪變慢約 0.1 秒是 shell 工具多起一支 Python 守門、收尾時再等它回報；審查探針裡單獨量 `echo` 是 0.02 → 0.04 秒。e2e 只跑了一次，0.155 秒這個數沒重複量過。
+同一支程式裡的假腦（`run.py` 的 bench，`--dir` 那種；第六輪 run-1／run-2／e2e 裡那次）：ask socket 1.08／0.58／0.70 ms、ask 工具 58.2／56.0／45.7 ms、state socket 0.32／0.70／0.44 ms、讀 `state.out` 56.7／52.9／45.8 ms、寫 `say.in` 0.24／0.22／0.18 ms。
 
-同一支程式裡的假腦（`run.py` 的 bench，第五輪 run-1／run-2）：`ask` socket 0.39／0.71 ms、`ask` 工具 47.5／51.0 ms、`state` socket 0.51／0.32 ms、`state.out` 工具 44.8／54.8 ms、`say.in` → 這輪開始 0.23／0.21 ms。第四輪：`ask` socket 0.47／0.79 ms、`ask` 工具 50.4／46.4 ms、`state` socket 0.27／0.29 ms、`state.out` 工具 52.7／56.4 ms、`say.in` → 這輪開始 0.20／0.25 ms。
+### 接真的模型（`results/round6-real.txt`）
 
-### 接真的模型（`results/round5-real.txt`）
-
-localhost:4000，chatgpt-gpt-6-luna，沒有 API key。agent 起在 `ws/` 裡（它的 cwd），不再給 `--ws`。第五輪多了 4b。共 10 次問腦，7 步全過。
+localhost:4000，chatgpt-gpt-6-luna，沒有 API key。三個工作區都不給 `--dir`，每支行程的夾放在這次 run 自己的 `xdg/`。環境裡沒有 `OPENAI_BASE_URL`、`AOS_AGENT_MODEL`：第一支用 `--name bob --llm-url … --model …` 起，之後光起的那支只能從存檔拿到位址和模型。8 步全過，共 11 次問腦。
 
 | 步驟 | 過了嗎 | 時間 | 問腦次數 | 模型的回答 |
 |---|---|---|---|---|
-| 1 直接問（「Reply with exactly one word: pong」） | 過 | 2.30 s | 1 | `pong` |
-| 2 要 shell 跑 `uname -r` | 過 | 2.94 s | 2 | `6.6.114.1-microsoft-standard-WSL2` |
-| 3 write 建 note.txt 再 read（沒說在哪，就落在 cwd） | 過 | 4.09 s | 3 | `hello from bob`；`ws/note.txt` 有那一行 |
-| 4 save → kill -9 → 重起 → 問剛才 `uname -r` 印了什麼 | 過 | 1.86 s | 1 | `6.6.114.1-microsoft-standard-WSL2`（讀回 3 輪 12 則） |
-| 4b（第五輪新加）`ctl save <run>/save2` → 在另一個夾 `bob2/` 起第二支 agent，`--load <run>/save2` → 問第二支「剛才用 write 建的檔叫什麼、裡面是哪一行」 | 過 | 2.26 s | 1 | `` `note.txt` — `hello from bob` ``；第二支讀回 4 輪 14 則、`dirty` 是 `true`、`save_dir` 是 `bob2/save`、`ctl stop` 退 0 |
-| 5a 叫它寫長文，1 秒後 `ctl cancel` | 過 | 0.00 s | 1 | 問的人拿到 `cancelled`；對話留下說明 |
-| 5b 再叫它寫長文，1 秒後 `ctl stop` | 過 | 0.07 s | 1 | 退出碼 0；問的人拿到 `stopped` |
+| 1 只問一句 | 過 | 1.70 s | 1 | `pong` |
+| 2 shell 工具 | 過 | 2.86 s | 2 | `6.6.114.1-microsoft-standard-WSL2`（跟這台 `uname -r` 一樣） |
+| 3 寫檔再讀回 | 過 | 4.39 s | 3 | `hello from bob` |
+| 4 存檔、kill -9、光起、問之前的事 | 過 | 1.85 s | 1 | `6.6.114.1-microsoft-standard-WSL2` |
+| 4b 存到別的夾、第二支 `--load` | 過 | 1.66 s | 1 | The file was `note.txt`, and it contained `hello from bob`. |
+| 5a 問腦時 `ctl cancel` | 過 | 0.00 s | 1 | 問的人拿到 cancelled |
+| 5b 問腦時 `ctl stop` | 過 | 0.03 s | 1 | 結束碼 0，問的人拿到 stopped |
+| 6 用 `--def` 檔起 | 過 | 1.59 s | 1 | `deffy` |
 
-4b 跑的時候第一支 agent 還開著；第二支只認得第一支存下來的那份（第 1～4 步的對話），所以答得出來就表示 `--load` 真的把別的資料夾的存檔讀進來了。
+第 4 步 kill -9 之後 `.aos/agent` 裡留著 `proc`、`running`、`saved.jsonl`、`use`；光起的那支（沒有任何選項）讀回 3 輪 12 則、名字 `bob`、模型和位址照存檔，`proc` 換成新的 PID，舊的每支行程的夾被刪。答得出之前 `uname -r` 印的字，表示對話也回來了。第 6 步停下後 `.aos/agent` 是空的（沒存過、autosave 關）。跑完後這次 run 的 `xdg/aos/proc/` 是空的。
 
-第四輪的（`results/round4-real.txt`）六步也全過，9 次問腦。
+第五輪的（`results/round5-real.txt`）7 步全過，10 次問腦。
 
 ## 第二次審查的問題，修前修後
 
@@ -335,164 +378,162 @@ q9（起不來時夾的權限有沒有改回去）前後一樣，都對。q1 其
 
 ## 【擬】（brief 沒說、我自己定的，請看）
 
-第五輪新加或改過的：5、7、47、50、62、63、71，和新的一段 72～88（「第五輪」）。標「第四輪」的是第四輪的。brief 自己標【擬】的也列在這裡，讓你一起看。第五輪 brief 寫的細項（save DIR 是另存一份、load 忙時不收、壞的不動、`--load`／`--save-dir`／`--no-load`、相對路徑怎麼算、`ctl.in` 的 DIR 是剩下的整行）全照做，也都算【擬】。
+第六輪新加或改過的：1、3、13、19、47、49（拿掉）、50、71、74、77、85、87，和新的一段 89～114（「第六輪」）。標「第四輪」「第五輪」的是那一輪的。brief 自己標【擬】的也列在這裡：fallback 到 `/tmp/aos-<uid>/proc/<PID>/`（我改成跟著 `TMPDIR`，見 96）、清留下的每支行程的夾、`--def` 不認得的鍵不起、`--agent-dir` 這個選項名、`.aos/agent/` 建成 0700。使用者 12-02 定的大方向（cwd 是工作區、本體是 `/proc/<PID>`、`.aos/agent/` 與 `running`、`proc`／`use` 兩個連結、每支行程的夾預設在 `$XDG_RUNTIME_DIR/aos/proc/<PID>/`、起來的四種情況、`--def` 是檔或夾、存檔記定義、同夾第二支）照做；細節（thinking 裡 eca-aos 標【擬】的那些）也都照 brief 做，一樣算【擬】。
 
 **起法與結構**
 
-1. 起法是 `agentd.py --dir DIR [選項]`，前景跑，log 寫 stderr（只有起、停、讀回、失敗的輪、存檔失敗、管道問題幾行），不自己變背景。寫 stderr 失敗就算了；但 stderr 如果是一條塞滿沒人讀的管道，寫的那一下會卡住。
-2. 用 asyncio、一條執行緒。問腦是 HTTP，在這條執行緒裡做；shell 是子行程。等它們時 socket、管道照樣處理。
-3. 「已經有人在跑」用 flock 鎖 bob 資料夾本身判斷，不另外放鎖檔。拿到鎖時，留下來的 `sock` 一定是死掉的那支的，直接刪；`sock` 不是 socket 就不碰、報錯。
-4. `sock` 綁的時候先把 umask 設成 177，不會有一瞬間是開的。listen backlog 511。
-5. （第五輪改，使用者定的）一輪問腦幾次不設上限，沒有 `round_cap`。腦回錯就讓這輪失敗（`brain_error`），不重試。
-6. 送給腦的是：系統提示＋全部結束了的輪＋這一輪。不壓縮、不截短（見「已知限制」）。
-7. 模型工具：`shell`、`read`、`write`、`edit`。`read`／`write`／`edit` 只認一般檔、相對路徑照 agent 的 cwd 算（第五輪：沒有 ws 了）、不限範圍；`edit` 只改 UTF-8 檔。任何工具出錯都回 `error: …` 給模型，不讓整輪失敗。參數是空字串當成 `{}`。
-8. 工具是 `bobtool.py` 的抄本，改 `TOOL` 那行；第一行換成 `#!<agent 用的 python> -I`。每次起來時內容或權限不一樣才重寫；上次留下的 `.X.new` 起來時刪掉。
+1. （第六輪改）起法是 `cd 工作區 && agentd.py [選項]`，前景跑，log 寫 stderr（起、停、設定從哪來、讀回、接手、清掉留下的、失敗的輪、存檔失敗、管道問題），不自己變背景。寫 stderr 失敗就算了。
+2. 用 asyncio、一條執行緒。問腦是 HTTP，在這條執行緒裡做；shell 是子行程。
+3. （第六輪改）「已經有人在跑」：工作區那邊用 `.aos/agent/running` 的 flock；每支行程的夾用 flock 鎖夾本身（跟以前一樣，`--dir` 時擋同一個夾的第二支）。拿到夾的鎖時，留下來的 `sock` 一定是死掉的那支的，直接刪；`sock` 不是 socket 就不碰、報錯。
+4. `sock` 綁的時候先把 umask 設成 177。listen backlog 511。
+5. （第五輪，使用者定的）一輪問腦幾次不設上限。腦回錯就讓這輪失敗（`brain_error`），不重試。
+6. 送給腦的是：系統提示＋全部結束了的輪＋這一輪。不壓縮、不截短。
+7. 模型工具：`shell`、`read`、`write`、`edit`。相對路徑照 agent 的 cwd 算、不限範圍；`edit` 只改 UTF-8 檔。任何工具出錯都回 `error: …` 給模型。
+8. 工具是 `bobtool.py` 的抄本，改 `TOOL` 那行；第一行換成 `#!<agent 用的 python> -I`。
 9. 多一個 `--brain echo`，給人試用；單元測試用 `FakeBrain`。
-10. 叫 `ask` 的人中途斷線，那一輪照樣做完、留在記憶體，答案沒人收。
+10. 叫 `ask` 的人中途斷線，那一輪照樣做完。
 11. 收尾完、程式要退出時，再來的 SIGINT／SIGTERM／SIGHUP 不理。
-12. （第四輪）起來到一半收到 SIGINT／SIGTERM／SIGHUP：擺夾中就中斷、收乾淨、退出碼 1；擺好了還沒開始服務，就記下來，一開始服務就照正常停的路走，退出碼 0。
-13. （第四輪）`--name`、夾名裡的壞位元組，每個換成一個 U+FFFD；名字裡的換行換成空白。
-14. （第四輪）Python 低於 3.11 就不起，說要 3.11。
+12. （第四輪）起來到一半收到 SIGINT／SIGTERM／SIGHUP：擺夾中就中斷、收乾淨、退出碼 1；擺好了還沒開始服務，就照正常停的路走，退出碼 0。終端機上問要不要用 `.aos/agents/<名字>` 時按 Ctrl-C 也一樣。
+13. （第六輪改）名字的內建值：有 `--dir` 就是它的最後一段，不然是 `agent`。壞位元組換成 U+FFFD；換行換成空白。
+14. （第四輪）Python 低於 3.11 就不起。
 
-**夾**
+**每支行程的夾（以前的 bob 夾）**
 
-15. （第四輪）記號是 `.aos/agentd`，一般檔 0400，內容一行英文（見上）。放在 `.aos/` 底下，因為那裡本來就是給 aos 的東西；名字用程式名。
-16. （第四輪）夾是空的（或不存在）才算第一次用；這時第一件事就是建 `.aos/` 和記號，所以擺到一半失敗，下次還認得是自己的。
-17. （第四輪）不空又沒記號就不起，在改任何權限之前就擋。檢查記號時不跟 symlink（`.aos` 是 symlink 也算沒有）。
-18. （第四輪）`--dir` 最後一段是 symlink 就不起（`O_NOFOLLOW`），不幫忙解開。中間的 symlink 照跟。
-19. 夾本身擺好後 0500，停下後也留 0500。只在起來、停下時改 0700。起來失敗就改回原本的權限。
-20. （第四輪）最後改 0500 那一下失敗，就跟其他擺夾失敗一樣收（刪 `sock` 與管道、改回原本的權限、退 1）。改了但沒生效（有些檔案系統不理 chmod）：照起，stderr 寫一行警告，`ctl state` 的 `dir_read_only` 是 `false`。
-21. `.aos` 底下每一層資料夾都是 0500（起來寫 decl 時暫時 0700）。
-22. 既有的夾是 0755 也收（只擋別人能寫的），起來後變 0500。
-23. 收尾時用起來時開著的 dir_fd 刪 `sock` 和管道，所以夾被 chmod 000 或被改名，照樣刪得掉。
+15. （第四輪）記號是 `.aos/agentd`，一般檔 0400，內容一行英文。
+16. （第四輪）夾是空的（或不存在）才算第一次用；這時第一件事就是建 `.aos/` 和記號。
+17. （第四輪）`--dir`：不空又沒記號就不起，在改任何權限之前就擋。
+18. （第四輪）`--dir` 最後一段是 symlink 就不起。中間的 symlink 照跟。
+19. （第六輪改）夾擺好後 0500。預設位置的夾正常停時整個刪掉；`--dir` 的停下後留 0500。起來失敗：預設位置的刪掉，`--dir` 的改回原本的權限。
+20. （第四輪）最後改 0500 那一下失敗就跟其他擺夾失敗一樣收；改了沒生效就照起、警告、`dir_read_only: false`。
+21. `.aos` 底下每一層資料夾都是 0500。
+22. `--dir` 既有的夾是 0755 也收（只擋別人能寫的），起來後變 0500。
+23. 收尾時用起來時開著的 dir_fd 刪 `sock` 和管道。
 
 **socket 與工具**
 
-24. socket 上只有三種 op：`say`、`ask`、`ctl`（帶 `cmd` 字串，跟 `ctl` 工具的參數、`ctl.in` 的一行同一種寫法，同一個函數解析）。
-25. `dump` 在 socket 上一行一則 `{"dump": {...}}`，最後一行 `ok`；只印結束了的輪。
-26. `ctl` 各指令印的字：`save` → `saved N turns to save/saved.jsonl (B bytes)`；`autosave` → `autosave every N s (...)`／`autosave off`；`cancel` → `cancelled turn N`／`turn N is being cancelled`／`no turn in progress; nothing cancelled`；`stop` → `stopped`（有先存就加 `(saved first)`）；`state` → 一行 JSON；`dump` → JSONL。
-27. 編號接著存檔裡的 `next_id` 往下編。沒存就重起，編號可能跟丟掉的那些重複。
-28. 工具的選項只認最前面的；不認得的選項退 2，叫人用 `--`。
-29. 工具的退出碼多一個 5（自己這邊的問題），130 是 Ctrl-C。非 UTF-8 的參數或 stdin 算用法錯（2）。
-30. 送的東西超過 1 MiB：工具照送，agent 回 BadRequest 後關掉，工具印出來、退 1。
-31. 連上 30 秒沒送一行就關（brief 的【擬】）。
-32. （第四輪）收尾做完之後才讀到的 `stop`，連線還開著就回最後那一行（盡量，不保證）。
+24～32 同第五輪：三種 op；`dump` 一行一則；`ctl` 各指令印的字（`save` → `saved N turns to .aos/agent/saved.jsonl (B bytes)`）；編號接著存檔的 `next_id`；工具只認最前面的選項；退出碼 5、130；超過 1 MiB 照送；30 秒沒送一行就關；收尾後才到的 `stop` 也回最後一行。
 
 **HTTP 腦**
 
-33. `--llm-timeout` 預設 300 秒（brief 的【擬】），算整個呼叫。
-34. 送的內容只有 `model`、`messages`、`tools`、`stream: false`。標頭：`Host`、`User-Agent: agentd`、`Content-Type`、`Accept`、`Accept-Encoding: identity`、`Connection: close`、`Content-Length`，有 key 再加 `Authorization`。每次問腦開一條新連線。
-35. 主機名：IP 直接用；`localhost` 依序試 127.0.0.1、::1；其他名字在 agent 那條執行緒裡同步查 DNS。（第四輪）主機名不是 ASCII 就不起，叫人用 `xn--` 的寫法。
-36. https 用系統預設的 CA，一定驗憑證，沒有關掉驗證的選項。
-37. 回覆最大 64 MiB，標頭最多 64 KiB、200 行。1xx 回覆略過。
-38. （第四輪）3xx 不跟，錯誤訊息寫 `redirected to <Location>; agentd does not follow redirects (give that address with --llm-url)`。
-39. （第四輪）`--llm-url` 去掉結尾的 `/` 之後已經是 `…/chat/completions` 就照用，否則接上。路徑和 query 裡的空白、控制字元、非 ASCII 用 `%XX`（UTF-8）編碼；其他照原樣送。
-40. （第四輪）沒有長度（不是 chunked、沒有 Content-Length）的回覆：讀到伺服器關為止；但只要 0.2 秒沒有新資料、而且已經收到的是一份完整的 JSON，就算收完。只在安靜的時候試著解析，所以大回覆不會一直重解。
-41. 回的訊息怎麼收：`content` 是 list 就接起 text 的部分；`content` 空但有 `refusal` 就用它；`arguments` 是物件就轉成字串；沒有 `id` 就自己編一個；只留 `role`、`content`、`tool_calls`。沒內容也沒工具呼叫是 `brain_error`。
-42. （第四輪）遮 key：key 有設，就把回覆、錯誤訊息、`last_error`、`finish_reason` 等所有從 HTTP 來的字串裡的 key 換成 `***`；先遮再截短，所以不會留下半截。key 不管多短都遮（很短的 key 可能把一般文字裡同樣的字也換掉）。
-43. （第四輪）`OPENAI_API_KEY` 起來時讀一次，然後從環境拿掉（brief 的【擬】）；拿掉之前先把 agent 自己環境區塊裡那段值蓋成 `*`，因為 `/proc/PID/environ` 看的是那一塊，`unsetenv` 不會改它。用 `--brain echo` 時也照樣拿掉。
+33～43 同第四輪（逾時 300 秒、送的欄位與標頭、主機名、https、大小上限、3xx 不跟、路徑編碼、沒長度的回覆、怎麼收訊息、遮 key、key 讀一次後從環境拿掉）。
 
-**孤立代理字元**
+**孤立代理字元、失敗與取消的輪**
 
-44. 進門的地方（socket 的 text、模型的回覆、模型給的工具參數、讀回的存檔）一律把孤立代理字元換成替代字。編 JSON 的函數就算還是遇到，也改用 ASCII 跳脫，不會丟例外。
-
-**失敗、取消的輪**
-
-45. 失敗、`cancelled`、`stopped` 的輪都留在對話裡（brief 的【擬】）：先把還沒有結果的工具呼叫補一則 `error: no result: the turn ended before this call finished (it may have started)`，再加一則 assistant 訊息 `[agentd] Turn N ended without an answer: …`。（第四輪）哪些呼叫沒結果是照位置算的：最後一則 assistant 之後有 k 則工具結果，就是第 k＋1 個起都沒有（兩個呼叫同一個 id 也對得上）。
-46. `ctl cancel`（brief 的【擬】）：只停目前這輪，排隊的接著做；回覆最多等 5 秒等那輪真的停下，等不到回 `cancelling`。
+44～46 同第四輪。
 
 **存檔**
 
-47. 存檔在預設存檔夾的 `saved.jsonl`，0400；預設的 `bob/save/` 是 0700，起來時就建（權限不對就改回 0700）。存的設定只有 `autosave`。
-48. 寫法：暫存檔 O_EXCL|O_NOFOLLOW、寫完、fsync、改 0400、改名、再 fsync `save/`。全部用 dir_fd。
-49. （第四輪改）bob 夾裡第二輪留下的 `saved.jsonl` 不再讀（使用者不保留舊格式相容）；看到就在 stderr 說一次，不刪。
-50. 起來時存檔讀不懂就不起，訊息帶第幾行，叫人自己搬走或用 `--no-load`；夾的權限改回原樣。
-51. 手動 `save` 不管有沒有新東西都寫。save 在 agent 的那條執行緒裡同步做。
+47. （第六輪改）預設存讀的地方是工作區的 `.aos/agent/`（或 `--save-dir`）。存檔 0400。存的設定在第一行的 `def` 裡（見 102）。
+48. 寫法：暫存檔 O_EXCL|O_NOFOLLOW、寫完、fsync、改 0400、改名、再 fsync 夾。全部用 dir_fd。
+49. （第六輪拿掉）第二輪留在 bob 夾裡的 `saved.jsonl` 不再特別說一聲（相容的程式都拿掉了）。
+50. （第六輪改）起來時存檔讀不懂（含格式 1）就不起，訊息帶第幾行或格式，叫人搬走或用 `--no-load`（或 `--def`）；擺過的都拿掉。
+51. 手動 `save` 不管有沒有新東西都寫。
 
 **autosave**
 
-52. 「有新東西」只算結束了的輪（含失敗、取消的）。改 autosave 設定不算。
-53. 計時：從乾淨變成有新東西的那一刻起，排一個計時器；到了就存。乾淨的時候一個計時器都沒有。手動 save 會把等著的計時器取消。
-54. （第四輪）存失敗之後，下一次等 間隔×2、×4、×8……最多 10 分鐘（間隔本來就超過 10 分鐘就照間隔）；存成功一次就回到原本的間隔。log 每次失敗寫一行，帶下次多久後試。
-55. （第四輪改）秒數至少 1（`ctl autosave`、`--autosave`、存檔裡讀回的都一樣；存檔裡的值小於 1 就當成關）。
-56. 開著 autosave 時，正常停如果有新東西會先存一次；沒開就什麼都不存。
+52～56 同第四輪（只算結束了的輪；一個計時器；失敗退避到 10 分鐘；至少 1 秒；正常停時有開就先存）。
 
-**管道（`say.in`、`ctl.in`）**
+**管道**
 
-57. 權限 0200。agent 先用 0600 建、自己用 O_RDWR 開著、確認是自己的管道，再改成 0200。
-58. 上次當掉留下的管道照用，不刪了重建。同名的東西不是管道就不起、不動它。
-59. 一行一則，`\n` 分。空白行略過。壞位元組換成替代字。一行最長 1 MiB。
-60. 最後一段沒有換行時，安靜 1 秒後當成一整行收下。
-61. 兩個人同時寫超過 4096 位元組的行會混在一起（description 有寫）。
-62. `ctl.in` 收 `save [DIR]`、`load [DIR]`、`autosave N|off`、`cancel`、`stop`；`dump`、`state` 擋下。`ctl.in` 的 `load` 不收（忙、讀不懂）時記在 `ctl state` 的 `pipes.last_problem`、算進 `pipes.bad`。
+57～62 同第五輪。
 
-**shell 工具（第四輪整段重寫）**
+**shell 工具**
 
-63. 每個指令由 `shellguard.py` 跑：`<agent 的 python> -I -S shellguard.py COMMAND`，工作夾是 agent 的 cwd，自己一個 session，stdin 是 `/dev/null`，fd 3 是回報管道。agent 對守門設 `PR_SET_PDEATHSIG = SIGTERM`（agent 死了，連 kill -9，守門都收到 SIGTERM）。
-64. 守門先 `prctl(PR_SET_CHILD_SUBREAPER)`，再 fork 出 `/bin/sh -c COMMAND`：所有訊號回到預設、訊號遮罩清空、fd 3 關掉。指令和守門同一個行程組。
-65. 指令的 shell 結束時，守門在 fd 3 寫 `exit CODE`（被訊號 N 殺的寫 128＋N），放掉輸出管道，然後等。agent 收到後最多再等 0.3 秒讓輸出收完。
-66. 收尾一律由守門做：agent 在指令結束後、逾時、cancel、stop 時送 SIGTERM 給守門。守門沿 `/proc/*/stat` 的父子關係找出所有還活著的子孫，全部 SIGKILL，回收，再找，直到一個都沒有或過了 2 秒；然後寫 `done 殺了幾個 還活著幾個 是否subreaper`、退出。agent 最多等 3 秒拿這行回報。
-67. 結果怎麼寫見上面「shell 工具給模型的結果」。原則：只有守門確認一個不剩，才寫「killed」；不確定就寫「may still be running」。
-68. 守門沒回報（例如指令把它 kill -9 了），agent 再對它的行程組送一次 SIGKILL，然後照實說可能還有程式在跑。
-69. 指令結束時還在跑的背景程式：殺掉（brief 的【擬】）。現在沒有辦法讓模型在工具裡留著東西跑（第三輪說的 `setsid … &` 不再有用）。
-70. `timeout_s` 收數字或數字字串；NaN、0、負數用預設；其他型別或不是數字的字串回 `error:`。最多是 `--shell-timeout`。指令裡有 NUL 字元回 `error:`。
+63～70 同第四輪。
+
+115. （第六輪修）指令的 shell 結束後，守門等 agent 的訊號時改成「收孤兒＋睡 50 ms」一直重複，不再用 `os.wait()`／`signal.pause()`。這段通常只有 0.3 秒內，所以多醒幾次不要緊。
 
 **第五輪：cwd、不設上限、save／load 指定資料夾**
 
-72. 模型工具的工作夾是 agent 起來時的 cwd，記成絕對路徑字串（不是開著的 fd）。之後那個夾被改名或刪掉，工具會照舊路徑找、可能失敗。`Agent()` 留了一個 `cwd` 參數給同一支程式裡的測試用，命令列沒有選項。
-73. `ctl state` 的 `rounds`：這輪到現在問腦幾次（開始問就算，所以正在想的那次也算進去）；沒有在做的輪是 `null`。上一輪問了幾次不留。
-74. 「預設存檔夾」只有一個：`--save-dir` 給的，沒給就是 `bob/save/`。autosave、不帶 DIR 的 `save`／`load`、起來時（沒給 `--load`）都用它。
-75. `dirty` 的意思是「有還沒存進預設存檔夾的東西」。`ctl save DIR`（別處）不改 `dirty`、不改 `saved_at`、不取消等著的 autosave 計時器、存失敗也不讓 autosave 退避。（eca-aos 建議的規則，照做。）
-76. 給的 DIR 跟預設存檔夾是同一個夾（換個寫法，例如 `bob/save/.`）就當成存到預設的：清掉 `dirty`。用 dev＋inode 比，不比字串。
-77. `ctl load` 把 autosave 設定也換成存檔裡的（brief 說「restorable settings」一起換）。所以 load 一份沒開 autosave 的存檔，autosave 會被關掉；回的字會寫 `autosave off`。起來時的 `--autosave` 照舊蓋過存檔裡的，但只管起來那一次，之後的 `ctl load` 不再看它。
-78. `ctl load` 之後編號接著 `max(現在的下一號, 存檔的 next_id, 存檔裡最大的輪號＋1)`，不會跟這次已經發過的號碼重複。`failed_turns`、`saves` 這些計數不跟著換。
-79. `ctl load`（從預設的）之後 `dirty` 是 `false`、`saved_at` 是存檔裡的；從別處讀的 `dirty` 是 `true`，有開 autosave 就會在一個間隔後把它存進預設存檔夾。起來時 `--load DIR` 也是一樣的規則。
-80. 「忙」的意思：正在做一輪，或有排隊的話。忙就回 `busy`、什麼都不動。沒有「等忙完再讀」。
-81. save 時 DIR 不在就只建最後一層（0700）；上一層不在就回錯，不幫忙 `mkdir -p`。load 和 `--load` 不建。
-82. DIR 的檢查（save、load、`--save-dir`、`--load` 都一樣）：最後一段是 symlink 不收（中間的照跟）；不是自己的不收；group 或 others 可寫的不收。已經在的 DIR 權限不動（只有 `bob/save/` 會被改回 0700）。存檔本身也要是自己的、一般檔（以前沒查；順手加上 `O_NONBLOCK` 開，有人放一個管道叫 `saved.jsonl` 也不會卡住 agent）。
-83. DIR 是那行 `save`／`load` 後面剩下的全部，去掉前後空白，可以有空白、不能有 NUL；`~` 不展開。`ctl` 工具的多個參數用一個空白接起來當一個 DIR（`ctl save my dir` 等於 `ctl save "my dir"`）；`ctl save ""` 是用法錯。
-84. `ctl` 工具把相對的 DIR 換成「`os.getcwd()` ＋ DIR」再送，不整理 `..`（跟核心走路徑的方式一樣）。找不到自己的 cwd 退 5。
-85. `--save-dir` 不能是 bob 夾本身（它不能寫）；起來時就擋。`--save-dir` 是相對的照起 agent 時的 cwd 算。
-86. `--load DIR` 裡沒有存檔就不起（是明白要讀那一份）；預設存檔夾沒有存檔就照舊從空的開始。`--load` 跟 `--no-load` 不能一起給（argparse 擋，退 2）。
-87. 回覆裡的 `file`：預設存檔夾是 `bob/save/` 時寫 `save/saved.jsonl`（跟以前一樣，照 bob 夾算）；其他（`--save-dir`、`save DIR`）寫絕對路徑。
-88. 兩支 agent 用同一個存檔夾不擋（沒有鎖）；最後存的贏。
+72. 模型工具的工作夾是 agent 起來時的 cwd，記成絕對路徑字串。
+73. `ctl state` 的 `rounds`：這輪到現在問腦幾次；沒有在做的輪是 `null`。
+74. （第六輪改）「預設存讀的地方」只有一個：`--save-dir` 給的，沒給就是 agent 用的 `.aos/agent/`（或 `--agent-dir`、`.aos/agents/<名字>/`）。autosave、不帶 DIR 的 `save`／`load`、起來時自動讀都用它。
+75. `dirty` 的意思是「有還沒存進預設存讀的地方的東西」。`ctl save DIR`（別處）不改 `dirty`。
+76. 給的 DIR 跟預設的是同一個夾（換個寫法）就當成存到預設的。用 dev＋inode 比。
+77. （第六輪改）`ctl load` 把 autosave 設定也換成存檔裡的；名字、系統提示、模型、位址不換（只有起來時才照存檔的定義）。
+78. `ctl load` 之後編號不會跟這次已經發過的重複。
+79. 從預設的讀 `dirty` 是 `false`；從別處讀的是 `true`。
+80. 「忙」：正在做一輪，或有排隊的。忙就回 `busy`。
+81. save 時 DIR 不在就只建最後一層（0700）。
+82. DIR 的檢查：最後一段不是 symlink、是自己的、group／others 不可寫。存檔本身也要是自己的一般檔。
+83. DIR 是那行 `save`／`load` 後面剩下的全部；`~` 不展開。
+84. `ctl` 工具把相對的 DIR 換成「`os.getcwd()` ＋ DIR」再送。
+85. （第六輪改）`--save-dir` 不能是每支行程的夾本身（它不能寫）；`--dir` 時會擋到。
+86. `--load DIR` 裡沒有存檔就不起；預設的沒有存檔就照「起來時怎麼決定」起一支新的。
+87. （第六輪改）回覆裡的 `file`：見 111。
+88. 兩支 agent 用同一個存檔夾不擋；最後存的贏。
+
+**第六輪：工作區的 `.aos/agent/`、每支行程的夾、起來的規則、`--def`、第二支**
+
+89. 工作區那邊的夾是 `.aos/agent/`；第二支以後是 `.aos/agents/<名字>/`（使用者定的形狀）。`--agent-dir DIR` 可以指定別的（brief 擬的選項名）。
+90. `.aos/`、`.aos/agent/`（和 `--agent-dir` 路上沒有的每一層）沒有就建，0700。已經在的不改權限；但 agent 用的那一層（`.aos/agent/` 本身）是別人的、別人可寫、或是 symlink，就不起。
+91. `running`：一行 JSON `{"name", "pid", "proc_start", "proc_dir", "started_at"}`，0600。先 flock 鎖到，才清空、寫。鎖到之後再比一次「這個名字現在還是不是我開的那個檔」（剛停的 agent 可能剛刪掉它），不是就重開。`running` 不是一般檔（或是 symlink）就不起、不動它。
+92. `proc_start` 照 `/proc/<PID>/stat` 第 22 欄寫數字（開機後的 tick），不換成時間。
+93. 兩個連結用「先做 `.proc.new`、`.use.new`，再改名蓋上去」寫，所以 kill -9 留下的連結直接被換掉。`proc`、`use` 已經在、但不是 symlink：不起、不動。
+94. 正常停時只刪自己做的：連結的內容還是自己寫的那個、`running` 還是自己開的那個檔（比 inode）才刪。刪在回 `ctl stop` 之前做，所以拿到 `stopped` 時就已經刪了。
+95. 起不來時，`.aos/agent/`（`.aos/`）如果是這次建的，會留著（空的）。`running` 刪掉。設定錯（缺位址或模型、`--llm-url` 寫錯）在建每支行程的夾之前就擋，但在建 `.aos/agent/` 之後（要先讀存檔才知道位址和模型）。
+96. 每支行程的夾的位置：`$XDG_RUNTIME_DIR` 要是絕對路徑、是自己的夾、group／others 不可寫，才用 `$XDG_RUNTIME_DIR/aos/proc/<PID>/`；不然改放 `<暫存目錄>/aos-<uid>/proc/<PID>/`，暫存目錄是 Python 的 `tempfile.gettempdir()`（看 `TMPDIR`，沒設就是 `/tmp`）。brief 寫 `/tmp/aos-<uid>`；我讓它跟著 `TMPDIR`，測試才放得進暫存夾。`aos-<uid>` 要是自己的、0700（group／others 什麼權限都沒有）；`aos/`、`aos/proc/`、`aos-<uid>/proc/` 要是自己的、group／others 不可寫；哪一層是 symlink 都不起。
+97. 每支行程的夾先建成 `.<PID>.new`、鎖住、再改名成 `<PID>`。所以名字是數字的夾，在用時一定被鎖著。
+98. 「留下的」用鎖判斷，不看「行程還在不在、起動時間對不對」：活著的 agent 一定鎖著自己的夾；行程死了鎖就沒了；PID 被別的程式拿去用，那個程式也不會鎖它。brief 說的「行程不在或起動時間不同」都包在裡面。另外要有 `.aos/agentd` 記號或是空的夾才刪；不是就留著、stderr 說一聲。`.<PID>.new` 只有在那個 PID 沒有行程（或就是自己）時才刪。
+99. 只有用預設位置的 agent 起來時才清；`--dir` 的 agent 不碰 `$XDG_RUNTIME_DIR/aos/`。
+100. 清之前，把留下的 `say.in`、`ctl.in` 開來讀一下再關：卡在 open 上的寫的人會醒來，寫入失敗（`Broken pipe`），不會一直卡著。
+101. 正常停時只刪自己的 `<PID>/`；`aos/`、`aos/proc/` 留著。
+102. 存檔格式 2：第一行 `{"aos_agent_save": 2, "saved_at", "next_id", "turns", "def": {...}}`；`name`、`autosave` 只在 `def` 裡。`system` 存全文。`llm_url` 存的是起來時用的那個字串（使用者給的，沒補 `/chat/completions`）。
+103. 優先序一項一項算：`--def` 沒給 `system`，系統提示就照存檔的（再沒有就內建）。`--def` 的 `autosave` 寫 `null`、`0`、`false`、`"off"` 算「明說關」，會蓋過存檔的。
+104. 環境變數只管位址和模型兩項；名字、系統提示、autosave 沒有環境變數。
+105. 只給 `--def` 時，預設存讀的地方已經有存檔：不讀，stderr 說一聲，之後存的會蓋掉它（使用者定「只給 `--def` 就起新的」，沒說舊存檔怎麼辦）。
+106. `--def` 的檢查：不認得的鍵不起；`system` 和 `system_file` 都給不起；字串的鍵要是非空字串；檔最大 1 MiB、要是一般檔；`system_file` 要是 UTF-8。宣告只看第一行（去掉前後空白），指到資料夾就不起（不再往下找宣告）。
+107. `--def` 的錯在建任何東西之前（連 `.aos/agent/` 都不建）。`--load` 的錯在建每支行程的夾之前。
+108. 第二支在終端機上：判斷是 stdin 和 stderr 都是 tty；提示寫在 stderr；回 `y` 或 `yes`（不分大小寫）才算是，其他（含直接 Enter、讀到結尾）都算否。
+109. 問的時候用的名字裡的 `/` 換成 `_`；空的、`.`、`..` 換成 `agent`。
+110. 給了 `--agent-dir` 而那裡被佔：直接不起，不問。
+111. 回覆裡存檔的名字：存到 agent 用的那個 `.aos/agent/`（在 cwd 底下時）寫成照 cwd 算的相對路徑（`.aos/agent/saved.jsonl`、`.aos/agents/second/saved.jsonl`）；其他寫絕對路徑。
+112. `ctl state` 的 `agent_dir`、`proc_dir` 是絕對路徑。
+113. stderr 的 `settings:` 那行說每一項設定是從哪來的（`option`、`--def`、`save`、`environment`、`built-in`）。
+114. 第五輪的 bob 夾（`--dir`）裡的 `save/` 不讀、不刪（裡面是格式 1，本來也讀不了；見「已知限制」）。
 
 **description**
 
-71. `description` 不寫絕對路徑（預設存檔夾寫成「`save/` unless the agent was started with --save-dir」，真正的位置叫人看 `ctl state` 的 `save_dir`）。第五輪多寫了：工具在 agent 的 cwd 做事、一輪不設上限、`rounds`、`save [DIR]`／`load [DIR]` 的規則、DIR 怎麼算。第四輪多寫了：`.aos/agentd` 是記號、agentd 不收別的不空的夾；`autosave` 至少 1 秒、失敗會越等越久；`cancel` 會印 `cancelled turn N` 或 `turn N is being cancelled`。
+71. （第六輪改）`description` 不寫絕對路徑。第六輪多寫了：這個夾是每支行程的夾、預設位置的停下時會刪；工作區和 `.aos/agent/` 裡有什麼（`running` 的欄位、`proc`、`use` 的用法 `./.aos/agent/use/ask "hello"`、`saved.jsonl`）；第二支用 `.aos/agents/NAME/`；預設存檔夾改成 `.aos/agent/`；`ctl load` 不換名字、系統提示、模型；`ctl state` 的 `agent_dir`、`proc_dir`；存檔格式 2 與 `def`、不存 key、什麼時候自動讀。
 
 ## 已知限制
 
-- **對話不壓縮。** 對話只會越來越長。長到超過模型的 context 之後，每一輪都會失敗（`brain_error`，訊息是端點回的錯）。現在的辦法是從空的開始（`--no-load` 重起，或 `ctl load` 一份短的存檔），之前的對話就不在記憶體裡了。
-- **一輪不設上限，所以模型一直要工具時，這輪就一直跑**：直到有人 `ctl cancel`（或 `ctl stop`），或對話長到超過模型的 context、那次問腦失敗（`brain_error`）為止。這中間每次問腦都花錢、對話一直變長。agent 自己不會發現。要看有沒有這種事，看 `ctl state` 的 `rounds`。
-- **兩支 agent 共用一個存檔夾不擋。** 最後存的蓋掉前面的。`--load` 讀別人的存檔夾之後，自己的 autosave 照舊寫自己的預設存檔夾，不會寫回去。
-- **`ctl load` 讀的是整份存檔，沒有大小上限**，在 agent 那條執行緒裡同步讀；很大的存檔讀的時候 agent 不回 socket。沒量。
-- **DNS 是同步查的。** 主機名不是 IP 也不是 `localhost` 時，查 DNS 那一下 agent 不回 socket。慢的 DNS 會讓 `ctl state` 跟著慢。沒量。
-- **shell 工具殺不到的：**
-  - 交給外面的服務去起的程式，不是指令的子孫：例如 `systemd-run --user`、已經在跑的 tmux／screen server 開的新視窗、`at`、D-Bus 叫起來的服務。
-  - 指令自己把守門 kill -9 掉之後再開的、或已經離開行程組的。結果會寫 `warning: … may still be running`。
-  - set-uid 的程式（`sudo` 那些）不能送訊號。結果會寫 `not_killed`。
-  - 2 秒內殺不完的（例如 fork bomb）。結果會寫 `not_killed` 帶個數。
+- **對話不壓縮。** 對話只會越來越長。長到超過模型的 context 之後，每一輪都會失敗（`brain_error`）。
+- **一輪不設上限**，模型一直要工具時這輪就一直跑，直到 `ctl cancel`／`ctl stop`。看 `ctl state` 的 `rounds`。
+- **第五輪以前的存檔接不回來。** 格式 1 不讀，也沒有轉換的程式（使用者不要相容）。
+- **`proc` 連結在 kill -9 之後可能指到別人。** PID 被別的程式拿去用時，`./.aos/agent/proc` 指到的就是那個程式。要確定是不是這支 agent，看 `running` 有沒有人鎖著（例：`flock -n .aos/agent/running true` 成功就表示沒人在），或對 `running` 裡的 `proc_start`。下一支在同一個夾起來時會換掉。
+- **留下的每支行程的夾只在下一支「用預設位置」的 agent 起來時清。** 一直沒有人起，就一直留著（在 tmpfs 上，重開機會沒）。
+- **同一個夾的兩支 agent 共用工作區。** 工具都在同一個 cwd 做事，會互相看到、蓋掉對方寫的檔。agentd 不擋。
+- **存檔裡有系統提示全文和位址。** 存檔是 0400、`.aos/agent/` 是 0700，但拷到別處、給別人看時要知道。key 不在裡面。
+- **兩支 agent 共用一個存檔夾不擋**（`--save-dir`、`--load` 指到同一個）。最後存的蓋掉前面的。
+- **`ctl load` 讀的是整份存檔，沒有大小上限**，在 agent 那條執行緒裡同步讀。沒量。
+- **DNS 是同步查的。** 慢的 DNS 會讓 `ctl state` 跟著慢。沒量。
+- **shell 工具殺不到的**（同第四輪）：交給外面的服務起的程式（`systemd-run --user`、tmux server、`at`、D-Bus）；指令先把守門 kill -9 再開的；set-uid 的程式；2 秒內殺不完的。結果會照實寫。
 - 每次 shell 呼叫多起一支 Python，約多 20 ms。
-- 有些檔案系統不理 chmod：夾就沒辦法擋 `echo x > say.in`（會在 agent 停著時造出一般檔）。agent 照起、會警告。
+- 有些檔案系統不理 chmod：`--dir` 的夾就擋不住 `echo x > say.in`。agent 照起、會警告。
 
 ## 沒驗到、做不到的
 
-- 真的模型只接過 localhost:4000 這一個（chatgpt-gpt-6-luna）。沒試 https 的真端點、沒試要 key 的真端點；遮 key 只用假端點驗過（401 帶回 Authorization）。
-- 真的模型沒試「跑工具時 cancel」留下的形狀送回去會不會被收；照 OpenAI 的規則是合法的，單元測試用假端點和檢查函數驗過。
-- `/proc/PID/environ` 蓋掉 key 那一招只在這台的 glibc 上試過。agent 記憶體裡還有 key（要送出去）；同一個使用者的程式如果能 ptrace agent（`ptrace_scope` 是 0 的機器），還是讀得到。這台是 1（只能 ptrace 自己的子孫，shell 指令是 agent 的子孫但 agent 不是它們的子孫），沒試。
+- 真的 `$XDG_RUNTIME_DIR`（`/run/user/1000`，tmpfs）沒用過：單元測試、e2e、`real.py` 都把它指到自己的暫存夾（在 `/tmp` 或家目錄，不是 tmpfs）。所以 e2e 的數字是在硬碟上的夾量的。照理 tmpfs 只會更快，沒量。
+- 「別的帳號擁有的」`.aos/agent/`、`aos-<uid>`、`XDG_RUNTIME_DIR`：程式會擋，但這台只有一個帳號，做不出別人的夾；只驗了權限不對（0755、0777）和 symlink 的情況。
+- 終端機上的提示只用 pty 驗過；真人在終端機上沒試。
+- 兩支 agent 同時在同一個夾起（搶 `running`）、一支剛停另一支剛起，只靠 flock 和 inode 比對；沒做壓力測試。
+- `release_writers`（讓卡在舊 `say.in` 上的寫的人醒來）只驗了 Python 的寫的人拿到 `BrokenPipeError`；shell 的 `echo x > say.in` 會被 SIGPIPE 殺掉（退出碼 141），沒寫測試。
+- 真的模型只接過 localhost:4000 這一個（chatgpt-gpt-6-luna）。沒試 https、要 key 的真端點。
 - Python 3.11 沒跑過，只跑過 3.12.3。只在公司這台（WSL2，Linux 6.6，`/bin/sh` 是 dash）跑過；家機沒跑。
-- e2e 第五輪跑了兩次：第一次的 `CHECK one save` 沒過，原因是那一下這台的 `/tmp` 有別的程式（`inkos-*`）在動，舊的檢查把「外面」的事件也算進去了；我把那個檢查改成只看 bob 夾和 run 夾（跟其他檢查一樣），第二次全過。第一次的輸出留在 `results/round5-e2e-0-outside-noise.txt`。
-- 第四、五輪的改動沒有人審過。
-- `ctl load` 從另一個帳號擁有的夾讀、或存檔是別人的：程式會擋，但這台只有一個帳號，單元測試沒辦法做出「別人的夾」，沒驗。
-- 起來的 cwd 被刪掉或改名之後，工具會怎樣：沒試（見【擬】72）。
+- 第四、五、六輪的改動沒有人審過。
+- 起來的 cwd 被刪掉或改名之後會怎樣：沒試。
+- shell 守門的同一種競爭，在「指令還在跑」那段（`os.wait()` 等指令結束）理論上也有：訊號剛好在進 `os.wait()` 之前到，就要等到有子行程結束才處理。那段的訊號（逾時、cancel、stop）跟守門在做什麼沒有關聯，窗口只有幾微秒，沒碰到過，沒修。碰到時 agent 等 3 秒後殺守門的行程組，結果寫 `warning`。
+- 中間兩次沒過的 `run.py`（不在 `results/`，被最後那三次蓋掉了）：一次是測試的小工具 `alive()` 讀 `/proc/PID/stat` 時那支別的程式剛好結束（`ProcessLookupError`；改成當作已經結束）；一次是上面那個守門的競爭。兩個修好後重跑全部。
 
 ## 照規範做時卡到的地方（給規範的回饋）
 
 前幾輪寫的照舊有效（socket 能 connect 不能 `>>`、能執行一定能讀、工具其實是投遞的另一個入口、`.in`／`.out` 名字與權限是兩件事、`cat history.out` 印的是程式）。
 
 1. 第三輪提的「第 2 條沒說資料夾」已經在頂層 spec 第 2 條補了（7810d2caa）。
-2. 第 3 條「個體可以把自己的資料夾擺成不能寫來擋」做得到，也有用。代價是個體自己要在起來、停下時改權限，而且當掉之後留下的管道還在，寫的人是卡住（不是失敗）。
-3. 全部只給主人之後，別的帳號看 bob 夾什麼都不能用，連 description 都讀不到。如果之後要讓別的帳號用，得另外定 group 的權限。
-4. proto9 spec 第 44 條已經改成「拿來執行的」，「現在照這條做的程式」也指到這裡了。剩一個小地方：那句還寫 `history.out`、`state.out` 是「只能執行的工具」，可以跟條文一起改成「拿來執行的」。這個夾以外我沒動。
-5. 第四輪新碰到的：**「這個夾是誰擺的」沒有規範。** M1 要分得出「agentd 擺過的夾」和「使用者自己的夾」，我放了一個記號檔 `.aos/agentd`。這跟 `.aos/decl/aos/...` 的宣告是不同性質的東西（是給程式自己認的，不是給別人看的）。如果之後別的常駐程式也要佔一個夾，可能值得定一個共用的寫法（例如放在 `.aos/` 底下哪裡、內容要不要有程式名）。
+2. 第 3 條「個體可以把自己的資料夾擺成不能寫來擋」做得到，也有用。代價是個體自己要在起來、停下時改權限，而且當掉之後留下的管道還在。第六輪的預設位置每支行程一個夾、停下就刪，這件事變小了；卡在舊管道上的寫的人，下一支起來時會被放掉（見【擬】100）。
+3. 全部只給主人之後，別的帳號看這些夾什麼都不能用。如果之後要讓別的帳號用，得另外定 group 的權限。
+4. proto9 spec 第 44 條那句還寫 `history.out`、`state.out` 是「只能執行的工具」，可以跟條文一起改成「拿來執行的」。這個夾以外我沒動。
+5. 第四輪碰到的：「這個夾是誰擺的」沒有規範（`.aos/agentd` 記號）。第六輪的清理也靠它判斷「這是 agentd 擺的」。
+6. 第六輪新碰到的：**`.aos/agent/` 裡混了兩種東西。** `running`、`proc`、`use` 是「活著才有」的；`saved.jsonl` 是「留下來的」。頂層第 1 條說 `X/.aos` 是 `X` 的描述——現在描述裡有指到正在跑的行程（`/proc/<PID>`）的連結，這是第一次。之後如果別的程式要讀 `.aos/`，可能要分開這兩種（例如活著的放一個子夾）。
+7. `--def` 的資料夾形式用了一個新的宣告名 `aos/agent/def/path`（照 aos-daemon 的 `aos/ctl/file/path`）。這個名字是 eca-aos 擬的；要不要進規範、跟 daemon 的那個怎麼對齊，還沒定。

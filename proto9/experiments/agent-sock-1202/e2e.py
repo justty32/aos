@@ -15,7 +15,7 @@ import time
 import urllib.parse
 
 HERE = os.path.dirname(os.path.realpath(__file__))
-S = os.environ.get("AGENTD_SCRATCH") or os.path.expanduser("~/.aos/scratch/agent-sock-1202/round5")
+S = os.environ.get("AGENTD_SCRATCH") or os.path.expanduser("~/.aos/scratch/agent-sock-1202/round6")
 ap = argparse.ArgumentParser()
 ap.add_argument("--run", default=os.path.join(S, "e2e"), help="throwaway run directory (wiped first)")
 ap.add_argument("--idle-s", type=float, default=30)
@@ -30,9 +30,16 @@ if os.path.exists(R):
     shutil.rmtree(R)
 os.makedirs(os.path.join(R, "ws"))
 os.makedirs(os.path.join(R, "logs"))
-BOB, WS = os.path.join(R, "bob"), os.path.join(R, "ws")
+os.makedirs(os.path.join(R, "xdg"), 0o700)
+# The agent starts in WS (its work area) without --dir: its per-process directory is XDG/aos/proc/PID (XDG is a
+# test directory, not the real $XDG_RUNTIME_DIR); BOB is that directory, reached as WS/.aos/agent/use.
+WS = os.path.join(R, "ws")
+AD = os.path.join(WS, ".aos", "agent")
+USE = os.path.join(AD, "use")
+BOB = None
 env = {k: v for k, v in os.environ.items() if k not in ("OPENAI_BASE_URL", "OPENAI_API_KEY", "AOS_AGENT_MODEL")}
 env["PYTHONDONTWRITEBYTECODE"] = "1"
+env["XDG_RUNTIME_DIR"] = os.path.join(R, "xdg")
 procs, results, failures = [], {}, []
 
 
@@ -49,7 +56,7 @@ def check(what, ok):
 
 def tool(name, *args, timeout=60):
     t0 = time.monotonic()
-    r = subprocess.run([os.path.join(BOB, name), *args], capture_output=True, text=True, timeout=timeout,
+    r = subprocess.run([os.path.join(USE, name), *args], capture_output=True, text=True, timeout=timeout,
                        stdin=subprocess.DEVNULL, env=env)
     if r.returncode != 0:
         raise SystemExit("%s failed (%d): %s" % (name, r.returncode, r.stderr))
@@ -80,7 +87,9 @@ def watch(seconds, stopfile, log):
 
 def place(p):
     if p.startswith(BOB + "/") or p == BOB:
-        return "bob"
+        return "bob"                  # the per-process directory
+    if p.startswith(AD + "/") or p == AD:
+        return "agentdir"             # the work area's .aos/agent
     if p.startswith(os.path.join(R, "logs")):
         return "logs"                 # the watcher's own log and the stop file live here
     if p.startswith(R + "/"):
@@ -136,11 +145,13 @@ def watched(name, fn, settle=1.0):
     w.wait(30)
     rows = events(log)
     o = ops(rows)
-    for where in ("bob", "run", "outside"):
+    for where in ("bob", "agentdir", "run", "outside"):
         out("%s: %s inotify events" % (name, where), sum(1 for r in rows if r[0] == where))
         out("%s: %s ops (no MODIFY)" % (name, where), sum(v for (w_, k), v in o.items() if w_ == where and
                                                           k != "modify"))
     out("%s: bob events" % name, [" ".join((m, os.path.relpath(p, BOB))) for w_, m, p in rows if w_ == "bob"])
+    out("%s: agent dir events" % name, [" ".join((m, os.path.relpath(p, AD))) for w_, m, p in rows
+                                         if w_ == "agentdir"])
     out("%s: run dir events" % name, [" ".join((m, os.path.relpath(p, R))) for w_, m, p in rows if w_ == "run"][:10])
     out("%s: /tmp and ~ events (any process)" % name, [" ".join((m, p)) for w_, m, p in rows if w_ == "outside"][:10])
     io = [io1["write_bytes"] - io0["write_bytes"], io1["syscw"] - io0["syscw"]]
@@ -154,16 +165,19 @@ try:
     procs.append(llm)
     URL = llm.stdout.readline().strip()
     out("fake endpoint", URL)
-    agent = subprocess.Popen([sys.executable, os.path.join(HERE, "agentd.py"), "--dir", BOB,
+    agent = subprocess.Popen([sys.executable, os.path.join(HERE, "agentd.py"),
                               "--llm-url", URL, "--model", "fake-model"], env=env, cwd=WS,
                              stderr=open(os.path.join(R, "logs", "agentd.err"), "w"))
     procs.append(agent)
     end = time.monotonic() + 20
-    while not os.path.exists(os.path.join(BOB, "sock")):
+    while not os.path.exists(os.path.join(USE, "sock")):
         if agent.poll() is not None or time.monotonic() > end:
             raise SystemExit("agent did not come up; see %s/logs/agentd.err" % R)
         time.sleep(0.05)
     time.sleep(0.3)
+    BOB = os.path.realpath(USE)
+    out("per-process dir", os.path.relpath(BOB, R))
+    out("agent dir after start", sorted(os.listdir(AD)))
 
     def state():
         return json.loads(tool("state.out")[0])
@@ -183,19 +197,19 @@ try:
     check("one turn = 2 model calls + 1 shell", (s1["brain"]["calls"] - s0["brain"]["calls"],
                                                  s1["spawned"] - s0["spawned"]) == (2, 1))
     check("one turn: 0 events in bob", not [r for r in rows if r[0] == "bob"])
+    check("one turn: 0 events in .aos/agent", not [r for r in rows if r[0] == "agentdir"])
     check("one turn: 0 events in the rest of the run dir", not [r for r in rows if r[0] == "run"])
     check("one turn: agent write_bytes 0", turn_io[0] == 0)
-    check("one turn: no save file", not os.path.exists(os.path.join(BOB, "save", "saved.jsonl")))
+    check("one turn: no save file", not os.path.exists(os.path.join(AD, "saved.jsonl")))
 
     # one save
     (txt, _), rows, o, _ = watched("save", lambda: tool("ctl", "save"))
     out("save: output", txt.strip())
-    out("save: file bytes", os.path.getsize(os.path.join(BOB, "save", "saved.jsonl")))
-    check("one save = 1 replace in bob/save, nothing else",
+    out("save: file bytes", os.path.getsize(os.path.join(AD, "saved.jsonl")))
+    check("one save = 1 replace in .aos/agent, nothing else",
           collections.Counter({k: v for k, v in o.items() if k[0] != "outside"})   # outside: other processes
-          == collections.Counter({("bob", "replace"): 1, ("bob", "modify"): o[("bob", "modify")]})
-          and all(p.startswith(os.path.join(BOB, "save") + "/") for w_, m, p in rows if w_ == "bob")
-          and not [r for r in rows if r[0] == "run"])
+          == collections.Counter({("agentdir", "replace"): 1, ("agentdir", "modify"): o[("agentdir", "modify")]})
+          and not [r for r in rows if r[0] in ("bob", "run")])
 
     # autosave on: one new turn -> exactly one write, then idle with nothing new
     tool("ctl", "autosave", "5")
@@ -226,9 +240,10 @@ try:
     out("idle agent threads before/after", [th0, th1])
     out("idle processes started / saves / model calls", [st1["spawned"] - st0["spawned"], st1["saves"] - st0["saves"],
                                                          st1["brain"]["calls"] - st0["brain"]["calls"]])
-    out("idle: bob / run dir / (/tmp and ~, any process) events",
-        [sum(1 for r in rows if r[0] == w_) for w_ in ("bob", "run", "outside")])
+    out("idle: bob / .aos/agent / run dir / (/tmp and ~, any process) events",
+        [sum(1 for r in rows if r[0] == w_) for w_ in ("bob", "agentdir", "run", "outside")])
     check("idle: 0 events in bob", not [r for r in rows if r[0] == "bob"])
+    check("idle: 0 events in .aos/agent", not [r for r in rows if r[0] == "agentdir"])
     check("idle: 0 events in the rest of the run dir", not [r for r in rows if r[0] == "run"])
     check("idle: one thread, nothing started, nothing saved",
           (th0, th1, st1["spawned"] - st0["spawned"], st1["saves"] - st0["saves"]) == (1, 1, 0, 0))
@@ -238,7 +253,7 @@ try:
     # say.in: write one line -> the turn starts (polled on the socket every ~1 ms)
     def raw(obj):
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as c:
-            c.connect(os.path.join(BOB, "sock"))
+            c.connect(os.path.join(USE, "sock"))
             c.sendall((json.dumps(obj) + "\n").encode())
             return [json.loads(x) for x in c.makefile("rb")]
 
@@ -250,7 +265,7 @@ try:
             time.sleep(0.01)
         nid = raw_state()["next_id"]
         t = time.monotonic()
-        fd = os.open(os.path.join(BOB, "say.in"), os.O_WRONLY)
+        fd = os.open(os.path.join(USE, "say.in"), os.O_WRONLY)
         os.write(fd, b"NOTOOL via say.in %d\n" % i)
         os.close(fd)
         while raw_state()["current"] != nid and raw_state()["turns"] < nid:
@@ -298,10 +313,10 @@ try:
     out("stop", tool("ctl", "stop")[0].strip())
     out("agent exit code", agent.wait(10))
     check("clean exit", agent.returncode == 0)
-    left = sorted(os.listdir(BOB))
-    out("bob after stop", left)
-    check("sock and pipes removed", not {"sock", "say.in", "ctl.in"} & set(left))
-    check("bob dir is 0500", oct(os.stat(BOB).st_mode & 0o777) == "0o500")
+    out("per-process dir after stop", os.path.lexists(BOB))
+    out("agent dir after stop", sorted(os.listdir(AD)))
+    check("per-process dir removed", not os.path.lexists(BOB))
+    check("marker and links removed, save kept", sorted(os.listdir(AD)) == ["saved.jsonl"])
 finally:
     for p in procs:
         if p.poll() is None:

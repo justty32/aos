@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""agentd.py - a minimal resident agent: one process, one directory, one unix socket, two write-only named pipes;
+"""agentd.py - a minimal resident agent: one process working in its cwd (the work area), a per-process directory
+(one unix socket, two write-only named pipes, tools), and in the work area .aos/agent/ (marker, links, saves);
 the brain is an OpenAI-compatible HTTP endpoint. Everything lives in memory; nothing is written unless asked."""
 import argparse
 import asyncio
@@ -18,6 +19,7 @@ import ssl
 import stat
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.parse
 
@@ -26,13 +28,18 @@ TOOL_TEMPLATE = os.path.join(HERE, "bobtool.py")
 GUARD = os.path.join(HERE, "shellguard.py")      # runs each shell tool command; see that file
 TOOL_NAMES = ("say", "ask", "ctl", "history.out", "state.out")
 FIFO_NAMES = ("say.in", "ctl.in")
-SAVE_DIR = "save"
 SAVE_NAME = "saved.jsonl"
-SAVE_REL = SAVE_DIR + "/" + SAVE_NAME
-OLD_SAVE = "saved.jsonl"                  # round 2 kept it directly in the directory; no longer read
 MARKER = ".aos/agentd"                    # left by agentd in a directory it set up; later starts require it
 MARKER_TEXT = b"This directory was set up by agentd.py (agent-sock-1202) and belongs to a resident agent.\n"
-SAVE_FORMAT = 1
+SAVE_FORMAT = 2                           # 2: the header also records the definition ("def")
+AGENT_DIR = ".aos/agent"                  # in the work area: marker, links, default save place
+AGENTS_DIR = ".aos/agents"                # .aos/agents/NAME: for more agents working in the same folder
+RUNNING, PROC_LINK, USE_LINK = "running", "proc", "use"
+DEF_DECL = ".aos/decl/aos/agent/def/path"  # in a --def directory: names the definition file (relative)
+DEF_KEYS = ("system", "system_file", "model", "llm_url", "name", "autosave")
+DEF_FIELDS = ("name", "system", "model", "llm_url", "autosave")   # what a definition (and a save) settles
+DEFAULT_NAME = "agent"
+MAX_DEF = 1 << 20                         # largest definition or system prompt file read
 CTL_WORDS = ("save", "load", "dump", "state", "stop", "cancel", "autosave")
 CTL_USAGE = "ctl command must be one of: save [DIR], load [DIR], dump, state, cancel, stop, autosave SECONDS|off"
 CTL_NEEDS_REPLY = ("dump", "state")       # refused on ctl.in: a named pipe gives no reply
@@ -52,16 +59,26 @@ DIR_MODE, DIR_OPEN_MODE = 0o500, 0o700    # the agent's directory: read+search; 
 TOOL_MODE, DECL_MODE = 0o500, 0o400
 SAVE_DIR_MODE, SAVE_MODE = 0o700, 0o400
 SOCK_UMASK, FIFO_MODE = 0o177, 0o200
+AGENT_DIR_MODE, RUNTIME_MODE, RUNNING_MODE = 0o700, 0o700, 0o600
 
 DEFAULT_SYSTEM = ("You are a helpful agent. You can run shell commands and read, write and edit files "
                   "with the tools given. Answer briefly.")
 DESCRIPTION = """\
-{name}: a resident agent. Everything named here is in this directory (the one holding .aos/); tools work from any cwd.
+{name}: a resident agent. This is its per-process directory: the tools and delivery targets named here are in
+this directory (the one holding .aos/); tools work from any cwd.
 Nothing is written to disk unless you ask: the conversation lives in memory only.
 If the agent dies before a save, the whole conversation is gone.
-This directory is not writable: only the agent changes it, and only when it starts and stops.
+This directory is not writable: only the agent changes it, and only when it starts and stops. In the default
+place ($XDG_RUNTIME_DIR/aos/proc/PID) the agent removes it when it stops cleanly.
 .aos/agentd marks it as set up by agentd; agentd refuses any other non-empty directory.
-The model's tools (shell, read, write, edit) work in the directory the agent was started in (cwd in ctl state).
+The agent's work area is the directory it was started in (cwd in ctl state); the model's tools (shell, read,
+write, edit) work there. In the work area, .aos/agent/ (agent_dir in ctl state) holds:
+  running        who is working here (JSON: name, pid, proc_start, proc_dir, started_at); locked while the agent
+                 lives, removed when it stops cleanly
+  proc           link to /proc/PID (the agent's process)
+  use            link to this directory: e.g. ./.aos/agent/use/ask "hello" from the work area
+  saved.jsonl    only after a save (the default save directory)
+A second agent in the same work area uses .aos/agents/NAME/ in the same way (started with --agent-dir).
 A turn may call the model any number of times (no limit); ctl state shows the count so far as rounds.
 Stop a turn that does not end with ctl cancel.
 
@@ -72,28 +89,30 @@ Tools (run them yourself). Exit codes: 0 ok, 1 the agent said no (e.g. the turn 
   ask TEXT       deliver a message, wait, print the agent's final answer
   ctl CMD        CMD is one of:
                    save [DIR]        write saved.jsonl into DIR now; without DIR into the default save directory
-                                     ({save} unless the agent was started with --save-dir; save_dir in ctl state).
+                                     (the work area's .aos/agent/ unless the agent was started with --save-dir;
+                                     save_dir in ctl state).
                                      A missing DIR is made (owner only; its parent must exist). Saving to another
                                      DIR is a copy: autosave still writes to the default one, and only a save to
                                      the default one counts for dirty
                    load [DIR]        replace the conversation in memory with the one saved in DIR (default: the
-                                     default save directory), autosave setting included; unsaved turns are
-                                     discarded. Refused (busy) while a turn runs or messages are queued.
+                                     default save directory), autosave setting included (name, system prompt
+                                     and model stay); unsaved turns are discarded. Refused (busy) while a turn
+                                     runs or messages are queued.
                                      A bad save changes nothing. After a load from another DIR, dirty is true
                    dump              print the conversation as JSONL on stdout; writes nothing
                    autosave SECONDS  save to the default save directory every SECONDS (at least 1), but only when
                                      there is something new; after a failed save the wait doubles each time, up to
                                      10 minutes
                    autosave off      stop saving by itself
-                   state             print one JSON line: stage, rounds, queue, turns, cwd, save_dir, last_save,
-                                     autosave, dirty, pipe counters
+                   state             print one JSON line: stage, rounds, queue, turns, cwd, agent_dir, proc_dir,
+                                     save_dir, last_save, autosave, dirty, pipe counters
                    cancel            abort the current turn (the queue goes on); prints "cancelled turn N",
                                      or "turn N is being cancelled" if it has not ended within 5 seconds
                    stop              shut down (aborts the current turn; saves first only if autosave is on)
                  DIR: the rest of the line, spaces included. With the ctl tool a relative DIR is taken from
                  your current directory; on ctl.in and the socket, from the agent's cwd. ~ is not expanded.
                  DIR must not be a symbolic link (as its last part), must be yours and not writable by others.
-  history.out    same as ctl dump; e.g. bob/history.out >> history.jsonl (cat history.out shows the program)
+  history.out    same as ctl dump; e.g. ./history.out >> history.jsonl (cat history.out shows the program)
   state.out      same as ctl state
   TEXT may also come on stdin. Options (-h, -v, --) only before the text.
 
@@ -114,9 +133,10 @@ Delivery target with replies: sock (unix stream socket, owner only). One connect
   Example: printf '{{"op":"ctl","cmd":"state"}}\\n' | nc -U sock
 
 Saved file (exists only after a save): saved.jsonl in a save directory. First line: settings
-{{"aos_agent_save": 1, "next_id", "autosave", ...}}; then one line per message {{"turn", "at", "msg"}}
-(msg is an OpenAI-shaped chat message). The agent reads the default save directory's file when it starts
-(unless started with --load DIR or --no-load).
+{{"aos_agent_save": 2, "next_id", "def": {{"name", "system", "model", "llm_url", "autosave"}}, ...}} (the
+definition; never the API key); then one line per message {{"turn", "at", "msg"}} (msg is an OpenAI-shaped chat
+message). Started with neither --def nor --load (nor --no-load), the agent reads the default save directory's
+file, and the definition in it brings back the same agent. Other save formats are refused.
 A turn that failed or was cancelled keeps what it did, followed by a note from agentd saying why it ended.
 ctl dump prints the same message lines without the settings line.
 """
@@ -318,6 +338,9 @@ def read_save(dir_fd, path):
         try:
             obj = json.loads(raw.decode("utf-8"))
             if n == 1:
+                if isinstance(obj, dict) and obj.get("aos_agent_save") not in (None, SAVE_FORMAT):
+                    raise SaveError("%s is a save of format %r (an older agentd); this agentd reads format %d "
+                                    "only" % (path, obj.get("aos_agent_save"), SAVE_FORMAT))
                 if not isinstance(obj, dict) or obj.get("aos_agent_save") != SAVE_FORMAT:
                     raise ValueError("first line is not a save header of format %d" % SAVE_FORMAT)
                 head = obj
@@ -335,12 +358,218 @@ def read_save(dir_fd, path):
     if head is None:
         raise SaveError("%s is empty" % path)
     nid = head.get("next_id")
-    a = head.get("autosave")
+    d = head.get("def") if isinstance(head.get("def"), dict) else {}
+    a = d.get("autosave")
+    autosave = a if isinstance(a, (int, float)) and not isinstance(a, bool) and AUTOSAVE_MIN_S <= a < math.inf else None
+    definition = {k: clean_str(d[k]) for k in ("name", "system", "model", "llm_url") if isinstance(d.get(k), str)}
+    definition["autosave"] = autosave
     return {"records": records, "turns": len(ids),
             "next_id": max(nid if isinstance(nid, int) else 1, max(ids, default=0) + 1),
-            "autosave": (a if isinstance(a, (int, float)) and not isinstance(a, bool) and AUTOSAVE_MIN_S <= a < math.inf
-                         else None),
-            "saved_at": head.get("saved_at")}
+            "autosave": autosave, "def": definition, "saved_at": head.get("saved_at")}
+
+
+def proc_start(pid="self"):
+    """A process's start time in clock ticks since boot (/proc/PID/stat field 22), or None."""
+    try:
+        with open("/proc/%s/stat" % pid, "rb") as f:
+            return int(f.read().rsplit(b")", 1)[1].split()[19])
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def read_small(path, what):
+    """A regular file's bytes (at most MAX_DEF). Raises SetupError naming what it is."""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_CLOEXEC | os.O_NONBLOCK)
+    except OSError as e:
+        raise SetupError("cannot read %s %s: %s" % (what, path, e.strerror or e))
+    with os.fdopen(fd, "rb") as f:
+        if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+            raise SetupError("%s %s is not a regular file" % (what, path))
+        data = f.read(MAX_DEF + 1)
+    if len(data) > MAX_DEF:
+        raise SetupError("%s %s is larger than %d bytes" % (what, path, MAX_DEF))
+    return data
+
+
+def read_definition(path, cwd):
+    """--def PATH -> the settings it gives ({key: value} with keys from DEF_FIELDS). PATH is the definition file
+    (a JSON object; every key optional), or a directory D whose declaration D/.aos/decl/aos/agent/def/path names
+    the definition file relative to D (its first line). A relative PATH is taken from cwd. Raises SetupError."""
+    p = os.path.join(cwd, path)
+    if os.path.isdir(p):
+        decl = os.path.join(p, DEF_DECL)
+        if not os.path.lexists(decl):
+            raise SetupError("--def %s is a directory without the declaration %s (its first line names the "
+                             "definition file, relative to the directory); nothing to go by" % (path, DEF_DECL))
+        try:
+            rel = read_small(decl, "the declaration").split(b"\n", 1)[0].decode("utf-8").strip()
+        except UnicodeDecodeError:
+            raise SetupError("the declaration %s is not UTF-8 text" % decl)
+        if not rel or "\0" in rel:
+            raise SetupError("the declaration %s names no file (its first line is empty)" % decl)
+        f = os.path.join(p, rel)
+        if os.path.isdir(f):
+            raise SetupError("the declaration %s names %s, a directory; it must name the definition file" % (decl, f))
+    else:
+        f = p
+    raw = read_small(f, "the definition file")
+    try:
+        obj = json.loads(raw.decode("utf-8"))
+    except (ValueError, RecursionError) as e:
+        raise SetupError("the definition file %s is not JSON: %s" % (f, short(e, 120)))
+    if not isinstance(obj, dict):
+        raise SetupError("the definition file %s must hold a JSON object" % f)
+    unknown = sorted(k for k in obj if k not in DEF_KEYS)
+    if unknown:
+        raise SetupError("the definition file %s has unknown keys %s; known keys: %s"
+                         % (f, ", ".join(unknown), ", ".join(DEF_KEYS)))
+    for k in ("system", "system_file", "model", "llm_url", "name"):
+        if k in obj and not (isinstance(obj[k], str) and obj[k]):
+            raise SetupError("in the definition file %s, %s must be a non-empty string" % (f, k))
+    if "system" in obj and "system_file" in obj:
+        raise SetupError("the definition file %s gives both system and system_file; give one" % f)
+    out = {k: obj[k] for k in ("system", "model", "llm_url", "name") if k in obj}
+    if "system_file" in obj:
+        sf = os.path.join(os.path.dirname(f), obj["system_file"])
+        try:
+            out["system"] = read_small(sf, "the system prompt file").decode("utf-8")
+        except UnicodeDecodeError:
+            raise SetupError("the system prompt file %s is not UTF-8 text" % sf)
+    if "autosave" in obj:
+        a = obj["autosave"]
+        if a is None or a is False or a == "off" or (type(a) in (int, float) and a == 0):
+            out["autosave"] = 0                      # explicitly off
+        elif isinstance(a, (int, float)) and not isinstance(a, bool) and AUTOSAVE_MIN_S <= a < math.inf:
+            out["autosave"] = float(a)
+        else:
+            raise SetupError("in the definition file %s, autosave must be a number of seconds >= %g, or \"off\""
+                             % (f, AUTOSAVE_MIN_S))
+    return out
+
+
+def runtime_base():
+    """(path, open fd, note) of the directory that holds per-process directories: $XDG_RUNTIME_DIR/aos/proc, or
+    $TMPDIR/aos-UID/proc (TMPDIR usually /tmp) when XDG_RUNTIME_DIR is unset or unusable; note says why then.
+    Missing levels are made owner-only. Raises SetupError."""
+    uid, note = os.getuid(), None
+    x = os.environ.get("XDG_RUNTIME_DIR")
+    if not x:
+        note = "XDG_RUNTIME_DIR is not set"
+    elif not os.path.isabs(x):
+        note = "XDG_RUNTIME_DIR (%s) is not an absolute path" % x
+    else:
+        try:
+            st = os.stat(x)
+            if not stat.S_ISDIR(st.st_mode) or st.st_uid != uid or st.st_mode & 0o022:
+                note = "XDG_RUNTIME_DIR (%s) is not a directory of yours that only you can write" % x
+        except OSError as e:
+            note = "XDG_RUNTIME_DIR (%s): %s" % (x, e.strerror or e)
+    if note is None:
+        root, levels = x, [("aos", 0o022), ("proc", 0o022)]
+    else:                                            # a shared place: the first level must be ours alone
+        root, levels = tempfile.gettempdir(), [("aos-%d" % uid, 0o077), ("proc", 0o022)]
+    path = root
+    try:
+        fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+    except OSError as e:
+        raise SetupError("cannot open %s: %s" % (root, e.strerror or e))
+    for name, bad in levels:
+        path = os.path.join(path, name)
+        try:
+            try:
+                os.mkdir(name, RUNTIME_MODE, dir_fd=fd)
+            except FileExistsError:
+                pass
+            nfd = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=fd)
+        except OSError as e:
+            os.close(fd)
+            raise SetupError("cannot use %s for the per-process directory: %s (a symbolic link or not a directory?)"
+                             % (path, e.strerror or e))
+        os.close(fd)
+        fd = nfd
+        st = os.fstat(fd)
+        if st.st_uid != uid or st.st_mode & bad:
+            os.close(fd)
+            raise SetupError("%s is not yours alone (owner uid %d, mode %o); refusing to put the per-process "
+                             "directory there" % (path, st.st_uid, stat.S_IMODE(st.st_mode)))
+    return path, fd, note
+
+
+def remove_tree(parent_fd, name):
+    """rm -rf of parent_fd/name (a directory; read-only levels are made writable first). No symlink is followed."""
+    fd = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=parent_fd)
+    try:
+        os.fchmod(fd, 0o700)
+        for e in os.listdir(fd):
+            if stat.S_ISDIR(os.stat(e, dir_fd=fd, follow_symlinks=False).st_mode):
+                remove_tree(fd, e)
+            else:
+                os.unlink(e, dir_fd=fd)
+    finally:
+        os.close(fd)
+    os.rmdir(name, dir_fd=parent_fd)
+
+
+def release_writers(dir_fd):
+    """A writer blocked in open() on a dead agent's named pipe would wait forever once the pipe is removed:
+    open each pipe for reading once (and close it), so such a writer's open returns and its write fails (EPIPE)."""
+    for name in FIFO_NAMES:
+        try:
+            if stat.S_ISFIFO(os.stat(name, dir_fd=dir_fd, follow_symlinks=False).st_mode):
+                os.chmod(name, 0o600, dir_fd=dir_fd)         # checked: a pipe, not a link
+                os.close(os.open(name, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=dir_fd))
+        except OSError:
+            pass
+
+
+def clean_stale(base_fd, base):
+    """Remove per-process directories left by agents that are gone (killed): one is in use exactly while its
+    agent holds the lock on it, so an unlocked one is stale (a dead PID, or a PID now used by another process).
+    Only names agentd makes (PID, .PID.new); only ones that carry the agentd marker or are empty."""
+    try:
+        names = os.listdir(base_fd)
+    except OSError:
+        return
+    for name in names:
+        tmp = name.startswith(".") and name.endswith(".new") and name[1:-4].isdigit()
+        if not (name.isdigit() or tmp):
+            continue
+        try:
+            fd = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=base_fd)
+        except OSError:
+            continue
+        try:
+            if os.fstat(fd).st_uid != os.getuid():
+                continue
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                continue                             # a live agent holds it
+            pid = int(name[1:-4] if tmp else name)
+            if tmp and pid != os.getpid() and os.path.exists("/proc/%d" % pid):
+                continue                             # perhaps being made right now (not locked yet)
+            try:
+                ours = stat.S_ISREG(os.stat(MARKER, dir_fd=fd, follow_symlinks=False).st_mode)
+            except OSError:
+                ours = False
+            ours = ours or not os.listdir(fd)
+            if not ours:
+                log("leaving %s/%s alone: not locked, but no %s in it" % (base, name, MARKER))
+                continue
+            release_writers(fd)
+            remove_tree(base_fd, name)
+            log("removed %s/%s, left by an agent that is gone" % (base, name))
+        except OSError as e:
+            log("could not remove %s/%s: %s" % (base, name, os_error(e)))
+        finally:
+            os.close(fd)
+
+
+def safe_name(name):
+    """A name as one path component (for .aos/agents/NAME)."""
+    s = name.replace("/", "_").replace("\0", "_")
+    return s if s not in ("", ".", "..") else DEFAULT_NAME
 
 
 class SetupError(Exception):
@@ -792,21 +1021,39 @@ class Job:
 
 
 class Agent:
-    def __init__(self, directory, brain, system=DEFAULT_SYSTEM, name=None, shell_timeout=60.0, output_cap=65536,
-                 autosave=None, conn_idle=CONN_IDLE_S, save_dir=None, load=None, cwd=None):
-        """save_dir: the default save directory (None = DIR/save). load: None = read the default save directory's
-        save if there is one; False = start empty; a path = read that directory's save (it must have one).
-        cwd: where the model's tools work; the process's current directory (only tests give another)."""
+    def __init__(self, directory, brain, system=None, name=None, shell_timeout=60.0, output_cap=65536,
+                 autosave=None, conn_idle=CONN_IDLE_S, save_dir=None, load=None, cwd=None, definition=None,
+                 agent_dir=None, model=None, llm_url=None, make_brain=None, ask_user=None):
+        """directory: the per-process directory; None = $XDG_RUNTIME_DIR/aos/proc/PID (removed on a clean stop).
+        system, name, model, llm_url, autosave: command-line settings; definition: the --def settings (then no
+        automatic load). Each setting: these > definition > the save read at start > environment > built-in.
+        brain: a brain, or None to make one with make_brain(settings) once the settings are known.
+        agent_dir: the work area's directory for this agent (None = CWD/.aos/agent). ask_user(question) -> bool:
+        asked whether to use .aos/agents/NAME when another agent works here (None = refuse instead).
+        save_dir: the default save directory (None = the agent_dir). load: None = read the default save
+        directory's save if there is one (unless definition); False = start empty; a path = read that
+        directory's save (it must have one).
+        cwd: the work area, where the model's tools work; the process's current directory (only tests give
+        another)."""
         self.cwd = os.path.abspath(cwd or os.getcwd())
-        self.dir = os.path.abspath(directory)
-        self.brain, self.system = brain, system
-        self.save_dir_arg, self.load_arg = save_dir, load
+        self.dir_arg = directory
+        self.dir = os.path.abspath(directory) if directory is not None else None
+        self.brain, self.make_brain, self.ask_user = brain, make_brain, ask_user
+        self.cli = {"system": system, "name": name, "model": model, "llm_url": llm_url, "autosave": autosave}
+        self.definition = definition
+        self.cfg = None              # the settings in use: {name, system, model, llm_url, autosave}
+        self.system = system or DEFAULT_SYSTEM
+        self.agent_dir_arg = agent_dir
+        self.agent_dir = self.agent_fd = self.running_fd = self.running_ino = self.base_fd = None
+        self.published = {}          # link name -> target, for the links this agent made
+        self.save_dir_arg = save_dir
+        self.load_arg = False if load is None and definition is not None else load
         self.save_dir = None         # absolute path of the default save directory (set up in setup())
-        self.save_in_dir = save_dir is None   # the default save directory is DIR/save: shown as save/saved.jsonl
         self.last_save = None        # {"file", "at"} of the last successful save, to any directory
         self.rounds = None           # model calls the turn in progress has made so far
         self.shell_timeout, self.output_cap, self.conn_idle = shell_timeout, output_cap, conn_idle
-        self.name = text_of(name or os.path.basename(self.dir)).replace("\n", " ")    # bad bytes become U+FFFD
+        self.name = text_of(name or (definition or {}).get("name")
+                            or (os.path.basename(self.dir) if self.dir else DEFAULT_NAME)).replace("\n", " ")
         self.records = []            # kept turns: {"turn", "at", "msg"} with msg in OpenAI shape
         self.cur = []                # records of the turn in progress
         self.queue = collections.deque()
@@ -814,7 +1061,6 @@ class Agent:
         self.stage, self.tool, self.current, self.since = "idle", None, None, now()
         self.turns, self.next_id, self.spawned, self.failed_turns = 0, 1, 0, 0
         self.started_at = now()
-        self.autosave_arg = autosave             # None = take it from the save file, else off; 0 = off
         self.autosave = None
         self.autosave_handle = None
         self.dirty, self.saved_at, self.saves, self.autosaves, self.save_errors = False, None, 0, 0, 0
@@ -822,6 +1068,7 @@ class Agent:
         self.pipe = {"refused": 0, "bad": 0, "last_problem": None}
         self.dir_fd = self.save_fd = self.sock = self.server = self.worker_task = self.loop = None
         self.dir_mode0 = None
+        self.proc_touched = False    # the per-process directory was changed by this start (so undo that on failure)
         self.dir_read_only = None    # False when chmod did not take effect (some filesystems ignore it)
         self.fifos = [FifoIn(self, "say.in", self._say_line), FifoIn(self, "ctl.in", self._ctl_line)]
         self.sock_ino = None
@@ -836,9 +1083,298 @@ class Agent:
         self.stopped = None          # future, set when shutdown finished
         self.early = {}              # main() notes here a signal that came before serve() took over the signals
 
-    # ---- setup (synchronous, before serving): the only time besides stopping that the directory changes
+    # ---- setup (synchronous, before serving): the only time besides stopping that the directories change
 
     def setup(self):
+        """Start: take the work area's agent directory (its marker `running`, locked), read the save the start-up
+        rules choose, settle the settings and the brain, set up the per-process directory, then write the
+        marker's content and the links proc and use. On any failure what was done so far is undone."""
+        try:
+            self._claim()
+            self._open_save_dir()
+            got = self._read_start_save()
+            self._configure(got)
+            self._setup_proc_dir()
+            if got is not None:
+                self._take(got[0], got[1])
+                log("loaded %d turns (%d messages) from %s" % (self.turns, len(self.records), got[2]))
+            self.autosave = self.cfg["autosave"]
+            self._publish()
+        except BaseException:
+            self._undo_start()
+            raise
+
+    def _undo_start(self):
+        self._unpublish()
+        self._teardown_proc_dir(mode=self.dir_mode0 if self.dir_mode0 is not None else DIR_MODE)
+        self._close_fds()
+
+    def abandon(self):
+        """Undo a finished setup without serving: remove the links, the marker, sock and pipes (the default
+        per-process directory entirely; a --dir one is left 0500), unlock."""
+        self._unpublish()
+        self._teardown_proc_dir()
+        self._close_fds()
+
+    # -- the work area's agent directory: .aos/agent (or --agent-dir, or .aos/agents/NAME)
+
+    def _claim(self):
+        if self.agent_dir_arg is not None:
+            who = self._lock_agent_dir(self.agent_dir_arg)
+            if who:
+                raise SetupError("%s is taken: %s is working there; stop it first, or give another --agent-dir"
+                                 % (os.path.join(self.cwd, self.agent_dir_arg), who))
+            return
+        who = self._lock_agent_dir(AGENT_DIR)
+        if not who:
+            return
+        alt = os.path.join(AGENTS_DIR, safe_name(self.name))
+        here = "an agent is already working in %s: %s" % (self.cwd, who)
+        if self.ask_user is None:
+            raise SetupError("%s. To run another agent in this folder, start it with --agent-dir %s" % (here, alt))
+        if not self.ask_user("agentd: %s.\nUse %s/ for this agent instead? [y/N] " % (here, alt)):
+            raise SetupError("not started: %s" % here)
+        who = self._lock_agent_dir(alt)
+        if who:
+            raise SetupError("%s is taken too: %s is working there" % (os.path.join(self.cwd, alt), who))
+
+    def _lock_agent_dir(self, rel):
+        """Make (0700 levels) and open the agent directory, lock its `running`. None when taken (then this agent
+        owns it), else a description of the live agent that holds it."""
+        path = os.path.normpath(os.path.join(self.cwd, rel))
+        self._make_dirs(path)
+        try:
+            fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        except OSError as e:
+            if os.path.islink(path):
+                raise SetupError("%s is a symbolic link; agentd does not follow it (give the directory it points "
+                                 "to with --agent-dir)" % path)
+            raise SetupError("cannot open %s: %s" % (path, e.strerror or e))
+        rfd = None
+        try:
+            st = os.fstat(fd)
+            if st.st_uid != os.getuid():
+                raise SetupError("%s is owned by uid %d, not by you; refusing to use it" % (path, st.st_uid))
+            if st.st_mode & 0o022:
+                raise SetupError("%s is writable by group or others (mode %o); refusing to use it"
+                                 % (path, stat.S_IMODE(st.st_mode)))
+            for _ in range(10):
+                try:
+                    rfd = os.open(RUNNING, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK,
+                                  RUNNING_MODE, dir_fd=fd)
+                except OSError as e:
+                    raise SetupError("cannot open %s/%s: %s; not touching it" % (path, RUNNING, e.strerror or e))
+                rst = os.fstat(rfd)
+                if not stat.S_ISREG(rst.st_mode) or rst.st_uid != os.getuid():
+                    raise SetupError("%s/%s is not a regular file of yours; not touching it" % (path, RUNNING))
+                try:
+                    fcntl.flock(rfd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    who = self._who(rfd)
+                    os.close(rfd)
+                    os.close(fd)
+                    return who
+                try:                                 # still the file of that name? (a stopping agent removes it)
+                    same = os.path.samestat(rst, os.stat(RUNNING, dir_fd=fd, follow_symlinks=False))
+                except FileNotFoundError:
+                    same = False
+                if same:
+                    break
+                os.close(rfd)
+                rfd = None
+            else:
+                raise SetupError("%s/%s keeps changing; try again" % (path, RUNNING))
+            for link in (PROC_LINK, USE_LINK):
+                try:
+                    if not stat.S_ISLNK(os.stat(link, dir_fd=fd, follow_symlinks=False).st_mode):
+                        raise SetupError("%s/%s exists and is not a symbolic link; not touching it" % (path, link))
+                except FileNotFoundError:
+                    pass
+            if rst.st_size:                          # nobody holds it: its agent is gone (killed)
+                log("taking over %s: the agent that wrote %s is gone" % (path, RUNNING))
+                os.ftruncate(rfd, 0)
+        except BaseException:
+            if rfd is not None:
+                os.close(rfd)
+            os.close(fd)
+            raise
+        self.agent_dir, self.agent_fd, self.running_fd, self.running_ino = path, fd, rfd, rst.st_ino
+        return None
+
+    @staticmethod
+    def _who(fd):
+        try:
+            info = json.loads(os.pread(fd, 65536, 0).decode("utf-8"))
+            return "%s (pid %s, since %s)" % (info["name"], info["pid"], info["started_at"])
+        except (OSError, ValueError, KeyError, TypeError):
+            return "an agent that is still starting (no details yet)"
+
+    @staticmethod
+    def _make_dirs(path):
+        """mkdir -p; every level made here is owner-only (0700); levels that exist are left as they are."""
+        missing, p = [], path
+        while not os.path.lexists(p):
+            missing.append(p)
+            p = os.path.dirname(p)
+        for m in reversed(missing):
+            try:
+                os.mkdir(m, AGENT_DIR_MODE)
+            except FileExistsError:
+                pass
+            except OSError as e:
+                raise SetupError("cannot make %s: %s" % (m, e.strerror or e))
+
+    def _publish(self):
+        """The marker's content and the links proc -> /proc/PID, use -> the per-process directory (replaced
+        atomically, so links left by a killed agent are simply overwritten)."""
+        info = {"name": self.name, "pid": os.getpid(), "proc_start": proc_start(), "proc_dir": self.dir,
+                "started_at": self.started_at}
+        os.ftruncate(self.running_fd, 0)
+        os.pwrite(self.running_fd, jline(info), 0)
+        for link, target in ((PROC_LINK, "/proc/%d" % os.getpid()), (USE_LINK, self.dir)):
+            tmp = ".%s.new" % link
+            try:
+                os.unlink(tmp, dir_fd=self.agent_fd)
+            except FileNotFoundError:
+                pass
+            os.symlink(target, tmp, dir_fd=self.agent_fd)
+            os.replace(tmp, link, src_dir_fd=self.agent_fd, dst_dir_fd=self.agent_fd)
+            self.published[link] = target
+
+    def _unpublish(self):
+        """Remove the links this agent made and its marker (only if they are still the ones it made). Never raises."""
+        if self.agent_fd is None:
+            return
+        for link, target in list(self.published.items()):
+            try:
+                if os.readlink(link, dir_fd=self.agent_fd) == target:
+                    os.unlink(link, dir_fd=self.agent_fd)
+            except OSError:
+                pass
+        self.published = {}
+        if self.running_ino is not None:
+            try:
+                if os.stat(RUNNING, dir_fd=self.agent_fd, follow_symlinks=False).st_ino == self.running_ino:
+                    os.unlink(RUNNING, dir_fd=self.agent_fd)
+            except OSError as e:
+                if not isinstance(e, FileNotFoundError):
+                    log("could not remove %s/%s: %s" % (self.agent_dir, RUNNING, e))
+            self.running_ino = None
+
+    # -- saves and settings at start
+
+    def _open_save_dir(self):
+        """The default save directory: the agent directory, or --save-dir (made if missing); kept open."""
+        if self.save_dir_arg is None:
+            self.save_dir, self.save_fd = self.agent_dir, os.dup(self.agent_fd)
+            return
+        try:
+            self.save_dir = self._resolve(self.save_dir_arg)
+            self.save_fd = open_save_dir(self.save_dir, self.save_dir, create=True)
+        except SaveError as e:
+            raise SetupError("--save-dir: %s" % e)
+
+    def _read_start_save(self):
+        """The save chosen by --load / --no-load / --def / the default save directory -> (read save, is it the
+        default one, shown name), or None."""
+        tmp = ".%s.tmp" % SAVE_NAME
+        try:
+            os.unlink(tmp, dir_fd=self.save_fd)         # a save that crashed half-way; the real file is intact
+            log("removed half-written %s" % os.path.join(self.save_dir, tmp))
+        except FileNotFoundError:
+            pass
+        if self.load_arg is False:
+            if self.definition is None:
+                log("not reading any save (--no-load)")
+            elif os.path.lexists(os.path.join(self.save_dir, SAVE_NAME)):
+                log("not reading %s: --def starts a new agent (a save replaces it)"
+                    % os.path.join(self.save_dir, SAVE_NAME))
+            return None
+        try:
+            fd, default, d, shown = self._open_target(self.load_arg, create=False)
+        except SaveError as e:
+            raise SetupError("--load: %s" % e)
+        try:
+            got = read_save(fd, os.path.join(d, SAVE_NAME))
+        except FileNotFoundError:
+            if self.load_arg is None:
+                return None
+            raise SetupError("--load: there is no save in %s (no %s)" % (d, SAVE_NAME))
+        except SaveError as e:
+            raise SetupError("%s; move it away to start empty, or start with --no-load (or --def)" % e)
+        finally:
+            if fd != self.save_fd:
+                os.close(fd)
+        return got, default, shown
+
+    def _configure(self, got):
+        """Each setting from the first place that gives it: command-line option, --def, the save read at start,
+        environment variable, built-in default."""
+        env = {"llm_url": os.environ.get("OPENAI_BASE_URL") or None, "model": os.environ.get("AOS_AGENT_MODEL") or None}
+        builtin = {"name": os.path.basename(self.dir) if self.dir else DEFAULT_NAME, "system": DEFAULT_SYSTEM}
+        layers = (("option", self.cli), ("--def", self.definition or {}), ("save", got[0]["def"] if got else {}),
+                  ("environment", env), ("built-in", builtin))
+        cfg, came = {}, {}
+        for k in DEF_FIELDS:
+            cfg[k], came[k] = next(((layer[k], where) for where, layer in layers if layer.get(k) is not None),
+                                   (None, None))
+        cfg["autosave"] = cfg["autosave"] or None        # 0 = off
+        cfg["name"] = text_of(cfg["name"]).replace("\n", " ")    # bad bytes become U+FFFD
+        self.cfg, self.name, self.system = cfg, cfg["name"], cfg["system"]
+        log("settings: " + ", ".join("%s from %s" % (k, came[k]) for k in DEF_FIELDS if came[k]))
+        if self.brain is None:
+            self.brain = self.make_brain(cfg)
+
+    # -- the per-process directory
+
+    def _setup_proc_dir(self):
+        if self.dir_arg is None:
+            self._make_proc_dir()
+            fresh, self.dir_mode0 = True, DIR_MODE
+        else:
+            fresh = self._open_fixed_dir()
+        if self.save_dir_arg is not None and os.path.samestat(os.fstat(self.save_fd), os.fstat(self.dir_fd)):
+            raise SetupError("--save-dir: %s cannot be the agent's directory itself (it is not writable)" % self.dir)
+        self.proc_touched = True
+        os.fchmod(self.dir_fd, DIR_OPEN_MODE)                       # writable only while setting up
+        if fresh:                                                   # first thing: mark the directory as ours
+            os.mkdir(".aos", DIR_OPEN_MODE, dir_fd=self.dir_fd)
+            self._put_file(MARKER, MARKER_TEXT, DECL_MODE)
+        self._setup_inside()
+        os.fchmod(self.dir_fd, DIR_MODE)
+        self.dir_read_only = not stat.S_IMODE(os.fstat(self.dir_fd).st_mode) & 0o222
+        if not self.dir_read_only:
+            log("warning: %s is still writable after chmod %o (the filesystem ignores chmod?); running anyway, "
+                "but writing to say.in while the agent is down will make a plain file" % (self.dir, DIR_MODE))
+
+    def _make_proc_dir(self):
+        """$XDG_RUNTIME_DIR/aos/proc/PID (or the fallback), new and locked; stale ones are cleaned first. It is
+        made as .PID.new and renamed once locked, so a PID-named directory is always locked while in use."""
+        base, self.base_fd, note = runtime_base()
+        if note:
+            log("%s; the per-process directory goes under %s" % (note, base))
+        clean_stale(self.base_fd, base)
+        name = str(os.getpid())
+        tmp = ".%s.new" % name
+        try:
+            os.mkdir(tmp, DIR_OPEN_MODE, dir_fd=self.base_fd)
+            fd = os.open(tmp, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=self.base_fd)
+        except OSError as e:
+            raise SetupError("cannot make %s: %s" % (os.path.join(base, tmp), e.strerror or e))
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            os.rename(tmp, name, src_dir_fd=self.base_fd, dst_dir_fd=self.base_fd)
+        except OSError as e:
+            os.close(fd)
+            try:
+                os.rmdir(tmp, dir_fd=self.base_fd)
+            except OSError:
+                pass
+            raise SetupError("cannot make %s: %s" % (os.path.join(base, name), e.strerror or e))
+        self.dir, self.dir_fd = os.path.join(base, name), fd
+
+    def _open_fixed_dir(self):
+        """--dir: open (make if missing) and lock it. True when it is new or empty."""
         created = False
         try:
             os.mkdir(self.dir, DIR_OPEN_MODE)        # never follows a symlink: an existing link is EEXIST
@@ -850,7 +1386,7 @@ class Agent:
             os.mkdir(self.dir, DIR_OPEN_MODE)
             created = True
         try:
-            self.dir_fd = os.open(self.dir, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+            fd = os.open(self.dir, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
         except OSError as e:
             if os.path.islink(self.dir):
                 raise SetupError("%s is a symbolic link; give the directory it points to (agentd does not follow "
@@ -858,69 +1394,65 @@ class Agent:
             if e.errno == errno.ENOTDIR:
                 raise SetupError("%s exists and is not a directory; not touching it" % self.dir)
             raise
-        st = os.fstat(self.dir_fd)
+        problem = None
+        st = os.fstat(fd)
         if st.st_uid != os.getuid():
-            self._close_fds()
-            raise SetupError("%s is owned by uid %d, not by you (uid %d); refusing to use it"
-                             % (self.dir, st.st_uid, os.getuid()))
-        if st.st_mode & 0o022:
-            self._close_fds()
-            raise SetupError("%s is writable by group or others (mode %o); refusing to use it. "
-                             "Fix with chmod go-w." % (self.dir, stat.S_IMODE(st.st_mode)))
-        try:
-            fcntl.flock(self.dir_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)   # held for the process lifetime; no lock file
-        except BlockingIOError:
-            hint = self._owner_hint()
-            self._close_fds()
-            raise SetupError("%s is owned by a running agent%s; stop it first with %s/ctl stop"
-                             % (self.dir, hint, self.dir))
-        try:
-            fresh = not os.listdir(self.dir_fd)
-        except OSError as e:
-            self._close_fds()
-            raise SetupError("cannot list %s: %s" % (self.dir, e.strerror or e))
-        if not fresh and not self._has_marker():
-            self._close_fds()
-            raise SetupError("%s is not empty and was not set up by agentd (no %s in it); not touching it. "
-                             "Give a new or empty directory." % (self.dir, MARKER))
-        self.dir_mode0 = DIR_MODE if created else stat.S_IMODE(st.st_mode)
-        try:
-            os.fchmod(self.dir_fd, DIR_OPEN_MODE)                   # writable only while setting up
-            if fresh:                                               # first thing: mark the directory as ours
-                os.mkdir(".aos", DIR_OPEN_MODE, dir_fd=self.dir_fd)
-                self._put_file(MARKER, MARKER_TEXT, DECL_MODE)
-            self._setup_inside()
-            os.fchmod(self.dir_fd, DIR_MODE)
-        except BaseException:
-            self._remove_runtime_files(None)
+            problem = "%s is owned by uid %d, not by you (uid %d); refusing to use it" % (self.dir, st.st_uid,
+                                                                                           os.getuid())
+        elif st.st_mode & 0o022:
+            problem = ("%s is writable by group or others (mode %o); refusing to use it. Fix with chmod go-w."
+                       % (self.dir, stat.S_IMODE(st.st_mode)))
+        else:
             try:
-                os.fchmod(self.dir_fd, self.dir_mode0)
-            except OSError:
-                pass
-            self._close_fds()
-            raise
-        self.dir_read_only = not stat.S_IMODE(os.fstat(self.dir_fd).st_mode) & 0o222
-        if not self.dir_read_only:
-            log("warning: %s is still writable after chmod %o (the filesystem ignores chmod?); running anyway, "
-                "but writing to say.in while the agent is down will make a plain file" % (self.dir, DIR_MODE))
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)   # held for the process lifetime; no lock file
+            except BlockingIOError:
+                self.dir_fd = fd
+                problem = "%s is owned by a running agent%s; stop it first with %s/ctl stop" % (
+                    self.dir, self._owner_hint(), self.dir)
+        if problem is None:
+            try:
+                fresh = not os.listdir(fd)
+                if not fresh and not self._has_marker(fd):
+                    problem = ("%s is not empty and was not set up by agentd (no %s in it); not touching it. "
+                               "Give a new or empty directory." % (self.dir, MARKER))
+            except OSError as e:
+                problem = "cannot list %s: %s" % (self.dir, e.strerror or e)
+        if problem:
+            os.close(fd)
+            self.dir_fd = None
+            raise SetupError(problem)
+        self.dir_fd = fd
+        self.dir_mode0 = DIR_MODE if created else stat.S_IMODE(st.st_mode)
+        return fresh
 
-    def abandon(self):
-        """Undo a finished setup without serving: remove sock and pipes, leave the directory 0500, unlock."""
+    def _teardown_proc_dir(self, loop=None, mode=DIR_MODE):
+        """Remove sock and pipes; the default per-process directory is removed entirely, a --dir one is left
+        with mode (only if this agent changed it). Never raises."""
+        if self.dir_fd is None or not (self.proc_touched or self.dir_arg is None):
+            return
         try:
             os.fchmod(self.dir_fd, DIR_OPEN_MODE)
-        except OSError:
-            pass
-        self._remove_runtime_files(None)
+        except OSError as e:
+            log("cannot make %s writable to clean up: %s" % (self.dir, e))
+        self._remove_runtime_files(loop)
+        if self.dir_arg is not None:
+            try:
+                os.fchmod(self.dir_fd, mode)
+            except OSError:
+                pass
+            return
+        name = os.path.basename(self.dir)
         try:
-            os.fchmod(self.dir_fd, DIR_MODE)
-        except OSError:
-            pass
-        self._close_fds()
+            if os.path.samestat(os.stat(name, dir_fd=self.base_fd, follow_symlinks=False), os.fstat(self.dir_fd)):
+                remove_tree(self.base_fd, name)
+        except OSError as e:
+            log("could not remove %s: %s" % (self.dir, os_error(e)))
 
-    def _has_marker(self):
+    @staticmethod
+    def _has_marker(dir_fd):
         """MARKER is a regular file inside a real .aos directory (no symlinks followed)."""
         try:
-            fd = os.open(".aos", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=self.dir_fd)
+            fd = os.open(".aos", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=dir_fd)
         except OSError:
             return False
         try:
@@ -944,13 +1476,6 @@ class Agent:
             log("removed stale socket %s/sock" % self.dir)
         for f in self.fifos:
             f.check()
-        try:
-            self._open_save_dir()
-        except SaveError as e:
-            raise SetupError(("--save-dir: %s" if not self.save_in_dir else "%s") % e)
-        self._load_save()
-        if self.autosave_arg is not None:
-            self.autosave = self.autosave_arg or None
         self._install_tools()
         self._install_decl()
         for f in self.fifos:
@@ -968,7 +1493,7 @@ class Agent:
         self.sock_ino = os.stat("sock", dir_fd=dfd, follow_symlinks=False).st_ino
 
     def _close_fds(self):
-        for attr in ("save_fd", "dir_fd"):
+        for attr in ("save_fd", "dir_fd", "running_fd", "agent_fd", "base_fd"):
             fd = getattr(self, attr)
             if fd is not None:
                 try:
@@ -1053,24 +1578,11 @@ class Agent:
         self._put_file(MARKER, MARKER_TEXT, DECL_MODE)
         self._put_file(".aos/decl/aos/name", (self.name + "\n").encode(), DECL_MODE)
         self._put_file(".aos/decl/aos/description",
-                       DESCRIPTION.format(name=self.name, save=SAVE_DIR + "/").encode(), DECL_MODE)
+                       DESCRIPTION.format(name=self.name).encode(), DECL_MODE)
         self._put_file(".aos/decl/aos/util/suffix/in", SUFFIX_IN.encode(), DECL_MODE)
         self._put_file(".aos/decl/aos/util/suffix/out", SUFFIX_OUT.encode(), DECL_MODE)
         for d in reversed(DECL_DIRS):
             os.chmod(d, DIR_MODE, dir_fd=dfd)
-
-    def _open_save_dir(self):
-        """Open (and make if missing) the default save directory; keep it open for the agent's lifetime."""
-        if self.save_in_dir:
-            self.save_dir = os.path.join(self.dir, SAVE_DIR)
-            fd = open_save_dir(SAVE_DIR, self.save_dir, create=True, dir_fd=self.dir_fd, fix_mode=True)
-        else:
-            self.save_dir = self._resolve(self.save_dir_arg)
-            fd = open_save_dir(self.save_dir, self.save_dir, create=True)
-            if os.path.samestat(os.fstat(fd), os.fstat(self.dir_fd)):
-                os.close(fd)
-                raise SaveError("--save-dir cannot be the agent's directory itself (it is not writable)")
-        self.save_fd = fd
 
     def _resolve(self, path):
         """A directory given to save, load, --save-dir or --load: relative ones are taken from the agent's cwd."""
@@ -1079,7 +1591,11 @@ class Agent:
         return path if os.path.isabs(path) else os.path.join(self.cwd, path)
 
     def _shown(self, directory, default):
-        return SAVE_REL if default and self.save_in_dir else os.path.join(directory, SAVE_NAME)
+        """The save file's name in replies: the agent directory's one relative to the work area, others absolute."""
+        f = os.path.join(directory, SAVE_NAME)
+        if default and self.save_dir_arg is None and os.path.commonpath([f, self.cwd]) == self.cwd:
+            return os.path.relpath(f, self.cwd)
+        return f
 
     def _open_target(self, path, create):
         """(fd, is the default save directory, absolute directory, shown file name) for save/load DIR.
@@ -1092,42 +1608,6 @@ class Agent:
             os.close(fd)
             return self.save_fd, True, self.save_dir, self._shown(self.save_dir, True)
         return fd, False, d, self._shown(d, False)
-
-    def _load_save(self):
-        """At start: read the save chosen by --load / --no-load / the default save directory."""
-        tmp = ".%s.tmp" % SAVE_NAME
-        try:
-            os.unlink(tmp, dir_fd=self.save_fd)         # a save that crashed half-way; the real file is intact
-            log("removed half-written %s" % os.path.join(self.save_dir, tmp))
-        except FileNotFoundError:
-            pass
-        try:
-            os.stat(OLD_SAVE, dir_fd=self.dir_fd, follow_symlinks=False)
-            log("ignoring %s/%s: a save file of an older format (round 2), no longer read; saves go to %s"
-                % (self.dir, OLD_SAVE, SAVE_REL))
-        except OSError:
-            pass
-        if self.load_arg is False:
-            log("not reading any save (--no-load)")
-            return
-        hint = "; move it away to start empty, or start with --no-load"
-        try:
-            fd, default, d, shown = self._open_target(self.load_arg, create=False)
-        except SaveError as e:
-            raise SetupError("--load: %s" % e)
-        try:
-            got = read_save(fd, os.path.join(d, SAVE_NAME))
-        except FileNotFoundError:
-            if self.load_arg is None:
-                return
-            raise SetupError("--load: there is no save in %s (no %s)" % (d, SAVE_NAME))
-        except SaveError as e:
-            raise SetupError(str(e) + hint)
-        finally:
-            if fd != self.save_fd:
-                os.close(fd)
-        self._take(got, default)
-        log("loaded %d turns (%d messages) from %s" % (self.turns, len(self.records), shown))
 
     def _take(self, got, default):
         """Put a read save in place of the conversation in memory."""
@@ -1181,8 +1661,9 @@ class Agent:
         fd, default, d, shown = self._open_target(path, create=True)
         try:
             tmp = ".%s.tmp" % SAVE_NAME
-            head = {"aos_agent_save": SAVE_FORMAT, "name": self.name, "saved_at": now(), "next_id": self.next_id,
-                    "turns": self.turns, "autosave": self.autosave}
+            head = {"aos_agent_save": SAVE_FORMAT, "saved_at": now(), "next_id": self.next_id, "turns": self.turns,
+                    "def": {"name": self.name, "system": self.system, "model": self.cfg["model"],
+                            "llm_url": self.cfg["llm_url"], "autosave": self.autosave}}   # never the API key
             data = b"".join(jline(r) for r in [head] + self.records)
             try:
                 os.unlink(tmp, dir_fd=fd)
@@ -1275,8 +1756,8 @@ class Agent:
         self._arm_autosave()
         if self.early.get("signal"):                 # came between setup and here
             self.begin_stop(self.early["signal"])
-        log("serving %s/sock (pid %d, cwd %s, save dir %s, autosave %s)"
-            % (self.dir, os.getpid(), self.cwd, self.save_dir, self.autosave or "off"))
+        log("serving %s/sock (pid %d, cwd %s, agent dir %s, save dir %s, autosave %s)"
+            % (self.dir, os.getpid(), self.cwd, self.agent_dir, self.save_dir, self.autosave or "off"))
         await self.stopped
 
     def _on_signal(self, sig):
@@ -1456,7 +1937,8 @@ class Agent:
                 "tool": self.tool, "current": self.current.id if self.current else None, "since": self.since,
                 "queue": len(self.queue), "waiting": sum(1 for j in self._jobs() if j.writer is not None),
                 "rounds": self.rounds, "turns": self.turns, "failed_turns": self.failed_turns,
-                "messages": len(self.records), "cwd": self.cwd, "save_dir": self.save_dir,
+                "messages": len(self.records), "cwd": self.cwd, "agent_dir": self.agent_dir, "proc_dir": self.dir,
+                "save_dir": self.save_dir,
                 "last_save": self.last_save,
                 "next_id": self.next_id, "spawned": self.spawned + getattr(self.brain, "spawned", 0),
                 "started_at": self.started_at, "autosave": self.autosave, "dirty": self.dirty,
@@ -1862,15 +2344,7 @@ class Agent:
                 self.server.close()
             except Exception as e:
                 log("closing the server: %r" % e)
-            try:
-                os.fchmod(self.dir_fd, DIR_OPEN_MODE)
-            except OSError as e:
-                log("cannot make %s writable to clean up: %s" % (self.dir, e))
-            self._remove_runtime_files(self.loop)
-            try:
-                os.fchmod(self.dir_fd, DIR_MODE)
-            except OSError:
-                pass
+            self._teardown_proc_dir(self.loop)       # the default per-process directory goes entirely
             while self.queue:
                 job = self.queue.popleft()
                 dropped.append(job.id)
@@ -1909,6 +2383,7 @@ class Agent:
         except BaseException as e:
             log("shutdown step failed: %r; finishing anyway" % e)
         finally:
+            self._unpublish()                         # running, proc, use; before ctl stop gets its answer
             self.stop_result = {"ok": True, "status": "stopped", "dropped": dropped, "saved": saved}
             try:
                 for w in self.stop_waiters:              # also the ones added while this loop runs
@@ -1917,7 +2392,7 @@ class Agent:
                         await self._send(w, self.stop_result, timeout=2)
             except BaseException:
                 pass
-            self._close_fds()                         # releases the directory lock
+            self._close_fds()                         # releases the locks
             if not self.stopped.done():
                 self.stopped.set_result(None)
 
@@ -1944,23 +2419,33 @@ def take_api_key():
     return key or None
 
 
-def build_brain(a):
-    key = take_api_key()                     # also with --brain echo: the shell tool never sees it
-    if a.brain == "echo":
-        return FakeBrain()
-    url = a.llm_url or os.environ.get("OPENAI_BASE_URL")
-    model = a.model or os.environ.get("AOS_AGENT_MODEL")
-    missing = []
-    if not url:
-        missing.append("the model's address (give --llm-url URL or set OPENAI_BASE_URL, e.g. http://localhost:4000/v1)")
-    if not model:
-        missing.append("the model's name (give --model NAME or set AOS_AGENT_MODEL)")
-    if missing:
-        raise SetupError("missing " + " and ".join(missing) + "; or use --brain echo to try it without a model")
-    try:
-        return HttpBrain(url, model, key, a.llm_timeout)
-    except ValueError as e:
-        raise SetupError(str(e))
+def brain_maker(a, key):
+    """make_brain(settings) for Agent: the brain once the settings (address, model) are known."""
+    def make(cfg):
+        if a.brain == "echo":
+            return FakeBrain()
+        url, model = cfg["llm_url"], cfg["model"]
+        missing = []
+        if not url:
+            missing.append("the model's address (give --llm-url URL or set OPENAI_BASE_URL, e.g. "
+                           "http://localhost:4000/v1)")
+        if not model:
+            missing.append("the model's name (give --model NAME or set AOS_AGENT_MODEL)")
+        if missing:
+            raise SetupError("missing " + " and ".join(missing) + " (or put them in a --def file, or start where "
+                             "a save has them); or use --brain echo to try it without a model")
+        try:
+            return HttpBrain(url, model, key, a.llm_timeout)
+        except ValueError as e:
+            raise SetupError(str(e))
+    return make
+
+
+def ask_terminal(question):
+    """Ask on the terminal (stderr, stdin); True for y or yes."""
+    sys.stderr.write(question)
+    sys.stderr.flush()
+    return sys.stdin.readline().strip().lower() in ("y", "yes")
 
 
 def autosave_arg(s):
@@ -1987,19 +2472,31 @@ class Interrupted(BaseException):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Run a resident agent in DIR: tools say/ask/ctl/history.out/state.out, "
-                                             "socket DIR/sock, write-only pipes DIR/say.in and DIR/ctl.in. The "
-                                             "model's tools work in the current directory. Writes nothing to disk "
-                                             "unless asked (ctl save, autosave). Runs in the foreground. Needs "
-                                             "Python >= 3.11 on Linux.",
+    ap = argparse.ArgumentParser(description="Run a resident agent working in the current directory (its work "
+                                             "area; the model's tools work there). Its per-process directory holds "
+                                             "the tools say/ask/ctl/history.out/state.out, the socket sock and the "
+                                             "write-only pipes say.in and ctl.in; the work area's .aos/agent/ holds "
+                                             "running, proc -> /proc/PID, use -> the per-process directory, and the "
+                                             "save. Start: neither --def nor --load = read .aos/agent's save if "
+                                             "there is one; --def = a new agent; --load = that save. Writes "
+                                             "nothing to disk while working unless asked (ctl save, autosave). "
+                                             "Runs in the foreground. Needs Python >= 3.11 on Linux.",
                                  epilog="Environment: OPENAI_BASE_URL, OPENAI_API_KEY, AOS_AGENT_MODEL (options win); "
                                         "the key is removed from the environment at start, so commands run by the "
                                         "shell tool do not get it. Proxy variables (HTTP_PROXY, HTTPS_PROXY, "
                                         "NO_PROXY, ...) are not used. For https, OpenSSL honours SSL_CERT_FILE "
                                         "and SSL_CERT_DIR.")
-    ap.add_argument("--dir", required=True, help="the agent's directory: new or empty the first time (then it gets "
-                                                 "a marker, .aos/agentd); not a symlink; owner-only")
-    ap.add_argument("--name", help="name written to DIR/.aos/decl/aos/name (default: DIR's base name)")
+    ap.add_argument("--dir", help="a fixed per-process directory instead of $XDG_RUNTIME_DIR/aos/proc/PID: new or "
+                                  "empty the first time (then it gets a marker, .aos/agentd); not a symlink; "
+                                  "owner-only; kept (read-only) after a stop")
+    ap.add_argument("--def", dest="definition", metavar="PATH",
+                    help="the definition: a JSON file (keys system or system_file, model, llm_url, name, autosave; "
+                         "all optional), or a directory whose " + DEF_DECL + " names that file; starts a new "
+                         "agent unless --load is given too")
+    ap.add_argument("--agent-dir", metavar="DIR", help="the work area's directory for this agent (default .aos/agent; "
+                                                       "e.g. .aos/agents/NAME for a second agent in the same folder)")
+    ap.add_argument("--name", help="the agent's name (default: from --def or the save, else --dir's base name, else "
+                                   "agent)")
     ap.add_argument("--brain", choices=("http", "echo"), default="http",
                     help="http = an OpenAI-compatible endpoint; echo = in-process fake that echoes (for trying it)")
     ap.add_argument("--llm-url", help="base URL of the endpoint; POSTs to URL/chat/completions, or to URL itself "
@@ -2008,13 +2505,14 @@ def main(argv=None):
     ap.add_argument("--model", help="model name (default: $AOS_AGENT_MODEL; no built-in default)")
     ap.add_argument("--llm-timeout", type=positive, default=300.0,
                     help="seconds one model call may take in total (default 300)")
-    ap.add_argument("--system", help="file with the system prompt")
+    ap.add_argument("--system", metavar="FILE", help="file with the system prompt")
     ap.add_argument("--autosave", type=autosave_arg, metavar="SECONDS|off",
-                    help="save every SECONDS (>= %g) when there is something new (default: as in the save file, "
-                         "else off)" % AUTOSAVE_MIN_S)
-    ap.add_argument("--save-dir", metavar="DIR", help="the default save directory: autosave and ctl save/load "
-                                                      "without DIR use it; made (owner only) if missing; a relative "
-                                                      "DIR is taken from the current directory (default: DIR/save)")
+                    help="save every SECONDS (>= %g) when there is something new (default: from --def or the "
+                         "save file, else off)" % AUTOSAVE_MIN_S)
+    ap.add_argument("--save-dir", metavar="DIR", help="the default save directory: autosave, ctl save/load without "
+                                                      "DIR and the read at start use it; made (owner only) if "
+                                                      "missing; a relative DIR is taken from the current directory "
+                                                      "(default: the agent directory, .aos/agent)")
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--load", metavar="DIR", help="at start, read the save in DIR (it must have one) instead of the "
                                                  "default save directory's")
@@ -2038,17 +2536,21 @@ def main(argv=None):
         signal.signal(sig, early)
     agent = None
     try:
-        system = DEFAULT_SYSTEM
+        key = take_api_key()                     # also with --brain echo: the shell tool never sees it
+        system = None
         if a.system:
             with open(a.system, encoding="utf-8") as f:
                 system = f.read()
-        agent = Agent(a.dir, build_brain(a), system, a.name, a.shell_timeout, a.output_cap, a.autosave,
-                      save_dir=a.save_dir, load=False if a.no_load else a.load)
+        definition = read_definition(a.definition, os.getcwd()) if a.definition else None
+        agent = Agent(a.dir, None, system, a.name, a.shell_timeout, a.output_cap, a.autosave,
+                      save_dir=a.save_dir, load=False if a.no_load else a.load, definition=definition,
+                      agent_dir=a.agent_dir, model=a.model, llm_url=a.llm_url, make_brain=brain_maker(a, key),
+                      ask_user=ask_terminal if os.isatty(0) and os.isatty(2) else None)
         agent.early = phase
         agent.setup()
         phase["setup"] = False
     except (SetupError, OSError, UnicodeError, Interrupted) as e:
-        if agent is not None and agent.dir_fd is not None:    # the signal came just after setup finished
+        if agent is not None and agent.running_fd is not None:   # the signal came just after setup finished
             agent.abandon()
         try:
             if isinstance(e, Interrupted):

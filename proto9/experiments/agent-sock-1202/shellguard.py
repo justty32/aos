@@ -142,11 +142,13 @@ def main():
     os.dup2(devnull, 1)                      # let go of the output pipes: the agent sees EOF unless
     os.dup2(devnull, 2)                      # something the command left behind still holds them
     os.close(devnull)
-    while True:                              # wait for the agent's signal; keep reaping adopted orphans
-        try:
-            os.wait()
-        except ChildProcessError:
-            signal.pause()
+    # Wait for the agent's signal; keep reaping adopted orphans. Polled, not os.wait()/signal.pause(): the agent
+    # signals right after the output pipes are let go, and a signal arriving just before a blocking call is only
+    # handled when that call returns (pause: never; wait: when some orphan dies). The agent's signal comes within
+    # SHELL_GRACE_S, so this loop runs only briefly.
+    while True:
+        reap()
+        time.sleep(0.05)
 
 
 if __name__ == "__main__":
