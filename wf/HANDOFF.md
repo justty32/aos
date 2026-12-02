@@ -25,15 +25,14 @@
 
 **程式現況（`proto9/experiments/agent-sock-1202/`）**
 
-- 交件到第八輪 `6dddcf204b`：`core/` 26 檔＋`parts/` 15 樣（say、ctl、shell、files、listen、chat、llm、system、context、history、compact、goal、hook、tools）＋`client.py`；`tests/` 31 個測試檔 164 項；每個 `.py` ≤300 行。真模型 `real.py` 8/8、`real2.py` 13/13。重跑：`cd proto9/experiments/agent-sock-1202 && PYTHONDONTWRITEBYTECODE=1 python3 run.py`（`--e2e`；真模型 `python3 real.py --llm-url http://localhost:4000/v1 --model chatgpt-gpt-6-luna`、`real2.py` 同）。
-- **第九輪在背景跑（opus，不 commit，暫存 `~/.aos/scratch/agent-sock-1202/round9/`）**：把第三次審查（中 4 低 11，報告 `~/.aos/scratch/review3-agent-sock-1202/report.md`）的修正（副本 `~/.aos/scratch/agent-sock-1202/r8/g-review-fixes/`，回報 `REPORT.md`）合進實驗夾，鑰匙規則接 `llm` 指令，掃新功能有沒有同類問題。**工作樹裡實驗夾的未交件改動就是它的，不要動。**
-- 總覽頁（使用者下班後看）：https://claude.ai/artifact/Q6zYR42DPmrLBoktboTgAi ，源檔 `~/.aos/scratch/agent-sock-1202/design/overview.html`；發佈靠 tmux `alt-agent-sock`（`send-keys` 請它重發同一網址，文字卡在輸入框就再按 Enter）。舊的設計頁 UtYaPuuNVevjbD6yfKLkLq 內容停在第三輪。
+- 交件到第九輪 `4f3307af8a`（**16:47 push 到 HANDOFF 那條為止；第九輪與之後的還在本機，沒推**）：`core/` 26 檔＋`parts/` 15 樣（say、ctl、shell、files、listen、chat、llm、system、context、history、compact、goal、hook、tools）＋`client.py`；`tests/` 37 個測試檔 190 項；每個 `.py` ≤300 行。真模型 `real.py` 8/8、`real2.py` 13/13。第三次審查（中 4 低 11，報告 `~/.aos/scratch/review3-agent-sock-1202/report.md`）的修正已合回。重跑：`cd proto9/experiments/agent-sock-1202 && PYTHONDONTWRITEBYTECODE=1 AGENTD_TEST_TMP=/tmp/agentd-eca python3 run.py`（`--e2e`；真模型 `python3 real.py --llm-url http://localhost:4000/v1 --model chatgpt-gpt-6-luna`、`real2.py` 同）。背景沒有在跑的 agent。
+- 總覽頁（使用者下班後看，已是第九輪的內容）：https://claude.ai/artifact/Q6zYR42DPmrLBoktboTgAi ，源檔 `~/.aos/scratch/agent-sock-1202/design/overview.html`；發佈靠 tmux `alt-agent-sock`（`send-keys` 請它重發同一網址，文字卡在輸入框就再按 Enter）。舊的設計頁 UtYaPuuNVevjbD6yfKLkLq 內容停在第三輪。
 
 **下次開工先做**
 
-1. 第九輪回來 → 我在實驗夾重跑 `run.py` → 看改動 → `wf/tools/commit-request submit --line eca-aos-1202 …` 交件（新檔、刪檔用 `--rm`）→ 總覽頁把「正在合回」改成「已合回」、行數與數字對成第九輪的，重發同一網址 → 告訴使用者。
-2. 合起來的程式（第七～九輪）還沒有人審：派 fable 只讀審。
-3. 「agent 沒在跑的時候」還沒做（`away=` 只存不做事）；等使用者回一題：沒在跑時工具本身放哪（我推薦停的時候 `use` 改指 `./.aos/agent/away/`）。
-4. 第八輪各隻定的 51 條【擬】在實驗夾 README「第八輪」，使用者都還沒看；總覽頁挑了十條。
+1. 等使用者看完總覽頁的回話。要他定的：①別人放的存檔裡的 `hook`、`tools` 不給選項起來就會照用（第九輪掃出來，沒擋；我推薦存檔不是這支自己寫的時候先停用、stderr 列出、明說才用）②沒在跑時工具本身放哪（我推薦停的時候 `use` 改指 `./.aos/agent/away/`）③實驗夾 README「第八輪」51 條、「第九輪」那批【擬】。
+2. 合起來的程式（第七～九輪）還沒有人審：派 fable 只讀審（快照用 `git archive 4f3307af8a proto9/experiments/agent-sock-1202`）。
+3. 「agent 沒在跑的時候」還沒做（`away=` 只存不做事）。
+4. 下一次 push（回家 23:00，或明天公司 16:50）會帶上第九輪。
 
 **仍開著（早上留下的）**：改名 7 條【擬】（前三條問過沒回）；core 的兩題（跑不跑 `install.py`、開不開第 3 刀／准不准跨區）——core 被我叫先等著，另外還沒告訴它「第 2 刀的閘在 agent 忙的時候每拍寫 `idle_gate.json`」；家機要跑 aos-daemon 全套＋pack、scenario、kernel-exec、pi-pack、mini-sandbox；12-01 thinking 裡列的 16 處 spec 改動沒做；`proto8/kernels/README.md:12` 的舊名。信箱沒有欠的信。
