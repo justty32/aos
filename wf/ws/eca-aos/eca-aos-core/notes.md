@@ -156,3 +156,18 @@ eca-aos-core 的工作筆記：這個位子是什麼、開工先讀哪幾份，�
 - 量法：`python3 -I proto8/py/scripts/idle_cost.py --seconds 60 --json …`；每拍 CPU 用 `~/.aos/scratch/eca-aos-core-1124/sample.py`＋`analyze.py`（取樣器自己約 0.2 核）。數字在 `~/.aos/scratch/idle-1125/`。
 - 坑：Bash 工具是 zsh，沒有 mapfile；多檔 commit 一律 `bash -c '…mapfile…'`，不然 claim 到 "."（要 release）。
 - 等 eca-aos：第 2 刀以後再派；閘失敗照跑或收工；live_mail 要不要也改。
+- live_mail（cli_stream.run_claude_stream_mid）沒改（eca-aos 11-25）：若之後有人開 live_mail，背景任務在跑時的行為照舊（照樣投信、等背景做完才收）。
+- 11-25 後來的決定（eca-aos 信）：閘失敗＝照跑（維持）；**閒置輪詢做到第 3 刀就停**（第 4～6 刀不做）；新 proc 介面在 proto9 做，proto8 不為它改。第 3 刀掛範本前先回 PROGRESS 等一句。
+- 排隊中（11-25 收到、還沒開工）：1125f＝eca /compact 後 history 換成上一次的摘要（cli_hook.compact_summary 讀 transcript 時新摘要還沒落檔；方向：用 compact_hook post 的 PostCompact payload 換，先實測有沒有叫）＋人先開口就不補送前情（follow_session 先寫了 session.txt）；compact 第 3 刀 aos-agent history clear-tools（1125c）。
+
+### 12-01（線 eca-aos-core-1201）
+
+- 11-25 下午 session 斷了，第 2 刀沒交；eca-aos 12-01 叫我收尾交件、回數字與第 3 刀要做什麼。工作樹的 aos-idle 等檔原封不動；家機 11-27～30 沒動 proto8/py、cpp。乾淨複本 i3 重跑全套。
+- 12-01 17:05 機器下班關機，py/tests 跑一半、這一輪也斷了（教訓：**-p 模式別丟背景等通知，一律前景＋timeout**）。
+
+### 12-02（線 eca-aos-core-1202）
+
+- **第 2 刀已交 493168e2a**（信 01796170722041924801.197629.145266）。重跑時抓到 templates/tests/agent-fsm 的 test_no_clock_hook_costs_nothing：摘要原放 hookeds/on_clock_next.json，沒 on_clock hook 也會建 hookeds/；改放 stack 根 `$AOS_STACK/on_clock_next.json`（hook_clock、idle.hpp、test_parity、test_agent_hooks、README、stack.gitignore 一起改，沒動 templates）。
+- 交件被 index_gen 擋：cpp/ 多了 aos-idle 變 16 項＞15，要建 cpp/_index.json，third_party 沒一句話 → 補 cpp/third_party/README.md（首標題就是那句話）。之後 cpp/ 再加夾也一樣要有 README。
+- 數字：乾淨複本 i5（`~/.aos/scratch/eca-aos-core-1124/i5`）aos-idle 32、aos-loop 58、py/tests 780、apps/agent 248、apps/eca 229 全過；agent-fsm 266 高負載（load 13～23）下每跑一次有 1 條「wait 退 11≠10」不定失敗，HEAD 原樣複本 i6 也有（2 條）、單獨跑都過＝既有的負載 flake。閘 0.82 ms CPU／次 vs eca 閒置一輪 82 ms（`~/.aos/scratch/idle-1125/gatecost-i5.sh`）。紀錄 `~/.aos/scratch/idle-1125/i5-suites.txt`、`i6-base-suites.txt`。
+- 沒跑 install.py（回信問 eca-aos）。第 3 刀＝規劃 04「接上線」，動 templates（範本位子的地盤），掛之前要 eca-aos 一句話。
