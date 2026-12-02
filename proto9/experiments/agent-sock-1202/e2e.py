@@ -18,7 +18,7 @@ sys.dont_write_bytecode = True                        # no __pycache__ in the re
 from e2e_ops import cpu_ticks, ops, proc_io, run_ns  # noqa: E402
 
 HERE = os.path.dirname(os.path.realpath(__file__))
-S = os.environ.get("AGENTD_SCRATCH") or os.path.expanduser("~/.aos/scratch/agent-sock-1202/round8")
+S = os.environ.get("AGENTD_SCRATCH") or os.path.expanduser("~/.aos/scratch/agent-sock-1202/round9")
 ap = argparse.ArgumentParser()
 ap.add_argument("--run", default=os.path.join(S, "e2e"), help="throwaway run directory (wiped first)")
 ap.add_argument("--idle-s", type=float, default=30)

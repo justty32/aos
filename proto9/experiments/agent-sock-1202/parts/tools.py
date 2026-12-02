@@ -5,6 +5,7 @@ import json
 import os
 
 from core.call import Exit, Help
+from parts.files import open_regular
 from core.text import log
 from parts import _tools_run as tr
 
@@ -218,6 +219,7 @@ class Tools:
         name = spec["name"]
         if self.agent.reg.tool(name) is not None and not replace:
             raise Exit(1, "there is already a tool %r (use --replace to replace it)" % name)
+        call.err(tr.loose_program(spec["command"][0]) or "")
         self.add(spec)
         self.agent.store.mark_dirty()
         call.out("added %s: %s\n" % (name, " ".join(spec["command"])))
@@ -226,8 +228,8 @@ class Tools:
     @staticmethod
     def read_def(path):
         try:
-            with open(path, encoding="utf-8") as f:
-                return json.loads(f.read(1 << 20))
+            with os.fdopen(open_regular(path, os.O_RDONLY), "rb") as f:   # a FIFO must not block the agent
+                return json.loads(f.read(1 << 20).decode("utf-8"))
         except (OSError, UnicodeDecodeError) as e:
             raise tr.Bad("%s: %s" % (path, getattr(e, "strerror", None) or e))
         except ValueError as e:

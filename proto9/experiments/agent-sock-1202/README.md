@@ -1,14 +1,23 @@
-公司小實驗（12-02，eca-aos 派 opus）：一隻最小的常駐 agent——一支 Python 程式，腦是 OpenAI 形狀的 HTTP（`/chat/completions`）。做了八輪：第一、二輪把它做出來、改成預設不寫檔；第三輪不再靠 proto8、夾擺好後不能寫、加 `ctl cancel`；第四輪修第二次審查找到的 M1～M3 和小問題；第五輪拿掉 `--ws`、一輪不設上限、save／load 可以指定資料夾；第六輪照使用者 12-02 下午定的改：agent 的 cwd 是它的工作區，它的本體是 `/proc/<PID>`；工作區裡放 `.aos/agent/`；放工具的夾預設在 `$XDG_RUNTIME_DIR/aos/proc/<PID>/`；起來的四種情況、`--def`、同一個夾的第二支；第七輪照 [架構.md](架構.md) 把 `agentd.py` 拆成 `core/` 和 `parts/`，每個檔最多 300 行，行為不變，加了給新功能用的接點；第八輪（這份 README 寫的是第八輪做完的樣子）把六隻同時做的功能（listen、chat、llm、system、context、history、compact、goal、hook、tools）和拆開的測試合回來。第一到五輪的程式是 9a6c6c6b3、737df56d4、44b466a9a、4d7ede95a、d7d790c2e，第七輪 3649653b7；第三輪的程式審過兩次。第四到六輪審過第三次（修正還沒合），第七、八輪的改動還沒有人審。
+公司小實驗（12-02，eca-aos 派 opus）：一隻最小的常駐 agent——一支 Python 程式，腦是 OpenAI 形狀的 HTTP（`/chat/completions`）。做了九輪：第一、二輪把它做出來、改成預設不寫檔；第三輪不再靠 proto8、夾擺好後不能寫、加 `ctl cancel`；第四輪修第二次審查找到的 M1～M3 和小問題；第五輪拿掉 `--ws`、一輪不設上限、save／load 可以指定資料夾；第六輪照使用者 12-02 下午定的改：agent 的 cwd 是它的工作區，它的本體是 `/proc/<PID>`；工作區裡放 `.aos/agent/`；放工具的夾預設在 `$XDG_RUNTIME_DIR/aos/proc/<PID>/`；起來的四種情況、`--def`、同一個夾的第二支；第七輪照 [架構.md](架構.md) 把 `agentd.py` 拆成 `core/` 和 `parts/`，每個檔最多 300 行，行為不變，加了給新功能用的接點；第八輪把六隻同時做的功能（listen、chat、llm、system、context、history、compact、goal、hook、tools）和拆開的測試合回來；第九輪（這份 README 寫的是第九輪做完的樣子）合第三次審查的修正、把鑰匙的規則接上 `llm`、照審查的類別掃第八輪的新功能。第一到五輪的程式是 9a6c6c6b3、737df56d4、44b466a9a、4d7ede95a、d7d790c2e，第七輪 3649653b7；第三輪的程式審過兩次。第四到六輪審過第三次（修正第九輪合了），第七、八、九輪的改動還沒有人審。
 
 # agent-sock-1202
 
 ← [proto9](../../README.md)｜為什麼做：[fsm-agent寫檔量測與常駐化-1202](../../../proto8/thinking/2026-12/02/fsm-agent寫檔量測與常駐化-1202.md)（第六輪照的是「預設存讀的地方」到最後那幾節）｜照的概念與規範：頂層 [concept](../../../spec/concept.md)、[spec](../../../spec/README.md) 第 1、2、3 條；[proto9 spec](../../spec/README.md) 第 7、8、44 條｜第三輪照的設計頁：`~/.aos/scratch/agent-sock-1202/design/agent-sock.html`
+
+第九輪只改了這個夾。沒跑 install.py。沒碰 `~/aos-home/.stack` 的活 agent。暫存在 `~/.aos/scratch/agent-sock-1202/round9/`（修前的第八輪程式備份在 `round9/dest-before/`，探針與輸出在 `round9/probes/`）。測試、e2e、`perf.py`、`real.py`、`real2.py` 用的 `XDG_RUNTIME_DIR` 都是自己的暫存夾。
 
 第八輪只改了這個夾。沒跑 install.py。沒碰 `~/aos-home/.stack` 的活 agent。暫存在 `~/.aos/scratch/agent-sock-1202/round8/`（六份副本在 `r8/`）。測試、e2e、`perf.py`、`real.py`、`real2.py` 用的 `XDG_RUNTIME_DIR` 都是自己的暫存夾。
 
 第七輪只改了這個夾。沒跑 install.py。沒碰 `~/aos-home/.stack` 的活 agent。暫存在 `~/.aos/scratch/agent-sock-1202/round7/`（第六輪的 `agentd.py`、`bobtool.py`、`test_agentd.py` 也備份在那裡）。測試、e2e、`real.py` 用的 `XDG_RUNTIME_DIR` 都是自己的暫存夾，沒有用真的 `/run/user/1000`。
 
 ## 先講結論
+
+第九輪（合第三次審查的修正，細節見「第九輪」）：
+
+- **第三次審查的中 4、低 11 都修好、合進來了**（修的是另一隻 g，在副本裡做的）。四個中的問題在合完的程式上重跑探針，都是修好的樣子：shell 守門 301 次 0 次漏殺；別人放的存檔拿不到你的鑰匙；短鑰匙不再改掉模型的回答和指令；`--load 別的夾` 不再默默蓋掉這個夾的存檔（舊的留成 `saved.jsonl.prev`）。
+- **鑰匙只送到「給鑰匙那時候的位址」，`llm` 指令也照這個規則**：`llm set llm_url=… api_key=…` 不管先後都綁在新位址；只改位址會說「鑰匙不會送過去」；`llm` 和 `ctl state` 看得出鑰匙這次送不送。存檔後在同一個環境光起照常送。
+- **第八輪的新功能掃過一遍**，修了一個會讓 agent 整個卡住的：`system set`、`--keep`、`tools add` 給具名管道。`hook` 起程式那份補上 PID 重用的修正；`hook add`／`tools add` 的程式別人改得到時警告。別人的存檔裡帶的 hook／tools 會被照用：沒修，列在「已知限制」。
+- **測試全過**：`run.py` 兩次（37 個檔 190 項）、`--e2e` 一次；真模型 `real.py` 8/8、`real2.py` 13/13。效能跟第八輪一樣（shell 工具的延遲新舊交錯量，差在雜訊內）。
 
 第八輪（合六樣功能，細節見「第八輪」）：
 
@@ -97,7 +106,7 @@ printf 'hi\nand now?\n' | ./.aos/agent/use/chat   # 一行一句；在終端機�
 
 環境變數：
 
-- agent 自己讀：`OPENAI_BASE_URL`、`OPENAI_API_KEY`、`AOS_AGENT_MODEL`（位址和模型在優先序裡排在存檔之後，見下）、`XDG_RUNTIME_DIR`（每支行程的夾放哪）、`TMPDIR`（`XDG_RUNTIME_DIR` 不能用時）。有 key 就送 `Authorization: Bearer …`，沒有就不送。
+- agent 自己讀：`OPENAI_BASE_URL`、`OPENAI_API_KEY`、`AOS_AGENT_MODEL`（位址和模型在優先序裡排在存檔之後，見下）、`XDG_RUNTIME_DIR`（每支行程的夾放哪）、`TMPDIR`（`XDG_RUNTIME_DIR` 不能用時）。有 key 就送 `Authorization: Bearer …`，沒有就不送；送到哪見「起來時怎麼決定」最後的「API key 送到哪」（第九輪）。
 - key 讀完就從 agent 的環境拿掉，所以 shell 工具跑的指令看不到。key 不進存檔。
 - 不用代理：`HTTP_PROXY`、`HTTPS_PROXY`、`NO_PROXY` 這些都不看，一律直接連。
 - https 用 OpenSSL 的預設信任清單；OpenSSL 自己會看 `SSL_CERT_FILE`、`SSL_CERT_DIR`。
@@ -115,7 +124,7 @@ save／load 給的資料夾（DIR）規則跟第五輪一樣：
 
 - 最後一段不能是 symlink；要是自己的；不能別人可寫（group 或 others 有 w 就不收）。
 - `save` 時 DIR 不存在就建一層（0700），它的上一層要已經在。已經存在的 DIR 權限不動。
-- 存檔夾裡只放一個 `saved.jsonl`（存的時候還有一個暫存的 `.saved.jsonl.tmp`）。
+- 存檔夾裡只放一個 `saved.jsonl`（存的時候還有一個暫存的 `.saved.jsonl.<PID>.tmp`；第九輪起還可能有一份 `saved.jsonl.prev`，見「存檔格式」）。
 - DIR 是一行剩下的全部，可以有空白；前後的空白去掉；`~` 不展開。
 - 相對的 DIR：`ctl` 工具照你所在的資料夾算，socket 和 `ctl.in` 照 agent 的 cwd 算；`--save-dir`、`--load`、`--def`、`--agent-dir` 照 agent 的 cwd 算。
 
@@ -124,7 +133,7 @@ save／load 給的資料夾（DIR）規則跟第五輪一樣：
 | 給了什麼 | 結果 |
 |---|---|
 | `--def`、`--load` 都沒給 | 讀預設存讀的地方（`.aos/agent/`，或 `--save-dir`）的存檔；沒有存檔就用內建的值起一支新的 |
-| 只給 `--def PATH` | 照那份定義起一支新的；不自動讀存檔（預設存讀的地方有存檔時 stderr 說一聲：之後存的會蓋掉它） |
+| 只給 `--def PATH` | 照那份定義起一支新的；不自動讀存檔。預設存讀的地方原本有存檔時 stderr 說一聲；第一次存的時候先把它改名留成 `saved.jsonl.prev`，不會直接蓋掉 |
 | 只給 `--load DIR` | 讀那一份；定義照那一份記的 |
 | 兩個都給 | 定義照 `--def`，對話照 `--load` |
 | 加 `--no-load` | 從空的開始（不能跟 `--load` 一起給） |
@@ -136,6 +145,19 @@ save／load 給的資料夾（DIR）規則跟第五輪一樣：
 stderr 有一行 `settings: name from save, system from save, model from option, ...` 說每一項是從哪裡來的。
 
 `ctl load`（起來之後）只換對話和 autosave，名字、系統提示、模型、位址不變（見【擬】）。
+
+**API key 送到哪**（第三次審查 中 2，第九輪合進來）。位址照上面的優先序決定，鑰匙另外看「位址是在哪裡說的」：
+
+- 位址來自 `--llm-url` 或 `OPENAI_BASE_URL`：照常送 `OPENAI_API_KEY`。
+- 位址來自存檔或 `--def`：只有跟 `OPENAI_BASE_URL` 是同一個位址時才送（比的時候不管大小寫的 scheme／主機、預設的 port、尾巴的 `/`）。所以平常「存檔、停、在同一個環境光起」照樣送。不同、或環境沒給位址時**不送鑰匙**，stderr 印一行：`not sending the API key to URL (llm_url from save): it differs from OPENAI_BASE_URL (…); to send it there, say so with --llm-url URL`。要送就用 `--llm-url` 明說。
+- 位址不是從選項或環境來的時候，`settings:` 那行後面會印出完整位址（`; llm_url is http://…`，帳密遮成 `***@`）。
+- 跑起來後 `llm set llm_url=…` 而沒有同時給鑰匙：原來那把就不再送，`llm set` 在 stderr 說 `note: llm_url changed: the API key is not sent to the new address …; to send it there: llm set api_key=-`。改回原來的位址（或 `llm rm llm_url`）又會送，也會說一聲。
+- `llm set llm_url=… api_key=…` 同時給：不管寫的先後，先設位址再設鑰匙，鑰匙綁在新位址上。
+- 看得到送不送（看不到鑰匙本身）：`llm` 的 `api_key` 那行是 `(not set)`、`(set, sent)` 或 `(set, not sent: other llm_url)`（`--json` 是 `{"set", "sent", "from"}`）；`ctl state` 的 `brain` 多一欄 `api_key`：`not set`、`sent`、`not sent`。
+
+原因：別人給的夾裡放一份 `saved.jsonl`，光起就會把你環境裡的鑰匙送到它寫的位址（第三次審查 中 2）。
+
+**短鑰匙不遮。** 鑰匙短於 16 個字時，錯誤訊息和 log 裡不把它換成 `***`（換了會改掉普通的字），起來時 stderr 說一聲。不管長短，模型正常回的訊息和工具呼叫都不改；只有錯誤訊息（含 HTTP 錯誤內容）裡遮，JSON 的鍵名不換。
 
 ### `--def PATH`
 
@@ -157,7 +179,9 @@ stderr 有一行 `settings: name from save, system from save, model from option,
 - 不在終端機上：不起（退 1），訊息是 `an agent is already working in <cwd>: <名字> (pid N, since …). To run another agent in this folder, start it with --agent-dir .aos/agents/<名字>`。
 - `--agent-dir DIR` 一開始就可以給：DIR 就是這支 agent 的 `.aos/agent/`（相對的照 cwd 算；沒有的層會建，0700）。
 - `.aos/agents/<名字>/` 也被活著的佔了：不起。
-- `running` 在、但沒人鎖（上一支被 kill -9）：不問，直接接手，換掉兩個連結。
+- `running` 在、但沒人鎖（上一支被 kill -9）：內容是 agentd 寫的就不問、直接接手（先刪舊的 `proc`、`use`）；不是 agentd 寫的就不起。
+- 鎖的不只 `running`，`.aos/agent/` 這個夾本身也鎖著：`running` 被刪掉（`rm`、`git clean -fdx`、模型自己的 shell 工具）之後，第二支照樣起不來（`an agent whose running file is gone`）。
+- `--agent-dir ""`（例如沒設值的 shell 變數）當錯：`--agent-dir: empty directory name`。`--agent-dir` 指到的夾裡的 `proc`、`use` 是連結但不像 agentd 做的（`proc` 不是 `/proc/<數字>`、`use` 不是絕對路徑）就不起。
 - 問的時候用的名字是起來前就知道的那個（`--name`、`--def`、`--dir`，不然 `agent`），不是存檔裡的。
 
 兩支在同一個夾時，工具都在同一個 cwd 做事，會互相看到對方寫的檔。
@@ -231,6 +255,12 @@ $XDG_RUNTIME_DIR/aos/proc/    drwx------  沒有就建
 
 格式 1（第五輪以前）的存檔不讀：起來時不起，訊息 `... is a save of format 1 (an older agentd); this agentd reads format 2 only; move it away to start empty, or start with --no-load (or --def)`；`ctl load` 回 `load_failed`。沒有轉換的程式。
 
+第九輪（第三次審查的修正）：
+
+- 位址裡的 `user:password@` 不存（存的是拿掉之後的位址）；查詢字串（例如 `?api-key=…`）照存，有些服務把 key 放在那裡，要知道。
+- 寫存檔先寫 `.saved.jsonl.<PID>.tmp` 再改名。起來時只刪「擁有它的那支行程已經不在」的暫存檔（和舊版留下、名字沒有 PID 的 `.saved.jsonl.tmp`）。
+- 要寫進預設存讀的地方時，那裡如果有一份「不是這支 agent 讀進來的、也不是它寫的」存檔（別的 agent 的、`--load 別的夾`／`--def`／`--no-load` 起來時原本就在的），先改名成 `saved.jsonl.prev`（已有 `.prev` 就換掉），stderr 說 `… held a save this agent did not read or write; kept it as ….prev before saving`；`ctl save` 的回覆多 `kept` 欄位，文字後面加 `; the save that was there (not this agent's) is kept as …`。之後同一支再存就不再改名。
+
 ### 工具的退出碼
 
 | 碼 | 意思 |
@@ -269,8 +299,8 @@ $XDG_RUNTIME_DIR/aos/proc/    drwx------  沒有就建
 | 起不來（設定錯、存檔壞、第二支被擋……） | 退 1，訊息說原因。已經擺的都拿掉：`running` 刪掉、每支行程的夾刪掉（`--dir` 的改回原本的權限）。`.aos/agent/` 這個夾如果是這次建的，會留著（空的）。 |
 | `ctl cancel`、`ctl.in` 的 cancel | 只停目前這輪。做過的留下，加說明；排隊的照做。 |
 | kill -9 | 沒存的對話沒了。shell 工具在跑的指令連它開的所有程式都死掉。留下來的：`running`（內容是死掉那支的，沒人鎖）、`proc`（指到已經不在的 `/proc/<PID>`；PID 之後被別的程式拿去用，就指到別人）、`use`（指到留下來的每支行程的夾，裡面有舊的 `sock` 和管道，夾是 0500）。這時叫 `./.aos/agent/use/ask` 退 3（`left over from a dead agent`）。 |
-| kill -9 之後在同一個夾再起（怎麼起都行） | 發現 `running` 沒人鎖，就接手：清掉內容、寫自己的、換掉兩個連結（stderr：`taking over ...`）。舊的每支行程的夾被清掉（stderr：`removed ..., left by an agent that is gone`）。讀不讀存檔照「起來時怎麼決定」。 |
-| 留下的每支行程的夾，誰來清 | 任何一支用預設位置的 agent 起來時，看 `aos/proc/` 底下每一個 `<PID>`：沒人鎖著就是留下的（活著的 agent 一定鎖著自己的夾），而且裡面有 `.aos/agentd` 記號或是空的，就刪掉。不是 agentd 擺的（沒記號又不空）不動，stderr 說一聲。 |
+| kill -9 之後在同一個夾再起（怎麼起都行） | 發現 `running` 沒人鎖，而且內容是 agentd 寫的那種 JSON，就接手：先刪掉舊的 `proc`、`use`（這次起不來也不會留下指到死掉那支的連結），清掉 `running` 的內容、寫自己的、建兩個連結（stderr：`taking over ...`）。`running` 有內容但不是 agentd 寫的：不起（`not an agentd marker`）。舊的每支行程的夾被清掉（stderr：`removed ..., left by an agent that is gone`）。讀不讀存檔照「起來時怎麼決定」。 |
+| 留下的每支行程的夾，誰來清 | 任何一支用預設位置的 agent 起來時，看 `aos/proc/` 底下每一個 `<PID>`、`.<PID>.new`、`.<PID>.dead`：沒人鎖著就是留下的（活著的 agent 一定鎖著自己的夾），而且裡面有 `.aos/agentd` 記號或是空的（`.<PID>.dead` 不看記號）就刪掉。刪之前先改名成 `.<PID>.dead`，刪到一半被殺也會被下一支清掉。別人的 `.<PID>.new` 那支行程還在就不去碰（連鎖都不鎖）。不是 agentd 擺的（沒記號又不空）不動，stderr 說一聲。 |
 | 在等答案時 agent 死了 | `ask` 退出碼 4，印清楚的訊息。 |
 | 同一個夾起第二支 | 見「同一個夾起第二支」。 |
 | 同一個 `--dir` 從別的夾起第二支 | 不起，說 `owned by a running agent (pid N)`（跟以前一樣）。 |
@@ -283,27 +313,27 @@ $XDG_RUNTIME_DIR/aos/proc/    drwx------  沒有就建
 | 檔 | 行數 | 是什麼 |
 |---|---|---|
 | `agentd.py` | 11 | 入口：叫 `core/main.py` |
-| `core/text.py`、`errors.py`、`definition.py`、`settings.py` | 72、19、103、151 | 小工具與 log、錯誤種類、讀 `--def`、設定的六層 |
+| `core/text.py`、`errors.py`、`definition.py`、`settings.py` | 72、19、105、243 | 小工具與 log、錯誤種類、讀 `--def`、設定的六層（第九輪：鑰匙綁位址、`set_many`、`key_state`） |
 | `core/events.py`、`registry.py`、`conv.py` | 69、128、94 | 事件、登記表（預設子指令、`away` 的表、`drop_tool`）、記憶體裡的對話 |
 | `core/loop.py`、`turn.py` | 242、81 | 排隊、閘（`paused`／`resumed`）、內部工作；一輪裡面 |
-| `core/brain_http.py`、`brain_fake.py`、`reply.py` | 263、31、39 | HTTP 的腦（`extra`）、假腦、整理模型回的訊息 |
+| `core/brain_http.py`、`brain_fake.py`、`reply.py` | 272、31、39 | HTTP 的腦（`extra`）、假腦、整理模型回的訊息 |
 | `core/call.py`、`dispatch.py`、`server.py`、`fifo.py` | 202、142、106、135 | 一次請求、找指令並交給它、socket、具名管道 |
-| `core/life.py`、`savefile.py`、`store.py` | 133、133、167 | 訊號與收尾、存檔格式、存到哪讀哪 |
-| `core/place_agent.py`、`place_proc.py`、`place_fixed.py` | 178、208、105 | 工作區的 `.aos/agent/`、每支行程的夾、`--dir` |
-| `core/install.py`、`parts.py`、`agent.py`、`main.py` | 196、59、177、161 | 擺工具與 decl（綁 socket 前查路徑長度）、載入 `parts/`、接起來、命令列 |
+| `core/life.py`、`savefile.py`、`store.py` | 133、163、192 | 訊號與收尾、存檔格式、存到哪讀哪 |
+| `core/place_agent.py`、`place_proc.py`、`place_fixed.py` | 216、221、105 | 工作區的 `.aos/agent/`、每支行程的夾、`--dir` |
+| `core/install.py`、`parts.py`、`agent.py`、`main.py` | 196、59、181、167 | 擺工具與 decl（綁 socket 前查路徑長度）、載入 `parts/`、接起來、命令列 |
 | `parts/say.py`、`ctl_run.py`、`ctl_save.py` | 54、99、186 | `say`、`ask`；`ctl state`／`dump`／`cancel`／`stop`／`pause`／`resume`、`history.out`、`state.out`；`ctl save`／`load`／`autosave` |
 | `parts/shell.py`、`files.py` | 253、87 | 模型的工具 `shell`；`read`、`write`、`edit` |
 | `parts/listen.py`、`chat.py`、`_listen_util.py` | 181、82、73 | `listen`、`chat`（第八輪，甲） |
-| `parts/llm.py`、`system.py`、`context.py` | 278、110、61 | `llm`、`system`、`context`（第八輪，乙） |
-| `parts/history.py`、`compact.py`、`_convo.py` | 186、228、196 | `history`、`compact`、自動壓縮（第八輪，丙） |
-| `parts/goal.py`、`hook.py`、`_hookrun.py` | 199、279、144 | `goal`（含模型的工具 `goal`）、`hook`（第八輪，丁） |
-| `parts/tools.py`、`_tools_run.py` | 265、161 | `tools`（第八輪，戊） |
+| `parts/llm.py`、`_llm_util.py`、`system.py`、`context.py` | 230、74、113、61 | `llm`、`system`、`context`（第八輪，乙；第九輪把鍵的表和 `parse` 搬進 `_llm_util.py`） |
+| `parts/history.py`、`compact.py`、`_convo.py` | 186、228、197 | `history`、`compact`、自動壓縮（第八輪，丙） |
+| `parts/goal.py`、`hook.py`、`_hookrun.py` | 199、281、144 | `goal`（含模型的工具 `goal`）、`hook`（第八輪，丁） |
+| `parts/tools.py`、`_tools_run.py` | 267、178 | `tools`（第八輪，戊） |
 | `parts/README.md` | | 怎麼寫一樣功能（五種登記、`call`、事件、loop／conv／settings 的接口、大家一樣的地方、測試、例子） |
 | `client.py` | 192 | 工具：每個工具名一份，不認得任何指令；`--raw` 原樣印回覆 |
-| `shellguard.py` | 155 | shell 工具（和 `tools` 加的程式）的守門 |
+| `shellguard.py` | 174 | shell 工具（和 `tools` 加的程式）的守門 |
 | `fakellm.py` | 177 | 測試用的假 `/chat/completions` |
 | `tests/helper.py`、`helper_base.py`、`helper_sock.py` | 167、170、258 | 共用：同一支程式裡起一隻 agent；agent 自己一支行程（假端點）；對著夾送請求、`InProc`、`old_tools` |
-| `tests/test_*.py` | 59～263 | 31 個檔。從 `test_agentd.py`（第七輪以前的 68 項，第八輪拆掉）搬來的 13 個（`test_layout`、`test_use_tools`、`test_pipes`、`test_save`、`test_save_dir`、`test_tool_loop`、`test_shell_kill`、`test_http_brain`、`test_http_edges`、`test_lifecycle`、`test_startup_faults`、`test_startup`、`test_agent_dir`；對照表 [TESTS-MAP.md](TESTS-MAP.md)），第七輪的接口 6 個，第八輪功能 11 個，`test_round8.py` |
+| `tests/test_*.py` | 59～263 | 37 個檔（第九輪加 `test_fix_guard`、`test_fix_key`、`test_fix_places`、`test_fix_save`〔g 寫的，共用 `tests/fixhelp.py`〕、`test_llm_key`、`test_r9_sweep`）。第八輪的 31 個：從 `test_agentd.py`（第七輪以前的 68 項，第八輪拆掉）搬來的 13 個（`test_layout`、`test_use_tools`、`test_pipes`、`test_save`、`test_save_dir`、`test_tool_loop`、`test_shell_kill`、`test_http_brain`、`test_http_edges`、`test_lifecycle`、`test_startup_faults`、`test_startup`、`test_agent_dir`；對照表 [TESTS-MAP.md](TESTS-MAP.md)），第七輪的接口 6 個，第八輪功能 11 個，`test_round8.py` |
 | `tests/part_note.py` | 28 | `parts/README.md` 裡的例子 |
 | `e2e.py`、`e2e_ops.py` | 298、43 | 端到端（檔案事件、閒置、延遲） |
 | `perf.py` | 175 | 第八輪加：起來多久、記憶體、`ctl state`／`ask` 走工具與走 socket、載入 parts 多久 |
@@ -311,7 +341,144 @@ $XDG_RUNTIME_DIR/aos/proc/    drwx------  沒有就建
 | `run.py` | 146 | 一次跑完：先查行數、`tests/test_*.py`、延遲、（`--e2e`）端到端 |
 | `inowatch.py` | 51 | inotify 監看 |
 | `TESTS-MAP.md` | | 舊的 68 項各在哪個檔 |
-| `results/round8-*.txt` | | 第八輪的結果；`round7-*`、`round6-*`、… 是前幾輪的 |
+| `results/round9-*.txt` | | 第九輪的結果；`round8-*`、`round7-*`、… 是前幾輪的 |
+
+## 第九輪：第三次審查的修正
+
+第三次審查（審的是第四～六輪，中 4、低 11）的修正，是另一隻（g）在第七輪的副本裡做的（`~/.aos/scratch/agent-sock-1202/r8/g-review-fixes/`，回報 `REPORT.md`）。第九輪把它跟第八輪的程式三方合併，再把鑰匙的規則接上第八輪的 `llm` 指令，並照審查的類別把第八輪的新功能掃一遍。
+
+### 結論
+
+- **中 4、低 11 都修了，合進來了。** g 改的 11 個檔裡，只有 `core/brain_http.py`、`core/store.py` 第八輪也改過；兩邊改的地方不重疊，`git merge-file` 沒有衝突，兩邊的改動都在。其他 9 個檔第八輪沒動，直接用 g 的。g 的 19 項新測試照搬，全過。
+- **四個中的問題在合完的程式上各重現一次，都是修好的樣子**（見下面「第三次審查的問題，修前修後」，修後的輸出在 `~/.aos/scratch/agent-sock-1202/round9/probes/g/after-*.out`）：守門漏殺 301 次 0 次、直接打守門 1000 次 0 次卡住 0 次漏；存檔的位址收到的 `Authorization` 是 `None`；四種短鑰匙回答和指令都沒被改；`--load 別的夾` 之後原本的存檔在 `saved.jsonl.prev`。
+- **鑰匙的規則接上 `llm`。** 同時給 `llm_url` 和 `api_key` 時不管先後，鑰匙綁在新位址；只改 `llm_url` 時回覆說「鑰匙不會送到新位址」；`llm` 的 `api_key` 那行和 `ctl state` 的 `brain.api_key` 看得出「沒設／會送／設了但不送」。存檔後在同一個環境光起照常送鑰匙（有測試）。
+- **掃第八輪新功能，找到一個真的會卡住 agent 的：** `system set FILE`、`history … --keep FILE`、`compact --keep FILE`、`tools add 定義檔`、`tools add --params FILE` 給一個具名管道（FIFO），agent 唯一的那條執行緒卡在 `open()` 上，之後什麼指令都不回（連 `ctl state`）。改成用 `parts/files.py` 原本就有的 `open_regular`（`O_NONBLOCK` 開、不是一般檔就拒絕）。`hook` 起程式用的是自己一份（`parts/_hookrun.py`），低 10 那處 PID 重用的修正沒跟到，補了。
+- **測試全過**：`run.py` 兩次、`run.py --e2e` 一次（37 個測試檔 190 項＝第八輪 164＋g 的 19＋第九輪 7）；真模型 `real.py` 8/8、`real2.py` 13/13。
+- **效能沒變差**：shell 工具的延遲新舊交錯量，`SH:true` 中位數 53.2 → 54.4 ms、丟背景的 `sleep 30 &` 361.1 → 360.4 ms（差在雜訊內，機器 load 約 11）；`perf.py` 的數字跟第八輪同一個量級。
+- 每個 `.py` 都不超過 300 行（`parts/llm.py` 加了東西會超過，把鍵的表和 `parse` 搬進新的 `parts/_llm_util.py`）。
+
+### 合了哪些檔、怎麼合的
+
+| 檔 | 第八輪改過？ | 怎麼合 |
+|---|---|---|
+| `shellguard.py`、`parts/shell.py`、`core/settings.py`、`core/main.py`、`core/agent.py`、`core/savefile.py`、`core/definition.py`、`core/place_agent.py`、`core/place_proc.py` | 沒有（跟第七輪一樣） | 直接用 g 的；`settings.py`、`agent.py` 之後再加第 9 輪自己的（見下） |
+| `core/brain_http.py` | 有（`extra`） | `git merge-file`，沒衝突：g 的 `MASK_MIN`、短鑰匙不遮、只在錯誤訊息裡遮，加上第八輪的 `self.extra` 和送出時 `{**self.extra, …}` |
+| `core/store.py` | 有（`dump()` 回 `None` 不寫） | `git merge-file`，沒衝突：g 的 `.prev`、`keep_other`、暫存檔帶 PID、存檔不寫帳密，加上第八輪的「`None` 不寫進 `parts`」 |
+| 新檔 `tests/fixhelp.py`、`test_fix_guard.py`、`test_fix_key.py`、`test_fix_places.py`、`test_fix_save.py` | — | 照搬，沒改就能跑（它們用的 `tests/helper.py` 第八輪沒改到它們要的東西） |
+| `tests/test_save.py` | — | g 列的那項：`test_save_kill_restart_restores` 的暫存檔名改成 `.saved.jsonl.<PID>.tmp` |
+
+g 改的 `parts/shell.py` 只有 `shell()`；`tools` 加的程式走的就是 `parts/shell.shell`，守門也是同一支 `shellguard.py`，所以中 1、低 5、低 10 第一處都跟著修到了。`hook` 不一樣，見「掃第八輪的新功能」。
+
+### 鑰匙與 `llm`（第 9 輪做的）
+
+- `core/settings.py` 加兩個方法：
+  - `set_many(項目)`：一次改好幾個，全改或全不改，`watch` 只叫一次；不管給的順序，`api_key` 最後設，所以鑰匙綁在同一次給的新 `llm_url` 上。`llm set` 改用它（原本一個一個 `set`，改位址那一下會先重做一次腦，stderr 多一行誤導的「鑰匙不送」）。
+  - `key_state()`：`"not set"`、`"sent"`、`"not sent"`。不回鑰匙本身。
+- `llm set`／`llm rm`／`llm reset` 前後各看一次 `key_state()`：從「會送」變「不送」時 stderr 印 `note: llm_url changed: the API key is not sent to the new address (a key goes only to the llm_url it was given for); to send it there: llm set api_key=-`，回覆的 JSON 多 `note`；從「不送」變回「會送」（又改回原來的位址）而這次沒給鑰匙時，印 `note: the API key is sent again: llm_url is the address it was given for`。
+- `llm ls` 的 `api_key` 那行：`(not set)`、`(set, sent)`、`(set, not sent: other llm_url)`；`--json` 是 `{"set": true|false, "sent": true|false, "from": 層}`（第八輪只有 `set`，而且「設了但不送」會顯示成沒設）。`llm -l` 的說明加了「只送到給的時候的位址」。
+- `ctl state` 的 `brain` 多 `api_key`：`not set`／`sent`／`not sent`。
+- 順手：`llm ls` 和 `llm set` 的錯誤訊息裡，`llm_url` 的 `user:password@` 遮成 `***@`（第八輪原樣印出來）。
+- 測試 `tests/test_llm_key.py`（5 項）：只改位址→不送、說一聲、`ls`／`ctl state` 看得出、端點收到的 `Authorization` 是 `None`，`llm rm llm_url` 後又送；位址和鑰匙兩種先後都綁在新位址；沒設；位址的密碼不出現；**存檔後在同一個環境光起（存檔的位址＝`OPENAI_BASE_URL`），`ctl state` 是 `sent`、兩次請求都帶鑰匙、stderr 沒有「not sending」**。
+
+### 掃第八輪的新功能（照審查的類別）
+
+| 看什麼 | 結果 | 處理 |
+|---|---|---|
+| `tools` 加的程式怎麼起 | 走 `parts/shell.shell`＋`shellguard.py`，跟 shell 工具同一套 | 不用改，中 1、低 5、低 10 第一處都修到了 |
+| `hook` 的程式怎麼起 | `parts/_hookrun.py` 自己一份（同一支 `shellguard.py`，所以中 1、低 5 有修到），但收尾還是舊的寫法：守門沒回報時，先收掉守門再 `killpg`（PID 可能已被重用，低 10 第一處） | **修了**：照 `parts/shell.py` 改成收守門之前 `killpg` |
+| `system set FILE`、`history rm／summarize／set --keep FILE`、`compact --keep FILE`、`tools add X.json`、`tools add --params FILE` 給具名管道 | 修前 agent 卡住：工具 5 秒沒回、`ctl state` 3 秒沒回（探針 `round9/probes/fifo_probe.py`，`before-fifo.out`） | **修了**：都用 `open_regular`；修後退 1、說 `not a regular file`（`--keep` 是 `No such device or address; nothing changed`），`ctl state` 照回（`after-fifo.out`）；測試 `tests/test_r9_sweep.py` |
+| `--keep FILE` 會不會蓋掉既有的檔 | 不會：本來就是附加（`O_APPEND`、新建 0600） | 不用改。是 symlink 就跟過去附加（同一個使用者，沒擋） |
+| `tools add`、`hook add` 的程式別人改得到 | 第八輪不看 | **加了警告**（不擋）：程式不是你的（也不是 root 的）、或它或它的夾 group／others 可寫（有 sticky 的夾例外），stderr 印 `warning: … is writable by group or others; whoever can change it chooses what runs here`，照樣加 |
+| 同名的 hook／tool 會不會默默換掉 | 不會：`hook add` 同名退 1；`tools add` 同名要 `--replace` | 不用改 |
+| 鑰匙會不會經由新指令漏出去 | `llm` 的錯誤訊息（第八輪就不寫參數、`bad key`）、`history`／`ctl dump` 裡端點回的錯（長鑰匙已遮，短鑰匙照「已知限制」）、hook 的 stdin（事件資料裡沒有指令參數，環境拿掉 `OPENAI_API_KEY`）、`context`（不碰腦的設定）、存檔的 `parts`（`llm` 只存自己那層，沒有鑰匙）：都沒看到漏 | 不用改；`llm_url` 的帳密那處見上 |
+
+**沒修、列在這裡的**：
+
+- **別人的存檔裡的 `hook`、`tools` 會被照用。** 存檔第一行的 `parts.hook`、`parts.tools` 記著程式的路徑；光起就讀回來，下一個事件就跑那支程式（`tools` 的要等模型叫）。g 對鑰匙做了「位址來自存檔就不送」，但存檔帶來的 hook 沒有對應的規則。要擋得定規則（例如存檔裡的 hook 起來時先不啟用、要 `hook` 指令確認；或只啟用這支自己存的），這是行為的決定，沒做。寫進「已知限制」。
+- `hook add`／`tools add` 的程式是別人可寫時只警告、不擋（擋的話 `/mnt/c` 這種不理 chmod 的檔案系統上就加不了）。
+- `--keep FILE` 寫到一半失敗（例如磁碟滿）時，前面寫進去的那部分留在檔裡，訊息卻說 `nothing changed`（對話確實沒變）。沒改。
+
+### 第九輪的【擬】（g 定的；有兩條被第九輪改過）
+
+1. 短鑰匙的門檻是 16 個字（審查建議的數字）。
+2. （第九輪改）鑰匙送不送，`ctl state` 的 `brain.api_key` 看得到（g 原本沒加欄位，只有 stderr 那行）。
+3. 比位址時，`user:password@` 算位址的一部分（帳密不同就當不同的位址）。
+4. 跑起來後改位址再改回原來的，原來的鑰匙又會送（綁的是位址，不是「改過沒」）。（第九輪改）`llm set llm_url=… api_key=…` 不管先後都先設位址（`Settings.set_many`）。
+5. `saved.jsonl.prev` 只留一份。「這支讀過或寫過的」用檔案的 (dev, inode) 認；別的 agent 在同一個存檔夾存過（【擬】88），下一次存也會把那份改名成 `.prev`。
+6. `--no-load` 起來、原本有存檔：第一次存時也改名成 `.prev`（跟 `--def` 一樣）。
+7. `.prev` 是資料夾等改名失敗的情況：那次存檔失敗（`save_failed`），不硬蓋。
+8. 空的系統提示：只有空白也算空。`--def` 裡直接寫 `"system": "   "` 沒擋（以前就要求非空字串）。存檔裡已經是 `""` 的不擋（照讀）。
+9. `running` 是不是 agentd 寫的：能解析成 JSON 物件，而且有 `name`、`pid`（可轉成整數）、`started_at`。
+10. `--agent-dir` 的夾裡已經有 `proc`、`use` 連結時：`proc` 要指到 `/proc/<數字>`、`use` 要是絕對路徑，不然不起（不是 agentd 做的就不碰）。
+11. 舊版留下、名字沒有 PID 的 `.saved.jsonl.tmp` 起來時照舊刪掉。
+12. 守門把 SIGTERM、SIGHUP、SIGINT、SIGCHLD 擋住，用 `sigtimedwait`（每 50 ms 醒一次）收；中 1 和低 5 用同一種寫法。殺完的條件改成「沒有小孩了」（`waitpid` 回 ECHILD）；2 秒內清不完時 `ALIVE` 至少報 1。
+
+第九輪自己定的：
+
+13. `llm` 的 `api_key` 那行的三種字：`(not set)`、`(set, sent)`、`(set, not sent: other llm_url)`；`ctl state` 的 `brain.api_key` 是 `not set`／`sent`／`not sent`。
+14. 「鑰匙不再送」的提醒寫在 stderr（以 `note:` 開頭）和回覆的 `note` 欄，不寫進 stdout 的表（表照舊一行一個設定）；agent 的 log 也記一行（不帶鑰匙）。
+15. 讀使用者給的檔遇到不是一般檔就拒絕（不等、不讀）；資料夾照舊說 `is a directory`。
+16. 別人改得到的 hook／tool 程式：警告、照加。
+
+### 行為改變（跟第八輪比）
+
+1. 鑰匙只送到給鑰匙那時候的位址；位址來自存檔或 `--def` 而跟 `OPENAI_BASE_URL` 不同時不送（要鑰匙的端點會回 401，要 `--llm-url` 明說）。
+2. 短鑰匙不再遮；長鑰匙只在錯誤訊息裡遮，模型的回答和工具呼叫不改。
+3. 寫進預設存讀的地方前，那裡不是這支讀或寫的存檔會先改名 `saved.jsonl.prev`；`ctl save` 回覆多 `kept`。
+4. 暫存檔名 `.saved.jsonl.<PID>.tmp`。存檔裡的位址拿掉 `user:password@`。
+5. `--system` 空檔、`system_file` 空檔不起。
+6. `running` 不是 agentd 寫的、`proc`／`use` 不像 agentd 做的、`--agent-dir ""`：不起。`.aos/agent/` 本身也鎖。
+7. 清留下的每支行程的夾先改名 `.<PID>.dead`；別人活著的 `.<PID>.new` 不碰。
+8. `llm` 的 `api_key` 那行與 `--json` 的樣子變了（見上）；`llm set` 可能在 stderr 印 `note:`；`llm_url` 的帳密遮掉。
+9. `ctl state` 的 `brain` 多 `api_key`。
+10. 給具名管道等不是一般檔的路徑：`system set`、`--keep`、`tools add` 退 1（第八輪是卡住）。
+11. `hook add`／`tools add` 的程式別人可寫時 stderr 多一行 `warning:`。
+
+### 結果（`results/round9-*.txt`，都是最後的程式跑的）
+
+| 跑什麼 | 結果 |
+|---|---|
+| `run.py`（`round9-run-1.txt`） | 沒有超過 300 行的檔；`tests/` 37 個檔 190 項 OK（約 3 分鐘） |
+| `run.py`（`round9-run-2.txt`） | 同上 |
+| `run.py --e2e`（`round9-e2e-1.txt`） | 同上，加端到端全部 CHECK ok：一輪在每支行程的夾、`.aos/agent`、run 夾其他地方都是 0 個檔案事件，agent write_bytes 0；閒 30 秒 CPU 0 ns、一條執行緒；停下後每支行程的夾刪了、`.aos/agent` 只剩 `saved.jsonl` |
+| `real.py`（`round9-real.txt`） | 8/8 步過，11 次問腦（localhost:4000，chatgpt-gpt-6-luna，沒有鑰匙）；第 4 步光起讀回位址與模型 |
+| `real2.py`（`round9-real2.txt`） | 13/13 步過，19 次問腦 |
+| 審查探針（合完的程式上） | r9 `0 of 301`；r8 1000 次 `hang 0`、`left alive 0`；r1、r2、r5 修好的樣子（見「第三次審查的問題，修前修後」） |
+| FIFO 探針（`round9/probes/fifo_probe.py`） | 修前（第八輪的程式）三種都卡住、`ctl state` 也不回；修後都退 1、`ctl state` 照回 |
+
+測試的暫存夾：設 `AGENTD_TEST_TMP=/tmp/agentd-r9`（socket 路徑要短，上限 107 個位元組）。
+
+### 效能（`results/round9-perf.txt`）
+
+假的 HTTP 端點（`fakellm.py`），同一台機器上還有別的 agent 在跑（load average 約 11）。
+
+| 項目 | 第九輪 | 第八輪 |
+|---|---|---|
+| shell 工具：`ask "SH:true"`（2 次問腦＋1 次 shell），第八輪與第九輪的程式交錯量，中位數（n=50） | 54.4 ms | 53.2 ms |
+| shell 工具：`ask "SH:sleep 30 & echo started"`（守門要殺背景的 sleep），同上 | 360.4 ms | 361.1 ms |
+| 一輪（2 次問腦＋1 次 shell）：三處的檔案事件／write_bytes | 0／0／0、0 | 0／0／0、0 |
+| 一輪所花時間（e2e） | 0.086 s | 0.081 s |
+| 閒著 30 秒：CPU／執行緒 | 0 ns／1 | 0 ns／1 |
+| `ask` 走工具（e2e n=10／perf n=50） | 50.3／52.1 ms | 51.4／55.9 ms |
+| `ask` 直接走 socket（e2e／perf，n=50） | 5.26／5.25 ms | 5.06／8.59 ms |
+| `ctl state` 直接走 socket（e2e／perf） | 1.45／1.67 ms | 1.60／1.23 ms |
+| 起程式到 socket 能回（n=5，中位數） | 233 ms | 235 ms |
+| RSS：剛起來／聊 50 輪後 | 23.9／24.2 MiB | 24.0／24.2 MiB |
+| 載入 15 個 parts（第一次／再一次） | 51 ms／1.2 ms | 52 ms／1.1 ms |
+
+守門改成「擋住訊號、`sigtimedwait` 每 50 ms 醒一次」沒有讓每次工具變慢：指令結束的那一刻守門是被 SIGCHLD（擋住的訊號照樣排著）叫醒的，不是等 50 ms；要殺背景程式的那種，時間主要花在 `SHELL_GRACE_S`（等留下的程式吐完輸出），前後一樣。
+
+### 已知限制（第九輪新加或改的；全部見「已知限制」）
+
+- 短鑰匙（少於 16 個字）不遮；鑰匙沒送時端點回 401；工作區是 git repo 時要自己忽略 `.aos/agent/`；別人的存檔裡的 hook、tools 會被照用；`.prev` 只留一份。
+
+### 第九輪沒驗到的
+
+- 合起來的程式（第七、八、九輪）沒有人審過。
+- 要鑰匙的真端點、https 的真端點沒接過；鑰匙的規則只在假端點上驗。
+- 審查的低 2、3、4、6、7、8、9 沒有在合完的程式上另外跑探針，靠 g 的單元測試（`tests/test_fix_*.py`，都在 `run.py` 裡過了）。低 10 第一處（PID 剛好重用）照舊沒有會在修前失敗的測試。
+- r8b（守門「指令還在跑」那段，3000 次）沒有重跑；r8（1000 次）和 r9（301 次）重跑了。
+- `away` 照舊只存不做事。
 
 ## 第八輪：合六樣功能
 
@@ -381,7 +548,7 @@ $XDG_RUNTIME_DIR/aos/proc/    drwx------  沒有就建
 ### 沒做、留著的（各隻提的）
 
 - `llm_timeout` 沒有設定層（乙）：`llm` 自己記一層，起來時的值叫 `start`。
-- 看不出鑰匙有沒有設、從哪來（乙）：`llm` 用 `bool(settings.secret())`。建議 core 給 `settings.key_info()`。
+- 看不出鑰匙有沒有設、從哪來（乙）：`llm` 用 `bool(settings.secret())`。建議 core 給 `settings.key_info()`。（第九輪：core 給了 `key_state()`，`llm` 改用它。）
 - `reg.saved` 的 `load` 分不出是起來時還是 `ctl load`（乙）：`llm` 聽 `start` 自己分。建議 `load(value, who)`。
 - `test_tools_from_odd_places` 最後驗 `say` 退 3，註解說的是「用法由 agent 判斷」（己）：沒改。
 - `tools ls`、`tools add` 的錯誤訊息裡又寫了一次 `tools ls:`／`tools add:`（印出來是 `tools: error: tools add: …`）：沒改。
@@ -646,6 +813,31 @@ localhost:4000，chatgpt-gpt-6-luna，沒有 API key。三個工作區都不給 
 
 第五輪的（`results/round5-real.txt`）7 步全過，10 次問腦。
 
+## 第三次審查的問題，修前修後
+
+審查報告與探針：`~/.aos/scratch/review3-agent-sock-1202/`（審的是拆檔前的程式）。探針複製到 `~/.aos/scratch/agent-sock-1202/r8/tmp-g-review-fixes/probes/` 改成跑拆檔後的程式；修前用 commit 3649653b7 那份，修後用 g 的副本。第九輪合完後在這個夾的程式上重跑了 r1、r2、r5、r8（1000 次）、r9（301 次），結果跟 g 的修後一樣（輸出在 `~/.aos/scratch/agent-sock-1202/round9/probes/g/after-*.out`）：r9 `0 of 301`、各延遲 0/43；r8 `hang 0`、`left alive 0`；r1 `OTHER got Authorization: None`；r2 四種鑰匙都沒改；r5 存檔是 bob 的、alice 的在 `.prev`。
+
+| | 修前 | 修後 | 測試 |
+|---|---|---|---|
+| 中 1 守門漏殺（r9，經真的 agent） | 105 次漏 44 次（報告 29 次），結果一個字沒說 | 301 次 0 次 | `tests/test_fix_guard.py` `test_late_fork_is_not_missed`（72 次直接打守門，修前漏 35 次） |
+| 中 1（r8，直接打守門 1000 次） | 漏 2 次（報告） | 0 次；`hang` 0 | — |
+| 中 2 存檔的位址拿到鑰匙（r1） | 存檔寫的那台收到 `Bearer sk-…`；stderr 只說 `llm_url from save` | 收到的 `Authorization` 是 `None`；stderr 印出位址與 `not sending the API key …` | `tests/test_fix_key.py` 前三項 |
+| 中 3 短鑰匙（r2） | `none`：回答變 `there are *** here`、跑的指令變 `echo *** of the tests`；`e`：每一輪都失敗 | 四種鑰匙回答和指令都沒被改 | `test_short_key`、`test_long_key_masked_in_errors_only` |
+| 中 4 `--load 別的夾`（r5） | alice 的存檔被 bob 的蓋掉，stderr 沒提 | 存檔是 bob 的，alice 的在 `saved.jsonl.prev`，stderr 有一行 | `tests/test_fix_save.py` `TestOtherSaveIsKept` |
+| 低 1 `--agent-dir` 指到別人的東西（r3） | 起來，停下後 `running`、`proc`、`use`、`.saved.jsonl.tmp` 全沒了 | 不起，四樣都在 | `tests/test_fix_places.py` |
+| 低 2 清夾清到一半死掉 | 留下沒記號的 `<PID>`，之後永遠不清 | 先改名 `.<PID>.dead`，下一支清掉 | `test_removal_cut_short_is_finished_later` |
+| 低 3 接手後起不來 | 留下 `proc`、`use` 指到死掉那支 | 接手時就刪 | `test_takeover_removes_old_links_even_if_the_start_fails` |
+| 低 4 `running` 被刪後起第二支 | 起得來，兩支互蓋存檔 | 不起 | `test_removed_running_does_not_let_a_second_one_in` |
+| 低 5 守門「指令還在跑」那段的競爭（r8b，3000 次） | 卡 1 次（報告） | 卡 0 次；訊號擋住、用 `sigtimedwait` 收 | `test_signals_are_blocked_while_waiting` |
+| 低 6 清理鎖到別人剛建的 `.<PID>.new` | 先鎖再看 PID | 先看 PID，活著就不碰 | `test_live_new_dir_is_not_locked` |
+| 低 7 空的系統提示檔 | 系統提示變空字串，存檔也記空的 | 不起：`--system … is empty`、`the system prompt file … is empty` | `TestEmptySystemPrompt` |
+| 低 8 位址裡的帳密 | 原樣進存檔 | 拿掉 `user:password@`；查詢字串照留 | `test_userinfo_dropped` |
+| 低 9 暫存檔名 | `.saved.jsonl.tmp`，起來時無條件刪 | `.saved.jsonl.<PID>.tmp`，只刪擁有者不在的 | `TestTempFileCarriesPid` |
+| 低 10 PID 重用兩處 | — | 守門沒回報就收掉時，先 `killpg` 再收（PID 還被殭屍佔著，不會是別人的）；清舊夾先改名 `.<PID>.dead` 再刪，同 PID 的新夾不會被刪到 | 第二處同低 2；第一處沒有會在修前失敗的測試（要等 PID 剛好重用） |
+| 低 11 工作區是 git repo | — | 只在「已知限制」提醒 | — |
+
+r8b 修後的 `no report` 比例比報告高（2469／3000）：那是訊號在守門的 Python 還沒起好就送到（機器同時跑好幾隻 agent，起得慢）。同一台、同樣的延遲交錯比修前與修後各 200 次：修前 78 次、修後 72 次，一樣，不是這次改出來的；agent 那邊遇到這種情況照舊殺守門的行程組。
+
 ## 第二次審查的問題，修前修後
 
 探針是審查留下的 `~/.aos/scratch/review2-agent-sock-1202/`。修前在第三輪的程式（HEAD）上跑，結果在 `round4/before/`；修後在 `round4/after/`。q4 修後的版本改了兩處：第 3 部分 agent 不起時不去叫工具；第 5、7 部分先放記號（不然那些情況全被 M1 擋下，量不到原本要量的東西）。q6 只跑 A 部分（`q6a.py`）、q2 只跑 K 部分（`q2k.py`），是從原檔剪出來的。
@@ -750,7 +942,7 @@ q9（起不來時夾的權限有沒有改回去）前後一樣，都對。q1 其
 
 63～70 同第四輪。
 
-115. （第六輪修）指令的 shell 結束後，守門等 agent 的訊號時改成「收孤兒＋睡 50 ms」一直重複，不再用 `os.wait()`／`signal.pause()`。這段通常只有 0.3 秒內，所以多醒幾次不要緊。
+115. （第六輪修）指令的 shell 結束後，守門等 agent 的訊號時改成「收孤兒＋睡 50 ms」一直重複，不再用 `os.wait()`／`signal.pause()`。這段通常只有 0.3 秒內，所以多醒幾次不要緊。（第九輪改：訊號先擋住，用 `sigtimedwait` 收，每 50 ms 醒一次收孤兒；見「第九輪」的【擬】。）
 
 **第五輪：cwd、不設上限、save／load 指定資料夾**
 
@@ -770,7 +962,7 @@ q9（起不來時夾的權限有沒有改回去）前後一樣，都對。q1 其
 85. （第六輪改）`--save-dir` 不能是每支行程的夾本身（它不能寫）；`--dir` 時會擋到。
 86. `--load DIR` 裡沒有存檔就不起；預設的沒有存檔就照「起來時怎麼決定」起一支新的。
 87. （第六輪改）回覆裡的 `file`：見 111。
-88. 兩支 agent 用同一個存檔夾不擋；最後存的贏。
+88. 兩支 agent 用同一個存檔夾不擋；最後存的贏（第九輪起：存的時候發現那份不是自己讀或寫的，先改名 `.prev`）。
 
 **第六輪：工作區的 `.aos/agent/`、每支行程的夾、起來的規則、`--def`、第二支**
 
@@ -790,7 +982,7 @@ q9（起不來時夾的權限有沒有改回去）前後一樣，都對。q1 其
 102. 存檔格式 2：第一行 `{"aos_agent_save": 2, "saved_at", "next_id", "turns", "def": {...}}`；`name`、`autosave` 只在 `def` 裡。`system` 存全文。`llm_url` 存的是起來時用的那個字串（使用者給的，沒補 `/chat/completions`）。
 103. 優先序一項一項算：`--def` 沒給 `system`，系統提示就照存檔的（再沒有就內建）。`--def` 的 `autosave` 寫 `null`、`0`、`false`、`"off"` 算「明說關」，會蓋過存檔的。
 104. 環境變數只管位址和模型兩項；名字、系統提示、autosave 沒有環境變數。
-105. 只給 `--def` 時，預設存讀的地方已經有存檔：不讀，stderr 說一聲，之後存的會蓋掉它（使用者定「只給 `--def` 就起新的」，沒說舊存檔怎麼辦）。
+105. （第九輪改）只給 `--def` 時，預設存讀的地方已經有存檔：不讀，stderr 說一聲，第一次存的時候先把它改名留成 `saved.jsonl.prev`（第三次審查 中 4）。
 106. `--def` 的檢查：不認得的鍵不起；`system` 和 `system_file` 都給不起；字串的鍵要是非空字串；檔最大 1 MiB、要是一般檔；`system_file` 要是 UTF-8。宣告只看第一行（去掉前後空白），指到資料夾就不起（不再往下找宣告）。
 107. `--def` 的錯在建任何東西之前（連 `.aos/agent/` 都不建）。`--load` 的錯在建每支行程的夾之前。
 108. 第二支在終端機上：判斷是 stdin 和 stderr 都是 tty；提示寫在 stderr；回 `y` 或 `yes`（不分大小寫）才算是，其他（含直接 Enter、讀到結尾）都算否。
@@ -816,8 +1008,11 @@ q9（起不來時夾的權限有沒有改回去）前後一樣，都對。q1 其
 - **`proc` 連結在 kill -9 之後可能指到別人。** PID 被別的程式拿去用時，`./.aos/agent/proc` 指到的就是那個程式。要確定是不是這支 agent，看 `running` 有沒有人鎖著（例：`flock -n .aos/agent/running true` 成功就表示沒人在），或對 `running` 裡的 `proc_start`。下一支在同一個夾起來時會換掉。
 - **留下的每支行程的夾只在下一支「用預設位置」的 agent 起來時清。** 一直沒有人起，就一直留著（在 tmpfs 上，重開機會沒）。
 - **同一個夾的兩支 agent 共用工作區。** 工具都在同一個 cwd 做事，會互相看到、蓋掉對方寫的檔。agentd 不擋。
-- **存檔裡有系統提示全文和位址。** 存檔是 0400、`.aos/agent/` 是 0700，但拷到別處、給別人看時要知道。key 不在裡面。
-- **兩支 agent 共用一個存檔夾不擋**（`--save-dir`、`--load` 指到同一個）。最後存的蓋掉前面的。
+- **存檔裡有系統提示全文和位址。** 存檔是 0400、`.aos/agent/` 是 0700，但拷到別處、給別人看時要知道。key 不在裡面；位址裡的 `user:password@` 拿掉了，查詢字串（`?api-key=…` 之類）還在。
+- **兩支 agent 共用一個存檔夾不擋**（`--save-dir`、`--load` 指到同一個）。存的時候發現那份不是自己的，就先改名成 `saved.jsonl.prev` 再寫；`.prev` 只留一份，更早的沒了。
+- **工作區是 git repo 時。** `.aos/agent/` 在工作區裡，agentd 不幫你寫 `.gitignore`：`git add -A` 會收進 `saved.jsonl`（系統提示全文、整段對話、位址）和 `running`、`proc`、`use`；`git clean -fdx` 會刪掉存檔。要的話自己在 `.gitignore` 加 `.aos/agent/`、`.aos/agents/`。反過來，clone 來的 repo 裡如果有別人的 `.aos/agent/saved.jsonl`，光起就會用它的定義（鑰匙不會送到它寫的位址，見「起來時怎麼決定」）。**它存的 `hook` 和 `tools` 也會照用**：起來後第一個事件就會跑它寫的 hook 程式（見「第九輪」的「沒修的」）。
+- **短鑰匙（少於 16 個字）不遮。** 端點把鑰匙放進錯誤訊息時，短鑰匙會原樣出現在 `brain_error` 的訊息和 stderr。
+- **鑰匙沒送時，端點會回 401。** 從存檔或 `--def` 拿位址、又要鑰匙的端點：要用 `--llm-url` 明說，或讓 `OPENAI_BASE_URL` 是同一個位址；跑起來後是 `llm set api_key=-`。
 - **`ctl load` 讀的是整份存檔，沒有大小上限**，在 agent 那條執行緒裡同步讀。沒量。
 - **DNS 是同步查的。** 慢的 DNS 會讓 `ctl state` 跟著慢。沒量。
 - **shell 工具殺不到的**（同第四輪）：交給外面的服務起的程式（`systemd-run --user`、tmux server、`at`、D-Bus）；指令先把守門 kill -9 再開的；set-uid 的程式；2 秒內殺不完的。結果會照實寫。
@@ -835,7 +1030,7 @@ q9（起不來時夾的權限有沒有改回去）前後一樣，都對。q1 其
 - Python 3.11 沒跑過，只跑過 3.12.3。只在公司這台（WSL2，Linux 6.6，`/bin/sh` 是 dash）跑過；家機沒跑。
 - 第四、五、六輪的改動沒有人審過。
 - 起來的 cwd 被刪掉或改名之後會怎樣：沒試。
-- shell 守門的同一種競爭，在「指令還在跑」那段（`os.wait()` 等指令結束）理論上也有：訊號剛好在進 `os.wait()` 之前到，就要等到有子行程結束才處理。那段的訊號（逾時、cancel、stop）跟守門在做什麼沒有關聯，窗口只有幾微秒，沒碰到過，沒修。碰到時 agent 等 3 秒後殺守門的行程組，結果寫 `warning`。
+- （第九輪拿掉：shell 守門「指令還在跑」那段的競爭，第三次審查低 5 修了。）
 - 中間兩次沒過的 `run.py`（不在 `results/`，被最後那三次蓋掉了）：一次是測試的小工具 `alive()` 讀 `/proc/PID/stat` 時那支別的程式剛好結束（`ProcessLookupError`；改成當作已經結束）；一次是上面那個守門的競爭。兩個修好後重跑全部。
 
 ## 照規範做時卡到的地方（給規範的回饋）

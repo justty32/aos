@@ -4,6 +4,7 @@ import json
 import os
 
 from core.call import Exit, Help
+from parts.files import open_regular
 
 ROLES = ("system", "user", "assistant", "tool")
 MSG_KEYS = {"system": {"role", "content", "name"}, "user": {"role", "content", "name"},
@@ -186,7 +187,7 @@ def keep(call, path, records):
     full = call.path(path)
     data = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records).encode("utf-8")
     try:
-        fd = os.open(full, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_CLOEXEC, 0o600)
+        fd = open_regular(full, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)   # appends; no FIFO, no device
         try:
             while data:
                 data = data[os.write(fd, data):]

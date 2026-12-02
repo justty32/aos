@@ -14,7 +14,7 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
-S = os.environ.get("AGENTD_SCRATCH") or os.path.expanduser("~/.aos/scratch/agent-sock-1202/round8")
+S = os.environ.get("AGENTD_SCRATCH") or os.path.expanduser("~/.aos/scratch/agent-sock-1202/round9")
 ap = argparse.ArgumentParser()
 ap.add_argument("--run", default=os.path.join(S, "perf"), help="throwaway run directory (wiped first)")
 ap.add_argument("--starts", type=int, default=5)

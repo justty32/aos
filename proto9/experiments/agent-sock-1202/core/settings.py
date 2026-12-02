@@ -1,8 +1,12 @@
 """The settings in layers: what was changed while running > option > --def > the save read at start >
 environment > built-in. Each setting comes from the first layer that gives it. The API key is kept apart:
-it can be set, never read back (not in layers(), the state, or a save)."""
+it can be set, never read back (not in layers(), the state, or a save). It goes only to an address that was
+said where the key was given (review 3, M2): the start key to the --llm-url address, else to $OPENAI_BASE_URL's; an
+address from a save or --def gets it only if it is that same address; a key set while running goes to the address
+in effect then. An address changed later without giving the key again does not get it."""
 import ctypes
 import os
+import urllib.parse
 
 from core.definition import AUTOSAVE_MIN_S, autosave_ok
 from core.text import text_of
@@ -24,7 +28,7 @@ class Settings:
                    "model": os.environ.get("AOS_AGENT_MODEL") or None}
         self._layers = {"runtime": {}, "option": dict(option or {}), "--def": dict(definition or {}), "save": {},
                         "environment": dict(env), "built-in": dict(builtin or {})}
-        self._key = {"start": api_key, "runtime": None, "set": False}
+        self._key = {"start": api_key, "runtime": None, "set": False, "to": None}   # to: where the runtime key goes
         self._watchers = []
 
     # ---- reading
@@ -52,9 +56,38 @@ class Settings:
                     "layers": {w: self._layers[w][k] for w in LAYERS if self._layers[w].get(k) is not None}}
                 for k in FIELDS}
 
+    def _key_and_place(self):
+        """(the key in effect, the address (compared form) it may be sent to)."""
+        if self._key["set"]:
+            return self._key["runtime"], self._key["to"]
+        said = self._layers["option"].get("llm_url") or self._layers["environment"].get("llm_url")
+        return self._key["start"], same_url(said)
+
     def secret(self):
-        """The API key, for core's brain only."""
-        return self._key["runtime"] if self._key["set"] else self._key["start"]
+        """The API key, for core's brain only; None when the address in effect is not where it may go."""
+        key, to = self._key_and_place()
+        return key if key and to is not None and same_url(self.get("llm_url")) == to else None
+
+    def key_state(self):
+        """"not set", "sent" (the next call to the model carries it) or "not sent" (the address in effect is not
+        where it was given). Never the key itself."""
+        if not self._key_and_place()[0]:
+            return "not set"
+        return "sent" if self.secret() else "not sent"
+
+    def key_withheld(self):
+        """None, or a line saying why the key in effect is not sent to the address in effect (for stderr)."""
+        key, _ = self._key_and_place()
+        url = self.get("llm_url")
+        if not key or not url or self.secret():
+            return None
+        where, env = self.came("llm_url"), self._layers["environment"].get("llm_url")
+        if self._key["set"] or where == "runtime":
+            why = "llm_url was changed while running and api_key was not given again; set api_key again to send it"
+        else:
+            why = ("it differs from OPENAI_BASE_URL (%s)" % shown_url(env)) if env else "OPENAI_BASE_URL is not set"
+            why += "; to send it there, say so with --llm-url %s" % shown_url(url)
+        return "not sending the API key to %s (llm_url from %s): %s" % (shown_url(url), where, why)
 
     # ---- changing
     def use_save(self, d):
@@ -70,13 +103,36 @@ class Settings:
             if value is not None and not isinstance(value, str):
                 raise ValueError("api_key must be a string")
             old = dict(self._key)
-            self._key.update(runtime=value or None, set=True)
+            self._key.update(runtime=value or None, set=True, to=same_url(self.get("llm_url")))
             return self._changed([KEY], lambda: self._key.update(old))
         self._check(name, value)
         rt = self._layers["runtime"]
         old = dict(rt)
         rt[name] = check_value(name, value)
         return self._changed([name], lambda: (rt.clear(), rt.update(old)))
+
+    def set_many(self, items):
+        """Set several at once, all or none, telling the watchers once. The others first and api_key last,
+        whatever the order given, so a key given together with llm_url is bound to that new address."""
+        items = list(items.items() if isinstance(items, dict) else items)
+        rt, old, oldkey = self._layers["runtime"], dict(self._layers["runtime"]), dict(self._key)
+
+        def undo():
+            rt.clear()
+            rt.update(old)
+            self._key.update(oldkey)
+        try:
+            for name, value in [i for i in items if i[0] != KEY]:
+                self._check(name, value)
+                rt[name] = check_value(name, value)
+            for _, value in [i for i in items if i[0] == KEY]:
+                if value is not None and not isinstance(value, str):
+                    raise ValueError("api_key must be a string")
+                self._key.update(runtime=value or None, set=True, to=same_url(self.get("llm_url")))
+        except ValueError:
+            undo()
+            raise
+        return self._changed([i[0] for i in items], undo)
 
     def unset(self, name):
         if name == KEY:
@@ -114,6 +170,42 @@ class Settings:
                 except ValueError:
                     pass
             raise
+
+
+def same_url(u):
+    """An address in the form used to compare two: scheme and host in lower case, the default port and trailing
+    slashes dropped. None for None."""
+    if not u:
+        return None
+    u = u.strip()
+    try:
+        p = urllib.parse.urlsplit(u)
+        host, port = (p.hostname or ""), p.port
+    except ValueError:
+        return u.rstrip("/")
+    scheme = p.scheme.lower()
+    if port == {"http": 80, "https": 443}.get(scheme):
+        port = None
+    user = p.netloc.rpartition("@")[0]
+    netloc = (user + "@" if user else "") + ("[%s]" % host if ":" in host else host) + (":%d" % port if port else "")
+    return urllib.parse.urlunsplit((scheme, netloc, p.path.rstrip("/"), p.query, ""))
+
+
+def without_userinfo(u, mask=""):
+    """The address with user:password@ replaced by mask (mask "***" -> ***@HOST; "" -> HOST)."""
+    if not isinstance(u, str) or "@" not in u:
+        return u
+    try:
+        p = urllib.parse.urlsplit(u)
+    except ValueError:
+        return u
+    if "@" not in p.netloc:
+        return u
+    return urllib.parse.urlunsplit(p._replace(netloc=(mask + "@" if mask else "") + p.netloc.rpartition("@")[2]))
+
+
+def shown_url(u):
+    return without_userinfo(u, "***")
 
 
 def check_value(name, value):

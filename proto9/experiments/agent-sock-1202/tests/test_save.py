@@ -31,7 +31,7 @@ class TestSave(Base):
         events = w.events()
         self.assertIn("MOVED_TO " + self.sf, events)
         self.assertEqual({e.split()[1] for e in events},
-                         {os.path.join(self.ad, ".saved.jsonl.tmp"), self.sf})
+                         {os.path.join(self.ad, ".saved.jsonl.%d.tmp" % p.pid), self.sf})
         saved = dump(self.d)
         st = state(self.d)
         self.assertEqual((st["dirty"], st["saves"]), (False, 1))

@@ -14,7 +14,7 @@ from core.loop import Loop
 from core.place_proc import DIR_MODE, DIR_OPEN_MODE, MARKER, MARKER_TEXT
 from core.registry import Registry
 from core.server import CONN_IDLE_S, Server
-from core.settings import DEFAULT_NAME, DEFAULT_SYSTEM, FIELDS, Settings
+from core.settings import DEFAULT_NAME, DEFAULT_SYSTEM, FIELDS, Settings, shown_url
 from core.store import Store
 from core.text import log, now
 
@@ -92,7 +92,9 @@ class Agent:
     def _configure(self, got):
         self.settings.use_save(got[0]["def"] if got else {})
         log("settings: " + ", ".join("%s from %s" % (k, self.settings.came(k)) for k in FIELDS
-                                     if self.settings.came(k)))
+                                     if self.settings.came(k))
+            + ("" if self.settings.came("llm_url") in (None, "option", "environment")   # say where it goes
+               else "; llm_url is %s" % shown_url(self.settings.get("llm_url"))))
         if self.brain is None:
             self.brain = self.make_brain(self.settings)
 
@@ -168,6 +170,8 @@ class Agent:
                "started_at": self.started_at, "dir_read_only": self.dir_read_only,
                "pipes": self.pipes.state(self.fifos),
                "brain": self.brain.describe() if hasattr(self.brain, "describe") else None}
+        if isinstance(out["brain"], dict):       # whether the next call carries the key (never the key)
+            out["brain"] = {**out["brain"], "api_key": self.settings.key_state()}
         for field, fn in self.reg.state_fields().items():
             try:
                 out[field] = fn()

@@ -1,0 +1,111 @@
+# round 9 performance. perf.py (load average about 11 from other agents on the machine), the shell tool A/B (round 8 vs round 9 code, interleaved), and the e2e.py lines of results/round9-e2e-1.txt
+## perf.py
+parts loaded                                         15
+parts load, first in a process (import+attach), median ms 50.8
+parts load, again (attach only), median ms           1.223
+start -> socket answers, median ms (n=5)             233.0
+start -> socket answers, min/max ms                  [200.2, 287.1]
+RSS right after start, median KiB                    24432
+RSS right after start (the long-running one) KiB     24528
+after 50 turns: turns / messages / conversation bytes [50, 120, 17692]
+RSS after 50 turns KiB                               24784
+ctl state through the tool, median ms (n=50)         46.2
+ctl state on the socket, median ms (n=50)            1.667
+ask through the tool, fake model, median ms (n=50)   52.11
+ask on the socket, fake model, median ms (n=50)      5.246
+RSS at the end KiB                                   24868
+
+## shell tool latency, round 8 (old) vs round 9 (new), interleaved, fakellm, ask on the socket (round9/shellbench.py)
+old (round 8): ask 'SH:true' (2 model calls + 1 shell), median 53.2 ms, p10 41.9, p90 71.2, n=50
+new (round 9): ask 'SH:true' (2 model calls + 1 shell), median 54.4 ms, p10 42.4, p90 68.7, n=50
+old (round 8): ask 'SH:sleep 30 & echo started' (2 model calls + 1 shell), median 361.1 ms, p10 351.6, p90 375.2, n=50
+new (round 9): ask 'SH:sleep 30 & echo started' (2 model calls + 1 shell), median 360.4 ms, p10 350.8, p90 375.0, n=50
+ 16:39:47 up  8:51,  1 user,  load average: 11.00, 10.87, 11.23
+
+## e2e.py (from round9-e2e-1.txt)
+ask without tool: answer                     "fake: NOTOOL first question"
+ask with tool call: answer                   "after tool: {\"exit_code\": 0, \"stdout\": \"tool-ran\\n\", \"stderr\": \"\"}"
+turn: bob inotify events                     0
+turn: bob ops (no MODIFY)                    0
+turn: agentdir inotify events                0
+turn: agentdir ops (no MODIFY)               0
+turn: run inotify events                     0
+turn: run ops (no MODIFY)                    0
+turn: outside inotify events                 0
+turn: outside ops (no MODIFY)                0
+turn: bob events                             []
+turn: agent dir events                       []
+turn: run dir events                         []
+turn: /tmp and ~ events (any process)        []
+turn: agent write_bytes / write syscalls     [0, 3]
+turn: seconds                                0.086
+turn: model calls / processes started        [2, 1]
+CHECK one turn = 2 model calls + 1 shell     ok
+CHECK one turn: 0 events in bob              ok
+CHECK one turn: 0 events in .aos/agent       ok
+CHECK one turn: 0 events in the rest of the run dir ok
+CHECK one turn: agent write_bytes 0          ok
+CHECK one turn: no save file                 ok
+save: bob inotify events                     0
+save: bob ops (no MODIFY)                    0
+save: agentdir inotify events                6
+save: agentdir ops (no MODIFY)               1
+save: run inotify events                     0
+save: run ops (no MODIFY)                    0
+save: outside inotify events                 0
+save: outside ops (no MODIFY)                0
+save: bob events                             []
+save: agent dir events                       ["CREATE .saved.jsonl.1692638.tmp", "MODIFY .saved.jsonl.1692638.tmp", "ATTRIB .saved.jsonl.1692638.tmp", "CLOSE_WRITE .saved.jsonl.1692638.tmp", "MOVED_FROM .saved.jsonl.1692638.tmp", "MOVED_TO saved.jsonl"]
+save: run dir events                         []
+save: /tmp and ~ events (any process)        []
+save: agent write_bytes / write syscalls     [4096, 1]
+save: output                                 "saved 3 turns to .aos/agent/saved.jsonl (1949 bytes)"
+save: file bytes                             1949
+CHECK one save = 1 replace in .aos/agent, nothing else ok
+autosave: bob inotify events                 0
+autosave: bob ops (no MODIFY)                0
+autosave: agentdir inotify events            6
+autosave: agentdir ops (no MODIFY)           1
+autosave: run inotify events                 0
+autosave: run ops (no MODIFY)                0
+autosave: outside inotify events             0
+autosave: outside ops (no MODIFY)            0
+autosave: bob events                         []
+autosave: agent dir events                   ["CREATE .saved.jsonl.1692638.tmp", "MODIFY .saved.jsonl.1692638.tmp", "ATTRIB .saved.jsonl.1692638.tmp", "CLOSE_WRITE .saved.jsonl.1692638.tmp", "MOVED_FROM .saved.jsonl.1692638.tmp", "MOVED_TO saved.jsonl"]
+autosave: run dir events                     []
+autosave: /tmp and ~ events (any process)    []
+autosave: agent write_bytes / write syscalls [4096, 1]
+autosave: saves during 1 turn + 7 s          1
+CHECK autosave: one write for one turn       ok
+idle autosave setting                        5.0
+idle seconds                                 30.0
+idle agent CPU ns (schedstat)                0
+idle agent threads before/after              [1, 1]
+idle processes started / saves / model calls [0, 0, 0]
+idle: bob / .aos/agent / run dir / (/tmp and ~, any process) events [0, 0, 0, 0]
+CHECK idle: 0 events in bob                  ok
+CHECK idle: 0 events in .aos/agent           ok
+CHECK idle: 0 events in the rest of the run dir ok
+CHECK idle: one thread, nothing started, nothing saved ok
+CHECK idle: CPU under 1 ms in 30 s           ok
+sayin: bob inotify events                    2
+sayin: bob ops (no MODIFY)                   1
+sayin: agentdir inotify events               0
+sayin: agentdir ops (no MODIFY)              0
+sayin: run inotify events                    0
+sayin: run ops (no MODIFY)                   0
+sayin: outside inotify events                0
+sayin: outside ops (no MODIFY)               0
+sayin: bob events                            ["MODIFY say.in", "CLOSE_WRITE say.in"]
+sayin: agent dir events                      []
+sayin: run dir events                        []
+sayin: /tmp and ~ events (any process)       []
+sayin: agent write_bytes / write syscalls    [0, 0]
+say.in one delivery -> turn start ms         2.97
+say.in -> turn start median ms (n=10)        2.15
+say.in -> turn start min/max ms              [1.47, 8.89]
+ask tool, HTTP fake model, median ms (n=10)  50.29
+ask raw socket, HTTP fake model, median ms (n=50) 5.258
+HTTP call alone, no agent, median ms (n=50)  4.023
+state.out tool median ms (n=50)              45.4
+state raw socket median ms (n=50)            1.447

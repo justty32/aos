@@ -77,6 +77,18 @@ def remove_tree(parent_fd, name):
     os.rmdir(name, dir_fd=parent_fd)
 
 
+def remove_dir(base_fd, name):
+    """rm -rf of a per-process directory: first renamed to .PID.dead (a name agentd uses only for this), then
+    removed. A removal cut short (killed) leaves a name the next agent removes (review 3, L2), and the PID name is
+    free at once, so a new agent with the same PID never loses its new directory to this removal (L10)."""
+    dead = ".%s.dead" % name.strip(".").split(".")[0]
+    try:
+        os.rename(name, dead, src_dir_fd=base_fd, dst_dir_fd=base_fd)
+    except OSError:
+        dead = name
+    remove_tree(base_fd, dead)
+
+
 def release_writers(dir_fd):
     """A writer blocked in open() on a dead agent's named pipe would wait forever once the pipe is removed:
     open each pipe for reading once (and close it), so such a writer's open returns and its write fails (EPIPE)."""
@@ -96,15 +108,19 @@ def release_writers(dir_fd):
 def clean_stale(base_fd, base):
     """Remove per-process directories left by agents that are gone (killed): one is in use exactly while its
     agent holds the lock on it, so an unlocked one is stale (a dead PID, or a PID now used by another process).
-    Only names agentd makes (PID, .PID.new); only ones that carry the agentd marker or are empty."""
+    Only names agentd makes (PID, .PID.new, .PID.dead); only ones that carry the agentd marker or are empty (a
+    .PID.dead one always goes: agentd renamed it so to remove it)."""
     try:
         names = os.listdir(base_fd)
     except OSError:
         return
     for name in names:
         tmp = name.startswith(".") and name.endswith(".new") and name[1:-4].isdigit()
-        if not (name.isdigit() or tmp):
+        dead = name.startswith(".") and name.endswith(".dead") and name[1:-5].isdigit()
+        if not (name.isdigit() or tmp or dead):
             continue
+        if tmp and int(name[1:-4]) != os.getpid() and os.path.exists("/proc/%s" % name[1:-4]):
+            continue                                 # perhaps being made right now: not even locked (L6)
         try:
             fd = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=base_fd)
         except OSError:
@@ -116,19 +132,16 @@ def clean_stale(base_fd, base):
                 fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
                 continue                             # a live agent holds it
-            pid = int(name[1:-4] if tmp else name)
-            if tmp and pid != os.getpid() and os.path.exists("/proc/%d" % pid):
-                continue                             # perhaps being made right now (not locked yet)
             try:
                 ours = stat.S_ISREG(os.stat(MARKER, dir_fd=fd, follow_symlinks=False).st_mode)
             except OSError:
                 ours = False
-            ours = ours or not os.listdir(fd)
+            ours = ours or dead or not os.listdir(fd)
             if not ours:
                 log("leaving %s/%s alone: not locked, but no %s in it" % (base, name, MARKER))
                 continue
             release_writers(fd)
-            remove_tree(base_fd, name)
+            remove_dir(base_fd, name)
             log("removed %s/%s, left by an agent that is gone" % (base, name))
         except OSError as e:
             log("could not remove %s/%s: %s" % (base, name, os_error(e)))
@@ -182,7 +195,7 @@ def teardown_proc_dir(a, loop=None, mode=DIR_MODE):
     name = os.path.basename(a.dir)
     try:
         if os.path.samestat(os.stat(name, dir_fd=a.base_fd, follow_symlinks=False), os.fstat(a.dir_fd)):
-            remove_tree(a.base_fd, name)
+            remove_dir(a.base_fd, name)
     except OSError as e:
         log("could not remove %s: %s" % (a.dir, os_error(e)))
 

@@ -91,6 +91,8 @@ def read_definition(path, cwd):
             out["system"] = read_small(sf, "the system prompt file").decode("utf-8")
         except UnicodeDecodeError:
             raise SetupError("the system prompt file %s is not UTF-8 text" % sf)
+        if not out["system"].strip():                # (review 3, L7)
+            raise SetupError("the system prompt file %s (system_file in %s) is empty" % (sf, f))
     if "autosave" in obj:
         a = obj["autosave"]
         if a is None or a is False or a == "off" or (type(a) in (int, float) and a == 0):

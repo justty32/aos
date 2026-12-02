@@ -6,6 +6,7 @@ import os
 from core.call import Exit
 from core.definition import MAX_DEF
 from core.text import log
+from parts.files import open_regular
 
 ABOUT = {
     "get": "get [-l] [--json] print the system prompt in use (-l: and where it comes from, its size);\n"
@@ -25,7 +26,9 @@ def info(agent):
 
 def read_file(path, shown):
     try:
-        with open(path, "rb") as f:
+        if os.path.isdir(path):
+            raise IsADirectoryError(path)
+        with os.fdopen(open_regular(path, os.O_RDONLY), "rb") as f:    # a FIFO must not block the agent
             data = f.read(MAX_DEF + 1)
     except IsADirectoryError:
         raise Exit(1, "%s is a directory" % shown)

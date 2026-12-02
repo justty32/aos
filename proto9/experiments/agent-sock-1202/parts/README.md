@@ -176,12 +176,19 @@ agent.reg.saved(名字, dump, load) # 存檔時 dump() 的值放進第一行的 
 |---|---|
 | `get(名字)` | 現在的值（`api_key` 不能讀：`KeyError`） |
 | `set(名字, 值)` | 改（放進最上面那層 `runtime`）；值不對 → `ValueError`，什麼都沒變 |
+| `set_many([(名字, 值), ...])` | 一次改好幾個，全改或全不改，`watch` 只叫一次。不管給的順序，`api_key` 最後設，所以同時給的鑰匙綁在新的 `llm_url` 上（第九輪） |
 | `unset(名字)`、`reset()` | 拿掉一個／全部跑起來後改的（`reset` 含鑰匙） |
+| `key_state()` | 鑰匙這次送不送：`"not set"`、`"sent"`、`"not sent"`（位址不是給鑰匙時的那個）。不回鑰匙本身（第九輪） |
+| `secret()` | 鑰匙，只給 core 做腦用；位址不對時是 `None`。功能不要用它 |
 | `layers()` | `{名字: {"value", "from", "layers": {層: 值}}}`；層是 `runtime`、`option`、`--def`、`save`、`environment`、`built-in`。沒有鑰匙 |
 | `came(名字)` | 從哪一層來 |
 | `watch(fn)` | 改了之後叫 `fn(名字的 list)`；`fn` 丟 `ValueError` 就整個改回去 |
 
 `model`、`llm_url`、`api_key` 改了，core 照新設定重做腦（做不出來就 `ValueError`、改回去）。HTTP 的腦有 `agent.brain.extra`（字典）：放進去的欄位每次一起送給端點（`temperature` 這類；`model`、`messages`、`stream`、`tools` 蓋過它）；腦重做後是空的，`parts/llm.py` 每次 `brain_before` 重放。`context_window`、`llm_timeout` 和這些額外欄位不是 core 的設定，是 `parts/llm.py` 管的：別的功能要讀 `context_window` 用 `agent.parts["llm"].value("context_window")`（`compact`、`context` 這樣讀）。`name` 改了不會改夾裡的 `.aos/decl/aos/name`（夾是唯讀的）。鑰匙不出現在 `layers()`、`ctl state`、存檔。
+
+鑰匙送到哪（第三次審查 中 2，第九輪合進來）：鑰匙只送到「給鑰匙那時候的位址」。起來時的鑰匙（`OPENAI_API_KEY`）綁在 `--llm-url`，沒給就綁在 `OPENAI_BASE_URL`；位址來自存檔或 `--def`、又跟它不同時不送。跑起來後 `set("llm_url", …)` 沒再給鑰匙，原來的就不送（改回原來的位址又送）；`set("api_key", …)` 綁在當時的位址。要同時改位址和鑰匙，用 `set_many`。
+
+讀使用者給的檔（`system set FILE`、`--keep FILE`、定義檔）用 `parts/files.py` 的 `open_regular(path, flags)`：它用 `O_NONBLOCK` 開、不是一般檔就丟 `OSError`。直接 `open()` 一個具名管道，agent 唯一的那條執行緒會卡住（第九輪掃到、修了）。
 
 ### `agent.bus`、`agent.reg`
 

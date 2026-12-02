@@ -1,11 +1,15 @@
 """The default save directory and what is saved: open it at start, read the save the start-up rules choose,
 save and read later (for the ctl_save part), and the counters ctl state shows (dirty, saves, ...)."""
 import os
+import stat
 
 from core import savefile
 from core.errors import SaveError, SetupError
 from core.savefile import SAVE_FORMAT, SAVE_NAME
+from core.settings import without_userinfo
 from core.text import log, now
+
+PREV = ".prev"                            # saved.jsonl.prev: a save that was in the way of this agent's first one
 
 
 class Store:
@@ -15,6 +19,7 @@ class Store:
         self.dir = self.fd = None    # the default save directory (absolute) and its open fd
         self.dirty, self.saved_at, self.last_save = False, None, None
         self.saves = self.save_errors = 0
+        self.known = None            # (dev, ino) of the default save file this agent read or wrote last
 
     # ---- paths
     def resolve(self, path):
@@ -58,17 +63,14 @@ class Store:
     def read_start(self, load_arg, definition):
         """The save chosen by --load / --no-load / --def / the default save directory -> (read save, is it the
         default one, shown name), or None."""
-        tmp = ".%s.tmp" % SAVE_NAME
-        try:
-            os.unlink(tmp, dir_fd=self.fd)              # a save that crashed half-way; the real file is intact
+        for tmp in savefile.remove_stale_tmp(self.fd):
             log("removed half-written %s" % os.path.join(self.dir, tmp))
-        except FileNotFoundError:
-            pass
         if load_arg is False:
             if definition is None:
                 log("not reading any save (--no-load)")
             elif os.path.lexists(os.path.join(self.dir, SAVE_NAME)):
-                log("not reading %s: --def starts a new agent (a save replaces it)" % os.path.join(self.dir, SAVE_NAME))
+                log("not reading %s: --def starts a new agent (its first save keeps that one as %s%s)"
+                    % (os.path.join(self.dir, SAVE_NAME), SAVE_NAME, PREV))
             return None
         try:
             fd, default, d, shown = self.open_target(load_arg, create=False)
@@ -109,7 +111,7 @@ class Store:
         loop = self.agent.loop
         loop.next_id = max(loop.next_id, got["next_id"])
         if default:
-            self.dirty, self.saved_at = False, got["saved_at"]
+            self.dirty, self.saved_at, self.known = False, got["saved_at"], got.get("id")
         else:
             self.dirty = True                            # not in the default save directory yet
         saved, unknown = self.agent.reg.saved_items(), []
@@ -136,16 +138,23 @@ class Store:
         return {"aos_agent_save": SAVE_FORMAT, "saved_at": now(), "next_id": self.agent.loop.next_id,
                 "turns": self.agent.conv.count,
                 "def": {"name": s.get("name"), "system": s.get("system"), "model": s.get("model"),
-                        "llm_url": s.get("llm_url"), "autosave": s.get("autosave")},   # never the API key
+                        "llm_url": without_userinfo(s.get("llm_url")),            # no user:password@
+                        "autosave": s.get("autosave")},                           # never the API key
                 "parts": parts}
 
     def save(self, path=None):
         """Write the save into the default save directory (path None) or into path. Only a save to the default
         one clears dirty. -> (reply, default). Raises SaveError, OSError."""
         fd, default, d, shown = self.open_target(path, create=True)
+        kept = None
         try:
             head = self.head()
+            if default:
+                kept = self.keep_other(shown)
             size = savefile.write_save(fd, head, self.agent.conv.records)
+            if default:
+                st = os.stat(SAVE_NAME, dir_fd=fd, follow_symlinks=False)
+                self.known = (st.st_dev, st.st_ino)
         finally:
             if fd != self.fd:
                 os.close(fd)
@@ -155,9 +164,25 @@ class Store:
             self.dirty, self.saved_at = False, head["saved_at"]
         turns = self.agent.conv.count
         return {"ok": True, "status": "saved", "file": shown, "turns": turns, "bytes": size, "dirty": self.dirty,
-                "text": "saved %d turns to %s (%d bytes)%s" % (turns, shown, size, "" if default else
-                                                               "; a copy: the default save directory is unchanged")
-                }, default
+                "text": "saved %d turns to %s (%d bytes)%s%s" % (
+                    turns, shown, size, "" if default else "; a copy: the default save directory is unchanged",
+                    "; the save that was there (not this agent's) is kept as %s" % kept if kept else ""),
+                **({"kept": kept} if kept else {})}, default
+
+    def keep_other(self, shown):
+        """Before writing the default save: a save there that this agent neither read nor wrote (from another
+        agent, or one this start did not read: --def, --load DIR, --no-load) is renamed to saved.jsonl.prev
+        (replacing an older one), not overwritten (review 3, M4). -> the kept file's shown name, or None."""
+        try:
+            st = os.stat(SAVE_NAME, dir_fd=self.fd, follow_symlinks=False)
+        except FileNotFoundError:
+            return None
+        if not stat.S_ISREG(st.st_mode) or (st.st_dev, st.st_ino) == self.known:
+            return None
+        os.rename(SAVE_NAME, SAVE_NAME + PREV, src_dir_fd=self.fd, dst_dir_fd=self.fd)
+        kept = shown + PREV
+        log("%s held a save this agent did not read or write; kept it as %s before saving" % (shown, kept))
+        return kept
 
     def mark_dirty(self):
         self.dirty = True

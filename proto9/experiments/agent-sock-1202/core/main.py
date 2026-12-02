@@ -30,6 +30,9 @@ def brain_maker(a):
         if missing:
             raise SetupError("missing " + " and ".join(missing) + " (or put them in a --def file, or start where "
                              "a save has them); or use --brain echo to try it without a model")
+        withheld = settings.key_withheld()
+        if withheld:
+            log(withheld)
         try:
             return HttpBrain(url, model, settings.secret(), a.llm_timeout)
         except ValueError as e:
@@ -135,6 +138,9 @@ def main(argv=None):
         if a.system:
             with open(a.system, encoding="utf-8") as f:
                 system = f.read()
+            if not system.strip():                   # (review 3, L7) not silently an empty system prompt
+                raise SetupError("--system %s is empty; give a file with the system prompt, or leave --system out "
+                                 "for the default one" % a.system)
         definition = read_definition(a.definition, os.getcwd()) if a.definition else None
         agent = Agent(a.dir, None, system, a.name, a.shell_timeout, a.output_cap, a.autosave,
                       save_dir=a.save_dir, load=False if a.no_load else a.load, definition=definition,

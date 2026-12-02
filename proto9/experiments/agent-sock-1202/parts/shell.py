@@ -165,6 +165,11 @@ async def shell(st, args):
         except asyncio.CancelledError:            # cancelled again while waiting: do not wait any more
             shell_hard_end(p, fds, open_fds, status_r, take, loop)
             raise
+        if closed.done() and b"done " not in status:   # the guard ended without its clean-up: at least its
+            try:                                      # process group, before the guard is reaped (so its PID,
+                os.killpg(p.pid, signal.SIGKILL)      # the group's ID, cannot have been reused: review 3, L10)
+            except OSError:
+                pass
         shell_hard_end(p, fds, open_fds, status_r, take, loop)
     words = {}
     for line in status.decode("ascii", "replace").splitlines():
@@ -181,11 +186,6 @@ async def shell(st, args):
         killed, alive, guarded = (int(x) for x in words["done"][:3])
     except (KeyError, ValueError):
         killed = alive = guarded = None
-    if killed is None:                            # no clean-up by the guard: at least its process group
-        try:
-            os.killpg(p.pid, signal.SIGKILL)
-        except OSError:
-            pass
     out = {"exit_code": code,
            "stdout": bufs[0].decode("utf-8", "replace"), "stderr": bufs[1].decode("utf-8", "replace")}
     if killed is None:

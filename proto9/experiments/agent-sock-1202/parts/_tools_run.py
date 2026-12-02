@@ -11,8 +11,10 @@ import os
 import re
 import shlex
 import shutil
+import stat
 from types import SimpleNamespace
 
+from parts.files import open_regular
 from parts.shell import shell as guarded
 
 NAME_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
@@ -62,6 +64,21 @@ def resolve_program(prog, cwd):
     return path
 
 
+def loose_program(path):
+    """A warning when someone other than you (or root) could change what runs: the program is not yours or is
+    writable by group or others, or its directory is (a sticky one like /tmp is fine). None when not."""
+    for p, is_dir in ((path, False), (os.path.dirname(path), True)):
+        try:
+            st = os.stat(p)
+        except OSError:
+            return None
+        loose = st.st_mode & 0o022 and not (is_dir and st.st_mode & stat.S_ISVTX)
+        if st.st_uid not in (os.getuid(), 0) or loose:
+            return ("warning: %s %s; whoever can change it chooses what runs here\n"
+                    % (p, "is not yours" if not loose else "is writable by group or others"))
+    return None
+
+
 def check_params(p):
     if not isinstance(p, dict) or p.get("type") != "object":
         raise Bad("parameters must be a JSON schema object with \"type\": \"object\"")
@@ -73,8 +90,8 @@ def parse_params(text, cwd):
     if not text.lstrip().startswith("{"):
         path = os.path.join(cwd, text)
         try:
-            with open(path, encoding="utf-8") as f:
-                text = f.read(1 << 20)
+            with os.fdopen(open_regular(path, os.O_RDONLY), "rb") as f:   # a FIFO must not block the agent
+                text = f.read(1 << 20).decode("utf-8")
         except (OSError, UnicodeDecodeError) as e:
             raise Bad("--params %s: %s" % (path, getattr(e, "strerror", None) or e))
     try:

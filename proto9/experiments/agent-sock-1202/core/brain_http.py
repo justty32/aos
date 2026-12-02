@@ -11,7 +11,7 @@ import time
 import urllib.parse
 
 from core.errors import BrainError
-from core.text import clean, clean_str, jline, now, short
+from core.text import clean, clean_str, jline, log, now, short
 
 MAX_REPLY = 64 << 20                      # largest HTTP reply body accepted from the model endpoint
 
@@ -29,8 +29,11 @@ class HttpBrain:
     """POST {base}/chat/completions (OpenAI shape, not streamed) over asyncio streams in the agent's own thread.
     No thread pool, no child process; cancelling the awaiting task closes the connection at once.
     Proxy variables (HTTP_PROXY, ...) are not used. For https, OpenSSL's default trust store is used; it honours
-    SSL_CERT_FILE and SSL_CERT_DIR. The API key is replaced by *** in everything derived from a reply or an error."""
+    SSL_CERT_FILE and SSL_CERT_DIR. The API key is replaced by *** in error messages (and so in the log); the
+    model's own messages and tool calls are never changed. A key shorter than MASK_MIN characters is not replaced
+    at all (it would change ordinary words: review 3, M3)."""
 
+    MASK_MIN = 16                        # shorter keys are not masked (said once on stderr)
     NOLEN_QUIET_S = 0.2                  # body without a length: after this much quiet, a complete JSON body is done
 
     def __init__(self, url, model, api_key=None, timeout=300.0):
@@ -56,6 +59,10 @@ class HttpBrain:
         self.host_header = u.netloc.rsplit("@", 1)[-1]
         self.label = "%s://%s%s" % (u.scheme, self.host_header, path)
         self.model, self.api_key, self.timeout = model, api_key, timeout
+        self.mask = api_key if api_key and len(api_key) >= self.MASK_MIN else None
+        if api_key and not self.mask:
+            log("the API key is shorter than %d characters: it is not replaced by *** in error messages and the "
+                "log (that would change ordinary words)" % self.MASK_MIN)
         self.ssl = ssl.create_default_context() if self.https else None
         self.spawned = 0
         self.usage = None                # the last reply's "usage" (token counts), or None
@@ -67,13 +74,13 @@ class HttpBrain:
         return {"url": self.label, "model": self.model, **self.stats}
 
     def redact(self, obj):
-        """The API key replaced by *** in every string inside obj (keys too)."""
-        if not self.api_key:
+        """The API key replaced by *** in every string inside obj (not in dict keys); a short key is left alone."""
+        if not self.mask:
             return obj
         if isinstance(obj, str):
-            return obj.replace(self.api_key, "***")
+            return obj.replace(self.mask, "***")
         if isinstance(obj, dict):
-            return {self.redact(k): self.redact(v) for k, v in obj.items()}
+            return {k: self.redact(v) for k, v in obj.items()}
         if isinstance(obj, list):
             return [self.redact(v) for v in obj]
         return obj
@@ -231,7 +238,7 @@ class HttpBrain:
                 raise HttpError("reply larger than %d bytes" % MAX_REPLY)
 
     def _parse(self, status, headers, raw):
-        text = self.redact(raw.decode("utf-8", "replace"))
+        text = raw.decode("utf-8", "replace")                # redacted only where it goes into an error
         try:
             obj = json.loads(text)
         except (ValueError, RecursionError):
@@ -247,9 +254,11 @@ class HttpBrain:
             raise BrainError("HTTP %d from %s: redirected to %s; agentd does not follow redirects (give that "
                              "address with --llm-url)" % (status, self.label, short(where, 300) or "(no Location)"))
         if not 200 <= status < 300:
-            raise BrainError("HTTP %d from %s: %s" % (status, self.label, err_detail() or short(text) or "(empty)"))
+            raise BrainError("HTTP %d from %s: %s" % (status, self.label,
+                                                      err_detail() or short(self.redact(text)) or "(empty)"))
         if not isinstance(obj, dict):
-            raise BrainError("reply from %s is not a JSON object: %s" % (self.label, short(text, 100) or "(empty)"))
+            raise BrainError("reply from %s is not a JSON object: %s"
+                             % (self.label, short(self.redact(text), 100) or "(empty)"))
         choices = obj.get("choices")
         if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict) \
                 or not isinstance(choices[0].get("message"), dict):
@@ -259,5 +268,5 @@ class HttpBrain:
         self.usage = obj.get("usage") if isinstance(obj.get("usage"), dict) else None
         self.stats["last_finish_reason"] = self.redact(choices[0].get("finish_reason"))
         self.stats["last_message_keys"] = sorted(self.redact(list(msg)))
-        return self.redact(clean(msg))
+        return clean(msg)
 

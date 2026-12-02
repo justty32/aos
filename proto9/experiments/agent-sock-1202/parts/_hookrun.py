@@ -120,15 +120,15 @@ async def run(argv, cwd, stdin, timeout, cap, env):
         except asyncio.CancelledError:
             shell_hard_end(p, fds, open_fds, status_r, take, loop)
             raise
+        if closed.done() and b"done " not in status:   # the guard ended without its clean-up: its process group
+            try:                                      # now, before the guard is reaped (its PID, the group's ID,
+                os.killpg(p.pid, signal.SIGKILL)      # cannot have been reused yet: review 3, L10; as parts/shell.py)
+            except OSError:
+                pass
         shell_hard_end(p, fds, open_fds, status_r, take, loop)
     words = dict((ln.split() + [""])[:2] for ln in status.decode("ascii", "replace").splitlines() if ln.strip())
     done_words = status.decode("ascii", "replace").split("done ", 1)[1].split() if b"done " in status else []
     killed = int(done_words[0]) if done_words[:1] and done_words[0].isdigit() else None
-    if killed is None:
-        try:
-            os.killpg(p.pid, signal.SIGKILL)
-        except OSError:
-            pass
     code = int(words["exit"]) if not timed_out and words.get("exit", "").isdigit() else None
     problem = None
     if timed_out:

@@ -16,6 +16,7 @@ from core.call import Exit
 from core.events import EVENTS
 from core.text import log, now, short
 from parts import _hookrun
+from parts._tools_run import loose_program
 
 IN_TURN = ("turn_start", "brain_before", "brain_after", "tool_before", "tool_after")
 WAITED = IN_TURN + ("stop",)              # the step waits for these; the others run in the background lane
@@ -216,6 +217,7 @@ class Hooks:
             raise Exit(2, "bad hook name %r (letters, digits, . _ -; at most 64)" % name)
         elif name in self.hooks:
             raise Exit(1, "hook %r exists; hook rm %s first" % (name, name))
+        call.err(loose_program(prog) or "")
         h = self.hooks[name] = Hook(name, event, [prog] + args[1:], timeout)
         self.changed()
         call.out("added %s\n" % h.line())

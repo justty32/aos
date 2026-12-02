@@ -11,8 +11,10 @@ Usage (by agentd only): shellguard.py COMMAND, with fd 3 = a pipe back to the ag
   stdout/stderr and waits.
 - On SIGTERM, SIGHUP or SIGINT (sent by the agent on timeout, cancel, stop or after the command exited; SIGTERM also
   comes from the kernel when the agent dies, even by SIGKILL: agentd sets PR_SET_PDEATHSIG) it kills every
-  descendant it can find by walking /proc parent links, repeating until none is left (or 2 s passed), then writes
-  "done KILLED ALIVE GUARDED" on fd 3 and exits. ALIVE = descendants still there after that (e.g. set-uid
+  descendant it can find by walking /proc parent links, repeating until the guard has no child left (a scan
+  can miss a process born while it runs; anything alive is below one of the guard's children) or 2 s passed, writes
+  "done KILLED ALIVE GUARDED" on fd 3 and exits. The signals are blocked and taken with sigtimedwait, so one
+  that comes just before a wait is never left pending. ALIVE = descendants still there after that (e.g. set-uid
   programs it may not signal); GUARDED is always 1 (the subreaper was in effect) unless prctl failed.
 Nothing is written to disk. Python 3 stdlib only."""
 import ctypes
@@ -25,6 +27,7 @@ PR_SET_CHILD_SUBREAPER = 36
 STATUS_FD = 3
 KILL_FOR_S = 2.0
 CAUGHT = (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)
+WAITED = CAUGHT + (signal.SIGCHLD,)
 
 
 def report(line):
@@ -60,14 +63,18 @@ def descendants(root):
     return [p for p in out if p in live]
 
 
-def reap():
+def reap(watch=None):
+    """Reap every child that has ended. -> (no child left at all, exit status of watch if it was reaped here)."""
+    got = None
     while True:
         try:
-            pid, _ = os.waitpid(-1, os.WNOHANG)
+            pid, st = os.waitpid(-1, os.WNOHANG)
         except ChildProcessError:
-            return
+            return True, got
         if pid == 0:
-            return
+            return False, got
+        if pid == watch:
+            got = st
 
 
 def kill_all():
@@ -76,8 +83,6 @@ def kill_all():
     end = time.monotonic() + KILL_FOR_S
     while True:
         left = descendants(me)
-        if not left:
-            return len(killed), 0
         for pid in left:
             try:
                 os.kill(pid, signal.SIGKILL)
@@ -86,13 +91,23 @@ def kill_all():
                 pass
             except PermissionError:          # e.g. a set-uid program: cannot be signalled
                 pass
-        reap()
+        # An empty scan proves nothing: a process born after the /proc listing whose parent ended before the parent
+        # was looked at is missed. The guard is the subreaper, so everything still alive is one of its children
+        # or below one: only "no child left" (ECHILD) means nothing is left (review 3, M1).
+        if reap()[0]:
+            return len(killed), 0
         if time.monotonic() > end:
-            return len(killed), len(descendants(me))
-        time.sleep(0.005)
+            return len(killed), max(len(descendants(me)), 1)
+        time.sleep(0.005 if left else 0.001)
 
 
 guarded = 1
+
+
+def signalled(timeout):
+    """Wait up to timeout s for one of WAITED (blocked); True when it was one of CAUGHT (SIGCHLD only wakes)."""
+    info = signal.sigtimedwait(WAITED, timeout)
+    return info is not None and info.si_signo in CAUGHT
 
 
 def finish(signum=None, frame=None):
@@ -107,6 +122,9 @@ def main():
     global guarded
     for s in CAUGHT:
         signal.signal(s, finish)
+    # From here the signals are blocked and taken with sigtimedwait, so none can slip in between a check and a
+    # blocking wait (review 3, L5); SIGCHLD is blocked too, so a child's end wakes the wait at once.
+    signal.pthread_sigmask(signal.SIG_BLOCK, WAITED)
     libc = ctypes.CDLL(None, use_errno=True)
     if libc.prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) != 0:
         guarded = 0
@@ -129,26 +147,27 @@ def main():
             os._exit(127)
     code = None
     while code is None:                      # reap adopted orphans too, until the command's shell exits
-        try:
-            got, st = os.wait()
-        except ChildProcessError:
-            break
-        if got == pid:
+        if signalled(0):
+            return finish()
+        gone, st = reap(pid)
+        if st is not None:
             code = os.waitstatus_to_exitcode(st)
             if code < 0:                     # killed by a signal: report it the way a shell does (128 + N)
                 code = 128 - code
+        elif gone:
+            break
+        elif signalled(0.05):
+            return finish()
     report("exit %d" % (code if code is not None else 127))
     devnull = os.open(os.devnull, os.O_WRONLY)
     os.dup2(devnull, 1)                      # let go of the output pipes: the agent sees EOF unless
     os.dup2(devnull, 2)                      # something the command left behind still holds them
     os.close(devnull)
-    # Wait for the agent's signal; keep reaping adopted orphans. Polled, not os.wait()/signal.pause(): the agent
-    # signals right after the output pipes are let go, and a signal arriving just before a blocking call is only
-    # handled when that call returns (pause: never; wait: when some orphan dies). The agent's signal comes within
-    # SHELL_GRACE_S, so this loop runs only briefly.
+    # Wait for the agent's signal (it comes within SHELL_GRACE_S); keep reaping adopted orphans.
     while True:
         reap()
-        time.sleep(0.05)
+        if signalled(0.05):
+            return finish()
 
 
 if __name__ == "__main__":

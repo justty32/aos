@@ -33,6 +33,8 @@ def proc_start(pid="self"):
 
 def claim(a):
     if a.agent_dir_arg is not None:
+        if a.agent_dir_arg == "":                # e.g. an unset shell variable: not the work area itself
+            raise SetupError("--agent-dir: empty directory name")
         who = lock_agent_dir(a, a.agent_dir_arg)
         if who:
             raise SetupError("%s is taken: %s is working there; stop it first, or give another --agent-dir"
@@ -72,6 +74,12 @@ def lock_agent_dir(a, rel):
         if st.st_mode & 0o022:
             raise SetupError("%s is writable by group or others (mode %o); refusing to use it"
                              % (path, stat.S_IMODE(st.st_mode)))
+        try:                                     # the directory itself too: `running` may be removed (L4)
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            who = holder_of(fd)
+            os.close(fd)
+            return who
         for _ in range(10):
             try:
                 rfd = os.open(RUNNING, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK,
@@ -102,10 +110,20 @@ def lock_agent_dir(a, rel):
             try:
                 if not stat.S_ISLNK(os.stat(link, dir_fd=fd, follow_symlinks=False).st_mode):
                     raise SetupError("%s/%s exists and is not a symbolic link; not touching it" % (path, link))
+                if not agentds_link(link, os.readlink(link, dir_fd=fd)):
+                    raise SetupError("%s/%s is a link agentd did not make; not touching it" % (path, link))
             except FileNotFoundError:
                 pass
         if rst.st_size:                          # nobody holds it: its agent is gone (killed)
+            if holder(rfd, None) is None:        # (L1) not what agentd writes: someone else's file
+                raise SetupError("%s/%s is not an agentd marker (not the JSON agentd writes); not touching it; "
+                                 "give another --agent-dir" % (path, RUNNING))
             log("taking over %s: the agent that wrote %s is gone" % (path, RUNNING))
+            for link in (PROC_LINK, USE_LINK):   # (L3) its links go now, not only when this start succeeds
+                try:
+                    os.unlink(link, dir_fd=fd)
+                except FileNotFoundError:
+                    pass
             os.ftruncate(rfd, 0)
     except BaseException:
         if rfd is not None:
@@ -116,12 +134,32 @@ def lock_agent_dir(a, rel):
     return None
 
 
-def holder(fd):
+def holder(fd, unknown="an agent that is still starting (no details yet)"):
+    """Who wrote the marker open as fd ("NAME (pid P, since T)"), or unknown when it is not agentd's JSON."""
     try:
         info = json.loads(os.pread(fd, 65536, 0).decode("utf-8"))
-        return "%s (pid %s, since %s)" % (info["name"], info["pid"], info["started_at"])
-    except (OSError, ValueError, KeyError, TypeError):
-        return "an agent that is still starting (no details yet)"
+        return "%s (pid %s, since %s)" % (info["name"], int(info["pid"]), info["started_at"])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return unknown
+
+
+def holder_of(dir_fd):
+    """Who holds the locked agent directory dir_fd (its `running`, if that is still there)."""
+    try:
+        rfd = os.open(RUNNING, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK, dir_fd=dir_fd)
+    except OSError:
+        return "an agent whose %s file is gone" % RUNNING
+    try:
+        return holder(rfd)
+    finally:
+        os.close(rfd)
+
+
+def agentds_link(link, target):
+    """Could agentd have made this link? proc -> /proc/PID, use -> an absolute path."""
+    if link == PROC_LINK:
+        return target.startswith("/proc/") and target[6:].isdigit()
+    return os.path.isabs(target)
 
 
 def make_dirs(path):

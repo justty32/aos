@@ -2,80 +2,12 @@
 model, llm_url and api_key are core's settings (agent.settings); llm_timeout, context_window and the extra
 request fields (temperature, ...) are kept here, in two layers: runtime (changed now) over save (read at start)."""
 import json
-import math
 
 from core.call import Exit
+from core.settings import shown_url
 from core.text import log
-
-CORE = ("model", "llm_url")
-KEY = "api_key"
-FLOAT, INT, STR, BOOL, STOP = "number", "integer", "string", "true|false", "string or JSON list of strings"
-OWN = {"llm_timeout": (FLOAT, (0, None), "seconds one model call may take in total"),
-       "context_window": (INT, (1, None), "tokens the model's context holds (for context; unknown if unset)")}
-EXTRA = {"temperature": (FLOAT, (0, 2), "sampling temperature, sent to the endpoint"),
-         "top_p": (FLOAT, (0, 1), "nucleus sampling, sent to the endpoint"),
-         "max_tokens": (INT, (1, None), "longest answer in tokens, sent to the endpoint"),
-         "max_completion_tokens": (INT, (1, None), "longest answer in tokens (newer name), sent to the endpoint"),
-         "presence_penalty": (FLOAT, (-2, 2), "sent to the endpoint"),
-         "frequency_penalty": (FLOAT, (-2, 2), "sent to the endpoint"),
-         "seed": (INT, (None, None), "sent to the endpoint"),
-         "stop": (STOP, None, "stop sequences, sent to the endpoint"),
-         "reasoning_effort": (STR, None, "e.g. low, medium, high; sent to the endpoint"),
-         "parallel_tool_calls": (BOOL, None, "sent to the endpoint")}
-ABOUT_CORE = {"model": "the model's name", "llm_url": "the endpoint's base URL",
-              KEY: "the API key: can be set (api_key=- reads it from stdin), never shown"}
-NAMES = CORE + (KEY,) + tuple(OWN) + tuple(EXTRA)
-ABOUT = {
-    "ls": "ls [-l] [--json]  the settings, one per line: NAME<TAB>VALUE<TAB>LAYER (-l: and what it is);\n"
-          "                  llm alone is llm ls (llm -l, llm --json too)",
-    "set": "set KEY=VALUE...  change settings now (all or none); the next call to the model uses them.\n"
-           "                  keys: " + ", ".join(NAMES[:7]) + ",\n"
-           "                  " + ", ".join(NAMES[7:11]) + ",\n"
-           "                  " + ", ".join(NAMES[11:]),
-    "rm": "rm KEY...         drop what was changed (a saved llm_timeout, context_window or extra field too)",
-    "reset": "reset             drop every change of model, llm_url, api_key and the fields above"}
-
-
-def parse(name, raw):
-    """KEY's text value -> the value; ValueError says what is wanted."""
-    kind, rng, _ = OWN.get(name) or EXTRA[name]
-    want = "%s must be a %s" % (name, kind)
-    if kind == BOOL:
-        if raw not in ("true", "false"):
-            raise ValueError(want + " (got %r)" % raw)
-        return raw == "true"
-    if kind == STOP and raw.startswith("["):
-        try:
-            v = json.loads(raw)
-        except ValueError:
-            v = None
-        if not (isinstance(v, list) and v and all(isinstance(x, str) and x for x in v)):
-            raise ValueError(want)
-        return v
-    if kind in (STR, STOP):
-        if not raw:
-            raise ValueError(want)
-        return raw
-    try:
-        v = int(raw) if kind == INT else float(raw)
-    except ValueError:
-        raise ValueError(want + " (got %r)" % raw)
-    lo, hi = rng
-    strict = name == "llm_timeout"                       # seconds > 0
-    if not math.isfinite(v) or lo is not None and (v <= lo if strict else v < lo) or hi is not None and v > hi:
-        raise ValueError("%s %s (got %s)" % (want, "> %g" % lo if strict else ">= %g" % lo if hi is None
-                                             else "from %g to %g" % (lo, hi), raw))
-    return v
-
-
-def show(v):
-    if v is None:
-        return "-"
-    if isinstance(v, float) and v.is_integer():
-        return str(int(v))
-    if isinstance(v, str) and v.isprintable():
-        return v
-    return json.dumps(v, ensure_ascii=False)
+from parts._llm_util import (ABOUT, ABOUT_CORE, CORE, EXTRA, KEY, NAMES, OWN, parse,  # noqa: F401
+                             show)
 
 
 class Llm:
@@ -104,11 +36,14 @@ class Llm:
     def table(self, also=()):
         """[(name, shown value, layer, json value)] in the order of NAMES; extras only when set or in also."""
         s, rows = self.agent.settings, []
-        for k in CORE:
-            rows.append((k, show(s.get(k)), s.came(k) or "-", s.get(k)))
-        has = bool(s.secret())
-        rows.append((KEY, "(set)" if has else "(not set)",
-                     ("runtime" if self.key_changed else "start") if has or self.key_changed else "-", has))
+        for k in CORE:                          # user:password@ in llm_url shown as ***@
+            v = shown_url(s.get(k)) if k == "llm_url" else s.get(k)
+            rows.append((k, show(v), s.came(k) or "-", v))
+        ks = s.key_state()                      # not set / sent / not sent (llm_url is not where it was given)
+        has = ks != "not set"
+        rows.append((KEY, {"sent": "(set, sent)", "not sent": "(set, not sent: other llm_url)"}.get(ks, "(not set)"),
+                     ("runtime" if self.key_changed else "start") if has or self.key_changed else "-",
+                     {"set": has, "sent": ks == "sent"}))
         for k in tuple(OWN) + tuple(EXTRA):
             v, where = self.own(k)
             if k in OWN or v is not None or k in also:
@@ -143,7 +78,7 @@ class Llm:
         """The rows as text, or (--json) one JSON object {NAME: {"value", "from"}}."""
         obj = {r[0]: {"value": r[3], "from": None if r[2] == "-" else r[2]} for r in rows}
         if KEY in obj:
-            obj[KEY] = {"set": obj[KEY]["value"], "from": obj[KEY]["from"]}
+            obj[KEY] = dict(obj[KEY]["value"], **{"from": obj[KEY]["from"]})
         if "--json" in flags:
             text = json.dumps(obj, ensure_ascii=False) + "\n"
         else:
@@ -193,24 +128,40 @@ class Llm:
             if key is None:
                 raise Exit(2, "api_key=- reads the key from stdin, but there is none")
             key = key.strip()
-        s, done = self.agent.settings, []
-        try:
-            for name, v in list(core.items()) + ([(KEY, key)] if key is not None else []):
-                before = None if name == KEY else s.layers()[name]["layers"].get("runtime")
-                s.set(name, v or None)
-                done.append((name, before))
+        s = self.agent.settings
+        before = s.key_state()
+        items = list(core.items()) + ([(KEY, key or None)] if key is not None else [])
+        try:                                             # llm_url before api_key, whatever the order given
+            if items:
+                s.set_many(items)
         except ValueError as e:
-            for n, before in reversed(done):             # the key comes last: never undone here
-                s.unset(n) if before is None else s.set(n, before)
-            what = "api_key" if name == KEY else "%s=%s" % (name, show(core[name]))
-            raise Exit(1, "%s refused, nothing changed: %s" % (what, str(e) if name != KEY else "bad key"))
+            what = ", ".join(["%s=%s" % (n, show(shown_url(v))) for n, v in core.items()]
+                             + ([KEY] if key is not None else []))
+            msg = str(e).replace(key, "***") if key else str(e)
+            for v in core.values():                      # no user:password@ either
+                msg = msg.replace(v, shown_url(v))
+            raise Exit(1, "%s refused, nothing changed: %s" % (what, msg if core else "bad key"))
         if key is not None:
             self.key_changed = True
         self.layers["runtime"].update(own)
         self.apply()
         changed = [n for n in NAMES if n in core or n in own or (n == KEY and key is not None)]
         log("llm: set %s" % ", ".join(changed))
-        return self._print(call, [r for r in self.table() if r[0] in changed], set(), {"changed": changed})
+        return self._print(call, [r for r in self.table() if r[0] in changed], set(),
+                           self._key_note(call, before, key is not None, changed))
+
+    def _key_note(self, call, before, gave_key, changed):
+        """Say so (stderr, and "note") when this change made the key stop or start going to the model."""
+        after, note = self.agent.settings.key_state(), None
+        if before == "sent" and after == "not sent":
+            note = ("llm_url changed: the API key is not sent to the new address (a key goes only to the llm_url "
+                    "it was given for); to send it there: llm set api_key=-")
+        elif before == "not sent" and after == "sent" and not gave_key:
+            note = "the API key is sent again: llm_url is the address it was given for"
+        if note:
+            call.err("note: " + note + "\n")
+            log("llm: " + note)
+        return dict({"changed": changed}, **({"note": note} if note else {}))
 
     async def rm(self, agent, call):
         _, args = call.options()
@@ -227,6 +178,7 @@ class Llm:
 
     def _drop(self, call, names):
         s = self.agent.settings
+        before = s.key_state()
         try:
             for n in names:
                 if n == KEY:
@@ -243,7 +195,7 @@ class Llm:
         self.apply()
         log("llm: dropped %s" % ", ".join(names))
         rows = [r for r in self.table(names) if r[0] in names]
-        return self._print(call, rows, set(), {"changed": names})
+        return self._print(call, rows, set(), self._key_note(call, before, False, names))
 
     # ---- the save
     def dump(self):

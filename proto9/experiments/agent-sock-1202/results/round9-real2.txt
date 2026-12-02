@@ -1,0 +1,27 @@
+[PASS] 1 say + listen --id  2.54 s  1 model calls
+    say -> 1; listen --id: 'alpha-one'
+[PASS] 2 listen --last  0.08 s  0 model calls
+    '== #1\n> Reply with exactly: alpha-one\nalpha-one\n'
+[PASS] 3 chat, two lines on a pipe  6.74 s  2 model calls
+    'chat-one\nchat-two\n'
+[PASS] 4 llm set, then ask  1.28 s  1 model calls
+    answer 'beta'
+[PASS] 5 system set, then ask  1.75 s  1 model calls
+    answer 'Arr, 2 + 2 = 4.'
+[PASS] 6 context  0.16 s  0 model calls
+    turns	5 | messages	10 | bytes	1129 | tokens	prompt 2042, completion 15, total 2057 (the model's last reply) | window	200000 tokens | used	1.0% of the window (2057 tokens) | 
+[PASS] 7 history ls + history rm  2.44 s  1 model calls
+    history rm t6: removed lines 11-12 (2 messages of turn 6); 10 messages left, 1359 -> 1129 bytes
+[PASS] 8 compact, then recall a fact  13.88 s  4 model calls
+    auto: off | last: 2026-12-02T16:50:44.215+08:00 compacted: compacted 6 turns (12 messages) into 1 summary message; kept the last 1 turns; 1587 -> 700 bytes / answer 'Arr, TEAL-4821'
+[PASS] 9 goal set until the model marks it done  9.49 s  3 model calls
+    status done, reminders 0
+[PASS] 10 hook add --event tool_before blocks once  4.32 s  2 model calls
+    answer 'Arr, the shell hook blocked the command because `rm` is not allowed here. `victim.txt` was not removed.'
+[PASS] 11 tools add, the model calls it  7.08 s  2 model calls
+    answer 'Arr, the magic number is 7349.'
+[PASS] 12 ctl pause / resume  5.20 s  1 model calls
+[PASS] 13 ctl save, stop, bare restart: all still there  3.86 s  1 model calls
+    after restart: Arr, TEAL-4821
+per-process directories left: none; .aos/agent: ['saved.jsonl']
+SUMMARY 13/13 steps passed, 19 model calls

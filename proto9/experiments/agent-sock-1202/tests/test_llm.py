@@ -60,7 +60,7 @@ class TestLlm(unittest.TestCase):
             j = json.loads(r.tool("llm", "--json").stdout)                 # --json goes to llm ls
             self.assertEqual(json.loads(r.tool("llm", "ls", "--json").stdout), j)
             self.assertEqual(j["model"], {"value": "m1", "from": "option"})
-            self.assertEqual(j["api_key"], {"set": False, "from": None})
+            self.assertEqual(j["api_key"], {"set": False, "sent": False, "from": None})
             self.assertEqual(r.tool("llm", "sett").returncode, 2)
             self.assertEqual(r.tool("llm", "-x").returncode, 2)
             h = r.tool("llm", "-h")
@@ -137,7 +137,7 @@ class TestLlm(unittest.TestCase):
             with helper.Running(**self.http()) as r:
                 res = r.tool("llm", "set", "api_key=-", input=SECRET + "\n")
                 self.assertEqual(res.returncode, 0, res.stderr)
-                self.assertEqual(rows(res.stdout), {"api_key": ["(set)", "runtime"]})
+                self.assertEqual(rows(res.stdout), {"api_key": ["(set, sent)", "runtime"]})
                 r.call("ask", "hi")
                 self.assertEqual(self.llm.requests[-1]["auth"], "Bearer " + SECRET)
                 r.tool("llm", "set", "api_key=" + SECRET + "x", "bogus=" + SECRET)

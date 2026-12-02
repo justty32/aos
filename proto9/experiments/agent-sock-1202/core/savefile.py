@@ -58,7 +58,7 @@ def open_save_dir(path, shown, create, dir_fd=None, fix_mode=False):
 
 def read_save(dir_fd, path):
     """Read saved.jsonl in the open directory dir_fd -> {"records", "turns", "next_id", "autosave", "def",
-    "saved_at", "parts"}.
+    "saved_at", "parts", "id": (st_dev, st_ino) of the file read}.
     FileNotFoundError if there is none; SaveError (naming path and line) if it cannot be used."""
     try:
         fd = os.open(SAVE_NAME, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK, dir_fd=dir_fd)
@@ -75,6 +75,7 @@ def read_save(dir_fd, path):
         if st.st_uid != os.getuid():
             raise SaveError("%s is owned by uid %d, not by you; not reading it" % (path, st.st_uid))
         data = f.read()
+        ident = (st.st_dev, st.st_ino)
     records, head, ids = [], None, []
     for n, raw in enumerate(data.splitlines(), 1):
         try:
@@ -107,13 +108,42 @@ def read_save(dir_fd, path):
     return {"records": records, "turns": len(ids),
             "next_id": max(nid if isinstance(nid, int) else 1, max(ids, default=0) + 1),
             "autosave": autosave, "def": definition, "saved_at": head.get("saved_at"),
-            "parts": head.get("parts") if isinstance(head.get("parts"), dict) else {}}
+            "parts": head.get("parts") if isinstance(head.get("parts"), dict) else {}, "id": ident}
+
+
+def tmp_name(pid=None):
+    """The temp file a save is written to first: .saved.jsonl.PID.tmp (the PID tells whose it is)."""
+    return ".%s.%d.tmp" % (SAVE_NAME, os.getpid() if pid is None else pid)
+
+
+def remove_stale_tmp(fd):
+    """Remove temp files of saves that crashed half-way (the real file is intact): .saved.jsonl.PID.tmp of a PID
+    that is gone, and .saved.jsonl.tmp (older agentd). One of a live process is left alone. -> names removed."""
+    gone = []
+    for name in os.listdir(fd):
+        mid = name[len(SAVE_NAME) + 2:-4] if name.startswith("." + SAVE_NAME + ".") and name.endswith(".tmp") else None
+        if mid is None or not (mid == "" or mid.isdigit()):
+            continue
+        if mid and int(mid) != os.getpid():
+            try:
+                os.kill(int(mid), 0)
+                continue                                 # its writer is alive (perhaps saving right now)
+            except ProcessLookupError:
+                pass
+            except PermissionError:
+                continue
+        try:
+            os.unlink(name, dir_fd=fd)
+            gone.append(name)
+        except FileNotFoundError:
+            pass
+    return gone
 
 
 def write_save(fd, head, records):
     """Write saved.jsonl into the open directory fd: temp file O_EXCL, write, fsync, 0400, rename, fsync the
     directory. A crash leaves the old file intact. -> bytes written."""
-    tmp = ".%s.tmp" % SAVE_NAME
+    tmp = tmp_name()
     data = b"".join(jline(r) for r in [head] + records)
     try:
         os.unlink(tmp, dir_fd=fd)
