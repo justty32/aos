@@ -980,3 +980,6 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 13:0x 使用者（逐字）：「等等，還是放X/.aos/decl/aos/util/suffix/in, out吧」→ 定，第 44 條改成 aos/util/suffix/in、out；agent-sock 擺宣告時用這個位置。
 - 13:2x 使用者（逐字）：「我開了local litellm proxy，可以用localhost:4000訪問，用gpt系列的。可以都先用推薦」→ 規範三處【擬】寫進頂層 spec/README.md（第 2 條看的順序、投遞包括連線；第 3 條投遞目標不在時不該自己造）；程式 bob 夾改不能寫、存檔放子夾（下一輪）。proxy 我試過：不用鑰匙、/v1/chat/completions、chatgpt-gpt-6-luna 回 pong。下一輪加第三種腦（直接 HTTP，【擬】），並用真模型試一輪。等 fable 審回來一起派。
 - 13:5x 使用者（逐字）：「可以弄個artifact，講解這個新的fsm agent的設計，包括他的使用方法、檔案布局，可訪問/產出的東西的格式、吃的環境變數之類。這東西不需要適應proto8那些」→ 設計頁 https://claude.ai/artifact/UtYaPuuNVevjbD6yfKLkLq（源檔 ~/.aos/scratch/agent-sock-1202/design/agent-sock.html；tmux `alt-agent-sock`＝env -i、CLAUDE_CONFIG_DIR=~/.claude-alt 的 claude，還開著，改版用 send-keys 請它重發）。頁上【擬】四條：環境變數 OPENAI_BASE_URL／OPENAI_API_KEY／AOS_AGENT_MODEL、位址沒預設、aos-llm 那條路拿掉、存檔搬 save/＋bob 夾不能寫。下一輪（等 fable 審回來）照這頁做。
+- 14:2x fable 審 737df56d4 回來（~/.aos/scratch/review-agent-sock-1202/；摘要記在 thinking 同份）：不寫檔成立；高三件（Ctrl-C 收尾卡死、孤立代理字元弄壞 dump／save／stop、stderr 壞掉停不了），中八件，要使用者定四件（問腦時限、失敗輪留不留、對話只長不短、回覆只留 content＋tool_calls）。
+- 14:3x 背景派第三輪 opus（不 commit）：照設計頁（HTTP 腦、拿掉 aos-llm、三個環境變數、aos/util/suffix 宣告、bob 夾 0500＋save/、全部只給主人）＋修高中＋real.py 用 localhost:4000 chatgpt-gpt-6-luna 跑約 10 次。我先定的【擬】：問腦時限 300 秒、失敗輪保留到失敗為止＋一句說明、ctl cancel、空連線 30 秒關。回來後：我重跑測試、交件 → 告訴使用者；要不要再審一輪看改動大小。
+- **16:50 要 push**（公司）；16:45～17:00 不交件。
