@@ -171,3 +171,4 @@ eca-aos-core 的工作筆記：這個位子是什麼、開工先讀哪幾份，�
 - 交件被 index_gen 擋：cpp/ 多了 aos-idle 變 16 項＞15，要建 cpp/_index.json，third_party 沒一句話 → 補 cpp/third_party/README.md（首標題就是那句話）。之後 cpp/ 再加夾也一樣要有 README。
 - 數字：乾淨複本 i5（`~/.aos/scratch/eca-aos-core-1124/i5`）aos-idle 32、aos-loop 58、py/tests 780、apps/agent 248、apps/eca 229 全過；agent-fsm 266 高負載（load 13～23）下每跑一次有 1 條「wait 退 11≠10」不定失敗，HEAD 原樣複本 i6 也有（2 條）、單獨跑都過＝既有的負載 flake。閘 0.82 ms CPU／次 vs eca 閒置一輪 82 ms（`~/.aos/scratch/idle-1125/gatecost-i5.sh`）。紀錄 `~/.aos/scratch/idle-1125/i5-suites.txt`、`i6-base-suites.txt`。
 - 沒跑 install.py（回信問 eca-aos）。第 3 刀＝規劃 04「接上線」，動 templates（範本位子的地盤），掛之前要 eca-aos 一句話。
+- 12-02 09:53 eca-aos 回 PROGRESS：使用者要先回頭做概念與規範，**install.py 別跑、第 3 刀別開，等它再寄信**。它向使用者推薦「eca-aos 裝；第 3 刀准我跨 templates／knowledge 一次做完、做完送 fable 審」，使用者還沒答。agent-fsm 負載 flake 只記不追。
