@@ -222,3 +222,16 @@ eca-aos 推薦 `suffix`（Unix 自己就把檔名尾巴叫 suffix；`ext` 易讀
 - 【擬】程式：bob 夾擺好後改成不能寫，存檔另放子夾。
 - **接真的模型用 `localhost:4000` 的 litellm proxy，gpt 系列。** eca-aos 試過：不用鑰匙，OpenAI 的 chat completions 形狀，`chatgpt-gpt-6-luna` 回得來。
 - eca-aos 的做法【擬】：agent 加第三種腦——直接對這種 HTTP 位址問（標準庫就能做）。proxy 自己管鑰匙與用量，等於已經開了 socket 的 kernel，所以每次問腦在 llm kernel 那邊的約 47 個檔案動作也跟著沒了。`aos-llm ask` 那種腦照留。
+
+## 設計頁（12-02 午後）
+
+> 可以弄個artifact，講解這個新的fsm agent的設計，包括他的使用方法、檔案布局，可訪問/產出的東西的格式、吃的環境變數之類。這東西不需要適應proto8那些
+
+- 頁：https://claude.ai/artifact/UtYaPuuNVevjbD6yfKLkLq（源檔 `~/.aos/scratch/agent-sock-1202/design/agent-sock.html`；tmux `alt-agent-sock` 的另一個 claude 發佈，要改版就改源檔、請它對同一網址重發）。
+- 頁上寫的是設計的樣子；還沒做進程式的標「下一輪」。
+- **定**：這隻不用配合 proto8。
+- 頁上 eca-aos 自己定的（【擬】，等使用者看）：
+  1. 環境變數只有三個：`OPENAI_BASE_URL`、`OPENAI_API_KEY`（沿用大家已在用的名字）、`AOS_AGENT_MODEL`；選項 `--llm-url`、`--model` 蓋過；工具不讀任何環境變數。
+  2. 腦的位址沒有預設值，沒給就不起。
+  3. proto8 那條問腦的路（`aos-llm`、`AOS_LLM_KERNEL`）整個拿掉（上午的【擬】「問腦先經現有 llm kernel」被「不需要適應proto8那些」換掉）。
+  4. 存檔搬進子夾 `save/`，bob 夾本身改成不能寫。
