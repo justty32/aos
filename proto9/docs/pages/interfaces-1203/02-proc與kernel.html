@@ -1,0 +1,1092 @@
+<title>aos proc 與 kernel 介面</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root { --bg:#f7f6f2; --fg:#1d232a; --muted:#5b6670; --line:#d5d2c8; --card:#ffffff; --accent:#1f6f8b; --ok:#2e7d4f; --wait:#b26a00; --no:#b3261e; --code:#efece4; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#15191d; --fg:#e6e3dc; --muted:#9aa5ae; --line:#333b42; --card:#1d2328; --accent:#5fb3cf; --ok:#6cc08b; --wait:#e0a040; --no:#f0857c; --code:#232a30; color-scheme: dark } }
+:root[data-theme="dark"] { --bg:#15191d; --fg:#e6e3dc; --muted:#9aa5ae; --line:#333b42; --card:#1d2328; --accent:#5fb3cf; --ok:#6cc08b; --wait:#e0a040; --no:#f0857c; --code:#232a30; color-scheme: dark }
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--fg); margin: 0; font-family: -apple-system, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; font-size: 16px; line-height: 1.7; -webkit-text-size-adjust: 100% }
+.wrap { max-width: 720px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 24px; overflow-wrap: anywhere }
+h1 { font-size: 1.6rem; line-height: 1.3; margin: 0 0 .3rem; text-wrap: balance }
+h2 { font-size: 1.25rem; line-height: 1.4; margin: 2.4rem 0 .5rem; text-wrap: balance; padding-top: .8rem; border-top: 1px solid var(--line) }
+h3 { font-size: 1.05rem; margin: 1.2rem 0 .3rem; text-wrap: balance }
+.part { font-size: .85rem; letter-spacing: .08em; color: var(--accent); font-weight: 700; margin: 2.8rem 0 -1.4rem }
+.sub { color: var(--muted); font-size: .88rem; margin: 0 0 1rem }
+.concl { border-left: 5px solid var(--accent); background: var(--card); padding: .8rem 1rem; border-radius: 0 8px 8px 0; margin: 1rem 0 }
+.concl p { margin: .3rem 0 }
+.rev { border-left: 5px solid var(--wait); background: var(--card); padding: .6rem 1rem .6rem .9rem; border-radius: 0 8px 8px 0; margin: 1rem 0; font-size: .93rem }
+.rev p { margin: .2rem 0 }
+p.key { font-weight: 700; margin: .4rem 0 .8rem }
+code, pre { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .86em }
+code { background: var(--code); padding: .05em .3em; border-radius: 4px }
+pre { background: var(--code); padding: .7rem .8rem; border-radius: 8px; overflow-x: auto; line-height: 1.55; margin: .5rem 0 }
+pre code { background: none; padding: 0; font-size: 1em }
+figure { margin: .8rem 0 1rem; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: .7rem .6rem .4rem }
+figure svg { display: block; width: 100%; height: auto; color: var(--fg) }
+figcaption { font-size: .85rem; color: var(--muted); margin-top: .4rem; line-height: 1.5 }
+details { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: .4rem .8rem; margin: .6rem 0 }
+details[open] { padding-bottom: .7rem }
+summary { cursor: pointer; font-weight: 600; color: var(--accent) }
+details > *:not(summary) { font-size: .93rem }
+.tw { overflow-x: auto; margin: .5rem 0 }
+table { border-collapse: collapse; width: 100%; font-size: .88rem; line-height: 1.5 }
+th, td { border-bottom: 1px solid var(--line); padding: .4rem .45rem; text-align: left; vertical-align: top }
+th { color: var(--muted); font-weight: 600 }
+.b { display: inline-block; font-size: .78rem; font-weight: 700; line-height: 1.4; padding: .05rem .4rem; border-radius: 999px; border: 1.5px solid currentColor; white-space: nowrap; vertical-align: .08em }
+.b.ok { color: var(--ok) } .b.wait { color: var(--wait) } .b.ac { color: var(--accent) } .b.no { color: var(--no) }
+.mu { color: var(--muted) }
+ul { padding-left: 1.2rem; margin: .4rem 0 }
+li { margin: .2rem 0 }
+.toc { font-size: .9rem; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: .5rem .9rem }
+.toc a { color: var(--accent); text-decoration: none }
+.toc ol { margin: .2rem 0; padding-left: 1.3rem }
+.q { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--wait); border-radius: 0 8px 8px 0; padding: .6rem .9rem; margin: .8rem 0 }
+.q h3 { margin: 0 0 .3rem }
+.q p { margin: .3rem 0 }
+.foot { margin-top: 2.5rem; padding-top: .8rem; border-top: 1px solid var(--line); font-size: .85rem; color: var(--muted) }
+/* SVG 共用 */
+svg text { fill: currentColor; font-size: 13px; font-family: -apple-system, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif }
+svg text.mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px }
+svg text.sm { font-size: 12px }
+svg text.xs { font-size: 11px }
+svg text.bd { font-weight: 700 }
+svg text.mu { fill: var(--muted) }
+svg text.acf { fill: var(--accent) }
+svg text.okf { fill: var(--ok) }
+svg text.waf { fill: var(--wait) }
+svg text.nof { fill: var(--no) }
+svg .box { fill: var(--card); stroke: var(--line); stroke-width: 1.5 }
+svg .boxa { fill: var(--card); stroke: var(--accent); stroke-width: 2 }
+svg .boxd { fill: none; stroke: var(--muted); stroke-width: 1.3; stroke-dasharray: 5 4 }
+svg .boxo { fill: var(--card); stroke: var(--ok); stroke-width: 2 }
+svg .chip { fill: var(--code); stroke: var(--line); stroke-width: 1 }
+svg .ln { stroke: currentColor; stroke-width: 1.5; fill: none }
+svg .lna { stroke: var(--accent); stroke-width: 2; fill: none }
+svg .lnm { stroke: var(--muted); stroke-width: 1.3; fill: none }
+svg .dash { stroke-dasharray: 5 4 }
+svg .sep { stroke: var(--line); stroke-width: 1 }
+svg .bar { fill: var(--accent) }
+svg .barl { fill: var(--accent); opacity: .35 }
+svg .hl { fill: var(--accent); opacity: .12 }
+</style>
+
+<div class="wrap">
+
+<h1>aos proc 與 kernel 介面</h1>
+<p class="sub">12-03（下午修訂）｜ 來源：<code>五層介面規劃-1203.md</code>（§3、§6、§7、§9、§10、§11）、<code>五層介面待定-1203.md</code>（第 6、8、9、12、14、15、16 題）｜ 設計 agent 擬</p>
+
+<div class="concl">
+<p><strong>一句話：</strong>aos proc＝<code>X/.aos/proc</code> 走得進一隻活的 <code>/proc/&lt;PID&gt;</code>；kernel＝<code>K/.aos/kernel/exec</code> 能執行。兩個的「必須」都只有一樣，1 次 <code>stat</code> 就看得出來，閒著 0 成本。daemon 是比較靠近 Linux 的那一種 kernel，名冊只有一處：<code>K/.aos/kernel/procs/</code>。</p>
+<p class="mu" style="font-size:.88rem">kernel 的必須 <span class="b ok">✅ 定 12-01</span>；daemon 是 kernel 的一種 <span class="b ok">✅ 定 11-27／11-29</span>；proc 怎麼標示 <span class="b wait">⏸【擬】</span>（「動態的要用 aos proc 介面標」是定的，G3）。這頁除了標 ✅ 的，都是【擬】。</p>
+</div>
+
+<div class="rev">
+<p><strong>12-03 下午修訂</strong>（照 11-25～11-27 定過的對了一遍；使用者沒空回，全部是設計 agent 挑的【擬】）</p>
+<ul>
+<li><strong>daemon 併進 kernel</strong>：不再有 <code>D/procs/&lt;名&gt;</code>，改成 <code>K/.aos/kernel/procs/&lt;名&gt;</code>；可以是真夾（死了還在、存結束碼）或連結。</li>
+<li><code>running</code> 改純文字一行一個「名稱: 值」，標準欄位帶 <code>aos_</code>，用 <code>sed</code> 讀；JSON 是第二份 <code>running.json</code>。</li>
+<li>proc 多了 <code>decl/aos/proc/persists</code>、<code>obey</code>，和「重起得了」（可選）、活著≠會回、孤兒與殘留。</li>
+<li>kernel：<code>procs_ctl</code> 權限 <code>-w-</code>、<code>add &lt;名字&gt; &lt;PID 或路徑&gt;</code>、登記前先對名字。題目多了第 14、15、16 題，第 9 題換推薦。</li>
+</ul>
+</div>
+
+<nav class="toc"><ol>
+<li><a href="#layer">在五個介面裡的位置</a></li>
+<li><a href="#p-tree">proc：檔案布局</a></li>
+<li><a href="#p-must">proc：必須與可選</a></li>
+<li><a href="#p-alive">活著不等於會回；孤兒與殘留</a></li>
+<li><a href="#p-dyn">動態與靜態</a></li>
+<li><a href="#p-use">proc：使用方法（含防 PID 重用）</a></li>
+<li><a href="#p-perf">proc：效能</a></li>
+<li><a href="#daemon">daemon 與名冊</a></li>
+<li><a href="#k-tree">kernel：檔案布局</a></li>
+<li><a href="#k-must">kernel：必須與可選</a></li>
+<li><a href="#k-cog">kernel：宣稱、我的看法、現實</a></li>
+<li><a href="#k-use">kernel：使用方法</a></li>
+<li><a href="#k-add">kernel：登記外來的 proc</a></li>
+<li><a href="#k-perf">kernel：效能</a></li>
+<li><a href="#qs">要你定的題目</a></li>
+</ol></nav>
+
+<!-- ============ 1 ============ -->
+<h2 id="layer">在五個介面裡的位置</h2>
+<p class="key">proc 介面在中間一層：agent 一定要是 aos proc；kernel 只有活的才是，靜態的 kernel（配方夾）不用。</p>
+<figure>
+<svg viewBox="0 0 380 436" role="img" aria-label="五個介面的層次：最上面元介面與介面的介面，中間 aos proc 介面，下面 agent 介面必須是 aos proc，kernel 介面活的才是；daemon 是 kernel 的一種，比較靠近 Linux；名冊是 kernel 的可選項 K/.aos/kernel/procs/；最底下是 Linux。">
+<defs><marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+<text x="10" y="16" class="sm mu">關於介面的介面</text>
+<rect class="box" x="10" y="24" width="170" height="52" rx="8"/>
+<text x="95" y="45" text-anchor="middle" class="bd">元介面 aos/meta</text>
+<text x="95" y="65" text-anchor="middle" class="sm mu">X/.aos/ 裡怎麼擺</text>
+<rect class="box" x="200" y="24" width="170" height="52" rx="8"/>
+<text x="285" y="45" text-anchor="middle" class="bd">介面的介面 aos/iface</text>
+<text x="285" y="65" text-anchor="middle" class="sm mu">介面定義夾怎麼擺</text>
+<text x="190" y="100" text-anchor="middle" class="sm mu">下面每個介面都擺在 .aos/ 裡、各有一份定義夾</text>
+<text x="10" y="124" class="sm mu">動態的標示</text>
+<rect class="boxa" x="10" y="132" width="360" height="56" rx="8"/>
+<text x="190" y="155" text-anchor="middle" class="bd acf">aos proc 介面 aos/proc</text>
+<text x="190" y="176" text-anchor="middle" class="mono">X/.aos/proc -&gt; 活的 /proc/&lt;PID&gt;</text>
+<line class="ln" x1="95" y1="190" x2="95" y2="244" marker-end="url(#m1)"/>
+<text x="103" y="222" class="sm">必須是</text>
+<line class="ln dash" x1="285" y1="190" x2="285" y2="244" marker-end="url(#m1)"/>
+<text x="293" y="212" class="sm">活的才是</text>
+<text x="293" y="229" class="sm mu">靜態的不用</text>
+<text x="10" y="240" class="sm mu">主要架構</text>
+<rect class="box" x="10" y="248" width="170" height="54" rx="8"/>
+<text x="95" y="270" text-anchor="middle" class="bd">agent 介面</text>
+<text x="95" y="291" text-anchor="middle" class="mono">.aos/agent/use/say</text>
+<rect class="box" x="200" y="248" width="170" height="54" rx="8"/>
+<text x="285" y="270" text-anchor="middle" class="bd">kernel 介面</text>
+<text x="285" y="291" text-anchor="middle" class="mono">.aos/kernel/exec</text>
+<line class="ln" x1="285" y1="304" x2="285" y2="324" marker-end="url(#m1)"/>
+<text x="277" y="319" text-anchor="end" class="sm">其中一種</text>
+<rect class="boxa" x="200" y="328" width="170" height="54" rx="8"/>
+<text x="285" y="350" text-anchor="middle" class="bd">daemon ✅</text>
+<text x="285" y="371" text-anchor="middle" class="sm">靠近 Linux 的那種 kernel</text>
+<text x="10" y="344" class="sm mu">名冊：kernel 的可選項</text>
+<text x="10" y="364" class="mono">K/.aos/kernel/procs/</text>
+<text x="10" y="380" class="xs mu">不另外有 D/procs/</text>
+<rect class="chip" x="10" y="394" width="360" height="34" rx="6"/>
+<text x="190" y="416" text-anchor="middle" class="sm">Linux：/proc、權限、cgroup…沒配的都漏到這</text>
+</svg>
+<figcaption>proc 是「動態」的共同標記：agent 都掛著它，kernel 看是不是活的；daemon 不是另一種東西，是 kernel 的一種。</figcaption>
+</figure>
+<details><summary>細節</summary>
+<ul>
+<li>來源：規劃 §3 的疊法圖、§0 第 1、2 條。</li>
+<li>G3「會自己變、或會讓外界變的是動態的；用 aos proc 介面統一標示」<span class="b ok">✅ 定</span>（12-03 第 1 段，「還沒統整好」）；標示的方法 <span class="b wait">⏸【擬】</span>，就是這頁的 proc 介面。</li>
+<li>kernel 是普通的 aos proc，也可以是靜態的夾（配方）<span class="b ok">✅ 定</span>（proto9 第 19、27 條），所以 kernel 的必須裡沒有 <code>proc</code>。</li>
+<li>daemon＝比較靠近 Linux 的那一種 kernel <span class="b ok">✅ 定</span>（11-27、11-29；<code>proto9/spec/concept.md</code> 第 2 條）。所以不算五個介面之一、不另外給記號 <span class="b wait">⏸【擬】</span>（待定「沒列成題的小事」）。修訂前這裡寫「一隻 aos proc 加一個 <code>procs/</code> 夾」，那是 11-25 早上的舊圖。</li>
+<li>元介面、介面的介面的細節見 03 那頁。</li>
+</ul>
+</details>
+
+<p class="part">第一部分 ｜ aos proc 介面</p>
+
+<!-- ============ 2 ============ -->
+<h2 id="p-tree">proc：檔案布局</h2>
+<p class="key">一個連結就夠：<code>X/.aos/proc -&gt; /proc/&lt;PID&gt;</code>，活著才有。旁邊可以再放 <code>running</code>、名字、<code>persists</code>、<code>obey</code>。</p>
+<figure>
+<svg viewBox="0 0 380 378" role="img" aria-label="aos 那一半是 X/.aos 裡的 running、running.json、decl/aos/name、decl/aos/proc/persists、decl/aos/proc/obey，和 proc 連結；proc 連結走進去就是 Linux 的 /proc/4300，裡面是 Linux 本來就有的 status、cwd、exe、fd、stat。">
+<defs><marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--accent)"/></marker></defs>
+<rect class="box" x="10" y="10" width="360" height="222" rx="8"/>
+<text x="24" y="34" class="mono bd">X/.aos/</text>
+<text x="356" y="34" text-anchor="end" class="sm mu">aos 那一半（X 自己擺）</text>
+<text x="24" y="66" class="mono">├─ running</text>
+<rect class="chip" x="232" y="52" width="30" height="20" rx="4"/><text x="247" y="66" text-anchor="middle" class="sm">看</text>
+<text x="270" y="66" class="sm">純文字；被鎖著</text>
+<text x="24" y="94" class="mono">├─ running.json</text>
+<rect class="chip" x="232" y="80" width="30" height="20" rx="4"/><text x="247" y="94" text-anchor="middle" class="sm">看</text>
+<text x="270" y="94" class="sm">JSON 第二份</text>
+<text x="24" y="122" class="mono">├─ decl/aos/name</text>
+<rect class="chip" x="232" y="108" width="30" height="20" rx="4"/><text x="247" y="122" text-anchor="middle" class="sm">看</text>
+<text x="270" y="122" class="sm">名字</text>
+<text x="24" y="150" class="mono">├─ decl/aos/proc/persists</text>
+<rect class="chip" x="232" y="136" width="30" height="20" rx="4"/><text x="247" y="150" text-anchor="middle" class="sm">看</text>
+<text x="270" y="150" class="sm">要留的放哪</text>
+<text x="24" y="178" class="mono">├─ decl/aos/proc/obey</text>
+<rect class="chip" x="232" y="164" width="30" height="20" rx="4"/><text x="247" y="178" text-anchor="middle" class="sm">看</text>
+<text x="270" y="178" class="sm">服從到哪</text>
+<rect class="hl" x="16" y="192" width="348" height="28" rx="4"/>
+<text x="24" y="211" class="mono bd">└─ proc -&gt; /proc/4300</text>
+<rect class="chip" x="232" y="197" width="30" height="20" rx="4"/><text x="247" y="211" text-anchor="middle" class="sm">走</text>
+<text x="270" y="211" class="sm bd">必須；活著才有</text>
+<line class="lna" x1="120" y1="222" x2="120" y2="270" marker-end="url(#m2)"/>
+<text x="128" y="254" class="sm acf">走進去</text>
+<rect class="box" x="10" y="274" width="360" height="94" rx="8"/>
+<text x="24" y="298" class="mono bd">/proc/4300/</text>
+<text x="356" y="298" text-anchor="end" class="sm mu">Linux 那一半（現算的）</text>
+<text x="24" y="326" class="mono">status  cwd  exe  fd/  stat …</text>
+<text x="24" y="354" class="sm mu">aos 不往這裡加檔；停了就把連結拿掉</text>
+</svg>
+<figcaption>必須的只有最下面那個連結；上面五樣都是可選的。走進連結拿到的，全是 Linux 本來就有的東西。</figcaption>
+</figure>
+<details><summary>細節</summary>
+<pre><code>X/.aos/proc -&gt; /proc/&lt;PID&gt;     走    活著才有；走進去就是 Linux 給的 status、cwd、exe、fd…
+X/.aos/running                 看    純文字一行一個「名稱: 值」：aos_name、aos_pid、aos_started_at、proc_start；活著時被 flock 鎖著
+X/.aos/running.json            看    同一份資料的 JSON 寫法（可選的第二份）
+X/.aos/decl/aos/name           看    名字（指 proc 盡量用名字，不用 PID；定）
+X/.aos/decl/aos/proc/persists  看    要留下來的東西放哪：一行路徑（可選；【擬】）
+X/.aos/decl/aos/proc/obey      看    被登記到某個 kernel 底下時，准它對我下哪幾個字，例 stop kill（可選；【擬】，7.2）</code></pre>
+<ul>
+<li><code>aos_name</code>、<code>aos_pid</code>、<code>aos_started_at</code> 是 11-25 定的第一批標準行名（當時放在 <code>status</code>）<span class="b ok">✅ 定</span>；<code>proc_start</code> 是 <code>/proc/&lt;PID&gt;/stat</code> 第 22 欄，防 PID 被重用用的，不是標準的，所以不帶 <code>aos_</code>。</li>
+<li>純文字為主、JSON 第二份：照 11-25 定的 <span class="b ok">✅</span>；要不要反過來是待定第 13 題 <span class="b wait">⏸</span>。</li>
+<li>放在某個種類底下時意思一樣、只管那個種類：<code>X/.aos/agent/proc</code>＝替 <code>X</code> 當 agent 的那支行程。</li>
+<li>指 proc 盡量用名字、不用 PID <span class="b ok">✅ 定</span>。</li>
+<li>真的 <code>/proc/&lt;PID&gt;/</code> 裡加不了檔，所以 aos 那一半放在別處，用連結接過去（規劃 §5.4）。</li>
+<li>這個帳號所有在跑的 aos proc：<code>ls $XDG_RUNTIME_DIR/aos/proc/</code>；要名字、要死因，才需要 kernel 的名冊 <span class="b wait">⏸【擬】</span>。</li>
+<li>來源：規劃 §6.1。</li>
+</ul>
+</details>
+
+<!-- ============ 3 ============ -->
+<h2 id="p-must">proc：必須與可選</h2>
+<p class="key">必須只有一樣：活著時 <code>proc</code> 走得進一隻活的 <code>/proc/&lt;PID&gt;</code>，停了就拿掉。少了可選的不會被趕出去，只是有些事做不到。</p>
+<figure>
+<svg viewBox="0 0 380 486" role="img" aria-label="必須：X/.aos/proc 走得進活的 /proc/PID。可選的沒有時：沒有 running，kill -9 後連結指到別人；沒有名字，只能用 PID 指你；沒有 persists，身體一停什麼都不剩；不重起得了，kernel 重起時不會帶你回來；不放 proc 就是靜態的；停、暫停、資源不在這個介面，漏給 Linux。">
+<defs><marker id="m3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+<rect class="boxa" x="10" y="10" width="360" height="58" rx="8"/>
+<text x="24" y="33" class="bd acf">必須（只有這一樣）⏸【擬】</text>
+<text x="24" y="55" class="mono">X/.aos/proc → 活的 /proc/&lt;PID&gt;；停了拿掉</text>
+<text x="10" y="92" class="sm mu">可選的 ── 沒有的話 →</text>
+<rect class="box" x="10" y="102" width="120" height="52" rx="6"/>
+<text x="70" y="133" text-anchor="middle" class="mono">running</text>
+<line class="ln" x1="132" y1="128" x2="148" y2="128" marker-end="url(#m3)"/>
+<text x="154" y="118" class="sm">kill -9 後連結還留著；</text>
+<text x="154" y="135" class="sm">PID 被別人拿去就指到別人；</text>
+<text x="154" y="152" class="sm nof">謹慎的人只能不信你</text>
+<rect class="box" x="10" y="166" width="120" height="52" rx="6"/>
+<text x="70" y="197" text-anchor="middle" class="mono">decl/aos/name</text>
+<line class="ln" x1="132" y1="192" x2="148" y2="192" marker-end="url(#m3)"/>
+<text x="154" y="197" class="sm">名冊裡只能用 PID 指你</text>
+<rect class="box" x="10" y="230" width="120" height="52" rx="6"/>
+<text x="70" y="252" text-anchor="middle" class="mono">persists</text>
+<text x="70" y="271" text-anchor="middle" class="xs mu">（在 decl/aos/proc/）</text>
+<line class="ln" x1="132" y1="256" x2="148" y2="256" marker-end="url(#m3)"/>
+<text x="154" y="246" class="sm">身體一停什麼都不剩；別人</text>
+<text x="154" y="263" class="sm">不知道去哪找你留的東西</text>
+<text x="154" y="280" class="sm mu">agent 預設 W/.aos/agent/</text>
+<rect class="box" x="10" y="294" width="120" height="52" rx="6"/>
+<text x="70" y="316" text-anchor="middle" class="sm">重起得了</text>
+<text x="70" y="335" text-anchor="middle" class="xs waf">⏸ 第 14 題</text>
+<line class="ln" x1="132" y1="320" x2="148" y2="320" marker-end="url(#m3)"/>
+<text x="154" y="310" class="sm">kernel 重起時不會把你帶回來</text>
+<text x="154" y="327" class="sm mu">算數要三樣：名字、persists、</text>
+<text x="154" y="344" class="sm mu">起它的定義 kernel 拿得到</text>
+<rect class="box" x="10" y="358" width="120" height="52" rx="6"/>
+<text x="70" y="389" text-anchor="middle" class="sm">連 proc 都不放</text>
+<line class="ln" x1="132" y1="384" x2="148" y2="384" marker-end="url(#m3)"/>
+<text x="154" y="374" class="sm">就是靜態的：aos 不看死活、</text>
+<text x="154" y="391" class="sm">不列進「在跑的」；</text>
+<text x="154" y="408" class="sm okf">照樣能被執行、被讀寫</text>
+<rect class="boxd" x="10" y="422" width="120" height="52" rx="6"/>
+<text x="70" y="453" text-anchor="middle" class="sm">停、暫停、資源</text>
+<line class="ln" x1="132" y1="448" x2="148" y2="448" marker-end="url(#m3)"/>
+<text x="154" y="438" class="sm">不在這個介面：漏給 Linux</text>
+<text x="154" y="455" class="sm">（kill、cgroup）；客氣地停</text>
+<text x="154" y="472" class="sm">是 agent 介面的 ctl stop</text>
+</svg>
+<figcaption>只看一個連結；其他都是加分，少了就少那一項功能（G6「自由」：可以只做一部分）。</figcaption>
+</figure>
+<details><summary>細節</summary>
+<ul>
+<li>必須：<code>X/.aos/proc</code>（或 <code>X/.aos/&lt;種類&gt;/proc</code>）在活著時走得進一隻活的 <code>/proc/&lt;PID&gt;</code>；停了就拿掉。</li>
+<li>沒有 <code>running</code>：被 <code>kill -9</code> 後連結留著，PID 被別人拿去時會指到別人，謹慎的人只能不信你。</li>
+<li>沒有名字：名冊裡只能用 PID 指你。</li>
+<li>沒有 <code>persists</code>（名字是使用者定的：「persist我感覺應該改名為persists」）：身體一停什麼都不剩，別人也不知道去哪找你留的東西。位置以 proc 自己說的為準 <span class="b ok">✅ 定 11-25</span>，所以放在它自己的宣告裡 <span class="b wait">⏸【擬】</span>。agent 的 persists 預設是 <code>W/.aos/agent/</code>（<code>saved.jsonl</code> 就在那裡）。</li>
+<li><strong>重起得了</strong>（重起後名字相同、persists 還在）<span class="b wait">⏸ 第 14 題</span>：11-25 晚使用者說的「aos proc界面」原本是這個意思——「所以之後要設定aos proc界面，也就是能跟着一起重啓的，不符合這個界面的，也能掛上daemon當proc，但就是自己承擔風險」。12-03 給了新意思（動態的統一標示），新的算數；規劃把「重起得了」當可選【擬】：有名字、有 <code>persists</code>、起它的那份定義 kernel 拿得到，三樣都在就算。</li>
+<li>沒有 <code>proc</code>：你就是靜態的東西；aos 不會幫你看死活、不會列進「在跑的」。照樣可以被執行、被讀寫。</li>
+<li>停、暫停、資源：不在這個介面裡，漏給 Linux（<code>kill</code>、cgroup）。要客氣地停，是 agent 介面的 <code>ctl stop</code>。</li>
+<li>G6「可以只做一部分；後果是有些 aos 功能用不了」、G7「要進主要架構就必須有那個架構要的介面」<span class="b ok">✅ 定</span>。</li>
+<li>來源：規劃 §6.2。</li>
+</ul>
+</details>
+
+<!-- ============ 3b ============ -->
+<h2 id="p-alive">活著不等於會回；孤兒與殘留</h2>
+<p class="key">這個介面的「活著」只看 <code>/proc/&lt;PID&gt;</code> 在不在。會不會回，由看的人自己判、期限自己定；沒人管的孤兒，自行承擔風險。</p>
+<figure>
+<svg viewBox="0 0 380 452" role="img" aria-label="上半：/proc/PID 在就算活著；被 Linux 暫停的行程也在，但不會回；回不回由看的人自己判、期限自己定，記進自己的 odecl；daemon 不替人判卡住。下半：管它的 kernel 掛了、底下的 proc 還活著，不管、自行承擔風險；被 kill -9 留下的 P 與連結，有 kernel 管的由 kernel 收，沒人管的下次同名的起來時清。">
+<defs><marker id="m3b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+<text x="10" y="18" class="sm mu">活著 ≠ 會回</text>
+<rect class="boxa" x="10" y="26" width="360" height="40" rx="8"/>
+<text x="190" y="51" text-anchor="middle" class="sm"><tspan class="mono">/proc/&lt;PID&gt;</tspan> 在 → 這個介面說「活著」</text>
+<path class="ln" d="M190,66 V80 H95 V96" marker-end="url(#m3b)"/>
+<path class="ln" d="M190,80 H285 V96" marker-end="url(#m3b)"/>
+<rect class="boxo" x="10" y="100" width="170" height="54" rx="8"/>
+<text x="95" y="122" text-anchor="middle" class="sm bd okf">在跑、會回</text>
+<text x="95" y="142" text-anchor="middle" class="xs mu">平常的樣子</text>
+<rect class="box" x="200" y="100" width="170" height="54" rx="8"/>
+<text x="285" y="122" text-anchor="middle" class="sm bd waf">被 Linux 暫停</text>
+<text x="285" y="142" text-anchor="middle" class="xs">也在，但不會回 ✅ 11-25</text>
+<line class="ln" x1="190" y1="160" x2="190" y2="178" marker-end="url(#m3b)"/>
+<rect class="box" x="10" y="182" width="360" height="72" rx="8"/>
+<text x="24" y="204" class="sm">回不回：看的人自己判、期限自己定 ✅ 11-26</text>
+<text x="24" y="224" class="sm">結果記進自己的 <tspan class="mono">odecl</tspan></text>
+<text x="24" y="244" class="sm mu">daemon 不替人判卡住 ✅ 11-26</text>
+<line class="sep" x1="10" y1="276" x2="370" y2="276"/>
+<text x="10" y="300" class="sm mu">孤兒與殘留</text>
+<rect class="box" x="10" y="310" width="360" height="54" rx="8"/>
+<text x="24" y="332" class="sm">管它的 kernel 掛了、底下的 proc 還活著</text>
+<text x="24" y="352" class="sm bd">→ 不管，自行承擔風險 ✅ 11-25</text>
+<rect class="box" x="10" y="374" width="360" height="68" rx="8"/>
+<text x="24" y="396" class="sm">被 kill -9 之後留下的 P 與連結</text>
+<text x="24" y="415" class="sm">→ 有 kernel 管的：kernel 收</text>
+<text x="24" y="433" class="sm">→ 沒人管的：下次同名的起來時清 <tspan class="waf">⏸【擬】</tspan></text>
+</svg>
+<figcaption>「活著」是 Linux 說了算的一件事；「會不會回」是各人自己的判斷，所以不放進這個介面。</figcaption>
+</figure>
+<details><summary>細節</summary>
+<ul>
+<li>使用者 11-25：「被linux暫停的行程確實就算卡住」。</li>
+<li>使用者 11-26：「就各自決定，有些人可能會覺得，可能只是我阻塞了但他還在，有些人就比較嚴格」。結果記進自己的 <code>odecl</code>。</li>
+<li>daemon 不替人判卡住 <span class="b ok">✅ 定 11-26</span>；daemon 給的是資訊與工具（6.6）。</li>
+<li>孤兒：「這不管，自行承擔風險」<span class="b ok">✅ 定 11-25</span>。</li>
+<li>殘留：有 kernel 管的由 kernel 收；沒人管的，下次同名的起來時清 <span class="b wait">⏸【擬】</span>。</li>
+<li><code>ctl state</code> 要多久內回（agent 那邊的「忙也要答」）是第 15 題 <span class="b wait">⏸</span>，見「要你定的題目」。</li>
+<li>來源：規劃 §6.2。</li>
+</ul>
+</details>
+
+<!-- ============ 4 ============ -->
+<h2 id="p-dyn">動態與靜態</h2>
+<p class="key">動態＝有 <code>.aos/proc</code> 而且走得進去；其他都算靜態。規則一句話、1 次 stat。</p>
+<figure>
+<svg viewBox="0 0 380 426" role="img" aria-label="用 test -d X/.aos/proc 分：走得進去是動態，沒有或走不進去是靜態。例子：活著的 agent 動態；工具檔本身靜態；執行工具那一下算叫的人；遠端服務給本機代理行程才算動態；靜態的 kernel 是靜態；別的 PID namespace 看到斷連結就當靜態。">
+<defs><marker id="m4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+<rect class="boxa" x="80" y="10" width="220" height="40" rx="8"/>
+<text x="190" y="35" text-anchor="middle" class="mono">test -d X/.aos/proc/</text>
+<path class="ln" d="M190,50 V66 H95 V90" marker-end="url(#m4)"/>
+<path class="ln" d="M190,66 H285 V90" marker-end="url(#m4)"/>
+<text x="103" y="84" class="sm">走得進去</text>
+<text x="293" y="84" class="sm">沒有／走不進</text>
+<rect class="boxo" x="10" y="94" width="170" height="58" rx="8"/>
+<text x="95" y="117" text-anchor="middle" class="bd okf">動態</text>
+<text x="95" y="139" text-anchor="middle" class="sm">會自己變、會改外面</text>
+<rect class="box" x="200" y="94" width="170" height="58" rx="8"/>
+<text x="285" y="117" text-anchor="middle" class="bd">靜態</text>
+<text x="285" y="139" text-anchor="middle" class="sm">aos 不看死活；照樣能用</text>
+<text x="10" y="182" class="sm mu">例子</text>
+<line class="sep" x1="10" y1="190" x2="370" y2="190"/>
+<text x="10" y="212">活著的 agent（連結在）</text>
+<text x="370" y="212" text-anchor="end" class="bd okf">動態</text>
+<line class="sep" x1="10" y1="222" x2="370" y2="222"/>
+<text x="10" y="244">工具 say 這個檔本身</text>
+<text x="370" y="244" text-anchor="end" class="bd">靜態</text>
+<line class="sep" x1="10" y1="254" x2="370" y2="254"/>
+<text x="10" y="276">執行 say 的那一下</text>
+<text x="370" y="276" text-anchor="end" class="bd">算叫的人的</text>
+<line class="sep" x1="10" y1="286" x2="370" y2="286"/>
+<text x="10" y="308">遠端服務＋一支本機代理行程</text>
+<text x="370" y="308" text-anchor="end" class="bd okf">動態 ⏸</text>
+<line class="sep" x1="10" y1="318" x2="370" y2="318"/>
+<text x="10" y="340">遠端服務，沒給代理</text>
+<text x="370" y="340" text-anchor="end" class="bd">靜態 ⏸</text>
+<line class="sep" x1="10" y1="350" x2="370" y2="350"/>
+<text x="10" y="372">靜態的 kernel（配方夾）</text>
+<text x="370" y="372" text-anchor="end" class="bd">靜態</text>
+<line class="sep" x1="10" y1="382" x2="370" y2="382"/>
+<text x="10" y="404">別的 PID namespace 看到斷連結</text>
+<text x="370" y="404" text-anchor="end" class="bd">對我是靜態 ⏸</text>
+</svg>
+<figcaption>只有一條規則：連結走得進一支活的行程就是動態。不是單一行程的東西，要嘛給它一支本機代理，要嘛當靜態的。</figcaption>
+</figure>
+<details><summary>細節</summary>
+<ul>
+<li>動態＝有 <code>.aos/proc</code> 而且走得進去。靜態＝沒有，或走不進去 <span class="b wait">⏸【擬】</span>（待定第 8 題）。</li>
+<li>一支工具（例 <code>say</code>）本身是靜態的；執行它的那一下會有一支行程，那支算叫的人的一部分 <span class="b ok">✅ 定</span>（proto9 第 20 條）。</li>
+<li>不是單一行程的動態東西（遠端服務、排程定時改的夾）：給它一支本機的代理行程，讓 <code>proc</code> 指到代理；不給就當靜態的 <span class="b wait">⏸ 第 8 題</span>。</li>
+<li>kernel 可以是靜態的夾（配方）<span class="b ok">✅ 定</span>（proto9 第 19、27 條）。</li>
+<li>跨 PID namespace 看到斷掉的連結時，當作「對我來說是靜態的」<span class="b wait">⏸ 第 9 題推薦甲</span>（連結＋照舊留寫兩層 PID 的檔）。照 G5：各人碰得到的不同，答案可以不同。</li>
+<li>來源：規劃 §6.3、待定第 8、9 題。</li>
+</ul>
+</details>
+
+<!-- ============ 5 ============ -->
+<h2 id="p-use">proc：使用方法</h2>
+<p class="key">看死活：1 次 stat。怕 PID 被別人重用，再對一次起動時間，或看鎖還有沒有人拿著。停它是 Linux 的事（<code>kill</code>）。</p>
+<figure>
+<svg viewBox="0 0 380 410" role="img" aria-label="PID 被重用的情況：alice 起來擺連結並在 running 記起動時間、拿鎖；被 kill -9 後連結留著；別的程式拿到同一個 PID。這時只看連結會誤以為活著；對起動時間會對不上；看鎖會發現沒人拿。">
+<line class="lnm" x1="24" y1="22" x2="24" y2="170"/>
+<circle cx="24" cy="26" r="6" style="fill:var(--ok)"/>
+<text x="40" y="31" class="bd">① alice 起來</text>
+<text x="40" y="51" class="mono">proc -&gt; /proc/4300</text>
+<text x="40" y="69" class="sm mu">running 記下 proc_start，拿 flock</text>
+<circle cx="24" cy="100" r="6" style="fill:var(--no)"/>
+<text x="40" y="105" class="bd">② alice 被 kill -9</text>
+<text x="40" y="124" class="sm mu">來不及收：連結還留著</text>
+<circle cx="24" cy="156" r="6" style="fill:var(--wait)"/>
+<text x="40" y="161" class="bd">③ 別的程式拿到 PID 4300</text>
+<text x="40" y="180" class="sm mu">/proc/4300 又在了，但是別人</text>
+<text x="10" y="214" class="sm mu">這時三種看法：</text>
+<rect class="box" x="10" y="224" width="360" height="54" rx="6"/>
+<text x="20" y="246" class="mono">test -d X/.aos/proc/</text>
+<text x="20" y="266" class="sm mu">1.6 µs</text>
+<text x="360" y="256" text-anchor="end" class="sm bd nof">✗ 看錯：當成活著</text>
+<rect class="box" x="10" y="286" width="360" height="54" rx="6"/>
+<text x="20" y="308" class="sm">對起動時間：stat 第 22 欄</text>
+<text x="20" y="328" class="sm">vs running 的 proc_start（約 26 µs）</text>
+<text x="360" y="318" text-anchor="end" class="sm bd okf">✅ 對不上</text>
+<rect class="box" x="10" y="348" width="360" height="54" rx="6"/>
+<text x="20" y="370" class="mono">flock -n X/.aos/running</text>
+<text x="20" y="390" class="sm mu">鎖沒人拿 → 不印 held: alive</text>
+<text x="360" y="380" text-anchor="end" class="sm bd okf">✅ 看穿</text>
+</svg>
+<figcaption>只看連結會被重用的 PID 騙；有 <code>running</code> 的才分得出來，所以 <code>running</code> 是「給謹慎的人」的可選項。</figcaption>
+</figure>
+
+<p><strong>實際指令</strong>（照 規劃 §6.4）：</p>
+<pre><code># 一、活著沒、是哪一支
+test -d X/.aos/proc/ &amp;&amp; echo alive               # 1.6 µs
+readlink X/.aos/proc                             # /proc/4300
+cat X/.aos/proc/status | head -3                 # Linux 那一半
+
+# 二、謹慎一點：對起動時間，防 PID 被重用
+[ "$(cut -d' ' -f22 X/.aos/proc/stat)" = "$(sed -n 's/^proc_start: //p' X/.aos/running)" ] &amp;&amp; echo "same process"
+
+# 三、最謹慎：鎖還被人拿著
+flock -n X/.aos/running true || echo "held: alive"
+
+# 四、停：Linux 的事
+kill "$(basename "$(readlink X/.aos/proc)")"
+
+# 五、這個帳號所有在跑的 aos proc
+ls $XDG_RUNTIME_DIR/aos/proc/</code></pre>
+<details><summary>細節：最小的 aos proc、取名</summary>
+<p>最小的 aos proc（規劃 §11）：自己擺一個連結，結束時拿掉。</p>
+<pre><code>mkdir -p X/.aos &amp;&amp; ln -sfn /proc/$$ X/.aos/proc &amp;&amp; trap 'rm -f X/.aos/proc' EXIT</code></pre>
+<ul>
+<li>最小的 aos 物件是 <code>mkdir -p X/.aos</code>；加上這個連結就是動態的。</li>
+<li><code>running</code> 的內容：純文字一行一個「名稱: 值」，活著時被 flock 鎖著（跟 agent-sock-1202 工作區的 <code>running</code> 同一個東西）。形狀：
+<pre><code>aos_name: &lt;名字&gt;
+aos_pid: &lt;PID&gt;
+aos_started_at: &lt;起來的時間&gt;
+proc_start: &lt;/proc/&lt;PID&gt;/stat 第 22 欄&gt;</code></pre>
+同一份資料的 JSON 寫法放 <code>running.json</code>（可選）。所以讀一欄用 <code>sed</code>，不用 <code>jq</code>。</li>
+<li>agent-sock-1202 的 <code>running</code> 現在是 JSON、叫 <code>name</code>、<code>pid</code>，要改成純文字與 <code>aos_name</code>、<code>aos_pid</code>，JSON 搬到 <code>running.json</code> <span class="b wait">⏸【擬】</span>（規劃 §9）。</li>
+<li>「被 kill -9 後連結留著、PID 被別人拿去會指到別人」照 規劃 §6.2；上圖把這件事畫成時間順序。</li>
+<li>連結裡的 PID 只在擺的人那個 PID namespace 裡對；跨層的照舊留那個寫兩層 PID 的檔（第 9 題）。</li>
+</ul>
+</details>
+
+<!-- ============ 6 ============ -->
+<h2 id="p-perf">proc：效能</h2>
+<p class="key">擺的時候 1 個連結，做事時 0、閒著 0；看死活 1.6 µs，不起程式。連結不用有人維護，因為 Linux 的 <code>/proc</code> 本來就是現算的。</p>
+<figure>
+<svg viewBox="0 0 380 312" role="img" aria-label="現在的 aos-daemon 每隻一個真的夾，十幾個檔由 daemon 一直維護，寫 ctl 一道 1.65 毫秒；擬的做法是一個連結指到 Linux 現算的 /proc，沒人要維護，看一次 1.6 微秒，代價是死了就查不到死因。">
+<defs><marker id="m5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+<marker id="m5a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--accent)"/></marker></defs>
+<text x="10" y="18" class="bd">現在：aos-daemon 每隻一個真的夾</text>
+<rect class="box" x="10" y="34" width="100" height="48" rx="8"/>
+<text x="60" y="63" text-anchor="middle" class="bd">daemon</text>
+<line class="ln" x1="112" y1="58" x2="146" y2="58" marker-end="url(#m5)"/>
+<text x="129" y="50" text-anchor="middle" class="xs">一直寫</text>
+<rect class="box" x="150" y="30" width="220" height="94" rx="8"/>
+<text x="162" y="52" class="mono bd">procs/alice/</text>
+<text x="162" y="74" class="mono">pid  state  …</text>
+<text x="162" y="92" class="sm">十幾個檔，daemon 維護</text>
+<text x="162" y="114" class="sm">寫 ctl 一道 <tspan class="bd">1.65 ms</tspan></text>
+<line class="sep" x1="10" y1="146" x2="370" y2="146"/>
+<text x="10" y="172" class="bd acf">【擬】：一個連結</text>
+<rect class="boxa" x="10" y="186" width="176" height="46" rx="8"/>
+<text x="98" y="214" text-anchor="middle" class="mono">X/.aos/proc</text>
+<line class="lna" x1="188" y1="209" x2="222" y2="209" marker-end="url(#m5a)"/>
+<rect class="box" x="226" y="186" width="144" height="46" rx="8"/>
+<text x="298" y="206" text-anchor="middle" class="mono">/proc/4300</text>
+<text x="298" y="224" text-anchor="middle" class="xs mu">Linux 現算的</text>
+<text x="10" y="256" class="sm">沒有人要維護；看死活 1 次 stat <tspan class="bd">1.6 µs</tspan></text>
+<text x="10" y="276" class="sm mu">擺：1 個連結（加 running：1 個檔＋1 把鎖）</text>
+<text x="10" y="300" class="sm nof">代價：死了就查不到死因</text>
+</svg>
+<figcaption>差別在「誰要一直顧著」：真的夾要 daemon 寫，連結什麼都不用寫，但死了就什麼都不剩。</figcaption>
+</figure>
+
+<figure>
+<svg viewBox="0 0 380 262" role="img" aria-label="分辨與發現的成本長條圖，單位微秒：access 0.7、stat 在的檔 1.4、經 proc 連結 stat 1.6、stat 不在的檔 2.7、列一個 decl 夾 3.9、讀一個小宣告檔 10.7、讀 /proc/PID/stat 15。12-03 量的。">
+<text x="10" y="16" class="sm mu">微秒（µs），越短越快 ｜ 量的：12-03</text>
+<line class="lnm" x1="196" y1="26" x2="196" y2="226"/>
+<g><title>access(X_OK)：0.7 µs</title><text x="10" y="44" class="sm">access(X_OK)</text><rect class="bar" x="196" y="32" width="6.1" height="16" rx="2"/><text x="208" y="45" class="sm">0.7</text></g>
+<g><title>stat 一個在的檔：1.4 µs</title><text x="10" y="72" class="sm">stat 在的檔</text><rect class="bar" x="196" y="60" width="12.1" height="16" rx="2"/><text x="214" y="73" class="sm">1.4</text></g>
+<g><title>經 proc 連結 stat：1.6 µs</title><text x="10" y="100" class="sm bd">經 proc 連結 stat</text><rect class="bar" x="196" y="88" width="13.9" height="16" rx="2"/><text x="216" y="101" class="sm bd">1.6</text></g>
+<g><title>stat 一個不在的檔：2.7 µs</title><text x="10" y="128" class="sm">stat 不在的檔</text><rect class="bar" x="196" y="116" width="23.4" height="16" rx="2"/><text x="226" y="129" class="sm">2.7</text></g>
+<g><title>列一個 decl 夾：3.9 µs</title><text x="10" y="156" class="sm">列一個 decl 夾</text><rect class="bar" x="196" y="144" width="33.8" height="16" rx="2"/><text x="236" y="157" class="sm">3.9</text></g>
+<g><title>讀一個小宣告檔：10.7 µs</title><text x="10" y="184" class="sm">讀一個小宣告檔</text><rect class="bar" x="196" y="172" width="92.7" height="16" rx="2"/><text x="295" y="185" class="sm">10.7</text></g>
+<g><title>讀 /proc/&lt;PID&gt;/stat：15 µs</title><text x="10" y="212" class="sm">讀 /proc/&lt;PID&gt;/stat</text><rect class="bar" x="196" y="200" width="130" height="16" rx="2"/><text x="332" y="213" class="sm">15</text></g>
+<text x="10" y="248" class="xs mu">tmpfs 上用 Python 迴圈量，含直譯器本身約 0.3 µs</text>
+</svg>
+<figcaption>看死活、看宣告都在微秒級；對起動時間要多讀兩個小檔，所以約 26 µs，還是不起程式。</figcaption>
+</figure>
+<details><summary>細節：數字表（哪些是量的）</summary>
+<div class="tw"><table>
+<tr><th>動作</th><th>數字</th><th>量的／估的</th></tr>
+<tr><td>擺（起來時）</td><td>1 個連結；加 <code>running</code> 是 1 個檔＋1 把鎖</td><td>個數</td></tr>
+<tr><td>做事時、閒著</td><td>0</td><td>—</td></tr>
+<tr><td>看死活（經 <code>proc</code> 連結 stat）</td><td>1.6 µs</td><td>量的：12-03，公司這台，tmpfs，Python 迴圈</td></tr>
+<tr><td>再對起動時間（多讀兩個小檔）</td><td>約 26 µs</td><td>素材寫「約」，沒說是量的還是算的</td></tr>
+<tr><td>對照：寫 aos-daemon 的 <code>ctl</code> 一道</td><td>1.65 ms</td><td>量的：11-29（規劃 §7.5 記為 11-29～11-30 家機）</td></tr>
+<tr><td>長條圖那七個（access、stat…）</td><td>0.7～15 µs</td><td>量的：12-03，tmpfs，Python 迴圈，含直譯器約 0.3 µs（規劃 §4.6）</td></tr>
+</table></div>
+<ul>
+<li>限制：連結裡的 PID 只在擺的人那個 PID namespace 裡對；跨層的照舊留那個寫兩層 PID 的檔（待定第 9 題）。</li>
+<li>代價：連結的做法死了就查不到死因；要查，kernel 的名冊用真夾（見「daemon 與名冊」）。</li>
+<li>來源：規劃 §6.5、§4.6「分辨與發現幾乎免費」那一條。</li>
+</ul>
+</details>
+
+<!-- ============ 7 ============ -->
+<h2 id="daemon">daemon 與名冊</h2>
+<p class="key">daemon 不是另一種東西，是比較靠近 Linux 的那一種 kernel <span class="b ok">✅ 定</span>。名冊就是 kernel 的可選項 <code>K/.aos/kernel/procs/&lt;名&gt;</code>，不另外有 <code>D/procs/</code>。</p>
+<figure>
+<svg viewBox="0 0 380 470" role="img" aria-label="規劃第 10 節的例子：root kernel 4100（像 aos-daemon）的 .aos/kernel/procs 用真夾：k1 活著，裡面有寫兩層 PID 的 pid 檔、.aos/proc、.aos/kernel 連結；old 死了，只剩 code 結束碼，forget 才拿掉。k1 走進去是 4200 kernel k1，它的 .aos/kernel/procs 只用連結：alice 指到 4300、bob 指到 4400，兩隻 agent。最底下是 Linux 的 /proc。">
+<defs><marker id="m6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--accent)"/></marker>
+<marker id="m6b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--muted)"/></marker></defs>
+<rect class="boxa" x="10" y="10" width="360" height="176" rx="8"/>
+<text x="22" y="32" class="mono bd">4100/</text>
+<text x="358" y="32" text-anchor="end" class="bd acf">root kernel（daemon）</text>
+<text x="22" y="54" class="mono">.aos/proc -&gt; /proc/4100</text>
+<text x="22" y="76" class="mono">.aos/kernel/procs/</text>
+<text x="358" y="76" text-anchor="end" class="sm mu">真夾，自己維護</text>
+<rect class="boxo" x="16" y="88" width="170" height="88" rx="6"/>
+<text x="24" y="107" class="mono bd">k1/</text>
+<text x="176" y="107" text-anchor="end" class="xs okf bd">活著的</text>
+<text x="24" y="127" class="sm">pid：ns 1／host 4200</text>
+<text x="24" y="146" class="mono xs">.aos/proc -&gt; /proc/4200</text>
+<text x="24" y="165" class="mono xs">.aos/kernel -&gt; 4200 的</text>
+<rect class="boxd" x="194" y="88" width="170" height="88" rx="6"/>
+<text x="204" y="107" class="mono bd">old/</text>
+<text x="354" y="107" text-anchor="end" class="xs nof bd">死了的</text>
+<text x="204" y="127" class="sm"><tspan class="mono">code</tspan> 結束碼或訊號</text>
+<text x="204" y="146" class="sm">沒有 .aos/proc → 靜態</text>
+<text x="204" y="165" class="sm mu">forget 才拿掉</text>
+<line class="lna" x1="101" y1="178" x2="101" y2="210" marker-end="url(#m6)"/>
+<text x="109" y="200" class="xs acf">走進去</text>
+<rect class="box" x="10" y="214" width="360" height="114" rx="8"/>
+<text x="22" y="236" class="mono bd">4200/</text>
+<text x="358" y="236" text-anchor="end" class="bd">kernel k1</text>
+<text x="22" y="258" class="mono">.aos/proc -&gt; /proc/4200</text>
+<text x="22" y="280" class="mono">.aos/kernel/procs/</text>
+<text x="358" y="280" text-anchor="end" class="sm mu">只用連結</text>
+<rect class="chip" x="20" y="292" width="154" height="26" rx="5"/><text x="97" y="310" text-anchor="middle" class="mono">alice -&gt; 4300</text>
+<rect class="chip" x="206" y="292" width="154" height="26" rx="5"/><text x="283" y="310" text-anchor="middle" class="mono">bob -&gt; 4400</text>
+<line class="lnm dash" x1="97" y1="320" x2="97" y2="352" marker-end="url(#m6b)"/>
+<line class="lnm dash" x1="283" y1="320" x2="283" y2="352" marker-end="url(#m6b)"/>
+<text x="105" y="342" class="xs mu">連結</text>
+<rect class="box" x="10" y="356" width="174" height="58" rx="8"/>
+<text x="97" y="378" text-anchor="middle" class="sm"><tspan class="mono bd">4300/</tspan> agent alice</text>
+<text x="97" y="400" text-anchor="middle" class="mono xs">.aos/proc  .aos/agent/</text>
+<rect class="box" x="196" y="356" width="174" height="58" rx="8"/>
+<text x="283" y="378" text-anchor="middle" class="sm"><tspan class="mono bd">4400/</tspan> agent bob</text>
+<text x="283" y="400" text-anchor="middle" class="mono xs">.aos/proc  .aos/agent/</text>
+<rect class="chip" x="10" y="426" width="360" height="34" rx="6"/>
+<text x="190" y="448" text-anchor="middle" class="xs">Linux：/proc/4100 /proc/4200 /proc/4300 /proc/4400</text>
+</svg>
+<figcaption>名冊只有一種：kernel 自己的 <code>.aos/kernel/procs/</code>。root kernel 用真夾（死了的 <code>old</code> 還查得到結束碼），k1 只用連結。</figcaption>
+</figure>
+
+<p class="key">名冊裡每個名字有兩種擺法，kernel 自己選 <span class="b wait">⏸ 第 12 題之 2</span>：真夾死了還查得到死因；連結不用維護，但那隻一死就斷。</p>
+<figure>
+<svg viewBox="0 0 380 330" role="img" aria-label="兩種擺法的比較。真夾：kernel 自己維護，裡面有它記的事實，PID 寫明哪一層、活著或死了、結束碼或訊號，死了的還在，forget 才拿掉；那隻死了之後 cat procs/old/code 查得到。連結：指到那隻的 P，不用有人維護；那隻死了之後連結斷了，死因沒地方看。">
+<defs><marker id="m6c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+<text x="10" y="18" class="mono">K/.aos/kernel/procs/&lt;名&gt; 是…</text>
+<rect class="boxo" x="10" y="30" width="174" height="150" rx="8"/>
+<text x="97" y="52" text-anchor="middle" class="bd okf">真夾</text>
+<text x="97" y="70" text-anchor="middle" class="xs mu">✅ 定 11-26（選 B）</text>
+<text x="20" y="94" class="sm">kernel 自己維護</text>
+<text x="20" y="114" class="sm">PID 寫明哪一層</text>
+<text x="20" y="134" class="sm">活著或死了、結束碼或訊號</text>
+<text x="20" y="154" class="sm">aos-daemon 現在這樣</text>
+<text x="20" y="172" class="xs mu">【擬】加 .aos/proc 等連結</text>
+<rect class="box" x="196" y="30" width="174" height="150" rx="8"/>
+<text x="283" y="52" text-anchor="middle" class="bd">連結</text>
+<text x="283" y="70" text-anchor="middle" class="xs mu">指到那隻的 P</text>
+<text x="206" y="94" class="sm">不用有人維護</text>
+<text x="206" y="114" class="sm">走進去就是那隻</text>
+<text x="206" y="134" class="sm">的 aos 那一半</text>
+<line class="ln" x1="97" y1="182" x2="97" y2="214" marker-end="url(#m6c)"/>
+<line class="ln" x1="283" y1="182" x2="283" y2="214" marker-end="url(#m6c)"/>
+<text x="190" y="202" text-anchor="middle" class="sm mu">那隻死了之後</text>
+<rect class="box" x="10" y="218" width="174" height="66" rx="8"/>
+<text x="97" y="240" text-anchor="middle" class="mono xs">cat procs/old/code</text>
+<text x="97" y="264" text-anchor="middle" class="sm bd okf">✅ 死因查得到</text>
+<rect class="box" x="196" y="218" width="174" height="66" rx="8"/>
+<text x="283" y="240" text-anchor="middle" class="sm">連結斷了</text>
+<text x="283" y="264" text-anchor="middle" class="sm bd nof">✗ 死因沒地方看</text>
+<text x="190" y="314" text-anchor="middle" class="sm mu">兩種都允許，kernel 自己選</text>
+</svg>
+<figcaption>真夾多花的是維護；換來的是死了以後還有一個地方可以問「它怎麼死的」。</figcaption>
+</figure>
+
+<p><strong>實際指令</strong>（照規劃 §7.4、§10 的例子）：</p>
+<pre><code>K=$XDG_RUNTIME_DIR/aos/proc/4100      # root kernel 的夾（例）
+ls $K/.aos/kernel/procs/              # 名冊：k1 old
+test -d $K/.aos/kernel/procs/k1/.aos/proc/ &amp;&amp; echo alive
+cat $K/.aos/kernel/procs/old/code     # 真夾才有：死掉的那隻的結束碼
+K1=$XDG_RUNTIME_DIR/aos/proc/4200     # kernel k1
+$K1/.aos/kernel/procs/alice/.aos/agent/use/say "run the tests later"
+ls $XDG_RUNTIME_DIR/aos/proc/         # 不經 kernel：這個帳號所有在跑的 aos proc</code></pre>
+<details><summary>細節</summary>
+<ul>
+<li>使用者 11-27：「所以我們或許可以繼續做減法：只剩kernel」；11-29：「daemon就是比較底層的靠近linux的那種kernel pack」<span class="b ok">✅ 定</span>（<code>proto9/spec/concept.md</code> 第 2 條）。aos-daemon 是現成做法之一 <span class="b ok">✅ 定 12-01</span>。</li>
+<li>它給的是資訊與工具，不替人做決定：「daemon就是提供資訊與工具，實際判斷與使用交給kernel」<span class="b ok">✅ 定 11-26</span>。所以判卡住、自動重起、准不准都不在它身上。</li>
+<li>修訂前這一節用的是 11-25 早上那句（daemon 是一隻普通的 proc，多一個 <code>procs</code> 夾），那句已經被上面兩句換掉；原來的 <code>D/procs/&lt;名&gt;</code> 全部改成 <code>K/.aos/kernel/procs/&lt;名&gt;</code>。</li>
+<li>真夾 <span class="b ok">✅ 定 11-26 選 B</span>：kernel 自己維護，裡面有它記的事實（PID 寫明哪一層、活著或死了、結束碼或訊號），死了的還在，<code>forget</code> 才拿掉。<span class="b wait">⏸【擬】</span>裡面再放 <code>.aos/proc -&gt; /proc/&lt;PID&gt;</code>（活著才有）與那隻有的種類的連結（例 <code>.aos/agent -&gt; P/.aos/agent</code>），這樣 <code>K/.aos/kernel/procs/alice/.aos/agent/use/say</code> 照樣通。</li>
+<li>連結（指到那隻的 <code>P</code>）：不用有人維護；後果是那隻一死連結就斷，死因沒地方看。</li>
+<li>位置放 <code>K/.aos/kernel/procs/</code>、兩種都允許 <span class="b wait">⏸ 第 12 題之 2</span>（名字與意思 11-25 就定了）。</li>
+<li>現有 aos-daemon 要補的 <span class="b wait">⏸【擬】</span>（規劃 §9）：每隻的真夾裡加 <code>.aos/proc</code>；<code>procs/</code> 從 daemon 夾的最上層搬到（或連到）<code>.aos/kernel/procs/</code>。它已經有：<code>procs/&lt;名&gt;/</code> 真夾（死了還在、寫兩層 PID 的 <code>pid</code> 檔）、<code>.aos/kernel/exec</code>、<code>.aos/decl/aos/proc</code>。</li>
+<li>aos-daemon 開了 PID namespace：同一支行程在裡面、外面是兩個 PID；連結只在擺的人那一層對，所以真夾裡照舊留寫兩層 PID 的檔（第 9 題）。圖裡 <code>pid</code> 的檔名各家自定。</li>
+<li>指令裡 <code>K=</code>、<code>K1=</code> 兩行是示意（§10 的 root kernel 是 4100、k1 是 4200）；<code>say</code> 那句話取自規劃 §4.5。</li>
+<li>來源：規劃 §6.6、§7.1、§9、§10。</li>
+</ul>
+</details>
+<details><summary>細節：§10 的佈局（kernel 那幾段照抄；兩隻 agent 只留第一行）</summary>
+<pre><code>/run/user/1000/aos/proc/              這個帳號所有在跑的 aos proc 的 aos 那一半（tmpfs）
+├── 4100/                             root kernel（例：aos-daemon 這種靠近 Linux 的 kernel）；AOS_ROOT 指到這裡
+│   └── .aos/
+│       ├── proc -&gt; /proc/4100
+│       ├── decl/aos/name、description
+│       └── kernel/
+│           ├── exec                  工具
+│           ├── procs_ctl             投遞目標（只能寫）
+│           ├── decl/cmd、procs
+│           └── procs/                名冊；這個 kernel 用真夾，自己維護
+│               ├── k1/               活著的
+│               │   ├── pid           ns: 1 ／ host: 4200（寫明哪一層；檔名各家自定）
+│               │   ├── .aos/proc   -&gt; /proc/4200
+│               │   └── .aos/kernel -&gt; ../../../../../../4200/.aos/kernel
+│               └── old/              死了的還在，forget 才拿掉
+│                   └── code          結束碼或訊號（沒有 .aos/proc，所以是靜態的）
+├── 4200/                             kernel k1：一隻普通的 aos proc，帶 kernel 的東西；掛在 root kernel 底下
+│   └── .aos/
+│       ├── proc -&gt; /proc/4200
+│       ├── decl/aos/name、description
+│       └── kernel/
+│           ├── exec                  工具
+│           ├── procs_ctl             投遞目標（只能寫）
+│           ├── decl/cmd、procs、mech/seccomp、mech/landlock、ns
+│           └── procs/                名冊；這個 kernel 只用連結（死了就查不到死因）
+│               ├── alice -&gt; ../../../../4300
+│               └── bob   -&gt; ../../../../4400
+├── 4300/                             agent alice（完整的）
+└── 4400/                             agent bob（最小的）</code></pre>
+</details>
+
+<p class="part">第二部分 ｜ kernel 介面</p>
+
+<!-- ============ 8 ============ -->
+<h2 id="k-tree">kernel：檔案布局</h2>
+<p class="key">有 <code>K/.aos/kernel/</code> 夾，K 就能當 kernel；裡面一定要有的只有 <code>exec</code> 這支工具。kernel＝替你起另一支 proc 的東西，由一些機制加一個 namespace 組成，決定那支 proc 看到的世界 <span class="b ok">✅ 定 12-01</span>。daemon 也是 kernel 的一種，這一部分講的它都適用。</p>
+<figure>
+<svg viewBox="0 0 380 360" role="img" aria-label="K/.aos/kernel 夾裡：exec 工具必須、已定；decl/cmd 與 decl/procs 已定；decl/procs 宣稱了，procs_ctl 與 procs 就在；procs_ctl 只能寫，名字 11-25 定的；procs 名冊可以是真夾或連結，放這裡是擬；decl/mech、decl/ns 是擬；proc 連結活的才有；另外 /.aos/kernel/exec 是頭上那個 kernel 的入口，擬。">
+<defs><marker id="m7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--muted)"/></marker></defs>
+<text x="10" y="20" class="mono bd">K/.aos/kernel/</text>
+<text x="370" y="20" text-anchor="end" class="sm mu">有它就能當 kernel ✅</text>
+<rect class="hl" x="10" y="34" width="360" height="26" rx="4"/>
+<text x="16" y="52" class="mono bd">├─ exec</text>
+<rect class="chip" x="190" y="37" width="40" height="20" rx="4"/><text x="210" y="51" text-anchor="middle" class="xs">工具</text>
+<text x="240" y="52" class="sm okf bd">✅ 必須（定）</text>
+<text x="16" y="84" class="mono">├─ decl/cmd</text>
+<rect class="chip" x="190" y="69" width="40" height="20" rx="4"/><text x="210" y="83" text-anchor="middle" class="xs">看</text>
+<text x="240" y="84" class="sm okf">✅ 定</text>
+<text x="16" y="116" class="mono">├─ decl/procs</text>
+<rect class="chip" x="190" y="101" width="40" height="20" rx="4"/><text x="210" y="115" text-anchor="middle" class="xs">看</text>
+<text x="240" y="116" class="sm okf">✅ 定（12-01 晚）</text>
+<text x="16" y="148" class="mono">├─ procs_ctl</text>
+<rect class="chip" x="190" y="133" width="40" height="20" rx="4"/><text x="210" y="147" text-anchor="middle" class="xs">投遞</text>
+<text x="240" y="148" class="sm okf">✅ 名字（11-25）</text>
+<text x="240" y="162" class="xs mu">-w- 只能寫</text>
+<text x="16" y="180" class="mono">├─ procs/&lt;名&gt;</text>
+<rect class="chip" x="190" y="165" width="40" height="20" rx="4"/><text x="210" y="179" text-anchor="middle" class="xs">走</text>
+<text x="240" y="180" class="sm waf">⏸ 位置【擬】</text>
+<text x="240" y="194" class="xs mu">真夾或連結</text>
+<path class="lnm" d="M114,112 H150 V176"/>
+<line class="lnm" x1="150" y1="144" x2="112" y2="144" marker-end="url(#m7)"/>
+<line class="lnm" x1="150" y1="176" x2="128" y2="176" marker-end="url(#m7)"/>
+<text x="16" y="212" class="mono">├─ decl/mech/&lt;機制&gt;</text>
+<rect class="chip" x="190" y="197" width="40" height="20" rx="4"/><text x="210" y="211" text-anchor="middle" class="xs">看</text>
+<text x="240" y="212" class="sm waf">⏸【擬】</text>
+<text x="16" y="244" class="mono">├─ decl/ns</text>
+<rect class="chip" x="190" y="229" width="40" height="20" rx="4"/><text x="210" y="243" text-anchor="middle" class="xs">看</text>
+<text x="240" y="244" class="sm waf">⏸【擬】</text>
+<text x="16" y="276" class="mono">└─ proc -&gt; /proc/…</text>
+<rect class="chip" x="190" y="261" width="40" height="20" rx="4"/><text x="210" y="275" text-anchor="middle" class="xs">走</text>
+<text x="240" y="276" class="sm">活的 kernel 才有</text>
+<line class="sep" x1="10" y1="294" x2="370" y2="294"/>
+<text x="16" y="320" class="mono">/.aos/kernel/exec</text>
+<rect class="chip" x="190" y="305" width="40" height="20" rx="4"/><text x="210" y="319" text-anchor="middle" class="xs">工具</text>
+<text x="240" y="320" class="sm waf">⏸ proto9 第 25 條</text>
+<text x="16" y="344" class="sm mu">一隻 proc 天空裡「頭上那個 kernel」的入口</text>
+</svg>
+<figcaption><code>decl/procs</code> 一宣稱，<code>procs_ctl</code> 與 <code>procs/</code> 就要在（灰色箭頭）；其餘都是可選的宣告。</figcaption>
+</figure>
+<details><summary>細節</summary>
+<pre><code>K/.aos/kernel/                  走    有它，K 就能當 kernel（定）
+├── exec                -r-x  工具    exec CMD [參數…]：現在就起，輸入輸出接你這邊，傳回退出碼（定）
+├── decl/cmd                    看    宣稱可以直接寫成 K CMD（定；內容不規定）
+├── decl/procs                  看    宣稱收 proc 的登記與請求 ⇒ 下面兩樣在（定，12-01 晚）
+├── procs_ctl           -w-   投遞    只能寫；一行一道：exec &lt;路徑&gt;… ｜ add &lt;名字&gt; &lt;PID 或路徑&gt;
+│                                     （名字定，11-25；後面是管道、普通檔還是 FUSE，各家自己選）
+├── procs/&lt;名&gt;                  走    它底下的 proc（名冊；名字與意思定 11-25／11-26，放這裡【擬】）。
+│                                     真夾（死了還在，裡面有結束碼，forget 才拿掉）或指到 P 的連結（6.6）
+├── decl/mech/&lt;機制名&gt;          看    它有哪些機制：cgroup、seccomp、landlock、netns…（【擬】）
+├── decl/ns                     看    它的 namespace 怎麼組的（【擬】；合併 kernel 時要讀）
+└── proc -&gt; /proc/&lt;PID&gt;         走    活的 kernel 才有
+/.aos/kernel/exec                     一隻 proc 天空裡「頭上那個 kernel」的入口（proto9 第 25 條【擬】）</code></pre>
+<ul>
+<li>§10 的例子：root kernel（4100）的 <code>kernel/</code> 有 <code>exec</code>、<code>procs_ctl</code>、<code>decl/cmd、procs</code>、<code>procs/</code>（真夾：<code>k1/</code>、死掉的 <code>old/</code>）；kernel k1（4200）是一隻普通的 aos proc，帶 <code>kernel/</code>：<code>exec</code>（工具）、<code>procs_ctl</code>（投遞目標，只能寫）、<code>decl/cmd、procs、mech/seccomp、mech/landlock、ns</code>、<code>procs/alice、bob</code>（連結）。</li>
+<li><code>procs_ctl</code> 權限從 <code>p-w-</code> 改成 <code>-w-</code>：只說「只能寫」，不寫死是具名管道 <span class="b wait">⏸【擬】</span>。</li>
+<li>現有的 pack、aos-boot、pi-pack 都有 <code>.aos/kernel/exec</code>；要補的「無」，<code>decl/mech</code>、<code>decl/ns</code> 要合併 kernel 時才加（規劃 §9）。</li>
+<li>來源：規劃 §7、§7.1、§10。</li>
+</ul>
+</details>
+
+<!-- ============ 9 ============ -->
+<h2 id="k-must">kernel：必須與可選</h2>
+<p class="key">必須只有 <code>exec</code> 能執行。kernel 的必須裡沒有 <code>proc</code>，因為 kernel 可以只是一個靜態的配方夾。</p>
+<figure>
+<svg viewBox="0 0 380 494" role="img" aria-label="kernel 必須：K/.aos/kernel/exec 能執行。可選的沒有時：沒有 decl/cmd 要寫全路徑；沒有 decl/procs 與 procs_ctl 只能前景起；沒有 procs 退回 ps；procs 底下不用真夾，死了查不到結束碼；沒有 decl/mech 與 decl/ns 只能串聯；沒有 proc 就是靜態配方，每次 exec 現組環境。">
+<defs><marker id="m8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+<rect class="boxa" x="10" y="10" width="360" height="74" rx="8"/>
+<text x="24" y="33" class="bd acf">必須（只有這一樣）✅ 12-01 定</text>
+<text x="24" y="54" class="mono">K/.aos/kernel/exec 能執行</text>
+<text x="24" y="74" class="sm mu">沒有 proc：可以是靜態的配方夾</text>
+<text x="10" y="106" class="sm mu">可選的 ── 沒有的話 →</text>
+<rect class="box" x="10" y="116" width="120" height="50" rx="6"/>
+<text x="70" y="146" text-anchor="middle" class="mono">decl/cmd</text>
+<line class="ln" x1="132" y1="141" x2="148" y2="141" marker-end="url(#m8)"/>
+<text x="154" y="134" class="sm">不能寫成 K CMD，</text>
+<text x="154" y="152" class="sm">要寫全 …/kernel/exec CMD</text>
+<rect class="box" x="10" y="178" width="120" height="50" rx="6"/>
+<text x="70" y="199" text-anchor="middle" class="mono">decl/procs</text>
+<text x="70" y="217" text-anchor="middle" class="mono">＋procs_ctl</text>
+<line class="ln" x1="132" y1="203" x2="148" y2="203" marker-end="url(#m8)"/>
+<text x="154" y="196" class="sm">只能前景起；不能請它有空再起、</text>
+<text x="154" y="214" class="sm">不能把在跑的掛到它底下</text>
+<rect class="box" x="10" y="240" width="120" height="50" rx="6"/>
+<text x="70" y="270" text-anchor="middle" class="mono">procs/</text>
+<line class="ln" x1="132" y1="265" x2="148" y2="265" marker-end="url(#m8)"/>
+<text x="154" y="258" class="sm">不知道它底下有誰；</text>
+<text x="154" y="276" class="sm">退回 ps、/proc（乖乖走 Linux）</text>
+<rect class="box" x="10" y="302" width="120" height="50" rx="6"/>
+<text x="70" y="323" text-anchor="middle" class="mono">procs/&lt;名&gt;</text>
+<text x="70" y="341" text-anchor="middle" class="xs">用真夾</text>
+<line class="ln" x1="132" y1="327" x2="148" y2="327" marker-end="url(#m8)"/>
+<text x="154" y="320" class="sm">那隻一死連結就斷；結束碼、</text>
+<text x="154" y="338" class="sm">被哪個訊號收掉都查不到</text>
+<rect class="box" x="10" y="364" width="120" height="50" rx="6"/>
+<text x="70" y="385" text-anchor="middle" class="mono">decl/mech</text>
+<text x="70" y="403" text-anchor="middle" class="mono">decl/ns</text>
+<line class="ln" x1="132" y1="389" x2="148" y2="389" marker-end="url(#m8)"/>
+<text x="154" y="382" class="sm">跟別的 kernel 合不了，只能串聯</text>
+<text x="154" y="400" class="sm">（多一層、多一次起動）</text>
+<rect class="box" x="10" y="426" width="120" height="50" rx="6"/>
+<text x="70" y="456" text-anchor="middle" class="mono">proc</text>
+<line class="ln" x1="132" y1="451" x2="148" y2="451" marker-end="url(#m8)"/>
+<text x="154" y="444" class="sm">當成靜態的配方；</text>
+<text x="154" y="462" class="sm">每次 exec 自己現組環境</text>
+</svg>
+<figcaption>六樣可選的各管一件事；少了哪樣，只是那一件做不到，<code>exec</code> 照樣能用。</figcaption>
+</figure>
+<details><summary>細節</summary>
+<div class="tw"><table>
+<tr><th>可選的</th><th>沒有的後果</th></tr>
+<tr><td><code>decl/cmd</code></td><td>不能寫成 <code>K CMD</code>，要寫全 <code>K/.aos/kernel/exec CMD</code></td></tr>
+<tr><td><code>decl/procs</code>＋<code>procs_ctl</code></td><td>只能前景起；不能「請它有空再起」、不能把已經在跑的掛到它底下</td></tr>
+<tr><td><code>procs/</code></td><td>不知道它底下有誰；退回 <code>ps</code>、<code>/proc</code>（定：「不配的話那就是乖乖走linux」）</td></tr>
+<tr><td><code>procs/&lt;名&gt;</code> 用真夾（不是連結）</td><td>那隻一死連結就斷，結束碼、被哪個訊號收掉都查不到</td></tr>
+<tr><td><code>decl/mech/*</code>、<code>decl/ns</code></td><td>跟別的 kernel 合用時合不了，只能照順序串聯（多一層、多一次起動）</td></tr>
+<tr><td><code>proc</code></td><td>當成靜態的配方；每次 <code>exec</code> 自己現組環境</td></tr>
+</table></div>
+<ul>
+<li>起的那支 proc 看得到什麼、資源多少、權限：kernel 自己的事，不在介面裡；不做就是 Linux 預設 <span class="b ok">✅ 定</span>。</li>
+<li>agent 也能當 kernel <span class="b ok">✅ 定</span>（proto9 第 21 條）：同一個 <code>X</code> 同時有 <code>X/.aos/agent/</code> 與 <code>X/.aos/kernel/</code>。</li>
+<li>來源：規劃 §7.2。</li>
+</ul>
+</details>
+
+<!-- ============ 10 ============ -->
+<h2 id="k-cog">kernel：宣稱、我的看法、現實</h2>
+<p class="key">宣稱是 K 自己擺的夾與 decl；我的看法記在我自己的 <code>odecl</code>；現實沒有檔案，只能真的 <code>exec</code> 一下看它擋了什麼。</p>
+<figure>
+<svg viewBox="0 0 380 378" role="img" aria-label="三種認知：K 宣稱的在 K/.aos/kernel 與 decl，預設先信；我認為的在 S/.aos/odecl 底下；現實沒有檔案，要在裡面跑 exec true、ls、id、cat /proc/self/cgroup 看，驗完寫進自己的 odecl。">
+<defs><marker id="m9" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+<rect class="box" x="10" y="10" width="360" height="92" rx="8"/>
+<text x="24" y="33" class="bd">① K 宣稱的</text>
+<text x="356" y="33" text-anchor="end" class="sm mu">只有 K 自己寫</text>
+<text x="24" y="56" class="mono">K/.aos/kernel/ 在</text>
+<text x="24" y="74" class="mono">K/.aos/kernel/decl/…</text>
+<text x="24" y="93" class="sm mu">讀：1 次 stat，或讀一個小檔</text>
+<line class="ln" x1="100" y1="104" x2="100" y2="128" marker-end="url(#m9)"/>
+<text x="110" y="121" class="sm">預設先信（G8 ✅）</text>
+<rect class="box" x="10" y="132" width="360" height="104" rx="8"/>
+<text x="24" y="155" class="bd">② 我認為的</text>
+<text x="356" y="155" text-anchor="end" class="sm waf">⏸【擬】只有我寫</text>
+<text x="24" y="178" class="mono">S/.aos/odecl/&lt;K 的名字&gt;/</text>
+<text x="24" y="198" class="mono">  decl/aos/kernel  undecl/…  trust</text>
+<text x="24" y="224" class="sm mu">讀：2 次 stat（6.2 µs）</text>
+<line class="ln" x1="280" y1="266" x2="280" y2="240" marker-end="url(#m9)"/>
+<text x="272" y="258" text-anchor="end" class="sm">驗完寫進自己的 odecl</text>
+<rect class="boxd" x="10" y="270" width="360" height="98" rx="8"/>
+<text x="24" y="293" class="bd">③ 現實（沒有檔案）</text>
+<text x="24" y="316" class="mono">K/.aos/kernel/exec true; echo $?</text>
+<text x="24" y="336" class="sm">在裡面跑 <tspan class="mono">ls /</tspan>、<tspan class="mono">id</tspan>、<tspan class="mono">cat /proc/self/cgroup</tspan></text>
+<text x="24" y="357" class="sm mu">看它真的擋了什麼</text>
+</svg>
+<figcaption>平常照宣稱用（先信）；謹慎的人自己去試，結果只寫進自己的 <code>odecl</code>，不改 K。</figcaption>
+</figure>
+<details><summary>細節</summary>
+<ul>
+<li>宣稱：<code>K/.aos/kernel/</code> 在，加上 <code>K/.aos/kernel/decl/…</code>。集中的 <code>K/.aos/decl/aos/kernel</code> 可有可無 <span class="b wait">⏸ 第 6 題</span>。</li>
+<li>我的看法：<code>S/.aos/odecl/&lt;K 的名字&gt;/decl/aos/kernel</code>、<code>undecl/…</code>、<code>trust</code> <span class="b wait">⏸ 第 5 題</span>。<code>trust</code> 一行：<code>claimed</code> ｜ <code>checked &lt;時間&gt; &lt;備註&gt;</code> ｜ <code>distrust &lt;理由&gt;</code>。</li>
+<li>現實：<code>K/.aos/kernel/exec true; echo $?</code>；要知道它真的擋了什麼，在裡面跑 <code>ls /</code>、<code>id</code>、<code>cat /proc/self/cgroup</code> 看。</li>
+<li>G4 認知三分（宣稱在 <code>X/.aos/decl</code>、自己的看法在 <code>S/.aos/odecl</code>、現實沒地方放）與 G8「宣告了就被相信，出事自己擔」<span class="b ok">✅ 定</span>；<code>odecl</code> 裡面怎麼擺是【擬】。</li>
+<li>問「K 能不能當 kernel」看的順序 <span class="b wait">⏸【擬】</span>（規劃 §5.3）：我的 <code>odecl/&lt;K&gt;/undecl/…</code> 在 → 沒有；<code>odecl/&lt;K&gt;/decl/…</code> 在 → 有；K 的鴨子名字或 decl 在 → 它說有，先信；都沒有 → 當作沒有，或直接試。</li>
+<li>來源：規劃 §7.3、§5.3、§2。</li>
+</ul>
+</details>
+
+<!-- ============ 11 ============ -->
+<h2 id="k-use">kernel：使用方法</h2>
+<p class="key">現在就要：<code>exec CMD</code>，輸入輸出接你這邊。要它有空再起、或掛上已經在跑的：往 <code>procs_ctl</code> 寫一行，但只有宣稱了 <code>decl/procs</code> 的 kernel 收。</p>
+<figure>
+<svg viewBox="0 0 380 312" role="img" aria-label="兩條路：左邊執行 exec CMD，現在就起一支新的 proc，輸入輸出接你這邊、回退出碼；右邊往 procs_ctl 寫一行 exec 路徑或 add 名字 PID，kernel 有空再起或掛上，之後出現在 procs 底下。沒有 decl/procs 只有左邊這條。">
+<defs><marker id="m10" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+<rect class="box" x="150" y="10" width="80" height="36" rx="8"/>
+<text x="190" y="33" text-anchor="middle" class="bd">你</text>
+<path class="ln" d="M170,46 V62 H95 V88" marker-end="url(#m10)"/>
+<path class="ln dash" d="M210,46 V62 H285 V88" marker-end="url(#m10)"/>
+<text x="103" y="80" class="sm">工具</text>
+<text x="293" y="80" class="sm">投遞</text>
+<rect class="boxa" x="10" y="92" width="170" height="76" rx="8"/>
+<text x="95" y="114" text-anchor="middle" class="mono">exec CMD [參數…]</text>
+<text x="95" y="135" text-anchor="middle" class="sm">現在就起</text>
+<text x="95" y="155" text-anchor="middle" class="sm">輸入輸出接你、回退出碼</text>
+<rect class="box" x="200" y="92" width="170" height="76" rx="8"/>
+<text x="285" y="114" text-anchor="middle" class="mono">procs_ctl</text>
+<text x="285" y="135" text-anchor="middle" class="xs mono">exec &lt;路徑&gt;…</text>
+<text x="285" y="155" text-anchor="middle" class="xs mono">add &lt;名字&gt; &lt;PID 或路徑&gt;</text>
+<line class="ln" x1="95" y1="170" x2="95" y2="204" marker-end="url(#m10)"/>
+<line class="ln dash" x1="285" y1="170" x2="285" y2="204" marker-end="url(#m10)"/>
+<text x="293" y="192" class="xs mu">有空再起／掛上</text>
+<rect class="box" x="10" y="208" width="170" height="56" rx="8"/>
+<text x="95" y="231" text-anchor="middle">新的一支 proc</text>
+<text x="95" y="251" text-anchor="middle" class="sm mu">看到 K 組的世界</text>
+<rect class="box" x="200" y="208" width="170" height="56" rx="8"/>
+<text x="285" y="231" text-anchor="middle" class="mono">procs/&lt;名&gt;</text>
+<text x="285" y="251" text-anchor="middle" class="sm mu">走進去是一隻 aos proc</text>
+<text x="190" y="294" text-anchor="middle" class="sm mu">沒有 decl/procs：只有左邊這條</text>
+</svg>
+<figcaption>左邊是工具（你等著），右邊是投遞（寫了就回，K 自己去做）。</figcaption>
+</figure>
+<p><strong>實際指令</strong>（照 規劃 §7.4）：</p>
+<pre><code>test -x K/.aos/kernel/exec &amp;&amp; echo "kernel"
+K/.aos/kernel/exec ls /                           # 現在就起，看它給的世界
+ls K/.aos/kernel/decl/                            # cmd、procs、mech、ns
+echo "exec $HOME/defs/alice.json" &gt;&gt; K/.aos/kernel/procs_ctl   # 請它起一隻（有 decl/procs 才有）
+echo "add carol /run/user/1000/aos/proc/4500" &gt;&gt; K/.aos/kernel/procs_ctl   # 把已經在跑的掛到它底下，名字 carol
+ls K/.aos/kernel/procs/                           # 它底下有誰
+cat K/.aos/kernel/procs/old/code                  # 真夾才有：死掉的那隻的結束碼
+K/.aos/kernel/exec agentd --def ~/defs/bob.json   # 用它起一隻 agent</code></pre>
+<p><strong>驗它真的做了什麼</strong>（§7.3）：</p>
+<pre><code>K/.aos/kernel/exec true; echo $?
+K/.aos/kernel/exec id
+K/.aos/kernel/exec cat /proc/self/cgroup</code></pre>
+<details><summary>細節：最小的 kernel</summary>
+<pre><code>mkdir -p K/.aos/kernel &amp;&amp; printf '#!/bin/sh\nexec "$@"\n' &gt; K/.aos/kernel/exec &amp;&amp; chmod 500 K/.aos/kernel/exec</code></pre>
+<ul>
+<li>什麼都不擋，全部漏給 Linux；定：「不做也是一種管理」的最簡單那種（規劃 §11）。</li>
+<li><code>procs_ctl</code> 一行一道：<code>exec &lt;路徑&gt;…</code> ｜ <code>add &lt;名字&gt; &lt;PID 或路徑&gt;</code>。名字照 11-25 定的 <code>procs_ctl</code>（第 12 題之 1 幾乎已答）。</li>
+<li>管底下的 proc 寫 <code>procs_ctl</code>；kernel 自己的 <code>ctl</code>（如果有）只管它自己 <span class="b ok">✅ 定 11-25</span>。</li>
+<li>寫進去之後 kernel 怎麼做、多快做，是各家的事（使用者 12-01：「就看bob自身實作」「各家有各家的做法」）。所以佈局只說「只能寫」（<code>-w-</code>），不說是哪一種檔。</li>
+<li>「驗它真的做了什麼」三行是把 §7.3 的「在裡面跑 <code>ls /</code>、<code>id</code>、<code>cat /proc/self/cgroup</code>」寫成指令。</li>
+</ul>
+</details>
+
+<!-- ============ 11b ============ -->
+<h2 id="k-add">kernel：登記外來的 proc</h2>
+<p class="key"><code>add</code> 一定帶名字；kernel 登記前先對名字（擋冒名）。登記進來的 proc 自己用 <code>obey</code> 說 kernel 能對它下哪幾個字。</p>
+<figure>
+<svg viewBox="0 0 380 476" role="img" aria-label="carol 已經在跑。往 procs_ctl 寫 add carol 和它的路徑。kernel 先對名字：carol 自己的 decl/aos/name 要等於 carol，而且名冊上沒有 carol；對不上就不登記。對上了就登記成 procs/carol。之後讀 carol 的 decl/aos/proc/obey：寫了 stop kill，kernel 就能停它、收掉它；沒寫，kernel 只能把它從名冊拿掉。">
+<defs><marker id="m11" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+<rect class="box" x="10" y="10" width="360" height="54" rx="8"/>
+<text x="24" y="32" class="sm">carol 已經在跑（不是這個 kernel 起的）</text>
+<text x="24" y="52" class="mono xs">echo "add carol &lt;路徑&gt;" &gt;&gt; K/.aos/kernel/procs_ctl</text>
+<line class="ln" x1="190" y1="64" x2="190" y2="86" marker-end="url(#m11)"/>
+<rect class="boxa" x="10" y="90" width="360" height="72" rx="8"/>
+<text x="24" y="112" class="bd acf">登記前先對名字（擋冒名）</text>
+<text x="24" y="132" class="sm">① carol 自己的 <tspan class="mono">decl/aos/name</tspan> ＝ carol？</text>
+<text x="24" y="151" class="sm">② 名冊上還沒有 carol？（有的搶不走）</text>
+<path class="ln" d="M190,162 V178 H95 V196" marker-end="url(#m11)"/>
+<path class="ln" d="M190,178 H285 V196" marker-end="url(#m11)"/>
+<text x="103" y="192" class="xs">都對</text>
+<text x="293" y="192" class="xs">對不上</text>
+<rect class="boxo" x="10" y="200" width="170" height="46" rx="8"/>
+<text x="95" y="228" text-anchor="middle" class="mono">procs/carol</text>
+<rect class="box" x="200" y="200" width="170" height="46" rx="8"/>
+<text x="285" y="228" text-anchor="middle" class="sm bd nof">不登記</text>
+<line class="ln" x1="95" y1="246" x2="95" y2="270" marker-end="url(#m11)"/>
+<rect class="box" x="10" y="274" width="360" height="40" rx="8"/>
+<text x="24" y="299" class="sm">kernel 讀 carol 的 <tspan class="mono">decl/aos/proc/obey</tspan></text>
+<path class="ln" d="M190,314 V330 H95 V348" marker-end="url(#m11)"/>
+<path class="ln" d="M190,330 H285 V348" marker-end="url(#m11)"/>
+<rect class="boxo" x="10" y="352" width="170" height="70" rx="8"/>
+<text x="95" y="374" text-anchor="middle" class="sm">寫了 <tspan class="mono">stop kill</tspan></text>
+<text x="95" y="396" text-anchor="middle" class="sm">kernel 能停它、</text>
+<text x="95" y="413" text-anchor="middle" class="sm">收掉它</text>
+<rect class="box" x="200" y="352" width="170" height="70" rx="8"/>
+<text x="285" y="374" text-anchor="middle" class="sm">沒寫</text>
+<text x="285" y="396" text-anchor="middle" class="sm">只能把它從名冊拿掉，</text>
+<text x="285" y="413" text-anchor="middle" class="sm">停不了、收不掉</text>
+<text x="190" y="448" text-anchor="middle" class="sm mu">之後指 carol 都用名字，不用 PID</text>
+<text x="190" y="466" text-anchor="middle" class="xs waf">obey 的位置與擋冒名的做法 ⏸【擬】</text>
+</svg>
+<figcaption>名字是登記的鑰匙：先對得上才收；收進來之後，kernel 能做什麼由那隻自己的 <code>obey</code> 決定。</figcaption>
+</figure>
+<pre><code>echo "add carol /run/user/1000/aos/proc/4500" &gt;&gt; K/.aos/kernel/procs_ctl
+cat /run/user/1000/aos/proc/4500/.aos/decl/aos/name       # kernel 先對這個
+cat /run/user/1000/aos/proc/4500/.aos/decl/aos/proc/obey  # 例：stop kill</code></pre>
+<details><summary>細節</summary>
+<ul>
+<li>11-25 定的：「不能在登記時宣告自己的服從程度嗎？…啊確實該擋掉冒名」<span class="b ok">✅ 定</span>。</li>
+<li><code>add</code> 一定帶名字：<code>add &lt;名字&gt; &lt;PID 或路徑&gt;</code>。之後指那隻都用名字，不用 PID（使用者 11-25：「我們會推薦盡量不要用pid，盡量用名字」）。</li>
+<li>服從到哪：<code>X/.aos/decl/aos/proc/obey</code>，內容一行，例 <code>stop kill</code>。11-25 是寫在它的 <code>settings</code> 裡叫 <code>aos_obey</code>；<code>settings</code> 這個檔已經不是必有的，所以搬到宣告 <span class="b wait">⏸【擬】</span>。沒寫的後果：kernel 只能把它從名冊拿掉，停不了它、收不掉它。</li>
+<li>擋冒名：那隻自己的 <code>decl/aos/name</code> 要等於登記的名字；名冊上已經有的名字搶不走。對不上就不登記 <span class="b wait">⏸【擬】</span>。</li>
+<li>後兩行 <code>cat</code> 是把規劃的規則寫成指令（路徑接 §7.4 那行的例子），不是規劃原有的指令。</li>
+<li>來源：規劃 §7.2、§7.4、§6.1。</li>
+</ul>
+</details>
+
+<!-- ============ 12 ============ -->
+<h2 id="k-perf">kernel：效能</h2>
+<p class="key">介面本身（幾個 decl 檔、一個入口）擺一次就好，閒著 0 成本。貴的是 <code>exec</code> 那一下組環境，那是各 kernel 自己的事；以前量的都在幾毫秒到幾十毫秒。</p>
+<figure>
+<svg viewBox="0 0 380 282" role="img" aria-label="kernel 相關動作的毫秒數長條圖：寫 daemon 的 ctl 一道 1.65、直接跑入口約 2.3、aos-run C 約 2.8、sh 約 4.8、root kernel 起動約 10、aos-run Python 約 14、pi 住進 pack 後每個命令多 18 到 47。11-29 到 11-30 家機量的。">
+<text x="10" y="16" class="sm mu">毫秒（ms）｜ 量的：11-29～11-30 家機</text>
+<line class="sep" x1="206" y1="26" x2="206" y2="244"/>
+<line class="sep" x1="234" y1="26" x2="234" y2="244"/>
+<line class="sep" x1="262" y1="26" x2="262" y2="244"/>
+<line class="sep" x1="290" y1="26" x2="290" y2="244"/>
+<line class="sep" x1="318" y1="26" x2="318" y2="244"/>
+<line class="lnm" x1="178" y1="26" x2="178" y2="244"/>
+<g><title>寫 daemon 的 ctl 一道：1.65 ms</title><text x="10" y="45" class="sm">寫 daemon 的 ctl 一道</text><rect class="bar" x="178" y="33" width="4.6" height="16" rx="2"/><text x="188" y="46" class="sm">1.65</text></g>
+<g><title>直接跑入口：約 2.3 ms</title><text x="10" y="75" class="sm">直接跑入口</text><rect class="bar" x="178" y="63" width="6.4" height="16" rx="2"/><text x="190" y="76" class="sm">約 2.3</text></g>
+<g><title>aos-run（C）：約 2.8 ms</title><text x="10" y="105" class="sm">aos-run（C）</text><rect class="bar" x="178" y="93" width="7.8" height="16" rx="2"/><text x="192" y="106" class="sm">約 2.8</text></g>
+<g><title>aos-run（sh）：約 4.8 ms</title><text x="10" y="135" class="sm">aos-run（sh）</text><rect class="bar" x="178" y="123" width="13.4" height="16" rx="2"/><text x="198" y="136" class="sm">約 4.8</text></g>
+<g><title>root kernel 起動：約 10 ms</title><text x="10" y="165" class="sm">root kernel 起動</text><rect class="bar" x="178" y="153" width="28" height="16" rx="2"/><text x="212" y="166" class="sm">約 10</text></g>
+<g><title>aos-run（Python）：約 14 ms</title><text x="10" y="195" class="sm">aos-run（Python）</text><rect class="bar" x="178" y="183" width="39.2" height="16" rx="2"/><text x="224" y="196" class="sm">約 14</text></g>
+<g><title>pi 住進 pack 後每個命令多：18～47 ms</title><text x="10" y="225" class="sm">pi 住進 pack，每命令多</text><rect class="bar" x="178" y="213" width="50.4" height="16" rx="2"/><rect class="barl" x="230.4" y="213" width="81.2" height="16" rx="2"/><text x="317" y="226" class="sm">18～47</text></g>
+<text x="178" y="260" text-anchor="middle" class="xs mu">0</text>
+<text x="234" y="260" text-anchor="middle" class="xs mu">20</text>
+<text x="290" y="260" text-anchor="middle" class="xs mu">40</text>
+<text x="10" y="276" class="xs mu">最後一條：深色到 18、淺色到 47（一個範圍）</text>
+</svg>
+<figcaption>差最多的是語言：同一個 <code>aos-run</code>，C 約 2.8 ms、Python 約 14 ms。</figcaption>
+</figure>
+<details><summary>細節：數字表（全部是以前量的）</summary>
+<div class="tw"><table>
+<tr><th>動作</th><th>量到</th></tr>
+<tr><td>直接跑入口</td><td>約 2.3 ms</td></tr>
+<tr><td><code>aos-run</code>：C／sh／Python</td><td>約 2.8／4.8／14 ms</td></tr>
+<tr><td>寫 daemon 的 <code>ctl</code> 一道</td><td>1.65 ms</td></tr>
+<tr><td>root kernel 起動</td><td>約 10 ms</td></tr>
+<tr><td>pi 住進 pack 後每個命令多</td><td>18～47 ms</td></tr>
+<tr><td>overlay 每次開檔多／FUSE 每次開檔</td><td>約 0.3 µs／3～6 µs</td></tr>
+</table></div>
+<ul>
+<li>全部是 11-29～11-30 在家機量的（規劃 §7.5）；這一頁沒有新量 kernel 的數字。</li>
+<li>沒量過：<code>procs_ctl</code> 的三種做法（普通檔＋inotify、具名管道、FUSE），性質見 <code>v1規範草稿-1201</code> 的表。</li>
+<li>overlay／FUSE 是微秒級，跟上圖不同單位，所以只放表裡。</li>
+</ul>
+</details>
+
+<!-- ============ 13 ============ -->
+<h2 id="qs">要你定的題目（跟這頁有關的）</h2>
+<p class="key">七題，都有推薦；全部 ⏸ 等你。第 12 題之 1 幾乎已答、之 2 答了一半，第 9 題答了一半而換了推薦；第 14、15、16 題是修訂新加的。詳細選項在 04 那頁。</p>
+
+<div class="q">
+<h3>第 14 題：aos proc 要不要含「重起得了」 <span class="b wait">⏸</span> <span class="b ac">新</span></h3>
+<p><strong>推薦：當可選項。</strong>新意思（動態的統一標示）當主體，必須只有 <code>X/.aos/proc</code>；有名字、有 <code>persists</code>、起它的那份定義 kernel 拿得到，三樣都在就算重起得了。</p>
+<details><summary>選項與後果</summary>
+<p>11-25 晚你說：「所以之後要設定aos proc界面，也就是能跟着一起重啓的，不符合這個界面的，也能掛上daemon當proc，但就是自己承擔風險」。12-03 你給了新意思，並說「我也還沒統整好」。</p>
+<div class="tw"><table>
+<tr><th>選項</th><th>後果</th></tr>
+<tr><td>甲（推薦）：可選項</td><td>最小的 aos proc 還是一個連結；沒做的後果是 kernel 重起時不會把你帶回來（合你 11-25「自己承擔風險」）</td></tr>
+<tr><td>乙：算進必須</td><td>每隻 aos proc 都帶得回來；門檻變高，隨手擺個連結的小程式不再算 aos proc</td></tr>
+<tr><td>丙：另開一個介面（例 <code>aos/proc/restartable</code>）</td><td>兩個意思各有名字，不會混；多一個介面要定義與維護</td></tr>
+<tr><td>丁：11-25 那句不要了</td><td>最簡單；kernel 重起後底下的全部要人重新起</td></tr>
+</table></div>
+</details>
+</div>
+
+<div class="q">
+<h3>第 9 題：proc 連結在別的 PID namespace 裡會指錯 <span class="b wait">⏸</span> <span class="b ac">換推薦</span></h3>
+<p><strong>推薦：兩樣都有——連結＋照舊留寫兩層 PID 的檔。</strong>寫兩層 PID 的檔是定的（11-26「可以，就照這份草稿」），所以不是二選一。連結照擺的人自己看到的 PID 擺；kernel 用真夾當名冊時，照舊留那個檔。</p>
+<details><summary>選項與後果</summary>
+<p>aos-daemon 開了 PID namespace，同一支行程在裡面、外面是兩個 PID；它的 <code>pid</code> 檔現在就寫 <code>ns: N</code>、<code>host: N</code>。</p>
+<div class="tw"><table>
+<tr><th>選項</th><th>後果</th></tr>
+<tr><td>甲（推薦）：連結＋照舊留寫兩層 PID 的檔</td><td>同一層的人直接走連結（1 次 stat）；跨層的人讀檔自己拼路徑；跨層看到斷掉的連結時當作「對我來說是靜態的」</td></tr>
+<tr><td>乙：只留檔，不擺連結</td><td>兩層都查得到；<code>X/.aos/proc/status</code> 這種直接走進去的用法沒了，每個讀的人要自己拼路徑</td></tr>
+<tr><td>丙：只擺連結（修訂前的推薦）</td><td>最少；跨層的完全查不到，而且丟掉一樣已經定、已經做了的東西</td></tr>
+</table></div>
+</details>
+</div>
+
+<div class="q">
+<h3>第 12 題：kernel 剩下的三個名字 <span class="b wait">⏸</span></h3>
+<p><strong>之 1 控制檔：幾乎已答</strong>，照 11-25 定的 <code>procs_ctl</code>。<strong>之 2 名冊：答了一半</strong>，剩位置（推薦 <code>K/.aos/kernel/procs/</code>）與真夾還是連結（推薦兩種都允許）。<strong>之 3</strong>：推薦 <code>decl/mech/&lt;機制名&gt;</code>、<code>decl/ns</code>。</p>
+<details><summary>各自的後果與出處</summary>
+<ul>
+<li>之 1：你 11-25「procs_ctl/status我覺得很好」；當時連理由都定了——管底下的寫 <code>procs_ctl</code>，自己的 <code>ctl</code> 只管自己。12-01 你又寫了一次 <code>procs_ctl</code>，只補一句「或許是kernel/ctl？」。要改成 <code>kernel/ctl</code> 再說（後果：之後 kernel 有別種控制時會擠在一起）。</li>
+<li>之 2：名字 <code>procs/&lt;名&gt;</code> 與意思（走進去是那隻的夾）11-25 就定了；11-26 你選了 B：真的夾、<code>forget</code> 才消失。位置：名冊只有這一處，daemon 是 kernel 的一種，不另外有 <code>D/procs/</code>；不擺的後果：退回 <code>ps</code>。真夾死了的還查得到結束碼；連結不用維護，但那隻一死就斷、死因沒地方看。</li>
+<li>之 3：不擺的後果是跟別的 kernel 只能串聯、不能合成一個。</li>
+</ul>
+</details>
+</div>
+
+<div class="q">
+<h3>第 16 題：<code>proc</code>＝<code>procs</code> 的別名還留不留 <span class="b wait">⏸</span> <span class="b ac">新</span></h3>
+<p><strong>推薦：不留。</strong>名冊只叫 <code>procs/</code>，<code>proc</code> 只當「這一隻的行程」。</p>
+<details><summary>選項與後果</summary>
+<p>11-25 你說「或許proc和procs都可以，也就是不同名，但是都指向同個目標」，沒有收回過。但現在 <code>X/.aos/proc</code> 是另一個意思（指到 <code>/proc/&lt;PID&gt;</code> 的連結），兩個放在一起容易看混。</p>
+<div class="tw"><table>
+<tr><th>選項</th><th>後果</th></tr>
+<tr><td>甲（推薦）：不留別名</td><td>一個名字一個意思；習慣打 <code>proc/alice</code> 的人會找不到</td></tr>
+<tr><td>乙：留（<code>K/.aos/kernel/proc</code> 也指到名冊）</td><td>照 11-25 的話；<code>K/.aos/proc</code>（kernel 自己的行程）與 <code>K/.aos/kernel/proc</code>（名冊）只差一層，很容易走錯；<code>cp -rL</code> 會把底下的抄兩份（11-25 就撞過）</td></tr>
+</table></div>
+</details>
+</div>
+
+<div class="q">
+<h3>第 15 題：<code>ctl state</code> 要多久內回 <span class="b wait">⏸</span> <span class="b ac">新</span></h3>
+<p><strong>推薦：介面不寫死數字；介面定義的 <code>description</code> 給一個建議值 1 秒</strong>，看的人可以自己定更嚴或更鬆。跟這頁的「活著不等於會回」是同一件事。</p>
+<details><summary>選項與後果</summary>
+<p>11-25 你說忙的 proc「至少留個thread/coroutine，定期回覆相關請求」；11-26 說時限內碰不到算不算不在「就各自決定」。</p>
+<div class="tw"><table>
+<tr><th>選項</th><th>後果</th></tr>
+<tr><td>甲（推薦）：不寫死，給建議值 1 秒</td><td>合「就各自決定」；不同的人對同一隻可能一個說卡住、一個說沒有（各自記在自己的 <code>odecl</code>）</td></tr>
+<tr><td>乙：寫死（例 1 秒內一定要回）</td><td>大家判法一致；機器很忙時（這台 load 常到 11）好的 agent 也會被判成壞的</td></tr>
+<tr><td>丙：完全不提時限</td><td>最少；A3 那句「忙也要答」沒有辦法檢查</td></tr>
+</table></div>
+<p>量到的參考：socket 直接 <code>ctl state</code> 0.35～1.67 ms；工具 <code>ctl state</code>（現在是 Python）46.2 ms。</p>
+</details>
+</div>
+
+<div class="q">
+<h3>第 8 題：動態只認「有一支活的行程」嗎 <span class="b wait">⏸</span></h3>
+<p><strong>推薦：是。</strong>動態＝<code>X/.aos/proc</code> 走得進一隻活的 <code>/proc/&lt;PID&gt;</code>；遠端服務、定時改的夾，要嘛給一支本機代理行程，要嘛當靜態的。</p>
+<details><summary>選項與後果</summary>
+<div class="tw"><table>
+<tr><th>選項</th><th>後果</th></tr>
+<tr><td>甲（推薦）：只認行程</td><td>規則一句話，1 次 stat；遠端的東西要多一支代理才算動態</td></tr>
+<tr><td>乙：另外開一種宣告（例 <code>decl/aos/dynamic</code>）給沒有行程的</td><td>遠端服務可以直接算；「活著沒」沒有統一的看法，各家自己定</td></tr>
+</table></div>
+<p>前例（修訂加的；沒有直接答案，偏向乙）：11-25 <code>attrs</code> 那次你的做法是讓它自己表明、「然後讓需求者自行決定行為」。推薦還是甲（規則簡單），但乙比較像你以前的選法。</p>
+</details>
+</div>
+
+<div class="q">
+<h3>第 6 題：能不能當 kernel，看哪裡 <span class="b wait">⏸</span></h3>
+<p><strong>推薦：看 <code>X/.aos/kernel/</code> 這個夾本身</strong>（agent、proc 也一樣看種類的名字）；集中的 <code>X/.aos/decl/aos/kernel</code> 可有可無。12-01 留下沒定的。</p>
+<details><summary>選項與後果</summary>
+<div class="tw"><table>
+<tr><th>選項</th><th>後果</th></tr>
+<tr><td>甲（推薦）：看種類的夾</td><td>1 次 stat；東西在就是在，不會「宣稱有、夾不在」；種類的必須不用一條一條寫 decl</td></tr>
+<tr><td>乙：看 <code>decl/aos/&lt;種類&gt;</code></td><td>所有宣稱都在一個地方列得出來；多擺一個檔，而且兩邊可能對不上</td></tr>
+</table></div>
+</details>
+</div>
+
+<details><summary>設計 agent 自己定、沒列成題的（也是【擬】）</summary>
+<ul>
+<li>daemon 不算五個介面之一：它是比較靠近 Linux 的那一種 kernel（你 11-27、11-29 定的），名冊是 kernel 的可選項 <code>K/.aos/kernel/procs/</code>。（修訂前寫的是「一隻 aos proc 加一個 <code>procs/</code> 夾」，那是 11-25 早上的舊圖。）</li>
+<li>這個帳號所有在跑的 aos proc 用 <code>ls $XDG_RUNTIME_DIR/aos/proc/</code> 就列得出來；要名字、要死因，才需要 kernel 的名冊。</li>
+<li><code>persists</code> 的位置寫在 <code>X/.aos/decl/aos/proc/persists</code>（一行路徑）；agent 的預設是工作區的 <code>.aos/agent/</code>。</li>
+<li>外來登記的 proc 服從到哪，寫在它自己的 <code>X/.aos/decl/aos/proc/obey</code>（例 <code>stop kill</code>）；kernel 登記前先對名字。</li>
+<li><code>kernel/procs_ctl</code> 的 <code>add</code> 帶名字：<code>add &lt;名字&gt; &lt;PID 或路徑&gt;</code>；權限寫 <code>-w-</code>（只能寫），不寫死是具名管道。</li>
+<li>被 <code>kill -9</code> 留下的 <code>P</code> 與連結：有 kernel 管的由 kernel 收，沒人管的下次同名起來時清。</li>
+</ul>
+</details>
+
+<p class="foot">其他頁：<a href="https://claude.ai/artifact/RbZR9QnQ2kc6zYZTjEj8qJ">00-總覽</a>、<a href="https://claude.ai/artifact/MtjYPRriHcMzTrA6iPq2Ur">01-agent</a>、<b>02-proc與kernel</b>、<a href="https://claude.ai/artifact/WqkEaK5q9KYyEmjjmgB52Q">03-元介面與介面的介面</a>、<a href="https://claude.ai/artifact/J2ipEKsaoopJc7zCjzcdMZ">04-待你定</a></p>
+
+</div>

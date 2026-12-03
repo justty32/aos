@@ -12,42 +12,29 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-02 22:5x 家機收工（main）——agent-sock-1202 修到第十輪；使用者「push。明天公司繼續」（12-03 早公司 pull 到這裡）
+## 2026-12-03 午（公司，eca-aos）——使用者一晚上的想法記下來、fable 擬五層介面、五頁 artifact；使用者下午忙，16:50 push
 
 **session 內授權**：
-- 使用者說「開工，但我們自己來」：這晚由 main 和它的子 agent 做，沒經 main-alt。是不是以後都這樣，他沒說。
-- 使用者說「好，去吧」：修第四次審查的七條。
-- 使用者說「push。明天公司繼續」：22:5x 推了。
+- 使用者（逐字）：「乾，公司的事情好多好忙，看起來暫時是沒辦法繼續了。先這樣吧，派fable去思考一下。然後依據這套，去幫我規劃好agent介面、kernel介面、aos proc介面、aos的元介面、aos的介面的介面。我真的沒時間了，一整個下午都得忙，去吧，下班前弄一弄，整理收拾後push，順便弄幾份artifact讓我看，圖多、只講結論、細節摺疊、白話，然後效能分析、檔案布局、使用方法等都要有。」「我就不管你了。麻煩你了。」
+- 他每半小時左右來看一下，**沒餘力做判斷**：只報進度，題目都收進待定那份。
+- 早上他說：記完想法後「整理收尾compact後，我會再把你切成fable，來討論」。
 
-**今晚做的（細節在 `proto9/experiments/agent-sock-1202/README.md` 的「第十輪」，main 筆記 `wf/ws/main/notes.md` 的「2026-12-02 晚」）**
+**今天做的（細節在 `proto8/thinking/2026-12/03/`，eca-aos 筆記「2026-12-03 早上」）**
 
-- **家機跑測試**：Python 3.14，另用 uv 的 3.12 再跑一次，`run.py`、`--e2e` 都過。
-  - 測試暫存夾不要設在很長的路徑下：socket 路徑上限 107 位元組。
-- **第四次審查**（fable，審第七～九輪合起來的程式）：高 0、中 3、低 14。
-- **第十輪 `74a5289e7`**：修了中 1～3、低 1、8、9、13，新測試在 `tests/test_fix_r10.py`。
-  - 中 1：3.13 以上停下時會刪掉工作區的 `./sock`，公司的 3.12 看不到。
-  - 3.14／3.12 各 203 項過。
-- **第五次審查**（fable，審第十輪的改動）：高 0、中 0、低 6，都沒修，列在 README 第十輪。
-  - 模型能用 shell 跑 `use/goal resume`，繞過 goal 上限。
-  - 存檔裡 hook 的 `timeout_s` 是 NaN 時，整個 agent 會卡死。這條屬於第四次審查還開著的低 2。
-
-**12-03 早公司（eca-aos，Opus 5.5）補記**：pull 到 528a1d110；公司 `localhost:4000` proxy 有開（模型清單有變，`chatgpt-gpt-6-luna` 還在不在沒查），可補跑 `real.py`／`real2.py`；發佈總覽頁用的 tmux `alt-agent-sock` 已不在，要重發得重開（`env -i`、`CLAUDE_CONFIG_DIR=~/.claude-alt`，cwd `~/.aos/scratch/agent-sock-1202/design/`，源檔在 repo `proto9/experiments/agent-sock-1202/docs/overview.html`，網址 Q6zYR42DPmrLBoktboTgAi）。repo 根的 `ls`（11-25 的 2 位元組檔）與 kb／templates 兩份筆記的未交改動不是 eca-aos 的，沒動。公司 push 16:50。
+- `一晚上的想法-1203.md`：三段原話，只記不評。
+- `五層介面規劃-1203.md`（fable 擬，**全【擬】**）：元介面管物件的 `.aos/` 怎麼擺、介面的介面管介面定義夾怎麼擺（不合併）；aos proc 必須只有 `X/.aos/proc` 走得進活的 `/proc/<PID>`；agent 必須 `X/.aos/agent/use/say` 能執行，主架構再加四樣（agent-sock-1202 幾乎已符合）；kernel 必須 `K/.aos/kernel/exec`；daemon 是 kernel 的一種，名冊在 `K/.aos/kernel/procs/`；狀態純文字「名稱: 值」為主、JSON 為副。
+- 中途發現沒給 fable 看 11-25 的 aos proc 草稿（`proto9/docs/01-aos-proc介面草稿.md`）→ 另派 fable 對照（`五層介面對照1125-1203.md`：嚴重 0、中 3、小 5、漏 10）→ 規劃已照改（頂端「12-03 下午修訂」）。
+- `五層介面待定-1203.md`：18 題，各附推薦與後果；前三：元介面與介面的介面的讀法與要不要分兩個、agent 掛在哪、agent 主架構必須幾樣。
+- 五頁 artifact（源檔 `proto9/docs/pages/interfaces-1203/`，網址在同夾 `urls.txt`）：00 總覽 RbZR9QnQ2kc6zYZTjEj8qJ、01 agent MtjYPRriHcMzTrA6iPq2Ur、02 proc 與 kernel LGsRsJPG7AieNHk11P1iMr、03 元介面與介面的介面 WqkEaK5q9KYyEmjjmgB52Q、04 待你定 J2ipEKsaoopJc7zCjzcdMZ。發佈用的是 tmux `alt-iface`（env -i、`CLAUDE_CONFIG_DIR=~/.claude-alt`，cwd `~/.aos/scratch/interfaces-1203/html/`）；改版就改那裡的 html，send-keys 請它重發同網址，再抄回 repo。
 
 **下次開工先做**
 
-1. 等使用者回話：
-   - 公司 17:05 那條的三件：別人存檔裡的 hook／tools 一起來就照用；沒在跑時工具放哪；第八、九輪的【擬】。
-   - 第一個 bob 要不要從「甲＝包舊的 aos agent」改用 agent-sock-1202。
-   - goal 上限要不要連 shell 繞過也擋（要能認得指令是不是自己的工具子行程發的）。
-2. 第四次審查其餘的低、第五次審查的低 6：還沒修，要修先問。
-3. 「agent 沒在跑的時候」（`away=`）還沒做。
-4. 真模型的 `real.py`／`real2.py` 這輪沒跑（家機沒有 proxy），公司有 `localhost:4000` 可以補跑。
+1. 使用者 compact 後切 fable 討論：從待定 18 題開始（04 那頁可照題號回，例「Q1: 照推薦」）。
+2. 之前就在等的（照舊）：別人存檔裡的 hook／tools 一起來就照用；沒在跑時工具放哪；第八、九輪【擬】；第一個 bob 要不要改用 agent-sock-1202；goal 上限要不要連 shell 繞過也擋。
+3. agent-sock-1202：第四次審查其餘的低、第五次審查的低 6 還沒修（要修先問）；`away=` 沒做；`real.py`／`real2.py` 沒補跑（公司 proxy 今天列的是 deepseek 系列，`chatgpt-gpt-6-luna` 在不在沒查）；舊總覽頁 Q6zYR42DPmrLBoktboTgAi 的 tmux `alt-agent-sock` 已不在。
 
-**仍開著（公司早上留下的，照舊）**
+**仍開著（照舊）**
 
-- 改名 7 條【擬】。
-- core 的兩題。
-- 家機要跑 aos-daemon 全套＋pack、scenario、kernel-exec、pi-pack、mini-sandbox。
-- 12-01 thinking 的 16 處 spec 改動。
-- `proto8/kernels/README.md:12` 的舊名。
+- 改名 7 條【擬】；core 的兩題；家機要跑 aos-daemon 全套＋pack、scenario、kernel-exec、pi-pack、mini-sandbox；12-01 thinking 的 16 處 spec 改動；`proto8/kernels/README.md:12` 的舊名。
+- repo 根的 `ls`（11-25 的 2 位元組檔）與 kb／templates 兩份筆記的未交改動不是 eca-aos 的，沒動。
 - 信箱沒有欠的信。

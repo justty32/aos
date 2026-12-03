@@ -1,0 +1,740 @@
+<title>agent 介面</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* 版面：單欄、手機直讀；每節 結論 → 圖 → 摺疊細節 */
+:root { --bg:#f7f6f2; --fg:#1d232a; --muted:#5b6670; --line:#d5d2c8; --card:#ffffff; --accent:#1f6f8b; --ok:#2e7d4f; --wait:#b26a00; --no:#b3261e; --code:#efece4;
+  --sans: -apple-system, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --mono: ui-monospace, Menlo, Consolas, monospace; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#15191d; --fg:#e6e3dc; --muted:#9aa5ae; --line:#333b42; --card:#1d2328; --accent:#5fb3cf; --ok:#6cc08b; --wait:#e0a040; --no:#f0857c; --code:#232a30; color-scheme: dark } }
+:root[data-theme="dark"] { --bg:#15191d; --fg:#e6e3dc; --muted:#9aa5ae; --line:#333b42; --card:#1d2328; --accent:#5fb3cf; --ok:#6cc08b; --wait:#e0a040; --no:#f0857c; --code:#232a30; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 16px; line-height: 1.7 }
+* { box-sizing: border-box }
+.wrap { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 24px }
+.inner { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 0 }
+h1 { font-size: 1.6rem; line-height: 1.3; margin: 0 0 .25rem; text-wrap: balance }
+h2 { font-size: 1.25rem; line-height: 1.35; margin: 2.4rem 0 .5rem; text-wrap: balance; padding-top: .6rem; border-top: 1px solid var(--line) }
+h3 { font-size: 1.05rem; margin: 1.6rem 0 .3rem; text-wrap: balance }
+p { margin: .5rem 0 }
+.sub { color: var(--muted); font-size: 14px; margin: 0 0 1rem }
+.lead { background: var(--card); border-left: 5px solid var(--accent); padding: .8rem 1rem; border-radius: 4px; margin: .5rem 0 0 }
+.lead p { margin: .3rem 0 }
+.rev { background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--wait); padding: .5rem 1rem; border-radius: 4px; margin: .8rem 0 0; font-size: 15px }
+.rev ul { padding-left: 1.2rem; margin: .3rem 0 }
+.rev li { margin: .2rem 0 }
+.concl { font-weight: 700; margin: .3rem 0 .6rem }
+code, pre, .mono { font-family: var(--mono) }
+code { font-size: .9em; background: var(--code); padding: 0 .25em; border-radius: 3px; overflow-wrap: anywhere }
+pre { background: var(--code); padding: .75rem .9rem; border-radius: 6px; overflow-x: auto; font-size: 13.5px; line-height: 1.55; margin: .5rem 0 }
+pre code { background: none; padding: 0; overflow-wrap: normal }
+figure { margin: .8rem 0; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: .75rem .6rem .5rem }
+figure svg { width: 100%; height: auto; display: block }
+figcaption { color: var(--muted); font-size: 14px; margin-top: .4rem; padding: 0 .2rem }
+details { border: 1px solid var(--line); border-radius: 6px; padding: .4rem .8rem; margin: .6rem 0; background: var(--card) }
+details[open] { padding-bottom: .7rem }
+summary { cursor: pointer; color: var(--accent); font-weight: 600 }
+summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+details ul { padding-left: 1.2rem; margin: .4rem 0 }
+.tbl { overflow-x: auto; margin: .5rem 0 }
+table { border-collapse: collapse; font-size: 14px; width: 100%; font-variant-numeric: tabular-nums }
+th, td { text-align: left; vertical-align: top; padding: .35rem .5rem; border-bottom: 1px solid var(--line) }
+th { color: var(--muted); font-weight: 600; white-space: nowrap }
+.b { display: inline-block; font-size: 13px; line-height: 1.5; padding: 0 .4em; border: 1px solid currentColor; border-radius: 4px; white-space: nowrap; font-weight: 600; vertical-align: 1px }
+.ok { color: var(--ok) } .wait { color: var(--wait) } .run { color: var(--accent) } .no { color: var(--no) }
+.step { margin: 1.1rem 0 }
+.step .concl { margin-bottom: .2rem }
+.q { border: 1px solid var(--line); border-left: 4px solid var(--wait); border-radius: 6px; padding: .6rem .9rem; margin: .8rem 0; background: var(--card) }
+.q h3 { margin: 0 0 .3rem }
+.foot { margin-top: 2.5rem; padding-top: .8rem; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px }
+/* SVG */
+svg text { font-family: var(--sans); font-size: 13px; fill: var(--fg) }
+svg .s12 { font-size: 12px }
+svg .mono { font-family: var(--mono) }
+svg .mu { fill: var(--muted) }
+svg .bx { fill: var(--card); stroke: var(--line); stroke-width: 1.2 }
+svg .bxa { fill: var(--card); stroke: var(--accent); stroke-width: 1.6 }
+svg .bxw { fill: var(--card); stroke: var(--wait); stroke-width: 1.4; stroke-dasharray: 5 3 }
+svg .bxok { fill: var(--card); stroke: var(--ok); stroke-width: 1.4 }
+svg .fa { fill: var(--accent) }
+svg .onfa { fill: var(--card) }
+svg .ar { stroke: var(--muted); stroke-width: 1.4; fill: none }
+svg .ara { stroke: var(--accent); stroke-width: 1.6; fill: none }
+svg .arw { stroke: var(--wait); stroke-width: 1.4; fill: none; stroke-dasharray: 4 3 }
+svg .grid { stroke: var(--line); stroke-width: 1; fill: none }
+svg .tok { fill: var(--ok) } svg .twait { fill: var(--wait) } svg .tno { fill: var(--no) } svg .tacc { fill: var(--accent) }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto } }
+</style>
+
+<div class="wrap"><div class="inner">
+
+<h1>agent 介面</h1>
+<p class="sub">12-03（下午修訂） ｜ 來源：五層介面規劃-1203.md §4、§9、§10、§11；五層介面待定-1203.md 第 2～5、7、13、15、17 題 ｜ 設計 agent 擬，除了標「定」的都是 <span class="b wait">⏸【擬】</span></p>
+
+<div class="lead">
+<p><strong>一句話：</strong>agent 是一個你可以跟它說話的動態東西。<code>X/.aos/agent/use/say</code> 能執行，它就算 agent；要進 aos 的 agent 主架構，再加 <code>proc</code>、<code>ctl state</code>、<code>ctl stop</code>、名字與說明 <span class="b wait">⏸【擬】</span>。</p>
+<p>agent-sock-1202 幾乎都有了：要補五個連結與檔，加上狀態的純文字寫法；不用搬家。</p>
+</div>
+
+<div class="rev">
+<strong>12-03 下午修訂</strong>（拿 11-25～11-27 定過的事對了一遍；都是設計 agent 照「定」過的話挑的 <span class="b wait">⏸【擬】</span>）
+<ul>
+<li>狀態（<code>ctl state</code>、<code>state.out</code>、<code>running</code>）改成純文字一行一個「名稱: 值」（定，11-25）；JSON 是可選的第二份：<code>ctl state --json</code>、<code>state.json.out</code>、<code>running.json</code>。</li>
+<li>標準欄位帶 <code>aos_</code>：<code>aos_name</code>、<code>aos_pid</code>、<code>aos_started_at</code>；<code>stage</code>、<code>queue</code>、<code>proc_start</code> 不帶。</li>
+<li>A3 多兩條：忙時也要在時限內答、只從自己記憶答。可選多四樣：JSON 副本、<code>aos_ctl_*</code> 四行、<code>use/usage.out</code>、<code>use/mailbox/</code>；<code>away/spool</code> 堆的東西放 persists。</li>
+<li>名冊改叫 <code>K/.aos/kernel/procs/</code>（daemon 是 kernel 的一種）；<code>sock</code> 宣告內容拿掉 <code>/1</code>，寫明跟 11-25 socket 規則差兩處。新題：第 13、15、17 題。</li>
+</ul>
+</div>
+
+<!-- ============ 4.1 ============ -->
+<h2>它擺在哪</h2>
+<p class="concl">agent 的東西一律從 <code>X/.aos/agent/</code> 找起；<code>X</code> 是任何讓你找得到它的地方。<span class="b wait">⏸【擬】</span></p>
+<figure>
+<svg viewBox="0 0 380 330" role="img" aria-label="四種 X（工作區、自身 P、名冊的名字、同工作區第二隻）都走到 X/.aos/agent/，再看 use/say 能不能執行，能就是 agent">
+<defs><marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--muted)"/></marker></defs>
+<rect class="bx" x="6" y="10" width="86" height="50" rx="6"/>
+<text x="49" y="31" text-anchor="middle">工作區 W</text><text class="mono s12 mu" x="49" y="50" text-anchor="middle">~/proj-a</text>
+<rect class="bx" x="100" y="10" width="86" height="50" rx="6"/>
+<text x="143" y="31" text-anchor="middle">自身 P</text><text class="mono s12 mu" x="143" y="50" text-anchor="middle">proc/4300</text>
+<rect class="bx" x="194" y="10" width="86" height="50" rx="6"/>
+<text x="237" y="31" text-anchor="middle">名冊的名字</text><text class="mono s12 mu" x="237" y="50" text-anchor="middle">procs/alice</text>
+<rect class="bx" x="288" y="10" width="86" height="50" rx="6"/>
+<text x="331" y="31" text-anchor="middle">第二隻</text><text class="mono s12 mu" x="331" y="50" text-anchor="middle">agents/&lt;名&gt;</text>
+<line class="ar" x1="49" y1="60" x2="140" y2="97" marker-end="url(#m1)"/>
+<line class="ar" x1="143" y1="60" x2="172" y2="97" marker-end="url(#m1)"/>
+<line class="ar" x1="237" y1="60" x2="208" y2="97" marker-end="url(#m1)"/>
+<line class="ar" x1="331" y1="60" x2="240" y2="97" marker-end="url(#m1)"/>
+<rect class="bxa" x="90" y="100" width="200" height="40" rx="6"/>
+<text class="mono" x="190" y="125" text-anchor="middle">X/.aos/agent/</text>
+<line class="ar" x1="190" y1="140" x2="190" y2="167" marker-end="url(#m1)"/>
+<rect class="bx" x="60" y="170" width="260" height="40" rx="6"/>
+<text x="190" y="195" text-anchor="middle"><tspan class="mono">use/say</tspan> 碰得到、能執行？</text>
+<line class="ar" x1="190" y1="210" x2="190" y2="237" marker-end="url(#m1)"/>
+<text class="s12 mu" x="198" y="229">是</text>
+<rect class="fa" x="60" y="240" width="260" height="40" rx="6"/>
+<text class="onfa" x="190" y="265" text-anchor="middle">對你來說，它就是 agent（G5）</text>
+<rect class="bx" x="20" y="292" width="340" height="30" rx="6" style="stroke-dasharray:4 3"/>
+<text class="s12 mu" x="190" y="312" text-anchor="middle">kernel 同形：<tspan class="mono">K/.aos/kernel/exec</tspan> 能執行 → kernel</text>
+</svg>
+<figcaption>不管從哪裡找到它，都走到同一個 <code>.aos/agent/</code>，用同一條規則判斷。</figcaption>
+</figure>
+<details><summary>細節：四種 X、誰擺的</summary>
+<div class="tbl"><table>
+<tr><th>X 是</th><th>例</th><th>誰擺的</th></tr>
+<tr><td>它的工作區 <code>W</code></td><td><code>~/proj-a/.aos/agent/</code></td><td>agent 起來時（現有）</td></tr>
+<tr><td>它的 <code>P</code>（自身的 aos 那一半）</td><td><code>$XDG_RUNTIME_DIR/aos/proc/4300/.aos/agent/</code></td><td>agent 起來時 <span class="b wait">⏸【擬】要補</span></td></tr>
+<tr><td>名冊裡的一個名字</td><td><code>K/.aos/kernel/procs/alice</code>（指到 <code>P</code> 的連結，或 kernel 自己維護的真夾；6.6）</td><td>那個 kernel</td></tr>
+<tr><td>同一個工作區的第二隻</td><td><code>W/.aos/agents/&lt;名&gt;/</code></td><td>那一隻 <span class="b ok">✅ 定 12-02</span></td></tr>
+</table></div>
+<ul>
+<li>規則：<code>X/.aos/agent/use/say</code> 碰得到，<code>X</code> 對你來說就是 agent（G5，鴨子型別，定）。各人碰得到的不同，答案可以不同。</li>
+<li><code>P</code>＝一隻 proc 的 aos 那一半，預設 <code>$XDG_RUNTIME_DIR/aos/proc/&lt;PID&gt;/</code>；<code>W</code>＝agent 的工作區（它的 cwd）；<code>K</code>＝一個 kernel（daemon 也是一種 kernel，不另外給記號；修訂前的 <code>D/procs/</code> 不再有）。</li>
+<li>「從哪裡找起」是 open-questions 第 2 題，見本頁最後。</li>
+</ul>
+</details>
+
+<!-- ============ 4.2 ============ -->
+<h2>檔案布局</h2>
+<p class="concl">工作區只放三樣（<code>running</code>、<code>proc</code>、<code>use</code>；外加可選的 <code>running.json</code>）；給你用的東西全在 <code>use</code> 指過去的 <code>P</code>，擺好後整個不能寫。</p>
+<figure>
+<svg viewBox="0 0 380 400" role="img" aria-label="工作區的 use 連到 P，proc 連到 /proc/4300；P 裡有工具、投遞目標，.aos 底下要補三個連結，其中 .aos/proc 也連到 /proc/4300">
+<defs><marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--accent)"/></marker>
+<marker id="m2w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--wait)"/></marker></defs>
+<rect class="bx" x="10" y="8" width="320" height="80" rx="8"/>
+<text x="20" y="30">工作區 <tspan class="mono s12">~/proj-a/.aos/agent/</tspan></text>
+<text class="s12 mu" x="320" y="30" text-anchor="end">硬碟</text>
+<rect class="bx" x="20" y="44" width="80" height="28" rx="5"/><text class="mono s12" x="60" y="63" text-anchor="middle">running</text>
+<rect class="bxa" x="110" y="44" width="90" height="28" rx="5"/><text class="mono s12" x="155" y="63" text-anchor="middle">use →</text>
+<rect class="bxa" x="210" y="44" width="90" height="28" rx="5"/><text class="mono s12" x="255" y="63" text-anchor="middle">proc →</text>
+<path class="ara" d="M155,72 L155,126" marker-end="url(#m2)"/>
+<path class="ara" d="M300,58 L355,58 L355,372 L334,372" marker-end="url(#m2)"/>
+<rect class="bxa" x="10" y="130" width="320" height="176" rx="8"/>
+<text x="20" y="152">P <tspan class="mono s12">…/aos/proc/4300/</tspan></text>
+<text class="s12 mu" x="320" y="152" text-anchor="end">tmpfs，0500</text>
+<text class="s12" x="20" y="178"><tspan class="tacc">工具</tspan> <tspan class="mono">say ask ctl listen chat</tspan></text>
+<text class="s12 mono" x="52" y="196">state.out state.json.out history.out</text>
+<text class="s12" x="20" y="218"><tspan class="tacc">投遞</tspan> <tspan class="mono">say.in ctl.in sock</tspan></text>
+<text class="s12" x="20" y="240"><tspan class="tacc">看</tspan> <tspan class="mono">.aos/decl/aos/name、description…</tspan></text>
+<text class="s12 twait" x="20" y="262">.aos/ 底下要補（⏸【擬】）</text>
+<rect class="bxw" x="20" y="270" width="96" height="26" rx="5"/><text class="mono s12" x="68" y="288" text-anchor="middle">.aos/proc</text>
+<rect class="bxw" x="124" y="270" width="96" height="26" rx="5"/><text class="mono s12" x="172" y="288" text-anchor="middle">agent/use</text>
+<rect class="bxw" x="228" y="270" width="96" height="26" rx="5"/><text class="mono s12" x="276" y="288" text-anchor="middle">agent/proc</text>
+<path class="arw" d="M68,296 L68,352" marker-end="url(#m2w)"/>
+<text class="s12 mu" x="128" y="322">agent/use → ../..（指回 P）</text>
+<text class="s12 mu" x="128" y="340">agent/proc → ../proc</text>
+<rect class="bx" x="10" y="356" width="320" height="34" rx="8"/>
+<text x="20" y="378"><tspan class="mono">/proc/4300</tspan>　Linux 那一半</text>
+</svg>
+<figcaption>實線是現在就有的連結；虛線是要補的三個連結，補了之後 <code>X＝P</code> 時同一條規則也通。</figcaption>
+</figure>
+<p>完整的樹（右邊：怎麼用＝看／工具／投遞／走）：</p>
+<pre><code>X/.aos/agent/
+├── use  -&gt; P                走  給你用的全在這裡（定 12-02）
+├── proc -&gt; /proc/&lt;PID&gt;      走  活著才有（定 12-02）
+├── running                  看  純文字一行一個「名稱: 值」：
+│                                aos_name、aos_pid、aos_started_at、
+│                                proc_start；活著時被鎖著
+├── running.json             看  同一份資料的 JSON（可選的第二份）
+└── saved.jsonl              看  存過才有（實作的事，不在介面裡；
+                                 它就是這隻的 persists，見 6.2）
+
+P/                 （use 走進來的地方；擺好後整個不能寫）
+├── say            -r-x 工具  交給它一句話；印編號；送到就回
+├── ctl            -r-x 工具  state、stop（必須）；cancel、pause、
+│                             resume、save、load…（可選）
+├── ask            -r-x 工具  say 之後等到答案才回
+├── listen chat    -r-x 工具  等某一句的答案；一行一句對話
+├── state.out history.out
+│                  -r-x 工具  執行就印（定 12-02：.out 是執行的那種）；
+│                             state.out 印純文字「名稱: 值」
+├── state.json.out -r-x 工具  同一份狀態的 JSON（可選的第二份）
+├── say.in ctl.in  p-w- 投遞  具名管道，一行一則，不回（定 12-02）
+├── sock           srw- 投遞  連上去送一行 JSON {"op","args","stdin","cwd"}
+│                             同一條連線回一行 JSON
+└── .aos/
+    ├── proc -&gt; /proc/&lt;PID&gt;              走 （擬，補）
+    ├── agent/use -&gt; ../..
+    │   agent/proc -&gt; ../proc            走 （擬，補）
+    ├── decl/aos/name、description       看  （定，proto9 第 7、8 條）
+    ├── decl/aos/util/suffix/in、out     看  （定，第 44 條）
+    ├── decl/aos/agent/sock              看  （擬）內容一行：aos-agent-sock
+    │                                        （不帶版本號，見 8.2）
+    ├── decl/aos/agent/away/spool、save  看  方向定 12-02，名字擬
+    ├── decl/aos/proc/persists           看  （擬）要留的東西放哪，一行路徑
+    └── odecl/                           看  它自己對別人的看法</code></pre>
+
+<details><summary>細節：誰寫、一台機器上的例子（§10 agent 那部分）</summary>
+<ul>
+<li>全部是 agent 自己在起來時擺的，停的時候收掉。別人只讀、執行、往投遞目標寫。</li>
+<li><code>P</code> 擺好後是 0500，別人寫不進 <code>decl</code>（合「別人往 decl 寫檔不會讓個體多做什麼」）。</li>
+<li>哪一種用法看檔案權限（定，頂層第 2 條）：能執行＝工具；只能寫＝投遞目標；只能讀＝給你看的。</li>
+</ul>
+<p>例：一台機器上 alice（完整的）與 bob（最小的）：</p>
+<pre><code>/run/user/1000/aos/proc/
+├── 4300/                 agent alice（完整的）
+│   ├── say ask ctl listen chat state.out history.out   工具
+│   ├── say.in ctl.in sock                               投遞目標
+│   └── .aos/
+│       ├── proc -&gt; /proc/4300
+│       ├── agent/use -&gt; ../..   agent/proc -&gt; ../proc
+│       ├── decl/aos/name、description、util/suffix/in、out、
+│       │   agent/sock、proc/persists
+│       └── odecl/bob/at、decl/aos/agent、undecl/aos/agent/ask、trust
+└── 4400/                 agent bob（最小的）
+    ├── say  say.in
+    └── .aos/proc -&gt; /proc/4400   .aos/agent/use -&gt; ../..
+        .aos/agent/proc -&gt; ../proc
+
+~/proj-a/.aos/agent/      alice 的工作區（硬碟）
+├── running    proc -&gt; /proc/4300    use -&gt; /run/user/1000/aos/proc/4300
+└── saved.jsonl           存過才有；這個夾就是 alice 的 persists
+~/proj-b/.aos/agent/      bob 的工作區：proc、use（沒有 running、沒有存檔）</code></pre>
+<p>kernel k1（4200）的名冊只用連結：<code>4200/.aos/kernel/procs/alice -&gt; ../../../../4300</code>，所以 <code>K/.aos/kernel/procs/alice/.aos/agent/use/say</code> 也通（死了就查不到死因；要查得到，kernel 改用真夾，6.6）。</p>
+</details>
+
+<h3>狀態的寫法</h3>
+<p class="concl">純文字一行一個「名稱: 值」是標準（定，11-25）；JSON 是同一份資料的第二份，名字加 <code>.json</code>，可選。</p>
+<pre><code>$ $A/ctl state
+aos_name: alice
+aos_pid: 4300
+stage: idle
+queue: 0
+…
+$ $A/ctl state --json        # 可選的第二份
+{"aos_name":"alice","aos_pid":4300,"stage":"idle","queue":0,…}</code></pre>
+<details><summary>細節：原話、怎麼生出兩份、哪些帶 aos_</summary>
+<ul>
+<li>使用者 11-25：「state這塊9p已經有了，並且是非json，我覺得ctl也應該對應，也吃非json」。所以 <code>ctl state</code>、<code>state.out</code>、<code>running</code> 的標準寫法是純文字。</li>
+<li>兩份怎麼來：以程式裡的那個 struct 為主，生出 JSON，再把 JSON 攤平成純文字（巢狀的名稱用 <code>.</code> 接；使用者 11-25「以…struct定義為主，去衍伸出相應的json，再去衍伸出純文字版」）。</li>
+<li><code>aos_</code> 開頭的名稱是 aos 標準的，其餘 proc 自己用（定，11-25）。<code>aos_name</code>、<code>aos_pid</code>、<code>aos_started_at</code> 是 11-25 定的第一批標準行名；<code>stage</code>、<code>queue</code> 是 agent 自己的；<code>proc_start</code> 是 <code>/proc/&lt;PID&gt;/stat</code> 第 22 欄，防 PID 被重用用的，不是標準的。</li>
+<li>agent-sock-1202 現在只印 JSON，那是 12-02 照推薦做的，使用者沒有明說改掉 11-25 這條，所以這裡照 11-25；要不要反過來是第 13 題 <span class="b wait">⏸</span>。</li>
+</ul>
+</details>
+
+<h3><code>sock</code> 跟 11-25 的 socket 規則差兩處</h3>
+<p class="concl">一行一則、叫 <code>sock</code>、對面 PID 只記不擋，三點一致；回 JSON、收的一方不先開口，兩點不同。要不要補是第 17 題 <span class="b wait">⏸</span>。</p>
+<div class="tbl"><table>
+<tr><th></th><th>11-25 八點（「socket這塊我覺得OK」）</th><th>agent-sock-1202</th></tr>
+<tr><td>回什麼</td><td>一行 <code>ok</code> 或 <code>error 代號 原因</code></td><td class="wait">一行 JSON</td></tr>
+<tr><td>誰先開口</td><td>收的人先講一行，送的人看到才送</td><td class="wait">收的人不先開口</td></tr>
+<tr><td>一行一則、放自己夾裡叫 <code>sock</code>、對面 PID 只記不擋</td><td>是</td><td class="ok">一致</td></tr>
+</table></div>
+<details><summary>細節：先開口是為了什麼</summary>
+<ul>
+<li>出處：11-25 草稿第 10 節的八點，使用者「socket這塊我覺得OK」。</li>
+<li>「收的人先開口」用來認出對方被 Linux 暫停：那時連得上、寫得進去，但沒人在收。</li>
+</ul>
+</details>
+
+<!-- ============ 4.3 ============ -->
+<h2>必須與可選</h2>
+<p class="concl">只有 <code>say</code> 也算 agent；要進主架構再加四樣 <span class="b wait">⏸【擬】</span>，其中 <code>ctl state</code> 印純文字、忙時也要在時限內答。其他全是可選，有那個名字就是有，沒有就少那樣功能。</p>
+<figure>
+<svg viewBox="0 0 380 460" role="img" aria-label="左欄必須：A1 say 算 agent，A2 到 A5 進主架構，A3 純文字狀態且忙時也要答；右欄十五樣可選，其中四樣是下午修訂新加的">
+<text x="96" y="22" text-anchor="middle" style="font-weight:700">必須</text>
+<text x="284" y="22" text-anchor="middle" style="font-weight:700">可選</text>
+<rect class="fa" x="6" y="34" width="180" height="56" rx="6"/>
+<text class="onfa" x="16" y="56" style="font-weight:700">A1 <tspan class="mono">use/say</tspan> 能執行</text>
+<text class="onfa s12" x="16" y="78">→ 算是 agent</text>
+<text class="s12 twait" x="10" y="112">進主架構再加 ⏸【擬】</text>
+<rect class="bxa" x="6" y="120" width="180" height="44" rx="6"/>
+<text class="s12" x="14" y="138">A2 <tspan class="mono">proc</tspan> → /proc/&lt;PID&gt;</text>
+<text class="s12 mu" x="14" y="156">知道活著沒、能用 Linux 停</text>
+<rect class="bxa" x="6" y="170" width="180" height="62" rx="6"/>
+<text class="s12" x="14" y="188">A3 <tspan class="mono">ctl state</tspan> 純文字</text>
+<text class="s12 mu mono" x="14" y="206">aos_name aos_pid</text>
+<text class="s12 mu" x="14" y="224"><tspan class="mono">stage queue</tspan>；忙也要答</text>
+<rect class="bxa" x="6" y="238" width="180" height="44" rx="6"/>
+<text class="s12" x="14" y="256">A4 <tspan class="mono">ctl stop</tspan></text>
+<text class="s12 mu" x="14" y="274">收尾後結束，退出碼 0</text>
+<rect class="bxa" x="6" y="288" width="180" height="44" rx="6"/>
+<text class="s12" x="14" y="306">A5 名字＋說明</text>
+<text class="s12 mu" x="14" y="324">讀得到 name、description</text>
+<text class="s12 tok" x="10" y="356">✅ A1 A2 A4 A5 已有</text>
+<text class="s12 twait" x="10" y="376">⏸ A3 要補純文字</text>
+<text class="s12 mu" x="10" y="394">（agent-sock-1202）</text>
+<text class="s12 mu" x="10" y="436">右欄「新」＝下午修訂加的</text>
+<rect class="bx" x="194" y="34" width="180" height="24" rx="5"/><text class="s12 mono" x="202" y="51">ask</text>
+<rect class="bx" x="194" y="62" width="180" height="24" rx="5"/><text class="s12 mono" x="202" y="79">listen</text>
+<rect class="bx" x="194" y="90" width="180" height="24" rx="5"/><text class="s12 mono" x="202" y="107">say.in ctl.in</text>
+<rect class="bx" x="194" y="118" width="180" height="24" rx="5"/><text class="s12 mono" x="202" y="135">sock + decl/…/sock</text>
+<rect class="bx" x="194" y="146" width="180" height="24" rx="5"/><text class="s12 mono" x="202" y="163">state.out history.out</text>
+<rect class="bxa" x="194" y="174" width="180" height="24" rx="5"/><text class="s12" x="202" y="191">JSON 第二份（<tspan class="mono">.json</tspan>）<tspan class="twait"> 新</tspan></text>
+<rect class="bxa" x="194" y="202" width="180" height="24" rx="5"/><text class="s12" x="202" y="219">ctl 回饋 <tspan class="mono">aos_ctl_*</tspan> 四行<tspan class="twait"> 新</tspan></text>
+<rect class="bxa" x="194" y="230" width="180" height="24" rx="5"/><text class="s12 mono" x="202" y="247">use/usage.out<tspan class="twait"> 新</tspan></text>
+<rect class="bxa" x="194" y="258" width="180" height="24" rx="5"/><text class="s12 mono" x="202" y="275">use/mailbox/<tspan class="twait"> 新</tspan></text>
+<rect class="bx" x="194" y="286" width="180" height="24" rx="5"/><text class="s12 mono" x="202" y="303">ctl cancel pause resume</text>
+<rect class="bx" x="194" y="314" width="180" height="24" rx="5"/><text class="s12 mono" x="202" y="331">ctl save load autosave</text>
+<rect class="bx" x="194" y="342" width="180" height="24" rx="5"/><text class="s12" x="202" y="359"><tspan class="mono">away/spool save</tspan>→persists</text>
+<rect class="bx" x="194" y="370" width="180" height="24" rx="5"/><text class="s12" x="202" y="387"><tspan class="mono">running</tspan>（鎖著）</text>
+<rect class="bx" x="194" y="398" width="180" height="24" rx="5"/><text class="s12 mono" x="202" y="415">goal hook tools llm…</text>
+<rect class="bx" x="194" y="426" width="180" height="24" rx="5"/><text class="s12" x="202" y="443">a2a／http 入口</text>
+</svg>
+<figcaption>左邊是門檻：一樣算 agent，五樣進主架構；A3 要印純文字、忙時也要答。右邊每一樣少了只少那個功能，不影響進主架構。</figcaption>
+</figure>
+<p><strong>沒有的後果：</strong></p>
+<div class="tbl"><table>
+<tr><th>可選的</th><th>沒有的後果</th></tr>
+<tr><td><code>use/ask</code></td><td>別人拿不到答案，只能交話；要自己另外看結果</td></tr>
+<tr><td><code>use/listen</code></td><td>交了話之後沒辦法事後等那一句的答案</td></tr>
+<tr><td><code>say.in</code>、<code>ctl.in</code></td><td>每句話都要起一支程式（1.6～52 ms）；不能用 <code>echo &gt;</code>；高頻傳話很貴</td></tr>
+<tr><td><code>sock</code>＋<code>decl/aos/agent/sock</code></td><td>沒有不起程式又拿得到回覆的路；程式之間對話只能靠工具</td></tr>
+<tr><td><code>state.out</code>、<code>history.out</code></td><td>不能 <code>./history.out &gt;&gt; x.jsonl</code> 把東西導出去</td></tr>
+<tr><td>JSON 的第二份：<code>ctl state --json</code>、<code>state.json.out</code>、<code>running.json</code> <span class="b wait">新</span></td><td>程式要自己拆「名稱: 值」（一行一個，不難）；巢狀的資料只能看攤平的名稱</td></tr>
+<tr><td>ctl 的回饋四行，放在 <code>ctl state</code> 裡：<code>aos_ctl_cmd</code>、<code>aos_ctl_state</code>（<code>doing</code>／<code>done</code>／<code>failed</code>／<code>rejected</code>）、<code>aos_ctl_error</code>、<code>aos_ctl_count</code>（定，11-25） <span class="b wait">新</span></td><td>往 <code>ctl.in</code> 寫的人不知道自己那一道被收了、被拒了還是做失敗了；兩個人同時下指令時分不出誰的算數</td></tr>
+<tr><td>報 token 用量的檔（定可以有，11-25；名字【擬】<code>use/usage.out</code>，純文字「名稱: 值」） <span class="b wait">新</span></td><td>別人不知道這隻花了多少；要算只能自己去翻對話紀錄</td></tr>
+<tr><td>信箱夾 <code>use/mailbox/</code>（照 Maildir；定，11-25「兩種都做，各自選」） <span class="b wait">新</span></td><td>只能一行一則地收；收不了帶附件或很長的信</td></tr>
+<tr><td><code>ctl cancel／pause／resume</code></td><td>只能整隻停掉，停不了手上那一輪</td></tr>
+<tr><td><code>ctl save／load／autosave</code></td><td>當掉或停掉後整段對話沒了（定 12-02：預設不寫檔）</td></tr>
+<tr><td><code>away/spool</code>、<code>away/save</code>（要在定義裡開；堆的東西放 persists 那邊，不放 <code>P</code>，<code>P</code> 一停就沒了）</td><td>沒在跑時 <code>use</code> 是斷的：交話失敗、看不到任何東西</td></tr>
+<tr><td><code>running</code>（鎖著）</td><td>PID 被別的程式拿去用時，謹慎的人分不出來，只能不信</td></tr>
+<tr><td><code>goal</code>、<code>hook</code>、<code>tools</code>、<code>llm</code>、<code>system</code>、<code>context</code>、<code>compact</code>、<code>chat</code></td><td>各自那樣功能沒有；不影響進主架構</td></tr>
+<tr><td>a2a、http 的入口</td><td>只有同一台機器、碰得到這個路徑的人能用它</td></tr>
+</table></div>
+<details><summary>細節：A1～A5 的規矩、什麼要寫 decl</summary>
+<ul>
+<li><strong>A1</strong>：<code>say 字…</code>（沒有參數就讀 stdin）＝交一句話。退出碼 0＝收下了，不是做完了。</li>
+<li><strong>A2</strong>：<code>X/.aos/agent/proc</code> 活著時走得進 <code>/proc/&lt;PID&gt;</code>（就是 aos proc 介面）。要知道它活著沒、要能用 Linux 停它。</li>
+<li><strong>A3</strong>：<code>use/ctl state</code> 印純文字，一行一個「名稱: 值」，至少四行：<code>aos_name</code>、<code>aos_pid</code>（aos 標準的）、<code>stage</code>、<code>queue</code>（agent 自己的）。手上的事再久也要在時限內回。「看得到它在做什麼」（12-01 第九則 4「是的沒錯」）。</li>
+<li>A3 連帶兩條：<strong>忙的時候也要答得出來</strong>（定，11-25：「至少留個thread/coroutine，定期回覆相關請求」；時限多少沒定，第 15 題）。<strong>回答別人時只用自己記憶裡的東西</strong>，不在回答的那條線上去問別的 proc、也不去碰別人的夾（定，11-25 草稿第 8 節），不然兩隻互相問狀態會一起卡住；要問別人，放在做事的線上、帶期限。</li>
+<li>A1、A2、A4、A5 agent-sock-1202 都有了；A3 它有 <code>ctl state</code>，但只印 JSON、欄位叫 <code>name</code>、<code>pid</code>，要補純文字的寫法。</li>
+<li><strong>A4</strong>：<code>use/ctl stop</code>：收尾後結束，退出碼 0。「停得掉它」（同上）。</li>
+<li><strong>A5</strong>：<code>use/.aos/decl/aos/name</code>、<code>…/description</code> 讀得到。用它的多半是另一隻 agent，要讀說明才會用。</li>
+<li>A2～A5 依據 G7（定）：要進 aos 的主要架構，就必須有那個架構要的介面。哪幾樣是【擬】，見第 3 題。</li>
+<li>a2a、http 的入口：給它一個 unix 路徑再放進 <code>use/</code>。<code>away/spool</code>、<code>away/save</code> 要在定義裡開，堆的東西放 persists（agent 預設 <code>W/.aos/agent/</code>），不放 <code>P</code>。</li>
+<li>規則：<strong>能用名字和權限看出來的，不寫 decl</strong>（有 <code>use/ask</code> 而且能執行，就是有 <code>ask</code>）。<strong>名字說不出來的才寫 decl</strong>（<code>sock</code> 講什麼格式、沒在跑時怎麼辦、<code>.in</code>／<code>.out</code> 的約定）。</li>
+</ul>
+</details>
+
+<!-- ============ 4.4 ============ -->
+<h2>宣告、我的看法、現實</h2>
+<p class="concl">它宣稱的放在它自己的 <code>P</code> 裡；我對它的看法放在我自己的 <code>odecl</code>；現實沒有檔案，只能真的用一次。</p>
+<figure>
+<svg viewBox="0 0 380 340" role="img" aria-label="三個框：它自己宣稱的、我對它的看法、現實；宣稱先信可記進看法，現實驗完也寫進看法">
+<defs><marker id="m4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--muted)"/></marker></defs>
+<rect class="bx" x="10" y="10" width="360" height="84" rx="8"/>
+<text x="22" y="34" style="font-weight:700">① 它自己宣稱的</text>
+<text class="s12 mono" x="22" y="56">X/.aos/agent/use/.aos/decl/aos/…</text>
+<text class="s12 mu" x="22" y="78">只有它寫，做了才寫；讀：1 次 stat 或一個小檔</text>
+<line class="ar" x1="120" y1="94" x2="120" y2="124" marker-end="url(#m4)"/>
+<text class="s12 mu" x="130" y="114">先信（G8）</text>
+<rect class="bxa" x="10" y="128" width="360" height="84" rx="8"/>
+<text x="22" y="152" style="font-weight:700">② 我對它的看法 <tspan class="s12 twait" style="font-weight:400">⏸【擬】擺法</tspan></text>
+<text class="s12 mono" x="22" y="174">S/.aos/odecl/&lt;我給它的名字&gt;/</text>
+<text class="s12 mu" x="22" y="196">只有我寫：at、decl、undecl、trust</text>
+<line class="ar" x1="260" y1="246" x2="260" y2="216" marker-end="url(#m4)"/>
+<text class="s12 mu" x="270" y="236">驗完寫進來</text>
+<rect class="bx" x="10" y="250" width="360" height="84" rx="8" style="stroke-dasharray:5 3"/>
+<text x="22" y="274" style="font-weight:700">③ 現實</text>
+<text class="s12 mu" x="22" y="296">沒有檔案代表它，只能看它跑起來的樣子</text>
+<text class="s12 mu" x="22" y="318"><tspan class="mono">test -x …/say</tspan>、真的 say 一句、看 queue</text>
+</svg>
+<figcaption>三種認知分三個地方：別人說的、我認為的、真的跑起來的；只有前兩種有檔案。</figcaption>
+</figure>
+<details><summary>細節：例子、問「它有沒有」的順序、信任</summary>
+<ul>
+<li>認知三分是使用者 12-03 第 1 段的話（G4，定）：對方宣稱的在 <code>X/.aos/decl</code>；我自己認為的在 <code>S/.aos/odecl</code>；客觀現實沒有地方放。<code>odecl</code> 裡面怎麼擺是【擬】（第 5 題）。</li>
+<li>宣稱照「做了才寫」：定義（<code>--def</code>）說要做 → agent 起來做好 → 才擺出那個宣告檔。在 <code>P</code> 裡，就是使用者說的「通常是在他自己底下」。</li>
+<li>看法的例：alice 試過 bob 的 <code>ask</code> 會卡住，就記 <code>odecl/bob/undecl/aos/agent/ask</code>，以後不用它。</li>
+<li>現實：<code>test -x …/say</code>、真的 <code>say</code> 一句、看 <code>ctl state</code> 的 <code>queue</code> 有沒有加一。驗完的結果寫進自己的 <code>odecl</code>。</li>
+<li>問「Y 有沒有介面 I」的順序（【擬】，plan §5.3）：1. 我的 <code>odecl/&lt;Y&gt;/undecl/I</code> 在 → 沒有；2. 我的 <code>odecl/&lt;Y&gt;/decl/I</code> 在 → 有；3. Y 的鴨子名字或 <code>Y/.aos/decl/I</code> 在 → 它說有，先信；4. 都沒有 → 當作沒有，或直接試。</li>
+<li><code>trust</code> 一行三個字【擬】：<code>claimed</code>（只看過宣稱）、<code>checked &lt;時間&gt; &lt;備註&gt;</code>（親眼驗過）、<code>distrust &lt;理由&gt;</code>。不做數字的信任度。</li>
+<li>宣告了就被相信，出事自己擔（G8，定）。<code>P</code> 在記憶體檔案系統，agent 一停 <code>odecl</code> 就沒了，所以天生是「暫時相信」；要留下來，<code>ctl save</code> 時一起存進工作區（【擬】）。存進工作區時 <code>at</code> 不記帶 PID 的路徑，改記名字路（例 <code>procs/alice</code>，從 <code>AOS_ROOT</code> 或自己的 kernel 算起），沒有名字路就不存 <code>at</code>（【擬】，plan §5.3；使用者 11-25「我們會推薦盡量不要用pid，盡量用名字」）。</li>
+</ul>
+</details>
+
+<!-- ============ 4.5 ============ -->
+<h2>使用方法</h2>
+<p class="concl">起一隻，然後五步：認它、讀說明、用它、看與停、記下看法。前兩步各只是幾次 <code>stat</code> 或讀小檔。</p>
+<figure>
+<svg viewBox="0 0 380 360" role="img" aria-label="六個步驟由上到下，每步下面寫它的成本">
+<line x1="22" y1="26" x2="22" y2="324" style="stroke:var(--line);stroke-width:2"/>
+<circle cx="22" cy="26" r="13" class="fa"/><text class="onfa s12" x="22" y="30" text-anchor="middle">0</text>
+<text x="46" y="31">起一隻（cwd 就是工作區）</text>
+<text class="s12 mu" x="46" y="49">起來到能回 233 ms（中位數，量的）</text>
+<circle cx="22" cy="82" r="13" class="fa"/><text class="onfa s12" x="22" y="86" text-anchor="middle">1</text>
+<text x="46" y="87">是不是 agent、活著沒</text>
+<text class="s12 mu" x="46" y="105">各 1 次 stat，約 1.4～1.6 µs</text>
+<circle cx="22" cy="138" r="13" class="fa"/><text class="onfa s12" x="22" y="142" text-anchor="middle">2</text>
+<text x="46" y="143">它是誰、怎麼用</text>
+<text class="s12 mu" x="46" y="161">讀小檔 10.7 µs、列夾 3.9 µs</text>
+<circle cx="22" cy="194" r="13" class="fa"/><text class="onfa s12" x="22" y="198" text-anchor="middle">3</text>
+<text x="46" y="199">用它：say、say.in、ask、sock</text>
+<text class="s12 mu" x="46" y="217">不起程式：管道 0.2 ms、socket 0.35～5.2 ms</text>
+<text class="s12 mu" x="46" y="235">起 Python 工具：46～52 ms</text>
+<circle cx="22" cy="268" r="13" class="fa"/><text class="onfa s12" x="22" y="272" text-anchor="middle">4</text>
+<text x="46" y="273">看、停：ctl state、ctl stop</text>
+<text class="s12 mu" x="46" y="291">socket 0.35～1.67 ms；Python 工具 46.2 ms</text>
+<circle cx="22" cy="324" r="13" style="fill:var(--wait)"/><text class="onfa s12" x="22" y="328" text-anchor="middle">5</text>
+<text x="46" y="329">記下自己的看法（odecl）<tspan class="s12 twait">⏸【擬】</tspan></text>
+<text class="s12 mu" x="46" y="347">寫幾個小檔；之後查只要 2 次 stat（6.2 µs）</text>
+</svg>
+<figcaption>貴的只有「起一支程式」；認它、讀它都是微秒級。</figcaption>
+</figure>
+
+<div class="step">
+<p class="concl">0. 起一隻：在工作區裡跑 <code>agentd</code>。</p>
+<pre><code>cd ~/proj-a &amp;&amp; agentd --def ~/defs/alice.json &amp;</code></pre>
+</div>
+<div class="step">
+<p class="concl">1. 它是不是 agent、活著沒：各 1 次 stat。</p>
+<pre><code>test -x ~/proj-a/.aos/agent/use/say &amp;&amp; echo "agent"
+test -d ~/proj-a/.aos/agent/proc/   &amp;&amp; echo "alive"</code></pre>
+</div>
+<div class="step">
+<p class="concl">2. 它是誰、怎麼用：讀兩個小檔，列兩個夾。</p>
+<pre><code>A=~/proj-a/.aos/agent/use
+cat $A/.aos/decl/aos/name $A/.aos/decl/aos/description
+ls  $A                         # 有哪些工具與投遞目標
+ls  $A/.aos/decl/aos/agent/    # 名字說不出來的那些宣告</code></pre>
+</div>
+<div class="step">
+<p class="concl">3. 用它：工具、具名管道、socket 三種方式。</p>
+<pre><code>$A/say "run the tests later"            # 工具：印編號，馬上回
+echo "run the tests later" &gt; $A/say.in  # 投遞：不起程式，不回
+$A/ask "what is in this folder?"        # 工具：等到答案
+printf '{"op":"ctl","args":["state"]}\n' | nc -U $A/sock
+                                        # 投遞（socket），拿得到回覆</code></pre>
+</div>
+<div class="step">
+<p class="concl">4. 看它在做什麼、停它。狀態是純文字，要一欄用 <code>sed</code>，不用 <code>jq</code>。</p>
+<pre><code>$A/ctl state                            # 一行一個：
+# aos_name: alice
+# aos_pid: 4300
+# stage: idle
+# queue: 0 …
+$A/ctl state --json                     # 第二份（可選）：
+# {"aos_name":"alice","aos_pid":4300,"stage":"idle","queue":0,…}
+$A/ctl state | sed -n 's/^queue: //p'   # 只要一欄，不用 jq
+cat ~/proj-a/.aos/agent/proc/status     # Linux 那一半
+$A/ctl stop
+# 或 kill "$(basename "$(readlink ~/proj-a/.aos/agent/proc)")"</code></pre>
+</div>
+<div class="step">
+<p class="concl">5. 記下自己的看法（我是 bob，我的自身在 <code>$AOS_SELF</code>）。<span class="b wait">⏸【擬】</span></p>
+<pre><code>mkdir -p $AOS_SELF/.aos/odecl/alice/decl/aos/agent
+readlink -f $A &gt; $AOS_SELF/.aos/odecl/alice/at
+                     # 帶 PID 的路徑，只在這次活著時有用（5.3）
+date -u +"checked %FT%TZ say+ask worked" &gt; $AOS_SELF/.aos/odecl/alice/trust</code></pre>
+</div>
+<details><summary>細節：四種用法、退出碼</summary>
+<ul>
+<li>用一個物件的方式（定，<code>spec/concept.md</code>）只有寫入、執行、讀取並做事；上面每一行是其中一種：<strong>看</strong>、<strong>工具</strong>（你執行，在你這邊跑）、<strong>投遞</strong>（你寫進去，對方做）、<strong>走</strong>（資料夾或連結）。</li>
+<li>工具的退出碼【擬】：0 收下、2 用法錯、3 agent 沒在跑（沿用 agent-sock-1202）。</li>
+<li>謹慎一點、防 PID 被重用（plan §6.4，aos proc 的例子）：<code>running</code> 也是純文字，一樣用 <code>sed</code> 拿一欄。
+<pre><code>[ "$(cut -d' ' -f22 X/.aos/proc/stat)" = "$(sed -n 's/^proc_start: //p' X/.aos/running)" ] &amp;&amp; echo "same process"
+flock -n X/.aos/running true || echo "held: alive"</code></pre></li>
+<li><code>AOS_SELF</code> 是【擬】（第 7 題）：誰起它誰設；agent 沒設時預設是自己的 <code>P</code>。模型在 shell 工具裡也拿得到，可以自己 <code>ls $AOS_SELF/.aos/odecl/</code>。</li>
+</ul>
+</details>
+
+<!-- ============ 4.6 ============ -->
+<h2>效能</h2>
+<p class="concl">貴的只有起一支程式。現在的工具是 Python，一次約 46～52 ms；不起程式的 socket 與管道在 0.2～5.2 ms；換成 sh 的 <code>say</code> 估約 2 ms。</p>
+<figure>
+<svg viewBox="0 0 380 324" role="img" aria-label="長條圖：傳一句話各條路的時間，Python 工具約 46 到 52 毫秒，socket 與管道都在 5.2 毫秒以下，sh 工具估約 2 毫秒">
+<rect x="10" y="6" width="14" height="10" class="fa"/><text class="s12 mu" x="30" y="16">量的</text>
+<rect x="80" y="6" width="14" height="10" style="fill:var(--bg);stroke:var(--wait);stroke-dasharray:3 2"/><text class="s12 mu" x="100" y="16">估的</text>
+<line class="grid" x1="10" y1="30" x2="10" y2="292"/><line class="grid" x1="70" y1="30" x2="70" y2="292"/><line class="grid" x1="130" y1="30" x2="130" y2="292"/><line class="grid" x1="190" y1="30" x2="190" y2="292"/><line class="grid" x1="250" y1="30" x2="250" y2="292"/><line class="grid" x1="310" y1="30" x2="310" y2="292"/>
+<text class="s12" x="10" y="42">工具 ask（現在是 Python 的 client.py）</text>
+<rect class="fa" x="10" y="48" width="312.6" height="16"/><text class="s12" x="326" y="61">52.1</text>
+<text class="s12" x="10" y="86">工具 ctl state（同上）</text>
+<rect class="fa" x="10" y="92" width="277.2" height="16"/><text class="s12" x="291" y="105">46.2</text>
+<text class="s12" x="10" y="130">工具 say 換成 sh ⏸【估】</text>
+<rect x="10" y="136" width="12" height="16" style="fill:var(--bg);stroke:var(--wait);stroke-dasharray:3 2;stroke-width:1.4"/><text class="s12" x="26" y="149">約 2（起 sh 1.6＋一次寫入）</text>
+<text class="s12" x="10" y="174">socket 直接 ask</text>
+<rect class="fa" x="10" y="180" width="31.2" height="16"/><text class="s12" x="45" y="193">5.2（問假腦佔大半）</text>
+<text class="s12" x="10" y="218">socket 直接 ctl state</text>
+<rect class="fa" x="12.1" y="224" width="7.9" height="16"/><text class="s12" x="24" y="237">0.35～1.67</text>
+<text class="s12" x="10" y="262">具名管道 say.in（不回）</text>
+<rect class="fa" x="10" y="268" width="2" height="16"/><text class="s12" x="16" y="281">寫入 0.2；到這一輪開始 0.93</text>
+<line x1="10" y1="292" x2="372" y2="292" style="stroke:var(--muted);stroke-width:1"/>
+<text class="s12 mu" x="10" y="308" text-anchor="middle">0</text><text class="s12 mu" x="70" y="308" text-anchor="middle">10</text><text class="s12 mu" x="130" y="308" text-anchor="middle">20</text><text class="s12 mu" x="190" y="308" text-anchor="middle">30</text><text class="s12 mu" x="250" y="308" text-anchor="middle">40</text><text class="s12 mu" x="310" y="308" text-anchor="middle">50</text>
+<text class="s12 mu" x="372" y="308" text-anchor="end">ms</text>
+</svg>
+<figcaption>工具比 socket 慢約 45 ms，幾乎全是起 Python；把 <code>say</code> 換成 sh 或 C 是最值得做的一刀。</figcaption>
+</figure>
+
+<p><strong>常駐的 agent 比舊的 fsm agent（量的）：</strong></p>
+<div class="tbl"><table>
+<tr><th>項目</th><th>舊的 fsm agent</th><th>常駐的 socket agent</th></tr>
+<tr><td>處理一句話（2 次問腦＋1 次工具）的檔案動作</td><td>約 145 個</td><td>0 個（inotify 0 事件、write_bytes 0）</td></tr>
+<tr><td>閒著</td><td>每秒起 2.5 次程式，每拍開約 50 個檔</td><td>CPU 0 ns、1 條執行緒、起 0 支程式</td></tr>
+<tr><td>起來到能回</td><td>—</td><td>233 ms（中位數）</td></tr>
+<tr><td>常駐記憶體</td><td>—</td><td>約 24 MiB，聊 50 輪後 24.2 MiB</td></tr>
+<tr><td>一次 <code>ctl save</code></td><td>—</td><td>1 次換檔（6 個 inotify 事件）</td></tr>
+</table></div>
+
+<p><strong>分辨與發現幾乎免費（量的，今天）：</strong></p>
+<div class="tbl"><table>
+<tr><th>動作</th><th>時間</th></tr>
+<tr><td><code>stat</code> 一個在的檔</td><td>1.4 µs</td></tr>
+<tr><td><code>stat</code> 一個不在的檔</td><td>2.7 µs</td></tr>
+<tr><td><code>access(X_OK)</code></td><td>0.7 µs</td></tr>
+<tr><td>經 <code>proc</code> 連結 <code>stat</code></td><td>1.6 µs</td></tr>
+<tr><td>讀一個小宣告檔</td><td>10.7 µs</td></tr>
+<tr><td>列一個 decl 夾</td><td>3.9 µs</td></tr>
+<tr><td>讀 <code>/proc/&lt;PID&gt;/stat</code></td><td>15 µs</td></tr>
+<tr><td>起 <code>python3 -c pass</code>／<code>sh -c :</code>／<code>/bin/true</code></td><td>29 ms／1.6 ms／1.8 ms</td></tr>
+</table></div>
+
+<details><summary>細節：在哪量的、固定成本、沒選的做法</summary>
+<ul>
+<li>傳話與常駐的數字：agent-sock-1202 第六、九輪，公司這台，假的模型端點，load 約 11；舊 fsm agent 的數字是 12-02 早上同一台量的。</li>
+<li>stat 那張表：今天在 tmpfs 上用 Python 迴圈量的，含直譯器本身約 0.3 µs。</li>
+<li>唯一估的：<code>say</code> 換成 sh 或 C 一次約 2 ms【估：起 sh 1.6 ms 加一次寫入】。</li>
+<li>各路「agent 沒在跑時」：工具不在 → 失敗；socket 連不上 → 馬上失敗；管道不在 → 失敗。只有工具與 socket 拿得到回覆，管道不能。</li>
+<li>高頻的（agent 對 agent）走 <code>say.in</code> 或 <code>sock</code>，每次 0 支程式。這就是它們列在可選、而「沒有的後果」寫「很貴」的原因。</li>
+<li>介面本身的固定成本：起來時在工作區擺 3 樣（<code>running</code>、<code>proc</code>、<code>use</code>；在硬碟上）、在 <code>P</code> 擺約 20 樣（tmpfs，不碰硬碟）；【擬】要補的 5 樣都在 tmpfs。停的時候刪掉。做事時 0。</li>
+<li>沒選的做法：普通檔＋inotify（沒在跑也寫得進去，適合 <code>away/spool</code>；沒量過）；FUSE（同一個名字能又寫又執行、寫錯當場報錯；每次開檔 3～6 µs，11-29 量的；這台缺開發套件，12-02 定先不做）。</li>
+</ul>
+</details>
+
+<!-- ============ §9 ============ -->
+<h2>agent-sock-1202 還差多少</h2>
+<p class="concl">A1、A2、A4、A5 都有了；A3 要改印純文字（欄位改叫 <code>aos_name</code>、<code>aos_pid</code>，現在的 JSON 搬去第二份）。另補 <code>P</code> 裡三個連結、兩個宣告檔、<code>AOS_SELF</code>，以及把 <code>say</code> 換成 sh 或 C。不用搬家。<span class="b wait">⏸【擬】</span></p>
+<figure>
+<svg viewBox="0 0 380 470" role="img" aria-label="左欄已經有的五項，其中 A3 只印 JSON；右欄要補的九項，最下面兩項是下午修訂多的狀態純文字與 JSON 第二份">
+<text class="tok" x="96" y="22" text-anchor="middle" style="font-weight:700">已經有 ✅</text>
+<text class="twait" x="284" y="22" text-anchor="middle" style="font-weight:700">要補 ⏸【擬】</text>
+<rect class="bxok" x="6" y="34" width="180" height="44" rx="6"/>
+<text class="s12" x="14" y="52">A1 A2 A4 A5</text><text class="s12 mu" x="14" y="70">say、proc、stop、名字說明</text>
+<rect class="bxw" x="6" y="84" width="180" height="44" rx="6"/>
+<text class="s12" x="14" y="102">A3 <tspan class="mono">ctl state</tspan> 有</text><text class="s12 twait" x="14" y="120">但只印 JSON、叫 name pid</text>
+<rect class="bxok" x="6" y="134" width="180" height="44" rx="6"/>
+<text class="s12 mono" x="14" y="152">W/.aos/agent/</text><text class="s12 mu mono" x="14" y="170">running proc use</text>
+<rect class="bxok" x="6" y="184" width="180" height="44" rx="6"/>
+<text class="s12" x="14" y="202"><tspan class="mono">P</tspan> 的工具</text><text class="s12 mu" x="14" y="220">與投遞目標</text>
+<rect class="bxok" x="6" y="234" width="180" height="44" rx="6"/>
+<text class="s12 mono" x="14" y="252">decl/aos/name、</text><text class="s12 mu" x="14" y="270">description、util/suffix</text>
+<rect class="bxw" x="194" y="34" width="180" height="28" rx="5"/><text class="s12 mono" x="202" y="53">P/.aos/proc</text>
+<rect class="bxw" x="194" y="68" width="180" height="28" rx="5"/><text class="s12 mono" x="202" y="87">P/.aos/agent/use</text>
+<rect class="bxw" x="194" y="102" width="180" height="28" rx="5"/><text class="s12 mono" x="202" y="121">P/.aos/agent/proc</text>
+<rect class="bxw" x="194" y="136" width="180" height="28" rx="5"/><text class="s12 mono" x="202" y="155">decl/aos/agent/sock</text>
+<rect class="bxw" x="194" y="170" width="180" height="28" rx="5"/><text class="s12 mono" x="202" y="189">decl/aos/proc/persists</text>
+<rect class="bxw" x="194" y="204" width="180" height="44" rx="5"/><text class="s12 mono" x="202" y="222">AOS_SELF</text><text class="s12 mu" x="202" y="240">放進 shell 工具的環境</text>
+<rect class="bxw" x="194" y="254" width="180" height="44" rx="5"/><text class="s12" x="202" y="272"><tspan class="mono">say</tspan> 換成 sh 或 C</text><text class="s12 mu" x="202" y="290">省約 45 ms</text>
+<text class="s12 twait" x="202" y="322">修訂後多的</text>
+<rect class="bxw" x="194" y="330" width="180" height="44" rx="5"/><text class="s12" x="202" y="348">狀態改純文字「名稱: 值」</text><text class="s12 mu" x="202" y="366">改叫 <tspan class="mono">aos_name</tspan>、<tspan class="mono">aos_pid</tspan></text>
+<rect class="bxw" x="194" y="380" width="180" height="80" rx="5"/><text class="s12" x="202" y="398">現在的 JSON 搬去第二份</text><text class="s12 mu mono" x="202" y="416">ctl state --json</text><text class="s12 mu mono" x="202" y="434">state.json.out</text><text class="s12 mu mono" x="202" y="452">running.json</text>
+<text class="s12 mu" x="10" y="306">要補的連結與檔</text>
+<text class="s12 mu" x="10" y="324">都在 tmpfs</text>
+<text class="s12 mu" x="10" y="352">狀態三處：<tspan class="mono">ctl state</tspan>、</text>
+<text class="s12 mu" x="10" y="370"><tspan class="mono">state.out</tspan>、<tspan class="mono">running</tspan></text>
+</svg>
+<figcaption>左邊不用動（A3 除外）；右邊前五樣是加檔與連結，接著是環境變數與換工具的寫法，最下面兩樣是修訂後多的：狀態改成純文字為主。</figcaption>
+</figure>
+<details><summary>細節：§9 原表（agent-sock-1202 那一列）</summary>
+<ul>
+<li>已經符合：A1、A2、A4、A5；<code>W/.aos/agent/{running,proc,use}</code>；<code>P</code> 的工具、投遞目標、<code>decl/aos/name、description、util/suffix</code>。</li>
+<li>要補的（【擬】）：<code>P/.aos/proc</code>；<code>P/.aos/agent/use</code>、<code>P/.aos/agent/proc</code>（三個連結）；<code>decl/aos/agent/sock</code>；<code>AOS_SELF</code> 放進 shell 工具的環境；<code>say</code> 工具換成 sh 或 C（省約 45 ms）。</li>
+<li><strong>修訂後多的</strong>：<code>ctl state</code>、<code>state.out</code>、<code>running</code> 改印純文字「名稱: 值」，<code>name</code>、<code>pid</code> 改叫 <code>aos_name</code>、<code>aos_pid</code>，現在的 JSON 搬到 <code>ctl state --json</code>、<code>state.json.out</code>、<code>running.json</code>；<code>decl/aos/proc/persists</code>（一行 <code>W/.aos/agent/</code> 的路徑）。</li>
+<li>plan §0 第 3 條：agent 介面幾乎就是 agent-sock-1202 已經做出來的樣子，要補的是五個連結與檔，加上狀態的純文字寫法。不用搬家。</li>
+<li>跟 agent 有關、全部還沒有程式的：<code>odecl</code>（沒有任何程式在寫或讀）；<code>iface/aos/agent/</code> 定義；<code>aos-check</code>。</li>
+</ul>
+</details>
+
+<!-- ============ §11 ============ -->
+<h2>最小的 agent</h2>
+<p class="concl">十行 sh 就有 A1（<code>say</code>）與 A2（<code>proc</code>）：算是 agent、是 aos proc；還沒進主架構。</p>
+<figure>
+<svg viewBox="0 0 380 270" role="img" aria-label="最小的 agent 擺出三樣東西，A1 A2 有，A3 到 A5 沒有">
+<text x="10" y="20" style="font-weight:700">它擺出的三樣</text>
+<rect class="bxa" x="10" y="30" width="114" height="44" rx="6"/><text class="s12 mono" x="67" y="49" text-anchor="middle">use/say</text><text class="s12 mu" x="67" y="66" text-anchor="middle">sh 工具</text>
+<rect class="bxa" x="132" y="30" width="114" height="44" rx="6"/><text class="s12 mono" x="189" y="49" text-anchor="middle">use/say.in</text><text class="s12 mu" x="189" y="66" text-anchor="middle">fifo，600</text>
+<rect class="bxa" x="254" y="30" width="116" height="44" rx="6"/><text class="s12 mono" x="312" y="49" text-anchor="middle">proc</text><text class="s12 mu mono" x="312" y="66" text-anchor="middle">→ /proc/$$</text>
+<text x="10" y="104" style="font-weight:700">對照必須的五樣</text>
+<text class="s12 tok" x="10" y="130">✓</text><text class="s12" x="30" y="130">A1 say</text><text class="s12 mu" x="150" y="130">有 → 算是 agent</text>
+<text class="s12 tok" x="10" y="156">✓</text><text class="s12" x="30" y="156">A2 proc</text><text class="s12 mu" x="150" y="156">有 → 是 aos proc</text>
+<text class="s12 tno" x="10" y="182">✗</text><text class="s12" x="30" y="182">A3 ctl state</text><text class="s12 mu" x="150" y="182">看不到它忙不忙</text>
+<text class="s12 tno" x="10" y="208">✗</text><text class="s12" x="30" y="208">A4 ctl stop</text><text class="s12 mu" x="150" y="208">只能用 kill 停</text>
+<text class="s12 tno" x="10" y="234">✗</text><text class="s12" x="30" y="234">A5 名字與說明</text><text class="s12 mu" x="150" y="234">別的 agent 讀不到怎麼用它</text>
+<line x1="10" y1="252" x2="370" y2="252" style="stroke:var(--line)"/>
+<text class="s12 mu" x="10" y="266">今天在這台試過：say 與 echo &gt; say.in 都送得到</text>
+</svg>
+<figcaption>前兩樣有了就是 agent；缺的三樣決定它進不進得了主架構。</figcaption>
+</figure>
+<details><summary>程式（10 行 sh）</summary>
+<pre><code>#!/bin/sh
+# smallest agent: one tool, one delivery target, one proc link
+A="$(dirname "$0")/.aos/agent"; U="$A/use"; mkdir -p "$U"
+mkfifo -m 600 "$U/say.in"
+printf '#!/bin/sh\nprintf "%%s\\n" "$*" &gt; "$(dirname "$0")/say.in"\n' &gt; "$U/say"; chmod 500 "$U/say"
+ln -sfn "/proc/$$" "$A/proc"
+trap 'rm -f "$A/proc" "$U/say.in" "$U/say"; exit 0' TERM INT
+while :; do
+  while IFS= read -r line; do echo "heard: $line"; done &lt; "$U/say.in"
+done 2&gt;/dev/null</code></pre>
+<ul>
+<li>今天在這台試過：<code>say</code> 與 <code>echo &gt; say.in</code> 都送得到，<code>kill</code> 之後三樣都收掉。</li>
+<li>少 A3～A5 的後果：管 agent 的程式看不到它忙不忙，只能用 <code>kill</code> 停，別的 agent 讀不到怎麼用它。要進主架構，第 3 題的甲說最小的 agent 要多寫約 20 行。</li>
+<li>這個 <code>say</code> 是 sh 寫的，一次約 2 ms【估】；不用常駐的 Python。</li>
+<li>上面的 sh 只是示意，沒寫進 repo。</li>
+</ul>
+</details>
+
+<!-- ============ 待定 ============ -->
+<h2>跟 agent 有關、等你定的</h2>
+<p class="concl">八題（第 2～5、7 題，加上下午新的第 13、15、17 題）與幾件小事；都照推薦的話，agent-sock-1202 只要補上面那幾樣。</p>
+
+<div class="q">
+<h3>第 2 題：agent 的東西從哪裡找起 <span class="b wait">⏸</span></h3>
+<p><strong>推薦：一律從 <code>X/.aos/agent/</code> 找起</strong>；<code>P</code> 自己補兩個指回自己的連結，宣告放在 <code>use/.aos/decl/aos/agent/…</code>。</p>
+<details><summary>各選項的後果</summary>
+<div class="tbl"><table>
+<tr><th>選項</th><th>後果</th></tr>
+<tr><td>甲（推薦）：<code>X/.aos/agent/…</code></td><td>跟 kernel 的 <code>K/.aos/kernel/…</code> 同形；agent-sock-1202 不用搬，只補三個連結；路徑比較長（<code>X/.aos/agent/use/.aos/decl/aos/agent/sock</code>）</td></tr>
+<tr><td>乙：直接攤在 <code>P</code> 上，工作區的 <code>.aos/agent/</code> 只是捷徑</td><td>路徑短；但「工作區算不算 agent」要另外講，分辨的規則變兩條</td></tr>
+<tr><td>丙：宣告改放 <code>X/.aos/agent/decl/…</code></td><td>最對稱；要在硬碟上的工作區多擺檔，或多一個連結；現有的 <code>decl/aos/name</code> 要搬</td></tr>
+</table></div>
+</details>
+</div>
+
+<div class="q">
+<h3>第 3 題：要進主架構，「必須」是哪幾樣 <span class="b wait">⏸</span></h3>
+<p><strong>推薦：五樣</strong>：<code>say</code>（工具）、<code>proc</code>、<code>ctl state</code>、<code>ctl stop</code>、名字與說明。只有 <code>say</code> 的也算 agent，但不算進主架構。</p>
+<details><summary>各選項的後果</summary>
+<div class="tbl"><table>
+<tr><th>選項</th><th>後果</th></tr>
+<tr><td>甲（推薦）：五樣</td><td>管 agent 的程式一定看得到忙不忙、停得掉、知道是誰；最小的 agent 要多寫約 20 行才進得來</td></tr>
+<tr><td>乙：只要 <code>say</code></td><td>門檻最低；主架構裡的程式每用一樣都要先看有沒有，寫起來到處是分支</td></tr>
+<tr><td>丙：再加 <code>ask</code> 或 <code>sock</code></td><td>agent 之間一定能問答；門檻更高，純收話的（例如只記東西的）進不來</td></tr>
+</table></div>
+<p>同方向的話（不是答案）：你 11-25 晚說過「你如果不提供，其實daemon也可以管理，不過手段就會很粗糙」——支持「只有 <code>say</code> 也算 agent，但不進主架構」這種分兩級的寫法。</p>
+</details>
+</div>
+
+<div class="q">
+<h3>第 4 題：<code>say</code> 的必須是工具，還是投遞目標 <span class="b wait">⏸</span></h3>
+<p><strong>推薦：工具 <code>say</code>（能執行）</strong>；<code>say.in</code>、<code>sock</code> 列可選。</p>
+<details><summary>各選項的後果</summary>
+<div class="tbl"><table>
+<tr><th>選項</th><th>後果</th></tr>
+<tr><td>甲（推薦）：工具</td><td>後面用什麼送（管道、socket、http、a2a）都包在工具裡，叫的人不用知道；有退出碼；每次起一支程式（sh 約 2 ms、現在的 Python 約 46 ms）；叫的人要信它的程式</td></tr>
+<tr><td>乙：投遞目標 <code>say.in</code></td><td>每次 0 支程式（寫入 0.2 ms）；沒有退出碼、agent 沒在跑時寫的人可能卡住；socket 型的不能用 <code>echo</code></td></tr>
+<tr><td>丙：兩個擇一都算</td><td>最自由；叫的人要寫兩種走法</td></tr>
+</table></div>
+</details>
+</div>
+
+<div class="q">
+<h3>第 5 題：<code>odecl</code> 裡面怎麼擺 <span class="b wait">⏸</span></h3>
+<p><strong>推薦：<code>S/.aos/odecl/&lt;我給它的名字&gt;/</code></strong>，裡面 <code>at</code>、<code>decl/…</code>、<code>undecl/…</code>、<code>trust</code>。放在 <code>P</code>（agent 一停就沒了＝暫時相信），<code>ctl save</code> 才存進工作區。</p>
+<details><summary>各選項的後果</summary>
+<div class="tbl"><table>
+<tr><th>選項</th><th>後果</th></tr>
+<tr><td>甲（推薦）：用名字當鍵</td><td>合「用名字不用 PID」；路徑變了（PID 換了）記錄還在；要從路徑反查時得掃一遍 <code>at</code></td></tr>
+<tr><td>乙：照對方的絕對路徑鏡射</td><td>從路徑查只要 1 次 stat；PID 一換舊記錄全部對不上，還可能套到別人身上</td></tr>
+<tr><td>丙：沿用 12-01 的 <code>notes/&lt;名&gt;/.aos/decl/…</code></td><td>不用新名字；「它沒有」沒地方記（12-01 就列為沒定）</td></tr>
+</table></div>
+<p>連帶的小事：不同意放在 <code>P</code> 的話，改成一律放工作區（每記一筆寫一次硬碟）。另外【擬】：<code>odecl/&lt;名&gt;/at</code> 存進工作區時記名字路，不記帶 PID 的路徑。</p>
+</details>
+</div>
+
+<div class="q">
+<h3>第 7 題：自身的路徑怎麼讓程式知道 <span class="b wait">⏸</span></h3>
+<p><strong>推薦：環境變數 <code>AOS_SELF</code></strong>；agent 沒設時預設是自己的 <code>P</code>，並擺 <code>P/.aos/proc -&gt; /proc/&lt;PID&gt;</code>。</p>
+<details><summary>各選項的後果</summary>
+<div class="tbl"><table>
+<tr><th>選項</th><th>後果</th></tr>
+<tr><td>甲（推薦）：<code>AOS_SELF</code></td><td>模型在 shell 裡也拿得到；誰起的誰可以改（主觀的）；小孩行程會繼承到父親的值，要自己起的時候重設</td></tr>
+<tr><td>乙：固定算出來（<code>$XDG_RUNTIME_DIR/aos/proc/$$</code>）</td><td>不用環境變數；「自身可以是 cwd」這種別的認法就寫不出來</td></tr>
+<tr><td>丙：<code>/proc/self/…</code> 底下找</td><td>最貼近「本體是 <code>/proc/&lt;PID&gt;</code>」；同一個工作區兩隻 agent 時分不出來</td></tr>
+</table></div>
+<p>前例（修訂加的；沒有直接答案）：既有的 <code>AOS_ROOT</code>（root kernel 的目錄）、<code>AOS_NAME</code>（名字）照留，<code>AOS_SELF</code> 是第三樣，不取代它們。甲的缺點「小孩行程會繼承到父親的值」，11-25 擬過解法 <code>AOS_NAME_PID</code>：值等於自己的 PID，<code>AOS_NAME</code> 才算數。推薦沿用：<code>AOS_NAME_PID</code> 對不上時 <code>AOS_SELF</code> 也不算數。後果：包一層的腳本要用 <code>exec</code> 換成真正的程式。</p>
+</details>
+</div>
+
+<div class="q">
+<h3>第 13 題：狀態用純文字還是 JSON 為主 <span class="b wait">⏸</span></h3>
+<p><strong>推薦（規劃已經照這個改）：照 11-25——純文字為主，JSON 是第二份。</strong>11-25 你說「state這塊9p已經有了，並且是非json，我覺得ctl也應該對應，也吃非json」；12-02 的 agent-sock-1202 照我的推薦做成只印 JSON，你當時沒有明說要改掉 11-25 這條。</p>
+<details><summary>各選項的後果</summary>
+<div class="tbl"><table>
+<tr><th>選項</th><th>後果</th></tr>
+<tr><td>甲（推薦）：純文字「名稱: 值」為主，JSON 第二份（<code>ctl state --json</code>、<code>state.json.out</code>、<code>running.json</code>）</td><td>跟 <code>/proc/&lt;PID&gt;/status</code> 同一種寫法，<code>sed</code>、<code>grep</code> 就能拿一欄，不用 <code>jq</code>；agent-sock-1202 要改（<code>ctl state</code>、<code>state.out</code>、<code>running</code> 三處，加欄位改名）</td></tr>
+<tr><td>乙：agent 這裡改成 JSON 為主，純文字不給或當第二份</td><td>agent-sock-1202 不用動；跟 11-25 的定對不上，要你明說「這條換掉」；aos-daemon 那邊的純文字與 agent 這邊的 JSON 變兩套</td></tr>
+<tr><td>丙：兩份都是必須</td><td>誰都不用猜；每隻 agent 都要做兩份，最小的 agent 門檻變高</td></tr>
+</table></div>
+<p>連帶：<code>sock</code> 上來回的那一行現在是 JSON，這題不動它（那是第 17 題）。</p>
+</details>
+</div>
+
+<div class="q">
+<h3>第 15 題：<code>ctl state</code> 要多久內回 <span class="b wait">⏸</span></h3>
+<p><strong>推薦：介面不寫死數字；介面定義的 <code>description</code> 給一個建議值 1 秒，看的人可以自己定更嚴或更鬆。</strong>A3 現在寫「手上的事再久也要在時限內回」，但時限沒有數字。</p>
+<details><summary>各選項的後果</summary>
+<div class="tbl"><table>
+<tr><th>選項</th><th>後果</th></tr>
+<tr><td>甲（推薦）：不寫死，給建議值 1 秒</td><td>合「就各自決定」；不同的人對同一隻可能一個說卡住、一個說沒有（各自記在自己的 <code>odecl</code>）</td></tr>
+<tr><td>乙：寫死（例 1 秒內一定要回）</td><td>大家判法一致；機器很忙時（這台 load 常到 11）好的 agent 也會被判成壞的</td></tr>
+<tr><td>丙：完全不提時限</td><td>最少；A3 那句「忙也要答」沒有辦法檢查</td></tr>
+</table></div>
+<p>出處：11-25 你說忙的 proc「至少留個thread/coroutine，定期回覆相關請求」；11-26 說時限內碰不到算不算不在「就各自決定」。量到的參考：socket 直接 <code>ctl state</code> 0.35～1.67 ms；工具 <code>ctl state</code>（現在是 Python）46.2 ms。</p>
+</details>
+</div>
+
+<div class="q">
+<h3>第 17 題：<code>sock</code> 要不要補回 11-25 的 socket 八點 <span class="b wait">⏸</span></h3>
+<p><strong>推薦：補「先開口」，回覆的格式照現在的 JSON 不動。</strong>差的兩處見上面「<code>sock</code> 跟 11-25 的 socket 規則差兩處」。</p>
+<details><summary>各選項的後果</summary>
+<div class="tbl"><table>
+<tr><th>選項</th><th>後果</th></tr>
+<tr><td>甲（推薦）：只補先開口</td><td>送的人馬上分得出「被暫停」與「正常」；每條連線多一行（多一次讀）；現有的 <code>client.py</code> 與直接用 <code>nc</code> 的寫法要跟著先讀一行</td></tr>
+<tr><td>乙：兩處都補（回覆也改成 <code>ok</code>／<code>error</code>）</td><td>完全照 11-25；<code>ask</code> 的答案、<code>ctl state</code> 的內容塞不進一行 <code>ok</code>，要另外定怎麼帶</td></tr>
+<tr><td>丙：都不補，明說八點在 agent 這裡換掉</td><td>程式不用動；對方被暫停時，送的人要等到自己的期限才知道</td></tr>
+</table></div>
+</details>
+</div>
+
+<div class="q">
+<h3>設計 agent 自己定、沒列成題的幾件 <span class="b wait">⏸【擬】</span></h3>
+<p><strong><code>ctl state</code> 必須有四行 <code>aos_name</code>、<code>aos_pid</code>、<code>stage</code>、<code>queue</code>；工具退出碼 0 收下、2 用法錯、3 agent 沒在跑。</strong>退出碼 agent-sock-1202 現在就是這樣；欄位它現在叫 <code>name</code>、<code>pid</code>，要改。不對就說。</p>
+<ul>
+<li>JSON 的第二份：檔名加 <code>.json</code>（<code>running.json</code>、<code>state.json.out</code>），工具加 <code>--json</code>（<code>ctl state --json</code>）。</li>
+<li>token 用量的檔名取 <code>use/usage.out</code>。</li>
+<li><code>persists</code> 的位置寫在 <code>X/.aos/decl/aos/proc/persists</code>（一行路徑）；agent 的預設是工作區的 <code>.aos/agent/</code>。</li>
+<li><code>odecl/&lt;名&gt;/at</code> 存進工作區時記名字路，不記帶 PID 的路徑。</li>
+</ul>
+</div>
+
+<p class="foot">其他頁：<a href="https://claude.ai/artifact/RbZR9QnQ2kc6zYZTjEj8qJ">00-總覽</a>、<b>01-agent</b>、<a href="https://claude.ai/artifact/LGsRsJPG7AieNHk11P1iMr">02-proc與kernel</a>、<a href="https://claude.ai/artifact/WqkEaK5q9KYyEmjjmgB52Q">03-元介面與介面的介面</a>、<a href="https://claude.ai/artifact/J2ipEKsaoopJc7zCjzcdMZ">04-待你定</a></p>
+
+</div></div>

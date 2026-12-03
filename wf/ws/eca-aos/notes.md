@@ -1033,3 +1033,14 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 公司這台：`localhost:4000` 的 proxy 有開（今天列出的是 deepseek 系列；`chatgpt-gpt-6-luna` 還在不在沒查）；tmux `alt-agent-sock` 已不在（昨天關機），要重發總覽頁得重開。
 - 沒動、不是我的：`wf/ws/eca-aos/eca-aos-kb/notes.md`、`eca-aos-templates/notes.md` 的未交改動（那兩條線自己的，11-25 前後）；repo 根的 `ls`（11-25 的 2 位元組檔，來路不明，刪要問使用者）。
 - **compact 後**：讀 HANDOFF（家機 22:5x 那條＋下面這節）→ 等使用者今天的任務。待他回的照 HANDOFF「下次開工先做」第 1 點（四件）；公司有 proxy，可補跑 `real.py`／`real2.py`（家機沒跑）。push 照舊 16:50。
+- compact 後（已讀筆記）使用者（逐字）：「剛compact完，你先去做事情，然後我要說一說我這一晚上憋出來的想法，你先記錄，等告一段落整理收尾compact後，我會再把你切成fable，來討論」。做法：他講的逐字記進 `proto8/thinking/2026-12/03/`（他開講後建檔），只記不評、不派；告一段落→整理收尾→compact→他切 fable 再討論。
+- 記了三段（`proto8/thinking/2026-12/03/一晚上的想法-1203.md`：自身所在、周遭＝namespace、動態靜態＝aos proc 介面、認知三分〔主觀／宣稱／客觀，decl／odecl〕、鴨子型別、自由＋要進主要架構就得有介面、宣告就被相信出事自擔；地基上劃標準，先 agent 後 kernel）。
+- 12:3x 使用者（逐字）：「乾，公司的事情好多好忙，看起來暫時是沒辦法繼續了。先這樣吧，派fable去思考一下。然後依據這套，去幫我規劃好agent介面、kernel介面、aos proc介面、aos的元介面、aos的介面的介面。我真的沒時間了，一整個下午都得忙，去吧，下班前弄一弄，整理收拾後push，順便弄幾份artifact讓我看，圖多、只講結論、細節摺疊、白話，然後效能分析、檔案布局、使用方法等都要有。」
+  - 做法：①fable 規劃五層介面（全【擬】；暫存 `~/.aos/scratch/interfaces-1203/`）→ ②opus 照規劃寫幾頁 html → ③tmux 開 env -i、CLAUDE_CONFIG_DIR=~/.claude-alt 的 claude 發佈 → ④規劃進 thinking、HANDOFF、16:45 前交件、16:50 push。他下午忙，不等回話。
+  - 使用者補（逐字）：「我就不管你了。麻煩你了。」「好，但我應該每隔一段時間，可能半小時吧，會來看看你，問候你的狀況。但我沒有餘力幫忙做判斷，所以...你懂得。拜託了」→ 他來看時只報進度，不丟題目；要定的都收進待定那份。
+  - 12:5x fable 回來：`plan.md`（579 行）、`open-questions.md`（12 題）→ 抄進 thinking `五層介面規劃-1203.md`、`五層介面待定-1203.md`，日 README 寫好（月 README 那列交件時用 `--op` 加）。五份 html 派 5 隻 opus 背景寫到 `~/.aos/scratch/interfaces-1203/html/`（00-總覽、01-agent、02-proc與kernel、03-元介面與介面的介面、04-待你定；共同規格 `html-spec.md`）。發佈用 tmux `alt-iface`（env -i、~/.claude-alt，cwd 是 html/，已信任該夾）已開。
+  - 13:2x 五頁發佈（頁尾互連、重發同網址）：00 RbZR9QnQ2kc6zYZTjEj8qJ、01 MtjYPRriHcMzTrA6iPq2Ur、02 LGsRsJPG7AieNHk11P1iMr、03 WqkEaK5q9KYyEmjjmgB52Q、04 J2ipEKsaoopJc7zCjzcdMZ（`~/.aos/scratch/interfaces-1203/html/urls.txt`）。
+  - 發現漏給 fable 的：`proto9/docs/01-aos-proc介面草稿.md`（11-25，有【定】）、`proto8/thinking/2026-11/25/9p-proc-1125.md`。派 fable 對照 → `~/.aos/scratch/interfaces-1203/reconcile-1125.md`。有衝突就照新舊優先改規劃與頁（02、04 為主）再重發。
+  - 對照回來：嚴重 0、中 3（狀態格式純文字為主、daemon 併進 kernel 名冊、元介面 11-26 已定義）、小 5、漏 10。fable 已改規劃與待定（12→18 題，Q13～18 新），對照抄進 thinking `五層介面對照1125-1203.md`，日 README 更新。改頁用的變更表 `~/.aos/scratch/interfaces-1203/changelog-pm.md`；13:1x 派 5 隻 opus 各改一頁 → 回來重發同網址。
+  - 五頁改好重發（同網址）。源檔與 urls.txt 抄進 `proto9/docs/pages/interfaces-1203/`，proto9/README 表加一列。日索引用 `--op`（day_upsert×4、month_bump、month_set 4；手寫的日 README 刪了，備份在 scratchpad）。HANDOFF 換成「12-03 午（公司，eca-aos）」這條。Q16 乙選項「`K/.aos/kernel/proc` 撞路徑」是選項自己寫明的後果，不是錯。
+  - 交件（線 eca-aos-1203）→ 16:50 push。
