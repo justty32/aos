@@ -1048,3 +1048,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 16:0x 使用者裁定（逐字，第 5 段）：「然後.aos/agent, .aos/kernel，這兩個可以用。odecl先不需要做。自身路徑可以用AOS_SELF，動態這塊，我原本還想要去弄得更寬泛，比如只要有特定東西，那就把他當行程，比如只要有ctl,state就可以，後來想想一開始就先單純一點，反正就是.aos/proc。iface...改叫schema吧，然後可以配合json schema相關工具做檢查。先不要管介面版本，我們連第一版都還沒出來呢。剩下都按推薦。好了，去叫fable吧」→ 派 fable 照第 4、5 段改規劃與待定（元介面＝`.aos/.meta`、iface→schema、odecl 延後、其餘照推薦＝定）→ 回來派 opus 改五頁、重發 → 16:45 前交、16:50 push。
 - 使用者更正（逐字，第 6 段）：「啊等等，不對，元介面，應該要是直接.meta，脫離.aos底下。」→ 元介面＝`zzz/.meta/`（跟 `.aos/` 並列，不在 `.aos` 底下）。fable 已在跑、接不上話 → 它回來後再派一次小改。
 - 16:1x fable 照第 4、5 段改好規劃與待定（待定→「裁定結果」）；我親手把 `.aos/.meta` 改成 `.meta`（第 6 段更正：跟 `.aos` 並排），5.1 樹重畫。變更表 `~/.aos/scratch/interfaces-1203/changelog-eve.md`；派 5 隻 opus 改頁（03 改成「元介面與 schema」、04 改成「裁定結果」，檔名不變）。thinking 先交。
+- 16:2x 五頁改好重發同網址（03 標題「元介面與 schema」、04「五層介面裁定結果」，頁尾字改了、檔名沒改），抄回 repo，proto9/README 那列更新。

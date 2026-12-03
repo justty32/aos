@@ -1,4 +1,4 @@
-<title>元介面與介面的介面</title>
+<title>元介面與 schema</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 :root { --bg:#f7f6f2; --fg:#1d232a; --muted:#5b6670; --line:#d5d2c8; --card:#ffffff; --accent:#1f6f8b; --ok:#2e7d4f; --wait:#b26a00; --no:#b3261e; --code:#efece4; }
@@ -17,6 +17,8 @@ p { margin: .5rem 0 }
 .concl { font-weight: 700 }
 .rev { border: 1px dashed var(--wait); background: var(--card); border-radius: 8px; padding: .5rem .8rem; margin: 1rem 0; font-size: .92rem; line-height: 1.6 }
 .rev b.t { color: var(--wait) }
+.rev.ok { border:1px solid var(--ok) }
+.rev.ok b.t { color: var(--ok) }
 .rev ul { padding-left: 1.2rem; margin: .3rem 0 0 }
 .bd { display: inline-block; font-size: .76rem; font-weight: 600; line-height: 1.45; padding: 0 .4em; border: 1px solid currentColor; border-radius: 4px; white-space: nowrap; vertical-align: .1em }
 .bd.ok { color: var(--ok) } .bd.wait { color: var(--wait) } .bd.run { color: var(--accent) } .bd.no { color: var(--no) }
@@ -71,598 +73,419 @@ th { color: var(--muted); font-weight: 600 }
 
 <div class="wrap">
 
-<h1>元介面與介面的介面</h1>
-<div class="sub">12-03（下午修訂）· 來源：<code>五層介面規劃-1203.md</code> §0、§2、§3、§5、§8；<code>五層介面待定-1203.md</code> 第 1、5、6、7、10、11、18 題；使用者原話 <code>一晚上的想法-1203.md</code>。設計 agent 擬的，除了標「定」的都是【擬】。</div>
+<h1>元介面與 schema</h1>
+<div class="sub">12-03（傍晚照裁定改）· 來源：<code>五層介面規劃-1203.md</code> §0、§3、§5（含 5.6）、§8、§12；<code>五層介面待定-1203.md</code> 第 1、5、6、7、10、11、18 題；使用者原話 <code>一晚上的想法-1203.md</code> 第 4～6 段。標 ✅ 的是使用者定的，標 ⏸【擬】的是設計 agent 自己挑的。</div>
 
 <div class="lead">
-<p class="concl">元介面管「一個物件的 <code>.aos/</code> 裡怎麼擺」，介面的介面管「一份介面定義怎麼擺」。兩個靠同一段名字接起來（<code>X/.aos/decl/aos/agent</code> 對 <code>iface/aos/agent/</code>）。各自的「必須」只有一兩樣，用起來全是 <code>stat</code> 和讀小檔，不起程式、不常駐。</p>
-<p><span class="bd ok">✅ 定</span> 元介面是使用者 11-26 定義的。<span class="bd wait">⏸【擬】</span> 介面的介面是 12-03 的新詞，要不要分成兩個是待定第 1 題（答了一半，推薦：分兩個）；種類、<code>decl</code>、<code>odecl</code> 算不算元介面是第 18 題（推薦：算同一個）。</p>
+<p class="concl">元介面就是物件 zzz 旁邊的 <code>zzz/.meta/</code>（元表，管「對 zzz 做基本操作時它自己怎麼接手」，沒有必須）；schema 是站在物件外面的一份 JSON Schema，要檢查時把夾轉成 JSON、拿現成的驗證器去對。</p>
 </div>
 
-<div class="rev">
-<b class="t">12-03 下午修訂</b>（拿 11-25～11-27 定過的事對了一遍）
+<div class="rev ok">
+<b class="t">✅ 12-03 傍晚裁定</b>（使用者第 4、5、6 段）
 <ul>
-<li>元介面改寫成使用者 11-26 定義的（引原話）；保留名 <code>index newindex call pairs gc mode metatable stat</code>，<code>stat</code> 當可選。</li>
-<li><code>odecl/&lt;名&gt;/at</code> 存進工作區時記名字路，不記帶 PID 的路徑。</li>
-<li>新表：<code>AOS_ROOT</code>、<code>AOS_NAME</code>、<code>AOS_NAME_PID</code>、<code>AOS_SELF</code>、<code>AOS_IFACE</code> 各管什麼；介面定義多一個可選檔 <code>format</code>，<code>check X [秒數]</code>。</li>
-<li>待定：第 1 題答了一半；新的第 18 題。</li>
+<li><b>元介面＝<code>zzz/.meta/</code>，跟 <code>zzz/.aos/</code> 並排，不在 <code>.aos</code> 底下。</b>使用者更正：「啊等等，不對，元介面，應該要是直接.meta，脫離.aos底下。」</li>
+<li><b>「介面的介面」這個詞拿掉。</b>使用者：「而介面的介面，這是一個沒啥意義的名詞」。</li>
+<li><b><code>iface</code> 改叫 schema，用 JSON Schema 的工具檢查。</b>使用者：「iface...改叫schema吧，然後可以配合json schema相關工具做檢查」。</li>
+<li><b><code>odecl</code> 先不做</b>（「odecl先不需要做」）；連同信任度搬到「之後」。</li>
+<li><b>先不管版本</b>（「先不要管介面版本，我們連第一版都還沒出來呢」）。</li>
+<li>也定了：<code>.aos</code> 裡怎麼擺自由（「至於zzz/.aos內部怎麼擺，那個沒差」）；自身路徑用 <code>AOS_SELF</code>。</li>
 </ul>
 </div>
 
 <ol class="toc">
-<li><a href="#diff">兩個差在哪、在哪裡接起來</a></li>
-<li><a href="#meta-tree">元介面：檔案布局</a> · <a href="#meta-must">必須與可選</a> · <a href="#cog">三種認知</a> · <a href="#order">查的順序與信任</a> · <a href="#self">自身 AOS_SELF</a> · <a href="#meta-use">使用方法</a></li>
-<li><a href="#iface-tree">介面的介面：檔案布局</a> · <a href="#iface-must">必須與可選</a> · <a href="#check">檢查不是裁判</a> · <a href="#iface-use">使用方法</a></li>
-<li><a href="#perf">效能</a> · <a href="#qs">相關待定題</a></li>
+<li><a href="#where">兩樣東西擺在哪</a></li>
+<li><a href="#meta-tree">元介面：檔案布局</a> · <a href="#meta-must">必須與可選</a> · <a href="#self">自身 AOS_SELF</a> · <a href="#meta-use">使用方法</a></li>
+<li><a href="#lua">Lua 的 metatable，為什麼不是 class</a></li>
+<li><a href="#schema-tree">schema：檔案布局</a> · <a href="#tojson">夾怎麼變成 JSON</a> · <a href="#judge">檢查不是裁判</a> · <a href="#schema-use">使用方法</a></li>
+<li><a href="#perf">效能</a> · <a href="#later">之後</a> · <a href="#open">仍是【擬】的</a></li>
 </ol>
 
 <!-- ============ 1 ============ -->
-<h2 id="diff">兩個差在哪、在哪裡接起來</h2>
-<p class="concl">元介面的主詞是「物件」，介面的介面的主詞是「介面」；兩邊只在同一段名字上接起來。 <span class="bd ok">✅ 元介面：定，11-26</span> <span class="bd wait">⏸【擬】介面的介面、分兩個</span></p>
+<h2 id="where">兩樣東西擺在哪</h2>
+<p class="concl">物件 zzz 底下並排兩個夾：<code>.meta/</code> 是元介面，<code>.aos/</code> 是它的描述；schema 不在物件身上，是站在旁邊的一份文件。</p>
 
 <figure>
-<svg class="d" viewBox="0 0 380 374" role="img" aria-label="左邊元介面（使用者 11-26 定義）：手上有物件 X，問它是哪種東西、宣稱什麼、我的看法記哪，看 X/.aos。右邊介面的介面（12-03 新詞）：手上有介面名，問它要求什麼、少了會怎樣、怎麼檢查，看 iface/名字。兩邊在同一段名字接起來：decl/aos/agent 對 iface/aos/agent。">
-<defs><marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mka"/></marker></defs>
-<rect x="8" y="8" width="176" height="272" rx="10" class="boxa"/>
-<text x="96" y="34" text-anchor="middle" class="h">元介面</text>
-<text x="96" y="52" text-anchor="middle" class="sm mut"><tspan class="mono">aos/meta</tspan> · 11-26 定義</text>
-<text x="96" y="76" text-anchor="middle" class="b acc">主詞：物件 X</text>
-<text x="96" y="94" text-anchor="middle" class="sm mut">成千上萬個，各有一份 .aos</text>
-<text x="20" y="120" class="mut">手上有一個 X，問：</text>
-<text x="20" y="140">① 它是哪種東西</text>
-<text x="20" y="160">② 它宣稱會什麼</text>
-<text x="20" y="180">③ 我對它的看法記哪</text>
-<text x="20" y="208" class="mut">去這裡看：</text>
-<text x="20" y="228" class="mono">X/.aos/&lt;種類&gt;/</text>
-<text x="20" y="246" class="mono acc b">X/.aos/decl/&lt;名&gt;</text>
-<text x="20" y="264" class="mono">S/.aos/odecl/&lt;名&gt;/</text>
-
-<rect x="196" y="8" width="176" height="272" rx="10" class="boxa"/>
-<text x="284" y="34" text-anchor="middle" class="h">介面的介面</text>
-<text x="284" y="52" text-anchor="middle" class="sm mut"><tspan class="mono">aos/iface</tspan> · 12-03 新詞</text>
-<text x="284" y="76" text-anchor="middle" class="b acc">主詞：介面的名字</text>
-<text x="284" y="94" text-anchor="middle" class="sm mut">少數幾份，各寫一次</text>
-<text x="208" y="120" class="mut">手上有一個名字，問：</text>
-<text x="208" y="140">① 它要求什麼</text>
-<text x="208" y="160">② 少了哪樣會怎樣</text>
-<text x="208" y="180">③ 怎麼對 X 檢查</text>
-<text x="208" y="208" class="mut">去這裡看：</text>
-<text x="208" y="228" class="mono acc b">iface/&lt;名&gt;/</text>
-<text x="208" y="246" class="mono">  must、may、requires</text>
-<text x="208" y="264" class="mono">  format、check</text>
-
-<path d="M96,282 L140,316" class="lna" marker-end="url(#m1)"/>
-<path d="M284,282 L240,316" class="lna" marker-end="url(#m1)"/>
-<rect x="40" y="318" width="300" height="48" rx="8" class="boxok"/>
-<text x="190" y="337" text-anchor="middle" class="b okf">接點：同一段名字</text>
-<text x="190" y="356" text-anchor="middle" class="mono">decl/aos/agent ＝ iface/aos/agent</text>
+<svg class="d" viewBox="0 0 380 300" role="img" aria-label="物件 zzz 的夾裡並排兩個夾：.meta 是元介面，元表八項，沒有必須，空的就是 Linux 原樣；.aos 是描述，裡面自由，aos 只佔 decl、proc、agent、kernel 四個名字。物件外面站著 schema 文件，是 JSON Schema，四份：aos/meta、aos/proc、aos/agent、aos/kernel。要檢查的人自己拿 schema 去對 .aos，物件不抄、不指到它。">
+<defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mka"/></marker></defs>
+<text x="10" y="18" class="sm mut">物件 xxx/yyy/zzz 就叫 zzz（定）</text>
+<rect x="8" y="28" width="256" height="200" rx="10" class="box dash"/>
+<text x="20" y="48" class="mono b">zzz/</text>
+<text x="252" y="48" text-anchor="end" class="xs okf b">.meta 跟 .aos 並排（定）</text>
+<rect x="20" y="60" width="110" height="156" rx="8" class="boxa"/>
+<text x="75" y="82" text-anchor="middle" class="mono b acc">.meta/</text>
+<text x="75" y="102" text-anchor="middle" class="sm b">元介面</text>
+<text x="75" y="124" text-anchor="middle" class="sm">元表 8 項</text>
+<text x="75" y="142" text-anchor="middle" class="sm">管基本操作</text>
+<text x="75" y="160" text-anchor="middle" class="sm">怎麼接手</text>
+<text x="75" y="184" text-anchor="middle" class="xs mut">沒有必須</text>
+<text x="75" y="200" text-anchor="middle" class="xs mut">空的＝Linux 原樣</text>
+<rect x="142" y="60" width="110" height="156" rx="8" class="boxok"/>
+<text x="197" y="82" text-anchor="middle" class="mono b okf">.aos/</text>
+<text x="197" y="102" text-anchor="middle" class="sm b">zzz 的描述</text>
+<text x="197" y="124" text-anchor="middle" class="sm">裡面自由</text>
+<text x="197" y="146" text-anchor="middle" class="xs mut">aos 只佔四個名字</text>
+<text x="197" y="166" text-anchor="middle" class="mono">decl  proc</text>
+<text x="197" y="184" text-anchor="middle" class="mono">agent kernel</text>
+<text x="197" y="204" text-anchor="middle" class="xs mut">其餘 aos 不管</text>
+<path d="M280 60 h72 l14 14 v142 h-86 z" class="boxw"/>
+<path d="M352 60 v14 h14" class="lnm"/>
+<text x="318" y="90" text-anchor="middle" class="sm b waitf">schema</text>
+<text x="318" y="108" text-anchor="middle" class="xs">JSON Schema</text>
+<text x="318" y="132" text-anchor="middle" class="mono xs">aos/meta</text>
+<text x="318" y="148" text-anchor="middle" class="mono xs">aos/proc</text>
+<text x="318" y="164" text-anchor="middle" class="mono xs">aos/agent</text>
+<text x="318" y="180" text-anchor="middle" class="mono xs">aos/kernel</text>
+<text x="318" y="204" text-anchor="middle" class="xs mut">站在旁邊</text>
+<path d="M323 216 V252 H197 V220" class="lna dash" marker-end="url(#a1)"/>
+<text x="190" y="272" text-anchor="middle" class="sm">要檢查的人自己拿 schema 去對</text>
+<text x="190" y="290" text-anchor="middle" class="xs mut">物件不用抄它、不用指到它</text>
 </svg>
-<figcaption>物件那邊只放一個名字，定義那邊只寫一次；兩邊靠「宣告的名字＝介面的名字」接起來。</figcaption>
+<figcaption>舊的畫法把元表放在 <code>.aos</code> 底下、把「介面的介面」當成一層；現在元介面是 <code>.aos</code> 旁邊的 <code>.meta</code>，schema 畫在物件外面。</figcaption>
 </figure>
 
-<details><summary>細節</summary>
+<details><summary>細節（規劃 §0、§3；待定第 1、18 題）</summary>
 <ul>
-<li><b>元介面（定，11-26）</b>：使用者原話「這也是一種介面。所以我們會需要一個元介面。就統一用xxx/__meta吧。這或許會是參考用的，普通程式不認得，但是aos的程式會看」。它管「對 <code>X</code> 做基本操作時，<code>X</code> 自己要怎麼接手」：找不到去哪找、建新的、執行、列、收掉、stat。當時留下的元表項是「__index, __newindex, __call, __pairs, __name, __metatable, __gc, __mode，就留這些」，後來 <code>__name</code>、<code>__description</code> 改成介面宣告，「讓__stat變成基礎__meta必有」。<code>__meta</code> 11-27 改名 <code>.aos</code>。（規劃 §3）</li>
-<li><b>這份多放進元介面的</b>【擬】：種類的名字、<code>decl</code>、<code>odecl</code>、自身、信任。它們回答「手上有一個物件 <code>X</code>，我去哪裡看它是什麼、它說自己會什麼；我自己對它的看法記在哪」，跟元表項同樣是 <code>.aos</code> 這一層的固定擺法，所以放在一起；要不要拆成兩層是待定第 18 題。</li>
-<li><b>介面的介面</b>【擬】：12-03 的新詞，沒有前例。讀成「每一份介面定義都要長的樣子」。</li>
-<li><b>不合併的理由</b>【擬】：元介面管的是成千上萬個物件各自的 <code>.aos</code>，介面的介面管的是少數幾份定義。合成一個會變成「物件的 <code>.aos</code> 裡要抄一份定義」，每個物件都變胖。分開之後，物件只放一個名字，定義只寫一次。</li>
-<li><b>兩者互相用到</b>：介面定義夾自己也是一個物件，照元介面擺 <code>.aos</code>；元介面自己也是一個介面，有一份定義夾 <code>iface/aos/meta/</code>。繞到最後停在兩句固定的概念上（unix 路徑、<code>X/.aos</code>），不再往下定義。</li>
-<li><b>在五個介面裡的位置</b>（plan §0、§3）：這兩個是最底下「關於介面的介面」。下面每個介面（aos proc、agent、kernel）都擺在 <code>.aos/</code> 裡（元介面管）；每個介面（連這兩個）都有一個定義夾（介面的介面管）。</li>
-<li>待定第 1 題（修訂：答了一半）：「元介面」使用者定義過，只剩「介面的介面」的讀法要確認。</li>
+<li>五層現在是：元介面 <code>.meta</code>、schema、aos proc、agent、kernel <span class="bd ok">✅ 定</span>。檔名裡的「五層」沒改。</li>
+<li>元介面是使用者 11-26 定義過的：「這也是一種介面。所以我們會需要一個元介面。就統一用xxx/__meta吧。這或許會是參考用的，普通程式不認得，但是aos的程式會看」；元表項「__index, __newindex, __call, __pairs, __name, __metatable, __gc, __mode，就留這些」，後來 <code>__name</code>、<code>__description</code> 改成介面宣告、加了 <code>__stat</code>。<code>__meta</code> 11-27 改名 <code>.aos</code>。</li>
+<li>12-03 第 4 段：「元介面或許可以就直接指代剛剛那個.meta，因為這是直接牽扯到aos體系的最核心基底：檔案路徑與存取相關的功能」。第 6 段把位置從 <code>.aos/.meta</code> 改成直接 <code>.meta</code>。</li>
+<li><code>.aos</code> 其餘的不算元介面（第 18 題，第 4 段改掉）：下午那版把種類的名字、<code>decl</code>、<code>odecl</code>、自身、信任都算進元介面，這個讀法作廢。</li>
+<li>不用再繞圈定義：下午那版要「介面定義夾自己照元介面擺、元介面自己也有一份定義」互相指。現在 schema 文件長什麼樣由 JSON Schema 自己的規格管，aos 不用再定義「定義的定義」。</li>
+<li>改名（定）：<code>aos/iface</code> → schema（不再是一個介面名；介面名剩 <code>aos/meta</code>、<code>aos/proc</code>、<code>aos/agent</code>、<code>aos/kernel</code>）、<code>spec/iface/</code> → <code>spec/schema/</code>、<code>AOS_IFACE</code> → <code>AOS_SCHEMA</code>。</li>
 </ul>
 </details>
 
 <!-- ============ 2 ============ -->
 <h2 id="meta-tree">元介面：檔案布局</h2>
-<p class="concl">一句話：任何物件 <code>X</code> 的 <code>.aos/</code> 裡，固定用幾個名字說「我是哪種東西、我宣稱會什麼」，以及觀察的人把「我認為它怎樣」記在自己的哪裡。</p>
+<p class="concl">八個元表項放在 <code>zzz/.meta/</code>（名字 11-26 定、位置 12-03 定）；<code>.aos/</code> 裡 aos 只認四個名字，其餘隨便放。</p>
 
 <figure>
-<svg class="d" viewBox="0 0 380 362" role="img" aria-label="X/.aos 的樹：proc、agent、kernel 三個種類的夾，decl 與 種類/decl 是 X 自己宣稱的；index newindex call pairs gc mode metatable stat 是 11-26 定的元表項，名字先保留；odecl/名字 底下有 at、decl、undecl、trust，是 X 對別人的看法，at 存進工作區時記名字路，裡面的擺法是擬。">
-<text x="38" y="20" class="sm mut">路徑</text>
-<text x="176" y="20" class="sm mut">用法</text>
-<text x="200" y="20" class="sm mut">意思</text>
-<line x1="8" y1="27" x2="372" y2="27" class="grid"/>
-<rect x="20" y="52" width="4" height="118" rx="2" class="stripe-a"/>
-<text transform="translate(13,111) rotate(-90)" text-anchor="middle" class="sm acc b">它宣稱的</text>
-<rect x="20" y="176" width="4" height="54" rx="2" style="fill:var(--muted)"/>
-<text transform="translate(13,203) rotate(-90)" text-anchor="middle" class="xs mut b">元表項</text>
-<rect x="20" y="236" width="4" height="114" rx="2" class="stripe-w"/>
-<text transform="translate(13,293) rotate(-90)" text-anchor="middle" class="sm waitf b">它的看法</text>
-
-<text x="30" y="44" class="mono b">X/.aos/</text><text x="176" y="44" class="sm">走</text><text x="200" y="44" class="sm">X 的描述（定）</text>
-<text x="38" y="68" class="mono">├ proc</text><text x="176" y="68" class="sm">走</text><text x="200" y="68" class="sm">有它＝動態的</text>
-<text x="38" y="92" class="mono">├ agent/</text><text x="176" y="92" class="sm">走</text><text x="200" y="92" class="sm">有它＝agent</text>
-<text x="38" y="116" class="mono">├ kernel/</text><text x="176" y="116" class="sm">走</text><text x="200" y="116" class="sm">有它＝kernel（定）</text>
-<text x="38" y="140" class="mono">├ decl/&lt;介面名&gt;/</text><text x="176" y="140" class="sm">看</text><text x="200" y="140" class="sm">集中放，方便查（定）</text>
-<text x="38" y="164" class="mono">├ &lt;種類&gt;/decl/</text><text x="176" y="164" class="sm">看</text><text x="200" y="164" class="sm">放自己那一塊（定）</text>
-<text x="38" y="190" class="mono">├ index newindex call pairs</text><text x="372" y="190" text-anchor="end" class="xs waitf">保留（擬）</text>
-<text x="38" y="208" class="mono">│ gc mode metatable stat</text><text x="372" y="208" text-anchor="end" class="xs waitf">stat 可選（擬）</text>
-<text x="52" y="226" class="xs mut">11-26 定的元表項；沒有程式在用，別的東西不要佔</text>
-<text x="38" y="252" class="mono">└ odecl/&lt;名字&gt;/</text><text x="176" y="252" class="sm">看</text><text x="200" y="252" class="sm">只有 X 自己寫</text>
-<text x="52" y="276" class="mono">├ at</text><text x="200" y="276" class="sm">從哪碰到它；存檔記名字路</text><text x="372" y="276" text-anchor="end" class="xs waitf">擬</text>
-<text x="52" y="300" class="mono">├ decl/&lt;介面名&gt;</text><text x="200" y="300" class="sm">我認為它有</text><text x="372" y="300" text-anchor="end" class="xs waitf">擬</text>
-<text x="52" y="324" class="mono">├ undecl/&lt;介面名&gt;</text><text x="200" y="324" class="sm">我認為它沒有</text><text x="372" y="324" text-anchor="end" class="xs waitf">擬</text>
-<text x="52" y="348" class="mono">└ trust</text><text x="200" y="348" class="mono xs">claimed|checked|distrust</text><text x="372" y="348" text-anchor="end" class="xs waitf">擬</text>
+<svg class="d" viewBox="0 0 380 352" role="img" aria-label="zzz 底下：.meta 夾放八個元表項，index 找不到名字時去哪找、newindex 建新東西時、call 把 zzz 當一個東西執行時、pairs 列底下有什麼時、gc 被收掉時、mode 抓著的東西算不算還在用、metatable 別人來問元表時給什麼、stat 問基本資料時；什麼時候用到是照 Lua 寫的，擬。.aos 夾放 decl、proc 連到 /proc/PID、agent、kernel，以及其他任何名字。">
+<text x="30" y="18" class="sm mut">路徑</text>
+<text x="150" y="18" class="sm mut">什麼時候用到</text>
+<text x="372" y="18" text-anchor="end" class="xs waitf">這欄【擬】</text>
+<line x1="8" y1="25" x2="372" y2="25" class="grid"/>
+<rect x="16" y="50" width="4" height="176" rx="2" class="stripe-a"/>
+<rect x="16" y="246" width="4" height="98" rx="2" style="fill:var(--ok)"/>
+<text x="26" y="42" class="mono b">zzz/</text>
+<text x="26" y="62" class="mono b acc">├ .meta/</text><text x="150" y="62" class="sm acc">元介面（定）；可不在、可空</text>
+<text x="26" y="84" class="mono">│ ├ index</text><text x="150" y="84" class="sm">找不到某個名字時，去哪找</text>
+<text x="26" y="104" class="mono">│ ├ newindex</text><text x="150" y="104" class="sm">在 zzz 底下建新東西時</text>
+<text x="26" y="124" class="mono">│ ├ call</text><text x="150" y="124" class="sm">把 zzz 當一個東西執行時</text>
+<text x="26" y="144" class="mono">│ ├ pairs</text><text x="150" y="144" class="sm">列 zzz 底下有什麼時</text>
+<text x="26" y="164" class="mono">│ ├ gc</text><text x="150" y="164" class="sm">zzz 被收掉時</text>
+<text x="26" y="184" class="mono">│ ├ mode</text><text x="150" y="184" class="sm">抓著的東西算不算「還在用」</text>
+<text x="26" y="204" class="mono">│ ├ metatable</text><text x="150" y="204" class="sm">別人來問元表時給什麼</text>
+<text x="26" y="224" class="mono">│ └ stat</text><text x="150" y="224" class="sm">問 zzz 的基本資料時</text>
+<text x="26" y="258" class="mono b okf">└ .aos/</text><text x="150" y="258" class="sm okf">描述；裡面自由（定）</text>
+<text x="26" y="280" class="mono">  ├ decl/&lt;介面名&gt;/</text><text x="150" y="280" class="sm">zzz 宣稱自己有什麼</text>
+<text x="26" y="300" class="mono">  ├ proc → /proc/PID</text><text x="150" y="300" class="sm">zzz 是動態的</text>
+<text x="26" y="320" class="mono">  ├ agent/  kernel/</text><text x="150" y="320" class="sm">zzz 是 agent／kernel</text>
+<text x="26" y="340" class="mono">  └ &lt;別的任何名字&gt;</text><text x="150" y="340" class="sm mut">自由；aos 不管、不認</text>
 </svg>
-<figcaption>上段是 X 說自己的（藍條），中段是 11-26 定的元表項名字（灰條，先保留），下段是 X 對別人的看法（橘條）。「有這個名字就是那種東西」是定；元表項怎麼放、<code>odecl</code> 裡面怎麼擺是【擬】。</figcaption>
+<figcaption>藍條是元介面 <code>.meta</code>，綠條是 <code>.aos</code>。項目名字與位置是定的；右欄「什麼時候用到」是照 Lua 同名項目的意思寫的，⏸【擬】。</figcaption>
 </figure>
 
-<details><summary>細節（規劃 §5.1 原表）</summary>
-<pre><code>X/.aos/                      走    X 的 aos 描述（定，頂層第 1 條）
-├── &lt;種類&gt;/                  走    有這個名字，X 就是那種東西（G5）。現在保留三個：
-│   ├── proc                         X/.aos/proc   ＝動態的（第 6 節）
-│   ├── agent/                       X/.aos/agent/ ＝agent（第 4 節）
-│   └── kernel/                      X/.aos/kernel/＝kernel（定，12-01）
-├── decl/&lt;介面名&gt;/…          看    X 自己宣稱的；集中放，方便查（定）
-├── &lt;種類&gt;/decl/…            看    也可以放在自己那一塊（定：「自己的一畝三分地」）
-├── index newindex call pairs gc mode metatable stat
-│                                    11-26 定的元表項：對 X 做基本操作時 X 自己怎麼接手。
-│                                    現在沒有程式在用（proto9/spec 沒收），名字先保留，別的東西不要佔
-└── odecl/&lt;名字&gt;/            看    X 對別的東西的看法（只有 X 自己寫）
-    ├── at                           我是從哪個路徑碰到它的（一行；存進工作區時記名字路，見 5.3）
-    ├── decl/&lt;介面名&gt;                我認為它有
-    ├── undecl/&lt;介面名&gt;              我認為它沒有（就算它自己說有）
-    └── trust                        一行：claimed ｜ checked &lt;時間&gt; &lt;備註&gt; ｜ distrust &lt;理由&gt;</code></pre>
+<details><summary>細節（規劃 §5.1）</summary>
 <ul>
-<li>「怎麼用」只有四種值：<b>看</b>（讀）、<b>工具</b>（你執行）、<b>投遞</b>（你寫進去，對方做）、<b>走</b>（資料夾或連結）。哪一種看檔案權限（定，頂層第 2 條）。</li>
-<li>G5 鴨子型別（定，第 1 段）：<code>X/.aos/zzz</code> 我碰得到，<code>X</code> 對我來說就是某種東西；各人碰得到的不同，答案可以不同。</li>
-<li><code>odecl</code> 這個名字是使用者 12-03 給的（原話「或許可以是self/.aos/odecl」）；裡面的 <code>at</code>、<code>decl</code>、<code>undecl</code>、<code>trust</code> 是【擬】（待定第 5 題）。</li>
+<li>每一項是一支工具、一個連結還是一行路徑，11-26 沒有定到這麼細，現在也沒有程式在用（<code>proto9/spec</code> 沒收），等真的要做時再定 <span class="bd wait">⏸【擬】</span>。</li>
+<li>放進 <code>.meta/</code> 之後名字不用再帶 <code>__</code> <span class="bd wait">⏸【擬】</span>。</li>
+<li>11-26 的 <code>__name</code>、<code>__description</code> 已經改成介面宣告，就是現在的 <code>decl/aos/name</code>、<code>decl/aos/description</code>。</li>
+<li><code>mode</code> 是 Lua 的弱引用那一項；<code>metatable</code> 是 Lua 用來擋人改元表的那一項；<code>stat</code> 是 11-26 後加的。</li>
+<li>宣告也可以放在自己那一塊：<code>.aos/&lt;種類&gt;/decl/…</code>（定：「自己的一畝三分地」）。</li>
 </ul>
 </details>
 
 <!-- ============ 3 ============ -->
 <h2 id="meta-must">元介面：必須與可選</h2>
-<p class="concl">必須只有一樣：<code>X/.aos</code> 循址得到（定）。其他全部可選，少了只是少一些功能；元表項（連 <code>stat</code>）也當可選。 <span class="bd wait">⏸【擬】stat 可選</span></p>
+<p class="concl">元介面沒有必須：<code>.meta</code> 不在或是空的，對 zzz 的基本操作就是 Linux 原樣；有某一項，只有 aos 的程式會照它。</p>
 
 <figure>
-<svg class="d" viewBox="0 0 380 402" role="img" aria-label="必須只有 X/.aos 循址得到。可選四樣：種類的名字、decl、odecl、元表項（含 stat），各自沒有的後果寫在右邊。">
-<defs><marker id="m3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker></defs>
-<rect x="8" y="8" width="364" height="58" rx="8" class="boxok"/>
-<text x="20" y="31" class="b okf">✅ 必須（只有這一樣，定）</text>
-<text x="20" y="53"><tspan class="mono b">X/.aos</tspan> 循址得到</text>
-<text x="8" y="92" class="sm mut">可選（全部）　→　沒有的後果</text>
-
-<rect x="8" y="104" width="110" height="56" rx="8" class="box"/>
-<text x="63" y="128" text-anchor="middle" class="b">種類的名字</text>
-<text x="63" y="146" text-anchor="middle" class="mono mut">.aos/agent/ 等</text>
-<path d="M118,132 L140,132" class="ln" marker-end="url(#m3)"/>
-<text x="148" y="116">aos 的工具不會把你當成</text>
-<text x="148" y="134">proc、agent、kernel；</text>
-<text x="148" y="152">你照樣是能用的普通東西</text>
-
-<rect x="8" y="176" width="110" height="56" rx="8" class="box"/>
-<text x="63" y="209" text-anchor="middle" class="mono b">decl</text>
-<path d="M118,204 L140,204" class="ln" marker-end="url(#m3)"/>
-<text x="148" y="198">別人只能靠名字與權限猜，</text>
-<text x="148" y="216">或一樣一樣試</text>
-
-<rect x="8" y="248" width="110" height="56" rx="8" class="box"/>
-<text x="63" y="281" text-anchor="middle" class="mono b">odecl</text>
-<path d="M118,276 L140,276" class="ln" marker-end="url(#m3)"/>
-<text x="148" y="270">你對別人沒有記憶：</text>
-<text x="148" y="288">每次不是全信就是重驗</text>
-
-<rect x="8" y="320" width="110" height="56" rx="8" class="box dash"/>
-<text x="63" y="344" text-anchor="middle" class="b">元表項</text>
-<text x="63" y="362" text-anchor="middle" class="mono mut">stat 等（擬）</text>
-<path d="M118,348 L140,348" class="ln" marker-end="url(#m3)"/>
-<text x="148" y="342">基本操作就是 Linux 原本的</text>
-<text x="148" y="360">樣子，不攔、不轉</text>
-<text x="8" y="396" class="sm mut">擺出 .aos/agent/ ＝ 宣稱 agent 介面的必須都有</text>
+<svg class="d" viewBox="0 0 380 262" role="img" aria-label="aos 的程式對 zzz 做基本操作時，先看 zzz/.meta 有沒有那一項：有就照它接手；沒有或 .meta 不在，就是 Linux 原樣，不攔不轉。普通程式不認得 .meta，直接走 Linux 原樣。現在所有的東西都走 Linux 原樣。">
+<defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker></defs>
+<rect x="20" y="10" width="160" height="36" rx="8" class="boxa"/>
+<text x="100" y="33" text-anchor="middle" class="sm b">aos 的程式</text>
+<rect x="200" y="10" width="160" height="36" rx="8" class="box"/>
+<text x="280" y="27" text-anchor="middle" class="sm b">普通程式</text>
+<text x="280" y="41" text-anchor="middle" class="xs mut">不認得 .meta</text>
+<text x="190" y="66" text-anchor="middle" class="xs mut">對 zzz 做基本操作：找、建、執行、列、收掉、stat</text>
+<path d="M100 46 V82" class="ln" marker-end="url(#a3)"/>
+<rect x="20" y="84" width="160" height="40" rx="8" class="box"/>
+<text x="100" y="101" text-anchor="middle" class="sm">先看 zzz/.meta/</text>
+<text x="100" y="117" text-anchor="middle" class="sm">有沒有那一項</text>
+<path d="M100 124 V166" class="ln" marker-end="url(#a3)"/>
+<text x="92" y="150" text-anchor="end" class="xs okf b">有</text>
+<path d="M180 116 L268 166" class="ln" marker-end="url(#a3)"/>
+<text x="186" y="162" class="xs mut b">沒有／不在</text>
+<path d="M280 46 V166" class="ln" marker-end="url(#a3)"/>
+<rect x="20" y="168" width="160" height="40" rx="8" class="boxok"/>
+<text x="100" y="193" text-anchor="middle" class="sm b">照它接手</text>
+<rect x="200" y="168" width="160" height="40" rx="8" class="box"/>
+<text x="280" y="185" text-anchor="middle" class="sm b">Linux 原樣</text>
+<text x="280" y="200" text-anchor="middle" class="xs mut">不攔、不轉</text>
+<text x="190" y="234" text-anchor="middle" class="sm">現在所有的東西都走右邊</text>
+<text x="190" y="252" text-anchor="middle" class="xs mut">aos 佔的名字：zzz 底下 .aos、.meta；.aos 裡 decl proc agent kernel</text>
 </svg>
-<figcaption>要被當成 aos 的物件，只要有 <code>.aos</code>；種類、<code>decl</code>、<code>odecl</code>、元表項都是加分項，少了後果自己擔（G6）。元表項現在大家都沒有。</figcaption>
+<figcaption>有沒有 <code>.meta</code> 都能用；有某一項，只改變 aos 的程式怎麼對待 zzz。11-26 原話：「普通程式不認得，但是aos的程式會看」。</figcaption>
 </figure>
 
-<details><summary>細節</summary>
+<details><summary>細節（規劃 §5.2、§5.3；待定第 6 題）</summary>
 <ul>
-<li><b>種類自己的必須</b>寫在那個種類的介面裡（plan 第 4、6、7 節）。擺出 <code>X/.aos/agent/</code> 就等於宣稱「agent 介面的必須我都有」，不用再為每一條必須寫 decl。</li>
-<li>G6 自由（定，第 2 段）：可以只做一部分；後果是有些 aos 功能用不了。G7（定）：要進 aos 的主要架構，就必須有那個架構要的介面。</li>
-<li>照舊成立的（定）：規範沒寫的就是允許；宣告是做了才寫；<code>X/.aos</code> 不往下傳；沒有 <code>.aos</code> 也合法（例 <code>~/bin/wordcount</code>，plan §10）。</li>
-<li>最小的 aos 物件：<code>mkdir -p X/.aos</code>（plan §11）。</li>
-<li><b>元表項與 <code>stat</code></b>【擬】：11-26 使用者說過「__meta裡面可以是完全空的」，也說過「讓__stat變成基礎__meta必有」；這份照後來 12-01 的「全都可以自由選配」，<code>stat</code> 也當可選。</li>
-<li><b>保留的名字</b>【擬】：<code>index</code>、<code>newindex</code>、<code>call</code>、<code>pairs</code>、<code>gc</code>、<code>mode</code>、<code>metatable</code>、<code>stat</code> 留給元表項；帶不帶 <code>__</code> 開頭、放 <code>X/.aos/</code> 直接底下還是另開一個夾，等真的要做時再定。11-26 的 <code>__name</code>、<code>__description</code> 已經改成介面宣告，就是現在的 <code>decl/aos/name</code>、<code>decl/aos/description</code>。</li>
-<li>分辨種類看 <code>X/.aos/&lt;種類&gt;</code> 本身，還是看 <code>decl/aos/&lt;種類&gt;</code>：待定第 6 題（推薦看種類的夾）。</li>
+<li><code>stat</code> 也當可選 <span class="bd wait">⏸【擬】</span>：11-26 使用者說過「__meta裡面可以是完全空的」（那時 <code>__meta</code> 指的是現在的整個 <code>.aos</code>），也說過「讓__stat變成基礎__meta必有」；這份照後來 12-01 的「全都可以自由選配」。</li>
+<li><code>.meta</code> 這個名字只在物件 zzz 直接底下（跟 <code>.aos</code> 並排）算數 <span class="bd ok">✅ 定</span>。更深處叫 <code>.meta</code> 的夾，只當它是那一層物件自己的元表。</li>
+<li>aos 佔的名字 <span class="bd ok">✅ 定</span>：物件底下 <code>.aos</code>、<code>.meta</code>；<code>.aos</code> 裡 <code>decl</code>、<code>proc</code>、<code>agent</code>、<code>kernel</code>。別的東西不要拿去用。
+<ul>
+<li>沒有 <code>proc</code>、<code>agent</code>、<code>kernel</code>：aos 的工具不會把你當 proc、agent、kernel；你照樣是一個能用的普通東西。</li>
+<li>沒有 <code>decl</code>：別人只能靠名字與權限猜，或一樣一樣試。</li>
+</ul></li>
+<li>分辨種類看那個名字本身在不在（第 6 題照推薦）：<code>X/.aos/agent/</code>、<code>X/.aos/kernel/</code>、<code>X/.aos/proc</code>。擺出 <code>X/.aos/agent/</code> 就等於宣稱「agent 的必須我都有」。</li>
+<li>各種類自己的必須寫在那個種類的 schema 裡。</li>
+<li><b>宣告與現實</b>（§5.3）：對方宣稱的在 <code>X/.aos/decl/…</code>、<code>X/.aos/&lt;種類&gt;/</code>，只有 X 自己寫、做了才寫，讀是 1 次 stat 或一個小檔；現實沒有地方放，只能真的用一次；「我認為的」先不做（<code>odecl</code>，見「之後」）。宣告了就被相信，出事是宣稱的人擔（G8）。要更謹慎的人，拿 schema 去對，或真的用一次。</li>
 </ul>
 </details>
 
 <!-- ============ 4 ============ -->
-<h2 id="cog">三種認知怎麼落地</h2>
-<p class="concl">對方宣稱的在對方的 <code>.aos/decl</code>，我的看法在我自己的 <code>.aos/odecl</code>，現實沒有檔案，只能真的用一次。</p>
-
-<figure>
-<svg class="d" viewBox="0 0 380 300" role="img" aria-label="我 S 讀對方 X 的宣稱，1 次 stat；真的用一次 X 才看得到現實，現實沒有檔案；驗完把結果記進我自己的 S/.aos/odecl，之後讀它是 2 次 stat。">
-<defs><marker id="m4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker></defs>
-<rect x="8" y="8" width="132" height="284" rx="10" class="box"/>
-<text x="74" y="32" text-anchor="middle" class="h">我（S）</text>
-<text x="74" y="84" text-anchor="middle" class="sm mut">要用 X 之前</text>
-<text x="74" y="102" text-anchor="middle" class="sm mut">先看兩處</text>
-<rect x="18" y="170" width="112" height="112" rx="8" class="boxw"/>
-<text x="26" y="190" class="b waitf">我認為的</text>
-<text x="26" y="210" class="mono">S/.aos/odecl/</text>
-<text x="26" y="226" class="mono">  &lt;X&gt;/</text>
-<text x="26" y="246" class="sm">只有我寫</text>
-<text x="26" y="270" class="xs mut">讀：2 次 stat</text>
-
-<rect x="240" y="8" width="132" height="284" rx="10" class="box"/>
-<text x="306" y="32" text-anchor="middle" class="h">對方（X）</text>
-<rect x="250" y="50" width="112" height="96" rx="8" class="boxa"/>
-<text x="258" y="70" class="b acc">它宣稱的</text>
-<text x="258" y="90" class="mono">X/.aos/decl/…</text>
-<text x="258" y="108" class="mono">X/.aos/&lt;種類&gt;/</text>
-<text x="258" y="126" class="xs">只有 X 寫，</text>
-<text x="258" y="140" class="xs">做了才寫</text>
-<rect x="250" y="170" width="112" height="112" rx="8" class="box dash"/>
-<text x="258" y="190" class="b">現實</text>
-<text x="258" y="212" class="sm">沒有檔案</text>
-<text x="258" y="232" class="sm">只能看它</text>
-<text x="258" y="250" class="sm">跑起來的樣子</text>
-
-<path d="M140,96 L248,96" class="ln" marker-end="url(#m4)"/>
-<text x="194" y="89" text-anchor="middle" class="sm">讀宣稱</text>
-<text x="194" y="112" text-anchor="middle" class="xs mut">1 次 stat</text>
-<path d="M140,196 L248,196" class="ln" marker-end="url(#m4)"/>
-<text x="194" y="189" text-anchor="middle" class="sm">真的用一次</text>
-<path d="M250,252 L132,252" class="lna" marker-end="url(#m4)"/>
-<text x="194" y="245" text-anchor="middle" class="sm acc">驗完記下</text>
-</svg>
-<figcaption>三種認知（定，G4）：宣稱和看法各有固定位置，現實沒有地方放。驗過的結果只寫進驗的人自己的 <code>odecl</code>。</figcaption>
-</figure>
-
-<details><summary>細節（plan §5.3）</summary>
+<h2 id="self">自身：<code>AOS_SELF</code></h2>
+<p class="concl">程式用環境變數 <code>AOS_SELF</code> 知道自己的路徑 <code>S</code> <span class="bd ok">✅ 定</span>；誰起它誰設，沒設時 agent 的預設是自己的 <code>P</code>。</p>
 <div class="tw"><table>
-<tr><th>認知</th><th>在哪</th><th>誰寫</th><th>讀的成本</th></tr>
-<tr><td>對方宣稱的</td><td><code>X/.aos/decl/…</code>、<code>X/.aos/&lt;種類&gt;/</code></td><td>只有 <code>X</code> 自己，做了才寫</td><td>1 次 stat，或讀一個小檔</td></tr>
-<tr><td>我認為的</td><td><code>S/.aos/odecl/&lt;名字&gt;/</code></td><td>只有我</td><td>2 次 stat（今天量 6.2 µs）</td></tr>
-<tr><td>現實</td><td>沒有地方</td><td>—</td><td>真的用一次：看那個動作多貴</td></tr>
+<tr><th>變數</th><th>是什麼</th><th>出處</th></tr>
+<tr><td><code>AOS_ROOT</code></td><td>root kernel 的目錄；找整棵樹</td><td>定 11-25（「AOS_ROOT必須由人類手動維護」）</td></tr>
+<tr><td><code>AOS_NAME</code></td><td>這隻的名字</td><td>11-26 使用者點頭：每隻都給</td></tr>
+<tr><td><code>AOS_NAME_PID</code></td><td>值等於自己的 PID，<code>AOS_NAME</code> 才算數</td><td>11-25【擬】，aos-daemon 做過</td></tr>
+<tr><td><code>AOS_SELF</code></td><td>自身的路徑 <code>S</code></td><td>定，12-03 傍晚</td></tr>
+<tr><td><code>AOS_SCHEMA</code></td><td>schema 放哪；原來叫 <code>AOS_IFACE</code></td><td>定，12-03 傍晚（第 10 題）</td></tr>
 </table></div>
+<details><summary>細節（規劃 §5.4；待定第 7 題）</summary>
 <ul>
-<li>G4（定，第 1 段）：對方宣稱的在 <code>X/.aos/decl</code>；我自己認為的在 <code>S/.aos/odecl</code>；客觀現實沒有地方放，只能看它跑起來的樣子。<code>odecl</code> 裡面怎麼擺是【擬】。</li>
-<li>例（plan §4.4）：alice 試過 bob 的 <code>ask</code> 會卡住，就記 <code>odecl/bob/undecl/aos/agent/ask</code>，以後不用它。</li>
-<li>12-01 的 <code>notes/bob/.aos/decl/aaa-v2</code>、aos index 都是同一件事的別種放法；<code>odecl</code> 當標準位置，別的放法照樣允許。</li>
+<li>小孩行程會原樣拿到父親的 <code>AOS_SELF</code>。解法（定，第 7 題照推薦）：沿用 <code>AOS_NAME_PID</code>——它不等於自己的 PID 時，<code>AOS_SELF</code>、<code>AOS_NAME</code> 都不算數；自己起小孩時重設這三個。後果：包一層的腳本要用 <code>exec</code> 換成真正的程式。</li>
+<li>agent 的 <code>S</code> 是 <code>P</code>，<code>P/.aos/proc -&gt; /proc/&lt;PID&gt;</code> 把 aos 那一半和 Linux 那一半接起來；反方向 <code>/proc/&lt;PID&gt;/cwd/.aos/agent/use</code> 走回 <code>P</code>。</li>
+<li>模型在 shell 工具裡也拿得到 <code>AOS_SELF</code>，可以自己 <code>ls $AOS_SELF/.aos/</code>。</li>
 </ul>
 </details>
 
 <!-- ============ 5 ============ -->
-<h2 id="order">問「Y 有沒有介面 I」：查的順序與信任</h2>
-<p class="concl">先看自己記的，再看對方說的；對方說有就先信，出事是宣稱的人擔。 <span class="bd wait">⏸【擬】順序</span> <span class="bd ok">✅ 定：宣告了就被相信（G8）</span></p>
-
-<figure>
-<svg class="d" viewBox="0 0 380 352" role="img" aria-label="查的順序：一，我記了它沒有，就是沒有；二，我記了它有，就是有；三，它自己的種類夾或 decl 在，它說有，先信；四，都沒有，當作沒有或直接試。">
-<defs><marker id="m5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker></defs>
-<rect x="60" y="8" width="260" height="36" rx="8" class="boxa"/>
-<text x="190" y="31" text-anchor="middle" class="b">問：Y 有沒有介面 I？</text>
-<path d="M130,44 L130,60" class="ln" marker-end="url(#m5)"/>
-
-<rect x="8" y="62" width="244" height="52" rx="8" class="box"/>
-<text x="18" y="83">① 我記了它「沒有」？</text>
-<text x="18" y="103" class="mono">S/.aos/odecl/Y/undecl/I</text>
-<path d="M252,88 L282,88" class="ln" marker-end="url(#m5)"/>
-<text x="267" y="81" text-anchor="middle" class="xs">在</text>
-<rect x="284" y="62" width="88" height="52" rx="8" class="boxno"/>
-<text x="328" y="93" text-anchor="middle" class="b nof">沒有</text>
-<path d="M130,114 L130,138" class="ln" marker-end="url(#m5)"/>
-<text x="138" y="130" class="xs mut">不在</text>
-
-<rect x="8" y="140" width="244" height="52" rx="8" class="box"/>
-<text x="18" y="161">② 我記了它「有」？</text>
-<text x="18" y="181" class="mono">S/.aos/odecl/Y/decl/I</text>
-<path d="M252,166 L282,166" class="ln" marker-end="url(#m5)"/>
-<text x="267" y="159" text-anchor="middle" class="xs">在</text>
-<rect x="284" y="140" width="88" height="52" rx="8" class="boxok"/>
-<text x="328" y="171" text-anchor="middle" class="b okf">有</text>
-<path d="M130,192 L130,216" class="ln" marker-end="url(#m5)"/>
-<text x="138" y="208" class="xs mut">不在</text>
-
-<rect x="8" y="218" width="244" height="52" rx="8" class="box"/>
-<text x="18" y="239">③ 它自己說有？</text>
-<text x="18" y="259" class="mono">Y/.aos/&lt;種類&gt; 或 decl/I</text>
-<path d="M252,244 L282,244" class="ln" marker-end="url(#m5)"/>
-<text x="267" y="237" text-anchor="middle" class="xs">在</text>
-<rect x="284" y="218" width="88" height="52" rx="8" class="boxa"/>
-<text x="328" y="240" text-anchor="middle" class="b acc">先信</text>
-<text x="328" y="258" text-anchor="middle" class="xs mut">出事它擔</text>
-<path d="M130,270 L130,294" class="ln" marker-end="url(#m5)"/>
-<text x="138" y="286" class="xs mut">不在</text>
-
-<rect x="8" y="296" width="364" height="44" rx="8" class="box dash"/>
-<text x="190" y="323" text-anchor="middle">④ 都沒有 → 當作沒有，或直接試</text>
-</svg>
-<figcaption>自己的看法排在對方的宣稱前面：記過「沒有」的，就算它自己說有也不用。前兩步只要 2 次 stat。</figcaption>
-</figure>
-
-<details><summary>細節：信任怎麼記（plan §5.3）</summary>
-<ul>
-<li><b>預設就是「暫時相信」</b>：對方宣稱了就照用，不先驗。出事是宣稱的人擔（G8，定，第 2 段：「你可以宣告自己有，假裝自己實作了這些，那aos也會相信你，啊後續出事了你得自己擔」）。</li>
-<li><code>trust</code> 檔三個字【擬】：<code>claimed</code>（只看過它的宣稱）、<code>checked</code>（我某時親眼驗過）、<code>distrust</code>（我不信，附理由）。先不做數字的信任度。</li>
-<li><b>「暫時」怎麼來</b>【擬】：<code>P</code> 在記憶體檔案系統，agent 一停 <code>odecl</code> 就沒了，所以放在 <code>P</code> 的看法天生是暫時的。要留下來，<code>ctl save</code> 時一起存進工作區（照「預設不寫檔，save 才寫」）。這件事列在待定第 5 題的「連帶的小事」。</li>
-<li><b>存進工作區時 <code>at</code> 不記帶 PID 的路徑</b>【擬】：活著時 <code>at</code> 可以是 <code>/run/user/1000/aos/proc/4300</code> 這種；存檔時改記名字路（例 <code>procs/alice</code>，從 <code>AOS_ROOT</code> 或自己的 kernel 算起），沒有名字路就不存 <code>at</code>。理由：使用者 11-25「我們會推薦盡量不要用pid，盡量用名字」，而且 PID 下次一定不同，存了會指到別人。</li>
-<li>使用者原話提到之後會有「暫時相信」「信任度」「<code>.aos/odecl</code>」；數字的信任度這份沒做。</li>
-</ul>
-<figure>
-<svg class="d" viewBox="0 0 380 262" role="img" aria-label="odecl/alice/at：活著時在 P 裡，可以記帶 PID 的路徑 /run/user/1000/aos/proc/4300；ctl save 存進工作區時改記名字路 procs/alice，從 AOS_ROOT 或自己的 kernel 算起；沒有名字路就不存 at。">
-<defs><marker id="m5b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker></defs>
-<rect x="8" y="8" width="364" height="74" rx="8" class="box"/>
-<text x="20" y="30" class="b">活著時：在 <tspan class="mono">P</tspan>（記憶體，一停就沒了）</text>
-<text x="20" y="52" class="mono">odecl/alice/at</text>
-<text x="20" y="70" class="mono sm">/run/user/1000/aos/proc/4300</text>
-<path d="M190,82 L190,116" class="ln" marker-end="url(#m5b)"/>
-<text x="198" y="104" class="mono sm">ctl save</text>
-<rect x="8" y="118" width="364" height="74" rx="8" class="boxok"/>
-<text x="20" y="140" class="b okf">存進工作區：改記名字路</text>
-<text x="20" y="162" class="mono">procs/alice</text>
-<text x="20" y="182" class="xs mut">從 AOS_ROOT 或自己的 kernel 算起</text>
-<rect x="8" y="206" width="364" height="48" rx="8" class="boxno dash"/>
-<text x="20" y="226" class="sm">✗ 不存帶 PID 的路徑：下次 PID 一定不同，會指到別人</text>
-<text x="20" y="244" class="sm mut">沒有名字路 → 不存 at</text>
-</svg>
-<figcaption><code>at</code> 在記憶體裡可以帶 PID；寫到硬碟上只留名字。 ⏸【擬】</figcaption>
-</figure>
-</details>
+<h2 id="meta-use">元介面：使用方法</h2>
+<p class="concl">看一個東西全靠 <code>ls</code>、<code>test</code>：沒有常駐的東西、沒有登記處、不起程式。</p>
+<pre><code>ls -A X/.aos/                  # 它有哪幾個標準名字（1 次 readdir，約 4 µs）
+ls X/.aos/decl/aos/            # 它宣稱什麼
+ls X/.meta/ 2&gt;/dev/null        # 它有沒有接手哪個基本操作（現在多半沒有這個夾）
+test -x X/.aos/agent/use/ask &amp;&amp; X/.aos/agent/use/ask "hi"</code></pre>
+<p><code>.meta</code> 不在時，aos 的程式每次基本操作前多 1 次失敗的 <code>stat</code>（2.7 µs）。要每次都看、還是只在第一次碰到 zzz 時看一次，等真的做時再定 <span class="bd wait">⏸【擬】</span>。</p>
 
 <!-- ============ 6 ============ -->
-<h2 id="self">自身：程式怎麼知道自己的 S</h2>
-<p class="concl">用環境變數 <code>AOS_SELF</code>；agent 沒設時預設是自己的 <code>P</code>，<code>P/.aos/proc</code> 把它接回 Linux 的 <code>/proc/&lt;PID&gt;</code>。跟既有的 <code>AOS_ROOT</code>、<code>AOS_NAME</code>、<code>AOS_NAME_PID</code> 各管各的。 <span class="bd wait">⏸【擬】</span></p>
+<h2 id="lua">Lua 的 metatable，為什麼不是 class</h2>
+<p class="concl">Lua 沒有 class；<code>.meta</code> 對應的是 metatable 本身，<code>.meta/index</code> 就是 <code>__index</code>：「找不到時去哪找」。</p>
 
 <figure>
-<svg class="d" viewBox="0 0 380 344" role="img" aria-label="AOS_SELF 指到 P；P/.aos/proc 連到 /proc/PID；/proc/PID/cwd 是工作區 W；W/.aos/agent/use 又走回 P，繞成一圈。">
-<defs><marker id="m6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker>
-<marker id="m6a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="mka"/></marker></defs>
-<rect x="20" y="8" width="250" height="46" rx="8" class="box dash"/>
-<text x="145" y="28" text-anchor="middle" class="mono b">AOS_SELF</text>
-<text x="145" y="46" text-anchor="middle" class="xs mut">環境變數；誰起它誰設</text>
-<path d="M145,54 L145,78" class="ln" marker-end="url(#m6)"/>
-<text x="153" y="70" class="xs">指到</text>
-
-<rect x="20" y="80" width="250" height="60" rx="8" class="boxa"/>
-<text x="145" y="102" text-anchor="middle" class="b">P：自身的 aos 那一半</text>
-<text x="145" y="124" text-anchor="middle" class="mono">$XDG_RUNTIME_DIR/aos/proc/&lt;PID&gt;/</text>
-<path d="M145,140 L145,178" class="ln" marker-end="url(#m6)"/>
-<text x="153" y="164" class="mono">.aos/proc -&gt;</text>
-
-<rect x="20" y="180" width="250" height="56" rx="8" class="box"/>
-<text x="145" y="203" text-anchor="middle" class="mono b">/proc/&lt;PID&gt;/</text>
-<text x="145" y="224" text-anchor="middle" class="sm mut">Linux 那一半（裡面加不了檔）</text>
-<path d="M145,236 L145,274" class="ln" marker-end="url(#m6)"/>
-<text x="153" y="260" class="mono">cwd</text>
-
-<rect x="20" y="276" width="250" height="56" rx="8" class="box"/>
-<text x="145" y="298" text-anchor="middle" class="b">W：工作區（它的 cwd）</text>
-<text x="145" y="320" text-anchor="middle" class="mono">W/.aos/agent/use</text>
-<path d="M270,304 L330,304 L330,110 L272,110" class="lna" marker-end="url(#m6a)"/>
-<text transform="translate(346,207) rotate(-90)" text-anchor="middle" class="mono acc">.aos/agent/use -&gt; P</text>
+<svg class="d" viewBox="0 0 380 290" role="img" aria-label="左邊 Lua：table 裡找某個名字找不到，照 metatable 的 __index 去另一張共用的表找；很多 table 的 __index 指到同一張表，看起來像 class。右邊 aos：zzz 底下找不到某個名字，照 zzz/.meta/index 去另一個地方找；很多物件的 .meta/index 指到同一處是允許的用法。下面：沒有 zzz 是哪個 class 的實例這件事，是什麼照舊看有哪些名字；schema 站在旁邊，物件不繼承它。">
+<defs><marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mka"/></marker></defs>
+<text x="95" y="18" text-anchor="middle" class="h">Lua</text>
+<text x="285" y="18" text-anchor="middle" class="h">aos</text>
+<rect x="14" y="30" width="162" height="44" rx="8" class="box"/>
+<text x="95" y="49" text-anchor="middle" class="sm b">一個 table</text>
+<text x="95" y="66" text-anchor="middle" class="xs mut">找某個名字：沒有</text>
+<rect x="204" y="30" width="162" height="44" rx="8" class="box"/>
+<text x="285" y="49" text-anchor="middle" class="mono b">zzz/</text>
+<text x="285" y="66" text-anchor="middle" class="xs mut">找 zzz/某個名字：沒有</text>
+<path d="M95 74 V124" class="lna" marker-end="url(#a4)"/>
+<text x="101" y="104" class="mono sm acc">__index</text>
+<path d="M285 74 V124" class="lna" marker-end="url(#a4)"/>
+<text x="291" y="104" class="mono sm acc">.meta/index</text>
+<text x="190" y="104" text-anchor="middle" class="h acc">↔</text>
+<rect x="14" y="126" width="162" height="44" rx="8" class="boxa"/>
+<text x="95" y="145" text-anchor="middle" class="sm b">另一張表</text>
+<text x="95" y="162" text-anchor="middle" class="xs mut">去那裡找</text>
+<rect x="204" y="126" width="162" height="44" rx="8" class="boxa"/>
+<text x="285" y="145" text-anchor="middle" class="sm b">另一個地方</text>
+<text x="285" y="162" text-anchor="middle" class="xs mut">去那裡找</text>
+<text x="95" y="190" text-anchor="middle" class="xs">很多 table 指到同一張</text>
+<text x="95" y="205" text-anchor="middle" class="xs">＝大家說的「class」</text>
+<text x="285" y="190" text-anchor="middle" class="xs">很多物件指到同一處</text>
+<text x="285" y="205" text-anchor="middle" class="xs">允許，但不是新方向</text>
+<rect x="14" y="220" width="352" height="62" rx="8" class="box dash"/>
+<text x="190" y="242" text-anchor="middle" class="sm">沒有「zzz 是哪個 class 的實例」這件事</text>
+<text x="190" y="259" text-anchor="middle" class="xs mut">是什麼照舊看它有哪些名字（鴨子型別）</text>
+<text x="190" y="275" text-anchor="middle" class="xs mut">「應該長什麼樣」放 schema，站在旁邊，物件不繼承它</text>
 </svg>
-<figcaption>從 <code>P</code>、<code>/proc/&lt;PID&gt;</code>、工作區任一處都走得到另外兩處；<code>AOS_SELF</code> 只是告訴程式「從哪一處算起是我」。</figcaption>
+<figcaption>回答使用者第 4 段「lua那邊有類似的class定義的方法嗎？」：Lua 的 class 只是「很多 table 的 <code>__index</code> 指到同一張表」這種用法。</figcaption>
 </figure>
 
-<p><b>五個環境變數各管什麼</b>（規劃 §5.4）：</p>
-<div class="tw"><table>
-<tr><th>變數</th><th>是什麼</th><th>出處</th></tr>
-<tr><td><code>AOS_ROOT</code></td><td>root kernel 的目錄；用來找整棵樹。「AOS_ROOT必須由人類手動維護」</td><td><span class="bd ok">✅ 定 11-25</span>；11-26 一度改叫 <code>AOS_DAEMON</code>，11-30 改回（proto9 第 40 條【擬】）</td></tr>
-<tr><td><code>AOS_NAME</code></td><td>這隻的名字</td><td>11-26 使用者點頭的做法：每隻都給</td></tr>
-<tr><td><code>AOS_NAME_PID</code></td><td>值等於自己的 PID，<code>AOS_NAME</code> 才算數</td><td>11-25【擬】，aos-daemon 做過</td></tr>
-<tr><td><code>AOS_SELF</code></td><td>自身的路徑 <code>S</code></td><td><span class="bd wait">⏸ 這份【擬】</span></td></tr>
-<tr><td><code>AOS_IFACE</code></td><td>介面定義放哪（§8.1）</td><td><span class="bd wait">⏸ 這份【擬】</span></td></tr>
-</table></div>
-
-<details><summary>細節（plan §5.4、G1）</summary>
+<details><summary>細節（規劃 §5.6）</summary>
 <ul>
-<li>G1（定，第 1 段）：每個參與者有一個 unix 路徑 <code>S</code> 標記「這就是我」，是主觀的：agent 的是 <code>/proc/&lt;PID&gt;</code>，別的東西可以認 cwd。怎麼讓程式知道自己的 <code>S</code> 是【擬】。</li>
-<li>【擬】誰起它誰設；自己起的自己設。沒設時 agent 的預設是自己的 <code>P</code>。</li>
-<li>agent 的 <code>S</code> 是 <code>P</code>，因為真的 <code>/proc/&lt;PID&gt;/</code> 裡加不了檔，所以用 <code>P/.aos/proc -&gt; /proc/&lt;PID&gt;</code> 接起來。反方向：<code>/proc/&lt;PID&gt;/cwd/.aos/agent/use</code> 走回 <code>P</code>。</li>
-<li>模型在 shell 工具裡也拿得到 <code>AOS_SELF</code>，所以模型可以自己 <code>ls $AOS_SELF/.aos/odecl/</code>。</li>
-<li>agent-sock-1202 還要補：<code>P/.aos/proc</code>、<code>AOS_SELF</code> 放進 shell 工具的環境（plan §9）。</li>
-<li><b>小孩行程會原樣拿到父親的 <code>AOS_SELF</code></b>，會把父親當成自己。兩個解法【擬】：自己起小孩時重設；或沿用 <code>AOS_NAME_PID</code> 的做法——<code>AOS_NAME_PID</code> 不等於自己的 PID 時，<code>AOS_SELF</code>、<code>AOS_NAME</code> 都不算數（後果：包一層的腳本要用 <code>exec</code> 換成真正的程式，不然 PID 對不上）。</li>
-<li>待定第 7 題：另兩個選項是固定算出來（<code>$XDG_RUNTIME_DIR/aos/proc/$$</code>）、或從 <code>/proc/self/…</code> 找。</li>
+<li>Lua 的每個 table 可以掛一張 metatable，裡面的項目說「對這個 table 做基本動作時怎麼辦」；其中 <code>__index</code> 說「這個 table 裡找不到某個名字時去哪找」。</li>
+<li><code>.meta</code> 每個物件自己一份、只管基本操作怎麼接手。所以它不是 class 系統。</li>
+<li>要讓很多物件有同一套東西，可以把它們的 <code>.meta/index</code> 指到同一個地方——這就是 Lua 那種用法，允許，但不是這份的新方向。</li>
 </ul>
 </details>
 
 <!-- ============ 7 ============ -->
-<h2 id="meta-use">元介面：使用方法</h2>
-<p class="concl">看一個東西是 <code>ls</code> 和 <code>test</code>；記自己的看法是 <code>mkdir</code> 加寫一行。</p>
+<h2 id="schema-tree">schema：檔案布局</h2>
+<p class="concl">每個介面一個夾，必須的只有 <code>description</code> 和 <code>schema.json</code>；下午的四個檔併進 <code>schema.json</code>，用的都是 JSON Schema 本來就有的字。</p>
 
-<pre><code># 最小的 aos 物件
-mkdir -p X/.aos
+<figure>
+<svg class="d" viewBox="0 0 380 312" role="img" aria-label="AOS_SCHEMA 指到 repo 的 spec/schema；aos/agent 夾裡 description 必須、schema.json 必須、check 可選。下午的 must 變成 required，may 變成 properties 裡有但不在 required，format 變成 type、pattern、enum，requires 變成 allOf 加 $ref。">
+<defs><marker id="a5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mka"/></marker></defs>
+<text x="14" y="20" class="mono b">$AOS_SCHEMA/</text><text x="372" y="20" text-anchor="end" class="xs okf">＝spec/schema/（定）</text>
+<text x="14" y="42" class="mono">└ aos/agent/</text><text x="372" y="42" text-anchor="end" class="xs mut">四份：meta proc agent kernel</text>
+<text x="28" y="64" class="mono">├ description</text><text x="150" y="64" class="xs okf b">必須</text><text x="182" y="64" class="xs">一句話＋怎麼用＋講不出的事</text>
+<text x="28" y="86" class="mono">├ schema.json</text><text x="150" y="86" class="xs okf b">必須</text><text x="182" y="86" class="xs">JSON Schema：夾裡要有什麼</text>
+<text x="28" y="108" class="mono">└ check</text><text x="150" y="108" class="xs mut b">可選</text><text x="182" y="108" class="xs">試行為（送得到？時限內回？）</text>
+<text x="372" y="128" text-anchor="end" class="xs waitf">夾裡的檔名【擬】</text>
+<line x1="8" y1="140" x2="372" y2="140" class="grid"/>
+<text x="14" y="162" class="sm b">下午的四個檔 → schema.json 裡的字</text>
+<rect x="14" y="174" width="96" height="26" rx="6" class="boxno dash"/><text x="62" y="191" text-anchor="middle" class="mono">must</text>
+<path d="M112 187 H150" class="lna" marker-end="url(#a5)"/>
+<rect x="152" y="174" width="214" height="26" rx="6" class="boxa"/><text x="160" y="191" class="mono">required</text>
+<rect x="14" y="208" width="96" height="26" rx="6" class="boxno dash"/><text x="62" y="225" text-anchor="middle" class="mono">may</text>
+<path d="M112 221 H150" class="lna" marker-end="url(#a5)"/>
+<rect x="152" y="208" width="214" height="26" rx="6" class="boxa"/><text x="160" y="225" class="xs">properties 裡有、不在 required</text>
+<rect x="14" y="242" width="96" height="26" rx="6" class="boxno dash"/><text x="62" y="259" text-anchor="middle" class="mono">format</text>
+<path d="M112 255 H150" class="lna" marker-end="url(#a5)"/>
+<rect x="152" y="242" width="214" height="26" rx="6" class="boxa"/><text x="160" y="259" class="mono">type / pattern / enum</text>
+<rect x="14" y="276" width="96" height="26" rx="6" class="boxno dash"/><text x="62" y="293" text-anchor="middle" class="mono">requires</text>
+<path d="M112 289 H150" class="lna" marker-end="url(#a5)"/>
+<rect x="152" y="276" width="214" height="26" rx="6" class="boxa"/><text x="160" y="293" class="mono">allOf + $ref</text>
+</svg>
+<figcaption>放哪、<code>check</code> 可選是定的（第 10 題）；夾裡的檔名是 ⏸【擬】。<code>may</code> 的「沒有的後果」寫在那一項的 <code>description</code>。</figcaption>
+</figure>
 
-# 一、它是哪幾種東西（1 次 readdir，約 4 µs）
-ls X/.aos/
-# 二、它宣稱什麼
-ls X/.aos/decl/aos/
-# 三、我記過它沒有 ask 就不用；沒記過就照用（先信）
-test -e $AOS_SELF/.aos/odecl/bob/undecl/aos/agent/ask \
-  || bob/.aos/agent/use/ask "hi"</code></pre>
-
-<details><summary>記下自己的看法（plan §4.5 第五步）</summary>
-<pre><code># 我是 bob，我的自身在 $AOS_SELF；A 是 alice 的 use
-A=~/proj-a/.aos/agent/use
-mkdir -p $AOS_SELF/.aos/odecl/alice/decl/aos/agent
-readlink -f $A &gt; $AOS_SELF/.aos/odecl/alice/at
-# ↑ 帶 PID 的路徑，只在這次活著時有用（5.3）
-date -u +"checked %FT%TZ say+ask worked" &gt; $AOS_SELF/.aos/odecl/alice/trust</code></pre>
-<p>沒有常駐的東西、沒有登記處、不起程式。全部成本是那幾次 stat。唯一會長大的是 <code>odecl</code>：每認識一個東西多一個小夾（3～5 個小檔）。</p>
+<details><summary>細節（規劃 §8.1、§8.3）</summary>
+<ul>
+<li>介面名＝這段路徑＝<code>decl</code> 底下那段路徑；現在四份：<code>meta</code>、<code>proc</code>、<code>agent</code>、<code>kernel</code>。</li>
+<li><code>description</code> 也寫 JSON Schema 講不出來的事（例：<code>ctl state</code> 建議 1 秒內回）。</li>
+<li><code>check X [秒數]</code>：沒有的後果——只能查「名字在不在、是哪種檔、能不能執行、小檔的內容對不對」，查不到行為（<code>say</code> 是不是真的送到、<code>ctl state</code> 多久回）。</li>
+<li><b>先不管版本</b> <span class="bd ok">✅ 定</span>：schema 不放版本號，也不定「不相容時怎麼辦」；下午那版「換一個名字 <code>aos/agent2</code>」的規則拿掉。</li>
+<li>JSON Schema 查不到的三件事：行為與時限（留給 <code>check</code>）；連結斷掉與「活著沒」只看得到轉的那一刻；很大的夾轉起來慢（所以有層數上限，而且只轉 <code>X</code> 這一棵）。</li>
+<li>schema 是靜態的小檔，四個介面合起來約 10 個檔，裝一次。</li>
+</ul>
 </details>
 
 <!-- ============ 8 ============ -->
-<h2 id="iface-tree">介面的介面：檔案布局</h2>
-<p class="concl">一句話：每個介面自己也是一個循址得到的夾，裡面用固定幾個檔說「我叫什麼、必須有什麼、可選什麼與後果」，有的還附一支檢查工具。 <span class="bd wait">⏸【擬】</span></p>
+<h2 id="tojson">夾怎麼變成 JSON <span class="bd wait">⏸【擬】</span></h2>
+<p class="concl">JSON Schema 驗的是 JSON 不是資料夾，所以中間要一支小工具 <code>aos-tree2json X</code> 把夾印成 JSON；之後用任何 JSON Schema 驗證器都行。</p>
 
 <figure>
-<svg class="d" viewBox="0 0 380 374" role="img" aria-label="iface/aos/agent/ 夾裡有 description、must、may、requires、format、check；description 與 must 必須，其他可選。format 說每個檔的內容長什麼樣；check X 可帶秒數。must 檔每行一個字母加一個路徑：x 能執行、d 走得進、r 讀得到。">
-<text x="12" y="22" class="mono b">&lt;放定義的地方&gt;/iface/</text><text x="186" y="22" class="sm waitf">位置沒定（擬）</text>
-<text x="20" y="46" class="mono b">└ aos/agent/</text><text x="186" y="46" class="sm">介面名＝這段路徑</text>
-<line x1="8" y1="56" x2="372" y2="56" class="grid"/>
-<text x="34" y="74" class="mono">├ description</text><text x="150" y="74" class="sm">看</text><text x="186" y="74" class="sm">一句話＋怎麼用</text><text x="372" y="74" text-anchor="end" class="sm b okf">必須</text>
-<text x="34" y="98" class="mono">├ must</text><text x="150" y="98" class="sm">看</text><text x="186" y="98" class="sm">一行一條必須</text><text x="372" y="98" text-anchor="end" class="sm b okf">必須</text>
-<text x="34" y="122" class="mono">├ may</text><text x="150" y="122" class="sm">看</text><text x="186" y="122" class="sm">一行一條可選＋後果</text><text x="372" y="122" text-anchor="end" class="sm mut">可選</text>
-<text x="34" y="146" class="mono">├ requires</text><text x="150" y="146" class="sm">看</text><text x="186" y="146" class="sm">建在哪些介面上</text><text x="372" y="146" text-anchor="end" class="sm mut">可選</text>
-<text x="34" y="170" class="mono acc b">├ format</text><text x="150" y="170" class="sm">看</text><text x="186" y="170" class="sm">各檔內容長什麼樣</text><text x="372" y="170" text-anchor="end" class="sm mut">可選·新</text>
-<text x="34" y="194" class="mono">└ check</text><text x="150" y="194" class="sm">工具</text><text x="186" y="194" class="sm"><tspan class="mono">check X [秒數]</tspan>；0＝都有</text><text x="372" y="194" text-anchor="end" class="sm mut">可選</text>
-
-<rect x="8" y="214" width="364" height="152" rx="8" class="box"/>
-<text x="20" y="235" class="b">例：<tspan class="mono">iface/aos/agent/must</tspan></text>
-<text x="20" y="255" class="sm mut">第一欄：r 讀得到 · w 寫得進 · x 能執行 · d 走得進</text>
-<text x="20" y="280" class="mono"><tspan class="acc b">x</tspan> .aos/agent/use/say</text>
-<text x="20" y="298" class="mono"><tspan class="acc b">d</tspan> .aos/agent/proc/</text>
-<text x="20" y="316" class="mono"><tspan class="acc b">x</tspan> .aos/agent/use/ctl</text>
-<text x="20" y="334" class="mono"><tspan class="acc b">r</tspan> .aos/agent/use/.aos/decl/aos/name</text>
-<text x="20" y="352" class="mono"><tspan class="acc b">r</tspan> .aos/agent/use/.aos/decl/aos/description</text>
+<svg class="d" viewBox="0 0 380 330" role="img" aria-label="X 的夾經 aos-tree2json 印成一份 JSON：資料夾變 object、小文字檔變字串、其餘變 type 加 mode。JSON 和 schema.json 一起交給任何 JSON Schema 驗證器，結果是通過，或報 'ctl' is a required property。今天用手寫的 JSON 對過一次。">
+<defs><marker id="a6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker></defs>
+<rect x="14" y="8" width="220" height="34" rx="8" class="box"/>
+<text x="124" y="30" text-anchor="middle" class="sm b">X 的夾（例 ~/proj-a）</text>
+<path d="M124 42 V72" class="ln" marker-end="url(#a6)"/>
+<text x="132" y="62" class="mono sm acc">aos-tree2json X</text>
+<rect x="14" y="74" width="220" height="92" rx="8" class="boxw"/>
+<text x="124" y="94" text-anchor="middle" class="sm b">一份 JSON</text>
+<text x="24" y="114" class="xs">資料夾 → object，檔名當鍵</text>
+<text x="24" y="132" class="xs">小文字檔（4 KB 以下）→ 字串</text>
+<text x="24" y="150" class="xs">其餘 → {"type", "mode"}</text>
+<path d="M300 70 h52 l14 14 v68 h-66 z" class="boxa"/>
+<text x="333" y="104" text-anchor="middle" class="mono xs b">schema</text>
+<text x="333" y="120" text-anchor="middle" class="mono xs b">.json</text>
+<path d="M124 166 V204" class="ln" marker-end="url(#a6)"/>
+<path d="M333 152 V186 H250 V204" class="ln" marker-end="url(#a6)"/>
+<rect x="14" y="206" width="352" height="44" rx="8" class="boxa"/>
+<text x="190" y="225" text-anchor="middle" class="sm b">任何 JSON Schema 驗證器</text>
+<text x="190" y="242" text-anchor="middle" class="mono xs">python3 -m jsonschema …</text>
+<path d="M100 250 V276" class="ln" marker-end="url(#a6)"/>
+<path d="M280 250 V276" class="ln" marker-end="url(#a6)"/>
+<rect x="14" y="278" width="168" height="34" rx="8" class="boxok"/>
+<text x="98" y="300" text-anchor="middle" class="mono xs okf b">has aos/agent</text>
+<rect x="194" y="278" width="172" height="34" rx="8" class="boxno"/>
+<text x="280" y="299" text-anchor="middle" class="mono xs nof">'ctl' is a required property</text>
+<text x="190" y="326" text-anchor="middle" class="xs mut">兩個結果今天用手寫的 JSON 對過一次（不是真的夾轉出來的）</text>
 </svg>
-<figcaption>一份介面定義＝一個夾加幾個小檔。<code>must</code> 一行一條：一個字母（三種用法加「走」）＋一個相對於 X 的路徑，所以程式讀得懂。修訂新加 <code>format</code>（內容格式），<code>check</code> 可以帶秒數（時限）。</figcaption>
+<figcaption>只有 <code>aos-tree2json</code> 是 aos 要寫的（還沒寫）；驗證器、編輯器、CI 的 JSON Schema 工具都能直接吃 <code>schema.json</code>。</figcaption>
 </figure>
 
-<details><summary>細節（plan §8.1）</summary>
-<pre><code>&lt;放定義的地方&gt;/iface/           （位置沒定；【擬】repo 的 spec/iface/，用 AOS_IFACE 指過去）
-└── aos/agent/                  介面名＝這段路徑＝decl 底下那段路徑
-    ├── description      看     一句話＋怎麼用
-    ├── must             看     一行一條必須：&lt;r|w|x|d&gt; &lt;相對於 X 的路徑&gt;
-    ├── may              看     一行一條可選：&lt;r|w|x|d&gt; &lt;路徑&gt; &lt;TAB&gt; &lt;沒有的後果&gt;
-    ├── requires         看     它建在哪些介面上（一行一個名字，例 aos/proc）
-    ├── format           看     一行一條：&lt;相對於 X 的路徑&gt; &lt;TAB&gt; &lt;內容長什麼樣&gt;（例：純文字「名稱: 值」，至少哪幾行）
-    └── check     -r-x  工具    check X [秒數]：照 must 看一遍，再試介面自己的行為（含「時限內回不回」）；退出碼 0＝都有</code></pre>
-<p>11-25 定的「介面」有兩半：目錄的長相，加上每個檔的內容格式；使用者還加了一個條件「可以在指定條件下存取(權限/一定時間內有響應)」。<code>must</code>、<code>may</code> 管長相與權限，<code>format</code> 管內容，時限由 <code>check</code> 帶（要多久算數是看的人自己定，規劃 6.2）。</p>
+<details><summary>細節：轉法與兩段範例（規劃 §8.2）</summary>
 <ul>
-<li>五個介面名【擬】：<code>aos/meta</code>、<code>aos/iface</code>、<code>aos/proc</code>、<code>aos/agent</code>、<code>aos/kernel</code>。每個夾裡：<code>description</code>、<code>must</code>、<code>may</code>、<code>requires</code>、<code>check</code>（plan §10 例：<code>~/repo/aos/spec/iface/aos/</code>），§8.1 另加可選的 <code>format</code>。</li>
-<li><code>must</code>／<code>may</code> 格式是設計 agent 自己定、沒列成題的小事（【擬】）。</li>
-<li>現有程式裡完全沒有：<code>iface/</code> 五份定義、<code>aos-check</code>（plan §9）。</li>
+<li>連結照它指到的東西算；走過的地方不再走、<code>/proc</code> 底下不往裡走、最深 8 層（<code>use -&gt; ../..</code> 這種指回自己的才不會繞不完）。</li>
+<li>其餘的 → <code>{"type": "exec"｜"fifo"｜"sock"｜"file"｜"dir", "mode": "r-x"}</code>；<code>mode</code> 是跑這支工具的人自己能不能讀、寫、執行；<code>dir</code> 是不往裡走的資料夾。</li>
 </ul>
+<p>例：一隻 agent 的工作區轉出來（節錄）</p>
+<pre><code>{".aos": {"agent": {
+  "proc": {"type": "dir", "mode": "r-x"},
+  "running": "aos_name: alice\naos_pid: 4300\n",
+  "use": {
+    "say": {"type": "exec", "mode": "r-x"},
+    "ctl": {"type": "exec", "mode": "r-x"},
+    "say.in": {"type": "fifo", "mode": "-w-"},
+    ".aos": {"decl": {"aos": {"name": "alice\n", "description": "…"}}}
+  }}}}</code></pre>
+<p><code>$AOS_SCHEMA/aos/agent/schema.json</code>（節錄；進主架構的那五樣）</p>
+<pre><code>{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "aos/agent",
+  "$defs": {"tool": {"type": "object", "properties": {"type": {"const": "exec"}, "mode": {"pattern": "x$"}}, "required": ["type", "mode"]}},
+  "type": "object", "required": [".aos"],
+  "properties": {".aos": {"type": "object", "required": ["agent"],
+    "properties": {"agent": {"type": "object", "required": ["use", "proc"],
+      "properties": {
+        "proc": {"description": "活著時走得進 /proc/&lt;PID&gt;"},
+        "use": {"type": "object", "required": ["say", "ctl", ".aos"],
+          "properties": {
+            "say": {"$ref": "#/$defs/tool"},
+            "ctl": {"$ref": "#/$defs/tool"},
+            "ask": {"$ref": "#/$defs/tool", "description": "沒有：別人拿不到答案，只能交話"},
+            ".aos": {"type": "object", "required": ["decl"],
+              "properties": {"decl": {"type": "object", "required": ["aos"],
+                "properties": {"aos": {"type": "object", "required": ["name", "description"],
+                  "properties": {"name": {"type": "string", "minLength": 1}}}}}}}
+          }}
+      }}}}}
+}</code></pre>
 </details>
 
 <!-- ============ 9 ============ -->
-<h2 id="iface-must">介面的介面：必須與可選</h2>
-<p class="concl">要算一份 aos 介面的定義，只要 <code>description</code>、<code>must</code> 兩個檔；版本號不放，不相容就換名字。 <span class="bd wait">⏸【擬】</span></p>
+<h2 id="judge">檢查不是裁判</h2>
+<p class="concl">schema 與 <code>check</code> 是給謹慎的人用的工具，不是 aos 發的合格證；aos 的工具預設不跑，照宣稱用。</p>
 
 <figure>
-<svg class="d" viewBox="0 0 380 352" role="img" aria-label="必須：description 和 must。可選：may，沒有的話別人不知道少做哪樣會怎樣；requires，沒有的話檢查的人不會順便查底下的介面；format，沒有的話內容格式只能寫在 description 給人和 agent 讀，程式查不了；check，沒有的話只能查檔在不在、權限對不對，查不到行為。">
-<defs><marker id="m8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker></defs>
-<rect x="8" y="8" width="364" height="58" rx="8" class="boxok"/>
-<text x="20" y="31" class="b okf">必須（要算一份介面定義）</text>
-<text x="20" y="53" class="mono b">description、must</text>
-<text x="8" y="92" class="sm mut">可選　→　沒有的後果</text>
-
-<rect x="8" y="104" width="110" height="48" rx="8" class="box"/>
-<text x="63" y="133" text-anchor="middle" class="mono b">may</text>
-<path d="M118,128 L140,128" class="ln" marker-end="url(#m8)"/>
-<text x="148" y="124">別人不知道少做哪樣</text>
-<text x="148" y="142">會怎樣</text>
-
-<rect x="8" y="166" width="110" height="48" rx="8" class="box"/>
-<text x="63" y="195" text-anchor="middle" class="mono b">requires</text>
-<path d="M118,190 L140,190" class="ln" marker-end="url(#m8)"/>
-<text x="148" y="186">檢查的人不會順便查</text>
-<text x="148" y="204">底下的介面</text>
-
-<rect x="8" y="228" width="110" height="48" rx="8" class="box"/>
-<text x="63" y="257" text-anchor="middle" class="mono b">format</text>
-<path d="M118,252 L140,252" class="ln" marker-end="url(#m8)"/>
-<text x="148" y="248">內容格式只能寫在 description</text>
-<text x="148" y="266">給人和 agent 讀，程式查不了</text>
-
-<rect x="8" y="290" width="110" height="48" rx="8" class="box"/>
-<text x="63" y="311" text-anchor="middle" class="mono b">check</text>
-<text x="63" y="328" text-anchor="middle" class="mono xs mut">X [秒數]</text>
-<path d="M118,314 L140,314" class="ln" marker-end="url(#m8)"/>
-<text x="148" y="310">只能查檔在不在、權限對不對；</text>
-<text x="148" y="328">查不到行為（say 有沒有送到）</text>
+<svg class="d" viewBox="0 0 380 200" role="img" aria-label="左邊：aos 的工具預設照宣稱用，不跑檢查，沒有合格證。右邊：謹慎的人自己跑 aos-tree2json 加驗證器，必要時再跑 check；跑的人是誰，結果就是誰的看法。">
+<rect x="14" y="10" width="168" height="180" rx="10" class="boxok"/>
+<text x="98" y="34" text-anchor="middle" class="sm b">aos 的工具（預設）</text>
+<text x="98" y="66" text-anchor="middle" class="sm">讀宣告</text>
+<text x="98" y="90" text-anchor="middle" class="sm">→ 照宣稱用</text>
+<text x="98" y="124" text-anchor="middle" class="xs mut">不跑 schema、不跑 check</text>
+<text x="98" y="150" text-anchor="middle" class="xs mut">宣告了就被相信</text>
+<text x="98" y="168" text-anchor="middle" class="xs mut">出事是宣稱的人擔（G8）</text>
+<rect x="198" y="10" width="168" height="180" rx="10" class="boxa"/>
+<text x="282" y="34" text-anchor="middle" class="sm b">謹慎的人（自己決定）</text>
+<text x="282" y="66" text-anchor="middle" class="mono xs">aos-tree2json＋驗證器</text>
+<text x="282" y="90" text-anchor="middle" class="xs">要的話再跑 check</text>
+<text x="282" y="124" text-anchor="middle" class="xs mut">跑的人是誰，</text>
+<text x="282" y="142" text-anchor="middle" class="xs mut">結果就是誰的看法</text>
+<text x="282" y="168" text-anchor="middle" class="xs mut">沒有 aos 發的合格證</text>
 </svg>
-<figcaption>只有兩個檔是必須；少了 <code>check</code> 的後果是「查不到行為」，不是「不合格」。<code>format</code> 是修訂新加的可選檔。</figcaption>
+<figcaption>12-01 使用者對「規範每條附檢查」回「不用，這裏要引入主觀和客觀」。</figcaption>
 </figure>
-
-<details><summary>細節（plan §8.2）</summary>
-<ul>
-<li><b>版本</b>【擬】：不放版本號。不相容的改動就換一個名字（<code>aos/agent2</code>），兩個名字可以同時擺。跟 12-01 使用者舉的 <code>aaa</code>／<code>aaa-v2</code> 同一個做法；鴨子型別本來就是看名字。待定第 11 題。</li>
-<li>沒有「協商」這一步：不握手、不問版本。叫的人自己看對方有什麼（<code>ls</code>），用自己會用的那幾樣（plan §8.4）。</li>
-</ul>
-</details>
 
 <!-- ============ 10 ============ -->
-<h2 id="check">檢查不是裁判</h2>
-<p class="concl"><code>check</code> 是給謹慎的人用的工具，結果只進跑的人自己的 <code>odecl</code>；aos 的工具預設不跑，照宣稱用。 <span class="bd wait">⏸【擬】</span></p>
-
-<figure>
-<svg class="d" viewBox="0 0 380 352" role="img" aria-label="左邊：aos 的工具預設不跑 check，照宣稱用；沒有 aos 發的合格證。右邊：謹慎的人自己跑 aos-check，起一支 sh，讀 must，每行做一次 test，印 ok 或 MISS，結果寫進跑的人自己的 odecl。">
-<defs><marker id="m9" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker></defs>
-<rect x="8" y="8" width="170" height="48" rx="8" class="box"/>
-<text x="93" y="29" text-anchor="middle" class="b">aos 的工具</text>
-<text x="93" y="47" text-anchor="middle" class="xs mut">預設</text>
-<path d="M93,56 L93,98" class="ln" marker-end="url(#m9)"/>
-<rect x="8" y="100" width="170" height="56" rx="8" class="boxa"/>
-<text x="93" y="123" text-anchor="middle" class="b">不跑 check</text>
-<text x="93" y="143" text-anchor="middle" class="sm">照宣稱用（G8）</text>
-<rect x="8" y="280" width="170" height="60" rx="8" class="boxno dash"/>
-<text x="93" y="304" text-anchor="middle" class="b nof">✗ 沒有合格證</text>
-<text x="93" y="324" text-anchor="middle" class="xs">aos 不替任何人判對錯</text>
-
-<rect x="202" y="8" width="170" height="48" rx="8" class="box"/>
-<text x="287" y="29" text-anchor="middle" class="b">謹慎的人</text>
-<text x="287" y="47" text-anchor="middle" class="xs mut">自己決定要不要跑</text>
-<path d="M287,56 L287,98" class="ln" marker-end="url(#m9)"/>
-<rect x="202" y="100" width="170" height="56" rx="8" class="box"/>
-<text x="287" y="123" text-anchor="middle" class="mono b">aos-check IFACE X</text>
-<text x="287" y="143" text-anchor="middle" class="xs mut">起 1 支 sh（約 1.6 ms）</text>
-<path d="M287,156 L287,180" class="ln" marker-end="url(#m9)"/>
-<rect x="202" y="182" width="170" height="74" rx="8" class="box"/>
-<text x="212" y="201" class="mono">$AOS_IFACE/&lt;名&gt;/must</text>
-<text x="212" y="220" class="sm">每行做一次 test</text>
-<text x="212" y="238" class="mono">-r -w -x -d</text>
-<text x="212" y="252" class="xs mut">印 ok／MISS；全有退出 0</text>
-<path d="M287,256 L287,278" class="ln" marker-end="url(#m9)"/>
-<rect x="202" y="280" width="170" height="60" rx="8" class="boxw"/>
-<text x="287" y="302" text-anchor="middle" class="b waitf">寫進跑的人自己的</text>
-<text x="287" y="324" text-anchor="middle" class="mono">S/.aos/odecl/X/</text>
-</svg>
-<figcaption>同一個 X，誰跑檢查，結果就是誰的看法；aos 本身不跑，也不發合格證。</figcaption>
-</figure>
-
-<details><summary>細節：由來與那支小 sh（plan §8.3）</summary>
+<h2 id="schema-use">schema：使用方法</h2>
+<p class="concl">看定義用 <code>ls</code>、<code>cat</code>；要檢查就轉 JSON 再驗；沒有握手、不問版本。</p>
+<pre><code>ls $AOS_SCHEMA/aos/                          # 有哪些介面：meta proc agent kernel
+cat $AOS_SCHEMA/aos/agent/description        # 它是什麼、怎麼用
+aos-tree2json ~/proj-a &gt; /tmp/a.json         # 把夾轉成 JSON
+python3 -m jsonschema -i /tmp/a.json $AOS_SCHEMA/aos/agent/schema.json &amp;&amp; echo "has aos/agent"
+$AOS_SCHEMA/aos/agent/check ~/proj-a 1       # 可選：再試行為，1 秒內要回</code></pre>
+<details><summary>細節（規劃 §8.5）</summary>
 <ul>
-<li>12-01 使用者對「規範每條附檢查」回「不用，這裏要引入主觀和客觀」。所以：<code>check</code> 是可選的，是給謹慎的人用的工具，不是 aos 發的合格證；跑的人是誰，結果就是誰的看法，寫進他自己的 <code>odecl</code>；aos 的工具預設不跑它，照宣稱用（G8）。</li>
-<li>通用的那一半不用每個介面各寫：十幾行 sh 讀 <code>must</code>，一行做一次 <code>test</code>。介面自己的行為（例如 <code>say</code> 是不是真的送到）才要該介面自己的 <code>check</code>。</li>
-<li>介面自己的 <code>check X [秒數]</code> 也試「時限內回不回」；要多久算數是看的人自己定（規劃 8.1、6.2）。</li>
+<li>驗證器隨便挑：這台有 Python 的 <code>jsonschema</code> 4.10.3（今天看到的；沒有 <code>check-jsonschema</code>、<code>ajv</code>）。</li>
+<li>沒有「協商」這一步：叫的人自己看對方有什麼（<code>ls</code>），用自己會用的那幾樣。</li>
+<li><code>aos-tree2json</code> 與四份 <code>schema.json</code> 都還只是示意，沒寫進 repo。</li>
 </ul>
-<pre><code>#!/bin/sh
-# aos-check IFACE X : exit 0 when X has every line of IFACE/must
-rc=0
-while read -r how path; do
-  case $how in r) t=-r;; w) t=-w;; x) t=-x;; d) t=-d;; *) continue;; esac
-  if test $t "$2/$path"; then echo "ok   $how $path"; else echo "MISS $how $path"; rc=1; fi
-done &lt; "${AOS_IFACE:?}/$1/must"
-exit $rc</code></pre>
-<p>這段只是示意，沒有寫進 repo（plan §12）。</p>
 </details>
 
 <!-- ============ 11 ============ -->
-<h2 id="iface-use">介面的介面：使用方法</h2>
-<p class="concl">查一個介面要什麼是 <code>ls</code> 和 <code>cat</code>；驗一次之後把結果記進 <code>odecl</code>，以後不用再查。</p>
-
-<pre><code># 有哪些介面：meta iface proc agent kernel
-ls $AOS_IFACE/aos/
-# 它要求什麼
-cat $AOS_IFACE/aos/agent/must
-# 少了各會怎樣
-cut -f2 $AOS_IFACE/aos/agent/may
-# 驗一次，過了就記進自己的 odecl
-aos-check aos/agent ~/proj-a &amp;&amp; \
-  mkdir -p $AOS_SELF/.aos/odecl/alice/decl/aos/agent</code></pre>
-
-<details><summary>細節</summary>
-<ul>
-<li>最後一行：驗過 <code>~/proj-a</code>（alice 的工作區）有 agent 介面的每一條必須，就在自己的 <code>odecl</code> 記「我認為 alice 有 <code>aos/agent</code>」。</li>
-<li><code>AOS_IFACE</code> 指到放定義的地方；位置推薦 repo 的 <code>spec/iface/</code>（待定第 10 題）。</li>
-</ul>
-</details>
-
-<!-- ============ 12 ============ -->
 <h2 id="perf">效能</h2>
-<p class="concl">分辨、讀宣告、查自己的看法都是幾微秒；唯一貴的是起一支程式（sh 約 1.6 ms、Python 約 29 ms）。兩個介面本身沒有常駐的東西，閒著 0 成本。</p>
+<p class="concl">平常分辨一個東西仍是 1 次 <code>stat</code>（約 1.4 µs），不經過 schema；用 schema 檢查是檢查時才花的錢，估計比下午的 sh 檢查貴一個數量級——沒量過。</p>
 
 <figure>
-<svg class="d" viewBox="0 0 380 318" role="img" aria-label="對數刻度長條圖。不起程式的動作：access 0.7 微秒、stat 在的檔 1.4、經 proc 連結 stat 1.6、stat 不在的檔 2.7、列 decl 夾 3.9、odecl 兩次 stat 6.2、讀小宣告檔 10.7 微秒，都是量的。起程式：起 sh 1.6 毫秒（量）、aos-check 一次約 2 毫秒（估）、起 Python 29 毫秒（量）。">
-<line x1="150" y1="22" x2="150" y2="288" class="grid"/>
-<line x1="183.3" y1="22" x2="183.3" y2="288" class="grid"/>
-<line x1="216.7" y1="22" x2="216.7" y2="288" class="grid"/>
-<line x1="250" y1="22" x2="250" y2="288" class="grid"/>
-<line x1="283.3" y1="22" x2="283.3" y2="288" class="grid"/>
-<line x1="316.7" y1="22" x2="316.7" y2="288" class="grid"/>
-<line x1="350" y1="22" x2="350" y2="288" class="grid"/>
+<svg class="d" viewBox="0 0 380 268" role="img" aria-label="對數刻度長條圖。平常分辨：stat 在的檔 1.4 微秒、stat 不在的檔 2.7 微秒、列 .aos 約 4 微秒，量的。檢查時：起 sh 1.6 毫秒（量）、下午的 sh aos-check 約 2 毫秒（估）、起 Python 29 毫秒（量）、aos-tree2json 加 Python 驗證一次至少 29 毫秒再加載入驗證器（估，沒量）。">
+<line x1="150" y1="22" x2="150" y2="250" class="grid"/>
+<line x1="183.3" y1="22" x2="183.3" y2="250" class="grid"/>
+<line x1="216.7" y1="22" x2="216.7" y2="250" class="grid"/>
+<line x1="250" y1="22" x2="250" y2="250" class="grid"/>
+<line x1="283.3" y1="22" x2="283.3" y2="250" class="grid"/>
+<line x1="316.7" y1="22" x2="316.7" y2="250" class="grid"/>
+<line x1="350" y1="22" x2="350" y2="250" class="grid"/>
 <text x="183.3" y="16" text-anchor="middle" class="xs mut">1µs</text>
 <text x="216.7" y="16" text-anchor="middle" class="xs mut">10µs</text>
 <text x="250" y="16" text-anchor="middle" class="xs mut">100µs</text>
@@ -670,174 +493,78 @@ aos-check aos/agent ~/proj-a &amp;&amp; \
 <text x="316.7" y="16" text-anchor="middle" class="xs mut">10ms</text>
 <text x="350" y="16" text-anchor="middle" class="xs mut">100ms</text>
 
-<text x="8" y="40" class="sm b">不起程式：分辨、讀宣告、查看法</text>
-<text x="144" y="62" text-anchor="end" class="sm">access(X_OK)</text>
-<rect x="150" y="52" width="28.2" height="12" rx="2" class="bar"><title>access(X_OK)：0.7 µs（量到）</title></rect>
-<text x="182" y="62" class="xs mono">0.7 µs</text>
-<text x="144" y="84" text-anchor="end" class="sm">stat 一個在的檔</text>
-<rect x="150" y="74" width="38.2" height="12" rx="2" class="bar"><title>stat 一個在的檔：1.4 µs（量到）</title></rect>
-<text x="192" y="84" class="xs mono">1.4 µs</text>
-<text x="144" y="106" text-anchor="end" class="sm">經 proc 連結 stat</text>
-<rect x="150" y="96" width="40.1" height="12" rx="2" class="bar"><title>經 proc 連結 stat：1.6 µs（量到）</title></rect>
-<text x="194" y="106" class="xs mono">1.6 µs</text>
-<text x="144" y="128" text-anchor="end" class="sm">stat 不在的檔</text>
-<rect x="150" y="118" width="47.7" height="12" rx="2" class="bar"><title>stat 不在的檔：2.7 µs（量到）</title></rect>
-<text x="202" y="128" class="xs mono">2.7 µs</text>
-<text x="144" y="150" text-anchor="end" class="sm">列一個 decl 夾</text>
-<rect x="150" y="140" width="53" height="12" rx="2" class="bar"><title>列一個 decl 夾：3.9 µs（量到）</title></rect>
-<text x="207" y="150" class="xs mono">3.9 µs</text>
-<text x="144" y="172" text-anchor="end" class="sm">查 odecl（2 次 stat）</text>
-<rect x="150" y="162" width="59.7" height="12" rx="2" class="bar"><title>查自己的 odecl，2 次 stat：6.2 µs（量到）</title></rect>
-<text x="214" y="172" class="xs mono">6.2 µs</text>
-<text x="144" y="194" text-anchor="end" class="sm">讀一個小宣告檔</text>
-<rect x="150" y="184" width="67.6" height="12" rx="2" class="bar"><title>讀一個小宣告檔：10.7 µs（量到）</title></rect>
-<text x="222" y="194" class="xs mono">10.7 µs</text>
+<text x="8" y="40" class="sm b">平常分辨（不經過 schema）</text>
+<text x="144" y="62" text-anchor="end" class="sm">stat 在的檔</text>
+<rect x="150" y="52" width="38.2" height="12" rx="2" class="bar"><title>stat 在的檔：1.4 µs（量到）</title></rect>
+<text x="192" y="62" class="xs mono">1.4 µs</text>
+<text x="144" y="84" text-anchor="end" class="sm">stat 不在（無 .meta）</text>
+<rect x="150" y="74" width="47.7" height="12" rx="2" class="bar"><title>stat 不在的檔：2.7 µs（量到）</title></rect>
+<text x="202" y="84" class="xs mono">2.7 µs</text>
+<text x="144" y="106" text-anchor="end" class="sm">ls -A X/.aos/</text>
+<rect x="150" y="96" width="53.4" height="12" rx="2" class="bar"><title>1 次 readdir：約 4 µs（量到）</title></rect>
+<text x="207" y="106" class="xs mono">約 4 µs</text>
 
-<text x="8" y="222" class="sm b">起一支程式</text>
-<text x="144" y="244" text-anchor="end" class="sm">起 sh</text>
-<rect x="150" y="234" width="140.1" height="12" rx="2" class="bar"><title>起 sh（sh -c :）：1.6 ms（量到）</title></rect>
-<text x="294" y="244" class="xs mono">1.6 ms</text>
-<text x="144" y="266" text-anchor="end" class="sm">aos-check 一次（估）</text>
-<rect x="150.75" y="256.75" width="142.6" height="10.5" rx="2" class="bar-est"><title>aos-check 檢查 agent 介面 5 行：約 2 ms（估：起 sh 1.6 ms 加 5 次 access）</title></rect>
-<text x="297" y="266" class="xs mono">≈2 ms</text>
-<text x="144" y="288" text-anchor="end" class="sm">起 Python</text>
-<rect x="150" y="278" width="182.1" height="12" rx="2" class="bar"><title>起 Python（python3 -c pass）：29 ms（量到）</title></rect>
-<text x="336" y="288" class="xs mono">29 ms</text>
-
-<rect x="150" y="302" width="14" height="10" rx="2" class="bar"/>
-<text x="168" y="311" class="xs">量到的</text>
-<rect x="216.75" y="302.75" width="12.5" height="8.5" rx="2" class="bar-est"/>
-<text x="234" y="311" class="xs">估的</text>
+<text x="8" y="136" class="sm b">檢查時才花</text>
+<text x="144" y="158" text-anchor="end" class="sm">起 sh</text>
+<rect x="150" y="148" width="140.1" height="12" rx="2" class="bar"><title>起 sh：1.6 ms（量到）</title></rect>
+<text x="294" y="158" class="xs mono">1.6 ms</text>
+<text x="144" y="180" text-anchor="end" class="sm">下午的 aos-check（估）</text>
+<rect x="150" y="170" width="143.4" height="12" rx="2" class="bar-est"><title>下午那版十幾行 sh 的 aos-check：約 2 ms（估）</title></rect>
+<text x="297" y="180" class="xs mono">≈2 ms</text>
+<text x="144" y="202" text-anchor="end" class="sm">起 Python</text>
+<rect x="150" y="192" width="182.1" height="12" rx="2" class="bar"><title>起 Python：29 ms（量到）</title></rect>
+<text x="336" y="202" class="xs mono">29 ms</text>
+<text x="144" y="224" text-anchor="end" class="sm">tree2json＋驗證（估）</text>
+<rect x="150" y="214" width="182.1" height="12" rx="2" class="bar-est"><title>用 Python 驗一次：至少 29 ms 再加載入驗證器（估，沒量）</title></rect>
+<text x="336" y="224" class="xs mono">≥29 ms+</text>
+<text x="190" y="264" text-anchor="middle" class="xs mut">實心＝量的；虛線＝估的（aos-tree2json 還沒寫）</text>
 </svg>
-<figcaption>對數刻度（每格差 10 倍），看條的尾端。上面七條都是微秒級；起一支 sh 就比它們貴一百倍以上，所以工具要用 sh 或 C 寫。</figcaption>
+<figcaption>對數刻度。前三條是分辨時的成本（<code>.meta</code> 不在時多的就是第二條）；schema 檢查至少要起一次 Python，比下午那版的 sh 檢查貴約一個數量級。</figcaption>
 </figure>
 
-<details><summary>細節：數字表與出處</summary>
+<details><summary>細節（規劃 §0 第 5 點、§5.5、§8.5）</summary>
 <div class="tw"><table>
-<tr><th>動作</th><th>數字</th><th>量／估</th><th>出處</th></tr>
-<tr><td><code>access(X_OK)</code></td><td>0.7 µs</td><td>量</td><td>§4.6</td></tr>
-<tr><td><code>stat</code> 一個在的檔</td><td>1.4 µs</td><td>量</td><td>§0、§4.6</td></tr>
-<tr><td>經 <code>proc</code> 連結 <code>stat</code></td><td>1.6 µs</td><td>量</td><td>§4.6</td></tr>
-<tr><td><code>stat</code> 不在的檔</td><td>2.7 µs</td><td>量</td><td>§4.6</td></tr>
-<tr><td>列一個 decl 夾（§5.5 寫「1 次 readdir，約 4 µs」）</td><td>3.9 µs</td><td>量</td><td>§4.6、§5.5</td></tr>
-<tr><td>查自己的 <code>odecl</code>（2 次 stat）</td><td>6.2 µs</td><td>量（今天）</td><td>§5.3、§8.4</td></tr>
-<tr><td>讀一個小宣告檔</td><td>10.7 µs</td><td>量</td><td>§4.6</td></tr>
-<tr><td>起 <code>sh -c :</code></td><td>1.6 ms</td><td>量（今天）</td><td>§0、§4.6</td></tr>
-<tr><td>起 <code>/bin/true</code></td><td>1.8 ms</td><td>量（今天）</td><td>§4.6</td></tr>
-<tr><td><code>aos-check</code> 查 agent 介面（5 行）</td><td>約 2 ms</td><td>估（起 sh 加每行 1 次 access）</td><td>§8.4</td></tr>
-<tr><td>起 <code>python3 -c pass</code></td><td>29 ms</td><td>量（今天）</td><td>§0、§4.6</td></tr>
+<tr><th>動作</th><th>成本</th><th>量的／估的</th></tr>
+<tr><td>1 次 <code>stat</code>（分辨一個東西）</td><td>約 1.4 µs</td><td>量的（這台）</td></tr>
+<tr><td>失敗的 <code>stat</code>（<code>.meta</code> 不在）</td><td>2.7 µs</td><td>量的</td></tr>
+<tr><td><code>ls -A X/.aos/</code>（1 次 readdir）</td><td>約 4 µs</td><td>量的</td></tr>
+<tr><td>起 sh</td><td>約 1.6 ms</td><td>量的（今天）</td></tr>
+<tr><td>下午那版 sh 的 <code>aos-check</code></td><td>約 2 ms</td><td>估的</td></tr>
+<tr><td>起 Python</td><td>約 29 ms</td><td>量的（今天）</td></tr>
+<tr><td><code>aos-tree2json</code>＋Python 驗一次</td><td>≥ 29 ms＋載入驗證器</td><td>估的，沒量</td></tr>
 </table></div>
 <ul>
-<li>微秒那幾項：12-03 在 tmpfs 上用 Python 迴圈量的，含直譯器本身約 0.3 µs（§4.6）。</li>
-<li><b>固定成本</b>：元介面沒有常駐的東西、沒有登記處、不起程式；唯一會長大的是 <code>odecl</code>，每認識一個東西多一個小夾（3～5 個小檔）。介面定義夾是靜態的幾個小檔，五個介面合起來約 20 個檔，裝一次。</li>
-<li><b>驗一次、之後免費</b>：<code>aos-check</code> 約 2 ms；結果寫進 <code>odecl</code> 後，之後每次只要 2 次 stat（6.2 µs），不用再查。</li>
+<li>8.2 的兩段 JSON 今天用這台的 <code>jsonschema</code> 對過一次：照原樣通過，拿掉 <code>ctl</code> 後報「'ctl' is a required property」。這只證明 schema 寫得通。</li>
+<li>要便宜的檢查時，退路是從 <code>schema.json</code> 的 <code>required</code> 生出一串 <code>test</code>（也就是下午那版的 <code>must</code> 檔），用 sh 跑；要不要做，等真的嫌慢再說 <span class="bd wait">⏸【擬】</span>。</li>
+<li>兩個介面都沒有常駐的東西，閒著 0 成本。</li>
 </ul>
 </details>
+
+<!-- ============ 12 ============ -->
+<h2 id="later">之後（先不做，只記有這件事）</h2>
+<p class="concl"><code>odecl</code>、信任度、版本、更寬的動態認法都先擱著 <span class="bd ok">✅ 定</span>；元表項與 <code>aos-tree2json</code> 還沒有程式。</p>
+<ul>
+<li><b><code>odecl</code>：我對別的東西的看法記在哪。</b>早上的話：對方宣稱的在 <code>X/.aos/decl</code>，我自己認為的在 <code>S/.aos/odecl</code>，客觀現實只能看它跑起來的樣子。傍晚：「odecl先不需要做」。下午擬過的 <code>at</code>、<code>decl</code>、<code>undecl</code>、<code>trust</code>（<code>claimed</code>／<code>checked</code>／<code>distrust</code>）連同第 5 題一起擱著，要做時從 git 拿（<code>c4f8a941b</code> 那版的 5.1、5.3）。</li>
+<li><b>信任度、暫時相信</b>（G8 的後半）：跟 <code>odecl</code> 一起擱著。現在只有一條：宣告了就被相信，出事自己擔。</li>
+<li><b>介面版本</b>：「先不要管介面版本，我們連第一版都還沒出來呢」。</li>
+<li><b>更寬的動態認法</b>：使用者想過「只要有ctl,state就可以」，後來選先單純，只認 <code>.aos/proc</code>。</li>
+<li><b>元表項真的做起來</b>：八個名字與位置定了，每一項的形式、aos 的程式什麼時候去看，還沒有程式在做。</li>
+<li><b><code>aos-tree2json</code> 與四份 <code>schema.json</code></b>：只有示意，沒寫進 repo。</li>
+</ul>
 
 <!-- ============ 13 ============ -->
-<h2 id="qs">相關待定題</h2>
-<p class="concl">跟這頁有關的有七題，每題都有推薦；第 1 題答了一半（元介面你定義過，剩介面的介面），新的第 18 題問種類、<code>decl</code>、<code>odecl</code> 算不算元介面。</p>
-
-<div class="q">
-<h3>第 1 題：元介面、介面的介面，讀法對不對 <span class="bd wait">⏸ 答了一半</span></h3>
-<p>「元介面」你 11-26 定義過（出處：11-26「所以我們會需要一個元介面。就統一用xxx/__meta吧」）；這題只剩「介面的介面」——12-03 才出現的新詞，沒有前例。</p>
-<p><b>推薦：照這頁的讀法，分成兩個。</b></p>
-<details><summary>各選項的後果</summary>
-<div class="tw"><table>
-<tr><th>選項</th><th>後果</th></tr>
-<tr><td>甲（推薦）：分兩個</td><td>物件的 <code>.aos</code> 裡只放名字，定義只寫一次；多一個放定義的地方要維護</td></tr>
-<tr><td>乙：合成一個，只留元介面</td><td>少一個概念；「某個介面要求什麼」沒有固定地方查，只能讀規範文件</td></tr>
-<tr><td>丙：讀反了或讀錯了</td><td>請說你的意思，第 5、8 節重寫；agent、kernel、proc 三節不受影響</td></tr>
-</table></div>
-</details>
-</div>
-
-<div class="q">
-<h3>第 5 題：<code>odecl</code> 裡面怎麼擺 <span class="bd wait">⏸ 等你定</span></h3>
-<p><b>推薦：<code>S/.aos/odecl/&lt;我給它的名字&gt;/</code>，裡面 <code>at</code>、<code>decl/…</code>、<code>undecl/…</code>、<code>trust</code>。</b>連帶：<code>odecl</code> 放在 <code>P</code>（記憶體，一停就沒了＝暫時相信），<code>ctl save</code> 才存進工作區。</p>
-<details><summary>各選項的後果</summary>
-<div class="tw"><table>
-<tr><th>選項</th><th>後果</th></tr>
-<tr><td>甲（推薦）：用名字當鍵</td><td>合「用名字不用 PID」；PID 換了記錄還在；要從路徑反查時得掃一遍 <code>at</code></td></tr>
-<tr><td>乙：照對方的絕對路徑鏡射</td><td>從路徑查只要 1 次 stat；PID 一換舊記錄全部對不上，還可能套到別人身上</td></tr>
-<tr><td>丙：沿用 12-01 的 <code>notes/&lt;名&gt;/.aos/decl/…</code></td><td>不用新名字；「它沒有」沒地方記</td></tr>
-</table></div>
-<p>連帶的小事不同意的話：改成一律放工作區（每記一筆寫一次硬碟）。</p>
-</details>
-</div>
-
-<div class="q">
-<h3>第 6 題：分辨種類看哪裡 <span class="bd wait">⏸ 等你定</span></h3>
-<p><b>推薦：看 <code>X/.aos/&lt;種類&gt;</code> 本身</b>（<code>.aos/kernel/</code>、<code>.aos/agent/</code>、<code>.aos/proc</code>）；集中的 <code>decl/aos/&lt;種類&gt;</code> 可有可無。</p>
-<details><summary>各選項的後果</summary>
-<div class="tw"><table>
-<tr><th>選項</th><th>後果</th></tr>
-<tr><td>甲（推薦）：看種類的夾</td><td>1 次 stat；不會「宣稱有、夾不在」；種類的必須不用一條一條寫 decl</td></tr>
-<tr><td>乙：看 <code>decl/aos/&lt;種類&gt;</code></td><td>所有宣稱在一個地方列得出來；多擺一個檔，而且兩邊可能對不上</td></tr>
-</table></div>
-</details>
-</div>
-
-<div class="q">
-<h3>第 7 題：自身的路徑怎麼讓程式知道 <span class="bd wait">⏸ 等你定</span></h3>
-<p><b>推薦：環境變數 <code>AOS_SELF</code></b>；agent 沒設時預設是自己的 <code>P</code>，並擺 <code>P/.aos/proc -&gt; /proc/&lt;PID&gt;</code>。</p>
-<details><summary>各選項的後果</summary>
-<div class="tw"><table>
-<tr><th>選項</th><th>後果</th></tr>
-<tr><td>甲（推薦）：<code>AOS_SELF</code></td><td>模型在 shell 裡也拿得到；誰起的誰可以改（主觀的）；小孩行程會繼承父親的值，要自己起的時候重設</td></tr>
-<tr><td>乙：固定算出來</td><td>不用環境變數；「自身可以是 cwd」這種別的認法寫不出來</td></tr>
-<tr><td>丙：<code>/proc/self/…</code> 底下找</td><td>最貼近「本體是 <code>/proc/&lt;PID&gt;</code>」；同一個工作區兩隻 agent 時分不出來</td></tr>
-</table></div>
-<p>前例（修訂加的；沒有直接答案）：既有的 <code>AOS_ROOT</code>、<code>AOS_NAME</code> 照留，<code>AOS_SELF</code> 是第三樣，不取代它們。甲的缺點「小孩行程會繼承到父親的值」，11-25 擬過解法 <code>AOS_NAME_PID</code>；推薦沿用：<code>AOS_NAME_PID</code> 對不上時 <code>AOS_SELF</code> 也不算數。後果：包一層的腳本要用 <code>exec</code> 換成真正的程式。</p>
-</details>
-</div>
-
-<div class="q">
-<h3>第 10 題：介面定義放哪、檢查工具要不要 <span class="bd wait">⏸ 等你定</span></h3>
-<p><b>推薦：放 repo 的 <code>spec/iface/aos/&lt;名&gt;/</code>，用 <code>AOS_IFACE</code> 指過去；<code>check</code> 可選，aos 的工具預設不跑。</b></p>
-<details><summary>各選項的後果</summary>
-<div class="tw"><table>
-<tr><th>選項</th><th>後果</th></tr>
-<tr><td>甲（推薦）：<code>spec/iface/</code>＋可選的 <code>check</code></td><td>規範與定義放一起；謹慎的人有現成工具；合 12-01 說的「不用」每條附檢查</td></tr>
-<tr><td>乙：只有 <code>description</code>、<code>must</code>、<code>may</code>，不做 <code>check</code></td><td>最少；要驗的人各寫各的</td></tr>
-<tr><td>丙：定義不另外放，就是 <code>spec/README.md</code> 的條文</td><td>不用新夾；程式讀不了，agent 要讀整份規範</td></tr>
-</table></div>
-</details>
-</div>
-
-<div class="q">
-<h3>第 11 題：版本 <span class="bd wait">⏸ 等你定</span></h3>
-<p><b>推薦：不放版本號；不相容的改動換一個名字（<code>aos/agent2</code>）。</b></p>
-<details><summary>各選項的後果</summary>
-<div class="tw"><table>
-<tr><th>選項</th><th>後果</th></tr>
-<tr><td>甲（推薦）：換名字</td><td>新舊可以同時擺、同時被認；名字會越來越多</td></tr>
-<tr><td>乙：宣告檔裡寫版本號</td><td>名字不變；每個讀的人要多讀一個檔再比大小，「先信」時不知道信的是哪一版</td></tr>
-</table></div>
-</details>
-</div>
-
-<div class="q">
-<h3>第 18 題：種類、<code>decl</code>、<code>odecl</code> 算不算元介面 <span class="bd wait">⏸ 等你定</span> <span class="bd run">修訂新題</span></h3>
-<p>你 11-26 定的元介面，裡面是元表項（對 <code>X</code> 做基本操作時 <code>X</code> 怎麼接手）。規劃把種類的名字、<code>decl</code>、<code>odecl</code>、自身、信任也放進「元介面」，因為它們同樣是 <code>.aos</code> 這一層的固定擺法。</p>
-<p><b>推薦：算同一個。</b>元介面＝「<code>X/.aos/</code> 這一層有哪些固定的名字」，元表項是其中一組（現在還沒人用），<code>decl</code> 那幾樣是另一組。</p>
-<details><summary>各選項的後果</summary>
-<div class="tw"><table>
-<tr><th>選項</th><th>後果</th></tr>
-<tr><td>甲（推薦）：同一個介面 <code>aos/meta</code></td><td>五個介面的數目不變；「元介面」比你 11-26 說的寬</td></tr>
-<tr><td>乙：拆開——元介面只指元表項；<code>decl</code>、<code>odecl</code>、種類另叫一個名字（例 <code>aos/decl</code>）</td><td>「元介面」跟 11-26 的意思完全一樣；介面變六個，而且元介面現在是空的（沒有程式在用元表項）</td></tr>
-</table></div>
-</details>
-</div>
-
-<details><summary>設計 agent 自己定、沒列成題的小事（都是【擬】，不對就說）</summary>
+<h2 id="open">仍是【擬】的</h2>
+<p class="concl">位置、名字、「沒有必須」都定了；剩下的是做法細節，使用者沒有逐條看過。</p>
 <ul>
-<li><code>trust</code> 只有三個字，不做數字的信任度。</li>
-<li><code>must</code>／<code>may</code> 檔的格式：一行 <code>&lt;r|w|x|d&gt; &lt;路徑&gt;</code>，<code>may</code> 多一欄後果。介面定義多一個可選檔 <code>format</code>（哪個路徑的內容長什麼樣）；<code>check</code> 可以帶秒數。</li>
-<li>介面名：<code>aos/meta</code>、<code>aos/iface</code>、<code>aos/proc</code>、<code>aos/agent</code>、<code>aos/kernel</code>。</li>
+<li><span class="bd wait">⏸【擬】</span> 八個元表項各是什麼形式（工具、連結、一行路徑），以及「什麼時候用到」那一欄的寫法。</li>
+<li><span class="bd wait">⏸【擬】</span> <code>.meta/</code> 裡名字不帶 <code>__</code>；<code>stat</code> 也是可選。</li>
+<li><span class="bd wait">⏸【擬】</span> aos 的程式是每次都看 <code>.meta</code>，還是第一次碰到 zzz 時看一次。</li>
+<li><span class="bd wait">⏸【擬】</span> schema 夾裡的檔名（<code>description</code>、<code>schema.json</code>、<code>check</code>）。</li>
+<li><span class="bd wait">⏸【擬】</span> <code>aos-tree2json</code> 的轉法（object／字串／<code>{type, mode}</code>、最深 8 層、<code>/proc</code> 不往裡走）。</li>
+<li><span class="bd wait">⏸【擬】</span> 嫌慢時的 sh 退路（從 <code>required</code> 生出 <code>test</code>）。</li>
+<li><span class="bd wait">⏸【擬】</span> 待定檔「沒列成題的小事」一節（<code>persists</code>、<code>obey</code>、<code>usage.out</code>、<code>stat</code> 可選…），詳見 04 頁。</li>
 </ul>
-</details>
 
-<div class="foot">其他頁：<a href="https://claude.ai/artifact/RbZR9QnQ2kc6zYZTjEj8qJ">00-總覽</a>、<a href="https://claude.ai/artifact/MtjYPRriHcMzTrA6iPq2Ur">01-agent</a>、<a href="https://claude.ai/artifact/LGsRsJPG7AieNHk11P1iMr">02-proc與kernel</a>、<b>03-元介面與介面的介面</b>、<a href="https://claude.ai/artifact/J2ipEKsaoopJc7zCjzcdMZ">04-待你定</a></div>
+<div class="foot">其他頁：<a href="https://claude.ai/artifact/RbZR9QnQ2kc6zYZTjEj8qJ">00-總覽</a>、<a href="https://claude.ai/artifact/MtjYPRriHcMzTrA6iPq2Ur">01-agent</a>、<a href="https://claude.ai/artifact/LGsRsJPG7AieNHk11P1iMr">02-proc與kernel</a>、<b>03-元介面與 schema</b>、<a href="https://claude.ai/artifact/J2ipEKsaoopJc7zCjzcdMZ">04-裁定結果</a></div>
 
 </div>

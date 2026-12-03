@@ -1,5 +1,5 @@
 00-總覽.html	https://claude.ai/artifact/RbZR9QnQ2kc6zYZTjEj8qJ
 01-agent.html	https://claude.ai/artifact/MtjYPRriHcMzTrA6iPq2Ur
 02-proc與kernel.html	https://claude.ai/artifact/LGsRsJPG7AieNHk11P1iMr
-03-元介面與介面的介面.html	https://claude.ai/artifact/WqkEaK5q9KYyEmjjmgB52Q
-04-待你定.html	https://claude.ai/artifact/J2ipEKsaoopJc7zCjzcdMZ
+03-元介面與介面的介面.html	https://claude.ai/artifact/WqkEaK5q9KYyEmjjmgB52Q	（12-03 傍晚起標題「元介面與 schema」）
+04-待你定.html	https://claude.ai/artifact/J2ipEKsaoopJc7zCjzcdMZ	（12-03 傍晚起標題「五層介面裁定結果」）

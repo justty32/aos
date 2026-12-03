@@ -67,15 +67,25 @@ svg .hda { fill: var(--accent) }
 <main class="wrap">
 
 <h1>aos 五層介面總覽</h1>
-<p class="sub">12-03 下午（公司，下午修訂後）· 來源：<code>五層介面規劃-1203.md</code>、<code>五層介面待定-1203.md</code>；地基原話：<code>一晚上的想法-1203.md</code></p>
+<p class="sub">12-03（公司；下午修訂，傍晚照你的裁定改）· 來源：<code>五層介面規劃-1203.md</code>、<code>五層介面待定-1203.md</code>；地基原話：<code>一晚上的想法-1203.md</code></p>
 
 <div class="lead">
-<p class="say">五個介面分三層，每個的「必須」都很小。分辨一個東西只要 1 次 <code>stat</code>（約 1.4 µs），貴的只有起程式（sh 約 1.6 ms、Python 約 29 ms）。agent 介面幾乎就是 agent-sock-1202 現在的樣子，補五個連結與檔、加上狀態的純文字寫法就好。</p>
-<p class="sub">整份是設計 agent 擬的：除了標 <span class="b b-ok">✅ 定</span> 的，都是 <span class="b b-wait">⏸【擬】</span>，等你定。</p>
+<p class="say">五層：元介面 <code>.meta</code>（跟 <code>.aos</code> 並排）、schema（物件旁邊的 JSON Schema）、aos proc、agent、kernel；每個的「必須」都很小，元介面沒有必須。分辨一個東西只要 1 次 <code>stat</code>（約 1.4 µs），貴的只有起程式（sh 約 1.6 ms、Python 約 29 ms）。agent 介面幾乎就是 agent-sock-1202 現在的樣子，補五個連結與檔、狀態的純文字寫法、<code>sock</code> 的「收的人先開口」就好。</p>
+<p class="sub">18 題你 12-03 傍晚都裁定了，頁上標 <span class="b b-ok">✅ 定（12-03 裁定）</span>。仍是 <span class="b b-wait">⏸【擬】</span> 的只剩小事：元表項各是什麼形式、<code>aos-tree2json</code> 的轉法、沒列成題的小事。</p>
+</div>
+
+<div class="rev" style="border-left-color:var(--ok)">
+<h3 style="color:var(--ok)">12-03 傍晚裁定</h3>
+<ul>
+<li><b>元介面是 <code>zzz/.meta/</code>，跟 <code>zzz/.aos/</code> 並排，不在 <code>.aos</code> 底下</b>（第 6 段：「元介面，應該要是直接.meta，脫離.aos底下」）。「介面的介面」這個詞拿掉。</li>
+<li><b>iface 改叫 schema</b>：一份 <code>schema.json</code>（JSON Schema），放 <code>spec/schema/</code>、用 <code>AOS_SCHEMA</code> 指；檢查用 <code>aos-tree2json</code> 加任何 JSON Schema 驗證器。</li>
+<li><b>先不做</b>：<code>odecl</code>（連同信任度，記在「之後」）；<b>先不管版本</b>（「我們連第一版都還沒出來呢」）。</li>
+<li>點名的：<code>.aos/agent</code>、<code>.aos/kernel</code> 可以用；自身用 <code>AOS_SELF</code>；動態只看 <code>.aos/proc</code>。其餘照推薦。</li>
+</ul>
 </div>
 
 <div class="rev">
-<h3>12-03 下午修訂</h3>
+<h3>12-03 下午修訂（第 3 點已被傍晚裁定取代）</h3>
 <p>拿規劃跟 11-25～11-27 你定過的事對了一遍，沒有嚴重衝突，改了這些（你沒空回，全是設計 agent 照「定」過的話挑的 <span class="b b-wait">⏸【擬】</span>）：</p>
 <ul>
 <li><b>狀態改成純文字</b>：<code>ctl state</code>、<code>state.out</code>、<code>running</code> 一行一個「名稱: 值」；JSON 是第二份（<code>ctl state --json</code>…）；標準欄位帶 <code>aos_</code>。照 11-25「state這塊9p已經有了，並且是非json，我覺得ctl也應該對應，也吃非json」。</li>
@@ -108,173 +118,181 @@ svg .hda { fill: var(--accent) }
 <rect x="6" y="248" width="118" height="64" rx="6" class="bx"/>
 <text x="65" y="270" text-anchor="middle" class="tb">它宣稱的</text>
 <text x="65" y="292" text-anchor="middle" class="m mono">X/.aos/decl</text>
-<rect x="131" y="248" width="118" height="64" rx="6" class="bx"/>
+<rect x="131" y="248" width="118" height="64" rx="6" class="bx dash"/>
 <text x="190" y="270" text-anchor="middle" class="tb">我認為的</text>
-<text x="190" y="292" text-anchor="middle" class="m mono">S/.aos/odecl</text>
+<text x="190" y="292" text-anchor="middle" class="m">之後（先不做）</text>
 <rect x="256" y="248" width="118" height="64" rx="6" class="bx"/>
 <text x="315" y="270" text-anchor="middle" class="tb">現實</text>
 <text x="315" y="292" text-anchor="middle" class="m">沒地方放，看它跑</text>
 <text x="190" y="336" text-anchor="middle" class="m">鴨子：碰得到 X/.aos/zzz，X 對我就是 zzz（G5）</text>
 <text x="190" y="354" text-anchor="middle" class="m">宣告了就被相信，出事宣稱的人擔（G8）</text>
 </svg>
-<figcaption>圖 1：自身 → 周遭 → 對一個東西的三種認知（G4）。三格的位置是定的；<code>odecl</code> 裡面怎麼擺是【擬】。</figcaption>
+<figcaption>圖 1：自身 → 周遭 → 對一個東西的三種認知（G4）。「我認為的」（<code>S/.aos/odecl</code>）你傍晚定了先不做，記在規劃 §12「之後」。</figcaption>
 </figure>
 
 <ul class="g8">
-<li><span class="n">G1</span><span><b>自身</b>：每個參與者有一個 unix 路徑標記「這就是我」，是主觀的。<span class="b b-ok">✅ 定</span></span></li>
+<li><span class="n">G1</span><span><b>自身</b>：每個參與者有一個 unix 路徑標記「這就是我」，是主觀的；程式用 <code>AOS_SELF</code> 知道。<span class="b b-ok">✅ 定</span></span></li>
 <li><span class="n">G2</span><span><b>周遭</b>＝碰得到的所有路徑＝namespace。<span class="b b-ok">✅ 定</span></span></li>
-<li><span class="n">G3</span><span><b>動態</b>＝會自己變或讓外界變，用 aos proc 介面標示。<span class="b b-ok">✅ 定</span> 標示法 <span class="b b-wait">⏸【擬】</span></span></li>
-<li><span class="n">G4</span><span><b>認知三分</b>：<code>X/.aos/decl</code>、<code>S/.aos/odecl</code>、現實沒地方放。<span class="b b-ok">✅ 定</span></span></li>
+<li><span class="n">G3</span><span><b>動態</b>＝會自己變或讓外界變，用 aos proc 介面標示。<span class="b b-ok">✅ 定</span> 標示法就是 <code>.aos/proc</code> <span class="b b-ok">✅ 定（12-03 裁定）</span></span></li>
+<li><span class="n">G4</span><span><b>認知三分</b>：<code>X/.aos/decl</code>、我認為的、現實沒地方放。<span class="b b-ok">✅ 定</span> 我認為的（<code>odecl</code>）之後再做 <span class="b b-ok">✅ 定（12-03 裁定）</span></span></li>
 <li><span class="n">G5</span><span><b>鴨子型別</b>：碰得到 <code>X/.aos/zzz</code>，X 對我就是那種東西；各人答案可以不同。<span class="b b-ok">✅ 定</span></span></li>
 <li><span class="n">G6</span><span><b>自由</b>：可以只做一部分，後果是有些 aos 功能用不了。<span class="b b-ok">✅ 定</span></span></li>
 <li><span class="n">G7</span><span>要進 aos 的主要架構，就必須有那個架構要的介面。<span class="b b-ok">✅ 定</span></span></li>
-<li><span class="n">G8</span><span>宣告了就被相信，出事自己擔；之後有「暫時相信」「信任度」。<span class="b b-ok">✅ 定</span></span></li>
+<li><span class="n">G8</span><span>宣告了就被相信，出事自己擔；之後有「暫時相信」「信任度」（跟 <code>odecl</code> 一起之後再做）。<span class="b b-ok">✅ 定</span></span></li>
 </ul>
 
 <details><summary>細節</summary>
 <div class="tbl"><table>
 <tr><th>#</th><th>原句（plan §2）</th><th>狀態</th></tr>
-<tr><td>G1</td><td>agent 的自身是 <code>/proc/&lt;PID&gt;</code>，別的東西可以認 cwd。</td><td>定（第 1 段）。怎麼讓程式知道自己的 <code>S</code>【擬】見 5.4（<code>AOS_SELF</code>）</td></tr>
+<tr><td>G1</td><td>agent 的自身是 <code>/proc/&lt;PID&gt;</code>，別的東西可以認 cwd。</td><td>定（第 1 段）。程式用 <code>AOS_SELF</code> 知道（定，12-03 傍晚；5.4）</td></tr>
 <tr><td>G2</td><td>「碰」＝基本檔案操作；Linux 的東西、http、a2a 也可以，但都要有一個 unix 路徑。</td><td>定（第 1 段）</td></tr>
-<tr><td>G3</td><td>會自己變、或會讓外界變的是動態的；用 aos proc 介面統一標示。</td><td>定（第 1 段，「還沒統整好」）。標示法【擬】見第 6 節</td></tr>
-<tr><td>G4</td><td>對方宣稱的在 <code>X/.aos/decl</code>；我自己認為的在 <code>S/.aos/odecl</code>；客觀現實只能看它跑起來的樣子。</td><td>定（第 1 段）。<code>odecl</code> 裡面怎麼擺【擬】見 5.3</td></tr>
+<tr><td>G3</td><td>會自己變、或會讓外界變的是動態的；用 aos proc 介面統一標示。</td><td>定（第 1 段）。標示法定（12-03 傍晚）：就是 <code>.aos/proc</code>，見第 6 節</td></tr>
+<tr><td>G4</td><td>對方宣稱的在 <code>X/.aos/decl</code>；我自己認為的在 <code>S/.aos/odecl</code>；客觀現實只能看它跑起來的樣子。</td><td>定（第 1 段）。<code>odecl</code>「先不需要做」（定，12-03 傍晚）；見 §12「之後」</td></tr>
 <tr><td>G5</td><td>各人碰得到的不同，所以各人的答案可以不同。</td><td>定（第 1 段）</td></tr>
 <tr><td>G6</td><td>包括只做一部分「一切皆檔案」。</td><td>定（第 2 段）</td></tr>
 <tr><td>G7</td><td>要進 aos 的主要架構，就必須有那個架構要的介面。</td><td>定（第 2 段）</td></tr>
-<tr><td>G8</td><td>之後有「暫時相信」「信任度」。</td><td>定（第 2 段）。怎麼記【擬】見 5.3</td></tr>
+<tr><td>G8</td><td>之後有「暫時相信」「信任度」。</td><td>定（第 2 段）。信任怎麼記跟 <code>odecl</code> 一起先不做（§12）</td></tr>
 </table></div>
 <p>照舊成立的（定）：規範沒寫的就是允許；宣告是做了才寫、要不要做寫在定義；<code>X/.aos</code> 不往下傳；指 proc 盡量用名字不用 PID；沒配的漏給 Linux。</p>
 </details>
 
 <!-- ============ 五個怎麼疊 ============ -->
-<h2>五個介面怎麼疊 <span class="b b-wait">⏸【擬】</span></h2>
-<p class="say">三層：最底下兩個「關於介面的介面」，中間 aos proc 標出動態的，上面是 agent 與 kernel。全部底下是 Linux，沒配的都漏到 Linux。</p>
+<h2>五層怎麼疊 <span class="b b-ok">✅ 定（12-03 裁定）</span></h2>
+<p class="say">物件 zzz 底下兩個夾並排：<code>.meta/</code> 是元介面，<code>.aos/</code> 裡放 aos proc、agent、kernel（其餘自由）。schema 不在物件裡，是放在旁邊的定義。全部底下是 Linux，沒配的都漏到 Linux。</p>
 
 <figure>
-<svg viewBox="0 0 380 430" role="img" aria-label="五個介面分三層的疊法；daemon 是 kernel 的一種">
+<svg viewBox="0 0 380 474" role="img" aria-label="物件 zzz 底下 .meta 與 .aos 並排，.aos 裡有 aos proc、agent、kernel；schema 畫在物件外面">
 <defs>
 <marker id="f2a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="hd"/></marker>
-<marker id="f2b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="hda"/></marker>
 </defs>
-<text x="190" y="18" text-anchor="middle" class="m">固定的概念：unix 路徑 ｜ X/.aos 是 X 的描述 ｜ 自由</text>
-<text x="10" y="40" class="m">關於介面的（主詞：物件 ／ 主詞：介面）</text>
-<rect x="10" y="48" width="170" height="70" rx="8" class="bxa"/>
-<text x="95" y="70" text-anchor="middle" class="tb">元介面</text>
-<text x="95" y="88" text-anchor="middle" class="m mono">aos/meta</text>
-<text x="95" y="108" text-anchor="middle" class="m">X/.aos/ 裡怎麼擺</text>
-<rect x="200" y="48" width="170" height="70" rx="8" class="bxa"/>
-<text x="285" y="70" text-anchor="middle" class="tb">介面的介面</text>
-<text x="285" y="88" text-anchor="middle" class="m mono">aos/iface</text>
-<text x="285" y="108" text-anchor="middle" class="m">一個介面的定義夾怎麼擺</text>
-<line x1="182" y1="83" x2="198" y2="83" class="lna" marker-start="url(#f2b)" marker-end="url(#f2b)"/>
-<text x="190" y="138" text-anchor="middle" class="m">接點：名字相同</text>
-<text x="190" y="156" text-anchor="middle" class="m mono">decl/&lt;名&gt; ＝ iface/&lt;名&gt;</text>
-<text x="10" y="176" class="m">動態的標示</text>
-<rect x="10" y="182" width="360" height="50" rx="8" class="bx"/>
-<text x="190" y="203" text-anchor="middle" class="tb">aos proc 介面 <tspan class="m mono">aos/proc</tspan></text>
-<text x="190" y="222" text-anchor="middle" class="m mono">X/.aos/proc → 活的 /proc/&lt;PID&gt;</text>
-<line x1="95" y1="232" x2="95" y2="268" class="ln" marker-end="url(#f2a)"/>
-<line x1="285" y1="232" x2="285" y2="268" class="ln dash" marker-end="url(#f2a)"/>
-<text x="102" y="255" class="m">必須是</text>
-<text x="292" y="255" class="m">活的才是</text>
-<rect x="10" y="270" width="170" height="76" rx="8" class="bx"/>
-<text x="95" y="293" text-anchor="middle" class="tb">agent 介面</text>
-<text x="95" y="313" text-anchor="middle" class="m mono">.aos/agent/use/say</text>
-<text x="95" y="332" text-anchor="middle" class="m">say、ctl…</text>
-<rect x="200" y="270" width="170" height="76" rx="8" class="bx"/>
-<text x="285" y="293" text-anchor="middle" class="tb">kernel 介面</text>
-<text x="285" y="313" text-anchor="middle" class="m mono">.aos/kernel/exec</text>
-<text x="285" y="332" text-anchor="middle" class="m">名冊 <tspan class="mono">procs/</tspan>（可選）</text>
-<text x="285" y="366" text-anchor="middle" class="m ac">daemon 是 kernel 的一種（定）</text>
-<line x1="10" y1="380" x2="370" y2="380" class="grid dash"/>
-<text x="190" y="400" text-anchor="middle" class="t">Linux：/proc/&lt;PID&gt;、權限、namespace、cgroup、socket</text>
-<text x="190" y="420" text-anchor="middle" class="m">沒配的都漏到這裡</text>
+<text x="190" y="18" text-anchor="middle" class="m">固定的概念：unix 路徑 ｜ 物件 xxx/yyy/zzz 就叫 zzz</text>
+<rect x="6" y="30" width="368" height="290" rx="10" class="grid dash"/>
+<text x="16" y="50" class="tb">物件 <tspan class="mono">zzz/</tspan></text>
+<rect x="16" y="60" width="112" height="250" rx="8" class="bxa"/>
+<text x="72" y="84" text-anchor="middle" class="tb">元介面</text>
+<text x="72" y="104" text-anchor="middle" class="t mono">.meta/</text>
+<text x="72" y="128" text-anchor="middle" class="m">元表：</text>
+<text x="72" y="148" text-anchor="middle" class="m mono">index</text>
+<text x="72" y="164" text-anchor="middle" class="m mono">newindex</text>
+<text x="72" y="180" text-anchor="middle" class="m mono">call</text>
+<text x="72" y="196" text-anchor="middle" class="m mono">pairs</text>
+<text x="72" y="212" text-anchor="middle" class="m mono">gc</text>
+<text x="72" y="228" text-anchor="middle" class="m mono">mode</text>
+<text x="72" y="244" text-anchor="middle" class="m mono">metatable</text>
+<text x="72" y="260" text-anchor="middle" class="m mono">stat</text>
+<text x="72" y="290" text-anchor="middle" class="m ok">沒有必須</text>
+<rect x="138" y="60" width="226" height="250" rx="8" class="bx"/>
+<text x="148" y="80" class="t mono">.aos/ <tspan class="m">（裡面自由）</tspan></text>
+<rect x="148" y="88" width="206" height="56" rx="6" class="bx"/>
+<text x="251" y="110" text-anchor="middle" class="tb">aos proc</text>
+<text x="251" y="130" text-anchor="middle" class="m mono">proc → 活的 /proc/&lt;PID&gt;</text>
+<line x1="197" y1="144" x2="197" y2="184" class="ln" marker-end="url(#f2a)"/>
+<line x1="305" y1="144" x2="305" y2="184" class="ln dash" marker-end="url(#f2a)"/>
+<text x="152" y="170" class="m">必須是</text>
+<text x="310" y="170" class="m">活的才是</text>
+<rect x="148" y="186" width="98" height="64" rx="6" class="bx"/>
+<text x="197" y="208" text-anchor="middle" class="tb">agent</text>
+<text x="197" y="226" text-anchor="middle" class="m mono">agent/</text>
+<text x="197" y="242" text-anchor="middle" class="m">say、ctl…</text>
+<rect x="256" y="186" width="98" height="64" rx="6" class="bx"/>
+<text x="305" y="208" text-anchor="middle" class="tb">kernel</text>
+<text x="305" y="226" text-anchor="middle" class="m mono">kernel/exec</text>
+<text x="305" y="242" text-anchor="middle" class="m"><tspan class="mono">procs/</tspan> 可選</text>
+<text x="148" y="276" class="m"><tspan class="mono">decl/</tspan>：直接宣稱自己有什麼</text>
+<text x="148" y="298" class="m ac">daemon 是 kernel 的一種（定）</text>
+<line x1="10" y1="336" x2="370" y2="336" class="grid dash"/>
+<text x="190" y="356" text-anchor="middle" class="t">Linux：/proc/&lt;PID&gt;、權限、namespace、cgroup、socket</text>
+<text x="190" y="374" text-anchor="middle" class="m">沒配的都漏到這裡</text>
+<rect x="6" y="392" width="368" height="74" rx="8" class="bxa dash"/>
+<text x="190" y="414" text-anchor="middle" class="tb">schema（在物件外面）</text>
+<text x="190" y="434" text-anchor="middle" class="m mono">$AOS_SCHEMA/aos/&lt;名&gt;/schema.json</text>
+<text x="190" y="454" text-anchor="middle" class="m">物件不用抄、不用指到它；要檢查的人自己拿去對</text>
 </svg>
-<figcaption>圖 2：上兩個講「怎麼擺」，中間標動態，下面兩個是主要架構。agent 必須是 aos proc；kernel 活的才是，靜態的 kernel（配方）不用。daemon 不另算：它是比較靠近 Linux 的那一種 kernel，名冊就是 kernel 的可選項 <code>K/.aos/kernel/procs/</code>。</figcaption>
+<figcaption>圖 2：<code>.meta/</code> 跟 <code>.aos/</code> 並排，不在 <code>.aos</code> 底下；<code>.aos</code> 裡 aos 只佔 <code>decl</code>、<code>proc</code>、<code>agent</code>、<code>kernel</code> 四個名字。agent 必須是 aos proc；kernel 活的才是，靜態的 kernel（配方）不用。schema 四份（meta、proc、agent、kernel）放在旁邊。</figcaption>
 </figure>
 
 <details><summary>細節</summary>
 <ul>
-<li><b>元介面</b>（定，11-26）：你的原話「這也是一種介面。所以我們會需要一個元介面。就統一用xxx/__meta吧。這或許會是參考用的，普通程式不認得，但是aos的程式會看」；<code>__meta</code> 11-27 改名 <code>.aos</code>。它管「對 <code>X</code> 做基本操作時，<code>X</code> 自己要怎麼接手」。保留的元表項名字：<code>index newindex call pairs gc mode metatable stat</code>（<code>stat</code> 當可選，【擬】；plan 5.1、5.2）。</li>
-<li><b>這份多放進元介面的</b>（【擬】）：種類的名字、<code>decl</code>、<code>odecl</code>、自身、信任——回答「手上有一個物件 <code>X</code>，去哪看它是什麼、它說自己會什麼、我對它的看法記在哪」。要不要拆成兩層是待定第 18 題。</li>
-<li><b>介面的介面</b>回答：手上有一個介面的名字（例 <code>aos/agent</code>），去哪看它要求什麼、少了哪樣會怎樣、怎麼對一個物件檢查。</li>
-<li><b>不合併的理由</b>：元介面管成千上萬個物件各自的 <code>.aos</code>，介面的介面管少數幾份定義。合成一個，物件的 <code>.aos</code> 裡要抄一份定義，每個物件都變胖。分開之後，物件只放一個名字，定義只寫一次。</li>
-<li><b>互相用到</b>：介面定義夾自己也是物件，照元介面擺 <code>.aos</code>；元介面自己也是介面，有定義夾 <code>iface/aos/meta/</code>。繞到最後停在兩句固定的概念（unix 路徑、<code>X/.aos</code>）。</li>
-<li><b>daemon</b> 不是五個之一，是比較靠近 Linux 的那一種 kernel（定：11-27「所以我們或許可以繼續做減法：只剩kernel」；11-29「daemon就是比較底層的靠近linux的那種kernel pack」）。名冊就是 kernel 介面的可選項 <code>K/.aos/kernel/procs/&lt;名&gt;</code>，不另外定義 <code>D/procs/</code>；可以是真夾（死了還在、存結束碼）或連結（plan §6.6，修訂前用的是 11-25 早上那句：daemon 是一隻普通的 proc，多一個 <code>procs</code> 夾；已被上面兩句換掉）。</li>
-<li>元介面你定義過；介面的介面是 12-03 的新詞，上面是設計 agent 的讀法：待定第 1 題（修訂後答了一半，只剩介面的介面）。</li>
+<li><b>元介面</b>（定）：11-26 你的原話「這也是一種介面。所以我們會需要一個元介面。就統一用xxx/__meta吧。這或許會是參考用的，普通程式不認得，但是aos的程式會看」；元表項 <code>index newindex call pairs gc mode metatable stat</code> 的名字 11-26 定。12-03 第 4 段：「元介面或許可以就直接指代剛剛那個.meta，因為這是直接牽扯到aos體系的最核心基底：檔案路徑與存取相關的功能」；第 6 段把位置講定：「元介面，應該要是直接.meta，脫離.aos底下」。每一項是什麼形式還沒定 <span class="b b-wait">⏸【擬】</span>。</li>
+<li><b><code>.aos</code> 其餘的不算元介面</b>（定，第 4 段）：「至於zzz/.aos內部怎麼擺，那個沒差，反正就是zzz/.aos/decl直接宣稱自己有啥」。下午那版把種類的名字、<code>decl</code>、<code>odecl</code>、自身、信任都算進元介面，這個讀法作廢（第 18 題）。aos 佔的名字：物件底下 <code>.aos</code>、<code>.meta</code>；<code>.aos</code> 裡 <code>decl</code>、<code>proc</code>、<code>agent</code>、<code>kernel</code>。</li>
+<li><b>schema 取代原來的「介面的介面」</b>（定，第 5 段）：「iface...改叫schema吧，然後可以配合json schema相關工具做檢查」。它不是物件身上的東西，是放在旁邊的定義，所以圖上畫在外面。</li>
+<li><b>不用再繞圈定義</b>：下午那版要「介面定義夾自己照元介面擺、元介面自己也有一份定義」互相指。現在 schema 文件長什麼樣由 JSON Schema 自己的規格管，aos 不用再定義「定義的定義」。</li>
+<li><b>daemon</b> 不是五層之一，是比較靠近 Linux 的那一種 kernel（定：11-27「所以我們或許可以繼續做減法：只剩kernel」；11-29「daemon就是比較底層的靠近linux的那種kernel pack」）。名冊就是 kernel 介面的可選項 <code>K/.aos/kernel/procs/&lt;名&gt;</code>，可以是真夾（死了還在、存結束碼）或連結（plan §6.6）。</li>
 </ul>
 </details>
 
 <!-- ============ 五張卡 ============ -->
 <h2>每個介面一句話，加它的「必須」</h2>
-<p class="say">每個介面的「必須」都只有一兩樣，查一次就知道。其他全是可選，沒有的後果寫在定義裡。</p>
+<p class="say">元介面沒有必須；其他每個的「必須」都只有一兩樣，查一次就知道。其他全是可選，沒有的後果寫在 schema 裡。</p>
 
 <figure>
-<svg viewBox="0 0 380 236" role="img" aria-label="五個介面的必須各落在哪個路徑">
+<svg viewBox="0 0 380 256" role="img" aria-label="五個介面的必須各落在哪個路徑">
 <text x="12" y="24" class="t mono">X/</text>
-<text x="12" y="48" class="t mono">└─ .aos/</text>
-<text x="12" y="72" class="t mono">   ├─ proc → /proc/&lt;PID&gt;</text>
-<text x="12" y="96" class="t mono">   ├─ agent/use/say</text>
-<text x="12" y="120" class="t mono">   └─ kernel/exec</text>
-<text x="12" y="168" class="t mono">iface/aos/&lt;名&gt;/</text>
-<text x="12" y="192" class="t mono">   ├─ description</text>
-<text x="12" y="216" class="t mono">   └─ must</text>
-<line x1="222" y1="34" x2="222" y2="126" class="grid"/>
-<line x1="222" y1="154" x2="222" y2="222" class="grid"/>
-<text x="232" y="48" class="m">元介面：在就算</text><text x="334" y="48" class="m ok">定</text>
-<text x="232" y="72" class="m">aos proc：走得進</text><text x="334" y="72" class="m wt">擬</text>
-<text x="232" y="96" class="m">agent：能執行</text><text x="334" y="96" class="m wt">擬</text>
-<text x="232" y="120" class="m">kernel：能執行</text><text x="334" y="120" class="m ok">定</text>
-<text x="232" y="180" class="m">介面的介面：</text>
-<text x="232" y="198" class="m">兩個檔都要有</text><text x="334" y="198" class="m wt">擬</text>
+<text x="12" y="48" class="t mono">├─ .meta/</text>
+<text x="12" y="72" class="t mono">└─ .aos/</text>
+<text x="12" y="96" class="t mono">   ├─ proc → /proc/&lt;PID&gt;</text>
+<text x="12" y="120" class="t mono">   ├─ agent/use/say</text>
+<text x="12" y="144" class="t mono">   └─ kernel/exec</text>
+<text x="12" y="192" class="t mono">$AOS_SCHEMA/aos/&lt;名&gt;/</text>
+<text x="12" y="216" class="t mono">   ├─ description</text>
+<text x="12" y="240" class="t mono">   └─ schema.json</text>
+<line x1="222" y1="34" x2="222" y2="150" class="grid"/>
+<line x1="222" y1="178" x2="222" y2="246" class="grid"/>
+<text x="232" y="48" class="m">元介面：沒有必須</text><text x="350" y="48" class="m ok">定</text>
+<text x="232" y="96" class="m">aos proc：走得進</text><text x="350" y="96" class="m ok">定</text>
+<text x="232" y="120" class="m">agent：能執行</text><text x="350" y="120" class="m ok">定</text>
+<text x="232" y="144" class="m">kernel：能執行</text><text x="350" y="144" class="m ok">定</text>
+<text x="232" y="204" class="m">schema：</text>
+<text x="232" y="222" class="m">兩個檔都要有</text><text x="350" y="222" class="m wt">擬</text>
 </svg>
-<figcaption>圖 3：五個「必須」落在哪。上半在物件的 <code>.aos/</code> 裡，下半在介面的定義夾裡。kernel 的寫成 <code>K/.aos/kernel/exec</code>。</figcaption>
+<figcaption>圖 3：上半在物件 <code>X</code> 底下（<code>.meta/</code> 跟 <code>.aos/</code> 並排），下半在物件外面的 schema 夾裡。kernel 的寫成 <code>K/.aos/kernel/exec</code>。schema 夾裡的檔名還是【擬】。</figcaption>
 </figure>
 
 <div class="cards">
 <div class="card">
-<h3>元介面 <code>aos/meta</code> <span class="b b-wait">⏸【擬】</span></h3>
-<p>任何物件 <code>X</code> 的 <code>.aos/</code> 裡，固定用哪幾個名字說「我是哪種東西、我宣稱會什麼」，觀察的人把看法記在自己哪裡。元介面這個詞是你 11-26 定義的 <span class="b b-ok">✅ 定</span>；裡面多放的種類、<code>decl</code>、<code>odecl</code> 是【擬】。</p>
-<p class="must"><b>必須：</b><code>X/.aos</code> 循址得到。<span class="b b-ok">✅ 定</span></p>
+<h3>元介面 <code>.meta</code> <span class="b b-ok">✅ 定（12-03 裁定）</span></h3>
+<p>物件 zzz 的元表夾 <code>zzz/.meta/</code>，跟 <code>zzz/.aos/</code> 並排：管「對 zzz 做基本操作（找、建、執行、列、收掉、stat）時 zzz 自己怎麼接手」。八個元表項 <code>index newindex call pairs gc mode metatable stat</code>：名字 11-26 定、位置 12-03 定；每項是什麼形式 <span class="b b-wait">⏸【擬】</span>。</p>
+<p class="must"><b>必須：</b>沒有。<code>.meta</code> 不在或是空的，基本操作就是 Linux 原樣。<span class="b b-ok">✅ 定（12-03 裁定）</span></p>
 </div>
 <div class="card">
-<h3>介面的介面 <code>aos/iface</code> <span class="b b-wait">⏸【擬】</span></h3>
-<p>每個介面自己也是一個夾，用固定的幾個檔說「我叫什麼、必須有什麼、可選什麼與後果」。</p>
-<p class="must"><b>必須：</b>定義夾裡有 <code>description</code>、<code>must</code> 兩個檔。<span class="b b-wait">⏸【擬】</span></p>
+<h3>schema <span class="b b-ok">✅ 定（12-03 裁定）</span></h3>
+<p>一份介面的定義，寫成 JSON Schema，說「這種東西的 <code>.aos</code> 裡要有哪些名字、各長什麼樣」；放 repo 的 <code>spec/schema/aos/&lt;名&gt;/</code>，用 <code>AOS_SCHEMA</code> 指過去。不在物件裡，物件不用抄它。檢查：<code>aos-tree2json</code> 把夾轉成 JSON（轉法 <span class="b b-wait">⏸【擬】</span>），再用任何 JSON Schema 驗證器。</p>
+<p class="must"><b>必須：</b>定義夾裡有 <code>description</code>、<code>schema.json</code> 兩個檔。<span class="b b-wait">⏸【擬】</span> <code>check</code> 可選、預設不跑。<span class="b b-ok">✅ 定（12-03 裁定）</span></p>
 </div>
 <div class="card">
-<h3>aos proc <code>aos/proc</code> <span class="b b-wait">⏸【擬】</span></h3>
-<p>標出「這東西後面有一支活的行程」，並給一個固定的地方找到那支 Linux 行程。</p>
-<p class="must"><b>必須：</b><code>X/.aos/proc</code> 活著時走得進一隻活的 <code>/proc/&lt;PID&gt;</code>；停了就拿掉。<span class="b b-wait">⏸【擬】</span></p>
+<h3>aos proc <code>aos/proc</code> <span class="b b-ok">✅ 定（12-03 裁定）</span></h3>
+<p>標出「這東西後面有一支活的行程」，並給一個固定的地方找到那支 Linux 行程。動態只看 <code>.aos/proc</code>；「重起得了」是可選項。</p>
+<p class="must"><b>必須：</b><code>X/.aos/proc</code> 走得進一隻活的 <code>/proc/&lt;PID&gt;</code>；停了就拿掉。<span class="b b-ok">✅ 定（12-03 裁定）</span></p>
 </div>
 <div class="card">
-<h3>agent <code>aos/agent</code> <span class="b b-wait">⏸【擬】</span></h3>
-<p>一個你可以跟它說話的動態東西：能交給它一句話；進主架構的還能看它在做什麼、叫它停。</p>
-<p class="must"><b>必須：</b><code>X/.aos/agent/use/say</code> 能執行（算是 agent）。進主架構再加 <code>proc</code>、<code>ctl state</code>（印純文字「名稱: 值」）、<code>ctl stop</code>、名字與說明。<span class="b b-wait">⏸【擬】</span></p>
+<h3>agent <code>aos/agent</code> <span class="b b-ok">✅ 定（12-03 裁定）</span></h3>
+<p>一個你可以跟它說話的動態東西：能交給它一句話；進主架構的還能看它在做什麼、叫它停。一律從 <code>X/.aos/agent/</code> 找起。</p>
+<p class="must"><b>必須：</b><code>X/.aos/agent/use/say</code> 能執行（算是 agent）。進主架構再加 <code>proc</code>、<code>ctl state</code>（純文字「名稱: 值」為主）、<code>ctl stop</code>、名字與說明。<span class="b b-ok">✅ 定（12-03 裁定）</span></p>
 </div>
 <div class="card">
 <h3>kernel <code>aos/kernel</code></h3>
 <p>能替你起另一支 proc 的東西；由一些機制（cpu、mem、net、seccomp…）加一個 namespace 組成，決定那支 proc 看到的世界。<span class="b b-ok">✅ 定（12-01）</span></p>
 <p class="must"><b>必須：</b><code>K/.aos/kernel/exec</code> 能執行。<span class="b b-ok">✅ 定（12-01）</span></p>
-<p class="must"><b>daemon：</b>不另外算，它是一種 kernel。<span class="b b-ok">✅ 定（11-27）</span>名冊放 <code>K/.aos/kernel/procs/</code>。<span class="b b-wait">⏸【擬】</span></p>
+<p class="must"><b>daemon：</b>不另外算，它是一種 kernel。<span class="b b-ok">✅ 定（11-27）</span>控制檔 <code>procs_ctl</code>、名冊 <code>K/.aos/kernel/procs/</code>、<code>decl/mech</code>、<code>decl/ns</code>。<span class="b b-ok">✅ 定（12-03 裁定）</span></p>
 </div>
 </div>
 
 <details><summary>細節</summary>
 <ul>
-<li>agent 進主架構的四樣（A2～A5，【擬】）：A2 <code>X/.aos/agent/proc</code> 活著時走得進 <code>/proc/&lt;PID&gt;</code>；A3 <code>use/ctl state</code> 印純文字，一行一個「名稱: 值」，至少四行 <code>aos_name</code>、<code>aos_pid</code>（aos 標準的）、<code>stage</code>、<code>queue</code>（agent 自己的），手上的事再久也要在時限內回；A4 <code>use/ctl stop</code> 收尾後結束，退出碼 0；A5 <code>use/.aos/decl/aos/name</code>、<code>…/description</code> 讀得到。agent-sock-1202 有 A1、A2、A4、A5；A3 它有 <code>ctl state</code>，但只印 JSON、欄位叫 <code>name</code>、<code>pid</code>，要補純文字的寫法。</li>
-<li>狀態的寫法（定，11-25）：純文字「名稱: 值」是標準的；JSON 是同一份資料的第二份，名字加 <code>.json</code>（<code>ctl state --json</code>、<code>state.json.out</code>、<code>running.json</code>，可選）。<code>aos_</code> 開頭的是 aos 標準的名稱。純文字還是 JSON 為主是待定第 13 題（推純文字）；時限多少是第 15 題。</li>
-<li>kernel 的必須裡<b>沒有</b> <code>proc</code>：kernel 可以是靜態的夾（配方；定，proto9 第 19、27 條）。</li>
+<li>agent 進主架構的四樣（A2～A5，定，第 3 題照推薦）：A2 <code>X/.aos/agent/proc</code> 活著時走得進 <code>/proc/&lt;PID&gt;</code>；A3 <code>use/ctl state</code> 印純文字，一行一個「名稱: 值」，至少四行 <code>aos_name</code>、<code>aos_pid</code>（aos 標準的）、<code>stage</code>、<code>queue</code>（agent 自己的）；時限不寫死，schema 的 <code>description</code> 給建議值 1 秒（第 15 題）；A4 <code>use/ctl stop</code> 收尾後結束，退出碼 0；A5 <code>use/.aos/decl/aos/name</code>、<code>…/description</code> 讀得到。agent-sock-1202 有 A1、A2、A4、A5；A3 它有 <code>ctl state</code>，但只印 JSON、欄位叫 <code>name</code>、<code>pid</code>，要補純文字的寫法。</li>
+<li>狀態的寫法（定，11-25；第 13 題照推薦）：純文字「名稱: 值」為主；JSON 是同一份資料的第二份，名字加 <code>.json</code>（<code>ctl state --json</code>、<code>state.json.out</code>、<code>running.json</code>，可選）。<code>aos_</code> 開頭的是 aos 標準的名稱。</li>
+<li><code>say</code> 必須是工具；<code>say.in</code>、<code>sock</code> 可選（第 4 題）。<code>sock</code> 補「收的人先開口」，回覆照現在的一行 JSON（第 17 題）。</li>
+<li>kernel 的必須裡<b>沒有</b> <code>proc</code>：kernel 可以是靜態的夾（配方；定，proto9 第 19、27 條）。名冊不留 <code>proc</code> 別名，只叫 <code>procs/</code>（第 16 題）。</li>
 <li>規則：能用名字和權限看出來的，不寫 decl（有 <code>use/ask</code> 而且能執行，就是有 <code>ask</code>）；名字說不出來的才寫 decl（<code>sock</code> 講什麼格式、沒在跑時怎麼辦、<code>.in</code>／<code>.out</code> 的約定）。</li>
-<li>擺出 <code>X/.aos/agent/</code> 就等於宣稱「agent 介面的必須我都有」，不用每條必須另寫 decl（plan §5.2）。</li>
-<li>介面名 <code>aos/meta</code>、<code>aos/iface</code>、<code>aos/proc</code>、<code>aos/agent</code>、<code>aos/kernel</code> 是設計 agent 自己定的小事（open-questions 最後一節，【擬】）。</li>
+<li>分辨種類看 <code>X/.aos/&lt;種類&gt;</code> 本身在不在；擺出 <code>X/.aos/agent/</code> 就等於宣稱「agent 的必須我都有」，不用每條必須另寫 decl（第 6 題；plan §5.2）。</li>
+<li>介面名剩 <code>aos/meta</code>、<code>aos/proc</code>、<code>aos/agent</code>、<code>aos/kernel</code>（<code>aos/iface</code> 改叫 schema，不再是一個介面名）。介面版本先不管（定）。</li>
 <li>每個介面的細節在 01～03 頁。</li>
 </ul>
 </details>
 
 <!-- ============ 一台機器 ============ -->
-<h2>檔案布局：一台機器長這樣 <span class="b b-wait">⏸【擬】</span></h2>
-<p class="say">在跑的 aos proc 全在 <code>/run/user/1000/aos/proc/</code>（tmpfs），每隻一個夾；名冊在各 kernel 的 <code>.aos/kernel/procs/</code>：root kernel 4100 用真夾（死了的還在），k1 4200 用連結；工作區與工具在家目錄，沒有 <code>.aos</code> 的工具也合法。</p>
+<h2>檔案布局：一台機器長這樣</h2>
+<p class="say">在跑的 aos proc 全在 <code>/run/user/1000/aos/proc/</code>（tmpfs），每隻一個夾；名冊在各 kernel 的 <code>.aos/kernel/procs/</code>：root kernel 4100 用真夾（死了的還在），k1 4200 用連結；工作區與工具在家目錄，沒有 <code>.aos</code> 的工具也合法；schema 在 repo 的 <code>spec/schema/</code>。</p>
 
 <figure>
 <svg viewBox="0 0 380 500" role="img" aria-label="一台機器上 root kernel、它底下的 kernel k1、兩隻 agent 與工具的佈局">
@@ -319,8 +337,8 @@ svg .hda { fill: var(--accent) }
 <text x="40" y="445" class="t mono">~/tools/fmt/</text>
 <text x="140" y="445" class="m">只有 description：靜態工具</text>
 <rect x="30" y="462" width="340" height="30" rx="6" class="bx"/>
-<text x="40" y="482" class="t mono">~/repo/aos/spec/iface/aos/</text>
-<text x="250" y="482" class="m">五份定義</text>
+<text x="40" y="482" class="t mono">~/repo/aos/spec/schema/aos/</text>
+<text x="256" y="482" class="m">四份 schema</text>
 </svg>
 <figcaption>圖 4：一個 root kernel、它底下一個 kernel k1、兩隻 agent、一支普通工具（plan §10）。藍實線是 root kernel 名冊裡的真夾 <code>procs/k1/</code>（死掉的 <code>procs/old/code</code> 也還在）；藍虛線是 k1 名冊裡指到 alice、bob 的連結；灰線是工作區的 <code>use</code> 走回 alice。</figcaption>
 </figure>
@@ -359,8 +377,7 @@ svg .hda { fill: var(--accent) }
 │   └── .aos/
 │       ├── proc -&gt; /proc/4300
 │       ├── agent/use -&gt; ../..   agent/proc -&gt; ../proc
-│       ├── decl/aos/name、description、util/suffix/in、out、agent/sock、proc/persists
-│       └── odecl/bob/at、decl/aos/agent、undecl/aos/agent/ask、trust
+│       └── decl/aos/name、description、util/suffix/in、out、agent/sock、proc/persists
 └── 4400/                             agent bob（最小的）
     ├── say  say.in
     └── .aos/proc -&gt; /proc/4400   .aos/agent/use -&gt; ../..   .aos/agent/proc -&gt; ../proc
@@ -373,13 +390,13 @@ svg .hda { fill: var(--accent) }
 ~/bin/wordcount                       普通工具：沒有 .aos，照樣能用（定：沒有 .aos 也合法）
 ~/tools/fmt/                          有說明的靜態工具
 ├── fmt                               工具
-└── .aos/decl/aos/description         只有這一個檔；沒有 proc，所以是靜態的
+└── .aos/decl/aos/description         只有這一個檔；沒有 proc，所以是靜態的；沒有 .meta，基本操作就是 Linux 原樣
 
-~/repo/aos/spec/iface/aos/            介面的定義（AOS_IFACE 指到這裡）
-├── meta/  iface/  proc/  agent/  kernel/     每個裡面：description、must、may、requires、check
+~/repo/aos/spec/schema/aos/           各介面的 schema（AOS_SCHEMA 指到 ~/repo/aos/spec/schema）
+├── meta/  proc/  agent/  kernel/     每個裡面：description、schema.json、check（可選）
 
 /proc/4100 /proc/4200 /proc/4300 /proc/4400   Linux 那一半，aos 不往裡加東西</code></pre>
-<p>這個帳號所有在跑的 aos proc：<code>ls $XDG_RUNTIME_DIR/aos/proc/</code>；某個 kernel 底下有誰：<code>ls K/.aos/kernel/procs/</code>（名冊放這裡【擬】；真夾還是連結 kernel 自己選，真夾的死了查得到結束碼）。<code>running</code> 是純文字「名稱: 值」（<code>aos_name</code>、<code>aos_pid</code>、<code>aos_started_at</code>、<code>proc_start</code>）。介面定義放 <code>spec/iface/</code> 是 open-questions 第 10 題。</p>
+<p>這個帳號所有在跑的 aos proc：<code>ls $XDG_RUNTIME_DIR/aos/proc/</code>；某個 kernel 底下有誰：<code>ls K/.aos/kernel/procs/</code>（名冊放這裡，定，第 12 題；真夾還是連結 kernel 自己選，真夾的死了查得到結束碼）。<code>running</code> 是純文字「名稱: 值」（<code>aos_name</code>、<code>aos_pid</code>、<code>aos_started_at</code>、<code>proc_start</code>）。schema 放 <code>spec/schema/</code>、用 <code>AOS_SCHEMA</code> 指過去（定，第 10 題）。</p>
 </details>
 
 <!-- ============ 效能 ============ -->
@@ -448,7 +465,6 @@ svg .hda { fill: var(--accent) }
 <tr><td>stat 在的檔／不在的檔</td><td>1.4 µs／2.7 µs</td><td>量</td><td rowspan="3">12-03，tmpfs，Python 迴圈（含直譯器約 0.3 µs）</td></tr>
 <tr><td>access(X_OK)；經 proc 連結 stat</td><td>0.7 µs；1.6 µs</td><td>量</td></tr>
 <tr><td>讀小宣告檔；列 decl 夾；讀 /proc/&lt;PID&gt;/stat</td><td>10.7 µs；3.9 µs；15 µs</td><td>量</td></tr>
-<tr><td>查自己的 odecl（2 次 stat）</td><td>6.2 µs</td><td>量</td><td>12-03</td></tr>
 <tr><td>起 python3 -c pass／sh -c :／/bin/true</td><td>29 ms／1.6 ms／1.8 ms</td><td>量</td><td>12-03</td></tr>
 <tr><td>工具 ask／工具 ctl state（Python client.py）</td><td>52.1 ms／46.2 ms</td><td>量</td><td rowspan="4">agent-sock-1202 第六、九輪，公司這台，假的模型端點，load 約 11</td></tr>
 <tr><td>socket ask／socket ctl state</td><td>5.2 ms（問假腦佔大半）／0.35～1.67 ms</td><td>量</td></tr>
@@ -456,7 +472,7 @@ svg .hda { fill: var(--accent) }
 <tr><td>常駐 agent：起來到能回；記憶體</td><td>233 ms（中位數）；約 24 MiB，聊 50 輪後 24.2 MiB</td><td>量</td></tr>
 <tr><td>舊 fsm agent 一句話的檔案動作</td><td>約 145 個</td><td>量</td><td>12-02 早上，同一台</td></tr>
 <tr><td>say 工具換 sh 或 C</td><td>約 2 ms（起 sh 1.6 ms 加一次寫入）</td><td>估</td><td>plan §4.6</td></tr>
-<tr><td>aos-check 驗 agent 介面（5 行）</td><td>約 2 ms（起 1 支 sh 約 1.6 ms＋每行 1 次 access）</td><td>由上面兩個數算的</td><td>plan §8.4</td></tr>
+<tr><td>用 schema 驗一次（Python <code>jsonschema</code>）</td><td>至少 29 ms（起 Python）＋載入驗證器；比下午那版 sh 的 <code>aos-check</code>（約 2 ms）貴一個數量級</td><td>估（<code>aos-tree2json</code> 還沒寫，沒量過）</td><td>plan §8.5</td></tr>
 <tr><td>寫 daemon 的 ctl 一道</td><td>1.65 ms</td><td>量</td><td>11-29</td></tr>
 <tr><td>kernel：直接跑入口；root kernel 起動</td><td>約 2.3 ms；約 10 ms</td><td>量</td><td rowspan="3">11-29～11-30 家機</td></tr>
 <tr><td>aos-run：C／sh／Python</td><td>約 2.8／4.8／14 ms</td><td>量</td></tr>
@@ -465,8 +481,8 @@ svg .hda { fill: var(--accent) }
 <ul>
 <li>介面本身的固定成本：agent 起來時在工作區擺 3 樣（硬碟）、在 <code>P</code> 擺約 20 樣（tmpfs）；【擬】要補的 5 樣都在 tmpfs。停的時候刪掉。做事時 0、閒著 0。</li>
 <li>aos proc：起來時 1 個連結（加 <code>running</code> 是 1 個檔＋1 把鎖）；看死活 1 次 stat；對起動時間多讀兩個小檔約 26 µs。</li>
-<li>元介面：沒有常駐、沒有登記處、不起程式；唯一會長大的是 <code>odecl</code>，每認識一個東西多一個小夾（3～5 個小檔）。</li>
-<li>介面的介面：定義夾五個介面合起來約 20 個檔，裝一次。</li>
+<li>元介面：沒有必須；現在沒有程式在用 <code>.meta</code>（plan §5.1）。</li>
+<li>schema：四個介面合起來約 10 個檔，裝一次。檢查時才花錢；平常分辨一個東西仍是 1 次 <code>stat</code>，不經過 schema。要便宜的檢查，退路是從 <code>required</code> 生出一串 <code>test</code> 用 sh 跑，等真的嫌慢再說。</li>
 <li>還沒量過的：<code>procs_ctl</code> 三種做法（普通檔＋inotify、具名管道、FUSE）；普通檔＋inotify 給 <code>away/spool</code>。</li>
 </ul>
 </details>
@@ -519,7 +535,8 @@ $A/ctl state                            # 一行一個：aos_name: alice / aos_p
 $A/ctl state | sed -n 's/^queue: //p'   # 只要一欄，不用 jq
 $A/ctl state --json                     # 第二份（可選）：{"aos_name":"alice","aos_pid":4300,…}
 test -x K/.aos/kernel/exec &amp;&amp; echo "kernel"
-aos-check aos/agent ~/proj-a            # 照 must 驗一遍（可選）</code></pre>
+aos-tree2json ~/proj-a &gt; /tmp/a.json    # 把夾轉成 JSON（可選；轉法【擬】）
+python3 -m jsonschema -i /tmp/a.json $AOS_SCHEMA/aos/agent/schema.json &amp;&amp; echo "has aos/agent"</code></pre>
 
 <details><summary>細節：三段最小的程式（plan §11 照抄）</summary>
 <p><b>最小的 aos proc</b></p>
@@ -540,7 +557,7 @@ done 2&gt;/dev/null</code></pre>
 <pre><code>mkdir -p K/.aos/kernel &amp;&amp; printf '#!/bin/sh\nexec "$@"\n' &gt; K/.aos/kernel/exec &amp;&amp; chmod 500 K/.aos/kernel/exec</code></pre>
 </details>
 
-<details><summary>細節：更多指令（plan §4.5、§6.4、§7.4、§8.4 摘）</summary>
+<details><summary>細節：更多指令（plan §4.5、§6.4、§7.4、§8.5 摘）</summary>
 <pre><code>echo "run the tests later" &gt; $A/say.in  # 投遞：不起程式，不回
 $A/ask "what is in this folder?"        # 工具：等到答案
 printf '{"op":"ctl","args":["state"]}\n' | nc -U $A/sock   # 投遞（socket），拿得到回覆
@@ -554,13 +571,14 @@ echo "exec $HOME/defs/alice.json" &gt;&gt; K/.aos/kernel/procs_ctl
 echo "add carol /run/user/1000/aos/proc/4500" &gt;&gt; K/.aos/kernel/procs_ctl   # 掛到它底下，名字 carol
 ls K/.aos/kernel/procs/                          # 它底下有誰
 cat K/.aos/kernel/procs/old/code                 # 真夾才有：死掉的那隻的結束碼
-cat $AOS_IFACE/aos/agent/must                    # 介面要求什麼
-mkdir -p $AOS_SELF/.aos/odecl/alice/decl/aos/agent   # 記下自己的看法</code></pre>
+ls $AOS_SCHEMA/aos/                              # 有哪些介面：meta proc agent kernel
+cat $AOS_SCHEMA/aos/agent/description            # 它是什麼、怎麼用
+$AOS_SCHEMA/aos/agent/check ~/proj-a 1           # 可選：再試行為，1 秒內要回</code></pre>
 </details>
 
 <!-- ============ 跟現有差多少 ============ -->
-<h2>現有程式缺什麼 <span class="b b-wait">⏸【擬】</span></h2>
-<p class="say">不用搬家。agent-sock-1202 已經有 A1、A2、A4、A5，A3 要補純文字的狀態，另外差三個連結與幾樣小東西；aos-daemon 的 <code>procs/</code> 要搬到 <code>.aos/kernel/procs/</code>；完全沒人做的是 <code>odecl</code>、<code>iface/</code> 定義、<code>aos-check</code>。</p>
+<h2>現有程式缺什麼</h2>
+<p class="say">不用搬家。agent-sock-1202 已經有 A1、A2、A4、A5，A3 要補純文字的狀態，另外差三個連結與幾樣小東西；aos-daemon 的 <code>procs/</code> 要搬到 <code>.aos/kernel/procs/</code>；完全沒人做的是四份 schema 與 <code>aos-tree2json</code>；<code>odecl</code> 先不做。</p>
 
 <figure>
 <svg viewBox="0 0 380 404" role="img" aria-label="四類現有程式各自已有什麼、要補什麼">
@@ -570,7 +588,7 @@ mkdir -p $AOS_SELF/.aos/odecl/alice/decl/aos/agent   # 記下自己的看法</co
 <rect x="10" y="54" width="4" height="22" class="wt"/>
 <text x="22" y="70" class="m">要補：3 個連結、decl/…/sock、AOS_SELF、say 換 sh/C</text>
 <rect x="10" y="82" width="4" height="22" class="wt"/>
-<text x="22" y="98" class="m">要補：狀態改純文字、aos_ 開頭、decl/…/persists</text>
+<text x="22" y="98" class="m">要補：狀態改純文字、aos_ 開頭、sock 先開口</text>
 <text x="10" y="132" class="tb">aos-daemon（proto9）</text>
 <rect x="10" y="140" width="4" height="22" class="ok"/>
 <text x="22" y="156" class="m">已有：procs/&lt;名&gt;/ 真夾、kernel/exec、decl/aos/proc</text>
@@ -585,34 +603,34 @@ mkdir -p $AOS_SELF/.aos/odecl/alice/decl/aos/agent   # 記下自己的看法</co
 <text x="22" y="298" class="m">要補：無（要合併 kernel 時才加 decl/mech、ns）</text>
 <text x="10" y="332" class="tb">還沒有的</text>
 <rect x="10" y="340" width="4" height="22" class="no"/>
-<text x="22" y="356" class="m">odecl：沒有任何程式在寫或讀</text>
+<text x="22" y="356" class="m">spec/schema/aos/ 四份 schema.json</text>
 <rect x="10" y="368" width="4" height="22" class="no"/>
-<text x="22" y="384" class="m">iface/ 五份定義、aos-check</text>
+<text x="22" y="384" class="m">aos-tree2json（轉法【擬】）；odecl 先不做</text>
 </svg>
-<figcaption>圖 8：綠＝已經符合，橙＝要補（【擬】），紅＝從零開始。</figcaption>
+<figcaption>圖 8：綠＝已經符合，橙＝要補，紅＝從零開始。agent-sock-1202 還要補 <code>decl/…/persists</code>（見細節）。</figcaption>
 </figure>
 
 <details><summary>細節（plan §9）</summary>
 <div class="tbl"><table>
-<tr><th>現有的</th><th>已經符合</th><th>要補的（【擬】）</th></tr>
-<tr><td>agent-sock-1202</td><td>A1、A2、A4、A5；<code>W/.aos/agent/{running,proc,use}</code>；<code>P</code> 的工具、投遞目標、<code>decl/aos/name、description、util/suffix</code></td><td><code>P/.aos/proc</code>；<code>P/.aos/agent/use</code>、<code>P/.aos/agent/proc</code>（三個連結）；<code>decl/aos/agent/sock</code>；<code>AOS_SELF</code> 放進 shell 工具的環境；<code>say</code> 工具換成 sh 或 C（省約 45 ms）。<b>修訂後多的</b>：<code>ctl state</code>、<code>state.out</code>、<code>running</code> 改印純文字「名稱: 值」，<code>name</code>、<code>pid</code> 改叫 <code>aos_name</code>、<code>aos_pid</code>，現在的 JSON 搬到 <code>ctl state --json</code>、<code>state.json.out</code>、<code>running.json</code>；<code>decl/aos/proc/persists</code>（一行 <code>W/.aos/agent/</code> 的路徑）</td></tr>
+<tr><th>現有的</th><th>已經符合</th><th>要補的</th></tr>
+<tr><td>agent-sock-1202</td><td>A1、A2、A4、A5；<code>W/.aos/agent/{running,proc,use}</code>；<code>P</code> 的工具、投遞目標、<code>decl/aos/name、description、util/suffix</code></td><td><code>P/.aos/proc</code>；<code>P/.aos/agent/use</code>、<code>P/.aos/agent/proc</code>（三個連結）；<code>decl/aos/agent/sock</code>；<code>AOS_SELF</code> 放進 shell 工具的環境；<code>say</code> 工具換成 sh 或 C（省約 45 ms）。<code>sock</code> 補「收的人先開口」。<b>下午修訂後多的</b>：<code>ctl state</code>、<code>state.out</code>、<code>running</code> 改印純文字「名稱: 值」，<code>name</code>、<code>pid</code> 改叫 <code>aos_name</code>、<code>aos_pid</code>，現在的 JSON 搬到 <code>ctl state --json</code>、<code>state.json.out</code>、<code>running.json</code>；<code>decl/aos/proc/persists</code>（一行 <code>W/.aos/agent/</code> 的路徑）</td></tr>
 <tr><td>aos-daemon（proto9）</td><td><code>procs/&lt;名&gt;/</code> 真夾（死了還在、寫兩層 PID 的 <code>pid</code> 檔）、<code>.aos/kernel/exec</code>、<code>.aos/decl/aos/proc</code></td><td>每隻一個 <code>procs/&lt;名&gt;/.aos/proc</code> 連結；<code>procs/</code> 搬到（或連到）<code>.aos/kernel/procs/</code></td></tr>
 <tr><td>pack、aos-boot、pi-pack</td><td><code>.aos/kernel/exec</code></td><td>無；<code>decl/mech</code>、<code>decl/ns</code> 要合併 kernel 時才加</td></tr>
-<tr><td>沒有的</td><td>—</td><td><code>odecl</code>（沒有任何程式在寫或讀）；<code>iface/</code> 五份定義；<code>aos-check</code></td></tr>
+<tr><td>沒有的</td><td>—</td><td><code>schema/aos/</code> 四份 schema（meta、proc、agent、kernel）；<code>aos-tree2json</code>（【擬】，plan 8.2）。<code>odecl</code> 先不做</td></tr>
 </table></div>
 <p>這份規劃沒寫任何程式進 repo；上面的 sh 只是示意。沒碰的題目：agent 之間的信件格式與 a2a、agent 的記憶架構、模型端點、別的 Linux 帳號怎麼用。</p>
 </details>
 
-<!-- ============ 待你定 ============ -->
-<h2>待你定：最大的三題 <span class="b b-wait">⏸ 等你</span></h2>
-<p class="say">共 18 題（13～18 是下午對照 11-25 後新加的，原題號不動），最大的是這三題，建議一次看一題。全部的選項與後果在 04-待你定。</p>
-<ol>
-<li><b>元介面、介面的介面，讀法對不對。</b>修訂後答了一半：元介面你 11-26 定義過，剩「介面的介面」。推薦：分成兩個（主詞一個是物件、一個是介面）。讀錯的話只重寫這兩節，agent、kernel、proc 不受影響。</li>
-<li><b>agent 的東西從哪找起。</b>推薦：一律從 <code>X/.aos/agent/</code> 找起，跟 kernel 的 <code>K/.aos/kernel/</code> 同形；agent-sock-1202 不用搬，只補三個連結。</li>
-<li><b>進 agent 主架構，「必須」是哪幾樣。</b>推薦：五樣（<code>say</code>、<code>proc</code>、<code>ctl state</code>、<code>ctl stop</code>、名字與說明）；最小的 agent 要多寫約 20 行才進得來。同方向的話：你 11-25 晚說「你如果不提供，其實daemon也可以管理，不過手段就會很粗糙」。</li>
-</ol>
-<p class="sub">早先的話已經答到的：第 12 之 1 題幾乎已答（照 <code>procs_ctl</code>，11-25）；第 9、12 之 2 題答了一半。新題例：第 13 題狀態主格式純文字或 JSON（推純文字）、第 17 題 <code>sock</code> 要不要補回 11-25 的 socket 規則（推只補「收的一方先開口」）。</p>
+<!-- ============ 裁定結果 ============ -->
+<h2>裁定結果：18 題都有答案了 <span class="b b-ok">✅ 定（12-03 裁定）</span></h2>
+<p class="say">你 12-03 傍晚第 5 段：「剩下都按推薦」。跟推薦不同的是第 1、5、11、18 題；你點名的是第 2、7、8、10 題；其餘十題照推薦。每題的裁定在 04 頁最上面的表。</p>
+<ul>
+<li><b>跟推薦不同</b>：第 1、18 題，元介面只指 <code>zzz/.meta/</code>，「介面的介面」不用了，改叫 schema；第 5 題 <code>odecl</code> 先不做；第 11 題先不管版本。</li>
+<li><b>點名的</b>：第 2 題一律從 <code>X/.aos/agent/</code> 找起；第 7 題自身用 <code>AOS_SELF</code>；第 8 題動態只認 <code>.aos/proc</code>；第 10 題放 <code>spec/schema/</code>、用 <code>AOS_SCHEMA</code>。</li>
+<li><b>照推薦</b>：第 3、4、6、9、12～17 題（例：進主架構五樣、狀態純文字為主、<code>ctl state</code> 建議 1 秒、名冊叫 <code>procs/</code> 不留別名、<code>sock</code> 補「收的人先開口」）。</li>
+</ul>
+<p class="sub">仍是 <span class="b b-wait">⏸【擬】</span>：沒列成題的小事（<code>persists</code>、<code>obey</code>、<code>usage.out</code>、<code>stat</code> 可選…）、元表項各是什麼形式、<code>aos-tree2json</code> 的轉法。</p>
 
-<p class="foot">其他頁：<b>00-總覽</b>、<a href="https://claude.ai/artifact/MtjYPRriHcMzTrA6iPq2Ur">01-agent</a>、<a href="https://claude.ai/artifact/LGsRsJPG7AieNHk11P1iMr">02-proc與kernel</a>、<a href="https://claude.ai/artifact/WqkEaK5q9KYyEmjjmgB52Q">03-元介面與介面的介面</a>、<a href="https://claude.ai/artifact/J2ipEKsaoopJc7zCjzcdMZ">04-待你定</a></p>
+<p class="foot">其他頁：<b>00-總覽</b>、<a href="https://claude.ai/artifact/MtjYPRriHcMzTrA6iPq2Ur">01-agent</a>、<a href="https://claude.ai/artifact/LGsRsJPG7AieNHk11P1iMr">02-proc與kernel</a>、<a href="https://claude.ai/artifact/WqkEaK5q9KYyEmjjmgB52Q">03-元介面與 schema</a>、<a href="https://claude.ai/artifact/J2ipEKsaoopJc7zCjzcdMZ">04-裁定結果</a></p>
 
 </main>
