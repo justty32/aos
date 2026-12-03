@@ -72,7 +72,7 @@ class TestRound4(Round4):
         wait_up(dd, proc=p)
         with open(os.path.join(d, b".aos/decl/aos/name"), "rb") as f:
             self.assertEqual(f.read(), "n�\n".encode())
-        self.assertIn("�", state(dd)["name"])
+        self.assertIn("�", state(dd)["aos_name"])
         ctl(dd, "stop")
         _, err = p.communicate(timeout=10)
         self.assertEqual(p.returncode, 0)

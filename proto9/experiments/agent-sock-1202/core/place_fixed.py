@@ -89,7 +89,11 @@ def owner_hint(a):
             s.settimeout(2)
             at_dir(a, lambda: s.connect("sock"))
             s.sendall(jline({"op": "ctl", "cmd": "state"}))
-            return " (pid %s)" % json.loads(s.makefile("rb").readline()).get("pid")
+            for line in s.makefile("rb"):            # aos_pid since round 11; pid before
+                r = json.loads(line)
+                if "aos_pid" in r or "pid" in r:
+                    return " (pid %s)" % r.get("aos_pid", r.get("pid"))
+            return ""
     except (OSError, ValueError, AttributeError):
         return ""
 

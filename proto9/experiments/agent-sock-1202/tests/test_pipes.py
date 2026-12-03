@@ -105,7 +105,7 @@ class TestPipes(Base):
         self.assertIn("not a named pipe", str(cm.exception))
         self.assertEqual(slurp(self.p("ctl.in")), "save\n")             # left alone
         self.assertEqual(old_tools(os.listdir(self.d)), [".aos", "ask", "ctl", "ctl.in", "history.out", "say",
-                                                      "state.out"])     # nothing half-made left behind
+                                                      "state.json.out", "state.out"])     # nothing half-made left behind
         self.assertEqual(os.listdir(self.ad), [])                       # nor a marker
 
 

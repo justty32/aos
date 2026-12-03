@@ -144,7 +144,7 @@ try:
     out("agent dir after start", sorted(os.listdir(AD)))
 
     def state():
-        return json.loads(tool("state.out")[0])
+        return json.loads(tool("state.json.out")[0])
 
     answer, dt = tool("ask", "NOTOOL first question")
     out("ask without tool: answer", answer.strip())

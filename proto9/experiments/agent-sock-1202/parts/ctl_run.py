@@ -1,11 +1,12 @@
 """ctl state, dump, cancel, stop, pause, resume; history.out (= ctl dump) and state.out (= ctl state)."""
 import json
 
+from core import flat
 from core.call import Exit, bad
 
 ABOUT = {
     "dump": "dump              print the conversation as JSONL on stdout; writes nothing",
-    "state": ("state             print one JSON line: stage, rounds, paused, queue, turns, the work area\n"
+    "state": ("state [--json]    print \"name: value\" lines (--json: one JSON line): aos_name, aos_pid, stage, rounds, paused, queue, turns, the work area\n"
               "                  (cwd in ctl state), agent_dir, proc_dir, save_dir, last_save, autosave, dirty,\n"
               "                  pipe counters. A turn may call the model any number of times; rounds is the count\n"
               "                  so far"),
@@ -18,9 +19,12 @@ ABOUT = {
     "resume": "resume            go on after pause",
 }
 HISTORY_USAGE = "usage: history.out\nPrint the conversation as JSONL on stdout (same as ctl dump)."
-STATE_USAGE = "usage: state.out\nPrint one JSON line: what the agent is doing now (same as ctl state)."
+STATE_USAGE = ("usage: state.out\nPrint what the agent is doing now, one \"name: value\" per line (same as ctl "
+               "state).")
+STATE_JSON_USAGE = "usage: state.json.out\nPrint one JSON line: what the agent is doing now (same as ctl state --json)."
 HISTORY_ABOUT = "history.out    same as ctl dump; e.g. ./history.out >> history.jsonl (cat history.out shows the program)"
 STATE_ABOUT = "state.out      same as ctl state"
+STATE_JSON_ABOUT = "state.json.out same as ctl state --json"
 SOCK_NOTE = """\
                   Example on the socket: printf '{"op": "ctl", "cmd": "state"}\\n' | nc -U sock"""
 
@@ -33,6 +37,16 @@ def no_args(call):
 
 
 async def state(agent, call):
+    """Plain text "name: value" lines (the standard form, 12-03); --json gives the same data as one JSON line."""
+    as_json = call.args == ["--json"]
+    if not as_json:
+        no_args(call)
+    res = agent.snapshot()
+    call.out(json.dumps(res, ensure_ascii=False) + "\n" if as_json else flat.text(res))
+    return call.result(res)
+
+
+async def state_json(agent, call):
     no_args(call)
     res = agent.snapshot()
     call.out(json.dumps(res, ensure_ascii=False) + "\n")
@@ -90,10 +104,11 @@ async def resume(agent, call):
 def attach(agent):
     reg = agent.reg
     reg.command("ctl dump", dump, usage="dump", about=ABOUT["dump"], stopping=True, away="read")
-    reg.command("ctl state", state, usage="state", about=ABOUT["state"] + "\n" + SOCK_NOTE, stopping=True)
+    reg.command("ctl state", state, usage="state [--json]", about=ABOUT["state"] + "\n" + SOCK_NOTE, stopping=True)
     reg.command("ctl cancel", cancel, pipe=True, usage="cancel", about=ABOUT["cancel"])
     reg.command("ctl stop", stop, pipe=True, usage="stop", about=ABOUT["stop"], stopping=True)
     reg.command("ctl pause", pause, pipe=True, usage="pause", about=ABOUT["pause"], away="spool")
     reg.command("ctl resume", resume, pipe=True, usage="resume", about=ABOUT["resume"], away="spool")
     reg.command("history.out", dump, usage=HISTORY_USAGE, about=HISTORY_ABOUT, stopping=True, away="read")
     reg.command("state.out", state, usage=STATE_USAGE, about=STATE_ABOUT, stopping=True)
+    reg.command("state.json.out", state_json, usage=STATE_JSON_USAGE, about=STATE_JSON_ABOUT, stopping=True)

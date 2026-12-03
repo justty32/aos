@@ -29,7 +29,7 @@ class TestRound6(Round6):
         # neither --def nor --load, no save: a new agent from the environment and the built-in defaults
         p = self.agent(env=env)
         st = wait_up(self.use, proc=p)
-        self.assertEqual((st["name"], st["turns"], st["brain"]["model"]), ("agent", 0, "env-model"))
+        self.assertEqual((st["aos_name"], st["turns"], st["brain"]["model"]), ("agent", 0, "env-model"))
         self.assertEqual(self.ask("one")["answer"], "fake: one")
         self.assertEqual(self.sent(), (agentd.DEFAULT_SYSTEM, "env-model"))
         ctl(self.use, "save")
@@ -41,7 +41,7 @@ class TestRound6(Round6):
         # options win over the save and the environment; the save is still read
         p = self.agent("--name", "opt", "--model", "opt-model", "--system", sysfile, "--autosave", "30", env=env)
         st = wait_up(self.use, proc=p)
-        self.assertEqual((st["name"], st["turns"], st["autosave"], st["brain"]["model"]), ("opt", 1, 30, "opt-model"))
+        self.assertEqual((st["aos_name"], st["turns"], st["autosave"], st["brain"]["model"]), ("opt", 1, 30, "opt-model"))
         self.ask("two")
         self.assertEqual(self.sent(), ("SYSTEM FROM OPTION", "opt-model"))
         ctl(self.use, "save")
@@ -49,7 +49,7 @@ class TestRound6(Round6):
         # nothing given again: the save brings back the same agent (its definition beats the environment)
         p = self.agent(env=env)
         st = wait_up(self.use, proc=p)
-        self.assertEqual((st["name"], st["turns"], st["autosave"], st["brain"]["model"], st["dirty"]),
+        self.assertEqual((st["aos_name"], st["turns"], st["autosave"], st["brain"]["model"], st["dirty"]),
                          ("opt", 2, 30, "opt-model", False))
         self.assertEqual(users(self.use), ["one", "two"])
         self.ask("three")
@@ -59,7 +59,7 @@ class TestRound6(Round6):
         # --def only: a new agent from the definition; the save is not read (and stays as it is)
         p = self.agent("--def", deff, env=env)
         st = wait_up(self.use, proc=p)
-        self.assertEqual((st["name"], st["turns"], st["autosave"], st["brain"]["model"]), ("dee", 0, None, "def-model"))
+        self.assertEqual((st["aos_name"], st["turns"], st["autosave"], st["brain"]["model"]), ("dee", 0, None, "def-model"))
         self.ask("new")
         self.assertEqual(self.sent(), ("SYSTEM FROM DEF", "def-model"))
         self.stop(p)
@@ -68,7 +68,7 @@ class TestRound6(Round6):
         # an option beats --def
         p = self.agent("--def", deff, "--model", "cli-model", env=env)
         st = wait_up(self.use, proc=p)
-        self.assertEqual((st["name"], st["brain"]["model"]), ("dee", "cli-model"))
+        self.assertEqual((st["aos_name"], st["brain"]["model"]), ("dee", "cli-model"))
         self.stop(p)
         # --load only: that save, with the definition it recorded
         snap = os.path.join(self.tmp, "snap")
@@ -76,21 +76,21 @@ class TestRound6(Round6):
         shutil.copy(self.wsf, os.path.join(snap, "saved.jsonl"))
         p = self.agent("--load", snap, env=env)
         st = wait_up(self.use, proc=p)
-        self.assertEqual((st["name"], st["turns"], st["brain"]["model"], st["dirty"]), ("opt", 3, "opt-model", True))
+        self.assertEqual((st["aos_name"], st["turns"], st["brain"]["model"], st["dirty"]), ("opt", 3, "opt-model", True))
         self.stop(p)                                                           # autosave 30 (recorded): saved
         # both: the definition from --def, the conversation from --load; what --def leaves out, from the save
         deff2 = os.path.join(self.tmp, "def2.json")
         write_json(deff2, {"name": "both", "model": "both-model"})
         p = self.agent("--def", deff2, "--load", snap, env=env)
         st = wait_up(self.use, proc=p)
-        self.assertEqual((st["name"], st["turns"], st["autosave"], st["brain"]["model"]), ("both", 3, 30, "both-model"))
+        self.assertEqual((st["aos_name"], st["turns"], st["autosave"], st["brain"]["model"]), ("both", 3, 30, "both-model"))
         self.ask("four")
         self.assertEqual(self.sent(), ("SYSTEM FROM OPTION", "both-model"))
         self.stop(p)
         # --no-load: empty, settings from the environment and the built-in defaults
         p = self.agent("--no-load", env=env)
         st = wait_up(self.use, proc=p)
-        self.assertEqual((st["name"], st["turns"], st["autosave"], st["brain"]["model"]), ("agent", 0, None, "env-model"))
+        self.assertEqual((st["aos_name"], st["turns"], st["autosave"], st["brain"]["model"]), ("agent", 0, None, "env-model"))
         self.stop(p)
         self.assertNotIn(key, self.err())
 
@@ -107,7 +107,7 @@ class TestRound6(Round6):
             f.write("PROMPT FROM A FILE")
         p = self.agent("--def", "../defdir", env=env)                          # relative: from the cwd
         st = wait_up(self.use, proc=p)
-        self.assertEqual((st["name"], st["autosave"], st["brain"]["model"]), ("from-dir", 5, "dir-model"))
+        self.assertEqual((st["aos_name"], st["autosave"], st["brain"]["model"]), ("from-dir", 5, "dir-model"))
         self.ask("hi")
         self.assertEqual(self.sent(), ("PROMPT FROM A FILE", "dir-model"))
         self.stop(p)                                                           # autosave 5: saved first

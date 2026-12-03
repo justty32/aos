@@ -6,6 +6,7 @@ import stat
 import sys
 
 from core.errors import SetupError
+from core import self_links
 from core.place_fixed import at_dir
 from core.place_proc import DIR_MODE, DIR_OPEN_MODE, MARKER, MARKER_TEXT
 from core.text import log
@@ -30,8 +31,9 @@ place ($XDG_RUNTIME_DIR/aos/proc/PID) the agent removes it when it stops cleanly
 .aos/agentd marks it as set up by agentd; agentd refuses any other non-empty directory.
 The agent's work area is the directory it was started in; the model's tools work there. In the work area,
 .aos/agent/ holds:
-  running        who is working here (JSON: name, pid, proc_start, proc_dir, started_at); locked while the agent
-                 lives, removed when it stops cleanly
+  running        who is working here ("name: value" lines: aos_name, aos_pid, aos_started_at, proc_start,
+                 proc_dir; running.json has the same as JSON); locked while the agent lives, removed when it stops
+                 cleanly
   proc           link to /proc/PID (the agent's process)
   use            link to this directory: ./.aos/agent/use/TOOL from the work area
   saved.jsonl    only after a save (the default save directory)
@@ -149,6 +151,7 @@ def install_decl(a):
     put_file(a, ".aos/decl/aos/description", describe(a).encode(), DECL_MODE)
     put_file(a, ".aos/decl/aos/util/suffix/in", SUFFIX_IN.encode(), DECL_MODE)
     put_file(a, ".aos/decl/aos/util/suffix/out", SUFFIX_OUT.encode(), DECL_MODE)
+    self_links.install_self(a, put_file, DECL_MODE)
     for d in reversed(DECL_DIRS):
         os.chmod(d, DIR_MODE, dir_fd=dfd)
 

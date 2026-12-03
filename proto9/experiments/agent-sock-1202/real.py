@@ -142,13 +142,13 @@ try:
         left = sorted(os.listdir(os.path.join(WS, ".aos", "agent")))
         agent = start(WS)
         st = state()
-        restored = (st["name"], st["turns"], st["messages"], st["brain"]["model"], st["brain"]["url"])
+        restored = (st["aos_name"], st["turns"], st["messages"], st["brain"]["model"], st["brain"]["url"])
         took_over = os.readlink(os.path.join(WS, ".aos", "agent", "proc")) == "/proc/%d" % agent.pid
         old_gone = not os.path.exists(os.path.join(XDG, "aos", "proc", str(old_pid)))
         f, dt, n, b = ask("Earlier in this conversation you ran `uname -r`. What exact string did it print? "
                           "Answer from the conversation; do not run anything.")
         step("4 save, kill -9, bare restart, recall", r.returncode == 0 and kernel in (f.get("answer") or "")
-             and n == 1 and st["name"] == "bob" and st["brain"]["model"] == a.model and took_over and old_gone,
+             and n == 1 and st["aos_name"] == "bob" and st["brain"]["model"] == a.model and took_over and old_gone,
              time.monotonic() - t0, n, f.get("answer") or f, "%s; left after kill -9: %s; restored name/turns/"
              "messages/model/url %s; links replaced %s; old per-process dir removed %s"
              % (r.stdout.strip(), left, list(restored), took_over, old_gone))
@@ -229,9 +229,9 @@ try:
         rc = agent.wait(10)
         agent = None
         left = sorted(os.listdir(os.path.join(WS3, ".aos", "agent")))
-        step("6 --def file start", st["name"] == "deffy" and st["turns"] == 0 and "deffy" in (f.get("answer") or "")
+        step("6 --def file start", st["aos_name"] == "deffy" and st["turns"] == 0 and "deffy" in (f.get("answer") or "")
              .lower() and n == 1 and rc == 0 and left == [], time.monotonic() - t0, n, f.get("answer") or f,
-             "name %s, model %s; after stop .aos/agent has %s; exit %s" % (st["name"], st["brain"]["model"], left, rc))
+             "name %s, model %s; after stop .aos/agent has %s; exit %s" % (st["aos_name"], st["brain"]["model"], left, rc))
     after = sorted(os.listdir(os.path.join(XDG, "aos", "proc")))
     say("per-process directories left under the run's XDG_RUNTIME_DIR/aos/proc: %s" % (after or "none"))
 finally:

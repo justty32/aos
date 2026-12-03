@@ -46,26 +46,26 @@ class TestRound6(Round6):
         pid = p.pid
         self.assertEqual(st["proc_dir"], os.path.join(PROC_BASE, str(pid)))
         self.assertEqual((st["cwd"], st["agent_dir"], st["save_dir"]), (self.work, self.wad, self.wad))
-        self.assertEqual(sorted(os.listdir(self.wad)), ["proc", "running", "use"])
+        self.assertEqual(sorted(os.listdir(self.wad)), ["proc", "running", "running.json", "use"])
         self.assertEqual(os.readlink(os.path.join(self.wad, "proc")), "/proc/%d" % pid)
         self.assertEqual(os.readlink(self.use), st["proc_dir"])
-        info = json.loads(slurp(os.path.join(self.wad, "running")))
-        self.assertEqual(sorted(info), ["name", "pid", "proc_dir", "proc_start", "started_at"])
-        self.assertEqual((info["name"], info["pid"], info["proc_dir"], info["proc_start"], info["started_at"]),
-                         ("linky", pid, st["proc_dir"], agentd.proc_start(pid), st["started_at"]))
+        info = json.loads(slurp(os.path.join(self.wad, "running.json")))
+        self.assertEqual(sorted(info), ["aos_name", "aos_pid", "aos_started_at", "proc_dir", "proc_start"])
+        self.assertEqual((info["aos_name"], info["aos_pid"], info["proc_dir"], info["proc_start"], info["aos_started_at"]),
+                         ("linky", pid, st["proc_dir"], agentd.proc_start(pid), st["aos_started_at"]))
         self.assertIn("Pid:\t%d\n" % pid, slurp(os.path.join(self.wad, "proc", "status")))   # /proc/PID itself
         for path, mode in ((os.path.join(self.work, ".aos"), 0o700), (self.wad, 0o700),
                            (os.path.join(self.wad, "running"), 0o600), (os.path.join(XDG, "aos"), 0o700),
                            (PROC_BASE, 0o700), (st["proc_dir"], 0o500)):
             self.assertEqual(oct(stat.S_IMODE(os.stat(path).st_mode)), oct(mode), path)
         self.assertEqual(old_tools(os.listdir(st["proc_dir"])), [".aos", "ask", "ctl", "ctl.in", "history.out", "say",
-                                                              "say.in", "sock", "state.out"])
+                                                              "say.in", "sock", "state.json.out", "state.out"])
         self.assertEqual(slurp(os.path.join(self.use, ".aos/decl/aos/name")), "linky\n")
         # the tools through the link, from the work area
         run = lambda *a: subprocess.run(list(a), cwd=self.work, capture_output=True, text=True, env=ENV,  # noqa
                                         timeout=20, stdin=subprocess.DEVNULL)
         self.assertEqual(run("./.aos/agent/use/ask", "via use").stdout, "echo: via use\n")
-        self.assertEqual(json.loads(run("./.aos/agent/use/ctl", "state").stdout)["turns"], 1)
+        self.assertEqual(json.loads(run("./.aos/agent/use/ctl", "state", "--json").stdout)["turns"], 1)
         r = run("./.aos/agent/use/ctl", "save")
         self.assertEqual(r.stdout, "saved 1 turns to .aos/agent/saved.jsonl (%d bytes)\n" % os.path.getsize(self.wsf))
         put(os.path.join(self.use, "say.in"), b"via the pipe\n")
@@ -98,7 +98,7 @@ class TestRound6(Round6):
         p.kill()
         p.wait()
         # what a SIGKILL leaves behind: an unlocked marker, proc -> a dead PID, use -> the leftover directory
-        self.assertEqual(json.loads(slurp(os.path.join(self.wad, "running")))["pid"], p.pid)
+        self.assertEqual(json.loads(slurp(os.path.join(self.wad, "running.json")))["aos_pid"], p.pid)
         self.assertFalse(os.path.exists(os.path.join(self.wad, "proc")))     # dangling
         self.assertEqual(os.readlink(self.use), old)
         self.assertTrue(os.path.exists(os.path.join(old, "sock")))
@@ -119,11 +119,11 @@ class TestRound6(Round6):
         self.assertTrue(th.is_alive())
         p2 = self.agent("--brain", "echo")                                     # a bare restart in the same folder
         st2 = wait_up(self.use, proc=p2)
-        self.assertEqual((st2["turns"], st2["pid"]), (1, p2.pid))
+        self.assertEqual((st2["turns"], st2["aos_pid"]), (1, p2.pid))
         self.assertEqual(users(self.use), ["remember me"])
         self.assertEqual(os.readlink(os.path.join(self.wad, "proc")), "/proc/%d" % p2.pid)
         self.assertEqual(os.readlink(self.use), st2["proc_dir"])
-        self.assertEqual(json.loads(slurp(os.path.join(self.wad, "running")))["pid"], p2.pid)
+        self.assertEqual(json.loads(slurp(os.path.join(self.wad, "running.json")))["aos_pid"], p2.pid)
         self.assertFalse(os.path.lexists(old))                                 # the killed agent's: removed
         th.join(5)
         self.assertEqual(got, ["BrokenPipeError"])                             # released, and told: not delivered
@@ -145,15 +145,15 @@ class TestRound6(Round6):
         before = sorted(os.listdir(PROC_BASE))
         err = self.refused("--brain", "echo", "--name", "second")             # not on a terminal: refused
         self.assertIn("an agent is already working in %s: first (pid %d, since %s). To run another agent in this "
-                      "folder, start it with --agent-dir .aos/agents/second" % (self.work, a.pid, sa["started_at"]),
+                      "folder, start it with --agent-dir .aos/agents/second" % (self.work, a.pid, sa["aos_started_at"]),
                       err)
         self.assertEqual(sorted(os.listdir(PROC_BASE)), before)                # no per-process directory made
-        self.assertEqual(sorted(os.listdir(self.wad)), ["proc", "running", "use"])
+        self.assertEqual(sorted(os.listdir(self.wad)), ["proc", "running", "running.json", "use"])
         b = self.agent("--brain", "echo", "--name", "second", "--agent-dir", ".aos/agents/second")
         bad = os.path.join(self.work, ".aos", "agents", "second")
         buse = os.path.join(bad, "use")
         sb = wait_up(buse, proc=b)
-        self.assertEqual((sb["agent_dir"], sb["save_dir"], sb["cwd"], sb["name"]), (bad, bad, self.work, "second"))
+        self.assertEqual((sb["agent_dir"], sb["save_dir"], sb["cwd"], sb["aos_name"]), (bad, bad, self.work, "second"))
         self.assertEqual(oct(stat.S_IMODE(os.stat(os.path.join(self.work, ".aos", "agents")).st_mode)), "0o700")
         self.assertEqual(self.ask("to first")["answer"], "echo: to first")
         self.assertEqual(self.ask("to second", buse)["answer"], "echo: to second")
@@ -167,7 +167,7 @@ class TestRound6(Round6):
         self.stop(a)
         self.assertEqual((os.listdir(self.wad), os.listdir(bad)), (["saved.jsonl"], ["saved.jsonl"]))
         b = self.agent("--brain", "echo", "--agent-dir", ".aos/agents/second")   # its own save comes back
-        self.assertEqual(wait_up(buse, proc=b)["name"], "second")
+        self.assertEqual(wait_up(buse, proc=b)["aos_name"], "second")
         self.assertEqual(users(buse), ["to second"])
         self.stop(b, buse)
 
@@ -195,7 +195,7 @@ class TestRound6(Round6):
         bad = os.path.join(self.work, ".aos", "agents", "bee")
         buse = os.path.join(bad, "use")
         sb = wait_up(buse, proc=p)
-        self.assertEqual((sb["agent_dir"], sb["name"]), (bad, "bee"))
+        self.assertEqual((sb["agent_dir"], sb["aos_name"]), (bad, "bee"))
         self.assertEqual(self.ask("hello bee", buse)["answer"], "echo: hello bee")
         p3, m3, out3 = on_tty(b"y")                                           # another "bee": that one is taken too
         self.assertEqual(p3.wait(10), 1)

@@ -40,13 +40,13 @@ class TestLifecycle(Base):
         p2 = self.start_proc(stderr=subprocess.PIPE)                  # same work area: its marker is locked
         _, err = p2.communicate(timeout=10)
         self.assertEqual(p2.returncode, 1)
-        self.assertIn("an agent is already working in %s: bob (pid %d, since " % (self.tmp, st["pid"]), err.decode())
+        self.assertIn("an agent is already working in %s: bob (pid %d, since " % (self.tmp, st["aos_pid"]), err.decode())
         other = os.path.join(self.tmp, "other")
         os.mkdir(other)
         p2 = self.start_proc(stderr=subprocess.PIPE, cwd=other)       # same --dir from elsewhere: its lock
         _, err = p2.communicate(timeout=10)
         self.assertEqual(p2.returncode, 1)
-        self.assertIn("owned by a running agent (pid %d)" % st["pid"], err.decode())
+        self.assertIn("owned by a running agent (pid %d)" % st["aos_pid"], err.decode())
         self.assertEqual(os.listdir(os.path.join(other, ".aos", "agent")), [])     # nothing left there
         self.assertEqual(self.tool("ask", "still mine").stdout, "fake: still mine\n")
         self.assertEqual(self.tool("ctl", "stop").returncode, 0)

@@ -31,7 +31,7 @@ agentd = types.SimpleNamespace(
     parse_autosave=definition.parse_autosave, MARKER=place_proc.MARKER, MARKER_TEXT=place_proc.MARKER_TEXT,
     DIR_MODE=place_proc.DIR_MODE, DECL_DIRS=install.DECL_DIRS, MAX_LINE=_call.MAX_LINE,
     FIFO_FLUSH_S=fifo.FIFO_FLUSH_S, DEFAULT_SYSTEM=_settings.DEFAULT_SYSTEM,
-    TOOL_NAMES=("say", "ask", "ctl", "history.out", "state.out"), FIFO_NAMES=("say.in", "ctl.in"))
+    TOOL_NAMES=("say", "ask", "ctl", "history.out", "state.json.out", "state.out"), FIFO_NAMES=("say.in", "ctl.in"))
 
 core.text.quiet = True                                # keep the in-process agent quiet
 

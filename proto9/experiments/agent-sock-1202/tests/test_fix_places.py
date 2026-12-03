@@ -61,7 +61,7 @@ class TestAgentDir(unittest.TestCase):
             r = p.run("--brain", "echo", "--name", "second", "--no-load")
             self.assertEqual(r.returncode, 1)
             self.assertIn("an agent is already working in", r.stderr)
-            self.assertEqual(p.ctl("state")["pid"], st["pid"])
+            self.assertEqual(p.ctl("state")["aos_pid"], st["aos_pid"])
             p.stop()
 
 

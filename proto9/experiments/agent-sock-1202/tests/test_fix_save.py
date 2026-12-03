@@ -42,7 +42,7 @@ class TestOtherSaveIsKept(unittest.TestCase):
             save, bdir = self.make_two(p)
             p.start("--brain", "echo", "--load", bdir)
             st = p.up()
-            self.assertEqual((st["name"], st["dirty"]), ("bob", True))
+            self.assertEqual((st["aos_name"], st["dirty"]), ("bob", True))
             self.assertTrue(p.request({"op": "ctl", "cmd": "stop"})[-1]["saved"])
             p.procs[-1].wait(10)
             self.assertEqual(owner(save), ("bob", ["B's only"]))

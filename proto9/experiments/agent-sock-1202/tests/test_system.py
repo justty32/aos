@@ -48,7 +48,7 @@ class TestSystem(unittest.TestCase):
             self.assertEqual(r.tool("system", "set", "-", input="From dash.").returncode, 0)
             r.call("ask", "again")
             self.assertEqual(brain.calls[-1][0]["content"], "From dash.")
-            self.assertEqual(r.state()["name"], "agent")
+            self.assertEqual(r.state()["aos_name"], "agent")
 
     def test_set_errors_change_nothing(self):
         with helper.Running() as r:

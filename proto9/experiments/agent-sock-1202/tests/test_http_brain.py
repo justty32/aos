@@ -165,7 +165,7 @@ class TestRound4(Round4):
         self.assertIn("received Bearer ***", r.stderr)
         self.assertEqual(self.llm.requests[-1]["auth"], "Bearer " + key)  # it was sent
         self.tool("ask", "SH:env | grep -c OPENAI_API_KEY; echo key=$OPENAI_API_KEY; "
-                         "tr '\\0' '\\n' < /proc/%d/environ | grep OPENAI_API_KEY" % st["pid"])
+                         "tr '\\0' '\\n' < /proc/%d/environ | grep OPENAI_API_KEY" % st["aos_pid"])
         dumped = self.tool("ctl", "dump").stdout
         out = json.loads([json.loads(x) for x in dumped.splitlines()][-2]["msg"]["content"])["stdout"]
         self.assertEqual(out, "0\nkey=\nOPENAI_API_KEY=%s\n" % ("*" * len(key)))   # agent's block overwritten

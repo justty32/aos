@@ -343,6 +343,27 @@ $XDG_RUNTIME_DIR/aos/proc/    drwx------  沒有就建
 | `TESTS-MAP.md` | | 舊的 68 項各在哪個檔 |
 | `results/round9-*.txt` | | 第九輪的結果；`round8-*`、`round7-*`、… 是前幾輪的 |
 
+## 第十一輪：照 12-03 定的介面改（12-03 下午，公司；副本上做，沒提交）
+
+結論：五層介面規劃第 9 節列給 agent-sock-1202 的要補的，做了前三樣；「收的人先開口」和 `say` 換成 sh／C 沒做。測試：`AGENTD_TEST_TMP=/tmp/agentd-r11 python3 run.py` 全過，39 個測試檔、207 項，0 失敗；沒有檔超過 300 行。e2e、`perf.py`、`real.py`、`real2.py` 沒跑（`real.py` 讀 `name` 的四處照新名字改了，沒驗）。
+
+改了什麼：
+
+1. **狀態改成純文字為主。** `ctl state`、`state.out`、工作區的 `running` 印一行一個「名稱: 值」；`name`、`pid`、`started_at` 改叫 `aos_name`、`aos_pid`、`aos_started_at`，其餘（`stage`、`queue`、`proc_start`…）不帶前綴。巢狀的名稱用 `.` 接（例 `brain.model`）；字串照印（換行印成 `\n`），其他值照 JSON 寫（`true`、`null`、`3`、`[...]`）。JSON 是第二份：`ctl state --json`、新工具 `state.json.out`、`.aos/agent/running.json`（停的時候跟 `running` 一起收掉；被 `kill -9` 時留著，下一支起來時蓋掉）。socket 上 `ctl state` 的回覆照舊是 JSON（只是 `out` 那段文字變成純文字），欄位一樣改了名。攤平的程式在 `core/flat.py`。
+2. **`P` 自己的 aos 那一半**（`core/self_links.py`）：`P/.aos/proc -> /proc/<PID>`、`P/.aos/agent/use -> ../..`、`P/.aos/agent/proc -> ../proc`；宣告 `P/.aos/decl/aos/agent/sock`（內容一行 `aos-agent-sock`）、`P/.aos/decl/aos/proc/persists`（一行：工作區的 `.aos/agent/` 路徑，結尾帶 `/`）。新的夾 0500、宣告檔 0400，跟原有的宣告一樣。預設位置的 `P` 停了整個刪；`--dir` 給的 `P` 停了只拿掉 `.aos/proc`，`agent/use`、`agent/proc` 兩個相對連結留著（`agent/proc` 那時指不到東西）。
+3. **`AOS_SELF`**：模型的 `shell` 工具跑的指令拿得到 `AOS_SELF=P`。只放進那支指令的環境，agent 自己的環境沒改；`hook` 跑的程式沒加。
+
+測試：加 `tests/test_round11.py`（4 項：攤平、純文字與 JSON 兩份狀態與 `running`、`P` 的連結與宣告、`AOS_SELF` 與 `--dir` 的 `.aos/proc`）。舊測試裡讀 `name`／`pid`／`started_at`、讀 `running` 當 JSON、列 `P` 內容與 `ctl` 用法的，照新名字改了；`e2e.py` 讀狀態改用 `state.json.out`。
+
+還沒做：
+
+- 「收的人先開口」（第 17 題）：`client.py`、`helper_sock.request`、`run.py`、`e2e.py`、`perf.py` 跟好幾個測試都直接連 socket 送一行，要一起改，這輪來不及。
+- `say` 換成 sh 或 C（brief 說先不做）。
+- 第 5.4 節的 `AOS_NAME`、`AOS_NAME_PID` 一起設、`hook` 也給 `AOS_SELF`：沒做。
+- 讀 `running` 的地方（另一支起來時報「誰在用」）改讀純文字；遇到舊版留下的 JSON `running` 時只會說「不知道是誰」，不會出錯。`--dir` 被占用時問對方 PID 的那段（`core/place_fixed.py`）新舊名字都認。
+- 檔案一覽表（上面那張「tests/test_*.py 38 個檔」）、`架構.md`、`TESTS-MAP.md` 沒跟著改。
+- `ctl` 回饋四行（`aos_ctl_*`）、`usage.out`：不在這輪。
+
 ## 第十輪：第四次審查的七條
 
 第四次審查（審第七～九輪合起來的程式，fable：高 0、中 3、低 14）裡，修了中 1～3 和低 1、8、9、13。其他的低沒動；「別人的存檔裡的 hook、tools 光起就照用」那條已知限制也沒動（等使用者定）。每條都先寫會失敗的測試再修，測試在 `tests/test_fix_r10.py`（13 項）。

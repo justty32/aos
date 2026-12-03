@@ -187,6 +187,8 @@ def teardown_proc_dir(a, loop=None, mode=DIR_MODE):
         log("cannot make %s writable to clean up: %s" % (a.dir, e))
     remove_runtime_files(a, loop)
     if a.dir_arg is not None:
+        from core import self_links                  # here: self_links imports this module
+        self_links.remove_proc_link(a)
         try:
             os.fchmod(a.dir_fd, mode)
         except OSError:

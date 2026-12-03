@@ -141,7 +141,7 @@ class TestRound5(Round5):
         p = self.start_proc("--save-dir", "saves")                              # relative: from the cwd (self.tmp)
         st = wait_up(self.d, proc=p)
         self.assertEqual((st["save_dir"], st["last_save"]), (saves, None))
-        self.assertEqual(sorted(os.listdir(self.ad)), ["proc", "running", "use"])   # no save in .aos/agent
+        self.assertEqual(sorted(os.listdir(self.ad)), ["proc", "running", "running.json", "use"])   # no save in .aos/agent
         self.assertEqual(oct(stat.S_IMODE(os.stat(saves).st_mode)), "0o700")
         self.tool("ask", "one")
         self.assertEqual(self.tool("ctl", "save").stdout.split(" (")[0],

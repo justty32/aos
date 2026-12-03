@@ -164,12 +164,12 @@ class Agent:
     def snapshot(self):
         """ctl state: core's fields, then every field the parts registered."""
         lp, conv = self.loop, self.conv
-        out = {"ok": True, "status": "ok", "name": self.name, "pid": os.getpid(), "stage": lp.stage, "tool": lp.tool,
+        out = {"ok": True, "status": "ok", "aos_name": self.name, "aos_pid": os.getpid(), "stage": lp.stage, "tool": lp.tool,
                "current": lp.current.id if lp.current else None, "since": lp.since, "queue": len(lp.queue),
                "waiting": sum(1 for j in lp.jobs() if j.watchers), "rounds": lp.rounds, "paused": lp.paused,
                "turns": conv.count, "failed_turns": lp.failed_turns, "messages": len(conv.records), "cwd": self.cwd,
                "agent_dir": self.agent_dir, "proc_dir": self.dir, **self.store.state(), "next_id": lp.next_id,
-               "started_at": self.started_at, "dir_read_only": self.dir_read_only,
+               "aos_started_at": self.started_at, "dir_read_only": self.dir_read_only,
                "pipes": self.pipes.state(self.fifos),
                "brain": self.brain.describe() if hasattr(self.brain, "describe") else None}
         if isinstance(out["brain"], dict):       # whether the next call carries the key (never the key)

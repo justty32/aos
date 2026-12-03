@@ -23,7 +23,7 @@ class TestTools(Base):
             self.assertEqual((r.returncode, r.stdout), (0, "1\n"))
             r = self.tool("ask", "how", "are", "you")
             self.assertEqual((r.returncode, r.stdout), (0, "echo: how are you\n"))
-            st = json.loads(self.tool("ctl", "state").stdout)
+            st = json.loads(self.tool("ctl", "state", "--json").stdout)
             self.assertEqual((st["stage"], st["queue"], st["turns"], st["autosave"], st["dirty"]),
                              ("idle", 0, 2, None, True))
             r = subprocess.run([self.p("ask")], input="from stdin", capture_output=True, text=True, env=ENV)
@@ -35,7 +35,7 @@ class TestTools(Base):
             self.assertEqual(self.tool("ctl").returncode, 2)                     # no command
             r = self.tool("ctl", "dance")
             self.assertEqual(r.returncode, 1)
-            self.assertIn("save [DIR], load [DIR], dump, state, cancel, stop, autosave", r.stderr)
+            self.assertIn("save [DIR], load [DIR], dump, state [--json], cancel, stop, autosave", r.stderr)
             for bad in (["autosave"], ["autosave", "-1"], ["autosave", "0.5"], ["autosave", "soon"], ["dump", "now"]):
                 self.assertEqual(self.tool("ctl", *bad).returncode, 1, bad)
             self.assertEqual(self.tool("ctl", "autosave", "30").stdout,
@@ -117,7 +117,7 @@ class TestTools(Base):
             self.assertEqual(lines[:4], lines[4:])
             self.assertEqual([x["msg"]["content"] for x in lines[:4]], ["one", "echo: one", "two", "echo: two"])
             self.assertEqual(lines[:4], dump(self.d))
-            r = subprocess.run([self.p("state.out")], cwd="/", capture_output=True, text=True, env=ENV)
+            r = subprocess.run([self.p("state.json.out")], cwd="/", capture_output=True, text=True, env=ENV)
             self.assertEqual(json.loads(r.stdout)["turns"], 2)
             for i in range(4):                                # a long history: ~4.8 MB of dump
                 request(self.d, {"op": "say", "text": ("%d" % i) * 600000})

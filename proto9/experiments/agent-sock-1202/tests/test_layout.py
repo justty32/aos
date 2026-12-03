@@ -20,7 +20,7 @@ class TestLayout(Base):
     def test_layout_and_permissions(self):
         with InProc(self.d, agentd.FakeBrain()):
             self.assertEqual(old_tools(os.listdir(self.d)), [".aos", "ask", "ctl", "ctl.in", "history.out", "say",
-                                                          "say.in", "sock", "state.out"])
+                                                          "say.in", "sock", "state.json.out", "state.out"])
 
             def km(n):
                 st = os.lstat(self.p(n))
@@ -38,7 +38,7 @@ class TestLayout(Base):
                                  [False, True, False], f)
             for n in agentd.DECL_DIRS:
                 self.assertEqual(km(n), ("dir", "0o500"), n)
-            self.assertEqual(sorted(os.listdir(self.ad)), ["proc", "running", "use"])   # no save yet
+            self.assertEqual(sorted(os.listdir(self.ad)), ["proc", "running", "running.json", "use"])   # no save yet
             self.assertEqual(oct(stat.S_IMODE(os.stat(self.ad).st_mode)), "0o700")
             self.assertEqual(km(agentd.MARKER), ("file", "0o400"))      # "set up by agentd"
             self.assertEqual(slurp(self.p(agentd.MARKER)).encode(), agentd.MARKER_TEXT)
@@ -62,7 +62,7 @@ class TestLayout(Base):
             ctl(self.d, "save")
             self.assertEqual(oct(stat.S_IMODE(os.stat(self.sf).st_mode)), "0o400")
         self.assertEqual(old_tools(os.listdir(self.d)),          # sock and pipes removed on a clean stop
-                         [".aos", "ask", "ctl", "history.out", "say", "state.out"])
+                         [".aos", "ask", "ctl", "history.out", "say", "state.json.out", "state.out"])
         self.assertEqual(os.listdir(self.ad), ["saved.jsonl"])   # marker and links removed, the save stays
         self.assertEqual(stat.S_IMODE(os.stat(self.d).st_mode), 0o500)
         r = subprocess.run("echo hello > %s" % self.p("say.in"), shell=True, capture_output=True, text=True)

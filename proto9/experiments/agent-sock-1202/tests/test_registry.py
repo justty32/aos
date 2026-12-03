@@ -56,7 +56,7 @@ class TestRegistry(unittest.TestCase):
         with helper.Running() as r:                 # at least the round-7 ones (later parts add more)
             reg = r.agent.reg
             self.assertLessEqual({"ask", "ctl", "history.out", "say", "state.out"}, set(reg.tops()))
-            self.assertEqual(reg.group_usage("ctl"), "save [DIR], load [DIR], dump, state, cancel, stop, "
+            self.assertEqual(reg.group_usage("ctl"), "save [DIR], load [DIR], dump, state [--json], cancel, stop, "
                                                      "autosave SECONDS|off, pause, resume")
             self.assertEqual([d["function"]["name"] for d in reg.model_tools()][:4], ["shell", "read", "write", "edit"])
             self.assertLessEqual({"ctl_run", "ctl_save", "files", "say", "shell"}, set(r.agent.parts))

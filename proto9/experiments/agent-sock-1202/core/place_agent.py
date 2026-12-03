@@ -2,17 +2,18 @@
 folder). Its `running` (who works here; locked while the agent lives), the links proc -> /proc/PID and
 use -> the per-process directory."""
 import fcntl
-import json
 import os
 import stat
 
 from core.errors import SetupError
 from core.settings import DEFAULT_NAME
+from core import flat
 from core.text import jline, log
 
 AGENT_DIR = ".aos/agent"                  # in the work area: marker, links, default save place
 AGENTS_DIR = ".aos/agents"                # .aos/agents/NAME: for more agents working in the same folder
 RUNNING, PROC_LINK, USE_LINK = "running", "proc", "use"
+RUNNING_JSON = "running.json"             # the same data as JSON (the optional second form; 12-03)
 AGENT_DIR_MODE, RUNNING_MODE = 0o700, 0o600
 
 
@@ -137,8 +138,8 @@ def lock_agent_dir(a, rel):
 def holder(fd, unknown="an agent that is still starting (no details yet)"):
     """Who wrote the marker open as fd ("NAME (pid P, since T)"), or unknown when it is not agentd's JSON."""
     try:
-        info = json.loads(os.pread(fd, 65536, 0).decode("utf-8"))
-        return "%s (pid %s, since %s)" % (info["name"], int(info["pid"]), info["started_at"])
+        info = flat.parse(os.pread(fd, 65536, 0).decode("utf-8", "replace"))
+        return "%s (pid %s, since %s)" % (info["aos_name"], int(info["aos_pid"]), info["aos_started_at"])
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return unknown
 
@@ -180,10 +181,11 @@ def make_dirs(path):
 def publish(a):
     """The marker's content and the links proc -> /proc/PID, use -> the per-process directory (replaced
     atomically, so links left by a killed agent are simply overwritten)."""
-    info = {"name": a.name, "pid": os.getpid(), "proc_start": proc_start(), "proc_dir": a.dir,
-            "started_at": a.started_at}
+    info = {"aos_name": a.name, "aos_pid": os.getpid(), "aos_started_at": a.started_at, "proc_start": proc_start(),
+            "proc_dir": a.dir}
     os.ftruncate(a.running_fd, 0)
-    os.pwrite(a.running_fd, jline(info), 0)
+    os.pwrite(a.running_fd, flat.text(info).encode("utf-8", "surrogateescape"), 0)
+    write_running_json(a, info)
     for link, target in ((PROC_LINK, "/proc/%d" % os.getpid()), (USE_LINK, a.dir)):
         tmp = ".%s.new" % link
         try:
@@ -193,6 +195,22 @@ def publish(a):
         os.symlink(target, tmp, dir_fd=a.agent_fd)
         os.replace(tmp, link, src_dir_fd=a.agent_fd, dst_dir_fd=a.agent_fd)
         a.published[link] = target
+
+
+def write_running_json(a, info):
+    """running.json, replaced atomically; its inode is kept so unpublish removes only ours."""
+    tmp = "." + RUNNING_JSON + ".new"
+    try:
+        os.unlink(tmp, dir_fd=a.agent_fd)
+    except FileNotFoundError:
+        pass
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600, dir_fd=a.agent_fd)
+    try:
+        os.write(fd, jline(info))
+        a.running_json_ino = os.fstat(fd).st_ino
+    finally:
+        os.close(fd)
+    os.replace(tmp, RUNNING_JSON, src_dir_fd=a.agent_fd, dst_dir_fd=a.agent_fd)
 
 
 def unpublish(a):
@@ -206,6 +224,13 @@ def unpublish(a):
         except OSError:
             pass
     a.published = {}
+    ino, a.running_json_ino = getattr(a, "running_json_ino", None), None
+    if ino is not None:
+        try:
+            if os.stat(RUNNING_JSON, dir_fd=a.agent_fd, follow_symlinks=False).st_ino == ino:
+                os.unlink(RUNNING_JSON, dir_fd=a.agent_fd)
+        except OSError:
+            pass
     if a.running_ino is not None:
         try:
             if os.stat(RUNNING, dir_fd=a.agent_fd, follow_symlinks=False).st_ino == a.running_ino:

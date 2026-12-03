@@ -93,6 +93,7 @@ async def shell(st, args):
         p = subprocess.Popen([sys.executable, "-I", "-S", GUARD, cmd], cwd=st.agent.cwd,
                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                              start_new_session=True, close_fds=True, pass_fds=(3,),
+                             env=dict(os.environ, AOS_SELF=st.agent.dir or ""),   # the agent's self (12-03, 5.4)
                              preexec_fn=die_with_parent(signal.SIGTERM, fd3=status_w))
     except BaseException:
         os.close(status_r)

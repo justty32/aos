@@ -184,7 +184,7 @@ class TestSave(Base):
             self.assertEqual(p.wait(10), 0, how)
             self.assertEqual(users_in_file(self.sf)[-1], "before %s" % how)
             self.assertEqual(old_tools(os.listdir(self.d)), [".aos", "ask", "ctl", "history.out", "say",
-                                                          "state.out"], how)
+                                                          "state.json.out", "state.out"], how)
             self.assertEqual(os.listdir(self.ad), ["saved.jsonl"], how)
 
 
