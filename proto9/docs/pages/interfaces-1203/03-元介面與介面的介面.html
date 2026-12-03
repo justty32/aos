@@ -77,13 +77,13 @@ th { color: var(--muted); font-weight: 600 }
 <div class="sub">12-03（傍晚照裁定改）· 來源：<code>五層介面規劃-1203.md</code> §0、§3、§5（含 5.6）、§8、§12；<code>五層介面待定-1203.md</code> 第 1、5、6、7、10、11、18 題；使用者原話 <code>一晚上的想法-1203.md</code> 第 4～6 段。標 ✅ 的是使用者定的，標 ⏸【擬】的是設計 agent 自己挑的。</div>
 
 <div class="lead">
-<p class="concl">元介面就是物件 zzz 旁邊的 <code>zzz/.meta/</code>（元表，管「對 zzz 做基本操作時它自己怎麼接手」，沒有必須）；schema 是站在物件外面的一份 JSON Schema，要檢查時把夾轉成 JSON、拿現成的驗證器去對。</p>
+<p class="concl">元介面就是物件 zzz 的 <code>zzz/.aos/.meta/</code>（元表，管「對 zzz 做基本操作時它自己怎麼接手」，沒有必須）；schema 是站在物件外面的一份 JSON Schema，要檢查時把夾轉成 JSON、拿現成的驗證器去對。</p>
 </div>
 
 <div class="rev ok">
 <b class="t">✅ 12-03 傍晚裁定</b>（使用者第 4、5、6 段）
 <ul>
-<li><b>元介面＝<code>zzz/.meta/</code>，跟 <code>zzz/.aos/</code> 並排，不在 <code>.aos</code> 底下。</b>使用者更正：「啊等等，不對，元介面，應該要是直接.meta，脫離.aos底下。」</li>
+<li><b>元介面＝<code>zzz/.aos/.meta/</code>，在 <code>.aos</code> 底下。</b>第 6 段使用者更正：「啊等等，不對，元介面，應該要是直接.meta，脫離.aos底下。」第 7 段又定回：全面放回 .aos 底下（.aos/.meta）。</li>
 <li><b>「介面的介面」這個詞拿掉。</b>使用者：「而介面的介面，這是一個沒啥意義的名詞」。</li>
 <li><b><code>iface</code> 改叫 schema，用 JSON Schema 的工具檢查。</b>使用者：「iface...改叫schema吧，然後可以配合json schema相關工具做檢查」。</li>
 <li><b><code>odecl</code> 先不做</b>（「odecl先不需要做」）；連同信任度搬到「之後」。</li>
@@ -102,17 +102,17 @@ th { color: var(--muted); font-weight: 600 }
 
 <!-- ============ 1 ============ -->
 <h2 id="where">兩樣東西擺在哪</h2>
-<p class="concl">物件 zzz 底下並排兩個夾：<code>.meta/</code> 是元介面，<code>.aos/</code> 是它的描述；schema 不在物件身上，是站在旁邊的一份文件。</p>
+<p class="concl">物件 zzz 底下的 <code>.aos/</code> 是它的描述，裡面的 <code>.meta/</code> 是元介面；schema 不在物件身上，是站在旁邊的一份文件。</p>
 
 <figure>
-<svg class="d" viewBox="0 0 380 300" role="img" aria-label="物件 zzz 的夾裡並排兩個夾：.meta 是元介面，元表八項，沒有必須，空的就是 Linux 原樣；.aos 是描述，裡面自由，aos 只佔 decl、proc、agent、kernel 四個名字。物件外面站著 schema 文件，是 JSON Schema，四份：aos/meta、aos/proc、aos/agent、aos/kernel。要檢查的人自己拿 schema 去對 .aos，物件不抄、不指到它。">
+<svg class="d" viewBox="0 0 380 300" role="img" aria-label="物件 zzz 的 .aos 夾裡有 .meta：.meta 是元介面，元表八項，沒有必須，空的就是 Linux 原樣；.aos 是描述，裡面自由，aos 只佔 decl、proc、agent、kernel 四個名字。物件外面站著 schema 文件，是 JSON Schema，四份：aos/meta、aos/proc、aos/agent、aos/kernel。要檢查的人自己拿 schema 去對 .aos，物件不抄、不指到它。">
 <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mka"/></marker></defs>
 <text x="10" y="18" class="sm mut">物件 xxx/yyy/zzz 就叫 zzz（定）</text>
 <rect x="8" y="28" width="256" height="200" rx="10" class="box dash"/>
 <text x="20" y="48" class="mono b">zzz/</text>
-<text x="252" y="48" text-anchor="end" class="xs okf b">.meta 跟 .aos 並排（定）</text>
+<text x="252" y="48" text-anchor="end" class="xs okf b">.meta 在 .aos 底下（定，第 7 段）</text>
 <rect x="20" y="60" width="110" height="156" rx="8" class="boxa"/>
-<text x="75" y="82" text-anchor="middle" class="mono b acc">.meta/</text>
+<text x="75" y="82" text-anchor="middle" class="mono b acc">.aos/.meta/</text>
 <text x="75" y="102" text-anchor="middle" class="sm b">元介面</text>
 <text x="75" y="124" text-anchor="middle" class="sm">元表 8 項</text>
 <text x="75" y="142" text-anchor="middle" class="sm">管基本操作</text>
@@ -140,14 +140,14 @@ th { color: var(--muted); font-weight: 600 }
 <text x="190" y="272" text-anchor="middle" class="sm">要檢查的人自己拿 schema 去對</text>
 <text x="190" y="290" text-anchor="middle" class="xs mut">物件不用抄它、不用指到它</text>
 </svg>
-<figcaption>舊的畫法把元表放在 <code>.aos</code> 底下、把「介面的介面」當成一層；現在元介面是 <code>.aos</code> 旁邊的 <code>.meta</code>，schema 畫在物件外面。</figcaption>
+<figcaption>舊的畫法把元表放在 <code>.aos</code> 底下、把「介面的介面」當成一層；第 6 段曾把元介面搬到 <code>.aos</code> 旁邊，第 7 段又定回 <code>.aos/.meta</code>，schema 畫在物件外面。</figcaption>
 </figure>
 
 <details><summary>細節（規劃 §0、§3；待定第 1、18 題）</summary>
 <ul>
 <li>五層現在是：元介面 <code>.meta</code>、schema、aos proc、agent、kernel <span class="bd ok">✅ 定</span>。檔名裡的「五層」沒改。</li>
 <li>元介面是使用者 11-26 定義過的：「這也是一種介面。所以我們會需要一個元介面。就統一用xxx/__meta吧。這或許會是參考用的，普通程式不認得，但是aos的程式會看」；元表項「__index, __newindex, __call, __pairs, __name, __metatable, __gc, __mode，就留這些」，後來 <code>__name</code>、<code>__description</code> 改成介面宣告、加了 <code>__stat</code>。<code>__meta</code> 11-27 改名 <code>.aos</code>。</li>
-<li>12-03 第 4 段：「元介面或許可以就直接指代剛剛那個.meta，因為這是直接牽扯到aos體系的最核心基底：檔案路徑與存取相關的功能」。第 6 段把位置從 <code>.aos/.meta</code> 改成直接 <code>.meta</code>。</li>
+<li>12-03 第 4 段：「元介面或許可以就直接指代剛剛那個.meta，因為這是直接牽扯到aos體系的最核心基底：檔案路徑與存取相關的功能」。第 6 段把位置從 <code>.aos/.meta</code> 改成直接 <code>.meta</code>；第 7 段又定回：全面放回 .aos 底下（.aos/.meta）。</li>
 <li><code>.aos</code> 其餘的不算元介面（第 18 題，第 4 段改掉）：下午那版把種類的名字、<code>decl</code>、<code>odecl</code>、自身、信任都算進元介面，這個讀法作廢。</li>
 <li>不用再繞圈定義：下午那版要「介面定義夾自己照元介面擺、元介面自己也有一份定義」互相指。現在 schema 文件長什麼樣由 JSON Schema 自己的規格管，aos 不用再定義「定義的定義」。</li>
 <li>改名（定）：<code>aos/iface</code> → schema（不再是一個介面名；介面名剩 <code>aos/meta</code>、<code>aos/proc</code>、<code>aos/agent</code>、<code>aos/kernel</code>）、<code>spec/iface/</code> → <code>spec/schema/</code>、<code>AOS_IFACE</code> → <code>AOS_SCHEMA</code>。</li>
@@ -156,7 +156,7 @@ th { color: var(--muted); font-weight: 600 }
 
 <!-- ============ 2 ============ -->
 <h2 id="meta-tree">元介面：檔案布局</h2>
-<p class="concl">八個元表項放在 <code>zzz/.meta/</code>（名字 11-26 定、位置 12-03 定）；<code>.aos/</code> 裡 aos 只認四個名字，其餘隨便放。</p>
+<p class="concl">八個元表項放在 <code>zzz/.aos/.meta/</code>（名字 11-26 定、位置 12-03 定）；<code>.aos/</code> 裡 aos 只認五個名字（<code>.meta</code>、<code>decl</code>、<code>proc</code>、<code>agent</code>、<code>kernel</code>），其餘隨便放。</p>
 
 <figure>
 <svg class="d" viewBox="0 0 380 352" role="img" aria-label="zzz 底下：.meta 夾放八個元表項，index 找不到名字時去哪找、newindex 建新東西時、call 把 zzz 當一個東西執行時、pairs 列底下有什麼時、gc 被收掉時、mode 抓著的東西算不算還在用、metatable 別人來問元表時給什麼、stat 問基本資料時；什麼時候用到是照 Lua 寫的，擬。.aos 夾放 decl、proc 連到 /proc/PID、agent、kernel，以及其他任何名字。">
@@ -200,7 +200,7 @@ th { color: var(--muted); font-weight: 600 }
 <p class="concl">元介面沒有必須：<code>.meta</code> 不在或是空的，對 zzz 的基本操作就是 Linux 原樣；有某一項，只有 aos 的程式會照它。</p>
 
 <figure>
-<svg class="d" viewBox="0 0 380 262" role="img" aria-label="aos 的程式對 zzz 做基本操作時，先看 zzz/.meta 有沒有那一項：有就照它接手；沒有或 .meta 不在，就是 Linux 原樣，不攔不轉。普通程式不認得 .meta，直接走 Linux 原樣。現在所有的東西都走 Linux 原樣。">
+<svg class="d" viewBox="0 0 380 262" role="img" aria-label="aos 的程式對 zzz 做基本操作時，先看 zzz/.aos/.meta 有沒有那一項：有就照它接手；沒有或 .meta 不在，就是 Linux 原樣，不攔不轉。普通程式不認得 .meta，直接走 Linux 原樣。現在所有的東西都走 Linux 原樣。">
 <defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker></defs>
 <rect x="20" y="10" width="160" height="36" rx="8" class="boxa"/>
 <text x="100" y="33" text-anchor="middle" class="sm b">aos 的程式</text>
@@ -210,7 +210,7 @@ th { color: var(--muted); font-weight: 600 }
 <text x="190" y="66" text-anchor="middle" class="xs mut">對 zzz 做基本操作：找、建、執行、列、收掉、stat</text>
 <path d="M100 46 V82" class="ln" marker-end="url(#a3)"/>
 <rect x="20" y="84" width="160" height="40" rx="8" class="box"/>
-<text x="100" y="101" text-anchor="middle" class="sm">先看 zzz/.meta/</text>
+<text x="100" y="101" text-anchor="middle" class="sm">先看 zzz/.aos/.meta/</text>
 <text x="100" y="117" text-anchor="middle" class="sm">有沒有那一項</text>
 <path d="M100 124 V166" class="ln" marker-end="url(#a3)"/>
 <text x="92" y="150" text-anchor="end" class="xs okf b">有</text>
@@ -231,7 +231,7 @@ th { color: var(--muted); font-weight: 600 }
 <details><summary>細節（規劃 §5.2、§5.3；待定第 6 題）</summary>
 <ul>
 <li><code>stat</code> 也當可選 <span class="bd wait">⏸【擬】</span>：11-26 使用者說過「__meta裡面可以是完全空的」（那時 <code>__meta</code> 指的是現在的整個 <code>.aos</code>），也說過「讓__stat變成基礎__meta必有」；這份照後來 12-01 的「全都可以自由選配」。</li>
-<li><code>.meta</code> 這個名字只在物件 zzz 直接底下（跟 <code>.aos</code> 並排）算數 <span class="bd ok">✅ 定</span>。更深處叫 <code>.meta</code> 的夾，只當它是那一層物件自己的元表。</li>
+<li><code>.meta</code> 這個名字只在物件 zzz 的 <code>.aos</code> 直接底下（<code>zzz/.aos/.meta</code>）算數 <span class="bd ok">✅ 定</span>。更深處叫 <code>.meta</code> 的夾，只當它是那一層物件自己的元表。</li>
 <li>aos 佔的名字 <span class="bd ok">✅ 定</span>：物件底下 <code>.aos</code>、<code>.meta</code>；<code>.aos</code> 裡 <code>decl</code>、<code>proc</code>、<code>agent</code>、<code>kernel</code>。別的東西不要拿去用。
 <ul>
 <li>沒有 <code>proc</code>、<code>agent</code>、<code>kernel</code>：aos 的工具不會把你當 proc、agent、kernel；你照樣是一個能用的普通東西。</li>
@@ -245,7 +245,7 @@ th { color: var(--muted); font-weight: 600 }
 
 <!-- ============ 4 ============ -->
 <h2 id="self">自身：<code>AOS_SELF</code></h2>
-<p class="concl">程式用環境變數 <code>AOS_SELF</code> 知道自己的路徑 <code>S</code> <span class="bd ok">✅ 定</span>；誰起它誰設，沒設時 agent 的預設是自己的 <code>P</code>。</p>
+<p class="concl">程式用環境變數 <code>AOS_SELF</code> 知道自己的路徑 <code>S</code> <span class="bd ok">✅ 定</span>；誰起它誰設，沒設時 agent 的預設是自己的 <code>P</code>。AOS_SELF 就是放著針對自己的 ctl/state 的地方（定，第 7 段：「對於某個體來說，他自己的視角中看到的AOS_SELF，就是一個放著針對自己的ctl/state的地方」）；<code>/proc/&lt;PID&gt;</code> 不是自身，「直接自己記自己的PID就好」。</p>
 <div class="tw"><table>
 <tr><th>變數</th><th>是什麼</th><th>出處</th></tr>
 <tr><td><code>AOS_ROOT</code></td><td>root kernel 的目錄；找整棵樹</td><td>定 11-25（「AOS_ROOT必須由人類手動維護」）</td></tr>
@@ -267,7 +267,7 @@ th { color: var(--muted); font-weight: 600 }
 <p class="concl">看一個東西全靠 <code>ls</code>、<code>test</code>：沒有常駐的東西、沒有登記處、不起程式。</p>
 <pre><code>ls -A X/.aos/                  # 它有哪幾個標準名字（1 次 readdir，約 4 µs）
 ls X/.aos/decl/aos/            # 它宣稱什麼
-ls X/.meta/ 2&gt;/dev/null        # 它有沒有接手哪個基本操作（現在多半沒有這個夾）
+ls X/.aos/.meta/ 2&gt;/dev/null        # 它有沒有接手哪個基本操作（現在多半沒有這個夾）
 test -x X/.aos/agent/use/ask &amp;&amp; X/.aos/agent/use/ask "hi"</code></pre>
 <p><code>.meta</code> 不在時，aos 的程式每次基本操作前多 1 次失敗的 <code>stat</code>（2.7 µs）。要每次都看、還是只在第一次碰到 zzz 時看一次，等真的做時再定 <span class="bd wait">⏸【擬】</span>。</p>
 
@@ -276,7 +276,7 @@ test -x X/.aos/agent/use/ask &amp;&amp; X/.aos/agent/use/ask "hi"</code></pre>
 <p class="concl">Lua 沒有 class；<code>.meta</code> 對應的是 metatable 本身，<code>.meta/index</code> 就是 <code>__index</code>：「找不到時去哪找」。</p>
 
 <figure>
-<svg class="d" viewBox="0 0 380 290" role="img" aria-label="左邊 Lua：table 裡找某個名字找不到，照 metatable 的 __index 去另一張共用的表找；很多 table 的 __index 指到同一張表，看起來像 class。右邊 aos：zzz 底下找不到某個名字，照 zzz/.meta/index 去另一個地方找；很多物件的 .meta/index 指到同一處是允許的用法。下面：沒有 zzz 是哪個 class 的實例這件事，是什麼照舊看有哪些名字；schema 站在旁邊，物件不繼承它。">
+<svg class="d" viewBox="0 0 380 290" role="img" aria-label="左邊 Lua：table 裡找某個名字找不到，照 metatable 的 __index 去另一張共用的表找；很多 table 的 __index 指到同一張表，看起來像 class。右邊 aos：zzz 底下找不到某個名字，照 zzz/.aos/.meta/index 去另一個地方找；很多物件的 .meta/index 指到同一處是允許的用法。下面：沒有 zzz 是哪個 class 的實例這件事，是什麼照舊看有哪些名字；schema 站在旁邊，物件不繼承它。">
 <defs><marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mka"/></marker></defs>
 <text x="95" y="18" text-anchor="middle" class="h">Lua</text>
 <text x="285" y="18" text-anchor="middle" class="h">aos</text>

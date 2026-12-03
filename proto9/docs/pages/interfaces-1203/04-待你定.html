@@ -123,7 +123,7 @@ td .sub { display: block; font-size: 0.78rem; }
 <header class="sec">
   <h1>五層介面：裁定結果</h1>
   <p class="sub">12-03（傍晚裁定）・ 來源：<code>五層介面待定-1203.md</code>（現在標題是「裁定結果」）、<code>一晚上的想法-1203.md</code> 第 5、6 段（<code>proto8/thinking/2026-12/03/</code>）・ 每題都是 <span class="badge okc">✅ 定（12-03 裁定）</span></p>
-  <p class="lead">18 題都定了：Q1、Q5、Q11、Q18 跟推薦不同，Q2、Q7、Q8、Q10 是使用者點名照推薦（Q10 名字改成 schema），其餘十題照推薦；元介面是跟 <code>zzz/.aos/</code> 並排的 <code>zzz/.meta/</code>。</p>
+  <p class="lead">18 題都定了：Q1、Q5、Q11、Q18 跟推薦不同，Q2、Q7、Q8、Q10 是使用者點名照推薦（Q10 名字改成 schema），其餘十題照推薦；元介面是 <code>zzz/.aos/</code> 底下的 <code>zzz/.aos/.meta/</code>（第 7 段又定回：全面放回 .aos 底下（.aos/.meta））。</p>
 </header>
 
 <aside class="said">
@@ -131,13 +131,14 @@ td .sub { display: block; font-size: 0.78rem; }
   <blockquote>「然後.aos/agent, .aos/kernel，這兩個可以用。odecl先不需要做。自身路徑可以用AOS_SELF，動態這塊，我原本還想要去弄得更寬泛，比如只要有特定東西，那就把他當行程，比如只要有ctl,state就可以，後來想想一開始就先單純一點，反正就是.aos/proc。iface...改叫schema吧，然後可以配合json schema相關工具做檢查。先不要管介面版本，我們連第一版都還沒出來呢。剩下都按推薦。好了，去叫fable吧」</blockquote>
   <p class="ptitle">第 6 段（緊接著，更正）</p>
   <blockquote>「啊等等，不對，元介面，應該要是直接.meta，脫離.aos底下。」</blockquote>
+  <p>第 7 段又定回：全面放回 .aos 底下（.aos/.meta）。</p>
 </aside>
 
 <div class="tbl">
 <table>
   <thead><tr><th>題</th><th>問什麼</th><th>裁定</th><th>標記</th></tr></thead>
   <tbody>
-    <tr><td class="n"><a href="#q1">Q1</a></td><td>元介面、介面的介面的讀法</td><td>元介面＝<code>zzz/.meta/</code>（元表的夾，跟 <code>.aos</code> 並排）；「介面的介面」不用了，介面的定義改叫 schema。</td><td><span class="badge noc">跟推薦不同</span></td></tr>
+    <tr><td class="n"><a href="#q1">Q1</a></td><td>元介面、介面的介面的讀法</td><td>元介面＝<code>zzz/.aos/.meta/</code>（元表的夾，在 <code>.aos</code> 底下）；「介面的介面」不用了，介面的定義改叫 schema。</td><td><span class="badge noc">跟推薦不同</span></td></tr>
     <tr><td class="n"><a href="#q2">Q2</a></td><td>agent 從哪裡找起</td><td>一律從 <code>X/.aos/agent/</code> 找起。</td><td><span class="badge half">使用者點名</span></td></tr>
     <tr><td class="n"><a href="#q3">Q3</a></td><td>進主架構的必須</td><td>五樣：<code>say</code>、<code>proc</code>、<code>ctl state</code>、<code>ctl stop</code>、名字與說明；只有 <code>say</code> 也算 agent。</td><td><span class="badge okc">照推薦</span></td></tr>
     <tr><td class="n"><a href="#q4">Q4</a></td><td><code>say</code> 是工具還是投遞</td><td>必須是工具 <code>say</code>；<code>say.in</code>、<code>sock</code> 可選。</td><td><span class="badge okc">照推薦</span></td></tr>
@@ -172,7 +173,7 @@ td .sub { display: block; font-size: 0.78rem; }
 <!-- Q1 -->
 <article class="q" id="q1">
   <div class="qhead"><span class="qn">Q1</span><h2>元介面、介面的介面，我的讀法對不對</h2><span class="badge okc">✅ 定（12-03 裁定）</span><span class="badge noc">跟推薦不同</span></div>
-  <p class="ruling"><span class="rt">裁定（第 4、5、6 段改掉）：</span>元介面＝<code>zzz/.meta/</code>（元表的夾，跟 <code>.aos</code> 並排、不在 <code>.aos</code> 底下）。「介面的介面」這個詞不用了（「這是一個沒啥意義的名詞」）；介面的定義改叫 schema，配 JSON Schema 工具檢查。三個選項都不是，下面的讀法作廢。</p>
+  <p class="ruling"><span class="rt">裁定（第 4、5、6、7 段改掉）：</span>元介面＝<code>zzz/.aos/.meta/</code>（元表的夾，在 <code>.aos</code> 底下；第 6 段曾改到 .aos 外，第 7 段又定回：全面放回 .aos 底下（.aos/.meta））。「介面的介面」這個詞不用了（「這是一個沒啥意義的名詞」）；介面的定義改叫 schema，配 JSON Schema 工具檢查。三個選項都不是，下面的讀法作廢。</p>
   <details class="hist"><summary>當時的題目、推薦與選項（紀錄）</summary><div>
   <div class="known">
     <p><span class="badge okc">✅ 已定</span> 「元介面」你 11-26 定義過：「這也是一種介面。所以我們會需要一個元介面。就統一用xxx/__meta吧。這或許會是參考用的，普通程式不認得，但是aos的程式會看」。<code>__meta</code> 11-27 改名 <code>.aos</code>；裡面的元表項名字規劃 5.1 節已經保留。</p>
@@ -874,8 +875,8 @@ td .sub { display: block; font-size: 0.78rem; }
 
 <section class="sec" id="layout">
   <h2>檔案布局：每題碰到哪個位置</h2>
-  <p><b>多數落在 <code>X/.aos/</code> 底下；元介面在旁邊的 <code>X/.meta/</code>（Q1、Q18）；Q7、Q10 在外面；Q5、Q11 不擺東西。</b></p>
-  <pre><code>X/.meta/                   元介面（Q1 · Q18；跟 .aos 並排）
+  <p><b>多數落在 <code>X/.aos/</code> 底下；元介面也在 <code>X/.aos/.meta/</code>（Q1、Q18）；Q7、Q10 在外面；Q5、Q11 不擺東西。</b></p>
+  <pre><code>X/.aos/.meta/              元介面（Q1 · Q18；在 .aos 底下）
 X/.aos/                    .aos 其餘自由
 ├── proc -&gt; /proc/&lt;PID&gt;    Q8 動態 · Q9 namespace · Q14
 ├── agent/                 Q2 從這裡找起 · Q6
@@ -932,7 +933,7 @@ spec/schema/aos/&lt;名&gt;/      Q10（AOS_SCHEMA）
   <p><b>沒列成題的小事使用者沒有逐條看過，下面三樣仍是 <span class="badge wait">⏸【擬】</span>，不對就說。</b></p>
   <ul class="small-list">
     <li>「沒列成題的小事」（<code>persists</code>、<code>obey</code>、<code>usage.out</code>、<code>stat</code> 可選…，原清單在下面細節）。</li>
-    <li>元表項各是什麼形式（位置已定在 <code>X/.meta/</code>）。</li>
+    <li>元表項各是什麼形式（位置已定在 <code>X/.aos/.meta/</code>）。</li>
     <li><code>aos-tree2json</code> 的轉法（夾怎麼轉成 JSON，規劃 8.2）。</li>
   </ul>
   <details><summary>細節：被裁定改到的四條、原來的清單</summary><div>
@@ -941,7 +942,7 @@ spec/schema/aos/&lt;名&gt;/      Q10（AOS_SCHEMA）
       <li>介面名：現在是 <code>aos/meta</code>（元介面 <code>.meta</code>）、<code>aos/proc</code>、<code>aos/agent</code>、<code>aos/kernel</code> 四個；<code>aos/iface</code> 沒有了，定義改叫 schema。</li>
       <li><code>must</code>／<code>may</code>／<code>format</code> 三個檔：併進一份 <code>schema.json</code>（JSON Schema）。</li>
       <li><code>trust</code> 三個字、<code>odecl/&lt;名&gt;/at</code>：跟 <code>odecl</code> 一起先不做。</li>
-      <li>元表項的名字：位置定在 <code>X/.meta/</code>，跟 <code>X/.aos/</code> 並排（第 6 段：「元介面，應該要是直接.meta，脫離.aos底下」）。</li>
+      <li>元表項的名字：位置定在 <code>X/.aos/.meta/</code>（第 6 段：「元介面，應該要是直接.meta，脫離.aos底下」；第 7 段又定回：全面放回 .aos 底下（.aos/.meta））。</li>
     </ul>
     <p>原來的清單（下午的寫法，上面四條以裁定為準）：</p>
   <ol class="small-list" style="padding-left: 1.8em">

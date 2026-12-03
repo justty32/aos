@@ -70,14 +70,14 @@ svg .hda { fill: var(--accent) }
 <p class="sub">12-03（公司；下午修訂，傍晚照你的裁定改）· 來源：<code>五層介面規劃-1203.md</code>、<code>五層介面待定-1203.md</code>；地基原話：<code>一晚上的想法-1203.md</code></p>
 
 <div class="lead">
-<p class="say">五層：元介面 <code>.meta</code>（跟 <code>.aos</code> 並排）、schema（物件旁邊的 JSON Schema）、aos proc、agent、kernel；每個的「必須」都很小，元介面沒有必須。分辨一個東西只要 1 次 <code>stat</code>（約 1.4 µs），貴的只有起程式（sh 約 1.6 ms、Python 約 29 ms）。agent 介面幾乎就是 agent-sock-1202 現在的樣子，補五個連結與檔、狀態的純文字寫法、<code>sock</code> 的「收的人先開口」就好。</p>
+<p class="say">五層：元介面 <code>.aos/.meta</code>（在 <code>.aos</code> 底下）、schema（物件旁邊的 JSON Schema）、aos proc、agent、kernel；每個的「必須」都很小，元介面沒有必須。分辨一個東西只要 1 次 <code>stat</code>（約 1.4 µs），貴的只有起程式（sh 約 1.6 ms、Python 約 29 ms）。agent 介面幾乎就是 agent-sock-1202 現在的樣子，補五個連結與檔、狀態的純文字寫法、<code>sock</code> 的「收的人先開口」就好。</p>
 <p class="sub">18 題你 12-03 傍晚都裁定了，頁上標 <span class="b b-ok">✅ 定（12-03 裁定）</span>。仍是 <span class="b b-wait">⏸【擬】</span> 的只剩小事：元表項各是什麼形式、<code>aos-tree2json</code> 的轉法、沒列成題的小事。</p>
 </div>
 
 <div class="rev" style="border-left-color:var(--ok)">
 <h3 style="color:var(--ok)">12-03 傍晚裁定</h3>
 <ul>
-<li><b>元介面是 <code>zzz/.meta/</code>，跟 <code>zzz/.aos/</code> 並排，不在 <code>.aos</code> 底下</b>（第 6 段：「元介面，應該要是直接.meta，脫離.aos底下」）。「介面的介面」這個詞拿掉。</li>
+<li><b>元介面是 <code>zzz/.aos/.meta/</code>，在 <code>.aos</code> 底下</b>（第 6 段：「元介面，應該要是直接.meta，脫離.aos底下」；第 7 段又定回：全面放回 .aos 底下（.aos/.meta））。「介面的介面」這個詞拿掉。</li>
 <li><b>iface 改叫 schema</b>：一份 <code>schema.json</code>（JSON Schema），放 <code>spec/schema/</code>、用 <code>AOS_SCHEMA</code> 指；檢查用 <code>aos-tree2json</code> 加任何 JSON Schema 驗證器。</li>
 <li><b>先不做</b>：<code>odecl</code>（連同信任度，記在「之後」）；<b>先不管版本</b>（「我們連第一版都還沒出來呢」）。</li>
 <li>點名的：<code>.aos/agent</code>、<code>.aos/kernel</code> 可以用；自身用 <code>AOS_SELF</code>；動態只看 <code>.aos/proc</code>。其餘照推薦。</li>
@@ -131,7 +131,7 @@ svg .hda { fill: var(--accent) }
 </figure>
 
 <ul class="g8">
-<li><span class="n">G1</span><span><b>自身</b>：每個參與者有一個 unix 路徑標記「這就是我」，是主觀的；程式用 <code>AOS_SELF</code> 知道。<span class="b b-ok">✅ 定</span></span></li>
+<li><span class="n">G1</span><span><b>自身</b>：每個參與者有一個 unix 路徑標記「這就是我」，是主觀的；程式用 <code>AOS_SELF</code> 知道。AOS_SELF 就是放著針對自己的 ctl/state 的地方（定，第 7 段：「對於某個體來說，他自己的視角中看到的AOS_SELF，就是一個放著針對自己的ctl/state的地方」）；<code>/proc/&lt;PID&gt;</code> 不是自身，「直接自己記自己的PID就好」。<span class="b b-ok">✅ 定</span></span></li>
 <li><span class="n">G2</span><span><b>周遭</b>＝碰得到的所有路徑＝namespace。<span class="b b-ok">✅ 定</span></span></li>
 <li><span class="n">G3</span><span><b>動態</b>＝會自己變或讓外界變，用 aos proc 介面標示。<span class="b b-ok">✅ 定</span> 標示法就是 <code>.aos/proc</code> <span class="b b-ok">✅ 定（12-03 裁定）</span></span></li>
 <li><span class="n">G4</span><span><b>認知三分</b>：<code>X/.aos/decl</code>、我認為的、現實沒地方放。<span class="b b-ok">✅ 定</span> 我認為的（<code>odecl</code>）之後再做 <span class="b b-ok">✅ 定（12-03 裁定）</span></span></li>
@@ -158,10 +158,10 @@ svg .hda { fill: var(--accent) }
 
 <!-- ============ 五個怎麼疊 ============ -->
 <h2>五層怎麼疊 <span class="b b-ok">✅ 定（12-03 裁定）</span></h2>
-<p class="say">物件 zzz 底下兩個夾並排：<code>.meta/</code> 是元介面，<code>.aos/</code> 裡放 aos proc、agent、kernel（其餘自由）。schema 不在物件裡，是放在旁邊的定義。全部底下是 Linux，沒配的都漏到 Linux。</p>
+<p class="say">物件 zzz 底下的 <code>.aos/</code>：裡面的 <code>.meta/</code> 是元介面，另放 aos proc、agent、kernel（其餘自由）。schema 不在物件裡，是放在旁邊的定義。全部底下是 Linux，沒配的都漏到 Linux。</p>
 
 <figure>
-<svg viewBox="0 0 380 474" role="img" aria-label="物件 zzz 底下 .meta 與 .aos 並排，.aos 裡有 aos proc、agent、kernel；schema 畫在物件外面">
+<svg viewBox="0 0 380 474" role="img" aria-label="物件 zzz 底下 .aos，.aos 裡有 .meta（元介面）、 aos proc、agent、kernel；schema 畫在物件外面">
 <defs>
 <marker id="f2a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="hd"/></marker>
 </defs>
@@ -170,7 +170,7 @@ svg .hda { fill: var(--accent) }
 <text x="16" y="50" class="tb">物件 <tspan class="mono">zzz/</tspan></text>
 <rect x="16" y="60" width="112" height="250" rx="8" class="bxa"/>
 <text x="72" y="84" text-anchor="middle" class="tb">元介面</text>
-<text x="72" y="104" text-anchor="middle" class="t mono">.meta/</text>
+<text x="72" y="104" text-anchor="middle" class="t mono">.aos/.meta/</text>
 <text x="72" y="128" text-anchor="middle" class="m">元表：</text>
 <text x="72" y="148" text-anchor="middle" class="m mono">index</text>
 <text x="72" y="164" text-anchor="middle" class="m mono">newindex</text>
@@ -208,12 +208,12 @@ svg .hda { fill: var(--accent) }
 <text x="190" y="434" text-anchor="middle" class="m mono">$AOS_SCHEMA/aos/&lt;名&gt;/schema.json</text>
 <text x="190" y="454" text-anchor="middle" class="m">物件不用抄、不用指到它；要檢查的人自己拿去對</text>
 </svg>
-<figcaption>圖 2：<code>.meta/</code> 跟 <code>.aos/</code> 並排，不在 <code>.aos</code> 底下；<code>.aos</code> 裡 aos 只佔 <code>decl</code>、<code>proc</code>、<code>agent</code>、<code>kernel</code> 四個名字。agent 必須是 aos proc；kernel 活的才是，靜態的 kernel（配方）不用。schema 四份（meta、proc、agent、kernel）放在旁邊。</figcaption>
+<figcaption>圖 2：<code>.meta/</code> 在 <code>.aos/</code> 底下（第 7 段）；<code>.aos</code> 裡 aos 只佔 <code>.meta</code>、<code>decl</code>、<code>proc</code>、<code>agent</code>、<code>kernel</code> 五個名字。agent 必須是 aos proc；kernel 活的才是，靜態的 kernel（配方）不用。schema 四份（meta、proc、agent、kernel）放在旁邊。</figcaption>
 </figure>
 
 <details><summary>細節</summary>
 <ul>
-<li><b>元介面</b>（定）：11-26 你的原話「這也是一種介面。所以我們會需要一個元介面。就統一用xxx/__meta吧。這或許會是參考用的，普通程式不認得，但是aos的程式會看」；元表項 <code>index newindex call pairs gc mode metatable stat</code> 的名字 11-26 定。12-03 第 4 段：「元介面或許可以就直接指代剛剛那個.meta，因為這是直接牽扯到aos體系的最核心基底：檔案路徑與存取相關的功能」；第 6 段把位置講定：「元介面，應該要是直接.meta，脫離.aos底下」。每一項是什麼形式還沒定 <span class="b b-wait">⏸【擬】</span>。</li>
+<li><b>元介面</b>（定）：11-26 你的原話「這也是一種介面。所以我們會需要一個元介面。就統一用xxx/__meta吧。這或許會是參考用的，普通程式不認得，但是aos的程式會看」；元表項 <code>index newindex call pairs gc mode metatable stat</code> 的名字 11-26 定。12-03 第 4 段：「元介面或許可以就直接指代剛剛那個.meta，因為這是直接牽扯到aos體系的最核心基底：檔案路徑與存取相關的功能」；第 6 段曾改成：「元介面，應該要是直接.meta，脫離.aos底下」；第 7 段又定回：全面放回 .aos 底下（.aos/.meta）。每一項是什麼形式還沒定 <span class="b b-wait">⏸【擬】</span>。</li>
 <li><b><code>.aos</code> 其餘的不算元介面</b>（定，第 4 段）：「至於zzz/.aos內部怎麼擺，那個沒差，反正就是zzz/.aos/decl直接宣稱自己有啥」。下午那版把種類的名字、<code>decl</code>、<code>odecl</code>、自身、信任都算進元介面，這個讀法作廢（第 18 題）。aos 佔的名字：物件底下 <code>.aos</code>、<code>.meta</code>；<code>.aos</code> 裡 <code>decl</code>、<code>proc</code>、<code>agent</code>、<code>kernel</code>。</li>
 <li><b>schema 取代原來的「介面的介面」</b>（定，第 5 段）：「iface...改叫schema吧，然後可以配合json schema相關工具做檢查」。它不是物件身上的東西，是放在旁邊的定義，所以圖上畫在外面。</li>
 <li><b>不用再繞圈定義</b>：下午那版要「介面定義夾自己照元介面擺、元介面自己也有一份定義」互相指。現在 schema 文件長什麼樣由 JSON Schema 自己的規格管，aos 不用再定義「定義的定義」。</li>
@@ -245,13 +245,13 @@ svg .hda { fill: var(--accent) }
 <text x="232" y="204" class="m">schema：</text>
 <text x="232" y="222" class="m">兩個檔都要有</text><text x="350" y="222" class="m wt">擬</text>
 </svg>
-<figcaption>圖 3：上半在物件 <code>X</code> 底下（<code>.meta/</code> 跟 <code>.aos/</code> 並排），下半在物件外面的 schema 夾裡。kernel 的寫成 <code>K/.aos/kernel/exec</code>。schema 夾裡的檔名還是【擬】。</figcaption>
+<figcaption>圖 3：上半在物件 <code>X</code> 底下（<code>.meta/</code> 在 <code>.aos/</code> 底下），下半在物件外面的 schema 夾裡。kernel 的寫成 <code>K/.aos/kernel/exec</code>。schema 夾裡的檔名還是【擬】。</figcaption>
 </figure>
 
 <div class="cards">
 <div class="card">
 <h3>元介面 <code>.meta</code> <span class="b b-ok">✅ 定（12-03 裁定）</span></h3>
-<p>物件 zzz 的元表夾 <code>zzz/.meta/</code>，跟 <code>zzz/.aos/</code> 並排：管「對 zzz 做基本操作（找、建、執行、列、收掉、stat）時 zzz 自己怎麼接手」。八個元表項 <code>index newindex call pairs gc mode metatable stat</code>：名字 11-26 定、位置 12-03 定；每項是什麼形式 <span class="b b-wait">⏸【擬】</span>。</p>
+<p>物件 zzz 的元表夾 <code>zzz/.aos/.meta/</code>，在 <code>zzz/.aos/</code> 底下：管「對 zzz 做基本操作（找、建、執行、列、收掉、stat）時 zzz 自己怎麼接手」。八個元表項 <code>index newindex call pairs gc mode metatable stat</code>：名字 11-26 定、位置 12-03 定；每項是什麼形式 <span class="b b-wait">⏸【擬】</span>。</p>
 <p class="must"><b>必須：</b>沒有。<code>.meta</code> 不在或是空的，基本操作就是 Linux 原樣。<span class="b b-ok">✅ 定（12-03 裁定）</span></p>
 </div>
 <div class="card">
@@ -625,7 +625,7 @@ $AOS_SCHEMA/aos/agent/check ~/proj-a 1           # 可選：再試行為，1 秒
 <h2>裁定結果：18 題都有答案了 <span class="b b-ok">✅ 定（12-03 裁定）</span></h2>
 <p class="say">你 12-03 傍晚第 5 段：「剩下都按推薦」。跟推薦不同的是第 1、5、11、18 題；你點名的是第 2、7、8、10 題；其餘十題照推薦。每題的裁定在 04 頁最上面的表。</p>
 <ul>
-<li><b>跟推薦不同</b>：第 1、18 題，元介面只指 <code>zzz/.meta/</code>，「介面的介面」不用了，改叫 schema；第 5 題 <code>odecl</code> 先不做；第 11 題先不管版本。</li>
+<li><b>跟推薦不同</b>：第 1、18 題，元介面只指 <code>zzz/.aos/.meta/</code>，「介面的介面」不用了，改叫 schema；第 5 題 <code>odecl</code> 先不做；第 11 題先不管版本。</li>
 <li><b>點名的</b>：第 2 題一律從 <code>X/.aos/agent/</code> 找起；第 7 題自身用 <code>AOS_SELF</code>；第 8 題動態只認 <code>.aos/proc</code>；第 10 題放 <code>spec/schema/</code>、用 <code>AOS_SCHEMA</code>。</li>
 <li><b>照推薦</b>：第 3、4、6、9、12～17 題（例：進主架構五樣、狀態純文字為主、<code>ctl state</code> 建議 1 秒、名冊叫 <code>procs/</code> 不留別名、<code>sock</code> 補「收的人先開口」）。</li>
 </ul>

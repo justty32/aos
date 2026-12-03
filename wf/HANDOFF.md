@@ -29,7 +29,7 @@
 
 **下次開工先做**
 
-1. **18 題 12-03 傍晚已裁定**（`一晚上的想法-1203.md` 第 5、6 段逐字）：`.aos/agent`、`.aos/kernel` 可以用；odecl 先不做；自身用 `AOS_SELF`；動態就看 `.aos/proc`；iface 改叫 schema、配 JSON Schema 工具檢查；先不管版本；**元介面＝`zzz/.meta/`，跟 `.aos` 並排、不在 `.aos` 底下**（第 6 段更正）；「介面的介面」不用了；其餘照推薦。規劃與待定（改名「裁定結果」）已照改。下一步看使用者：要不要照這份開始做（最小 agent／kernel、四份 schema、`aos-tree2json`），或切 fable 再談。
+1. **18 題 12-03 傍晚已裁定**（`一晚上的想法-1203.md` 第 5、6 段逐字）：`.aos/agent`、`.aos/kernel` 可以用；odecl 先不做；自身用 `AOS_SELF`；動態就看 `.aos/proc`；iface 改叫 schema、配 JSON Schema 工具檢查；先不管版本；**元介面＝`zzz/.aos/.meta/`**（第 6 段一度改成跟 `.aos` 並排，第 7 段「全面放回.aos底下」）；**`AOS_SELF`＝個體自己視角中放著針對自己的 ctl／state 的地方**，`/proc/<PID>` 自己記 PID 就好（第 7 段）；「介面的介面」不用了；其餘照推薦。規劃與待定（改名「裁定結果」）已照改。使用者「先做，做到4:50停下來」：已做 schema 檢查第一版 `proto9/experiments/schema-1203/`（14 項過；`aos-check` 約 180 ms，大多是載 `jsonschema`）；agent-sock-1202 第十一輪見下。
 2. 之前就在等的（照舊）：別人存檔裡的 hook／tools 一起來就照用；沒在跑時工具放哪；第八、九輪【擬】；第一個 bob 要不要改用 agent-sock-1202；goal 上限要不要連 shell 繞過也擋。
 3. agent-sock-1202：第四次審查其餘的低、第五次審查的低 6 還沒修（要修先問）；`away=` 沒做；`real.py`／`real2.py` 沒補跑（公司 proxy 今天列的是 deepseek 系列，`chatgpt-gpt-6-luna` 在不在沒查）；舊總覽頁 Q6zYR42DPmrLBoktboTgAi 的 tmux `alt-agent-sock` 已不在。
 

@@ -182,13 +182,14 @@ class Check(unittest.TestCase):
 
     def test_meta(self):
         self.assertPass("aos/meta")  # no MUST: empty folder passes
-        os.makedirs(os.path.join(self.d, ".meta"))
+        m = os.path.join(self.d, ".aos", ".meta")  # 12-03 segment 7: under .aos
+        os.makedirs(m)
         self.assertPass("aos/meta")
-        tool(os.path.join(self.d, ".meta/call"))
+        tool(os.path.join(m, "call"))
         self.assertPass("aos/meta")
-        shutil.rmtree(os.path.join(self.d, ".meta"))
-        write(os.path.join(self.d, ".meta"), "not a dir\n")
-        self.assertFail("aos/meta", "at .meta")
+        shutil.rmtree(m)
+        write(m, "not a dir\n")
+        self.assertFail("aos/meta", "at .aos/.meta")
 
     def test_usage_errors(self):
         self.assertEqual(check("aos/nosuch", self.d)[0], 2)

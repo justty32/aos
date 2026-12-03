@@ -1051,3 +1051,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 16:2x 五頁改好重發同網址（03 標題「元介面與 schema」、04「五層介面裁定結果」，頁尾字改了、檔名沒改），抄回 repo，proto9/README 那列更新。
 - 16:1x 使用者（逐字）：「先這樣就好，先做，做到4:50停下來，弄一弄就push。你派人去做，然後你跟我聊這些」→ 16:20 派兩隻 opus（都 16:38 停）：①第十一輪 agent-sock-1202（在 `~/.aos/scratch/round11/` 的副本做：純文字狀態＋aos_ 欄位、P 的三個連結＋decl、AOS_SELF、有空再做 sock 先開口）②`proto9/experiments/schema-1203/`（aos-tree2json、四份 schema、aos-check、測試）。回來：①跑過就抄回 repo；②直接交；16:45 前交、16:50 push。
 - 16:2x schema-1203 回來：14 項我重跑 OK；aos-check 約 180 ms（載 jsonschema 約 150 ms，比規劃估的貴約 6 倍）；交件。
+- 16:2x 使用者第 7 段（逐字進「一晚上的想法」）：`.meta` 全面放回 `.aos/.meta`；schema 對帳「對的」；AOS_SELF＝自己視角中放著針對自己的 ctl/state 的地方，`/proc/<PID>` 自己記 PID 就好。我親改規劃（§0、5.1 樹、5.2、5.4）與裁定結果（Q1）；頁面 00、03（和 04 的 Q1）要跟著改。

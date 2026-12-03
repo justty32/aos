@@ -1,17 +1,22 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "aos/meta",
-  "description": "元介面沒有必須；.meta 不在或是空的都通過。有的話必須是夾（object）。",
+  "description": "元介面沒有必須；.aos/.meta 不在或是空的都通過。有的話必須是夾（object）。",
   "type": "object",
   "properties": {
-    ".meta": {
+    ".aos": {
       "type": "object",
-      "description": "元表；八個名字 11-26 定，每項是工具、連結還是一行路徑還沒定，所以不限型別",
+      "description": ".aos 若在，必須是夾",
       "properties": {
-        "index": {}, "newindex": {}, "call": {}, "pairs": {},
-        "gc": {}, "mode": {}, "metatable": {}, "stat": {}
+        ".meta": {
+          "type": "object",
+          "description": "元表；八個名字 11-26 定，每項是工具、連結還是一行路徑還沒定，所以不限型別",
+          "properties": {
+            "index": {}, "newindex": {}, "call": {}, "pairs": {},
+            "gc": {}, "mode": {}, "metatable": {}, "stat": {}
+          }
+        }
       }
-    },
-    ".aos": {"type": "object", "description": ".aos 若在，必須是夾"}
+    }
   }
 }

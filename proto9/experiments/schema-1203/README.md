@@ -49,7 +49,7 @@ schema-1203/
 
 | schema | 必須（`required`） |
 |---|---|
-| aos/meta | 沒有。`.meta`、`.aos` 若在，必須是夾 |
+| aos/meta | 沒有。`.aos`、`.aos/.meta` 若在，必須是夾（12-03 第 7 段：`.meta` 放回 `.aos` 底下） |
 | aos/proc | `.aos/proc` 走得進 `/proc/…`（轉出來是 `{"type":"dir"}`；斷掉的連結、普通夾都不算） |
 | aos/agent | A1 `use/say`、A3/A4 `use/ctl` 能執行；A2 `.aos/agent/proc` 走得進 `/proc`；A5 `use/.aos/decl/aos/name`、`description` 不是空的 |
 | aos/kernel | `.aos/kernel/exec` 能執行（不要求 `proc`：kernel 可以是靜態的配方） |
@@ -71,7 +71,7 @@ schema-1203/
 - 8.2 整段（夾怎麼轉成 JSON）在規劃裡就是【擬】；上面幾條是這版補的選擇。
 - `schema/` 底下的檔名（`description`、`schema.json`）、四份 schema 的內容。
 - 可選項目查的樣子：`running` 要有 `aos_pid: 數字`；`say.in`、`ctl.in`、`sock` 要寫得進；`procs_ctl` 要寫得進。
-- `.meta` 底下八個名字不限型別（每一項是工具、連結還是一行路徑，還沒定）。
+- `.aos/.meta` 底下八個名字不限型別（每一項是工具、連結還是一行路徑，還沒定）。
 - `aos-check` 的退出碼 0／1／2、短名字（`agent` 等於 `aos/agent`）、`-q`。
 - 沒有做 `check`（可選的行為檢查，例 `ctl state` 1 秒內回）。
 
