@@ -1,0 +1,1 @@
+agent（進主架構的 A1～A5）：.aos/agent/use/say、ctl 能執行，.aos/agent/proc 走得進 /proc，use/.aos/decl/aos/name、description 讀得到；ctl state 的內容與建議 1 秒內回，schema 查不到，要另外試。

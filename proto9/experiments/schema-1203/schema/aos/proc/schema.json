@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "aos/proc",
+  "$defs": {
+    "live": {
+      "description": "走得進一隻活的 /proc/<PID>：aos-tree2json 不往 /proc 裡走，印成 dir",
+      "type": "object",
+      "properties": {"type": {"const": "dir"}, "mode": {"pattern": "^r.x$"}},
+      "required": ["type", "mode"]
+    },
+    "text": {"type": "string", "minLength": 1}
+  },
+  "type": "object",
+  "required": [".aos"],
+  "properties": {
+    ".aos": {
+      "type": "object",
+      "required": ["proc"],
+      "properties": {
+        "proc": {"$ref": "#/$defs/live"},
+        "running": {"$ref": "#/$defs/text", "pattern": "(^|\\n)aos_pid: [0-9]+",
+                    "description": "沒有：被 kill -9 後 PID 被重用時，謹慎的人分不出來"},
+        "decl": {"type": "object", "properties": {"aos": {"type": "object", "properties": {
+          "name": {"$ref": "#/$defs/text", "description": "沒有：名冊裡只能用 PID 指你"},
+          "proc": {"type": "object", "properties": {
+            "persists": {"$ref": "#/$defs/text", "description": "沒有：一停什麼都不剩"},
+            "obey": {"$ref": "#/$defs/text", "description": "沒有：kernel 只能把你從名冊拿掉"}
+          }}
+        }}}}
+      }
+    }
+  }
+}

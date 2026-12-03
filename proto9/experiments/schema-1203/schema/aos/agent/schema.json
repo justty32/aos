@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "aos/agent",
+  "$defs": {
+    "tool": {
+      "type": "object",
+      "properties": {"type": {"const": "exec"}, "mode": {"pattern": "x$"}},
+      "required": ["type", "mode"]
+    },
+    "drop": {
+      "description": "投遞目標：具名管道或 socket，要寫得進",
+      "type": "object",
+      "properties": {"type": {"enum": ["fifo", "sock"]}, "mode": {"pattern": "^.w.$"}},
+      "required": ["type", "mode"]
+    },
+    "live": {
+      "type": "object",
+      "properties": {"type": {"const": "dir"}, "mode": {"pattern": "^r.x$"}},
+      "required": ["type", "mode"]
+    },
+    "text": {"type": "string", "minLength": 1}
+  },
+  "type": "object",
+  "required": [".aos"],
+  "properties": {".aos": {"type": "object", "required": ["agent"],
+    "properties": {"agent": {"type": "object", "required": ["use", "proc"],
+      "properties": {
+        "proc": {"$ref": "#/$defs/live", "description": "A2：活著時走得進 /proc/<PID>"},
+        "running": {"$ref": "#/$defs/text"},
+        "use": {"type": "object", "required": ["say", "ctl", ".aos"],
+          "properties": {
+            "say": {"$ref": "#/$defs/tool", "description": "A1"},
+            "ctl": {"$ref": "#/$defs/tool", "description": "A3 ctl state、A4 ctl stop（行為要另外試）"},
+            "ask": {"$ref": "#/$defs/tool", "description": "沒有：別人拿不到答案，只能交話"},
+            "listen": {"$ref": "#/$defs/tool"},
+            "say.in": {"$ref": "#/$defs/drop", "description": "沒有：每句話都要起一支程式"},
+            "ctl.in": {"$ref": "#/$defs/drop"},
+            "sock": {"$ref": "#/$defs/drop"},
+            "state.out": {"$ref": "#/$defs/tool"},
+            "history.out": {"$ref": "#/$defs/tool"},
+            ".aos": {"type": "object", "required": ["decl"],
+              "properties": {"decl": {"type": "object", "required": ["aos"],
+                "properties": {"aos": {"type": "object", "required": ["name", "description"],
+                  "properties": {
+                    "name": {"$ref": "#/$defs/text", "description": "A5"},
+                    "description": {"$ref": "#/$defs/text", "description": "A5"}
+                  }}}}}}
+          }}
+      }}}}}
+}

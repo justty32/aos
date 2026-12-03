@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""aos-tree2json X: print folder X as one JSON document (plan 12-03, section 8.2).
+
+Rules (section 8.2, with the open points decided here and marked CHOICE):
+  - directory -> object, file names are keys; symlinks are followed.
+  - small (<= --max-size bytes, default 4096) non-executable UTF-8 text file
+    -> string, its content.
+  - everything else -> {"type": "exec"|"fifo"|"sock"|"file"|"dir", "mode": "rwx"}
+    where mode is what the caller itself may read/write/execute (os.access).
+    "dir" means a directory that was not walked into:
+      * it lives under /proc (resolved path),
+      * it is deeper than --depth (default 8),
+      * CHOICE: it is an ancestor of the current path (a loop like use -> ../..).
+        Section 8.2 says "a place walked once is not walked again"; we only stop
+        on ancestors so that a folder reached by two links shows up in full at
+        both places, independent of walk order.
+  - CHOICE: a dangling symlink -> {"type": "broken", "mode": "---"}.
+  - CHOICE: a file we cannot read, or not UTF-8 -> {"type": "file", ...}.
+  - CHOICE: an unreadable directory -> {"type": "dir", ...} (not walked).
+  - CHOICE: block/char devices -> {"type": "dev", ...}.
+"""
+import argparse
+import json
+import os
+import stat
+import sys
+
+PROC_ROOT = "/proc"
+
+
+def mode_of(path):
+    return "".join(c if os.access(path, m) else "-"
+                   for c, m in (("r", os.R_OK), ("w", os.W_OK), ("x", os.X_OK)))
+
+
+def node(kind, path):
+    return {"type": kind, "mode": mode_of(path)}
+
+
+def under_proc(real):
+    return real == PROC_ROOT or real.startswith(PROC_ROOT + "/")
+
+
+def convert(path, depth, ancestors, opts):
+    try:
+        st = os.stat(path)  # follows symlinks
+    except FileNotFoundError:
+        return {"type": "broken", "mode": "---"}
+    except OSError:
+        return {"type": "file", "mode": "---"}
+    m = st.st_mode
+    if stat.S_ISDIR(m):
+        real = os.path.realpath(path)
+        key = (st.st_dev, st.st_ino)
+        if under_proc(real) or depth >= opts.depth or key in ancestors:
+            return node("dir", path)
+        try:
+            names = sorted(os.listdir(path))
+        except OSError:
+            return node("dir", path)
+        out = {}
+        sub = ancestors | {key}
+        for name in names:
+            out[name] = convert(os.path.join(path, name), depth + 1, sub, opts)
+        return out
+    if stat.S_ISFIFO(m):
+        return node("fifo", path)
+    if stat.S_ISSOCK(m):
+        return node("sock", path)
+    if stat.S_ISBLK(m) or stat.S_ISCHR(m):
+        return node("dev", path)
+    if m & (stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH) and os.access(path, os.X_OK):
+        return node("exec", path)
+    if st.st_size <= opts.max_size:
+        try:
+            with open(path, "rb") as f:
+                return f.read(opts.max_size + 1).decode("utf-8")
+        except (OSError, UnicodeDecodeError):
+            pass
+    return node("file", path)
+
+
+def tree2json(path, depth=8, max_size=4096):
+    """Library entry point (used by aos-check)."""
+    opts = argparse.Namespace(depth=depth, max_size=max_size)
+    return convert(path, 0, frozenset(), opts)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(
+        prog="aos-tree2json",
+        description="Print a folder as JSON (aos plan 12-03, section 8.2).")
+    ap.add_argument("path", help="the folder (or file) to convert")
+    ap.add_argument("--depth", type=int, default=8,
+                    help="max directory levels to walk into (default 8)")
+    ap.add_argument("--max-size", type=int, default=4096,
+                    help="text files up to this many bytes become strings (default 4096)")
+    ap.add_argument("--indent", type=int, default=None,
+                    help="pretty-print with this indent")
+    a = ap.parse_args(argv)
+    if not os.path.lexists(a.path):
+        print(f"aos-tree2json: no such path: {a.path}", file=sys.stderr)
+        return 2
+    doc = tree2json(a.path, a.depth, a.max_size)
+    json.dump(doc, sys.stdout, ensure_ascii=False, indent=a.indent)
+    sys.stdout.write("\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

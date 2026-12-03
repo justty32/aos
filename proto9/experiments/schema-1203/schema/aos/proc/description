@@ -1,0 +1,1 @@
+aos proc：X/.aos/proc 活著時走得進 /proc/<PID>（必須）；running、decl/aos/name、persists、obey 可選。「活著」只看轉的那一刻，回不回要另外試。

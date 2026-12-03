@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""aos-check <schema-name> <path>: aos-tree2json <path> | validate against
+$AOS_SCHEMA/<schema-name>/schema.json (default AOS_SCHEMA: ./schema next to
+this file). Exit 0 = passes, 1 = does not, 2 = usage / setup problem.
+
+The schema name is the interface path, e.g. aos/agent (a bare "agent" is
+taken as aos/agent). Passing is the caller's own view, not a certificate.
+"""
+import importlib.machinery
+import importlib.util
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+
+
+def die(msg, code=2):
+    print(f"aos-check: {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+def load_tree2json():
+    path = os.path.join(HERE, "aos-tree2json")
+    loader = importlib.machinery.SourceFileLoader("aos_tree2json", path)
+    spec = importlib.util.spec_from_loader("aos_tree2json", loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod.tree2json
+
+
+def where(err):
+    parts = [str(p) for p in err.absolute_path]
+    return "/".join(parts) if parts else "."
+
+
+def main(argv):
+    quiet = "-q" in argv
+    argv = [a for a in argv if a != "-q"]
+    if len(argv) != 2:
+        die("usage: aos-check [-q] <schema-name> <path>   (e.g. aos-check aos/agent ~/proj-a)")
+    name, path = argv
+    if "/" not in name:
+        name = "aos/" + name
+    try:
+        import jsonschema
+    except ImportError:
+        die("the Python package 'jsonschema' is not importable; install it (pip install jsonschema)")
+    root = os.environ.get("AOS_SCHEMA") or os.path.join(HERE, "schema")
+    sfile = os.path.join(root, name, "schema.json")
+    try:
+        with open(sfile, encoding="utf-8") as f:
+            schema = json.load(f)
+    except OSError:
+        die(f"no schema '{name}' (looked for {sfile})")
+    except ValueError as e:
+        die(f"bad JSON in {sfile}: {e}")
+    if not os.path.isdir(path):
+        die(f"not a directory: {path}")
+    doc = load_tree2json()(path)
+    v = jsonschema.Draft202012Validator(schema)
+    errors = sorted(v.iter_errors(doc), key=lambda e: list(map(str, e.absolute_path)))
+    if not errors:
+        if not quiet:
+            print(f"ok: {path} has {name}")
+        return 0
+    if not quiet:
+        print(f"fail: {path} does not have {name}")
+        for e in errors:
+            print(f"  at {where(e)}: {e.message}")
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

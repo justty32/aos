@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "aos/kernel",
+  "$defs": {
+    "tool": {
+      "type": "object",
+      "properties": {"type": {"const": "exec"}, "mode": {"pattern": "x$"}},
+      "required": ["type", "mode"]
+    }
+  },
+  "type": "object",
+  "required": [".aos"],
+  "properties": {".aos": {"type": "object", "required": ["kernel"],
+    "properties": {"kernel": {"type": "object", "required": ["exec"],
+      "properties": {
+        "exec": {"$ref": "#/$defs/tool", "description": "必須：exec CMD [參數…]"},
+        "procs_ctl": {"type": "object", "properties": {"mode": {"pattern": "^.w.$"}},
+                      "required": ["mode"],
+                      "description": "只能寫；沒有：只能前景起"},
+        "procs": {"type": "object", "description": "名冊；沒有：退回 ps、/proc"},
+        "proc": {"type": "object", "properties": {"type": {"const": "dir"}},
+                 "description": "沒有：當成靜態的配方"},
+        "decl": {"type": "object", "properties": {
+          "mech": {"type": "object"},
+          "ns": {}
+        }}
+      }}}}}
+}
