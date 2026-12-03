@@ -1044,3 +1044,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
   - 對照回來：嚴重 0、中 3（狀態格式純文字為主、daemon 併進 kernel 名冊、元介面 11-26 已定義）、小 5、漏 10。fable 已改規劃與待定（12→18 題，Q13～18 新），對照抄進 thinking `五層介面對照1125-1203.md`，日 README 更新。改頁用的變更表 `~/.aos/scratch/interfaces-1203/changelog-pm.md`；13:1x 派 5 隻 opus 各改一頁 → 回來重發同網址。
   - 五頁改好重發（同網址）。源檔與 urls.txt 抄進 `proto9/docs/pages/interfaces-1203/`，proto9/README 表加一列。日索引用 `--op`（day_upsert×4、month_bump、month_set 4；手寫的日 README 刪了，備份在 scratchpad）。HANDOFF 換成「12-03 午（公司，eca-aos）」這條。Q16 乙選項「`K/.aos/kernel/proc` 撞路徑」是選項自己寫明的後果，不是錯。
   - 交件（線 eca-aos-1203）→ 16:50 push。
+- 下午使用者看了 00、04，說了第 4 段（逐字進 `一晚上的想法-1203.md`）：元表 `zzz/.aos/.meta/`、元介面＝`.aos/.meta`、`.aos` 內部怎麼擺沒差、「介面的介面」沒啥意義；問 JSON Schema、Lua class。他說「先不回答問題」→ 只記、不改規劃；HANDOFF 第 1 點加「先讀第 4 段」。

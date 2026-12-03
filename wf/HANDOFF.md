@@ -29,7 +29,7 @@
 
 **下次開工先做**
 
-1. 使用者 compact 後切 fable 討論：從待定 18 題開始（04 那頁可照題號回，例「Q1: 照推薦」）。
+1. 使用者 compact 後切 fable 討論：從待定 18 題開始（04 那頁可照題號回，例「Q1: 照推薦」）。**先讀 `一晚上的想法-1203.md` 第 4 段**（下午看過頁後說的，還沒套進規劃）：元表放 `zzz/.aos/.meta/`、元介面＝`.aos/.meta`、`.aos` 內部怎麼擺沒差（decl 宣稱就好）、「介面的介面」沒啥意義；問了能不能套 JSON Schema、Lua 有沒有類似 class 的做法。這會改規劃第 5、8 節與 Q1、Q18。
 2. 之前就在等的（照舊）：別人存檔裡的 hook／tools 一起來就照用；沒在跑時工具放哪；第八、九輪【擬】；第一個 bob 要不要改用 agent-sock-1202；goal 上限要不要連 shell 繞過也擋。
 3. agent-sock-1202：第四次審查其餘的低、第五次審查的低 6 還沒修（要修先問）；`away=` 沒做；`real.py`／`real2.py` 沒補跑（公司 proxy 今天列的是 deepseek 系列，`chatgpt-gpt-6-luna` 在不在沒查）；舊總覽頁 Q6zYR42DPmrLBoktboTgAi 的 tmux `alt-agent-sock` 已不在。
 
