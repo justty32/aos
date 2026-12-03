@@ -1025,3 +1025,11 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 16:47 push 完（56 個 commit，到 HANDOFF 那條為止）。16:5x 第九輪回來：g 的修正合回、鑰匙接 llm、掃到並修「具名管道讓 agent 卡死」；我重跑 run.py（190 項 OK）。17:00 後交件。**新的一題要使用者定**：別人放的存檔裡的 hook、tools 光起就會照用（hook 會跑它寫的程式）——我的推薦：存檔帶來的 hook 與加的 tools，如果存檔不是這支行程自己寫的（照中 4 的判斷法），起來時先停用並在 stderr 列出來，要 `hook enable`／`tools enable` 或 `--trust-save` 才用（【擬】，沒做）。
 - 17:0x 第九輪交 4f3307af8a（17:00 後交的，沒趕上 16:47 的 push，留本機）。總覽頁改成第九輪內容、重發同一網址（Updated）。HANDOFF 的程式現況與「下次開工先做」改成最新。背景沒有 agent 在跑。等使用者下班後看總覽頁回話。
 - 17:05 使用者（逐字）：「今天先到這邊，我要關機下班了，弄一弄就push，我要回家繼續」→ 中文版知識庫查過沒過期；總覽頁源檔進 repo（docs/overview.html）；HANDOFF 改成 17:05 收工這條（加回家那台要知道的）；push。公司機的 ~/.aos/scratch、tmux alt-agent-sock、localhost:4000 家裡都沒有。
+
+## 2026-12-03 早上（公司）：pull
+
+- 08:0x 使用者（逐字）：「早上好，新的一天，整理一下，然後git pull，我要compact後開啟新的一天的任務」。我現在是 Opus 5.5（使用者 /model 換的；commit 署名跟著換）。
+- pull 了家機 3 個 commit（ff 到 528a1d110）：第十輪 `74a5289e7`（修第四次審查中 1～3、低 1、8、9、13；中 1＝Python 3.13 以上停下時會刪工作區的 `./sock`）、main 筆記「2026-12-02 晚」、HANDOFF 換成家機 22:5x 那條。家機那晚是 main 自己做（「開工，但我們自己來」），第四次審查（第七～九輪：高 0 中 3 低 14）、第五次審查（第十輪：高 0 中 0 低 6，沒修）。
+- 公司這台：`localhost:4000` 的 proxy 有開（今天列出的是 deepseek 系列；`chatgpt-gpt-6-luna` 還在不在沒查）；tmux `alt-agent-sock` 已不在（昨天關機），要重發總覽頁得重開。
+- 沒動、不是我的：`wf/ws/eca-aos/eca-aos-kb/notes.md`、`eca-aos-templates/notes.md` 的未交改動（那兩條線自己的，11-25 前後）；repo 根的 `ls`（11-25 的 2 位元組檔，來路不明，刪要問使用者）。
+- **compact 後**：讀 HANDOFF（家機 22:5x 那條＋下面這節）→ 等使用者今天的任務。待他回的照 HANDOFF「下次開工先做」第 1 點（四件）；公司有 proxy，可補跑 `real.py`／`real2.py`（家機沒跑）。push 照舊 16:50。

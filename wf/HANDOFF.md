@@ -12,7 +12,7 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-02 22:5x 家機收工（main）——agent-sock-1202 修到第十輪；使用者「push。明天公司繼續」
+## 2026-12-02 22:5x 家機收工（main）——agent-sock-1202 修到第十輪；使用者「push。明天公司繼續」（12-03 早公司 pull 到這裡）
 
 **session 內授權**：
 - 使用者說「開工，但我們自己來」：這晚由 main 和它的子 agent 做，沒經 main-alt。是不是以後都這樣，他沒說。
@@ -30,6 +30,8 @@
 - **第五次審查**（fable，審第十輪的改動）：高 0、中 0、低 6，都沒修，列在 README 第十輪。
   - 模型能用 shell 跑 `use/goal resume`，繞過 goal 上限。
   - 存檔裡 hook 的 `timeout_s` 是 NaN 時，整個 agent 會卡死。這條屬於第四次審查還開著的低 2。
+
+**12-03 早公司（eca-aos，Opus 5.5）補記**：pull 到 528a1d110；公司 `localhost:4000` proxy 有開（模型清單有變，`chatgpt-gpt-6-luna` 還在不在沒查），可補跑 `real.py`／`real2.py`；發佈總覽頁用的 tmux `alt-agent-sock` 已不在，要重發得重開（`env -i`、`CLAUDE_CONFIG_DIR=~/.claude-alt`，cwd `~/.aos/scratch/agent-sock-1202/design/`，源檔在 repo `proto9/experiments/agent-sock-1202/docs/overview.html`，網址 Q6zYR42DPmrLBoktboTgAi）。repo 根的 `ls`（11-25 的 2 位元組檔）與 kb／templates 兩份筆記的未交改動不是 eca-aos 的，沒動。公司 push 16:50。
 
 **下次開工先做**
 
