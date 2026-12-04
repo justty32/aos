@@ -1,0 +1,11 @@
+{
+  "kernel-a01": { ".aos": { "table": "kernel" }, "exec": "exec it: K/exec <target> [args...] starts the target inside K and waits." },
+  "kernel-a02": {
+    ".aos": { "table": "kernel", "description": "A kernel that keeps a roster of what it runs. First fit kernel-a01." },
+    "exec": "exec it: same as kernel-a01.",
+    "procs": { ".aos": { "description": "read it: a roster. The names are not fixed. Every member fits proc-a01." } },
+    "procs_ctl": "exec it: K/procs_ctl kill <name> | add <name> <abs path>."
+  },
+  "proc-a01": { ".aos": { ".aos": { "proc": "read it: a link into /proc/<PID> of the running process." } } },
+  "agent-a01": { ".aos": { ".aos": { ".meta": { "call": "exec it: the agent's entry." } } } }
+}

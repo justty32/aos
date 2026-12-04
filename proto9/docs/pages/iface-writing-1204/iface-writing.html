@@ -1,0 +1,419 @@
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>介面寫法重新設計</title>
+<style>
+/* VOICE work：給一個人用手機慢慢讀的決策文件
+   IDEA 沿用下午那一頁（naming-1204）的外觀，讀起來是同一系列
+   PICTURE 介面樹本身（等寬字、自己橫向捲的框）
+   COLOUR 米白底、深墨字、一個藍、綠＝定、橘＝擬與待你定
+   TYPE 系統無襯線 + 系統等寬
+   LAYOUT 單欄 680px；手機左右 16px */
+:root { --bg:#f7f6f2; --fg:#1d232a; --muted:#5b6670; --line:#d5d2c8; --card:#ffffff; --accent:#1f6f8b; --ok:#2e7d4f; --wait:#b26a00; --code:#efece4; --ask:#fff6e8;
+  --sans:-apple-system, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --mono:ui-monospace, Menlo, Consolas, monospace; color-scheme: light }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#15191d; --fg:#e6e3dc; --muted:#9aa5ae; --line:#333b42; --card:#1d2328; --accent:#5fb3cf; --ok:#6cc08b; --wait:#e0a040; --code:#232a30; --ask:#2a2418; color-scheme: dark } }
+:root[data-theme="dark"] { --bg:#15191d; --fg:#e6e3dc; --muted:#9aa5ae; --line:#333b42; --card:#1d2328; --accent:#5fb3cf; --ok:#6cc08b; --wait:#e0a040; --code:#232a30; --ask:#2a2418; color-scheme: dark }
+* { box-sizing: border-box; min-width: 0 }
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 17px; line-height: 1.75; margin: 0; overflow-x: clip }
+.wrap { max-width: 680px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 24px; display: grid; gap: 10px }
+h1, h2, h3 { text-wrap: balance; line-height: 1.35; margin: 0 }
+h1 { font-size: 1.5rem }
+h2 { font-size: 1.25rem; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line) }
+h3 { font-size: 1.05rem; margin-top: 8px }
+p { margin: 0 }
+.sub { color: var(--muted); font-size: .9rem }
+.lead { border-left: 5px solid var(--accent); background: var(--card); padding: 12px 14px; border-radius: 0 6px 6px 0; display: grid; gap: 6px }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; display: grid; gap: 6px }
+.ask { background: var(--ask); border: 2px solid var(--wait); border-radius: 10px; padding: 14px; display: grid; gap: 10px }
+.ask h3 { margin: 0; font-size: 1.15rem }
+.opt { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 4px }
+.opt.rec { border: 2px solid var(--ok) }
+.opt b.n { font-size: 1.02rem }
+.why { font-weight: 600 }
+code, pre { font-family: var(--mono); font-size: .85em }
+code { background: var(--code); padding: 0 .3em; border-radius: 3px; overflow-wrap: anywhere }
+pre { background: var(--code); padding: 10px 12px; border-radius: 6px; overflow-x: auto; line-height: 1.5; margin: 4px 0; max-width: 100%; white-space: pre }
+pre code { background: none; padding: 0; overflow-wrap: normal; font-size: 1em }
+blockquote { margin: 0; padding: 8px 12px; border-left: 4px solid var(--wait); background: var(--card); border-radius: 0 6px 6px 0; overflow-wrap: anywhere }
+blockquote .lbl { display: block; font-size: .8rem; font-weight: 700; color: var(--wait); margin-bottom: 2px }
+ul, ol { margin: 0; padding-left: 1.3em }
+li + li { margin-top: 6px }
+.b { display: inline-block; font-size: .78rem; line-height: 1.5; padding: 0 .45em; border-radius: 4px; border: 1px solid currentColor; white-space: nowrap; font-weight: 600; vertical-align: .08em }
+.b-ok { color: var(--ok) } .b-wait { color: var(--wait) }
+.ni { color: var(--wait); font-weight: 700 }
+.k { display: block; font-size: .8rem; font-weight: 700; color: var(--muted) }
+.scroll { overflow-x: auto; max-width: 100% }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; line-height: 1.55 }
+th, td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top }
+th { color: var(--muted); font-weight: 600 }
+details { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px }
+details > summary { cursor: pointer; font-weight: 700; color: var(--accent) }
+details[open] > summary { margin-bottom: 8px }
+details > div { display: grid; gap: 8px }
+.foot { margin-top: 24px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: .85rem; overflow-wrap: anywhere }
+@media (max-width: 600px) { body { font-size: 18px } h1 { font-size: 1.4rem } pre { font-size: .78em } table { font-size: 13px } th, td { padding: 6px 4px }
+  .stack thead { display: none } .stack tr { display: grid; padding-block: 8px; border-bottom: 1px solid var(--line) } .stack td { border: 0; padding: 2px 0 } .stack td::before { content: attr(data-l); display: block; font-size: .8rem; font-weight: 700; color: var(--muted) } }
+</style>
+<div class="wrap" lang="zh-Hant">
+<h1>介面怎麼寫：重新設計（12-04 晚）</h1>
+<p class="sub">一頁看完。<span class="b b-ok">定</span>＝你裁過的；<span class="ni">【擬】</span>＝fable 或 main 的推論，還沒定。</p>
+
+<div class="lead">
+<p><b>題 2 你回「好」，定了。題 1 照你說的改成「介面自己在 <code>.aos</code> 裡說表名」，<a href="#q1">第 3 節</a>是做出來的樣子與實跑結果。要你回的只剩一件小事：<code>table</code> 這個名字要不要換。</b></p>
+<blockquote><span class="lbl">你 12-04 晚第 31 段</span>還是太醜...就不能kernel-a01的定義那邊，kernel-a01/.aos內說，他要用kernel當那個嗎</blockquote>
+<p>這是 fable 12-04 晚照你第 24～29 段，把「介面怎麼寫」重新設計的一版；表名那段照你第 31 段改。除了標「定」的，全部是【擬】。</p>
+<p class="sub">「實跑」指 repo 裡的原型 iface-tree-1204 照新做法改完後，在家機跑的結果：不用 kernel 的 115 項、接真 kernel（原型 kernel-first-1204）的 32 項，全過。</p>
+</div>
+
+<h2>1. 整套：七句話</h2>
+<div class="card"><ol>
+<li><b>介面是一棵有名字的 aoslua 樹</b>，資料夾、Lua table、JSON 檔都行；名字只是名字，序號之間沒有關係（第 24、26 段）。</li>
+<li><b>樹上有的成員，物件就一定要有；葉子的內容是給人看的說明</b>，檢查不讀它（第 25 段）。</li>
+<li><b><code>.aos</code> 是跳脫</b>：介面樹上每個節點的 <code>.aos/</code> 是那個節點自己的地方，不算進介面；唯一的例外是 <code>.aos/.aos/…</code>，表示物件自己的 <code>.aos/…</code> 一定要有（第 27、28 段，<span class="b b-ok">定</span>）。除了 <code>.aos</code> 沒有別的保留字。</li>
+<li><b>合不合＝介面樹上每個成員，照查找順序在物件上都找得到</b>（第 7 段，<span class="b b-ok">定</span>）：介面說了表名（例：<code>kernel</code>），物件的 <code>.aos/</code> 又擺了它，就去那裡找；沒擺就找物件本身，最後問 <code>.meta/index</code>。只看在不在。表名由介面自己說是 <a href="#q1">題 1</a> 照你第 31 段做的，細節<span class="ni">【擬】</span>。</li>
+<li><b>檔名結尾是 <code>.aif</code>＝這是一個文字說明檔；讀介面樹時當這四個字不存在</b>，<code>exec.aif</code> 講的是成員 <code>exec</code>（第 29 段）。</li>
+<li><b>講到別的介面</b>：給人看就寫在說明裡；要機器也查，就把那棵樹的葉子或整棵連進自己的樹。<b>名字不固定的成員</b>是另外一個介面；要機器逐個查，就讓那個介面自己可以被 call（可選，沒有東西會自動去 call）。</li>
+<li><b><code>.aos/decl</code> 是物件自己寫的那棵介面樹</b>，寫法一樣、沒有名字。物件說了就先照它說的用；想驗的人自己跑檢查；最後看做不做得到。</li>
+</ol>
+<p class="sub">第 2～4 條是核心，32 行 Lua（設計時 21 行，多的是讀表名）。第 5 條寫在資料夾的讀法裡，第 6、7 條不用程式。JSON Schema 不再是介面的定義本身（題 2，<span class="b b-ok">定</span>）。</p>
+</div>
+
+<h2>2. 例子</h2>
+<h3>四個介面的新寫法（資料夾）</h3>
+<pre>iface/
+├── kernel-a01/
+│   ├── .aos/table            一行 kernel：我的表叫 kernel
+│   └── exec.aif              說明：怎麼 exec、結束碼
+├── kernel-a02/
+│   ├── .aos/description      這個夾自己的說明：
+│   │                         會記名冊的 kernel；先滿足 kernel-a01
+│   ├── .aos/table            一行 kernel：跟 a01 同一張表
+│   ├── exec.aif -&gt; ../kernel-a01/exec.aif
+│   │                         把 a01 的那一樣連進來，機器就會一起查
+│   ├── procs -&gt; ../procs-a01 名冊：名字不固定，所以是另外一個介面
+│   └── procs_ctl.aif         說明：kill、add、結果碼
+├── procs-a01/                沒有固定的成員，樹上是空的
+│   └── .aos/
+│       ├── description       規矩用文字講：每個成員都要合 proc-a01
+│       └── .meta/call        可選：這個介面自己的檢查（12 行 sh）
+├── proc-a01/
+│   └── .aos/.aos/proc.aif    疊兩次＝物件的 .aos/proc 一定要有
+├── agent-a01/
+│   └── .aos/.aos/.meta/call.aif
+│                             物件的 .aos/.meta/call 一定要有
+└── iface/
+    └── aif-01.aif            「.aif 是什麼」這條規矩，自己也是一個介面</pre>
+<p class="sub">每個 <code>.aif</code> 裡是幾行英文說明，檢查不讀。<code>procs-a01</code>、<code>aif-01</code> 這兩個名字是 fable 起的。</p>
+
+<h3>物件怎麼合</h3>
+<p>純 aos 的 kernel：成員直接在物件上。</p>
+<pre>K/
+├── exec
+├── procs/alice/.aos/proc -&gt; /proc/4711
+└── procs_ctl</pre>
+<p>普通資料夾硬要當 kernel（第 1 段那種）：</p>
+<pre>~/proj/
+├── src/  README.md      原本就有的，不是我們的
+└── .aos/
+    └── kernel/
+        └── exec         kernel-a01 說它的表叫 kernel：有擺就去這裡找</pre>
+<div class="card">
+<p><b>實跑的結果</b>（<code>aos-fits &lt;物件&gt; &lt;介面名&gt;</code>：回 0 是合；回 1 是不合，一行一個原因）</p>
+<ul>
+<li><code>K</code> 對 kernel-a01、kernel-a02 都合，<code>K/procs/alice</code> 合 proc-a01。真的 kernel 與它起的 proc 也一樣。</li>
+<li><code>~/proj</code> 合 kernel-a01：kernel-a01 的 <code>.aos/table</code> 寫著 <code>kernel</code>，成員在 <code>.aos/kernel/</code> 找到（這個位置下面叫「表」）。表可以是指到一個真 kernel 的連結，<code>~/proj/.aos/kernel/exec /bin/true</code> 真的起得了東西。</li>
+<li><code>~/proj</code> 不合 kernel-a02，印 <code>.aos/kernel/procs: missing</code>、<code>.aos/kernel/procs_ctl: missing</code>。<code>.aos/kernel/</code> 擺齊三樣，就 a01、a02 兩個都合，不用擺兩份。</li>
+<li>擺了 <code>.aos/kernel/</code> 但裡面是空的：印 <code>.aos/kernel/exec: missing</code>。有擺就聽它，不退回去看物件本身。</li>
+<li>只擺了全名夾 <code>.aos/kernel-a01/exec</code>：不算表，照物件本身找，印 <code>exec: missing</code>。</li>
+<li>少了 <code>exec</code> 的東西不合 kernel-a02（<code>exec: missing</code>），因為 a01 的葉子連進來了。如果 a02 只在說明裡寫「先滿足 a01」，機器就不查這一樣。</li>
+<li>「要求在 <code>.aos/</code> 裡」的那種（下面叫字面要求；proc-a01、agent-a01 就是）不走表，永遠看物件自己的 <code>.aos/</code>：kernel 的 <code>add</code> 與 <code>aos-call</code> 本來就只看那裡。proc-a01、agent-a01 也沒寫表名，所以沒有表。</li>
+</ul></div>
+
+<h3>一個物件的 <code>.aos/decl</code></h3>
+<pre>K/.aos/decl -&gt; &lt;介面夾&gt;/kernel-a02
+      最小的 decl：一個連結，意思是「我就長 kernel-a02 那樣」
+
+K/.aos/decl/          或者自己寫一棵
+├── exec.aif -&gt; &lt;介面夾&gt;/kernel-a01/exec.aif
+│                     標準講過的就連過去，不重抄
+├── procs -&gt; &lt;介面夾&gt;/procs-a01
+├── procs_ctl.aif     自己的說明：kill、add 之外多一個 list
+└── notes.aif         標準沒有、我自己多的</pre>
+<div class="card"><ul>
+<li>對帳（物件對它自己說的）：<code>aos-fits K K/.aos/decl</code>。decl 寫了 <code>notes</code> 而物件沒有，就印 <code>notes: missing</code>。</li>
+<li>宣稱對標準（兩棵樹互比）：<code>aos-fits -i K/.aos/decl kernel-a02</code> → 合。</li>
+<li>decl 也能帶表名：普通資料夾寫 <code>X/.aos/decl/.aos/table</code>＝<code>kernel</code>，<code>aos-fits X X/.aos/decl</code> 就去 <code>X/.aos/kernel/</code> 對（實跑合）。兩棵樹互比時表名不算、不比。</li>
+<li>同一份寫成一個 JSON 檔也行（跳脫區是 key <code>.aos</code>）；decl 也可以只是一段文字，那就沒有東西給機器查，工具會提醒一句。</li>
+<li>不另外設「我合哪些介面」的名單。</li>
+</ul></div>
+
+<h2>3. 你回的兩題：題 1 照你說的做了、題 2 定了</h2>
+
+<div class="ask" id="q1">
+<h3>題 1：表名由介面自己說</h3>
+<blockquote><span class="lbl">你第 30 段</span>1. 不要用xxx/.aos/kernel-01，這太醜了，想辦法。</blockquote>
+<p class="sub">main 接著提：表還是 <code>X/.aos/kernel/</code>，表名＝介面名去掉最後那段編號。</p>
+<blockquote><span class="lbl">你第 31 段</span>還是太醜...就不能kernel-a01的定義那邊，kernel-a01/.aos內說，他要用kernel當那個嗎</blockquote>
+<p><b>可以，做好了。</b>方向是你的；細節與 <code>table</code> 這個字是 main 擬的<span class="ni">【擬】</span>。「去掉編號」與 <code>.aos/proc</code> 的特例都拿掉了。</p>
+<div class="opt"><b class="n">長這樣</b>
+<pre>iface/
+├── kernel-a01/
+│   ├── .aos/table        內容一行：kernel
+│   └── exec.aif
+└── kernel-a02/
+    ├── .aos/description
+    ├── .aos/table        內容一行：kernel
+    ├── exec.aif -&gt; ../kernel-a01/exec.aif
+    ├── procs -&gt; ../procs-a01
+    └── procs_ctl.aif</pre>
+<pre>~/proj/                   普通資料夾，要當 kernel
+├── src/  README.md
+└── .aos/
+    └── kernel/           名字照介面的 .aos/table
+        ├── exec
+        ├── procs/
+        └── procs_ctl</pre>
+<p class="sub">Lua 寫的介面：元表裡 <code>table = "kernel"</code>。JSON：<code>".aos": {"table": "kernel"}</code>。</p></div>
+<div class="opt"><b class="n">規則三句</b>
+<ol>
+<li>介面在自己最上層的 <code>.aos</code> 裡放 <code>table</code>，一行，就是表的名字。前後空白不算；空的、兩行、帶 <code>/</code>、<code>.</code>、<code>..</code> 算介面寫壞了。</li>
+<li>物件的 <code>.aos/</code> 有擺那個名字，介面的成員就都去那裡找，那裡沒有就是沒有；沒擺就看物件本身。早上定的查找順序不變。</li>
+<li>介面沒說表名，就沒有表。字面要求（<code>.aos/.aos/…</code>）照舊永遠看物件自己的 <code>.aos/</code>。</li>
+</ol></div>
+<p><b>實跑</b>（家機 12-04 晚，原型 iface-tree-1204；回 0 合、1 不合、2 介面寫壞）</p>
+<pre>$ aos-fits proj2 kernel-a01      # .aos/kernel/ 擺齊三樣
+-&gt; 0
+$ aos-fits proj2 kernel-a02
+-&gt; 0
+$ aos-fits proj kernel-a02       # .aos/kernel/ 只擺了 exec
+.aos/kernel/procs: missing
+.aos/kernel/procs_ctl: missing
+-&gt; 1
+$ aos-fits half kernel-a01       # 擺了空的 .aos/kernel/
+.aos/kernel/exec: missing
+-&gt; 1
+$ aos-fits cell ./i-proc         # 活 proc 對沒寫表名的 proc 介面
+-&gt; 0</pre>
+<p class="sub"><code>cell</code>：有 <code>ctl</code>、<code>state</code>、<code>.aos/proc -&gt; /proc/1</code>。<code>i-proc</code>：<code>ctl.aif</code>、<code>state.aif</code>＋字面 <code>.aos/.aos/proc.aif</code>，沒寫 <code>table</code>。拿掉字面那一項也合。真 kernel 起的 proc 也一樣。</p>
+<div class="opt"><b class="n">好處</b>
+<ul>
+<li>a01、a02 都寫 <code>kernel</code>，共用一張表。擺齊三樣，兩個都合，不用擺兩份。</li>
+<li>名字上不用立規矩：介面叫什麼都行，表名另外寫。</li>
+<li><code>.aos/proc</code> 不用特例：proc 類介面不寫表名，<code>.aos/proc</code> 就不會被當成表。</li>
+<li>用路徑指介面也一樣，命令列不用另外給名字。decl 也能帶表名，普通資料夾的 decl 對得了帳。</li>
+</ul></div>
+<div class="opt"><b class="n">代價</b>
+<ul>
+<li>介面的 <code>.aos/</code> 裡多一個有固定意思的名字。</li>
+<li>有擺表就要擺全：成員擺在最上層、<code>.aos/kernel/</code> 只放了 <code>exec</code> 的（daemon 現在就是這樣），不合 a02。這是早上已經裁的後果。</li>
+<li>同一張表裡，同名的成員只能有一個意思。</li>
+<li>作者把表名取成 <code>proc</code>、<code>description</code> 這種已有意思的名字，會把那個東西當成表（實跑，程式不擋）。</li>
+</ul></div>
+<p class="why">要你回：<code>table</code> 這個字要不要換？不回就先用它。</p>
+</div>
+
+<div class="card" id="q2">
+<h3>題 2：樹取代 schema <span class="b b-ok">定</span></h3>
+<blockquote><span class="lbl">你第 30 段</span>2.好</blockquote>
+<ul>
+<li>介面的定義就是一棵樹，取代 <code>schema.json</code>；東西叫回「介面」。</li>
+<li>位置與變數改成 <code>spec/iface/&lt;名&gt;/</code>、<code>AOS_IFACE</code>。</li>
+<li>JSON Schema 退成葉子內容的格式之一（也可以是某個介面自己的檢查會用的工具）。</li>
+</ul>
+<p class="sub">「可選的 <code>check</code> 換成『介面可以被 call』」這一項 main 轉述時漏了，不算在你的「好」裡，仍是<span class="ni">【擬】</span>。</p>
+</div>
+
+<h2>4. 跟你下班前看的那一頁不一樣的四處</h2>
+<div class="card"><ol>
+<li>那頁第 5 節寫「假名冊裡放一個文字檔會被 each 抓到。」新寫法沒有 <code>each</code>：只看佈局抓不到，要 call <code>procs-a01</code> 這個介面才抓得到。</li>
+<li>那頁第 6 節把「說明檔怎麼標自己是哪種格式（檔名必須叫 exec，不能靠副檔名）」列成還沒解的，已經被第 29 段的 <code>.aif</code> 解掉。</li>
+<li>那頁第 1 節的【擬】「名字發出去，內容就不能改；要改就發新號。」不採，因為 12-03 第 5 段「先不要管介面版本，我們連第一版都還沒出來呢。」</li>
+<li>那頁第 7 節等你回的兩題：<code>doc</code>／<code>needs</code>／<code>each</code> 那題你第 29 段等於答了，三個字都不進核心；「誰說了算」照 12-03 第 2 段定成小【擬】第 8 條。</li>
+</ol></div>
+
+<h2>5. 第 29 段每一句採哪個讀法</h2>
+<div class="card">
+<blockquote><span class="lbl">你的話</span>.aos撞在一起這塊已經解決</blockquote>
+<p><span class="k">採的讀法</span>照第 28 段，不動。附帶：葉子改叫 <code>proc.aif</code> 之後，<code>iface/proc-a01/.aos</code> 這個夾自己不再合 proc-a01（實跑）。</p>
+</div>
+<div class="card">
+<blockquote><span class="lbl">你的話</span>資料夾自己的說明沒地方放，那就放.aos</blockquote>
+<p><span class="k">採的讀法</span>放在那個節點的 <code>.aos/</code> 裡，檔名核心不管；建議叫 <code>description</code>，用你 11-28 自己的字（「我們倒是可以規定通用界面，比如.aos/description這類。」）。<code>.aos/</code> 還要放 <code>.aos/.aos/…</code> 與自己的檢查，所以得是夾。</p>
+<p><span class="k">沒採的後果</span><code>.aos</code> 本身當成一個文字檔：同一個節點就放不了字面要求。固定叫 <code>doc</code>：多一個保留字，打錯字沒人知道。</p>
+</div>
+<div class="card">
+<blockquote><span class="lbl">你的話</span>名字不固定的，這種就是另外弄一個介面做描述</blockquote>
+<p><span class="k">採的讀法</span><code>procs-a01</code>：樹是空的，規矩寫在它的說明裡；<code>kernel-a02/procs</code> 連過去。機器要逐個查，就 call 這個介面。</p>
+<p><span class="k">沒採的後果</span>核心認 <code>each</code>：見下一節。</p>
+</div>
+<div class="card">
+<blockquote><span class="lbl">你的話</span>如果副檔名是.aif，那這就是一個文字檔案，在解析的時候當這個副檔名不存在</blockquote>
+<p><span class="k">採的讀法</span>只在讀介面樹與 decl 時算。這條規矩自己寫成介面 <code>iface/aif-01</code>。<code>exec.aif</code> 與 <code>exec/</code> 並排是同一個成員；真的要一個叫 <code>x.aif</code> 的成員，寫 <code>x.aif.aif</code>（跟疊兩次同一招）。</p>
+<p><span class="k">沒採的後果</span>物件那邊也這樣讀：等於改掉整個循址，而且「有一份說明」不等於「有那個東西」。</p>
+</div>
+<div class="card">
+<blockquote><span class="lbl">你的話</span>套圈確實可以用隨意的文字</blockquote>
+<p><span class="k">採的讀法</span>照字面。只有文字的介面（例 <code>aif-01</code>）沒有東西給機器查，什麼都合，工具印一行提醒。</p>
+</div>
+<div class="card">
+<blockquote><span class="lbl">你的話</span>然後read/write/exec其實可以做為通用操作介面，不管任何aoslua物件都能存取。read/write就是寫入/讀取一串byte，exec就是給予一串byte讓他執行，具體的話就是後續再用介面規定</blockquote>
+<p><span class="k">採的讀法</span>說明用這三個字開頭（<code>exec it:</code>、<code>read it:</code>），人和 agent 一看就知道怎麼用；各種載體各自對上（檔案：讀、寫、執行；Lua：取、設、call）。檢查只用到「找得到」。</p>
+<p><span class="k">沒採的後果</span>把「這裡要能 exec」做進核心：核心得讀葉子、每種載體都得回答能不能 exec；你這句的結尾本來就是之後再用介面規定。</p>
+</div>
+
+<h2>6. 為什麼核心不認 <code>needs</code>／<code>each</code></h2>
+<p>fable 把「核心認」的做法也做出來比過。</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th></th><th>核心不認（採）</th><th>核心認（不採）</th></tr></thead>
+<tbody>
+<tr><td data-l="">核心</td><td data-l="不認（採）">21 行（加上讀表名之後 32 行）；物件不用列成員</td><td data-l="認（不採）">31 行；物件也得能列成員</td></tr>
+<tr><td data-l="">保留字</td><td data-l="不認（採）">只有 <code>.aos</code></td><td data-l="認（不採）">多兩個，名字要你起；打錯成 <code>eachh</code> 悄悄通過（實跑）</td></tr>
+<tr><td data-l="">假名冊（<code>procs/junk</code> 是文字檔）</td><td data-l="不認（採）">佈局抓不到；call <code>procs-a01</code> 抓得到</td><td data-l="認（不採）">抓得到</td></tr>
+<tr><td data-l="">成員是 <code>__index</code> 給的</td><td data-l="不認（採）">找得到（Lua 實跑；資料夾那一步還沒做）</td><td data-l="認（不採）"><code>each</code> 看不到，因為列不出來（實跑）</td></tr>
+<tr><td data-l="">普通資料夾加一張表</td><td data-l="不認（採）">一句話講完</td><td data-l="認（不採）"><code>needs</code> 指的那份介面該去哪張表找，說不清（實跑）</td></tr>
+<tr><td data-l="">你的原話</td><td data-l="不認（採）">第 24 段「在描述的時候，可以直接提說：你要先滿足a01」；第 29 段「另外弄一個介面做描述」</td><td data-l="認（不採）">兩句都沒有要核心多認字</td></tr>
+</tbody></table></div>
+<div class="card">
+<p><b>代價要講明：只跑佈局檢查，不再抓得到假名冊</b>，要另外 call <code>procs-a01</code>。另外，a01 以後要是長了新成員，a02 不會自動跟上，得自己再連一個。</p>
+</div>
+
+<h2>7. 洞：還在的與新的</h2>
+<div class="card">
+<p><span class="b b-ok">補了</span> F（沒照查找順序、Lua 不看 <code>__index</code>）、D1 前半與 D2（介面樹合自己）、D5、D6（Lua 的 key）、D7、G3（沒有 <code>needs</code> 了）、D8、G7（不開檔）、G1、G5、G6。D4 改成講明的行為，不算洞了。</p>
+<p class="sub">編號照家機複查報告的 D、F、G 節。</p>
+</div>
+<div class="card">
+<p><b>補一半或還在</b></p>
+<ul>
+<li>D3 補一半：<code>.aif</code> 只說「這是文字」，別的格式等別的介面來定。</li>
+<li>G4：只剩一個字會打錯：<code>.aos/.aos</code> 打成 <code>.aos/.aoss</code> 還是悄悄沒查（實跑）。</li>
+<li>D1 後半 <span class="b b-wait">還在</span>：佈局證明不了行為。殭屍的夾還是合 proc-a01（實跑）。照原則留給用的人，或介面自己的檢查。</li>
+<li>G2 <span class="b b-wait">還在</span>：<code>procs</code> 是普通檔也合 kernel-a02（佈局不分檔或夾）；call <code>procs-a01</code> 抓得到。</li>
+</ul></div>
+<div class="card">
+<p><b>新的洞</b></p>
+<ul>
+<li>假名冊只跑佈局抓不到；沒有東西會自動去 call 介面的檢查。</li>
+<li>寫不出「這個成員可有可無」。可有可無的那幾樣就是另一個介面（a01、a02 就是這樣分的）。</li>
+<li>普通資料夾的 decl 要對帳，得先知道表名：<span class="b b-ok">補了</span>，decl 自己帶 <code>table</code>。</li>
+<li>介面名是空字串、<code>.</code>、<code>..</code>：原本會把別的夾當介面，<span class="b b-ok">補了</span>，現在回 2。</li>
+<li>表是斷掉的連結，當作沒擺（退回物件本身，回 0）；表是普通檔則照「有擺就聽它」。</li>
+<li><code>x.aif</code> 與 <code>x.aif.aif/</code> 並排：後者底下要求的成員悄悄沒查。</li>
+<li>沒做或沒排：資料夾的 <code>.meta/index</code>；JSON 的讀檔是試驗用的（不認 <code>\u</code>）；Lua 介面帶自己的檢查（元表的 <code>__call</code>）沒試；舊 decl 底下的 <code>name</code>、<code>util/suffix</code>、<code>jsonpath</code> 搬去哪。</li>
+</ul></div>
+
+<div class="card">
+<p><b>表名的規則帶來的</b> <span class="ni">【擬】</span></p>
+<ul>
+<li>有擺表就聽表：成員擺在最上層、<code>.aos/kernel/</code> 只放了 <code>exec</code> 的物件，對 kernel-a02 印 <code>.aos/kernel/procs: missing</code>、<code>.aos/kernel/procs_ctl: missing</code>（實跑）。早上題 1 甲、題 2 甲「擺了就要擺全」就是這樣講的，不是新問題。</li>
+<li>同一張表裡同名的成員只能有一個意思。</li>
+<li>表名取成已有意思的名字：取 <code>proc</code>，活 proc 的 <code>.aos/proc</code> 被當成表，印 <code>.aos/proc/ctl: missing</code>、<code>.aos/proc/state: missing</code>；取 <code>description</code>，說明檔被當成表（都實跑）。程式只擋 <code>.aos</code>。</li>
+<li>工作區擺 <code>.aos/proc -&gt; 某隻 proc 的夾</code>，合 proc-a01：字面要求只看在不在（實跑）。真 kernel 的 <code>add</code> 會拒（實跑）。</li>
+</ul></div>
+
+<h2>8. 細節（可以收起來）</h2>
+<details><summary>核心 32 行 Lua 與三種載體</summary><div>
+<p>比設計多的是 <code>table_name</code>：讀介面最上層的表名、檢查寫得對不對。它不知道資料夾、Lua、JSON，只跟「載體」要動作：介面那邊四個（列成員、取成員、取跳脫區、讀一個葉子的文字——只用來讀 <code>table</code>），物件那邊兩個（取成員、取跳脫區）。<b>物件不用列成員，也不開檔。</b></p>
+<pre><code>local function fits(O, o, om, I, i, at, out, d)  -- members are looked for under o; literal parts in om, the object's own escape area
+  if i == nil then error("the interface has a member that cannot be opened: " .. at, 0) end
+  if d &gt; 100 then error("the interface is too deep at " .. at .. " (it loops?)", 0) end
+  for _, name in ipairs(I.list(i)) do
+    local c = O.get(o, name)
+    if c == nil then out[#out + 1] = at .. name .. ": missing"
+    else fits(O, c, O.meta(c), I, I.get(i, name), at .. name .. "/", out, d + 1) end
+  end
+  local m = I.meta(i)
+  local lit = m ~= nil and I.get(m, ".aos") or nil
+  if lit == nil then return end
+  at = d == 0 and "" or at                       -- at the top, literal parts are about the object itself, table or not
+  if om == nil then out[#out + 1] = at .. ".aos: missing"
+  else fits(O, om, O.meta(om), I, lit, at .. ".aos/", out, d + 1) end
+end
+
+local function table_name(I, i)                  -- the name the interface gives its table (its top escape area), or nil
+  local m = i ~= nil and I.meta(i) or nil
+  local n = m ~= nil and I.get(m, "table") or nil
+  if n == nil then return nil end
+  local s = I.text(n)
+  s = type(s) == "string" and s:match("^%s*(.-)%s*$") or nil
+  if s == nil or s == "" or s == "." or s == ".." or s == ".aos" or s:find("[/\r\n]") then
+    error("the interface's table name is not one plain name (one line, no '/', not '.', '..', '.aos')", 0)
+  end
+  return s
+end
+
+return function(O, o, I, i, tree)                -- list of reasons; empty = fits. tree: o is an interface tree too (no table)
+  local out, om, T = {}, O.meta(o), table_name(I, i)
+  local t = T and not tree and om and O.get(om, T)   -- lookup order, step 1: the object placed .aos/&lt;table&gt;
+  fits(O, t or o, om, I, i, t and ".aos/" .. T .. "/" or "", out, 0)   -- ... so its members are looked for there
+  return out
+end</code></pre>
+<div class="scroll"><table class="stack">
+<thead><tr><th>載體</th><th>成員</th><th>跳脫區</th><th>備註</th></tr></thead>
+<tbody>
+<tr><td data-l="載體">資料夾</td><td data-l="成員">路徑走得到就算在；不開檔，所以權限 000 與具名管道都沒事</td><td data-l="跳脫區"><code>.aos</code></td><td data-l="備註">當介面讀時去掉 <code>.aif</code>；當物件讀時不去。表名是 <code>.aos/table</code> 文字檔</td></tr>
+<tr><td data-l="載體">Lua table</td><td data-l="成員">字串 key；物件那邊走一般索引，所以 <code>__index</code> 算數</td><td data-l="跳脫區">元表</td><td data-l="備註"><code>.meta/x</code> 就是元表的 <code>__x</code>；表名是元表的 <code>table</code></td></tr>
+<tr><td data-l="載體">JSON 檔（另有試驗用的讀檔）</td><td data-l="成員">key；<code>null</code> 當沒有</td><td data-l="跳脫區">key <code>.aos</code></td><td data-l="備註">位址 <code>檔.json#/成員/…</code>，照 proto9 第 9 條（定）；表名是 <code>.aos</code> 裡的 <code>table</code></td></tr>
+</tbody></table></div>
+<p class="sub">指令 <code>aos-fits</code> 連三種載體共 168 行。</p>
+<p>一次檢查約 5 毫秒（資料夾寫的介面，多半花在叫 <code>ls</code>）、約 1 毫秒（Lua 寫的介面）。12-03 那條「整棵轉 JSON 再用 jsonschema 驗」是 150～250 毫秒。</p>
+</div></details>
+
+<details><summary>12 條小【擬】（你不回就照這樣）</summary><div>
+<p><b>第一批：寫法</b></p>
+<ol>
+<li>節點自己的說明放它的 <code>.aos/description</code>；物件自己的說明也放 <code>X/.aos/description</code>。核心不認這個字，名字隨你改。</li>
+<li><code>.aif</code> 只在讀介面樹與 decl 時算，物件那邊不算。真的要一個叫 <code>x.aif</code> 的成員，寫 <code>x.aif.aif</code>。</li>
+<li>說明用 <code>read it:</code>、<code>write it:</code>、<code>exec it:</code> 開頭。只是習慣，沒有程式會讀。</li>
+</ol>
+<p><b>第二批：查找</b></p>
+<ol start="4">
+<li>查找的第一步只用在最上層；巢狀節點的 <code>table</code> 不看。介面沒說表名就沒有這一步。</li>
+<li>「要求在 <code>.aos/</code> 裡」的那種（<code>.aos/.aos/…</code>）永遠看物件自己的 <code>.aos/</code>，不走表。所以 proc-a01、agent-a01 不能靠擺一張表來合。</li>
+<li>只看在不在：不分檔或夾、不讀內容、不看能不能執行。要更嚴，就寫進那個介面自己的檢查。</li>
+</ol>
+<p><b>第三批：decl 與誰說了算</b></p>
+<ol start="7">
+<li><code>.aos/decl</code> 用介面樹同一種寫法；資料夾、JSON 檔、一個連結、一段文字都行。不另外設「我合哪些介面」的名單。</li>
+<li>誰說了算：物件可以說（寫 decl，或擺表）；aos 照它說的用，不先驗；想驗的人自己跑檢查；最後看找不找得到、做不做得到。</li>
+<li>介面自己的檢查，就是讓那個介面可以被 call：給它物件的位址，回 0 是合、1 是不合。可選；沒有任何東西會自動去 call。</li>
+</ol>
+<p><b>第四批：載體與其他</b></p>
+<ol start="10">
+<li>Lua：成員只認字串 key；跳脫區是元表；<code>.meta/x</code> 就是元表的 <code>__x</code>。JSON：跳脫區是 key <code>.aos</code>。</li>
+<li>進到檔裡面的位址一律寫 <code>檔#/成員/…</code>：JSON 照 proto9 第 9 條，Lua 檔比照。</li>
+<li>不設「可有可無的成員」的寫法：可有可無的那幾樣，就是另一個有名字的介面。<code>procs-a01</code>、<code>aif-01</code> 這兩個名字隨你改。</li>
+</ol>
+</div></details>
+
+<details><summary>跟現有裁定逐條對</summary><div>
+<div class="scroll"><table class="stack">
+<thead><tr><th>出處</th><th>內容</th><th>這份怎麼對</th></tr></thead>
+<tbody>
+<tr><td data-l="出處">12-04 第 7 段（定）</td><td data-l="內容">查找順序：先 <code>X/.aos/&lt;介面&gt;</code>，再物件本身，最後 <code>.meta/index</code></td><td data-l="怎麼對">照做，表名由介面在 <code>.aos/table</code> 說（題 1，你第 31 段的方向；細節【擬】）。只用在最上層；字面要求不走表【擬】。</td></tr>
+<tr><td data-l="出處">12-04 第 5、7 段（定）</td><td data-l="內容"><code>.aos/decl</code> 是宣告檔；丟掉「<code>decl/xxx</code> 在＝有」</td><td data-l="怎麼對">照做。格式＝介面樹同一種寫法【擬】。</td></tr>
+<tr><td data-l="出處">12-04 第 13 段（定）</td><td data-l="內容">資料夾被 call 只看 <code>.aos/.meta/call</code></td><td data-l="怎麼對">照做。介面自己的檢查就放這個位置；agent-a01 也因此不走表。</td></tr>
+<tr><td data-l="出處">12-04 第 24～28 段（28 定）</td><td data-l="內容">起名字；用樹描述；不一定是資料夾；<code>.aos</code> 是跳脫、疊兩次是字面</td><td data-l="怎麼對">照做；<code>.aos</code> 是唯一的保留字。</td></tr>
+<tr><td data-l="出處">12-03 第 2 段</td><td data-l="內容">「你可以宣告自己有，假裝自己實作了這些，那aos也會相信你，啊後續出事了你得自己擔」</td><td data-l="怎麼對">說了就先照用，不先驗。</td></tr>
+<tr><td data-l="出處">12-03 第 4 段</td><td data-l="內容">「zzz/.aos/裡面，想放啥都可以」</td><td data-l="怎麼對">所以跳脫區裡不再多保留名字。</td></tr>
+<tr><td data-l="出處">12-03 第 7 段「2.對的。」</td><td data-l="內容">日常走鴨子型別，檢查只在加入或對帳時跑</td><td data-l="怎麼對">照做：沒有任何地方會自動跑檢查。</td></tr>
+<tr><td data-l="出處">12-03 第 5 段</td><td data-l="內容">「先不要管介面版本，我們連第一版都還沒出來呢。」</td><td data-l="怎麼對">照做。「名字發出去，內容就不能改」不採。</td></tr>
+<tr><td data-l="出處">12-03 第 5 段與第 10 題（定）</td><td data-l="內容">「iface...改叫schema吧，然後可以配合json schema相關工具做檢查。」放 <code>spec/schema/aos/&lt;名&gt;/</code>、<code>AOS_SCHEMA</code>、可選的 <code>check</code></td><td data-l="怎麼對">題 2 你回「好」：樹取代，改回 <code>spec/iface/&lt;名&gt;/</code>、<code>AOS_IFACE</code>（<span class="b b-ok">定</span>）；<code>check</code> 換成介面可以被 call 仍【擬】。</td></tr>
+<tr><td data-l="出處">12-01 proto9 第 13、14 條（定）；12-03 第 5 段「然後.aos/agent, .aos/kernel，這兩個可以用。」</td><td data-l="內容">表放在 <code>.aos/kernel/</code>、<code>.aos/agent/</code></td><td data-l="怎麼對">不衝突：表還是 <code>.aos/kernel/</code>，名字由 kernel 介面自己的 <code>.aos/table</code> 說（題 1）。</td></tr>
+<tr><td data-l="出處">11-26 proto9 第 7 條（定）</td><td data-l="內容">說明放 <code>.aos/decl/aos/description</code></td><td data-l="怎麼對">這個位置屬於第 7 段丟掉的那一套。改放 <code>X/.aos/description</code>【擬】。</td></tr>
+<tr><td data-l="出處">11-25 concept 第 3 條（定）</td><td data-l="內容">「只要你能提供相關檔案佈局，並且檔案格式內容正確，可以在指定條件下存取(權限/一定時間內有響應)，那你就是那個東西。」</td><td data-l="怎麼對">佈局＝核心查的；格式與條件＝說明，加上介面自己的檢查。</td></tr>
+<tr><td data-l="出處">proto9 第 44 條（定）</td><td data-l="內容"><code>.in</code>、<code>.out</code> 副檔名的約定是一個介面</td><td data-l="怎麼對"><code>.aif</code> 是同一種東西。</td></tr>
+<tr><td data-l="出處">proto9 第 5、9 條（定）</td><td data-l="內容">宣告不限形狀；<code>#</code> 加 JSON Pointer</td><td data-l="怎麼對">decl 可以是夾、JSON 檔、連結、文字；Lua 檔比照【擬】。</td></tr>
+</tbody></table></div>
+</div></details>
+
+<h2>9. 像什麼</h2>
+<div class="card"><ul>
+<li><b>Go 的 interface</b>：有那些方法就算，不用寫 <code>implements</code>；內嵌別的 interface，就是這裡把別棵樹的葉子連進來。所以第 24 段問的不是 class 繼承。</li>
+<li><b>C 的 <code>.h</code></b>：介面樹只宣告、不實作；<code>exec.aif</code> 是函數原型上面那段註解。</li>
+<li><b>C++ 的 vtable</b>：<code>X/.aos/kernel/</code> 是普通資料夾為 kernel 介面準備的表（名字由介面說），「只是他們是數字，我們是文字」（第 1 段）。</li>
+<li><b>Lua</b>：<code>.aos</code> 是元表、查找第 ③ 步是 <code>__index</code>、能被 call 是 <code>__call</code>。</li>
+<li><b>JS 的原型物件</b>：介面本身就是一個普通物件，「它有的你都有」就合。</li>
+</ul></div>
+
+<p class="foot">來源：proto8/thinking/2026-12/04/介面寫法-1204.md（設計）、proto8/thinking/2026-12/04/介面寫法待定-1204.md（待定）、proto8/thinking/2026-12/04/aos底下與元表-1204.md（原話第 24～31 段）。</p>
+</div>

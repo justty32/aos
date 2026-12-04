@@ -1,0 +1,2 @@
+read it: a link into /proc/<PID> of the running process.
+It counts only if it resolves and that process is not a zombie (state in .aos/proc/stat is not Z).

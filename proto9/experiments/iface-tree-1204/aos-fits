@@ -1,50 +1,168 @@
 #!/usr/bin/env lua5.4
--- aos-fits: does an object fit an interface? Two carriers (folders, Lua tables) around the one check in fits.lua.
---[[ usage: aos-fits <object> <iface>
-Each side is a path: a folder or file, or FILE.lua[/member/...] = the table that Lua file returns
-(then members by name). Folder carrier: members = entries except .aos, escape area = the .aos folder,
-a member exists if its path opens (links followed). Lua carrier: members = the table's raw keys,
-escape area = its metatable. Prints one line per reason. Exit 0 fits, 1 does not, 2 usage. ]]
-package.path = (arg[0]:match("^(.*/)") or "./") .. "?.lua;" .. package.path
+-- aos-fits: does an object fit an interface? Three carriers (folders, Lua tables, JSON files) around the one check in fits.lua.
+--[[ usage: aos-fits [-i] <object> <iface>
+<object>: a path (folder or file); or FILE.lua#[/member/...] (inside the table that Lua file returns);
+          or FILE.json#[/member/...] (inside that JSON file).
+<iface>:  a bare name = the tree iface/<name> next to this program; or an address (same forms as <object>).
+A bare name must not be empty, "." or ".." (exit 2).
+The table: an interface may name one in its top escape area (folders: <iface>/.aos/table, a text file whose one
+line is the name; Lua: the metatable's table; JSON: ".aos": {"table": ...}). If it does and the object's escape
+area holds that name, members are looked for there (lookup order, step 1; what is not there is missing);
+otherwise on the object itself. No table name, no table. A bad name (empty, ".", "..", ".aos", a "/", two lines,
+not a string) is a broken interface (exit 2).
+Folders: a member exists if its path resolves (links followed; nothing is opened for reading). The escape
+area is .aos. Read as an interface, NAME.aif is the member NAME (a text file for people).
+Lua tables: members are string keys (__index counts on objects); the escape area is the metatable, and
+.meta/NAME in it is the metatable's __NAME. JSON: members are keys; the escape area is the key ".aos".
+-i: read <object> as an interface tree too (does that tree ask for everything <iface> asks for); tables are
+    not used or compared there.
+Prints one reason per line. Exit 0 fits, 1 does not, 2 usage or a broken interface. ]]
+local HERE = arg[0]:match("^(.*/)") or "./"
+package.path = HERE .. "?.lua;" .. package.path
 local check = require("fits")
 
-local F = {}                                       -- folders: a node is a path
-function F.get(p, name)
-  local c = p .. "/" .. name
-  local f = io.open(c)                             -- opens files and folders; fails on a broken link
-  if f then f:close() return c end
+-- folders
+local function kind(p)                             -- "dir", "other" (there, not a folder) or nil
+  local f, _, e = io.open(p .. "/.")               -- never opens a pipe; needs no read permission on a file
+  if f then f:close() return "dir" end
+  if e == 20 then return "other" end               -- ENOTDIR
 end
-function F.list(p)
-  local h, t = io.popen("LC_ALL=C ls -A '" .. p:gsub("'", "'\\''") .. "/' 2>/dev/null"), {}
-  for n in h:lines() do if n ~= ".aos" then t[#t + 1] = n end end
+local function child(p, name)
+  if type(name) ~= "string" or name == "" or name == "." or name == ".." or name:find("/", 1, true) then return nil end
+  local c = p .. "/" .. name
+  return kind(p) == "dir" and kind(c) and c or nil
+end
+local F = { get = child }                          -- as objects: a node is a path
+function F.meta(p) return child(p, ".aos") end
+local FI = { meta = F.meta }                       -- as interfaces: NAME.aif is the member NAME
+function FI.get(p, name) return child(p, name) or child(p, name .. ".aif") end
+function FI.text(p)                                -- read one leaf (only "table" is ever read): at most 4 KiB
+  local f = io.open(p, "rb")
+  local s = f and f:read(4096)
+  if f then f:close() end
+  return s
+end
+function FI.list(p)
+  local h, t, seen = io.popen("LC_ALL=C ls -A '" .. p:gsub("'", "'\\''") .. "/' 2>/dev/null"), {}, { [""] = true, [".aos"] = true }
+  for n in h:lines() do
+    n = n:gsub("%.aif$", "", 1)
+    if not seen[n] then seen[n] = true t[#t + 1] = n end
+  end
   h:close()
   return t
 end
-function F.meta(p) return F.get(p, ".aos") end
 
-local L = {}                                       -- Lua tables: a node is any value; only tables have members
-function L.get(t, name) if type(t) == "table" then return rawget(t, name) end end
-function L.list(t)
+-- Lua tables
+local L, VIEW, metas = {}, {}, setmetatable({}, { __mode = "k" })
+function L.get(t, name)                            -- as objects: a node is any value; only tables have members
+  if type(name) ~= "string" or name == ".aos" then return nil end
+  if getmetatable(t) == VIEW then return rawget(t.of, "__" .. name) end   -- .meta/call is __call, .meta/index is __index, ...
+  if type(t) ~= "table" then return nil end
+  if name == ".meta" and metas[t] and rawget(t, name) == nil then return setmetatable({ of = t }, VIEW) end
+  local ok, v = pcall(function() return t[name] end)   -- not rawget: __index is the last step of the lookup order
+  if ok then return v end
+end
+function L.meta(t)
+  local m = type(t) == "table" and getmetatable(t) or nil
+  if type(m) == "table" and m ~= VIEW then metas[m] = true return m end
+end
+local function keys(t)                             -- string keys only, sorted; never ".aos"
   local k = {}
-  if type(t) == "table" then for n in next, t do k[#k + 1] = n end end
-  table.sort(k, function(a, b) return tostring(a) < tostring(b) end)
+  if type(t) == "table" then
+    for n in next, t do if type(n) == "string" and n ~= ".aos" then k[#k + 1] = n end end
+  end
+  table.sort(k)
   return k
 end
-function L.meta(t) if type(t) == "table" then return getmetatable(t) end end
+local function str(v) if type(v) == "string" then return v end end
+local LI = { list = keys, text = str }             -- as interfaces: raw string keys
+function LI.get(t, name) if type(t) == "table" then return rawget(t, name) end end
+function LI.meta(t) if type(t) == "table" then return getmetatable(t) end end
 
-local function open(a)                             -- -> carrier, node (node nil = cannot open)
-  local file, rest = (a .. "/"):match("^(.-%.lua)(/.*)$")
-  if not file then return F, io.open(a) and a end
-  local ok, n = pcall(dofile, file)
-  if not ok then io.stderr:write("aos-fits: ", tostring(n), "\n") return L, nil end
-  for name in rest:gmatch("[^/]+") do n = L.get(n, name) end
-  return L, n
+-- JSON files (one carrier for both sides: no metatable there, so the escape area is the key ".aos")
+local J = { list = keys, text = str }
+function J.get(t, name) if type(t) == "table" and type(name) == "string" then return t[name] end end
+function J.meta(t) if type(t) == "table" then return t[".aos"] end end
+local function json(s)                             -- a small reader, enough for this trial (no \u escapes; null = absent)
+  local i, value = 1, nil
+  local function ws() i = s:find("%S", i) or #s + 1 end
+  local function str()
+    local out, j = {}, i + 1
+    while true do
+      local c = s:sub(j, j)
+      if c == "" then error("bad JSON: a string does not end", 0) end
+      if c == '"' then i = j + 1 return table.concat(out) end
+      if c == "\\" then j = j + 1 c = ({ n = "\n", t = "\t", r = "\r" })[s:sub(j, j)] or s:sub(j, j) end
+      out[#out + 1], j = c, j + 1
+    end
+  end
+  function value()
+    ws()
+    local c = s:sub(i, i)
+    if c == '"' then return str() end
+    if c == "{" or c == "[" then
+      local t, n, close = {}, 0, c == "{" and "}" or "]"
+      i = i + 1 ws()
+      if s:sub(i, i) == close then i = i + 1 return t end
+      while true do
+        local k
+        if c == "{" then ws() k = str() ws() i = i + 1 else n = n + 1 k = n end
+        t[k] = value() ws()
+        local sep = s:sub(i, i)
+        i = i + 1
+        if sep == close then return t end
+        if sep ~= "," then error("bad JSON near byte " .. i, 0) end
+      end
+    end
+    local w = s:match("^[%w%.%+%-]+", i) or error("bad JSON near byte " .. i, 0)
+    i = i + #w
+    if w == "true" then return true elseif w == "false" then return false elseif w == "null" then return nil end
+    return tonumber(w) or error("bad JSON near byte " .. i, 0)
+  end
+  return value()
 end
 
-if #arg ~= 2 then io.stderr:write("usage: aos-fits <object> <iface>\n") os.exit(2) end
-local O, o = open(arg[1])
-local I, i = open(arg[2])
-if o == nil or i == nil then io.stderr:write("aos-fits: cannot open ", o == nil and arg[1] or arg[2], "\n") os.exit(2) end
-local out = check(O, o, I, i)
+local function as_object(C)                        -- read an interface tree as the object it describes
+  return { get = C.get, meta = function(n) local m = C.meta(n) return m ~= nil and C.get(m, ".aos") or nil end }
+end
+
+local function open(a, as_iface)                   -- -> carrier, node (node nil = cannot open)
+  local file, inside = a:match("^(.-%.lua)#(.*)$")
+  local C, root = as_iface and LI or L, nil
+  if file then
+    local ok, v = pcall(dofile, file)
+    if not ok then io.stderr:write("aos-fits: ", tostring(v), "\n") return C, nil end
+    root = v
+  else
+    file, inside = a:match("^(.-%.json)#(.*)$")
+    if not file then return as_iface and FI or F, kind(a) and a end
+    local f = io.open(file, "rb")
+    local ok, v = pcall(json, f and f:read("a") or "")
+    if f then f:close() end
+    if not ok then io.stderr:write("aos-fits: ", file, ": ", tostring(v), "\n") return J, nil end
+    C, root = J, v
+  end
+  for name in inside:gmatch("[^/]+") do root = (C == J and J or LI).get(root, name) end
+  return C, root
+end
+
+local both = arg[1] == "-i"
+if both then table.remove(arg, 1) end
+if #arg ~= 2 then io.stderr:write("usage: aos-fits [-i] <object> <iface>\n") os.exit(2) end
+local a2 = arg[2]
+if not a2:find("[/#]") then                        -- a bare name: the tree lives in iface/ next to this program
+  if a2 == "" or a2 == "." or a2 == ".." then io.stderr:write("aos-fits: not a valid interface name: '", a2, "'\n") os.exit(2) end
+  a2 = HERE .. "iface/" .. a2
+  if not kind(a2) and kind(a2 .. ".aif") then a2 = a2 .. ".aif" end
+end
+local O, o = open(arg[1], both)
+local I, i = open(a2, true)
+if o == nil or i == nil then io.stderr:write("aos-fits: cannot open ", o == nil and arg[1] or a2, "\n") os.exit(2) end
+if both then O = as_object(O) end
+local ok, out = pcall(check, O, o, I, i, both)
+if not ok then io.stderr:write("aos-fits: ", tostring(out), "\n") os.exit(2) end
+if #I.list(i) == 0 and not (I.meta(i) ~= nil and I.get(I.meta(i), ".aos")) then
+  io.stderr:write("aos-fits: note: this interface asks for no members (text only); nothing was checked\n")
+end
 for _, r in ipairs(out) do print(r) end
 os.exit(#out == 0 and 0 or 1)

@@ -1,0 +1,1 @@
+exec the folder: aos-call <folder> [args...] runs <folder>/.aos/.meta/call. This is the agent's entry.

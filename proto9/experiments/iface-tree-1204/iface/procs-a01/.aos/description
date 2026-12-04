@@ -1,0 +1,3 @@
+read it (a folder): a roster, one member per live proc, under the name it was given.
+The names are not fixed. Every member fits proc-a01.
+To have a machine check that, call this interface with the roster: 0 fits, 1 does not.

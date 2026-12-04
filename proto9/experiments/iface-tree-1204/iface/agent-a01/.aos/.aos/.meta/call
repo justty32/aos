@@ -1,4 +1,0 @@
-# .aos/.meta/call
-
-The agent's entry: must be executable (a program, a script with #!, or a link to one).
-`aos-call <agent folder> [args...]` runs it with argv[0] = "<agent folder>/.aos/.meta/call".

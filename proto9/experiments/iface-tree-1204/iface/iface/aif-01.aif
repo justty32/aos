@@ -1,0 +1,2 @@
+A file whose name ends in .aif is a text file for people. When an interface tree is read, the ending is
+dropped: exec.aif describes the member exec. A member really named x.aif is written x.aif.aif.

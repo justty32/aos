@@ -1,5 +1,0 @@
-# exec
-
-A kernel's `exec`: must be an executable file in the kernel's folder.
-Run it as `K/exec <target> [args...]`: starts the target inside K and waits for it.
-Exit code: the target's own; 126 / 127 = cannot call / not found; 125 = the kernel is not answering.

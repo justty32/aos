@@ -1,0 +1,2 @@
+exec it: K/exec <target> [args...] starts the target inside K and waits for it.
+Result: the target's exit code; 126 / 127 = cannot call / not found; 125 = the kernel is not answering.

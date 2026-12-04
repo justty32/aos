@@ -1,0 +1,12 @@
+#!/bin/sh
+# procs-a01's own check (optional; nothing runs it unless someone calls this interface).
+# usage: <this> <a roster>; exit 0 fits, 1 does not (reasons on stdout).
+F=$(dirname "$0")/../../../../aos-fits; r=0
+[ -d "$1" ] || { echo "not a folder"; exit 1; }
+for c in "$1"/* "$1"/.[!.]*; do
+  [ -e "$c" ] || [ -L "$c" ] || continue
+  [ "${c##*/}" = .aos ] && continue
+  out=$("$F" "$c" proc-a01) && continue
+  r=1; printf '%s\n' "$out" | while IFS= read -r l; do printf '%s: %s\n' "${c##*/}" "$l"; done
+done
+exit $r
