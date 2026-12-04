@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>aos 第一版：介面與行為</title>
+<style>
+/* 抄自 brainstorm.html，刪掉用不到的 */
+:root { --bg:#f7f6f2; --fg:#1d232a; --muted:#5b6670; --line:#d5d2c8; --card:#ffffff; --accent:#1f6f8b; --ok:#2e7d4f; --wait:#b26a00; --no:#b3261e; --code:#efece4;
+  --sans:-apple-system, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --mono:ui-monospace, Menlo, Consolas, monospace; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#15191d; --fg:#e6e3dc; --muted:#9aa5ae; --line:#333b42; --card:#1d2328; --accent:#5fb3cf; --ok:#6cc08b; --wait:#e0a040; --no:#f0857c; --code:#232a30; color-scheme: dark } }
+:root[data-theme="dark"] { --bg:#15191d; --fg:#e6e3dc; --muted:#9aa5ae; --line:#333b42; --card:#1d2328; --accent:#5fb3cf; --ok:#6cc08b; --wait:#e0a040; --no:#f0857c; --code:#232a30; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 16px; line-height: 1.7; margin: 0 }
+.wrap { max-width: 720px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 24px; display: grid; gap: 8px; min-width: 0 }
+.wrap > * { min-width: 0 }
+h1, h2, h3 { text-wrap: balance; line-height: 1.35; margin: 0 }
+h1 { font-size: 1.6rem }
+h2 { font-size: 1.25rem; margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--line) }
+h3 { font-size: 1rem; margin-top: 12px }
+p { margin: 0 }
+.sub { color: var(--muted); font-size: .875rem }
+.lead { border-left: 5px solid var(--accent); background: var(--card); padding: 12px 14px; border-radius: 0 6px 6px 0; display: grid; gap: 6px }
+.say { font-weight: 700 }
+code, pre { font-family: var(--mono); font-size: .85em }
+code { background: var(--code); padding: 0 .3em; border-radius: 3px; overflow-wrap: anywhere }
+pre { background: var(--code); padding: 10px 12px; border-radius: 6px; overflow-x: auto; line-height: 1.5; margin: 6px 0 }
+pre code { background: none; padding: 0 }
+blockquote { margin: 0; padding: 4px 10px; border-left: 3px solid var(--line); color: var(--muted) }
+figure { margin: 8px 0 4px; display: grid; gap: 4px }
+figure svg { width: 100%; height: auto; display: block }
+figcaption { color: var(--muted); font-size: .85rem }
+ul, ol { margin: 0; padding-left: 1.3em }
+li + li { margin-top: 4px }
+.tbl { overflow-x: auto }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; font-variant-numeric: tabular-nums }
+th, td { border-bottom: 1px solid var(--line); padding: 5px 6px; text-align: left; vertical-align: top }
+th { color: var(--muted); font-weight: 600 }
+.b { display: inline-block; font-size: .78rem; line-height: 1.5; padding: 0 .45em; border-radius: 4px; border: 1px solid currentColor; white-space: nowrap; font-weight: 600; vertical-align: .08em }
+.b-ok { color: var(--ok) } .b-wait { color: var(--wait) }
+.foot { margin-top: 28px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: .85rem }
+table.mini { font-size: .84rem }
+table.mini td:first-child, table.full td:first-child { font-weight: 600 }
+@media (max-width: 600px) {
+  table.full, table.full tbody, table.full tr, table.full td { display: block; width: auto }
+  table.full thead { display: none }
+  table.full tr { border-bottom: 1px solid var(--line); padding: 6px 0 }
+  table.full td { border: 0; padding: 2px 0 }
+  table.full td + td::before { content: attr(data-h) "："; color: var(--muted); font-weight: 600 }
+}
+svg .bx { fill: var(--card); stroke: var(--line); stroke-width: 1.2 }
+svg .bxa { fill: var(--card); stroke: var(--accent); stroke-width: 1.5 }
+svg .t { fill: var(--fg); font-size: 13px; font-family: var(--sans) }
+svg .tb { fill: var(--fg); font-size: 14px; font-weight: 700; font-family: var(--sans) }
+svg .m { fill: var(--muted); font-size: 12px; font-family: var(--sans) }
+svg .ac { fill: var(--accent) } svg .no { fill: var(--no) } svg .wt { fill: var(--wait) }
+svg .ln { stroke: var(--muted); stroke-width: 1.4; fill: none }
+svg .lna { stroke: var(--accent); stroke-width: 1.6; fill: none }
+svg .ring-k { fill: none; stroke: var(--no); stroke-width: 1.8; stroke-dasharray: 6 4 }
+svg .ring-a { fill: none; stroke: var(--wait); stroke-width: 1.8; stroke-dasharray: 6 4 }
+svg .dash { stroke-dasharray: 4 3 }
+svg .hd { fill: var(--muted) } svg .hda { fill: var(--accent) }
+.nav { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .9rem }
+.nav a { color: var(--accent) }
+</style></head>
+<body><main class="wrap">
+
+<h1>aos 第一版：介面與行為</h1>
+<p class="sub">2026-12-04 · 原型在 <code>proto9/experiments/kernel-first-1204/</code>、<code>agent-first-1204/</code> · 規格 <code>proto8/thinking/2026-12/04/kernel與proc第一版-1204.md</code></p>
+<div class="lead">
+<p class="say">能起、能 kill，就這樣。kernel 三支小程式：<code>aos-call</code> 55 行、<code>aos-kernel</code> 248 行、<code>aos-kclient</code> 43 行；agent 另外一支 <code>aos-here</code> 49 行依 cwd 找。</p>
+<blockquote>沒意見，總之先做，做完最後我就看他的界面和他的相關行為<br>重點在於極輕量、單純，KISS原則</blockquote>
+<p class="sub">標記：<span class="b b-ok">定</span> 你裁定過的（附段數）　<span class="b b-wait">【擬】</span> 先這樣做、你還沒點頭的。</p>
+<p class="nav">跳到：<a href="#iface">介面</a><a href="#pic">圖</a><a href="#act">行為</a><a href="#try">親手試</a><a href="#holes">已知的洞</a><a href="#wait">還等你的</a></p>
+</div>
+
+<h2 id="iface">1　介面</h2>
+<h3>kernel（<code>K</code>＝kernel 的夾）</h3>
+<div class="tbl"><table class="mini">
+<thead><tr><th>成員</th><th>怎麼用</th><th>回什麼</th><th></th></tr></thead>
+<tbody>
+<tr><td><code>exec</code>（必須）</td><td><code>K/exec 目標 [參數…]</code>：在 K 裡起一隻，等它結束</td><td>它的退出碼（被訊號收掉＝128＋訊號）；126／127 不能 call／找不到；125 kernel 沒在答</td><td><span class="b b-ok">定 15</span></td></tr>
+<tr><td><code>procs/</code>（可選）</td><td><code>ls K/procs</code>：名冊，只有活著的；K 起的是真夾，add 的是連結</td><td>—</td><td><span class="b b-ok">定 17</span></td></tr>
+<tr><td><code>procs_ctl kill</code>（可選）</td><td><code>K/procs_ctl kill 名</code>：現在就收，連它直接 call 出來的；是 kernel 就連底下一整棵</td><td>0 成了（名字不在也是 0）；1 被拒（這台圈不了）；2 寫錯；125 kernel 沒在答</td><td><span class="b b-ok">定 21</span> 結果碼 <span class="b b-wait">【擬】</span></td></tr>
+<tr><td><code>procs_ctl add</code>（可選）</td><td><code>K/procs_ctl add 名 絕對路徑</code>：把已經在跑、有 <code>.aos/proc</code> 的夾放進名冊（一條連結）</td><td>0；1 被拒（原因印在 stderr）；2；125</td><td><span class="b b-ok">定 17</span> 被 add＝同意被 kill；其餘 <span class="b b-wait">【擬】</span></td></tr>
+</tbody></table></div>
+
+<h3>proc（每一隻跑起來的）</h3>
+<div class="tbl"><table class="mini">
+<thead><tr><th>成員</th><th>怎麼用</th><th>回什麼</th><th></th></tr></thead>
+<tbody>
+<tr><td><code>.aos/proc</code>（必須）</td><td>連到 <code>/proc/&lt;PID&gt;</code>；算不算數＝走得進去、而且不是殭屍</td><td>—</td><td><span class="b b-ok">定 12-03、21</span></td></tr>
+<tr><td><code>ctl</code>、<code>state</code></td><td>那隻自己擺、自己答（範例 <code>samples/good-proc</code> 的 <code>ctl</code> 只認 <code>exit 碼</code>）</td><td>—</td><td><span class="b b-ok">定 第 7 段</span> 收哪些字 <span class="b b-wait">【擬】</span></td></tr>
+</tbody></table></div>
+
+<h3>agent（<code>S</code>＝原始碼夾如 <code>alice/</code>；<code>P</code>＝跑起來那隻的夾）　<span class="b b-wait">規劃還沒裁，全部【擬】</span></h3>
+<div class="tbl"><table class="mini">
+<thead><tr><th>成員</th><th>怎麼用</th><th>回什麼</th></tr></thead>
+<tbody>
+<tr><td>入口 <code>S/.aos/.meta/call</code></td><td><code>aos-call S</code> 直接起（自己擺 <code>P</code>）；<code>K/exec S</code> 經 kernel 起（<code>P</code>＝<code>K/procs/alice</code>）</td><td>跑到被停；SIGTERM＝143；被 kill＝137</td></tr>
+<tr><td><code>P/say 一句話</code></td><td>交一句話，不等</td><td>0 收下了（不是做完了）；2 用法錯；3 沒在跑</td></tr>
+<tr><td><code>P/ask 一句話</code></td><td>交一句話，等這一輪的回答</td><td>0 有回答；1 模型失敗；3 沒在跑；4 回答前它就結束了</td></tr>
+<tr><td><code>P/state</code></td><td><code>cat</code>：<code>aos_name</code>、<code>aos_pid</code>、<code>stage</code>、<code>queue</code>、<code>switches</code></td><td>—</td></tr>
+<tr><td><code>P/.aos/proc</code></td><td>同 proc；<code>P/.aos/proc/cwd</code> 就是它現在的 cwd</td><td>—</td></tr>
+<tr><td>宣告檔 <code>S/.aos/decl</code></td><td>三種寫法並列在 <code>decl/</code>；原型不讀它</td><td>—</td></tr>
+<tr><td><code>aos-here [say|ask 一句話]</code></td><td>依 cwd 找直接 call 起的 agent</td><td>0 有、1 沒有；say／ask：那支的碼，3 沒有、5 不只一隻</td></tr>
+</tbody></table></div>
+
+<h2 id="pic">2　kill 收掉哪一圈</h2>
+<figure>
+<svg viewBox="0 0 440 390" role="img" aria-label="R 起 k1，k1 起 alice，alice 直接 call 一個小幫手；k1 與 alice 各在自己的圈裡；bob 被 add 進 k1，只是一條連結，不在圈裡">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="hd"/></marker>
+<marker id="ara" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="hda"/></marker></defs>
+<rect x="10" y="10" width="200" height="44" rx="8" class="bx"/>
+<text x="22" y="29" class="tb">R　root kernel</text>
+<text x="22" y="47" class="m">從殼起，沒有圈</text>
+<line x1="40" y1="54" x2="40" y2="88" class="ln" marker-end="url(#ar)"/>
+<text x="48" y="74" class="m">exec k1</text>
+<rect x="10" y="78" width="400" height="200" rx="12" class="ring-k"/>
+<text x="398" y="98" text-anchor="end" class="tb no">kill k1 收這整圈</text>
+<rect x="26" y="90" width="170" height="44" rx="8" class="bx"/>
+<text x="38" y="109" class="tb">k1　kernel</text>
+<text x="38" y="127" class="m">R 起的，R 替它開圈</text>
+<line x1="56" y1="134" x2="56" y2="178" class="ln" marker-end="url(#ar)"/>
+<text x="64" y="150" class="m">exec alice</text>
+<rect x="26" y="158" width="368" height="104" rx="10" class="ring-a"/>
+<text x="382" y="176" text-anchor="end" class="tb wt">kill alice 收這一圈</text>
+<rect x="42" y="186" width="150" height="44" rx="8" class="bx"/>
+<text x="54" y="205" class="tb">alice　agent</text>
+<text x="54" y="223" class="m">k1 起的</text>
+<line x1="192" y1="208" x2="226" y2="208" class="ln" marker-end="url(#ar)"/>
+<rect x="228" y="186" width="150" height="44" rx="8" class="bx"/>
+<text x="240" y="205" class="tb">小幫手</text>
+<text x="240" y="223" class="m">alice 直接 call 的</text>
+<text x="42" y="252" class="m">setsid、換行程群組也逃不出圈</text>
+<path d="M196,120 H426 V322 H392" class="lna dash" marker-end="url(#ara)"/>
+<rect x="240" y="300" width="150" height="44" rx="8" class="bxa"/>
+<text x="252" y="319" class="tb">bob</text>
+<text x="252" y="337" class="m">自己起、自己擺夾</text>
+<text x="20" y="300" class="t ac">k1/procs/bob → bob 的夾</text>
+<text x="20" y="318" class="m">add 進來的只是一條連結</text>
+<text x="20" y="336" class="m">kill k1：bob 照活，少了連結</text>
+<text x="20" y="372" class="m">虛線框＝一圈（cgroup）：kernel 起一隻就替它開一圈</text>
+</svg>
+<figcaption><code>R/procs_ctl kill k1</code> 收紅圈（k1、alice、小幫手全沒）；<code>k1/procs_ctl kill alice</code> 收橘圈（alice 與小幫手）；<code>k1/procs_ctl kill bob</code> 只收 bob 那一支，它自己的夾留著。</figcaption>
+</figure>
+
+<h2 id="act">3　行為</h2>
+<h3>kernel 與 proc（<code>R</code>＝一個 root kernel 的夾；在 <code>kernel-first-1204/</code> 裡跑）</h3>
+<div class="tbl"><table class="full">
+<thead><tr><th>行為</th><th>指令</th><th>會看到</th></tr></thead>
+<tbody>
+<tr><td>1 起</td><td data-h="指令"><code>$R/exec sh -c 'exit 3'; echo $?</code></td><td data-h="會看到"><code>3</code>；跑的時候 <code>$R/procs/sh/</code> 在，結束就不見。直接 call（不經 exec）名冊不多一格 <span class="b b-ok">定 12</span></td></tr>
+<tr><td>2 kill 一隻</td><td data-h="指令"><code>$R/exec samples/worker &amp; sleep 1; $R/procs_ctl kill worker; echo $?</code></td><td data-h="會看到"><code>0</code>；<code>$R/procs/worker</code> 已經不見；兩個小幫手（含 setsid 的）也沒了；背景那次 exec 拿到 137</td></tr>
+<tr><td>3 kill 一個 kernel</td><td data-h="指令"><code>$R/exec samples/k1 &amp; sleep 1; $R/procs/k1/exec samples/worker &amp; sleep 1; $R/procs_ctl kill k1; echo $?</code></td><td data-h="會看到"><code>0</code>；<code>$R/procs/k1</code> 整個夾不見；k1、worker、小幫手全沒；呼叫 k1 那次拿到 137，呼叫 k1/exec 那次拿到 125 <span class="b b-ok">定 21</span></td></tr>
+<tr><td>4 自己結束</td><td data-h="指令"><code>$R/exec sh -c 'sleep 300 &gt;/dev/null &amp; echo $!; exit 0'</code> 然後 <code>ps -p &lt;印的 PID&gt;</code></td><td data-h="會看到">那格當場不見；它留在背景的 <code>sleep</code> 也沒了</td></tr>
+<tr><td>5 當掉</td><td data-h="指令"><code>$R/exec sh -c 'kill -SEGV $$'; echo $?</code></td><td data-h="會看到"><code>139</code>；那格不見</td></tr>
+<tr><td>6 被 add 的</td><td data-h="指令"><code>samples/self-placed /tmp/bob &amp; sleep 1; $R/procs_ctl add bob /tmp/bob; echo $?</code></td><td data-h="會看到"><code>0</code>，<code>$R/procs/bob -&gt; /tmp/bob</code>；add 沒有 <code>.aos/proc</code>／斷的／殭屍／名字被佔的 → <code>1</code> 加原因；kill bob 只收那一支，它的夾留著；K 結束時 bob 照活，只少那條連結</td></tr>
+<tr><td>7 kernel 死了再下指令</td><td data-h="指令"><code>kill -9 &lt;R 的 PID&gt;; $R/procs_ctl kill x; echo $?</code></td><td data-h="會看到">馬上 <code>125</code>（約 45 ms）；<code>$R/exec true</code> 也是 125。有上層的 kernel 死了，路徑已經不在：殼說 <code>not found</code></td></tr>
+<tr><td>8 舊習慣</td><td data-h="指令"><code>echo "kill x" &gt; $R/procs_ctl</code></td><td data-h="會看到"><code>Permission denied</code>，什麼都沒發生</td></tr>
+<tr><td>9 root 被 kill -9</td><td data-h="指令"><code>kill -9 &lt;R 的 PID&gt;; ls $R/procs</code></td><td data-h="會看到">從殼起的 root 沒被圈：底下的照活、格留著、沒人清；照 <code>.aos/proc</code> 判還是對的</td></tr>
+<tr><td>10 殭屍</td><td data-h="指令"><code>cat $P/.aos/proc/stat</code>（父行程不收屍時）</td><td data-h="會看到">走得進去，狀態欄是 <code>Z</code>：不算數；add 它回 1。名冊不受影響 <span class="b b-ok">定 21</span></td></tr>
+</tbody></table></div>
+<p class="sub">另外：<code>$R/procs_ctl frob</code> → 2 與用法；kernel 被 SIGTERM／Ctrl-C → 收掉自己起的整棵、刪掉自己擺的東西，退 143，被 add 的不動。</p>
+
+<h3>agent（在 <code>agent-first-1204/</code> 裡，先 <code>T=$(mktemp -d); export AOS_AGENT_RUN=$T/run; C=../kernel-first-1204/aos-call</code>）</h3>
+<div class="tbl"><table class="full">
+<thead><tr><th>行為</th><th>指令</th><th>會看到</th></tr></thead>
+<tbody>
+<tr><td>起一隻</td><td data-h="指令"><code>$C ./alice &amp; A=$!; P=$AOS_AGENT_RUN/$A</code></td><td data-h="會看到">約 0.1 秒後 <code>$P/say</code> 出現（它在＝準備好了）</td></tr>
+<tr><td>say</td><td data-h="指令"><code>$P/say hello</code></td><td data-h="會看到">馬上回，印這句的編號</td></tr>
+<tr><td>ask</td><td data-h="指令"><code>$P/ask "use echo abc"</code></td><td data-h="會看到"><code>answer to: use echo abc ; tools said: abc</code></td></tr>
+<tr><td>看 state</td><td data-h="指令"><code>cat $P/state</code></td><td data-h="會看到"><code>stage: idle</code>；做工具時是工具名，<code>queue</code> 是還沒輪到的句數</td></tr>
+<tr><td>依 cwd 找</td><td data-h="指令"><code>./aos-here; ./aos-here ask hi</code></td><td data-h="會看到">印 <code>$P</code>；剛好一隻就直接問（<code>answer to: hi</code>）。兩隻退 5、什麼都沒送；沒有退 3</td></tr>
+<tr><td>經 kernel 起、被 kill</td><td data-h="指令"><code>$R/exec $PWD/alice &amp;</code> 然後 <code>$R/procs_ctl kill alice; echo $?</code></td><td data-h="會看到"><code>$R/procs/alice/</code> 就是 <code>P</code>；kill 回 <code>0</code>，那格已經不見，exec 拿到 137；它手上的工具一起收。<code>aos-here</code> 不列它</td></tr>
+<tr><td>不留東西</td><td data-h="指令"><code>ls -A .</code>（起之前、停之後各一次）</td><td data-h="會看到">一樣：直接 call 起的不在 cwd 留任何東西 <span class="b b-ok">定 19</span>；<code>--use-link</code> 才擺</td></tr>
+<tr><td>停</td><td data-h="指令"><code>kill $A</code></td><td data-h="會看到">退 143，收掉手上的工具、<code>P</code> 整個拿掉。<code>kill -9 $A</code>：<code>P</code> 留著、<code>.aos/proc</code> 斷了，下次跑 <code>aos-here</code> 時順手刪</td></tr>
+</tbody></table></div>
+
+<h2 id="try">4　想親手試</h2>
+<p>kernel（在 repo 根目錄，bash；約兩分鐘）：</p>
+<pre><code>cd proto9/experiments/kernel-first-1204
+D=$(mktemp -d); R=$D/R
+./aos-kernel $R &amp;                              # 1. 起 root kernel
+ls -A $R                                       #    .aos  .sock  exec  procs  procs_ctl
+$R/exec samples/worker &amp;                       # 2. exec 一隻（背景等它）；它印出兩個小幫手的 PID，一個用了 setsid
+ls $R/procs                                    #    worker
+$R/procs_ctl kill worker; echo $?              # 3. 0；背景那次 exec 結束、退出碼 137
+ls $R/procs; ps -p &lt;剛印的兩個 PID&gt;             #    名冊空了；兩個小幫手也都沒了
+samples/self-placed $D/bob &amp;                   # 4. 一支沒人起的 proc，自己擺夾
+$R/procs_ctl add bob $D/bob; echo $?           #    0
+ls -l $R/procs                                 #    bob -&gt; …/bob
+$R/procs_ctl kill bob; ls -A $D/bob            #    名冊空了；bob 自己的夾還在（.aos/proc 斷了）
+echo "kill x" &gt; $R/procs_ctl                   # 5. Permission denied（procs_ctl 是唯讀的程式）
+kill %1; ls $D                                 # 6. 收：root kernel 收掉自己起的、整個 R 夾刪掉
+rm -rf $D</code></pre>
+<p class="sub">想疊一層，在第 6 步之前：<code>$R/exec samples/k1 &amp;</code>、<code>$R/procs/k1/exec samples/worker &amp;</code>、<code>$R/procs_ctl kill k1; echo $?</code> → 0，k1 整個夾不見。</p>
+<p>agent（在 repo 根目錄，bash）：</p>
+<pre><code>cd proto9/experiments/agent-first-1204
+T=$(mktemp -d); export AOS_AGENT_RUN=$T/run               # 0. P 放這裡（不設就是 $XDG_RUNTIME_DIR/aos/proc/&lt;PID&gt;）
+../kernel-first-1204/aos-call ./alice 2&gt;$T/agent.log &amp;    # 1. 起一隻＝call 它的原始碼夾
+A=$!; P=$AOS_AGENT_RUN/$A; sleep 0.5; ls -A $P            #    $! 就是 agent 的 PID → .agent.sock .aos ask llm prompts say state tools
+cat $P/state                                              # 2. aos_name: alice / aos_pid / stage: idle / queue: 0 / switches
+$P/say hello                                              # 3. say：收下就回，印這句的編號
+$P/ask "use echo abc"                                     # 4. ask：等這一輪的回答 → answer to: use echo abc ; tools said: abc
+./aos-here                                                # 5. 依 cwd 找：印 $P
+./aos-here ask hi                                         #    剛好一隻，直接問它 → answer to: hi
+kill $A; ls -A .                                          # 6. 停（SIGTERM：自己收好、P 拿掉）；cwd 跟起之前一樣
+R=$T/R; ../kernel-first-1204/aos-kernel $R 2&gt;$T/kernel.log &amp; K=$!   # 7. 經 kernel 起
+sleep 0.5; $R/exec $PWD/alice 2&gt;&gt;$T/agent.log &amp;
+sleep 0.5; ls $R/procs; $R/procs/alice/ask "via the kernel"   #    alice / answer to: via the kernel
+$R/procs_ctl kill alice; echo $?; ls $R/procs             # 8. kill：0，那格已經不見（背景那次 exec 拿到 137）
+kill $K; rm -rf $T; unset AOS_AGENT_RUN                   # 9. 收：停 kernel（它刪掉自己的夾）、刪暫存</code></pre>
+<p>agent 還沒裁的三題，各一支 demo（在 <code>agent-first-1204/</code> 裡，各幾秒）：</p>
+<ul>
+<li><code>./demo-q1.sh</code>：A 問了一句、工具做到一半 B 插話——a 把 B 的話併進同一輪、一個回答給兩人；b 排隊，各拿各的回答。</li>
+<li><code>./demo-q2.sh</code>：對話（<code>prompts</code>）怎麼露——a 是一支執行才印的程式，b 是一則一檔，<code>rm</code> 一則模型下次就看不到。</li>
+<li><code>./demo-q3.sh</code>：call 一個 agent 的夾——a call 原始碼夾＝起一隻、call 活的夾＝ask；b 再加「原始碼夾帶話＝做一輪就結束」；c 活的夾不給 call。</li>
+</ul>
+
+<h2 id="holes">5　已知的洞（這版不防）</h2>
+<ul>
+<li>被 <code>add</code> 進來的 kernel 沒被圈，kill 它收不到它底下的。</li>
+<li>同帳號的 proc 自己寫上層的 <code>cgroup.procs</code>，就逃出圈。</li>
+<li>從殼起的最上層 kernel 被 <code>kill -9</code> 時，底下照活、格留著。</li>
+<li>每次 <code>exec</code> 多約 33～38 ms（圈的代價），再加起 Python 的時間。</li>
+<li>起不來時，那格會先出現幾 ms 再消失。</li>
+<li><code>aos-here</code> 不防 PID 被重用。</li>
+<li>這台圈不了時，<code>kill</code> 一律回 1（連 add 進來的）。</li>
+</ul>
+
+<h2 id="wait">6　還等你的</h2>
+<ul>
+<li>agent 題 1：做到一半有人插話，併進同一輪（a）還是排隊（b）——看 <code>./demo-q1.sh</code>。</li>
+<li>agent 題 2：對話是記憶體加一個讀的入口（a）還是真的檔（b）——看 <code>./demo-q2.sh</code>。</li>
+<li>agent 題 3：call 一個 agent 的夾是什麼意思（a／b／c）——看 <code>./demo-q3.sh</code>。</li>
+<li>其餘小條在待定檔，之後三條一批問你。</li>
+</ul>
+
+<p class="foot">兩個原型的測試：<code>python3 tests/run.py</code>（kernel 73 項、agent 76 項，跑完不留行程、cgroup、暫存夾）。</p>
+</main></body></html>

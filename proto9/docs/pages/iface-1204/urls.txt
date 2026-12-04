@@ -1,0 +1,1 @@
+iface.html	https://claude.ai/artifact/AyGSRm2zPWAnfGsZy5Mx83	（標題「aos 第一版：介面與行為」；12-04 14:25 發佈；發佈用 tmux alt-ideas，源檔另在公司機 ~/.aos/scratch/ideas-1204/html/iface.html）
