@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+# aos-call：call 一個東西——普通可執行檔就 exec；資料夾就只看它的 .aos/.meta/call；別的都不能 call。
+"""用法：aos-call <目標> [參數…]
+
+- 目標沒有斜線：照 PATH 找（跟殼一樣）；有斜線：當路徑（相對於現在的 cwd）。
+- 普通檔案、可執行：exec 它（行程換成它，PID 不變），參數原樣傳。
+- 資料夾：只看 <目標>/.aos/.meta/call（執行檔、腳本或連結）；入口的 argv[0] 是
+  「<目標>/.aos/.meta/call」，入口去掉尾巴就知道自己是哪個資料夾的。cwd 不動。
+  入口本身又是資料夾就再看一層（最多 8 層）。
+- 退出碼：目標自己的；126＝找到了但不能 call（沒有入口、不可執行、不是普通檔案、
+  格式不認得）；127＝找不到；2＝用法不對。stdin、stdout、stderr 原樣是呼叫者的。
+- 不讀任何 aos 自己的格式，不猜 main、run.sh，不替沒有 #! 的檔找直譯器。
+"""
+import os, shutil, stat, sys
+
+
+def fail(code, msg):
+    print(f"aos-call: {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+def main():
+    if len(sys.argv) < 2:
+        fail(2, "用法：aos-call <目標> [參數…]")
+    t, args = sys.argv[1], sys.argv[2:]
+    if "/" not in t:
+        found = shutil.which(t)
+        if not found:
+            fail(127, f"{t}：PATH 裡找不到")
+        t = found
+    for _ in range(8):
+        try:
+            st = os.stat(t)                    # 連結跟到底再判
+        except FileNotFoundError:
+            fail(127, f"{t}：找不到")
+        except OSError as e:
+            fail(126, f"{t}：{e.strerror}")
+        if stat.S_ISDIR(st.st_mode):
+            entry = os.path.join(t, ".aos/.meta/call")
+            if not os.path.exists(entry):
+                fail(126, f"{t}：是資料夾，但沒有 .aos/.meta/call")
+            t = entry
+            continue
+        if not stat.S_ISREG(st.st_mode):
+            fail(126, f"{t}：不是普通檔案也不是資料夾，第一版不能 call")
+        if not os.access(t, os.X_OK):
+            fail(126, f"{t}：不可執行")
+        try:
+            os.execv(t, [t] + args)
+        except OSError as e:
+            fail(126, f"{t}：exec 失敗（{e.strerror}）")
+    fail(126, "入口一層套一層，超過 8 層")
+
+
+main()

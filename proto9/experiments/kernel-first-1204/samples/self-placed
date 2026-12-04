@@ -1,0 +1,9 @@
+#!/bin/bash
+# self-placed：沒有哪個 kernel 起它的 proc——自己擺夾（.aos/proc、state），等人 add；給了碼與秒數就到時自己結束。
+# 用法：self-placed <夾> [<退出碼> <秒數>]
+P=$1
+mkdir -p "$P/.aos"
+ln -sfn "/proc/$$" "$P/.aos/proc"
+printf 'stage: idle\n' > "$P/state"
+if [ -n "${2:-}" ]; then sleep "$3"; exit "$2"; fi
+exec sleep infinity                   # exec 不換 PID：.aos/proc 照樣指著它

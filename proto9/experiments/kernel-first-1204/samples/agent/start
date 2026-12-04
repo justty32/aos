@@ -1,0 +1,8 @@
+#!/bin/bash
+# agent 這棵「原始碼樹」的主程式：.aos/.meta/call 連到這裡；從 $0 知道自己是哪個資料夾的。
+D=${0%/.aos/.meta/call}
+echo "agent：我是 $D 的，參數：$*"
+if [ "${AOS_NAME_PID:-}" = "$$" ] && [ -n "${AOS_SELF:-}" ]; then
+  printf 'name: %s\nstage: idle\n' "$AOS_NAME" > "$AOS_SELF/state"
+  exec sleep infinity                 # 有格（kernel 起的）：留著，等人 kill
+fi
