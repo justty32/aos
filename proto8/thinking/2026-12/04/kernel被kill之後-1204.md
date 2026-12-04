@@ -2,6 +2,8 @@
 
 ← [2026-12-04](README.md)｜原話：[aos底下與元表-1204](aos底下與元表-1204.md)｜第一版：[kernel與proc第一版-1204](kernel與proc第一版-1204.md)｜待定：[kernel與proc第一版待定-1204](kernel與proc第一版待定-1204.md)｜實驗：[kernel-kill-1204](../../../../proto9/experiments/kernel-kill-1204/README.md)｜opus 擬（12-04 午，eca-aos 派、重跑過實驗），**三題都還沒裁**
 
+> **已裁（使用者 12-04 13:50，[原話第 21 段](aos底下與元表-1204.md)「都按照推薦」）**：題 ② **甲**（跟著死）、題 ① **甲**（規則加一句「而且不是殭屍」）、題 ③ **丁**（`procs_ctl` 改成一支用 call 的小程式；取代 11-25「一行一道，寫進去不等」）。題 ② 底下「選了甲，跟著要你回的」兩小條與檔尾「又冒出來的」五條沒有單獨問過，仍是【擬】。規格檔 [kernel與proc第一版-1204](kernel與proc第一版-1204.md) 與原型還沒跟著改。
+
 實驗：`proto9/experiments/kernel-kill-1204/`（`python3 tests/run.py` 約 2 分鐘全跑一遍；結果表與做法在它的 README）。
 依據的規格：`proto8/thinking/2026-12/04/kernel與proc第一版-1204.md`、`…第一版待定-1204.md`；原型 `proto9/experiments/kernel-first-1204/`（它 README 的「規格裡有問題的地方」第 1～3 條就是這三題）。
 **數字都是 12-04 公司 WSL2 這台量的；凡是「推薦」「讀成」都是我的推斷，標【擬】。** 沒有改規格、沒有改原型。
