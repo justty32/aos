@@ -27,7 +27,7 @@
   "description": "cli_session 的設定：讀與驗工具資料夾的 cli.json、llm.json 疊 model 與 reasoning_effort、system 附加旗標、tools／tools_sub 登記檔"
  },
  "cli_fault.py": {
-  "description": "claude -p 失敗時從 result 行與 stream 判斷暫時或永久，並計算這輪工具呼叫數。"
+  "description": "claude -p 的 result 行：哪個算這一輪的回答（turn_result）、失敗時判斷暫時或永久、計算這輪工具呼叫數。"
  },
  "cli_hook.py": {
   "description": "cli_session 的畫面 hook（CLI 講完一輪時叫）：跟上對話 id、/clear／/compact 時同步 aos 的 history、codex 壓縮跟上"
@@ -46,6 +46,9 @@
  },
  "cli_print.py": {
   "description": "cli_session 的非互動那條路（畫面沒開）：claude -p／codex exec 起 CLI、等回答、記 session"
+ },
+ "cli_proc.py": {
+  "description": "非互動那條路起 CLI 行程用的底：子程式跟著父死（PDEATHSIG）、收掉整群行程與子孫（12-04 從 cli_print 拆出來）"
  },
  "cli_screen.py": {
   "description": "cli_session 開畫面：tmux 裡起互動的 claude／codex／pi（start）與叫回畫面（open_cell）；attach／open 入口由 aos-agent 提供"

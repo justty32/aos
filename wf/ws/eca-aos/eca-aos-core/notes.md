@@ -172,3 +172,14 @@ eca-aos-core 的工作筆記：這個位子是什麼、開工先讀哪幾份，�
 - 數字：乾淨複本 i5（`~/.aos/scratch/eca-aos-core-1124/i5`）aos-idle 32、aos-loop 58、py/tests 780、apps/agent 248、apps/eca 229 全過；agent-fsm 266 高負載（load 13～23）下每跑一次有 1 條「wait 退 11≠10」不定失敗，HEAD 原樣複本 i6 也有（2 條）、單獨跑都過＝既有的負載 flake。閘 0.82 ms CPU／次 vs eca 閒置一輪 82 ms（`~/.aos/scratch/idle-1125/gatecost-i5.sh`）。紀錄 `~/.aos/scratch/idle-1125/i5-suites.txt`、`i6-base-suites.txt`。
 - 沒跑 install.py（回信問 eca-aos）。第 3 刀＝規劃 04「接上線」，動 templates（範本位子的地盤），掛之前要 eca-aos 一句話。
 - 12-02 09:53 eca-aos 回 PROGRESS：使用者要先回頭做概念與規範，**install.py 別跑、第 3 刀別開，等它再寄信**。它向使用者推薦「eca-aos 裝；第 3 刀准我跨 templates／knowledge 一次做完、做完送 fable 審」，使用者還沒答。agent-fsm 負載 flake 只記不追。
+
+### 12-04（線 eca-aos-core-1204，代班）：--resume 先吐的 task-notification result 被當回答
+
+- 起因：ops 的 bug 說明 `/mnt/c/code/guanyu/ops-notes/wf/org/aos-bug-resume-empty-result-20261202.md`。上一輪留下背景任務被 aos 收掉，下一次 `claude -p --resume` 先吐 `task_notification`、`init`、一個 `num_turns 0`、`result ""`、`origin {"kind":"task-notification"}` 的 result，才處理 prompt。**真 CLI 2.1.336 重現過**（haiku 兩輪，腳本 `~/.aos/scratch/eca-aos-core-1204/real/run.sh print|live`）；live_mail（stream-json）那條 prompt 的 replay 排在那個 result **之後**，所以舊的 `seen()` 本來就不會在那裡關 stdin。
+- 修法：判斷寫在 `cli_fault.turn_result`（`is_result`、`skipped_results`），`run_claude_stream` 起算 3 秒、`print_claude` 選回答、`cli_stream` 的 `seen()` 與 `answer_text` 都用它。只跳 `origin.kind == "task-notification"`；**不要**加「num_turns 0 且空字串」：claude -p 的 `/compact` 正常回答就是那樣（活樹 live.jsonl 有實例）。
+- 整場只有被跳過的 result＝`CliFailed`、info `retry: true`、`cause: no_turn_result`，走 Handoff._claude_failed 的暫時錯那條（retry.json、冷卻後續做）。
+- 掃活樹各 `live.jsonl` 的 result 分佈：`python3 -I` 逐行讀 `type == "result"`，按 origin／num_turns／空字串分組（只讀）。origin 帶 `producer: session-task` 的是 CLI 為背景任務自己多開的那輪（11-25 前等到 EOF 時留下的）。
+- cli_print.py 拆檔：`parent_death_term`、`_descendants`、`stop_group`、`STOP_GRACE_S` 搬到 `cli_proc.py`，cli_print 再 import 回來（cli_pi、測試照舊從 cli_print 拿）。`cli_print.threading` 沒用到也要留著：test_cli_external_mcp patch 它。
+- eca-claude 範本的 system.txt 改了，eca-claude-alt 要逐字同步（`templates/tests/test_eca_claude_alt.py` 會擋）。
+- **活樹的 eca-claude proc 幾乎都有自己那份 `$AOS_STACK/system.txt`**（`aos-agent system set` 寫的，整份蓋掉定義那份），範本改了它們看不到；定義夾就是 repo 的 `proto8/templates/agents/eca-claude`（exec.json 指過去），system 每輪重讀，存檔即生效、不用 install.py。
+- 乾淨複本：`~/.aos/scratch/eca-aos-core-1204/`（`bin/mk.sh`、`one.sh`、`suite.sh`；base＝HEAD、dev＝改動）。

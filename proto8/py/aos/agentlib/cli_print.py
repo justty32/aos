@@ -1,7 +1,8 @@
 # cli_print.py - cli_session 的非互動那條路（畫面沒開）：claude -p／codex exec 起 CLI、等回答、記 session
-import json, os, selectors, signal, subprocess, sys, threading, time, uuid
+import json, os, selectors, subprocess, threading, time, uuid
 
 from aos.agentlib import cli_base, cli_fault
+from aos.agentlib.cli_proc import STOP_GRACE_S, parent_death_term, stop_group   # noqa: F401（12-04 拆出去；cli_pi 等照舊從這裡 import）
 from aos.agentlib.cli_cell import codex_main_thread, drop_session, mark_session, transcripts
 from aos.agentlib.cli_cfg import system_argv
 from aos.agentlib.cli_mcp import external_claude, external_codex, guard_hooks, mcp_argv, settings_argv, settings_env
@@ -9,28 +10,6 @@ from aos.agentlib.cli_stream import CAP, LIVE_HINT, MID_FLAGS, answer_text, run_
 
 
 # ---------------------------------------------------------------- 非互動（畫面沒開）
-
-def parent_death_term():
-    """給 Popen 的 preexec_fn：子程式那側設 PR_SET_PDEATHSIG＝SIGTERM（11-10 坑-52），起它的執行緒一結束（這支被 kill -9、OOM）CLI 就收 TERM。
-    設完 getppid 跟 fork 前記的不同＝父在設之前就死了，直接退。非 Linux、載不到 libc＝回 None（不設、不報錯）。
-    PDEATHSIG 看的是 fork 的那條執行緒：這檔的 Popen 都在呼叫者的主執行緒起（Timer 執行緒只負責 kill）。"""
-    if not sys.platform.startswith("linux"):
-        return None
-    try:
-        import ctypes
-        prctl = ctypes.CDLL(None, use_errno=True).prctl          # fork 前先找好，子程式那側只呼叫
-    except (ImportError, OSError, AttributeError):
-        return None
-    parent = os.getpid()
-    args = (ctypes.c_int(1), ctypes.c_ulong(signal.SIGTERM),       # 1＝PR_SET_PDEATHSIG
-            ctypes.c_ulong(0), ctypes.c_ulong(0), ctypes.c_ulong(0))
-
-    def preexec():
-        prctl(*args)
-        if os.getppid() != parent:
-            os._exit(128 + signal.SIGTERM)
-    return preexec
-
 
 def timeout_seconds(timeout_ms):
     # 0 表示不限時；缺省值仍由讀設定的呼叫者提供。
@@ -62,55 +41,7 @@ def tail(text, n=300):
     return (text or "").strip()[-n:]
 
 
-RESULT_GRACE_S = 3          # 第一個 result 之後等 CLI 自己退出的秒數；還沒退＝它在等背景任務（11-24 bgmail 報告第 7 節），整群收掉
-STOP_GRACE_S = 2            # 收的時候 SIGTERM 之後等多久才 SIGKILL
-
-
-def _descendants(pid):
-    """pid 底下所有子孫（讀 /proc/*/stat 的 ppid）；背景任務可能自己開了新的行程群組，所以除了群組也逐支收。"""
-    kids = {}
-    for name in os.listdir("/proc") if os.path.isdir("/proc") else []:
-        if not name.isdigit():
-            continue
-        try:
-            with open("/proc/%s/stat" % name, encoding="utf-8", errors="replace") as f:
-                text = f.read()
-            ppid = int(text[text.rindex(")") + 2:].split()[1])
-        except (OSError, ValueError, IndexError):
-            continue
-        kids.setdefault(ppid, []).append(int(name))
-    out, todo = [], [pid]
-    while todo:
-        for c in kids.get(todo.pop(), []):
-            if c not in out:
-                out.append(c)
-                todo.append(c)
-    return out
-
-
-def stop_group(p):
-    """收掉 claude 與它開的一切（背景 Bash 等）：它的行程群組（start_new_session 開的）加上逐支的子孫，先 SIGTERM，
-    STOP_GRACE_S 秒後還在的 SIGKILL，最後 wait 收屍（不留殭屍）。本來就退了＝只收屍。"""
-    if p.poll() is not None:
-        return
-    targets = _descendants(p.pid)
-    for sig in (signal.SIGTERM, signal.SIGKILL):
-        try:
-            os.killpg(p.pid, sig)
-        except OSError:
-            pass
-        for pid in targets:
-            try:
-                os.kill(pid, sig)
-            except OSError:
-                pass
-        try:
-            p.wait(timeout=STOP_GRACE_S)
-            if sig == signal.SIGTERM and not any(os.path.exists("/proc/%d" % t) for t in targets):
-                return
-        except subprocess.TimeoutExpired:
-            pass
-    p.wait()
+RESULT_GRACE_S = 3          # 這一輪的第一個 result 之後等 CLI 自己退出的秒數；還沒退＝它在等背景任務（11-24 bgmail 報告第 7 節），整群收掉
 
 
 def run_claude_stream(argv, prompt, ws, timeout_ms, live_path, handed=None, env=None):
@@ -118,7 +49,8 @@ def run_claude_stream(argv, prompt, ws, timeout_ms, live_path, handed=None, env=
     題目寫進 stdin、關掉之後叫 handed（交出去了，11-03）。claude 的 stderr 不攔、原樣透出（R10）。
     11-25（使用者 11-24 批 bgmail 報告 ⑦⑧）：讀到第一個 type=result 就算這輪答完，不等 EOF——claude -p 開了背景任務會等它做完
     才退、還自己多開一輪寫同一段對話（實測）。result 之後 RESULT_GRACE_S 秒內自己退了＝照常；還沒退＝stop_group 整群收掉
-    （背景任務跟著收），結束碼當 0（答完了才收的）。逾時也整群收。行程在自己的行程群組裡起（start_new_session）。"""
+    （背景任務跟著收），結束碼當 0（答完了才收的）。逾時也整群收。行程在自己的行程群組裡起（start_new_session）。
+    12-04：「第一個 result」只算 cli_fault.turn_result 認的（--resume 時 CLI 先吐的 task-notification result 不算、照樣寫進 live.jsonl）。"""
     try:
         p = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                              cwd=ws, preexec_fn=parent_death_term(), start_new_session=True,
@@ -147,7 +79,7 @@ def run_claude_stream(argv, prompt, ws, timeout_ms, live_path, handed=None, env=
                         ev = json.loads(line)
                     except ValueError:
                         ev = None
-                    if isinstance(ev, dict) and ev.get("type") == "result":
+                    if cli_fault.turn_result(ev):
                         result_at = time.time()
             while True:
                 now = time.time()
@@ -164,7 +96,7 @@ def run_claude_stream(argv, prompt, ws, timeout_ms, live_path, handed=None, env=
                         got(buf)                          # 最後一段沒換行也算一行
                     break
                 if result_at is not None:
-                    continue                              # 第一個 result 之後的輸出不收（不是這封信的回答），只等它退出
+                    continue                              # 這一輪的 result 之後的輸出不收（不是這封信的回答），只等它退出
                 buf += chunk
                 while b"\n" in buf and result_at is None:
                     raw, buf = buf.split(b"\n", 1)
@@ -223,7 +155,7 @@ def print_claude(cfg, cell, ws, stack, prompt, handed=None, sid=None, more=None)
     sid = cell.read("session.txt") if sid is None else sid
     new = "" if sid else str(uuid.uuid4())
     # 10-27：改 stream-json（--verbose 是它要的），一行一事件寫進小格的 live.jsonl，人用 aos-agent watch 看得到它正在做什麼；
-    # 回答取第一個帶 result 的那行（type: result；11-25 起，之前取最後一個）
+    # 回答取第一個帶 result 的那行（type: result；11-25 起，之前取最後一個；12-04 起只算 cli_fault.turn_result 認的）
     argv = ["claude", "-p", "--output-format", "stream-json", "--verbose"] + cfg.get("flags", []) + cfg.get("print_flags", [])
     argv += MID_FLAGS if live else []
     ext, env, _ = external_claude(cfg)
@@ -251,8 +183,8 @@ def print_claude(cfg, cell, ws, stack, prompt, handed=None, sid=None, more=None)
             ev = json.loads(line)
         except ValueError:
             continue
-        if isinstance(ev, dict) and "result" in ev and out is None:
-            out = ev                              # 第一個 result（11-25 ⑧：之後的是 CLI 自己為背景任務多開的那輪）
+        if out is None and cli_fault.turn_result(ev) and "result" in ev:
+            out = ev                              # 這一輪的第一個 result（11-25 ⑧：之後的是 CLI 自己為背景任務多開的那輪；12-04 起跳過 task-notification 的）
         elif isinstance(ev, dict) and ev.get("type") == "system" and ev.get("subtype") == "init":
             warn_unconnected(ev, ext)
     stdout = "".join(lines)
@@ -261,6 +193,12 @@ def print_claude(cfg, cell, ws, stack, prompt, handed=None, sid=None, more=None)
             drop_session(cell)
         elif new and not transcripts("claude", new):        # 新對話第一輪就失敗、CLI 沒建出來：清掉，下一輪直接開新的（TS 9）
             drop_session(cell)
+    if out is None and cli_fault.skipped_results(lines):
+        # 12-04：只吐了不是這一輪的 result（task-notification）就退了＝這封信沒被回答。當暫時錯（retry true）：
+        # eca 的 Handoff 把信記進 retry.json、冷卻後用 [aos] retry 續做同一段對話（信不丟、也不算答完；連 10 次才當永久錯）。
+        _fail("CliFailed", "claude exited %d after only a result that does not answer this turn (a background-task notification); "
+              "treated as a temporary failure" % code,
+              dict(cli_fault.classify_claude(out, code, False, lines), cause="no_turn_result", retry=True))
     if out is None:
         _fail("CliFailed", "claude exited %d with no result in its output: %s" % (code, tail(stdout)),
               cli_fault.classify_claude(out, code, False, lines))
@@ -274,9 +212,10 @@ def print_claude(cfg, cell, ws, stack, prompt, handed=None, sid=None, more=None)
     got = out.get("session_id")
     if new and isinstance(got, str) and got and (got != new or cell.read("session.txt") != new):
         mark_session("claude", cell, ws, got)              # result 帶了不同的 id（或交出去時沒寫成）：以它為準
-    if live:
-        return answer_text(lines)
-    return out.get("result") or ""
+    text = answer_text(lines) if live else (res or "")
+    if text == "" and out.get("num_turns") != 0:          # 12-04：真的回答是空字串（num_turns 0 的 /compact 本來就空，不提醒）
+        cli_base.warn("claude answered this turn with an empty text (num_turns %s); history gets an empty answer" % out.get("num_turns"))
+    return text
 
 
 def print_codex(cfg, cell, ws, stack, prompt, handed=None, sid=None):

@@ -1,7 +1,7 @@
 # cli_stream.py - 非互動那條路的「中途收信」版：claude -p --input-format stream-json，stdin 先不關，回答途中把新信一行一行投進去
 import json, os, selectors, subprocess, threading, time
 
-from aos.agentlib import cli_base
+from aos.agentlib import cli_base, cli_fault
 
 MID_FLAGS = ["--input-format", "stream-json", "--replay-user-messages"]
 CAP = {"letters": 5, "seconds": 300}     # 一輪中途最多投幾封、起行程後幾秒內才投
@@ -34,8 +34,10 @@ def results_text(lines):
 
 def answer_text(lines):
     """這一輪的回答：每個 result，加上「中途的信被取走之後、下一次用工具之前」模型說的話（它常先回一句、再接著做原本的事，
-    那句不在 result 裡；wake-1114 sonnet 改檔實測），照時間順序用空行接起來。跟緊接著的 result 一字不差的那段不重複收。"""
-    parts, said, echoes, listening = [], [], 0, False
+    那句不在 result 裡；wake-1114 sonnet 改檔實測），照時間順序用空行接起來。跟緊接著的 result 一字不差的那段不重複收。
+    12-04：這一輪第一個算數的 result 之前、cli_fault.turn_result 不認的（--resume 時 CLI 先吐的 task-notification result）不收；
+    之後的照收（live_mail 會等背景任務，那輪是這一輪接著做的事）。"""
+    parts, said, echoes, listening, answered = [], [], 0, False, False
     for ev in events(lines):
         kind = ev.get("type")
         if kind == "user" and ev.get("isReplay"):
@@ -52,6 +54,9 @@ def answer_text(lines):
                 if block.get("type") == "text" and isinstance(block.get("text"), str) and block["text"].strip():
                     said.append(block["text"])
         elif kind == "result":
+            if not answered and not cli_fault.turn_result(ev):
+                continue
+            answered = True
             text = ev.get("result") if isinstance(ev.get("result"), str) else ""
             if said and said[-1].strip() == text.strip():
                 said.pop()
@@ -73,7 +78,7 @@ def run_claude_stream_mid(argv, prompt, ws, seconds, live_path, handed=None, env
         cli_base.die("CliMissing", "%s is not on PATH" % argv[0])
     start = time.time()
     deadline = None if seconds is None else start + seconds
-    st = {"open": True, "written": 1, "acked": 0, "mid": 0, "after_result": False, "last_out": start, "bg": 0}
+    st = {"open": True, "written": 1, "acked": 0, "mid": 0, "after_result": False, "last_out": start, "bg": 0, "answered": False}
 
     def shut():
         st["open"] = False
@@ -115,7 +120,10 @@ def run_claude_stream_mid(argv, prompt, ws, seconds, live_path, handed=None, env
             tasks = ev.get("tasks")                   # 現在還在跑的背景任務（整份清單）：在跑＝CLI 還會醒來、還能收信
             st["bg"] = len(tasks) if isinstance(tasks, list) else st["bg"]
             return                                    # 不算「result 之後又動了」
+        if ev.get("type") == "result" and not st["answered"] and not cli_fault.turn_result(ev):
+            return                                    # 12-04：這一輪還沒有算數的 result，--resume 時先吐的 task-notification result 不算看過 result、不關 stdin
         st["after_result"] = ev.get("type") == "result"
+        st["answered"] = st["answered"] or st["after_result"]
         if ev.get("type") == "user" and ev.get("isReplay"):
             st["acked"] += 1
         elif ev.get("type") == "result" and st["open"]:
