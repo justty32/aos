@@ -12,7 +12,8 @@
 #   cpp/build/  objects and build.log (kept, so a rerun only rebuilds what changed)
 #   cpp/compile_commands.json   for clangd
 # bin/, lib/ and include/ are not emptied first (a running tree keeps importing from lib/ meanwhile): every file is copied over
-# (changed ones through a temporary file and a rename), then whatever is left over is removed: files py/ no longer has,
+# (changed ones through a temporary file and a rename; cpp/Makefile links the C++ executables and the .so the same way, so a
+# running tree that starts one meanwhile gets the old file or the new one), then whatever is left over is removed: files py/ no longer has,
 # entries py/entries.json no longer lists, headers cpp/ no longer has, and C++ outputs the Makefile no longer makes
 # (what make makes is read from its dry run). So a rerun gives the same result as a fresh install.
 # Programs run only from bin/ and lib/: a change in py/ shows up after the next install.py.
@@ -78,7 +79,7 @@ def optional_modules():
         for line in p.read_text(encoding="utf-8").splitlines():
             line = line.split("#", 1)[0].strip()
             if line:
-                out.append(re.split(r"[<>=!~\[; ]", line, 1)[0])
+                out.append(re.split(r"[<>=!~\[; ]", line, maxsplit=1)[0])
     return out
 
 
@@ -141,21 +142,24 @@ def compile_commands(lines):
 
 
 def cpp_outputs(lines):
-    """What make puts into bin/ and lib/ (read from the dry run: the file after -o, or after `ar rcs`): {"bin": names, "lib": names}."""
+    """What make puts into bin/ and lib/ (read from the dry run: the file after -o, or after `ar rcs`, or the last word of
+    `mv -f TMP FILE`, which also drops TMP: the Makefile links to .NAME.PID.tmp, then `&& mv`): {"bin": names, "lib": names}."""
     out = {"bin": set(), "lib": set()}
     for line in lines:
-        for part in line.split(";"):
+        for part in re.split(r";|&&|\|\|", line):
             words = part.split()
-            target = None
+            target = moved = None
             if len(words) > 2 and words[0] == "ar" and words[1].startswith("r"):
                 target = words[2]
+            elif len(words) > 2 and words[0] == "mv":
+                moved, target = words[-2], words[-1]
             elif "-o" in words and words.index("-o") + 1 < len(words):
                 target = words[words.index("-o") + 1]
-            if target:
-                p = Path(os.path.normpath(os.path.join(str(CPP), target)))
+            for name, add in ((moved, False), (target, True)):
+                p = Path(os.path.normpath(os.path.join(str(CPP), name))) if name else None
                 for key, folder in (("bin", BIN), ("lib", LIB)):
-                    if p.parent == folder:
-                        out[key].add(p.name)
+                    if p and p.parent == folder:
+                        (out[key].add if add else out[key].discard)(p.name)
     return out
 
 

@@ -11,11 +11,18 @@
 # aos-inst is C: libaos-inst.a and libaos-inst.so (default hidden visibility, only AOS_API symbols exported).
 # nlohmann json is the single header third_party/nlohmann/json.hpp (no vcpkg, no find_package).
 # Changing CXXFLAGS does not rebuild by itself: run make clean first.
+# Executables and the .so are linked to a hidden .NAME.PID.tmp next to the target (PID of the recipe's shell, so two makes
+# building the same BINDIR never share one), then renamed over it in the same command (mv -f in the same folder is one rename):
+# a running tree that starts bin/aos-X meanwhile gets the whole old file or the whole new one, never a missing or half-written
+# one. A failed link removes its .tmp; one left by Ctrl-C or a kill stays until install.py removes leftovers. The targets are
+# .PRECIOUS, so an interrupt right after the rename does not delete the new file. The .a files are rewritten in place
+# (rm + ar): they are only read while linking, never at run time.
 
 BUILD  ?= build
 BINDIR ?= $(BUILD)/bin
 LIBDIR ?= $(BUILD)/lib
 OBJ    := $(BUILD)/obj
+SWAP    = $(@D)/.$(@F).$$$$.tmp
 
 ifeq ($(origin CC),default)
 CC := gcc
@@ -64,7 +71,7 @@ $(LIBDIR)/libaos-inst.a: $(inst_obj)
 	ar rcs $@ $^
 $(LIBDIR)/libaos-inst.so: $(inst_obj)
 	@mkdir -p $(@D)
-	$(CC) -shared -o $@ $^
+	$(CC) -shared -o $(SWAP) $^ && mv -f $(SWAP) $@ || { rm -f $(SWAP); exit 1; }
 ALL_OBJ := $(inst_obj)
 
 # ---- C++ projects ----
@@ -85,7 +92,7 @@ $(foreach p,$(LIBS),$(eval $(call cxx_project,$(p))))
 define cxx_bin
 $$(BINDIR)/aos-$(1): $$(OBJ)/aos-$(1)/src/main.o $$(foreach d,$(1) $$(DEPS_$(1)),$$(LIBDIR)/libaos-$$(d).a)
 	@mkdir -p $$(@D)
-	$$(CXX) $$(CXXFLAGS) $$(STATIC) -pthread -o $$@ $$^
+	$$(CXX) $$(CXXFLAGS) $$(STATIC) -pthread -o $$(SWAP) $$^ && mv -f $$(SWAP) $$@ || { rm -f $$(SWAP); exit 1; }
 aos-$(1): $$(BINDIR)/aos-$(1)
 .PHONY: aos-$(1)
 ALL_OBJ += $$(OBJ)/aos-$(1)/src/main.o
@@ -96,4 +103,5 @@ clean:
 	rm -rf $(BUILD)
 
 .PHONY: all clean
+.PRECIOUS: $(addprefix $(BINDIR)/aos-,$(BINS)) $(LIBDIR)/libaos-inst.so
 -include $(ALL_OBJ:.o=.d)

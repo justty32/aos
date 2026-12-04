@@ -186,6 +186,9 @@
  "test_install.py": {
   "description": "proto8/install.py in a throwaway home with a fake make: fills bin/ (C++ + the Python entries of py/entries.json), lib/ (py/ copy + C++ libraries) and…"
  },
+ "test_install_swap.py": {
+  "description": "cpp/Makefile never writes a bin/ executable or a lib/*.so in place: its dry run links each one to a hidden .NAME.$$.tmp in the same folder and rename…"
+ },
  "test_json_tools.py": {
   "description": "json 工具一族（py/aos/json.py；簡單組 json_*、複雜組 jsonx_*，thinking 2026-11/12/json-tools）的定向測試：每支實跑 _entry，驗輸出與檔案內容。"
  },

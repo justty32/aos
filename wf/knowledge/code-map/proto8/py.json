@@ -534,6 +534,7 @@
    "test_index_view.py": "index_view（py/aos/index.py，thinking 2026-11/12/index-tools）的定向測試：實跑 _entry，驗三種給法（只 path、只 index、兩個疊著）、key、分頁、沒有 index、壞掉的 index。",
    "test_index_view_md.py": "index_view 讀 md 與 $ref 的定向測試（11-21 晚，thinking 2026-11/21/知識庫-骨架加md-規劃-1121 的 01、10）：純字串一項、$ref 一項、夾的 _index.md、md 頁自己的 _index／index 標題、index 參數指進 md。",
    "test_install.py": "proto8/install.py in a throwaway home with a fake make: fills bin/ (C++ + the Python entries of py/entries.json), lib/ (py/ copy + C++ libraries) and…",
+   "test_install_swap.py": "cpp/Makefile never writes a bin/ executable or a lib/*.so in place: its dry run links each one to a hidden .NAME.$$.tmp in the same folder and rename…",
    "test_json_tools.py": "json 工具一族（py/aos/json.py；簡單組 json_*、複雜組 jsonx_*，thinking 2026-11/12/json-tools）的定向測試：每支實跑 _entry，驗輸出與檔案內容。",
    "test_kernel_spec.py": "Tests of the kernel compile entry (from aos.py.kernel import defs; aos/kernel_spec): what it writes, the templates it matches, hooks, errors, the com…",
    "test_kill_group.py": "Test shared child-group shutdown, escalation, reaping, and signal-handler delegation.",

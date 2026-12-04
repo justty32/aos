@@ -26,7 +26,7 @@
 
 ## proto8
 
-要建的只有 `proto8/cpp/`，11-17 起不用 CMake、vcpkg：在 proto8 跑 install.py，它先查相依、再用頂層 `cpp/Makefile` 編全家，清空再填 `proto8/bin/`（9 支執行檔）與 `proto8/include/`（`bin/`、`include/`、`cpp/build/` 不進 git；log 在 `cpp/build/build.log`；細節見 cpp/docs/04）：
+要建的只有 `proto8/cpp/`，11-17 起不用 CMake、vcpkg：在 proto8 跑 install.py，它先查相依、再用頂層 `cpp/Makefile` 編全家，裝進 `proto8/bin/`（C++ 執行檔與 Python 指令入口）、`proto8/lib/`、`proto8/include/`（不先清空：每檔寫成暫存檔再改名換上，C++ 執行檔與 `.so` 由 Makefile 先連結成 `.名字.行程號.tmp` 再改名，最後刪多出來的舊檔；在跑著的樹上裝也不會叫到半個檔；`bin/`、`include/`、`cpp/build/` 不進 git；log 在 `cpp/build/build.log`；細節見 cpp/docs/04）：
 
 ```sh
 (cd proto8 && python3 install.py)
