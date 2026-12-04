@@ -1,19 +1,18 @@
 #!/usr/bin/env lua5.4
--- aos-fits: does an object fit an interface? Three carriers (folders, Lua tables, JSON files) around the one check in fits.lua.
+-- aos-fits: does a file-system object fit an interface? The interface is a folder tree or one JSON file; the check is fits.lua.
 --[[ usage: aos-fits [-i] <object> <iface>
-<object>: a path (folder or file); or FILE.lua#[/member/...] (inside the table that Lua file returns);
-          or FILE.json#[/member/...] (inside that JSON file).
-<iface>:  a bare name = the tree iface/<name> next to this program; or an address (same forms as <object>).
+<object>: a path (a folder, a file, a link). Objects are only things on the file system.
+<iface>:  a path to a folder tree; or a JSON file (a path ending in .json that is not a folder: the whole file
+          is the tree); or FILE.json#/member/... (one tree inside that file); or a bare name, looked up next to
+          this program: iface/<name> (a folder wins), else iface/<name>.json, else iface/<name>.aif.
 A bare name must not be empty, "." or ".." (exit 2).
-The table: an interface may name one in its top escape area (folders: <iface>/.aos/table, a text file whose one
-line is the name; Lua: the metatable's table; JSON: ".aos": {"table": ...}). If it does and the object's escape
-area holds that name, members are looked for there (lookup order, step 1; what is not there is missing);
-otherwise on the object itself. No table name, no table. A bad name (empty, ".", "..", ".aos", a "/", two lines,
-not a string) is a broken interface (exit 2).
-Folders: a member exists if its path resolves (links followed; nothing is opened for reading). The escape
-area is .aos. Read as an interface, NAME.aif is the member NAME (a text file for people).
-Lua tables: members are string keys (__index counts on objects); the escape area is the metatable, and
-.meta/NAME in it is the metatable's __NAME. JSON: members are keys; the escape area is the key ".aos".
+The table: an interface may name one in its top escape area (folder: <iface>/.aos/table, a text file whose one
+line is the name; JSON: ".aos": {"table": "kernel"}). If it does and the object's .aos holds that name, members
+are looked for there (what is not there is missing); otherwise on the object itself. No table name, no table.
+A bad name (empty, ".", "..", ".aos", a "/", two lines, not a string) is a broken interface (exit 2).
+Objects: a member exists if its path resolves (links followed; nothing is opened). The escape area is .aos.
+Folder interfaces: NAME.aif is the member NAME (a text file for people). JSON interfaces: members are keys
+(as written; .aif is not dropped); the escape area is the key ".aos"; null = absent.
 -i: read <object> as an interface tree too (does that tree ask for everything <iface> asks for); tables are
     not used or compared there.
 Prints one reason per line. Exit 0 fits, 1 does not, 2 usage or a broken interface. ]]
@@ -52,21 +51,12 @@ function FI.list(p)
   return t
 end
 
--- Lua tables
-local L, VIEW, metas = {}, {}, setmetatable({}, { __mode = "k" })
-function L.get(t, name)                            -- as objects: a node is any value; only tables have members
-  if type(name) ~= "string" or name == ".aos" then return nil end
-  if getmetatable(t) == VIEW then return rawget(t.of, "__" .. name) end   -- .meta/call is __call, .meta/index is __index, ...
-  if type(t) ~= "table" then return nil end
-  if name == ".meta" and metas[t] and rawget(t, name) == nil then return setmetatable({ of = t }, VIEW) end
-  local ok, v = pcall(function() return t[name] end)   -- not rawget: __index is the last step of the lookup order
-  if ok then return v end
-end
-function L.meta(t)
-  local m = type(t) == "table" and getmetatable(t) or nil
-  if type(m) == "table" and m ~= VIEW then metas[m] = true return m end
-end
-local function keys(t)                             -- string keys only, sorted; never ".aos"
+-- JSON interfaces: a node is a decoded value; only objects have members
+local J = {}
+function J.get(t, name) if type(t) == "table" and type(name) == "string" then return t[name] end end
+function J.meta(t) if type(t) == "table" then return t[".aos"] end end
+function J.text(v) if type(v) == "string" then return v end end
+function J.list(t)                                 -- string keys only, sorted; never ".aos"
   local k = {}
   if type(t) == "table" then
     for n in next, t do if type(n) == "string" and n ~= ".aos" then k[#k + 1] = n end end
@@ -74,25 +64,29 @@ local function keys(t)                             -- string keys only, sorted; 
   table.sort(k)
   return k
 end
-local function str(v) if type(v) == "string" then return v end end
-local LI = { list = keys, text = str }             -- as interfaces: raw string keys
-function LI.get(t, name) if type(t) == "table" then return rawget(t, name) end end
-function LI.meta(t) if type(t) == "table" then return getmetatable(t) end end
-
--- JSON files (one carrier for both sides: no metatable there, so the escape area is the key ".aos")
-local J = { list = keys, text = str }
-function J.get(t, name) if type(t) == "table" and type(name) == "string" then return t[name] end end
-function J.meta(t) if type(t) == "table" then return t[".aos"] end end
-local function json(s)                             -- a small reader, enough for this trial (no \u escapes; null = absent)
+local function json(s)                             -- a small reader, enough for this trial (null = absent)
   local i, value = 1, nil
   local function ws() i = s:find("%S", i) or #s + 1 end
+  local function hex(j) return tonumber(s:sub(j, j + 3):match("^%x%x%x%x$") or "", 16) or error("bad JSON: \\u near byte " .. j, 0) end
   local function str()
     local out, j = {}, i + 1
     while true do
       local c = s:sub(j, j)
       if c == "" then error("bad JSON: a string does not end", 0) end
       if c == '"' then i = j + 1 return table.concat(out) end
-      if c == "\\" then j = j + 1 c = ({ n = "\n", t = "\t", r = "\r" })[s:sub(j, j)] or s:sub(j, j) end
+      if c == "\\" then
+        j = j + 1
+        c = s:sub(j, j)
+        if c == "u" then                           -- \uXXXX, and a surrogate pair \uD8xx\uDCxx as one character
+          local u = hex(j + 1)
+          j = j + 4
+          if u >= 0xD800 and u < 0xDC00 and s:sub(j + 1, j + 2) == "\\u" then
+            local l = hex(j + 3)
+            if l >= 0xDC00 and l < 0xE000 then u, j = 0x10000 + (u - 0xD800) * 0x400 + (l - 0xDC00), j + 6 end
+          end
+          c = utf8.char(u)
+        else c = ({ n = "\n", t = "\t", r = "\r", b = "\b", f = "\f" })[c] or c end
+      end
       out[#out + 1], j = c, j + 1
     end
   end
@@ -127,23 +121,19 @@ local function as_object(C)                        -- read an interface tree as 
 end
 
 local function open(a, as_iface)                   -- -> carrier, node (node nil = cannot open)
-  local file, inside = a:match("^(.-%.lua)#(.*)$")
-  local C, root = as_iface and LI or L, nil
-  if file then
-    local ok, v = pcall(dofile, file)
-    if not ok then io.stderr:write("aos-fits: ", tostring(v), "\n") return C, nil end
-    root = v
-  else
-    file, inside = a:match("^(.-%.json)#(.*)$")
-    if not file then return as_iface and FI or F, kind(a) and a end
-    local f = io.open(file, "rb")
-    local ok, v = pcall(json, f and f:read("a") or "")
-    if f then f:close() end
-    if not ok then io.stderr:write("aos-fits: ", file, ": ", tostring(v), "\n") return J, nil end
-    C, root = J, v
+  if not as_iface then return F, kind(a) and a end
+  local file, inside = a:match("^(.-%.json)#(.*)$")
+  if not file then
+    if kind(a) == "dir" or not a:find("%.json$") then return FI, kind(a) and a end
+    file, inside = a, ""
   end
-  for name in inside:gmatch("[^/]+") do root = (C == J and J or LI).get(root, name) end
-  return C, root
+  local f = io.open(file, "rb")
+  if not f then return J, nil end
+  local ok, v = pcall(json, f:read("a") or "")
+  f:close()
+  if not ok then io.stderr:write("aos-fits: ", file, ": ", tostring(v), "\n") return J, nil end
+  for name in inside:gmatch("[^/]+") do v = J.get(v, name) end
+  return J, v
 end
 
 local both = arg[1] == "-i"
@@ -153,7 +143,9 @@ local a2 = arg[2]
 if not a2:find("[/#]") then                        -- a bare name: the tree lives in iface/ next to this program
   if a2 == "" or a2 == "." or a2 == ".." then io.stderr:write("aos-fits: not a valid interface name: '", a2, "'\n") os.exit(2) end
   a2 = HERE .. "iface/" .. a2
-  if not kind(a2) and kind(a2 .. ".aif") then a2 = a2 .. ".aif" end
+  if kind(a2) ~= "dir" then
+    if kind(a2 .. ".json") then a2 = a2 .. ".json" elseif kind(a2 .. ".aif") then a2 = a2 .. ".aif" end
+  end
 end
 local O, o = open(arg[1], both)
 local I, i = open(a2, true)

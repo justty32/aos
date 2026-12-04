@@ -7,7 +7,7 @@ EXP = os.path.dirname(ME)
 sys.path.insert(0, f"{EXP}/kernel-first-1204/tests")
 from lib import *                        # noqa: E402,F403
 
-FITS, IFL = f"{ME}/aos-fits", f"{ME}/iface.lua"
+FITS, IJ = f"{ME}/aos-fits", f"{ME}/iface.json"
 OWN = f"{ME}/iface/procs-a01/.aos/.meta/call"
 ALICE = f"{EXP}/agent-first-1204/alice"
 
@@ -27,13 +27,15 @@ k = start_kernel(R)
 try:
     section("a running kernel and its procs, new-style interfaces")
     check("a running kernel fits kernel-a01 and kernel-a02 (by name)", fits(R, "kernel-a01") == fits(R, "kernel-a02") == (0, ""))
-    check("... and the Lua-table kernel-a02", fits(R, f"{IFL}#/kernel-a02") == (0, ""))
+    check("... and the same interfaces written as one JSON file each", fits(R, f"{ME}/iface/kernel-a01.json") == fits(R, f"{ME}/iface/kernel-a02.json") == (0, ""))
     check("a root kernel also fits proc-a01", fits(R, "proc-a01") == (0, ""))
     g = bg([f"{R}/exec", f"{SAMPLES}/good-proc"])
     cell = f"{R}/procs/good-proc"
     wait_until(lambda: os.path.exists(f"{cell}/ctl"))
     check("a started proc's folder fits proc-a01", fits(cell, "proc-a01") == (0, ""))
     check("a started proc does not fit kernel-a01", fits(cell, "kernel-a01") == (1, "exec: missing\n"))
+    check("... the same answers from JSON: proc-a01 in iface.json, kernel-a01.json",
+          fits(cell, f"{IJ}#/proc-a01") == (0, "") and fits(cell, f"{ME}/iface/kernel-a01.json") == (1, "exec: missing\n"))
     A02 = f"{T}/i-proc-a02"                 # a made-up 'proc-a02': .aos/.aos/proc.aif, ctl.aif, state.aif
     os.makedirs(f"{A02}/.aos/.aos")
     for n in [".aos/.aos/proc.aif", "ctl.aif", "state.aif"]:
@@ -70,8 +72,8 @@ try:
     os.symlink(R, f"{T}/ws/.aos/kernel")
     check("a plain folder whose .aos/kernel links to the kernel fits a01 and a02 (one table); its roster passes procs-a01",
           fits(f"{T}/ws", "kernel-a01") == fits(f"{T}/ws", "kernel-a02") == own(f"{T}/ws/.aos/kernel/procs") == (0, ""))
-    check("... the same by the Lua and JSON interfaces (their table name is kernel too)",
-          fits(f"{T}/ws", f"{IFL}#/kernel-a02") == fits(f"{T}/ws", f"{ME}/iface.json#/kernel-a02") == (0, ""))
+    check("... the same by the JSON interfaces (their table name is kernel too)",
+          fits(f"{T}/ws", f"{ME}/iface/kernel-a02.json") == fits(f"{T}/ws", f"{IJ}#/kernel-a02") == (0, ""))
     os.makedirs(f"{T}/ws3/.aos")
     os.symlink(R, f"{T}/ws3/.aos/kernel")
     os.makedirs(f"{T}/i-notab")
@@ -95,7 +97,7 @@ try:
     check("a zombie's folder still fits proc-a01 (existence only; still a hole)",
           not alive(f"{T}/zed") and fits(f"{T}/zed", "proc-a01") == (0, ""))
     z.wait()
-    check("agent-first's alice fits agent-a01, folder and Lua", fits(ALICE, "agent-a01") == fits(ALICE, f"{IFL}#/agent-a01") == (0, ""))
+    check("agent-first's alice fits agent-a01, folder and JSON", fits(ALICE, "agent-a01") == fits(ALICE, f"{IJ}#/agent-a01") == (0, ""))
 
     section("probes")
     check("the tree iface/kernel-a01 does not fit kernel-a01 any more", fits(f"{ME}/iface/kernel-a01", "kernel-a01") == (1, "exec: missing\n"))

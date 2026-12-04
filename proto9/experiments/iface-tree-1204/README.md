@@ -1,193 +1,159 @@
-# iface-tree-1204：介面是一棵有名字的樹（第三版）
+# iface-tree-1204：介面是一棵有名字的樹（第四版）
 
-**結論：照 fable 12-04 晚的重新設計做的第三版，表的名字已照使用者第 31 段改成「介面自己在 `.aos` 裡說」，能跑。** 介面＝一棵有名字的樹（資料夾、Lua table、JSON 檔都行），樹上有的成員物件就要有；葉子檔名結尾 `.aif`＝給人看的說明，讀介面時當這四個字不存在；`.aos` 是跳脫，疊兩次＝字面。普通資料夾硬要當 kernel，表擺在 `X/.aos/kernel/`——`kernel` 這個名字是 `iface/kernel-a01/.aos/table` 裡寫的。檢查 `fits.lua` 40 行（含 5 行檔頭、3 行空行）、只看「找不找得到」；`aos-fits` 168 行接三種載體。`tests/run.sh` 兩批全過：不用 kernel 的 115 項、接真 kernel 的 32 項（家機 12-04 晚）。
+**結論：第四版照使用者第 33、34 段收窄了——被檢查的物件只有檔案系統上的東西；介面有兩種寫法，資料夾或一個 JSON 檔，意思一樣；Lua 拿掉了。能跑。** 檢查 `fits.lua` 40 行沒動；`aos-fits` 從 168 行變 160 行。`tests/run.sh` 兩批全過：不用 kernel 的 127 項、接真 kernel 的 33 項（家機 12-04 22:5x）。
 
-**地位。** 設計在 [介面寫法-1204](../../../proto8/thinking/2026-12/04/介面寫法-1204.md)，兩題在 [介面寫法待定-1204](../../../proto8/thinking/2026-12/04/介面寫法待定-1204.md)（兩份檔頭有 main 的補記）。main 21:00 跟使用者講了整套與兩題，他回（第 30 段，逐字）：
+## 地位
 
-> 1. 不要用xxx/.aos/kernel-01，這太醜了，想辦法。2.好
+使用者 12-04 晚的原話（[aos底下與元表-1204](../../../proto8/thinking/2026-12/04/aos底下與元表-1204.md)，逐字）：
 
-- **題 2 定了**：樹取代 `schema.json`，東西叫回「介面」，位置與變數 `spec/iface/<名>/`、`AOS_IFACE`，JSON Schema 退成葉子內容的格式之一。（「可選的 `check` 換成介面可以被 call」那一項轉述時漏了，仍是【擬】。）這個原型的夾名本來就叫 `iface/`，沒動。
-- **題 1：全名（`X/.aos/kernel-a01/`）被否決。** main 接著提「表還是 `X/.aos/kernel/`，表名＝介面名去掉最後那段編號；`.aos/proc` 撞名用『介面自己疊兩次要求的位置不當表』處理」，使用者再回（第 31 段，逐字）：
+- 第 33 段：
 
-  > 還是太醜...就不能kernel-a01的定義那邊，kernel-a01/.aos內說，他要用kernel當那個嗎
+  > 唉，所以搞到最後，就是發現aos體系，其實就應該完全，整個，全部都建立於plan9的這些檔案體系之上。至於我一直很想要的json,lua table,c++ class通用這些，看起來終究是不太適合，不過這樣也好，aos體系也算是有這樣的特色在了，如果需要這些的話就後續我們自己再去做界面規範，和相應的掛載程式，現在就先不管了。
 
-  main 答可以。**這版照第 31 段做：方向是使用者的；`table` 這個字與下面的細節是 main 擬的【擬】**（`table` 已跟使用者說可以換，他還沒回）。上一輪的「去掉編號」與「疊兩次的位置不當表」都拿掉了。
-- 其餘（`.aif`、`.aos/description`、decl、三種載體…）仍是 fable 的【擬】。
-- **第 33 段之後（12-04 22:4x）**：使用者說 aos 體系整個建立在 plan9 的檔案體系之上，json、Lua table、C++ class 通用「現在就先不管了」（原話第 32、33 段）。所以這個原型的 **Lua table、JSON 兩種載體先擱著、不再往下做**（`iface.lua`、`iface.json`、`aos-fits` 裡那兩段、相關測試都還在，下面的說明也沒改）；要不要拿掉（會刪檔）main 已問他，還沒回。資料夾的部分不變。
+- 第 34 段（回 main 問「原型的 Lua、JSON 兩種載體拿掉可以嗎」）：
 
-使用者 12-04 的原話在 [aos底下與元表-1204](../../../proto8/thinking/2026-12/04/aos底下與元表-1204.md) 第 24～31 段（第 28 段「好，就疊兩次」、第 30 段題 2 是定的）。小原型，丟掉也不可惜。
+  > 先拿掉吧。只是在界面設計這塊，我會希望我能用json去描述，不然每種界面我都要用資料夾，inode...
 
-## 怎麼寫一個介面
+main 的讀法（這版照這個做，等使用者糾正）：**被檢查的物件只有檔案系統上的東西**（資料夾、檔案、連結），Lua table、JSON 當物件都拿掉；**介面有兩種寫法：資料夾，或一個 JSON 檔**，Lua 寫的介面拿掉。
 
-```
-iface/
-├── kernel-a01/
-│   ├── .aos/table                         一行 kernel：我的表叫 kernel（物件那邊是 X/.aos/kernel/）
-│   └── exec.aif                           說明 exec（檢查不讀內容）
-├── kernel-a02/
-│   ├── .aos/description                   這個夾自己的說明（.aos 是跳脫，不算成員）
-│   ├── .aos/table                         一行 kernel：跟 a01 同一張表
-│   ├── exec.aif -> ../kernel-a01/exec.aif 「先滿足 a01」：把 a01 的葉子連進來，機器就一起查
-│   ├── procs -> ../procs-a01              名字不固定的名冊＝另外一個介面
-│   └── procs_ctl.aif
-├── procs-a01/                             樹是空的；規矩寫在 .aos/description
-│   └── .aos/.meta/call                    可選：這個介面自己的檢查（給它一個名冊，回 0／1）
-├── proc-a01/.aos/.aos/proc.aif            疊兩次＝物件自己的 .aos/proc 一定要有（沒寫 table：沒有表）
-├── agent-a01/.aos/.aos/.meta/call.aif     物件自己的 .aos/.meta/call 一定要有（沒寫 table）
-└── iface/aif-01.aif                       「.aif 是什麼」這條規矩，自己也是一個介面（只有文字）
-iface.lua    同一組寫成 Lua table（跳脫區＝元表，kernel 兩個的元表有 table = "kernel"；沒有 aif-01）
-iface.json   同一組寫成 JSON（跳脫區＝key ".aos"，kernel 兩個有 ".aos": {"table": "kernel"}；只有 kernel-a01／a02、proc-a01、agent-a01）
-```
+誰定的：
 
-- **`.aif`**：只在讀介面樹（與 decl）時去掉；物件那邊不去，所以物件只有 `exec.aif` 不算有 `exec`。真的要一個叫 `x.aif` 的成員，介面寫 `x.aif.aif`。`m.aif` 與 `m/` 並排是同一個成員 `m`。同一條規則下，`.aos/table.aif` 也算 `.aos/table`。
-- **只看在不在**：不分檔或夾、不讀內容、不看能不能執行；物件那邊不開檔，所以權限 000 與具名管道都沒事。介面那邊只多讀一個葉子：`.aos/table`（最多 4 KiB）。
-- **表名由介面自己說（【擬】）**：介面在最上層的跳脫區放 `table`——資料夾是 `<介面>/.aos/table`，一個文字檔，一行；Lua 是元表裡的 `table`，一個字串；JSON 是 `".aos": {"table": "kernel"}`。前後空白與結尾換行不算。空的、`.`、`..`、`.aos`、帶 `/`、多於一行、不是字串（數字、table、夾）＝介面寫壞了，回 2。
-- **查找**（早上第 7 段的順序不變）：介面說了表名 T，物件的跳脫區裡又有擺 T → 介面的一般成員都去 `X/.aos/T/` 找，**有擺就聽它**（那裡沒有就是沒有，不退回物件本身）；沒擺 → 看物件本身。第 ③ 步（`.meta/index`）只有 Lua 做了（`__index`），資料夾還沒做。只看最上層：巢狀節點自己的 `.aos/table` 不讀。
-- **沒說表名就沒有表**：proc-a01、agent-a01 只有字面要求，不寫 `table`，成員只看物件本身。「有 `ctl`、`state`＋字面 `.aos/proc`」這種 proc 類介面也不寫，所以 `.aos/proc`（連到 `/proc/<PID>`）不會被當成表——沒有特例。
-- **字面要求不走表**：`.aos/.aos/…` 永遠看物件自己的 `.aos/`；所以普通夾擺 `.aos/agent/.aos/.meta/call` 不會變成 agent。
-- **表名跟著樹走**：用名字（`kernel-a01`）或路徑（`iface/kernel-a01`、`iface.lua#/kernel-a01`、`K/.aos/decl`）指介面，答案都一樣；命令列不再有第三個參數。
-- **後果**：a01、a02 都寫 `kernel`，普通資料夾在 `.aos/kernel/` 擺齊 a02 的三樣，自動也合 a01，不用擺兩份；同一張表裡同名的成員只能有一個意思（純 aos 的物件本來就是這樣）；只擺了 `.aos/kernel-a01/` 這種全名夾的不算擺了表。
-- **物件的 `.aos/decl`**：用同一種寫法寫自己的樹（夾、JSON 檔、一個連結、一段文字都行），也可以帶 `table`。對帳 `aos-fits K K/.aos/decl`：普通資料夾的 decl 寫了 `.aos/decl/.aos/table`＝`kernel`，就去 `K/.aos/kernel/` 對（設計檔第 7 節「普通資料夾的 decl 要對帳得先知道表名」那個洞補掉了）。宣稱對標準 `aos-fits -i K/.aos/decl kernel-a02`（`-i` 是兩棵樹互比；`table` 不算成員、不用也不比）。
-- **Lua 物件**：表就是元表裡的一個子 table（`setmetatable({...}, { kernel = { exec = … } })`），照同一條走；測試有。
+- **使用者定的**只有四件：第 28 段「好，就疊兩次」（`.aos` 疊兩次＝字面）；第 30 段題 2（樹取代 `schema.json`、東西叫回「介面」）；第 31 段的方向（表名由介面自己在 `.aos` 裡說：「就不能kernel-a01的定義那邊，kernel-a01/.aos內說，他要用kernel當那個嗎」）；第 34 段前半句（拿掉）。
+- **其餘都是【擬】**：`table` 這個字、`.aif` 的細節、`.aos/description`、decl、「可選的檢查換成介面可以被 call」、上面 main 的讀法、這版新加的「只寫名字時先找資料夾、再找 `.json`、最後 `.aif`」與「整個 `.json` 檔就是一棵介面」。
 
-三種載體：
+設計在 [介面寫法-1204](../../../proto8/thinking/2026-12/04/介面寫法-1204.md)、[介面寫法待定-1204](../../../proto8/thinking/2026-12/04/介面寫法待定-1204.md)（檔頭有 main 的補記）。小原型，丟掉也不可惜。
 
-| 載體 | 成員 | 跳脫區 | 表名 | 位址寫法 |
-|---|---|---|---|---|
-| 資料夾 | 路徑走得到就算（連結走到底） | `.aos` | `.aos/table` 文字檔 | 路徑 |
-| Lua table | 字串 key；物件那邊走一般索引，`__index` 算數 | 元表；`.meta/x` 就是 `__x` | 元表的 `table`，字串 | `檔.lua#/成員/…` |
-| JSON 檔 | key；`null` 當沒有 | key `.aos` | `.aos` 裡的 `table`，字串 | `檔.json#/成員/…` |
+## 物件與介面
 
-## 怎麼檢查（家機實跑的輸出）
+**物件：只有檔案系統。** `aos-fits` 的第一個參數只收路徑（資料夾、檔案、連結）。給它 `x.json#/k` 回 2（打不開）；給它一個 `.json` 檔，那就只是一個檔（`exec: missing`）。
 
-`aos-fits <物件> <介面>`：介面寫一個名字＝`iface/<名字>`；寫路徑或位址就照那棵樹查。回 0 合；1 不合，一行一個原因；2 用錯、介面寫壞或名字不對。
+**介面的兩種寫法**（同一個 kernel-a02，左右意思一樣）：
 
 ```
-$ aos-fits K kernel-a02                  # K 有 exec、procs/、procs_ctl（成員擺在最上層）
+資料夾 iface/kernel-a02/                     一個檔 iface/kernel-a02.json
+├── .aos/table          一行 kernel           { ".aos": { "table": "kernel",
+├── .aos/description    說明                              "description": "..." },
+├── exec.aif -> ../kernel-a01/exec.aif          "exec": "exec it: ...（抄 a01 的）",
+├── procs -> ../procs-a01                       "procs": { ".aos": { "description": "..." } },
+└── procs_ctl.aif                               "procs_ctl": "exec it: ..." }
+```
+
+| | 資料夾 | 一個 JSON 檔 |
+|---|---|---|
+| 成員 | 夾裡的名字；`NAME.aif` 算成員 `NAME` | key，照寫的算（不去 `.aif`） |
+| 跳脫區 | `.aos` | key `".aos"` |
+| 表名 | `.aos/table` 文字檔一行 | `".aos": {"table": "kernel"}` |
+| 怎麼指 | 路徑 | `檔.json`（整個檔）、`檔.json#/成員/…`（檔裡的一棵） |
+
+`iface/` 裡六個介面用資料夾寫；`kernel-a01`、`kernel-a02` 另外各有一個 `.json` 放在旁邊給人對照。`iface.json` 是「一個檔放好幾個介面」的寫法（`iface.json#/kernel-a02`），留著。
+
+**只寫名字時（【擬】）**：先找 `iface/<名>/`，沒有再找 `iface/<名>.json`，最後 `iface/<名>.aif`。所以 `iface/` 裡 `kernel-a01` 這個名字拿到的是資料夾；把資料夾拿掉，同一個名字就拿到 `kernel-a01.json`（測試用一份只有 `.json` 的 `iface/` 跑過）。名字是一個不帶 `/` 的相對路徑時要寫 `./x.json`，不然被當成 `iface/` 裡的名字。
+
+## 規則（不分寫法）
+
+- **只看在不在**：不分檔或夾、不讀內容、不看能不能執行；物件那邊不開檔。介面那邊只多讀一個葉子：表名。
+- **表名由介面自己說**（方向使用者定；`table` 這個字【擬】）：空的、`.`、`..`、`.aos`、帶 `/`、多於一行、不是字串＝介面寫壞了，回 2。
+- **查找**：介面說了表名 T、物件的 `.aos/` 裡有 T → 成員都去 `X/.aos/T/` 找，**有擺就聽它**；沒擺看物件本身。只看最上層的表名。早上第 7 段的第 ③ 步（`.meta/index`）沒做（第三版只有 Lua 做了，跟著拿掉）。
+- **沒說表名就沒有表**；**字面要求（`.aos/.aos/…`）不走表**。
+- **`.aif`（【擬】）**：只在讀資料夾寫的介面時去掉；物件那邊不去。
+- **物件的 `.aos/decl`（【擬】）**：用同一種寫法寫自己的樹。對帳 `aos-fits K K/.aos/decl`；宣稱對標準 `aos-fits -i K/.aos/decl kernel-a02`（`-i` 是兩棵樹互比，兩邊都可以是資料夾或 JSON；`table` 不用也不比）。
+
+## 怎麼檢查（家機 12-04 22:5x 實跑）
+
+`aos-fits [-i] <物件> <介面>`：回 0 合；1 不合，一行一個原因；2 用錯、打不開、介面寫壞。
+
+```
+$ aos-fits K kernel-a02                      # K 有 exec、procs/、procs_ctl
 -> 0
-$ aos-fits proj kernel-a01               # 普通夾，.aos/kernel/exec 連到 K/exec
+$ aos-fits K iface/kernel-a02.json           # 同一個介面，JSON 寫的
 -> 0
-$ aos-fits proj kernel-a02               # 同一張表，少兩樣
+$ aos-fits proj kernel-a01                   # 普通夾，.aos/kernel/exec 連到 K/exec
+-> 0
+$ aos-fits proj iface/kernel-a02.json        # 同一張表，少兩樣
 .aos/kernel/procs: missing
 .aos/kernel/procs_ctl: missing
 -> 1
-$ aos-fits proj2 kernel-a01              # .aos/kernel/ 擺齊 exec、procs/、procs_ctl
--> 0
-$ aos-fits proj2 kernel-a02
--> 0
-$ aos-fits half kernel-a01               # 擺了 .aos/kernel/ 但是空的，物件本身有 exec
-.aos/kernel/exec: missing
--> 1
-$ aos-fits old kernel-a01                # 只有全名夾 .aos/kernel-a01/exec：不算表
+$ aos-fits iface.json#/kernel-a02 kernel-a01 # JSON 當物件：拿掉了
+aos-fits: cannot open iface.json#/kernel-a02
+-> 2
+$ aos-fits K/exec iface/kernel-a01.json      # 一個檔當物件：就是一個檔
 exec: missing
 -> 1
-$ aos-fits semi kernel-a02               # 成員擺在最上層，.aos/kernel/ 只放了 exec（aos-daemon 現在這樣）
-.aos/kernel/procs: missing
-.aos/kernel/procs_ctl: missing
+$ aos-fits -i iface/kernel-a01.json kernel-a02   # JSON 樹對資料夾樹
+procs: missing
+procs_ctl: missing
 -> 1
-$ aos-fits proj2 ./i-notab               # 介面只有 exec.aif、沒寫 table：不看 .aos/kernel/
-exec: missing
+$ aos-fits dj dj/.aos/decl.json              # decl 寫成一個 JSON 檔
+notes: missing
 -> 1
-$ aos-fits cell ./i-proc                 # cell：ctl、state、.aos/proc -> /proc/1；介面：ctl、state＋字面 .aos/proc，沒寫 table
--> 0
-$ aos-fits cell ./i-tproc                # 介面作者把表名取成 proc
-.aos/proc/ctl: missing
-.aos/proc/state: missing
--> 1
-$ aos-fits pd pd/.aos/decl               # 普通夾的 decl 帶 .aos/table = kernel，成員在 pd/.aos/kernel/
--> 0
-$ aos-fits K ./i-bad                     # .aos/table 寫了兩行
-aos-fits: the interface's table name is not one plain name (one line, no '/', not '.', '..', '.aos')
--> 2
-$ aos-fits K ..
-aos-fits: not a valid interface name: '..'
--> 2
-$ aos-fits K kernel-a01 kernel           # 第三個參數拿掉了
-usage: aos-fits [-i] <object> <iface>
+$ aos-fits K ./bad.json
+aos-fits: ./bad.json: bad JSON near byte 12
+aos-fits: cannot open ./bad.json
 -> 2
 ```
 
-## 跟第二版差在哪
+（路徑實跑時是絕對路徑，這裡縮短了。）
 
-- 跳脫區裡的 `doc`、`needs`、`each` 全拿掉。說明改放 `.aos/description`（核心不認這個字）；「先滿足 a01」改成把 a01 的葉子連進來；名冊改成另一個介面 `procs-a01`。新增 `procs-a01`、`iface/aif-01`。
-- 葉子改名加 `.aif`；介面樹因此不再合它自己（`iface/kernel-a01` 對 kernel-a01：`exec: missing`）。
-- 多了查找第 ① 步。表名經過三輪：先照待定題 1 的推薦做全名 `.aos/<介面名>/`；使用者否決後改成「去掉最後那段編號」＋「疊兩次的位置不當表」；使用者第 31 段之後改成現在這樣，介面自己用 `.aos/table` 說。
-- 介面名參數（空字串、`.`、`..` 回 2）、`-i`、JSON 載體；位址改成 `檔#/…`；介面寫壞回 2，跟不合的 1 分開。
-- Lua：不再用 `rawget`，走一般索引（`__index` 算）；只認字串 key；key `.aos` 兩邊都不算。
-- 判在不在不再開檔（介面那邊只讀 `table` 一個葉子）。
-- 測試從 `tests/run.py`（56 項，全部要起 kernel）換成兩批：`tests/static.sh` 115 項、`tests/real.py` 32 項。
-- 有一件變差：**只跑佈局抓不到假名冊**（`procs/junk` 是文字檔），要另外 call `procs-a01` 才抓得到。第二版的 `each` 抓得到。
+## JSON 寫的介面跟資料夾寫的差在哪（實跑，只列現況）
 
-第一版在 commit 9bf0efa27，第二版在 5c5f77e54（12-04 傍晚公司做的）。
+1. **沒有連結。** 資料夾版的「先滿足 a01」是 `kernel-a02/exec.aif -> ../kernel-a01/exec.aif`，名冊是 `procs -> ../procs-a01`。JSON 版只能抄：`kernel-a02.json` 裡 `exec` 是 a01 那段字抄一份，`procs` 是 `procs-a01` 的說明抄一份。答案現在一樣（測試：11 個物件對兩種寫法的 a01、a02 答案逐一相同），但 a01 改了 a02.json 不會跟著改。可能的選項：(a) 一個值是 `"$ref"` 之類指到別的介面（要新規則）；(b) 照抄、靠人或測試對齊；(c) 要連結的介面就用資料夾寫。另外：資料夾介面的成員連到一個 `.json` 檔（`procs -> ../../iface/kernel-a02.json`），只算「`procs` 要在」，檔不會被當 JSON 讀（測試，KNOWN）。
+2. **放不了程式。** `procs-a01/.aos/.meta/call` 是一支可執行的 sh；JSON 裡能寫 `".meta": {"call": "#!/bin/sh ..."}`，但那只是一段字，沒人會執行它，也不影響檢查（實跑回 0）。可能的選項：(a) 要自己檢查的介面就用資料夾寫；(b) JSON 指到一支外面的程式（又是一種連結，同第 1 點）。
+3. **`.aif`。** JSON 的 key 不去 `.aif`：寫 `"exec.aif"` 就是要一個叫 `exec.aif` 的成員，K 只有 `exec` 時回 `exec.aif: missing`、1（測試，KNOWN）。JSON 裡說明本來就是值，用不到 `.aif`。可能的選項：(a) 照現在（JSON 不寫 `.aif`）；(b) 兩種寫法都去，規則比較一致，但多一條。
+4. **decl 是 JSON 檔時怎麼指。** 現在看檔名結尾：`K/.aos/decl.json` 整個檔讀成介面（回 `notes: missing`、1）；同樣的內容放在 `K/.aos/decl`（沒有 `.json`）被當成一個普通檔，什麼都沒要求，回 0 加一行提醒（測試，KNOWN）。**挑最小的規則【擬】：寫成 JSON 的 decl 就叫 `.aos/decl.json`**（程式不用改，靠檔名認寫法）。別的選項：看內容開頭是不是 `{`（多一條、會猜錯）。
+5. **值不是字串也不是物件。** 數字、`true`、`false`、陣列：成員照樣要有，底下什麼都不要求（陣列裡的東西不看）；`null`：當作沒寫，不要求（測試，KNOWN）。整個檔是陣列：什麼都不要求，回 0 加提醒（測試）。
+6. **另外看到的**（都有測試，標 KNOWN）：
+   - 第一個值後面的東西不看：`{ "exec": "x" } and then anything` 照讀。
+   - 同一個 key 寫兩次，後面那個算。
+   - 讀 JSON 的是一個 50 行的小讀檔器（`\u` 跳脫這版補了，含兩個字一組的；壞的 `\u` 回 2）。錯誤訊息不一定準：`{a:1}` 報的是 `a string does not end`（回 2 是對的）。
+   - 一個夾名字結尾是 `.json` 照樣當資料夾（測試）。
+   - 速度（200 次平均，含起 Lua）：資料夾的 kernel-a02 約 5.1 ms（多半花在叫 `ls`），`kernel-a02.json` 約 0.9 ms。
+
+## 跟第三版差在哪
+
+- 拿掉：Lua 整段（物件與介面兩邊、`__index`、元表當跳脫區）、`iface.lua`、JSON 當物件。
+- 加上：整個 `.json` 檔當一棵介面（不用 `#`）；只寫名字時會找 `iface/<名>.json`；`iface/kernel-a01.json`、`iface/kernel-a02.json` 兩個例子；JSON 讀檔器認 `\u`、`\b`、`\f`。
+- 測試：static 115 → 127（拿掉 22：Lua 那段 15、Lua 表名 2、Lua 介面 2、JSON 當物件 3；加了 34：兩種寫法答案相同 11、名字找 `.json` 與資料夾優先 5、上面第 3～6 點等 18）；real 32 → 33（拿掉只跟 Lua 有關的 1 項、另 2 項從 Lua 改成 JSON，加了 2 項 JSON 寫的介面對真 kernel 與活的 proc）。
+- `fits.lua` 沒動（本來就不管寫法）。
+
+第一、二、三版在 commit 9bf0efa27、5c5f77e54、96f625ee7。
 
 ## 洞
 
-「測試」＝`tests/` 裡有一項；「手動」＝家機 12-04 晚另外手打確認過。
+還在（測試有）：
 
-補了：
+- **殭屍的夾仍合 proc-a01**（只看在不在）。
+- **`procs` 是普通檔仍合 kernel-a02**；call `procs-a01` 才抓到（`not a folder`）。
+- **假名冊只跑佈局抓不到**（`procs/junk` 是文字檔，對 kernel-a02 回 0）；call `procs-a01` 回 `junk: .aos: missing`、1。JSON 寫的 kernel-a02 也一樣回 0，而且 JSON 裡沒地方放那支 call（上面第 2 點）。
+- **`.aos/.aoss` 打錯字悄悄沒查**（只有一行提醒、回 0）。
+- **有擺表就聽表**：成員在最上層、`.aos/kernel/` 只放 `exec` 的（aos-daemon 現在這樣）不合 kernel-a02。
+- **表名取成已經有意思的名字**（`proc`、`description`）會把那個東西當成表。
+- **表是斷掉的連結＝當作沒擺**。
+- **工作區擺 `.aos/proc -> 某隻 proc 的夾` 合 proc-a01**；真 kernel 的 `procs_ctl add` 會拒。
+- 寫不出「可有可無的成員」；`.meta/index`（查找第 ③ 步）沒做。
+- 上面「JSON 寫的介面」第 1～6 點。
 
-- 沒照查找順序、Lua 不看 `__index`（複查報告 F）：測試。
-- 介面樹合自己、`iface/proc-a01/.aos` 合 proc-a01（D1 前半、D2）：測試。
-- Lua 的 key `.aos`、數字 key 兩邊答案不同（D5、D6）；非字串 key 當掉、`..`／`a/b` 被接成路徑、夾名結尾 `.lua`（G1、G5、G6）：測試。
-- 權限 000 被說成 missing、具名管道卡住（D8、G7）：測試。
-- 34 層的正常樹被判太深（G3）：測試（40 層過）；Lua 介面繞圈回 2：測試。
-- 介面名是空字串、`.`、`..` 時把別的夾當介面：現在回 2：測試。
-- 普通資料夾的 decl 對帳要先知道表名（設計檔第 7 節）：decl 自己帶 `table`：測試。
-- `.aos/proc` 撞名：沒說表名的介面沒有表，不用特例：測試（真 kernel 起的活 proc 也測了）。
-
-還在：
-
-- **殭屍的夾仍合 proc-a01**：測試（`state: Z`，回 0；收屍之後才回 `.aos/proc: missing`）。
-- **`procs` 是普通檔仍合 kernel-a02**：測試；call `procs-a01` 回 `not a folder`、1。
-- **`.aos/.aoss` 打錯字悄悄沒查**：測試（只有一行提醒、回 0）。
-- **假名冊只跑佈局抓不到**：測試（`fake` 對 kernel-a02 回 0）；call `procs-a01` 回 `junk: .aos: missing`、1。
-- 寫不出「可有可無的成員」；資料夾的 `.meta/index` 沒做；JSON 讀檔是試驗用的（不認 `\u`）；Lua 介面帶自己的檢查（元表 `__call`）沒試。
-
-表的規則帶來的（都有測試，12-04 晚家機）：
-
-- **有擺表就聽表，所以「成員擺在最上層、`.aos/kernel/` 只放了 `exec`」的物件不合 kernel-a02**（物件與元表待定 題 2 講 aos-daemon 現在就是這樣）：回 `.aos/kernel/procs: missing`、`.aos/kernel/procs_ctl: missing`、1。這是早上題 1 甲、題 2 甲已經講過的後果（「擺了就要擺全」），不是新問題；全名那版碰不到，是因為那時的表名是 `kernel-a01`。
-- **同一張表裡同名的成員只能有一個意思**：a01、a02 共用 `.aos/kernel/`，以後哪個 kernel 介面要一個意思不同的 `exec`，就得換表名。
-- **介面作者把表名取成已經有意思的名字**：取 `proc`，活的 proc 的 `.aos/proc`（連到 `/proc/<PID>`）就被當成表，回 `.aos/proc/ctl: missing`、`.aos/proc/state: missing`、1（靜態與真 kernel 都測了）；取 `description`，物件的 `.aos/description` 說明檔被當成表，回 `.aos/description/len: missing`。程式不擋，只擋 `.aos`；要擋哪些名字是寫介面的規矩。
-- **工作區擺 `.aos/proc -> 某隻 proc 的夾`，合 proc-a01**：字面要求只看在不在，回 0（新做法下重跑，跟上一輪一樣）。真 kernel 的 `procs_ctl add` 會拒（`does not lead into a live process`，回 1）：測試。
-- **表名不讀巢狀節點的**：`sub/.aos/table` 寫了也沒用，`sub/x` 照樣在 `sub/` 底下找：測試。
-
-第三版就有的（設計檔沒提）：
-
-- **表是斷掉的連結＝當作沒擺**：`dl/.aos/kernel -> /nonexistent`、`dl/exec` 在，對 kernel-a01 回 0（退回物件本身）：測試。表是一個普通檔則照「有擺就聽它」回 `.aos/kernel/exec: missing`：手動。
-- **`x.aif` 與 `x.aif.aif/` 並排**：成員 `x.aif` 取到的是 `x.aif` 那個文字檔，`x.aif.aif/` 底下要求的成員悄悄沒查（物件有 `x` 與空的 `x.aif/` 就回 0）：手動。
-- 介面成員名帶換行：`ls` 印成 `?`，回 `a?b: missing`（明明物件有）。中文與單引號的名字沒事：手動。
-- 物件是連到資料夾的連結：照樣合；斷掉的連結：回 2（打不開）：手動。
-- 介面名要是一個不帶 `/` 的相對路徑，得寫 `./名字`，不然被當成 `iface/` 裡的名字。
-
-## 家機實跑的數字（12-04 晚，Manjaro，Linux 6.18，Lua 5.4.9）
-
-- `tests/run.sh static`：115 項全過，約 1 秒。`tests/run.sh real`（包在自己的 `systemd-run --user --scope` 裡）：32 項全過；跑完不留行程、cgroup、暫存夾。（全名時是 84、26；去掉編號那輪是 95、28。）
-- 一次檢查（全名那輪量的，這輪沒重量；200 次平均，含起 Lua 約 0.4 ms）：資料夾寫的介面 3.3 ms（kernel-a01）～5.0 ms（kernel-a02），多半花在叫 `ls`；Lua、JSON 寫的介面約 0.9 ms。這輪多讀一個 `.aos/table`。
+第三版手動確認過、這版沒重跑：`x.aif` 與 `x.aif.aif/` 並排時後者悄悄沒查；介面成員名帶換行時印成 `?`；物件是斷掉的連結回 2。
 
 ## 測試
 
 ```sh
 cd proto9/experiments/iface-tree-1204
-tests/run.sh static                                                  # 不用 kernel，115 項
-systemd-run --user --scope --unit=iface-test-$$ tests/run.sh real    # 起 ../kernel-first-1204 的真 kernel，32 項
-tests/run.sh                                                         # 兩批都跑
+tests/run.sh static                                                  # 不用 kernel，127 項
+systemd-run --user --scope --unit=iface-test-$$ tests/run.sh real    # 起 ../kernel-first-1204 的真 kernel，33 項
 ```
 
-有任何一項不過就回非 0。`static` 在系統暫存開一個夾放測試用的物件與介面（測試用的介面不進 `iface/`）、跑完刪掉；`real` 借 `../kernel-first-1204/tests/lib.py`（那個夾沒動），要一棵能寫的 cgroup v2，也會用到 `../agent-first-1204/alice`。兩批都先拿掉所有 `AOS_*` 環境變數、不寫 `__pycache__`。
+有一項不過就回非 0。`static` 在系統暫存開夾放測試用的物件與介面、跑完刪掉（「只寫名字找到 `.json`」那幾項把 `aos-fits`、`fits.lua` 抄進暫存夾，配一個只有 `.json` 的 `iface/`）；`real` 借 `../kernel-first-1204/tests/lib.py` 與 `../agent-first-1204/alice`（沒動），要一棵能寫的 cgroup v2。兩批都先拿掉 `AOS_*` 環境變數、不寫 `__pycache__`。家機 12-04 22:5x（Manjaro，Linux 6.18，Lua 5.4.9）兩批全過，跑完不留行程、cgroup、暫存夾。
 
 ## 佈局
 
 ```
 iface-tree-1204/
-├── fits.lua          檢查本身（不管載體）：成員走一遍＋讀最上層的表名
-├── aos-fits          指令：三種載體＋命令列
-├── iface/            六個介面，資料夾寫的（兩個相對連結）
-├── iface.lua         同一組，Lua table（五個）
-├── iface.json        同一組，JSON（四個）
+├── fits.lua          檢查本身（不管寫法）：成員走一遍＋讀最上層的表名
+├── aos-fits          指令：物件是路徑；介面是資料夾或 JSON
+├── iface/            六個介面，資料夾寫的；kernel-a01.json、kernel-a02.json 是同樣兩個的 JSON 寫法
+├── iface.json        四個介面放在一個 JSON 檔裡（用 iface.json#/名字 指）
 └── tests/
     ├── run.sh        入口
-    ├── static.sh     不用 kernel 的 115 項
-    └── real.py       接真 kernel 的 32 項
+    ├── static.sh     不用 kernel 的 127 項
+    └── real.py       接真 kernel 的 33 項
 ```
-
-做法：fable 12-04 晚在暫存夾做的試驗（`~/.aos/scratch/pull-1204/f/`）原樣收進來，只改了路徑與測試的暫存位置、拆出入口。同晚使用者否決全名後先改成「去掉編號」；第 31 段之後再改：`fits.lua` 換成讀介面自己的 `table`（核心多一個函數 `table_name`，拿掉算種類名與特例），載體在介面那邊多一個動作 `text`（讀一個葉子的文字，只用在 `table`），`aos-fits` 拿掉第三個參數，`iface/` 的 kernel 兩個加 `.aos/table`，測試跟著改。fable 比過的另一種做法（核心認 `needs`／`each`）沒收，比較結果在設計檔第 4 節。

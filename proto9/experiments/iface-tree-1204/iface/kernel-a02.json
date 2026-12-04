@@ -1,0 +1,13 @@
+{
+  ".aos": {
+    "table": "kernel",
+    "description": "A kernel that keeps a roster of what it runs. First fit kernel-a01 (JSON has no links: its exec is copied in here)."
+  },
+  "exec": "exec it: K/exec <target> [args...] starts the target inside K and waits for it.\nResult: the target's exit code; 126 / 127 = cannot call / not found; 125 = the kernel is not answering.",
+  "procs": {
+    ".aos": {
+      "description": "read it (a folder): a roster, one member per live proc, under the name it was given.\nThe names are not fixed. Every member fits proc-a01."
+    }
+  },
+  "procs_ctl": "exec it, two uses only: K/procs_ctl kill <name>, K/procs_ctl add <name> <abs path>.\nResult: 0 done; 1 refused (reason on stderr); 2 usage; 125 the kernel is not answering."
+}

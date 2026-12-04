@@ -5,8 +5,8 @@ ME=$(cd "$(dirname "$0")/.." && pwd) || exit 2
 W=$(mktemp -d "${TMPDIR:-/tmp}/iface-tree-static-XXXXXX") || exit 2
 trap 'chmod -R u+rwX "$W"; rm -rf "$W"' EXIT
 cd "$W" || exit 2
-# the tests name the interfaces by relative paths (iface/..., iface.lua#..., ../../iface/... in links): link them in
-ln -s "$ME/iface" iface && ln -s "$ME/iface.lua" iface.lua && ln -s "$ME/iface.json" iface.json && mkdir obj || exit 2
+# the tests name the interfaces by relative paths (iface/..., iface.json#..., ../../iface/... in links): link them in
+ln -s "$ME/iface" iface && ln -s "$ME/iface.json" iface.json && mkdir obj || exit 2
 F=$ME/aos-fits; OWN=iface/procs-a01/.aos/.meta/call; pass=0; fail=0
 
 t() {  # t <description> <expected exit> <expected stdout> <command...>
@@ -21,7 +21,6 @@ mkdir -p obj/k/procs/p1/.aos obj/empty && : > obj/k/exec && : > obj/k/procs_ctl 
 t "pure kernel fits kernel-a01"                 0 "" $F obj/k kernel-a01
 t "pure kernel fits kernel-a02"                 0 "" $F obj/k kernel-a02
 t "its roster cell fits proc-a01"               0 "" $F obj/k/procs/p1 proc-a01
-t "same answer from the Lua-table interface"    0 "" $F obj/k iface.lua#/kernel-a02
 t "same answer from the JSON interface"         0 "" $F obj/k iface.json#/kernel-a02
 t "a kernel is not an agent"                    1 ".aos: missing" $F obj/k agent-a01
 mkdir -p obj/only-exec && : > obj/only-exec/exec
@@ -29,7 +28,6 @@ t "only exec: fits a01"                         0 "" $F obj/only-exec kernel-a01
 t "only exec: not a02, one line per member"     1 $'procs: missing\nprocs_ctl: missing' $F obj/only-exec kernel-a02
 mkdir -p obj/noexec/procs && : > obj/noexec/procs_ctl
 t "no exec: not a02 (a02 links a01's exec leaf into its own tree)" 1 "exec: missing" $F obj/noexec kernel-a02
-t "... same from the Lua interface (the leaf is referenced there too)" 1 "exec: missing" $F obj/noexec iface.lua#/kernel-a02
 mkdir -p obj/a02-text-only/.aos && cp iface/kernel-a02/procs_ctl.aif obj/a02-text-only/ && ln -s ../../iface/procs-a01 obj/a02-text-only/procs
 echo "First fit kernel-a01." > obj/a02-text-only/.aos/description
 t "... but an a02 that only SAYS 'first fit kernel-a01' in its text does not ask for exec" 0 "" $F obj/noexec obj/a02-text-only
@@ -41,12 +39,12 @@ t "a folder with .aos/.meta/call fits agent-a01" 0 "" $F obj/agent agent-a01
 echo "== a plain folder made to be a kernel: the interface names its table (kernel-a01/.aos/table = kernel)"
 mkdir -p obj/plain/src obj/plain/.aos/kernel && echo hi > obj/plain/README.md && ln -s ../../../k/exec obj/plain/.aos/kernel/exec
 t "plain folder with .aos/kernel/exec fits kernel-a01"         0 "" $F obj/plain kernel-a01
-t "... also by address: the table name travels with the tree (folder, Lua, JSON)" 0 "" sh -c "$F obj/plain iface/kernel-a01 && $F obj/plain iface.lua#/kernel-a01 && $F obj/plain iface.json#/kernel-a01"
+t "... also by address: the table name travels with the tree (folder, JSON file, JSON member)" 0 "" sh -c "$F obj/plain iface/kernel-a01 && $F obj/plain iface/kernel-a01.json && $F obj/plain iface.json#/kernel-a01"
 t "... only exec in the table: not kernel-a02 (the same table, two members short)" 1 $'.aos/kernel/procs: missing\n.aos/kernel/procs_ctl: missing' $F obj/plain kernel-a02
-t "... same lines from the Lua and JSON kernel-a02" 0 "" sh -c "test \"\$($F obj/plain iface.lua#/kernel-a02)\" = \"\$($F obj/plain kernel-a02)\" && test \"\$($F obj/plain iface.json#/kernel-a02)\" = \"\$($F obj/plain kernel-a02)\""
+t "... same lines from the JSON kernel-a02 (one file, and a member of iface.json)" 0 "" sh -c "test \"\$($F obj/plain iface/kernel-a02.json)\" = \"\$($F obj/plain kernel-a02)\" && test \"\$($F obj/plain iface.json#/kernel-a02)\" = \"\$($F obj/plain kernel-a02)\""
 mkdir -p obj/plain2/.aos/kernel/procs && : > obj/plain2/.aos/kernel/exec && : > obj/plain2/.aos/kernel/procs_ctl
 t "one table .aos/kernel/ with all three: fits both a01 and a02, nothing placed twice" 0 "" sh -c "$F obj/plain2 kernel-a01 && $F obj/plain2 kernel-a02"
-t "... the same through the Lua and JSON interfaces"           0 "" sh -c "$F obj/plain2 iface.lua#/kernel-a02 && $F obj/plain2 iface.json#/kernel-a02 && $F obj/plain2 iface.lua#/kernel-a01"
+t "... the same through the JSON interfaces"                   0 "" sh -c "$F obj/plain2 iface/kernel-a02.json && $F obj/plain2 iface.json#/kernel-a02 && $F obj/plain2 iface/kernel-a01.json"
 mkdir -p obj/full/.aos/kernel-a01 && : > obj/full/.aos/kernel-a01/exec
 t "only a full-name folder .aos/kernel-a01/exec: not a table (looked for on the object: exec: missing)" 1 "exec: missing" $F obj/full kernel-a01
 mkdir -p obj/halfclaim/.aos/kernel && : > obj/halfclaim/exec
@@ -90,12 +88,6 @@ mkdir -p obj/tn-dir/.aos/table && : > obj/tn-dir/exec.aif
 t "a table that is a folder, not text: 2"                      2 "" $F obj/plain obj/tn-dir
 mkdir -p obj/tn-aif/.aos && : > obj/tn-aif/exec.aif && echo kernel > obj/tn-aif/.aos/table.aif
 t "... .aos/table.aif counts as .aos/table (the .aif rule)"    0 "" $F obj/plain obj/tn-aif
-cat > obj/tn.lua <<'EOF'
-return { ok = setmetatable({ exec = "x" }, { table = " kernel\n" }), num = setmetatable({ exec = "x" }, { table = 5 }),
-         tab = setmetatable({ exec = "x" }, { table = {} }), slash = setmetatable({ exec = "x" }, { table = "a/b" }) }
-EOF
-t "Lua: a string with spaces and a newline around it is fine" 0 "" $F obj/plain obj/tn.lua#/ok
-t "Lua: not a string (a number, a table), or with a '/': 2"    2 "" sh -c "$F obj/plain obj/tn.lua#/num; a=\$?; $F obj/plain obj/tn.lua#/tab; b=\$?; $F obj/plain obj/tn.lua#/slash; exit \$((a == 2 && b == 2 ? \$? : 9))"
 echo '{ "n": { ".aos": { "table": 5 }, "exec": "x" }, "s": { ".aos": { "table": "kernel" }, "exec": "x" } }' > obj/tn.json
 t "JSON: a number: 2; a string: used"                          0 "" sh -c "$F obj/plain obj/tn.json#/n; [ \$? = 2 ] && $F obj/plain obj/tn.json#/s"
 mkdir -p obj/i-nest/sub/.aos obj/o-nest/sub obj/o-nest2/sub/.aos/kernel && echo kernel > obj/i-nest/sub/.aos/table && : > obj/i-nest/sub/x.aif
@@ -179,51 +171,51 @@ t "... but not the other way round"                           1 $'procs: missing
 t "... literal parts line up: proc-a01 against itself, agent-a01 against proc-a01" 1 ".aos/proc: missing" sh -c "$F -i iface/proc-a01 proc-a01 && $F -i iface/agent-a01 proc-a01"
 t "an interface that is a single text file: anything fits, with the note" 0 "" $F obj/k iface/iface/aif-01.aif
 
-echo "== Lua tables"
-cat > obj/o.lua <<'EOF'
-local proc = setmetatable({ ctl = "exit <code>" }, { proc = "/proc/1" })
-local Kernel = { exec = function() end, procs_ctl = function() end }            -- a class: methods live here
-local a, b = {}, {}; a.b = b; b.a = a
-return {
-  kernel = setmetatable({ procs = { p1 = proc } }, { __index = Kernel }),        -- an instance: exec via __index
-  flat = { exec = "x", procs_ctl = "x", procs = { p1 = proc } },
-  proc = proc,
-  plain = setmetatable({ unrelated = 1 }, { kernel = { exec = function() end } }),   -- step 1 on a table
-  fullname = setmetatable({ unrelated = 1 }, { ["kernel-a01"] = { exec = function() end } }),
-  dotkey = { [".aos"] = { proc = "/proc/1" } },                                  -- a key named .aos, no metatable
-  dotkey_iface = { [".aos"] = { proc = "x" } },
-  list = { "first", "second" },                                                  -- number keys
-  odd = { [true] = 1, [""] = 1, [".."] = 1, ["a/b"] = 1, [2.5] = 1 },             -- odd keys used as an interface
-  loop = a,
-  callable = setmetatable({}, { __call = function() end }),                      -- Lua's own way to be callable
-  callable2 = setmetatable({}, { [".meta"] = { call = function() end } }),       -- the aos spelling, literally
-  nocall = setmetatable({}, {}),
-}
+echo "== JSON interfaces (objects are only paths)"
+echo '{ "k": { "exec": "x", "procs_ctl": "x", "procs": {} } }' > obj/o.json
+t "objects are only paths: FILE.json#/k as the object cannot be opened (2)" 2 "" $F obj/o.json#/k kernel-a02
+t "... a .json file given as the object is just a file"       1 "exec: missing" $F obj/o.json kernel-a01
+for o in k only-exec noexec plain plain2 halfclaim semi self ktab dl empty; do
+  t "one interface, two ways: $o gets the same answer from iface/kernel-a0N/ and iface/kernel-a0N.json" 0 "" sh -c \
+    "for n in 1 2; do a=\$($F obj/$o iface/kernel-a0\$n; echo \$?); b=\$($F obj/$o iface/kernel-a0\$n.json; echo \$?); [ \"\$a\" = \"\$b\" ] || exit 1; done"
+done
+t "-i across the two ways: folder a02 and JSON a02 ask for the same, both directions" 0 "" sh -c "$F -i iface/kernel-a02 iface/kernel-a02.json && $F -i iface/kernel-a02.json iface/kernel-a02"
+t "-i, JSON against JSON: kernel-a02.json asks for everything kernel-a01.json asks for" 0 "" $F -i iface/kernel-a02.json iface/kernel-a01.json
+t "... but not the other way round"                           1 $'procs: missing\nprocs_ctl: missing' $F -i iface/kernel-a01.json iface/kernel-a02.json
+mkdir -p obj/prog/iface/x && cp "$ME/aos-fits" "$ME/fits.lua" obj/prog/ && cp iface/kernel-a0[12].json obj/prog/iface/
+: > obj/prog/iface/x/a.aif && echo '{ "b": "x" }' > obj/prog/iface/x.json && echo '{ "c": "x" }' > obj/prog/iface/y.json && : > obj/prog/iface/y.aif
+t "a bare name finds iface/<name>.json when there is no folder" 0 "" sh -c "obj/prog/aos-fits obj/k kernel-a02 && obj/prog/aos-fits obj/plain kernel-a01"
+t "... same lines as the folder kernel-a02 by name"           0 "" sh -c "test \"\$(obj/prog/aos-fits obj/plain kernel-a02)\" = \"\$($F obj/plain kernel-a02)\""
+t "a folder and a .json with one name: the folder wins"       1 "a: missing" obj/prog/aos-fits obj/empty x
+t "a .json and a .aif with one name: the .json wins"          1 "c: missing" obj/prog/aos-fits obj/empty y
+t "a name that is nowhere: 2"                                 2 "" obj/prog/aos-fits obj/k nosuch
+mkdir -p obj/dj2/.aos obj/dj2/procs && : > obj/dj2/exec && : > obj/dj2/procs_ctl && cp obj/dj/.aos/decl.json obj/dj2/.aos/decl.json && cp obj/dj/.aos/decl.json obj/dj2/.aos/decl
+t "a decl written as one JSON file named decl.json: the whole file, no #" 1 "notes: missing" $F obj/dj2 obj/dj2/.aos/decl.json
+t "KNOWN: the same JSON named decl (no .json) is read as a plain file: asks for nothing, 0 with a note" 0 "" $F obj/dj2 obj/dj2/.aos/decl
+echo '{ "exec.aif": "x" }' > obj/j-aif.json
+t "KNOWN: a JSON key keeps its .aif (exec.aif asks for a member exec.aif)" 1 "exec.aif: missing" $F obj/k obj/j-aif.json
+echo '{ "exec": 5, "procs_ctl": true, "procs": [ { "p1": "x" } ], "notes": null, "f": false }' > obj/j-vals.json
+t "KNOWN: a number, true, false, an array: the member is asked for, nothing under it; null: not asked" 1 "f: missing" $F obj/k obj/j-vals.json
+echo '[ "exec" ]' > obj/j-list.json
+t "a JSON array as the whole interface asks for nothing (note on stderr)" 0 "" $F obj/empty obj/j-list.json
+echo '{ "": "x", "..": "x", "a/b": "x" }' > obj/j-odd.json
+t "odd keys ('', '..', 'a/b') never resolve on a folder: reported missing, no crash" 1 $': missing\n..: missing\na/b: missing' $F obj/empty obj/j-odd.json
+B=$(awk 'BEGIN { printf "%c", 92 }')   # one backslash, made at run time: the escapes below must reach the file unread
+cat > obj/j-u.json <<EOF
+{ "${B}u0065xec": "x", "${B}ud83d${B}ude00": "x" }
 EOF
-t "Lua instance whose methods come through __index fits kernel-a01 and a02" 0 "" sh -c "$F obj/o.lua#/kernel kernel-a01 && $F obj/o.lua#/kernel kernel-a02"
-t "cross-carrier: flat Lua kernel against the folder kernel-a02" 0 "" $F obj/o.lua#/flat kernel-a02
-t "cross-carrier: the folder kernel against the Lua kernel-a02" 0 "" $F obj/k iface.lua#/kernel-a02
-t "Lua proc (metatable holds proc) fits proc-a01: folder, Lua and JSON interface" 0 "" sh -c "$F obj/o.lua#/proc proc-a01 && $F obj/o.lua#/proc iface.lua#/proc-a01 && $F obj/o.lua#/proc iface.json#/proc-a01"
-t "Lua table made to be a kernel: its metatable holds kernel (the table), folder, Lua and JSON interface" 0 "" sh -c "$F obj/o.lua#/plain kernel-a01 && $F obj/o.lua#/plain iface.lua#/kernel-a01 && $F obj/o.lua#/plain iface.json#/kernel-a01"
-t "... the same Lua object without its other members is not a02: .aos/kernel/ is a sub-table here" 1 $'.aos/kernel/procs: missing\n.aos/kernel/procs_ctl: missing' $F obj/o.lua#/plain iface.lua#/kernel-a02
-t "... a metatable holding the full name kernel-a01 is not a table" 1 "exec: missing" $F obj/o.lua#/fullname kernel-a01
-t "a table with __call fits agent-a01 (.aos/.meta/call is the metatable's __call)" 0 "" $F obj/o.lua#/callable agent-a01
-t "... so does one that spells it .meta = { call = ... }"     0 "" $F obj/o.lua#/callable2 agent-a01
-t "... a metatable without __call does not"                   1 ".aos/.meta/call: missing" $F obj/o.lua#/nocall agent-a01
-t "a key named .aos is not the escape area: no metatable, so .aos: missing" 1 ".aos: missing" $F obj/o.lua#/dotkey proc-a01
-t "... and as an interface a key .aos asks for nothing"       0 "" $F obj/empty obj/o.lua#/dotkey_iface
-t "number keys are not members: a list as an interface asks for nothing" 0 "" $F obj/empty obj/o.lua#/list
-t "odd keys (true, 2.5 skipped; '', '..', 'a/b' never resolve on a folder): reported missing, no crash" 1 $': missing\n..: missing\na/b: missing' $F obj/empty obj/o.lua#/odd
-t "a self-referencing Lua interface is a broken interface: exit 2, not 'does not fit'" 2 "" $F obj/o.lua#/loop obj/o.lua#/loop
-
-echo "== JSON files"
-cat > obj/o.json <<'EOF'
-{ "k": { "exec": "x", "procs_ctl": true, "procs": { "p1": { ".aos": { "proc": "/proc/1" } } } },
-  "nok": { "exec": "x", "procs": null }, "list": ["a", "b"] }
-EOF
-t "a JSON object fits the folder kernel-a02"                  0 "" $F obj/o.json#/k kernel-a02
-t "... its cell fits proc-a01 (the escape area is the key .aos)" 0 "" $F obj/o.json#/k/procs/p1 proc-a01
-t "... null counts as absent"                                 1 $'procs: missing\nprocs_ctl: missing' $F obj/o.json#/nok kernel-a02
+t "\\u escapes are read (\\u0065xec is exec; a surrogate pair is one character)" 1 "😀: missing" sh -c "grep -q u0065xec obj/j-u.json && $F obj/k obj/j-u.json"
+echo '{ "exec": "\u12" }' > obj/j-badu.json
+t "a broken \\u escape: 2"                                    2 "" $F obj/k obj/j-badu.json
+echo '{ ".aos": { ".aos": { "proc": "x" } } }' > obj/j-proc.json
+t "the double escape in JSON: .aos inside .aos (same answers as proc-a01)" 0 "" sh -c "$F obj/k/procs/p1 obj/j-proc.json && test \"\$($F obj/dead obj/j-proc.json)\" = '.aos/proc: missing'"
+mkdir -p obj/i-linkjson && ln -s ../../iface/kernel-a02.json obj/i-linkjson/procs
+t "KNOWN: a folder interface whose member links to a .json file: only the member is asked for, the file is not read" 0 "" $F obj/fake obj/i-linkjson
+echo '{ "exec": "x" } and then anything' > obj/j-tail.json
+t "KNOWN: text after the first JSON value is not looked at"   0 "" $F obj/k obj/j-tail.json
+echo '{ "exec": "x", "exec": { "sub": "x" } }' > obj/j-dup.json
+t "KNOWN: a key written twice: the last one counts"           1 "exec/sub: missing" $F obj/k obj/j-dup.json
+t "a .json file that is not there: 2"                         2 "" $F obj/k obj/nothing.json
 echo '{ "exec": ' > obj/bad.json
 t "broken JSON: exit 2"                                       2 "" $F obj/k obj/bad.json#
 
@@ -232,8 +224,8 @@ mkdir -p obj/pipe && mkfifo obj/pipe/exec
 t "exec is a named pipe: exists, nothing blocks"              0 "" $F obj/pipe kernel-a01
 mkdir -p obj/noread && : > obj/noread/exec && chmod 000 obj/noread/exec
 t "exec with mode 000: exists"                                0 "" $F obj/noread kernel-a01
-mkdir -p obj/d.lua/x && : > obj/d.lua/x/exec
-t "a folder whose name ends in .lua is a folder"              0 "" $F obj/d.lua/x kernel-a01
+mkdir -p obj/o-d.json obj/i-d.json/.aos && : > obj/o-d.json/exec && : > obj/i-d.json/exec.aif && echo kernel > obj/i-d.json/.aos/table
+t "a folder whose name ends in .json is a folder, as object and as interface" 0 "" sh -c "$F obj/o-d.json kernel-a01 && $F obj/plain obj/i-d.json"
 deep=obj/deep-o; ideep=obj/deep-i; for n in $(seq 1 40); do deep=$deep/n; ideep=$ideep/n; done
 mkdir -p $deep $ideep && : > $deep/leaf && : > $ideep/leaf.aif
 t "a normal tree 40 levels deep fits (no false 'too deep')"   0 "" $F obj/deep-o obj/deep-i
