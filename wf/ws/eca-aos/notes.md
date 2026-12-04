@@ -1093,3 +1093,6 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 抄進 thinking 12-04：`kernel與proc重想-1204.md`、`kernel與proc待定-1204.md`（加導覽行、改互指）；demo 留在公司機暫存夾沒進 repo。連第 9～11 段原話、日索引（day_upsert×3、month_bump、month_set 8）交件。接著：題一次一題給使用者（先題 1）。
 - 11:1x 使用者第 12 段（**裁定**，逐字進 thinking）：「1.甲。的確，所以後續可以規劃額外介面，關於kernel的procs_ctl add，也就是掛一個proc給他管」→ 題 1 甲定；待定檔頂端加已裁框。`procs_ctl add`：proto9 草稿 11-25 的 `add 名字 路徑` 是「加一隻並起它（定義夾）」，他這句是「把一隻 proc 掛給 kernel 管」，兩個意思不一樣，設計時要分。接著問題 2（順帶確認小【擬】18 是不是改走 add）。
 - 11:2x 使用者第 13 段（**裁定**，逐字進 thinking）：題 2 甲定（資料夾被 call 只看 `.aos/.meta/call`）；kernel 的 `exec`「幾乎算是語法糖，又或者說是正規的起proc方式」；`procs_ctl add`「用於將具有aos proc介面的東西納入管理」。小【擬】18 我讀成改走 add【擬】（他沒單獨回）。接著問題 3。
+- 11:3x 使用者第 14 段（逐字進 thinking）：題 3 → 延後、沒裁（「proc停不停、能不能操控他停或繼續、相關介面，這些都是後續的事情…普通人只要知道我能起、能kill，就這樣」）。我題目裡「停下來」本意是行程結束後留下的那格，沒寫清楚。還沒交。接著問題 4（照「能起、能 kill」縮過）。
+- 11:4x 使用者第 15 段（**裁定**，逐字進 thinking）：題 4 定乙＝必須的只有 `exec`、其餘全部可選（沒照我建議的「procs/、kill 也必須」）；搬走是遠期目標；「我以為kill後就直接沒了，不需要forget」；`stop`／`start` 要那隻掛著的 proc 自己具備相關介面。大題四題問完（1 甲、2 甲、3 延後、4 乙）。
+  - 對到 11-25 草稿（proto9/docs/01 第 156～166 行，當時【定】）：他新說的 `procs_ctl add`（掛一隻已在跑的給 kernel 管）≈ 當時的 `register 名字 PID`；當時的 `add 名字 路徑`＝加一隻並起它；「kill 後直接沒了」合當時「`procs/<名>` 只有活著的走得進去」。fable 第 2 版的「死掉格留著、記結束碼、forget」跟第 15 段不合，要重整。
