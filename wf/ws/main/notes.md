@@ -6,6 +6,15 @@
 
 ### 22:04 收工時的現況（compact 後先讀這段；比下面「今晚的經過」新）
 
+**22:10 使用者說（逐字）「整理一下，我要compact，然後來聊聊」**
+- 收工的事都做完、都交了：`412e53e61` 是 HANDOFF＋這份筆記，之後只多一個補這段筆記的 commit；工作樹乾淨。今晚家機一共十一個 commit，都還沒 push。
+- **背景有一個等 push 的指令在跑**（Bash 背景工作 `bgu5df09g`）：23:01 起每 20 秒看一次 `origin/main` 是不是等於 HEAD。推上去了印 `pushed: …`、退 0；到 23:08 還沒推印 `not pushed by 23:08 …`、退 1。它結束時我會收到通知。
+  - 退 0：跟使用者說一句推好了。
+  - 退 1：自己 `git fetch origin`，遠端沒有新東西就 `git push origin main`（常設授權；只推 main、不 force），再看 main-alt 那一輪出了什麼事（它的 stack 夾 `~/aos-home/.stack/procs/repo-aos/procs/main-alt/` 的 `history.jsonl` 最後一則、`state.json`）——那是 20:32 新裝的程式第一次真的走 `--resume`。
+  - main-alt 推完可能寄一封短信給我（它的鐘的指示：HANDOFF 第一條寫的窗口是 main 就寄），收到就讀掉。
+- **compact 後他要聊**（聊什麼沒說）。他講想法就照規矩逐字續記進 `proto8/thinking/2026-12/04/aos底下與元表-1204.md`（現在到第 31 段），只記不評；方向由他定，我擺選項、推薦與後果。聊到介面的話先讀：原型 `proto9/experiments/iface-tree-1204/README.md`、設計 `proto8/thinking/2026-12/04/介面寫法-1204.md`、題目與 12 條小【擬】 `proto8/thinking/2026-12/04/介面寫法待定-1204.md`。等他回的只有 `table` 這個字要不要換（不催）。
+- 開新工作、跑 install.py、刪檔、23:00 以外的 push 都要先問。
+
 **今晚的授權（使用者逐字）**：「事情盡量交給agent做，開多少agent都可以。你就負責跟我交流」；19:5x 對三件事「都好，我在忙別的，你先隨意」；20:4x 對 install.py 原地寫執行檔的毛病「修」。回覆要先結論、短、白話。子 agent：普通 opus、難的規劃 fable；每隻給自己的暫存子夾、不 commit，我看過或另派唯讀審才走 commit-request 交（線名 `home-main-1204`；attribution 用 Fable 5.2 那兩行）。各隻的報告全文存在 `~/.aos/scratch/pull-1204/`（這台才有）。
 
 **使用者 21:0x～21:1x 回了兩次（第 30、31 段，已逐字記進 `proto8/thinking/2026-12/04/aos底下與元表-1204.md`）**
