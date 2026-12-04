@@ -1078,3 +1078,16 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 使用者（逐字）：「很好，我要先忙公司的事情，這些我會慢慢看。你有啥事就先做吧」→ 收拾：fable 五份抄進 thinking 12-04（改名互指、加導覽行）、頁源檔進 proto9/docs/pages/ideas-1204/、proto9/README 加列並改正 interfaces-1203 那列的 .meta 位置、HANDOFF 換成 12-04 早這條；交件。
 - 09:59 使用者（逐字）：「啊，你整理一下，然後我compact」。狀態：工作樹乾淨，本機領先遠端 4 個 commit（46a907c5a、7772f1ebc、8306e5ed4、df4a91477），16:50 push（16:45～17:00 不交件）；16:47 背景提醒可能隨 session 重開沒了，compact 後要自己記得。tmux `alt-ideas` 還開著（改頁：改 `~/.aos/scratch/ideas-1204/html/brainstorm.html` → send-keys 請它同網址重發 → touch DONE → 抄回 `proto9/docs/pages/ideas-1204/`）。
 - **compact 後**：讀 HANDOFF（12-04 早那條）→ 等使用者看頁回話。開著的：題 5、題 4 後半、調查題 A（namespace 升必須？）、B（宣告檔寫法）、小【擬】1～11。他講想法就逐字續記進 `aos底下與元表-1204.md`（第 9 段起）。
+
+## 2026-12-04 10:0x：compact 後（Fable 5.2）
+
+- compact 完，使用者「齁齁，先看看狀況」→ 報了狀況（工作樹乾淨、本機領先 5 個 commit、沒信、開著的題照 HANDOFF）。使用者 /model 換成 Fable 5.2（commit 署名跟著換）。
+- 使用者（逐字）：「我還在忙公司的事情，我會慢慢看這些。不過我偶爾會有一些想法，就請你記錄起來，累積一段後派fable去想想。」→ 做法：他講的逐字續記進 `proto8/thinking/2026-12/04/aos底下與元表-1204.md`（第 9 段起），只記不評；累積一段（或他說派）再派 fable，產出照舊放 `~/.aos/scratch/ideas-1204/` 再抄進 thinking。push 照舊 16:50。
+- 10:1x 第 9 段記了（aoslua 樹：原始碼一棵、運行期 proc 一棵；要運行得指定 kernel，不指定＝普通 Linux、只有 root；問從這角度重想 kernel 與 proc 介面）。還沒交、還沒派 fable（累積中）。
+- 10:1x 使用者「派吧」→ 派 fable 4（背景）：依第 9 段重想 kernel 與 proc 介面，產出 `~/.aos/scratch/ideas-1204/seg9/{rethink,questions}.md`（只寫暫存、不動 repo；跟既有裁定衝突的列成題）。回來：抄進 thinking 12-04、報結論與大題（一次一題）、第 9 段連同產出一起交件。
+- 10:2x 第 10 段記了（修正第 9 段：call 目標是檔案＝exec、資料夾＝看 `.aos/.meta/call` 或 exec、其他隨意；call＝類似 fork，用自己頭上的 kernel 與所處環境起另一個 proc）。fable 4 已在跑、接不上 → 它回來後派小補充 fable 併第 10 段（「指定 kernel」那塊照第 10 段改）。
+- 10:2x 第 11 段記了（call 依物件種類有不同行為：檔案系統的東西＝起 proc，其他＝搞不好是別的）。併進給補充 fable 的那批。
+- 10:3x fable 4 回來（只依第 9 段）：`~/.aos/scratch/ideas-1204/seg9/{rethink.md 292 行,questions.md 128 行,demo/}`。結論【擬】：位置就是歸屬（proc 樹在哪個 kernel 的 `procs/` 底下）；起與死只差 `.aos/proc`（擺的人變成管它的 kernel）；proc 樹分兩半（kernel 答 `.aos/proc`／`src`／`status`，自己答 `ctl`／`state`）；kernel 兩件事（`exec` 給環境必須、`procs/`＋`procs_ctl` 管生死可選）；root 自己擺樹、`AOS_ROOT` 指。大題 4（①跑在哪個 kernel 一個或兩個 ②指定 kernel 寫不寫進原始碼 ③停下的 proc 樹可否再起 ④管生死的 kernel 必須哪幾樣）、小【擬】18。沒衝突。它說沒把握：`status`／`src` 名字、FUSE 名冊沒試、同帳號防不了改 status。
+- 10:3x 派 fable 5（背景）：併第 10、11 段直接改那兩份（留 `*.v1.md`），題 1、2 是否被第 10 段答掉、call 分派表、fork 推到底。回來：抄進 thinking 12-04（檔名【擬】`kernel與proc重想-1204.md`、`kernel與proc待定-1204.md`）、日索引、交件（連第 9～11 段）、報使用者（大題一次一題）。
+- 11:0x fable 5 回來（第 2 版）：`rethink.md` 379 行、`questions.md` 167 行（v1 留 `*.v1.md`、`demo.v1/`），demo 加 call.sh／kexec.sh／caller.sh／run-call.sh。結論【擬】：起東西＝對那個東西 call，kernel 與環境沿「誰 call 誰」繼承、沒有「指定」；最小的 call 不用 kernel 配合（Linux fork 就給）；換 kernel＝call 那個 kernel 的 `exec`；root＝呼叫者在 aos 外面的那次 call；名冊多不多一格看有沒有經 kernel 成員；不起行程的 call 沒有新 proc。大題 4：①（新）直接 call 出來的算呼叫者一部分還是名冊上獨立一隻〔推薦前者；對上 proto9 第 20 條 11-29 定〕②（新）資料夾怎麼被 call、「或 exec」哪個意思〔推薦只看 `.meta/call`〕③停下的 proc 樹可否再起〔推薦算，方向〕④記生死的 kernel 必須哪幾樣〔推薦四樣〕；v1 題 2 被第 10 段答掉、v1 題 1 併進新題 1。小【擬】27（第 18 條較大：非 kernel 的 proc 也有 `procs/`）。沒衝突，四處請確認讀法。
+- 抄進 thinking 12-04：`kernel與proc重想-1204.md`、`kernel與proc待定-1204.md`（加導覽行、改互指）；demo 留在公司機暫存夾沒進 repo。連第 9～11 段原話、日索引（day_upsert×3、month_bump、month_set 8）交件。接著：題一次一題給使用者（先題 1）。
