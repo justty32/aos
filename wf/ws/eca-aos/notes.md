@@ -1076,3 +1076,5 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 頁發佈：https://claude.ai/artifact/Fdju6cypoXPkJM5srhHGaY（「aos 物件與元表」，源檔 ~/.aos/scratch/ideas-1204/html/brainstorm.html，646 行、10 圖）。派 opus 改 brainstorm.v2.html 補 #research 節＋兩張開放卡（namespace 升必須？宣告檔寫法）→ 回來 cp 回 brainstorm.html、alt-ideas 同網址重發。
 - 09:42 v2（補 #research 節＋調查題 A namespace 升必須、B 宣告檔寫法；922 行、12 圖）同網址重發；v1 留 brainstorm.v1.html。
 - 使用者（逐字）：「很好，我要先忙公司的事情，這些我會慢慢看。你有啥事就先做吧」→ 收拾：fable 五份抄進 thinking 12-04（改名互指、加導覽行）、頁源檔進 proto9/docs/pages/ideas-1204/、proto9/README 加列並改正 interfaces-1203 那列的 .meta 位置、HANDOFF 換成 12-04 早這條；交件。
+- 09:59 使用者（逐字）：「啊，你整理一下，然後我compact」。狀態：工作樹乾淨，本機領先遠端 4 個 commit（46a907c5a、7772f1ebc、8306e5ed4、df4a91477），16:50 push（16:45～17:00 不交件）；16:47 背景提醒可能隨 session 重開沒了，compact 後要自己記得。tmux `alt-ideas` 還開著（改頁：改 `~/.aos/scratch/ideas-1204/html/brainstorm.html` → send-keys 請它同網址重發 → touch DONE → 抄回 `proto9/docs/pages/ideas-1204/`）。
+- **compact 後**：讀 HANDOFF（12-04 早那條）→ 等使用者看頁回話。開著的：題 5、題 4 後半、調查題 A（namespace 升必須？）、B（宣告檔寫法）、小【擬】1～11。他講想法就逐字續記進 `aos底下與元表-1204.md`（第 9 段起）。
