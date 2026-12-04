@@ -1,0 +1,5 @@
+# .aos/proc
+
+Must be a symbolic link to `/proc/<PID>` of the running process.
+It counts only if it resolves (the process exists) and that process is not a zombie
+(state field in `.aos/proc/stat` is not Z or X).

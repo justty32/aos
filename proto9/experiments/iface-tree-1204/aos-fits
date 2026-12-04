@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+# aos-fits: does a folder fit an interface tree? Every path in the interface must be at the same place in the folder (layout only).
+"""usage: aos-fits <object-folder> <iface-folder>
+
+A folder where the interface has a folder; anything but a folder where it has a file. A symlink
+is never a folder (on either side). Files named .gitkeep in the interface are skipped (git cannot
+keep an empty folder). Reads no description text. Exit 0 fits, 1 does not, 2 usage."""
+import os, sys
+
+
+def kind(p):
+    if not os.path.lexists(p):
+        return "nothing"
+    return "folder" if os.path.isdir(p) and not os.path.islink(p) else "non-folder"
+
+
+def main():
+    if len(sys.argv) != 3 or not all(os.path.isdir(a) for a in sys.argv[1:]):
+        print("usage: aos-fits <object-folder> <iface-folder>", file=sys.stderr)
+        return 2
+    obj, ifc = sys.argv[1:]
+    bad = 0
+    for d, dirs, files in os.walk(ifc):
+        for n in sorted(dirs + files):
+            rel = os.path.relpath(os.path.join(d, n), ifc)
+            want, got = kind(os.path.join(ifc, rel)), kind(os.path.join(obj, rel))
+            if n != ".gitkeep" and want != got:
+                print(f"{rel}: missing" if got == "nothing" else f"{rel}: want a {want}, found a {got}")
+                bad = 1
+                if n in dirs:
+                    dirs.remove(n)             # do not list everything under a missing folder
+    return bad
+
+
+sys.exit(main())
