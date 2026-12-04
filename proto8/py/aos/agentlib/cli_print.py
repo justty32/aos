@@ -177,12 +177,14 @@ def print_claude(cfg, cell, ws, stack, prompt, handed=None, sid=None, more=None)
                                             cell.file("live.jsonl"), given, env, more, cap, parent_death_term())
     else:
         code, lines = run_claude_stream(argv, prompt, ws, cli_base.turn_timeout_ms(cfg), cell.file("live.jsonl"), given, env)
-    out = None
+    out = first = None                            # first＝this turn's first result even without a "result" key (error results)
     for line in lines:
         try:
             ev = json.loads(line)
         except ValueError:
             continue
+        if first is None and cli_fault.turn_result(ev):
+            first = ev
         if out is None and cli_fault.turn_result(ev) and "result" in ev:
             out = ev                              # 這一輪的第一個 result（11-25 ⑧：之後的是 CLI 自己為背景任務多開的那輪；12-04 起跳過 task-notification 的）
         elif isinstance(ev, dict) and ev.get("type") == "system" and ev.get("subtype") == "init":
@@ -193,15 +195,15 @@ def print_claude(cfg, cell, ws, stack, prompt, handed=None, sid=None, more=None)
             drop_session(cell)
         elif new and not transcripts("claude", new):        # 新對話第一輪就失敗、CLI 沒建出來：清掉，下一輪直接開新的（TS 9）
             drop_session(cell)
-    if out is None and cli_fault.skipped_results(lines):
+    if first is None and cli_fault.skipped_results(lines):
         # 12-04：只吐了不是這一輪的 result（task-notification）就退了＝這封信沒被回答。當暫時錯（retry true）：
         # eca 的 Handoff 把信記進 retry.json、冷卻後用 [aos] retry 續做同一段對話（信不丟、也不算答完；連 10 次才當永久錯）。
         _fail("CliFailed", "claude exited %d after only a result that does not answer this turn (a background-task notification); "
               "treated as a temporary failure" % code,
               dict(cli_fault.classify_claude(out, code, False, lines), cause="no_turn_result", retry=True))
-    if out is None:
+    if out is None:   # 12-04: an error result without a "result" key (e.g. error_max_budget_usd) is classified by its own fields
         _fail("CliFailed", "claude exited %d with no result in its output: %s" % (code, tail(stdout)),
-              cli_fault.classify_claude(out, code, False, lines))
+              cli_fault.classify_claude(first, code, False, lines))
     if code != 0 or out.get("is_error"):   # result 行自己帶原因（例 模型不存在）就印它；stdout 尾巴會切在 JSON 中間
         why = out.get("result") if isinstance(out.get("result"), str) and out.get("result") else tail(stdout)
         _fail("CliFailed", "claude exited %d: %s" % (code, tail(why)),

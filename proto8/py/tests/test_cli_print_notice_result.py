@@ -158,6 +158,46 @@ class PrintClaude(Base):
         self.assertEqual(warned, [])
 
 
+BUDGET = {"type": "result", "subtype": "error_max_budget_usd", "is_error": True, "num_turns": 11, "stop_reason": "end_turn",
+          "terminal_reason": "budget_exhausted", "errors": ["Reached maximum budget ($0.5)"], "origin": None, "session_id": "s"}
+NOTICE_LINE = {"type": "result", "subtype": "success", "is_error": False, "num_turns": 0, "result": "",
+               "origin": {"kind": "task-notification"}, "session_id": "s"}
+
+
+class ErrorWithoutText(Base):
+    """claude's error results may have no "result" key (a real error_max_budget_usd in a home live.jsonl has none):
+    they are classified by their own fields, whether or not a task-notification result came first."""
+
+    def ask_lines(self, evs, code=1):
+        cfg = {"kind": "claude", "flags": [], "print_flags": [], "external": [], "registry": None, "sub_registry": None,
+               "cli_settings": None, "cli_def": str(self.tmp)}
+        cell = cli_cell.Cell(str(self.tmp / "cell"))
+        os.makedirs(cell.path, exist_ok=True)
+        lines = [json.dumps(ev) + "\n" for ev in evs]
+        with patch.object(cli_print, "run_claude_stream", return_value=(code, lines)), \
+                patch.object(cli_print, "mcp_argv", return_value=[]), patch.object(cli_print, "system_argv", return_value=[]), \
+                patch.object(cli_print, "mark_session"), patch.object(cli_print, "transcripts", return_value=True), \
+                patch.object(cli_print.cli_base, "die", side_effect=lambda code, reason: (_ for _ in ()).throw(Died(code, reason))), \
+                self.assertRaises(Died) as got:
+            cli_print.print_claude(cfg, cell, str(self.tmp), str(self.tmp), "hi", None, "s")
+        self.assertEqual(got.exception.code, "CliFailed")
+        return got.exception.info["retry"], got.exception.info["cause"]
+
+    def test_budget_alone_is_permanent(self):
+        self.assertEqual(self.ask_lines([BUDGET]), (False, "error_max_budget_usd"))
+
+    def test_budget_after_a_notice_is_permanent(self):
+        self.assertEqual(self.ask_lines([NOTICE_LINE, BUDGET]), (False, "error_max_budget_usd"))
+
+    def test_rate_limit_alone_is_temporary(self):
+        err = dict(BUDGET, subtype="error_during_execution", terminal_reason="api_error", api_error_status=429, errors=[])
+        self.assertEqual(self.ask_lines([err]), (True, "api_429"))
+
+    def test_rate_limit_after_a_notice_is_temporary(self):
+        err = dict(BUDGET, subtype="error_during_execution", terminal_reason="api_error", api_error_status=429, errors=[])
+        self.assertEqual(self.ask_lines([NOTICE_LINE, err]), (True, "api_429"))
+
+
 class Later:
     """a queue that has one letter, but only from 1 s on (after the fake's task-notification result)."""
 
