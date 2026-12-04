@@ -1,35 +1,50 @@
-#!/usr/bin/env python3
-# aos-fits: does a folder fit an interface tree? Every path in the interface must be at the same place in the folder (layout only).
-"""usage: aos-fits <object-folder> <iface-folder>
+#!/usr/bin/env lua5.4
+-- aos-fits: does an object fit an interface? Two carriers (folders, Lua tables) around the one check in fits.lua.
+--[[ usage: aos-fits <object> <iface>
+Each side is a path: a folder or file, or FILE.lua[/member/...] = the table that Lua file returns
+(then members by name). Folder carrier: members = entries except .aos, escape area = the .aos folder,
+a member exists if its path opens (links followed). Lua carrier: members = the table's raw keys,
+escape area = its metatable. Prints one line per reason. Exit 0 fits, 1 does not, 2 usage. ]]
+package.path = (arg[0]:match("^(.*/)") or "./") .. "?.lua;" .. package.path
+local check = require("fits")
 
-A folder where the interface has a folder; anything but a folder where it has a file. A symlink
-is never a folder (on either side). Files named .gitkeep in the interface are skipped (git cannot
-keep an empty folder). Reads no description text. Exit 0 fits, 1 does not, 2 usage."""
-import os, sys
+local F = {}                                       -- folders: a node is a path
+function F.get(p, name)
+  local c = p .. "/" .. name
+  local f = io.open(c)                             -- opens files and folders; fails on a broken link
+  if f then f:close() return c end
+end
+function F.list(p)
+  local h, t = io.popen("LC_ALL=C ls -A '" .. p:gsub("'", "'\\''") .. "/' 2>/dev/null"), {}
+  for n in h:lines() do if n ~= ".aos" then t[#t + 1] = n end end
+  h:close()
+  return t
+end
+function F.meta(p) return F.get(p, ".aos") end
 
+local L = {}                                       -- Lua tables: a node is any value; only tables have members
+function L.get(t, name) if type(t) == "table" then return rawget(t, name) end end
+function L.list(t)
+  local k = {}
+  if type(t) == "table" then for n in next, t do k[#k + 1] = n end end
+  table.sort(k, function(a, b) return tostring(a) < tostring(b) end)
+  return k
+end
+function L.meta(t) if type(t) == "table" then return getmetatable(t) end end
 
-def kind(p):
-    if not os.path.lexists(p):
-        return "nothing"
-    return "folder" if os.path.isdir(p) and not os.path.islink(p) else "non-folder"
+local function open(a)                             -- -> carrier, node (node nil = cannot open)
+  local file, rest = (a .. "/"):match("^(.-%.lua)(/.*)$")
+  if not file then return F, io.open(a) and a end
+  local ok, n = pcall(dofile, file)
+  if not ok then io.stderr:write("aos-fits: ", tostring(n), "\n") return L, nil end
+  for name in rest:gmatch("[^/]+") do n = L.get(n, name) end
+  return L, n
+end
 
-
-def main():
-    if len(sys.argv) != 3 or not all(os.path.isdir(a) for a in sys.argv[1:]):
-        print("usage: aos-fits <object-folder> <iface-folder>", file=sys.stderr)
-        return 2
-    obj, ifc = sys.argv[1:]
-    bad = 0
-    for d, dirs, files in os.walk(ifc):
-        for n in sorted(dirs + files):
-            rel = os.path.relpath(os.path.join(d, n), ifc)
-            want, got = kind(os.path.join(ifc, rel)), kind(os.path.join(obj, rel))
-            if n != ".gitkeep" and want != got:
-                print(f"{rel}: missing" if got == "nothing" else f"{rel}: want a {want}, found a {got}")
-                bad = 1
-                if n in dirs:
-                    dirs.remove(n)             # do not list everything under a missing folder
-    return bad
-
-
-sys.exit(main())
+if #arg ~= 2 then io.stderr:write("usage: aos-fits <object> <iface>\n") os.exit(2) end
+local O, o = open(arg[1])
+local I, i = open(arg[2])
+if o == nil or i == nil then io.stderr:write("aos-fits: cannot open ", o == nil and arg[1] or arg[2], "\n") os.exit(2) end
+local out = check(O, o, I, i)
+for _, r in ipairs(out) do print(r) end
+os.exit(#out == 0 and 0 or 1)

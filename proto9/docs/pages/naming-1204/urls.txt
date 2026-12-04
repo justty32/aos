@@ -1,0 +1,1 @@
+naming.html	https://claude.ai/artifact/XxpDxD34LJp78qBXtaYi7H	（標題「aos 介面起名字與介面樹（12-04 傍晚）」；12-04 17:04 發佈、17:11 同網址更新（補原型第二版）；發佈用 tmux alt-ideas，源檔另在公司機 ~/.aos/scratch/ideas-1204/html/naming.html）

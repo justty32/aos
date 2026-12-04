@@ -1,107 +1,99 @@
-# iface-tree-1204：介面用資料夾樹來寫，拿一支小程式比佈局
+# iface-tree-1204：介面是一棵樹，資料夾或 Lua table 都可以，`.aos` 當跳脫
 
-**用途：試使用者 12-04 的說法「介面有名字（kernel-a01、kernel-a02…），介面本身是一棵資料夾樹，樹裡有什麼、物件同樣位置就要有什麼」，看做起來哪裡順、哪裡卡。** 這不是正式設計（使用者說之後會另外好好設計），只是丟掉也不可惜的小原型。
+**用途：試使用者 12-04 第 24～27 段的說法——介面有名字（kernel-a01、kernel-a02…），介面本身是一棵樹，樹裡有什麼、物件同樣位置就要有什麼；樹不一定是資料夾，也可以是 Lua table；介面裡的 `.aos` 是跳脫、不算介面的一部分。** 丟掉也不可惜的小原型，不是正式設計。第二版；第一版見 commit 9bf0efa27。
 
-一支程式 `aos-fits <物件夾> <介面夾>`（35 行，Python 標準庫）：照介面樹逐一看物件同位置有沒有東西，介面是夾的地方物件要是夾、介面是檔的地方物件要「不是夾」；只看佈局，不讀說明文字。退出碼 0 合、1 不合、2 用錯；不合的每一條印一行英文。`python3 tests/run.py` 24 項全過，約 1.3 秒；會起一個 `../kernel-first-1204` 的真 kernel（借它的 `tests/lib.py`，那個夾沒動），跑完不留行程、cgroup、暫存夾。
+檢查只寫一次：`fits.lua`（40 行，Lua 5.4 標準庫），只用三個動作——`list`（列成員，不含跳脫）、`get`（拿一個成員，沒有就是沒有）、`meta`（拿這個節點的跳脫區）。`aos-fits`（50 行）給它兩種載體：資料夾（跳脫區＝`.aos/` 夾）、Lua table（跳脫區＝metatable）。`aos-fits <物件> <介面>`：兩邊各是一個路徑，資料夾、檔，或 `檔.lua/成員/…`（那個 Lua 檔回傳的 table，再往下拿成員）。退出碼 0 合、1 不合（一條原因一行英文）、2 用錯。`python3 tests/run.py` 56 項全過，約 4 秒；會起一個 `../kernel-first-1204` 的真 kernel（借它的 `tests/lib.py`，那個夾沒動），跑完不留行程、cgroup、暫存夾。
 
 ## 兩分鐘試一遍
 
 ```sh
 cd proto9/experiments/iface-tree-1204
 D=$(mktemp -d); R=$D/R
-../kernel-first-1204/aos-kernel $R &               # 起一個 kernel
-./aos-fits $R iface/kernel-a01; echo $?            # 0
-./aos-fits $R iface/kernel-a02; echo $?            # 0
-mkdir $D/x; touch $D/x/exec
-./aos-fits $D/x iface/kernel-a01; echo $?          # 0
-./aos-fits $D/x iface/kernel-a02; echo $?          # procs: missing / procs_ctl: missing / 1
-$R/exec ../kernel-first-1204/samples/good-proc &   # 起一隻 proc
-./aos-fits $R/procs/good-proc iface/proc-a01; echo $?   # 0
-./aos-fits iface/kernel-a01 iface/kernel-a01; echo $?   # 0（介面樹自己也合，見 a）
-kill %1; rm -rf $D                                 # 收：kernel 收掉自己起的
+../kernel-first-1204/aos-kernel $R & K=$!                       # 起一個 kernel
+./aos-fits $R iface/kernel-a02; echo $?                         # 0
+./aos-fits $R iface.lua/kernel-a02; echo $?                     # 0（同一個介面寫成 Lua table）
+./aos-fits tests/objects.lua/kernel iface/kernel-a02; echo $?   # 0（Lua table 寫的 kernel 對資料夾介面）
+$R/exec ../kernel-first-1204/samples/good-proc &                # 起一隻 proc
+./aos-fits $R/procs/good-proc iface/proc-a01; echo $?           # 0
+mkdir -p $D/fake/procs; touch $D/fake/exec $D/fake/procs_ctl $D/fake/procs/junk
+./aos-fits $D/fake iface/kernel-a02; echo $?                    # procs/junk/.aos: missing / 1
+./aos-fits iface/proc-a01 iface/proc-a01; echo $?               # .aos/proc: missing / 1（介面樹不再像 proc）
+./aos-fits iface/kernel-a01 iface/kernel-a01; echo $?           # 0（還是合它自己，見「還沒解的」1）
+kill $K; rm -rf $D                                              # kernel 收掉自己起的
 ```
 
-## `iface/` 長怎樣
+## 規則（全部【擬】，派工的人照使用者的話讀出來的，使用者還沒定）
+
+| | 規則 | 資料夾上 | Lua table 上 |
+|---|---|---|---|
+| 1 | 介面裡有的成員，物件同名的成員要「在」；只看在不在，不分檔或夾 | 路徑打得開才算在（連結走到底，斷了＝不在） | 那個 key 有值（rawget） |
+| 2 | 跳脫區不算成員 | `.aos/` 不列 | metatable 不列 |
+| 3 | 介面跳脫區裡的 `.aos`：物件自己的跳脫區裡要有這些（像 `\\` 表示一個 `\`） | `iface/proc-a01/.aos/.aos/proc` | `setmetatable({}, {[".aos"] = {proc = …}})` |
+| 4 | `doc`：這個節點自己的說明（有成員的節點沒地方放文字），檢查不讀 | `procs/.aos/doc` | metatable 的 `doc` |
+| 5 | `needs/<名>`：物件也要合那個介面 | `kernel-a02/.aos/needs/kernel-a01 -> ../../../kernel-a01` | metatable 的 `needs = {["kernel-a01"] = …}` |
+| 6 | `each`：物件在這個位置的每一個成員都要合那個介面 | `kernel-a02/procs/.aos/each -> ../../../proc-a01` | metatable 的 `each` |
+
+跳脫區裡只認這四個名字。檔（葉子）沒有成員也沒有跳脫區，內容是給人看的說明，檢查不讀。
 
 ```
 iface/
-├── kernel-a01/exec               說明 exec（markdown 5 行）
-├── kernel-a02/
-│   ├── exec -> ../kernel-a01/exec    連結＝「要先滿足 kernel-a01」
-│   ├── procs/                     （裡面只有 .gitkeep，見下）
-│   └── procs_ctl                  說明 procs_ctl（markdown）
-├── proc-a01/.aos/proc            說明 .aos/proc（要連到 /proc/<PID>、走得進去、不是殭屍）
-└── agent-a01/.aos/.meta/call     說明 agent 的入口（為了試 b 做的）
+├── kernel-a01/exec                       說明 exec
+├── kernel-a02/.aos/needs/kernel-a01  ->  ../../../kernel-a01
+├── kernel-a02/procs/.aos/doc             說明 procs/（名冊）
+├── kernel-a02/procs/.aos/each        ->  ../../../proc-a01
+├── kernel-a02/procs_ctl                  說明 procs_ctl
+├── proc-a01/.aos/.aos/proc               說明 .aos/proc
+└── agent-a01/.aos/.aos/.meta/call        說明 agent 的入口
+iface.lua                                 同樣四個，寫成 Lua table
 ```
 
-我自己定的（【擬】）：
+## 跑了看到的（都在 `tests/run.py` 裡）
 
-1. **連結不算夾**（兩邊都是）。物件的 `.aos/proc` 是連到 `/proc/<PID>` 這個「夾」的連結；要是照連結走到底再判，它會算成夾、跟介面的檔對不上，proc 一隻都合不了。
-2. **介面裡叫 `.gitkeep` 的檔跳過**。git 存不了空夾，`kernel-a02/procs/` 不放東西 clone 下來就不見，a02 會悄悄變成「exec＋procs_ctl」；放了別的名字，那個名字就變成物件的 `procs/` 裡也要有。這是唯一的特例名字。
-3. 物件少了一個夾，只印那個夾一行，不再往下列它底下的每一條。
-4. 用法錯（參數不是兩個、任一邊不是夾）回 2。
+- 真的 kernel 合 kernel-a01、kernel-a02；名冊裡有 kernel 起的 good-proc（真夾）和 add 進來的 bob（連結），`each` 照連結走進去，照樣合。
+- 起了的 proc 合 proc-a01；**死掉的 proc 的夾（`.aos/proc` 斷了）現在不合**：`.aos/proc: missing`。
+- 殭屍的夾還是合 proc-a01：連結走得進去，只看在不在就看不出殭屍（kernel 的 `add` 會擋）。
+- `each` 抓得到假 kernel 的 `procs/junk`（一個文字檔）：`procs/junk/.aos: missing`。
+- 同一個介面寫成資料夾、寫成 Lua table，對 17 個物件（真 kernel、proc、死 proc、普通夾、檔、Lua 物件、四棵介面樹）四個介面的答案一字不差。
+- 跨載體：Lua table 寫的 kernel 合 `iface/kernel-a02`；真的 kernel 夾合 `iface.lua/kernel-a02`。
+- `exec` 是個夾也合 kernel-a01（不再分檔或夾）。一個檔當物件：`exec: missing`。
+- `needs` 帶的是整個 a01：抄一份 iface、給 a01 加一個成員 `new`，真 kernel 對 a01、a02 都說 `new: missing`。
+- kernel 與 aos-call 碰到介面樹：`K/procs_ctl add x <絕對路徑>/iface/proc-a01` → 1，`refused, …/iface/proc-a01/.aos/proc does not lead into a live process`；`aos-call iface/agent-a01` 與 `K/exec iface/agent-a01` → 126，`a folder without .aos/.meta/call`，名冊沒留格。
+- 介面樹對自己：`iface/kernel-a01` 合 kernel-a01；`iface/kernel-a02` **不合**自己（`exec: missing`，`needs` 要的 exec 只在 a01 那棵）；`iface/proc-a01` 不合 proc-a01（`.aos/proc: missing`）。**可是 `iface/proc-a01/.aos` 這個夾合 proc-a01**——撞的地方往下移了一層。
 
-## 邊緣狀況
+## 第一版撞到的（commit 9bf0efa27）
 
-### a. 介面樹自己「合」它自己
+- 解掉了：介面樹看起來像 proc／agent（第一版 b，往下移一層，見上）；夾沒地方放說明（c，`doc`）；名字不固定的成員（d，`each`）；連結只帶過去一個檔（`needs`）；死 proc 照樣合。`.gitkeep` 特例也拿掉了（`procs/` 裡有 `.aos/`）。
+- 還在：只看佈局說不出行為（a）；葉子的說明是什麼格式（e），現在連「葉子的說明放哪」也還在（見下 2）。
 
-跑了看到：`./aos-fits iface/kernel-a01 iface/kernel-a01` → 0；`iface/kernel-a02` 合 a01 也合 a02。可是它的 `exec` 是一段說明文字，叫不動：
+## 還沒解的（只列洞，每個最多兩個最簡單的做法，都還沒定）
 
-```
-$ ../kernel-first-1204/aos-call iface/kernel-a01/exec true
-aos-call: …/iface/kernel-a01/exec: not executable                      # 126
-（抄一份 chmod +x 再叫）aos-call: …/exec: exec failed (Exec format error)   # 126
-```
-
-推論：只看佈局時，任何一棵介面樹都合它自己，所以「合 kernel-a01」說不上「是 kernel」；要分得出來，就得讀說明（「要能執行」）或真的叫一次。
-
-### b. 介面樹裡的 `.aos/` 跟真的 proc、agent 撞在一起
-
-跑了看到：
-
-- `K/procs_ctl add x <絕對路徑>/iface/proc-a01` → 1，名冊不變，kernel 說：`add x: refused, …/iface/proc-a01/.aos/proc does not lead into a live process (zombies do not count)`。kernel 本來就照「走得進去、不是殭屍」判，文字檔走不進去，擋住了。
-- `aos-call iface/agent-a01` → 126：`…/iface/agent-a01/.aos/.meta/call: not executable`。`K/exec iface/agent-a01` 一樣 126，名冊沒留格。
-- 可是 `aos-fits iface/proc-a01 iface/proc-a01` → 0：照佈局它「是 proc」。
-
-推論：會動的那幾支（kernel、aos-call）都擋住了，是因為它們本來就要真的走進去或真的執行；只看佈局的東西（`aos-fits`、`ls`、別的掃 `.aos/` 的程式）會把介面樹當成一隻壞掉的 proc／agent。例如 agent-first-1204 的 `aos-here` 會不會掃到它，沒試。
-
-### c. 夾本身要說明，可是夾裝不了文字
-
-這版 `kernel-a02/procs/` 沒有任何說明（只有一個空的 `.gitkeep`），誰也不知道「procs/ 是名冊、只有活著的」。沒有解，下面只列最簡單的幾個放法，都還沒定：
-
-1. 介面裡放一個跟夾同層的檔（例如 `procs.md`）→ 照「樹裡有什麼物件就要有什麼」，kernel 也得擺一個 `procs.md`，除非這個名字定成特例。
-2. 夾裡放一個固定名字的檔（例如 `procs/.about`）→ 物件的 `procs/` 裡也得有它；名冊裡會多一格不是 proc 的東西，也佔掉一個 proc 名字。
-3. 寫在上一層某個檔裡（例如 `procs_ctl` 的說明順便講）→ 佈局不再自己說話，要另外約定「誰的說明寫在哪」。
-
-### d. 名字不固定的成員（`procs/<名>` 每一格都要合 proc-a01）
-
-跑了看到：一個夾只有空的 `exec`、空的 `procs_ctl`、`procs/junk`（一段文字）→ 合 kernel-a02（0）。佈局說不出「procs/ 底下每一個都要合 proc-a01」。最簡單的幾個做法，都還沒定、沒做：
-
-1. 約定一個萬用名字（例如 `procs/*` 或 `procs/_each`），它底下（或它連到 `../../proc-a01`）就是每一格要合的樣子 → 那個名字變成特例，真的物件裡叫那個名字的格就分不出來。
-2. 寫在 `procs/` 的說明裡（要先解 c）→ 檢查的程式得讀說明文字，不再只看佈局。
-3. 不檢查，留給 kernel 自己保證（名冊本來就只有活著的）→ 檢查的程式最簡單，但 `aos-fits` 說「合」不代表名冊裡是 proc。
-
-### e. 說明檔怎麼講自己是哪種格式（檔名得叫 `exec`）
-
-這版只有 markdown，沒做。最簡單的幾個做法，都還沒定：
-
-1. 第一行標（例如 `format: json` 或 `#!aos-json`）→ 檔不再是純 JSON，用 JSON 工具前要先剝掉第一行。
-2. 旁邊放一個檔（例如 `exec.format`）→ 跟 c 第 1 條同一個撞：照佈局，物件也得有 `exec.format`。
-3. 看內容猜（能解析成 JSON 就是 JSON，否則當 markdown）→ 不用多約定，但是是猜的；aos-call 這一路一向不猜。
-4. 整棵介面樹共用一種（例如由它合的那個「介面的介面」決定，使用者說的 `iface/iface/file-01`）→ 一棵樹裡不能混用。
-
-## 另外看到的
-
-- **a02 用連結講「要先滿足 a01」，只帶過去 `exec` 一個檔，不是整個 a01**（測過）：抄一份 iface、給 a01 加一個成員 `new`，一個夾就變成不合 a01（`new: missing`）卻還合 a02。要讓 a02 跟著 a01 長，得每加一個成員就在 a02 補一條連結，或換別的講法（例如 a02 裡放一個連到 `../kernel-a01` 的東西，那就是新的約定）。
-- 死掉的 proc 的夾（`.aos/proc` 斷了）照樣合 proc-a01（測過）：佈局看不出「走得進去、不是殭屍」，那幾個字只在說明裡。
-- 一個 root kernel 同時合 kernel-a01、kernel-a02、proc-a01（它自己擺 `.aos/proc`）；agent-first-1204 的 `alice/` 合 agent-a01。
-- 空的介面夾＝什麼都不要求，任何夾都合（推論，沒寫進測試）。
+1. **佈局證明不了行為**：`iface/kernel-a01` 合它自己，它的 exec 是文字、叫不動；殭屍合 proc-a01。
+   - 介面裡標「要能執行」「要活著」→ 檢查不再只看在不在。
+   - 不管，留給真的去叫的人（aos-call、kernel 本來就會擋）。
+2. **葉子沒有跳脫區**：資料夾上，檔沒有 `.aos/`，`exec` 的格式標記、另外的說明沒地方放（現在它的內容就是說明）。
+   - 放在父節點的跳脫區、用成員名字分（例如 `.aos/doc/exec`）→ `doc` 從檔變成夾，或多一個名字。
+   - 葉子只能是說明，要更多就把它變成有成員的節點。
+3. **介面本身是一個檔**：普通檔沒有成員也沒有跳脫區，等於什麼都不要求，什麼都合。`.lua` 檔能當一棵樹，是因為 `aos-fits` 看副檔名換成 Lua 載體——`檔.lua/成員` 這個寫法是這版自己編的。
+   - 照副檔名（或檔頭）決定用哪個載體讀。
+   - 介面一律是夾，檔只當葉子。
+4. **Lua table 裡叫 `.aos` 的 key**：在 Lua 上它只是普通成員（跳脫區是 metatable）。拿來當介面，資料夾物件的 `.aos/proc` 會合它（等於第二種寫法），Lua 物件的 metatable 卻不合；拿來當物件，對 proc-a01 印 `.aos: missing`，看起來很怪。
+   - Lua 載體也把 key `.aos` 當跳脫、不列。
+   - Lua 載體的跳脫區改成 key `.aos`，不用 metatable（兩種載體一個寫法）。
+5. **數字 key**：Lua 的 `{"first","second"}` 成員是數字 1、2，資料夾的成員名一定是字串 "1"。Lua 物件對有 `1` 的資料夾介面：`1: missing`；反過來資料夾 `get(夾, 1)` 照樣接成路徑，會合。
+   - 名字一律先變字串再拿。
+   - 只有字串 key 算成員。
+6. **`needs` 繞圈**：Lua 的 a 要 b、b 要 a 會把堆疊用光；資料夾上路徑一圈長一段連結，Linux 一條路徑走超過 40 個連結就打不開。現在加了一行深度上限（32），可是 a01、a02 互相 `needs` 時，真的 kernel 也被說成 `./: too deep`——明明合，答「不合」。
+   - 記住正在比的（物件，介面）對，再碰到就當合 → 資料夾上要先 realpath 才認得出是同一個。
+   - 介面裡不准繞圈，碰到就算介面寫錯。
+7. 資料夾載體用「打得開」判在不在：讀不了的檔算不在；具名管道會卡住。這版沒碰到。
 
 ## 佈局
 
 ```
 iface-tree-1204/
-├── aos-fits        比佈局的那支程式
-├── iface/          四個介面樹（上面）
-└── tests/run.py    24 項：真 kernel、真 proc、普通夾、a／b／d 與連結那條
+├── fits.lua          檢查本身（不管載體）
+├── aos-fits          指令：兩種載體＋讀參數
+├── iface/            四個介面，資料夾寫的
+├── iface.lua         同樣四個，Lua table 寫的
+└── tests/run.py      56 項；tests/objects.lua 是 Lua 寫的物件與兩個怪介面
 ```

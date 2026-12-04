@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>aos 介面起名字與介面樹（12-04 傍晚）</title>
+<style>
+/* 抄自 iface.html，刪掉用不到的，加手機規則 */
+:root { --bg:#f7f6f2; --fg:#1d232a; --muted:#5b6670; --line:#d5d2c8; --card:#ffffff; --accent:#1f6f8b; --ok:#2e7d4f; --wait:#b26a00; --code:#efece4;
+  --sans:-apple-system, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --mono:ui-monospace, Menlo, Consolas, monospace; }
+@media (prefers-color-scheme: dark) { :root { --bg:#15191d; --fg:#e6e3dc; --muted:#9aa5ae; --line:#333b42; --card:#1d2328; --accent:#5fb3cf; --ok:#6cc08b; --wait:#e0a040; --code:#232a30; color-scheme: dark } }
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 17px; line-height: 1.75; margin: 0 }
+.wrap { max-width: 680px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 24px; display: grid; gap: 10px; min-width: 0 }
+.wrap > * { min-width: 0 }
+h1, h2 { text-wrap: balance; line-height: 1.35; margin: 0 }
+h1 { font-size: 1.5rem }
+h2 { font-size: 1.25rem; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line) }
+p { margin: 0 }
+.sub { color: var(--muted); font-size: .9rem }
+.lead { border-left: 5px solid var(--accent); background: var(--card); padding: 12px 14px; border-radius: 0 6px 6px 0; display: grid; gap: 6px }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; display: grid; gap: 6px }
+code, pre { font-family: var(--mono); font-size: .85em }
+code { background: var(--code); padding: 0 .3em; border-radius: 3px; overflow-wrap: anywhere }
+pre { background: var(--code); padding: 10px 12px; border-radius: 6px; overflow-x: auto; line-height: 1.5; margin: 4px 0; max-width: 100% }
+blockquote { margin: 0; padding: 8px 12px; border-left: 4px solid var(--wait); background: var(--card); border-radius: 0 6px 6px 0; overflow-wrap: anywhere }
+blockquote .lbl { display: block; font-size: .8rem; font-weight: 700; color: var(--wait); margin-bottom: 2px }
+blockquote.ok { border-left-color: var(--ok) } blockquote.ok .lbl { color: var(--ok) }
+ul, ol { margin: 0; padding-left: 1.3em }
+li + li { margin-top: 6px }
+.b { display: inline-block; font-size: .78rem; line-height: 1.5; padding: 0 .45em; border-radius: 4px; border: 1px solid currentColor; white-space: nowrap; font-weight: 600; vertical-align: .08em }
+.b-ok { color: var(--ok) } .b-wait { color: var(--wait) }
+.ni { color: var(--wait); font-weight: 700 }
+.foot { margin-top: 24px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: .85rem }
+@media (max-width: 600px) { body { font-size: 18px } h1 { font-size: 1.4rem } pre { font-size: .8em } }
+</style></head>
+<body><div class="wrap">
+<h1>aos 介面起名字與介面樹（12-04 傍晚）</h1>
+<p class="sub">一頁看完。<span class="ni">【擬】</span>＝我的推論，還沒定。</p>
+
+<h2>0. 一句話</h2>
+<div class="lead">
+<p>今天傍晚談的：給介面起名字（<code>kernel-a01</code>、<code>kernel-a02</code>…），介面本身也是一棵樹，樹裡有什麼、物件同樣位置就要有什麼；<code>.aos</code> 當跳脫。</p>
+<p>已定的只有一條（第 28 段），其餘都是想法與<span class="ni">【擬】</span>。</p>
+</div>
+
+<h2>1. 起名字</h2>
+<blockquote><span class="lbl">第 24 段</span>這個之後再說。我想要先說的，是關於這些介面，我想要給他們起名字。就是說，kernel那邊，要有K/exec &lt;target&gt;，只要滿足這個，他就滿足名為kernel-a01的介面。然後如果他又有了K/procs/和K/procs_ctl，且K/procs_ctl add, kill都有，那就滿足了kernel-a02。命名之間沒有關係，沒有硬要後面的序號要包含前面的。然後a02這邊，在描述的時候，可以直接提說：你要先滿足a01。幫我想想，這個模式很像啥，class inherit？</blockquote>
+<div class="card"><ul>
+<li>有 <code>K/exec &lt;目標&gt;</code> → 滿足 <code>kernel-a01</code>。</li>
+<li>又有 <code>K/procs/</code>、<code>K/procs_ctl kill</code>、<code>K/procs_ctl add</code> → 滿足 <code>kernel-a02</code>；描述裡寫「要先滿足 a01」。</li>
+<li>序號之間沒有關係。</li>
+</ul></div>
+<div class="card">
+<p><b>這不是 class 繼承。</b>沒有把做法傳下去，東西也不用宣告出身。像的是兩樣：</p>
+<ul>
+<li>Go 的 interface、Rust 的 <code>trait B: A</code>：有那些成員就算，可以寫「先滿足另一份」。</li>
+<li>以太坊 ERC、Scheme SRFI、RISC-V 擴充：號碼只是流水號，文件裡寫「需要哪一號」。</li>
+</ul></div>
+<div class="card">
+<p><b>走下去會碰到的三件事</b></p>
+<ol>
+<li>名字發出去，內容就不能改；要改就發新號。<span class="ni">【擬】</span></li>
+<li>「滿足」有兩層：有那些成員（看一眼就知道）；行為對不對（要跑測試）。kernel 原型那 73 項可以當 <code>kernel-a02</code> 的合格測試。<span class="ni">【擬】</span></li>
+<li>誰說了算：要用的人自己去看（Go 的做法），還是東西自己宣告「我滿足 kernel-a02」（Rust 的做法）？<b>這題等你定。</b></li>
+</ol></div>
+
+<h2>2. 介面也是一棵樹</h2>
+<blockquote><span class="lbl">第 25 段</span>Hmmm，乾脆讓介面也直接可以用aoslua樹描述好了。比如一個物件：kernel-a01，他的佈局是kernel-a01/底下有exec，這個exec是一個空檔案。然後我這邊簡單說幾個零散規則，要麻煩你幫忙想想：首先是這棵樹的佈局本身，就表述了"一定要有的東西"，比如他有了exec，那就代表要符合這個介面，相關物件的底下也一定要有exec。然後是一些額外的描述，比如exec的使用方法，那就是kernel-a01/exec這個檔案必須是文字檔案，格式隨意，但是其中描述了exec這個東西的介紹、使用方式、要求，比如kernel-a01/exec他可以是markdown格式，裡面說：此檔案必須為執行檔，可被觀察者執行，執行方式為exec &lt;target&gt;，可以就這麼簡單。也可以是更嚴格一點的，比如json格式，然後是這樣：{"executable":true, "way":"&lt;self&gt; &lt;target&gt;"}...舉個例子啦，這一定有更好的方法，之後有空再用fable神力重新設計，設計不好也沒關係，這種格式本身也可以是介面，比如iface/iface/file-01這樣，然後內容是json schema，總之可以無限套圈。</blockquote>
+<div class="card"><ul>
+<li><code>kernel-a01/exec</code> 存在 ＝ 符合的物件，同樣位置也要有 <code>exec</code>。</li>
+<li>那個檔的內容是說明：可以是幾句 markdown，也可以是嚴一點的 json；空的也行（＝只要求存在）。</li>
+<li>像什麼：一個「長得對、但不會動」的範例物件（JavaScript、Self 那種沒有 class、只有範例物件的做法）；Linux 的 <code>Documentation/ABI/</code>（每條路徑配一段說明）。</li>
+<li>好處：檢查佈局的程式很短（原型 35 行）；說明是文字，agent 可以自己讀介面學會怎麼用；「可選」不用另外發明，放進另一個號就好。</li>
+</ul></div>
+
+<h2>3. 不一定是資料夾</h2>
+<blockquote><span class="lbl">第 26 段</span>啊等等，kernel-a01本身有可能不是資料夾，有可能是檔案，甚至是一個lua vm運行中的一個table，所以kernel-a01/exec存在了以後，其內容...其實不一定要是文字檔案，也可以用iface/iface/lua-str-01這樣，就說他是lua的一個string元素，然後lua-str-01本身可以是任何東西，搞不好他是一個markdown格式的檔案，或一個C++的class instance</blockquote>
+<div class="card">
+<p><span class="ni">【擬】</span>我的讀法：介面定在「循址之後的那棵樹」上，不定在檔案上。合你早上第 2 段（循址可以是檔案系統、json、記憶體）。</p>
+<p>像 Plan 9 的 9P（對面是真檔案還是程式現場編的，用的人分不出來）；像 Lua 的 userdata（C++ instance 答得出 <code>__index</code> 就是 table）。</p>
+</div>
+<div class="card">
+<p><b>推下去</b> <span class="ni">【擬】</span></p>
+<ol>
+<li>檢查只需要兩個動作：介面那邊列得出成員、物件那邊取得到。換載體只換這兩個。</li>
+<li>說明要用 get／set／call 的話寫（「可以被 call，帶一個參數 target」），不寫「必須是執行檔」。落到檔案是執行檔、資料夾是 <code>.aos/.meta/call</code>、Lua 是 function，這是第 10、11 段講過的。</li>
+<li>套圈的底不是某種格式，是「讀的人本來就會的那一種載體」。</li>
+<li>同一個 <code>kernel-a01</code> 可能有資料夾版、Lua table 版，靠「名字發出去就不能改」保證哪一份都一樣。</li>
+</ol></div>
+
+<h2>4. <code>.aos</code> 是跳脫</h2>
+<blockquote><span class="lbl">第 27 段</span>喔對，介面這塊，必須有一些類似跳脫字元的東西，不然會重複自我描述，就像你說的.aos。所以我們就簡單規定吧，aos體系下的介面，.aos就是一個跳脫的，不會被納入介面的。你覺得呢</blockquote>
+<blockquote class="ok"><span class="lbl">第 28 段 <span class="b b-ok">已定</span></span>好，就疊兩次</blockquote>
+<div class="card">
+<p><span class="b b-ok">已定</span> 介面裡 <code>.aos</code> 不算要求，是介面自己的地方。</p>
+<p>要寫「物件的 <code>.aos/</code> 裡必須有什麼」，就疊兩次：<code>proc-a01/.aos/.aos/proc</code> ＝ 物件必須有 <code>.aos/proc</code>。跟 <code>\\</code> 代表一個反斜線一樣。</p>
+</div>
+<div class="card">
+<p><b>這一條一次解掉的</b>（第一版原型實際撞到的）</p>
+<ul>
+<li>介面樹看起來像一隻壞掉的 proc／agent。</li>
+<li>資料夾自己的說明沒地方放。</li>
+<li>「<code>procs/</code> 底下每一格都要符合 <code>proc-a01</code>」講不出來。</li>
+<li>「先滿足 a01」用連結只帶得過去一個檔。</li>
+<li>git 存不了空資料夾。</li>
+</ul>
+<p>跟 Lua 對得上：列 table 的成員，本來就列不到 metatable。</p>
+</div>
+<div class="card">
+<p><b>跳脫區裡我先放的三個名字</b> <span class="ni">【擬】</span>（你還沒看過）</p>
+<ul>
+<li><code>doc</code>：有成員的節點自己的說明。</li>
+<li><code>needs/&lt;名&gt;</code>：還要符合另一個介面。</li>
+<li><code>each</code>：這裡每個成員都要符合某個介面。</li>
+</ul>
+<pre>iface/
+  kernel-a01/
+    exec        說明：可以被 call，帶 target
+  kernel-a02/
+    procs_ctl   說明：kill &lt;名&gt;、add &lt;名&gt; &lt;路徑&gt;
+    procs/
+      .aos/each  -&gt; proc-a01
+      .aos/doc   名冊，只有活著的
+    .aos/needs/kernel-a01
+  proc-a01/
+    .aos/.aos/proc   物件必須有 .aos/proc</pre>
+</div>
+
+<h2>5. 原型</h2>
+<div class="card">
+<p><b>第一版</b> <span class="b b-ok">已交</span></p>
+<p><code>proto9/experiments/iface-tree-1204/</code>，commit <code>9bf0efa27</code>。</p>
+<ul>
+<li><code>aos-fits &lt;物件夾&gt; &lt;介面夾&gt;</code> 35 行，只比佈局。</li>
+<li>24 項測試全過（起真的 kernel）。</li>
+<li>一個跑著的 kernel，同時符合 <code>kernel-a01</code>、<code>kernel-a02</code>、<code>proc-a01</code>。</li>
+<li>介面樹自己也「符合」自己，但它的 <code>exec</code> 跑不動。佈局只能證明長得對。</li>
+<li>把介面夾拿去 <code>procs_ctl add</code> 會被拒（回 1），拿去 call 回 126。會動的程式擋得住，只看佈局的擋不住。</li>
+</ul></div>
+<div class="card" id="v2">
+<p><b>第二版</b> <span class="b b-ok">17:10 回來，eca-aos 重跑 56 項全過，約 3 秒</span></p>
+<ul>
+<li>檢查程式 <code>fits.lua</code> 40 行，只用三個動作：列成員、取成員、取跳脫區。檔案系統和 Lua table 各接一次（<code>aos-fits</code> 50 行）。</li>
+<li>同一組介面寫成資料夾、寫成 Lua table，拿 17 個物件去比，兩邊答案完全一樣。</li>
+<li>跨載體成立：Lua table 寫的 kernel 對資料夾寫的 <code>kernel-a02</code> → 符合；真的在跑的 kernel 對 Lua table 寫的 <code>kernel-a02</code> → 符合。</li>
+<li>真的 kernel 符合 <code>kernel-a01</code>、<code>kernel-a02</code>；起來的 proc 符合 <code>proc-a01</code>；死掉的 proc 不再符合（<code>.aos/proc: missing</code>）；假名冊裡放一個文字檔會被 <code>each</code> 抓到。</li>
+<li>介面樹 <code>proc-a01</code> 拿去對自己檢查，不合了——它不再看起來像一隻 proc。</li>
+</ul>
+<p><b>第二版新看到的洞</b> <span class="b b-wait">都還沒解，只列出來</span></p>
+<ul>
+<li><code>kernel-a01</code> 介面樹還是符合它自己；殭屍的資料夾還是符合 <code>proc-a01</code>。佈局證明不了行為，這點沒變。</li>
+<li>撞名沒有消失，只是往下移一層：<code>iface/proc-a01/.aos</code> 這個資料夾本身符合 <code>proc-a01</code>。</li>
+<li>Lua table 有兩個地方都能當跳脫區：metatable，和一個叫 <code>.aos</code> 的 key。兩種混著會答錯，要選一個。</li>
+<li>數字 key（陣列）跟路徑名字對不上。</li>
+<li><code>needs</code>／<code>each</code> 繞成圈：現在只擋深度 32 層，會誤報「不合」。要嘛記住比過的，要嘛規定介面不准繞圈。</li>
+<li>葉子（單一檔案）沒有跳脫區：拿一個檔案當介面，等於什麼都不要求。</li>
+</ul>
+</div>
+
+<h2>6. 還沒解的</h2>
+<div class="card"><ul>
+<li>說明檔怎麼標自己是哪種格式（檔名必須叫 <code>exec</code>，不能靠副檔名）。</li>
+<li>葉子（檔案）沒有 <code>.aos/</code>，它的額外註記放哪。</li>
+<li>佈局對不代表行為對：每個名字要不要配一組合格測試。</li>
+<li>介面放在哪裡、怎麼找（你寫的是 <code>iface/…</code>、<code>iface/iface/…</code>）。</li>
+</ul></div>
+
+<h2>7. 等你回的</h2>
+<p class="sub">一次一題，不急。</p>
+<div class="card"><ol>
+<li>誰說了算：要用的人自己看，還是東西自己宣告？（跟早上「宣告檔寫什麼」是同一題。）</li>
+<li><code>doc</code>、<code>needs</code>、<code>each</code> 這三個名字要不要、叫什麼。</li>
+<li>更早開著的：agent 題 1～3、依 cwd 找的三件、那一頁「介面與行為」上已知的洞。</li>
+</ol></div>
+
+<p class="foot">eca-aos 整理，2026-12-04 17:1x；【擬】＝我的推論，還沒定。</p>
+</div></body></html>
