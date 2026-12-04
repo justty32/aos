@@ -6,7 +6,7 @@
 - **① 殭屍**：kernel 自己起的，殭屍只活 0.04～0.13 ms（中位數，最長 4～19 ms）；kernel 死了，底下的被 init 收養，殭屍也是幾 ms 內就收。**只有「add 進來的、它的父行程不收屍」會一直卡著**：試的那隻卡了整整 1.5 秒，也就是父行程活多久就卡多久，這段時間它自己夾裡的 `.aos/proc` 照樣走得進去，`kill -0` 也說它還在。名冊那一格（連結）kill 後 1.1 ms 就拿掉了，不受影響。
 - **③ kernel 死後寫 `procs_ctl`**：`echo … > procs_ctl` 確實永遠卡住，路徑被刪掉也叫不醒已經卡住的那個人。不卡的寫法：`O_NONBLOCK` 開（0.1 ms 回 ENXIO，但殼做不到）、用 `<>` 開（不卡，可是那一行無聲無息丟了）、上層把那格刪掉（2.5～8 ms 回「沒有這個檔」，但只限有上層的 kernel）、改成 socket（殼的 `echo >` 連活著時都寫不進去）、改成一支 call 的小程式（死了 33～86 ms 回 125，活著時還會回結果碼）。
 
-`python3 tests/run.py` 一次全跑，大約 2 分鐘，最後印結果表。跑完不留行程、不留暫存夾、不留 cgroup、不寫 `__pycache__`。**`kernel-first-1204/` 一個檔都沒改**：`aos-call`、`aos-kexec` 直接用它的（相對路徑），`aos-kernel` 抄了一份過來改。
+`python3 tests/run.py` 一次全跑，大約 2 分鐘，最後印結果表。跑完不留行程、不留暫存夾、不留 cgroup、不寫 `__pycache__`；總表有 ERROR 的格、或有例外時退出碼不是 0。**`kernel-first-1204/` 一個檔都沒改**：`aos-call` 直接用它的（相對路徑），`aos-kernel` 抄了一份過來改。`aos-kexec` 原本也用它的，但 kernel-first-1204 後來（`d2b964b52`）把它併進 `aos-kclient` 刪掉了，所以 12-04 晚把當時那支（`d2b964b52^`）抄回這個夾，只把訊息改成英文。
 
 ## 兩分鐘試一遍
 
@@ -38,6 +38,7 @@ kernel-kill-1204/
 ├── aos-kernel     kernel（抄自 kernel-first-1204，訊息改英文，加了 AOS_KILL_MODE 的掛鉤）
 ├── killmodes.py   各條路的開關：term、pdeathsig、pgroup、pidns、cgroup、clone3、subreaper、dropfirst、ctlsock
 ├── kpids.py       PID 小工具：判活（不算殭屍）、/proc 的號碼與自己 namespace 的號碼互換、clone3 直接生進 cgroup
+├── aos-kexec      K/exec 的本體（kernel-first-1204 在 d2b964b52 之前的那支，訊息改英文）
 ├── aos-kctl       ctlsock 模式的 procs_ctl：一支 call 的小程式（③ 的選項之一）
 ├── samples/worker 一隻 proc：直接 call 三個小幫手（普通的 kid、setsid 的 sid、自己跳 cgroup 的 cgh），然後等著
 └── tests/
@@ -143,6 +144,7 @@ R 被殺時「4/6」的意思是：底下全活著，R 的夾還在、格都還�
 ## 這台機器的限制
 
 - 12-04 公司 WSL2（Linux 6.6.114.1-microsoft-standard-WSL2）、沒有 root。user namespace 開得起來（`unshare --user --pid --fork` 不用 root），最多疊約 30 層（`os.unshare` 在第 30 層回 ENOSPC）。cgroup v2，帳號有一棵 systemd 交給它的子樹（`user@1000.service` 底下），所以 cgroup 這條**這台做得到**；別台沒有 systemd 使用者服務、或在容器裡，可能就沒有能寫的子樹（`tests/run.py` 會偵測，做不到就印 unavailable）。Ubuntu 24.04 桌面版預設用 AppArmor 擋沒有 root 的 user namespace，那裡 pidns 這條可能起不來（這台沒擋，沒試別台）。
+- 家機重跑（12-04 晚，Manjaro，Linux 6.18.63，真的 systemd、cgroup v2，在自己的 `systemd-run --user --scope` 裡）：`tests/run.py` 68 秒跑完、退 0。② 的總表 40 格跟上面公司那張**一格不差**；cgroup 搬進去每次 exec 多 +29.3 ms（只看機制 +24.0），clone3 +0.7；user+pid namespace 疊到第 32 層停；殭屍數字同一個量級；③ 裡 `nc` 那兩列這台沒裝 `nc`（127），小程式 `K/procs_ctl` 活著約 8 ms、kernel 死了 125 約 9 ms。
 - 這台同時跑著別的東西（負載平均約 17），整條 `K/exec` 的時間跳得很兇（none 自己就在 77～113 ms 之間），所以「每次多花」以「只看機制」那欄為準，整條那欄只用來看 cgroup 搬家與 pidns 這種量得出來的。
 - 孤兒被收養給 WSL 的 init（`Relay(1093)`），不是 systemd，所以跟一般 Linux 不完全一樣。
 

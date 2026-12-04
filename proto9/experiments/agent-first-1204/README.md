@@ -57,14 +57,14 @@ kill $K; rm -rf $T; unset AOS_AGENT_RUN                   # 9. 收：停 kernel�
 | 依 cwd 找 | `./aos-here`；`./aos-here ask hi` | 印 `$P`；剛好一隻就直接問。兩隻：退 5、列出兩個 `P/ask`、什麼都沒送；沒有：退 3 |
 | 被 kernel 起 | `$R/exec $PWD/alice &` | `$R/procs/alice/` 出現，它就是 `P`（`AOS_SELF`）；`aos-here` 不列它 |
 | 被 kill | `$R/procs_ctl kill alice; echo $?` | `0`，那格已經不見；起它的那次 exec 拿到 137；它手上的工具或模型那支一起收（kernel 用 cgroup 圈） |
-| 停 | `kill $A` | 退 143，殺掉手上的工具、`P` 整個拿掉。`kill -9 $A`：`P` 留著、`.aos/proc` 斷了，下次有人跑 `aos-here` 時順手刪掉 |
+| 停 | `kill $A` | 退 143，殺掉手上的工具、`P` 整個拿掉。`kill -9 $A`：`P` 留著、`.aos/proc` 斷了；`aos-here` 跳過它、不刪 |
 
 ## 依 cwd 找（`aos-here`）
 
 不另外記帳：每隻自己擺夾的 agent 的 `P` 裡本來就有 `.aos/proc -> /proc/<PID>`，所以 `P/.aos/proc/cwd` 就是它現在的 cwd。`aos-here` 掃 `$AOS_AGENT_RUN/*/`（沒設＝`$XDG_RUNTIME_DIR/aos/proc/*/`，跟 agent 擺 `P` 的地方同一處），留下 `.aos/proc` 算數（走得進去、不是殭屍）而且 cwd 等於現在這個夾（兩邊都解開連結再比）的，一行印一個 `P`。`aos-here say|ask 一句話`：剛好一隻才送。
 
 - 從連結走進來的 cwd 查得到（兩邊都比解開後的路徑）；子夾查不到上層的；cwd 跑到一半被改名，用新名字查得到（讀的是它「現在」的 cwd，沒有舊紀錄要對）。
-- 掃到 `.aos/proc` 走不進去的 `P`（被 `kill -9` 留下的）就順手刪掉那個夾【擬】。
+- 掃到 `.aos/proc` 走不進去的 `P`（被 `kill -9` 留下的）只跳過、不刪：`aos-here` 是查詢工具，而它掃的 `$XDG_RUNTIME_DIR/aos/proc` 是所有自己擺夾的 proc 共用的地方（12-04 晚改；原本會順手刪）。
 - 經 kernel 起的不在這裡找，從那個 kernel 的 `procs/` 找【擬】。
 - 選項與 12-04 下午那一版的實測在 [依cwd找-1204](../../../proto8/thinking/2026-12/04/依cwd找-1204.md)（頂端的註說明為什麼收成這樣）。
 
@@ -140,7 +140,7 @@ agent-first-1204/
 5. 直接 call 起時 `P` 在 `$AOS_AGENT_RUN/<PID>`，否則 `$XDG_RUNTIME_DIR/aos/proc/<PID>`，再否則 `/tmp/aos-<UID>/proc/<PID>`；cwd 裡什麼都不留（你 12-04 說舊的 `use` 連結「不應該這樣吧，不對吧」）；舊行為在 `--use-link`／`AOS_AGENT_USE_LINK=1` 後面，預設關。
 6. 客氣地停（SIGTERM）：殺掉手上的小孩、整個 `P` 拿掉。被 kill 就什麼都來不及。
 7. 題 3 a、c 帶了話就拒絕（退 1），不默默忽略；b、c 也都做了。
-8. 依 cwd 找：上一節那兩條（順手刪死掉的 `P`、經 kernel 起的不在這裡找）。
+8. 依 cwd 找：經 kernel 起的不在這裡找（上一節）。
 
 照規劃第 8 節做的小【擬】：1～8、10～13（只做 kill 與 SIGTERM）、15～18。沒做：9（call 時換參數）、14（取消）、19。
 
@@ -156,8 +156,9 @@ agent-first-1204/
 
 ## 已知的洞（這版不防）
 
-- **PID 被重用**：一隻被 `kill -9` 後，它的 `P/.aos/proc` 指到的 PID 若被別的行程拿走，`aos-here` 會把那個 `P` 當活的（cwd 剛好一樣時還會列出來），也不會刪它。
+- **PID 被重用**：一隻被 `kill -9` 後，它的 `P/.aos/proc` 指到的 PID 若被別的行程拿走，`aos-here` 會把那個 `P` 當活的（cwd 剛好一樣時還會列出來）。
 - 直接 call 起的 agent 沒被圈：被 `kill -9` 時它手上的工具或模型那支會留著。
+- 被 `kill -9` 的留下的 `P` 現在沒有人清（`aos-here` 不再刪；它在 tmpfs 上，關機才沒）。
 
 ## 沒做的
 
@@ -169,4 +170,6 @@ agent-first-1204/
 
 ## 測試
 
-`python3 tests/run.py`（約 30 秒，要 kernel-first-1204 能用的 cgroup）：在 `mktemp` 開的暫存夾裡當工作區、起 agent、起 kernel，76 項：第一版六樣、預設不在工作區留東西與 `--use-link`、工具與模型失敗、狀態、SIGTERM 與 SIGKILL、三題的每個開關、依 cwd 找（同一個 cwd 兩隻、`kill -9` 後查不到且殘留被清、連結走進來的 cwd、子夾、cwd 改名、經 kernel 起的不列）、接 kernel、量數字。收尾照記號殺光行程、確認沒有留下的 cgroup、刪暫存夾、確認沒有 `__pycache__`。
+`python3 tests/run.py`（約 30 秒，要 kernel-first-1204 能用的 cgroup）：在 `mktemp` 開的暫存夾裡當工作區、起 agent、起 kernel，76 項：第一版六樣、預設不在工作區留東西與 `--use-link`、工具與模型失敗、狀態、SIGTERM 與 SIGKILL、三題的每個開關、依 cwd 找（同一個 cwd 兩隻、`kill -9` 後查不到且殘留不被刪、連結走進來的 cwd、子夾、cwd 改名、經 kernel 起的不列）、接 kernel、量數字。收尾照記號殺光行程、確認沒有留下的 cgroup、刪暫存夾、確認沒有 `__pycache__`。
+
+家機重跑（12-04 晚，Manjaro，在自己的 `systemd-run --user --scope` 裡）：76 項全過（`aos-here` 改成不刪之後）。直接 call 起一隻約 29 ms、經 `K/exec` 約 60 ms、`procs_ctl kill` 約 10 ms、`ask` 來回約 36 ms、`aos-call true` 約 11 ms。

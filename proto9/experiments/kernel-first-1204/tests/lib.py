@@ -150,12 +150,12 @@ def cleanup():
     n = sum(len(cgroups(p.pid)) for p in kernels)
     for p in kernels:
         drop_cgroups(f"aos-{p.pid}-")
-    drop_cgroups(f"aos-test-{os.getpid()}")
+    drop_cgroups(f"aos-test-{os.getpid()}-")
     shutil.rmtree(T, ignore_errors=True)
     section("cleanup")
     check(f"killed {len(left)} marked processes left over (on purpose); none remain", not marked_pids())
     check(f"removed {n} cgroup dirs left by kernels that were kill -9'd (on purpose); none of ours remain",
-          not any(cgroups(p.pid) for p in kernels) and not os.path.exists(f"{CG}/aos-test-{os.getpid()}"))
+          not any(cgroups(p.pid) for p in kernels) and not os.path.exists(f"{CG}/aos-test-{os.getpid()}-ro"))
     check("temp dir removed", not os.path.exists(T))
 
 

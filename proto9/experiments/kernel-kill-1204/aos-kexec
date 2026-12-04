@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+# aos-kexec: the body of K/exec -- asks this folder's kernel to start one, hands it our stdin/stdout/stderr, waits for it and exits with its exit code (kernel-first-1204's copy from before d2b964b52, messages in English).
+"""usage: K/exec <target> [args...]
+
+The kernel puts exec -> this program in its folder; this program knows which kernel from argv[0]'s folder.
+Exit code: the started one's (killed by a signal = 128+signal, e.g. SIGKILL = 137);
+126/127 = target cannot be called / not found (from aos-call); 125 = the kernel itself failed
+(cannot connect, or hung up before sending a code, e.g. the kernel was kill -9'd).
+"""
+import os, socket, sys
+
+
+def main():
+    if len(sys.argv) < 2:
+        print("usage: K/exec <target> [args...]", file=sys.stderr)
+        sys.exit(2)
+    K = os.path.dirname(os.path.abspath(sys.argv[0]))
+    try:
+        cwd = os.getcwd()
+    except OSError:
+        cwd = "/"
+    payload = "\0".join([cwd] + sys.argv[1:]).encode()
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+    try:
+        os.chdir(K)                       # connect by relative path: unix socket paths stop at 107 bytes
+        s.connect(".exec.sock")
+        socket.send_fds(s, [payload], [0, 1, 2])
+    except OSError as e:
+        print(f"K/exec: cannot reach the kernel at {K} ({e.strerror})", file=sys.stderr)
+        sys.exit(125)
+    try:
+        reply = s.recv(64)
+    except OSError:
+        reply = b""
+    except KeyboardInterrupt:             # Ctrl-C reaches only this program; the started one runs on in the kernel
+        print("\nK/exec: stopped waiting; it is still running, to end it write procs_ctl: kill <name>", file=sys.stderr)
+        sys.exit(130)
+    if not reply.strip():
+        print(f"K/exec: the kernel at {K} hung up without an exit code", file=sys.stderr)
+        sys.exit(125)
+    sys.exit(int(reply))
+
+
+main()

@@ -37,8 +37,8 @@ def t_basic():
     p.wait()
     check("kill -9: its P stays on disk with a .aos/proc that does not lead in", os.path.isdir(P))
     r = here()
-    check("aos-here: does not print it, removes that P on the way, exit 1",
-          r.returncode == 1 and r.stdout == "" and not os.path.exists(P))
+    check("aos-here: does not print it, leaves that P alone (it only reads), exit 1",
+          r.returncode == 1 and r.stdout == "" and os.path.isdir(P))
 
 
 def t_paths():

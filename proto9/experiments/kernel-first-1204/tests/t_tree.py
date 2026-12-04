@@ -41,8 +41,8 @@ def t_nested(R):
     check("3. the cgroups of k1 and everything under it are removed", cgroups(kernels[0].pid) == [])
     check("6. eve (added to k1) lost only the link; it lives on with its own dir", alive(f"{T}/eveP2"))
     r = run(["sh", "-c", f"{K1}/procs_ctl kill worker"])
-    check("7. call the dead k1's procs_ctl: the path is gone, the shell says not found (127)",
-          r.returncode == 127 and "not found" in r.stderr, r.stderr.strip())
+    check("7. call the dead k1's procs_ctl: the path is gone, the shell answers 127 (not found)",
+          r.returncode == 127, r.stderr.strip())
     eve.kill()
     eve.wait()
 
@@ -94,7 +94,7 @@ def t_kernel_dies():
 
 def t_no_cgroup(R):
     section("no writable cgroup: exec works, procs_ctl kill answers 1; and timings")
-    D = f"{CG}/aos-test-{os.getpid()}"
+    D = f"{CG}/aos-test-{os.getpid()}-ro"
     os.mkdir(D)
     os.chmod(D, 0o555)                   # the kernel may not make cgroups under its own any more
 

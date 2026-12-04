@@ -18,7 +18,7 @@ from kpids import live_pid, top_pid, local_pid                      # noqa: E402
 
 FIRST = os.path.join(os.path.dirname(HERE), "kernel-first-1204")
 AOS_CALL = os.path.join(FIRST, "aos-call")                         # reused unchanged
-KEXEC = os.path.join(FIRST, "aos-kexec")                           # reused unchanged
+KEXEC = os.path.join(HERE, "aos-kexec")                            # kernel-first-1204 merged its copy into aos-kclient (d2b964b52); ours is that old one
 KCTL = os.path.join(HERE, "aos-kctl")
 roster = {}      # name -> {pid, top, pidfd (wait/watch), kfd (kill), own, conn, ctx}
 poller = select.poll()

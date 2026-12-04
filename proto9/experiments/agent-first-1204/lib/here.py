@@ -4,14 +4,14 @@
   Scans the folders self-placed agents put their P in ($AOS_AGENT_RUN, else $XDG_RUNTIME_DIR/aos/proc)
   and prints each P whose .aos/proc counts (leads into a process that is not a zombie) and whose cwd
   (P/.aos/proc/cwd) is the current folder, both compared after realpath; one per line.
-  A P whose .aos/proc no longer leads in (left by kill -9) is removed on the way.
+  A P whose .aos/proc no longer leads in (left by kill -9) is skipped, never removed: aos-here only reads.
   say|ask TEXT: when exactly one is found, run its P/say or P/ask with TEXT.
 exit: 0 found, or what say|ask returns; 1 none found; 3 none found (say|ask);
       5 more than one found (say|ask; nothing is said, they are listed on stderr); 2 usage.
 """
 import sys
 sys.dont_write_bytecode = True
-import os, shutil  # noqa: E402
+import os  # noqa: E402
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import place  # noqa: E402
 
@@ -31,10 +31,8 @@ def main():
         sys.exit(2)
     here, base, found = os.path.realpath("."), place.run_dir(), []
     for name in sorted(os.listdir(base)) if os.path.isdir(base) else []:
-        P, link = os.path.join(base, name), os.path.join(base, name, ".aos/proc")
-        if os.path.islink(link) and not os.path.exists(link):
-            shutil.rmtree(P, ignore_errors=True)       # left by kill -9: nobody else will clean it
-        elif counts(P) and os.path.realpath(f"{link}/cwd") == here:
+        P = os.path.join(base, name)
+        if counts(P) and os.path.realpath(f"{P}/.aos/proc/cwd") == here:
             found.append(P)
     if op is None:
         print("".join(f"{P}\n" for P in found), end="")

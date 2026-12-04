@@ -58,7 +58,7 @@ $R/procs_ctl kill k1; echo $?                  # 0；k1、worker、兩個小幫�
 | 4 | 自己結束 | `$R/exec sh -c 'sleep 300 >/dev/null & echo $!; exit 0'` 然後 `ps -p <印的 PID>` | 那格當場不見；它留在背景的 `sleep` 也沒了 |
 | 5 | 當掉 | `$R/exec sh -c 'kill -SEGV $$'; echo $?` | `139`；那格不見 |
 | 6 | 被 add 的 | `samples/self-placed /tmp/bob & sleep 1; $R/procs_ctl add bob /tmp/bob; echo $?` | `0`，`$R/procs/bob -> /tmp/bob`；`add` 一個沒有 `.aos/proc`／斷的／殭屍／名字被佔的 → `1` 加原因；kill bob 只收那一支，它自己的夾留著；K 結束時 bob 照活，只少了那條連結 |
-| 7 | kernel 死了再下指令 | `kill -9 <R 的 PID>; $R/procs_ctl kill x; echo $?` | 馬上 `125`（約 45 ms，起 Python 的時間）；`$R/exec true` 也是 125。有上層的 kernel 死了，路徑已經不在：殼說 `not found` |
+| 7 | kernel 死了再下指令 | `kill -9 <R 的 PID>; $R/procs_ctl kill x; echo $?` | 馬上 `125`（約 45 ms，起 Python 的時間）；`$R/exec true` 也是 125。有上層的 kernel 死了，路徑已經不在：殼回 127（dash 說 `not found`，bash 說 `No such file or directory`） |
 | 8 | 舊習慣 | `echo "kill x" > $R/procs_ctl` | `Permission denied`，什麼都沒發生 |
 | 9 | root 被 `kill -9` | `kill -9 <R 的 PID>; ls $R/procs` | 從殼起的 root 沒被圈：底下的照活、格留著、沒人清；讀的人照 `.aos/proc` 判還是對的 |
 | 10 | 殭屍 | 父行程不收屍時看那隻自己的夾：`cat $P/.aos/proc/stat` | 走得進去，狀態欄是 `Z`：不算數；`add` 它回 1。名冊不受影響（kernel 用 pidfd，殭屍也算結束） |
@@ -87,7 +87,7 @@ kernel 擺出來的夾：`.aos/proc`（root 自己擺；被別的 kernel 起的�
 
 kernel 起來時看自己所在的 cgroup 能不能寫（這台：systemd 交給帳號的那棵，在 `user@1000.service` 底下，抄 kernel-kill-1204 的找法）。能寫，每起一隻就在自己的 cgroup 底下開一個 `aos-<kernel PID>-<名>`，孩子 fork 出來第一件事把自己寫進那裡的 `cgroup.procs`，然後才 exec。kill＝`cgroup.kill`（連底下一層層的一起）；那隻結束時也寫一次 `cgroup.kill` 收掉它留下的，再由深到淺刪掉 cgroup 目錄。被疊的 kernel 開的 cgroup 在上層替它開的那個底下，所以上層一刀收整棵。
 
-**為什麼挑這個、不挑 clone3**：寫 `cgroup.procs` 是一行，誰看都懂；clone3（`CLONE_INTO_CGROUP`）要用 ctypes 自己組系統呼叫的結構，約多 25 行，而且繞過 Python 的 fork。代價是每次 `exec` 多約 **38 ms**（這次量：有 cgroup 114 ms、沒有 76 ms；Linux 搬行程進 cgroup 要等一輪 RCU，kernel-kill-1204 量過 25～55 ms；clone3 量不出多花）。要快再換 clone3，介面不變。
+**為什麼挑這個、不挑 clone3**：寫 `cgroup.procs` 是一行，誰看都懂；clone3（`CLONE_INTO_CGROUP`）要用 ctypes 自己組系統呼叫的結構，約多 25 行，而且繞過 Python 的 fork。代價是每次 `exec` 多約 **38 ms**（這是公司 WSL2 的數字：有 cgroup 114 ms、沒有 76 ms；Linux 搬行程進 cgroup 要等一輪 RCU，kernel-kill-1204 量過 25～55 ms；clone3 量不出多花）。家機（Manjaro，Linux 6.18）重跑（12-04 晚）：這裡的測試是連續快速起，有沒有 cgroup 都約 21～23 ms，量不到差別；可是 kernel-kill-1204 隔 50 ms 起一次的量法，家機也是多 24～29 ms，所以要看起的節奏。要快再換 clone3，介面不變。
 
 找不到能寫的 cgroup：`exec` 照常能用，`procs_ctl kill` 一律回 1 並說這台圈不了（含 add 進來的）【擬】；kernel 起來時也印一句。
 
@@ -134,6 +134,10 @@ kernel 起來時看自己所在的 cgroup 能不能寫（這台：systemd 交給
 
 12-04 公司這台（WSL2，負載高），`tests/run.py` 最後一段印的：直接跑 `/bin/true` 約 1 ms；`aos-call true` 約 38 ms；`K/exec true` 有 cgroup 約 114 ms、沒有約 76 ms；`procs_ctl kill`（整次 call，回來時那格已經不見）約 41 ms；kernel 死了 `procs_ctl` 回 125 約 45 ms。慢的都是起 Python（`K/exec` 起兩次：`aos-kclient`、`aos-call`）。
 
+家機重跑（12-04 晚，Manjaro，Linux 6.18，`/bin/sh` 是 bash）：`/bin/true` 0.2 ms；`aos-call true` 10.7 ms；`K/exec true` 有 cgroup 23.1 ms、沒有 21.5 ms；`procs_ctl kill` 中位數 11.4 ms。
+
 ## 測試
 
 `python3 tests/run.py`：要一棵能寫的 cgroup v2（沒有就印一句退出）。在 `mktemp` 開的暫存夾裡起 kernel、擺假 proc，73 項，約 20 秒；每支起的行程都帶一個環境變數記號，收尾時照記號殺光（正常只剩 root kernel 與「kernel 被 kill -9」那段故意留下的一支）、刪掉留下的 cgroup 目錄與暫存夾，再確認一個都不剩。不寫 `__pycache__`。
+
+家機重跑（12-04 晚，Manjaro，`/bin/sh` 是 bash，在自己的 `systemd-run --user --scope` 裡）：73 項全過。原本第 7 項等著 dash 的字樣 `not found`，在 bash 底下敗；改成只看退出碼 127。

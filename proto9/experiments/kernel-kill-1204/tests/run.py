@@ -39,15 +39,17 @@ def main():
     e, mc = out["bench"]
     print("  extra ms per K/exec vs none: " + ", ".join(f"{m} {v - e['none']:+.1f}" for m, v in e.items() if m != "none"))
     print("  extra ms of the bare mechanism: " + ", ".join(f"{k} {v - mc['plain']:+.2f}" for k, v in mc.items() if k != "plain"))
-    return t0
+    return t0, sum(1 for r in out["tree"] if r[-1].startswith("ERROR"))
 
 
 if __name__ == "__main__":
-    t0 = None
+    t0, errors = None, 0
     try:
-        t0 = main()
+        t0, errors = main()               # an exception propagates after the cleanup below: exit 1 with its traceback
     finally:
         left = lib.cleanup()
         print(f"\ncleanup: {left} marked process(es) left; temp dir removed: {not os.path.exists(lib.T)}"
               + (f"; total {time.monotonic() - t0:.0f} s" if t0 else ""))
-        sys.exit(1 if left else 0)
+    if errors:
+        print(f"{errors} cell(s) of the problem 2 table are ERROR")
+    sys.exit(1 if left or errors else 0)
