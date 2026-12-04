@@ -1053,3 +1053,12 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 16:2x schema-1203 回來：14 項我重跑 OK；aos-check 約 180 ms（載 jsonschema 約 150 ms，比規劃估的貴約 6 倍）；交件。
 - 16:2x 使用者第 7 段（逐字進「一晚上的想法」）：`.meta` 全面放回 `.aos/.meta`；schema 對帳「對的」；AOS_SELF＝自己視角中放著針對自己的 ctl/state 的地方，`/proc/<PID>` 自己記 PID 就好。我親改規劃（§0、5.1 樹、5.2、5.4）與裁定結果（Q1）；頁面 00、03（和 04 的 Q1）要跟著改。
 - 16:3x 第十一輪回來（1～3 做完，4 sock 先開口沒做）：我在副本重跑 run.py 單元 OK、沒有超過 300 行 → rsync 回 repo、交件。e2e／perf／real 沒跑，架構.md／TESTS-MAP 沒更新（記在 HANDOFF）。
+- 16:48 push：528a1d110..a90beed9a（8 個 commit）。發佈用 tmux `alt-iface` 還開著（關機就沒了）。
+
+## 2026-12-04 早上（公司）：pull
+
+- 08:1x 使用者（逐字）：「早上好，新的一天，整理一下，然後git pull，開啟新的一天的任務」。
+- fetch 後遠端沒有新 commit（家機昨晚沒推），本機仍是 `a90beed9a`；pull 是空的。
+- 公司機重開過：tmux `alt-iface` 已不在，要改五頁得重開（env -i、`CLAUDE_CONFIG_DIR=~/.claude-alt`、cwd `~/.aos/scratch/interfaces-1203/html/`）。
+- 昨天 16:48 那行筆記今早跟這節一起交。沒動、不是我的：kb／templates 兩份筆記、repo 根的 `ls`。
+- 接下來：等使用者今天的任務；還開著的照 HANDOFF「12-03 午」那條。push 照舊 16:50。
