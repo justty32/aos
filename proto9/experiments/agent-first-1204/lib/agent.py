@@ -8,6 +8,8 @@
   Started directly (not by a kernel), P is $AOS_AGENT_RUN/<PID> (else $XDG_RUNTIME_DIR/aos/proc/<PID>, else
   /tmp/aos-UID/proc/<PID>) and nothing is written in the cwd. --use-link (or env AOS_AGENT_USE_LINK=1) brings
   back the old cwd/.aos/agent/use -> P link, removed again on a polite end.
+  --cwd-rec=self|all|off --cwd-key=pct|dash|hash --cwd-path=real|logical (or env AOS_AGENT_CWD_REC/KEY/PATH):
+  the "kept on the aos side, found by cwd" record, see cwdreg.py; found again with aos-here.
   Log lines go to stderr: "agent[PID] <CLOCK_MONOTONIC seconds> <event>".
 Comments "11-06:" quote the user's pseudo code (wf/user/advice/20261106.md); "L<n>" are the line numbers of
 the loop in proto8/thinking/2026-12/04/agent介面pseudo-1204.md section 3.
@@ -16,7 +18,7 @@ import sys
 sys.dont_write_bytecode = True
 import json, os, signal, subprocess, threading, time
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-import inbox as mouth, msgs, place  # noqa: E402
+import cwdreg, inbox as mouth, msgs, place  # noqa: E402
 
 TAIL = "/.aos/.meta/call"
 PID = os.getpid()
@@ -128,13 +130,15 @@ def main():
     if not argv0.endswith(TAIL):
         raise SystemExit("agent: start me by calling my source folder (argv[0] must end in /.aos/.meta/call)")
     S = argv0[:-len(TAIL)]                    # argv[0] says which source folder I am (12-04)
-    sw, words = place.switches(sys.argv[1:])
+    cs, argv = cwdreg.settings(sys.argv[1:])
+    sw, words = place.switches(argv)
     if words and sw["q3"] != "b":
         raise SystemExit(f"agent: takes no words when q3={sw['q3']} (to talk to a running one use its say/ask)")
     W = os.getcwd()                           # the work area; tools run here
     P, self_placed = place.find_self()
     use_link = self_placed and sw["use_link"] == "1"
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+    rec = None
     try:
         prompts = msgs.KINDS[sw["q2"]](P)
         for m in msgs.load_dir(os.path.join(S, "prompts")):               # small 【擬】 8: S/prompts = first ones
@@ -146,6 +150,11 @@ def main():
         mouth.serve(P, inbox, prompts, log, a.state)
         place.place_mouth(P, W, use_link)  # ready = say exists (small 【擬】 11)
         log(f"ready: P={P} S={S} {a.last['switches']} self_placed={self_placed}")
+        if cs["rec"] == "all" or cs["rec"] == "self" and self_placed:   # kept on the aos side, by cwd (12-04)
+            signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})    # a SIGTERM mid-way left a half record
+            rec, why = cwdreg.record(P, cs)
+            signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGTERM})  # (found by the tests); it lands here
+            log(f"cwd record: {rec}" if rec else f"cwd record failed: {why}")
         result = {}
         if words:                             # q3=b: one round, like 10-27 one_round
             def sink(ok, text):
@@ -158,6 +167,8 @@ def main():
     finally:
         if child is not None:                 # small 【擬】 13: a polite end takes my child with me
             child.kill()
+        if rec:
+            cwdreg.drop(rec)
         place.cleanup(P, W, self_placed, use_link)
 
 

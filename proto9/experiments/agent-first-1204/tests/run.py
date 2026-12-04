@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-# tests/run.py: runs every test of agent-first-1204 (basics, the three questions, with the kernel-first-1204 kernel) and measures.
+# tests/run.py: runs every test of agent-first-1204 (basics, the three questions, cwd records, with the kernel-first-1204 kernel) and measures.
 import json, os, statistics, subprocess, sys, time
 sys.dont_write_bytecode = True                # leave no __pycache__ in the repo
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib import (ALICE, CALL, T, W, bg, check, cleanup, env, finish, run, section,  # noqa: E402
                  start_agent, start_kernel, state, stop, wait_until)
-import t_basic, t_questions  # noqa: E402
+import t_basic, t_cwd, t_cwd_edge, t_questions  # noqa: E402
 
 
 def t_kernel():
@@ -93,6 +93,8 @@ def main():
     try:
         t_basic.all_basic()
         t_questions.all_questions()
+        t_cwd.all_cwd()
+        t_cwd_edge.all_cwd_edge()
         K = t_kernel()
         numbers(K)
     finally:

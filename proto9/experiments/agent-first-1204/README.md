@@ -1,6 +1,6 @@
 # agent-first-1204：第一版 agent 介面，能讓你摸到三個大題的小原型
 
-**結論：照 [agent介面規劃-1204](../../../proto8/thinking/2026-12/04/agent介面規劃-1204.md) 第 4 節的「第一版對外六樣」做出來了**（入口 `.aos/.meta/call`、`say`、`ask`、`state`、`.aos/proc`、一份宣告檔），主迴圈照你 11-06 的 `func agent(llm, prompts, tools)` 一行一行對得上。三個還沒裁的大題，每題的做法都是開關，`demo-q1.sh`／`demo-q2.sh`／`demo-q3.sh` 把兩（三）種並排跑給你看。接得上今天的 [kernel-first-1204](../kernel-first-1204/README.md)：`aos-call alice` 起得來、`K/exec alice` 會出現在 `K/procs/alice`、`procs_ctl kill` 之後那格當場不見。`python3 tests/run.py` 59 項全過（改成「直接 call 不在 cwd 留東西」之後跑的；改之前 53 項連跑三次全過），跑完不留行程、不留暫存夾、不留 `__pycache__`。
+**結論：照 [agent介面規劃-1204](../../../proto8/thinking/2026-12/04/agent介面規劃-1204.md) 第 4 節的「第一版對外六樣」做出來了**（入口 `.aos/.meta/call`、`say`、`ask`、`state`、`.aos/proc`、一份宣告檔），主迴圈照你 11-06 的 `func agent(llm, prompts, tools)` 一行一行對得上。三個還沒裁的大題，每題的做法都是開關，`demo-q1.sh`／`demo-q2.sh`／`demo-q3.sh` 把兩（三）種並排跑給你看。接得上今天的 [kernel-first-1204](../kernel-first-1204/README.md)：`aos-call alice` 起得來、`K/exec alice` 會出現在 `K/procs/alice`、`procs_ctl kill` 之後那格當場不見。`python3 tests/run.py` 106 項全過（12-04 下午加了「依 cwd 找」47 項之後連跑三次；之前是 59 項），跑完不留行程、不留暫存夾、不留 `__pycache__`。
 
 **開關的預設都是規劃推薦的那個（甲＝a）。這份不替你定方向**，只讓兩種做法都摸得到。
 
@@ -32,7 +32,53 @@ kill $K; rm -rf $T; unset AOS_AGENT_RUN                   # 10. 收：停 kernel
 
 **舊的找法還叫得回來**：起的時候加參數 `--use-link`（或環境變數 `AOS_AGENT_USE_LINK=1`；兩個都給時聽參數的，`--use-link=0` 可以把環境變數的關掉），就照 12-02 的樣子在 cwd 留 `.aos/agent/use -> P`，客氣地停時連結和它自己建的空夾都拿掉。預設關。`state` 的 `switches` 那行會寫 `use_link=0` 或 `1`。
 
-然後三題各跑一支（各幾秒）：`./demo-q1.sh`、`./demo-q2.sh`、`./demo-q3.sh`。
+## 依 cwd 找（12-04 下午加的，全部【擬】）
+
+你 12-04 說「乙方，就學claude code cli，相關資訊就留在aos那邊，ql3的時候依據cwd」。這裡做了最小的一塊：**agent 起來時在 aos 那邊（不是 cwd）記一筆「這個 cwd 現在有我」，客氣地停時拿掉；一支 `aos-here` 依 cwd 查**。只記活著的（跟今天的名冊一樣），沒做「停掉的下次接著跑」。要你挑的題目在 `~/.aos/scratch/ideas-1204/cwd/options.md`。
+
+記在哪（`lib/cwdreg.py` 檔頭有全文）：
+
+```
+$AOS_AGENT_RUN 旁邊的 cwd/              （沒設＝$XDG_RUNTIME_DIR/aos/cwd/，記憶體檔案系統，登出、重開就沒了）
+└── %2Fhome%2Fme%2Fproj/                 cwd 編成一個檔名（預設百分比編碼；另有 dash＝Claude Code 式、hash）
+    ├── .path                            原路徑（純文字；hash 時只能靠它看出是哪個夾）
+    ├── 4242@683072 -> P                 一隻一筆：<PID>@<起動時間>，起動時間＝/proc/PID/stat 第 22 欄
+    └── 4250@683190 -> P                 （同一個 cwd 第二隻）
+```
+
+- 認活的：`/proc/PID` 在、不是殭屍、起動時間對得上、`P/.aos/proc` 指著 `/proc/PID`。三樣都對才算。起動時間是學 Claude Code 的 `procStart`（它的值就是 `/proc/PID/stat` 第 22 欄，這台對過），防 PID 被別的行程重用時把舊紀錄當成活的。
+- 死掉留下的（`kill -9`、被 kernel kill）：誰查到誰清。
+- 開關（起的時候給；經 `K/exec` 只能用參數）：`--cwd-rec=self|all|off`（預設 self＝只有直接 call、自己擺夾的才記；all＝經 kernel 起的也記）、`--cwd-key=pct|dash|hash`、`--cwd-path=real|logical`（預設 real＝把連結解開的路徑）。也可以用環境變數 `AOS_AGENT_CWD_REC`／`_KEY`／`_PATH`；`AOS_AGENT_CWD_DIR` 可以直接指定那棵樹放哪。查的那邊的 key、path 要跟起的時候一樣。
+- 記的時機：`say` 擺好之後（查得到＝講得上話）。記的那幾行擋住 SIGTERM，因為測試抓到「剛起來就被停」會留下半筆。
+
+`aos-here` 的用法：
+
+| 怎麼叫 | 做什麼 | 退出碼 |
+|---|---|---|
+| `aos-here [-C 夾] [-l]` | 印這個夾（預設 cwd）活著的 agent 的 `P`，一行一個，先起的在前；`-l` 多印 PID、名字、stage、它現在的 cwd | 0 有、1 沒有 |
+| `aos-here --up` | 這個夾沒有就往上一層找，找到就停（stderr 印在哪一層找到） | 同上 |
+| `aos-here say` 或 `ask` 加一句話 | 這個夾**剛好一隻**時，直接對它 `say`／`ask` | 那支的退出碼；3 一隻都沒有；5 不只一隻（stderr 列出各自的 `P/ask`，什麼都沒說出去） |
+
+兩分鐘試一遍（bash 或 zsh；都在暫存夾，最後刪掉）：
+
+```sh
+cd proto9/experiments/agent-first-1204
+T=$(mktemp -d); export AOS_AGENT_RUN=$T/run; H=$PWD/aos-here; C=$PWD/../kernel-first-1204/aos-call; A=$PWD/alice
+mkdir $T/w && cd $T/w
+$C $A 2>/dev/null & a1=$!                 # 在 $T/w 起兩隻
+$C $A 2>/dev/null & a2=$!
+sleep 0.6; $H -l                          # 兩行：P、PID、alice、idle、$T/w
+$H ask hi; echo $?                        # 「2 live agents … pick one」，5
+kill $a2; sleep 0.3; $H ask hi            # 剩一隻 → answer to: hi
+find $T/cwd                               # 那一筆：cwd/%2Ftmp%2F…%2Fw/<PID>@<起動時間>，加 .path
+kill -9 $a1; sleep 0.1; $H; echo $?       # 什麼都不印，「# removed 1 dead record(s)」，1
+ls -A $T/w                                # cwd 裡什麼都沒有
+cd /; rm -rf $T; unset AOS_AGENT_RUN
+```
+
+邊緣狀況（`tests/t_cwd_edge.py` 實際跑的，結果整理在選項筆記第 2 節）：同一個 cwd 兩三隻、三種編名法（含撞名與超過 255 位元組）、連結走進來的 cwd、從子夾查、跑到一半 cwd 被改名或刪掉、PID 重用、花多少時間。量到的（三次的中位數）：記一筆 75～123 µs、查一次（函式本身）34～57 µs、拿掉 15～27 µs；`aos-here` 整支 55～71 ms，其中起 Python 就要 30～37 ms。
+
+三題各跑一支（各幾秒）：`./demo-q1.sh`、`./demo-q2.sh`、`./demo-q3.sh`。
 
 假模型的腳本（`lib/fake_llm.py` 檔頭有全文）：你說 `use 工具名 參數` 它就叫那支工具；說 `what tools` 它列出 `tools/.aos/decl` 裡的工具；說 `how many` 它數你總共說過幾句；說 `LLMFAIL` 它就失敗（退出碼 7）；其他就回 `answer to: 你這一輪說的 ; tools said: 工具的輸出`。`FAKE_LLM_DELAY`（秒，預設 0.2）可以讓它慢一點。工具有三支：`echo`、`upper`、`slow`（睡 2 秒，用來試插話）。
 
@@ -116,6 +162,7 @@ q3=c  $ aos-call $P 'hello live one'          aos-call: …沒有 .aos/.meta/cal
 | `P/ask 一句話`、`aos-call P 一句話` | 交一句話、等這句落進去的那一輪的最後回答 | 0 有回答、1 這一輪沒有回答（模型失敗）、3 沒在跑、4 還沒回答它就結束了 |
 | `cat P/state` | `aos_name`、`aos_pid`、`stage`（idle／thinking／tool 名字）、`queue`、`switches`（`q1=a q2=a q3=a use_link=0`） | — |
 | `P/prompts`（q2=a）／`ls P/prompts`（q2=b） | 看對話 | — |
+| `aos-here [-C 夾] [--up] [-l] [say\|ask 一句話]` | 依 cwd 查活著的 agent，見「依 cwd 找」 | 0／1；say、ask 時 3 沒有、5 不只一隻 |
 | `python3 tests/run.py` | 全部測試加量數字，約 40 秒 | 0＝全過 |
 
 agent 自己的 log 寫在 stderr：`agent[PID] <CLOCK_MONOTONIC 秒> <事件>`（demo 就是讀它排時間線）。
@@ -136,10 +183,13 @@ agent-first-1204/
 │   ├── inbox.py      收話的口：P/.agent.sock 加一個記憶體裡的收件匣
 │   ├── msgs.py       prompts 的兩種放法（題 2）
 │   ├── client.py     say／ask／prompts（同一支，看被叫的名字）
+│   ├── cwdreg.py     依 cwd 記在 aos 那邊：記一筆、認活的、查、拿掉
+│   ├── here.py       aos-here 本體
 │   └── fake_llm.py   假模型
 ├── decl/  alice.json  alice.lua  alice.txt          宣告檔三種候選寫法，內容相同
 ├── demo-q1.sh  demo-q2.sh  demo-q3.sh  demo/        三題的並排 demo
-└── tests/  run.py  t_basic.py  t_questions.py  lib.py
+├── aos-here -> lib/here.py                       依 cwd 查
+└── tests/  run.py  t_basic.py  t_questions.py  t_cwd.py  t_cwd_edge.py  lib.py
 ```
 
 跑起來的 `P`（直接 call 時在 `$XDG_RUNTIME_DIR/aos/proc/<PID>/`；經 kernel 時就是 `K/procs/alice/`）：
@@ -231,4 +281,4 @@ W/.aos/agent/use -> P             預設不留；直接 call 又開了 --use-lin
 
 ## 測試
 
-`python3 tests/run.py`（約 40 秒）：在 `mktemp` 開的暫存夾裡當工作區、起 agent、起 kernel，59 項：第一版六樣、預設不在工作區留東西與 `--use-link` 開關、工具與模型失敗、狀態、SIGTERM 與 SIGKILL、三題的每個開關、接 kernel、量數字。每支起的行程都帶一個環境變數記號，收尾時照記號殺光（正常只剩 kernel 一支）、確認一支都不剩、刪掉暫存夾、確認實驗夾裡沒有 `__pycache__`。
+`python3 tests/run.py`（約 40 秒）：在 `mktemp` 開的暫存夾裡當工作區、起 agent、起 kernel，106 項：第一版六樣、預設不在工作區留東西與 `--use-link` 開關、工具與模型失敗、狀態、SIGTERM 與 SIGKILL、三題的每個開關、依 cwd 記與查（含邊緣狀況）、接 kernel、量數字。每支起的行程都帶一個環境變數記號，收尾時照記號殺光（正常只剩 kernel 一支）、確認一支都不剩、刪掉暫存夾、確認實驗夾裡沒有 `__pycache__`。

@@ -1,0 +1,50 @@
+{
+ "README.md": {
+  "description": "proto8 討論紀錄：2026-12-04"
+ },
+ "agent介面pseudo-1204.md": {
+  "description": "agent 的 pseudo code（用 aoslua 的樣子寫）"
+ },
+ "agent介面簽章-1204.md": {
+  "description": "agent 介面：從 pseudo code 提出來的簽章"
+ },
+ "agent介面規劃-1204.md": {
+  "description": "agent 介面：成員擺哪、怎麼接 proc 與 kernel、第一版做什麼、要你定的題"
+ },
+ "aos底下與元表-1204.md": {
+  "description": ".aos 底下與元表（12-04 早上，公司）"
+ },
+ "kernel與proc待定-1204.md": {
+  "description": "要使用者定的題：kernel 與 proc 介面（第 2 版）"
+ },
+ "kernel與proc第一版-1204.md": {
+  "description": "kernel 與 proc 介面：第一版（第 3 版，照裁定瘦身）"
+ },
+ "kernel與proc第一版待定-1204.md": {
+  "description": "要使用者定的：kernel 與 proc 介面第一版（第 3 版）"
+ },
+ "kernel與proc重想-1204.md": {
+  "description": "從「call＝類似 fork」重想 kernel 與 proc 介面（第 2 版）"
+ },
+ "kernel被kill之後-1204.md": {
+  "description": "kill 一個 kernel 之後：三個規格問題的選項（12-04，附實測）"
+ },
+ "三介面方向-1204.md": {
+  "description": "kernel、proc、agent 三個介面的設計方向（12-04，fable 整理）"
+ },
+ "依cwd找-1204.md": {
+  "description": "依 cwd 找：做了什麼、試出來什麼、要你挑的題（12-04 下午）"
+ },
+ "外面怎麼做-1204.md": {
+  "description": "外面怎麼做：proc、kernel、agent 三個介面與元表查找（12-04，fable 調查）"
+ },
+ "對照1203-1204.md": {
+  "description": "12-04 的想法會改到 12-03 的哪幾處（fable 擬）"
+ },
+ "物件與元表待定-1204.md": {
+  "description": "要使用者拍板的題（12-04；fable 擬）"
+ },
+ "物件與元表架構-1204.md": {
+  "description": "12-04 的架構：七層、兩種物件、`.aos` 裡的偏移（fable 擬）"
+ }
+}
