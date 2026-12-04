@@ -1,0 +1,7 @@
+#!/bin/bash
+# worker: a proc that directly calls two helpers and leaves them in the background -- a plain one and one that tries to escape with setsid -- prints their PIDs, then waits.
+sleep infinity &
+a=$!
+setsid sleep infinity &               # its own session and process group
+echo "helpers: $a $!"
+exec sleep infinity

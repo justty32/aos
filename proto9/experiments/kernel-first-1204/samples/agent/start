@@ -1,8 +1,8 @@
 #!/bin/bash
-# agent 這棵「原始碼樹」的主程式：.aos/.meta/call 連到這裡；從 $0 知道自己是哪個資料夾的。
+# agent/start: main program of the "source tree" agent -- .aos/.meta/call links here; it knows its folder from $0.
 D=${0%/.aos/.meta/call}
-echo "agent：我是 $D 的，參數：$*"
+echo "agent: I am of $D, args: $*"
 if [ "${AOS_NAME_PID:-}" = "$$" ] && [ -n "${AOS_SELF:-}" ]; then
   printf 'name: %s\nstage: idle\n' "$AOS_NAME" > "$AOS_SELF/state"
-  exec sleep infinity                 # 有格（kernel 起的）：留著，等人 kill
+  exec sleep infinity                 # has a cell (a kernel started it): stay until killed
 fi

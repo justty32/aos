@@ -1,31 +1,25 @@
 #!/usr/bin/env python3
-# aos-kernel：最小的 aos kernel——在自己的夾擺出 exec（必須）、procs/ 與 procs_ctl（kill、add）；名冊只有活著的。
-"""用法：aos-kernel [夾]
-沒給夾就用 $AOS_SELF（$AOS_NAME_PID 要等於自己的 PID 才算數，12-03 的規則）。
-
-起來之後在夾裡擺：
-  .aos/proc -> /proc/<自己的 PID>   被別的 kernel 起的，那邊已經擺好，就不動
-  exec        -> aos-kexec          必須：K/exec <目標> [參數…]
-  procs/                            名冊，只有活著的
-  procs_ctl                         具名管道，一行一道：kill <名>｜add <名> <絕對路徑>
-  .exec.sock                        exec 跟 kernel 講話用的（實作，不是介面）
-kernel 說的話（例如 add 被拒的原因）寫在自己的 stderr。
+# aos-kernel: the smallest aos kernel -- places exec (required), procs/ and procs_ctl (kill, add) in its folder; the roster holds only live procs.
+"""usage: aos-kernel [dir]     (no dir: $AOS_SELF, which counts only if $AOS_NAME_PID is my PID)
+Places .aos/proc (unless a kernel that started me did), exec and procs_ctl (read-only copies of aos-kclient),
+procs/ (the roster) and .sock (how those two reach me). Each proc I start gets its own cgroup v2 under mine,
+so kill takes everything it started; no writable cgroup: exec still works, procs_ctl kill answers 1.
+SIGTERM/SIGINT: kill what I started, take down what I placed, exit 143.
 """
-import os, re, select, shutil, signal, socket, stat, sys
+import os, re, select, shutil, signal, socket, sys, time
+from contextlib import suppress
 
 HERE = os.path.dirname(os.path.realpath(__file__))
-AOS_CALL = os.path.join(HERE, "aos-call")
-KEXEC = os.path.join(HERE, "aos-kexec")
-roster = {}                      # 名字 -> {"pid", "pidfd", "own": kernel 自己起的?, "conn": 等退出碼的那次 exec}
+CALL, CLIENT = f"{HERE}/aos-call", f"{HERE}/aos-kclient"
+roster = {}        # name -> {"fd": pidfd, "own": I started it, "cg", "conn": the exec call, "killers": kill calls}
 poller = select.poll()
 
 
 def say(msg):
     print(f"aos-kernel[{os.getpid()}]: {msg}", file=sys.stderr, flush=True)
 
-
 def live_pid(link):
-    """link 是一條 .aos/proc：走得進一支活的行程（不算殭屍）就回它的 PID，不然回 None。"""
+    """a .aos/proc counts if it leads into a process that is not a zombie: return its PID, else None."""
     try:
         m = re.fullmatch(r"/proc/(\d+)", os.readlink(link))
         with open(f"{link}/stat") as f:
@@ -35,218 +29,220 @@ def live_pid(link):
     return int(m.group(1)) if m and state not in ("Z", "X") else None
 
 
-def put_link(target, path):
-    tmp = f"{path}.new{os.getpid()}"
-    os.symlink(target, tmp)
-    os.replace(tmp, path)
+def my_cgroup():
+    """my cgroup v2 dir if I may make cgroups under it and move processes into them; else None."""
+    try:
+        with open("/proc/self/cgroup") as f:
+            cg = "/sys/fs/cgroup" + next(l[3:].strip() for l in f if l.startswith("0::"))
+    except (OSError, StopIteration):
+        return None
+    return cg if os.access(cg, os.W_OK) and os.access(f"{cg}/cgroup.procs", os.W_OK) else None
 
 
-def drop(path):
-    """拿掉一格：連結就拿掉連結；真夾就整個刪。"""
-    if os.path.islink(path) or not os.path.isdir(path):
-        os.unlink(path)
+def write(path, text):
+    with open(path, "w") as f:
+        f.write(text)
+
+
+def reply(conn, code, msg=""):
+    with conn, suppress(OSError):              # the caller may be gone: nobody to tell then
+        conn.send(f"{code}\n{msg}".encode())
+
+
+def drop(name):
+    cell = f"{PROCS}/{name}"
+    if os.path.islink(cell) or os.path.isfile(cell):
+        os.unlink(cell)                        # an added proc: only the link goes; its own dir is its business
     else:
-        shutil.rmtree(path, ignore_errors=True)
+        shutil.rmtree(cell, ignore_errors=True)
 
 
 def free(name):
-    """這個名字能不能用：活著的佔著就不能；磁碟上留著死掉的格（例如上一個 kernel 死了沒人清）就清掉再用。"""
-    if name in roster:
+    """free = no live proc holds the name; a dead cell left on disk (e.g. by a killed kernel) is cleared."""
+    if name in roster or live_pid(f"{PROCS}/{name}/.aos/proc") is not None:
         return False
-    cell = f"{PROCS}/{name}"
-    if not os.path.lexists(cell):
-        return True
-    if live_pid(f"{cell}/.aos/proc") is not None:
-        return False
-    drop(cell)
+    drop(name)
     return True
 
 
-def build_env(cell, name, pid):
-    """這裡組環境。第一版很薄：就是 kernel 自己的環境變數，加上這三個。
-    要包 namespace（bwrap、unshare）、cgroup、seccomp 的 kernel，在這裡改 argv 與 env。"""
-    env = dict(os.environ)
-    env.update(AOS_SELF=cell, AOS_NAME=name, AOS_NAME_PID=str(pid))
-    return env
+def track(name, pid, conn=None, cg=None):
+    fd = os.pidfd_open(pid)                    # readable once that process has ended, my child or not
+    roster[name] = {"fd": fd, "own": conn is not None, "cg": cg, "conn": conn, "killers": []}
+    poller.register(fd, select.POLLIN)
 
 
-def track(name, pid, own, conn=None):
-    pidfd = os.pidfd_open(pid)
-    roster[name] = {"pid": pid, "pidfd": pidfd, "own": own, "conn": conn}
-    poller.register(pidfd, select.POLLIN)   # 讀得到＝那支行程結束了（不是自己的孩子也行）
+def fence_down(cg):
+    """kill what is left in a cgroup and below it, wait until it is empty, remove the dirs deepest first."""
+    with suppress(OSError):
+        write(f"{cg}/cgroup.kill", "1")
+        for _ in range(1000):
+            with open(f"{cg}/cgroup.events") as f:
+                if "populated 0" in f.read():
+                    break
+            time.sleep(0.002)
+    for d, _, _ in os.walk(cg, topdown=False):
+        try:
+            os.rmdir(d)
+        except OSError as e:
+            say(f"cannot remove cgroup {d} ({e.strerror})")
 
 
-def answer(conn, code):
-    try:
-        conn.send(f"{code}\n".encode())
-    except OSError:
-        say(f"exec：起它的那次 call 已經不在了，退出碼 {code} 沒人拿")
-    conn.close()
-
-
-def do_exec(conn):
-    """K/exec 進來一次：開一格、在這格裡 call 目標、放進名冊；結束時把退出碼回給 conn。"""
-    msg, fds, _, _ = socket.recv_fds(conn, 1 << 20, 3)
-    words = msg.decode(errors="surrogateescape").split("\0")
-    if len(fds) != 3 or len(words) < 2:
-        for fd in fds:
-            os.close(fd)
-        return answer(conn, 125)
-    cwd, argv = words[0], words[1:]
+def do_exec(conn, fds, cwd, argv):
+    """K/exec: open a cell, start the target there in its own cgroup, put it on the roster; answer its exit code at the end."""
     base = os.path.basename(os.path.abspath(os.path.join(cwd, argv[0]))) or "proc"
     name, n = base, 1
-    while not free(name):                   # 名字 kernel 取：目標的檔名，撞了加號碼
+    while not free(name):                      # the kernel names it: the target's file name, -2, -3... on a clash
         n += 1
         name = f"{base}-{n}"
-    cell = f"{PROCS}/{name}"
+    cell, cg = f"{PROCS}/{name}", CG and f"{CG}/aos-{os.getpid()}-{name}"
     try:
         os.makedirs(f"{cell}/.aos")
+        if cg:
+            os.makedirs(cg, exist_ok=True)
         r, w = os.pipe()
         pid = os.fork()
     except OSError as e:
-        say(f"exec {argv[0]}：起不來（{e.strerror}）")
         shutil.rmtree(cell, ignore_errors=True)
-        for fd in fds:
-            os.close(fd)
-        return answer(conn, 125)
+        [os.close(fd) for fd in fds]
+        return reply(conn, 125, f"exec: cannot start {argv[0]} ({e.strerror})")
     if pid == 0:
         try:
             os.close(w)
-            os.read(r, 1)                   # 等 kernel 把 .aos/proc 擺好、進了名冊才開始
+            if cg:
+                write(f"{cg}/cgroup.procs", "0")   # into its own cgroup before it runs anything
+            os.read(r, 1)                      # wait until .aos/proc is placed and it is on the roster
             for i, fd in enumerate(fds):
-                os.dup2(fd, i, inheritable=True)
+                os.dup2(fd, i)                 # the caller's stdin, stdout, stderr
             os.closerange(3, 1 << 16)
-            signal.signal(signal.SIGPIPE, signal.SIG_DFL)   # Python 自己忽略 SIGPIPE，不能傳下去
-            try:
-                os.chdir(cwd)               # cwd 跟呼叫者
-            except OSError:
-                pass
-            env = build_env(cell, name, os.getpid())
-            os.execve(AOS_CALL, [AOS_CALL] + argv, env)
+            signal.signal(signal.SIGPIPE, signal.SIG_DFL)   # Python ignores SIGPIPE; do not pass that on
+            with suppress(OSError):
+                os.chdir(cwd)                  # the caller's cwd
+            env = dict(os.environ, AOS_SELF=cell, AOS_NAME=name, AOS_NAME_PID=str(os.getpid()))
+            os.execve(CALL, [CALL] + argv, env)   # a kernel that wants namespaces etc. wraps them here
         finally:
             os._exit(125)
     os.close(r)
-    for fd in fds:
-        os.close(fd)
+    [os.close(fd) for fd in fds]
     os.symlink(f"/proc/{pid}", f"{cell}/.aos/proc")
-    track(name, pid, True, conn)
+    track(name, pid, conn, cg)
     os.close(w)
-    say(f"exec：起了 {name}（PID {pid}）")
 
 
 def do_add(name, path):
     if not name or "/" in name or name in (".", ".."):
-        return say(f"add {name}：拒絕，名字不能是空的、不能有 /")
+        return 1, f"add {name}: refused, a name cannot be empty or contain /"
     if not os.path.isabs(path):
-        return say(f"add {name}：拒絕，路徑要給絕對路徑")
-    link = f"{path}/.aos/proc"
-    if not os.path.islink(link):
-        return say(f"add {name}：拒絕，{path} 底下沒有 .aos/proc（不是 aos proc）")
-    pid = live_pid(link)
+        return 1, f"add {name}: refused, give an absolute path"
+    pid = live_pid(f"{path}/.aos/proc")
     if pid is None:
-        return say(f"add {name}：拒絕，{path}/.aos/proc 走不進一支活的行程")
+        return 1, f"add {name}: refused, {path}/.aos/proc does not lead into a live process (zombies do not count)"
     if not free(name):
-        return say(f"add {name}：拒絕，這個名字被活著的佔著")
+        return 1, f"add {name}: refused, a live proc holds that name"
     try:
-        track(name, pid, False)                 # 先拿 pidfd：剛好在這時死掉就不放連結
+        track(name, pid)                       # pidfd first: if it dies right now, no link is placed
     except OSError as e:
-        return say(f"add {name}：拒絕，那支行程剛好沒了（{e.strerror}）")
+        return 1, f"add {name}: refused, that process just went away ({e.strerror})"
     os.symlink(path, f"{PROCS}/{name}")
-    say(f"add：{name} -> {path}（PID {pid}）")
+    return 0, ""
 
 
-def do_kill(name):
-    r = roster.get(name)
-    if r is None:
-        return say(f"kill {name}：名冊上沒有，不用做")
-    signal.pidfd_send_signal(r["pidfd"], signal.SIGKILL)   # 用 pidfd：PID 被重用也打不到別人
-    say(f"kill：對 {name}（PID {r['pid']}）送了 SIGKILL")
+def kill(r):
+    with suppress(OSError):                    # already ended: gone() is on its way
+        signal.pidfd_send_signal(r["fd"], signal.SIGKILL)   # pidfd: a reused PID is never hit
+        if r["cg"]:
+            write(f"{r['cg']}/cgroup.kill", "1")             # and all it started, setsid or not
+
+
+def do_kill(conn, name):
+    if name not in roster:
+        return reply(conn, 0)                  # not there: already done
+    if CG is None:
+        return reply(conn, 1, "kill: refused, no writable cgroup v2 here, so this kernel cannot fence what it starts")
+    kill(roster[name])
+    roster[name]["killers"].append(conn)       # answered 0 once the cell is gone
 
 
 def gone(name):
-    """那支行程結束了：當場拿掉那一格；自己起的，把退出碼回給起它的那次 exec。"""
+    """that process ended: take the cell away now; for my own, end what it left behind and answer its exit code."""
     r = roster.pop(name)
-    code = None
+    poller.unregister(r["fd"])
     if r["own"]:
-        info = os.waitid(os.P_PIDFD, r["pidfd"], os.WEXITED)
+        info = os.waitid(os.P_PIDFD, r["fd"], os.WEXITED)
         code = info.si_status if info.si_code == os.CLD_EXITED else 128 + info.si_status
-    poller.unregister(r["pidfd"])
-    os.close(r["pidfd"])
-    drop(f"{PROCS}/{name}")           # add 進來的只拿掉連結，它自己的夾留不留是它的事
-    say(f"沒了：{name}（PID {r['pid']}），格已拿掉" + (f"，退出碼 {code}" if r["own"] else "（不是我起的，拿不到退出碼）"))
-    if r["conn"] is not None:
-        answer(r["conn"], code)
+        if r["cg"]:
+            fence_down(r["cg"])
+    os.close(r["fd"])
+    drop(name)
+    if r["own"]:
+        reply(r["conn"], code)
+    for c in r["killers"]:
+        reply(c, 0)
 
 
-def handle_ctl(line):
-    w = line.split(maxsplit=2)
-    if len(w) == 2 and w[0] == "kill":
-        do_kill(w[1])
-    elif len(w) == 3 and w[0] == "add":
-        do_add(w[1], w[2].strip())
-    elif w:
-        say(f"procs_ctl：看不懂這行：{line}（只收 kill <名>、add <名> <路徑>）")
+def handle(conn):
+    msg, fds, _, _ = socket.recv_fds(conn, 1 << 20, 3)
+    w = msg.decode(errors="surrogateescape").split("\0")
+    if w[0] == "exec" and len(w) >= 3 and len(fds) == 3:
+        return do_exec(conn, fds, w[1], w[2:])
+    [os.close(fd) for fd in fds]
+    if w[:2] == ["ctl", "kill"] and len(w) == 3:
+        return do_kill(conn, w[2])
+    if w[:2] == ["ctl", "add"] and len(w) == 4:
+        return reply(conn, *do_add(w[2], w[3]))
+    reply(conn, 2, "usage: procs_ctl kill <name> | procs_ctl add <name> <abs path>")
 
 
-def setup(K):
-    """把夾擺出來；回 (procs_ctl 的 fd, 聽 exec 的 socket)。"""
-    os.makedirs(f"{K}/.aos", exist_ok=True)
-    other = live_pid(f"{K}/.aos/proc")
-    if other not in (None, os.getpid()):
-        say(f"{K} 已經住著一支活的 proc（PID {other}），不起")
-        sys.exit(125)
-    if other is None:
-        put_link(f"/proc/{os.getpid()}", f"{K}/.aos/proc")   # root：自己擺
-    os.makedirs(PROCS, exist_ok=True)
-    ctl = f"{K}/procs_ctl"
-    if os.path.lexists(ctl) and not stat.S_ISFIFO(os.lstat(ctl).st_mode):
-        os.unlink(ctl)
-    if not os.path.lexists(ctl):
-        os.mkfifo(ctl)
-    ctl_fd = os.open(ctl, os.O_RDWR | os.O_NONBLOCK)        # 自己也握著寫的一端：永遠讀不到 EOF
-    put_link(KEXEC, f"{K}/exec")
-    os.chdir(K)                                              # 用相對路徑 bind：unix socket 路徑最長 107 字
-    if os.path.lexists(".exec.sock"):
-        os.unlink(".exec.sock")
-    lsock = socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
-    lsock.bind(".exec.sock")
-    lsock.listen(64)
-    return ctl_fd, lsock
+def stop(*_):
+    """SIGTERM/SIGINT: kill what I started, take down what I placed (the folder too if that leaves it empty)."""
+    for name in [n for n, r in roster.items() if r["own"]]:
+        kill(roster[name])
+        gone(name)
+    shutil.rmtree(PROCS, ignore_errors=True)
+    for p in ("exec", "procs_ctl", ".sock", ".aos/proc", ".aos", K):   # cwd is K
+        with suppress(OSError):
+            os.rmdir(p) if p in (".aos", K) else os.unlink(p)
+    os._exit(143)
 
 
-def main():
-    global PROCS
-    if len(sys.argv) > 1:
-        K = os.path.abspath(sys.argv[1])
-    elif os.environ.get("AOS_SELF") and os.environ.get("AOS_NAME_PID") == str(os.getpid()):
-        K = os.environ["AOS_SELF"]
-    else:
-        print("用法：aos-kernel <夾>（或由別的 kernel 的 exec 起，用它給的 $AOS_SELF）", file=sys.stderr)
-        sys.exit(2)
-    PROCS = f"{K}/procs"
-    ctl_fd, lsock = setup(K)
-    poller.register(ctl_fd, select.POLLIN)
-    poller.register(lsock.fileno(), select.POLLIN)
-    say(f"起來了，夾在 {K}")
-    buf = b""
-    while True:
-        for fd, _ in poller.poll():
-            if fd == ctl_fd:
-                buf += os.read(ctl_fd, 65536)
-                *lines, buf = buf.split(b"\n")
-                for line in lines:
-                    handle_ctl(line.decode(errors="replace"))
-            elif fd == lsock.fileno():
-                conn, _ = lsock.accept()
-                conn.settimeout(2)
-                try:
-                    do_exec(conn)
-                except OSError as e:
-                    say(f"exec：收請求失敗（{e}）")
-                    conn.close()
-            else:
-                for name in [n for n, r in roster.items() if r["pidfd"] == fd]:
-                    gone(name)
-
-
-main()
+if len(sys.argv) > 1:
+    K = os.path.abspath(sys.argv[1])
+elif os.environ.get("AOS_SELF") and os.environ.get("AOS_NAME_PID") == str(os.getpid()):
+    K = os.environ["AOS_SELF"]
+else:
+    sys.exit(__doc__.splitlines()[0])
+PROCS, CG = f"{K}/procs", my_cgroup()
+os.makedirs(f"{K}/.aos", exist_ok=True)
+other = live_pid(f"{K}/.aos/proc")
+if other not in (None, os.getpid()):
+    sys.exit(f"aos-kernel: {K} already holds a live proc (PID {other}); not starting")
+os.makedirs(PROCS, exist_ok=True)
+os.chdir(K)                                    # bind by relative path: unix socket paths stop at 107 bytes
+with suppress(OSError):
+    os.unlink(".sock")
+if other is None:                              # a root places its own
+    os.symlink(f"/proc/{os.getpid()}", ".aos/proc.new")
+    os.replace(".aos/proc.new", ".aos/proc")
+for p in ("exec", "procs_ctl"):
+    shutil.copyfile(CLIENT, f"{p}.new")
+    os.chmod(f"{p}.new", 0o555)                # read-only: `echo ... > K/procs_ctl` gets Permission denied
+    os.replace(f"{p}.new", p)
+lsock = socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+lsock.bind(".sock")
+lsock.listen(64)
+signal.signal(signal.SIGTERM, stop)
+signal.signal(signal.SIGINT, stop)
+poller.register(lsock.fileno(), select.POLLIN)
+say(f"up in {K}" + ("" if CG else "; no writable cgroup v2, procs_ctl kill will refuse"))
+while True:
+    for fd, _ in poller.poll():
+        if fd == lsock.fileno():
+            conn, _ = lsock.accept()
+            conn.settimeout(2)
+            try:
+                handle(conn)
+            except OSError as e:
+                say(f"bad request ({e})")
+                conn.close()
+        else:
+            for name in [n for n, r in roster.items() if r["fd"] == fd]:
+                gone(name)

@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-# aos-call：call 一個東西——普通可執行檔就 exec；資料夾就只看它的 .aos/.meta/call；別的都不能 call。
-"""用法：aos-call <目標> [參數…]
+# aos-call: call one thing -- a plain executable file is exec'd; a folder runs only its .aos/.meta/call; nothing else can be called.
+"""usage: aos-call <target> [args...]
 
-- 目標沒有斜線：照 PATH 找（跟殼一樣）；有斜線：當路徑（相對於現在的 cwd）。
-- 普通檔案、可執行：exec 它（行程換成它，PID 不變），參數原樣傳。
-- 資料夾：只看 <目標>/.aos/.meta/call（執行檔、腳本或連結）；入口的 argv[0] 是
-  「<目標>/.aos/.meta/call」，入口去掉尾巴就知道自己是哪個資料夾的。cwd 不動。
-  入口本身又是資料夾就再看一層（最多 8 層）。
-- 退出碼：目標自己的；126＝找到了但不能 call（沒有入口、不可執行、不是普通檔案、
-  格式不認得）；127＝找不到；2＝用法不對。stdin、stdout、stderr 原樣是呼叫者的。
-- 不讀任何 aos 自己的格式，不猜 main、run.sh，不替沒有 #! 的檔找直譯器。
+- No slash in target: look it up in PATH (like the shell); with a slash: a path (from the cwd).
+- A plain executable file: exec it (same PID), args passed as they are.
+- A folder: only <target>/.aos/.meta/call (program, script or link); its argv[0] is
+  "<target>/.aos/.meta/call", so it knows its folder. The cwd stays. If the entry is a folder
+  again, look one level more (at most 8).
+- Exit code: the target's own; 126 = found but cannot be called (no entry, not executable, not a
+  plain file, unknown format); 127 = not found; 2 = usage. stdin/stdout/stderr are the caller's.
+- Reads no aos format, guesses no main or run.sh, finds no interpreter for a file without #!.
 """
 import os, shutil, stat, sys
 
@@ -21,35 +21,35 @@ def fail(code, msg):
 
 def main():
     if len(sys.argv) < 2:
-        fail(2, "用法：aos-call <目標> [參數…]")
+        fail(2, "usage: aos-call <target> [args...]")
     t, args = sys.argv[1], sys.argv[2:]
     if "/" not in t:
         found = shutil.which(t)
         if not found:
-            fail(127, f"{t}：PATH 裡找不到")
+            fail(127, f"{t}: not found in PATH")
         t = found
     for _ in range(8):
         try:
-            st = os.stat(t)                    # 連結跟到底再判
+            st = os.stat(t)                    # follow links to the end first
         except FileNotFoundError:
-            fail(127, f"{t}：找不到")
+            fail(127, f"{t}: not found")
         except OSError as e:
-            fail(126, f"{t}：{e.strerror}")
+            fail(126, f"{t}: {e.strerror}")
         if stat.S_ISDIR(st.st_mode):
             entry = os.path.join(t, ".aos/.meta/call")
             if not os.path.exists(entry):
-                fail(126, f"{t}：是資料夾，但沒有 .aos/.meta/call")
+                fail(126, f"{t}: a folder without .aos/.meta/call")
             t = entry
             continue
         if not stat.S_ISREG(st.st_mode):
-            fail(126, f"{t}：不是普通檔案也不是資料夾，第一版不能 call")
+            fail(126, f"{t}: neither a plain file nor a folder; cannot be called in this version")
         if not os.access(t, os.X_OK):
-            fail(126, f"{t}：不可執行")
+            fail(126, f"{t}: not executable")
         try:
             os.execv(t, [t] + args)
         except OSError as e:
-            fail(126, f"{t}：exec 失敗（{e.strerror}）")
-    fail(126, "入口一層套一層，超過 8 層")
+            fail(126, f"{t}: exec failed ({e.strerror})")
+    fail(126, "entries nested more than 8 levels")
 
 
 main()

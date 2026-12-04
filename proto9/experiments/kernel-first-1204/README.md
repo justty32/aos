@@ -1,152 +1,139 @@
 # kernel-first-1204：第一版 aos kernel 與 proc 介面，親手試的小原型
 
-**結論：照 [kernel與proc第一版-1204](../../../proto8/thinking/2026-12/04/kernel與proc第一版-1204.md)（第 3 版）做出來了，能起、能 kill，就這樣。** 一支 `aos-call`（call 的分派）、一支最小的 kernel `aos-kernel`（Python 標準庫）：必須的 `exec`，加上可選的 `procs/`（只有活著的）與 `procs_ctl`（只有 `kill`、`add` 兩個字）。kill、自己結束、當掉，那一格當場沒了（約 1 ms）；結束碼只回給起它的那次 call；kernel 可以疊。`python3 tests/run.py` 43 項全過（最後一版連跑五次），跑完不留行程、不留暫存夾。
+**結論：照 [kernel與proc第一版-1204](../../../proto8/thinking/2026-12/04/kernel與proc第一版-1204.md)（第 3 版，12-04 午照第 21、22 段改過的）做出來了：能起、能 kill，就這樣。** 三支程式：`aos-call`（call 的分派）、`aos-kernel`（最小的 kernel，Python 標準庫）、`aos-kclient`（`K/exec` 與 `K/procs_ctl` 背後的那支小程式）。kernel 起的每一隻各放進自己的 cgroup，所以 kill 一隻＝連它直接 call 出來的一起收，kill 一個 kernel＝底下一整棵一起收，`setsid` 也逃不掉。`procs_ctl` 是 call 的小程式，會回結果碼；kernel 死了馬上回 125。規格第 8 節十條行為都跑得出來（下面「介面與行為」）。`python3 tests/run.py` 73 項全過，約 20 秒，跑完不留行程、cgroup、暫存夾。
 
-找到規格要再想的三處（細節在「規格裡有問題的地方」）：殭屍讓「`.aos/proc` 走得進去＝活著」不成立；kill 一個 kernel 時它底下的會變成沒人管、格也被刪掉的孤兒；kernel 死了以後寫它的 `procs_ctl` 會卡住。
+12-04 午改版（使用者第 21 段「都按照推薦」、第 23 段「極輕量、單純，KISS原則」）：`procs_ctl` 從具名管道改成 call 的小程式；kill 改成用 cgroup 圈；判活加「不是殭屍」。具名管道那套整個刪了；`aos-kexec` 併進 `aos-kclient`。
 
 ## 兩分鐘試一遍
 
-照抄就能跑（bash 或 zsh；kernel 說的話會印在同一個終端）：
+照抄就能跑（bash；kernel 說的話印在同一個終端）：
 
 ```sh
 cd proto9/experiments/kernel-first-1204
-R=/tmp/aos-try/R
+D=$(mktemp -d); R=$D/R
 ./aos-kernel $R &                              # 1. 起 root kernel
-ls -A $R                                       #    .aos  .exec.sock  exec  procs  procs_ctl
-$R/exec samples/good-proc &                    # 2. exec 一隻（背景等它）
-ls $R/procs                                    # 3. good-proc
-cat $R/procs/good-proc/state                   #    它自己擺的 state
-echo "kill good-proc" > $R/procs_ctl           # 4. kill：那格當場不見；背景那次 call 結束，退出碼 137
-ls $R/procs                                    #    （空的）
-samples/self-placed /tmp/aos-try/bob &         # 5. 一支沒人起的 proc，自己擺夾
-echo "add bob /tmp/aos-try/bob" > $R/procs_ctl #    add 進名冊
-ls -l $R/procs                                 #    bob -> /tmp/aos-try/bob
-echo "kill bob" > $R/procs_ctl                 #    一樣 kill 得到
-ls $R/procs; ls -A /tmp/aos-try/bob            #    名冊空了；bob 自己的夾還在（.aos/proc 斷了）
-kill %1; rm -rf /tmp/aos-try                   # 6. 收：停 root kernel、刪掉
+ls -A $R                                       #    .aos  .sock  exec  procs  procs_ctl
+$R/exec samples/worker &                       # 2. exec 一隻（背景等它）；它印出兩個小幫手的 PID，一個用了 setsid
+ls $R/procs                                    #    worker
+$R/procs_ctl kill worker; echo $?              # 3. 0；背景那次 exec 結束、退出碼 137
+ls $R/procs; ps -p <剛印的兩個 PID>             #    名冊空了；兩個小幫手也都沒了
+samples/self-placed $D/bob &                   # 4. 一支沒人起的 proc，自己擺夾
+$R/procs_ctl add bob $D/bob; echo $?           #    0
+ls -l $R/procs                                 #    bob -> …/bob
+$R/procs_ctl kill bob; ls -A $D/bob            #    名冊空了；bob 自己的夾還在（.aos/proc 斷了）
+echo "kill x" > $R/procs_ctl                   # 5. Permission denied（procs_ctl 是唯讀的程式）
+kill %1; ls $D                                 # 6. 收：root kernel 收掉自己起的、整個 R 夾刪掉
+rm -rf $D
 ```
 
 想再試疊一層（在第 6 步之前）：
 
 ```sh
 $R/exec samples/k1 &                           # k1＝一個資料夾，入口連到 aos-kernel
-$R/procs/k1/exec samples/agent hello &         # 在 k1 裡起 agent
-ls $R/procs/k1/procs; cat $R/procs/k1/procs/agent/state
-echo "kill agent" > $R/procs/k1/procs_ctl      # 先收裡面的
-echo "kill k1" > $R/procs_ctl                  # 再收 k1（順序反過來，agent 會變孤兒，見下）
+$R/procs/k1/exec samples/worker &              # 在 k1 裡起 worker
+ls $R/procs/k1/procs                           # worker
+$R/procs_ctl kill k1; echo $?                  # 0；k1、worker、兩個小幫手全沒，R/procs/k1 整個夾不見
 ```
 
-## 用法
+## 介面與行為
 
-| 東西 | 怎麼用 | 退出碼 |
-|---|---|---|
-| `aos-call <目標> [參數…]` | 普通可執行檔＝exec；資料夾＝只看 `<目標>/.aos/.meta/call`；沒有斜線的名字照 PATH 找 | 目標自己的；126＝找到了不能 call；127＝找不到 |
-| `aos-kernel <夾>` | 起一個 kernel，把夾擺出來。被別的 kernel 的 `exec` 起時不用給夾，用 `$AOS_SELF` | 正常不結束；125＝夾裡已住著別的活 proc |
-| `K/exec <目標> [參數…]` | 請 K 起一隻：在 `K/procs/<名>/` 開一格、在 K 的環境裡 call 目標；呼叫者等它 | 那隻的（被訊號收＝128＋訊號）；126／127 同上；125＝kernel 出事 |
-| `echo "kill <名>" > K/procs_ctl` | 對那格 `.aos/proc` 指到的行程送 SIGKILL | 寫進去不等 |
-| `echo "add <名> <絕對路徑>" > K/procs_ctl` | 路徑底下要有走得進活行程的 `.aos/proc`；名冊放一個連結 | 寫進去不等；被拒的原因印在 kernel 的 stderr |
-| `python3 tests/run.py` | 跑測試（約 5 秒） | 0＝全過 |
+**介面**（kernel 必須的只有 `exec`，其餘可選；proc 必須的只有 `.aos/proc`）：
+
+| 誰的 | 成員 | 用法 | 回什麼 |
+|---|---|---|---|
+| kernel | `K/exec <目標> [參數…]` | 在 K 裡起一隻，等它結束 | 它的退出碼（被訊號收掉＝128＋訊號）；126／127＝不能 call／找不到；125＝kernel 沒在答 |
+| kernel | `K/procs/` | 名冊，只有活著的；K 起的是真夾（＝那隻的 `$AOS_SELF`），add 的是連結 | — |
+| kernel | `K/procs_ctl kill <名>` | 現在就收：K 起的連同它直接 call 出來的、它是 kernel 的話連底下一整棵；add 的只收 `.aos/proc` 那一支 | 0 成了（那格已經不見；名字不在也是 0）；1 被拒（這台圈不了）；2 寫錯；125 kernel 沒在答 |
+| kernel | `K/procs_ctl add <名> <絕對路徑>` | 把已經在跑、有 `.aos/proc` 的夾放進名冊（一個連結） | 0；1 被拒（原因印在 stderr）；2；125 |
+| proc | `.aos/proc -> /proc/<PID>` | 算不算數＝走得進去、而且不是殭屍 | — |
+| proc | `ctl`、`state` | 那隻自己擺、自己答（`samples/good-proc`：`ctl` 只認 `exit <碼>`） | — |
+
+**行為**（規格第 8 節十條；`R` 是一個 root kernel 的夾，指令照抄、`#` 後面是會看到的）：
+
+| | 行為 | 指令 | 會看到 |
+|---|---|---|---|
+| 1 | 起 | `$R/exec sh -c 'exit 3'; echo $?` | `3`；跑的時候 `$R/procs/sh/` 在，結束就不見。直接 call（不經 exec）名冊不多一格 |
+| 2 | kill 一隻 | `$R/exec samples/worker & sleep 1; $R/procs_ctl kill worker; echo $?` | `0`；`$R/procs/worker` 已經不見；兩個小幫手（含 setsid 的）也沒了；背景那次 exec 拿到 137 |
+| 3 | kill 一個 kernel | `$R/exec samples/k1 & sleep 1; $R/procs/k1/exec samples/worker & sleep 1; $R/procs_ctl kill k1; echo $?` | `0`；`$R/procs/k1` 整個夾不見；k1、worker、小幫手全沒；呼叫 k1 那次拿到 137，呼叫 k1/exec 那次拿到 125 |
+| 4 | 自己結束 | `$R/exec sh -c 'sleep 300 >/dev/null & echo $!; exit 0'` 然後 `ps -p <印的 PID>` | 那格當場不見；它留在背景的 `sleep` 也沒了 |
+| 5 | 當掉 | `$R/exec sh -c 'kill -SEGV $$'; echo $?` | `139`；那格不見 |
+| 6 | 被 add 的 | `samples/self-placed /tmp/bob & sleep 1; $R/procs_ctl add bob /tmp/bob; echo $?` | `0`，`$R/procs/bob -> /tmp/bob`；`add` 一個沒有 `.aos/proc`／斷的／殭屍／名字被佔的 → `1` 加原因；kill bob 只收那一支，它自己的夾留著；K 結束時 bob 照活，只少了那條連結 |
+| 7 | kernel 死了再下指令 | `kill -9 <R 的 PID>; $R/procs_ctl kill x; echo $?` | 馬上 `125`（約 45 ms，起 Python 的時間）；`$R/exec true` 也是 125。有上層的 kernel 死了，路徑已經不在：殼說 `not found` |
+| 8 | 舊習慣 | `echo "kill x" > $R/procs_ctl` | `Permission denied`，什麼都沒發生 |
+| 9 | root 被 `kill -9` | `kill -9 <R 的 PID>; ls $R/procs` | 從殼起的 root 沒被圈：底下的照活、格留著、沒人清；讀的人照 `.aos/proc` 判還是對的 |
+| 10 | 殭屍 | 父行程不收屍時看那隻自己的夾：`cat $P/.aos/proc/stat` | 走得進去，狀態欄是 `Z`：不算數；`add` 它回 1。名冊不受影響（kernel 用 pidfd，殭屍也算結束） |
+
+另外：`K/procs_ctl frob` → 2 與用法；kernel 被 SIGTERM／Ctrl-C → 收掉自己起的（整棵）、刪掉自己擺的東西、夾空了就連夾刪掉，退 143；被 add 的不動。
 
 ## 佈局
 
 ```
 kernel-first-1204/
-├── aos-call          call 的分派（Python）
-├── aos-kernel        kernel（Python 標準庫，單檔）
-├── aos-kexec         K/exec 的本體；kernel 起來時放 K/exec -> 這支
+├── aos-call          call 的分派
+├── aos-kernel        kernel（單檔）
+├── aos-kclient       K/exec 與 K/procs_ctl 背後的程式：kernel 起來時抄兩份、設唯讀，用 argv[0] 分是哪個
 ├── samples/
 │   ├── good-proc     乖 proc：在格裡擺 ctl、state；ctl 只認「exit <碼>」
+│   ├── worker        直接 call 兩個小幫手放背景（一個 setsid），印出它們的 PID，然後等著
 │   ├── agent/        資料夾形式的「原始碼樹」：.aos/.meta/call -> ../../start
 │   ├── k1/           資料夾形式的 kernel：.aos/.meta/call -> aos-kernel
 │   └── self-placed   沒人起的 proc：自己擺夾（.aos/proc、state），等人 add
-└── tests/run.py      測試（lib.py 是它的小工具）
+└── tests/            run.py（逐項）、t_tree.py（kernel 疊起來的那幾條）、lib.py（小工具）
 ```
 
-kernel 擺出來的夾：
+kernel 擺出來的夾：`.aos/proc`（root 自己擺；被別的 kernel 起的，那邊擺好了）、`exec`、`procs_ctl`（兩份唯讀的 `aos-kclient`）、`procs/`、`.sock`（`exec`、`procs_ctl` 跟 kernel 講話用的，實作不是介面）。
 
-```
-K/
-├── .aos/proc -> /proc/<PID>   root 自己擺；被別的 kernel 起的，那邊擺好了就不動
-├── exec -> …/aos-kexec        必須
-├── procs/                     名冊：exec 起的是真夾（就是那隻的 $AOS_SELF）；add 的是連結
-├── procs_ctl                  具名管道
-└── .exec.sock                 exec 跟 kernel 講話用的（實作，不是介面）
-```
+## 圈法：cgroup v2，孩子起來後把自己寫進 `cgroup.procs`
 
-## 對照規格
+kernel 起來時看自己所在的 cgroup 能不能寫（這台：systemd 交給帳號的那棵，在 `user@1000.service` 底下，抄 kernel-kill-1204 的找法）。能寫，每起一隻就在自己的 cgroup 底下開一個 `aos-<kernel PID>-<名>`，孩子 fork 出來第一件事把自己寫進那裡的 `cgroup.procs`，然後才 exec。kill＝`cgroup.kill`（連底下一層層的一起）；那隻結束時也寫一次 `cgroup.kill` 收掉它留下的，再由深到淺刪掉 cgroup 目錄。被疊的 kernel 開的 cgroup 在上層替它開的那個底下，所以上層一刀收整棵。
 
-| 規格 | 這裡 | 測到的項目 |
-|---|---|---|
-| 第 1 節 call 的分派表、126／127 | `aos-call` | 「call 的分派」9 項 |
-| 第 1 節「直接 call 出來的算呼叫者的一部分」（定） | 被起的那隻直接 call，名冊不多一格 | 「exec…」第 11 項 |
-| 第 2 節 `exec`（定：唯一必須）、`procs/`、`procs_ctl` 的 `kill`／`add`、`add` 推到底 | `aos-kernel`、`aos-kexec` | 「exec…」「add」兩段 |
-| 第 3 節表格五列、結束碼 | 一格以 pidfd 盯著，一結束就拿掉；退出碼經 socket 回給那次 exec | kill 後 137、自己結束 3、add 進來的自己結束 5、kernel 被 kill -9 |
-| 第 4 節 proc 介面（`.aos/proc` 必須；`ctl`、`state` 自己擺；`AOS_*` 三個由 K 設） | kernel 只擺 `.aos/proc`；`good-proc` 自己擺 `ctl`、`state` | 「exec…」第 3、9 項 |
-| 第 5 節例子（`procs/k1/procs/alice`） | `samples/k1` | 「疊兩層 kernel」5 項 |
-| 第 7 節試過的六件 | 全部重做一次 | 對應的各項 |
+**為什麼挑這個、不挑 clone3**：寫 `cgroup.procs` 是一行，誰看都懂；clone3（`CLONE_INTO_CGROUP`）要用 ctypes 自己組系統呼叫的結構，約多 25 行，而且繞過 Python 的 fork。代價是每次 `exec` 多約 **38 ms**（這次量：有 cgroup 114 ms、沒有 76 ms；Linux 搬行程進 cgroup 要等一輪 RCU，kernel-kill-1204 量過 25～55 ms；clone3 量不出多花）。要快再換 clone3，介面不變。
 
-## 照還沒裁的【擬】做的
+找不到能寫的 cgroup：`exec` 照常能用，`procs_ctl kill` 一律回 1 並說這台圈不了（含 add 進來的）【擬】；kernel 起來時也印一句。
 
-[kernel與proc第一版待定-1204](../../../proto8/thinking/2026-12/04/kernel與proc第一版待定-1204.md) 第 2 節 15 條都照推薦做；跟程式有關的是這幾條：
+## 我自己決定的（【擬】）
 
-- 第 1 條：直接 call 出來又想被管的，自己擺夾再 `add`（`samples/self-placed` 就是這樣）。**使用者還沒單獨回過。**
-- 第 2 條：`add` 只收路徑，不收單獨一個 PID。
-- 第 3 條：自己死掉的格當場拿掉；死掉的格不佔名字。
-- 第 4 條：`kill` 只收那一支（沒開 cgroup）；kill 不在的名字不算錯。
-- 第 5 條：結束碼只回給那次 call；起不來 125／126／127。
-- 第 6 條：`procs_ctl` 不收 `exec`。
-- 第 7 條：`exec` 起的一律進名冊，名字＝目標的檔名，撞了加 `-2`、`-3`。
-- 第 8 條：kernel 只擺 `.aos/proc`；死了整格刪掉。
-- 第 10、11 條：連結跟到底再判；不可執行＝126、不猜格式；socket、具名管道不能 call；入口從 `argv[0]` 知道自己的資料夾；cwd 不動；入口本身是資料夾就再看一層。
-- 第 12 條：call 資料夾要一支小工具（就是 `aos-call`）。
-- 第 13 條：同步；不等是呼叫者自己的事（殼的 `&`）。
-- 第 1 節表格的 126／127 本身也是【擬】。
+除了上面兩條：
 
-## 我自己決定的（規格沒寫、又不得不決定）
-
-1. **`aos-call` 用 Python 寫。** bash 的 `exec` 碰到沒有 `#!` 的可執行文字檔會自己拿 sh 去跑，等於猜格式；Python 的 `os.execv` 不會（回 126）。代價是慢（見量到的數字）。
-2. **沒有斜線的名字照 PATH 找**（跟殼一樣），所以 `K/exec sleep 60` 可以；當前目錄的資料夾要寫 `./agent`。
-3. 入口一層套一層最多 8 層，超過＝126。
-4. **`K/exec` 跟 kernel 怎麼講話**：kernel 在夾裡多擺一個 `.exec.sock`（unix socket），`K/exec` 連上去、把自己的 stdin／stdout／stderr 交過去（SCM_RIGHTS），等一行退出碼。兩邊都先 `chdir` 再用相對路徑連，因為 unix socket 的路徑最長 107 字，疊幾層就超過。
-5. **`exec` 起的那隻拿到什麼**：環境變數是 kernel 自己的（再加 `AOS_SELF`、`AOS_NAME`、`AOS_NAME_PID`）、cwd 是呼叫者的、stdin／stdout／stderr 是呼叫者的。「這裡組環境」在 `aos-kernel` 的 `build_env()`，第一版什麼都不包。
-6. kernel 先開格、擺好 `.aos/proc`，才讓那隻開始跑（中間用一條 pipe 擋著），所以沒有「起了還沒進名冊」的空檔。代價：目標是 126／127 時，那一格會在幾 ms 內出現又消失（判斷是在那隻裡面的 `aos-call` 做的）。
-7. `procs_ctl` 寫進去不等，沒有回話的地方；kernel 說的話（起了、沒了、add 被拒的原因）印在它自己的 stderr。看不懂的行印一句就略過。
-8. `add` 的路徑要絕對路徑；名字不能空、不能有 `/`；路徑可以有空白（一行只切前兩刀）。
-9. 判活不算殭屍（見下面第 1 個問題）。
-10. 磁碟上留著死掉的格（例如上一個 kernel 被 kill -9）時，下次有人要用那個名字，kernel 先清掉再用；沒人要用就不動。kernel 起來時不掃。
-11. kernel 的夾裡已經住著一支活的、又不是自己的 proc，就不起（退 125）。
-12. `K/exec` 連不上 kernel、或 kernel 沒回碼就斷了＝125；按 Ctrl-C 只停得了 `K/exec` 自己（退 130），起出來那隻照跑，要收得寫 `kill`。
-13. kernel 被 SIGTERM 就照預設死掉，不收底下的、不清格。
+1. **`exec` 與 `procs_ctl` 是同一支程式的兩份唯讀副本**（不是連結：連結的話 `echo >` 會順著連結把 repo 裡的程式蓋掉）。跟 kernel 講話走同一個 `.sock`；`procs_ctl` 送的字前面加 `ctl`，所以 `procs_ctl exec …` 進不來（回 2）。
+2. **`procs_ctl kill` 等到那格真的不見才回 0**：回 0 時名冊已經沒有它、它整棵都死了、cgroup 也刪了。整次 call 約 40～45 ms（大多是起 Python）。
+3. kill 送 SIGKILL：對那支用 pidfd 送（PID 被重用也打不到別人），K 起的再加 `cgroup.kill`（孩子還沒搬進 cgroup 的那一瞬間也收得到）。
+4. kill 一個 kernel 時，正在等 k1 的 `exec` 的那些 call 拿到 **125**（它們的 kernel 沒回碼就斷了），不是 137。
+5. **kernel 結束（SIGTERM、SIGINT）**：收掉自己起的整棵、刪掉自己擺的（`exec`、`procs_ctl`、`procs/`、`.sock`、`.aos/proc`），夾空了就連夾刪；不 `rm -rf` 整個夾（root 的夾是使用者給的，裡面可能有別的東西）。退 143。被 kill -9 就什麼都不做（沒辦法）。
+6. kernel 的夾裡已經住著一支活的、又不是自己的 proc，就不起（退 1）。
+7. 舊的（照 12-04 早上的待定第 2 節 15 條）照留：`aos-call` 用 Python、沒有斜線照 PATH 找、入口最多套 8 層；`exec` 起的一律進名冊、名字＝目標的檔名、撞了加 `-2`；kernel 擺好 `.aos/proc`、進了名冊才讓那隻開始跑；環境變數是 kernel 的再加 `AOS_SELF`、`AOS_NAME`、`AOS_NAME_PID`，cwd 與 stdin／stdout／stderr 是呼叫者的；`add` 要絕對路徑；磁碟上留著死掉的格，有人要那個名字時先清掉。
 
 ## 規格裡有問題的地方
 
-1. **「`.aos/proc` 走得進去＝活著」碰到殭屍不成立。** 一支行程結束了、它的父親還沒收（`wait`），`/proc/<PID>` 還在、走得進去。例：`add` 進來的 bob 被 kill 之後，起它的殼還沒 `wait` 的那段時間，`bob/.aos/proc` 照樣走得進。kernel 自己用 pidfd 不受影響；讀的人要多看一眼 `/proc/<PID>/stat` 的狀態不是 `Z`（這裡的 `live_pid()`、測試的 `alive()` 都這樣做）。規則可能要寫成「走得進去、而且不是殭屍」。
-2. **kill 一個 kernel，它底下的變成孤兒，格還被刪掉。** 第 2 節「kill 只收那一支」加上第 3 節「K 起的整格拿掉，裡面的一起沒了」，疊在 kernel 上：`kill k1` 只殺 k1 那支，k1 起的 agent 還活著（試過），但 agent 的格在 `procs/k1/procs/agent`，跟著 k1 那格被 root 刪掉——活著、沒有 `AOS_SELF`、名冊上找不到、只能用 Linux 的 `kill <PID>` 收。要不要 kernel 起的一律開 cgroup（或至少 process group）一起收，或 kill 一個 kernel 時先收它的名冊，要使用者定。
-3. **kernel 死了以後，寫它的 `procs_ctl` 會卡住。** 具名管道沒人讀，`echo … > procs_ctl` 就停在 open 不回來。第 3 節「kernel 死了，讀的人看 `.aos/proc` 還是判得對」對讀成立；對寫，寫的人要先看 kernel 那格的 `.aos/proc`，或用不擋的方式開。
-4. 小的：第 3 節「起不來＝沒有格」這裡只做到「幾 ms 內就沒了」（上面第 6 條）；要做到一格都不出現，kernel 得自己先判一次 126／127，等於把 `aos-call` 的判斷抄一份。
-5. 小的：第 1 節說被 call 的繼承呼叫者的一切；`K/exec` 是「在 K 的環境裡 call」，哪些跟 K、哪些跟呼叫者，規格沒寫（上面第 5 條是我挑的）。從終端前景 `K/exec` 時，那隻不在終端的前景行程組裡：Ctrl-C 到不了它，它讀終端可能會被停住（後者推測，沒試）。
+前一版找到的三處都已解（第 21 段）：
+
+1. ~~殭屍讓「`.aos/proc` 走得進去＝活著」不成立~~ **已解**：規則加「而且不是殭屍」，照做。
+2. ~~kill 一個 kernel，底下的變孤兒、格還被刪~~ **已解**：整棵跟著死，用 cgroup 圈。
+3. ~~kernel 死了以後寫 `procs_ctl` 會卡住~~ **已解**：`procs_ctl` 改成 call 的小程式，死了回 125。
+
+還在的與新發現的：
+
+4. **同帳號的 proc 自己寫上層的 `cgroup.procs` 就逃出圈**（kernel-kill-1204 試過）。規格第 8 節第 3 條只說「`setsid`、換行程群組逃不掉」，這句對；但不是「什麼都逃不掉」。
+5. **找不到 cgroup 時 kill 一律回 1**（照派工的【擬】），可是規格說 add 進來的 kill 只要 `.aos/proc`、不用圈。要不要「圈不了時，add 進來的照收」，規格沒寫。
+6. 規格只寫了 kernel 被 kill，沒寫 kernel「自己好好結束」（SIGTERM）時要怎樣；上面第 5 條是我挑的。第 3 節「整個夾一起刪」對 root 的夾有風險（夾是使用者給的），我只刪自己擺的。
+7. 小的：第 8 節第 1 條「起不來：沒有格」這裡只做到「幾 ms 內就沒了」：126／127 是在那隻裡面的 `aos-call` 判的，格先開了。
+8. 小的：從終端前景 `K/exec` 時，那隻不在終端的前景行程組裡，Ctrl-C 只停得了 `K/exec` 自己（退 130），那隻照跑，要收得 `procs_ctl kill`。
+9. 小的：kill 一個 kernel 時，正在等它 `exec` 的呼叫者拿到 125（上面第 4 條）；規格只說了「起 k1 的那次拿到 137」。
+
+## 已知的洞（這版不防）
+
+- root 從殼起，沒被圈：root 被 kill -9 時底下全活、格與 cgroup 目錄留著（規格「建議圈，不強制」）。要圈就從外面把 root 起在自己的 cgroup 裡（例如 `systemd-run --user --scope`，沒試）。
+- PID 被重用：kernel 自己用 pidfd 不會打錯；可是「讀的人看 `.aos/proc`」會被騙。跨 PID namespace 的 `add` 沒試。
 
 ## 沒做的
 
-- 規格說延後、或使用者說不做的：停／繼續（`stop`／`start`）、再起、`status`、`src`、`forget`、服從程度與擋冒名、起的時候指定名字、只從名冊拿掉不殺、搬走。
-- call `X/m` 的查找（`X/.aos/<介面>`、物件本身、`.meta/index`）：`aos-call` 只做分派，不讀 aos 自己的格式。
-- 放進裡面的入口 `/.aos/kernel/…`：沒有 namespace，裡面的 proc 本來就走得到 `K/procs_ctl` 的路徑。
-- namespace、bwrap、cgroup、seccomp：`build_env()` 留了位置，沒包。跨 PID namespace 的 `add`、PID 被重用的情形也沒試（只用了 pidfd）。
-- kernel 起來時清殘留、kernel 結束時收底下的。
+- 規格說延後、或使用者說不做的：停／繼續、再起、`status`、`src`、`forget`、服從程度與擋冒名、起的時候指定名字、只從名冊拿掉不殺、搬走。
+- call `X/m` 的查找、放進裡面的入口 `/.aos/kernel/…`、namespace。
 
 ## 量到的數字
 
-`python3 tests/run.py` 最後一段量的，12-04 公司這台（WSL2），最後一版連跑五次：
-
-| 量什麼 | 怎麼量 | 五次各自的中位數（範圍） |
-|---|---|---|
-| 直接跑 `/bin/true` | `subprocess.run` 20 次取中位數 | 1.0～4.1 ms |
-| `aos-call true` | 同上 | 32～40 ms |
-| `K/exec true` | 同上（root kernel 已起好） | 70～85 ms |
-| 寫 `kill <名>` 到那格不見 | 背景起 `sleep 60`、寫 `procs_ctl`、每 1 ms 看一次那格在不在，10 次 | 約 1.3～1.6 ms（單次最大 3～11 ms） |
-
-讀法：慢的是起 Python（這台 `python3 -c pass` 約 20～40 ms）；`K/exec` 等於起兩次 Python（`aos-kexec`、`aos-call`）。kernel 自己做事是 1 ms 等級。要快就把 `aos-call`、`aos-kexec` 換成 C 或 sh（11-30 的 [aos-run-1130](../aos-run-1130/README.md) 量過 C 約 3 ms）。
+12-04 公司這台（WSL2，負載高），`tests/run.py` 最後一段印的：直接跑 `/bin/true` 約 1 ms；`aos-call true` 約 38 ms；`K/exec true` 有 cgroup 約 114 ms、沒有約 76 ms；`procs_ctl kill`（整次 call，回來時那格已經不見）約 41 ms；kernel 死了 `procs_ctl` 回 125 約 45 ms。慢的都是起 Python（`K/exec` 起兩次：`aos-kclient`、`aos-call`）。
 
 ## 測試
 
-`python3 tests/run.py`：在 `mktemp` 開的暫存夾裡起 kernel、擺假 proc，43 項；每支起的行程都帶一個環境變數記號，收尾時照記號殺光（正常只剩 root kernel 與「kernel 被 kill -9」那段故意留下的孤兒，共 2 支）、確認一支都不剩、刪掉暫存夾。不寫 `__pycache__`。
+`python3 tests/run.py`：要一棵能寫的 cgroup v2（沒有就印一句退出）。在 `mktemp` 開的暫存夾裡起 kernel、擺假 proc，73 項，約 20 秒；每支起的行程都帶一個環境變數記號，收尾時照記號殺光（正常只剩 root kernel 與「kernel 被 kill -9」那段故意留下的一支）、刪掉留下的 cgroup 目錄與暫存夾，再確認一個都不剩。不寫 `__pycache__`。

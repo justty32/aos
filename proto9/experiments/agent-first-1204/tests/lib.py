@@ -59,7 +59,7 @@ def start_kernel(K, **kw):
     p = subprocess.Popen([KERNEL, K], stdin=subprocess.DEVNULL, stdout=log, stderr=log,
                          env=env(**kw), start_new_session=True)
     procs.append(p)
-    if wait_until(lambda: os.path.exists(f"{K}/.exec.sock")) is None:
+    if wait_until(lambda: os.path.exists(f"{K}/.sock")) is None:
         raise SystemExit(f"kernel {K} did not come up")
     return p
 
@@ -110,6 +110,16 @@ def stop(p):
     return p.wait(timeout=5)
 
 
+def drop_cgroups():
+    """remove cgroup dirs our kernels made under ours (they make aos-<kernel PID>-<name>); return how many."""
+    with open("/proc/self/cgroup") as f:
+        cg = "/sys/fs/cgroup" + next(l[3:].strip() for l in f if l.startswith("0::"))
+    tops = [f"{cg}/{t}" for p in procs for t in os.listdir(cg) if t.startswith(f"aos-{p.pid}-")]
+    for d in [d for top in tops for d, _, _ in os.walk(top, topdown=False)]:
+        os.rmdir(d)
+    return len(tops)
+
+
 def cleanup():
     left = marked_pids()
     for pid in left:
@@ -123,10 +133,12 @@ def cleanup():
         except subprocess.TimeoutExpired:
             pass
     wait_until(lambda: not marked_pids(), timeout=3)
+    cgs = drop_cgroups()
     shutil.rmtree(T, ignore_errors=True)
     section("cleanup")
     check(f"killed {len(left)} left over (kernels and ones left on purpose); no marked process remains",
           not marked_pids())
+    check(f"no cgroup of our kernels left ({cgs} removed)", not drop_cgroups())
     check("temp folder removed", not os.path.exists(T))
     caches = [d for d, _, _ in os.walk(HERE) if d.endswith("__pycache__")]
     check("no __pycache__ in the experiment folder", not caches, caches)

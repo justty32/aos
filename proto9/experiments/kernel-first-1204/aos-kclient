@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+# aos-kclient: the program behind K/exec and K/procs_ctl -- the kernel places read-only copies under those two names; it asks K's kernel and exits with the answer.
+"""usage: K/exec <target> [args...]          start target in K, wait for it, exit with its exit code
+       K/procs_ctl kill <name>              kill that proc and everything it started
+       K/procs_ctl add <name> <abs path>    put an already running aos proc on K's roster
+exit codes: exec -- the proc's own (killed by a signal: 128+signal, e.g. 137), 126/127 from aos-call;
+procs_ctl -- 0 done, 1 refused (why on stderr), 2 bad line; both -- 125 no kernel answering at K.
+"""
+import os, socket, sys
+
+
+def main():
+    K, me = os.path.split(os.path.abspath(sys.argv[0]))
+    if len(sys.argv) < 2:
+        print(__doc__, file=sys.stderr, end="")
+        sys.exit(2)
+    try:
+        cwd = os.getcwd()
+    except OSError:
+        cwd = "/"
+    words = (["exec", cwd] if me == "exec" else ["ctl"]) + sys.argv[1:]
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+    try:
+        os.chdir(K)                       # connect by relative path: unix socket paths stop at 107 bytes
+        s.connect(".sock")
+        socket.send_fds(s, ["\0".join(words).encode(errors="surrogateescape")], [0, 1, 2])
+        reply = s.recv(65536).decode()
+    except OSError as e:
+        print(f"{me}: no kernel answering at {K} ({e.strerror})", file=sys.stderr)
+        sys.exit(125)
+    except KeyboardInterrupt:             # Ctrl-C reaches only this program; the proc runs on in K
+        print(f"\n{me}: stopped waiting; the proc runs on (K/procs_ctl kill <name> ends it)", file=sys.stderr)
+        sys.exit(130)
+    code, _, msg = reply.partition("\n")
+    if not code:
+        print(f"{me}: the kernel at {K} hung up without an answer", file=sys.stderr)
+        sys.exit(125)
+    if msg:
+        print(msg, file=sys.stderr)
+    sys.exit(int(code))
+
+
+main()

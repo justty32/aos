@@ -30,6 +30,13 @@ def switches(argv):
     return sw, words
 
 
+def run_dir():
+    """Where self-placed agents put their P: $AOS_AGENT_RUN, else $XDG_RUNTIME_DIR/aos/proc, else /tmp/aos-UID/proc."""
+    return os.environ.get("AOS_AGENT_RUN") or (
+        os.path.join(os.environ["XDG_RUNTIME_DIR"], "aos", "proc") if os.environ.get("XDG_RUNTIME_DIR")
+        else f"/tmp/aos-{os.getuid()}/proc")
+
+
 def find_self():
     """Return (P, self_placed). A kernel that opened a slot sets AOS_SELF and AOS_NAME_PID = my PID (12-03 rule);
     then P is that slot and .aos/proc is already there. Otherwise (a direct call: part of the caller, no slot)
@@ -38,10 +45,7 @@ def find_self():
     s = os.environ.get("AOS_SELF")
     if s and os.environ.get("AOS_NAME_PID") == str(pid):
         return s, False
-    base = os.environ.get("AOS_AGENT_RUN") or (
-        os.path.join(os.environ["XDG_RUNTIME_DIR"], "aos", "proc") if os.environ.get("XDG_RUNTIME_DIR")
-        else f"/tmp/aos-{os.getuid()}/proc")
-    P = os.path.join(base, str(pid))
+    P = os.path.join(run_dir(), str(pid))
     if os.path.lexists(P):
         shutil.rmtree(P)                      # left by a dead one that had the same PID
     os.makedirs(os.path.join(P, ".aos"))

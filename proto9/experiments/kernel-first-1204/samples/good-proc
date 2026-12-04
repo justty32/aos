@@ -1,17 +1,17 @@
 #!/bin/bash
-# good-proc：一支乖的 proc——被 kernel 起、有格（$AOS_SELF 算數）就在格裡擺 ctl 與 state，然後聽 ctl；ctl 只認「exit <碼>」。
-# 用法：K/exec good-proc        直接 call（沒有格）就說一聲、退出 0
+# good-proc: a well-behaved proc -- started by a kernel (its $AOS_SELF counts), it places ctl and state in its cell and listens on ctl, which knows only "exit <code>".
+# usage: K/exec good-proc        called directly (no cell): says so and exits 0
 if [ "${AOS_NAME_PID:-}" != "$$" ] || [ -z "${AOS_SELF:-}" ]; then
-  echo "good-proc：沒有格（不是 kernel 的 exec 起的），什麼都不擺"; exit 0
+  echo "good-proc: no cell (not started by a kernel's exec), placing nothing"; exit 0
 fi
 S=$AOS_SELF
 printf 'name: %s\npid: %s\nstage: idle\n' "$AOS_NAME" "$$" > "$S/state"
 mkfifo "$S/ctl"
-exec 3<>"$S/ctl"                      # 自己也握著寫的一端：讀不到 EOF
-echo "good-proc：我是 $AOS_NAME，格在 $S"
+exec 3<>"$S/ctl"                      # hold the write end too: never read EOF
+echo "good-proc: I am $AOS_NAME, my cell is $S"
 while read -r w a <&3; do
   case $w in
     exit) exit "${a:-0}" ;;
-    *) printf 'name: %s\npid: %s\nstage: idle\nlast: 看不懂「%s %s」（只認 exit <碼>）\n' "$AOS_NAME" "$$" "$w" "$a" > "$S/state" ;;
+    *) printf 'name: %s\npid: %s\nstage: idle\nlast: cannot read "%s %s" (only exit <code>)\n' "$AOS_NAME" "$$" "$w" "$a" > "$S/state" ;;
   esac
 done

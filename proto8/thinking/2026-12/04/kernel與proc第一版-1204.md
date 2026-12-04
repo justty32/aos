@@ -153,7 +153,7 @@ $AOS_ROOT/
 - add 進來的自己結束（退 5）：起它的人拿到 5；kernel 1 ms 後拿掉那格，結束碼一樣拿不到。
 - `kill -9` kernel 之後再死一隻：名冊還列著兩格，沒人清；逐格看 `.aos/proc`，活的死的判得對。
 
-之後 [kernel-kill-1204](../../../../proto9/experiments/kernel-kill-1204/README.md) 試了第 21 段那三題：cgroup 與 PID namespace 圈住一整棵（不靠底下的 kernel 配合）、殭屍那段時間與判活成本、`procs_ctl` 做成 call 的小程式（結果碼、kernel 死了回 125、唯讀擋 `echo >`）。還沒試的：跨 PID namespace 的 add、PID 被重用的情形、kernel 的 `exec` 把呼叫者的 stdin／stdout 接過去。原型 [kernel-first-1204](../../../../proto9/experiments/kernel-first-1204/README.md) 還沒照 12-04 午的改。
+之後 [kernel-kill-1204](../../../../proto9/experiments/kernel-kill-1204/README.md) 試了第 21 段那三題：cgroup 與 PID namespace 圈住一整棵（不靠底下的 kernel 配合）、殭屍那段時間與判活成本、`procs_ctl` 做成 call 的小程式（結果碼、kernel 死了回 125、唯讀擋 `echo >`）。還沒試的：跨 PID namespace 的 add、PID 被重用的情形、kernel 的 `exec` 把呼叫者的 stdin／stdout 接過去。原型 [kernel-first-1204](../../../../proto9/experiments/kernel-first-1204/README.md) 已照 12-04 午的改（14:2x；只用 cgroup v2 一種圈法，第 8 節十條都跑得出來，它的 README 有逐條指令）。做出來跟本檔不完全一樣的幾處（本檔沒改，等使用者）：起不來時那格會先出現幾 ms 再消失；kill 一個 kernel 時正在等它 `exec` 的呼叫者拿到 125；同帳號的 proc 自己寫上層的 `cgroup.procs` 就逃出圈；kernel 好好結束（SIGTERM）時只刪自己擺的東西、夾空了才連夾刪；圈不了的機器上 `kill` 一律回 1（連 add 進來的）。
 
 ## 8. 相關行為（做完要看的）
 
