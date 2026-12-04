@@ -12,36 +12,41 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-04 下午到下班（公司，eca-aos，Fable 5.2）——第一版介面與行為做完、一頁給使用者看；傍晚談「介面起名字、介面也是一棵樹、`.aos` 跳脫」，另一頁給他車上看；ops 報的 resume 空 result bug 修好已裝
+## 2026-12-04 晚（家機，main，Fable 5.2）——重看公司當天交的；fable 重新設計介面寫法，使用者回了第 30、31 段（schema 題定；表名由介面自己在 `.aos` 裡說）；原型第三版與一頁；修了原型小毛病、resume 修法的洞、install.py 換檔
 
-**session 內授權**：
-- 使用者（逐字）：「我還在忙公司的事情，我會慢慢看這些。不過我偶爾會有一些想法，就請你記錄起來，累積一段後派fable去想想。」「我要先忙公司的事情，我慢慢看。你想先做就先做」「沒意見，總之先做，做完最後我就看他的界面和他的相關行為」「**重點在於極輕量、單純，KISS原則**」（每份派工書都寫進去）「我現在沒空，你先忙」。他講想法→逐字續記進 [aos底下與元表-1204](../proto8/thinking/2026-12/04/aos底下與元表-1204.md)（現在到第 29 段，下一段第 30），只記不評。
-- push 照舊 16:50（16:45～17:00 不交件）。寫時間先 `date`。題目給法：大題一次一題、小【擬】三條一批；他很忙，不催。
+**狀態**：家機 12-04 22:04 收工時寫的最後版本。今晚的東西都交了（九個 commit，`f1ba2474b`～`afafb867c`，再加收工這一個），由 23:00 的 push 推上去；沒有還在跑的子 agent，信箱沒有欠的信。家機 main 自己的細節在 [wf/ws/main/notes.md](ws/main/notes.md)。
 
-**今天定的（原話在上面那個檔，檔尾有逐條清單）**
-- 早上（第 5、7、8 段）：`.aos/decl` 當 meta 宣告檔；查找先 `X/.aos/<介面>`、再物件、最後 `.meta/index`；`ctl`／`state` 歸 aos proc；過去的東西會整個重寫。
-- 第 10、12、13 段：call＝類似 fork（用自己頭上的 kernel 與環境起另一個 proc）；直接 call 出來的算呼叫者的一部分；資料夾被 call 只看 `X/.aos/.meta/call`；kernel 的 `exec` 是正規的起 proc 方式、`procs_ctl add` 把有 aos proc 介面的東西納入管理。
-- 第 14、15、17 段：停／繼續、整棵搬走＝後續；kernel 必須只有 `exec`；名冊只有活著的（沒有 `forget`、不記結束碼）；被 `add` 就是同意被 kill。
-- 第 19、20 段：直接 call 不在資料夾留東西，選乙＝預設不留、明講才擺；「相關資訊就留在aos那邊，跑的時候依據cwd」；「可以學./.claude，留一些東西」。
-- 第 21 段「都按照推薦」：kill 一個 kernel＝底下一整棵、連同直接 call 出來的全部跟著死（圈法是 kernel 實作的自由）；判一格算不算數加「而且不是殭屍」；`procs_ctl` 改成一支用 call 的小程式（取代 11-25「一行一道，寫進去不等」）。第 22 段：兩小條沒意見（最上層 kernel 建議圈不強制；被 add 的在 kernel 死時只消失連結）——仍標【擬】。
-- **傍晚（第 24～28 段，使用者忙完「來聊聊吧」，17:15 下班）**：給介面起名字（有 `K/exec` 就滿足 `kernel-a01`；又有 `procs/`＋`procs_ctl add／kill` 就滿足 `kernel-a02`；序號之間沒關係，描述裡寫「先滿足 a01」）；介面也用 aoslua 樹描述（佈局＝一定要有的，檔案內容＝說明，格式本身也可以是介面）；`kernel-a01` 不一定是資料夾（檔案、Lua table 都行）；**定的只有第 28 段**：介面裡 `.aos` 是跳脫、不納入介面，疊兩次 `.aos/.aos/…`＝物件的 `.aos/` 裡必須有的。其餘是想法與我的【擬】（跳脫區裡 `doc`／`needs`／`each` 三個名字他沒看過；「誰說了算：用的人自己看，還是東西自己宣告」已擺給他、沒回）。他說「之後有空再用fable神力重新設計」——**fable 還沒派，累積中**。agent 題 1 他說「這個之後再說」。
+**session 內授權**
+- 使用者今晚（逐字）：「剛compact完成，先看看剛剛git pull下來的東西。事情盡量交給agent做，開多少agent都可以。你就負責跟我交流」；19:5x 對三件事（派 fable 重新設計介面寫法、補 resume 修法的洞後在這台跑 `install.py`、只修三個原型小毛病）「都好，我在忙別的，你先隨意」；20:4x 對「`install.py` 原地寫 C++ 執行檔的毛病要不要現在修」答「修」。今晚是 main 自己開子 agent 做（普通 opus、規劃 fable），沒經 main-alt。
+- push：家機 23:00、公司 16:50（16:45～17:00 不交件）。寫時間先 `date`。
+- 公司那條仍有效的：他講想法→逐字續記（12-04 的檔 [aos底下與元表-1204](../proto8/thinking/2026-12/04/aos底下與元表-1204.md) 現在到第 31 段），只記不評；題目給法是大題一次一題、小【擬】三條一批；他很忙，不催；「**重點在於極輕量、單純，KISS原則**」每份派工書都寫進去。
 
-**產出**
-- **車上看的一頁**「aos 介面起名字與介面樹（12-04 傍晚）」https://claude.ai/artifact/XxpDxD34LJp78qBXtaYi7H （17:04 發佈、17:11 同網址補原型第二版；源檔 `proto9/docs/pages/naming-1204/`）。原型 [iface-tree-1204](../proto9/experiments/iface-tree-1204/README.md)：第二版 `fits.lua` 40 行（只用列成員／取成員／取跳脫區）＋`aos-fits` 50 行接檔案系統與 Lua table，56 項全過；第一版（沒有跳脫時撞到什麼）在 `9bf0efa27`。還開著的洞在它的 README 與頁上（佈局證明不了行為、撞名往下移一層、Lua 的 `.aos` key 與 metatable 兩種寫法、數字 key、`needs`／`each` 繞圈只擋深度、葉子沒有跳脫區）。
-- **給使用者看的一頁**「aos 第一版：介面與行為」https://claude.ai/artifact/AyGSRm2zPWAnfGsZy5Mx83 （14:25 發佈；源檔 `proto9/docs/pages/iface-1204/`）。腦力激盪頁（早上、第 3 版）https://claude.ai/artifact/Fdju6cypoXPkJM5srhHGaY 沒再更新。發佈用 tmux `alt-ideas`（cwd `~/.aos/scratch/ideas-1204/html/`）：改那裡的檔 → send-keys 請它發（先 `C-u` 清輸入列；送完看有沒有真的送出）→ 等它 touch 的記號檔 → 抄回 repo。
-- 規格 [kernel與proc第一版-1204](../proto8/thinking/2026-12/04/kernel與proc第一版-1204.md)（午後照第 21、22 段改；第 8 節「相關行為」十條；第 7 節尾記了原型與條文不完全一樣的 5 處）、[待定](../proto8/thinking/2026-12/04/kernel與proc第一版待定-1204.md)（小【擬】1～25）、[kernel被kill之後](../proto8/thinking/2026-12/04/kernel被kill之後-1204.md)（三題選項與實測，已裁）、[依cwd找](../proto8/thinking/2026-12/04/依cwd找-1204.md)（記帳版的實測與三題；頂端有我照 KISS 收成「不記帳」的註）。
-- 原型：[kernel-first-1204](../proto9/experiments/kernel-first-1204/README.md)（`aos-call` 55、`aos-kernel` 248、`aos-kclient` 43；cgroup v2 一種圈法；73 項）、[agent-first-1204](../proto9/experiments/agent-first-1204/README.md)（對外六樣＋`aos-here` 49 行依 cwd 找；三題開關與 demo-q1～q3；76 項）、[kernel-kill-1204](../proto9/experiments/kernel-kill-1204/README.md)（各種圈法的實驗，留著當依據）。
-- agent 介面三份（[pseudo](../proto8/thinking/2026-12/04/agent介面pseudo-1204.md)、[簽章](../proto8/thinking/2026-12/04/agent介面簽章-1204.md)、[規劃](../proto8/thinking/2026-12/04/agent介面規劃-1204.md)）沒動，仍未裁。
-- **ops 報的 bug**（eca-claude `--resume` 先吐的 task-notification 空 result 被當成回答）：core `3dd6edaf2`、範本 `1456e74ec`，`install.py` 13:51 跑過（使用者點頭），已回 ops 兩封 DONE。沒做：知識庫 `troubleshooting.md:25`、`clock.md:58` 的措辭；`type: result` 沒有 `result` 鍵的錯誤 result 歸類。
+**今晚定的（原話第 30、31 段）**
+- 第 30 段「1. 不要用xxx/.aos/kernel-01，這太醜了，想辦法。2.好」：**題 2 定**——介面樹取代 12-03 的 `schema.json`，東西叫回「介面」，位置與變數 `spec/iface/<名>/`、`AOS_IFACE`，JSON Schema 退成葉子內容的格式之一（main 轉述時漏了「可選的 `check` 換成介面可以被 call」，那一項仍【擬】）；題 1 的全名表 `X/.aos/kernel-a01/` 被否決。
+- 第 31 段「還是太醜...就不能kernel-a01的定義那邊，kernel-a01/.aos內說，他要用kernel當那個嗎」（否決 main 提的「表名＝介面名去掉編號」）：**表還是 `X/.aos/kernel/`，用哪個名字由介面自己在它的 `.aos` 裡說**。方向是他的；細節【擬】：資料夾寫的介面是 `kernel-a01/.aos/table`，內容一行 `kernel`（`table` 這個字是 main 先起的，跟他說了可以換，**他還沒回**）；沒說的介面沒有表。
+- fable 設計的其餘部分（保留字只剩 `.aos`、照第 7 段查找順序只看在不在、`.aif`、「先滿足 a01」＝把葉子連進來、名字不固定的另立介面 `procs-a01`、decl 就是物件自己寫的介面樹、12 條小【擬】）**都還是【擬】，他沒逐條回**。
 
-**還開著（等使用者，他說會慢慢看）**
-1. 他看那一頁之後的意見。頁上「已知的洞」7 條（add 進來的 kernel 沒被圈、同帳號的 proc 自己寫上層 `cgroup.procs` 就逃出圈、從殼起的最上層被 `kill -9` 底下照活、每次 `exec` 多約 33～38 ms、起不來時那格先出現幾 ms、`aos-here` 不防 PID 重用、圈不了時 `kill` 一律回 1）。
-2. agent 三題（各有 demo）：題 1 插話（已問，沒回；推薦照他 pseudo code 的順序）、題 2 `prompts` 怎麼露、題 3 call 一個 agent 的夾是什麼；小【擬】19。
-3. 依 cwd 找的三題（我先照推薦做了，【擬】）：只記活著的還是也存硬碟下次接著跑（他說「依據cwd決定要繼續哪個sessoin」，偏後者；現在只做活著的）；`./.aos/` 可以留哪一類（現在：人明講才寫）；經 kernel 起的要不要也依 cwd 找得到（現在：不，從 kernel 的名冊找）。
-4. kernel 與 proc 小【擬】25 條；早上那批（題 5、題 4 後半、調查題 A namespace 升必須？〔讀成不升【擬】〕、調查題 B 宣告檔寫法、小【擬】1～11）。
-5. **第 29 段（17:12，下班前，還沒照它改任何東西）**：五個邊緣狀況他的回答——夾自己的說明放 `.aos`；名字不固定的＝另外弄一個介面描述（原型現在用 `each`，要對一下）；說明檔格式＝副檔名 `.aif` 就是文字檔、解析時當副檔名不存在；套圈的底＝隨意的文字；read／write／exec 當通用操作介面（read／write 一串 byte、exec 給一串 byte 讓它執行）。
-6. 傍晚這批：他看車上那一頁之後的意見；「誰說了算」那題；`doc`／`needs`／`each` 要不要、叫什麼；累積夠了（或他說派）就派 fable 重新設計介面的寫法。
+**今晚的產出**
+- 設計：[介面寫法-1204](../proto8/thinking/2026-12/04/介面寫法-1204.md)、[介面寫法待定-1204](../proto8/thinking/2026-12/04/介面寫法待定-1204.md)（`21c4277e7`；兩份檔頭有 main 的補記，講哪幾處被第 30、31 段取代）。
+- 原型 [iface-tree-1204](../proto9/experiments/iface-tree-1204/README.md) **第三版**（`d5f52474e`、`96f625ee7`）：fable 的設計加第 31 段的表名做法（介面在自己最上層的 `.aos/table` 說表名；物件有擺 `X/.aos/<表名>/` 就去那裡找成員，沒擺看物件本身；沒說表名的介面沒有表）。`tests/run.sh` 兩批在家機全過（不用 kernel 115 項、接 kernel-first-1204 的真 kernel 32 項）。實跑後看到的（已在終端跟使用者講過，也寫在 README「洞」與頁第 3 節）：擺了表就要擺全，所以成員在最上層、`.aos/kernel/` 只放 `exec` 的物件（aos-daemon 現在這樣）不合 kernel-a02——早上題 1 甲、題 2 甲已裁的後果；表名取成 `proc`、`description` 這種已有意思的名字，會把那個東西當成表（程式只擋 `.aos`）；`.aos/table.aif` 也算數；表名裡夾空白照收。
+- 給使用者看的一頁「介面寫法重新設計」：https://claude.ai/artifact/9QcQYUanNVMVnYrPFyds1f （12-04 21:24 發佈，網址已給使用者；第 3 節是照第 31 段做出來的樣子與實跑結果；源檔與網址在 `proto9/docs/pages/iface-writing-1204/`；**從家機的個人帳號發的**，公司帳號改不了，要改請改源檔、家機重發，或公司另發一頁）。
+- 重看的紀錄 [家機重看-1204](../proto8/thinking/2026-12/04/家機重看-1204.md)（`afafb867c`；**不是使用者的裁定**，寫「定」的都附段數）：四個原型在家機重跑的數字、重現的洞、跟原話對不上的地方、今晚修掉的、預演查到的。**第 4、7 節是請公司（eca-aos）動手的**，下面「請公司做的」只列標題。
+- 修掉的：原型三個小毛病 `f1ba2474b`；resume 修法的洞 `b615210e2`（行為改變：「通知＋沒有 `result` 鍵的錯誤」不再一律重試，照錯誤本身分；低 3 條還開著）；`install.py` 換檔 `3da53d91f`（`cpp/Makefile` 把十支執行檔與 `libaos-inst.so` 先連結成同夾的 `.名字.行程號.tmp`、同一行改名換上，不再原地寫；唯讀審找到的退步〔暫存名固定時兩個 make 同時建會留下權限 644 的壞檔〕已用帶行程號的名字補掉，160 輪 0 壞；還有的限制寫在 commit 訊息與「家機重看-1204」第 5 節，其中 `/bin/sh` 是 dash 的環境沒驗過）；中文版知識庫跟上三頁 `736973037`；start-eca 的 system.txt 抄本 `ccb1d3ce5`。
+- **這台 20:32 裝了新程式**（含 `3dd6edaf2`、`b615210e2`）。這台所有的樹（repo-aos、mod_skyrim、narr-amber、repo-vc、llm）共用同一份 `proto8/bin`，所以全部一起換；安裝中 Skyrim 樹的 `main-room-112911` 因 `LaunchFailed cannot start: aos-fsm (Permission denied)` 停掉，已用 `aos-agent ctl start` 起回來（這就是換檔修法的起因）。舊的 `bin`／`lib`／`include` 備份在這台的 `~/.aos/scratch/install-backup-1204/`。換檔修法交了之後**沒有**在活樹重跑 `install.py`（C++ 原始碼沒變，下次安裝才用得到新的 Makefile）。
+- **commit-request 的一個限制（沒修工具）**：`--rm` 會把路徑上層的連結解開（`commit_queue.py` 的 `norm` 對上層資料夾做 realpath）。工作樹裡某個資料夾已經換成連結時，要刪它底下舊檔的 `--rm` 會回「--rm but not in HEAD」，所以「資料夾換成同名連結」沒辦法一次交。今晚的做法：先把連結拿掉、單獨交刪除（`d5f52474e`），再把連結放回去交其餘的（`96f625ee7`）。
+
+**請公司做的（細節在「家機重看-1204」第 4、7 節）**
+1. 改並重發 `iface.html`（公司帳號發的那頁）：三列標「定」過頭、六列沒標、過時的字、「還等你的」補依 cwd 找的三題。
+2. 查公司 12-04 13:51 那次（樹跑著跑 `install.py`）有沒有 proc 因 `LaunchFailed … Permission denied` 停掉沒人發現；下次在活樹安裝前先 pull 到含換檔修法的版本（`3da53d91f` 之後）；公司的 `/bin/sh` 若是 dash，先跑一次 `proto8/py/tests/test_install_swap.py`。
+3. 規格與筆記的幾處改字（namespace 那句的「定」、`依cwd找-1204` 引 10-27 的 `AOS_CLAUDE_CODE_CLI_HUB`、agent 規劃跟上第 19 段）。
+4. 把「被 `add` 進來的 kernel 被 kill，它起的照活」（跟第 21 段衝突）與六條方向級的小【擬】擺給使用者。
+5. 還停在 `1456e74ec` 之前的兩份 system.txt 要不要跟：`proto8/templates/agents/eca-pi/system.txt`、`wf/ws/main/def/system.txt`。
+
+**還開著（等使用者；他說會慢慢看，不催）**
+1. `table` 這個字要不要換；介面寫法的 12 條小【擬】；「`check` 換成介面可以被 call」。
+2. 公司那條的第 1～4 項照舊（他看「aos 第一版：介面與行為」那頁之後的意見與頁上的洞；agent 三題；依 cwd 找三題；kernel 與 proc 小【擬】25 條與早上那批）——其中頁上的洞「每次 exec 多約 33～38 ms」要改成看起的節奏（見家機重看第 2 節）。
+3. 公司那條的第 5、6 項（第 29 段還沒照改、累積後派 fable）**已做**：就是今晚的設計與原型第三版。
 
 **仍開著（照舊，見 git 歷史 12-03 那條）**
-- 第十一輪 agent-sock-1202 剩的、改名 7 條【擬】、core 的兩題、家機要跑的幾套、12-01 thinking 的 16 處 spec 改動、`proto8/kernels/README.md:12` 的舊名——使用者說過去的會整個重寫，先不追。
-- 信箱沒有欠的信（ops 那封已回 DONE）。背景沒有還在跑的子 agent。
+- 第十一輪 agent-sock-1202 剩的、改名 7 條【擬】、core 的兩題、12-01 thinking 的 16 處 spec 改動、`proto8/kernels/README.md:12` 的舊名——使用者說過去的會整個重寫，先不追。
+- 信箱沒有欠的信（22:04 看過，沒有信）。沒有還在跑的子 agent。

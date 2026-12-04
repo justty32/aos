@@ -2,6 +2,56 @@
 
 ← [地盤](README.md)
 
+## 2026-12-04 晚（家機，main 換成 Fable 5.2）
+
+### 22:04 收工時的現況（compact 後先讀這段；比下面「今晚的經過」新）
+
+**今晚的授權（使用者逐字）**：「事情盡量交給agent做，開多少agent都可以。你就負責跟我交流」；19:5x 對三件事「都好，我在忙別的，你先隨意」；20:4x 對 install.py 原地寫執行檔的毛病「修」。回覆要先結論、短、白話。子 agent：普通 opus、難的規劃 fable；每隻給自己的暫存子夾、不 commit，我看過或另派唯讀審才走 commit-request 交（線名 `home-main-1204`；attribution 用 Fable 5.2 那兩行）。各隻的報告全文存在 `~/.aos/scratch/pull-1204/`（這台才有）。
+
+**使用者 21:0x～21:1x 回了兩次（第 30、31 段，已逐字記進 `proto8/thinking/2026-12/04/aos底下與元表-1204.md`）**
+- 第 30 段：「1. 不要用xxx/.aos/kernel-01，這太醜了，想辦法。2.好」——題 2 定（樹取代 `schema.json`、叫回「介面」、`spec/iface/<名>/`、`AOS_IFACE`、JSON Schema 退成葉子格式之一；我轉述時漏了「可選的 `check` 換成介面可以被 call」，那項仍【擬】，已跟他講）；題 1 全名被否決。
+- 我提「表還是 `X/.aos/kernel/`，表名＝介面名去掉最後那段編號；`.aos/proc` 用『疊兩次要求的位置不當表』處理」。
+- 第 31 段：「還是太醜...就不能kernel-a01的定義那邊，kernel-a01/.aos內說，他要用kernel當那個嗎」——我答可以：介面在自己的 `.aos/table` 寫一行 `kernel`（Lua／JSON 寫在跳脫區的 `table`）；物件有擺 `X/.aos/kernel/` 就去那裡找，沒擺看物件本身；沒寫的介面（proc-a01、agent-a01）沒有表，所以 `.aos/proc` 不會被當表、不用特例；decl 也能帶這一行。`table` 這個字是我先起的，跟他說了可以換。**他還沒回這則。**
+
+**已交的 commit（九個，再加收工這個；都由 23:00 的 push 推）**：`f1ba2474b` 原型三個小毛病；`b615210e2` resume 修法的洞；`21c4277e7` fable 的兩份設計檔＋第 30、31 段＋兩份檔頭的補記；`736973037` 中文版知識庫跟上三頁；`ccb1d3ce5` start-eca 的 system.txt 抄本；`d5f52474e`＋`96f625ee7` 原型 iface-tree-1204 第三版與頁；`3da53d91f` install.py 換檔；`afafb867c` 紀錄檔「家機重看-1204」。
+
+**給使用者看的頁**：「介面寫法重新設計」 https://claude.ai/artifact/9QcQYUanNVMVnYrPFyds1f （21:24 從家機這個帳號發的；源檔 `proto9/docs/pages/iface-writing-1204/iface-writing.html`，要改就改源檔、用同一個檔案路徑再發一次，網址不變、不用再給 icon）。
+
+**21:2x 之後的經過**
+- 兩隻背景 agent 都回來了，報告存在 `~/.aos/scratch/pull-1204/` 的 `proto-v4-table.md`、`fix-install2.md`。
+- 原型改成「介面自己在 `.aos/table` 說表名」：我讀過 `fits.lua`（40 行）、`aos-fits`（168 行）、README、整份頁，重跑兩批測試（不用 kernel 115 項、接真 kernel 32 項）全過。實跑後看到的問題已跟使用者講：擺了表就要擺全（aos-daemon 現在的擺法不合 kernel-a02，早上已裁的後果）；表名取成 `proc`、`description` 會把那個東西當成表；`.aos/table.aif` 也算數；表名夾空白照收。
+- commit-request 的 `--rm` 會把上層的連結解開，所以「資料夾換成同名連結」要拆兩個 commit（`d5f52474e` 先刪、`96f625ee7` 再加）。已寫進 HANDOFF。
+- install 修法補並行那隻：暫存名帶行程號（`SWAP = $(@D)/.$(@F).$$$$.tmp`）、同一行 `&& mv -f`、`.PRECIOUS`。我讀過 diff、跑過新測試 2 條，交了。沒有在活樹重跑 install.py。
+- **使用者擋下過我一個指令**：我把「存報告＋寫 commit 訊息＋交六個檔＋查索引」擠在一個很長的 Bash 指令裡，他擋下、問「現在呢」。我回了現況、問他是哪裡不要；他沒有直接回，跑了 /compact 後說「剛compact完」。我把同樣的事拆成小步驟做完（訊息檔用 Write 寫、一個指令只做一件事），之後沒再被擋。他沒說擋下的理由；「指令太長看不出在做什麼」是我猜的。
+
+**等使用者回的（不催）**：`table` 這個字要不要換；介面寫法的 12 條小【擬】；「可選的 `check` 換成介面可以被 call」；公司那條的第 1～4 項。
+
+**23:00 的 push**：由 main-alt 的鐘做（那一輪是 20:32 新裝的程式第一次真的走 `--resume`）。我 23:00 後核對 `origin/main` 有沒有今晚的 commit，沒推成就自己推（常設授權）。
+
+**還開著、沒人處理的小事**：core 補丁低 3；cgroup 搬家隔 50 ms 起一次多 24～29 ms 的原因沒查；kernel-kill 的 `tests/tree.py` 單獨跑有 ERROR 仍回 0；原型第三版的邊角（表是斷掉的連結被當成沒擺、`x.aif` 與 `x.aif.aif/` 並排時後者悄悄沒查；介面名的 `..` 與空字串後來擋了）；install 修法還有的限制（被打斷留下的暫存檔要等下次 install.py 才清、`/bin/sh` 是 dash 的環境沒驗過，其餘見 `3da53d91f` 的訊息）；`install.py` 386 行，超過一檔 300 行的規矩。
+
+### 今晚的經過
+
+- **開場**：pull 了公司 30 個 commit，到 `92bd97833`。使用者用 `/model` 把 main 換成 Fable 5.2，compact 後說（逐字）：「剛compact完成，先看看剛剛git pull下來的東西。事情盡量交給agent做，開多少agent都可以。你就負責跟我交流」——今晚是 main 開子 agent 做，不經 main-alt。信箱沒有信。
+- **派了四隻 opus 只讀重看**。報告全文在 `~/.aos/scratch/pull-1204/`（`kernel.md`、`agent.md`、`iface.md`、`ops.md`），之後派工叫 agent 直接讀那裡，不用我重抄。
+  - **這台重跑**：agent-first 76／76；iface-tree 56／56；kernel-first 72／73（敗的是 `tests/t_tree.py:44-45` 寫死 dash 的 `not found`，這台 `/bin/sh` 是 bash，退出碼一樣 127）；kernel-kill-1204 在 HEAD 跑不起來（`aos-kernel:21` 連到已併掉的 `aos-kexec`，`tests/run.py` 還把錯吞成 exit 0）。
+  - **數字**：這台比 WSL 快約三倍。頁上的洞「每次 exec 多 33～38 ms」要看起的節奏：連續快速起，這台有沒有 cgroup 都約 21 ms（+1.6 ms）；隔 50 ms 起一次（kernel-kill 的 bench），這台也多 24～29 ms，用 clone3 直接生在 cgroup 裡只多 0.7 ms。**我先跟使用者說過「這台量不到，那是 WSL 的數字」，不對，20:0x 已更正。**
+  - **原型三個小毛病修好、交了**：`f1ba2474b`（opus 做、我看過 diff）。kernel-first 73／73、agent-first 76／76；kernel-kill 第一次在這台跑完，40 格無 ERROR，總表跟 WSL 當時一格不差。
+  - **這台重現的洞**：被 `add` 進來的 kernel 被 kill 後，它起的照活（跟第 21 段衝突，來自小【擬】25）；同帳號寫上層 `cgroup.procs` 逃出圈；起不來時那格閃一下；圈不了時 kill 一律回 1。
+  - **對照原話**：依 cwd 找只做了活著的那半（第 19 段第二句「繼續哪個sessoin」、第 20 段都沒做；三題沒放上 `iface.html`）；使用者 10-27 寫過 `AOS_CLAUDE_CODE_CLI_HUB`（`wf/user/advice/20261027.md`），公司筆記沒引；`iface.html` 幾列標「定」其實只定了一部分、六列沒標；第一版原型沒做 namespace。
+  - **`aos-here` 會刪東西**：`lib/here.py:35-36` 對 `.aos/proc` 斷掉的 P 做 rmtree，預設掃共用的 `$XDG_RUNTIME_DIR/aos/proc`（我讀過程式確認）。
+  - **介面樹**：`aos-fits` 沒照第 7 段的查找順序（只有 `.aos/kernel/exec` 的夾被判 `exec: missing`；Lua 用 rawget 不看 `__index`）；第 29 段還沒照改，`.aif`、夾的說明、名字不固定的各有三種讀法；12-03 的 schema（JSON Schema）跟介面樹是取代還是並存，沒人講過。
+  - **resume bug**：這台裝的是 `255d6da30`（11-24）的版本，沒有這個 bug。`install.py` 沒跑，要使用者點頭。修法有一個漏洞（讀程式推的，沒實跑）：前面有通知 result、後面是沒有 `result` 鍵的錯誤 result 時，永久錯會被當暫時失敗、重試最多 10 次。
+- **我跟使用者提的想法（都沒定）**：`.aos/decl` 與介面樹是同一種東西（公司沒講過）；「合不合介面」＝照查找順序每個成員都找得到；檢查程式只認「有沒有」與 `.aos` 跳脫，其餘先寫成說明，要機器檢查的介面自己可以被 call。
+- **19:5x 使用者回三件事**（逐字）：「都好，我在忙別的，你先隨意」。我問的三件：① 派 fable 重新設計介面的寫法（題目：第 24～29 段、接上查找順序、decl 的格式、12-03 的 schema 放哪）；② 補 resume 修法的漏洞，補完再在這台跑 `install.py`；③ 只修三個原型小毛病（`aos-here` 不刪東西、kernel 測試寫死的字樣、`kernel-kill-1204` 的斷連結）。三件 19:55 都派出去了（fable 一隻、opus 兩隻），都不 commit，回來我審過再走 commit-request 交。
+- **resume 修法的洞補了、交了**：`b615210e2`（opus 做；另一隻 opus 唯讀審，無高風險、中 1＝「通知＋沒鍵的錯誤」從重試變成照錯誤本身分、低 3 還開著；又一隻 opus 在乾淨複本上裝起來跑整套，補丁前 3445 條、後 3449 條，失敗清單逐條相同）。
+- **20:32 在活的樹上跑了 `install.py`**（使用者同意的那件；約 10 秒，exit 0；先備份舊的 `bin`／`lib`／`include` 到 `~/.aos/scratch/install-backup-1204/`，要退回就抄回去）。
+  - **出了一個狀況**：安裝重新連結 `bin/aos-fsm` 的那一瞬間，Skyrim 樹的 `mod_skyrim/procs/main-room-112911`（agent-fsm，目標 11-30 已 done、閒置）剛好要起 `aos-fsm`，拿到 `LaunchFailed cannot start: aos-fsm (Permission denied)`，它的 aos-loop 20:32:46 退 1。20:34 我用 `aos-agent -d ~/aos-home/.stack/procs/mod_skyrim ctl start main-room-112911` 起回來，現在 running／idle；其他 13 個 daemon、22 個 loop 的 PID 都沒變，今天沒有別的 proc 停掉。
+  - **原因是 install.py 的做法**：Python 檔是先寫暫存檔再改名，C++ 執行檔卻是 make 直接 `g++ -o bin/aos-X` 原地寫；agent-fsm 的 agent 每 300 ms 起一次 `aos-fsm`，撞上的機率不低（這次 8 隻左右中 1 隻）。該改成連結到暫存名再改名。**還沒修**，要問使用者。公司 12-04 13:51 那次也是樹跑著裝的，可能也有 proc 這樣停掉沒人發現——寫進 HANDOFF 請 eca-aos 查。
+  - **影響範圍比我先前跟使用者講的大**：這台所有樹（repo-aos、mod_skyrim、narr-amber、repo-vc、llm）都用同一份 `proto8/bin`，不只 main-alt 和三隻 eca-aos-*。走 `claude -p` 的 agent 下一輪起都是新行為（這輪第一個回答後 3 秒收掉 CLI 和它開的背景工作）；自己帶 system.txt 的（Skyrim 樹的、三隻 eca-aos-*、main 的定義）沒有範本新加的那段提醒。C++ 的新執行檔要等 daemon／各 proc 重起才用到，我沒重起別的。
+  - **預演順便查到**：HEAD 有一條真的失敗——`templates/tests` 的 test_start（`starts/start-eca/agents/ann/system.txt` 沒跟上 `1456e74ec` 改的 `agents/eca-claude/system.txt`）；`wf/public/活樹旁邊.md`、`wf/workflows/testing.md` 寫 install.py「先清空再填」已過時。都還沒處理。
+- **留給公司的**（家機組織只接使用者在家機交代的）：`iface.html` 標「定」過頭的幾列與沒列的依 cwd 三題，頁是公司帳號發的，改與重發留給 eca-aos；細節在 `~/.aos/scratch/pull-1204/kernel.md` D 節、`agent.md` E、F 節，收工時寫進 HANDOFF。
+
 ## 2026-12-02 晚（家機）
 
 - **開場**：pull 了公司 59 個 commit，到 `272e32614`。公司做了新的常駐 agent `proto9/experiments/agent-sock-1202/`，做到第九輪；總覽頁 https://claude.ai/artifact/Q6zYR42DPmrLBoktboTgAi 。
