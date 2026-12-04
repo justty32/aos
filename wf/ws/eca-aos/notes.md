@@ -1062,3 +1062,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 公司機重開過：tmux `alt-iface` 已不在，要改五頁得重開（env -i、`CLAUDE_CONFIG_DIR=~/.claude-alt`、cwd `~/.aos/scratch/interfaces-1203/html/`）。
 - 昨天 16:48 那行筆記今早跟這節一起交。沒動、不是我的：kb／templates 兩份筆記、repo 根的 `ls`。
 - 接下來：等使用者今天的任務；還開著的照 HANDOFF「12-03 午」那條。push 照舊 16:50。
+- 08:2x 使用者（逐字）：「kb,templates兩份筆記看一下，整合進去，或是刪掉。ls檔刪掉。然後我會來說一些我的想法」→ kb 那行照收、templates 縮成「還開著的」四條，交成 `7772f1ebc`；repo 根的 `ls`（沒進過版控）刪了。接著聽他講想法：逐字記進 `proto8/thinking/2026-12/04/`，只記不評。
