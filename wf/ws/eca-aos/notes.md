@@ -1109,3 +1109,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 
 - （更正）上面 10:2x 之後各行的時間原本是我沒看鐘估的、越估越晚（寫到 13:0x），11:48 對過 commit 時間後改正；以後寫時間先 `date`。
 - 11:48 腦力激盪頁第 3 版同網址重發（https://claude.ai/artifact/Fdju6cypoXPkJM5srhHGaY；1723 行、19 圖；新增第 10 節 call 與第一版 kernel／proc＋原型三個規格問題、第 11 節 agent 介面，改第 6、7、8、9.5 節）；v3 留 `brainstorm.v3.html`；源檔抄回 `proto9/docs/pages/ideas-1204/`、urls.txt 與 proto9/README 那列更新、交件。opus 的提醒：調查題 A（namespace 升必須？）照第 15 段「必需的只有exec」讀起來已是不升，頁上標【擬】「你點頭就收掉」；圖 16「kernel 自己死了格留著」與規格問題②（被上層 kill 時格被刪）是兩種情況。沒有瀏覽器實看過，只跑過標籤配對與 id 檢查。
+- 11:49 HANDOFF 換成「12-04 午」這條（裁定、產出、還開著的四組）；交件。接下來：等使用者回話；沒有背景在跑的。
