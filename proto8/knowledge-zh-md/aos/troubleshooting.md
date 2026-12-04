@@ -1,6 +1,6 @@
 # `knowledge/aos/troubleshooting.md` 的中文映照版，給人看；正本是 `knowledge/` 那份
 
-> 正本：`proto8/knowledge/aos/troubleshooting.md`，跟到正本 commit `9c806049f`（正本這頁最後一次改動）。英文譯成繁體中文，鍵名、指令、路徑、程式碼、錯誤代號照原樣；每個標題前一行的粗體 `#/…` 是那一節在正本裡的尋址，別頁寫的 `aos/troubleshooting.md#/…` 對的就是它。改請改正本，再照 [README](../README.md) 的做法跟上這份。
+> 正本：`proto8/knowledge/aos/troubleshooting.md`，跟到正本 commit `b615210e2`（正本這頁最後一次改動）。英文譯成繁體中文，鍵名、指令、路徑、程式碼、錯誤代號照原樣；每個標題前一行的粗體 `#/…` 是那一節在正本裡的尋址，別頁寫的 `aos/troubleshooting.md#/…` 對的就是它。改請改正本，再照 [README](../README.md) 的做法跟上這份。
 
 ---
 
@@ -34,7 +34,7 @@
 - **aos 的 `before_tool` hook 看不到 Bash、Write 或 Edit（eca）。** 原因：在 eca 上，aos 的 hook 只看得到 aos 工具。檢查：用 CLI 自己的 hook 看守 CLI 自己的工具（`aos/cli/eca.md#/Guarding the CLI's own tools (claude)`）。
 - **在畫面上，`peek_clock` 或 `clock_register` 回覆 `ClockMissing`，雖然這棵樹有時鐘。** 原因：畫面是在你的迴圈跑過一次之前打開的，`AOS_CLOCK` 是從那個人的 shell 拿的。檢查：請人把畫面關掉再打開（`aos/clock.md#/Clock letters: rules`）。
 - **on_clock hook 從來沒跑。** 原因：沒有時鐘（`AOS_CLOCK` 沒設，也沒有 `clock` 鍵）；你的紀錄裡有一行警告 `hook NAME (event on_clock) is not checked: AOS_CLOCK is not set ...`。檢查：你的 `stderr.txt` 裡的那一行（`aos/me/self_hook.md#/The on_clock hook`）。
-- **eca 在背景跑的 Bash（拿來當計時器的 `sleep`、跑很久的建置）沒做完就停了，什麼結果都沒有。** 原因：畫面關著時（`claude -p`），這一輪在第一個回覆就結束；3 秒後還在跑的背景工作會跟 CLI 一起被停掉（SIGTERM，再 SIGKILL；`"live_mail": true` 時不會）。檢查：那個工作是不是在已經結束的那一輪裡、用 run_in_background 啟動的。計時器用 `clock_register`，跑很久的指令放在前景跑（`aos/clock.md#/Doing something on a timer: which way`）。
+- **eca 在背景跑的 Bash（拿來當計時器的 `sleep`、跑很久的建置）沒做完就停了，什麼結果都沒有。** 原因：畫面關著時（`claude -p`），這一輪在對這一輪提示的第一個回覆就結束；3 秒後還在跑的背景工作會跟 CLI 一起被停掉（SIGTERM，再 SIGKILL；`"live_mail": true` 時不會）。檢查：那個工作是不是在已經結束的那一輪裡、用 run_in_background 啟動的。計時器用 `clock_register`，跑很久的指令放在前景跑（`aos/clock.md#/Doing something on a timer: which way`）。
 - **信來了，但沒人告訴你。** 原因：`mail_notify` 每分鐘看一次你的信箱，而且你在睡、或在等 CLI 時不看。檢查：`mailbox_peek`；加了 `self_hook` 的話，`{"op": "get", "name": "mail_notify"}` 會顯示它有沒有開（`aos/mailbox.md#/Hearing about new letters`）。
 
 **`#/Daemon and kernel`**
