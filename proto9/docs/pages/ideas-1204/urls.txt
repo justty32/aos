@@ -1,1 +1,1 @@
-brainstorm.html	https://claude.ai/artifact/Fdju6cypoXPkJM5srhHGaY	（標題「aos 物件與元表」；12-04 09:42 第 2 版）
+brainstorm.html	https://claude.ai/artifact/Fdju6cypoXPkJM5srhHGaY	（標題「aos 物件與元表」；12-04 11:48 第 3 版：加第 10 節 call 與第一版 kernel、proc，第 11 節 agent 介面）

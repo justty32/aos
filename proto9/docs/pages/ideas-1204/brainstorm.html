@@ -2,11 +2,11 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* 版面：單欄、最寬 720px 置中；每節 h2 → 粗體結論 → 圖 → 摺疊細節 */
-:root { --bg:#f7f6f2; --fg:#1d232a; --muted:#5b6670; --line:#d5d2c8; --card:#ffffff; --accent:#1f6f8b; --ok:#2e7d4f; --wait:#b26a00; --no:#b3261e; --code:#efece4;
+:root { --bg:#f7f6f2; --fg:#1d232a; --muted:#5b6670; --line:#d5d2c8; --card:#ffffff; --accent:#1f6f8b; --ok:#2e7d4f; --wait:#b26a00; --no:#b3261e; --code:#efece4; --vio:#6f45a6;
   --sans:-apple-system, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
   --mono:ui-monospace, Menlo, Consolas, monospace; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#15191d; --fg:#e6e3dc; --muted:#9aa5ae; --line:#333b42; --card:#1d2328; --accent:#5fb3cf; --ok:#6cc08b; --wait:#e0a040; --no:#f0857c; --code:#232a30; color-scheme: dark } }
-:root[data-theme="dark"] { --bg:#15191d; --fg:#e6e3dc; --muted:#9aa5ae; --line:#333b42; --card:#1d2328; --accent:#5fb3cf; --ok:#6cc08b; --wait:#e0a040; --no:#f0857c; --code:#232a30; color-scheme: dark }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#15191d; --fg:#e6e3dc; --muted:#9aa5ae; --line:#333b42; --card:#1d2328; --accent:#5fb3cf; --ok:#6cc08b; --wait:#e0a040; --no:#f0857c; --code:#232a30; --vio:#b99be6; color-scheme: dark } }
+:root[data-theme="dark"] { --bg:#15191d; --fg:#e6e3dc; --muted:#9aa5ae; --line:#333b42; --card:#1d2328; --accent:#5fb3cf; --ok:#6cc08b; --wait:#e0a040; --no:#f0857c; --code:#232a30; --vio:#b99be6; color-scheme: dark }
 body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 16px; line-height: 1.7; margin: 0 }
 .wrap { max-width: 720px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 24px; display: grid; gap: 8px; min-width: 0 }
 .wrap > * { min-width: 0 }
@@ -88,16 +88,32 @@ svg .grid { stroke: var(--line); stroke-width: 1; fill: none }
 svg .dash { stroke-dasharray: 4 3 }
 svg .hd { fill: var(--muted) }
 svg .hda { fill: var(--accent) }
+/* 第 3 版加的 */
+.nav { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .9rem }
+.nav a { color: var(--accent) }
+.card.alert { border-left-color: var(--no) }
+.card.alert h3 .big { color: var(--no) }
+.try { background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--ok); border-radius: 0 6px 6px 0; padding: 10px 12px; display: grid; gap: 6px; min-width: 0 }
+.loopwrap { overflow-x: auto; background: var(--code); border-radius: 6px; padding: 8px 10px }
+.loop { display: grid; grid-template-columns: max-content max-content; column-gap: 14px; font-family: var(--mono); font-size: .78rem; line-height: 1.55; white-space: pre }
+.loop .tg { font-family: var(--sans); font-size: .72rem; font-weight: 700; white-space: nowrap }
+.op-get { color: var(--accent) } .op-set { color: var(--ok) } .op-call { color: var(--vio) } .op-no { color: var(--muted); font-weight: 400 }
+.decl3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px }
+.decl3 > div { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; display: grid; gap: 4px; align-content: start; min-width: 0 }
+.decl3 h3 { margin: 0 }
+svg .vi { fill: var(--vio) }
 </style>
 
 <main class="wrap">
 
 <h1>aos 物件與元表</h1>
-<p class="sub">12-04 · 腦力激盪用 · 來源：<code>aos底下與元表-1204.md</code>（第 1～8 段）、fable 擬的 <code>framework.md</code>、<code>questions.md</code>、<code>diff-1203.md</code></p>
+<p class="sub">12-04 午 · 第 3 版 · 腦力激盪用 · 來源：<code>aos底下與元表-1204.md</code>（第 1～17 段）、fable 擬的 <code>framework.md</code>、<code>questions.md</code>、<code>diff-1203.md</code>、<code>kernel與proc第一版-1204.md</code>、<code>agent介面pseudo／簽章／規劃-1204.md</code>、原型 <code>proto9/experiments/kernel-first-1204/</code></p>
 
 <div class="lead">
 <p class="say">一個物件就是一個 table，<code>.aos</code> 是它的元表：純 aos 的物件把成員直接擺在身上（<code>X/procs_ctl</code>），普通資料夾只在 <code>.aos</code> 裡寫一段文字偏移；找東西先聽 <code>.aos</code>、再看物件、最後問 <code>.meta/index</code>；<code>.aos/decl</code> 是宣告檔。</p>
+<p class="say">第 3 版新加：call 一個資料夾只看 <code>.aos/.meta/call</code>；kernel 必須的只有 <code>exec</code>；名冊只有活著的；第一版只會「起」與「kill」（第 10 節）。agent 介面＝你 11-06 那個 <code>agent(llm, prompts, tools)</code> 的簽章，加上跑起來露出來的成員（第 11 節）。原型做出來，找到三個規格問題等你看（第 10 節末、第 8 節）。</p>
 <p class="sub">標記：<span class="b b-ok">✅ 定</span> 你裁定過的　<span class="b b-wait">⏸ 等你</span> 還開著的　<span class="b b-wait">⏸【擬】</span> fable 先挑的讀法，你沒點頭。第 8 節是給你丟想法的地方，第 9 節是外面怎麼做。</p>
+<p class="nav">跳到：<a href="#s7">7 已定</a><a href="#open">8 還開著的</a><a href="#research">9 外面怎麼做</a><a href="#s10">10 call、kernel、proc 第一版</a><a href="#bugs">10 末 原型發現的三個問題</a><a href="#s11">11 agent 介面</a></p>
 </div>
 
 <!-- ============ 1 疊層 ============ -->
@@ -287,7 +303,7 @@ svg .hda { fill: var(--accent) }
 <li><b>速度不是問題</b>（量的）：<code>stat</code> 在的檔 1.4 µs、不在的 2.7 µs；純的物件 ① 落空＋② 命中約 4 µs。起一支 sh 約 1.6 ms、Python 約 29 ms，差好幾百倍。</li>
 <li><b>純的物件 <code>.aos/agent</code>、<code>.aos/kernel</code> 可以不擺</b> <span class="b b-ok">✅ 定（題 2 甲）</span>：允許但不要求；擺了就要擺全（照 ① 的規則，擺了就以它為準）。</li>
 <li><b>「X 是不是 I」</b>：I 的必須成員照上面的順序都找得到，X 對你就是 I（鴨子型別）。想防撞名的人多看一眼 <code>.aos</code> 有沒有表態（<code>.aos/&lt;I&gt;</code> 在，或 <code>decl</code> 列了）。兩樣都沒有、只是剛好有個 <code>say</code> 檔，aos 的標準工具不把它當 agent <span class="b b-wait">⏸【擬】</span>。</li>
-<li><b>③ 問誰，看你要做什麼</b> <span class="b b-wait">⏸【擬】</span>：read（走到 m）問 <code>.meta/index</code>；write 一個還不在的 m（建）問 <code>.meta/newindex</code>；exec X 自己不經過查找，直接看 <code>.meta/call</code>。①② 的順序不因三個操作而變。</li>
+<li><b>③ 問誰，看你要做什麼</b> <span class="b b-wait">⏸【擬】</span>：read（走到 m）問 <code>.meta/index</code>；write 一個還不在的 m（建）問 <code>.meta/newindex</code>；exec X 自己不經過查找，直接看 <code>.meta/call</code>（這一半第 13 段定了：資料夾被 call 只看 <code>.aos/.meta/call</code>，見第 10 節）。①② 的順序不因三個操作而變。</li>
 <li>走一遍：
 <pre><code>找 agent 的 say
   X = ~/proj-a（普通）
@@ -483,6 +499,7 @@ svg .hda { fill: var(--accent) }
 <!-- ============ 6 proc kernel agent ============ -->
 <h2>6　aos proc、aos kernel、agent</h2>
 <p class="say">kernel 給 proc 一個 namespace；proc 是動態的、有 <code>ctl</code>、<code>state</code>；agent 是一種 proc，再多 <code>say</code>、<code>ask</code>、<code>listen</code>。</p>
+<p class="sub">這一節是上午的大方向。下午定的第一版（kernel 必須只有 <code>exec</code>、名冊只有活著的、只會起與 kill）在 <a href="#s10">第 10 節</a>；agent 介面攤開在 <a href="#s11">第 11 節</a>。</p>
 <figure>
 <svg viewBox="0 0 380 350" role="img" aria-label="外框 aos kernel，裡面是 namespace，namespace 裡有 aos proc（.aos/proc、ctl、state）與 agent（aos proc 再加 say ask listen，對外介面露給 aoslua）">
 <defs><marker id="m9a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="hd"/></marker></defs>
@@ -510,43 +527,65 @@ svg .hda { fill: var(--accent) }
 <div class="card okc"><h3>aos proc <span class="b b-ok">✅ 題 3 甲</span></h3>
 <p>「aos proc是動態的東西，與靜態的東西(普通檔案)相對…目前我的規劃是他有ctl/state可以用」（第 2 段）。是不是動態仍只看 <code>.aos/proc</code>；<code>ctl</code>、<code>state</code> 是 aos proc 介面的內容，不是 agent 才有。</p></div>
 <div class="card neu"><h3>aos kernel</h3>
-<p>「提供環境給aos proc運行的東西，最重要的就是namespace，其他的都隨意」（第 2 段）。純的 kernel 是 <code>K/exec</code>、<code>K/procs_ctl</code>、<code>K/procs/</code>；普通資料夾當 kernel 是 <code>K/.aos/kernel/…</code>。</p></div>
+<p>「提供環境給aos proc運行的東西，最重要的就是namespace，其他的都隨意」（第 2 段）。<span class="b b-ok">✅ 第 15 段</span> 必須的只有 <code>exec</code>；<code>procs/</code>、<code>procs_ctl</code>（<code>kill</code>、<code>add</code>）都是可選（第 10 節）。純的 kernel 擺在身上（<code>K/exec</code>），普通資料夾當 kernel 是 <code>K/.aos/kernel/…</code>。</p></div>
 <div class="card neu"><h3>agent</h3>
-<p>一段 pseudo code、一個持續的迴圈；內部哪種語言都行，「重點在於它要有abi...呃，反正就是暴露給aoslua的介面」（第 3 段）。那個介面就是一直在講的介面，簽章寫進 <code>.aos/decl</code>（格式 <span class="b b-wait">⏸</span>）。</p></div>
+<p>一段 pseudo code、一個持續的迴圈；內部哪種語言都行，「重點在於它要有abi...呃，反正就是暴露給aoslua的介面」（第 3 段）。那個介面就是一直在講的介面，簽章寫進 <code>.aos/decl</code>（格式 <span class="b b-wait">⏸</span>）。攤開的樣子見第 11 節。</p></div>
 </div>
 <details><summary>細節</summary>
 <ul>
-<li>題 3 甲的完整內容：aos proc 介面分兩級——有 <code>.aos/proc</code> 就算 aos proc；要進主架構再加 <code>ctl</code>（至少收 <code>stop</code>）與 <code>state</code>。agent 不再自己列這兩樣，改成「它是進了主架構的 aos proc」。之後任何 aos proc（kernel、別種服務）都用同一套。</li>
+<li>題 3 甲的完整內容：aos proc 介面分兩級——有 <code>.aos/proc</code> 就算 aos proc；要進主架構再加 <code>ctl</code> 與 <code>state</code>（12-03 寫的是 <code>ctl</code> 至少收 <code>stop</code>；下午的 proc 第一版改成「不規定 <code>ctl</code> 收哪些字」<span class="b b-wait">⏸【擬】</span>，停與繼續延後，見第 10 節；agent 自己照舊收 <code>stop</code>，見第 11 節）。agent 不再自己列這兩樣，改成「它是進了主架構的 aos proc」。之後任何 aos proc（kernel、別種服務）都用同一套。</li>
 <li><code>AOS_SELF</code>（12-03 定：「放著針對自己的ctl/state的地方」）指到的，就是自己這隻 proc 的直接形式（<code>$AOS_SELF/ctl</code>）。</li>
 <li>用三個操作看：<code>state.out</code> 是 read、<code>ctl</code> 是 exec、<code>ctl.in</code> 是 write。<code>state.out</code> 要不要從可選升成必須，之後再問。</li>
-<li>agent 那段迴圈在 <code>wf/user/advice/20261106.md</code>（<code>func agent(llm, prompts, tools)</code>）。</li>
+<li>agent 那段迴圈在 <code>wf/user/advice/20261106.md</code>（<code>func agent(llm, prompts, tools)</code>）；原文與整理後的主迴圈在第 11 節。</li>
 </ul>
 </details>
 
 <!-- ============ 7 已定 ============ -->
-<h2>7　已定</h2>
-<p class="say">今天你拍板了五件：<code>decl</code> 的角色、查找順序、純物件可不擺 <code>.aos/&lt;種類&gt;</code>、<code>ctl</code>／<code>state</code> 歸 aos proc、舊 <code>decl</code> 規則丟棄。</p>
+<h2 id="s7">7　已定</h2>
+<p class="say">上午你拍板五件（第 5、7 段）：<code>decl</code> 的角色、查找順序、純物件可不擺 <code>.aos/&lt;種類&gt;</code>、<code>ctl</code>／<code>state</code> 歸 aos proc、舊 <code>decl</code> 規則丟棄。下午又定五件（第 12、13、15、17 段）：直接 call 的算呼叫者的、資料夾只看 <code>.aos/.meta/call</code>、kernel 必須只有 <code>exec</code>、名冊只有活著的、被 <code>add</code> 就同意被 kill。</p>
 <figure>
-<svg viewBox="0 0 380 280" role="img" aria-label="今天八段話的時間軸：第 1 到 4 段是想法，第 5 段裁定 decl，第 6 段新想法 read write exec，第 7 段裁定題 1 2 3 與丟棄舊 decl，第 8 段說過去的會重寫">
-<line x1="40" y1="20" x2="40" y2="262" class="grid"/>
+<svg viewBox="0 0 380 572" role="img" aria-label="今天十七段話的時間軸：第 5、7、12、13、15、17 段是裁定，第 14 段把停與繼續延後，其餘是想法">
+<line x1="40" y1="20" x2="40" y2="558" class="grid"/>
 <circle cx="40" cy="24" r="6" class="bx"/>
 <text x="56" y="20" class="t">第 1～4 段　想法</text>
 <text x="56" y="38" class="m">兩種物件、vtable、七層、aoslua、decl 像什麼</text>
-<circle cx="40" cy="78" r="7" class="bxo"/>
-<text x="56" y="74" class="t ok">第 5 段　裁定</text>
-<text x="56" y="92" class="m">decl 當 meta 宣告檔，細節後續再設計</text>
-<circle cx="40" cy="132" r="6" class="bx"/>
-<text x="56" y="128" class="t">第 6 段　想法</text>
-<text x="56" y="146" class="m">read/write/exec ＝ get/set/call</text>
-<circle cx="40" cy="186" r="7" class="bxo"/>
-<text x="56" y="182" class="t ok">第 7 段　裁定</text>
-<text x="56" y="200" class="m">題 1、2、3 照推薦；舊 decl「在＝有」丟棄</text>
-<circle cx="40" cy="240" r="6" class="bx"/>
-<text x="56" y="236" class="t">第 8 段</text>
-<text x="56" y="254" class="m">過去的東西會整個重寫</text>
+<circle cx="40" cy="70" r="7" class="bxo"/>
+<text x="56" y="66" class="t ok">第 5 段　裁定</text>
+<text x="56" y="84" class="m">decl 當 meta 宣告檔，細節後續再設計</text>
+<circle cx="40" cy="116" r="6" class="bx"/>
+<text x="56" y="112" class="t">第 6 段　想法</text>
+<text x="56" y="130" class="m">read/write/exec ＝ get/set/call</text>
+<circle cx="40" cy="162" r="7" class="bxo"/>
+<text x="56" y="158" class="t ok">第 7 段　裁定</text>
+<text x="56" y="176" class="m">題 1、2、3 照推薦；舊 decl「在＝有」丟棄</text>
+<circle cx="40" cy="208" r="6" class="bx"/>
+<text x="56" y="204" class="t">第 8 段</text>
+<text x="56" y="222" class="m">過去的東西會整個重寫</text>
+<circle cx="40" cy="254" r="6" class="bx"/>
+<text x="56" y="250" class="t">第 9～11 段　想法</text>
+<text x="56" y="268" class="m">跑在「vm」上、kernel 一層疊一層；call 類似 fork</text>
+<circle cx="40" cy="300" r="7" class="bxo"/>
+<text x="56" y="296" class="t ok">第 12 段　裁定</text>
+<text x="56" y="314" class="m">直接 call 出來的算呼叫者的一部分</text>
+<circle cx="40" cy="346" r="7" class="bxo"/>
+<text x="56" y="342" class="t ok">第 13 段　裁定</text>
+<text x="56" y="360" class="m">資料夾被 call 只看 .aos/.meta/call</text>
+<circle cx="40" cy="392" r="7" class="bxw"/>
+<text x="56" y="388" class="t wt">第 14 段　延後</text>
+<text x="56" y="406" class="m">停與繼續是後續；「能起、能kill，就這樣」</text>
+<circle cx="40" cy="438" r="7" class="bxo"/>
+<text x="56" y="434" class="t ok">第 15 段　裁定</text>
+<text x="56" y="452" class="m">kernel 必須的只有 exec；搬走是遠期</text>
+<circle cx="40" cy="484" r="6" class="bx"/>
+<text x="56" y="480" class="t">第 16 段</text>
+<text x="56" y="498" class="m">派一隻去規劃 agent 介面（第 11 節）</text>
+<circle cx="40" cy="530" r="7" class="bxo"/>
+<text x="56" y="526" class="t ok">第 17 段　裁定</text>
+<text x="56" y="544" class="m">名冊只有活著的；被 add＝同意被 kill</text>
 </svg>
-<figcaption>圖 10：今天八段話裡，第 5、7 段是裁定。</figcaption>
+<figcaption>圖 10：今天十七段話裡，綠點是裁定（第 5、7、12、13、15、17 段），橘點是延後（第 14 段）。</figcaption>
 </figure>
+<h3>上午</h3>
 <ul class="done">
 <li><span class="b b-ok">✅ 第 5 段</span> <b><code>.aos/decl</code> 當 meta 宣告檔</b>，細節後續再設計。<span class="q">「對，那.aos/decl就當成meta宣告檔，細節後續再設計」</span></li>
 <li><span class="b b-ok">✅ 第 7 段・題 1 甲</span> <b>查找順序</b>：<code>X/.aos/&lt;介面&gt;</code> 有擺就聽它 → 沒擺看 <code>X/m</code> → 最後 <code>.meta/index</code>。<span class="q">「1,2,3按照推薦。」</span></li>
@@ -555,16 +594,33 @@ svg .hda { fill: var(--accent) }
 <li><span class="b b-ok">✅ 第 7 段</span> <b>舊的「<code>decl/xxx</code> 在＝宣稱有 xxx」丟棄</b>，<code>decl</code> 改格式。<span class="q">「或許會換成普通的json或一些其他東西去描述。」</span></li>
 <li><span class="b b-ok">✅ 照舊</span> <b><code>.aos/.meta</code> 的位置與八項名字</b>（12-03 第 7 段、11-26 定）；第 1 段再講一次：「.aos就是他的元表，而.aos/.meta就是傳統lua的元表行為」。</li>
 </ul>
+<h3>下午</h3>
+<ul class="done">
+<li><span class="b b-ok">✅ 第 12 段・題 1 甲</span> <b>直接 call 出來的，算呼叫者的一部分</b>，名冊不多一格；想被管就自己擺夾、再用 <code>procs_ctl add</code> 掛上去。<span class="q">「1.甲。的確，所以後續可以規劃額外介面，關於kernel的procs_ctl add，也就是掛一個proc給他管」</span></li>
+<li><span class="b b-ok">✅ 第 13 段・題 2 甲</span> <b>資料夾被 call，只看 <code>X/.aos/.meta/call</code></b>；沒有就不能 call，不退去找成員 <code>exec</code>。<span class="q">「然後資料夾怎麼被call，確實用甲比較好。」</span></li>
+<li><span class="b b-ok">✅ 第 15 段・題 4</span> <b>kernel 必須的只有 <code>exec</code>，其餘全部可選</b>（<code>procs/</code>、<code>procs_ctl</code> 的 <code>kill</code>／<code>add</code>、放進裡面的入口）。<span class="q">「題4這塊，我覺得必需的只有exec，剩餘的全部可選。」</span></li>
+<li><span class="b b-ok">✅ 第 17 段・第一版題 A 甲</span> <b>名冊只有活著的</b>：kill、自己結束、當掉，那一格都當場沒了；沒有 <code>forget</code>、沒有死掉的格、名冊不記結束碼與死因。取代 11-26「forget 才消失」、11-25 死因留表、12-03 規劃 6.6 的真夾留著。<span class="q">「我以為kill後就直接沒了，不需要forget」（第 15 段）→「A.甲。」（第 17 段）</span></li>
+<li><span class="b b-ok">✅ 第 17 段・第一版題 B 甲</span> <b>被 <code>add</code> 就是同意被 kill</b>；服從程度（11-25「自己宣告服從到哪」）延後。<span class="q">「另外也提供procs_ctl add，用於將具有aos proc介面的東西納入管理。」（第 13 段）→「B.甲。」（第 17 段）</span></li>
+</ul>
+<h3>延後（你說是後續的）</h3>
+<ul class="done reco">
+<li><span class="b b-wait">⏸ 延後</span> <b>停與繼續</b>（<code>stop</code>／<code>start</code>），要那隻自己有介面。<span class="q">「proc停不停、能不能操控他停或繼續、相關介面，這些都是後續的事情，想想看linux proc，普通人只要知道我能起、能kill，就這樣」（第 14 段）；「stop/start感覺也是需要那個掛著的proc具備相關介面」（第 15 段）</span></li>
+<li><span class="b b-wait">⏸ 延後</span> <b>再起</b>：停著的格再 call 一次就回來、<code>src</code>。原題 3（停下來的樹算不算可以再起的樹）沒裁，跟著延後。<span class="q">同上第 14 段。</span></li>
+<li><span class="b b-wait">⏸ 延後</span> <b>整棵搬走</b>：原始碼樹與跑起來的樹同一套佈局、抄走再起。<span class="q">「能把一切搬走，這是遠期目標，以後再規劃，反正大不了就規定相關介面。」（第 15 段）</span></li>
+</ul>
 <details><summary>細節</summary>
 <ul>
 <li>第 8 段：「然後過去的東西應該會整個重寫，所以2這塊其實不用擔心」——以前做的東西會重寫，這頁提到的現有路徑只當參考。</li>
 <li>12-03 的「五層」（元介面、schema、aos proc、agent、kernel）都還在，順序沒變；今天多了底下的循址、樹，和那條分界線。</li>
+<li>第 10 段修正了第 9 段的「一個aoslua樹想要運行，需要指定他跑在哪個kernel上」：不是先指定 kernel，而是 call 本身就「用自己頭上的kernel，自己所處的環境，起另一個proc」；要起在別的 kernel 上＝call 那個 kernel 的 <code>exec</code>（第 10 節）。</li>
+<li>第 17 段只回了題 A、題 B。第一版的小【擬】15 條還沒問；其中第 1 條（直接 call 出來又想被管的，自己擺夾再 <code>add</code>）是 eca-aos 照第 12、13 段的讀法，你沒有單獨回過。</li>
+<li>第 15 段那句「kill後就直接沒了」原本是看法，第 17 段選題 A 甲之後才成為條文。</li>
 </ul>
 </details>
 
 <!-- ============ 8 腦力激盪 ============ -->
 <h2 id="open">8　腦力激盪：還開著的</h2>
-<p class="say">大的剩四題（題 5、題 4 後半，加上調查帶出的 A、B），小的 11 條【擬】；每張卡都是 <span class="b b-wait">⏸ 等你</span>，直接回號碼或丟新想法都行。</p>
+<p class="say">上午留下的四題（題 5、題 4 後半，調查題 A、B）都還沒回；下午多了 agent 三題，和原型發現的三個規格問題（② 最大）。小【擬】：上午 11 條，下午 kernel 與 proc 15 條、agent 19 條。每張卡都是 <span class="b b-wait">⏸ 等你</span>，直接回號碼或丟新想法都行。</p>
 <div class="cards">
 
 <div class="card">
@@ -643,6 +699,7 @@ svg .hda { fill: var(--accent) }
 <div class="card">
 <h3>調查題 A　namespace 要不要從可選升成 kernel 的必須 <span class="b b-wait">⏸ 等你</span></h3>
 <p>你第 2 段說 kernel「最重要的就是namespace，其他的都隨意」；12-03 第 12 題定的必須只有 <code>exec</code>，namespace 只是可選的宣告檔 <code>decl/ns</code>，內容還沒定。</p>
+<p class="sub"><b>下午的話可能已經回答了這題</b> <span class="b b-wait">⏸【擬】讀法</span>：第 15 段「我覺得必需的只有exec，剩餘的全部可選」讀起來就是甲。這張卡是第 15 段之前寫的；你點頭就收掉，「ns 長什麼樣」照舊留著。</p>
 <ul class="opt">
 <li class="rec"><b>甲（fable 的看法）</b>必須仍只有 <code>exec</code>；沒有 <code>decl/ns</code> 就讀成「跟我自己的環境一樣」。<br><span class="sub">後果：12-03 第 12 題不動，簡單的 kernel 不寫 ns 也算 kernel；「最重要」留在講法上，規格上仍可選。fable 自己說「這是使用者的概念，不是我能定的」。</span></li>
 <li><b>乙</b>升成必須：每個 kernel 都要有一份 ns。<br><span class="sub">後果（options.md kernel 方向乙的代價）：最合「最重要的就是 namespace」；要定格式、要寫一支把文字翻成 bwrap／unshare 參數的程式；pid、net 這些不是名字，只能寫成 <code>mech</code> 行；「實際的 ns」要從 <code>mountinfo</code> 轉，跨 PID namespace 會遇到 12-03 第 9 題同樣的問題。</span></li>
@@ -677,6 +734,72 @@ mech cgroup memory.max=2G</code></pre>
 </table></div>
 <p>再加一行「我照哪幾份 schema」（像 C 的 <code>#include</code>）：寫 <code>aos/proc</code>、<code>aos/agent</code>，標準成員不用一個個抄。跟小【擬】1～3 是同一件事的細部。</p>
 </details>
+</div>
+
+<div class="card alert">
+<h3>原型發現的三個規格問題 <span class="b b-no">要你看</span> <span class="b b-wait">⏸ 等你</span></h3>
+<p>照第一版做原型（<code>proto9/experiments/kernel-first-1204/</code>）才碰到的，規格沒改、等你。<b>② 最大。</b>圖與細節在 <a href="#bugs">第 10 節末</a>。</p>
+<ol>
+<li><b>殭屍還走得進去。</b>行程結束了、父親還沒收的那一小段，<code>.aos/proc</code> 還走得進去；「走得進去＝活著」要補一句「而且不是殭屍」。</li>
+<li><b><span class="big">kill 一個 kernel，它底下的變孤兒，格還被刪。</span></b>它們還活著，卻不在任何名冊上、沒有 <code>AOS_SELF</code>，只能用 Linux 的 <code>kill &lt;PID&gt;</code> 收。</li>
+<li><b>kernel 死了以後，往它的 <code>procs_ctl</code> 寫會卡住</b>，不回來。</li>
+</ol>
+<details><summary>原型 README 寫的可能方向（都不是推薦）</summary>
+<ul>
+<li>①：讀的人多看一眼 <code>/proc/&lt;PID&gt;/stat</code> 的狀態不是 <code>Z</code>；kernel 自己用 pidfd 不受影響。規則可能要寫成「走得進去、而且不是殭屍」。</li>
+<li>②：kernel 起的一律開 cgroup（或至少 process group）一起收；或 kill 一個 kernel 時先收它的名冊。「要使用者定」。</li>
+<li>③：寫的人先看 kernel 那格的 <code>.aos/proc</code>，或用不擋的方式開。</li>
+</ul>
+</details>
+</div>
+
+<div class="card">
+<h3>agent 題 1　一輪做到一半有人插話，或兩個人同時說話 <span class="b b-wait">⏸ 等你</span></h3>
+<p>話什麼時候進去、回答算誰的。它決定 <code>ask</code> 回的是什麼，第一版就要先選一種；你的 pseudo code 跟 agent-sock-1202 現在的做法不同。</p>
+<ul class="opt">
+<li class="rec"><b>甲（推薦）</b>照你 pseudo code 的順序：新的話先待著；手上的工具做完、下一次問模型之前加進去。同一輪收進來的幾句共用一個最後的回答。<br><span class="sub">後果：迴圈就是你寫的那樣，不用加條件；插話馬上有效，可以中途改方向。代價：兩個人的話會混進同一個回答（試過：兩個 <code>ask</code> 拿到一模一樣的字）。</span></li>
+<li><b>乙</b>排隊：一輪做完才收下一句（agent-sock-1202 現況）。<br><span class="sub">後果：一句一答，回答乾淨。代價：插話要等手上那一輪整個做完，想改方向只能先取消；迴圈第 14 行多一個條件。</span></li>
+<li><b>丙</b>兩種都留：<code>say</code> 是插話（甲）、<code>ask</code> 是排隊等自己那一輪（乙）。<br><span class="sub">後果：兩種需要都顧到。代價：迴圈要分兩個口收話，<code>say</code> 與 <code>ask</code> 不再只差「等不等」。</span></li>
+</ul>
+<details><summary>判準</summary>
+<p>你要「中途能改方向」→ 甲。你要「一句一答、別人的話不會混進我的回答」→ 乙。兩個都常用到 → 丙。</p>
+</details>
+</div>
+
+<div class="card">
+<h3>agent 題 2　<code>prompts</code> 跑起來之後怎麼露給別人 <span class="b b-wait">⏸ 等你</span></h3>
+<p>12-02 你說「我是希望都先不要寫檔啦」；今天第 9 段說跑起來的 proc 也是一棵可訪問的樹，11-06 說 prompts「可以在外部或內部增加或減少東西」。兩句對不上。</p>
+<ul class="opt">
+<li class="rec"><b>甲（推薦）</b>介面只說「<code>prompts</code> 可讀可寫」；預設對話在記憶體，<code>prompts</code> 是一支執行的工具（執行就印；帶參數可以加、刪、換）。想攤成一則一檔的 agent 自己那樣做。<br><span class="sub">後果：12-02 的話不動。代價：<code>cat</code>、<code>ls</code> 看不到對話；「是樹上的節點」只成立一半。</span></li>
+<li><b>乙</b><code>prompts/</code> 一律是真的夾、一則一檔，放記憶體檔案系統。<br><span class="sub">後果：<code>cat</code>、<code>ls</code>、<code>rm</code> 就能看與改。代價：12-02 那句要讀成「不寫硬碟」；每句話多幾次檔案動作；別人趁迴圈在等模型時改掉，會接不上。</span></li>
+<li><b>丙</b>第一版不對外；等「記憶體也能循址」做出來再露。<br><span class="sub">後果：最少。代價：第一版看不到對話，壓縮只能它自己做。</span></li>
+</ul>
+<details><summary>判準與 fable 沒把握的地方</summary>
+<p>外面的人要不要直接看、直接改對話。要、不介意檔案動作 → 乙；要看但不想寫檔 → 甲；現在不需要 → 丙。</p>
+<p>fable 自己說：你今天的話比較像乙；推薦甲只是因為乙要動一句你定過的話，這該由你決定。試驗走的是乙（真的檔）。</p>
+</details>
+</div>
+
+<div class="card">
+<h3>agent 題 3　call 一個 agent 的夾，是什麼意思 <span class="b b-wait">⏸ 等你</span></h3>
+<p>資料夾被 call 只看 <code>.aos/.meta/call</code>（已定）。agent 有兩種夾（原始碼的、活著的），你也寫過兩個函數（一直跑的 <code>agent</code>、丟一句話拿回答的 <code>one_round</code>）。</p>
+<ul class="opt">
+<li class="rec"><b>甲（推薦）</b>call 原始碼夾＝<code>agent(llm, prompts, tools)</code>：起一隻，跑到被停為止。call 活著的夾＝<code>ask</code>＝<code>one_round</code>（可選，那隻自己擺一個連結）。<br><span class="sub">後果：另一隻 agent 直接就是一支工具，把它的夾連進 <code>tools/</code> 就好（試過）。代價：call 原始碼夾會一直卡著呼叫者；同一個字對兩種夾是兩件事。</span></li>
+<li><b>乙</b>call 原始碼夾時帶一句話＝起來、做一輪、印回答、結束；不帶才是常駐。<br><span class="sub">後果：最像普通函數，寫腳本方便。代價：同一個入口兩種行為；每次重新起一隻，沒有記憶。</span></li>
+<li><b>丙</b>活著的夾不給 call，只能用它的 <code>say</code>／<code>ask</code>。<br><span class="sub">後果：規則最少。代價：agent 當工具時，<code>tools/</code> 裡要另外擺一支轉接的小程式。</span></li>
+</ul>
+<details><summary>判準</summary>
+<p>你要不要「另一隻 agent 直接就是一支工具」。要 → 甲。甲與乙不互斥（可以都要）。</p>
+</details>
+</div>
+
+<div class="card">
+<h3>下午新增的小【擬】：34 條 <span class="b b-wait">⏸ 等你</span></h3>
+<p class="sub">fable 先挑的，照推薦走就好，不對再說號碼。這頁不展開。</p>
+<ul>
+<li><b>kernel 與 proc 15 條</b>：<code>kernel與proc第一版待定-1204.md</code> 第 2 節（五批、三條一批）。第 1 條（直接 call 出來又想被管的，自己擺夾再 <code>add</code>）你還沒單獨回過。</li>
+<li><b>agent 19 條</b>：<code>agent介面規劃-1204.md</code> 第 8 節（七批）。</li>
+</ul>
 </div>
 
 <div class="card blank">
@@ -898,8 +1021,8 @@ mech cgroup memory.max=2G</code></pre>
 <p class="say">fable 對三個介面各推一個方向，都還沒問你。</p>
 <ul class="done reco">
 <li><span class="b b-wait">⏸【擬】proc</span> <b><code>.aos/proc</code> 照舊是連結；<code>ctl</code>（執行，有退出碼）、<code>state</code>（讀的檔）升成 proc 層的標準名字，擺在 <code>AOS_SELF</code> 上。</b><span class="q">跟題 3 甲同方向；<code>state</code> 是 tmpfs 上一變就整份換的普通檔，不起程式就讀得到。</span></li>
-<li><span class="b b-wait">⏸【擬】kernel</span> <b>必須仍只有 <code>exec</code>；<code>decl/ns</code> 寫成 Plan 9 式一行一道、可重放的文字；每隻底下的 proc 有一份同格式的實際 ns，可以 diff。</b><span class="q">namespace 要不要升成必須，見第 8 節「調查題 A」。</span></li>
-<li><span class="b b-wait">⏸【擬】agent</span> <b>補 meta 宣告檔，每個成員標 get／set／call 與簽章；照 <code>func agent(llm, prompts, tools)</code> 攤開的樣子留作 aoslua 那一面以後的方向。</b><span class="q">寫法見第 8 節「調查題 B」。</span></li>
+<li><span class="b b-wait">⏸【擬】kernel</span> <b>必須仍只有 <code>exec</code>（這一半第 15 段定了 <span class="b b-ok">✅</span>）；<code>decl/ns</code> 寫成 Plan 9 式一行一道、可重放的文字；每隻底下的 proc 有一份同格式的實際 ns，可以 diff。</b><span class="q">namespace 要不要升成必須，見第 8 節「調查題 A」。</span></li>
+<li><span class="b b-wait">⏸【擬】agent</span> <b>補 meta 宣告檔，每個成員標 get／set／call 與簽章；照 <code>func agent(llm, prompts, tools)</code> 攤開的樣子留作 aoslua 那一面以後的方向。</b><span class="q">寫法見第 8 節「調查題 B」；照 <code>agent(llm, prompts, tools)</code> 攤開的樣子下午已經擬了，見第 11 節。</span></li>
 </ul>
 <details><summary>細節</summary>
 <ul>
@@ -917,6 +1040,684 @@ mech cgroup memory.max=2G</code></pre>
 </ul>
 </details>
 
-<p class="foot">12-04 · 只讀素材寫成，沒有改 repo。除了標 ✅ 的，都是 fable 的【擬】或還開著的題。</p>
+<!-- ============ 10 call kernel proc 第一版 ============ -->
+<h2 id="s10">10　call 與第一版的 kernel、proc</h2>
+<p class="say">第一版只有兩個動作：起、kill。起＝call 那個東西，或 call 某個 kernel 的 <code>exec</code>；kill＝寫那個 kernel 的 <code>procs_ctl</code>。名冊只有活著的；結束碼只回給起它的那次 call。</p>
+<p class="sub">「普通人只要知道我能起、能kill，就這樣」（第 14 段）。來源：<code>kernel與proc第一版-1204.md</code>（fable 第 3 版）；除了標 ✅ 的都是 <span class="b b-wait">⏸【擬】</span>。</p>
+
+<h3>10.1　call 的分派</h3>
+<figure>
+<svg viewBox="0 0 380 596" role="img" aria-label="call X 先看 X 是什麼：普通可執行檔就 exec；資料夾只看 .aos/.meta/call，沒有就不能 call；其他東西隨意，第一版不能 call；不可執行或不存在回 126、127。下方：call 類似 fork，用自己頭上的 kernel、自己所處的環境起另一個 proc">
+<defs><marker id="m13a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="hd"/></marker>
+<marker id="m13b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="hda"/></marker></defs>
+<rect x="10" y="6" width="200" height="32" rx="16" class="bx"/>
+<text x="110" y="27" text-anchor="middle" class="t">call X：X 是什麼？</text>
+<line x1="20" y1="38" x2="20" y2="311" class="ln"/>
+<line x1="20" y1="83" x2="30" y2="83" class="ln"/>
+<line x1="20" y1="159" x2="30" y2="159" class="ln"/>
+<line x1="20" y1="235" x2="30" y2="235" class="ln"/>
+<line x1="20" y1="311" x2="30" y2="311" class="ln"/>
+<rect x="30" y="50" width="150" height="66" rx="8" class="bx"/>
+<text x="40" y="72" class="t">普通檔案</text>
+<text x="40" y="92" class="m">可以執行</text>
+<line x1="180" y1="83" x2="198" y2="83" class="lna" marker-end="url(#m13b)"/>
+<rect x="200" y="50" width="174" height="66" rx="8" class="bxo"/>
+<text x="210" y="70" class="t">exec（就是跑它）</text>
+<text x="210" y="88" class="m">Linux 的 fork＋execve</text>
+<text x="210" y="106" class="m ok">✅ 定（第 10 段）</text>
+<rect x="30" y="126" width="150" height="66" rx="8" class="bx"/>
+<text x="40" y="148" class="t">資料夾</text>
+<text x="40" y="168" class="m">call X 自己不經過查找</text>
+<line x1="180" y1="159" x2="198" y2="159" class="lna" marker-end="url(#m13b)"/>
+<rect x="200" y="126" width="174" height="66" rx="8" class="bxo"/>
+<text x="210" y="146" class="t mono">.aos/.meta/call</text>
+<text x="210" y="164" class="m">只看它；沒有就不能 call</text>
+<text x="210" y="182" class="m ok">✅ 定（第 13 段）</text>
+<rect x="30" y="202" width="150" height="66" rx="8" class="bx"/>
+<text x="40" y="222" class="t">其他東西</text>
+<text x="40" y="240" class="m">socket、具名管道</text>
+<text x="40" y="258" class="m">json、記憶體</text>
+<line x1="180" y1="235" x2="198" y2="235" class="lna" marker-end="url(#m13b)"/>
+<rect x="200" y="202" width="174" height="66" rx="8" class="bxw"/>
+<text x="210" y="222" class="t">隨意</text>
+<text x="210" y="240" class="m">第一版：不能 call</text>
+<text x="210" y="258" class="m wt">⏸【擬】（第 10、11 段）</text>
+<rect x="30" y="278" width="150" height="66" rx="8" class="bx"/>
+<text x="40" y="298" class="t">不可執行</text>
+<text x="40" y="316" class="m">沒入口、不存在</text>
+<line x1="180" y1="311" x2="198" y2="311" class="lna" marker-end="url(#m13b)"/>
+<rect x="200" y="278" width="174" height="66" rx="8" class="bxw"/>
+<text x="210" y="298" class="t">退出碼 126／127</text>
+<text x="210" y="316" class="m">126＝找到但不能 call</text>
+<text x="210" y="334" class="m wt">⏸【擬】</text>
+
+<rect x="6" y="362" width="368" height="200" rx="10" class="bxa"/>
+<text x="18" y="384" class="tb">call ＝ 類似 fork（第 10 段）</text>
+<rect x="20" y="396" width="340" height="30" rx="6" class="bg0"/>
+<text x="190" y="416" text-anchor="middle" class="t">頭上的 kernel（同一個環境）</text>
+<line x1="95" y1="426" x2="95" y2="446" class="ln dash"/>
+<line x1="285" y1="426" x2="285" y2="446" class="ln dash"/>
+<rect x="30" y="446" width="130" height="40" rx="8" class="bx"/>
+<text x="95" y="471" text-anchor="middle" class="t">呼叫者 proc</text>
+<line x1="160" y1="466" x2="216" y2="466" class="lna" marker-end="url(#m13b)"/>
+<text x="188" y="459" text-anchor="middle" class="m ac">call</text>
+<rect x="220" y="446" width="130" height="40" rx="8" class="bx"/>
+<text x="285" y="471" text-anchor="middle" class="t">另一個 proc</text>
+<text x="20" y="508" class="m">繼承：namespace、cgroup、權限、環境變數、</text>
+<text x="20" y="526" class="m">cwd、stdin／stdout／stderr（AOS_SELF 不算數）</text>
+<text x="20" y="546" class="m">回來：stdout＋退出碼；預設同步，不等就加 &amp;</text>
+<text x="190" y="584" text-anchor="middle" class="t ac">「用自己頭上的kernel，自己所處的環境，起另一個proc」</text>
+</svg>
+<figcaption>圖 13：上半是分派（綠框已定、橘框是【擬】）；下半是 call 本身：在同一個 kernel、同一個環境裡多起一個 proc。Linux 的 fork 本來就給這些，kernel 不用做事。</figcaption>
+</figure>
+<details><summary>細節</summary>
+<ul>
+<li><b>call <code>X/m</code></b>：先照已定的查找順序（第 3 節）找到 <code>m</code> 在哪，再照上圖分派。call <code>X</code> 自己不經過查找。</li>
+<li><b>算誰的</b> <span class="b b-ok">✅ 第 12 段</span>：直接 call 出來的算呼叫者的一部分，名冊不多一格。</li>
+<li><b>起在別的 kernel 上</b>＝call 那個 kernel 的 <code>exec</code>，它本身是一次普通的 call。<b>root</b>＝呼叫者在 aos 外面那次 call 起出來的，頭上是 Linux。</li>
+<li>call 資料夾要一支認得 <code>.meta/call</code> 的小工具（普通程式對資料夾 exec 只會失敗）；原型裡就是 <code>aos-call</code>。<span class="b b-wait">⏸【擬】12</span></li>
+<li>原話第 11 段：「這很特別，也就是aoslua中的call，他會有不同行為，如果物件是所謂的檔案系統的東西，那他就是起proc，如果是普通的其他東西，那搞不好就是別的」。</li>
+</ul>
+</details>
+
+<h3>10.2　一棵跑起來的樹</h3>
+<p class="say">名冊的格只有兩種來源：kernel 用 <code>exec</code> 起的（真夾，也是那隻的 <code>AOS_SELF</code>）、<code>add</code> 進來的（一個連結）。直接 call 出來的不在名冊上。</p>
+<figure>
+<svg viewBox="0 0 380 540" role="img" aria-label="root kernel 的名冊裡有 k1，是 root 起的真夾；k1 的名冊裡有 alice，是 k1 起的真夾；alice 直接 call 的 rg 算 alice 的一部分、不在名冊；helper 是 add 進來的連結，指到它自己在外面的夾">
+<defs><marker id="m14a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="hda"/></marker></defs>
+<text x="8" y="16" class="m">人在殼裡（aos 外面）call ~/src/rootk</text>
+<rect x="6" y="26" width="368" height="378" rx="10" class="bxa"/>
+<text x="18" y="48" class="tb mono">$AOS_ROOT/</text>
+<text x="120" y="48" class="m">root：頭上是 Linux</text>
+<text x="18" y="68" class="m mono">.aos/proc　exec　procs_ctl</text>
+<text x="18" y="88" class="m mono">procs/</text>
+<rect x="20" y="96" width="346" height="296" rx="8" class="bxo"/>
+<text x="32" y="118" class="tb mono">k1/</text>
+<text x="70" y="118" class="m ok">真夾：root 用 exec 起的</text>
+<text x="32" y="138" class="m">＝k1 的 AOS_SELF；.aos/proc 由 root 擺</text>
+<text x="32" y="158" class="m mono">ctl　state　exec　procs_ctl</text>
+<text x="32" y="178" class="m mono">procs/</text>
+<rect x="34" y="188" width="318" height="104" rx="8" class="bxo"/>
+<text x="46" y="210" class="tb mono">alice/</text>
+<text x="104" y="210" class="m ok">真夾：k1 起的</text>
+<text x="46" y="230" class="m mono">.aos/proc　ctl　state　say　ask…</text>
+<rect x="46" y="240" width="294" height="44" rx="6" class="bx dash"/>
+<text x="56" y="258" class="m">rg：alice 直接 call 的，算 alice 的一部分</text>
+<text x="56" y="276" class="m">不是格；名冊上沒有它</text>
+<rect x="34" y="302" width="318" height="80" rx="8" class="bxa dash"/>
+<text x="46" y="324" class="tb mono ac">helper →</text>
+<text x="46" y="344" class="m mono">/run/user/1000/helper-4410/</text>
+<text x="46" y="366" class="m">add 進來的：只是一個連結，它的夾在外面</text>
+<rect x="10" y="418" width="16" height="12" rx="2" class="bxo"/>
+<text x="34" y="429" class="m">kernel 用 exec 起的：真夾</text>
+<rect x="10" y="440" width="16" height="12" rx="2" class="bxa dash"/>
+<text x="34" y="451" class="m">add 進來的：一個連結</text>
+<rect x="10" y="462" width="16" height="12" rx="2" class="bx dash"/>
+<text x="34" y="473" class="m">直接 call 的：不在任何名冊上</text>
+<text x="8" y="504" class="t">kill alice 之後：alice 那格不見；</text>
+<text x="8" y="524" class="t">rg、helper 照活（k1 沒開 cgroup 的話）</text>
+</svg>
+<figcaption>圖 14：來源第 5 節那棵。綠框是 kernel 起的真夾；藍虛框是 <code>add</code> 進來的連結；灰虛框是直接 call 出來的，不在名冊上。</figcaption>
+</figure>
+<details><summary>來源第 5 節原樣</summary>
+<pre><code>人在殼裡（aos 外面）
+└ call ~/src/rootk                    → root。頭上＝Linux；自己擺 .aos/proc
+  └ root： $AOS_ROOT/exec ~/src/sandbox → k1。進 root 的名冊
+    └ k1： 自己的 exec ~/src/agent      → alice。進 k1 的名冊
+      ├ alice 直接 call /usr/bin/rg     → 算 alice 的一部分，不在名冊
+      └ alice 直接 call ~/src/agent     → 副手。它自己擺夾、add 之後，名冊多一格 helper
+
+$AOS_ROOT/
+├── .aos/proc -&gt; /proc/4100           root 自己擺
+├── exec                              必須
+├── procs_ctl                         可選：kill、add
+└── procs/
+    └── k1/                           真夾（root 起的）＝k1 的 $AOS_SELF
+        ├── .aos/proc -&gt; /proc/4200   root 擺
+        ├── ctl  state                k1 自己答
+        ├── exec  procs_ctl
+        └── procs/
+            ├── alice/                真夾（k1 起的）：.aos/proc、ctl、state、say、ask…
+            └── helper -&gt; /run/user/1000/helper-4410/    add 進來的：一個連結</code></pre>
+<p><code>echo "kill alice" &gt; $AOS_ROOT/procs/k1/procs_ctl</code> 之後：<code>procs/alice</code> 不見了。<code>rg</code> 與 <code>helper</code> 還活著（k1 沒開 cgroup 的話）；<code>helper</code> 那格還在，因為它自己還活著。</p>
+<ul>
+<li><b><code>add</code> 推到底</b> <span class="b b-wait">⏸【擬】</span>：確認 <code>&lt;路徑&gt;/.aos/proc</code> 走得進去、名字沒被活著的佔走，然後在 <code>procs/</code> 放一個連結。只收路徑，不收單獨一個 PID。</li>
+<li><b>add 不換環境</b>：一隻 proc 在哪些 kernel 上，起之前就定好（proto9 第 22 條，定）。名冊上的不一定跑在這個 kernel 的環境裡。</li>
+<li><b>kill 靠 <code>.aos/proc</code> 的 PID，不靠它的 <code>ctl</code></b>：卡住也收得掉。只收得到那一支；它直接 call 出來的，沒有 cgroup 圈著就留下來（試過）。</li>
+<li><code>exec</code> 起的進不進名冊、叫什麼由那個 kernel 定（proto9 第 18 條，定）；建議進、名字 kernel 取 <span class="b b-wait">⏸【擬】7</span>。「幾乎算是語法糖」fable 讀成「在 kernel 的環境裡 call，再放進名冊」兩步合一步。</li>
+</ul>
+</details>
+
+<h3>10.3　kernel 與 proc 介面各有什麼</h3>
+<figure>
+<svg viewBox="0 0 380 580" role="img" aria-label="kernel：exec 必須，第 15 段定；可選四樣是 procs 名冊、procs_ctl kill、procs_ctl add、放進裡面的入口。aos proc 第一版三樣：.aos/proc 必須，ctl 與 state 進主架構才要；拿掉 status、forget、死掉的格；延後 src、stop、start">
+<text x="8" y="18" class="tb">kernel</text>
+<rect x="8" y="28" width="364" height="76" rx="8" class="bxo"/>
+<text x="20" y="52" class="tb mono">exec</text>
+<text x="62" y="52" class="t ok">✅ 必須，只有它（第 15 段定）</text>
+<text x="20" y="72" class="m">call 它＝在它給的環境裡起一個東西</text>
+<text x="20" y="92" class="m">「必需的只有exec，剩餘的全部可選」</text>
+<text x="8" y="124" class="m">可選四樣（沒有也算 kernel）</text>
+<rect x="8" y="132" width="177" height="72" rx="8" class="bx dash"/>
+<text x="18" y="152" class="t mono">procs/</text>
+<text x="18" y="172" class="m">名冊：只列活著的</text>
+<text x="18" y="192" class="m">沒有→ 用 ps、/proc</text>
+<rect x="195" y="132" width="177" height="72" rx="8" class="bx dash"/>
+<text x="205" y="152" class="t mono">procs_ctl kill</text>
+<text x="205" y="172" class="m">kill &lt;名&gt;：送 SIGKILL</text>
+<text x="205" y="192" class="m">沒有→ Linux kill &lt;PID&gt;</text>
+<rect x="8" y="212" width="177" height="72" rx="8" class="bx dash"/>
+<text x="18" y="232" class="t mono">procs_ctl add</text>
+<text x="18" y="252" class="m">放一個連結進名冊</text>
+<text x="18" y="272" class="m">沒有→ 名冊只有自己起的</text>
+<rect x="195" y="212" width="177" height="72" rx="8" class="bx dash"/>
+<text x="205" y="232" class="t mono">/.aos/kernel/…</text>
+<text x="205" y="252" class="m">給裡面的 proc 用的入口</text>
+<text x="205" y="272" class="m">沒有→ 只能直接 call</text>
+<text x="8" y="304" class="m">procs_ctl 第一版只收 kill、add 兩個字；不再收 exec</text>
+<text x="8" y="336" class="tb">aos proc 第一版：三樣</text>
+<rect x="8" y="346" width="364" height="50" rx="8" class="bxo"/>
+<text x="20" y="366" class="t mono">.aos/proc → /proc/&lt;PID&gt;</text>
+<text x="362" y="366" text-anchor="end" class="m ok">必須</text>
+<text x="20" y="386" class="m">K 起的由 K 擺；其他的自己擺</text>
+<rect x="8" y="404" width="364" height="50" rx="8" class="bx"/>
+<text x="20" y="424" class="t mono">ctl</text>
+<text x="362" y="424" text-anchor="end" class="m">進主架構才要</text>
+<text x="20" y="444" class="m">自己擺；第一版不規定收哪些字</text>
+<rect x="8" y="462" width="364" height="50" rx="8" class="bx"/>
+<text x="20" y="482" class="t mono">state</text>
+<text x="362" y="482" text-anchor="end" class="m">進主架構才要</text>
+<text x="20" y="502" class="m">自己擺；名稱: 值，一行一個</text>
+<rect x="8" y="520" width="364" height="52" rx="8" class="bxn dash"/>
+<text x="20" y="541" class="t no">拿掉：status、forget、死掉的格</text>
+<text x="20" y="561" class="m">延後：src、stop／start（第 14、15 段）</text>
+</svg>
+<figcaption>圖 15：kernel 只有 <code>exec</code> 是必須（綠框，已定），其餘虛框全部可選；proc 第一版剩三樣，第 2 版加的 <code>status</code> 拿掉。可選四樣的內容與 proc 這三樣的分級細節是 <span class="b b-wait">⏸【擬】</span>，必須的那幾樣是已定的。</figcaption>
+</figure>
+<details><summary>細節</summary>
+<ul>
+<li><code>.aos/proc</code> 必須：12-03 定（動態只看它）。<code>ctl</code>、<code>state</code> 歸 aos proc：12-04 第 7 段定。<code>AOS_SELF</code>、<code>AOS_NAME</code>、<code>AOS_NAME_PID</code>：K 起、有格的才有（12-03 定：誰起它誰設）。<code>.aos/decl</code>、<code>.aos/.meta/call</code> 可選。</li>
+<li><code>status</code> 為什麼拿掉：它記的名字就是格的名字、PID 在 <code>.aos/proc</code>、活著沒就是格在不在，結束碼不記。<code>src</code> 延後：它是為「再起、搬走」準備的。</li>
+<li>只有 <code>.aos/proc</code>、沒有 <code>ctl</code>／<code>state</code> 的也可以被 add，後果是只能被 kill <span class="b b-wait">⏸【擬】15</span>。</li>
+<li><code>procs_ctl</code> 一行一道、寫進去不等（11-25 定）。</li>
+</ul>
+</details>
+
+<h3>10.4　名冊只有活著的</h3>
+<p class="say"><span class="b b-ok">✅ 第 17 段・題 A 甲</span> 一格的 <code>.aos/proc</code> 走不進去，就等於沒有這一格。kill、自己結束、當掉，那一格都當場沒了；沒有 <code>forget</code>。</p>
+<figure>
+<svg viewBox="0 0 380 420" role="img" aria-label="四種情況：kill 名字，kernel 當場整格拿掉；自己結束，kernel 拿掉，它起的靠 Linux 通知、add 的等 pidfd；當掉，同上；kernel 自己死了，沒人清、格留著，讀的人看 .aos/proc。規則：.aos/proc 走不進去等於沒有這一格">
+<rect x="0" y="0" width="380" height="28" rx="4" class="bg0"/>
+<text x="8" y="19" class="tb">情況</text>
+<text x="175" y="19" text-anchor="middle" class="tb">那一格</text>
+<text x="246" y="19" class="tb">誰發現</text>
+<line x1="110" y1="28" x2="110" y2="284" class="grid"/><line x1="240" y1="28" x2="240" y2="284" class="grid"/>
+<line x1="0" y1="92" x2="380" y2="92" class="grid"/><line x1="0" y1="156" x2="380" y2="156" class="grid"/><line x1="0" y1="220" x2="380" y2="220" class="grid"/><line x1="0" y1="284" x2="380" y2="284" class="grid"/>
+<text x="8" y="56" class="t mono">kill &lt;名&gt;</text>
+<text x="175" y="56" text-anchor="middle" class="t ok">當場整格拿掉</text>
+<text x="175" y="76" text-anchor="middle" class="m">kill 成了＝格不見</text>
+<text x="246" y="56" class="t">kernel</text>
+<text x="8" y="120" class="t">自己結束</text>
+<text x="175" y="120" text-anchor="middle" class="t ok">當場拿掉</text>
+<text x="246" y="112" class="t">kernel</text>
+<text x="246" y="130" class="m">K 起的：Linux 通知</text>
+<text x="246" y="148" class="m">add 的：等 pidfd</text>
+<text x="8" y="184" class="t">當掉</text>
+<text x="175" y="184" text-anchor="middle" class="t ok">當場拿掉</text>
+<text x="246" y="184" class="t">kernel（同上）</text>
+<text x="8" y="244" class="t">kernel</text>
+<text x="8" y="262" class="t">自己死了</text>
+<text x="175" y="244" text-anchor="middle" class="t no">沒人清</text>
+<text x="175" y="262" text-anchor="middle" class="t no">格留著</text>
+<text x="246" y="244" class="t no">沒有人</text>
+<text x="246" y="262" class="m">讀的人看 .aos/proc</text>
+<rect x="6" y="300" width="368" height="80" rx="8" class="bxo"/>
+<text x="18" y="322" class="t">規則：.aos/proc 走不進去＝沒有這一格</text>
+<text x="18" y="342" class="m">kernel 死了、忙不過來時，這句還是對的</text>
+<text x="18" y="364" class="m wt">⚠ 殭屍時還走得進去（原型發現，問題 ①）</text>
+<text x="8" y="404" class="m">沒有 forget、沒有死掉的格、名冊不記結束碼</text>
+</svg>
+<figcaption>圖 16：四種情況。前三種 kernel 會當場清；kernel 自己死了沒人清，但讀的人照 <code>.aos/proc</code> 判還是對的（試過）。所以規則寫成「以 <code>.aos/proc</code> 為準」，不寫成「kernel 保證會清」。</figcaption>
+</figure>
+<div class="lead">
+<p><b>結束碼只回給起它的那次 call。</b>背景起的（<code>K/exec X &amp;</code>）也一樣，<code>wait</code> 拿得到（試過：kill 之後呼叫者拿到 137，名冊上什麼都沒留）；起的人不等就走了，結束碼就沒了，跟 Linux 一樣。add 進來的，kernel 本來就拿不到（Linux 只把結束碼給真正的父親）。</p>
+</div>
+<details><summary>細節</summary>
+<ul>
+<li>起不來的沒有格，呼叫者拿到退出碼：125（kernel 自己失敗）／126／127 <span class="b b-wait">⏸【擬】5</span>。</li>
+<li>K 起的那一格是真夾，也是那隻的 <code>AOS_SELF</code>；整格拿掉時，它寫在裡面的東西一起沒了。要留的放別處（11-25 定的詞 persists；怎麼擺是後續）。</li>
+<li>想留死因的 kernel 可以自己寫 log，是它的事，不進介面。</li>
+<li>PID 會被重用：K 在 add 當下拿一個 pidfd，之後 kill 與「它死了沒」都用它（實作，不是介面）。</li>
+</ul>
+</details>
+
+<h3>10.5　可以親手試</h3>
+<div class="try">
+<p class="say">原型在 repo 的 <code>proto9/experiments/kernel-first-1204/</code>：<code>aos-call</code>（call 的分派）、<code>aos-kernel</code>（最小的 kernel，Python 標準庫）、<code>aos-kexec</code>（<code>K/exec</code> 的本體）。<code>python3 tests/run.py</code> 43 項全過（eca-aos 重跑過）。</p>
+<div class="tbl"><table class="mini">
+<tr><th>量什麼</th><th>大約</th></tr>
+<tr><td><code>aos-call true</code></td><td>36 ms（貴在起 Python）</td></tr>
+<tr><td><code>K/exec true</code></td><td>76～89 ms（起兩次 Python）</td></tr>
+<tr><td>寫 <code>kill &lt;名&gt;</code> 到那格不見</td><td>各次跑的中位數約 1～12 ms</td></tr>
+</table></div>
+<p class="sub">kernel 自己做事是 1 ms 等級；要快就把 <code>aos-call</code>、<code>aos-kexec</code> 換成 C 或 sh。</p>
+<details><summary>兩分鐘試一遍（照抄就能跑）</summary>
+<p class="sub">bash 或 zsh；kernel 說的話會印在同一個終端。從 repo 根目錄開始。</p>
+<pre><code>cd proto9/experiments/kernel-first-1204
+R=/tmp/aos-try/R
+./aos-kernel $R &amp;                              # 1. 起 root kernel
+ls -A $R                                       #    .aos  .exec.sock  exec  procs  procs_ctl
+$R/exec samples/good-proc &amp;                    # 2. exec 一隻（背景等它）
+ls $R/procs                                    # 3. good-proc
+cat $R/procs/good-proc/state                   #    它自己擺的 state
+echo "kill good-proc" &gt; $R/procs_ctl           # 4. kill：那格當場不見；背景那次 call 結束，退出碼 137
+ls $R/procs                                    #    （空的）
+samples/self-placed /tmp/aos-try/bob &amp;         # 5. 一支沒人起的 proc，自己擺夾
+echo "add bob /tmp/aos-try/bob" &gt; $R/procs_ctl #    add 進名冊
+ls -l $R/procs                                 #    bob -&gt; /tmp/aos-try/bob
+echo "kill bob" &gt; $R/procs_ctl                 #    一樣 kill 得到
+ls $R/procs; ls -A /tmp/aos-try/bob            #    名冊空了；bob 自己的夾還在（.aos/proc 斷了）
+kill %1; rm -rf /tmp/aos-try                   # 6. 收：停 root kernel、刪掉</code></pre>
+<p>想再試疊一層（在第 6 步之前）：</p>
+<pre><code>$R/exec samples/k1 &amp;                           # k1＝一個資料夾，入口連到 aos-kernel
+$R/procs/k1/exec samples/agent hello &amp;         # 在 k1 裡起 agent
+ls $R/procs/k1/procs; cat $R/procs/k1/procs/agent/state
+echo "kill agent" &gt; $R/procs/k1/procs_ctl      # 先收裡面的
+echo "kill k1" &gt; $R/procs_ctl                  # 再收 k1（順序反過來，agent 會變孤兒，見下）</code></pre>
+</details>
+<details><summary>數字從哪來</summary>
+<p>上表是 eca-aos 重跑時量的。原型 README 自己記的（12-04 公司這台 WSL2，最後一版連跑五次，各自的中位數）：直接跑 <code>/bin/true</code> 1.0～4.1 ms、<code>aos-call true</code> 32～40 ms、<code>K/exec true</code> 70～85 ms、寫 kill 到那格不見約 1.3～1.6 ms（單次最大 3～11 ms）。這台 <code>python3 -c pass</code> 約 20～40 ms。</p>
+</details>
+</div>
+
+<h3 id="bugs">10.6　原型做出來才發現的三個規格問題</h3>
+<p class="say">三個都沒改規格、等你。② 最大。</p>
+<div class="cards">
+<div class="card alert">
+<h3>① 殭屍還走得進去 <span class="b b-wait">⏸ 等你</span></h3>
+<p>行程結束了、父親還沒收（<code>wait</code>）的那一小段，<code>/proc/&lt;PID&gt;</code> 還在，<code>.aos/proc</code> 還走得進去。「走得進去＝活著」要補一句「<b>而且不是殭屍</b>」。</p>
+<p class="sub">例：add 進來的 bob 被 kill 之後，起它的殼還沒 <code>wait</code> 的那段時間。kernel 自己用 pidfd 不受影響；讀的人要多看一眼 <code>/proc/&lt;PID&gt;/stat</code> 的狀態不是 <code>Z</code>。</p>
+</div>
+<div class="card alert">
+<h3><span class="big">② kill 一個 kernel，底下的變孤兒，格還被刪</span> <span class="b b-no">最大</span> <span class="b b-wait">⏸ 等你</span></h3>
+<p>「kill 只收那一支」加上「K 起的整格拿掉」，疊在 kernel 上：<code>kill k1</code> 只殺 k1，k1 起的 agent 還活著（試過），但 agent 的格在 <code>procs/k1/procs/agent</code>，跟著 k1 那格被 root 刪掉——<b>活著、卻不在任何名冊上</b>、沒有 <code>AOS_SELF</code>，只能用 Linux 的 <code>kill &lt;PID&gt;</code> 收。</p>
+<p class="sub">原型 README 列的方向：kernel 起的一律開 cgroup（或至少 process group）一起收；或 kill 一個 kernel 時先收它的名冊。</p>
+</div>
+<div class="card alert">
+<h3>③ kernel 死了以後，寫它的 <code>procs_ctl</code> 會卡住 <span class="b b-wait">⏸ 等你</span></h3>
+<p><code>procs_ctl</code> 是具名管道，沒人讀，<code>echo … &gt; procs_ctl</code> 就停在 open 不回來。「kernel 死了，讀的人看 <code>.aos/proc</code> 還是判得對」對讀成立；對寫不成立。</p>
+<p class="sub">原型 README：寫的人要先看 kernel 那格的 <code>.aos/proc</code>，或用不擋的方式開。</p>
+</div>
+</div>
+<details><summary>另外兩個小的（README 第 4、5 條）</summary>
+<ul>
+<li>「起不來＝沒有格」原型只做到「幾 ms 內就沒了」；要一格都不出現，kernel 得自己先判一次 126／127，等於把 <code>aos-call</code> 的判斷抄一份。</li>
+<li>規格說被 call 的繼承呼叫者的一切；<code>K/exec</code> 是「在 K 的環境裡 call」，哪些跟 K、哪些跟呼叫者，規格沒寫（原型挑了：環境變數跟 K、cwd 與 stdin／stdout／stderr 跟呼叫者）。</li>
+</ul>
+</details>
+
+<!-- ============ 11 agent 介面 ============ -->
+<h2 id="s11">11　agent 介面：從 pseudo code 到簽章</h2>
+<p class="say">agent 介面＝你 11-06 那個函數的簽章 <code>agent(llm, prompts, tools)</code>，加上它跑起來之後露出來的成員。起一隻＝call 它的原始碼夾；對它說話＝<code>say</code>（必須，12-03 定）；要答案＝<code>ask</code>；<code>ctl</code>、<code>state</code> 從 aos proc 來。主迴圈一行都不碰 kernel。</p>
+<p class="sub">照你第 16 段「先設計pseudo code，然後提取函數簽章，再來規劃相關的」。來源：<code>agent介面pseudo-1204.md</code>、<code>agent介面簽章-1204.md</code>、<code>agent介面規劃-1204.md</code>（fable 擬）；除了逐字原話與標 ✅ 的，都是 <span class="b b-wait">⏸【擬】</span>。</p>
+
+<h3>11.1　你寫過的，和整理後的主迴圈</h3>
+<p>11-06（<code>wf/user/advice/20261106.md</code>）原文：</p>
+<blockquote>
+<p>然後是忘記誰說的(應該是andrew karpathy)，agent就是一個函數。我覺得他觸摸到了本質，而我要替他進一步闡述。agent作爲函數，其pseudo code應如下：</p>
+<pre><code>func agent(llm, prompts, tools):
+    while 1:
+        if has_tool_call:
+            do_tool &amp; break
+        elif has_prompt:
+            add_prompt &amp; break</code></pre>
+<p>大約如此，其中的llm就是大語言模型的api呼叫，而prompts則是一個[]string，可以在外部或內部增加或減少東西，至於tools，那就是一些丟進去的外部函數。假如沒有tools，那這個agent函數只能針對[]string做增減，但有了tools，那根據丟給他的東西，這個函數就可以做到任何事。</p>
+</blockquote>
+<p>fable 照它整理成 aoslua 的樣子（粒度二：帶工具與歷史、有自己的夾 <code>self</code>＝<code>$AOS_SELF</code>）。右邊標這一行碰樹用的是哪種操作：<span class="op-get"><b>get</b></span>　<span class="op-set"><b>set</b></span>　<span class="op-call"><b>call</b></span>　<span class="op-no">—＝只在記憶體裡</span>。</p>
+<div class="loopwrap" role="region" aria-label="aoslua 主迴圈 35 行，右邊標 get、set、call" tabindex="0"><div class="loop">
+<span> 1  function agent(llm, prompts, tools)</span><span class="tg op-no">—</span>
+<span> 2    local self  = aos.self          -- 自己的夾</span><span class="tg"><span class="op-get">get</span></span>
+<span> 3    local calls = {}                -- 模型上次說要叫、還沒做的工具</span><span class="tg op-no">—</span>
+<span> 4    local batch = {}                -- 這一輪收進來、還在等回答的那幾句的編號</span><span class="tg op-no">—</span>
+<span> 5    local fresh = false             -- prompts 裡有沒有模型還沒看過的</span><span class="tg op-no">—</span>
+<span> 6    while not self.stop do</span><span class="tg"><span class="op-get">get</span></span>
+<span> 7      local id = next(self.inbox)</span><span class="tg"><span class="op-get">get</span></span>
+<span> 8      if #calls &gt; 0 then                                   -- has_tool_call</span><span class="tg op-no">—</span>
+<span> 9        local c = table.remove(calls, 1)</span><span class="tg op-no">—</span>
+<span>10        self.state = {stage = "tool", tool = c.name}</span><span class="tg"><span class="op-set">set</span></span>
+<span>11        local out, code = tools[c.name](c.args)            -- do_tool</span><span class="tg"><span class="op-get">get</span>＋<span class="op-call">call</span> <span class="op-no">工具</span></span>
+<span>12        prompts[#prompts + 1] = tool_msg(c, out, code)</span><span class="tg"><span class="op-get">get</span>＋<span class="op-set">set</span></span>
+<span>13        fresh = true</span><span class="tg op-no">—</span>
+<span>14      elseif id then                                       -- has_prompt</span><span class="tg op-no">—</span>
+<span>15        prompts[#prompts + 1] = user_msg(self.inbox[id])   -- add_prompt</span><span class="tg"><span class="op-get">get</span>＋<span class="op-set">set</span></span>
+<span>16        self.inbox[id] = nil</span><span class="tg"><span class="op-set">set（刪）</span></span>
+<span>17        batch[#batch + 1] = id</span><span class="tg op-no">—</span>
+<span>18        fresh = true</span><span class="tg op-no">—</span>
+<span>19      elseif fresh then                                    -- 我補的：問模型</span><span class="tg op-no">—</span>
+<span>20        self.state = {stage = "thinking"}</span><span class="tg"><span class="op-set">set</span></span>
+<span>21        local reply, code = llm(prompts, tools)</span><span class="tg"><span class="op-call">call</span> <span class="op-no">模型</span></span>
+<span>22        local msg = reply_msg(reply, code)                 -- 沒問成時是一則「這一輪沒有回答」</span><span class="tg op-no">—</span>
+<span>23        prompts[#prompts + 1] = msg</span><span class="tg"><span class="op-get">get</span>＋<span class="op-set">set</span></span>
+<span>24        calls = msg.tool_calls or {}</span><span class="tg op-no">—</span>
+<span>25        fresh = false</span><span class="tg op-no">—</span>
+<span>26        if #calls == 0 then                                -- final_msg</span><span class="tg op-no">—</span>
+<span>27          for _, i in ipairs(batch) do self.answers[i] = msg.text end</span><span class="tg"><span class="op-set">set</span></span>
+<span>28          batch = {}</span><span class="tg op-no">—</span>
+<span>29        end</span><span class="tg op-no">—</span>
+<span>30      else                                                 -- 沒事</span><span class="tg op-no">—</span>
+<span>31        self.state = {stage = "idle"}</span><span class="tg"><span class="op-set">set</span></span>
+<span>32        wait(self.inbox)</span><span class="tg"><span class="op-get">get（會等）</span></span>
+<span>33      end</span><span class="tg op-no">—</span>
+<span>34    end</span><span class="tg op-no">—</span>
+<span>35  end</span><span class="tg op-no">—</span>
+</div></div>
+<figure>
+<svg viewBox="0 0 380 460" role="img" aria-label="主迴圈一圈四選一：一、有還沒做的工具呼叫就做一個工具；二、否則有新的話就加進 prompts；三、否則 prompts 有模型沒看過的就問模型，這是 fable 補的；四、都沒有就睡到有人說話。做完一件就回到迴圈頂">
+<defs><marker id="m17a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="hd"/></marker>
+<marker id="m17b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="hda"/></marker></defs>
+<rect x="10" y="6" width="200" height="34" rx="17" class="bxa"/>
+<text x="110" y="28" text-anchor="middle" class="t mono">while not self.stop</text>
+<text x="290" y="16" text-anchor="middle" class="m ac">回到迴圈頂</text>
+<path d="M368,328 L368,23 L214,23" class="lna" marker-end="url(#m17b)"/>
+<line x1="100" y1="40" x2="100" y2="58" class="ln" marker-end="url(#m17a)"/>
+<rect x="10" y="60" width="180" height="56" rx="8" class="bx"/>
+<text x="20" y="82" class="t">① 有還沒做的工具呼叫？</text>
+<text x="20" y="104" class="m"><tspan class="mono">has_tool_call</tspan>（原文）</text>
+<line x1="190" y1="88" x2="214" y2="88" class="lna" marker-end="url(#m17b)"/>
+<text x="203" y="82" text-anchor="middle" class="m ac">是</text>
+<rect x="216" y="60" width="140" height="56" rx="8" class="bxa"/>
+<text x="226" y="82" class="t">做一個工具</text>
+<text x="226" y="104" class="m">第 8～13 行</text>
+<line x1="356" y1="88" x2="368" y2="88" class="lna"/>
+<line x1="100" y1="116" x2="100" y2="138" class="ln" marker-end="url(#m17a)"/>
+<text x="108" y="132" class="m">否</text>
+<rect x="10" y="140" width="180" height="56" rx="8" class="bx"/>
+<text x="20" y="162" class="t">② 有新的話？</text>
+<text x="20" y="184" class="m"><tspan class="mono">has_prompt</tspan>（原文）</text>
+<line x1="190" y1="168" x2="214" y2="168" class="lna" marker-end="url(#m17b)"/>
+<text x="203" y="162" text-anchor="middle" class="m ac">是</text>
+<rect x="216" y="140" width="140" height="56" rx="8" class="bxa"/>
+<text x="226" y="162" class="t">話加進 <tspan class="mono">prompts</tspan></text>
+<text x="226" y="184" class="m">第 14～18 行</text>
+<line x1="356" y1="168" x2="368" y2="168" class="lna"/>
+<line x1="100" y1="196" x2="100" y2="218" class="ln" marker-end="url(#m17a)"/>
+<text x="108" y="212" class="m">否</text>
+<rect x="10" y="220" width="180" height="56" rx="8" class="bxw"/>
+<text x="20" y="242" class="t">③ 有模型沒看過的？</text>
+<text x="20" y="264" class="m wt">fable 補的 ⏸【擬】</text>
+<line x1="190" y1="248" x2="214" y2="248" class="lna" marker-end="url(#m17b)"/>
+<text x="203" y="242" text-anchor="middle" class="m ac">是</text>
+<rect x="216" y="220" width="140" height="56" rx="8" class="bxa"/>
+<text x="226" y="242" class="t">問模型一次</text>
+<text x="226" y="264" class="m">第 19～29 行</text>
+<line x1="356" y1="248" x2="368" y2="248" class="lna"/>
+<line x1="100" y1="276" x2="100" y2="298" class="ln" marker-end="url(#m17a)"/>
+<text x="108" y="292" class="m">否</text>
+<rect x="10" y="300" width="180" height="56" rx="8" class="bx"/>
+<text x="20" y="322" class="t">④ 都沒有</text>
+<text x="20" y="344" class="m">沒事</text>
+<line x1="190" y1="328" x2="214" y2="328" class="lna" marker-end="url(#m17b)"/>
+<rect x="216" y="300" width="140" height="56" rx="8" class="bxa"/>
+<text x="226" y="322" class="t">睡到有人說話</text>
+<text x="226" y="344" class="m">第 30～32 行</text>
+<line x1="356" y1="328" x2="368" y2="328" class="lna"/>
+<text x="10" y="384" class="t">一圈只做一件事，做完回到迴圈頂</text>
+<text x="10" y="404" class="m">（<tspan class="mono">&amp; break</tspan> 這樣讀是 ⏸【擬】）</text>
+<text x="10" y="428" class="m">主迴圈沒有一行碰 kernel；</text>
+<text x="10" y="446" class="m">插話落在「工具做完、下次問模型前」（題 1）</text>
+</svg>
+<figcaption>圖 17：一圈四選一。①② 和它們的先後是你 11-06 原文的；③「問模型」原文沒寫，fable 補的；④ 睡＝會卡住的 get，不加第四種操作。</figcaption>
+</figure>
+<details><summary>細節</summary>
+<ul>
+<li><b>你寫過兩段，剛好是兩個函數</b>：10-27 的 <code>one_round(endpoint, prompt, tools)</code>（丟一句話、拿最後的回答）與 11-06 的 <code>func agent(llm, prompts, tools)</code>（一直跑的迴圈）。以 11-06 為主幹；10-27 那段變成對外的 <code>ask</code>。</li>
+<li><b>整段只用三種操作</b>：get（讀自己的成員）、set（寫自己的成員）、call（叫模型、叫工具）。call 本來就是「用自己頭上的 kernel、自己所處的環境」起另一個 proc，所以 kernel 自動跟著來。</li>
+<li><b>只有兩種情況才點名 kernel</b>，都是把第 11 行換寫法：工具要關起來跑（<code>K.exec(tool, args)</code>）、要起一隻名冊上有自己一格的同級 agent（<code>kernel.exec(另一棵原始碼)</code>）。都是選配。</li>
+<li><b>八種邊緣狀況</b>（起動、收尾、壓縮、被打斷、工具失敗、模型不回、插話、兩人同時說）都只是「多一個分支」或「某一行退出碼不是 0」，不用改迴圈的形狀。迴圈自己做不到的只有「被打斷」：卡在等模型或工具時，要有人從外面殺掉它正在等的那個小孩。逐項在 pseudo 那份第 4 節。</li>
+<li>還有一個更小的粒度一（13 行）：沒有夾、靠 stdin 收話、stdout 交回答，就是把 10-27 的 <code>one_round</code> 包在「讀下一句」裡。</li>
+<li>兩段 pseudo code 都有能跑的版本（Lua 5.4 加一個 78 行的墊片，假模型 28 行 bash），在公司機暫存夾 <code>~/.aos/scratch/ideas-1204/agent/demo/</code>，跑一次約 4 秒；沒有量效能。</li>
+</ul>
+</details>
+
+<h3>11.2　簽章：兩個方向</h3>
+<p class="say">別人對 agent 用的（對外）12 個、agent 用到別人的（依賴）10 個；必須的很少——對外只有「起得來」與 <code>say</code>，依賴只有模型、自己的記憶、收話的口、交回答的口。</p>
+<figure>
+<svg viewBox="0 0 380 488" role="img" aria-label="上半：別人對 agent 用的 12 個，必須的是 call 原始碼夾與 say，進主架構才必須的是 state、ctl stop、.aos/proc、.aos/decl，其餘可選；中間是 agent(llm, prompts, tools)；下半：agent 用到別人的 10 個，必須的是 llm、prompts、收話的口、交回答的口">
+<defs><marker id="m18a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="hd"/></marker></defs>
+<text x="8" y="18" class="tb">別人對 agent 用的（對外，12）</text>
+<rect x="8" y="28" width="116" height="30" rx="6" class="bxo"/>
+<text x="66" y="48" text-anchor="middle" class="t">call S（起）</text>
+<rect x="132" y="28" width="116" height="30" rx="6" class="bxo"/>
+<text x="190" y="48" text-anchor="middle" class="t mono">say</text>
+<rect x="256" y="28" width="116" height="30" rx="6" class="bx"/>
+<text x="314" y="48" text-anchor="middle" class="t mono">ask</text>
+<rect x="8" y="64" width="116" height="30" rx="6" class="bx"/>
+<text x="66" y="84" text-anchor="middle" class="t">call P（＝ask）</text>
+<rect x="132" y="64" width="116" height="30" rx="6" class="bx"/>
+<text x="190" y="84" text-anchor="middle" class="t mono">listen</text>
+<rect x="256" y="64" width="116" height="30" rx="6" class="bx"/>
+<text x="314" y="84" text-anchor="middle" class="t mono">prompts</text>
+<rect x="8" y="100" width="116" height="30" rx="6" class="bx"/>
+<text x="66" y="120" text-anchor="middle" class="t mono">tools</text>
+<rect x="132" y="100" width="116" height="30" rx="6" class="bx"/>
+<text x="190" y="120" text-anchor="middle" class="t mono">llm</text>
+<rect x="256" y="100" width="116" height="30" rx="6" class="bxa"/>
+<text x="314" y="120" text-anchor="middle" class="t mono">state</text>
+<rect x="8" y="136" width="116" height="30" rx="6" class="bxa"/>
+<text x="66" y="156" text-anchor="middle" class="t mono">ctl stop</text>
+<rect x="132" y="136" width="116" height="30" rx="6" class="bxa"/>
+<text x="190" y="156" text-anchor="middle" class="t mono">.aos/proc</text>
+<rect x="256" y="136" width="116" height="30" rx="6" class="bxa"/>
+<text x="314" y="156" text-anchor="middle" class="t mono">.aos/decl</text>
+<line x1="190" y1="166" x2="190" y2="180" class="ln" marker-end="url(#m18a)"/>
+<rect x="50" y="182" width="280" height="44" rx="8" class="bxa"/>
+<text x="190" y="210" text-anchor="middle" class="tb mono">agent(llm, prompts, tools)</text>
+<line x1="190" y1="226" x2="190" y2="242" class="ln" marker-end="url(#m18a)"/>
+<text x="8" y="262" class="tb">agent 用到別人的（依賴，10）</text>
+<rect x="8" y="272" width="116" height="30" rx="6" class="bxo"/>
+<text x="66" y="292" text-anchor="middle" class="t mono">llm(…)</text>
+<rect x="132" y="272" width="116" height="30" rx="6" class="bxo"/>
+<text x="190" y="292" text-anchor="middle" class="t mono">prompts</text>
+<rect x="256" y="272" width="116" height="30" rx="6" class="bxo"/>
+<text x="314" y="292" text-anchor="middle" class="t">收話的口</text>
+<rect x="8" y="308" width="116" height="30" rx="6" class="bxo"/>
+<text x="66" y="328" text-anchor="middle" class="t">交回答的口</text>
+<rect x="132" y="308" width="116" height="30" rx="6" class="bx"/>
+<text x="190" y="328" text-anchor="middle" class="t mono">tools.NAME(…)</text>
+<rect x="256" y="308" width="116" height="30" rx="6" class="bx"/>
+<text x="314" y="328" text-anchor="middle" class="t mono" style="font-size:11px">tools/.aos/decl</text>
+<rect x="8" y="344" width="116" height="30" rx="6" class="bx"/>
+<text x="66" y="364" text-anchor="middle" class="t mono">AOS_SELF</text>
+<rect x="132" y="344" width="116" height="30" rx="6" class="bx"/>
+<text x="190" y="364" text-anchor="middle" class="t">cwd 工作區</text>
+<rect x="256" y="344" width="116" height="30" rx="6" class="bx"/>
+<text x="314" y="364" text-anchor="middle" class="t">kernel 的 exec</text>
+<rect x="8" y="380" width="116" height="30" rx="6" class="bx"/>
+<text x="66" y="400" text-anchor="middle" class="t">Linux（等、殺）</text>
+<rect x="8" y="430" width="16" height="12" rx="2" class="bxo"/>
+<text x="30" y="441" class="m">必須</text>
+<rect x="80" y="430" width="16" height="12" rx="2" class="bxa"/>
+<text x="102" y="441" class="m">進主架構才要</text>
+<rect x="200" y="430" width="16" height="12" rx="2" class="bx"/>
+<text x="222" y="441" class="m">可選或環境給</text>
+<text x="8" y="474" class="m">依賴裡必須的：模型、自己的記憶、收話的口、交回答的口</text>
+</svg>
+<figcaption>圖 18：上半是別人對它用的，下半是它要別人給的。綠框必須；藍框是要進主架構才必須（12-03 定的那幾樣）；灰框可選。<code>llm</code>、<code>prompts</code>、<code>tools</code> 兩邊都有：同一個東西，對外露、自己也用。</figcaption>
+</figure>
+<details><summary>每個簽章的參數與回傳</summary>
+<div class="tbl"><table class="full">
+<thead><tr><th>成員</th><th>操作</th><th>參數 → 回傳</th><th>必須／可選</th></tr></thead>
+<tbody>
+<tr><td data-h="成員">call <code>S</code>（原始碼夾）</td><td data-h="操作">call</td><td data-h="參數 → 回傳"><code>(llm?, prompts?, tools?)</code>，三個都可不給 → 跑到被停為止；0＝被客氣地停</td><td data-h="必須／可選">起得來的必須：<code>S/.aos/.meta/call</code> 要在（✅ 第 13 段）</td></tr>
+<tr><td data-h="成員"><code>say</code></td><td data-h="操作">call</td><td data-h="參數 → 回傳"><code>(text)</code> → 這一句的編號；0 收下了（不是做完了）、2 用法錯、3 沒在跑</td><td data-h="必須／可選">必須（✅ 12-03 第 4 題）</td></tr>
+<tr><td data-h="成員"><code>ask</code></td><td data-h="操作">call</td><td data-h="參數 → 回傳"><code>(text)</code> → 這句話落進去那一輪的最後回答；0 有、1 這一輪沒有回答、3 沒在跑、4 還沒回答就結束了</td><td data-h="必須／可選">可選</td></tr>
+<tr><td data-h="成員">call <code>P</code>（活著的夾）</td><td data-h="操作">call</td><td data-h="參數 → 回傳">同 <code>ask</code></td><td data-h="必須／可選">可選（題 3）</td></tr>
+<tr><td data-h="成員"><code>listen</code></td><td data-h="操作">call</td><td data-h="參數 → 回傳"><code>(id)</code> → 那一句的最後回答；還沒有就等</td><td data-h="必須／可選">可選</td></tr>
+<tr><td data-h="成員"><code>prompts</code>、<code>tools</code>、<code>llm</code></td><td data-h="操作">get、set（<code>tools</code> 還有 call）</td><td data-h="參數 → 回傳">就是三個參數：現在的對話、現在的工具、現在的模型入口</td><td data-h="必須／可選">對外可選；當依賴時 <code>llm</code>、<code>prompts</code> 必須</td></tr>
+<tr><td data-h="成員"><code>state</code></td><td data-h="操作">get</td><td data-h="參數 → 回傳">「名稱: 值」；<code>aos_name</code>、<code>aos_pid</code>，agent 加 <code>stage</code>、<code>queue</code></td><td data-h="必須／可選">進主架構必須（12-03）；歸 aos proc（✅ 第 7 段）</td></tr>
+<tr><td data-h="成員"><code>ctl</code></td><td data-h="操作">call</td><td data-h="參數 → 回傳"><code>stop</code>：做完手上這一步就結束；agent 加 <code>cancel</code>（可選）</td><td data-h="必須／可選"><code>stop</code> 進主架構必須（12-03）</td></tr>
+<tr><td data-h="成員"><code>.aos/proc</code>、<code>.aos/decl</code></td><td data-h="操作">get</td><td data-h="參數 → 回傳">活著才走得進去；名字、一句說明、有哪些成員</td><td data-h="必須／可選">進主架構必須（12-03）；decl 格式待定</td></tr>
+<tr><td data-h="成員">依賴 <code>llm</code></td><td data-h="操作">call</td><td data-h="參數 → 回傳"><code>(prompts, tools)</code> → 一段字＋零到多個工具呼叫；非 0＝沒問成，stderr 是原因</td><td data-h="必須／可選">必須</td></tr>
+<tr><td data-h="成員">依賴 <code>tools.NAME</code></td><td data-h="操作">call</td><td data-h="參數 → 回傳"><code>(args)</code> → stdout 給模型看；非 0＝失敗</td><td data-h="必須／可選">可選（「假如沒有tools…只能針對[]string做增減」）</td></tr>
+<tr><td data-h="成員">依賴 收話的口、交回答的口</td><td data-h="操作">get（會等）、set</td><td data-h="參數 → 回傳">粒度二是 <code>inbox</code>、<code>answers</code>；粒度一是 stdin、stdout</td><td data-h="必須／可選">必須</td></tr>
+<tr><td data-h="成員">依賴 <code>AOS_SELF</code>、cwd、kernel 的 <code>exec</code>、Linux</td><td data-h="操作">—</td><td data-h="參數 → 回傳">環境給的；kernel 的 <code>exec</code> 只有「關起來跑」「起同級的一隻」才用</td><td data-h="必須／可選">可選或環境給</td></tr>
+</tbody></table></div>
+<ul>
+<li><b>呼叫慣例（你說的 ABI）</b>全是 unix 本來就有的：參數走命令列，長的走 stdin；回傳值是 stdout；成敗是退出碼（126、127 同第 10 節）；參數是一張 table 就傳它的路徑，不能循址的攤成 JSON 走 stdin。</li>
+<li><code>say</code> 與 <code>ask</code> 的差別就是你兩段 pseudo code 的差別：<code>say</code> 只做 <code>add_prompt</code>；<code>ask</code> 是整個 <code>one_round</code>。</li>
+<li><b>順帶發現</b>：模型每次被問都要拿一份「有哪些工具、各收什麼」的清單，那份清單就是 <code>tools/.aos/decl</code>。宣告檔不只給人看，agent 每一圈都在用。加一支工具＝往 <code>tools/</code> 放一個可執行的東西＋在它的宣告檔補一段。</li>
+</ul>
+</details>
+
+<h3>11.3　原始碼樹與跑起來的樹同形</h3>
+<p class="say">兩邊都有 <code>llm</code>、<code>prompts</code>、<code>tools</code>：原始碼那邊是預設值，活著那邊是現在用的。活著的多 <code>.aos/proc</code>、<code>say</code>、<code>ask</code>、<code>state</code>、<code>ctl</code>。</p>
+<figure>
+<svg viewBox="0 0 380 380" role="img" aria-label="左邊原始碼夾 S：.aos/.meta/call 入口、.aos/decl、llm、prompts、tools；右邊跑起來的夾 P：.aos/.meta/call 連到 ask、.aos/decl 連回 S 的、llm、prompts、tools，另外多 .aos/proc、say、ask、state、ctl；工作區 W 的 .aos/agent/use 指到 P">
+<defs><marker id="m19a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="hda"/></marker></defs>
+<rect x="6" y="6" width="180" height="194" rx="10" class="bx"/>
+<text x="16" y="28" class="tb mono">S/</text>
+<text x="40" y="28" class="m">原始碼（靜態）</text>
+<text x="16" y="46" class="m">預設值</text>
+<rect x="194" y="6" width="180" height="300" rx="10" class="bxa"/>
+<text x="204" y="28" class="tb mono">P/</text>
+<text x="228" y="28" class="m">跑起來（$AOS_SELF）</text>
+<text x="204" y="46" class="m">現在用的</text>
+<text x="16" y="72" class="t mono">.aos/.meta/call</text>
+<text x="204" y="72" class="m mono">.aos/.meta/call → ask</text>
+<text x="16" y="98" class="t mono">.aos/decl</text>
+<text x="204" y="98" class="m mono">.aos/decl → S 的那份</text>
+<rect x="10" y="108" width="360" height="86" rx="6" class="grid dash"/>
+<text x="16" y="128" class="t mono ac">llm</text>
+<text x="204" y="128" class="t mono ac">llm → S/llm</text>
+<text x="16" y="154" class="t mono ac">prompts/</text>
+<text x="204" y="154" class="t mono ac">prompts</text>
+<text x="16" y="180" class="t mono ac">tools/</text>
+<text x="204" y="180" class="t mono ac">tools → S/tools</text>
+<text x="16" y="218" class="m">原始碼樹裡沒有：</text>
+<text x="16" y="236" class="m">跑在哪個 kernel、夾放哪</text>
+<text x="16" y="254" class="m">（繼承來的，或開格的人給）</text>
+<text x="204" y="218" class="m ok">活著才多的</text>
+<text x="204" y="242" class="t mono">.aos/proc</text>
+<text x="204" y="268" class="t mono">say　ask</text>
+<text x="204" y="294" class="t mono">state　ctl</text>
+<rect x="6" y="322" width="250" height="48" rx="8" class="bx"/>
+<text x="16" y="342" class="t mono">W/.aos/agent/use → P</text>
+<text x="16" y="361" class="m">工作區只佔 .aos 一個名字</text>
+<path d="M256,346 L284,346 L284,310" class="lna" marker-end="url(#m19a)"/>
+</svg>
+<figcaption>圖 19：虛線框裡那三個就是 <code>agent(llm, prompts, tools)</code> 的三個參數，兩棵樹各有一份；活著的那份多半是連回原始碼的連結，要換就改連結。<code>prompts</code> 怎麼露給別人還沒定（題 2）。</figcaption>
+</figure>
+<details><summary>兩棵樹原樣（規劃那份第 1 節）</summary>
+<pre><code>S/                              一隻 agent 的原始碼＝「一坨定義好的資料夾」（11-24）
+├── .aos/
+│   ├── .meta/call              入口：call S＝跑 agent(llm, prompts, tools)（定：資料夾被 call 只看這裡）
+│   └── decl                    宣告檔：起它要給什麼、跑起來有什麼（定；格式待你挑，signatures.md 第 6 節）
+├── llm                         第一個參數的預設：一支程式，或指到某個模型入口的連結
+├── prompts/                    第二個參數的初值：初始 prompt（system 是第一則）
+└── tools/                      第三個參數的預設
+    ├── .aos/decl               這些工具的簽章集中在這裡；也是交給模型的工具清單
+    ├── shell  read  …          可執行的檔
+    └── helper/                 資料夾也行，只要有 .aos/.meta/call（另一隻 agent 的夾也行）</code></pre>
+<pre><code>P/                              ＝ $AOS_SELF：「放著針對自己的ctl/state的地方」（12-03 定）
+├── .aos/
+│   ├── proc -&gt; /proc/&lt;PID&gt;     活著的記號（定：動態只看它）
+│   ├── decl -&gt; S/.aos/decl     同一份宣告
+│   └── .meta/call -&gt; ../../ask call 這個活著的夾＝問它一句（可選；題 3）
+├── state                       讀；aos proc 的。agent 往裡填 stage、queue
+├── ctl                         執行；aos proc 的。stop；agent 加 cancel（可選）
+├── say                         執行；必須
+├── ask                         執行
+├── llm   -&gt; S/llm              現在用的模型入口（一個連結；要換就改連結）
+├── tools -&gt; S/tools            現在用的工具（同上；要自己多一支就改成自己的一份）
+└── prompts                     現在的對話（怎麼露出來是題 2）
+
+W/.aos/agent/use -&gt; P           工作區（普通資料夾，只佔 .aos 一個名字）；12-02、12-03 定的名字</code></pre>
+<ul>
+<li><code>P</code> 在哪看它怎麼起的：經 kernel 的 <code>exec</code> 起的，<code>P</code> 就是名冊那一格（真夾），被 kill、自己結束、當掉時 kernel 當場整格拿掉（✅ 第 17 段），agent 放在裡面的對話一起沒了；直接 call 起來的（算呼叫者的一部分），自己找地方擺，被 kill 就留著，以 <code>.aos/proc</code> 為準。</li>
+<li>agent 對 kernel 沒有任何必須的依賴：同一棵原始碼不用改，放在 root 底下、沙箱裡、另一個 kernel 底下都起得來。</li>
+<li>邊緣：直接 call 起來的 agent 被 kill 之後，手上的工具還活著（試過）；同步 call 會卡住呼叫者（人在殼裡要放背景）。</li>
+</ul>
+</details>
+
+<h3>11.4　第一版對外只做六樣</h3>
+<div class="tbl"><table class="mini">
+<tr><th>做</th><th>是什麼</th><th>為什麼不能再少</th></tr>
+<tr><td><code>S/.aos/.meta/call</code></td><td>入口，跑那段迴圈</td><td>沒有它起不來</td></tr>
+<tr><td><code>say</code></td><td>交一句話</td><td>12-03 定的必須</td></tr>
+<tr><td><code>ask</code></td><td>交一句話、等回答</td><td>沒有它別人拿不到最後的回答，也當不了別人的工具</td></tr>
+<tr><td><code>state</code></td><td>看它在做什麼</td><td>12-03 定的進主架構那幾樣</td></tr>
+<tr><td><code>.aos/proc</code></td><td>活著沒</td><td>同上；只要一行程式</td></tr>
+<tr><td><code>S/.aos/decl</code></td><td>一份宣告檔</td><td>12-04 第 5 段定；格式等你挑，挑之前先用哪種都行</td></tr>
+</table></div>
+<p class="sub">裡面要有一支問模型的程式 <code>S/llm</code>（接一種端點就好）與兩三支工具。停＝kill；<code>ctl stop</code> 三行，順手做。不做（都能之後加回來）：<code>listen</code>、<code>chat</code>、<code>sock</code>、<code>say.in</code>、<code>ctl.in</code>、<code>cancel</code>、暫停與繼續、存檔、壓縮、hook、goal、同一個工作區第二隻、鎖。</p>
+
+<h3>11.5　宣告檔：三種候選寫法</h3>
+<p class="say"><span class="b b-wait">⏸ 格式還沒定</span> 同一隻 <code>alice</code> 的 <code>S/.aos/decl</code> 寫成三種樣子，三選一或都不要。這不是提案，只是讓你挑的時候有東西看。</p>
+<div class="decl3">
+<div><h3>一　一份 JSON</h3><p class="sub">tools 的宣告能原樣交給模型；有現成的 JSON Schema 工具檢查。人讀最吃力。</p>
+<details><summary>例（13 行）</summary><pre><code>{"name": "alice", "description": "repo-aos 的 agent；交話用 say，要答案用 ask",
+ "implements": ["aos/proc", "aos/agent"],
+ "call": {"args": ["llm?", "prompts?", "tools?"], "returns": "跑到被停為止", "about": "起一隻"},
+ "running": {
+  "call":    {"args": ["text"], "returns": "text", "about": "同 ask"},
+  "say":     {"op": "call", "args": ["text"], "returns": "id", "exit": {"0": "收下了", "2": "用法錯", "3": "沒在跑"}},
+  "ask":     {"op": "call", "args": ["text"], "returns": "text", "exit": {"1": "這一輪沒有回答", "4": "先結束了"}},
+  "prompts": {"op": ["get", "set"], "type": "message[]"},
+  "tools":   {"op": ["get", "set"], "type": "{NAME: call(args) -&gt; text}", "decl": "tools/.aos/decl"},
+  "llm":     {"op": ["get", "set"], "type": "call(prompts, tools) -&gt; reply"},
+  "state":   {"op": "get", "type": "名稱: 值", "fields": ["aos_name", "aos_pid", "stage", "queue"]},
+  "ctl":     {"op": "call", "args": ["stop | cancel"]}
+ }}</code></pre></details></div>
+<div><h3>二　LuaLS <code>---@meta</code> 式</h3><p class="sub">跟你點名的 Lua 對照最近；寫得出有層次的型別。沒有工具檢查檔案樹。</p>
+<details><summary>例（18 行）</summary><pre><code>---@meta aos/agent
+---@class message { role: "user"|"assistant"|"tool", text: string }
+---@class reply   { text: string, tool_calls: { name: string, args: string }[] }
+
+---起一隻：跑到被停為止（call 這個原始碼夾）；跑起來的那個夾是一個 alice
+---@param llm?     fun(prompts: message[], tools: table): reply
+---@param prompts? message[]
+---@param tools?   table&lt;string, fun(args: string): string&gt;
+---@return alice
+function agent(llm, prompts, tools) end
+
+---@class alice : aos.proc                       state、ctl、.aos/proc 從 aos proc 來
+---@field say     fun(text: string): id          交一句話；收下就回
+---@field ask     fun(text: string): string      交一句話，等到這一輪最後的回答
+---@field prompts message[]                      可讀可寫
+---@field tools   table&lt;string, function&gt;        可讀可寫；每支的簽章在 tools/.aos/decl
+---@field llm     function                       可讀可寫
+---@overload fun(text: string): string           call 活著的那個夾＝ask</code></pre></details></div>
+<div><h3>三　一行一個簽章</h3><p class="sub">最短，像 C 的 .h，跟「名稱: 值」同一路；<code>grep '^call'</code> 就能拆。沒有工具，要自己寫。</p>
+<details><summary>例（14 行）</summary><pre><code>aos/agent alice         repo-aos 的 agent；交話用 say，要答案用 ask
+also aos/proc           state、ctl、.aos/proc 照 aos proc
+call ()(llm?, prompts?, tools?)             起一隻；跑到被停為止。跑起來之後：
+  call ()(text) -&gt; text                     call 活著的那個夾＝ask
+  call say(text) -&gt; id                      0 收下了  2 用法錯  3 沒在跑
+  call ask(text) -&gt; text                    1 這一輪沒有回答  4 先結束了
+  get  prompts[] : message
+  set  prompts[] : message
+  get  tools{}   : call(args) -&gt; text       各支的簽章在 tools/.aos/decl
+  set  tools{}
+  get  llm       : call(prompts, tools) -&gt; reply
+  set  llm
+  get  state     : 名稱: 值                  aos_name aos_pid stage queue
+  call ctl(stop | cancel)</code></pre></details></div>
+</div>
+<details><summary>挑的時候看什麼</summary>
+<div class="tbl"><table class="mini">
+<tr><th>你在意的</th><th>一 JSON</th><th>二 LuaLS 式</th><th>三 一行一個</th></tr>
+<tr><td>tools 的宣告原樣交給模型</td><td>直接能用</td><td>要一支轉換</td><td>要一支轉換</td></tr>
+<tr><td>人與模型一眼看完</td><td>最吃力</td><td>中間</td><td>最短</td></tr>
+<tr><td>有現成工具可以檢查</td><td>有</td><td>只檢查 Lua 程式</td><td>沒有</td></tr>
+<tr><td>有層次的型別</td><td>可以</td><td>可以</td><td>要另外約定</td></tr>
+<tr><td>跟 Lua 對照最近</td><td>—</td><td>最近</td><td>—</td></tr>
+<tr><td>跟「狀態用純文字」同味道</td><td>—</td><td>—</td><td>最近</td></tr>
+<tr><td>用 shell 就能拆</td><td>要 jq 之類</td><td>難</td><td><code>grep '^call'</code></td></tr>
+</table></div>
+<p>三種也可以不互斥（例：agent 自己的用寫法三，<code>tools/</code> 的用寫法一）——fable 說這是觀察，不是建議。一份宣告要講兩個時刻（還沒跑時、跑起來之後），三種各用了一個寫法，也都還沒定。</p>
+</details>
+<p class="sub">要你定的三題（插話、<code>prompts</code> 怎麼露、call 一個 agent 的夾）與小【擬】19 條在 <a href="#open">第 8 節</a>。</p>
+
+<p class="foot">12-04 午 · 第 3 版 · 只讀素材寫成，沒有改 repo。除了標 ✅ 的，都是 fable 的【擬】或還開著的題。</p>
 
 </main>
