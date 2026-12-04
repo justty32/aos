@@ -1,0 +1,922 @@
+<title>aos 物件與元表</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* 版面：單欄、最寬 720px 置中；每節 h2 → 粗體結論 → 圖 → 摺疊細節 */
+:root { --bg:#f7f6f2; --fg:#1d232a; --muted:#5b6670; --line:#d5d2c8; --card:#ffffff; --accent:#1f6f8b; --ok:#2e7d4f; --wait:#b26a00; --no:#b3261e; --code:#efece4;
+  --sans:-apple-system, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --mono:ui-monospace, Menlo, Consolas, monospace; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#15191d; --fg:#e6e3dc; --muted:#9aa5ae; --line:#333b42; --card:#1d2328; --accent:#5fb3cf; --ok:#6cc08b; --wait:#e0a040; --no:#f0857c; --code:#232a30; color-scheme: dark } }
+:root[data-theme="dark"] { --bg:#15191d; --fg:#e6e3dc; --muted:#9aa5ae; --line:#333b42; --card:#1d2328; --accent:#5fb3cf; --ok:#6cc08b; --wait:#e0a040; --no:#f0857c; --code:#232a30; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 16px; line-height: 1.7; margin: 0 }
+.wrap { max-width: 720px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 24px; display: grid; gap: 8px; min-width: 0 }
+.wrap > * { min-width: 0 }
+h1, h2, h3 { text-wrap: balance; line-height: 1.35; margin: 0 }
+h1 { font-size: 1.6rem }
+h2 { font-size: 1.25rem; margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--line) }
+h3 { font-size: 1rem; margin-top: 12px }
+p { margin: 0 }
+.sub { color: var(--muted); font-size: .875rem }
+.lead { border-left: 5px solid var(--accent); background: var(--card); padding: 12px 14px; border-radius: 0 6px 6px 0; display: grid; gap: 6px }
+.say { font-weight: 700 }
+code, pre { font-family: var(--mono); font-size: .85em }
+code { background: var(--code); padding: 0 .3em; border-radius: 3px; overflow-wrap: anywhere }
+pre { background: var(--code); padding: 10px 12px; border-radius: 6px; overflow-x: auto; line-height: 1.5; margin: 6px 0 }
+pre code { background: none; padding: 0 }
+blockquote { margin: 0; padding: 4px 10px; border-left: 3px solid var(--line); color: var(--muted) }
+figure { margin: 8px 0 4px; display: grid; gap: 4px }
+figure svg { width: 100%; height: auto; display: block }
+figcaption { color: var(--muted); font-size: .85rem }
+details { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; min-width: 0 }
+details[open] { padding-bottom: 12px }
+summary { cursor: pointer; color: var(--accent); font-weight: 600 }
+summary:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+details > * + * { margin-top: 8px }
+ul, ol { margin: 0; padding-left: 1.3em }
+li + li { margin-top: 4px }
+.tbl { overflow-x: auto }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; font-variant-numeric: tabular-nums }
+th, td { border-bottom: 1px solid var(--line); padding: 5px 6px; text-align: left; vertical-align: top }
+th { color: var(--muted); font-weight: 600 }
+.b { display: inline-block; font-size: .78rem; line-height: 1.5; padding: 0 .45em; border-radius: 4px; border: 1px solid currentColor; white-space: nowrap; font-weight: 600; vertical-align: .08em }
+.b-ok { color: var(--ok) } .b-wait { color: var(--wait) } .b-run { color: var(--accent) } .b-no { color: var(--no) }
+.cards { display: grid; gap: 10px }
+.card { background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--wait); border-radius: 0 6px 6px 0; padding: 10px 12px; display: grid; gap: 6px; min-width: 0 }
+.card.okc { border-left-color: var(--ok) }
+.card.neu { border-left-color: var(--accent) }
+.card.blank { border-style: dashed; border-left-style: solid; border-left-color: var(--accent) }
+.card h3 { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline }
+.card details { background: var(--bg) }
+.opt { display: grid; gap: 6px; padding: 0; list-style: none; margin: 0 }
+.opt li { margin: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; font-size: .92rem }
+.opt li.rec { border-color: var(--wait) }
+.opt b { margin-right: 4px }
+.small { display: grid; gap: 6px }
+.small details { padding: 4px 10px }
+.small summary { color: var(--fg); font-weight: 400; font-size: .95rem }
+.small summary .n { font-family: var(--mono); color: var(--wait); font-weight: 700; margin-right: 4px }
+.batch { color: var(--muted); font-size: .85rem; font-weight: 600; margin-top: 6px }
+.done { display: grid; gap: 8px; padding: 0; list-style: none; margin: 0 }
+.done li { margin: 0; background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--ok); border-radius: 0 6px 6px 0; padding: 8px 10px }
+.done .q { color: var(--muted); font-size: .9rem; display: block }
+.foot { margin-top: 28px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: .85rem }
+.reco li { border-left-color: var(--wait) }
+table.mini { font-size: .84rem }
+table.mini td:first-child, table.full td:first-child { font-weight: 600 }
+@media (max-width: 600px) {
+  table.full, table.full tbody, table.full tr, table.full td { display: block; width: auto }
+  table.full thead { display: none }
+  table.full tr { border-bottom: 1px solid var(--line); padding: 6px 0 }
+  table.full td { border: 0; padding: 2px 0 }
+  table.full td + td::before { content: attr(data-h) "："; color: var(--muted); font-weight: 600 }
+}
+/* SVG 共用 */
+svg .bx { fill: var(--card); stroke: var(--line); stroke-width: 1.2 }
+svg .bxa { fill: var(--card); stroke: var(--accent); stroke-width: 1.5 }
+svg .bxo { fill: var(--card); stroke: var(--ok); stroke-width: 1.5 }
+svg .bxw { fill: var(--card); stroke: var(--wait); stroke-width: 1.5 }
+svg .bxn { fill: var(--card); stroke: var(--no); stroke-width: 1.5 }
+svg .bg0 { fill: var(--bg); stroke: var(--line); stroke-width: 1 }
+svg .t { fill: var(--fg); font-size: 13px; font-family: var(--sans) }
+svg .tb { fill: var(--fg); font-size: 14px; font-weight: 700; font-family: var(--sans) }
+svg .m { fill: var(--muted); font-size: 12px; font-family: var(--sans) }
+svg .mono { font-family: var(--mono) }
+svg .ok { fill: var(--ok) } svg .wt { fill: var(--wait) } svg .ac { fill: var(--accent) } svg .no { fill: var(--no) }
+svg .ln { stroke: var(--muted); stroke-width: 1.4; fill: none }
+svg .lna { stroke: var(--accent); stroke-width: 1.6; fill: none }
+svg .lno { stroke: var(--no); stroke-width: 1.6; fill: none }
+svg .grid { stroke: var(--line); stroke-width: 1; fill: none }
+svg .dash { stroke-dasharray: 4 3 }
+svg .hd { fill: var(--muted) }
+svg .hda { fill: var(--accent) }
+</style>
+
+<main class="wrap">
+
+<h1>aos 物件與元表</h1>
+<p class="sub">12-04 · 腦力激盪用 · 來源：<code>aos底下與元表-1204.md</code>（第 1～8 段）、fable 擬的 <code>framework.md</code>、<code>questions.md</code>、<code>diff-1203.md</code></p>
+
+<div class="lead">
+<p class="say">一個物件就是一個 table，<code>.aos</code> 是它的元表：純 aos 的物件把成員直接擺在身上（<code>X/procs_ctl</code>），普通資料夾只在 <code>.aos</code> 裡寫一段文字偏移；找東西先聽 <code>.aos</code>、再看物件、最後問 <code>.meta/index</code>；<code>.aos/decl</code> 是宣告檔。</p>
+<p class="sub">標記：<span class="b b-ok">✅ 定</span> 你裁定過的　<span class="b b-wait">⏸ 等你</span> 還開著的　<span class="b b-wait">⏸【擬】</span> fable 先挑的讀法，你沒點頭。第 8 節是給你丟想法的地方，第 9 節是外面怎麼做。</p>
+</div>
+
+<!-- ============ 1 疊層 ============ -->
+<h2>1　整張圖：下面四層是基礎，上面三層是 aos</h2>
+<p class="say">循址 → 樹 → 基礎操作 → 介面，這四層沒有 aos 也能用；aos proc、aos kernel、agent 建在上面，才是 aos 體系。</p>
+<figure>
+<svg viewBox="0 0 380 500" role="img" aria-label="疊層圖：最上 agent、aos kernel、aos proc 三層是 aos 體系；分界線下是介面、基礎操作、樹與物件、循址四層，沒有 aos 也能用；介面旁邊是之後才做的宣稱與信任">
+<text x="10" y="20" class="tb ac">aos 體系</text>
+<rect x="10" y="28" width="360" height="50" rx="8" class="bxa"/>
+<text x="22" y="48" class="tb">7　agent</text>
+<text x="22" y="68" class="m">迴圈露給 aoslua 的介面：say、ask、listen…</text>
+<rect x="10" y="84" width="360" height="50" rx="8" class="bxa"/>
+<text x="22" y="104" class="tb">6　aos kernel</text>
+<text x="22" y="124" class="m">給 proc 運行的環境；最重要的是 namespace</text>
+<rect x="10" y="140" width="360" height="50" rx="8" class="bxa"/>
+<text x="22" y="160" class="tb">5　aos proc</text>
+<text x="22" y="180" class="m">動態的東西（相對於靜態的普通檔案）；有 ctl、state</text>
+<line x1="4" y1="204" x2="376" y2="204" class="lna dash"/>
+<text x="10" y="226" class="tb ok">基礎：沒有 aos 也能用</text>
+<rect x="10" y="234" width="252" height="50" rx="8" class="bx"/>
+<text x="22" y="254" class="tb">4　介面</text>
+<text x="22" y="274" class="m">描述一棵子樹的佈局（JSON Schema）</text>
+<rect x="270" y="234" width="100" height="50" rx="8" class="bx dash"/>
+<text x="320" y="255" text-anchor="middle" class="t">宣稱與信任</text>
+<text x="320" y="274" text-anchor="middle" class="m">之後才做</text>
+<rect x="10" y="290" width="360" height="66" rx="8" class="bx"/>
+<text x="22" y="310" class="tb">3　基礎操作 <tspan class="m mono">.aos/.meta</tspan></text>
+<text x="22" y="330" class="t">read write exec ＝ get set call</text>
+<text x="22" y="348" class="m">細分八個：走 列 讀 stat｜寫 建 刪｜執行</text>
+<rect x="10" y="362" width="360" height="50" rx="8" class="bx"/>
+<text x="22" y="382" class="tb">2　樹與物件</text>
+<text x="22" y="402" class="m">底下有東西＝table，沒有＝元素；.aos＝元表</text>
+<rect x="10" y="418" width="360" height="50" rx="8" class="bx"/>
+<text x="22" y="438" class="tb">1　循址</text>
+<text x="22" y="458" class="m">unix 路徑；檔案系統、json、記憶體都能對應</text>
+<text x="190" y="490" text-anchor="middle" class="m">Linux：沒配的都漏到這裡</text>
+</svg>
+<figcaption>圖 1：七層，由下往上建。虛線是「沒有 aos 也能用」的分界；宣稱與信任掛在介面旁邊，你說「這是後續了」。</figcaption>
+</figure>
+<details><summary>細節</summary>
+<ul>
+<li>順序照你第 2 段：「所以首先是循址，有了循址後就可以將所有能抵達的地方(物件)的集合稱作樹，然後就有針對樹和樹上物件的基礎操作…然後是介面…先前這些都是基礎，即使沒有aos體系也能用的東西。」</li>
+<li>aos proc、aos kernel 照第 2 段；agent 照第 3 段（「一段pseudo code，一個持續的迴圈」）。</li>
+<li>第 3 層的 read／write／exec 是第 6 段加的；跟八個的關係還開著（題 5，見第 8 節）。</li>
+<li><b>kernel 在第 6 層，做的是第 1 層的事</b>：它替底下的 proc 決定哪些路徑走得到。kernel 自己則是外面那棵樹上的一個普通物件。</li>
+<li><b>aoslua 不是一層，是一種看法</b>：把第 1～4 層看成 Lua（路徑＝鍵、資料夾＝table、<code>.aos</code>＝元表、read／write／exec＝get／set／call），拿來寫第 7 層那段迴圈的外表（第 3 段）。</li>
+<li>循址用 json、記憶體對應，你只說「反正就做mapping…反正啥都可以」，還沒有擬怎麼做。</li>
+<li>「七層」這個叫法是 fable 的 <span class="b b-wait">⏸【擬】8</span>。</li>
+</ul>
+</details>
+
+<!-- ============ 2 兩種物件 ============ -->
+<h2>2　兩種物件：成員擺在身上，或在 <code>.aos</code> 裡寫偏移</h2>
+<p class="say">純 aos 的物件成員直接在上面（<code>P/say</code>、<code>K/procs_ctl</code>）；普通資料夾只佔 <code>.aos</code> 一個名字，裡面的連結就是一張用文字寫的偏移表。</p>
+<figure>
+<svg viewBox="0 0 380 420" role="img" aria-label="上面是純 aos 的物件 P，say ask ctl listen chat 直接在上面，.aos 裡有 proc、decl、可有可無的 agent/use；下面是普通資料夾 ~/proj-a，只有 .aos/agent/use 一個連結，箭頭指到上面的 P">
+<defs><marker id="m2a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="hda"/></marker></defs>
+<rect x="6" y="6" width="340" height="206" rx="10" class="bxa"/>
+<text x="16" y="28" class="tb">純 aos：P（alice 的夾）</text>
+<text x="16" y="48" class="m mono">/run/user/1000/aos/proc/4300/</text>
+<line x1="26" y1="56" x2="26" y2="118" class="ln"/>
+<line x1="26" y1="76" x2="36" y2="76" class="ln"/>
+<text x="40" y="80" class="t mono">say ask ctl listen chat</text>
+<text x="248" y="80" class="m ac">← 成員在這</text>
+<line x1="26" y1="118" x2="36" y2="118" class="ln"/>
+<text x="40" y="122" class="t mono">.aos/</text>
+<line x1="52" y1="128" x2="52" y2="190" class="ln"/>
+<line x1="52" y1="142" x2="62" y2="142" class="ln"/>
+<text x="66" y="146" class="t mono">proc → /proc/4300</text>
+<text x="236" y="146" class="m">動態的記號</text>
+<line x1="52" y1="166" x2="62" y2="166" class="ln"/>
+<text x="66" y="170" class="t mono">decl</text>
+<text x="236" y="170" class="m">宣告檔</text>
+<line x1="52" y1="190" x2="62" y2="190" class="ln dash"/>
+<text x="66" y="194" class="m mono">agent/use → ../..</text>
+<text x="236" y="194" class="m">可擺可不擺</text>
+
+<rect x="6" y="232" width="340" height="150" rx="10" class="bx"/>
+<text x="16" y="254" class="tb">普通資料夾：W（alice 的工作區）</text>
+<text x="16" y="274" class="m mono">~/proj-a/</text>
+<line x1="26" y1="282" x2="26" y2="344" class="ln"/>
+<line x1="26" y1="298" x2="36" y2="298" class="ln"/>
+<text x="40" y="302" class="m">（專案自己的東西，aos 不碰）</text>
+<line x1="26" y1="344" x2="36" y2="344" class="ln"/>
+<text x="40" y="348" class="t mono">.aos/agent/use</text>
+<text x="40" y="368" class="m ac">這一格連結就是偏移</text>
+<path d="M156,344 C300,344 362,300 362,200 L362,40 L350,40" class="lna" marker-end="url(#m2a)"/>
+<text x="190" y="404" text-anchor="middle" class="m">純的 kernel 也一樣：K/procs_ctl add，不繞 .aos</text>
+</svg>
+<figcaption>圖 2：同一隻 agent，兩種擺法。P 本身就是 aos 擺出來的，成員直接放；工作區是你的專案，aos 只借住 <code>.aos</code>，用一個連結指到 P。</figcaption>
+</figure>
+
+<figure>
+<svg viewBox="0 0 380 330" role="img" aria-label="C++ 物件靠 vptr 指到虛擬函數表，表裡是整數編號的格子；aos 的普通資料夾靠 .aos 指到成員，格子是文字路徑">
+<defs><marker id="m3a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="hd"/></marker></defs>
+<text x="10" y="20" class="tb">C++ 物件</text>
+<rect x="10" y="32" width="110" height="64" rx="8" class="bx"/>
+<text x="65" y="56" text-anchor="middle" class="t">物件</text>
+<text x="65" y="80" text-anchor="middle" class="t mono">vptr</text>
+<line x1="120" y1="74" x2="166" y2="74" class="ln" marker-end="url(#m3a)"/>
+<rect x="170" y="32" width="200" height="84" rx="8" class="bx"/>
+<text x="182" y="54" class="t mono">[0] → 函數位址</text>
+<text x="182" y="78" class="t mono">[1] → 函數位址</text>
+<text x="182" y="102" class="t mono">[2] → 函數位址</text>
+<text x="10" y="138" class="m">偏移＝整數，編譯器排；改類別要重編</text>
+
+<text x="10" y="180" class="tb">aos 普通資料夾</text>
+<rect x="10" y="192" width="110" height="64" rx="8" class="bxa"/>
+<text x="65" y="216" text-anchor="middle" class="t mono">X/</text>
+<text x="65" y="240" text-anchor="middle" class="t mono">.aos/</text>
+<line x1="120" y1="234" x2="166" y2="234" class="ln" marker-end="url(#m3a)"/>
+<rect x="170" y="192" width="200" height="84" rx="8" class="bxa"/>
+<text x="182" y="214" class="m mono">kernel/procs_ctl</text>
+<text x="182" y="238" class="m mono">agent/use → P</text>
+<text x="182" y="262" class="m mono">.meta/index（現查）</text>
+<text x="10" y="298" class="m">偏移＝文字路徑，執行時才解；隨時換指向</text>
+<text x="10" y="320" class="t ac">「只是他們是數字，我們是文字」（第 1 段）</text>
+</svg>
+<figcaption>圖 3：你第 1 段發現的對照。結構一樣，差在 C++ 的格子是數字、我們的格子是路徑。</figcaption>
+</figure>
+<details><summary>細節</summary>
+<ul>
+<li>原話（第 1 段）：「假設xxx/yyy實現了aos kernel介面，那我們常理來說應該就是可以直接xxx/yyy/procs_ctl add去操控…但如果他是一個普通的另外的資料夾，只是我們硬要給他實現這個，那可能就是變成xxx/yyy/.aos/底下就是一些setting，說明偏移量」。</li>
+<li><b>偏移的三種寫法</b>，由粗到細：
+<div class="tbl"><table>
+<tr><th>寫法</th><th>例</th><th>成本（量的）</th></tr>
+<tr><td><code>.aos/&lt;介面&gt;</code> 是真的夾</td><td><code>K/.aos/kernel/exec</code></td><td>1 次 <code>stat</code></td></tr>
+<tr><td>連結</td><td><code>W/.aos/agent/use -&gt; P</code></td><td>1 次 <code>stat</code></td></tr>
+<tr><td><code>.aos/.meta/index</code></td><td>小 json，或一支程式：給名字、回地址</td><td>讀小檔約 11 µs；起 sh 約 1.6 ms</td></tr>
+</table></div>
+前兩種不用寫新東西：unix 的資料夾與連結本身就是文字偏移表。第三種給沒有連結可用的地方（json、記憶體對應出來的樹）。</li>
+<li><b>「純 aos」怎麼算</b> <span class="b b-wait">⏸【擬】</span>（隨題 2 列的）：一個資料夾裡除了 <code>.aos</code> 以外，有沒有不是 aos 擺的東西。有＝普通的（工作區、<code>/</code>）；沒有＝純的（每支 agent 的 P、kernel 自己的目錄）。</li>
+<li>跟 C++ 不一樣的地方：C++ 有虛擬函數的物件一定經過表；我們純 aos 的物件不經過，比較像 Lua「表裡有的鍵不問元表」。</li>
+<li>過去照 12-03 做的東西你說會整個重寫（第 8 段），上面的路徑例子只當參考。</li>
+</ul>
+</details>
+
+<!-- ============ 3 查找 ============ -->
+<h2>3　查找順序：先聽 <code>.aos</code>，再看物件，最後問 <code>index</code></h2>
+<p class="say"><span class="b b-ok">✅ 定（題 1 甲，第 7 段）</span> 物件在 <code>.aos</code> 裡擺了這個介面，就照它說的去找；沒擺才直接看 <code>X/m</code>；再沒有才問 <code>.meta/index</code>。</p>
+<figure>
+<svg viewBox="0 0 380 360" role="img" aria-label="流程圖：① X/.aos/介面 有擺就去那裡找，那裡沒有就是沒有；② 沒擺就看 X/m；③ 再沒有就問 .meta/index；④ 都沒有就是沒有">
+<defs><marker id="m4a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="hd"/></marker>
+<marker id="m4b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="hda"/></marker></defs>
+<rect x="10" y="6" width="200" height="34" rx="17" class="bx"/>
+<text x="110" y="28" text-anchor="middle" class="t">要 X 的介面 I 的成員 m</text>
+<line x1="110" y1="40" x2="110" y2="62" class="ln" marker-end="url(#m4a)"/>
+<rect x="10" y="64" width="200" height="54" rx="8" class="bxa"/>
+<text x="20" y="86" class="t mono">① X/.aos/&lt;I&gt; 有擺？</text>
+<text x="20" y="106" class="m">物件自己明說了位置</text>
+<line x1="210" y1="91" x2="234" y2="91" class="lna" marker-end="url(#m4b)"/>
+<text x="222" y="84" text-anchor="middle" class="m ac">有</text>
+<rect x="236" y="64" width="138" height="54" rx="8" class="bxa"/>
+<text x="246" y="86" class="t mono">用 B/m</text>
+<text x="246" y="106" class="m">B/m 不在＝沒有</text>
+<line x1="110" y1="118" x2="110" y2="142" class="ln" marker-end="url(#m4a)"/>
+<text x="118" y="135" class="m">沒擺</text>
+<rect x="10" y="144" width="200" height="54" rx="8" class="bx"/>
+<text x="20" y="166" class="t mono">② X/m 在？</text>
+<text x="20" y="186" class="m">純 aos 的物件在這裡中</text>
+<line x1="210" y1="171" x2="234" y2="171" class="lna" marker-end="url(#m4b)"/>
+<text x="222" y="164" text-anchor="middle" class="m ac">在</text>
+<rect x="236" y="144" width="138" height="54" rx="8" class="bxa"/>
+<text x="246" y="176" class="t mono">用 X/m</text>
+<line x1="110" y1="198" x2="110" y2="222" class="ln" marker-end="url(#m4a)"/>
+<text x="118" y="215" class="m">不在</text>
+<rect x="10" y="224" width="200" height="54" rx="8" class="bx"/>
+<text x="20" y="246" class="t mono">③ 問 .aos/.meta/index</text>
+<text x="20" y="266" class="m">一次一步，回地址不回值</text>
+<line x1="210" y1="251" x2="234" y2="251" class="lna" marker-end="url(#m4b)"/>
+<text x="222" y="244" text-anchor="middle" class="m ac">有</text>
+<rect x="236" y="224" width="138" height="54" rx="8" class="bxa"/>
+<text x="246" y="256" class="t">用它回的地址</text>
+<line x1="110" y1="278" x2="110" y2="302" class="ln" marker-end="url(#m4a)"/>
+<text x="118" y="295" class="m">沒有</text>
+<rect x="10" y="304" width="200" height="40" rx="8" class="bxn"/>
+<text x="20" y="329" class="t">④ X 沒有 I.m</text>
+<text x="236" y="322" class="m">呼叫者不用先知道</text>
+<text x="236" y="340" class="m">X 是哪一種物件</text>
+</svg>
+<figcaption>圖 4：同一套順序，純的與普通的物件都走得通。① 在 ② 前面，是為了不把普通資料夾裡碰巧同名的檔當成 aos 的東西。</figcaption>
+</figure>
+<details><summary>細節</summary>
+<ul>
+<li><b>為什麼 ① 在 ② 前面：會撞名。</b>這個帳號家目錄往下 7～8 層共 17,948 個資料夾（不算 aos 自己的），叫 <code>state</code> 的有 45 個、<code>procs</code> 3 個、<code>chat</code> 2 個、<code>ctl</code> 1 個；<code>say</code>、<code>ask</code>、<code>exec</code>、<code>sock</code>、<code>listen</code>、<code>procs_ctl</code> 都是 0 個。</li>
+<li><b>① 命中但 <code>B/m</code> 不在，就是沒有</b>，不退到 ②：它已經說了位置。</li>
+<li><b>速度不是問題</b>（量的）：<code>stat</code> 在的檔 1.4 µs、不在的 2.7 µs；純的物件 ① 落空＋② 命中約 4 µs。起一支 sh 約 1.6 ms、Python 約 29 ms，差好幾百倍。</li>
+<li><b>純的物件 <code>.aos/agent</code>、<code>.aos/kernel</code> 可以不擺</b> <span class="b b-ok">✅ 定（題 2 甲）</span>：允許但不要求；擺了就要擺全（照 ① 的規則，擺了就以它為準）。</li>
+<li><b>「X 是不是 I」</b>：I 的必須成員照上面的順序都找得到，X 對你就是 I（鴨子型別）。想防撞名的人多看一眼 <code>.aos</code> 有沒有表態（<code>.aos/&lt;I&gt;</code> 在，或 <code>decl</code> 列了）。兩樣都沒有、只是剛好有個 <code>say</code> 檔，aos 的標準工具不把它當 agent <span class="b b-wait">⏸【擬】</span>。</li>
+<li><b>③ 問誰，看你要做什麼</b> <span class="b b-wait">⏸【擬】</span>：read（走到 m）問 <code>.meta/index</code>；write 一個還不在的 m（建）問 <code>.meta/newindex</code>；exec X 自己不經過查找，直接看 <code>.meta/call</code>。①② 的順序不因三個操作而變。</li>
+<li>走一遍：
+<pre><code>找 agent 的 say
+  X = ~/proj-a（普通）
+    ① .aos/agent/use 在 → use/say          1 次 stat
+  X = P（純）
+    ① .aos/agent/use 沒擺 → 落空
+    ② P/say 在 → P/say                     2 次 stat
+找 kernel 的 procs_ctl
+  X = /（普通）
+    ① /.aos/kernel 在 → /.aos/kernel/procs_ctl</code></pre></li>
+</ul>
+</details>
+
+<!-- ============ 4 三個操作 ============ -->
+<h2>4　三個操作：read、write、exec ＝ get、set、call</h2>
+<p class="say"><span class="b b-wait">⏸【擬】讀法</span> 三個是「你想做什麼」，八個是它落到樹上分成的幾種情況；<code>.meta</code> 八項照三個歸得進去。</p>
+<figure>
+<svg viewBox="0 0 380 340" role="img" aria-label="三欄：read 對 get、細分走列讀 stat、.meta 是 index pairs stat；write 對 set、細分寫建刪、.meta 是 newindex gc；exec 對 call、細分執行、.meta 是 call；mode 與 metatable 是設定不掛操作">
+<rect x="8" y="8" width="116" height="40" rx="8" class="bxa"/>
+<text x="66" y="34" text-anchor="middle" class="tb mono">read</text>
+<rect x="132" y="8" width="116" height="40" rx="8" class="bxa"/>
+<text x="190" y="34" text-anchor="middle" class="tb mono">write</text>
+<rect x="256" y="8" width="116" height="40" rx="8" class="bxa"/>
+<text x="314" y="34" text-anchor="middle" class="tb mono">exec</text>
+<line x1="66" y1="48" x2="66" y2="64" class="ln"/><line x1="190" y1="48" x2="190" y2="64" class="ln"/><line x1="314" y1="48" x2="314" y2="64" class="ln"/>
+<rect x="8" y="64" width="116" height="50" rx="8" class="bx"/>
+<text x="66" y="84" text-anchor="middle" class="t">get</text>
+<text x="66" y="104" text-anchor="middle" class="m mono">v = t.k</text>
+<rect x="132" y="64" width="116" height="50" rx="8" class="bx"/>
+<text x="190" y="84" text-anchor="middle" class="t">set</text>
+<text x="190" y="104" text-anchor="middle" class="m mono">t.k = v</text>
+<rect x="256" y="64" width="116" height="50" rx="8" class="bx"/>
+<text x="314" y="84" text-anchor="middle" class="t">call</text>
+<text x="314" y="104" text-anchor="middle" class="m mono">f(...)</text>
+<text x="8" y="138" class="m">細分：11-26 定的八個基本操作</text>
+<rect x="8" y="146" width="116" height="56" rx="8" class="bx"/>
+<text x="66" y="168" text-anchor="middle" class="t">讀　走　列</text>
+<text x="66" y="190" text-anchor="middle" class="t mono">stat</text>
+<rect x="132" y="146" width="116" height="56" rx="8" class="bx"/>
+<text x="190" y="179" text-anchor="middle" class="t">寫　建　刪</text>
+<rect x="256" y="146" width="116" height="56" rx="8" class="bx"/>
+<text x="314" y="179" text-anchor="middle" class="t">執行</text>
+<text x="8" y="226" class="m">.aos/.meta 八項掛在哪（接手這個操作）</text>
+<rect x="8" y="234" width="116" height="56" rx="8" class="bx"/>
+<text x="66" y="256" text-anchor="middle" class="t mono">index pairs</text>
+<text x="66" y="278" text-anchor="middle" class="t mono">stat</text>
+<rect x="132" y="234" width="116" height="56" rx="8" class="bx"/>
+<text x="190" y="256" text-anchor="middle" class="t mono">newindex</text>
+<text x="190" y="278" text-anchor="middle" class="m mono">gc（勉強）</text>
+<rect x="256" y="234" width="116" height="56" rx="8" class="bx"/>
+<text x="314" y="267" text-anchor="middle" class="t mono">call</text>
+<rect x="8" y="300" width="364" height="32" rx="8" class="bx dash"/>
+<text x="190" y="321" text-anchor="middle" class="m"><tspan class="mono">mode</tspan>、<tspan class="mono">metatable</tspan>：是設定，不接手任何操作</text>
+</svg>
+<figcaption>圖 5：由上往下：你第 6 段的三個 → 程式語言 → 11-26 的八個 → <code>.meta</code> 八項。八項的名字和位置都沒動，只是歸類。</figcaption>
+</figure>
+
+<figure>
+<svg viewBox="0 0 380 324" role="img" aria-label="表格圖：普通檔、可執行檔、資料夾、狀態檔、投遞目標、ctl 各自 read write exec 是什麼">
+<rect x="0" y="0" width="380" height="28" rx="4" class="bg0"/>
+<text x="140" y="19" text-anchor="middle" class="tb mono">read</text>
+<text x="236" y="19" text-anchor="middle" class="tb mono">write</text>
+<text x="332" y="19" text-anchor="middle" class="tb mono">exec</text>
+<line x1="92" y1="0" x2="92" y2="324" class="grid"/><line x1="188" y1="0" x2="188" y2="324" class="grid"/><line x1="284" y1="0" x2="284" y2="324" class="grid"/>
+<line x1="0" y1="76" x2="380" y2="76" class="grid"/><line x1="0" y1="124" x2="380" y2="124" class="grid"/><line x1="0" y1="172" x2="380" y2="172" class="grid"/><line x1="0" y1="220" x2="380" y2="220" class="grid"/><line x1="0" y1="268" x2="380" y2="268" class="grid"/>
+<text x="6" y="56" class="t">普通檔</text>
+<text x="140" y="56" text-anchor="middle" class="t ac">讀內容</text>
+<text x="236" y="56" text-anchor="middle" class="t ac">改內容</text>
+<text x="332" y="56" text-anchor="middle" class="m">—</text>
+<text x="6" y="104" class="t">可執行檔</text>
+<text x="140" y="96" text-anchor="middle" class="m">讀程式本身</text>
+<text x="140" y="113" text-anchor="middle" class="m">（很少用）</text>
+<text x="236" y="96" text-anchor="middle" class="m">改程式本身</text>
+<text x="236" y="113" text-anchor="middle" class="m">（很少用）</text>
+<text x="332" y="96" text-anchor="middle" class="t ac">跑它</text>
+<text x="332" y="113" text-anchor="middle" class="m mono">P/say</text>
+<text x="6" y="152" class="t">資料夾</text>
+<text x="140" y="152" text-anchor="middle" class="t ac">走、列</text>
+<text x="236" y="152" text-anchor="middle" class="t ac">建、刪</text>
+<text x="332" y="144" text-anchor="middle" class="m mono">.meta/call</text>
+<text x="332" y="161" text-anchor="middle" class="m">在才有</text>
+<text x="6" y="192" class="t">狀態檔</text>
+<text x="6" y="209" class="m mono">state.out</text>
+<text x="140" y="200" text-anchor="middle" class="t ac">讀現況</text>
+<text x="236" y="200" text-anchor="middle" class="m">—</text>
+<text x="332" y="200" text-anchor="middle" class="m">—</text>
+<text x="6" y="240" class="t">投遞目標</text>
+<text x="6" y="257" class="m mono">say.in</text>
+<text x="140" y="240" text-anchor="middle" class="m">—</text>
+<text x="140" y="257" text-anchor="middle" class="m">（sock 例外）</text>
+<text x="236" y="240" text-anchor="middle" class="t ac">送一句話</text>
+<text x="236" y="257" text-anchor="middle" class="m">讀不回來</text>
+<text x="332" y="248" text-anchor="middle" class="m">—</text>
+<text x="6" y="300" class="t mono">ctl</text>
+<text x="140" y="288" text-anchor="middle" class="m">讀狀態檔</text>
+<text x="140" y="305" text-anchor="middle" class="m">（Plan 9 式）</text>
+<text x="236" y="288" text-anchor="middle" class="m">寫一行命令</text>
+<text x="236" y="305" text-anchor="middle" class="m">（Plan 9 式）</text>
+<text x="332" y="288" text-anchor="middle" class="t ac mono">ctl stop</text>
+<text x="332" y="305" text-anchor="middle" class="m">（12-03 式）</text>
+</svg>
+<figcaption>圖 6：各種東西的三個操作。藍字是它主要的用法：看＝read、投遞＝write、工具＝exec、走＝對資料夾的 read。</figcaption>
+</figure>
+<details><summary>細節</summary>
+<ul>
+<li>原話（第 6 段）：「read/write/exec，就是三種基本操作，分別對應程式語言中的set/get/call」。字面順序是 read↔set、write↔get；fable 讀成只是「set/get」唸順了，照意思對成 read↔get、write↔set <span class="b b-wait">⏸【擬】9</span>。</li>
+<li>三個不是新東西：以前定過「用一個物件的三種方式：寫入、執行、讀取並做事」「能執行＝工具；只能寫＝投遞目標；只能讀＝給你看的」；unix 的 <code>rwx</code> 也是這三個。多的是那個等號：它們就是 aoslua 的 get、set、call。</li>
+<li>旁證：Plan 9 的 9P 沒有「列」，列資料夾就是 read 那個資料夾；也沒有「執行」，要叫東西做事是往 <code>ctl</code> 寫字。aos 多了 exec，所以「叫它做事」可以是一支工具。</li>
+<li><b>要小心的兩處</b> <span class="b b-wait">⏸【擬】10</span>：
+<ul>
+<li>往投遞目標 write 是「送一句話」，不是存值，寫完讀不回來。像 Lua 裡被 <code>__newindex</code> 接手的賦值。</li>
+<li>unix 資料夾的 <code>x</code> 是「可以走進去」，在這裡算 read 那邊的「走」；資料夾的 exec 是 <code>.meta/call</code>。三個操作對的是 get／set／call 的意思，不是逐一對 <code>rwx</code> 位元。</li>
+</ul></li>
+<li><b>空格</b>：已經在的名字，讀它、改它都不經過 <code>.meta</code>（Lua 也是：表裡有的鍵不問元表）。想攔「改一個已經在的檔」沒有對應的項——現在沒人需要，記著。</li>
+<li><code>gc</code> 歸在 write 是勉強的：Lua 的 <code>__gc</code> 是收垃圾時叫，不是賦值時叫。</li>
+<li>三個跟八個怎麼並存還沒定：題 5（第 8 節）。</li>
+</ul>
+</details>
+
+<!-- ============ 5 decl ============ -->
+<h2>5　<code>.aos/decl</code>：這個物件的宣告檔</h2>
+<p class="say"><span class="b b-ok">✅ 定（第 5、7 段）</span> <code>decl</code> 是 meta 宣告檔：只放簽章、跟實作分開、集中給別人看；舊的「<code>decl/xxx</code> 在＝有 xxx」丟棄。<span class="b b-wait">⏸</span> 新格式還沒定。</p>
+<figure>
+<svg viewBox="0 0 380 290" role="img" aria-label="舊的 decl/xxx 在就等於有 xxx 被丟棄；新的 decl 是 meta 宣告檔，像 C 的 .h、TypeScript 的 .d.ts、LuaLS 的 ---@meta；格式未定，可能普通 json">
+<defs><marker id="m7a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="hd"/></marker></defs>
+<rect x="10" y="8" width="360" height="56" rx="8" class="bxn dash"/>
+<text x="22" y="30" class="t">舊：<tspan class="mono">.aos/decl/xxx</tspan> 在 ＝ 有 xxx</text>
+<text x="22" y="52" class="m no">✗ 丟棄（第 7 段）</text>
+<line x1="20" y1="25" x2="234" y2="25" class="lno"/>
+<line x1="190" y1="64" x2="190" y2="88" class="ln" marker-end="url(#m7a)"/>
+<rect x="10" y="90" width="360" height="74" rx="8" class="bxo"/>
+<text x="22" y="112" class="tb">新：decl ＝ meta 宣告檔</text>
+<text x="22" y="134" class="t">只放簽章、跟實作分開、集中給別人看</text>
+<text x="22" y="154" class="m ok">✅ 定（第 5 段）</text>
+<text x="10" y="190" class="m">長得像：</text>
+<rect x="10" y="198" width="110" height="36" rx="6" class="bx"/>
+<text x="65" y="221" text-anchor="middle" class="t">C 的 <tspan class="mono">.h</tspan></text>
+<rect x="135" y="198" width="110" height="36" rx="6" class="bx"/>
+<text x="190" y="221" text-anchor="middle" class="t">TS 的 <tspan class="mono">.d.ts</tspan></text>
+<rect x="260" y="198" width="110" height="36" rx="6" class="bx"/>
+<text x="315" y="221" text-anchor="middle" class="t mono">---@meta</text>
+<rect x="10" y="246" width="360" height="36" rx="8" class="bxw dash"/>
+<text x="190" y="269" text-anchor="middle" class="t wt">⏸ 格式未定：或許普通 json，或別的</text>
+</svg>
+<figcaption>圖 7：<code>decl</code> 從「在就算有」變成「宣告檔」。第 4 段你說它是「這個物件底下的一個函數簽章集中營，方便別人統一看的」。</figcaption>
+</figure>
+
+<figure>
+<svg viewBox="0 0 380 320" role="img" aria-label="三樣分工：偏移回答在哪，在 X/.aos/介面 或連結或 .meta/index，X 自己寫；decl 回答 X 說自己有什麼怎麼叫，X 自己寫；schema 回答這一種東西該長怎樣，定標準的人寫，站在物件旁邊；decl 可以引用 schema">
+<defs><marker id="m8a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="hd"/></marker></defs>
+<rect x="10" y="8" width="360" height="82" rx="8" class="bx"/>
+<text x="22" y="30" class="tb">偏移：東西在哪</text>
+<text x="22" y="52" class="m mono">X/.aos/&lt;介面&gt;、連結、.meta/index</text>
+<text x="22" y="74" class="m">X 自己寫；沒有它＝只能是直接形式</text>
+<rect x="10" y="102" width="360" height="82" rx="8" class="bxa"/>
+<text x="22" y="124" class="tb">宣告 decl：X 說自己有什麼、怎麼叫</text>
+<text x="22" y="146" class="m mono">X/.aos/decl</text>
+<text x="22" y="168" class="m">X 自己寫；沒有它＝別人只能 ls 猜、一樣樣試</text>
+<rect x="10" y="214" width="360" height="82" rx="8" class="bx"/>
+<text x="22" y="236" class="tb">schema：這一種東西該長怎樣</text>
+<text x="22" y="258" class="m mono">$AOS_SCHEMA/aos/&lt;介面&gt;/schema.json</text>
+<text x="22" y="280" class="m">定標準的人寫；站在旁邊，不在物件上</text>
+<line x1="300" y1="184" x2="300" y2="212" class="ln dash" marker-end="url(#m8a)"/>
+<text x="292" y="203" text-anchor="end" class="m mono">implements 引用</text>
+</svg>
+<figcaption>圖 8：三樣各管一件事，不要混。這個分法是 fable 擬的 <span class="b b-wait">⏸【擬】</span>；<code>decl</code> 的角色、schema 這個名字是定的。</figcaption>
+</figure>
+<details><summary>細節</summary>
+<ul>
+<li>原話第 3 段：「我們早期的介面宣告是說，你有.aos/decl/xxx，那你就有xxx，但我覺得這可以改進，想想看，lua是怎麼做函數簽章、宣告的？」；第 5 段：「對，那.aos/decl就當成meta宣告檔，細節後續再設計」；第 7 段：「先前那種.aos/decl/xxx在，那代表他宣稱自己有xxx介面這套，應該就丟棄了，或許會換成普通的json或一些其他東西去描述。」</li>
+<li>Lua 本身沒有函數簽章；要簽章靠 LuaLS／EmmyLua 註解或 Teal／Luau 型別。你第 4 段說註解「和.aos/decl不太像」「沒地方放」，所以對上的是宣告檔那一種。</li>
+<li><b>fable 擬的骨架</b> <span class="b b-wait">⏸【擬】</span>（只是示意；你說細節後續再設計）：回答三件事——實現哪些介面、每個成員的簽章、支援哪些基礎操作；不放實作、不放位置。
+<pre><code>{
+  "name": "alice",
+  "implements": ["aos/proc", "aos/agent"],
+  "members": {
+    "say":    {"use": "tool", "args": "TEXT...",
+               "stdout": "編號",
+               "exit": {"0": "收下了", "2": "用法錯",
+                        "3": "沒在跑"}},
+    "ctl":    {"use": "tool",
+               "args": "state [--json] | stop"},
+    "say.in": {"use": "deliver", "format": "一行一則"}
+  },
+  "ops": ["read", "exec"]
+}</code></pre></li>
+<li><code>decl</code> 可以引用 schema：<code>"implements": ["aos/agent"]</code>＝那份 schema 要的我都有，只需再寫自己多出來的成員。最小的宣告只有一行。</li>
+<li><code>.meta/&lt;項&gt;</code> 在＝「這個操作我自己接手」；<code>decl</code> 的 <code>ops</code> 列了＝「這個操作對我有效」。前者是做法，後者是宣稱 <span class="b b-wait">⏸【擬】</span>。</li>
+<li>以前做的 <code>decl/</code> 小檔你說會整個重寫（第 8 段），只當參考。</li>
+</ul>
+</details>
+
+<!-- ============ 6 proc kernel agent ============ -->
+<h2>6　aos proc、aos kernel、agent</h2>
+<p class="say">kernel 給 proc 一個 namespace；proc 是動態的、有 <code>ctl</code>、<code>state</code>；agent 是一種 proc，再多 <code>say</code>、<code>ask</code>、<code>listen</code>。</p>
+<figure>
+<svg viewBox="0 0 380 350" role="img" aria-label="外框 aos kernel，裡面是 namespace，namespace 裡有 aos proc（.aos/proc、ctl、state）與 agent（aos proc 再加 say ask listen，對外介面露給 aoslua）">
+<defs><marker id="m9a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="hd"/></marker></defs>
+<rect x="6" y="6" width="368" height="310" rx="10" class="bxa"/>
+<text x="18" y="28" class="tb">aos kernel</text>
+<text x="18" y="48" class="m">給 proc 運行的環境；最重要的是 namespace</text>
+<rect x="18" y="60" width="344" height="244" rx="8" class="grid dash"/>
+<text x="28" y="80" class="m">namespace ＝ 那支 proc 看到的循址（第 1 層）</text>
+<rect x="30" y="92" width="320" height="86" rx="8" class="bxo"/>
+<text x="42" y="114" class="tb">aos proc（動態的東西）</text>
+<text x="42" y="136" class="m"><tspan class="mono">.aos/proc → /proc/&lt;PID&gt;</tspan>：判準只看它</text>
+<text x="42" y="160" class="t mono">ctl　state</text>
+<text x="140" y="160" class="m ok">✅ 歸 aos proc（題 3 甲）</text>
+<line x1="190" y1="206" x2="190" y2="180" class="ln" marker-end="url(#m9a)"/>
+<text x="198" y="198" class="m">ctl、state 從這裡來</text>
+<rect x="30" y="208" width="320" height="86" rx="8" class="bx"/>
+<text x="42" y="230" class="tb">agent ＝ aos proc ＋ say ask listen…</text>
+<text x="42" y="252" class="m">一段迴圈：問模型、叫工具、收話</text>
+<text x="42" y="274" class="m">內部 Python、Lua、C++ 都行；重點是介面</text>
+<text x="190" y="338" text-anchor="middle" class="m">kernel 自己也是外面那棵樹上的一個物件</text>
+</svg>
+<figcaption>圖 9：三樣怎麼套在一起。kernel 決定 proc 看得到哪些路徑；agent 的 <code>ctl</code>、<code>state</code> 是 aos proc 那一級給的。</figcaption>
+</figure>
+<div class="cards">
+<div class="card okc"><h3>aos proc <span class="b b-ok">✅ 題 3 甲</span></h3>
+<p>「aos proc是動態的東西，與靜態的東西(普通檔案)相對…目前我的規劃是他有ctl/state可以用」（第 2 段）。是不是動態仍只看 <code>.aos/proc</code>；<code>ctl</code>、<code>state</code> 是 aos proc 介面的內容，不是 agent 才有。</p></div>
+<div class="card neu"><h3>aos kernel</h3>
+<p>「提供環境給aos proc運行的東西，最重要的就是namespace，其他的都隨意」（第 2 段）。純的 kernel 是 <code>K/exec</code>、<code>K/procs_ctl</code>、<code>K/procs/</code>；普通資料夾當 kernel 是 <code>K/.aos/kernel/…</code>。</p></div>
+<div class="card neu"><h3>agent</h3>
+<p>一段 pseudo code、一個持續的迴圈；內部哪種語言都行，「重點在於它要有abi...呃，反正就是暴露給aoslua的介面」（第 3 段）。那個介面就是一直在講的介面，簽章寫進 <code>.aos/decl</code>（格式 <span class="b b-wait">⏸</span>）。</p></div>
+</div>
+<details><summary>細節</summary>
+<ul>
+<li>題 3 甲的完整內容：aos proc 介面分兩級——有 <code>.aos/proc</code> 就算 aos proc；要進主架構再加 <code>ctl</code>（至少收 <code>stop</code>）與 <code>state</code>。agent 不再自己列這兩樣，改成「它是進了主架構的 aos proc」。之後任何 aos proc（kernel、別種服務）都用同一套。</li>
+<li><code>AOS_SELF</code>（12-03 定：「放著針對自己的ctl/state的地方」）指到的，就是自己這隻 proc 的直接形式（<code>$AOS_SELF/ctl</code>）。</li>
+<li>用三個操作看：<code>state.out</code> 是 read、<code>ctl</code> 是 exec、<code>ctl.in</code> 是 write。<code>state.out</code> 要不要從可選升成必須，之後再問。</li>
+<li>agent 那段迴圈在 <code>wf/user/advice/20261106.md</code>（<code>func agent(llm, prompts, tools)</code>）。</li>
+</ul>
+</details>
+
+<!-- ============ 7 已定 ============ -->
+<h2>7　已定</h2>
+<p class="say">今天你拍板了五件：<code>decl</code> 的角色、查找順序、純物件可不擺 <code>.aos/&lt;種類&gt;</code>、<code>ctl</code>／<code>state</code> 歸 aos proc、舊 <code>decl</code> 規則丟棄。</p>
+<figure>
+<svg viewBox="0 0 380 280" role="img" aria-label="今天八段話的時間軸：第 1 到 4 段是想法，第 5 段裁定 decl，第 6 段新想法 read write exec，第 7 段裁定題 1 2 3 與丟棄舊 decl，第 8 段說過去的會重寫">
+<line x1="40" y1="20" x2="40" y2="262" class="grid"/>
+<circle cx="40" cy="24" r="6" class="bx"/>
+<text x="56" y="20" class="t">第 1～4 段　想法</text>
+<text x="56" y="38" class="m">兩種物件、vtable、七層、aoslua、decl 像什麼</text>
+<circle cx="40" cy="78" r="7" class="bxo"/>
+<text x="56" y="74" class="t ok">第 5 段　裁定</text>
+<text x="56" y="92" class="m">decl 當 meta 宣告檔，細節後續再設計</text>
+<circle cx="40" cy="132" r="6" class="bx"/>
+<text x="56" y="128" class="t">第 6 段　想法</text>
+<text x="56" y="146" class="m">read/write/exec ＝ get/set/call</text>
+<circle cx="40" cy="186" r="7" class="bxo"/>
+<text x="56" y="182" class="t ok">第 7 段　裁定</text>
+<text x="56" y="200" class="m">題 1、2、3 照推薦；舊 decl「在＝有」丟棄</text>
+<circle cx="40" cy="240" r="6" class="bx"/>
+<text x="56" y="236" class="t">第 8 段</text>
+<text x="56" y="254" class="m">過去的東西會整個重寫</text>
+</svg>
+<figcaption>圖 10：今天八段話裡，第 5、7 段是裁定。</figcaption>
+</figure>
+<ul class="done">
+<li><span class="b b-ok">✅ 第 5 段</span> <b><code>.aos/decl</code> 當 meta 宣告檔</b>，細節後續再設計。<span class="q">「對，那.aos/decl就當成meta宣告檔，細節後續再設計」</span></li>
+<li><span class="b b-ok">✅ 第 7 段・題 1 甲</span> <b>查找順序</b>：<code>X/.aos/&lt;介面&gt;</code> 有擺就聽它 → 沒擺看 <code>X/m</code> → 最後 <code>.meta/index</code>。<span class="q">「1,2,3按照推薦。」</span></li>
+<li><span class="b b-ok">✅ 第 7 段・題 2 甲</span> <b>純 aos 物件的 <code>.aos/agent</code>、<code>.aos/kernel</code> 允許但不要求</b>；擺了就要擺全。</li>
+<li><span class="b b-ok">✅ 第 7 段・題 3 甲</span> <b><code>ctl</code>、<code>state</code> 歸 aos proc</b>；是不是動態仍只看 <code>.aos/proc</code>。</li>
+<li><span class="b b-ok">✅ 第 7 段</span> <b>舊的「<code>decl/xxx</code> 在＝宣稱有 xxx」丟棄</b>，<code>decl</code> 改格式。<span class="q">「或許會換成普通的json或一些其他東西去描述。」</span></li>
+<li><span class="b b-ok">✅ 照舊</span> <b><code>.aos/.meta</code> 的位置與八項名字</b>（12-03 第 7 段、11-26 定）；第 1 段再講一次：「.aos就是他的元表，而.aos/.meta就是傳統lua的元表行為」。</li>
+</ul>
+<details><summary>細節</summary>
+<ul>
+<li>第 8 段：「然後過去的東西應該會整個重寫，所以2這塊其實不用擔心」——以前做的東西會重寫，這頁提到的現有路徑只當參考。</li>
+<li>12-03 的「五層」（元介面、schema、aos proc、agent、kernel）都還在，順序沒變；今天多了底下的循址、樹，和那條分界線。</li>
+</ul>
+</details>
+
+<!-- ============ 8 腦力激盪 ============ -->
+<h2 id="open">8　腦力激盪：還開著的</h2>
+<p class="say">大的剩四題（題 5、題 4 後半，加上調查帶出的 A、B），小的 11 條【擬】；每張卡都是 <span class="b b-wait">⏸ 等你</span>，直接回號碼或丟新想法都行。</p>
+<div class="cards">
+
+<div class="card">
+<h3>題 5　三個操作跟八個怎麼並存 <span class="b b-wait">⏸ 等你</span></h3>
+<p>你第 6 段說 read／write／exec 是三種基本操作；11-26 定的是「基本操作就這八個」（走、列、讀、寫、建、刪、stat、執行），第 2 段也還說「plan9的八個檔案操作」。</p>
+<ul class="opt">
+<li class="rec"><b>甲（推薦）</b>兩邊都留：三個是語意（想做什麼），八個是落到樹上的細分。<br><span class="sub">後果：兩句話都成立；<code>.meta</code> 八項不動、歸得成三堆（圖 5）；四種用法（看／工具／投遞／走）不用改；文件多一張「三對八」的表。</span></li>
+<li><b>乙</b>只剩三個；走、列、建、刪、stat 改說成「對資料夾的 read／write」。<br><span class="sub">後果：最短，跟 Lua 一模一樣（建、刪都是賦值）；但「就這八個」要改，做循址手段的人還是得分別做走列建刪，只是它們沒有正式名字。</span></li>
+<li><b>丙</b>八個照舊；三個只當介紹 aoslua 的比喻，不進規格。<br><span class="sub">後果：什麼都不用改；<code>decl</code> 寫「支援哪些操作」要列八個裡的哪幾個，比較囉嗦；跟 unix 權限的三個對不齊。</span></li>
+</ul>
+<details><summary>判準</summary>
+<p>你說「基本操作」時，是講給用的人聽（拿、放、叫）還是講給做的人聽（要實作幾種請求）。兩種人都要顧 → 甲；只顧用的人、要最簡 → 乙。</p>
+<p>不管選哪個，查找順序都不用改：查找回答「在哪」，三個操作是找到之後做的事。</p>
+</details>
+</div>
+
+<div class="card">
+<h3>題 4 後半　「有沒有」以找得到為準？ <span class="b b-wait">⏸ 等你</span></h3>
+<p><code>decl</code> 寫了＝「它說它有」；實際有沒有，看查找找不找得到。你第 7 段丟了舊規則、說要改格式，這一半沒表態。</p>
+<ul class="opt">
+<li class="rec"><b>推薦（題 4 甲）</b>是：<code>decl</code> 是宣稱，現實看實際碰不碰得到；<code>decl</code> 要列就列全（集中營），整個仍可選。<br><span class="sub">後果：看一個檔就知道整個物件怎麼用；成員寫兩次（實際擺一次、<code>decl</code> 記一次），對不上算宣稱的人的事（12-03「宣告了就被相信，出事自己擔」）。對上 12-03 的認知三分。</span></li>
+<li><b>乙</b><code>decl</code> 只補「名字說不出來的」（簽章、格式），看得出來的不寫。<br><span class="sub">後果：不用寫兩次、不會對不上；但不是完整清單，要知道全部還是得 <code>ls</code>。</span></li>
+</ul>
+<details><summary>判準</summary>
+<p>別人（多半是另一隻 agent）第一次碰到一個物件時，你希望它讀幾個地方就會用。1 個 → 甲；<code>ls</code> 加 <code>decl</code> 兩個可以 → 乙。目前照 12-03「日常走鴨子型別」當 <span class="b b-wait">⏸【擬】</span>。</p>
+</details>
+</div>
+
+<div class="card">
+<h3>小【擬】1～11 <span class="b b-wait">⏸ 等你</span></h3>
+<p class="sub">fable 先挑的；不對就說號碼。點開看理由。</p>
+<div class="small">
+<p class="batch">第一批：decl 的骨架</p>
+<details><summary><span class="n">1</span><code>decl</code> 只回答三件事：實現哪些介面、每個成員的簽章、支援哪些基礎操作。</summary>
+<p>簽章＝名字、用法（看／工具／投遞／走）、收什麼（參數、stdin）、回什麼（stdout、退出碼）、一句說明。不放實作。</p></details>
+<details><summary><span class="n">2</span><code>decl</code> 不寫位置，在哪由查找決定。</summary>
+<p>這樣同一份宣告，純的物件與普通資料夾都能用。另一種是把位置也寫進去，一個檔看完；代價是偏移有兩個地方寫，會對不上。</p></details>
+<details><summary><span class="n">3</span><code>decl</code> 可以是一個檔，也可以是一個夾。</summary>
+<p>一個檔＝一次讀完；一個夾＝<code>decl/&lt;介面&gt;/&lt;成員&gt;</code>，一格一個小檔。你第 7 段說或許換成普通 json；要不要用 Lua 風格的文字（像 LuaLS 宣告檔），等設計細節時一起定。</p></details>
+<p class="batch">第二批：.aos 裡的名字</p>
+<details><summary><span class="n">4</span><code>.aos/proc</code> 兩種物件都放在 <code>.aos</code> 裡，純的也不搬成 <code>X/proc</code>。</summary>
+<p>它是「動態」的記號，不是操作入口；而且 <code>proc</code> 這個字在普通資料夾很常見。</p></details>
+<details><summary><span class="n">5</span>別的介面要用 <code>.aos</code> 形式，一律 <code>X/.aos/&lt;介面短名&gt;</code>。</summary>
+<p><code>agent</code>、<code>kernel</code> 是這條通則的頭兩個例子；不新增、不刪名字，只是把兩個特例講成一條通則。</p></details>
+<details><summary><span class="n">6</span>「支援加減乘除」讀成一個介面，不是加回 <code>.meta</code>。</summary>
+<p>第 2 段「.aos中還可以宣告說自己支援那些操作，比如支援加減乘除」。11-26 定過「剩下的就全都在介面中宣告」，所以八個以外的（改名、加減乘除）各是一個介面，寫進 <code>implements</code>；基礎操作支援哪幾個見第 11 條。</p></details>
+<p class="batch">第三批：schema 與說法</p>
+<details><summary><span class="n">7</span>schema 只描述「基底那棵子樹」，不寫死 <code>.aos/agent/use/…</code>。</summary>
+<p>檢查時先照查找找到基底，再拿 schema 去對。這樣一份 schema 兩種形式都驗得了。</p></details>
+<details><summary><span class="n">8</span>對外講七層，中間那條線＝沒有 aos 也能用的分界。</summary>
+<p>循址、樹與物件、基礎操作、介面｜aos proc、aos kernel、agent。12-03 的「五層」是其中第 3～7 層，內容沒變。</p></details>
+<p class="batch">第四批：read／write／exec</p>
+<details><summary><span class="n">9</span>對法照意思讀：read↔get、write↔set、exec↔call。</summary>
+<p>你原話字面是 read↔set、write↔get。字面另一種讀法是<b>站在被操作的那一邊看</b>：別人 write 進來，我這邊是拿到（get）輸入；別人來 read，我這邊要先放好（set）輸出。如果是這個意思請說，那是在講「實作 agent 那段迴圈的人怎麼看」，表要另外畫。</p></details>
+<details><summary><span class="n">10</span>資料夾：read＝走、列；write＝建、刪；exec＝<code>.meta/call</code>。</summary>
+<p>不是逐一照 unix <code>rwx</code>：資料夾的 <code>x</code> 是「可以走進去」，在這裡算 read。往投遞目標 write 是送話不是存值，寫完讀不回來，仍歸 write／set（像被 <code>__newindex</code> 接手的賦值）。</p></details>
+<details><summary><span class="n">11</span><code>decl</code> 的「支援哪些操作」用三個字寫：<code>"ops": ["read", "exec"]</code>。</summary>
+<p>沒寫＝照循址手段的預設；在檔案系統上就是那個檔的 <code>rwx</code>，不用再寫一次。這格主要給 json、記憶體這類循址手段用。題 5 選丙的話，改回列八個裡的哪幾個。</p></details>
+</div>
+</div>
+
+<div class="card">
+<h3>記著、還沒列成題的 <span class="b b-wait">⏸</span></h3>
+<details><summary>6 條（不用現在回）</summary>
+<ul>
+<li><code>.meta</code> 八項各是什麼形式（工具、連結、一行路徑、json）——12-03 就擱著。</li>
+<li>介面除了 JSON Schema 有沒有更好的寫法（第 2 段「或許會有其他更好的」）。</li>
+<li>主觀／客觀宣稱、信任——你說「這是後續了」。</li>
+<li>循址用 json、記憶體對應怎麼做——今天只說可以。</li>
+<li>kernel 自己的宣告（12-01「自己的一畝三分地」<code>K/.aos/kernel/decl/…</code>）要不要收回 <code>K/.aos/decl</code> 一處——等 <code>decl</code> 長相定了再問。</li>
+<li><code>state.out</code> 要不要從可選升成 aos proc 的必須（題 3 底下）。</li>
+</ul>
+</details>
+</div>
+
+<div class="card">
+<h3>調查題 A　namespace 要不要從可選升成 kernel 的必須 <span class="b b-wait">⏸ 等你</span></h3>
+<p>你第 2 段說 kernel「最重要的就是namespace，其他的都隨意」；12-03 第 12 題定的必須只有 <code>exec</code>，namespace 只是可選的宣告檔 <code>decl/ns</code>，內容還沒定。</p>
+<ul class="opt">
+<li class="rec"><b>甲（fable 的看法）</b>必須仍只有 <code>exec</code>；沒有 <code>decl/ns</code> 就讀成「跟我自己的環境一樣」。<br><span class="sub">後果：12-03 第 12 題不動，簡單的 kernel 不寫 ns 也算 kernel；「最重要」留在講法上，規格上仍可選。fable 自己說「這是使用者的概念，不是我能定的」。</span></li>
+<li><b>乙</b>升成必須：每個 kernel 都要有一份 ns。<br><span class="sub">後果（options.md kernel 方向乙的代價）：最合「最重要的就是 namespace」；要定格式、要寫一支把文字翻成 bwrap／unshare 參數的程式；pid、net 這些不是名字，只能寫成 <code>mech</code> 行；「實際的 ns」要從 <code>mountinfo</code> 轉，跨 PID namespace 會遇到 12-03 第 9 題同樣的問題。</span></li>
+</ul>
+<details><summary>不管選哪個：ns 長什麼樣 <span class="b b-wait">⏸【擬】</span></summary>
+<p>照 Plan 9 的 namespace 檔：一行一道、可以重放、可以 diff。位置留在已定的 <code>decl/ns</code>；提到 <code>K/ns</code>（物件上）才是改 12-03 第 12 題。</p>
+<pre><code>bind /home/me/proj  /work
+bind -ro /usr       /usr
+hide /home/me/.ssh
+mech pidns
+mech cgroup memory.max=2G</code></pre>
+<p>每隻底下的 proc 有一份同格式的「實際的 ns」（<code>procs/&lt;名&gt;/ns</code>，從 <code>/proc/&lt;PID&gt;/mountinfo</code> 轉），跟宣稱的直接 <code>diff</code>。<code>hide</code> 是 systemd <code>InaccessiblePaths=</code> 那種「只寫跟外面差在哪」的簡寫。fable 只給了例子，文法與 <code>mech</code> 行怎麼寫都還沒展開。</p>
+</details>
+</div>
+
+<div class="card">
+<h3>調查題 B　宣告檔怎麼寫 <span class="b b-wait">⏸ 等你</span></h3>
+<p>你第 7 段說「或許會換成普通的json或一些其他東西去描述」。外面 MCP、A2A 的自我介紹都是「名字＋說明＋每個能叫的東西的輸入 JSON Schema」。<span class="sub">fable 還沒推薦（它說細節你後續再設計），只列後果。</span></p>
+<ul class="opt">
+<li><b>一份 JSON</b><br><code>[{"name":"say","op":"call","args":{…},"returns":…,"description":…}]</code><br><span class="sub">後果：12-03 定的 JSON Schema 工具直接能驗；MCP、A2A 的自我介紹可以機械地轉出來；人讀比較累。</span></li>
+<li><b>一份 LuaLS 式的文字</b><br><code>---@field say fun(text: string): integer  交給它一句話</code><br><span class="sub">後果：最貼你點名的對照，一行一個成員，人和模型最好讀；沒有現成工具能驗檔案樹，要自己寫讀它的程式。</span></li>
+<li><b>一個成員一個小檔</b><br><code>decl/say/description</code>、<code>decl/say/args</code><br><span class="sub">後果：1 次 stat 就知道有沒有某項；但「統一看」要讀很多檔，不像一份宣告檔。</span></li>
+</ul>
+<details><summary>不管哪種：每個成員講四件事 <span class="b b-wait">⏸【擬】</span></summary>
+<p>形狀借 MCP <code>tools/list</code> 與 OpenAPI「路徑 × 動作」：</p>
+<div class="tbl"><table>
+<tr><th>欄</th><th>例（<code>say</code>）</th><th>例（<code>state</code>）</th></tr>
+<tr><td>名字</td><td><code>say</code></td><td><code>state</code></td></tr>
+<tr><td>種類</td><td>call，在你這邊跑</td><td>get</td></tr>
+<tr><td>簽章</td><td><code>say 字…</code>（沒參數讀 stdin）→ 印編號；0 收下、2 用法錯、3 沒在跑</td><td>「名稱: 值」；<code>aos_name</code>、<code>aos_pid</code>、<code>stage</code>、<code>queue</code></td></tr>
+<tr><td>說明</td><td>交給它一句話；收下就回，不等做完</td><td>它現在在做什麼</td></tr>
+</table></div>
+<p>再加一行「我照哪幾份 schema」（像 C 的 <code>#include</code>）：寫 <code>aos/proc</code>、<code>aos/agent</code>，標準成員不用一個個抄。跟小【擬】1～3 是同一件事的細部。</p>
+</details>
+</div>
+
+<div class="card blank">
+<h3>其他想法？</h3>
+<p class="sub">這格是空的。想到什麼直接講，不用對號碼。</p>
+</div>
+
+</div>
+
+<!-- ============ 9 外面 ============ -->
+<h2 id="research">9　外面怎麼做：proc、kernel、agent、元表查找</h2>
+<p class="say"><span class="b b-wait">⏸【擬】fable 調查</span> 外面的先例都對得上，不用發明新機制：物件上每個名字是讀、寫、執行三種成員之一，<code>.aos/&lt;介面&gt;</code> 說這組成員在哪，<code>.aos/decl</code> 說每個成員的簽章；proc、kernel、agent 只是三份不同的成員清單。</p>
+<figure>
+<svg viewBox="0 0 380 404" role="img" aria-label="三欄對照：read 對 get、Lua 的 __index、成員例 state、aoslua 寫 p.state.stage、回的是現算的值；write 對 set、__newindex、ctl、p.ctl 等於 stop、沒有回傳值；exec 對 call、__call、say、p.say、有參數有回傳">
+<rect x="8" y="8" width="116" height="40" rx="8" class="bxa"/>
+<text x="66" y="34" text-anchor="middle" class="tb mono">read</text>
+<rect x="132" y="8" width="116" height="40" rx="8" class="bxa"/>
+<text x="190" y="34" text-anchor="middle" class="tb mono">write</text>
+<rect x="256" y="8" width="116" height="40" rx="8" class="bxa"/>
+<text x="314" y="34" text-anchor="middle" class="tb mono">exec</text>
+<text x="8" y="68" class="m">程式語言（第 6 段）</text>
+<rect x="8" y="76" width="116" height="32" rx="8" class="bx"/>
+<text x="66" y="97" text-anchor="middle" class="t">get</text>
+<rect x="132" y="76" width="116" height="32" rx="8" class="bx"/>
+<text x="190" y="97" text-anchor="middle" class="t">set</text>
+<rect x="256" y="76" width="116" height="32" rx="8" class="bx"/>
+<text x="314" y="97" text-anchor="middle" class="t">call</text>
+<text x="8" y="128" class="m">Lua 元表項</text>
+<rect x="8" y="136" width="116" height="32" rx="8" class="bx"/>
+<text x="66" y="157" text-anchor="middle" class="t mono">__index</text>
+<rect x="132" y="136" width="116" height="32" rx="8" class="bx"/>
+<text x="190" y="157" text-anchor="middle" class="t mono">__newindex</text>
+<rect x="256" y="136" width="116" height="32" rx="8" class="bx"/>
+<text x="314" y="157" text-anchor="middle" class="t mono">__call</text>
+<text x="8" y="188" class="m">aos 的成員（例）</text>
+<rect x="8" y="196" width="116" height="54" rx="8" class="bxw"/>
+<text x="66" y="218" text-anchor="middle" class="tb mono">state</text>
+<text x="66" y="240" text-anchor="middle" class="m">它現在怎樣</text>
+<rect x="132" y="196" width="116" height="54" rx="8" class="bxw"/>
+<text x="190" y="218" text-anchor="middle" class="tb mono">ctl</text>
+<text x="190" y="240" text-anchor="middle" class="m">寫一道命令</text>
+<rect x="256" y="196" width="116" height="54" rx="8" class="bxw"/>
+<text x="314" y="218" text-anchor="middle" class="tb mono">say</text>
+<text x="314" y="240" text-anchor="middle" class="m">交一句話</text>
+<text x="8" y="270" class="m">aoslua 寫起來</text>
+<rect x="8" y="278" width="116" height="32" rx="8" class="bg0"/>
+<text x="66" y="299" text-anchor="middle" class="m mono">p.state.stage</text>
+<rect x="132" y="278" width="116" height="32" rx="8" class="bg0"/>
+<text x="190" y="299" text-anchor="middle" class="m mono">p.ctl = "stop"</text>
+<rect x="256" y="278" width="116" height="32" rx="8" class="bg0"/>
+<text x="314" y="299" text-anchor="middle" class="m mono">p.say("…")</text>
+<text x="8" y="330" class="m">回不回得了東西</text>
+<rect x="8" y="338" width="116" height="32" rx="8" class="bx"/>
+<text x="66" y="359" text-anchor="middle" class="m">現算的值</text>
+<rect x="132" y="338" width="116" height="32" rx="8" class="bx"/>
+<text x="190" y="359" text-anchor="middle" class="m no">沒有回傳值</text>
+<rect x="256" y="338" width="116" height="32" rx="8" class="bx"/>
+<text x="314" y="359" text-anchor="middle" class="m">有參數、有回傳</text>
+<text x="190" y="394" text-anchor="middle" class="m">照 Lua 讀法；12-03 的工具 <tspan class="mono">ctl stop</tspan> 算 call</text>
+</svg>
+<figcaption>圖 11：fable 照 Lua 元表再推一步 <span class="b b-wait">⏸【擬】</span>：<code>state</code> 是 getter、<code>ctl</code> 是 setter、<code>say</code> 是方法。Plan 9 的 <code>ctl</code> 檔跟 Lua 的 <code>__newindex</code> 在這裡是同一件事。</figcaption>
+</figure>
+
+<h3>9.1　proc：行程怎麼變成檔案</h3>
+<p class="say">外面「行程的檔案介面」有兩種：kernel 替行程答的（行程卡住也讀得到）、行程自己答的（卡住就沒人答）；aos proc 兩半都有——<code>.aos/proc -&gt; /proc/&lt;PID&gt;</code> 是前一種，<code>ctl</code>／<code>state</code> 是後一種。</p>
+<div class="tbl"><table class="mini">
+<tr><th>做法</th><th>怎麼暴露</th><th>可借</th><th>不合</th></tr>
+<tr><td>Plan 9 <code>/proc/n</code></td><td>kernel 擺出 <code>ctl</code>（寫指令）、<code>status</code>、<code>note</code>、<code>ns</code>、<code>wait</code></td><td><code>ctl</code> 管身體、<code>note</code> 送話，分開；寫入當場回錯誤字串</td><td>kernel 答的；aos 的是行程自己答</td></tr>
+<tr><td>Linux <code>/proc/&lt;pid&gt;</code></td><td>kernel 現算；<code>status</code> 一行一個「Name: 值」；<code>cwd</code>、<code>exe</code> 是連結</td><td>「名稱: 值」就是 aos 定的寫法；連結指過去＝<code>.aos/proc</code></td><td>沒有 <code>ctl</code>，不能用檔案控制；不支援 inotify</td></tr>
+<tr><td>Inferno <code>file2chan</code></td><td>程式一行變出一個檔，別人的讀寫變成 channel 訊息</td><td>最像 <code>say.in</code>、<code>ctl.in</code>；讀能當場算、能回錯誤</td><td>Linux 沒有等價物</td></tr>
+<tr><td>FUSE</td><td>一支行程接手掛載點底下的讀寫</td><td>Linux 上唯一能「讀 <code>state</code> 當場算、寫 <code>ctl</code> 當場拒」的路</td><td>要掛載權限；伺服器死了留壞掛載、卡住大家一起卡</td></tr>
+</table></div>
+<details><summary>完整表與「ctl 寫字串、state 讀文字」的優缺</summary>
+<p><b>結論</b>：這個做法四十年來一直有人用，好處是 shell 與模型不用任何函式庫就能用；真正的弱點只有三個——寫進去沒有回傳值、多個檔之間讀不到同一瞬間、沒有型別——外面各有現成的補法。</p>
+<div class="tbl"><table class="full">
+<thead><tr><th>做法</th><th>怎麼暴露</th><th>可借</th><th>不合</th></tr></thead>
+<tbody>
+<tr><td data-h="做法">Plan 9 <code>/proc/n/</code>〔讀〕</td><td data-h="怎麼暴露">kernel 的 proc 裝置擺出來。<code>ctl</code>（寫文字指令：<code>stop</code>、<code>start</code>、<code>kill</code>、<code>waitstop</code>、<code>hang</code>、<code>close n</code>、<code>closefiles</code>、<code>noswap</code>、<code>private</code>…）、<code>status</code>（讀；12 個固定寬度的欄，照位置讀）、<code>note</code>（寫一行字＝送 note 給程式）、<code>notepg</code>、<code>ns</code>（讀；格式可直接拿去重建）、<code>wait</code>（讀會卡住，等小孩結束才回一筆）、<code>fd</code>、<code>args</code>、<code>mem</code>、<code>text</code>、<code>segment</code>。有些指令要行程在特定狀態，不是就回錯誤。</td><td data-h="可借">① <code>ctl</code> 與 <code>note</code> 分開：<code>ctl</code> 管身體，<code>note</code> 送話給程式；aos 其實有三層（kernel 收身體、<code>ctl</code> 叫程式做事、<code>say</code> 交話給腦），值得明寫【擬】。② 寫入當場回錯誤字串。③ 卡住的讀當事件（<code>wait</code>）。④ <code>ns</code> 檔＝環境的文字版。</td><td data-h="不合">① kernel 答的，行程不用配合；aos 的 <code>ctl</code>／<code>state</code> 是行程自己答，卡住就沒人答。② <code>status</code> 照位置讀，加欄就壞；aos 11-25 定的「名稱: 值」比它好。③ Linux 普通檔與管道做不到「寫入回錯誤字串」，只有 FUSE 能回數字錯誤碼。</td></tr>
+<tr><td data-h="做法">Linux <code>/proc/&lt;pid&gt;/</code>〔憶〕</td><td data-h="怎麼暴露">kernel 現算。<code>status</code>（「Name:\t值」一行一個）、<code>stat</code>（照位置、空白分隔）、<code>cmdline</code>、<code>cwd</code>／<code>exe</code>／<code>root</code>（連結）、<code>fd/</code>、<code>ns/</code>、<code>cgroup</code>、<code>mountinfo</code>、<code>oom_score_adj</code>（可寫的旋鈕）。沒有 <code>ctl</code>：控制走系統呼叫（<code>kill</code>、<code>ptrace</code>、pidfd）。</td><td data-h="可借">① <code>status</code> 就是 aos 定的寫法。② <code>stat</code> 是反面教材：名字裡有空白或括號就拆錯。③ 連結當「指過去」，跟 <code>.aos/proc</code> 同一招。④ 一個旋鈕一個檔（sysfs 的規矩）。</td><td data-h="不合">① 不能用檔案控制。② procfs 不支援 inotify，只能一直讀。③ PID 會被重用（aos 已用 <code>proc_start</code> 與鎖防）。</td></tr>
+<tr><td data-h="做法">9P／Styx〔讀：intro(5)〕</td><td data-h="怎麼暴露">一套訊息：<code>version</code>、<code>auth</code>、<code>attach</code>、<code>walk</code>、<code>open</code>、<code>create</code>、<code>read</code>、<code>write</code>、<code>clunk</code>、<code>remove</code>、<code>stat</code>、<code>wstat</code>、<code>flush</code>；錯誤回一行字。沒有「執行」：執行＝讀回來在自己這邊跑。</td><td data-h="可借">① <code>flush</code>＝取消還沒回的請求。② 每個請求有 tag，一條連線可掛很多個。③ qid 有版本號，不讀內容就知道變了沒。④「call」＝寫請求、再讀同一個 fd 拿回覆【憶】。</td><td data-h="不合">Linux 要掛 9P 樹得有權限或走 FUSE；沒掛就要每個人帶 9P 客戶端，shell 用不了。</td></tr>
+<tr><td data-h="做法">Inferno〔憶〕</td><td data-h="怎麼暴露"><code>/prog/n/{ctl,status,ns,wait,fd,…}</code>；Limbo 的 <code>file2chan</code>：程式一行就變出一個檔，別人對它讀寫，程式收到 channel 上的訊息。</td><td data-h="可借"><code>file2chan</code>＝「一個名字後面接著一支活的程式」的最小形式，正好是 <code>say.in</code>、<code>ctl.in</code>；比具名管道多了讀能當場算、每次讀寫能回錯誤。</td><td data-h="不合">Linux 沒有等價物：具名管道單向沒回覆、unix socket 不能 <code>cat</code>／<code>echo</code>、FUSE 要掛載。</td></tr>
+<tr><td data-h="做法">FUSE〔憶；11-25 fuse-proc 實驗有實測〕</td><td data-h="怎麼暴露">一支普通行程接手掛載點底下所有 open／read／write／readdir，讀寫都當場算。</td><td data-h="可借">Linux 上唯一能「讀 <code>state</code> 當場算、寫 <code>ctl</code> 當場拒」的路；11-25 草稿的「當場回答」靠它。</td><td data-h="不合">① 掛載要 <code>fusermount</code> 或 user namespace。② 伺服器一死變「Transport endpoint is not connected」。③ 伺服器卡住，讀它的人一起卡。④ 錯誤只能回數字。⑤ 每次操作多兩次行程切換。</td></tr>
+</tbody></table></div>
+<ul>
+<li><b>寫進去沒有回傳值</b> → Plan 9：寫入本身回錯誤字串；aos 11-25 定的回饋四行 <code>aos_ctl_*</code> 加 <code>aos_ctl_count</code>；或改用執行拿退出碼（12-03 定工具 <code>ctl</code> 必須，就是這條）。</li>
+<li><b>讀不到同一瞬間</b> → 一次 <code>read</code> 給完整一份；普通檔寫到暫存檔再 <code>rename</code>。</li>
+<li><b>沒有型別、沒有版本</b> → 「名稱: 值」＋不認得的跳過、JSON 第二份（aos 已定）、宣告檔寫明每一欄。</li>
+<li>參數有空白、換行 → 一行一道、多行就拒（已定）；大的另放檔、只帶路徑。兩人同時寫 → 管道一次 ≤4096 位元組不攪在一起；aos 11-25 定了鎖。等事件 → Plan 9 卡住的讀、<code>cgroup.events</code>、inotify。</li>
+<li><b>fable 看到的一點</b> <span class="b b-wait">⏸【擬】</span>：<code>state</code> 不一定要當場算。放 tmpfs 的普通檔、一變就整份換掉（<code>rename</code>），讀的人 1 次 open＋read、不會卡、行程再忙也讀得到、能 inotify；代價是 <code>kill -9</code> 後留著舊內容，要配 <code>.aos/proc</code> 看死活。</li>
+</ul>
+</details>
+
+<h3>9.2　kernel：給行程的環境怎麼描述</h3>
+<p class="say">外面都把環境寫成一份可以重放的宣告（Plan 9 namespace 檔、OCI <code>config.json</code>、systemd unit）；Plan 9 從活行程讀出來的也是同一種格式，宣稱的和實際的可以直接 diff。用檔案管行程的活先例是 cgroup v2。</p>
+<div class="tbl"><table class="mini">
+<tr><th>做法</th><th>怎麼暴露</th><th>可借</th><th>不合</th></tr>
+<tr><td>Plan 9 namespace</td><td>一行一道 <code>bind</code>／<code>mount</code>；<code>/proc/n/ns</code> 讀出來同格式</td><td><code>decl/ns</code> 照抄這種文字；宣稱與實際同格式</td><td>Linux 一般帳號要 user namespace 才能 bind</td></tr>
+<tr><td>cgroup v2</td><td>整個介面是一棵檔案樹：<code>mkdir</code> 開一組、PID 寫進 <code>cgroup.procs</code></td><td>最接近「kernel 是一個夾、讀寫檔管 proc」；事件檔可以等</td><td>只認 PID；不會起行程；只管資源</td></tr>
+<tr><td>OCI runtime</td><td>bundle＝<code>config.json</code>＋<code>rootfs/</code>；五個動作</td><td>配方是一個靜態的夾；組好環境與開跑分開</td><td><code>state</code> 以 JSON 為主；是命令列不是檔案</td></tr>
+<tr><td>Erlang supervisor</td><td>每個小孩一份 child spec</td><td>重起得了要的四欄；重起次數上限</td><td>沒有 namespace 這件事</td></tr>
+</table></div>
+<details><summary>完整表</summary>
+<div class="tbl"><table class="full">
+<thead><tr><th>做法</th><th>怎麼暴露</th><th>可借</th><th>不合</th></tr></thead>
+<tbody>
+<tr><td data-h="做法">Plan 9 per-process namespace〔讀：proc(3)、namespace(4)；格式 namespace(6) 憶〕</td><td data-h="怎麼暴露">每支行程一張「名字 → 東西」的表。<code>bind 新 舊</code>、<code>mount</code>、<code>unmount</code>；<code>rfork</code> 決定小孩共用、抄一份還是從空的開始。起始環境寫在 <code>/lib/namespace</code> 與使用者的 namespace 檔，一行一道：<code>bind [-abc]</code>、<code>mount [-abc]</code>、<code>import</code>、<code>cd</code>、<code>unmount</code>、<code>clear</code>、<code>. 另一份檔</code>。<code>/proc/n/ns</code> 讀出來就是這個格式，可以交給 <code>newns</code> 重建。</td><td data-h="可借">① <code>decl/ns</code> 直接用「一行一道 bind」：人看得懂、可重放、可 diff。② 宣稱與實際同格式。③ 聯集目錄（<code>bind -a</code>／<code>-b</code>）就是 Lua 的 <code>__index</code> 鏈【擬】。④ <code>/srv</code>：用名字登記連線＝名冊 <code>procs/</code> 加 <code>sock</code>。</td><td data-h="不合">① Linux 一般帳號不能隨便 bind，要 user namespace（<code>unshare -Urm</code>、bwrap）。② Linux 沒有聯集目錄（overlayfs 只能近似）。③ Plan 9 只有「名字」一種；Linux 的 pid、net、user、ipc 要另外寫。</td></tr>
+<tr><td data-h="做法">Linux namespaces〔憶〕</td><td data-h="怎麼暴露">八種（mnt、pid、net、ipc、uts、user、cgroup、time）。<code>/proc/&lt;pid&gt;/ns/&lt;種類&gt;</code> 是連結；實際掛載表在 <code>mountinfo</code>；user namespace 用「寫一次」的 <code>uid_map</code>、<code>gid_map</code>。</td><td data-h="可借">① 兩隻是不是同一環境＝比兩個 <code>readlink</code>。② <code>mountinfo</code> 可轉成跟 <code>decl/ns</code> 同格式來比【擬】。③「寫一次就定」的檔適合起來就不變的設定。</td><td data-h="不合">建立靠系統呼叫，沒有一份宣告檔。</td></tr>
+<tr><td data-h="做法">cgroup v2〔讀：cgroup-v2.rst〕</td><td data-h="怎麼暴露">整個介面就是一棵檔案樹。<code>mkdir</code>＝開一組；PID 寫進 <code>cgroup.procs</code>＝放進來、讀它＝列出；<code>cgroup.controllers</code>、<code>cgroup.subtree_control</code>；旋鈕一個檔一個（<code>memory.max</code>、<code>cpu.max</code>、<code>pids.max</code>）；<code>cgroup.events</code> 可 poll／inotify；<code>cgroup.freeze</code>、<code>cgroup.kill</code> 寫 1；空了才能 <code>rmdir</code>；<code>chown</code> 夾＝交給別人管。</td><td data-h="可借">① 最接近「kernel 是一個夾、讀寫檔管 proc」的活先例。② <code>cgroup.procs</code> 一個名字兩用；aos 拆成 <code>procs_ctl</code> 與 <code>procs/</code>。③「有哪些機制」與「開給底下哪些」分兩個檔；aos 的 <code>decl/mech/</code> 只有前一個。④ 事件檔可以等。⑤ 命名 <code>&lt;機制&gt;.&lt;旋鈕&gt;</code>。⑥ <code>mkdir</code> 當新建物件。</td><td data-h="不合">① 只認 PID、沒有名字。② 只能裝已在跑的，不會起一支。③ 只管資源，不管看得到什麼。</td></tr>
+<tr><td data-h="做法">OCI runtime spec〔讀：runtime.md；config.json 欄位憶〕</td><td data-h="怎麼暴露">bundle＝一個夾：<code>config.json</code>＋<code>rootfs/</code>，宣告 <code>process</code>、<code>mounts[]</code>、<code>linux.namespaces[]</code>、<code>linux.resources</code>、seccomp、hooks。五個動作：<code>state</code>、<code>create</code>、<code>start</code>、<code>kill</code>、<code>delete</code>；狀態 <code>creating</code>／<code>created</code>／<code>running</code>／<code>stopped</code>。<code>create</code> 只組環境、<code>start</code> 才跑。</td><td data-h="可借">① kernel 可以是靜態的夾（配方），外面已是標準。② 五個動作、四個狀態可以拿來對 <code>procs_ctl</code> 字表：aos 缺「環境組好但還沒跑」。③ <code>namespaces[].path</code>＝加入現成環境，對應兩個 kernel 合用。④ <code>mounts[]</code> 是 <code>decl/ns</code> 的另一種寫法。</td><td data-h="不合">① <code>state</code> 以 JSON 為主（當第二份沒問題）。② id 是平的。③ 命令列介面，不是檔案介面。</td></tr>
+<tr><td data-h="做法">systemd unit／D-Bus〔憶〕</td><td data-h="怎麼暴露">unit 檔＝宣告（<code>ExecStart=</code>、<code>Restart=</code>、<code>PrivateTmp=</code>、<code>ReadOnlyPaths=</code>、<code>MemoryMax=</code>…）；控制走 D-Bus：方法、屬性、訊號三種成員，<code>Introspect</code> 回一份 XML。</td><td data-h="可借">① 環境寫成「跟主機差在哪」，比整張掛載表短；<code>decl/ns</code> 可兩種都收【擬】。② 想要的與實際的分開（aos 已定 <code>want</code>／<code>phase</code>）。③ D-Bus 多一種「訊號」，aos 三種基本操作裡沒有。④ <code>Introspect</code>＝活的宣告檔。</td><td data-h="不合">要中央管理者與匯流排、二進位協定；跟「沒有登記處、不常駐、1 次 stat」相反。</td></tr>
+<tr><td data-h="做法">Erlang/OTP supervisor〔憶〕</td><td data-h="怎麼暴露">每個小孩一份 child spec：<code>id</code>、<code>start</code>、<code>restart</code>（<code>permanent</code>／<code>transient</code>／<code>temporary</code>）、<code>shutdown</code>、<code>type</code>；重起太頻繁 supervisor 自己結束往上報；<code>start_child</code>、<code>terminate_child</code>、<code>restart_child</code>、<code>delete_child</code>、<code>which_children</code>。</td><td data-h="可借">① child spec 就是重起得了要的那份東西【擬】。② <code>terminate</code>／<code>delete</code> 分開，同 aos <code>stop</code>／<code>rm</code>。③ 重起次數上限。④ supervisor 樹＝kernel 樹。</td><td data-h="不合">① 沒有環境／namespace。② 重起是 supervisor 自己判；aos 11-26 定 daemon 只給資訊與工具，重起規則要放 kernel。</td></tr>
+</tbody></table></div>
+</details>
+
+<h3>9.3　agent：自我介紹與宣告檔</h3>
+<p class="say">外面的 agent 協定都是「一張自我介紹＋一組固定動詞」，自我介紹的骨架是「名字＋說明＋每個能叫的東西的輸入 JSON Schema」；都是連上去問或到固定網址拿，沒有一個放在檔案樹上——<code>.aos/decl</code> 放在樹上，沒在跑也讀得到。</p>
+<div class="tbl"><table class="mini">
+<tr><th>做法</th><th>怎麼暴露</th><th>可借</th><th>不合</th></tr>
+<tr><td>MCP</td><td>握手後 <code>tools/list</code>：<code>name</code>、<code>description</code>、<code>inputSchema</code>、<code>outputSchema</code></td><td>一筆宣告四欄的形狀；規格寫明對方說的不一定可信</td><td>沒在跑就不知道；沒有「寫」這一類</td></tr>
+<tr><td>A2A</td><td>agent card 放固定網址；送話回任務編號、可查可取消</td><td>任務有 <code>input-required</code>（做到一半反問）</td><td>走 HTTP，一定要網址；card 要整份讀</td></tr>
+<tr><td>tool-use 迴圈</td><td>帶工具定義叫模型，模型說要叫哪個，外面去跑</td><td>就是 <code>func agent(llm, prompts, tools)</code>：三個參數＝三個面</td><td>只管迴圈裡面，不管外面怎麼看、怎麼停</td></tr>
+<tr><td>LuaLS <code>---@meta</code></td><td>只定義、不跑的檔；<code>@field</code> 一行一個成員</td><td>你點名的對照；人和模型好讀</td><td>沒有現成工具拿它驗檔案樹</td></tr>
+<tr><td>WIT</td><td><code>world</code>＝<code>import</code>（要環境給什麼）＋<code>export</code>（給外面什麼）</td><td><code>import</code>／<code>export</code> 正好是 proc 與 kernel 的關係</td><td>型別系統重，只借分法</td></tr>
+</table></div>
+<details><summary>完整表</summary>
+<p><b>agent 協定</b></p>
+<div class="tbl"><table class="full">
+<thead><tr><th>做法</th><th>怎麼暴露</th><th>可借</th><th>不合</th></tr></thead>
+<tbody>
+<tr><td data-h="做法">MCP〔讀：2025-06-18 版 tools、lifecycle 兩頁〕</td><td data-h="怎麼暴露">先 <code>initialize</code>：兩邊各報 <code>protocolVersion</code> 與 <code>capabilities</code>。<code>tools/list</code> 回 <code>name</code>、<code>description</code>、<code>inputSchema</code>、可選 <code>outputSchema</code>、<code>annotations</code>；<code>tools/call</code> 回內容與 <code>isError</code>；清單變了發 <code>notifications/tools/list_changed</code>。另有 resources、prompts。規格原話：客戶端要把 annotations 當成不可信的，除非來自可信的伺服器。</td><td data-h="可借">① 一筆宣告四欄：名字、說明、輸入與輸出的 JSON Schema（12-03 已定用 JSON Schema）。②「宣告不一定可信」寫進規格，跟 aos「宣稱與信任」同一件事。③ tools（執行）與 resources（讀）＝call 與 get。④ 照這形狀寫 decl，aos agent 的 <code>use/</code> 可以機械地包成 MCP 伺服器【擬】。</td><td data-h="不合">① 要先連線握手；沒在跑就什麼都不知道。② 沒有「寫」這一類。③ aos 有樹，<code>stat</code> 一下就知道，不需要握手。</td></tr>
+<tr><td data-h="做法">A2A〔讀：規格 main 分支〕</td><td data-h="怎麼暴露">agent card 固定放 <code>/.well-known/agent-card.json</code>：名字、說明、怎麼連、<code>capabilities</code>、<code>skills</code>、驗證方式。動作：送訊息（馬上回或等做完）、查任務、取消、訂閱。任務狀態：做完、失敗、被取消、被拒、<code>input-required</code>。沒在 card 宣告的能力，叫了要回「不支援」。</td><td data-h="可借">① 固定位置拿自我介紹，aos 已經是。② 送話回任務編號、用編號查＝<code>say</code> 印編號、<code>listen</code> 等，aos 已經是。③「馬上回」「等做完」是一個選項；aos 拆成 <code>say</code>、<code>ask</code>。④ <code>input-required</code>：<code>ctl state</code> 的 <code>stage</code> 目前沒有這個值【擬：值得加】。⑤ <code>skills</code> 對應 <code>description</code> 但有結構。</td><td data-h="不合">① 走 HTTP；aos 是 unix 路徑。② card 要整份讀；aos 一個名字一個小檔或 1 次 stat。</td></tr>
+<tr><td data-h="做法">tool-use 迴圈（Anthropic／OpenAI）〔憶〕</td><td data-h="怎麼暴露">叫模型時帶工具定義（名字、說明、輸入 JSON Schema）；模型回要叫哪個、參數；外面去跑，結果接回對話再叫；不再叫工具就結束一輪。</td><td data-h="可借">就是 11-06 那段 <code>func agent(llm, prompts, tools)</code>：用哪個腦、對話裡有什麼、有哪些工具。agent 介面可照這簽章攤開（agent 方向乙）。</td><td data-h="不合">只管迴圈裡面；外面怎麼看、怎麼停正是 <code>ctl</code>／<code>state</code> 補的。</td></tr>
+<tr><td data-h="做法">LSP capabilities〔憶〕</td><td data-h="怎麼暴露"><code>initialize</code> 兩邊各報會什麼；之後可動態加減。</td><td data-h="可借">能力兩邊都要報；aos 不用報用的那邊，因為兩種格式都擺著、自己挑——放在樹上的好處。</td><td data-h="不合">握手一定要先連線；aos 不需要。</td></tr>
+</tbody></table></div>
+<p><b>宣告檔（對照 <code>.aos/decl</code>）</b></p>
+<div class="tbl"><table class="full">
+<thead><tr><th>做法</th><th>它是什麼</th><th>可借</th><th>不合</th></tr></thead>
+<tbody>
+<tr><td data-h="做法">C <code>.h</code>〔憶〕</td><td data-h="它是什麼">只有簽章。寫了就被相信：連結時真的沒有才報錯；可以 <code>#include</code> 別的。</td><td data-h="可借">①「宣告了就被相信，出事自己擔」（G8）就是這規矩。② <code>#include</code>：寫一句「我照 <code>aos/agent</code>」再加自己多的【擬】。</td><td data-h="不合">沒有「可選」；說明文字沒有固定位置。</td></tr>
+<tr><td data-h="做法">TypeScript <code>.d.ts</code>〔憶〕</td><td data-h="它是什麼">替 JS 補型別描述，跟實作分開；可以由別人寫（DefinitelyTyped）；成員可標 <code>name?:</code>、<code>readonly</code>。</td><td data-h="可借">① 別人替你寫＝先不做的 <code>odecl</code>，外面證明走得通。② read／write／exec 也可以是成員上的小標記。</td><td data-h="不合">給編譯器看的，語法重。</td></tr>
+<tr><td data-h="做法">LuaLS <code>---@meta</code>〔讀：annotations 頁〕</td><td data-h="它是什麼">檔頭 <code>---@meta</code> 的檔只拿來定義、不當會跑的程式；<code>---@class</code>、<code>---@field</code>、<code>---@param</code>、<code>---@return</code>；語言伺服器看、Lua 本身不看。</td><td data-h="可借">①一個 <code>@class</code>＝一個物件的形狀，<code>@field</code> 一行一個成員，人和模型好讀。②「語言伺服器看、Lua 不看」＝「aos 的程式看、普通程式不認得」。③ <code>@field 名字?</code>＝可選。</td><td data-h="不合">沒有現成工具拿它驗檔案樹；12-03 定了配合 json schema 工具檢查。</td></tr>
+<tr><td data-h="做法">OpenAPI〔憶〕</td><td data-h="它是什麼">列每個路徑，路徑下列支援的動作，每個動作有參數與回覆的 JSON Schema。</td><td data-h="可借">形狀最貼 aos：路徑 × 動作（read／write／exec）× 格式。</td><td data-h="不合">一大份、為 HTTP 設計；只借形狀。</td></tr>
+<tr><td data-h="做法">JSON Schema〔憶；12-03 已定〕</td><td data-h="它是什麼">描述一份 JSON 資料的形狀。</td><td data-h="可借">各語言都有驗證器；可加自訂鍵 <code>x-…</code>。</td><td data-h="不合">只描述資料，不描述動作；要用自訂鍵補，或像 MCP 在外面包一層。</td></tr>
+<tr><td data-h="做法">WIT〔讀：WIT.md〕</td><td data-h="它是什麼"><code>interface</code>＝一組簽章；<code>world</code>＝<code>import</code>＋<code>export</code>；world 可 <code>include</code>；package 可帶版本。</td><td data-h="可借">① <code>import</code>／<code>export</code> 正好是 proc 與 kernel 的關係（12-03 下午版的 <code>requires</code>）。② world 合併＝兩個 kernel 合用。</td><td data-h="不合">給編譯工具鏈用，型別系統重。</td></tr>
+</tbody></table></div>
+</details>
+
+<h3>9.4　元表／查找：名字怎麼找到實作</h3>
+<p class="say">「物件自己有的先用」和「照一張表去別處找」外面每種語言都同時有，差只在表用什麼當鍵、誰寫；<code>.aos</code> 放偏移最像 COM 的 <code>QueryInterface</code> 加 Rust 的 <code>impl</code>，Linux 上現成的文字偏移就是符號連結。</p>
+<p><span class="b b-ok">✅ 已定，不走 Lua 式</span> fable 寫的時候不知道今天的裁定，把「查找要不要走 Lua 式（物件優先）」列成開放題；這已被題 1 甲定掉：先看 <code>.aos/&lt;介面&gt;</code>，再看物件（第 3 節）。</p>
+<div class="tbl"><table class="mini">
+<tr><th>做法</th><th>怎麼查</th><th>可借</th><th>不合</th></tr>
+<tr><td>Lua 元表</td><td>自己沒有才問 <code>__index</code>；賦值問 <code>__newindex</code>；呼叫問 <code>__call</code></td><td>三個基本操作正好是這三項（圖 11）</td><td>物件上同名的普通檔會蓋掉介面的；檔案樹裡可能是意外</td></tr>
+<tr><td>C++ vtable</td><td>照編譯時的序號放函數位址</td><td>你的對照：「他們是數字，我們是文字」</td><td>改順序要重編；每個 class 一張</td></tr>
+<tr><td>COM <code>QueryInterface</code></td><td>用介面識別碼問「有沒有這張表」</td><td>最像 <code>.aos/&lt;介面&gt;</code>：一個物件多張表，各自一個命名空間</td><td>識別碼不可讀；aos 的東西可能問完就沒了</td></tr>
+<tr><td>Go interface</td><td>名字和簽章對得上就算，不用聲明</td><td>就是鴨子型別；純 aos 物件直接有 <code>procs_ctl</code></td><td>同一平面，名字要自帶種類</td></tr>
+<tr><td>Rust <code>impl</code></td><td><code>impl Trait for Type</code> 可寫在型別外面</td><td>「普通資料夾硬要實現」：<code>.aos/kernel/</code> 那塊就是 <code>impl</code></td><td>aos 不在編譯時查齊不齊</td></tr>
+</table></div>
+<figure>
+<svg viewBox="0 0 380 470" role="img" aria-label="純 aos 物件 X 的 .aos/kernel 是指回 X 自己的連結，所以 X/procs_ctl 與 X/.aos/kernel/procs_ctl 是同一個檔；普通資料夾的 .aos/kernel 是真夾，一格一格連到工具；要小心指回自己會繞圈">
+<defs><marker id="m12a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="hda"/></marker></defs>
+<rect x="6" y="6" width="368" height="186" rx="10" class="bxa"/>
+<text x="16" y="28" class="tb">X/　純 aos 的 kernel</text>
+<line x1="26" y1="36" x2="26" y2="128" class="ln"/>
+<line x1="26" y1="56" x2="36" y2="56" class="ln"/>
+<text x="40" y="60" class="t mono">exec</text>
+<text x="200" y="60" class="m">執行</text>
+<line x1="26" y1="80" x2="36" y2="80" class="ln"/>
+<text x="40" y="84" class="t mono ac">procs_ctl</text>
+<text x="200" y="84" class="m">寫</text>
+<line x1="26" y1="104" x2="36" y2="104" class="ln"/>
+<text x="40" y="108" class="t mono">procs/</text>
+<text x="200" y="108" class="m">走</text>
+<line x1="26" y1="128" x2="36" y2="128" class="ln"/>
+<text x="40" y="132" class="t mono">.aos/</text>
+<line x1="52" y1="138" x2="52" y2="176" class="ln"/>
+<line x1="52" y1="152" x2="62" y2="152" class="ln"/>
+<text x="66" y="156" class="t mono ac">kernel -&gt; ..</text>
+<line x1="52" y1="176" x2="62" y2="176" class="ln"/>
+<text x="66" y="180" class="t mono">decl</text>
+<text x="200" y="180" class="m">宣告檔</text>
+<path d="M166,152 L352,152 L352,22 L196,22" class="lna" marker-end="url(#m12a)"/>
+<text x="344" y="96" text-anchor="end" class="m ac">指回自己</text>
+<rect x="6" y="202" width="368" height="50" rx="8" class="bxo"/>
+<text x="18" y="222" class="t mono">X/procs_ctl ≡ X/.aos/kernel/procs_ctl</text>
+<text x="18" y="242" class="m">同一個檔：短的寫法、走 .aos 的寫法都通</text>
+<rect x="6" y="264" width="368" height="110" rx="8" class="bx"/>
+<text x="18" y="286" class="tb">普通資料夾：一格一格指</text>
+<text x="18" y="306" class="m mono">~/some-project/.aos/kernel/</text>
+<text x="226" y="306" class="m">真夾＝文字的 vtable</text>
+<text x="30" y="330" class="t mono">exec -&gt; ../../tools/run.sh</text>
+<text x="30" y="354" class="t mono">procs_ctl</text>
+<text x="112" y="354" class="m">（也可以直接放真的檔）</text>
+<rect x="6" y="386" width="368" height="76" rx="8" class="bxw dash"/>
+<text x="18" y="408" class="t wt">要小心：指回自己會繞圈</text>
+<text x="18" y="428" class="m mono">X/.aos/kernel/.aos/kernel/…</text>
+<text x="18" y="450" class="m">cp -rL、find -L 繞不完；aos 工具不跟指到祖先的連結</text>
+</svg>
+<figcaption>圖 12：fable 推薦的擺法 <span class="b b-wait">⏸【擬】</span>。題 2 甲說純物件可以不擺 <code>.aos/kernel</code>；要擺的話，放一個指回自己的連結最省。查找照題 1 甲走 ①，結果跟 ② 直接找到的是同一個檔。</figcaption>
+</figure>
+<details><summary>完整表與連結的三種粗細</summary>
+<div class="tbl"><table class="full">
+<thead><tr><th>做法</th><th>怎麼查</th><th>對照 aos</th><th>不合／要小心</th></tr></thead>
+<tbody>
+<tr><td data-h="做法">Lua 元表〔憶〕</td><td data-h="怎麼查"><code>t.k</code> 先看 t 自己；沒有就看 <code>__index</code>（表或函數）。<code>t.k = v</code> 且沒有 k → <code>__newindex</code>；<code>t(...)</code> → <code>__call</code>；另有 <code>__pairs</code>、<code>__gc</code>、<code>__mode</code>、<code>__metatable</code>、算術 <code>__add</code>。沒有 class：很多 table 的 <code>__index</code> 指同一張表就像 class。</td><td data-h="對照 aos">① 第 6 段的三個操作正好是這三項。② 純 aos 物件＝成員直接在 table 上；普通資料夾＝成員在 <code>__index</code> 指過去的地方。③ 有處理程式的 <code>__newindex</code>、<code>__index</code> 就是屬性：<code>ctl</code> 是 setter、<code>state</code> 是 getter、<code>say</code> 是方法【擬】。④ 第 2 段「支援加減乘除」＝元表裡有哪幾個 <code>__xxx</code>。</td><td data-h="不合／要小心"><code>__index</code> 只在自己沒有時才問；物件上剛好有同名的普通檔會蓋掉介面的。Lua 裡是特性，檔案樹裡可能是意外。</td></tr>
+<tr><td data-h="做法">C++ vtable〔憶〕</td><td data-h="怎麼查">物件開頭一個指標指到表，照編譯時的序號放函數位址。</td><td data-h="對照 aos">「他們是數字，我們是文字」；<code>.aos/kernel</code> 就是一張表，鍵是名字。</td><td data-h="不合／要小心">① 一改順序所有用的人重編；名字沒這問題，代價是查一個字串（1 次 stat 約 1.4 µs）。② 每 class 一張共用；aos 每物件一張（像 Lua）。</td></tr>
+<tr><td data-h="做法">COM <code>QueryInterface</code>〔憶〕</td><td data-h="怎麼查">一個物件可以有很多張介面表；用識別碼問，有就回那張，沒有回「不支援」；每個都有 <code>IUnknown</code>。</td><td data-h="對照 aos">形狀最像 <code>.aos/&lt;種類&gt;</code>：在不在＝<code>QueryInterface</code>；同一 X 可同時有 <code>agent</code>、<code>kernel</code>；<code>.aos/.meta</code> 像 <code>IUnknown</code>；每張表各自一個命名空間，agent 的 <code>ctl</code> 與 kernel 的 <code>ctl</code> 不撞。</td><td data-h="不合／要小心">識別碼不可讀；COM 規定問到的永遠在，aos 的是活的東西。</td></tr>
+<tr><td data-h="做法">Go interface〔憶〕</td><td data-h="怎麼查">不用聲明；方法名字和簽章對得上就算；對照表在用的那一刻算出、快取。</td><td data-h="對照 aos">① 就是鴨子型別 G5。② 純 aos 物件直接有 <code>procs_ctl</code>。③ 對照表由用的人算、可快取【擬】。</td><td data-h="不合／要小心">所有方法在同一平面；攤在物件上時名字要自帶種類（<code>procs_ctl</code> 不叫 <code>ctl</code>）——11-25 取這名字的理由就是這個。</td></tr>
+<tr><td data-h="做法">Rust trait〔憶〕</td><td data-h="怎麼查"><code>impl Trait for Type</code> 可寫在型別定義之外，替別人的型別補上 trait。</td><td data-h="對照 aos">「普通資料夾硬要實現」：資料夾不動，<code>.aos/kernel/</code> 就是 <code>impl</code>；trait 定義＝schema（站在旁邊）。</td><td data-h="不合／要小心">Rust 編譯時查齊不齊，aos 只有要查的人自己對 schema；Rust 限制誰能替誰寫 <code>impl</code>，aos 是 <code>.aos</code> 只有物件自己寫（別人的看法屬先不做的 <code>odecl</code>）。</td></tr>
+</tbody></table></div>
+<ul>
+<li><b>Linux 上文字偏移的三種粗細</b> <span class="b b-wait">⏸【擬】</span>：整張表指到別處 <code>X/.aos/kernel -&gt; ../some/dir</code>；整張表指回自己 <code>X/.aos/kernel -&gt; ..</code>（圖 12 上半）；一格一格指（圖 12 下半，最像 vtable）。12-03 規劃 4.2 的 <code>P/.aos/agent/use -&gt; ../..</code> 已是先例。</li>
+<li>同一個物件同時是 agent 和 kernel、兩個都指回自己時，名字擠在同一平面，所以攤在物件上的名字要自帶種類（<code>procs_ctl</code>）。</li>
+<li>迴圈：11-25 草稿撞過一次 <code>cp -rL</code> 抄兩份。fable 擬 aos 工具走樹時不跟指到祖先的連結，<code>aos-tree2json</code> 遇到 <code>.aos/&lt;種類&gt;</code> 是連結只走一層。</li>
+</ul>
+</details>
+
+<h3>9.5　三個介面各自的推薦方向</h3>
+<p class="say">fable 對三個介面各推一個方向，都還沒問你。</p>
+<ul class="done reco">
+<li><span class="b b-wait">⏸【擬】proc</span> <b><code>.aos/proc</code> 照舊是連結；<code>ctl</code>（執行，有退出碼）、<code>state</code>（讀的檔）升成 proc 層的標準名字，擺在 <code>AOS_SELF</code> 上。</b><span class="q">跟題 3 甲同方向；<code>state</code> 是 tmpfs 上一變就整份換的普通檔，不起程式就讀得到。</span></li>
+<li><span class="b b-wait">⏸【擬】kernel</span> <b>必須仍只有 <code>exec</code>；<code>decl/ns</code> 寫成 Plan 9 式一行一道、可重放的文字；每隻底下的 proc 有一份同格式的實際 ns，可以 diff。</b><span class="q">namespace 要不要升成必須，見第 8 節「調查題 A」。</span></li>
+<li><span class="b b-wait">⏸【擬】agent</span> <b>補 meta 宣告檔，每個成員標 get／set／call 與簽章；照 <code>func agent(llm, prompts, tools)</code> 攤開的樣子留作 aoslua 那一面以後的方向。</b><span class="q">寫法見第 8 節「調查題 B」。</span></li>
+</ul>
+<details><summary>細節</summary>
+<ul>
+<li><b>每個介面的三個方向</b>（options.md）：
+<ul>
+<li>proc：甲 只有連結（不合「有 ctl/state」）｜<b>乙</b> 連結＋物件上的 <code>ctl</code>、<code>state</code>｜丙 <code>.aos/proc</code> 改成真夾、當場回答（要 FUSE）。</li>
+<li>kernel：甲 照 12-03（<code>exec</code> 必須，其餘可選）｜乙 namespace 當主體、可重放的文字｜丙 cgroup 式，<code>mkdir</code> 開一隻。推薦甲的骨架＋乙的內容。</li>
+<li>agent：甲 宣告照舊只寫名字說不出來的｜乙 照 <code>func agent(llm, prompts, tools)</code> 攤成 <code>llm</code>、<code>system</code>、<code>prompts/</code>、<code>tools/</code>｜<b>丙</b> 補一份 meta 宣告檔。</li>
+</ul></li>
+<li><b>fable 不知道今天的裁定</b>：除了上面「查找已定」那條，它的推薦理由裡有「12-03 佈局不搬」「改得最少、推翻得最少」「round 11 已經照做」這類相容考量；你第 8 段說「過去的東西應該會整個重寫」，這些只當參考，不當限制。它第 6 節列的「跟 12-03 裁定衝突」表也是同樣看待。</li>
+<li>agent 那邊 fable 提到 agent-sock-1202 的登記表（<code>core/registry.py</code>）有每個指令的 <code>usage</code>、<code>about</code>，起來時可以順手生出宣告檔；參數的 JSON Schema 登記表沒有，要各功能補。</li>
+<li>D-Bus 有第四種成員「訊號」（對方主動通知）；aos 目前用 <code>listen</code> 與 inotify 各做各的，fable 說先記著、不必現在加。</li>
+<li>數字（1.4 µs、46 ms 等）都是引 12-03 規劃量過的，fable 這次沒量。它也沒讀同一層的 <code>framework.md</code>，用詞可能要再對。</li>
+<li><b>來源</b>：當天抓原文讀的〔讀〕只有 Plan 9 proc(3)、namespace(4)、intro(5)，Linux cgroup v2 文件，OCI runtime.md，MCP 2025-06-18 tools 與 lifecycle，A2A 規格，WIT.md，LuaLS annotations；其餘（Linux /proc 與 namespaces、Inferno、FUSE、OCI config.md、systemd／D-Bus、Erlang、tool-use、LSP、Lua 手冊、C++、COM、Go、Rust、OpenAPI、JSON Schema、<code>.d.ts</code>）是憑記憶〔憶〕，細節要用前再對一次（research.md 第 5 節）。</li>
+</ul>
+</details>
+
+<p class="foot">12-04 · 只讀素材寫成，沒有改 repo。除了標 ✅ 的，都是 fable 的【擬】或還開著的題。</p>
+
+</main>

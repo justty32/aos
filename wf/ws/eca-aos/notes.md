@@ -1063,3 +1063,16 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 昨天 16:48 那行筆記今早跟這節一起交。沒動、不是我的：kb／templates 兩份筆記、repo 根的 `ls`。
 - 接下來：等使用者今天的任務；還開著的照 HANDOFF「12-03 午」那條。push 照舊 16:50。
 - 08:2x 使用者（逐字）：「kb,templates兩份筆記看一下，整合進去，或是刪掉。ls檔刪掉。然後我會來說一些我的想法」→ kb 那行照收、templates 縮成「還開著的」四條，交成 `7772f1ebc`；repo 根的 `ls`（沒進過版控）刪了。接著聽他講想法：逐字記進 `proto8/thinking/2026-12/04/`，只記不評。
+- 使用者五段想法記進 `proto8/thinking/2026-12/04/aos底下與元表-1204.md`，第 5 段裁定「.aos/decl就當成meta宣告檔，細節後續再設計」；連日索引交成 `8306e5ed4`（順手改正 12-03 日索引那列的 .meta 位置）。
+- 使用者（逐字）：「先這樣，派fable吧」→ 派 fable（背景）：讀今天五段＋12-03 規劃與裁定，產出 `~/.aos/scratch/ideas-1204/{framework,diff-1203,questions}.md`；跟 12-03 裁定衝突的列成題、不默默推翻。回來：抄進 thinking 12-04、題目給使用者（大題一次一題）。
+- 使用者第 6 段（read/write/exec 對 set/get/call；我照意思讀 read↔get、write↔set【擬】）記進 thinking。fable 1 補不進（一次性派的）→ 它回來後再派小補充 fable 併第 6 段。
+- tmux `alt-ideas`（env -i、~/.claude-alt，cwd `~/.aos/scratch/ideas-1204/html/`，已信任）開好，等頁寫好發佈。使用者要「腦力激盪」頁。
+- 使用者（逐字）：「好，不如再派一個fable，先去幫我調查一下，關於kernel/proc/agent的介面該怎麼設計」→ 派 fable 2（背景）：外面做法對照（Plan 9／Linux proc、namespace、OCI、MCP／A2A、宣告檔、Lua 元表／vtable／QueryInterface），產出 `~/.aos/scratch/ideas-1204/research/{research,options}.md`，含第 6 段。
+- fable 1 回來：framework／diff-1203／questions（大題 4：①兩種物件的查找順序〔推薦 `.aos/<介面>` 先〕②純 aos 物件還擺不擺 `.aos/agent`〔允許不要求〕③ctl/state 歸 aos proc〔推薦〕④decl 變宣告檔後「在＝有」怎麼辦〔有沒有以找得到為準〕；小【擬】8）。撞名數字：家目錄 17,948 個資料夾裡叫 state 的 45 個。照推薦走 agent-sock 第十一輪不用改、schema-1203 要改。→ 派 fable 3 併第 6 段（直接改那三份、檔尾加補充節）。
+- 使用者第 7 段（裁定：題 1、2、3 照推薦；舊 `decl/xxx` 在＝有 丟棄、decl 改格式）、第 8 段（「過去的東西應該會整個重寫」）記進 thinking；questions.md 頂端加已裁引用框。
+- fable 3 回來：第 6 段讀成 read↔get、write↔set、exec↔call【擬】，三個是語意、八個是細分；新題 5（三個 vs 八個並存，推薦兩邊都留）、小【擬】9～11。framework.md 367 行（筆記，不是程式）。
+- 派 opus 寫 `~/.aos/scratch/ideas-1204/html/brainstorm.html`（腦力激盪頁，留 #research 一節等 fable 2）→ 回來用 alt-ideas 發佈。
+- fable 2 回來：`research/{research,options}.md`（沒讀 framework、不知今天裁定）。推薦：純 aos 物件 `X/.aos/kernel -> ..` 讓兩路同一檔；proc 的 ctl（exec）／state（read）升標準可選名字；kernel `decl/ns` 用 Plan 9 式一行一道可重放；agent 補 meta 宣告檔、每成員標 get/set/call＋簽章。它的三題：①Lua 式查找＝已被題 1 甲定掉 ②namespace 升 kernel 必須？（開）③宣告檔寫法 JSON／LuaLS 式／一成員一檔（使用者說可能普通 json，開）。→ 頁寫好後派 opus 補 #research 節（照今天裁定註明哪些已定）。
+- 頁發佈：https://claude.ai/artifact/Fdju6cypoXPkJM5srhHGaY（「aos 物件與元表」，源檔 ~/.aos/scratch/ideas-1204/html/brainstorm.html，646 行、10 圖）。派 opus 改 brainstorm.v2.html 補 #research 節＋兩張開放卡（namespace 升必須？宣告檔寫法）→ 回來 cp 回 brainstorm.html、alt-ideas 同網址重發。
+- 09:42 v2（補 #research 節＋調查題 A namespace 升必須、B 宣告檔寫法；922 行、12 圖）同網址重發；v1 留 brainstorm.v1.html。
+- 使用者（逐字）：「很好，我要先忙公司的事情，這些我會慢慢看。你有啥事就先做吧」→ 收拾：fable 五份抄進 thinking 12-04（改名互指、加導覽行）、頁源檔進 proto9/docs/pages/ideas-1204/、proto9/README 加列並改正 interfaces-1203 那列的 .meta 位置、HANDOFF 換成 12-04 早這條；交件。
