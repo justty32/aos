@@ -41,3 +41,10 @@ eca-aos-templates（改 `proto8/templates/` 的 subagent）的筆記：使用者
 - **commit-request**：先 `claim --line 線名 檔…`（檔是位置參數，沒有 `--files`）再 `submit`，沒 claim 也交得進但會警告 not claimed。claim 過的檔交完會放，但 `wf/progress.json` 若 claim 了卻沒交到，要自己 `release --line 舊線名`，否則下一條線 claim 被擋。
 - **eca 的 claude 與它的 hook 拿得到哪些環境變數**：`AOS_STACK`、`AOS_WS`、`AOS_PARENT_STACK`（subagent 才有值，指上層的 stack）、`AOS_CLI_DEF`、`AOS_HOME`…；在自己的 Bash 跑 `env | grep ^AOS_` 就看得到，不用碰 daemon。compact_hook 要知道「我是不是 subagent」就看 `AOS_PARENT_STACK`。
 - **compact 之後**：repo 的 `wf/tools/compact_reload.sh` 會貼頂層的 `wf/HANDOFF.md`，那是 eca-aos 的、不是我的；我先讀這份 notes.md（見 [compact 後讀筆記的提案](notes-hook-提案.md)）。
+
+## 還開著的（11-25 記，12-04 eca-aos 整理）
+
+- 11-25 派的三件都交了：0b53cb6315（start-eca 借 compact_hook）、d64aec3c06（agent-fsm 認 /status、/usage、/exit）、9178c40793（compact 第 5 刀範例 handler）。d64aec3c06 要跑過 install.py 才在活樹生效（eca-aos 不自己跑 install.py）。
+- reply-check 提案（[reply-check-提案.md](reply-check-提案.md)：agent-fsm 收尾時提醒沒回的 REQUEST）還沒人派，要做得 eca-aos 放行。
+- kernel-chain-check 第 1 段 11-24 在 HEAD 就壞，歸核心程式，之後沒再查。
+- 推送時段別交件：公司 16:45～17:00（16:50 推），家機 23:00 前後。

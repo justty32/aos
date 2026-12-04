@@ -90,6 +90,7 @@ eca-aos-kb 的工作筆記：使用者交代的知識庫（proto8/knowledge/）�
 - `wf/tools/commit-request claim --line <線名> 檔…`，然後 `submit --line <線名> --files 檔… --msg-file 訊息檔`。commit 訊息第二段附使用者原話，訊息檔放 `~/.aos/scratch/<線名>/`（repo 外）。
 - 中文檔名：不要直接拿 `git diff --name-only` 的輸出，git 會把中文檔名轉成 `"\346…"` 這種跳脫字串，claim 會拿到錯的路徑、submit 也會失敗（`does not exist`）。改用 `git -c core.quotePath=false diff --name-only`，或手寫路徑。拿錯的 claim 用 `commit-request release --line <線名> <同樣那串路徑>` 放掉（`release --all` 在這裡被權限擋了）。
 - 交之前 `git diff -- 檔` 確認只有自己的字；不 push，不刪檔。
+- eca-aos 推送的時段不交件：在公司 16:45～17:00 別 submit（16:50 推）。家機是 23:00 推，前後也避開。
 
 ## 前端（aos-user）改了，知識庫跟上
 
