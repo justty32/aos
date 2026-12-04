@@ -1,0 +1,6 @@
+{"description": "alice's tools; this one file is also the tool list given to the model (signatures 7)",
+ "members": [
+  {"name": "echo",  "op": "call", "args": ["text"],    "returns": "the same text"},
+  {"name": "slow",  "op": "call", "args": ["seconds"], "returns": "slept SECONDS", "about": "sleeps first (default 2 s)"},
+  {"name": "upper", "op": "call", "args": ["text"],    "returns": "the text in upper case"}
+ ]}

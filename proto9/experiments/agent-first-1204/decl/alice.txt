@@ -1,0 +1,12 @@
+aos/agent alice      toy agent of agent-first-1204; say to hand words over, ask to get answers
+also aos/proc        state, .aos/proc, .aos/decl as aos proc
+call ()(--q1? --q2? --q3? text?)            start one; runs until killed. q3=b with text: one round, print, exit. Once running:
+  call ()(text) -> text                     the live folder = ask (q3=a, b; absent with q3=c)
+  call say(text) -> id                      0 received  2 usage  3 not running
+  call ask(text) -> text                    0 answer  1 no answer this round  3 not running  4 ended first
+  get  state     : name: value              aos_name aos_pid stage queue switches
+  get  .aos/proc : -> /proc/PID             can walk in = alive
+  get  .aos/decl : this file
+  get  prompts[] : message                  q2=a: call it to print; q2=b: a folder, one file each
+  get  llm       : call(prompts, tools) -> reply
+  get  tools{}   : call(args) -> text       each one's signature in tools/.aos/decl

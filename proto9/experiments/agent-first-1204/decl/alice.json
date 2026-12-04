@@ -1,0 +1,14 @@
+{"name": "alice", "description": "toy agent of agent-first-1204; hand words over with say, get answers with ask",
+ "implements": ["aos/proc", "aos/agent"],
+ "call": {"args": ["--q1=a|b?", "--q2=a|b?", "--q3=a|b|c?", "text?"], "returns": "runs until killed", "about": "start one; with q3=b and text: one round, print the answer, exit"},
+ "running": {
+  "call":       {"op": "call", "args": ["text"], "returns": "text", "about": "same as ask (q3=a, b; absent with q3=c)"},
+  "say":        {"op": "call", "args": ["text"], "returns": "id", "exit": {"0": "received", "2": "usage", "3": "not running"}},
+  "ask":        {"op": "call", "args": ["text"], "returns": "text", "exit": {"0": "answer", "1": "this round has no answer", "3": "not running", "4": "ended before answering"}},
+  "state":      {"op": "get", "type": "name: value lines", "fields": ["aos_name", "aos_pid", "stage", "queue", "switches"]},
+  ".aos/proc":  {"op": "get", "type": "-> /proc/PID", "about": "can walk in = alive"},
+  ".aos/decl":  {"op": "get", "type": "this file"},
+  "prompts":    {"op": "get", "type": "message[]", "about": "q2=a: a program that prints them; q2=b: a folder, one file each"},
+  "llm":        {"op": "get", "type": "call(prompts, tools) -> reply"},
+  "tools":      {"op": "get", "type": "{NAME: call(args) -> text}", "decl": "tools/.aos/decl"}
+ }}
