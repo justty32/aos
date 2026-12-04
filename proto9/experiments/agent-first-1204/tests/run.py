@@ -18,9 +18,8 @@ def t_kernel():
     check("K/exec alice: a slot K/procs/alice appears and the agent fills it (say last)", ms is not None,
           f"{ms:.0f} ms" if ms else "")
     pid = int(os.path.basename(os.readlink(f"{cell}/.aos/proc")))
-    check("it used the slot (AOS_SELF), not a self-placed folder; no use link to it",
-          state(cell).get("aos_pid") == str(pid) and not os.path.isdir(f"{T}/run/{pid}")
-          and os.path.realpath(f"{W}/.aos/agent/use") != os.path.realpath(cell))
+    check("it used the slot (AOS_SELF), not a self-placed folder; nothing in the work area",
+          state(cell).get("aos_pid") == str(pid) and not os.path.isdir(f"{T}/run/{pid}") and os.listdir(W) == [])
     r = run([f"{cell}/ask", "via the kernel"])
     check("K/procs/alice/ask works", r.stdout == "answer to: via the kernel\n", r.stdout)
     r = run([CALL, cell, "call the slot"])

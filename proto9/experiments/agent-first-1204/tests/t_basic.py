@@ -1,6 +1,6 @@
 # tests/t_basic.py: the first-version six (entry, say, ask, state, .aos/proc, decl), tool and model failures, polite end and kill.
 import os, signal, time
-from lib import CALL, W, alive, marked_pids, bg, check, run, section, start_agent, state, stop, wait_until
+from lib import CALL, T, W, alive, marked_pids, bg, check, run, section, start_agent, state, stop, wait_until
 
 
 def t_start():
@@ -11,11 +11,13 @@ def t_start():
           {"say", "ask", "state", "prompts", "llm", "tools"} <= set(names)
           and all(os.path.lexists(f"{P}/.aos/{n}") for n in ("proc", "decl", ".meta/call")), names)
     check(".aos/proc walks into the agent itself", alive(P) and os.readlink(f"{P}/.aos/proc") == f"/proc/{p.pid}")
-    check("work area gets .aos/agent/use -> P", os.readlink(f"{W}/.aos/agent/use") == P)
+    check("default: nothing in the work area (no .aos, nothing at all)", os.listdir(W) == [], os.listdir(W))
     st = state(P)
+    check("the starter's PID ($!) is the agent's (aos-call execs), so P = run/<that PID>",
+          st.get("aos_pid") == str(p.pid) and P.endswith(f"/{p.pid}"))
     check("state: aos_name, aos_pid, stage idle, queue 0, switches",
           st.get("aos_name") == "alice" and st.get("aos_pid") == str(p.pid) and st.get("stage") == "idle"
-          and st.get("queue") == "0" and st.get("switches") == "q1=a q2=a q3=a", st)
+          and st.get("queue") == "0" and st.get("switches") == "q1=a q2=a q3=a use_link=0", st)
     check(".aos/decl is the JSON candidate", open(f"{P}/.aos/decl").read().lstrip().startswith("{"))
     return p, P
 
@@ -76,8 +78,8 @@ def t_end(p, P):
     out, err = r.communicate(timeout=5)
     check("SIGTERM: agent exits 143", code == 143, code)
     check("an ask still waiting gets exit 4", r.returncode == 4, (r.returncode, err.strip()))
-    check("polite end removes the self-placed P and the use link",
-          not os.path.lexists(P) and not os.path.lexists(f"{W}/.aos/agent/use"))
+    check("polite end removes the self-placed P; the work area is still empty",
+          not os.path.lexists(P) and os.listdir(W) == [])
     check("polite end takes the running tool (my child) with it",
           wait_until(lambda: not any_cmd("sleep 3"), timeout=2) is not None)
     p2, P2 = start_agent()
@@ -87,6 +89,24 @@ def t_end(p, P):
           os.path.isdir(P2) and not alive(P2))
     r = run([f"{P2}/ask", "anyone?"])
     check("ask a killed one: exit 3 (not running)", r.returncode == 3, r.stderr.strip())
+
+
+def t_use_link():
+    section("switch --use-link / AOS_AGENT_USE_LINK=1: the old W/.aos/agent/use -> P (off by default)")
+    for how, args, kw in (("--use-link", ["--use-link"], {}), ("AOS_AGENT_USE_LINK=1", [], {"AOS_AGENT_USE_LINK": 1})):
+        U = f"{T}/work-{len(how)}"
+        os.makedirs(U)
+        p, P = start_agent(*args, cwd=U, **kw)
+        use = f"{U}/.aos/agent/use"
+        check(f"{how}: link is there and points at P; state shows use_link=1",
+              os.path.islink(use) and os.readlink(use) == P and state(P)["switches"].endswith("use_link=1"))
+        code = stop(p)
+        check(f"{how}: after a polite end the link and the folders it made are gone",
+              code == 143 and not os.path.lexists(P) and os.listdir(U) == [], os.listdir(U))
+    p, P = start_agent("--use-link=0", cwd=U, AOS_AGENT_USE_LINK=1)
+    check("the flag wins over the env (--use-link=0 with AOS_AGENT_USE_LINK=1: no link)",
+          os.listdir(U) == [] and state(P)["switches"].endswith("use_link=0"), os.listdir(U))
+    stop(p)
 
 
 def any_cmd(text):
@@ -106,3 +126,4 @@ def all_basic():
     t_talk(P)
     t_end(p, P)
     t_state_busy()
+    t_use_link()

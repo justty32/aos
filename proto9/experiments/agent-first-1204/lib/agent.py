@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 # agent.py: the agent entry (S/.aos/.meta/call links here) — runs the user's 11-06 `func agent(llm, prompts, tools)` loop.
-"""Usage: call S [--q1=a|b] [--q2=a|b] [--q3=a|b|c] [TEXT...]
+"""Usage: call S [--q1=a|b] [--q2=a|b] [--q3=a|b|c] [--use-link[=0|1]] [TEXT...]
   S is the agent's source folder (e.g. alice/); argv[0] = S/.aos/.meta/call tells which.
   Starts one agent and runs until it is killed (SIGTERM: tidy up and exit 143; SIGKILL: nothing).
   q3=b and TEXT given: one round only - take TEXT, print the final answer, exit (0 answer, 1 no answer).
   Switches also come from env AOS_AGENT_Q1/Q2/Q3; default a (what the plan recommends).
+  Started directly (not by a kernel), P is $AOS_AGENT_RUN/<PID> (else $XDG_RUNTIME_DIR/aos/proc/<PID>, else
+  /tmp/aos-UID/proc/<PID>) and nothing is written in the cwd. --use-link (or env AOS_AGENT_USE_LINK=1) brings
+  back the old cwd/.aos/agent/use -> P link, removed again on a polite end.
   Log lines go to stderr: "agent[PID] <CLOCK_MONOTONIC seconds> <event>".
 Comments "11-06:" quote the user's pseudo code (wf/user/advice/20261106.md); "L<n>" are the line numbers of
 the loop in proto8/thinking/2026-12/04/agent介面pseudo-1204.md section 3.
@@ -130,6 +133,7 @@ def main():
         raise SystemExit(f"agent: takes no words when q3={sw['q3']} (to talk to a running one use its say/ask)")
     W = os.getcwd()                           # the work area; tools run here
     P, self_placed = place.find_self()
+    use_link = self_placed and sw["use_link"] == "1"
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     try:
         prompts = msgs.KINDS[sw["q2"]](P)
@@ -140,7 +144,7 @@ def main():
         a = Agent(P, S, sw, inbox, prompts)
         a.state("idle")
         mouth.serve(P, inbox, prompts, log, a.state)
-        place.place_mouth(P, W, self_placed)  # ready = say exists (small 【擬】 11)
+        place.place_mouth(P, W, use_link)  # ready = say exists (small 【擬】 11)
         log(f"ready: P={P} S={S} {a.last['switches']} self_placed={self_placed}")
         result = {}
         if words:                             # q3=b: one round, like 10-27 one_round
@@ -154,7 +158,7 @@ def main():
     finally:
         if child is not None:                 # small 【擬】 13: a polite end takes my child with me
             child.kill()
-        place.cleanup(P, W, self_placed)
+        place.cleanup(P, W, self_placed, use_link)
 
 
 main()
