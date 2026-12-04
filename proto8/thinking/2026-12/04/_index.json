@@ -32,6 +32,12 @@
  "三介面方向-1204.md": {
   "description": "kernel、proc、agent 三個介面的設計方向（12-04，fable 整理）"
  },
+ "介面寫法-1204.md": {
+  "description": "介面怎麼寫：重新設計（12-04 晚；fable 擬）"
+ },
+ "介面寫法待定-1204.md": {
+  "description": "介面寫法：要使用者定的題（12-04 晚；fable 擬）"
+ },
  "依cwd找-1204.md": {
   "description": "依 cwd 找：做了什麼、試出來什麼、要你挑的題（12-04 下午）"
  },
