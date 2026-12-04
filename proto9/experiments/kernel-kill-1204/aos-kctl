@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+# aos-kctl: procs_ctl as a program you call (ctlsock mode): K/procs_ctl kill <name> | add <name> <path>; replies with an exit code.
+"""usage: K/procs_ctl kill <name> | K/procs_ctl add <name> <abs path>
+The kernel places K/procs_ctl -> this file; K comes from argv[0].
+exit: 0 done (kill of a name not on the roster also counts as done), 1 refused, 2 bad line,
+125 no kernel answering (dead kernel: fails at once instead of hanging).
+"""
+import os, socket, sys
+
+
+def main():
+    if len(sys.argv) < 3:
+        print(__doc__.splitlines()[0], file=sys.stderr)
+        sys.exit(2)
+    K = os.path.dirname(os.path.abspath(sys.argv[0]))
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+    try:
+        os.chdir(K)
+        s.connect(".ctl.sock")
+        s.send(" ".join(sys.argv[1:]).encode())
+        reply = s.recv(64)
+    except OSError as e:
+        print(f"procs_ctl: no kernel answering at {K} ({e.strerror})", file=sys.stderr)
+        sys.exit(125)
+    if not reply.strip():
+        print(f"procs_ctl: kernel at {K} hung up without an answer", file=sys.stderr)
+        sys.exit(125)
+    sys.exit(int(reply))
+
+
+main()

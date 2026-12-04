@@ -1,0 +1,12 @@
+#!/bin/bash
+# worker: a proc that directly calls three helpers (a plain kid, a setsid escaper, a cgroup-hop escaper), then waits.
+# usage: K/exec worker     (needs a cell: $AOS_SELF); env AOS_EXP_CG = a cgroup dir the hop escaper moves itself into
+CALL=${AOS_EXP_CALL:?AOS_EXP_CALL must point at aos-call}
+AOS_EXP_ROLE="$AOS_NAME.kid" "$CALL" sleep 1000 &                       # stays in my process group and cgroup
+AOS_EXP_ROLE="$AOS_NAME.sid" setsid "$CALL" sleep 1000 &                # new session and process group
+if [ -n "${AOS_EXP_CG:-}" ]; then
+  ( echo 0 > "$AOS_EXP_CG/cgroup.procs" 2>/dev/null || echo "hop failed" >&2
+    AOS_EXP_ROLE="$AOS_NAME.cgh" exec "$CALL" sleep 1000 ) &            # moves itself to another cgroup
+fi
+[ -n "${AOS_SELF:-}" ] && echo ready > "$AOS_SELF/ready"
+wait

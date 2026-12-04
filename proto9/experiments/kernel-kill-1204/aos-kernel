@@ -1,0 +1,273 @@
+#!/usr/bin/env python3
+# aos-kernel: copy of ../kernel-first-1204/aos-kernel with switchable "what happens to the procs under a kernel when it dies" (AOS_KILL_MODE).
+"""usage: aos-kernel [dir]     (no dir: use $AOS_SELF when $AOS_NAME_PID is our own pid)
+
+Same layout as kernel-first-1204: .aos/proc, exec, procs/, procs_ctl (fifo: kill <name> | add <name> <abs path>).
+AOS_KILL_MODE = comma list of features from killmodes.py (none, term, pdeathsig, pgroup, pidns,
+cgroup, subreaper, dropfirst, ctlsock). Nested kernels inherit it through the environment.
+Differences from the original besides the modes: messages are English; pids written into
+.aos/proc are the numbers of the /proc we see (so they stay right inside a PID namespace).
+"""
+import os, select, shutil, signal, socket, sys
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.dont_write_bytecode = True
+sys.path.insert(0, HERE)
+import killmodes                                                    # noqa: E402
+from kpids import live_pid, top_pid, local_pid                      # noqa: E402
+
+FIRST = os.path.join(os.path.dirname(HERE), "kernel-first-1204")
+AOS_CALL = os.path.join(FIRST, "aos-call")                         # reused unchanged
+KEXEC = os.path.join(FIRST, "aos-kexec")                           # reused unchanged
+KCTL = os.path.join(HERE, "aos-kctl")
+roster = {}      # name -> {pid, top, pidfd (wait/watch), kfd (kill), own, conn, ctx}
+poller = select.poll()
+extra = {}       # fd -> handler (ctlsock)
+
+
+def say(msg):
+    print(f"aos-kernel[{os.getpid()}]: {msg}", file=sys.stderr, flush=True)
+
+
+def put_link(target, path):
+    tmp = f"{path}.new{os.getpid()}"
+    os.symlink(target, tmp)
+    os.replace(tmp, path)
+
+
+def drop(path):
+    if os.path.islink(path) or (os.path.lexists(path) and not os.path.isdir(path)):
+        os.unlink(path)
+    else:
+        shutil.rmtree(path, ignore_errors=True)
+
+
+def free(name):
+    if name in roster:
+        return False
+    cell = f"{PROCS}/{name}"
+    if not os.path.lexists(cell):
+        return True
+    if live_pid(f"{cell}/.aos/proc") is not None:
+        return False
+    drop(cell)
+    return True
+
+
+def pick_name(base):
+    name, n = base, 1
+    while not free(name):
+        n += 1
+        name = f"{base}-{n}"
+    return name
+
+
+def build_env(cell, name, pid):
+    env = dict(os.environ)
+    env.update(AOS_SELF=cell, AOS_NAME=name, AOS_NAME_PID=str(pid))
+    return env
+
+
+def track(name, pid, own, conn=None, kpid=None, ctx=None):
+    pidfd = os.pidfd_open(pid)
+    kfd = os.pidfd_open(kpid) if kpid not in (None, pid) else pidfd
+    roster[name] = {"pid": kpid or pid, "top": top_pid(kfd), "pidfd": pidfd, "kfd": kfd,
+                    "own": own, "conn": conn, "ctx": ctx or {}}
+    poller.register(pidfd, select.POLLIN)
+    return roster[name]
+
+
+def answer(conn, code):
+    try:
+        conn.send(f"{code}\n".encode())
+    except OSError:
+        say(f"exec: the call that started it is gone; exit code {code} has no taker")
+    conn.close()
+
+
+def do_exec(conn):
+    msg, fds, _, _ = socket.recv_fds(conn, 1 << 20, 3)
+    words = msg.decode(errors="surrogateescape").split("\0")
+    if len(fds) != 3 or len(words) < 2:
+        for fd in fds:
+            os.close(fd)
+        return answer(conn, 125)
+    cwd, argv = words[0], words[1:]
+    name = pick_name(os.path.basename(os.path.abspath(os.path.join(cwd, argv[0]))) or "proc")
+    cell = f"{PROCS}/{name}"
+    r = w = -1
+    try:
+        os.makedirs(f"{cell}/.aos")
+        ctx = M.prepare(name)
+        r, w = os.pipe()
+
+        def child():
+            os.close(w)
+            os.read(r, 1)                   # wait until .aos/proc is placed and we are on the roster
+            for i, fd in enumerate(fds):
+                os.dup2(fd, i, inheritable=True)
+            os.closerange(3, 1 << 16)
+            signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+            try:
+                os.chdir(cwd)
+            except OSError:
+                pass
+            os.execve(AOS_CALL, [AOS_CALL] + argv, build_env(cell, name, os.getpid()))
+        wpid, kpid = M.fork(ctx, child)
+    except OSError as e:
+        say(f"exec {argv[0]}: cannot start ({e})")
+        shutil.rmtree(cell, ignore_errors=True)
+        for fd in fds + [x for x in (r, w) if x >= 0]:
+            os.close(fd)
+        return answer(conn, 125)
+    os.close(r)
+    for fd in fds:
+        os.close(fd)
+    e = track(name, wpid, True, conn, kpid, ctx)
+    os.symlink(f"/proc/{e['top']}", f"{cell}/.aos/proc")
+    os.close(w)
+    say(f"exec: started {name} (pid {e['top']})")
+
+
+def do_add(name, path):
+    if not name or "/" in name or name in (".", ".."):
+        return say(f"add {name}: refused, bad name") or 1
+    link = f"{path}/.aos/proc"
+    top = live_pid(link) if os.path.isabs(path) and os.path.islink(link) else None
+    pid = local_pid(top) if top else None
+    if pid is None:
+        return say(f"add {name}: refused, {path}/.aos/proc does not lead to a live process in our pid namespace") or 1
+    if not free(name):
+        return say(f"add {name}: refused, name is held by a live proc") or 1
+    try:
+        track(name, pid, False)
+    except OSError as e:
+        return say(f"add {name}: refused, process just went away ({e.strerror})") or 1
+    os.symlink(path, f"{PROCS}/{name}")
+    say(f"add: {name} -> {path} (pid {top})")
+    return 0
+
+
+def do_kill(name):
+    r = roster.get(name)
+    if r is None:
+        say(f"kill {name}: not on the roster, nothing to do")
+        return 0
+    M.kill(r)
+    say(f"kill: sent SIGKILL to {name} (pid {r['top']}) via {M.kill_how(r)}")
+    return 0
+
+
+def reap(r):
+    if not r["own"]:
+        return None
+    try:
+        info = os.waitid(os.P_PIDFD, r["pidfd"], os.WEXITED)
+    except ChildProcessError:
+        return None
+    return info.si_status if info.si_code == os.CLD_EXITED else 128 + info.si_status
+
+
+def gone(name):
+    """the process ended: drop the cell (before or after reaping, see dropfirst), give the exit code back."""
+    r = roster.pop(name)
+    cell = f"{PROCS}/{name}"
+    M.before_drop(name, r, cell)
+    if "dropfirst" in M.on:
+        drop(cell)
+        code = reap(r)
+    else:
+        code = reap(r)
+        drop(cell)
+    poller.unregister(r["pidfd"])
+    for fd in {r["pidfd"], r["kfd"]}:
+        os.close(fd)
+    M.after_gone(r)
+    say(f"gone: {name} (pid {r['top']}), cell dropped" + (f", exit code {code}" if r["own"] else ", not mine: no exit code"))
+    if r["conn"] is not None:
+        answer(r["conn"], code)
+
+
+def handle_ctl(line):
+    w = line.split(maxsplit=2)
+    if len(w) == 2 and w[0] == "kill":
+        return do_kill(w[1])
+    if len(w) == 3 and w[0] == "add":
+        return do_add(w[1], w[2].strip())
+    if w:
+        say(f"procs_ctl: cannot read this line: {line} (only kill <name>, add <name> <path>)")
+    return 2
+
+
+def setup(K):
+    os.makedirs(f"{K}/.aos", exist_ok=True)
+    me = int(os.readlink("/proc/self"))
+    other = live_pid(f"{K}/.aos/proc")
+    if other not in (None, me):
+        say(f"{K} already holds a live proc (pid {other}); not starting")
+        sys.exit(125)
+    if other is None:
+        put_link(f"/proc/{me}", f"{K}/.aos/proc")
+    os.makedirs(PROCS, exist_ok=True)
+    ctl = f"{K}/procs_ctl"
+    ctl_fd = None
+    if os.path.lexists(ctl):
+        os.unlink(ctl)
+    if "ctlsock" in M.on:
+        put_link(KCTL, ctl)
+    else:
+        os.mkfifo(ctl)
+        ctl_fd = os.open(ctl, os.O_RDWR | os.O_NONBLOCK)
+    put_link(KEXEC, f"{K}/exec")
+    os.chdir(K)
+    lsock = socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+    if os.path.lexists(".exec.sock"):
+        os.unlink(".exec.sock")
+    lsock.bind(".exec.sock")
+    lsock.listen(64)
+    return ctl_fd, lsock
+
+
+def main():
+    global PROCS, M
+    if len(sys.argv) > 1:
+        K = os.path.abspath(sys.argv[1])
+    elif os.environ.get("AOS_SELF") and os.environ.get("AOS_NAME_PID") == str(os.getpid()):
+        K = os.environ["AOS_SELF"]
+    else:
+        print("usage: aos-kernel <dir> (or be started by another kernel's exec, using its $AOS_SELF)", file=sys.stderr)
+        sys.exit(2)
+    PROCS = f"{K}/procs"
+    M = killmodes.Modes(os.environ.get("AOS_KILL_MODE", "none"), sys.modules[__name__])
+    ctl_fd, lsock = setup(K)
+    M.start()
+    if ctl_fd is not None:
+        poller.register(ctl_fd, select.POLLIN)
+    poller.register(lsock.fileno(), select.POLLIN)
+    for fd in extra:
+        poller.register(fd, select.POLLIN)
+    say(f"up, dir {K}, mode {','.join(sorted(M.on)) or 'none'}")
+    buf = b""
+    while True:
+        for fd, _ in poller.poll():
+            if fd == ctl_fd:
+                buf += os.read(ctl_fd, 65536)
+                *lines, buf = buf.split(b"\n")
+                for line in lines:
+                    handle_ctl(line.decode(errors="replace"))
+            elif fd == lsock.fileno():
+                conn, _ = lsock.accept()
+                conn.settimeout(2)
+                try:
+                    do_exec(conn)
+                except OSError as e:
+                    say(f"exec: request failed ({e})")
+                    conn.close()
+            elif fd in extra:
+                extra[fd]()
+            else:
+                for name in [n for n, r in roster.items() if r["pidfd"] == fd]:
+                    gone(name)
+
+
+main()
