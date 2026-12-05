@@ -9,8 +9,8 @@ up next to this program: iface/<name>/ first, then iface/<name>.schema.json.
 A folder interface is turned into a JSON Schema first, then both kinds go the same way: put together and checked
 against the meta-schema (../iface-spec-1205/check.py), then measured against the object (../iface-spec-1205/fits.py).
 Folder rules: every member you can see must be there; .aos is the escape (.aos/.aos = the object's own .aos);
-a leaf's own mode is asked for too (not its first letter: a leaf only has to be there); a folder's own mode is
-not (only .aos/mode); owner and group only when written;
+a leaf's own mode is asked for too (not its first letter: a leaf only has to be there); a folder only asks for a
+folder (its permissions: only .aos/mode); owner and group only when written;
 .aos/{name,description,format,mode,owner,group} override that; .aos/required, .aos/additionalProperties,
 .aos/allOf, .aos/anyOf as in the spec; .aos/override is one name per line, stacked in order (later wins), the
 same as a $override array in a .schema.json. A leaf is run if it has x (no shell, no arguments,
@@ -116,6 +116,7 @@ def load(p, chain=()):                                                    # any 
         for name in text(os.path.join(x, "override")).split():
             base = check.merge(base, load(find(name, p), chain))
         s = check.merge(base, s)
+    s[".aos"].setdefault("mode", "daaaaaaaaa")                          # a folder asks for a folder, empty or not; its permissions: no (seg. 64)
     return s
 
 

@@ -99,6 +99,13 @@ $ aos-fits obj/K iface/ontop
   -> 1
 $ aos-fits obj/K700 iface/ontop
   -> 0
+$ aos-fits obj/HF iface/hasdir
+  sub: mode is -rw-r--r--, want daaaaaaaaa
+  -> 1
+$ aos-fits obj/HD iface/hasdir
+  -> 0
+$ aos-fits obj/HD iface/hasdir
+  -> 0
 $ aos-fits obj/S iface/strict
   -> 0
 $ aos-fits obj/R iface/root
@@ -275,4 +282,4 @@ $ aos-fits --wait=x obj/R bad/slow
   aos-fits: bad option: --wait=x
   -> 2
 
-121 as wanted, 0 not
+124 as wanted, 0 not

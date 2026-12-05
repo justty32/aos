@@ -80,6 +80,8 @@ mkdir -p "$I/strict/.aos" && echo drwxr-xr-x > "$I/strict/.aos/mode"; t 1 "$O/S"
 mkdir -p "$I/tight/.aos" && echo drwx------ > "$I/tight/.aos/mode" && : > "$I/tight/exec" && chmod 755 "$I/tight/exec"
 mkdir -p "$I/ontop/.aos" && echo "$I/tight" > "$I/ontop/.aos/override"; t 1 "$O/K" "$I/ontop"   # stacking: the base's .aos/mode stays (the folder's own mode does not cover it)
 chmod 700 "$O/K700"; t 0 "$O/K700" "$I/ontop"
+mkdir -p "$I/hasdir/sub" "$O/HF" "$O/HD/sub" && : > "$O/HF/sub"; t 1 "$O/HF" "$I/hasdir"; t 0 "$O/HD" "$I/hasdir"   # an empty folder in an interface still asks for a folder (seg. 64)
+chmod 700 "$O/HD/sub"; t 0 "$O/HD" "$I/hasdir"
 chmod 755 "$O/S"; rm "$O/S/secret"; mkdir -m 600 "$O/S/secret"; t 0 "$O/S" "$I/strict"
 mkdir -p "$I/root/.aos" && : > "$I/root/x" && echo root > "$I/root/.aos/owner"; mkdir -p "$O/R" && : > "$O/R/x"
 t 1 "$O/R" "$I/root"
