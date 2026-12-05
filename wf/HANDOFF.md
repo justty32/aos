@@ -12,26 +12,21 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-05 晚（家機，main，Opus 5.5）——介面規範與 9＋3 塊介面的大題、小【擬】大多拍板，py 到測試版／正式版
+## 2026-12-05 深夜（家機，main，Opus 5.5）——小【擬】、拿不準、12-04 舊題都問完；obey 定成開關；fable 在想今天的決策
 
-**狀態**：使用者整天在外用手機遠端（`/remote-control`），晚上說「先整理一下，我要compact」。今天所有 commit 都在家機、**沒推**（早上 `8e79c812b`～`c4adbd0dc`，下午～晚 `135facd1e`～`ac3156fc4`，晚上 `2ca144672`、規範小擬第一批那筆、iface-modules DLC 那筆、`e0f78d4aa` 與這個收尾的；加上 12-04 深夜沒推的），照常今晚 23:00 一起推。工作樹乾淨，沒有在跑的子 agent，沒有 cron。家機 main 細節在 [wf/ws/main/notes.md](ws/main/notes.md)。
+**狀態**：使用者在外用手機（`/remote-control`），說「繼續問，問完爲止」，問完後說「還有要問的嗎？沒有的話整理一下，我compact」。今天所有 commit 在家機、**沒推**，照常 23:00 一起推。compact 時**還有兩隻子 agent 在跑**：
+- opus：照第 64 段「空的介面夾也要求物件是資料夾」改 iface-tree 的 aos-fits＋測試，會自己交一筆（工作樹那幾個 M 檔是它的）。
+- fable：「派fable去想想我這些決策」——看第 32～64 段找矛盾／洞／該重想的，報告寫 `~/.aos/scratch/fable-review-1205/report.md`，回來後 main 把它建議的題做成選項給使用者。
 
-**session 內授權**
-- 開場（逐字）：「早上好，新的一天。請先通讀wf/規矩，看看狀況。事情盡量交給agent做，你就負責跟我交流。普通工作交給opus，簡單工作與雜活交給sonnet。agent做事前也要讀過wf/規矩，簡單工作與雜活除外。請用繁體中文跟我交流。」
-- 他講想法→main 逐字續記在原話檔；大題一次一題、小【擬】三條一批（他用 AskUserQuestion 選項回最快，compact 後他說「跳選項給我，我要做決策」）。手機：回覆 ELI5、短、只講結論。push 照舊家機 23:00。
+**session 內授權**：同上一條（開場逐字「早上好，新的一天。請先通讀wf/規矩，看看狀況。事情盡量交給agent做，你就負責跟我交流。普通工作交給opus，簡單工作與雜活交給sonnet。agent做事前也要讀過wf/規矩，簡單工作與雜活除外。請用繁體中文跟我交流。」）；跳選項給他做決策；手機 ELI5、短、只講結論；push 家機 23:00。
 
-**原話檔** [介面表示規範-1205](../proto8/thinking/2026-12/05/介面表示規範-1205.md) 第 1～52 段，「提到的題目」逐條列定了什麼。今晚（第 32～52 段）新定的：
-- 第 32 段「都做」（py 推進、回正式版大題、解 §8 衝突、回小擬）。
-- 正式版大題：`ctl` 不規定字（33）；`state` 一行都不規定（34）；namespace 正式版不要求（35）；decl 只要在（36）；第 37 段「這些都弄成dlc」→ DLC `proc-state`、`kernel-ns`、`agent-decl`；正式版三塊量起來跟前一階段一樣，留著當名字（43）；`kernel-ns` 單獨一塊（44）。
-- 規範 §8 拿掉「`.aos/proc` 先不管」（38）。
-- 規範小擬第一～四批（39、40、42、50）：照抄 `required`；`.aos/` 檔不套第一行；第 40 段「檢查這件事…本身也可以列成界面…提供選項，選擇是否要執行，等幾秒」→ `fits-a01` 介面＋`--run`、`--wait`（51 確認）；`mode` 的不管 `?` 改 `a`；owner/group 不寫＝不管（41）。
-- 模組小擬（45～49）大多照擬；`ctl` 不認得的字只要非 0（48，alice 照舊回 2）；第 49 段「自己組的話就寫override:["a","b"]」→ `$override` 可寫陣列。
-- 第 52 段問 `$ref` 能否指 `aaa.json#/bbb`：N-45 可以，已實跑。
+**原話檔** [介面表示規範-1205](../proto8/thinking/2026-12/05/介面表示規範-1205.md) 第 1～64 段。這輪（53～64）定的：
+- 規範小擬 13～18 照擬；16 不加 true/false，**第一行空＝`{}`**，第 55 段「utf-8是aos體系的核心原則，說所有文字相關的東西，都必須是utf-8」（`1341768f9`；`all_required` 補成「那層是資料夾」）。
+- 模組小擬 10、16、18 照擬（56）；py 拿不準 1、3、9：不經 kernel 拒絕、agent 三題定 a、alice `ctl` 只認 `stop`（kill 歸 kernel）（57、58，`a06f60a71`）。
+- 檢查器 `--run=no`、選項名、`fits-a01` 位置定（59，`209193f55`）；iface-tree 拿不準：**夾子本身權限不算**（只看 `.aos/mode`）、介面裡斷連結回 2、兩實驗 proc-a01 對齊、訊息說出哪個成員，其餘照擬（60，`3c8ce75e4`，iface-tree 121 項）；空夾仍要求是資料夾（64，opus 在做）。
+- 12-04 舊題：介面寫法那批算被取代關掉；依 cwd 三題先關；kernel/proc 舊擬只問衝突（61）。**obey**：第 62 段「add加進來的，看他當初加入時設定的obey」、第 63 段「obey的意思是，我願意多大程度配合kernel的管理。」→ 一組開關 `stop`／`kill`／`tree`，add 時設，沒寫＝只有 `kill`（只記、程式沒改；`proto9/docs/01-aos-proc介面草稿.md` 寫「obey 由 proc 自己宣告」，只加了「以 12-05 為準」）。
+- 第 16 段 JS/TS VM：使用者叫查，報告 `~/.aos/scratch/jsvm-1205/report.md`（首選 QuickJS-ng，TS 建置時剝型別；沒實測）。
 
-**產出（都交了）**：[proto9/spec/iface.md](../proto9/spec/iface.md)（新 §9 檢查介面）；[iface-tree-1205](../proto9/experiments/iface-tree-1205/README.md) 106 項；[iface-modules-1205](../proto9/experiments/iface-modules-1205/README.md) 12 塊（＋3 DLC）48 項；[iface-spec-1205](../proto9/experiments/iface-spec-1205/README.md) 結束碼 0；[proto9/py](../proto9/py/README.md) alice 補 `ctl`（字表 `CTL` 只有 `stop`），合測試版與正式版，36 項。手機頁 https://claude.ai/artifact/9QcQYUanNVMVnYrPFyds1f 還是 `1796450049-769a`，**沒跟今晚的改動更新**。
+**手機頁**已照今晚更新發佈：https://claude.ai/artifact/9QcQYUanNVMVnYrPFyds1f 版本 `1796456223-4342`（源檔 `proto9/docs/pages/iface-writing-1204/iface-writing.html`）。
 
-**還開著（等使用者，不催）**
-- 規範 `open.md` 小擬第五、六批（13～18）；模組小擬 10、16、18（小事）。
-- agent 拿不準：`--run=no` 時靠執行才印第一行的葉子會被要求它自己的權限而不合；選項名／`fits-a01` 位置／`$defs/options` 寫法標【擬】。iface-tree「拿不準」、py README「拿不準」（alice `ctl` 只認 `stop` 要不要清空等）。
-- 手機頁要不要照今晚的更新（沒問）。
-- 第 16 段輕量 JS／TS VM（只記）；12-04 舊題；請公司做的五項照舊（見 `17b5e67b9` 的 HANDOFF）。
+**還開著**：fable 報告回來後的新題；obey 要不要實作（新工作，要問）；kernel/proc 舊擬 25＋6 條等重寫；`kernel-a02/.aos/mode` 已用不到（沒刪，刪要問）；根節點訊息仍寫 `.`；請公司做的五項照舊（見 `17b5e67b9` 的 HANDOFF）。
