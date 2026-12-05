@@ -199,12 +199,10 @@ demo    proc-demo      .aos/proc
 <li><code>all_required</code> 這個名字（你說過「之後再改」）。</li>
 <li>規範裡標「本稿」的細節（例：<code>$override</code> 一路往下合、沒有遞迴、<code>$ref</code> 旁邊有 key 印一行提醒）。</li>
 </ul></div></details>
-<details><summary>第五版做的時候拿不準的（4 條要緊的）</summary><div><ol>
-<li>疊底時，夾自己的權限永遠蓋過底的，所以 kernel-a02 得把 <code>daaaaaaaaa</code> 再寫一次。</li>
-<li>沒寫 <code>.aos/mode</code> 的夾，權限要跟介面一模一樣；git 不記夾的權限，換台 umask 不同的機器答案就變。</li>
-<li>介面裡斷掉的連結當「不要求」；代價：連錯名字沒人知道。</li>
+<details><summary>第五版做的時候拿不準的（1 條要緊的）</summary><div><ol>
 <li>每量一次，就會執行一次介面裡的葉子，包括從別處連進來的（不想跑就 <code>--run=no</code>）。</li>
 </ol>
+<p class="sub">原本另列的三條已經定了（第 60 段）：夾自己的權限不算、只看 <code>.aos/mode</code>，所以疊底不再蓋掉底的、也不跟著 umask 變；介面裡斷掉的連結算寫壞，回 2。</p>
 <p class="sub">其餘見 <code>proto9/experiments/iface-tree-1205/README.md</code>「拿不準」那節。</p>
 </div></details>
 
