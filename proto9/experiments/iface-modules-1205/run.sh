@@ -1,10 +1,10 @@
 #!/bin/bash
-# run.sh (v3): measure built and real objects against the modules in iface/ (demo, test, release, DLC) with the fifth-version aos-fits. usage: ./run.sh > out.txt 2>&1
+# run.sh (v4): measure built and real objects against the modules in iface/ (demo, test, release, DLC) by running the interface files (IFACE TARGET). usage: ./run.sh > out.txt 2>&1
 cd "$(dirname "$0")" || exit 2
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
 export PYTHONDONTWRITEBYTECODE=1
 umask 022
-ME=$PWD; F=$ME/fits; EX=$(cd .. && pwd)
+ME=$PWD; EX=$(cd .. && pwd)
 KF=$EX/kernel-first-1204
 AF=$EX/agent-first-1204
 W=$(mktemp -d "$ME/work-XXXXXX") || exit 2
@@ -15,13 +15,15 @@ cleanup() {
   chmod -R u+rwX "$W" 2>/dev/null; rm -rf "$W"
 }
 trap cleanup EXIT
+. ../../py/tests/aos-home.sh "$W/home" || exit 2      # a scratch AOS_HOME: the interface files' #! line finds schema-check there
 O=$W/obj; I=$W/iface; mkdir -p "$O" "$I"
 ok=0; no=0
 
-t() {  # t <wanted exit> <object> <iface>
+t() {  # t <wanted exit> <object> <iface: a name in iface/, or a path>
   local want=$1 o=$2 i=$3 out e
-  out=$("$F" "$o" "$i" 2>&1); e=$?
-  printf '$ fits %s %s\n' "$(echo "$o" | sed "s|$W/||; s|$EX/||")" "${i#$W/}"
+  case $i in */*) ;; *) i=$ME/iface/$i ;; esac
+  out=$("$i" "$o" 2>&1); e=$?
+  printf '$ %s %s\n' "$(echo "$i" | sed "s|$W/||; s|$ME/||")" "$(echo "$o" | sed "s|$W/||; s|$EX/||")"
   [ -n "$out" ] && printf '%s\n' "$out" | sed "s|$W/||g; s|$ME/||g; s|$EX/||g; s/^/  /"
   if [ "$e" = "$want" ]; then ok=$((ok+1)); echo "  -> $e"; else no=$((no+1)); echo "  -> $e   NOT AS WANTED (want $want)"; fi
 }
@@ -57,19 +59,21 @@ t 1 "$O/Pnox" proc-test
 t 0 "$O/S" agent-src-demo
 t 1 "$O/Sfile" agent-src-demo
 t 1 "$O/S" agent-demo
-t 2 "$O/K" no-such-module
+t 127 "$O/K" no-such-module
 
 echo; echo "# 2. a mod: stack the shipped modules without touching iface/ (a kernel that is itself a live proc)"
+HB='#!/usr/bin/env -S ${AOS_HOME}/bin/py/schema-check'
+mod() { { echo "$HB"; cat; } > "$I/$1"; chmod 755 "$I/$1"; }   # mod <name> < JSON: an interface file of your own, two lines
 printf '{"$override": ["%s", "%s"], ".aos": {"name": "kernel", "description": "mod: kernel-demo + proc-demo"}}\n' \
-  "$ME/iface/kernel-demo.schema.json" "$ME/iface/proc-demo.schema.json" > "$I/klive.schema.json"
-t 1 "$O/K" "$I/klive.schema.json"
+  "$ME/iface/kernel-demo" "$ME/iface/proc-demo" | mod klive
+t 1 "$O/K" "$I/klive"
 echo "## two DLCs stacked with an \$override array, later wins (proc-state + agent-decl; no shipped module for it)"
-printf '{"$override": ["%s", "%s"]}\n' "$ME/iface/proc-state.schema.json" "$ME/iface/agent-decl.schema.json" > "$I/state-decl.schema.json"
-t 0 "$O/A" "$I/state-decl.schema.json"
-t 1 "$O/Adir" "$I/state-decl.schema.json"
-t 1 "$O/P" "$I/state-decl.schema.json"
+printf '{"$override": ["%s", "%s"]}\n' "$ME/iface/proc-state" "$ME/iface/agent-decl" | mod state-decl
+t 0 "$O/A" "$I/state-decl"
+t 1 "$O/Adir" "$I/state-decl"
+t 1 "$O/P" "$I/state-decl"
 
-echo; echo "# 3. built objects against the release modules (aos-fits sees names and modes only, not what the files say)"
+echo; echo "# 3. built objects against the release modules (schema-check sees names and modes only, not what the files say)"
 t 0 "$O/K" kernel-release
 t 1 "$O/Kmin" kernel-release
 t 0 "$O/P" proc-release
@@ -95,7 +99,7 @@ for i in $(seq 50); do [ -e "$R/exec" ] && break; sleep 0.1; done
 "$R/exec" "$KF/samples/good-proc" >/dev/null 2>&1 & PIDS+=("$!")
 for i in $(seq 50); do [ -e "$R/procs/alice/say" ] && [ -e "$R/procs/sleep" ] && [ -e "$R/procs/good-proc/ctl" ] && break; sleep 0.1; done
 t 0 "$R" kernel-demo
-t 0 "$R" "$I/klive.schema.json"
+t 0 "$R" "$I/klive"
 t 0 "$R/procs/sleep" proc-demo
 t 1 "$R/procs/sleep" proc-test
 t 0 "$R/procs/alice" agent-src-demo
@@ -117,6 +121,16 @@ echo "## shown, not measured: what state says (DLC proc-state wants aos_name and
 for p in good-proc alice; do echo "\$ cat R/procs/$p/state"; sed 's/: [0-9][0-9]*$/: N/; s/^/  /' "$R/procs/$p/state"; done
 "$R/procs_ctl" kill sleep; "$R/procs_ctl" kill alice; "$R/procs_ctl" kill good-proc
 kill "$KP"; wait 2>/dev/null; PIDS=()
+
+echo; echo "# 6. an interface file is a program: how it can fail to run, and aos-call"
+cp "$ME/iface/proc-demo" "$I/proc-demo-nox"; chmod 644 "$I/proc-demo-nox"
+t 126 "$O/P" "$I/proc-demo-nox"                     # no x: not a program, cannot be run (still an interface, read by hand or with schema-check)
+out=$(env -u AOS_HOME "$ME/iface/proc-demo" "$O/P" 2>&1); e=$?
+echo '$ env -u AOS_HOME iface/proc-demo obj/P'; echo "  $out"
+if [ "$e" = 127 ]; then ok=$((ok+1)); echo "  -> $e"; else no=$((no+1)); echo "  -> $e   NOT AS WANTED (want 127)"; fi
+out=$("$EX/../py/aos-call" "$ME/iface/kernel-demo" "$O/K" 2>&1); e=$?
+echo '$ aos-call iface/kernel-demo obj/K'; [ -n "$out" ] && echo "  $out"
+if [ "$e" = 0 ]; then ok=$((ok+1)); echo "  -> $e"; else no=$((no+1)); echo "  -> $e   NOT AS WANTED (want 0)"; fi
 
 echo; echo "$ok as wanted, $no not"
 [ "$no" = 0 ]

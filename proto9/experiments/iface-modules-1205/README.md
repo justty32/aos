@@ -3,9 +3,9 @@ kernel、proc、agent 介面第二版：照 demo → 測試版 → 正式版 →
 
 # kernel、proc、agent 介面：按階段切（第二版，12-05）
 
-**結論：12 個模組，demo 4 個、測試版 2 個、正式版 3 個、DLC 3 個，全用 `.schema.json` 寫，一個模組一個檔。用第五版 `aos-fits` 量，`./run.sh` 48 項都照預期（`out.txt`），其中 17 項量的是真的東西（kernel-first-1204 的 root kernel、它起的 `sleep` 與 `good-proc`、它起的 agent-first-1204 alice，與兩個原始碼夾）。** DLC 做了 3 個（從正式版移出來的），其餘 DLC、mod 只寫規劃。第一版（上一層夾，20 個模組）不刪不改。
+**結論：12 個模組，demo 4 個、測試版 2 個、正式版 3 個、DLC 3 個，一個模組一個檔；12-05 晚起每個檔都是可執行的介面檔（第一行 `#!` 指向 `schema-check`、下面純 JSON），量＝執行它：`iface/kernel-demo 物件`，0 合、1 不合。`./run.sh` 51 項都照預期（`out.txt`），其中 17 項量的是真的東西（kernel-first-1204 的 root kernel、它起的 `sleep` 與 `good-proc`、它起的 agent-first-1204 alice，與兩個原始碼夾）。** DLC 做了 3 個（從正式版移出來的），其餘 DLC、mod 只寫規劃。第一版（上一層夾，20 個模組）不刪不改。
 
-**正式版（12-05 傍晚照題 5～8 的回答瘦身）**：三塊各疊在前一階段上，只多「內容」的要求——`proc-release`（`state` 一行一個「名稱: 值」，**哪幾行不規定**；`ctl` 不規定字，不認得的字退非 0、碼不規定）、`kernel-release`（**什麼都不加**，namespace 不要求）、`agent-release`（`.aos/decl` **只要在**，格式不管）。**所以三塊用 `aos-fits` 量起來，跟 proc-test、kernel-demo、agent-test 完全一樣**（內容量不到，規範 §8.5），名字暫時留著，見第 6 節拿不準。
+**正式版（12-05 傍晚照題 5～8 的回答瘦身）**：三塊各疊在前一階段上，只多「內容」的要求——`proc-release`（`state` 一行一個「名稱: 值」，**哪幾行不規定**；`ctl` 不規定字，不認得的字退非 0、碼不規定）、`kernel-release`（**什麼都不加**，namespace 不要求）、`agent-release`（`.aos/decl` **只要在**，格式不管）。**所以三塊量起來，跟 proc-test、kernel-demo、agent-test 完全一樣**（內容量不到，規範 §8.5），名字暫時留著，見第 6 節拿不準。
 
 **DLC（12-05 傍晚加，第 37 段「這些都弄成dlc」）**：從正式版移出來的三樣各做一塊，原本的做法就是它們的內容——`proc-state`（`state` 至少 `aos_name`、`aos_pid` 兩行）、`kernel-ns`（`K/ns` 能讀，一行一個掛載）、`agent-decl`（`.aos/decl` 是能讀的檔，一個 JSON 物件）。kernel-first、agent-first 都不合這三塊（沒有 `ns`、沒有 `ctl`），是預期的。
 
@@ -55,17 +55,19 @@ demo 的玩法：kernel 的**起、看名冊、kill**（定・12-04 第 14 段�
 | `kernel-ns` | DLC | kernel-release＋`ns`（r）：在這裡起的 proc 看到的世界，一行一個掛載（照 aos-daemon `procs/<名>/ns`）；空檔＝跟 kernel 自己看到的一樣 | 做成 DLC：定・12-05 第 37 段；「最重要的就是namespace」：定・12-04 第 2 段；`ns` 這個名字：定・11-26（aos-daemon）；放在 `K/ns`、空檔的意思：【擬】 |
 | `agent-decl` | DLC | agent-release＋`.aos/decl` 是檔、能讀（`-raaaaaaaa`），內容一個 JSON 物件，key 不規定 | 做成 DLC：定・12-05 第 37 段；「或許會換成普通的json」：12-04 第 7 段；agent-first 的 `decl/alice.json` 就是一個 JSON 物件；key 不規定：【擬】 |
 
-寫法（【擬】）：每個檔頂層 `".aos"` 有 `name`、`description`、`mode: daaaaaaaaa`、`all_required: true`；成員只在要求 x、r、是夾時寫 `mode`；**`owner`、`group` 一個都不寫＝不管**（`.schema.json` 沒寫就不查）。第一版的 `.aos/{mode,owner,group}` 一大堆檔，這版一個都沒有。
+**介面檔（12-05 晚，使用者第 73～75 段）**：12 個檔原本叫 `x.schema.json`；改成檔名不帶副檔名（`kernel-demo`）、權限 755、第一行 `#!/usr/bin/env -S ${AOS_HOME}/bin/py/schema-check`，第二行起內容一字未改，只有 `$override`、`$ref` 裡的檔名跟著去掉 `.schema.json`（description 裡的「aos-fits」改成「schema-check」）。執行 `iface/kernel-demo K` 實際跑的是 `$AOS_HOME/bin/py/schema-check iface/kernel-demo K`（程式在 `../../py/schema-check`）；`AOS_HOME` 沒設會找不到它（127）。互相 `$override`、`$ref` 照舊通：proto8 的 `aos-directive` 讀檔時本來就跳過第一行 `#!`。【擬】檔名不帶副檔名：加了 `#!` 就不再是一份純 JSON，`.schema.json` 這個名字會騙人；不可執行的純 JSON 介面照舊可以叫 `x.schema.json`。
 
-## 3. 量了什麼（`./run.sh`，48 項照預期）
+寫法（【擬】）：每個檔頂層 `".aos"` 有 `name`、`description`、`mode: daaaaaaaaa`、`all_required: true`；成員只在要求 x、r、是夾時寫 `mode`；**`owner`、`group` 一個都不寫＝不管**（沒寫就不查）。第一版的 `.aos/{mode,owner,group}` 一大堆檔，這版一個都沒有。
+
+## 3. 量了什麼（`./run.sh`，51 項照預期；每項都是直接執行介面檔 `介面檔 物件`）
 
 - **第 1 節（14 項）做出來的物件**：
   - kernel：缺 `procs`、`procs_ctl`；`exec` 沒 x；名冊有一格是檔；名冊有一格 `.aos/proc` 斷了，都回 1 並說哪裡。
   - proc：只有 `.aos/proc` 的合 proc-demo、不合 proc-test；`ctl` 沒 x 不合。
   - agent：`tools` 是檔不合 agent-src-demo；原始碼夾不合 agent-demo（沒有 say、ask、state、`.aos/proc`）。
-  - 名字不存在回 2。
-- **第 2 節（4 項）mod**：在 `iface/` 外面寫一份 `klive.schema.json`（`$override` kernel-demo、proc-demo），不動 6 個檔就疊出「本身也活著的 kernel」。做出來的假 kernel 沒有 `.aos/proc`，回 1。另一份 `state-decl.schema.json` 用 `$override` 陣列疊 DLC proc-state、agent-decl（小【擬】17，定・12-05 第 49 段，不出正式模組）：做出來的 agent `A` 合；`.aos/decl` 是夾的 `Adir`、只是 proc 的 `P` 不合。
-- **第 3 節（6 項）做出來的物件對正式版**（`aos-fits` 只看名字與權限，不看檔裡寫什麼）：正式版三塊量起來跟前一階段一樣——第 1 節的 `K` 合 kernel-release、`Kmin` 不合；`P`（`ctl`、`state` 都是空檔）合 proc-release、只有 `.aos/proc` 的不合；做出來的 agent `A` 合 agent-release，`.aos/decl` 換成夾的 `Adir` 也合（只要在）。
+  - 介面檔不存在：殼找不到它，回 127（以前 `fits` 找不到名字回 2）。
+- **第 2 節（4 項）mod**：在 `iface/` 外面寫一份兩行的介面檔 `klive`（第一行同樣的 `#!`，第二行 `{"$override": [kernel-demo, proc-demo], …}`，給 x），不動 6 個檔就疊出「本身也活著的 kernel」。做出來的假 kernel 沒有 `.aos/proc`，回 1。另一份 `state-decl` 用 `$override` 陣列疊 DLC proc-state、agent-decl（小【擬】17，定・12-05 第 49 段，不出正式模組）：做出來的 agent `A` 合；`.aos/decl` 是夾的 `Adir`、只是 proc 的 `P` 不合。
+- **第 3 節（6 項）做出來的物件對正式版**（schema-check 只看名字與權限，不看檔裡寫什麼）：正式版三塊量起來跟前一階段一樣——第 1 節的 `K` 合 kernel-release、`Kmin` 不合；`P`（`ctl`、`state` 都是空檔）合 proc-release、只有 `.aos/proc` 的不合；做出來的 agent `A` 合 agent-release，`.aos/decl` 換成夾的 `Adir` 也合（只要在）。
 - **第 4 節（7 項）做出來的物件對 DLC**：
   - kernel-ns：有 `ns`（444）的合；沒 `ns`、`ns` 權限 000 的不合。
   - proc-state：`P` 合（內容量不到，空的 `state` 也合）；只有 `.aos/proc` 的不合。
@@ -77,9 +79,11 @@ demo 的玩法：kernel 的**起、看名冊、kill**（定・12-04 第 14 段�
   - `agent-first-1204/alice/` 合 agent-src-demo、不合 agent-demo（它沒在跑）；`kernel-first-1204/samples/agent` 不合 agent-src-demo（只有入口，沒有 llm、prompts、tools）。
   - 正式版（5 項）：`R` **合** kernel-release（正式版瘦身後跟 demo 一樣）；`sleep` 沒有 `ctl`、`state`；`good-proc` 的 `ctl` 是具名管道（`prw-r--r--`，kernel-first 做在「ctl 是執行的」之前），連 proc-test 都不合；alice 沒有 `ctl`。這 4 項不合，照預期。
   - DLC（2 項，都不合，照預期）：`R` 沒有 `ns`；alice 沒有 `ctl`（它的 `.aos/decl` 連到 `decl/alice.json`，是能讀的檔，這部分合 agent-decl）。
-  - 只印、不量：`good-proc` 與 alice 的 `state`。alice 有 `aos_name`、`aos_pid`，內容合 DLC proc-state；`good-proc` 寫的是 `name`、`pid`（沒有 `aos_`），內容不合 proc-state，但合正式版（「名稱: 值」就好）——這些 `aos-fits` 都看不到。
+  - 只印、不量：`good-proc` 與 alice 的 `state`。alice 有 `aos_name`、`aos_pid`，內容合 DLC proc-state；`good-proc` 寫的是 `name`、`pid`（沒有 `aos_`），內容不合 proc-state，但合正式版（「名稱: 值」就好）——這些 schema-check 都看不到。
   - 收尾：`procs_ctl kill` 三隻、SIGTERM kernel、`wait`；跑完查過沒有殘留行程。
-- `./fits` 是第一版那支 11 行的轉接（原樣載入第五版 `aos-fits`，名字改在這個夾的 `iface/` 找）。第 5 節要能寫的 cgroup。
+- **第 6 節（3 項，12-05 晚加）介面檔是程式**：沒 x 的介面檔執行不了，回 126（它照樣是合法介面，只是不能直接執行，要量就自己打 `schema-check 介面檔 物件`）；`AOS_HOME` 沒設，`#!` 那行找不到 schema-check，回 127；`aos-call iface/kernel-demo K` 回 0（aos-call 本來就直接執行可執行檔）。
+- `run.sh` 開頭用 `../../py/tests/aos-home.sh` 在暫存夾做一個 AOS_HOME（`bin/py/schema-check` 連到 `proto9/py/schema-check`），不碰真的 `$AOS_HOME`。第 5 節要能寫的 cgroup。
+- 跟改之前（第五版 aos-fits、48 項）比：每項的答案與訊息一字不差，只有同一項裡幾行的先後順序變了（現在照路徑排）；名字不存在那項 2 → 127；多了第 6 節 3 項。內建小驗證器（沒裝 jsonschema 時用的）也整份跑過一次，輸出相同。
 
 ## 4. 正式版怎麼做的，與後面的階段
 
@@ -112,11 +116,11 @@ demo 的玩法：kernel 的**起、看名冊、kill**（定・12-04 第 14 段�
 
 1. **多個底時，後面那個底的 `.aos/name` 會蓋掉前面的。** agent-demo 以 agent-src-demo、proc-demo 為底，沒寫自己的 `name` 時組出來叫 `proc`。所以 agent-demo、agent-test、agent-release 自己再寫一次 `name: agent`。
 2. **`x`、`r` 只說得出「擁有者有」**，說不出「叫的人能」。
-3. **「不是殭屍」量不到**（定・12-04 第 21 段）；`aos-fits` 只看檔案系統。
+3. **「不是殭屍」量不到**（定・12-04 第 21 段）；schema-check 只看檔案系統。
 4. **名冊每格只能同一種**：`additionalProperties` 一份套全部，所以只能要求共同的 `.aos/proc`。
 5. **`all_required` 會傳進 `$ref` 換進來的那段**（規範 §5.8 h）：名冊得自己寫 `"required": []`，不然每格要有的東西會被算錯。
 6. **12-05 第 8 段跟 12-04 對不上**：proc 是 `.aos/proc` 還是 ctl／state。這版照上次推薦的 a：demo 看 `.aos/proc`，測試版加 ctl／state。見題 1。
-7. 第一版的「連結過去不能補說明」「放寬權限要每個夾寫三個檔」，改用 `.schema.json` 後都沒了；代價是 `.schema.json` 不能引用資料夾寫的介面（定・12-05 第 19 段），這 12 塊之間只能互相引用。
+7. 第一版的「連結過去不能補說明」「放寬權限要每個夾寫三個檔」，改用 JSON 寫後都沒了。12-05 晚起資料夾寫的介面 aos 不再自動檢查（使用者第 75 段第 1 題甲），所以這 12 塊只會互相引用；要被 `$ref`、`$override` 疊的介面，就得是 schema-check 寫法（第一行 `#!`＋JSON，或不帶 `#!` 的純 JSON）。
 8. **正式版三塊跟前一階段量起來一樣。** proc-release 多的全是內容（一個 `state` 是空檔的 proc 也合）；kernel-release 什麼都沒加；agent-release 的 `.aos/decl` 只要在，跟 agent-test 一樣。DLC proc-state 也跟 proc-release 量起來一樣（多的也是內容）。
 9. **`description` 是給人看的，沒有機器能讀的寫法。** 「至少 `aos_name`、`aos_pid`」（proc-state）寫成英文句子；以後要量，得另外有寫法（例如 `format` 指到一個內容介面），規範沒有。
 
@@ -166,7 +170,7 @@ demo 的玩法：kernel 的**起、看名冊、kill**（定・12-04 第 14 段�
 ### 小【擬】（三條一批）
 
 第一批：
-1. 全用 `.schema.json`，一個模組一個檔；成員只在要求 x、r、是夾時寫 `mode`，`owner`、`group` 不寫（＝不管）。（定・12-05 第 45 段）
+1. 全用 `.schema.json`（12-05 晚改成可執行的介面檔，見第 2 節末），一個模組一個檔；成員只在要求 x、r、是夾時寫 `mode`，`owner`、`group` 不寫（＝不管）。（定・12-05 第 45 段）
 2. `ctl` 是執行的工具，跟 `procs_ctl` 一樣（12-04 第 21 段）。（定・12-05 第 45 段）
 3. `prompts` 在就好（agent-first 題 2 的程式、夾兩種都合），`tools` 要是夾。（定・12-05 第 45 段）
 
@@ -192,7 +196,7 @@ demo 的玩法：kernel 的**起、看名冊、kill**（定・12-04 第 14 段�
 
 第六批（DLC，12-05 傍晚）：
 16. 三個 DLC 叫 `proc-state`、`kernel-ns`、`agent-decl`（`<種類>-<功能>`），各以正式版那塊為底；`kernel-ns` 不併進規劃中的 `kernel-mech`（題 7 的 c 原文是「跟機制一起進 DLC」，第 37 段說「都弄成dlc」，這裡先各自一塊，機制那塊還沒做）。（定・12-05 第 56 段）
-17. 同時要 proc-state 與 agent-decl 的 agent，不另出模組，用的人自己疊：`"$override": ["proc-state.schema.json", "agent-decl.schema.json"]`，`run.sh` 第 2 節有一份（定・12-05 第 49 段；陣列寫法也是第 49 段）。
+17. 同時要 proc-state 與 agent-decl 的 agent，不另出模組，用的人自己疊：`"$override": ["proc-state", "agent-decl"]`（12-05 晚前檔名還帶 `.schema.json`），`run.sh` 第 2 節有一份（定・12-05 第 49 段；陣列寫法也是第 49 段）。
 18. `run.sh` 把舊的「做出來的物件對正式版」那幾項（`ns`、`decl` 是夾）搬去量 DLC，正式版那邊改成「跟前一階段一樣」的項目。（定・12-05 第 56 段）
 
 ### 拿不準（12-05 傍晚）
@@ -205,8 +209,9 @@ demo 的玩法：kernel 的**起、看名冊、kill**（定・12-04 第 14 段�
 ```
 iface-modules-1205/
 ├── README.md   這份
-├── iface/      12 個 .schema.json（demo 4、測試版 2、正式版 3、DLC 3）
-├── fits        轉接（同第一版）
-├── run.sh      48 項；物件建在 work-XXXXXX，跑完刪掉、行程收乾淨
-└── out.txt     上一次的結果（家機 12-05 傍晚，正式版瘦身、加 DLC 後重跑）
+├── iface/      12 個可執行的介面檔（demo 4、測試版 2、正式版 3、DLC 3）：第一行 #! 指向 schema-check，下面純 JSON
+├── run.sh      51 項；物件建在 work-XXXXXX，跑完刪掉、行程收乾淨
+└── out.txt     上一次的結果（家機 12-05 晚，改成可執行的介面檔後重跑）
 ```
+
+（以前的 `fits` 轉接〔借第五版 aos-fits〕12-05 晚退場：介面檔自己就能執行。aos-fits 留在 `../iface-tree-1205/` 當資料夾寫法的實驗，不再改。）

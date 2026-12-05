@@ -1,158 +1,158 @@
 # 1. built objects
-$ fits obj/K kernel-demo
+$ iface/kernel-demo obj/K
   -> 0
-$ fits obj/Kmin kernel-demo
+$ iface/kernel-demo obj/Kmin
   obj/Kmin/procs: missing
   obj/Kmin/procs_ctl: missing
   -> 1
-$ fits obj/Knox kernel-demo
+$ iface/kernel-demo obj/Knox
   obj/Knox/exec: mode is -r--r--r--, want aaaxaaaaaa
   -> 1
-$ fits obj/Kjunk kernel-demo
+$ iface/kernel-demo obj/Kjunk
   obj/Kjunk/procs/junk: is a file, want a folder
   -> 1
-$ fits obj/Kdead kernel-demo
+$ iface/kernel-demo obj/Kdead
   obj/Kdead/procs/b/.aos/proc: missing
   -> 1
-$ fits obj/K/procs/a proc-demo
+$ iface/proc-demo obj/K/procs/a
   -> 0
-$ fits obj/K/procs/a proc-test
+$ iface/proc-test obj/K/procs/a
   obj/K/procs/a/ctl: missing
   obj/K/procs/a/state: missing
   -> 1
-$ fits obj/P proc-demo
+$ iface/proc-demo obj/P
   -> 0
-$ fits obj/P proc-test
+$ iface/proc-test obj/P
   -> 0
-$ fits obj/Pnox proc-test
+$ iface/proc-test obj/Pnox
   obj/Pnox/ctl: mode is -rw-r--r--, want aaaxaaaaaa
   -> 1
-$ fits obj/S agent-src-demo
+$ iface/agent-src-demo obj/S
   -> 0
-$ fits obj/Sfile agent-src-demo
+$ iface/agent-src-demo obj/Sfile
   obj/Sfile/tools: mode is -rw-r--r--, want daaaaaaaaa
   -> 1
-$ fits obj/S agent-demo
-  obj/S/say: missing
-  obj/S/ask: missing
-  obj/S/state: missing
+$ iface/agent-demo obj/S
   obj/S/.aos/proc: missing
+  obj/S/ask: missing
+  obj/S/say: missing
+  obj/S/state: missing
   -> 1
-$ fits obj/K no-such-module
-  aos-fits: no interface named 'no-such-module'
-  -> 2
+$ iface/no-such-module obj/K
+  ./run.sh: line 25: iface/no-such-module: No such file or directory
+  -> 127
 
 # 2. a mod: stack the shipped modules without touching iface/ (a kernel that is itself a live proc)
-$ fits obj/K iface/klive.schema.json
+$ iface/klive obj/K
   obj/K/.aos: missing
   -> 1
 ## two DLCs stacked with an $override array, later wins (proc-state + agent-decl; no shipped module for it)
-$ fits obj/A iface/state-decl.schema.json
+$ iface/state-decl obj/A
   -> 0
-$ fits obj/Adir iface/state-decl.schema.json
+$ iface/state-decl obj/Adir
   obj/Adir/.aos/decl: mode is drwxr-xr-x, want -raaaaaaaa
   -> 1
-$ fits obj/P iface/state-decl.schema.json
-  obj/P/llm: missing
-  obj/P/prompts: missing
-  obj/P/tools: missing
-  obj/P/say: missing
-  obj/P/ask: missing
+$ iface/state-decl obj/P
   obj/P/.aos/.meta: missing
   obj/P/.aos/decl: missing
+  obj/P/ask: missing
+  obj/P/llm: missing
+  obj/P/prompts: missing
+  obj/P/say: missing
+  obj/P/tools: missing
   -> 1
 
-# 3. built objects against the release modules (aos-fits sees names and modes only, not what the files say)
-$ fits obj/K kernel-release
+# 3. built objects against the release modules (schema-check sees names and modes only, not what the files say)
+$ iface/kernel-release obj/K
   -> 0
-$ fits obj/Kmin kernel-release
+$ iface/kernel-release obj/Kmin
   obj/Kmin/procs: missing
   obj/Kmin/procs_ctl: missing
   -> 1
-$ fits obj/P proc-release
+$ iface/proc-release obj/P
   -> 0
-$ fits obj/K/procs/a proc-release
+$ iface/proc-release obj/K/procs/a
   obj/K/procs/a/ctl: missing
   obj/K/procs/a/state: missing
   -> 1
-$ fits obj/A agent-release
+$ iface/agent-release obj/A
   -> 0
-$ fits obj/Adir agent-release
+$ iface/agent-release obj/Adir
   -> 0
 
 # 4. built objects against the DLC modules (what release no longer asks for)
-$ fits obj/KR kernel-ns
+$ iface/kernel-ns obj/KR
   -> 0
-$ fits obj/K kernel-ns
+$ iface/kernel-ns obj/K
   obj/K/ns: missing
   -> 1
-$ fits obj/KRnor kernel-ns
+$ iface/kernel-ns obj/KRnor
   obj/KRnor/ns: mode is ----------, want araaaaaaaa
   -> 1
-$ fits obj/P proc-state
+$ iface/proc-state obj/P
   -> 0
-$ fits obj/K/procs/a proc-state
+$ iface/proc-state obj/K/procs/a
   obj/K/procs/a/ctl: missing
   obj/K/procs/a/state: missing
   -> 1
-$ fits obj/A agent-decl
+$ iface/agent-decl obj/A
   -> 0
-$ fits obj/Adir agent-decl
+$ iface/agent-decl obj/Adir
   obj/Adir/.aos/decl: mode is drwxr-xr-x, want -raaaaaaaa
   -> 1
 
 # 5. real objects: kernel-first-1204 root kernel, a sleep, its good-proc and agent-first-1204 alice started in it
-$ fits R kernel-demo
+$ iface/kernel-demo R
   -> 0
-$ fits R iface/klive.schema.json
+$ iface/klive R
   -> 0
-$ fits R/procs/sleep proc-demo
+$ iface/proc-demo R/procs/sleep
   -> 0
-$ fits R/procs/sleep proc-test
+$ iface/proc-test R/procs/sleep
   R/procs/sleep/ctl: missing
   R/procs/sleep/state: missing
   -> 1
-$ fits R/procs/alice agent-src-demo
+$ iface/agent-src-demo R/procs/alice
   -> 0
-$ fits R/procs/alice agent-demo
+$ iface/agent-demo R/procs/alice
   -> 0
-$ fits R/procs/alice agent-test
+$ iface/agent-test R/procs/alice
   R/procs/alice/ctl: missing
   -> 1
-$ fits agent-first-1204/alice agent-src-demo
+$ iface/agent-src-demo agent-first-1204/alice
   -> 0
-$ fits agent-first-1204/alice agent-demo
-  agent-first-1204/alice/say: missing
-  agent-first-1204/alice/ask: missing
-  agent-first-1204/alice/state: missing
+$ iface/agent-demo agent-first-1204/alice
   agent-first-1204/alice/.aos/proc: missing
+  agent-first-1204/alice/ask: missing
+  agent-first-1204/alice/say: missing
+  agent-first-1204/alice/state: missing
   -> 1
-$ fits kernel-first-1204/samples/agent agent-src-demo
+$ iface/agent-src-demo kernel-first-1204/samples/agent
   kernel-first-1204/samples/agent/llm: missing
   kernel-first-1204/samples/agent/prompts: missing
   kernel-first-1204/samples/agent/tools: missing
   -> 1
 ## release
-$ fits R kernel-release
+$ iface/kernel-release R
   -> 0
-$ fits R/procs/sleep proc-release
+$ iface/proc-release R/procs/sleep
   R/procs/sleep/ctl: missing
   R/procs/sleep/state: missing
   -> 1
-$ fits R/procs/good-proc proc-test
+$ iface/proc-test R/procs/good-proc
   R/procs/good-proc/ctl: mode is prw-r--r--, want aaaxaaaaaa
   -> 1
-$ fits R/procs/good-proc proc-release
+$ iface/proc-release R/procs/good-proc
   R/procs/good-proc/ctl: mode is prw-r--r--, want aaaxaaaaaa
   -> 1
-$ fits R/procs/alice agent-release
+$ iface/agent-release R/procs/alice
   R/procs/alice/ctl: missing
   -> 1
 ## DLC
-$ fits R kernel-ns
+$ iface/kernel-ns R
   R/ns: missing
   -> 1
-$ fits R/procs/alice agent-decl
+$ iface/agent-decl R/procs/alice
   R/procs/alice/ctl: missing
   -> 1
 ## shown, not measured: what state says (DLC proc-state wants aos_name and aos_pid lines); a number value turned into N
@@ -167,4 +167,14 @@ $ cat R/procs/alice/state
   queue: N
   switches: q1=a q2=a q3=a use_link=0
 
-48 as wanted, 0 not
+# 6. an interface file is a program: how it can fail to run, and aos-call
+$ iface/proc-demo-nox obj/P
+  ./run.sh: line 25: iface/proc-demo-nox: Permission denied
+  -> 126
+$ env -u AOS_HOME iface/proc-demo obj/P
+  env: ‘/bin/py/schema-check’: No such file or directory
+  -> 127
+$ aos-call iface/kernel-demo obj/K
+  -> 0
+
+51 as wanted, 0 not

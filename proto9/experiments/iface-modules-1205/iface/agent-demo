@@ -1,5 +1,6 @@
+#!/usr/bin/env -S ${AOS_HOME}/bin/py/schema-check
 {
-  "$override": ["agent-src-demo.schema.json", "proc-demo.schema.json"],
+  "$override": ["agent-src-demo", "proc-demo"],
   ".aos": { "name": "agent", "description": "demo: a running agent. Same shape as its source, plus alive (proc-demo), say <text> (returns once taken), ask <text> (waits for the answer), state (read: what it is doing)." },
   "properties": {
     "say": { ".aos": { "mode": "aaaxaaaaaa" } },

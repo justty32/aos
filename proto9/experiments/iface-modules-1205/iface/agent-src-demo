@@ -1,3 +1,4 @@
+#!/usr/bin/env -S ${AOS_HOME}/bin/py/schema-check
 {
   ".aos": { "name": "agent", "description": "demo: an agent you can start. Calling the folder runs .aos/.meta/call, which runs agent(llm, prompts, tools): llm asks the model, prompts is a file or a folder, tools is a folder of tools.", "mode": "daaaaaaaaa", "all_required": true },
   "properties": {

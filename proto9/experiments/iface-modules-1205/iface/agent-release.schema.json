@@ -1,4 +1,0 @@
-{
-  "$override": ["agent-test.schema.json", "proc-release.schema.json"],
-  ".aos": { "name": "agent", "description": "release: agent-test plus the content of proc-release (state, ctl). .aos/decl only has to be there; its format is DLC agent-decl. Content not measured by aos-fits." }
-}

@@ -1,5 +1,6 @@
+#!/usr/bin/env -S ${AOS_HOME}/bin/py/schema-check
 {
-  "$override": "proc-demo.schema.json",
+  "$override": "proc-demo",
   ".aos": { "description": "test: proc-demo plus ctl (run it: ctl <word>; which words is up to the proc) and state (read it: one \"name: value\" per line)." },
   "properties": {
     "ctl": { ".aos": { "mode": "aaaxaaaaaa" } },
