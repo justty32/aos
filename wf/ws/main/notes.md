@@ -2,6 +2,13 @@
 
 ← [地盤](README.md)
 
+## 2026-12-05 晚（家機，main，Opus 5.5；compact 過兩次）
+
+- 他要「跳選項給我」：AskUserQuestion 一次三條小擬最順；他會在 Other 寫新要求（第 40、49 段），要當原話記、照做。
+- 正在跑的 agent 中途改需求用 SendMessage，三次都接得上；兩隻 opus 同時碰同一夾（iface-modules）要錯開，main 等前一隻完再派。
+- zsh 下 `$files` 不分詞，commit-request `--files` 用 xargs 或 python 傳；`ls` 在這台曾卡住（別的 session 留下 pid 197909 的 zsh，沒動）。
+- 標「已回」這類狀態小改 main 自己做（活狀態例外）。
+
 ## 2026-12-05 下午～傍晚（家機，main，Opus 5.5；compact 過一次）
 
 - compact 後規範初稿 opus 的通知照常到了。五道大題一題一題問，都回 a；之後「放哪」「收進 repo」「都做」「b」也都是一個字回。

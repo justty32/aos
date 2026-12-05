@@ -12,31 +12,26 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-05 傍晚（家機，main，Opus 5.5）——介面規範進 proto9、原型第五版、kernel／proc／agent 按遊戲階段切 9 塊、乾淨實作 `proto9/py/` 做到 demo
+## 2026-12-05 晚（家機，main，Opus 5.5）——介面規範與 9＋3 塊介面的大題、小【擬】大多拍板，py 到測試版／正式版
 
-**狀態**：使用者整天在外用手機遠端（`/remote-control`），傍晚說「先整理一下，然後我要compact」。今天所有 commit 都在家機、**沒推**（早上 `8e79c812b`～`c4adbd0dc`，下午 `135facd1e`、`164ee5f64`、`fd55204bf`、`b6da38821`、`6772a74aa`、`a37ec316b`、`b47c8b90e`、`413d10e0d` 與這個收尾的；加上 12-04 深夜沒推的），照常今晚 23:00 一起推。工作樹乾淨，沒有在跑的子 agent，沒有 cron。家機 main 自己的細節在 [wf/ws/main/notes.md](ws/main/notes.md)。
+**狀態**：使用者整天在外用手機遠端（`/remote-control`），晚上說「先整理一下，我要compact」。今天所有 commit 都在家機、**沒推**（早上 `8e79c812b`～`c4adbd0dc`，下午～晚 `135facd1e`～`ac3156fc4`，晚上 `2ca144672`、規範小擬第一批那筆、iface-modules DLC 那筆、`e0f78d4aa` 與這個收尾的；加上 12-04 深夜沒推的），照常今晚 23:00 一起推。工作樹乾淨，沒有在跑的子 agent，沒有 cron。家機 main 細節在 [wf/ws/main/notes.md](ws/main/notes.md)。
 
 **session 內授權**
 - 開場（逐字）：「早上好，新的一天。請先通讀wf/規矩，看看狀況。事情盡量交給agent做，你就負責跟我交流。普通工作交給opus，簡單工作與雜活交給sonnet。agent做事前也要讀過wf/規矩，簡單工作與雜活除外。請用繁體中文跟我交流。」
-- 他講想法→main 逐字續記在原話檔（只記不評）；大題一次一題、小【擬】三條一批。手機：回覆 ELI5、短、只講結論。push 照舊家機 23:00。
+- 他講想法→main 逐字續記在原話檔；大題一次一題、小【擬】三條一批（他用 AskUserQuestion 選項回最快，compact 後他說「跳選項給我，我要做決策」）。手機：回覆 ELI5、短、只講結論。push 照舊家機 23:00。
 
-**原話檔** [介面表示規範-1205](../proto8/thinking/2026-12/05/介面表示規範-1205.md) 第 1～31 段，「提到的題目」那節逐條列定了什麼。下午新定的：
-- 第 17～22 段（規範初稿五道大題＋一題，都回 a）：`$ref` 聽 N-45（檔路徑、整個換掉、旁邊 key 丟）；`$override` 介面檔自己認、N-45 不動；`.schema.json` 不引用資料夾介面；葉子只要物件那邊「要在」；檔／夾只看 `mode` 第一字，`type` 不收；owner／group 寫 `?`＝不管。
-- 第 23～29 段：照規範設計 kernel、proc、agent 介面，往上疊、拆模組；第 24 段「把他當遊戲設計來思考介面設計，先有基礎玩法demo，然後是測試版，正式版，再來是各種dlc，還有開放mod介面」；第 25 段 20 個小模組太多、照階段重做；同階段 kernel/proc/agent 各一塊；agent 原始碼夾與跑起來的分兩塊；demo 含 agent；proc 分階段（demo 只要 `.aos/proc`，測試版加 ctl、state）。
-- 第 30、31 段：開始實作，選 b——新開乾淨的 python 實作，demo→測試版→正式版，每階段用 aos-fits 量。
+**原話檔** [介面表示規範-1205](../proto8/thinking/2026-12/05/介面表示規範-1205.md) 第 1～52 段，「提到的題目」逐條列定了什麼。今晚（第 32～52 段）新定的：
+- 第 32 段「都做」（py 推進、回正式版大題、解 §8 衝突、回小擬）。
+- 正式版大題：`ctl` 不規定字（33）；`state` 一行都不規定（34）；namespace 正式版不要求（35）；decl 只要在（36）；第 37 段「這些都弄成dlc」→ DLC `proc-state`、`kernel-ns`、`agent-decl`；正式版三塊量起來跟前一階段一樣，留著當名字（43）；`kernel-ns` 單獨一塊（44）。
+- 規範 §8 拿掉「`.aos/proc` 先不管」（38）。
+- 規範小擬第一～四批（39、40、42、50）：照抄 `required`；`.aos/` 檔不套第一行；第 40 段「檢查這件事…本身也可以列成界面…提供選項，選擇是否要執行，等幾秒」→ `fits-a01` 介面＋`--run`、`--wait`（51 確認）；`mode` 的不管 `?` 改 `a`；owner/group 不寫＝不管（41）。
+- 模組小擬（45～49）大多照擬；`ctl` 不認得的字只要非 0（48，alice 照舊回 2）；第 49 段「自己組的話就寫override:["a","b"]」→ `$override` 可寫陣列。
+- 第 52 段問 `$ref` 能否指 `aaa.json#/bbb`：N-45 可以，已實跑。
 
-**產出（都在 repo、都交了）**
-- 規範條文 [proto9/spec/iface.md](../proto9/spec/iface.md)；meta-schema、檢查程式、例子、小【擬】18 條：[proto9/experiments/iface-spec-1205/](../proto9/experiments/iface-spec-1205/README.md)。
-- 原型第五版（檢查程式 `aos-fits`，python）：[proto9/experiments/iface-tree-1205/](../proto9/experiments/iface-tree-1205/README.md)，88 項；「拿不準」15 條（第 1 條已定）。
-- 9 塊介面（demo 4、測試版 2、正式版 3，全 `.schema.json`）：[proto9/experiments/iface-modules-1205/](../proto9/experiments/iface-modules-1205/README.md)，39 項。
-- 乾淨實作 [proto9/py/](../proto9/py/README.md)（位置 main 挑的）：kernel＋agent（fake LLM），demo 4 塊全合，`tests/run.sh` 31 項。
-- 手機頁 https://claude.ai/artifact/9QcQYUanNVMVnYrPFyds1f 同網址，最新版本 `1796450049-769a`（按階段切的模組放最前，含正式版）。
-
-**下一步（main 問了「要繼續嗎」，他還沒答就說要 compact——沒答＝不先做）**
-- `proto9/py/` 推到測試版、正式版：alice 補 `ctl`（不認得的字退 2），kernel 補 `ns`。
-- `spec/iface.md` §8「`.aos/proc` 先不管」與第 29 段（proc-demo 看 `.aos/proc`）衝突，實作照第 29 段；規範那句要不要改，等他說。
+**產出（都交了）**：[proto9/spec/iface.md](../proto9/spec/iface.md)（新 §9 檢查介面）；[iface-tree-1205](../proto9/experiments/iface-tree-1205/README.md) 106 項；[iface-modules-1205](../proto9/experiments/iface-modules-1205/README.md) 12 塊（＋3 DLC）48 項；[iface-spec-1205](../proto9/experiments/iface-spec-1205/README.md) 結束碼 0；[proto9/py](../proto9/py/README.md) alice 補 `ctl`（字表 `CTL` 只有 `stop`），合測試版與正式版，36 項。手機頁 https://claude.ai/artifact/9QcQYUanNVMVnYrPFyds1f 還是 `1796450049-769a`，**沒跟今晚的改動更新**。
 
 **還開著（等使用者，不催）**
-- iface-modules-1205 正式版四道大題 5～8（ctl 認哪些字——推薦不規定，推翻原規劃的 `stop`；state 至少 `aos_name`、`aos_pid`；ns 放 `K/ns`；decl 是 JSON 檔）＋小【擬】15 條。
-- iface-spec-1205 `open.md` 小【擬】18 條（含 `all_required` 跨檔洩漏）；iface-tree-1205「拿不準」；`proto9/py` README「拿不準」6 條。
-- 第 16 段輕量 JS／TS VM（只記，沒派）；12-04 舊題（題 B、main 讀法 1、3、4、小【擬】3、7～11）；請公司做的五項照舊（見 `17b5e67b9` 的 HANDOFF）。
+- 規範 `open.md` 小擬第五、六批（13～18）；模組小擬 10、16、18（小事）。
+- agent 拿不準：`--run=no` 時靠執行才印第一行的葉子會被要求它自己的權限而不合；選項名／`fits-a01` 位置／`$defs/options` 寫法標【擬】。iface-tree「拿不準」、py README「拿不準」（alice `ctl` 只認 `stop` 要不要清空等）。
+- 手機頁要不要照今晚的更新（沒問）。
+- 第 16 段輕量 JS／TS VM（只記）；12-04 舊題；請公司做的五項照舊（見 `17b5e67b9` 的 HANDOFF）。
