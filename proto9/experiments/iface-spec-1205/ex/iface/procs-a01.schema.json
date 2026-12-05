@@ -1,0 +1,11 @@
+{
+  "description": "A roster: one member per live proc, under the name it was given. required is written out: all_required of whoever pulls this in with $ref would reach down here (N-45 drops the file boundary).",
+  ".aos": { "mode": "d?????????" },
+  "properties": {
+    ".aos": true
+  },
+  "required": [],
+  "additionalProperties": {
+    "$ref": "proc-a01.schema.json"
+  }
+}

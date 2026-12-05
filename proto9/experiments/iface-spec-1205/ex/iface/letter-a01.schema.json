@@ -1,0 +1,10 @@
+{
+  "description": "A letter folder. Uses $defs and #/ the N-45 way: the $ref is replaced by that value.",
+  ".aos": { "mode": "d?????????", "all_required": true },
+  "$defs": { "text": { ".aos": { "mode": "-r????????", "format": "md-01" } } },
+  "properties": {
+    "letter.json": { "$ref": "#/$defs/text" },
+    "notes": { "$ref": "#/$defs/text" }
+  },
+  "required": ["letter.json"]
+}

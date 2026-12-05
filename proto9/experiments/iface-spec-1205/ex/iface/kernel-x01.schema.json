@@ -1,0 +1,6 @@
+{
+  "$override": "kernel-a02.schema.json",
+  "description": "kernel-a02, but procs_ctl only has to exist, and the owner must be root.",
+  ".aos": { "owner": "root" },
+  "properties": { "procs_ctl": { ".aos": { "mode": "??????????" } } }
+}

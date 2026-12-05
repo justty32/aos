@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:aos:iface:meta",
+  "$dynamicAnchor": "meta",
+  "description": "Draft 12-05: what a .schema.json interface may say, checked after its directives ($ref, $env, $override) are put together. It is JSON Schema 2020-12 plus one key \".aos\" at any level; JSON Schema's own format is not taken; nor its type (file or folder is said by the first letter of .aos mode); no directive may be left over.",
+  "allOf": [{ "$ref": "https://json-schema.org/draft/2020-12/schema" }],
+  "properties": {
+    ".aos": { "$ref": "#/$defs/aos" },
+    "format": false,
+    "type": false,
+    "$ref": false,
+    "$dynamicRef": false,
+    "$override": false,
+    "$env": false
+  },
+  "$defs": {
+    "aos": {
+      "description": "The extra keys of one node: the same names as the files in a folder's .aos/. Keys it does not know are let through (C-48).",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "This thing's short name, one line (later the table name).",
+          "type": "string",
+          "pattern": "^[^/\\n]+$",
+          "not": { "enum": [".", "..", ".aos"] }
+        },
+        "description": { "type": "string" },
+        "format": {
+          "description": "What the description is written in: an interface name.",
+          "$ref": "#/$defs/ifaceName"
+        },
+        "mode": {
+          "description": "Ten letters like ls -l; ? means do not care. The first letter is the only way to say file (-) or folder (d).",
+          "type": "string",
+          "pattern": "^[-d?][-r?][-w?][-xsS?][-r?][-w?][-xsS?][-r?][-w?][-xtT?]$"
+        },
+        "owner": { "$ref": "#/$defs/who" },
+        "group": { "$ref": "#/$defs/who" },
+        "all_required": { "type": "boolean" }
+      }
+    },
+    "who": { "type": "string", "pattern": "^[^\\s:/]+$" },
+    "ifaceName": { "type": "string", "pattern": "^[^/\\s.][^/\\s]*$" }
+  }
+}

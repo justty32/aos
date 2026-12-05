@@ -1,0 +1,105 @@
+$ check ex/iface/kernel-a01.schema.json
+  -> 0
+$ check ex/iface/kernel-a02.schema.json
+  -> 0
+$ check ex/iface/kernel-x01.schema.json
+  -> 0
+$ check ex/iface/letter-a01.schema.json
+  -> 0
+$ check ex/iface/proc-a01.schema.json
+  -> 0
+$ check ex/iface/procs-a01.schema.json
+  -> 0
+$ check ex/bad/all-required-str.schema.json
+  /.aos/all_required: 'yes' is not of type 'boolean'
+  -> 2
+$ check ex/bad/aos-not-object.schema.json
+  /.aos: 'kernel' is not of type 'object'
+  -> 2
+$ check ex/bad/format-path.schema.json
+  /properties/letter/.aos/format: '../md-01' does not match '^[^/\\s.][^/\\s]*$'
+  -> 2
+$ check ex/bad/json-format.schema.json
+  /properties/when: False schema does not allow 'date-time'
+  -> 2
+$ check ex/bad/loop-a.schema.json
+  ex/bad/loop-a.schema.json: $override goes round in a loop
+  -> 2
+$ check ex/bad/loop-b.schema.json
+  ex/bad/loop-b.schema.json: $override goes round in a loop
+  -> 2
+$ check ex/bad/mode-short.schema.json
+  /properties/exec/.aos/mode: '--x' does not match '^[-d?][-r?][-w?][-xsS?][-r?][-w?][-xsS?][-r?][-w?][-xtT?]$'
+  -> 2
+$ check ex/bad/name-slash.schema.json
+  /.aos/name: 'kernel/a01' does not match '^[^/\\n]+$'
+  -> 2
+$ check ex/bad/not-json.schema.json
+  ex/bad/not-json.schema.json: cannot read as JSON: Illegal trailing comma before end of object: line 1 column 28 (char 27)
+  -> 2
+$ check ex/bad/override-empty.schema.json
+  /: False schema does not allow ''
+  -> 2
+$ check ex/bad/owner-space.schema.json
+  /properties/ctl/.aos/owner: 'root user' does not match '^[^\\s:/]+$'
+  -> 2
+$ check ex/bad/ref-folder.schema.json
+  ex/bad/ref-folder.schema.json: aos-directive: error: DirectiveBad $ref cannot read ex/iface
+  -> 2
+$ check ex/bad/ref-missing.schema.json
+  ex/bad/ref-missing.schema.json: aos-directive: error: DirectiveBad $ref cannot read ex/bad/no-such.schema.json
+  -> 2
+$ check ex/bad/ref-name.schema.json
+  ex/bad/ref-name.schema.json: aos-directive: error: DirectiveBad $ref cannot read ex/bad/kernel-a01
+  -> 2
+$ check ex/bad/ref-not-string.schema.json
+  /properties/exec: False schema does not allow 5
+  /properties/exec/$ref: 5 is not of type 'string'
+  -> 2
+$ check ex/bad/ref-with-siblings.schema.json
+  /properties/procs: warning: keys next to $ref are dropped (N-45): description
+  -> 0
+$ check ex/bad/type-object.schema.json
+  /: False schema does not allow 'object'
+  -> 2
+$ check ex/bad/type-string.schema.json
+  /properties/exec: False schema does not allow 'string'
+  -> 2
+$ check ex/bad/typo-key.schema.json
+  -> 0
+
+# kernel-a02 and kernel-x01 put together, then checked against object trees (fits.py)
+$ fits obj/K kernel-a02
+  -> 0
+$ fits obj/K kernel-x01
+  .: owner is lorkhan, want root
+  -> 1
+$ fits obj/K1 kernel-a02
+  procs: missing
+  procs_ctl: missing
+  -> 1
+$ fits obj/K1 kernel-x01
+  .: owner is lorkhan, want root
+  procs: missing
+  procs_ctl: missing
+  -> 1
+$ fits obj/Kjunk kernel-a02
+  procs/junk: mode is -rw-r--r--, want d?????????
+  -> 1
+$ fits obj/Kjunk kernel-x01
+  .: owner is lorkhan, want root
+  procs/junk: mode is -rw-r--r--, want d?????????
+  -> 1
+$ fits obj/Kfile kernel-a02
+  procs: mode is -rw-r--r--, want d?????????
+  -> 1
+$ fits obj/Kfile kernel-x01
+  .: owner is lorkhan, want root
+  procs: mode is -rw-r--r--, want d?????????
+  -> 1
+$ fits obj/Knox kernel-a02
+  procs_ctl: mode is -rw-r--r--, want -??x??????
+  -> 1
+$ fits obj/Knox kernel-x01
+  .: owner is lorkhan, want root
+  -> 1
