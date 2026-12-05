@@ -112,7 +112,7 @@ root kernel   ~/.aos/scratch/try-1205/root              py/aos-kernel（從殼�
 
 ### bob 外接的每一樣對上哪個介面
 
-| 外接的 | 它是什麼形狀 | 合哪個介面模組（aos-fits 量的） | bob 怎麼叫它 |
+| 外接的 | 它是什麼形狀 | 合哪個介面模組（執行介面檔量的） | bob 怎麼叫它 |
 |---|---|---|---|
 | 腦（近）`llm` | 原始碼夾的成員，能 call | agent-src-demo（`bob/` 量過，合） | `cells/think` 跑 `aos-call ./llm - ./tools`；`llm - TOOLS` 這個約定是 `py/agent` 的私下約定，介面量不到 |
 | 腦（遠）llm kernel | root 名冊上的一格 proc | proc-demo、DLC proc-state、試玩組的 `iface/llm-kernel`（都合） | `llm-ask` 讀 `.aos/decl/aos/llm/`、連 `sock`；**靠 `AOS_LLM_KERNEL` 環境變數找到它＝私下約定**，對不上任何介面 |
@@ -132,18 +132,18 @@ root kernel   ~/.aos/scratch/try-1205/root              py/aos-kernel（從殼�
 5. **人設抄進第一句 user 話**：`llm-ask` 照舊送 system，另把同一段放在第一句 user 話前面（原因見「已知的洞」）。
 6. `try` 的三個字 `up`、`ls`、`down`，執行期放 `~/.aos/scratch/try-1205/`（`--base` 可換）。`fake-script.json` 是 JSON，第一行沒辦法寫說明句。
 
-## aos-fits 量的結果
+## 執行介面檔量的結果
 
-使用者 12-05 傍晚「1.好。」＝iface-modules-1205 的 DLC 三塊都上。`tests/run.sh` 第 1 節（量的程式是 `../iface-modules-1205/fits`，介面名字指那裡的 `iface/`）：
+使用者 12-05 傍晚「1.好。」＝iface-modules-1205 的 DLC 三塊都上。`tests/run.sh` 第 1 節直接執行介面檔：`介面檔 物件`，0 合、1 不合（12-05 晚起介面是可執行檔，使用者第 73～75 段；介面名字指 `../iface-modules-1205/iface/`，輸出裡寫成 `M/`）。自己量一次：`. ../../py/tests/aos-home.sh ~/.aos/scratch/my-home` 做一個暫存 AOS_HOME，再打 `../iface-modules-1205/iface/agent-release <bob 那格>`。
 
 | 物件 | 介面 | 結果 |
 |---|---|---|
 | root kernel | kernel-release | 合（0） |
 | 普通 kernel `root/procs/kernel` | kernel-release | 合 |
 | llm kernel `root/procs/llm-kernel` | proc-demo | 合 |
-| llm kernel | `iface/llm-kernel.schema.json`【擬】 | 合 |
+| llm kernel | `iface/llm-kernel`【擬】 | 合 |
 | bob（跑起來的） | agent-release | 合 |
-| bob | `iface/fsm-agent.schema.json`【擬】 | 合 |
+| bob | `iface/fsm-agent`【擬】 | 合 |
 | `bob/`（原始碼夾） | agent-src-demo | 合 |
 | root kernel、普通 kernel | DLC kernel-ns | 合（`py/aos-kernel` 傍晚起多擺一個空的唯讀 `ns`） |
 | llm kernel | DLC proc-state | 合（`llm-kernel` 傍晚起在那格多擺 `state` 與 `ctl`） |
@@ -151,17 +151,17 @@ root kernel   ~/.aos/scratch/try-1205/root              py/aos-kernel（從殼�
 | 普通 kernel | llm-kernel | 不合（1）：沒有 `sock`、`status`、`.aos/decl`，照預期 |
 | llm kernel、bob | kernel-release | 不合：沒有 `exec`、`procs`、`procs_ctl`，照預期 |
 
-兩個新介面檔都照 [spec/iface.md](../../spec/iface.md) 的 `.schema.json` 寫法、用 `$override` 疊在 iface-modules-1205 的模組上：
+兩個新介面檔都照 [spec/iface.md](../../spec/iface.md) 的 aos 介面檔寫法（第一行 `#!` 指向 schema-check、下面純 JSON、可執行；12-05 晚以前叫 `x.schema.json`）、用 `$override` 疊在 iface-modules-1205 的模組上：
 
 - `llm-kernel`【擬】＝proc-demo＋`sock`（在就好；介面只能說檔或夾，說不了 socket）＋`status`（r）＋`.aos/decl/aos/llm/` 六個檔（`kind`、`path`、`protocol`、`api`、`base`、`models`，r），照 `llm_kernel.py` 本來寫的。內容（`kind` 是不是 `socket`）量不到。
 - `fsm-agent`【擬】＝agent-release＋`fsm.json`（r）。
 
 ## 測試
 
-`tests/run.sh > tests/out.txt 2>&1`：fake 全自動，**81 項照預期**，約 25 秒；`tests/run.sh --real` 多一節真模型（兩個問題、最多 5 次請求），**87 項照預期**（`tests/out.txt` 是 `--real` 那次）。fake 連跑三次都 81 項全過。暫存在 `~/.aos/scratch/try-1205/test-*`，跑完刪掉；開頭 unset 所有 `AOS_*`。`proto9/py/tests/run.sh` 照舊 93 項（這次沒動 `py/`）。
+`tests/run.sh > tests/out.txt 2>&1`：fake 全自動，**81 項照預期**，約 25 秒；`tests/run.sh --real` 多一節真模型（兩個問題、最多 5 次請求），**87 項照預期**。fake 連跑三次都 81 項全過。`tests/out.txt` 現在是 12-05 晚改成可執行介面檔後的 fake 那次（81 項，答案跟改之前一樣）；之前那份是 `--real`，這次沒打真模型。暫存在 `~/.aos/scratch/try-1205/test-*`，跑完刪掉；開頭 unset 所有 `AOS_*`。`proto9/py/tests/run.sh` 照舊 93 項。
 
 測了：
-- **起與量**：整套與兩層名冊、15 項 aos-fits（含 DLC 5 項）、llm kernel 的 `state`／`ctl`。
+- **起與量**：整套與兩層名冊、15 項執行介面檔（含 DLC 5 項）、llm kernel 的 `state`／`ctl`。
 - **走格**：ask 那句的 log 依序是 `idle→think→tool→think→idle`；`say` 之後 0.3 秒 `ctl state` 是 `think`；**一輪問答前後 bob 那格沒有任何檔的修改時間變了**（`state` 也沒變）；**閒 2 秒，bob 所有執行緒的切換次數不變**（不輪詢）。
 - **長**（都只動原始碼夾的複本）：(a) 表插一格 `cells/mark`，log 多走一格、對話不變；(b) 一格改對話（答案後面加 ` [stamped]`），`ask` 拿到的是改過的；(c) `tools/` 放一個連到跑著的 bob 的連結，另一隻叫它＝問到 bob。
 - **壞的**：表指到沒有的格起不來；格印的不是 JSON 算 125、接不住就回 `start`、在等的 `ask` 退 1、對話沒壞；模型失敗 `ask` 退 1；**已知的洞那條**（失敗那條路上的格退 0，`ask` 就當成功）固定成現在的行為。

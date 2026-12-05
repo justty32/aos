@@ -6,8 +6,8 @@ proto9 的乾淨實作（Python）：照 `experiments/iface-modules-1205/` 的 9
 
 測試版只在 agent 加了一樣東西：**`P/ctl <字>`**。alice 只認一個字 `stop`（做完手上這一步就結束，退 0）；不認得的字退 2、stderr 印一行（題 5＝a）。認哪些字寫在 `agent` 的 `CTL` 表，要加減改那一行附近就好。kernel、`state`、`.aos/decl` 都沒改。
 
-- 依據：使用者 12-05 第 30 段（逐字）「有了介面，實作也可以開始了吧」；第 31 段選 b＝新開一份乾淨的實作，照 9 塊介面重寫，用 python，demo → 測試版 → 正式版，舊實驗能用的程式碼直接拿，每過一階段用 aos-fits 量。原話在 `../../proto8/thinking/2026-12/05/介面表示規範-1205.md`。
-- 驗收標準：`../experiments/iface-modules-1205/`（介面在 `iface/`，量的程式是那裡的 `fits`）。
+- 依據：使用者 12-05 第 30 段（逐字）「有了介面，實作也可以開始了吧」；第 31 段選 b＝新開一份乾淨的實作，照 9 塊介面重寫，用 python，demo → 測試版 → 正式版，舊實驗能用的程式碼直接拿，每過一階段用 aos-fits 量（12-05 晚起改成直接執行介面檔，見下面 schema-check 一節）。原話在 `../../proto8/thinking/2026-12/05/介面表示規範-1205.md`。
+- 驗收標準：`../experiments/iface-modules-1205/`（介面在 `iface/`，每個都是可執行的介面檔：`iface/kernel-demo 物件`，0 合）。
 
 ## 現在到哪
 
@@ -76,14 +76,14 @@ py/
 - **kernel-first-1204**：`aos-kernel`、`aos-kclient`、`aos-call` 三支原樣抄過來（12-05 深夜 `aos-kernel` 加了 obey、`aos-kclient` 只改用法說明；12-05 傍晚沒有可寫 cgroup 時的 kill 改了〔「拿不準」第 8 條〕，`aos-kernel` 拆成兩檔：`aos-kernel` 與 `aos_kernel_lib.py`）。cgroup 圈法、pidfd、`procs_ctl` 的退出碼（0／1／2／125）都照舊，細節看那邊的 README。
 - **agent-first-1204**：`lib/agent.py`、`inbox.py`、`msgs.py`、`place.py` 併成一支 `agent`；`client.py` → `agent-client`；`fake_llm.py` → `fake-llm`；`alice/` 的 tools 與 prompts。
   - 精簡掉的：三道題的開關（`--q1`～`--q3`）只留各題的 a；`aos-here`（依 cwd 找）、`--use-link`；prompts 存檔那種（q2=b）；fake-llm 的 `what tools`、`how many`；不經 kernel、自己擺夾那條路（見「拿不準」第 1 條）。
-- 沒有 import 實驗夾；`tests/run.sh` 只借 `../experiments/iface-modules-1205/fits` 來量。
+- 沒有 import 實驗夾；`tests/run.sh` 直接執行 `../experiments/iface-modules-1205/iface/` 的介面檔來量（12-05 晚以前借那裡的 `fits`）。
 
 ## 測試版怎麼做的
 
 - **依據**：介面 README 第 6 節，使用者 12-05 拍板、經 main 轉：題 5 選 a（`ctl` 不規定字，不認得退 2）；題 6、7、8 都選 c，又說「這些都弄成dlc」——`state` 的行、kernel 的 `ns`、`.aos/decl` 的格式都進 DLC，正式版不要求。所以這次只補 `ctl`。
 - **`ctl`**：`P/ctl` 連到 `agent-client`，經 `.agent.sock` 把字交給 agent；字表在 `agent` 的 `CTL`。`stop` 不回話，agent 結束時連線自然斷掉，`ctl` 看到斷線就退 0——所以「退 0＝做完」是真的結束了（kernel 收格在那之後一瞬間）。手上在等答案的 `ask` 會拿到「它先結束了」（退 4）。
 - **`state`、`.aos/decl`、kernel**：都沒改。alice 的 `state` 照舊寫 `aos_name`、`aos_pid`、`stage`、`queue`（`run.sh` 拿 `aos_pid` 找行程收尾，不算介面要求）；`.aos/decl` 照舊連到原始碼夾那份 JSON。
-- **正式版**：介面瘦身後，`run.sh` 第 4 節補了 `fits ... proc-release / agent-release / kernel-release 0` 三行，都合；程式沒動。
+- **正式版**：介面瘦身後，`run.sh` 第 4 節補了量 proc-release、agent-release、kernel-release 的三行，都合；程式沒動。
 
 ## obey（12-05 深夜，使用者第 62～69 段；條文 [spec/obey.md](../spec/obey.md)）
 
@@ -103,9 +103,9 @@ py/
 4. ~~`procs_ctl add` 留著但沒量~~ **已量**（12-05 深夜 obey 那節：add 各種字、add 進來的 kernel）。
 5. **alice 原始碼夾也擺了 `.aos/decl`**（一個 JSON 物件），demo 不要求；擺了是為了測試版直接合（agent-test 只要它在）；格式進 DLC 後，這份 JSON 留著無妨。
 6. 名冊上的普通程式要不要由 kernel 替它擺 `ctl`、`state`，介面沒說（介面 README 題 1 的代價那句）；這版不擺。
-7. aos-fits 的 `x`、`r` 只看擁有者那一位，「叫的人能不能執行」量不到（介面 README 第 5 節第 2 條）；這版都是同一個帳號，沒差。
+7. schema-check（以前的 aos-fits 一樣）的 `x`、`r` 只看擁有者那一位，「叫的人能不能執行」量不到（介面 README 第 5 節第 2 條）；這版都是同一個帳號，沒差。
 8. **（定，使用者 12-05「都按照推薦」）找不到能寫的 cgroup 時，`procs_ctl kill` 只拒絕 kernel 自己起的**（回 1，`kill 名: refused, no writable cgroup v2 here, …`；它起的東西圈不住）；add 進來的照 [obey](../spec/obey.md) 殺：`kill` 對那支行程送訊號，勾 `tree` 的是 kernel 就請它清名冊、不是 kernel 寫它交出來的圈。原本一律回 1（kernel-first 的【擬】照搬）。家機有可寫的 cgroup，所以測試用開關 **`AOS_KERNEL_NO_CGROUP`**（非空就算；kernel 讀完就從環境拿掉，不傳給它起的）逼 kernel 走這條路：`run.sh` 第 6 節最後一段（自己起的拒絕且沒另開圈、add 進來的 `kill`／`none`／kernel 用 `tree`／`tree=圈`、SIGTERM 時照樣收自己起的）。
 9. **（定，12-05 第 57、58 段：維持只認 `stop`；硬殺是 kernel 的事〔`procs_ctl kill` 殺整個 cgroup〕，ctl 是請行程自己停）alice 的 `ctl` 只認 `stop`**：越少越好，挑它是因為 11-25 草稿的意思（做完手上這一步就結束）；12-04 第 14 段說停、繼續是後續，所以也可以一個字都不認（`ctl` 一律退 2），改 `CTL` 成空表就是。
 10. **`ctl` 只看第一個字**，後面的參數收下不用（介面寫 `ctl <word> [args...]`）；沒給字退 2，並列出認得的字（12-05 傍晚，try-1205 回爐）。`say`／`ask` 不給話時，stdin 是終端機就印用法退 2，不再乾等。
 11. **【擬】`K/ns` 擺一個空的唯讀檔**（DLC kernel-ns，12-05 傍晚）：模組說「空檔＝在這裡起的 proc 看到的世界跟 kernel 自己一樣」，這個 kernel 不開 namespace，所以空檔就是實話。另一種做法是真的列出掛載（照抄 `/proc/self/mountinfo` 一行一個）：資訊多，但跟 kernel 自己看到的一字不差，等於重抄一份，還要定格式、跟著掛載變動更新。
-11. **正式版量起來跟前一階段一樣**（瘦身後只多內容的要求，aos-fits 量不到內容）；`state` 的「名稱: 值」、`ctl` 不認得退 2 都只在 description，`run.sh` 另外實跑 `ctl`。
+11. **正式版量起來跟前一階段一樣**（瘦身後只多內容的要求，schema-check 量不到內容）；`state` 的「名稱: 值」、`ctl` 不認得退 2 都只在 description，`run.sh` 另外實跑 `ctl`。

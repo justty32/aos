@@ -2,7 +2,7 @@
 
 這份是 **proto9 自己的**規範。頂層 [`spec/README.md`](../../spec/README.md) 的總原則（**規範沒寫的，就是允許**）與第 1 條（**能用 unix 路徑循址到的東西 `X`，`X/.aos` 就是 `X` 的 aos 屬性描述**）在 proto9 一樣成立，這裡不重抄、只連過去。這裡的條文都是 proto9 在頂層之上多加的；開發途中會斟酌擢升到頂層。概念在 [concept.md](concept.md)。
 
-介面怎麼寫（一棵檔案樹，或一個 `.schema.json`）在 [iface.md](iface.md)（12-05 初稿）。
+介面怎麼寫在 [iface.md](iface.md)（12-05 初稿，12-05 晚改版：介面是任何路徑找得到的東西，aos 推薦可執行檔，`<介面檔> <target>` 結束碼 0 是符合；aos 自己的介面檔第一行 `#!` 指向 `schema-check`、下面純 JSON）。
 
 obey（被 kernel 管的那隻願意配合到什麼程度）的條文收在 [obey.md](obey.md)（12-05）。
 
