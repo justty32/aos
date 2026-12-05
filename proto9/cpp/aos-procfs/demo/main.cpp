@@ -25,11 +25,11 @@ namespace {
 
 namespace pf = aos::procfs;
 
-const char* USAGE = "aos-procfs-demo [NAME MOUNTPOINT] [--threads N] [--socket] [--ctl-wait] [--no-max-pages] [--persists PATH] [--obey WORDS] [--mail-* N] [--events...] | --cleanup PATH [--force]";
+const char* USAGE = "aos-procfs-demo [NAME MOUNTPOINT] [--threads N] [--socket] [--ctl-wait] [--no-max-pages] [--persists PATH] [--mail-* N] [--events...] | --cleanup PATH [--force]";
 
 const char* HELP = R"(aos-procfs-demo - A minimal aos proc served over FUSE.
 
-usage: aos-procfs-demo NAME MOUNTPOINT [--threads N] [--socket] [--ctl-wait] [--no-max-pages] [--persists PATH] [--obey WORDS] [--mail-* N] [--events...]
+usage: aos-procfs-demo NAME MOUNTPOINT [--threads N] [--socket] [--ctl-wait] [--no-max-pages] [--persists PATH] [--mail-* N] [--events...]
        aos-procfs-demo --cleanup PATH [--force]
 
 Without NAME and MOUNTPOINT it uses $AOS_NAME and $AOS_MOUNT (set by aos-daemon), but only
@@ -53,8 +53,6 @@ flags:
                    without it a write returns as soon as the command is accepted
   --no-max-pages   for tests: act as on kernels before Linux 4.20 (no FUSE_MAX_PAGES)
   --persists PATH  value of aos_persists in settings (default -)
-  --obey WORDS     add "aos_obey: WORDS" to settings (old 11-26 idea; since 12-05 obey is given
-                   on the kernel's add line and nothing reads this, see proto9/spec/obey.md; default: no line)
   --mail-max-bytes N    max bytes in one letter (default 8388608; over it: EFBIG)
   --mail-max-letters N  max entries in tmp/ and new/ together (default 4096; ENOSPC)
   --mail-max-total N    max bytes in tmp/ and new/ together (default 67108864; ENOSPC)
@@ -126,7 +124,7 @@ int main(int argc, char** argv) {
     std::vector<std::string> pos;
     int threads = 1;
     bool sock = false, force = false, ctl_wait = false, no_max_pages = false;
-    std::string persists, obey, clean;
+    std::string persists, clean;
     DemoMail dm;
     DemoEvents de;
     for (int i = 1; i < argc; ++i) {
@@ -147,8 +145,6 @@ int main(int argc, char** argv) {
                 (a == "--ctl-wait" ? ctl_wait : no_max_pages) = true;
             } else if (a == "--persists") {
                 persists = need("--persists");
-            } else if (a == "--obey") {
-                obey = need("--obey");
             } else if (a == "--cleanup") {
                 clean = need("--cleanup");
             } else if (a == "--force") {
@@ -215,7 +211,7 @@ int main(int argc, char** argv) {
             return pf::to_text(DemoStatus{name, ph, pid, started_at, ctl->snapshot(), demo_mail_status(dm)});
         });
         // settings 的 aos_mailbox 是「掛了的時候信投到哪」（硬碟上的），跟活著時的 mailbox/ 不是同一個：demo 沒有，寫 -
-        fs.add_text("settings", [&] { return pf::to_text(DemoSettings{persists, "", obey}); });
+        fs.add_text("settings", [&] { return pf::to_text(DemoSettings{persists, ""}); });
         fs.add_text("attrs", [] { return pf::to_text(DemoAttrs{"fuse", "yes", "yes"}); });
         demo_mail_setup(fs, *ctl, dm);
         fs.add_json("_metainfo.json", "{\n  \"summary\": \"Minimal aos proc served over FUSE by aos-procfs-demo.\"\n}\n");

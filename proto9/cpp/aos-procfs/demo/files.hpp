@@ -31,12 +31,9 @@ AOS_RECORD(DemoMailStatus, DEMO_MAIL_FIELDS)
 AOS_RECORD(DemoStatus, DEMO_STATUS_FIELDS)
 
 // aos_mailbox＝掛了的時候信投到哪（硬碟上的）；demo 沒有，空的（寫 -）。
-// aos_obey＝11-26 的舊擬（proc 自己說被登記時准 daemon 下哪幾個字）；12-05 起 obey 寫在 kernel 的 add 那一行、
-// kernel 自己記（proto9/spec/obey.md），沒有程式讀這行。沒給 --obey 就整行不寫
 #define DEMO_SETTINGS_FIELDS(F)                      \
     F(std::string, aos_persists, Always)             \
-    F(std::string, aos_mailbox, Always)              \
-    F(std::string, aos_obey, OmitEmpty)
+    F(std::string, aos_mailbox, Always)
 AOS_RECORD(DemoSettings, DEMO_SETTINGS_FIELDS)
 
 #define DEMO_ATTRS_FIELDS(F)                         \

@@ -70,7 +70,7 @@ $ echo stop > /proc/12345/cwd/ctl          # 行程退出、掛載與掛載點�
 $ build/bin/aos-procfs-demo --cleanup <掛載點>   # 收 kill -9 之後留下的死掛載
 ```
 
-demo 的參數：`NAME MOUNTPOINT [--threads N] [--socket] [--ctl-wait] [--no-max-pages] [--persists PATH] [--obey WORDS] [--mail-max-bytes N] [--mail-max-letters N] [--mail-max-total N] [--mail-stale S]`，或 `--cleanup PATH [--force]`。不給 NAME、MOUNTPOINT 時用 `$AOS_NAME`、`$AOS_MOUNT`，但只在 `$AOS_NAME_PID` 等於自己的 PID 時（見下面「環境變數」）。ctl 收 `stop`、`pause`、`resume`，測試用另有 `slow N`（做 N 秒）、`link 名 目標`／`unlink 名`（在 `links/` 底下隨時加、拿掉 symlink）、`tree 名`（在 `trees/` 底下加一整棵 `trees/<名>/`：`info`、`count`〔每開一次加 1〕、`sub/deep`、`link` → `info`，模擬 daemon 的 `procs/<名>/`）、`rmtree 路徑`（拿掉任何路徑連同底下；不給拿＝`failed`＋`RemoveRefused`）、`take`（從 `mailbox/new/` 拿走最早的一封；沒有信＝`failed`＋`MailEmpty`）、`refuse on|off`（拒收開關：開著時搬進 `new/` 那一步失敗、`EPERM`）。`--socket` 讓根夾可以放 unix socket，並在裡面 bind 一個 echo socket `sock`。`--ctl-wait` 讓 ctl 變成「做完才回」（見下面那一節；不給＝原本的「寫回來＝收到」）。`--no-max-pages` 是測試用：不跟核心談 `FUSE_MAX_PAGES`，照 Linux 4.20 以前的核心走（見「一次寫入的上限」）。`--persists PATH` 是 `settings` 的 `aos_persists`（沒給寫 `-`）；`--obey WORDS` 讓 `settings` 多一行 `aos_obey: WORDS`（11-26 的舊擬：proc 自己說被 register 進 daemon 時准 daemon 下哪幾個字；12-05 起 obey 改成接在 kernel 的 add 那一行後面寫、kernel 自己記，見 [spec/obey.md](../../spec/obey.md)，沒有程式讀這一行；沒給就沒有這行）。demo 一律擺 `mailbox/`，`attrs` 多一行 `aos_mailbox: yes`；`status` 多幾行不帶 `aos_` 的：`mail_waiting`（`new/` 幾封）、`mail_writing`（`tmp/` 幾項）、`mail_bytes`、`mail_delivered`、`mail_taken`、`mail_refused`、`mail_dropped_stale`、`mail_last_refusal`、`mail_refusing`、`mail_last_name`、`mail_last_bytes`（最後 `take` 的那封）。demo 不讀 eventfd，信等 ctl 的 `take` 才拿。
+demo 的參數：`NAME MOUNTPOINT [--threads N] [--socket] [--ctl-wait] [--no-max-pages] [--persists PATH] [--mail-max-bytes N] [--mail-max-letters N] [--mail-max-total N] [--mail-stale S]`，或 `--cleanup PATH [--force]`。不給 NAME、MOUNTPOINT 時用 `$AOS_NAME`、`$AOS_MOUNT`，但只在 `$AOS_NAME_PID` 等於自己的 PID 時（見下面「環境變數」）。ctl 收 `stop`、`pause`、`resume`，測試用另有 `slow N`（做 N 秒）、`link 名 目標`／`unlink 名`（在 `links/` 底下隨時加、拿掉 symlink）、`tree 名`（在 `trees/` 底下加一整棵 `trees/<名>/`：`info`、`count`〔每開一次加 1〕、`sub/deep`、`link` → `info`，模擬 daemon 的 `procs/<名>/`）、`rmtree 路徑`（拿掉任何路徑連同底下；不給拿＝`failed`＋`RemoveRefused`）、`take`（從 `mailbox/new/` 拿走最早的一封；沒有信＝`failed`＋`MailEmpty`）、`refuse on|off`（拒收開關：開著時搬進 `new/` 那一步失敗、`EPERM`）。`--socket` 讓根夾可以放 unix socket，並在裡面 bind 一個 echo socket `sock`。`--ctl-wait` 讓 ctl 變成「做完才回」（見下面那一節；不給＝原本的「寫回來＝收到」）。`--no-max-pages` 是測試用：不跟核心談 `FUSE_MAX_PAGES`，照 Linux 4.20 以前的核心走（見「一次寫入的上限」）。`--persists PATH` 是 `settings` 的 `aos_persists`（沒給寫 `-`）。demo 一律擺 `mailbox/`，`attrs` 多一行 `aos_mailbox: yes`；`status` 多幾行不帶 `aos_` 的：`mail_waiting`（`new/` 幾封）、`mail_writing`（`tmp/` 幾項）、`mail_bytes`、`mail_delivered`、`mail_taken`、`mail_refused`、`mail_dropped_stale`、`mail_last_refusal`、`mail_refusing`、`mail_last_name`、`mail_last_bytes`（最後 `take` 的那封）。demo 不讀 eventfd，信等 ctl 的 `take` 才拿。
 
 `--events` 讓 demo 多擺一個事件流 `events` 與看它狀況的 `events_stats`（`last_seq`、`first_kept`、`kept`、`bytes`、`readers`、`waiting`、`dropped`、`ended` 八行），ctl 多三個字：`event 文字`（推一則）、`burst N`（一口氣推 `burst 1`…`burst N`）、`endevents`（結束這個流）。另有 `--events-oldest`、`--events-max N`、`--events-bytes N`、`--events-line N`、`--events-readers N`（給了任何一個也算 `--events`），對應 `EventLimits` 的五格。不給 `--events` 時 demo 跟以前一模一樣。
 
@@ -229,7 +229,7 @@ C++ 沒有反射，所以一個有結構的檔（`status`、`settings`、`attrs`
 |---|---|---|
 | ctl 回饋四行 | `Feedback`（cmd、state、error、count） | `include/aos/procfs.hpp` |
 | demo `status` | `DemoStatus`（四行＋`Feedback`＋`DemoMailStatus` 的 `mail_*` 十一行） | `demo/files.hpp` |
-| demo `settings` | `DemoSettings`（`aos_persists`、`aos_mailbox`、`aos_obey`〔OmitEmpty〕） | 同上 |
+| demo `settings` | `DemoSettings`（`aos_persists`、`aos_mailbox`） | 同上 |
 | demo `attrs` | `DemoAttrs`（`aos_kind`、`aos_live`、`aos_mailbox`） | 同上 |
 | daemon 的四個 | `DaemonStatus`、`DaemonSettings`、`DaemonAttrs`、`ProcRow`（`procs_status` 的一隻） | 舊 aos-daemon 的 `src/daemon.hpp`（11-26 收掉，最後一版在 commit `068bfb2fb`；新的 aos-daemon 沒用這幾個） |
 
@@ -303,7 +303,7 @@ C++ 沒有反射，所以一個有結構的檔（`status`、`settings`、`attrs`
 - 第 6 節【定】（使用者 11-25）：收下了、做的時候失敗＝`aos_ctl_state: failed`、原因在 `aos_ctl_error`；`done` 一定是做成了、`aos_ctl_error: -`。`rejected` 照舊（門口就不收、寫入失敗）。
 - 使用者 11-26 定：寫 ctl 要等做完才回、做的時候失敗寫入就失敗——做成可選的 `reply_when_done()`（見「做完才回的 ctl」），預設的 ctl 不變；那一節裡的【擬】：失敗回 `EIO`、`hold_until_exit` 在 `Action` 回來時就回成功、卸載時回 `ECONNABORTED`、報 1 GiB 大小、不做逾時。
 - 第 6 節鎖的細節：寫不進去＝那次開檔或寫入當場 EBUSY、不動 `aos_ctl_*`；`pause` 停住就算做完（放鎖）；`stop` 的做完是行程結束（`hold_until_exit`，鎖到退出，`aos_ctl_state` 停在 `doing`）。
-- 第 7 節 `settings` 兩行 `aos_persists`、`aos_mailbox`（demo 沒有就寫 `-`；11-26 照草稿從 `aos_persist` 改名）；`aos_obey`：11-26 照草稿第 7 節當時的【擬】做的，demo 給了 `--obey` 才寫；12-05 草稿拿掉了這一行（obey 不放 proc 的 `settings`，見 [spec/obey.md](../../spec/obey.md)），demo 還沒跟著拿掉。
+- 第 7 節 `settings` 兩行 `aos_persists`、`aos_mailbox`（demo 沒有就寫 `-`；11-26 照草稿從 `aos_persist` 改名）。
 - 第 4 節保留名：demo 自己多擺的夾叫 `links/`，沒佔 `procs/`。
 - 第 9 節【擬】：擺了信箱夾的 proc 在 `attrs` 寫 `aos_mailbox: yes`（demo 有）。`settings` 的 `aos_mailbox` 意思不變（掛了的時候信投到哪，硬碟上的；demo 沒有，寫 `-`）。
 
@@ -445,7 +445,7 @@ C++ 讀 `status` 比玩具快 5～8 倍，寫 ctl 快約 50 倍（玩具每道�
 
 ## 行數
 
-庫（`include/`＋`src/`）2795 行（欄位表 `fields.hpp` 155）；demo 595 行；測試與量測 2438 行（11-29 晚事件流第 2 輪審查 N-1、N-2：`tests/events_race.py` 的 `slots`；之前 2765、595、2316，那是加了 `events_race.py`／`.cpp` 之後；再之前 2723、595、1971，是一次 `write()` 不會變成兩道指令、`tests/ctl_split.py`；再之前 2671、593、1780。11-29：加了事件流 `src/events.cpp`、`demo/events.*`、`tests/events*.py`，連同同一天「一次寫入的上限」、`Ctl::show` 的改動；11-26 加了 `remove_tree` 與 `tests/tree.py` 之後是 2251、487、1338，再之前 2155、431、1189）。每個檔都在 300 行以內，只有 `demo/main.cpp` 302（`src/answer.cpp` 300）：原本 391 行的 `answer.cpp` 拆成 `answer.cpp`（分派、屬性）與 `ops.cpp`（一般節點的較長操作），信箱另三個檔。
+庫（`include/`＋`src/`）2795 行（欄位表 `fields.hpp` 155）；demo 595 行；測試與量測 2438 行（11-29 晚事件流第 2 輪審查 N-1、N-2：`tests/events_race.py` 的 `slots`；之前 2765、595、2316，那是加了 `events_race.py`／`.cpp` 之後；再之前 2723、595、1971，是一次 `write()` 不會變成兩道指令、`tests/ctl_split.py`；再之前 2671、593、1780。11-29：加了事件流 `src/events.cpp`、`demo/events.*`、`tests/events*.py`，連同同一天「一次寫入的上限」、`Ctl::show` 的改動；11-26 加了 `remove_tree` 與 `tests/tree.py` 之後是 2251、487、1338，再之前 2155、431、1189）。每個檔都在 300 行以內（`src/answer.cpp` 300、`demo/main.cpp` 298）：原本 391 行的 `answer.cpp` 拆成 `answer.cpp`（分派、屬性）與 `ops.cpp`（一般節點的較長操作），信箱另三個檔。
 
 ## 還沒做的
 
