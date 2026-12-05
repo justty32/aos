@@ -1,1 +1,1 @@
-try.html	https://claude.ai/artifact/QyzTyJeZwrcdkxRxdVj5P4	（標題「aos 試玩組教學」；12-05 17:11 發佈，版本 1796461891-70d7；從家機 main-alt 的公司帳號（.claude-alt）發的，只有該帳號看得到；桌面另放一份 ~/Desktop/aos試玩組教學.html，使用者 12-05「弄好後，html放桌面」）
+try.html	https://claude.ai/artifact/QyzTyJeZwrcdkxRxdVj5P4	（標題「aos 試玩組教學」；12-05 17:11 發佈，版本 1796461891-70d7；從家機 main-alt 的公司帳號（.claude-alt）發的，只有該帳號看得到；桌面另放一份 ~/Desktop/aos-試玩組教學-1205.html，使用者 12-05「弄好後，html放桌面」）
