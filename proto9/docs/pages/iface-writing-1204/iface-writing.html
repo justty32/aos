@@ -55,19 +55,19 @@ details > div { display: grid; gap: 8px }
 svg { display: block; width: 100%; max-width: 360px; height: auto; margin: 4px auto }
 </style>
 <div class="wrap" lang="zh-Hant">
-<h1>介面怎麼寫（12-05 傍晚更新）</h1>
+<h1>介面怎麼寫（12-05 晚更新）</h1>
 <p class="sub"><span class="b b-ok">定</span>＝你裁過的，後面寫 12-05 第幾段；<span class="ni">【擬】</span>＝還沒定，都放在第 4 節。</p>
 
 <div class="lead">
-<p><b>一句話：kernel、proc、agent 的介面照遊戲階段切，demo 4 塊、測試版 2 塊，一共 6 個 <code>.schema.json</code>。拿真的 kernel、sleep、alice 去量，25 項全照預期。</b></p>
-<p>四道大題你都回了 a（第 26～29 段）。正式版也做好了（3 塊，39 項照預期），它的四道新題等你有空再回；DLC、mod 只有規劃。介面寫法的規範與原型第五版照舊（第 2、3 節）。剩下的小【擬】有空再回，不催。</p>
+<p><b>一句話：kernel、proc、agent 的介面照遊戲階段切，一共 12 塊 <code>.schema.json</code>：demo 4、測試版 2、正式版 3、DLC 3。48 項全照預期。</b></p>
+<p>正式版照你的回答瘦身，移出去的做成 3 個 DLC（第 33～37 段）。規範與模組的大題、小【擬】幾乎都回完了；檢查本身也列成一個介面（第 2、3 節）。照介面重寫的 python 實作也到了正式版。剩下的很少，有空再回，不催。</p>
 </div>
 
 <h2>1. kernel、proc、agent 按遊戲階段切</h2>
 <blockquote><span class="lbl">你說的（第 24 段）</span>把他當遊戲設計來思考介面設計，先有基礎玩法demo，然後是測試版，正式版，再來是各種dlc，還有開放mod介面</blockquote>
-<p class="sub">第一版切成 20 個小模組，你說太多（第 25 段），第二版照上面的分法重做。放在 <code>proto9/experiments/iface-modules-1205/</code>。</p>
+<p class="sub">放在 <code>proto9/experiments/iface-modules-1205/</code>。</p>
 
-<h3>6 塊模組</h3>
+<h3>12 塊模組</h3>
 <div class="scroll"><table class="stack">
 <thead><tr><th>模組</th><th>階段</th><th>一句話</th></tr></thead>
 <tbody>
@@ -77,15 +77,24 @@ svg { display: block; width: 100%; max-width: 360px; height: auto; margin: 4px a
 <tr><td data-l="模組"><code>agent-demo</code></td><td data-l="階段">demo</td><td data-l="一句話">跑起來的那隻：原始碼夾＋proc-demo＋<code>say</code>、<code>ask</code>、<code>state</code>。</td></tr>
 <tr><td data-l="模組"><code>proc-test</code></td><td data-l="階段">測試版</td><td data-l="一句話">proc-demo＋<code>ctl</code>（叫它做事）、<code>state</code>（看它在做什麼）。</td></tr>
 <tr><td data-l="模組"><code>agent-test</code></td><td data-l="階段">測試版</td><td data-l="一句話">agent-demo＋proc-test＋<code>.aos/decl</code>（宣告檔，在就好）。</td></tr>
+<tr><td data-l="模組"><code>proc-release</code></td><td data-l="階段">正式版</td><td data-l="一句話">proc-test＋說明：<code>state</code> 一行一個「名稱: 值」；<code>ctl</code> 不規定字，不認得的字退非 0。</td></tr>
+<tr><td data-l="模組"><code>kernel-release</code></td><td data-l="階段">正式版</td><td data-l="一句話">跟 kernel-demo 一樣，什麼都不加。</td></tr>
+<tr><td data-l="模組"><code>agent-release</code></td><td data-l="階段">正式版</td><td data-l="一句話">agent-test＋proc-release；<code>.aos/decl</code> 只要在。</td></tr>
+<tr><td data-l="模組"><code>proc-state</code></td><td data-l="階段">DLC</td><td data-l="一句話">proc-release＋<code>state</code> 至少 <code>aos_name</code>、<code>aos_pid</code> 兩行。</td></tr>
+<tr><td data-l="模組"><code>kernel-ns</code></td><td data-l="階段">DLC</td><td data-l="一句話">kernel-release＋能讀的 <code>ns</code>（給 proc 看的世界，一行一個掛載）。</td></tr>
+<tr><td data-l="模組"><code>agent-decl</code></td><td data-l="階段">DLC</td><td data-l="一句話">agent-release＋<code>.aos/decl</code> 是能讀的檔，一個 JSON 物件。</td></tr>
 </tbody></table></div>
 
 <h3>怎麼疊</h3>
 <pre>mod     開口，不是模組：別人用 $override 疊、$ref 引用
-DLC     可選，每個一塊              （只規劃）
+DLC     其餘只規劃：kernel-mech、proc-life、agent-talk
 ──────────────── 以下做出來了 ────────────────
-正式版  proc-release   = proc-test  + state 至少 aos_name、aos_pid
-        kernel-release = kernel-demo + ns（給 proc 看的世界）
-        agent-release  = agent-test + proc-release + decl 是 JSON
+DLC     proc-state     = proc-release + state 至少 aos_name、aos_pid
+        kernel-ns      = kernel-release + ns
+        agent-decl     = agent-release + decl 是 JSON
+正式版  proc-release   = proc-test   （只多說明）
+        kernel-release = kernel-demo （什麼都不加）
+        agent-release  = agent-test + proc-release
 測試版  proc-test  = proc-demo  + ctl + state
         agent-test = agent-demo + proc-test + .aos/decl
 demo    proc-demo      .aos/proc
@@ -93,58 +102,66 @@ demo    proc-demo      .aos/proc
         agent-src-demo llm、prompts、tools/   ← 原始碼夾
         agent-demo     = agent-src-demo + proc-demo
                          + say、ask、state     ← 跑起來的</pre>
-<p class="sub">測試版沒有 kernel 那塊：demo 的 kernel 已經有起、名冊、kill，沒有要加的（【擬】）。</p>
+<p class="sub">正式版多的全是「檔案內容」的要求，檢查程式量不到，所以三塊量起來跟前一階段一樣；名字留著（第 43 段）。要同時裝兩個 DLC，自己寫 <code>"$override": ["proc-state", "agent-decl"]</code>，不另出模組（第 49 段）。</p>
 
 <h3>拿真東西量</h3>
 <div class="card">
-<p><b><code>./run.sh</code> 25 項全照預期，其中 10 項量的是真的東西。</b>用 kernel-first 起一個 kernel，在裡面起一支 <code>sleep</code> 和 agent-first 的 alice：</p>
+<p><b><code>./run.sh</code> 48 項全照預期，其中 17 項量的是真的東西。</b>用 kernel-first 起一個 kernel，在裡面起 <code>sleep</code>、<code>good-proc</code> 和 agent-first 的 alice：</p>
 <ul>
-<li>那個 kernel 合 <b>kernel-demo</b>。</li>
+<li>那個 kernel 合 <b>kernel-demo</b>，也合 kernel-release（瘦身後一樣）；不合 kernel-ns（沒有 <code>ns</code>）。</li>
 <li><code>sleep</code> 合 <b>proc-demo</b>，不合 proc-test（沒有 ctl、state）。</li>
 <li>跑起來的 alice 合 <b>agent-demo</b>，不合 agent-test（agent-first 沒做 <code>ctl</code>）。</li>
 <li>alice 的原始碼夾合 agent-src-demo、不合 agent-demo（它沒在跑）。</li>
 </ul>
-<p class="sub">所以兩個舊實驗都落在 demo。另 14 項量做出來的對錯物件，1 項試 mod：不動 6 個檔，在外面疊出「本身也活著的 kernel」。</p>
+<p class="sub">所以兩個舊實驗都落在 demo。新寫的 python 實作（<code>proto9/py/</code>，36 項照預期）合到正式版。</p>
 </div>
 
-<h3>定了的（第 23～29 段）</h3>
-<div class="card"><ul>
-<li>以規範為基礎設計 kernel、proc、agent 的介面，從最基礎的開始往上疊，盡量拆成模組。<span class="b b-ok">定・第 23 段</span></li>
-<li>照遊戲階段分：demo、測試版、正式版、DLC、開放 mod。<span class="b b-ok">定・第 24 段</span></li>
-<li>20 個小模組太多，照階段重新設計。<span class="b b-ok">定・第 25 段</span></li>
-<li>同一個階段裡，kernel、proc、agent 各自一塊，不併成一個檔。<span class="b b-ok">定・第 26 段</span></li>
-<li>agent 的原始碼夾與跑起來的那隻分兩塊，跑起來的以原始碼那塊為底。<span class="b b-ok">定・第 27 段</span></li>
-<li>demo 包含 agent。<span class="b b-ok">定・第 28 段</span></li>
+<details><summary>定了的（第 23～29、33～38、43～49、56 段）</summary><div><ul>
+<li>以規範為基礎，從最基礎的往上疊，照遊戲階段分；20 個小模組太多，照階段重做。<span class="b b-ok">定・第 23～25 段</span></li>
+<li>同一個階段裡 kernel、proc、agent 各一塊；agent 的原始碼夾與跑起來的分兩塊；demo 包含 agent。<span class="b b-ok">定・第 26～28 段</span></li>
 <li>proc 分階段：demo 只要 <code>.aos/proc</code>，測試版再加 <code>ctl</code>、<code>state</code>。<span class="b b-ok">定・第 29 段</span></li>
-</ul></div>
+<li><code>ctl</code> 不規定字，不認得的字退非 0（碼不規定）；<code>state</code> 一行都不規定。<span class="b b-ok">定・第 33、34、48 段</span></li>
+<li>namespace、decl 格式、state 該有哪幾行，正式版都不要求，做成 DLC；<code>kernel-ns</code> 單獨一塊。<span class="b b-ok">定・第 35～37、44 段</span></li>
+<li>正式版三塊量起來跟前一階段一樣，留著當名字。<span class="b b-ok">定・第 43、56 段</span></li>
+<li>模組的小【擬】全部照擬（全用 <code>.schema.json</code>、名字 <code>&lt;種類&gt;-&lt;階段&gt;</code>／<code>&lt;種類&gt;-&lt;功能&gt;</code> 等）。<span class="b b-ok">定・第 45～49、56 段</span></li>
+</ul></div></details>
 
 <h3>後面的階段（規劃）</h3>
 <ul>
-<li><b>正式版（做好了，3 塊）</b>：proc 的 <code>state</code> 至少有 <code>aos_name</code>、<code>aos_pid</code> 兩行，<code>ctl</code> 不認得的字退出碼 2；kernel 多一個 <code>ns</code>（給 proc 看的世界，一行一個掛載）；agent 的 <code>.aos/decl</code> 是一份 JSON。<b>檔案內容的要求檢查程式量不到</b>，只寫在說明裡。39 項照預期；kernel-first、alice 這些舊實驗都不合正式版（預期中）。</li>
-<li><b>正式版的四道新題（有空再回）</b>：5. ctl 要認哪些字（推薦：不規定）；6. state 至少哪幾行（推薦：aos_name、aos_pid）；7. namespace 怎麼擺（推薦：<code>K/ns</code>）；8. decl 的格式（推薦：JSON 檔，key 先不定）。</li>
-<li><b>DLC</b>（可選，只規劃）：kernel 的 cgroup、net 這類機制；proc 的停、繼續；agent 的 <code>listen</code>、<code>chat</code>。</li>
+<li><b>其餘 DLC</b>（可選，只規劃）：<code>kernel-mech</code>（cgroup、net 這類機制）；<code>proc-life</code>（停、繼續）；<code>agent-talk</code>（<code>listen</code>、<code>chat</code>）。</li>
 <li><b>mod</b>（開口）：用現有的 <code>$override</code>、<code>$ref</code>；只疊不改原檔，改了就出新名字。</li>
 </ul>
 
 <h2>2. 介面寫法：規範定了什麼</h2>
 <p><b>介面就是檔案系統裡的一棵樹，看得到的就必須有；要多說什麼寫在 <code>.aos</code> 裡，用 JSON Schema 的字。也可以整個寫成一個 <code>.schema.json</code>。</b>條文在 <code>proto9/spec/iface.md</code>。</p>
-<details><summary>下午定的 7 條（第 17～22 段）</summary><div><ul>
+<div class="card"><p><b>今晚改的</b></p><ul>
+<li><code>mode</code> 的「不管」從 <code>?</code> 改成 <b><code>a</code></b>（all／any）。<span class="b b-ok">定・第 40 段</span></li>
+<li><code>owner</code>、<code>group</code> <b>不寫就是不管</b>（<code>?</code> 不收了）。<span class="b b-ok">定・第 41 段</span></li>
+<li><code>$override</code> 可以寫<b>陣列</b>，照順序疊、後面的贏。<span class="b b-ok">定・第 49 段</span></li>
+<li><code>$ref</code> 可以寫 <b><code>檔#/指標</code></b>，只換進那一段（例：<code>lib.schema.json#/$defs/runnable</code>）。<span class="b b-ok">照 N-45・第 52 段</span></li>
+<li><code>all_required</code> 也表示「有 <code>properties</code> 的那一層是資料夾」。<span class="b b-ok">定・第 54 段</span></li>
+<li>葉子第一行<b>空著跟 <code>{}</code> 同一個意思</b>：什麼都行；不收 <code>true</code>、<code>false</code>。<span class="b b-ok">定・第 55 段</span></li>
+<li><b>UTF-8 是 aos 的核心原則</b>：所有文字相關的東西都必須是 UTF-8。<span class="b b-ok">定・第 55 段</span></li>
+<li>§8 拿掉「<code>.aos/proc</code> 先不管」；proc 要什麼由模組定。<span class="b b-ok">定・第 38 段</span></li>
+<li>檢查本身也是一個介面（見第 3 節）。<span class="b b-ok">定・第 40、51、59 段</span></li>
+<li>規範小【擬】18 條照擬（第 16 條改成上面的「空著＝<code>{}</code>」）。<span class="b b-ok">定・第 39、42、50、53～55 段</span></li>
+</ul></div>
+<details><summary>下午定的（第 17～21 段）</summary><div><ul>
 <li><b><code>$ref</code> 照 proto8 的 N-45</b>：值是檔的路徑，整個換成指到的那份，旁邊寫的 key 丟掉。<span class="b b-ok">定・第 17 段</span></li>
 <li><b>「先滿足 a01，再加自己的」用 <code>$override</code></b>，不另外弄 <code>.aos/ref</code>。<span class="b b-ok">定・第 17 段</span></li>
 <li><code>$override</code> 是介面檔自己認的 key，跟 tools.json 一樣；N-45 不動。<span class="b b-ok">定・第 18 段</span></li>
 <li><code>.schema.json</code> 不能引用資料夾寫的介面；要被 JSON 引用的，就用 <code>.schema.json</code> 寫。<span class="b b-ok">定・第 19 段</span></li>
 <li>資料夾寫的介面裡，一個葉子<b>只要求物件那邊「要在」</b>，是檔是夾都行。<span class="b b-ok">定・第 20 段</span></li>
-<li><b>是檔是夾只看 <code>mode</code> 的第一個字</b>（<code>d</code> 夾、<code>-</code> 檔、<code>?</code> 不管）；<code>type</code> 不收。<span class="b b-ok">定・第 21 段</span></li>
-<li><code>owner</code>、<code>group</code> 寫 <code>?</code>＝不管。<span class="b b-ok">定・第 22 段</span></li>
+<li><b>是檔是夾只看 <code>mode</code> 的第一個字</b>（<code>d</code> 夾、<code>-</code> 檔、<code>a</code> 不管）；<code>type</code> 不收。<span class="b b-ok">定・第 21、40 段</span></li>
 </ul></div></details>
 <details><summary>早上定的 13 條（第 1～15 段，＋12-04 第 28 段）</summary><div><ul>
 <li><b>介面是一棵樹</b>，一個夾或一個檔都行。只看是夾還是檔、drwx、擁有者、群組。<span class="b b-ok">定・第 1 段</span></li>
 <li>寫法兩種：資料夾，或一個 <code>.schema.json</code>；<code>&lt;名&gt;.json</code>、<code>.aif</code> 退休。<span class="b b-ok">定・第 5、9、12 段</span></li>
 <li><b>看得到的，預設必須有</b>；JSON Schema 只拿來補充。<span class="b b-ok">定・第 1、9 段</span></li>
-<li>物件的權限、擁有者、群組也要合；要不一樣，在 <code>.aos</code> 裡另外寫。<span class="b b-ok">定・第 1 段</span></li>
+<li>物件的權限要合；要不一樣，在 <code>.aos</code> 裡另外寫（擁有者、群組寫了才看，第 41 段）。<span class="b b-ok">定・第 1 段</span></li>
 <li><b>葉子至少要有 r 或 x，先 x 後 r</b>：直接叫系統執行，不經過 sh；系統說它不是程式，就改成讀。<span class="b b-ok">定・第 1、3、4 段</span></li>
-<li><b>讀出來的第一行是一行 JSON</b>，空著就是普通文字。<span class="b b-ok">定・第 1、3 段</span></li>
-<li>檢查時要不要執行，各自決定；基礎實作會順便執行。<span class="b b-ok">定・第 3 段</span></li>
+<li><b>讀出來的第一行是一行 JSON</b>，空著就是普通文字（＝<code>{}</code>）。<span class="b b-ok">定・第 1、3、55 段</span></li>
+<li>檢查時要不要執行，各自決定；基礎實作會順便執行（現在可用 <code>--run=no</code> 關掉）。<span class="b b-ok">定・第 3、40 段</span></li>
 <li><code>.aos</code> 裡的名字照抄 JSON Schema，自己加 <code>name</code>、<code>mode</code>、<code>owner</code>、<code>group</code>。<span class="b b-ok">定・第 6、7、10 段</span></li>
 <li><code>format</code> 的值是一個介面名；JSON Schema 原本的不收。<span class="b b-ok">定・第 11 段</span></li>
 <li><code>.schema.json</code> 沒寫 <code>all_required</code>，成員就可有可無。<span class="b b-ok">定・第 13 段</span></li>
@@ -154,77 +171,46 @@ demo    proc-demo      .aos/proc
 </ul></div></details>
 <details><summary>小例子：kernel-a01 用 <code>.schema.json</code> 寫</summary><div>
 <pre>{
-  ".aos": { "name": "kernel", "mode": "d?????????",
+  ".aos": { "name": "kernel", "mode": "daaaaaaaaa",
             "all_required": true },
   "properties": {
-    "exec": { ".aos": { "mode": "???x??????" } }
+    "exec": { ".aos": { "mode": "aaaxaaaaaa" } }
   }
 }</pre>
-<p class="sub">物件要是夾，裡面要有能執行的 <code>exec</code>。資料夾寫法：<code>kernel-a01/.aos/mode</code> 一行 <code>d?????????</code>，加一個帶 x 的 <code>exec</code>，它的第一行是 <code>{"mode":"???x??????"}</code>。</p>
+<p class="sub">物件要是夾，裡面要有能執行的 <code>exec</code>。資料夾寫法：<code>kernel-a01/.aos/mode</code> 一行 <code>daaaaaaaaa</code>，加一個帶 x 的 <code>exec</code>，它的第一行是 <code>{"mode":"aaaxaaaaaa"}</code>。</p>
 </div></details>
 
 <h2>3. 原型第五版（量介面的程式）</h2>
 <div class="card">
-<p><b><code>./run.sh</code> 88 項全照預期</b>；同一個介面兩種寫法互比 33 項，輸出一樣。python 155 行，看 <code>mode</code>、擁有者、群組；資料夾寫的先翻成 JSON Schema 再走同一條路。第 1 節的 6 塊就是拿它量的。</p>
+<p><b><code>./run.sh</code> 106 項全照預期</b>；同一個介面兩種寫法互比，輸出一樣。看 <code>mode</code>、擁有者、群組；資料夾寫的先翻成 JSON Schema 再走同一條路。第 1 節的 12 塊就是拿它量的。</p>
+<p><b>檢查本身也是一個介面</b>：<code>iface/fits-a01.schema.json</code>，放在 <code>aos-fits</code> 旁邊。兩個選項，不給就照原本的做：<span class="b b-ok">定・第 40、51、59 段</span></p>
+<ul>
+<li><code>--run=yes|no</code>：要不要執行帶 x 的葉子（預設 <code>yes</code>）。<code>no</code> 時，靠執行才印第一行的葉子只看在不在、權限對不對。</li>
+<li><code>--wait=秒</code>：執行的葉子最多等幾秒（預設 <code>5</code>）。</li>
+</ul>
 <p class="sub"><code>proto9/experiments/iface-tree-1205/</code>；第四版 <code>iface-tree-1204/</code> 沒動。</p>
 </div>
 
 <h2 id="wait">4. 還開著的（有空再回，不催）</h2>
-<div class="ask">
-<h3>6 塊模組的小【擬】第一批三條</h3>
-<ol>
-<li><b>全用 <code>.schema.json</code>，一個模組一個檔</b>；成員只在要求 x、r、是夾時寫 <code>mode</code>，<code>owner</code>、<code>group</code> 不寫（＝不管）。</li>
-<li><b><code>ctl</code> 是執行的工具</b>，跟 <code>procs_ctl</code> 一樣。</li>
-<li><b><code>prompts</code> 在就好</b>（是程式是夾都合），<code>tools</code> 要是夾。</li>
-</ol>
-</div>
-<details><summary>6 塊模組其餘小【擬】（6 條）</summary><div><ul>
-<li>測試版沒有 kernel 那塊（demo 已有 12-04 第一版的全部）。</li>
-<li>「本身也活著的 kernel」不出模組，用的人自己疊（就是 mod 的例子）。</li>
-<li><code>.aos/decl</code> 放在 agent-test，只要在；原始碼夾的 decl 等正式版定了格式再要求。</li>
-<li>名字 <code>&lt;種類&gt;-&lt;階段&gt;</code>：<code>demo</code>、<code>test</code>、<code>release</code>；DLC 用 <code>&lt;種類&gt;-&lt;功能&gt;</code>。</li>
-<li>agent-demo、agent-test 自己寫 <code>name</code>（兩個底時，後面那個底的名字會蓋掉前面的）。</li>
-<li>「不是殭屍」由用的人另外查，介面不管。</li>
+<details><summary>還是【擬】的（幾條要緊的）</summary><div><ul>
+<li>檢查介面的選項寫在 <code>$defs/options</code>，這個寫法還是【擬】；檢查程式收不收選項量不到，另外實跑。</li>
+<li><code>all_required</code> 這個名字（你說過「之後再改」）。</li>
+<li>規範裡標「本稿」的細節（例：<code>$override</code> 一路往下合、沒有遞迴、<code>$ref</code> 旁邊有 key 印一行提醒）。</li>
 </ul></div></details>
-
-<details><summary>規範小【擬】（18 條，第一批三條在最前）</summary><div>
-<ol>
-<li><b>可有可無怎麼寫</b>：初稿用 <code>.aos/required</code>（照抄 JSON Schema），寫了就只有列的必須有；另一種是 <code>.aos/optional</code> 列例外。</li>
-<li><b><code>.aos/</code> 裡的檔不套第一行規則</b>，各寫一行字就好。</li>
-<li><b>第一行不是空行、也不是一行 JSON，就算介面寫壞</b>，回 2；不認得的 key 不管。</li>
-</ol>
-<ul>
-<li>葉子執行時不給參數、stdin 空、cwd 是葉子所在的夾；5 秒沒結束或結束碼不是 0，回 2。</li>
-<li><code>mode</code> 寫十個字，<code>?</code> 不管，其他字要完全一樣。</li>
-<li>只寫名字時，先找 <code>iface/&lt;名&gt;/</code>，再找 <code>iface/&lt;名&gt;.schema.json</code>。</li>
-<li><code>.schema.json</code> 的補充全收在 <code>".aos"</code>；物件樹看成 JSON：夾是 object，檔是空字串。</li>
-<li>名字不固定的成員，先只開 <code>additionalProperties</code>。物件自己的 <code>.aos</code> 不算成員。</li>
-<li><code>$override</code> 物件一路往下合，其他值整個蓋過去，<code>null</code> 是一個值。</li>
-<li>meta-schema 擋：組好後還剩指示詞、用了原本的 <code>format</code>、用了 <code>type</code>。</li>
-<li><b><code>all_required</code> 會傳進 <code>$ref</code> 換進來的那段</b>，被引用的介面要自己寫 <code>required</code>。</li>
-<li>連結目標以 <code>.schema.json</code> 結尾就是指那個介面；<code>.aos/override</code> 一行一個介面名。</li>
-<li><code>$schema</code> 不看；meta-schema 的 <code>$id</code> 叫 <code>urn:aos:iface:meta</code>；葉子第一行還可以是 <code>true</code>、<code>false</code>。</li>
-<li><code>all_required</code> 也表示「這一層是資料夾」；這個名字本身也還是【擬】。</li>
-<li>數字、陣列、<code>enum</code> 這類內容要求寫在葉子正文裡；基礎檢查不開物件那邊的檔。</li>
-</ul>
-<p class="sub">全文：<code>proto9/experiments/iface-spec-1205/open.md</code>。</p>
-</div></details>
-
-<details><summary>第五版做的時候拿不準的（5 條要緊的）</summary><div><ol>
-<li>疊底時，夾自己的權限永遠蓋過底的，所以 kernel-a02 得把 <code>d?????????</code> 再寫一次。</li>
+<details><summary>第五版做的時候拿不準的（4 條要緊的）</summary><div><ol>
+<li>疊底時，夾自己的權限永遠蓋過底的，所以 kernel-a02 得把 <code>daaaaaaaaa</code> 再寫一次。</li>
 <li>沒寫 <code>.aos/mode</code> 的夾，權限要跟介面一模一樣；git 不記夾的權限，換台 umask 不同的機器答案就變。</li>
 <li>介面裡斷掉的連結當「不要求」；代價：連錯名字沒人知道。</li>
-<li>兩個實驗的 proc-a01 對不上（<code>.aos/proc</code> 還是 <code>ctl</code>、<code>state</code>）；第 29 段分階段後，6 塊模組已照它做。</li>
-<li>每量一次，就會執行一次介面裡的葉子，包括從別處連進來的。</li>
+<li>每量一次，就會執行一次介面裡的葉子，包括從別處連進來的（不想跑就 <code>--run=no</code>）。</li>
 </ol>
-<p class="sub">其餘 10 條（其中「owner、group 寫 <code>?</code>」已定，第 22 段）見 <code>proto9/experiments/iface-tree-1205/README.md</code>「拿不準」那節。</p>
+<p class="sub">其餘見 <code>proto9/experiments/iface-tree-1205/README.md</code>「拿不準」那節。</p>
 </div></details>
 
 <details><summary>12-04 那頁留下、還開著的舊題</summary><div><ul>
 <li>介面自己的檢查（JSON 裡放不了程式）：擬放在 <code>.aos/.meta/</code>，還沒定。</li>
-<li>物件只有檔案系統上的東西；<code>.aos/.meta/</code> 只放 <code>call</code>、<code>index</code>；<code>檔.json#/…</code> 不算在「先不管」裡。</li>
+<li>物件只有檔案系統上的東西；<code>.aos/.meta/</code> 只放 <code>call</code>、<code>index</code>。</li>
 <li>12-04 小【擬】第 3、7、8、9、10、11 條。</li>
 </ul></div></details>
 
-<p class="foot">來源：proto9/experiments/iface-modules-1205/README.md、iface/、out.txt（6 塊模組）；proto8/thinking/2026-12/05/介面表示規範-1205.md（原話第 1～29 段）；proto9/spec/iface.md（條文）；proto9/experiments/iface-spec-1205/open.md（小【擬】）；proto9/experiments/iface-tree-1205/README.md（原型第五版）。</p>
+<p class="foot">來源：proto9/experiments/iface-modules-1205/README.md、iface/、out.txt（12 塊模組）；proto8/thinking/2026-12/05/介面表示規範-1205.md（原話第 1～59 段）；proto9/spec/iface.md（條文）；proto9/experiments/iface-spec-1205/open.md（小【擬】）；proto9/experiments/iface-tree-1205/README.md（原型第五版）；proto9/py/README.md（實作）。</p>
 </div>

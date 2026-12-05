@@ -82,7 +82,7 @@ $ aos-fits obj/R bad/firstline-text
 4. **介面裡斷掉的連結＝不要求。** 照 §2.3「當作不在」。第四版是回 2（介面寫壞）。這樣介面裡連錯一個名字不會有人知道。
 5. **介面裡連結繞圈回 2**（條文沒說）；介面裡有 FIFO、裝置這類既不是檔也不是夾的，也回 2（讀 FIFO 會卡住）。
 6. **「至少有 r 或 x」看跑檢查的人**（`os.access`），不看權限位。用 root 跑永遠算有。
-7. **葉子預設每次檢查都會被執行**，包括經 `override`、連結拉進來的；它的 stderr 丟掉。不想跑就給 `--run=no`（12-05 第 40 段）：這時帶 x 的葉子不執行也不讀，只要求物件那格在、`mode` 合——所以「靠執行印出第一行」的葉子（`proc-a01/state`）要求變成它自己的 `rwxr-xr-x`，`run.sh` 第 8 節那項回 1，照預期。
+7. **葉子預設每次檢查都會被執行**，包括經 `override`、連結拉進來的；它的 stderr 丟掉。不想跑就給 `--run=no`（12-05 第 40 段）：這時帶 x 的葉子不執行也不讀，只要求物件那格在、`mode` 合——所以「靠執行印出第一行」的葉子（`proc-a01/state`）要求變成它自己的 `rwxr-xr-x`，`run.sh` 第 8 節那項回 1，照預期。（這樣可以：定・12-05 第 59 段）
 8. **說明放兩處。** 葉子第二行起放進 JSON Schema 的 `description`；`.aos/description` 放進 `".aos"` 的 `description`（條文 §3 的表把它列在 `.aos`）。兩邊都不影響檢查。
 9. **`.aos/additionalProperties` 是一個檔、內容不是 `false` 時**，當成一個葉子的介面：每個沒列名的成員都要在，而且要合那個葉子的預設權限（`arw-r--r--`）。條文只說「一棵介面樹，或一行 `false`」。
 10. **`.aos/required` 照空白切**，名字裡有空白寫不出來；`.aos/override` 的名字帶 `/` 時從那個夾算（條文只說寫介面名）。
@@ -91,4 +91,4 @@ $ aos-fits obj/R bad/firstline-text
 13. **`all_required` 會往下傳**（open 小【擬】12）：資料夾連進來的 `.schema.json` 也一樣，所以 `procs-a01.schema.json` 照 iface-spec-1205 的做法寫了 `"required": []`。
 14. **訊息借 fits.py 的**：根節點寫成 `.`；`additionalProperties` 不合只印 `.: additionalProperties failed`，不說是哪個成員；物件打不開時開頭是 `fits:`。fits.py 從檔讀介面，所以 `aos-fits` 把組好的那份寫進一個暫存檔再交給它。
 15. **`.aos/` 裡的檔只讀、不執行**（§3.7 只說不套第一行規則，沒說 x）。
-16. **檢查本身的介面 `iface/fits-a01.schema.json` 只量得到「是一支能跑的程式」**（`mode` 第四個字 `x`）。選項 `run`、`wait` 與預設值寫在 `$defs/options`，JSON Schema 的 `$defs` 不拿去量物件，所以檢查程式收不收這兩個選項，aos-fits 量不出來；`run.sh` 第 8 節另外實跑。選項走命令列 `--名=值`，名字跟 `$defs/options` 的 key 一樣。
+16. **檢查本身的介面 `iface/fits-a01.schema.json` 只量得到「是一支能跑的程式」**（`mode` 第四個字 `x`）。選項 `run`、`wait` 與預設值寫在 `$defs/options`，JSON Schema 的 `$defs` 不拿去量物件，所以檢查程式收不收這兩個選項，aos-fits 量不出來；`run.sh` 第 8 節另外實跑。選項走命令列 `--名=值`，名字跟 `$defs/options` 的 key 一樣。選項名 `--run`、`--wait` 與 `fits-a01` 放在 `iface/` 定・12-05 第 59 段；`$defs/options` 的寫法還是【擬】。
