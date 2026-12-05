@@ -10,6 +10,7 @@ $ fits obj/Knox kernel-demo
   -> 1
 $ fits obj/Kjunk kernel-demo
   procs/junk: mode is -rw-r--r--, want daaaaaaaaa
+  procs/junk: is a file, want a folder
   -> 1
 $ fits obj/Kdead kernel-demo
   procs/b/.aos/proc: missing

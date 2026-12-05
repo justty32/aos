@@ -2,7 +2,7 @@
 
 # iface-tree-1205：介面原型第五版
 
-**結論：能跑。`./run.sh` 106 項都照預期（家機 12-05 晚，`out.txt`；前一版 88 項，這次加第 8 節 13 項、第 3 節 2 項、第 6 節 `$ref` 的 `檔#/指標` 3 項）。** 檢查程式 `aos-fits` 一支 python，158 行；它不自己量，先把資料夾寫的介面翻成一份 JSON Schema，然後跟 `.schema.json` 走同一條路——組裝與 meta-schema 用 [`../iface-spec-1205/check.py`](../iface-spec-1205/check.py)，量物件用 [`../iface-spec-1205/fits.py`](../iface-spec-1205/fits.py)，兩支原樣 import、沒抄沒改。一次檢查約 70 ms（大多是載 `jsonschema`）。
+**結論：能跑。`./run.sh` 114 項都照預期（家機 12-05 晚，`out.txt`；前一版 106 項，這次照第 54、55 段加第 4 節 6 項〔空行跟 `{}` 一樣、`true`／`false` 回 2〕、第 5 節 2 項〔`all_required` 那層要是資料夾〕）。** 檢查程式 `aos-fits` 一支 python，158 行；它不自己量，先把資料夾寫的介面翻成一份 JSON Schema，然後跟 `.schema.json` 走同一條路——組裝與 meta-schema 用 [`../iface-spec-1205/check.py`](../iface-spec-1205/check.py)，量物件用 [`../iface-spec-1205/fits.py`](../iface-spec-1205/fits.py)，兩支原樣 import、沒抄（12-05 第 54 段起 `fits.py` 多了「`all_required` 那層要是資料夾」）。一次檢查約 70 ms（大多是載 `jsonschema`）。
 
 條文在 [`spec/iface.md`](../../spec/iface.md)，原話在 [介面表示規範-1205](../../../proto8/thinking/2026-12/05/介面表示規範-1205.md)（第 1～21 段）。條文標「定」的照做；標【擬】的照條文寫的做；條文沒說的照最單純的做，列在最後「拿不準」。小原型，丟掉也不可惜。
 
@@ -68,7 +68,7 @@ $ aos-fits obj/R bad/firstline-text
 | 可有可無、名字不固定 | 寫不出來 | `.aos/required`、`.aos/additionalProperties`（`procs-a01` 用它，不用再 call 一支程式才抓到假名冊） |
 | 「先滿足 a01」 | 把 a01 的葉子連進來 | `.aos/override`（資料夾）／`$override`（JSON） |
 | `-i`（兩棵介面互比）、`.aos/decl` | 有 | 拿掉（§8.6 先不管）；`.aos/decl`、`.aos/.meta/` 讀到不管 |
-| 測試 | static 127＋接真 kernel 33 | `run.sh` 106 項，沒接真 kernel |
+| 測試 | static 127＋接真 kernel 33 | `run.sh` 114 項，沒接真 kernel |
 
 第四版的洞，這版補上的：假名冊（`procs/junk` 是檔）、`procs` 是普通檔——都被 `daaaaaaaaa` 抓到（`Kjunk`、`Kfile`）。還在的：殭屍的夾照合（只看檔案系統）。
 

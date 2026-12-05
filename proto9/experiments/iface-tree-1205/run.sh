@@ -88,6 +88,12 @@ mkdir -p "$I/crlf" && printf '{"mode":"aaaaaaaaaa"}\r\nread it\r\n' > "$I/crlf/x
 mkdir -p "$I/noperm" && : > "$I/noperm/x" && chmod 000 "$I/noperm/x"; t 2 "$O/R" "$I/noperm"
 mkdir -p "$I/wonly" && printf '{}\n' > "$I/wonly/x" && chmod 300 "$I/wonly/x"; t 2 "$O/R" "$I/wonly"
 t 2 "$O/R" bad/mode-short
+mkdir -p "$I/emptyline" "$I/braces" && printf '\nread it\n' > "$I/emptyline/x" && printf '{}\nread it\n' > "$I/braces/x"   # empty first line = {} (12-05 seg. 55)
+t 0 "$O/R" "$I/emptyline"; t 1 "$O/RD" "$I/emptyline"                    # RD/x is a folder: the leaf's own mode (rw-r--r--) is still asked for
+same2() {  # same2 <object>: an empty first line and {} give the same exit and lines
+  a=$("$F" "$1" "$I/emptyline" 2>&1; echo "-> $?"); b=$("$F" "$1" "$I/braces" 2>&1; echo "-> $?"); if [ "$a" = "$b" ]; then ok=$((ok+1)); echo "same  ${1#$W/} emptyline braces ($(echo "$b" | tail -1))"; else no=$((no+1)); echo "DIFF  ${1#$W/} emptyline braces"; fi; }
+same2 "$O/R"; same2 "$O/RD"
+mkdir -p "$I/ftrue" "$I/ffalse" && echo true > "$I/ftrue/x" && echo false > "$I/ffalse/x"; t 2 "$O/R" "$I/ftrue"; t 2 "$O/R" "$I/ffalse"   # no true / false first line (seg. 55)
 
 echo; echo "# 5. .aos: escape, required, additionalProperties, override"
 mkdir -p "$I/opt/.aos" && : > "$I/opt/a" && : > "$I/opt/b" && echo a > "$I/opt/.aos/required"
@@ -97,6 +103,8 @@ mkdir -p "$I/closed/.aos" && : > "$I/closed/a" && echo false > "$I/closed/.aos/a
 mkdir -p "$O/OA/.aos"; t 0 "$O/OA" "$I/closed"
 : > "$O/OA/extra"; t 1 "$O/OA" "$I/closed"
 t 2 "$O/K" bad/loop-a
+printf '{".aos": {"all_required": true}, "properties": {"procs": {"properties": {"alice": {}}}}}\n' > "$I/allreq.schema.json"   # all_required: a level with properties is a folder (seg. 54)
+t 0 "$O/K" "$I/allreq.schema.json"; t 1 "$O/Kfile" "$I/allreq.schema.json"
 
 echo; echo "# 6. links: followed; a broken one is not there; a target ending in .schema.json is that interface; \$ref file#/pointer and #/pointer"
 mkdir -p "$I/mix/.aos" && echo kernel-a01 > "$I/mix/.aos/override" && echo 'daaaaaaaaa' > "$I/mix/.aos/mode" && ln -s "$ME/iface/procs-a01.schema.json" "$I/mix/procs"

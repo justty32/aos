@@ -18,6 +18,7 @@ $ aos-fits obj/Kdir kernel-a01
   -> 0
 $ aos-fits obj/Kjunk kernel-a02
   procs/junk: mode is -rw-r--r--, want daaaaaaaaa
+  procs/junk: is a file, want a folder
   -> 1
 $ aos-fits obj/Kfile kernel-a02
   procs: mode is -rw-r--r--, want daaaaaaaaa
@@ -146,6 +147,19 @@ $ aos-fits obj/R iface/wonly
 $ aos-fits obj/R bad/mode-short
   aos-fits: /.aos/mode: '--x' does not match '^[-da][-ra][-wa][-xsSa][-ra][-wa][-xsSa][-ra][-wa][-xtTa]$'
   -> 2
+$ aos-fits obj/R iface/emptyline
+  -> 0
+$ aos-fits obj/RD iface/emptyline
+  x: mode is drwxr-xr-x, want arw-r--r--
+  -> 1
+same  obj/R emptyline braces (-> 0)
+same  obj/RD emptyline braces (-> 1)
+$ aos-fits obj/R iface/ftrue
+  aos-fits: iface/ftrue/x: the first line is neither empty nor one JSON object
+  -> 2
+$ aos-fits obj/R iface/ffalse
+  aos-fits: iface/ffalse/x: the first line is neither empty nor one JSON object
+  -> 2
 
 # 5. .aos: escape, required, additionalProperties, override
 $ aos-fits obj/OA iface/opt
@@ -161,12 +175,18 @@ $ aos-fits obj/OA iface/closed
 $ aos-fits obj/K bad/loop-a
   aos-fits: bad/loop-a/../loop-b/../loop-a: the interface goes round in a loop
   -> 2
+$ aos-fits obj/K iface/allreq.schema.json
+  -> 0
+$ aos-fits obj/Kfile iface/allreq.schema.json
+  procs: is a file, want a folder
+  -> 1
 
 # 6. links: followed; a broken one is not there; a target ending in .schema.json is that interface; $ref file#/pointer and #/pointer
 $ aos-fits obj/K iface/mix
   -> 0
 $ aos-fits obj/Kjunk iface/mix
   procs/junk: mode is -rw-r--r--, want daaaaaaaaa
+  procs/junk: is a file, want a folder
   -> 1
 $ aos-fits obj/R iface/dangling
   -> 0
@@ -244,4 +264,4 @@ $ aos-fits --wait=x obj/R bad/slow
   aos-fits: bad option: --wait=x
   -> 2
 
-106 as wanted, 0 not
+114 as wanted, 0 not

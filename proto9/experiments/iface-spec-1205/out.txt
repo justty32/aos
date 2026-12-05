@@ -97,17 +97,21 @@ $ fits obj/K1 kernel-x01
   -> 1
 $ fits obj/Kjunk kernel-a02
   procs/junk: mode is -rw-r--r--, want daaaaaaaaa
+  procs/junk: is a file, want a folder
   -> 1
 $ fits obj/Kjunk kernel-x01
   .: owner is lorkhan, want root
   procs/junk: mode is -rw-r--r--, want daaaaaaaaa
+  procs/junk: is a file, want a folder
   -> 1
 $ fits obj/Kfile kernel-a02
   procs: mode is -rw-r--r--, want daaaaaaaaa
+  procs: is a file, want a folder
   -> 1
 $ fits obj/Kfile kernel-x01
   .: owner is lorkhan, want root
   procs: mode is -rw-r--r--, want daaaaaaaaa
+  procs: is a file, want a folder
   -> 1
 $ fits obj/Knox kernel-a02
   procs_ctl: mode is -rw-r--r--, want -aaxaaaaaa

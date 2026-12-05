@@ -181,7 +181,7 @@ demo 的玩法：kernel 的**起、看名冊、kill**（定・12-04 第 14 段�
 9. 「不是殭屍」由用的人另外查，介面不管。（定・12-05 第 47 段）
 
 第四批（正式版）：
-10. 正式版三塊：proc-release、kernel-release、agent-release；agent-release 以 agent-test、proc-release 為底。
+10. 正式版三塊：proc-release、kernel-release、agent-release；agent-release 以 agent-test、proc-release 為底。（定・12-05 第 56 段）
 11. 內容的要求只寫在 `description`（英文），不用 `format`、不另寫內容的檢查；`run.sh` 只把真 proc 的 `state` 印出來給人看。（定・12-05 第 48 段）
 12. kernel-release 的名冊每格還是只要 proc-demo（kernel 起的普通程式不必有 `ctl`、`state`）。（定・12-05 第 47 段）
 
@@ -191,9 +191,9 @@ demo 的玩法：kernel 的**起、看名冊、kill**（定・12-04 第 14 段�
 15. `.aos/decl` 要能讀（`-raaaaaaaa`）、要是檔：連結過去的檔也算（alice 就是連結）——**改成只在 DLC agent-decl 要求**（題 8 回 c）。
 
 第六批（DLC，12-05 傍晚）：
-16. 三個 DLC 叫 `proc-state`、`kernel-ns`、`agent-decl`（`<種類>-<功能>`），各以正式版那塊為底；`kernel-ns` 不併進規劃中的 `kernel-mech`（題 7 的 c 原文是「跟機制一起進 DLC」，第 37 段說「都弄成dlc」，這裡先各自一塊，機制那塊還沒做）。
+16. 三個 DLC 叫 `proc-state`、`kernel-ns`、`agent-decl`（`<種類>-<功能>`），各以正式版那塊為底；`kernel-ns` 不併進規劃中的 `kernel-mech`（題 7 的 c 原文是「跟機制一起進 DLC」，第 37 段說「都弄成dlc」，這裡先各自一塊，機制那塊還沒做）。（定・12-05 第 56 段）
 17. 同時要 proc-state 與 agent-decl 的 agent，不另出模組，用的人自己疊：`"$override": ["proc-state.schema.json", "agent-decl.schema.json"]`，`run.sh` 第 2 節有一份（定・12-05 第 49 段；陣列寫法也是第 49 段）。
-18. `run.sh` 把舊的「做出來的物件對正式版」那幾項（`ns`、`decl` 是夾）搬去量 DLC，正式版那邊改成「跟前一階段一樣」的項目。
+18. `run.sh` 把舊的「做出來的物件對正式版」那幾項（`ns`、`decl` 是夾）搬去量 DLC，正式版那邊改成「跟前一階段一樣」的項目。（定・12-05 第 56 段）
 
 ### 拿不準（12-05 傍晚）
 

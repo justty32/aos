@@ -38,8 +38,9 @@ def fill_required(s, on=False):
     if not isinstance(s, dict): return s
     a = s.get(".aos")
     if isinstance(a, dict) and isinstance(a.get("all_required"), bool): on = a["all_required"]
-    if on and isinstance(s.get("properties"), dict) and "required" not in s:
-        s["required"] = list(s["properties"])
+    if on and isinstance(s.get("properties"), dict):
+        s["type"] = "object"                                 # all_required: a level with properties is a folder (12-05 seg. 54)
+        if "required" not in s: s["required"] = list(s["properties"])
     for k in MAPS:
         if isinstance(s.get(k), dict):
             for v in s[k].values(): fill_required(v, on)
@@ -77,7 +78,8 @@ def check(obj, iface):
                 line = "\n".join((where + "/" if where else "") + m + ": missing"
                                  for m in e.validator_value if m not in e.instance and repr(m) in e.message)
             else:
-                line = "%s: %s" % (where or ".", e.message if e.validator == ".aos" else e.validator + " failed")
+                line = "%s: %s" % (where or ".", e.message if e.validator == ".aos" else
+                                   "is a file, want a folder" if e.validator == "type" else e.validator + " failed")
             if line not in out: out.append(line)
         return (1 if out else 0), out
     except (OSError, ValueError, SchemaError) as e:
