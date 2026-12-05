@@ -21,31 +21,31 @@ $ ls R/procs/kernel/procs
   bob
   -> 0
 
-# 1. aos-fits: kernels against kernel-release and DLC kernel-ns, the llm kernel against proc-demo and the draft llm-kernel, bob against agent-release and the draft fsm-agent
-$ fits root kernel-release
+# 1. interface files (M = iface-modules-1205/iface): kernels against kernel-release and DLC kernel-ns, the llm kernel against proc-demo and the draft llm-kernel, bob against agent-release and the draft fsm-agent
+$ M/kernel-release root
   -> 0
-$ fits root/procs/kernel kernel-release
+$ M/kernel-release root/procs/kernel
   -> 0
-$ fits root/procs/llm-kernel proc-demo
+$ M/proc-demo root/procs/llm-kernel
   -> 0
-$ fits root/procs/llm-kernel iface/llm-kernel.schema.json
+$ iface/llm-kernel root/procs/llm-kernel
   -> 0
-$ fits root/procs/kernel/procs/bob agent-release
+$ M/agent-release root/procs/kernel/procs/bob
   -> 0
-$ fits root/procs/kernel/procs/bob iface/fsm-agent.schema.json
+$ iface/fsm-agent root/procs/kernel/procs/bob
   -> 0
-$ fits bob agent-src-demo
+$ M/agent-src-demo bob
   -> 0
 ## DLC: kernel-ns (K/ns), proc-state (state with aos_name, aos_pid), agent-decl (.aos/decl a readable file, one JSON object)
-$ fits root kernel-ns
+$ M/kernel-ns root
   -> 0
-$ fits root/procs/kernel kernel-ns
+$ M/kernel-ns root/procs/kernel
   -> 0
-$ fits root/procs/llm-kernel proc-state
+$ M/proc-state root/procs/llm-kernel
   -> 0
-$ fits root/procs/kernel/procs/bob proc-state
+$ M/proc-state root/procs/kernel/procs/bob
   -> 0
-$ fits root/procs/kernel/procs/bob agent-decl
+$ M/agent-decl root/procs/kernel/procs/bob
   -> 0
 $ R/ns is empty (procs here see the kernel's own world)
   -> 0
@@ -61,17 +61,17 @@ $ llm kernel ctl frob (it knows no word)
   -> 2
 $ bob's .aos/decl is one JSON object
   -> 0
-$ fits root/procs/kernel iface/llm-kernel.schema.json
+$ iface/llm-kernel root/procs/kernel
+  root/procs/kernel/.aos/decl: missing
   root/procs/kernel/sock: missing
   root/procs/kernel/status: missing
-  root/procs/kernel/.aos/decl: missing
   -> 1
-$ fits root/procs/llm-kernel kernel-release
+$ M/kernel-release root/procs/llm-kernel
   root/procs/llm-kernel/exec: missing
   root/procs/llm-kernel/procs: missing
   root/procs/llm-kernel/procs_ctl: missing
   -> 1
-$ fits root/procs/kernel/procs/bob kernel-release
+$ M/kernel-release root/procs/kernel/procs/bob
   root/procs/kernel/procs/bob/exec: missing
   root/procs/kernel/procs/bob/procs: missing
   root/procs/kernel/procs/bob/procs_ctl: missing
@@ -231,39 +231,10 @@ $ root folder is gone
   -> 1
 $ root kernel and llm kernel processes are gone
   -> 0
-$ no aos-585716-* cgroup left
+$ no aos-726617-* cgroup left
   -> 0
 $ try ls (not up)
   try: not up at root
   -> 1
 
-# 6. real model (chatgpt-gpt-6-luna-nothink through the local LiteLLM, at most 5 requests)
-$ try up --limit 5
-  up (real model through the llm kernel):
-    root kernel   root   (PID N)
-    llm kernel    root/procs/llm-kernel
-    plain kernel  root/procs/kernel
-    fsm agent     root/procs/kernel/procs/bob
-    logs          log/
-  -> 0
-$ bob/ask (real)
-  It returned `HELLO AOS`.
-  -> 0
-$ bob/ctl state
-  stage: idle
-  queue: 0
-  -> 0
-$ bob/ask '你是誰？' (real; the route adds Codex instructions, the role in the first user message should win)
-  我是 bob，一个小型助手代理。
-  -> 0
-$ llm kernel status
-  requests_used: 3
-  requests_limit: 5
-  models: chatgpt-gpt-6-luna-nothink
-  upstream: http://127.0.0.1:4000/v1
-  -> 0
-$ try down
-  down: root kernel (PID N) stopped; root is gone
-  -> 0
-
-== 87 as wanted, 0 not
+== 81 as wanted, 0 not

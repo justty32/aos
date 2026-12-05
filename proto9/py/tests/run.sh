@@ -1,10 +1,10 @@
 #!/bin/bash
-# run.sh: start a kernel, a sleep and the alice agent from proto9/py, measure them with aos-fits against the demo, test and release modules, try ctl, kill, obey, clean up. usage: tests/run.sh > tests/out.txt 2>&1
+# run.sh: start a kernel, a sleep and the alice agent from proto9/py, measure them by running the interface files of the demo, test and release modules, try ctl, kill, obey, clean up. usage: tests/run.sh > tests/out.txt 2>&1
 cd "$(dirname "$0")/.." || exit 2
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
 export PYTHONDONTWRITEBYTECODE=1
 umask 022
-PY=$PWD; F=$(cd ../experiments/iface-modules-1205 && pwd)/fits
+PY=$PWD; I=$(cd ../experiments/iface-modules-1205 && pwd)/iface
 mkdir -p "$HOME/.aos/scratch/py-release-1205"
 W=$(mktemp -d "$HOME/.aos/scratch/py-release-1205/run-XXXXXX") || exit 2
 K=$W/K; PIDS=(); CGS=()
@@ -16,6 +16,7 @@ cleanup() {
   rm -rf "$W"
 }
 trap cleanup EXIT
+. tests/aos-home.sh "$W/home" || exit 2; IH=$AOS_HOME; unset AOS_HOME   # a scratch AOS_HOME, given only to interface files
 ok=0; no=0
 show() { sed "s|$CG0|CG|g; s|-$$\b|-N|g; s|$W/||g; s|$PY/||g"; }
 check() {  # check <what> <wanted exit> <command...>
@@ -25,7 +26,7 @@ check() {  # check <what> <wanted exit> <command...>
   [ -n "$out" ] && printf '%s\n' "$out" | show | sed 's/^/  /'
   if [ "$e" = "$want" ]; then ok=$((ok+1)); echo "  -> $e"; else no=$((no+1)); echo "  -> $e   NOT AS WANTED (want $want)"; fi
 }
-fits() { check "fits $(echo "$1" | show) $2" "$3" "$F" "$1" "$2"; }   # fits <object> <module> <wanted exit>
+fits() { check "M/$2 $(echo "$1" | show)" "$3" env AOS_HOME="$IH" "$I/$2" "$1"; }   # fits <object> <module> <wanted exit>: run iface-modules-1205/iface/<module> (M/) on it
 
 echo "# 0. start: a root kernel K, then K/exec sleep 60, K/exec alice (its source folder)"
 ./aos-kernel "$K" 2>"$W/kernel.log" & KP=$!; PIDS+=("$KP")

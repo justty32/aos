@@ -1,10 +1,10 @@
 #!/bin/bash
-# run.sh: bring the try-1205 set up (fake model), measure it with aos-fits, talk to bob, watch its states, grow copies of it, kill bob (many times), kill the plain kernel, bring it down; --real adds one question to the real model. usage: tests/run.sh [--real] > tests/out.txt 2>&1
+# run.sh: bring the try-1205 set up (fake model), measure it by running interface files, talk to bob, watch its states, grow copies of it, kill bob (many times), kill the plain kernel, bring it down; --real adds one question to the real model. usage: tests/run.sh [--real] > tests/out.txt 2>&1
 cd "$(dirname "$0")/.." || exit 2
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
 export PYTHONDONTWRITEBYTECODE=1
 umask 022
-T=$PWD; F=$(cd ../iface-modules-1205 && pwd)/fits
+T=$PWD; I=$(cd ../iface-modules-1205 && pwd)/iface
 mkdir -p "$HOME/.aos/scratch/try-1205"
 W=$(mktemp -d "$HOME/.aos/scratch/try-1205/test-XXXXXX") || exit 2
 R=$W/root; K=$R/procs/kernel; A=$K/procs/bob; L=$R/procs/llm-kernel
@@ -16,6 +16,7 @@ cleanup() {
 }
 trap cleanup EXIT
 BGS=(); ok=0; no=0
+. ../../py/tests/aos-home.sh "$W/home" || exit 2; IH=$AOS_HOME; unset AOS_HOME   # a scratch AOS_HOME, given only to interface files
 show() { tr -d '\r' | sed "s|$W/||g; s|$T/||g; s|$CG0|CG|g; s/PID [0-9]*/PID N/g"; }
 check() {  # check <what> <wanted exit> <command...>
   local what=$1 want=$2 out e; shift 2
@@ -24,7 +25,10 @@ check() {  # check <what> <wanted exit> <command...>
   [ -n "$out" ] && printf '%s\n' "$out" | show | sed 's/^/  /'
   if [ "$e" = "$want" ]; then ok=$((ok+1)); echo "  -> $e"; else no=$((no+1)); echo "  -> $e   NOT AS WANTED (want $want)"; fi
 }
-fits() { check "fits $(echo "$1" | show) $(echo "$2" | show)" "$3" "$F" "$1" "$2"; }   # fits <object> <module> <wanted exit>
+fits() {  # fits <object> <module name in iface-modules-1205, or a path> <wanted exit>: run the interface file on the object
+  local i=$2; case $i in */*) ;; *) i=$I/$i ;; esac
+  check "$(echo "$i" | show | sed "s|$I/|M/|") $(echo "$1" | show)" "$3" env AOS_HOME="$IH" "$i" "$1"
+}
 gone() { for i in $(seq 50); do kill -0 "$1" 2>/dev/null || return 0; sleep 0.1; done; return 1; }
 pid_of() { readlink "$1/.aos/proc" | sed 's|/proc/||'; }
 
@@ -35,13 +39,13 @@ check "ls R/procs" 0 ls "$R/procs"
 check "ls R/procs/kernel/procs" 0 ls "$K/procs"
 RP=$(cat "$W/root.pid"); KP=$(pid_of "$K"); LP=$(pid_of "$L"); BP=$(pid_of "$A")
 
-echo; echo "# 1. aos-fits: kernels against kernel-release and DLC kernel-ns, the llm kernel against proc-demo and the draft llm-kernel, bob against agent-release and the draft fsm-agent"
+echo; echo "# 1. interface files (M = iface-modules-1205/iface): kernels against kernel-release and DLC kernel-ns, the llm kernel against proc-demo and the draft llm-kernel, bob against agent-release and the draft fsm-agent"
 fits "$R" kernel-release 0
 fits "$K" kernel-release 0
 fits "$L" proc-demo 0
-fits "$L" "$T/iface/llm-kernel.schema.json" 0
+fits "$L" "$T/iface/llm-kernel" 0
 fits "$A" agent-release 0
-fits "$A" "$T/iface/fsm-agent.schema.json" 0
+fits "$A" "$T/iface/fsm-agent" 0
 fits "$T/bob" agent-src-demo 0
 echo "## DLC: kernel-ns (K/ns), proc-state (state with aos_name, aos_pid), agent-decl (.aos/decl a readable file, one JSON object)"
 fits "$R" kernel-ns 0
@@ -53,7 +57,7 @@ check "R/ns is empty (procs here see the kernel's own world)" 0 sh -c "[ ! -s '$
 check "llm kernel state" 0 sh -c "sed 's/^aos_pid: .*/aos_pid: N/' '$L/state'"
 check "llm kernel ctl frob (it knows no word)" 2 "$L/ctl" frob
 check "bob's .aos/decl is one JSON object" 0 python3 -c "import json,sys; assert isinstance(json.load(open(sys.argv[1])), dict)" "$A/.aos/decl"
-fits "$K" "$T/iface/llm-kernel.schema.json" 1
+fits "$K" "$T/iface/llm-kernel" 1
 fits "$L" kernel-release 1
 fits "$A" kernel-release 1
 

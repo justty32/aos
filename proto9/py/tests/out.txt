@@ -24,41 +24,41 @@ $ ls -A K K/procs K/procs/alice
   tools
 
 # 1. demo: the four modules fit (want 0)
-$ fits K kernel-demo
+$ M/kernel-demo K
   -> 0
-$ fits K/procs/sleep proc-demo
+$ M/proc-demo K/procs/sleep
   -> 0
-$ fits K/procs/alice proc-demo
+$ M/proc-demo K/procs/alice
   -> 0
-$ fits alice agent-src-demo
+$ M/agent-src-demo alice
   -> 0
-$ fits K/procs/alice agent-demo
+$ M/agent-demo K/procs/alice
   -> 0
 
 # 2. demo: things that should not fit (want 1)
-$ fits alice agent-demo
-  alice/say: missing
-  alice/ask: missing
-  alice/state: missing
+$ M/agent-demo alice
   alice/.aos/proc: missing
+  alice/ask: missing
+  alice/say: missing
+  alice/state: missing
   -> 1
-$ fits K/procs/sleep agent-demo
+$ M/agent-demo K/procs/sleep
+  K/procs/sleep/.aos/.meta: missing
+  K/procs/sleep/ask: missing
   K/procs/sleep/llm: missing
   K/procs/sleep/prompts: missing
-  K/procs/sleep/tools: missing
   K/procs/sleep/say: missing
-  K/procs/sleep/ask: missing
   K/procs/sleep/state: missing
-  K/procs/sleep/.aos/.meta: missing
+  K/procs/sleep/tools: missing
   -> 1
-$ fits K/procs/sleep kernel-demo
+$ M/kernel-demo K/procs/sleep
   K/procs/sleep/exec: missing
   K/procs/sleep/procs: missing
   K/procs/sleep/procs_ctl: missing
   -> 1
-$ fits Kbad kernel-demo
-  Kbad/procs_ctl: missing
+$ M/kernel-demo Kbad
   Kbad/exec: mode is -rw-r--r--, want aaaxaaaaaa
+  Kbad/procs_ctl: missing
   -> 1
 
 # 3. demo: what the members do
@@ -87,34 +87,34 @@ $ K/procs_ctl frob
   -> 2
 
 # 4. test and release: alice and K fit (want 0); a plain sleep stays proc-demo only (want 1)
-$ fits K/procs/alice proc-test
+$ M/proc-test K/procs/alice
   -> 0
-$ fits K/procs/alice agent-test
+$ M/agent-test K/procs/alice
   -> 0
-$ fits K/procs/alice proc-release
+$ M/proc-release K/procs/alice
   -> 0
-$ fits K/procs/alice agent-release
+$ M/agent-release K/procs/alice
   -> 0
-$ fits K kernel-release
+$ M/kernel-release K
   -> 0
-$ fits K kernel-ns
+$ M/kernel-ns K
   -> 0
-$ fits K/procs/alice proc-state
+$ M/proc-state K/procs/alice
   -> 0
-$ fits K/procs/alice agent-decl
+$ M/agent-decl K/procs/alice
   -> 0
 $ K/ns is empty and read-only
   -> 0
-$ fits K/procs/sleep proc-test
+$ M/proc-test K/procs/sleep
   K/procs/sleep/ctl: missing
   K/procs/sleep/state: missing
   -> 1
-$ fits alice agent-test
-  alice/say: missing
-  alice/ask: missing
-  alice/state: missing
-  alice/ctl: missing
+$ M/agent-test alice
   alice/.aos/proc: missing
+  alice/ask: missing
+  alice/ctl: missing
+  alice/say: missing
+  alice/state: missing
   -> 1
 ## ctl: no word is required; a word it does not know = exit 2 and one line on stderr
 $ K/procs/alice/ctl frob   (a word it does not know)
