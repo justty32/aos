@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+# try: start, show and stop the try-1205 set -- a root kernel; under it an llm kernel and a plain kernel; under that an fsm agent (bob).
+"""usage: try [--base DIR] up [--fake] [--model M] [--limit N]   start the set, print where things are
+       try [--base DIR] ls                                     the tree: each kernel's procs/, bob's stage
+       try [--base DIR] down                                   SIGTERM the root kernel: it takes everything below
+DIR (default ~/.aos/scratch/try-1205): root kernel = DIR/root, logs in DIR/log, root PID in DIR/root.pid.
+up starts:  aos-kernel DIR/root                        (py/aos-kernel, from here)
+            DIR/root/exec llm-kernel [--fake ...]      -> DIR/root/procs/llm-kernel
+            DIR/root/exec kernel                       -> DIR/root/procs/kernel (py/aos-kernel again)
+            DIR/root/procs/kernel/exec bob             -> DIR/root/procs/kernel/procs/bob (fsm-agent)
+AOS_* is cleared first; then AOS_LLM_KERNEL=DIR/root/procs/llm-kernel is set for the root kernel (all below inherit it).
+Exit 0 = done, 1 = failed (why on stderr), 2 = usage.
+"""
+import os, re, signal, subprocess, sys, time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+AOSK = os.path.normpath(f"{HERE}/../../py/aos-kernel")
+
+
+def die(msg, code=1):
+    print(f"try: {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+def live_pid(link):
+    """the PID a .aos/proc link leads to if that process lives and is not a zombie, else None."""
+    try:
+        m = re.fullmatch(r"/proc/(\d+)", os.readlink(link))
+        with open(f"{link}/stat") as f:
+            st = f.read().rsplit(")", 1)[1].split()[0]
+    except (OSError, IndexError):
+        return None
+    return int(m.group(1)) if m and st not in ("Z", "X") else None
+
+
+def wait_for(path, procs, what, secs=15):
+    end = time.monotonic() + secs
+    while time.monotonic() < end:
+        if os.path.exists(path):
+            return
+        for p, log in procs:
+            if p.poll() is not None:
+                die(f"{what} did not come up: exited {p.returncode} (see {log})")
+        time.sleep(0.05)
+    die(f"{what} did not come up in {secs} s (no {path})")
+
+
+def bg(argv, log, env, cwd):
+    """start argv in the background, detached; stdin from /dev/null, stdout and stderr into log."""
+    with open(log, "ab") as f:
+        return subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=f, stderr=f, env=env, cwd=cwd,
+                                start_new_session=True), log
+
+
+def up(base, args):
+    R = f"{base}/root"
+    if live_pid(f"{R}/.aos/proc"):
+        die(f"already up at {R} (try down first)")
+    os.makedirs(f"{base}/log", exist_ok=True)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("AOS_")}
+    env.update(AOS_LLM_KERNEL=f"{R}/procs/llm-kernel", PYTHONDONTWRITEBYTECODE="1")
+    L = f"{base}/log"
+    root = bg([AOSK, R], f"{L}/root.log", env, base)
+    with open(f"{base}/root.pid", "w") as f:
+        f.write(f"{root[0].pid}\n")
+    wait_for(f"{R}/exec", [root], "the root kernel")
+    llm = bg([f"{R}/exec", f"{HERE}/llm-kernel"] + args, f"{L}/llm-kernel.log", env, base)
+    wait_for(f"{R}/procs/llm-kernel/sock", [root, llm], "the llm kernel")
+    k = bg([f"{R}/exec", f"{HERE}/kernel"], f"{L}/kernel.log", env, base)
+    K = f"{R}/procs/kernel"
+    wait_for(f"{K}/exec", [root, k], "the plain kernel")
+    bob = bg([f"{K}/exec", f"{HERE}/bob"], f"{L}/bob.log", env, base)
+    wait_for(f"{K}/procs/bob/say", [root, k, bob], "bob")
+    print(f"up ({'fake model' if '--fake' in args else 'real model through the llm kernel'}):")
+    print(f"  root kernel   {R}   (PID {root[0].pid})")
+    print(f"  llm kernel    {R}/procs/llm-kernel")
+    print(f"  plain kernel  {K}")
+    print(f"  fsm agent     {K}/procs/bob")
+    print(f"  logs          {L}/")
+
+
+def show(K, depth):
+    for n in sorted(os.listdir(f"{K}/procs")) if os.path.isdir(f"{K}/procs") else []:
+        if n.startswith("."):
+            continue
+        P, info = f"{K}/procs/{n}", {}
+        for f in ("state", "status"):
+            try:
+                with open(f"{P}/{f}") as fh:
+                    info.update(l.split(": ", 1) for l in fh.read().splitlines() if ": " in l)
+            except OSError:
+                pass
+        kind = "kernel" if os.path.exists(f"{P}/procs_ctl") else "agent" if "stage" in info else \
+            "llm kernel" if "requests_used" in info else "proc"
+        extra = f"stage: {info['stage']}   trail: {info.get('trail', '')}" if "stage" in info else \
+            f"requests {info['requests_used']}/{info['requests_limit']}   models: {info.get('models', '')}" \
+            if "requests_used" in info else ""
+        print(f"{'  ' * depth}{n}  [{kind}, PID {live_pid(f'{P}/.aos/proc')}]  {extra}".rstrip())
+        show(P, depth + 1)
+
+
+def down(base):
+    R = f"{base}/root"
+    try:
+        with open(f"{base}/root.pid") as f:
+            pid = int(f.read())
+    except (OSError, ValueError):
+        die(f"not up at {R} (no root.pid)")
+    if live_pid(f"{R}/.aos/proc") != pid:
+        os.unlink(f"{base}/root.pid")
+        die(f"not up at {R} (root.pid {pid} does not hold {R}); cleared root.pid")
+    os.kill(pid, signal.SIGTERM)               # the root kernel kills what it started and takes down its folder
+    for _ in range(200):                       # gone, or a zombie waiting for init
+        try:
+            with open(f"/proc/{pid}/stat") as f:
+                if f.read().rsplit(")", 1)[1].split()[0] in ("Z", "X"):
+                    break
+        except OSError:
+            break
+        time.sleep(0.05)
+    os.unlink(f"{base}/root.pid")
+    print(f"down: root kernel (PID {pid}) stopped; {R} {'is gone' if not os.path.exists(R) else 'is still there'}")
+
+
+def main():
+    a = sys.argv[1:]
+    base = os.path.expanduser("~/.aos/scratch/try-1205")
+    if a[:1] == ["--base"] and len(a) > 1:
+        base, a = os.path.abspath(a[1]), a[2:]
+    if not a or a[0] not in ("up", "ls", "down") or (a[0] != "up" and len(a) > 1):
+        print(__doc__, file=sys.stderr, end="")
+        sys.exit(2)
+    if a[0] == "up":
+        up(base, a[1:])
+    elif a[0] == "down":
+        down(base)
+    else:
+        R = f"{base}/root"
+        pid = live_pid(f"{R}/.aos/proc")
+        if not pid:
+            die(f"not up at {R}")
+        print(f"root  [kernel, PID {pid}]  {R}")
+        show(R, 1)
+
+
+main()

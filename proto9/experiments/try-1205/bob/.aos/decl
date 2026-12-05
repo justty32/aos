@@ -1,0 +1,1 @@
+{"name": "bob", "description": "fsm agent of try-1205: its main loop is the table in fsm.json; the state it is in is the stage line of state; its brain is the llm kernel named by AOS_LLM_KERNEL"}

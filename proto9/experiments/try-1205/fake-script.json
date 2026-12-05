@@ -1,0 +1,6 @@
+[
+  {"when": "upper", "steps": [
+    {"tool": "upper", "args": {"args": "hello aos"}},
+    {"text": "(fake) I ran the upper tool on 'hello aos'; it returned HELLO AOS."}
+  ]}
+]

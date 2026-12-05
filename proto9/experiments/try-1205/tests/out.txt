@@ -1,0 +1,158 @@
+# 0. up --fake: root kernel; llm kernel and plain kernel under it; bob (fsm agent) under the plain kernel
+$ try up --fake
+  up (fake model):
+    root kernel   root   (PID N)
+    llm kernel    root/procs/llm-kernel
+    plain kernel  root/procs/kernel
+    fsm agent     root/procs/kernel/procs/bob
+    logs          log/
+  -> 0
+$ try ls
+  root  [kernel, PID N]  root
+    kernel  [kernel, PID N]
+      bob  [agent, PID N]  stage: idle   trail: idle
+    llm-kernel  [llm kernel, PID N]  requests 0/20   models: chatgpt-gpt-6-luna-nothink
+  -> 0
+$ ls R/procs
+  kernel
+  llm-kernel
+  -> 0
+$ ls R/procs/kernel/procs
+  bob
+  -> 0
+
+# 1. aos-fits: kernels against kernel-release, the llm kernel against proc-demo and the draft llm-kernel, bob against agent-release and the draft fsm-agent
+$ fits root kernel-release
+  -> 0
+$ fits root/procs/kernel kernel-release
+  -> 0
+$ fits root/procs/llm-kernel proc-demo
+  -> 0
+$ fits root/procs/llm-kernel iface/llm-kernel.schema.json
+  -> 0
+$ fits root/procs/kernel/procs/bob agent-release
+  -> 0
+$ fits root/procs/kernel/procs/bob iface/fsm-agent.schema.json
+  -> 0
+$ fits bob agent-src-demo
+  -> 0
+$ fits root/procs/kernel iface/llm-kernel.schema.json
+  root/procs/kernel/sock: missing
+  root/procs/kernel/status: missing
+  root/procs/kernel/.aos/decl: missing
+  -> 1
+$ fits root/procs/llm-kernel kernel-release
+  root/procs/llm-kernel/exec: missing
+  root/procs/llm-kernel/procs: missing
+  root/procs/llm-kernel/procs_ctl: missing
+  -> 1
+$ fits root/procs/kernel/procs/bob kernel-release
+  root/procs/kernel/procs/bob/exec: missing
+  root/procs/kernel/procs/bob/procs: missing
+  root/procs/kernel/procs/bob/procs_ctl: missing
+  -> 1
+
+# 2. talk: ask goes bob -> llm-ask -> llm kernel (fake script) -> tool upper -> llm kernel -> answer
+$ bob/ask 'Use the upper tool on hello aos'
+  (fake) I ran the upper tool on 'hello aos'; it returned HELLO AOS.
+  -> 0
+$ the answer came back through the tool
+  -> 0
+$ state: stage and trail
+  stage: idle
+  trail: idle think tool think answer idle
+  -> 0
+$ trail went idle think tool think answer idle
+  -> 0
+$ llm kernel ledger: 2 requests from bob's llm-ask
+  -> 0
+$ bob/say 'hi' (returns at once, an id)
+  -> 0
+$ bob/ask 'second question' (fake script past its end: FAKE DONE)
+  FAKE DONE (scripted fake brain)
+  -> 0
+$ bob/ctl frob (unknown word)
+  ctl: unknown word 'frob' (known: stop)
+  -> 2
+$ bob/fsm.json is the table it runs
+  idle idle think tool answer fail
+  -> 0
+
+# 3. kill bob, start it again, kill the plain kernel: everything under it goes
+$ R/procs/kernel/procs_ctl kill bob
+  -> 0
+$ bob's slot is gone
+  -> 1
+$ bob's process is gone
+  -> 0
+$ bob is back (K/exec bob)
+  -> 0
+$ R/procs_ctl kill kernel
+  -> 0
+$ ls R/procs (only llm-kernel left)
+  llm-kernel
+  -> 0
+$ the plain kernel's process is gone
+  -> 0
+$ bob's process is gone with it
+  -> 0
+$ no aos-* cgroup left under the root kernel's but llm-kernel's
+  -> 0
+
+# 4. the table is data: a bad fsm.json is refused; a path cell runs as a program
+$ R/exec bad (next goes to a state that is not there)
+  fsm-agent: bad bad/fsm.json: state idle: next 'nowhere' is not a state
+  -> 1
+$ carl/ask 'Use the upper tool on x' (answer -> mark -> idle)
+  (fake) I ran the upper tool on 'hello aos'; it returned HELLO AOS.
+  -> 0
+$ carl's path cell ran in its slot (after answer)
+  -> 0
+$ carl trail
+  trail: idle think tool think answer mark idle
+  -> 0
+$ carl/ctl stop
+  -> 0
+$ carl's slot is gone
+  -> 1
+
+# 5. down: the root kernel takes the llm kernel with it
+$ try down
+  down: root kernel (PID N) stopped; root is gone
+  -> 0
+$ root folder is gone
+  -> 1
+$ root kernel and llm kernel processes are gone
+  -> 0
+$ no aos-537116-* cgroup left
+  -> 0
+$ try ls (not up)
+  try: not up at root
+  -> 1
+
+# 6. real model (chatgpt-gpt-6-luna-nothink through the local LiteLLM, at most 4 requests)
+$ try up --limit 4
+  up (real model through the llm kernel):
+    root kernel   root   (PID N)
+    llm kernel    root/procs/llm-kernel
+    plain kernel  root/procs/kernel
+    fsm agent     root/procs/kernel/procs/bob
+    logs          log/
+  -> 0
+$ bob/ask (real)
+  It returned `HELLO AOS`.
+  -> 0
+$ trail
+  trail: idle think tool think answer idle
+  -> 0
+$ llm kernel status
+  requests_used: 2
+  requests_limit: 4
+  models: chatgpt-gpt-6-luna-nothink
+  upstream: http://127.0.0.1:4000/v1
+  -> 0
+$ try down
+  down: root kernel (PID N) stopped; root is gone
+  -> 0
+
+== 48 as wanted, 0 not

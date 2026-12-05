@@ -1,0 +1,3 @@
+#!/bin/sh
+# now: prints the local date and time (its argument is ignored).
+date '+%Y-%m-%d %H:%M:%S %Z'

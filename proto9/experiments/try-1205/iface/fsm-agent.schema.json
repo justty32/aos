@@ -1,0 +1,7 @@
+{
+  "$override": "../../iface-modules-1205/iface/agent-release.schema.json",
+  ".aos": { "name": "fsm-agent", "description": "draft (try-1205): agent-release plus fsm.json (read: the table its main loop runs, {start, states: {NAME: {exec, next}}}, the proto8 aos-fsm shape). state has a stage line = the state it is in now (content not measured)." },
+  "properties": {
+    "fsm.json": { ".aos": { "mode": "-raaaaaaaa" } }
+  }
+}

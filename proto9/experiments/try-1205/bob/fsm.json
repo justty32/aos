@@ -1,0 +1,10 @@
+{
+  "start": "idle",
+  "states": {
+    "idle":   {"exec": "wait",   "next": {"0": "think", "10": "idle"}},
+    "think":  {"exec": "think",  "next": {"0": "answer", "11": "tool", "*": "fail"}},
+    "tool":   {"exec": "tool",   "next": "think"},
+    "answer": {"exec": "answer", "next": "idle"},
+    "fail":   {"exec": "fail",   "next": "idle"}
+  }
+}

@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+# llm-kernel: run pi-sandbox/llm_kernel.py unchanged in the slot a kernel opened for me ($AOS_SELF): local LiteLLM upstream, gpt models only.
+"""usage: K/exec llm-kernel [--fake] [--model M] [--limit N] [--upstream URL]
+Puts into its slot: sock (OpenAI-style HTTP), status, .aos/decl/aos/llm/ (kind, path, protocol, api, base, models),
+budget.json and ledger.jsonl (one line per request). Defaults: --model chatgpt-gpt-6-luna-nothink,
+--limit 20, --upstream http://127.0.0.1:4000/v1. --fake: answer from fake-script.json, never call the model.
+Only gpt models are taken (not claude, codex, terra).
+"""
+import argparse, os, sys
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+LK = os.path.normpath(f"{HERE}/../../pi-sandbox/llm_kernel.py")
+
+ap = argparse.ArgumentParser(prog="llm-kernel", usage=__doc__.splitlines()[0][7:])
+ap.add_argument("--fake", action="store_true")
+ap.add_argument("--model", default="chatgpt-gpt-6-luna-nothink")
+ap.add_argument("--limit", default="20")
+ap.add_argument("--upstream", default="http://127.0.0.1:4000/v1")
+a = ap.parse_args()
+P = os.environ.get("AOS_SELF")
+if not P or os.environ.get("AOS_NAME_PID") != str(os.getpid()):
+    sys.exit("llm-kernel: start me with K/exec (I live in the slot the kernel opens: AOS_SELF, AOS_NAME_PID)")
+m = a.model.lower()
+if "gpt" not in m or any(w in m for w in ("claude", "codex", "terra")):
+    sys.exit(f"llm-kernel: {a.model}: only gpt models here (not claude, codex, terra)")
+argv = [sys.executable, LK, "--dir", P, "--upstream", a.upstream, "--model", a.model, "--limit", a.limit,
+        "--budget", f"{P}/budget.json", "--log", f"{P}/ledger.jsonl", "--no-relay",
+        "--description", "llm kernel (try-1205): the way to the model here; counts and caps requests"]
+if a.fake:
+    argv += ["--fake", "--fake-script", f"{HERE}/fake-script.json"]
+os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
+os.execv(sys.executable, argv)                 # same PID: the slot's .aos/proc stays right

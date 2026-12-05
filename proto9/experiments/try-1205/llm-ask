@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+# llm-ask: an agent's llm that asks an llm kernel (a dir declaring .aos/decl/aos/llm, found by $AOS_LLM_KERNEL) instead of a model endpoint.
+"""usage: llm - TOOLS     (messages as a JSON list on stdin, as py/agent and fsm-agent hand them; TOOLS = the tools folder)
+Prints one reply as JSON: {"text": "...", "calls": [{"id": ..., "name": ..., "args": "..."}]}.
+The llm kernel: $AOS_LLM_KERNEL (its dir). Model: the first line of its .aos/decl/aos/llm/models.
+Each tool is offered as a function with one string parameter "args"; its description = the tool file's
+second line without "# ". Exit 0 = replied, 7 = the kernel or the model failed (why on stderr), 2 = usage.
+"""
+import http.client, json, os, socket, sys
+
+DECL = ".aos/decl/aos/llm"
+
+
+def fail(msg, code=7):
+    print(f"llm-ask: {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+class UnixHTTP(http.client.HTTPConnection):
+    def __init__(self, path):
+        super().__init__("llm", timeout=300)
+        self.path_ = path
+
+    def connect(self):
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.sock.settimeout(self.timeout)
+        self.sock.connect(self.path_)
+
+
+def read(d, k):
+    with open(f"{d}/{DECL}/{k}") as f:
+        return f.read().strip()
+
+
+def tools_of(folder):
+    out = []
+    for n in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        if n.startswith(".") or not os.access(f"{folder}/{n}", os.X_OK):
+            continue
+        try:
+            with open(f"{folder}/{n}", errors="replace") as f:
+                desc = (f.readline(), f.readline())[1].lstrip("# ").strip()
+        except OSError:
+            desc = ""
+        out.append({"type": "function", "function": {"name": n, "description": desc or n, "parameters": {
+            "type": "object", "properties": {"args": {"type": "string"}}, "required": ["args"]}}})
+    return out
+
+
+def to_openai(msgs):
+    out = []
+    for m in msgs:
+        r = m.get("role")
+        if r == "assistant" and m.get("calls"):
+            out.append({"role": "assistant", "content": m.get("text") or None, "tool_calls": [
+                {"id": c["id"], "type": "function", "function": {"name": c["name"], "arguments": json.dumps({"args": c["args"]})}}
+                for c in m["calls"]]})
+        elif r == "tool":
+            out.append({"role": "tool", "tool_call_id": m.get("id", ""), "content": m.get("text", "")})
+        else:
+            out.append({"role": r if r in ("system", "user", "assistant") else "user", "content": m.get("text", "")})
+    return out
+
+
+def main():
+    if len(sys.argv) != 3 or sys.argv[1] != "-":
+        print(__doc__, file=sys.stderr, end="")
+        sys.exit(2)
+    d = os.environ.get("AOS_LLM_KERNEL")
+    if not d:
+        fail("no llm kernel: set AOS_LLM_KERNEL to its dir")
+    try:
+        if read(d, "kind") != "socket" or read(d, "api") != "openai-completions":
+            fail(f"{d} declares aos/llm in a way I do not speak")
+        sock, base, model = f"{d}/{read(d, 'path')}", read(d, "base"), read(d, "models").split()[0]
+    except (OSError, IndexError) as e:
+        fail(f"{d} does not declare aos/llm ({e})")
+    req = {"model": model, "messages": to_openai(json.load(sys.stdin))}
+    tools = tools_of(sys.argv[2])
+    if tools:
+        req["tools"] = tools
+    conn = UnixHTTP(sock)
+    try:
+        conn.request("POST", base.rstrip("/") + "/chat/completions", body=json.dumps(req),
+                     headers={"Content-Type": "application/json"})
+        r = conn.getresponse()
+        body = r.read()
+    except (OSError, http.client.HTTPException) as e:
+        fail(f"cannot reach the llm kernel at {sock} ({e})")
+    if r.status != 200:
+        fail(f"llm kernel answered {r.status}: {body[:300].decode(errors='replace')}")
+    try:
+        msg = json.loads(body)["choices"][0]["message"]
+        calls = []
+        for c in msg.get("tool_calls") or []:
+            try:
+                args = json.loads(c["function"].get("arguments") or "{}").get("args", "")
+            except (ValueError, AttributeError):
+                args = c["function"].get("arguments", "")
+            calls.append({"id": c.get("id", ""), "name": c["function"]["name"], "args": str(args)})
+    except (ValueError, KeyError, IndexError, TypeError) as e:
+        fail(f"the reply is not a chat completion ({e})")
+    print(json.dumps({"text": msg.get("content") or "", "calls": calls}))
+
+
+main()
