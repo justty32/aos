@@ -1,0 +1,274 @@
+#!/usr/bin/env python3
+# schema-check: the program behind aos's interface files -- schema-check IFACE TARGET -> 0 fits, 1 does not ("path: reason" lines), 2 bad usage or broken interface.
+"""usage: schema-check IFACE TARGET      0 = TARGET fits IFACE; 1 = it does not (stdout: one "path: reason" a line); 2 = bad usage or a broken interface (stderr)
+       schema-check --schema IFACE    print IFACE put together ($ref, $env, $override replaced) as one JSON
+
+IFACE is aos's JSON Schema (2020-12 plus one key ".aos" at any level), optionally after one "#!" line, so an
+interface file can start with   #!/usr/bin/env -S ${AOS_HOME}/bin/py/schema-check   and be run as  IFACE TARGET.
+$ref and $env are put in by aos-directive (looked up in $AOS_HOME/bin, then PATH). $override is one path or a list,
+stacked in order (later wins; objects merge key by key, anything else replaces); paths are from the file's folder.
+The result must pass the meta rules: no format or type, no leftover directive, a well-formed ".aos".
+TARGET is only looked at, never opened or run: names, file or folder, mode, owner, group. In ".aos" mode, a = do not care.
+Every line of a "does not fit" answer starts with TARGET as given, then the member names.
+Uses the jsonschema package when it is there, else a small builtin checker that refuses keywords it does not know."""
+import grp, json, os, pwd, re, shutil, stat, subprocess, sys
+sys.dont_write_bytecode = True
+try:
+    import jsonschema
+    from jsonschema import validators
+except ImportError:
+    jsonschema = None
+
+PROG = "schema-check"
+MISSING, NOT_ALLOWED, FOLDER = "missing", "not allowed (not in the interface)", "is a file, want a folder"
+
+
+class Bad(Exception): pass
+
+
+# ---- put together: read (drop a "#!" line), aos-directive for $ref/$env, then $override ----------------------
+KEEP_WITH_REF = {"$ref", "$path", "$prefix"}
+
+
+def read(path):
+    try:
+        with open(path, encoding="utf-8") as f: s = f.read()
+        if s.startswith("#!"): s = "\n" + s.partition("\n")[2]           # keep line numbers in JSON errors
+        return json.loads(s)
+    except (OSError, ValueError) as e:
+        raise Bad("%s: cannot read as JSON: %s" % (path, e))
+
+
+def directive():
+    home = os.environ.get("AOS_HOME")
+    p = shutil.which("aos-directive", path=(os.path.join(home, "bin") + os.pathsep if home else "") + os.environ.get("PATH", ""))
+    if not p: raise Bad("aos-directive not found (looked in $AOS_HOME/bin and PATH)")
+    return p
+
+
+def lint(node, where, out):
+    """warn (do not fail) when keys sit next to $ref: N-45 drops them, JSON Schema would have used them."""
+    if isinstance(node, dict):
+        if "$ref" in node and set(node) - KEEP_WITH_REF:
+            out.append("%s: keys next to $ref are dropped (N-45): %s" % (where or "/", ", ".join(sorted(set(node) - KEEP_WITH_REF))))
+        for k, v in node.items(): lint(v, "%s/%s" % (where, k), out)
+    elif isinstance(node, list):
+        for i, v in enumerate(node): lint(v, "%s/%d" % (where, i), out)
+
+
+def merge(base, top):
+    """$override: objects merge key by key, all the way down; anything else (string, array, number, null) replaces."""
+    if isinstance(base, dict) and isinstance(top, dict):
+        out = dict(base)
+        for k, v in top.items(): out[k] = merge(base[k], v) if k in base else v
+        return out
+    return top
+
+
+def assemble(path, chain, warns):
+    real = os.path.realpath(path)
+    if real in chain: raise Bad("%s: $override goes round in a loop" % path)
+    raw = read(path)
+    lint(raw, "", warns)
+    r = subprocess.run([directive(), "--file", real], input=json.dumps(raw), capture_output=True, text=True,
+                       cwd=os.path.dirname(real))
+    if r.returncode != 0: raise Bad("%s: %s" % (path, r.stderr.strip()))
+    return over(json.loads(r.stdout), os.path.dirname(real), chain + (real,), warns)
+
+
+def over(node, base_dir, chain, warns):
+    if isinstance(node, list): return [over(v, base_dir, chain, warns) for v in node]
+    if not isinstance(node, dict): return node
+    bases = node.get("$override")
+    items = bases if isinstance(bases, list) else [bases]
+    if "$override" not in node or not items or not all(isinstance(b, str) and b for b in items):
+        return {k: over(v, base_dir, chain, warns) for k, v in node.items()}   # not there, or unusable: left, meta refuses it
+    acc = {}
+    for b in items: acc = merge(acc, assemble(os.path.join(base_dir, b), chain, warns))
+    return merge(acc, {k: over(v, base_dir, chain, warns) for k, v in node.items() if k != "$override"})
+
+
+# ---- sub-schemas, meta rules, all_required ---------------------------------------------------------------
+MAPS = ("properties", "patternProperties", "$defs", "dependentSchemas")
+ONE = ("additionalProperties", "unevaluatedProperties", "propertyNames", "not", "if", "then", "else", "items", "contains")
+MANY = ("allOf", "anyOf", "oneOf", "prefixItems")
+NEVER = ("format", "type", "$ref", "$dynamicRef", "$override", "$env")
+AOS_TEXT = {"name": r"[^/\n]+", "description": r"(?s).*", "format": r"[^/\s.][^/\s]*",
+            "mode": r"[-da][-ra][-wa][-xsSa][-ra][-wa][-xsSa][-ra][-wa][-xtTa]", "owner": r"[^\s:/?]+", "group": r"[^\s:/?]+"}
+
+
+def subs(s, where):
+    for k in MAPS:
+        if isinstance(s.get(k), dict):
+            for n, v in s[k].items(): yield v, "%s/%s/%s" % (where, k, n)
+    for k in ONE:
+        if k in s: yield s[k], "%s/%s" % (where, k)
+    for k in MANY:
+        for i, v in enumerate(s.get(k) if isinstance(s.get(k), list) else []): yield v, "%s/%s/%d" % (where, k, i)
+
+
+def meta(s, where, out):
+    """what a put-together interface may say (urn:aos:iface:meta), at every level"""
+    if isinstance(s, bool): return
+    if not isinstance(s, dict): out.append("%s: a schema is an object, true or false" % (where or "/")); return
+    out += ["%s/%s: not allowed in an interface" % (where, k) for k in NEVER if k in s]
+    a = s.get(".aos", {})
+    if not isinstance(a, dict): out.append("%s/.aos: not an object" % where); a = {}
+    for k, pat in AOS_TEXT.items():
+        if k in a and not (isinstance(a[k], str) and re.fullmatch(pat, a[k]) and a[k] not in (".", "..", ".aos")):
+            out.append("%s/.aos/%s: %s is not well formed" % (where, k, json.dumps(a[k])))
+    if "all_required" in a and not isinstance(a["all_required"], bool): out.append("%s/.aos/all_required: not true or false" % where)
+    for v, w in subs(s, where): meta(v, w, out)
+
+
+def fill_required(s, on=False):
+    """all_required: properties named are required, and a level with properties is a folder (12-05 seg. 54)"""
+    if not isinstance(s, dict): return s
+    a = s.get(".aos")
+    if isinstance(a, dict) and isinstance(a.get("all_required"), bool): on = a["all_required"]
+    if on and isinstance(s.get("properties"), dict):
+        s["type"] = "object"
+        s.setdefault("required", list(s["properties"]))
+    for v, _ in subs(s, ""): fill_required(v, on)
+    return s
+
+
+def put_together(path):
+    warns, out = [], []
+    doc = assemble(path, (), warns)
+    meta(doc, "", out)
+    if not out and jsonschema:
+        try: jsonschema.Draft202012Validator.check_schema(doc)
+        except jsonschema.SchemaError as e: out.append("/%s: %s" % ("/".join(map(str, e.absolute_path)), e.message))
+    if out: raise Bad("%s: the interface is written wrong\n%s" % (path, "\n".join(out)))
+    return doc, warns
+
+
+# ---- the target, seen as JSON: a folder is an object (members looked at when asked), anything else "" -------
+class Lazy(dict):
+    def __init__(self, path, st, seen):
+        self.path, self.st, self.seen = path, st, seen + ((st.st_dev, st.st_ino),)
+        if (st.st_dev, st.st_ino) in seen: return                       # a link loop: stop, as an empty folder
+        try: names = os.listdir(path)
+        except OSError: names = []
+        for n in sorted(names):
+            if os.path.exists(os.path.join(path, n)): dict.__setitem__(self, n, None)   # broken link = absent
+    def __getitem__(self, k):
+        v = dict.__getitem__(self, k)
+        if v is None: v = node(os.path.join(self.path, k), self.seen); dict.__setitem__(self, k, v)
+        return v
+    def get(self, k, d=None): return self[k] if k in self else d
+    def values(self): return [self[k] for k in self]
+    def items(self): return [(k, self[k]) for k in self]
+
+
+class File(str):                                                         # content is never read
+    st = None
+
+
+def node(path, seen=()):
+    st = os.stat(path)
+    if stat.S_ISDIR(st.st_mode): return Lazy(path, st, seen)
+    n = File(""); n.st = st; return n
+
+
+def name_of(db, i):
+    try: return db(i)[0]
+    except KeyError: return str(i)
+
+
+def aos_errors(value, inst):
+    """the ".aos" keyword: mode (a = do not care), owner, group; not written = do not care"""
+    st = getattr(inst, "st", None)
+    if not isinstance(value, dict) or st is None: return []
+    out = []
+    if "mode" in value:
+        want, have = value["mode"], stat.filemode(st.st_mode)
+        if len(want) != 10 or any(w not in ("a", h) for w, h in zip(want, have)): out.append("mode is %s, want %s" % (have, want))
+    for k, db, i in (("owner", pwd.getpwuid, st.st_uid), ("group", grp.getgrgid, st.st_gid)):
+        if k in value and name_of(db, i) != value[k]: out.append("%s is %s, want %s" % (k, name_of(db, i), value[k]))
+    return out
+
+
+# ---- measure: (path, reason) pairs, from jsonschema or from the builtin checker -----------------------------
+def js_pairs(root, schema):
+    def aos(validator, value, instance, s):
+        for m in aos_errors(value, instance): yield jsonschema.ValidationError(m)
+    V = validators.extend(jsonschema.Draft202012Validator, {".aos": aos})
+    for e in V(schema).iter_errors(root):
+        p = tuple(e.absolute_path)
+        if e.validator == "required":
+            yield from ((p + (m,), MISSING) for m in e.validator_value if m not in e.instance and repr(m) in e.message)
+        elif e.validator == "additionalProperties" and e.validator_value is False:
+            known, pats = e.schema.get("properties", {}), e.schema.get("patternProperties", {})
+            yield from ((p + (m,), NOT_ALLOWED) for m in e.instance if m not in known and not any(re.search(q, m) for q in pats))
+        elif e.validator == ".aos": yield p, e.message
+        elif e.validator == "type": yield p, FOLDER
+        elif e.validator is None: yield p, NOT_ALLOWED                    # a false schema
+        else: yield p, e.validator + " failed"
+
+
+KNOWN = {"properties", "patternProperties", "additionalProperties", "required", "type", "allOf", "anyOf", "oneOf", "not",
+         ".aos", "$defs", "$id", "$schema", "$comment", "title", "description", "default", "examples"}
+
+
+def walk(inst, s, p, out):
+    if s is True: return
+    if s is False: out.append((p, NOT_ALLOWED)); return
+    unknown = set(s) - KNOWN
+    if unknown: raise Bad("the builtin checker does not know %s; install the jsonschema package" % ", ".join(sorted(unknown)))
+    if "type" in s and not isinstance(inst, dict): out.append((p, FOLDER))   # only all_required writes type ("object")
+    out += [(p, m) for m in aos_errors(s.get(".aos"), inst)]
+    if isinstance(inst, dict):
+        out += [(p + (m,), MISSING) for m in s.get("required", ()) if m not in inst]
+        props, pats, extra = s.get("properties", {}), s.get("patternProperties", {}), s.get("additionalProperties", True)
+        for k in list(inst):
+            hit = [props[k]] if k in props else []
+            hit += [v for q, v in pats.items() if re.search(q, k)]
+            if not hit and extra is False: out.append((p + (k,), NOT_ALLOWED))
+            for v in hit or ([] if extra in (True, False) else [extra]): walk(inst[k], v, p + (k,), out)
+    for v in s.get("allOf", ()): walk(inst, v, p, out)
+    for k, good in (("anyOf", lambda n: n > 0), ("oneOf", lambda n: n == 1)):
+        if k in s and not good(sum(not trial(inst, v, p) for v in s[k])): out.append((p, k + " failed"))
+    if "not" in s and not trial(inst, s["not"], p): out.append((p, "not failed"))
+
+
+def trial(inst, s, p):
+    out = []
+    walk(inst, s, p, out)
+    return out
+
+
+def at(base, *names):
+    """a member's path: the target's path as given on the command line, then the member names"""
+    return base.rstrip("/") + "/" + "/".join(names) if names else base
+
+
+def fits(target, schema):
+    root = node(target)
+    pairs = list(js_pairs(root, schema)) if jsonschema else trial(root, schema, ())
+    folder = {p for p, m in pairs if m == FOLDER}                      # is a file, want a folder: say only that
+    out = []
+    for p, m in sorted(set(pairs), key=lambda x: (list(x[0]), x[1])):
+        if not (p in folder and m.startswith("mode is")): out.append("%s: %s" % (at(target, *p), m))
+    return out
+
+
+def main(a):
+    if a[:1] in (["-h"], ["--help"]): print(__doc__); return 0
+    if len(a) != 2: print("%s: usage: schema-check IFACE TARGET | schema-check --schema IFACE" % PROG, file=sys.stderr); return 2
+    show = a[0] == "--schema"
+    try:
+        doc, warns = put_together(a[1] if show else a[0])
+        for w in warns: print("%s: warning: %s" % (PROG, w), file=sys.stderr)
+        if show: print(json.dumps(doc, ensure_ascii=False, indent=1)); return 0
+        lines = fits(a[1], fill_required(doc))
+    except Bad as e:
+        print("%s: %s" % (PROG, e), file=sys.stderr); return 2
+    except OSError as e:
+        print("%s: %s: %s" % (PROG, e.filename or a[1], e.strerror), file=sys.stderr); return 2
+    for line in lines: print(line)
+    return 1 if lines else 0
+
+
+if __name__ == "__main__": sys.exit(main(sys.argv[1:]))

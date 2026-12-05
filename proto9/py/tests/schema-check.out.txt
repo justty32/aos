@@ -1,0 +1,109 @@
+(jsonschema: yes)
+# 1. fits and does not fit (want 0 / 1); every line starts with the target's path as given
+$ schema-check iface/proc obj/K/procs/a
+  -> 0
+$ schema-check iface/kernel obj/K
+  -> 0
+$ schema-check iface/kernel obj/Kbad
+  obj/Kbad/exec: mode is -rw-r--r--, want aaaxaaaaaa
+  obj/Kbad/procs/b/.aos/proc: missing
+  obj/Kbad/procs/junk: is a file, want a folder
+  obj/Kbad/procs_ctl: missing
+  -> 1
+$ schema-check iface/kernel obj/Kfile
+  obj/Kfile/procs: mode is -rw-r--r--, want daaaaaaaaa
+  -> 1
+$ schema-check iface/proc obj/K
+  obj/K/.aos: missing
+  -> 1
+$ schema-check iface/proc obj/K/
+  obj/K/.aos: missing
+  -> 1
+$ schema-check iface/closed obj/C
+  obj/C/extra: not allowed (not in the interface)
+  obj/C/more: not allowed (not in the interface)
+  -> 1
+$ schema-check iface/mine obj/C
+  obj/C: owner is ME, want root
+  -> 1
+$ schema-check iface/either obj/C
+  -> 0
+$ schema-check iface/either obj/AB
+  obj/AB: not failed
+  -> 1
+$ schema-check iface/proc.schema.json obj/K/procs/a
+  -> 0
+## $override (a mod, two lines) and $ref to a file whose first line is #!
+$ schema-check iface/kernel-ns obj/K
+  obj/K/ns: missing
+  -> 1
+$ schema-check iface/kernel-ns obj/KR
+  -> 0
+## the target is only looked at: a FIFO is not opened, an executable member is not run
+$ schema-check iface/proc obj/T
+  -> 0
+$ test -e RAN
+  -> 1
+
+# 2. a broken interface or bad usage (want 2)
+$ schema-check iface/loop-a obj/K
+  schema-check: iface/loop-a: $override goes round in a loop
+  -> 2
+$ schema-check iface/typed obj/K
+  schema-check: iface/typed: the interface is written wrong
+  /properties/a/type: not allowed in an interface
+  -> 2
+$ schema-check iface/badmode obj/K
+  schema-check: iface/badmode: the interface is written wrong
+  /.aos/mode: "--x" is not well formed
+  -> 2
+$ schema-check iface/broken obj/K
+  schema-check: iface/broken: cannot read as JSON: Expecting value: line 2 column 16 (char 16)
+  -> 2
+$ schema-check iface/no-such obj/K
+  schema-check: iface/no-such: cannot read as JSON: [Errno 2] No such file or directory: 'iface/no-such'
+  -> 2
+$ schema-check iface/proc obj/no-such
+  schema-check: obj/no-such: No such file or directory
+  -> 2
+$ schema-check iface/proc
+  schema-check: usage: schema-check IFACE TARGET | schema-check --schema IFACE
+  -> 2
+$ schema-check 
+  schema-check: usage: schema-check IFACE TARGET | schema-check --schema IFACE
+  -> 2
+$ python3 -s schema-check iface/counted obj/C
+  schema-check: the builtin checker does not know minProperties; install the jsonschema package
+  -> 2
+$ schema-check iface/counted obj/C
+  obj/C: minProperties failed
+  -> 1
+## a warning (stderr) does not change the answer
+$ schema-check iface/side obj/K
+  schema-check: warning: /properties/p: keys next to $ref are dropped (N-45): description
+  -> 0
+
+# 3. --schema: put together, no directive left
+$ sh -c 'schema-check' --schema 'iface/kernel-ns' | python3 -c 'import json,sys; d=json.load(sys.stdin); assert "$override" not in d and "ns" in d["properties"] and d["properties"]["procs"]["additionalProperties"][".aos"]["name"] == "proc"; print("ok")'
+  ok
+  -> 0
+$ sh -c tail -n +2 'iface/kernel' | python3 -c 'import json,sys; json.load(sys.stdin); print("line 2 on is plain JSON")'
+  line 2 on is plain JSON
+  -> 0
+
+# 4. an interface file is a program: IFACE TARGET (AOS_HOME = the scratch home)
+$ iface/kernel obj/K
+  -> 0
+$ iface/kernel-ns obj/K
+  obj/K/ns: missing
+  -> 1
+$ aos-call iface/proc obj/K/procs/a
+  -> 0
+$ iface/kernel-nox obj/K
+  ./schema-check.sh: line 19: iface/kernel-nox: Permission denied
+  -> 126
+$ env -u AOS_HOME iface/kernel obj/K
+  env: ‘/bin/py/schema-check’: No such file or directory
+  -> 127
+
+33 as wanted, 0 not

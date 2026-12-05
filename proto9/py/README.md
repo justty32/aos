@@ -53,9 +53,21 @@ py/
 ├── agent          agent 程式（原始碼夾的 .aos/.meta/call 連到這）：11-06 的 agent(llm, prompts, tools) 迴圈
 ├── agent-client   跑起來那隻的 say、ask、prompts、ctl（同一支，看叫的名字）
 ├── fake-llm       假模型：「use 工具 參數」就叫工具，「LLMFAIL」就失敗，其餘回 answer to: …
+├── schema-check   aos 介面檔背後的程式：介面檔第一行 #! 指向它，`介面檔 物件` 就是 `schema-check 介面檔 物件`；0 合、1 不合（一行一個「完整路徑: 原因」）、2 用錯或介面寫壞
 ├── alice/         原始碼夾範例：.aos/.meta/call -> ../../../agent、llm -> ../fake-llm、prompts/、tools/（echo、upper、slow）、.aos/decl
-└── tests/         run.sh（一鍵驗收）、out.txt（上一次的結果）
+└── tests/         run.sh（一鍵驗收）、out.txt（上一次的結果）；schema-check.sh 與 schema-check.out.txt（schema-check 自己的測試）；aos-home.sh（測試用：在暫存夾做一個 AOS_HOME）
 ```
+
+### schema-check（12-05 晚，使用者第 73～75 段）
+
+**結論：介面檔現在是可執行檔，執行它就是檢查；aos 自己的介面檔都靠這一支。** 介面檔第一行 `#!/usr/bin/env -S ${AOS_HOME}/bin/py/schema-check`，下面是純 JSON（2020-12 的 JSON Schema 加 `".aos"`）。系統執行 `介面檔 物件` 時，實際跑的是 `schema-check 介面檔 物件`。
+
+- 由 `experiments/iface-spec-1205/` 的 `check.py`（組裝、驗介面寫法）與 `fits.py`（量物件）合成一支；`$ref`、`$env` 照舊交給 proto8 的 `aos-directive`（先找 `$AOS_HOME/bin`，再找 `PATH`），`$override` 自己合。
+- 只看物件：名字、是檔是夾、權限、擁有者、群組；**不開物件裡的檔、不執行任何東西**（測試放了一個 FIFO 與一支會留記號的腳本，都沒被碰）。
+- 有 `jsonschema` 套件就用它，沒有就用內建的小驗證器（只認介面實際用到的那幾個關鍵字，不認得的就回 2、叫你裝 jsonschema）。測試每一項都兩種各跑一次（內建那次用 `python3 -s`，看不到家目錄裝的套件），兩邊印的要一字不差。
+- `schema-check --schema 介面檔` 印組好的那份；`tail -n +2 介面檔` 就是原本的 JSON。
+- 現在先放這裡，還沒裝進真的 `$AOS_HOME/bin/py/`（使用者第 75 段第 3 題甲）。要在自己的殼裡直接執行介面檔，先做一個暫存的 AOS_HOME：`. tests/aos-home.sh ~/.aos/scratch/my-home`。
+- 測試：`tests/schema-check.sh > tests/schema-check.out.txt 2>&1`，33 項。
 
 跑起來那隻的夾 `P`＝kernel 開的格 `K/procs/<名>`：`.aos/proc`（kernel 擺的）、`llm`、`tools`、`.aos/decl`（連回原始碼夾）、`prompts`、`say`、`ask`、`ctl`、`.aos/.meta/call -> ../../ask`、`state`、`.agent.sock`（say／ask／ctl 找它用的，實作不是介面）。`say` 最後擺：在＝準備好了。
 
