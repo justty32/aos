@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>aos 試玩組教學</title>
+<style>
+/* VOICE everyday：一個人坐在家機終端機前，照著一塊一塊抄
+   IDEA 實驗手冊：每一步＝一格指令＋你會看到的輸出＋一句話
+   PICTURE 開頭一張樹圖：root kernel 下掛 llm kernel 與普通 kernel，bob 掛在普通 kernel 下，腦線連回 llm kernel
+   COLOUR 白底、深墨字、暖黃只標「要抄的那格」、石板灰輸出；夜裡深墨底
+   TYPE 系統無襯線 + 系統等寬
+   LAYOUT 單欄 760px；手機左右 16px，程式框自己橫捲 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#e8ebee);--mute:light-dark(#56606a,#9aa4ad);--line:light-dark(#dfe3e7,#2a3138);--cmd:light-dark(#fff4c2,#2b2610);--cmdb:light-dark(#e8c94a,#6b5a12);--out:light-dark(#f3f5f7,#181d23);--acc:light-dark(#1d4ed8,#8fb0ff)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+main{max-width:760px;margin:0 auto;padding:clamp(20px,4vw,48px) max(16px,4vw)}
+h1{font-size:clamp(30px,6vw,44px);line-height:1.1;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font-size:24px;line-height:1.2;margin:44px 0 12px}
+h3{font-size:17px;margin:0 0 8px}
+p{margin:8px 0}
+.lead{font-size:18px;color:var(--ink)}
+.mute{color:var(--mute);font-size:14px}
+.fig{margin:18px 0 6px;border:1px solid var(--line);border-radius:10px;padding:8px}
+.fig svg{display:block;width:100%;height:auto}
+.fig text{font:600 14px system-ui,sans-serif;fill:var(--ink)}
+.fig .small{font:400 12px ui-monospace,monospace;fill:var(--mute)}
+.step{border-top:1px solid var(--line);padding:18px 0 6px}
+.step h3 span{color:var(--mute);font-weight:400}
+.code{position:relative;margin:8px 0}
+pre{margin:0;overflow-x:auto;padding:12px 14px;border-radius:8px;font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre}
+.cmd pre{background:var(--cmd);border:1px solid var(--cmdb);padding-right:72px}
+.out pre{background:var(--out);border:1px solid var(--line);color:var(--ink)}
+.out::before{content:"你會看到";display:block;font-size:13px;color:var(--mute);margin:0 0 4px}
+button.cp{position:absolute;top:6px;right:6px;min-height:36px;min-width:56px;border:1px solid var(--cmdb);background:var(--bg);color:var(--ink);border-radius:6px;font:14px system-ui,sans-serif;cursor:pointer}
+button.cp:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.mean{margin:6px 0 4px}
+details{margin:8px 0;border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+summary{cursor:pointer;font-weight:600;min-height:28px}
+details ul{padding-left:20px;margin:8px 0}
+li{margin:4px 0}
+code{font:14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.note{border-left:4px solid var(--cmdb);padding:6px 12px;background:var(--cmd);border-radius:0 8px 8px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>aos 試玩組：從 root kernel 玩到 fsm agent</h1>
+<p class="lead">一行 <code>./try up</code> 起一整套：最上面一個 root kernel，底下掛一個 llm kernel 和一個普通 kernel，普通 kernel 底下住一隻 agent 叫 bob。bob 想事情時，經 llm kernel 去問模型。</p>
+
+<div class="fig" role="img" aria-label="root kernel 底下有 llm kernel 與普通 kernel，普通 kernel 底下有 bob，bob 的腦連到 llm kernel">
+<svg viewBox="0 0 640 300">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--acc)"/></marker></defs>
+<g stroke="var(--mute)" stroke-width="2" fill="none"><path d="M320 66V96H150V128"/><path d="M320 96H470V128"/><path d="M470 176V214"/></g>
+<path d="M410 240C300 250 180 230 160 182" stroke="var(--acc)" stroke-width="2.5" stroke-dasharray="7 5" fill="none" marker-end="url(#ar)"/>
+<g stroke="var(--ink)" stroke-width="1.5">
+<rect x="230" y="20" width="180" height="46" rx="8" fill="var(--cmd)"/>
+<rect x="60" y="128" width="190" height="48" rx="8" fill="var(--out)"/>
+<rect x="380" y="128" width="180" height="48" rx="8" fill="var(--out)"/>
+<rect x="410" y="214" width="120" height="46" rx="23" fill="var(--bg)"/>
+</g>
+<text x="320" y="49" text-anchor="middle">root kernel</text>
+<text x="155" y="158" text-anchor="middle">llm kernel</text>
+<text x="470" y="158" text-anchor="middle">普通 kernel</text>
+<text x="470" y="243" text-anchor="middle">bob</text>
+<text x="155" y="196" text-anchor="middle" class="small">→ 本機 LiteLLM（gpt）</text>
+<text x="290" y="268" text-anchor="middle" class="small">bob 的腦：問 llm kernel</text>
+</svg>
+</div>
+<p class="mute">每個方框都是一個活著的行程，也是一個資料夾：要看它、叫它、收掉它，都是讀寫那個夾裡的檔。</p>
+
+<h2>開始玩（不花錢的 fake 版）</h2>
+<p>fake 版的 llm kernel 不叫模型，照劇本回答，每次先停 0.5 秒。<b>想玩真模型，只要第 1 步的 <code>./try up --fake</code> 改成 <code>./try up</code></b>，其他照抄；真模型的回答寫在各步的摺疊裡。</p>
+
+<div id="steps"></div>
+
+<h2>可以自己亂玩的</h2>
+<p>先照第 1、2 步把整套起好；指令都在 <code>~/repo/aos/proto9/experiments/try-1205</code> 裡打。</p>
+<div id="ideas"></div>
+
+<h2>已知的洞與暫定的決定</h2>
+<details><summary>已知的洞（每條一句）</summary><ul>
+<li>本機 LiteLLM 的 <code>chatgpt-*</code> 路由會自己塞一段 Codex 的指示，光靠 system 人設會答「我是 Codex」；現在把人設也抄進第一句話前面，問「你是誰？」會答 bob，但別的問題仍可能露出 Codex 的習慣。</li>
+<li><code>say</code> 印的那串數字只是收據，現在沒有任何地方能拿它查答案；答案在 <code>prompts</code>。</li>
+<li>殼不在自己可寫的 cgroup 時，kill 自己起的東西會回 1；家機的終端機沒問題。</li>
+<li>公司那台的 LiteLLM 要金鑰，llm kernel 不往上游帶，所以這套只在家機試過。</li>
+<li>llm kernel 的用量記在它自己那格裡，<code>./try down</code> 之後就歸零；fake 版不記次數。</li>
+<li>fake 劇本只認兩句（有 <code>upper</code>、有 <code>now tool</code>），其他都回 <code>FAKE OK …</code>。</li>
+</ul></details>
+<details><summary>暫定的決定【擬】（每條一句，都可以改）</summary><ul>
+<li>「fsm agent」讀成：主迴圈照 <code>bob/fsm.json</code> 這張表一格一格跑（表的格式照 proto8 的 aos-fsm），現在哪格看 <code>state</code>。</li>
+<li>bob 靠環境變數 <code>AOS_LLM_KERNEL</code> 找到 llm kernel；<code>./try up</code> 設給 root kernel，底下一路繼承。</li>
+<li>llm kernel 由 root kernel 起，跟普通 kernel 並排，所以殺普通 kernel 不會連腦一起殺。</li>
+<li>llm kernel 的 socket、用量、帳本都擺在名冊上它那一格裡。</li>
+<li>預設模型 <code>chatgpt-gpt-6-luna-nothink</code>，每次 up 最多 20 次；名字沒有 gpt、或有 claude／codex／terra 的不收。</li>
+<li>每支工具給模型一個只有一個文字參數的 function；一個問題最多 6 輪工具。</li>
+<li>名冊上沒有的名字 <code>procs_ctl kill</code> 回 0：kernel 規格寫「kill 一個不在的名字也算成了」，那段本身也是【擬】。</li>
+</ul></details>
+<p class="mute">程式在 <code>~/repo/aos/proto9/experiments/try-1205/</code>（README 有全部細節與測試數字）。</p>
+</main>
+
+<script>
+{
+const T = "~/repo/aos/proto9/experiments/try-1205";
+const steps = [
+  {t: "起整套", c: "cd " + T + "\n./try up --fake",
+   o: "up (fake model):\n  root kernel   /home/lorkhan/.aos/scratch/try-1205/root   (PID 564639)\n  llm kernel    /home/lorkhan/.aos/scratch/try-1205/root/procs/llm-kernel\n  plain kernel  /home/lorkhan/.aos/scratch/try-1205/root/procs/kernel\n  fsm agent     /home/lorkhan/.aos/scratch/try-1205/root/procs/kernel/procs/bob\n  logs          /home/lorkhan/.aos/scratch/try-1205/log/",
+   m: "四樣都起來了，指令馬上回來，它們在背景跑。", d: "真模型版第一行印 <code>up (real model through the llm kernel):</code>，其他一樣。"},
+  {t: "設兩個捷徑", c: "R=~/.aos/scratch/try-1205/root\nB=$R/procs/kernel/procs/bob", o: "（什麼都不印）",
+   m: "<code>R</code> 是 root kernel 的夾，<code>B</code> 是 bob 的夾。之後每一步都用它們。"},
+  {t: "看兩層名冊", c: "ls $R/procs\nls $R/procs/kernel/procs", o: "kernel\nllm-kernel\nbob",
+   m: "root kernel 的名冊有兩格；其中 <code>kernel</code> 那格本身就是一個 kernel，它的名冊裡有 bob。"},
+  {t: "看整棵樹", c: "./try ls",
+   o: "root  [kernel, PID 564639]  /home/lorkhan/.aos/scratch/try-1205/root\n  kernel  [kernel, PID 564645]\n    bob  [agent, PID 564647]  stage: idle   trail: idle\n  llm-kernel  [llm kernel, PID 564642]  requests 0/20   models: chatgpt-gpt-6-luna-nothink",
+   m: "一次看完：誰在誰底下、各自的 PID、bob 現在在 idle 那格。"},
+  {t: "問 bob 一句（它會叫工具）", c: "$B/ask \"Use the upper tool on 'hello aos', then tell me what it returned.\"",
+   o: "(fake) I ran the upper tool on 'hello aos'; it returned HELLO AOS.",
+   m: "<code>ask</code> 會等到答案才回來。bob 先問腦，腦說要用 upper 工具，bob 跑工具，再問腦一次，才回答你。",
+   d: "真模型版約 5 秒，回 <code>It returned `HELLO AOS`.</code>"},
+  {t: "看它走過哪幾格", c: "grep -E 'stage|trail' $B/state",
+   o: "stage: idle\ntrail: idle think tool think answer idle",
+   m: "<code>stage</code> 是現在在哪格，<code>trail</code> 是剛剛走過的格：等話 → 想 → 跑工具 → 再想 → 回答 → 回去等。",
+   d: "這張表就是 <code>bob/fsm.json</code>：idle 收到話去 think；think 回 0 去 answer、回 11（要工具）去 tool、其他去 fail；tool 做完回 think。另開一個殼跑 <code>watch -n0.2 cat $B/state</code> 可以一邊問一邊看它換格。"},
+  {t: "丟一句就走，再看對話", c: "$B/say \"What time is it? Use the now tool.\"; sleep 0.3; grep stage $B/state\n$B/prompts",
+   o: "1796460208198179507-564663\nstage: think\n0 system: You are bob, a small agent in the aos try-1205 set. …\n1 user: Use the upper tool on 'hello aos', then tell me what it returned.\n2 assistant:  [calls: upper(hello aos)]\n3 tool: HELLO AOS\n4 assistant: (fake) I ran the upper tool on 'hello aos'; it returned HELLO AOS.\n5 user: What time is it? Use the now tool.\n6 assistant:  [calls: now()]\n7 tool: 2026-12-05 16:43:28 CST\n8 assistant: (fake) I ran the now tool; it printed the local date and time (see prompts).",
+   m: "<code>say</code>＝把話丟過去就走，印的數字只是收據；0.3 秒後它正在 think。答案不會印給你，要用 <code>prompts</code> 看整段對話。要等答案就用 <code>ask</code>。",
+   d: "<code>prompts</code> 如果還沒有第 5～8 行，等一兩秒再看一次（真模型比較慢）。真模型版第 8 行是 <code>It’s 2026-12-05 16:43:56 CST.</code>。<code>$B/ask</code>、<code>$B/say</code> 不給話會印用法、回 2；<code>$B/ctl</code> 不給字會列出它認得的字（bob 只認 <code>stop</code>）。"},
+  {t: "看 llm kernel 用了幾次", c: "cat $R/procs/llm-kernel/status",
+   o: "requests_used: 0\nrequests_limit: 20\nmodels: chatgpt-gpt-6-luna-nothink\nupstream: fake",
+   m: "fake 版不記次數，所以是 0；每一次問腦都記在同一夾的 <code>ledger.jsonl</code>。",
+   d: "真模型版這時是 <code>requests_used: 4</code>、<code>upstream: http://127.0.0.1:4000/v1</code>：兩個問題，各問腦兩次。"},
+  {t: "kill bob", c: "$R/procs/kernel/procs_ctl kill bob\nls $R/procs/kernel/procs", o: "（ls 什麼都不印：名冊空了）",
+   m: "叫 bob 的 kernel 收掉它；回來的時候那格已經不見。",
+   d: "kill 一個名冊上沒有的名字（例如 <code>nobody</code>）也回 0：kernel 規格把它當「本來就成了」。"},
+  {t: "再起一隻 bob", c: "$R/procs/kernel/exec " + T + "/bob 2>>~/.aos/scratch/try-1205/log/bob.log &\nls $R/procs/kernel/procs",
+   o: "[1] 564750\nbob",
+   m: "<code>K/exec</code> 會一直等到它起的東西結束才回來，bob 不會自己結束，所以最後加 <code>&amp;</code> 丟到背景；<code>2&gt;&gt;…bob.log</code> 把 bob 的記錄接到檔，終端機才不會被洗版。",
+   d: "<code>[1] 564750</code> 是殼的背景工作編號，不是錯誤。"},
+  {t: "kill 普通 kernel", c: "$R/procs_ctl kill kernel\nls $R/procs\npgrep -af fsm-agent",
+   o: "[1]  + exit 125   $R/procs/kernel/exec …/bob 2>> …\nllm-kernel",
+   m: "普通 kernel 那格不見，它底下的 bob 一起被收；llm kernel 還在，因為它掛在 root 底下。<code>pgrep</code> 找不到 bob。",
+   d: "殼印的 <code>exit 125</code> 是上一步丟到背景的那支 exec：它在等的 kernel 不在了，就用 125 結束。"},
+  {t: "全部收掉", c: "./try down\nls ~/.aos/scratch/try-1205",
+   o: "down: root kernel (PID 564639) stopped; /home/lorkhan/.aos/scratch/try-1205/root is gone\nlog",
+   m: "root kernel 收掉它起的一切；只剩記錄夾 <code>log</code>。"}
+];
+const ideas = [
+  {t: "在表上加一格", c: "mkdir -p bob/cells && printf '#!/bin/sh\\n# note: a cell that writes when bob last answered\\ndate > last-answer\\n' > bob/cells/note && chmod +x bob/cells/note\npython3 -c 'import json;p=\"bob/fsm.json\";t=json.load(open(p));t[\"states\"][\"answer\"][\"next\"]=\"note\";t[\"states\"][\"note\"]={\"exec\":\"cells/note\",\"next\":\"idle\"};json.dump(t,open(p,\"w\"),indent=1)'",
+   m: "回答完多走一格 note。要讓 bob 讀到新表，照第 9、10 步 kill 再起一隻，問一句，<code>cat $B/last-answer</code>，<code>trail</code> 會多一個 note。",
+   d: "格的 <code>exec</code> 寫內建的五個字（wait、think、tool、answer、fail）之一，或一支程式的路徑；程式在 bob 的夾裡跑，回的結束碼決定下一格。表寫錯（例如指到沒有的格）bob 起不來、說哪裡錯。玩完還原：<code>git checkout -- bob/fsm.json; rm -r bob/cells</code>。"},
+  {t: "給 bob 一支新工具", c: "printf '#!/bin/sh\\n# rev: prints its argument reversed.\\nprintf \"%%s\\\\n\" \"$*\" | rev\\n' > bob/tools/rev && chmod +x bob/tools/rev\n$B/ask \"Use the rev tool on hello\"",
+   m: "不用重起：bob 每次問腦都重新看 <code>tools/</code>。第二行的說明句就是模型看到的工具說明。",
+   d: "fake 劇本不認這句，會回 <code>FAKE OK …</code>；要看它真的用，得用真模型版。玩完：<code>rm bob/tools/rev</code>。"},
+  {t: "量它合不合介面", c: "F=~/repo/aos/proto9/experiments/iface-modules-1205/fits\n$F $B agent-release; echo $?\n$F $R/procs/llm-kernel kernel-release; echo $?",
+   m: "第一個回 0（bob 合正式版 agent 介面）；第二個列出缺的檔、回 1（llm kernel 不是 kernel）。",
+   d: "這套的兩個新介面：<code>$F $R/procs/llm-kernel " + T + "/iface/llm-kernel.schema.json</code>、<code>$F $B " + T + "/iface/fsm-agent.schema.json</code>，都回 0。kernel 用 <code>kernel-release</code> 量，原始碼夾 <code>bob/</code> 用 <code>agent-src-demo</code>。"},
+  {t: "把請求上限用完", c: "./try down; ./try up --limit 1\n$B/ask \"Use the upper tool on 'hello aos', then tell me what it returned.\"; echo $?",
+   m: "真模型版，只准問腦 1 次：第二次被 llm kernel 擋下，<code>ask</code> 回 1。",
+   d: "實跑看到 <code>(no answer: the model failed, exit 7: llm-ask: llm kernel answered 429: … request budget used up (1 of 1))</code>，<code>trail</code> 走 <code>think tool think fail idle</code>。花 1 次真請求。"}
+];
+const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const box = (cls, text, copy) => '<div class="code ' + cls + '"><pre>' + esc(text) + '</pre>' + (copy ? '<button class="cp" type="button">複製</button>' : '') + '</div>';
+document.getElementById("steps").innerHTML = steps.map((s, i) =>
+  '<section class="step"><h3><span>' + (i + 1) + '.</span> ' + s.t + '</h3>' + box("cmd", s.c, true) + box("out", s.o, false) +
+  '<p class="mean">' + s.m + '</p>' + (s.d ? '<details><summary>更多</summary><p>' + s.d + '</p></details>' : '') + '</section>').join("");
+document.getElementById("ideas").innerHTML = ideas.map(s =>
+  '<section class="step"><h3>' + s.t + '</h3>' + box("cmd", s.c, true) + '<p class="mean">' + s.m + '</p><details><summary>細節</summary><p>' + s.d + '</p></details></section>').join("");
+document.addEventListener("click", e => {
+  const b = e.target.closest("button.cp");
+  if (!b) return;
+  const text = b.parentElement.querySelector("pre").textContent;
+  navigator.clipboard.writeText(text).then(() => { b.textContent = "已複製"; }, () => { b.textContent = "請手動選"; });
+  setTimeout(() => { b.textContent = "複製"; }, 1600);
+});
+}
+</script>
+</body>
+</html>
