@@ -1,0 +1,9 @@
+{
+  "$override": ["agent-src-demo.schema.json", "proc-demo.schema.json"],
+  ".aos": { "name": "agent", "description": "demo: a running agent. Same shape as its source, plus alive (proc-demo), say <text> (returns once taken), ask <text> (waits for the answer), state (read: what it is doing)." },
+  "properties": {
+    "say": { ".aos": { "mode": "???x??????" } },
+    "ask": { ".aos": { "mode": "???x??????" } },
+    "state": { ".aos": { "mode": "?r????????" } }
+  }
+}

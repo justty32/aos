@@ -1,0 +1,5 @@
+{
+  "$override": ["agent-demo.schema.json", "proc-test.schema.json"],
+  ".aos": { "name": "agent", "description": "test: agent-demo plus ctl (from proc-test) and a declaration .aos/decl (format not fixed yet)." },
+  "properties": { ".aos": { "properties": { "decl": {} } } }
+}

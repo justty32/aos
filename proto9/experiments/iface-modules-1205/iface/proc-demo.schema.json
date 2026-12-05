@@ -1,0 +1,4 @@
+{
+  ".aos": { "name": "proc", "description": "demo: a live proc. Its .aos/proc is there (a link to /proc/<PID>); a broken link counts as not there.", "mode": "d?????????", "all_required": true },
+  "properties": { ".aos": { "properties": { "proc": {} } } }
+}

@@ -1,0 +1,10 @@
+#!/usr/bin/env python3
+# fits: run the fifth-version aos-fits (proto9/experiments/iface-tree-1205) unchanged, but look bare interface names up in ./iface/ next to this file.
+import importlib.machinery, importlib.util, os, sys
+sys.dont_write_bytecode = True
+SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "iface-tree-1205", "aos-fits")
+loader = importlib.machinery.SourceFileLoader("aos_fits", SRC)
+spec = importlib.util.spec_from_loader("aos_fits", loader)
+m = importlib.util.module_from_spec(spec); loader.exec_module(m)
+m.HERE = os.path.dirname(os.path.realpath(__file__))      # find() uses HERE/iface/<name>
+sys.exit(m.main(sys.argv[1:]))

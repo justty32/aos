@@ -1,0 +1,82 @@
+# 1. built objects
+$ fits obj/K kernel-demo
+  -> 0
+$ fits obj/Kmin kernel-demo
+  procs: missing
+  procs_ctl: missing
+  -> 1
+$ fits obj/Knox kernel-demo
+  exec: mode is -r--r--r--, want ???x??????
+  -> 1
+$ fits obj/Kjunk kernel-demo
+  procs/junk: mode is -rw-r--r--, want d?????????
+  -> 1
+$ fits obj/Kdead kernel-demo
+  procs/b/.aos/proc: missing
+  -> 1
+$ fits obj/K/procs/a proc-demo
+  -> 0
+$ fits obj/K/procs/a proc-test
+  ctl: missing
+  state: missing
+  -> 1
+$ fits obj/P proc-demo
+  -> 0
+$ fits obj/P proc-test
+  -> 0
+$ fits obj/Pnox proc-test
+  ctl: mode is -rw-r--r--, want ???x??????
+  -> 1
+$ fits obj/S agent-src-demo
+  -> 0
+$ fits obj/Sfile agent-src-demo
+  tools: mode is -rw-r--r--, want d?????????
+  -> 1
+$ fits obj/S agent-demo
+  say: missing
+  ask: missing
+  state: missing
+  .aos/proc: missing
+  -> 1
+$ fits obj/K no-such-module
+  aos-fits: no interface named 'no-such-module'
+  -> 2
+
+# 2. a mod: stack the shipped modules without touching iface/ (a kernel that is itself a live proc)
+$ fits obj/K iface/klive.schema.json
+  .aos: missing
+  -> 1
+
+# 3. real objects: kernel-first-1204 root kernel, a sleep and agent-first-1204 alice started in it
+$ fits R kernel-demo
+  -> 0
+$ fits R iface/klive.schema.json
+  -> 0
+$ fits R/procs/sleep proc-demo
+  -> 0
+$ fits R/procs/sleep proc-test
+  ctl: missing
+  state: missing
+  -> 1
+$ fits R/procs/alice agent-src-demo
+  -> 0
+$ fits R/procs/alice agent-demo
+  -> 0
+$ fits R/procs/alice agent-test
+  ctl: missing
+  -> 1
+$ fits agent-first-1204/alice agent-src-demo
+  -> 0
+$ fits agent-first-1204/alice agent-demo
+  say: missing
+  ask: missing
+  state: missing
+  .aos/proc: missing
+  -> 1
+$ fits kernel-first-1204/samples/agent agent-src-demo
+  llm: missing
+  prompts: missing
+  tools: missing
+  -> 1
+
+25 as wanted, 0 not

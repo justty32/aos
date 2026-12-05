@@ -1,0 +1,8 @@
+{
+  ".aos": { "name": "kernel", "description": "demo: a kernel you can start in, look at and kill in. K/exec <target> [args...] starts it and waits; K/procs/<name> is one live proc each; K/procs_ctl kill <name> | add <name> <abs path>.", "mode": "d?????????", "all_required": true },
+  "properties": {
+    "exec": { ".aos": { "mode": "???x??????" } },
+    "procs": { ".aos": { "mode": "d?????????" }, "required": [], "patternProperties": { "^\\.aos$": true }, "additionalProperties": { "$ref": "proc-demo.schema.json" } },
+    "procs_ctl": { ".aos": { "mode": "???x??????" } }
+  }
+}
