@@ -81,10 +81,9 @@ same  obj/K/procs/alice proc-a01 (-> 0)
 same  obj/K/procs procs-a01 (-> 0)
 same  obj/Kjunk/procs procs-a01 (-> 1)
 
-# 3. a leaf's own mode is asked for (not its first letter); a folder's own mode is not, only .aos/mode (seg. 60); owner, group only when written
+# 3. a leaf's own x is asked for, no other bit (seg. 65); a folder's own mode is not, only .aos/mode (seg. 60); owner, group only when written
 $ aos-fits obj/S iface/strict
-  secret: mode is -rw-r--r--, want arw-------
-  -> 1
+  -> 0
 $ aos-fits obj/S iface/strict
   -> 0
 $ aos-fits obj/S iface/strict
@@ -129,6 +128,20 @@ $ aos-fits obj/RD iface/isfile
   -> 1
 $ aos-fits obj/R iface/isfile
   -> 0
+$ aos-fits obj/L iface/leaf
+  -> 0
+$ aos-fits obj/L iface/leaf
+  -> 0
+$ aos-fits obj/L iface/leaf
+  -> 0
+$ aos-fits obj/R iface/leaf
+  x: mode is -rw-r--r--, want aaaxaaaaaa
+  -> 1
+$ aos-fits obj/L iface/leaf
+  x: mode is -rwxr-xr-x, want arw-------
+  -> 1
+$ aos-fits obj/L iface/leaf
+  -> 0
 
 # 4. leaves: x first (no shell), then r; first line empty or one JSON object
 $ aos-fits obj/K/procs/alice proc-a01
@@ -165,10 +178,9 @@ $ aos-fits obj/R bad/mode-short
 $ aos-fits obj/R iface/emptyline
   -> 0
 $ aos-fits obj/RD iface/emptyline
-  x: mode is drwxr-xr-x, want arw-r--r--
-  -> 1
+  -> 0
 same  obj/R emptyline braces (-> 0)
-same  obj/RD emptyline braces (-> 1)
+same  obj/RD emptyline braces (-> 0)
 $ aos-fits obj/R iface/ftrue
   aos-fits: iface/ftrue/x: the first line is neither empty nor one JSON object
   -> 2
@@ -267,11 +279,15 @@ $ aos-fits --run=no obj/RX bad/slow
 $ aos-fits --run=no obj/RX bad/exit-1
   -> 0
 $ aos-fits --run=no obj/R bad/slow
-  x: mode is -rw-r--r--, want arwxr-xr-x
+  x: mode is -rw-r--r--, want aaaxaaaaaa
   -> 1
 $ aos-fits --run=no --wait=1 obj/K/procs/alice proc-a01
-  state: mode is -rw-r--r--, want arwxr-xr-x
+  state: mode is -rw-r--r--, want aaaxaaaaaa
   -> 1
+$ aos-fits obj/K700 kernel-a01
+  -> 0
+$ aos-fits --run=no obj/K700 kernel-a01
+  -> 0
 $ aos-fits --run=maybe obj/R bad/slow
   aos-fits: bad option: --run=maybe
   -> 2
@@ -282,4 +298,4 @@ $ aos-fits --wait=x obj/R bad/slow
   aos-fits: bad option: --wait=x
   -> 2
 
-124 as wanted, 0 not
+132 as wanted, 0 not

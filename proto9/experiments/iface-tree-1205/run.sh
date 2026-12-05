@@ -69,10 +69,10 @@ echo; echo "# 2. one interface, two writings: same exit and same lines"
 for o in K K1 Knox Kdir Kjunk Kfile Khalf Kbroken A Atop; do for n in kernel-a01 kernel-a02 agent-a01; do same "$O/$o" $n; done; done
 same "$O/K/procs/alice" proc-a01; same "$O/K/procs" procs-a01; same "$O/Kjunk/procs" procs-a01
 
-echo; echo "# 3. a leaf's own mode is asked for (not its first letter); a folder's own mode is not, only .aos/mode (seg. 60); owner, group only when written"
+echo; echo "# 3. a leaf's own x is asked for, no other bit (seg. 65); a folder's own mode is not, only .aos/mode (seg. 60); owner, group only when written"
 mkdir -p "$I/strict" && : > "$I/strict/secret" && chmod 600 "$I/strict/secret"   # strict/ is drwxr-xr-x, secret is -rw-------
 mkdir -p "$O/S" && : > "$O/S/secret"
-t 1 "$O/S" "$I/strict"
+t 0 "$O/S" "$I/strict"                                                      # interface 600, object 644: only x is asked for (seg. 65; was 1)
 chmod 600 "$O/S/secret"; t 0 "$O/S" "$I/strict"
 chmod 711 "$O/S"; t 0 "$O/S" "$I/strict"                                   # strict/ is drwxr-xr-x, S is drwx--x--x: a folder's own mode is not asked for
 chmod 700 "$I/strict"; t 0 "$O/S" "$I/strict"; chmod 755 "$I/strict"       # nor does it follow the umask of the interface's machine
@@ -92,6 +92,11 @@ printf '{"owner":"?"}\n' > "$I/root/x"; t 2 "$O/R" "$I/root"                    
 printf '{"mode":"??????????"}\n' > "$I/root/x"; t 2 "$O/R" "$I/root"                          # ? is no longer taken (mode: a)
 mkdir -p "$I/isfile/.aos" && printf '{"mode":"-aaaaaaaaa"}\n' > "$I/isfile/x" && echo 'daaaaaaaaa' > "$I/isfile/.aos/mode"
 mkdir -p "$O/RD/x"; t 1 "$O/RD" "$I/isfile"; t 0 "$O/R" "$I/isfile"
+mkdir -p "$I/leaf" "$O/L" && : > "$I/leaf/x" && chmod 600 "$I/leaf/x" && : > "$O/L/x"   # leaf 600 (a umask 077 clone), object 644
+t 0 "$O/L" "$I/leaf"; chmod 755 "$O/L/x"; t 0 "$O/L" "$I/leaf"           # the same on every machine; an object with more bits still fits
+chmod 700 "$I/leaf/x"; t 0 "$O/L" "$I/leaf"; t 1 "$O/R" "$I/leaf"          # a leaf with x asks for x (R/x is 644)
+printf '{"mode":"arw-------"}\n' > "$I/leaf/x"; chmod 600 "$I/leaf/x"; t 1 "$O/L" "$I/leaf"   # other bits: written in the first line
+chmod 600 "$O/L/x"; t 0 "$O/L" "$I/leaf"
 
 echo; echo "# 4. leaves: x first (no shell), then r; first line empty or one JSON object"
 t 0 "$O/K/procs/alice" proc-a01                                             # state is a #!/bin/sh program; exec is text with x (ENOEXEC -> read)
@@ -101,7 +106,7 @@ mkdir -p "$I/noperm" && : > "$I/noperm/x" && chmod 000 "$I/noperm/x"; t 2 "$O/R"
 mkdir -p "$I/wonly" && printf '{}\n' > "$I/wonly/x" && chmod 300 "$I/wonly/x"; t 2 "$O/R" "$I/wonly"
 t 2 "$O/R" bad/mode-short
 mkdir -p "$I/emptyline" "$I/braces" && printf '\nread it\n' > "$I/emptyline/x" && printf '{}\nread it\n' > "$I/braces/x"   # empty first line = {} (12-05 seg. 55)
-t 0 "$O/R" "$I/emptyline"; t 1 "$O/RD" "$I/emptyline"                    # RD/x is a folder: the leaf's own mode (rw-r--r--) is still asked for
+t 0 "$O/R" "$I/emptyline"; t 0 "$O/RD" "$I/emptyline"                    # RD/x is a folder: a leaf without x asks for nothing (seg. 65; was 1)
 same2() {  # same2 <object>: an empty first line and {} give the same exit and lines
   a=$("$F" "$1" "$I/emptyline" 2>&1; echo "-> $?"); b=$("$F" "$1" "$I/braces" 2>&1; echo "-> $?"); if [ "$a" = "$b" ]; then ok=$((ok+1)); echo "same  ${1#$W/} emptyline braces ($(echo "$b" | tail -1))"; else no=$((no+1)); echo "DIFF  ${1#$W/} emptyline braces"; fi; }
 same2 "$O/R"; same2 "$O/RD"
@@ -142,9 +147,10 @@ t 0 ../iface-modules-1205/fits fits-a01
 t 1 README.md fits-a01                                                # not runnable
 t 2 "$O/R" bad/slow; t 2 --wait=1 "$O/R" bad/slow                            # 5 s by default, 1 s when asked
 mkdir -p "$O/RX" && : > "$O/RX/x" && chmod 755 "$O/RX/x"
-t 0 --run=no "$O/RX" bad/slow; t 0 --run=no "$O/RX" bad/exit-1              # not run: the leaf only asks to be there, with its mode
+t 0 --run=no "$O/RX" bad/slow; t 0 --run=no "$O/RX" bad/exit-1              # not run: the leaf only asks to be there, with its own x
 t 1 --run=no "$O/R" bad/slow                                                # R/x has no x
 t 1 --run=no --wait=1 "$O/K/procs/alice" proc-a01                          # state is a program that prints its .aos: not run, its own x is asked for
+t 0 "$O/K700" kernel-a01; t 0 --run=no "$O/K700" kernel-a01                # exec: text with x, first line aaax; object 700: yes and no agree (seg. 65)
 t 2 --run=maybe "$O/R" bad/slow; t 2 --wait=0 "$O/R" bad/slow; t 2 --wait=x "$O/R" bad/slow
 
 echo; echo "$ok as wanted, $no not"; [ "$no" = 0 ]

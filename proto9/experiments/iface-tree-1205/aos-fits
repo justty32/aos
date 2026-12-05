@@ -3,14 +3,14 @@
 """usage: aos-fits [--run=yes|no] [--wait=SECONDS] OBJECT IFACE   -> 0 fits; 1 does not (one reason per line); 2 bad usage or a broken interface
        aos-fits --schema IFACE     print the interface put together as one JSON Schema (what the check uses)
 Options (the checker's own interface: iface/fits-a01.schema.json): --run=no does not run leaves that have x (such a
-leaf only asks to be there, with its mode); --wait=SECONDS is how long a leaf that is run may take (default 5).
+leaf only asks to be there, with its own x); --wait=SECONDS is how long a leaf that is run may take (default 5).
 IFACE: a folder, a .schema.json file, or any other file (a one-leaf interface). A bare name (no "/") is looked
 up next to this program: iface/<name>/ first, then iface/<name>.schema.json.
 A folder interface is turned into a JSON Schema first, then both kinds go the same way: put together and checked
 against the meta-schema (../iface-spec-1205/check.py), then measured against the object (../iface-spec-1205/fits.py).
 Folder rules: every member you can see must be there; .aos is the escape (.aos/.aos = the object's own .aos);
-a leaf's own mode is asked for too (not its first letter: a leaf only has to be there); a folder only asks for a
-folder (its permissions: only .aos/mode); owner and group only when written;
+a leaf's own x is asked for (only that bit: git keeps no other; the rest goes in its first line); a folder only
+asks for a folder (its permissions: only .aos/mode); owner and group only when written;
 .aos/{name,description,format,mode,owner,group} override that; .aos/required, .aos/additionalProperties,
 .aos/allOf, .aos/anyOf as in the spec; .aos/override is one name per line, stacked in order (later wins), the
 same as a $override array in a .schema.json. A leaf is run if it has x (no shell, no arguments,
@@ -30,8 +30,8 @@ AOS_TEXT = ("name", "description", "format", "mode", "owner", "group")
 OPT = {"run": "yes", "wait": 5.0}                                         # the checker's options, set from the command line
 
 
-def own(st):                                                               # what a leaf itself asks for: its mode, not the first letter (a folder: nothing)
-    return {"mode": "a" + stat.filemode(st.st_mode)[1:]}
+def own(st):                                                               # what a leaf itself asks for: only x (git keeps no other bit; seg. 65)
+    return {"mode": "aaaxaaaaaa" if st.st_mode & stat.S_IXUSR else "aaaaaaaaaa"}
 
 
 def text(p):
@@ -43,7 +43,7 @@ def text(p):
 def leaf_text(p):                                                         # x first, then r
     if not (os.access(p, os.R_OK) or os.access(p, os.X_OK)): raise Bad("%s: a leaf needs r or x" % p)
     if os.access(p, os.X_OK):
-        if OPT["run"] == "no": return ""                                  # not run: the leaf only asks to be there, with its mode
+        if OPT["run"] == "no": return ""                                  # not run: the leaf only asks to be there, with its own x
         try:
             pr = subprocess.Popen([os.path.abspath(p)], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                   stderr=subprocess.DEVNULL, cwd=os.path.dirname(os.path.abspath(p)), start_new_session=True)
