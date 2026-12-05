@@ -2,9 +2,10 @@
 # aos-kernel: the smallest aos kernel -- places exec (required), procs/ and procs_ctl (kill, add) in its folder; the roster holds only live procs, each with its obey.
 """usage: aos-kernel [dir]     (no dir: $AOS_SELF, which counts only if $AOS_NAME_PID is my PID)
 Places .aos/proc (unless a kernel that started me did), exec and procs_ctl (read-only copies of aos-kclient),
-procs/ (the roster) and .sock (how those two reach me). Each proc I start gets its own cgroup v2 under mine,
-so kill takes everything it started. No writable cgroup v2 (or $AOS_KERNEL_NO_CGROUP set, a test switch, not passed on):
-exec still works, procs_ctl kill refuses the procs I started (answers 1) and takes added ones as obey says.
+procs/ (the roster), ns (empty, read-only: procs started here see the world I see) and .sock (how those two
+reach me). Each proc I start gets its own cgroup v2 under mine, so kill takes everything it started.
+No writable cgroup v2 (or $AOS_KERNEL_NO_CGROUP set, a test switch, not passed on): exec still works,
+procs_ctl kill refuses the procs I started (answers 1) and takes added ones as obey says.
 SIGTERM/SIGINT: kill what I started, take down what I placed, exit 143 (obey is not asked then).
 obey (spec/obey.md): what procs_ctl kill may do to a proc -- stop (taken, does nothing yet), kill, tree (implies kill), none.
   procs_ctl add <name> <abs path> [word...]   none given: kill; tree: a kernel (procs/ and a runnable procs_ctl)
@@ -191,7 +192,7 @@ def stop(*_):
         kill(roster[name])
         gone(name)
     shutil.rmtree(PROCS, ignore_errors=True)
-    for p in ("exec", "procs_ctl", ".sock", ".aos/proc", ".aos", K):   # cwd is K
+    for p in ("exec", "procs_ctl", "ns", ".sock", ".aos/proc", ".aos", K):   # cwd is K
         with suppress(OSError):
             os.rmdir(p) if p in (".aos", K) else os.unlink(p)
     os._exit(143)
@@ -219,6 +220,9 @@ for p in ("exec", "procs_ctl"):
     shutil.copyfile(CLIENT, f"{p}.new")
     os.chmod(f"{p}.new", 0o555)                # read-only: `echo ... > K/procs_ctl` gets Permission denied
     os.replace(f"{p}.new", p)
+with open("ns.new", "w"):                      # DLC kernel-ns: one mount per line; empty = the same world as mine (I make no namespace)
+    os.chmod("ns.new", 0o444)
+os.replace("ns.new", "ns")
 lsock = socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
 lsock.bind(".sock")
 lsock.listen(64)

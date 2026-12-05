@@ -67,7 +67,7 @@ root kernel   ~/.aos/scratch/try-1205/root              py/aos-kernel（從殼�
 |---|---|---|---|
 | root kernel | `../../py/aos-kernel`（＋`aos_kernel_lib.py`） | 0（原樣） | 整支沿用；`try up` 從殼起它，記下 PID 在 `root.pid` |
 | 普通 kernel | `kernel` → `../../py/aos-kernel` 的連結 | 0 | 同一支；連結只是讓名冊那格叫 `kernel`（kernel 用檔名起名字）。不給資料夾時它用 `$AOS_SELF`＝root 開給它的那格 |
-| llm kernel | `llm-kernel` | 35 | `../../pi-sandbox/llm_kernel.py` 原樣；這支只把參數排好、`exec` 過去（同一個 PID，名冊那格的 `.aos/proc` 才對），擋非 gpt 的模型名 |
+| llm kernel | `llm-kernel` | 45 | `../../pi-sandbox/llm_kernel.py` 原樣；這支只把參數排好、`exec` 過去（同一個 PID，名冊那格的 `.aos/proc` 才對），擋非 gpt 的模型名；exec 前在那格寫一次 `state`（aos_name、aos_pid、models、limit、upstream）、擺 `ctl`（連回自己，一個字都不認，任何字回 2）【擬】，好合 DLC proc-state；用了幾次照舊看 `status` |
 | fsm agent | `fsm-agent`＋原始碼夾 `bob/` | 241 | 跟 `../../py/agent` 同一套臉：`say`、`ask`、`prompts`、`ctl` 直接連到 `../../py/agent-client`（同一個 socket 協定），`state`、`.aos/decl`、`.aos/.meta/call` 照舊；主迴圈換成照表跑 |
 | agent 的腦 | `llm-ask`（`bob/llm` 連到它） | 112 | 守 `py/agent` 的 llm 約定（`llm - TOOLS`，stdin 是對話 JSON），換成去問 llm kernel；工具一支一個 function、一個字串參數 `args`；人設另抄一份到第一句 user 話前面（見「已知的洞」） |
 | 起收與看樹 | `try` | 146 | — |
@@ -107,7 +107,7 @@ fail   (fail)   → idle         把「沒答案」交給他們
 
 ## aos-fits 量的結果
 
-`tests/run.sh` 第 1 節（量的程式是 `../iface-modules-1205/fits`，介面名字指那裡的 `iface/`）：
+使用者 12-05 傍晚「1.好。」＝iface-modules-1205 的 DLC 三塊都上。`tests/run.sh` 第 1 節（量的程式是 `../iface-modules-1205/fits`，介面名字指那裡的 `iface/`）：
 
 | 物件 | 介面 | 結果 |
 |---|---|---|
@@ -118,6 +118,9 @@ fail   (fail)   → idle         把「沒答案」交給他們
 | bob（跑起來的） | agent-release | 合 |
 | bob | `iface/fsm-agent.schema.json`【擬】 | 合 |
 | `bob/`（原始碼夾） | agent-src-demo | 合 |
+| root kernel、普通 kernel | DLC kernel-ns | 合（`py/aos-kernel` 傍晚起多擺一個空的唯讀 `ns`） |
+| llm kernel | DLC proc-state | 合（`llm-kernel` 傍晚起在那格多擺 `state` 與 `ctl`） |
+| bob | DLC proc-state、DLC agent-decl | 合（本來就合：`state` 有 `aos_name`、`aos_pid`；`.aos/decl` 是一個 JSON 物件的檔） |
 | 普通 kernel | llm-kernel | 不合（1）：沒有 `sock`、`status`、`.aos/decl`，照預期 |
 | llm kernel、bob | kernel-release | 不合：沒有 `exec`、`procs`、`procs_ctl`，照預期 |
 
@@ -128,9 +131,9 @@ fail   (fail)   → idle         把「沒答案」交給他們
 
 ## 測試
 
-`tests/run.sh > tests/out.txt 2>&1`：fake 全自動，**49 項照預期**，約 6 秒（fake 腦每次停 0.5 秒）；`tests/run.sh --real` 多一節真模型（兩個問題、最多 5 次請求），**55 項照預期**（`tests/out.txt` 是 `--real` 那次）。暫存在 `~/.aos/scratch/try-1205/test-*`，跑完刪掉；開頭 unset 所有 `AOS_*`。每次都核對：行程（記下的 PID 都不在）、cgroup（root kernel 開的 `aos-<PID>-*` 不剩）、資料夾。`proto9/py/tests/run.sh` 回爐後重跑 **89 項照預期**。
+`tests/run.sh > tests/out.txt 2>&1`：fake 全自動，**58 項照預期**，約 6 秒（fake 腦每次停 0.5 秒）；`tests/run.sh --real` 多一節真模型（兩個問題、最多 5 次請求），**64 項照預期**（`tests/out.txt` 是 `--real` 那次）。暫存在 `~/.aos/scratch/try-1205/test-*`，跑完刪掉；開頭 unset 所有 `AOS_*`。每次都核對：行程（記下的 PID 都不在）、cgroup（root kernel 開的 `aos-<PID>-*` 不剩）、資料夾。`proto9/py/tests/run.sh` 加 DLC 4 項後 **93 項照預期**。
 
-測了：起整套與兩層名冊、10 項 aos-fits、ask 經 llm kernel 叫工具再回答、`trail` 換格、ledger 兩筆、say 之後 0.3 秒是 `stage: think`、now 工具的輸出進了對話、ask 不給話在終端機上馬上回 2（用 `script` 給它一個假終端機）、`echo hi | say`、ctl 不給字列出認得的字、ctl 不認得的字退 2、kill 名冊上沒有的名字回 0、kill bob 那格與行程都不見、再起 bob 後殺普通 kernel 底下一起收、壞表起不來、路徑格會跑、`ctl stop`、`try down` 收掉 llm kernel 與 root；`--real` 多問「你是誰？」要答出 bob。
+測了：起整套與兩層名冊、15 項 aos-fits（含 DLC 5 項）、llm kernel 的 `state`／`ctl`、ask 經 llm kernel 叫工具再回答、`trail` 換格、ledger 兩筆、say 之後 0.3 秒是 `stage: think`、now 工具的輸出進了對話、ask 不給話在終端機上馬上回 2（用 `script` 給它一個假終端機）、`echo hi | say`、ctl 不給字列出認得的字、ctl 不認得的字退 2、kill 名冊上沒有的名字回 0、kill bob 那格與行程都不見、再起 bob 後殺普通 kernel 底下一起收、壞表起不來、路徑格會跑、`ctl stop`、`try down` 收掉 llm kernel 與 root；`--real` 多問「你是誰？」要答出 bob。
 
 ## 真模型實跑（家機，12-05 下午與傍晚）
 
@@ -140,7 +143,7 @@ fail   (fail)   → idle         把「沒答案」交給他們
 - 「What time is it? Use the now tool.」→ 叫 `now()`，答「It’s 2026-12-05 16:43:56 CST.」；兩次請求。
 - 「你是誰？」→ 回爐前答「我是 Codex…」，回爐後答「我是 bob，一个 aos try-1205 小代理。」（見「已知的洞」）。
 - `--limit 1` 問 upper 那句：第二次請求被 llm kernel 擋（429），`ask` 回 1、印 `(no answer: the model failed, exit 7: llm-ask: llm kernel answered 429: … request budget used up (1 of 1))`，`trail` 走 `think tool think fail idle`。
-- 總共：第一輪 8 次，回爐 15 次（查 Codex 直接打 LiteLLM 4 次、`--real` 測試兩次共 6 次、照試法走一遍 4 次、上限 1 次）。
+- 總共：第一輪 8 次，回爐 18 次（查 Codex 直接打 LiteLLM 4 次、`--real` 測試三次共 9 次、照試法走一遍 4 次、上限 1 次）。
 
 ## 已知的洞
 

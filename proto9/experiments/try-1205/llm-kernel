@@ -6,12 +6,18 @@ budget.json and ledger.jsonl (one line per request). Defaults: --model chatgpt-g
 --limit 20, --upstream http://127.0.0.1:4000/v1. --fake: answer from fake-script.json, never call the model;
 each question gets its own script, each answer waits --fake-delay seconds first (default 0.5, so you can see it think).
 Only gpt models are taken (not claude, codex, terra).
+Also puts state (aos_name, aos_pid, models, limit, upstream; written once) and ctl (a link back to this program,
+which knows no word: any word = exit 2), so the slot fits DLC proc-state too. Uses so far: status.
 """
 import argparse, os, sys
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 LK = os.path.normpath(f"{HERE}/../../pi-sandbox/llm_kernel.py")
 
+if os.path.basename(sys.argv[0]) == "ctl":   # P/ctl -> this program
+    print(f"ctl: unknown word {sys.argv[1]!r}" if sys.argv[1:] else "usage: ctl WORD",
+          "(known: none; this llm kernel takes no words)", file=sys.stderr)
+    sys.exit(2)
 ap = argparse.ArgumentParser(prog="llm-kernel", usage=__doc__.splitlines()[0][7:])
 ap.add_argument("--fake", action="store_true")
 ap.add_argument("--fake-delay", default="0.5")
@@ -31,5 +37,10 @@ argv = [sys.executable, LK, "--dir", P, "--upstream", a.upstream, "--model", a.m
 if a.fake:
     argv += ["--fake", "--fake-script", f"{HERE}/fake-script.json"]
     os.environ.update(FAKE_BRAIN_DELAY=a.fake_delay, FAKE_BRAIN_TURN="last")   # read by pi-sandbox/fake_brain.py
+with open(f"{P}/.state.new", "w") as f:
+    f.write(f"aos_name: {os.environ.get('AOS_NAME', 'llm-kernel')}\naos_pid: {os.getpid()}\nmodels: {a.model}\n"
+            f"limit: {a.limit}\nupstream: {'fake' if a.fake else a.upstream}\n")
+os.replace(f"{P}/.state.new", f"{P}/state")
+os.symlink(os.path.realpath(__file__), f"{P}/ctl")
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 os.execv(sys.executable, argv)                 # same PID: the slot's .aos/proc stays right

@@ -66,6 +66,10 @@ fits "$K/procs/alice" agent-test 0
 fits "$K/procs/alice" proc-release 0
 fits "$K/procs/alice" agent-release 0
 fits "$K" kernel-release 0
+fits "$K" kernel-ns 0                       # DLC: K/ns, empty = procs see the kernel's own world
+fits "$K/procs/alice" proc-state 0          # DLC: state has aos_name, aos_pid (content not measured)
+fits "$K/procs/alice" agent-decl 0          # DLC: .aos/decl is a readable file (one JSON object)
+check "K/ns is empty and read-only" 0 sh -c "[ ! -s '$K/ns' ] && [ -r '$K/ns' ] && [ ! -w '$K/ns' ]"
 fits "$K/procs/sleep" proc-test 1
 fits "$PY/alice" agent-test 1               # a source folder is not running
 echo "## ctl: no word is required; a word it does not know = exit 2 and one line on stderr"

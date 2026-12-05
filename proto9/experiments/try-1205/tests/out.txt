@@ -21,7 +21,7 @@ $ ls R/procs/kernel/procs
   bob
   -> 0
 
-# 1. aos-fits: kernels against kernel-release, the llm kernel against proc-demo and the draft llm-kernel, bob against agent-release and the draft fsm-agent
+# 1. aos-fits: kernels against kernel-release and DLC kernel-ns, the llm kernel against proc-demo and the draft llm-kernel, bob against agent-release and the draft fsm-agent
 $ fits root kernel-release
   -> 0
 $ fits root/procs/kernel kernel-release
@@ -35,6 +35,31 @@ $ fits root/procs/kernel/procs/bob agent-release
 $ fits root/procs/kernel/procs/bob iface/fsm-agent.schema.json
   -> 0
 $ fits bob agent-src-demo
+  -> 0
+## DLC: kernel-ns (K/ns), proc-state (state with aos_name, aos_pid), agent-decl (.aos/decl a readable file, one JSON object)
+$ fits root kernel-ns
+  -> 0
+$ fits root/procs/kernel kernel-ns
+  -> 0
+$ fits root/procs/llm-kernel proc-state
+  -> 0
+$ fits root/procs/kernel/procs/bob proc-state
+  -> 0
+$ fits root/procs/kernel/procs/bob agent-decl
+  -> 0
+$ R/ns is empty (procs here see the kernel's own world)
+  -> 0
+$ llm kernel state
+  aos_name: llm-kernel
+  aos_pid: N
+  models: chatgpt-gpt-6-luna-nothink
+  limit: 20
+  upstream: fake
+  -> 0
+$ llm kernel ctl frob (it knows no word)
+  ctl: unknown word 'frob' (known: none; this llm kernel takes no words)
+  -> 2
+$ bob's .aos/decl is one JSON object
   -> 0
 $ fits root/procs/kernel iface/llm-kernel.schema.json
   root/procs/kernel/sock: missing
@@ -149,7 +174,7 @@ $ root folder is gone
   -> 1
 $ root kernel and llm kernel processes are gone
   -> 0
-$ no aos-565560-* cgroup left
+$ no aos-572728-* cgroup left
   -> 0
 $ try ls (not up)
   try: not up at root
@@ -171,7 +196,7 @@ $ trail
   trail: idle think tool think answer idle
   -> 0
 $ bob/ask '你是誰？' (real; the route adds Codex instructions, the role in the first user message should win)
-  我是 bob，一个小型 AI 助手。
+  我是 bob，一个简短回答的 AI 助手。
   -> 0
 $ llm kernel status
   requests_used: 3
@@ -183,4 +208,4 @@ $ try down
   down: root kernel (PID N) stopped; root is gone
   -> 0
 
-== 55 as wanted, 0 not
+== 64 as wanted, 0 not

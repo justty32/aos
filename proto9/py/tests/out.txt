@@ -3,6 +3,7 @@ $ ls -A K K/procs K/procs/alice
   K:
   .aos
   exec
+  ns
   procs
   procs_ctl
   .sock
@@ -95,6 +96,14 @@ $ fits K/procs/alice proc-release
 $ fits K/procs/alice agent-release
   -> 0
 $ fits K kernel-release
+  -> 0
+$ fits K kernel-ns
+  -> 0
+$ fits K/procs/alice proc-state
+  -> 0
+$ fits K/procs/alice agent-decl
+  -> 0
+$ K/ns is empty and read-only
   -> 0
 $ fits K/procs/sleep proc-test
   K/procs/sleep/ctl: missing
@@ -284,4 +293,4 @@ $ test ! -e K   (the kernel took its folder down)
   agent[PID] T ctl stop
   agent[PID] T stopped (ctl stop)
 
-89 as wanted, 0 not
+93 as wanted, 0 not

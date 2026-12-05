@@ -35,7 +35,7 @@ check "ls R/procs" 0 ls "$R/procs"
 check "ls R/procs/kernel/procs" 0 ls "$K/procs"
 RP=$(cat "$W/root.pid"); KP=$(pid_of "$K"); LP=$(pid_of "$L"); BP=$(pid_of "$A")
 
-echo; echo "# 1. aos-fits: kernels against kernel-release, the llm kernel against proc-demo and the draft llm-kernel, bob against agent-release and the draft fsm-agent"
+echo; echo "# 1. aos-fits: kernels against kernel-release and DLC kernel-ns, the llm kernel against proc-demo and the draft llm-kernel, bob against agent-release and the draft fsm-agent"
 fits "$R" kernel-release 0
 fits "$K" kernel-release 0
 fits "$L" proc-demo 0
@@ -43,6 +43,16 @@ fits "$L" "$T/iface/llm-kernel.schema.json" 0
 fits "$A" agent-release 0
 fits "$A" "$T/iface/fsm-agent.schema.json" 0
 fits "$T/bob" agent-src-demo 0
+echo "## DLC: kernel-ns (K/ns), proc-state (state with aos_name, aos_pid), agent-decl (.aos/decl a readable file, one JSON object)"
+fits "$R" kernel-ns 0
+fits "$K" kernel-ns 0
+fits "$L" proc-state 0
+fits "$A" proc-state 0
+fits "$A" agent-decl 0
+check "R/ns is empty (procs here see the kernel's own world)" 0 sh -c "[ ! -s '$R/ns' ] && [ -r '$R/ns' ]"
+check "llm kernel state" 0 sh -c "sed 's/^aos_pid: .*/aos_pid: N/' '$L/state'"
+check "llm kernel ctl frob (it knows no word)" 2 "$L/ctl" frob
+check "bob's .aos/decl is one JSON object" 0 python3 -c "import json,sys; assert isinstance(json.load(open(sys.argv[1])), dict)" "$A/.aos/decl"
 fits "$K" "$T/iface/llm-kernel.schema.json" 1
 fits "$L" kernel-release 1
 fits "$A" kernel-release 1
