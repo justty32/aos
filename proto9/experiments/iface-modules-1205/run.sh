@@ -1,5 +1,5 @@
 #!/bin/bash
-# run.sh (v2): measure built and real objects against the nine stage modules in iface/ (demo, test, release) with the fifth-version aos-fits. usage: ./run.sh > out.txt 2>&1
+# run.sh (v3): measure built and real objects against the modules in iface/ (demo, test, release, DLC) with the fifth-version aos-fits. usage: ./run.sh > out.txt 2>&1
 cd "$(dirname "$0")" || exit 2
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
 export PYTHONDONTWRITEBYTECODE=1
@@ -65,17 +65,23 @@ printf '{"$override": ["%s", "%s"], ".aos": {"name": "kernel", "description": "m
 t 1 "$O/K" "$I/klive.schema.json"
 
 echo; echo "# 3. built objects against the release modules (aos-fits sees names and modes only, not what the files say)"
-t 0 "$O/KR" kernel-release
-t 1 "$O/K" kernel-release
-t 1 "$O/KRnor" kernel-release
+t 0 "$O/K" kernel-release
+t 1 "$O/Kmin" kernel-release
 t 0 "$O/P" proc-release
 t 1 "$O/K/procs/a" proc-release
-t 0 "$O/A" agent-test
 t 0 "$O/A" agent-release
-t 0 "$O/Adir" agent-test
-t 1 "$O/Adir" agent-release
+t 0 "$O/Adir" agent-release
 
-echo; echo "# 4. real objects: kernel-first-1204 root kernel, a sleep, its good-proc and agent-first-1204 alice started in it"
+echo; echo "# 4. built objects against the DLC modules (what release no longer asks for)"
+t 0 "$O/KR" kernel-ns
+t 1 "$O/K" kernel-ns
+t 1 "$O/KRnor" kernel-ns
+t 0 "$O/P" proc-state
+t 1 "$O/K/procs/a" proc-state
+t 0 "$O/A" agent-decl
+t 1 "$O/Adir" agent-decl
+
+echo; echo "# 5. real objects: kernel-first-1204 root kernel, a sleep, its good-proc and agent-first-1204 alice started in it"
 R=$W/R
 "$KF/aos-kernel" "$R" 2>"$W/kernel.log" & KP=$!; PIDS+=("$KP")
 for i in $(seq 50); do [ -e "$R/exec" ] && break; sleep 0.1; done
@@ -94,12 +100,15 @@ t 0 "$AF/alice" agent-src-demo
 t 1 "$AF/alice" agent-demo
 t 1 "$KF/samples/agent" agent-src-demo
 echo "## release"
-t 1 "$R" kernel-release
+t 0 "$R" kernel-release
 t 1 "$R/procs/sleep" proc-release
 t 1 "$R/procs/good-proc" proc-test
 t 1 "$R/procs/good-proc" proc-release
 t 1 "$R/procs/alice" agent-release
-echo "## shown, not measured: what state says (release wants aos_name and aos_pid lines); a number value turned into N"
+echo "## DLC"
+t 1 "$R" kernel-ns
+t 1 "$R/procs/alice" agent-decl
+echo "## shown, not measured: what state says (DLC proc-state wants aos_name and aos_pid lines); a number value turned into N"
 for p in good-proc alice; do echo "\$ cat R/procs/$p/state"; sed 's/: [0-9][0-9]*$/: N/; s/^/  /' "$R/procs/$p/state"; done
 "$R/procs_ctl" kill sleep; "$R/procs_ctl" kill alice; "$R/procs_ctl" kill good-proc
 kill "$KP"; wait 2>/dev/null; PIDS=()

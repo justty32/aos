@@ -1,0 +1,7 @@
+{
+  "$override": "kernel-release.schema.json",
+  ".aos": { "description": "DLC: kernel-release plus ns (read): the world a proc started here sees. Content not measured by aos-fits." },
+  "properties": {
+    "ns": { ".aos": { "mode": "?r????????", "description": "one mount per line, as aos-daemon's procs/<name>/ns; an empty file = the same world as the kernel's own." } }
+  }
+}

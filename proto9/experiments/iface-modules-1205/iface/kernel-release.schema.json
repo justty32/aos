@@ -1,7 +1,4 @@
 {
   "$override": "kernel-demo.schema.json",
-  ".aos": { "description": "release: kernel-demo plus ns (read): the world a proc started here sees. Content not measured by aos-fits." },
-  "properties": {
-    "ns": { ".aos": { "mode": "?r????????", "description": "one mount per line, as aos-daemon's procs/<name>/ns; an empty file = the same world as the kernel's own." } }
-  }
+  ".aos": { "description": "release: same as kernel-demo; nothing added. The namespace (ns) is not required here: it is DLC kernel-ns." }
 }

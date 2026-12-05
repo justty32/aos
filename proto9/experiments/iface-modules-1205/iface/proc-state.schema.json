@@ -1,0 +1,7 @@
+{
+  "$override": "proc-release.schema.json",
+  ".aos": { "description": "DLC: proc-release plus fixed lines in state: at least aos_name (its name) and aos_pid (the PID that answers). Content not measured by aos-fits." },
+  "properties": {
+    "state": { ".aos": { "description": "one \"name: value\" per line; must have aos_name and aos_pid; other lines are the proc's own." } }
+  }
+}

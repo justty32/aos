@@ -1,5 +1,4 @@
 {
   "$override": ["agent-test.schema.json", "proc-release.schema.json"],
-  ".aos": { "name": "agent", "description": "release: agent-test plus the content of proc-release (state, ctl), and .aos/decl is a readable file holding one JSON object (keys not fixed yet). Content not measured by aos-fits." },
-  "properties": { ".aos": { "properties": { "decl": { ".aos": { "mode": "-r????????", "description": "one JSON object: a declaration of this agent, like a .h file; which keys is not fixed yet." } } } } }
+  ".aos": { "name": "agent", "description": "release: agent-test plus the content of proc-release (state, ctl). .aos/decl only has to be there; its format is DLC agent-decl. Content not measured by aos-fits." }
 }
