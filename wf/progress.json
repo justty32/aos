@@ -129,29 +129,6 @@
       ],
       "since": "2026-11-17"
     },
-    "pages-trial-1116": {
-      "title": "GitHub Pages 試上線版的剩項（11-16 晚換新頁）",
-      "status": "open",
-      "flow": "",
-      "what": "使用者給桌面「aos · 新時代的軟體技術棧.html」（11-14 另存網頁），首頁＋docs/zh 14 個子頁上線，試上線版（使用者「先不要用正式版，不要讓搜索引擎收錄」：每頁 noindex、草稿條保留；9211e9c58、69dd79ea2、d5f47c890）。正式發佈時要做：拿掉 noindex 與草稿條、首頁原始碼註解「quotes not yet confirmed」、子頁「草稿入口」字樣、zh/examples 與 zh/reference 沒有入口、repo 無 LICENSE（small-questions 原本的「Pages 正式發佈：拿 noindex、補 LICENSE」11-18 晚併進這條；11-18 查 `docs/index.html` 等仍有 noindex、repo 根沒有 LICENSE）；其他段互動只看了 03。另：使用者放的 proto8/templates/tests/kits/_index.json 一直沒進 git（commit-request 當生成物不收、生成器又不產它）。家機裸開 Claude Code 掛了 aos MCP（local scope，~/.cache/aos-mcp-repo/，12 支唯讀工具）",
-      "next": "使用者 11-25「LICENSE用MIT，引言算確認了」「b。清掉」「留著」：kb 交 f3254c577（拿 noindex／草稿條、補範例／參考入口、MIT LICENSE）、587fa9c3b（LICENSE-docs CC BY 4.0 只 docs/、README 授權節、首頁 copy 註解清）、aad6a2054（子頁 copy 註解與 user 時間記號清）；圖 1 嵌套層留著。剩 16:55 push（使用者授權「今天四點五十五push」，鐘 push-1655）——推了就上線，上線後確認 Pages 頁面可開、刪這條。",
-      "see": [
-        "[首頁](../docs/index.html)"
-      ],
-      "since": "2026-11-16"
-    },
-    "eca-lab-1118": {
-      "title": "eca-claude 小試驗教學 13～19（eca-lab-1118，沒做完）",
-      "status": "open",
-      "flow": "",
-      "what": "15、16、18 寫完、13、14、17、19 被關機打斷沒檔（18 連到 17 是斷的）；目錄 README 的「共同準備」與 01～03 內文還寫 aos-tree-start（11-18 已拿掉）。沒交，改動留在家機工作樹＋交接夾 eca-lab-1118-未交.patch。使用者說 claude 額度不用省（haiku）、之後還會追加題目",
-      "next": "重派 13/14、17、19",
-      "see": [
-        "[交接](../proto8/thinking/2026-11/18/交接-各線/eca-lab-1118.md)",
-        "[交接-各線](../proto8/thinking/2026-11/18/交接-各線/README.md)"
-      ],
-      "since": "2026-11-18"
-    },
     "aos-compile": {
       "title": "編譯與 Python 庫：等使用者親手試（併 aos-pylib、aos-compile-base、aos-gdb-1120）",
       "status": "等使用者",
@@ -240,18 +217,6 @@
       ],
       "since": "2026-11-19"
     },
-    "aos-init-kernel": {
-      "title": "初始 kernel：llm 件＋權限沙箱件、都可選（調查＋發想）",
-      "status": "等使用者",
-      "flow": "",
-      "what": "11-20 線 aos-init-kernel-1120 盤點完：今天灌 kernel 只灌 llm kernel，會想的 agent 都要它；權限件今天不存在於灌 kernel 這一步，相關東西散在 daemon 本體、站範本、agent 與工具；攤了四種切法與八題待裁。使用者 11-20 用選項框答完八題（06-使用者已答）並說「開工吧」；線 aos-kinit-tpl-1120 已交：文件寫成「初始 kernel＝最小核心＋llm 件＋權限件，另有一串可選件（待定）」；起手範本 start-api 的 llm kernel 改成掛在根上一列 llm/、加一份選裝不開的權限站 perm/（ann 的 .env 留一行註解）；重建步驟單跟著改；假腦實跑兩種都通",
-      "next": "一串可選件有哪些、怎麼裝：待定；鐘與清道夫程式上刪不掉沒做；P4 只寫明沒修。原本的「家裡那台重建照新的 start-api 與重建步驟單」被 11-22 決定 D 與線 6 搬家蓋過（家機改住 `_stack`、`~/aos-home` 只裝 llm kernel，74e6370d1），不做",
-      "see": [
-        "[README](../proto8/thinking/2026-11/20/aos-init-kernel-1120/README.md)",
-        "[施工紀錄 aos-kinit-tpl-1120](../proto8/thinking/2026-11/20/aos-kinit-tpl-1120.md)"
-      ],
-      "since": "2026-11-20"
-    },
     "aos-hook-iface": {
       "title": "hook 點的介面：剩看替你做的選擇與 gdb 岔路",
       "status": "open",
@@ -312,18 +277,6 @@
       ],
       "since": "2026-11-20"
     },
-    "agent-fsm-py-folder": {
-      "title": "agent 定義夾的 .py 收進 py/ 子夾、重新規劃架構",
-      "status": "暫停",
-      "flow": "",
-      "what": "使用者 11-20 晚：「~/aos-home/agents/ann裏面，那些.py，每個都好幾百行，一大堆注解……是否可以收縮成ann/py/...，然後重新規劃架構，讓以後比較好維護？這個先記下來。」現況：agent-fsm 範本逐字抄本，8 支 1825 行（wait 644、idle 330、compact 260、brain 258、act 233＋三支小的），跟設定檔平放；沒派線。11-20 晚他又說擔心格程式太複雜、可能要重構；頂層問要不要往「格程式變薄、共用的收進 AOS_HOME」走，他答：「明天再說，甚至可能延後。反正程式能跑就別動他」",
-      "next": "不排；能跑就不動，等使用者自己提",
-      "see": [
-        "[agent-fsm-py-收進子夾-1120](../proto8/thinking/2026-11/20/agent-fsm-py-收進子夾-1120.md)",
-        "[aos-home-瀏覽筆記-1120 第 11 則](../proto8/thinking/2026-11/20/aos-home-瀏覽筆記-1120.md)"
-      ],
-      "since": "2026-11-20"
-    },
     "kb-md-leftovers": {
       "title": "知識庫換 md 後沒跟上的條文",
       "status": "open",
@@ -369,17 +322,6 @@
       ],
       "since": "2026-11-22"
     },
-    "company-wsl-1123-verify": {
-      "title": "公司 WSL 11-23 重建後沒驗到的：真模型端點、第二帳號的 claude",
-      "status": "open",
-      "flow": "",
-      "what": "LiteLLM 用使用者自己開的 ~/repo/llm_proxy 根那套（1.87.5、不用 key），行程在，但 11-23 幾次唯讀看 4000 埠都沒在聽，真模型端點沒驗。repo aos 的根帶 CLAUDE_CONFIG_DIR=~/.claude-alt，eca-aos 掛著但沒開過畫面、沒問過話，真的 claude 與第二帳號沒走過一輪。~/aos-home 改成一棵樹由線 two-trees-1123 做",
-      "next": "使用者起樹後：看 4000 埠在不在聽、開 eca-aos 畫面（帶同一個 CLAUDE_CONFIG_DIR）問一句",
-      "see": [
-        "[公司WSL重建與stack改名-1123](../proto8/thinking/2026-11/23/公司WSL重建與stack改名-1123.md)"
-      ],
-      "since": "2026-11-23"
-    },
     "sol-high-pack": {
       "title": "端點包 sol-high 對不上：kits 寫 sol-high，llm kernel 範本 11-21 起是 sol 加 reasoning_effort",
       "status": "open",
@@ -403,30 +345,6 @@
       ],
       "since": "2026-11-23"
     },
-    "findings-1123": {
-      "title": "11-23 查出、還沒修的 aos 問題（等派位子或等使用者）",
-      "status": "open",
-      "flow": "",
-      "what": "11-23 查出的 aos 問題，當天修掉的：gpt 腦把選填參數當必填（llm_http 補 strict:false，a30197e52）；json_search 的 key:\"\" 報錯（733a5fecc）；ws_write 經 aos-tools 擋得到自己的 stack 與定義夾（8e14a5e38、9ce053bfa）；ctl state 的 resources 行分清每行程上限與整隻用量（a69d96ae7）；mem_mb 的提醒（4226bd3a5）；09-份額的 systemd 句（259e8afa9）；self_llm、self_system 不算任意執行（0093988b0）；配給包說太強的句子與 CONVENTION 連結。公司機 11-23 共裝了四次 install.py（最後一次 16:30），**家機 pull 後要自己跑一次**。還開著的：① 全面改成 strict 格式——使用者「不要做嚴格」，不做；tool_io 把空字串當沒給——core 判斷先不做。② 其他九支標 arbitrary_exec: true 的工具沒審。③ mine_arena 第二輪提的六題（最小定義模板、取消與 scope 的 helper、任務級資源入口、沙箱配 Chromium、隔離等級、寄件人與工具版本驗證）：事實已回，要不要做等使用者來談。④ 沒有涵蓋整棵樹的組織文件；樹上有三隻同名的 main（mine_arena、mine_paper、mine_mecha）加 guanyu/forum/main。⑤ 斷連結：AGENTS.md:3 與 user/01:50 指到 repo 根已不在的 archive/，aos-teams.md 與 07 檔頭寫「本夾 archive/」也不在（打雜工 eca-aos-sol-2 查的），怎麼修已問使用者、還沒答。",
-      "next": "家機 install.py 已跑（11-23 20:37）。② arbitrary_exec 已改（使用者 11-23 晚「可以」）：fork、screen_linger 改 false，agent_def、measure、review_round、promote 改 true（d20cc7d34），C-22 補「只算直接執行、不算經由寫檔」（19d8ef838），家機已 install.py；剩 templates/reviewer/tools.json 第 1 行等三分切完（記在 org-template-1123）；codex、mcp_tool 看不準、不動。③ 方向已定，移到 progress `mine-arena-dir-1123`。⑤ 斷連結：使用者 11-23 晚「先去把連結拿掉」，b51f8745c、36f8984a4、b1cf2f60c 改了 AGENTS.md、user/01、refactor／advices README、py/docs/03、根 README、impl_cpp/README、session_logs 描述；aos-teams.md 與 07 檔頭的「本夾 archive/」是純文字、還沒改",
-      "see": [
-        "[eca-aos 筆記](ws/eca-aos/notes.md)",
-        "[wf/org](org/README.md)"
-      ],
-      "since": "2026-11-23"
-    },
-    "org-template-1123": {
-      "title": "org 範本與 templates 分層（使用者 11-23 要的）",
-      "status": "open",
-      "flow": "",
-      "what": "使用者 11-23「wf/org這塊，去看看…去總結一下，弄進template。template這邊你看看，是不是考慮把它分成templates/agents, templates/kernels, templates/orgs」。規劃夾已交（272845ad2）。他答五題「1.c,2.a,3.a,4.a,5.a」、追問四件「1.a,2.a,3.a,4.可以，明天早上切」：(一) org 範本：一副骨架加 CHOICES.md、不附定義、英文、現有 org 不改——範本位子在做 proto8/templates/orgs/（不搬舊夾）。(二) templates 分成六類 agents／kernels／orgs／daemons／starts／tools（kits 放 agents 底下），agent_def new 照收光名字，並把 agent-fsm 執行期用的格程式與 hook 宣告搬進 lib/。**不能在工作樹裡邊做邊交**（工作樹就是活樹的 AOS_HOME，一搬就斷），要在乾淨複本做成補丁、停樹後一次套上。**切換在 11-24 早上，使用者說停才做**。盤點（11-23 16:34）：整棵樹表上指 proto8/templates/ 的有 13 列（repo 這棵 4、eca_main、mine_arena/main、guanyu 底下 5、mine_paper/main、mine_mecha/main），專案自己的定義夾另有 8 份要逐份看。fable 在寫施工設計（規劃夾 06）。",
-      "next": "org 範本已交（fd871a355、284f5e5ec、8236c07f2）；施工設計 06 已交（7fe875cfa）。06 的三題：使用者 11-23 晚在家機答「那三題都按照推薦」——① a 13 列只改路徑、② a 別專案 6 份定義由切換腳本直接改字（留備份、不替它們 commit）；③ 家機的 main 推薦 b，他答「Hmmm，可以」——b：他開一個樹外的 Claude Code 視窗照 06e 代打，每一步等他點頭。**11-23 晚家機改成今晚先備**（使用者「好」）：家機的 main 派兩隻 opus 在家機 ~/.aos/scratch/tri-split-1123/ 做補丁（線 tri-split-1123）與改表腳本＋暫存樹預演（線 tri-split-1123-table），成果交進規劃夾 06-switch/。→ 要 push（還沒授權）→ 11-24 早上公司：pull → 在新 main 上重跑 split.py、接上手改層、看測試 → 使用者說停 → 開樹外視窗切換（每步要他本人授權）→ push 後家機也照 06f「家機照做」停樹、pull、跑 stack_paths.py（家機的 repo-aos/main 也是直接掛 templates/eca-claude）。切完另做：templates/reviewer/tools.json 第 1 行「without arbitrary execution tools」改掉（使用者 11-23 晚「可以」，arbitrary_exec 審查的尾巴，見 findings-1123 ②）。**06-switch 已交**（69509c2fc 補丁材料：split.py、moves.tsv、H1～H6、測試腳本、README 與 01～03；e6241c047 stack_paths.py＋rehearsal.md；489aa0c81 連結），全套新紅 0、預演交件 DONE DryRun、暫存樹改表與退回都過。使用者 11-23 晚答 03-還沒解的問題「1.可以」：多改的 docs/zh/*.html 與 wf/ws 兩份提案留著；CONVENTION P-27 等句子切完再派 opus 逐句看、改法帶給他；交件的 --rm（214 個舊路徑）由他開的樹外視窗打，被擋就他本人打；不寫 switch.sh，照 README 打。明早注意：H5 也改 index_gen_desc.json，今晚 e6241c047 又改過，git am 起衝突就 -3 或手合。使用者「2.好」：11-23 晚 push 一次",
-      "see": [
-        "[規劃夾](../proto8/thinking/2026-11/23/org範本與templates分層-1123/README.md)",
-        "[eca-aos 筆記](ws/eca-aos/notes.md)"
-      ],
-      "since": "2026-11-23"
-    },
     "mine-arena-dir-1123": {
       "title": "mine_arena 六題的方向（使用者 11-23 晚定）＋回它一封 DONE",
       "status": "open",
@@ -437,17 +355,6 @@
         "[eca-aos 筆記 mine_arena 兩封信](ws/eca-aos/notes.md)"
       ],
       "since": "2026-11-23"
-    },
-    "eca-main-obs-1124": {
-      "title": "eca_main 11-24 回報的 aos 問題六點（llm 通道、閒置輪詢 CPU、殘留 stack、遞迴 ls、連線逾時、WSL_INTEROP）",
-      "status": "open",
-      "flow": "",
-      "what": "信 01795484557450263667.853643.518765＋補充 01795484607007336637.861953.523507；已回 DONE（01795485122706629005.942821.573447）附判斷。查證：reserved 從 slots 扣（llm_rules.py:489-492），範本預設 2＋{high:1}；agent-fsm 每圈起 aos-fsm＋python3、閒著也起、aos-loop 不接 poke 無退避；subagent rm 留 stack 是本意但沒標記檔；遞迴 ls 已有 aos-comm board ls --deep（知識庫沒寫）；llm_http connect_timeout_s 預設 10、可設；repo 沒提 WSL_INTEROP。",
-      "next": "11-25 對過：① 範本 slots 4／reserved {high:1} 早在 cb24a2594；知識庫那半 6f7f32352、2d262f921，11-25 kb 補缺 c74a56b41；③ 已刪。剩 core 那三件要查做了沒：aos-llm ls／窗檔加總格保留格在飛排隊、rm 留 stack 寫標記或列出表外 stack（kb 說已有 aos-daemon-ctl leftovers）、ctl ls --deep（知識庫已寫有）。查完回 eca_main。",
-      "see": [
-        "[eca-aos 筆記](ws/eca-aos/notes.md)"
-      ],
-      "since": "2026-11-24"
     },
     "idle-polling": {
       "title": "開發重點：閒置的 agent 照樣每圈起行程、吃 CPU（使用者 11-24 定為接下來一段時間的開發重點）",
@@ -466,17 +373,6 @@
       "flow": "",
       "what": "信 01795485983983422703.1049418.653198（留底在 eca-aos stack 的 mailbox/archive/），回信寄 /home/guanyu/aos-home/.stack/procs/guanyu/procs/ops/mailbox；它說讀過就好，採用哪條或覺得第 1、2 條不該改時回 DONE。建議改：① fsm 腦連不上端點時 cooldown 最長 900 秒、端點恢復也不提早接回（11-24 等了 32 分鐘；依據 templates/agent-fsm/wait.py、py/aos/agentlib/cooldown.py）——選項：connect refused／timeout 的上限低一點、cooldown 中便宜地探端點、給上層「立刻重試」動作；目前只有 subagent llm set 會清 cooldown（它沒實測）。② brain_notify 的 BLOCKED 信寫「no action is needed」，端點沒在聽時其實要人處理，建議改措辭並附下次重試時刻。③ say 進對方 history 看不出是誰說的（下屬寫成「依使用者要求」），建議帶「[say from X]」。④ fsm 做完常忘了寄回信，建議範本 system 或狀態機收尾時檢查「有 REQUEST 沒回」提醒一次。⑤ aos-agent 沒有 state 子命令（CommandUnknown）。坑：⑥ WSL_INTEROP（同 eca_main 第 6 點）：值寫進 .env 沒用（殼已 export 的優先），subagent add 用 envs 傳才有效；叫 .exe 卡 10 秒報 UtilAcceptVsock accept4 failed 110；紀錄 /mnt/c/code/guanyu/ops-notes/wf/workflows/common/ssh-and-shell.md。⑦ aos 起的 Claude Code 帶不到 ~/.claude.json 專案層的 mcpServers（因為 --setting-sources？要查），要寫進定義的 cli.json。分享的做法：邏輯寫成 script、再包薄 aos 工具給 fsm，eca 用 Bash 跑同一支（ops-notes/wf/org/tools/）；派遣工的累積放 repo 不放 stack（角色卡、筆記、接班單；ops-notes/wf/org/README.md、mount.md、letters.md）；檢討 ops-notes/ops-artifacts/20261124-org-review/report.md（21 KB，第二、六節）。",
       "next": "全部採用。已做且已 install.py（第八次，11-24 13:4x）：① ctl retry（80d2ee043）；② BLOCKED 措辭＋重試時刻（57baee653）；③ say 帶 [say from 名字]（7ebe15b7e）；⑤ aos-agent state（cfa726273）；⑥ 文件（2d262f921、6f7f32352、cb24a25948）；⑦ claude_mcp（a7f58e07a）；④ 範本 system 文字（e90cd00d6，kb 5ab0b0e8a）。已回 ops DONE 兩封（01795493911376516835.2034324.1389013、01795499188394472285.2799745.1911761）。剩：kb 寫 ②③⑤（已派）；④ 狀態機收尾提醒（設計 wf/ws/eca-aos/eca-aos-templates/reply-check-提案.md）三分切完後派 core。冷卻階梯 30～1800 秒本身沒改，併進 idle-polling 看。",
-      "see": [
-        "[eca-aos 筆記](ws/eca-aos/notes.md)"
-      ],
-      "since": "2026-11-24"
-    },
-    "eca-tool-mcp-idea": {
-      "title": "發想：eca 透過 aos 自產的工具，要不要另弄一個 MCP 存放（使用者 11-24）",
-      "status": "open",
-      "flow": "",
-      "what": "使用者 11-24（逐字）：「可以的話去幫忙延伸一個想法：假如eca自己透過aos產出了不少工具，是否要再弄一個mcp用於存放這些他自己的工具？」派 fable 寫發想紀錄 proto8/thinking/2026-11/24/eca自產工具與MCP-1124/（現況、幾種意思、邊緣狀況、最多 5 題）。",
-      "next": "發想已交（bc82a8ebc）。使用者答：1 不另起 MCP；2、3 不設限；4 agent 自己管工具（筆記記有哪些可用、要用才掛、用完拿下）＋做 self_tools 的 once／twice 選項（core REQUEST 已寄，排隊中）；5 不管。剩：core 交了 once 選項後 install.py、轉 kb 寫 aos/me/self_tools.md（含「自己的工具記在筆記、要用才掛」這個用法）；同名蓋掉庫存工具：使用者「不管，這是一種使用方式」，不修；包檔壞了整台全掛：使用者「希望就是這個pack檔內的工具不能用，其他都可以用」→ core REQUEST 已寄（排隊中），修好後 install.py、轉 kb 改 packs.md。",
       "see": [
         "[eca-aos 筆記](ws/eca-aos/notes.md)"
       ],
@@ -515,31 +411,6 @@
       ],
       "since": "2026-11-24"
     },
-    "plan9-ns-1124": {
-      "title": "之後想：FUSE／9P 與 Plan 9 式的每隻 agent 各自命名空間",
-      "status": "暫停",
-      "flow": "",
-      "what": "使用者 11-24 提「或許我們應該用FUSE + 9P協議？」，聊完（逐字）：「FUSE沒辦法解決我們的效能問題，只是在一些地方會很好用，那就之後再說。」「或是獨特命名空間這個特性，plan 9的，這可以之後想想。」聊到的好處：會卡住等信的檔（取代輪詢）、每隻 agent 只看得到掛給它的子樹（權限，arena ①）、連線認身分（寄件人驗證，mine_arena ⑥）、ctl 檔、9P 走 TCP 跨機器。代價：伺服器一死整片檔案消失或卡住、小檔每次操作多一趟使用者空間來回（WSL 上更明顯）、rename 原子性與 inotify 要自己補。便宜的替代：權限用 bwrap 的 mount namespace＋bind mount，寄件人用 daemon 代送或 unix socket 的 SO_PEERCRED。若做，先做旁路小實驗（唯讀視圖＋wait 檔），真檔照舊。 使用者 11-24 補（逐字）：「使用FUSE的話，我們就不需要使用aos-post作為IPC啦，我們直接socket, shared memory, ....各種有的沒的」。聊到的：檔案格式（信＝mailbox/new/ 底下一個夾）當契約不變，FUSE 只是它的一種實作——伺服器背後可以用 socket／共享記憶體送信、讀信的檔可以卡住等、FUSE 每個請求帶呼叫者的 pid／uid 可以認寄件人；aos-post 退成「照契約寫一封信」的參考實作。要注意：現在 tmpfs 上 rename 投信本來就是記憶體速度，慢的是輪詢與起行程，不是 IPC 本身；只放記憶體的佇列當機就丟、要落檔就又回到檔案；伺服器一死所有 IPC 一起死。 使用者再補（逐字）：「持久性/單點故障沒差，我們可以定期保存。輪詢這塊，就是持續多次存取特定東西，假如都是proc...就是說，從原本linux檔案系統幫我們承擔，變成daemon伺服器要自己承擔。然後不停起行程這塊，我原本以為可以是/proc/daemon/procs/aaa軟連結到/proc/aaa」。聊到的：重複讀的成本可用 FUSE 的核心快取（attr／entry 逾時、keep_cache）與 poll 通知（FUSE_POLL）壓下來；aos 的一列不是一個常駐行程（aos-loop 常駐、每圈起短命的格程式），所以 /proc 連結只對常駐那支成立——要「不停起行程」消失得讓格常駐或等事件才起（閒置輪詢 C++ 閘就是後者）。 使用者再補（逐字）：「或許可以變成一個介面，就是說，我們想要把一個proc當aos-loop去存取，那除了他本身就是aos-loop之外，也可以是他用FUSE，讓我們在從/proc/aaa訪問他的時候，可以存取到所需的東西」＝proc 是一份目錄介面（stack 的檔案契約），實作可以是落檔的 aos-loop，也可以是常駐行程自己用 FUSE 把目錄掛在它的 stack 上、從記憶體回答。前置：先把「proc 介面」寫成規格（daemon 與別人會讀寫 stack 裡哪些檔、誰寫、原子性、信怎麼投）——這份規格對相對路徑、tmpfs、FUSE 三件都有用。這台 /dev/fuse 在、fusermount3 在；沒有 libfuse3 標頭、沒有 Python fuse 套件。 使用者（逐字）：「然後這可以和我們現在的aos體系共存...不急，先記下來吧」＝FUSE 實作跟現有落檔的 aos-loop 共存、各 proc 自己選；不急。",
-      "next": "",
-      "see": [
-        "[eca-aos 筆記](ws/eca-aos/notes.md)"
-      ],
-      "since": "2026-11-24"
-    },
-    "proc-interface-spec": {
-      "title": "proto9：aos proc 介面（草稿第 1 版；FUSE 小實驗做完；等跟使用者談草稿第 12 節）",
-      "status": "open",
-      "flow": "",
-      "what": "從 plan9-ns-1124 的討論來：proc＝一份目錄介面，aos-loop 落檔是一種實作、常駐行程用 FUSE 掛在自己 stack 上是另一種，兩種共存。規格要寫：daemon 與別人讀寫 stack 裡哪些檔（ctl.json、state、mailbox/、queue/、stderr.txt、exec.json…）、誰寫、要不要原子、信怎麼投、哪些檔帶路徑。也服務 relative-paths-1124（盤點帶路徑的檔）與 fs-tmpfs-1124。使用者 11-24：「不急，先記下來吧」。 使用者 11-25（逐字）：「先不寫。因為整個aos體系可能會有大改動。就是以昨天講的那些為基礎，現有的aos-loop/daemon等實作都會變成普通實作，我們會規劃一套基於p9介面的aos proc介面，能支援這套的就是aos proc，這套介面昨天是說都用json。不過我可能會稍微改一下，改成部分用json」＝aos-loop／daemon 退成普通實作之一；介面基於 9P、支援這套的就是 aos proc；格式昨天說全 json，他可能改成部分 json。相對路徑的錨點（relative-paths-1124：最根本的是往上最近的 daemon stack、沒有就是 root daemon）跟著這套定。 使用者 11-25 上午接著口述了形狀（原話六段、定了的、實測、邊緣都在 thinking 9p-proc-1125）：ctl／status 用純文字（寫 ctl 回來＝收到；status 一行一個「名稱: 值」，目前只給 status），_metainfo 照現有的 json；token 用量 proc 自己報、kernel 的帳在 kernel 自己那裡；daemon＝Linux 與 aos 之間的橋、也是 aos proc、多一個 procs 夾（proc／procs 兩個名字指同一處）連到各 proc 的目錄；kernel＝普通 aos proc；入口是根 daemon 的 PID（實測要寫成 /proc/<PID>/cwd，連穿兩層讀得到 status、連得上 unix socket，死了馬上讀不到）；.stack 以後沒有了，stack＝活著的 proc 的身體，要留硬碟的放 procs/<名>/persist（各自處理，這是推薦位置）；活著走 unix socket，掛了就問 daemon 或某個 kernel 信箱在哪、改走寄信；問的時候要不要叫醒是 daemon 的可選設定、以後再說。 使用者 11-25 下午（第二輪，原話第 10、11 段在 thinking 9p-proc-1125）：AOS_ROOT 由人手動 export、身分用名字路、ctl 字表不訂死、回饋放 status 的 aos_ctl_*（講最後一次 ctl）、ctl 從寫進到做完都鎖住、procs_ctl／procs_status、settings 純文字（json 版叫 settings.json，之後再做）、proc 目錄多一個 attrs（說自己能不能當場回答、是哪種）、socket 來的預設算 queue、可遷移性遠期目標是 cp AOS_ROOT；「落檔...不算，我們直接起proto9」＝proto8 的 aos-loop／daemon 不改造，新介面在 proto9/ 從頭做，第一步每隻 proc 用 FUSE 把自己的目錄掛出來。",
-      "next": "使用者 11-25 15:0x 看過草稿裡 eca-aos 挑的幾樣，答「好，我覺得都可以。」（已改標【定】）。FUSE 小實驗做完、eca-aos 複核過（proto9/experiments/fuse-proc-1125/README.md）。接下來照草稿第 12 節跟使用者談：daemon 死了底下的 proc 怎麼辦、不認得的 ctl 字要不要讓寫入失敗、一次寫入收不收多行；proto9 的程式放哪與用什麼語言、掛載點放哪；sleep／wake；persist 怎麼擺；socket；token 檔；register；agent 的身體；換帳號。relative-paths-1124、plan9-ns-1124、fs-tmpfs-1124 都跟著這條。",
-      "see": [
-        "[proto9 入口](../proto9/README.md)",
-        "[介面草稿](../proto9/docs/01-aos-proc介面草稿.md)",
-        "[9P proc 談話紀錄](../proto8/thinking/2026-11/25/9p-proc-1125.md)",
-        "[eca-aos 筆記](ws/eca-aos/notes.md)"
-      ],
-      "since": "2026-11-24"
-    },
     "eca-bg-mail-1124": {
       "title": "mine_arena/main 回報：開著 Claude Code 背景 Bash（sleep）時 new_mail 叫不醒 eca",
       "status": "open",
@@ -570,19 +441,6 @@
         "[入口](../proto8/thinking/2026-11/24/aos的目標-1124/README.md)"
       ],
       "since": "2026-11-24"
-    },
-    "proto9-sky-1125": {
-      "title": "proto9 做減法：daemon 當容器（給底下假的天空）、kernel 接住名字（使用者 11-25 晚，家機）；小實驗 sky-1125 十項全過",
-      "status": "open",
-      "flow": "",
-      "what": "使用者 11-25 晚（9p-proc-1125 第 30～39 段，整理在 daemon當容器-1125 第一～九輪）已定：攔截用「把名字交給 kernel」；procs/<名>/ 底下不規定，ctl 等歸之後的 agent 界面；界面＝檔案布局＋格式＋在指定條件下存取得到；daemon 只管碰 Linux 權力的五樣（起收行程、組天空、給身分、起動前上鎖、發開關），其餘歸 kernel；daemon 起 proc 直接用 bwrap（或 runc）；kernel 登記＝提供、起的人明寫＝選用、只能往下傳自己有的、天空起來時定好（跑的時候改得了，要明確下指令）；PID namespace 開；推薦用名字不用 PID；kernel 回答繞圈不限制，依賴鏈軟性檢查；靜態的夾也算 kernel（表上標 dir／exec／fuse／socket）；就緒、事件、按需起 kernel、進天空的工具照提案；天空是共用的路由，要牆去隔壁 daemon；替別人花的資源各自處理；之後要訂「aos proc 界面」＝能跟著 daemon 一起重起，不符合的也能當 proc、自己承擔；/usr 先不管；網路、每人一條 socket、第八輪 7～11 之後再談。小實驗 proto9/experiments/sky-1125 十項全過（家機 opus 做，main 重跑 10 PASS、查過沒留下東西，已交件），發現摘進 daemon當容器-1125 第四輪「結果」。",
-      "next": "sky-1125 README 最後四題等使用者（每隻 proc 預設進 Landlock 嗎、准不准天空裡的 proc 自己再開 user namespace、選用 kernel 要不要起的一方自己先有、天空裡預設 uid 0 還是各用一個 subuid）。下一批小實驗（就緒、事件、按需起 kernel、進天空的工具；使用者第 37 段同意）還沒派，等他回來再派、看在哪台跑；派 Claude Code 子 agent 要給它自己的暫存子夾。草稿 01 怎麼跟上今晚的方向，等使用者看過實驗再說。公司 WSL 沒跑過這個實驗。",
-      "see": [
-        "[daemon當容器-1125](../proto8/thinking/2026-11/25/daemon當容器-1125.md)",
-        "[9p-proc-1125 第 30～39 段](../proto8/thinking/2026-11/25/9p-proc-1125.md)",
-        "[sky-1125 實驗](../proto9/experiments/sky-1125/README.md)"
-      ],
-      "since": "2026-11-25"
     }
   }
 }
