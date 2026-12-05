@@ -2,6 +2,15 @@
 
 ← [地盤](README.md)
 
+## 2026-12-05 午前（家機，main 換成 Opus 5.5）
+
+- 開場讀了 AGENTS、user.md、規矩卡、HANDOFF、這份筆記；`wf/user` 自 11-25 沒變（`user-seen.json` 沒更新）；信箱沒信；origin 沒新的。
+- 使用者講「介面該用什麼方式表示」規範，逐字記在 `proto8/thinking/2026-12/05/介面表示規範-1205.md`（第 1～16 段），派了三隻 fable（第一行、JSON Schema 對到 `.aos/`、`.schema.json` 當介面），報告照全文存同夾。題目一次一題問，他都答了（第 3、4、10～13 段裁定）。
+- 10:30 鬧鐘（session 內 cron，已用掉）→ 派 opus 改頁；main 整份讀過、改四處、用 publish_files 同 slug 重發（`1796437969-2edc`），源檔交 `31013cfa5`。昨晚留在工作樹的頁改動就此收掉。
+- **規範初稿 opus 在背景跑**，產出在 `~/.aos/scratch/iface-spec-1205/`；回來後讀過、轉述、問他放哪，再派原型第五版。
+- commit-request 新的一天：日索引 `05/README.md` 不能當 `--files` 交（「shared index file」），直接送 `day_upsert` op，佇列自己會建檔。
+- fable 子 agent 回覆從通知取全文：用 python 讀 output 檔最後一則 assistant 文字存檔（不要把整個 jsonl 讀進 context）。
+
 ## 2026-12-04 晚（家機，main 換成 Fable 5.2）
 
 ### 22:04 收工時的現況（compact 後先讀這段；比下面「今晚的經過」新）
