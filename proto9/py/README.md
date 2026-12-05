@@ -1,8 +1,10 @@
-proto9 的乾淨實作（Python）：照 `experiments/iface-modules-1205/` 的 9 塊介面重寫，現在做到 demo。
+proto9 的乾淨實作（Python）：照 `experiments/iface-modules-1205/` 的 9 塊介面重寫，現在做到測試版（正式版等介面瘦身後再量）。
 
-# proto9/py：照介面重寫的實作（demo 階段）
+# proto9/py：照介面重寫的實作（demo → 測試版 → 正式版）
 
-**結論：demo 4 塊都合。** 一個 kernel（起、看名冊、kill）、一支 agent 程式、一個 agent 原始碼夾範例 `alice/`。`tests/run.sh` 31 項照預期（`tests/out.txt`）：kernel 合 kernel-demo、名冊上的 `sleep` 合 proc-demo、`alice/` 合 agent-src-demo、kernel 裡跑起來的 alice 合 agent-demo；kill 後那格當場不見；跑完沒有殘留行程、cgroup、暫存夾。模型是假的（`fake-llm`），不連網。
+**結論：demo 4 塊都合；跑起來的 alice 也合測試版 proc-test、agent-test。正式版這次不量**：使用者 12-05 把 `state` 該有哪幾行（題 6）、kernel 的 `ns`（題 7）、`.aos/decl` 的格式（題 8）都改成 DLC，正式版三塊要瘦身，介面檔另由別隻改，改完再量。一個 kernel（起、看名冊、kill）、一支 agent 程式、一個 agent 原始碼夾範例 `alice/`。`tests/run.sh` 33 項照預期（`tests/out.txt`）；kill 後那格當場不見；跑完沒有殘留行程、cgroup、暫存夾。模型是假的（`fake-llm`），不連網。
+
+測試版只在 agent 加了一樣東西：**`P/ctl <字>`**。alice 只認一個字 `stop`（做完手上這一步就結束，退 0）；不認得的字退 2、stderr 印一行（題 5＝a）。認哪些字寫在 `agent` 的 `CTL` 表，要加減改那一行附近就好。kernel、`state`、`.aos/decl` 都沒改。
 
 - 依據：使用者 12-05 第 30 段（逐字）「有了介面，實作也可以開始了吧」；第 31 段選 b＝新開一份乾淨的實作，照 9 塊介面重寫，用 python，demo → 測試版 → 正式版，舊實驗能用的程式碼直接拿，每過一階段用 aos-fits 量。原話在 `../../proto8/thinking/2026-12/05/介面表示規範-1205.md`。
 - 驗收標準：`../experiments/iface-modules-1205/`（介面在 `iface/`，量的程式是那裡的 `fits`）。
@@ -12,8 +14,10 @@ proto9 的乾淨實作（Python）：照 `experiments/iface-modules-1205/` 的 9
 | 階段 | 介面 | 狀態 |
 |---|---|---|
 | demo | proc-demo、kernel-demo、agent-src-demo、agent-demo | **做完，4 塊都合** |
-| 測試版 | proc-test、agent-test | 沒做（量過，不合在哪見「下一步」） |
-| 正式版 | proc-release、kernel-release、agent-release | 沒做（同上） |
+| 測試版 | proc-test、agent-test | **alice 合**（加了 `ctl`；`state`、`.aos/decl` 本來就有） |
+| 正式版 | proc-release、kernel-release、agent-release | **這次不量**：介面要瘦身（題 6、7、8 都改成 DLC）。照舊介面量的話，alice 合 proc-release、agent-release，kernel 缺 `ns` 不合 |
+
+普通程式 `sleep` 永遠只合 proc-demo（它不會自己擺 `ctl`、`state`），照預期。
 
 ## 怎麼起
 
@@ -27,11 +31,13 @@ cat $K/procs/alice/state             # aos_name: alice / aos_pid / stage / queue
 $K/procs/alice/say hello             # 收下就回（印編號）
 $K/procs/alice/ask "use echo abc"    # 等回答：answer to: use echo abc ; tools said: abc
 $K/procs/alice/prompts               # 印到目前為止的對話
+$K/procs/alice/ctl frob              # 2，stderr：ctl: unknown word 'frob' (known: stop)
+$K/procs/alice/ctl stop              # 做完手上這一步就結束；回的時候它已經結束（退 0）
 $K/procs_ctl kill alice              # 0，回的時候那格已經不見
 kill %1                              # 停 kernel：收掉它起的、刪掉自己擺的
 ```
 
-一鍵驗收：`tests/run.sh > tests/out.txt 2>&1`（約 3 秒；暫存放 `~/.aos/scratch/impl-demo-1205/run-*`，跑完刪掉；開頭 unset 所有 `AOS_*`）。
+一鍵驗收：`tests/run.sh > tests/out.txt 2>&1`（約 4 秒；暫存放 `~/.aos/scratch/py-release-1205/run-*`，跑完刪掉；開頭 unset 所有 `AOS_*`）。
 
 ## 夾裡有什麼
 
@@ -41,13 +47,13 @@ py/
 ├── aos-kclient    K/exec 與 K/procs_ctl 背後的程式（kernel 抄兩份唯讀的擺進 K）
 ├── aos-call       call 的分派：普通執行檔直接跑；資料夾跑它的 .aos/.meta/call
 ├── agent          agent 程式（原始碼夾的 .aos/.meta/call 連到這）：11-06 的 agent(llm, prompts, tools) 迴圈
-├── agent-client   跑起來那隻的 say、ask、prompts（同一支，看叫的名字）
+├── agent-client   跑起來那隻的 say、ask、prompts、ctl（同一支，看叫的名字）
 ├── fake-llm       假模型：「use 工具 參數」就叫工具，「LLMFAIL」就失敗，其餘回 answer to: …
 ├── alice/         原始碼夾範例：.aos/.meta/call -> ../../../agent、llm -> ../fake-llm、prompts/、tools/（echo、upper、slow）、.aos/decl
 └── tests/         run.sh（一鍵驗收）、out.txt（上一次的結果）
 ```
 
-跑起來那隻的夾 `P`＝kernel 開的格 `K/procs/<名>`：`.aos/proc`（kernel 擺的）、`llm`、`tools`、`.aos/decl`（連回原始碼夾）、`prompts`、`say`、`ask`、`.aos/.meta/call -> ../../ask`、`state`、`.agent.sock`（say／ask 找它用的，實作不是介面）。`say` 最後擺：在＝準備好了。
+跑起來那隻的夾 `P`＝kernel 開的格 `K/procs/<名>`：`.aos/proc`（kernel 擺的）、`llm`、`tools`、`.aos/decl`（連回原始碼夾）、`prompts`、`say`、`ask`、`ctl`、`.aos/.meta/call -> ../../ask`、`state`、`.agent.sock`（say／ask／ctl 找它用的，實作不是介面）。`say` 最後擺：在＝準備好了。
 
 ## 從舊實驗搬了什麼
 
@@ -56,23 +62,12 @@ py/
   - 精簡掉的：三道題的開關（`--q1`～`--q3`）只留各題的 a；`aos-here`（依 cwd 找）、`--use-link`；prompts 存檔那種（q2=b）；fake-llm 的 `what tools`、`how many`；不經 kernel、自己擺夾那條路（見「拿不準」第 1 條）。
 - 沒有 import 實驗夾；`tests/run.sh` 只借 `../experiments/iface-modules-1205/fits` 來量。
 
-## 下一步：測試版、正式版差什麼
+## 測試版怎麼做的
 
-`tests/run.sh` 第 4 節量過，7 項都不合，照預期：
-
-| 量的 | 介面 | 缺 |
-|---|---|---|
-| `K/procs/sleep` | proc-test、proc-release | `ctl`、`state` |
-| `K/procs/alice` | proc-test、agent-test、proc-release、agent-release | 只缺 `ctl` |
-| `K` | kernel-release | `ns` |
-
-要做的：
-
-1. **測試版**：agent 加 `ctl`（可執行；`ctl <字>`，認哪些字由它自己定）。這樣 alice 就合 proc-test、agent-test（`state` 與 `.aos/decl` 已經有）。
-2. **正式版**：
-   - kernel 擺一個能讀的 `K/ns`（這版沒換世界，空檔就行）→ 合 kernel-release。
-   - agent 的 `ctl` 不認得的字退 2、stderr 印一行；`state` 已經有 `aos_name`、`aos_pid`；`.aos/decl` 已經是一份能讀的 JSON 檔。所以補完 `ctl` 就合 proc-release、agent-release（內容 aos-fits 量不到，要另外看）。
-3. **`sleep` 這種普通程式怎麼辦**：它不會自己擺 `ctl`、`state`，永遠只合 proc-demo。介面 README 第 2 節說 kernel-release 的名冊每格只要 proc-demo，所以不影響 kernel 合正式版；要它合 proc-test，得 kernel 替它擺，還沒定（見「拿不準」第 6 條）。
+- **依據**：介面 README 第 6 節，使用者 12-05 拍板、經 main 轉：題 5 選 a（`ctl` 不規定字，不認得退 2）；題 6、7、8 都選 c，又說「這些都弄成dlc」——`state` 的行、kernel 的 `ns`、`.aos/decl` 的格式都進 DLC，正式版不要求。所以這次只補 `ctl`。
+- **`ctl`**：`P/ctl` 連到 `agent-client`，經 `.agent.sock` 把字交給 agent；字表在 `agent` 的 `CTL`。`stop` 不回話，agent 結束時連線自然斷掉，`ctl` 看到斷線就退 0——所以「退 0＝做完」是真的結束了（kernel 收格在那之後一瞬間）。手上在等答案的 `ask` 會拿到「它先結束了」（退 4）。
+- **`state`、`.aos/decl`、kernel**：都沒改。alice 的 `state` 照舊寫 `aos_name`、`aos_pid`、`stage`、`queue`（`run.sh` 拿 `aos_pid` 找行程收尾，不算介面要求）；`.aos/decl` 照舊連到原始碼夾那份 JSON。
+- **正式版之後**：介面瘦身後，在 `run.sh` 第 4 節補 `fits ... proc-release / agent-release / kernel-release 0` 幾行就好；照瘦身的方向，程式應該不用動。
 
 ## 拿不準（照最單純的做，介面與規範沒改）
 
@@ -80,7 +75,10 @@ py/
 2. **規範 `spec/iface.md` §8 第 2 條說「`.aos/proc` 現在不管，proc 直接用 `X/ctl`、`X/state`」，但 proc-demo 只要 `.aos/proc`**（12-05 第 29 段定 a）。照介面做：kernel 擺 `.aos/proc`。
 3. **agent-first 的三道題（插話、prompts 怎麼露、call 活著的夾）照 a 做**，開關拿掉了。三題當時是「預設推薦 a、不替使用者定」，這裡等於先定了 a；要換再改。
 4. **`procs_ctl add` 留著但沒量**：kernel-demo 的說明寫了 `add`，程式照搬，`run.sh` 只測 kill。
-5. **alice 原始碼夾也擺了 `.aos/decl`**（一個 JSON 物件），demo 不要求；擺了是為了測試版、正式版直接合。
+5. **alice 原始碼夾也擺了 `.aos/decl`**（一個 JSON 物件），demo 不要求；擺了是為了測試版直接合（agent-test 只要它在）；格式進 DLC 後，這份 JSON 留著無妨。
 6. 名冊上的普通程式要不要由 kernel 替它擺 `ctl`、`state`，介面沒說（介面 README 題 1 的代價那句）；這版不擺。
 7. aos-fits 的 `x`、`r` 只看擁有者那一位，「叫的人能不能執行」量不到（介面 README 第 5 節第 2 條）；這版都是同一個帳號，沒差。
 8. 找不到能寫的 cgroup 時，`procs_ctl kill` 一律回 1（kernel-first 的【擬】照搬）。家機有，所以 `run.sh` 沒遇到。
+9. **alice 的 `ctl` 只認 `stop`**：越少越好，挑它是因為 11-25 草稿的意思（做完手上這一步就結束）；12-04 第 14 段說停、繼續是後續，所以也可以一個字都不認（`ctl` 一律退 2），改 `CTL` 成空表就是。
+10. **`ctl` 只看第一個字**，後面的參數收下不用（介面寫 `ctl <word> [args...]`）；沒給字退 2。
+11. **正式版這次沒量**（介面要瘦身）；瘦身前照舊介面量過一次：alice 合 proc-release、agent-release，kernel 缺 `ns`。

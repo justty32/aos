@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-# agent-client: the say / ask / prompts members of a running agent -- one program; the name it was called by says which.
+# agent-client: the say / ask / prompts / ctl members of a running agent -- one program; the name it was called by says which.
 """usage (P = the running agent's folder):
   P/say TEXT...    hand over one sentence; prints its id. Exit 0 = received (not done), 2 = usage, 3 = not running
   P/ask TEXT...    hand over one sentence, wait for the final answer of the round it landed in.
                    Exit 0 = answer, 1 = that round has no answer (the model failed), 3 = not running, 4 = it ended first
   call P TEXT...   the same as ask (P/.aos/.meta/call -> ../../ask)
   P/prompts        print the conversation so far
+  P/ctl WORD       tell it one word (which words: the agent's CTL). stop = finish the step in hand and end;
+                   returns once it has ended. Exit 0 = done, 2 = a word it does not know (one line on stderr), 3 = not running
 No TEXT: say and ask read it from stdin.
 """
 import json, os, socket, sys, time
@@ -16,11 +18,11 @@ TAIL = "/.aos/.meta/call"
 def main():
     argv0 = os.path.abspath(sys.argv[0])
     P, op = (argv0[:-len(TAIL)], "ask") if argv0.endswith(TAIL) else os.path.split(argv0)
-    if op not in ("say", "ask", "prompts") or sys.argv[1:2] in (["-h"], ["--help"]):
+    if op not in ("say", "ask", "prompts", "ctl") or sys.argv[1:2] in (["-h"], ["--help"]):
         print(__doc__, file=sys.stderr, end="")
         sys.exit(2)
-    text = " ".join(sys.argv[1:])
-    if op != "prompts" and not text and not sys.stdin.isatty():
+    text = " ".join(sys.argv[1:2] if op == "ctl" else sys.argv[1:])
+    if op in ("say", "ask") and not text and not sys.stdin.isatty():
         text = sys.stdin.read().strip()
     if op != "prompts" and not text:
         print(f"{op}: nothing to say", file=sys.stderr)
@@ -35,10 +37,15 @@ def main():
     id = f"{time.time_ns()}-{os.getpid()}"
     s.sendall((json.dumps({"op": op, "id": id, "text": text}) + "\n").encode())
     line = s.makefile("rb").readline()
+    if not line and op == "ctl":
+        sys.exit(0)                            # ctl stop: it closed the line by ending
     if not line:
         print(f"{op}: the agent ended before answering", file=sys.stderr)
         sys.exit(4)
     r = json.loads(line)
+    if not r["ok"] and "code" in r:            # a refusal with its own exit code: one line on stderr
+        print(r["text"], file=sys.stderr)
+        sys.exit(r["code"])
     print(r["id"] if op == "say" else r["text"])
     sys.exit(0 if r["ok"] else 1)
 

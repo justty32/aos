@@ -15,6 +15,7 @@ $ ls -A K K/procs K/procs/alice
   .agent.sock
   .aos
   ask
+  ctl
   llm
   prompts
   say
@@ -84,30 +85,36 @@ $ K/procs_ctl frob
   usage: procs_ctl kill <name> | procs_ctl add <name> <abs path>
   -> 2
 
-# 4. the next stages, for the record (not built yet; want 1)
+# 4. test: alice fits (want 0); a plain sleep stays proc-demo only (want 1). release is not measured: its interface is being slimmed
+$ fits K/procs/alice proc-test
+  -> 0
+$ fits K/procs/alice agent-test
+  -> 0
 $ fits K/procs/sleep proc-test
   ctl: missing
   state: missing
   -> 1
-$ fits K/procs/alice proc-test
-  ctl: missing
-  -> 1
-$ fits K/procs/alice agent-test
-  ctl: missing
-  -> 1
-$ fits K/procs/sleep proc-release
-  ctl: missing
+$ fits alice agent-test
+  say: missing
+  ask: missing
   state: missing
-  -> 1
-$ fits K/procs/alice proc-release
   ctl: missing
+  .aos/proc: missing
   -> 1
-$ fits K kernel-release
-  ns: missing
-  -> 1
-$ fits K/procs/alice agent-release
-  ctl: missing
-  -> 1
+## ctl: no word is required; a word it does not know = exit 2 and one line on stderr
+$ K/procs/alice/ctl frob   (a word it does not know)
+  ctl: unknown word 'frob' (known: stop)
+  -> 2
+$ K/procs/alice/ctl   (no word)
+  ctl: nothing to say
+  -> 2
+## ctl stop, on a second alice: it ends after the step in hand, so its K/exec answers 0
+$ K/procs/alice-2/ctl stop
+  -> 0
+$ wait <the K/exec of alice-2>   (its exit code)
+  -> 0
+$ test ! -e K/procs/alice-2
+  -> 0
 
 # 5. kill: the cell is gone when procs_ctl answers 0
 $ K/procs_ctl kill sleep
@@ -124,7 +131,7 @@ $ ls -A K/procs   (empty)
   -> 0
 
 # 6. clean up: SIGTERM the kernel; no process left
-$ ps -p <kernel, both exec calls, sleep, alice>   (none left)
+$ ps -p <kernel, the exec calls, sleep, both alices>   (none left)
   -> 1
 $ test ! -e K   (the kernel took its folder down)
   -> 0
@@ -140,5 +147,9 @@ $ test ! -e K   (the kernel took its folder down)
   agent[PID] T llm exited 0: 'answer to: hi'
   agent[PID] T heard ask: 'LLMFAIL x'
   agent[PID] T llm exited 7: '(no answer: the model failed, exit 7: fake-llm: endpoint failed)'
+## agent log of alice-2
+  agent[PID] T ready: P=K/procs/alice-2 S=alice
+  agent[PID] T ctl stop
+  agent[PID] T stopped (ctl stop)
 
-31 as wanted, 0 not
+33 as wanted, 0 not

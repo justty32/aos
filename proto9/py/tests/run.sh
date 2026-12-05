@@ -1,12 +1,12 @@
 #!/bin/bash
-# run.sh: start a kernel, a sleep and the alice agent from proto9/py, measure them with aos-fits against the demo modules (and, for the record, test and release), kill, clean up. usage: tests/run.sh > tests/out.txt 2>&1
+# run.sh: start a kernel, a sleep and the alice agent from proto9/py, measure them with aos-fits against the demo and test modules (release: not measured until its interface is slimmed), try ctl, kill, clean up. usage: tests/run.sh > tests/out.txt 2>&1
 cd "$(dirname "$0")/.." || exit 2
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
 export PYTHONDONTWRITEBYTECODE=1
 umask 022
 PY=$PWD; F=$(cd ../experiments/iface-modules-1205 && pwd)/fits
-mkdir -p "$HOME/.aos/scratch/impl-demo-1205"
-W=$(mktemp -d "$HOME/.aos/scratch/impl-demo-1205/run-XXXXXX") || exit 2
+mkdir -p "$HOME/.aos/scratch/py-release-1205"
+W=$(mktemp -d "$HOME/.aos/scratch/py-release-1205/run-XXXXXX") || exit 2
 K=$W/K; PIDS=()
 cleanup() {
   for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null; done
@@ -58,14 +58,22 @@ check "aos-call K/procs/alice hi   (calling a running agent = ask)" 0 ./aos-call
 check "K/procs/alice/ask 'LLMFAIL x'   (the model fails: no answer)" 1 "$K/procs/alice/ask" "LLMFAIL x"
 check "K/procs_ctl frob" 2 "$K/procs_ctl" frob
 
-echo; echo "# 4. the next stages, for the record (not built yet; want 1)"
+echo; echo "# 4. test: alice fits (want 0); a plain sleep stays proc-demo only (want 1). release is not measured: its interface is being slimmed"
+fits "$K/procs/alice" proc-test 0
+fits "$K/procs/alice" agent-test 0
 fits "$K/procs/sleep" proc-test 1
-fits "$K/procs/alice" proc-test 1
-fits "$K/procs/alice" agent-test 1
-fits "$K/procs/sleep" proc-release 1
-fits "$K/procs/alice" proc-release 1
-fits "$K" kernel-release 1
-fits "$K/procs/alice" agent-release 1
+fits "$PY/alice" agent-test 1               # a source folder is not running
+echo "## ctl: no word is required; a word it does not know = exit 2 and one line on stderr"
+check "K/procs/alice/ctl frob   (a word it does not know)" 2 "$K/procs/alice/ctl" frob
+check "K/procs/alice/ctl   (no word)" 2 "$K/procs/alice/ctl"
+echo "## ctl stop, on a second alice: it ends after the step in hand, so its K/exec answers 0"
+"$K/exec" "$PY/alice" 2>"$W/agent2.log" & A2=$!; PIDS+=("$A2")
+for i in $(seq 50); do [ -e "$K/procs/alice-2/say" ] && break; sleep 0.1; done
+A2PID=$(sed -n 's/^aos_pid: //p' "$K/procs/alice-2/state")
+check "K/procs/alice-2/ctl stop" 0 "$K/procs/alice-2/ctl" stop
+wait "$A2"; e=$?
+check "wait <the K/exec of alice-2>   (its exit code)" 0 sh -c "exit $e"
+check "test ! -e K/procs/alice-2" 0 test ! -e "$K/procs/alice-2"
 
 echo; echo "# 5. kill: the cell is gone when procs_ctl answers 0"
 check "K/procs_ctl kill sleep" 0 "$K/procs_ctl" kill sleep
@@ -77,11 +85,13 @@ check "ls -A K/procs   (empty)" 0 sh -c "[ -z \"\$(ls -A '$K/procs')\" ]"
 
 echo; echo "# 6. clean up: SIGTERM the kernel; no process left"
 kill "$KP"; wait 2>/dev/null
-check "ps -p <kernel, both exec calls, sleep, alice>   (none left)" 1 ps -o pid= -p "$(IFS=,; echo "${PIDS[*]},$SPID,$APID")"
+check "ps -p <kernel, the exec calls, sleep, both alices>   (none left)" 1 ps -o pid= -p "$(IFS=,; echo "${PIDS[*]},$SPID,$APID,$A2PID")"
 PIDS=()
 check "test ! -e K   (the kernel took its folder down)" 0 test ! -e "$K"
 echo "## agent log (times replaced)"
 sed 's/^agent\[[0-9]*\] [0-9.]*/agent[PID] T/' "$W/agent.log" | show | sed 's/^/  /'
+echo "## agent log of alice-2"
+sed 's/^agent\[[0-9]*\] [0-9.]*/agent[PID] T/' "$W/agent2.log" | show | sed 's/^/  /'
 
 echo; echo "$ok as wanted, $no not"
 [ "$no" = 0 ]

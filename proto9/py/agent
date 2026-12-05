@@ -2,8 +2,9 @@
 # agent: the entry of an agent source folder (S/.aos/.meta/call links here) -- runs the user's 11-06 `func agent(llm, prompts, tools)` loop in the slot its kernel opened.
 """usage: K/exec S       (S = an agent source folder: .aos/.meta/call -> this, llm, prompts/, tools/)
 Runs until killed (SIGTERM: exit 143). Started by a kernel only: P = $AOS_SELF, the slot K/procs/<name>.
-P gets: llm, tools, .aos/decl (links to S's, when S has them), prompts (prints the conversation), say, ask,
-.aos/.meta/call (-> ../../ask), state ("name: value" lines) and .agent.sock (how say/ask reach me; not interface).
+P gets: llm, tools, .aos/decl (links to S's, when S has them), prompts (prints the conversation), say, ask, ctl,
+.aos/.meta/call (-> ../../ask), state ("name: value" lines) and .agent.sock (how say/ask/ctl reach me; not interface).
+ctl words: see CTL below; an unknown word = exit 2. stop: finish the step in hand, then exit 0.
 say is placed last: say there = ready. Log lines go to stderr: "agent[PID] <seconds> <event>".
 """
 import collections, json, os, signal, socket, subprocess, sys, threading, time
@@ -13,6 +14,7 @@ CALL, CLIENT = f"{HERE}/aos-call", f"{HERE}/agent-client"
 TAIL = "/.aos/.meta/call"
 PID = os.getpid()
 child = None                                   # the tool or llm I am waiting for right now
+CTL = {"stop": "finish the step in hand, then end (exit 0)"}   # the words P/ctl knows; change here
 
 
 def log(msg):
@@ -58,6 +60,7 @@ class Agent:
         self.P, self.name, self.stage = P, name, "idle"
         self.inbox, self.cv = collections.deque(), threading.Condition()
         self.prompts = []
+        self.stopping, self.held = False, []   # ctl stop: end before the next step; its callers wait for my end
 
     def state(self, stage=None):               # state: aos_name, aos_pid, then my own lines
         with self.cv:
@@ -87,6 +90,15 @@ class Agent:
                 self.state()                   # queue went up
                 if op == "say":
                     reply(conn, {"ok": True, "id": req.get("id", "")})
+            elif op == "ctl":                  # one word; ctl stop gets no reply: my exit closes conn = done
+                if text not in CTL:
+                    reply(conn, {"ok": False, "code": 2, "text": f"ctl: unknown word {text!r} (known: {' '.join(CTL)})"})
+                    continue
+                log(f"ctl {text}")
+                with self.cv:                  # the only word so far is stop
+                    self.stopping = True
+                    self.held.append(conn)     # kept open: closed when this process ends
+                    self.cv.notify()
             elif op == "prompts":
                 reply(conn, {"ok": True, "text": "\n".join(f"{i} {m['role']}: {m['text']}" for i, m in enumerate(self.prompts))})
             else:
@@ -105,7 +117,7 @@ class Agent:
 
     def agent(self, llm, tools):               # 11-06: func agent(llm, prompts, tools):
         calls, batch, fresh = [], [], False    # tools not done yet; who waits this round; anything unseen?
-        while True:                            # 11-06: while 1:
+        while not self.stopping:               # 11-06: while 1:
             if calls:                          # 11-06: if has_tool_call: do_tool & break
                 c = calls.pop(0)
                 self.state(f"tool {c['name']}")
@@ -138,7 +150,7 @@ class Agent:
             else:
                 self.state("idle")
                 with self.cv:
-                    if not self.inbox:
+                    if not self.inbox and not self.stopping:
                         self.cv.wait(1.0)      # timeout only so signals get through
 
 
@@ -169,10 +181,11 @@ def main():
         os.chdir(cwd)
         s.listen(64)
         threading.Thread(target=a.mouth, args=(s,), daemon=True).start()
-        for m in ("prompts", "ask", "say"):    # say last: from now on others may talk to me
+        for m in ("prompts", "ask", "ctl", "say"):    # say last: from now on others may talk to me
             link(CLIENT, f"{P}/{m}")
         log(f"ready: P={P} S={S}")
         a.agent(f"{P}/llm", f"{P}/tools")
+        log("stopped (ctl stop)")
     finally:
         if child is not None:                  # a polite end takes my child with me
             child.kill()
