@@ -136,9 +136,8 @@ proto8 的 `updated_at`、`responded_at`、`boot_id`、`started_at_ticks` 沒收
 |---|---|
 | `aos_persists` | 它要留的東西在哪（硬碟上的真實位置） |
 | `aos_mailbox` | 它掛了的時候，信投到哪 |
-| `aos_obey` | 【擬】（11-26）它被 `register` 進某台 daemon 時，那台可以對它下哪幾個字，例 `stop kill`；沒這行＝只收 `rm`。只對外來登記的有意思（daemon 自己起的本來就歸它管） |
 
-> obey：（12-05 晚補：obey 定了——一組開關 `stop`、`kill`、`tree`，add 時設定，沒寫只有 `kill`；見 [12-05 第 61～63 段](../../proto8/thinking/2026-12/05/介面表示規範-1205.md)。）這裡 `aos_obey` 由 proc 自己寫的做法跟它不同，以 12-05 為準。（12-05 深夜再補，第 65、66 段：obey 接在 add 指令後面寫，`procs_ctl add 名 路徑 kill tree`，kernel 自己記、不另外擺檔；可以不勾 `kill`，那隻只列在名冊上，kill 它回「拒絕」，所以「沒寫」讀成「沒寫 obey＝同意被 kill」；勾 `tree` 時，是 kernel 的先請它把名冊上的全 kill 再殺它，不是 kernel 的 add 時要交出 cgroup（推：交不出就不能勾 `tree`）；`stop` 第一版收下字、不做事；kernel 自己起的也能在起的時候寫 obey，沒寫＝三樣全開（第 68 段，照 12-04 第 21 段「整棵跟著死」）。只記，程式沒改。第 69 段補完 12 題，條文收在 [spec/obey.md](../spec/obey.md)，以那份為準。）
+> obey（被 kernel 管的那隻願意配合 kernel 到什麼程度：`stop`、`kill`、`tree` 三個開關，或 `none`）不寫在 proc 自己的 `settings`。被登記進來的，接在登記那一行後面寫（12-05 的 `procs_ctl add 名 路徑 kill tree`，就是這頁的 `register`），沒寫＝只有 `kill`；kernel 自己起的，寫在 `K/exec --obey=字,字 目標` 裡，沒寫＝三樣全開；kernel 只記在自己的記憶裡，不另外擺檔。條文在 [spec/obey.md](../spec/obey.md)（使用者 [12-05 第 62～69 段](../../proto8/thinking/2026-12/05/介面表示規範-1205.md)）。
 
 【定】persists 在哪，以 proc 自己在 `settings` 說的為準；daemon 起它之後來讀。daemon 可以給預設位置，在 `/tmp` 開一塊。proc 沒說就死了，daemon 就不知道。
 
@@ -171,12 +170,12 @@ proto8 的 `updated_at`、`responded_at`、`boot_id`、`started_at_ticks` 沒收
 
   【擬】（11-26）`register` 的兩條：
   - **驗身分**：daemon 登記前讀那支行程自己的 `status`（交給帶期限的小行程，不在回答的線上讀），`aos_name` 要等於要登記的名字路（根底下就是名字本身，`d1` 底下是 `d1/名字`）；對不上＝拒（`NameMismatch`），讀不到＝拒（`StatusUnreadable`），表上不留。表上已經有的名字，`register` 搶不走（`ProcExists`）。
-  - **daemon 對它有多少權力，由它自己說**：照它自己 `settings` 的 `aos_obey`（第 7 節），不照登記的人說的。准了 `stop`：daemon 可以寫 `stop` 進它的 `ctl`，daemon 自己停時也一起停它；准了 `kill`：daemon 可以斷開它的連線、收掉它（之後它的死掛載也清）。`rm` 一律收、只從表上拿掉；`start` 一律不行（daemon 不知道怎麼起它）。
+  - **daemon 對它有多少權力，照登記那一行寫的 obey**（12-05 定，條文 [spec/obey.md](../spec/obey.md)）：寫在登記的指令後面（12-05 的寫法 `procs_ctl add 名 路徑 [字…]`），字有 `stop`、`kill`、`tree`、`none`，沒寫＝只有 `kill`；daemon 自己記，不讀它的 `settings`。obey 只管別人叫 daemon 去 kill 它：沒勾 `kill` 的，kill 它回 1、被拒；勾了 `tree` 連它起的一起殺（它是 kernel 就先請它把名冊上的全 kill，不是就要登記時交出 cgroup）；`stop` 第一版收下、不做事。daemon 自己結束時不動登記進來的，不看 obey。`rm` 一律收、只從表上拿掉；`start` 一律不行（daemon 不知道怎麼起它）。
 
   【定】`procs_ctl` 的「做完」＝daemon 這邊的動作做完（例：`stop arena` 是把字送給 arena 了），不等那隻 proc 真的結束；結果看 `procs_status`。這樣 `stop` 很久的時候，`kill` 才下得進去。
 
 - 【定】`procs_status`：底下每隻 proc 的狀態，純文字。proc 死了，它自己的 `status` 就沒了，這張表是唯一還答得出來的地方。
-- 【定】行名是 `名字.欄名`，欄有 `phase`、`want`、`pid`、`code`、`reason`、`persists`、`mailbox`（外來登記的另有【擬】`external: yes` 與 `obey`：它的 `aos_obey` 准了哪幾個字，沒有寫 `-`）：
+- 【定】行名是 `名字.欄名`，欄有 `phase`、`want`、`pid`、`code`、`reason`、`persists`、`mailbox`（外來登記的另有【擬】`external: yes` 與 `obey`：登記那一行寫的 obey 字，沒寫＝`kill`）：
 
   ```
   arena.phase: stopped
@@ -337,7 +336,7 @@ proto8 的 `updated_at`、`responded_at`、`boot_id`、`started_at_ticks` 沒收
 - 它碰到【開】的地方都挑了保守的（【擬】，等使用者看；整張表在它的 README）。最該先看的四條：
   1. `procs_status` 的 `phase` 用五個值：`starting`（起了、還沒登記）、`running`、`stopping`、`stopped`、`failed`（起動失敗）。**【定】**（使用者 11-25「1.可以。」）
   2. 掛載點放 `<mount-base>/<名字路把 / 換成 %>`，例 `d1%kid`。**【定】**（使用者 11-25「2.可以...不過%不會有問題吧。」——功能上沒問題；`%` 在 crontab、systemd 的 unit 檔、printf 的格式字串裡有特別意思，把這個路徑寫進那三種地方時要小心。平常走 `$AOS_ROOT/procs/…`，不會打到這個路徑。）
-  3. 外來登記（`register`）的只收 `rm`；`stop`、`start`、`kill` 都拒；誰都能登記任何 PID、不驗身分。（11-26 改了，見第 8 節 `register` 的兩條【擬】：驗 `status` 的 `aos_name`；它自己 `settings` 寫 `aos_obey` 才准 `stop`／`kill`。）
+  3. 外來登記（`register`）的只收 `rm`；`stop`、`start`、`kill` 都拒；誰都能登記任何 PID、不驗身分。（11-26 改了，見第 8 節 `register` 的兩條【擬】：驗 `status` 的 `aos_name`。能對它下哪幾個字，12-05 改成照登記那一行寫的 obey，沒寫＝只准 `kill`，見 [spec/obey.md](../spec/obey.md)。）
   4. `add` 只收絕對路徑；檔讀不到時那次寫入照樣成功、錯誤記在回饋裡（回答的線不去讀那個檔）。
 - 沒做：自動重起、`sleep`／`wake`、預設的 persists、底下的 stderr 收進 `reason`。`kill` 一台嵌套的 daemon，它底下的就沒人管（照「自行承擔風險」）。
 
@@ -363,6 +362,6 @@ proto8 的 `updated_at`、`responded_at`、`boot_id`、`started_at_ticks` 沒收
 3. `procs_ctl` 要不要留 proto8 的 `sleep`／`wake`。
 4. `persists` 在目錄裡怎麼擺（真的夾、連結、還是 proc 當場回答）；proc 死了以後別人怎麼走到它的 persists（現在只有 `procs_status` 那一行路徑）。
 6. 報 token 用量的檔。
-7. 只登記、不起的入口（`register`）：誰可以登記誰、登記後 daemon 對它有多少權力。（11-26 先做了【擬】：驗 `aos_name`、權力照它自己的 `aos_obey`，見第 8 節；寫得進 `procs_ctl` 的誰都能下 `register`，這點沒變。）
+7. 只登記、不起的入口（`register`）：誰可以登記誰、登記後 daemon 對它有多少權力。（11-26 先做了【擬】：驗 `aos_name`，見第 8 節；寫得進 `procs_ctl` 的誰都能下 `register`，這點沒變。登記後的權力 12-05 定了：照登記那一行寫的 obey，見 [spec/obey.md](../spec/obey.md)。）
 8. agent 的身體：【定】不搬 proto8 的 aos-loop、aos-fsm 那一整套；agent 就是一支簡單的程式，擺出這份介面（使用者 11-25：「我們就會變成一個簡單的程式，但是暴露相關介面」）。agent 專用的檔案布局與格式是另一份介面，使用者之後規劃。還沒定：那份介面的內容、用什麼語言寫、Claude Code 這種畫面型的怎麼包。
 9. 換 Linux 帳號的 proc 怎麼進樹。

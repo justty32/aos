@@ -53,8 +53,8 @@ flags:
                    without it a write returns as soon as the command is accepted
   --no-max-pages   for tests: act as on kernels before Linux 4.20 (no FUSE_MAX_PAGES)
   --persists PATH  value of aos_persists in settings (default -)
-  --obey WORDS     add "aos_obey: WORDS" to settings: the ctl words a daemon this proc is
-                   registered with may use on it, e.g. "stop kill" (default: no line, only rm)
+  --obey WORDS     add "aos_obey: WORDS" to settings (old 11-26 idea; since 12-05 obey is given
+                   on the kernel's add line and nothing reads this, see proto9/spec/obey.md; default: no line)
   --mail-max-bytes N    max bytes in one letter (default 8388608; over it: EFBIG)
   --mail-max-letters N  max entries in tmp/ and new/ together (default 4096; ENOSPC)
   --mail-max-total N    max bytes in tmp/ and new/ together (default 67108864; ENOSPC)
