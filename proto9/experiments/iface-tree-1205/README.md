@@ -74,7 +74,7 @@ $ aos-fits obj/R bad/firstline-text
 
 規範沒說清楚、或照做以後覺得有問題的，都照最單純的做，沒改規範：
 
-1. **owner、group 沒有「不管」的寫法。** 資料夾寫的介面，owner 預設是寫介面那個人，所以 lorkhan 寫的介面要求每個物件都是 lorkhan 的（真的 `/proc/<PID>`、別人起的 kernel 都不合），又沒辦法放寬。**這版自己加了：owner、group 寫 `?`＝不管**（照 `mode` 的 `?`，meta-schema 本來就放得過）。`run.sh` 第 3 節有一項用到。
+1. **owner、group 沒有「不管」的寫法。** 資料夾寫的介面，owner 預設是寫介面那個人，所以 lorkhan 寫的介面要求每個物件都是 lorkhan 的（真的 `/proc/<PID>`、別人起的 kernel 都不合），又沒辦法放寬。**這版自己加了：owner、group 寫 `?`＝不管**（12-05 第 22 段使用者回「A」，已定、進 [spec/iface.md](../../spec/iface.md)）（照 `mode` 的 `?`，meta-schema 本來就放得過）。`run.sh` 第 3 節有一項用到。
 2. **`.aos/override` 疊底時，資料夾自己的 `mode`、owner、group 永遠蓋過底的。** 資料夾一定有權限，照「同名自己贏」就是自己的贏，所以 `kernel-a02` 得把 `.aos/mode` 的 `d?????????` 再寫一次，不然 a01 放寬的那條被 a02 夾的 `drwxr-xr-x` 蓋掉。
 3. **夾的預設很嚴，又跟著機器走。** 介面夾是 `drwxr-xr-x`，物件夾就要一模一樣；git 不記夾的權限、只記檔的 x，換台 umask 不同的機器答案就變。例子裡每個介面頂層都寫了 `.aos/mode`，但 `agent-a01/.aos/.aos/.meta` 這種中間夾沒寫（要寫得 `.aos/.aos/.aos/mode`，疊三層），所以這幾項靠 umask 022。
 4. **介面裡斷掉的連結＝不要求。** 照 §2.3「當作不在」。第四版是回 2（介面寫壞）。這樣介面裡連錯一個名字不會有人知道。
