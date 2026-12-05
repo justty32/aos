@@ -1,0 +1,6 @@
+{
+  ".aos": { "description": "A roster: one member per live proc, under the name it was given.", "mode": "d?????????" },
+  "required": [],
+  "patternProperties": { "^\\.aos$": true },
+  "additionalProperties": { "$ref": "proc-a01.schema.json" }
+}

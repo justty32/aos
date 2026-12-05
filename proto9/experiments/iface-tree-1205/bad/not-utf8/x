@@ -1,0 +1,2 @@
+#!/bin/sh
+printf "\n\377\n"

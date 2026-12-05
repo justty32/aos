@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+# aos-fits (fifth version): does a file-system object fit an interface? The interface is a folder tree or a .schema.json.
+"""usage: aos-fits OBJECT IFACE     -> 0 fits; 1 does not (one reason per line); 2 bad usage or a broken interface
+       aos-fits --schema IFACE     print the interface put together as one JSON Schema (what the check uses)
+IFACE: a folder, a .schema.json file, or any other file (a one-leaf interface). A bare name (no "/") is looked
+up next to this program: iface/<name>/ first, then iface/<name>.schema.json.
+A folder interface is turned into a JSON Schema first, then both kinds go the same way: put together and checked
+against the meta-schema (../iface-spec-1205/check.py), then measured against the object (../iface-spec-1205/fits.py).
+Folder rules: every member you can see must be there; .aos is the escape (.aos/.aos = the object's own .aos);
+a node's own mode, owner and group are asked for too (a leaf's first letter is not: a leaf only has to be there);
+.aos/{name,description,format,mode,owner,group} override that; .aos/required, .aos/additionalProperties,
+.aos/allOf, .aos/anyOf, .aos/override as in the spec. A leaf is run if it has x (no shell, no arguments,
+stdin /dev/null, cwd its folder, 5 s), read if not or if the system says it is not a program; its first line
+is empty or one JSON object (the leaf's .aos). A link is followed; one whose target ends in .schema.json is
+that interface. owner or group "?" = do not care."""
+import errno, grp, json, os, pwd, signal, stat, subprocess, sys, tempfile
+sys.dont_write_bytecode = True
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "iface-spec-1205"))           # reuse check.py and fits.py as they are
+os.environ["PATH"] = os.path.normpath(os.path.join(HERE, "../../../proto8/bin")) + os.pathsep + os.environ.get("PATH", "")
+import check, fits                                                         # noqa: E402  (aos-directive comes from proto8/bin)
+from check import Bad                                                      # noqa: E402
+from jsonschema import Draft202012Validator, validators                   # noqa: E402
+
+WARN = []
+AOS_TEXT = ("name", "description", "format", "mode", "owner", "group")
+
+
+def aos_keyword(v, value, instance, schema):                             # fits.py's ".aos" check, plus owner/group "?"
+    if isinstance(value, dict):
+        value = {k: x for k, x in value.items() if not (k in ("owner", "group") and x == "?")}
+    yield from fits.aos_keyword(v, value, instance, schema)
+
+
+fits.AosValidator = validators.extend(Draft202012Validator, {".aos": aos_keyword})
+
+
+def who(db, i):
+    try: return db(i)[0]
+    except KeyError: return str(i)
+
+
+def own(st, leaf):                                                        # what the node itself asks for
+    m = stat.filemode(st.st_mode)
+    return {"mode": "?" + m[1:] if leaf else m, "owner": who(pwd.getpwuid, st.st_uid), "group": who(grp.getgrgid, st.st_gid)}
+
+
+def text(p):
+    try:
+        with open(p, "rb") as f: return f.read().decode("utf-8")
+    except (OSError, UnicodeDecodeError) as e: raise Bad("%s: cannot read as UTF-8 text: %s" % (p, e))
+
+
+def leaf_text(p):                                                         # x first, then r
+    if not (os.access(p, os.R_OK) or os.access(p, os.X_OK)): raise Bad("%s: a leaf needs r or x" % p)
+    if os.access(p, os.X_OK):
+        try:
+            pr = subprocess.Popen([os.path.abspath(p)], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                  stderr=subprocess.DEVNULL, cwd=os.path.dirname(os.path.abspath(p)), start_new_session=True)
+        except OSError as e:
+            if e.errno != errno.ENOEXEC: raise Bad("%s: cannot run: %s" % (p, e.strerror))
+        else:
+            try: out, _ = pr.communicate(timeout=5)
+            except subprocess.TimeoutExpired:
+                os.killpg(pr.pid, signal.SIGKILL); pr.communicate()
+                raise Bad("%s: still running after 5 seconds" % p)
+            if pr.returncode != 0: raise Bad("%s: exited with %d" % (p, pr.returncode))
+            try: return out.decode("utf-8")
+            except UnicodeDecodeError: raise Bad("%s: its output is not UTF-8" % p)
+    return text(p)
+
+
+def first_line(p, s):                                                     # -> the leaf's .aos
+    head = s.split("\n", 1)[0].removesuffix("\r")
+    if head.startswith("﻿"): raise Bad("%s: the first line starts with a BOM" % p)
+    if head == "": return {}
+    try: a = json.loads(head)
+    except ValueError: a = None
+    if not isinstance(a, dict): raise Bad("%s: the first line is neither empty nor one JSON object" % p)
+    return a
+
+
+def find(name, base=None):                                                # a bare name -> iface/<name>/ or iface/<name>.schema.json
+    if "/" in name: return os.path.join(base, name) if base else name
+    if name in ("", ".", ".."): raise Bad("not an interface name: '%s'" % name)
+    for p in (os.path.join(HERE, "iface", name), os.path.join(HERE, "iface", name + ".schema.json")):
+        if os.path.exists(p): return p
+    raise Bad("no interface named '%s'" % name)
+
+
+def load(p, chain=()):                                                    # any interface -> a JSON Schema (directives not yet checked)
+    r = os.path.realpath(p)
+    if r.endswith(".schema.json") and os.path.isfile(r): return check.assemble(r, (), WARN)
+    try: st = os.stat(p)
+    except OSError as e: raise Bad("%s: cannot open: %s" % (p, e.strerror))
+    if (st.st_dev, st.st_ino) in chain: raise Bad("%s: the interface goes round in a loop" % p)
+    chain += ((st.st_dev, st.st_ino),)
+    if stat.S_ISREG(st.st_mode):
+        a = own(st, True)
+        body = leaf_text(p)
+        a.update(first_line(p, body))
+        body = body.split("\n", 1)[1] if "\n" in body else ""         # from the second line on: the member's description
+        return {".aos": a, "description": body} if body else {".aos": a}
+    if not stat.S_ISDIR(st.st_mode): raise Bad("%s: neither a file nor a folder" % p)
+    a = dict(own(st, False), all_required=True)
+    s, props, x = {".aos": a}, {}, os.path.join(p, ".aos")
+    for n in sorted(os.listdir(p)):
+        if n != ".aos" and os.path.exists(os.path.join(p, n)):         # a broken link is not there
+            props[n] = load(os.path.join(p, n), chain)
+    if os.path.isdir(x):
+        for n in AOS_TEXT:                                                # .aos/ files: no first-line rule
+            if os.path.isfile(os.path.join(x, n)):
+                v = text(os.path.join(x, n))
+                a[n] = v if n == "description" else v.rstrip("\n")
+        if os.path.exists(os.path.join(x, ".aos")): props[".aos"] = load(os.path.join(x, ".aos"), chain)
+        if os.path.isfile(os.path.join(x, "required")): s["required"] = text(os.path.join(x, "required")).split()
+        ap = os.path.join(x, "additionalProperties")
+        if os.path.exists(ap):
+            s["additionalProperties"] = False if os.path.isfile(ap) and text(ap).strip() == "false" else load(ap, chain)
+            s["patternProperties"] = {"^\\.aos$": True}                 # the object's own .aos is not an "other member"
+        for k in ("allOf", "anyOf"):
+            if os.path.isdir(os.path.join(x, k)):
+                s[k] = [load(os.path.join(x, k, n), chain) for n in sorted(os.listdir(os.path.join(x, k)))]
+    if props: s["properties"] = props
+    if os.path.isfile(os.path.join(x, "override")):                     # bases first, then this folder on top
+        base = {}
+        for name in text(os.path.join(x, "override")).split():
+            base = check.merge(base, load(find(name, p), chain))
+        s = check.merge(base, s)
+    return s
+
+
+def put_together(name):
+    doc = load(find(name))
+    errs = sorted(check.META.iter_errors(doc), key=lambda e: list(map(str, e.absolute_path)))
+    if errs: raise Bad("\n".join("/%s: %s" % ("/".join(map(str, e.absolute_path)), e.message) for e in errs))
+    return doc
+
+
+def main(a):
+    if len(a) != 2: print("usage: aos-fits OBJECT IFACE | aos-fits --schema IFACE", file=sys.stderr); return 2
+    try: doc = put_together(a[1])
+    except Bad as e:
+        print("aos-fits: %s" % e, file=sys.stderr); return 2
+    for w in WARN: print("aos-fits: note: %s" % w, file=sys.stderr)
+    if a[0] == "--schema":
+        print(json.dumps(doc, ensure_ascii=False, indent=1)); return 0
+    with tempfile.NamedTemporaryFile("w", suffix=".json") as t:          # fits.check reads the interface from a file
+        json.dump(doc, t); t.flush()
+        code, out = fits.check(a[0], t.name)
+    for line in out: print(line, file=sys.stderr if code == 2 else sys.stdout)
+    return code
+
+
+if __name__ == "__main__": sys.exit(main(sys.argv[1:]))

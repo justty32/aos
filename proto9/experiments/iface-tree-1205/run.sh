@@ -1,0 +1,109 @@
+#!/bin/bash
+# run.sh: one run of every example (interfaces in iface/ and bad/, objects built in a temp dir), with the wanted exit codes. usage: ./run.sh > out.txt 2>&1
+cd "$(dirname "$0")" || exit 2
+for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
+export PYTHONDONTWRITEBYTECODE=1
+umask 022
+ME=$PWD; F=$ME/aos-fits; SPEC=../iface-spec-1205/ex
+W=$(mktemp -d "${TMPDIR:-/tmp}/iface-tree-v5-XXXXXX") || exit 2
+trap 'chmod -R u+rwX "$W"; rm -rf "$W"' EXIT
+O=$W/obj; I=$W/iface; mkdir -p "$O" "$I"
+ok=0; no=0
+
+t() {  # t <wanted exit> <object> <iface>: run once, print what it says
+  local want=$1 o=$2 i=$3 out e
+  out=$("$F" "$o" "$i" 2>&1); e=$?
+  printf '$ aos-fits %s %s\n' "${o#$W/}" "${i#$W/}"
+  [ -n "$out" ] && printf '%s\n' "$out" | sed "s|$W/||g; s|$ME/||g; s|${ME%/*}/|../|g; s/^/  /"
+  if [ "$e" = "$want" ]; then ok=$((ok+1)); echo "  -> $e"; else no=$((no+1)); echo "  -> $e   NOT AS WANTED (want $want)"; fi
+}
+same() {  # same <object> <name>: the folder and the .schema.json of one interface give the same exit and lines
+  local a b
+  a=$("$F" "$1" "$2" 2>&1; echo "-> $?"); b=$("$F" "$1" "iface/$2.schema.json" 2>&1; echo "-> $?")
+  if [ "$a" = "$b" ]; then ok=$((ok+1)); echo "same  ${1#$W/} $2 ($(echo "$a" | tail -1))"
+  else no=$((no+1)); echo "DIFF  ${1#$W/} $2"; echo "$a" | sed 's/^/  folder: /'; echo "$b" | sed 's/^/  schema: /'; fi
+}
+
+# objects
+kern() { mkdir -p "$O/$1" && : > "$O/$1/exec" && chmod 755 "$O/$1/exec"; }
+proc() { mkdir -p "$1" && : > "$1/ctl" && chmod 600 "$1/ctl" && : > "$1/state"; }
+kern K; proc "$O/K/procs/alice"; proc "$O/K/procs/bob"; mkdir -p "$O/K/procs/.aos"; : > "$O/K/procs_ctl"; chmod 755 "$O/K/procs_ctl"
+kern K1
+kern Knox; chmod 644 "$O/Knox/exec"
+mkdir -p "$O/Kdir/exec"                                                     # exec is a folder
+cp -a "$O/K" "$O/Kjunk"; : > "$O/Kjunk/procs/junk"
+cp -a "$O/K" "$O/Kfile"; rm -rf "$O/Kfile/procs"; : > "$O/Kfile/procs"
+cp -a "$O/K" "$O/Khalf"; rm "$O/Khalf/procs/bob/state"
+mkdir -p "$O/A/.aos/.meta" && : > "$O/A/.aos/.meta/call" && chmod 755 "$O/A/.aos/.meta/call"
+mkdir -p "$O/Atop/.meta" && : > "$O/Atop/.meta/call" && chmod 755 "$O/Atop/.meta/call"
+kern Kbroken; ln -s /nonexistent-$$ "$O/Kbroken/procs_ctl"; mkdir "$O/Kbroken/procs"
+chmod 700 "$(kern K700; echo "$O/K700")"
+
+echo "# 1. the examples in iface/: folder and .schema.json, by name"
+t 0 "$O/K" kernel-a01
+t 0 "$O/K" kernel-a02
+t 0 "$O/K" iface/kernel-a02.schema.json
+t 0 "$O/K1" kernel-a01
+t 1 "$O/K1" kernel-a02
+t 1 "$O/Knox" kernel-a01
+t 0 "$O/Kdir" kernel-a01
+t 1 "$O/Kjunk" kernel-a02
+t 1 "$O/Kfile" kernel-a02
+t 1 "$O/Khalf" kernel-a02
+t 1 "$O/Kbroken" kernel-a02
+t 0 "$O/K/procs/alice" proc-a01
+t 0 "$O/K/procs" procs-a01
+t 0 "$O/A" agent-a01
+t 1 "$O/Atop" agent-a01
+t 0 "$O/K700" kernel-a01
+t 2 "$O/nothing" kernel-a01
+t 2 "$O/K" no-such-name
+
+echo; echo "# 2. one interface, two writings: same exit and same lines"
+for o in K K1 Knox Kdir Kjunk Kfile Khalf Kbroken A Atop; do for n in kernel-a01 kernel-a02 agent-a01; do same "$O/$o" $n; done; done
+same "$O/K/procs/alice" proc-a01; same "$O/K/procs" procs-a01; same "$O/Kjunk/procs" procs-a01
+
+echo; echo "# 3. a folder node's own mode, owner, group are asked for; a leaf's first letter is not"
+mkdir -p "$I/strict" && : > "$I/strict/secret" && chmod 600 "$I/strict/secret"   # strict/ is drwxr-xr-x, secret is -rw-------
+mkdir -p "$O/S" && : > "$O/S/secret"
+t 1 "$O/S" "$I/strict"
+chmod 600 "$O/S/secret"; t 0 "$O/S" "$I/strict"
+chmod 711 "$O/S"; t 1 "$O/S" "$I/strict"
+chmod 755 "$O/S"; rm "$O/S/secret"; mkdir -m 600 "$O/S/secret"; t 0 "$O/S" "$I/strict"
+mkdir -p "$I/root/.aos" && : > "$I/root/x" && echo root > "$I/root/.aos/owner"; mkdir -p "$O/R" && : > "$O/R/x"
+t 1 "$O/R" "$I/root"
+printf '{"owner":"root"}\n' > "$I/root/x"; rm "$I/root/.aos/owner"; t 1 "$O/R" "$I/root"
+printf '{"owner":"?","group":"?","mode":"??????????"}\n' > "$I/root/x"; echo '?' > "$I/root/.aos/owner"; t 0 "$O/R" "$I/root"
+mkdir -p "$I/isfile/.aos" && printf '{"mode":"-?????????"}\n' > "$I/isfile/x" && echo 'd?????????' > "$I/isfile/.aos/mode"
+mkdir -p "$O/RD/x"; t 1 "$O/RD" "$I/isfile"; t 0 "$O/R" "$I/isfile"
+
+echo; echo "# 4. leaves: x first (no shell), then r; first line empty or one JSON object"
+t 0 "$O/K/procs/alice" proc-a01                                             # state is a #!/bin/sh program; exec is text with x (ENOEXEC -> read)
+for b in firstline-text firstline-array firstline-bom exit-1 not-utf8 slow; do t 2 "$O/R" bad/$b; done
+mkdir -p "$I/crlf" && printf '{"mode":"??????????"}\r\nread it\r\n' > "$I/crlf/x"; t 0 "$O/R" "$I/crlf"
+mkdir -p "$I/noperm" && : > "$I/noperm/x" && chmod 000 "$I/noperm/x"; t 2 "$O/R" "$I/noperm"
+mkdir -p "$I/wonly" && printf '{}\n' > "$I/wonly/x" && chmod 300 "$I/wonly/x"; t 2 "$O/R" "$I/wonly"
+t 2 "$O/R" bad/mode-short
+
+echo; echo "# 5. .aos: escape, required, additionalProperties, override"
+mkdir -p "$I/opt/.aos" && : > "$I/opt/a" && : > "$I/opt/b" && echo a > "$I/opt/.aos/required"
+mkdir -p "$O/OA" && : > "$O/OA/a"; t 0 "$O/OA" "$I/opt"
+mkdir -p "$O/OB" && : > "$O/OB/b"; t 1 "$O/OB" "$I/opt"
+mkdir -p "$I/closed/.aos" && : > "$I/closed/a" && echo false > "$I/closed/.aos/additionalProperties"
+mkdir -p "$O/OA/.aos"; t 0 "$O/OA" "$I/closed"
+: > "$O/OA/extra"; t 1 "$O/OA" "$I/closed"
+t 2 "$O/K" bad/loop-a
+
+echo; echo "# 6. links: followed; a broken one is not there; a target ending in .schema.json is that interface"
+mkdir -p "$I/mix/.aos" && echo kernel-a01 > "$I/mix/.aos/override" && echo 'd?????????' > "$I/mix/.aos/mode" && ln -s "$ME/iface/procs-a01.schema.json" "$I/mix/procs"
+t 0 "$O/K" "$I/mix"; t 1 "$O/Kjunk" "$I/mix"
+mkdir -p "$I/dangling" && ln -s /nonexistent-$$ "$I/dangling/x"; t 0 "$O/R" "$I/dangling"
+mkdir -p "$I/iloop/a" && ln -s .. "$I/iloop/a/b"; t 2 "$O/R" "$I/iloop"
+
+echo; echo "# 7. retired and not taken"
+t 1 "$O/K" bad/old-aif                                                      # .aif is no longer special: a member named exec.aif
+t 2 "$O/K" bad/old-kernel-a01.json                                          # a fourth-version <name>.json is just a file: its first line is not JSON
+for b in type-object json-format ref-folder loop-a ref-with-siblings; do t $([ $b = ref-with-siblings ] && echo 0 || echo 2) "$O/K" $SPEC/bad/$b.schema.json; done
+t 1 "$O/K" $SPEC/iface/kernel-a02.schema.json                               # iface-spec-1205's own example, unchanged: its proc-a01 still asks for .aos/proc
+
+echo; echo "$ok as wanted, $no not"; [ "$no" = 0 ]
