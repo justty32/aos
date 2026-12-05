@@ -71,14 +71,14 @@ py/
 
 ## 拿不準（照最單純的做，介面與規範沒改）
 
-1. **不經 kernel 直接 call 原始碼夾，這版拒絕**（退 1，說要用 `K/exec`）。agent-src-demo 的說明是「call 這個夾就起一隻」，但沒說沒有 kernel 時跑起來的夾放哪；agent-first 的做法是放 `$XDG_RUNTIME_DIR/aos/proc/<PID>`，這次沒搬。
-2. **規範 `spec/iface.md` §8 第 2 條說「`.aos/proc` 現在不管，proc 直接用 `X/ctl`、`X/state`」，但 proc-demo 只要 `.aos/proc`**（12-05 第 29 段定 a）。照介面做：kernel 擺 `.aos/proc`。
-3. **agent-first 的三道題（插話、prompts 怎麼露、call 活著的夾）照 a 做**，開關拿掉了。三題當時是「預設推薦 a、不替使用者定」，這裡等於先定了 a；要換再改。
+1. **（定，12-05 第 57 段）不經 kernel 直接 call 原始碼夾，這版拒絕**（退 1，說要用 `K/exec`）。agent-src-demo 的說明是「call 這個夾就起一隻」，但沒說沒有 kernel 時跑起來的夾放哪；agent-first 的做法是放 `$XDG_RUNTIME_DIR/aos/proc/<PID>`，這次沒搬。
+2. **（已解，12-05 第 38 段拿掉 §8 那條，不再是問題）規範 `spec/iface.md` §8 第 2 條說「`.aos/proc` 現在不管，proc 直接用 `X/ctl`、`X/state`」，但 proc-demo 只要 `.aos/proc`**（12-05 第 29 段定 a）。照介面做：kernel 擺 `.aos/proc`。
+3. **（定 a，12-05 第 57 段）agent-first 的三道題（插話、prompts 怎麼露、call 活著的夾）照 a 做**，開關拿掉了。三題當時是「預設推薦 a、不替使用者定」，這裡等於先定了 a；要換再改。
 4. **`procs_ctl add` 留著但沒量**：kernel-demo 的說明寫了 `add`，程式照搬，`run.sh` 只測 kill。
 5. **alice 原始碼夾也擺了 `.aos/decl`**（一個 JSON 物件），demo 不要求；擺了是為了測試版直接合（agent-test 只要它在）；格式進 DLC 後，這份 JSON 留著無妨。
 6. 名冊上的普通程式要不要由 kernel 替它擺 `ctl`、`state`，介面沒說（介面 README 題 1 的代價那句）；這版不擺。
 7. aos-fits 的 `x`、`r` 只看擁有者那一位，「叫的人能不能執行」量不到（介面 README 第 5 節第 2 條）；這版都是同一個帳號，沒差。
 8. 找不到能寫的 cgroup 時，`procs_ctl kill` 一律回 1（kernel-first 的【擬】照搬）。家機有，所以 `run.sh` 沒遇到。
-9. **alice 的 `ctl` 只認 `stop`**：越少越好，挑它是因為 11-25 草稿的意思（做完手上這一步就結束）；12-04 第 14 段說停、繼續是後續，所以也可以一個字都不認（`ctl` 一律退 2），改 `CTL` 成空表就是。
+9. **（定，12-05 第 57、58 段：維持只認 `stop`；硬殺是 kernel 的事〔`procs_ctl kill` 殺整個 cgroup〕，ctl 是請行程自己停）alice 的 `ctl` 只認 `stop`**：越少越好，挑它是因為 11-25 草稿的意思（做完手上這一步就結束）；12-04 第 14 段說停、繼續是後續，所以也可以一個字都不認（`ctl` 一律退 2），改 `CTL` 成空表就是。
 10. **`ctl` 只看第一個字**，後面的參數收下不用（介面寫 `ctl <word> [args...]`）；沒給字退 2。
 11. **正式版量起來跟前一階段一樣**（瘦身後只多內容的要求，aos-fits 量不到內容）；`state` 的「名稱: 值」、`ctl` 不認得退 2 都只在 description，`run.sh` 另外實跑 `ctl`。
