@@ -28,8 +28,11 @@ $ check ex/bad/loop-a.schema.json
 $ check ex/bad/loop-b.schema.json
   ex/bad/loop-b.schema.json: $override goes round in a loop
   -> 2
+$ check ex/bad/mode-question.schema.json
+  /properties/exec/.aos/mode: '-??x??????' does not match '^[-da][-ra][-wa][-xsSa][-ra][-wa][-xsSa][-ra][-wa][-xtTa]$'
+  -> 2
 $ check ex/bad/mode-short.schema.json
-  /properties/exec/.aos/mode: '--x' does not match '^[-d?][-r?][-w?][-xsS?][-r?][-w?][-xsS?][-r?][-w?][-xtT?]$'
+  /properties/exec/.aos/mode: '--x' does not match '^[-da][-ra][-wa][-xsSa][-ra][-wa][-xsSa][-ra][-wa][-xtTa]$'
   -> 2
 $ check ex/bad/name-slash.schema.json
   /.aos/name: 'kernel/a01' does not match '^[^/\\n]+$'
@@ -37,11 +40,20 @@ $ check ex/bad/name-slash.schema.json
 $ check ex/bad/not-json.schema.json
   ex/bad/not-json.schema.json: cannot read as JSON: Illegal trailing comma before end of object: line 1 column 28 (char 27)
   -> 2
+$ check ex/bad/override-array-empty.schema.json
+  /: False schema does not allow []
+  -> 2
+$ check ex/bad/override-array-num.schema.json
+  /: False schema does not allow ['kernel-a01.schema.json', 5]
+  -> 2
 $ check ex/bad/override-empty.schema.json
   /: False schema does not allow ''
   -> 2
+$ check ex/bad/owner-question.schema.json
+  /properties/exec/.aos/owner: '?' does not match '^[^\\s:/?]+$'
+  -> 2
 $ check ex/bad/owner-space.schema.json
-  /properties/ctl/.aos/owner: 'root user' does not match '^[^\\s:/]+$'
+  /properties/ctl/.aos/owner: 'root user' does not match '^[^\\s:/?]+$'
   -> 2
 $ check ex/bad/ref-folder.schema.json
   ex/bad/ref-folder.schema.json: aos-directive: error: DirectiveBad $ref cannot read ex/iface
@@ -84,21 +96,21 @@ $ fits obj/K1 kernel-x01
   procs_ctl: missing
   -> 1
 $ fits obj/Kjunk kernel-a02
-  procs/junk: mode is -rw-r--r--, want d?????????
+  procs/junk: mode is -rw-r--r--, want daaaaaaaaa
   -> 1
 $ fits obj/Kjunk kernel-x01
   .: owner is lorkhan, want root
-  procs/junk: mode is -rw-r--r--, want d?????????
+  procs/junk: mode is -rw-r--r--, want daaaaaaaaa
   -> 1
 $ fits obj/Kfile kernel-a02
-  procs: mode is -rw-r--r--, want d?????????
+  procs: mode is -rw-r--r--, want daaaaaaaaa
   -> 1
 $ fits obj/Kfile kernel-x01
   .: owner is lorkhan, want root
-  procs: mode is -rw-r--r--, want d?????????
+  procs: mode is -rw-r--r--, want daaaaaaaaa
   -> 1
 $ fits obj/Knox kernel-a02
-  procs_ctl: mode is -rw-r--r--, want -??x??????
+  procs_ctl: mode is -rw-r--r--, want -aaxaaaaaa
   -> 1
 $ fits obj/Knox kernel-x01
   .: owner is lorkhan, want root

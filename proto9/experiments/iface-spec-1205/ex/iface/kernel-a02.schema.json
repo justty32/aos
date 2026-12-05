@@ -5,7 +5,7 @@
     "procs": { "$ref": "procs-a01.schema.json" },
     "procs_ctl": {
       "description": "exec it: K/procs_ctl kill <name>, K/procs_ctl add <name> <abs path>.",
-      ".aos": { "mode": "-??x??????" }
+      ".aos": { "mode": "-aaxaaaaaa" }
     }
   }
 }

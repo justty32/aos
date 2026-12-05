@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:aos:iface:meta",
   "$dynamicAnchor": "meta",
-  "description": "Draft 12-05: what a .schema.json interface may say, checked after its directives ($ref, $env, $override) are put together. It is JSON Schema 2020-12 plus one key \".aos\" at any level; JSON Schema's own format is not taken; nor its type (file or folder is said by the first letter of .aos mode); no directive may be left over.",
+  "description": "Draft 12-05: what a .schema.json interface may say, checked after its directives ($ref, $env, $override) are put together. $override is one file path or an array of them, stacked in order (later wins); one that is empty or not strings is left as it is, so it is refused here. It is JSON Schema 2020-12 plus one key \".aos\" at any level; JSON Schema's own format is not taken; nor its type (file or folder is said by the first letter of .aos mode); no directive may be left over.",
   "allOf": [{ "$ref": "https://json-schema.org/draft/2020-12/schema" }],
   "properties": {
     ".aos": { "$ref": "#/$defs/aos" },
@@ -30,16 +30,16 @@
           "$ref": "#/$defs/ifaceName"
         },
         "mode": {
-          "description": "Ten letters like ls -l; ? means do not care. The first letter is the only way to say file (-) or folder (d).",
+          "description": "Ten letters like ls -l; a (all/any) means do not care. The first letter is the only way to say file (-) or folder (d).",
           "type": "string",
-          "pattern": "^[-d?][-r?][-w?][-xsS?][-r?][-w?][-xsS?][-r?][-w?][-xtT?]$"
+          "pattern": "^[-da][-ra][-wa][-xsSa][-ra][-wa][-xsSa][-ra][-wa][-xtTa]$"
         },
         "owner": { "$ref": "#/$defs/who" },
         "group": { "$ref": "#/$defs/who" },
         "all_required": { "type": "boolean" }
       }
     },
-    "who": { "type": "string", "pattern": "^[^\\s:/]+$" },
+    "who": { "description": "A user or group name. Not written = do not care; there is no do-not-care word, so ? is refused.", "type": "string", "pattern": "^[^\\s:/?]+$" },
     "ifaceName": { "type": "string", "pattern": "^[^/\\s.][^/\\s]*$" }
   }
 }

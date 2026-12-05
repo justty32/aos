@@ -1,9 +1,9 @@
 {
-  ".aos": { "name": "agent", "description": "demo: an agent you can start. Calling the folder runs .aos/.meta/call, which runs agent(llm, prompts, tools): llm asks the model, prompts is a file or a folder, tools is a folder of tools.", "mode": "d?????????", "all_required": true },
+  ".aos": { "name": "agent", "description": "demo: an agent you can start. Calling the folder runs .aos/.meta/call, which runs agent(llm, prompts, tools): llm asks the model, prompts is a file or a folder, tools is a folder of tools.", "mode": "daaaaaaaaa", "all_required": true },
   "properties": {
-    ".aos": { "properties": { ".meta": { "properties": { "call": { ".aos": { "mode": "???x??????" } } } } } },
-    "llm": { ".aos": { "mode": "???x??????" } },
+    ".aos": { "properties": { ".meta": { "properties": { "call": { ".aos": { "mode": "aaaxaaaaaa" } } } } } },
+    "llm": { ".aos": { "mode": "aaaxaaaaaa" } },
     "prompts": {},
-    "tools": { ".aos": { "mode": "d?????????" } }
+    "tools": { ".aos": { "mode": "daaaaaaaaa" } }
   }
 }

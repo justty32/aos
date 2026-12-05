@@ -1,5 +1,5 @@
 {
   "$override": "agent-release.schema.json",
   ".aos": { "description": "DLC: agent-release plus a format for .aos/decl: a readable file holding one JSON object (keys not fixed yet). Content not measured by aos-fits." },
-  "properties": { ".aos": { "properties": { "decl": { ".aos": { "mode": "-r????????", "description": "one JSON object: a declaration of this agent, like a .h file; which keys is not fixed yet." } } } } }
+  "properties": { ".aos": { "properties": { "decl": { ".aos": { "mode": "-raaaaaaaa", "description": "one JSON object: a declaration of this agent, like a .h file; which keys is not fixed yet." } } } } }
 }

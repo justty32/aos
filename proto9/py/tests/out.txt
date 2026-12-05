@@ -57,7 +57,7 @@ $ fits K/procs/sleep kernel-demo
   -> 1
 $ fits Kbad kernel-demo
   procs_ctl: missing
-  exec: mode is -rw-r--r--, want ???x??????
+  exec: mode is -rw-r--r--, want aaaxaaaaaa
   -> 1
 
 # 3. demo: what the members do
@@ -85,10 +85,16 @@ $ K/procs_ctl frob
   usage: procs_ctl kill <name> | procs_ctl add <name> <abs path>
   -> 2
 
-# 4. test: alice fits (want 0); a plain sleep stays proc-demo only (want 1). release is not measured: its interface is being slimmed
+# 4. test and release: alice and K fit (want 0); a plain sleep stays proc-demo only (want 1)
 $ fits K/procs/alice proc-test
   -> 0
 $ fits K/procs/alice agent-test
+  -> 0
+$ fits K/procs/alice proc-release
+  -> 0
+$ fits K/procs/alice agent-release
+  -> 0
+$ fits K kernel-release
   -> 0
 $ fits K/procs/sleep proc-test
   ctl: missing
@@ -152,4 +158,4 @@ $ test ! -e K   (the kernel took its folder down)
   agent[PID] T ctl stop
   agent[PID] T stopped (ctl stop)
 
-33 as wanted, 0 not
+36 as wanted, 0 not

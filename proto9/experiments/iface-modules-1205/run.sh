@@ -63,6 +63,11 @@ echo; echo "# 2. a mod: stack the shipped modules without touching iface/ (a ker
 printf '{"$override": ["%s", "%s"], ".aos": {"name": "kernel", "description": "mod: kernel-demo + proc-demo"}}\n' \
   "$ME/iface/kernel-demo.schema.json" "$ME/iface/proc-demo.schema.json" > "$I/klive.schema.json"
 t 1 "$O/K" "$I/klive.schema.json"
+echo "## two DLCs stacked with an \$override array, later wins (proc-state + agent-decl; no shipped module for it)"
+printf '{"$override": ["%s", "%s"]}\n' "$ME/iface/proc-state.schema.json" "$ME/iface/agent-decl.schema.json" > "$I/state-decl.schema.json"
+t 0 "$O/A" "$I/state-decl.schema.json"
+t 1 "$O/Adir" "$I/state-decl.schema.json"
+t 1 "$O/P" "$I/state-decl.schema.json"
 
 echo; echo "# 3. built objects against the release modules (aos-fits sees names and modes only, not what the files say)"
 t 0 "$O/K" kernel-release

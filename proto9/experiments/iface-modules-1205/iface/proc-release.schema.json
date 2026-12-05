@@ -1,8 +1,8 @@
 {
   "$override": "proc-test.schema.json",
-  ".aos": { "description": "release: proc-test with content (content not measured by aos-fits). state: one \"name: value\" per line; no line is required. ctl <word>: exit 0 = done; a word it does not know = exit 2 and one line on stderr; no word is required." },
+  ".aos": { "description": "release: proc-test with content (content not measured by aos-fits). state: one \"name: value\" per line; no line is required. ctl <word>: exit 0 = done; a word it does not know = a non-zero exit (which code is not fixed) and one line on stderr; no word is required." },
   "properties": {
-    "ctl": { ".aos": { "description": "ctl <word> [args...]: exit 0 = done; unknown word = exit 2, one line on stderr. Which words is up to the proc." } },
+    "ctl": { ".aos": { "description": "ctl <word> [args...]: exit 0 = done; unknown word = a non-zero exit (which code is not fixed), one line on stderr. Which words is up to the proc." } },
     "state": { ".aos": { "description": "one \"name: value\" per line; which lines is up to the proc (DLC proc-state asks for some)." } }
   }
 }

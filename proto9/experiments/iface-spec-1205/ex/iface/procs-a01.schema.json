@@ -1,6 +1,6 @@
 {
   "description": "A roster: one member per live proc, under the name it was given. required is written out: all_required of whoever pulls this in with $ref would reach down here (N-45 drops the file boundary).",
-  ".aos": { "mode": "d?????????" },
+  ".aos": { "mode": "daaaaaaaaa" },
   "properties": {
     ".aos": true
   },

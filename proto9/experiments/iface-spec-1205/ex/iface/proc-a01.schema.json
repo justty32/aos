@@ -1,6 +1,6 @@
 {
   "description": "One proc: a folder whose .aos/ must have proc (proc itself only has to be there, file or folder).",
-  ".aos": { "mode": "d?????????" },
+  ".aos": { "mode": "daaaaaaaaa" },
   "properties": {
     ".aos": {
       "properties": { "proc": { "description": "a way into the live process" } },

@@ -10,10 +10,11 @@ trap 'chmod -R u+rwX "$W"; rm -rf "$W"' EXIT
 O=$W/obj; I=$W/iface; mkdir -p "$O" "$I"
 ok=0; no=0
 
-t() {  # t <wanted exit> <object> <iface>: run once, print what it says
-  local want=$1 o=$2 i=$3 out e
-  out=$("$F" "$o" "$i" 2>&1); e=$?
-  printf '$ aos-fits %s %s\n' "${o#$W/}" "${i#$W/}"
+t() {  # t <wanted exit> [--option=value...] <object> <iface>: run once, print what it says
+  local want=$1 out e; shift
+  local opts=("${@:1:$#-2}") o=${@: -2:1} i=${@: -1}
+  out=$("$F" "${opts[@]}" "$o" "$i" 2>&1); e=$?
+  printf '$ aos-fits %s%s %s\n' "${opts[*]}${opts[*]:+ }" "${o#$W/}" "${i#$W/}"
   [ -n "$out" ] && printf '%s\n' "$out" | sed "s|$W/||g; s|$ME/||g; s|${ME%/*}/|../|g; s/^/  /"
   if [ "$e" = "$want" ]; then ok=$((ok+1)); echo "  -> $e"; else no=$((no+1)); echo "  -> $e   NOT AS WANTED (want $want)"; fi
 }
@@ -63,7 +64,7 @@ echo; echo "# 2. one interface, two writings: same exit and same lines"
 for o in K K1 Knox Kdir Kjunk Kfile Khalf Kbroken A Atop; do for n in kernel-a01 kernel-a02 agent-a01; do same "$O/$o" $n; done; done
 same "$O/K/procs/alice" proc-a01; same "$O/K/procs" procs-a01; same "$O/Kjunk/procs" procs-a01
 
-echo; echo "# 3. a folder node's own mode, owner, group are asked for; a leaf's first letter is not"
+echo; echo "# 3. a folder node's own mode is asked for; owner, group only when written; a leaf's first letter is not"
 mkdir -p "$I/strict" && : > "$I/strict/secret" && chmod 600 "$I/strict/secret"   # strict/ is drwxr-xr-x, secret is -rw-------
 mkdir -p "$O/S" && : > "$O/S/secret"
 t 1 "$O/S" "$I/strict"
@@ -73,14 +74,17 @@ chmod 755 "$O/S"; rm "$O/S/secret"; mkdir -m 600 "$O/S/secret"; t 0 "$O/S" "$I/s
 mkdir -p "$I/root/.aos" && : > "$I/root/x" && echo root > "$I/root/.aos/owner"; mkdir -p "$O/R" && : > "$O/R/x"
 t 1 "$O/R" "$I/root"
 printf '{"owner":"root"}\n' > "$I/root/x"; rm "$I/root/.aos/owner"; t 1 "$O/R" "$I/root"
-printf '{"owner":"?","group":"?","mode":"??????????"}\n' > "$I/root/x"; echo '?' > "$I/root/.aos/owner"; t 0 "$O/R" "$I/root"
-mkdir -p "$I/isfile/.aos" && printf '{"mode":"-?????????"}\n' > "$I/isfile/x" && echo 'd?????????' > "$I/isfile/.aos/mode"
+printf '{"mode":"aaaaaaaaaa"}\n' > "$I/root/x"; t 0 "$O/R" "$I/root"                     # owner, group not written = do not care
+mkdir -p "$I/anyone/.aos" && echo daaaaaaaaa > "$I/anyone/.aos/mode"; t 0 / "$I/anyone"      # / belongs to root: still fits
+printf '{"owner":"?"}\n' > "$I/root/x"; t 2 "$O/R" "$I/root"                                 # ? is no longer taken (owner, group)
+printf '{"mode":"??????????"}\n' > "$I/root/x"; t 2 "$O/R" "$I/root"                          # ? is no longer taken (mode: a)
+mkdir -p "$I/isfile/.aos" && printf '{"mode":"-aaaaaaaaa"}\n' > "$I/isfile/x" && echo 'daaaaaaaaa' > "$I/isfile/.aos/mode"
 mkdir -p "$O/RD/x"; t 1 "$O/RD" "$I/isfile"; t 0 "$O/R" "$I/isfile"
 
 echo; echo "# 4. leaves: x first (no shell), then r; first line empty or one JSON object"
 t 0 "$O/K/procs/alice" proc-a01                                             # state is a #!/bin/sh program; exec is text with x (ENOEXEC -> read)
 for b in firstline-text firstline-array firstline-bom exit-1 not-utf8 slow; do t 2 "$O/R" bad/$b; done
-mkdir -p "$I/crlf" && printf '{"mode":"??????????"}\r\nread it\r\n' > "$I/crlf/x"; t 0 "$O/R" "$I/crlf"
+mkdir -p "$I/crlf" && printf '{"mode":"aaaaaaaaaa"}\r\nread it\r\n' > "$I/crlf/x"; t 0 "$O/R" "$I/crlf"
 mkdir -p "$I/noperm" && : > "$I/noperm/x" && chmod 000 "$I/noperm/x"; t 2 "$O/R" "$I/noperm"
 mkdir -p "$I/wonly" && printf '{}\n' > "$I/wonly/x" && chmod 300 "$I/wonly/x"; t 2 "$O/R" "$I/wonly"
 t 2 "$O/R" bad/mode-short
@@ -94,16 +98,30 @@ mkdir -p "$O/OA/.aos"; t 0 "$O/OA" "$I/closed"
 : > "$O/OA/extra"; t 1 "$O/OA" "$I/closed"
 t 2 "$O/K" bad/loop-a
 
-echo; echo "# 6. links: followed; a broken one is not there; a target ending in .schema.json is that interface"
-mkdir -p "$I/mix/.aos" && echo kernel-a01 > "$I/mix/.aos/override" && echo 'd?????????' > "$I/mix/.aos/mode" && ln -s "$ME/iface/procs-a01.schema.json" "$I/mix/procs"
+echo; echo "# 6. links: followed; a broken one is not there; a target ending in .schema.json is that interface; \$ref file#/pointer and #/pointer"
+mkdir -p "$I/mix/.aos" && echo kernel-a01 > "$I/mix/.aos/override" && echo 'daaaaaaaaa' > "$I/mix/.aos/mode" && ln -s "$ME/iface/procs-a01.schema.json" "$I/mix/procs"
 t 0 "$O/K" "$I/mix"; t 1 "$O/Kjunk" "$I/mix"
 mkdir -p "$I/dangling" && ln -s /nonexistent-$$ "$I/dangling/x"; t 0 "$O/R" "$I/dangling"
 mkdir -p "$I/iloop/a" && ln -s .. "$I/iloop/a/b"; t 2 "$O/R" "$I/iloop"
+printf '{"$defs": {"runnable": {".aos": {"mode": "aaaxaaaaaa"}}}}\n' > "$I/lib.schema.json"   # $ref as in N-45: file#/pointer and #/pointer
+printf '{"$defs": {"dir": {".aos": {"mode": "daaaaaaaaa"}}}, "required": ["exec", "procs"], "properties": {"exec": {"$ref": "lib.schema.json#/$defs/runnable"}, "procs": {"$ref": "#/$defs/dir"}}}\n' > "$I/ptr.schema.json"
+t 0 "$O/K" "$I/ptr.schema.json"; t 1 "$O/Knox" "$I/ptr.schema.json"; t 1 "$O/Kfile" "$I/ptr.schema.json"
 
 echo; echo "# 7. retired and not taken"
 t 1 "$O/K" bad/old-aif                                                      # .aif is no longer special: a member named exec.aif
 t 2 "$O/K" bad/old-kernel-a01.json                                          # a fourth-version <name>.json is just a file: its first line is not JSON
 for b in type-object json-format ref-folder loop-a ref-with-siblings; do t $([ $b = ref-with-siblings ] && echo 0 || echo 2) "$O/K" $SPEC/bad/$b.schema.json; done
 t 1 "$O/K" $SPEC/iface/kernel-a02.schema.json                               # iface-spec-1205's own example, unchanged: its proc-a01 still asks for .aos/proc
+
+echo; echo "# 8. the checker's own interface (iface/fits-a01) and its options --run, --wait"
+t 0 ./aos-fits fits-a01                                                           # aos-fits fits the checker interface
+t 0 ../iface-modules-1205/fits fits-a01
+t 1 README.md fits-a01                                                # not runnable
+t 2 "$O/R" bad/slow; t 2 --wait=1 "$O/R" bad/slow                            # 5 s by default, 1 s when asked
+mkdir -p "$O/RX" && : > "$O/RX/x" && chmod 755 "$O/RX/x"
+t 0 --run=no "$O/RX" bad/slow; t 0 --run=no "$O/RX" bad/exit-1              # not run: the leaf only asks to be there, with its mode
+t 1 --run=no "$O/R" bad/slow                                                # R/x has no x
+t 1 --run=no --wait=1 "$O/K/procs/alice" proc-a01                          # state is a program that prints its .aos: not run, its own x is asked for
+t 2 --run=maybe "$O/R" bad/slow; t 2 --wait=0 "$O/R" bad/slow; t 2 --wait=x "$O/R" bad/slow
 
 echo; echo "$ok as wanted, $no not"; [ "$no" = 0 ]

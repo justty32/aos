@@ -1,5 +1,5 @@
 #!/bin/bash
-# run.sh: start a kernel, a sleep and the alice agent from proto9/py, measure them with aos-fits against the demo and test modules (release: not measured until its interface is slimmed), try ctl, kill, clean up. usage: tests/run.sh > tests/out.txt 2>&1
+# run.sh: start a kernel, a sleep and the alice agent from proto9/py, measure them with aos-fits against the demo, test and release modules, try ctl, kill, clean up. usage: tests/run.sh > tests/out.txt 2>&1
 cd "$(dirname "$0")/.." || exit 2
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
 export PYTHONDONTWRITEBYTECODE=1
@@ -58,9 +58,12 @@ check "aos-call K/procs/alice hi   (calling a running agent = ask)" 0 ./aos-call
 check "K/procs/alice/ask 'LLMFAIL x'   (the model fails: no answer)" 1 "$K/procs/alice/ask" "LLMFAIL x"
 check "K/procs_ctl frob" 2 "$K/procs_ctl" frob
 
-echo; echo "# 4. test: alice fits (want 0); a plain sleep stays proc-demo only (want 1). release is not measured: its interface is being slimmed"
+echo; echo "# 4. test and release: alice and K fit (want 0); a plain sleep stays proc-demo only (want 1)"
 fits "$K/procs/alice" proc-test 0
 fits "$K/procs/alice" agent-test 0
+fits "$K/procs/alice" proc-release 0
+fits "$K/procs/alice" agent-release 0
+fits "$K" kernel-release 0
 fits "$K/procs/sleep" proc-test 1
 fits "$PY/alice" agent-test 1               # a source folder is not running
 echo "## ctl: no word is required; a word it does not know = exit 2 and one line on stderr"

@@ -48,7 +48,7 @@ def fill_required(s, on=False):
         for v in s.get(k) or []: fill_required(v, on)
     return s
 
-# the ".aos" keyword: mode (its first letter says folder d / file -), owner, group
+# the ".aos" keyword: mode (its first letter says folder d / file -; a = do not care), owner, group (not written = do not care)
 def name_of(db, i):
     try: return db(i)[0]
     except KeyError: return str(i)
@@ -58,7 +58,7 @@ def aos_keyword(validator, value, instance, schema):
     if not isinstance(value, dict) or st is None: return
     if "mode" in value:
         want, have = value["mode"], stat.filemode(st.st_mode)
-        if len(want) != 10 or any(w not in ("?", h) for w, h in zip(want, have)):
+        if len(want) != 10 or any(w not in ("a", h) for w, h in zip(want, have)):
             yield ValidationError("mode is %s, want %s" % (have, want))
     for k, db, i in (("owner", pwd.getpwuid, st.st_uid), ("group", grp.getgrgid, st.st_gid)):
         if k in value and name_of(db, i) != value[k]:

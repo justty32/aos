@@ -1,0 +1,16 @@
+{
+  ".aos": {
+    "name": "fits",
+    "description": "A checker: does an object fit an interface? It is a program (a file or a folder you can run): CHECKER [--NAME=VALUE ...] OBJECT IFACE. Exit 0 fits; 1 does not, one reason per line as 'path: reason'; 2 bad usage, a bad option or a broken interface. The options it must take, with their defaults, are in $defs/options.",
+    "mode": "aaaxaaaaaa"
+  },
+  "$defs": {
+    "options": {
+      "description": "Each one is given as --NAME=VALUE before OBJECT; not given = the default.",
+      "properties": {
+        "run": { "enum": ["yes", "no"], "default": "yes", "description": "Run the leaves of the interface that have x. no: such a leaf is not run nor read; it only asks the object's member to be there, with its mode." },
+        "wait": { "pattern": "^[0-9]+(\\.[0-9]+)?$", "default": "5", "description": "Seconds a leaf that is run may take; longer = exit 2." }
+      }
+    }
+  }
+}
