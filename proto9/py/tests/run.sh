@@ -153,8 +153,11 @@ check "<the sleep sh started> gone" 0 gone_soon "$XC"
 "$K/exec" --obey=kill sh -c 'sleep 60 & wait' & PIDS+=("$!"); cell "$K/procs/sh/.aos/proc"; X=$(readlink "$K/procs/sh/.aos/proc"); XC=$(child "${X#/proc/}")
 check "K/exec --obey=kill sh ...; K/procs_ctl kill sh   (no tree: what it left is taken anyway)" 0 "$K/procs_ctl" kill sh
 check "<the sleep sh started> gone" 0 gone_soon "$XC"
-check "K/exec --obey=bogus sleep 1" 2 "$K/exec" --obey=bogus sleep 1
-check "K/exec --obey=tree=/x sleep 1   (no cgroup for its own)" 2 "$K/exec" --obey=tree=/x sleep 1
+check "K/exec --obey=bogus sleep 1   (125: a kernel error, not the target's 2)" 125 "$K/exec" --obey=bogus sleep 1
+check "test ! -e K/procs/sleep-2   (nothing started)" 0 test ! -e "$K/procs/sleep-2"
+check "K/exec --obey=kill   (no target: a usage error)" 2 "$K/exec" --obey=kill
+check "K/exec sh -c 'exit 2'   (the target's own 2 comes through)" 2 "$K/exec" sh -c 'exit 2'
+check "K/exec --obey=tree=/x sleep 1   (no cgroup for its own)" 125 "$K/exec" --obey=tree=/x sleep 1
 
 echo "## no writable cgroup (AOS_KERNEL_NO_CGROUP=1, a test switch; user 12-05 \"follow the recommendation\"): it refuses the ones it started, takes added ones as obey says"
 bg sh -c 'AOS_KERNEL_NO_CGROUP=1 exec ./aos-kernel "$0" 2>>"$0.log"' "$W/KN"; KNP=$BG; cell "$W/KN/exec"

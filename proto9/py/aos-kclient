@@ -4,7 +4,8 @@
        K/procs_ctl kill <name>              kill that proc (and what it started, if it obeys tree)
        K/procs_ctl add <name> <abs path> [W...]   put an already running aos proc on K's roster
        obey words W: stop kill tree none tree=<cgroup> (spec/obey.md); add default kill, exec default all
-exit codes: exec -- the proc's own (killed by a signal: 128+signal, e.g. 137), 126/127 from aos-call;
+exit codes: exec -- the proc's own (killed by a signal: 128+signal, e.g. 137), 126/127 from aos-call,
+125 the kernel could not start it or refused an obey word, 2 no target;
 procs_ctl -- 0 done, 1 refused (why on stderr), 2 bad line; both -- 125 no kernel answering at K.
 """
 import os, socket, sys

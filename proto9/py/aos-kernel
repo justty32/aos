@@ -9,7 +9,7 @@ SIGTERM/SIGINT: kill what I started, take down what I placed, exit 143 (obey is 
 obey (spec/obey.md): what procs_ctl kill may do to a proc -- stop (taken, does nothing yet), kill, tree (implies kill), none.
   procs_ctl add <name> <abs path> [word...]   none given: kill; tree: a kernel (procs/ and a runnable procs_ctl)
                                               or tree=/sys/fs/cgroup/... (it is in it, I can kill it, I am not in it)
-  exec --obey=word,word <target> [args...]    none given: stop, kill, tree
+  exec --obey=word,word <target> [args...]    none given: stop, kill, tree; a word it does not take (tree= too): 125
 """
 import os, select, shutil, signal, socket, sys
 from contextlib import suppress
@@ -59,6 +59,8 @@ def do_exec(conn, fds, cwd, argv):
         got = obey_words(argv[0][7:].split(","))
         if got is None or got[1] or len(argv) < 2:
             [os.close(fd) for fd in fds]
+            if got is None or got[1]:          # 125, not 2: the target may answer 2 itself (user 12-05 "都按照推薦")
+                return reply(conn, 125, f"exec: refused, unknown obey word in '{argv[0]}' (known: stop kill tree none)")
             return reply(conn, 2, "usage: K/exec [--obey=stop,kill,tree|none] <target> [args...]")
         obey, argv = got[0], argv[1:]
     base = os.path.basename(os.path.abspath(os.path.join(cwd, argv[0]))) or "proc"

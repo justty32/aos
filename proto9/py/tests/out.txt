@@ -207,12 +207,19 @@ $ K/exec --obey=kill sh ...; K/procs_ctl kill sh   (no tree: what it left is tak
   -> 0
 $ <the sleep sh started> gone
   -> 0
-$ K/exec --obey=bogus sleep 1
+$ K/exec --obey=bogus sleep 1   (125: a kernel error, not the target's 2)
+  exec: refused, unknown obey word in '--obey=bogus' (known: stop kill tree none)
+  -> 125
+$ test ! -e K/procs/sleep-2   (nothing started)
+  -> 0
+$ K/exec --obey=kill   (no target: a usage error)
   usage: K/exec [--obey=stop,kill,tree|none] <target> [args...]
+  -> 2
+$ K/exec sh -c 'exit 2'   (the target's own 2 comes through)
   -> 2
 $ K/exec --obey=tree=/x sleep 1   (no cgroup for its own)
-  usage: K/exec [--obey=stop,kill,tree|none] <target> [args...]
-  -> 2
+  exec: refused, unknown obey word in '--obey=tree=/x' (known: stop kill tree none)
+  -> 125
 ## no writable cgroup (AOS_KERNEL_NO_CGROUP=1, a test switch; user 12-05 "follow the recommendation"): it refuses the ones it started, takes added ones as obey says
 $ grep <its start line> KN.log   (says so)
   -> 0
@@ -277,4 +284,4 @@ $ test ! -e K   (the kernel took its folder down)
   agent[PID] T ctl stop
   agent[PID] T stopped (ctl stop)
 
-86 as wanted, 0 not
+89 as wanted, 0 not

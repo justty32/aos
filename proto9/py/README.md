@@ -2,7 +2,7 @@ proto9 的乾淨實作（Python）：照 `experiments/iface-modules-1205/` 的 9
 
 # proto9/py：照介面重寫的實作（demo → 測試版 → 正式版）
 
-**結論：demo 4 塊都合；跑起來的 alice 也合測試版 proc-test、agent-test，與瘦身後的正式版 proc-release、agent-release；kernel 合 kernel-release。** 使用者 12-05 把 `state` 該有哪幾行（題 6）、kernel 的 `ns`（題 7）、`.aos/decl` 的格式（題 8）都改成 DLC，正式版瘦身後程式不用動。一個 kernel（起、看名冊、kill）、一支 agent 程式、一個 agent 原始碼夾範例 `alice/`。`tests/run.sh` 86 項照預期（12-05 晚加正式版 3 項；深夜加 obey 33 項；傍晚加「沒有可寫 cgroup」17 項）（`tests/out.txt`）；kill 後那格當場不見；跑完沒有殘留行程、cgroup、暫存夾。模型是假的（`fake-llm`），不連網。
+**結論：demo 4 塊都合；跑起來的 alice 也合測試版 proc-test、agent-test，與瘦身後的正式版 proc-release、agent-release；kernel 合 kernel-release。** 使用者 12-05 把 `state` 該有哪幾行（題 6）、kernel 的 `ns`（題 7）、`.aos/decl` 的格式（題 8）都改成 DLC，正式版瘦身後程式不用動。一個 kernel（起、看名冊、kill）、一支 agent 程式、一個 agent 原始碼夾範例 `alice/`。`tests/run.sh` 89 項照預期（12-05 晚加正式版 3 項；深夜加 obey 33 項；傍晚加「沒有可寫 cgroup」17 項、`--obey=` 錯字回 125 加 3 項）（`tests/out.txt`）；kill 後那格當場不見；跑完沒有殘留行程、cgroup、暫存夾。模型是假的（`fake-llm`），不連網。
 
 測試版只在 agent 加了一樣東西：**`P/ctl <字>`**。alice 只認一個字 `stop`（做完手上這一步就結束，退 0）；不認得的字退 2、stderr 印一行（題 5＝a）。認哪些字寫在 `agent` 的 `CTL` 表，要加減改那一行附近就好。kernel、`state`、`.aos/decl` 都沒改。
 
@@ -78,9 +78,9 @@ py/
 
 - **add**：`procs_ctl add 名 路徑 [字…]`。沒寫＝只有 `kill`；`none`＝一個都不勾；`tree` 含 `kill`；不認得的字回 2。
 - **勾 `tree`**：路徑是 kernel（夾裡有 `procs/` 與能跑的 `procs_ctl`）→ kill 時另開一支小行程，請它對名冊每格 `procs_ctl kill`（總共最多 5 秒），再殺它本身；kernel 自己不停下來等。不是 kernel → 要寫 `tree=/sys/fs/cgroup/…`，add 時查三件（那隻在圈裡、kernel 殺得動、kernel 自己不在圈裡），kill 時寫那個圈的 `cgroup.kill`（圈是它的，kernel 不刪）。都不行 → add 回 1。
-- **自己起的**：`K/exec --obey=字,字 目標…`；沒寫＝三樣全開。不勾 `tree` 沒差別（一結束本來就收掉它留下的）；`tree=` 不收（回 2）。
+- **自己起的**：`K/exec --obey=字,字 目標…`；沒寫＝三樣全開。不勾 `tree` 沒差別（一結束本來就收掉它留下的）。不認得的字與 `tree=` 不收，回 **125**（kernel 這邊的錯；被起的程式自己也可能回 2，所以不回 2；使用者 12-05「都按照推薦」）；`add` 打錯照舊回 2。
 - **kill 沒勾 `kill` 的**：回 1，`kill alice: refused, it does not obey kill`。`stop` 收下不做事。kernel 自己結束（SIGTERM）時不看 obey，照舊收掉自己起的。
-- 測試：`tests/run.sh` 第 6 節（add 各字、`tree=圈` 三件檢查、add 進來的 kernel 用 `tree`／只用 `kill`、`--obey=none`／`kill`／錯字），第 7 節確認 `--obey=none` 那隻跟著 kernel 收掉、沒有殘留行程與 cgroup。`tree=圈` 那幾項要能在自己的 cgroup 底下開子圈，開不了就印一行跳過（家機可以，有實跑）。
+- 測試：`tests/run.sh` 第 6 節（add 各字、`tree=圈` 三件檢查、add 進來的 kernel 用 `tree`／只用 `kill`、`--obey=none`／`kill`／錯字回 125、沒給目標回 2、目標自己的 2 照傳），第 7 節確認 `--obey=none` 那隻跟著 kernel 收掉、沒有殘留行程與 cgroup。`tree=圈` 那幾項要能在自己的 cgroup 底下開子圈，開不了就印一行跳過（家機可以，有實跑）。
 
 ## 拿不準（照最單純的做，介面與規範沒改）
 
