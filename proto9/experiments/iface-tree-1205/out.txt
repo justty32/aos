@@ -8,25 +8,25 @@ $ aos-fits obj/K iface/kernel-a02.schema.json
 $ aos-fits obj/K1 kernel-a01
   -> 0
 $ aos-fits obj/K1 kernel-a02
-  procs: missing
-  procs_ctl: missing
+  obj/K1/procs: missing
+  obj/K1/procs_ctl: missing
   -> 1
 $ aos-fits obj/Knox kernel-a01
-  exec: mode is -rw-r--r--, want aaaxaaaaaa
+  obj/Knox/exec: mode is -rw-r--r--, want aaaxaaaaaa
   -> 1
 $ aos-fits obj/Kdir kernel-a01
   -> 0
 $ aos-fits obj/Kjunk kernel-a02
-  procs/junk: is a file, want a folder
+  obj/Kjunk/procs/junk: is a file, want a folder
   -> 1
 $ aos-fits obj/Kfile kernel-a02
-  procs: mode is -rw-r--r--, want daaaaaaaaa
+  obj/Kfile/procs: mode is -rw-r--r--, want daaaaaaaaa
   -> 1
 $ aos-fits obj/Khalf kernel-a02
-  procs/bob/state: missing
+  obj/Khalf/procs/bob/state: missing
   -> 1
 $ aos-fits obj/Kbroken kernel-a02
-  procs_ctl: missing
+  obj/Kbroken/procs_ctl: missing
   -> 1
 $ aos-fits obj/K/procs/alice proc-a01
   -> 0
@@ -35,7 +35,7 @@ $ aos-fits obj/K/procs procs-a01
 $ aos-fits obj/A agent-a01
   -> 0
 $ aos-fits obj/Atop agent-a01
-  .aos: missing
+  obj/Atop/.aos: missing
   -> 1
 $ aos-fits obj/K700 kernel-a01
   -> 0
@@ -91,15 +91,16 @@ $ aos-fits obj/S iface/strict
 $ aos-fits obj/S iface/strict
   -> 0
 $ aos-fits obj/S iface/strict
-  .: mode is drwx--x--x, want drwxr-xr-x
+  obj/S: mode is drwx--x--x, want drwxr-xr-x
   -> 1
+says  obj/S iface/strict: obj/S: mode is drwx--x--x, want drwxr-xr-x
 $ aos-fits obj/K iface/ontop
-  .: mode is drwxr-xr-x, want drwx------
+  obj/K: mode is drwxr-xr-x, want drwx------
   -> 1
 $ aos-fits obj/K700 iface/ontop
   -> 0
 $ aos-fits obj/HF iface/hasdir
-  sub: mode is -rw-r--r--, want daaaaaaaaa
+  obj/HF/sub: mode is -rw-r--r--, want daaaaaaaaa
   -> 1
 $ aos-fits obj/HD iface/hasdir
   -> 0
@@ -108,10 +109,10 @@ $ aos-fits obj/HD iface/hasdir
 $ aos-fits obj/S iface/strict
   -> 0
 $ aos-fits obj/R iface/root
-  .: owner is lorkhan, want root
+  obj/R: owner is lorkhan, want root
   -> 1
 $ aos-fits obj/R iface/root
-  x: owner is lorkhan, want root
+  obj/R/x: owner is lorkhan, want root
   -> 1
 $ aos-fits obj/R iface/root
   -> 0
@@ -124,7 +125,7 @@ $ aos-fits obj/R iface/root
   aos-fits: /properties/x/.aos/mode: '??????????' does not match '^[-da][-ra][-wa][-xsSa][-ra][-wa][-xsSa][-ra][-wa][-xtTa]$'
   -> 2
 $ aos-fits obj/RD iface/isfile
-  x: mode is drwxr-xr-x, want -aaaaaaaaa
+  obj/RD/x: mode is drwxr-xr-x, want -aaaaaaaaa
   -> 1
 $ aos-fits obj/R iface/isfile
   -> 0
@@ -135,25 +136,25 @@ $ aos-fits obj/L iface/leaf
 $ aos-fits obj/L iface/leaf
   -> 0
 $ aos-fits obj/R iface/leaf
-  x: mode is -rw-r--r--, want aaaxaaaaaa
+  obj/R/x: mode is -rw-r--r--, want aaaxaaaaaa
   -> 1
 $ aos-fits obj/L iface/leaf
-  x: mode is -rwxr-xr-x, want arw-------
+  obj/L/x: mode is -rwxr-xr-x, want arw-------
   -> 1
 $ aos-fits obj/L iface/leaf
   -> 0
 $ aos-fits obj/P iface/printer
-  x: mode is -rw-r--r--, want aaaxaaaaaa
+  obj/P/x: mode is -rw-r--r--, want aaaxaaaaaa
   -> 1
 $ aos-fits obj/P iface/printer
   -> 0
 $ aos-fits obj/T iface/textx
   -> 0
 $ aos-fits --run=no obj/T iface/textx
-  x: mode is -rw-------, want aaaxaaaaaa
+  obj/T/x: mode is -rw-------, want aaaxaaaaaa
   -> 1
 $ aos-fits obj/T iface/textx
-  x: mode is -rwxr-xr-x, want arw-------
+  obj/T/x: mode is -rwxr-xr-x, want arw-------
   -> 1
 
 # 4. leaves: x first (no shell), then r; first line empty or one JSON object
@@ -205,29 +206,29 @@ $ aos-fits obj/R iface/ffalse
 $ aos-fits obj/OA iface/opt
   -> 0
 $ aos-fits obj/OB iface/opt
-  a: missing
+  obj/OB/a: missing
   -> 1
 $ aos-fits obj/OA iface/closed
   -> 0
 $ aos-fits obj/OA iface/closed
-  extra: not allowed (not in the interface)
+  obj/OA/extra: not allowed (not in the interface)
   -> 1
-says  obj/OA iface/closed: extra: not allowed (not in the interface)
-says  obj/Kjunk kernel-a02: procs/junk: is a file, want a folder
+says  obj/OA iface/closed: obj/OA/extra: not allowed (not in the interface)
+says  obj/Kjunk kernel-a02: obj/Kjunk/procs/junk: is a file, want a folder
 $ aos-fits obj/K bad/loop-a
   aos-fits: bad/loop-a/../loop-b/../loop-a: the interface goes round in a loop
   -> 2
 $ aos-fits obj/K iface/allreq.schema.json
   -> 0
 $ aos-fits obj/Kfile iface/allreq.schema.json
-  procs: is a file, want a folder
+  obj/Kfile/procs: is a file, want a folder
   -> 1
 
 # 6. links: followed; a broken one is not there; a target ending in .schema.json is that interface; $ref file#/pointer and #/pointer
 $ aos-fits obj/K iface/mix
   -> 0
 $ aos-fits obj/Kjunk iface/mix
-  procs/junk: is a file, want a folder
+  obj/Kjunk/procs/junk: is a file, want a folder
   -> 1
 $ aos-fits obj/R iface/dangling
   aos-fits: iface/dangling/x: a broken link
@@ -241,16 +242,16 @@ $ aos-fits obj/R iface/iloop
 $ aos-fits obj/K iface/ptr.schema.json
   -> 0
 $ aos-fits obj/Knox iface/ptr.schema.json
-  procs: missing
-  exec: mode is -rw-r--r--, want aaaxaaaaaa
+  obj/Knox/procs: missing
+  obj/Knox/exec: mode is -rw-r--r--, want aaaxaaaaaa
   -> 1
 $ aos-fits obj/Kfile iface/ptr.schema.json
-  procs: mode is -rw-r--r--, want daaaaaaaaa
+  obj/Kfile/procs: mode is -rw-r--r--, want daaaaaaaaa
   -> 1
 
 # 7. retired and not taken
 $ aos-fits obj/K bad/old-aif
-  exec.aif: missing
+  obj/K/exec.aif: missing
   -> 1
 $ aos-fits obj/K bad/old-kernel-a01.json
   aos-fits: bad/old-kernel-a01.json: the first line is neither empty nor one JSON object
@@ -279,7 +280,7 @@ $ aos-fits ./aos-fits fits-a01
 $ aos-fits ../iface-modules-1205/fits fits-a01
   -> 0
 $ aos-fits README.md fits-a01
-  .: mode is -rw-r--r--, want aaaxaaaaaa
+  README.md: mode is -rw-r--r--, want aaaxaaaaaa
   -> 1
 $ aos-fits obj/R bad/slow
   aos-fits: bad/slow/x: still running after 5 s
@@ -292,10 +293,10 @@ $ aos-fits --run=no obj/RX bad/slow
 $ aos-fits --run=no obj/RX bad/exit-1
   -> 0
 $ aos-fits --run=no obj/R bad/slow
-  x: mode is -rw-r--r--, want aaaxaaaaaa
+  obj/R/x: mode is -rw-r--r--, want aaaxaaaaaa
   -> 1
 $ aos-fits --run=no --wait=1 obj/K/procs/alice proc-a01
-  state: mode is -rw-r--r--, want aaaxaaaaaa
+  obj/K/procs/alice/state: mode is -rw-r--r--, want aaaxaaaaaa
   -> 1
 $ aos-fits obj/K700 kernel-a01
   -> 0
@@ -311,4 +312,4 @@ $ aos-fits --wait=x obj/R bad/slow
   aos-fits: bad option: --wait=x
   -> 2
 
-137 as wanted, 0 not
+138 as wanted, 0 not

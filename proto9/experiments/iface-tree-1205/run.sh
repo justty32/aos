@@ -76,7 +76,8 @@ t 0 "$O/S" "$I/strict"                                                      # in
 chmod 600 "$O/S/secret"; t 0 "$O/S" "$I/strict"
 chmod 711 "$O/S"; t 0 "$O/S" "$I/strict"                                   # strict/ is drwxr-xr-x, S is drwx--x--x: a folder's own mode is not asked for
 chmod 700 "$I/strict"; t 0 "$O/S" "$I/strict"; chmod 755 "$I/strict"       # nor does it follow the umask of the interface's machine
-mkdir -p "$I/strict/.aos" && echo drwxr-xr-x > "$I/strict/.aos/mode"; t 1 "$O/S" "$I/strict"; rm -r "$I/strict/.aos"   # only what .aos/mode says
+mkdir -p "$I/strict/.aos" && echo drwxr-xr-x > "$I/strict/.aos/mode"; t 1 "$O/S" "$I/strict"   # only what .aos/mode says
+says "obj/S: mode is drwx--x--x, want drwxr-xr-x" "$O/S" "$I/strict"; rm -r "$I/strict/.aos"   # the object itself: its own path, not "." (12-05 "都按照推薦")
 mkdir -p "$I/tight/.aos" && echo drwx------ > "$I/tight/.aos/mode" && : > "$I/tight/exec" && chmod 755 "$I/tight/exec"
 mkdir -p "$I/ontop/.aos" && echo "$I/tight" > "$I/ontop/.aos/override"; t 1 "$O/K" "$I/ontop"   # stacking: the base's .aos/mode stays (the folder's own mode does not cover it)
 chmod 700 "$O/K700"; t 0 "$O/K700" "$I/ontop"
@@ -124,8 +125,8 @@ mkdir -p "$O/OB" && : > "$O/OB/b"; t 1 "$O/OB" "$I/opt"
 mkdir -p "$I/closed/.aos" && : > "$I/closed/a" && echo false > "$I/closed/.aos/additionalProperties"
 mkdir -p "$O/OA/.aos"; t 0 "$O/OA" "$I/closed"
 : > "$O/OA/extra"; t 1 "$O/OA" "$I/closed"
-says "extra: not allowed (not in the interface)" "$O/OA" "$I/closed"        # names the member (seg. 60)
-says "procs/junk: is a file, want a folder" "$O/Kjunk" kernel-a02            # one line for one wrong member, not two
+says "obj/OA/extra: not allowed (not in the interface)" "$O/OA" "$I/closed"        # names the member (seg. 60)
+says "obj/Kjunk/procs/junk: is a file, want a folder" "$O/Kjunk" kernel-a02            # one line for one wrong member, not two
 t 2 "$O/K" bad/loop-a
 printf '{".aos": {"all_required": true}, "properties": {"procs": {"properties": {"alice": {}}}}}\n' > "$I/allreq.schema.json"   # all_required: a level with properties is a folder (seg. 54)
 t 0 "$O/K" "$I/allreq.schema.json"; t 1 "$O/Kfile" "$I/allreq.schema.json"

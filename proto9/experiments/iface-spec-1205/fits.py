@@ -67,6 +67,10 @@ def aos_keyword(validator, value, instance, schema):
 
 AosValidator = validators.extend(Draft202012Validator, {".aos": aos_keyword})
 
+def at(base, *names):
+    """a member's path: the object's path as given on the command line, then the member names"""
+    return base.rstrip("/") + "/" + "/".join(map(str, names)) if names else base
+
 def check(obj, iface):
     try:
         schema = fill_required(json.load(open(iface, encoding="utf-8")))
@@ -75,17 +79,17 @@ def check(obj, iface):
         errs = sorted(AosValidator(schema).iter_errors(node(obj)), key=lambda e: list(map(str, e.absolute_path)))
         folder = {tuple(e.absolute_path) for e in errs if e.validator == "type"}   # is a file, want a folder: say only that
         for e in errs:
-            where = "/".join(map(str, e.absolute_path))
+            where = at(obj, *e.absolute_path)                    # every line starts with the object's path as given (12-05 "都按照推薦")
             if e.validator == ".aos" and tuple(e.absolute_path) in folder and e.message.startswith("mode is"): continue
             if e.validator == "required":
-                line = "\n".join((where + "/" if where else "") + m + ": missing"
+                line = "\n".join(at(where, m) + ": missing"
                                  for m in e.validator_value if m not in e.instance and repr(m) in e.message)
             elif e.validator == "additionalProperties" and e.validator_value is False:   # name each member that is not allowed
                 known, pats = e.schema.get("properties", {}), e.schema.get("patternProperties", {})
-                line = "\n".join((where + "/" if where else "") + m + ": not allowed (not in the interface)"
+                line = "\n".join(at(where, m) + ": not allowed (not in the interface)"
                                  for m in e.instance if m not in known and not any(re.search(p, m) for p in pats))
             else:
-                line = "%s: %s" % (where or ".", e.message if e.validator == ".aos" else
+                line = "%s: %s" % (where, e.message if e.validator == ".aos" else
                                    "is a file, want a folder" if e.validator == "type" else e.validator + " failed")
             if line not in out: out.append(line)
         return (1 if out else 0), out

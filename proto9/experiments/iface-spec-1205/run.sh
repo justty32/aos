@@ -21,6 +21,6 @@ echo; echo '# kernel-a02 and kernel-x01 put together, then checked against objec
 for o in K K1 Kjunk Kfile Knox; do
   for i in kernel-a02 kernel-x01; do
     printf '$ fits obj/%s %s\n' "$o" "$i"
-    python3 -B fits.py "$O/$o" "$W/$i.json" < /dev/null 2>&1 | sed 's/^/  /'; echo "  -> ${PIPESTATUS[0]}"
+    python3 -B fits.py "$O/$o" "$W/$i.json" < /dev/null 2>&1 | sed "s|$W/||g; s/^/  /"; echo "  -> ${PIPESTATUS[0]}"
   done
 done

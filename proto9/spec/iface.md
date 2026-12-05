@@ -171,7 +171,7 @@ aos 介面表示規範（初稿 12-05）：介面怎麼寫成一棵檔案系統�
    - 沒寫，就照 JSON Schema，成員可有可無。（定・12-05 第 13 段）
    - `true`：這一層以下，`properties` 寫到的名字全部必須有。哪一層自己寫了 `required`，那一層照它寫的。（【擬】・介面）
    - `true` 也表示：這一層以下，有 `properties` 的那一層是資料夾，省得作者忘了說。（定・12-05 第 54 段）
-     - 例：`procs` 寫了 `properties`，物件的 `procs` 是檔，就回 1：`procs: is a file, want a folder`（[iface-tree-1205 run.sh](../experiments/iface-tree-1205/run.sh) 第 5 節）。
+     - 例：`procs` 寫了 `properties`，物件的 `procs` 是檔，就回 1：`K/procs: is a file, want a folder`（[iface-tree-1205 run.sh](../experiments/iface-tree-1205/run.sh) 第 5 節）。
 4. 物件樹看成 JSON：資料夾是 object，檔案是空字串，不讀內容；用到哪一層才看哪一層。權限、擁有者、群組不放進去，由 `".aos"` 的檢查另外看。（定・12-05 第 42 段）
 5. **JSON Schema 的 `type` 不收。** 是檔是夾，用 `".aos"` 裡 `mode` 的第一個字說。（不收：定・12-05 第 21 段；寫了算寫壞、meta-schema 擋：定・12-05 第 50 段）
    - 例：`"exec": {".aos": {"mode": "-aaxaaaaaa"}}` 要求 `exec` 是檔；`".aos": {"mode": "daaaaaaaaa"}` 要求這一層是資料夾。
@@ -197,8 +197,9 @@ aos 介面表示規範（初稿 12-05）：介面怎麼寫成一棵檔案系統�
 
 1. 回 0：合。
 2. 回 1：不合，一行一個原因，格式是 `路徑: 原因`。
-   - 例：`procs_ctl: mode is -rw-r--r--, want -aaxaaaaaa`。
-   - 不准有的成員（`additionalProperties` 是 `false`），一個成員一行，說出是哪個：`extra: not allowed (not in the interface)`。（定・12-05 第 60 段）
+   - **路徑以命令列上給的物件路徑開頭**：物件本身出問題就是那個路徑，成員接在後面。不寫成 `.`，也不只寫成員的相對名字。（定・使用者 12-05「都按照推薦」）
+     - 例：量 `/x/k` 時印 `/x/k: owner is lorkhan, want root`、`/x/k/procs_ctl: mode is -rw-r--r--, want -aaxaaaaaa`。
+   - 不准有的成員（`additionalProperties` 是 `false`），一個成員一行，說出是哪個：`/x/k/extra: not allowed (not in the interface)`。（定・12-05 第 60 段）
 3. 回 2：用錯、打不開，或介面寫壞了。下面這些都算：
    - 指示詞解不開（N-45 的 DirectiveBad）；
    - `$override` 繞圈；

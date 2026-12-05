@@ -84,34 +84,34 @@ $ check ex/bad/typo-key.schema.json
 $ fits obj/K kernel-a02
   -> 0
 $ fits obj/K kernel-x01
-  .: owner is lorkhan, want root
+  obj/K: owner is lorkhan, want root
   -> 1
 $ fits obj/K1 kernel-a02
-  procs: missing
-  procs_ctl: missing
+  obj/K1/procs: missing
+  obj/K1/procs_ctl: missing
   -> 1
 $ fits obj/K1 kernel-x01
-  .: owner is lorkhan, want root
-  procs: missing
-  procs_ctl: missing
+  obj/K1: owner is lorkhan, want root
+  obj/K1/procs: missing
+  obj/K1/procs_ctl: missing
   -> 1
 $ fits obj/Kjunk kernel-a02
-  procs/junk: is a file, want a folder
+  obj/Kjunk/procs/junk: is a file, want a folder
   -> 1
 $ fits obj/Kjunk kernel-x01
-  .: owner is lorkhan, want root
-  procs/junk: is a file, want a folder
+  obj/Kjunk: owner is lorkhan, want root
+  obj/Kjunk/procs/junk: is a file, want a folder
   -> 1
 $ fits obj/Kfile kernel-a02
-  procs: is a file, want a folder
+  obj/Kfile/procs: is a file, want a folder
   -> 1
 $ fits obj/Kfile kernel-x01
-  .: owner is lorkhan, want root
-  procs: is a file, want a folder
+  obj/Kfile: owner is lorkhan, want root
+  obj/Kfile/procs: is a file, want a folder
   -> 1
 $ fits obj/Knox kernel-a02
-  procs_ctl: mode is -rw-r--r--, want -aaxaaaaaa
+  obj/Knox/procs_ctl: mode is -rw-r--r--, want -aaxaaaaaa
   -> 1
 $ fits obj/Knox kernel-x01
-  .: owner is lorkhan, want root
+  obj/Knox: owner is lorkhan, want root
   -> 1

@@ -22,7 +22,7 @@ t() {  # t <wanted exit> <object> <iface>
   local want=$1 o=$2 i=$3 out e
   out=$("$F" "$o" "$i" 2>&1); e=$?
   printf '$ fits %s %s\n' "$(echo "$o" | sed "s|$W/||; s|$EX/||")" "${i#$W/}"
-  [ -n "$out" ] && printf '%s\n' "$out" | sed "s|$W/||g; s|$ME/||g; s/^/  /"
+  [ -n "$out" ] && printf '%s\n' "$out" | sed "s|$W/||g; s|$ME/||g; s|$EX/||g; s/^/  /"
   if [ "$e" = "$want" ]; then ok=$((ok+1)); echo "  -> $e"; else no=$((no+1)); echo "  -> $e   NOT AS WANTED (want $want)"; fi
 }
 
