@@ -82,7 +82,7 @@ $ K/procs/alice/ask 'LLMFAIL x'   (the model fails: no answer)
   (no answer: the model failed, exit 7: fake-llm: endpoint failed)
   -> 1
 $ K/procs_ctl frob
-  usage: procs_ctl kill <name> | procs_ctl add <name> <abs path>
+  usage: procs_ctl kill <name> | procs_ctl add <name> <abs path> [stop|kill|tree|tree=<cgroup>|none ...]
   -> 2
 
 # 4. test and release: alice and K fit (want 0); a plain sleep stays proc-demo only (want 1)
@@ -136,9 +136,91 @@ $ K/procs_ctl kill alice   (not there = already done)
 $ ls -A K/procs   (empty)
   -> 0
 
-# 6. clean up: SIGTERM the kernel; no process left
-$ ps -p <kernel, the exec calls, sleep, both alices>   (none left)
+# 6. obey (../spec/obey.md): add [words], K/exec --obey=..., procs_ctl kill takes it or refuses
+## add, words
+$ K/procs_ctl add p1 P1   (no word = kill)
+  -> 0
+$ K/procs_ctl kill p1
+  -> 0
+$ test ! -e K/procs/p1
+  -> 0
+$ kill -0 <the sleep p1 started>   (kill only: what it started runs on)
+  -> 0
+$ K/procs_ctl add p2 P2 none
+  -> 0
+$ K/procs_ctl kill p2   (refused)
+  kill p2: refused, it does not obey kill
   -> 1
+$ kill -0 <p2>   (still alive)
+  -> 0
+$ test -e K/procs/p2   (still on the roster)
+  -> 0
+$ K/procs_ctl add p3 P3 stop
+  -> 0
+$ K/procs_ctl kill p3   (stop does not take kill)
+  kill p3: refused, it does not obey kill
+  -> 1
+$ K/procs_ctl add p4 P3 kil   (unknown word)
+  add p4: unknown obey word in 'kil' (known: stop kill tree none tree=<cgroup>)
+  -> 2
+$ K/procs_ctl add p4 P3 none kill   (none stands alone)
+  add p4: unknown obey word in 'none kill' (known: stop kill tree none tree=<cgroup>)
+  -> 2
+$ K/procs_ctl add p4 P3 tree   (not a kernel, no cgroup given)
+  add p4: refused, tree needs tree=<its cgroup> unless it is a kernel (procs/ and procs_ctl)
+  -> 1
+## tree=<cgroup>: checked at add (it is in it, I can kill it, I am not in it); kill takes the whole cgroup
+$ K/procs_ctl add p6 P6 tree=<a cgroup it is in>
+  -> 0
+$ K/procs_ctl kill p6
+  -> 0
+$ <the sleep p6 started> gone, cgroup empty
+  -> 0
+$ K/procs_ctl add p7 P7 tree=<a cgroup it is not in>
+  add p7: refused, it is not in CG/aos-obey-e-N
+  -> 1
+$ K3/procs_ctl add p8 P8 tree=<a cgroup K3 is in too>
+  add p8: refused, this kernel is in CG/aos-obey-k-N itself
+  -> 1
+## tree on an added kernel: it clears its roster, then it goes; kill only: what it started runs on
+$ K/procs_ctl add k2 K2 tree   (a kernel: procs/ and procs_ctl)
+  -> 0
+$ K/procs_ctl kill k2
+  -> 0
+$ ps -p <K2, the sleep K2 started>   (both gone)
+  -> 1
+$ K/procs_ctl add k4 K4 kill
+  -> 0
+$ K/procs_ctl kill k4
+  -> 0
+$ kill -0 <the sleep K4 started>   (only K4 went)
+  -> 0
+## K/exec --obey=...
+$ K/exec --obey=none sleep 60; K/procs_ctl kill sleep   (refused)
+  kill sleep: refused, it does not obey kill
+  -> 1
+$ K/exec sh -c 'sleep 60 & wait'; K/procs_ctl kill sh   (no --obey = all three)
+  -> 0
+$ <the sleep sh started> gone
+  -> 0
+$ K/exec --obey=kill sh ...; K/procs_ctl kill sh   (no tree: what it left is taken anyway)
+  -> 0
+$ <the sleep sh started> gone
+  -> 0
+$ K/exec --obey=bogus sleep 1
+  usage: K/exec [--obey=stop,kill,tree|none] <target> [args...]
+  -> 2
+$ K/exec --obey=tree=/x sleep 1   (no cgroup for its own)
+  usage: K/exec [--obey=stop,kill,tree|none] <target> [args...]
+  -> 2
+
+# 7. clean up: SIGTERM the kernel (it takes its own, obey or not); kill what this test started outside it; no process left
+$ ps -p <the --obey=none sleep>   (gone with the kernel)
+  -> 1
+$ ps -p <kernel, the exec calls, sleep, both alices, everything of section 6>   (none left)
+  -> 1
+$ test cgroups of section 6 removed
+  -> 0
 $ test ! -e K   (the kernel took its folder down)
   -> 0
 ## agent log (times replaced)
@@ -158,4 +240,4 @@ $ test ! -e K   (the kernel took its folder down)
   agent[PID] T ctl stop
   agent[PID] T stopped (ctl stop)
 
-36 as wanted, 0 not
+69 as wanted, 0 not

@@ -1,5 +1,5 @@
 #!/bin/bash
-# run.sh: start a kernel, a sleep and the alice agent from proto9/py, measure them with aos-fits against the demo, test and release modules, try ctl, kill, clean up. usage: tests/run.sh > tests/out.txt 2>&1
+# run.sh: start a kernel, a sleep and the alice agent from proto9/py, measure them with aos-fits against the demo, test and release modules, try ctl, kill, obey, clean up. usage: tests/run.sh > tests/out.txt 2>&1
 cd "$(dirname "$0")/.." || exit 2
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
 export PYTHONDONTWRITEBYTECODE=1
@@ -7,15 +7,17 @@ umask 022
 PY=$PWD; F=$(cd ../experiments/iface-modules-1205 && pwd)/fits
 mkdir -p "$HOME/.aos/scratch/py-release-1205"
 W=$(mktemp -d "$HOME/.aos/scratch/py-release-1205/run-XXXXXX") || exit 2
-K=$W/K; PIDS=()
+K=$W/K; PIDS=(); CGS=()
+CG0=/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup)
 cleanup() {
-  for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null; done
+  for p in "${PIDS[@]}"; do kill -9 "$p" 2>/dev/null; done
   wait 2>/dev/null
+  for c in "${CGS[@]}"; do [ -d "$c" ] && { echo 1 > "$c/cgroup.kill"; sleep 0.2; rmdir "$c"; } 2>/dev/null; done
   rm -rf "$W"
 }
 trap cleanup EXIT
 ok=0; no=0
-show() { sed "s|$W/||g; s|$PY/||g"; }
+show() { sed "s|$CG0|CG|g; s|-$$\b|-N|g; s|$W/||g; s|$PY/||g"; }
 check() {  # check <what> <wanted exit> <command...>
   local what=$1 want=$2 out e; shift 2
   out=$("$@" 2>&1); e=$?
@@ -86,10 +88,82 @@ check "test ! -e K/procs/alice" 0 test ! -e "$K/procs/alice"
 check "K/procs_ctl kill alice   (not there = already done)" 0 "$K/procs_ctl" kill alice
 check "ls -A K/procs   (empty)" 0 sh -c "[ -z \"\$(ls -A '$K/procs')\" ]"
 
-echo; echo "# 6. clean up: SIGTERM the kernel; no process left"
-kill "$KP"; wait 2>/dev/null
-check "ps -p <kernel, the exec calls, sleep, both alices>   (none left)" 1 ps -o pid= -p "$(IFS=,; echo "${PIDS[*]},$SPID,$APID,$A2PID")"
-PIDS=()
+echo; echo "# 6. obey (../spec/obey.md): add [words], K/exec --obey=..., procs_ctl kill takes it or refuses"
+child() { for i in $(seq 50); do c=$(pgrep -P "$1" | head -1); [ -n "$c" ] && { echo "$c"; return; }; sleep 0.1; done; }
+bg() {  # bg <command...>: run it under a subshell that outlives it (so bash prints no "Killed" line); BG = its PID
+  ( "$@"; true ) 2>/dev/null & BG=$(child "$!"); PIDS+=("$BG")
+}
+plain() {  # plain <dir> [cgroup]: sh -c 'sleep 60 & wait' as an aos proc in <dir> (in <cgroup> if given); sets PP (sh) and PC (its sleep)
+  mkdir -p "$1/.aos"
+  bg sh -c '[ -z "$0" ] || echo $$ > "$0/cgroup.procs"; sleep 60 & wait' "$2"
+  PP=$BG; PC=$(child "$PP"); PIDS+=("$PC"); ln -sfn "/proc/$PP" "$1/.aos/proc"
+}
+cell() { for i in $(seq 50); do [ -e "$1" ] && return; sleep 0.1; done; }
+alive() { check "$1" "$2" kill -0 "$3"; }
+gone_soon() { for i in $(seq 50); do kill -0 "$1" 2>/dev/null || return 0; sleep 0.1; done; return 1; }
+echo "## add, words"
+plain "$W/P1"; check "K/procs_ctl add p1 P1   (no word = kill)" 0 "$K/procs_ctl" add p1 "$W/P1"
+check "K/procs_ctl kill p1" 0 "$K/procs_ctl" kill p1
+check "test ! -e K/procs/p1" 0 test ! -e "$K/procs/p1"
+alive "kill -0 <the sleep p1 started>   (kill only: what it started runs on)" 0 "$PC"
+plain "$W/P2"; check "K/procs_ctl add p2 P2 none" 0 "$K/procs_ctl" add p2 "$W/P2" none
+check "K/procs_ctl kill p2   (refused)" 1 "$K/procs_ctl" kill p2
+alive "kill -0 <p2>   (still alive)" 0 "$PP"
+check "test -e K/procs/p2   (still on the roster)" 0 test -e "$K/procs/p2"
+plain "$W/P3"; check "K/procs_ctl add p3 P3 stop" 0 "$K/procs_ctl" add p3 "$W/P3" stop
+check "K/procs_ctl kill p3   (stop does not take kill)" 1 "$K/procs_ctl" kill p3
+check "K/procs_ctl add p4 P3 kil   (unknown word)" 2 "$K/procs_ctl" add p4 "$W/P3" kil
+check "K/procs_ctl add p4 P3 none kill   (none stands alone)" 2 "$K/procs_ctl" add p4 "$W/P3" none kill
+check "K/procs_ctl add p4 P3 tree   (not a kernel, no cgroup given)" 1 "$K/procs_ctl" add p4 "$W/P3" tree
+echo "## tree=<cgroup>: checked at add (it is in it, I can kill it, I am not in it); kill takes the whole cgroup"
+CGT=$CG0/aos-obey-t-$$; CGE=$CG0/aos-obey-e-$$; CGK=$CG0/aos-obey-k-$$
+if mkdir "$CGT" "$CGE" "$CGK" 2>/dev/null; then
+  CGS+=("$CGT" "$CGE" "$CGK")
+  plain "$W/P6" "$CGT"; P6C=$PC
+  check "K/procs_ctl add p6 P6 tree=<a cgroup it is in>" 0 "$K/procs_ctl" add p6 "$W/P6" "tree=$CGT"
+  check "K/procs_ctl kill p6" 0 "$K/procs_ctl" kill p6
+  check "<the sleep p6 started> gone, cgroup empty" 0 sh -c "for i in \$(seq 50); do grep -q 'populated 0' '$CGT/cgroup.events' && ! kill -0 $P6C 2>/dev/null && exit 0; sleep 0.1; done; exit 1"
+  plain "$W/P7"
+  check "K/procs_ctl add p7 P7 tree=<a cgroup it is not in>" 1 "$K/procs_ctl" add p7 "$W/P7" "tree=$CGE"
+  bg sh -c 'echo $$ > "$0/cgroup.procs"; exec ./aos-kernel "$1" 2>>"$1.log"' "$CGK" "$W/K3"; cell "$W/K3/procs_ctl"
+  plain "$W/P8" "$CGK"
+  check "K3/procs_ctl add p8 P8 tree=<a cgroup K3 is in too>" 1 "$W/K3/procs_ctl" add p8 "$W/P8" "tree=$CGK"
+  echo 1 > "$CGK/cgroup.kill"
+else
+  echo "(skipped: cannot make a cgroup under $(echo "$CG0" | sed 's|/sys/fs/cgroup||') -- tree=<cgroup> not run on this machine)"
+fi
+echo "## tree on an added kernel: it clears its roster, then it goes; kill only: what it started runs on"
+bg sh -c 'exec ./aos-kernel "$0" 2>>"$0.log"' "$W/K2"; K2P=$BG; cell "$W/K2/exec"
+"$W/K2/exec" sleep 60 2>/dev/null & PIDS+=("$!"); cell "$W/K2/procs/sleep/.aos/proc"; S2=$(readlink "$W/K2/procs/sleep/.aos/proc"); S2=${S2#/proc/}
+check "K/procs_ctl add k2 K2 tree   (a kernel: procs/ and procs_ctl)" 0 "$K/procs_ctl" add k2 "$W/K2" tree
+check "K/procs_ctl kill k2" 0 "$K/procs_ctl" kill k2
+check "ps -p <K2, the sleep K2 started>   (both gone)" 1 ps -o pid= -p "$K2P,$S2"
+bg sh -c 'exec ./aos-kernel "$0" 2>>"$0.log"' "$W/K4"; cell "$W/K4/exec"
+"$W/K4/exec" sleep 60 2>/dev/null & PIDS+=("$!"); cell "$W/K4/procs/sleep/.aos/proc"; S4=$(readlink "$W/K4/procs/sleep/.aos/proc"); S4=${S4#/proc/}
+PIDS+=("$S4"); CGS+=("/sys/fs/cgroup$(sed -n 's/^0:://p' "/proc/$S4/cgroup")")
+check "K/procs_ctl add k4 K4 kill" 0 "$K/procs_ctl" add k4 "$W/K4" kill
+check "K/procs_ctl kill k4" 0 "$K/procs_ctl" kill k4
+alive "kill -0 <the sleep K4 started>   (only K4 went)" 0 "$S4"
+echo "## K/exec --obey=..."
+"$K/exec" --obey=none sleep 60 & PIDS+=("$!"); cell "$K/procs/sleep/.aos/proc"; SN=$(readlink "$K/procs/sleep/.aos/proc"); SN=${SN#/proc/}
+check "K/exec --obey=none sleep 60; K/procs_ctl kill sleep   (refused)" 1 "$K/procs_ctl" kill sleep
+"$K/exec" sh -c 'sleep 60 & wait' & PIDS+=("$!"); cell "$K/procs/sh/.aos/proc"; X=$(readlink "$K/procs/sh/.aos/proc"); XC=$(child "${X#/proc/}")
+check "K/exec sh -c 'sleep 60 & wait'; K/procs_ctl kill sh   (no --obey = all three)" 0 "$K/procs_ctl" kill sh
+check "<the sleep sh started> gone" 0 gone_soon "$XC"
+"$K/exec" --obey=kill sh -c 'sleep 60 & wait' & PIDS+=("$!"); cell "$K/procs/sh/.aos/proc"; X=$(readlink "$K/procs/sh/.aos/proc"); XC=$(child "${X#/proc/}")
+check "K/exec --obey=kill sh ...; K/procs_ctl kill sh   (no tree: what it left is taken anyway)" 0 "$K/procs_ctl" kill sh
+check "<the sleep sh started> gone" 0 gone_soon "$XC"
+check "K/exec --obey=bogus sleep 1" 2 "$K/exec" --obey=bogus sleep 1
+check "K/exec --obey=tree=/x sleep 1   (no cgroup for its own)" 2 "$K/exec" --obey=tree=/x sleep 1
+
+echo; echo "# 7. clean up: SIGTERM the kernel (it takes its own, obey or not); kill what this test started outside it; no process left"
+kill "$KP"; wait "$KP" 2>/dev/null
+check "ps -p <the --obey=none sleep>   (gone with the kernel)" 1 ps -o pid= -p "$SN"
+kill -9 "${PIDS[@]}" 2>/dev/null; wait 2>/dev/null
+for c in "${CGS[@]}"; do for i in $(seq 50); do rmdir "$c" 2>/dev/null && break; [ -d "$c" ] || break; sleep 0.1; done; done
+check "ps -p <kernel, the exec calls, sleep, both alices, everything of section 6>   (none left)" 1 ps -o pid= -p "$(IFS=,; echo "${PIDS[*]},$SPID,$APID,$A2PID")"
+check "test cgroups of section 6 removed" 0 sh -c "for c in ${CGS[*]}; do [ -d \$c ] && exit 1; done; exit 0"
+PIDS=(); CGS=()
 check "test ! -e K   (the kernel took its folder down)" 0 test ! -e "$K"
 echo "## agent log (times replaced)"
 sed 's/^agent\[[0-9]*\] [0-9.]*/agent[PID] T/' "$W/agent.log" | show | sed 's/^/  /'

@@ -2,7 +2,7 @@ proto9 的乾淨實作（Python）：照 `experiments/iface-modules-1205/` 的 9
 
 # proto9/py：照介面重寫的實作（demo → 測試版 → 正式版）
 
-**結論：demo 4 塊都合；跑起來的 alice 也合測試版 proc-test、agent-test，與瘦身後的正式版 proc-release、agent-release；kernel 合 kernel-release。** 使用者 12-05 把 `state` 該有哪幾行（題 6）、kernel 的 `ns`（題 7）、`.aos/decl` 的格式（題 8）都改成 DLC，正式版瘦身後程式不用動。一個 kernel（起、看名冊、kill）、一支 agent 程式、一個 agent 原始碼夾範例 `alice/`。`tests/run.sh` 36 項照預期（12-05 晚加正式版 3 項）（`tests/out.txt`）；kill 後那格當場不見；跑完沒有殘留行程、cgroup、暫存夾。模型是假的（`fake-llm`），不連網。
+**結論：demo 4 塊都合；跑起來的 alice 也合測試版 proc-test、agent-test，與瘦身後的正式版 proc-release、agent-release；kernel 合 kernel-release。** 使用者 12-05 把 `state` 該有哪幾行（題 6）、kernel 的 `ns`（題 7）、`.aos/decl` 的格式（題 8）都改成 DLC，正式版瘦身後程式不用動。一個 kernel（起、看名冊、kill）、一支 agent 程式、一個 agent 原始碼夾範例 `alice/`。`tests/run.sh` 69 項照預期（12-05 晚加正式版 3 項；深夜加 obey 33 項）（`tests/out.txt`）；kill 後那格當場不見；跑完沒有殘留行程、cgroup、暫存夾。模型是假的（`fake-llm`），不連網。
 
 測試版只在 agent 加了一樣東西：**`P/ctl <字>`**。alice 只認一個字 `stop`（做完手上這一步就結束，退 0）；不認得的字退 2、stderr 印一行（題 5＝a）。認哪些字寫在 `agent` 的 `CTL` 表，要加減改那一行附近就好。kernel、`state`、`.aos/decl` 都沒改。
 
@@ -34,6 +34,8 @@ $K/procs/alice/prompts               # 印到目前為止的對話
 $K/procs/alice/ctl frob              # 2，stderr：ctl: unknown word 'frob' (known: stop)
 $K/procs/alice/ctl stop              # 做完手上這一步就結束；回的時候它已經結束（退 0）
 $K/procs_ctl kill alice              # 0，回的時候那格已經不見
+$K/exec --obey=none sleep 60 &       # obey：kill 它回 1（kill sleep: refused, it does not obey kill）
+$K/procs_ctl add p /abs/P kill tree  # add 進來的 obey 接在後面；沒寫＝只有 kill
 kill %1                              # 停 kernel：收掉它起的、刪掉自己擺的
 ```
 
@@ -43,7 +45,7 @@ kill %1                              # 停 kernel：收掉它起的、刪掉自�
 
 ```
 py/
-├── aos-kernel     kernel：exec、procs/、procs_ctl（kill、add）；每隻放進自己的 cgroup，kill 連它起的一起收
+├── aos-kernel     kernel：exec、procs/、procs_ctl（kill、add）；每隻放進自己的 cgroup，kill 連它起的一起收；名冊每格記 obey
 ├── aos-kclient    K/exec 與 K/procs_ctl 背後的程式（kernel 抄兩份唯讀的擺進 K）
 ├── aos-call       call 的分派：普通執行檔直接跑；資料夾跑它的 .aos/.meta/call
 ├── agent          agent 程式（原始碼夾的 .aos/.meta/call 連到這）：11-06 的 agent(llm, prompts, tools) 迴圈
@@ -57,7 +59,7 @@ py/
 
 ## 從舊實驗搬了什麼
 
-- **kernel-first-1204**：`aos-kernel`、`aos-kclient`、`aos-call` 三支原樣抄過來（沒改）。cgroup 圈法、pidfd、`procs_ctl` 的退出碼（0／1／2／125）都照舊，細節看那邊的 README。
+- **kernel-first-1204**：`aos-kernel`、`aos-kclient`、`aos-call` 三支原樣抄過來（12-05 深夜 `aos-kernel` 加了 obey、`aos-kclient` 只改用法說明）。cgroup 圈法、pidfd、`procs_ctl` 的退出碼（0／1／2／125）都照舊，細節看那邊的 README。
 - **agent-first-1204**：`lib/agent.py`、`inbox.py`、`msgs.py`、`place.py` 併成一支 `agent`；`client.py` → `agent-client`；`fake_llm.py` → `fake-llm`；`alice/` 的 tools 與 prompts。
   - 精簡掉的：三道題的開關（`--q1`～`--q3`）只留各題的 a；`aos-here`（依 cwd 找）、`--use-link`；prompts 存檔那種（q2=b）；fake-llm 的 `what tools`、`how many`；不經 kernel、自己擺夾那條路（見「拿不準」第 1 條）。
 - 沒有 import 實驗夾；`tests/run.sh` 只借 `../experiments/iface-modules-1205/fits` 來量。
@@ -69,12 +71,22 @@ py/
 - **`state`、`.aos/decl`、kernel**：都沒改。alice 的 `state` 照舊寫 `aos_name`、`aos_pid`、`stage`、`queue`（`run.sh` 拿 `aos_pid` 找行程收尾，不算介面要求）；`.aos/decl` 照舊連到原始碼夾那份 JSON。
 - **正式版**：介面瘦身後，`run.sh` 第 4 節補了 `fits ... proc-release / agent-release / kernel-release 0` 三行，都合；程式沒動。
 
+## obey（12-05 深夜，使用者第 62～69 段；條文 [spec/obey.md](../spec/obey.md)）
+
+`aos-kernel` 名冊每格多記一組 obey（`stop`、`kill`、`tree`），只在 kernel 記憶裡、不擺檔。
+
+- **add**：`procs_ctl add 名 路徑 [字…]`。沒寫＝只有 `kill`；`none`＝一個都不勾；`tree` 含 `kill`；不認得的字回 2。
+- **勾 `tree`**：路徑是 kernel（夾裡有 `procs/` 與能跑的 `procs_ctl`）→ kill 時另開一支小行程，請它對名冊每格 `procs_ctl kill`（總共最多 5 秒），再殺它本身；kernel 自己不停下來等。不是 kernel → 要寫 `tree=/sys/fs/cgroup/…`，add 時查三件（那隻在圈裡、kernel 殺得動、kernel 自己不在圈裡），kill 時寫那個圈的 `cgroup.kill`（圈是它的，kernel 不刪）。都不行 → add 回 1。
+- **自己起的**：`K/exec --obey=字,字 目標…`；沒寫＝三樣全開。不勾 `tree` 沒差別（一結束本來就收掉它留下的）；`tree=` 不收（回 2）。
+- **kill 沒勾 `kill` 的**：回 1，`kill alice: refused, it does not obey kill`。`stop` 收下不做事。kernel 自己結束（SIGTERM）時不看 obey，照舊收掉自己起的。
+- 測試：`tests/run.sh` 第 6 節（add 各字、`tree=圈` 三件檢查、add 進來的 kernel 用 `tree`／只用 `kill`、`--obey=none`／`kill`／錯字），第 7 節確認 `--obey=none` 那隻跟著 kernel 收掉、沒有殘留行程與 cgroup。`tree=圈` 那幾項要能在自己的 cgroup 底下開子圈，開不了就印一行跳過（家機可以，有實跑）。
+
 ## 拿不準（照最單純的做，介面與規範沒改）
 
 1. **（定，12-05 第 57 段）不經 kernel 直接 call 原始碼夾，這版拒絕**（退 1，說要用 `K/exec`）。agent-src-demo 的說明是「call 這個夾就起一隻」，但沒說沒有 kernel 時跑起來的夾放哪；agent-first 的做法是放 `$XDG_RUNTIME_DIR/aos/proc/<PID>`，這次沒搬。
 2. **（已解，12-05 第 38 段拿掉 §8 那條，不再是問題）規範 `spec/iface.md` §8 第 2 條說「`.aos/proc` 現在不管，proc 直接用 `X/ctl`、`X/state`」，但 proc-demo 只要 `.aos/proc`**（12-05 第 29 段定 a）。照介面做：kernel 擺 `.aos/proc`。
 3. **（定 a，12-05 第 57 段）agent-first 的三道題（插話、prompts 怎麼露、call 活著的夾）照 a 做**，開關拿掉了。三題當時是「預設推薦 a、不替使用者定」，這裡等於先定了 a；要換再改。
-4. **`procs_ctl add` 留著但沒量**：kernel-demo 的說明寫了 `add`，程式照搬，`run.sh` 只測 kill。
+4. ~~`procs_ctl add` 留著但沒量~~ **已量**（12-05 深夜 obey 那節：add 各種字、add 進來的 kernel）。
 5. **alice 原始碼夾也擺了 `.aos/decl`**（一個 JSON 物件），demo 不要求；擺了是為了測試版直接合（agent-test 只要它在）；格式進 DLC 後，這份 JSON 留著無妨。
 6. 名冊上的普通程式要不要由 kernel 替它擺 `ctl`、`state`，介面沒說（介面 README 題 1 的代價那句）；這版不擺。
 7. aos-fits 的 `x`、`r` 只看擁有者那一位，「叫的人能不能執行」量不到（介面 README 第 5 節第 2 條）；這版都是同一個帳號，沒差。
