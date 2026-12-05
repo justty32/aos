@@ -138,7 +138,7 @@ proto8 的 `updated_at`、`responded_at`、`boot_id`、`started_at_ticks` 沒收
 | `aos_mailbox` | 它掛了的時候，信投到哪 |
 | `aos_obey` | 【擬】（11-26）它被 `register` 進某台 daemon 時，那台可以對它下哪幾個字，例 `stop kill`；沒這行＝只收 `rm`。只對外來登記的有意思（daemon 自己起的本來就歸它管） |
 
-> obey：（12-05 晚補：obey 定了——一組開關 `stop`、`kill`、`tree`，add 時設定，沒寫只有 `kill`；見 [12-05 第 61～63 段](../../proto8/thinking/2026-12/05/介面表示規範-1205.md)。）這裡 `aos_obey` 由 proc 自己寫的做法跟它不同，以 12-05 為準。（12-05 深夜再補，第 65、66 段：obey 接在 add 指令後面寫，`procs_ctl add 名 路徑 kill tree`，kernel 自己記、不另外擺檔；可以不勾 `kill`，那隻只列在名冊上，kill 它回「拒絕」，所以「沒寫」讀成「沒寫 obey＝同意被 kill」；勾 `tree` 時，是 kernel 的先請它把名冊上的全 kill 再殺它，不是 kernel 的 add 時要交出 cgroup（推：交不出就不能勾 `tree`）；`stop` 第一版收下字、不做事；kernel 自己起的也能在起的時候寫 obey，沒寫＝三樣全開（第 68 段，照 12-04 第 21 段「整棵跟著死」）。只記，程式沒改。）
+> obey：（12-05 晚補：obey 定了——一組開關 `stop`、`kill`、`tree`，add 時設定，沒寫只有 `kill`；見 [12-05 第 61～63 段](../../proto8/thinking/2026-12/05/介面表示規範-1205.md)。）這裡 `aos_obey` 由 proc 自己寫的做法跟它不同，以 12-05 為準。（12-05 深夜再補，第 65、66 段：obey 接在 add 指令後面寫，`procs_ctl add 名 路徑 kill tree`，kernel 自己記、不另外擺檔；可以不勾 `kill`，那隻只列在名冊上，kill 它回「拒絕」，所以「沒寫」讀成「沒寫 obey＝同意被 kill」；勾 `tree` 時，是 kernel 的先請它把名冊上的全 kill 再殺它，不是 kernel 的 add 時要交出 cgroup（推：交不出就不能勾 `tree`）；`stop` 第一版收下字、不做事；kernel 自己起的也能在起的時候寫 obey，沒寫＝三樣全開（第 68 段，照 12-04 第 21 段「整棵跟著死」）。只記，程式沒改。第 69 段補完 12 題，條文收在 [spec/obey.md](../spec/obey.md)，以那份為準。）
 
 【定】persists 在哪，以 proc 自己在 `settings` 說的為準；daemon 起它之後來讀。daemon 可以給預設位置，在 `/tmp` 開一塊。proc 沒說就死了，daemon 就不知道。
 

@@ -97,6 +97,11 @@ t 0 "$O/L" "$I/leaf"; chmod 755 "$O/L/x"; t 0 "$O/L" "$I/leaf"           # the s
 chmod 700 "$I/leaf/x"; t 0 "$O/L" "$I/leaf"; t 1 "$O/R" "$I/leaf"          # a leaf with x asks for x (R/x is 644)
 printf '{"mode":"arw-------"}\n' > "$I/leaf/x"; chmod 600 "$I/leaf/x"; t 1 "$O/L" "$I/leaf"   # other bits: written in the first line
 chmod 600 "$O/L/x"; t 0 "$O/L" "$I/leaf"
+mkdir -p "$I/printer" "$O/P" && printf '#!/bin/sh\necho\necho "read it"\n' > "$I/printer/x" && chmod 755 "$I/printer/x" && : > "$O/P/x"   # a leaf that prints, first line empty
+t 1 "$O/P" "$I/printer"; chmod 755 "$O/P/x"; t 0 "$O/P" "$I/printer"     # its own x still asks for x: print {"mode":"aaaaaaaaaa"} to not ask (seg. 69)
+mkdir -p "$I/textx" "$O/T" && printf '{"mode":"arw-------"}\n' > "$I/textx/x" && chmod 755 "$I/textx/x" && : > "$O/T/x" && chmod 600 "$O/T/x"   # text with x, first line arw-------
+t 0 "$O/T" "$I/textx"; t 1 --run=no "$O/T" "$I/textx"                    # object 600: yes 0, no 1 (no reads no first line, asks for x)
+chmod 755 "$O/T/x"; t 1 "$O/T" "$I/textx"                                 # object 755: yes 1 -- yes and no can disagree (spec §9, seg. 59)
 
 echo; echo "# 4. leaves: x first (no shell), then r; first line empty or one JSON object"
 t 0 "$O/K/procs/alice" proc-a01                                             # state is a #!/bin/sh program; exec is text with x (ENOEXEC -> read)

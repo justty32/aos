@@ -2,7 +2,7 @@
 
 # iface-tree-1205：介面原型第五版
 
-**結論：能跑。`./run.sh` 132 項都照預期（家機 12-05 深夜，`out.txt`；第 65 段葉子的權限只算 x：第 3 節加 6 項、第 8 節加 2 項〔`--run=no` 與 yes 一致〕，原有 2 項改了預期；前一版 124 項，第 64 段加第 3 節 3 項〔空資料夾也要求是資料夾〕；前一版 114 項，第 60 段加 7 項：第 3 節 4 項〔資料夾自己的權限不算、只看 `.aos/mode`、疊底時底的照算〕、第 5 節 2 項〔訊息說出多出來的成員、該是夾的只印一行〕、第 6 節 1 項〔介面裡斷掉的連結回 2〕，原有 3 項改了預期）。** 檢查程式 `aos-fits` 一支 python，158 行；它不自己量，先把資料夾寫的介面翻成一份 JSON Schema，然後跟 `.schema.json` 走同一條路——組裝與 meta-schema 用 [`../iface-spec-1205/check.py`](../iface-spec-1205/check.py)，量物件用 [`../iface-spec-1205/fits.py`](../iface-spec-1205/fits.py)，兩支原樣 import、沒抄（12-05 第 54 段起 `fits.py` 多了「`all_required` 那層要是資料夾」）。一次檢查約 70 ms（大多是載 `jsonschema`）。
+**結論：能跑。`./run.sh` 137 項都照預期（家機 12-05 深夜，`out.txt`；第 69 段加第 3 節 5 項〔會印東西、第一行空的葉子：物件 644 回 1、755 回 0；帶 x 的文字葉子第一行 `arw-------`：物件 600 yes 0、no 1，物件 755 yes 1，即 yes 與 no 可以相反〕；前一版 132 項，第 65 段葉子的權限只算 x：第 3 節加 6 項、第 8 節加 2 項〔`--run=no` 與 yes 一致〕，原有 2 項改了預期；前一版 124 項，第 64 段加第 3 節 3 項〔空資料夾也要求是資料夾〕；前一版 114 項，第 60 段加 7 項：第 3 節 4 項〔資料夾自己的權限不算、只看 `.aos/mode`、疊底時底的照算〕、第 5 節 2 項〔訊息說出多出來的成員、該是夾的只印一行〕、第 6 節 1 項〔介面裡斷掉的連結回 2〕，原有 3 項改了預期）。** 檢查程式 `aos-fits` 一支 python，158 行；它不自己量，先把資料夾寫的介面翻成一份 JSON Schema，然後跟 `.schema.json` 走同一條路——組裝與 meta-schema 用 [`../iface-spec-1205/check.py`](../iface-spec-1205/check.py)，量物件用 [`../iface-spec-1205/fits.py`](../iface-spec-1205/fits.py)，兩支原樣 import、沒抄（12-05 第 54 段起 `fits.py` 多了「`all_required` 那層要是資料夾」）。一次檢查約 70 ms（大多是載 `jsonschema`）。
 
 條文在 [`spec/iface.md`](../../spec/iface.md)，原話在 [介面表示規範-1205](../../../proto8/thinking/2026-12/05/介面表示規範-1205.md)（第 1～21 段）。條文標「定」的照做；標【擬】的照條文寫的做；條文沒說的照最單純的做，列在最後「拿不準」。小原型，丟掉也不可惜。
 
@@ -51,7 +51,7 @@ $ aos-fits obj/R bad/firstline-text
 ## 做了什麼（對到條文）
 
 - **兩種寫法、一條路**：資料夾翻成 JSON Schema（每個資料夾節點帶 `".aos": {"all_required": true}`，所以看得到的成員都必須有），再跟 `.schema.json` 一起：組裝（`$ref`、`$env` 交給 `aos-directive`，`$override` 照 check.py）→ meta-schema → 量物件。`run.sh` 第 2 節：10 個物件 × 3 個介面、再加 3 個，資料夾版與 `.schema.json` 版的結束碼與每一行都一樣（33 項）。
-- **葉子自己的權限只算 x，資料夾自己的不算，擁有者、群組寫了才看**（§2、§3.3；葉子只算 x 定・12-05 第 65 段；owner、group 定・12-05 第 41 段；資料夾不算 定・12-05 第 60 段）：葉子帶 x（看擁有者那位）就要求物件那格也帶 x（`aaaxaaaaaa`），不帶就什麼都不要求（`aaaaaaaaaa`）；其他位要求寫在葉子第一行的 `mode`。介面葉子 600、物件 644 照樣合，哪台機器 clone 都一樣（`run.sh` 第 3 節 `leaf`）。§4.2 只要「要在」，只要「要在」，物件那邊是檔是夾都行——`Kdir` 的 `exec` 是資料夾照樣合 kernel-a01）；資料夾節點的權限只看 `.aos/mode`，沒寫就不量；但介面那層是資料夾，物件那邊就要是資料夾，空的也一樣（定・12-05 第 64 段）。`.aos/mode`、`.aos/owner`、`.aos/group` 或葉子第一行的 JSON 蓋過它。
+- **葉子自己的權限只算 x，資料夾自己的不算，擁有者、群組寫了才看**（§2、§3.3；葉子只算 x 定・12-05 第 65 段；owner、group 定・12-05 第 41 段；資料夾不算 定・12-05 第 60 段）：葉子帶 x（看擁有者那位）就要求物件那格也帶 x（`aaaxaaaaaa`），不帶就什麼都不要求（`aaaaaaaaaa`）；其他位要求寫在葉子第一行的 `mode`；會印東西的葉子（`#!` 程式）自己也帶 x，沒在第一行印 `mode` 就等於要求物件帶 x（第 69 段：規則不改、規範補提醒；`run.sh` 第 3 節 `printer`）。介面葉子 600、物件 644 照樣合，哪台機器 clone 都一樣（`run.sh` 第 3 節 `leaf`）。§4.2 只要「要在」，物件那邊是檔是夾都行——`Kdir` 的 `exec` 是資料夾照樣合 kernel-a01；資料夾節點的權限只看 `.aos/mode`，沒寫就不量；但介面那層是資料夾，物件那邊就要是資料夾，空的也一樣（定・12-05 第 64 段）。`.aos/mode`、`.aos/owner`、`.aos/group` 或葉子第一行的 JSON 蓋過它。
 - **`.aos/`**：`name`、`description`、`format`、`mode`、`owner`、`group` 讀成字串（不套第一行規則）；`.aos/.aos` 是物件自己的 `.aos`；`required`（一行一個名字）、`additionalProperties`（一棵樹，或一行 `false`）、`allOf`、`anyOf`（夾裡每一項一棵樹）、`override`（一行一個介面名）。不認得的名字不管。設了 `additionalProperties` 時，物件自己的 `.aos` 不算「其他成員」（open 小【擬】9）。
 - **葉子先 x 後 r**（§4.3）：有 x 就直接 execve（不經 sh、不給參數、stdin `/dev/null`、cwd 葉子所在的夾、`--wait` 秒〔預設 5〕、結束碼要 0；`--run=no` 時不執行也不讀，只要求它的 x），系統回 ENOEXEC 才改讀。例子：`iface/proc-a01/state` 是一支 `#!/bin/sh`，印出第一行 JSON；`iface/kernel-a01/exec` 是帶 x 的純文字，被系統拒絕後改讀。輸出與檔都要是 UTF-8；第一行空＝普通文字，否則要是一個 JSON 物件（就是這個葉子的 `.aos`）；BOM 算壞、行尾 `\r` 去掉；沒有 r 也沒有 x 算壞。第二行起放進那一格的 `description`。
 - **連結**：照著走；介面裡斷掉的算介面寫壞、回 2（定・12-05 第 60 段；物件那邊斷掉的照舊當不在）；目標以 `.schema.json` 結尾就是那份介面（`run.sh` 第 6 節 `mix/procs -> procs-a01.schema.json`）。
@@ -70,7 +70,7 @@ $ aos-fits obj/R bad/firstline-text
 | 可有可無、名字不固定 | 寫不出來 | `.aos/required`、`.aos/additionalProperties`（`procs-a01` 用它，不用再 call 一支程式才抓到假名冊） |
 | 「先滿足 a01」 | 把 a01 的葉子連進來 | `.aos/override`（資料夾）／`$override`（JSON） |
 | `-i`（兩棵介面互比）、`.aos/decl` | 有 | 拿掉（§8.6 先不管）；`.aos/decl`、`.aos/.meta/` 讀到不管 |
-| 測試 | static 127＋接真 kernel 33 | `run.sh` 132 項，沒接真 kernel |
+| 測試 | static 127＋接真 kernel 33 | `run.sh` 137 項，沒接真 kernel |
 
 第四版的洞，這版補上的：假名冊（`procs/junk` 是檔）、`procs` 是普通檔——都被 `daaaaaaaaa` 抓到（`Kjunk`、`Kfile`）。還在的：殭屍的夾照合（只看檔案系統）。
 
@@ -79,7 +79,7 @@ $ aos-fits obj/R bad/firstline-text
 規範沒說清楚、或照做以後覺得有問題的，都照最單純的做，沒改規範：
 
 1. **owner、group 不寫就是不管**（12-05 第 41 段，取代第 22 段的 `?`；`?` 現在 meta-schema 擋、回 2）。所以資料夾節點自己的 owner、group 不再自動算要求——不然 lorkhan 寫的介面又會要求每個物件都是 lorkhan 的、而且沒辦法放寬。`run.sh` 第 3 節：`/`（root 的）合一個沒寫 owner 的介面；寫 `?` 回 2。`mode` 的「不管」從 `?` 改成 `a`（第 40 段）。
-2. ~~`.aos/override` 疊底時，資料夾自己的 `mode` 永遠蓋過底的。~~ **跟第 3 條一起解掉（定・12-05 第 60 段「跟下一題走」）**：資料夾自己的權限不再算要求，疊底時就沒有東西去蓋底的 `.aos/mode`（`run.sh` 第 3 節 `ontop` 疊 `tight`，底的 `drwx------` 照樣算）。`kernel-a02/.aos/mode` 不必再寫一次；檔沒刪（內容跟 a01 一樣，留著無害）。
+2. ~~`.aos/override` 疊底時，資料夾自己的 `mode` 永遠蓋過底的。~~ **跟第 3 條一起解掉（定・12-05 第 60 段「跟下一題走」）**：資料夾自己的權限不再算要求，疊底時就沒有東西去蓋底的 `.aos/mode`（`run.sh` 第 3 節 `ontop` 疊 `tight`，底的 `drwx------` 照樣算）。`kernel-a02/.aos/mode` 不必再寫一次，已刪（使用者 12-05 第 69 段「刪」；底 a01 的 `daaaaaaaaa` 照樣算）。
 3. ~~夾的預設很嚴，又跟著機器走。~~ **定・12-05 第 60 段「夾子本身的權限不算」**：資料夾寫法裡，夾自己的權限不算要求，只看 `.aos/mode`，沒寫就不量；但物件那邊要是資料夾，空資料夾也一樣（定・12-05 第 64 段；`run.sh` 第 3 節 `hasdir`）。所以不再靠 umask：`agent-a01/.aos/.aos/.meta` 這種中間夾沒寫也沒事（`run.sh` 第 3 節：介面夾改成 `drwx------` 照樣合）。葉子的權限也只剩 x 算（定・12-05 第 65 段：git 只記得 x，其他位寫在第一行）。
 4. **介面裡斷掉的連結算介面寫壞，回 2**（定・12-05 第 60 段，跟第四版一樣；原本照 §2.3 當不在）。物件那邊斷掉的連結照舊當不在。`run.sh` 第 6 節 `dangling`、`dangling2`。
 5. **介面裡連結繞圈回 2**（條文沒說）；介面裡有 FIFO、裝置這類既不是檔也不是夾的，也回 2（讀 FIFO 會卡住）。（這樣可以：定・12-05 第 60 段）

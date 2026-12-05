@@ -142,6 +142,19 @@ $ aos-fits obj/L iface/leaf
   -> 1
 $ aos-fits obj/L iface/leaf
   -> 0
+$ aos-fits obj/P iface/printer
+  x: mode is -rw-r--r--, want aaaxaaaaaa
+  -> 1
+$ aos-fits obj/P iface/printer
+  -> 0
+$ aos-fits obj/T iface/textx
+  -> 0
+$ aos-fits --run=no obj/T iface/textx
+  x: mode is -rw-------, want aaaxaaaaaa
+  -> 1
+$ aos-fits obj/T iface/textx
+  x: mode is -rwxr-xr-x, want arw-------
+  -> 1
 
 # 4. leaves: x first (no shell), then r; first line empty or one JSON object
 $ aos-fits obj/K/procs/alice proc-a01
@@ -298,4 +311,4 @@ $ aos-fits --wait=x obj/R bad/slow
   aos-fits: bad option: --wait=x
   -> 2
 
-132 as wanted, 0 not
+137 as wanted, 0 not
