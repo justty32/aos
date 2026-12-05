@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+# think: an fsm cell -- ask ./llm about the conversation on stdin and print the conversation with its reply added. Exit 0 = a final answer, 11 = it asks for tools, 1 = no answer.
+import json, subprocess, sys
+
+MAX_ROUNDS = 6                                  # tool rounds per question
+msgs = json.load(sys.stdin)
+
+
+def done(text, calls, code):
+    msgs.append({"role": "assistant", "text": text, "calls": calls})
+    print(json.dumps(msgs))
+    sys.exit(code)
+
+
+rounds = 0
+for m in reversed(msgs):                        # tool rounds since the last thing a user said
+    if m.get("role") == "user":
+        break
+    rounds += bool(m.get("calls"))
+if rounds >= MAX_ROUNDS:
+    done(f"(no answer: more than {MAX_ROUNDS} tool rounds)", [], 1)
+p = subprocess.run(["aos-call", "./llm", "-", "./tools"], input=json.dumps(msgs), capture_output=True, text=True)
+try:
+    r = json.loads(p.stdout) if p.returncode == 0 else None
+    calls = [dict(c, id=c.get("id") or f"call_{len(msgs)}_{i}") for i, c in enumerate(r.get("calls") or [])]
+    text = r.get("text") or ""
+except (ValueError, AttributeError, TypeError):
+    done(f"(no answer: the model failed, exit {p.returncode}: {p.stderr.strip()[-300:]})", [], 1)
+done(text, calls, 11 if calls else 0)

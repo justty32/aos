@@ -1,30 +1,25 @@
 #!/usr/bin/env python3
-# fsm-agent: an agent whose main loop is a finite state machine read from S/fsm.json (the proto8 aos-fsm table shape); the state it is in is the stage line of P/state.
-"""usage: K/exec S   (S = an agent source folder: .aos/.meta/call -> this, fsm.json, llm, prompts/, tools/)
-fsm.json: {"start": NAME, "states": {NAME: {"exec": CELL, "next": NAME | {"CODE": NAME, "*": NAME}}}}
-  CELL = a built-in cell (below), or a path with a slash (from S; run with cwd P, its exit code picks next).
-  next as a string takes exit 0 only. An exit code that next does not take: log it, stay in the start state.
-Built-in cells and their exit codes:
-  wait    0 = something was said (now in the conversation), 10 = nothing yet (waited up to 1 s)
-  think   llm(prompts, tools): 0 = a final answer, 11 = it asked for tools, 1 = it failed / too many tool rounds
-  tool    run the tools it asked for; their output goes into the conversation: 0
-  answer  hand the final answer to everyone whose words were in this round: 0
-  fail    hand them the failure instead: 0
-S/llm is called as `llm - TOOLS` (messages as JSON on stdin) and prints {"text": ..., "calls": [{"id", "name", "args"}]}.
-P gets llm, tools, fsm.json, .aos/decl (links to S's), prompts, say, ask, ctl (-> py/agent-client),
-.aos/.meta/call (-> ../../ask), state ("name: value": aos_name, aos_pid, stage = my state, trail, queue, steps)
-and .agent.sock (how say/ask/ctl reach me; not interface). ctl stop: finish the cell in hand, exit 0. SIGTERM: 143.
+# fsm-agent: a plain proc that walks the table S/fsm.json; a cell is anything aos-call can run (conversation in on stdin, out on stdout, exit code picks the next state); nothing is written to disk while it runs.
+"""usage: K/exec S   (S = an agent source folder: .aos/.meta/call -> this, fsm.json, llm, prompts/, tools/, cells/)
+fsm.json: {"start": NAME, "states": {NAME: {"exec": CELL, "next": NAME | {"CODE": NAME, "*": NAME}}}}   (the proto8 aos-fsm shape)
+  CELL "wait": the one cell I do myself. Hand the last message to whoever asked (ok = the step before exited 0),
+       then sleep until someone speaks. Always goes to next "0".
+  any other CELL: run `aos-call CELL` in P. stdin = the conversation, a JSON list of {"role", "text", ...}.
+       stdout = empty (conversation unchanged) or the whole new conversation. Its exit code picks next
+       (a string next takes 0 only); a code next does not take: back to start. Not a JSON list on stdout: code 125.
+  What was said meanwhile joins the conversation before each cell. The only memory: the state I am in + the conversation.
+P (= $AOS_SELF, the slot the kernel opened) gets links to everything in S except prompts and .aos/.meta; say, ask, prompts,
+ctl (-> py/agent-client, over P/.agent.sock); .aos/.meta/call (-> ../../ask); state, written once: aos_name, aos_pid
+(which state I am in: ctl state; user 12-05 chose a). PATH gets py/ first, so cells and tools say just `aos-call`.
+ctl words: state (prints stage and queue), stop (finish the cell in hand, exit 0). SIGTERM: 143. Log: stderr.
 """
-import collections, json, os, signal, socket, subprocess, sys, threading, time
+import json, os, queue, signal, socket, subprocess, sys, threading, time
 
-HERE = os.path.dirname(os.path.realpath(__file__))
-PY = os.path.normpath(f"{HERE}/../../py")
-CALL, CLIENT = f"{PY}/aos-call", f"{PY}/agent-client"
-TAIL = "/.aos/.meta/call"
-PID = os.getpid()
-CTL = {"stop": "finish the cell in hand, then end (exit 0)"}
-MAX_ROUNDS = 6                                 # tool rounds per question before think gives up
-TRAIL = 8                                      # how many past states the state file shows
+PY = os.path.normpath(os.path.dirname(os.path.realpath(__file__)) + "/../../py")   # aos-call, agent-client
+TAIL, PID = "/.aos/.meta/call", os.getpid()
+CTL = {"state": "print the state I am in and how many sentences wait", "stop": "finish the cell in hand, then end (exit 0)"}
+inbox, held = queue.Queue(), []                         # what was said: (text, asker's conn or None); ctl stop callers
+prompts, batch, stage, stopping, child = [], [], "-", False, None
 
 
 def log(msg):
@@ -41,200 +36,133 @@ def reply(conn, obj):
     try:
         conn.sendall((json.dumps(obj) + "\n").encode())
     except OSError:
-        pass                                   # the asker went away
+        pass                                            # the asker went away
     conn.close()
 
 
-def load_table(path):
-    """fsm.json -> (start, states), or exit 2 saying what is wrong."""
-    try:
-        with open(path) as f:
-            t = json.load(f)
-        start, states = t["start"], t["states"]
-        for name, s in states.items():
-            ex, nxt = s["exec"], s.get("next", {})
-            if ex not in BUILTIN and "/" not in ex:
-                raise ValueError(f"state {name}: exec {ex!r} is neither a built-in cell nor a path")
-            for to in ([nxt] if isinstance(nxt, str) else nxt.values()):
-                if to not in states:
-                    raise ValueError(f"state {name}: next {to!r} is not a state")
-        if start not in states:
-            raise ValueError(f"start {start!r} is not a state")
-        return start, states
-    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
-        sys.exit(f"fsm-agent: bad {path}: {e}")
-
-
-class Agent:
-    def __init__(self, P, S, name):
-        self.P, self.S, self.name = P, S, name
-        self.inbox, self.cv = collections.deque(), threading.Condition()
-        self.prompts, self.batch, self.calls = [], [], []
-        self.stage, self.trail, self.steps, self.rounds, self.last = "-", [], 0, 0, ""
-        self.stopping, self.held = False, []
-
-    def state(self):
-        with self.cv:
-            tmp = f"{self.P}/.state.new"
-            with open(tmp, "w") as f:
-                f.write(f"aos_name: {self.name}\naos_pid: {PID}\nstage: {self.stage}\n"
-                        f"trail: {' '.join(self.trail)}\nqueue: {len(self.inbox)}\nsteps: {self.steps}\n")
-            os.replace(tmp, f"{self.P}/state")
-
-    def mouth(self, s):
-        """say / ask / prompts / ctl on P/.agent.sock: one JSON line in, one out (py/agent-client speaks it)."""
-        while True:
-            conn, _ = s.accept()
-            try:
-                conn.settimeout(2)
-                req = json.loads(conn.makefile("rb").readline())
-                conn.settimeout(None)
-                op, text = req["op"], req.get("text", "")
-            except (OSError, ValueError, KeyError):
-                reply(conn, {"ok": False, "text": "bad request"})
-                continue
-            if op in ("say", "ask"):
-                log(f"heard {op}: {text!r}")
-                with self.cv:
-                    self.inbox.append((text, conn if op == "ask" else None))
-                    self.cv.notify()
-                self.state()
-                if op == "say":
-                    reply(conn, {"ok": True, "id": req.get("id", "")})
-            elif op == "ctl":
-                if text not in CTL:
-                    reply(conn, {"ok": False, "code": 2, "text": (f"ctl: unknown word {text!r}" if text else "usage: ctl WORD")
-                                 + f" (known: {', '.join(f'{w} = {d}' for w, d in CTL.items())})"})
-                    continue
-                log(f"ctl {text}")
-                with self.cv:
-                    self.stopping = True
-                    self.held.append(conn)     # closed when this process ends = done
-                    self.cv.notify()
-            elif op == "prompts":
-                lines = [f"{i} {m['role']}: {m.get('text') or ''}" + (" [calls: " + ", ".join(
-                    f"{c['name']}({c['args']})" for c in m["calls"]) + "]" if m.get("calls") else "")
-                    for i, m in enumerate(self.prompts)]
-                reply(conn, {"ok": True, "text": "\n".join(lines)})
-            else:
-                reply(conn, {"ok": False, "text": f"unknown op {op}"})
-
-    # ---- the built-in cells: each returns an exit code; fsm.json says where that code goes
-    def wait(self):
-        with self.cv:
-            if not self.inbox and not self.stopping:
-                self.cv.wait(1.0)
-            got = list(self.inbox)
-            self.inbox.clear()
-        for text, conn in got:
-            self.prompts.append({"role": "user", "text": text})
-            self.batch.append(conn)
-        return 0 if got else 10
-
-    def think(self):
-        if self.rounds >= MAX_ROUNDS:
-            self.last = f"(no answer: more than {MAX_ROUNDS} tool rounds)"
-            return 1
-        self.rounds += 1
-        p = subprocess.run([CALL, f"{self.P}/llm", "-", f"{self.P}/tools"], input=json.dumps(self.prompts),
-                           capture_output=True, text=True)
+def mouth(s):
+    """say / ask / prompts / ctl on P/.agent.sock: one JSON line in, one out (agent-client speaks it)."""
+    global stopping
+    while True:
+        conn, _ = s.accept()
         try:
-            r = json.loads(p.stdout) if p.returncode == 0 else None
-            calls = [dict(c, id=c.get("id") or f"call_{len(self.prompts)}_{i}") for i, c in enumerate(r.get("calls") or [])]
-            text = r.get("text") or ""
-        except (ValueError, AttributeError, TypeError):
-            self.last = f"(no answer: the model failed, exit {p.returncode}: {p.stderr.strip()[-300:]})"
-            log(self.last)
-            return 1
-        self.prompts.append({"role": "assistant", "text": text, "calls": calls})
-        self.calls, self.last = calls, text
-        log(f"llm: calls {[c['name'] for c in calls]}" if calls else f"llm: {text[:80]!r}")
-        return 11 if calls else 0
-
-    def tool(self):
-        for c in self.calls:
-            n, path = c["name"], f"{self.P}/tools/{c['name']}"
-            if not n or "/" in n or n.startswith(".") or not os.path.lexists(path):
-                out, code = "no such tool", 127
-            else:
-                p = subprocess.run([CALL, path, str(c["args"])], capture_output=True, text=True,
-                                   stdin=subprocess.DEVNULL, cwd=self.P)
-                out, code = (p.stdout + p.stderr).strip(), p.returncode
-            log(f"tool {n} exited {code}")
-            self.prompts.append({"role": "tool", "id": c["id"], "text": out if code == 0 else f"error: {n} exited {code}: {out}"})
-        self.calls = []
-        return 0
-
-    def hand(self, ok):
-        for conn in self.batch:
-            if conn:
-                reply(conn, {"ok": ok, "text": self.last})
-        self.batch, self.rounds = [], 0
-        return 0
-
-    def outside(self, path):
-        p = subprocess.run([CALL, os.path.join(self.S, path)], cwd=self.P, stdin=subprocess.DEVNULL)
-        return p.returncode
-
-    def run(self, start, states):
-        st = start
-        while not self.stopping:
-            if st != self.stage:
-                self.stage = st
-                self.trail = (self.trail + [st])[-TRAIL:]
-                self.state()
-            ex = states[st]["exec"]
-            if ex in ("answer", "fail"):
-                code = self.hand(ex == "answer")
-            elif ex in BUILTIN:
-                code = getattr(self, ex)()
-            else:
-                code = self.outside(ex)
-            self.steps += 0 if (ex == "wait" and code == 10) else 1
-            nxt = states[st].get("next", {})
-            to = (nxt if code == 0 else None) if isinstance(nxt, str) else nxt.get(str(code), nxt.get("*"))
-            if to is None:
-                log(f"state {st}: exit {code} is not in its next; back to {start}")
-                to = start
-            if to != st:
-                log(f"{st} -({code})-> {to}")
-            st = to
+            conn.settimeout(2)
+            req = json.loads(conn.makefile("rb").readline())
+            conn.settimeout(None)
+            op, text = req["op"], req.get("text", "")
+        except (OSError, ValueError, KeyError):
+            reply(conn, {"ok": False, "text": "bad request"})
+            continue
+        if op in ("say", "ask"):
+            inbox.put((text, conn if op == "ask" else None))
+            if op == "say":
+                reply(conn, {"ok": True, "id": req.get("id", "")})
+        elif op == "prompts":
+            reply(conn, {"ok": True, "text": "\n".join(f"{i} {m.get('role')}: {m.get('text') or ''}" + (
+                " [calls: " + ", ".join(f"{c['name']}({c['args']})" for c in m["calls"]) + "]" if m.get("calls") else "")
+                for i, m in enumerate(prompts))})
+        elif op == "ctl" and text == "state":
+            reply(conn, {"ok": True, "text": f"stage: {stage}\nqueue: {inbox.qsize()}"})
+        elif op == "ctl" and text == "stop":
+            stopping = True
+            held.append(conn)                           # closed when this process ends = done
+            inbox.put(None)                             # wake a wait
+        else:
+            reply(conn, {"ok": False, "code": 2, "text": (f"{op}: unknown word {text!r}" if text else f"usage: {op} WORD")
+                         + f" (known: {', '.join(f'{w} = {d}' for w, d in CTL.items())})"})
 
 
-BUILTIN = ("wait", "think", "tool", "answer", "fail")
+def take(block):
+    """move what was said into the conversation; block = sleep until there is something."""
+    while True:
+        try:
+            item = inbox.get(block)
+        except queue.Empty:
+            return
+        if item:
+            prompts.append({"role": "user", "text": item[0]})
+            batch.append(item[1])
+        block = False
+
+
+def cell(ex):
+    global child, prompts
+    child = subprocess.Popen(["aos-call", ex], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    out, code, child = child.communicate(json.dumps(prompts))[0], child.returncode, None
+    if out.strip():
+        try:
+            new = json.loads(out)
+            if not isinstance(new, list):
+                raise ValueError("not a list")
+            prompts = new
+        except ValueError as e:
+            log(f"cell {ex}: bad stdout ({e}); conversation kept")
+            return 125
+    return code
+
+
+def run(start, states):
+    global stage
+    st, code = start, 0
+    while not stopping:
+        stage, ex = st, states[st]["exec"]
+        if ex == "wait":
+            last = prompts[-1] if prompts and prompts[-1].get("role") == "assistant" else {}
+            for conn in batch:
+                if conn:
+                    reply(conn, {"ok": code == 0, "text": last.get("text") or "(no answer)"})
+            del batch[:]
+            take(True)
+            if stopping:                                # ctl stop woke me: no next cell
+                break
+            code = 0
+        else:
+            take(False)
+            code = cell(ex)
+        nxt = states[st].get("next", {})
+        to = (nxt if code == 0 else None) if isinstance(nxt, str) else nxt.get(str(code), nxt.get("*"))
+        log(f"{st} -({code})-> {to or start}" + ("" if to else f"   (exit {code} is not in its next: back to start)"))
+        st = to or start
 
 
 def main():
-    argv0 = os.path.abspath(sys.argv[0])
-    P = os.environ.get("AOS_SELF")
+    argv0, P = os.path.abspath(sys.argv[0]), os.environ.get("AOS_SELF")
     if not argv0.endswith(TAIL) or not P or os.environ.get("AOS_NAME_PID") != str(PID):
         sys.exit("fsm-agent: start me with K/exec <source folder> (needs the slot a kernel opens: AOS_SELF, AOS_NAME_PID)")
     S = argv0[:-len(TAIL)]
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
-    start, states = load_table(f"{S}/fsm.json")
-    a = Agent(P, S, os.environ.get("AOS_NAME") or os.path.basename(S))
-    pd = f"{S}/prompts"                        # S/prompts = the first messages, one file each: NNNN-ROLE
+    signal.signal(signal.SIGTERM, lambda *_: (child and child.kill(), sys.exit(143)))
+    try:
+        with open(f"{S}/fsm.json") as f:
+            t = json.load(f)
+        start, states = t["start"], t["states"]
+        bad = [f"{n} -> {to}" for n, s in states.items() for to in
+               ([s.get("next")] if isinstance(s.get("next", {}), str) else s.get("next", {}).values()) if to not in states]
+        if start not in states or bad or not all("exec" in s for s in states.values()):
+            raise ValueError(f"start or next names a state that is not there, or a state has no exec ({', '.join(bad)})")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+        sys.exit(f"fsm-agent: bad {S}/fsm.json: {e}")
+    pd = f"{S}/prompts"                                 # S/prompts = the first messages, one file each: NNNN-ROLE
     for n in sorted(os.listdir(pd)) if os.path.isdir(pd) else []:
         if not n.startswith(".") and "-" in n:
             with open(f"{pd}/{n}") as f:
-                a.prompts.append({"role": n.split("-", 1)[1], "text": f.read().strip()})
-    for m in ("llm", "tools", "fsm.json", ".aos/decl"):
+                prompts.append({"role": n.split("-", 1)[1], "text": f.read().strip()})
+    os.makedirs(f"{P}/.aos/.meta", exist_ok=True)
+    for m in [n for n in os.listdir(S) if n not in ("prompts", ".aos")] + [".aos/decl"]:
         if os.path.lexists(f"{S}/{m}"):
             link(f"{S}/{m}", f"{P}/{m}")
-    os.makedirs(f"{P}/.aos/.meta", exist_ok=True)
     link("../../ask", f"{P}/.aos/.meta/call")
-    a.state()
+    os.environ["PATH"] = PY + os.pathsep + os.environ.get("PATH", "")   # cells and tools say just `aos-call`
+    os.chdir(P)                                         # my cells and tools run here; relative bind: socket paths stop at 107 bytes
+    with open("state", "w") as f:                      # the only file I write: once, now (user 12-05: a)
+        f.write(f"aos_name: {os.environ.get('AOS_NAME') or os.path.basename(S)}\naos_pid: {PID}\n")
     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    cwd = os.getcwd()
-    os.chdir(P)                                # relative bind: socket paths stop at 107 bytes
     s.bind(".agent.sock")
-    os.chdir(cwd)
     s.listen(64)
-    threading.Thread(target=a.mouth, args=(s,), daemon=True).start()
-    for m in ("prompts", "ask", "ctl", "say"):  # say last: from now on others may talk to me
-        link(CLIENT, f"{P}/{m}")
+    threading.Thread(target=mouth, args=(s,), daemon=True).start()
+    for m in ("prompts", "ask", "ctl", "say"):          # say last: from now on others may talk to me
+        link(f"{PY}/agent-client", f"{P}/{m}")
     log(f"ready: P={P} S={S} start={start}")
-    a.run(start, states)
+    run(start, states)
     log("stopped (ctl stop)")
 
 

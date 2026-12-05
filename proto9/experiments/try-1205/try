@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # try: start, show and stop the try-1205 set -- a root kernel; under it an llm kernel and a plain kernel; under that an fsm agent (bob).
 """usage: try [--base DIR] up [--fake] [--model M] [--limit N]   start the set, print where things are
-       try [--base DIR] ls                                     the tree: each kernel's procs/, bob's stage
+       try [--base DIR] ls                                     the tree: each kernel's procs/, which state bob is in
        try [--base DIR] down                                   SIGTERM the root kernel: it takes everything below
 DIR (default ~/.aos/scratch/try-1205): root kernel = DIR/root, logs in DIR/log, root PID in DIR/root.pid.
 up starts:  aos-kernel DIR/root                        (py/aos-kernel, from here)
@@ -46,8 +46,8 @@ def wait_for(path, procs, what, secs=15):
 
 
 def bg(argv, log, env, cwd):
-    """start argv in the background, detached; stdin from /dev/null, stdout and stderr into log."""
-    with open(log, "ab") as f:
+    """start argv in the background, detached; stdin from /dev/null, stdout and stderr into log (emptied first)."""
+    with open(log, "wb") as f:                         # each up starts its logs afresh
         return subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=f, stderr=f, env=env, cwd=cwd,
                                 start_new_session=True), log
 
@@ -90,9 +90,12 @@ def show(K, depth):
                     info.update(l.split(": ", 1) for l in fh.read().splitlines() if ": " in l)
             except OSError:
                 pass
-        kind = "kernel" if os.path.exists(f"{P}/procs_ctl") else "agent" if "stage" in info else \
+        if os.path.exists(f"{P}/fsm.json") and os.path.exists(f"{P}/ctl"):   # an fsm agent: ask it which state
+            r = subprocess.run([f"{P}/ctl", "state"], capture_output=True, text=True, timeout=5)
+            info.update(l.split(": ", 1) for l in r.stdout.splitlines() if ": " in l)
+        kind = "kernel" if os.path.exists(f"{P}/procs_ctl") else "fsm agent" if "stage" in info else \
             "llm kernel" if "requests_used" in info else "proc"
-        extra = f"stage: {info['stage']}   trail: {info.get('trail', '')}" if "stage" in info else \
+        extra = f"stage: {info['stage']}   queue: {info.get('queue', '')}" if "stage" in info else \
             f"requests {info['requests_used']}/{info['requests_limit']}   models: {info.get('models', '')}" \
             if "requests_used" in info else ""
         print(f"{'  ' * depth}{n}  [{kind}, PID {live_pid(f'{P}/.aos/proc')}]  {extra}".rstrip())

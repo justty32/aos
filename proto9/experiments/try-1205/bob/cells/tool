@@ -1,0 +1,15 @@
+#!/usr/bin/env python3
+# tool: an fsm cell -- run the tools the last message asks for (./tools/NAME through aos-call) and print the conversation with their output added. Exit 0.
+import json, os, subprocess, sys
+
+msgs = json.load(sys.stdin)
+for c in msgs[-1].get("calls") or []:
+    n = str(c.get("name") or "")
+    if not n or "/" in n or n.startswith(".") or not os.path.lexists(f"tools/{n}"):
+        out, code = "no such tool", 127
+    else:
+        p = subprocess.run(["aos-call", f"./tools/{n}", str(c.get("args", ""))], capture_output=True, text=True,
+                           stdin=subprocess.DEVNULL)
+        out, code = (p.stdout + p.stderr).strip(), p.returncode
+    msgs.append({"role": "tool", "id": c.get("id", ""), "text": out if code == 0 else f"error: {n} exited {code}: {out}"})
+print(json.dumps(msgs))

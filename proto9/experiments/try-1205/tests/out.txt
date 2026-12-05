@@ -10,7 +10,7 @@ $ try up --fake
 $ try ls
   root  [kernel, PID N]  root
     kernel  [kernel, PID N]
-      bob  [agent, PID N]  stage: idle   trail: idle
+      bob  [fsm agent, PID N]  stage: idle   queue: 0
     llm-kernel  [llm kernel, PID N]  requests 0/20   models: chatgpt-gpt-6-luna-nothink
   -> 0
 $ ls R/procs
@@ -77,26 +77,35 @@ $ fits root/procs/kernel/procs/bob kernel-release
   root/procs/kernel/procs/bob/procs_ctl: missing
   -> 1
 
-# 2. talk: ask goes bob -> llm-ask -> llm kernel (fake script) -> tool upper -> llm kernel -> answer
+# 2. walk: ask goes idle -> think (cells/think -> llm-ask -> llm kernel) -> tool (cells/tool -> tools/upper) -> think -> idle
+$ bob/state is written once: aos_name, aos_pid only
+  aos_name: bob
+  aos_pid: N
+  -> 0
 $ bob/ask 'Use the upper tool on hello aos'
   (fake) I ran the upper tool on 'hello aos'; it returned HELLO AOS.
   -> 0
 $ the answer came back through the tool
   -> 0
-$ state: stage and trail
-  stage: idle
-  trail: idle think tool think answer idle
+$ bob's log: idle -> think -> tool -> think -> idle
+  idle -(0)-> think think -(11)-> tool tool -(0)-> think think -(0)-> idle 
   -> 0
-$ trail went idle think tool think answer idle
+$ no file in bob's slot changed during the round (state neither)
+  -> 0
+$ bob/ctl state (idle)
+  stage: idle
+  queue: 0
   -> 0
 $ llm kernel ledger: 2 requests from bob's llm-ask
   -> 0
 $ bob/say 'What time is it? Use the now tool.' (returns at once; prints a receipt id)
   -> 0
-$ 0.3 s later bob is thinking (the fake brain waits 0.5 s)
+$ 0.3 s later bob/ctl state says think (the fake brain waits 0.5 s)
   stage: think
   -> 0
-$ a bit later the now tool's output is in prompts
+$ a bit later the now tool's output and the answer are in prompts
+  -> 0
+$ idle 2 s: no wake-ups (context switches of all its threads unchanged)
   -> 0
 $ bob/ask 'third question' (no script for it: FAKE OK)
   FAKE OK (llm kernel in fake mode; no model was called)
@@ -117,54 +126,102 @@ $ bob/ask with no words on a terminal: usage, exit 2 (does not wait)
 $ echo hi | bob/say (no words: read from the pipe)
   -> 0
 $ bob/ctl (no word: says which words it knows)
-  usage: ctl WORD (known: stop = finish the cell in hand, then end (exit 0))
+  usage: ctl WORD (known: state = print the state I am in and how many sentences wait, stop = finish the cell in hand, then end (exit 0))
   -> 2
 $ bob/ctl frob (unknown word)
-  ctl: unknown word 'frob' (known: stop = finish the cell in hand, then end (exit 0))
+  ctl: unknown word 'frob' (known: state = print the state I am in and how many sentences wait, stop = finish the cell in hand, then end (exit 0))
   -> 2
 $ R/procs_ctl kill nobody (a name not on the roster: already done)
   -> 0
-$ bob/fsm.json is the table it runs
-  idle idle think tool answer fail
+$ bob/fsm.json is the table it walks
+  idle idle think tool
   -> 0
 
-# 3. kill bob, start it again, kill the plain kernel: everything under it goes
-$ R/procs/kernel/procs_ctl kill bob
+# 3. grow, only in a copy of the source folder: carl (brain = py/fake-llm: 'use NAME ARGS' calls a tool)
+$ (a) carl/ask 'plain' with cells/mark after think
+  answer to: plain
   -> 0
-$ bob's slot is gone
+$ (a) mark wrote its line to the log and the walk went through it
+  -> 0
+$ (c) carl/ask 'use bob hello from carl' (tools/bob is a link to the running bob: call it = ask it)
+  answer to: use bob hello from carl ; tools said: FAKE OK (llm kernel in fake mode; no model was called)
+  -> 0
+$ (c) bob's answer came back as carl's tool output
+  -> 0
+$ interjection: said while the tool ran, it is in the conversation before the next answer
+  -> 0
+$ model fails (LLMFAIL): carl/ask exits 1
+  (no answer: the model failed, exit 7: fake-llm: endpoint failed)
   -> 1
-$ bob's process is gone
-  -> 0
-$ bob is back (K/exec bob)
-  -> 0
-$ R/procs_ctl kill kernel
-  -> 0
-$ ls R/procs (only llm-kernel left)
-  llm-kernel
-  -> 0
-$ the plain kernel's process is gone
-  -> 0
-$ bob's process is gone with it
-  -> 0
-$ no aos-* cgroup left under the root kernel's but llm-kernel's
-  -> 0
-
-# 4. the table is data: a bad fsm.json is refused; a path cell runs as a program
-$ R/exec bad (next goes to a state that is not there)
-  fsm-agent: bad bad/fsm.json: state idle: next 'nowhere' is not a state
-  -> 1
-$ carl/ask 'Use the upper tool on x' (answer -> mark -> idle)
-  (fake) I ran the upper tool on 'hello aos'; it returned HELLO AOS.
-  -> 0
-$ carl's path cell ran in its slot (after answer)
-  -> 0
-$ carl trail
-  trail: idle think tool think answer mark idle
-  -> 0
-$ carl/ctl stop
+$ procs_ctl kill carl while a tool runs
   -> 0
 $ carl's slot is gone
   -> 1
+$ carl and the cell and tool it was running are gone
+  -> 0
+$ (b) dave/ask 'plain': the stamp cell changed the answer
+  answer to: plain [stamped]
+  -> 0
+$ known hole: the model failed but a cell on that path exited 0, so ask exits 0 (the step before wait decides)
+  (no answer: the model failed, exit 7: fake-llm: endpoint failed)
+  -> 0
+$ dave/ctl stop
+  -> 0
+$ dave's slot is gone
+  -> 1
+$ a cell printing junk counts as 125; 'idle' takes only 0, so back to start; ask gets the failure (exit 1)
+  answer to: plain
+  -> 1
+$ the conversation was kept (the answer is still the last message)
+  -> 0
+$ the log says so
+  -> 0
+$ SIGTERM erin while a tool runs: exits, slot gone
+  -> 0
+$ R/exec bad (next goes to a state that is not there)
+  fsm-agent: bad bad/fsm.json: start or next names a state that is not there, or a state has no exec (idle -> nowhere)
+  -> 1
+
+# 4. kill bob three times, kill the plain kernel twice: everything under it goes each time
+$ kill bob (1)
+  -> 0
+$ bob's slot and process are gone (1)
+  -> 0
+$ kill bob (2)
+  -> 0
+$ bob's slot and process are gone (2)
+  -> 0
+$ kill bob (3)
+  -> 0
+$ bob's slot and process are gone (3)
+  -> 0
+$ R/procs_ctl kill kernel (1)
+  -> 0
+$ ls R/procs (1)
+  llm-kernel
+  -> 0
+$ the plain kernel and bob are gone (1)
+  -> 0
+$ R/procs_ctl kill kernel (2)
+  -> 0
+$ ls R/procs (2)
+  llm-kernel
+  -> 0
+$ the plain kernel and bob are gone (2)
+  -> 0
+$ no aos-* cgroup left under the root kernel's but llm-kernel's
+  -> 0
+## no writable cgroup (AOS_KERNEL_NO_CGROUP=1): a kernel that cannot fence
+$ K2 bob/ask works
+  (fake) I ran the upper tool on 'hello aos'; it returned HELLO AOS.
+  -> 0
+$ K2/procs_ctl kill bob: refused, no writable cgroup
+  kill bob: refused, no writable cgroup v2 here, so this kernel cannot fence what it starts
+  -> 1
+$ SIGTERM K2: it still takes bob down
+  -> 0
+$ K2 exits and its folder is gone
+  -> 0
 
 # 5. down: the root kernel takes the llm kernel with it
 $ try down
@@ -174,7 +231,7 @@ $ root folder is gone
   -> 1
 $ root kernel and llm kernel processes are gone
   -> 0
-$ no aos-572728-* cgroup left
+$ no aos-585716-* cgroup left
   -> 0
 $ try ls (not up)
   try: not up at root
@@ -192,11 +249,12 @@ $ try up --limit 5
 $ bob/ask (real)
   It returned `HELLO AOS`.
   -> 0
-$ trail
-  trail: idle think tool think answer idle
+$ bob/ctl state
+  stage: idle
+  queue: 0
   -> 0
 $ bob/ask '你是誰？' (real; the route adds Codex instructions, the role in the first user message should win)
-  我是 bob，一个简短回答的 AI 助手。
+  我是 bob，一个小型助手代理。
   -> 0
 $ llm kernel status
   requests_used: 3
@@ -208,4 +266,4 @@ $ try down
   down: root kernel (PID N) stopped; root is gone
   -> 0
 
-== 64 as wanted, 0 not
+== 87 as wanted, 0 not

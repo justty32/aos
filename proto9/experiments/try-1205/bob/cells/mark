@@ -1,0 +1,3 @@
+#!/bin/sh
+# mark: an fsm cell to add yourself -- writes one line about the answer to bob's log (stderr) and leaves the conversation as it is (prints nothing).
+python3 -c 'import json, sys; m = json.load(sys.stdin)[-1]; print("mark: answered:", (m.get("text") or "")[:60], file=sys.stderr)'
