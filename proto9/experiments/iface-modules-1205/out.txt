@@ -47,7 +47,32 @@ $ fits obj/K iface/klive.schema.json
   .aos: missing
   -> 1
 
-# 3. real objects: kernel-first-1204 root kernel, a sleep and agent-first-1204 alice started in it
+# 3. built objects against the release modules (aos-fits sees names and modes only, not what the files say)
+$ fits obj/KR kernel-release
+  -> 0
+$ fits obj/K kernel-release
+  ns: missing
+  -> 1
+$ fits obj/KRnor kernel-release
+  ns: mode is ----------, want ?r????????
+  -> 1
+$ fits obj/P proc-release
+  -> 0
+$ fits obj/K/procs/a proc-release
+  ctl: missing
+  state: missing
+  -> 1
+$ fits obj/A agent-test
+  -> 0
+$ fits obj/A agent-release
+  -> 0
+$ fits obj/Adir agent-test
+  -> 0
+$ fits obj/Adir agent-release
+  .aos/decl: mode is drwxr-xr-x, want -r????????
+  -> 1
+
+# 4. real objects: kernel-first-1204 root kernel, a sleep, its good-proc and agent-first-1204 alice started in it
 $ fits R kernel-demo
   -> 0
 $ fits R iface/klive.schema.json
@@ -78,5 +103,33 @@ $ fits kernel-first-1204/samples/agent agent-src-demo
   prompts: missing
   tools: missing
   -> 1
+## release
+$ fits R kernel-release
+  ns: missing
+  -> 1
+$ fits R/procs/sleep proc-release
+  ctl: missing
+  state: missing
+  -> 1
+$ fits R/procs/good-proc proc-test
+  ctl: mode is prw-r--r--, want ???x??????
+  -> 1
+$ fits R/procs/good-proc proc-release
+  ctl: mode is prw-r--r--, want ???x??????
+  -> 1
+$ fits R/procs/alice agent-release
+  ctl: missing
+  -> 1
+## shown, not measured: what state says (release wants aos_name and aos_pid lines); a number value turned into N
+$ cat R/procs/good-proc/state
+  name: good-proc
+  pid: N
+  stage: idle
+$ cat R/procs/alice/state
+  aos_name: alice
+  aos_pid: N
+  stage: idle
+  queue: N
+  switches: q1=a q2=a q3=a use_link=0
 
-25 as wanted, 0 not
+39 as wanted, 0 not
