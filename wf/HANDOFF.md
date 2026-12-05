@@ -12,21 +12,17 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-05 深夜（家機，main，Opus 5.5）——小【擬】、拿不準、12-04 舊題都問完；obey 定成開關；fable 在想今天的決策
+## 2026-12-05 深夜（家機，main，Opus 5.5）——fable 兩輪重審的題全定；葉子只算 x；obey 已實作
 
-**狀態**：使用者在外用手機（`/remote-control`），說「繼續問，問完爲止」，問完後說「還有要問的嗎？沒有的話整理一下，我compact」。今天所有 commit 在家機、**沒推**，照常 23:00 一起推。compact 時**還有兩隻子 agent 在跑**：
-- opus：照第 64 段「空的介面夾也要求物件是資料夾」改 iface-tree 的 aos-fits＋測試，會自己交一筆（工作樹那幾個 M 檔是它的）。
-- fable：「派fable去想想我這些決策」——看第 32～64 段找矛盾／洞／該重想的，報告寫 `~/.aos/scratch/fable-review-1205/report.md`，回來後 main 把它建議的題做成選項給使用者。
+**狀態**：使用者在外用手機（`/remote-control`）。今天所有 commit 在家機、**沒推**，照常 23:00 一起推。沒有子 agent 在跑。
 
-**session 內授權**：同上一條（開場逐字「早上好，新的一天。請先通讀wf/規矩，看看狀況。事情盡量交給agent做，你就負責跟我交流。普通工作交給opus，簡單工作與雜活交給sonnet。agent做事前也要讀過wf/規矩，簡單工作與雜活除外。請用繁體中文跟我交流。」）；跳選項給他做決策；手機 ELI5、短、只講結論；push 家機 23:00。
+**session 內授權**：開場逐字「早上好，新的一天。請先通讀wf/規矩，看看狀況。事情盡量交給agent做，你就負責跟我交流。普通工作交給opus，簡單工作與雜活交給sonnet。agent做事前也要讀過wf/規矩，簡單工作與雜活除外。請用繁體中文跟我交流。」；跳選項給他做決策；手機 ELI5、短、只講結論；push 家機 23:00。
 
-**原話檔** [介面表示規範-1205](../proto8/thinking/2026-12/05/介面表示規範-1205.md) 第 1～64 段。這輪（53～64）定的：
-- 規範小擬 13～18 照擬；16 不加 true/false，**第一行空＝`{}`**，第 55 段「utf-8是aos體系的核心原則，說所有文字相關的東西，都必須是utf-8」（`1341768f9`；`all_required` 補成「那層是資料夾」）。
-- 模組小擬 10、16、18 照擬（56）；py 拿不準 1、3、9：不經 kernel 拒絕、agent 三題定 a、alice `ctl` 只認 `stop`（kill 歸 kernel）（57、58，`a06f60a71`）。
-- 檢查器 `--run=no`、選項名、`fits-a01` 位置定（59，`209193f55`）；iface-tree 拿不準：**夾子本身權限不算**（只看 `.aos/mode`）、介面裡斷連結回 2、兩實驗 proc-a01 對齊、訊息說出哪個成員，其餘照擬（60，`3c8ce75e4`，iface-tree 121 項）；空夾仍要求是資料夾（64，opus 在做）。
-- 12-04 舊題：介面寫法那批算被取代關掉；依 cwd 三題先關；kernel/proc 舊擬只問衝突（61）。**obey**：第 62 段「add加進來的，看他當初加入時設定的obey」、第 63 段「obey的意思是，我願意多大程度配合kernel的管理。」→ 一組開關 `stop`／`kill`／`tree`，add 時設，沒寫＝只有 `kill`（只記、程式沒改；`proto9/docs/01-aos-proc介面草稿.md` 寫「obey 由 proc 自己宣告」，只加了「以 12-05 為準」）。
-- 第 16 段 JS/TS VM：使用者叫查，報告 `~/.aos/scratch/jsvm-1205/report.md`（首選 QuickJS-ng，TS 建置時剝型別；沒實測）。
+**原話檔** [介面表示規範-1205](../proto8/thinking/2026-12/05/介面表示規範-1205.md) 第 1～69 段。compact 後新定的：
+- 第 65～68 段（fable 第一輪 10 題＋2 確認）：**葉子權限只算 x**（介面檔帶 x→物件要帶 x；不帶就不管，其他寫第一行）；obey 接在 add 後面、可不勾 kill（kill 回拒絕）、tree：是 kernel 先叫它清名冊／不是 kernel 要交 cgroup、stop 收字不做事、自己起的也能寫且沒寫＝三樣全開；`.aos/` 不認得的名字照舊不出聲；a01 標明只是例子；§4.5 合一句；JS VM 只記不選。commit `6a6984048` `d9bf8c963` `bebb9fd04` `dc2a4f0f2`。
+- 第 69 段：使用者「讓fable去重審，審完後先按照推薦做規劃」→ fable 第二輪 12 題「全照推薦」，報告 `~/.aos/scratch/fable-review2-1205/report.md`；obey「等題定完再做」→ 已做；`kernel-a02/.aos/mode`「刪」→ 已刪。commit `757750b85`（記錄＋規範＋新開 `proto9/spec/obey.md`＋刪檔）、`d88390bc8`（`proto9/py/aos-kernel` 實作 obey，248→353 行）。
+- 測試：iface-tree 137、iface-spec 39、iface-modules 48、py 69，全過。
 
-**手機頁**已照今晚更新發佈：https://claude.ai/artifact/9QcQYUanNVMVnYrPFyds1f 版本 `1796456223-4342`（源檔 `proto9/docs/pages/iface-writing-1204/iface-writing.html`）。
+**手機頁** https://claude.ai/artifact/9QcQYUanNVMVnYrPFyds1f 版本 `1796457739-6577`（源檔 `proto9/docs/pages/iface-writing-1204/iface-writing.html`）。
 
-**還開著**：fable 報告回來後的新題；obey 要不要實作（新工作，要問）；kernel/proc 舊擬 25＋6 條等重寫；`kernel-a02/.aos/mode` 已用不到（沒刪，刪要問）；根節點訊息仍寫 `.`；請公司做的五項照舊（見 `17b5e67b9` 的 HANDOFF）。
+**還開著**：kernel/proc 舊擬 25＋6 條等重寫（草稿第 139、174、179、340、366 行與 `cpp/aos-procfs` 還是 11-26 舊 obey 說法，等那天一起改）；「沒有可寫 cgroup 時 `procs_ctl kill` 一律回 1」舊擬照留；根節點訊息仍寫 `.`；`proto8/thinking/2026-12/05/README.md` 日索引沒更新；請公司做的五項照舊（見 `17b5e67b9` 的 HANDOFF）。
