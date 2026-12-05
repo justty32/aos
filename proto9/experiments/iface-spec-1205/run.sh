@@ -11,9 +11,9 @@ trap 'rm -rf "$W"' EXIT
 python3 -B check.py --print ex/iface/kernel-a02.schema.json > "$W/kernel-a02.json"
 python3 -B check.py --print ex/iface/kernel-x01.schema.json > "$W/kernel-x01.json"
 # object trees: K fits a02; K1 has only exec; Kjunk has a file in procs/; Kfile has procs as a file; Knox has procs_ctl without x
-O=$W/obj; mkdir -p "$O/fakeproc" && : > "$O/fakeproc/stat"
+O=$W/obj
 k(){ mkdir -p "$O/$1" && : > "$O/$1/exec" && chmod 755 "$O/$1/exec"; }
-procs(){ for p in alice bob; do mkdir -p "$O/$1/procs/$p/.aos" && ln -s ../../../../fakeproc "$O/$1/procs/$p/.aos/proc"; done; }
+procs(){ for p in alice bob; do mkdir -p "$O/$1/procs/$p" && : > "$O/$1/procs/$p/ctl" && chmod 600 "$O/$1/procs/$p/ctl" && : > "$O/$1/procs/$p/state"; done; }   # proc-a01: ctl, state (seg. 60)
 for o in K Kjunk Knox; do k $o; procs $o; done; k K1; k Kfile
 for o in K Kjunk Kfile; do : > "$O/$o/procs_ctl"; chmod 755 "$O/$o/procs_ctl"; done
 : > "$O/Knox/procs_ctl"; chmod 644 "$O/Knox/procs_ctl"; : > "$O/Kjunk/procs/junk"; : > "$O/Kfile/procs"

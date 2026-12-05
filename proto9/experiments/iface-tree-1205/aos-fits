@@ -9,14 +9,14 @@ up next to this program: iface/<name>/ first, then iface/<name>.schema.json.
 A folder interface is turned into a JSON Schema first, then both kinds go the same way: put together and checked
 against the meta-schema (../iface-spec-1205/check.py), then measured against the object (../iface-spec-1205/fits.py).
 Folder rules: every member you can see must be there; .aos is the escape (.aos/.aos = the object's own .aos);
-a node's own mode is asked for too (a leaf's first letter is not: a leaf only has to be there); owner and group
-only when written;
+a leaf's own mode is asked for too (not its first letter: a leaf only has to be there); a folder's own mode is
+not (only .aos/mode); owner and group only when written;
 .aos/{name,description,format,mode,owner,group} override that; .aos/required, .aos/additionalProperties,
 .aos/allOf, .aos/anyOf as in the spec; .aos/override is one name per line, stacked in order (later wins), the
 same as a $override array in a .schema.json. A leaf is run if it has x (no shell, no arguments,
 stdin /dev/null, cwd its folder, --wait seconds), read if not or if the system says it is not a program; its
 first line is empty or one JSON object (the leaf's .aos). A link is followed; one whose target ends in .schema.json
-is that interface. In mode, a = do not care."""
+is that interface; a broken link in the interface is a broken interface (exit 2). In mode, a = do not care."""
 import errno, json, os, signal, stat, subprocess, sys, tempfile
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -30,9 +30,8 @@ AOS_TEXT = ("name", "description", "format", "mode", "owner", "group")
 OPT = {"run": "yes", "wait": 5.0}                                         # the checker's options, set from the command line
 
 
-def own(st, leaf):                                                        # what the node itself asks for: its mode (owner, group: only when written)
-    m = stat.filemode(st.st_mode)
-    return {"mode": "a" + m[1:] if leaf else m}
+def own(st):                                                               # what a leaf itself asks for: its mode, not the first letter (a folder: nothing)
+    return {"mode": "a" + stat.filemode(st.st_mode)[1:]}
 
 
 def text(p):
@@ -83,21 +82,20 @@ def load(p, chain=()):                                                    # any 
     r = os.path.realpath(p)
     if r.endswith(".schema.json") and os.path.isfile(r): return check.assemble(r, (), WARN)
     try: st = os.stat(p)
-    except OSError as e: raise Bad("%s: cannot open: %s" % (p, e.strerror))
+    except OSError as e: raise Bad("%s: %s" % (p, "a broken link" if os.path.islink(p) else "cannot open: " + e.strerror))
     if (st.st_dev, st.st_ino) in chain: raise Bad("%s: the interface goes round in a loop" % p)
     chain += ((st.st_dev, st.st_ino),)
     if stat.S_ISREG(st.st_mode):
-        a = own(st, True)
+        a = own(st)
         body = leaf_text(p)
         a.update(first_line(p, body))
         body = body.split("\n", 1)[1] if "\n" in body else ""         # from the second line on: the member's description
         return {".aos": a, "description": body} if body else {".aos": a}
     if not stat.S_ISDIR(st.st_mode): raise Bad("%s: neither a file nor a folder" % p)
-    a = dict(own(st, False), all_required=True)
+    a = {"all_required": True}                                           # a folder's own mode is not asked for (12-05 seg. 60)
     s, props, x = {".aos": a}, {}, os.path.join(p, ".aos")
     for n in sorted(os.listdir(p)):
-        if n != ".aos" and os.path.exists(os.path.join(p, n)):         # a broken link is not there
-            props[n] = load(os.path.join(p, n), chain)
+        if n != ".aos": props[n] = load(os.path.join(p, n), chain)     # a broken link: exit 2 (12-05 seg. 60)
     if os.path.isdir(x):
         for n in AOS_TEXT:                                                # .aos/ files: no first-line rule
             if os.path.isfile(os.path.join(x, n)):

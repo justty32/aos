@@ -18,6 +18,11 @@ t() {  # t <wanted exit> [--option=value...] <object> <iface>: run once, print w
   [ -n "$out" ] && printf '%s\n' "$out" | sed "s|$W/||g; s|$ME/||g; s|${ME%/*}/|../|g; s/^/  /"
   if [ "$e" = "$want" ]; then ok=$((ok+1)); echo "  -> $e"; else no=$((no+1)); echo "  -> $e   NOT AS WANTED (want $want)"; fi
 }
+says() {  # says <line> <object> <iface>: the output has exactly this line (messages, 12-05 seg. 60)
+  local want=$1 out; out=$("$F" "$2" "$3" 2>&1 | sed "s|$W/||g")
+  if printf '%s\n' "$out" | grep -qxF -- "  $want" || printf '%s\n' "$out" | grep -qxF -- "$want"; then ok=$((ok+1)); echo "says  ${2#$W/} ${3#$W/}: $want"
+  else no=$((no+1)); echo "DOES NOT SAY  ${2#$W/} ${3#$W/}: $want"; printf '%s\n' "$out" | sed 's/^/  got: /'; fi
+}
 same() {  # same <object> <name>: the folder and the .schema.json of one interface give the same exit and lines
   local a b
   a=$("$F" "$1" "$2" 2>&1; echo "-> $?"); b=$("$F" "$1" "iface/$2.schema.json" 2>&1; echo "-> $?")
@@ -64,12 +69,17 @@ echo; echo "# 2. one interface, two writings: same exit and same lines"
 for o in K K1 Knox Kdir Kjunk Kfile Khalf Kbroken A Atop; do for n in kernel-a01 kernel-a02 agent-a01; do same "$O/$o" $n; done; done
 same "$O/K/procs/alice" proc-a01; same "$O/K/procs" procs-a01; same "$O/Kjunk/procs" procs-a01
 
-echo; echo "# 3. a folder node's own mode is asked for; owner, group only when written; a leaf's first letter is not"
+echo; echo "# 3. a leaf's own mode is asked for (not its first letter); a folder's own mode is not, only .aos/mode (seg. 60); owner, group only when written"
 mkdir -p "$I/strict" && : > "$I/strict/secret" && chmod 600 "$I/strict/secret"   # strict/ is drwxr-xr-x, secret is -rw-------
 mkdir -p "$O/S" && : > "$O/S/secret"
 t 1 "$O/S" "$I/strict"
 chmod 600 "$O/S/secret"; t 0 "$O/S" "$I/strict"
-chmod 711 "$O/S"; t 1 "$O/S" "$I/strict"
+chmod 711 "$O/S"; t 0 "$O/S" "$I/strict"                                   # strict/ is drwxr-xr-x, S is drwx--x--x: a folder's own mode is not asked for
+chmod 700 "$I/strict"; t 0 "$O/S" "$I/strict"; chmod 755 "$I/strict"       # nor does it follow the umask of the interface's machine
+mkdir -p "$I/strict/.aos" && echo drwxr-xr-x > "$I/strict/.aos/mode"; t 1 "$O/S" "$I/strict"; rm -r "$I/strict/.aos"   # only what .aos/mode says
+mkdir -p "$I/tight/.aos" && echo drwx------ > "$I/tight/.aos/mode" && : > "$I/tight/exec" && chmod 755 "$I/tight/exec"
+mkdir -p "$I/ontop/.aos" && echo "$I/tight" > "$I/ontop/.aos/override"; t 1 "$O/K" "$I/ontop"   # stacking: the base's .aos/mode stays (the folder's own mode does not cover it)
+chmod 700 "$O/K700"; t 0 "$O/K700" "$I/ontop"
 chmod 755 "$O/S"; rm "$O/S/secret"; mkdir -m 600 "$O/S/secret"; t 0 "$O/S" "$I/strict"
 mkdir -p "$I/root/.aos" && : > "$I/root/x" && echo root > "$I/root/.aos/owner"; mkdir -p "$O/R" && : > "$O/R/x"
 t 1 "$O/R" "$I/root"
@@ -102,6 +112,8 @@ mkdir -p "$O/OB" && : > "$O/OB/b"; t 1 "$O/OB" "$I/opt"
 mkdir -p "$I/closed/.aos" && : > "$I/closed/a" && echo false > "$I/closed/.aos/additionalProperties"
 mkdir -p "$O/OA/.aos"; t 0 "$O/OA" "$I/closed"
 : > "$O/OA/extra"; t 1 "$O/OA" "$I/closed"
+says "extra: not allowed (not in the interface)" "$O/OA" "$I/closed"        # names the member (seg. 60)
+says "procs/junk: is a file, want a folder" "$O/Kjunk" kernel-a02            # one line for one wrong member, not two
 t 2 "$O/K" bad/loop-a
 printf '{".aos": {"all_required": true}, "properties": {"procs": {"properties": {"alice": {}}}}}\n' > "$I/allreq.schema.json"   # all_required: a level with properties is a folder (seg. 54)
 t 0 "$O/K" "$I/allreq.schema.json"; t 1 "$O/Kfile" "$I/allreq.schema.json"
@@ -109,7 +121,8 @@ t 0 "$O/K" "$I/allreq.schema.json"; t 1 "$O/Kfile" "$I/allreq.schema.json"
 echo; echo "# 6. links: followed; a broken one is not there; a target ending in .schema.json is that interface; \$ref file#/pointer and #/pointer"
 mkdir -p "$I/mix/.aos" && echo kernel-a01 > "$I/mix/.aos/override" && echo 'daaaaaaaaa' > "$I/mix/.aos/mode" && ln -s "$ME/iface/procs-a01.schema.json" "$I/mix/procs"
 t 0 "$O/K" "$I/mix"; t 1 "$O/Kjunk" "$I/mix"
-mkdir -p "$I/dangling" && ln -s /nonexistent-$$ "$I/dangling/x"; t 0 "$O/R" "$I/dangling"
+mkdir -p "$I/dangling" && ln -s /nonexistent-$$ "$I/dangling/x"; t 2 "$O/R" "$I/dangling"   # a broken link in an interface: broken interface (seg. 60)
+mkdir -p "$I/dangling2/sub" && ln -s nothing-$$ "$I/dangling2/sub/y"; t 2 "$O/R" "$I/dangling2"
 mkdir -p "$I/iloop/a" && ln -s .. "$I/iloop/a/b"; t 2 "$O/R" "$I/iloop"
 printf '{"$defs": {"runnable": {".aos": {"mode": "aaaxaaaaaa"}}}}\n' > "$I/lib.schema.json"   # $ref as in N-45: file#/pointer and #/pointer
 printf '{"$defs": {"dir": {".aos": {"mode": "daaaaaaaaa"}}}, "required": ["exec", "procs"], "properties": {"exec": {"$ref": "lib.schema.json#/$defs/runnable"}, "procs": {"$ref": "#/$defs/dir"}}}\n' > "$I/ptr.schema.json"
@@ -119,7 +132,7 @@ echo; echo "# 7. retired and not taken"
 t 1 "$O/K" bad/old-aif                                                      # .aif is no longer special: a member named exec.aif
 t 2 "$O/K" bad/old-kernel-a01.json                                          # a fourth-version <name>.json is just a file: its first line is not JSON
 for b in type-object json-format ref-folder loop-a ref-with-siblings; do t $([ $b = ref-with-siblings ] && echo 0 || echo 2) "$O/K" $SPEC/bad/$b.schema.json; done
-t 1 "$O/K" $SPEC/iface/kernel-a02.schema.json                               # iface-spec-1205's own example, unchanged: its proc-a01 still asks for .aos/proc
+t 0 "$O/K" $SPEC/iface/kernel-a02.schema.json                               # iface-spec-1205's own example: its proc-a01 is ctl, state now, as here (seg. 60)
 
 echo; echo "# 8. the checker's own interface (iface/fits-a01) and its options --run, --wait"
 t 0 ./aos-fits fits-a01                                                           # aos-fits fits the checker interface

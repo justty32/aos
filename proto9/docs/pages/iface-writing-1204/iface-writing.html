@@ -145,6 +145,7 @@ demo    proc-demo      .aos/proc
 <li>§8 拿掉「<code>.aos/proc</code> 先不管」；proc 要什麼由模組定。<span class="b b-ok">定・第 38 段</span></li>
 <li>檢查本身也是一個介面（見第 3 節）。<span class="b b-ok">定・第 40、51、59 段</span></li>
 <li>規範小【擬】18 條照擬（第 16 條改成上面的「空著＝<code>{}</code>」）。<span class="b b-ok">定・第 39、42、50、53～55 段</span></li>
+<li>資料夾寫法裡，<b>夾子本身的權限不算要求</b>，只看 <code>.aos/mode</code>；不再跟著 umask 變。介面裡<b>斷掉的連結算寫壞，回 2</b>。<span class="b b-ok">定・第 60 段</span></li>
 </ul></div>
 <details><summary>下午定的（第 17～21 段）</summary><div><ul>
 <li><b><code>$ref</code> 照 proto8 的 N-45</b>：值是檔的路徑，整個換成指到的那份，旁邊寫的 key 丟掉。<span class="b b-ok">定・第 17 段</span></li>
@@ -182,7 +183,7 @@ demo    proc-demo      .aos/proc
 
 <h2>3. 原型第五版（量介面的程式）</h2>
 <div class="card">
-<p><b><code>./run.sh</code> 106 項全照預期</b>；同一個介面兩種寫法互比，輸出一樣。看 <code>mode</code>、擁有者、群組；資料夾寫的先翻成 JSON Schema 再走同一條路。第 1 節的 12 塊就是拿它量的。</p>
+<p><b><code>./run.sh</code> 121 項全照預期</b>；同一個介面兩種寫法互比，輸出一樣。看 <code>mode</code>、擁有者、群組；資料夾寫的先翻成 JSON Schema 再走同一條路。第 1 節的 12 塊就是拿它量的。</p>
 <p><b>檢查本身也是一個介面</b>：<code>iface/fits-a01.schema.json</code>，放在 <code>aos-fits</code> 旁邊。兩個選項，不給就照原本的做：<span class="b b-ok">定・第 40、51、59 段</span></p>
 <ul>
 <li><code>--run=yes|no</code>：要不要執行帶 x 的葉子（預設 <code>yes</code>）。<code>no</code> 時，靠執行才印第一行的葉子只看在不在、權限對不對。</li>

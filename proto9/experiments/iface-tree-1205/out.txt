@@ -17,7 +17,6 @@ $ aos-fits obj/Knox kernel-a01
 $ aos-fits obj/Kdir kernel-a01
   -> 0
 $ aos-fits obj/Kjunk kernel-a02
-  procs/junk: mode is -rw-r--r--, want daaaaaaaaa
   procs/junk: is a file, want a folder
   -> 1
 $ aos-fits obj/Kfile kernel-a02
@@ -82,15 +81,24 @@ same  obj/K/procs/alice proc-a01 (-> 0)
 same  obj/K/procs procs-a01 (-> 0)
 same  obj/Kjunk/procs procs-a01 (-> 1)
 
-# 3. a folder node's own mode is asked for; owner, group only when written; a leaf's first letter is not
+# 3. a leaf's own mode is asked for (not its first letter); a folder's own mode is not, only .aos/mode (seg. 60); owner, group only when written
 $ aos-fits obj/S iface/strict
   secret: mode is -rw-r--r--, want arw-------
   -> 1
 $ aos-fits obj/S iface/strict
   -> 0
 $ aos-fits obj/S iface/strict
+  -> 0
+$ aos-fits obj/S iface/strict
+  -> 0
+$ aos-fits obj/S iface/strict
   .: mode is drwx--x--x, want drwxr-xr-x
   -> 1
+$ aos-fits obj/K iface/ontop
+  .: mode is drwxr-xr-x, want drwx------
+  -> 1
+$ aos-fits obj/K700 iface/ontop
+  -> 0
 $ aos-fits obj/S iface/strict
   -> 0
 $ aos-fits obj/R iface/root
@@ -170,8 +178,10 @@ $ aos-fits obj/OB iface/opt
 $ aos-fits obj/OA iface/closed
   -> 0
 $ aos-fits obj/OA iface/closed
-  .: additionalProperties failed
+  extra: not allowed (not in the interface)
   -> 1
+says  obj/OA iface/closed: extra: not allowed (not in the interface)
+says  obj/Kjunk kernel-a02: procs/junk: is a file, want a folder
 $ aos-fits obj/K bad/loop-a
   aos-fits: bad/loop-a/../loop-b/../loop-a: the interface goes round in a loop
   -> 2
@@ -185,11 +195,14 @@ $ aos-fits obj/Kfile iface/allreq.schema.json
 $ aos-fits obj/K iface/mix
   -> 0
 $ aos-fits obj/Kjunk iface/mix
-  procs/junk: mode is -rw-r--r--, want daaaaaaaaa
   procs/junk: is a file, want a folder
   -> 1
 $ aos-fits obj/R iface/dangling
-  -> 0
+  aos-fits: iface/dangling/x: a broken link
+  -> 2
+$ aos-fits obj/R iface/dangling2
+  aos-fits: iface/dangling2/sub/y: a broken link
+  -> 2
 $ aos-fits obj/R iface/iloop
   aos-fits: iface/iloop/a/b: the interface goes round in a loop
   -> 2
@@ -226,9 +239,7 @@ $ aos-fits obj/K ../iface-spec-1205/ex/bad/ref-with-siblings.schema.json
   aos-fits: note: /properties/procs: warning: keys next to $ref are dropped (N-45): description
   -> 0
 $ aos-fits obj/K ../iface-spec-1205/ex/iface/kernel-a02.schema.json
-  procs/alice/.aos: missing
-  procs/bob/.aos: missing
-  -> 1
+  -> 0
 
 # 8. the checker's own interface (iface/fits-a01) and its options --run, --wait
 $ aos-fits ./aos-fits fits-a01
@@ -264,4 +275,4 @@ $ aos-fits --wait=x obj/R bad/slow
   aos-fits: bad option: --wait=x
   -> 2
 
-114 as wanted, 0 not
+121 as wanted, 0 not

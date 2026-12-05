@@ -1,6 +1,6 @@
 # Draft 12-05: check a file tree against a put-together .schema.json interface (trimmed copy of fable's aos-schema-fits from 12-05, no type, no name lookup).
 # usage: python3 fits.py OBJECT FILE.schema.json   -> 0 fits; 1 does not (one reason per line); 2 bad usage or bad interface
-import json, os, stat, sys, pwd, grp
+import json, os, re, stat, sys, pwd, grp
 from jsonschema import Draft202012Validator, validators
 from jsonschema.exceptions import ValidationError, SchemaError
 
@@ -72,11 +72,18 @@ def check(obj, iface):
         schema = fill_required(json.load(open(iface, encoding="utf-8")))
         AosValidator.check_schema(schema)
         out = []
-        for e in sorted(AosValidator(schema).iter_errors(node(obj)), key=lambda e: list(map(str, e.absolute_path))):
+        errs = sorted(AosValidator(schema).iter_errors(node(obj)), key=lambda e: list(map(str, e.absolute_path)))
+        folder = {tuple(e.absolute_path) for e in errs if e.validator == "type"}   # is a file, want a folder: say only that
+        for e in errs:
             where = "/".join(map(str, e.absolute_path))
+            if e.validator == ".aos" and tuple(e.absolute_path) in folder and e.message.startswith("mode is"): continue
             if e.validator == "required":
                 line = "\n".join((where + "/" if where else "") + m + ": missing"
                                  for m in e.validator_value if m not in e.instance and repr(m) in e.message)
+            elif e.validator == "additionalProperties" and e.validator_value is False:   # name each member that is not allowed
+                known, pats = e.schema.get("properties", {}), e.schema.get("patternProperties", {})
+                line = "\n".join((where + "/" if where else "") + m + ": not allowed (not in the interface)"
+                                 for m in e.instance if m not in known and not any(re.search(p, m) for p in pats))
             else:
                 line = "%s: %s" % (where or ".", e.message if e.validator == ".aos" else
                                    "is a file, want a folder" if e.validator == "type" else e.validator + " failed")
