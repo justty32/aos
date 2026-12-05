@@ -48,8 +48,14 @@ def tools_of(folder):
 
 
 def to_openai(msgs):
-    out = []
+    """our messages -> OpenAI chat messages. The system text is also put in front of the first user message:
+    the ChatGPT route of the local LiteLLM adds its own (Codex) instructions that win over a system message."""
+    out, role = [], "\n".join(m.get("text", "") for m in msgs if m.get("role") == "system").strip()
     for m in msgs:
+        if role and m.get("role") == "user":
+            out.append({"role": "user", "content": f"[Your role for this whole conversation: {role}]\n\n{m.get('text', '')}"})
+            role = ""
+            continue
         r = m.get("role")
         if r == "assistant" and m.get("calls"):
             out.append({"role": "assistant", "content": m.get("text") or None, "tool_calls": [

@@ -16,7 +16,7 @@ cleanup() {
 }
 trap cleanup EXIT
 BGS=(); ok=0; no=0
-show() { sed "s|$W/||g; s|$T/||g; s|$CG0|CG|g; s/PID [0-9]*/PID N/g"; }
+show() { tr -d '\r' | sed "s|$W/||g; s|$T/||g; s|$CG0|CG|g; s/PID [0-9]*/PID N/g"; }
 check() {  # check <what> <wanted exit> <command...>
   local what=$1 want=$2 out e; shift 2
   out=$("$@" 2>&1); e=$?
@@ -53,9 +53,15 @@ check "the answer came back through the tool" 0 sh -c "'$A/prompts' | grep -q '^
 check "state: stage and trail" 0 grep -E '^(stage|trail):' "$A/state"
 check "trail went idle think tool think answer idle" 0 grep -q '^trail: idle think tool think answer idle$' "$A/state"
 check "llm kernel ledger: 2 requests from bob's llm-ask" 0 sh -c "[ \$(wc -l < '$L/ledger.jsonl') = 2 ]"
-check "bob/say 'hi' (returns at once, an id)" 0 sh -c "'$A/say' hi >/dev/null"
-check "bob/ask 'second question' (fake script past its end: FAKE DONE)" 0 "$A/ask" "second question"
+check "bob/say 'What time is it? Use the now tool.' (returns at once; prints a receipt id)" 0 sh -c "'$A/say' 'What time is it? Use the now tool.' >/dev/null"
+check "0.3 s later bob is thinking (the fake brain waits 0.5 s)" 0 sh -c "sleep 0.3; grep '^stage: think' '$A/state'"
+check "a bit later the now tool's output is in prompts" 0 sh -c "for i in \$(seq 50); do '$A/prompts' | grep -q '^7 tool: 20' && exit 0; sleep 0.1; done; exit 1"
+check "bob/ask 'third question' (no script for it: FAKE OK)" 0 "$A/ask" "third question"
+check "bob/ask with no words on a terminal: usage, exit 2 (does not wait)" 2 timeout 5 script -qec "'$A/ask'" /dev/null
+check "echo hi | bob/say (no words: read from the pipe)" 0 sh -c "echo hi | '$A/say' >/dev/null"
+check "bob/ctl (no word: says which words it knows)" 2 "$A/ctl"
 check "bob/ctl frob (unknown word)" 2 "$A/ctl" frob
+check "R/procs_ctl kill nobody (a name not on the roster: already done)" 0 "$R/procs_ctl" kill nobody
 check "bob/fsm.json is the table it runs" 0 python3 -c "import json,sys; t=json.load(open(sys.argv[1])); print(t['start'], ' '.join(t['states']))" "$A/fsm.json"
 
 echo; echo "# 3. kill bob, start it again, kill the plain kernel: everything under it goes"
@@ -104,10 +110,11 @@ check "no aos-$RP-* cgroup left" 0 sh -c "! ls -d '$CG0'/aos-$RP-* 2>/dev/null"
 check "try ls (not up)" 1 ./try --base "$W" ls
 
 if [ "$1" = "--real" ]; then
-  echo; echo "# 6. real model (chatgpt-gpt-6-luna-nothink through the local LiteLLM, at most 4 requests)"
-  check "try up --limit 4" 0 ./try --base "$W" up --limit 4
+  echo; echo "# 6. real model (chatgpt-gpt-6-luna-nothink through the local LiteLLM, at most 5 requests)"
+  check "try up --limit 5" 0 ./try --base "$W" up --limit 5
   check "bob/ask (real)" 0 "$A/ask" "Use the upper tool on 'hello aos', then tell me what it returned."
   check "trail" 0 grep '^trail:' "$A/state"
+  check "bob/ask '你是誰？' (real; the route adds Codex instructions, the role in the first user message should win)" 0 sh -c "'$A/ask' '你是誰？' | tee /dev/stderr | grep -qi bob"
   check "llm kernel status" 0 cat "$L/status"
   check "try down" 0 ./try --base "$W" down
 fi

@@ -66,14 +66,39 @@ $ trail went idle think tool think answer idle
   -> 0
 $ llm kernel ledger: 2 requests from bob's llm-ask
   -> 0
-$ bob/say 'hi' (returns at once, an id)
+$ bob/say 'What time is it? Use the now tool.' (returns at once; prints a receipt id)
   -> 0
-$ bob/ask 'second question' (fake script past its end: FAKE DONE)
-  FAKE DONE (scripted fake brain)
+$ 0.3 s later bob is thinking (the fake brain waits 0.5 s)
+  stage: think
   -> 0
-$ bob/ctl frob (unknown word)
-  ctl: unknown word 'frob' (known: stop)
+$ a bit later the now tool's output is in prompts
+  -> 0
+$ bob/ask 'third question' (no script for it: FAKE OK)
+  FAKE OK (llm kernel in fake mode; no model was called)
+  -> 0
+$ bob/ask with no words on a terminal: usage, exit 2 (does not wait)
+  usage (P = the running agent's folder):
+    P/say TEXT...    hand over one sentence; prints its id. Exit 0 = received (not done), 2 = usage, 3 = not running
+    P/ask TEXT...    hand over one sentence, wait for the final answer of the round it landed in.
+                     Exit 0 = answer, 1 = that round has no answer (the model failed), 3 = not running, 4 = it ended first
+    call P TEXT...   the same as ask (P/.aos/.meta/call -> ../../ask)
+    P/prompts        print the conversation so far
+    P/ctl WORD       tell it one word (which words: the agent's CTL). stop = finish the step in hand and end;
+                     returns once it has ended. Exit 0 = done, 2 = a word it does not know (one line on stderr), 3 = not running
+                     No WORD: the agent answers which words it knows (exit 2).
+  No TEXT: say and ask read it from stdin when stdin is a pipe or file; on a terminal they print this usage (exit 2).
+  say only hands the sentence over (the id it prints is just a receipt); the answer shows up in P/prompts. ask waits for it.
   -> 2
+$ echo hi | bob/say (no words: read from the pipe)
+  -> 0
+$ bob/ctl (no word: says which words it knows)
+  usage: ctl WORD (known: stop = finish the cell in hand, then end (exit 0))
+  -> 2
+$ bob/ctl frob (unknown word)
+  ctl: unknown word 'frob' (known: stop = finish the cell in hand, then end (exit 0))
+  -> 2
+$ R/procs_ctl kill nobody (a name not on the roster: already done)
+  -> 0
 $ bob/fsm.json is the table it runs
   idle idle think tool answer fail
   -> 0
@@ -124,14 +149,14 @@ $ root folder is gone
   -> 1
 $ root kernel and llm kernel processes are gone
   -> 0
-$ no aos-537116-* cgroup left
+$ no aos-565560-* cgroup left
   -> 0
 $ try ls (not up)
   try: not up at root
   -> 1
 
-# 6. real model (chatgpt-gpt-6-luna-nothink through the local LiteLLM, at most 4 requests)
-$ try up --limit 4
+# 6. real model (chatgpt-gpt-6-luna-nothink through the local LiteLLM, at most 5 requests)
+$ try up --limit 5
   up (real model through the llm kernel):
     root kernel   root   (PID N)
     llm kernel    root/procs/llm-kernel
@@ -145,9 +170,12 @@ $ bob/ask (real)
 $ trail
   trail: idle think tool think answer idle
   -> 0
+$ bob/ask '你是誰？' (real; the route adds Codex instructions, the role in the first user message should win)
+  我是 bob，一个小型 AI 助手。
+  -> 0
 $ llm kernel status
-  requests_used: 2
-  requests_limit: 4
+  requests_used: 3
+  requests_limit: 5
   models: chatgpt-gpt-6-luna-nothink
   upstream: http://127.0.0.1:4000/v1
   -> 0
@@ -155,4 +183,4 @@ $ try down
   down: root kernel (PID N) stopped; root is gone
   -> 0
 
-== 48 as wanted, 0 not
+== 55 as wanted, 0 not

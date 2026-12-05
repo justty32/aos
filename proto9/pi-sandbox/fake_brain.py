@@ -1,13 +1,18 @@
 """The scripted fake brain of the llm kernel (--fake): answers an OpenAI chat request with the tool call or text a script says, so the whole path is tested without calling a model."""
 
 import json
+import os
 import time
 
 
 def step(script, req):
     """Pick the script whose "when" is in the first user message, take step N (N = assistant messages so far).
-    A step is {"tool": name, "args": {...}} or {"text": "..."}; past the end it says it is done."""
+    A step is {"tool": name, "args": {...}} or {"text": "..."}; past the end it says it is done.
+    Env FAKE_BRAIN_TURN=last: look only at the last user message and what came after it (each question its own script)."""
     msgs = req.get("messages", [])
+    if os.environ.get("FAKE_BRAIN_TURN") == "last":
+        last = max((i for i, m in enumerate(msgs) if m.get("role") == "user"), default=0)
+        msgs = msgs[last:]
     first = next((m.get("content") for m in msgs if m.get("role") == "user"), "")
     first = first if isinstance(first, str) else json.dumps(first)
     n = sum(1 for m in msgs if m.get("role") == "assistant")
@@ -18,6 +23,7 @@ def step(script, req):
 
 
 def body(script, model, req):
+    time.sleep(float(os.environ.get("FAKE_BRAIN_DELAY") or 0))   # seconds before answering (default 0), to watch a caller wait
     st = step(script, req)
     usage = {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}
     if "tool" in st:

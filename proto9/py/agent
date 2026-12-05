@@ -92,7 +92,8 @@ class Agent:
                     reply(conn, {"ok": True, "id": req.get("id", "")})
             elif op == "ctl":                  # one word; ctl stop gets no reply: my exit closes conn = done
                 if text not in CTL:
-                    reply(conn, {"ok": False, "code": 2, "text": f"ctl: unknown word {text!r} (known: {' '.join(CTL)})"})
+                    reply(conn, {"ok": False, "code": 2, "text": (f"ctl: unknown word {text!r}" if text else "usage: ctl WORD")
+                                 + f" (known: {', '.join(f'{w} = {d}' for w, d in CTL.items())})"})
                     continue
                 log(f"ctl {text}")
                 with self.cv:                  # the only word so far is stop

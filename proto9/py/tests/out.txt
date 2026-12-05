@@ -109,10 +109,10 @@ $ fits alice agent-test
   -> 1
 ## ctl: no word is required; a word it does not know = exit 2 and one line on stderr
 $ K/procs/alice/ctl frob   (a word it does not know)
-  ctl: unknown word 'frob' (known: stop)
+  ctl: unknown word 'frob' (known: stop = finish the step in hand, then end (exit 0))
   -> 2
 $ K/procs/alice/ctl   (no word)
-  ctl: nothing to say
+  usage: ctl WORD (known: stop = finish the step in hand, then end (exit 0))
   -> 2
 ## ctl stop, on a second alice: it ends after the step in hand, so its K/exec answers 0
 $ K/procs/alice-2/ctl stop
