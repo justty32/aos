@@ -55,31 +55,41 @@ details > div { display: grid; gap: 8px }
 svg { display: block; width: 100%; max-width: 360px; height: auto; margin: 4px auto }
 </style>
 <div class="wrap" lang="zh-Hant">
-<h1>介面怎麼寫（12-05 早上更新）</h1>
-<p class="sub"><span class="b b-ok">定</span>＝你裁過的，後面寫第幾段；<span class="ni">【擬】</span>＝fable 或 main 的推論，還沒定。段數接 12-04 那份，今天從第 1 段重新算。</p>
+<h1>介面怎麼寫（12-05 下午更新）</h1>
+<p class="sub"><span class="b b-ok">定</span>＝你裁過的，後面寫 12-05 第幾段；<span class="ni">【擬】</span>＝還沒定，都放在第 4 節。</p>
 
 <div class="lead">
-<p><b>一句話：介面就是檔案系統裡的一棵樹，看得到的就必須有；要多說什麼就寫在 <code>.aos</code> 裡，用 JSON Schema 的字。要用一個 JSON 檔寫的話，就寫 <code>.schema.json</code>。</b></p>
+<p><b>一句話：介面就是檔案系統裡的一棵樹，看得到的就必須有；要多說什麼寫在 <code>.aos</code> 裡，用 JSON Schema 的字。也可以整個寫成一個 <code>.schema.json</code>。</b></p>
+<p>今天要你回的五道大題都回了，規範初稿在 <code>proto9/spec/iface.md</code>。原型第五版照它做好了，88 項全照預期。剩下的都是小【擬】，有空再回，不催。</p>
 </div>
 
-<h2>1. 今天定了什麼</h2>
+<h2>1. 規範定了什麼</h2>
+<h3>下午新定的（第 17～22 段）</h3>
 <div class="card"><ul>
-<li><b>介面是檔案系統裡的一棵樹</b>（一個夾或一個檔都行），只看四樣：是夾還是檔、drwx、擁有者、群組。修改時間、大小都不管。<span class="b b-ok">定・第 1、2 段</span></li>
-<li><b>看得到的，預設必須有</b>；JSON Schema 只拿來補充。<span class="b b-ok">定・第 9 段</span></li>
-<li>物件的權限、擁有者、群組也要合；不合的話，就在 <code>.aos</code> 裡另外說明。<span class="b b-ok">定・第 1、2 段</span></li>
-<li><b>檔案（末端）至少要有 r 或 x，先 x 後 r</b>：直接叫系統執行，不經過 sh；系統說它不是程式，就改成讀。<span class="b b-ok">定・第 3、4 段</span></li>
-<li><b>讀出來的第一行是一行 JSON</b>（就是這個檔的 <code>.aos</code>），空著就是普通文字。<span class="b b-ok">定・第 1、3 段</span></li>
-<li>檢查時要不要執行，各自決定；怕風險的就另外跑。我們的基礎實作會順便執行。<span class="b b-ok">定・第 3 段</span></li>
-<li><code>.aif</code> 退休。<span class="b b-ok">定・第 5 段</span></li>
-<li><code>.aos/table</code> 改叫 <b><code>.aos/name</code></b>：這個東西自己的短名，一行，跟 <code>.aos/description</code> 是一對。<span class="b b-ok">定・第 6、7 段</span></li>
-<li><code>.aos/owner</code>、<code>.aos/group</code> 可以用。<span class="b b-ok">定・第 7 段</span></li>
-<li><b><code>.aos</code> 裡的名字直接照抄 JSON Schema</b>。<span class="b b-ok">定・第 10 段</span></li>
-<li>但 <code>format</code> 是例外：還是我們的意思，值是一個介面名；JSON Schema 原本的 <code>format</code> 不收。<span class="b b-ok">定・第 11 段</span></li>
-<li><b>用 JSON 寫介面一律寫成 <code>.schema.json</code></b>；第四版的 <code>&lt;名&gt;.json</code>（key 就是成員）退休。<span class="b b-ok">定・第 12 段</span></li>
-<li><code>.schema.json</code> 裡沒寫 <code>all_required</code>，就跟 JSON Schema 一樣，每個成員都可有可無。<span class="b b-ok">定・第 13 段</span>（<code>all_required</code> 這個名字是<span class="ni">【擬】</span>，你說過原名很醜、之後再改）</li>
-<li>我們要有自己的「擴展版 JSON Schema」規範，也要有一份描述它自己的 schema（meta-schema）。<span class="b b-ok">定・第 12 段</span></li>
-<li>先不管的：普通資料夾的表 <code>X/.aos/kernel</code>、<code>.aos/proc</code>、「實現了哪些介面」、宣稱與信任、介面的介面。proc 應該直接做成 <code>X/ctl</code>、<code>X/state</code>。<span class="b b-ok">定・第 6、8 段</span></li>
-<li>規範先寫到這裡，<code>$ref</code>、<code>$override</code> 這些也算在內。<span class="b b-ok">定・第 14、15 段</span>（<code>$override</code> JSON Schema 裡沒有；第 15 段你說照 proto8 的指示詞體系〔N-45 的 <code>$ref</code>、<code>$env</code>，工具包的 <code>$override</code>〕，<span class="ni">opus 正在把它對進規範初稿</span>）</li>
+<li><b><code>$ref</code> 照 proto8 的 N-45</b>：值是檔的路徑，整個換成指到的那份，旁邊寫的 key 丟掉。<span class="b b-ok">定・第 17 段</span></li>
+<li><b>「先滿足 a01，再加自己的」用 <code>$override</code></b>，不另外弄 <code>.aos/ref</code>。<span class="b b-ok">定・第 17 段</span></li>
+<li><code>$override</code> 是介面檔自己認的 key，跟 tools.json 一樣；N-45 不動。<span class="b b-ok">定・第 18 段</span></li>
+<li><code>.schema.json</code> 不能引用資料夾寫的介面；要被 JSON 引用的，就用 <code>.schema.json</code> 寫。<span class="b b-ok">定・第 19 段</span></li>
+<li>資料夾寫的介面裡，一個葉子（檔案）<b>只要求物件那邊「要在」</b>，是檔是夾都行。<span class="b b-ok">定・第 20 段</span></li>
+<li><b>是檔是夾只看 <code>mode</code> 的第一個字</b>（<code>d</code> 夾、<code>-</code> 檔、<code>?</code> 不管）；JSON Schema 的 <code>type</code> 不收。<span class="b b-ok">定・第 21 段</span></li>
+<li><code>owner</code>、<code>group</code> 寫 <code>?</code>＝不管，跟 <code>mode</code> 的 <code>?</code> 一樣。<span class="b b-ok">定・第 22 段</span></li>
+</ul></div>
+
+<h3>早上定的（第 1～15 段）</h3>
+<div class="card"><ul>
+<li><b>介面是檔案系統裡的一棵樹</b>，一個夾或一個檔都行。只看四樣：是夾還是檔、drwx、擁有者、群組；修改時間、大小都不管。<span class="b b-ok">定・第 1 段</span></li>
+<li>寫法兩種：<b>資料夾</b>，或<b>一個 <code>.schema.json</code></b>。第四版的 <code>&lt;名&gt;.json</code> 退休，<code>.aif</code> 也退休。<span class="b b-ok">定・第 5、9、12 段</span></li>
+<li><b>看得到的，預設必須有</b>；JSON Schema 只拿來補充。<span class="b b-ok">定・第 1、9 段</span></li>
+<li>物件的權限、擁有者、群組也要合；要不一樣，就在 <code>.aos</code> 裡另外寫。<span class="b b-ok">定・第 1 段</span></li>
+<li><b>葉子至少要有 r 或 x，先 x 後 r</b>：直接叫系統執行，不經過 sh；系統說它不是程式，就改成讀。<span class="b b-ok">定・第 1、3、4 段</span></li>
+<li><b>讀出來的第一行是一行 JSON</b>，空著就是普通文字。<span class="b b-ok">定・第 1、3 段</span></li>
+<li>檢查時要不要執行，各自決定；我們的基礎實作會順便執行。<span class="b b-ok">定・第 3 段</span></li>
+<li><code>.aos</code> 裡的名字<b>照抄 JSON Schema</b>，自己加的有 <code>name</code>（短名，一行）、<code>mode</code>、<code>owner</code>、<code>group</code>。<span class="b b-ok">定・第 6、7、10 段</span></li>
+<li><code>format</code> 是例外：值是一個介面名；JSON Schema 原本的 <code>format</code> 不收。<span class="b b-ok">定・第 11 段</span></li>
+<li><code>.schema.json</code> 裡沒寫 <code>all_required</code>，成員就可有可無（照 JSON Schema）。<span class="b b-ok">定・第 13 段</span></li>
+<li>要有自己的「擴展版 JSON Schema」，也要有描述它自己的 meta-schema。<span class="b b-ok">定・第 12 段</span></li>
+<li>先不管：普通資料夾的表 <code>X/.aos/kernel</code>、<code>.aos/proc</code>（proc 直接做成 <code>X/ctl</code>、<code>X/state</code>）、實現了哪些介面、宣稱與信任、介面的介面。<span class="b b-ok">定・第 1、6、8 段</span></li>
+<li>12-04 留下來的：<code>.aos</code> 是跳脫，<code>.aos/.aos/X</code> 表示物件自己的 <code>.aos/X</code> 一定要有。<span class="b b-ok">定・12-04 第 28 段</span></li>
 </ul></div>
 
 <h3>檔案怎麼讀（一張圖）</h3>
@@ -101,115 +111,108 @@ svg { display: block; width: 100%; max-width: 360px; height: auto; margin: 4px a
 <rect x="40" y="162" width="260" height="30" rx="6" style="fill:var(--code);stroke:var(--line)"/>
 <text x="170" y="182" text-anchor="middle" style="fill:var(--fg)">第一行：一行 JSON，或空＝普通文字</text>
 </g></svg>
-<p class="sub">兩條路吐出來的東西規矩一樣：UTF-8，第一行是說明。</p>
 
-<h2 id="wait">2. 還沒回的</h2>
-<div class="ask">
-<h3>第一批三條小【擬】（有空再回，不催）</h3>
-<ol>
-<li><b>資料夾寫的介面，可有可無的成員怎麼寫</b>：fable 推薦在上一層放 <code>.aos/optional</code>，一行寫一個名字。不過 JSON Schema 裡沒有 <code>optional</code> 這個字，跟第 10 段的「照抄」要對一下。</li>
-<li><b><code>.aos/</code> 裡要寫 <code>$ref</code> 還是 <code>ref</code></b>：fable 推薦去掉 <code>$</code>，因為 sh 裡的 <code>.aos/$ref</code> 沒加引號會變成 <code>.aos/</code>。第 10 段你說「直接照抄」，去不去 <code>$</code> 沒有講到。</li>
-<li><b>物件自己的 <code>.aos</code> 永遠不算「其他成員」</b>，也不算在成員個數裡。不這樣定的話，名冊夾裡只要一有 <code>.aos/</code> 就會不合。</li>
-</ol>
-</div>
-<details><summary>其餘小【擬】（之後一批三條問）</summary><div>
-<p><b>第一行</b>（出處：第一行-1205）</p>
-<ul>
-<li>第一行不是空的、也不是 <code>{…}</code>，就算介面寫壞了；不認得的 key 不管。</li>
-<li><code>.aos/</code> 裡的檔不套第一行規則（<code>.aos/name</code> 的內容就是一行字）。</li>
-<li>執行時不給參數、stdin 給空的、cwd 是葉子所在的夾、5 秒逾時、結束碼不是 0 就回 2。</li>
-<li><code>mode</code> 怎麼寫：照 <code>ls -l</code> 寫十個字、<code>?</code> 表示不管；「合」是要完全一樣，還是有就好。</li>
-</ul>
-<p><b>JSON Schema 的字搬進 <code>.aos/</code></b>（出處：JSON-Schema對到aos-1205）</p>
-<ul>
-<li>名字不固定的成員，先只開 <code>additionalProperties</code>（放一棵介面樹，或一行 <code>false</code>）；<code>patternProperties</code> 等之後要用時，照原名加進來。</li>
-<li>葉子第一行可以多兩種寫法：<code>true</code>、<code>false</code>。</li>
-<li><code>type</code> 不收，看節點自己是檔還是夾；要不一樣就用 <code>mode</code> 的第一個字。</li>
-<li>「先滿足 X，又不准多別的」要用 <code>unevaluatedProperties</code>（JSON Schema 的老坑）。</li>
-<li><code>anyOf</code> 這幾個寫成資料夾，裡面每一項的名字只是標籤。</li>
-<li>數字、陣列、<code>enum</code> 這些，一律寫在葉子的正文裡。</li>
-</ul>
-<p><b><code>.schema.json</code></b>（出處：JSON-Schema介面-1205）</p>
-<ul>
-<li>放在 <code>iface/&lt;名&gt;.schema.json</code>；只寫名字時，資料夾優先。</li>
-<li>補充的 key 全收在一個 <code>".aos"</code> 裡，名字跟 <code>.aos/</code> 用同一套。</li>
-<li>把物件樹看成一個 JSON 值：夾＝object，檔＝空字串（不讀內容）；連結跟著走、斷掉的算不在；用到哪裡才去看哪裡。</li>
-<li><code>$ref</code> 直接寫介面名，資料夾寫的或 <code>.schema.json</code> 寫的都指得到；網址擋掉。</li>
-<li><code>all_required</code> 順便表示「有 <code>properties</code> 的那一層是資料夾」。</li>
-</ul>
-<p><b>兩隻 fable 沒對齊的地方</b></p>
-<ul>
-<li>是檔還是夾：一隻說用 <code>mode</code> 的第一個字，另一隻說用 JSON Schema 原生的 <code>type</code>。</li>
-<li>資料夾寫的介面裡，一個葉子是不是也要求物件那邊是檔案。這題卡住互轉：<code>proc-a01</code> 的 <code>.aos/proc</code> 在物件上其實是一個夾。</li>
-</ul>
-<p class="sub">已經被你今天的話取代、不用再回的：r、x 都有時先 r（第 4 段改成先 x）；JSON 寫的介面掛載時要補空行（第 12 段，<code>&lt;名&gt;.json</code> 退休了）；<code>.aif</code> 退休（第 5 段已定）。</p>
-</div></details>
-
-<details><summary>昨晚那一頁還開著的題，現在怎樣</summary><div>
-<ul>
-<li><b>題 A：JSON 寫的介面怎麼說「先滿足 a01」</b>：已經被第 12、14 段取代。<code>.schema.json</code> 裡寫 <code>"$ref": "kernel-a01"</code> 就好，fable 實際跑過。</li>
-<li><b>題 B：介面自己的檢查，JSON 裡放不了程式</b>：還開著，<code>.schema.json</code> 一樣放不了。不過名冊那個例子用 <code>additionalProperties</code> 就查得到了，fable 實際跑過。</li>
-<li><b>題 C：<code>table</code> 這個字</b>：已經被第 6 段取代，改叫 <code>.aos/name</code>；表本身先不管。</li>
-<li><b>main 的讀法四條</b>：第 2 條（介面寫成資料夾或一個 JSON 檔）已經被第 12 段改成「資料夾或 <code>.schema.json</code>」。第 1、3、4 條還在等你糾正：物件只有檔案系統上的東西；<code>.aos/.meta/</code> 只放 <code>call</code>、<code>index</code>；讀設定值用的 <code>檔.json#/…</code> 不算在「先不管」裡。</li>
-</ul>
-<p><b>12-04 那 16 條小【擬】</b></p>
-<ul>
-<li>已經被取代：第 2、13、16 條（跟 <code>.aif</code> 有關，第 5 段）；第 4、5 條（表，第 6 段）；第 6 條（「只看在不在」，第 1 段說權限也要合）；第 12 條（「不設可有可無」，第 8、9、13 段）；第 14、15 條（整個 <code>.json</code> 檔、<code>decl.json</code>，第 12 段）。</li>
-<li>已經收下：第 1 條（<code>.aos/description</code>，第 7 段列進清單）。</li>
-<li>還開著：第 3 條（說明用 <code>exec it:</code> 開頭）、第 7 條（decl 用同一種寫法）、第 8 條（誰說了算）、第 9 條（介面可以被 call）、第 10 條（JSON 的跳脫區是 key <code>.aos</code>，搬到 <code>.schema.json</code> 還是這樣）、第 11 條（<code>檔.json#/…</code>）。</li>
-</ul>
-</div></details>
-
-<h2>3. 小例子：kernel-a01 的兩種寫法</h2>
-<p>同一個介面，物件上一定要有一個能執行的 <code>exec</code>。</p>
-<details><summary>用資料夾寫</summary><div>
+<h2>2. 小例子：kernel-a01 的兩種寫法</h2>
+<p>同一個介面：物件要是一個夾，裡面要有一個能執行的 <code>exec</code>。下面是第五版 <code>iface/</code> 裡真的檔。</p>
+<h3>用資料夾寫</h3>
 <pre>iface/kernel-a01/
-├── .aos/name           一行：kernel
-├── .aos/description    這個介面自己的說明
-└── exec                -rwxr-xr-x，一個文字檔</pre>
-<p><code>exec</code> 的內容（第一行空著＝普通文字）：</p>
-<pre>
-exec it: K/exec &lt;target&gt; [args...] starts the target inside K.</pre>
-<ul>
-<li>它有 x，所以先叫系統執行。它不是程式，系統會拒絕，那就改成讀。這就是「不經 sh」那一句的用處：如果經過 sh，說明文字會被當成指令跑掉。</li>
-<li>它自己帶 x，意思是物件的 <code>exec</code> 也要帶 x。「合」是要完全一樣還是有就好，還沒定<span class="ni">【擬】</span>。</li>
-</ul>
-</div></details>
-<details><summary>用 <code>.schema.json</code> 寫</summary><div>
+├── .aos/name          kernel
+├── .aos/description   The smallest kernel: a thing you can ask to start a target.
+├── .aos/mode          d?????????
+└── exec               -rwxr-xr-x</pre>
+<p><code>exec</code> 的內容（第一行是它的 <code>.aos</code>，第二行起是說明）：</p>
+<pre>{"mode":"???x??????"}
+exec it: K/exec &lt;target&gt; [args...] starts the target inside K and waits for it.</pre>
+<p class="sub">它帶 x，系統會先試著執行；它是純文字，系統拒絕，就改成讀。<code>???x??????</code> 是說物件的 <code>exec</code> 只要有 x，是檔是夾都行。</p>
+
+<h3>用 <code>.schema.json</code> 寫</h3>
 <pre>iface/kernel-a01.schema.json
 {
-  "description": "The smallest kernel.",
-  ".aos": { "name": "kernel", "all_required": true },
-  "type": "object",
+  ".aos": { "name": "kernel",
+            "description": "The smallest kernel: ...",
+            "mode": "d?????????",
+            "all_required": true },
   "properties": {
-    "exec": {
-      "type": "string",
-      "description": "exec it: K/exec &lt;target&gt; [args...]"
-    }
+    "exec": { ".aos": { "mode": "???x??????" },
+              "description": "exec it: K/exec &lt;target&gt; ..." }
   }
 }</pre>
-<ul>
-<li>沒寫 <code>all_required</code> 的話，<code>exec</code> 就可有可無（第 13 段）。</li>
-<li>補充的 key 收進 <code>".aos"</code>、檔放在 <code>iface/</code> 底下，都是<span class="ni">【擬】</span>。</li>
-<li>kernel-a02 要「先滿足 a01」，只要多寫一行 <code>"$ref": "kernel-a01"</code>，a01 是資料夾寫的也指得到（fable 實際跑過）。</li>
-</ul>
-</div></details>
+<p class="sub">沒有 <code>type</code>（第 21 段）；<code>all_required</code> 讓 <code>exec</code> 變成必須有（第 13 段）。</p>
+<p>kernel-a02 要「先滿足 a01」：資料夾寫 <code>.aos/override</code> 一行 <code>kernel-a01</code>；JSON 寫 <code>"$override": "kernel-a01.schema.json"</code>。</p>
 
-<h2>4. 原型現況</h2>
+<h2>3. 原型第五版</h2>
 <div class="card">
-<p>原型 iface-tree-1204 現在是<b>第四版</b>，是今天之前的做法：還認 <code>.aif</code>、<code>.aos/table</code>、<code>&lt;名&gt;.json</code>。<b>照今天的規範改的第五版還沒做。</b></p>
-<p class="sub">今天兩隻 fable 的小實驗在家機 <code>~/.aos/scratch/aos-jsonschema-1205/</code>、<code>~/.aos/scratch/jsonschema-iface-1205/</code>，用機器上現成的 python <code>jsonschema</code> 就能驗，自己補大約 30 行。</p>
+<p><b>能跑。<code>./run.sh</code> 88 項全照預期。</b>同一個介面兩種寫法互比 33 項，結束碼與每一行輸出都一樣。沒接真 kernel。</p>
+<p>放在 <code>proto9/experiments/iface-tree-1205/</code>，另開一夾，第四版 <code>iface-tree-1204/</code> 原封不動。</p>
 </div>
-
-<details><summary>前情：12-04 晚定的，今天還算數的</summary><div>
+<p><b>跟第四版差在哪</b></p>
 <ul>
-<li><code>.aos</code> 是跳脫；<code>.aos/.aos/X</code> 表示物件自己的 <code>.aos/X</code> 一定要有。<span class="b b-ok">定・12-04 第 28 段</span></li>
-<li>介面的定義就是一棵樹，取代 <code>schema.json</code>；位置是 <code>spec/iface/&lt;名&gt;/</code>。<span class="b b-ok">定・12-04 第 30 段</span></li>
-<li>aos 整個建在 plan9 的檔案體系上；Lua、JSON 這兩種載體先拿掉。<span class="b b-ok">定・12-04 第 33、34 段</span></li>
-<li>名字只是名字，序號之間沒有包含關係；a02 自己說「要先滿足 a01」就好。（12-04 第 24 段）今天這件事改由 <code>$ref</code> 來寫。</li>
+<li>第四版是 Lua、只看成員在不在；第五版是 python 155 行，還會看 <code>mode</code>、擁有者、群組。</li>
+<li>它把資料夾寫的介面先翻成 JSON Schema，再跟 <code>.schema.json</code> 走同一條路，所以兩種寫法答案一樣。</li>
+<li>每個葉子都會讀或執行，第一行當它的 <code>.aos</code>；<code>.aif</code>、<code>.aos/table</code>、<code>&lt;名&gt;.json</code> 都拿掉了。</li>
+<li>新寫得出來：可有可無（<code>.aos/required</code>）、名字不固定的名冊（<code>.aos/additionalProperties</code>）、先滿足 a01（<code>override</code>）。第四版抓不到的假名冊、<code>procs</code> 是普通檔，這版都抓到了。</li>
 </ul>
-<blockquote><span class="lbl">你 12-04 晚第 34 段</span>先拿掉吧。只是在界面設計這塊，我會希望我能用json去描述，不然每種界面我都要用資料夾，inode...</blockquote>
+
+<h2 id="wait">4. 還開著的（有空再回，不催）</h2>
+<div class="ask">
+<h3>規範小【擬】第一批三條</h3>
+<ol>
+<li><b>可有可無怎麼寫</b>：初稿用 <code>.aos/required</code>（照抄 JSON Schema），寫了就只有列的那些必須有、沒寫就全部必須有；另一種是 fable 原擬的 <code>.aos/optional</code>，列例外。</li>
+<li><b><code>.aos/</code> 裡的檔不套第一行規則</b>：<code>name</code>、<code>format</code>、<code>mode</code>、<code>owner</code>、<code>group</code> 各寫一行字就好。</li>
+<li><b>第一行不是空行、也不是一行 JSON，就算介面寫壞</b>，回 2；<code>.aos</code> 裡不認得的 key 不管（代價：打錯字沒人知道）。</li>
+</ol>
+</div>
+<details><summary>其餘小【擬】（第二～六批，15 條）</summary><div>
+<ul>
+<li>葉子執行時：不給參數、stdin 空、cwd 是葉子所在的夾；5 秒沒結束或結束碼不是 0，回 2。</li>
+<li><code>mode</code> 寫十個字，<code>?</code> 不管，其他字要完全一樣。</li>
+<li>只寫名字時，先找 <code>iface/&lt;名&gt;/</code>，再找 <code>iface/&lt;名&gt;.schema.json</code>。</li>
+<li><code>.schema.json</code> 的補充全收在 <code>".aos"</code> 裡；物件樹看成 JSON：夾是 object，檔是空字串，不讀內容。</li>
+<li>名字不固定的成員，先只開 <code>additionalProperties</code>；其他關鍵字要用時照原名加。</li>
+<li>物件自己的 <code>.aos</code> 不算「其他成員」，也不算進個數。</li>
+<li><code>$override</code> 怎麼合：物件一路往下合，其他值整個蓋過去，<code>null</code> 是一個值。</li>
+<li>meta-schema 擋這幾種：組好後還剩指示詞、用了 JSON Schema 的 <code>format</code>、用了 <code>type</code>。</li>
+<li><b><code>all_required</code> 會往下傳進 <code>$ref</code> 換進來的那段</b>（N-45 組好後就沒有檔的界線），所以被引用的介面要自己寫 <code>required</code>。</li>
+<li>資料夾裡的連結，目標以 <code>.schema.json</code> 結尾，就是指那個介面。</li>
+<li><code>.aos/override</code> 寫介面名，一行一個。</li>
+<li><code>$schema</code> 不看；meta-schema 的 <code>$id</code> 叫 <code>urn:aos:iface:meta</code>。</li>
+<li>葉子第一行還可以是 <code>true</code> 或 <code>false</code>。</li>
+<li><code>all_required</code> 也表示「這一層是資料夾」（要照第 21 段重讀）。</li>
+<li>數字、陣列、<code>enum</code> 這類內容要求寫在葉子正文裡；基礎檢查不開物件那邊的檔。<code>format</code> 的值名都可以改。</li>
+</ul>
+<p class="sub">全文：<code>proto9/experiments/iface-spec-1205/open.md</code>。<code>all_required</code> 這個名字本身也還是【擬】（你說過原名很醜，之後再改）。</p>
 </div></details>
 
-<p class="foot">來源：proto8/thinking/2026-12/05/介面表示規範-1205.md（原話第 1～15 段）、同一夾的 第一行-1205.md、JSON-Schema對到aos-1205.md、JSON-Schema介面-1205.md（fable 報告，全部是【擬】）；proto8/thinking/2026-12/04/aos底下與元表-1204.md（第 24～34 段）；proto9/experiments/iface-tree-1204/README.md（原型第四版）。</p>
+<h3>第五版做的時候拿不準的</h3>
+<div class="card"><ol>
+<li><b>疊底時，夾自己的權限永遠蓋過底的。</b>所以 kernel-a02 得把 a01 放寬的 <code>d?????????</code> 再寫一次，不然被自己夾的 <code>drwxr-xr-x</code> 蓋掉。</li>
+<li><b>夾的預設很嚴，又跟著機器走。</b>沒寫 <code>.aos/mode</code> 的夾，物件要跟介面一模一樣；git 不記夾的權限，換台 umask 不同的機器答案就變。</li>
+<li><b>介面裡斷掉的連結當「不要求」</b>（照「斷掉的當作不在」）。代價：連錯名字沒人知道。第四版是回 2。</li>
+<li><b>兩個實驗的 proc-a01 對不上</b>：規範實驗那份還要 <code>.aos/proc</code>，第五版照「先不管 <code>.aos/proc</code>」寫成 <code>ctl</code>、<code>state</code>。</li>
+<li><b>每量一次，就會執行一次介面裡的葉子</b>，包括從別處連進來的。</li>
+</ol></div>
+<details><summary>其餘拿不準的（10 條，含已定的第 1 條）</summary><div>
+<ul>
+<li>第 1 條「owner、group 寫 <code>?</code>＝不管」已經定了（第 22 段）。</li>
+<li>介面裡連結繞圈回 2；有 FIFO、裝置也回 2。</li>
+<li>「至少有 r 或 x」看跑檢查的人能不能讀、能不能執行，不看權限位；root 跑永遠算有。</li>
+<li>說明放兩處：葉子第二行起、<code>.aos/description</code>，都不影響檢查。</li>
+<li><code>.aos/additionalProperties</code> 是一個檔、內容不是 <code>false</code> 時，當成一個葉子的介面。</li>
+<li><code>.aos/required</code> 照空白切，名字裡有空白寫不出來。</li>
+<li>命令列上不帶 <code>/</code> 的一律當名字。</li>
+<li><code>all_required</code> 往下傳，所以 <code>procs-a01.schema.json</code> 寫了 <code>"required": []</code>。</li>
+<li>錯誤訊息借現成的：<code>additionalProperties</code> 不合時不說是哪個成員。<code>.aos/</code> 裡的檔只讀、不執行。</li>
+</ul>
+<p class="sub">全文：<code>proto9/experiments/iface-tree-1205/README.md</code>「拿不準」那節。</p>
+</div></details>
+
+<details><summary>12-04 那頁留下、還開著的舊題</summary><div>
+<ul>
+<li>介面自己的檢查（JSON 裡放不了程式）：規範擬放在 <code>.aos/.meta/</code>，還沒定。</li>
+<li>main 的讀法：物件只有檔案系統上的東西；<code>.aos/.meta/</code> 只放 <code>call</code>、<code>index</code>；讀設定值用的 <code>檔.json#/…</code> 不算在「先不管」裡。</li>
+<li>12-04 小【擬】第 3、7、8、9、10、11 條（說明用 <code>exec it:</code> 開頭、decl 寫法、誰說了算、介面可以被 call、<code>".aos"</code> 跳脫、<code>檔.json#/…</code>）。</li>
+</ul>
+</div></details>
+
+<p class="foot">來源：proto9/spec/iface.md（條文）；proto8/thinking/2026-12/05/介面表示規範-1205.md（原話第 1～22 段）；proto9/experiments/iface-spec-1205/open.md（小【擬】）；proto9/experiments/iface-tree-1205/README.md、out.txt（原型第五版）。</p>
 </div>
