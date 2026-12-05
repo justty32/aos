@@ -10,3 +10,4 @@
 | [第一行-1205](第一行-1205.md) | fable 擬（全【擬】）：第一行＝這個檔案的 `.aos`，同一套名字三種擺法（資料夾 `.aos/`、檔案第一行、JSON 介面的 `.aos` 物件）；格式名就是介面名；邊緣狀況與 13 個檔的小實驗；小【擬】（`.aif` 退休等）未回 |
 | [JSON-Schema對到aos-1205](JSON-Schema對到aos-1205.md) | fable 擬（全【擬】）：JSON Schema 關鍵字逐一對到 `.aos/`（`optional`、`ref`、`additionalProperties`、`anyOf`…，管值的丟到葉子正文）；來回轉小實驗；小【擬】九條未回 |
 | [JSON-Schema介面-1205](JSON-Schema介面-1205.md) | fable 擬（全【擬】）：一個 `.schema.json` 當介面，補充 key 收進 `".aos"`，`$ref` 寫介面名；python jsonschema 直接可用、自己補約 30 行；小【擬】六條未回 |
+| [fsm-agent規劃-1205](fsm-agent規劃-1205.md) | fable 擬（多為【擬】）：proto9 fsm agent 重新規劃——一支約 170 行的普通 proc，記憶只有「在哪一格＋整段對話」，照 proto8 格式的 `fsm.json` 走；每格是 `aos-call` 叫得動的外部程式（對話 stdin 進、stdout 出、結束碼選下一格），只有 `wait` 內建；跑的時候 0 寫檔、閒著 0 喚醒；外接各樣對上現成介面模組、不用改模組；附施工單。**未決**：`state` 檔還要不要每換格重寫（推薦不重寫、改用 `ctl state` 問） |
