@@ -3,77 +3,25 @@
 """usage: aos-kernel [dir]     (no dir: $AOS_SELF, which counts only if $AOS_NAME_PID is my PID)
 Places .aos/proc (unless a kernel that started me did), exec and procs_ctl (read-only copies of aos-kclient),
 procs/ (the roster) and .sock (how those two reach me). Each proc I start gets its own cgroup v2 under mine,
-so kill takes everything it started; no writable cgroup: exec still works, procs_ctl kill answers 1.
+so kill takes everything it started. No writable cgroup v2 (or $AOS_KERNEL_NO_CGROUP set, a test switch, not passed on):
+exec still works, procs_ctl kill refuses the procs I started (answers 1) and takes added ones as obey says.
 SIGTERM/SIGINT: kill what I started, take down what I placed, exit 143 (obey is not asked then).
 obey (spec/obey.md): what procs_ctl kill may do to a proc -- stop (taken, does nothing yet), kill, tree (implies kill), none.
   procs_ctl add <name> <abs path> [word...]   none given: kill; tree: a kernel (procs/ and a runnable procs_ctl)
                                               or tree=/sys/fs/cgroup/... (it is in it, I can kill it, I am not in it)
   exec --obey=word,word <target> [args...]    none given: stop, kill, tree
 """
-import os, re, select, shutil, signal, socket, subprocess, sys, time
+import os, select, shutil, signal, socket, sys
 from contextlib import suppress
 
 HERE = os.path.dirname(os.path.realpath(__file__))
+sys.dont_write_bytecode = True                 # no __pycache__ next to the program
+sys.path.insert(0, HERE)
+from aos_kernel_lib import WORDS, say, live_pid, my_cgroup, obey_words, write, fence_down, tree_check, clear_then_kill   # noqa: E402
 CALL, CLIENT = f"{HERE}/aos-call", f"{HERE}/aos-kclient"
 roster = {}        # name -> {"fd": pidfd, "own": I started it, "cg", "conn": the exec call, "killers": kill calls,
                    #          "obey": set of words, "tree_cg": the cgroup it gave, "kdir": its folder if it is a kernel}
-WORDS = {"stop", "kill", "tree"}
-CLEAR_WAIT = 5                                 # seconds an added kernel gets to clear its roster (12-05 seg. 69)
 poller = select.poll()
-
-
-def say(msg):
-    print(f"aos-kernel[{os.getpid()}]: {msg}", file=sys.stderr, flush=True)
-
-def live_pid(link):
-    """a .aos/proc counts if it leads into a process that is not a zombie: return its PID, else None."""
-    try:
-        m = re.fullmatch(r"/proc/(\d+)", os.readlink(link))
-        with open(f"{link}/stat") as f:
-            state = f.read().rsplit(")", 1)[1].split()[0]
-    except (OSError, IndexError):
-        return None
-    return int(m.group(1)) if m and state not in ("Z", "X") else None
-
-
-def cgroup_of(pid="self"):
-    """the cgroup v2 dir a process is in, or None."""
-    try:
-        with open(f"/proc/{pid}/cgroup") as f:
-            return "/sys/fs/cgroup" + next(l[3:].strip() for l in f if l.startswith("0::"))
-    except (OSError, StopIteration):
-        return None
-
-
-def my_cgroup():
-    """my cgroup v2 dir if I may make cgroups under it and move processes into them; else None."""
-    cg = cgroup_of()
-    return cg if cg and os.access(cg, os.W_OK) and os.access(f"{cg}/cgroup.procs", os.W_OK) else None
-
-
-def inside(cg, top):
-    return cg == top or cg.startswith(top.rstrip("/") + "/")
-
-
-def obey_words(words):
-    """a list of obey words -> (set, tree cgroup or None), or None if one is not known."""
-    got, tree_cg = set(), None
-    for w in words:
-        if w.startswith("tree=") and len(w) > 5:
-            tree_cg, w = w[5:], "tree"
-        if w == "none" and len(words) == 1:
-            continue
-        if w not in WORDS:
-            return None
-        got.add(w)
-    if "tree" in got:
-        got.add("kill")                        # tree takes it with the rest
-    return got, tree_cg
-
-
-def write(path, text):
-    with open(path, "w") as f:
-        f.write(text)
 
 
 def reply(conn, code, msg=""):
@@ -102,22 +50,6 @@ def track(name, pid, conn=None, cg=None, obey=WORDS, tree_cg=None, kdir=None):
     roster[name] = {"fd": fd, "own": conn is not None, "cg": cg, "conn": conn, "killers": [],
                     "obey": set(obey), "tree_cg": tree_cg, "kdir": kdir}
     poller.register(fd, select.POLLIN)
-
-
-def fence_down(cg):
-    """kill what is left in a cgroup and below it, wait until it is empty, remove the dirs deepest first."""
-    with suppress(OSError):
-        write(f"{cg}/cgroup.kill", "1")
-        for _ in range(1000):
-            with open(f"{cg}/cgroup.events") as f:
-                if "populated 0" in f.read():
-                    break
-            time.sleep(0.002)
-    for d, _, _ in os.walk(cg, topdown=False):
-        try:
-            os.rmdir(d)
-        except OSError as e:
-            say(f"cannot remove cgroup {d} ({e.strerror})")
 
 
 def do_exec(conn, fds, cwd, argv):
@@ -168,25 +100,6 @@ def do_exec(conn, fds, cwd, argv):
     os.close(w)
 
 
-def tree_check(name, path, pid, tree_cg):
-    """tree on an added proc: the cgroup it gave, else it must be a kernel. Returns (refusal or None, cgroup, kernel dir)."""
-    if tree_cg:
-        cg = os.path.realpath(tree_cg)
-        his, mine = cgroup_of(pid), cgroup_of()
-        if not inside(cg, "/sys/fs/cgroup") or cg == "/sys/fs/cgroup":
-            return f"add {name}: refused, {tree_cg} is not a cgroup under /sys/fs/cgroup", None, None
-        if not his or not inside(his, cg):
-            return f"add {name}: refused, it is not in {tree_cg}", None, None
-        if not os.access(f"{cg}/cgroup.kill", os.W_OK):
-            return f"add {name}: refused, this kernel cannot kill {tree_cg}", None, None
-        if not mine or inside(mine, cg):
-            return f"add {name}: refused, this kernel is in {tree_cg} itself", None, None
-        return None, cg, None
-    if os.path.isdir(f"{path}/procs") and os.access(f"{path}/procs_ctl", os.X_OK):
-        return None, None, path
-    return f"add {name}: refused, tree needs tree=<its cgroup> unless it is a kernel (procs/ and procs_ctl)", None, None
-
-
 def do_add(name, path, words):
     got = obey_words(words)
     if got is None:
@@ -225,41 +138,14 @@ def kill(r):
                 write(f"{cg}/cgroup.kill", "1")              # and all it started, setsid or not
 
 
-def clear_then_kill(r):
-    """an added kernel with tree: in a grandchild (I do not wait), ask it to kill each on its roster
-    (at most CLEAR_WAIT s in all), then kill it. Whatever it would not clear stays."""
-    pid = os.fork()
-    if pid:
-        os.waitpid(pid, 0)                     # the child leaves at once; the grandchild is nobody's to wait for
-        return
-    try:
-        if os.fork():
-            os._exit(0)
-        os.closerange(3, r["fd"])
-        os.closerange(r["fd"] + 1, 1 << 16)
-        end = time.monotonic() + CLEAR_WAIT
-        with suppress(OSError):
-            for n in sorted(os.listdir(f"{r['kdir']}/procs")):
-                left = end - time.monotonic()
-                if n.startswith(".") or left <= 0:
-                    continue
-                with suppress(OSError, subprocess.TimeoutExpired):
-                    subprocess.run([f"{r['kdir']}/procs_ctl", "kill", n], timeout=left,
-                                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        with suppress(OSError):
-            signal.pidfd_send_signal(r["fd"], signal.SIGKILL)
-    finally:
-        os._exit(0)
-
-
 def do_kill(conn, name):
     if name not in roster:
         return reply(conn, 0)                  # not there: already done
     r = roster[name]
     if "kill" not in r["obey"]:
         return reply(conn, 1, f"kill {name}: refused, it does not obey kill")
-    if CG is None:
-        return reply(conn, 1, "kill: refused, no writable cgroup v2 here, so this kernel cannot fence what it starts")
+    if CG is None and r["own"]:                # added ones: obey's way needs no cgroup of mine (user 12-05 "都按照推薦")
+        return reply(conn, 1, f"kill {name}: refused, no writable cgroup v2 here, so this kernel cannot fence what it starts")
     if r["kdir"] and not r["killers"]:
         clear_then_kill(r)                     # it clears its roster first; I go on meanwhile
     elif not r["kdir"]:
@@ -315,7 +201,7 @@ elif os.environ.get("AOS_SELF") and os.environ.get("AOS_NAME_PID") == str(os.get
     K = os.environ["AOS_SELF"]
 else:
     sys.exit(__doc__.splitlines()[0])
-PROCS, CG = f"{K}/procs", my_cgroup()
+PROCS, CG = f"{K}/procs", None if os.environ.pop("AOS_KERNEL_NO_CGROUP", "") else my_cgroup()
 os.makedirs(f"{K}/.aos", exist_ok=True)
 other = live_pid(f"{K}/.aos/proc")
 if other not in (None, os.getpid()):
@@ -337,7 +223,7 @@ lsock.listen(64)
 signal.signal(signal.SIGTERM, stop)
 signal.signal(signal.SIGINT, stop)
 poller.register(lsock.fileno(), select.POLLIN)
-say(f"up in {K}" + ("" if CG else "; no writable cgroup v2, procs_ctl kill will refuse"))
+say(f"up in {K}" + ("" if CG else "; no writable cgroup v2, procs_ctl kill will refuse the procs I start"))
 while True:
     for fd, _ in poller.poll():
         if fd == lsock.fileno():

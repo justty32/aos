@@ -2,7 +2,7 @@ obey 的條文（12-05）：被 kernel 管的那隻願意配合 kernel 到什麼
 
 # obey
 
-**地位**：使用者 12-05 第 62～69 段原話（[介面表示規範-1205](../../proto8/thinking/2026-12/05/介面表示規範-1205.md)）定的，收在這一處。每條標「定・12-05 第 N 段」。實作在 [`py/aos-kernel`](../py/aos-kernel)，測試在 [`py/tests/run.sh`](../py/tests/run.sh) 第 6 節。`docs/01-aos-proc介面草稿.md` 裡 proc 自己寫 `aos_obey` 的舊說法，以這份為準。
+**地位**：使用者 12-05 第 62～69 段原話（[介面表示規範-1205](../../proto8/thinking/2026-12/05/介面表示規範-1205.md)）定的，收在這一處。每條標「定・12-05 第 N 段」。實作在 [`py/aos-kernel`](../py/aos-kernel)（不帶狀態的那半在 [`py/aos_kernel_lib.py`](../py/aos_kernel_lib.py)），測試在 [`py/tests/run.sh`](../py/tests/run.sh) 第 6 節。`docs/01-aos-proc介面草稿.md` 裡 proc 自己寫 `aos_obey` 的舊說法，以這份為準。
 
 ## 是什麼
 
@@ -43,3 +43,4 @@ obey 的條文（12-05）：被 kernel 管的那隻願意配合 kernel 到什麼
 | kill 一隻沒勾 `kill` 的 | 1，stderr 一行 `kill alice: refused, it does not obey kill`（定・第 69 段） |
 | add 勾 `tree` 交不出來 | 1，說原因（定・第 69 段） |
 | obey 有不認得的字 | 2（定・第 69 段） |
+| kernel 沒有可寫的 cgroup，kill 它自己起的 | 1，stderr 一行 `kill sleep: refused, no writable cgroup v2 here, so this kernel cannot fence what it starts`；add 進來的照上面「`tree` 怎麼殺」與 `kill` 去殺，不受影響（定・使用者 12-05「都按照推薦」） |

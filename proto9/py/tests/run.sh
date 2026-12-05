@@ -156,6 +156,36 @@ check "<the sleep sh started> gone" 0 gone_soon "$XC"
 check "K/exec --obey=bogus sleep 1" 2 "$K/exec" --obey=bogus sleep 1
 check "K/exec --obey=tree=/x sleep 1   (no cgroup for its own)" 2 "$K/exec" --obey=tree=/x sleep 1
 
+echo "## no writable cgroup (AOS_KERNEL_NO_CGROUP=1, a test switch; user 12-05 \"follow the recommendation\"): it refuses the ones it started, takes added ones as obey says"
+bg sh -c 'AOS_KERNEL_NO_CGROUP=1 exec ./aos-kernel "$0" 2>>"$0.log"' "$W/KN"; KNP=$BG; cell "$W/KN/exec"
+check "grep <its start line> KN.log   (says so)" 0 grep -q 'no writable cgroup v2, procs_ctl kill will refuse the procs I start' "$W/KN.log"
+"$W/KN/exec" sleep 60 2>/dev/null & PIDS+=("$!"); cell "$W/KN/procs/sleep/.aos/proc"; SK=$(readlink "$W/KN/procs/sleep/.aos/proc"); SK=${SK#/proc/}; PIDS+=("$SK")
+check "test <KN's sleep is in KN's own cgroup>   (no cgroup made for it)" 0 test "$(cat "/proc/$SK/cgroup")" = "$(cat "/proc/$KNP/cgroup")"
+check "KN/procs_ctl kill sleep   (it started it: refused)" 1 "$W/KN/procs_ctl" kill sleep
+alive "kill -0 <that sleep>   (still alive)" 0 "$SK"
+plain "$W/P9"; check "KN/procs_ctl add p9 P9   (kill)" 0 "$W/KN/procs_ctl" add p9 "$W/P9"
+check "KN/procs_ctl kill p9   (added: taken)" 0 "$W/KN/procs_ctl" kill p9
+check "<p9> gone, cell gone" 0 sh -c "! kill -0 $PP 2>/dev/null && test ! -e '$W/KN/procs/p9'"
+alive "kill -0 <the sleep p9 started>   (kill only: runs on)" 0 "$PC"
+plain "$W/P10"; check "KN/procs_ctl add p10 P10 none" 0 "$W/KN/procs_ctl" add p10 "$W/P10" none
+check "KN/procs_ctl kill p10   (refused by obey, not by the cgroup)" 1 "$W/KN/procs_ctl" kill p10
+bg sh -c 'exec ./aos-kernel "$0" 2>>"$0.log"' "$W/K5"; K5P=$BG; cell "$W/K5/exec"
+"$W/K5/exec" sleep 60 2>/dev/null & PIDS+=("$!"); cell "$W/K5/procs/sleep/.aos/proc"; S5=$(readlink "$W/K5/procs/sleep/.aos/proc"); S5=${S5#/proc/}
+check "KN/procs_ctl add k5 K5 tree   (a kernel)" 0 "$W/KN/procs_ctl" add k5 "$W/K5" tree
+check "KN/procs_ctl kill k5" 0 "$W/KN/procs_ctl" kill k5
+check "ps -p <K5, the sleep K5 started>   (both gone)" 1 ps -o pid= -p "$K5P,$S5"
+CGN=$CG0/aos-obey-n-$$
+if mkdir "$CGN" 2>/dev/null; then
+  CGS+=("$CGN")
+  plain "$W/P11" "$CGN"; P11C=$PC
+  check "KN/procs_ctl add p11 P11 tree=<a cgroup it is in>" 0 "$W/KN/procs_ctl" add p11 "$W/P11" "tree=$CGN"
+  check "KN/procs_ctl kill p11" 0 "$W/KN/procs_ctl" kill p11
+  check "<the sleep p11 started> gone, cgroup empty" 0 sh -c "for i in \$(seq 50); do grep -q 'populated 0' '$CGN/cgroup.events' && ! kill -0 $P11C 2>/dev/null && exit 0; sleep 0.1; done; exit 1"
+else
+  echo "(skipped: cannot make a cgroup under $(echo "$CG0" | sed 's|/sys/fs/cgroup||') -- tree=<cgroup> without a cgroup of the kernel's not run)"
+fi
+kill "$KNP"
+check "SIGTERM KN; ps -p <KN, its sleep>   (it takes its own when it ends)" 1 sh -c "for i in \$(seq 50); do ps -o pid= -p $KNP,$SK >/dev/null || exit 1; sleep 0.1; done; exit 0"
 echo; echo "# 7. clean up: SIGTERM the kernel (it takes its own, obey or not); kill what this test started outside it; no process left"
 kill "$KP"; wait "$KP" 2>/dev/null
 check "ps -p <the --obey=none sleep>   (gone with the kernel)" 1 ps -o pid= -p "$SN"

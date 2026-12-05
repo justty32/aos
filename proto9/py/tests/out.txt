@@ -36,28 +36,28 @@ $ fits K/procs/alice agent-demo
 
 # 2. demo: things that should not fit (want 1)
 $ fits alice agent-demo
-  say: missing
-  ask: missing
-  state: missing
-  .aos/proc: missing
+  alice/say: missing
+  alice/ask: missing
+  alice/state: missing
+  alice/.aos/proc: missing
   -> 1
 $ fits K/procs/sleep agent-demo
-  llm: missing
-  prompts: missing
-  tools: missing
-  say: missing
-  ask: missing
-  state: missing
-  .aos/.meta: missing
+  K/procs/sleep/llm: missing
+  K/procs/sleep/prompts: missing
+  K/procs/sleep/tools: missing
+  K/procs/sleep/say: missing
+  K/procs/sleep/ask: missing
+  K/procs/sleep/state: missing
+  K/procs/sleep/.aos/.meta: missing
   -> 1
 $ fits K/procs/sleep kernel-demo
-  exec: missing
-  procs: missing
-  procs_ctl: missing
+  K/procs/sleep/exec: missing
+  K/procs/sleep/procs: missing
+  K/procs/sleep/procs_ctl: missing
   -> 1
 $ fits Kbad kernel-demo
-  procs_ctl: missing
-  exec: mode is -rw-r--r--, want aaaxaaaaaa
+  Kbad/procs_ctl: missing
+  Kbad/exec: mode is -rw-r--r--, want aaaxaaaaaa
   -> 1
 
 # 3. demo: what the members do
@@ -97,15 +97,15 @@ $ fits K/procs/alice agent-release
 $ fits K kernel-release
   -> 0
 $ fits K/procs/sleep proc-test
-  ctl: missing
-  state: missing
+  K/procs/sleep/ctl: missing
+  K/procs/sleep/state: missing
   -> 1
 $ fits alice agent-test
-  say: missing
-  ask: missing
-  state: missing
-  ctl: missing
-  .aos/proc: missing
+  alice/say: missing
+  alice/ask: missing
+  alice/state: missing
+  alice/ctl: missing
+  alice/.aos/proc: missing
   -> 1
 ## ctl: no word is required; a word it does not know = exit 2 and one line on stderr
 $ K/procs/alice/ctl frob   (a word it does not know)
@@ -213,6 +213,43 @@ $ K/exec --obey=bogus sleep 1
 $ K/exec --obey=tree=/x sleep 1   (no cgroup for its own)
   usage: K/exec [--obey=stop,kill,tree|none] <target> [args...]
   -> 2
+## no writable cgroup (AOS_KERNEL_NO_CGROUP=1, a test switch; user 12-05 "follow the recommendation"): it refuses the ones it started, takes added ones as obey says
+$ grep <its start line> KN.log   (says so)
+  -> 0
+$ test <KN's sleep is in KN's own cgroup>   (no cgroup made for it)
+  -> 0
+$ KN/procs_ctl kill sleep   (it started it: refused)
+  kill sleep: refused, no writable cgroup v2 here, so this kernel cannot fence what it starts
+  -> 1
+$ kill -0 <that sleep>   (still alive)
+  -> 0
+$ KN/procs_ctl add p9 P9   (kill)
+  -> 0
+$ KN/procs_ctl kill p9   (added: taken)
+  -> 0
+$ <p9> gone, cell gone
+  -> 0
+$ kill -0 <the sleep p9 started>   (kill only: runs on)
+  -> 0
+$ KN/procs_ctl add p10 P10 none
+  -> 0
+$ KN/procs_ctl kill p10   (refused by obey, not by the cgroup)
+  kill p10: refused, it does not obey kill
+  -> 1
+$ KN/procs_ctl add k5 K5 tree   (a kernel)
+  -> 0
+$ KN/procs_ctl kill k5
+  -> 0
+$ ps -p <K5, the sleep K5 started>   (both gone)
+  -> 1
+$ KN/procs_ctl add p11 P11 tree=<a cgroup it is in>
+  -> 0
+$ KN/procs_ctl kill p11
+  -> 0
+$ <the sleep p11 started> gone, cgroup empty
+  -> 0
+$ SIGTERM KN; ps -p <KN, its sleep>   (it takes its own when it ends)
+  -> 1
 
 # 7. clean up: SIGTERM the kernel (it takes its own, obey or not); kill what this test started outside it; no process left
 $ ps -p <the --obey=none sleep>   (gone with the kernel)
@@ -240,4 +277,4 @@ $ test ! -e K   (the kernel took its folder down)
   agent[PID] T ctl stop
   agent[PID] T stopped (ctl stop)
 
-69 as wanted, 0 not
+86 as wanted, 0 not
