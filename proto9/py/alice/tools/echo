@@ -1,0 +1,3 @@
+#!/bin/sh
+# echo: tool - prints its argument back.
+printf '%s\n' "$*"

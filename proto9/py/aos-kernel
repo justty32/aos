@@ -1,0 +1,248 @@
+#!/usr/bin/env python3
+# aos-kernel: the smallest aos kernel -- places exec (required), procs/ and procs_ctl (kill, add) in its folder; the roster holds only live procs.
+"""usage: aos-kernel [dir]     (no dir: $AOS_SELF, which counts only if $AOS_NAME_PID is my PID)
+Places .aos/proc (unless a kernel that started me did), exec and procs_ctl (read-only copies of aos-kclient),
+procs/ (the roster) and .sock (how those two reach me). Each proc I start gets its own cgroup v2 under mine,
+so kill takes everything it started; no writable cgroup: exec still works, procs_ctl kill answers 1.
+SIGTERM/SIGINT: kill what I started, take down what I placed, exit 143.
+"""
+import os, re, select, shutil, signal, socket, sys, time
+from contextlib import suppress
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+CALL, CLIENT = f"{HERE}/aos-call", f"{HERE}/aos-kclient"
+roster = {}        # name -> {"fd": pidfd, "own": I started it, "cg", "conn": the exec call, "killers": kill calls}
+poller = select.poll()
+
+
+def say(msg):
+    print(f"aos-kernel[{os.getpid()}]: {msg}", file=sys.stderr, flush=True)
+
+def live_pid(link):
+    """a .aos/proc counts if it leads into a process that is not a zombie: return its PID, else None."""
+    try:
+        m = re.fullmatch(r"/proc/(\d+)", os.readlink(link))
+        with open(f"{link}/stat") as f:
+            state = f.read().rsplit(")", 1)[1].split()[0]
+    except (OSError, IndexError):
+        return None
+    return int(m.group(1)) if m and state not in ("Z", "X") else None
+
+
+def my_cgroup():
+    """my cgroup v2 dir if I may make cgroups under it and move processes into them; else None."""
+    try:
+        with open("/proc/self/cgroup") as f:
+            cg = "/sys/fs/cgroup" + next(l[3:].strip() for l in f if l.startswith("0::"))
+    except (OSError, StopIteration):
+        return None
+    return cg if os.access(cg, os.W_OK) and os.access(f"{cg}/cgroup.procs", os.W_OK) else None
+
+
+def write(path, text):
+    with open(path, "w") as f:
+        f.write(text)
+
+
+def reply(conn, code, msg=""):
+    with conn, suppress(OSError):              # the caller may be gone: nobody to tell then
+        conn.send(f"{code}\n{msg}".encode())
+
+
+def drop(name):
+    cell = f"{PROCS}/{name}"
+    if os.path.islink(cell) or os.path.isfile(cell):
+        os.unlink(cell)                        # an added proc: only the link goes; its own dir is its business
+    else:
+        shutil.rmtree(cell, ignore_errors=True)
+
+
+def free(name):
+    """free = no live proc holds the name; a dead cell left on disk (e.g. by a killed kernel) is cleared."""
+    if name in roster or live_pid(f"{PROCS}/{name}/.aos/proc") is not None:
+        return False
+    drop(name)
+    return True
+
+
+def track(name, pid, conn=None, cg=None):
+    fd = os.pidfd_open(pid)                    # readable once that process has ended, my child or not
+    roster[name] = {"fd": fd, "own": conn is not None, "cg": cg, "conn": conn, "killers": []}
+    poller.register(fd, select.POLLIN)
+
+
+def fence_down(cg):
+    """kill what is left in a cgroup and below it, wait until it is empty, remove the dirs deepest first."""
+    with suppress(OSError):
+        write(f"{cg}/cgroup.kill", "1")
+        for _ in range(1000):
+            with open(f"{cg}/cgroup.events") as f:
+                if "populated 0" in f.read():
+                    break
+            time.sleep(0.002)
+    for d, _, _ in os.walk(cg, topdown=False):
+        try:
+            os.rmdir(d)
+        except OSError as e:
+            say(f"cannot remove cgroup {d} ({e.strerror})")
+
+
+def do_exec(conn, fds, cwd, argv):
+    """K/exec: open a cell, start the target there in its own cgroup, put it on the roster; answer its exit code at the end."""
+    base = os.path.basename(os.path.abspath(os.path.join(cwd, argv[0]))) or "proc"
+    name, n = base, 1
+    while not free(name):                      # the kernel names it: the target's file name, -2, -3... on a clash
+        n += 1
+        name = f"{base}-{n}"
+    cell, cg = f"{PROCS}/{name}", CG and f"{CG}/aos-{os.getpid()}-{name}"
+    try:
+        os.makedirs(f"{cell}/.aos")
+        if cg:
+            os.makedirs(cg, exist_ok=True)
+        r, w = os.pipe()
+        pid = os.fork()
+    except OSError as e:
+        shutil.rmtree(cell, ignore_errors=True)
+        [os.close(fd) for fd in fds]
+        return reply(conn, 125, f"exec: cannot start {argv[0]} ({e.strerror})")
+    if pid == 0:
+        try:
+            os.close(w)
+            if cg:
+                write(f"{cg}/cgroup.procs", "0")   # into its own cgroup before it runs anything
+            os.read(r, 1)                      # wait until .aos/proc is placed and it is on the roster
+            for i, fd in enumerate(fds):
+                os.dup2(fd, i)                 # the caller's stdin, stdout, stderr
+            os.closerange(3, 1 << 16)
+            signal.signal(signal.SIGPIPE, signal.SIG_DFL)   # Python ignores SIGPIPE; do not pass that on
+            with suppress(OSError):
+                os.chdir(cwd)                  # the caller's cwd
+            env = dict(os.environ, AOS_SELF=cell, AOS_NAME=name, AOS_NAME_PID=str(os.getpid()))
+            os.execve(CALL, [CALL] + argv, env)   # a kernel that wants namespaces etc. wraps them here
+        finally:
+            os._exit(125)
+    os.close(r)
+    [os.close(fd) for fd in fds]
+    os.symlink(f"/proc/{pid}", f"{cell}/.aos/proc")
+    track(name, pid, conn, cg)
+    os.close(w)
+
+
+def do_add(name, path):
+    if not name or "/" in name or name in (".", ".."):
+        return 1, f"add {name}: refused, a name cannot be empty or contain /"
+    if not os.path.isabs(path):
+        return 1, f"add {name}: refused, give an absolute path"
+    pid = live_pid(f"{path}/.aos/proc")
+    if pid is None:
+        return 1, f"add {name}: refused, {path}/.aos/proc does not lead into a live process (zombies do not count)"
+    if not free(name):
+        return 1, f"add {name}: refused, a live proc holds that name"
+    try:
+        track(name, pid)                       # pidfd first: if it dies right now, no link is placed
+    except OSError as e:
+        return 1, f"add {name}: refused, that process just went away ({e.strerror})"
+    os.symlink(path, f"{PROCS}/{name}")
+    return 0, ""
+
+
+def kill(r):
+    with suppress(OSError):                    # already ended: gone() is on its way
+        signal.pidfd_send_signal(r["fd"], signal.SIGKILL)   # pidfd: a reused PID is never hit
+        if r["cg"]:
+            write(f"{r['cg']}/cgroup.kill", "1")             # and all it started, setsid or not
+
+
+def do_kill(conn, name):
+    if name not in roster:
+        return reply(conn, 0)                  # not there: already done
+    if CG is None:
+        return reply(conn, 1, "kill: refused, no writable cgroup v2 here, so this kernel cannot fence what it starts")
+    kill(roster[name])
+    roster[name]["killers"].append(conn)       # answered 0 once the cell is gone
+
+
+def gone(name):
+    """that process ended: take the cell away now; for my own, end what it left behind and answer its exit code."""
+    r = roster.pop(name)
+    poller.unregister(r["fd"])
+    if r["own"]:
+        info = os.waitid(os.P_PIDFD, r["fd"], os.WEXITED)
+        code = info.si_status if info.si_code == os.CLD_EXITED else 128 + info.si_status
+        if r["cg"]:
+            fence_down(r["cg"])
+    os.close(r["fd"])
+    drop(name)
+    if r["own"]:
+        reply(r["conn"], code)
+    for c in r["killers"]:
+        reply(c, 0)
+
+
+def handle(conn):
+    msg, fds, _, _ = socket.recv_fds(conn, 1 << 20, 3)
+    w = msg.decode(errors="surrogateescape").split("\0")
+    if w[0] == "exec" and len(w) >= 3 and len(fds) == 3:
+        return do_exec(conn, fds, w[1], w[2:])
+    [os.close(fd) for fd in fds]
+    if w[:2] == ["ctl", "kill"] and len(w) == 3:
+        return do_kill(conn, w[2])
+    if w[:2] == ["ctl", "add"] and len(w) == 4:
+        return reply(conn, *do_add(w[2], w[3]))
+    reply(conn, 2, "usage: procs_ctl kill <name> | procs_ctl add <name> <abs path>")
+
+
+def stop(*_):
+    """SIGTERM/SIGINT: kill what I started, take down what I placed (the folder too if that leaves it empty)."""
+    for name in [n for n, r in roster.items() if r["own"]]:
+        kill(roster[name])
+        gone(name)
+    shutil.rmtree(PROCS, ignore_errors=True)
+    for p in ("exec", "procs_ctl", ".sock", ".aos/proc", ".aos", K):   # cwd is K
+        with suppress(OSError):
+            os.rmdir(p) if p in (".aos", K) else os.unlink(p)
+    os._exit(143)
+
+
+if len(sys.argv) > 1:
+    K = os.path.abspath(sys.argv[1])
+elif os.environ.get("AOS_SELF") and os.environ.get("AOS_NAME_PID") == str(os.getpid()):
+    K = os.environ["AOS_SELF"]
+else:
+    sys.exit(__doc__.splitlines()[0])
+PROCS, CG = f"{K}/procs", my_cgroup()
+os.makedirs(f"{K}/.aos", exist_ok=True)
+other = live_pid(f"{K}/.aos/proc")
+if other not in (None, os.getpid()):
+    sys.exit(f"aos-kernel: {K} already holds a live proc (PID {other}); not starting")
+os.makedirs(PROCS, exist_ok=True)
+os.chdir(K)                                    # bind by relative path: unix socket paths stop at 107 bytes
+with suppress(OSError):
+    os.unlink(".sock")
+if other is None:                              # a root places its own
+    os.symlink(f"/proc/{os.getpid()}", ".aos/proc.new")
+    os.replace(".aos/proc.new", ".aos/proc")
+for p in ("exec", "procs_ctl"):
+    shutil.copyfile(CLIENT, f"{p}.new")
+    os.chmod(f"{p}.new", 0o555)                # read-only: `echo ... > K/procs_ctl` gets Permission denied
+    os.replace(f"{p}.new", p)
+lsock = socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+lsock.bind(".sock")
+lsock.listen(64)
+signal.signal(signal.SIGTERM, stop)
+signal.signal(signal.SIGINT, stop)
+poller.register(lsock.fileno(), select.POLLIN)
+say(f"up in {K}" + ("" if CG else "; no writable cgroup v2, procs_ctl kill will refuse"))
+while True:
+    for fd, _ in poller.poll():
+        if fd == lsock.fileno():
+            conn, _ = lsock.accept()
+            conn.settimeout(2)
+            try:
+                handle(conn)
+            except OSError as e:
+                say(f"bad request ({e})")
+                conn.close()
+        else:
+            for name in [n for n, r in roster.items() if r["fd"] == fd]:
+                gone(name)

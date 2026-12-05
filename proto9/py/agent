@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+# agent: the entry of an agent source folder (S/.aos/.meta/call links here) -- runs the user's 11-06 `func agent(llm, prompts, tools)` loop in the slot its kernel opened.
+"""usage: K/exec S       (S = an agent source folder: .aos/.meta/call -> this, llm, prompts/, tools/)
+Runs until killed (SIGTERM: exit 143). Started by a kernel only: P = $AOS_SELF, the slot K/procs/<name>.
+P gets: llm, tools, .aos/decl (links to S's, when S has them), prompts (prints the conversation), say, ask,
+.aos/.meta/call (-> ../../ask), state ("name: value" lines) and .agent.sock (how say/ask reach me; not interface).
+say is placed last: say there = ready. Log lines go to stderr: "agent[PID] <seconds> <event>".
+"""
+import collections, json, os, signal, socket, subprocess, sys, threading, time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+CALL, CLIENT = f"{HERE}/aos-call", f"{HERE}/agent-client"
+TAIL = "/.aos/.meta/call"
+PID = os.getpid()
+child = None                                   # the tool or llm I am waiting for right now
+
+
+def log(msg):
+    print(f"agent[{PID}] {time.monotonic():.3f} {msg}", file=sys.stderr, flush=True)
+
+
+def link(target, path):
+    if os.path.lexists(path):
+        os.unlink(path)
+    os.symlink(target, path)
+
+
+def call(argv, data=None):
+    """run a tool or the llm through aos-call; cwd and env are mine (it counts as part of me)."""
+    global child
+    child = subprocess.Popen([CALL] + argv, stdin=subprocess.PIPE if data is not None else subprocess.DEVNULL,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    out, err = child.communicate(data)
+    code, child = child.returncode, None
+    return out, err, code
+
+
+class Item:
+    """one thing someone said; conn is the asker's socket (ask) or None (say)."""
+    def __init__(self, text, conn):
+        self.text, self.conn = text, conn
+
+    def answer(self, ok, text):
+        if self.conn:
+            reply(self.conn, {"ok": ok, "text": text})
+
+
+def reply(conn, obj):
+    try:
+        conn.sendall((json.dumps(obj) + "\n").encode())
+    except OSError:
+        pass                                   # the asker went away
+    conn.close()
+
+
+class Agent:
+    def __init__(self, P, name):
+        self.P, self.name, self.stage = P, name, "idle"
+        self.inbox, self.cv = collections.deque(), threading.Condition()
+        self.prompts = []
+
+    def state(self, stage=None):               # state: aos_name, aos_pid, then my own lines
+        with self.cv:
+            self.stage = stage or self.stage
+            tmp = f"{self.P}/.state.new"
+            with open(tmp, "w") as f:
+                f.write(f"aos_name: {self.name}\naos_pid: {PID}\nstage: {self.stage}\nqueue: {len(self.inbox)}\n")
+            os.replace(tmp, f"{self.P}/state")
+
+    def mouth(self, s):
+        """answer say / ask / prompts on P/.agent.sock (one JSON line in, one JSON line out)."""
+        while True:
+            conn, _ = s.accept()
+            try:
+                conn.settimeout(2)
+                req = json.loads(conn.makefile("rb").readline())
+                conn.settimeout(None)
+                op, text = req["op"], req.get("text", "")
+            except (OSError, ValueError, KeyError):
+                reply(conn, {"ok": False, "text": "bad request"})
+                continue
+            if op in ("say", "ask"):
+                log(f"heard {op}: {text!r}")
+                with self.cv:
+                    self.inbox.append(Item(text, conn if op == "ask" else None))
+                    self.cv.notify()
+                self.state()                   # queue went up
+                if op == "say":
+                    reply(conn, {"ok": True, "id": req.get("id", "")})
+            elif op == "prompts":
+                reply(conn, {"ok": True, "text": "\n".join(f"{i} {m['role']}: {m['text']}" for i, m in enumerate(self.prompts))})
+            else:
+                reply(conn, {"ok": False, "text": f"unknown op {op}"})
+
+    def ask_model(self, llm, tools):
+        """llm(prompts, tools) -> reply, code; not 0 = this round has no answer."""
+        out, err, code = call([llm, "-", tools], json.dumps(self.prompts))
+        if code == 0:
+            try:
+                r = json.loads(out)
+                return {"role": "assistant", "text": r.get("text", ""), "calls": r.get("calls") or []}, 0
+            except (ValueError, AttributeError):
+                code, err = 1, "the reply is not JSON"
+        return {"role": "assistant", "calls": [], "text": f"(no answer: the model failed, exit {code}: {err.strip()})"}, code
+
+    def agent(self, llm, tools):               # 11-06: func agent(llm, prompts, tools):
+        calls, batch, fresh = [], [], False    # tools not done yet; who waits this round; anything unseen?
+        while True:                            # 11-06: while 1:
+            if calls:                          # 11-06: if has_tool_call: do_tool & break
+                c = calls.pop(0)
+                self.state(f"tool {c['name']}")
+                path = f"{tools}/{c['name']}"
+                if not c["name"] or "/" in c["name"] or c["name"].startswith(".") or not os.path.lexists(path):
+                    out, code = "no such tool", 127
+                else:
+                    o, e, code = call([path, c["args"]])
+                    out = (o + e).strip()
+                log(f"tool {c['name']} exited {code}")
+                self.prompts.append({"role": "tool", "text": out if code == 0 else f"error: {c['name']} exited {code}: {out}"})
+                fresh = True
+            elif self.inbox:                   # 11-06: elif has_prompt: add_prompt
+                with self.cv:
+                    item = self.inbox.popleft()
+                self.prompts.append({"role": "user", "text": item.text})
+                batch.append(item)
+                fresh = True
+                self.state()
+            elif fresh:                        # ask the model
+                self.state("thinking")
+                r, code = self.ask_model(llm, tools)
+                self.prompts.append(r)
+                calls, fresh = list(r["calls"]), False
+                log(f"llm exited {code}: " + (f"calls {[c['name'] for c in calls]}" if calls else repr(r["text"])))
+                if not calls:                  # a final answer: everyone whose words are in this round gets it
+                    for it in batch:
+                        it.answer(code == 0, r["text"])
+                    batch = []
+            else:
+                self.state("idle")
+                with self.cv:
+                    if not self.inbox:
+                        self.cv.wait(1.0)      # timeout only so signals get through
+
+
+def main():
+    argv0 = os.path.abspath(sys.argv[0])
+    P = os.environ.get("AOS_SELF")
+    if not argv0.endswith(TAIL) or not P or os.environ.get("AOS_NAME_PID") != str(PID):
+        sys.exit("agent: start me with K/exec <source folder> (needs the slot a kernel opens: AOS_SELF, AOS_NAME_PID)")
+    S = argv0[:-len(TAIL)]
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+    a = Agent(P, os.environ.get("AOS_NAME") or os.path.basename(S))
+    try:
+        pd = f"{S}/prompts"                    # S/prompts = the first messages, one file each: NNNN-ROLE
+        for n in sorted(os.listdir(pd)) if os.path.isdir(pd) else []:
+            if not n.startswith(".") and "-" in n:
+                with open(f"{pd}/{n}") as f:
+                    a.prompts.append({"role": n.split("-", 1)[1], "text": f.read()})
+        for m in ("llm", "tools", ".aos/decl"):
+            if os.path.lexists(f"{S}/{m}"):
+                link(f"{S}/{m}", f"{P}/{m}")
+        os.makedirs(f"{P}/.aos/.meta", exist_ok=True)
+        link("../../ask", f"{P}/.aos/.meta/call")
+        a.state("idle")
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        cwd = os.getcwd()
+        os.chdir(P)                            # relative bind: socket paths stop at 107 bytes
+        s.bind(".agent.sock")
+        os.chdir(cwd)
+        s.listen(64)
+        threading.Thread(target=a.mouth, args=(s,), daemon=True).start()
+        for m in ("prompts", "ask", "say"):    # say last: from now on others may talk to me
+            link(CLIENT, f"{P}/{m}")
+        log(f"ready: P={P} S={S}")
+        a.agent(f"{P}/llm", f"{P}/tools")
+    finally:
+        if child is not None:                  # a polite end takes my child with me
+            child.kill()
+
+
+main()

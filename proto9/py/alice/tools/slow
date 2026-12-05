@@ -1,0 +1,5 @@
+#!/bin/sh
+# slow: tool - sleeps SECONDS (default 2) and says so; the slow one, for trying interruptions.
+s=${1:-2}
+sleep "$s"
+echo "slept $s"

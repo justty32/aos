@@ -1,0 +1,144 @@
+# 0. start: a root kernel K, then K/exec sleep 60, K/exec alice (its source folder)
+$ ls -A K K/procs K/procs/alice
+  K:
+  .aos
+  exec
+  procs
+  procs_ctl
+  .sock
+  
+  K/procs:
+  alice
+  sleep
+  
+  K/procs/alice:
+  .agent.sock
+  .aos
+  ask
+  llm
+  prompts
+  say
+  state
+  tools
+
+# 1. demo: the four modules fit (want 0)
+$ fits K kernel-demo
+  -> 0
+$ fits K/procs/sleep proc-demo
+  -> 0
+$ fits K/procs/alice proc-demo
+  -> 0
+$ fits alice agent-src-demo
+  -> 0
+$ fits K/procs/alice agent-demo
+  -> 0
+
+# 2. demo: things that should not fit (want 1)
+$ fits alice agent-demo
+  say: missing
+  ask: missing
+  state: missing
+  .aos/proc: missing
+  -> 1
+$ fits K/procs/sleep agent-demo
+  llm: missing
+  prompts: missing
+  tools: missing
+  say: missing
+  ask: missing
+  state: missing
+  .aos/.meta: missing
+  -> 1
+$ fits K/procs/sleep kernel-demo
+  exec: missing
+  procs: missing
+  procs_ctl: missing
+  -> 1
+$ fits Kbad kernel-demo
+  procs_ctl: missing
+  exec: mode is -rw-r--r--, want ???x??????
+  -> 1
+
+# 3. demo: what the members do
+$ K/exec sh -c 'exit 3'
+  -> 3
+$ cat K/procs/alice/state
+  aos_name: alice
+  aos_pid: N
+  stage: idle
+  queue: N
+  -> 0
+$ K/procs/alice/say hello
+  (an id)
+  -> 0
+$ K/procs/alice/ask 'use upper abc'
+  answer to: use upper abc ; tools said: ABC
+  -> 0
+$ aos-call K/procs/alice hi   (calling a running agent = ask)
+  answer to: hi
+  -> 0
+$ K/procs/alice/ask 'LLMFAIL x'   (the model fails: no answer)
+  (no answer: the model failed, exit 7: fake-llm: endpoint failed)
+  -> 1
+$ K/procs_ctl frob
+  usage: procs_ctl kill <name> | procs_ctl add <name> <abs path>
+  -> 2
+
+# 4. the next stages, for the record (not built yet; want 1)
+$ fits K/procs/sleep proc-test
+  ctl: missing
+  state: missing
+  -> 1
+$ fits K/procs/alice proc-test
+  ctl: missing
+  -> 1
+$ fits K/procs/alice agent-test
+  ctl: missing
+  -> 1
+$ fits K/procs/sleep proc-release
+  ctl: missing
+  state: missing
+  -> 1
+$ fits K/procs/alice proc-release
+  ctl: missing
+  -> 1
+$ fits K kernel-release
+  ns: missing
+  -> 1
+$ fits K/procs/alice agent-release
+  ctl: missing
+  -> 1
+
+# 5. kill: the cell is gone when procs_ctl answers 0
+$ K/procs_ctl kill sleep
+  -> 0
+$ test ! -e K/procs/sleep
+  -> 0
+$ K/procs_ctl kill alice
+  -> 0
+$ test ! -e K/procs/alice
+  -> 0
+$ K/procs_ctl kill alice   (not there = already done)
+  -> 0
+$ ls -A K/procs   (empty)
+  -> 0
+
+# 6. clean up: SIGTERM the kernel; no process left
+$ ps -p <kernel, both exec calls, sleep, alice>   (none left)
+  -> 1
+$ test ! -e K   (the kernel took its folder down)
+  -> 0
+## agent log (times replaced)
+  agent[PID] T ready: P=K/procs/alice S=alice
+  agent[PID] T heard say: 'hello'
+  agent[PID] T heard ask: 'use upper abc'
+  agent[PID] T llm exited 0: 'answer to: hello'
+  agent[PID] T llm exited 0: calls ['upper']
+  agent[PID] T tool upper exited 0
+  agent[PID] T llm exited 0: 'answer to: use upper abc ; tools said: ABC'
+  agent[PID] T heard ask: 'hi'
+  agent[PID] T llm exited 0: 'answer to: hi'
+  agent[PID] T heard ask: 'LLMFAIL x'
+  agent[PID] T llm exited 7: '(no answer: the model failed, exit 7: fake-llm: endpoint failed)'
+
+31 as wanted, 0 not

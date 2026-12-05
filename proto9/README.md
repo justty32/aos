@@ -19,6 +19,7 @@ proto9＝aos 第九版原型的起點：以「aos proc 介面」（一個 proc �
 | 東西 | 狀態 |
 |---|---|
 | [spec/](spec/README.md) | proto9 自己的概念（[concept.md](spec/concept.md)）與規範（[README.md](spec/README.md)），12-01 起；kernel＝有 `.aos/kernel`、入口 `.aos/kernel/exec`、宣告夾改名 `.aos/decl`（12-02 程式跟上了；aos-daemon 這一版還認舊名 `.aos/interfaces`、`.aos/exec`，之後拿掉）；頂層 [spec/](../spec/README.md) 的概念、總原則、第 1 條在這裡一樣成立；每條附使用者原話，開發途中斟酌擢升到頂層 |
+| [py/](py/README.md) | 12-05 起：照 9 塊介面（[iface-modules-1205](experiments/iface-modules-1205/README.md)）重寫的乾淨實作，python（使用者第 31 段選 b）。現在到 **demo**：kernel（exec、procs/、procs_ctl）、agent 原始碼夾範例 `alice/`、跑起來的 agent（say、ask、state），LLM 用 fake；`tests/run.sh` 31 項照預期，demo 4 塊都合。測試版差 alice 的 `ctl`，正式版另差 kernel 的 `ns` |
 | [docs/01-aos-proc介面草稿.md](docs/01-aos-proc介面草稿.md) | 草稿第 1 版：兩輪談話定下來的寫成一頁，沒定的標出來；含小實驗查到的 |
 | [docs/02-可以抄的現成做法.md](docs/02-可以抄的現成做法.md) | 介面每一塊可以抄哪個現成做法（Plan 9、Maildir、cgroup、varlink、s6、systemd、FUSE 實務）；原始報告在 `docs/refs/` |
 | [docs/pages/interfaces-1203/](docs/pages/interfaces-1203/urls.txt) | 12-03 五層介面（元介面 `.aos/.meta`、schema、aos proc、agent、kernel；18 題 12-03 傍晚已裁定，小事仍【擬】）的五頁 artifact 源檔與網址（`urls.txt`）；文字版在 [五層介面規劃-1203](../proto8/thinking/2026-12/03/五層介面規劃-1203.md)，裁定結果在 [五層介面待定-1203](../proto8/thinking/2026-12/03/五層介面待定-1203.md) |
