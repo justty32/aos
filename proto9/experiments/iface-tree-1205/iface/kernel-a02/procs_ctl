@@ -1,2 +1,0 @@
-{"mode":"aaaxaaaaaa"}
-exec it: K/procs_ctl kill <name> | add <name> <abs path>.

@@ -1,8 +1,0 @@
-{
-  "$override": "kernel-a01.schema.json",
-  ".aos": { "description": "A kernel that keeps a roster of what it runs: kernel-a01 plus procs and procs_ctl." },
-  "properties": {
-    "procs": { "$ref": "procs-a01.schema.json" },
-    "procs_ctl": { ".aos": { "mode": "aaaxaaaaaa" }, "description": "exec it: K/procs_ctl kill <name> | add <name> <abs path>." }
-  }
-}

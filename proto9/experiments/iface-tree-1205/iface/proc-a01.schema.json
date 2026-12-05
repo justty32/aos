@@ -1,7 +1,0 @@
-{
-  ".aos": { "mode": "daaaaaaaaa", "all_required": true },
-  "properties": {
-    "ctl": { ".aos": { "mode": "aawaaaaaaa" }, "description": "write it: one line per command (kill)." },
-    "state": { ".aos": { "mode": "araaaaaaaa" }, "description": "read it: one line, the phase of the proc." }
-  }
-}

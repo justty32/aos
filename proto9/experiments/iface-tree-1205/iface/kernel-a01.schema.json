@@ -1,6 +1,0 @@
-{
-  ".aos": { "name": "kernel", "description": "The smallest kernel: a thing you can ask to start a target.", "mode": "daaaaaaaaa", "all_required": true },
-  "properties": {
-    "exec": { ".aos": { "mode": "aaaxaaaaaa" }, "description": "exec it: K/exec <target> [args...] starts the target inside K and waits for it." }
-  }
-}
