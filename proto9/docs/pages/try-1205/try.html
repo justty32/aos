@@ -106,7 +106,7 @@ th{background:var(--out)}
 <li><b>因此沒有了的</b>：當掉後從同一格接著做。對話只在記憶體，行程沒了就沒了。</li>
 </ul></details>
 <details><summary>bob 外接的每一樣對上哪個介面</summary><div class="tw"><table>
-<tr><th>外接的</th><th>介面（aos-fits 量的）</th><th>bob 怎麼叫它</th></tr>
+<tr><th>外接的</th><th>介面（直接執行介面檔量的）</th><th>bob 怎麼叫它</th></tr>
 <tr><td>腦（近）<code>bob/llm</code></td><td>agent-src-demo（原始碼夾，合）</td><td><code>cells/think</code> 跑 <code>aos-call ./llm - ./tools</code>；<code>llm - TOOLS</code> 是 <code>py/agent</code> 的私下約定</td></tr>
 <tr><td>腦（遠）llm kernel</td><td>proc-demo、DLC proc-state、試玩組的 <code>iface/llm-kernel</code>（都合）</td><td>讀 <code>.aos/decl/aos/llm/</code>、連 <code>sock</code>；靠環境變數 <code>AOS_LLM_KERNEL</code> 找到它（私下約定）</td></tr>
 <tr><td>工具 <code>tools/*</code></td><td>agent-src-demo（只要求 <code>tools</code> 是夾）</td><td><code>cells/tool</code> 跑 <code>aos-call ./tools/名 參數</code></td></tr>
@@ -140,6 +140,7 @@ th{background:var(--out)}
 <li>【擬】名冊上沒有的名字 <code>procs_ctl kill</code> 回 0：kernel 規格寫「kill 一個不在的名字也算成了」，那段本身也是【擬】。</li>
 </ul></details>
 <p class="mute">程式在 <code>~/repo/aos/proto9/experiments/try-1205/</code>（README 有全部細節；測試 fake 81 項、真模型 87 項照預期）。</p>
+<p class="mute">12-06 更新：介面改成可執行檔，「量它合不合介面」改成直接執行介面檔；fake 版每一步照抄重跑過，輸出換成這次的。</p>
 </main>
 
 <script>
@@ -148,14 +149,14 @@ const T = "~/repo/aos/proto9/experiments/try-1205";
 const ASK = "$B/ask \"Use the upper tool on 'hello aos', then tell me what it returned.\"";
 const steps = [
   {t: "起整套", c: "cd " + T + "\n./try up --fake",
-   o: "up (fake model):\n  root kernel   /home/lorkhan/.aos/scratch/try-1205/root   (PID 587767)\n  llm kernel    /home/lorkhan/.aos/scratch/try-1205/root/procs/llm-kernel\n  plain kernel  /home/lorkhan/.aos/scratch/try-1205/root/procs/kernel\n  fsm agent     /home/lorkhan/.aos/scratch/try-1205/root/procs/kernel/procs/bob\n  logs          /home/lorkhan/.aos/scratch/try-1205/log/",
+   o: "up (fake model):\n  root kernel   /home/lorkhan/.aos/scratch/try-1205/root   (PID 734835)\n  llm kernel    /home/lorkhan/.aos/scratch/try-1205/root/procs/llm-kernel\n  plain kernel  /home/lorkhan/.aos/scratch/try-1205/root/procs/kernel\n  fsm agent     /home/lorkhan/.aos/scratch/try-1205/root/procs/kernel/procs/bob\n  logs          /home/lorkhan/.aos/scratch/try-1205/log/",
    m: "四樣都起來了，指令馬上回來，它們在背景跑。每次 up 都把 log 清空重寫。", d: "真模型版第一行印 <code>up (real model through the llm kernel):</code>，其他一樣。"},
   {t: "設兩個捷徑", c: "R=~/.aos/scratch/try-1205/root\nB=$R/procs/kernel/procs/bob", o: "（什麼都不印）",
    m: "<code>R</code> 是 root kernel 的夾，<code>B</code> 是 bob 跑起來的那格。之後每一步都用它們。"},
   {t: "看兩層名冊", c: "ls $R/procs\nls $R/procs/kernel/procs", o: "kernel\nllm-kernel\nbob",
    m: "root kernel 的名冊有兩格；其中 <code>kernel</code> 那格本身就是一個 kernel，它的名冊裡有 bob。"},
   {t: "看整棵樹", c: "./try ls",
-   o: "root  [kernel, PID 587767]  /home/lorkhan/.aos/scratch/try-1205/root\n  kernel  [kernel, PID 587771]\n    bob  [fsm agent, PID 587773]  stage: idle   queue: 0\n  llm-kernel  [llm kernel, PID 587769]  requests 0/20   models: chatgpt-gpt-6-luna-nothink",
+   o: "root  [kernel, PID 734835]  /home/lorkhan/.aos/scratch/try-1205/root\n  kernel  [kernel, PID 734839]\n    bob  [fsm agent, PID 734841]  stage: idle   queue: 0\n  llm-kernel  [llm kernel, PID 734837]  requests 0/20   models: chatgpt-gpt-6-luna-nothink",
    m: "一次看完：誰在誰底下、各自的 PID、bob 現在在 idle 那格、沒有排隊的話。"},
   {t: "看 bob 的表和格", c: "cat $B/fsm.json\nls $B/cells",
    o: "{\n  \"start\": \"idle\",\n  \"states\": {\n    \"idle\":  {\"exec\": \"wait\",        \"next\": \"think\"},\n    \"think\": {\"exec\": \"cells/think\", \"next\": {\"0\": \"idle\", \"11\": \"tool\", \"*\": \"idle\"}},\n    \"tool\":  {\"exec\": \"cells/tool\",  \"next\": \"think\"}\n  }\n}\nmark\nthink\ntool",
@@ -170,7 +171,7 @@ const steps = [
    m: "bob 每換一格往 log 寫一行：括號裡是那格退的結束碼。等話 → 想 → 跑工具 → 再想 → 回去等。",
    d: "完整的 log 每行前面還有 <code>fsm-agent[PID] 時間</code>：<code>less ~/.aos/scratch/try-1205/log/bob.log</code>。"},
   {t: "丟一句就走，問它在哪格，再看對話", c: "$B/say \"What time is it? Use the now tool.\"; sleep 0.3; $B/ctl state\n$B/prompts",
-   o: "1796461707801153035-587792\nstage: think\nqueue: 0\n0 system: You are bob, a small agent in the aos try-1205 set. …\n1 user: Use the upper tool on 'hello aos', then tell me what it returned.\n2 assistant:  [calls: upper(hello aos)]\n3 tool: HELLO AOS\n4 assistant: (fake) I ran the upper tool on 'hello aos'; it returned HELLO AOS.\n5 user: What time is it? Use the now tool.\n6 assistant:  [calls: now()]\n7 tool: 2026-12-05 17:08:28 CST\n8 assistant: (fake) I ran the now tool; it printed the local date and time (see prompts).",
+   o: "1796486665137947796-734865\nstage: think\nqueue: 0\n0 system: You are bob, a small agent in the aos try-1205 set. …\n1 user: Use the upper tool on 'hello aos', then tell me what it returned.\n2 assistant:  [calls: upper(hello aos)]\n3 tool: HELLO AOS\n4 assistant: (fake) I ran the upper tool on 'hello aos'; it returned HELLO AOS.\n5 user: What time is it? Use the now tool.\n6 assistant:  [calls: now()]\n7 tool: 2026-12-06 00:04:25 CST\n8 assistant: (fake) I ran the now tool; it printed the local date and time (see prompts).",
    m: "<code>say</code>＝把話丟過去就走，印的數字只是收據；0.3 秒後問 <code>ctl state</code>，它正在 think。答案不會印給你，要用 <code>prompts</code> 看整段對話。要等答案就用 <code>ask</code>。",
    d: "<code>prompts</code> 如果還沒有第 5～8 行，等一兩秒再看一次（真模型比較慢）。真模型版第 8 行是 <code>It’s 5:04:41 PM CST on December 5, 2026.</code>。另開一個殼跑 <code>watch -n0.2 $B/ctl state</code> 可以一邊問一邊看它換格。<code>cat $B/state</code> 只有 <code>aos_name: bob</code>、<code>aos_pid: …</code>，起來時寫一次就不再動。<code>$B/ask</code>、<code>$B/say</code> 不給話會印用法、回 2；<code>$B/ctl</code> 不給字會列出它認得的字（<code>state</code>、<code>stop</code>）、回 2。"},
   {t: "看 llm kernel 用了幾次", c: "cat $R/procs/llm-kernel/status",
@@ -180,29 +181,30 @@ const steps = [
   {t: "kill bob", c: "$R/procs/kernel/procs_ctl kill bob\nls $R/procs/kernel/procs", o: "（ls 什麼都不印：名冊空了）",
    m: "叫 bob 的 kernel 收掉它；回來的時候那格已經不見。",
    d: "kill 一個名冊上沒有的名字（例如 <code>nobody</code>）也回 0：kernel 規格把它當「本來就成了」。"},
-  {t: "再起一隻 bob", c: "$R/procs/kernel/exec " + T + "/bob 2>>~/.aos/scratch/try-1205/log/bob.log &\nls $R/procs/kernel/procs",
-   o: "[1] 587836\nbob",
-   m: "<code>K/exec</code> 會一直等到它起的東西結束才回來，bob 不會自己結束，所以最後加 <code>&amp;</code> 丟到背景；<code>2&gt;&gt;…bob.log</code> 把 bob 的記錄接到檔，終端機才不會被洗版。",
-   d: "<code>[1] 587836</code> 是殼的背景工作編號，不是錯誤。這隻 bob 是下一步要看「跟著普通 kernel 一起被收」用的。"},
+  {t: "再起一隻 bob", c: "$R/procs/kernel/exec " + T + "/bob 2>>~/.aos/scratch/try-1205/log/bob.log &\nsleep 1; ls $R/procs/kernel/procs",
+   o: "[1] 734882\nbob",
+   m: "<code>K/exec</code> 會一直等到它起的東西結束才回來，bob 不會自己結束，所以最後加 <code>&amp;</code> 丟到背景；bob 起來要一點時間，<code>sleep 1</code> 等它一下再看名冊；<code>2&gt;&gt;…bob.log</code> 把 bob 的記錄接到檔，終端機才不會被洗版。",
+   d: "<code>[1] 734882</code> 是殼的背景工作編號，不是錯誤。這隻 bob 是下一步要看「跟著普通 kernel 一起被收」用的。"},
   {t: "kill 普通 kernel", c: "$R/procs_ctl kill kernel\nls $R/procs\npgrep -af fsm-agent",
    o: "[1]  + exit 125   $R/procs/kernel/exec …/bob 2>> …\nllm-kernel",
    m: "普通 kernel 那格不見，它底下的 bob 一起被收；llm kernel 還在，因為它掛在 root 底下。<code>pgrep</code> 找不到 bob。",
    d: "殼印的 <code>exit 125</code> 是上一步丟到背景的那支 exec：它在等的 kernel 不在了，就用 125 結束。"},
   {t: "全部收掉", c: "./try down\nls ~/.aos/scratch/try-1205",
-   o: "down: root kernel (PID 587767) stopped; /home/lorkhan/.aos/scratch/try-1205/root is gone\nlog",
+   o: "down: root kernel (PID 734835) stopped; /home/lorkhan/.aos/scratch/try-1205/root is gone\nlog",
    m: "root kernel 收掉它起的一切；只剩記錄夾 <code>log</code>。"}
 ];
 const ideas = [
-  {t: "自己加一格", c: "cat bob/cells/mark\npython3 -c 'import json; p=\"bob/fsm.json\"; t=json.load(open(p)); t[\"states\"][\"think\"][\"next\"][\"0\"]=\"mark\"; t[\"states\"][\"mark\"]={\"exec\": \"cells/mark\", \"next\": \"idle\"}; json.dump(t, open(p, \"w\"), indent=2)'\n$R/procs/kernel/procs_ctl kill bob\n$R/procs/kernel/exec " + T + "/bob 2>>~/.aos/scratch/try-1205/log/bob.log &\n" + ASK + "\ngrep -E 'mark|-> idle' ~/.aos/scratch/try-1205/log/bob.log | tail -3",
-   o: "fsm-agent[587836] 35113.799 think -(0)-> mark\nmark: answered: (fake) I ran the upper tool on 'hello aos'; it returned HELL\nfsm-agent[587836] 35113.827 mark -(0)-> idle",
-   m: "<code>mark</code> 是三行的小程式：從 stdin 讀整段對話，往 bob 的 log 印一行，stdout 不印＝對話不變。第二行把表改成「think 答完先走 mark 再回 idle」；表只在起來時讀一次，所以要 kill 再起一隻 bob。主程式一行都沒動。",
+  {t: "自己加一格", c: "cat bob/cells/mark\npython3 -c 'import json; p=\"bob/fsm.json\"; t=json.load(open(p)); t[\"states\"][\"think\"][\"next\"][\"0\"]=\"mark\"; t[\"states\"][\"mark\"]={\"exec\": \"cells/mark\", \"next\": \"idle\"}; json.dump(t, open(p, \"w\"), indent=2)'\n$R/procs/kernel/procs_ctl kill bob\n$R/procs/kernel/exec " + T + "/bob 2>>~/.aos/scratch/try-1205/log/bob.log &\nsleep 1; " + ASK + "\ngrep -E 'mark|-> idle' ~/.aos/scratch/try-1205/log/bob.log | tail -3",
+   o: "fsm-agent[738249] 60208.885 think -(0)-> mark\nmark: answered: (fake) I ran the upper tool on 'hello aos'; it returned HELL\nfsm-agent[738249] 60208.907 mark -(0)-> idle",
+   m: "<code>mark</code> 是三行的小程式：從 stdin 讀整段對話，往 bob 的 log 印一行，stdout 不印＝對話不變。第二行把表改成「think 答完先走 mark 再回 idle」；表只在起來時讀一次，所以要 kill 再起一隻 bob；<code>sleep 1</code> 是等新的 bob 起好，不等的話 <code>ask</code> 會說找不到檔。主程式一行都沒動。",
    d: "自己寫一格的規則：任何能跑的程式都行（shell、python…），在 bob 那格裡跑；stdin 是整段對話（JSON 陣列）；stdout 不印＝對話不變，印＝整份新的對話（印的不是 JSON 陣列，bob 當成結束碼 125）；結束碼對照表的 <code>next</code> 選下一格，接不住的回 <code>start</code>。表寫錯（例如指到沒有的格）bob 起不來、說哪裡錯。玩完把表還原：<code>git -C ~/repo/aos checkout -- proto9/experiments/try-1205/bob/fsm.json</code>，再照上面 kill、起一次。"},
   {t: "給 bob 一支新工具", c: "printf '#!/bin/sh\\n# rev: prints its argument reversed.\\nprintf \"%%s\\\\n\" \"$*\" | rev\\n' > bob/tools/rev && chmod +x bob/tools/rev\n$B/ask \"Use the rev tool on hello\"",
    m: "不用重起：think 那格每次問腦都重新看 <code>tools/</code>。第二行的說明句就是模型看到的工具說明。",
    d: "fake 劇本不認這句，會回 <code>FAKE OK …</code>；要看它真的用，得用真模型版。玩完：<code>rm bob/tools/rev</code>。"},
-  {t: "量它合不合介面", c: "F=~/repo/aos/proto9/experiments/iface-modules-1205/fits\n$F $B agent-release; echo $?\n$F $R/procs/llm-kernel kernel-release; echo $?",
-   m: "第一個回 0（bob 合正式版 agent 介面）；第二個列出缺的檔、回 1（llm kernel 不是 kernel）。",
-   d: "DLC 三塊：<code>$F $B proc-state</code>、<code>$F $B agent-decl</code>、<code>$F $R kernel-ns</code> 都回 0。這套的兩個新介面：<code>$F $R/procs/llm-kernel " + T + "/iface/llm-kernel.schema.json</code>、<code>$F $B " + T + "/iface/fsm-agent.schema.json</code>，都回 0。原始碼夾 <code>bob/</code> 用 <code>agent-src-demo</code>。"},
+  {t: "量它合不合介面", c: "export AOS_HOME=~/.aos/scratch/try-1205-home; bash ~/repo/aos/proto9/py/tests/aos-home.sh $AOS_HOME\nM=~/repo/aos/proto9/experiments/iface-modules-1205/iface\n$M/agent-release $B; echo $?\n$M/kernel-release $R/procs/kernel; echo $?\n$M/kernel-release $R/procs/llm-kernel; echo $?",
+   o: "0\n0\n/home/lorkhan/.aos/scratch/try-1205/root/procs/llm-kernel/exec: missing\n/home/lorkhan/.aos/scratch/try-1205/root/procs/llm-kernel/procs: missing\n/home/lorkhan/.aos/scratch/try-1205/root/procs/llm-kernel/procs_ctl: missing\n1",
+   m: "介面就是一支可執行檔：<code>介面檔 要量的東西</code>，0＝符合，1＝不符合、印出缺什麼。bob 合正式版 agent 介面、普通 kernel 合 kernel 介面；llm kernel 不是 kernel，缺三樣、回 1。第一行先做一個暫存的 <code>AOS_HOME</code>，因為介面檔第一行指向 <code>$AOS_HOME/bin/py/schema-check</code>，這支還沒裝進真的 aos-home。",
+   d: "介面檔長這樣：第一行 <code>#!/usr/bin/env -S ${AOS_HOME}/bin/py/schema-check</code>，下面是一份純 JSON，檔名不帶副檔名；<code>tail -n +2 $M/agent-release</code> 看得到那份 JSON。回 2＝用錯（例如沒給要量的東西）。DLC 三塊：<code>$M/proc-state $B</code>、<code>$M/agent-decl $B</code>、<code>$M/kernel-ns $R</code> 都回 0。這套的兩個新介面在 <code>iface/</code>：<code>iface/llm-kernel $R/procs/llm-kernel</code>、<code>iface/fsm-agent $B</code>，都回 0。原始碼夾 <code>bob/</code> 用 <code>$M/agent-src-demo bob</code>，回 0。第一行用 <code>bash</code> 跑而不是 <code>.</code>：<code>aos-home.sh</code> 在 zsh 裡 source 會把 schema-check 連錯地方。這個殼的 <code>AOS_HOME</code> 被換掉了，玩完開一個新殼再打別的 aos 指令。規範在 <code>proto9/spec/iface.md</code>。"},
   {t: "把請求上限用完", c: "./try down; ./try up --limit 1\n" + ASK + "; echo $?",
    m: "真模型版，只准問腦 1 次：第二次被 llm kernel 擋下，<code>ask</code> 回 1。",
    d: "實跑看到 <code>(no answer: the model failed, exit 7: llm-ask: llm kernel answered 429: … request budget used up (1 of 1))</code>（第一版時實跑的）。花 1 次真請求。"}
