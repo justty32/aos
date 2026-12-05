@@ -2,6 +2,14 @@
 
 ← [地盤](README.md)
 
+## 2026-12-05 下午～傍晚（家機，main，Opus 5.5；compact 過一次）
+
+- compact 後規範初稿 opus 的通知照常到了。五道大題一題一題問，都回 a；之後「放哪」「收進 repo」「都做」「b」也都是一個字回。
+- commit-request：`--files` 不收資料夾，要逐檔列；用 `find -type f` 會漏連結（第五版漏兩個，補交 `fd55204bf`），改用 `find \( -type f -o -type l \)`。
+- 續派同一隻 agent 用 SendMessage（第 24、25 段轉給設計 opus，重做省了重讀）。
+- 頁：每次發佈前 `list_files` 拿 version，`publish_files` 同 slug；opus 改源檔、main 讀過文字才發；都沒開瀏覽器看過。
+- 實作位置 `proto9/py/` 是 main 挑的（他沒反對也沒明說），要換就搬。
+
 ## 2026-12-05 午前（家機，main 換成 Opus 5.5）
 
 - 開場讀了 AGENTS、user.md、規矩卡、HANDOFF、這份筆記；`wf/user` 自 11-25 沒變（`user-seen.json` 沒更新）；信箱沒信；origin 沒新的。
