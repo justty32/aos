@@ -16,7 +16,8 @@ Takes the first rule that applies to A; that rule decides (a checker's non-zero 
      names only in TARGET do not matter; modes are not looked at. A's own .aos is not layout; A/.aos/.aos/x stands
      for TARGET/.aos/x. Then every node of A is judged against its TARGET node by rules 1-4 (a subfolder with an
      entry must be a folder in TARGET too, then only its entry runs; its insides are not compared). A node no rule
-     applies to counts as fitting (stderr warning). A .aosm in A only has to be in TARGET, same kind; nothing more.
+     applies to counts as fitting (stderr warning). A .aosm anywhere in A is not layout either: not compared, not
+     judged, not walked into.
 Exit: 0 fits; 1 does not (stdout: "path: reason" lines; checkers' own output goes through as it is);
       2 cannot tell, A is written wrong, or bad usage (stderr: "iface-check: reason").
   --run=no        run nothing, write nothing: compare layouts only. Nodes that need running are skipped (stderr
@@ -30,7 +31,7 @@ sys.dont_write_bytecode = True
 PROG = "iface-check"
 FIT, NOFIT, CANT = 0, 1, 2
 ENTRIES = (".iface", ".exec")
-RESERVED = ".aosm"                                             # reserved name: in a layout compared, never judged
+RESERVED = ".aosm"                                             # reserved name: not layout, never compared or judged
 MISSING, WANT_DIR, WANT_FILE = "missing", "is a file, want a folder", "is a folder, want a file"
 
 
@@ -192,10 +193,10 @@ def judge_entry(e, target, top):
 
 # ---- rule 5: a folder without an entry ------------------------------------------------------------------------
 def members(f):
-    """(A path, TARGET name) for each layout member of interface folder F: all but .aos, plus .aos/.aos as .aos."""
+    """(A path, TARGET name) for each layout member of interface folder F: all but .aos and .aosm, plus .aos/.aos as .aos."""
     try: names = os.listdir(f)
     except OSError as e: raise Broken("%s: cannot read: %s" % (f, e.strerror))
-    got = [(os.path.join(f, n), n) for n in names if n != ".aos"]
+    got = [(os.path.join(f, n), n) for n in names if n not in (".aos", RESERVED)]   # .aosm: no requirement (spec 4.5.3)
     esc = os.path.join(f, ".aos", ".aos")
     if a_stat(esc) is not None: got.append((esc, ".aos"))
     return sorted(got, key=lambda m: m[1])
@@ -210,10 +211,9 @@ def walk(f, b, seen, nodes, bad):
         if stat.S_ISDIR(st.st_mode):
             key = (st.st_dev, st.st_ino)
             if key in seen: raise Broken("%s: link loop (a folder inside itself)" % a)
-            e = entry(a) if name != RESERVED else None
+            e = entry(a)
             k = kind(bt) if bt is not None else None
             if bt is not None and k != "d": bad.append("%s: %s" % (bt, MISSING if k is None else WANT_DIR))
-            if name == RESERVED: continue                      # .aosm: only there-or-not and kind (spec 5)
             if e:                                              # itself compared, then only its entry (spec 4.4.3)
                 if k == "d": nodes.append((e, None, bt))
                 continue
@@ -221,7 +221,7 @@ def walk(f, b, seen, nodes, bad):
         elif bt is not None:
             k = kind(bt)
             if k != "-": bad.append("%s: %s" % (bt, MISSING if k is None else WANT_FILE))
-            elif name != RESERVED: nodes.append((a, st, bt))
+            else: nodes.append((a, st, bt))
 
 
 def check(a, target):

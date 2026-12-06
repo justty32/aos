@@ -214,22 +214,25 @@ $ iface-check i/Ls4 o/D
   -> 1
 $ iface-check i/Ls5 o/D
   -> 0
-## a .aosm in a layout: TARGET must have it, same kind; it is never run, its insides are not compared
+## a .aosm anywhere in A is not a requirement (2026-12-06): TARGET need not have it; it is never run or walked into
 $ iface-check i/Lmf o/D
-  o/D/.aosm: missing
-  -> 1
+  -> 0
 $ iface-check i/Lmf o/Mf
   -> 0
 $ iface-check i/Lmf o/Md
-  o/Md/.aosm: is a folder, want a file
+  -> 0
+$ iface-check i/Lmf o/F
+  o/F: is a file, want a folder
   -> 1
-$ iface-check i/Lmd o/Md
+  ok: the executable .aosm was not run
+$ iface-check i/Lmd o/D
   -> 0
 $ iface-check i/Lmd o/Mf
-  o/Mf/.aosm: is a file, want a folder
-  -> 1
+  -> 0
 $ iface-check i/Lms o/D
-  o/D/sub/.aosm: missing
+  -> 0
+$ iface-check i/Lms o/D
+  o/D/gone: missing
   -> 1
 ## links, loops, unreadable folders, A missing
 $ iface-check i/Lln o/D
@@ -339,4 +342,4 @@ $ iface-check --run=maybe i/isdir o/D
   iface-check: unknown flag --run=maybe (usage: iface-check [--run=no] [--wait=SECONDS] [--with=PROGRAM] A TARGET)
   -> 2
 
-119 as wanted, 0 not
+122 as wanted, 0 not

@@ -143,11 +143,13 @@ echo "## ...but the subfolder itself is layout: TARGET must have it, as a folder
 mkdir -p i/Ls3/nosuch/.aos; ln -s /usr/bin/true i/Ls3/nosuch/.aos/.iface; t 1 i/Ls3 o/D   # o/D/nosuch missing
 mkdir -p i/Ls4/f/.aos; ln -s /usr/bin/true i/Ls4/f/.aos/.iface; t 1 i/Ls4 o/D             # o/D/f is a file
 mkdir -p i/Ls5/sub/.aos; ln -s /usr/bin/true i/Ls5/sub/.aos/.iface; t 0 i/Ls5 o/D         # o/D/sub is a folder
-echo "## a .aosm in a layout: TARGET must have it, same kind; it is never run, its insides are not compared"
+echo "## a .aosm anywhere in A is not a requirement (2026-12-06): TARGET need not have it; it is never run or walked into"
 mkdir -p o/Mf o/Md/.aosm; : > o/Mf/.aosm
-mkdir -p i/Lmf; sh_ i/Lmf/.aosm 'exit 7'; t 1 i/Lmf o/D; t 0 i/Lmf o/Mf; t 1 i/Lmf o/Md
-mkdir -p i/Lmd/.aosm/x; t 0 i/Lmd o/Md; t 1 i/Lmd o/Mf
-mkdir -p i/Lms/sub; : > i/Lms/sub/.aosm; t 1 i/Lms o/D                  # in a subfolder too: o/D/sub/.aosm missing
+rm -f "$L"; mkdir -p i/Lmf; logger i/Lmf/.aosm 'exit 7'; t 0 i/Lmf o/D; t 0 i/Lmf o/Mf; t 0 i/Lmf o/Md; t 1 i/Lmf o/F
+yes_ "the executable .aosm was not run" "[ ! -e '$L' ]"
+mkdir -p i/Lmd/.aosm/x; t 0 i/Lmd o/D; t 0 i/Lmd o/Mf                     # a .aosm folder: its insides are no requirement either
+mkdir -p i/Lms/sub; : > i/Lms/sub/.aosm; t 0 i/Lms o/D                  # in a subfolder too: o/D/sub/.aosm not needed
+: > i/Lms/gone; t 1 i/Lms o/D                                           # the rest of the layout still counts
 echo "## links, loops, unreadable folders, A missing"
 mkdir -p i/Lln; ln -s ../isfile i/Lln/f; t 0 i/Lln o/D           # a link to a shared checker
 ln -s ../isfile i/Lln/sub; t 1 i/Lln o/D                        # kind follows the link: a file, want o/D/sub a file
