@@ -1,0 +1,231 @@
+#!/usr/bin/env python3
+# iface-check: tell whether TARGET fits interface A by aos's interface rules v0.1 (1 executable, 2 readable + a program, 4 folder entry, 5 folder layout) -- 0 fits, 1 does not, 2 cannot tell or A is written wrong.
+"""usage: iface-check [--run=no] [--wait=SECONDS] [--with=PROGRAM] A TARGET
+
+Takes the first rule that applies to A; that rule decides (a checker's non-zero is "does not fit", no later rule is tried):
+  1. A is an executable file: run  A TARGET  (directly, no sh; stdin /dev/null). If the system says it is not a
+     program (Exec format error), go on to rule 2.
+  2. A is a readable regular file: run  PROGRAM A TARGET; PROGRAM is --with, else the file's "#!" line. No program: 2.
+  3. A is writable only (e.g. a FIFO): not implemented yet, 2.
+  4. A is a folder with an entry A/.aos/.iface (else A/.aos/.exec): run  ENTRY TARGET  and nothing else.
+     An entry that is there but not an executable file means A is written wrong (2); it does not fall back to rule 5.
+  5. A is a folder without an entry: every name under A must be in TARGET, of the same kind (folder or file);
+     names only in TARGET do not matter; modes are not looked at. A's own .aos is not layout; A/.aos/.aos/x stands
+     for TARGET/.aos/x. Then every node of A is judged against its TARGET node by rules 1-4 (a subfolder with an
+     entry: only its entry runs, it is not compared). A node no rule applies to counts as fitting (stderr warning).
+Exit: 0 fits; 1 does not (stdout: "path: reason" lines; checkers' own output goes through as it is);
+      2 cannot tell, A is written wrong, or bad usage (stderr: "iface-check: reason").
+  --run=no        run nothing, write nothing: compare layouts only. Nodes that need running are skipped (stderr
+                  warning) and count as fitting; if A itself needs running, 2.
+  --wait=SECONDS  limit for each checker run (default 5); past it the checker is killed and counts as "does not fit".
+  --with=PROGRAM  the program for rule 2 (one program, no arguments; looked up in PATH if it has no "/")."""
+import errno, os, stat, subprocess, sys
+sys.dont_write_bytecode = True
+
+PROG = "iface-check"
+FIT, NOFIT, CANT = 0, 1, 2
+ENTRIES = (".iface", ".exec")
+MISSING, WANT_DIR, WANT_FILE = "missing", "is a file, want a folder", "is a folder, want a file"
+
+
+class Broken(Exception):
+    """A is written wrong, or the answer cannot be told: exit 2."""
+
+
+class Opts:
+    run, wait, with_ = True, 5.0, None
+
+
+def out(line): print(line, flush=True)
+def warn(msg): print("%s: warning: %s" % (PROG, msg), file=sys.stderr, flush=True)
+def pathify(p): return p if "/" in p else "./" + p          # execve a path, never a PATH lookup
+
+
+def kind(path):
+    """TARGET side: 'd', '-' or None (not there; a broken link is not there). Links are followed."""
+    try: return "d" if stat.S_ISDIR(os.stat(path).st_mode) else "-"
+    except OSError: return None
+
+
+def a_stat(path):
+    """A side: os.stat following links; None if the name is not there; Broken on a broken link or a link loop."""
+    try: return os.stat(path)
+    except (FileNotFoundError, NotADirectoryError):
+        if os.path.lexists(path): raise Broken("%s: broken link" % path)
+        return None
+    except OSError as e: raise Broken("%s: %s" % (path, e.strerror))
+
+
+# ---- running a checker ----------------------------------------------------------------------------------------
+def run(argv):
+    """Run argv directly with the --wait limit: exit code, 'timeout', or the OSError from starting it."""
+    sys.stdout.flush()
+    try: p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, start_new_session=True)
+    except OSError as e: return e
+    try: return p.wait(timeout=Opts.wait)
+    except BaseException as e:                                 # timeout, Ctrl-C: take its whole group down
+        try: os.killpg(p.pid, 9)
+        except OSError: pass
+        p.wait()
+        if isinstance(e, subprocess.TimeoutExpired): return "timeout"
+        raise
+
+
+def verdict(r, target, iface):
+    """Turn a run() result into FIT/NOFIT, printing one line when it does not fit."""
+    if r == 0: return FIT
+    if r == "timeout": why = "timed out after %gs" % Opts.wait
+    elif isinstance(r, OSError): why = "cannot run: %s" % r.strerror
+    elif r < 0: why = "killed by signal %d" % -r
+    else: why = "exit %d" % r
+    out("%s: does not fit %s (%s)" % (target, iface, why))
+    return NOFIT
+
+
+def skip(a, top, why):
+    """--run=no: a node that needs running counts as fitting; A itself needing it cannot be told."""
+    if top: raise Broken("%s: %s, and --run=no" % (a, why))
+    warn("%s: skipped (%s, --run=no), counted as fits" % (a, why))
+    return FIT
+
+
+def cannot(a, top, why):
+    """No rule can tell: A itself is not decidable (2); a node in a layout counts as fitting (spec 4.5.6)."""
+    if top: raise Broken("%s: %s" % (a, why))
+    warn("%s: %s, counted as fits" % (a, why))
+    return FIT
+
+
+# ---- rules 1-3: A is a file -----------------------------------------------------------------------------------
+def program(a):
+    """The rule 2 program as an argv head: --with, else the "#!" line split like the kernel does; None if neither."""
+    if Opts.with_: return [Opts.with_]
+    try:
+        with open(a, "rb") as f: line = f.readline(4096)
+    except OSError as e: raise Broken("%s: cannot read: %s" % (a, e.strerror))
+    if not line.startswith(b"#!"): return None
+    parts = [os.fsdecode(x) for x in line[2:].strip().split(None, 1)]
+    return [pathify(parts[0])] + parts[1:] if parts else None
+
+
+def rule3(a, target, top):
+    """Rule 3 (write "<target> <result>" into A, wait for the answer at <result>): the hook for the next cut."""
+    if not Opts.run: return skip(a, top, "rule 3 writes into it")
+    raise Broken("%s: rule 3 (a writable interface) is not implemented" % a)
+
+
+def judge_file(a, st, target, top):
+    """Rules 1, 2, 3 in order on a file A against target."""
+    reg = stat.S_ISREG(st.st_mode)
+    if reg and os.access(a, os.X_OK):
+        if not Opts.run: return skip(a, top, "rule 1 runs it")
+        r = run([pathify(a), target])
+        if not (isinstance(r, OSError) and r.errno == errno.ENOEXEC): return verdict(r, target, a)
+    if reg and os.access(a, os.R_OK):
+        head = program(a)
+        if head is None: return cannot(a, top, "readable, but no program for rule 2 (no #! line, no --with)")
+        if not Opts.run: return skip(a, top, "rule 2 runs a program")
+        r = run(head + [a, target])
+        if isinstance(r, OSError) and Opts.with_: raise Broken("--with=%s: cannot run: %s" % (Opts.with_, r.strerror))
+        return verdict(r, target, a)
+    if os.access(a, os.W_OK): return rule3(a, target, top)
+    return cannot(a, top, "no rule applies (not executable, not a readable file, not writable)")
+
+
+# ---- rule 4: a folder with an entry ---------------------------------------------------------------------------
+def entry(f):
+    """F/.aos/.iface, else F/.aos/.exec; None when neither is there. Broken when the one found is not an executable file.
+    The only place that knows where a folder's entry is: a later rule (e.g. a .meta naming the paths) goes in here."""
+    for n in ENTRIES:
+        e = os.path.join(f, ".aos", n)
+        st = a_stat(e)
+        if st is None: continue
+        if not stat.S_ISREG(st.st_mode) or not os.access(e, os.X_OK):
+            raise Broken("%s: an entry must be an executable file" % e)
+        return e
+    return None
+
+
+def judge_entry(e, target, top):
+    if not Opts.run: return skip(e, top, "rule 4 runs the entry")
+    r = run([e, target])
+    if isinstance(r, OSError) and r.errno == errno.ENOEXEC: raise Broken("%s: an entry must be a program" % e)
+    return verdict(r, target, e)
+
+
+# ---- rule 5: a folder without an entry ------------------------------------------------------------------------
+def members(f):
+    """(A path, TARGET name) for each layout member of interface folder F: all but .aos, plus .aos/.aos as .aos."""
+    try: names = os.listdir(f)
+    except OSError as e: raise Broken("%s: cannot read: %s" % (f, e.strerror))
+    got = [(os.path.join(f, n), n) for n in names if n != ".aos"]
+    esc = os.path.join(f, ".aos", ".aos")
+    if a_stat(esc) is not None: got.append((esc, ".aos"))
+    return sorted(got, key=lambda m: m[1])
+
+
+def walk(f, b, seen, nodes, bad):
+    """Compare the layout under F with b (None: b is not a folder, only check F); list the nodes to judge after."""
+    for a, name in members(f):
+        st = a_stat(a)
+        if st is None: raise Broken("%s: went away while reading" % a)
+        bt = os.path.join(b, name) if b is not None else None
+        if stat.S_ISDIR(st.st_mode):
+            key = (st.st_dev, st.st_ino)
+            if key in seen: raise Broken("%s: link loop (a folder inside itself)" % a)
+            e = entry(a)
+            if e:                                              # only its entry, not compared (spec 4.4.3)
+                if bt is not None: nodes.append((e, None, bt))
+                continue
+            k = kind(bt) if bt is not None else None
+            if bt is not None and k != "d": bad.append("%s: %s" % (bt, MISSING if k is None else WANT_DIR))
+            walk(a, bt if k == "d" else None, seen | {key}, nodes, bad)
+        elif bt is not None:
+            k = kind(bt)
+            if k != "-": bad.append("%s: %s" % (bt, MISSING if k is None else WANT_FILE))
+            else: nodes.append((a, st, bt))
+
+
+def check(a, target):
+    """The answer for A and target: FIT / NOFIT; raises Broken for 2."""
+    st = a_stat(a)
+    if st is None: raise Broken("%s: no such interface" % a)
+    if not stat.S_ISDIR(st.st_mode): return judge_file(a, st, target, True)
+    e = entry(a)
+    if e: return judge_entry(e, target, True)
+    k, nodes, bad = kind(target), [], []
+    if k != "d": bad.append("%s: %s" % (target, MISSING if k is None else WANT_DIR))
+    walk(a, target if k == "d" else None, {(st.st_dev, st.st_ino)}, nodes, bad)
+    if bad:
+        for line in sorted(set(bad)): out(line)
+        return NOFIT
+    worst = FIT
+    for node, nst, bt in nodes:
+        r = judge_entry(node, bt, False) if nst is None else judge_file(node, nst, bt, False)
+        worst = max(worst, r)
+    return worst
+
+
+def main(argv):
+    usage = "usage: iface-check [--run=no] [--wait=SECONDS] [--with=PROGRAM] A TARGET"
+    args = []
+    while argv:
+        x = argv.pop(0)
+        if x in ("-h", "--help"): print(__doc__); return 0
+        if x == "--": args += argv; break
+        if x.startswith("--run=") and x[6:] in ("yes", "no"): Opts.run = x[6:] == "yes"
+        elif x.startswith("--wait="):
+            try: Opts.wait = float(x[7:])
+            except ValueError: Opts.wait = -1
+            if not Opts.wait > 0: print("%s: --wait wants seconds > 0 (%s)" % (PROG, usage), file=sys.stderr); return 2
+        elif x.startswith("--with=") and x[7:]: Opts.with_ = x[7:]
+        elif x.startswith("-") and x != "-": print("%s: unknown flag %s (%s)" % (PROG, x, usage), file=sys.stderr); return 2
+        else: args.append(x)
+    if len(args) != 2: print("%s: want A and TARGET (%s)" % (PROG, usage), file=sys.stderr); return 2
+    try: return check(*args)
+    except Broken as e: print("%s: %s" % (PROG, e), file=sys.stderr); return CANT
+    except KeyboardInterrupt: return 130
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

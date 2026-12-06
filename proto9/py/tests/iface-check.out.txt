@@ -1,0 +1,252 @@
+# rule 1: an executable file -- run  A TARGET
+$ iface-check /usr/bin/true o/D
+  -> 0
+$ iface-check /usr/bin/false o/D
+  o/D: does not fit /usr/bin/false (exit 1)
+  -> 1
+$ iface-check i/isdir o/D
+  -> 0
+$ iface-check i/isdir o/F
+  o/F: does not fit i/isdir (exit 1)
+  -> 1
+$ iface-check i/absent o/nothing
+  -> 0
+$ iface-check i/noint o/D
+  o/D: does not fit i/noint (cannot run: No such file or directory)
+  -> 1
+$ iface-check --wait=1 i/slow o/D
+  o/D: does not fit i/slow (timed out after 1s)
+  -> 1
+  ok: the slow checker was killed within the limit
+$ iface-check i/argv o/a b;$(touch PWNED)
+  -> 0
+  ok: target passed literally, nothing ran from it
+$ iface-check --run=no i/isdir o/D
+  iface-check: i/isdir: rule 1 runs it, and --run=no
+  -> 2
+## executable, but the system says it is not a program: on to rule 2
+$ iface-check i/xtext o/D
+  iface-check: i/xtext: readable, but no program for rule 2 (no #! line, no --with)
+  -> 2
+$ iface-check --with=i/prog2 i/xtext o/D
+  -> 0
+
+# rule 2: a readable file -- PROGRAM A TARGET
+$ iface-check i/rdir o/D
+  -> 0
+$ iface-check i/rdir o/F
+  o/F: does not fit i/rdir (exit 1)
+  -> 1
+$ iface-check i/text o/D
+  iface-check: i/text: readable, but no program for rule 2 (no #! line, no --with)
+  -> 2
+$ iface-check --with=i/prog2 i/text o/D
+  -> 0
+$ iface-check --with=i/prog2 i/text o/F
+  o/F: does not fit i/text (exit 1)
+  -> 1
+$ iface-check --with=/no/such/program i/text o/D
+  iface-check: --with=/no/such/program: cannot run: No such file or directory
+  -> 2
+$ iface-check --run=no i/rdir o/D
+  iface-check: i/rdir: rule 2 runs a program, and --run=no
+  -> 2
+
+# rule 3: writable only -- not implemented yet (2); nothing applies at all (2)
+$ iface-check i/wonly o/D
+  iface-check: i/wonly: rule 3 (a writable interface) is not implemented
+  -> 2
+$ iface-check i/fifo o/D
+  iface-check: i/fifo: rule 3 (a writable interface) is not implemented
+  -> 2
+$ iface-check i/none o/D
+  iface-check: i/none: no rule applies (not executable, not a readable file, not writable)
+  -> 2
+
+# rule 4: a folder with an entry -- only the entry runs
+$ iface-check i/E1 o/D
+  -> 0
+$ iface-check i/E1 o/F
+  o/F: does not fit i/E1/.aos/.iface (exit 1)
+  -> 1
+  ok: the entry got the target as its one argument
+$ iface-check i/E2 o/F
+  -> 0
+$ iface-check i/E3 o/D
+  iface-check: i/E3/.aos/.iface: an entry must be an executable file
+  -> 2
+  ok: .aos/.exec was not run
+$ iface-check i/E4 o/D
+  iface-check: i/E4/.aos/.iface: an entry must be an executable file
+  -> 2
+$ iface-check i/E5 o/D
+  iface-check: i/E5/.aos/.iface: an entry must be a program
+  -> 2
+$ iface-check i/E6 o/D
+  -> 0
+$ iface-check i/E7 o/D
+  iface-check: i/E7/.aos/.iface: broken link
+  -> 2
+$ iface-check --run=no i/E1 o/D
+  iface-check: i/E1/.aos/.iface: rule 4 runs the entry, and --run=no
+  -> 2
+
+# rule 5: a folder without an entry -- compare the layout, then judge each node
+$ iface-check i/L o/D
+  iface-check: warning: i/L/f: readable, but no program for rule 2 (no #! line, no --with), counted as fits
+  iface-check: warning: i/L/sub/g: readable, but no program for rule 2 (no #! line, no --with), counted as fits
+  -> 0
+$ iface-check i/Lm o/D
+  o/D/gone: missing
+  o/D/gonedir: missing
+  -> 1
+$ iface-check i/Lk o/D
+  o/D/f: is a file, want a folder
+  -> 1
+$ iface-check i/Lk2 o/D
+  o/D/sub: is a folder, want a file
+  -> 1
+$ iface-check i/Le o/D
+  -> 0
+$ iface-check i/Le o/F
+  o/F: is a file, want a folder
+  -> 1
+$ iface-check i/Le o/nothing
+  o/nothing: missing
+  -> 1
+## .aos: A's own is not layout; A/.aos/.aos/x stands for TARGET/.aos/x
+$ iface-check i/La o/D
+  iface-check: warning: i/La/.aos/.aos/x: readable, but no program for rule 2 (no #! line, no --with), counted as fits
+  -> 0
+$ iface-check i/La o/D
+  o/D/.aos/y: missing
+  -> 1
+## nodes are judged by rules 1-4, each against its TARGET node
+$ iface-check i/Ln o/D
+  o/D/sub/g: does not fit i/Ln/sub/g (exit 3)
+  -> 1
+  ok: each executable node ran once with its own target node
+$ iface-check i/Lr o/D
+  iface-check: warning: i/Lr/f: readable, but no program for rule 2 (no #! line, no --with), counted as fits
+  -> 0
+$ iface-check i/Lw o/D
+  iface-check: i/Lw/f: rule 3 (a writable interface) is not implemented
+  -> 2
+$ iface-check --wait=1 i/Lt o/D
+  o/D/f: does not fit i/Lt/f (timed out after 1s)
+  -> 1
+## a subfolder with an entry: only its entry runs, its insides are not compared
+$ iface-check i/Ls o/D
+  -> 0
+  ok: the subfolder's entry got TARGET/sub
+$ iface-check i/Ls2 o/D
+  iface-check: i/Ls2/sub/.aos/.iface: an entry must be an executable file
+  -> 2
+## links, loops, unreadable folders, A missing
+$ iface-check i/Lln o/D
+  -> 0
+$ iface-check i/Lln o/D
+  o/D/sub: is a folder, want a file
+  -> 1
+$ iface-check i/Lb o/D
+  iface-check: i/Lb/x: broken link
+  -> 2
+$ iface-check i/Lloop o/D
+  iface-check: i/Lloop/a/up: link loop (a folder inside itself)
+  -> 2
+$ iface-check i/Ld o/D
+  o/D/dead: missing
+  -> 1
+$ iface-check i/Lu o/D
+  iface-check: i/Lu/sub/.aos/.iface: Permission denied
+  -> 2
+$ iface-check i/no-such o/D
+  iface-check: i/no-such: no such interface
+  -> 2
+$ iface-check i/Self i/Self
+  -> 0
+  ok: the node ran once, with itself as target
+## --run=no: compare layouts only, run and write nothing
+$ iface-check --run=no i/Ln o/D
+  iface-check: warning: i/Ln/f: skipped (rule 1 runs it, --run=no), counted as fits
+  iface-check: warning: i/Ln/sub/g: skipped (rule 1 runs it, --run=no), counted as fits
+  -> 0
+$ iface-check --run=no i/Lw o/D
+  iface-check: warning: i/Lw/f: skipped (rule 3 writes into it, --run=no), counted as fits
+  -> 0
+$ iface-check --run=no i/Lm o/D
+  o/D/gone: missing
+  o/D/gonedir: missing
+  -> 1
+  ok: nothing ran
+
+# aos's own interface files (rule 1: a #! line to schema-check, then JSON), read in place
+$ iface-check MOD/kernel-demo o/K
+  -> 0
+$ iface-check MOD/kernel-demo o/Kbad
+  o/Kbad/exec: mode is -rw-r--r--, want aaaxaaaaaa
+  o/Kbad/procs/junk: is a file, want a folder
+  o/Kbad/procs_ctl: missing
+  o/Kbad: does not fit MOD/kernel-demo (exit 1)
+  -> 1
+$ iface-check MOD/proc-demo o/K/procs/a
+  -> 0
+$ iface-check MOD/proc-demo o/K
+  o/K/.aos: missing
+  o/K: does not fit MOD/proc-demo (exit 1)
+  -> 1
+$ iface-check MOD/agent-src-demo o/S
+  -> 0
+$ iface-check MOD/agent-src-demo o/K
+  o/K/.aos: missing
+  o/K/llm: missing
+  o/K/prompts: missing
+  o/K/tools: missing
+  o/K: does not fit MOD/agent-src-demo (exit 1)
+  -> 1
+$ iface-check MOD/kernel-ns o/K
+  o/K/ns: missing
+  o/K: does not fit MOD/kernel-ns (exit 1)
+  -> 1
+## the same file without x: rule 2 with its #! line, same answers
+$ iface-check i/proc-demo-r o/K/procs/a
+  -> 0
+$ iface-check i/proc-demo-r o/K
+  o/K/.aos: missing
+  o/K: does not fit i/proc-demo-r (exit 1)
+  -> 1
+$ iface-check i/kernel-demo-r o/K
+  -> 0
+$ iface-check i/kernel-demo-r o/Kbad
+  o/Kbad/exec: mode is -rw-r--r--, want aaaxaaaaaa
+  o/Kbad/procs/junk: is a file, want a folder
+  o/Kbad/procs_ctl: missing
+  o/Kbad: does not fit i/kernel-demo-r (exit 1)
+  -> 1
+$ iface-check --with=schema-check i/proc-demo-r o/K/procs/a
+  -> 0
+## a folder interface whose leaves are those files
+$ iface-check i/KF o/K
+  -> 0
+$ iface-check i/KF o/Kbad
+  o/Kbad/procs_ctl: missing
+  -> 1
+
+# bad usage (want 2)
+$ iface-check 
+  iface-check: want A and TARGET (usage: iface-check [--run=no] [--wait=SECONDS] [--with=PROGRAM] A TARGET)
+  -> 2
+$ iface-check i/isdir
+  iface-check: want A and TARGET (usage: iface-check [--run=no] [--wait=SECONDS] [--with=PROGRAM] A TARGET)
+  -> 2
+$ iface-check --frob i/isdir o/D
+  iface-check: unknown flag --frob (usage: iface-check [--run=no] [--wait=SECONDS] [--with=PROGRAM] A TARGET)
+  -> 2
+$ iface-check --wait=0 i/isdir o/D
+  iface-check: --wait wants seconds > 0 (usage: iface-check [--run=no] [--wait=SECONDS] [--with=PROGRAM] A TARGET)
+  -> 2
+$ iface-check --run=maybe i/isdir o/D
+  iface-check: unknown flag --run=maybe (usage: iface-check [--run=no] [--wait=SECONDS] [--with=PROGRAM] A TARGET)
+  -> 2
+
+83 as wanted, 0 not
