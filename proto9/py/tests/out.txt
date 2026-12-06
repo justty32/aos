@@ -43,7 +43,7 @@ $ M/agent-demo alice
   alice/state: missing
   -> 1
 $ M/agent-demo K/procs/sleep
-  K/procs/sleep/.aos/.meta: missing
+  K/procs/sleep/.aos/.exec: missing
   K/procs/sleep/ask: missing
   K/procs/sleep/llm: missing
   K/procs/sleep/prompts: missing
@@ -85,6 +85,19 @@ $ K/procs/alice/ask 'LLMFAIL x'   (the model fails: no answer)
 $ K/procs_ctl frob
   usage: procs_ctl kill <name> | procs_ctl add <name> <abs path> [stop|kill|tree|tree=<cgroup>|none ...]
   -> 2
+## aos-call on a folder runs only its .aos/.exec, which must be an executable file (else 126)
+$ aos-call F a b   (F/.aos/.exec, argv[0] names the folder)
+  entry: F a b
+  -> 0
+$ aos-call Fnone   (no .aos/.exec)
+  aos-call: Fnone: a folder without its entry Fnone/.aos/.exec
+  -> 126
+$ aos-call Fnox   (.aos/.exec not executable)
+  aos-call: Fnox/.aos/.exec: not an executable file; a folder's entry must be one
+  -> 126
+$ aos-call Fdir   (.aos/.exec is a folder: not looked into)
+  aos-call: Fdir/.aos/.exec: not an executable file; a folder's entry must be one
+  -> 126
 
 # 4. test and release: alice and K fit (want 0); a plain sleep stays proc-demo only (want 1)
 $ M/proc-test K/procs/alice
@@ -293,4 +306,4 @@ $ test ! -e K   (the kernel took its folder down)
   agent[PID] T ctl stop
   agent[PID] T stopped (ctl stop)
 
-93 as wanted, 0 not
+97 as wanted, 0 not

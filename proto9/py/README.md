@@ -2,7 +2,7 @@ proto9 的乾淨實作（Python）：照 `experiments/iface-modules-1205/` 的 9
 
 # proto9/py：照介面重寫的實作（demo → 測試版 → 正式版）
 
-**結論：demo 4 塊都合；跑起來的 alice 也合測試版 proc-test、agent-test，與瘦身後的正式版 proc-release、agent-release；kernel 合 kernel-release。** 使用者 12-05 把 `state` 該有哪幾行（題 6）、kernel 的 `ns`（題 7）、`.aos/decl` 的格式（題 8）都改成 DLC，正式版瘦身後程式不用動。一個 kernel（起、看名冊、kill）、一支 agent 程式、一個 agent 原始碼夾範例 `alice/`。`tests/run.sh` 93 項照預期（12-05 傍晚加 DLC 4 項；12-05 晚加正式版 3 項；深夜加 obey 33 項；傍晚加「沒有可寫 cgroup」17 項、`--obey=` 錯字回 125 加 3 項）（`tests/out.txt`）；kill 後那格當場不見；跑完沒有殘留行程、cgroup、暫存夾。模型是假的（`fake-llm`），不連網。
+**結論：demo 4 塊都合；跑起來的 alice 也合測試版 proc-test、agent-test，與瘦身後的正式版 proc-release、agent-release；kernel 合 kernel-release。** 使用者 12-05 把 `state` 該有哪幾行（題 6）、kernel 的 `ns`（題 7）、`.aos/decl` 的格式（題 8）都改成 DLC，正式版瘦身後程式不用動。一個 kernel（起、看名冊、kill）、一支 agent 程式、一個 agent 原始碼夾範例 `alice/`。`tests/run.sh` 97 項照預期（12-05 傍晚加 DLC 4 項；12-05 晚加正式版 3 項；深夜加 obey 33 項；傍晚加「沒有可寫 cgroup」17 項、`--obey=` 錯字回 125 加 3 項；12-06 入口改名加 `aos-call` 認 `.aos/.exec` 4 項）（`tests/out.txt`）；kill 後那格當場不見；跑完沒有殘留行程、cgroup、暫存夾。模型是假的（`fake-llm`），不連網。
 
 測試版只在 agent 加了一樣東西：**`P/ctl <字>`**。alice 只認一個字 `stop`（做完手上這一步就結束，退 0）；不認得的字退 2、stderr 印一行（題 5＝a）。認哪些字寫在 `agent` 的 `CTL` 表，要加減改那一行附近就好。kernel、`state`、`.aos/decl` 都沒改。
 
@@ -49,12 +49,12 @@ py/
 ├── aos-kernel     kernel：exec、procs/、procs_ctl（kill、add）、ns（空的）；每隻放進自己的 cgroup，kill 連它起的一起收；名冊每格記 obey
 ├── aos_kernel_lib.py  aos-kernel 不帶狀態的那半（.aos/proc、cgroup、obey 的字、請 add 進來的 kernel 清名冊）；為了單檔三百行內拆出來，不是程式
 ├── aos-kclient    K/exec 與 K/procs_ctl 背後的程式（kernel 抄兩份唯讀的擺進 K）
-├── aos-call       call 的分派：普通執行檔直接跑；資料夾跑它的 .aos/.meta/call
-├── agent          agent 程式（原始碼夾的 .aos/.meta/call 連到這）：11-06 的 agent(llm, prompts, tools) 迴圈
+├── aos-call       call 的分派：普通執行檔直接跑；資料夾跑它的 .aos/.exec（必須是可執行檔，不是就退 126）
+├── agent          agent 程式（原始碼夾的 .aos/.exec 連到這）：11-06 的 agent(llm, prompts, tools) 迴圈
 ├── agent-client   跑起來那隻的 say、ask、prompts、ctl（同一支，看叫的名字）
 ├── fake-llm       假模型：「use 工具 參數」就叫工具，「LLMFAIL」就失敗，其餘回 answer to: …
 ├── schema-check   aos 介面檔背後的程式：介面檔第一行 #! 指向它，`介面檔 物件` 就是 `schema-check 介面檔 物件`；0 合、1 不合（一行一個「完整路徑: 原因」）、2 用錯或介面寫壞
-├── alice/         原始碼夾範例：.aos/.meta/call -> ../../../agent、llm -> ../fake-llm、prompts/、tools/（echo、upper、slow）、.aos/decl
+├── alice/         原始碼夾範例：.aos/.exec -> ../../agent、llm -> ../fake-llm、prompts/、tools/（echo、upper、slow）、.aos/decl
 └── tests/         run.sh（一鍵驗收）、out.txt（上一次的結果）；schema-check.sh 與 schema-check.out.txt（schema-check 自己的測試）；aos-home.sh（測試用：在暫存夾做一個 AOS_HOME）
 ```
 
@@ -69,7 +69,9 @@ py/
 - 現在先放這裡，還沒裝進真的 `$AOS_HOME/bin/py/`（使用者第 75 段第 3 題甲）。要在自己的殼裡直接執行介面檔，先做一個暫存的 AOS_HOME：`. tests/aos-home.sh ~/.aos/scratch/my-home`。
 - 測試：`tests/schema-check.sh > tests/schema-check.out.txt 2>&1`，33 項。
 
-跑起來那隻的夾 `P`＝kernel 開的格 `K/procs/<名>`：`.aos/proc`（kernel 擺的）、`llm`、`tools`、`.aos/decl`（連回原始碼夾）、`prompts`、`say`、`ask`、`ctl`、`.aos/.meta/call -> ../../ask`、`state`、`.agent.sock`（say／ask／ctl 找它用的，實作不是介面）。`say` 最後擺：在＝準備好了。
+跑起來那隻的夾 `P`＝kernel 開的格 `K/procs/<名>`：`.aos/proc`（kernel 擺的）、`llm`、`tools`、`.aos/decl`（連回原始碼夾）、`prompts`、`say`、`ask`、`ctl`、`.aos/.exec -> ../ask`、`state`、`.agent.sock`（say／ask／ctl 找它用的，實作不是介面）。`say` 最後擺：在＝準備好了。
+
+**資料夾的入口 `.aos/.exec`（12-06，[spec/iface.md](../spec/iface.md) §5）**：執行一個資料夾＝執行它的 `.aos/.exec`，必須是可執行檔；不在、不可執行、是資料夾都退 126，不往裡面再找一層。入口在哪，每支程式只寫在一處：`aos-call` 的 `entry()`，`agent`、`agent-client`（與 `try-1205/fsm-agent`）的常數 `TAIL`；以後入口規則要改（使用者預告 `.meta` 會重排），改那一處就好。
 
 ## 從舊實驗搬了什麼
 

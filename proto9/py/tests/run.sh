@@ -60,6 +60,15 @@ check "K/procs/alice/ask 'use upper abc'" 0 "$K/procs/alice/ask" "use upper abc"
 check "aos-call K/procs/alice hi   (calling a running agent = ask)" 0 ./aos-call "$K/procs/alice" hi
 check "K/procs/alice/ask 'LLMFAIL x'   (the model fails: no answer)" 1 "$K/procs/alice/ask" "LLMFAIL x"
 check "K/procs_ctl frob" 2 "$K/procs_ctl" frob
+echo "## aos-call on a folder runs only its .aos/.exec, which must be an executable file (else 126)"
+mkdir -p "$W/F/.aos"; printf '#!/bin/sh\necho "entry: $(basename "$(dirname "$(dirname "$0")")") $*"\n' > "$W/F/.aos/.exec"; chmod 755 "$W/F/.aos/.exec"
+check "aos-call F a b   (F/.aos/.exec, argv[0] names the folder)" 0 ./aos-call "$W/F" a b
+mkdir -p "$W/Fnone"
+check "aos-call Fnone   (no .aos/.exec)" 126 ./aos-call "$W/Fnone"
+cp -a "$W/F" "$W/Fnox"; chmod 644 "$W/Fnox/.aos/.exec"
+check "aos-call Fnox   (.aos/.exec not executable)" 126 ./aos-call "$W/Fnox"
+mkdir -p "$W/Fdir/.aos/.exec/.aos"; cp -a "$W/F/.aos/.exec" "$W/Fdir/.aos/.exec/.aos/.exec"
+check "aos-call Fdir   (.aos/.exec is a folder: not looked into)" 126 ./aos-call "$W/Fdir"
 
 echo; echo "# 4. test and release: alice and K fit (want 0); a plain sleep stays proc-demo only (want 1)"
 fits "$K/procs/alice" proc-test 0

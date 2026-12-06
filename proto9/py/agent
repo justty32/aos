@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-# agent: the entry of an agent source folder (S/.aos/.meta/call links here) -- runs the user's 11-06 `func agent(llm, prompts, tools)` loop in the slot its kernel opened.
-"""usage: K/exec S       (S = an agent source folder: .aos/.meta/call -> this, llm, prompts/, tools/)
+# agent: the entry of an agent source folder (S/.aos/.exec links here) -- runs the user's 11-06 `func agent(llm, prompts, tools)` loop in the slot its kernel opened.
+"""usage: K/exec S       (S = an agent source folder: .aos/.exec -> this, llm, prompts/, tools/)
 Runs until killed (SIGTERM: exit 143). Started by a kernel only: P = $AOS_SELF, the slot K/procs/<name>.
 P gets: llm, tools, .aos/decl (links to S's, when S has them), prompts (prints the conversation), say, ask, ctl,
-.aos/.meta/call (-> ../../ask), state ("name: value" lines) and .agent.sock (how say/ask/ctl reach me; not interface).
+.aos/.exec (-> ../ask), state ("name: value" lines) and .agent.sock (how say/ask/ctl reach me; not interface).
 ctl words: see CTL below; an unknown word = exit 2. stop: finish the step in hand, then exit 0.
 say is placed last: say there = ready. Log lines go to stderr: "agent[PID] <seconds> <event>".
 """
@@ -11,7 +11,7 @@ import collections, json, os, signal, socket, subprocess, sys, threading, time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 CALL, CLIENT = f"{HERE}/aos-call", f"{HERE}/agent-client"
-TAIL = "/.aos/.meta/call"
+TAIL = "/.aos/.exec"                           # a folder's entry = folder + TAIL; the one place that knows it
 PID = os.getpid()
 child = None                                   # the tool or llm I am waiting for right now
 CTL = {"stop": "finish the step in hand, then end (exit 0)"}   # the words P/ctl knows; change here
@@ -172,8 +172,8 @@ def main():
         for m in ("llm", "tools", ".aos/decl"):
             if os.path.lexists(f"{S}/{m}"):
                 link(f"{S}/{m}", f"{P}/{m}")
-        os.makedirs(f"{P}/.aos/.meta", exist_ok=True)
-        link("../../ask", f"{P}/.aos/.meta/call")
+        os.makedirs(os.path.dirname(P + TAIL), exist_ok=True)
+        link(os.path.relpath(f"{P}/ask", os.path.dirname(P + TAIL)), P + TAIL)
         a.state("idle")
         s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         cwd = os.getcwd()

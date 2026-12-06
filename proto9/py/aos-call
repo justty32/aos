@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
-# aos-call: call one thing -- a plain executable file is exec'd; a folder runs only its .aos/.meta/call; nothing else can be called.
+# aos-call: call one thing -- a plain executable file is exec'd; a folder runs only its .aos/.exec; nothing else can be called.
 """usage: aos-call <target> [args...]
 
 - No slash in target: look it up in PATH (like the shell); with a slash: a path (from the cwd).
 - A plain executable file: exec it (same PID), args passed as they are.
-- A folder: only <target>/.aos/.meta/call (program, script or link); its argv[0] is
-  "<target>/.aos/.meta/call", so it knows its folder. The cwd stays. If the entry is a folder
-  again, look one level more (at most 8).
-- Exit code: the target's own; 126 = found but cannot be called (no entry, not executable, not a
-  plain file, unknown format); 127 = not found; 2 = usage. stdin/stdout/stderr are the caller's.
+- A folder: only <target>/.aos/.exec, which must be an executable file (program, script or a link
+  to one); its argv[0] is "<target>/.aos/.exec", so it knows its folder. The cwd stays.
+- Exit code: the target's own; 126 = found but cannot be called (no entry, entry not an executable
+  file, not a plain file, unknown format); 127 = not found; 2 = usage. stdin/stdout/stderr are the caller's.
 - Reads no aos format, guesses no main or run.sh, finds no interpreter for a file without #!.
 """
 import os, shutil, stat, sys
@@ -17,6 +16,11 @@ import os, shutil, stat, sys
 def fail(code, msg):
     print(f"aos-call: {msg}", file=sys.stderr)
     sys.exit(code)
+
+
+def entry(folder):
+    """where a folder's entry is: the one place that knows it."""
+    return os.path.join(folder, ".aos/.exec")
 
 
 def main():
@@ -28,28 +32,31 @@ def main():
         if not found:
             fail(127, f"{t}: not found in PATH")
         t = found
-    for _ in range(8):
+    try:
+        st = os.stat(t)                        # follow links to the end first
+    except FileNotFoundError:
+        fail(127, f"{t}: not found")
+    except OSError as e:
+        fail(126, f"{t}: {e.strerror}")
+    if stat.S_ISDIR(st.st_mode):
+        e = entry(t)
         try:
-            st = os.stat(t)                    # follow links to the end first
+            st = os.stat(e)
         except FileNotFoundError:
-            fail(127, f"{t}: not found")
-        except OSError as e:
-            fail(126, f"{t}: {e.strerror}")
-        if stat.S_ISDIR(st.st_mode):
-            entry = os.path.join(t, ".aos/.meta/call")
-            if not os.path.exists(entry):
-                fail(126, f"{t}: a folder without .aos/.meta/call")
-            t = entry
-            continue
-        if not stat.S_ISREG(st.st_mode):
-            fail(126, f"{t}: neither a plain file nor a folder; cannot be called in this version")
-        if not os.access(t, os.X_OK):
-            fail(126, f"{t}: not executable")
-        try:
-            os.execv(t, [t] + args)
-        except OSError as e:
-            fail(126, f"{t}: exec failed ({e.strerror})")
-    fail(126, "entries nested more than 8 levels")
+            fail(126, f"{t}: a folder without its entry {e}")
+        except OSError as err:
+            fail(126, f"{e}: {err.strerror}")
+        if not stat.S_ISREG(st.st_mode) or not os.access(e, os.X_OK):
+            fail(126, f"{e}: not an executable file; a folder's entry must be one")
+        t = e
+    elif not stat.S_ISREG(st.st_mode):
+        fail(126, f"{t}: neither a plain file nor a folder; cannot be called in this version")
+    elif not os.access(t, os.X_OK):
+        fail(126, f"{t}: not executable")
+    try:
+        os.execv(t, [t] + args)
+    except OSError as e:
+        fail(126, f"{t}: exec failed ({e.strerror})")
 
 
 main()
