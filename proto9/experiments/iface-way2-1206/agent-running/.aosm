@@ -1,0 +1,3 @@
+{
+  "description": "【草稿・等使用者改】跑起來的 agent 那個夾（kernel 開的格 K/procs/<名>）該長怎樣。照 proto9/py/alice 起起來的那一格擬的。用法：target 是一個跑起來的 agent 的夾。這個夾裡每個名字＝target 也要有、而且檔對檔、夾對夾；沒有執行權限的檔只是描述（寫給 AI 和人讀），只有 state 是一支會被執行的檢查腳本。佈局寫不出來、只能寫在這裡的要求：target 被執行時要跑得起來（要有 .aos/.exec，執行它＝ask）；say、ask、ctl、prompts 要能執行。"
+}

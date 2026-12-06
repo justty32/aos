@@ -1,0 +1,14 @@
+#!/bin/sh
+# state 葉子的檢查腳本（方式 1）：target 的 state 要是能讀的檔，一行一個「名: 值」，至少有 aos_name 與 aos_pid（數字）。
+# 用法：state <target 的 state>；0＝符合，1＝不合（stdout 一行一個原因）。
+t="$1"
+if [ ! -e "$t" ]; then echo "$t: missing"; exit 1; fi
+if [ -d "$t" ]; then echo "$t: is a folder, want a file"; exit 1; fi
+if [ ! -f "$t" ]; then echo "$t: not a regular file"; exit 1; fi
+if [ ! -r "$t" ]; then echo "$t: cannot read"; exit 1; fi
+bad=$(grep -v -n -E '^[^:[:space:]][^:]*: ' "$t" | grep -v -E '^[0-9]+:$' | head -1)
+if [ -n "$bad" ]; then echo "$t: line ${bad%%:*} is not \"name: value\""; exit 1; fi
+ok=0
+grep -q -E '^aos_name: .+' "$t" || { echo "$t: no aos_name line"; ok=1; }
+grep -q -E '^aos_pid: [0-9]+$' "$t" || { echo "$t: no aos_pid line with a number"; ok=1; }
+exit $ok

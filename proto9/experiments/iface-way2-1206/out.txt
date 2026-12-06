@@ -1,0 +1,88 @@
+# 0. start: kernel K, K/exec sleep 60, K/exec alice (proto9/py/alice)
+$ find P   (P = K/procs/alice, the running agent's folder)
+  srwxr-xr-x .agent.sock
+  drwxr-xr-x .aos
+  lrwxrwxrwx .aos/decl -> py/alice/.aos/decl
+  lrwxrwxrwx .aos/.exec -> ../ask
+  lrwxrwxrwx .aos/proc -> /proc/<PID>
+  lrwxrwxrwx ask -> py/agent-client
+  lrwxrwxrwx ctl -> py/agent-client
+  lrwxrwxrwx llm -> py/alice/llm
+  lrwxrwxrwx prompts -> py/agent-client
+  lrwxrwxrwx say -> py/agent-client
+  -rw-r--r-- state
+  lrwxrwxrwx tools -> py/alice/tools
+$ cat K/procs/alice/state
+  aos_name: alice
+  aos_pid: <PID>
+  stage: idle
+  queue: 0
+  -> 0
+
+# 1. iface-ls: how the draft is read (runs nothing)
+$ py/iface-ls agent-running
+  interface agent-running, against a target T:
+  .                     folder    rule 5: every member below must be in T, same kind; then each node is judged
+  .aosm                 aosm      not layout; description: "【草稿・等使用者改】跑起來的 agent 那個夾（kernel 開的格 K/procs/<名>）該長怎樣。照 proto9/py/alice 起起來的那一格擬的。用法：target 是一個跑起來的 agent 的夾。這個夾裡每個名字＝target 也要有、而且檔對檔、夾對夾；沒有執行權限的檔只是描述（寫給 AI 和人讀），只有 state 是一支會被執行的檢查腳本。佈局寫不出來、只能寫在這裡的要求：target 被執行時要跑得起來（要有 .aos/.exec，執行它＝ask）；say、ask、ctl、prompts 要能執行。"
+  .aos/                 skip      A's own .aos: not layout
+  .aos/.aos/            folder    T/.aos must be a folder; its members below
+  .aos/.aos/decl        text      T/.aos/decl must be a file; a description, never run: no x bit; counted as fitting (chmod +x to make it a checker)
+  .aos/.aos/proc/       folder    T/.aos/proc must be a folder; its members below
+  .aos/.aos/proc/.aosm  aosm      not layout; description: "target 的 .aos/proc：kernel 擺的，連到 /proc/<PID>，所以是資料夾。連結斷了＝那隻已經不在，算缺。"
+  ask                   text      T/ask must be a file; a description, never run: no x bit; counted as fitting (chmod +x to make it a checker)
+  ctl                   text      T/ctl must be a file; a description, never run: no x bit; counted as fitting (chmod +x to make it a checker)
+  llm                   text      T/llm must be a file; a description, never run: no x bit; counted as fitting (chmod +x to make it a checker)
+  prompts               text      T/prompts must be a file; a description, never run: no x bit; counted as fitting (chmod +x to make it a checker)
+  say                   text      T/say must be a file; a description, never run: no x bit; counted as fitting (chmod +x to make it a checker)
+  state                 check     T/state must be a file; WILL BE RUN: state T/state (executable: a checker, rule 1)
+  tools/                folder    T/tools must be a folder; its members below
+  tools/.aosm           aosm      not layout; description: "這隻 agent 能用的工具，一個工具一個檔（從原始碼夾帶過來，通常是連結）。裡面有哪些工具不限；每個工具要能執行。"
+  -> 0
+
+# 2. iface-check: the real running agent fits; other things do not
+$ py/iface-check agent-running K/procs/alice
+  -> 0
+$ py/iface-check --run=no agent-running K/procs/alice
+  iface-check: warning: agent-running/state: skipped (rule 1 runs it, --run=no), counted as fits
+  -> 0
+$ py/iface-check agent-running K/procs/sleep
+  K/procs/sleep/.aos/decl: missing
+  K/procs/sleep/ask: missing
+  K/procs/sleep/ctl: missing
+  K/procs/sleep/llm: missing
+  K/procs/sleep/prompts: missing
+  K/procs/sleep/say: missing
+  K/procs/sleep/state: missing
+  K/procs/sleep/tools: missing
+  -> 1
+$ py/iface-check agent-running py/alice
+  py/alice/.aos/proc: missing
+  py/alice/ask: missing
+  py/alice/ctl: missing
+  py/alice/prompts: is a folder, want a file
+  py/alice/say: missing
+  py/alice/state: missing
+  -> 1
+
+# 3. the state checker alone (rule 1): a state without aos_pid, a folder
+$ agent-running/state state-no-pid
+  state-no-pid: no aos_pid line with a number
+  -> 1
+$ agent-running/state state-dir
+  state-dir: is a folder, want a file
+  -> 1
+
+# 4. trap: a checker that lost its x bit quietly becomes a description
+$ py/iface-check agent-running fake
+  fake/state: line 1 is not "name: value"
+  fake/state: does not fit agent-running/state (exit 1)
+  -> 1
+$ py/iface-check copy/agent-running fake
+  -> 0
+$ sh -c 'py/iface-ls' 'copy/agent-running' | grep '^state'
+  state                 text      T/state must be a file; a description, never run: no x bit (it starts with #!, but without x that does not count); counted as fitting (chmod +x to make it a checker)
+  -> 0
+
+# 5. stop
+$ K/procs/alice/ctl stop
+  -> 0

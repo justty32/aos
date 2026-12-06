@@ -1,0 +1,4 @@
+.aos/decl：這隻 agent 的宣告，像一份 .h 檔（從原始碼夾連過來）。
+
+- 要能讀。
+- 內容是一份 JSON 物件；有哪些鍵還沒定（alice 的是 name、description）。
