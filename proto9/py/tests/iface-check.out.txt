@@ -52,16 +52,40 @@ $ iface-check --run=no i/rdir o/D
   iface-check: i/rdir: rule 2 runs a program, and --run=no
   -> 2
 
-# rule 3: writable only -- not implemented yet (2); nothing applies at all (2)
-$ iface-check i/wonly o/D
-  iface-check: i/wonly: rule 3 (a writable interface) is not implemented
+# rule 3: writable only -- append "TARGET RESULT" to A, wait for one line at RESULT (0 fits)
+$ iface-check i/q3 o/D
+  -> 0
+  ok: the line was TARGET and a reply path in TMPDIR
+$ iface-check i/q3 o/F
+  o/F: does not fit i/q3 (answered '1')
+  -> 1
+$ iface-check i/q3 o/a b
+  -> 0
+  ok: a target with a blank went in whole
+$ iface-check i/q3 o/D
+x
+  iface-check: 'o/D\nx': a target with a newline cannot go into rule 3's one line
   -> 2
+  ok: nothing was written for it
+$ iface-check --wait=1 i/q3mute o/D
+  iface-check: i/q3mute: no answer at tmp/iface-check-XXXXXXXX/result within 1s
+  -> 2
+  ok: gave up within the limit
 $ iface-check i/fifo o/D
-  iface-check: i/fifo: rule 3 (a writable interface) is not implemented
+  iface-check: i/fifo: cannot write rule 3's line: nobody is reading it
+  -> 2
+  ok: no reader is known at once
+$ iface-check --wait=1 i/wonly o/D
+  iface-check: i/wonly: no answer at tmp/iface-check-XXXXXXXX/result within 1s
+  -> 2
+  ok: appended, not truncated
+$ iface-check --run=no i/q3 o/D
+  iface-check: i/q3: rule 3 writes into it, and --run=no
   -> 2
 $ iface-check i/none o/D
   iface-check: i/none: no rule applies (not executable, not a readable file, not writable)
   -> 2
+  ok: every reply path was cleaned up
 
 # rule 4: a folder with an entry -- only the entry runs
 $ iface-check i/E1 o/D
@@ -129,9 +153,15 @@ $ iface-check i/Ln o/D
 $ iface-check i/Lr o/D
   iface-check: warning: i/Lr/f: readable, but no program for rule 2 (no #! line, no --with), counted as fits
   -> 0
-$ iface-check i/Lw o/D
-  iface-check: i/Lw/f: rule 3 (a writable interface) is not implemented
+$ iface-check --wait=1 i/Lw o/D
+  iface-check: i/Lw/f: no answer at tmp/iface-check-XXXXXXXX/result within 1s
   -> 2
+$ iface-check i/L3 o/D
+  o/D/f: does not fit i/L3/f (answered '1')
+  -> 1
+$ iface-check i/L3b o/D
+  o/D/sub/g: does not fit i/L3b/sub/g (answered '1')
+  -> 1
 $ iface-check --wait=1 i/Lt o/D
   o/D/f: does not fit i/Lt/f (timed out after 1s)
   -> 1
@@ -249,4 +279,4 @@ $ iface-check --run=maybe i/isdir o/D
   iface-check: unknown flag --run=maybe (usage: iface-check [--run=no] [--wait=SECONDS] [--with=PROGRAM] A TARGET)
   -> 2
 
-83 as wanted, 0 not
+98 as wanted, 0 not

@@ -1,17 +1,18 @@
 #!/bin/bash
-# iface-check.sh: test proto9/py/iface-check (rules 1, 2, 4, 5 of aos interface rules v0.1, the edge cases, --run/--wait/--with) on scratch objects, plus aos's own interface files as rule 1 cases. usage: tests/iface-check.sh > tests/iface-check.out.txt 2>&1
+# iface-check.sh: test proto9/py/iface-check (rules 1-5 of aos interface rules v0.1, the edge cases, --run/--wait/--with) on scratch objects, plus aos's own interface files as rule 1 cases. usage: tests/iface-check.sh > tests/iface-check.out.txt 2>&1
 cd "$(dirname "$0")/.." || exit 2
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
 export PYTHONDONTWRITEBYTECODE=1
 umask 022
 PY=$PWD; IC=$PY/iface-check; MOD=$(cd ../experiments/iface-modules-1205/iface && pwd)
-mkdir -p "$HOME/.aos/scratch/v01-ifcheck-1206"
-W=$(mktemp -d "$HOME/.aos/scratch/v01-ifcheck-1206/ic-XXXXXX") || exit 2
-trap 'chmod -R u+rwX "$W" 2>/dev/null; rm -rf "$W"' EXIT
+mkdir -p "$HOME/.aos/scratch/v01-rule3-1206"
+W=$(mktemp -d "$HOME/.aos/scratch/v01-rule3-1206/ic-XXXXXX") || exit 2
+PIDS=                                                        # background procs this test started: only these get killed
+trap 'for p in $PIDS; do kill "$p" 2>/dev/null; done; chmod -R u+rwX "$W" 2>/dev/null; rm -rf "$W"' EXIT
 . tests/aos-home.sh "$W/home" || exit 2                     # a scratch AOS_HOME: the interface files' #! line finds schema-check there
 cd "$W" || exit 2                                            # paths below are relative to the scratch folder
 ok=0; no=0
-show() { sed "s|$W/||g; s|$PY/||g; s|$MOD/|MOD/|g"; }
+show() { sed "s|$W/||g; s|$PY/||g; s|$MOD/|MOD/|g; s|iface-check-[A-Za-z0-9_]\{8\}/|iface-check-XXXXXXXX/|g"; }
 t() {  # t <wanted exit> <args to iface-check...>
   local want=$1 out e; shift; out=$("$IC" "$@" 2>&1); e=$?
   echo "\$ iface-check $*" | show; [ -n "$out" ] && printf '%s\n' "$out" | show | sed 's/^/  /'
@@ -22,7 +23,8 @@ sh_() { printf '#!/bin/sh\n%s\n' "$2" > "$1"; chmod 755 "$1"; }   # sh_ <file> <
 L=$W/log                                                     # checkers that log what they were run with
 logger() { sh_ "$1" "echo \"\$0 \$1\" >> '$L'; ${2:-exit 0}"; }
 
-mkdir -p i o                                                  # i: interfaces, o: targets
+mkdir -p i o tmp                                              # i: interfaces, o: targets
+export TMPDIR=$W/tmp                                         # rule 3 makes its reply path here; it must be left empty
 mkdir -p o/D/sub o/D/.aos; : > o/D/f; : > o/D/sub/g; : > o/D/.aos/x; : > o/D/extra; : > o/F
 ln -s /nonexistent-$$ o/D/dead
 sh_ i/isdir 'test -d "$1"'
@@ -61,10 +63,30 @@ t 1 --with=i/prog2 i/text o/F
 t 2 --with=/no/such/program i/text o/D
 t 2 --run=no i/rdir o/D
 
-echo; echo "# rule 3: writable only -- not implemented yet (2); nothing applies at all (2)"
-t 2 i/wonly o/D
-t 2 i/fifo o/D
-t 2 i/none o/D
+echo; echo "# rule 3: writable only -- append \"TARGET RESULT\" to A, wait for one line at RESULT (0 fits)"
+DEMO=$PY/tests/iface-check-fifo-demo; RL=$W/rlog
+serve() {  # serve <fifo> [mode]: start the demo other end in the background, wait until it is reading
+  rm -f "$W/ready"; "$DEMO" "$1" "$W/ready" "$RL" "${2:-dir}" & PIDS="$PIDS $!"
+  for _ in $(seq 50); do [ -e "$W/ready" ] && return 0; sleep 0.1; done; echo "  the demo did not start"; return 1
+}
+mkdir -p "o/a b"; serve i/q3
+t 0 i/q3 o/D
+yes_ "the line was TARGET and a reply path in TMPDIR" "tail -n1 '$RL' | grep -qx 'o/D $W/tmp/iface-check-[^ /]*/result'"
+t 1 i/q3 o/F
+t 0 i/q3 "o/a b"                                              # a blank in TARGET is fine: split at the last blank
+yes_ "a target with a blank went in whole" "tail -n1 '$RL' | grep -q '^o/a b $W/tmp/'"
+n=$(wc -l < "$RL"); t 2 i/q3 "$(printf 'o/D\nx')"            # a newline in TARGET: refused, nothing written
+yes_ "nothing was written for it" "[ \"\$(wc -l < '$RL')\" = $n ]"
+mkfifo i/q3mute; serve i/q3mute mute
+s=$SECONDS; t 2 --wait=1 i/q3mute o/D                         # read but never answered: cannot tell
+yes_ "gave up within the limit" '[ $((SECONDS - s)) -lt 4 ]'
+s=$SECONDS; t 2 i/fifo o/D                                    # a FIFO nobody reads: 2 at once, no hang
+yes_ "no reader is known at once" '[ $((SECONDS - s)) -lt 2 ]'
+printf 'old\n' > i/wonly; chmod 200 i/wonly; t 2 --wait=1 i/wonly o/D   # a plain file nobody answers: 2 after the limit
+chmod 600 i/wonly; yes_ "appended, not truncated" "[ \"\$(head -n1 i/wonly)\" = old ] && grep -q '^o/D $W/tmp/' i/wonly"
+t 2 --run=no i/q3 o/D
+t 2 i/none o/D                                                # no r, w or x: no rule applies
+yes_ "every reply path was cleaned up" '[ -z "$(ls -A tmp)" ]'
 
 echo; echo "# rule 4: a folder with an entry -- only the entry runs"
 rm -f "$L"
@@ -98,7 +120,9 @@ rm -f "$L"; mkdir -p i/Ln/sub; logger i/Ln/f; logger i/Ln/sub/g 'exit 3'
 t 1 i/Ln o/D
 yes_ "each executable node ran once with its own target node" "grep -qx 'i/Ln/f o/D/f' '$L' && grep -qx 'i/Ln/sub/g o/D/sub/g' '$L'"
 mkdir -p i/Lr; cp i/text i/Lr/f; t 0 i/Lr o/D                   # no rule tells for this node: counts as fits, warning
-mkdir -p i/Lw; : > i/Lw/f; chmod 200 i/Lw/f; t 2 i/Lw o/D        # rule 3 in a tree: not implemented
+mkdir -p i/Lw; : > i/Lw/f; chmod 200 i/Lw/f; t 2 --wait=1 i/Lw o/D   # rule 3 in a tree, nobody answers: 2
+mkdir -p i/L3; ln -s ../q3 i/L3/f; t 1 i/L3 o/D           # a rule 3 node: o/D/f is not a folder
+mkdir -p i/L3b/sub; ln -s ../../q3 i/L3b/sub/g; t 1 i/L3b o/D
 mkdir -p i/Lt; cp i/slow i/Lt/f; t 1 --wait=1 i/Lt o/D
 echo "## a subfolder with an entry: only its entry runs, its insides are not compared"
 rm -f "$L"; mkdir -p i/Ls/sub/.aos i/Ls/sub/not-required; logger i/Ls/sub/.aos/.iface
@@ -123,7 +147,7 @@ echo; echo "# aos's own interface files (rule 1: a #! line to schema-check, then
 x() { : > "$1"; chmod "$2" "$1"; }
 mkdir -p o/K/procs/a/.aos; x o/K/exec 555; x o/K/procs_ctl 555; ln -s /proc/$$ o/K/procs/a/.aos/proc
 mkdir -p o/Kbad/procs; x o/Kbad/exec 644; : > o/Kbad/procs/junk
-mkdir -p o/S/.aos/.meta o/S/prompts o/S/tools; x o/S/.aos/.meta/call 755; x o/S/.aos/.exec 755; x o/S/llm 755
+mkdir -p o/S/.aos o/S/prompts o/S/tools; x o/S/.aos/.exec 755; x o/S/llm 755
 same() {  # same <iface> <target>: iface-check and running the file directly must answer the same
   local d; "$MOD/$1" "$2" > /dev/null 2>&1; d=$?; t "$d" "$MOD/$1" "$2"
 }
