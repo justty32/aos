@@ -128,7 +128,7 @@ mkdir -p i/Eb4/.aos; : > i/Eb4/.aos/.exec; logger i/Eb4/.iface; t 2 i/Eb4 o/D
 yes_ "A/.iface was not run after a non-executable A/.aos/.exec" "[ ! -e '$L' ]"
 mkdir -p i/Eb5/.exec; t 2 i/Eb5 o/D                            # A/.exec is a folder
 mkdir -p i/Eb6; cp i/xtext i/Eb6/.iface; t 2 i/Eb6 o/D           # not a program
-echo "## A/.aosm and A/.aos/.meta are reserved names (2026-12-06): there or not, file or folder, nothing changes"
+echo "## A/.aosm is a reserved name, A/.aos/.meta is under A's own .aos (2026-12-06): there or not, file or folder, nothing changes"
 for m in f d; do
   cp -a i/E1 i/Em$m; cp -a i/E1 i/Et$m
   if [ $m = f ]; then sh_ i/Em$m/.aosm 'exit 7'; sh_ i/Et$m/.aos/.meta 'exit 7'; else mkdir i/Em$m/.aosm i/Et$m/.aos/.meta; fi
@@ -207,7 +207,7 @@ rm i/Mb/.aosm; mkfifo i/Mb/.aosm; t 0 i/Mb o/D                     # a FIFO .aos
 mkdir -p i/Mc/.aos; printf 'oops' > i/Mc/.aosm; logger i/Mc/.aos/.iface 'test -d "$1"'; t 0 i/Mc o/D; t 1 i/Mc o/F  # with an entry
 mkdir -p i/Md/sub/.aos; printf '{' > i/Md/sub/.aosm; logger i/Md/sub/.aos/.iface; t 0 i/Md o/D   # a subfolder with an entry
 t 0 --run=no i/Mb o/D
-echo "## escapes (2026-12-06 evening): a reserved name plus i is an ordinary node for that name in TARGET -- .aosmi is TARGET/.aosm"
+echo "## escape (2026-12-06 evening): .aosm plus i is an ordinary node for TARGET/.aosm -- .aosmi"
 mkdir -p o/Y/sub o/Yd/.aosm o/Yd/sub; : > o/Y/.aosm; : > o/Y/sub/g; mkdir -p o/Yl2; ln -s /nonexistent-$$ o/Yl2/.aosm
 mkdir -p i/Ye; : > i/Ye/.aosmi                                       # an empty text .aosmi: TARGET/.aosm, a file
 t 0 i/Ye o/Y; t 1 i/Ye o/D                                           # o/D has no .aosm
@@ -226,35 +226,14 @@ mkdir -p i/Yo; : > i/Yo/.aosme; t 1 i/Yo o/Y; : > o/Y/.aosme; t 0 i/Yo o/Y   # .
 mkdir -p i/Yx/.aos; : > i/Yx/.aosmi; ln -s /usr/bin/true i/Yx/.aos/.iface; t 0 i/Yx o/D   # a folder with an entry: escapes do not count
 mkdir -p i/Yy/sub/.aos; : > i/Yy/sub/.aosmi; ln -s /usr/bin/true i/Yy/sub/.aos/.iface; t 0 i/Yy o/D
 t 0 --run=no i/Ye o/Y; t 1 --run=no i/Ye o/D
-echo "## .aosi is TARGET/.aos; .aos/.metai is TARGET/.aos/.meta; .ifacei, .execi (and in .aos) are TARGET's .iface, .exec"
-mkdir -p o/Z/.aos; : > o/Z/.aos/.meta; : > o/Z/.aos/.exec; : > o/Z/.aos/.iface; : > o/Z/.exec; : > o/Z/.iface; : > o/Z/.aosm
-mkdir -p o/Zf; : > o/Zf/.aos
-mkdir -p i/Za/.aosi; : > i/Za/.aosi/x; t 0 i/Za o/D; t 1 i/Za o/Z      # .aosi/x: TARGET/.aos/x
-mkdir -p i/Zb; : > i/Zb/.aosi; t 0 i/Zb o/Zf; t 1 i/Zb o/D            # a .aosi file: TARGET/.aos must be a file
-mkdir -p i/Zc/.aosi; rm -f "$L"; logger i/Zc/.aosi/.exec 'test -e "$1/x"'; t 0 i/Zc o/D; t 1 i/Zc o/Z   # .aosi with an entry: runs with TARGET/.aos
-yes_ "the .aosi entry ran with TARGET/.aos" "grep -qx 'i/Zc/.aosi/.exec o/D/.aos' '$L'"
-t 1 i/Zc o/Zf                                                        # TARGET/.aos a file: the entry's folder must be a folder
-mkdir -p i/Zm/.aos; : > i/Zm/.aos/.metai; t 0 i/Zm o/Z; t 1 i/Zm o/D  # .aos/.metai: TARGET/.aos/.meta
-mkdir -p i/Zm2/.aosi; : > i/Zm2/.aosi/.meta; t 0 i/Zm2 o/Z; t 1 i/Zm2 o/D   # the same said as .aosi/.meta
-mkdir -p i/Zm3/.aos/.aos; : > i/Zm3/.aos/.aos/.meta; t 0 i/Zm3 o/Z; t 1 i/Zm3 o/D   # and as .aos stacked twice
-rm -f "$L"; mkdir -p i/Ze; logger i/Ze/.execi 'test -e "$1"'; : > i/Ze/.ifacei   # .execi, .ifacei: no entry, plain nodes
-t 0 i/Ze o/Z; t 1 i/Ze o/D
-yes_ "A/.execi ran as a leaf, with TARGET/.exec" "grep -qx 'i/Ze/.execi o/Z/.exec' '$L'"
-mkdir -p i/Za2/.aos; : > i/Za2/.aos/.execi; : > i/Za2/.aos/.ifacei; t 0 i/Za2 o/Z; t 1 i/Za2 o/D   # .aos/.execi: TARGET/.aos/.exec
-mkdir -p i/Za3/.aosi; : > i/Za3/.aosi/.execi; t 0 i/Za3 o/Z; t 1 i/Za3 o/D   # the same as .aosi/.execi
-mkdir -p i/Zt; : > i/Zt/.metai; t 1 i/Zt o/Z                         # .meta is reserved only in .aos: A/.metai is TARGET/.metai
-mkdir -p i/Zu/.aos; : > i/Zu/.aos/.aosmi; : > i/Zu/.aos/junki; t 0 i/Zu o/D   # in A's .aos only .meta, .iface, .exec (+i) and .aos count
-t 0 --run=no i/Za2 o/Z; t 1 --run=no i/Zm o/D
-echo "## one more i, one more level: .aosmii is TARGET/.aosmi, .execii is TARGET/.execi, .aos/.metaii is TARGET/.aos/.metai"
-mkdir -p i/Zr/.aos; : > i/Zr/.aosmii; : > i/Zr/.execii; : > i/Zr/.aos/.metaii; : > i/Zr/.aosii
-t 1 i/Zr o/Z
-mkdir -p o/Zr/.aos; : > o/Zr/.aosmi; : > o/Zr/.execi; : > o/Zr/.aos/.metai; : > o/Zr/.aosi
-t 0 i/Zr o/Zr
-echo "## .aosi and .aos stacked twice side by side: both are TARGET/.aos, each must fit"
-mkdir -p i/Zw/.aosi i/Zw/.aos/.aos; : > i/Zw/.aosi/x; : > i/Zw/.aos/.aos/.meta
-t 1 i/Zw o/D; t 1 i/Zw o/Z                                           # o/D lacks .aos/.meta, o/Z lacks .aos/x
-: > o/D/.aos/.meta; t 0 i/Zw o/D; rm o/D/.aos/.meta
-mkdir -p i/Zv/.aos/.aos; : > i/Zv/.aosi; t 1 i/Zv o/D; t 1 i/Zv o/Zf    # one says file, one says folder: nothing fits
+echo "## .aosm is the one reserved name (2026-12-06 evening): .aosi is just a name; A/.aos/.metai is inside A's own .aos"
+mkdir -p o/Z/.aos; : > o/Z/.aos/.meta; : > o/Z/.aosm
+mkdir -p i/Zb; : > i/Zb/.aosi; t 1 i/Zb o/Z; : > o/Z/.aosi; t 0 i/Zb o/Z   # .aosi: TARGET/.aosi
+mkdir -p i/Zm/.aos; : > i/Zm/.aos/.metai; t 0 i/Zm o/D; t 0 i/Zm o/Z       # under A's own .aos: not layout, nothing asked
+mkdir -p i/Zu/.aos; : > i/Zu/.aos/.aosmi; t 0 i/Zu o/D                      # the same for .aos/.aosmi
+echo "## one more i, one more level: .aosmii is TARGET/.aosmi"
+mkdir -p i/Zr; : > i/Zr/.aosmii; t 1 i/Zr o/Z; : > o/Z/.aosmi; t 0 i/Zr o/Z
+mkdir -p i/Zr3; : > i/Zr3/.aosmiii; t 1 i/Zr3 o/Z; : > o/Z/.aosmii; t 0 i/Zr3 o/Z
 
 echo "## links, loops, unreadable folders, A missing"
 mkdir -p i/Lln; ln -s ../isfile i/Lln/f; t 0 i/Lln o/D           # a link to a shared checker

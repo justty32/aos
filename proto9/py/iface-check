@@ -19,10 +19,8 @@ Takes the first rule that applies to A; that rule decides (a checker's non-zero 
      entry must be a folder in TARGET too, then only its entry runs; its insides are not compared). A description
      leaf counts as fitting, silently; a node no rule applies to counts as fitting with a stderr warning.
   In every interface folder: .aosm is read first, as a JSON object ("description": a string; other keys kept); it
-  changes no answer, a bad one is a stderr warning. .aosm and A/.aos/.meta are not layout, never run.
-  Escapes: a reserved name plus i is an ordinary node for that name in TARGET -- .aosmi for TARGET/.aosm, .aosi for
-  TARGET/.aos, .ifacei, .execi; in A's own .aos: .aos/.metai for TARGET/.aos/.meta, .aos/.ifacei, .aos/.execi.
-  One more i, one more level: .aosmii stands for TARGET/.aosmi.
+  changes no answer, a bad one is a stderr warning. .aosm is not layout, never run.
+  Escape: .aosmi is an ordinary node for TARGET/.aosm; one more i, one more level (.aosmii is TARGET/.aosmi).
 Exit: 0 fits; 1 does not (stdout: "path: reason" lines; checkers' own output goes through as it is);
       2 cannot tell, A is written wrong, or bad usage (stderr: "iface-check: reason").
   --run=no        run nothing, write nothing: compare layouts only. Nodes that need running are skipped (stderr

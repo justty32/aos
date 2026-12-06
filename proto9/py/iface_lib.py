@@ -2,18 +2,17 @@
 """Imported by iface-check and iface-ls (same folder); split out to keep each file under 300 lines (user 12-02). Not a program.
 
 Reading order in an interface folder F (spec 4.4, 5.3): F/.aosm first (parsed, listed, changes nothing), then F/.aos
-(must be a folder), then F/.aos/.meta (reserved, not read), then the entry names in ENTRIES; no entry: F's layout.
-Escapes (user 12-06 evening, spec 4.7): a reserved name plus one or more i stands for that name with one i less in
-TARGET -- F/.aosmi is TARGET/.aosm, F/.aosi is TARGET/.aos, F/.aos/.metai is TARGET/.aos/.meta, F/.aosmii is
-TARGET/.aosmi; such a node is an ordinary node, judged by rules 1-5 like any other."""
+(must be a folder), then the entry names in ENTRIES; no entry: F's layout.
+Escapes (user 12-06 evening, spec 4.7): .aosm is the one reserved name; .aosm plus one or more i stands for that name
+with one i less in TARGET -- F/.aosmi is TARGET/.aosm, F/.aosmii is TARGET/.aosmi; such a node is an ordinary node,
+judged by rules 1-5 like any other."""
 import json, os, stat
 
 FIT, NOFIT, CANT = 0, 1, 2
 ENTRIES = (".aos/.iface", ".aos/.exec", ".iface", ".exec")      # rule 4's order (user's v0.1, 12-06 noon)
 AOSM = ".aosm"                                                  # the folder's own JSON
 NOT_LAYOUT = (".aos", AOSM)                                     # never compared, never judged, never walked into
-ESC_TOP = (".aos", AOSM, ".iface", ".exec")                     # reserved in a folder: F/<name>i stands for TARGET/<name>
-ESC_AOS = (".iface", ".exec", ".meta")                          # reserved in F/.aos: F/.aos/<name>i is TARGET/.aos/<name>
+ESC = (AOSM,)                                                   # reserved: F/<name>i stands for TARGET/<name>
 MISSING, WANT_DIR, WANT_FILE = "missing", "is a file, want a folder", "is a folder, want a file"
 AOSM_MAX = 1 << 20                                              # a .aosm past 1 MiB is not read
 
@@ -84,8 +83,7 @@ def entry(f, aosm=None):
     but not a folder, or the one found is not an executable file (the later ones are not tried). The only place that
     knows where a folder's entry is (spec 4.4, 5)."""
     # order: F/.aosm (read by the caller first, passed in as aosm; nothing in it moves the entry yet -- this is where a
-    # later mapping of .iface/.exec will hook in), then F/.aos (a folder), then F/.aos/.meta (reserved, not read), then
-    # the fixed names
+    # later mapping of .iface/.exec will hook in), then F/.aos (a folder), then the fixed names
     st = a_stat(os.path.join(f, ".aos"))
     if st is not None and not stat.S_ISDIR(st.st_mode): raise Broken("%s/.aos: must be a folder" % f)
     for n in ENTRIES:
@@ -106,22 +104,14 @@ def unescape(n, reserved):
 
 
 def members(f):
-    """(A path, TARGET name) for each layout member of interface folder F: all but .aos and .aosm, with a reserved name
-    plus i (ESC_TOP) standing for that name less one i; from F's own .aos only .aos/.aos (TARGET/.aos: .aos stacked
-    twice, 12-04) and .aos/<ESC_AOS>i... (TARGET/.aos/<name>). Two members may stand for the same TARGET name
-    (F/.aosi and F/.aos/.aos both are TARGET/.aos): each is compared and judged on its own, both must fit."""
+    """(A path, TARGET name) for each layout member of interface folder F: all but .aos and .aosm, with .aosm plus i
+    (ESC) standing for that name less one i; plus .aos/.aos as .aos (A/.aos/.aos/x stands for TARGET/.aos/x)."""
     try: names = os.listdir(f)
     except OSError as e: raise Broken("%s: cannot read: %s" % (f, e.strerror))
-    got = [(os.path.join(f, n), unescape(n, ESC_TOP) or n) for n in names if n not in NOT_LAYOUT]
-    own = os.path.join(f, ".aos")
-    st = a_stat(own)
-    if st is not None and stat.S_ISDIR(st.st_mode):
-        try: inner = os.listdir(own)
-        except OSError as e: raise Broken("%s: cannot read: %s" % (own, e.strerror))
-        for n in inner:
-            u = ".aos" if n == ".aos" else unescape(n, ESC_AOS)
-            if u: got.append((os.path.join(own, n), u if n == ".aos" else ".aos/" + u))
-    return sorted(got, key=lambda m: (m[1], m[0]))
+    got = [(os.path.join(f, n), unescape(n, ESC) or n) for n in names if n not in NOT_LAYOUT]
+    esc = os.path.join(f, ".aos", ".aos")
+    if a_stat(esc) is not None: got.append((esc, ".aos"))
+    return sorted(got, key=lambda m: m[1])
 
 
 def escaped(f, a, name):

@@ -15,7 +15,7 @@ say only hands the sentence over (the id it prints is just a receipt); the answe
 import json, os, socket, sys, time
 
 TAILS = ("/.aos/.exec", "/.exec")   # a folder's entry = folder + one of these, in aos-call's order; the one place that knows it
-# entry order: .aosm, then .aos (a folder), then .aos/.meta, then the fixed layout; .aosm and .meta are reserved, not read yet
+# entry order: .aosm, then .aos (a folder), then the fixed layout; .aosm is reserved, not read yet
 
 
 def main():

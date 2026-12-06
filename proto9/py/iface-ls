@@ -4,9 +4,8 @@
 
 Runs nothing, needs no target: walks A the way iface-check does and prints one line per node,
   PATH  WORD  what iface-check does with it
-PATH is relative to A ("." is A itself, folders end in "/"); T stands for the target. A reserved name plus i
-(.aosmi, .aosi, .ifacei, .execi; .aos/.metai, .aos/.ifacei, .aos/.execi; one more i, one more level) is an ordinary
-node for that name less one i in T; its line says which. WORD is one of:
+PATH is relative to A ("." is A itself, folders end in "/"); T stands for the target. .aosmi is an ordinary
+node for T/.aosm (one more i, one more level: .aosmii is T/.aosmi); its line says so. WORD is one of:
   folder    a folder T must have (rule 5); its members follow
   entry     a folder with an entry: only the entry runs (rule 4), with which name was found and after which
   check     an executable file: WILL BE RUN as a checker (rule 1)
@@ -14,7 +13,7 @@ node for that name less one i in T; its line says which. WORD is one of:
   rule2     the same with --with: WILL BE RUN as  PROGRAM FILE T
   write     writable only: rule 3 WRITES a line into it
   none      no rule applies: counted as fitting, with a warning
-  skip      not layout: A's own .aos, .aos/.meta; or ignored: an escaped name in a folder with an entry
+  skip      not layout: A's own .aos; or ignored: a .aosmi in a folder with an entry
   aosm      the folder's .aosm, read first: its "description" and other keys (changes no answer)
   AOSM-BAD  a .aosm that is not a good JSON object: iface-check only warns, nothing changes
   WRONG     A is written wrong here: iface-check A T answers 2
@@ -96,7 +95,6 @@ class Lister:
         self.aosm(m, pre)
         if self.has(f, ".aos"):
             self.row(os.path.join(pre, ".aos") + "/", "skip", "A's own .aos: not layout")
-            if self.has(f, ".aos/.meta"): self.row(os.path.join(pre, ".aos/.meta"), "skip", "reserved, not read")
         try: mem = members(f)
         except Broken as x: return self.row(self.dname(rel), "WRONG", str(x))
         for a, name in mem:

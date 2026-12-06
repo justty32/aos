@@ -25,7 +25,7 @@ echo "# a mixed tree: every kind of node"
 mkdir -p i/M/.aos/.aos i/M/sub i/M/ent/inside
 printf '{"description": "a mixed demo, \\"quoted\\"\\nsecond line", "rules": "later", "by": "hand"}\n' > i/M/.aosm
 : > i/M/.aosmi; : > i/M/.aos/.meta; printf 'TARGET/.aos/x: a file\n' > i/M/.aos/.aos/x
-mkdir -p i/M/.aosi; : > i/M/.aos/.metai; : > i/M/.aosi/y; : > i/M/.aosmii; logger i/M/.execi; : > i/M/.metai   # escapes
+: > i/M/.aosmii; : > i/M/.aos/.metai; : > i/M/.aosi   # .aosmii: T/.aosmi; .aos/.metai is in A's own .aos; .aosi is just a name
 logger i/M/run
 printf '# notes\nTARGET/notes.md is any file.\n' > i/M/notes.md
 printf '#!/bin/sh\necho "$0 $1" >> %s\n' "'$L'" > i/M/sh-text; chmod 644 i/M/sh-text   # pasted script text, no x
@@ -33,7 +33,7 @@ printf 'just words\n' > i/M/xtext; chmod 755 i/M/xtext                          
 mkfifo i/M/fifo; chmod 200 i/M/fifo
 : > i/M/none; chmod 000 i/M/none
 printf 'oops, not json' > i/M/sub/.aosm; : > i/M/sub/.aosmi; printf 'a leaf\n' > i/M/sub/leaf
-logger i/M/ent/.exec; : > i/M/ent/.aosmi; mkdir -p i/M/ent/.aos; : > i/M/ent/.aos/.metai; printf '{}' > i/M/ent/.aosm
+logger i/M/ent/.exec; : > i/M/ent/.aosmi; printf '{}' > i/M/ent/.aosm
 rm -f "$L"; t 0 "$LS" i/M
 yes_ "nothing ran" "[ ! -e '$L' ]"
 t 0 "$LS" --with=/bin/sh i/M
