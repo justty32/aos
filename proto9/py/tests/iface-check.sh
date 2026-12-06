@@ -129,6 +129,10 @@ rm -f "$L"; mkdir -p i/Ls/sub/.aos i/Ls/sub/not-required; logger i/Ls/sub/.aos/.
 t 0 i/Ls o/D
 yes_ "the subfolder's entry got TARGET/sub" "grep -qx 'i/Ls/sub/.aos/.iface o/D/sub' '$L'"
 mkdir -p i/Ls2/sub/.aos; : > i/Ls2/sub/.aos/.iface; t 2 i/Ls2 o/D  # its entry not executable: written wrong
+echo "## ...but the subfolder itself is layout: TARGET must have it, as a folder (v0.1 rule 5 \"what A has, B must have\")"
+mkdir -p i/Ls3/nosuch/.aos; ln -s /usr/bin/true i/Ls3/nosuch/.aos/.iface; t 1 i/Ls3 o/D   # o/D/nosuch missing
+mkdir -p i/Ls4/f/.aos; ln -s /usr/bin/true i/Ls4/f/.aos/.iface; t 1 i/Ls4 o/D             # o/D/f is a file
+mkdir -p i/Ls5/sub/.aos; ln -s /usr/bin/true i/Ls5/sub/.aos/.iface; t 0 i/Ls5 o/D         # o/D/sub is a folder
 echo "## links, loops, unreadable folders, A missing"
 mkdir -p i/Lln; ln -s ../isfile i/Lln/f; t 0 i/Lln o/D           # a link to a shared checker
 ln -s ../isfile i/Lln/sub; t 1 i/Lln o/D                        # kind follows the link: a file, want o/D/sub a file

@@ -4,6 +4,7 @@ $ iface-check iface/kernel-demo obj/K
 $ iface-check iface-modules-1205/iface/kernel-demo obj/K
   -> 0 ok
 $ iface-check iface/kernel-demo obj/Kmin
+    obj/Kmin/procs: missing
     obj/Kmin/procs_ctl: missing
   -> 1 ok
 $ iface-check iface-modules-1205/iface/kernel-demo obj/Kmin

@@ -74,11 +74,11 @@ cd proto9/experiments/iface-dir-1206
 | `Kexecdir`（`exec` 是一個有 x 的資料夾） | 1（`exec: is a folder, want a file`） | 0 | 1205 的 `kernel-demo` 寫 `"mode": "aaaxaaaaaa"`，第一個字 `a`＝檔或夾都行；資料夾寫法裡 `exec` 是一個檔，佈局一定要物件那邊也是檔。佈局說不出「檔或夾都行」。 |
 | `Snoprompts`（沒有 `prompts`） | 0（`agent-src-layout`） | 1（`prompts: missing`） | `agent-src-demo` 要 `prompts` 在、檔或夾都行；佈局寫不出「檔或夾都行」，所以 `agent-src-layout` 乾脆沒放 `prompts`，少了這條要求。要完整就得用入口（`agent-src-demo/` 就是這樣做）。 |
 
-其餘 31 組兩邊一樣。不合的時候印的原因不全一樣：資料夾寫法逐點量，原因行多一行「哪個葉子說不合」；佈局沒過時，就不再跑葉子與入口（所以 `Kmin` 只印 `procs_ctl: missing`，沒印 `procs`，見下面的洞 1）。
+其餘 31 組兩邊一樣。不合的時候印的原因不全一樣：資料夾寫法逐點量，原因行多一行「哪個葉子說不合」；佈局沒過時，就不再跑葉子與入口（所以 `Kmin` 印的是佈局的 `procs: missing`、`procs_ctl: missing`，`procs/` 的入口沒跑）。
 
 ## 已知的洞
 
-1. **帶入口的子資料夾，佈局不查它在不在。** `kernel-demo/procs/` 帶入口，`iface-check` 只跑入口、連「物件有沒有 `procs`、是不是資料夾」都不比；這裡答案沒錯，是因為入口（schema-check）自己會說 `procs` 不在。入口如果是一支不管三七二十一回 0 的程式，物件沒有那個子資料夾也會過。v0.1 規則 5 寫「A 有的 B 也必須有」，這個讀法可能不對，已回報、沒改 `iface-check`。
+1. ~~帶入口的子資料夾，佈局不查它在不在。~~ 已補（12-06，線 v01-subentry-1206）：照 v0.1 規則 5「A 有的 B 也必須有」，帶入口的子資料夾本身仍要在物件那邊、是資料夾，佈局階段就比；比過了才只跑入口、不往裡走。所以 `Kmin` 現在多印一行 `procs: missing`，答案（1）不變。
 2. 佈局說不出「檔或夾都行」，也說不出權限；這兩樣只能靠葉子（`#!` schema-check）或入口。上面兩處對不上就是這個。
 3. 空資料夾要靠 `.aos/README` 這種佔位檔才進得了 git；它的名字是我隨手取的，`.aos` 底下該放什麼等使用者定規範。
 4. 名字不固定的「每個成員都要合某介面」佈局寫不出來，只能用入口；這裡的入口借 1205 的 `proc-demo`（JSON `$ref`），不是借資料夾版的 `proc-demo/`（`$ref` 不能指資料夾）。

@@ -14,7 +14,8 @@ Takes the first rule that applies to A; that rule decides (a checker's non-zero 
   5. A is a folder without an entry: every name under A must be in TARGET, of the same kind (folder or file);
      names only in TARGET do not matter; modes are not looked at. A's own .aos is not layout; A/.aos/.aos/x stands
      for TARGET/.aos/x. Then every node of A is judged against its TARGET node by rules 1-4 (a subfolder with an
-     entry: only its entry runs, it is not compared). A node no rule applies to counts as fitting (stderr warning).
+     entry must be a folder in TARGET too, then only its entry runs; its insides are not compared). A node no rule
+     applies to counts as fitting (stderr warning).
 Exit: 0 fits; 1 does not (stdout: "path: reason" lines; checkers' own output goes through as it is);
       2 cannot tell, A is written wrong, or bad usage (stderr: "iface-check: reason").
   --run=no        run nothing, write nothing: compare layouts only. Nodes that need running are skipped (stderr
@@ -205,11 +206,11 @@ def walk(f, b, seen, nodes, bad):
             key = (st.st_dev, st.st_ino)
             if key in seen: raise Broken("%s: link loop (a folder inside itself)" % a)
             e = entry(a)
-            if e:                                              # only its entry, not compared (spec 4.4.3)
-                if bt is not None: nodes.append((e, None, bt))
-                continue
             k = kind(bt) if bt is not None else None
             if bt is not None and k != "d": bad.append("%s: %s" % (bt, MISSING if k is None else WANT_DIR))
+            if e:                                              # itself compared, then only its entry (spec 4.4.3)
+                if k == "d": nodes.append((e, None, bt))
+                continue
             walk(a, bt if k == "d" else None, seen | {key}, nodes, bad)
         elif bt is not None:
             k = kind(bt)

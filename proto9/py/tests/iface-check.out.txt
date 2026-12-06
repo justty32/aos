@@ -172,6 +172,15 @@ $ iface-check i/Ls o/D
 $ iface-check i/Ls2 o/D
   iface-check: i/Ls2/sub/.aos/.iface: an entry must be an executable file
   -> 2
+## ...but the subfolder itself is layout: TARGET must have it, as a folder (v0.1 rule 5 "what A has, B must have")
+$ iface-check i/Ls3 o/D
+  o/D/nosuch: missing
+  -> 1
+$ iface-check i/Ls4 o/D
+  o/D/f: is a file, want a folder
+  -> 1
+$ iface-check i/Ls5 o/D
+  -> 0
 ## links, loops, unreadable folders, A missing
 $ iface-check i/Lln o/D
   -> 0
@@ -259,6 +268,7 @@ $ iface-check --with=schema-check i/proc-demo-r o/K/procs/a
 $ iface-check i/KF o/K
   -> 0
 $ iface-check i/KF o/Kbad
+  o/Kbad/procs/a: missing
   o/Kbad/procs_ctl: missing
   -> 1
 
@@ -279,4 +289,4 @@ $ iface-check --run=maybe i/isdir o/D
   iface-check: unknown flag --run=maybe (usage: iface-check [--run=no] [--wait=SECONDS] [--with=PROGRAM] A TARGET)
   -> 2
 
-98 as wanted, 0 not
+101 as wanted, 0 not
