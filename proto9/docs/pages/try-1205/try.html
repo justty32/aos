@@ -81,6 +81,7 @@ th{background:var(--out)}
 </svg>
 </div>
 <p class="mute">每個方框都是一個活著的行程，也是一個資料夾：要看它、叫它、收掉它，都是讀寫那個夾裡的檔。bob 的表：idle 等人說話 → think 問模型 →（要工具就）tool → 回 think → 答完回 idle。</p>
+<p class="note"><b>12-06 下午版新的</b>：介面照你中午改寫的 v0.1 判（下面「介面怎麼判」有一頁看懂）；aos 的工具住 <code>$AOS_HOME/tool/</code>，proto9 自己帶一個固定的 home：<code>~/repo/aos/proto9/home</code>，量介面不用再自己做暫存 home；新工具 <code>iface-check</code>（檔或資料夾都能當介面）、<code>iface-ls</code>（列出一個介面會被怎麼讀，不執行）、<code>iface-test</code>（拿一批好例壞例量介面）都放進「可以自己亂玩的」。第 1～13 步照抄重跑過，輸出換成這次的。</p>
 
 <h2>開始玩（不花錢的 fake 版）</h2>
 <p>fake 版的 llm kernel 不叫模型，照劇本回答，每次先停 0.5 秒。<b>想玩真模型，只要第 1 步的 <code>./try up --fake</code> 改成 <code>./try up</code></b>，其他照抄；真模型的回答寫在各步的摺疊裡。</p>
@@ -94,7 +95,7 @@ th{background:var(--out)}
 <h2>bob 是怎麼做的</h2>
 <details><summary>fsm agent 一句話一句話講</summary><ul>
 <li><b>一支普通 proc</b>（<code>fsm-agent</code>，169 行，只用 python 標準庫），記憶只有兩樣：現在在哪一格、整段對話。kernel 起它、kill 它，跟起一支 <code>sleep</code> 一樣。</li>
-<li><b>一格</b>＝任何 <code>aos-call</code> 叫得動的東西（一支程式，或帶 <code>.aos/.exec</code> 的資料夾）。整段對話從 stdin 進；stdout 不印＝對話不變，印了＝整份新的對話；結束碼選下一格，表裡接不住的碼回 <code>start</code>。</li>
+<li><b>一格</b>＝任何 <code>aos-call</code> 叫得動的東西（一支程式，或帶 <code>.aos/.exec</code> 的資料夾；資料夾被執行時先找 <code>.aos/.exec</code>，沒有才找 <code>.exec</code>）。整段對話從 stdin 進；stdout 不印＝對話不變，印了＝整份新的對話；結束碼選下一格，表裡接不住的碼回 <code>start</code>。</li>
 <li>唯一內建的格是 <code>wait</code>：先把答案交給在等的 <code>ask</code>，再睡到有人說話。閒著不輪詢、不吃 CPU。</li>
 <li><b>跑的時候不寫檔</b>：<code>state</code> 起來時寫一次（名字、PID），在哪一格問 <code>ctl state</code>（定・使用者 12-05「甲」）。</li>
 <li>規劃是 fable 寫的：<code>proto8/thinking/2026-12/05/fsm-agent規劃-1205.md</code>。</li>
@@ -117,6 +118,19 @@ th{background:var(--out)}
 <tr><td><code>say</code>、<code>ask</code>、<code>prompts</code>、<code>ctl</code>、<code>state</code>、<code>.aos/decl</code></td><td>agent-release、DLC proc-state、DLC agent-decl（都合）</td><td><code>py/agent-client</code> 原樣，走 <code>.agent.sock</code></td></tr>
 </table></div></details>
 
+<h2>介面怎麼判（一頁看懂）</h2>
+<details><summary>你中午改寫的 v0.1，照程式現在的做法</summary><ul>
+<li><b>用物件 A 描述 target，結果 0＝符合。</b>照規則 1～5 依序，第一條用得上的就用它判（全文在 <code>proto9/spec/iface.md</code> §1，你的原檔在 <code>proto9/user-advice/20261206-aos核心規範.md</code>）。</li>
+<li><b>規則 1</b>：A 能執行 → 跑 <code>A &lt;target&gt;</code>。aos 自己的介面檔就是這種：第一行 <code>#!</code> 指向 <code>$AOS_HOME/tool/schema-check</code>、下面一份 JSON。</li>
+<li><b>規則 2</b>：A 能讀不能執行 → 只是描述（給人或 AI 讀）；要判就由量的人指定程式：<code>iface-check --with=程式 A target</code>，跑 <code>程式 A target</code>。有沒有 x 說了算。</li>
+<li><b>規則 3</b>：A 能寫 → 寫一行 <code>target 回覆路徑</code> 進去，到回覆路徑等答案（預設等 5 秒）。</li>
+<li><b>規則 4</b>：A 是資料夾、有入口 → 依序找 <code>A/.aos/.iface</code> → <code>A/.aos/.exec</code> → <code>A/.iface</code> → <code>A/.exec</code>，第一個找到的照規則 1 跑；它不能執行＝介面寫錯（回 2），不退去規則 5。</li>
+<li><b>規則 5</b>：A 是資料夾、沒入口 → 比佈局：A 有的 target 也要有，只比在不在、是檔還是夾；比完再對每個節點跑規則 1～4。A 自己的 <code>.aos</code> 不算佈局；要 target 有 <code>.aos/x</code>，在 A 裡寫 <code>.aos/.aos/x</code>。</li>
+<li><b>讀一個資料夾的順序</b>：<code>.aosm</code> → <code>.aos</code>（必須是資料夾）→ <code>.aos/.meta</code>。<code>.aosm</code> 第一版是一份 JSON 物件，介紹的鍵叫 <code>description</code>，程式只解析、列出，不改變答案；不算佈局要求。介面夾某層有 <code>.aosme</code>＝target 那層必須有 <code>.aosm</code>。<code>.aos/.meta</code> 還沒定，保留不讀。</li>
+<li><b>被執行時</b>（不是當介面用）：資料夾跑 <code>.aos/.exec</code>，沒有才跑 <code>.exec</code>（只認這兩個）。</li>
+<li><b>工具在哪</b>：<code>$AOS_HOME/tool/</code>；proto9 的固定 home 是 <code>~/repo/aos/proto9/home</code>（<code>tool</code> 連到 <code>proto9/py</code>）。<code>iface-check</code> 量、<code>iface-ls</code> 列出會被怎麼讀、<code>iface-test</code> 拿夾具量、<code>schema-check</code> 是介面檔背後那支。</li>
+</ul></details>
+
 <h2>已知的洞與暫定的決定</h2>
 <details><summary>已知的洞（每條一句）</summary><ul>
 <li>本機 LiteLLM 的 <code>chatgpt-*</code> 路由會自己塞一段 Codex 的指示，光靠 system 人設會答「我是 Codex」；現在把人設也抄進第一句話前面，問「你是誰？」答「我是 bob，一个小型助手代理。」，但別的問題仍可能露出 Codex 的習慣。</li>
@@ -128,6 +142,8 @@ th{background:var(--out)}
 <li>公司那台的 LiteLLM 要金鑰，llm kernel 不往上游帶，所以這套只在家機試過。</li>
 <li>llm kernel 的用量記在它自己那格裡，<code>./try down</code> 之後就歸零；fake 版不記次數。</li>
 <li>fake 劇本只認兩句（有 <code>upper</code>、有 <code>now tool</code>），其他都回 <code>FAKE OK …</code>。</li>
+<li>llm kernel 那格還擺 <code>.aos/decl/aos/llm/</code>（<code>llm-ask</code> 從那裡讀 socket 位置與模型名），bob 也有 <code>.aos/decl</code>（DLC agent-decl 要它在）。「<code>.aos/decl/xxx</code> 擺著就算有 xxx 介面」那套 12-06 從規範拿掉了，現在「有沒有某個介面」一律拿介面去量；這裡的 decl 只剩「放資料的地方」，名字是舊的，還沒跟著改。</li>
+<li>「target 要有 <code>.exec</code>／<code>.iface</code>」用資料夾介面寫不出來（介面夾裡叫這名字的會被當成介面自己的入口），要說得用介面檔。</li>
 </ul></details>
 <details><summary>決定（定的寫「定」，其餘【擬】都可以改）</summary><ul>
 <li><b>定・使用者 12-05</b>：fsm agent 是一支超輕量的普通 proc，照表走、外接的都對上 aos 的介面；<code>state</code> 起來時寫一次，不每換格重寫（「甲」）。</li>
@@ -138,9 +154,12 @@ th{background:var(--out)}
 <li>【擬】預設模型 <code>chatgpt-gpt-6-luna-nothink</code>，每次 up 最多 20 次；名字沒有 gpt、或有 claude／codex／terra 的不收。</li>
 <li>【擬】每支工具給模型一個只有一個文字參數的 function；一個問題最多 6 輪工具。</li>
 <li>【擬】名冊上沒有的名字 <code>procs_ctl kill</code> 回 0：kernel 規格寫「kill 一個不在的名字也算成了」，那段本身也是【擬】。</li>
+<li><b>定・使用者 12-06</b>：介面照 v0.1 規則 1～5 判；入口順序 <code>A/.aos/.iface</code> → <code>A/.aos/.exec</code> → <code>A/.iface</code> → <code>A/.exec</code>；被執行時 <code>.aos/.exec</code>，「A/.exec也認吧，但就只有A/.exec」。</li>
+<li><b>定・使用者 12-06</b>：<code>.aosm</code> 一夾一份 JSON、介紹的鍵叫 <code>description</code>、「.aosm不算要求」；有 <code>.aosme</code>＝target 要有 <code>.aosm</code>；工具住 <code>$AOS_HOME/tool/</code>（「我們這套是用來徹底替代proto8的，所以可以用AOS_HOME」）。</li>
+<li>【擬】葉子有沒有 x 說了算：沒 x 的是描述，<code>--with</code> 才跑規則 2；<code>iface-ls</code>、<code>iface-test</code> 的格式。</li>
 </ul></details>
-<p class="mute">程式在 <code>~/repo/aos/proto9/experiments/try-1205/</code>（README 有全部細節；測試 fake 81 項、真模型 87 項照預期）。</p>
-<p class="mute">12-06 更新：介面改成可執行檔，「量它合不合介面」改成直接執行介面檔；fake 版每一步照抄重跑過，輸出換成這次的。</p>
+<p class="mute">程式在 <code>~/repo/aos/proto9/experiments/try-1205/</code>（README 有全部細節；測試 fake 81 項、真模型 87 項照預期，12-06 下午 fake 在乾淨複本重跑一次也是 81 項）。</p>
+<p class="mute">12-06 凌晨更新：介面改成可執行檔。12-06 下午更新：跟上 v0.1（中午版）、工具改住 <code>$AOS_HOME/tool/</code> 與 <code>proto9/home</code>，加 <code>iface-check</code>、<code>iface-ls</code>、<code>iface-test</code>、把 bob 當程式叫；fake 版每一步與「可以自己亂玩的」照抄重跑過（真模型那條除外：本機 LiteLLM 沒開），輸出換成這次的。</p>
 </main>
 
 <script>
@@ -149,17 +168,17 @@ const T = "~/repo/aos/proto9/experiments/try-1205";
 const ASK = "$B/ask \"Use the upper tool on 'hello aos', then tell me what it returned.\"";
 const steps = [
   {t: "起整套", c: "cd " + T + "\n./try up --fake",
-   o: "up (fake model):\n  root kernel   /home/lorkhan/.aos/scratch/try-1205/root   (PID 734835)\n  llm kernel    /home/lorkhan/.aos/scratch/try-1205/root/procs/llm-kernel\n  plain kernel  /home/lorkhan/.aos/scratch/try-1205/root/procs/kernel\n  fsm agent     /home/lorkhan/.aos/scratch/try-1205/root/procs/kernel/procs/bob\n  logs          /home/lorkhan/.aos/scratch/try-1205/log/",
+   o: "up (fake model):\n  root kernel   /home/lorkhan/.aos/scratch/try-1205/root   (PID 209270)\n  llm kernel    /home/lorkhan/.aos/scratch/try-1205/root/procs/llm-kernel\n  plain kernel  /home/lorkhan/.aos/scratch/try-1205/root/procs/kernel\n  fsm agent     /home/lorkhan/.aos/scratch/try-1205/root/procs/kernel/procs/bob\n  logs          /home/lorkhan/.aos/scratch/try-1205/log/",
    m: "四樣都起來了，指令馬上回來，它們在背景跑。每次 up 都把 log 清空重寫。", d: "真模型版第一行印 <code>up (real model through the llm kernel):</code>，其他一樣。"},
   {t: "設兩個捷徑", c: "R=~/.aos/scratch/try-1205/root\nB=$R/procs/kernel/procs/bob", o: "（什麼都不印）",
    m: "<code>R</code> 是 root kernel 的夾，<code>B</code> 是 bob 跑起來的那格。之後每一步都用它們。"},
-  {t: "看兩層名冊", c: "ls $R/procs\nls $R/procs/kernel/procs", o: "kernel\nllm-kernel\nbob",
+  {t: "看兩層名冊", c: "ls $R/procs\nls $R/procs/kernel/procs", o: "kernel  llm-kernel\nbob",
    m: "root kernel 的名冊有兩格；其中 <code>kernel</code> 那格本身就是一個 kernel，它的名冊裡有 bob。"},
   {t: "看整棵樹", c: "./try ls",
-   o: "root  [kernel, PID 734835]  /home/lorkhan/.aos/scratch/try-1205/root\n  kernel  [kernel, PID 734839]\n    bob  [fsm agent, PID 734841]  stage: idle   queue: 0\n  llm-kernel  [llm kernel, PID 734837]  requests 0/20   models: chatgpt-gpt-6-luna-nothink",
+   o: "root  [kernel, PID 209270]  /home/lorkhan/.aos/scratch/try-1205/root\n  kernel  [kernel, PID 209274]\n    bob  [fsm agent, PID 209276]  stage: idle   queue: 0\n  llm-kernel  [llm kernel, PID 209272]  requests 0/20   models: chatgpt-gpt-6-luna-nothink",
    m: "一次看完：誰在誰底下、各自的 PID、bob 現在在 idle 那格、沒有排隊的話。"},
   {t: "看 bob 的表和格", c: "cat $B/fsm.json\nls $B/cells",
-   o: "{\n  \"start\": \"idle\",\n  \"states\": {\n    \"idle\":  {\"exec\": \"wait\",        \"next\": \"think\"},\n    \"think\": {\"exec\": \"cells/think\", \"next\": {\"0\": \"idle\", \"11\": \"tool\", \"*\": \"idle\"}},\n    \"tool\":  {\"exec\": \"cells/tool\",  \"next\": \"think\"}\n  }\n}\nmark\nthink\ntool",
+   o: "{\n  \"start\": \"idle\",\n  \"states\": {\n    \"idle\":  {\"exec\": \"wait\",        \"next\": \"think\"},\n    \"think\": {\"exec\": \"cells/think\", \"next\": {\"0\": \"idle\", \"11\": \"tool\", \"*\": \"idle\"}},\n    \"tool\":  {\"exec\": \"cells/tool\",  \"next\": \"think\"}\n  }\n}\nmark  think  tool",
    m: "這就是 bob 的全部行為：idle 等人說話；think 問模型，退 0（答完了）回 idle、退 11（要工具）去 tool；tool 跑完回 think。<code>cells/</code> 裡每格都是一支小程式，<code>mark</code> 是留給你自己加的。",
    d: "<code>think</code> 29 行、<code>tool</code> 15 行，都是 shell／python 小程式，可以直接 <code>cat " + T + "/bob/cells/think</code> 看。"},
   {t: "問 bob 一句（它會叫工具）", c: ASK,
@@ -170,10 +189,10 @@ const steps = [
    o: "idle -(0)-> think\nthink -(11)-> tool\ntool -(0)-> think\nthink -(0)-> idle",
    m: "bob 每換一格往 log 寫一行：括號裡是那格退的結束碼。等話 → 想 → 跑工具 → 再想 → 回去等。",
    d: "完整的 log 每行前面還有 <code>fsm-agent[PID] 時間</code>：<code>less ~/.aos/scratch/try-1205/log/bob.log</code>。"},
-  {t: "丟一句就走，問它在哪格，再看對話", c: "$B/say \"What time is it? Use the now tool.\"; sleep 0.3; $B/ctl state\n$B/prompts",
-   o: "1796486665137947796-734865\nstage: think\nqueue: 0\n0 system: You are bob, a small agent in the aos try-1205 set. …\n1 user: Use the upper tool on 'hello aos', then tell me what it returned.\n2 assistant:  [calls: upper(hello aos)]\n3 tool: HELLO AOS\n4 assistant: (fake) I ran the upper tool on 'hello aos'; it returned HELLO AOS.\n5 user: What time is it? Use the now tool.\n6 assistant:  [calls: now()]\n7 tool: 2026-12-06 00:04:25 CST\n8 assistant: (fake) I ran the now tool; it printed the local date and time (see prompts).",
-   m: "<code>say</code>＝把話丟過去就走，印的數字只是收據；0.3 秒後問 <code>ctl state</code>，它正在 think。答案不會印給你，要用 <code>prompts</code> 看整段對話。要等答案就用 <code>ask</code>。",
-   d: "<code>prompts</code> 如果還沒有第 5～8 行，等一兩秒再看一次（真模型比較慢）。真模型版第 8 行是 <code>It’s 5:04:41 PM CST on December 5, 2026.</code>。另開一個殼跑 <code>watch -n0.2 $B/ctl state</code> 可以一邊問一邊看它換格。<code>cat $B/state</code> 只有 <code>aos_name: bob</code>、<code>aos_pid: …</code>，起來時寫一次就不再動。<code>$B/ask</code>、<code>$B/say</code> 不給話會印用法、回 2；<code>$B/ctl</code> 不給字會列出它認得的字（<code>state</code>、<code>stop</code>）、回 2。"},
+  {t: "丟一句就走，問它在哪格，再看對話", c: "$B/say \"What time is it? Use the now tool.\"; sleep 0.3; $B/ctl state\nsleep 2; $B/prompts",
+   o: "1796534985646474543-209296\nstage: think\nqueue: 0\n0 system: You are bob, a small agent in the aos try-1205 set. Answer in one or two short sentences. Use a tool when the user asks for one.\n1 user: Use the upper tool on 'hello aos', then tell me what it returned.\n2 assistant:  [calls: upper(hello aos)]\n3 tool: HELLO AOS\n4 assistant: (fake) I ran the upper tool on 'hello aos'; it returned HELLO AOS.\n5 user: What time is it? Use the now tool.\n6 assistant:  [calls: now()]\n7 tool: 2026-12-06 13:29:46 CST\n8 assistant: (fake) I ran the now tool; it printed the local date and time (see prompts).",
+   m: "<code>say</code>＝把話丟過去就走，印的數字只是收據；0.3 秒後問 <code>ctl state</code>，它正在 think。答案不會印給你，要用 <code>prompts</code> 看整段對話（等 2 秒是讓它答完：fake 的腦每次停 0.5 秒）。要等答案就用 <code>ask</code>。",
+   d: "<code>prompts</code> 如果還沒有第 6～8 行，等一兩秒再看一次（真模型比較慢）。真模型版第 8 行是 <code>It’s 5:04:41 PM CST on December 5, 2026.</code>。另開一個殼跑 <code>watch -n0.2 $B/ctl state</code> 可以一邊問一邊看它換格。<code>cat $B/state</code> 只有 <code>aos_name: bob</code>、<code>aos_pid: …</code>，起來時寫一次就不再動。<code>$B/ask</code>、<code>$B/say</code> 不給話會印用法、回 2；<code>$B/ctl</code> 不給字會列出它認得的字（<code>state</code>、<code>stop</code>）、回 2。"},
   {t: "看 llm kernel 用了幾次", c: "cat $R/procs/llm-kernel/status",
    o: "requests_used: 0\nrequests_limit: 20\nmodels: chatgpt-gpt-6-luna-nothink\nupstream: fake",
    m: "fake 版不記次數，所以是 0；每一次問腦都記在同一夾的 <code>ledger.jsonl</code>。",
@@ -182,32 +201,45 @@ const steps = [
    m: "叫 bob 的 kernel 收掉它；回來的時候那格已經不見。",
    d: "kill 一個名冊上沒有的名字（例如 <code>nobody</code>）也回 0：kernel 規格把它當「本來就成了」。"},
   {t: "再起一隻 bob", c: "$R/procs/kernel/exec " + T + "/bob 2>>~/.aos/scratch/try-1205/log/bob.log &\nsleep 1; ls $R/procs/kernel/procs",
-   o: "[1] 734882\nbob",
+   o: "[1] 209379\nbob",
    m: "<code>K/exec</code> 會一直等到它起的東西結束才回來，bob 不會自己結束，所以最後加 <code>&amp;</code> 丟到背景；bob 起來要一點時間，<code>sleep 1</code> 等它一下再看名冊；<code>2&gt;&gt;…bob.log</code> 把 bob 的記錄接到檔，終端機才不會被洗版。",
-   d: "<code>[1] 734882</code> 是殼的背景工作編號，不是錯誤。這隻 bob 是下一步要看「跟著普通 kernel 一起被收」用的。"},
+   d: "<code>[1] 209379</code> 是殼的背景工作編號，不是錯誤。這隻 bob 是下一步要看「跟著普通 kernel 一起被收」用的。"},
   {t: "kill 普通 kernel", c: "$R/procs_ctl kill kernel\nls $R/procs\npgrep -af fsm-agent",
    o: "[1]  + exit 125   $R/procs/kernel/exec …/bob 2>> …\nllm-kernel",
    m: "普通 kernel 那格不見，它底下的 bob 一起被收；llm kernel 還在，因為它掛在 root 底下。<code>pgrep</code> 找不到 bob。",
-   d: "殼印的 <code>exit 125</code> 是上一步丟到背景的那支 exec：它在等的 kernel 不在了，就用 125 結束。"},
+   d: "殼印的 <code>exit 125</code> 是上一步丟到背景的那支 exec：它在等的 kernel 不在了，就用 125 結束（這行在 <code>procs_ctl</code> 一回來就印，可能夾在 <code>ls</code> 前面）。"},
   {t: "全部收掉", c: "./try down\nls ~/.aos/scratch/try-1205",
-   o: "down: root kernel (PID 734835) stopped; /home/lorkhan/.aos/scratch/try-1205/root is gone\nlog",
+   o: "down: root kernel (PID 209270) stopped; /home/lorkhan/.aos/scratch/try-1205/root is gone\nlog",
    m: "root kernel 收掉它起的一切；只剩記錄夾 <code>log</code>。"}
 ];
 const ideas = [
   {t: "自己加一格", c: "cat bob/cells/mark\npython3 -c 'import json; p=\"bob/fsm.json\"; t=json.load(open(p)); t[\"states\"][\"think\"][\"next\"][\"0\"]=\"mark\"; t[\"states\"][\"mark\"]={\"exec\": \"cells/mark\", \"next\": \"idle\"}; json.dump(t, open(p, \"w\"), indent=2)'\n$R/procs/kernel/procs_ctl kill bob\n$R/procs/kernel/exec " + T + "/bob 2>>~/.aos/scratch/try-1205/log/bob.log &\nsleep 1; " + ASK + "\ngrep -E 'mark|-> idle' ~/.aos/scratch/try-1205/log/bob.log | tail -3",
-   o: "fsm-agent[738249] 60208.885 think -(0)-> mark\nmark: answered: (fake) I ran the upper tool on 'hello aos'; it returned HELL\nfsm-agent[738249] 60208.907 mark -(0)-> idle",
+   o: "[1] 215391\n(fake) I ran the upper tool on 'hello aos'; it returned HELLO AOS.\nfsm-agent[215393] 22196.694 think -(0)-> mark\nmark: answered: (fake) I ran the upper tool on 'hello aos'; it returned HELL\nfsm-agent[215393] 22196.723 mark -(0)-> idle",
    m: "<code>mark</code> 是三行的小程式：從 stdin 讀整段對話，往 bob 的 log 印一行，stdout 不印＝對話不變。第二行把表改成「think 答完先走 mark 再回 idle」；表只在起來時讀一次，所以要 kill 再起一隻 bob；<code>sleep 1</code> 是等新的 bob 起好，不等的話 <code>ask</code> 會說找不到檔。主程式一行都沒動。",
    d: "自己寫一格的規則：任何能跑的程式都行（shell、python…），在 bob 那格裡跑；stdin 是整段對話（JSON 陣列）；stdout 不印＝對話不變，印＝整份新的對話（印的不是 JSON 陣列，bob 當成結束碼 125）；結束碼對照表的 <code>next</code> 選下一格，接不住的回 <code>start</code>。表寫錯（例如指到沒有的格）bob 起不來、說哪裡錯。玩完把表還原：<code>git -C ~/repo/aos checkout -- proto9/experiments/try-1205/bob/fsm.json</code>，再照上面 kill、起一次。"},
-  {t: "給 bob 一支新工具", c: "printf '#!/bin/sh\\n# rev: prints its argument reversed.\\nprintf \"%%s\\\\n\" \"$*\" | rev\\n' > bob/tools/rev && chmod +x bob/tools/rev\n$B/ask \"Use the rev tool on hello\"",
+  {t: "給 bob 一支新工具", c: "printf '#!/bin/sh\\n# rev: prints its argument reversed.\\nprintf \"%%s\\\\n\" \"$*\" | rev\\n' > bob/tools/rev && chmod +x bob/tools/rev\n$B/ask \"Use the rev tool on hello\"\nbob/tools/rev hello",
+   o: "FAKE OK (llm kernel in fake mode; no model was called)\nolleh",
    m: "不用重起：think 那格每次問腦都重新看 <code>tools/</code>。第二行的說明句就是模型看到的工具說明。",
-   d: "fake 劇本不認這句，會回 <code>FAKE OK …</code>；要看它真的用，得用真模型版。玩完：<code>rm bob/tools/rev</code>。"},
-  {t: "量它合不合介面", c: "export AOS_HOME=~/.aos/scratch/try-1205-home; bash ~/repo/aos/proto9/py/tests/aos-home.sh $AOS_HOME\nM=~/repo/aos/proto9/experiments/iface-modules-1205/iface\n$M/agent-release $B; echo $?\n$M/kernel-release $R/procs/kernel; echo $?\n$M/kernel-release $R/procs/llm-kernel; echo $?",
+   d: "fake 劇本不認這句，所以回 <code>FAKE OK …</code>；第三行自己直接跑工具，印 <code>olleh</code>。要看 bob 真的用它，得用真模型版。玩完：<code>rm bob/tools/rev</code>。"},
+  {t: "量它合不合介面（直接執行介面檔）", c: "export AOS_HOME=~/repo/aos/proto9/home\nM=~/repo/aos/proto9/experiments/iface-modules-1205/iface\n$M/agent-release $B; echo $?\n$M/kernel-release $R/procs/kernel; echo $?\n$M/kernel-release $R/procs/llm-kernel; echo $?",
    o: "0\n0\n/home/lorkhan/.aos/scratch/try-1205/root/procs/llm-kernel/exec: missing\n/home/lorkhan/.aos/scratch/try-1205/root/procs/llm-kernel/procs: missing\n/home/lorkhan/.aos/scratch/try-1205/root/procs/llm-kernel/procs_ctl: missing\n1",
-   m: "介面就是一支可執行檔：<code>介面檔 要量的東西</code>，0＝符合，1＝不符合、印出缺什麼。bob 合正式版 agent 介面、普通 kernel 合 kernel 介面；llm kernel 不是 kernel，缺三樣、回 1。第一行先做一個暫存的 <code>AOS_HOME</code>，因為介面檔第一行指向 <code>$AOS_HOME/tool/schema-check</code>，這支還沒裝進真的 aos-home。",
-   d: "介面檔長這樣：第一行 <code>#!/usr/bin/env -S ${AOS_HOME}/tool/schema-check</code>，下面是一份純 JSON，檔名不帶副檔名；<code>tail -n +2 $M/agent-release</code> 看得到那份 JSON。回 2＝用錯（例如沒給要量的東西）。DLC 三塊：<code>$M/proc-state $B</code>、<code>$M/agent-decl $B</code>、<code>$M/kernel-ns $R</code> 都回 0。這套的兩個新介面在 <code>iface/</code>：<code>iface/llm-kernel $R/procs/llm-kernel</code>、<code>iface/fsm-agent $B</code>，都回 0。原始碼夾 <code>bob/</code> 用 <code>$M/agent-src-demo bob</code>，回 0。第一行用 <code>bash</code> 跑而不是 <code>.</code>：<code>aos-home.sh</code> 在 zsh 裡 source 會把 schema-check 連錯地方。這個殼的 <code>AOS_HOME</code> 被換掉了，玩完開一個新殼再打別的 aos 指令。規範在 <code>proto9/spec/iface.md</code>。"},
+   m: "介面就是一支可執行檔（v0.1 規則 1）：<code>介面檔 要量的東西</code>，0＝符合，1＝不符合、印出缺什麼。bob 合正式版 agent 介面、普通 kernel 合 kernel 介面；llm kernel 不是 kernel，缺三樣、回 1。第一行把 <code>AOS_HOME</code> 指到 proto9 自己的固定 home：介面檔第一行指向 <code>$AOS_HOME/tool/schema-check</code>，而 <code>proto9/home/tool</code> 就連到 <code>proto9/py</code>。",
+   d: "介面檔長這樣：第一行 <code>#!/usr/bin/env -S ${AOS_HOME}/tool/schema-check</code>，下面是一份純 JSON，檔名不帶副檔名；<code>tail -n +2 $M/agent-release</code> 看得到那份 JSON。回 2＝用錯（例如沒給要量的東西：<code>$M/agent-release; echo $?</code> 印用法、回 2）。DLC 三塊：<code>$M/proc-state $B</code>、<code>$M/agent-decl $B</code>、<code>$M/kernel-ns $R</code> 都回 0。這套的兩個新介面在 <code>iface/</code>：<code>iface/llm-kernel $R/procs/llm-kernel</code>、<code>iface/fsm-agent $B</code>，都回 0。原始碼夾 <code>bob/</code> 用 <code>$M/agent-src-demo bob</code>，回 0。<code>schema-check</code> 遇到 <code>$ref</code> 要叫 <code>aos-directive</code>，先找 <code>$AOS_HOME/bin</code>、再找 <code>PATH</code>；proto9/home 沒有 <code>bin/</code>，用的是你殼裡 <code>PATH</code> 上 proto8 那支（家機有）。這個殼的 <code>AOS_HOME</code> 被換掉了，玩完開一個新殼再打別的 aos 指令。規範在 <code>proto9/spec/iface.md</code>。"},
+  {t: "用通用檢查程式量（資料夾也能當介面）", c: "export AOS_HOME=~/repo/aos/proto9/home\nF=~/repo/aos/proto9/experiments/iface-dir-1206/iface\n$AOS_HOME/tool/iface-ls $F/kernel-demo\n$AOS_HOME/tool/iface-check $F/kernel-demo $R/procs/kernel; echo $?\n$AOS_HOME/tool/iface-check $F/kernel-demo $R/procs/llm-kernel; echo $?",
+   o: "interface /home/lorkhan/repo/aos/proto9/experiments/iface-dir-1206/iface/kernel-demo, against a target T:\n.          folder    rule 5: every member below must be in T, same kind; then each node is judged\nexec       check     T/exec must be a file; WILL BE RUN: exec T/exec (executable: a checker, rule 1)\nprocs/     entry     T/procs must be a folder; WILL BE RUN: procs/.aos/.iface T/procs -- entry .aos/.iface (the first name looked for); nothing else in it counts\nprocs_ctl  check     T/procs_ctl must be a file; WILL BE RUN: procs_ctl T/procs_ctl (executable: a checker, rule 1)\n0\n/home/lorkhan/.aos/scratch/try-1205/root/procs/llm-kernel/exec: missing\n/home/lorkhan/.aos/scratch/try-1205/root/procs/llm-kernel/procs: missing\n/home/lorkhan/.aos/scratch/try-1205/root/procs/llm-kernel/procs_ctl: missing\n1",
+   m: "<code>kernel-demo</code> 是一個資料夾寫的介面：它有的，target 也要有（規則 5，只比在不在、是檔還是夾）；裡面能執行的葉子當檢查程式跑（規則 1）；<code>procs/</code> 帶入口 <code>.aos/.iface</code>，只跑入口（規則 4）。<code>iface-ls</code> 先列出它會被怎麼讀、什麼都不執行；<code>iface-check 介面 物件</code> 才真的量：普通 kernel 合，llm kernel 缺三樣。",
+   d: "<code>iface-check</code> 吃什麼都行：介面檔（<code>$AOS_HOME/tool/iface-check $M/agent-release $B</code>，回 0）、資料夾介面（<code>$F/proc-test $B</code>、原始碼夾 <code>$F/agent-src-demo bob</code>，都回 0）。加 <code>--run=no</code> 只比佈局、不執行任何東西（要執行的節點在 stderr 印一行 <code>skipped … counted as fits</code>）。回 0 合、1 不合、2 判不了或介面寫錯。葉子有沒有 x 說了算：沒 x 的只是描述（給人或 AI 讀），不執行；忘了 <code>chmod +x</code> 的檢查腳本會悄悄變成描述，<code>iface-ls</code> 會寫 <code>text … no x bit</code>。五塊資料夾介面的說明在 <code>proto9/experiments/iface-dir-1206/README.md</code>。"},
+  {t: "拿一批好例壞例量介面", c: "$AOS_HOME/tool/iface-test $F/agent-src-demo ~/repo/aos/proto9/py/tests/iface-test-demo/agent-src; echo $?",
+   o: "PASS  ok/full: fits\nPASS  ok/prompts-file: fits\nPASS  bad/exec-not-x: does not fit, reason found\nPASS  bad/llm-not-x: does not fit, reason found\nPASS  bad/no-exec: does not fit, reason found\nPASS  bad/no-llm: does not fit, reason found\nPASS  bad/tools-file: does not fit, reason found\niface-test: all as wanted: 7 cases (2 ok, 5 bad): 7 pass, 0 fail, 0 cannot tell\n0",
+   m: "接著上一格的殼打（要 <code>AOS_HOME</code> 與 <code>F</code>）。夾具＝<code>ok/</code>（該合的例子）、<code>bad/</code>（該不合的）、<code>why/</code>（每個壞例不合的原因，要在 <code>iface-check</code> 的輸出裡找得到）三個夾；<code>iface-test</code> 一個一個量，全對回 0。",
+   d: "每個案例印 <code>PASS</code>／<code>FAIL</code>／<code>ERROR</code>；判不了（<code>iface-check</code> 回 2）算 <code>ERROR</code>，不算壞例通過。夾具也可以是一支造出這三夾的可執行腳本（git 存不了的東西用這個）。想自己寫：抄一份 <code>~/repo/aos/proto9/py/tests/iface-test-demo/agent-src</code>，往 <code>bad/</code> 多放一個缺東西的 bob 複本看看。用法：<code>iface-test [--one-sided] [--show] [--run=no] [--wait=秒] [--with=程式] 介面 夾具</code>。"},
+  {t: "把 bob 當一支程式叫", c: "~/repo/aos/proto9/home/tool/aos-call $B \"Use the upper tool on 'hello aos', then tell me what it returned.\"; echo $?\nls -A $B/.aos",
+   o: "(fake) I ran the upper tool on 'hello aos'; it returned HELLO AOS.\n0\ndecl  .exec  proc",
+   m: "資料夾被執行時跑它的 <code>.aos/.exec</code>（沒有就找 <code>.exec</code>）。bob 跑起來那格的 <code>.aos/.exec</code> 連到 <code>ask</code>，所以「執行 bob 這個夾」＝問它一句。kernel 起 bob 也是同一招：<code>K/exec bob/</code> 跑的是原始碼夾 <code>bob/.aos/.exec</code>（連到 <code>fsm-agent</code>）。",
+   d: "<code>aos-call</code> 不給東西印 <code>aos-call: usage: aos-call &lt;target&gt; [args...]</code>。<code>.aos/.exec</code> 不是可執行檔時退 126。"},
   {t: "把請求上限用完", c: "./try down; ./try up --limit 1\n" + ASK + "; echo $?",
    m: "真模型版，只准問腦 1 次：第二次被 llm kernel 擋下，<code>ask</code> 回 1。",
-   d: "實跑看到 <code>(no answer: the model failed, exit 7: llm-ask: llm kernel answered 429: … request budget used up (1 of 1))</code>（第一版時實跑的）。花 1 次真請求。"}
+   d: "實跑看到 <code>(no answer: the model failed, exit 7: llm-ask: llm kernel answered 429: … request budget used up (1 of 1))</code>（12-05 第一版時實跑的；12-06 下午家機本機 LiteLLM 沒開，這條沒重跑）。花 1 次真請求。"}
 ];
 const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const box = (cls, text, copy) => '<div class="code ' + cls + '"><pre>' + esc(text) + '</pre>' + (copy ? '<button class="cp" type="button">複製</button>' : '') + '</div>';

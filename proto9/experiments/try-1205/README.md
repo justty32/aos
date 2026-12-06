@@ -134,7 +134,7 @@ root kernel   ~/.aos/scratch/try-1205/root              py/aos-kernel（從殼�
 
 ## 執行介面檔量的結果
 
-使用者 12-05 傍晚「1.好。」＝iface-modules-1205 的 DLC 三塊都上。`tests/run.sh` 第 1 節直接執行介面檔：`介面檔 物件`，0 合、1 不合（12-05 晚起介面是可執行檔，使用者第 73～75 段；介面名字指 `../iface-modules-1205/iface/`，輸出裡寫成 `M/`）。自己量一次：`. ../../py/tests/aos-home.sh ~/.aos/scratch/my-home` 做一個暫存 AOS_HOME，再打 `../iface-modules-1205/iface/agent-release <bob 那格>`。
+使用者 12-05 傍晚「1.好。」＝iface-modules-1205 的 DLC 三塊都上。`tests/run.sh` 第 1 節直接執行介面檔：`介面檔 物件`，0 合、1 不合（12-05 晚起介面是可執行檔，使用者第 73～75 段；介面名字指 `../iface-modules-1205/iface/`，輸出裡寫成 `M/`）。自己量一次（12-06 起）：另開一個殼 `export AOS_HOME=~/repo/aos/proto9/home`（proto9 自己的固定 home，`tool` 連到 `py/`；`aos-directive` 靠 `PATH` 上 proto8 那支），再打 `../iface-modules-1205/iface/agent-release <bob 那格>`；也可以經通用檢查程式 `$AOS_HOME/tool/iface-check 介面 物件`，介面是資料夾也行（例 `../iface-dir-1206/iface/kernel-demo <普通 kernel 那格>`），`$AOS_HOME/tool/iface-ls 介面` 列出一個介面會被怎麼讀、不執行任何東西。教學頁 `proto9/docs/pages/try-1205/try.html` 有照抄版。
 
 | 物件 | 介面 | 結果 |
 |---|---|---|
@@ -158,7 +158,7 @@ root kernel   ~/.aos/scratch/try-1205/root              py/aos-kernel（從殼�
 
 ## 測試
 
-`tests/run.sh > tests/out.txt 2>&1`：fake 全自動，**81 項照預期**，約 25 秒；`tests/run.sh --real` 多一節真模型（兩個問題、最多 5 次請求），**87 項照預期**。fake 連跑三次都 81 項全過。`tests/out.txt` 現在是 12-05 晚改成可執行介面檔後的 fake 那次（81 項，答案跟改之前一樣）；之前那份是 `--real`，這次沒打真模型。暫存在 `~/.aos/scratch/try-1205/test-*`，跑完刪掉；開頭 unset 所有 `AOS_*`。`proto9/py/tests/run.sh` 97 項。
+`tests/run.sh > tests/out.txt 2>&1`：fake 全自動，**81 項照預期**，約 25 秒；`tests/run.sh --real` 多一節真模型（兩個問題、最多 5 次請求），**87 項照預期**。fake 連跑三次都 81 項全過。`tests/out.txt` 現在是 12-05 晚改成可執行介面檔後的 fake 那次（81 項，答案跟改之前一樣）；之前那份是 `--real`，這次沒打真模型。暫存在 `~/.aos/scratch/try-1205/test-*`，跑完刪掉；開頭 unset 所有 `AOS_*`。`proto9/py/tests/run.sh` 106 項（12-06 下午）。12-06 下午在 `git archive` 抄出的乾淨複本上重跑：fake 81 項照預期（線 try-page-1206）。
 
 測了：
 - **起與量**：整套與兩層名冊、15 項執行介面檔（含 DLC 5 項）、llm kernel 的 `state`／`ctl`。
