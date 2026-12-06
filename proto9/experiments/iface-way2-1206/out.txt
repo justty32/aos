@@ -1,5 +1,5 @@
-# 0. start: kernel K, K/exec sleep 60, K/exec alice (proto9/py/alice)
-$ find P   (P = K/procs/alice, the running agent's folder)
+# 0. start: kernel K, K/exec sleep 60, K/exec alice (py/agent), K/exec bob (try-1205/fsm-agent)
+$ find K/procs/alice
   srwxr-xr-x .agent.sock
   drwxr-xr-x .aos
   lrwxrwxrwx .aos/decl -> py/alice/.aos/decl
@@ -18,31 +18,59 @@ $ cat K/procs/alice/state
   stage: idle
   queue: 0
   -> 0
+$ find K/procs/bob
+  srwxr-xr-x .agent.sock
+  drwxr-xr-x .aos
+  lrwxrwxrwx .aos/decl -> try-1205/bob/.aos/decl
+  lrwxrwxrwx .aos/.exec -> ../ask
+  lrwxrwxrwx .aos/proc -> /proc/<PID>
+  lrwxrwxrwx ask -> py/agent-client
+  lrwxrwxrwx cells -> try-1205/bob/cells
+  lrwxrwxrwx ctl -> py/agent-client
+  lrwxrwxrwx fsm.json -> try-1205/bob/fsm.json
+  lrwxrwxrwx llm -> try-1205/bob/llm
+  lrwxrwxrwx prompts -> py/agent-client
+  lrwxrwxrwx say -> py/agent-client
+  -rw-r--r-- state
+  lrwxrwxrwx tools -> try-1205/bob/tools
+$ cat K/procs/bob/state
+  aos_name: bob
+  aos_pid: <PID>
+  -> 0
 
-# 1. iface-ls: how the draft is read (runs nothing)
+# 1. iface-ls: how the interface is read (runs nothing)
 $ py/iface-ls agent-running
   interface agent-running, against a target T:
   .                folder    rule 5: every member below must be in T, same kind; then each node is judged
-  .aosm            aosm      not layout; description: "【草稿・等使用者改】跑起來的 agent 那個夾（kernel 開的格 K/procs/<名>）該長怎樣。照 proto9/py/alice 起起來的那一格擬的。用法：target 是一個跑起來的 agent 的夾。這個夾裡每個名字＝target 也要有、而且檔對檔、夾對夾；沒有執行權限的檔只是描述（寫給 AI 和人讀），只有 state 是一支會被執行的檢查腳本。佈局寫不出來、只能寫在這裡的要求：target 被執行時要跑得起來（要有 .aos/.exec，執行它＝ask）；say、ask、ctl、prompts 要能執行。"
+  .aosm            aosm      not layout; description: "跑起來的 agent 那個夾（kernel 開的格 K/procs/<名>）該長怎樣。照 proto9/py/alice 起起來的那一格擬的範例，AI 完善成介面（12-06）。用法：iface-check 這個夾 <跑起來的 agent 的夾>。這個夾裡每個名字＝target 也要有、而且檔對檔、夾對夾；每個葉子都是一支檢查程式（有 x，會被執行成「葉子 T/同名」），範例原本的描述原樣留在各檢查程式開頭的註解裡；tools/ 帶入口（tools/.aos/.iface），只跑它。機器查不了、仍只寫在這裡的要求：target 被執行時要跑得起來（要有 .aos/.exec，執行它＝ask）——介面夾裡放 .aos/.exec 會變成整個介面的入口，寫不出「target 要有」；ask、say 的退出碼與 llm 的叫法（要真的問一句或問模型才知道，不試）。"
   .aos/            folder    T/.aos must be a folder; its members below
-  .aos/decl        text      T/.aos/decl must be a file; a description, never run: no x bit; counted as fitting (chmod +x to make it a checker)
+  .aos/decl        check     T/.aos/decl must be a file; WILL BE RUN: .aos/decl T/.aos/decl (executable: a checker, rule 1)
   .aos/proc/       folder    T/.aos/proc must be a folder; its members below
   .aos/proc/.aosm  aosm      not layout; description: "target 的 .aos/proc：kernel 擺的，連到 /proc/<PID>，所以是資料夾。連結斷了＝那隻已經不在，算缺。"
-  ask              text      T/ask must be a file; a description, never run: no x bit; counted as fitting (chmod +x to make it a checker)
-  ctl              text      T/ctl must be a file; a description, never run: no x bit; counted as fitting (chmod +x to make it a checker)
-  llm              text      T/llm must be a file; a description, never run: no x bit; counted as fitting (chmod +x to make it a checker)
-  prompts          text      T/prompts must be a file; a description, never run: no x bit; counted as fitting (chmod +x to make it a checker)
-  say              text      T/say must be a file; a description, never run: no x bit; counted as fitting (chmod +x to make it a checker)
+  ask              check     T/ask must be a file; WILL BE RUN: ask T/ask (executable: a checker, rule 1)
+  ctl              check     T/ctl must be a file; WILL BE RUN: ctl T/ctl (executable: a checker, rule 1)
+  llm              check     T/llm must be a file; WILL BE RUN: llm T/llm (executable: a checker, rule 1)
+  prompts          check     T/prompts must be a file; WILL BE RUN: prompts T/prompts (executable: a checker, rule 1)
+  say              check     T/say must be a file; WILL BE RUN: say T/say (executable: a checker, rule 1)
   state            check     T/state must be a file; WILL BE RUN: state T/state (executable: a checker, rule 1)
-  tools/           folder    T/tools must be a folder; its members below
-  tools/.aosm      aosm      not layout; description: "這隻 agent 能用的工具，一個工具一個檔（從原始碼夾帶過來，通常是連結）。裡面有哪些工具不限；每個工具要能執行。"
+  tools/           entry     T/tools must be a folder; WILL BE RUN: tools/.aos/.iface T/tools -- entry .aos/.iface (the first name looked for); nothing else in it counts
+  tools/.aosm      aosm      not layout; description: "這隻 agent 能用的工具，一個名字一個工具（從原始碼夾帶過來，通常是連結）。裡面有哪些工具不限；每個工具要叫得動（aos-call 能跑：能執行的檔，或帶入口的資料夾），點開頭的名字不算工具。由入口 tools/.aos/.iface 檢查。"
   -> 0
 
-# 2. iface-check: the real running agent fits; other things do not
+# 2. iface-check: the two real running agents fit; other things do not
 $ py/iface-check agent-running K/procs/alice
   -> 0
+$ py/iface-check agent-running K/procs/bob
+  -> 0
 $ py/iface-check --run=no agent-running K/procs/alice
+  iface-check: warning: agent-running/.aos/decl: skipped (rule 1 runs it, --run=no), counted as fits
+  iface-check: warning: agent-running/ask: skipped (rule 1 runs it, --run=no), counted as fits
+  iface-check: warning: agent-running/ctl: skipped (rule 1 runs it, --run=no), counted as fits
+  iface-check: warning: agent-running/llm: skipped (rule 1 runs it, --run=no), counted as fits
+  iface-check: warning: agent-running/prompts: skipped (rule 1 runs it, --run=no), counted as fits
+  iface-check: warning: agent-running/say: skipped (rule 1 runs it, --run=no), counted as fits
   iface-check: warning: agent-running/state: skipped (rule 1 runs it, --run=no), counted as fits
+  iface-check: warning: agent-running/tools/.aos/.iface: skipped (rule 4 runs the entry, --run=no), counted as fits
   -> 0
 $ py/iface-check agent-running K/procs/sleep
   K/procs/sleep/.aos/decl: missing
@@ -62,26 +90,72 @@ $ py/iface-check agent-running py/alice
   py/alice/say: missing
   py/alice/state: missing
   -> 1
+$ py/iface-check agent-running broken
+  broken/ctl: run with no word exited 3, want 2 (it lists the words it knows)
+  broken/ctl: does not fit agent-running/ctl (exit 1)
+  broken/prompts: run with no arguments exited 3, want 0
+  broken/prompts: does not fit agent-running/prompts (exit 1)
+  broken/state: line 2 is not "name: value"
+  broken/state: no aos_pid line with a number
+  broken/state: does not fit agent-running/state (exit 1)
+  -> 1
 
-# 3. the state checker alone (rule 1): a state without aos_pid, a folder
+# 3. the state checker alone: a state without aos_pid, a folder, alice's real state
 $ agent-running/state state-no-pid
   state-no-pid: no aos_pid line with a number
   -> 1
 $ agent-running/state state-dir
   state-dir: is a folder, want a file
   -> 1
+$ agent-running/state K/procs/alice/state
+  -> 0
 
-# 4. trap: a checker that lost its x bit quietly becomes a description
-$ py/iface-check agent-running fake
-  fake/state: line 1 is not "name: value"
-  fake/state: does not fit agent-running/state (exit 1)
+# 4. iface-test: the fixture (fixtures makes ok/ bad/ why/)
+$ py/iface-test agent-running fixtures
+  PASS  ok/alice-like: fits
+  PASS  ok/extra: fits
+  PASS  ok/fsm-like: fits
+  PASS  bad/ask-not-x: does not fit, reason found
+  PASS  bad/ctl-no-stop: does not fit, reason found
+  PASS  bad/ctl-not-running: does not fit, reason found
+  PASS  bad/decl-array: does not fit, reason found
+  PASS  bad/decl-not-json: does not fit, reason found
+  PASS  bad/llm-not-x: does not fit, reason found
+  PASS  bad/no-decl: does not fit, reason found
+  PASS  bad/no-proc: does not fit, reason found
+  PASS  bad/no-say: does not fit, reason found
+  PASS  bad/prompts-fails: does not fit, reason found
+  PASS  bad/prompts-folder: does not fit, reason found
+  PASS  bad/say-fifo: does not fit, reason found
+  PASS  bad/state-bad-line: does not fit, reason found
+  PASS  bad/state-blank: does not fit, reason found
+  PASS  bad/state-empty: does not fit, reason found
+  PASS  bad/state-no-name: does not fit, reason found
+  PASS  bad/state-no-pid: does not fit, reason found
+  PASS  bad/state-not-utf8: does not fit, reason found
+  PASS  bad/state-pid-word: does not fit, reason found
+  PASS  bad/state-twice: does not fit, reason found
+  PASS  bad/tool-broken: does not fit, reason found
+  PASS  bad/tool-no-entry: does not fit, reason found
+  PASS  bad/tool-not-x: does not fit, reason found
+  PASS  bad/tools-file: does not fit, reason found
+  iface-test: all as wanted: 27 cases (3 ok, 24 bad): 27 pass, 0 fail, 0 cannot tell
+  -> 0
+
+# 5. trap: a checker that lost its x bit quietly becomes a description
+$ py/iface-check agent-running fx/bad/state-no-pid
+  fx/bad/state-no-pid/state: no aos_pid line with a number
+  fx/bad/state-no-pid/state: does not fit agent-running/state (exit 1)
   -> 1
-$ py/iface-check copy/agent-running fake
+$ py/iface-check copy/agent-running fx/bad/state-no-pid
   -> 0
 $ sh -c 'py/iface-ls' 'copy/agent-running' | grep '^state'
   state            text      T/state must be a file; a description, never run: no x bit (it starts with #!, but without x that does not count); counted as fitting (chmod +x to make it a checker)
   -> 0
 
-# 5. stop
+# 6. stop alice and bob (ctl stop), then look at the slot
 $ K/procs/alice/ctl stop
   -> 0
+$ K/procs/bob/ctl stop
+  -> 0
+(K/procs/alice is gone: the kernel took the slot away)

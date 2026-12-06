@@ -1,14 +1,45 @@
-#!/bin/sh
+#!/usr/bin/env python3
+# state 的檢查程式（規則 1；範例原本就有，AI 完善 12-06 改嚴、改寫成 python）：T/state 要是一份 UTF-8 的「名: 值」清單，至少有 aos_name 與數字的 aos_pid。
+# ---- 原本的說明（範例原樣）----
 # state 葉子的檢查腳本（方式 1）：target 的 state 要是能讀的檔，一行一個「名: 值」，至少有 aos_name 與 aos_pid（數字）。
-# 用法：state <target 的 state>；0＝符合，1＝不合（stdout 一行一個原因）。
-t="$1"
-if [ ! -e "$t" ]; then echo "$t: missing"; exit 1; fi
-if [ -d "$t" ]; then echo "$t: is a folder, want a file"; exit 1; fi
-if [ ! -f "$t" ]; then echo "$t: not a regular file"; exit 1; fi
-if [ ! -r "$t" ]; then echo "$t: cannot read"; exit 1; fi
-bad=$(grep -v -n -E '^[^:[:space:]][^:]*: ' "$t" | grep -v -E '^[0-9]+:$' | head -1)
-if [ -n "$bad" ]; then echo "$t: line ${bad%%:*} is not \"name: value\""; exit 1; fi
-ok=0
-grep -q -E '^aos_name: .+' "$t" || { echo "$t: no aos_name line"; ok=1; }
-grep -q -E '^aos_pid: [0-9]+$' "$t" || { echo "$t: no aos_pid line with a number"; ok=1; }
-exit $ok
+# ---- 檢查什麼（照兩隻真的 agent 寫出來的 state：py/agent 寫 aos_name、aos_pid、stage、queue，
+#      try-1205/fsm-agent 只寫 aos_name、aos_pid）----
+# 查：普通檔、能讀、1 MiB 內、UTF-8、不是空的；每一行都是「名: 值」（名不含空白與冒號，冒號後一個空白），
+#     沒有空行、名字不重複；aos_name 的值不是空的；aos_pid 是正整數（不帶前導 0）。
+# 不查：stage、queue 這類各 agent 自己的行（fsm-agent 沒有）；aos_pid 那隻是不是活著、跟 T/.aos/proc 對不對得上
+#      （那要看 state 旁邊的東西，每支檢查只看自己那一點，見 README「AI 完善」）。
+# 用法：state <T/state>；0＝合，1＝不合（stdout 一行一個原因）。
+import os, re, sys
+
+t = sys.argv[1] if len(sys.argv) == 2 else sys.exit("usage: state T/state")
+LINE = re.compile(r"([^:\s]+): (.*)")
+
+
+def bad(msg):
+    print(f"{t}: {msg}")
+    sys.exit(1)
+
+
+if not os.path.exists(t): bad("missing")
+if os.path.isdir(t): bad("is a folder, want a file")
+if not os.path.isfile(t): bad("not a regular file")
+if os.path.getsize(t) > 1 << 20: bad("bigger than 1 MiB")
+try:
+    with open(t, "rb") as f: raw = f.read()
+except OSError as e: bad(f"cannot read: {e.strerror}")
+try: text = raw.decode("utf-8")
+except UnicodeDecodeError: bad("not UTF-8")
+if not text.strip(): bad("empty")
+why, seen = [], {}
+for n, line in enumerate(text.splitlines(), 1):
+    m = LINE.fullmatch(line)
+    if not m:
+        why.append(f'line {n} is not "name: value"')
+        continue
+    if m[1] in seen: why.append(f"line {n}: {m[1]} again (first on line {seen[m[1]]})")
+    else: seen[m[1]] = n
+vals = {m[1]: m[2] for m in map(LINE.fullmatch, text.splitlines()) if m}
+if not vals.get("aos_name", "").strip(): why.append("no aos_name line with a value")
+if not re.fullmatch(r"[1-9][0-9]*", vals.get("aos_pid", "")): why.append("no aos_pid line with a number")
+for w in why: print(f"{t}: {w}")
+sys.exit(1 if why else 0)

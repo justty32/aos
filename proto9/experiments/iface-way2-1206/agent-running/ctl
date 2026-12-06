@@ -1,6 +1,23 @@
-ctl：跟這隻 agent 說一個字（控制它）。
-
-- 用法：`P/ctl 字 [參數…]`。
-- 要能執行。
-- 認哪些字由 agent 自己定；至少認 `stop`＝做完手上這一步就結束，回來的時候它已經結束了（退 0）。
-- 不認得的字：退非 0（哪個碼不定），stderr 印一行。不給字：它回答自己認得哪些字（退 2）。
+#!/bin/sh
+# ctl 的檢查程式（規則 1，AI 完善 12-06）：T/ctl 要是能執行的普通檔；不給字執行要退 2、回答的字裡有 stop。
+# ---- 原本的描述（範例原樣，給人讀）----
+# ctl：跟這隻 agent 說一個字（控制它）。
+#
+# - 用法：`P/ctl 字 [參數…]`。
+# - 要能執行。
+# - 認哪些字由 agent 自己定；至少認 `stop`＝做完手上這一步就結束，回來的時候它已經結束了（退 0）。
+# - 不認得的字：退非 0（哪個碼不定），stderr 印一行。不給字：它回答自己認得哪些字（退 2）。
+# ---- 檢查什麼 ----
+# 查：是普通檔（連結照著走）、能執行、`T/ctl` 不給字退 2、印出來的字裡有 `stop` 這個字
+#     （只是問它認得哪些字，agent 什麼都不做；agent 沒在跑時退 3，所以這也查到「它在跑」）。
+# 不查：`stop` 真的會讓它結束（一試它就結束了）；不認得的字退什麼（不定）。
+# 用法：ctl <T/ctl>；0＝合，1＝不合（stdout 一行原因）。
+t="$1"
+[ -e "$t" ] || { echo "$t: missing"; exit 1; }
+[ -f "$t" ] || { echo "$t: not a plain file"; exit 1; }
+[ -x "$t" ] || { echo "$t: not executable"; exit 1; }
+out=$("$t" </dev/null 2>&1)
+e=$?
+[ "$e" = 2 ] || { echo "$t: run with no word exited $e, want 2 (it lists the words it knows)"; exit 1; }
+printf '%s\n' "$out" | grep -q -w stop || { echo "$t: run with no word did not list the word stop"; exit 1; }
+exit 0

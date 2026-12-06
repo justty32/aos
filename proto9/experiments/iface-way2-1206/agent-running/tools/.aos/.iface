@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+# tools/ 的入口（規則 4，AI 完善 12-06）：T/tools 要是資料夾，裡面每個工具（點開頭的名字不算）都要叫得動——能執行的普通檔，或帶入口的資料夾。
+# ---- 為什麼是入口 ----
+# 「每個工具要能執行」名字不固定，佈局寫不出來；在 tools/ 放入口（spec/iface.md §4.5 第 7 條最後一點）。
+# 有入口的 tools/ 只跑入口，所以它裡面的 .aosm 只是說明（照舊印在 iface-ls）。
+# ---- 檢查什麼（照真的實作）----
+# py/agent、fsm-agent 叫工具＝`aos-call T/tools/<名>`；名字是點開頭的，agent 當「沒這個工具」，所以不查。
+# aos-call 叫得動的（py/aos-call 檔頭）：能執行的普通檔；或資料夾，它的 .aos（在的話）是資料夾，
+# 入口是 .aos/.exec、沒有才 .exec，第一個在的那個要是能執行的普通檔。
+# 查：上面這些；tools/ 是空的也合。不查：工具跑起來做什麼（要真的跑）。
+# 用法：.iface <T/tools>；0＝合，1＝不合（stdout 一行一個原因）。
+import os, sys
+
+t = sys.argv[1] if len(sys.argv) == 2 else sys.exit("usage: tools/.aos/.iface T/tools")
+
+
+def callable_why(p):
+    """None if aos-call can run p, else why not."""
+    if os.path.isdir(p):
+        if os.path.lexists(f"{p}/.aos") and not os.path.isdir(f"{p}/.aos"):
+            return ".aos is not a folder"
+        for n in (".aos/.exec", ".exec"):
+            e = f"{p}/{n}"
+            if os.path.lexists(e):
+                return None if os.path.isfile(e) and os.access(e, os.X_OK) else f"its entry {n} is not an executable file"
+        return "a folder with no entry (.aos/.exec or .exec)"
+    if not os.path.exists(p): return "a broken link"
+    if not os.path.isfile(p): return "not a plain file or a folder"
+    return None if os.access(p, os.X_OK) else "not executable"
+
+
+if not os.path.isdir(t):
+    print(f"{t}: {'missing' if not os.path.exists(t) else 'is a file, want a folder'}")
+    sys.exit(1)
+try: names = sorted(os.listdir(t))
+except OSError as e:
+    print(f"{t}: cannot read: {e.strerror}")
+    sys.exit(1)
+why = [f"{t}/{n}: {w}" for n in names if not n.startswith(".") for w in [callable_why(f"{t}/{n}")] if w]
+for w in why: print(w)
+sys.exit(1 if why else 0)

@@ -1,4 +1,33 @@
-.aos/decl：這隻 agent 的宣告，像一份 .h 檔（從原始碼夾連過來）。
+#!/usr/bin/env python3
+# .aos/decl 的檢查程式（規則 1，AI 完善 12-06）：T/.aos/decl 要是一份能讀的 UTF-8 JSON 物件。
+# ---- 原本的描述（範例原樣，給人讀）----
+# .aos/decl：這隻 agent 的宣告，像一份 .h 檔（從原始碼夾連過來）。
+#
+# - 要能讀。
+# - 內容是一份 JSON 物件；有哪些鍵還沒定（alice 的是 name、description）。
+# ---- 檢查什麼 ----
+# 查：普通檔、能讀、1 MiB 內、UTF-8、整份是一個 JSON 物件。
+# 不查：有哪些鍵（還沒定）。
+# 用法：decl <T/.aos/decl>；0＝合，1＝不合（stdout 一行原因）。
+import json, os, sys
 
-- 要能讀。
-- 內容是一份 JSON 物件；有哪些鍵還沒定（alice 的是 name、description）。
+t = sys.argv[1] if len(sys.argv) == 2 else sys.exit("usage: decl T/.aos/decl")
+
+
+def bad(msg):
+    print(f"{t}: {msg}")
+    sys.exit(1)
+
+
+if not os.path.exists(t): bad("missing")
+if os.path.isdir(t): bad("is a folder, want a file")
+if not os.path.isfile(t): bad("not a regular file")
+if os.path.getsize(t) > 1 << 20: bad("bigger than 1 MiB")
+try:
+    with open(t, "rb") as f: raw = f.read()
+except OSError as e: bad(f"cannot read: {e.strerror}")
+try: obj = json.loads(raw.decode("utf-8"))
+except UnicodeDecodeError: bad("not UTF-8")
+except ValueError: bad("not JSON")
+if not isinstance(obj, dict): bad("not a JSON object")
+sys.exit(0)
