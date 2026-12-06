@@ -18,19 +18,22 @@ obey（被 kernel 管的那隻願意配合到什麼程度）的條文收在 [obe
 
 ---
 
-## 一、`.aos` 與介面宣告（在頂層第 1 條之上加的）
+## 一、`.aos`（在頂層第 1 條之上加的）
 
-**12-01 起 `.aos/interfaces` 改名 `.aos/decl`（定）。** 下面條文一律寫 `.aos/decl`；原話照抄舊名。**程式 12-02 跟上了：都用 `.aos/decl`；只有 aos-daemon 這一版還留舊名 `.aos/interfaces`（指到 `decl` 的 symlink），之後拿掉。**
+第 3～9、44 條（`.aos/decl/<介面名>` 擺著就算有這個介面，以及照這個寫法定的說明、名字、`aos/jsonpath`、`aos/util/suffix/in`／`out`）12-06 拿掉，號碼不再用。「有沒有某個介面」改成拿介面去量（[iface.md](iface.md)）。
 
-> 來源（使用者 12-01，逐字）：「對，就連.aos/interfaces也是可選的(老實說我想改名為.aos/decl)，這是一個集中式的介面宣告，方便大家查找，不過你也可以放在自己的一畝三分地。」
+> 來源（使用者 12-04，逐字）：「然後decl之後會改格式，先前那種.aos/decl/xxx在，那代表他宣稱自己有xxx介面這套，應該就丟棄了，或許會換成普通的json或一些其他東西去描述。」
 
 ### 第 1 條：`.aos` 保留給 aos（定）
 
-**`.aos` 這個名字保留給 aos，`.aos` 裡面的名字不再加 `__`（例 `.aos/decl`、`.aos/exec`）。**
+**`.aos` 這個名字保留給 aos，`.aos` 裡面的名字不再加 `__`（例 `.aos/kernel`、`.aos/.iface`、`.aos/.exec`）。**
+
+- （定，12-06）`.aos` 必須是資料夾。看一個東西 `A` 時先看 `A/.aosm`，沒有才看 `A/.aos`；進了 `.aos` 先看 `.aos/.meta`，沒有就算了；`.aosm` 與 `.aos/.meta` 是什麼還沒定。`.aos/` 裡的佈局初版定死，包括 `.aos/.iface`、`.aos/.exec`（細節在 [iface.md](iface.md)）。
 
 > 來源（使用者 11-27，逐字）：「我覺得lua只是一個參考概念，或許我們應該遵從linux慣例？」「那就用.aos好了，這個簡化也很舒服，幸好現在proto9剛開始，還很好改。」
+> 來源（使用者 12-06，逐字）：「就先定一個簡單的：有.aosm，就先去讀.aosm，.aosm我還沒想好是啥，就先不管。沒有.aosm的話就去讀.aos，.aos必須是資料夾。然後.aos內要先讀.meta，也就是.aos/.meta，沒有的話就算了，.meta我也還沒想好是啥，就先不管。.aos/內的佈局，就包括先前說的.aos/.iface, .aos/.exec。好啦，我稍微透露一些：.aosm和.meta，他們的作用，我打算拿來當做一些比如指定.exec/.iface這類佈局的mapping或修改/選項等，但這是之後了，我們初版規範就先定死佈局。」
 
-現在照這條做的程式：aos-daemon（daemon 目錄與每個 `procs/<名>/` 的 `.aos/`）、pack-1129（`.aos/pack`、`.aos/decl`、`.aos/kernel/exec`）、pi-sandbox 的 llm kernel（`.aos/decl/aos/llm/`）、mini-sandbox 的網路 kernel（`.aos/decl/aos/net/`）。
+現在照這條做的程式：aos-daemon（daemon 目錄與每個 `procs/<名>/` 的 `.aos/`）、pack-1129（`.aos/pack`、`.aos/kernel/exec`）、`py/iface-check`、`py/aos-call`（`.aos/.iface`、`.aos/.exec`）。
 
 ### 第 2 條：沒有 `.aos` 也合法（定）
 
@@ -39,88 +42,6 @@ obey（被 kernel 管的那隻願意配合到什麼程度）的條文收在 [obe
 > 來源（使用者 11-27，逐字）：「但話又說回來了，如果這個proc就只是一個普通的程序呢？他不需要這麼多功能，頂多就只是存取~/.aos，或$HOME/.aos。」「可以，就這樣切，補進去吧。」
 
 現在照這條做的程式：aos-daemon 起的 proc 不必寫任何 `.aos`。
-
-### 第 3 條：介面宣告＝存取得到（定）
-
-**能存取到 `X/.aos/decl/<介面名>`，`X` 就有這個介面；那個位置放什麼都可以，細節由讀的人自己處理。**
-
-> 來源（使用者 11-26，逐字）：「只要我能存取到__meta/__interfaces/aos/name，那就代表他有aos/name這個介面，至於細節，他可以讀取name，那個name可以是任何東西，他就自己處理。」
-
-- （定，12-01）宣告本身也是可選的。`.aos/decl` 是集中放的地方，方便大家查找；也可以放在自己的地盤，例如 `.aos/kernel/decl/`（第 15 條）。
-
-> 來源（使用者 12-01，逐字）：「對，就連.aos/interfaces也是可選的(老實說我想改名為.aos/decl)，這是一個集中式的介面宣告，方便大家查找，不過你也可以放在自己的一畝三分地。」
-
-現在照這條做的程式：aos-daemon（`aos/ctl/`、`aos/procctl`、`aos/jsonpath`、`aos/proc`、`aos/exec/path`、`aos/description`）、llm kernel（`aos/llm`）、網路 kernel（`aos/net`）；aos-daemon 的入口認 daemon 目錄時只看宣告檔在不在。
-
-### 第 4 條：哪一層算介面，由需求者認定（定）
-
-**介面名就是 `.aos/decl/` 底下的路徑；要的是 `aos` 還是 `aos/name`，由需求者各自去存取、各自認定。**
-
-> 來源（使用者 11-26，逐字）：「1.隨意，大家就是自行處理，因為介面這東西，雖然有大家共同說好的，但也可以有自己主觀認定的，有些人說他想要aos介面，有些人說他想要aos/name，反正就各自存取。」
-
-現在照這條做的程式：沒有特別的程式；所有讀宣告的程式都只存取自己要的那一條路徑。
-
-### 第 5 條：宣告不限形狀、可以現算（定）
-
-**`.aos/decl` 是資料夾、JSON 檔都行，也可以用自己的元表現算出來，存取得到就算。**
-
-> 來源（使用者 11-26，逐字）：「2.對。3.可以。」（回「`__interfaces` 可以是 JSON 檔」「宣告可以用 `__index` 現算」兩點）
-
-現在照這條做的程式：現有的宣告都是靜態的檔或夾，還沒有 JSON 檔形式或現算的。
-
-### 第 6 條：宣告不往下傳（定）
-
-**`X` 的宣告只代表 `X` 自己；`X` 底下的子項想繼承，自己處理。**
-
-> 來源（使用者 11-26，逐字）：「4.這個就隨意，子項想要繼承就自己處理。」
-
-現在照這條做的程式：aos-daemon 在每個 `procs/<名>/` 各擺一份自己的宣告，不靠 daemon 目錄那份往下傳。
-
-### 第 7 條：說明放 `.aos/decl/aos/description`（定；內容的寫法【擬】）
-
-**一個東西給人看的說明放在 `X/.aos/decl/aos/description`，內容直接放在這個位置上。**
-
-- 【擬】內容是 UTF-8 文字，第一行一句話摘要，後面可接長說明；只讀、不執行（eca-aos 11-26 建議，使用者沒反對）。
-
-> 來源（使用者 11-26，逐字）：「好，然後__description,__name也改成介面宣告吧」「2.可以。」（回「內容直接放在宣告的位置上」）
-> 來源（使用者 11-28，逐字）：「我們倒是可以規定通用界面，比如.aos/description這類。」
-
-現在照這條做的程式：aos-daemon（daemon 目錄與每個 `procs/<名>/`）、pack-1129 的子層說明（11-30 T4 起）、aos-boot-1130 的 `root/`。
-
-### 第 8 條：名字放 `.aos/decl/aos/name`（定）
-
-**`X/.aos/decl/aos/name` 是這一個東西給人看的名字，不是種類名（種類由它有哪些介面決定）。**
-
-- 【擬】一行 UTF-8 文字；只讀、不執行；改它不改路徑（eca-aos 11-26 建議，使用者沒反對）。
-
-> 來源（使用者 11-26，逐字）：「1.B。」（B＝給人看的名字；A＝種類名）
-
-現在照這條做的程式：還沒有。
-
-### 第 9 條：`aos/jsonpath`（定）
-
-**能存取到 `X/.aos/decl/aos/jsonpath`，`X` 底下的位址就能用 `#` 加 JSON Pointer 存取 json 檔裡的東西（例 `procs/w/ns.json#/0/src`）。**
-
-> 來源（使用者 11-26，逐字）：「utilpath應該改名叫jsonpath，也就是可以用#去存取json的東西。」
-
-現在照這條做的程式：aos-daemon 的目錄擺了這個宣告（只宣告，解析由讀的人做）。
-
-### 第 44 條：`aos/util/suffix/in`、`aos/util/suffix/out`（定；內容【擬】）
-
-**能存取到 `X/.aos/decl/aos/util/suffix/in`，`X` 底下名字以 `.in` 結尾的就是往裡寫的（只能寫）；能存取到 `X/.aos/decl/aos/util/suffix/out`，`X` 底下名字以 `.out` 結尾的就是執行它就把東西印出來的工具（拿來執行的）。**
-
-- 例：`echo "hello" > bob/say.in`、`bob/history.out >> history.jsonl`。
-- 兩個宣告各自獨立，可以只放一個。
-- 這跟頂層[第 2 條](../../spec/README.md#第-2-條能怎麼用看權限)（能怎麼用看權限）是同一件事的兩面：權限說能寫還是能執行，名字的尾巴讓人不用看權限就先知道方向。
-- `.in` 沒有回覆；要看結果的用 `.out` 或別的工具。
-- 【擬】`.out`「拿來執行的」照頂層第 2 條的順序看：有執行就看執行。腳本要讀得到才跑得起來，所以它的權限常是能讀也能執行，不是只有執行那一格（12-02「另外兩個也都按照推薦」）。
-- 【擬】放了就算宣告，內容不規定；建議放一兩句說明（eca-aos 12-02，比照第 15 條）。
-- 位置在 `aos/` 底下（使用者先說 `util/…`，後改 `aos/util/…`）；`aos/util/` 底下還放什麼沒談。
-
-> 來源（使用者 12-02，逐字）：「歐歐，那這樣的話，.out感覺就可以bob/history.out >> history.jsonl」「對，就是執行的那種。」
-> 來源（使用者 12-02，逐字）：「.in,.out這塊，幫我弄成decl，我想想...就用.aos/decl/util/dots/in還有/out吧」「副檔名感覺用dots不太對」「好，那就suffix」「等等，還是放X/.aos/decl/aos/util/suffix/in, out吧」
-
-現在照這條做的程式：[agent-sock-1202](../experiments/agent-sock-1202/README.md)（第三輪起擺兩個宣告；`say.in`、`ctl.in` 是只能寫的具名管道，`history.out`、`state.out` 是拿來執行的工具）。
 
 ---
 
