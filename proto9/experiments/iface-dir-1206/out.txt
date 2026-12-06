@@ -250,9 +250,10 @@ $ iface-check --run=no demo/kernel-like obj/K
     iface-check: warning: demo/kernel-like/exec: skipped (rule 1 runs it, --run=no), counted as fits
   -> 0 ok
 ## the live kernel R itself as the interface, against itself, with --run=no: layout only, nothing started
+## (since 12-06 evening A/.aos is layout too, so R/procs/*/.aos/proc -> /proc/<PID> is walked and loops back: written wrong, 2)
 $ iface-check --run=no R R
-    (4 nodes skipped with a warning; R/procs before: alice good-proc sleep ; after: alice good-proc sleep )
-  -> 0 ok
+    (0 nodes skipped with a warning; link loop under .aos/proc: yes; R/procs before: alice good-proc sleep ; after: alice good-proc sleep )
+  -> 2 ok
 
 # folder interface and interface file disagree (4):
   obj/Kexecdir against kernel-demo: folder 1, file 0

@@ -3,7 +3,7 @@
 
 Reading order in an interface folder F (spec 4.4, 5.3): F/.aosm first (parsed, listed, changes nothing), then F/.aos
 (must be a folder), then the entry names in ENTRIES; no entry: F's layout.
-Escapes (user 12-06 evening, spec 4.7): .aosm is the one reserved name; .aosm plus one or more i stands for that name
+Escapes (user 12-06 evening, spec 4.7): .aosm is the one reserved name (F/.aos is layout like any folder); .aosm plus one or more i stands for that name
 with one i less in TARGET -- F/.aosmi is TARGET/.aosm, F/.aosmii is TARGET/.aosmi; such a node is an ordinary node,
 judged by rules 1-5 like any other."""
 import json, os, stat
@@ -11,7 +11,7 @@ import json, os, stat
 FIT, NOFIT, CANT = 0, 1, 2
 ENTRIES = (".aos/.iface", ".aos/.exec", ".iface", ".exec")      # rule 4's order (user's v0.1, 12-06 noon)
 AOSM = ".aosm"                                                  # the folder's own JSON
-NOT_LAYOUT = (".aos", AOSM)                                     # never compared, never judged, never walked into
+NOT_LAYOUT = (AOSM,)                                            # never compared, never judged, never walked into
 ESC = (AOSM,)                                                   # reserved: F/<name>i stands for TARGET/<name>
 MISSING, WANT_DIR, WANT_FILE = "missing", "is a file, want a folder", "is a folder, want a file"
 AOSM_MAX = 1 << 20                                              # a .aosm past 1 MiB is not read
@@ -104,18 +104,17 @@ def unescape(n, reserved):
 
 
 def members(f):
-    """(A path, TARGET name) for each layout member of interface folder F: all but .aos and .aosm, with .aosm plus i
-    (ESC) standing for that name less one i; plus .aos/.aos as .aos (A/.aos/.aos/x stands for TARGET/.aos/x)."""
+    """(A path, TARGET name) for each layout member of interface folder F: all but .aosm, with .aosm plus i (ESC)
+    standing for that name less one i. F/.aos is an ordinary member (user 12-06 evening, spec 4.5.3): F/.aos/x is
+    TARGET/.aos/x; F's entry (rule 4) is looked for before, so with one there the layout is never read."""
     try: names = os.listdir(f)
     except OSError as e: raise Broken("%s: cannot read: %s" % (f, e.strerror))
     got = [(os.path.join(f, n), unescape(n, ESC) or n) for n in names if n not in NOT_LAYOUT]
-    esc = os.path.join(f, ".aos", ".aos")
-    if a_stat(esc) is not None: got.append((esc, ".aos"))
     return sorted(got, key=lambda m: m[1])
 
 
 def escaped(f, a, name):
-    """True when member A of F stands for a TARGET name other than its own (an i escape, or .aos stacked twice)."""
+    """True when member A of F stands for a TARGET name other than its own (an i escape)."""
     return os.path.relpath(a, f) != name
 
 

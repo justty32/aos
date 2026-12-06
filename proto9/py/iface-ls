@@ -13,7 +13,7 @@ node for T/.aosm (one more i, one more level: .aosmii is T/.aosmi); its line say
   rule2     the same with --with: WILL BE RUN as  PROGRAM FILE T
   write     writable only: rule 3 WRITES a line into it
   none      no rule applies: counted as fitting, with a warning
-  skip      not layout: A's own .aos; or ignored: a .aosmi in a folder with an entry
+  skip      ignored: a .aosmi in a folder with an entry
   aosm      the folder's .aosm, read first: its "description" and other keys (changes no answer)
   AOSM-BAD  a .aosm that is not a good JSON object: iface-check only warns, nothing changes
   WRONG     A is written wrong here: iface-check A T answers 2
@@ -86,22 +86,20 @@ class Lister:
             try: mem = members(f)
             except Broken: mem = []
             for a, name in mem:                                # escapes do nothing here: say so, they look meaningful
-                if escaped(f, a, name) and os.path.relpath(a, f) != ".aos/.aos":
+                if escaped(f, a, name):
                     self.row(os.path.join(pre, os.path.relpath(a, f)), "skip",
                              "ignored: this folder has an entry (elsewhere it would stand for %s/%s)" % (t, name))
             return
         self.row(self.dname(rel), "folder", "%s%s" % (must, "rule 5: every member below must be in T, same kind; "
                  "then each node is judged" if rel == "." else "its members below"))
         self.aosm(m, pre)
-        if self.has(f, ".aos"):
-            self.row(os.path.join(pre, ".aos") + "/", "skip", "A's own .aos: not layout")
         try: mem = members(f)
         except Broken as x: return self.row(self.dname(rel), "WRONG", str(x))
         for a, name in mem:
             crel, ct = os.path.join(pre, os.path.relpath(a, f)), "%s/%s" % (t, name)
             i = len(self.rows)
             self.member(a, crel, ct, seen)
-            if escaped(f, a, name) and os.path.relpath(a, f) != ".aos/.aos":   # say which T name an i escape is
+            if escaped(f, a, name):                            # say which T name an i escape is
                 p, word, what = self.rows[i]
                 self.rows[i] = (p, word, "escape for %s; %s" % (ct, what))
 
@@ -127,11 +125,6 @@ class Lister:
 
     @staticmethod
     def dname(rel): return rel if rel == "." else rel + "/"
-
-    @staticmethod
-    def has(f, n):
-        try: return a_stat(os.path.join(f, n)) is not None
-        except Broken: return True
 
 
 def main(argv):

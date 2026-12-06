@@ -125,12 +125,13 @@ echo "## a kernel-like folder as the interface: rule 5 runs its exec as the chec
 t 0 "$ME/demo/kernel-like" "$O/K"
 t 0 --run=no "$ME/demo/kernel-like" "$O/K"
 echo "## the live kernel R itself as the interface, against itself, with --run=no: layout only, nothing started"
+echo "## (since 12-06 evening A/.aos is layout too, so R/procs/*/.aos/proc -> /proc/<PID> is walked and loops back: written wrong, 2)"
 before=$(ls "$R/procs" | tr '\n' ' ')
 out=$("$CHECK" --run=no "$R" "$R" 2>"$W/skipped"); e=$?
 after=$(ls "$R/procs" | tr '\n' ' ')
 echo "\$ iface-check --run=no R R"
-echo "    ($(grep -c 'skipped' "$W/skipped") nodes skipped with a warning; R/procs before: $before; after: $after)"
-if [ "$e" = 0 ] && [ "$before" = "$after" ]; then ok=$((ok+1)); echo "  -> $e ok"; else bad=$((bad+1)); echo "  -> $e FAIL (want 0, same procs)"; fi
+echo "    ($(grep -c 'skipped' "$W/skipped") nodes skipped with a warning; link loop under .aos/proc: $(grep -q '/.aos/proc/.*link loop' "$W/skipped" && echo yes || echo no); R/procs before: $before; after: $after)"
+if [ "$e" = 2 ] && [ "$before" = "$after" ]; then ok=$((ok+1)); echo "  -> $e ok"; else bad=$((bad+1)); echo "  -> $e FAIL (want 2, same procs)"; fi
 
 "$R/procs_ctl" kill sleep; "$R/procs_ctl" kill alice; "$R/procs_ctl" kill good-proc
 kill "$KP"; wait 2>/dev/null; PIDS=()

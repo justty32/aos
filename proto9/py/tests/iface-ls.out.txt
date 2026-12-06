@@ -3,9 +3,10 @@ $ iface-ls i/M
   interface i/M, against a target T:
   .            folder    rule 5: every member below must be in T, same kind; then each node is judged
   .aosm        aosm      not layout; description: "a mixed demo, \"quoted\"\nsecond line"; other keys, kept as they are: by, rules
-  .aos/        skip      A's own .aos: not layout
-  .aos/.aos/   folder    T/.aos must be a folder; its members below
-  .aos/.aos/x  text      T/.aos/x must be a file; a description, never run: no x bit; counted as fitting (chmod +x to make it a checker)
+  .aos/        folder    T/.aos must be a folder; its members below
+  .aos/.meta   text      T/.aos/.meta must be a file; a description, never run: no x bit; counted as fitting (chmod +x to make it a checker)
+  .aos/.metai  text      T/.aos/.metai must be a file; a description, never run: no x bit; counted as fitting (chmod +x to make it a checker)
+  .aos/x       text      T/.aos/x must be a file; a description, never run: no x bit; counted as fitting (chmod +x to make it a checker)
   .aosi        text      T/.aosi must be a file; a description, never run: no x bit; counted as fitting (chmod +x to make it a checker)
   .aosmi       text      escape for T/.aosm; T/.aosm must be a file; a description, never run: no x bit; counted as fitting (chmod +x to make it a checker)
   .aosmii      text      escape for T/.aosmi; T/.aosmi must be a file; a description, never run: no x bit; counted as fitting (chmod +x to make it a checker)
@@ -28,9 +29,10 @@ $ iface-ls --with=/bin/sh i/M
   interface i/M, against a target T:
   .            folder    rule 5: every member below must be in T, same kind; then each node is judged
   .aosm        aosm      not layout; description: "a mixed demo, \"quoted\"\nsecond line"; other keys, kept as they are: by, rules
-  .aos/        skip      A's own .aos: not layout
-  .aos/.aos/   folder    T/.aos must be a folder; its members below
-  .aos/.aos/x  rule2     T/.aos/x must be a file; WILL BE RUN: /bin/sh .aos/.aos/x T/.aos/x (not executable, --with given: rule 2)
+  .aos/        folder    T/.aos must be a folder; its members below
+  .aos/.meta   rule2     T/.aos/.meta must be a file; WILL BE RUN: /bin/sh .aos/.meta T/.aos/.meta (not executable, --with given: rule 2)
+  .aos/.metai  rule2     T/.aos/.metai must be a file; WILL BE RUN: /bin/sh .aos/.metai T/.aos/.metai (not executable, --with given: rule 2)
+  .aos/x       rule2     T/.aos/x must be a file; WILL BE RUN: /bin/sh .aos/x T/.aos/x (not executable, --with given: rule 2)
   .aosi        rule2     T/.aosi must be a file; WILL BE RUN: /bin/sh .aosi T/.aosi (not executable, --with given: rule 2)
   .aosmi       rule2     escape for T/.aosm; T/.aosm must be a file; WILL BE RUN: /bin/sh .aosmi T/.aosm (not executable, --with given: rule 2)
   .aosmii      rule2     escape for T/.aosmi; T/.aosmi must be a file; WILL BE RUN: /bin/sh .aosmii T/.aosmi (not executable, --with given: rule 2)
@@ -121,21 +123,19 @@ $ iface-ls i/M/fifo
 # the iface-dir-1206 demo
 $ iface-ls DIR/iface/proc-demo
   interface DIR/iface/proc-demo, against a target T:
-  .                     folder    rule 5: every member below must be in T, same kind; then each node is judged
-  .aos/                 skip      A's own .aos: not layout
-  .aos/.aos/            folder    T/.aos must be a folder; its members below
-  .aos/.aos/proc/       folder    T/.aos/proc must be a folder; its members below
-  .aos/.aos/proc/.aos/  skip      A's own .aos: not layout
+  .                folder    rule 5: every member below must be in T, same kind; then each node is judged
+  .aos/            folder    T/.aos must be a folder; its members below
+  .aos/proc/       folder    T/.aos/proc must be a folder; its members below
+  .aos/proc/.aosm  aosm      not layout; description: "Kept in git by this .aosm (it is not layout, spec/iface.md 4.6): the target must have this folder."
   -> 0
 $ iface-ls DIR/iface/proc-test
   interface DIR/iface/proc-test, against a target T:
-  .                     folder    rule 5: every member below must be in T, same kind; then each node is judged
-  .aos/                 skip      A's own .aos: not layout
-  .aos/.aos/            folder    T/.aos must be a folder; its members below
-  .aos/.aos/proc/       folder    T/.aos/proc must be a folder; its members below
-  .aos/.aos/proc/.aos/  skip      A's own .aos: not layout
-  ctl                   check     T/ctl must be a file; WILL BE RUN: ctl T/ctl (executable: a checker, rule 1)
-  state                 check     T/state must be a file; WILL BE RUN: state T/state (executable: a checker, rule 1)
+  .                folder    rule 5: every member below must be in T, same kind; then each node is judged
+  .aos/            folder    T/.aos must be a folder; its members below
+  .aos/proc/       folder    T/.aos/proc must be a folder; its members below
+  .aos/proc/.aosm  aosm      not layout; description: "Kept in git by this .aosm (it is not layout, spec/iface.md 4.6): the target must have this folder."
+  ctl              check     T/ctl must be a file; WILL BE RUN: ctl T/ctl (executable: a checker, rule 1)
+  state            check     T/state must be a file; WILL BE RUN: state T/state (executable: a checker, rule 1)
   -> 0
 $ iface-ls DIR/iface/kernel-demo
   interface DIR/iface/kernel-demo, against a target T:
@@ -150,13 +150,12 @@ $ iface-ls DIR/iface/agent-src-demo
   -> 0
 $ iface-ls DIR/iface/agent-src-layout
   interface DIR/iface/agent-src-layout, against a target T:
-  .                folder    rule 5: every member below must be in T, same kind; then each node is judged
-  .aos/            skip      A's own .aos: not layout
-  .aos/.aos/       folder    T/.aos must be a folder; its members below
-  .aos/.aos/.aos/  skip      A's own .aos: not layout
-  llm              check     T/llm must be a file; WILL BE RUN: llm T/llm (executable: a checker, rule 1)
-  tools/           folder    T/tools must be a folder; its members below
-  tools/.aos/      skip      A's own .aos: not layout
+  .            folder    rule 5: every member below must be in T, same kind; then each node is judged
+  .aos/        folder    T/.aos must be a folder; its members below
+  .aos/.aosm   aosm      not layout; description: "Kept in git by this .aosm (it is not layout, spec/iface.md 4.6): the target must have this folder."
+  llm          check     T/llm must be a file; WILL BE RUN: llm T/llm (executable: a checker, rule 1)
+  tools/       folder    T/tools must be a folder; its members below
+  tools/.aosm  aosm      not layout; description: "Kept in git by this .aosm (it is not layout, spec/iface.md 4.6): the target must have this folder."
   -> 0
 $ iface-ls DIR/demo/prog
   interface DIR/demo/prog, against a target T:

@@ -22,10 +22,10 @@ L=$W/log
 logger() { printf '#!/bin/sh\necho "$0 $1" >> %s\n%s\n' "'$L'" "${2:-exit 0}" > "$1"; chmod 755 "$1"; }
 
 echo "# a mixed tree: every kind of node"
-mkdir -p i/M/.aos/.aos i/M/sub i/M/ent/inside
+mkdir -p i/M/.aos i/M/sub i/M/ent/inside
 printf '{"description": "a mixed demo, \\"quoted\\"\\nsecond line", "rules": "later", "by": "hand"}\n' > i/M/.aosm
-: > i/M/.aosmi; : > i/M/.aos/.meta; printf 'TARGET/.aos/x: a file\n' > i/M/.aos/.aos/x
-: > i/M/.aosmii; : > i/M/.aos/.metai; : > i/M/.aosi   # .aosmii: T/.aosmi; .aos/.metai is in A's own .aos; .aosi is just a name
+: > i/M/.aosmi; : > i/M/.aos/.meta; printf 'TARGET/.aos/x: a file\n' > i/M/.aos/x   # A/.aos is layout
+: > i/M/.aosmii; : > i/M/.aos/.metai; : > i/M/.aosi   # .aosmii: T/.aosmi; .aos/.metai, .aosi are just names
 logger i/M/run
 printf '# notes\nTARGET/notes.md is any file.\n' > i/M/notes.md
 printf '#!/bin/sh\necho "$0 $1" >> %s\n' "'$L'" > i/M/sh-text; chmod 644 i/M/sh-text   # pasted script text, no x

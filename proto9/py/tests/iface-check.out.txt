@@ -170,7 +170,7 @@ $ iface-check i/Eb5 o/D
 $ iface-check i/Eb6 o/D
   iface-check: i/Eb6/.iface: an entry must be a program
   -> 2
-## A/.aosm is a reserved name, A/.aos/.meta is under A's own .aos (2026-12-06): there or not, file or folder, nothing changes
+## with an entry, A/.aosm and A/.aos/.meta change nothing: there or not, file or folder
 $ iface-check i/Emf o/D
   iface-check: warning: i/Emf/.aosm: not JSON (Expecting value); a .aosm is only read and listed, nothing changes
   -> 0
@@ -196,7 +196,8 @@ $ iface-check i/Etd o/F
   o/F: does not fit i/Etd/.aos/.iface (exit 1)
   -> 1
 $ iface-check i/Lm1 o/D
-  -> 0
+  o/D/.aos/.meta: missing
+  -> 1
 ## A/.aos must be a folder: a file there means A is written wrong (2), also in a subfolder
 $ iface-check i/Ef o/D
   iface-check: i/Ef/.aos: must be a folder
@@ -229,12 +230,27 @@ $ iface-check i/Le o/F
 $ iface-check i/Le o/nothing
   o/nothing: missing
   -> 1
-## .aos: A's own is not layout; A/.aos/.aos/x stands for TARGET/.aos/x
+## A/.aos is layout like any folder (2026-12-06 evening "都按照推薦"): A/.aos/x is TARGET/.aos/x; .aos stacked twice is gone
 $ iface-check i/La o/D
   -> 0
 $ iface-check i/La o/D
   o/D/.aos/y: missing
   -> 1
+$ iface-check i/La0 o/D
+  -> 0
+$ iface-check i/La0 o/Y
+  o/Y: missing
+  -> 1
+$ iface-check i/La2 o/D
+  o/D/.aos/.aos: missing
+  -> 1
+$ iface-check i/La2 o/D2
+  -> 0
+$ iface-check i/La3 o/D2
+  o/D2/.aos/sub: missing
+  -> 1
+$ iface-check i/La3 o/D2
+  -> 0
 ## nodes are judged by rules 1-4, each against its TARGET node
 $ iface-check i/Ln o/D
   o/D/sub/g: does not fit i/Ln/sub/g (exit 3)
@@ -444,17 +460,21 @@ $ iface-check --run=no i/Ye o/Y
 $ iface-check --run=no i/Ye o/D
   o/D/.aosm: missing
   -> 1
-## .aosm is the one reserved name (2026-12-06 evening): .aosi is just a name; A/.aos/.metai is inside A's own .aos
+## .aosm is the one reserved name (2026-12-06 evening): .aosi, .aos/.metai are just names
 $ iface-check i/Zb o/Z
   o/Z/.aosi: missing
   -> 1
 $ iface-check i/Zb o/Z
   -> 0
-$ iface-check i/Zm o/D
-  -> 0
+$ iface-check i/Zm o/Z
+  o/Z/.aos/.metai: missing
+  -> 1
 $ iface-check i/Zm o/Z
   -> 0
 $ iface-check i/Zu o/D
+  o/D/.aos/.aosm: missing
+  -> 1
+$ iface-check i/Zu o/Z
   -> 0
 ## one more i, one more level: .aosmii is TARGET/.aosmi
 $ iface-check i/Zr o/Z
@@ -577,4 +597,4 @@ $ iface-check --run=maybe i/isdir o/D
   iface-check: unknown flag --run=maybe (usage: iface-check [--run=no] [--wait=SECONDS] [--with=PROGRAM] A TARGET)
   -> 2
 
-210 as wanted, 0 not
+217 as wanted, 0 not

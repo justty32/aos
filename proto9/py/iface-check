@@ -14,8 +14,8 @@ Takes the first rule that applies to A; that rule decides (a checker's non-zero 
      ENTRY TARGET  and nothing else. The first one there must be an executable file, else A is written wrong (2;
      the later ones are not tried, no fall back to rule 5); an A/.aos that is not a folder is written wrong too.
   5. A is a folder without an entry: every name under A must be in TARGET, of the same kind (folder or file);
-     names only in TARGET do not matter; modes are not looked at. A's own .aos is not layout; A/.aos/.aos/x stands
-     for TARGET/.aos/x. Then every node of A is judged against its TARGET node by rules 1-4 (a subfolder with an
+     names only in TARGET do not matter; modes are not looked at. A/.aos is layout like any folder (A/.aos/x:
+     TARGET/.aos/x). Then every node of A is judged against its TARGET node by rules 1-4 (a subfolder with an
      entry must be a folder in TARGET too, then only its entry runs; its insides are not compared). A description
      leaf counts as fitting, silently; a node no rule applies to counts as fitting with a stderr warning.
   In every interface folder: .aosm is read first, as a JSON object ("description": a string; other keys kept); it

@@ -128,28 +128,32 @@ mkdir -p i/Eb4/.aos; : > i/Eb4/.aos/.exec; logger i/Eb4/.iface; t 2 i/Eb4 o/D
 yes_ "A/.iface was not run after a non-executable A/.aos/.exec" "[ ! -e '$L' ]"
 mkdir -p i/Eb5/.exec; t 2 i/Eb5 o/D                            # A/.exec is a folder
 mkdir -p i/Eb6; cp i/xtext i/Eb6/.iface; t 2 i/Eb6 o/D           # not a program
-echo "## A/.aosm is a reserved name, A/.aos/.meta is under A's own .aos (2026-12-06): there or not, file or folder, nothing changes"
+echo "## with an entry, A/.aosm and A/.aos/.meta change nothing: there or not, file or folder"
 for m in f d; do
   cp -a i/E1 i/Em$m; cp -a i/E1 i/Et$m
   if [ $m = f ]; then sh_ i/Em$m/.aosm 'exit 7'; sh_ i/Et$m/.aos/.meta 'exit 7'; else mkdir i/Em$m/.aosm i/Et$m/.aos/.meta; fi
   t 0 i/Em$m o/D; t 1 i/Em$m o/F; t 0 i/Et$m o/D; t 1 i/Et$m o/F
 done
-mkdir -p i/Lm1/.aos/.meta/x; t 0 i/Lm1 o/D                     # rule 5: .aos/.meta is under A's own .aos, not layout
+mkdir -p i/Lm1/.aos/.meta/x; t 1 i/Lm1 o/D                     # rule 5: A/.aos is layout (2026-12-06 evening): TARGET/.aos/.meta/x
 echo "## A/.aos must be a folder: a file there means A is written wrong (2), also in a subfolder"
 mkdir -p i/Ef; : > i/Ef/.aos; t 2 i/Ef o/D; t 2 --run=no i/Ef o/D
 mkdir -p i/Ef2/sub; : > i/Ef2/sub/.aos; t 2 i/Ef2 o/D
 
 echo; echo "# rule 5: a folder without an entry -- compare the layout, then judge each node"
-mkdir -p i/L/sub i/L/.aos; : > i/L/f; : > i/L/sub/g; : > i/L/.aos/not-layout
-t 0 i/L o/D                                                   # o/D/extra, o/D/.aos/x: not in A, do not matter
+mkdir -p i/L/sub i/L/.aos; : > i/L/f; : > i/L/sub/g; : > i/L/.aos/x
+t 0 i/L o/D                                                   # o/D/extra: not in A, does not matter
 mkdir -p i/Lm; : > i/Lm/f; : > i/Lm/gone; mkdir i/Lm/gonedir; : > i/Lm/gonedir/deep
 t 1 i/Lm o/D
 mkdir -p i/Lk/f i/Lk/sub; t 1 i/Lk o/D                         # o/D/f is a file, want a folder
 mkdir -p i/Lk2; : > i/Lk2/sub; t 1 i/Lk2 o/D                   # o/D/sub is a folder, want a file
 mkdir -p i/Le; t 0 i/Le o/D; t 1 i/Le o/F; t 1 i/Le o/nothing   # empty A: any folder fits
-echo "## .aos: A's own is not layout; A/.aos/.aos/x stands for TARGET/.aos/x"
-mkdir -p i/La/.aos/.aos; : > i/La/.aos/.aos/x; t 0 i/La o/D
-: > i/La/.aos/.aos/y; t 1 i/La o/D
+echo "## A/.aos is layout like any folder (2026-12-06 evening \"都按照推薦\"): A/.aos/x is TARGET/.aos/x; .aos stacked twice is gone"
+mkdir -p i/La/.aos; : > i/La/.aos/x; t 0 i/La o/D
+: > i/La/.aos/y; t 1 i/La o/D
+mkdir -p i/La0/.aos; t 0 i/La0 o/D; t 1 i/La0 o/Y              # an empty A/.aos: TARGET must have a .aos folder
+mkdir -p i/La2/.aos/.aos; : > i/La2/.aos/.aos/x; t 1 i/La2 o/D   # A/.aos/.aos/x now means TARGET/.aos/.aos/x
+mkdir -p o/D2/.aos/.aos; : > o/D2/.aos/.aos/x; t 0 i/La2 o/D2
+mkdir -p i/La3/.aos/sub; logger i/La3/.aos/sub/.exec; t 1 i/La3 o/D2; mkdir -p o/D2/.aos/sub; t 0 i/La3 o/D2   # an entry deeper in .aos: a subfolder with an entry
 echo "## nodes are judged by rules 1-4, each against its TARGET node"
 rm -f "$L"; mkdir -p i/Ln/sub; logger i/Ln/f; logger i/Ln/sub/g 'exit 3'
 t 1 i/Ln o/D
@@ -226,11 +230,11 @@ mkdir -p i/Yo; : > i/Yo/.aosme; t 1 i/Yo o/Y; : > o/Y/.aosme; t 0 i/Yo o/Y   # .
 mkdir -p i/Yx/.aos; : > i/Yx/.aosmi; ln -s /usr/bin/true i/Yx/.aos/.iface; t 0 i/Yx o/D   # a folder with an entry: escapes do not count
 mkdir -p i/Yy/sub/.aos; : > i/Yy/sub/.aosmi; ln -s /usr/bin/true i/Yy/sub/.aos/.iface; t 0 i/Yy o/D
 t 0 --run=no i/Ye o/Y; t 1 --run=no i/Ye o/D
-echo "## .aosm is the one reserved name (2026-12-06 evening): .aosi is just a name; A/.aos/.metai is inside A's own .aos"
+echo "## .aosm is the one reserved name (2026-12-06 evening): .aosi, .aos/.metai are just names"
 mkdir -p o/Z/.aos; : > o/Z/.aos/.meta; : > o/Z/.aosm
 mkdir -p i/Zb; : > i/Zb/.aosi; t 1 i/Zb o/Z; : > o/Z/.aosi; t 0 i/Zb o/Z   # .aosi: TARGET/.aosi
-mkdir -p i/Zm/.aos; : > i/Zm/.aos/.metai; t 0 i/Zm o/D; t 0 i/Zm o/Z       # under A's own .aos: not layout, nothing asked
-mkdir -p i/Zu/.aos; : > i/Zu/.aos/.aosmi; t 0 i/Zu o/D                      # the same for .aos/.aosmi
+mkdir -p i/Zm/.aos; : > i/Zm/.aos/.metai; t 1 i/Zm o/Z; : > o/Z/.aos/.metai; t 0 i/Zm o/Z   # TARGET/.aos/.metai
+mkdir -p i/Zu/.aos; : > i/Zu/.aos/.aosmi; t 1 i/Zu o/D; : > o/Z/.aos/.aosm; t 0 i/Zu o/Z   # .aos/.aosmi: TARGET/.aos/.aosm, like any folder
 echo "## one more i, one more level: .aosmii is TARGET/.aosmi"
 mkdir -p i/Zr; : > i/Zr/.aosmii; t 1 i/Zr o/Z; : > o/Z/.aosmi; t 0 i/Zr o/Z
 mkdir -p i/Zr3; : > i/Zr3/.aosmiii; t 1 i/Zr3 o/Z; : > o/Z/.aosmii; t 0 i/Zr3 o/Z

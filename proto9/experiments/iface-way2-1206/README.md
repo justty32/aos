@@ -37,11 +37,10 @@ P＝K/procs/alice
 ```
 agent-running/
 ├── .aosm                  {"description": "【草稿・等使用者改】…"}：整夾的介紹，含佈局寫不出來的要求（不算佈局）
-├── .aos/                  介面自己的 .aos：不算佈局
-│   └── .aos/              ← .aos 疊兩次＝target 要有 .aos/（資料夾）
-│       ├── decl           描述（純文字，沒有 x）：target 要有 .aos/decl，是檔
-│       └── proc/          target 要有 .aos/proc，是資料夾
-│           └── .aosm      {"description": …}：proc 的說明（也讓 git 留得住這個夾）
+├── .aos/                  target 要有 .aos/（資料夾）；介面夾的 .aos 是普通資料夾（12-06 晚）
+│   ├── decl               描述（純文字，沒有 x）：target 要有 .aos/decl，是檔
+│   └── proc/              target 要有 .aos/proc，是資料夾
+│       └── .aosm          {"description": …}：proc 的說明（也讓 git 留得住這個夾）
 ├── ask                    描述：target 要有 ask，是檔
 ├── ctl                    描述
 ├── llm                    描述
@@ -52,10 +51,10 @@ agent-running/
     └── .aosm              {"description": …}：tools 的說明
 ```
 
-- **描述葉子**（`ask`、`ctl`、`llm`、`prompts`、`say`、`.aos/.aos/decl`）：沒有執行權限的純文字，第一行一句話講它是什麼，下面條列用法、要能執行與否、退出碼。內容照 `proto9/py/agent-client` 的說明與 [iface-modules-1205](../iface-modules-1205/README.md) 的 agent-release、proc-release 寫。對 target 只說了「要有、而且是檔」；描述裡寫的「要能執行」「退出碼」現在**不被檢查**，那是等 AI 完善時變成檢查的部分。
+- **描述葉子**（`ask`、`ctl`、`llm`、`prompts`、`say`、`.aos/decl`）：沒有執行權限的純文字，第一行一句話講它是什麼，下面條列用法、要能執行與否、退出碼。內容照 `proto9/py/agent-client` 的說明與 [iface-modules-1205](../iface-modules-1205/README.md) 的 agent-release、proc-release 寫。對 target 只說了「要有、而且是檔」；描述裡寫的「要能執行」「退出碼」現在**不被檢查**，那是等 AI 完善時變成檢查的部分。
 - **資料夾的描述**放那一層的 `.aosm`（`{"description": "…"}`）。它不算佈局要求，`iface-ls` 會把 `description` 印出來。
 - **`state`**：一支 `#!/bin/sh` 腳本、有 x，是唯一會被執行的檔。檢查 `T/state` 是能讀的普通檔、每行都是「名: 值」、至少有 `aos_name` 與數字的 `aos_pid`（照 iface-modules-1205 的 DLC proc-state）。
-- **沒放的**：`.agent.sock`（實作不是介面）；`.aos/.exec`（寫不出來，見下面坑 3，先寫進最上層 `.aosm` 的 description）；`.aosme`（alice 的夾沒有 `.aosm`，放了就不合）。也沒用 `.aosm`／`.aosme` 以外的新名字。
+- **沒放的**：`.agent.sock`（實作不是介面）；`.aos/.exec`（寫不出來，見下面坑 3，先寫進最上層 `.aosm` 的 description）；`.aosmi`（alice 的夾沒有 `.aosm`，放了就不合）。也沒用 `.aosm`／`.aosmi` 以外的特別名字。
 
 ## 方式 2 作業說明（草稿）
 
@@ -66,10 +65,10 @@ agent-running/
 1. **照一個真的、做對了的東西造**：先 `ls -la` 那個東西，看有哪些名字、哪些是夾哪些是檔。
 2. **用 mkdir 造夾，用一般的文字檔當葉子**。名字跟真的一樣；夾對夾、檔對檔（target 那邊是連結的，看它最後指到的是檔還是夾）。
 3. **target 必須有的才放**：範例裡每一個名字都等於「target 也要有」；target 可以多出範例沒有的東西，範例管不到。
-4. **target 的 `.aos/` 裡要有的東西，放在範例的 `.aos/.aos/` 底下**（`.aos` 疊兩次＝字面的 `.aos`）。範例自己的 `.aos/` 不算要求。
+4. **target 的 `.aos/` 裡要有的東西，就放在範例的 `.aos/` 底下**，跟別的資料夾一樣（12-06 晚使用者裁定：介面夾裡的 `.aos` 是普通資料夾，以前的「疊兩次」退場）。只有 `.aos/.iface`、`.aos/.exec` 例外：它們是入口（見第 8 條）。
 5. **描述寫在葉子的內容裡**（markdown、txt、json 都行）：這個東西是幹嘛的、怎麼用、要能讀／要能執行、退出碼…，想到什麼寫什麼，給 AI 讀。
 6. **資料夾要描述，就在那一層放一份 `.aosm`**，內容 `{"description": "…"}`。不會寫 JSON 也沒關係，壞掉只會被標 `AOSM-BAD`、不影響判斷（[spec/iface.md](../../spec/iface.md) §4.6 第 3 條），AI 完善時會整理。
-7. **要 target 那層有 `.aosm`，就在範例那層放一個 `.aosme`**（內容不看）。
+7. **要 target 那層有 `.aosm`，就在範例那層放一個 `.aosmi`**：空檔＝要有、而且是檔；想管內容就寫成有 x 的檢查腳本（會被執行成 `.aosmi T/.aosm`）。
 8. **寫死的兩條**：
    - **範例裡不用 `chmod +x` 表達要求。** 「target 的這個要能執行」寫在描述裡。範例裡一個檔有 x＝它是檢查程式、會被執行；不是「target 要有 x」的意思。
    - **範例裡別放叫 `.exec`／`.iface` 的描述檔**（任何一層、`.aos/` 裡外都一樣）。這兩個名字一出現，那一層就變成「帶入口的資料夾」，只執行它、裡面別的都不算；描述檔沒有 x，還會變成介面寫錯（`iface-check` 回 2）。
@@ -86,17 +85,17 @@ agent-running/
 ## 已知的坑
 
 1. **忘了 `chmod +x` 的檢查腳本，會悄悄變成描述**：介面照樣回 0，等於這一點沒在檢查；只有 `iface-ls` 看得出（那一行是 `text`，第一行是 `#!` 的另註「without x that does not count」）。`run.sh` 第 4 節：同一個壞的 `state`，`state` 有 x 時回 1，拿掉 x 回 0。git 有記 x 位元，但從別處複製、解壓時可能掉。
-2. **`.aosme` 只在比佈局的那層有效**：放在帶入口（有 `.aos/.iface`、`.aos/.exec`、`.iface`、`.exec`）的資料夾裡不算，`iface-ls` 標 ignored。
-3. **「target 要有 `.exec`／`.iface`」目前寫不出來**：範例裡放這兩個名字（連 `.aos/.aos/.exec` 也是）都會變成入口，不會變成「target 要有」。跑起來的 agent 一定有 `.aos/.exec`（執行整個夾＝ask），這份範例只能先寫進最上層 `.aosm` 的 description；要真的檢查，得等 AI 完善時寫入口程式或 schema-check 介面檔（[spec/iface.md](../../spec/iface.md) §4.5 第 3 條）。
+2. **`.aosmi` 只在比佈局的那層有效**：放在帶入口（有 `.aos/.iface`、`.aos/.exec`、`.iface`、`.exec`）的資料夾裡不算，`iface-ls` 標 ignored。
+3. **「target 要有 `.exec`／`.iface`」目前寫不出來**：範例裡放這兩個名字（在 `.aos/` 裡外都一樣）都會變成入口，不會變成「target 要有」。12-06 晚使用者定了 `.execi`／`.ifacei` 不內建，以後用 `.aosm` 的設定講（[spec/iface.md](../../spec/iface.md) §4.7）。跑起來的 agent 一定有 `.aos/.exec`（執行整個夾＝ask），這份範例只能先寫進最上層 `.aosm` 的 description；要真的檢查，得等 AI 完善時寫入口程式或 schema-check 介面檔。
 4. **檢查腳本只能檢查 target 的「檔」**：範例裡的檔對 target 那邊也要是檔（種類要一樣）。想檢查 target 的某個資料夾（例如「`tools/` 裡每個工具都要能執行」），不能在那個位置放一支腳本，得把它做成帶入口的子資料夾（`tools/.aos/.iface`），而那樣 `tools/` 裡的其他東西就不算了（坑 2 同理）。
-5. **空資料夾 git 留不住**：範例裡只為了「target 要有這個夾」的空夾（像 `.aos/.aos/proc/`），commit 後會不見。放一份 `.aosm`（順便寫說明）就留得住；`.aosm` 不算要求。
+5. **空資料夾 git 留不住**：範例裡只為了「target 要有這個夾」的空夾（像 `.aos/proc/`），commit 後會不見。放一份 `.aosm`（順便寫說明）就留得住；`.aosm` 不算要求。
 6. **範例裡有 x 的檔一定會被執行**（`iface-check` 會 `檔 T/對應點`）。不想執行任何東西，加 `--run=no`（只比佈局），或先用 `iface-ls` 看。
 
 ## 跑的結果（`./run.sh > out.txt 2>&1`）
 
 | 量什麼 | 結果 |
 |---|---|
-| `iface-ls agent-running` | 回 0、沒有 `WRONG`；6 個 `text`（含 `.aos/.aos/decl`）、1 個 `check`（state）、3 個 `aosm`；target 要有的夾 3 個（`.aos/`、`.aos/proc/`、`tools/`） |
+| `iface-ls agent-running` | 回 0、沒有 `WRONG`；6 個 `text`（含 `.aos/decl`）、1 個 `check`（state）、3 個 `aosm`；target 要有的夾 3 個（`.aos/`、`.aos/proc/`、`tools/`） |
 | `iface-check agent-running K/procs/alice`（真的跑起來的 agent） | **0（合）** |
 | 同上加 `--run=no` | 0；stderr 一行「state skipped」 |
 | `iface-check agent-running K/procs/sleep`（普通程式那一格） | 1：缺 `.aos/decl`、`ask`、`ctl`、`llm`、`prompts`、`say`、`state`、`tools` |

@@ -1,1 +1,0 @@
-Keeps this empty folder in git: it is in the folder's own .aos, which is not layout (spec/iface.md 4.5.3), so it asks nothing of the target.
