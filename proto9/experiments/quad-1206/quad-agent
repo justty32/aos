@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# quad-agent: py/agent plus a kernel side -- an agent whose running folder is also a kernel (it starts aos-kernel on its own folder as a child) and has .aos/kernel/exec; its tools/ is its own folder; its definition can be called as a tool; it offers funcs/ (quad agent, cuts 1-4, 12-06).
+# quad-agent: py/agent plus a kernel side -- an agent whose running folder is also a kernel (it starts aos-kernel on its own folder as a child) and has .aos/kernel/exec; its tools/ is its own folder; its definition can be called as a tool; it offers funcs/; calls carry depth, deadline and chain, and it ends when its kernel side dies (quad agent, cuts 1-5, 12-06).
 """usage: K/exec S       (S = an agent source folder: .aos/.exec -> this, llm, prompts/, tools/); the other two ways
        (--once, as a tool) are in quad_lib.py next to this file.
 Copied from proto9/py/agent (HEAD 9700431cb); what is new is the kernel side:
@@ -19,6 +19,12 @@ Cut 3: --once (short-lived): as resident, with JSON's "text" as the first words;
   QUAD_DEADLINE, so what they start in turn knows the depth and shares the deadline.
 Cut 4: P/funcs, what I offer as tools (it fits the tools interface): ask, say, prompts, state built in (each a small
   sh with P written in, running func-client next to this file), and S/funcs' own (see quad_lib.place_funcs).
+Cut 5: an ask may come with "chain", "deadline", "depth" (func-client sends them): a tool call of this round gets
+  QUAD_CHAIN (me + all waiting on this round), QUAD_DEADLINE (the earliest), QUAD_DEPTH (the deepest), and is killed
+  shortly after that deadline ("error: NAME exited 124: killed at this call's deadline"); see quad_lib.call_ctx.
+  Before each model call, my broken mounted tools (the agent behind them ended) are taken away (quad_lib.prune_mounts).
+  My kernel side ends on its own (killed, crashed): log one line (--once: "quad: error: KernelGone ..."), exit 1.
+  My tools and my kernel side get only the environment in env-keep.json (quad_lib.kept_env); my llm gets all of it.
 A tool call {"name", "args": one JSON object as text} goes through tool-call: run only if the tool fits the tool
 interface and args fit its inputSchema, else the model gets the error (127 no such tool, 2 args do not fit).
 Runs until killed (SIGTERM: exit 143). Started by a kernel only: P = $AOS_SELF, the slot K/procs/<name>.
@@ -44,6 +50,7 @@ TAILS = (TAIL, "/.exec")                       # where aos-call may have found m
 PID = os.getpid()
 child = None                                   # the tool or llm I am waiting for right now
 kp = None                                      # my kernel side
+ENDING = False                                 # I am taking my kernel down myself (not a death to report)
 QUIET = False                                  # --once: no log lines
 CTL = {"stop": "finish the step in hand, then end (exit 0)"}   # the words P/ctl knows; change here
 
@@ -54,19 +61,13 @@ def log(msg):
     print(f"agent[{PID}] {time.monotonic():.3f} {msg}", file=sys.stderr, flush=True)
 
 
-def link(target, path):
-    if os.path.lexists(path):
-        os.unlink(path)
-    os.symlink(target, path)
-
-
-def call(argv, data=None, env=None, timeout=None):
-    """run a tool or the llm through aos-call; cwd and env are mine (it counts as part of me), plus env.
-    timeout: then kill it with its process group (it gets its own), exit 124."""
+def call(argv, data=None, env=None, timeout=None, why=None):
+    """run a tool or the llm through aos-call; cwd is mine; env None = all of mine (the llm), else exactly env.
+    timeout: then kill it with its process group (it gets its own), exit 124 (why: what the model is told)."""
     global child
     child = subprocess.Popen([CALL] + argv, stdin=subprocess.PIPE if data is not None else subprocess.DEVNULL,
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                             env=dict(os.environ, **env) if env else None, start_new_session=timeout is not None)
+                             env=env, start_new_session=timeout is not None)
     try:
         out, err = child.communicate(data, timeout=timeout)
         code = child.returncode
@@ -78,39 +79,15 @@ def call(argv, data=None, env=None, timeout=None):
             out, err = child.communicate(timeout=1)    # what it said so far (unless a setsid child holds the pipes)
         except (subprocess.TimeoutExpired, ValueError):
             out, err = "", ""
-        out, err, code = out, err + f"\ntimed out after {timeout:g} s", 124
+        out, err, code = out, err + "\n" + (why or f"timed out after {timeout:g} s"), 124
     child = None
     return out, err, code
 
 
-def args_text(a):
-    """a call's arguments as the JSON text a tool gets (the model's own text is kept as it is)."""
-    return a if isinstance(a, str) else json.dumps({} if a is None else a)
-
-
-class Item:
-    """one thing someone said; conn is the asker's socket (ask) or None (say); done(ok, text): --once's own."""
-    def __init__(self, text, conn, done=None):
-        self.text, self.conn, self.done = text, conn, done
-
-    def answer(self, ok, text):
-        if self.conn:
-            reply(self.conn, {"ok": ok, "text": text})
-        if self.done:
-            self.done(ok, text)
-
-
-def reply(conn, obj):
-    try:
-        conn.sendall((json.dumps(obj) + "\n").encode())
-    except OSError:
-        pass                                   # the asker went away
-    conn.close()
-
-
 class Agent:
-    def __init__(self, P, name, tool_env=None):
+    def __init__(self, P, name, tool_env=None, base=(0, None, [])):
         self.P, self.name, self.stage, self.tool_env = P, name, "idle", tool_env or {}
+        self.base = base                       # my own depth, deadline (--once) and chain (cut 5)
         self.inbox, self.cv = collections.deque(), threading.Condition()
         self.prompts = []
         self.stopping, self.held = False, []   # ctl stop: end before the next step; its callers wait for my end
@@ -133,19 +110,28 @@ class Agent:
                 conn.settimeout(None)
                 op, text = req["op"], req.get("text", "")
             except (OSError, ValueError, KeyError):
-                reply(conn, {"ok": False, "text": "bad request"})
+                quad_lib.reply(conn, {"ok": False, "text": "bad request"})
                 continue
             if op in ("say", "ask"):
                 log(f"heard {op}: {text!r}")
+                came = {}
+                if op == "ask":                # cut 5: what func-client sends with an ask; anything else is ignored
+                    c, d, n = req.get("chain"), req.get("deadline"), req.get("depth")
+                    if isinstance(c, list) and all(isinstance(x, str) for x in c):
+                        came["chain"] = c
+                    if isinstance(d, (int, float)) and not isinstance(d, bool):
+                        came["deadline"] = float(d)
+                    if isinstance(n, int) and not isinstance(n, bool):
+                        came["depth"] = n
                 with self.cv:
-                    self.inbox.append(Item(text, conn if op == "ask" else None))
+                    self.inbox.append(quad_lib.Item(text, conn if op == "ask" else None, **came))
                     self.cv.notify()
                 self.state()                   # queue went up
                 if op == "say":
-                    reply(conn, {"ok": True, "id": req.get("id", "")})
+                    quad_lib.reply(conn, {"ok": True, "id": req.get("id", "")})
             elif op == "ctl":                  # one word; ctl stop gets no reply: my exit closes conn = done
                 if text not in CTL:
-                    reply(conn, {"ok": False, "code": 2, "text": (f"ctl: unknown word {text!r}" if text else "usage: ctl WORD")
+                    quad_lib.reply(conn, {"ok": False, "code": 2, "text": (f"ctl: unknown word {text!r}" if text else "usage: ctl WORD")
                                  + f" (known: {', '.join(f'{w} = {d}' for w, d in CTL.items())})"})
                     continue
                 log(f"ctl {text}")
@@ -154,9 +140,9 @@ class Agent:
                     self.held.append(conn)     # kept open: closed when this process ends
                     self.cv.notify()
             elif op == "prompts":
-                reply(conn, {"ok": True, "text": "\n".join(f"{i} {m['role']}: {m['text']}" for i, m in enumerate(self.prompts))})
+                quad_lib.reply(conn, {"ok": True, "text": "\n".join(f"{i} {m['role']}: {m['text']}" for i, m in enumerate(self.prompts))})
             else:
-                reply(conn, {"ok": False, "text": f"unknown op {op}"})
+                quad_lib.reply(conn, {"ok": False, "text": f"unknown op {op}"})
 
     def ask_model(self, llm, tools):
         """llm(prompts, tools) -> reply, code; not 0 = this round has no answer."""
@@ -177,8 +163,10 @@ class Agent:
             if calls:                          # 11-06: if has_tool_call: do_tool & break
                 c = calls.pop(0)
                 self.state(f"tool {c['name']}")
-                o, e, code = call([TOOL_CALL, tools, str(c.get("name") or ""), args_text(c.get("args"))],
-                                  env=self.tool_env, timeout=TOOL_TIMEOUT)
+                ctx, limit, bound = quad_lib.call_ctx(self.P, self.base, batch, TOOL_TIMEOUT)
+                o, e, code = call([TOOL_CALL, tools, str(c.get("name") or ""), quad_lib.args_text(c.get("args"))],
+                                  env=dict(quad_lib.kept_env(), **self.tool_env, **ctx), timeout=limit,
+                                  why="killed at this call's deadline" if bound else None)
                 out = (o + e).strip()          # tool-call: 127 no such tool, 2 args do not fit its inputSchema
                 log(f"tool {c['name']} exited {code}")
                 self.prompts.append({"role": "tool", "text": out if code == 0 else f"error: {c['name']} exited {code}: {out}"})
@@ -191,6 +179,9 @@ class Agent:
                 fresh = True
                 self.state()
             elif fresh:                        # ask the model
+                gone = quad_lib.prune_mounts(self.P)
+                if gone:
+                    log(f"took away broken mounted tools (the agent behind them ended): {' '.join(gone)}")
                 self.state("thinking")
                 r, code = self.ask_model(llm, tools)
                 self.prompts.append(r)
@@ -207,8 +198,24 @@ class Agent:
                         self.cv.wait(1.0)      # timeout only so signals get through
 
 
+def watch_kernel(a):
+    """cut 5: my kernel side ended and I did not end it: a quad agent without it is not one -- say so, end (1).
+    The kernel that started me then clears my cell, and my cgroup with what my kernel had started."""
+    code = kp.wait()
+    if ENDING:
+        return
+    msg = f"my kernel side ended on its own ({f'killed by signal {-code}' if code < 0 else f'exit {code}'}); ending"
+    print(f"quad: error: KernelGone {msg}", file=sys.stderr, flush=True) if QUIET else log(msg)
+    if child is not None:
+        with contextlib.suppress(OSError):
+            os.killpg(child.pid, signal.SIGKILL) if child.poll() is None else None
+    os._exit(1)
+
+
 def deadline_hit(a):
     """--once past its deadline: end what I wait for and my kernel (with all it started), exit 124."""
+    global ENDING
+    ENDING = True
     print("quad: error: Deadline reached before an answer; ending", file=sys.stderr, flush=True)
     if child is not None:
         with contextlib.suppress(OSError):
@@ -218,7 +225,7 @@ def deadline_hit(a):
 
 
 def main():
-    global kp, QUIET
+    global kp, QUIET, ENDING
     argv0 = os.path.abspath(sys.argv[0])
     P = os.environ.get("AOS_SELF")
     tail = next((t for t in TAILS if argv0.endswith(t)), None)
@@ -228,13 +235,13 @@ def main():
     if not P or os.environ.get("AOS_NAME_PID") != str(PID):
         quad_lib.as_tool(S, sys.argv[1:], TOOL_TIMEOUT)          # not in my cell: called as a tool
     env = {"QUAD_SRC": os.path.realpath(S)}
-    once = None
+    once, base = None, (0, None, [])
     if sys.argv[1:]:
-        depth, deadline, text = once = quad_lib.parse_once(sys.argv[1:])
-        env.update(QUAD_DEPTH=str(depth), QUAD_DEADLINE=f"{deadline:.3f}")
+        depth, deadline, chain, text = once = quad_lib.parse_once(sys.argv[1:])
+        base = (depth, deadline, chain)
         QUIET = True
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
-    a = Agent(P, os.environ.get("AOS_NAME") or os.path.basename(S), env)
+    a = Agent(P, os.environ.get("AOS_NAME") or os.path.basename(S), env, base)
     got = []
     try:
         pd = f"{S}/prompts"                    # S/prompts = the first messages, one file each: NNNN-ROLE
@@ -244,15 +251,16 @@ def main():
                     a.prompts.append({"role": n.split("-", 1)[1], "text": f.read()})
         for m in ("llm", ".aos/decl"):
             if os.path.lexists(f"{S}/{m}"):
-                link(f"{S}/{m}", f"{P}/{m}")
+                quad_lib.link(f"{S}/{m}", f"{P}/{m}")
         quad_lib.own_tools(S, P)
         os.makedirs(os.path.dirname(P + TAIL), exist_ok=True)
-        link(os.path.relpath(f"{P}/ask", os.path.dirname(P + TAIL)), P + TAIL)
+        quad_lib.link(os.path.relpath(f"{P}/ask", os.path.dirname(P + TAIL)), P + TAIL)
         a.state("idle")
         kp = quad_lib.kernel_up(KERNEL, P, QUIET)                      # the kernel side, before say: say there = all of me is ready
         if kp is None:
             log(f"my kernel did not come up in {KERNEL_WAIT:g} s; ending")
             sys.exit(1)
+        threading.Thread(target=watch_kernel, args=(a,), daemon=True).start()
         quad_lib.place_kernel_entry(P)
         quad_lib.place_funcs(S, P, FUNC_CLIENT)  # before say: say there = all of me is ready
         log(f"kernel up: PID {kp.pid}")
@@ -264,7 +272,7 @@ def main():
         s.listen(64)
         threading.Thread(target=a.mouth, args=(s,), daemon=True).start()
         for m in ("prompts", "ask", "ctl", "say"):    # say last: from now on others may talk to me
-            link(CLIENT, f"{P}/{m}")
+            quad_lib.link(CLIENT, f"{P}/{m}")
         log(f"ready: P={P} S={S}")
         if once:
             timer = threading.Timer(max(deadline - time.time(), 0), deadline_hit, (a,))
@@ -273,13 +281,14 @@ def main():
             def done(ok, text):
                 got.append((ok, text))
                 a.stopping = True
-            a.inbox.append(Item(text, None, done))
+            a.inbox.append(quad_lib.Item(text, None, done))
         a.agent(f"{P}/llm", f"{P}/tools")
         log("stopped (ctl stop)")
         if once and got:
             print(got[0][1], flush=True)
             sys.exit(0 if got[0][0] else 1)
     finally:
+        ENDING = True                          # from here on my kernel's end is mine
         if child is not None:                  # a polite end takes my child with me
             child.kill()
         quad_lib.kernel_down(kp)                        # and my kernel, with all it started

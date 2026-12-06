@@ -7,8 +7,11 @@
                           Cut 4: "mount": true also mounts its funcs (as mount below); "give": ["say", ...] puts
                           those of MY funcs into ITS tools as <my name>-<func> (so it can report back up).
   mount {"name"}          put every func of NAME (P/procs/NAME/funcs/F, with F.json) into my tools as NAME-F:
-                          a link to it (it breaks when NAME ends: tool-ls hides it then) and NAME-F.json, a copy
-                          of F.json with "name" changed. Refused: not on my roster, no funcs/, myself.
+                          a link to it (it breaks when NAME ends: tool-ls hides it then, and the quad agent takes
+                          it away before its next model call, cut 5) and NAME-F.json, a copy of F.json with "name"
+                          changed and "description" marked as NAME's own words (cut 5, proposed: the model sees
+                          who wrote it; the words themselves still reach it). Refused: not on my roster, no funcs/,
+                          myself.
   unmount {"name"}        take away my tools NAME-F that lead into P/procs/NAME/funcs/ (broken ones too)
   ps {}                   my roster as one JSON list: name, pid, added (on it by procs_ctl add), agent, stage
   stop {"name"}           polite: NAME/ctl stop (it finishes the step in hand), returns once its cell is gone
@@ -141,6 +144,8 @@ def put(funcs, prefix, tools, only=None):
         with open(f"{funcs}/{f}.json") as j:
             d = json.load(j)
         d["name"] = t
+        d["description"] = (f"[offered by running agent {prefix}; its own words follow] "
+                            + str(d.get("description", "")))[:1024]     # cut 5, proposed: say whose words these are
         if os.path.lexists(f"{tools}/{t}"):
             os.unlink(f"{tools}/{t}")
         os.symlink(f"{funcs}/{f}", f"{tools}/{t}")

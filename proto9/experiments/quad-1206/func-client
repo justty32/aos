@@ -1,12 +1,64 @@
 #!/usr/bin/env python3
-# func-client: the program behind a running quad agent's four built-in funcs (P/funcs/ask, say, prompts, state) -- one JSON object in, the agent's answer out.
+# func-client: the program behind a running quad agent's four built-in funcs (P/funcs/ask, say, prompts, state) -- one JSON object in, the agent's answer out; an ask carries the call chain and deadline and is refused when it would close a cycle.
 """usage: func-client P NAME ARGS     (P/funcs/NAME is a two-line sh that runs this; ARGS = one JSON object)
-  ask {"text"}    P/ask TEXT: wait for the answer, print it (exit as ask: 0, 1 no answer, 3 not running, 4 it ended)
+  ask {"text"}    ask P and wait for the answer, print it (exit as P/ask: 0, 1 no answer, 3 not running, 4 it ended).
+                  Cut 5: the ask goes straight to P/.agent.sock with what the calling agent gave its tool:
+                  "chain" ($QUAD_CHAIN: the running folders waiting on this call), "deadline" ($QUAD_DEADLINE
+                  minus a hop) and "depth" ($QUAD_DEPTH). P already on the chain = P waits on this very call
+                  (myself, or one up the line): refused at once, exit 125 "Cycle" (use say: it does not wait).
+                  No answer by $QUAD_DEADLINE: exit 124 "Deadline" (P goes on; its answer goes to its prompts).
   say {"text"}    P/say TEXT: hand it over, print "handed over to NAME" (exit 0, 3 not running)
   prompts {}      print P/prompts
   state {}        print P/state
 Exit 2: bad usage or ARGS not one JSON object with what NAME needs (tool-call checks NAME.json first anyway)."""
-import json, os, subprocess, sys
+import json, os, socket, subprocess, sys, time
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import quad_lib  # noqa: E402
+
+
+def fail(code, kind, msg):
+    print(f"func-client: error: {kind} {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+def ask(P, text):
+    """cut 5: an ask with chain, deadline, depth; refuse a cycle; give up at the deadline."""
+    chain = quad_lib.chain_of(os.environ.get("QUAD_CHAIN"))
+    if chain is None:
+        fail(2, "EnvBad", "QUAD_CHAIN is not a JSON list of strings")
+    me = os.path.realpath(P)
+    if me in chain:
+        line = " -> ".join(os.path.basename(c) for c in reversed(chain)) + f" -> {os.path.basename(me)}"
+        fail(125, "Cycle", f"{os.path.basename(me)} is waiting on this very call ({line}); "
+                           "asking it would wait forever. Not asked; use its say (it does not wait)")
+    try:
+        dl = float(os.environ["QUAD_DEADLINE"]) if os.environ.get("QUAD_DEADLINE") else None
+        depth = int(os.environ.get("QUAD_DEPTH") or 0)
+    except ValueError:
+        fail(2, "EnvBad", "QUAD_DEADLINE or QUAD_DEPTH is not a number")
+    if dl is not None and time.time() >= dl:
+        fail(124, "Deadline", "the deadline has passed before I asked")
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        os.chdir(P)                            # relative connect: socket paths stop at 107 bytes
+        s.connect(".agent.sock")
+    except OSError as e:
+        fail(3, "NotRunning", f"the agent at {P} is not running ({e.strerror})")
+    req = {"op": "ask", "id": f"{time.time_ns()}-{os.getpid()}", "text": text, "chain": chain, "depth": depth}
+    if dl is not None:
+        req["deadline"] = dl - quad_lib.HOP
+        s.settimeout(max(dl - time.time(), 0.01))
+    try:
+        s.sendall((json.dumps(req) + "\n").encode())
+        line = s.makefile("rb").readline()
+    except socket.timeout:
+        fail(124, "Deadline", f"no answer from {os.path.basename(me)} by this call's deadline (it goes on)")
+    if not line:
+        fail(4, "Ended", f"the agent at {P} ended before answering")
+    r = json.loads(line)
+    print(r["text"])
+    sys.exit(0 if r["ok"] else 1)
 
 
 def main():
@@ -31,6 +83,8 @@ def main():
             print(f"func-client: error: NotRunning {P}: no state ({e.strerror})", file=sys.stderr)
             sys.exit(3)
         return
+    if name == "ask":
+        ask(P, text)
     r = subprocess.run([f"{P}/{name}"] + ([text] if text else []), stdin=subprocess.DEVNULL, capture_output=True, text=True)
     if name == "say" and r.returncode == 0:
         print(f"handed over to {os.path.basename(P)}")

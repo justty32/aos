@@ -1,0 +1,18 @@
+{
+  "name": "loop",
+  "description": "Ask a fresh loop agent (a quad agent with loop itself among its tools) one question; it starts in your own kernel side, answers and is gone. Each call is one level deeper; past the depth limit it is refused.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "text": {
+        "type": "string",
+        "minLength": 1,
+        "description": "what to ask"
+      }
+    },
+    "required": [
+      "text"
+    ],
+    "additionalProperties": false
+  }
+}

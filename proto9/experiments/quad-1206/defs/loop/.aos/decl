@@ -1,0 +1,1 @@
+{"name": "loop", "description": "cut 5 of the quad agent: a definition with itself among its tools (calling it calls a fresh loop, which may call another); the depth limit stops it."}

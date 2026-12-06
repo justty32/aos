@@ -8,7 +8,7 @@ D=${1:?usage: quad-src-cases DIR}
 here=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)        # experiments/quad-1206
 cd "$D"
 mkdir -p ok bad why
-for d in quad boss worker helper; do ln -s "$here/defs/$d" "ok/$d"; done
+for d in quad boss worker helper loop; do ln -s "$here/defs/$d" "ok/$d"; done
 base() {  # base DIR: a made-up quad definition that fits but for its missing DIR.json
   local p=$1
   mkdir -p "$p/.aos/kernel" "$p/prompts" "$p/tools"

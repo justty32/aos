@@ -1,7 +1,7 @@
 #!/bin/bash
-# run.sh: the quad agent, cuts 1-4 -- start quad-agent (agent + proc + kernel) in a scratch kernel, measure it, use its kernel side, end it both ways; then a boss that manages agents and programs with its tools (spawn, ps, stop, kill, run; nested, adopted); definitions called as tools (short-lived) and as kernel recipes; a running agent's funcs/ mounted as tools (fan-out, reporting up); the fixtures. usage: ./run.sh > out.txt 2>&1
+# run.sh: the quad agent, cuts 1-5 -- start quad-agent (agent + proc + kernel) in a scratch kernel, measure it, use its kernel side, end it both ways; then a boss that manages agents and programs with its tools (spawn, ps, stop, kill, run; nested, adopted); definitions called as tools (short-lived) and as kernel recipes; a running agent's funcs/ mounted as tools (fan-out, reporting up); the edges (recursion, cycles, one deadline down a chain, a dead kernel side, the risks printed); the fixtures. usage: ./run.sh > out.txt 2>&1
 cd "$(dirname "$0")" || exit 2
-[ -n "$RUN_SH_CAPPED" ] || RUN_SH_CAPPED=1 exec timeout -k 10 400 "$0" "$@"   # the whole run is capped: nothing here may hang
+[ -n "$RUN_SH_CAPPED" ] || RUN_SH_CAPPED=1 exec timeout -k 10 500 "$0" "$@"   # the whole run is capped: nothing here may hang
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
 [ -z "$(env | grep '^AOS_')" ] || { echo "run.sh: AOS_ variables left" >&2; exit 2; }
 export PYTHONDONTWRITEBYTECODE=1 FAKE_LLM_DELAY=0.05
@@ -13,7 +13,7 @@ W=$(mktemp -d "$SCR/run-XXXXXX") || exit 2       # left in place on purpose (thi
 K=$W/K0; BG=(); NOTE=()                          # BG: PIDs this script started; NOTE: PIDs to see gone at the end
 stop() { for p in "${BG[@]}"; do kill "$p" 2>/dev/null; done; wait 2>/dev/null; }
 trap stop EXIT
-trap 'echo "run.sh: stopped by a signal (the 400 s cap?)"; exit 124' TERM
+trap 'echo "run.sh: stopped by a signal (the 500 s cap?)"; exit 124' TERM
 short() { sed "s|$W/||g; s|$ME/||g; s|$PY/|py/|g; s|$X/|experiments/|g; s|/proc/[0-9][0-9]*|/proc/<PID>|g; s|aos_pid: [0-9]*|aos_pid: <PID>|; s|PID [0-9][0-9]*|PID <N>|g; s|agent\[[0-9]*\] [0-9.]*|agent[<PID>] <t>|; s|/sys/fs/cgroup[^ ]*/aos-[0-9]*-|<my cgroup>/aos-<K0 PID>-|g; s|aos-kernel\[[0-9]*\]|aos-kernel[<PID>]|g; s|\"pid\": [0-9]*|\"pid\": <N>|g; s|QUAD_DEADLINE=[0-9]\{6,\}[0-9.]*|QUAD_DEADLINE=<now + 1.5 s>|"; }
 run() {  # run <command...>: print it, its output, its exit
   local out e
@@ -300,14 +300,14 @@ run "$B/ask" 'use mount {"name": "nobody"}'
 run "$B/ask" 'use run {"argv": ["sleep", "60"]}'
 run "$B/ask" 'use mount {"name": "sleep"}'
 run "$B/ask" 'use kill {"name": "sleep"}'
-echo "-- w1 is killed: its w1-* links break, tool-ls hides them, boss runs on; a call to one is 127"
+echo "-- w1 is killed: its w1-* links break; boss takes them away before its next model call (cut 5), runs on; a call to one is 127"
 W1=$(pidof_cell "$B/procs/w1"); NOTE+=("$W1")
 run "$B/ask" 'use kill {"name": "w1"}'
-echo "(boss's tools the model is shown: $(names "$B/tools"); tool-ls left out $("$PY/tool-ls" "$B/tools" 2>&1 >/dev/null | grep -c 'left out'))"
+echo "(boss's tools the model is shown: $(names "$B/tools"); tool-ls left out $("$PY/tool-ls" "$B/tools" 2>&1 >/dev/null | grep -c 'left out'); left in boss/tools: $(ls "$B/tools" | grep -c '^w1-'))"
+grep -h "took away broken" "$W/boss3.log" | short | sed 's/^/  /'
 run "$B/ask" 'use w1-ask {"text": "anyone?"}'
 run "$ICK" "$AR" "$B"
 run "$B/ask" 'use unmount {"name": "w1"}'
-run "$ICK" "$AR" "$B"
 
 echo; echo "# 17. f: fan-out -- boss runs w1, w2 (spawn with mount); while it spawns w3, three uses land in that same round"
 run "$B/ask" 'use spawn {"def": "worker", "name": "w1", "mount": true}'
@@ -341,7 +341,9 @@ BP=$(pidof_cell "$B"); BK=$(kpid "$W/boss3.log"); NOTE+=("$BP" "$BK")
 for n in w1 w3 w4 w5; do [ -e "$B/procs/$n/.aos/proc" ] && NOTE+=("$(pidof_cell "$B/procs/$n")"); done
 run "$K/procs_ctl" kill boss
 
-echo; echo "# 19. end K0; nothing left"
+. ./run5.sh
+
+echo; echo "# 24. end K0; nothing left"
 CG=$(sed -n 's/^0:://p' /proc/$K0P/cgroup)
 kill -TERM "$K0P"; wait "$K0P" 2>/dev/null; echo "K0 exit $?"
 echo "(every PID noted above: $(alive "${NOTE[@]}"))"

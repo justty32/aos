@@ -1,0 +1,6 @@
+{
+  "description": "Cut 5 of the quad agent, proposed: the environment a quad agent passes on to its tools and to all it starts through its kernel side; only these names and names with these prefixes (the rest, e.g. API keys, stays with the agent and its llm). Read by quad_lib.kept_env.",
+  "names": ["PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LANGUAGE", "TZ", "TERM", "TMPDIR",
+            "PYTHONDONTWRITEBYTECODE", "FAKE_LLM_DELAY"],
+  "prefixes": ["AOS_", "QUAD_", "LC_"]
+}
