@@ -115,7 +115,7 @@ $ bob/ask with no words on a terminal: usage, exit 2 (does not wait)
     P/say TEXT...    hand over one sentence; prints its id. Exit 0 = received (not done), 2 = usage, 3 = not running
     P/ask TEXT...    hand over one sentence, wait for the final answer of the round it landed in.
                      Exit 0 = answer, 1 = that round has no answer (the model failed), 3 = not running, 4 = it ended first
-    call P TEXT...   the same as ask (P/.aos/.meta/call -> ../../ask)
+    call P TEXT...   the same as ask (P/.aos/.exec -> ../ask)
     P/prompts        print the conversation so far
     P/ctl WORD       tell it one word (which words: the agent's CTL). stop = finish the step in hand and end;
                      returns once it has ended. Exit 0 = done, 2 = a word it does not know (one line on stderr), 3 = not running
@@ -231,7 +231,7 @@ $ root folder is gone
   -> 1
 $ root kernel and llm kernel processes are gone
   -> 0
-$ no aos-726617-* cgroup left
+$ no aos-30815-* cgroup left
   -> 0
 $ try ls (not up)
   try: not up at root

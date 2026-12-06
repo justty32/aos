@@ -91,7 +91,7 @@ root kernel   ~/.aos/scratch/try-1205/root              py/aos-kernel（從殼�
 | agent 的腦 | `llm-ask`（`bob/llm` 連到它） | 112 | 守 `py/agent` 的 llm 約定（`llm - TOOLS`），換成去問 llm kernel；人設另抄一份到第一句 user 話前面（見「已知的洞」） |
 | 起收與看樹 | `try` | 149 | `ls` 對 fsm agent 改問 `ctl state` |
 
-`bob/` 裡：`fsm.json`（表）、`cells/`（think、tool、mark）、`llm -> ../llm-ask`、`prompts/0000-system`、`tools/upper`、`tools/now`、`.aos/decl`、`.aos/.meta/call -> ../../../fsm-agent`。
+`bob/` 裡：`fsm.json`（表）、`cells/`（think、tool、mark）、`llm -> ../llm-ask`、`prompts/0000-system`、`tools/upper`、`tools/now`、`.aos/decl`、`.aos/.exec -> ../../fsm-agent`。
 
 ## fsm agent 是什麼
 
@@ -99,7 +99,7 @@ root kernel   ~/.aos/scratch/try-1205/root              py/aos-kernel（從殼�
 
 - **一支普通 proc**，記憶只有兩樣：現在在哪一格、整段對話。kernel 起它、kill 它、圈它，跟起一支 `sleep` 一樣。
 - **表**：原始碼夾的 `fsm.json`，格式照 proto8 aos-fsm（`start`、`states`、`exec`、`next`；`next` 字串只接 0，物件照碼查、`"*"` 接其他）。最小三格：`idle`（wait）→ `think` → `tool` → `think` → `idle`。起來時查一次，指到不存在的格就起不來、退 1。
-- **一格**：任何 `py/aos-call` 叫得動的東西（可執行檔，或帶 `.aos/.meta/call` 的資料夾），在跑起來那格（`P`）裡跑。stdin＝整段對話（JSON 陣列）；stdout 空＝對話不變，有東西＝整份新的對話（印的不是 JSON 陣列算 125）；結束碼選下一格；接不住的碼回 `start`。唯一的內建格是 `wait`：先把上一句答案交給在等的 `ask`（成不成功＝進 `wait` 的前一步退的是不是 0），再睡到有人說話。
+- **一格**：任何 `py/aos-call` 叫得動的東西（可執行檔，或帶 `.aos/.exec` 的資料夾），在跑起來那格（`P`）裡跑。stdin＝整段對話（JSON 陣列）；stdout 空＝對話不變，有東西＝整份新的對話（印的不是 JSON 陣列算 125）；結束碼選下一格；接不住的碼回 `start`。唯一的內建格是 `wait`：先把上一句答案交給在等的 `ask`（成不成功＝進 `wait` 的前一步退的是不是 0），再睡到有人說話。
 - **不寫檔**：跑起來之後主程式一個檔都不寫；`state` 起來時寫一次（`aos_name`、`aos_pid`），在哪一格用 `ctl state` 問（定・使用者 12-05「甲」）。閒著睡在 socket 上，不輪詢。
 - **長**：加能力＝原始碼夾多放一支格、表多一列，或 `tools/` 多放一樣；主程式不動。
 
@@ -119,7 +119,7 @@ root kernel   ~/.aos/scratch/try-1205/root              py/aos-kernel（從殼�
 | 工具 `tools/*` | 原始碼夾的成員，各是能 call 的東西 | agent-src-demo（只要求 `tools` 是夾） | `cells/tool` 跑 `aos-call ./tools/名 參數`；「一個字串參數」是私下約定 |
 | 表裡的格 `cells/*` | 能 call 的東西 | 沒有模組管（格的約定是內容，量不到） | `aos-call <exec>`，對話 stdin 進 stdout 出 |
 | 表 `fsm.json` | 跑起來那格的檔 | 試玩組的 `iface/fsm-agent`（合；規劃說之後升成 DLC） | 起來時讀一次 |
-| 被 kernel 起 | `K/exec bob/` → `aos-call` → `.aos/.meta/call` | kernel-release、kernel-ns（兩個 kernel 都合） | kernel 叫它 |
+| 被 kernel 起 | `K/exec bob/` → `aos-call` → `.aos/.exec` | kernel-release、kernel-ns（兩個 kernel 都合） | kernel 叫它 |
 | 被 kill／obey | kernel 殺整個 cgroup | [obey 條文](../../spec/obey.md) | bob 這邊 0 行；SIGTERM 退 143 |
 | `say`、`ask`、`prompts`、`ctl`、`state`、`.aos/decl` | 跑起來那格的成員 | agent-release、DLC proc-state、DLC agent-decl（都合） | `py/agent-client` 原樣，走 `P/.agent.sock` |
 
@@ -158,7 +158,7 @@ root kernel   ~/.aos/scratch/try-1205/root              py/aos-kernel（從殼�
 
 ## 測試
 
-`tests/run.sh > tests/out.txt 2>&1`：fake 全自動，**81 項照預期**，約 25 秒；`tests/run.sh --real` 多一節真模型（兩個問題、最多 5 次請求），**87 項照預期**。fake 連跑三次都 81 項全過。`tests/out.txt` 現在是 12-05 晚改成可執行介面檔後的 fake 那次（81 項，答案跟改之前一樣）；之前那份是 `--real`，這次沒打真模型。暫存在 `~/.aos/scratch/try-1205/test-*`，跑完刪掉；開頭 unset 所有 `AOS_*`。`proto9/py/tests/run.sh` 照舊 93 項。
+`tests/run.sh > tests/out.txt 2>&1`：fake 全自動，**81 項照預期**，約 25 秒；`tests/run.sh --real` 多一節真模型（兩個問題、最多 5 次請求），**87 項照預期**。fake 連跑三次都 81 項全過。`tests/out.txt` 現在是 12-05 晚改成可執行介面檔後的 fake 那次（81 項，答案跟改之前一樣）；之前那份是 `--real`，這次沒打真模型。暫存在 `~/.aos/scratch/try-1205/test-*`，跑完刪掉；開頭 unset 所有 `AOS_*`。`proto9/py/tests/run.sh` 97 項。
 
 測了：
 - **起與量**：整套與兩層名冊、15 項執行介面檔（含 DLC 5 項）、llm kernel 的 `state`／`ctl`。
