@@ -239,6 +239,15 @@ aos界面規範實作規劃v0.1：
 3. 回 0：列完、沒有寫錯的地方；回 2：有 `WRONG`（整棵照樣列完）、A 不在、用錯。`.aosm` 壞了不改退出碼，跟 `iface-check` 一樣。
 4. 有 x 但沒有 `#!`、也不是二進位檔的：`check`，另註「系統可能不肯執行，那時算描述」——`iface-check` 要真的執行才知道，`iface-ls` 不執行，只能提醒。
 
+### 6.2 `iface-test`：拿夾具量一個介面
+
+要知道一份介面寫得對不對，得有一批該合與該不合的例子；`iface-test` 就是把這批例子一次跑完。（要有【擬】・線 base-fixture-1206）
+
+1. **用法：`iface-test [--one-sided] [--show] [--run=no] [--wait=秒] [--with=程式] 介面A 夾具`**。程式在 [`proto9/py/iface-test`](../py/iface-test)，測試 `proto9/py/tests/iface-test.sh`（40 項），示範夾具 `proto9/py/tests/iface-test-demo/`。`--run`、`--wait`、`--with` 原樣傳給 `iface-check`；`iface-check` 取 `$AOS_HOME/tool/iface-check`，沒有就用同夾的。
+2. **夾具**＝只放 `ok/`、`bad/`、`why/` 的資料夾，或是造出這三夾的可執行腳本（被叫時帶一個空暫存夾，腳本在裡面造，跑完刪；用在 git 存不了的東西）。`ok/名字` 必須合（`iface-check` 回 0）；`bad/名字` 必須不合（回 1）；`why/名字` 選填，是 `bad/名字` 的原因，每個非空行要照字面（不是樣式，大小寫與空白都算）出現在 `iface-check` 印的東西裡。
+3. **每個案例印 `PASS`／`FAIL`／`ERROR`**：`FAIL`＝好例不合、壞例卻合、或 why 的行找不到；`ERROR`＝判不了（`iface-check` 回 2 或其他碼，或它說檢查程式跑不起來、逾時、被殺）。**判不了算 ERROR，不算反例通過。**
+4. **結束碼**：0＝全過（好例壞例都要有，`--one-sided` 才可缺一邊）；1＝有 `FAIL` 或 `ERROR`；2＝用法錯或夾具寫錯。
+
 ## 7. schema-check：aos 附的規則 2 程式與 aos 自己的介面檔
 
 aos 自己的介面檔（kernel、proc、agent 那 12 塊）都是規則 1 的檔，背後跑的是規則 2 的程式 schema-check。§7～§11 講這支程式與它吃的格式；別人可以寫別的規則 2 程式、別的格式。

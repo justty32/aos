@@ -87,6 +87,15 @@ py/
 - 拆檔：共用的讀法收在 `iface_lib.py`（找入口仍只有 `entry()` 一處，`.aosm` 從那裡傳進去當以後 mapping 的掛點）；`iface-check` 235 行、`iface-ls` 152 行、`iface_lib.py` 140 行。
 - `--run=no` 時 socket 不再算「跳過」：它本來就不用執行或寫入，改成「規則 3 用不上、算過」那一類（`experiments/iface-dir-1206` 量活 kernel 時跳過的節點從 5 個變 4 個）。
 
+### iface-test（12-06 下午，基礎實作第 3 刀，線 base-fixture-1206）
+
+夾具執行器：拿介面 A 去量一批「該合」與「該不合」的例子，一次看對不對。程式 [`py/iface-test`](iface-test)，測試 `py/tests/iface-test.sh`（40 項），示範夾具 `py/tests/iface-test-demo/`。條文在 [spec/iface.md](../spec/iface.md) §6.2。
+
+- **用法**：`iface-test [--one-sided] [--show] [--run=no] [--wait=秒] [--with=程式] 介面A 夾具`。每個案例交給 `iface-check` 量（`--run`、`--wait`、`--with` 原樣傳過去）。
+- **夾具**：一個只放 `ok/`、`bad/`、`why/` 的資料夾（`ok/名字` 必須合、`bad/名字` 必須不合、`why/名字` 是選填的文字檔，每個非空行都要出現在 `bad/名字` 的檢查輸出裡）；或是一個可執行的腳本，被叫時帶一個空的暫存夾，由它造出這三夾（用在 git 存不了的東西：空資料夾、x 以外的權限、FIFO），跑完暫存夾即刪。
+- **每個案例一行**：`PASS`（合乎期望）、`FAIL`（該合的不合、該不合的合、或 why 的行找不到）、`ERROR`（判不了：`iface-check` 回 2 或其他碼，或檢查程式跑不起來、逾時、被殺）。**判不了算 ERROR，不當成「反例通過」。** 最後有警告（A 看起來壞了：壞例全合或好例全不合；沒有好例或沒有壞例）與一行總計。
+- **結束碼**：0＝全 PASS（且好例壞例都有，`--one-sided` 時免）；1＝有 FAIL 或 ERROR；2＝用法錯或夾具寫錯。`--show` 連 PASS 的檢查輸出也印。
+
 ## 從舊實驗搬了什麼
 
 - **kernel-first-1204**：`aos-kernel`、`aos-kclient`、`aos-call` 三支原樣抄過來（12-05 深夜 `aos-kernel` 加了 obey、`aos-kclient` 只改用法說明；12-05 傍晚沒有可寫 cgroup 時的 kill 改了〔「拿不準」第 8 條〕，`aos-kernel` 拆成兩檔：`aos-kernel` 與 `aos_kernel_lib.py`）。cgroup 圈法、pidfd、`procs_ctl` 的退出碼（0／1／2／125）都照舊，細節看那邊的 README。
