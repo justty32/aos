@@ -14,7 +14,7 @@
 
 ## 2026-12-06 晚（家機，main，個人帳號 ~/.claude，Opus 5.5）——保留字只剩 .aosm、tool 介面＋JSON Schema、四合一 agent 五刀、Lua 視角三家意見、題單頁
 
-**狀態**：使用者出門在外、用手機講，說「整理一下，我要compact」。**沒有子 agent 在跑**，沒有殘留行程。本地領先 origin 約 69 個 commit，照常 23:00 push。`proto9/user-advice/` 照舊不進 git（檔尾已逐字附今天所有原話，按時間排）。活樹（`~/aos-home`、proto8）沒碰。
+**狀態**：使用者出門在外、用手機講，說「整理一下，我要compact」。**沒有子 agent 在跑**，沒有殘留行程。本地領先 origin 約 69 個 commit，照常 23:00 push。`proto9/user-advice/` 已進 git（`c7b66c2e1`；先前「不進 git」是頂層自己誤加的規矩，使用者 12-06 22:5x 說「我沒訂過這個規矩」——照一般檔案 commit、push；本文是他寫的，AI 只在檔尾分隔線後整理與附原話）。活樹（`~/aos-home`、proto8）沒碰。
 
 **session 內授權**：「你自己開agent做，現在aos-root沒開，你也不在aos體系內，main-alt額度也快沒了。都可以做，全做。」＝main 自己開子 agent 做（opus 實作、fable 規劃、sonnet 小事），不經 main-alt。「家機這些可以清」＝scratch 已清到 213 MB（`~/.aos/scratch-cleanup-1206.txt`；`top-1121-ownerplan`、`top-1121-hooknew` 各剩幾個別 uid 的檔要 sudo）。試玩頁可重傳。agy 型號名改 `Orchestrator (Argon)`（使用者「好啊」，`4767bb48c`），Neon 用 `Gemini 4 Neon (XHigh)`。實作層抉擇照舊不問（標【擬】）。
 
