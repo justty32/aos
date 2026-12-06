@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+# quad-tools: the tools a quad agent uses as a kernel for others -- spawn, ps, stop, kill, run (one program; the name it is called by says which; its arguments are one JSON object in argv[1]).
+"""usage (as a tool: TOOLS/NAME '{"...": ...}'; NAME.json next to it has the inputSchema, tool-call checks it first):
+  spawn {"def", "name"}   start an agent in my kernel side, resident, under that name; returns once its say is
+                          there. def: a folder name next to my own source folder ($QUAD_SRC/..), or an absolute
+                          path; it must fit agent-src-demo first (a check that runs nothing of it).
+  ps {}                   my roster as one JSON list: name, pid, added (on it by procs_ctl add), agent, stage
+  stop {"name"}           polite: NAME/ctl stop (it finishes the step in hand), returns once its cell is gone
+  kill {"name"}           hard: my procs_ctl kill NAME (and what it started)
+  run {"argv", "name"?}   start a plain program in my kernel side (name: default the program's file name);
+                          returns once it is on my roster, or at once if it already ended. A shell for the
+                          model: try it with the fake model only.
+Who "my" is: $AOS_SELF, the running folder of the agent calling me (a tool runs with its agent's environment);
+it must have a kernel side ($AOS_SELF/exec, procs/), else 125. The cell's name is set with a link
+$AOS_SELF/.spawn/NAME -> the target (a kernel names a cell after the target's file name); what the started one
+prints goes to $AOS_SELF/.spawn/NAME.log. Exit 0 done (one line on stdout), 1 refused or failed (why on stderr),
+2 bad arguments, 125 no kernel side. Waiting is capped at 10 s (stop: 30 s for its ctl)."""
+import json, os, shutil, subprocess, sys, time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+PY = os.path.realpath(f"{HERE}/../../py")
+SRC_IFACE = os.path.realpath(f"{HERE}/../iface-modules-1205/iface/agent-src-demo")
+WAIT, STOP_WAIT = 10.0, 30.0
+TOOL = os.path.basename(sys.argv[0])
+
+
+def fail(code, msg):
+    print(f"{TOOL}: {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+def me():
+    """my running folder P (the calling agent's), with a kernel side."""
+    P = os.environ.get("AOS_SELF", "")
+    if not P or not os.access(f"{P}/exec", os.X_OK) or not os.path.isdir(f"{P}/procs"):
+        fail(125, f"the agent calling me has no kernel side (no runnable {P or '$AOS_SELF'}/exec)")
+    return P
+
+
+def cell(P, name):
+    return f"{P}/procs/{name}"
+
+
+def pid_of(c):
+    try:
+        return int(os.readlink(f"{c}/.aos/proc").rsplit("/", 1)[1])
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def start(P, name, target, rest, ready):
+    """P/exec .spawn/NAME [rest...] in the background (its own session; output to .spawn/NAME.log).
+    Returns (pid of the cell's proc or None, exit code if it ended before it was ready, else None)."""
+    if os.path.lexists(cell(P, name)):
+        fail(1, f"refused, {name} is taken in {P}/procs")
+    d = f"{P}/.spawn"
+    os.makedirs(d, exist_ok=True)
+    link = f"{d}/{name}"
+    if os.path.lexists(link):
+        os.unlink(link)
+    os.symlink(target, link)
+    with open(f"{d}/{name}.log", "ab") as log:
+        p = subprocess.Popen([f"{P}/exec", link] + rest, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                             start_new_session=True)       # not in my group: a tool timeout does not take it
+    end = time.monotonic() + WAIT
+    while time.monotonic() < end:
+        if ready(cell(P, name)):
+            return pid_of(cell(P, name)), None
+        if p.poll() is not None:
+            return None, p.returncode
+        time.sleep(0.02)
+    fail(1, f"{name} was not ready in {WAIT:g} s (its log: {d}/{name}.log)")
+
+
+def tail(P, name):
+    try:
+        with open(f"{P}/.spawn/{name}.log", errors="replace") as f:
+            return " | ".join(f.read().strip().splitlines()[-3:])
+    except OSError:
+        return ""
+
+
+def spawn(a):
+    P = me()
+    d = a["def"]
+    if "/" in d and not os.path.isabs(d):
+        fail(1, f"def {d!r}: give a folder name or an absolute path")
+    if "/" not in d:
+        src = os.environ.get("QUAD_SRC")
+        if not src:
+            fail(1, f"def {d!r}: no $QUAD_SRC (my own source folder) to look next to; give an absolute path")
+        d = os.path.join(os.path.dirname(src), d)
+    if not os.path.isdir(d):
+        fail(1, f"def {a['def']!r}: no such folder ({d})")
+    r = subprocess.run([f"{PY}/iface-check", SRC_IFACE, d], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    if r.returncode != 0:
+        fail(1, f"def {a['def']!r} does not fit agent-src-demo (exit {r.returncode}): "
+                + " | ".join((r.stdout + r.stderr).strip().splitlines()[:3]))
+    name = a["name"]
+    pid, code = start(P, name, d, [], lambda c: os.path.exists(f"{c}/say"))
+    if code is not None:
+        fail(1, f"{name} ended before it was ready (exit {code}): {tail(P, name)}")
+    print(f"spawned {name} (PID {pid}): {cell(P, name)}")
+
+
+def ps(a):
+    P, out = me(), []
+    for n in sorted(os.listdir(f"{P}/procs")):
+        c = cell(P, n)
+        e = {"name": n, "pid": pid_of(c), "added": os.path.islink(c), "agent": os.path.exists(f"{c}/say")}
+        try:
+            with open(f"{c}/state") as f:
+                st = dict(l.split(": ", 1) for l in f.read().splitlines() if ": " in l)
+            if "stage" in st:
+                e["stage"] = st["stage"]
+        except OSError:
+            pass
+        out.append(e)
+    print(json.dumps(out))
+
+
+def gone_within(c, s):
+    end = time.monotonic() + s
+    while time.monotonic() < end:
+        if not os.path.lexists(c):
+            return True
+        time.sleep(0.02)
+    return False
+
+
+def stop(a):
+    P, name = me(), a["name"]
+    c = cell(P, name)
+    if not os.path.lexists(c):
+        fail(1, f"{name}: not on my roster")
+    if not os.access(f"{c}/ctl", os.X_OK):
+        fail(1, f"{name} has no ctl to tell stop to; use kill")
+    try:
+        r = subprocess.run([f"{c}/ctl", "stop"], stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                           timeout=STOP_WAIT)
+    except subprocess.TimeoutExpired:
+        fail(1, f"{name}: ctl stop did not return in {STOP_WAIT:g} s; use kill")
+    if r.returncode != 0:
+        fail(1, f"{name}: ctl stop exited {r.returncode}: {r.stderr.strip()}")
+    if not gone_within(c, WAIT):
+        fail(1, f"{name} said it stopped, but its cell is still there after {WAIT:g} s")
+    print(f"stopped {name}")
+
+
+def kill(a):
+    P, name = me(), a["name"]
+    r = subprocess.run([f"{P}/procs_ctl", "kill", name], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    if r.returncode != 0:
+        fail(r.returncode, r.stderr.strip() or f"procs_ctl kill {name} exited {r.returncode}")
+    print(f"killed {name}")
+
+
+def run(a):
+    P, argv = me(), a["argv"]
+    prog = argv[0] if "/" in argv[0] else shutil.which(argv[0])
+    if not prog or not os.path.isfile(prog) or not os.access(prog, os.X_OK):
+        fail(1, f"{argv[0]}: no such program")
+    name = a.get("name") or os.path.basename(argv[0])
+    pid, code = start(P, name, os.path.abspath(prog), argv[1:], lambda c: os.path.lexists(f"{c}/.aos/proc"))
+    if code is not None:
+        print(f"{name} ran and already ended (exit {code}); its output: {tail(P, name)}")
+    else:
+        print(f"started {name} (PID {pid}): {cell(P, name)}")
+
+
+TOOLS = {"spawn": spawn, "ps": ps, "stop": stop, "kill": kill, "run": run}
+
+
+def main():
+    if TOOL not in TOOLS or len(sys.argv) != 2:
+        print(__doc__, file=sys.stderr, end="")
+        sys.exit(2)
+    try:
+        a = json.loads(sys.argv[1])
+    except ValueError as e:
+        fail(2, f"the arguments are not JSON ({e})")
+    if not isinstance(a, dict):
+        fail(2, "the arguments are not a JSON object")
+    try:
+        TOOLS[TOOL](a)
+    except (KeyError, TypeError, IndexError) as e:     # tool-call checks the inputSchema first; this is for direct calls
+        fail(2, f"the arguments do not fit {TOOL}.json ({e!r})")
+
+
+main()

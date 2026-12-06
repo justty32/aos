@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# quad-agent: py/agent plus a kernel side -- an agent whose running folder is also a kernel (it starts aos-kernel on its own folder as a child) and has .aos/kernel/exec (cut 1 of the quad agent, 12-06).
+# quad-agent: py/agent plus a kernel side -- an agent whose running folder is also a kernel (it starts aos-kernel on its own folder as a child) and has .aos/kernel/exec; its tools/ is its own folder (quad agent, cuts 1-2, 12-06).
 """usage: K/exec S       (S = an agent source folder: .aos/.exec -> this, llm, prompts/, tools/)
 Copied from proto9/py/agent (HEAD 9700431cb); what is new is the kernel side:
   before placing say, start `aos-kernel P` (proto9/py) as my child, so P also has exec, procs/, procs_ctl, ns
@@ -8,20 +8,25 @@ Copied from proto9/py/agent (HEAD 9700431cb); what is new is the kernel side:
   On my end (ctl stop, SIGTERM): SIGTERM my kernel first (it kills what it started, takes down what it placed),
   wait for it (5 s, then SIGKILL), then end. Killed from outside: my cgroup takes my kernel and all it started.
   The kernel did not come up within 5 s: log one line, exit 1.
+Cut 2: P/tools is a folder of my own, one link per member of S/tools (so a tool can be put in for this one only);
+  a tool runs with my environment plus QUAD_SRC (my source folder, resolved: quad-tools' spawn looks next to it);
+  a tool gets QUAD_TOOL_TIMEOUT seconds (default 30): then it and its process group are killed and the model sees
+  "error: NAME exited 124: ... timed out after N s".
 A tool call {"name", "args": one JSON object as text} goes through tool-call: run only if the tool fits the tool
 interface and args fit its inputSchema, else the model gets the error (127 no such tool, 2 args do not fit).
 Runs until killed (SIGTERM: exit 143). Started by a kernel only: P = $AOS_SELF, the slot K/procs/<name>.
-P gets: llm, tools, .aos/decl (links to S's, when S has them), prompts (prints the conversation), say, ask, ctl,
+P gets: llm, .aos/decl (links to S's, when S has them), tools (a folder, see cut 2), prompts (prints the conversation), say, ask, ctl,
 .aos/.exec (-> ../ask), state ("name: value" lines) and .agent.sock (how say/ask/ctl reach me; not interface).
 ctl words: see CTL below; an unknown word = exit 2. stop: finish the step in hand, then exit 0.
 say is placed last: say there = ready. Log lines go to stderr: "agent[PID] <seconds> <event>".
 """
-import collections, json, os, shlex, signal, socket, subprocess, sys, threading, time
+import collections, contextlib, json, os, shlex, signal, socket, subprocess, sys, threading, time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 PY = os.path.realpath(f"{HERE}/../../py")      # proto9/py: the programs this one uses as they are
 CALL, CLIENT, TOOL_CALL = f"{PY}/aos-call", f"{PY}/agent-client", f"{PY}/tool-call"
 KERNEL, KERNEL_WAIT = f"{PY}/aos-kernel", 5.0  # my kernel side, and how long it gets to come up or go down
+TOOL_TIMEOUT = float(os.environ.get("QUAD_TOOL_TIMEOUT") or 30)   # seconds a tool gets (proposed 12-06: 30)
 TAIL = "/.aos/.exec"                           # the entry I make in my running folder: P + TAIL
 TAILS = (TAIL, "/.exec")                       # where aos-call may have found mine, in its order (user 2026-12-06)
 # entry order: .aosm, then .aos (a folder), then the fixed layout; .aosm is reserved, not read yet
@@ -40,13 +45,26 @@ def link(target, path):
     os.symlink(target, path)
 
 
-def call(argv, data=None):
-    """run a tool or the llm through aos-call; cwd and env are mine (it counts as part of me)."""
+def call(argv, data=None, env=None, timeout=None):
+    """run a tool or the llm through aos-call; cwd and env are mine (it counts as part of me), plus env.
+    timeout: then kill it with its process group (it gets its own), exit 124."""
     global child
     child = subprocess.Popen([CALL] + argv, stdin=subprocess.PIPE if data is not None else subprocess.DEVNULL,
-                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-    out, err = child.communicate(data)
-    code, child = child.returncode, None
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                             env=dict(os.environ, **env) if env else None, start_new_session=timeout is not None)
+    try:
+        out, err = child.communicate(data, timeout=timeout)
+        code = child.returncode
+    except subprocess.TimeoutExpired:
+        with contextlib.suppress(OSError):
+            os.killpg(child.pid, signal.SIGKILL)
+        child.wait()
+        try:
+            out, err = child.communicate(timeout=1)    # what it said so far (unless a setsid child holds the pipes)
+        except (subprocess.TimeoutExpired, ValueError):
+            out, err = "", ""
+        out, err, code = out, err + f"\ntimed out after {timeout:g} s", 124
+    child = None
     return out, err, code
 
 
@@ -92,6 +110,15 @@ def place_kernel_entry(P):
     os.replace(tmp, f"{P}/.aos/kernel/exec")
 
 
+def own_tools(S, P):
+    """P/tools: a folder of my own, one link per member of S/tools (dot names left out), to S resolved."""
+    os.makedirs(f"{P}/tools", exist_ok=True)
+    st = os.path.realpath(f"{S}/tools")
+    for n in sorted(os.listdir(st)) if os.path.isdir(st) else []:
+        if not n.startswith("."):
+            link(f"{st}/{n}", f"{P}/tools/{n}")
+
+
 def args_text(a):
     """a call's arguments as the JSON text a tool gets (the model's own text is kept as it is)."""
     return a if isinstance(a, str) else json.dumps({} if a is None else a)
@@ -116,8 +143,8 @@ def reply(conn, obj):
 
 
 class Agent:
-    def __init__(self, P, name):
-        self.P, self.name, self.stage = P, name, "idle"
+    def __init__(self, P, name, tool_env=None):
+        self.P, self.name, self.stage, self.tool_env = P, name, "idle", tool_env or {}
         self.inbox, self.cv = collections.deque(), threading.Condition()
         self.prompts = []
         self.stopping, self.held = False, []   # ctl stop: end before the next step; its callers wait for my end
@@ -184,7 +211,8 @@ class Agent:
             if calls:                          # 11-06: if has_tool_call: do_tool & break
                 c = calls.pop(0)
                 self.state(f"tool {c['name']}")
-                o, e, code = call([TOOL_CALL, tools, str(c.get("name") or ""), args_text(c.get("args"))])
+                o, e, code = call([TOOL_CALL, tools, str(c.get("name") or ""), args_text(c.get("args"))],
+                                  env=self.tool_env, timeout=TOOL_TIMEOUT)
                 out = (o + e).strip()          # tool-call: 127 no such tool, 2 args do not fit its inputSchema
                 log(f"tool {c['name']} exited {code}")
                 self.prompts.append({"role": "tool", "text": out if code == 0 else f"error: {c['name']} exited {code}: {out}"})
@@ -221,7 +249,7 @@ def main():
         sys.exit("agent: start me with K/exec <source folder> (needs the slot a kernel opens: AOS_SELF, AOS_NAME_PID)")
     S = argv0[:-len(tail)]
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
-    a = Agent(P, os.environ.get("AOS_NAME") or os.path.basename(S))
+    a = Agent(P, os.environ.get("AOS_NAME") or os.path.basename(S), {"QUAD_SRC": os.path.realpath(S)})
     kp = None
     try:
         pd = f"{S}/prompts"                    # S/prompts = the first messages, one file each: NNNN-ROLE
@@ -229,9 +257,10 @@ def main():
             if not n.startswith(".") and "-" in n:
                 with open(f"{pd}/{n}") as f:
                     a.prompts.append({"role": n.split("-", 1)[1], "text": f.read()})
-        for m in ("llm", "tools", ".aos/decl"):
+        for m in ("llm", ".aos/decl"):
             if os.path.lexists(f"{S}/{m}"):
                 link(f"{S}/{m}", f"{P}/{m}")
+        own_tools(S, P)
         os.makedirs(os.path.dirname(P + TAIL), exist_ok=True)
         link(os.path.relpath(f"{P}/ask", os.path.dirname(P + TAIL)), P + TAIL)
         a.state("idle")

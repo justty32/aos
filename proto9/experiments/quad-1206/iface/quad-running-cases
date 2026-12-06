@@ -28,6 +28,8 @@ bad() { base "bad/$1"; printf '%s\n' "$2" > "why/$1"; }
 base ok/quad-like
 base ok/with-procs                                           # a proc on its roster (a cell with .aos/proc)
 mkdir -p ok/with-procs/procs/sleep/.aos/proc
+base ok/with-added                                           # an adopted one: a link on its roster (procs_ctl add)
+ln -s ../../with-procs/procs/sleep ok/with-added/procs/wa
 
 # --- bad: one interface each ---
 bad no-kernel-entry "does not fit kernel-13"

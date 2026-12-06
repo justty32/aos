@@ -1,26 +1,32 @@
-四合一 agent 第 1 刀：三合一（agent＋proc＋kernel）——`quad-agent` 起來時多起一支 `aos-kernel` 在自己那格，同一個夾同時合 agent、proc、kernel 的介面；附介面 `kernel-13`、組合介面 `quad-running` 與夾具、實跑結果（線 quad-1-1206）。
+四合一 agent 第 1～2 刀：三合一（agent＋proc＋kernel）加「agent 當 kernel 管別人」——`quad-agent` 起來時多起一支 `aos-kernel` 在自己那格，同一個夾同時合 agent、proc、kernel 的介面；第 2 刀加管理工具 spawn／ps／stop／kill／run（`quad-tools`）、巢狀、收養、起普通程式；附介面 `kernel-13`、組合介面 `quad-running` 與夾具、實跑結果（線 quad-1-1206、quad-234-1206）。
 
-# quad-1206：四合一 agent，第 1 刀（agent＋proc＋kernel）
+# quad-1206：四合一 agent（第 1～2 刀）
 
-← [proto9](../../README.md)｜施工書：[四合一agent-1206](../../../proto8/thinking/2026-12/06/四合一agent-1206.md)（第六節第 1 刀）｜介面怎麼判：[spec/iface.md](../../spec/iface.md)
+← [proto9](../../README.md)｜施工書：[四合一agent-1206](../../../proto8/thinking/2026-12/06/四合一agent-1206.md)（第六節第 1、2 刀）｜介面怎麼判：[spec/iface.md](../../spec/iface.md)
 
 **結論：跑起來的 `quad` 那一格（`P＝K0/procs/quad`）同時合 7 份介面——`agent-running`、`agent-release`、`proc-release`、`kernel-release`、`kernel-ns`、新寫的 `kernel-13` 與組合介面 `quad-running`，全部回 0。** 在 P 裡起 `sleep` 與另一隻 agent（alice）都起得來、合各自的介面、問得到答案；`P/.aos/kernel/exec CMD` 把 CMD 的退出碼原樣傳回。兩種收法都乾淨：外面 `K0/procs_ctl kill quad`、裡面 `P/ctl stop`，agent、它的 kernel、kernel 起的東西全部不見，cgroup 也沒留。`py/aos-kernel` 改了兩行，`py/tests` 六套全部照舊（run.sh 109 項、iface-check 217、iface-ls 30、iface-test 40、schema-check 33、tool 88，輸出跟改之前一字不差）。夾具兩份 22 案全過。模型是假的（`fake-llm`），不連網。
 
-一鍵重現：`./run.sh > out.txt 2>&1`（約 9 秒；暫存在 `~/.aos/scratch/quad-1206/run-*`，新的空夾，不刪；開頭 unset 所有 `AOS_*`；起的行程跑完全收）。連跑兩次 `out.txt` 一字不差。
+**第 2 刀結論：boss（一隻四合一）用自己的工具管別人，全部走自己的 kernel 面。** 問 boss `use spawn {"def": "worker", "name": "w1"}`，`boss/procs/w1` 就出現、合 `agent-running`、`proc-release`、`quad-running`；`ps` 列名冊（JSON）、`kill` 硬殺、`stop` 客氣收，收完那格當場不見、行程不在。巢狀三層（boss → mid → w）從上面 kill 或 stop mid，w 一起收；收養（`procs_ctl add`）來的照 obey 走：`kill` 殺得動、`none` 殺不動（回 1），boss 自己走了收養來的照活、原本的 K0 照管；`run` 起普通程式，連它在背景生的一起殺。參數不合 schema、定義夾不在、名字被佔都回一行錯給模型。`py/` 沒動。
 
-依據：使用者 12-06 晚（逐字）「對了，可以試試看，關於一個同時實作了agent,proc,tool,kernel等介面的agent，包括原始碼和執行時都實作了這四種。然後以此做搭配組合，agent當kernel管理agent，agent呼叫作為tool的agent定義與執行中的agent提供的特定功能」，稍後「可以嘗試更多組合」；另「.aosm不要濫用」「善用json和json schema」。這刀只做施工書第 1 刀；第 2～5 刀（管理工具、定義當 tool、`funcs/`、邊緣）等使用者答施工書第七節三題。
+一鍵重現：`./run.sh > out.txt 2>&1`（約 25 秒；整支 400 秒上限、每個指令 60 秒上限，不會掛住；暫存在 `~/.aos/scratch/quad-1206/run-*`，新的空夾，不刪；開頭 unset 所有 `AOS_*`；起的行程跑完全收）。連跑兩次 `out.txt` 一字不差。
+
+依據：使用者 12-06 晚（逐字）「對了，可以試試看，關於一個同時實作了agent,proc,tool,kernel等介面的agent，包括原始碼和執行時都實作了這四種。然後以此做搭配組合，agent當kernel管理agent，agent呼叫作為tool的agent定義與執行中的agent提供的特定功能」，稍後「可以嘗試更多組合」；另「.aosm不要濫用」「善用json和json schema」。第 1 刀只做施工書第 1 刀。施工書第七節三題使用者 12-06 晚答（逐字）「都先按照推薦，我還在外面玩，等我回家再來修整」：1 甲（原始碼夾放 `.aos/kernel/exec` 配方，執行它臨時起一隻自己、跑完收；proc 面不另擺）、2 甲（定義當 tool 叫一次＝起短命的、答完就走）、3 甲（跑起來多一格 `funcs/`，先放四個內建，定義夾也能自己加）。第 2～4 刀照這三題做（線 quad-234-1206），第 5 刀（邊緣）還沒做。
 
 ## 夾裡有什麼
 
 ```
 quad-1206/
-├── quad-agent           py/agent 抄過來（HEAD 9700431cb）加 kernel 那面：起來時另起 aos-kernel P 當子行程、擺 P/.aos/kernel/exec；收攤先收 kernel
+├── quad-agent           py/agent 抄過來（HEAD 9700431cb）加 kernel 那面：起來時另起 aos-kernel P 當子行程、擺 P/.aos/kernel/exec；收攤先收 kernel。
+│                        第 2 刀：P/tools 是自己的資料夾（逐支連回 S/tools）；叫工具時環境多 QUAD_SRC；工具 30 秒上限
+├── quad-tools           第 2 刀：管理工具 spawn、ps、stop、kill、run（一支程式，看被叫的名字做哪件）
+├── defs/boss/           第 2 刀：會管別人的四合一（tools：spawn ps stop kill run echo，各帶 NAME.json）
+├── defs/worker/         第 2 刀：被管的四合一（tools：echo upper）
 ├── defs/quad/           原始碼夾 S：.aos/.exec -> ../../../quad-agent、.aos/decl（JSON）、llm -> py/fake-llm、prompts/0000-system、tools/（echo、upper 連到 py/alice/tools，各帶 NAME.json）
 ├── iface/
 │   ├── kernel-13/       介面（資料夾寫法，只有一個葉子 .aos/kernel/exec＝檢查程式）：target 要有能執行的 .aos/kernel/exec（spec 第 13、14 條）
 │   ├── kernel-13-cases  kernel-13 的 iface-test 夾具（腳本；4 好例、8 壞例）
 │   ├── quad-running/    組合介面（只有入口 .aos/.iface）：逐份叫 iface-check，5 份全合才合
-│   └── quad-running-cases  quad-running 的夾具（腳本；2 好例、8 壞例）
+│   └── quad-running-cases  quad-running 的夾具（腳本；3 好例、8 壞例；第 2 刀加「名冊裡有收養來的連結」）
 ├── run.sh、out.txt      一鍵驗收與上一次的結果
 └── README.md
 ```
@@ -52,8 +58,9 @@ P＝K0/procs/quad
 | 4 | 外面殺：`K0/procs_ctl kill quad` | 0；格不見；agent、kernel、裡面的 sleep 與 alice 4 支全不在 |
 | 5 | 裡面停：`P/ctl stop` | 0（回來時已經結束）；格不見；4 支全不在；log 順序 kernel up → stopped |
 | 6 | `aos-kernel` 那兩行單獨試 | 一支 bash 在自己的夾擺好 `.aos/proc`、起 `aos-kernel` 當子行程：起得來（擺了 exec、procs/、procs_ctl、ns）；SIGTERM 後退 143，`.aos/proc` 還在、還指著那支 bash |
-| 7 | 夾具 | `kernel-13` 12/12、`quad-running` 10/10 |
-| 8 | 收 K0 | 第 4、5 節記下的 8 支全不在；K0 底下 `aos-<PID>-*` cgroup 0 個；K0 那夾不見 |
+| 7 | 夾具 | `kernel-13` 12/12、`quad-running` 11/11 |
+| 8～12 | 第 2 刀（見下節） | |
+| 13 | 收 K0 | 前面記下的 26 支全不在；K0 底下 `aos-<PID>-*` cgroup 0 個；命令列帶暫存夾的行程 0 支；K0 那夾不見 |
 
 `py/tests` 全套：在 `git archive` 抄出的乾淨複本上先跑一次（改之前），換上新的 `aos-kernel` 再跑一次，六套結果都是 0 個不合、輸出逐字相同（施工書寫「原 98 項」是舊數字，現在 run.sh 是 109 項）。
 
@@ -73,15 +80,50 @@ P＝K0/procs/quad
 - **`kernel-13` 只看「`.aos/kernel/exec` 是能執行的普通檔」，不執行它**：執行＝真的起東西。所以「給 CMD 真的會起來」只在 `run.sh` 第 3 節實測，介面量不到。
 - **`quad-running` 是只有入口的組合介面**，量 5 份：`agent-running`、`proc-release`、`kernel-release`、`kernel-ns`、`kernel-13`（`agent-release` 跟 `agent-running` 重疊，沒放進組合，run.sh 另外量）。它找 `iface-check` 走 `$AOS_HOME/tool/`（使用者 12-06 定的標準實作位置），沒有 `$AOS_HOME` 回 2。
 - `.aosm` 只在兩個介面夾頂層各一份（介紹），其他地方沒有（「.aosm不要濫用」）；`defs/quad/.aos/decl` 是 JSON。
-- `defs/quad/tools` 這刀沿用 `py/agent` 的做法（P/tools 連回原始碼夾）；改成真的資料夾是第 2 刀（衝突 6）。
+- `defs/quad/tools` 這刀沿用 `py/agent` 的做法（P/tools 連回原始碼夾）；第 2 刀已改成真的資料夾（衝突 6）。
 - 夾具做成腳本（像 `iface/tools-cases`）：`quad-running` 的好例要空資料夾與 x 以外的權限，git 存不了。
 
-## 已知、這刀不做
+## 第 2 刀：agent 當 kernel（劇本 a，加 d 巢狀、e 收養、l 起普通程式）
 
-- **`kernel-13` 量原始碼夾不合**：`defs/quad` 沒有 `.aos/kernel/exec`。原始碼夾的 kernel 面要長怎樣是施工書第七節第 1 題，等使用者裁。
+boss 的模型用這五支工具，全部只是包一層自己的 `P/exec`、`P/procs_ctl`（找 P 靠 `$AOS_SELF`：工具拿的是叫它那隻 agent 的環境）：
+
+| 工具 | 參數（inputSchema） | 做什麼 |
+|---|---|---|
+| `spawn` | `{"def", "name"}` | 起一隻常駐的 agent，等它的 `say` 出現才回。`def` 是自己定義夾旁邊的名字（`QUAD_SRC/..`）或絕對路徑；起之前先拿 `agent-src-demo` 量（不執行它） |
+| `ps` | `{}` | 名冊，一份 JSON：`name`、`pid`、`added`（收養來的）、`agent`、`stage` |
+| `stop` | `{"name"}` | 客氣：`它/ctl stop`，等那格不見才回；沒有 `ctl` 的（普通程式）回錯，叫你用 kill |
+| `kill` | `{"name"}` | 硬：`P/procs_ctl kill`，退出碼照傳 |
+| `run` | `{"argv", "name"?}` | 起普通程式。**等於給模型一支 shell，只在假模型下試** |
+
+格名怎麼指定：kernel 用目標的檔名當格名，所以工具先做連結 `P/.spawn/<name> -> 目標`、再 `P/exec 那個連結`（kernel 沒改）；起出來的東西印的字寫進 `P/.spawn/<name>.log`。
+
+| 節 | 劇本 | 結果 |
+|---|---|---|
+| 8 | a：spawn w1、w2 → ps → kill w1、stop w2；拒絕的三種 | `boss/procs/w1` 合 `agent-running`、`proc-release`、`quad-running`；boss 自己也照合；kill 與 stop 後那格不見、w 與它的 kernel 都不在。名字 `../x` → `ArgumentsBad`（schema 的 pattern）；`def` 不在 → 1；名字被佔 → 1 |
+| 9 | d：boss spawn mid（boss 的定義再用一次）、mid spawn w | 三層各合 `quad-running`；從 boss kill mid → mid、它的 kernel、w、w 的 kernel 4 支全不在；重來一次改 stop mid，一樣 4 支全不在 |
+| 10 | l：`run` sleep、`sh -c 'sleep 70 & exec sleep 71'` | `boss/procs/sleep` 合 `proc-demo`；kill pair 連它在背景生的 sleep 一起收（cgroup）；stop 普通程式回錯；程式不在 → 1 |
+| 11 | e：K0 起 wa、wb；boss `procs_ctl add`（wa 帶 kill、wb 帶 none） | boss 的名冊裡是連結，量得到 `proc-release`、`agent-running`，boss 照合 `quad-running`；kill wa → 兩邊的格都不見；kill wb → 回 1（不聽 kill）；K0 殺掉 boss 後 wb 照活、照答，K0 收得掉它 |
+| 12 | aos-daemon 那套目錄（aos-boot-1130 的 `root/`，配方） | `kernel-13` 合、`kernel-demo` 不合（缺 `exec`、`procs/`、`procs_ctl`）：兩套 kernel 佈局只交在 `.aos/kernel/exec` |
+
+**誰收屍**（收養，施工書劇本 e）：行程是 K0 起的、是 K0 的子行程，K0 等它、清它的格；boss 那邊靠 pidfd 知道它沒了，只拿掉自己名冊上的連結。boss 走了不收收養來的。
+
+### 第 2 刀的【擬】
+
+- 管理工具放一支程式 `quad-tools`，看被叫的名字分派；描述是 `defs/boss/tools/NAME.json`（不放 `.aosm`）。
+- `def` 只認「自己定義夾旁邊的名字」或絕對路徑；`quad-agent` 叫工具時在環境裡多給 `QUAD_SRC`（自己的定義夾，解開連結後），只給工具，不給 kernel 起的東西。
+- spawn 之前只量原始碼夾（`agent-src-demo`，不執行對方），跑起來之後的量測只在 `run.sh` 做，boss 自己不量（施工書第四節）。
+- spawn 在背景叫 `P/exec`（自己的 session，工具逾時殺不到它），等 `say` 最多 10 秒；stop 等 `ctl stop` 最多 30 秒。
+- 工具上限 30 秒（`QUAD_TOOL_TIMEOUT` 可調）：到了殺那支工具連它的行程組，模型看到 `exited 124 … timed out`。施工書排在第 5 刀，這刀先放進來，因為管理工具會等別人。
+- 收養沒做成工具，`run.sh` 直接用 `P/procs_ctl add`（kernel 面本來就有）；boss 的模型看得到（ps）、殺得動（照 obey）。
+- aos-daemon 對照量的是 `aos-boot-1130/root`（daemon 的配方夾，不用起 daemon）；沒去起活的 daemon。
+
+## 已知、還沒做
+
+- **`kernel-13` 量原始碼夾不合**：`defs/quad` 沒有 `.aos/kernel/exec`。使用者答了第七節第 1 題（甲），第 3 刀做。
 - **P 的 kernel 子行程自己死掉**，agent 現在不知道（照樣回答，`P/exec` 回 125「no kernel answering」）：施工書排在第 5 刀。
 - 被管的拿到 agent 的整份環境、被管的往上兩層就摸得到 `P/exec`：施工書第四節，第 5 刀才印出來。
 - 量跑起來的夾會執行它的 `ctl`、`prompts`（`agent-running` 要的），`quad-running` 也一樣；別拿它量不認識的東西。
+- 第 2 刀：被管的往上兩層就是 boss 的 `exec`、`procs_ctl`，能起兄弟、殺兄弟（施工書第四節，第 5 刀印出來）；`run` 等於給模型 shell；名字被佔時不會自動改名（直接回 1）；「換老闆」（施工書 n）不做。
 
 ## 現成的輪子（施工書第五節，12-06 上網查一次）
 

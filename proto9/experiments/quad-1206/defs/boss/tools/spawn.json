@@ -1,0 +1,24 @@
+{
+  "name": "spawn",
+  "description": "Start an agent from a definition folder in my own kernel side, resident, under the given name; returns once it is ready to be talked to.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "def": {
+        "type": "string",
+        "minLength": 1,
+        "description": "a definition folder next to my own (e.g. worker), or an absolute path"
+      },
+      "name": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$",
+        "description": "a cell name in my procs/"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "def",
+      "name"
+    ]
+  }
+}

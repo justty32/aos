@@ -1,0 +1,9 @@
+{
+  "name": "ps",
+  "description": "List what runs in my kernel side: name, pid, whether it was added (adopted) and, for agents, their stage.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  }
+}

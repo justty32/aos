@@ -1,0 +1,26 @@
+{
+  "name": "run",
+  "description": "Start a plain program (not an agent) in my own kernel side; returns once it runs. This is a shell for the model: fake model only.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "argv": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "minItems": 1,
+        "description": "the program and its arguments"
+      },
+      "name": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$",
+        "description": "a cell name in my procs/"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "argv"
+    ]
+  }
+}

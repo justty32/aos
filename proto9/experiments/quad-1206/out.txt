@@ -18,7 +18,11 @@ $ find K0/procs/quad
   lrwxrwxrwx say -> py/agent-client
   srwxr-xr-x .sock
   -rw-r--r-- state
-  lrwxrwxrwx tools -> defs/quad/tools
+  drwxr-xr-x tools
+  lrwxrwxrwx tools/echo -> defs/quad/tools/echo
+  lrwxrwxrwx tools/echo.json -> defs/quad/tools/echo.json
+  lrwxrwxrwx tools/upper -> defs/quad/tools/upper
+  lrwxrwxrwx tools/upper.json -> defs/quad/tools/upper.json
 $ cat K0/procs/quad/state
   aos_name: quad
   aos_pid: <PID>
@@ -32,22 +36,22 @@ $ cat K0/procs/quad/.aos/kernel/exec
 (quad-agent PID and its kernel's PID are known; the kernel's parent is the agent: yes)
 
 # 1. measure P: it fits every interface of cut 1 at once
-$ ICK experiments/iface-way2-1206/agent-running K0/procs/quad
+$ py/iface-check experiments/iface-way2-1206/agent-running K0/procs/quad
   -> 0
-$ ICK experiments/iface-modules-1205/iface/agent-release K0/procs/quad
+$ py/iface-check experiments/iface-modules-1205/iface/agent-release K0/procs/quad
   -> 0
-$ ICK experiments/iface-modules-1205/iface/proc-release K0/procs/quad
+$ py/iface-check experiments/iface-modules-1205/iface/proc-release K0/procs/quad
   -> 0
-$ ICK experiments/iface-modules-1205/iface/kernel-release K0/procs/quad
+$ py/iface-check experiments/iface-modules-1205/iface/kernel-release K0/procs/quad
   -> 0
-$ ICK experiments/iface-modules-1205/iface/kernel-ns K0/procs/quad
+$ py/iface-check experiments/iface-modules-1205/iface/kernel-ns K0/procs/quad
   -> 0
-$ ICK iface/kernel-13 K0/procs/quad
+$ py/iface-check iface/kernel-13 K0/procs/quad
   -> 0
-$ ICK iface/quad-running K0/procs/quad
+$ py/iface-check iface/quad-running K0/procs/quad
   -> 0
 -- contrast: a plain agent (alice), a plain kernel (K0), the source folder defs/quad
-$ ICK iface/quad-running K0/procs/alice
+$ py/iface-check iface/quad-running K0/procs/alice
   K0/procs/alice does not fit kernel-release (exit 1)
     K0/procs/alice/exec: missing
     K0/procs/alice/procs: missing
@@ -63,15 +67,15 @@ $ ICK iface/quad-running K0/procs/alice
     K0/procs/alice/.aos/kernel: missing
   K0/procs/alice: does not fit iface/quad-running/.aos/.iface (exit 1)
   -> 1
-$ ICK iface/kernel-13 K0
+$ py/iface-check iface/kernel-13 K0
   K0/.aos/kernel: missing
   -> 1
-$ ICK experiments/iface-modules-1205/iface/kernel-release K0
+$ py/iface-check experiments/iface-modules-1205/iface/kernel-release K0
   -> 0
-$ ICK iface/kernel-13 defs/quad
+$ py/iface-check iface/kernel-13 defs/quad
   defs/quad/.aos/kernel: missing
   -> 1
-$ ICK experiments/iface-modules-1205/iface/agent-src-demo defs/quad
+$ py/iface-check experiments/iface-modules-1205/iface/agent-src-demo defs/quad
   -> 0
 
 # 2. the agent side works as py/agent does (fake model, tool through tool-call)
@@ -87,9 +91,9 @@ $ ls K0/procs/quad/procs
   alice
   sleep
   -> 0
-$ ICK experiments/iface-modules-1205/iface/proc-demo K0/procs/quad/procs/sleep
+$ py/iface-check experiments/iface-modules-1205/iface/proc-demo K0/procs/quad/procs/sleep
   -> 0
-$ ICK experiments/iface-way2-1206/agent-running K0/procs/quad/procs/alice
+$ py/iface-check experiments/iface-way2-1206/agent-running K0/procs/quad/procs/alice
   -> 0
 $ K0/procs/quad/procs/alice/ask use upper {"text": "inner"}
   answer to: use upper {"text": "inner"} ; tools said: INNER
@@ -158,6 +162,7 @@ $ py/iface-test iface/kernel-13 iface/kernel-13-cases
   -> 0
 $ py/iface-test iface/quad-running iface/quad-running-cases
   PASS  ok/quad-like: fits
+  PASS  ok/with-added: fits
   PASS  ok/with-procs: fits
   PASS  bad/agent-only: does not fit, reason found
   PASS  bad/kernel-only: does not fit, reason found
@@ -167,14 +172,179 @@ $ py/iface-test iface/quad-running iface/quad-running-cases
   PASS  bad/no-say: does not fit, reason found
   PASS  bad/no-state: does not fit, reason found
   PASS  bad/procs-member-not-proc: does not fit, reason found
-  iface-test: all as wanted: 10 cases (2 ok, 8 bad): 10 pass, 0 fail, 0 cannot tell
+  iface-test: all as wanted: 11 cases (3 ok, 8 bad): 11 pass, 0 fail, 0 cannot tell
   -> 0
 
-# 8. end K0; nothing left
+# 8. a: boss, a quad agent that manages agents with its tools (spawn, ps, stop, kill) -- all through its own kernel side
+(boss's tools the model is shown: echo kill ps run spawn stop)
+$ py/iface-check home/iface/tools K0/procs/boss/tools
+  -> 0
+$ K0/procs/boss/ask use spawn {"def": "worker", "name": "w1"}
+  answer to: use spawn {"def": "worker", "name": "w1"} ; tools said: spawned w1 (PID <N>): K0/procs/boss/procs/w1
+  -> 0
+$ K0/procs/boss/ask use spawn {"def": "worker", "name": "w2"}
+  answer to: use spawn {"def": "worker", "name": "w2"} ; tools said: spawned w2 (PID <N>): K0/procs/boss/procs/w2
+  -> 0
+$ ls K0/procs/boss/procs
+  w1
+  w2
+  -> 0
+$ py/iface-check experiments/iface-way2-1206/agent-running K0/procs/boss/procs/w1
+  -> 0
+$ py/iface-check experiments/iface-modules-1205/iface/proc-release K0/procs/boss/procs/w1
+  -> 0
+$ py/iface-check iface/quad-running K0/procs/boss/procs/w1
+  -> 0
+$ py/iface-check iface/quad-running K0/procs/boss
+  -> 0
+$ K0/procs/boss/ask use ps {}
+  answer to: use ps {} ; tools said: [{"name": "w1", "pid": <N>, "added": false, "agent": true, "stage": "idle"}, {"name": "w2", "pid": <N>, "added": false, "agent": true, "stage": "idle"}]
+  -> 0
+$ K0/procs/boss/procs/w1/ask use upper {"text": "w1 works"}
+  answer to: use upper {"text": "w1 works"} ; tools said: W1 WORKS
+  -> 0
+$ K0/procs/boss/ask use kill {"name": "w1"}
+  answer to: use kill {"name": "w1"} ; tools said: killed w1
+  -> 0
+$ test -e K0/procs/boss/procs/w1
+  -> 1
+(w1 and its kernel: 0 of 2 still alive)
+$ K0/procs/boss/ask use stop {"name": "w2"}
+  answer to: use stop {"name": "w2"} ; tools said: stopped w2
+  -> 0
+$ test -e K0/procs/boss/procs/w2
+  -> 1
+(w2 and its kernel: 0 of 2 still alive)
+-- refused: a name that is not a plain name (inputSchema), a def that is not there, a name that is taken
+$ K0/procs/boss/ask use spawn {"def": "worker", "name": "../x"}
+  answer to: use spawn {"def": "worker", "name": "../x"} ; tools said: error: spawn exited 2: tool-call: error: ArgumentsBad spawn: args/name: '../x' does not match '^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$'
+  -> 0
+$ K0/procs/boss/ask use spawn {"def": "nowhere", "name": "w9"}
+  answer to: use spawn {"def": "nowhere", "name": "w9"} ; tools said: error: spawn exited 1: spawn: def 'nowhere': no such folder (defs/nowhere)
+  -> 0
+$ K0/procs/boss/ask use spawn {"def": "worker", "name": "w3"}
+  answer to: use spawn {"def": "worker", "name": "w3"} ; tools said: spawned w3 (PID <N>): K0/procs/boss/procs/w3
+  -> 0
+$ K0/procs/boss/ask use spawn {"def": "worker", "name": "w3"}
+  answer to: use spawn {"def": "worker", "name": "w3"} ; tools said: error: spawn exited 1: spawn: refused, w3 is taken in K0/procs/boss/procs
+  -> 0
+$ K0/procs/boss/ask use kill {"name": "w3"}
+  answer to: use kill {"name": "w3"} ; tools said: killed w3
+  -> 0
+
+# 9. d: nested -- boss spawns mid (the boss definition again), mid spawns w; three levels
+$ K0/procs/boss/ask use spawn {"def": "boss", "name": "mid"}
+  answer to: use spawn {"def": "boss", "name": "mid"} ; tools said: spawned mid (PID <N>): K0/procs/boss/procs/mid
+  -> 0
+$ K0/procs/boss/procs/mid/ask use spawn {"def": "worker", "name": "w"}
+  answer to: use spawn {"def": "worker", "name": "w"} ; tools said: spawned w (PID <N>): K0/procs/boss/procs/mid/procs/w
+  -> 0
+$ py/iface-check iface/quad-running K0/procs/boss/procs/mid
+  -> 0
+$ py/iface-check iface/quad-running K0/procs/boss/procs/mid/procs/w
+  -> 0
+$ K0/procs/boss/procs/mid/procs/w/ask use echo {"text": "three levels down"}
+  answer to: use echo {"text": "three levels down"} ; tools said: three levels down
+  -> 0
+-- kill mid from boss: w goes with it
+$ K0/procs/boss/ask use kill {"name": "mid"}
+  answer to: use kill {"name": "mid"} ; tools said: killed mid
+  -> 0
+(mid, its kernel, w, its kernel: 0 of 4 still alive)
+-- again, and stop mid politely: it stops its kernel, which ends w
+$ K0/procs/boss/ask use spawn {"def": "boss", "name": "mid"}
+  answer to: use spawn {"def": "boss", "name": "mid"} ; tools said: spawned mid (PID <N>): K0/procs/boss/procs/mid
+  -> 0
+$ K0/procs/boss/procs/mid/ask use spawn {"def": "worker", "name": "w"}
+  answer to: use spawn {"def": "worker", "name": "w"} ; tools said: spawned w (PID <N>): K0/procs/boss/procs/mid/procs/w
+  -> 0
+$ K0/procs/boss/ask use stop {"name": "mid"}
+  answer to: use stop {"name": "mid"} ; tools said: stopped mid
+  -> 0
+(mid, its kernel, w, its kernel: 0 of 4 still alive)
+
+# 10. l: boss starts plain programs in its kernel side (run) -- a shell for the model, fake model only
+$ K0/procs/boss/ask use run {"argv": ["sleep", "60"]}
+  answer to: use run {"argv": ["sleep", "60"]} ; tools said: started sleep (PID <N>): K0/procs/boss/procs/sleep
+  -> 0
+$ py/iface-check experiments/iface-modules-1205/iface/proc-demo K0/procs/boss/procs/sleep
+  -> 0
+$ K0/procs/boss/ask use run {"argv": ["sh", "-c", "sleep 70 & exec sleep 71"], "name": "pair"}
+  answer to: use run {"argv": ["sh", "-c", "sleep 70 & exec sleep 71"], "name": "pair"} ; tools said: started pair (PID <N>): K0/procs/boss/procs/pair
+  -> 0
+(pair is sleep 71; the sleep 70 it started in the background: 1 of 1 still alive)
+$ K0/procs/boss/ask use ps {}
+  answer to: use ps {} ; tools said: [{"name": "pair", "pid": <N>, "added": false, "agent": false}, {"name": "sleep", "pid": <N>, "added": false, "agent": false}]
+  -> 0
+$ K0/procs/boss/ask use kill {"name": "pair"}
+  answer to: use kill {"name": "pair"} ; tools said: killed pair
+  -> 0
+(pair and the sleep it started: 0 of 2 still alive)
+$ K0/procs/boss/ask use run {"argv": ["no-such-program-1206"]}
+  answer to: use run {"argv": ["no-such-program-1206"]} ; tools said: error: run exited 1: run: no-such-program-1206: no such program
+  -> 0
+$ K0/procs/boss/ask use stop {"name": "sleep"}
+  answer to: use stop {"name": "sleep"} ; tools said: error: stop exited 1: stop: sleep has no ctl to tell stop to; use kill
+  -> 0
+$ K0/procs/boss/ask use kill {"name": "sleep"}
+  answer to: use kill {"name": "sleep"} ; tools said: killed sleep
+  -> 0
+
+# 11. e: adopting -- K0 starts wa and wb; boss puts them on its roster with procs_ctl add (wa: kill, wb: none)
+$ K0/procs/boss/procs_ctl add wa K0/procs/wa kill
+  -> 0
+$ K0/procs/boss/procs_ctl add wb K0/procs/wb none
+  -> 0
+$ ls -l K0/procs/boss/procs
+  lrwxrwxrwx wa -> K0/procs/wa
+  lrwxrwxrwx wb -> K0/procs/wb
+$ py/iface-check experiments/iface-modules-1205/iface/proc-release K0/procs/boss/procs/wa
+  -> 0
+$ py/iface-check experiments/iface-way2-1206/agent-running K0/procs/boss/procs/wa
+  -> 0
+$ py/iface-check iface/quad-running K0/procs/boss
+  -> 0
+$ K0/procs/boss/ask use ps {}
+  answer to: use ps {} ; tools said: [{"name": "wa", "pid": <N>, "added": true, "agent": true, "stage": "idle"}, {"name": "wb", "pid": <N>, "added": true, "agent": true, "stage": "idle"}]
+  -> 0
+$ K0/procs/boss/ask use kill {"name": "wa"}
+  answer to: use kill {"name": "wa"} ; tools said: killed wa
+  -> 0
+$ test -e K0/procs/wa
+  -> 1
+$ test -e K0/procs/boss/procs/wa
+  -> 1
+(wa: 0 of 1 still alive)
+$ K0/procs/boss/ask use kill {"name": "wb"}
+  answer to: use kill {"name": "wb"} ; tools said: error: kill exited 1: kill: kill wb: refused, it does not obey kill
+  -> 0
+-- boss goes away: wb is not boss's to end; K0 started it and still has it
+$ K0/procs_ctl kill boss
+  -> 0
+(boss and its kernel: 0 of 2 still alive; wb: 1 of 1 still alive)
+$ K0/procs/wb/ask use echo {"text": "wb still here"}
+  answer to: use echo {"text": "wb still here"} ; tools said: wb still here
+  -> 0
+$ K0/procs_ctl kill wb
+  -> 0
+(wb: 0 of 1 still alive)
+
+# 12. the two kernel layouts meet only at .aos/kernel/exec: aos-daemon's folder (aos-boot-1130/root, its recipe) measured
+$ py/iface-check iface/kernel-13 experiments/aos-boot-1130/root
+  -> 0
+$ py/iface-check experiments/iface-modules-1205/iface/kernel-demo experiments/aos-boot-1130/root
+  experiments/aos-boot-1130/root/exec: missing
+  experiments/aos-boot-1130/root/procs: missing
+  experiments/aos-boot-1130/root/procs_ctl: missing
+  experiments/aos-boot-1130/root: does not fit experiments/iface-modules-1205/iface/kernel-demo (exit 1)
+  -> 1
+
+# 13. end K0; nothing left
 K0 exit 143
-(the eight PIDs of sections 4 and 5: 0 of 8 still alive)
+(every PID noted above: 0 of 26 still alive)
 $ sh -c ls -d <my cgroup>/aos-<K0 PID>-* 2>/dev/null | wc -l
   0
   -> 0
+(processes whose command line names the scratch folder: 0)
 $ test -e K0
   -> 1

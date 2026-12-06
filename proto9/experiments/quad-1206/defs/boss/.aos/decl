@@ -1,0 +1,1 @@
+{"name": "boss", "description": "a quad agent that manages others: its tools spawn, ps, stop, kill and run use its own kernel side (exec, procs/, procs_ctl)."}

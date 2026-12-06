@@ -1,0 +1,18 @@
+{
+  "name": "stop",
+  "description": "Ask one I manage to stop politely (it finishes the step in hand); returns once it has ended.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$",
+        "description": "a cell name in my procs/"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "name"
+    ]
+  }
+}
