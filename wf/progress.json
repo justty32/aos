@@ -446,8 +446,8 @@
       "title": "proto9 介面主線：照使用者 v0.1 做基礎實作",
       "status": "open",
       "flow": "dispatch",
-      "what": "v0.1（12:43 版）規則 1～5、入口順序、.aosm/.aosme、$AOS_HOME/tool/ 都已定；基礎實作第 1 刀（tool/ 路徑）、第 3 刀（iface-test）做完，第 2 刀（iface-check 拆檔、可讀葉子、.aosm 最小版、.aosme、iface-ls）線 base-check-1206 在跑",
-      "next": "確認第 2 刀交件 → 補 iface-test 的 README／規範字 → 第 4 刀方式 2 走第一遍與作業說明；頂層規範五題等使用者的 v0.2",
+      "what": "v0.1（12:43 版）規則 1～5、入口順序、.aosm/.aosme、$AOS_HOME/tool/ 都已定；基礎實作前三刀做完：tool/ 路徑（a9788f2e7）、iface-check 拆檔＋可讀葉子＋.aosm 最小版＋.aosme＋iface-ls（0be0ca76e）、iface-test（db8b2877d）",
+      "next": "補 iface-test 的 README／規範字（sonnet）→ 第 4 刀方式 2 走第一遍與作業說明；頂層規範五題等使用者的 v0.2",
       "see": [
         "wf/HANDOFF.md",
         "proto8/thinking/2026-12/06/照v0.1重想-1206.md",

@@ -12,7 +12,19 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-06 下午（家機，main-alt，Fable 5.2）——使用者改寫 v0.1（12:43 版）、定了 `.aosm`／`.aosme`／`tool/`，基礎實作四刀做到第 2 刀（在跑）
+## 2026-12-06 下午（家機，main-alt，Fable 5.2）——使用者改寫 v0.1（12:43 版）、定了 `.aosm`／`.aosme`／`tool/`，基礎實作四刀做完前三刀
+
+**狀態**：使用者在家機終端機前，說「你整理收拾一下，我要compact。然後換新的賬號繼續。」（換帳號是他自己要換）。今天的 commit 都在本地沒推（約 36 個領先 origin），照常 23:00 一起推。活樹（`~/aos-home`、`proto8/`）沒起、沒碰。
+
+**沒有子 agent 在跑。** 第 2 刀（線 `base-check-1206`）已在 compact 前交件：`0be0ca76e`（`iface-check` 235 行、`iface-ls` 152 行、`iface_lib.py` 140 行；iface-check 198 項、iface-ls 30 項、py 106、schema-check 33、iface-dir 77、iface-modules 51、try-1205 81，都是它回報的，頂層沒重跑）。
+
+**session 內授權**：push（是否「隨便 push」）、在家／出門、子 agent 模型分配、其他當場給的許可。
+2. **正在討論的設計**：題目、已定的、未定的（附 thinking／NORMS 位置）。
+3. **當晚新定的規範條目編號**（C-幾、N-幾）與還在跑的子 agent。
+
+本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
+
+## 2026-12-06 下午（家機，main-alt，Fable 5.2）——使用者改寫 v0.1（12:43 版）、定了 `.aosm`／`.aosme`／`tool/`，基礎實作四刀做完前三刀
 
 **狀態**：使用者在家機終端機前，說「你整理收拾一下，我要compact。然後換新的賬號繼續。」（換帳號是他自己要換）。今天的 commit 都在本地沒推（約 36 個領先 origin），照常 23:00 一起推。活樹（`~/aos-home`、`proto8/`）沒起、沒碰。
 
@@ -34,8 +46,8 @@
 **下午做完的**：`.aosm` 讀法 `2c1afece2`、`d43cff567`；清 `proto9/spec/README.md` `17bff7340`、根目錄 `spec/README.md` 第 1 條 `729f71305`；跟上 12:43 版 `1a63cb7cf`（iface-check 149 項、py 106 項）；示範組修成 77 項 `3d5ed81ca`、`94c1b436f`；**基礎實作第 1 刀** 工具路徑改 `tool/`＋`proto9/home/` `a9788f2e7`；**第 3 刀** 夾具執行器 `proto9/py/iface-test`（40 項）`db8b2877d`。測試數字都是各線回報的，頂層沒重跑。
 
 **基礎實作還沒完的**：
-- **第 2 刀**（線 `base-check-1206`，見上）：`iface-check` 拆出 `iface_lib.py`、可讀葉子讀法、`.aosm` 最小版、`.aosme`、新工具 `iface-ls`（列出這棵樹會被怎麼讀）、規範與 README 跟上。
-- 第 2 刀交件後補字：`iface-test` 要寫進 `proto9/py/README.md`（加一節）與 `proto9/spec/iface.md` §6 末尾；現成句子在線 `base-fixture-1206` 的回報裡（大意：`iface-test [--one-sided] [--show] [--run=no] [--wait=秒] [--with=程式] 介面A 夾具`；夾具＝只放 `ok/`、`bad/`、`why/` 的資料夾或造出這三夾的可執行腳本；每案例 PASS／FAIL／ERROR；判不了算 ERROR 不算反例通過；結束碼 0／1／2；測試 `tests/iface-test.sh` 40 項、示範夾具 `tests/iface-test-demo/`）。派 sonnet 補。
+- 第 2 刀已交（見上）。它擬的讀法與「可能跟原話對不上」的六點，已口頭報給使用者的只有一部分，新 session 可視需要再提：忘了 `chmod +x` 的檢查腳本會悄悄變成描述（只有 `iface-ls` 看得出）；`.aosme` 只在比佈局的那層有效；「target 要有 `.exec`／`.iface`」仍寫不出來；樹裡放腳本對應 target 的資料夾會判種類不合。
+- **下一步先做**——補字：`iface-test` 要寫進 `proto9/py/README.md`（加一節）與 `proto9/spec/iface.md` §6 末尾；現成句子在線 `base-fixture-1206` 的回報裡（大意：`iface-test [--one-sided] [--show] [--run=no] [--wait=秒] [--with=程式] 介面A 夾具`；夾具＝只放 `ok/`、`bad/`、`why/` 的資料夾或造出這三夾的可執行腳本；每案例 PASS／FAIL／ERROR；判不了算 ERROR 不算反例通過；結束碼 0／1／2；測試 `tests/iface-test.sh` 40 項、示範夾具 `tests/iface-test-demo/`）。派 sonnet 補。
 - **第 4 刀**（還沒派）：方式 2 走第一遍＋作業說明（要寫死「範例裡不用 `chmod +x` 表達要求」「範例裡別放叫 `.exec`／`.iface` 的描述檔」）。頂層跟他說過：先由線照一個真的 agent 夾擬一份範例與描述給他看，他改過再交給 AI 完善；他想自己從頭造會說。
 
 **還開著、等他**：
