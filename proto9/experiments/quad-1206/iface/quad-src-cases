@@ -28,5 +28,7 @@ bad entry-not-x        "does not fit agent-src-demo";         chmod -x bad/entry
 bad no-llm             "does not fit agent-src-demo";         rm bad/no-llm/llm
 bad no-kernel-entry    "does not fit kernel-13";              rm bad/no-kernel-entry/.aos/kernel/exec
 bad tool-without-json  "does not fit tools";                  rm bad/tool-without-json/tools/echo.json
+bad func-without-json  "does not fit tools-at-funcs"          # cut 4: S/funcs is optional, but what is there must fit
+mkdir -p bad/func-without-json/funcs; printf '#!/bin/sh\n' > bad/func-without-json/funcs/greet; chmod +x bad/func-without-json/funcs/greet
 ln -s "$here/../../py/alice" bad/alice                       # a plain py/agent definition: no alice.json, no kernel entry
 printf 'does not fit tool\ndoes not fit kernel-13\n' > why/alice

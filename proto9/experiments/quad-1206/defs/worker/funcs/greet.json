@@ -1,0 +1,5 @@
+{
+  "name": "greet",
+  "description": "Greet someone from this running worker (a func of the worker definition itself).",
+  "inputSchema": {"type": "object", "properties": {"who": {"type": "string", "minLength": 1}}, "required": ["who"], "additionalProperties": false}
+}

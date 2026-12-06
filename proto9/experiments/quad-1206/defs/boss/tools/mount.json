@@ -1,0 +1,18 @@
+{
+  "name": "mount",
+  "description": "Put every func a running agent I manage offers (its funcs/) into my own tools, named <name>-<func> (e.g. w1-ask).",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$",
+        "description": "a cell name in my procs/"
+      }
+    },
+    "required": [
+      "name"
+    ],
+    "additionalProperties": false
+  }
+}

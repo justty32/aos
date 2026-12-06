@@ -1,3 +1,3 @@
 {
-  "description": "quad-running：跑起來的四合一 agent 那一格（K/procs/<名>）。組合介面，只有入口（.aos/.iface）：逐份叫 iface-check 量 agent-running、proc-release、kernel-release、kernel-ns、kernel-13，全合才合，哪份不合照印。第 1 刀（agent＋proc＋kernel）；tool 那面（funcs/ 合 tools）第 4 刀才加。會執行 target 的 ctl、prompts（agent-running 要的）。"
+  "description": "quad-running：跑起來的四合一 agent 那一格（K/procs/<名>）。組合介面，只有入口（.aos/.iface）：逐份叫 iface-check 量 agent-running、proc-release、kernel-release、kernel-ns、kernel-13，全合才合，哪份不合照印。第 1 刀（agent＋proc＋kernel）；第 4 刀加 tool 那面：funcs/ 要合 aos 的 tools 介面。會執行 target 的 ctl、prompts（agent-running 要的）。"
 }

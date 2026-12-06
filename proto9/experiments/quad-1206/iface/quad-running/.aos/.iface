@@ -1,5 +1,5 @@
 #!/bin/bash
-# quad-running 的入口（規則 4，組合介面）：跑起來的四合一 agent 那一格要同時合 agent-running、proc-release、kernel-release、kernel-ns、kernel-13；逐份叫 iface-check，全 0 才 0。
+# quad-running 的入口（規則 4，組合介面）：跑起來的四合一 agent 那一格要同時合 agent-running、proc-release、kernel-release、kernel-ns、kernel-13，而且 funcs/ 合 tools（第 4 刀）；逐份叫 iface-check，全 0 才 0。
 # usage: quad-running/.aos/.iface T   (iface-check quad-running T runs this)
 # Exit 0 = T fits all; 1 = at least one does not (stdout: "T does not fit NAME" and that interface's reason lines);
 # 2 = one could not tell, or no $AOS_HOME/tool/iface-check (the schema-check interfaces need $AOS_HOME too).
@@ -18,4 +18,10 @@ for a in "$x/iface-way2-1206/agent-running" "$x/iface-modules-1205/iface/proc-re
   [ -n "$out" ] && printf '%s\n' "$out" | sed 's/^/  /'
   if [ "$e" = 1 ]; then [ "$worst" = 0 ] && worst=1; else worst=2; fi
 done
+out=$("$ic" "$AOS_HOME/iface/tools" "$t/funcs" 2>&1 </dev/null); e=$?          # cut 4: what it offers, as tools
+if [ "$e" != 0 ]; then
+  echo "$t does not fit tools at funcs/ (exit $e)"
+  [ -n "$out" ] && printf '%s\n' "$out" | sed 's/^/  /'
+  if [ "$e" = 1 ]; then [ "$worst" = 0 ] && worst=1; else worst=2; fi
+fi
 exit $worst

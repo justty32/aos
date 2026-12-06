@@ -128,3 +128,42 @@ def own_tools(S, P):
             if os.path.lexists(p):
                 os.unlink(p)
             os.symlink(f"{st}/{n}", p)
+
+
+# ---- funcs/: what a running quad agent offers as tools (cut 4; user 12-06 question 3 a) ----
+TEXT = {"type": "object", "properties": {"text": {"type": "string", "minLength": 1}}, "required": ["text"],
+        "additionalProperties": False}
+NONE = {"type": "object", "properties": {}, "additionalProperties": False}
+FUNCS = {                                      # the four built in: name -> (description, inputSchema)
+    "ask": ("Ask this running agent one question and wait for its answer.", TEXT),
+    "say": ("Hand this running agent one sentence; do not wait (its answer shows up in its own conversation).", TEXT),
+    "prompts": ("Read this running agent's conversation so far.", NONE),
+    "state": ("Read this running agent's state (name, pid, stage, queue).", NONE),
+}
+
+
+def write(path, text, mode=0o644):
+    tmp = f"{os.path.dirname(path)}/.{os.path.basename(path)}.new"
+    with open(tmp, "w") as f:
+        f.write(text)
+    os.chmod(tmp, mode)
+    os.replace(tmp, path)
+
+
+def place_funcs(S, P, client):
+    """P/funcs: the four built in (small sh files with P written in: they work from a link anywhere), each with its
+    NAME.json; then S/funcs' own (a sh file that runs S/funcs/NAME with QUAD_FUNC_OF=P; NAME.json -> S's). Only
+    names with a NAME.json are taken from S/funcs; a built-in name there is left out (the built-in one stays)."""
+    F = f"{P}/funcs"
+    os.makedirs(F, exist_ok=True)
+    for n, (d, schema) in FUNCS.items():
+        write(f"{F}/{n}", f"#!/bin/sh\nexec {shlex.quote(client)} {shlex.quote(P)} {n} \"$@\"\n", 0o755)
+        write(f"{F}/{n}.json", json.dumps({"name": n, "description": d, "inputSchema": schema}, indent=2) + "\n")
+    sf = os.path.realpath(f"{S}/funcs")
+    for n in sorted(os.listdir(sf)) if os.path.isdir(sf) else []:
+        if n.startswith(".") or n.endswith(".json") or n in FUNCS or not os.path.exists(f"{sf}/{n}.json"):
+            continue
+        write(f"{F}/{n}", f"#!/bin/sh\nQUAD_FUNC_OF={shlex.quote(P)} exec {shlex.quote(f'{sf}/{n}')} \"$@\"\n", 0o755)
+        if os.path.lexists(f"{F}/{n}.json"):
+            os.unlink(f"{F}/{n}.json")
+        os.symlink(f"{sf}/{n}.json", f"{F}/{n}.json")

@@ -1,3 +1,3 @@
 {
-  "description": "quad-src：四合一 agent 的原始碼夾（還沒跑的定義夾 S）。組合介面，只有入口（.aos/.iface）：逐份叫 iface-check 量 agent-src-demo、tool（S 的真身與旁邊的 S.json）、kernel-13（.aos/kernel/exec 配方入口）、S/tools 合 tools，全合才合，哪份不合照印。不執行 S 的任何東西。第 3 刀；S/funcs 第 4 刀才加。"
+  "description": "quad-src：四合一 agent 的原始碼夾（還沒跑的定義夾 S）。組合介面，只有入口（.aos/.iface）：逐份叫 iface-check 量 agent-src-demo、tool（S 的真身與旁邊的 S.json）、kernel-13（.aos/kernel/exec 配方入口）、S/tools 合 tools，全合才合，哪份不合照印。不執行 S 的任何東西。第 3 刀；第 4 刀加：S/funcs 有的話（定義夾自己加的功能）也要合 tools。"
 }

@@ -1,9 +1,15 @@
 #!/usr/bin/env python3
-# quad-tools: the tools a quad agent uses as a kernel for others -- spawn, ps, stop, kill, run; and nap, a tool that takes time, for tries (one program; the name it is called by says which; its arguments are one JSON object in argv[1]).
+# quad-tools: the tools a quad agent uses as a kernel for others -- spawn, ps, stop, kill, run, mount, unmount; and nap, a tool that takes time, for tries (one program; the name it is called by says which; its arguments are one JSON object in argv[1]).
 """usage (as a tool: TOOLS/NAME '{"...": ...}'; NAME.json next to it has the inputSchema, tool-call checks it first):
   spawn {"def", "name"}   start an agent in my kernel side, resident, under that name; returns once its say is
                           there. def: a folder name next to my own source folder ($QUAD_SRC/..), or an absolute
                           path; it must fit agent-src-demo first (a check that runs nothing of it).
+                          Cut 4: "mount": true also mounts its funcs (as mount below); "give": ["say", ...] puts
+                          those of MY funcs into ITS tools as <my name>-<func> (so it can report back up).
+  mount {"name"}          put every func of NAME (P/procs/NAME/funcs/F, with F.json) into my tools as NAME-F:
+                          a link to it (it breaks when NAME ends: tool-ls hides it then) and NAME-F.json, a copy
+                          of F.json with "name" changed. Refused: not on my roster, no funcs/, myself.
+  unmount {"name"}        take away my tools NAME-F that lead into P/procs/NAME/funcs/ (broken ones too)
   ps {}                   my roster as one JSON list: name, pid, added (on it by procs_ctl add), agent, stage
   stop {"name"}           polite: NAME/ctl stop (it finishes the step in hand), returns once its cell is gone
   kill {"name"}           hard: my procs_ctl kill NAME (and what it started)
@@ -16,13 +22,14 @@ it must have a kernel side ($AOS_SELF/exec, procs/), else 125. The cell's name i
 $AOS_SELF/.spawn/NAME -> the target (a kernel names a cell after the target's file name); what the started one
 prints goes to $AOS_SELF/.spawn/NAME.log. Exit 0 done (one line on stdout), 1 refused or failed (why on stderr),
 2 bad arguments, 125 no kernel side. Waiting is capped at 10 s (stop: 30 s for its ctl)."""
-import json, os, shutil, subprocess, sys, time
+import json, os, re, shutil, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 PY = os.path.realpath(f"{HERE}/../../py")
 SRC_IFACE = os.path.realpath(f"{HERE}/../iface-modules-1205/iface/agent-src-demo")
 WAIT, STOP_WAIT = 10.0, 30.0
 TOOL = os.path.basename(sys.argv[0])
+TOOL_NAME = re.compile(r"[A-Za-z0-9_-]{1,64}\Z")   # what the tool interface takes as a name
 
 
 def fail(code, msg):
@@ -98,10 +105,74 @@ def spawn(a):
         fail(1, f"def {a['def']!r} does not fit agent-src-demo (exit {r.returncode}): "
                 + " | ".join((r.stdout + r.stderr).strip().splitlines()[:3]))
     name = a["name"]
+    bad = [n for n in a.get("give") or [] if not os.path.exists(f"{P}/funcs/{n}.json")]
+    if bad:                                    # checked before it starts: nothing to undo
+        fail(1, f"give: no such func of mine ({P}/funcs): {' '.join(bad)}")
     pid, code = start(P, name, d, [], lambda c: os.path.exists(f"{c}/say"))
     if code is not None:
         fail(1, f"{name} ended before it was ready (exit {code}): {tail(P, name)}")
-    print(f"spawned {name} (PID {pid}): {cell(P, name)}")
+    msg = f"spawned {name} (PID {pid}): {cell(P, name)}"
+    if a.get("mount"):
+        msg += "; mounted " + " ".join(put(f"{cell(P, name)}/funcs", name, f"{P}/tools"))
+    if a.get("give"):
+        me_name = os.environ.get("AOS_NAME") or os.path.basename(P)
+        if os.path.islink(f"{cell(P, name)}/tools"):
+            fail(1, f"{name} was started, but its tools/ is a link to its definition's: giving would change that definition")
+        got = put(f"{P}/funcs", me_name, f"{cell(P, name)}/tools", a["give"])
+        msg += "; gave it " + " ".join(got)
+    print(msg)
+
+
+def put(funcs, prefix, tools, only=None):
+    """link funcs/F into tools/PREFIX-F with a renamed copy of F.json; return the names placed."""
+    if not os.path.isdir(funcs):
+        fail(1, f"{funcs}: no funcs/ there")
+    have = sorted(n for n in os.listdir(funcs) if not n.startswith(".") and not n.endswith(".json")
+                  and os.path.exists(f"{funcs}/{n}.json"))
+    missing = [n for n in only or [] if n not in have]
+    if missing:
+        fail(1, f"no such func in {funcs}: {' '.join(missing)}")
+    out = []
+    for f in [n for n in have if only is None or n in only]:
+        t = f"{prefix}-{f}"
+        if not TOOL_NAME.match(t):
+            print(f"{TOOL}: warning: {t}: not a tool name, left out", file=sys.stderr)
+            continue
+        with open(f"{funcs}/{f}.json") as j:
+            d = json.load(j)
+        d["name"] = t
+        if os.path.lexists(f"{tools}/{t}"):
+            os.unlink(f"{tools}/{t}")
+        os.symlink(f"{funcs}/{f}", f"{tools}/{t}")
+        tmp = f"{tools}/.{t}.json.new"
+        with open(tmp, "w") as j:
+            j.write(json.dumps(d, indent=2) + "\n")
+        os.replace(tmp, f"{tools}/{t}.json")
+        out.append(t)
+    return out
+
+
+def mount(a):
+    P, name = me(), a["name"]
+    c = cell(P, name)
+    if not os.path.lexists(c):
+        fail(1, f"{name}: not on my roster")
+    if os.path.realpath(c) == os.path.realpath(P):
+        fail(1, f"{name} is myself: asking myself would wait on myself")
+    print("mounted " + " ".join(put(f"{c}/funcs", name, f"{P}/tools")))
+
+
+def unmount(a):
+    P, name = me(), a["name"]
+    lead, out = f"{P}/procs/{name}/funcs/", []
+    for n in sorted(os.listdir(f"{P}/tools")):
+        p = f"{P}/tools/{n}"
+        if n.startswith(f"{name}-") and os.path.islink(p) and os.readlink(p).startswith(lead):
+            os.unlink(p)
+            if os.path.lexists(f"{p}.json"):
+                os.unlink(f"{p}.json")
+            out.append(n)
+    print("unmounted " + (" ".join(out) if out else f"nothing (no tools of mine lead into {lead})"))
 
 
 def ps(a):
@@ -174,7 +245,7 @@ def nap(a):
     print(f"napped {a['s']:g} s")
 
 
-TOOLS = {"nap": nap, "spawn": spawn, "ps": ps, "stop": stop, "kill": kill, "run": run}
+TOOLS = {"mount": mount, "unmount": unmount, "nap": nap, "spawn": spawn, "ps": ps, "stop": stop, "kill": kill, "run": run}
 
 
 def main():

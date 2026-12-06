@@ -20,6 +20,10 @@ base() {  # base DIR: a fake running quad agent that fits (programs are stubs)
   printf '#!/bin/sh\nexec /nowhere/exec "$@"\n' > "$p/.aos/kernel/exec"
   printf '#!/bin/sh\necho "$1"\n' > "$p/tools/echo"
   printf '{"name": "echo", "description": "a fixture tool", "inputSchema": {"type": "object"}}\n' > "$p/tools/echo.json"
+  mkdir -p "$p/funcs"                                         # cut 4: what it offers, as tools
+  printf '#!/bin/sh\nexec func-client /p ask "$@"\n' > "$p/funcs/ask"
+  printf '{"name": "ask", "description": "a fixture func", "inputSchema": {"type": "object"}}\n' > "$p/funcs/ask.json"
+  chmod +x "$p/funcs/ask"
   chmod +x "$p"/ask "$p"/say "$p"/llm "$p"/prompts "$p"/ctl "$p"/exec "$p"/procs_ctl "$p"/.aos/kernel/exec "$p"/tools/echo
 }
 bad() { base "bad/$1"; printf '%s\n' "$2" > "why/$1"; }
@@ -47,3 +51,7 @@ rm -r bad/kernel-only/ask bad/kernel-only/say bad/kernel-only/ctl bad/kernel-onl
 printf 'does not fit proc-release\n' >> why/kernel-only
 bad procs-member-not-proc "does not fit kernel-release"       # a roster member without .aos/proc
 mkdir -p bad/procs-member-not-proc/procs/stray
+bad no-funcs        "does not fit tools at funcs/";           rm -r bad/no-funcs/funcs           # cut 4
+bad func-no-json    "does not fit tools at funcs/";           rm bad/func-no-json/funcs/ask.json
+printf 'funcs/ask.json: missing\n' >> why/func-no-json
+bad func-not-x      "does not fit tools at funcs/";           chmod -x bad/func-not-x/funcs/ask

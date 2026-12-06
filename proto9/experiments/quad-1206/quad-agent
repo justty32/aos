@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# quad-agent: py/agent plus a kernel side -- an agent whose running folder is also a kernel (it starts aos-kernel on its own folder as a child) and has .aos/kernel/exec; its tools/ is its own folder; its definition can be called as a tool (quad agent, cuts 1-3, 12-06).
+# quad-agent: py/agent plus a kernel side -- an agent whose running folder is also a kernel (it starts aos-kernel on its own folder as a child) and has .aos/kernel/exec; its tools/ is its own folder; its definition can be called as a tool; it offers funcs/ (quad agent, cuts 1-4, 12-06).
 """usage: K/exec S       (S = an agent source folder: .aos/.exec -> this, llm, prompts/, tools/); the other two ways
        (--once, as a tool) are in quad_lib.py next to this file.
 Copied from proto9/py/agent (HEAD 9700431cb); what is new is the kernel side:
@@ -17,6 +17,8 @@ Cut 3: --once (short-lived): as resident, with JSON's "text" as the first words;
   (0; 1 the model failed; 124 the deadline came first, then my kernel is ended too). No log lines then (my stderr is
   the caller's: it would reach the caller's model); my kernel's stderr goes nowhere. My tools get QUAD_DEPTH and
   QUAD_DEADLINE, so what they start in turn knows the depth and shares the deadline.
+Cut 4: P/funcs, what I offer as tools (it fits the tools interface): ask, say, prompts, state built in (each a small
+  sh with P written in, running func-client next to this file), and S/funcs' own (see quad_lib.place_funcs).
 A tool call {"name", "args": one JSON object as text} goes through tool-call: run only if the tool fits the tool
 interface and args fit its inputSchema, else the model gets the error (127 no such tool, 2 args do not fit).
 Runs until killed (SIGTERM: exit 143). Started by a kernel only: P = $AOS_SELF, the slot K/procs/<name>.
@@ -33,6 +35,7 @@ import quad_lib  # noqa: E402
 HERE = os.path.dirname(os.path.realpath(__file__))
 PY = os.path.realpath(f"{HERE}/../../py")      # proto9/py: the programs this one uses as they are
 CALL, CLIENT, TOOL_CALL = f"{PY}/aos-call", f"{PY}/agent-client", f"{PY}/tool-call"
+FUNC_CLIENT = f"{HERE}/func-client"            # behind P/funcs' four built in
 KERNEL, KERNEL_WAIT = f"{PY}/aos-kernel", quad_lib.KERNEL_WAIT   # my kernel side, and how long it gets to come up or go down
 TOOL_TIMEOUT = float(os.environ.get("QUAD_TOOL_TIMEOUT") or 30)   # seconds a tool gets (proposed 12-06: 30)
 TAIL = "/.aos/.exec"                           # the entry I make in my running folder: P + TAIL
@@ -251,6 +254,7 @@ def main():
             log(f"my kernel did not come up in {KERNEL_WAIT:g} s; ending")
             sys.exit(1)
         quad_lib.place_kernel_entry(P)
+        quad_lib.place_funcs(S, P, FUNC_CLIENT)  # before say: say there = all of me is ready
         log(f"kernel up: PID {kp.pid}")
         s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         cwd = os.getcwd()

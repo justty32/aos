@@ -13,6 +13,19 @@
         "type": "string",
         "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$",
         "description": "a cell name in my procs/"
+      },
+      "mount": {
+        "type": "boolean",
+        "description": "also mount its funcs into my tools as <name>-<func>"
+      },
+      "give": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,40}$"
+        },
+        "uniqueItems": true,
+        "description": "names of my own funcs to put into its tools as <my name>-<func> (say lets it report back; ask can wait on me while I wait on it)"
       }
     },
     "additionalProperties": false,

@@ -1,0 +1,18 @@
+{
+  "name": "unmount",
+  "description": "Take away the tools I mounted from one I manage (<name>-*).",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$",
+        "description": "a cell name in my procs/"
+      }
+    },
+    "required": [
+      "name"
+    ],
+    "additionalProperties": false
+  }
+}

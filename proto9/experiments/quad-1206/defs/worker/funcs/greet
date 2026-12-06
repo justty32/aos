@@ -1,0 +1,11 @@
+#!/usr/bin/env python3
+# greet: a func of worker's own (defs/worker/funcs) -- greets the one named in "who" from the running worker it belongs to ($QUAD_FUNC_OF, set by its P/funcs/greet).
+import json, os, sys
+who = json.loads(sys.argv[1])["who"]
+P = os.environ.get("QUAD_FUNC_OF", "")
+try:
+    with open(f"{P}/state") as f:
+        st = dict(l.split(": ", 1) for l in f.read().splitlines() if ": " in l)
+except OSError:
+    sys.exit(f"greet: no running worker at {P or '$QUAD_FUNC_OF'}")
+print(f"hello {who}, from {st.get('aos_name', '?')} ({st.get('stage', '?')})")
