@@ -441,6 +441,17 @@
         "[入口](../proto8/thinking/2026-11/24/aos的目標-1124/README.md)"
       ],
       "since": "2026-11-24"
+    },
+    "proto9-iface-v01": {
+      "title": "proto9 規範與介面主線（使用者 12-06 親手寫 aos介面通用規範 v0.1）",
+      "status": "等使用者",
+      "flow": "",
+      "what": "照 v0.1 做完五刀：spec/iface.md 改寫、proto9/py/iface-check（規則 1～5）、入口 .aos/.meta/call 換成 .aos/.exec、資料夾寫法示範組 experiments/iface-dir-1206、規則 3 回覆路徑。v0.1 原檔在 proto9/user-advice/，他說先不交。",
+      "next": "等使用者定 .aos／.meta／.aosmeta 的規範（他預告 .meta 不是資料夾時要優先讀、裡面寫 .exec/.iface 指到哪）；頂層 spec/README.md 幾條過期的清理要先問他；試玩教學頁線上版沒重傳；試玩組 try-1205 等他玩完回饋。",
+      "see": [
+        "[照v0.1重想-1206](../proto8/thinking/2026-12/06/照v0.1重想-1206.md)"
+      ],
+      "since": "2026-12-06"
     }
   }
 }
