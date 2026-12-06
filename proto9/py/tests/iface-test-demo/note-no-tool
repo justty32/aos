@@ -1,0 +1,2 @@
+#!/usr/bin/env aos-no-such-checker
+{"note": "note-no-tool: an interface file whose #! program is not there (env exits 127) -- every case cannot be told."}

@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+# iface-test: run interface A against a fixture folder of cases that should fit (ok/) and should not (bad/, with the reason lines in why/) through iface-check -- 0 all as wanted, 1 not, 2 bad usage or a fixture written wrong.
+"""usage: iface-test [--one-sided] [--show] [--run=no] [--wait=SECONDS] [--with=PROGRAM] A FIXTURES
+
+FIXTURES is a folder with up to three folders in it, nothing else:
+  ok/NAME    a case (file or folder) that must fit A:        iface-check A ok/NAME  must exit 0
+  bad/NAME   a case (file or folder) that must not fit A:    iface-check A bad/NAME must exit 1
+  why/NAME   optional, a text file for bad/NAME: each non-blank line must appear (as plain text, not a pattern;
+             case and blanks count) in what iface-check printed for bad/NAME (stdout and stderr together, with
+             the FIXTURES path cut off, so "bad/NAME/x: missing" matches). Every why/NAME needs a bad/NAME.
+Every name in ok/ and bad/ is a case, hidden names too. Or FIXTURES is an executable file: it is run as
+FIXTURES DIR with DIR an empty temp folder, makes ok/ bad/ why/ in DIR (for what git cannot keep: empty
+folders, modes other than x, FIFOs), and DIR is removed after.
+
+iface-check is $AOS_HOME/tool/iface-check, else the one next to this file. Each case gets one line:
+  PASS   as wanted
+  FAIL   not as wanted: an ok case does not fit, a bad case fits, or a why line was not found
+  ERROR  cannot tell: iface-check exited 2 or anything but 0/1, or said a checker could not run, timed
+         out, was killed, or exited other than 1 (e.g. 127: a program not found). Never counted as pass.
+Then warnings (A looks broken when every bad case fits or no ok case fits; no ok or no bad cases), then
+one total line. Exit 0 when every case passes (and there are ok and bad cases, unless --one-sided), else 1;
+2 on bad usage or a fixture written wrong (stderr: "iface-test: reason").
+  --one-sided   no ok cases or no bad cases is a warning only, not a failure
+  --show        print iface-check's output under every case, not only under FAIL and ERROR
+  --run, --wait, --with   passed to iface-check as they are"""
+import os, re, shutil, stat, subprocess, sys, tempfile
+sys.dont_write_bytecode = True
+
+PROG = "iface-test"
+USAGE = "usage: iface-test [--one-sided] [--show] [--run=no] [--wait=SECONDS] [--with=PROGRAM] A FIXTURES"
+PARTS = ("ok", "bad", "why")
+# iface-check's "does not fit X (WHY)" lines where WHY says the checker did not answer: cannot tell, not "does not fit"
+NOANSWER = re.compile(r"does not fit .* \((exit (?!1\))\d+|cannot run: [^)]*|timed out after [^)]*|killed by signal \d+)\)$",
+                      re.M)
+SHOWN = 8                                                      # output lines shown under a case
+
+
+class Wrong(Exception):
+    """Bad usage or a fixture written wrong: exit 2."""
+
+
+def checker():
+    """$AOS_HOME/tool/iface-check, else iface-check next to this file (links followed)."""
+    home = os.environ.get("AOS_HOME")
+    for p in ([os.path.join(home, "tool", "iface-check")] if home else []) + \
+             [os.path.join(os.path.dirname(os.path.realpath(__file__)), "iface-check")]:
+        if os.path.isfile(p) and os.access(p, os.X_OK): return p
+    raise Wrong("no iface-check: not in $AOS_HOME/tool, not next to %s" % os.path.realpath(__file__))
+
+
+def load(root):
+    """The cases under fixture folder ROOT: (ok names, bad names, {bad name: [why lines]})."""
+    try: names = os.listdir(root)
+    except OSError as e: raise Wrong("%s: cannot read: %s" % (root, e.strerror))
+    extra = sorted(set(names) - set(PARTS))
+    if extra: raise Wrong("%s: only ok/, bad/, why/ may be in a fixture folder, not: %s" % (root, ", ".join(extra)))
+    got = {}
+    for part in PARTS:
+        p = os.path.join(root, part)
+        if not os.path.lexists(p): got[part] = []; continue
+        if not os.path.isdir(p): raise Wrong("%s: must be a folder" % p)
+        try: got[part] = sorted(os.listdir(p))
+        except OSError as e: raise Wrong("%s: cannot read: %s" % (p, e.strerror))
+    why = {}
+    for n in got["why"]:
+        p = os.path.join(root, "why", n)
+        if n not in got["bad"]: raise Wrong("%s: no bad/%s for it" % (p, n))
+        if not os.path.isfile(p): raise Wrong("%s: must be a text file" % p)
+        try:
+            with open(p, encoding="utf-8", errors="replace") as f: lines = [x.strip() for x in f]
+        except OSError as e: raise Wrong("%s: cannot read: %s" % (p, e.strerror))
+        why[n] = [x for x in lines if x]
+        if not why[n]: raise Wrong("%s: empty (write the reason, or remove it)" % p)
+    if not got["ok"] and not got["bad"]: raise Wrong("%s: no cases (nothing in ok/ or bad/)" % root)
+    return got["ok"], got["bad"], why
+
+
+def make(script):
+    """Run fixture script SCRIPT with a fresh temp folder; the folder."""
+    d = tempfile.mkdtemp(prefix="iface-test-")
+    try: r = subprocess.run([script if "/" in script else "./" + script, d], stdin=subprocess.DEVNULL)
+    except OSError as e: drop(d); raise Wrong("%s: cannot run: %s" % (script, e.strerror))
+    if r.returncode != 0: drop(d); raise Wrong("%s: the fixture script exited %d" % (script, r.returncode))
+    return d
+
+
+def drop(d):
+    """Remove temp folder D, even parts a fixture script made unreadable."""
+    for top, dirs, _ in os.walk(d):
+        for x in dirs:
+            p = os.path.join(top, x)
+            if not os.path.islink(p):
+                try: os.chmod(p, stat.S_IRWXU)
+                except OSError: pass
+    shutil.rmtree(d, ignore_errors=True)
+
+
+def run_case(ic, flags, a, root, rel):
+    """iface-check A ROOT/REL: (exit code, its output with ROOT/ cut off)."""
+    r = subprocess.run([ic] + flags + ["--", a, os.path.join(root, rel)], stdin=subprocess.DEVNULL,
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    text = r.stdout.decode("utf-8", "replace").replace(root.rstrip("/") + "/", "")
+    return r.returncode, text
+
+
+def judge(want_fit, code, text, why):
+    """(status, reason) for one case; status is PASS, FAIL or ERROR."""
+    m = NOANSWER.search(text)
+    if code not in (0, 1): return "ERROR", "cannot tell: iface-check exited %d" % code
+    if code == 1 and m: return "ERROR", "cannot tell: a checker gave no answer (%s)" % m.group(1)
+    if want_fit:
+        return ("PASS", "fits") if code == 0 else ("FAIL", "does not fit, want fits")
+    if code == 0: return "FAIL", "fits, want does not fit"
+    if why is None: return "PASS", "does not fit (no why/ file, reason not checked)"
+    lost = [x for x in why if x not in text]
+    if lost: return "FAIL", "does not fit, but the reason is not there: %s" % "; ".join(repr(x) for x in lost)
+    return "PASS", "does not fit, reason found"
+
+
+def test(a, fixtures, flags, one_sided, show):
+    ic = checker()
+    if not os.path.lexists(a): raise Wrong("%s: no such interface" % a)
+    if not os.path.lexists(fixtures): raise Wrong("%s: no such fixture folder" % fixtures)
+    if os.path.isdir(fixtures): root, temp = os.path.abspath(fixtures), None
+    elif os.path.isfile(fixtures) and os.access(fixtures, os.X_OK): root = temp = make(fixtures)
+    else: raise Wrong("%s: want a fixture folder or an executable fixture script" % fixtures)
+    try:
+        ok, bad, why = load(root)
+        n = {"PASS": 0, "FAIL": 0, "ERROR": 0}
+        ok_fit = bad_fit = 0
+        for want_fit, part, names in ((True, "ok", ok), (False, "bad", bad)):
+            for name in names:
+                rel = part + "/" + name
+                code, text = run_case(ic, flags, a, root, rel)
+                status, reason = judge(want_fit, code, text, None if want_fit else why.get(name))
+                n[status] += 1
+                if code == 0: ok_fit, bad_fit = ok_fit + want_fit, bad_fit + (not want_fit)
+                print("%-5s %s: %s" % (status, rel, reason), flush=True)
+                if text.strip() and (show or status != "PASS"):
+                    lines = text.rstrip("\n").split("\n")
+                    for x in lines[:SHOWN]: print("        " + x)
+                    if len(lines) > SHOWN: print("        ... (%d more lines)" % (len(lines) - SHOWN))
+        warns = []
+        if bad and bad_fit == len(bad):
+            warns.append("every bad case fits: A may be broken (does it accept everything?)")
+        if ok and ok_fit == 0:
+            warns.append("no ok case fits: A may be broken (does it reject everything, or can it not run?)")
+        if not ok: warns.append("no ok cases: nothing shows A accepts what it should")
+        if not bad: warns.append("no bad cases: nothing shows A rejects anything")
+        lack = sorted(set(bad) - set(why))
+        if lack and lack != bad: warns.append("bad cases without a why/ file: %s" % ", ".join(lack))
+        elif lack: warns.append("no bad case has a why/ file: the reasons were not checked")
+        for w in warns: print("%s: warning: %s" % (PROG, w))
+        sided = one_sided or (ok and bad)
+        good = n["FAIL"] == 0 and n["ERROR"] == 0 and sided
+        print("%s: %s: %d cases (%d ok, %d bad): %d pass, %d fail, %d cannot tell%s" % (
+            PROG, "all as wanted" if good else "NOT as wanted", len(ok) + len(bad), len(ok), len(bad),
+            n["PASS"], n["FAIL"], n["ERROR"], "" if sided else "; one-sided (see --one-sided)"))
+        return 0 if good else 1
+    finally:
+        if temp: drop(temp)
+
+
+def main(argv):
+    flags, args, one_sided, show = [], [], False, False
+    while argv:
+        x = argv.pop(0)
+        if x in ("-h", "--help"): print(__doc__); return 0
+        if x == "--": args += argv; break
+        if x == "--one-sided": one_sided = True
+        elif x == "--show": show = True
+        elif x in ("--run=yes", "--run=no") or (x.startswith("--with=") and len(x) > 7): flags.append(x)
+        elif x.startswith("--wait="):
+            try: ok = float(x[7:]) > 0
+            except ValueError: ok = False
+            if not ok: print("%s: --wait wants seconds > 0 (%s)" % (PROG, USAGE), file=sys.stderr); return 2
+            flags.append(x)
+        elif x.startswith("-") and x != "-":
+            print("%s: unknown flag %s (%s)" % (PROG, x, USAGE), file=sys.stderr); return 2
+        else: args.append(x)
+    if len(args) != 2: print("%s: want A and FIXTURES (%s)" % (PROG, USAGE), file=sys.stderr); return 2
+    try:
+        return test(args[0], args[1], flags, one_sided, show)
+    except Wrong as e: print("%s: %s" % (PROG, e), file=sys.stderr); return 2
+    except KeyboardInterrupt: return 130
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

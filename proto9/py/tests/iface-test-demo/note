@@ -1,0 +1,10 @@
+#!/bin/sh
+# note: a small rule 1 interface for iface-test's tests -- TARGET is a folder with a non-empty file "title" and a folder "body".
+set -u
+[ $# -eq 1 ] || { echo "note: want one TARGET" >&2; exit 2; }
+t=$1; bad=0
+if [ ! -d "$t" ]; then echo "$t: not a folder"; exit 1; fi
+if [ ! -f "$t/title" ]; then echo "$t/title: missing"; bad=1
+elif [ ! -s "$t/title" ]; then echo "$t/title: empty"; bad=1; fi
+if [ ! -d "$t/body" ]; then echo "$t/body: missing or not a folder"; bad=1; fi
+exit $bad

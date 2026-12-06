@@ -1,0 +1,4 @@
+#!/bin/sh
+# note-typo-sh: note written wrong on purpose (one "]" missing): "[" fails, so the if is skipped and everything fits.
+if [ ! -d "$1" -o ! -s "$1/title" -o ! -d "$1/body" ; then echo "$1: not a note"; exit 1; fi
+exit 0

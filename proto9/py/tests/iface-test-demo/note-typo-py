@@ -1,0 +1,6 @@
+#!/usr/bin/env python3
+# note-typo-py: note written wrong on purpose (os.path.isdri): it crashes with exit 1 on every target, which reads as "does not fit".
+import os, sys
+t = sys.argv[1]
+if not os.path.isdri(t): print("%s: not a folder" % t); sys.exit(1)
+sys.exit(0)

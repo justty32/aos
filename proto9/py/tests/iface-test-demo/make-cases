@@ -1,0 +1,8 @@
+#!/bin/sh
+# make-cases: a fixture script for note -- makes ok/ bad/ why/ in folder $1, with an empty folder git could not keep.
+set -eu
+cd "$1"
+mkdir -p ok/empty-body/body bad/body-file why
+echo "Empty" > ok/empty-body/title
+echo "Oops" > bad/body-file/title; echo "a file" > bad/body-file/body
+echo "bad/body-file/body: missing or not a folder" > why/body-file
