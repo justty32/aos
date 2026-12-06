@@ -5,39 +5,37 @@
 Takes the first rule that applies to A; that rule decides (a checker's non-zero is "does not fit", no later rule is tried):
   1. A is an executable file: run  A TARGET  (directly, no sh; stdin /dev/null). If the system says it is not a
      program (Exec format error), go on to rule 2.
-  2. A is a readable regular file: run  PROGRAM A TARGET; PROGRAM is --with, else the file's "#!" line. No program: 2.
+  2. A is a readable regular file without x: with --with, run  PROGRAM A TARGET. Without --with it is a description
+     (markdown, json, text: for people and AI), never run, even if it starts with "#!"; as A itself that is 2.
   3. A is writable only (e.g. a FIFO): append one line "TARGET RESULT" to A (no truncating, no creating, never
      blocks); RESULT is an empty file iface-check makes in a temp folder. The other end writes one line there:
      0 fits, anything else does not. No reader on a FIFO, a newline in TARGET, or no answer in --wait: 2.
   4. A is a folder with an entry, the first there of A/.aos/.iface, A/.aos/.exec, A/.iface, A/.exec: run
      ENTRY TARGET  and nothing else. The first one there must be an executable file, else A is written wrong (2;
      the later ones are not tried, no fall back to rule 5); an A/.aos that is not a folder is written wrong too.
-     A/.aosm and A/.aos/.meta are reserved names: never read, change nothing.
   5. A is a folder without an entry: every name under A must be in TARGET, of the same kind (folder or file);
      names only in TARGET do not matter; modes are not looked at. A's own .aos is not layout; A/.aos/.aos/x stands
      for TARGET/.aos/x. Then every node of A is judged against its TARGET node by rules 1-4 (a subfolder with an
-     entry must be a folder in TARGET too, then only its entry runs; its insides are not compared). A node no rule
-     applies to counts as fitting (stderr warning). A .aosm anywhere in A is not layout either: not compared, not
-     judged, not walked into.
+     entry must be a folder in TARGET too, then only its entry runs; its insides are not compared). A description
+     leaf counts as fitting, silently; a node no rule applies to counts as fitting with a stderr warning.
+  In every interface folder: .aosm is read first, as a JSON object ("description": a string; other keys kept); it
+  changes no answer, a bad one is a stderr warning. A .aosme (file or folder, never read) in a folder compared by
+  layout means TARGET's folder must have a .aosm. .aosm, .aosme and A/.aos/.meta are not layout, never run.
 Exit: 0 fits; 1 does not (stdout: "path: reason" lines; checkers' own output goes through as it is);
       2 cannot tell, A is written wrong, or bad usage (stderr: "iface-check: reason").
   --run=no        run nothing, write nothing: compare layouts only. Nodes that need running are skipped (stderr
                   warning) and count as fitting; if A itself needs running, 2.
   --wait=SECONDS  limit for each checker run and each rule 3 answer (default 5); a checker past it is killed and
                   counts as "does not fit"; a rule 3 answer past it is 2.
-  --with=PROGRAM  the program for rule 2 (one program, no arguments; looked up in PATH if it has no "/")."""
+  --with=PROGRAM  the program for rule 2, for every readable leaf without x (one program, no arguments; looked up
+                  in PATH if it has no "/"). See how a tree will be read, without running it: iface-ls A."""
 import errno, os, shutil, stat, subprocess, sys, tempfile, time
 sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from iface_lib import (FIT, NOFIT, CANT, AOSM, MISSING, WANT_DIR, WANT_FILE, Broken, pathify, kind,   # noqa: E402
+                       a_stat, read_aosm, entry, asks_aosm, members, read_as, has_shebang)
 
 PROG = "iface-check"
-FIT, NOFIT, CANT = 0, 1, 2
-ENTRIES = (".aos/.iface", ".aos/.exec", ".iface", ".exec")      # rule 4's order (user's v0.1, 12-06 noon)
-RESERVED = ".aosm"                                             # reserved name: not layout, never compared or judged
-MISSING, WANT_DIR, WANT_FILE = "missing", "is a file, want a folder", "is a folder, want a file"
-
-
-class Broken(Exception):
-    """A is written wrong, or the answer cannot be told: exit 2."""
 
 
 class Opts:
@@ -46,22 +44,6 @@ class Opts:
 
 def out(line): print(line, flush=True)
 def warn(msg): print("%s: warning: %s" % (PROG, msg), file=sys.stderr, flush=True)
-def pathify(p): return p if "/" in p else "./" + p          # execve a path, never a PATH lookup
-
-
-def kind(path):
-    """TARGET side: 'd', '-' or None (not there; a broken link is not there). Links are followed."""
-    try: return "d" if stat.S_ISDIR(os.stat(path).st_mode) else "-"
-    except OSError: return None
-
-
-def a_stat(path):
-    """A side: os.stat following links; None if the name is not there; Broken on a broken link or a link loop."""
-    try: return os.stat(path)
-    except (FileNotFoundError, NotADirectoryError):
-        if os.path.lexists(path): raise Broken("%s: broken link" % path)
-        return None
-    except OSError as e: raise Broken("%s: %s" % (path, e.strerror))
 
 
 # ---- running a checker ----------------------------------------------------------------------------------------
@@ -105,22 +87,10 @@ def cannot(a, top, why):
 
 
 # ---- rules 1-3: A is a file -----------------------------------------------------------------------------------
-def program(a):
-    """The rule 2 program as an argv head: --with, else the "#!" line split like the kernel does; None if neither."""
-    if Opts.with_: return [Opts.with_]
-    try:
-        with open(a, "rb") as f: line = f.readline(4096)
-    except OSError as e: raise Broken("%s: cannot read: %s" % (a, e.strerror))
-    if not line.startswith(b"#!"): return None
-    parts = [os.fsdecode(x) for x in line[2:].strip().split(None, 1)]
-    return [pathify(parts[0])] + parts[1:] if parts else None
-
-
 def rule3(a, target, top):
     """Rule 3: append the line "<target> <result>" to A, then wait (--wait) for one line at <result>: 0 fits.
     <result> is a plain file in a fresh temp folder: whoever answers never blocks on it, even after we are gone."""
     if not Opts.run: return skip(a, top, "rule 3 writes into it")
-    if stat.S_ISSOCK(os.stat(a).st_mode): return cannot(a, top, "a socket; rule 3 does not apply (spec 4.3.6)")
     if "\n" in target: raise Broken("%r: a target with a newline cannot go into rule 3's one line" % target)
     d = tempfile.mkdtemp(prefix="iface-check-")
     try:
@@ -150,40 +120,42 @@ def rule3(a, target, top):
     finally: shutil.rmtree(d, ignore_errors=True)
 
 
+def text(a, top, why=None):
+    """A readable file read as a description (spec 4.2.3): in a layout it counts as fitting, silently -- unless it has
+    the x bit (why set), then a warning; as A itself it cannot be judged without --with (2)."""
+    if top:
+        hint = "chmod +x it, or give --with=PROGRAM" if has_shebang(a) else "give --with=PROGRAM to judge it by rule 2"
+        raise Broken("%s: %s, so it is a description (%s)" % (a, why or "readable but not executable", hint))
+    if why: warn("%s: %s; read as a description, counted as fits" % (a, why))
+    return FIT
+
+
 def judge_file(a, st, target, top):
-    """Rules 1, 2, 3 in order on a file A against target."""
-    reg = stat.S_ISREG(st.st_mode)
-    if reg and os.access(a, os.X_OK):
+    """Rules 1, 2, 3 in order on a file A against target; the x bit decides between a checker and a description."""
+    how = read_as(a, st, Opts.with_)
+    if how == "run":
         if not Opts.run: return skip(a, top, "rule 1 runs it")
         r = run([pathify(a), target])
         if not (isinstance(r, OSError) and r.errno == errno.ENOEXEC): return verdict(r, target, a)
-    if reg and os.access(a, os.R_OK):
-        head = program(a)
-        if head is None: return cannot(a, top, "readable, but no program for rule 2 (no #! line, no --with)")
-        if not Opts.run: return skip(a, top, "rule 2 runs a program")
-        r = run(head + [a, target])
-        if isinstance(r, OSError) and Opts.with_: raise Broken("--with=%s: cannot run: %s" % (Opts.with_, r.strerror))
+        how = read_as(a, st, Opts.with_, x=False)              # executable, but not a program: on to rule 2
+        if how == "text": return text(a, top, "executable, but the system says it is not a program")
+    if how == "rule2":
+        if not Opts.run: return skip(a, top, "rule 2 runs --with")
+        r = run([Opts.with_, a, target])
+        if isinstance(r, OSError): raise Broken("--with=%s: cannot run: %s" % (Opts.with_, r.strerror))
         return verdict(r, target, a)
-    if os.access(a, os.W_OK): return rule3(a, target, top)
+    if how == "text": return text(a, top)
+    if how == "socket": return cannot(a, top, "a socket; rule 3 does not apply (spec 4.3.6)")
+    if how == "write": return rule3(a, target, top)
     return cannot(a, top, "no rule applies (not executable, not a readable file, not writable)")
 
 
 # ---- rule 4: a folder with an entry ---------------------------------------------------------------------------
-def entry(f):
-    """The first there of F/.aos/.iface, F/.aos/.exec, F/.iface, F/.exec; None when none is. Broken when F/.aos is there
-    but not a folder, or the one found is not an executable file (the later ones are not tried). The only place that
-    knows where a folder's entry is (spec 4.4, 5)."""
-    # order: F/.aosm, then F/.aos (a folder), then F/.aos/.meta, then the fixed names; .aosm and .meta are reserved, not read yet
-    st = a_stat(os.path.join(f, ".aos"))
-    if st is not None and not stat.S_ISDIR(st.st_mode): raise Broken("%s/.aos: must be a folder" % f)
-    for n in ENTRIES:
-        e = os.path.join(f, n)
-        st = a_stat(e)
-        if st is None: continue
-        if not stat.S_ISREG(st.st_mode) or not os.access(e, os.X_OK):
-            raise Broken("%s: an entry must be an executable file" % e)
-        return e
-    return None
+def look_in(f):
+    """Enter interface folder F: read F/.aosm first (a bad one is only warned about), then find F's entry."""
+    m = read_aosm(f)
+    if m.err: warn("%s: %s; a .aosm is only read and listed, nothing changes" % (m.path, m.err))
+    return entry(f, m)
 
 
 def judge_entry(e, target, top):
@@ -194,18 +166,10 @@ def judge_entry(e, target, top):
 
 
 # ---- rule 5: a folder without an entry ------------------------------------------------------------------------
-def members(f):
-    """(A path, TARGET name) for each layout member of interface folder F: all but .aos and .aosm, plus .aos/.aos as .aos."""
-    try: names = os.listdir(f)
-    except OSError as e: raise Broken("%s: cannot read: %s" % (f, e.strerror))
-    got = [(os.path.join(f, n), n) for n in names if n not in (".aos", RESERVED)]   # .aosm: no requirement (spec 4.5.3)
-    esc = os.path.join(f, ".aos", ".aos")
-    if a_stat(esc) is not None: got.append((esc, ".aos"))
-    return sorted(got, key=lambda m: m[1])
-
-
 def walk(f, b, seen, nodes, bad):
     """Compare the layout under F with b (None: b is not a folder, only check F); list the nodes to judge after."""
+    if b is not None and asks_aosm(f) and kind(os.path.join(b, AOSM)) is None:
+        bad.append("%s: %s (%s/.aosme asks for it)" % (os.path.join(b, AOSM), MISSING, f))
     for a, name in members(f):
         st = a_stat(a)
         if st is None: raise Broken("%s: went away while reading" % a)
@@ -213,7 +177,7 @@ def walk(f, b, seen, nodes, bad):
         if stat.S_ISDIR(st.st_mode):
             key = (st.st_dev, st.st_ino)
             if key in seen: raise Broken("%s: link loop (a folder inside itself)" % a)
-            e = entry(a)
+            e = look_in(a)
             k = kind(bt) if bt is not None else None
             if bt is not None and k != "d": bad.append("%s: %s" % (bt, MISSING if k is None else WANT_DIR))
             if e:                                              # itself compared, then only its entry (spec 4.4.3)
@@ -231,7 +195,7 @@ def check(a, target):
     st = a_stat(a)
     if st is None: raise Broken("%s: no such interface" % a)
     if not stat.S_ISDIR(st.st_mode): return judge_file(a, st, target, True)
-    e = entry(a)
+    e = look_in(a)
     if e: return judge_entry(e, target, True)
     k, nodes, bad = kind(target), [], []
     if k != "d": bad.append("%s: %s" % (target, MISSING if k is None else WANT_DIR))

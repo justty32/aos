@@ -55,8 +55,10 @@ py/
 ├── fake-llm       假模型：「use 工具 參數」就叫工具，「LLMFAIL」就失敗，其餘回 answer to: …
 ├── schema-check   aos 介面檔背後的程式：介面檔第一行 #! 指向它，`介面檔 物件` 就是 `schema-check 介面檔 物件`；0 合、1 不合（一行一個「完整路徑: 原因」）、2 用錯或介面寫壞
 ├── iface-check    通用介面檢查：`iface-check [--run=no] [--wait=秒] [--with=程式] A 物件`，照 v0.1 規則 1～5 判斷物件合不合 A（A 可以是可執行檔、可讀檔、可寫檔、帶入口的資料夾、拿佈局比的資料夾）；0 合、1 不合（一行一個「路徑: 原因」）、2 判不了或介面寫錯
+├── iface-ls       列出一棵介面樹會被 iface-check 怎麼讀：`iface-ls [--with=程式] A`，一行一個節點（會被執行的檢查／只是描述／入口／跳過的保留名／寫錯的地方），印各層 .aosm 的 description；不執行任何東西
+├── iface_lib.py   iface-check 與 iface-ls 共用的那半（讀 .aosm、找入口、.aosme、佈局成員、哪條規則接一個檔）；為了單檔三百行內、兩邊讀法一致拆出來，不是程式
 ├── alice/         原始碼夾範例：.aos/.exec -> ../../agent、llm -> ../fake-llm、prompts/、tools/（echo、upper、slow）、.aos/decl
-└── tests/         run.sh（一鍵驗收）、out.txt（上一次的結果）；schema-check.sh 與 schema-check.out.txt（schema-check 自己的測試）；iface-check.sh 與 iface-check.out.txt（iface-check 自己的測試）；aos-home.sh（測試用：在暫存夾做一個 AOS_HOME，`tool` 連到這個夾）
+└── tests/         run.sh（一鍵驗收）、out.txt（上一次的結果）；schema-check.sh 與 schema-check.out.txt（schema-check 自己的測試）；iface-check.sh 與 iface-check.out.txt（iface-check 自己的測試，198 項）；iface-ls.sh 與 iface-ls.out.txt（iface-ls 的測試，30 項）；aos-home.sh（測試用：在暫存夾做一個 AOS_HOME，`tool` 連到這個夾）
 ```
 
 ### schema-check（12-05 晚，使用者第 73～75 段）
@@ -73,6 +75,17 @@ py/
 跑起來那隻的夾 `P`＝kernel 開的格 `K/procs/<名>`：`.aos/proc`（kernel 擺的）、`llm`、`tools`、`.aos/decl`（連回原始碼夾）、`prompts`、`say`、`ask`、`ctl`、`.aos/.exec -> ../ask`、`state`、`.agent.sock`（say／ask／ctl 找它用的，實作不是介面）。`say` 最後擺：在＝準備好了。
 
 **資料夾的入口 `.aos/.exec`（12-06，[spec/iface.md](../spec/iface.md) §5）**：執行一個資料夾＝執行它的 `.aos/.exec`，不在就執行 `.exec`（12-06 下午使用者「A/.exec也認吧，但就只有A/.exec。」），必須是可執行檔；兩個都不在、第一個在的不可執行或是資料夾都退 126，不往下找、不往裡面再找一層。入口在哪，每支程式只寫在一處：`aos-call` 的 `ENTRIES`／`entry()`，`agent`、`agent-client`（與 `try-1205/fsm-agent`）的常數 `TAIL`／`TAILS`；`iface-check` 把資料夾當介面時另找四個位置（`.aos/.iface`、`.aos/.exec`、`.iface`、`.exec`）；找入口的順序（12-06 使用者定）是 `.aosm` → `.aos`（必須是資料夾，不是就退 126）→ `.aos/.meta` → 定死的 `.aos/.iface`、`.aos/.exec`；`.aosm`、`.aos/.meta` 現在是保留名、不讀，那一處留了一行註解當以後的掛點。
+
+### iface-check 與 iface-ls（12-06 下午，基礎實作第 2 刀，線 base-check-1206）
+
+依據使用者 12-06 下午（逐字）：「都按照推薦。A.description。D.如果資料夾內有.aosme，那就代表他必須有.aosm，其餘一些特殊的設定就放.aosm中。E.我們這套是用來徹底替代proto8的，所以可以用AOS_HOME。開始做吧」。條文在 [spec/iface.md](../spec/iface.md) §4.2、§4.6、§6.1。
+
+- **葉子有沒有 x 說了算**：可執行＝檢查程式，照跑；能讀不能執行＝描述（markdown、json、txt），算過、不出聲、不執行，第一行是 `#!` 也一樣。要用規則 2 判描述，明講 `--with=程式`。單獨拿描述當 A、沒給 `--with`：回 2，說要給程式。所以拿掉 x 的 12-05 介面檔現在要寫 `--with=schema-check` 才量。
+- **`.aosm`**：每個介面夾先讀它的 `.aosm`，當 JSON 物件解析；認得 `description`，其他鍵照留。不改變任何答案；壞了 `iface-check` 在 stderr 提醒一行、`iface-ls` 標 `AOSM-BAD`。
+- **`.aosme`**：介面夾某層有它（檔或夾、不看內容）＝物件那層必須有 `.aosm`（只看在不在），缺了回 1。它自己不算佈局、不執行。
+- **`iface-ls A`**：不執行任何東西，列出每個節點會被怎麼對待；一眼看得出「這個葉子沒 x，所以只是描述」（`text … no x bit … chmod +x to make it a checker`）。
+- 拆檔：共用的讀法收在 `iface_lib.py`（找入口仍只有 `entry()` 一處，`.aosm` 從那裡傳進去當以後 mapping 的掛點）；`iface-check` 235 行、`iface-ls` 152 行、`iface_lib.py` 140 行。
+- `--run=no` 時 socket 不再算「跳過」：它本來就不用執行或寫入，改成「規則 3 用不上、算過」那一類（`experiments/iface-dir-1206` 量活 kernel 時跳過的節點從 5 個變 4 個）。
 
 ## 從舊實驗搬了什麼
 

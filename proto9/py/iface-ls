@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+# iface-ls: list how iface-check would read interface A, one node per line -- layout, a checker that will be run, a description, an entry, a skipped reserved name, or a place written wrong -- with each .aosm's description; runs nothing.
+"""usage: iface-ls [--with=PROGRAM] A
+
+Runs nothing, needs no target: walks A the way iface-check does and prints one line per node,
+  PATH  WORD  what iface-check does with it
+PATH is relative to A ("." is A itself, folders end in "/"); T stands for the target. WORD is one of:
+  folder    a folder T must have (rule 5); its members follow
+  entry     a folder with an entry: only the entry runs (rule 4), with which name was found and after which
+  check     an executable file: WILL BE RUN as a checker (rule 1)
+  text      a readable file without x: a description, counted as fitting, never run (chmod +x makes it a checker)
+  rule2     the same with --with: WILL BE RUN as  PROGRAM FILE T
+  write     writable only: rule 3 WRITES a line into it
+  none      no rule applies: counted as fitting, with a warning
+  skip      not layout: A's own .aos, .aos/.meta
+  aosm      the folder's .aosm, read first: its "description" and other keys (changes no answer)
+  AOSM-BAD  a .aosm that is not a good JSON object: iface-check only warns, nothing changes
+  aosme     T's folder must have a .aosm
+  WRONG     A is written wrong here: iface-check A T answers 2
+Exit: 0 listed; 2 something is WRONG (all of A is still listed), A is not there, or bad usage."""
+import json, os, stat, sys
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from iface_lib import (ENTRIES, AOSME, Broken, a_stat, read_aosm, entry, asks_aosm, members,   # noqa: E402
+                       read_as, looks_runnable, has_shebang)
+
+PROG = "iface-ls"
+
+
+class Lister:
+    def __init__(self, with_):
+        self.with_, self.rows, self.wrong = with_, [], False
+
+    def row(self, path, word, what):
+        if word == "WRONG": self.wrong = True
+        self.rows.append((path, word, what))
+
+    def show(self):
+        w = max(len(p) for p, _, _ in self.rows)
+        for p, word, what in self.rows: print("%-*s  %-8s  %s" % (w, p, word, what))
+
+    # ---- one file -----------------------------------------------------------------------------------------------
+    def file(self, a, st, rel, t, top):
+        """A file node: which rule takes it; t is its TARGET path as shown ('T' for A itself)."""
+        must = "" if top else "%s must be a file; " % t
+        how = read_as(a, st, self.with_)
+        if how == "run":
+            what = "%sWILL BE RUN: %s %s (executable: a checker, rule 1)" % (must, rel if not top else "A", t)
+            if not looks_runnable(a):
+                then = "iface-check answers 2 unless --with" if top else "it is then read as a description"
+                what += "; no #! line, not a binary: if the system will not run it, %s" % then
+            return self.row(rel, "check", what)
+        if how == "rule2":
+            return self.row(rel, "rule2", "%sWILL BE RUN: %s %s %s (not executable, --with given: rule 2)"
+                            % (must, self.with_, rel if not top else "A", t))
+        if how == "text":
+            what = "%sa description, never run: no x bit" % must
+            if has_shebang(a): what += " (it starts with #!, but without x that does not count)"
+            what += "; iface-check A T answers 2 without --with" if top else "; counted as fitting"
+            return self.row(rel, "text", what + " (chmod +x to make it a checker)")
+        if how == "write":
+            return self.row(rel, "write", "%sWILL BE WRITTEN: rule 3 appends \"%s RESULT\" and waits" % (must, t))
+        why = "a socket" if how == "socket" else "not executable, not a readable file, not writable"
+        self.row(rel, "none", "%sno rule applies (%s): %s" % (must, why, "iface-check A T answers 2" if top
+                                                              else "counted as fitting, with a warning"))
+
+    # ---- one folder ---------------------------------------------------------------------------------------------
+    def folder(self, f, rel, t, seen):
+        """Interface folder F shown as rel ('.' for A); t: its TARGET path as shown."""
+        pre = "" if rel == "." else rel
+        m = read_aosm(f)
+        try: e = entry(f, m)
+        except Broken as x:
+            self.row(rel + ("" if rel == "." else "/"), "WRONG", str(x))
+            return self.aosm(m, pre)
+        must = "" if rel == "." else "%s must be a folder; " % t
+        if e:
+            name = os.path.relpath(e, f)
+            tried = ENTRIES[:ENTRIES.index(name)]
+            after = " (after %s: not there)" % ", ".join(tried) if tried else " (the first name looked for)"
+            what = "%sWILL BE RUN: %s %s -- entry %s%s; nothing else in it counts" % (
+                must, os.path.join(pre, name), t, name, after)
+            if not looks_runnable(e): what += "; no #! line, not a binary: if the system will not run it, 2"
+            self.row(self.dname(rel), "entry", what)
+            self.aosm(m, pre)
+            if self.has(f, AOSME): self.row(os.path.join(pre, AOSME), "skip", ".aosme ignored: this folder has an entry")
+            return
+        self.row(self.dname(rel), "folder", "%s%s" % (must, "rule 5: every member below must be in T, same kind; "
+                 "then each node is judged" if rel == "." else "its members below"))
+        self.aosm(m, pre)
+        if asks_aosm(f):
+            self.row(os.path.join(pre, AOSME), "aosme", "%s/.aosm must be there (file or folder); not layout, never "
+                     "read or run" % t)
+        if self.has(f, ".aos"):
+            self.row(os.path.join(pre, ".aos") + "/", "skip", "A's own .aos: not layout")
+            if self.has(f, ".aos/.meta"): self.row(os.path.join(pre, ".aos/.meta"), "skip", "reserved, not read")
+        try: mem = members(f)
+        except Broken as x: return self.row(self.dname(rel), "WRONG", str(x))
+        for a, name in mem:
+            crel, ct = os.path.join(pre, os.path.relpath(a, f)), "%s/%s" % (t, name)
+            try:
+                st = a_stat(a)
+                if st is None: raise Broken("%s: went away while reading" % a)
+                if not stat.S_ISDIR(st.st_mode): self.file(a, st, crel, ct, False); continue
+                key = (st.st_dev, st.st_ino)
+                if key in seen: raise Broken("%s: link loop (a folder inside itself)" % a)
+            except Broken as x:
+                self.row(crel, "WRONG", str(x)); continue
+            self.folder(a, crel, ct, seen | {key})
+
+    def aosm(self, m, pre):
+        if not m.there: return
+        p = os.path.join(pre, ".aosm")
+        if m.err: return self.row(p, "AOSM-BAD", "%s (iface-check only warns; nothing changes)" % m.err)
+        d = json.dumps(m.description, ensure_ascii=False) if m.description is not None else "(none)"
+        what = "not layout; description: %s" % d
+        if m.other_keys: what += "; other keys, kept as they are: %s" % ", ".join(m.other_keys)
+        self.row(p, "aosm", what)
+
+    @staticmethod
+    def dname(rel): return rel if rel == "." else rel + "/"
+
+    @staticmethod
+    def has(f, n):
+        try: return a_stat(os.path.join(f, n)) is not None
+        except Broken: return True
+
+
+def main(argv):
+    usage = "usage: iface-ls [--with=PROGRAM] A"
+    args, with_ = [], None
+    for x in argv:
+        if x in ("-h", "--help"): print(__doc__); return 0
+        if x.startswith("--with=") and x[7:]: with_ = x[7:]
+        elif x.startswith("-") and x != "-": print("%s: unknown flag %s (%s)" % (PROG, x, usage), file=sys.stderr); return 2
+        else: args.append(x)
+    if len(args) != 1: print("%s: want A (%s)" % (PROG, usage), file=sys.stderr); return 2
+    a = args[0]
+    L = Lister(with_)
+    try:
+        st = a_stat(a)
+        if st is None: print("%s: %s: no such interface" % (PROG, a), file=sys.stderr); return 2
+    except Broken as x: print("%s: %s" % (PROG, x), file=sys.stderr); return 2
+    print("interface %s, against a target T:" % a)
+    if stat.S_ISDIR(st.st_mode): L.folder(a, ".", "T", {(st.st_dev, st.st_ino)})
+    else: L.file(a, st, ".", "T", True)
+    L.show()
+    return 2 if L.wrong else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

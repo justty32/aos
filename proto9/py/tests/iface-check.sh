@@ -1,12 +1,12 @@
 #!/bin/bash
-# iface-check.sh: test proto9/py/iface-check (rules 1-5 of aos interface rules v0.1, the edge cases, --run/--wait/--with) on scratch objects, plus aos's own interface files as rule 1 cases. usage: tests/iface-check.sh > tests/iface-check.out.txt 2>&1
+# iface-check.sh: test proto9/py/iface-check (rules 1-5 of aos interface rules v0.1, the edge cases, --run/--wait/--with, description leaves, .aosm, .aosme) on scratch objects, plus aos's own interface files as rule 1 cases. usage: tests/iface-check.sh > tests/iface-check.out.txt 2>&1
 cd "$(dirname "$0")/.." || exit 2
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
 export PYTHONDONTWRITEBYTECODE=1
 umask 022
 PY=$PWD; IC=$PY/iface-check; MOD=$(cd ../experiments/iface-modules-1205/iface && pwd)
-mkdir -p "$HOME/.aos/scratch/v01-rule3-1206"
-W=$(mktemp -d "$HOME/.aos/scratch/v01-rule3-1206/ic-XXXXXX") || exit 2
+mkdir -p "$HOME/.aos/scratch/base-check-1206"
+W=$(mktemp -d "$HOME/.aos/scratch/base-check-1206/ic-XXXXXX") || exit 2
 PIDS=                                                        # background procs this test started: only these get killed
 trap 'for p in $PIDS; do kill "$p" 2>/dev/null; done; chmod -R u+rwX "$W" 2>/dev/null; rm -rf "$W"' EXIT
 . tests/aos-home.sh "$W/home" || exit 2                     # a scratch AOS_HOME: the interface files' #! line finds schema-check there
@@ -34,7 +34,7 @@ sh_ i/prog2 'test -d "$2"'                                   # a rule 2 program:
 sh_ i/slow 'sleep 30'
 sh_ i/noint 'exit 0'; sed -i '1s|.*|#!/no/such/interpreter|' i/noint
 printf 'just words, no #! line\n' > i/text; cp i/text i/xtext; chmod 755 i/xtext
-printf '#!/bin/sh\ntest -d "$1"\n' > i/rdir; chmod 644 i/rdir    # readable, not executable: rule 2 with its #! line
+printf '#!/bin/sh\ntest -d "$1"\n' > i/rdir; chmod 644 i/rdir    # readable, not executable, a #! line: still a description
 : > i/none; chmod 000 i/none
 : > i/wonly; chmod 200 i/wonly; mkfifo i/fifo; chmod 200 i/fifo
 
@@ -54,14 +54,20 @@ echo "## executable, but the system says it is not a program: on to rule 2"
 t 2 i/xtext o/D
 t 0 --with=i/prog2 i/xtext o/D
 
-echo; echo "# rule 2: a readable file -- PROGRAM A TARGET"
-t 0 i/rdir o/D
-t 1 i/rdir o/F
-t 2 i/text o/D                                                # no #! line, no --with: cannot tell
+echo; echo "# rule 2: a readable file without x -- a description, unless --with: PROGRAM A TARGET"
+t 2 i/text o/D                                                # no --with: a description, cannot tell
+rm -f "$L"; printf '#!/bin/sh\necho "$0 $1" >> %s\ntest -e "$1"\n' "'$L'" > i/rlog; chmod 644 i/rlog
+t 2 i/rlog o/D                                                # a #! line without x does not count: still 2
+t 2 i/rlog o/nothing
+yes_ "the #! text was not run" "[ ! -e '$L' ]"
+t 2 i/rdir o/F
 t 0 --with=i/prog2 i/text o/D
 t 1 --with=i/prog2 i/text o/F
+t 0 --with=/bin/sh i/rdir o/D                                  # --with names the program: then it runs
+t 1 --with=/bin/sh i/rdir o/F
 t 2 --with=/no/such/program i/text o/D
 t 2 --run=no i/rdir o/D
+t 2 --run=no --with=/bin/sh i/rdir o/D
 
 echo; echo "# rule 3: writable only -- append \"TARGET RESULT\" to A, wait for one line at RESULT (0 fits)"
 DEMO=$PY/tests/iface-check-fifo-demo; RL=$W/rlog
@@ -148,7 +154,21 @@ echo "## nodes are judged by rules 1-4, each against its TARGET node"
 rm -f "$L"; mkdir -p i/Ln/sub; logger i/Ln/f; logger i/Ln/sub/g 'exit 3'
 t 1 i/Ln o/D
 yes_ "each executable node ran once with its own target node" "grep -qx 'i/Ln/f o/D/f' '$L' && grep -qx 'i/Ln/sub/g o/D/sub/g' '$L'"
-mkdir -p i/Lr; cp i/text i/Lr/f; t 0 i/Lr o/D                   # no rule tells for this node: counts as fits, warning
+echo "## a readable leaf without x is a description: counts as fits, silently, never run -- even with a #! line"
+mkdir -p i/Lr; cp i/text i/Lr/f; t 0 i/Lr o/D
+rm -f "$L"; mkdir -p i/Lr2/sub; cp i/rlog i/Lr2/f; cp i/rlog i/Lr2/sub/g; printf '#!/bin/sh\nexit 1\n' > i/Lr2/no; chmod 644 i/Lr2/no
+: > o/D/no; t 0 i/Lr2 o/D
+yes_ "none of the #! texts ran" "[ ! -e '$L' ]"
+t 1 i/Lr2 o/F                                                 # the layout still counts
+mkdir -p i/Lr3; cp i/xtext i/Lr3/f; t 0 i/Lr3 o/D             # x but not a program: a description, with a warning
+echo "## --with: then every readable leaf without x runs as  PROGRAM LEAF TARGET-NODE"
+rm -f "$L"; t 1 --with=/bin/sh i/Lr2 o/D                       # i/Lr2/no exits 1
+yes_ "both #! texts ran with their target nodes" "grep -qx 'i/Lr2/f o/D/f' '$L' && grep -qx 'i/Lr2/sub/g o/D/sub/g' '$L'"
+rm -f i/Lr2/no; t 0 --with=/bin/sh i/Lr2 o/D
+t 1 --with=i/prog2 i/Lr o/D                                   # prog2 wants TARGET/f a folder
+rm -f "$L"; mkdir -p i/Lr4; logger i/Lr4/f; t 0 --with=/bin/false i/Lr4 o/D   # an executable leaf is rule 1: --with does not touch it
+yes_ "the executable leaf ran itself" "grep -qx 'i/Lr4/f o/D/f' '$L'"
+t 0 --run=no --with=/bin/sh i/Lr2 o/D
 mkdir -p i/Lw; : > i/Lw/f; chmod 200 i/Lw/f; t 2 --wait=1 i/Lw o/D   # rule 3 in a tree, nobody answers: 2
 mkdir -p i/L3; ln -s ../q3 i/L3/f; t 1 i/L3 o/D           # a rule 3 node: o/D/f is not a folder
 mkdir -p i/L3b/sub; ln -s ../../q3 i/L3b/sub/g; t 1 i/L3b o/D
@@ -176,6 +196,35 @@ yes_ "the executable .aosm was not run" "[ ! -e '$L' ]"
 mkdir -p i/Lmd/.aosm/x; t 0 i/Lmd o/D; t 0 i/Lmd o/Mf                     # a .aosm folder: its insides are no requirement either
 mkdir -p i/Lms/sub; : > i/Lms/sub/.aosm; t 0 i/Lms o/D                  # in a subfolder too: o/D/sub/.aosm not needed
 : > i/Lms/gone; t 1 i/Lms o/D                                           # the rest of the layout still counts
+echo "## .aosm is read first, as a JSON object (2026-12-06 \"A.description\"); it changes no answer, a bad one is a warning"
+mkdir -p i/Ma/sub; printf '{"description": "a demo", "rules": ["kept"]}\n' > i/Ma/.aosm; : > i/Ma/sub/g
+printf '{"description": "sub"}' > i/Ma/sub/.aosm; t 0 i/Ma o/D; t 1 i/Ma o/F
+for bad in 'not json' '[1, 2]' '{"description": 5}' ''; do
+  mkdir -p i/Mb; printf '%s' "$bad" > i/Mb/.aosm; : > i/Mb/sub; t 1 i/Mb o/D; rm i/Mb/sub; t 0 i/Mb o/D
+done
+printf '\377\376' > i/Mb/.aosm; t 0 i/Mb o/D                     # not UTF-8
+rm i/Mb/.aosm; mkfifo i/Mb/.aosm; t 0 i/Mb o/D                     # a FIFO .aosm: never opened, no hang
+mkdir -p i/Mc/.aos; printf 'oops' > i/Mc/.aosm; logger i/Mc/.aos/.iface 'test -d "$1"'; t 0 i/Mc o/D; t 1 i/Mc o/F  # with an entry
+mkdir -p i/Md/sub/.aos; printf '{' > i/Md/sub/.aosm; logger i/Md/sub/.aos/.iface; t 0 i/Md o/D   # a subfolder with an entry
+t 0 --run=no i/Mb o/D
+echo "## .aosme: TARGET's folder must have a .aosm (2026-12-06 \"D\"); .aosme itself is not layout, never read or run"
+mkdir -p o/Y/sub o/Yd/.aosm o/Yd/sub; : > o/Y/.aosm; : > o/Y/sub/g; mkdir -p o/Yl2; ln -s /nonexistent-$$ o/Yl2/.aosm
+rm -f "$L"; mkdir -p i/Ye; logger i/Ye/.aosme 'exit 7'
+t 0 i/Ye o/Y; t 0 i/Ye o/Yd                                          # a .aosm file or folder: both fit
+t 1 i/Ye o/D                                                         # o/D has no .aosm
+t 1 i/Ye o/Yl2                                                       # a broken link is not there
+yes_ "the executable .aosme was not run" "[ ! -e '$L' ]"
+mkdir -p i/Ye2/.aosme; : > i/Ye2/.aosme/x; t 0 i/Ye2 o/Y; t 1 i/Ye2 o/D   # a .aosme folder: same, its insides are nothing
+mkdir -p i/Ys/sub; : > i/Ys/sub/.aosme; : > i/Ys/sub/g
+t 1 i/Ys o/Y                                                         # in a subfolder: o/Y/sub has no .aosm
+: > o/Y/sub/.aosm; t 0 i/Ys o/Y; t 1 i/Ys o/D
+t 1 i/Ye o/F                                                         # TARGET not a folder: that one line, no .aosm line
+mkdir -p i/Yx/.aos; : > i/Yx/.aosme; ln -s /usr/bin/true i/Yx/.aos/.iface; t 0 i/Yx o/D   # a folder with an entry: .aosme does not count
+mkdir -p i/Yy/sub/.aos; : > i/Yy/sub/.aosme; ln -s /usr/bin/true i/Yy/sub/.aos/.iface; t 0 i/Yy o/D
+mkdir -p i/Yz/.aos/.aos; : > i/Yz/.aos/.aos/.aosme; t 1 i/Yz o/D       # .aos/.aos/.aosme: TARGET/.aos/.aosm
+: > o/D/.aos/.aosm; t 0 i/Yz o/D; rm o/D/.aos/.aosm
+t 0 --run=no i/Ye o/Y; t 1 --run=no i/Ye o/D
+
 echo "## links, loops, unreadable folders, A missing"
 mkdir -p i/Lln; ln -s ../isfile i/Lln/f; t 0 i/Lln o/D           # a link to a shared checker
 ln -s ../isfile i/Lln/sub; t 1 i/Lln o/D                        # kind follows the link: a file, want o/D/sub a file
@@ -200,11 +249,12 @@ same() {  # same <iface> <target>: iface-check and running the file directly mus
 }
 same kernel-demo o/K; same kernel-demo o/Kbad; same proc-demo o/K/procs/a; same proc-demo o/K
 same agent-src-demo o/S; same agent-src-demo o/K; same kernel-ns o/K
-echo "## the same file without x: rule 2 with its #! line, same answers"
+echo "## the same file without x: a description; with --with=schema-check, rule 2, same answers"
 cp "$MOD/proc-demo" i/proc-demo-r; chmod 644 i/proc-demo-r
 for f in kernel-demo kernel-ns; do sed "s|\"proc-demo\"|\"$MOD/proc-demo\"|; s|\"kernel-demo\"|\"$MOD/kernel-demo\"|" "$MOD/$f" > i/$f-r; done
-t 0 i/proc-demo-r o/K/procs/a; t 1 i/proc-demo-r o/K; t 0 i/kernel-demo-r o/K; t 1 i/kernel-demo-r o/Kbad
-t 0 --with="$PY/schema-check" i/proc-demo-r o/K/procs/a
+SC=--with=$PY/schema-check
+t 2 i/proc-demo-r o/K/procs/a
+t 0 "$SC" i/proc-demo-r o/K/procs/a; t 1 "$SC" i/proc-demo-r o/K; t 0 "$SC" i/kernel-demo-r o/K; t 1 "$SC" i/kernel-demo-r o/Kbad
 echo "## a folder interface whose leaves are those files"
 mkdir -p i/KF/procs/a/.aos; ln -s "$MOD/proc-demo" i/KF/procs/a/.aos/.iface   # entry: a link to the proc-demo file
 ln -s /usr/bin/true i/KF/exec; ln -s /usr/bin/true i/KF/procs_ctl

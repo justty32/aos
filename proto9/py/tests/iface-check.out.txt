@@ -26,30 +26,43 @@ $ iface-check --run=no i/isdir o/D
   -> 2
 ## executable, but the system says it is not a program: on to rule 2
 $ iface-check i/xtext o/D
-  iface-check: i/xtext: readable, but no program for rule 2 (no #! line, no --with)
+  iface-check: i/xtext: executable, but the system says it is not a program, so it is a description (give --with=PROGRAM to judge it by rule 2)
   -> 2
 $ iface-check --with=i/prog2 i/xtext o/D
   -> 0
 
-# rule 2: a readable file -- PROGRAM A TARGET
-$ iface-check i/rdir o/D
-  -> 0
-$ iface-check i/rdir o/F
-  o/F: does not fit i/rdir (exit 1)
-  -> 1
+# rule 2: a readable file without x -- a description, unless --with: PROGRAM A TARGET
 $ iface-check i/text o/D
-  iface-check: i/text: readable, but no program for rule 2 (no #! line, no --with)
+  iface-check: i/text: readable but not executable, so it is a description (give --with=PROGRAM to judge it by rule 2)
+  -> 2
+$ iface-check i/rlog o/D
+  iface-check: i/rlog: readable but not executable, so it is a description (chmod +x it, or give --with=PROGRAM)
+  -> 2
+$ iface-check i/rlog o/nothing
+  iface-check: i/rlog: readable but not executable, so it is a description (chmod +x it, or give --with=PROGRAM)
+  -> 2
+  ok: the #! text was not run
+$ iface-check i/rdir o/F
+  iface-check: i/rdir: readable but not executable, so it is a description (chmod +x it, or give --with=PROGRAM)
   -> 2
 $ iface-check --with=i/prog2 i/text o/D
   -> 0
 $ iface-check --with=i/prog2 i/text o/F
   o/F: does not fit i/text (exit 1)
   -> 1
+$ iface-check --with=/bin/sh i/rdir o/D
+  -> 0
+$ iface-check --with=/bin/sh i/rdir o/F
+  o/F: does not fit i/rdir (exit 1)
+  -> 1
 $ iface-check --with=/no/such/program i/text o/D
   iface-check: --with=/no/such/program: cannot run: No such file or directory
   -> 2
 $ iface-check --run=no i/rdir o/D
-  iface-check: i/rdir: rule 2 runs a program, and --run=no
+  iface-check: i/rdir: readable but not executable, so it is a description (chmod +x it, or give --with=PROGRAM)
+  -> 2
+$ iface-check --run=no --with=/bin/sh i/rdir o/D
+  iface-check: i/rdir: rule 2 runs --with, and --run=no
   -> 2
 
 # rule 3: writable only -- append "TARGET RESULT" to A, wait for one line at RESULT (0 fits)
@@ -159,8 +172,10 @@ $ iface-check i/Eb6 o/D
   -> 2
 ## A/.aosm and A/.aos/.meta are reserved names (2026-12-06): there or not, file or folder, nothing changes
 $ iface-check i/Emf o/D
+  iface-check: warning: i/Emf/.aosm: not JSON (Expecting value); a .aosm is only read and listed, nothing changes
   -> 0
 $ iface-check i/Emf o/F
+  iface-check: warning: i/Emf/.aosm: not JSON (Expecting value); a .aosm is only read and listed, nothing changes
   o/F: does not fit i/Emf/.aos/.iface (exit 1)
   -> 1
 $ iface-check i/Etf o/D
@@ -169,8 +184,10 @@ $ iface-check i/Etf o/F
   o/F: does not fit i/Etf/.aos/.iface (exit 1)
   -> 1
 $ iface-check i/Emd o/D
+  iface-check: warning: i/Emd/.aosm: not a regular file; a .aosm is only read and listed, nothing changes
   -> 0
 $ iface-check i/Emd o/F
+  iface-check: warning: i/Emd/.aosm: not a regular file; a .aosm is only read and listed, nothing changes
   o/F: does not fit i/Emd/.aos/.iface (exit 1)
   -> 1
 $ iface-check i/Etd o/D
@@ -193,8 +210,6 @@ $ iface-check i/Ef2 o/D
 
 # rule 5: a folder without an entry -- compare the layout, then judge each node
 $ iface-check i/L o/D
-  iface-check: warning: i/L/f: readable, but no program for rule 2 (no #! line, no --with), counted as fits
-  iface-check: warning: i/L/sub/g: readable, but no program for rule 2 (no #! line, no --with), counted as fits
   -> 0
 $ iface-check i/Lm o/D
   o/D/gone: missing
@@ -216,7 +231,6 @@ $ iface-check i/Le o/nothing
   -> 1
 ## .aos: A's own is not layout; A/.aos/.aos/x stands for TARGET/.aos/x
 $ iface-check i/La o/D
-  iface-check: warning: i/La/.aos/.aos/x: readable, but no program for rule 2 (no #! line, no --with), counted as fits
   -> 0
 $ iface-check i/La o/D
   o/D/.aos/y: missing
@@ -226,8 +240,34 @@ $ iface-check i/Ln o/D
   o/D/sub/g: does not fit i/Ln/sub/g (exit 3)
   -> 1
   ok: each executable node ran once with its own target node
+## a readable leaf without x is a description: counts as fits, silently, never run -- even with a #! line
 $ iface-check i/Lr o/D
-  iface-check: warning: i/Lr/f: readable, but no program for rule 2 (no #! line, no --with), counted as fits
+  -> 0
+$ iface-check i/Lr2 o/D
+  -> 0
+  ok: none of the #! texts ran
+$ iface-check i/Lr2 o/F
+  o/F: is a file, want a folder
+  -> 1
+$ iface-check i/Lr3 o/D
+  iface-check: warning: i/Lr3/f: executable, but the system says it is not a program; read as a description, counted as fits
+  -> 0
+## --with: then every readable leaf without x runs as  PROGRAM LEAF TARGET-NODE
+$ iface-check --with=/bin/sh i/Lr2 o/D
+  o/D/no: does not fit i/Lr2/no (exit 1)
+  -> 1
+  ok: both #! texts ran with their target nodes
+$ iface-check --with=/bin/sh i/Lr2 o/D
+  -> 0
+$ iface-check --with=i/prog2 i/Lr o/D
+  o/D/f: does not fit i/Lr/f (exit 1)
+  -> 1
+$ iface-check --with=/bin/false i/Lr4 o/D
+  -> 0
+  ok: the executable leaf ran itself
+$ iface-check --run=no --with=/bin/sh i/Lr2 o/D
+  iface-check: warning: i/Lr2/f: skipped (rule 2 runs --with, --run=no), counted as fits
+  iface-check: warning: i/Lr2/sub/g: skipped (rule 2 runs --with, --run=no), counted as fits
   -> 0
 $ iface-check --wait=1 i/Lw o/D
   iface-check: i/Lw/f: no answer at tmp/iface-check-XXXXXXXX/result within 1s
@@ -274,23 +314,126 @@ $ iface-check i/Lb5 o/D
   -> 2
 ## a .aosm anywhere in A is not a requirement (2026-12-06): TARGET need not have it; it is never run or walked into
 $ iface-check i/Lmf o/D
+  iface-check: warning: i/Lmf/.aosm: not JSON (Expecting value); a .aosm is only read and listed, nothing changes
   -> 0
 $ iface-check i/Lmf o/Mf
+  iface-check: warning: i/Lmf/.aosm: not JSON (Expecting value); a .aosm is only read and listed, nothing changes
   -> 0
 $ iface-check i/Lmf o/Md
+  iface-check: warning: i/Lmf/.aosm: not JSON (Expecting value); a .aosm is only read and listed, nothing changes
   -> 0
 $ iface-check i/Lmf o/F
+  iface-check: warning: i/Lmf/.aosm: not JSON (Expecting value); a .aosm is only read and listed, nothing changes
   o/F: is a file, want a folder
   -> 1
   ok: the executable .aosm was not run
 $ iface-check i/Lmd o/D
+  iface-check: warning: i/Lmd/.aosm: not a regular file; a .aosm is only read and listed, nothing changes
   -> 0
 $ iface-check i/Lmd o/Mf
+  iface-check: warning: i/Lmd/.aosm: not a regular file; a .aosm is only read and listed, nothing changes
   -> 0
 $ iface-check i/Lms o/D
+  iface-check: warning: i/Lms/sub/.aosm: not JSON (Expecting value); a .aosm is only read and listed, nothing changes
   -> 0
 $ iface-check i/Lms o/D
+  iface-check: warning: i/Lms/sub/.aosm: not JSON (Expecting value); a .aosm is only read and listed, nothing changes
   o/D/gone: missing
+  -> 1
+## .aosm is read first, as a JSON object (2026-12-06 "A.description"); it changes no answer, a bad one is a warning
+$ iface-check i/Ma o/D
+  -> 0
+$ iface-check i/Ma o/F
+  o/F: is a file, want a folder
+  -> 1
+$ iface-check i/Mb o/D
+  iface-check: warning: i/Mb/.aosm: not JSON (Expecting value); a .aosm is only read and listed, nothing changes
+  o/D/sub: is a folder, want a file
+  -> 1
+$ iface-check i/Mb o/D
+  iface-check: warning: i/Mb/.aosm: not JSON (Expecting value); a .aosm is only read and listed, nothing changes
+  -> 0
+$ iface-check i/Mb o/D
+  iface-check: warning: i/Mb/.aosm: not a JSON object; a .aosm is only read and listed, nothing changes
+  o/D/sub: is a folder, want a file
+  -> 1
+$ iface-check i/Mb o/D
+  iface-check: warning: i/Mb/.aosm: not a JSON object; a .aosm is only read and listed, nothing changes
+  -> 0
+$ iface-check i/Mb o/D
+  iface-check: warning: i/Mb/.aosm: "description" is not a string; a .aosm is only read and listed, nothing changes
+  o/D/sub: is a folder, want a file
+  -> 1
+$ iface-check i/Mb o/D
+  iface-check: warning: i/Mb/.aosm: "description" is not a string; a .aosm is only read and listed, nothing changes
+  -> 0
+$ iface-check i/Mb o/D
+  iface-check: warning: i/Mb/.aosm: not JSON (Expecting value); a .aosm is only read and listed, nothing changes
+  o/D/sub: is a folder, want a file
+  -> 1
+$ iface-check i/Mb o/D
+  iface-check: warning: i/Mb/.aosm: not JSON (Expecting value); a .aosm is only read and listed, nothing changes
+  -> 0
+$ iface-check i/Mb o/D
+  iface-check: warning: i/Mb/.aosm: not UTF-8; a .aosm is only read and listed, nothing changes
+  -> 0
+$ iface-check i/Mb o/D
+  iface-check: warning: i/Mb/.aosm: not a regular file; a .aosm is only read and listed, nothing changes
+  -> 0
+$ iface-check i/Mc o/D
+  iface-check: warning: i/Mc/.aosm: not JSON (Expecting value); a .aosm is only read and listed, nothing changes
+  -> 0
+$ iface-check i/Mc o/F
+  iface-check: warning: i/Mc/.aosm: not JSON (Expecting value); a .aosm is only read and listed, nothing changes
+  o/F: does not fit i/Mc/.aos/.iface (exit 1)
+  -> 1
+$ iface-check i/Md o/D
+  iface-check: warning: i/Md/sub/.aosm: not JSON (Expecting property name enclosed in double quotes); a .aosm is only read and listed, nothing changes
+  -> 0
+$ iface-check --run=no i/Mb o/D
+  iface-check: warning: i/Mb/.aosm: not a regular file; a .aosm is only read and listed, nothing changes
+  -> 0
+## .aosme: TARGET's folder must have a .aosm (2026-12-06 "D"); .aosme itself is not layout, never read or run
+$ iface-check i/Ye o/Y
+  -> 0
+$ iface-check i/Ye o/Yd
+  -> 0
+$ iface-check i/Ye o/D
+  o/D/.aosm: missing (i/Ye/.aosme asks for it)
+  -> 1
+$ iface-check i/Ye o/Yl2
+  o/Yl2/.aosm: missing (i/Ye/.aosme asks for it)
+  -> 1
+  ok: the executable .aosme was not run
+$ iface-check i/Ye2 o/Y
+  -> 0
+$ iface-check i/Ye2 o/D
+  o/D/.aosm: missing (i/Ye2/.aosme asks for it)
+  -> 1
+$ iface-check i/Ys o/Y
+  o/Y/sub/.aosm: missing (i/Ys/sub/.aosme asks for it)
+  -> 1
+$ iface-check i/Ys o/Y
+  -> 0
+$ iface-check i/Ys o/D
+  o/D/sub/.aosm: missing (i/Ys/sub/.aosme asks for it)
+  -> 1
+$ iface-check i/Ye o/F
+  o/F: is a file, want a folder
+  -> 1
+$ iface-check i/Yx o/D
+  -> 0
+$ iface-check i/Yy o/D
+  -> 0
+$ iface-check i/Yz o/D
+  o/D/.aos/.aosm: missing (i/Yz/.aos/.aos/.aosme asks for it)
+  -> 1
+$ iface-check i/Yz o/D
+  -> 0
+$ iface-check --run=no i/Ye o/Y
+  -> 0
+$ iface-check --run=no i/Ye o/D
+  o/D/.aosm: missing (i/Ye/.aosme asks for it)
   -> 1
 ## links, loops, unreadable folders, A missing
 $ iface-check i/Lln o/D
@@ -308,6 +451,7 @@ $ iface-check i/Ld o/D
   o/D/dead: missing
   -> 1
 $ iface-check i/Lu o/D
+  iface-check: warning: i/Lu/sub/.aosm: Permission denied; a .aosm is only read and listed, nothing changes
   iface-check: i/Lu/sub/.aos: Permission denied
   -> 2
 $ iface-check i/no-such o/D
@@ -358,23 +502,24 @@ $ iface-check MOD/kernel-ns o/K
   o/K/ns: missing
   o/K: does not fit MOD/kernel-ns (exit 1)
   -> 1
-## the same file without x: rule 2 with its #! line, same answers
+## the same file without x: a description; with --with=schema-check, rule 2, same answers
 $ iface-check i/proc-demo-r o/K/procs/a
+  iface-check: i/proc-demo-r: readable but not executable, so it is a description (chmod +x it, or give --with=PROGRAM)
+  -> 2
+$ iface-check --with=schema-check i/proc-demo-r o/K/procs/a
   -> 0
-$ iface-check i/proc-demo-r o/K
+$ iface-check --with=schema-check i/proc-demo-r o/K
   o/K/.aos: missing
   o/K: does not fit i/proc-demo-r (exit 1)
   -> 1
-$ iface-check i/kernel-demo-r o/K
+$ iface-check --with=schema-check i/kernel-demo-r o/K
   -> 0
-$ iface-check i/kernel-demo-r o/Kbad
+$ iface-check --with=schema-check i/kernel-demo-r o/Kbad
   o/Kbad/exec: mode is -rw-r--r--, want aaaxaaaaaa
   o/Kbad/procs/junk: is a file, want a folder
   o/Kbad/procs_ctl: missing
   o/Kbad: does not fit i/kernel-demo-r (exit 1)
   -> 1
-$ iface-check --with=schema-check i/proc-demo-r o/K/procs/a
-  -> 0
 ## a folder interface whose leaves are those files
 $ iface-check i/KF o/K
   -> 0
@@ -400,4 +545,4 @@ $ iface-check --run=maybe i/isdir o/D
   iface-check: unknown flag --run=maybe (usage: iface-check [--run=no] [--wait=SECONDS] [--with=PROGRAM] A TARGET)
   -> 2
 
-149 as wanted, 0 not
+198 as wanted, 0 not

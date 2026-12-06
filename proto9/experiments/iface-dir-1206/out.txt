@@ -251,7 +251,7 @@ $ iface-check --run=no demo/kernel-like obj/K
   -> 0 ok
 ## the live kernel R itself as the interface, against itself, with --run=no: layout only, nothing started
 $ iface-check --run=no R R
-    (5 nodes skipped with a warning; R/procs before: alice good-proc sleep ; after: alice good-proc sleep )
+    (4 nodes skipped with a warning; R/procs before: alice good-proc sleep ; after: alice good-proc sleep )
   -> 0 ok
 
 # folder interface and interface file disagree (4):

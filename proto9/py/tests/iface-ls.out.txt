@@ -1,0 +1,183 @@
+# a mixed tree: every kind of node
+$ iface-ls i/M
+  interface i/M, against a target T:
+  .            folder    rule 5: every member below must be in T, same kind; then each node is judged
+  .aosm        aosm      not layout; description: "a mixed demo, \"quoted\"\nsecond line"; other keys, kept as they are: by, rules
+  .aosme       aosme     T/.aosm must be there (file or folder); not layout, never read or run
+  .aos/        skip      A's own .aos: not layout
+  .aos/.meta   skip      reserved, not read
+  .aos/.aos/   folder    T/.aos must be a folder; its members below
+  .aos/.aos/x  text      T/.aos/x must be a file; a description, never run: no x bit; counted as fitting (chmod +x to make it a checker)
+  ent/         entry     T/ent must be a folder; WILL BE RUN: ent/.exec T/ent -- entry .exec (after .aos/.iface, .aos/.exec, .iface: not there); nothing else in it counts
+  ent/.aosm    aosm      not layout; description: (none)
+  ent/.aosme   skip      .aosme ignored: this folder has an entry
+  fifo         write     T/fifo must be a file; WILL BE WRITTEN: rule 3 appends "T/fifo RESULT" and waits
+  none         none      T/none must be a file; no rule applies (not executable, not a readable file, not writable): counted as fitting, with a warning
+  notes.md     text      T/notes.md must be a file; a description, never run: no x bit; counted as fitting (chmod +x to make it a checker)
+  run          check     T/run must be a file; WILL BE RUN: run T/run (executable: a checker, rule 1)
+  sh-text      text      T/sh-text must be a file; a description, never run: no x bit (it starts with #!, but without x that does not count); counted as fitting (chmod +x to make it a checker)
+  sub/         folder    T/sub must be a folder; its members below
+  sub/.aosm    AOSM-BAD  not JSON (Expecting value) (iface-check only warns; nothing changes)
+  sub/.aosme   aosme     T/sub/.aosm must be there (file or folder); not layout, never read or run
+  sub/leaf     text      T/sub/leaf must be a file; a description, never run: no x bit; counted as fitting (chmod +x to make it a checker)
+  xtext        check     T/xtext must be a file; WILL BE RUN: xtext T/xtext (executable: a checker, rule 1); no #! line, not a binary: if the system will not run it, it is then read as a description
+  -> 0
+  ok: nothing ran
+$ iface-ls --with=/bin/sh i/M
+  interface i/M, against a target T:
+  .            folder    rule 5: every member below must be in T, same kind; then each node is judged
+  .aosm        aosm      not layout; description: "a mixed demo, \"quoted\"\nsecond line"; other keys, kept as they are: by, rules
+  .aosme       aosme     T/.aosm must be there (file or folder); not layout, never read or run
+  .aos/        skip      A's own .aos: not layout
+  .aos/.meta   skip      reserved, not read
+  .aos/.aos/   folder    T/.aos must be a folder; its members below
+  .aos/.aos/x  rule2     T/.aos/x must be a file; WILL BE RUN: /bin/sh .aos/.aos/x T/.aos/x (not executable, --with given: rule 2)
+  ent/         entry     T/ent must be a folder; WILL BE RUN: ent/.exec T/ent -- entry .exec (after .aos/.iface, .aos/.exec, .iface: not there); nothing else in it counts
+  ent/.aosm    aosm      not layout; description: (none)
+  ent/.aosme   skip      .aosme ignored: this folder has an entry
+  fifo         write     T/fifo must be a file; WILL BE WRITTEN: rule 3 appends "T/fifo RESULT" and waits
+  none         none      T/none must be a file; no rule applies (not executable, not a readable file, not writable): counted as fitting, with a warning
+  notes.md     rule2     T/notes.md must be a file; WILL BE RUN: /bin/sh notes.md T/notes.md (not executable, --with given: rule 2)
+  run          check     T/run must be a file; WILL BE RUN: run T/run (executable: a checker, rule 1)
+  sh-text      rule2     T/sh-text must be a file; WILL BE RUN: /bin/sh sh-text T/sh-text (not executable, --with given: rule 2)
+  sub/         folder    T/sub must be a folder; its members below
+  sub/.aosm    AOSM-BAD  not JSON (Expecting value) (iface-check only warns; nothing changes)
+  sub/.aosme   aosme     T/sub/.aosm must be there (file or folder); not layout, never read or run
+  sub/leaf     rule2     T/sub/leaf must be a file; WILL BE RUN: /bin/sh sub/leaf T/sub/leaf (not executable, --with given: rule 2)
+  xtext        check     T/xtext must be a file; WILL BE RUN: xtext T/xtext (executable: a checker, rule 1); no #! line, not a binary: if the system will not run it, it is then read as a description
+  -> 0
+  ok: still nothing ran
+
+# what iface-ls says is what iface-check does
+$ iface-ls i/C
+  interface i/C, against a target T:
+  .         folder    rule 5: every member below must be in T, same kind; then each node is judged
+  ent/      entry     T/ent must be a folder; WILL BE RUN: ent/.iface T/ent -- entry .iface (after .aos/.iface, .aos/.exec: not there); nothing else in it counts
+  run       check     T/run must be a file; WILL BE RUN: run T/run (executable: a checker, rule 1)
+  sub/      folder    T/sub must be a folder; its members below
+  sub/desc  text      T/sub/desc must be a file; a description, never run: no x bit (it starts with #!, but without x that does not count); counted as fitting (chmod +x to make it a checker)
+  sub/run2  check     T/sub/run2 must be a file; WILL BE RUN: sub/run2 T/sub/run2 (executable: a checker, rule 1)
+  -> 0
+  listed as run: ent/ run sub/run2 
+  iface-check ran: ent/ run sub/run2 
+  ok: the same nodes
+  ok: the #! description was not run by iface-check
+  ok: with --with, iface-check ran it, as iface-ls --with lists
+
+# places written wrong: WRONG, exit 2, the rest still listed
+$ iface-ls i/B
+  interface i/B, against a target T:
+  .        folder    rule 5: every member below must be in T, same kind; then each node is judged
+  bad/     WRONG     i/B/bad/.iface: an entry must be an executable file
+  dead     WRONG     i/B/dead: broken link
+  dotaos/  WRONG     i/B/dotaos/.aos: must be a folder
+  loop/    folder    T/loop must be a folder; its members below
+  loop/up  WRONG     i/B/loop/up: link loop (a folder inside itself)
+  ok/      entry     T/ok must be a folder; WILL BE RUN: ok/.aos/.exec T/ok -- entry .aos/.exec (after .aos/.iface: not there); nothing else in it counts
+  zz       text      T/zz must be a file; a description, never run: no x bit; counted as fitting (chmod +x to make it a checker)
+  -> 2
+$ iface-ls i/B2
+  interface i/B2, against a target T:
+  .  WRONG     i/B2/.aos/.iface: an entry must be an executable file
+  -> 2
+$ iface-ls i/B3
+  interface i/B3, against a target T:
+  .  WRONG     i/B3/.aos: must be a folder
+  -> 2
+$ iface-ls i/B4
+  interface i/B4, against a target T:
+  .  entry     WILL BE RUN: .aos/.iface T -- entry .aos/.iface (the first name looked for); nothing else in it counts; no #! line, not a binary: if the system will not run it, 2
+  -> 0
+
+# A is a file
+$ iface-ls i/f-run
+  interface i/f-run, against a target T:
+  .  check     WILL BE RUN: A T (executable: a checker, rule 1)
+  -> 0
+$ iface-ls i/f-text
+  interface i/f-text, against a target T:
+  .  text      a description, never run: no x bit; iface-check A T answers 2 without --with (chmod +x to make it a checker)
+  -> 0
+$ iface-ls i/f-sh
+  interface i/f-sh, against a target T:
+  .  text      a description, never run: no x bit (it starts with #!, but without x that does not count); iface-check A T answers 2 without --with (chmod +x to make it a checker)
+  -> 0
+$ iface-ls --with=/bin/sh i/f-sh
+  interface i/f-sh, against a target T:
+  .  rule2     WILL BE RUN: /bin/sh A T (not executable, --with given: rule 2)
+  -> 0
+$ iface-ls i/M/xtext
+  interface i/M/xtext, against a target T:
+  .  check     WILL BE RUN: A T (executable: a checker, rule 1); no #! line, not a binary: if the system will not run it, iface-check answers 2 unless --with
+  -> 0
+$ iface-ls i/M/fifo
+  interface i/M/fifo, against a target T:
+  .  write     WILL BE WRITTEN: rule 3 appends "T RESULT" and waits
+  -> 0
+  ok: nothing ran
+
+# the iface-dir-1206 demo
+$ iface-ls DIR/iface/proc-demo
+  interface DIR/iface/proc-demo, against a target T:
+  .                     folder    rule 5: every member below must be in T, same kind; then each node is judged
+  .aos/                 skip      A's own .aos: not layout
+  .aos/.aos/            folder    T/.aos must be a folder; its members below
+  .aos/.aos/proc/       folder    T/.aos/proc must be a folder; its members below
+  .aos/.aos/proc/.aos/  skip      A's own .aos: not layout
+  -> 0
+$ iface-ls DIR/iface/proc-test
+  interface DIR/iface/proc-test, against a target T:
+  .                     folder    rule 5: every member below must be in T, same kind; then each node is judged
+  .aos/                 skip      A's own .aos: not layout
+  .aos/.aos/            folder    T/.aos must be a folder; its members below
+  .aos/.aos/proc/       folder    T/.aos/proc must be a folder; its members below
+  .aos/.aos/proc/.aos/  skip      A's own .aos: not layout
+  ctl                   check     T/ctl must be a file; WILL BE RUN: ctl T/ctl (executable: a checker, rule 1)
+  state                 check     T/state must be a file; WILL BE RUN: state T/state (executable: a checker, rule 1)
+  -> 0
+$ iface-ls DIR/iface/kernel-demo
+  interface DIR/iface/kernel-demo, against a target T:
+  .          folder    rule 5: every member below must be in T, same kind; then each node is judged
+  exec       check     T/exec must be a file; WILL BE RUN: exec T/exec (executable: a checker, rule 1)
+  procs/     entry     T/procs must be a folder; WILL BE RUN: procs/.aos/.iface T/procs -- entry .aos/.iface (the first name looked for); nothing else in it counts
+  procs_ctl  check     T/procs_ctl must be a file; WILL BE RUN: procs_ctl T/procs_ctl (executable: a checker, rule 1)
+  -> 0
+$ iface-ls DIR/iface/agent-src-demo
+  interface DIR/iface/agent-src-demo, against a target T:
+  .  entry     WILL BE RUN: .aos/.iface T -- entry .aos/.iface (the first name looked for); nothing else in it counts
+  -> 0
+$ iface-ls DIR/iface/agent-src-layout
+  interface DIR/iface/agent-src-layout, against a target T:
+  .                folder    rule 5: every member below must be in T, same kind; then each node is judged
+  .aos/            skip      A's own .aos: not layout
+  .aos/.aos/       folder    T/.aos must be a folder; its members below
+  .aos/.aos/.aos/  skip      A's own .aos: not layout
+  llm              check     T/llm must be a file; WILL BE RUN: llm T/llm (executable: a checker, rule 1)
+  tools/           folder    T/tools must be a folder; its members below
+  tools/.aos/      skip      A's own .aos: not layout
+  -> 0
+$ iface-ls DIR/demo/prog
+  interface DIR/demo/prog, against a target T:
+  .  entry     WILL BE RUN: .aos/.exec T -- entry .aos/.exec (after .aos/.iface: not there); nothing else in it counts
+  -> 0
+$ iface-ls DIR/demo/kernel-like
+  interface DIR/demo/kernel-like, against a target T:
+  .     folder    rule 5: every member below must be in T, same kind; then each node is judged
+  exec  check     T/exec must be a file; WILL BE RUN: exec T/exec (executable: a checker, rule 1)
+  -> 0
+
+# bad usage (want 2)
+$ iface-ls 
+  iface-ls: want A (usage: iface-ls [--with=PROGRAM] A)
+  -> 2
+$ iface-ls i/M i/C
+  iface-ls: want A (usage: iface-ls [--with=PROGRAM] A)
+  -> 2
+$ iface-ls --frob i/M
+  iface-ls: unknown flag --frob (usage: iface-ls [--with=PROGRAM] A)
+  -> 2
+$ iface-ls i/no-such
+  iface-ls: i/no-such: no such interface
+  -> 2
+
+30 as wanted, 0 not
