@@ -309,3 +309,16 @@ iface/
 - 一行照空白切、不做引號。
 
 沒做的：沒改任何程式與規格條文；沒去網路上找現成的做法（Plan 9 的 ctl 檔、Erlang 信箱兩家已在 Argon、Neon 的報告裡談過，這裡只用它們的結論）；日索引沒加這一份。
+
+---
+
+## 使用者回覆（12-06 22:5x，讀完本報告後，逐字）
+
+「Hmmm，不如說，可以來一個v0.0.8，就說這些形式都可以，也就是X kernel xxx <target>, X/kernel/xxx <target>, X/kernel/some/xxx <target>，並且說明他們可以互轉，並提供mapping和相關的說明檔案所在位置。比如有一個固定的X kernel meta或X/kernel/meta，先取前者，取不到再取後者，然後同樣是x > .sock > .in/.out。然後在這個meta裏面說明那個some是啥，以及各種mapping，各種子指令的實現方式。先這樣，記錄下來然後push吧，我要去睡覺了」
+
+頂層整理（尚未裁六題，這是新的方向，先記下）：
+- 開一個 **kernel 規範 v0.0.8**：三種形式都合規——`X kernel xxx <target>`、`X/kernel/xxx <target>`、`X/kernel/some/xxx <target>`——並說明它們可以互轉。
+- 有一個固定的 **meta**：`X kernel meta` 或 `X/kernel/meta`，先取前者，取不到再取後者。
+- 通道優先序同樣是：直接執行（x）> `.sock` > `.in`/`.out`。
+- meta 裡說明 `some` 是什麼、各種 mapping、各子指令的實現方式。
+- 本報告的六題快答暫不追問，等他下次接著談。

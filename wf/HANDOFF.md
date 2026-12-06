@@ -28,4 +28,6 @@
 
 **等使用者裁（下一步就是這個）**：題單頁「今晚待裁」https://claude.ai/artifact/RMJ35sgQaJV8HWSjwEhe8Z（`proto9/docs/pages/decide-1206/`，`3c14b0244`）——12 題：A1～A6 介面設計（Lua 視角三份報告合併：`aos樹即lua-1206.md`、`-argon-`、`-neon-`；Neon 挖到的真洞：規則 5 先比檔/夾，腳本檔驗不了資料夾）、B1～B5 四合一安全（金鑰、往上爬、環、run=shell、掛進來的說明）、C1 `agent-running/tools/.aosm` 刪不刪。他會貼回一行「A1甲 …」；A3 的推薦與 B2 丙是做頁的 agent 自己加的，要提醒。頁面沒在真瀏覽器看過。進度檔 `proto9-iface-v01` 已記。
 
+**12-06 22:5x 追加（使用者睡前）**：Fable 讀他新寫的 kernel/proc 規範（`proto9/user-advice/20261206-aos規範.md`）出報告 `proto8/thinking/2026-12/06/kernel-proc規範-fable-1206.md`（`6e82a7776`，六題快答）。他讀完沒裁六題，改提新方向：kernel 規範 v0.0.8——`X kernel xxx`、`X/kernel/xxx`、`X/kernel/some/xxx` 三形式皆可且可互轉；固定 meta（先 `X kernel meta`、後 `X/kernel/meta`；通道 x > .sock > .in/.out），meta 裡寫 some 是啥、mapping、各子指令實現方式。原話記在報告檔尾。下次接著談，未派工。
+
 **還開著（承前）**：頂層規範五題等 v0.2；新 fsm agent 要不要取代 `py/agent`；`ctl_split` 測試偶爾失敗；請公司做的五項（見 `17b5e67b9` 的 HANDOFF）。
