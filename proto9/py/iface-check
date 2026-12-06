@@ -19,8 +19,10 @@ Takes the first rule that applies to A; that rule decides (a checker's non-zero 
      entry must be a folder in TARGET too, then only its entry runs; its insides are not compared). A description
      leaf counts as fitting, silently; a node no rule applies to counts as fitting with a stderr warning.
   In every interface folder: .aosm is read first, as a JSON object ("description": a string; other keys kept); it
-  changes no answer, a bad one is a stderr warning. A .aosme (file or folder, never read) in a folder compared by
-  layout means TARGET's folder must have a .aosm. .aosm, .aosme and A/.aos/.meta are not layout, never run.
+  changes no answer, a bad one is a stderr warning. .aosm and A/.aos/.meta are not layout, never run.
+  Escapes: a reserved name plus i is an ordinary node for that name in TARGET -- .aosmi for TARGET/.aosm, .aosi for
+  TARGET/.aos, .ifacei, .execi; in A's own .aos: .aos/.metai for TARGET/.aos/.meta, .aos/.ifacei, .aos/.execi.
+  One more i, one more level: .aosmii stands for TARGET/.aosmi.
 Exit: 0 fits; 1 does not (stdout: "path: reason" lines; checkers' own output goes through as it is);
       2 cannot tell, A is written wrong, or bad usage (stderr: "iface-check: reason").
   --run=no        run nothing, write nothing: compare layouts only. Nodes that need running are skipped (stderr
@@ -32,8 +34,8 @@ Exit: 0 fits; 1 does not (stdout: "path: reason" lines; checkers' own output goe
 import errno, os, shutil, stat, subprocess, sys, tempfile, time
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-from iface_lib import (FIT, NOFIT, CANT, AOSM, MISSING, WANT_DIR, WANT_FILE, Broken, pathify, kind,   # noqa: E402
-                       a_stat, read_aosm, entry, asks_aosm, members, read_as, has_shebang)
+from iface_lib import (FIT, NOFIT, CANT, MISSING, WANT_DIR, WANT_FILE, Broken, pathify, kind,   # noqa: E402
+                       a_stat, read_aosm, entry, members, read_as, has_shebang)
 
 PROG = "iface-check"
 
@@ -168,8 +170,6 @@ def judge_entry(e, target, top):
 # ---- rule 5: a folder without an entry ------------------------------------------------------------------------
 def walk(f, b, seen, nodes, bad):
     """Compare the layout under F with b (None: b is not a folder, only check F); list the nodes to judge after."""
-    if b is not None and asks_aosm(f) and kind(os.path.join(b, AOSM)) is None:
-        bad.append("%s: %s (%s/.aosme asks for it)" % (os.path.join(b, AOSM), MISSING, f))
     for a, name in members(f):
         st = a_stat(a)
         if st is None: raise Broken("%s: went away while reading" % a)

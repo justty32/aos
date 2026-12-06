@@ -393,47 +393,143 @@ $ iface-check i/Md o/D
 $ iface-check --run=no i/Mb o/D
   iface-check: warning: i/Mb/.aosm: not a regular file; a .aosm is only read and listed, nothing changes
   -> 0
-## .aosme: TARGET's folder must have a .aosm (2026-12-06 "D"); .aosme itself is not layout, never read or run
+## escapes (2026-12-06 evening): a reserved name plus i is an ordinary node for that name in TARGET -- .aosmi is TARGET/.aosm
 $ iface-check i/Ye o/Y
   -> 0
-$ iface-check i/Ye o/Yd
-  -> 0
 $ iface-check i/Ye o/D
-  o/D/.aosm: missing (i/Ye/.aosme asks for it)
+  o/D/.aosm: missing
+  -> 1
+$ iface-check i/Ye o/Yd
+  o/Yd/.aosm: is a folder, want a file
   -> 1
 $ iface-check i/Ye o/Yl2
-  o/Yl2/.aosm: missing (i/Ye/.aosme asks for it)
-  -> 1
-  ok: the executable .aosme was not run
-$ iface-check i/Ye2 o/Y
-  -> 0
-$ iface-check i/Ye2 o/D
-  o/D/.aosm: missing (i/Ye2/.aosme asks for it)
-  -> 1
-$ iface-check i/Ys o/Y
-  o/Y/sub/.aosm: missing (i/Ys/sub/.aosme asks for it)
-  -> 1
-$ iface-check i/Ys o/Y
-  -> 0
-$ iface-check i/Ys o/D
-  o/D/sub/.aosm: missing (i/Ys/sub/.aosme asks for it)
+  o/Yl2/.aosm: missing
   -> 1
 $ iface-check i/Ye o/F
   o/F: is a file, want a folder
   -> 1
+$ iface-check i/Yr o/Yd/sub
+  -> 0
+$ iface-check i/Yr o/Yj
+  o/Yj/.aosm: does not fit i/Yr/.aosmi (exit 1)
+  -> 1
+$ iface-check i/Yr o/D
+  o/D/.aosm: missing
+  -> 1
+  ok: the .aosmi checker ran with TARGET/.aosm
+$ iface-check i/Yf o/Yd
+  -> 0
+$ iface-check i/Yf o/Y
+  o/Y/.aosm: is a file, want a folder
+  -> 1
+$ iface-check i/Ys o/Y
+  o/Y/sub/.aosm: missing
+  -> 1
+$ iface-check i/Ys o/Y
+  -> 0
+$ iface-check i/Ys o/D
+  o/D/sub/.aosm: missing
+  -> 1
+$ iface-check i/Yo o/Y
+  o/Y/.aosme: missing
+  -> 1
+$ iface-check i/Yo o/Y
+  -> 0
 $ iface-check i/Yx o/D
   -> 0
 $ iface-check i/Yy o/D
   -> 0
-$ iface-check i/Yz o/D
-  o/D/.aos/.aosm: missing (i/Yz/.aos/.aos/.aosme asks for it)
-  -> 1
-$ iface-check i/Yz o/D
-  -> 0
 $ iface-check --run=no i/Ye o/Y
   -> 0
 $ iface-check --run=no i/Ye o/D
-  o/D/.aosm: missing (i/Ye/.aosme asks for it)
+  o/D/.aosm: missing
+  -> 1
+## .aosi is TARGET/.aos; .aos/.metai is TARGET/.aos/.meta; .ifacei, .execi (and in .aos) are TARGET's .iface, .exec
+$ iface-check i/Za o/D
+  -> 0
+$ iface-check i/Za o/Z
+  o/Z/.aos/x: missing
+  -> 1
+$ iface-check i/Zb o/Zf
+  -> 0
+$ iface-check i/Zb o/D
+  o/D/.aos: is a folder, want a file
+  -> 1
+$ iface-check i/Zc o/D
+  -> 0
+$ iface-check i/Zc o/Z
+  o/Z/.aos: does not fit i/Zc/.aosi/.exec (exit 1)
+  -> 1
+  ok: the .aosi entry ran with TARGET/.aos
+$ iface-check i/Zc o/Zf
+  o/Zf/.aos: is a file, want a folder
+  -> 1
+$ iface-check i/Zm o/Z
+  -> 0
+$ iface-check i/Zm o/D
+  o/D/.aos/.meta: missing
+  -> 1
+$ iface-check i/Zm2 o/Z
+  -> 0
+$ iface-check i/Zm2 o/D
+  o/D/.aos/.meta: missing
+  -> 1
+$ iface-check i/Zm3 o/Z
+  -> 0
+$ iface-check i/Zm3 o/D
+  o/D/.aos/.meta: missing
+  -> 1
+$ iface-check i/Ze o/Z
+  -> 0
+$ iface-check i/Ze o/D
+  o/D/.exec: missing
+  o/D/.iface: missing
+  -> 1
+  ok: A/.execi ran as a leaf, with TARGET/.exec
+$ iface-check i/Za2 o/Z
+  -> 0
+$ iface-check i/Za2 o/D
+  o/D/.aos/.exec: missing
+  o/D/.aos/.iface: missing
+  -> 1
+$ iface-check i/Za3 o/Z
+  -> 0
+$ iface-check i/Za3 o/D
+  o/D/.aos/.exec: missing
+  -> 1
+$ iface-check i/Zt o/Z
+  o/Z/.metai: missing
+  -> 1
+$ iface-check i/Zu o/D
+  -> 0
+$ iface-check --run=no i/Za2 o/Z
+  -> 0
+$ iface-check --run=no i/Zm o/D
+  o/D/.aos/.meta: missing
+  -> 1
+## one more i, one more level: .aosmii is TARGET/.aosmi, .execii is TARGET/.execi, .aos/.metaii is TARGET/.aos/.metai
+$ iface-check i/Zr o/Z
+  o/Z/.aos/.metai: missing
+  o/Z/.aosi: missing
+  o/Z/.aosmi: missing
+  o/Z/.execi: missing
+  -> 1
+$ iface-check i/Zr o/Zr
+  -> 0
+## .aosi and .aos stacked twice side by side: both are TARGET/.aos, each must fit
+$ iface-check i/Zw o/D
+  o/D/.aos/.meta: missing
+  -> 1
+$ iface-check i/Zw o/Z
+  o/Z/.aos/x: missing
+  -> 1
+$ iface-check i/Zw o/D
+  -> 0
+$ iface-check i/Zv o/D
+  o/D/.aos: is a folder, want a file
+  -> 1
+$ iface-check i/Zv o/Zf
+  o/Zf/.aos: is a file, want a folder
   -> 1
 ## links, loops, unreadable folders, A missing
 $ iface-check i/Lln o/D
@@ -545,4 +641,4 @@ $ iface-check --run=maybe i/isdir o/D
   iface-check: unknown flag --run=maybe (usage: iface-check [--run=no] [--wait=SECONDS] [--with=PROGRAM] A TARGET)
   -> 2
 
-198 as wanted, 0 not
+233 as wanted, 0 not

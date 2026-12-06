@@ -1,50 +1,64 @@
 # a mixed tree: every kind of node
 $ iface-ls i/M
   interface i/M, against a target T:
-  .            folder    rule 5: every member below must be in T, same kind; then each node is judged
-  .aosm        aosm      not layout; description: "a mixed demo, \"quoted\"\nsecond line"; other keys, kept as they are: by, rules
-  .aosme       aosme     T/.aosm must be there (file or folder); not layout, never read or run
-  .aos/        skip      A's own .aos: not layout
-  .aos/.meta   skip      reserved, not read
-  .aos/.aos/   folder    T/.aos must be a folder; its members below
-  .aos/.aos/x  text      T/.aos/x must be a file; a description, never run: no x bit; counted as fitting (chmod +x to make it a checker)
-  ent/         entry     T/ent must be a folder; WILL BE RUN: ent/.exec T/ent -- entry .exec (after .aos/.iface, .aos/.exec, .iface: not there); nothing else in it counts
-  ent/.aosm    aosm      not layout; description: (none)
-  ent/.aosme   skip      .aosme ignored: this folder has an entry
-  fifo         write     T/fifo must be a file; WILL BE WRITTEN: rule 3 appends "T/fifo RESULT" and waits
-  none         none      T/none must be a file; no rule applies (not executable, not a readable file, not writable): counted as fitting, with a warning
-  notes.md     text      T/notes.md must be a file; a description, never run: no x bit; counted as fitting (chmod +x to make it a checker)
-  run          check     T/run must be a file; WILL BE RUN: run T/run (executable: a checker, rule 1)
-  sh-text      text      T/sh-text must be a file; a description, never run: no x bit (it starts with #!, but without x that does not count); counted as fitting (chmod +x to make it a checker)
-  sub/         folder    T/sub must be a folder; its members below
-  sub/.aosm    AOSM-BAD  not JSON (Expecting value) (iface-check only warns; nothing changes)
-  sub/.aosme   aosme     T/sub/.aosm must be there (file or folder); not layout, never read or run
-  sub/leaf     text      T/sub/leaf must be a file; a description, never run: no x bit; counted as fitting (chmod +x to make it a checker)
-  xtext        check     T/xtext must be a file; WILL BE RUN: xtext T/xtext (executable: a checker, rule 1); no #! line, not a binary: if the system will not run it, it is then read as a description
+  .                folder    rule 5: every member below must be in T, same kind; then each node is judged
+  .aosm            aosm      not layout; description: "a mixed demo, \"quoted\"\nsecond line"; other keys, kept as they are: by, rules
+  .aos/            skip      A's own .aos: not layout
+  .aos/.meta       skip      reserved, not read
+  .aos/.aos/       folder    T/.aos must be a folder; its members below
+  .aos/.aos/x      text      T/.aos/x must be a file; a description, never run: no x bit; counted as fitting (chmod +x to make it a checker)
+  .aosi/           folder    escape for T/.aos; T/.aos must be a folder; its members below
+  .aosi/y          text      T/.aos/y must be a file; a description, never run: no x bit; counted as fitting (chmod +x to make it a checker)
+  .aos/.metai      text      escape for T/.aos/.meta; T/.aos/.meta must be a file; a description, never run: no x bit; counted as fitting (chmod +x to make it a checker)
+  .aosmi           text      escape for T/.aosm; T/.aosm must be a file; a description, never run: no x bit; counted as fitting (chmod +x to make it a checker)
+  .aosmii          text      escape for T/.aosmi; T/.aosmi must be a file; a description, never run: no x bit; counted as fitting (chmod +x to make it a checker)
+  .execi           check     escape for T/.exec; T/.exec must be a file; WILL BE RUN: .execi T/.exec (executable: a checker, rule 1)
+  .metai           text      T/.metai must be a file; a description, never run: no x bit; counted as fitting (chmod +x to make it a checker)
+  ent/             entry     T/ent must be a folder; WILL BE RUN: ent/.exec T/ent -- entry .exec (after .aos/.iface, .aos/.exec, .iface: not there); nothing else in it counts
+  ent/.aosm        aosm      not layout; description: (none)
+  ent/.aos/.metai  skip      ignored: this folder has an entry (elsewhere it would stand for T/ent/.aos/.meta)
+  ent/.aosmi       skip      ignored: this folder has an entry (elsewhere it would stand for T/ent/.aosm)
+  fifo             write     T/fifo must be a file; WILL BE WRITTEN: rule 3 appends "T/fifo RESULT" and waits
+  none             none      T/none must be a file; no rule applies (not executable, not a readable file, not writable): counted as fitting, with a warning
+  notes.md         text      T/notes.md must be a file; a description, never run: no x bit; counted as fitting (chmod +x to make it a checker)
+  run              check     T/run must be a file; WILL BE RUN: run T/run (executable: a checker, rule 1)
+  sh-text          text      T/sh-text must be a file; a description, never run: no x bit (it starts with #!, but without x that does not count); counted as fitting (chmod +x to make it a checker)
+  sub/             folder    T/sub must be a folder; its members below
+  sub/.aosm        AOSM-BAD  not JSON (Expecting value) (iface-check only warns; nothing changes)
+  sub/.aosmi       text      escape for T/sub/.aosm; T/sub/.aosm must be a file; a description, never run: no x bit; counted as fitting (chmod +x to make it a checker)
+  sub/leaf         text      T/sub/leaf must be a file; a description, never run: no x bit; counted as fitting (chmod +x to make it a checker)
+  xtext            check     T/xtext must be a file; WILL BE RUN: xtext T/xtext (executable: a checker, rule 1); no #! line, not a binary: if the system will not run it, it is then read as a description
   -> 0
   ok: nothing ran
 $ iface-ls --with=/bin/sh i/M
   interface i/M, against a target T:
-  .            folder    rule 5: every member below must be in T, same kind; then each node is judged
-  .aosm        aosm      not layout; description: "a mixed demo, \"quoted\"\nsecond line"; other keys, kept as they are: by, rules
-  .aosme       aosme     T/.aosm must be there (file or folder); not layout, never read or run
-  .aos/        skip      A's own .aos: not layout
-  .aos/.meta   skip      reserved, not read
-  .aos/.aos/   folder    T/.aos must be a folder; its members below
-  .aos/.aos/x  rule2     T/.aos/x must be a file; WILL BE RUN: /bin/sh .aos/.aos/x T/.aos/x (not executable, --with given: rule 2)
-  ent/         entry     T/ent must be a folder; WILL BE RUN: ent/.exec T/ent -- entry .exec (after .aos/.iface, .aos/.exec, .iface: not there); nothing else in it counts
-  ent/.aosm    aosm      not layout; description: (none)
-  ent/.aosme   skip      .aosme ignored: this folder has an entry
-  fifo         write     T/fifo must be a file; WILL BE WRITTEN: rule 3 appends "T/fifo RESULT" and waits
-  none         none      T/none must be a file; no rule applies (not executable, not a readable file, not writable): counted as fitting, with a warning
-  notes.md     rule2     T/notes.md must be a file; WILL BE RUN: /bin/sh notes.md T/notes.md (not executable, --with given: rule 2)
-  run          check     T/run must be a file; WILL BE RUN: run T/run (executable: a checker, rule 1)
-  sh-text      rule2     T/sh-text must be a file; WILL BE RUN: /bin/sh sh-text T/sh-text (not executable, --with given: rule 2)
-  sub/         folder    T/sub must be a folder; its members below
-  sub/.aosm    AOSM-BAD  not JSON (Expecting value) (iface-check only warns; nothing changes)
-  sub/.aosme   aosme     T/sub/.aosm must be there (file or folder); not layout, never read or run
-  sub/leaf     rule2     T/sub/leaf must be a file; WILL BE RUN: /bin/sh sub/leaf T/sub/leaf (not executable, --with given: rule 2)
-  xtext        check     T/xtext must be a file; WILL BE RUN: xtext T/xtext (executable: a checker, rule 1); no #! line, not a binary: if the system will not run it, it is then read as a description
+  .                folder    rule 5: every member below must be in T, same kind; then each node is judged
+  .aosm            aosm      not layout; description: "a mixed demo, \"quoted\"\nsecond line"; other keys, kept as they are: by, rules
+  .aos/            skip      A's own .aos: not layout
+  .aos/.meta       skip      reserved, not read
+  .aos/.aos/       folder    T/.aos must be a folder; its members below
+  .aos/.aos/x      rule2     T/.aos/x must be a file; WILL BE RUN: /bin/sh .aos/.aos/x T/.aos/x (not executable, --with given: rule 2)
+  .aosi/           folder    escape for T/.aos; T/.aos must be a folder; its members below
+  .aosi/y          rule2     T/.aos/y must be a file; WILL BE RUN: /bin/sh .aosi/y T/.aos/y (not executable, --with given: rule 2)
+  .aos/.metai      rule2     escape for T/.aos/.meta; T/.aos/.meta must be a file; WILL BE RUN: /bin/sh .aos/.metai T/.aos/.meta (not executable, --with given: rule 2)
+  .aosmi           rule2     escape for T/.aosm; T/.aosm must be a file; WILL BE RUN: /bin/sh .aosmi T/.aosm (not executable, --with given: rule 2)
+  .aosmii          rule2     escape for T/.aosmi; T/.aosmi must be a file; WILL BE RUN: /bin/sh .aosmii T/.aosmi (not executable, --with given: rule 2)
+  .execi           check     escape for T/.exec; T/.exec must be a file; WILL BE RUN: .execi T/.exec (executable: a checker, rule 1)
+  .metai           rule2     T/.metai must be a file; WILL BE RUN: /bin/sh .metai T/.metai (not executable, --with given: rule 2)
+  ent/             entry     T/ent must be a folder; WILL BE RUN: ent/.exec T/ent -- entry .exec (after .aos/.iface, .aos/.exec, .iface: not there); nothing else in it counts
+  ent/.aosm        aosm      not layout; description: (none)
+  ent/.aos/.metai  skip      ignored: this folder has an entry (elsewhere it would stand for T/ent/.aos/.meta)
+  ent/.aosmi       skip      ignored: this folder has an entry (elsewhere it would stand for T/ent/.aosm)
+  fifo             write     T/fifo must be a file; WILL BE WRITTEN: rule 3 appends "T/fifo RESULT" and waits
+  none             none      T/none must be a file; no rule applies (not executable, not a readable file, not writable): counted as fitting, with a warning
+  notes.md         rule2     T/notes.md must be a file; WILL BE RUN: /bin/sh notes.md T/notes.md (not executable, --with given: rule 2)
+  run              check     T/run must be a file; WILL BE RUN: run T/run (executable: a checker, rule 1)
+  sh-text          rule2     T/sh-text must be a file; WILL BE RUN: /bin/sh sh-text T/sh-text (not executable, --with given: rule 2)
+  sub/             folder    T/sub must be a folder; its members below
+  sub/.aosm        AOSM-BAD  not JSON (Expecting value) (iface-check only warns; nothing changes)
+  sub/.aosmi       rule2     escape for T/sub/.aosm; T/sub/.aosm must be a file; WILL BE RUN: /bin/sh sub/.aosmi T/sub/.aosm (not executable, --with given: rule 2)
+  sub/leaf         rule2     T/sub/leaf must be a file; WILL BE RUN: /bin/sh sub/leaf T/sub/leaf (not executable, --with given: rule 2)
+  xtext            check     T/xtext must be a file; WILL BE RUN: xtext T/xtext (executable: a checker, rule 1); no #! line, not a binary: if the system will not run it, it is then read as a description
   -> 0
   ok: still nothing ran
 

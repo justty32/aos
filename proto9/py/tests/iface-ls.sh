@@ -1,5 +1,5 @@
 #!/bin/bash
-# iface-ls.sh: test proto9/py/iface-ls (how iface-check would read an interface: checkers, descriptions, entries, reserved names, .aosm, .aosme, places written wrong) on scratch trees and the iface-dir-1206 demo; checks it runs nothing. usage: tests/iface-ls.sh > tests/iface-ls.out.txt 2>&1
+# iface-ls.sh: test proto9/py/iface-ls (how iface-check would read an interface: checkers, descriptions, entries, reserved names, .aosm, escapes like .aosmi, places written wrong) on scratch trees and the iface-dir-1206 demo; checks it runs nothing. usage: tests/iface-ls.sh > tests/iface-ls.out.txt 2>&1
 cd "$(dirname "$0")/.." || exit 2
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
 export PYTHONDONTWRITEBYTECODE=1
@@ -24,15 +24,16 @@ logger() { printf '#!/bin/sh\necho "$0 $1" >> %s\n%s\n' "'$L'" "${2:-exit 0}" > 
 echo "# a mixed tree: every kind of node"
 mkdir -p i/M/.aos/.aos i/M/sub i/M/ent/inside
 printf '{"description": "a mixed demo, \\"quoted\\"\\nsecond line", "rules": "later", "by": "hand"}\n' > i/M/.aosm
-: > i/M/.aosme; : > i/M/.aos/.meta; printf 'TARGET/.aos/x: a file\n' > i/M/.aos/.aos/x
+: > i/M/.aosmi; : > i/M/.aos/.meta; printf 'TARGET/.aos/x: a file\n' > i/M/.aos/.aos/x
+mkdir -p i/M/.aosi; : > i/M/.aos/.metai; : > i/M/.aosi/y; : > i/M/.aosmii; logger i/M/.execi; : > i/M/.metai   # escapes
 logger i/M/run
 printf '# notes\nTARGET/notes.md is any file.\n' > i/M/notes.md
 printf '#!/bin/sh\necho "$0 $1" >> %s\n' "'$L'" > i/M/sh-text; chmod 644 i/M/sh-text   # pasted script text, no x
 printf 'just words\n' > i/M/xtext; chmod 755 i/M/xtext                                  # x, but not a program
 mkfifo i/M/fifo; chmod 200 i/M/fifo
 : > i/M/none; chmod 000 i/M/none
-printf 'oops, not json' > i/M/sub/.aosm; : > i/M/sub/.aosme; printf 'a leaf\n' > i/M/sub/leaf
-logger i/M/ent/.exec; : > i/M/ent/.aosme; printf '{}' > i/M/ent/.aosm
+printf 'oops, not json' > i/M/sub/.aosm; : > i/M/sub/.aosmi; printf 'a leaf\n' > i/M/sub/leaf
+logger i/M/ent/.exec; : > i/M/ent/.aosmi; mkdir -p i/M/ent/.aos; : > i/M/ent/.aos/.metai; printf '{}' > i/M/ent/.aosm
 rm -f "$L"; t 0 "$LS" i/M
 yes_ "nothing ran" "[ ! -e '$L' ]"
 t 0 "$LS" --with=/bin/sh i/M

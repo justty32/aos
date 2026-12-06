@@ -4,7 +4,9 @@
 
 Runs nothing, needs no target: walks A the way iface-check does and prints one line per node,
   PATH  WORD  what iface-check does with it
-PATH is relative to A ("." is A itself, folders end in "/"); T stands for the target. WORD is one of:
+PATH is relative to A ("." is A itself, folders end in "/"); T stands for the target. A reserved name plus i
+(.aosmi, .aosi, .ifacei, .execi; .aos/.metai, .aos/.ifacei, .aos/.execi; one more i, one more level) is an ordinary
+node for that name less one i in T; its line says which. WORD is one of:
   folder    a folder T must have (rule 5); its members follow
   entry     a folder with an entry: only the entry runs (rule 4), with which name was found and after which
   check     an executable file: WILL BE RUN as a checker (rule 1)
@@ -12,16 +14,15 @@ PATH is relative to A ("." is A itself, folders end in "/"); T stands for the ta
   rule2     the same with --with: WILL BE RUN as  PROGRAM FILE T
   write     writable only: rule 3 WRITES a line into it
   none      no rule applies: counted as fitting, with a warning
-  skip      not layout: A's own .aos, .aos/.meta
+  skip      not layout: A's own .aos, .aos/.meta; or ignored: an escaped name in a folder with an entry
   aosm      the folder's .aosm, read first: its "description" and other keys (changes no answer)
   AOSM-BAD  a .aosm that is not a good JSON object: iface-check only warns, nothing changes
-  aosme     T's folder must have a .aosm
   WRONG     A is written wrong here: iface-check A T answers 2
 Exit: 0 listed; 2 something is WRONG (all of A is still listed), A is not there, or bad usage."""
 import json, os, stat, sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-from iface_lib import (ENTRIES, AOSME, Broken, a_stat, read_aosm, entry, asks_aosm, members,   # noqa: E402
+from iface_lib import (ENTRIES, Broken, a_stat, read_aosm, entry, members, escaped,   # noqa: E402
                        read_as, looks_runnable, has_shebang)
 
 PROG = "iface-ls"
@@ -83,14 +84,16 @@ class Lister:
             if not looks_runnable(e): what += "; no #! line, not a binary: if the system will not run it, 2"
             self.row(self.dname(rel), "entry", what)
             self.aosm(m, pre)
-            if self.has(f, AOSME): self.row(os.path.join(pre, AOSME), "skip", ".aosme ignored: this folder has an entry")
+            try: mem = members(f)
+            except Broken: mem = []
+            for a, name in mem:                                # escapes do nothing here: say so, they look meaningful
+                if escaped(f, a, name) and os.path.relpath(a, f) != ".aos/.aos":
+                    self.row(os.path.join(pre, os.path.relpath(a, f)), "skip",
+                             "ignored: this folder has an entry (elsewhere it would stand for %s/%s)" % (t, name))
             return
         self.row(self.dname(rel), "folder", "%s%s" % (must, "rule 5: every member below must be in T, same kind; "
                  "then each node is judged" if rel == "." else "its members below"))
         self.aosm(m, pre)
-        if asks_aosm(f):
-            self.row(os.path.join(pre, AOSME), "aosme", "%s/.aosm must be there (file or folder); not layout, never "
-                     "read or run" % t)
         if self.has(f, ".aos"):
             self.row(os.path.join(pre, ".aos") + "/", "skip", "A's own .aos: not layout")
             if self.has(f, ".aos/.meta"): self.row(os.path.join(pre, ".aos/.meta"), "skip", "reserved, not read")
@@ -98,15 +101,22 @@ class Lister:
         except Broken as x: return self.row(self.dname(rel), "WRONG", str(x))
         for a, name in mem:
             crel, ct = os.path.join(pre, os.path.relpath(a, f)), "%s/%s" % (t, name)
-            try:
-                st = a_stat(a)
-                if st is None: raise Broken("%s: went away while reading" % a)
-                if not stat.S_ISDIR(st.st_mode): self.file(a, st, crel, ct, False); continue
-                key = (st.st_dev, st.st_ino)
-                if key in seen: raise Broken("%s: link loop (a folder inside itself)" % a)
-            except Broken as x:
-                self.row(crel, "WRONG", str(x)); continue
-            self.folder(a, crel, ct, seen | {key})
+            i = len(self.rows)
+            self.member(a, crel, ct, seen)
+            if escaped(f, a, name) and os.path.relpath(a, f) != ".aos/.aos":   # say which T name an i escape is
+                p, word, what = self.rows[i]
+                self.rows[i] = (p, word, "escape for %s; %s" % (ct, what))
+
+    def member(self, a, crel, ct, seen):
+        try:
+            st = a_stat(a)
+            if st is None: raise Broken("%s: went away while reading" % a)
+            if not stat.S_ISDIR(st.st_mode): return self.file(a, st, crel, ct, False)
+            key = (st.st_dev, st.st_ino)
+            if key in seen: raise Broken("%s: link loop (a folder inside itself)" % a)
+        except Broken as x:
+            return self.row(crel, "WRONG", str(x))
+        self.folder(a, crel, ct, seen | {key})
 
     def aosm(self, m, pre):
         if not m.there: return
