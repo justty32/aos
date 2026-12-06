@@ -1,2 +1,0 @@
-#!/usr/bin/env -S ${AOS_HOME}/bin/py/schema-check
-{".aos": {"description": "rule 1 leaf: TARGET/.aos/.exec is an executable file (executing the folder runs it).", "mode": "-aaxaaaaaa"}}

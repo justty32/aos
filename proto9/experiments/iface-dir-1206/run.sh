@@ -62,6 +62,7 @@ cp -a "$O/S" "$O/Sfile"; rm -r "$O/Sfile/tools"; : > "$O/Sfile/tools"
 cp -a "$O/S" "$O/Spfile"; rm -r "$O/Spfile/prompts"; : > "$O/Spfile/prompts"
 cp -a "$O/S" "$O/Snoprompts"; rm -r "$O/Snoprompts/prompts"
 cp -a "$O/S" "$O/Snox"; chmod 644 "$O/Snox/.aos/.exec"
+cp -a "$O/S" "$O/Snoexec"; rm "$O/Snoexec/.aos/.exec"
 
 echo "# 1. built objects: each one against the folder interface iface/NAME, then the file iface-modules-1205/iface/NAME"
 pair "$O/K" kernel-demo 0
@@ -80,11 +81,13 @@ pair "$O/Pnox" proc-test 1
 pair "$O/S" agent-src-demo 0
 pair "$O/Sfile" agent-src-demo 1
 pair "$O/Snox" agent-src-demo 1
-echo "## the layout-only version of agent-src-demo (it cannot say \"prompts, a file or a folder\")"
+pair "$O/Snoexec" agent-src-demo 1          # no .aos/.exec: the entry of agent-src-demo catches it
+echo "## the layout-only version of agent-src-demo: it cannot say \"prompts, a file or a folder\", nor \"has a member named .exec\""
 side "$O/S" agent-src-layout agent-src-demo 0 0
 side "$O/Spfile" agent-src-layout agent-src-demo 0 0
 side "$O/Sfile" agent-src-layout agent-src-demo 1 1
-side "$O/Snox" agent-src-layout agent-src-demo 1 1
+side "$O/Snox" agent-src-layout agent-src-demo 0 1      # .aos/.exec not executable: layout cannot see it
+side "$O/Snoexec" agent-src-layout agent-src-demo 0 1   # no .aos/.exec at all: layout cannot ask for it
 side "$O/Snoprompts" agent-src-layout agent-src-demo 0 1
 
 echo; echo "# 2. real objects: proto9/py root kernel, a sleep, kernel-first-1204 good-proc and proto9/py alice started in it"

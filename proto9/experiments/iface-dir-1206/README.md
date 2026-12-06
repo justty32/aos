@@ -2,7 +2,7 @@
 
 # 資料夾寫的介面（12-06，線 v01-dirdemo-1206）
 
-**結論：資料夾也能當介面，`iface-check 介面夾 物件` 就量得出來。`./run.sh` 73 項：12-06 下午以前全照預期；照使用者中午版 v0.1 改了規則 4 以後是 68 照預期、5 項 FAIL（見「已知的洞」第 3 條，`out.txt`，約 7 秒）。同一個物件用資料夾寫的介面和 iface-modules-1205 的介面檔量，只有 2 處答案不同，兩處都是故意擺的、原因都在「佈局只說得出『在不在、是檔還是夾』」（見下面「對不上的兩處」）。** 介面夾裡的可執行檔會被真的執行；怕的話加 `--run=no`，只比佈局。
+**結論：資料夾也能當介面，`iface-check 介面夾 物件` 就量得出來。`./run.sh` 77 項全照預期（`out.txt`，約 7 秒；12-06 下午照使用者中午版 v0.1 規則 4 改過 `agent-src-layout`，見「已知的洞」第 3 條）。同一個物件用資料夾寫的介面和 iface-modules-1205 的介面檔量，有 4 處答案不同，都是故意擺的、原因都在「佈局只說得出『在不在、是檔還是夾』，而且說不出要有叫 `.exec`／`.iface` 的成員」（見下面「對不上的四處」）。** 介面夾裡的可執行檔會被真的執行；怕的話加 `--run=no`，只比佈局。
 
 依據：`proto9/spec/iface.md` §1（使用者 12-06 親手寫的 v0.1）規則 4、5，與 §4.4、§4.5；fable 12-06 報告第 4.3 節的樣子、第 5 節第 4 刀（`proto8/thinking/2026-12/06/照v0.1重想-1206.md`）。`.aos`、`.aos/.meta` 這些名字使用者之後還要定規範，這裡只照 v0.1 原文用 `.aos/.iface`、`.aos/.exec`，沒有另外發明名字。
 
@@ -32,8 +32,8 @@ iface/
 │   └── procs/.aos/.iface      ← 入口：#! schema-check，「每個成員都合 proc-demo」（$ref 1205 的 proc-demo）
 ├── agent-src-demo/            只有入口
 │   └── .aos/.iface -> ../../../../iface-modules-1205/iface/agent-src-demo
-└── agent-src-layout/          agent-src-demo 的純佈局寫法（故意留一個洞，見下）
-    ├── .aos/.aos/.exec        ← 葉子：要是能執行的檔
+└── agent-src-layout/          agent-src-demo 的純佈局寫法（說不出的要求比較多，見下）
+    ├── .aos/.aos/             ← 物件要有 .aos，而且是資料夾（裡面要有 .exec 這件事說不出來）
     ├── llm                    ← 葉子：要能執行
     └── tools/                 ← 要是資料夾
 demo/
@@ -41,13 +41,13 @@ demo/
 └── kernel-like/exec           假的 kernel exec：被執行就印一行 started a proc
 ```
 
-空資料夾 git 不收，所以 `proc/`、`tools/` 裡各放一個 `.aos/README`；那是那個夾自己的 `.aos`，不算佈局（§4.5 第 3 條），對物件沒有要求。
+空資料夾 git 不收，所以 `proc/`、`tools/`、`agent-src-layout/.aos/.aos/` 裡各放一個 `.aos/README`；那是那個夾自己的 `.aos`，不算佈局（§4.5 第 3 條），對物件沒有要求。
 
 ## 怎麼跑
 
 ```sh
 cd proto9/experiments/iface-dir-1206
-./run.sh > out.txt 2>&1          # 73 項；暫存在 ~/.aos/scratch/v01-dirdemo-1206/，跑完刪掉；開頭 unset 所有 AOS_*
+./run.sh > out.txt 2>&1          # 77 項；暫存在 ~/.aos/scratch/v01-dirdemo-1206/，跑完刪掉；開頭 unset 所有 AOS_*
 ```
 
 自己量一個（要先有 `AOS_HOME`，介面檔第一行才找得到 `schema-check`；測試用的暫存 AOS_HOME 這樣做）：
@@ -67,11 +67,12 @@ cd proto9/experiments/iface-dir-1206
 - `iface-check demo/kernel-like 物件`：規則 5 把 `kernel-like/exec` 當檢查程式跑（印 `started a proc`）。拿真的 kernel 夾當介面，它的 `exec` 就會真的起東西。加 `--run=no`：跳過、stderr 印一行、只比佈局，回 0。
 - `run.sh` 第 4 節最後一項：拿活著的 root kernel R 當介面量它自己，加 `--run=no`，跳過 5 個節點，R/procs 前後一樣，沒起任何東西。
 
-## 對不上的兩處（都是故意擺的）
+## 對不上的四處（都是故意擺的）
 
 | 物件 | 資料夾介面 | 1205 介面檔 | 為什麼 |
 |---|---|---|---|
 | `Kexecdir`（`exec` 是一個有 x 的資料夾） | 1（`exec: is a folder, want a file`） | 0 | 1205 的 `kernel-demo` 寫 `"mode": "aaaxaaaaaa"`，第一個字 `a`＝檔或夾都行；資料夾寫法裡 `exec` 是一個檔，佈局一定要物件那邊也是檔。佈局說不出「檔或夾都行」。 |
+| `Snox`（`.aos/.exec` 不能執行）、`Snoexec`（沒有 `.aos/.exec`） | 0（`agent-src-layout`） | 1（`.aos/.exec` 不能執行／`missing`） | 佈局說不出權限，也說不出「要有一個叫 `.exec` 的成員」（「已知的洞」第 3 條），所以 `agent-src-layout` 只要求物件有 `.aos` 這個夾。這件事交給 `agent-src-demo/` 的入口查：它照 1205 的介面檔要 `.aos/.exec` 是能執行的檔，`Snox`、`Snoexec` 量 `agent-src-demo` 都是 1。 |
 | `Snoprompts`（沒有 `prompts`） | 0（`agent-src-layout`） | 1（`prompts: missing`） | `agent-src-demo` 要 `prompts` 在、檔或夾都行；佈局寫不出「檔或夾都行」，所以 `agent-src-layout` 乾脆沒放 `prompts`，少了這條要求。要完整就得用入口（`agent-src-demo/` 就是這樣做）。 |
 
 其餘 31 組兩邊一樣。不合的時候印的原因不全一樣：資料夾寫法逐點量，原因行多一行「哪個葉子說不合」；佈局沒過時，就不再跑葉子與入口（所以 `Kmin` 印的是佈局的 `procs: missing`、`procs_ctl: missing`，`procs/` 的入口沒跑）。
@@ -79,9 +80,9 @@ cd proto9/experiments/iface-dir-1206
 ## 已知的洞
 
 1. ~~帶入口的子資料夾，佈局不查它在不在。~~ 已補（12-06，線 v01-subentry-1206）：照 v0.1 規則 5「A 有的 B 也必須有」，帶入口的子資料夾本身仍要在物件那邊、是資料夾，佈局階段就比；比過了才只跑入口、不往裡走。所以 `Kmin` 現在多印一行 `procs: missing`，答案（1）不變。
-2. 佈局說不出「檔或夾都行」，也說不出權限；這兩樣只能靠葉子（`#!` schema-check）或入口。上面兩處對不上就是這個。
-3. **（12-06 下午，線 v01-sync-1206）`agent-src-layout/.aos/.aos/.exec` 現在不再表示「物件要有 `.aos/.exec`」。** 使用者中午版 v0.1 規則 4 讓資料夾裡的 `.exec`（與 `.iface`）也算入口，於是 `agent-src-layout/.aos/.aos` 這個（跳脫用的）子資料夾帶了入口：`.aos/.aos/.exec` 被拿 `物件/.aos` 當參數執行，它要的是「有 x 的檔」，物件的 `.aos` 是夾，就不合。`S`、`Spfile`、`Snoprompts`、`R/procs/alice`、`py/alice` 這 5 項因此從 0 變 1（FAIL）。佈局現在寫不出「物件要有名叫 `.exec`／`.iface` 的成員」，要等使用者預告的跳脫寫法（[spec/iface.md](../../spec/iface.md) §4.5 第 3 條）；這裡的介面夾與預期先不動，等使用者裁。
-3. 空資料夾要靠 `.aos/README` 這種佔位檔才進得了 git；它的名字是我隨手取的，`.aos` 底下該放什麼等使用者定規範。
-4. 名字不固定的「每個成員都要合某介面」佈局寫不出來，只能用入口；這裡的入口借 1205 的 `proc-demo`（JSON `$ref`），不是借資料夾版的 `proc-demo/`（`$ref` 不能指資料夾）。
-5. 葉子介面檔第二行是 JSON，放不下「第一行一句話」，用 `description` 代替（跟 1205 一樣）。
-6. 入口用連結（`agent-src-demo/.aos/.iface`）時，被連到的檔裡相對路徑的 `$override`／`$ref` 從真檔所在的夾算（另外量過：連到 1205 的 `agent-demo`，它的 `$override` 照樣解得開），所以連過去不用改檔。
+2. 佈局說不出「檔或夾都行」，也說不出權限；這兩樣只能靠葉子（`#!` schema-check）或入口。上面 `Kexecdir`、`Snoprompts`、`Snox` 三處對不上就是這個。
+3. **佈局說不出「物件要有一個叫 `.exec` 或 `.iface` 的成員」。** 使用者中午版 v0.1 規則 4 讓資料夾裡的 `.exec`、`.iface` 也算入口，所以介面夾裡任何一層放了這兩個名字，那一層就變成「帶入口的子資料夾」，不再是「物件也要有這個成員」。原本 `agent-src-layout/.aos/.aos/.exec` 想說「物件要有 `.aos/.exec`」，改版後卻變成拿 `物件/.aos` 去跑它，5 項量錯（線 v01-sync-1206 記下）。12-06 下午（線 v01-dirfix-1206）把那個檔拿掉，`agent-src-layout` 只留純佈局說得出的：物件要有 `.aos` 夾、`llm`（能執行）、`tools/` 夾；「要有能執行的 `.aos/.exec`」改由 `agent-src-demo/` 的入口查。`run.sh` 用 `Snox`、`Snoexec` 把這個洞擺出來：佈局版判合、入口版判不合。要用佈局寫這種要求，得等使用者預告的跳脫寫法（[spec/iface.md](../../spec/iface.md) §4.5 第 3 條，例子是 `.aosma`，還沒定），這裡沒有自己發明。
+4. 空資料夾要靠 `.aos/README` 這種佔位檔才進得了 git；它的名字是我隨手取的，`.aos` 底下該放什麼等使用者定規範。
+5. 名字不固定的「每個成員都要合某介面」佈局寫不出來，只能用入口；這裡的入口借 1205 的 `proc-demo`（JSON `$ref`），不是借資料夾版的 `proc-demo/`（`$ref` 不能指資料夾）。
+6. 葉子介面檔第二行是 JSON，放不下「第一行一句話」，用 `description` 代替（跟 1205 一樣）。
+7. 入口用連結（`agent-src-demo/.aos/.iface`）時，被連到的檔裡相對路徑的 `$override`／`$ref` 從真檔所在的夾算（另外量過：連到 1205 的 `agent-demo`，它的 `$override` 照樣解得開），所以連過去不用改檔。
