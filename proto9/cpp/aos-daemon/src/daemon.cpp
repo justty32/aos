@@ -87,8 +87,6 @@ const char* const SMALL = "/proc";
 const char* const SMALL_AOS = "/proc/aos";
 const char* const SMALL_CG = "/proc/cgroup";
 
-// ctl 的指令（aos/procctl 宣告的 commands 照這張寫；12-01 從 aos/ctl/commands 搬過去【擬】）
-const char* const COMMANDS = "start kill mount umount forget restart-init";
 
 // 做事的線把要 fork／收屍的事交給主執行緒（只有主執行緒 fork 與 waitpid）
 struct Request {
@@ -175,13 +173,9 @@ void make_proc_nodes(const std::shared_ptr<Proc>& proc) {
     if (!proc->parent_name.empty()) add("parent", [](const Proc& p) { return p.parent_name + "\n"; });
     // 相對連結：小世界裡是 /aos/procs/<名>/ → /cgroup/…；init 的天空把 cgroup 夾放在 daemon_path 旁邊的 cgroup，所以兩邊都通
     if (!proc->sp.cgroup.empty()) FS->add_symlink(d + "/cgroup", "../../../cgroup/" + proc->sp.cgroup);
-    // 介面宣告（aoslua）：這個夾符合 aos/proc；靜態空檔。夾叫 .aos、裡面的名字不加 __（pi沙箱-1127「定了的」第 3 條；舊寫法 __meta/__interfaces 改名了）
-    // 12-01 起宣告夾叫 .aos/decl（proto9 spec 第一節）；舊名 .aos/interfaces 這一版還留一個指到 decl 的 symlink（OLD_DECL）
+    // .aos（夾叫 .aos、裡面的名字不加 __，pi沙箱-1127「定了的」第 3 條）：只放入口 .aos/kernel/。12-06 起不擺介面宣告
+    // （.aos/decl/aos/proc 那套從 proto9 規範拿掉了：有沒有某個介面＝拿介面去量，spec/README.md 第一節開頭）
     FS->add_dir(d + "/.aos");
-    FS->add_dir(d + "/.aos/decl");
-    FS->add_dir(d + "/.aos/decl/aos");
-    FS->add_text(d + "/.aos/decl/aos/proc", [] { return std::string(); });
-    FS->add_symlink(d + "/" + OLD_DECL, "decl");
     // 入口（T3，11-30【擬】；12-01 搬到 .aos/kernel/exec）：procs/<名>/.aos/kernel/exec CMD＝在它的包裡起 CMD（start -in）；說明
     entry_proc_nodes(*FS, d);
 }
@@ -1284,23 +1278,10 @@ void cgroup_remove_later(const std::string& cg) {
         EV = &fs.add_events("events", el);
         event("daemon started pid " + std::to_string(W.host_pid));
         fs.add_dir("procs");
-        // 介面宣告（aoslua，使用者 11-26 定）：靜態、唯讀。aos/jsonpath 是空檔。
-        // 夾叫 .aos、裡面的名字不加 __（使用者 11-27 定，pi沙箱-1127「定了的」第 3 條；舊寫法 __meta/__interfaces 改名了）
-        // 12-01【擬】（決策審查第 3 題，使用者「都先按照推薦做」）：aos/ctl 只講怎麼送一行，一種講法一個子夾、沒有 kind 檔；
-        // daemon 只有寫檔這種（aos/ctl/file/：path、busy、error）。收哪些指令另叫 aos/procctl（commands）。
-        // 12-01 起宣告夾叫 .aos/decl（proto9 spec 第一節）；舊名 .aos/interfaces 這一版還留一個指到 decl 的 symlink（OLD_DECL）
+        // .aos（使用者 11-27 定，pi沙箱-1127「定了的」第 3 條：夾叫 .aos、裡面的名字不加 __）：放入口 .aos/kernel/ 與 .aos/entry/。
+        // 12-06 起不擺介面宣告：.aos/decl/<介面名> 那套從 proto9 規範拿掉了（有沒有某個介面＝拿介面去量，spec/README.md 第一節開頭）；
+        // 以前宣告的 ctl 怎麼送、EBUSY、錯誤去哪讀、收哪些指令，改寫進 .aosm 的說明（entry.hpp ROOT_DESCRIPTION）
         fs.add_dir(".aos");
-        fs.add_dir(".aos/decl");
-        fs.add_dir(".aos/decl/aos");
-        fs.add_dir(".aos/decl/aos/ctl");
-        fs.add_dir(".aos/decl/aos/ctl/file");
-        fs.add_text(".aos/decl/aos/ctl/file/path", [] { return std::string("ctl\n"); });
-        fs.add_text(".aos/decl/aos/ctl/file/busy", [] { return std::string("EBUSY\n"); });
-        fs.add_text(".aos/decl/aos/ctl/file/error", [] { return std::string("status aos_ctl_error\n"); });
-        fs.add_dir(".aos/decl/aos/procctl");
-        fs.add_text(".aos/decl/aos/procctl/commands", [] { return std::string(COMMANDS) + "\n"; });
-        fs.add_text(".aos/decl/aos/jsonpath", [] { return std::string(); });
-        fs.add_symlink(OLD_DECL, "decl");
         // 入口（T3，11-30【擬】；12-01 搬到 .aos/kernel/exec）：.aos/kernel/exec CMD＝起最上層的 CMD；說明、範本、交 stdin/stdout/stderr 的夾
         entry_nodes(fs, O);
         fs.mount(SMALL_AOS);

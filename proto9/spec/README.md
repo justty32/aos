@@ -97,7 +97,7 @@ obey（被 kernel 管的那隻願意配合到什麼程度）的條文收在 [obe
 > 來源（使用者 12-01，逐字）：同第 13 條。
 > 來源（使用者 11-29 深夜，逐字）：「kernel那個佈局中，有一個/bin/aos-exec，要用這個kernel起東西，就執行這個程式。」
 
-現在照這條做的程式：aos-daemon（daemon 目錄與每個 `procs/<名>/`，一支靜態 C 程式；這一版舊位置 `.aos/exec` 還擺同一份）、pack-1129（`OUT/.aos/kernel/exec`、裡面的 `/.aos/kernel/exec`）、aos-boot-1130（`root/.aos/kernel/exec`）、pi-pack-1130（pi 的 bash 工具經 `/.aos/kernel/exec`）；kernel-exec-1129、aos-run-1130 的 aos-run 沒有宣告時也找 `.aos/kernel/exec`。
+現在照這條做的程式：aos-daemon（daemon 目錄與每個 `procs/<名>/`，一支靜態 C 程式；舊位置 `.aos/exec` 12-06 拿掉）、pack-1129（`OUT/.aos/kernel/exec`、裡面的 `/.aos/kernel/exec`）、aos-boot-1130（`root/.aos/kernel/exec`）、pi-pack-1130（pi 的 bash 工具經 `/.aos/kernel/exec`）；kernel-exec-1129、aos-run-1130 的 aos-run 沒有宣告時也找 `.aos/kernel/exec`。
 
 ### 第 15 條：`K/.aos/kernel/decl/cmd` 宣告能用 `K CMD`（定；內容【擬】）
 

@@ -4,7 +4,9 @@
 
 ← [pack-1129](../README.md)｜用到的：[pack 工具](../README.md)（build、`--inside`、`--hide`、`--at`、`--rw`）、[aos-daemon](../../../cpp/aos-daemon/README.md)（init、`ctl`、`start -in`）、[intercept/](../README.md#攔截示範同一路徑換成小啟動程式intercept)（同一路徑換成小啟動程式的想法）、[miniswap/](../README.md#拿-mini-現有的東西換成-packminiswap)（mini 的 llm kernel 綁成 `/llm`）、`../layers/liveproc.py`（活行程顧的夾）
 
-> **12-02：跟上 proto9 spec 12-01 的改名。** 宣告夾 `.aos/interfaces` 改叫 `.aos/decl`，kernel 的入口從 `.aos/exec` 搬到 `.aos/kernel/exec`（[spec](../../../spec/README.md) 第一節、第 13～15 條）。這個夾的程式、測試與資料夾直接換成新名、不留舊名（只有 aos-daemon 這一版新舊都認）；這份 README 裡 12-01 以前的紀錄也一律改寫成新名（講的是同一個東西）；`results/` 裡的舊輸出照原樣留著，用的是舊名。
+> **12-02：跟上 proto9 spec 12-01 的改名。** 宣告夾 `.aos/interfaces` 改叫 `.aos/decl`，kernel 的入口從 `.aos/exec` 搬到 `.aos/kernel/exec`（使用者 12-01 定，當時寫在 [spec](../../../spec/README.md) 第一節；入口搬家見第 13～15 條）。這個夾的程式、測試與資料夾直接換成新名、不留舊名（只有 aos-daemon 那一版新舊都認）；這份 README 裡 12-01 以前的紀錄也一律改寫成新名（講的是同一個東西）；`results/` 裡的舊輸出照原樣留著，用的是舊名。
+>
+> **12-06：** 「`.aos/decl/<介面名>` 擺著就算有這個介面」那套已從 proto9 規範拿掉（現行出處：[spec](../../../spec/README.md)「一、`.aos`」開頭；「有沒有某個介面」改成拿介面去量，見 [iface.md](../../../spec/iface.md)），aos-daemon 的 `.aos/decl/` 與舊名 `.aos/interfaces`、`.aos/exec` 也拿掉了（說明改放 `.aosm`）。這個夾是當時的紀錄，程式與內文照舊不改。
 
 使用者的原話（[深聊-極致自定義環境-1128](../../../../proto8/thinking/2026-11/28/深聊-極致自定義環境-1128.md) 第 1 輪）：
 

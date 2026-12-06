@@ -1,4 +1,4 @@
-// entry.cpp：daemon 自己擺的入口（T3，11-30【擬】）——.aos/kernel/exec 與 procs/<名>/.aos/kernel/exec（靜態的 aos-daemon-entry；12-01 從 .aos/exec 搬來，舊名這一版還擺）、說明、範本（exec_template）、收呼叫者 stdin/stdout/stderr 與開轉送管子的 socket（.aos/entry/stdio）、等著被 start 拿走的 fd。
+// entry.cpp：daemon 自己擺的入口（T3，11-30【擬】）——.aos/kernel/exec 與 procs/<名>/.aos/kernel/exec（靜態的 aos-daemon-entry）、說明（.aosm）、範本（exec_template）、收呼叫者 stdin/stdout/stderr 與開轉送管子的 socket（.aos/entry/stdio）、等著被 start 拿走的 fd。
 #include "common.hpp"
 #include "entry.hpp"
 
@@ -503,6 +503,13 @@ std::string exec_template_problem(const std::string& text, std::string& compact)
     return "";
 }
 
+// .aosm 的內容：{"description": 說明}，一行 JSON（說明本身以 \n 結尾，JSON 裡去掉）
+static std::string aosm_of(const char* description) {
+    std::string d(description);
+    if (!d.empty() && d.back() == '\n') d.pop_back();
+    return nlohmann::json{{"description", d}}.dump() + "\n";
+}
+
 void entry_nodes(aos::procfs::Fs& fs, const Options& o) {
     // .aos/kernel/ 與說明照擺（有沒有入口都一樣說清楚）；入口檔只在讀得到 aos-daemon-entry 時擺。
     // 12-01：入口搬到 .aos/kernel/exec（proto9 spec 第 13～14 條），舊的 aos/exec/path 宣告拿掉（第 15 條：不再適用）
@@ -528,9 +535,10 @@ void entry_nodes(aos::procfs::Fs& fs, const Options& o) {
     }
     if (BYTES) {
         fs.add_file(".aos/kernel/exec", BYTES, 0555);
-        fs.add_file(OLD_EXEC, BYTES, 0555);   // 舊名，只留這一版（同一份內容，不是 symlink：入口不從 symlink 跑）
     }
-    fs.add_text(".aos/decl/aos/description", [] { return std::string(ROOT_DESCRIPTION); });
+    // 說明放 .aosm（一夾一份 JSON，認得的鍵只有 description；使用者 12-06「A.description」，proto9 spec/iface.md §4.6）。
+    // 12-06 以前放 .aos/decl/aos/description；.aos/decl/<介面名> 那套 12-06 從規範拿掉了（spec/README.md 第一節開頭）
+    fs.add_json(".aosm", aosm_of(ROOT_DESCRIPTION));
     fs.add_dir(".aos/entry", true);   // sockets: daemon 在這裡 bind stdio（夾 0755；別人也能 bind，但建不了普通檔）
     if (!o.exec_template.empty()) fs.add_json(".aos/entry/template.json", o.exec_template + "\n");
 }
@@ -539,9 +547,8 @@ void entry_proc_nodes(aos::procfs::Fs& fs, const std::string& d) {
     fs.add_dir(d + "/.aos/kernel");
     if (BYTES) {
         fs.add_file(d + "/.aos/kernel/exec", BYTES, 0555);
-        fs.add_file(d + "/" + OLD_EXEC, BYTES, 0555);   // 舊名，只留這一版
     }
-    fs.add_text(d + "/.aos/decl/aos/description", [] { return std::string(PROC_DESCRIPTION); });
+    fs.add_json(d + "/.aosm", aosm_of(PROC_DESCRIPTION));
 }
 
 void entry_listen(const std::string& sock, int cgfd) {

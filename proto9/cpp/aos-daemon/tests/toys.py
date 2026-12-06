@@ -865,7 +865,7 @@ def die_arch(kind):
 def entry_probe(out):
     """entry 組：普通 proc（拿不到 daemon 的目錄）試著用 daemon 擺的入口，一行一種，回整份文字：
     procexec＝直接跑 /proc/1/cwd/.aos/kernel/exec；sock＝連 /proc/1/cwd/.aos/entry/stdio；bound＝設定 bind 進來的入口複本 /entry/.aos/kernel/exec；
-    fake＝自己在可寫的 OUT/fake 擺一份假的 daemon 目錄（假的 ctl、events、宣告）再跑入口的複本。"""
+    fake＝自己在可寫的 OUT/fake 擺一份假的 daemon 目錄（假的 ctl、events、status）再跑入口的複本。"""
     import shutil
     import subprocess
     res = []
@@ -885,10 +885,9 @@ def entry_probe(out):
         res.append("sock err " + errno.errorcode.get(e.errno, str(e.errno)))
     res.append("bound " + run(["/entry/.aos/kernel/exec", "/usr/bin/true"]))
     fake = os.path.join(out, "fake")
-    os.makedirs(fake + "/.aos/decl/aos/ctl/file", exist_ok=True)
     os.makedirs(fake + "/.aos/entry", exist_ok=True)
     os.makedirs(fake + "/.aos/kernel", exist_ok=True)
-    for f in ("ctl", "events", "status", ".aos/decl/aos/ctl/file/path"):
+    for f in ("ctl", "events", "status"):
         open(os.path.join(fake, f), "w").close()
     shutil.copy("/entry/.aos/kernel/exec", fake + "/.aos/kernel/exec")
     os.chmod(fake + "/.aos/kernel/exec", 0o755)

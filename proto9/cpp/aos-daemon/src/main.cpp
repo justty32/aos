@@ -102,9 +102,8 @@ Directory:
   .aos/kernel/exec the entry: `.aos/kernel/exec CMD [ARGS...]` starts CMD as a top-level proc in
                    the foreground with your stdin/stdout/stderr and exits with its code (125: nothing
                    started); procs/NAME/.aos/kernel/exec does the same inside NAME. Needs
-                   aos-daemon-entry next to aos-daemon (make builds it); .aos/decl/aos/description
-                   says more. Old names, this version only: .aos/exec (the same entry) and
-                   .aos/interfaces (a symlink to .aos/decl)
+                   aos-daemon-entry next to aos-daemon (make builds it); the description in
+                   .aosm (one JSON object, key "description"; procs/NAME/.aosm too) says more
   procs/NAME/      a real folder per proc, with the files
                      name pid state exit started_at ended_at ns ns.json ns_check uid locks config
                    and, when there is a cgroup, cgroup -> its cgroup directory
@@ -563,7 +562,7 @@ int main(int argc, char** argv) {
         reexec.push_back(i == conf_at ? o.config_path : kv ? absolute(argv[i], cwd) : std::string(argv[i]));
     }
 
-    // 入口（.aos/kernel/exec 與舊名 .aos/exec）的內容：跟自己同一個夾的 aos-daemon-entry（daemon 起來時讀進記憶體）；讀不到就不擺入口
+    // 入口（.aos/kernel/exec）的內容：跟自己同一個夾的 aos-daemon-entry（daemon 起來時讀進記憶體）；讀不到就不擺入口
     {
         char self[PATH_MAX];
         ssize_t n = readlink("/proc/self/exe", self, sizeof self - 1);

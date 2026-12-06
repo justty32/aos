@@ -1,4 +1,4 @@
-aos-daemon：照「daemon 只提供資訊與工具、判斷全交給 init」重做的第一版 daemon（C++20，不用 root）：自己開 user／PID／mount namespace 當 1 號，擺出一個資訊與工具的目錄（外面走 `/proc/<PID>/cwd`、init 在自己天空裡的 `daemon_path`（預設 `/aos`）讀寫，不給它任何權限），自己住進只有這個目錄的小世界，先起 init（有設定的話），其他 proc 由 `start` 起、各進一個 Landlock domain、預設各有自己的 network namespace（只有 lo）、每隻（含 init）各有自己的 IPC namespace（SysV IPC 與 POSIX mqueue 碰不到外面與兄弟）、每隻（含 init）exec 前都上一層 seccomp（預設內建的擋單）；每隻 proc 的資訊是一個真的夾 `procs/<名>/`，`forget` 就消失；停止訊號只收外面與 init 送的；目錄的 `.aos/decl/` 擺 aoslua 的介面宣告（`aos/ctl`、`aos/jsonpath`、`aos/proc`；舊寫法 `__meta/__interfaces` 11-27 改名，12-01 再改名 `decl`）；入口在 `.aos/kernel/exec`（12-01 搬家；舊名這一版還擺，見「舊名」）；`kill` 送給整個 cgroup；bind 可以限定「從某個夾往下開」、天空表記下實際開到的位置；daemon 握著的外面那一層跟著外面的掛卸走；`start -in` 在另一隻 proc 的包裡起一隻（cgroup 開在它底下、天空是它的重放再加自己的、同一個 network namespace、先上它的 seccomp；它死了裡面的跟著走）；目錄與每隻 `procs/<名>/` 各擺一個入口 `.aos/kernel/exec`（跑它＝在這裡起 CMD，前景、拿呼叫者的 stdin/stdout/stderr（檔與管子由入口轉）、傳回退出碼；11-30 T3【擬】）；正式要求 Linux 6.12，舊版照跑、`status` 講明風險。
+aos-daemon：照「daemon 只提供資訊與工具、判斷全交給 init」重做的第一版 daemon（C++20，不用 root）：自己開 user／PID／mount namespace 當 1 號，擺出一個資訊與工具的目錄（外面走 `/proc/<PID>/cwd`、init 在自己天空裡的 `daemon_path`（預設 `/aos`）讀寫，不給它任何權限），自己住進只有這個目錄的小世界，先起 init（有設定的話），其他 proc 由 `start` 起、各進一個 Landlock domain、預設各有自己的 network namespace（只有 lo）、每隻（含 init）各有自己的 IPC namespace（SysV IPC 與 POSIX mqueue 碰不到外面與兄弟）、每隻（含 init）exec 前都上一層 seccomp（預設內建的擋單）；每隻 proc 的資訊是一個真的夾 `procs/<名>/`，`forget` 就消失；停止訊號只收外面與 init 送的；目錄與每隻 `procs/<名>/` 的 `.aos/` 只放入口 `.aos/kernel/exec`（daemon 的目錄另有 `.aos/entry/`），說明放 `.aosm`（一份 JSON，鍵 `description`；12-06 起，以前的介面宣告 `.aos/decl/` 與舊名 `.aos/interfaces`、`.aos/exec` 都拿掉了，見「`.aos` 與 `.aosm`」）；`kill` 送給整個 cgroup；bind 可以限定「從某個夾往下開」、天空表記下實際開到的位置；daemon 握著的外面那一層跟著外面的掛卸走；`start -in` 在另一隻 proc 的包裡起一隻（cgroup 開在它底下、天空是它的重放再加自己的、同一個 network namespace、先上它的 seccomp；它死了裡面的跟著走）；目錄與每隻 `procs/<名>/` 各擺一個入口 `.aos/kernel/exec`（跑它＝在這裡起 CMD，前景、拿呼叫者的 stdin/stdout/stderr（檔與管子由入口轉）、傳回退出碼；11-30 T3【擬】）；正式要求 Linux 6.12，舊版照跑、`status` 講明風險。
 
 # aos-daemon（proto9，11-26）
 
@@ -262,12 +262,11 @@ aos-daemon 正式要求 **Linux 6.12 以上**（Landlock ABI 6）。比較舊的
 | `status` | daemon 的資訊：`pid_ns`（1）、`pid_host`、`started_at`、`config`（daemon 設定檔的絕對路徑，只用參數起是 `-`）、`init`（init 的名字；沒有 init 是 `-`）、`init_state`（`alive`、`dead`、`starting`、`none (no init in the daemon config)`、`gone (restart limit reached: …; on_restart_limit stay)`、`gone (restart-init failed: …)`）、`on_init_exit`、`restart_limit`、`on_restart_limit`（`exit`／`stay`）、`exit_code`（`init`／`own`）、`exit_grace`（`N s`）、`on_parent_death`（`exit`／`stay`）、`init_restarts`、`init_deaths_in_window`、`init_last_exit`、`landlock_abi`、`landlock_warning`（只在 ABI 小於 6 時有，見上面「Linux 版本」）、`cgroup`（外面的路徑或 `off (原因)`）、`subuid`、`init_access`（`mount <daemon_path>`，沒有 init 是 `-`；以前另有 `ptrace /proc/1/cwd`，11-26 收掉）、`procs`、`events`（事件流的狀況：`last_seq N, first_kept N, kept N, bytes N, readers N, waiting N, dropped N`，見下面「事件流 `events`」；11-29 加），加上 ctl 回饋四行 `aos_ctl_cmd`／`state`／`error`／`count` |
 | `ctl` | 工具：一次寫一行，見下 |
 | `events` | 事件流（0444）：讀的時候沒有新的就等，一行一則（proc 起、送訊號、死、拿掉、init 重起、daemon 結束），見下面「事件流 `events`」（缺口 2 乙【擬】；改了、有測試、審查中） |
-| `.aos/decl/` | aoslua 的介面宣告（靜態、唯讀），見下面「介面宣告」：`aos/ctl/file/`（夾：`path`、`busy`、`error`；12-01 拿掉 `kind`【擬】）、`aos/procctl/commands`（12-01 從 `aos/ctl/commands` 搬來【擬】）、`aos/jsonpath`（空檔）、`aos/description`（11-30 入口）。11-27 從舊寫法 `__meta/__interfaces/` 改名；12-01 照 proto9 spec 第一節改名 `decl`，以前的 `aos/exec/path` 拿掉（見「舊名」） |
+| `.aosm` | 說明（0444，一行 JSON `{"description": "…"}`，英文）：入口做什麼、前景、退出碼、CMD 怎麼讀、設定從哪來，以及 `ctl` 一次寫一行、收哪些指令、`EBUSY` 是什麼、寫失敗時原因在 `status` 的 `aos_ctl_error`。見下面「`.aos` 與 `.aosm`」（12-06【擬】） |
 | `.aos/kernel/` | 有這個夾＝這個目錄是 kernel（proto9 spec 第 13 條）；有沒有入口都擺 |
 | `.aos/kernel/exec` | 入口（0555，靜態的 `aos-daemon-entry`）：`.aos/kernel/exec CMD [ARGS…]` 起一隻最上層的 proc，見下面「入口」（11-30 T3【擬】；12-01 從 `.aos/exec` 搬來，spec 第 14 條） |
-| `.aos/exec`、`.aos/interfaces` | **舊名，只留這一版**：`.aos/exec` 是跟 `.aos/kernel/exec` 同一份內容的另一個節點，`.aos/interfaces` 是指到 `decl` 的 symlink，見下面「舊名」 |
 | `.aos/entry/` | 入口用的：`stdio`（unix socket，入口把 stdin/stdout/stderr 交給 daemon；被刪掉 daemon 一秒內重擺）、`template.json`（`exec_template`，有寫才有）。這個夾准 bind socket（0755），普通檔照樣建不了 |
-| `procs/<名>/` | 一隻 proc 的資訊（真的夾：`start` 成功時建，`forget`、init 重起時連同底下整個拿掉；`ls procs/` 列出來的就是表上還在的名字），每個一個檔：`name`、`pid`（`ns: N` 是 daemon 那一層、也就是天空裡 `/proc` 看到的；`host: N` 是起 aos-daemon 的那一層）、`state`（`alive`／`dead`）、`exit`（`-`、`code N`、`signal N SIGNAME`）、`started_at`、`ended_at`（UTC）、`ns`（天空表，一行一個掛載的文字）、`ns.json`（同一張表的 JSON，見下）、`ns_check`（`ok` 或對不上的地方）、`uid`（`ns: N`、`host: N`）、`locks`（上了哪些鎖，一行一種）、`config`（設定檔路徑）、`.aos/decl/aos/proc`（介面宣告，空檔）、`.aos/kernel/exec`（入口：在它的包裡起 CMD；12-01 從 `.aos/exec` 搬來）與 `.aos/decl/aos/description`（11-30 T3【擬】）、舊名 `.aos/exec`、`.aos/interfaces`（只留這一版）；`start -in` 起的多一個 `parent`（PARENT 的名字）；有 cgroup 時還有 `cgroup` → 那隻的 cgroup 夾（行程在它底下的 `self/`，見「cgroup」）（`cpu.max`、`memory.max`、`pids.max`、`cgroup.freeze`、`cgroup.kill` 直接寫就是開關；相對連結 `../../../cgroup/p-…`，外面、init 的 `daemon_path` 底下都通） |
+| `procs/<名>/` | 一隻 proc 的資訊（真的夾：`start` 成功時建，`forget`、init 重起時連同底下整個拿掉；`ls procs/` 列出來的就是表上還在的名字），每個一個檔：`name`、`pid`（`ns: N` 是 daemon 那一層、也就是天空裡 `/proc` 看到的；`host: N` 是起 aos-daemon 的那一層）、`state`（`alive`／`dead`）、`exit`（`-`、`code N`、`signal N SIGNAME`）、`started_at`、`ended_at`（UTC）、`ns`（天空表，一行一個掛載的文字）、`ns.json`（同一張表的 JSON，見下）、`ns_check`（`ok` 或對不上的地方）、`uid`（`ns: N`、`host: N`）、`locks`（上了哪些鎖，一行一種）、`config`（設定檔路徑）、`.aos/kernel/exec`（入口：在它的包裡起 CMD；12-01 從 `.aos/exec` 搬來）與 `.aosm`（說明，12-06【擬】；11-30 起本來在 `.aos/decl/aos/description`）；`start -in` 起的多一個 `parent`（PARENT 的名字）；有 cgroup 時還有 `cgroup` → 那隻的 cgroup 夾（行程在它底下的 `self/`，見「cgroup」）（`cpu.max`、`memory.max`、`pids.max`、`cgroup.freeze`、`cgroup.kill` 直接寫就是開關；相對連結 `../../../cgroup/p-…`，外面、init 的 `daemon_path` 底下都通） |
 
 `ns` 是 Plan 9 的意思（這隻 proc 的天空表），跟 Linux 的 `/proc/<PID>/ns/`（namespace 連結的資料夾）不是同一個東西；使用者 11-26 定名。
 
@@ -795,38 +794,23 @@ Landlock 的 domain 管兩種檔案系統的權限：建 block 裝置（本來�
   `overlay` 組驗了（兩層都看得到、同名取上層、寫新檔與改舊檔都 `EROFS`、mountinfo 是 `overlay` 而且 `ro`、六種寫錯 `ConfigBad`、lower 不在 `StartFailed`、lower 是 FUSE 夾或指到它的 symlink 都 `StartFailed … FUSE mount: refused`、同一個 FUSE 夾 bind 照樣 done）。
 - D. 用 FUSE 現算的合併目錄不在 daemon：歸某個 kernel 提供（使用者：「就當以後有人想提供這個介面」）。
 
-### 介面宣告（aoslua，使用者 11-26 定，daemon職責「實作時定的」第 34 條、[kernel-1126](../../../proto8/thinking/2026-11/26/kernel-1126.md) 第 2 條）
+### `.aos` 與 `.aosm`（12-06 起不擺介面宣告【擬】）
 
-daemon 的目錄照 aoslua「存取得到＝有這個介面」擺靜態宣告（aos-procfs 的唯讀節點：夾 0555、檔 0444，寫、建、刪都 `EACCES`）。
-
-**舊寫法 `__meta/__interfaces/` 改名了**（使用者 11-27 定，[pi沙箱-1127](../../../proto8/thinking/2026-11/27/pi沙箱-1127.md)「定了的」第 3 條）：元表的夾照 Linux「點開頭＝隱藏」叫 `.aos`，夾保留給 aos 之後裡面的名字不再加 `__`，所以當時是 `.aos/interfaces/…`（以後有 `__index`、`__call` 這類，同理寫成 `.aos/index`、`.aos/call`）。daemon 的目錄與每隻 `procs/<名>/` 都改了；舊的 `__meta` 不留（proto 一律當成沒有舊版）。llm kernel 等別的宣告照同一種寫法（`.aos/decl/aos/llm/` 之類）。**12-01 再改名 `.aos/decl/`**（proto9 spec 第一節，使用者 12-01 定）；舊名這一版還讀得到，見下面「舊名」。
+daemon 的目錄與每隻 `procs/<名>/` 是 aos-procfs 的唯讀節點（夾 0555、檔 0444，寫、建、刪都 `EACCES`），`.aos` 照 proto9 spec 第 1 條保留給 aos（11-27 從舊寫法 `__meta` 改名，[pi沙箱-1127](../../../proto8/thinking/2026-11/27/pi沙箱-1127.md)「定了的」第 3 條）：
 
 | 路徑（以 daemon 的目錄起算） | 內容 |
 |---|---|
-| `.aos/decl/aos/ctl/` | 夾：這個目錄收一行一行的指令（`aos/ctl` 只講**怎麼送一行**；一種講法一個子夾，12-01【擬】） |
-| `.aos/decl/aos/ctl/file/` | 夾：講法是「寫檔」——寫一行進那個檔（一次 write）、做完才回、失敗在寫入那一下回 errno。daemon 只有這種 |
-| `.aos/decl/aos/ctl/file/path` | `ctl`（以放 `.aos` 的目錄起算：外面是 `/proc/<PID>/cwd/ctl`、init 是 `/aos/ctl`） |
-| `.aos/decl/aos/ctl/file/busy` | `EBUSY`（寫入回這個 errno＝別人那一道還在做、這一行沒收，**自己過一下再寫**；daemon 不排隊）【擬】 |
-| `.aos/decl/aos/ctl/file/error` | `status aos_ctl_error`（寫入失敗時原因去哪讀：兩個字，前面是檔、以放 `.aos` 的目錄起算，後面是那個檔裡那一行的名字；daemon 的是 `status` 的 `aos_ctl_error: …` 那行）【擬】 |
-| `.aos/decl/aos/procctl/commands` | `start kill mount umount forget restart-init`（`aos/procctl`＝**有哪些指令**：起、殺、掛、卸、忘、重起 init 這一套；實際收的指令，空白分開；程式裡跟 ctl 用同一張表寫。12-01 從 `aos/ctl/commands` 搬來，內容不變【擬】） |
-| `.aos/decl/aos/jsonpath` | 空檔：底下可以用 `#` 加 JSON Pointer 存取 json 檔（例 `procs/w/ns.json#/0/src`；解析由讀的人做，daemon 只宣告） |
-| `procs/<名>/.aos/decl/aos/proc` | 空檔：每隻 proc 的夾符合 `aos/proc` |
-| `.aos/decl/aos/description`、`procs/<名>/.aos/decl/aos/description` | 說明（規劃第四節第 4、5 條）：入口做什麼、前景、退出碼、CMD 怎麼讀、設定從哪來（英文，程式產生的字） |
+| `.aos/kernel/`、`.aos/kernel/exec` | 有這個夾＝kernel（spec 第 13 條）；入口見下面「入口」 |
+| `.aos/entry/` | 入口用的 socket 夾與 `template.json` |
+| `.aosm` | `{"description": "…"}`：daemon 目錄的說明（`entry.hpp` 的 `ROOT_DESCRIPTION`） |
+| `procs/<名>/.aos/kernel/`、`procs/<名>/.aos/kernel/exec` | 在這隻的包裡起 CMD 的入口 |
+| `procs/<名>/.aosm` | `{"description": "…"}`：這隻 proc 的夾的說明（`PROC_DESCRIPTION`） |
 
-- 小檔的內容後面有一個換行**【擬】**（跟其他資訊檔一樣；`$(cat …)` 會去掉）。
-- 宣告是靜態的：不隨狀態變（例 init 活著時 `restart-init` 會被拒，`commands` 照樣列著——列的是「收這個字」，不是「現在一定成功」）。
-- `aos/daemon` 不做（kernel-1126 第 2 條改成共同介面 `aos/ctl`）。
-- init 從自己天空的 `daemon_path` 讀得到：`iface` 組實測 init 讀 `/aos/.aos/decl/aos/ctl/file/path`（`ctl`）、`busy`、`error`、`aos/procctl/commands`、`aos/jsonpath`、`/aos/procs/w/.aos/decl/aos/proc` 都行，`ctl/kind` 是 `ENOENT`；寫 `ctl/file/path`、在 `ctl/` 建 `kind` 都是 `EACCES`。`procctl/commands` 列的每個字寫進 `ctl` 都不是 `CommandUnknown`（`iface` 組驗了）。
-
-**宣告的形狀（12-01 改【擬】，決策審查第 3 題；使用者 12-01「同步好狀況、準備好html後，就都先按照推薦做，我先忙公司的事情」，全文在 [kernel-1126](../../../proto8/thinking/2026-11/26/kernel-1126.md) 第 2 條「改【擬】」；可以單獨撤）**：
-
-- **一種講法一個子夾、拿掉 `kind` 檔**：以前是 `aos/ctl/kind`＝`file` 加 `aos/ctl/path`；現在講法本身就是子夾名，`aos/ctl/file/path`，將來有 socket 那種就是 `aos/ctl/socket/path`（同一個目錄兩種都給就兩個子夾都在）。只會寫檔的程式直接找 `aos/ctl/file/`，不用先讀 `kind` 再分支。daemon 只有寫檔這種，所以只擺 `aos/ctl/file/`。
-- **寫檔那種寫明「忙」與「原因在哪」**：`busy`＝`EBUSY`、`error`＝`status aos_ctl_error`，各一行字，跟 `path` 同一種寫法（一個小檔、值在第一行、相對路徑以放 `.aos` 的目錄起算）。選這樣的理由：(1) 跟現有的 `path`、`commands`、`exec/path` 一樣是「一個鍵一個小檔、一行字」，讀的人 `cat` 一下就拿到、不用解析說明文；(2) 機器讀得懂——`busy` 是 errno 的名字，程式拿寫入失敗的 errno 比就知道要不要重試；`error` 給「檔 鍵」兩個字，程式照著去讀那個檔裡那一行；(3) 寫進說明檔（`description`）只有人看得懂，而說明檔是入口的、不是 ctl 的。沒寫的（重試間隔、重試多久）不規定：入口自己是每 5 ms 一次、最多 2 秒。
-- **「怎麼送一行」與「有哪些指令」分開命名**：`aos/ctl` 只講怎麼送；起、殺、掛、卸、忘、`restart-init` 這一套指令另叫 **`aos/procctl`**，`commands` 搬到 `aos/procctl/commands`（內容不變）。`aos/procctl` 的指令經同一個目錄的 `aos/ctl` 送。
-- **init 給別人的 ctl（第 3 條）這次不做**：推薦是 init 第一版用 socket（init 沒 FUSE），宣告寫成 `aos/ctl/socket/path`、回一行 `ok` 或 `err <原因>`，配一支小工具讀宣告自動選講法；還沒有 init 程式，等寫 init 時照做。
-- 跟 11-30 的關係：起東西的共同起點已經改成 `/.aos/kernel/exec`（[完全體規劃-1130](../../../proto8/thinking/2026-11/30/完全體規劃-1130.md) 題 2 甲【擬】），`aos/ctl` 退成 daemon（與以後的 init）自己的宣告，所以這次只動 daemon 自己擺的宣告與讀它的入口；proto9 其他程式都不讀 `aos/ctl` 的宣告（12-01 grep 過）。
-- **入口照新的形狀認 daemon 的目錄**：上一層有 `ctl` 與 `.aos/decl/aos/ctl/file/path`；只有舊的 `ctl/kind` 的照拒（`entry` 組：入口的真複本放進只有 `kind` 的假目錄，退 125、`neither a daemon's directory (no ctl, no .aos/decl/aos/ctl/file/path)`；同一個假目錄改成新形狀就認得、停在後面的「沒有範本」）。
-- **入口不讀 `path`、`busy`、`error` 的內容，值寫死在 `entry.c`**（12-01 審查 L6，加了測試【擬】）：`CTL_PATH`＝`"ctl"`、`CTL_BUSY`＝`EBUSY`、`CTL_ERROR_FILE`＋`CTL_ERROR_KEY`＝`"status"`＋`"aos_ctl_error"` 四個 `#define`（以前散在程式裡的字面值）。`entry` 組多 1 條：讀 `entry.c` 的這四個，跟起來的 daemon 擺的 `ctl/file/{path,busy,error}` 逐一比，編好的入口裡也要有 `\naos_ctl_error: ` 那串；哪邊改了沒跟著改就失敗（改之前的 `entry.c` 沒有這四個 `#define`，這條失敗）。
+- **12-06 拿掉的**：`.aos/decl/`（`aos/ctl/file/{path,busy,error}`、`aos/procctl/commands`、`aos/jsonpath`、`aos/description`、每隻的 `aos/proc`）與舊名 `.aos/interfaces`（指到 `decl` 的 symlink）、`.aos/exec`（入口的另一個節點）。依據：「`.aos/decl/<介面名>` 擺著就算有這個介面」那套 12-06 從 proto9 規範拿掉了，「有沒有某個介面」改成拿介面去量（[spec/README.md](../../spec/README.md)「一、`.aos`」開頭；使用者 12-04「先前那種.aos/decl/xxx在，那代表他宣稱自己有xxx介面這套，應該就丟棄了」）；舊名本來就寫明「只留這一版」，使用者 12-06「舊痕跡可以清」。以前的形狀與理由看 git 歷史（拿掉以前最後一版在 commit `736d7ced3`）。
+- **【擬】說明放 `.aosm` 的 `description`**：使用者 12-06 定 `.aosm` 是一夾一份講自己的 JSON、「介紹」的鍵叫 `description`（[spec/iface.md](../../spec/iface.md) §4.6），這裡就把原本 `aos/description` 的說明搬過去。以前分檔宣告的 `ctl` 寫法（一次寫一行、`EBUSY`＝別人那一道還在做、過一下再寫，原因在 `status` 的 `aos_ctl_error`）與收哪些指令，改寫進 daemon 目錄那份說明的最後一句。`.aosm` 只是說明，`iface-check` 只解析、列出，不改變判斷。
+- **【擬】入口照佈局認位置**：見下面「入口」的「它怎麼找到 `ctl`」。
+- init 從自己天空的 `daemon_path` 讀得到 `/aos/.aosm`、`/aos/procs/<名>/.aosm`，寫不了（`EACCES`）；`/aos/.aos/decl` 是 `ENOENT`。說明列的每個指令寫進 `ctl` 都不是 `CommandUnknown`，沒列的字是（`iface` 組驗了）。
+- 入口寫死的 `CTL_PATH`、`CTL_BUSY`、`CTL_ERROR_FILE`、`CTL_ERROR_KEY`（`entry.c` 四個 `#define`，12-01 審查 L6）跟 daemon 目錄那份說明逐一對：`entry` 組讀 `entry.c` 的這四個，說明裡要有 `ctl takes one line per write`、`EBUSY`、`the aos_ctl_error line of status`，編好的入口裡也要有 `\naos_ctl_error: ` 那串。
 
 ### 入口：`.aos/kernel/exec` 與 `procs/<名>/.aos/kernel/exec`（完全體規劃 T3【擬】(使用者 11-30「都先按推薦」「做」；可以單獨撤)；改了、有測試、審過三輪（三輪都沒有高風險；第一輪一個中風險修了；低風險改了、未再審））
 
@@ -845,7 +829,7 @@ aos-run CMD --kernel $AOS_ROOT/procs/<名>
 
 **掛載旗標**：daemon 目錄的 FUSE 掛載是 `rw,nosuid,nodev`（fusermount3 給的，沒有 `noexec`；11-30 看 mountinfo）；init 天空裡那份是複製出來再 `mount_setattr` 成 nosuid、nodev，也沒有 `noexec`。外面經 `/proc/<PID>/cwd/.aos/kernel/exec`、init 經 `/aos/.aos/kernel/exec` 都 exec 得了（`entry` 組兩邊都跑過）。
 
-**它怎麼找到 `ctl`**：照自己所在的位置，不讀環境變數。argv[0] 帶 `/` 就用它的夾，不帶（aos-exec 是 cd 進入口所在的夾、跑 `./exec`）就用目前的夾（12-01 起是 `K/.aos/kernel`，舊名 `K/.aos/exec` 這一版還在時是 `K/.aos`；是哪一種看夾本身、不看 argv[0]：上一層的 `kernel` 就是它＝新位置，`K` 再上兩層；上一層的 `.aos` 就是它＝舊位置，`K` 是上一層；都不是就退 125）；那個夾的 `exec` 是 symlink 就拒（不跟過去看；審查 L4）；天空裡有 `/proc` 時再對一次那個 `exec` 就是正在跑的這個檔（st_dev＋st_ino），對不上就拒，找到的 `ctl` 也要跟正在跑的這個檔在同一個檔案系統（st_dev 一樣，都是 daemon 目錄的節點），不然拒。`K` 有 `ctl` 與 `.aos/decl/aos/ctl/file/path`＝daemon 的目錄（起最上層的；12-01 以前認的是 `ctl/kind`，見上面「宣告的形狀」）；`K` 有 `.aos/decl/aos/proc` 與 `name`＝`procs/<名>/`（名字讀 `name`，daemon 的目錄再上兩層）。之後 `ctl`、`events`、`status`、`.aos/entry/stdio` 都相對那個目錄開。
+**它怎麼找到 `ctl`**：照自己所在的位置，不讀環境變數。argv[0] 帶 `/` 就用它的夾，不帶（aos-exec 是 cd 進入口所在的夾、跑 `./exec`）就用目前的夾（`K/.aos/kernel`；看夾本身、不看 argv[0]：上一層的 `kernel` 就是它、再上一層是 `K` 的 `.aos`，`K` 再上兩層；不是就退 125。12-06 起舊位置 `K/.aos/exec` 不再認）；那個夾的 `exec` 是 symlink 就拒（不跟過去看；審查 L4）；天空裡有 `/proc` 時再對一次那個 `exec` 就是正在跑的這個檔（st_dev＋st_ino），對不上就拒，找到的 `ctl` 也要跟正在跑的這個檔在同一個檔案系統（st_dev 一樣，都是 daemon 目錄的節點），不然拒。**照佈局認（12-06【擬】）**：`K` 有 `ctl` 與 `status`＝daemon 的目錄（起最上層的）；`K` 有 `name` 與 `pid`＝`procs/<名>/`（名字讀 `name`），再上兩層也要有 `ctl` 與 `status`。都是 daemon 本來就擺、入口本來就要用的檔；12-06 以前認的是宣告檔 `.aos/decl/aos/ctl/file/path`、`.aos/decl/aos/proc`（再以前是 `ctl/kind`）。`entry` 組：只有 `ctl`、沒有 `status` 的假目錄退 125、`neither a daemon's directory`；有 `name` 沒 `pid` 的假 `procs/w/` 一樣；佈局對的假目錄認得、停在後面的「沒有範本」「連不到 `.aos/entry/stdio`」；`procs/w/` 佈局對、上兩層沒有 `status` 的退 125、`not inside a daemon's directory`；`F/.aos/exec` 放入口的真複本退 125、`I am not at K/.aos/kernel/exec`。之後 `ctl`、`events`、`status`、`.aos/entry/stdio` 都相對那個目錄開。
 
 **一次呼叫做的事**：
 
@@ -883,7 +867,7 @@ aos-run CMD --kernel $AOS_ROOT/procs/<名>
 
 **權限沒變**：入口只是 `ctl` 的方便寫法。它在呼叫者那邊、用呼叫者的身分跑，只寫它旁邊那個 `ctl`、只連它旁邊那個 socket；寫不了 `ctl` 的人（普通 proc）用它什麼都起不了。`entry` 組驗了：普通 proc 直接跑 `/proc/1/cwd/.aos/kernel/exec`、連 `/proc/1/cwd/.aos/entry/stdio` 都是 `EACCES`（擋它的照舊是它自己的 Landlock domain，見「為什麼普通 proc 進不去 daemon 的目錄」）；設定把入口的複本 bind 進它的天空，跑起來退 125（旁邊沒有 daemon 的目錄）；它在自己可寫的夾裡擺一份假的 daemon 目錄（假的 `ctl`、`events`、宣告）再跑複本，也只碰那份假的、退 125；前後 daemon 的 `aos_ctl_count` 只多了起它那一道，`procs/` 只多它自己。daemon 這邊新多的兩樣（`stdio` 鍵、`.aos/entry/stdio`）也只有寫得了 `ctl`、進得了 daemon 目錄的人（外面、init）碰得到。
 
-**看得到的改變**（對現有的使用者，11-30 當時；12-01 的搬家見「舊名」）：daemon 目錄的 `.aos/` 多了入口、`entry/`，宣告夾 `aos/` 多了 `exec/`（入口位置的宣告，12-01 拿掉）、`description`，每隻 `procs/<名>/` 多了入口、`exec/`、`description`（`iface` 組兩條目錄清單跟著改）；daemon 設定與 `start` 設定各多一個鍵，不認得的鍵的錯誤字裡的清單多了那個字；`make` 多編一支。其他行為沒變（全部組照過）。
+**看得到的改變**（對現有的使用者，11-30 當時；12-01 的搬家與 12-06 拿掉宣告見「舊名」「`.aos` 與 `.aosm`」）：daemon 目錄的 `.aos/` 多了入口、`entry/`，宣告夾 `aos/` 多了 `exec/`（入口位置的宣告，12-01 拿掉）、`description`，每隻 `procs/<名>/` 多了入口、`exec/`、`description`（`iface` 組兩條目錄清單跟著改）；daemon 設定與 `start` 設定各多一個鍵，不認得的鍵的錯誤字裡的清單多了那個字；`make` 多編一支。其他行為沒變（全部組照過）。
 
 **要知道的**（給審查的人）：
 
@@ -939,26 +923,9 @@ aos-run CMD --kernel $AOS_ROOT/procs/<名>
 
 **沒做的**：背景（起了就回）的寫法；轉送 SIGTSTP、SIGWINCH 等其他訊號；`aos-run` 本身照舊是實驗那支 Python。
 
-### 舊名 `.aos/interfaces` 與 `.aos/exec`（12-02，只留這一版、之後拿掉）
+### 舊名 `.aos/interfaces` 與 `.aos/exec`（12-02 擺、12-06 拿掉）
 
-proto9 spec 12-01 定了兩個改名：宣告夾 `.aos/interfaces` 改叫 `.aos/decl`（第一節），kernel 的入口從 `.aos/exec` 搬到 `.aos/kernel/exec`（第 13～15 條；`.aos/exec` 從此不再定義）。新名是主要的；**舊名這一版還擺、還讀得到**，好讓還沒跟上的東西不會壞：
-
-| 舊名（daemon 的目錄與每隻 `procs/<名>/` 都有） | 怎麼擺 |
-|---|---|
-| `.aos/interfaces` | 指到 `decl` 的 symlink（相對路徑，外面經 `/proc/<PID>/cwd`、init 經 `/aos` 都走得到），經它讀到的跟 `.aos/decl` 一模一樣 |
-| `.aos/exec` | 入口的另一個節點，跟 `.aos/kernel/exec` 共用同一份記憶體（`add_file` 同一個 `shared_ptr`），不是 symlink（入口不從 symlink 跑，審查 L4）；從這裡跑，入口認得出自己在舊位置（上一層的 `.aos` 就是它所在的夾），照舊找 `ctl` |
-
-以前的 `aos/exec/path`（內容 `.aos/exec`，「入口在哪」的宣告，完全體規劃第四節第 1 條）**拿掉了、不搬到 `decl`**：spec 第 15 條附註說舊第 15 條跟著入口搬到 `.aos/kernel/` 不再適用，有 `.aos/kernel` 就是 kernel、入口固定在 `.aos/kernel/exec`；唯一會讀它的是擱著的 aos-run（[aos-run-1130](../../experiments/aos-run-1130/README.md)、[kernel-exec-1129](../../experiments/kernel-exec-1129/README.md)），新的 aos-run 沒有這個宣告就用預設 `.aos/kernel/exec`；還沒跟上的舊 aos-run 經舊名讀不到它，就用它自己的預設 `.aos/exec`，那裡這一版也還在，結果一樣。
-
-**之後拿掉要改的地方**（都在這個夾）：
-
-- `src/entry.hpp`：`OLD_DECL`、`OLD_EXEC` 兩個常數，與 `ROOT_DESCRIPTION`、`PROC_DESCRIPTION` 最後講舊名的那句。
-- `src/daemon.cpp`：兩處 `add_symlink(… OLD_DECL, "decl")`（daemon 的目錄、`make_proc_nodes`）。
-- `src/entry.cpp`：`entry_nodes`、`entry_proc_nodes` 裡兩處 `add_file(… OLD_EXEC …)`。
-- `entry/entry.c`：`above_kernel_dir` 裡「the old place K/.aos/exec」那一段（拿掉後只認 `K/.aos/kernel`）；檔頭講舊名的那幾句。
-- `src/main.cpp`：說明裡「Old names, this version only」那兩行。
-- `tests/run.py`：`iface` 組的 `.aos` 清單（拿掉 `exec`、`interfaces`）、舊名 symlink 那條、每隻 `procs/<名>/.aos` 那條、init 經舊名讀那條；`entry` 組的「the old name .aos/exec」與「the old names still work」兩條。
-- 這份 README：上面的表、這一節、`.aos/` 一覽表裡舊名那一列。
+12-01 宣告夾 `.aos/interfaces` 改叫 `.aos/decl`、kernel 的入口從 `.aos/exec` 搬到 `.aos/kernel/exec`（spec 第 13～15 條）以後，舊名多留了一版。12-06 跟 `.aos/decl/` 一起拿掉（見「`.aos` 與 `.aosm`」）：daemon 不再擺 `.aos/interfaces`、`.aos/exec`，入口也不再認 `K/.aos/exec` 這個位置。以前的 `aos/exec/path`（「入口在哪」的宣告）12-01 就拿掉了；擱著的舊 aos-run（[aos-run-1130](../../experiments/aos-run-1130/README.md)、[kernel-exec-1129](../../experiments/kernel-exec-1129/README.md)）讀不到宣告時用預設 `.aos/kernel/exec`，不受影響。
 
 ### bind 來源卡住時（使用者 11-26 定，daemon職責「實作時定的」第 37 條）
 
@@ -1119,6 +1086,8 @@ proto9 spec 12-01 定了兩個改名：宣告夾 `.aos/interfaces` 改叫 `.aos/
 
 **12-01 公司 WSL 補驗找到的四件修完之後（公司 WSL，Linux 6.6.114.1-microsoft-standard-WSL2，Landlock ABI 3，/bin/sh 是 dash）：1198 PASS、0 FAIL**（`make clean && make` 沒有警告；`make test` 在 repo 裡跑一次約 110 秒；改到的 `overlay`、`ovlayers`、`real`、`outeof`、`entry` 五組另外單獨跑兩次，都 157 過、0 敗）。修之前同一台 1162 過、11 敗：`overlay`、`ovlayers`、`real` 的 overlay 每次 `StartFailed overlay lower 1 (…): Bad file descriptor`（見「合併目錄」C 的「什麼時候換下一種」）、`ovlayers` 照版本號預期 6.6 要 `do not fit`（改成照試出來的）、`outeof` 的 `$((` 在 dash 是算術開頭（測試的 sh 字串改成 `$( (`，只改測試）、`entry` 的 L3 （見「入口」的「訊號碰上就緒的 fd」）。條數的變化：`overlay` 5→18、`ovlayers` 5→11（多一條「試出來了」；這台收 `lowerdir+` 字串、不收 `O_PATH` fd，所以走 20 層 done 那幾條）、`real` 7→10（以前 overlay 起不來後面的沒跑到）、`outeof` 19→20、`entry` 91→93（新的 2 條）。照設計跳過的只有 `netproc`、`netrev` 兩組（Landlock ABI 3 小於 6）。家機（6.18）這輪沒跑。
 
+**12-06 拿掉 `.aos/decl/` 與舊名 `.aos/interfaces`、`.aos/exec`，說明改放 `.aosm`、入口照佈局認（線 decl-clean-1206【擬】）之後（家機，Linux 6.18.63）：1273 PASS、0 FAIL**（改了、有測試、未審；在 scratch 的乾淨複本 `make` 沒有警告，`tests/run.py`）。改之前同一台、同一份 HEAD（`736d7ced3`）1286 PASS、0 FAIL。少的 13 條是驗宣告檔與舊名的：`iface` 組從 30 條改成 18 條、`entry` 組從 105 條變 104 條（`.aos` 清單、`.aosm` 的 JSON 與說明、說明列的指令 ctl 都認得、唯讀、每隻 `procs/<名>/` 兩條、init 讀 `.aosm`、`.aos/decl` 是 `ENOENT`）；`entry` 組舊名兩條拿掉，假目錄那幾條改測佈局（只有 `ctl` 的、有 `name` 沒 `pid` 的、上兩層沒有 `status` 的都拒，佈局對的認得）、舊位置放真複本也拒、L6 改對說明；`basic`、`access`、`dirs`、`events` 的目錄清單多 `.aosm`。
+
 **12-02 `.aos/interfaces` 改名 `.aos/decl`、入口搬到 `.aos/kernel/exec`（proto9 spec 第一節、第 13～15 條）之後（公司 WSL，Linux 6.6.114.1-microsoft-standard-WSL2，Landlock ABI 3）：1220 PASS、0 FAIL**（改了、有測試、未審；在暫存夾 `make clean && make` 沒有警告，`tests/run.py` 約 118 秒）。改之前同一台、同一份 HEAD 1212 PASS、0 FAIL。`iface` 多 6 條（`.aos` 的清單、舊名 symlink 讀到的一樣、`.aos/kernel` 0555、每隻 `procs/<名>/.aos` 兩條、init 經舊名讀得到），`entry` 多 2 條（舊名 `.aos/exec` 是同一份內容、經舊名起最上層的與在 w 裡起的都還行）；「`exec/path` 說 `.aos/exec`」那條換成「沒有 `aos/exec/` 了」。
 
 **12-02 只讀審查（3027d8c5b，fable，沒有安全洞）修完之後（公司 WSL，Linux 6.6.114.1-microsoft-standard-WSL2，Landlock ABI 3）：1223 PASS、0 FAIL**（入口新位置也比對上一層是 K 的 `.aos`；entry 組多 3 條：`F/xxx/kernel/exec` 兩種要被擋、舊位置 `.aos/exec` 是 symlink 要被擋；改了、有測試、未再審；在暫存夾 `make clean && make`）
@@ -1203,7 +1172,7 @@ proto9 spec 12-01 定了兩個改名：宣告夾 `.aos/interfaces` 改叫 `.aos/
 | `ovlayers` | lower 一層一層給（11-29）：20 層、路徑共約 3500 字、每層一個自己的檔加同名的 `common`：done、20 個檔都看得到、`common` 取最上層、`ns.json` 的 `lower`／`real` 都 20 筆、`ns_check` ok、mountinfo 是 `lowerdir+`（Linux 收 `O_PATH` fd 的是真實路徑、只收字串的是 `/proc/self/fd/N`；兩種都不收的這條換成 `StartFailed … do not fit`）——**收哪種照實際試出來的，不看版本號**（12-01：公司 WSL 的 6.6.114 有 backport 的 `lowerdir+`，照版本號會預期 `do not fit` 而失敗）：測試先在另一個 python 裡開 user＋mount namespace、`fsopen("overlay")` 後各試一次兩種 `fsconfig`（不掛東西），多一條「試出來了」；一層的路徑本身就超過 255 字（家機 334 字）done、兩層都看得到；12-01 審查：「試出來了」改成試到 `FSCONFIG_CMD_CREATE`（M1：6.4 以前只試 `fsconfig` 會誤判成收），多一條 L1：`/proc` 加另外 19 層（這台 `/proc` 當 lower 是 `create overlay` 回 `EINVAL`），報的要是那個真原因、`do not fit` 只在 `[…]` 裡（直接給 fd 的 Linux 上不能有 `do not fit`；兩種 `lowerdir+` 都不收的不驗；改之前的程式報 `create overlay … Invalid argument`、沒有 `[…]`，這條失敗）；夾名帶 `:` 與 `\` done、`ns.json` 照原名；501 層 `EIO ConfigBad`（at most 500） |
 | `merge` | 合併目錄 B：init 的空 tmpfs `/merged`，`ctl mount` 兩個不同夾來的單一個檔：都 done、列得出兩個、內容對、天空表各一行、`by` mount、`ns_check` ok；卸一個後留下空的掛載點檔 |
 | `rinit` | `restart-init`：init 活著 `EINVAL InitAlive`、帶參數 `ArgumentsBad`；`gone` 後回 done、新 init alive、兩個次數 0、是真的 init（`AOS_ROOT=/aos`、讀得到 status、天空有 `/aos`）、stderr 有記；時間窗重算（再死一次被自動重起）；`forget main` 之後也行；bind 來源不見時 `EIO`、`gone (restart-init failed …)`、daemon 照跑，補回再寫 done；同名一般 proc `EINVAL ProcExists`；沒有 init 的 daemon `EINVAL NoInit` |
-| `iface` | 舊的 `__meta/` 不在（daemon 的目錄與 `procs/main/`）；`.aos/decl/aos` 有 `ctl/`、`procctl/`、`jsonpath`（與入口的 `description`；12-01 起沒有 `exec/`）；`.aos` 有 `decl/`、`kernel/`（0555）、`entry/` 與舊名 `exec`、`interfaces`（指到 `decl` 的 symlink，經它讀到的一樣；每隻 `procs/<名>/.aos` 也是，只是沒有 `entry/`）；`ctl/` 只有 `file/`、沒有 `kind`（12-01）；`ctl/file/` 有 `path`（ctl，指得到）、`busy`（EBUSY）、`error`（`status aos_ctl_error`，`status` 有那行）；`procctl/` 只有 `commands`（六個，含 restart-init）；每個字 ctl 都認得、沒列的是 `CommandUnknown`；`jsonpath` 空檔；夾 0555、檔 0444，寫四個宣告檔、建夾、建檔（含 `ctl/kind`）、刪都 `EACCES`；每隻 `procs/<名>/.aos/decl/aos/proc` 空檔；init 從 `/aos` 讀得到 `ctl/file/` 三個檔與 `procctl/commands`（經舊名也讀得到 `ctl/file/path`）、`ctl/kind` 是 `ENOENT`、寫 `ctl/file/path` 與建 `ctl/kind` 都 `EACCES` |
+| `iface` | 舊的 `__meta/` 不在（daemon 的目錄與 `procs/main/`）；`.aos` 只有 `entry/`、`kernel/`（0555），沒有 `decl/` 與舊名 `exec`、`interfaces`（12-06）；`.aosm` 是一份只有 `description` 的 JSON（0444），說明寫了 ctl 一次一行、`EBUSY`、原因在 `status` 的 `aos_ctl_error`（`status` 有那行）；說明列的指令（六個，含 restart-init）ctl 都認得、沒列的是 `CommandUnknown`；寫、刪 `.aosm`，在 `.aos` 建 `decl/`、建檔、擺舊 symlink 都 `EACCES`；每隻 `procs/<名>/.aos` 只有 `kernel/`、`.aosm` 是那隻的說明；init 讀得到 `/aos/.aosm`、`/aos/procs/w/.aosm`，`/aos/.aos/decl` 是 `ENOENT`，寫 `/aos/.aosm` 是 `EACCES` |
 | `oldlinux` | ABI 小於 6：`status` 有 `landlock_warning`、緊接在 `landlock_abi` 後、提到 6.12 與三種風險、stderr 也記了；ABI 6 以上沒有這行 |
 | `beneath` | 見「設定檔」的 `beneath`：夾裡、夾裡的 symlink、SRC＝beneath、beneath `/` 都 done；`ns.json` 有 `beneath` 與 `real`、文字 `ns` 照舊；三種帶出去的 symlink `EIO … leads out of`、不留夾；不寫 beneath 照跟 symlink；magic link；beneath 不在；五種寫錯 `ConfigBad` |
 | `real` | init 的 bind 都有 `real`、`locked` 也有、tmpfs／proc／dev／aos 沒有、cgroup 那筆是 `status` 的 `cgroup`；經 symlink 的 bind、overlay 每層解開；`ctl mount` 經 symlink 的新那筆有 `real`、`by` mount；重量表後舊的不變 |
@@ -1329,7 +1298,8 @@ proto9 spec 12-01 定了兩個改名：宣告夾 `.aos/interfaces` 改叫 `.aos/
 
 - **以下是 11-29 M-1 乙（可寫掛載裡的掛載只能在第一層）實作時挑的**：可寫的 `tmpfs` 也算可寫掛載（包自己的 `/tmp` 裡兩層以上的掛載一樣拒；外面看不到 tmpfs 裡寫的，但 proc 與在它包裡起的 child 看到的會被換掉）——**審查 6b0b00618 之後改成 daemon 自己開的 tmpfs 不算**（見那一節；主機 tmpfs 綁進來的照算）；bind 來源帶進來的子掛載**之後也查**（兩層以上拒）；`rw` bind、`proc`、`dev`、init 的 daemon 目錄也算要查的那一方；bind 來源帶進來的子掛載、`start -in` 抄來的 PARENT 的樹不查；只有 `ctl mount -w` 才查「會不會蓋住底下已有的掛載」（唯讀的照舊准）；起動時的拒用 `ConfigBad`（`EIO`），`ctl mount` 照舊 `MountFailed`；路上有 symlink 的（`start -in`、`ctl mount`）先報 symlink 那句；查不出落在哪個掛載上（照理不會）就拒。
 - **overlay 換給法的 errno（12-01，可以單獨撤）**：第一層就失敗時只對 `EINVAL`（兩種 `lowerdir+`）與 `EBADF`（只有直接給 fd 那種）換下一種，另外 `/proc/self/fd/N` 那種在 `create overlay` 回 `EINVAL` 也換（審查 M1，6.4 以前）；其他照舊當真的錯；都失敗時報第一個（第 1 種的 `EBADF` 除外）、其他附在後面（審查 L1）。見「合併目錄」C 的「什麼時候換下一種」「都失敗時報哪個」。
-- **`aos/ctl` 宣告的形狀（12-01，決策審查第 3 題，使用者「都先按照推薦做」；可以單獨撤）**：一種講法一個子夾（`aos/ctl/file/`）、拿掉 `kind`；寫檔那種多 `busy`（`EBUSY`）、`error`（`status aos_ctl_error`）兩個一行的小檔——這兩個檔的名字與內容寫法是這輪自己挑的；指令表搬到 `aos/procctl/commands`；入口改認 `ctl/file/path`。見「介面宣告」的「宣告的形狀」。
+- **`aos/ctl` 宣告的形狀（12-01，決策審查第 3 題，使用者「都先按照推薦做」；可以單獨撤）**：一種講法一個子夾（`aos/ctl/file/`）、拿掉 `kind`；寫檔那種多 `busy`（`EBUSY`）、`error`（`status aos_ctl_error`）兩個一行的小檔——這兩個檔的名字與內容寫法是這輪自己挑的；指令表搬到 `aos/procctl/commands`；入口改認 `ctl/file/path`。**12-06 整套宣告拿掉了**，見「`.aos` 與 `.aosm`」；以前的寫法看 git 歷史（commit `736d7ced3`）。
+- **`.aos/decl/` 拿掉之後（12-06，線 decl-clean-1206，可以單獨撤）**：說明搬到 `.aosm` 的 `description`（daemon 目錄與每隻 `procs/<名>/` 各一份），`ctl` 的寫法與指令表寫進 daemon 目錄那份說明；入口照佈局認位置（`ctl`＋`status`＝daemon 的目錄，`name`＋`pid`＝`procs/<名>/`）；`aos/jsonpath`（`#` 加 JSON Pointer）不搬，因為那是宣告、不是說明。見「`.aos` 與 `.aosm`」。
 - **入口自己收 pending 的轉送訊號（12-01，可以單獨撤）**：`relay_drain`、`wait_exit` 每一圈用等 0 秒的 `sigtimedwait` 收；沒選 signalfd（要多一個 fd 一起 poll、改動較大）；見「入口」的「訊號碰上就緒的 fd」。
 
 ## 設定規矩（洞還在，靠設定避開）
@@ -1360,7 +1330,7 @@ proto9 spec 12-01 定了兩個改名：宣告夾 `.aos/interfaces` 改叫 `.aos/
 - **bwrap／runc 有、我們還沒有的**：見上面「為什麼不用 bwrap」那張表（`/dev/pts` 與終端機、`/dev/shm`、UTS／cgroup namespace、每隻自己的 PID namespace、遮 `/proc`、rlimit 等；IPC namespace 11-27 做了）。
 - `ctl mount` 沒有 `beneath`（只有設定檔的 bind 有）；`overlay` 的 `lower` 也沒有。
 - daemon 在 `$XDG_RUNTIME_DIR/aos-daemon/<名字>` 放固定位置的連結（daemon職責第 50 條）：daemon 還沒有名字設定，這版沒做；先照上面「寫 `ctl` 前先對一下 PID」。
-- daemon職責第 38 條（proc 預設用 subuid、除 init 禁 uid 0）、第 47 條（`start`／`mount` 的路徑照寫的人的天空解）：還在跟使用者談，這版沒動；第 48 條（`events`）11-29 照調查的乙做了【擬】（見「事件流 `events`」；甲 `ctl wait`、丙 `state` 給 poll 沒做）；`aos/ctl` 宣告的形狀 12-01 照推薦做了【擬】（見「介面宣告」的「宣告的形狀」；第 3 條 init 的 socket 等寫 init 時做）。第 49 條（FUSE kernel）：待辦。
+- daemon職責第 38 條（proc 預設用 subuid、除 init 禁 uid 0）、第 47 條（`start`／`mount` 的路徑照寫的人的天空解）：還在跟使用者談，這版沒動；第 48 條（`events`）11-29 照調查的乙做了【擬】（見「事件流 `events`」；甲 `ctl wait`、丙 `state` 給 poll 沒做）；`aos/ctl` 宣告的形狀 12-01 照推薦做了【擬】，12-06 整套宣告拿掉（見「`.aos` 與 `.aosm`」；第 3 條 init 的 socket 等寫 init 時再看）。第 49 條（FUSE kernel）：待辦。
 - `on_main` 取消那條沒有測試（要讓主執行緒卡 60 秒以上才碰得到）。
 - 審查小事 13 的另一半（`daemon當容器-1125` 被取代的舊紀錄標註）在 proto8/thinking，不在這個夾，這輪沒動。
 - 沒試過：沒有 Landlock 的核心（含 init 寫 `locks.landlock: true` 時的拒）、沒有 systemd --user 而 `--cgroup auto`（照程式會寫 `off (no systemd --user …)`）、cgroup v1、沒開 IA32／x32 的核心（`seccomp` 組的「`off` 時照通」那兩條會不一樣）。

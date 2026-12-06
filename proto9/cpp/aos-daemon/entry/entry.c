@@ -1,4 +1,4 @@
-// entry.c：aos-daemon 擺在自己目錄裡的入口（.aos/kernel/exec、procs/<名>/.aos/kernel/exec；舊名 .aos/exec 這一版還擺）——在呼叫者的天空裡、用呼叫者的身分跑，照旁邊的 ctl 起 CMD、交出 stdin/stdout/stderr、等它結束、傳回退出碼（靜態連結，不靠直譯器與函式庫；T3，11-30）。
+// entry.c：aos-daemon 擺在自己目錄裡的入口（.aos/kernel/exec、procs/<名>/.aos/kernel/exec）——在呼叫者的天空裡、用呼叫者的身分跑，照旁邊的 ctl 起 CMD、交出 stdin/stdout/stderr、等它結束、傳回退出碼（靜態連結，不靠直譯器與函式庫；T3，11-30）。
 //
 // Usage: <entry> CMD [ARGS...]
 //   In the daemon's directory (K/.aos/kernel/exec, K has ctl): start CMD as a top-level proc
@@ -20,8 +20,7 @@
 //   125 when nothing was started (reason on stderr).
 //   SIGINT, SIGTERM, SIGHUP, SIGQUIT are passed on with "kill NAME SIG".
 // It finds the daemon's directory from where it lies (the folder of argv[0], or the current folder when argv[0]
-// has no "/", which is how aos-exec runs it), so it only ever talks to the ctl next to it. That folder is K/.aos/kernel
-// (12-01) or, this version only, the old K/.aos (the daemon serves the same entry as .aos/exec too).
+// has no "/", which is how aos-exec runs it), so it only ever talks to the ctl next to it. That folder is K/.aos/kernel.
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
@@ -45,9 +44,9 @@
 #define NOTHING_STARTED 125
 #define MAX_LINE 131072            /* ctl: one write, at most 128 KiB with the newline */
 #define SEARCH "/usr/local/bin:/usr/bin:/bin"
-#define CTL_DECL ".aos/decl/aos/ctl/file/path"   /* the daemon's ctl declaration (12-01 shape, no kind file) */
-/* what the daemon's .aos/decl/aos/ctl/file/{path,busy,error} say ("ctl", "EBUSY", "status aos_ctl_error"), written
-   in here, not read from there: the entry test checks these against the daemon's three files (12-01 review L6) */
+/* how the daemon's ctl works (the file, EBUSY, where the reason of a failed write is): written in here, the same as the
+   daemon's description in .aosm says (the entry test checks the two agree, 12-01 review L6). A daemon's directory is
+   told by its layout, the two files the entry uses: ctl and status (12-06: no .aos/decl declarations any more) */
 #define CTL_PATH "ctl"
 #define CTL_BUSY EBUSY
 #define CTL_ERROR_FILE "status"
@@ -248,9 +247,8 @@ static int open_dir_of(const char* a0) {
     return d;
 }
 
-/* d = the folder I lie in: K/.aos/kernel (12-01), or the old K/.aos (kept for this version only; the daemon serves
-   the same entry as .aos/exec too). Which one is told by the folder itself, not by argv[0]: d is the "kernel" in the
-   folder above it, or the ".aos". Returns K (O_PATH) */
+/* d = the folder I lie in: K/.aos/kernel. Told by the folder itself, not by argv[0]: d is the "kernel" in the folder
+   above it, and that folder is the ".aos" in K. Returns K (O_PATH) */
 static int above_kernel_dir(int d) {
     struct stat me, x, u, a;
     if (fstat(d, &me) != 0) die("cannot stat the folder I was run from: %s", strerror(errno));
@@ -259,16 +257,14 @@ static int above_kernel_dir(int d) {
     if (fstatat(up, "kernel", &x, AT_SYMLINK_NOFOLLOW) == 0 && x.st_dev == me.st_dev && x.st_ino == me.st_ino) {
         int k = openat(up, "..", O_PATH | O_DIRECTORY | O_CLOEXEC);
         if (k < 0) die("cannot open the folder above .aos: %s", strerror(errno));
-        /* and the folder above "kernel" is the ".aos" in K (not K/<any name>/kernel/exec), like the old place below */
+        /* and the folder above "kernel" is the ".aos" in K (not K/<any name>/kernel/exec) */
         if (fstat(up, &u) != 0 || fstatat(k, ".aos", &a, AT_SYMLINK_NOFOLLOW) != 0 || a.st_dev != u.st_dev ||
             a.st_ino != u.st_ino)
-            die("I am not at K/.aos/kernel/exec (nor at the old K/.aos/exec); nothing started");
+            die("I am not at K/.aos/kernel/exec; nothing started");
         close(up);
         return k;
     }
-    /* the old place K/.aos/exec: only this version (README, "the old names") */
-    if (fstatat(up, ".aos", &x, AT_SYMLINK_NOFOLLOW) == 0 && x.st_dev == me.st_dev && x.st_ino == me.st_ino) return up;
-    die("I am not at K/.aos/kernel/exec (nor at the old K/.aos/exec); nothing started");
+    die("I am not at K/.aos/kernel/exec; nothing started");
     return -1;
 }
 
@@ -766,10 +762,11 @@ int main(int argc, char** argv) {
     close(d);
     char parent[80] = "";
     int parent_uid = -1;
-    /* a daemon's directory: ctl plus its declaration .aos/decl/aos/ctl/file/path (12-01: no kind file any more) */
-    if (exists_at(k, CTL_PATH) && exists_at(k, CTL_DECL)) {
+    /* a daemon's directory: ctl and status (12-06: told by the layout, no declaration files); procs/<name>/: name and
+       pid, and the daemon's directory two levels up */
+    if (exists_at(k, CTL_PATH) && exists_at(k, CTL_ERROR_FILE)) {
         ROOT = k;
-    } else if (exists_at(k, ".aos/decl/aos/proc") && exists_at(k, "name")) {
+    } else if (exists_at(k, "name") && exists_at(k, "pid")) {
         Buf b = {0};
         if (read_all(k, "name", &b, 128) != 0 || !b.p) die("cannot read the name of the proc I belong to");
         char* nl = strchr(b.p, '\n');
@@ -778,13 +775,13 @@ int main(int argc, char** argv) {
         free(b.p);
         parent_uid = read_ns_uid(k);
         ROOT = openat(k, "../..", O_PATH | O_DIRECTORY | O_CLOEXEC);
-        if (ROOT < 0 || !exists_at(ROOT, CTL_PATH) || !exists_at(ROOT, CTL_DECL))
-            die("procs/%s/ is not inside a daemon's directory (no ctl, no " CTL_DECL " two levels up); nothing started",
-                parent);
+        if (ROOT < 0 || !exists_at(ROOT, CTL_PATH) || !exists_at(ROOT, CTL_ERROR_FILE))
+            die("procs/%s/ is not inside a daemon's directory (no " CTL_PATH " and " CTL_ERROR_FILE " two levels up); "
+                "nothing started", parent);
         close(k);
     } else {
-        die("the folder above me is neither a daemon's directory (no ctl, no " CTL_DECL ") nor one of its "
-            "procs/<name>/ folders; nothing started");
+        die("the folder above me is neither a daemon's directory (no " CTL_PATH " and " CTL_ERROR_FILE ") nor one of "
+            "its procs/<name>/ folders (no name and pid); nothing started");
     }
 
     /* the daemon's ctl lies on the same file system as the running entry (both are nodes of the daemon's directory) */
