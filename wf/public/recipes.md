@@ -50,7 +50,7 @@
 <!-- wf-nav -->
 | 要做的事 | 做法（一行）與細節 |
 |---|---|
-| 請 Argon 當第二意見 | /tmp 跑 `agy -p … --model "Gemini 4 Argon (High)" --mode plan --print-timeout 840s`，內容貼進提示、第一行寫不准用工具。[model-notes](model-notes.md) |
+| 請 Argon 當第二意見 | /tmp 跑 `agy -p … --model "Orchestrator (Argon)" --mode plan --print-timeout 840s`，內容貼進提示、第一行寫不准用工具。[model-notes](model-notes.md) |
 | 通知太多想清淨一段 | `wf/tools/quiet.py install`，再 `quiet.py 30m`。[tools/quiet](tools/quiet/README.md) |
 | 寄信問使用者、讀回信 | `aos-user send --kind …`，每寄件人每小時 10 封；回信 `mailbox_read` 後 `aos-user verify` 見 `ok: matches` 才算。[user-zone-mail](user-zone-mail.md) |
 | 大批舊帳逐筆清 | 切 4 份派 opus 子 agent 唯讀並行，每筆歸 A 結案／B decide／C verify·chore。[team-patterns](team-patterns.md) |

@@ -11,7 +11,7 @@
 3. 提示**第一行**明寫不准用工具，例：`Do not use any tools. Answer only from the text below.`，或「重要：不要呼叫任何工具（不要跑指令、不要讀檔）；所有材料已完整貼在下面，請直接用文字回答。」
 4. 指令：
    ```sh
-   cd /tmp/<你的夾> && agy -p "<prompt>" --model "Gemini 4 Argon (High)" --mode plan --print-timeout 840s > out.txt
+   cd /tmp/<你的夾> && agy -p "<prompt>" --model "Orchestrator (Argon)" --mode plan --print-timeout 840s > out.txt
    ```
 5. 要它每點編號（A1、A2…），分「一定要改」和「建議」（或照 05 的 (A) 審查 (B) 提案），回頭逐點寫採納／不採納與理由進紀錄。
 
@@ -21,7 +21,7 @@
 - 重試迴圈兩種失敗都抓，成功才收：
   ```bash
   for i in 1 2 3; do
-    agy -p "$(cat prompt.txt)" --model "Gemini 4 Argon (High)" --mode plan --print-timeout 840s > r$i.txt 2>&1
+    agy -p "$(cat prompt.txt)" --model "Orchestrator (Argon)" --mode plan --print-timeout 840s > r$i.txt 2>&1
     grep -qi "authentication required\|no output produced" r$i.txt && continue
     cp r$i.txt out.txt; break
   done

@@ -14,7 +14,7 @@
 
 使用者：「argon也可以提出意見，不只是審查，他也是參與者」「每次反芻之間都讓argon參一腳」。每輪規劃、每篇 fable 設計後各跑一次 Argon，產出分兩段：(A) 審查、(B) 提案。alt 帳號 fable 額度用完時，整合稿可改由 Argon 寫。
 
-- 指令：在 /tmp 跑 `agy -p … --model "Gemini 4 Argon (High)" --mode plan --print-timeout 840s`，檔案內容貼進提示、不給工具；輸出出現 "Authentication required" 時重試（grep 不分大小寫）。
+- 指令：在 /tmp 跑 `agy -p … --model "Orchestrator (Argon)" --mode plan --print-timeout 840s`，檔案內容貼進提示、不給工具；輸出出現 "Authentication required" 時重試（grep 不分大小寫）。（12-06 起 agy 不認 `Gemini 4 Argon (High)`，清單裡只剩 `Orchestrator (Argon)`，使用者 12-06 晚同意改用）
 - 提示超過約 128 KB（單一參數上限）時，把提示寫成檔放進 `--add-dir` 的資料夾，叫它用讀檔工具讀完再照做。
 
 ## 家機的其他規矩
