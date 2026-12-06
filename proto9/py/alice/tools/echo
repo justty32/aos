@@ -1,3 +1,4 @@
-#!/bin/sh
-# echo: tool - prints its argument back.
-printf '%s\n' "$*"
+#!/usr/bin/env python3
+# echo: tool -- prints back the "text" it is given (its arguments: one JSON object as argv[1]; schema in echo.json).
+import json, sys
+print(json.loads(sys.argv[1])["text"])

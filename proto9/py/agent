@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # agent: the entry of an agent source folder (S/.aos/.exec links here) -- runs the user's 11-06 `func agent(llm, prompts, tools)` loop in the slot its kernel opened.
 """usage: K/exec S       (S = an agent source folder: .aos/.exec -> this, llm, prompts/, tools/)
+A tool call {"name", "args": one JSON object as text} goes through tool-call: run only if the tool fits the tool
+interface and args fit its inputSchema, else the model gets the error (127 no such tool, 2 args do not fit).
 Runs until killed (SIGTERM: exit 143). Started by a kernel only: P = $AOS_SELF, the slot K/procs/<name>.
 P gets: llm, tools, .aos/decl (links to S's, when S has them), prompts (prints the conversation), say, ask, ctl,
 .aos/.exec (-> ../ask), state ("name: value" lines) and .agent.sock (how say/ask/ctl reach me; not interface).
@@ -10,7 +12,7 @@ say is placed last: say there = ready. Log lines go to stderr: "agent[PID] <seco
 import collections, json, os, signal, socket, subprocess, sys, threading, time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
-CALL, CLIENT = f"{HERE}/aos-call", f"{HERE}/agent-client"
+CALL, CLIENT, TOOL_CALL = f"{HERE}/aos-call", f"{HERE}/agent-client", f"{HERE}/tool-call"
 TAIL = "/.aos/.exec"                           # the entry I make in my running folder: P + TAIL
 TAILS = (TAIL, "/.exec")                       # where aos-call may have found mine, in its order (user 2026-12-06)
 # entry order: .aosm, then .aos (a folder), then the fixed layout; .aosm is reserved, not read yet
@@ -37,6 +39,11 @@ def call(argv, data=None):
     out, err = child.communicate(data)
     code, child = child.returncode, None
     return out, err, code
+
+
+def args_text(a):
+    """a call's arguments as the JSON text a tool gets (the model's own text is kept as it is)."""
+    return a if isinstance(a, str) else json.dumps({} if a is None else a)
 
 
 class Item:
@@ -110,6 +117,8 @@ class Agent:
     def ask_model(self, llm, tools):
         """llm(prompts, tools) -> reply, code; not 0 = this round has no answer."""
         out, err, code = call([llm, "-", tools], json.dumps(self.prompts))
+        if code == 0 and err.strip():                  # e.g. tools left out by tool-ls: say so in my log
+            log(f"llm said: {err.strip()}")
         if code == 0:
             try:
                 r = json.loads(out)
@@ -124,12 +133,8 @@ class Agent:
             if calls:                          # 11-06: if has_tool_call: do_tool & break
                 c = calls.pop(0)
                 self.state(f"tool {c['name']}")
-                path = f"{tools}/{c['name']}"
-                if not c["name"] or "/" in c["name"] or c["name"].startswith(".") or not os.path.lexists(path):
-                    out, code = "no such tool", 127
-                else:
-                    o, e, code = call([path, c["args"]])
-                    out = (o + e).strip()
+                o, e, code = call([TOOL_CALL, tools, str(c.get("name") or ""), args_text(c.get("args"))])
+                out = (o + e).strip()          # tool-call: 127 no such tool, 2 args do not fit its inputSchema
                 log(f"tool {c['name']} exited {code}")
                 self.prompts.append({"role": "tool", "text": out if code == 0 else f"error: {c['name']} exited {code}: {out}"})
                 fresh = True

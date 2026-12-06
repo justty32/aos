@@ -73,8 +73,17 @@ $ cat K/procs/alice/state
 $ K/procs/alice/say hello
   (an id)
   -> 0
-$ K/procs/alice/ask 'use upper abc'
-  answer to: use upper abc ; tools said: ABC
+$ K/procs/alice/ask 'use upper {"text": "abc"}'
+  answer to: use upper {"text": "abc"} ; tools said: ABC
+  -> 0
+$ K/procs/alice/ask 'use upper abc'   (args not JSON: the tool is not run, the model gets the error)
+  answer to: use upper abc ; tools said: error: upper exited 2: tool-call: error: ArgumentsBad upper: args are not JSON (Expecting value: line 1 column 1 (char 0)); want one JSON object
+  -> 0
+$ K/procs/alice/ask 'use upper {"text": 5}'   (args do not fit its inputSchema)
+  answer to: use upper {"text": 5} ; tools said: error: upper exited 2: tool-call: error: ArgumentsBad upper: args/text: 5 is not of type 'string'
+  -> 0
+$ K/procs/alice/ask 'use nope {}'   (no such tool: 127)
+  answer to: use nope {} ; tools said: error: nope exited 127: tool-call: error: ToolMissing nope: no such tool
   -> 0
 $ aos-call K/procs/alice hi   (calling a running agent = ask)
   answer to: hi
@@ -319,11 +328,23 @@ $ test ! -e K   (the kernel took its folder down)
 ## agent log (times replaced)
   agent[PID] T ready: P=K/procs/alice S=alice
   agent[PID] T heard say: 'hello'
-  agent[PID] T heard ask: 'use upper abc'
+  agent[PID] T heard ask: 'use upper {"text": "abc"}'
   agent[PID] T llm exited 0: 'answer to: hello'
   agent[PID] T llm exited 0: calls ['upper']
   agent[PID] T tool upper exited 0
-  agent[PID] T llm exited 0: 'answer to: use upper abc ; tools said: ABC'
+  agent[PID] T llm exited 0: 'answer to: use upper {"text": "abc"} ; tools said: ABC'
+  agent[PID] T heard ask: 'use upper abc'
+  agent[PID] T llm exited 0: calls ['upper']
+  agent[PID] T tool upper exited 2
+  agent[PID] T llm exited 0: 'answer to: use upper abc ; tools said: error: upper exited 2: tool-call: error: ArgumentsBad upper: args are not JSON (Expecting value: line 1 column 1 (char 0)); want one JSON object'
+  agent[PID] T heard ask: 'use upper {"text": 5}'
+  agent[PID] T llm exited 0: calls ['upper']
+  agent[PID] T tool upper exited 2
+  agent[PID] T llm exited 0: 'answer to: use upper {"text": 5} ; tools said: error: upper exited 2: tool-call: error: ArgumentsBad upper: args/text: 5 is not of type \'string\''
+  agent[PID] T heard ask: 'use nope {}'
+  agent[PID] T llm exited 0: calls ['nope']
+  agent[PID] T tool nope exited 127
+  agent[PID] T llm exited 0: 'answer to: use nope {} ; tools said: error: nope exited 127: tool-call: error: ToolMissing nope: no such tool'
   agent[PID] T heard ask: 'hi'
   agent[PID] T llm exited 0: 'answer to: hi'
   agent[PID] T heard ask: 'LLMFAIL x'
@@ -333,4 +354,4 @@ $ test ! -e K   (the kernel took its folder down)
   agent[PID] T ctl stop
   agent[PID] T stopped (ctl stop)
 
-106 as wanted, 0 not
+109 as wanted, 0 not

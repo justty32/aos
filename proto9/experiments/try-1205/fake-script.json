@@ -1,10 +1,10 @@
 [
   {"when": "upper", "steps": [
-    {"tool": "upper", "args": {"args": "hello aos"}},
+    {"tool": "upper", "args": {"text": "hello aos"}},
     {"text": "(fake) I ran the upper tool on 'hello aos'; it returned HELLO AOS."}
   ]},
   {"when": "now tool", "steps": [
-    {"tool": "now", "args": {"args": ""}},
+    {"tool": "now", "args": {}},
     {"text": "(fake) I ran the now tool; it printed the local date and time (see prompts)."}
   ]}
 ]

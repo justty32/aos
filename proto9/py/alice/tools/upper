@@ -1,3 +1,4 @@
-#!/bin/sh
-# upper: tool - prints its argument in upper case.
-printf '%s\n' "$*" | tr '[:lower:]' '[:upper:]'
+#!/usr/bin/env python3
+# upper: tool -- prints the "text" it is given in upper case (its arguments: one JSON object as argv[1]; schema in upper.json).
+import json, sys
+print(json.loads(sys.argv[1])["text"].upper())

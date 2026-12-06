@@ -1,0 +1,74 @@
+#!/bin/bash
+# tools-cases: the iface-test fixture for the tools interface (and so for the tool interface) -- makes ok/, bad/, why/ in DIR: tools folders, each bad one with one tool broken in one place.
+# usage: tools-cases DIR   (iface-test runs it with an empty temp folder: iface-test proto9/iface/tools proto9/iface/tools-cases)
+# A script, not a plain folder: git keeps no empty folders, and the cases share one base.
+set -e
+D=${1:?usage: tools-cases DIR}
+cd "$D"
+mkdir -p ok bad why
+
+desc() {  # desc FILE NAME [SCHEMA]: a good description
+  printf '{"name": "%s", "description": "a fixture tool", "inputSchema": %s}\n' "$2" "${3:-{\"type\": \"object\"\}}" > "$1"
+}
+base() {  # base DIR: a tools folder that fits: a script tool, a folder tool, a link to a program
+  local t=$1
+  mkdir -p "$t/fold/.aos"
+  printf '#!/bin/sh\necho "$1"\n' > "$t/echo"
+  printf '#!/bin/sh\necho folder tool\n' > "$t/fold/.aos/.exec"
+  ln -s /bin/true "$t/yes"
+  chmod +x "$t/echo" "$t/fold/.aos/.exec"
+  desc "$t/echo.json" echo '{"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"], "additionalProperties": false}'
+  desc "$t/fold.json" fold; desc "$t/yes.json" yes
+}
+bad() {  # bad NAME WHY: a base copy to break; WHY = the line the check must print
+  base "bad/$1"
+  printf '%s\n' "$2" > "why/$1"
+}
+
+# --- ok: must fit ---
+base ok/base
+mkdir ok/empty                                                 # no tools: fits
+base ok/bare-exec; rm -r ok/bare-exec/fold/.aos; printf '#!/bin/sh\necho bare\n' > ok/bare-exec/fold/.exec; chmod +x ok/bare-exec/fold/.exec
+base ok/dots; : > ok/dots/.hidden; : > ok/dots/.notes.json       # dot names are not tools
+base ok/mcp-extras                                             # MCP's other keys are allowed
+printf '{"name": "echo", "title": "Echo", "description": "x", "inputSchema": {"type": "object"}, "annotations": {"readOnlyHint": true}}\n' > ok/mcp-extras/echo.json
+base ok/rich-schema
+desc ok/rich-schema/echo.json echo '{"$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object", "properties": {"mode": {"enum": ["a", "b"]}, "n": {"type": "integer", "minimum": 1}, "tags": {"type": "array", "items": {"type": "string"}, "maxItems": 3}, "opt": {"anyOf": [{"type": "string"}, {"type": "null"}]}}, "required": ["mode"]}'
+
+# --- bad: the folder ---
+mkdir -p bad; : > bad/tools-file; printf '%s\n' "bad/tools-file: is a file, want a folder" > why/tools-file
+bad orphan-json   "bad/orphan-json/gone.json: a description without its tool (gone is not there)"; desc bad/orphan-json/gone.json gone
+
+# --- bad: the tool itself ---
+bad not-x         "bad/not-x/echo: not executable";                    chmod -x bad/not-x/echo
+bad no-entry      "bad/no-entry/fold: a folder with no entry (.aos/.exec or .exec)"; rm bad/no-entry/fold/.aos/.exec
+bad entry-not-x   "bad/entry-not-x/fold: its entry .aos/.exec is not an executable file"; chmod -x bad/entry-not-x/fold/.aos/.exec
+bad broken-link   "bad/broken-link/gone: a broken link";               ln -s /nowhere-at-all bad/broken-link/gone; desc bad/broken-link/gone.json gone
+bad bad-name      "bad/bad-name/my-tool!: the name is not 1-64 of A-Z a-z 0-9 _ -"
+cp -a bad/bad-name/echo 'bad/bad-name/my-tool!'; desc 'bad/bad-name/my-tool!.json' 'my-tool!'
+
+# --- bad: its description NAME.json ---
+bad no-desc       "bad/no-desc/echo.json: missing";                    rm bad/no-desc/echo.json
+bad desc-folder   "bad/desc-folder/echo.json: not a plain file";       rm bad/desc-folder/echo.json; mkdir bad/desc-folder/echo.json
+bad not-json      "bad/not-json/echo.json: not JSON";                  echo 'name: echo' > bad/not-json/echo.json
+bad desc-array    "bad/desc-array/echo.json: not a JSON object";       echo '["echo"]' > bad/desc-array/echo.json
+bad not-utf8      "bad/not-utf8/echo.json: not UTF-8";                 printf '{"name": "ec\xffho"}\n' > bad/not-utf8/echo.json
+bad too-big       "bad/too-big/echo.json: bigger than 65536 bytes"
+python3 -c 'import json; print(json.dumps({"name": "echo", "description": "x" * 70000, "inputSchema": {"type": "object"}}))' > bad/too-big/echo.json
+bad name-other    'bad/name-other/echo.json: "name" is "fold", want "echo" (the file name)'; desc bad/name-other/echo.json fold
+bad no-name       'bad/no-name/echo.json: "name" is null, want "echo" (the file name)'
+echo '{"description": "x", "inputSchema": {"type": "object"}}' > bad/no-name/echo.json
+bad desc-empty    'bad/desc-empty/echo.json: "description" is not a non-empty string'
+echo '{"name": "echo", "description": " ", "inputSchema": {"type": "object"}}' > bad/desc-empty/echo.json
+bad desc-long     'bad/desc-long/echo.json: "description" is longer than 1024 characters'
+python3 -c 'import json; print(json.dumps({"name": "echo", "description": "x" * 1025, "inputSchema": {"type": "object"}}))' > bad/desc-long/echo.json
+bad no-schema     'bad/no-schema/echo.json: "inputSchema" is not a JSON object'
+echo '{"name": "echo", "description": "x"}' > bad/no-schema/echo.json
+bad schema-string 'bad/schema-string/echo.json: "inputSchema" has no "type": "object" (the arguments are one JSON object)'
+desc bad/schema-string/echo.json echo '{"type": "string"}'
+bad schema-type   "bad/schema-type/echo.json: inputSchema/properties/text/type: "
+desc bad/schema-type/echo.json echo '{"type": "object", "properties": {"text": {"type": "word"}}}'
+bad schema-required "bad/schema-required/echo.json: inputSchema/required: "
+desc bad/schema-required/echo.json echo '{"type": "object", "required": "text"}'
+bad schema-min    "bad/schema-min/echo.json: inputSchema/properties/n/minLength: "
+desc bad/schema-min/echo.json echo '{"type": "object", "properties": {"n": {"type": "string", "minLength": -1}}}'

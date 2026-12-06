@@ -9,6 +9,7 @@ ME=$PWD; PY=$(cd ../../py && pwd); TRY=$(cd ../try-1205 && pwd)
 SCR=$HOME/.aos/scratch/base-way2b-1206; mkdir -p "$SCR" || exit 2
 W=$(mktemp -d "$SCR/run-XXXXXX") || exit 2       # left in place on purpose (this script deletes no files)
 K=$W/K; PIDS=()
+. "$PY/tests/aos-home.sh" "$W/home" || exit 2   # a scratch AOS_HOME (tool -> py, iface -> proto9/iface): tools/.aos/.iface finds iface-check and the tool interface there
 stop() { for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null; done; wait 2>/dev/null; }
 trap stop EXIT
 short() { sed "s|$W/||g; s|$ME/||g; s|$PY/|py/|g; s|$TRY/|try-1205/|g; s|^aos_pid: [0-9]*$|aos_pid: <PID>|"; }

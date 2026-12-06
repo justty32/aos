@@ -1,0 +1,9 @@
+{
+  "name": "slow",
+  "description": "Sleeps for some seconds, then says how long it slept. For trying what happens while a tool runs.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {"seconds": {"type": "number", "minimum": 0, "maximum": 60, "description": "how long to sleep (default 2)"}},
+    "additionalProperties": false
+  }
+}

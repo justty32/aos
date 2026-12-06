@@ -2,7 +2,7 @@
 
 # 方式 2 第一遍：跑起來的 agent 那個夾（12-06，線 base-way2-1206 擬範例、base-way2b-1206 AI 完善）
 
-**結論：`agent-running/` 現在每個葉子都是一支檢查程式，`tools/` 帶一個入口；範例原本的描述原樣留在各檢查程式開頭的註解裡。拿 `iface-check` 量兩隻真的跑起來的 agent（`py/agent` 的 alice、`try-1205/fsm-agent` 的 bob）都回 0；量 `sleep` 那一格、alice 的原始碼夾、一份 state 壞掉而且已經不在跑的 alice 複本都回 1，原因逐行印出。反例夾具 `fixtures`（3 個好例、24 個壞例）`iface-test` 全過。「target 要有 `.aos/.exec`」仍然寫不出來，留在 `.aosm` 的 description。** 全部在 `./run.sh`（`out.txt`，約 3 秒）。
+**結論：`agent-running/` 現在每個葉子都是一支檢查程式，`tools/` 帶一個入口；範例原本的描述原樣留在各檢查程式開頭的註解裡。拿 `iface-check` 量兩隻真的跑起來的 agent（`py/agent` 的 alice、`try-1205/fsm-agent` 的 bob）都回 0；量 `sleep` 那一格、alice 的原始碼夾、一份 state 壞掉而且已經不在跑的 alice 複本都回 1，原因逐行印出。反例夾具 `fixtures`（3 個好例、29 個壞例）`iface-test` 全過。12-06 晚（線 tool-iface-1206）：`tools/` 的入口改成交給 aos 的 tools 介面（`proto9/iface/tools`：每支工具都合 tool 介面，[spec/tool.md](../../spec/tool.md)）。「target 要有 `.aos/.exec`」仍然寫不出來，留在 `.aosm` 的 description。** 全部在 `./run.sh`（`out.txt`，約 3 秒）。
 
 依據：使用者親手寫的 `proto9/user-advice/20261206-aos核心規範.md`「aos界面實作方式」第 2 種：
 
@@ -48,8 +48,8 @@ agent-running/
 ├── say                    ★ 檢查：能執行的普通檔
 ├── state                  ★ 檢查：UTF-8 的「名: 值」清單，有 aos_name 與數字的 aos_pid（改嚴）
 └── tools/                 target 要有 tools/，是資料夾
-    ├── .aos/.iface        ★ 入口（規則 4）：裡面每個工具都要叫得動
-    └── .aosm              說明（照舊印在 iface-ls，不改判斷）
+    ├── .aos/.iface        ★ 入口（規則 4）：交給 $AOS_HOME/iface/tools，裡面每支工具都要合 tool 介面（12-06 晚）
+    └── .aosm              說明（照舊印在 iface-ls，不改判斷；內容跟入口檔頭重複，見「.aosm」一節）
 ```
 
 ★＝有 x、會被執行。`iface-ls agent-running` 的輸出在 `out.txt` 第 1 節：7 個 `check`、1 個 `entry`、3 個 `aosm`、沒有 `text`、沒有 `WRONG`。
@@ -125,6 +125,14 @@ agent-running/
 8. **量**：`iface-ls`（沒有 `text`、沒有 `WRONG`，除非故意留描述）；`iface-check` 量真的東西要 0、量不合的要 1；寫 `iface-test` 夾具：每個壞例只壞一處、`why/` 寫該印的那一行；全過。
 9. 「AI 完善」一節寫做法與每一處改動的理由（本節就是）。
 
+## tools/ 改用 tool 介面（12-06 晚，線 tool-iface-1206）
+
+- 使用者 12-06 晚（逐字）：「都先按照推薦，我人還在外面玩。對了，.aosm不要濫用，以及可以去做結構化參數了，善用json和json schema」。
+- `tools/.aos/.iface` 從「自己查每支叫得動」改成一行 `exec $AOS_HOME/iface/tools T/tools`（沒設 `AOS_HOME` 時找這個 repo 的 `proto9/iface/tools`；找不到退 2）。要求變嚴：每支工具旁邊要有一份好的 `NAME.json`。
+- `run.sh` 開頭多做一個暫存的 `AOS_HOME`（`py/tests/aos-home.sh`，`tool`、`iface` 連到 proto9），入口照它找；所以第 5 節的複本也量得到。
+- 量真的 alice、bob 照舊回 0（兩邊的工具都補了 `NAME.json`）。
+- **`.aosm` 的檢查**（使用者「.aosm不要濫用」）：這個範例裡的三份：最上層 `.aosm`＝整夾的介紹與機器查不了的要求，是它該放的；`.aos/proc/.aosm`＝讓空夾留在 git 裡、順便寫說明，換不掉（介面夾裡除了 `.aosm` 每個名字都算佈局，放 `.gitkeep` 就變成「target 要有 `.gitkeep`」）；`tools/.aosm` 只是說明、內容跟入口檔頭重複，可以拿掉，但拿掉是刪檔，這次沒刪、只更新內容，等使用者點頭。
+
 ## 已知的坑
 
 1. **忘了 `chmod +x` 的檢查腳本，會悄悄變成描述**：介面照樣回 0，等於這一點沒在檢查；只有 `iface-ls` 看得出（那一行是 `text`，第一行是 `#!` 的另註「without x that does not count」）。`run.sh` 第 5 節：同一個 state 壞掉的夾具，`state` 有 x 時回 1，拿掉 x 回 0。git 有記 x 位元，但從別處複製、解壓時可能掉。完善後的介面每個葉子都有 x，這個坑面更大，**交出去之前一定跑一次 `iface-ls` 看有沒有 `text`**。
@@ -140,7 +148,7 @@ agent-running/
 一支腳本，在給它的空夾裡造 `ok/`、`bad/`、`why/`：先造一個「像 alice 的假 agent 夾」（程式都是小 stub，`ctl` 照 `agent-client` 的樣子不給字退 2 並列出 `stop`），每個壞例從它複製、只壞一處，`why/` 寫 `iface-check` 該印的那一行。
 
 - **好例（3）**：`alice-like`；`fsm-like`（state 只有兩行、`tools/` 只有點開頭的檔）；`extra`（多了 `.agent.sock`、`cells/`、`fsm.json` 與一個連結工具）。
-- **壞例（24）**：佈局 5 個（缺 decl、缺 `.aos/proc`、缺 say、prompts 是夾、tools 是檔）；葉子檢查 8 個（ask 沒 x、say 是 FIFO、llm 沒 x、prompts 退 3、ctl 退 3、ctl 不認 stop、decl 不是 JSON、decl 是陣列）；state 8 個（沒 pid、pid 不是數字、name 空、壞行、空行、名字重複、不是 UTF-8、空檔）；tools 3 個（工具沒 x、資料夾工具沒入口、斷掉的連結）。
+- **壞例（29）**：佈局 5 個（缺 decl、缺 `.aos/proc`、缺 say、prompts 是夾、tools 是檔）；葉子檢查 8 個（ask 沒 x、say 是 FIFO、llm 沒 x、prompts 退 3、ctl 退 3、ctl 不認 stop、decl 不是 JSON、decl 是陣列）；state 8 個（沒 pid、pid 不是數字、name 空、壞行、空行、名字重複、不是 UTF-8、空檔）；tools 8 個（工具沒 x、資料夾工具沒入口、斷掉的連結；12-06 晚加：沒有 `NAME.json`、`name` 跟檔名不同、`inputSchema` 不是合法 JSON Schema、沒有工具的描述、名字不能用）。每個好例、壞例裡的工具都帶 `NAME.json`。
 
 ## 跑的結果（`./run.sh > out.txt 2>&1`）
 
@@ -154,7 +162,7 @@ agent-running/
 | `proto9/py/alice`（原始碼夾） | 1：缺 `.aos/proc`、`ask`、`ctl`、`say`、`state`；`prompts` 是夾不是檔 |
 | alice 夾的複本、state 改壞（socket 沒人聽） | 1：`ctl` 退 3、`prompts` 退 3、state 第 2 行壞、沒有 aos_pid |
 | `state` 單獨量：沒有 `aos_pid`、一個資料夾、alice 真的 state | 1、1、0 |
-| `iface-test agent-running fixtures` | **0：27 案（3 好、24 壞）全 PASS** |
+| `iface-test agent-running fixtures` | **0：32 案（3 好、29 壞）全 PASS** |
 | 坑 1：同一個 state 壞的夾具，`state` 有 x／拿掉 x | 1／**0** |
 | `ctl stop` 兩隻 | 都 0；之後 `K/procs/alice` 不在了 |
 

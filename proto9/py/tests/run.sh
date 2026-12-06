@@ -56,7 +56,10 @@ echo; echo "# 3. demo: what the members do"
 check "K/exec sh -c 'exit 3'" 3 "$K/exec" sh -c 'exit 3'
 check "cat K/procs/alice/state" 0 sed 's/: [0-9][0-9]*$/: N/' "$K/procs/alice/state"
 check "K/procs/alice/say hello" 0 sh -c "'$K/procs/alice/say' hello >/dev/null && echo '(an id)'"
-check "K/procs/alice/ask 'use upper abc'" 0 "$K/procs/alice/ask" "use upper abc"
+check "K/procs/alice/ask 'use upper {\"text\": \"abc\"}'" 0 "$K/procs/alice/ask" 'use upper {"text": "abc"}'
+check "K/procs/alice/ask 'use upper abc'   (args not JSON: the tool is not run, the model gets the error)" 0 "$K/procs/alice/ask" "use upper abc"
+check "K/procs/alice/ask 'use upper {\"text\": 5}'   (args do not fit its inputSchema)" 0 "$K/procs/alice/ask" 'use upper {"text": 5}'
+check "K/procs/alice/ask 'use nope {}'   (no such tool: 127)" 0 "$K/procs/alice/ask" "use nope {}"
 check "aos-call K/procs/alice hi   (calling a running agent = ask)" 0 ./aos-call "$K/procs/alice" hi
 check "K/procs/alice/ask 'LLMFAIL x'   (the model fails: no answer)" 1 "$K/procs/alice/ask" "LLMFAIL x"
 check "K/procs_ctl frob" 2 "$K/procs_ctl" frob

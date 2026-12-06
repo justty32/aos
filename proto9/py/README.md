@@ -57,8 +57,11 @@ py/
 ├── iface-check    通用介面檢查：`iface-check [--run=no] [--wait=秒] [--with=程式] A 物件`，照 v0.1 規則 1～5 判斷物件合不合 A（A 可以是可執行檔、可讀檔、可寫檔、帶入口的資料夾、拿佈局比的資料夾）；0 合、1 不合（一行一個「路徑: 原因」）、2 判不了或介面寫錯
 ├── iface-ls       列出一棵介面樹會被 iface-check 怎麼讀：`iface-ls [--with=程式] A`，一行一個節點（會被執行的檢查／只是描述／入口／跳過的保留名／寫錯的地方），印各層 .aosm 的 description；不執行任何東西
 ├── iface_lib.py   iface-check 與 iface-ls 共用的那半（讀 .aosm、找入口、佈局成員與 .aosmi、哪條規則接一個檔）；為了單檔三百行內、兩邊讀法一致拆出來，不是程式
-├── alice/         原始碼夾範例：.aos/.exec -> ../../agent、llm -> ../fake-llm、prompts/、tools/（echo、upper、slow）、.aos/decl
-└── tests/         run.sh（一鍵驗收）、out.txt（上一次的結果）；schema-check.sh 與 schema-check.out.txt（schema-check 自己的測試）；iface-check.sh 與 iface-check.out.txt（iface-check 自己的測試，217 項）；iface-ls.sh 與 iface-ls.out.txt（iface-ls 的測試，30 項）；aos-home.sh（測試用：在暫存夾做一個 AOS_HOME，`tool` 連到這個夾）
+├── tool-ls        列出一個工具夾裡合 tool 介面的工具（給模型看的清單）：`tool-ls [--iface=A] TOOLS`，印一個 JSON 陣列（各工具的 NAME.json 原樣），不合的在 stderr 說為什麼；0 全收、1 有藏起來的、2 用錯
+├── tool-call      agent 叫工具都經它：`tool-call [--iface=A] TOOLS NAME ARGS`，工具不合介面退 127（no such tool）、ARGS 不是 JSON 物件或不合 inputSchema 退 2（不執行），都過了 exec `aos-call TOOLS/NAME ARGS`
+├── tool_lib.py    tool 介面（../iface/tool）、tool-ls、tool-call 共用的那半：描述在哪（NAME.json）、好描述長怎樣、JSON Schema 驗證（有 jsonschema 用它，沒有用內建一小套）；不是程式
+├── alice/         原始碼夾範例：.aos/.exec -> ../../agent、llm -> ../fake-llm、prompts/、tools/（echo、upper、slow，各帶一份 NAME.json）、.aos/decl
+└── tests/         tool.sh 與 tool.out.txt（tool 介面、tool-ls、tool-call 的測試，88 項，jsonschema 與內建驗證器各跑一次）；run.sh（一鍵驗收）、out.txt（上一次的結果）；schema-check.sh 與 schema-check.out.txt（schema-check 自己的測試）；iface-check.sh 與 iface-check.out.txt（iface-check 自己的測試，217 項）；iface-ls.sh 與 iface-ls.out.txt（iface-ls 的測試，30 項）；aos-home.sh（測試用：在暫存夾做一個 AOS_HOME，`tool` 連到這個夾）
 ```
 
 ### schema-check（12-05 晚，使用者第 73～75 段）
@@ -75,6 +78,18 @@ py/
 跑起來那隻的夾 `P`＝kernel 開的格 `K/procs/<名>`：`.aos/proc`（kernel 擺的）、`llm`、`tools`、`.aos/decl`（連回原始碼夾）、`prompts`、`say`、`ask`、`ctl`、`.aos/.exec -> ../ask`、`state`、`.agent.sock`（say／ask／ctl 找它用的，實作不是介面）。`say` 最後擺：在＝準備好了。
 
 **資料夾的入口 `.aos/.exec`（12-06，[spec/iface.md](../spec/iface.md) §5）**：執行一個資料夾＝執行它的 `.aos/.exec`，不在就執行 `.exec`（12-06 下午使用者「A/.exec也認吧，但就只有A/.exec。」），必須是可執行檔；兩個都不在、第一個在的不可執行或是資料夾都退 126，不往下找、不往裡面再找一層。入口在哪，每支程式只寫在一處：`aos-call` 的 `ENTRIES`／`entry()`，`agent`、`agent-client`（與 `try-1205/fsm-agent`）的常數 `TAIL`／`TAILS`；`iface-check` 把資料夾當介面時另找四個位置（`.aos/.iface`、`.aos/.exec`、`.iface`、`.exec`）；找入口的順序（12-06 使用者定）是 `.aosm` → `.aos`（必須是資料夾，不是就退 126）→ 定死的 `.aos/.iface`、`.aos/.exec`（`.aos/.meta` 12-06 晚放棄）；`.aosm` 現在是保留名、`aos-call` 不讀，那一處留了一行註解當以後的掛點。
+
+### 工具基於介面（12-06 晚，線 tool-iface-1206）
+
+依據使用者 12-06 晚（逐字）：「都先按照推薦，我人還在外面玩。對了，.aosm不要濫用，以及可以去做結構化參數了，善用json和json schema」（對 fable 的 [agent-tool基於介面-1206](../../proto8/thinking/2026-12/06/agent-tool基於介面-1206.md)）。條文 [spec/tool.md](../spec/tool.md)。
+
+- **一支工具＝叫得動的 `tools/NAME`＋旁邊一份 `tools/NAME.json`**（`name`、`description`、`inputSchema`，照 MCP 的形狀）；合 tool 介面 [`../iface/tool`](../iface/tool) 的才算。描述放旁邊、單檔與資料夾一樣，是【擬】（spec/tool.md §2）。
+- **給模型看**：`tool-ls TOOLS`（每支經 `iface-check` 量，合的描述原樣進清單）。try-1205 的 `llm-ask` 叫它；`fake-llm` 不看清單。
+- **叫**：`agent` 的工具那一步改成 `tool-call TOOLS NAME ARGS`：不合介面＝127「no such tool」、參數不合 `inputSchema`＝2 而且不執行，模型看到 `error: NAME exited N: tool-call: error: …`。`calls[].args` 是模型寫的 JSON 文字，原樣傳。
+- **參數交給工具：argv 一個 JSON 字串**（【擬】）：`alice/tools/upper '{"text": "hi"}'`。alice 的三支工具改成 python、各帶 `NAME.json`。
+- `fake-llm` 的 `use NAME ARGS`：ARGS 原樣當參數，要寫 JSON（`use upper {"text": "abc"}`）；`tests/run.sh` 多三項看錯誤回到模型（不是 JSON、不合 schema、沒這支工具）。
+- **相依**：沒有新加。有 python 的 `jsonschema`（MIT，家機家目錄有裝）就用它驗；沒有用 `tool_lib.py` 內建的一小套（跟 `schema-check` 同一招）。
+- **已知的洞**（這刀不做，spec/tool.md §7）：工具卡住沒有上限、輸出沒有上限、工具拿到 agent 整份環境、殺工具收不乾淨它的子行程、每輪重量沒快取（每支約 0.1 秒）、參數超過 128 KiB 叫不起來。
 
 ### iface-check 與 iface-ls（12-06 下午，基礎實作第 2 刀，線 base-check-1206）
 

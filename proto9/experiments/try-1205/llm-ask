@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 # llm-ask: an agent's llm that asks an llm kernel (a dir declaring .aos/decl/aos/llm, found by $AOS_LLM_KERNEL) instead of a model endpoint.
 """usage: llm - TOOLS     (messages as a JSON list on stdin, as py/agent and fsm-agent hand them; TOOLS = the tools folder)
-Prints one reply as JSON: {"text": "...", "calls": [{"id": ..., "name": ..., "args": "..."}]}.
+Prints one reply as JSON: {"text": "...", "calls": [{"id": ..., "name": ..., "args": "<the model's JSON arguments, as text>"}]}.
 The llm kernel: $AOS_LLM_KERNEL (its dir). Model: the first line of its .aos/decl/aos/llm/models.
-Each tool is offered as a function with one string parameter "args"; its description = the tool file's
-second line without "# ". Exit 0 = replied, 7 = the kernel or the model failed (why on stderr), 2 = usage.
+The tools offered = what py/tool-ls lists for TOOLS (the ones that fit the tool interface): name, description and
+inputSchema (as the function's parameters) from each tool's NAME.json. Exit 0 = replied, 7 = the kernel or the model failed (why on stderr), 2 = usage.
 """
-import http.client, json, os, socket, sys
+import http.client, json, os, socket, subprocess, sys
 
 DECL = ".aos/decl/aos/llm"
+TOOL_LS = os.path.normpath(os.path.dirname(os.path.realpath(__file__)) + "/../../py/tool-ls")
 
 
 def fail(msg, code=7):
@@ -33,18 +34,14 @@ def read(d, k):
 
 
 def tools_of(folder):
-    out = []
-    for n in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
-        if n.startswith(".") or not os.access(f"{folder}/{n}", os.X_OK):
-            continue
-        try:
-            with open(f"{folder}/{n}", errors="replace") as f:
-                desc = (f.readline(), f.readline())[1].lstrip("# ").strip()
-        except OSError:
-            desc = ""
-        out.append({"type": "function", "function": {"name": n, "description": desc or n, "parameters": {
-            "type": "object", "properties": {"args": {"type": "string"}}, "required": ["args"]}}})
-    return out
+    """the tools the model is shown: tool-ls's list (the ones that fit the tool interface) in OpenAI's shape.
+    tool-ls says on stderr which it left out and why; that goes through to my stderr (the agent's log)."""
+    p = subprocess.run([TOOL_LS, folder], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True)
+    if p.returncode not in (0, 1):
+        print(f"llm-ask: warning: no tools offered (tool-ls exited {p.returncode})", file=sys.stderr)
+        return []
+    return [{"type": "function", "function": {"name": d["name"], "description": d["description"],
+                                              "parameters": d["inputSchema"]}} for d in json.loads(p.stdout)]
 
 
 def to_openai(msgs):
@@ -59,7 +56,7 @@ def to_openai(msgs):
         r = m.get("role")
         if r == "assistant" and m.get("calls"):
             out.append({"role": "assistant", "content": m.get("text") or None, "tool_calls": [
-                {"id": c["id"], "type": "function", "function": {"name": c["name"], "arguments": json.dumps({"args": c["args"]})}}
+                {"id": c["id"], "type": "function", "function": {"name": c["name"], "arguments": c["args"] if isinstance(c["args"], str) else json.dumps(c["args"])}}
                 for c in m["calls"]]})
         elif r == "tool":
             out.append({"role": "tool", "tool_call_id": m.get("id", ""), "content": m.get("text", "")})
@@ -99,11 +96,8 @@ def main():
         msg = json.loads(body)["choices"][0]["message"]
         calls = []
         for c in msg.get("tool_calls") or []:
-            try:
-                args = json.loads(c["function"].get("arguments") or "{}").get("args", "")
-            except (ValueError, AttributeError):
-                args = c["function"].get("arguments", "")
-            calls.append({"id": c.get("id", ""), "name": c["function"]["name"], "args": str(args)})
+            calls.append({"id": c.get("id", ""), "name": c["function"]["name"],
+                          "args": c["function"].get("arguments") or "{}"})   # checked by tool-call, not here
     except (ValueError, KeyError, IndexError, TypeError) as e:
         fail(f"the reply is not a chat completion ({e})")
     print(json.dumps({"text": msg.get("content") or "", "calls": calls}))

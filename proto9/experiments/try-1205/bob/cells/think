@@ -20,6 +20,8 @@ for m in reversed(msgs):                        # tool rounds since the last thi
 if rounds >= MAX_ROUNDS:
     done(f"(no answer: more than {MAX_ROUNDS} tool rounds)", [], 1)
 p = subprocess.run(["aos-call", "./llm", "-", "./tools"], input=json.dumps(msgs), capture_output=True, text=True)
+if p.returncode == 0 and p.stderr.strip():      # e.g. tools left out by tool-ls: into the agent's log
+    print(f"think: llm said: {p.stderr.strip()}", file=sys.stderr)
 try:
     r = json.loads(p.stdout) if p.returncode == 0 else None
     calls = [dict(c, id=c.get("id") or f"call_{len(msgs)}_{i}") for i, c in enumerate(r.get("calls") or [])]

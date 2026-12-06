@@ -1,0 +1,507 @@
+
+######## jsonschema: jsonschema
+
+# 1. the tool interface: iface/tool T
+$ iface/tool tools/upper
+  -> 0
+$ iface/tool tools/fold
+  -> 0
+$ iface/tool tools/nodesc
+  tools/nodesc.json: missing
+  -> 1
+$ iface/tool tools/upper.json
+  tools/upper.json: the name is not 1-64 of A-Z a-z 0-9 _ -
+  tools/upper.json: not executable
+  tools/upper.json.json: missing
+  -> 1
+$ iface/tool nowhere
+  nowhere: missing
+  nowhere.json: missing
+  -> 1
+$ iface/tool
+  usage: tool T      (T = a tool: TOOLS/NAME)
+  T fits when:
+    1. its name (the last part of T) is 1-64 of A-Z a-z 0-9 _ -   (what model APIs take as a tool name)
+    2. aos-call can run it: an executable plain file (or a link to one), or a folder whose entry (.aos/.exec, else
+       .exec; .aos a folder) is an executable plain file
+    3. T.json is there: a plain file, at most 64 KiB, UTF-8, one JSON object, with
+         "name": the name of T;  "description": a non-empty string, at most 1024 characters;
+         "inputSchema": a JSON Schema (2020-12) with "type": "object" (the arguments are one JSON object).
+       Other keys are allowed (MCP has title, outputSchema, annotations).
+  T is never run and never opened but T.json. Exit 0 = fits; 1 = does not (stdout: one "path: reason" a line);
+  2 = bad usage, or cannot tell (the builtin JSON Schema checker met a keyword it does not know: install jsonschema).
+  JSON Schema checks use the jsonschema package when python sees it, else a small builtin subset.
+  -> 2
+$ ./iface-check iface/tool tools/upper
+  -> 0
+$ iface/tool dep
+  -> 0
+
+# 2. the tools interface and its fixture: iface/tools T; iface-test iface/tools iface/tools-cases
+$ iface/tools good
+  -> 0
+$ iface/tools tools
+  tools/nodesc.json: missing
+  -> 1
+$ ./iface-test iface/tools iface/tools-cases
+  PASS  ok/bare-exec: fits
+  PASS  ok/base: fits
+  PASS  ok/dots: fits
+  PASS  ok/empty: fits
+  PASS  ok/mcp-extras: fits
+  PASS  ok/rich-schema: fits
+  PASS  bad/bad-name: does not fit, reason found
+  PASS  bad/broken-link: does not fit, reason found
+  PASS  bad/desc-array: does not fit, reason found
+  PASS  bad/desc-empty: does not fit, reason found
+  PASS  bad/desc-folder: does not fit, reason found
+  PASS  bad/desc-long: does not fit, reason found
+  PASS  bad/entry-not-x: does not fit, reason found
+  PASS  bad/name-other: does not fit, reason found
+  PASS  bad/no-desc: does not fit, reason found
+  PASS  bad/no-entry: does not fit, reason found
+  PASS  bad/no-name: does not fit, reason found
+  PASS  bad/no-schema: does not fit, reason found
+  PASS  bad/not-json: does not fit, reason found
+  PASS  bad/not-utf8: does not fit, reason found
+  PASS  bad/not-x: does not fit, reason found
+  PASS  bad/orphan-json: does not fit, reason found
+  PASS  bad/schema-min: does not fit, reason found
+  PASS  bad/schema-required: does not fit, reason found
+  PASS  bad/schema-string: does not fit, reason found
+  PASS  bad/schema-type: does not fit, reason found
+  PASS  bad/too-big: does not fit, reason found
+  PASS  bad/tools-file: does not fit, reason found
+  iface-test: all as wanted: 28 cases (6 ok, 22 bad): 28 pass, 0 fail, 0 cannot tell
+  -> 0
+
+# 3. tool-ls: what the model is shown
+$ sh -c ./tool-ls 'good' | python3 -c 'import json,sys; print([d["name"] for d in json.load(sys.stdin)])'
+  ['echo', 'slow', 'upper']
+  -> 0
+$ sh -c ./tool-ls 'tools' 2>'ls.err' | python3 -c 'import json,sys; print([d["name"] for d in json.load(sys.stdin)])'; e=$?; cat 'ls.err'; exit 1
+  ['echo', 'fold', 'mark', 'slow', 'upper']
+  tool-ls: warning: left out tools/nodesc: it does not fit the tool interface iface/tool
+    tools/nodesc.json: missing
+    tools/nodesc: does not fit iface/tool (exit 1)
+  -> 1
+  ok: tool-ls tools exits 1 (some left out) and still prints the rest
+$ ./tool-ls good/../good/
+  [
+    {
+      "name": "echo",
+      "description": "Prints the given text back unchanged.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "the text to print back"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "slow",
+      "description": "Sleeps for some seconds, then says how long it slept. For trying what happens while a tool runs.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "seconds": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 60,
+            "description": "how long to sleep (default 2)"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "upper",
+      "description": "Prints the given text in upper case.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "the text to turn into upper case"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ]
+  -> 0
+$ ./tool-ls empty
+  []
+  -> 0
+$ ./tool-ls nowhere
+  tool-ls: error: NotFolder nowhere: missing
+  -> 2
+$ ./tool-ls tools/upper
+  tool-ls: error: NotFolder tools/upper: not a folder
+  -> 2
+$ ./tool-ls
+  usage: tool-ls [--iface=A] TOOLS
+  Prints one JSON list: the description (TOOLS/NAME.json, as written) of every tool in TOOLS that fits A.
+  Members of TOOLS:
+    a name starting with "."     not a tool; skipped, nothing said
+    NAME.json next to NAME       NAME's description; not a tool itself
+    NAME.json with no NAME       left out (a description without its tool)
+    anything else                a tool: measured with  iface-check A TOOLS/NAME ; does not fit (1) or cannot tell
+                                 (2, iface-check says why on stderr): left out
+  Every tool left out: one stderr line "tool-ls: warning: left out ..." (iface-check's reason lines follow it).
+  A: default the tool interface of aos (proto9/iface/tool, next to this folder); any interface iface-check takes.
+  Exit 0 = every member counts; 1 = some left out (the list is still printed, the rest are fine);
+  2 = bad usage, or TOOLS is not a folder (nothing printed).
+  -> 2
+$ ./tool-ls empty
+  tool-ls: warning: left out empty/lost.json: a description without its tool (lost is not there)
+  []
+  -> 1
+$ ./tool-ls --iface=never good
+  tool-ls: warning: left out good/echo: it does not fit the tool interface never
+    good/echo: always no
+    good/echo: does not fit never (exit 1)
+  tool-ls: warning: left out good/slow: it does not fit the tool interface never
+    good/slow: always no
+    good/slow: does not fit never (exit 1)
+  tool-ls: warning: left out good/upper: it does not fit the tool interface never
+    good/upper: always no
+    good/upper: does not fit never (exit 1)
+  []
+  -> 1
+
+# 4. tool-call: measured, args checked, then run
+$ ./tool-call tools upper {"text": "hello"}
+  HELLO
+  -> 0
+$ ./tool-call tools/ echo {"text": "a b  c"}
+  a b  c
+  -> 0
+$ ./tool-call tools slow {"seconds": 0}
+  slept 0
+  -> 0
+$ ./tool-call tools slow {}
+  slept 2
+  -> 0
+$ ./tool-call tools fold {"x": [1, 2]}
+  fold got {"x": [1, 2]}
+  -> 0
+$ ./tool-call tools mark {"n": 2}
+  mark {"n": 2}
+  -> 3
+  ok: mark ran
+$ ./tool-call tools mark {"n": 0}
+  tool-call: error: ArgumentsBad mark: args/n: 0 is less than the minimum of 1
+  -> 2
+$ ./tool-call tools mark {"n": "2"}
+  tool-call: error: ArgumentsBad mark: args/n: '2' is not of type 'integer'
+  -> 2
+$ ./tool-call tools mark {}
+  tool-call: error: ArgumentsBad mark: args: 'n' is a required property
+  -> 2
+$ ./tool-call tools upper {"text": "a", "more": 1}
+  tool-call: error: ArgumentsBad upper: args: Additional properties are not allowed ('more' was unexpected)
+  -> 2
+$ ./tool-call tools upper hello
+  tool-call: error: ArgumentsBad upper: args are not JSON (Expecting value: line 1 column 1 (char 0)); want one JSON object
+  -> 2
+$ ./tool-call tools upper ["hello"]
+  tool-call: error: ArgumentsBad upper: args are not a JSON object
+  -> 2
+$ ./tool-call tools upper 
+  tool-call: error: ArgumentsBad upper: args are not JSON (Expecting value: line 1 column 1 (char 0)); want one JSON object
+  -> 2
+  ok: mark did not run on bad args
+$ ./tool-call tools nodesc {}
+  tool-call: error: ToolMissing nodesc: no such tool (it does not fit the tool interface; tool-ls says why)
+  -> 127
+  ok: nodesc (does not fit) did not run
+$ ./tool-call tools nope {}
+  tool-call: error: ToolMissing nope: no such tool
+  -> 127
+$ ./tool-call tools ../tools/upper {"text": "x"}
+  tool-call: error: ToolMissing '../tools/upper': no such tool
+  -> 127
+$ ./tool-call tools .hidden {}
+  tool-call: error: ToolMissing '.hidden': no such tool
+  -> 127
+$ ./tool-call tools  {}
+  tool-call: error: ToolMissing '': no such tool
+  -> 127
+$ ./tool-call tools upper.json {}
+  tool-call: error: ToolMissing upper.json: no such tool (it does not fit the tool interface; tool-ls says why)
+  -> 127
+$ ./tool-call tools upper
+  usage: tool-call [--iface=A] TOOLS NAME ARGS      (ARGS = the arguments, one JSON object as text, e.g. '{"text": "hi"}')
+  1. NAME must be a plain name (no "/", not starting with ".") and TOOLS/NAME must fit A (iface-check A TOOLS/NAME;
+     A as in tool-ls): else exit 127, "no such tool" -- a tool that does not fit is hidden, the same as tool-ls.
+  2. ARGS must be one JSON object that fits the "inputSchema" of TOOLS/NAME.json: else exit 2, the reasons on stderr
+     ("tool-call: error: ArgumentsBad NAME: args/where: message; ..."). The tool is not run.
+  3. exec  aos-call TOOLS/NAME ARGS  (same PID; ARGS as given, one argv string): the exit code is the tool's own.
+  stdin, stdout, stderr, cwd and environment are the caller's. JSON Schema checks: see proto9/py/tool_lib.py.
+  -> 2
+
+######## builtin: builtin
+
+# 1. the tool interface: iface/tool T
+$ iface/tool tools/upper
+  -> 0
+$ iface/tool tools/fold
+  -> 0
+$ iface/tool tools/nodesc
+  tools/nodesc.json: missing
+  -> 1
+$ iface/tool tools/upper.json
+  tools/upper.json: the name is not 1-64 of A-Z a-z 0-9 _ -
+  tools/upper.json: not executable
+  tools/upper.json.json: missing
+  -> 1
+$ iface/tool nowhere
+  nowhere: missing
+  nowhere.json: missing
+  -> 1
+$ iface/tool
+  usage: tool T      (T = a tool: TOOLS/NAME)
+  T fits when:
+    1. its name (the last part of T) is 1-64 of A-Z a-z 0-9 _ -   (what model APIs take as a tool name)
+    2. aos-call can run it: an executable plain file (or a link to one), or a folder whose entry (.aos/.exec, else
+       .exec; .aos a folder) is an executable plain file
+    3. T.json is there: a plain file, at most 64 KiB, UTF-8, one JSON object, with
+         "name": the name of T;  "description": a non-empty string, at most 1024 characters;
+         "inputSchema": a JSON Schema (2020-12) with "type": "object" (the arguments are one JSON object).
+       Other keys are allowed (MCP has title, outputSchema, annotations).
+  T is never run and never opened but T.json. Exit 0 = fits; 1 = does not (stdout: one "path: reason" a line);
+  2 = bad usage, or cannot tell (the builtin JSON Schema checker met a keyword it does not know: install jsonschema).
+  JSON Schema checks use the jsonschema package when python sees it, else a small builtin subset.
+  -> 2
+$ ./iface-check iface/tool tools/upper
+  -> 0
+$ iface/tool dep
+  tool: error: CannotTell dep: the builtin checker does not know the keyword 'dependentRequired' (at /); install the jsonschema package
+  -> 2
+
+# 2. the tools interface and its fixture: iface/tools T; iface-test iface/tools iface/tools-cases
+$ iface/tools good
+  -> 0
+$ iface/tools tools
+  tools/nodesc.json: missing
+  -> 1
+$ ./iface-test iface/tools iface/tools-cases
+  PASS  ok/bare-exec: fits
+  PASS  ok/base: fits
+  PASS  ok/dots: fits
+  PASS  ok/empty: fits
+  PASS  ok/mcp-extras: fits
+  PASS  ok/rich-schema: fits
+  PASS  bad/bad-name: does not fit, reason found
+  PASS  bad/broken-link: does not fit, reason found
+  PASS  bad/desc-array: does not fit, reason found
+  PASS  bad/desc-empty: does not fit, reason found
+  PASS  bad/desc-folder: does not fit, reason found
+  PASS  bad/desc-long: does not fit, reason found
+  PASS  bad/entry-not-x: does not fit, reason found
+  PASS  bad/name-other: does not fit, reason found
+  PASS  bad/no-desc: does not fit, reason found
+  PASS  bad/no-entry: does not fit, reason found
+  PASS  bad/no-name: does not fit, reason found
+  PASS  bad/no-schema: does not fit, reason found
+  PASS  bad/not-json: does not fit, reason found
+  PASS  bad/not-utf8: does not fit, reason found
+  PASS  bad/not-x: does not fit, reason found
+  PASS  bad/orphan-json: does not fit, reason found
+  PASS  bad/schema-min: does not fit, reason found
+  PASS  bad/schema-required: does not fit, reason found
+  PASS  bad/schema-string: does not fit, reason found
+  PASS  bad/schema-type: does not fit, reason found
+  PASS  bad/too-big: does not fit, reason found
+  PASS  bad/tools-file: does not fit, reason found
+  iface-test: all as wanted: 28 cases (6 ok, 22 bad): 28 pass, 0 fail, 0 cannot tell
+  -> 0
+
+# 3. tool-ls: what the model is shown
+$ sh -c ./tool-ls 'good' | python3 -c 'import json,sys; print([d["name"] for d in json.load(sys.stdin)])'
+  ['echo', 'slow', 'upper']
+  -> 0
+$ sh -c ./tool-ls 'tools' 2>'ls.err' | python3 -c 'import json,sys; print([d["name"] for d in json.load(sys.stdin)])'; e=$?; cat 'ls.err'; exit 1
+  ['echo', 'fold', 'mark', 'slow', 'upper']
+  tool-ls: warning: left out tools/nodesc: it does not fit the tool interface iface/tool
+    tools/nodesc.json: missing
+    tools/nodesc: does not fit iface/tool (exit 1)
+  -> 1
+  ok: tool-ls tools exits 1 (some left out) and still prints the rest
+$ ./tool-ls good/../good/
+  [
+    {
+      "name": "echo",
+      "description": "Prints the given text back unchanged.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "the text to print back"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "slow",
+      "description": "Sleeps for some seconds, then says how long it slept. For trying what happens while a tool runs.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "seconds": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 60,
+            "description": "how long to sleep (default 2)"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "upper",
+      "description": "Prints the given text in upper case.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "the text to turn into upper case"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ]
+  -> 0
+$ ./tool-ls empty
+  []
+  -> 0
+$ ./tool-ls nowhere
+  tool-ls: error: NotFolder nowhere: missing
+  -> 2
+$ ./tool-ls tools/upper
+  tool-ls: error: NotFolder tools/upper: not a folder
+  -> 2
+$ ./tool-ls
+  usage: tool-ls [--iface=A] TOOLS
+  Prints one JSON list: the description (TOOLS/NAME.json, as written) of every tool in TOOLS that fits A.
+  Members of TOOLS:
+    a name starting with "."     not a tool; skipped, nothing said
+    NAME.json next to NAME       NAME's description; not a tool itself
+    NAME.json with no NAME       left out (a description without its tool)
+    anything else                a tool: measured with  iface-check A TOOLS/NAME ; does not fit (1) or cannot tell
+                                 (2, iface-check says why on stderr): left out
+  Every tool left out: one stderr line "tool-ls: warning: left out ..." (iface-check's reason lines follow it).
+  A: default the tool interface of aos (proto9/iface/tool, next to this folder); any interface iface-check takes.
+  Exit 0 = every member counts; 1 = some left out (the list is still printed, the rest are fine);
+  2 = bad usage, or TOOLS is not a folder (nothing printed).
+  -> 2
+$ ./tool-ls empty
+  tool-ls: warning: left out empty/lost.json: a description without its tool (lost is not there)
+  []
+  -> 1
+$ ./tool-ls --iface=never good
+  tool-ls: warning: left out good/echo: it does not fit the tool interface never
+    good/echo: always no
+    good/echo: does not fit never (exit 1)
+  tool-ls: warning: left out good/slow: it does not fit the tool interface never
+    good/slow: always no
+    good/slow: does not fit never (exit 1)
+  tool-ls: warning: left out good/upper: it does not fit the tool interface never
+    good/upper: always no
+    good/upper: does not fit never (exit 1)
+  []
+  -> 1
+
+# 4. tool-call: measured, args checked, then run
+$ ./tool-call tools upper {"text": "hello"}
+  HELLO
+  -> 0
+$ ./tool-call tools/ echo {"text": "a b  c"}
+  a b  c
+  -> 0
+$ ./tool-call tools slow {"seconds": 0}
+  slept 0
+  -> 0
+$ ./tool-call tools slow {}
+  slept 2
+  -> 0
+$ ./tool-call tools fold {"x": [1, 2]}
+  fold got {"x": [1, 2]}
+  -> 0
+$ ./tool-call tools mark {"n": 2}
+  mark {"n": 2}
+  -> 3
+  ok: mark ran
+$ ./tool-call tools mark {"n": 0}
+  tool-call: error: ArgumentsBad mark: args/n: 0 is less than the minimum of 1
+  -> 2
+$ ./tool-call tools mark {"n": "2"}
+  tool-call: error: ArgumentsBad mark: args/n: '2' is not of type 'integer'
+  -> 2
+$ ./tool-call tools mark {}
+  tool-call: error: ArgumentsBad mark: args: 'n' is a required property
+  -> 2
+$ ./tool-call tools upper {"text": "a", "more": 1}
+  tool-call: error: ArgumentsBad upper: args: Additional properties are not allowed ('more' was unexpected)
+  -> 2
+$ ./tool-call tools upper hello
+  tool-call: error: ArgumentsBad upper: args are not JSON (Expecting value: line 1 column 1 (char 0)); want one JSON object
+  -> 2
+$ ./tool-call tools upper ["hello"]
+  tool-call: error: ArgumentsBad upper: args are not a JSON object
+  -> 2
+$ ./tool-call tools upper 
+  tool-call: error: ArgumentsBad upper: args are not JSON (Expecting value: line 1 column 1 (char 0)); want one JSON object
+  -> 2
+  ok: mark did not run on bad args
+$ ./tool-call tools nodesc {}
+  tool-call: error: ToolMissing nodesc: no such tool (it does not fit the tool interface; tool-ls says why)
+  -> 127
+  ok: nodesc (does not fit) did not run
+$ ./tool-call tools nope {}
+  tool-call: error: ToolMissing nope: no such tool
+  -> 127
+$ ./tool-call tools ../tools/upper {"text": "x"}
+  tool-call: error: ToolMissing '../tools/upper': no such tool
+  -> 127
+$ ./tool-call tools .hidden {}
+  tool-call: error: ToolMissing '.hidden': no such tool
+  -> 127
+$ ./tool-call tools  {}
+  tool-call: error: ToolMissing '': no such tool
+  -> 127
+$ ./tool-call tools upper.json {}
+  tool-call: error: ToolMissing upper.json: no such tool (it does not fit the tool interface; tool-ls says why)
+  -> 127
+$ ./tool-call tools upper
+  usage: tool-call [--iface=A] TOOLS NAME ARGS      (ARGS = the arguments, one JSON object as text, e.g. '{"text": "hi"}')
+  1. NAME must be a plain name (no "/", not starting with ".") and TOOLS/NAME must fit A (iface-check A TOOLS/NAME;
+     A as in tool-ls): else exit 127, "no such tool" -- a tool that does not fit is hidden, the same as tool-ls.
+  2. ARGS must be one JSON object that fits the "inputSchema" of TOOLS/NAME.json: else exit 2, the reasons on stderr
+     ("tool-call: error: ArgumentsBad NAME: args/where: message; ..."). The tool is not run.
+  3. exec  aos-call TOOLS/NAME ARGS  (same PID; ARGS as given, one argv string): the exit code is the tool's own.
+  stdin, stdout, stderr, cwd and environment are the caller's. JSON Schema checks: see proto9/py/tool_lib.py.
+  -> 2
+
+== 88 as wanted, 0 not

@@ -70,6 +70,7 @@ check "bob's log: idle -> think -> tool -> think -> idle" 0 sh -c "grep -o '[a-z
 check "no file in bob's slot changed during the round (state neither)" 0 sh -c "[ -z \"\$(find '$A' -newer '$W/before-ask' ! -type s)\" ]"
 check "bob/ctl state (idle)" 0 "$A/ctl" state
 check "llm kernel ledger: 2 requests from bob's llm-ask" 0 sh -c "[ \$(wc -l < '$L/ledger.jsonl') = 2 ]"
+check "llm-ask offered bob's 2 tools (what tool-ls listed) with each request" 0 sh -c "[ \$(grep -c '\"tools\": 2' '$L/ledger.jsonl') = 2 ]"
 check "bob/say 'What time is it? Use the now tool.' (returns at once; prints a receipt id)" 0 sh -c "'$A/say' 'What time is it? Use the now tool.' >/dev/null"
 check "0.3 s later bob/ctl state says think (the fake brain waits 0.5 s)" 0 sh -c "sleep 0.3; '$A/ctl' state | grep '^stage: think'"
 check "a bit later the now tool's output and the answer are in prompts" 0 sh -c "for i in \$(seq 50); do '$A/prompts' | grep -q '^8 assistant: ' && '$A/prompts' | grep -q '^7 tool: 20' && exit 0; sleep 0.1; done; exit 1"
@@ -88,7 +89,7 @@ check "bob/fsm.json is the table it walks" 0 python3 -c "import json,sys; t=json
 echo; echo "# 3. grow, only in a copy of the source folder: carl (brain = py/fake-llm: 'use NAME ARGS' calls a tool)"
 mkcopy() {  # mkcopy <name> <llm>: a copy of bob/ with its links made absolute
   mkdir -p "$W/$1"; cp -a "$T/bob/." "$W/$1/"; rm -f "$W/$1/llm" "$W/$1/.aos/.exec"
-  ln -s "$T/fsm-agent" "$W/$1/.aos/.exec"; ln -s "$2" "$W/$1/llm"; cp "$T/../../py/alice/tools/slow" "$W/$1/tools/"
+  ln -s "$T/fsm-agent" "$W/$1/.aos/.exec"; ln -s "$2" "$W/$1/llm"; cp "$T/../../py/alice/tools/slow" "$T/../../py/alice/tools/slow.json" "$W/$1/tools/"
 }
 table() {  # table <name> <python that changes t>
   python3 -c "import json,sys; t=json.load(open(sys.argv[1])); $2; json.dump(t, open(sys.argv[1], 'w'))" "$W/$1/fsm.json"
@@ -100,15 +101,19 @@ startk() {  # startk <kernel dir> <name>: K/exec the copy, wait for say
 mkcopy carl "$T/../../py/fake-llm"
 table carl 't["states"]["think"]["next"]["0"] = "mark"; t["states"]["mark"] = {"exec": "cells/mark", "next": "idle"}'
 ln -s "$A" "$W/carl/tools/bob"
+printf '{"name": "bob", "description": "Ask bob, the running fsm agent, one question.", "inputSchema": {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]}}\n' > "$W/carl/tools/bob.json"
 startk "$R" carl; C=$R/procs/carl; CP=$(pid_of "$C")
 check "(a) carl/ask 'plain' with cells/mark after think" 0 "$C/ask" plain
 check "(a) mark wrote its line to the log and the walk went through it" 0 sh -c "grep -q 'mark: answered: answer to: plain' '$W/carl.log' && grep -q 'think -(0)-> mark' '$W/carl.log' && grep -q 'mark -(0)-> idle' '$W/carl.log'"
-check "(c) carl/ask 'use bob hello from carl' (tools/bob is a link to the running bob: call it = ask it)" 0 "$C/ask" "use bob hello from carl"
+check "(c) carl/ask 'use bob {\"text\": \"hello from carl\"}' (tools/bob is a link to the running bob plus bob.json: call it = ask it)" 0 "$C/ask" 'use bob {"text": "hello from carl"}'
 check "(c) bob's answer came back as carl's tool output" 0 sh -c "'$C/prompts' | grep -q 'tool: FAKE OK'"
-"$C/say" "use slow 1" >/dev/null; sleep 0.6; "$C/say" interjected >/dev/null
+printf '#!/bin/sh\necho ran > "%s/nodesc-ran"\n' "$W" > "$W/carl/tools/nodesc"; chmod +x "$W/carl/tools/nodesc"
+check "carl/ask 'use nodesc {}' (a tool without nodesc.json does not fit the tool interface: no such tool, not run)" 0 sh -c "'$C/ask' 'use nodesc {}' | grep -q 'exited 127: tool-call: error: ToolMissing nodesc: no such tool' && [ ! -e '$W/nodesc-ran' ]"
+check "carl/ask 'use slow {\"seconds\": \"x\"}' (args do not fit slow.json's inputSchema: exit 2, not run)" 0 sh -c "'$C/ask' 'use slow {\"seconds\": \"x\"}' | grep -q \"exited 2: tool-call: error: ArgumentsBad slow: args/seconds: 'x' is not of type 'number'\""
+"$C/say" 'use slow {"seconds": 1}' >/dev/null; sleep 0.6; "$C/say" interjected >/dev/null
 check "interjection: said while the tool ran, it is in the conversation before the next answer" 0 sh -c "for i in \$(seq 50); do '$C/prompts' | grep -q 'user: interjected' && '$C/prompts' | tail -1 | grep -q 'assistant: answer to:.*interjected' && exit 0; sleep 0.1; done; exit 1"
 check "model fails (LLMFAIL): carl/ask exits 1" 1 "$C/ask" "LLMFAIL x"
-"$C/say" "use slow 5" >/dev/null; sleep 0.6; KIDS=$(pgrep -P "$CP" | tr '\n' ' ')
+"$C/say" 'use slow {"seconds": 5}' >/dev/null; sleep 0.6; KIDS=$(pgrep -P "$CP" | tr '\n' ' ')
 check "procs_ctl kill carl while a tool runs" 0 "$R/procs_ctl" kill carl
 check "carl's slot is gone" 1 test -e "$C"
 check "carl and the cell and tool it was running are gone" 0 sh -c "for p in $CP $KIDS; do kill -0 \$p 2>/dev/null && exit 1; done; exit 0"
@@ -130,7 +135,7 @@ startk "$R" erin; E=$R/procs/erin
 check "a cell printing junk counts as 125; 'idle' takes only 0, so back to start; ask gets the failure (exit 1)" 1 "$E/ask" plain
 check "the conversation was kept (the answer is still the last message)" 0 sh -c "'$E/prompts' | tail -1 | grep -q '^[0-9]* assistant: answer to: plain'"
 check "the log says so" 0 sh -c "grep -q 'cells/junk: bad stdout' '$W/erin.log' && grep -q 'junk -(125)-> idle   (exit 125 is not in its next: back to start)' '$W/erin.log'"
-check "SIGTERM erin while a tool runs: exits, slot gone" 0 sh -c "'$E/say' 'use slow 5' >/dev/null; sleep 0.6; EP=\$(readlink '$E/.aos/proc' | sed 's|/proc/||'); kill -TERM \$EP; for i in \$(seq 50); do [ -e '$E' ] || exit 0; sleep 0.1; done; exit 1"
+check "SIGTERM erin while a tool runs: exits, slot gone" 0 sh -c "'$E/say' 'use slow {\"seconds\": 5}' >/dev/null; sleep 0.6; EP=\$(readlink '$E/.aos/proc' | sed 's|/proc/||'); kill -TERM \$EP; for i in \$(seq 50); do [ -e '$E' ] || exit 0; sleep 0.1; done; exit 1"
 mkdir -p "$W/bad"; cp -a "$W/erin/." "$W/bad/"
 echo '{"start": "idle", "states": {"idle": {"exec": "wait", "next": {"0": "nowhere"}}}}' > "$W/bad/fsm.json"
 check "R/exec bad (next goes to a state that is not there)" 1 "$R/exec" "$W/bad"

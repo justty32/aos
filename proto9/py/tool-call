@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+# tool-call: call one tool for an agent -- only if it fits the tool interface and its JSON arguments fit its inputSchema; then aos-call TOOLS/NAME ARGS (one argv string).
+"""usage: tool-call [--iface=A] TOOLS NAME ARGS      (ARGS = the arguments, one JSON object as text, e.g. '{"text": "hi"}')
+1. NAME must be a plain name (no "/", not starting with ".") and TOOLS/NAME must fit A (iface-check A TOOLS/NAME;
+   A as in tool-ls): else exit 127, "no such tool" -- a tool that does not fit is hidden, the same as tool-ls.
+2. ARGS must be one JSON object that fits the "inputSchema" of TOOLS/NAME.json: else exit 2, the reasons on stderr
+   ("tool-call: error: ArgumentsBad NAME: args/where: message; ..."). The tool is not run.
+3. exec  aos-call TOOLS/NAME ARGS  (same PID; ARGS as given, one argv string): the exit code is the tool's own.
+stdin, stdout, stderr, cwd and environment are the caller's. JSON Schema checks: see proto9/py/tool_lib.py."""
+import json, os, subprocess, sys
+sys.dont_write_bytecode = True
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+import tool_lib  # noqa: E402
+
+IFACE = os.path.normpath(f"{HERE}/../iface/tool")     # aos's tool interface (the same default as tool-ls)
+
+
+def fail(code, kind, msg):
+    print(f"tool-call: error: {kind} {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+def main(argv):
+    a = IFACE
+    if argv and argv[0].startswith("--iface="):
+        a = argv.pop(0)[8:]
+    if len(argv) != 3 or not a:
+        print(__doc__, file=sys.stderr, end="")
+        sys.exit(2)
+    tools, name, args = argv
+    tool = f"{tools.rstrip('/')}/{name}"
+    if not name or "/" in name or name.startswith("."):
+        fail(127, "ToolMissing", f"{name!r}: no such tool")
+    if not os.path.lexists(tool):
+        fail(127, "ToolMissing", f"{name}: no such tool")
+    p = subprocess.run([f"{HERE}/iface-check", a, tool], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
+    if p.returncode != 0:
+        fail(127, "ToolMissing", f"{name}: no such tool (it does not fit the tool interface; tool-ls says why)")
+    d, why = tool_lib.read_desc(tool)
+    if why:                                            # changed after it was measured
+        fail(127, "ToolMissing", f"{name}: no such tool ({tool_lib.desc_path(tool)}: {why})")
+    try:
+        v = json.loads(args)
+    except ValueError as e:
+        fail(2, "ArgumentsBad", f"{name}: args are not JSON ({e}); want one JSON object")
+    if not isinstance(v, dict):
+        fail(2, "ArgumentsBad", f"{name}: args are not a JSON object")
+    try:
+        bad = tool_lib.validate(d["inputSchema"], v)
+    except (tool_lib.CantTell, KeyError, TypeError) as e:
+        fail(2, "ArgumentsBad", f"{name}: cannot check args against its inputSchema ({e})")
+    if bad:
+        fail(2, "ArgumentsBad", f"{name}: " + "; ".join(bad))
+    try:
+        os.execv(f"{HERE}/aos-call", [f"{HERE}/aos-call", tool, args])
+    except OSError as e:
+        fail(126, "ExecFailed", f"{name}: {e.strerror}")
+
+
+main(sys.argv[1:])

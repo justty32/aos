@@ -1,0 +1,5 @@
+{
+  "name": "now",
+  "description": "Prints the local date and time. Takes no arguments.",
+  "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false}
+}

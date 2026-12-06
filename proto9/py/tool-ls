@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+# tool-ls: list the tools in a tools folder that fit the tool interface, as one JSON list of their descriptions (what the model is shown); the ones left out and why go to stderr.
+"""usage: tool-ls [--iface=A] TOOLS
+Prints one JSON list: the description (TOOLS/NAME.json, as written) of every tool in TOOLS that fits A.
+Members of TOOLS:
+  a name starting with "."     not a tool; skipped, nothing said
+  NAME.json next to NAME       NAME's description; not a tool itself
+  NAME.json with no NAME       left out (a description without its tool)
+  anything else                a tool: measured with  iface-check A TOOLS/NAME ; does not fit (1) or cannot tell
+                               (2, iface-check says why on stderr): left out
+Every tool left out: one stderr line "tool-ls: warning: left out ..." (iface-check's reason lines follow it).
+A: default the tool interface of aos (proto9/iface/tool, next to this folder); any interface iface-check takes.
+Exit 0 = every member counts; 1 = some left out (the list is still printed, the rest are fine);
+2 = bad usage, or TOOLS is not a folder (nothing printed)."""
+import json, os, subprocess, sys
+sys.dont_write_bytecode = True
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+from tool_lib import desc_path  # noqa: E402
+
+IFACE = os.path.normpath(f"{HERE}/../iface/tool")     # aos's tool interface
+
+
+def warn(msg):
+    print(f"tool-ls: warning: {msg}", file=sys.stderr, flush=True)
+
+
+def fits(a, tool):
+    """(True, []) or (False, iface-check's reason lines); iface-check's stderr goes through as it is."""
+    p = subprocess.run([f"{HERE}/iface-check", a, tool], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True)
+    if p.returncode == 0:
+        return True, []
+    why = p.stdout.splitlines() or [f"iface-check exited {p.returncode}"]
+    return False, (why if p.returncode == 1 else ["cannot tell (iface-check exited 2)"] + why)
+
+
+def main(argv):
+    a = IFACE
+    if argv and argv[0].startswith("--iface="):
+        a = argv.pop(0)[8:]
+    if len(argv) != 1 or argv[0].startswith("-") or not a:
+        print(__doc__, file=sys.stderr, end="")
+        return 2
+    t = argv[0].rstrip("/") or "/"
+    if not os.path.isdir(t):
+        print(f"tool-ls: error: NotFolder {t}: {'missing' if not os.path.lexists(t) else 'not a folder'}", file=sys.stderr)
+        return 2
+    names = sorted(n for n in os.listdir(t) if not n.startswith("."))
+    out, left = [], 0
+    for n in names:
+        p = f"{t}/{n}"
+        if n.endswith(".json") and n[:-5] in names:
+            continue                                        # a description; read with its tool
+        if n.endswith(".json"):
+            warn(f"left out {p}: a description without its tool ({n[:-5]} is not there)")
+            left += 1
+            continue
+        ok, why = fits(a, p)
+        if not ok:
+            warn(f"left out {p}: it does not fit the tool interface {a}" + "".join(f"\n  {w}" for w in why))
+            left += 1
+            continue
+        try:
+            with open(desc_path(p), encoding="utf-8") as f:
+                out.append(json.load(f))
+        except (OSError, ValueError) as e:                  # changed after it was measured
+            warn(f"left out {p}: cannot read {desc_path(p)} ({e})")
+            left += 1
+    print(json.dumps(out, indent=2, ensure_ascii=False))
+    return 1 if left else 0
+
+
+sys.exit(main(sys.argv[1:]))

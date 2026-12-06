@@ -54,7 +54,7 @@ $ py/iface-ls agent-running
   say              check     T/say must be a file; WILL BE RUN: say T/say (executable: a checker, rule 1)
   state            check     T/state must be a file; WILL BE RUN: state T/state (executable: a checker, rule 1)
   tools/           entry     T/tools must be a folder; WILL BE RUN: tools/.aos/.iface T/tools -- entry .aos/.iface (the first name looked for); nothing else in it counts
-  tools/.aosm      aosm      not layout; description: "這隻 agent 能用的工具，一個名字一個工具（從原始碼夾帶過來，通常是連結）。裡面有哪些工具不限；每個工具要叫得動（aos-call 能跑：能執行的檔，或帶入口的資料夾），點開頭的名字不算工具。由入口 tools/.aos/.iface 檢查。"
+  tools/.aosm      aosm      not layout; description: "這隻 agent 能用的工具（從原始碼夾帶過來，通常是連結）。每個不是點開頭、不是 NAME.json 的名字都是一支工具，要合 aos 的 tool 介面（proto9/iface/tool：叫得動、旁邊有 NAME.json 描述、inputSchema 是 JSON Schema）。由入口 tools/.aos/.iface 檢查。"
   -> 0
 
 # 2. iface-check: the two real running agents fit; other things do not
@@ -135,11 +135,16 @@ $ py/iface-test agent-running fixtures
   PASS  bad/state-not-utf8: does not fit, reason found
   PASS  bad/state-pid-word: does not fit, reason found
   PASS  bad/state-twice: does not fit, reason found
+  PASS  bad/tool-bad-name: does not fit, reason found
+  PASS  bad/tool-bad-schema: does not fit, reason found
   PASS  bad/tool-broken: does not fit, reason found
+  PASS  bad/tool-desc-name: does not fit, reason found
+  PASS  bad/tool-no-desc: does not fit, reason found
   PASS  bad/tool-no-entry: does not fit, reason found
   PASS  bad/tool-not-x: does not fit, reason found
+  PASS  bad/tool-orphan: does not fit, reason found
   PASS  bad/tools-file: does not fit, reason found
-  iface-test: all as wanted: 27 cases (3 ok, 24 bad): 27 pass, 0 fail, 0 cannot tell
+  iface-test: all as wanted: 32 cases (3 ok, 29 bad): 32 pass, 0 fail, 0 cannot tell
   -> 0
 
 # 5. trap: a checker that lost its x bit quietly becomes a description

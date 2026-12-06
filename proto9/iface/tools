@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+# tools: the interface of a tools folder (rule 1: an executable checker) -- T is a folder and every tool in it fits the tool interface (iface/tool, next to this file).
+"""usage: tools T      (T = a tools folder, e.g. an agent's tools/)
+Members of T: a name starting with "." is not a tool (not looked at); NAME.json next to NAME is NAME's description,
+measured with it; NAME.json with no NAME does not fit (a description without its tool); every other name is a tool
+and must fit the tool interface: run  tool T/NAME  (its reason lines go through). An empty folder fits.
+Exit 0 = fits; 1 = does not (stdout: one "path: reason" a line); 2 = bad usage, or the tool interface could not tell.
+The same reading as py/tool-ls, which lists what fits for the model and hides the rest (an agent keeps running);
+this one is for measuring: every tool must fit."""
+import os, subprocess, sys
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+if len(sys.argv) != 2 or sys.argv[1].startswith("-"):
+    print(__doc__, file=sys.stderr, end="")
+    sys.exit(2)
+t = sys.argv[1].rstrip("/") or "/"
+if not os.path.isdir(t):
+    print(f"{t}: {'missing' if not os.path.lexists(t) else 'is a file, want a folder'}")
+    sys.exit(1)
+try:
+    names = sorted(n for n in os.listdir(t) if not n.startswith("."))
+except OSError as e:
+    print(f"{t}: cannot read: {e.strerror}")
+    sys.exit(1)
+bad = cant = False
+for n in names:
+    if n.endswith(".json") and n[:-5] in names:
+        continue                                    # a tool's description, measured with it
+    if n.endswith(".json"):
+        print(f"{t}/{n}: a description without its tool ({n[:-5]} is not there)")
+        bad = True
+        continue
+    p = subprocess.run([f"{HERE}/tool", f"{t}/{n}"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True)
+    sys.stdout.write(p.stdout)
+    bad |= p.returncode == 1
+    cant |= p.returncode not in (0, 1)
+sys.stdout.flush()
+sys.exit(2 if cant else 1 if bad else 0)

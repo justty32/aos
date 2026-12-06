@@ -86,12 +86,12 @@ root kernel   ~/.aos/scratch/try-1205/root              py/aos-kernel（從殼�
 | 普通 kernel | `kernel` → `../../py/aos-kernel` 的連結 | 0 | 同一支；連結只是讓名冊那格叫 `kernel`（kernel 用檔名起名字） |
 | llm kernel | `llm-kernel` | 46 | `../../pi-sandbox/llm_kernel.py` 原樣；這支只把參數排好、`exec` 過去（同一個 PID），擋非 gpt 的模型名；先在那格寫一次 `state`、擺一個 `ctl`（一個字都不認）【擬】，好合 DLC proc-state；用了幾次看 `status` |
 | fsm agent 主程式 | `fsm-agent` | 169 | fable 的原型（規劃第 8 節）搬進來：`PY` 改指 `../../py`；`ctl stop` 叫醒等待後不再多走一格（原型多印一行 `idle -(0)-> think`，修掉）；接不住的碼那兩行 log 併成一行 |
-| fsm agent 的格 | `bob/cells/think`、`bob/cells/tool` | 29、15 | 原型原樣：think 叫 `./llm`、把回答接進對話（要工具退 11、答完退 0、失敗退 1，一題最多 6 輪工具）；tool 照最後一則的 `calls` 一支支叫 `./tools/名` |
+| fsm agent 的格 | `bob/cells/think`、`bob/cells/tool` | 31、12 | 原型：think 叫 `./llm`、把回答接進對話（要工具退 11、答完退 0、失敗退 1，一題最多 6 輪工具；12-06 晚起 llm 在 stderr 說的話〔例如哪支工具被藏起來〕轉進 bob 的 log）；tool 照最後一則的 `calls` 一支支叫 `tool-call ./tools 名 參數`（12-06 晚起：不合 tool 介面＝127、參數不合 `inputSchema`＝2，都不執行） |
 | 自己加一格的示範 | `bob/cells/mark` | 3 | 新：往 log 印一行「answered: …」，對話不動；預設的表沒用它 |
-| agent 的腦 | `llm-ask`（`bob/llm` 連到它） | 112 | 守 `py/agent` 的 llm 約定（`llm - TOOLS`），換成去問 llm kernel；人設另抄一份到第一句 user 話前面（見「已知的洞」） |
+| agent 的腦 | `llm-ask`（`bob/llm` 連到它） | 106 | 守 `py/agent` 的 llm 約定（`llm - TOOLS`），換成去問 llm kernel；人設另抄一份到第一句 user 話前面（見「已知的洞」）；12-06 晚起給模型看的工具＝`py/tool-ls` 列的（合 tool 介面的），`parameters` 就是各工具 `NAME.json` 的 `inputSchema`，模型回的參數 JSON 原樣留著 |
 | 起收與看樹 | `try` | 149 | `ls` 對 fsm agent 改問 `ctl state` |
 
-`bob/` 裡：`fsm.json`（表）、`cells/`（think、tool、mark）、`llm -> ../llm-ask`、`prompts/0000-system`、`tools/upper`、`tools/now`、`.aos/decl`、`.aos/.exec -> ../../fsm-agent`。
+`bob/` 裡：`fsm.json`（表）、`cells/`（think、tool、mark）、`llm -> ../llm-ask`、`prompts/0000-system`、`tools/upper`、`tools/now`（各帶 `upper.json`、`now.json`）、`.aos/decl`、`.aos/.exec -> ../../fsm-agent`。
 
 ## fsm agent 是什麼
 
@@ -116,7 +116,7 @@ root kernel   ~/.aos/scratch/try-1205/root              py/aos-kernel（從殼�
 |---|---|---|---|
 | 腦（近）`llm` | 原始碼夾的成員，能 call | agent-src-demo（`bob/` 量過，合） | `cells/think` 跑 `aos-call ./llm - ./tools`；`llm - TOOLS` 這個約定是 `py/agent` 的私下約定，介面量不到 |
 | 腦（遠）llm kernel | root 名冊上的一格 proc | proc-demo、DLC proc-state、試玩組的 `iface/llm-kernel`（都合） | `llm-ask` 讀 `.aos/decl/aos/llm/`、連 `sock`；**靠 `AOS_LLM_KERNEL` 環境變數找到它＝私下約定**，對不上任何介面 |
-| 工具 `tools/*` | 原始碼夾的成員，各是能 call 的東西 | agent-src-demo（只要求 `tools` 是夾） | `cells/tool` 跑 `aos-call ./tools/名 參數`；「一個字串參數」是私下約定 |
+| 工具 `tools/*` | 原始碼夾的成員，各是能 call 的東西加旁邊一份 `NAME.json` | **tool 介面** `proto9/iface/tool`、整夾 `proto9/iface/tools`（12-06 晚，[spec/tool.md](../../spec/tool.md)）；agent-src-demo 只要求 `tools` 是夾 | `llm-ask` 經 `tool-ls` 給模型看合的；`cells/tool` 跑 `tool-call ./tools 名 '{JSON}'`：先驗再 `aos-call`，參數是 argv 一個 JSON 字串【擬】 |
 | 表裡的格 `cells/*` | 能 call 的東西 | 沒有模組管（格的約定是內容，量不到） | `aos-call <exec>`，對話 stdin 進 stdout 出 |
 | 表 `fsm.json` | 跑起來那格的檔 | 試玩組的 `iface/fsm-agent`（合；規劃說之後升成 DLC） | 起來時讀一次 |
 | 被 kernel 起 | `K/exec bob/` → `aos-call` → `.aos/.exec` | kernel-release、kernel-ns（兩個 kernel 都合） | kernel 叫它 |
@@ -131,6 +131,7 @@ root kernel   ~/.aos/scratch/try-1205/root              py/aos-kernel（從殼�
 4. **模型**：預設 `chatgpt-gpt-6-luna-nothink`，`--model` 可換；沒 `gpt` 或有 `claude`／`codex`／`terra` 的不收；每次 up 最多 20 次（`--limit`）。
 5. **人設抄進第一句 user 話**：`llm-ask` 照舊送 system，另把同一段放在第一句 user 話前面（原因見「已知的洞」）。
 6. `try` 的三個字 `up`、`ls`、`down`，執行期放 `~/.aos/scratch/try-1205/`（`--base` 可換）。`fake-script.json` 是 JSON，第一行沒辦法寫說明句。
+7. **工具的參數**（12-06 晚，線 tool-iface-1206，[spec/tool.md](../../spec/tool.md)）：一個 JSON 物件，argv 一個字串交給工具；描述放工具旁邊 `NAME.json`；fake 劇本 `fake-script.json` 的 `args` 改成照各工具的 `inputSchema` 寫（`{"text": "hello aos"}`、`{}`）。
 
 ## 執行介面檔量的結果
 
@@ -158,12 +159,12 @@ root kernel   ~/.aos/scratch/try-1205/root              py/aos-kernel（從殼�
 
 ## 測試
 
-`tests/run.sh > tests/out.txt 2>&1`：fake 全自動，**81 項照預期**，約 25 秒；`tests/run.sh --real` 多一節真模型（兩個問題、最多 5 次請求），**87 項照預期**。fake 連跑三次都 81 項全過。`tests/out.txt` 現在是 12-05 晚改成可執行介面檔後的 fake 那次（81 項，答案跟改之前一樣）；之前那份是 `--real`，這次沒打真模型。暫存在 `~/.aos/scratch/try-1205/test-*`，跑完刪掉；開頭 unset 所有 `AOS_*`。`proto9/py/tests/run.sh` 106 項（12-06 下午）。12-06 下午在 `git archive` 抄出的乾淨複本上重跑：fake 81 項照預期（線 try-page-1206）。
+`tests/run.sh > tests/out.txt 2>&1`：fake 全自動，**84 項照預期**（12-06 晚，線 tool-iface-1206：多了沒有描述的工具被擋、參數不合 schema 被擋、llm-ask 每次都送出 bob 的兩支工具三項；之前 81 項），約 25 秒；`tests/run.sh --real` 多一節真模型（兩個問題、最多 5 次請求），**87 項照預期**。fake 連跑三次都 81 項全過。`tests/out.txt` 現在是 12-05 晚改成可執行介面檔後的 fake 那次（81 項，答案跟改之前一樣）；之前那份是 `--real`，這次沒打真模型。暫存在 `~/.aos/scratch/try-1205/test-*`，跑完刪掉；開頭 unset 所有 `AOS_*`。`proto9/py/tests/run.sh` 106 項（12-06 下午）。12-06 下午在 `git archive` 抄出的乾淨複本上重跑：fake 81 項照預期（線 try-page-1206）。
 
 測了：
 - **起與量**：整套與兩層名冊、15 項執行介面檔（含 DLC 5 項）、llm kernel 的 `state`／`ctl`。
 - **走格**：ask 那句的 log 依序是 `idle→think→tool→think→idle`；`say` 之後 0.3 秒 `ctl state` 是 `think`；**一輪問答前後 bob 那格沒有任何檔的修改時間變了**（`state` 也沒變）；**閒 2 秒，bob 所有執行緒的切換次數不變**（不輪詢）。
-- **長**（都只動原始碼夾的複本）：(a) 表插一格 `cells/mark`，log 多走一格、對話不變；(b) 一格改對話（答案後面加 ` [stamped]`），`ask` 拿到的是改過的；(c) `tools/` 放一個連到跑著的 bob 的連結，另一隻叫它＝問到 bob。
+- **長**（都只動原始碼夾的複本）：(a) 表插一格 `cells/mark`，log 多走一格、對話不變；(b) 一格改對話（答案後面加 ` [stamped]`），`ask` 拿到的是改過的；(c) `tools/` 放一個連到跑著的 bob 的連結（加一份 `bob.json`），另一隻叫它＝問到 bob（bob 收到的那句是整段 JSON 文字，見 spec/tool.md §5 最後一條）。
 - **壞的**：表指到沒有的格起不來；格印的不是 JSON 算 125、接不住就回 `start`、在等的 `ask` 退 1、對話沒壞；模型失敗 `ask` 退 1；**已知的洞那條**（失敗那條路上的格退 0，`ask` 就當成功）固定成現在的行為。
 - **插話**：工具在跑時 `say` 一句，下一次問腦時已在對話裡。
 - **收**：kill bob 連做 3 次、kill 普通 kernel 連做 2 次（中間重起），每次那格與行程都不見、cgroup 不剩；工具跑到一半 `procs_ctl kill`，bob 與手上的格、工具都不見；工具跑到一半 SIGTERM，退出、那格不見；`ctl stop` 退 0、不再多走一格；**`AOS_KERNEL_NO_CGROUP=1` 起的 kernel**：bob 照樣問得到，`procs_ctl kill bob` 回 1（圈不住、拒絕），SIGTERM 那個 kernel 照樣把 bob 收掉、夾也拿掉。

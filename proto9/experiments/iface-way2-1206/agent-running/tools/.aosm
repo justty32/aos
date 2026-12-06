@@ -1,3 +1,3 @@
 {
-  "description": "這隻 agent 能用的工具，一個名字一個工具（從原始碼夾帶過來，通常是連結）。裡面有哪些工具不限；每個工具要叫得動（aos-call 能跑：能執行的檔，或帶入口的資料夾），點開頭的名字不算工具。由入口 tools/.aos/.iface 檢查。"
+  "description": "這隻 agent 能用的工具（從原始碼夾帶過來，通常是連結）。每個不是點開頭、不是 NAME.json 的名字都是一支工具，要合 aos 的 tool 介面（proto9/iface/tool：叫得動、旁邊有 NAME.json 描述、inputSchema 是 JSON Schema）。由入口 tools/.aos/.iface 檢查。"
 }

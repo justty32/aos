@@ -61,7 +61,7 @@ def mouth(s):
                 reply(conn, {"ok": True, "id": req.get("id", "")})
         elif op == "prompts":
             reply(conn, {"ok": True, "text": "\n".join(f"{i} {m.get('role')}: {m.get('text') or ''}" + (
-                " [calls: " + ", ".join(f"{c['name']}({c['args']})" for c in m["calls"]) + "]" if m.get("calls") else "")
+                " [calls: " + ", ".join(f"{c['name']}({c['args'] if isinstance(c['args'], str) else json.dumps(c['args'])})" for c in m["calls"]) + "]" if m.get("calls") else "")
                 for i, m in enumerate(prompts))})
         elif op == "ctl" and text == "state":
             reply(conn, {"ok": True, "text": f"stage: {stage}\nqueue: {inbox.qsize()}"})

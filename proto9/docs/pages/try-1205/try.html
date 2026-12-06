@@ -110,7 +110,7 @@ th{background:var(--out)}
 <tr><th>外接的</th><th>介面（直接執行介面檔量的）</th><th>bob 怎麼叫它</th></tr>
 <tr><td>腦（近）<code>bob/llm</code></td><td>agent-src-demo（原始碼夾，合）</td><td><code>cells/think</code> 跑 <code>aos-call ./llm - ./tools</code>；<code>llm - TOOLS</code> 是 <code>py/agent</code> 的私下約定</td></tr>
 <tr><td>腦（遠）llm kernel</td><td>proc-demo、DLC proc-state、試玩組的 <code>iface/llm-kernel</code>（都合）</td><td>讀 <code>.aos/decl/aos/llm/</code>、連 <code>sock</code>；靠環境變數 <code>AOS_LLM_KERNEL</code> 找到它（私下約定）</td></tr>
-<tr><td>工具 <code>tools/*</code></td><td>agent-src-demo（只要求 <code>tools</code> 是夾）</td><td><code>cells/tool</code> 跑 <code>aos-call ./tools/名 參數</code></td></tr>
+<tr><td>工具 <code>tools/*</code></td><td>tool 介面 <code>proto9/iface/tool</code>（每支：叫得動＋旁邊一份 <code>名.json</code>）</td><td><code>llm-ask</code> 經 <code>tool-ls</code> 給模型看合的；<code>cells/tool</code> 跑 <code>tool-call ./tools 名 '{JSON}'</code>：先驗參數再叫</td></tr>
 <tr><td>表裡的格 <code>cells/*</code></td><td>沒有模組管（約定是內容，量不到）</td><td><code>aos-call</code>，對話 stdin 進 stdout 出</td></tr>
 <tr><td>表 <code>fsm.json</code></td><td>試玩組的 <code>iface/fsm-agent</code>（合）</td><td>起來時讀一次</td></tr>
 <tr><td>被 kernel 起</td><td>kernel-release、DLC kernel-ns（兩個 kernel 都合）</td><td><code>K/exec bob/</code> → <code>.aos/.exec</code></td></tr>
@@ -153,7 +153,8 @@ th{background:var(--out)}
 <li>【擬】llm kernel 由 root kernel 起，跟普通 kernel 並排，所以殺普通 kernel 不會連腦一起殺。</li>
 <li>【擬】llm kernel 的 socket、用量、帳本都擺在名冊上它那一格裡。</li>
 <li>【擬】預設模型 <code>chatgpt-gpt-6-luna-nothink</code>，每次 up 最多 20 次；名字沒有 gpt、或有 claude／codex／terra 的不收。</li>
-<li>【擬】每支工具給模型一個只有一個文字參數的 function；一個問題最多 6 輪工具。</li>
+<li><b>定・使用者 12-06 晚</b>（「都先按照推薦…….aosm不要濫用，以及可以去做結構化參數了，善用json和json schema」）：合 tool 介面的才是工具、不合的藏起來 bob 照跑；參數是一個 JSON 物件、用 JSON Schema 描述與驗證；工具說明不放 <code>.aosm</code>。</li>
+<li>【擬】工具的描述放在它旁邊 <code>名.json</code>（單檔、資料夾、連結都一樣）；參數用 argv 一個 JSON 字串交給工具；一個問題最多 6 輪工具。</li>
 <li>【擬】名冊上沒有的名字 <code>procs_ctl kill</code> 回 0：kernel 規格寫「kill 一個不在的名字也算成了」，那段本身也是【擬】。</li>
 <li><b>定・使用者 12-06</b>：介面照 v0.1 規則 1～5 判；入口順序 <code>A/.aos/.iface</code> → <code>A/.aos/.exec</code> → <code>A/.iface</code> → <code>A/.exec</code>；被執行時 <code>.aos/.exec</code>，「A/.exec也認吧，但就只有A/.exec」。</li>
 <li><b>定・使用者 12-06</b>：<code>.aosm</code> 一夾一份 JSON、介紹的鍵叫 <code>description</code>、「.aosm不算要求」；工具住 <code>$AOS_HOME/tool/</code>（「我們這套是用來徹底替代proto8的，所以可以用AOS_HOME」）。</li>
@@ -161,8 +162,8 @@ th{background:var(--out)}
 <li><b>定・使用者 12-06 晚</b>（fable「只留aosm」兩題，「都按照推薦」）：介面夾裡的 <code>.aos/</code> 當普通資料夾，疊兩次退場，入口照舊先判；<code>.ifacei</code>／<code>.execi</code> 不內建，以後用 <code>.aosm</code> 的設定講（替換、忽略、mapping 還沒定格式）。</li>
 <li>【擬】葉子有沒有 x 說了算：沒 x 的是描述，<code>--with</code> 才跑規則 2；<code>iface-ls</code>、<code>iface-test</code> 的格式。</li>
 </ul></details>
-<p class="mute">程式在 <code>~/repo/aos/proto9/experiments/try-1205/</code>（README 有全部細節；測試 fake 81 項、真模型 87 項照預期，12-06 下午 fake 在乾淨複本重跑一次也是 81 項）。</p>
-<p class="mute">12-06 凌晨更新：介面改成可執行檔。12-06 下午更新：跟上 v0.1（中午版）、工具改住 <code>$AOS_HOME/tool/</code> 與 <code>proto9/home</code>，加 <code>iface-check</code>、<code>iface-ls</code>、<code>iface-test</code>、把 bob 當程式叫；fake 版每一步與「可以自己亂玩的」照抄重跑過（真模型那條除外：本機 LiteLLM 沒開），輸出換成這次的。12-06 晚更新：<code>.aosme</code> 換成 <code>.aosmi</code>，<code>.aos/.meta</code> 不再讀，介面夾的 <code>.aos/</code> 改成普通資料夾（<code>proto9/spec/iface.md</code> §4.7）。</p>
+<p class="mute">程式在 <code>~/repo/aos/proto9/experiments/try-1205/</code>（README 有全部細節；測試 fake 84 項照預期（12-06 晚，加了工具介面三項；之前 81 項、真模型 87 項））。</p>
+<p class="mute">12-06 凌晨更新：介面改成可執行檔。12-06 下午更新：跟上 v0.1（中午版）、工具改住 <code>$AOS_HOME/tool/</code> 與 <code>proto9/home</code>，加 <code>iface-check</code>、<code>iface-ls</code>、<code>iface-test</code>、把 bob 當程式叫；fake 版每一步與「可以自己亂玩的」照抄重跑過（真模型那條除外：本機 LiteLLM 沒開），輸出換成這次的。12-06 晚更新：<code>.aosme</code> 換成 <code>.aosmi</code>，<code>.aos/.meta</code> 不再讀，介面夾的 <code>.aos/</code> 改成普通資料夾（<code>proto9/spec/iface.md</code> §4.7）。12-06 晚更新：工具改成基於 tool 介面、參數改成 JSON（第「給 bob 一支新工具」步改寫、多一步「看模型看到哪些工具」；fake 照抄重跑過）。</p>
 </main>
 
 <script>
@@ -193,7 +194,7 @@ const steps = [
    m: "bob 每換一格往 log 寫一行：括號裡是那格退的結束碼。等話 → 想 → 跑工具 → 再想 → 回去等。",
    d: "完整的 log 每行前面還有 <code>fsm-agent[PID] 時間</code>：<code>less ~/.aos/scratch/try-1205/log/bob.log</code>。"},
   {t: "丟一句就走，問它在哪格，再看對話", c: "$B/say \"What time is it? Use the now tool.\"; sleep 0.3; $B/ctl state\nsleep 2; $B/prompts",
-   o: "1796534985646474543-209296\nstage: think\nqueue: 0\n0 system: You are bob, a small agent in the aos try-1205 set. Answer in one or two short sentences. Use a tool when the user asks for one.\n1 user: Use the upper tool on 'hello aos', then tell me what it returned.\n2 assistant:  [calls: upper(hello aos)]\n3 tool: HELLO AOS\n4 assistant: (fake) I ran the upper tool on 'hello aos'; it returned HELLO AOS.\n5 user: What time is it? Use the now tool.\n6 assistant:  [calls: now()]\n7 tool: 2026-12-06 13:29:46 CST\n8 assistant: (fake) I ran the now tool; it printed the local date and time (see prompts).",
+   o: "1796534985646474543-209296\nstage: think\nqueue: 0\n0 system: You are bob, a small agent in the aos try-1205 set. Answer in one or two short sentences. Use a tool when the user asks for one.\n1 user: Use the upper tool on 'hello aos', then tell me what it returned.\n2 assistant:  [calls: upper({\"text\": \"hello aos\"})]\n3 tool: HELLO AOS\n4 assistant: (fake) I ran the upper tool on 'hello aos'; it returned HELLO AOS.\n5 user: What time is it? Use the now tool.\n6 assistant:  [calls: now({})]\n7 tool: 2026-12-06 13:29:46 CST\n8 assistant: (fake) I ran the now tool; it printed the local date and time (see prompts).",
    m: "<code>say</code>＝把話丟過去就走，印的數字只是收據；0.3 秒後問 <code>ctl state</code>，它正在 think。答案不會印給你，要用 <code>prompts</code> 看整段對話（等 2 秒是讓它答完：fake 的腦每次停 0.5 秒）。要等答案就用 <code>ask</code>。",
    d: "<code>prompts</code> 如果還沒有第 6～8 行，等一兩秒再看一次（真模型比較慢）。真模型版第 8 行是 <code>It’s 5:04:41 PM CST on December 5, 2026.</code>。另開一個殼跑 <code>watch -n0.2 $B/ctl state</code> 可以一邊問一邊看它換格。<code>cat $B/state</code> 只有 <code>aos_name: bob</code>、<code>aos_pid: …</code>，起來時寫一次就不再動。<code>$B/ask</code>、<code>$B/say</code> 不給話會印用法、回 2；<code>$B/ctl</code> 不給字會列出它認得的字（<code>state</code>、<code>stop</code>）、回 2。"},
   {t: "看 llm kernel 用了幾次", c: "cat $R/procs/llm-kernel/status",
@@ -220,10 +221,14 @@ const ideas = [
    o: "[1] 215391\n(fake) I ran the upper tool on 'hello aos'; it returned HELLO AOS.\nfsm-agent[215393] 22196.694 think -(0)-> mark\nmark: answered: (fake) I ran the upper tool on 'hello aos'; it returned HELL\nfsm-agent[215393] 22196.723 mark -(0)-> idle",
    m: "<code>mark</code> 是三行的小程式：從 stdin 讀整段對話，往 bob 的 log 印一行，stdout 不印＝對話不變。第二行把表改成「think 答完先走 mark 再回 idle」；表只在起來時讀一次，所以要 kill 再起一隻 bob；<code>sleep 1</code> 是等新的 bob 起好，不等的話 <code>ask</code> 會說找不到檔。主程式一行都沒動。",
    d: "自己寫一格的規則：任何能跑的程式都行（shell、python…），在 bob 那格裡跑；stdin 是整段對話（JSON 陣列）；stdout 不印＝對話不變，印＝整份新的對話（印的不是 JSON 陣列，bob 當成結束碼 125）；結束碼對照表的 <code>next</code> 選下一格，接不住的回 <code>start</code>。表寫錯（例如指到沒有的格）bob 起不來、說哪裡錯。玩完把表還原：<code>git -C ~/repo/aos checkout -- proto9/experiments/try-1205/bob/fsm.json</code>，再照上面 kill、起一次。"},
-  {t: "給 bob 一支新工具", c: "printf '#!/bin/sh\\n# rev: prints its argument reversed.\\nprintf \"%%s\\\\n\" \"$*\" | rev\\n' > bob/tools/rev && chmod +x bob/tools/rev\n$B/ask \"Use the rev tool on hello\"\nbob/tools/rev hello",
-   o: "FAKE OK (llm kernel in fake mode; no model was called)\nolleh",
-   m: "不用重起：think 那格每次問腦都重新看 <code>tools/</code>。第二行的說明句就是模型看到的工具說明。",
-   d: "fake 劇本不認這句，所以回 <code>FAKE OK …</code>；第三行自己直接跑工具，印 <code>olleh</code>。要看 bob 真的用它，得用真模型版。玩完：<code>rm bob/tools/rev</code>。"},
+  {t: "給 bob 一支新工具", c: "printf '#!/usr/bin/env python3\\n# rev: prints the \"text\" it is given reversed.\\nimport json, sys\\nprint(json.loads(sys.argv[1])[\"text\"][::-1])\\n' > bob/tools/rev && chmod +x bob/tools/rev\necho '{\"name\": \"rev\", \"description\": \"Prints the given text reversed.\", \"inputSchema\": {\"type\": \"object\", \"properties\": {\"text\": {\"type\": \"string\"}}, \"required\": [\"text\"]}}' > bob/tools/rev.json\n~/repo/aos/proto9/home/iface/tool bob/tools/rev; echo $?\n$B/ask \"Use the rev tool on hello\"\nbob/tools/rev '{\"text\": \"hello\"}'",
+   o: "0\nFAKE OK (llm kernel in fake mode; no model was called)\nolleh",
+   m: "一支工具＝一支叫得動的程式＋旁邊一份同名的 <code>.json</code>（名字、說明、參數的 JSON Schema，照 MCP 的形狀）。第三行拿 tool 介面量它，0＝合。不用重起：think 那格每次問腦都重新列一次 <code>tools/</code>，合介面的才給模型看。工具從 argv 拿到一個 JSON 字串。",
+   d: "fake 劇本不認這句，所以回 <code>FAKE OK …</code>；最後一行自己直接跑工具，印 <code>olleh</code>。要看 bob 真的用它，得用真模型版。少了 <code>rev.json</code>，tool 介面回 1、印 <code>bob/tools/rev.json: missing</code>，模型看不到這支，硬叫會拿到 127「no such tool」；bob 照跑。說明不放 <code>.aosm</code>（你說「.aosm不要濫用」）。規範在 <code>proto9/spec/tool.md</code>。玩完：<code>rm bob/tools/rev bob/tools/rev.json</code>。"},
+  {t: "看模型看到哪些工具、參數不對會怎樣", c: "~/repo/aos/proto9/home/tool/tool-ls bob/tools | grep '\"name\"'\n~/repo/aos/proto9/home/tool/tool-call bob/tools upper '{\"text\": \"hello\"}'; echo $?\n~/repo/aos/proto9/home/tool/tool-call bob/tools upper '{\"txt\": \"hello\"}'; echo $?",
+   o: "    \"name\": \"now\",\n    \"name\": \"upper\",\nHELLO\n0\ntool-call: error: ArgumentsBad upper: args: 'text' is a required property; args: Additional properties are not allowed ('txt' was unexpected)\n2",
+   m: "<code>tool-ls</code> 印的就是給模型看的工具清單（一個 JSON 陣列）。bob 叫工具都經 <code>tool-call</code>：參數先拿那支工具的 <code>inputSchema</code> 驗，驗不過退 2、不執行，這行錯誤原樣回給模型，它下一輪可以改。",
+   d: "不合 tool 介面的工具 <code>tool-ls</code> 在 stderr 說一行為什麼、不列；<code>tool-call</code> 叫它退 127。驗 JSON Schema：有 python 的 jsonschema 套件（MIT，家機有）就用它，沒有用內建的一小套，沒加新相依。逾時、輸出上限、環境清理還沒做（spec/tool.md 第 7 節）。"},
   {t: "量它合不合介面（直接執行介面檔）", c: "export AOS_HOME=~/repo/aos/proto9/home\nM=~/repo/aos/proto9/experiments/iface-modules-1205/iface\n$M/agent-release $B; echo $?\n$M/kernel-release $R/procs/kernel; echo $?\n$M/kernel-release $R/procs/llm-kernel; echo $?",
    o: "0\n0\n/home/lorkhan/.aos/scratch/try-1205/root/procs/llm-kernel/exec: missing\n/home/lorkhan/.aos/scratch/try-1205/root/procs/llm-kernel/procs: missing\n/home/lorkhan/.aos/scratch/try-1205/root/procs/llm-kernel/procs_ctl: missing\n1",
    m: "介面就是一支可執行檔（v0.1 規則 1）：<code>介面檔 要量的東西</code>，0＝符合，1＝不符合、印出缺什麼。bob 合正式版 agent 介面、普通 kernel 合 kernel 介面；llm kernel 不是 kernel，缺三樣、回 1。第一行把 <code>AOS_HOME</code> 指到 proto9 自己的固定 home：介面檔第一行指向 <code>$AOS_HOME/tool/schema-check</code>，而 <code>proto9/home/tool</code> 就連到 <code>proto9/py</code>。",

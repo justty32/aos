@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 # fake-llm: a scripted stand-in for the model (an agent's llm links here); no network, no keys. Swap the link for a real one.
 """usage: llm - TOOLS     (messages as a JSON list on stdin; TOOLS = the tools folder)
-Prints one reply as JSON: {"text": "...", "calls": [{"name": ..., "args": ...}]}. Exit 0 = replied, 7 = failed, 2 = usage.
+Prints one reply as JSON: {"text": "...", "calls": [{"name": ..., "args": "JSON text"}]}. Exit 0 = replied, 7 = failed, 2 = usage.
 Script (looks only at the current round = messages after the last final answer):
   a user line "LLMFAIL ..."   -> exit 7
-  user lines "use NAME ARGS"  -> ask for those tools (the ones not asked for yet)
+  user lines "use NAME ARGS"  -> ask for those tools (the ones not asked for yet); ARGS is passed as it is (meant to
+                                 be a JSON object: use upper {"text": "abc"}); no ARGS = {}
   otherwise                   -> "answer to: U1 | U2 ; tools said: T1 | T2"
 Env FAKE_LLM_DELAY: seconds to wait before replying (default 0.2).
 """
@@ -30,7 +31,7 @@ def main():
         sys.exit(7)
     uses = [u[4:].partition(" ") for u in users if u.startswith("use ")]
     if len(uses) > asked:
-        print(json.dumps({"text": "", "calls": [{"name": n, "args": a} for n, _, a in uses[asked:]]}))
+        print(json.dumps({"text": "", "calls": [{"name": n, "args": a.strip() or "{}"} for n, _, a in uses[asked:]]}))
         return
     text = "answer to: " + " | ".join(users) + (" ; tools said: " + " | ".join(outs) if outs else "")
     print(json.dumps({"text": text, "calls": []}))

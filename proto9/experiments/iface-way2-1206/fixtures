@@ -19,8 +19,12 @@ base() {  # base DIR: a fake running agent that fits (the shape of K/procs/alice
   printf '#!/bin/sh\n[ -n "$1" ] && exit 0\necho "usage: ctl WORD (known: stop = finish the step in hand, then end (exit 0))" >&2\nexit 2\n' > "$p/ctl"
   printf 'aos_name: fake\naos_pid: 4242\nstage: idle\nqueue: 0\n' > "$p/state"
   printf '#!/bin/sh\necho "$1"\n' > "$p/tools/echo"
+  desc echo "$p/tools/echo.json"; desc fold "$p/tools/fold.json"     # each tool's description (proto9/spec/tool.md)
   printf '#!/bin/sh\necho folder tool\n' > "$p/tools/fold/.aos/.exec"   # a folder tool: aos-call runs its entry
   chmod +x "$p"/ask "$p"/say "$p"/llm "$p"/prompts "$p"/ctl "$p"/tools/echo "$p"/tools/fold/.aos/.exec
+}
+desc() {  # desc NAME FILE: a good tool description
+  printf '{"name": "%s", "description": "a fixture tool", "inputSchema": {"type": "object"}}\n' "$1" > "$2"
 }
 bad() {  # bad NAME WHY: a base copy to break; WHY = the line iface-check must print
   base "bad/$1"
@@ -31,11 +35,12 @@ bad() {  # bad NAME WHY: a base copy to break; WHY = the line iface-check must p
 base ok/alice-like
 base ok/fsm-like                                             # fsm-agent's state: only aos_name, aos_pid; no tools yet
 printf 'aos_name: bob\naos_pid: 7\n' > ok/fsm-like/state
-rm -r ok/fsm-like/tools/echo ok/fsm-like/tools/fold
+rm -r ok/fsm-like/tools/echo* ok/fsm-like/tools/fold*
 : > ok/fsm-like/tools/.hidden                                # dot names are not tools (py/agent: "no such tool")
 base ok/extra                                                # more than the interface asks: still fits
 : > ok/extra/.agent.sock; mkdir ok/extra/cells; : > ok/extra/fsm.json
 ln -s ../ctl ok/extra/tools/link-to-ctl                   # a tool that is a link to an executable
+desc link-to-ctl ok/extra/tools/link-to-ctl.json
 
 # --- bad: layout (rule 5) ---
 bad no-decl         "bad/no-decl/.aos/decl: missing";           rm bad/no-decl/.aos/decl
@@ -80,4 +85,13 @@ bad state-empty     "bad/state-empty/state: empty";             : > bad/state-em
 bad tool-not-x      "bad/tool-not-x/tools/echo: not executable"; chmod -x bad/tool-not-x/tools/echo
 bad tool-no-entry   "bad/tool-no-entry/tools/fold: a folder with no entry (.aos/.exec or .exec)"
 rm bad/tool-no-entry/tools/fold/.aos/.exec
-bad tool-broken     "bad/tool-broken/tools/gone: a broken link"; ln -s nowhere bad/tool-broken/tools/gone
+bad tool-broken     "bad/tool-broken/tools/gone: a broken link"; ln -s nowhere bad/tool-broken/tools/gone; desc gone bad/tool-broken/tools/gone.json
+bad tool-no-desc    "bad/tool-no-desc/tools/echo.json: missing"; rm bad/tool-no-desc/tools/echo.json
+bad tool-desc-name  'bad/tool-desc-name/tools/echo.json: "name" is "fold", want "echo" (the file name)'
+desc fold bad/tool-desc-name/tools/echo.json
+bad tool-bad-schema "bad/tool-bad-schema/tools/echo.json: inputSchema/properties/text/type: "
+printf '{"name": "echo", "description": "x", "inputSchema": {"type": "object", "properties": {"text": {"type": "word"}}}}\n' > bad/tool-bad-schema/tools/echo.json
+bad tool-orphan     "bad/tool-orphan/tools/gone.json: a description without its tool (gone is not there)"
+desc gone bad/tool-orphan/tools/gone.json
+bad tool-bad-name   "bad/tool-bad-name/tools/my tool: the name is not 1-64 of A-Z a-z 0-9 _ -"
+cp -a bad/tool-bad-name/tools/echo "bad/tool-bad-name/tools/my tool"; desc "my tool" "bad/tool-bad-name/tools/my tool.json"

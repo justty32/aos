@@ -1,5 +1,6 @@
-#!/bin/sh
-# slow: tool - sleeps SECONDS (default 2) and says so; the slow one, for trying interruptions.
-s=${1:-2}
-sleep "$s"
-echo "slept $s"
+#!/usr/bin/env python3
+# slow: tool -- sleeps "seconds" (default 2) and says so; the slow one, for trying interruptions (arguments: one JSON object as argv[1]; schema in slow.json).
+import json, sys, time
+s = json.loads(sys.argv[1]).get("seconds", 2)
+time.sleep(s)
+print(f"slept {s:g}")

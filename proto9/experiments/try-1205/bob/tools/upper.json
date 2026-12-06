@@ -1,0 +1,10 @@
+{
+  "name": "upper",
+  "description": "Prints the given text in upper case.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {"text": {"type": "string", "description": "the text to turn into upper case"}},
+    "required": ["text"],
+    "additionalProperties": false
+  }
+}

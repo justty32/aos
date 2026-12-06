@@ -1,0 +1,10 @@
+{
+  "name": "echo",
+  "description": "Prints the given text back unchanged.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {"text": {"type": "string", "description": "the text to print back"}},
+    "required": ["text"],
+    "additionalProperties": false
+  }
+}

@@ -98,6 +98,8 @@ $ bob/ctl state (idle)
   -> 0
 $ llm kernel ledger: 2 requests from bob's llm-ask
   -> 0
+$ llm-ask offered bob's 2 tools (what tool-ls listed) with each request
+  -> 0
 $ bob/say 'What time is it? Use the now tool.' (returns at once; prints a receipt id)
   -> 0
 $ 0.3 s later bob/ctl state says think (the fake brain waits 0.5 s)
@@ -143,10 +145,14 @@ $ (a) carl/ask 'plain' with cells/mark after think
   -> 0
 $ (a) mark wrote its line to the log and the walk went through it
   -> 0
-$ (c) carl/ask 'use bob hello from carl' (tools/bob is a link to the running bob: call it = ask it)
-  answer to: use bob hello from carl ; tools said: FAKE OK (llm kernel in fake mode; no model was called)
+$ (c) carl/ask 'use bob {"text": "hello from carl"}' (tools/bob is a link to the running bob plus bob.json: call it = ask it)
+  answer to: use bob {"text": "hello from carl"} ; tools said: FAKE OK (llm kernel in fake mode; no model was called)
   -> 0
 $ (c) bob's answer came back as carl's tool output
+  -> 0
+$ carl/ask 'use nodesc {}' (a tool without nodesc.json does not fit the tool interface: no such tool, not run)
+  -> 0
+$ carl/ask 'use slow {"seconds": "x"}' (args do not fit slow.json's inputSchema: exit 2, not run)
   -> 0
 $ interjection: said while the tool ran, it is in the conversation before the next answer
   -> 0
@@ -231,10 +237,10 @@ $ root folder is gone
   -> 1
 $ root kernel and llm kernel processes are gone
   -> 0
-$ no aos-156058-* cgroup left
+$ no aos-360632-* cgroup left
   -> 0
 $ try ls (not up)
   try: not up at root
   -> 1
 
-== 81 as wanted, 0 not
+== 84 as wanted, 0 not
