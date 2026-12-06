@@ -113,7 +113,7 @@ py/
 
 ## 從舊實驗搬了什麼
 
-- **kernel-first-1204**：`aos-kernel`、`aos-kclient`、`aos-call` 三支原樣抄過來（12-05 深夜 `aos-kernel` 加了 obey、`aos-kclient` 只改用法說明；12-05 傍晚沒有可寫 cgroup 時的 kill 改了〔「拿不準」第 8 條〕，`aos-kernel` 拆成兩檔：`aos-kernel` 與 `aos_kernel_lib.py`）。cgroup 圈法、pidfd、`procs_ctl` 的退出碼（0／1／2／125）都照舊，細節看那邊的 README。
+- **kernel-first-1204**：`aos-kernel`、`aos-kclient`、`aos-call` 三支原樣抄過來（12-05 深夜 `aos-kernel` 加了 obey、`aos-kclient` 只改用法說明；12-05 傍晚沒有可寫 cgroup 時的 kill 改了〔「拿不準」第 8 條〕，`aos-kernel` 拆成兩檔：`aos-kernel` 與 `aos_kernel_lib.py`；12-06 晚改兩行給四合一 agent〔線 quad-1-1206，`experiments/quad-1206/`〕：夾裡的活行程是起我的上一層也照起、收攤時不刪不是我擺的 `.aos/proc`）。cgroup 圈法、pidfd、`procs_ctl` 的退出碼（0／1／2／125）都照舊，細節看那邊的 README。
 - **agent-first-1204**：`lib/agent.py`、`inbox.py`、`msgs.py`、`place.py` 併成一支 `agent`；`client.py` → `agent-client`；`fake_llm.py` → `fake-llm`；`alice/` 的 tools 與 prompts。
   - 精簡掉的：三道題的開關（`--q1`～`--q3`）只留各題的 a；`aos-here`（依 cwd 找）、`--use-link`；prompts 存檔那種（q2=b）；fake-llm 的 `what tools`、`how many`；不經 kernel、自己擺夾那條路（見「拿不準」第 1 條）。
 - 沒有 import 實驗夾；`tests/run.sh` 直接執行 `../experiments/iface-modules-1205/iface/` 的介面檔來量（12-05 晚以前借那裡的 `fits`）。

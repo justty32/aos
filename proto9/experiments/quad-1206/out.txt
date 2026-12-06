@@ -1,0 +1,180 @@
+# 0. start: a plain kernel K0 (py/aos-kernel), then K0/exec defs/quad -> P = K0/procs/quad
+$ find K0/procs/quad
+  srwxr-xr-x .agent.sock
+  drwxr-xr-x .aos
+  lrwxrwxrwx .aos/decl -> defs/quad/.aos/decl
+  lrwxrwxrwx .aos/.exec -> ../ask
+  drwxr-xr-x .aos/kernel
+  -rwxr-xr-x .aos/kernel/exec
+  lrwxrwxrwx .aos/proc -> /proc/<PID>
+  lrwxrwxrwx ask -> py/agent-client
+  lrwxrwxrwx ctl -> py/agent-client
+  -r-xr-xr-x exec
+  lrwxrwxrwx llm -> defs/quad/llm
+  -r--r--r-- ns
+  drwxr-xr-x procs
+  -r-xr-xr-x procs_ctl
+  lrwxrwxrwx prompts -> py/agent-client
+  lrwxrwxrwx say -> py/agent-client
+  srwxr-xr-x .sock
+  -rw-r--r-- state
+  lrwxrwxrwx tools -> defs/quad/tools
+$ cat K0/procs/quad/state
+  aos_name: quad
+  aos_pid: <PID>
+  stage: idle
+  queue: 0
+  -> 0
+$ cat K0/procs/quad/.aos/kernel/exec
+  #!/bin/sh
+  exec K0/procs/quad/exec "$@"
+  -> 0
+(quad-agent PID and its kernel's PID are known; the kernel's parent is the agent: yes)
+
+# 1. measure P: it fits every interface of cut 1 at once
+$ ICK experiments/iface-way2-1206/agent-running K0/procs/quad
+  -> 0
+$ ICK experiments/iface-modules-1205/iface/agent-release K0/procs/quad
+  -> 0
+$ ICK experiments/iface-modules-1205/iface/proc-release K0/procs/quad
+  -> 0
+$ ICK experiments/iface-modules-1205/iface/kernel-release K0/procs/quad
+  -> 0
+$ ICK experiments/iface-modules-1205/iface/kernel-ns K0/procs/quad
+  -> 0
+$ ICK iface/kernel-13 K0/procs/quad
+  -> 0
+$ ICK iface/quad-running K0/procs/quad
+  -> 0
+-- contrast: a plain agent (alice), a plain kernel (K0), the source folder defs/quad
+$ ICK iface/quad-running K0/procs/alice
+  K0/procs/alice does not fit kernel-release (exit 1)
+    K0/procs/alice/exec: missing
+    K0/procs/alice/procs: missing
+    K0/procs/alice/procs_ctl: missing
+    K0/procs/alice: does not fit experiments/iface-modules-1205/iface/kernel-release (exit 1)
+  K0/procs/alice does not fit kernel-ns (exit 1)
+    K0/procs/alice/exec: missing
+    K0/procs/alice/ns: missing
+    K0/procs/alice/procs: missing
+    K0/procs/alice/procs_ctl: missing
+    K0/procs/alice: does not fit experiments/iface-modules-1205/iface/kernel-ns (exit 1)
+  K0/procs/alice does not fit kernel-13 (exit 1)
+    K0/procs/alice/.aos/kernel: missing
+  K0/procs/alice: does not fit iface/quad-running/.aos/.iface (exit 1)
+  -> 1
+$ ICK iface/kernel-13 K0
+  K0/.aos/kernel: missing
+  -> 1
+$ ICK experiments/iface-modules-1205/iface/kernel-release K0
+  -> 0
+$ ICK iface/kernel-13 defs/quad
+  defs/quad/.aos/kernel: missing
+  -> 1
+$ ICK experiments/iface-modules-1205/iface/agent-src-demo defs/quad
+  -> 0
+
+# 2. the agent side works as py/agent does (fake model, tool through tool-call)
+$ K0/procs/quad/ask use echo {"text": "hi"}
+  answer to: use echo {"text": "hi"} ; tools said: hi
+  -> 0
+$ K0/procs/quad/ctl
+  usage: ctl WORD (known: stop = finish the step in hand, then end (exit 0))
+  -> 2
+
+# 3. the kernel side: start things in P, look, kill
+$ ls K0/procs/quad/procs
+  alice
+  sleep
+  -> 0
+$ ICK experiments/iface-modules-1205/iface/proc-demo K0/procs/quad/procs/sleep
+  -> 0
+$ ICK experiments/iface-way2-1206/agent-running K0/procs/quad/procs/alice
+  -> 0
+$ K0/procs/quad/procs/alice/ask use upper {"text": "inner"}
+  answer to: use upper {"text": "inner"} ; tools said: INNER
+  -> 0
+$ K0/procs/quad/.aos/kernel/exec true
+  -> 0
+$ K0/procs/quad/.aos/kernel/exec sh -c echo "in P as $AOS_NAME"; exit 3
+  in P as sh
+  -> 3
+$ K0/procs/quad/.aos/kernel/exec --obey=frob true
+  exec: refused, unknown obey word in '--obey=frob' (known: stop kill tree none)
+  -> 125
+$ K0/procs/quad/procs_ctl kill sleep
+  -> 0
+$ test -e K0/procs/quad/procs/sleep
+  -> 1
+$ cat K0/procs/quad/ns
+  -> 0
+-- aos-kernel will not enter the cell of a live proc that is not its parent (P is quad-agent's, not this shell's)
+$ py/aos-kernel K0/procs/quad
+  aos-kernel: K0/procs/quad already holds a live proc (PID <N>); not starting
+  -> 1
+
+# 4. end it from outside: K0/procs_ctl kill quad takes the agent, its kernel and all started in it
+$ K0/procs_ctl kill quad
+  -> 0
+$ test -e K0/procs/quad
+  -> 1
+(quad-agent, its kernel, sleep and alice started in it: 0 of 4 still alive)
+
+# 5. end it from inside: ctl stop -> it stops its kernel (which ends what it started), then ends
+$ K0/procs/quad/ctl stop
+  -> 0
+(K0/procs/quad is gone)
+(quad-agent, its kernel, sleep and alice started in it: 0 of 4 still alive)
+-- quad-agent's log, kernel lines:
+  aos-kernel[<PID>]: up in K0/procs/quad
+  agent[<PID>] <t> kernel up: PID <N>
+  agent[<PID>] <t> stopped (ctl stop)
+
+# 6. the two-line change in py/aos-kernel, alone: a proc that starts aos-kernel on its own folder
+$ bash -c ln -s /proc/$$ "$0/.aos/proc"; "$1" "$0" 2>/dev/null & k=$!
+  for i in $(seq 100); do [ -S "$0/.sock" ] && break; sleep 0.05; done
+  echo "started: $(ls "$0" | tr "\n" " ")"; kill $k; wait $k; echo "kernel exit $?"
+  echo "left: $(ls -A "$0" | tr "\n" " ")| .aos/proc still mine: $([ "$(readlink "$0/.aos/proc")" = /proc/$$ ] && echo yes || echo no)" self py/aos-kernel
+  started: exec ns procs procs_ctl 
+  kernel exit 143
+  left: .aos | .aos/proc still mine: yes
+  -> 0
+
+# 7. fixtures (iface-test)
+$ py/iface-test iface/kernel-13 iface/kernel-13-cases
+  PASS  ok/daemon-like: fits
+  PASS  ok/link: fits
+  PASS  ok/plain: fits
+  PASS  ok/quad-like: fits
+  PASS  bad/exec-broken: does not fit, reason found
+  PASS  bad/exec-is-folder: does not fit, reason found
+  PASS  bad/exec-not-x: does not fit, reason found
+  PASS  bad/kernel-demo-only: does not fit, reason found
+  PASS  bad/kernel-is-file: does not fit, reason found
+  PASS  bad/no-aos: does not fit, reason found
+  PASS  bad/no-exec: does not fit, reason found
+  PASS  bad/no-kernel: does not fit, reason found
+  iface-test: all as wanted: 12 cases (4 ok, 8 bad): 12 pass, 0 fail, 0 cannot tell
+  -> 0
+$ py/iface-test iface/quad-running iface/quad-running-cases
+  PASS  ok/quad-like: fits
+  PASS  ok/with-procs: fits
+  PASS  bad/agent-only: does not fit, reason found
+  PASS  bad/kernel-only: does not fit, reason found
+  PASS  bad/no-exec: does not fit, reason found
+  PASS  bad/no-kernel-entry: does not fit, reason found
+  PASS  bad/no-ns: does not fit, reason found
+  PASS  bad/no-say: does not fit, reason found
+  PASS  bad/no-state: does not fit, reason found
+  PASS  bad/procs-member-not-proc: does not fit, reason found
+  iface-test: all as wanted: 10 cases (2 ok, 8 bad): 10 pass, 0 fail, 0 cannot tell
+  -> 0
+
+# 8. end K0; nothing left
+K0 exit 143
+(the eight PIDs of sections 4 and 5: 0 of 8 still alive)
+$ sh -c ls -d <my cgroup>/aos-<K0 PID>-* 2>/dev/null | wc -l
+  0
+  -> 0
+$ test -e K0
+  -> 1

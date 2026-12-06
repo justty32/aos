@@ -1,0 +1,3 @@
+{
+  "description": "kernel-13：spec 第 13、14 條的 kernel（有 .aos/kernel、入口 .aos/kernel/exec，執行 T/.aos/kernel/exec CMD＝在 T 這個 kernel 起 CMD）。資料夾寫法、只有一個葉子：target 要有 .aos/kernel/exec，而且是能執行的普通檔。不執行它。量得了原始碼夾、跑起來的夾、aos-daemon 的目錄（四合一第 1 刀，12-06）。"
+}

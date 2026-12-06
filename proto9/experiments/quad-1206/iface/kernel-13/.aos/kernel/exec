@@ -1,0 +1,10 @@
+#!/bin/sh
+# kernel-13 的唯一一個檢查程式（規則 1）：T/.aos/kernel/exec 要是能執行的普通檔（連結照著走）；不執行它（執行＝真的起東西）。
+# 依據 spec 第 13、14 條：有 .aos/kernel 就是 kernel，入口 .aos/kernel/exec（「只要你有.aos/kernel，那我們應該可以使用.aos/kernel/exec，讓你做為kernel，去啟用另一個proc。」）。
+# 不查：給 CMD 會不會真的起來、退出碼（要真的起一個才知道）。
+# 用法：exec <T/.aos/kernel/exec>；0＝合，1＝不合（stdout 一行原因）。
+t="$1"
+[ -e "$t" ] || { echo "$t: missing"; exit 1; }
+[ -f "$t" ] || { echo "$t: not a plain file"; exit 1; }
+[ -x "$t" ] || { echo "$t: not executable"; exit 1; }
+exit 0

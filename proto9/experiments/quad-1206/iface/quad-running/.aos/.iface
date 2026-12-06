@@ -1,0 +1,21 @@
+#!/bin/bash
+# quad-running 的入口（規則 4，組合介面）：跑起來的四合一 agent 那一格要同時合 agent-running、proc-release、kernel-release、kernel-ns、kernel-13；逐份叫 iface-check，全 0 才 0。
+# usage: quad-running/.aos/.iface T   (iface-check quad-running T runs this)
+# Exit 0 = T fits all; 1 = at least one does not (stdout: "T does not fit NAME" and that interface's reason lines);
+# 2 = one could not tell, or no $AOS_HOME/tool/iface-check (the schema-check interfaces need $AOS_HOME too).
+# Running this runs the interfaces' checkers: agent-running runs T/ctl (no word) and T/prompts.
+t=${1:?usage: quad-running T}
+here=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)        # .../iface/quad-running
+x=$(cd "$here/../../.." && pwd)                                 # proto9/experiments
+ic=${AOS_HOME:+$AOS_HOME/tool/iface-check}
+[ -n "$ic" ] && [ -x "$ic" ] || { echo "quad-running: need \$AOS_HOME/tool/iface-check" >&2; exit 2; }
+worst=0
+for a in "$x/iface-way2-1206/agent-running" "$x/iface-modules-1205/iface/proc-release" \
+         "$x/iface-modules-1205/iface/kernel-release" "$x/iface-modules-1205/iface/kernel-ns" "$here/../kernel-13"; do
+  out=$("$ic" "$a" "$t" 2>&1 </dev/null); e=$?
+  [ "$e" = 0 ] && continue
+  echo "$t does not fit $(basename "$a") (exit $e)"
+  [ -n "$out" ] && printf '%s\n' "$out" | sed 's/^/  /'
+  if [ "$e" = 1 ]; then [ "$worst" = 0 ] && worst=1; else worst=2; fi
+done
+exit $worst

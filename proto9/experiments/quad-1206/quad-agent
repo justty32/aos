@@ -1,0 +1,262 @@
+#!/usr/bin/env python3
+# quad-agent: py/agent plus a kernel side -- an agent whose running folder is also a kernel (it starts aos-kernel on its own folder as a child) and has .aos/kernel/exec (cut 1 of the quad agent, 12-06).
+"""usage: K/exec S       (S = an agent source folder: .aos/.exec -> this, llm, prompts/, tools/)
+Copied from proto9/py/agent (HEAD 9700431cb); what is new is the kernel side:
+  before placing say, start `aos-kernel P` (proto9/py) as my child, so P also has exec, procs/, procs_ctl, ns
+  (the kernel's .sock is its own; mine is .agent.sock), and P/.aos/kernel/exec (two lines of sh: exec P/exec "$@",
+  spec rules 13, 14). The kernel is a child, not part of my loop: a tool of mine may use P/exec while I wait for it.
+  On my end (ctl stop, SIGTERM): SIGTERM my kernel first (it kills what it started, takes down what it placed),
+  wait for it (5 s, then SIGKILL), then end. Killed from outside: my cgroup takes my kernel and all it started.
+  The kernel did not come up within 5 s: log one line, exit 1.
+A tool call {"name", "args": one JSON object as text} goes through tool-call: run only if the tool fits the tool
+interface and args fit its inputSchema, else the model gets the error (127 no such tool, 2 args do not fit).
+Runs until killed (SIGTERM: exit 143). Started by a kernel only: P = $AOS_SELF, the slot K/procs/<name>.
+P gets: llm, tools, .aos/decl (links to S's, when S has them), prompts (prints the conversation), say, ask, ctl,
+.aos/.exec (-> ../ask), state ("name: value" lines) and .agent.sock (how say/ask/ctl reach me; not interface).
+ctl words: see CTL below; an unknown word = exit 2. stop: finish the step in hand, then exit 0.
+say is placed last: say there = ready. Log lines go to stderr: "agent[PID] <seconds> <event>".
+"""
+import collections, json, os, shlex, signal, socket, subprocess, sys, threading, time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+PY = os.path.realpath(f"{HERE}/../../py")      # proto9/py: the programs this one uses as they are
+CALL, CLIENT, TOOL_CALL = f"{PY}/aos-call", f"{PY}/agent-client", f"{PY}/tool-call"
+KERNEL, KERNEL_WAIT = f"{PY}/aos-kernel", 5.0  # my kernel side, and how long it gets to come up or go down
+TAIL = "/.aos/.exec"                           # the entry I make in my running folder: P + TAIL
+TAILS = (TAIL, "/.exec")                       # where aos-call may have found mine, in its order (user 2026-12-06)
+# entry order: .aosm, then .aos (a folder), then the fixed layout; .aosm is reserved, not read yet
+PID = os.getpid()
+child = None                                   # the tool or llm I am waiting for right now
+CTL = {"stop": "finish the step in hand, then end (exit 0)"}   # the words P/ctl knows; change here
+
+
+def log(msg):
+    print(f"agent[{PID}] {time.monotonic():.3f} {msg}", file=sys.stderr, flush=True)
+
+
+def link(target, path):
+    if os.path.lexists(path):
+        os.unlink(path)
+    os.symlink(target, path)
+
+
+def call(argv, data=None):
+    """run a tool or the llm through aos-call; cwd and env are mine (it counts as part of me)."""
+    global child
+    child = subprocess.Popen([CALL] + argv, stdin=subprocess.PIPE if data is not None else subprocess.DEVNULL,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    out, err = child.communicate(data)
+    code, child = child.returncode, None
+    return out, err, code
+
+
+def kernel_up(P):
+    """start aos-kernel on my own folder; return it once its .sock answers, or None (it is then ended)."""
+    kp = subprocess.Popen([KERNEL, P], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
+    end = time.monotonic() + KERNEL_WAIT
+    while time.monotonic() < end and kp.poll() is None:
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+        try:
+            cwd = os.getcwd()
+            os.chdir(P)                        # relative connect: socket paths stop at 107 bytes
+            s.connect(".sock")
+            return kp
+        except OSError:
+            time.sleep(0.02)
+        finally:
+            os.chdir(cwd)
+            s.close()
+    kernel_down(kp)
+    return None
+
+
+def kernel_down(kp):
+    """SIGTERM my kernel (it kills what it started), wait KERNEL_WAIT s, then SIGKILL."""
+    if kp is None or kp.poll() is not None:
+        return
+    kp.terminate()
+    try:
+        kp.wait(KERNEL_WAIT)
+    except subprocess.TimeoutExpired:
+        kp.kill()
+        kp.wait()
+
+
+def place_kernel_entry(P):
+    """P/.aos/kernel/exec (spec rules 13, 14): hands everything to P/exec; P written in, so a link to it works too."""
+    os.makedirs(f"{P}/.aos/kernel", exist_ok=True)
+    tmp = f"{P}/.aos/kernel/.exec.new"
+    with open(tmp, "w") as f:
+        f.write(f"#!/bin/sh\nexec {shlex.quote(P + '/exec')} \"$@\"\n")
+    os.chmod(tmp, 0o755)
+    os.replace(tmp, f"{P}/.aos/kernel/exec")
+
+
+def args_text(a):
+    """a call's arguments as the JSON text a tool gets (the model's own text is kept as it is)."""
+    return a if isinstance(a, str) else json.dumps({} if a is None else a)
+
+
+class Item:
+    """one thing someone said; conn is the asker's socket (ask) or None (say)."""
+    def __init__(self, text, conn):
+        self.text, self.conn = text, conn
+
+    def answer(self, ok, text):
+        if self.conn:
+            reply(self.conn, {"ok": ok, "text": text})
+
+
+def reply(conn, obj):
+    try:
+        conn.sendall((json.dumps(obj) + "\n").encode())
+    except OSError:
+        pass                                   # the asker went away
+    conn.close()
+
+
+class Agent:
+    def __init__(self, P, name):
+        self.P, self.name, self.stage = P, name, "idle"
+        self.inbox, self.cv = collections.deque(), threading.Condition()
+        self.prompts = []
+        self.stopping, self.held = False, []   # ctl stop: end before the next step; its callers wait for my end
+
+    def state(self, stage=None):               # state: aos_name, aos_pid, then my own lines
+        with self.cv:
+            self.stage = stage or self.stage
+            tmp = f"{self.P}/.state.new"
+            with open(tmp, "w") as f:
+                f.write(f"aos_name: {self.name}\naos_pid: {PID}\nstage: {self.stage}\nqueue: {len(self.inbox)}\n")
+            os.replace(tmp, f"{self.P}/state")
+
+    def mouth(self, s):
+        """answer say / ask / prompts on P/.agent.sock (one JSON line in, one JSON line out)."""
+        while True:
+            conn, _ = s.accept()
+            try:
+                conn.settimeout(2)
+                req = json.loads(conn.makefile("rb").readline())
+                conn.settimeout(None)
+                op, text = req["op"], req.get("text", "")
+            except (OSError, ValueError, KeyError):
+                reply(conn, {"ok": False, "text": "bad request"})
+                continue
+            if op in ("say", "ask"):
+                log(f"heard {op}: {text!r}")
+                with self.cv:
+                    self.inbox.append(Item(text, conn if op == "ask" else None))
+                    self.cv.notify()
+                self.state()                   # queue went up
+                if op == "say":
+                    reply(conn, {"ok": True, "id": req.get("id", "")})
+            elif op == "ctl":                  # one word; ctl stop gets no reply: my exit closes conn = done
+                if text not in CTL:
+                    reply(conn, {"ok": False, "code": 2, "text": (f"ctl: unknown word {text!r}" if text else "usage: ctl WORD")
+                                 + f" (known: {', '.join(f'{w} = {d}' for w, d in CTL.items())})"})
+                    continue
+                log(f"ctl {text}")
+                with self.cv:                  # the only word so far is stop
+                    self.stopping = True
+                    self.held.append(conn)     # kept open: closed when this process ends
+                    self.cv.notify()
+            elif op == "prompts":
+                reply(conn, {"ok": True, "text": "\n".join(f"{i} {m['role']}: {m['text']}" for i, m in enumerate(self.prompts))})
+            else:
+                reply(conn, {"ok": False, "text": f"unknown op {op}"})
+
+    def ask_model(self, llm, tools):
+        """llm(prompts, tools) -> reply, code; not 0 = this round has no answer."""
+        out, err, code = call([llm, "-", tools], json.dumps(self.prompts))
+        if code == 0 and err.strip():                  # e.g. tools left out by tool-ls: say so in my log
+            log(f"llm said: {err.strip()}")
+        if code == 0:
+            try:
+                r = json.loads(out)
+                return {"role": "assistant", "text": r.get("text", ""), "calls": r.get("calls") or []}, 0
+            except (ValueError, AttributeError):
+                code, err = 1, "the reply is not JSON"
+        return {"role": "assistant", "calls": [], "text": f"(no answer: the model failed, exit {code}: {err.strip()})"}, code
+
+    def agent(self, llm, tools):               # 11-06: func agent(llm, prompts, tools):
+        calls, batch, fresh = [], [], False    # tools not done yet; who waits this round; anything unseen?
+        while not self.stopping:               # 11-06: while 1:
+            if calls:                          # 11-06: if has_tool_call: do_tool & break
+                c = calls.pop(0)
+                self.state(f"tool {c['name']}")
+                o, e, code = call([TOOL_CALL, tools, str(c.get("name") or ""), args_text(c.get("args"))])
+                out = (o + e).strip()          # tool-call: 127 no such tool, 2 args do not fit its inputSchema
+                log(f"tool {c['name']} exited {code}")
+                self.prompts.append({"role": "tool", "text": out if code == 0 else f"error: {c['name']} exited {code}: {out}"})
+                fresh = True
+            elif self.inbox:                   # 11-06: elif has_prompt: add_prompt
+                with self.cv:
+                    item = self.inbox.popleft()
+                self.prompts.append({"role": "user", "text": item.text})
+                batch.append(item)
+                fresh = True
+                self.state()
+            elif fresh:                        # ask the model
+                self.state("thinking")
+                r, code = self.ask_model(llm, tools)
+                self.prompts.append(r)
+                calls, fresh = list(r["calls"]), False
+                log(f"llm exited {code}: " + (f"calls {[c['name'] for c in calls]}" if calls else repr(r["text"])))
+                if not calls:                  # a final answer: everyone whose words are in this round gets it
+                    for it in batch:
+                        it.answer(code == 0, r["text"])
+                    batch = []
+            else:
+                self.state("idle")
+                with self.cv:
+                    if not self.inbox and not self.stopping:
+                        self.cv.wait(1.0)      # timeout only so signals get through
+
+
+def main():
+    argv0 = os.path.abspath(sys.argv[0])
+    P = os.environ.get("AOS_SELF")
+    tail = next((t for t in TAILS if argv0.endswith(t)), None)
+    if not tail or not P or os.environ.get("AOS_NAME_PID") != str(PID):
+        sys.exit("agent: start me with K/exec <source folder> (needs the slot a kernel opens: AOS_SELF, AOS_NAME_PID)")
+    S = argv0[:-len(tail)]
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+    a = Agent(P, os.environ.get("AOS_NAME") or os.path.basename(S))
+    kp = None
+    try:
+        pd = f"{S}/prompts"                    # S/prompts = the first messages, one file each: NNNN-ROLE
+        for n in sorted(os.listdir(pd)) if os.path.isdir(pd) else []:
+            if not n.startswith(".") and "-" in n:
+                with open(f"{pd}/{n}") as f:
+                    a.prompts.append({"role": n.split("-", 1)[1], "text": f.read()})
+        for m in ("llm", "tools", ".aos/decl"):
+            if os.path.lexists(f"{S}/{m}"):
+                link(f"{S}/{m}", f"{P}/{m}")
+        os.makedirs(os.path.dirname(P + TAIL), exist_ok=True)
+        link(os.path.relpath(f"{P}/ask", os.path.dirname(P + TAIL)), P + TAIL)
+        a.state("idle")
+        kp = kernel_up(P)                      # the kernel side, before say: say there = all of me is ready
+        if kp is None:
+            log(f"my kernel did not come up in {KERNEL_WAIT:g} s; ending")
+            sys.exit(1)
+        place_kernel_entry(P)
+        log(f"kernel up: PID {kp.pid}")
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        cwd = os.getcwd()
+        os.chdir(P)                            # relative bind: socket paths stop at 107 bytes
+        s.bind(".agent.sock")
+        os.chdir(cwd)
+        s.listen(64)
+        threading.Thread(target=a.mouth, args=(s,), daemon=True).start()
+        for m in ("prompts", "ask", "ctl", "say"):    # say last: from now on others may talk to me
+            link(CLIENT, f"{P}/{m}")
+        log(f"ready: P={P} S={S}")
+        a.agent(f"{P}/llm", f"{P}/tools")
+        log("stopped (ctl stop)")
+    finally:
+        if child is not None:                  # a polite end takes my child with me
+            child.kill()
+        kernel_down(kp)                        # and my kernel, with all it started
+
+
+main()

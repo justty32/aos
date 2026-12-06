@@ -1,0 +1,1 @@
+{"name": "quad", "description": "cut 1 of the quad agent: an agent whose running folder is also a proc and a kernel (exec, procs/, procs_ctl, ns, .aos/kernel/exec)."}

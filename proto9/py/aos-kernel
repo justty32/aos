@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # aos-kernel: the smallest aos kernel -- places exec (required), procs/ and procs_ctl (kill, add) in its folder; the roster holds only live procs, each with its obey.
 """usage: aos-kernel [dir]     (no dir: $AOS_SELF, which counts only if $AOS_NAME_PID is my PID)
-Places .aos/proc (unless a kernel that started me did), exec and procs_ctl (read-only copies of aos-kclient),
+Places .aos/proc (unless a kernel that started me did, or the proc whose folder it is started me), exec and procs_ctl (read-only copies of aos-kclient),
 procs/ (the roster), ns (empty, read-only: procs started here see the world I see) and .sock (how those two
 reach me). Each proc I start gets its own cgroup v2 under mine, so kill takes everything it started.
 No writable cgroup v2 (or $AOS_KERNEL_NO_CGROUP set, a test switch, not passed on): exec still works,
@@ -192,7 +192,7 @@ def stop(*_):
         kill(roster[name])
         gone(name)
     shutil.rmtree(PROCS, ignore_errors=True)
-    for p in ("exec", "procs_ctl", "ns", ".sock", ".aos/proc", ".aos", K):   # cwd is K
+    for p in ("exec", "procs_ctl", "ns", ".sock") + ((".aos/proc",) if other is None else ()) + (".aos", K):   # cwd is K; a .aos/proc I did not place stays
         with suppress(OSError):
             os.rmdir(p) if p in (".aos", K) else os.unlink(p)
     os._exit(143)
@@ -207,7 +207,7 @@ else:
 PROCS, CG = f"{K}/procs", None if os.environ.pop("AOS_KERNEL_NO_CGROUP", "") else my_cgroup()
 os.makedirs(f"{K}/.aos", exist_ok=True)
 other = live_pid(f"{K}/.aos/proc")
-if other not in (None, os.getpid()):
+if other not in (None, os.getpid(), os.getppid()):   # the live proc may be the one that started me (an agent that is also a kernel)
     sys.exit(f"aos-kernel: {K} already holds a live proc (PID {other}); not starting")
 os.makedirs(PROCS, exist_ok=True)
 os.chdir(K)                                    # bind by relative path: unix socket paths stop at 107 bytes

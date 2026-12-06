@@ -1,0 +1,47 @@
+#!/bin/bash
+# quad-running-cases: the iface-test fixture for quad-running -- makes ok/, bad/, why/ in DIR: fake running quad-agent folders, each bad one broken in one place.
+# usage: quad-running-cases DIR   (iface-test quad-running quad-running-cases; needs $AOS_HOME like quad-running itself)
+# The base is iface-way2-1206/fixtures' alice-like folder plus what aos-kernel and quad-agent add (exec, procs/, procs_ctl, ns, .aos/kernel/exec).
+set -e
+D=${1:?usage: quad-running-cases DIR}
+cd "$D"
+mkdir -p ok bad why
+base() {  # base DIR: a fake running quad agent that fits (programs are stubs)
+  local p=$1
+  mkdir -p "$p/.aos/proc" "$p/.aos/kernel" "$p/tools" "$p/procs"
+  : > "$p/.aos/proc/status"                                  # stands for /proc/<PID>: a folder
+  printf '{"name": "fake", "description": "a fixture"}\n' > "$p/.aos/decl"
+  ln -s ../ask "$p/.aos/.exec"
+  for m in ask say llm exec procs_ctl; do printf '#!/bin/sh\necho stub\n' > "$p/$m"; done
+  printf '#!/bin/sh\necho "0 system: hi"\n' > "$p/prompts"
+  printf '#!/bin/sh\n[ -n "$1" ] && exit 0\necho "usage: ctl WORD (known: stop = finish the step in hand, then end (exit 0))" >&2\nexit 2\n' > "$p/ctl"
+  printf 'aos_name: fake\naos_pid: 4242\nstage: idle\nqueue: 0\n' > "$p/state"
+  : > "$p/ns"; chmod 444 "$p/ns"
+  printf '#!/bin/sh\nexec /nowhere/exec "$@"\n' > "$p/.aos/kernel/exec"
+  printf '#!/bin/sh\necho "$1"\n' > "$p/tools/echo"
+  printf '{"name": "echo", "description": "a fixture tool", "inputSchema": {"type": "object"}}\n' > "$p/tools/echo.json"
+  chmod +x "$p"/ask "$p"/say "$p"/llm "$p"/prompts "$p"/ctl "$p"/exec "$p"/procs_ctl "$p"/.aos/kernel/exec "$p"/tools/echo
+}
+bad() { base "bad/$1"; printf '%s\n' "$2" > "why/$1"; }
+
+# --- ok ---
+base ok/quad-like
+base ok/with-procs                                           # a proc on its roster (a cell with .aos/proc)
+mkdir -p ok/with-procs/procs/sleep/.aos/proc
+
+# --- bad: one interface each ---
+bad no-kernel-entry "does not fit kernel-13"
+rm bad/no-kernel-entry/.aos/kernel/exec
+bad no-exec         "does not fit kernel-release";            rm bad/no-exec/exec
+bad no-ns           "does not fit kernel-ns";                 rm bad/no-ns/ns
+bad no-say          "does not fit agent-running";             rm bad/no-say/say
+printf 'bad/no-say/say: missing\n' >> why/no-say
+bad no-state        "does not fit proc-release";              rm bad/no-state/state
+bad agent-only      "does not fit kernel-release"             # plain py/agent's folder: no kernel side
+rm -r bad/agent-only/exec bad/agent-only/procs bad/agent-only/procs_ctl bad/agent-only/ns bad/agent-only/.aos/kernel
+printf 'does not fit kernel-13\n' >> why/agent-only
+bad kernel-only     "does not fit agent-running"              # a plain aos-kernel folder: no agent side
+rm -r bad/kernel-only/ask bad/kernel-only/say bad/kernel-only/ctl bad/kernel-only/prompts bad/kernel-only/llm bad/kernel-only/state bad/kernel-only/tools bad/kernel-only/.aos/decl bad/kernel-only/.aos/.exec
+printf 'does not fit proc-release\n' >> why/kernel-only
+bad procs-member-not-proc "does not fit kernel-release"       # a roster member without .aos/proc
+mkdir -p bad/procs-member-not-proc/procs/stray

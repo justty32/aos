@@ -1,0 +1,39 @@
+#!/bin/bash
+# kernel-13-cases: the iface-test fixture for kernel-13 -- makes ok/, bad/, why/ in DIR: folders with and without a runnable .aos/kernel/exec.
+# usage: kernel-13-cases DIR   (iface-test runs it with an empty temp folder: iface-test kernel-13 kernel-13-cases)
+set -e
+D=${1:?usage: kernel-13-cases DIR}
+cd "$D"
+mkdir -p ok bad why
+entry() {  # entry DIR: a .aos/kernel/exec that would hand CMD to DIR/exec
+  mkdir -p "$1/.aos/kernel"
+  printf '#!/bin/sh\nexec "$(dirname "$0")/../../exec" "$@"\n' > "$1/.aos/kernel/exec"
+  chmod +x "$1/.aos/kernel/exec"
+}
+bad() { mkdir -p "bad/$1"; printf '%s\n' "$2" > "why/$1"; }
+
+# --- ok ---
+entry ok/plain                                                # only the entry
+entry ok/quad-like                                            # what a running quad agent has, among other things
+mkdir -p ok/quad-like/procs; : > ok/quad-like/exec; : > ok/quad-like/procs_ctl; chmod +x ok/quad-like/exec ok/quad-like/procs_ctl
+mkdir -p ok/link/.aos/kernel ok/link/bin                       # a link to a program counts
+printf '#!/bin/sh\n' > ok/link/bin/run; chmod +x ok/link/bin/run
+ln -s ../../bin/run ok/link/.aos/kernel/exec
+mkdir -p ok/daemon-like/.aos/kernel ok/daemon-like/procs      # aos-daemon's dir: ctl is a file to write, no procs_ctl
+printf '#!/bin/sh\n' > ok/daemon-like/.aos/kernel/exec; chmod +x ok/daemon-like/.aos/kernel/exec; : > ok/daemon-like/ctl
+
+# --- bad ---
+bad no-aos          "bad/no-aos/.aos: missing"
+bad no-kernel       "bad/no-kernel/.aos/kernel: missing";        mkdir -p bad/no-kernel/.aos
+bad no-exec         "bad/no-exec/.aos/kernel/exec: missing";     mkdir -p bad/no-exec/.aos/kernel
+bad kernel-is-file  "bad/kernel-is-file/.aos/kernel: is a file, want a folder"
+mkdir -p bad/kernel-is-file/.aos; : > bad/kernel-is-file/.aos/kernel
+bad exec-not-x      "bad/exec-not-x/.aos/kernel/exec: not executable"
+entry bad/exec-not-x; chmod -x bad/exec-not-x/.aos/kernel/exec
+bad exec-is-folder  "bad/exec-is-folder/.aos/kernel/exec: is a folder, want a file"
+mkdir -p bad/exec-is-folder/.aos/kernel/exec
+bad exec-broken     "bad/exec-broken/.aos/kernel/exec: missing"
+mkdir -p bad/exec-broken/.aos/kernel; ln -s ../../nowhere bad/exec-broken/.aos/kernel/exec
+bad kernel-demo-only "bad/kernel-demo-only/.aos/kernel: missing"   # the other kernel layout (exec, procs/, procs_ctl) without .aos/kernel
+mkdir -p bad/kernel-demo-only/procs bad/kernel-demo-only/.aos; : > bad/kernel-demo-only/exec; : > bad/kernel-demo-only/procs_ctl
+chmod +x bad/kernel-demo-only/exec bad/kernel-demo-only/procs_ctl
