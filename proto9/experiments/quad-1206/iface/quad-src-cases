@@ -1,0 +1,32 @@
+#!/bin/bash
+# quad-src-cases: the iface-test fixture for quad-src -- makes ok/, bad/, why/ in DIR: ok = links to this experiment's real definitions (their NAME.json sits next to them), bad = made-up folders broken in one place, and py/alice.
+# usage: quad-src-cases DIR   (iface-test quad-src quad-src-cases; needs $AOS_HOME like quad-src itself)
+# A bad case made here cannot have its NAME.json next to it (every name in bad/ is a case), so all of them also
+# miss the tool part; each why/ file names the one more thing it is there for.
+set -e
+D=${1:?usage: quad-src-cases DIR}
+here=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)        # experiments/quad-1206
+cd "$D"
+mkdir -p ok bad why
+for d in quad boss worker helper; do ln -s "$here/defs/$d" "ok/$d"; done
+base() {  # base DIR: a made-up quad definition that fits but for its missing DIR.json
+  local p=$1
+  mkdir -p "$p/.aos/kernel" "$p/prompts" "$p/tools"
+  printf '#!/bin/sh\necho stub\n' > "$p/.aos/.exec"
+  printf '#!/bin/sh\necho stub\n' > "$p/.aos/kernel/exec"
+  printf '#!/bin/sh\necho "{}"\n' > "$p/llm"
+  printf '{"name": "fake", "description": "a fixture"}\n' > "$p/.aos/decl"
+  printf 'You are a fixture.' > "$p/prompts/0000-system"
+  printf '#!/bin/sh\necho "$1"\n' > "$p/tools/echo"
+  printf '{"name": "echo", "description": "a fixture tool", "inputSchema": {"type": "object"}}\n' > "$p/tools/echo.json"
+  chmod +x "$p/.aos/.exec" "$p/.aos/kernel/exec" "$p/llm" "$p/tools/echo"
+}
+bad() { base "bad/$1"; printf 'does not fit tool\n%s\n' "$2" > "why/$1"; }
+
+bad no-json            "no-json.json: missing"
+bad entry-not-x        "does not fit agent-src-demo";         chmod -x bad/entry-not-x/.aos/.exec
+bad no-llm             "does not fit agent-src-demo";         rm bad/no-llm/llm
+bad no-kernel-entry    "does not fit kernel-13";              rm bad/no-kernel-entry/.aos/kernel/exec
+bad tool-without-json  "does not fit tools";                  rm bad/tool-without-json/tools/echo.json
+ln -s "$here/../../py/alice" bad/alice                       # a plain py/agent definition: no alice.json, no kernel entry
+printf 'does not fit tool\ndoes not fit kernel-13\n' > why/alice

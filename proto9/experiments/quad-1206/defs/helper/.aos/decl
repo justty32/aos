@@ -1,0 +1,1 @@
+{"name": "helper", "description": "a quad agent meant to be called as a tool: called once, it starts in its caller's kernel side, answers and is gone."}

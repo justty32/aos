@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# quad-tools: the tools a quad agent uses as a kernel for others -- spawn, ps, stop, kill, run (one program; the name it is called by says which; its arguments are one JSON object in argv[1]).
+# quad-tools: the tools a quad agent uses as a kernel for others -- spawn, ps, stop, kill, run; and nap, a tool that takes time, for tries (one program; the name it is called by says which; its arguments are one JSON object in argv[1]).
 """usage (as a tool: TOOLS/NAME '{"...": ...}'; NAME.json next to it has the inputSchema, tool-call checks it first):
   spawn {"def", "name"}   start an agent in my kernel side, resident, under that name; returns once its say is
                           there. def: a folder name next to my own source folder ($QUAD_SRC/..), or an absolute
@@ -10,6 +10,7 @@
   run {"argv", "name"?}   start a plain program in my kernel side (name: default the program's file name);
                           returns once it is on my roster, or at once if it already ended. A shell for the
                           model: try it with the fake model only.
+  nap {"s"}               wait s seconds, print "napped S s" (a tool that takes time; needs no kernel side)
 Who "my" is: $AOS_SELF, the running folder of the agent calling me (a tool runs with its agent's environment);
 it must have a kernel side ($AOS_SELF/exec, procs/), else 125. The cell's name is set with a link
 $AOS_SELF/.spawn/NAME -> the target (a kernel names a cell after the target's file name); what the started one
@@ -168,7 +169,12 @@ def run(a):
         print(f"started {name} (PID {pid}): {cell(P, name)}")
 
 
-TOOLS = {"spawn": spawn, "ps": ps, "stop": stop, "kill": kill, "run": run}
+def nap(a):
+    time.sleep(float(a["s"]))
+    print(f"napped {a['s']:g} s")
+
+
+TOOLS = {"nap": nap, "spawn": spawn, "ps": ps, "stop": stop, "kill": kill, "run": run}
 
 
 def main():

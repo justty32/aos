@@ -1,0 +1,27 @@
+#!/bin/bash
+# quad-src 的入口（規則 4，組合介面）：四合一的原始碼夾 S 要同時合 agent-src-demo、tool（S 的真身旁邊要有 S.json）、kernel-13，而且 S/tools 合 tools；逐份叫 iface-check，全 0 才 0。
+# usage: quad-src/.aos/.iface T   (iface-check quad-src T runs this)
+# Exit 0 = T fits all; 1 = at least one does not (stdout: "T does not fit NAME" and that interface's reason lines);
+# 2 = one could not tell, or no $AOS_HOME (iface-check and aos's tool, tools interfaces are found there).
+# Runs nothing of T: every interface here only looks at the layout and T.json (safe on a folder you do not know).
+# tool is measured on T resolved (readlink -f): a definition's description sits next to the folder itself, so a
+# link to the definition (e.g. an iface-test case) is measured with the folder's own T.json.
+t=${1:?usage: quad-src T}
+here=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)        # .../iface/quad-src
+x=$(cd "$here/../../.." && pwd)                                 # proto9/experiments
+ic=${AOS_HOME:+$AOS_HOME/tool/iface-check}
+[ -n "$ic" ] && [ -x "$ic" ] || { echo "quad-src: need \$AOS_HOME/tool/iface-check" >&2; exit 2; }
+worst=0
+one() {  # one NAME INTERFACE TARGET
+  local out e
+  out=$("$ic" "$2" "$3" 2>&1 </dev/null); e=$?
+  [ "$e" = 0 ] && return
+  echo "$t does not fit $1 (exit $e)"
+  [ -n "$out" ] && printf '%s\n' "$out" | sed 's/^/  /'
+  if [ "$e" = 1 ]; then [ "$worst" = 0 ] && worst=1; else worst=2; fi
+}
+one agent-src-demo "$x/iface-modules-1205/iface/agent-src-demo" "$t"
+one tool "$AOS_HOME/iface/tool" "$(readlink -f "$t")"
+one kernel-13 "$here/../kernel-13" "$t"
+one tools "$AOS_HOME/iface/tools" "$t/tools"
+exit $worst

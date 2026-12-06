@@ -1,0 +1,18 @@
+{
+  "name": "boss",
+  "description": "Ask a fresh boss (a quad agent that can start, list, stop and kill others in its own kernel side) one question; it answers and is gone.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "text": {
+        "type": "string",
+        "minLength": 1,
+        "description": "what to ask"
+      }
+    },
+    "required": [
+      "text"
+    ],
+    "additionalProperties": false
+  }
+}

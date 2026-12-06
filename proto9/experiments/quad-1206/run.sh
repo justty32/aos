@@ -1,5 +1,5 @@
 #!/bin/bash
-# run.sh: the quad agent, cuts 1-2 -- start quad-agent (agent + proc + kernel) in a scratch kernel, measure it, use its kernel side, end it both ways; then a boss that manages agents and programs with its tools (spawn, ps, stop, kill, run; nested, adopted); the fixtures. usage: ./run.sh > out.txt 2>&1
+# run.sh: the quad agent, cuts 1-3 -- start quad-agent (agent + proc + kernel) in a scratch kernel, measure it, use its kernel side, end it both ways; then a boss that manages agents and programs with its tools (spawn, ps, stop, kill, run; nested, adopted); definitions called as tools (short-lived) and as kernel recipes; the fixtures. usage: ./run.sh > out.txt 2>&1
 cd "$(dirname "$0")" || exit 2
 [ -n "$RUN_SH_CAPPED" ] || RUN_SH_CAPPED=1 exec timeout -k 10 400 "$0" "$@"   # the whole run is capped: nothing here may hang
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
@@ -14,7 +14,7 @@ K=$W/K0; BG=(); NOTE=()                          # BG: PIDs this script started;
 stop() { for p in "${BG[@]}"; do kill "$p" 2>/dev/null; done; wait 2>/dev/null; }
 trap stop EXIT
 trap 'echo "run.sh: stopped by a signal (the 400 s cap?)"; exit 124' TERM
-short() { sed "s|$W/||g; s|$ME/||g; s|$PY/|py/|g; s|$X/|experiments/|g; s|/proc/[0-9][0-9]*|/proc/<PID>|g; s|aos_pid: [0-9]*|aos_pid: <PID>|; s|PID [0-9][0-9]*|PID <N>|g; s|agent\[[0-9]*\] [0-9.]*|agent[<PID>] <t>|; s|/sys/fs/cgroup[^ ]*/aos-[0-9]*-|<my cgroup>/aos-<K0 PID>-|g; s|aos-kernel\[[0-9]*\]|aos-kernel[<PID>]|g; s|\"pid\": [0-9]*|\"pid\": <N>|g"; }
+short() { sed "s|$W/||g; s|$ME/||g; s|$PY/|py/|g; s|$X/|experiments/|g; s|/proc/[0-9][0-9]*|/proc/<PID>|g; s|aos_pid: [0-9]*|aos_pid: <PID>|; s|PID [0-9][0-9]*|PID <N>|g; s|agent\[[0-9]*\] [0-9.]*|agent[<PID>] <t>|; s|/sys/fs/cgroup[^ ]*/aos-[0-9]*-|<my cgroup>/aos-<K0 PID>-|g; s|aos-kernel\[[0-9]*\]|aos-kernel[<PID>]|g; s|\"pid\": [0-9]*|\"pid\": <N>|g; s|QUAD_DEADLINE=[0-9]\{6,\}[0-9.]*|QUAD_DEADLINE=<now + 1.5 s>|"; }
 run() {  # run <command...>: print it, its output, its exit
   local out e
   out=$(timeout -k 5 60 "$@" 2>&1); e=$?          # each command capped at 60 s (a call that waits on another can hang)
@@ -24,6 +24,7 @@ run() {  # run <command...>: print it, its output, its exit
 }
 upto() { for i in $(seq 100); do eval "$1" && return 0; sleep 0.05; done; echo "(timed out waiting for: $1)"; return 1; }
 alive() { local n=0 p; for p in "$@"; do [ -d "/proc/$p" ] && ! grep -q '^State:.*Z' "/proc/$p/status" 2>/dev/null && n=$((n+1)); done; echo "$n of $# still alive"; }
+kernel_of() { local c; for c in $(cat /proc/$1/task/$1/children 2>/dev/null); do grep -q aos-kernel /proc/$c/cmdline 2>/dev/null && echo "$c"; done; }
 pidof_cell() { readlink "$1/.aos/proc" | sed 's|/proc/||'; }
 kpid() { sed -n 's/.*kernel up: PID \([0-9]*\).*/\1/p' "$1" | tail -1; }
 ICK=$PY/iface-check
@@ -107,6 +108,7 @@ run bash -c 'ln -s /proc/$$ "$0/.aos/proc"; "$1" "$0" 2>/dev/null & k=$!
 echo; echo "# 7. fixtures (iface-test)"
 run "$PY/iface-test" iface/kernel-13 iface/kernel-13-cases
 run "$PY/iface-test" iface/quad-running iface/quad-running-cases
+run "$PY/iface-test" iface/quad-src iface/quad-src-cases
 
 
 echo; echo "# 8. a: boss, a quad agent that manages agents with its tools (spawn, ps, stop, kill) -- all through its own kernel side"
@@ -203,7 +205,78 @@ R=$X/aos-boot-1130/root
 run "$ICK" iface/kernel-13 "$R"
 run "$ICK" "$M/kernel-demo" "$R"
 
-echo; echo "# 13. end K0; nothing left"
+echo; echo "# 13. b: boss calls a definition (defs/helper) as a tool -- a short-lived helper starts in boss's own kernel side, answers, is gone"
+"$K/exec" "$ME/defs/boss" 2>"$W/boss2.log" & BG+=("$!")
+upto '[ -e "$B/say" ]'
+echo "(boss's tools the model is shown: $(names "$B/tools"))"
+run "$B/ask" 'use helper {"text": "hi"}'
+run ls "$B/procs"
+echo "-- slowed down (the helper naps 2 s): while it runs it is boss/procs/helper and fits agent-running and quad-running"
+"$B/ask" 'use helper {"text": "use nap {\"s\": 2}"}' > "$W/b-slow.out" 2>&1 & SA=$!; BG+=("$SA")
+upto '[ -e "$B/procs/helper/say" ]'
+HP=$(pidof_cell "$B/procs/helper"); HK=$(kernel_of "$HP"); NOTE+=("$HP" "$HK")
+run "$ICK" "$AR" "$B/procs/helper"
+run "$ICK" iface/quad-running "$B/procs/helper"
+wait "$SA"; echo "\$ $B/ask 'use helper {\"text\": \"use nap {\\\"s\\\": 2}\"}'   (in the background) -> $?" | short
+short < "$W/b-slow.out" | sed 's/^/  /'
+run test -e "$B/procs/helper"
+echo "(the helper and its kernel: $(alive "$HP" "$HK"))"
+echo "-- arguments that do not fit helper.json: tool-call refuses, the helper is not started"
+run "$B/ask" 'use helper {"txt": "hi"}'
+echo "-- called by one that is not a kernel (a tool of alice runs with alice's environment), by nobody, with no JSON"
+run env AOS_SELF="$K/procs/alice" "$ME/defs/helper/.aos/.exec" '{"text": "hi"}'
+run env -u AOS_SELF "$ME/defs/helper/.aos/.exec" '{"text": "hi"}'
+run env AOS_SELF="$B" "$ME/defs/helper/.aos/.exec" hi
+echo "-- depth (limit 3): called by an agent at depth 3 -> refused before anything starts; at depth 2 -> starts at depth 3, answers"
+run env AOS_SELF="$B" QUAD_DEPTH=3 "$ME/defs/helper/.aos/.exec" '{"text": "hi"}'
+run env AOS_SELF="$B" QUAD_DEPTH=2 "$ME/defs/helper/.aos/.exec" '{"text": "from depth 2"}'
+echo "-- deadline: already past -> 124 at once; 1.5 s away while the helper naps 5 s -> 124 in time, nothing left in boss"
+run env AOS_SELF="$B" QUAD_DEADLINE=1 "$ME/defs/helper/.aos/.exec" '{"text": "hi"}'
+T0=$(date +%s.%N)
+run env AOS_SELF="$B" QUAD_DEADLINE="$(python3 -c 'import time; print(time.time() + 1.5)')" "$ME/defs/helper/.aos/.exec" '{"text": "use nap {\"s\": 5}"}'
+echo "(it took under 4 s: $(python3 -c "import time; print('yes' if time.time() - $T0 < 4 else 'NO')"))"
+upto '[ -z "$(ls "$B/procs")" ]'
+run ls "$B/procs"
+echo "-- boss is told to stop while a helper runs: stop waits for the step in hand (the helper), then all of it is gone"
+"$B/ask" 'use helper {"text": "use nap {\"s\": 2}"}' > "$W/b-stop.out" 2>&1 & SA=$!; BG+=("$SA")
+upto '[ -e "$B/procs/helper/say" ]'
+HP=$(pidof_cell "$B/procs/helper"); HK=$(kernel_of "$HP"); BP=$(pidof_cell "$B"); BK=$(kpid "$W/boss2.log"); NOTE+=("$HP" "$HK" "$BP" "$BK")
+run "$B/ctl" stop
+wait "$SA"; echo "(the ask that was in hand: exit $?, $(short < "$W/b-stop.out"))"
+echo "(boss, its kernel, the helper, its kernel: $(alive "$BP" "$BK" "$HP" "$HK"))"
+run test -e "$B"
+
+echo; echo "# 14. h: one source folder, both a tool and a kernel recipe (defs/quad, and the other definitions)"
+run "$ICK" iface/kernel-13 "$ME/defs/quad"
+run "$ICK" "$AOS_HOME/iface/tool" "$ME/defs/quad"
+run "$ICK" "$AOS_HOME/iface/tools" "$ME/defs"
+for d in quad boss worker helper; do run "$ICK" iface/quad-src "$ME/defs/$d"; done
+run "$ICK" iface/quad-src "$PY/alice"
+echo "-- as a tool, through tool-call with defs/ as the tools folder; the caller is K0 (any kernel can host it)"
+run env AOS_SELF="$K" "$PY/tool-call" "$ME/defs" quad '{"text": "hi from a tool call"}'
+run ls "$K/procs"
+echo "-- as a kernel recipe: start one quad for a while, run CMD in its kernel side, end it all"
+mkdir -p "$W/tmp"
+run env TMPDIR="$W/tmp" "$ME/defs/quad/.aos/kernel/exec" sh -c 'echo "I am $AOS_NAME, in the kernel side of $(basename "$(dirname "$(dirname "$AOS_SELF")")")"
+  p=$PPID; for i in 1 2 3; do echo $p >> "$0"; p=$(awk "/^PPid/{print \$2}" /proc/$p/status); done; exit 3' "$W/recipe.pids"
+echo "(the quad's kernel, the quad agent, the recipe's own kernel: $(alive $(cat "$W/recipe.pids")))"; NOTE+=($(cat "$W/recipe.pids"))
+run ls -A "$W/tmp"
+run env TMPDIR="$W/tmp" "$ME/defs/quad/.aos/kernel/exec" true
+run env TMPDIR="$W/tmp" "$ME/defs/quad/.aos/kernel/exec" no-such-program-1206
+run "$ME/defs/quad/.aos/kernel/exec"
+run ls -A "$W/tmp"
+
+echo; echo "# 15. a tool past its time: K1, a second root kernel with QUAD_TOOL_TIMEOUT=2 in its environment"
+QUAD_TOOL_TIMEOUT=2 "$PY/aos-kernel" "$W/K1" 2>"$W/K1.log" & K1P=$!; BG+=("$K1P")
+upto '[ -e "$W/K1/exec" ]'
+"$W/K1/exec" "$ME/defs/helper" 2>"$W/h1.log" & BG+=("$!")
+upto '[ -e "$W/K1/procs/helper/say" ]'
+H1=$(pidof_cell "$W/K1/procs/helper"); NOTE+=("$H1" "$(kpid "$W/h1.log")")
+run "$W/K1/procs/helper/ask" 'use nap {"s": 5}'
+run "$W/K1/procs/helper/ask" 'still there?'
+kill -TERM "$K1P"; wait "$K1P" 2>/dev/null; echo "K1 exit $?"
+
+echo; echo "# 16. end K0; nothing left"
 CG=$(sed -n 's/^0:://p' /proc/$K0P/cgroup)
 kill -TERM "$K0P"; wait "$K0P" 2>/dev/null; echo "K0 exit $?"
 echo "(every PID noted above: $(alive "${NOTE[@]}"))"

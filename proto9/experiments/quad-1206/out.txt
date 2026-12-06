@@ -73,8 +73,7 @@ $ py/iface-check iface/kernel-13 K0
 $ py/iface-check experiments/iface-modules-1205/iface/kernel-release K0
   -> 0
 $ py/iface-check iface/kernel-13 defs/quad
-  defs/quad/.aos/kernel: missing
-  -> 1
+  -> 0
 $ py/iface-check experiments/iface-modules-1205/iface/agent-src-demo defs/quad
   -> 0
 
@@ -174,9 +173,22 @@ $ py/iface-test iface/quad-running iface/quad-running-cases
   PASS  bad/procs-member-not-proc: does not fit, reason found
   iface-test: all as wanted: 11 cases (3 ok, 8 bad): 11 pass, 0 fail, 0 cannot tell
   -> 0
+$ py/iface-test iface/quad-src iface/quad-src-cases
+  PASS  ok/boss: fits
+  PASS  ok/helper: fits
+  PASS  ok/quad: fits
+  PASS  ok/worker: fits
+  PASS  bad/alice: does not fit, reason found
+  PASS  bad/entry-not-x: does not fit, reason found
+  PASS  bad/no-json: does not fit, reason found
+  PASS  bad/no-kernel-entry: does not fit, reason found
+  PASS  bad/no-llm: does not fit, reason found
+  PASS  bad/tool-without-json: does not fit, reason found
+  iface-test: all as wanted: 10 cases (4 ok, 6 bad): 10 pass, 0 fail, 0 cannot tell
+  -> 0
 
 # 8. a: boss, a quad agent that manages agents with its tools (spawn, ps, stop, kill) -- all through its own kernel side
-(boss's tools the model is shown: echo kill ps run spawn stop)
+(boss's tools the model is shown: echo helper kill ps run spawn stop)
 $ py/iface-check home/iface/tools K0/procs/boss/tools
   -> 0
 $ K0/procs/boss/ask use spawn {"def": "worker", "name": "w1"}
@@ -339,9 +351,129 @@ $ py/iface-check experiments/iface-modules-1205/iface/kernel-demo experiments/ao
   experiments/aos-boot-1130/root: does not fit experiments/iface-modules-1205/iface/kernel-demo (exit 1)
   -> 1
 
-# 13. end K0; nothing left
+# 13. b: boss calls a definition (defs/helper) as a tool -- a short-lived helper starts in boss's own kernel side, answers, is gone
+(boss's tools the model is shown: echo helper kill ps run spawn stop)
+$ K0/procs/boss/ask use helper {"text": "hi"}
+  answer to: use helper {"text": "hi"} ; tools said: answer to: hi
+  -> 0
+$ ls K0/procs/boss/procs
+  -> 0
+-- slowed down (the helper naps 2 s): while it runs it is boss/procs/helper and fits agent-running and quad-running
+$ py/iface-check experiments/iface-way2-1206/agent-running K0/procs/boss/procs/helper
+  -> 0
+$ py/iface-check iface/quad-running K0/procs/boss/procs/helper
+  -> 0
+$ K0/procs/boss/ask 'use helper {"text": "use nap {\"s\": 2}"}'   (in the background) -> 0
+  answer to: use helper {"text": "use nap {\"s\": 2}"} ; tools said: answer to: use nap {"s": 2} ; tools said: napped 2 s
+$ test -e K0/procs/boss/procs/helper
+  -> 1
+(the helper and its kernel: 0 of 2 still alive)
+-- arguments that do not fit helper.json: tool-call refuses, the helper is not started
+$ K0/procs/boss/ask use helper {"txt": "hi"}
+  answer to: use helper {"txt": "hi"} ; tools said: error: helper exited 2: tool-call: error: ArgumentsBad helper: args: 'text' is a required property; args: Additional properties are not allowed ('txt' was unexpected)
+  -> 0
+-- called by one that is not a kernel (a tool of alice runs with alice's environment), by nobody, with no JSON
+$ env AOS_SELF=K0/procs/alice defs/helper/.aos/.exec {"text": "hi"}
+  quad: error: NoKernel the caller (K0/procs/alice) has no kernel side to start me in (no runnable K0/procs/alice/exec)
+  -> 125
+$ env -u AOS_SELF defs/helper/.aos/.exec {"text": "hi"}
+  quad: error: NoKernel the caller (no $AOS_SELF) has no kernel side to start me in (no runnable $AOS_SELF/exec)
+  -> 125
+$ env AOS_SELF=K0/procs/boss defs/helper/.aos/.exec hi
+  quad: error: ArgumentsBad not JSON (Expecting value: line 1 column 1 (char 0)); want one JSON object with "text"
+  -> 2
+-- depth (limit 3): called by an agent at depth 3 -> refused before anything starts; at depth 2 -> starts at depth 3, answers
+$ env AOS_SELF=K0/procs/boss QUAD_DEPTH=3 defs/helper/.aos/.exec {"text": "hi"}
+  quad: error: DepthLimit depth 4 is past the limit 3; not starting
+  -> 125
+$ env AOS_SELF=K0/procs/boss QUAD_DEPTH=2 defs/helper/.aos/.exec {"text": "from depth 2"}
+  answer to: from depth 2
+  -> 0
+-- deadline: already past -> 124 at once; 1.5 s away while the helper naps 5 s -> 124 in time, nothing left in boss
+$ env AOS_SELF=K0/procs/boss QUAD_DEADLINE=1 defs/helper/.aos/.exec {"text": "hi"}
+  quad: error: Deadline the deadline has passed before I started
+  -> 124
+$ env AOS_SELF=K0/procs/boss QUAD_DEADLINE=<now + 1.5 s> defs/helper/.aos/.exec {"text": "use nap {\"s\": 5}"}
+  quad: error: Deadline reached before an answer; ending
+  -> 124
+(it took under 4 s: yes)
+$ ls K0/procs/boss/procs
+  -> 0
+-- boss is told to stop while a helper runs: stop waits for the step in hand (the helper), then all of it is gone
+$ K0/procs/boss/ctl stop
+  -> 0
+(the ask that was in hand: exit 4, ask: the agent ended before answering)
+(boss, its kernel, the helper, its kernel: 0 of 4 still alive)
+$ test -e K0/procs/boss
+  -> 1
+
+# 14. h: one source folder, both a tool and a kernel recipe (defs/quad, and the other definitions)
+$ py/iface-check iface/kernel-13 defs/quad
+  -> 0
+$ py/iface-check home/iface/tool defs/quad
+  -> 0
+$ py/iface-check home/iface/tools defs
+  -> 0
+$ py/iface-check iface/quad-src defs/quad
+  -> 0
+$ py/iface-check iface/quad-src defs/boss
+  -> 0
+$ py/iface-check iface/quad-src defs/worker
+  -> 0
+$ py/iface-check iface/quad-src defs/helper
+  -> 0
+$ py/iface-check iface/quad-src py/alice
+  py/alice does not fit tool (exit 1)
+    py/alice.json: missing
+    py/alice: does not fit home/iface/tool (exit 1)
+  py/alice does not fit kernel-13 (exit 1)
+    py/alice/.aos/kernel: missing
+  py/alice: does not fit iface/quad-src/.aos/.iface (exit 1)
+  -> 1
+-- as a tool, through tool-call with defs/ as the tools folder; the caller is K0 (any kernel can host it)
+$ env AOS_SELF=K0 py/tool-call defs quad {"text": "hi from a tool call"}
+  answer to: hi from a tool call
+  -> 0
+$ ls K0/procs
+  alice
+  -> 0
+-- as a kernel recipe: start one quad for a while, run CMD in its kernel side, end it all
+$ env TMPDIR=tmp defs/quad/.aos/kernel/exec sh -c echo "I am $AOS_NAME, in the kernel side of $(basename "$(dirname "$(dirname "$AOS_SELF")")")"
+  p=$PPID; for i in 1 2 3; do echo $p >> "$0"; p=$(awk "/^PPid/{print \$2}" /proc/$p/status); done; exit 3 recipe.pids
+  I am sh, in the kernel side of quad
+  -> 3
+(the quad's kernel, the quad agent, the recipe's own kernel: 0 of 3 still alive)
+$ ls -A tmp
+  -> 0
+$ env TMPDIR=tmp defs/quad/.aos/kernel/exec true
+  -> 0
+$ env TMPDIR=tmp defs/quad/.aos/kernel/exec no-such-program-1206
+  aos-call: no-such-program-1206: not found in PATH
+  -> 127
+$ defs/quad/.aos/kernel/exec
+  usage: S/.aos/kernel/exec CMD [args...]     (S/.aos/kernel/exec -> this; S is told by the path it was called by)
+  1. make a new temp folder T ($TMPDIR, else /tmp) and start a private root kernel there: aos-kernel T/k
+  2. T/k/exec S: one of S, resident (a quad agent: it starts its own kernel side); wait for its say (10 s)
+  3. run  T/k/procs/<name>/exec CMD [args...]  with my stdin, stdout, stderr: CMD runs in that agent's kernel side
+  4. end the root kernel (it ends the agent, which ends its kernel and CMD's leftovers), remove T if it is empty
+  Exit: CMD's own (from P/exec: 126/127 when it cannot be called, 125 the kernel could not start it);
+  125 the recipe could not start S; 2 usage. Called with no CMD: usage (a recipe does not stay up).
+  -> 2
+$ ls -A tmp
+  -> 0
+
+# 15. a tool past its time: K1, a second root kernel with QUAD_TOOL_TIMEOUT=2 in its environment
+$ K1/procs/helper/ask use nap {"s": 5}
+  answer to: use nap {"s": 5} ; tools said: error: nap exited 124: timed out after 2 s
+  -> 0
+$ K1/procs/helper/ask still there?
+  answer to: still there?
+  -> 0
+K1 exit 143
+
+# 16. end K0; nothing left
 K0 exit 143
-(every PID noted above: 0 of 26 still alive)
+(every PID noted above: 0 of 37 still alive)
 $ sh -c ls -d <my cgroup>/aos-<K0 PID>-* 2>/dev/null | wc -l
   0
   -> 0

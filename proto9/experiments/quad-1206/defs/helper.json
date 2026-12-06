@@ -1,0 +1,18 @@
+{
+  "name": "helper",
+  "description": "Ask a fresh helper agent one question; it starts in your own kernel side, answers and is gone, remembering nothing.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "text": {
+        "type": "string",
+        "minLength": 1,
+        "description": "what to ask"
+      }
+    },
+    "required": [
+      "text"
+    ],
+    "additionalProperties": false
+  }
+}

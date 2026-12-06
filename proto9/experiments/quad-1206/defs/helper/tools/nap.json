@@ -1,0 +1,19 @@
+{
+  "name": "nap",
+  "description": "Wait the given number of seconds, then say so (for tries: a tool that takes time).",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "s": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 20,
+        "description": "seconds"
+      }
+    },
+    "required": [
+      "s"
+    ],
+    "additionalProperties": false
+  }
+}
