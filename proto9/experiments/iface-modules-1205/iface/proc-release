@@ -1,4 +1,4 @@
-#!/usr/bin/env -S ${AOS_HOME}/bin/py/schema-check
+#!/usr/bin/env -S ${AOS_HOME}/tool/schema-check
 {
   "$override": "proc-test",
   ".aos": { "description": "release: proc-test with content (content not measured by schema-check). state: one \"name: value\" per line; no line is required. ctl <word>: exit 0 = done; a word it does not know = a non-zero exit (which code is not fixed) and one line on stderr; no word is required." },

@@ -195,26 +195,26 @@ aos界面規範實作規劃v0.1：
 5. **`--wait=秒`**：每一次執行檢查程式、每一次等規則 3 的答案，都有上限，預設 5 秒。執行的時間到就殺掉、算不合；規則 3 等不到答案回 2（§4.3 第 5 條）。（規則 3 預設 5 秒 定・使用者 12-06；其餘【擬】・fable 12-06，選項名與 5 秒照 12-05 第 40、51 段）
 6. **`--with=程式`**：規則 2 用的程式（§4.2 第 2 條）。
 7. 入口程式自己又叫 `iface-check` 回頭量同一個介面：不擋，每一層都有 `--wait`，不會永遠卡住。
-8. 全程不經 sh；放 `proto9/py/iface-check`，以後跟 `schema-check` 一樣預期住在 `$AOS_HOME/bin/py/`（現在不碰活樹）。
+8. 全程不經 sh；放 `proto9/py/iface-check`，跟 `schema-check` 一樣住在 `$AOS_HOME/tool/`（見 §7 第 2 條）。
 
 ## 7. schema-check：aos 附的規則 2 程式與 aos 自己的介面檔
 
 aos 自己的介面檔（kernel、proc、agent 那 12 塊）都是規則 1 的檔，背後跑的是規則 2 的程式 schema-check。§7～§11 講這支程式與它吃的格式；別人可以寫別的規則 2 程式、別的格式。
 
-1. **第一行 `#!/usr/bin/env -S ${AOS_HOME}/bin/py/schema-check`，第二行起是一份純 JSON**（寫法見 §9）。（定・12-05 第 75 段第 2 題甲：「都先用甲，有需求再去擴充腳本」）
-   - 系統執行 `介面檔 物件` 時，實際跑的是 `$AOS_HOME/bin/py/schema-check 介面檔 物件`。介面檔裡沒有程式，只有資料。
+1. **第一行 `#!/usr/bin/env -S ${AOS_HOME}/tool/schema-check`，第二行起是一份純 JSON**（寫法見 §9）。（定・12-05 第 75 段第 2 題甲：「都先用甲，有需求再去擴充腳本」）
+   - 系統執行 `介面檔 物件` 時，實際跑的是 `$AOS_HOME/tool/schema-check 介面檔 物件`。介面檔裡沒有程式，只有資料。
    - `env -S` 會把 `${AOS_HOME}` 換成值，不用改 `PATH`。`AOS_HOME` 沒設，就找不到 schema-check，回 127。
    - 例（kernel-demo 的開頭）：
 
      ```
-     #!/usr/bin/env -S ${AOS_HOME}/bin/py/schema-check
+     #!/usr/bin/env -S ${AOS_HOME}/tool/schema-check
      {
        ".aos": { "name": "kernel", "mode": "daaaaaaaaa", "all_required": true, "description": "..." },
        "properties": { "exec": { ".aos": { "mode": "aaaxaaaaaa" } }, ... }
      }
      ```
-2. **schema-check 放在 `$AOS_HOME/bin/py/schema-check`。**（定・12-05 第 74 段第 2 題）
-   - 現在先放 [`proto9/py/schema-check`](../py/schema-check)，還沒裝進真的 `$AOS_HOME`；測試用一個暫存的 AOS_HOME（`bin/py/schema-check` 連過去，見 `proto9/py/tests/aos-home.sh`），不碰活樹、不改 proto8。（定・12-05 第 75 段第 3 題甲）
+2. **schema-check 放在 `$AOS_HOME/tool/schema-check`。**（定・使用者 12-06 原檔：「預期是會有一個$AOS_HOME環境變數，我們可以找到我們aos的標準實作，比如$AOS_HOME/tool/schema-check之類。」；12-06 下午被問要不要真的有 `$AOS_HOME/tool/`：「E.我們這套是用來徹底替代proto8的，所以可以用AOS_HOME。」原本 12-05 第 74 段定的是 `$AOS_HOME/bin/py/`，照新話改）
+   - 程式本身在 [`proto9/py/schema-check`](../py/schema-check)。proto9 自己有一個固定的 home：[`proto9/home/`](../home/README.md)，`tool` 連到 `../py`；`export AOS_HOME=<repo>/proto9/home` 後介面檔就能直接執行。（【擬】・線 base-tool-1206）測試照舊用暫存的 AOS_HOME（`tool` 連到 `proto9/py`，見 `proto9/py/tests/aos-home.sh`），不靠殼裡的 `AOS_HOME`；不碰活樹、不改 proto8。
 3. **schema-check 只看物件，不開物件裡的檔、不執行任何東西**：名字、是檔是夾、權限、擁有者、群組（§8）。（【擬】・本稿；照盤點第 1 題甲）
    - 有 python 的 `jsonschema` 套件就用它；沒有就用內建的小驗證器，只認介面實際用到的幾個關鍵字（`properties`、`required`、`additionalProperties`、`patternProperties`、`allOf`、`anyOf`、`oneOf`、`not`），不認得的回 2、叫你裝 jsonschema。（使用者交代：有裝就用、沒裝用內建）
 4. **靜態讀出要求**：`tail -n +2 介面檔` 就是原本的 JSON；`schema-check --schema 介面檔` 印組好的那份（`$ref`、`$env`、`$override` 都換掉）。（【擬】・盤點第 4 節第 2 條）
@@ -282,7 +282,7 @@ aos 自己的介面檔（kernel、proc、agent 那 12 塊）都是規則 1 的�
    - **mod 就是自己寫兩行的介面檔**，不動別人的檔。例：同時要 proc-state 與 agent-decl 的 agent，不另出模組（定・12-05 第 49 段），自己寫一份、給 x：
 
      ```
-     #!/usr/bin/env -S ${AOS_HOME}/bin/py/schema-check
+     #!/usr/bin/env -S ${AOS_HOME}/tool/schema-check
      {"$override": ["iface/proc-state", "iface/agent-decl"]}
      ```
 4. **`$env` 照 N-45。** 介面裡很少用得到，寫了照樣解。（【擬】・本稿）

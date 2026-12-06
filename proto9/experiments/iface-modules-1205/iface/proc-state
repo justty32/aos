@@ -1,4 +1,4 @@
-#!/usr/bin/env -S ${AOS_HOME}/bin/py/schema-check
+#!/usr/bin/env -S ${AOS_HOME}/tool/schema-check
 {
   "$override": "proc-release",
   ".aos": { "description": "DLC: proc-release plus fixed lines in state: at least aos_name (its name) and aos_pid (the PID that answers). Content not measured by schema-check." },

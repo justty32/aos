@@ -55,7 +55,7 @@ demo 的玩法：kernel 的**起、看名冊、kill**（定・12-04 第 14 段�
 | `kernel-ns` | DLC | kernel-release＋`ns`（r）：在這裡起的 proc 看到的世界，一行一個掛載（照 aos-daemon `procs/<名>/ns`）；空檔＝跟 kernel 自己看到的一樣 | 做成 DLC：定・12-05 第 37 段；「最重要的就是namespace」：定・12-04 第 2 段；`ns` 這個名字：定・11-26（aos-daemon）；放在 `K/ns`、空檔的意思：【擬】 |
 | `agent-decl` | DLC | agent-release＋`.aos/decl` 是檔、能讀（`-raaaaaaaa`），內容一個 JSON 物件，key 不規定 | 做成 DLC：定・12-05 第 37 段；「或許會換成普通的json」：12-04 第 7 段；agent-first 的 `decl/alice.json` 就是一個 JSON 物件；key 不規定：【擬】 |
 
-**介面檔（12-05 晚，使用者第 73～75 段）**：12 個檔原本叫 `x.schema.json`；改成檔名不帶副檔名（`kernel-demo`）、權限 755、第一行 `#!/usr/bin/env -S ${AOS_HOME}/bin/py/schema-check`，第二行起內容一字未改，只有 `$override`、`$ref` 裡的檔名跟著去掉 `.schema.json`（description 裡的「aos-fits」改成「schema-check」）。執行 `iface/kernel-demo K` 實際跑的是 `$AOS_HOME/bin/py/schema-check iface/kernel-demo K`（程式在 `../../py/schema-check`）；`AOS_HOME` 沒設會找不到它（127）。互相 `$override`、`$ref` 照舊通：proto8 的 `aos-directive` 讀檔時本來就跳過第一行 `#!`。【擬】檔名不帶副檔名：加了 `#!` 就不再是一份純 JSON，`.schema.json` 這個名字會騙人；不可執行的純 JSON 介面照舊可以叫 `x.schema.json`。
+**介面檔（12-05 晚，使用者第 73～75 段）**：12 個檔原本叫 `x.schema.json`；改成檔名不帶副檔名（`kernel-demo`）、權限 755、第一行 `#!/usr/bin/env -S ${AOS_HOME}/tool/schema-check`（12-06 起；原本是 `bin/py/`，使用者 12-06 改說 `$AOS_HOME/tool/`），第二行起內容一字未改，只有 `$override`、`$ref` 裡的檔名跟著去掉 `.schema.json`（description 裡的「aos-fits」改成「schema-check」）。執行 `iface/kernel-demo K` 實際跑的是 `$AOS_HOME/tool/schema-check iface/kernel-demo K`（程式在 `../../py/schema-check`）；`AOS_HOME` 沒設會找不到它（127）。互相 `$override`、`$ref` 照舊通：proto8 的 `aos-directive` 讀檔時本來就跳過第一行 `#!`。【擬】檔名不帶副檔名：加了 `#!` 就不再是一份純 JSON，`.schema.json` 這個名字會騙人；不可執行的純 JSON 介面照舊可以叫 `x.schema.json`。
 
 寫法（【擬】）：每個檔頂層 `".aos"` 有 `name`、`description`、`mode: daaaaaaaaa`、`all_required: true`；成員只在要求 x、r、是夾時寫 `mode`；**`owner`、`group` 一個都不寫＝不管**（沒寫就不查）。第一版的 `.aos/{mode,owner,group}` 一大堆檔，這版一個都沒有。
 
@@ -83,7 +83,7 @@ demo 的玩法：kernel 的**起、看名冊、kill**（定・12-04 第 14 段�
   - 只印、不量：`good-proc` 與 alice 的 `state`。alice 有 `aos_name`、`aos_pid`，內容合 DLC proc-state；`good-proc` 寫的是 `name`、`pid`（沒有 `aos_`），內容不合 proc-state，但合正式版（「名稱: 值」就好）——這些 schema-check 都看不到。
   - 收尾：`procs_ctl kill` 三隻、SIGTERM kernel、`wait`；跑完查過沒有殘留行程。
 - **第 6 節（3 項，12-05 晚加）介面檔是程式**：沒 x 的介面檔執行不了，回 126（它照樣是合法介面，只是不能直接執行，要量就自己打 `schema-check 介面檔 物件`）；`AOS_HOME` 沒設，`#!` 那行找不到 schema-check，回 127；`aos-call iface/kernel-demo K` 回 0（aos-call 本來就直接執行可執行檔）。
-- `run.sh` 開頭用 `../../py/tests/aos-home.sh` 在暫存夾做一個 AOS_HOME（`bin/py/schema-check` 連到 `proto9/py/schema-check`），不碰真的 `$AOS_HOME`。第 5 節要能寫的 cgroup。
+- `run.sh` 開頭用 `../../py/tests/aos-home.sh` 在暫存夾做一個 AOS_HOME（`tool` 連到 `proto9/py`），不碰真的 `$AOS_HOME`。第 5 節要能寫的 cgroup。
 - 跟改之前（第五版 aos-fits、48 項）比：每項的答案與訊息一字不差，只有同一項裡幾行的先後順序變了（現在照路徑排）；名字不存在那項 2 → 127；多了第 6 節 3 項。內建小驗證器（沒裝 jsonschema 時用的）也整份跑過一次，輸出相同。
 
 ## 4. 正式版怎麼做的，與後面的階段

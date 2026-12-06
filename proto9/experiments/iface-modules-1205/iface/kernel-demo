@@ -1,4 +1,4 @@
-#!/usr/bin/env -S ${AOS_HOME}/bin/py/schema-check
+#!/usr/bin/env -S ${AOS_HOME}/tool/schema-check
 {
   ".aos": { "name": "kernel", "description": "demo: a kernel you can start in, look at and kill in. K/exec <target> [args...] starts it and waits; K/procs/<name> is one live proc each; K/procs_ctl kill <name> | add <name> <abs path> [obey words: stop kill tree none tree=<cgroup>]; K/exec --obey=<words> <target> sets them for its own (spec/obey.md).", "mode": "daaaaaaaaa", "all_required": true },
   "properties": {

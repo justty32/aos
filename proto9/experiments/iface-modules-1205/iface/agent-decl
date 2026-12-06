@@ -1,4 +1,4 @@
-#!/usr/bin/env -S ${AOS_HOME}/bin/py/schema-check
+#!/usr/bin/env -S ${AOS_HOME}/tool/schema-check
 {
   "$override": "agent-release",
   ".aos": { "description": "DLC: agent-release plus a format for .aos/decl: a readable file holding one JSON object (keys not fixed yet). Content not measured by schema-check." },

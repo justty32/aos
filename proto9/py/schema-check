@@ -4,7 +4,7 @@
        schema-check --schema IFACE    print IFACE put together ($ref, $env, $override replaced) as one JSON
 
 IFACE is aos's JSON Schema (2020-12 plus one key ".aos" at any level), optionally after one "#!" line, so an
-interface file can start with   #!/usr/bin/env -S ${AOS_HOME}/bin/py/schema-check   and be run as  IFACE TARGET.
+interface file can start with   #!/usr/bin/env -S ${AOS_HOME}/tool/schema-check   and be run as  IFACE TARGET.
 $ref and $env are put in by aos-directive (looked up in $AOS_HOME/bin, then PATH). $override is one path or a list,
 stacked in order (later wins; objects merge key by key, anything else replaces); paths are from the file's folder.
 The result must pass the meta rules: no format or type, no leftover directive, a well-formed ".aos".

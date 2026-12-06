@@ -8,7 +8,7 @@ PY=$PWD; SC=$PY/schema-check
 mkdir -p "$HOME/.aos/scratch/iface-exec-1205"
 W=$(mktemp -d "$HOME/.aos/scratch/iface-exec-1205/sc-XXXXXX") || exit 2
 trap 'chmod -R u+rwX "$W" 2>/dev/null; rm -rf "$W"' EXIT
-. tests/aos-home.sh "$W/home" || exit 2                     # a scratch AOS_HOME: bin/py/schema-check, bin/aos-directive
+. tests/aos-home.sh "$W/home" || exit 2                     # a scratch AOS_HOME: tool/schema-check, bin/aos-directive
 ok=0; no=0
 show() { sed "s|$W/||g; s|$PY/||g; s|$(id -un)|ME|g"; }
 judge() {  # judge <wanted> <got> <what> <out>
@@ -29,7 +29,7 @@ python3 -s -c 'import jsonschema' 2>/dev/null && echo "(python3 -s still finds j
 
 # interfaces: written like aos's own, "#!" line then JSON
 I=$W/iface; O=$W/obj; mkdir -p "$I" "$O"
-HB='#!/usr/bin/env -S ${AOS_HOME}/bin/py/schema-check'
+HB='#!/usr/bin/env -S ${AOS_HOME}/tool/schema-check'
 mk() { { echo "$HB"; cat; } > "$I/$1"; chmod 755 "$I/$1"; }   # mk <name> < JSON
 mk proc <<'E'
 {".aos": {"name": "proc", "mode": "daaaaaaaaa", "all_required": true}, "properties": {".aos": {"properties": {"proc": {}}}}}

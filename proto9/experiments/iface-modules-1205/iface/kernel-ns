@@ -1,4 +1,4 @@
-#!/usr/bin/env -S ${AOS_HOME}/bin/py/schema-check
+#!/usr/bin/env -S ${AOS_HOME}/tool/schema-check
 {
   "$override": "kernel-release",
   ".aos": { "description": "DLC: kernel-release plus ns (read): the world a proc started here sees. Content not measured by schema-check." },

@@ -1,4 +1,4 @@
-#!/usr/bin/env -S ${AOS_HOME}/bin/py/schema-check
+#!/usr/bin/env -S ${AOS_HOME}/tool/schema-check
 {
   "$override": "kernel-demo",
   ".aos": { "description": "release: same as kernel-demo; nothing added. The namespace (ns) is not required here: it is DLC kernel-ns." }

@@ -62,7 +62,7 @@ t 1 "$O/S" agent-demo
 t 127 "$O/K" no-such-module
 
 echo; echo "# 2. a mod: stack the shipped modules without touching iface/ (a kernel that is itself a live proc)"
-HB='#!/usr/bin/env -S ${AOS_HOME}/bin/py/schema-check'
+HB='#!/usr/bin/env -S ${AOS_HOME}/tool/schema-check'
 mod() { { echo "$HB"; cat; } > "$I/$1"; chmod 755 "$I/$1"; }   # mod <name> < JSON: an interface file of your own, two lines
 printf '{"$override": ["%s", "%s"], ".aos": {"name": "kernel", "description": "mod: kernel-demo + proc-demo"}}\n' \
   "$ME/iface/kernel-demo" "$ME/iface/proc-demo" | mod klive

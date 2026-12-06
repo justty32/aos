@@ -231,7 +231,7 @@ $ root folder is gone
   -> 1
 $ root kernel and llm kernel processes are gone
   -> 0
-$ no aos-139435-* cgroup left
+$ no aos-156058-* cgroup left
   -> 0
 $ try ls (not up)
   try: not up at root

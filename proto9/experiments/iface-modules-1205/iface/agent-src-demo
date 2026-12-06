@@ -1,4 +1,4 @@
-#!/usr/bin/env -S ${AOS_HOME}/bin/py/schema-check
+#!/usr/bin/env -S ${AOS_HOME}/tool/schema-check
 {
   ".aos": { "name": "agent", "description": "demo: an agent you can start. Executing the folder runs .aos/.exec (an executable file), which runs agent(llm, prompts, tools): llm asks the model, prompts is a file or a folder, tools is a folder of tools.", "mode": "daaaaaaaaa", "all_required": true },
   "properties": {
