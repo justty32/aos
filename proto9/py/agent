@@ -11,7 +11,8 @@ import collections, json, os, signal, socket, subprocess, sys, threading, time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 CALL, CLIENT = f"{HERE}/aos-call", f"{HERE}/agent-client"
-TAIL = "/.aos/.exec"                           # a folder's entry = folder + TAIL; the one place that knows it
+TAIL = "/.aos/.exec"                           # the entry I make in my running folder: P + TAIL
+TAILS = (TAIL, "/.exec")                       # where aos-call may have found mine, in its order (user 2026-12-06)
 # entry order: .aosm, then .aos (a folder), then .aos/.meta, then the fixed layout; .aosm and .meta are reserved, not read yet
 PID = os.getpid()
 child = None                                   # the tool or llm I am waiting for right now
@@ -159,9 +160,10 @@ class Agent:
 def main():
     argv0 = os.path.abspath(sys.argv[0])
     P = os.environ.get("AOS_SELF")
-    if not argv0.endswith(TAIL) or not P or os.environ.get("AOS_NAME_PID") != str(PID):
+    tail = next((t for t in TAILS if argv0.endswith(t)), None)
+    if not tail or not P or os.environ.get("AOS_NAME_PID") != str(PID):
         sys.exit("agent: start me with K/exec <source folder> (needs the slot a kernel opens: AOS_SELF, AOS_NAME_PID)")
-    S = argv0[:-len(TAIL)]
+    S = argv0[:-len(tail)]
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     a = Agent(P, os.environ.get("AOS_NAME") or os.path.basename(S))
     try:

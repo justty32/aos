@@ -90,7 +90,7 @@ $ aos-call F a b   (F/.aos/.exec, argv[0] names the folder)
   entry: F a b
   -> 0
 $ aos-call Fnone   (no .aos/.exec)
-  aos-call: Fnone: a folder without its entry Fnone/.aos/.exec
+  aos-call: Fnone: a folder without its entry (.aos/.exec or .exec)
   -> 126
 $ aos-call Fnox   (.aos/.exec not executable)
   aos-call: Fnox/.aos/.exec: not an executable file; a folder's entry must be one
@@ -100,6 +100,22 @@ $ aos-call Fdir   (.aos/.exec is a folder: not looked into)
   -> 126
 $ aos-call Ffile   (.aos is a file: it must be a folder)
   aos-call: Ffile/.aos: not a folder; it must be one
+  -> 126
+## ...else its .exec (user 2026-12-06: "A/.exec也認吧，但就只有A/.exec。"): .aos/.exec first; the one found must be executable
+$ aos-call Fb a b   (only Fb/.exec)
+  bare entry: Fb a b
+  -> 0
+$ aos-call Fboth a   (both there: .aos/.exec runs)
+  entry: Fboth a
+  -> 0
+$ aos-call Fbnox   (.exec not executable)
+  aos-call: Fbnox/.exec: not an executable file; a folder's entry must be one
+  -> 126
+$ aos-call Fbx   (.aos/.exec there, not executable: .exec not tried)
+  aos-call: Fbx/.aos/.exec: not an executable file; a folder's entry must be one
+  -> 126
+$ aos-call Fi   (only .iface: not an entry when called)
+  aos-call: Fi: a folder without its entry (.aos/.exec or .exec)
   -> 126
 
 # 4. test and release: alice and K fit (want 0); a plain sleep stays proc-demo only (want 1)
@@ -145,6 +161,14 @@ $ K/procs/alice-2/ctl stop
 $ wait <the K/exec of alice-2>   (its exit code)
   -> 0
 $ test ! -e K/procs/alice-2
+  -> 0
+## an agent source folder whose entry is a bare .exec (-> agent): K/exec starts it the same way
+$ K/procs/bare/ask hi
+  answer to: hi
+  -> 0
+$ K/procs/bare/ctl stop
+  -> 0
+$ wait <the K/exec of bare>   (its exit code)
   -> 0
 
 # 5. kill: the cell is gone when procs_ctl answers 0
@@ -309,4 +333,4 @@ $ test ! -e K   (the kernel took its folder down)
   agent[PID] T ctl stop
   agent[PID] T stopped (ctl stop)
 
-98 as wanted, 0 not
+106 as wanted, 0 not

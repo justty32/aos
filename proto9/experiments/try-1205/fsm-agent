@@ -16,7 +16,8 @@ ctl words: state (prints stage and queue), stop (finish the cell in hand, exit 0
 import json, os, queue, signal, socket, subprocess, sys, threading, time
 
 PY = os.path.normpath(os.path.dirname(os.path.realpath(__file__)) + "/../../py")   # aos-call, agent-client
-TAIL, PID = "/.aos/.exec", os.getpid()                # a folder's entry = folder + TAIL; the one place that knows it
+TAIL, PID = "/.aos/.exec", os.getpid()                # the entry I make in my running folder: P + TAIL
+TAILS = (TAIL, "/.exec")                               # where aos-call may have found mine, in its order (user 2026-12-06)
 # entry order: .aosm, then .aos (a folder), then .aos/.meta, then the fixed layout; .aosm and .meta are reserved, not read yet
 CTL = {"state": "print the state I am in and how many sentences wait", "stop": "finish the cell in hand, then end (exit 0)"}
 inbox, held = queue.Queue(), []                         # what was said: (text, asker's conn or None); ctl stop callers
@@ -128,9 +129,10 @@ def run(start, states):
 
 def main():
     argv0, P = os.path.abspath(sys.argv[0]), os.environ.get("AOS_SELF")
-    if not argv0.endswith(TAIL) or not P or os.environ.get("AOS_NAME_PID") != str(PID):
+    tail = next((t for t in TAILS if argv0.endswith(t)), None)
+    if not tail or not P or os.environ.get("AOS_NAME_PID") != str(PID):
         sys.exit("fsm-agent: start me with K/exec <source folder> (needs the slot a kernel opens: AOS_SELF, AOS_NAME_PID)")
-    S = argv0[:-len(TAIL)]
+    S = argv0[:-len(tail)]
     signal.signal(signal.SIGTERM, lambda *_: (child and child.kill(), sys.exit(143)))
     try:
         with open(f"{S}/fsm.json") as f:

@@ -106,11 +106,15 @@ $ iface-check iface-modules-1205/iface/agent-src-demo obj/Snox
   -> 1 ok
 ## the layout-only version of agent-src-demo (it cannot say "prompts, a file or a folder")
 $ iface-check iface/agent-src-layout obj/S
-  -> 0 ok
+    obj/S/.aos: mode is drwxr-xr-x, want -aaxaaaaaa
+    obj/S/.aos: does not fit iface/agent-src-layout/.aos/.aos/.exec (exit 1)
+  -> 1 FAIL (want 0)
 $ iface-check iface-modules-1205/iface/agent-src-demo obj/S
   -> 0 ok
 $ iface-check iface/agent-src-layout obj/Spfile
-  -> 0 ok
+    obj/Spfile/.aos: mode is drwxr-xr-x, want -aaxaaaaaa
+    obj/Spfile/.aos: does not fit iface/agent-src-layout/.aos/.aos/.exec (exit 1)
+  -> 1 FAIL (want 0)
 $ iface-check iface-modules-1205/iface/agent-src-demo obj/Spfile
   -> 0 ok
 $ iface-check iface/agent-src-layout obj/Sfile
@@ -121,15 +125,17 @@ $ iface-check iface-modules-1205/iface/agent-src-demo obj/Sfile
     obj/Sfile: does not fit iface-modules-1205/iface/agent-src-demo (exit 1)
   -> 1 ok
 $ iface-check iface/agent-src-layout obj/Snox
-    obj/Snox/.aos/.exec: mode is -rw-r--r--, want -aaxaaaaaa
-    obj/Snox/.aos/.exec: does not fit iface/agent-src-layout/.aos/.aos/.exec (exit 1)
+    obj/Snox/.aos: mode is drwxr-xr-x, want -aaxaaaaaa
+    obj/Snox/.aos: does not fit iface/agent-src-layout/.aos/.aos/.exec (exit 1)
   -> 1 ok
 $ iface-check iface-modules-1205/iface/agent-src-demo obj/Snox
     obj/Snox/.aos/.exec: mode is -rw-r--r--, want -aaxaaaaaa
     obj/Snox: does not fit iface-modules-1205/iface/agent-src-demo (exit 1)
   -> 1 ok
 $ iface-check iface/agent-src-layout obj/Snoprompts
-  -> 0 ok
+    obj/Snoprompts/.aos: mode is drwxr-xr-x, want -aaxaaaaaa
+    obj/Snoprompts/.aos: does not fit iface/agent-src-layout/.aos/.aos/.exec (exit 1)
+  -> 1 FAIL (want 0)
 $ iface-check iface-modules-1205/iface/agent-src-demo obj/Snoprompts
     obj/Snoprompts/prompts: missing
     obj/Snoprompts: does not fit iface-modules-1205/iface/agent-src-demo (exit 1)
@@ -170,7 +176,9 @@ $ iface-check iface/agent-src-demo R/procs/alice
 $ iface-check iface-modules-1205/iface/agent-src-demo R/procs/alice
   -> 0 ok
 $ iface-check iface/agent-src-layout R/procs/alice
-  -> 0 ok
+    R/procs/alice/.aos: mode is drwxr-xr-x, want -aaxaaaaaa
+    R/procs/alice/.aos: does not fit iface/agent-src-layout/.aos/.aos/.exec (exit 1)
+  -> 1 FAIL (want 0)
 $ iface-check iface-modules-1205/iface/agent-src-demo R/procs/alice
   -> 0 ok
 $ iface-check iface/agent-src-demo py/alice
@@ -178,7 +186,9 @@ $ iface-check iface/agent-src-demo py/alice
 $ iface-check iface-modules-1205/iface/agent-src-demo py/alice
   -> 0 ok
 $ iface-check iface/agent-src-layout py/alice
-  -> 0 ok
+    py/alice/.aos: mode is drwxr-xr-x, want -aaxaaaaaa
+    py/alice/.aos: does not fit iface/agent-src-layout/.aos/.aos/.exec (exit 1)
+  -> 1 FAIL (want 0)
 $ iface-check iface-modules-1205/iface/agent-src-demo py/alice
   -> 0 ok
 $ iface-check iface/proc-demo py/alice
@@ -203,7 +213,6 @@ $ iface-check iface-modules-1205/iface/agent-src-demo kernel-first-1204/samples/
     kernel-first-1204/samples/agent: does not fit iface-modules-1205/iface/agent-src-demo (exit 1)
   -> 1 ok
 $ iface-check iface/agent-src-layout kernel-first-1204/samples/agent
-    kernel-first-1204/samples/agent/.aos/.exec: missing
     kernel-first-1204/samples/agent/llm: missing
     kernel-first-1204/samples/agent/tools: missing
   -> 1 ok
@@ -243,8 +252,11 @@ $ iface-check --run=no R R
     (5 nodes skipped with a warning; R/procs before: alice good-proc sleep ; after: alice good-proc sleep )
   -> 0 ok
 
-# folder interface and interface file disagree (2):
+# folder interface and interface file disagree (5):
   obj/Kexecdir against kernel-demo: folder 1, file 0
-  obj/Snoprompts against agent-src-layout / agent-src-demo: folder 0, file 1
+  obj/S against agent-src-layout / agent-src-demo: folder 1, file 0
+  obj/Spfile against agent-src-layout / agent-src-demo: folder 1, file 0
+  R/procs/alice against agent-src-layout / agent-src-demo: folder 1, file 0
+  py/alice against agent-src-layout / agent-src-demo: folder 1, file 0
 
-73 ok, 0 FAIL
+68 ok, 5 FAIL

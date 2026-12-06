@@ -72,7 +72,7 @@ py/
 
 跑起來那隻的夾 `P`＝kernel 開的格 `K/procs/<名>`：`.aos/proc`（kernel 擺的）、`llm`、`tools`、`.aos/decl`（連回原始碼夾）、`prompts`、`say`、`ask`、`ctl`、`.aos/.exec -> ../ask`、`state`、`.agent.sock`（say／ask／ctl 找它用的，實作不是介面）。`say` 最後擺：在＝準備好了。
 
-**資料夾的入口 `.aos/.exec`（12-06，[spec/iface.md](../spec/iface.md) §5）**：執行一個資料夾＝執行它的 `.aos/.exec`，必須是可執行檔；不在、不可執行、是資料夾都退 126，不往裡面再找一層。入口在哪，每支程式只寫在一處：`aos-call` 的 `entry()`，`agent`、`agent-client`（與 `try-1205/fsm-agent`）的常數 `TAIL`；找入口的順序（12-06 使用者定）是 `.aosm` → `.aos`（必須是資料夾，不是就退 126）→ `.aos/.meta` → 定死的 `.aos/.iface`、`.aos/.exec`；`.aosm`、`.aos/.meta` 現在是保留名、不讀，那一處留了一行註解當以後的掛點。
+**資料夾的入口 `.aos/.exec`（12-06，[spec/iface.md](../spec/iface.md) §5）**：執行一個資料夾＝執行它的 `.aos/.exec`，不在就執行 `.exec`（12-06 下午使用者「A/.exec也認吧，但就只有A/.exec。」），必須是可執行檔；兩個都不在、第一個在的不可執行或是資料夾都退 126，不往下找、不往裡面再找一層。入口在哪，每支程式只寫在一處：`aos-call` 的 `ENTRIES`／`entry()`，`agent`、`agent-client`（與 `try-1205/fsm-agent`）的常數 `TAIL`／`TAILS`；`iface-check` 把資料夾當介面時另找四個位置（`.aos/.iface`、`.aos/.exec`、`.iface`、`.exec`）；找入口的順序（12-06 使用者定）是 `.aosm` → `.aos`（必須是資料夾，不是就退 126）→ `.aos/.meta` → 定死的 `.aos/.iface`、`.aos/.exec`；`.aosm`、`.aos/.meta` 現在是保留名、不讀，那一處留了一行註解當以後的掛點。
 
 ## 從舊實驗搬了什麼
 

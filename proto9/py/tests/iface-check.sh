@@ -103,6 +103,25 @@ mkdir -p i/E5/.aos; cp i/xtext i/E5/.aos/.iface; t 2 i/E5 o/D   # an entry that 
 mkdir -p i/E6/.aos; ln -s ../../isdir i/E6/.aos/.iface; t 0 i/E6 o/D   # an entry that is a link
 mkdir -p i/E7/.aos; ln -s /nonexistent-$$ i/E7/.aos/.iface; t 2 i/E7 o/D
 t 2 --run=no i/E1 o/D
+echo "## no A/.aos entry: then A/.iface, then A/.exec (v0.1 as of 12-06 noon)"
+rm -f "$L"; mkdir -p i/Eb1; logger i/Eb1/.iface 'test -d "$1"'; t 0 i/Eb1 o/D; t 1 i/Eb1 o/F
+mkdir -p i/Eb2/must-not-matter; logger i/Eb2/.exec; t 0 i/Eb2 o/F
+yes_ "A/.iface and A/.exec each got the target as their one argument" "grep -qx 'i/Eb1/.iface o/F' '$L' && grep -qx 'i/Eb2/.exec o/F' '$L'"
+t 2 --run=no i/Eb1 o/D
+echo "## the order: A/.aos/.iface, A/.aos/.exec, A/.iface, A/.exec -- only the first one there runs"
+mkdir -p i/P/.aos; for n in .aos/.iface .aos/.exec .iface .exec; do logger i/P/$n; done
+for n in .aos/.iface .aos/.exec .iface .exec; do
+  rm -f "$L"; t 0 i/P o/D; yes_ "only i/P/$n ran" "[ \"\$(cat '$L')\" = 'i/P/$n o/D' ]"; rm -f i/P/$n
+done
+rm -f "$L"; t 0 i/P o/D; yes_ "none of the four left: rule 5 (empty layout), nothing ran" "[ ! -e '$L' ]"
+echo "## the first one there not executable: written wrong (2), the later ones not tried, no fall back to rule 5"
+mkdir -p i/Eb3/sub; : > i/Eb3/.iface; logger i/Eb3/.exec; rm -f "$L"
+t 2 i/Eb3 o/D                                                 # rule 5 would fit (o/D/sub is there)
+yes_ "A/.exec was not run" "[ ! -e '$L' ]"
+mkdir -p i/Eb4/.aos; : > i/Eb4/.aos/.exec; logger i/Eb4/.iface; t 2 i/Eb4 o/D
+yes_ "A/.iface was not run after a non-executable A/.aos/.exec" "[ ! -e '$L' ]"
+mkdir -p i/Eb5/.exec; t 2 i/Eb5 o/D                            # A/.exec is a folder
+mkdir -p i/Eb6; cp i/xtext i/Eb6/.iface; t 2 i/Eb6 o/D           # not a program
 echo "## A/.aosm and A/.aos/.meta are reserved names (2026-12-06): there or not, file or folder, nothing changes"
 for m in f d; do
   cp -a i/E1 i/Em$m; cp -a i/E1 i/Et$m
@@ -143,6 +162,13 @@ echo "## ...but the subfolder itself is layout: TARGET must have it, as a folder
 mkdir -p i/Ls3/nosuch/.aos; ln -s /usr/bin/true i/Ls3/nosuch/.aos/.iface; t 1 i/Ls3 o/D   # o/D/nosuch missing
 mkdir -p i/Ls4/f/.aos; ln -s /usr/bin/true i/Ls4/f/.aos/.iface; t 1 i/Ls4 o/D             # o/D/f is a file
 mkdir -p i/Ls5/sub/.aos; ln -s /usr/bin/true i/Ls5/sub/.aos/.iface; t 0 i/Ls5 o/D         # o/D/sub is a folder
+echo "## a subfolder with a bare .iface or .exec is a subfolder with an entry too: TARGET must have it as a folder, then only that runs"
+rm -f "$L"; mkdir -p i/Lb1/sub/not-required; logger i/Lb1/sub/.iface; t 0 i/Lb1 o/D
+mkdir -p i/Lb2/sub/not-required; logger i/Lb2/sub/.exec; t 0 i/Lb2 o/D
+yes_ "the subfolder's .iface / .exec got TARGET/sub" "grep -qx 'i/Lb1/sub/.iface o/D/sub' '$L' && grep -qx 'i/Lb2/sub/.exec o/D/sub' '$L'"
+mkdir -p i/Lb3/nosuch; ln -s /usr/bin/true i/Lb3/nosuch/.iface; t 1 i/Lb3 o/D       # o/D/nosuch missing
+mkdir -p i/Lb4/f; ln -s /usr/bin/true i/Lb4/f/.exec; t 1 i/Lb4 o/D                  # o/D/f is a file
+mkdir -p i/Lb5/sub; : > i/Lb5/sub/.iface; t 2 i/Lb5 o/D                              # not executable: written wrong
 echo "## a .aosm anywhere in A is not a requirement (2026-12-06): TARGET need not have it; it is never run or walked into"
 mkdir -p o/Mf o/Md/.aosm; : > o/Mf/.aosm
 rm -f "$L"; mkdir -p i/Lmf; logger i/Lmf/.aosm 'exit 7'; t 0 i/Lmf o/D; t 0 i/Lmf o/Mf; t 0 i/Lmf o/Md; t 1 i/Lmf o/F

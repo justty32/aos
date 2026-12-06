@@ -114,6 +114,49 @@ $ iface-check i/E7 o/D
 $ iface-check --run=no i/E1 o/D
   iface-check: i/E1/.aos/.iface: rule 4 runs the entry, and --run=no
   -> 2
+## no A/.aos entry: then A/.iface, then A/.exec (v0.1 as of 12-06 noon)
+$ iface-check i/Eb1 o/D
+  -> 0
+$ iface-check i/Eb1 o/F
+  o/F: does not fit i/Eb1/.iface (exit 1)
+  -> 1
+$ iface-check i/Eb2 o/F
+  -> 0
+  ok: A/.iface and A/.exec each got the target as their one argument
+$ iface-check --run=no i/Eb1 o/D
+  iface-check: i/Eb1/.iface: rule 4 runs the entry, and --run=no
+  -> 2
+## the order: A/.aos/.iface, A/.aos/.exec, A/.iface, A/.exec -- only the first one there runs
+$ iface-check i/P o/D
+  -> 0
+  ok: only i/P/.aos/.iface ran
+$ iface-check i/P o/D
+  -> 0
+  ok: only i/P/.aos/.exec ran
+$ iface-check i/P o/D
+  -> 0
+  ok: only i/P/.iface ran
+$ iface-check i/P o/D
+  -> 0
+  ok: only i/P/.exec ran
+$ iface-check i/P o/D
+  -> 0
+  ok: none of the four left: rule 5 (empty layout), nothing ran
+## the first one there not executable: written wrong (2), the later ones not tried, no fall back to rule 5
+$ iface-check i/Eb3 o/D
+  iface-check: i/Eb3/.iface: an entry must be an executable file
+  -> 2
+  ok: A/.exec was not run
+$ iface-check i/Eb4 o/D
+  iface-check: i/Eb4/.aos/.exec: an entry must be an executable file
+  -> 2
+  ok: A/.iface was not run after a non-executable A/.aos/.exec
+$ iface-check i/Eb5 o/D
+  iface-check: i/Eb5/.exec: an entry must be an executable file
+  -> 2
+$ iface-check i/Eb6 o/D
+  iface-check: i/Eb6/.iface: an entry must be a program
+  -> 2
 ## A/.aosm and A/.aos/.meta are reserved names (2026-12-06): there or not, file or folder, nothing changes
 $ iface-check i/Emf o/D
   -> 0
@@ -214,6 +257,21 @@ $ iface-check i/Ls4 o/D
   -> 1
 $ iface-check i/Ls5 o/D
   -> 0
+## a subfolder with a bare .iface or .exec is a subfolder with an entry too: TARGET must have it as a folder, then only that runs
+$ iface-check i/Lb1 o/D
+  -> 0
+$ iface-check i/Lb2 o/D
+  -> 0
+  ok: the subfolder's .iface / .exec got TARGET/sub
+$ iface-check i/Lb3 o/D
+  o/D/nosuch: missing
+  -> 1
+$ iface-check i/Lb4 o/D
+  o/D/f: is a file, want a folder
+  -> 1
+$ iface-check i/Lb5 o/D
+  iface-check: i/Lb5/sub/.iface: an entry must be an executable file
+  -> 2
 ## a .aosm anywhere in A is not a requirement (2026-12-06): TARGET need not have it; it is never run or walked into
 $ iface-check i/Lmf o/D
   -> 0
@@ -342,4 +400,4 @@ $ iface-check --run=maybe i/isdir o/D
   iface-check: unknown flag --run=maybe (usage: iface-check [--run=no] [--wait=SECONDS] [--with=PROGRAM] A TARGET)
   -> 2
 
-122 as wanted, 0 not
+149 as wanted, 0 not

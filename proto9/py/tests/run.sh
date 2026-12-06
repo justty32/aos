@@ -71,6 +71,17 @@ mkdir -p "$W/Fdir/.aos/.exec/.aos"; cp -a "$W/F/.aos/.exec" "$W/Fdir/.aos/.exec/
 check "aos-call Fdir   (.aos/.exec is a folder: not looked into)" 126 ./aos-call "$W/Fdir"
 mkdir -p "$W/Ffile"; : > "$W/Ffile/.aos"
 check "aos-call Ffile   (.aos is a file: it must be a folder)" 126 ./aos-call "$W/Ffile"
+echo "## ...else its .exec (user 2026-12-06: \"A/.exec也認吧，但就只有A/.exec。\"): .aos/.exec first; the one found must be executable"
+mkdir -p "$W/Fb"; printf '#!/bin/sh\necho "bare entry: $(basename "$(dirname "$0")") $*"\n' > "$W/Fb/.exec"; chmod 755 "$W/Fb/.exec"
+check "aos-call Fb a b   (only Fb/.exec)" 0 ./aos-call "$W/Fb" a b
+cp -a "$W/F" "$W/Fboth"; cp -a "$W/Fb/.exec" "$W/Fboth/.exec"
+check "aos-call Fboth a   (both there: .aos/.exec runs)" 0 ./aos-call "$W/Fboth" a
+cp -a "$W/Fb" "$W/Fbnox"; chmod 644 "$W/Fbnox/.exec"
+check "aos-call Fbnox   (.exec not executable)" 126 ./aos-call "$W/Fbnox"
+cp -a "$W/Fb" "$W/Fbx"; mkdir -p "$W/Fbx/.aos"; : > "$W/Fbx/.aos/.exec"
+check "aos-call Fbx   (.aos/.exec there, not executable: .exec not tried)" 126 ./aos-call "$W/Fbx"
+mkdir -p "$W/Fi"; cp -a "$W/Fb/.exec" "$W/Fi/.iface"
+check "aos-call Fi   (only .iface: not an entry when called)" 126 ./aos-call "$W/Fi"
 
 echo; echo "# 4. test and release: alice and K fit (want 0); a plain sleep stays proc-demo only (want 1)"
 fits "$K/procs/alice" proc-test 0
@@ -95,6 +106,14 @@ check "K/procs/alice-2/ctl stop" 0 "$K/procs/alice-2/ctl" stop
 wait "$A2"; e=$?
 check "wait <the K/exec of alice-2>   (its exit code)" 0 sh -c "exit $e"
 check "test ! -e K/procs/alice-2" 0 test ! -e "$K/procs/alice-2"
+echo "## an agent source folder whose entry is a bare .exec (-> agent): K/exec starts it the same way"
+mkdir -p "$W/bare"; ln -s "$PY/agent" "$W/bare/.exec"; for m in llm prompts tools; do ln -s "$PY/alice/$m" "$W/bare/$m"; done
+"$K/exec" "$W/bare" 2>"$W/agent3.log" & A3=$!; PIDS+=("$A3")
+for i in $(seq 50); do [ -e "$K/procs/bare/say" ] && break; sleep 0.1; done
+check "K/procs/bare/ask hi" 0 "$K/procs/bare/ask" hi
+check "K/procs/bare/ctl stop" 0 "$K/procs/bare/ctl" stop
+wait "$A3"; e=$?
+check "wait <the K/exec of bare>   (its exit code)" 0 sh -c "exit $e"
 
 echo; echo "# 5. kill: the cell is gone when procs_ctl answers 0"
 check "K/procs_ctl kill sleep" 0 "$K/procs_ctl" kill sleep

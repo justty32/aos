@@ -9,9 +9,10 @@ Takes the first rule that applies to A; that rule decides (a checker's non-zero 
   3. A is writable only (e.g. a FIFO): append one line "TARGET RESULT" to A (no truncating, no creating, never
      blocks); RESULT is an empty file iface-check makes in a temp folder. The other end writes one line there:
      0 fits, anything else does not. No reader on a FIFO, a newline in TARGET, or no answer in --wait: 2.
-  4. A is a folder with an entry A/.aos/.iface (else A/.aos/.exec): run  ENTRY TARGET  and nothing else.
-     An entry that is there but not an executable file, or an A/.aos that is not a folder, means A is written wrong
-     (2); it does not fall back to rule 5. A/.aosm and A/.aos/.meta are reserved names: never read, change nothing.
+  4. A is a folder with an entry, the first there of A/.aos/.iface, A/.aos/.exec, A/.iface, A/.exec: run
+     ENTRY TARGET  and nothing else. The first one there must be an executable file, else A is written wrong (2;
+     the later ones are not tried, no fall back to rule 5); an A/.aos that is not a folder is written wrong too.
+     A/.aosm and A/.aos/.meta are reserved names: never read, change nothing.
   5. A is a folder without an entry: every name under A must be in TARGET, of the same kind (folder or file);
      names only in TARGET do not matter; modes are not looked at. A's own .aos is not layout; A/.aos/.aos/x stands
      for TARGET/.aos/x. Then every node of A is judged against its TARGET node by rules 1-4 (a subfolder with an
@@ -30,7 +31,7 @@ sys.dont_write_bytecode = True
 
 PROG = "iface-check"
 FIT, NOFIT, CANT = 0, 1, 2
-ENTRIES = (".iface", ".exec")
+ENTRIES = (".aos/.iface", ".aos/.exec", ".iface", ".exec")      # rule 4's order (user's v0.1, 12-06 noon)
 RESERVED = ".aosm"                                             # reserved name: not layout, never compared or judged
 MISSING, WANT_DIR, WANT_FILE = "missing", "is a file, want a folder", "is a folder, want a file"
 
@@ -169,13 +170,14 @@ def judge_file(a, st, target, top):
 
 # ---- rule 4: a folder with an entry ---------------------------------------------------------------------------
 def entry(f):
-    """F/.aos/.iface, else F/.aos/.exec; None when neither is there. Broken when F/.aos is there but not a folder, or the
-    one found is not an executable file. The only place that knows where a folder's entry is (spec 5)."""
-    # order: F/.aosm, then F/.aos (a folder), then F/.aos/.meta, then the fixed layout; .aosm and .meta are reserved, not read yet
+    """The first there of F/.aos/.iface, F/.aos/.exec, F/.iface, F/.exec; None when none is. Broken when F/.aos is there
+    but not a folder, or the one found is not an executable file (the later ones are not tried). The only place that
+    knows where a folder's entry is (spec 4.4, 5)."""
+    # order: F/.aosm, then F/.aos (a folder), then F/.aos/.meta, then the fixed names; .aosm and .meta are reserved, not read yet
     st = a_stat(os.path.join(f, ".aos"))
     if st is not None and not stat.S_ISDIR(st.st_mode): raise Broken("%s/.aos: must be a folder" % f)
     for n in ENTRIES:
-        e = os.path.join(f, ".aos", n)
+        e = os.path.join(f, n)
         st = a_stat(e)
         if st is None: continue
         if not stat.S_ISREG(st.st_mode) or not os.access(e, os.X_OK):
