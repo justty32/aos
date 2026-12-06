@@ -1,0 +1,2 @@
+#!/usr/bin/env -S ${AOS_HOME}/bin/py/schema-check
+{".aos": {"description": "rule 1 leaf: TARGET/procs_ctl is executable (kill <name> | add <name> <abs path>).", "mode": "aaaxaaaaaa"}}

@@ -1,0 +1,3 @@
+#!/bin/sh
+# A stand-in for a folder program (an agent source folder, say): executing the folder runs this; it only says it started.
+echo "prog: started, argument: $1"

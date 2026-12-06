@@ -7,7 +7,7 @@ kernel、proc、agent 介面第二版：照 demo → 測試版 → 正式版 →
 
 **正式版（12-05 傍晚照題 5～8 的回答瘦身）**：三塊各疊在前一階段上，只多「內容」的要求——`proc-release`（`state` 一行一個「名稱: 值」，**哪幾行不規定**；`ctl` 不規定字，不認得的字退非 0、碼不規定）、`kernel-release`（**什麼都不加**，namespace 不要求）、`agent-release`（`.aos/decl` **只要在**，格式不管）。**所以三塊量起來，跟 proc-test、kernel-demo、agent-test 完全一樣**（內容量不到，規範 §8.5），名字暫時留著，見第 6 節拿不準。
 
-**DLC（12-05 傍晚加，第 37 段「這些都弄成dlc」）**：從正式版移出來的三樣各做一塊，原本的做法就是它們的內容——`proc-state`（`state` 至少 `aos_name`、`aos_pid` 兩行）、`kernel-ns`（`K/ns` 能讀，一行一個掛載）、`agent-decl`（`.aos/decl` 是能讀的檔，一個 JSON 物件）。kernel-first、agent-first 都不合這三塊（沒有 `ns`、沒有 `ctl`），是預期的。
+**DLC（12-05 傍晚加，第 37 段「這些都弄成dlc」）**：從正式版移出來的三樣各做一塊，原本的做法就是它們的內容——`proc-state`（`state` 至少 `aos_name`、`aos_pid` 兩行）、`kernel-ns`（`K/ns` 能讀，一行一個掛載）、`agent-decl`（`.aos/decl` 是能讀的檔，一個 JSON 物件）。第 5 節量的真東西（`proto9/py` 的 root kernel 與 alice）合其中兩塊：kernel 擺了空的唯讀 `ns`，合 kernel-ns；alice 有 `.aos/decl`，合 agent-decl。proc-state 要的是 `state` 的內容，schema-check 不開檔量不到，第 5 節只把真東西的 `state` 印出來看。
 
 - 依據：使用者 12-05 第 24 段（逐字）「把他當遊戲設計來思考介面設計，先有基礎玩法demo，然後是測試版，正式版，再來是各種dlc，還有開放mod介面」；第 25 段（逐字）「二十個小模組太多了，就按照我剛剛的分法，重新設計。」
 - **按階段切、每階段怎麼分、名字，都是我擬的【擬】**；成員本身的根據照第一版（12-04 第 7、13、15、17、21 段，12-05 第 8 段等），寫在第 2 節。

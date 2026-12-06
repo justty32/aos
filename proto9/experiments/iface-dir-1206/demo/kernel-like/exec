@@ -1,0 +1,3 @@
+#!/bin/sh
+# A stand-in for a real kernel's exec (it would start a proc): taken as an interface folder, rule 5 runs it as a checker.
+echo "kernel-like/exec: started a proc, argument: $1"
