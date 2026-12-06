@@ -12,24 +12,19 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-05 傍晚（家機，main-alt，`.claude-alt` 帳號，Fable 5.2）——試玩組 try-1205 做完交給使用者玩；fsm agent 照 fable 規劃重寫；小尾巴全收
+## 2026-12-06 早（家機，main-alt，`.claude-alt` 帳號，Fable 5.2）——使用者寫了「aos 核心規範 v0.1」，fable 照它重想 proto9，三題已裁，施工還沒派
 
-**狀態**：使用者在家機終端機前，直接找 main-alt（不經 main）。今天所有 commit 在家機、**沒推**（origin/main 之後約 50 個），照常 23:00 一起推。沒有子 agent 在跑，沒有殘留行程，工作樹乾淨。
+**狀態**：使用者在家機終端機前。本地比 origin 多幾個 commit（12-06 凌晨四個＋今早的），照常 23:00 一起推。沒有子 agent 在跑。活樹（`~/aos-home`）沒起。
 
-**session 內授權**：開場逐字「請先通讀wf/規矩，看看狀況。事情盡量交給agent做，你就負責跟我交流。普通工作交給opus，簡單工作與雜活交給sonnet。agent做事前也要讀過wf規矩，簡單工作與雜活除外。請用繁體中文跟我對話。」；要他判斷的跳選項或列甲乙附推薦，他多半答「都按照推薦」；push 只有 23:00 那次。
+**session 內授權**：開場「早安，請先通讀wf/規矩看看狀況。」；接著「先這樣，派fable去幫我按照這份最新規範重新思考。舊的這些如果有必要，那就都可以打掉重來」。push 只有 23:00 那次。施工（照新規範改 proto9）**還沒問過他要不要開工**。
 
-**這個 session 做的**（原話在 [介面表示規範-1205](../proto8/thinking/2026-12/05/介面表示規範-1205.md) 第 70～72 段；之前的第 1～69 段是上一棒）：
-- 自動記憶兩條照使用者「自動記憶那兩條刪掉」刪了；「實作前先找現成的」抄進 [user.md](workflows/common/user.md)（`b0719d224`）。
-- 進度檔盤點後移除 12 條（`462751cae`），剩 31 條 open。
-- kernel/proc 舊擬與草稿的舊 obey 說法改完（`4c2918bce`）；檢查訊息改印完整路徑（`fd97f36a2`）；沒有可寫 cgroup 時 kill 只拒絕 kernel 自己起的（`1058380c7`，`aos-kernel` 拆成 `aos-kernel`＋`aos_kernel_lib.py`）；`K/exec` 的 obey 打錯回 125（`aa2867e88`）；`cpp/aos-procfs` demo 的 `--obey` 拿掉（`2cbc6c1cc`）。
-- **試玩組** [`proto9/experiments/try-1205/`](../proto9/experiments/try-1205/README.md)：`./try up [--fake]` 起 root kernel → llm kernel（包本機 LiteLLM 的 gpt 系）＋普通 kernel → fsm agent bob。fsm agent 照 [fable 規劃](../proto8/thinking/2026-12/05/fsm-agent規劃-1205.md) 重寫（`d7d3db108`）：169 行普通 proc、表三格、每格是 `aos-call` 叫得動的外部程式、跑的時候不寫檔。使用者定的：「應該說是甲」（超輕量普通 proc、不要一直寫檔、外接的都對上介面）、DLC 三塊都上（「1.好。」）、`state` 只在起來時寫一次（「甲」）。測試 fake 81、`--real` 87、`proto9/py` 93，全過。
-- **教學頁**：桌面 `~/Desktop/aos-試玩組教學-1205.html`；線上 https://claude.ai/artifact/QyzTyJeZwrcdkxRxdVj5P4 版本 `1796461891-70d7`（公司帳號發的，個人帳號打不開；源檔 `proto9/docs/pages/try-1205/try.html`）。使用者說「我之後來玩」，還沒玩。
+**正在討論的設計**：全在 [照v0.1重想-1206](../proto8/thinking/2026-12/06/照v0.1重想-1206.md)（原話、fable 報告全文、裁定）。
+- 最高依據是他親手寫的 `proto9/user-advice/20261206-aos核心規範.md`（**他說先不交**，還沒進 git；引用時抄原文）。
+- 已定：規則 3 的 `<result>` 是回覆路徑；有入口的資料夾只跑入口，`.aos/.iface`、`.aos/.exec` 都必須是可執行檔；資料夾入口整個從 `.aos/.meta/call` 換成 `.aos/.exec`。
+- 他預告、還沒說細節：`.meta` 要重新規劃，從 `.aos/.meta` 改成直接放 `.aos/` 底下，名詞也會改，「脫離lua的影子」——等他說，不替他排。
+- fable 的五刀：規範（`proto9/spec/iface.md` §1、§7 重寫）→ 新寫 `iface-check`（約 200 行）→ 入口改名 → 資料夾寫法示範組 → 規則 3。每刀第一步先上網查現成工具。
+- 另一件：`proto9/spec/README.md` 講 `.aos/decl/` 的幾條早過期，要另開清理，刪之前問他。
 
-**還開著**：
-- 使用者玩完試玩組的回饋（還沒有）。
-- 等他點頭、不急：新的 fsm agent 要不要取代 `proto9/py/agent`（fable 的定法，這輪只換試玩組）。
-- 四個小【擬】頂層說了「沒意見就照這樣」、他沒回：kill 名冊上沒有的名字回 0；人設抄進第一句 user 話（對所有上游）；`say` 的收據 id 留著；llm kernel 的 `ctl` 一個字都不認。另 `--obey=tree=…` 算不認得的字回 125 也是【擬】。
-- 已知的洞（試玩組 README）：`chatgpt-*` 路由會自帶 Codex 指示，人設只是緩解；「進 wait 的前一步退 0 就算成功」偏簡單；公司那台 LiteLLM 要金鑰沒試過。
-- `ctl_split` 的 O_APPEND 那條測試偶爾失敗（原本就有）；12-03 說明頁源檔與 `experiments/schema-1203` 還是更舊的 obey 說法（傾向不回頭改）；`eca-main-obs-1124` 條目已移除但「回 eca_main 一封信」沒寄。
-- 進度檔還缺 proto9 規範與介面這條主線的總條目；11-27～11-30 幾份 thinking 掛著的三十幾題沒逐題對；idle-polling 第 3 刀還做不做沒問過他；家機 `~/.aos/scratch` 26 GB（他 11-25 授權過清，量變大了，清之前再確認一次）。
-- 請公司做的五項照舊（見 `17b5e67b9` 的 HANDOFF）。
+**12-05 晚做完、上一條 HANDOFF 沒寫到的**：介面改成可執行的介面檔（`proto9/py/schema-check`、12 塊介面、測試、規範，12-05 第 73～75 段）；舊實驗夾 `iface-tree-1205` 刪了；試玩教學頁更新重傳。
+
+**還開著（承上一條）**：試玩組 try-1205 等他玩完回饋；新 fsm agent 要不要取代 `proto9/py/agent`；12-05 的五個小【擬】他沒回；`ctl_split` 的 O_APPEND 測試偶爾失敗；進度檔缺 proto9 規範與介面這條主線的總條目；家機 `~/.aos/scratch` 26 GB（清之前再確認）；請公司做的五項照舊（見 `17b5e67b9` 的 HANDOFF）。
