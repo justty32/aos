@@ -3,7 +3,7 @@ kernel、proc、agent 介面第二版：照 demo → 測試版 → 正式版 →
 
 # kernel、proc、agent 介面：按階段切（第二版，12-05）
 
-**結論：12 個模組，demo 4 個、測試版 2 個、正式版 3 個、DLC 3 個，一個模組一個檔；12-05 晚起每個檔都是可執行的介面檔（第一行 `#!` 指向 `schema-check`、下面純 JSON），量＝執行它：`iface/kernel-demo 物件`，0 合、1 不合。`./run.sh` 51 項都照預期（`out.txt`），其中 17 項量的是真的東西（kernel-first-1204 的 root kernel、它起的 `sleep` 與 `good-proc`、它起的 agent-first-1204 alice，與兩個原始碼夾）。** DLC 做了 3 個（從正式版移出來的），其餘 DLC、mod 只寫規劃。第一版（上一層夾，20 個模組）不刪不改。
+**結論：12 個模組，demo 4 個、測試版 2 個、正式版 3 個、DLC 3 個，一個模組一個檔；12-05 晚起每個檔都是可執行的介面檔（第一行 `#!` 指向 `schema-check`、下面純 JSON），量＝執行它：`iface/kernel-demo 物件`，0 合、1 不合。`./run.sh` 51 項都照預期（`out.txt`），其中 17 項量的是真的東西（`proto9/py` 的 root kernel、它起的 `sleep`、kernel-first-1204 的 `good-proc` 與 `proto9/py` 的 alice，與兩個原始碼夾）。** DLC 做了 3 個（從正式版移出來的），其餘 DLC、mod 只寫規劃。第一版（上一層夾，20 個模組）不刪不改。
 
 **正式版（12-05 傍晚照題 5～8 的回答瘦身）**：三塊各疊在前一階段上，只多「內容」的要求——`proc-release`（`state` 一行一個「名稱: 值」，**哪幾行不規定**；`ctl` 不規定字，不認得的字退非 0、碼不規定）、`kernel-release`（**什麼都不加**，namespace 不要求）、`agent-release`（`.aos/decl` **只要在**，格式不管）。**所以三塊量起來，跟 proc-test、kernel-demo、agent-test 完全一樣**（內容量不到，規範 §8.5），名字暫時留著，見第 6 節拿不準。
 
@@ -28,7 +28,7 @@ DLC     proc-state     = proc-release + state 至少 aos_name、aos_pid 兩行  
         agent-test = agent-demo + proc-test + .aos/decl
 demo    proc-demo      .aos/proc（活著）
         kernel-demo    exec、procs/（每格 = proc-demo）、procs_ctl
-        agent-src-demo .aos/.meta/call、llm、prompts、tools          ← 原始碼夾，call 它就起一隻
+        agent-src-demo .aos/.exec、llm、prompts、tools               ← 原始碼夾，執行它就起一隻
         agent-demo     = agent-src-demo + proc-demo + say、ask、state  ← 跑起來的那隻
 ```
 
@@ -44,7 +44,7 @@ demo 的玩法：kernel 的**起、看名冊、kill**（定・12-04 第 14 段�
 |---|---|---|---|
 | `proc-demo` | demo | `.aos/proc` 在（斷了＝不在） | 名冊每格看 `.aos/proc`：定・12-04 第 17、21 段（跟 12-05 第 8 段的衝突見題 1） |
 | `kernel-demo` | demo | `exec`（x）、`procs/`（夾，每個成員合 proc-demo，`.aos` 不算成員）、`procs_ctl`（x） | 必須只有 exec、其餘可選：定・12-04 第 15 段；`procs_ctl` 是 call 的小程式：定・12-04 第 21 段；demo 三樣都要：【擬】 |
-| `agent-src-demo` | demo | `.aos/.meta/call`（x）、`llm`（x）、`prompts`（在就好）、`tools`（夾） | 資料夾被 call 看 `.aos/.meta/call`：定・12-04 第 13 段；`agent(llm, prompts, tools)` 是使用者 11-06 的；其餘【擬】 |
+| `agent-src-demo` | demo | `.aos/.exec`（可執行檔，`-aaxaaaaaa`）、`llm`（x）、`prompts`（在就好）、`tools`（夾） | 資料夾被執行看 `.aos/.exec`、它必須是可執行檔：定・使用者 12-06（「整個換。」「.iface, .exec兩個都必須是可執行檔。」；[spec/iface.md](../../spec/iface.md) §5）；寫成 `-`（一般檔）：【擬】；`agent(llm, prompts, tools)` 是使用者 11-06 的；其餘【擬】 |
 | `agent-demo` | demo | agent-src-demo＋proc-demo＋`say`（x）、`ask`（x）、`state`（r） | `say` 必須：12-03 第 4 題（定）；跑起來的跟原始碼同形、`ask`、`state`：【擬】（agent介面規劃-1204） |
 | `proc-test` | 測試版 | proc-demo＋`ctl`（x）、`state`（r） | proc 直接用 `X/ctl`、`X/state`：定・12-05 第 8 段；ctl／state 歸 aos proc：定・12-04 第 7 段；ctl 是執行的：【擬】 |
 | `agent-test` | 測試版 | agent-demo＋proc-test（多 `ctl`）＋`.aos/decl`（在就好） | `.aos/decl` 是 meta 宣告檔：定・12-04 第 5 段；格式不管：【擬】 |
@@ -72,13 +72,14 @@ demo 的玩法：kernel 的**起、看名冊、kill**（定・12-04 第 14 段�
   - kernel-ns：有 `ns`（444）的合；沒 `ns`、`ns` 權限 000 的不合。
   - proc-state：`P` 合（內容量不到，空的 `state` 也合）；只有 `.aos/proc` 的不合。
   - agent-decl：`A` 合；`Adir`（`.aos/decl` 是夾）不合。
-- **第 5 節（17 項）真的東西**（kernel-first-1204 的 `aos-kernel` 起 root kernel `R`，在裡面 exec 一支 `sleep`、kernel-first 的 `samples/good-proc` 與 agent-first-1204 的 alice）：
+- **第 5 節（17 項）真的東西**（`proto9/py` 的 `aos-kernel` 起 root kernel `R`，在裡面 exec 一支 `sleep`、kernel-first 的 `samples/good-proc` 與 `proto9/py` 的 alice）：
+  - 12-06 資料夾入口定為 `.aos/.exec` 後，agent-first-1204 的 alice 不再合 agent-src-demo、kernel-first-1204 的 kernel（它的 `aos-call` 不認 `.aos/.exec`）也起不了 py 的 alice；舊實驗夾不改，所以 kernel 與 alice 換成 `proto9/py` 的；`good-proc` 是普通程式，照舊用 kernel-first 的。換了之後 5 項的答案從不合變成合（下面標「12-06 起合」）。
   - `R` 合 kernel-demo、klive。
   - `R/procs/sleep` 合 proc-demo，不合 proc-test（沒擺 ctl、state）。
-  - `R/procs/alice` 合 agent-src-demo、agent-demo，不合 agent-test（agent-first 沒做 `ctl`）。
-  - `agent-first-1204/alice/` 合 agent-src-demo、不合 agent-demo（它沒在跑）；`kernel-first-1204/samples/agent` 不合 agent-src-demo（只有入口，沒有 llm、prompts、tools）。
-  - 正式版（5 項）：`R` **合** kernel-release（正式版瘦身後跟 demo 一樣）；`sleep` 沒有 `ctl`、`state`；`good-proc` 的 `ctl` 是具名管道（`prw-r--r--`，kernel-first 做在「ctl 是執行的」之前），連 proc-test 都不合；alice 沒有 `ctl`。這 4 項不合，照預期。
-  - DLC（2 項，都不合，照預期）：`R` 沒有 `ns`；alice 沒有 `ctl`（它的 `.aos/decl` 連到 `decl/alice.json`，是能讀的檔，這部分合 agent-decl）。
+  - `R/procs/alice` 合 agent-src-demo、agent-demo、agent-test（12-06 起合：py 的 alice 有 `ctl`）。
+  - `py/alice/` 合 agent-src-demo、不合 agent-demo（它沒在跑）；`kernel-first-1204/samples/agent` 不合 agent-src-demo（沒有 `.aos/.exec`，也沒有 llm、prompts、tools）。
+  - 正式版（5 項）：`R` **合** kernel-release（正式版瘦身後跟 demo 一樣）；`sleep` 沒有 `ctl`、`state`；`good-proc` 的 `ctl` 是具名管道（`prw-r--r--`，kernel-first 做在「ctl 是執行的」之前），連 proc-test 都不合。這 3 項不合，照預期；alice 合 agent-release（12-06 起合）。
+  - DLC（2 項，12-06 起都合）：`R` 有空的 `ns`；alice 有 `ctl`、`.aos/decl` 是能讀的檔。
   - 只印、不量：`good-proc` 與 alice 的 `state`。alice 有 `aos_name`、`aos_pid`，內容合 DLC proc-state；`good-proc` 寫的是 `name`、`pid`（沒有 `aos_`），內容不合 proc-state，但合正式版（「名稱: 值」就好）——這些 schema-check 都看不到。
   - 收尾：`procs_ctl kill` 三隻、SIGTERM kernel、`wait`；跑完查過沒有殘留行程。
 - **第 6 節（3 項，12-05 晚加）介面檔是程式**：沒 x 的介面檔執行不了，回 126（它照樣是合法介面，只是不能直接執行，要量就自己打 `schema-check 介面檔 物件`）；`AOS_HOME` 沒設，`#!` 那行找不到 schema-check，回 127；`aos-call iface/kernel-demo K` 回 0（aos-call 本來就直接執行可執行檔）。
@@ -211,7 +212,7 @@ iface-modules-1205/
 ├── README.md   這份
 ├── iface/      12 個可執行的介面檔（demo 4、測試版 2、正式版 3、DLC 3）：第一行 #! 指向 schema-check，下面純 JSON
 ├── run.sh      51 項；物件建在 work-XXXXXX，跑完刪掉、行程收乾淨
-└── out.txt     上一次的結果（家機 12-05 晚，改成可執行的介面檔後重跑）
+└── out.txt     上一次的結果（家機 12-06，入口改名 `.aos/.exec` 後重跑）
 ```
 
 （以前的 `fits` 轉接〔借第五版 aos-fits〕12-05 晚退場：介面檔自己就能執行。aos-fits 原本留在 `iface-tree-1205` 當資料夾寫法的實驗，那夾 12-06 已刪，看 git 歷史，最後還在的 commit 是 `4c01c6d55`。）

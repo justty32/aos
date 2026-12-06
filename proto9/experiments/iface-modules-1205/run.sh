@@ -6,7 +6,7 @@ export PYTHONDONTWRITEBYTECODE=1
 umask 022
 ME=$PWD; EX=$(cd .. && pwd)
 KF=$EX/kernel-first-1204
-AF=$EX/agent-first-1204
+PY=$EX/../py
 W=$(mktemp -d "$ME/work-XXXXXX") || exit 2
 PIDS=()
 cleanup() {
@@ -37,7 +37,7 @@ cp -a "$O/K" "$O/Kdead"; mkdir -p "$O/Kdead/procs/b/.aos"; ln -s /nonexistent-$$
 mkdir -p "$O/Kmin"; x "$O/Kmin/exec" 755
 mkdir -p "$O/P/.aos"; ln -s /proc/$$ "$O/P/.aos/proc"; x "$O/P/ctl" 755; x "$O/P/state" 644
 cp -a "$O/P" "$O/Pnox"; chmod 644 "$O/Pnox/ctl"
-mkdir -p "$O/S/.aos/.meta" "$O/S/prompts" "$O/S/tools"; x "$O/S/.aos/.meta/call" 755; x "$O/S/llm" 755
+mkdir -p "$O/S/.aos" "$O/S/prompts" "$O/S/tools"; x "$O/S/.aos/.exec" 755; x "$O/S/llm" 755
 cp -a "$O/S" "$O/Sfile"; rm -r "$O/Sfile/tools"; : > "$O/Sfile/tools"
 cp -a "$O/K" "$O/KR"; x "$O/KR/ns" 444
 cp -a "$O/KR" "$O/KRnor"; chmod 000 "$O/KRnor/ns"
@@ -90,12 +90,12 @@ t 1 "$O/K/procs/a" proc-state
 t 0 "$O/A" agent-decl
 t 1 "$O/Adir" agent-decl
 
-echo; echo "# 5. real objects: kernel-first-1204 root kernel, a sleep, its good-proc and agent-first-1204 alice started in it"
+echo; echo "# 5. real objects: proto9/py root kernel, a sleep, kernel-first-1204 good-proc and proto9/py alice started in it"
 R=$W/R
-"$KF/aos-kernel" "$R" 2>"$W/kernel.log" & KP=$!; PIDS+=("$KP")
+"$PY/aos-kernel" "$R" 2>"$W/kernel.log" & KP=$!; PIDS+=("$KP")
 for i in $(seq 50); do [ -e "$R/exec" ] && break; sleep 0.1; done
 "$R/exec" sleep 60 & PIDS+=("$!")
-"$R/exec" "$AF/alice" 2>"$W/agent.log" & PIDS+=("$!")
+"$R/exec" "$PY/alice" 2>"$W/agent.log" & PIDS+=("$!")
 "$R/exec" "$KF/samples/good-proc" >/dev/null 2>&1 & PIDS+=("$!")
 for i in $(seq 50); do [ -e "$R/procs/alice/say" ] && [ -e "$R/procs/sleep" ] && [ -e "$R/procs/good-proc/ctl" ] && break; sleep 0.1; done
 t 0 "$R" kernel-demo
@@ -104,19 +104,19 @@ t 0 "$R/procs/sleep" proc-demo
 t 1 "$R/procs/sleep" proc-test
 t 0 "$R/procs/alice" agent-src-demo
 t 0 "$R/procs/alice" agent-demo
-t 1 "$R/procs/alice" agent-test
-t 0 "$AF/alice" agent-src-demo
-t 1 "$AF/alice" agent-demo
+t 0 "$R/procs/alice" agent-test
+t 0 "$PY/alice" agent-src-demo
+t 1 "$PY/alice" agent-demo
 t 1 "$KF/samples/agent" agent-src-demo
 echo "## release"
 t 0 "$R" kernel-release
 t 1 "$R/procs/sleep" proc-release
 t 1 "$R/procs/good-proc" proc-test
 t 1 "$R/procs/good-proc" proc-release
-t 1 "$R/procs/alice" agent-release
+t 0 "$R/procs/alice" agent-release
 echo "## DLC"
-t 1 "$R" kernel-ns
-t 1 "$R/procs/alice" agent-decl
+t 0 "$R" kernel-ns
+t 0 "$R/procs/alice" agent-decl
 echo "## shown, not measured: what state says (DLC proc-state wants aos_name and aos_pid lines); a number value turned into N"
 for p in good-proc alice; do echo "\$ cat R/procs/$p/state"; sed 's/: [0-9][0-9]*$/: N/; s/^/  /' "$R/procs/$p/state"; done
 "$R/procs_ctl" kill sleep; "$R/procs_ctl" kill alice; "$R/procs_ctl" kill good-proc

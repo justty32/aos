@@ -53,7 +53,7 @@ $ iface/state-decl obj/Adir
   obj/Adir/.aos/decl: mode is drwxr-xr-x, want -raaaaaaaa
   -> 1
 $ iface/state-decl obj/P
-  obj/P/.aos/.meta: missing
+  obj/P/.aos/.exec: missing
   obj/P/.aos/decl: missing
   obj/P/ask: missing
   obj/P/llm: missing
@@ -101,7 +101,7 @@ $ iface/agent-decl obj/Adir
   obj/Adir/.aos/decl: mode is drwxr-xr-x, want -raaaaaaaa
   -> 1
 
-# 5. real objects: kernel-first-1204 root kernel, a sleep, its good-proc and agent-first-1204 alice started in it
+# 5. real objects: proto9/py root kernel, a sleep, kernel-first-1204 good-proc and proto9/py alice started in it
 $ iface/kernel-demo R
   -> 0
 $ iface/klive R
@@ -117,17 +117,17 @@ $ iface/agent-src-demo R/procs/alice
 $ iface/agent-demo R/procs/alice
   -> 0
 $ iface/agent-test R/procs/alice
-  R/procs/alice/ctl: missing
-  -> 1
-$ iface/agent-src-demo agent-first-1204/alice
   -> 0
-$ iface/agent-demo agent-first-1204/alice
-  agent-first-1204/alice/.aos/proc: missing
-  agent-first-1204/alice/ask: missing
-  agent-first-1204/alice/say: missing
-  agent-first-1204/alice/state: missing
+$ iface/agent-src-demo ../py/alice
+  -> 0
+$ iface/agent-demo ../py/alice
+  ../py/alice/.aos/proc: missing
+  ../py/alice/ask: missing
+  ../py/alice/say: missing
+  ../py/alice/state: missing
   -> 1
 $ iface/agent-src-demo kernel-first-1204/samples/agent
+  kernel-first-1204/samples/agent/.aos/.exec: missing
   kernel-first-1204/samples/agent/llm: missing
   kernel-first-1204/samples/agent/prompts: missing
   kernel-first-1204/samples/agent/tools: missing
@@ -146,15 +146,12 @@ $ iface/proc-release R/procs/good-proc
   R/procs/good-proc/ctl: mode is prw-r--r--, want aaaxaaaaaa
   -> 1
 $ iface/agent-release R/procs/alice
-  R/procs/alice/ctl: missing
-  -> 1
+  -> 0
 ## DLC
 $ iface/kernel-ns R
-  R/ns: missing
-  -> 1
+  -> 0
 $ iface/agent-decl R/procs/alice
-  R/procs/alice/ctl: missing
-  -> 1
+  -> 0
 ## shown, not measured: what state says (DLC proc-state wants aos_name and aos_pid lines); a number value turned into N
 $ cat R/procs/good-proc/state
   name: good-proc
@@ -165,7 +162,6 @@ $ cat R/procs/alice/state
   aos_pid: N
   stage: idle
   queue: N
-  switches: q1=a q2=a q3=a use_link=0
 
 # 6. an interface file is a program: how it can fail to run, and aos-call
 $ iface/proc-demo-nox obj/P
