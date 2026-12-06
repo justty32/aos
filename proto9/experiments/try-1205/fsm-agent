@@ -17,6 +17,7 @@ import json, os, queue, signal, socket, subprocess, sys, threading, time
 
 PY = os.path.normpath(os.path.dirname(os.path.realpath(__file__)) + "/../../py")   # aos-call, agent-client
 TAIL, PID = "/.aos/.exec", os.getpid()                # a folder's entry = folder + TAIL; the one place that knows it
+# entry order: .aosm, then .aos (a folder), then .aos/.meta, then the fixed layout; .aosm and .meta are reserved, not read yet
 CTL = {"state": "print the state I am in and how many sentences wait", "stop": "finish the cell in hand, then end (exit 0)"}
 inbox, held = queue.Queue(), []                         # what was said: (text, asker's conn or None); ctl stop callers
 prompts, batch, stage, stopping, child = [], [], "-", False, None

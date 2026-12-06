@@ -10,12 +10,13 @@ Takes the first rule that applies to A; that rule decides (a checker's non-zero 
      blocks); RESULT is an empty file iface-check makes in a temp folder. The other end writes one line there:
      0 fits, anything else does not. No reader on a FIFO, a newline in TARGET, or no answer in --wait: 2.
   4. A is a folder with an entry A/.aos/.iface (else A/.aos/.exec): run  ENTRY TARGET  and nothing else.
-     An entry that is there but not an executable file means A is written wrong (2); it does not fall back to rule 5.
+     An entry that is there but not an executable file, or an A/.aos that is not a folder, means A is written wrong
+     (2); it does not fall back to rule 5. A/.aosm and A/.aos/.meta are reserved names: never read, change nothing.
   5. A is a folder without an entry: every name under A must be in TARGET, of the same kind (folder or file);
      names only in TARGET do not matter; modes are not looked at. A's own .aos is not layout; A/.aos/.aos/x stands
      for TARGET/.aos/x. Then every node of A is judged against its TARGET node by rules 1-4 (a subfolder with an
      entry must be a folder in TARGET too, then only its entry runs; its insides are not compared). A node no rule
-     applies to counts as fitting (stderr warning).
+     applies to counts as fitting (stderr warning). A .aosm in A only has to be in TARGET, same kind; nothing more.
 Exit: 0 fits; 1 does not (stdout: "path: reason" lines; checkers' own output goes through as it is);
       2 cannot tell, A is written wrong, or bad usage (stderr: "iface-check: reason").
   --run=no        run nothing, write nothing: compare layouts only. Nodes that need running are skipped (stderr
@@ -29,6 +30,7 @@ sys.dont_write_bytecode = True
 PROG = "iface-check"
 FIT, NOFIT, CANT = 0, 1, 2
 ENTRIES = (".iface", ".exec")
+RESERVED = ".aosm"                                             # reserved name: in a layout compared, never judged
 MISSING, WANT_DIR, WANT_FILE = "missing", "is a file, want a folder", "is a folder, want a file"
 
 
@@ -166,8 +168,11 @@ def judge_file(a, st, target, top):
 
 # ---- rule 4: a folder with an entry ---------------------------------------------------------------------------
 def entry(f):
-    """F/.aos/.iface, else F/.aos/.exec; None when neither is there. Broken when the one found is not an executable file.
-    The only place that knows where a folder's entry is: a later rule (e.g. a .meta naming the paths) goes in here."""
+    """F/.aos/.iface, else F/.aos/.exec; None when neither is there. Broken when F/.aos is there but not a folder, or the
+    one found is not an executable file. The only place that knows where a folder's entry is (spec 5)."""
+    # order: F/.aosm, then F/.aos (a folder), then F/.aos/.meta, then the fixed layout; .aosm and .meta are reserved, not read yet
+    st = a_stat(os.path.join(f, ".aos"))
+    if st is not None and not stat.S_ISDIR(st.st_mode): raise Broken("%s/.aos: must be a folder" % f)
     for n in ENTRIES:
         e = os.path.join(f, ".aos", n)
         st = a_stat(e)
@@ -205,9 +210,10 @@ def walk(f, b, seen, nodes, bad):
         if stat.S_ISDIR(st.st_mode):
             key = (st.st_dev, st.st_ino)
             if key in seen: raise Broken("%s: link loop (a folder inside itself)" % a)
-            e = entry(a)
+            e = entry(a) if name != RESERVED else None
             k = kind(bt) if bt is not None else None
             if bt is not None and k != "d": bad.append("%s: %s" % (bt, MISSING if k is None else WANT_DIR))
+            if name == RESERVED: continue                      # .aosm: only there-or-not and kind (spec 5)
             if e:                                              # itself compared, then only its entry (spec 4.4.3)
                 if k == "d": nodes.append((e, None, bt))
                 continue
@@ -215,7 +221,7 @@ def walk(f, b, seen, nodes, bad):
         elif bt is not None:
             k = kind(bt)
             if k != "-": bad.append("%s: %s" % (bt, MISSING if k is None else WANT_FILE))
-            else: nodes.append((a, st, bt))
+            elif name != RESERVED: nodes.append((a, st, bt))
 
 
 def check(a, target):

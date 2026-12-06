@@ -6,8 +6,9 @@
 - A plain executable file: exec it (same PID), args passed as they are.
 - A folder: only <target>/.aos/.exec, which must be an executable file (program, script or a link
   to one); its argv[0] is "<target>/.aos/.exec", so it knows its folder. The cwd stays.
-- Exit code: the target's own; 126 = found but cannot be called (no entry, entry not an executable
-  file, not a plain file, unknown format); 127 = not found; 2 = usage. stdin/stdout/stderr are the caller's.
+- Exit code: the target's own; 126 = found but cannot be called (no entry, .aos not a folder, entry not
+  an executable file, not a plain file, unknown format); 127 = not found; 2 = usage. stdin/stdout/stderr are the caller's.
+- .aosm and .aos/.meta are reserved names: never read, they change nothing.
 - Reads no aos format, guesses no main or run.sh, finds no interpreter for a file without #!.
 """
 import os, shutil, stat, sys
@@ -20,6 +21,9 @@ def fail(code, msg):
 
 def entry(folder):
     """where a folder's entry is: the one place that knows it."""
+    # order: folder/.aosm, then folder/.aos (a folder), then .aos/.meta, then the fixed layout; .aosm and .meta are reserved, not read yet
+    if os.path.lexists(os.path.join(folder, ".aos")) and not os.path.isdir(os.path.join(folder, ".aos")):
+        fail(126, f"{folder}/.aos: not a folder; it must be one")
     return os.path.join(folder, ".aos/.exec")
 
 

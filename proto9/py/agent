@@ -12,6 +12,7 @@ import collections, json, os, signal, socket, subprocess, sys, threading, time
 HERE = os.path.dirname(os.path.realpath(__file__))
 CALL, CLIENT = f"{HERE}/aos-call", f"{HERE}/agent-client"
 TAIL = "/.aos/.exec"                           # a folder's entry = folder + TAIL; the one place that knows it
+# entry order: .aosm, then .aos (a folder), then .aos/.meta, then the fixed layout; .aosm and .meta are reserved, not read yet
 PID = os.getpid()
 child = None                                   # the tool or llm I am waiting for right now
 CTL = {"stop": "finish the step in hand, then end (exit 0)"}   # the words P/ctl knows; change here

@@ -69,6 +69,8 @@ cp -a "$W/F" "$W/Fnox"; chmod 644 "$W/Fnox/.aos/.exec"
 check "aos-call Fnox   (.aos/.exec not executable)" 126 ./aos-call "$W/Fnox"
 mkdir -p "$W/Fdir/.aos/.exec/.aos"; cp -a "$W/F/.aos/.exec" "$W/Fdir/.aos/.exec/.aos/.exec"
 check "aos-call Fdir   (.aos/.exec is a folder: not looked into)" 126 ./aos-call "$W/Fdir"
+mkdir -p "$W/Ffile"; : > "$W/Ffile/.aos"
+check "aos-call Ffile   (.aos is a file: it must be a folder)" 126 ./aos-call "$W/Ffile"
 
 echo; echo "# 4. test and release: alice and K fit (want 0); a plain sleep stays proc-demo only (want 1)"
 fits "$K/procs/alice" proc-test 0

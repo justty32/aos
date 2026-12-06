@@ -103,6 +103,16 @@ mkdir -p i/E5/.aos; cp i/xtext i/E5/.aos/.iface; t 2 i/E5 o/D   # an entry that 
 mkdir -p i/E6/.aos; ln -s ../../isdir i/E6/.aos/.iface; t 0 i/E6 o/D   # an entry that is a link
 mkdir -p i/E7/.aos; ln -s /nonexistent-$$ i/E7/.aos/.iface; t 2 i/E7 o/D
 t 2 --run=no i/E1 o/D
+echo "## A/.aosm and A/.aos/.meta are reserved names (2026-12-06): there or not, file or folder, nothing changes"
+for m in f d; do
+  cp -a i/E1 i/Em$m; cp -a i/E1 i/Et$m
+  if [ $m = f ]; then sh_ i/Em$m/.aosm 'exit 7'; sh_ i/Et$m/.aos/.meta 'exit 7'; else mkdir i/Em$m/.aosm i/Et$m/.aos/.meta; fi
+  t 0 i/Em$m o/D; t 1 i/Em$m o/F; t 0 i/Et$m o/D; t 1 i/Et$m o/F
+done
+mkdir -p i/Lm1/.aos/.meta/x; t 0 i/Lm1 o/D                     # rule 5: .aos/.meta is under A's own .aos, not layout
+echo "## A/.aos must be a folder: a file there means A is written wrong (2), also in a subfolder"
+mkdir -p i/Ef; : > i/Ef/.aos; t 2 i/Ef o/D; t 2 --run=no i/Ef o/D
+mkdir -p i/Ef2/sub; : > i/Ef2/sub/.aos; t 2 i/Ef2 o/D
 
 echo; echo "# rule 5: a folder without an entry -- compare the layout, then judge each node"
 mkdir -p i/L/sub i/L/.aos; : > i/L/f; : > i/L/sub/g; : > i/L/.aos/not-layout
@@ -133,6 +143,11 @@ echo "## ...but the subfolder itself is layout: TARGET must have it, as a folder
 mkdir -p i/Ls3/nosuch/.aos; ln -s /usr/bin/true i/Ls3/nosuch/.aos/.iface; t 1 i/Ls3 o/D   # o/D/nosuch missing
 mkdir -p i/Ls4/f/.aos; ln -s /usr/bin/true i/Ls4/f/.aos/.iface; t 1 i/Ls4 o/D             # o/D/f is a file
 mkdir -p i/Ls5/sub/.aos; ln -s /usr/bin/true i/Ls5/sub/.aos/.iface; t 0 i/Ls5 o/D         # o/D/sub is a folder
+echo "## a .aosm in a layout: TARGET must have it, same kind; it is never run, its insides are not compared"
+mkdir -p o/Mf o/Md/.aosm; : > o/Mf/.aosm
+mkdir -p i/Lmf; sh_ i/Lmf/.aosm 'exit 7'; t 1 i/Lmf o/D; t 0 i/Lmf o/Mf; t 1 i/Lmf o/Md
+mkdir -p i/Lmd/.aosm/x; t 0 i/Lmd o/Md; t 1 i/Lmd o/Mf
+mkdir -p i/Lms/sub; : > i/Lms/sub/.aosm; t 1 i/Lms o/D                  # in a subfolder too: o/D/sub/.aosm missing
 echo "## links, loops, unreadable folders, A missing"
 mkdir -p i/Lln; ln -s ../isfile i/Lln/f; t 0 i/Lln o/D           # a link to a shared checker
 ln -s ../isfile i/Lln/sub; t 1 i/Lln o/D                        # kind follows the link: a file, want o/D/sub a file

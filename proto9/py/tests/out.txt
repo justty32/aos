@@ -98,6 +98,9 @@ $ aos-call Fnox   (.aos/.exec not executable)
 $ aos-call Fdir   (.aos/.exec is a folder: not looked into)
   aos-call: Fdir/.aos/.exec: not an executable file; a folder's entry must be one
   -> 126
+$ aos-call Ffile   (.aos is a file: it must be a folder)
+  aos-call: Ffile/.aos: not a folder; it must be one
+  -> 126
 
 # 4. test and release: alice and K fit (want 0); a plain sleep stays proc-demo only (want 1)
 $ M/proc-test K/procs/alice
@@ -306,4 +309,4 @@ $ test ! -e K   (the kernel took its folder down)
   agent[PID] T ctl stop
   agent[PID] T stopped (ctl stop)
 
-97 as wanted, 0 not
+98 as wanted, 0 not
