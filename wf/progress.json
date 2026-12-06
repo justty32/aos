@@ -444,14 +444,16 @@
     },
     "proto9-iface-v01": {
       "title": "proto9 介面主線：照使用者 v0.1 做基礎實作",
-      "status": "open",
+      "status": "等使用者",
       "flow": "dispatch",
-      "what": "v0.1（12:43 版）規則 1～5、入口順序、.aosm/.aosme、$AOS_HOME/tool/ 都已定；基礎實作前三刀做完：tool/ 路徑（a9788f2e7）、iface-check 拆檔＋可讀葉子＋.aosm 最小版＋.aosme＋iface-ls（0be0ca76e）、iface-test（db8b2877d）",
-      "next": "補 iface-test 的 README／規範字（sonnet）→ 第 4 刀方式 2 走第一遍與作業說明；頂層規範五題等使用者的 v0.2",
+      "what": "v0.1（12:43 版）規則 1～5、入口順序、.aosm/.aosme、$AOS_HOME/tool/ 已定；基礎實作前三刀做完（a9788f2e7、0be0ca76e、db8b2877d），iface-test 文件補好（79804499e）；第 4 刀前半：方式 2 範例草稿 proto9/experiments/iface-way2-1206/（f71eb65b6）等使用者改；decl 殘跡清了 aos-daemon（5997a2c4d，兩個【擬】）；試玩頁重傳（200b7a810）",
+      "next": "等使用者回來裁（12-06 傍晚出門）：①.aosmi/.metai 五題（報告 9ee9d3164）②範例草稿四點（iface-way2-1206/README）③decl：pi/mini-sandbox 的 .aos/decl/aos/llm|net 換不換、iface.md §9 第 5 條讀法、daemon 兩個【擬】④scratch 留下 20 個有未交改動／獨有 commit 的夾刪不刪（~/.aos/scratch-cleanup-1206.txt）；頂層規範五題等 v0.2",
       "see": [
         "wf/HANDOFF.md",
         "proto8/thinking/2026-12/06/照v0.1重想-1206.md",
-        "proto9/spec/iface.md"
+        "proto9/spec/iface.md",
+        "proto8/thinking/2026-12/06/aosmi-metai-可行性-1206.md",
+        "proto9/experiments/iface-way2-1206/README.md"
       ],
       "since": "2026-12-06"
     }
