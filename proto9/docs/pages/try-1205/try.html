@@ -126,7 +126,8 @@ th{background:var(--out)}
 <li><b>規則 3</b>：A 能寫 → 寫一行 <code>target 回覆路徑</code> 進去，到回覆路徑等答案（預設等 5 秒）。</li>
 <li><b>規則 4</b>：A 是資料夾、有入口 → 依序找 <code>A/.aos/.iface</code> → <code>A/.aos/.exec</code> → <code>A/.iface</code> → <code>A/.exec</code>，第一個找到的照規則 1 跑；它不能執行＝介面寫錯（回 2），不退去規則 5。</li>
 <li><b>規則 5</b>：A 是資料夾、沒入口 → 比佈局：A 有的 target 也要有，只比在不在、是檔還是夾；比完再對每個節點跑規則 1～4。A 自己的 <code>.aos</code> 不算佈局；要 target 有 <code>.aos/x</code>，在 A 裡寫 <code>.aos/.aos/x</code>。</li>
-<li><b>讀一個資料夾的順序</b>：<code>.aosm</code> → <code>.aos</code>（必須是資料夾）→ <code>.aos/.meta</code>。<code>.aosm</code> 第一版是一份 JSON 物件，介紹的鍵叫 <code>description</code>，程式只解析、列出，不改變答案；不算佈局要求。介面夾某層有 <code>.aosme</code>＝target 那層必須有 <code>.aosm</code>。<code>.aos/.meta</code> 還沒定，保留不讀。</li>
+<li><b>讀一個資料夾的順序</b>：<code>.aosm</code> → <code>.aos</code>（必須是資料夾）→ <code>.aos/.meta</code>。<code>.aosm</code> 第一版是一份 JSON 物件，介紹的鍵叫 <code>description</code>，程式只解析、列出，不改變答案；不算佈局要求。<code>.aos/.meta</code> 還沒定，保留不讀。</li>
+<li><b>要 target 有保留名，就在名字後面加 i</b>（12-06 晚）：<code>.aosmi</code>＝target 要有 <code>.aosm</code>、<code>.aosi</code>＝要有 <code>.aos</code>、<code>.ifacei</code>／<code>.execi</code>＝要有 <code>.iface</code>／<code>.exec</code>、<code>.aos/.metai</code>＝要有 <code>.aos/.meta</code>；多一個 i 剝一個（<code>.aosmii</code>＝要有 <code>.aosmi</code>）。它就是一個普通節點：空檔＝要有、而且是檔；有 x 就被執行成 <code>.aosmi T/.aosm</code>。下午的 <code>.aosme</code> 拿掉了。<code>.aos/.aos/x</code>（疊兩次）照舊能用，跟 <code>.aosi/x</code> 同義。</li>
 <li><b>被執行時</b>（不是當介面用）：資料夾跑 <code>.aos/.exec</code>，沒有才跑 <code>.exec</code>（只認這兩個）。</li>
 <li><b>工具在哪</b>：<code>$AOS_HOME/tool/</code>；proto9 的固定 home 是 <code>~/repo/aos/proto9/home</code>（<code>tool</code> 連到 <code>proto9/py</code>）。<code>iface-check</code> 量、<code>iface-ls</code> 列出會被怎麼讀、<code>iface-test</code> 拿夾具量、<code>schema-check</code> 是介面檔背後那支。</li>
 </ul></details>
@@ -143,7 +144,6 @@ th{background:var(--out)}
 <li>llm kernel 的用量記在它自己那格裡，<code>./try down</code> 之後就歸零；fake 版不記次數。</li>
 <li>fake 劇本只認兩句（有 <code>upper</code>、有 <code>now tool</code>），其他都回 <code>FAKE OK …</code>。</li>
 <li>llm kernel 那格還擺 <code>.aos/decl/aos/llm/</code>（<code>llm-ask</code> 從那裡讀 socket 位置與模型名），bob 也有 <code>.aos/decl</code>（DLC agent-decl 要它在）。「<code>.aos/decl/xxx</code> 擺著就算有 xxx 介面」那套 12-06 從規範拿掉了，現在「有沒有某個介面」一律拿介面去量；這裡的 decl 只剩「放資料的地方」，名字是舊的，還沒跟著改。</li>
-<li>「target 要有 <code>.exec</code>／<code>.iface</code>」用資料夾介面寫不出來（介面夾裡叫這名字的會被當成介面自己的入口），要說得用介面檔。</li>
 </ul></details>
 <details><summary>決定（定的寫「定」，其餘【擬】都可以改）</summary><ul>
 <li><b>定・使用者 12-05</b>：fsm agent 是一支超輕量的普通 proc，照表走、外接的都對上 aos 的介面；<code>state</code> 起來時寫一次，不每換格重寫（「甲」）。</li>
@@ -155,11 +155,13 @@ th{background:var(--out)}
 <li>【擬】每支工具給模型一個只有一個文字參數的 function；一個問題最多 6 輪工具。</li>
 <li>【擬】名冊上沒有的名字 <code>procs_ctl kill</code> 回 0：kernel 規格寫「kill 一個不在的名字也算成了」，那段本身也是【擬】。</li>
 <li><b>定・使用者 12-06</b>：介面照 v0.1 規則 1～5 判；入口順序 <code>A/.aos/.iface</code> → <code>A/.aos/.exec</code> → <code>A/.iface</code> → <code>A/.exec</code>；被執行時 <code>.aos/.exec</code>，「A/.exec也認吧，但就只有A/.exec」。</li>
-<li><b>定・使用者 12-06</b>：<code>.aosm</code> 一夾一份 JSON、介紹的鍵叫 <code>description</code>、「.aosm不算要求」；有 <code>.aosme</code>＝target 要有 <code>.aosm</code>；工具住 <code>$AOS_HOME/tool/</code>（「我們這套是用來徹底替代proto8的，所以可以用AOS_HOME」）。</li>
+<li><b>定・使用者 12-06</b>：<code>.aosm</code> 一夾一份 JSON、介紹的鍵叫 <code>description</code>、「.aosm不算要求」；工具住 <code>$AOS_HOME/tool/</code>（「我們這套是用來徹底替代proto8的，所以可以用AOS_HOME」）。</li>
+<li><b>定・使用者 12-06 晚</b>：保留名加 i＝target 要有那個名字（<code>.aosmi</code>、<code>.aos/.metai</code>、<code>.ifacei</code>、<code>.execi</code>，多一個 i 剝一個），<code>.aosme</code> 拿掉；再加 <code>.aosi</code>（「先第一段。大致上我覺得可以都先按照推薦，然後可以多一個.aosi，用於表述要有.aos」）。</li>
+<li>【擬】加 i 只認「在那個位置是保留名」的；<code>.aosi</code> 是普通子資料夾（所以 <code>.aosi/.meta</code> 也是 target 的 <code>.aos/.meta</code>）；同一要求的幾種寫法並存時各比各的、都要過；帶入口的夾裡不生效。</li>
 <li>【擬】葉子有沒有 x 說了算：沒 x 的是描述，<code>--with</code> 才跑規則 2；<code>iface-ls</code>、<code>iface-test</code> 的格式。</li>
 </ul></details>
 <p class="mute">程式在 <code>~/repo/aos/proto9/experiments/try-1205/</code>（README 有全部細節；測試 fake 81 項、真模型 87 項照預期，12-06 下午 fake 在乾淨複本重跑一次也是 81 項）。</p>
-<p class="mute">12-06 凌晨更新：介面改成可執行檔。12-06 下午更新：跟上 v0.1（中午版）、工具改住 <code>$AOS_HOME/tool/</code> 與 <code>proto9/home</code>，加 <code>iface-check</code>、<code>iface-ls</code>、<code>iface-test</code>、把 bob 當程式叫；fake 版每一步與「可以自己亂玩的」照抄重跑過（真模型那條除外：本機 LiteLLM 沒開），輸出換成這次的。</p>
+<p class="mute">12-06 凌晨更新：介面改成可執行檔。12-06 下午更新：跟上 v0.1（中午版）、工具改住 <code>$AOS_HOME/tool/</code> 與 <code>proto9/home</code>，加 <code>iface-check</code>、<code>iface-ls</code>、<code>iface-test</code>、把 bob 當程式叫；fake 版每一步與「可以自己亂玩的」照抄重跑過（真模型那條除外：本機 LiteLLM 沒開），輸出換成這次的。12-06 晚更新：<code>.aosme</code> 換成加 i 的跳脫名字（<code>proto9/spec/iface.md</code> §4.7）。</p>
 </main>
 
 <script>
