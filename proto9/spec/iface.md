@@ -148,7 +148,7 @@ aos界面規範實作規劃v0.1：
 3. **「佈局」＝A 底下整棵樹的名字與種類，連結照著走。A 自己的 `.aos/` 不算佈局**（那裡放的是介面自己的東西，例如規則 4 的入口）。要寫「B 必須有 `.aos/x`」，就在 A 放 `.aos/.aos/x`。（【擬】・fable 12-06，照 12-04 第 27、28 段「`.aos` 是跳脫，疊兩次＝字面」）
    - 所以 `A/.aos/.meta` 也不算佈局，照上一句的老規矩不比。（【擬】・線 v01-aosm-1206）
    - **`A/.iface`、`A/.exec` 輪不到規則 5**：A 頂層有它們就已經走規則 4 了。樹裡任何一層的 `x/.iface`、`x/.exec` 都讓 `x` 成為帶入口的子資料夾（第 4 條、§4.4 第 3 條），所以它們也不會被當成「target 那邊要有 `.iface`／`.exec`」的要求。（【擬】・線 v01-sync-1206）
-   - 後果：**現在用佈局寫不出「target 必須有名叫 `.iface` 或 `.exec` 的成員」**。連跳脫也不行：`A/.aos/.aos/.exec` 本來表示「target 必須有 `.aos/.exec`」，現在卻讓 `A/.aos/.aos` 這個子資料夾帶了入口（`A/.aos/.aos/.exec` 拿 `target/.aos` 當參數執行）。`experiments/iface-dir-1206` 的 `agent-src-layout` 就這樣寫，它的 5 項量測因此跟原本的預期對不上（out.txt 裡的 FAIL）。要這種要求，現在只能用入口程式或 schema-check 介面檔。（【擬】・線 v01-sync-1206）
+   - 後果：**現在用佈局寫不出「target 必須有名叫 `.iface` 或 `.exec` 的成員」**。連跳脫也不行：`A/.aos/.aos/.exec` 本來表示「target 必須有 `.aos/.exec`」，現在卻讓 `A/.aos/.aos` 這個子資料夾帶了入口（`A/.aos/.aos/.exec` 拿 `target/.aos` 當參數執行）。`experiments/iface-dir-1206` 的 `agent-src-layout` 原本就這樣寫、量錯了 5 項；線 v01-dirfix-1206 已把那個節點拿掉，「要有 `.aos/.exec`」改由帶入口的 `agent-src-demo` 示範，並用物件 `Snoexec` 把這個洞擺出來，現在 `run.sh` 77/77 全照預期。要這種要求，現在只能用入口程式或 schema-check 介面檔。（【擬】・線 v01-sync-1206）
    - 原文規則 5 的 ps. 預告會有類似跳脫字元的寫法，例子是「.aosm不會被算在其中做判斷，要有的話需要用.aosma之類的」。**寫法還沒定，現在不實作**（`.aosma` 在 `iface-check` 裡只是一個普通名字）；`.aosm` 不算要求那半句已照上一條做。（定・v0.1 的預告；不實作【擬】・線 v01-sync-1206）
    - `A/.aosm`（含樹裡任何一層的 `x/.aosm`）也不算要求：target 那邊有沒有、是檔是夾都不管，不跑規則 1～4（可執行也不執行），是資料夾也不往裡走；待遇跟 A 自己的 `.aos/` 一樣。（定・使用者 2026-12-06）被問「拿資料夾 A 當介面比佈局時，A 裡的 `.aosm` 算不算對 target 的要求」，使用者原話：
      > .aosm不算要求。
