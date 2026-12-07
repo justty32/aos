@@ -4,7 +4,7 @@
 
 使用者 12-07 compact 後「我們直接來討論agent介面」。**這份記原話與當場定的**；AI 擬的稿標明是 AI 擬的。
 
-## 定了的（整理到第 48 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
+## 定了的（整理到第 49 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
 
 ```
 aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
@@ -73,6 +73,7 @@ aos agent規範v0.1.3・執行中的本體：
             tools 在v0.1.4之前一律是空的 []。
         stdout：一則回覆 {"text": "...", "calls": [...]}；沒有calls就是最後的回答。
         返回碼：0表示回了；非0表示這次沒問成，原因在stdout。
+        沒問成（或在v0.1.5被before_llm擋下）時：這一輪停下、回到idle，觸發的那幾句留在history裡，下次有人說話時一起送；listen那幾句會一直等到被答到。
     要接哪一家模型，由那個llm自己轉換。
 aos agent規範v0.1.4・執行中的本體：
     tools：它能用的工具。工具就是函數，註冊工具就是註冊函數。
@@ -185,6 +186,7 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描
 | 工具找回 agent | 都不選，透過環境變數 `AOS_AGENT_SELF` 傳遞；寫在 v0.1.4（叫工具時 env 多這個），值是根基的絕對路徑；只給工具、不給 hook 是 AI 讀法 | 第 45 段 |
 | kernel exec 怎麼起（原型的洞） | 選乙：kernel 直接執行 target、不帶 argv，env 多 `AOS_PROC_SELF=<根基>`（kernel 規範自己加的）；寫在 user-advice 的 kernel v0.1.0。絕對路徑、本體放別處＋procs/<id> 連過去、rm 只拿連結是 AI 取的 | 第 46 段選乙 |
 | cancel 後的 history（原型的洞） | 選甲：這一輪寫進 history 的全部拿掉，包括觸發的那幾句 | 第 48 段選甲 |
+| llm 失敗或被擋後（原型的洞） | 選甲：觸發的那幾句留在 history，這一輪停下回 idle，下次一起送；listen 一直等 | 第 49 段選甲 |
 | goal 次數 | 連續沒進展的上限預設 10 改 3，可用 argv 調（旗標 `-n`／`--nudges N` AI 取的）；他說「或許」，先照寫 | 第 30 段 |
 
 AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。
@@ -483,5 +485,11 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 ### 第 48 段
 
 （eca-aos 問原型的洞：cancel 之後 history 留什麼——甲〔推薦〕這一輪寫進的全部拿掉、包括觸發的那句；乙留那句、加一則「這一輪被取消了」。他回：）
+
+> 甲
+
+### 第 49 段
+
+（eca-aos 問原型的洞：問模型沒問成或被 `before_llm` 擋下時，那句話留不留——甲〔推薦〕留著、這一輪停下回 idle，下次一起送，listen 一直等；乙跟 cancel 一樣全部拿掉，listen 返回碼非 0。他回：）
 
 > 甲
