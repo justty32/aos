@@ -4,7 +4,7 @@
 
 使用者 12-07 compact 後「我們直接來討論agent介面」。**這份記原話與當場定的**；AI 擬的稿標明是 AI 擬的。
 
-## 定了的（整理到第 70 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
+## 定了的（整理到第 72 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
 
 ```
 aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
@@ -215,6 +215,8 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描
 | 原型第四輪的小洞（AI 直接定） | 「unix 路徑」怎麼認、AOS_PROC_SELF 夾由 kernel 建＋cwd、log 不算 stderr、一次性 ask 不留、停著的話用 cancel 丟、各家 API 的窄處由各支 llm 補——全文在 user-advice「AI 自己加的或改的」 | 第 64 段後 |
 | `llm.sock` 這類名字（題單篩第 6 點） | 選甲：看檔案種類，`N.sock` 真的是 socket、`N.in`／`N.out` 兩個都是 FIFO 才算呼叫；普通檔照找檔規則讀 | 第 69 段選甲 |
 | tooldef.json 的名字（題單篩第 6 點後半） | 選甲：資料夾工具只認 `X/tooldef.json`，不套找檔規則 | 第 70 段選甲 |
+| 介面判斷的答案（iface.md §3 第 2 條） | 選甲：stdout 第一行 `ok` 合、`error: …` 判不了、其他不合；空時自己執行看返回碼、走 `.sock` 算不合 | 第 71 段選甲 |
+| 資料夾當介面的入口（題單篩第 1 點） | 選甲：`.aos/` 整層拿掉，先找 `A/.iface`、沒有再找 `A/.exec` | 第 72 段選甲 |
 | goal 次數 | 連續沒進展的上限預設 10 改 3，可用 argv 調（旗標 `-n`／`--nudges N` AI 取的）；他說「或許」，先照寫 | 第 30 段 |
 
 AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。
@@ -648,3 +650,15 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 （eca-aos 問：資料夾工具的描述固定叫 `X/tooldef.json`，要不要照找檔規則放寬成 `tooldef`、`tooldef.md` 等——甲〔推薦〕只認 `tooldef.json`，內容本來就得是 JSON；乙套找檔規則，挑到哪份內容都要是 JSON。他回：）
 
 > 甲
+
+### 第 71 段
+
+（eca-aos 問 iface.md 的擬：拿 A 判 target，答案怎麼從 stdout 看——甲〔推薦，iface.md 現寫法〕第一行 `ok` 合、`error: <英文>` 判不了或介面寫錯、其他不合一行一原因；stdout 空時自己執行看返回碼 0、走 `.sock` 算不合；乙只看 stdout 第一行、空算不合、不看返回碼。他回：）
+
+> 甲
+
+### 第 72 段
+
+（eca-aos 問 iface.md 的擬：資料夾當介面時入口去哪找——甲〔推薦，iface.md 現寫法〕整個 `.aos/` 拿掉，只找 `A/.iface`、沒有再找 `A/.exec`；乙連 `.iface` 也拿掉、只認 `A/.exec`〔但 `.exec` 本來做別的事時沒地方放判斷程式〕。他回：）
+
+> 甲。
