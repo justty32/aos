@@ -1,4 +1,4 @@
-# agent.py: the running agent of the agent-1207 prototype (agent spec, running body v0.1.0-v0.1.11, on top of proc v0.1.0-v0.1.2 and call format v0.0.9) -- one process serving PROC/.sock (all argv), PROC/agent/.sock (argv after "agent") and, as a kernel for its subagents, PROC/kernel/ (kernlib); writing PROC/state (the proc's: running|stopping), PROC/agent/status (the agent's: idle|busy|paused|stopping), its own log PROC/log ("X log" prints it) and what it keeps across a restart, PROC/agent/save.json; exit codes go back in the reply's trailer (rule 6), 3 = taken, do not send again (ask, ctl pause -t); PROC = AOS_PROC_SELF from kernel exec; also loads an agent source folder (source v0.1.4) and runs in-process for a one-shot `S agent ask`.
+# agent.py: the running agent of the agent-1207 prototype (agent spec, running body v0.1.0-v0.1.13, on top of proc v0.1.0-v0.1.2 and call format v0.0.9) -- one process serving PROC/.sock (all argv), PROC/agent/.sock (argv after "agent") and, as a kernel for its subagents, PROC/kernel/ (kernlib); writing PROC/state (the proc's: running|stopping), PROC/agent/status (the agent's: idle|busy|paused|stopping), its own log PROC/log ("X log" prints it) and what it keeps across a restart, PROC/agent/save.json; exit codes go back in the reply's trailer (rule 6), 3 = taken, do not send again (ask, ctl pause -t); PROC = AOS_PROC_SELF from kernel exec; also loads an agent source folder (source v0.1.5: no cwd of its own) and runs in-process for a one-shot `S agent ask`.
 import collections, copy, json, os, re, signal, sys, threading, time
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
@@ -110,16 +110,8 @@ def load_source(S):
     """Defaults of a source folder S: S/agent/{llm,system,tools/,hooks/<event>/{notify,blockable}/}. Warnings go to
     d['warnings'] (never stderr): the running one shows them in its status; the read-only S commands drop them."""
     ad = os.path.join(S, 'agent')
-    d = {'llm_line': '', 'llm': [], 'system': '', 'history': [], 'tools': {}, 'hooks': {}, 'warnings': [], 'cwd': None}
-    log = d['warnings'].append
-    p, raw, _ = L.read_named(ad, 'cwd')      # source v0.1.4: the default cwd (a relative one is taken from S/agent/, as llm)
-    if p and raw.strip():
-        c = raw.strip().splitlines()[0].strip()
-        c = os.path.normpath(c if os.path.isabs(c) else os.path.join(ad, c))
-        if os.path.isdir(c):
-            d['cwd'] = c
-        else:
-            log(f'source cwd skipped: {p}: {c} is not a folder')
+    d = {'llm_line': '', 'llm': [], 'system': '', 'history': [], 'tools': {}, 'hooks': {}, 'warnings': []}
+    log = d['warnings'].append       # no S/agent/cwd any more (source v0.1.5, part 126): the cwd is the proc's, not the agent's
     p, raw, _ = L.read_named(ad, 'llm')
     if p:
         lines = raw.strip().splitlines()
@@ -274,7 +266,8 @@ class Agent:
         self.tools, self.hooks = {}, {}
         self.descs = {}           # v0.1.4 tools add --desc: name -> the description sent to the model
         self.goal = None
-        self.cwd = None           # proc v0.1.2 cwd: where its tools, hooks and llm run (None = the caller's, a one-shot)
+        self.cwd = None           # proc v0.1.2 cwd (the proc's; the agent has none of its own, v0.1.13): where its tools,
+                                  # hooks and llm run (None = the caller's, a one-shot)
         self.cwd_set = None       # one given by "cwd set" (kept across a restart, so it wins then)
         self.kernel = None        # agent v0.1.10: a running agent is a kernel for its subagents (PROC/kernel/)
         self.inbox, self.answers, self.known = [], {}, set()
@@ -301,7 +294,6 @@ class Agent:
         self.descs = {}
         self.hooks = copy.deepcopy(d['hooks'])
         self.warnings = list(d['warnings'])[-MAX_WARNINGS:]
-        self.cwd = d['cwd']
         self.update_state()
 
     # ----- kept across a restart (kernel start / wake, agent v0.1.9): PROC/agent/save.json -----
@@ -1329,8 +1321,8 @@ def run(S, proc):
     it had when it last stopped, PROC/agent/save.json: kernel start / wake, agent v0.1.9), serving PROC/.sock (all argv),
     PROC/agent/.sock (argv after "agent", so PROC/agent is a root too: rule 4 looks down only) and, as a kernel for its
     subagents (agent v0.1.10), PROC/kernel/; writing PROC/state (the proc's), PROC/agent/status (the agent's) and its own
-    log PROC/log, until ctl stop or SIGTERM. cwd (proc v0.1.2): "cwd set" kept from before > kernel exec --cwd (the cwd
-    it was started in, when that is not PROC) > S/agent/cwd > PROC."""
+    log PROC/log, until ctl stop or SIGTERM. cwd (proc v0.1.2; the agent has none of its own, running body v0.1.13): a
+    "cwd set" kept from before (v0.1.9) > the cwd it was started in (kernel exec --cwd, else PROC: kernel v0.1.5)."""
     proc = os.path.abspath(proc)
     ad = os.path.join(proc, 'agent')
     os.makedirs(ad, exist_ok=True)
@@ -1342,16 +1334,12 @@ def run(S, proc):
         os.unlink(sl)
     if not os.path.lexists(os.path.join(ad, 'state')):      # agent: state = status
         os.symlink('status', os.path.join(ad, 'state'))
-    started_in = os.getcwd()
     a = Agent(proc, S)
     a.apply_source(load_source(S))
-    if started_in != proc:       # kernel exec --cwd (kernel v0.1.5) beats the source default
-        a.cwd = started_in
+    a.cwd = os.getcwd()          # the proc's cwd: kernel exec --cwd, else PROC (kernel v0.1.5); no source default (v0.1.13)
     if a.restore():
         a.cwd = a.cwd_set or a.cwd
         log(f'restored from {ad}/save.json ({len(a.history)} history lines)')
-    if a.cwd is None:
-        a.cwd = proc
     a.update_state()
     a.kernel = kernlib.Kernel(proc)
     sp, asp = os.path.join(proc, '.sock'), os.path.join(ad, '.sock')

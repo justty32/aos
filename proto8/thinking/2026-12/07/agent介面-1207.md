@@ -4,7 +4,7 @@
 
 使用者 12-07 compact 後「我們直接來討論agent介面」。**這份記原話與當場定的**；AI 擬的稿標明是 AI 擬的。
 
-## 定了的（整理到第 116 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
+## 定了的（整理到第 126 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
 
 下面只抄 agent、eca、tooldef 這幾份；第 99～116 段新開的呼叫格式 v0.0.10～v0.0.11、kernel v0.1.3～v0.1.6、proc v0.1.2～v0.1.3、「aos安裝佈局（$AOS_HOME）v0.1.0」只在 user-advice 正文。
 
@@ -35,6 +35,9 @@ aos agent規範v0.1.4・原始碼（依呼叫格式v0.0.10）：
     cwd：起來時預設的cwd（執行中的本體v0.1.11）。
         S agent cwd：唯讀印出來（同v0.1.2；沒有就印空）。
         資料夾擺法：S/agent/cwd，一行，一個路徑；照v0.1.3的找檔規則；相對路徑從 S/agent/ 算（同S/agent/llm）。
+aos agent規範v0.1.5・原始碼（cwd退場；改v0.1.4）：
+    v0.1.4的cwd拿掉：沒有 S agent cwd，S/agent/cwd 也不讀（擺著也不算預設）。
+    agent沒有自己的cwd，cwd只有kernel與proc有（kernel v0.1.5的exec --cwd、proc v0.1.2的cwd／cwd set）；起來時的cwd見執行中的本體v0.1.13。
 
 aos agent規範v0.1.0・執行中的本體（依呼叫格式v0.0.9，領域爲agent；本身是一個aos proc，有ctl stop、state、src）：
     1.say：交一句話給它。話走stdin；人用的時候也可以直接寫在argv後面（X agent say 幫我看一下log，剩下的argv用空白接回一句話）。
@@ -171,6 +174,14 @@ aos agent規範v0.1.12・執行中的本體（依呼叫格式v0.0.11）：
         X agent goal 與goal的三個事件的JSON，除了連續提醒了幾次，也帶總共提醒了幾次。
     2.chat結束時（v0.1.0第4條）同時有被拒或失敗的句子（返回碼1）與停在沒問成那輪的句子（返回碼3），回3；stdout最後一行是還停著的那句的id（不一定是chat讀到的最後一句）。
     3.ctl stop（proc v0.1.3第2條）時：還在等回答的listen（chat裡等的也是）馬上回，返回碼1，stdout用英文說明agent停了（例如 agent stopped），送完收尾再停。
+aos agent規範v0.1.13・執行中的本體（cwd只歸kernel與proc；取代v0.1.11）：
+    agent沒有自己的cwd。X cwd、X cwd set <絕對路徑> 就是proc規範v0.1.2的cwd（proc的子指令，不在agent子領域裡）；agent是一個proc，所以收。
+    起來時的cwd：kernel exec給了--cwd就用它；沒給，是本體夾（kernel v0.1.5）。不看原始碼（原始碼v0.1.5拿掉了S agent cwd）。
+        被kernel再起（v0.1.9）時，cwd set換過的照接著用（v0.1.9說的「v0.1.11的cwd」就是這個proc的cwd）。
+    agent自己執行的工具、hook、llm，都在它這個proc的cwd跑；交給對方執行的（.sock、.in/.out），照呼叫格式第7條用對方的cwd。
+    agent自身（它的本體）靠 AOS_AGENT_SELF 找（v0.1.4），不靠cwd：工具執行的所在＝proc的cwd，agent自身＝AOS_AGENT_SELF。
+    proto8的工作夾（ws、AOS_WS）不搬，用proc的cwd就好。
+    kernel v0.1.5「target自己的規範可以再定沒給--cwd時用什麼」：agent不另定（那句舉的agent例子從這版起不適用）。
 
 aos eca agent規範v0.1.0（另一份，專門給eca；依agent規範・執行中的本體，領域爲eca）：
     這是一隻有畫面的agent：畫面是跑在tmux裡的CLI（例如Claude Code）。
@@ -290,7 +301,7 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.9，加上tool的JSON Schema描
 | 停了再起（搬移第 2 題） | 選乙：停掉的 proc，`X/kernel/procs/<id>` 與裡面的留著；`ls -l` 一行 `id TAB running\|stopped\|sleeping TAB target`；`kernel start <id>` 用原本體再起；agent 接著原 history 與設定（要開始存檔）；停掉的用 `rm --kill` 刪本體 → kernel v0.1.4、執行中的本體 v0.1.9 | 第 105 段選乙 |
 | 子 agent 叫哪個 kernel（搬移第 3 題） | 甲乙都要：kernel exec 給 target 多一個 env `AOS_KERNEL`＝那個 kernel 的根基（第 107 段「直接用AOS_KERNEL就好」、第 108 段「不用避開proto8。我們就是要來取代proto8的」）→ kernel v0.1.5；乙開新版：agent 本體也合 kernel 規範（三種切法），子 agent 掛在自己的 `kernel/procs/<id>`，它起的子 agent 拿到的 `AOS_KERNEL` 就是它自己 → 執行中的本體 v0.1.10；agent 停時它起的一起停（AI 推） | 第 106～108 段 |
 | 三對各歸各層 | 選甲：proc 新版 v0.1.2 加可選 `ctl pause`／`ctl resume`（做完手上這一步就停、行程還在；agent 已有的照舊）；`ctl stop` 歸 proc；`start` 歸 kernel；sleep／wake 歸 kernel（kernel 停時跑著的記 sleeping、再起自動叫醒；手動 `kernel sleep <id>`、`kernel wake <id>`）；`kernel kill <id>` 之後記 stopped（AI 定）→ kernel v0.1.4 | 第 109 段選甲 |
-| ws 退場（搬移第 4 題） | 「感覺ws可以退場了，就直接設置cwd就好。反正有AOS_AGENT_SELF來取得agent自己的本體」；cwd 由誰設選丙（兩個都要）：kernel `exec --cwd <絕對路徑>`（kernel v0.1.5），agent `cwd`／`cwd set`、原始碼預設 `S/agent/cwd`；第 112 段「cwd也可以納入proc介面」→ proc v0.1.2 可選 `cwd`、`cwd set`，agent 沿用（原始碼 v0.1.4、執行中的本體 v0.1.11）。起來時 `--cwd` 優先、再來原始碼預設、再沒有才是本體夾（AI 定）；工具繼承這個 cwd | 第 110～112 段 |
+| ws 退場（搬移第 4 題） | 「感覺ws可以退場了，就直接設置cwd就好。反正有AOS_AGENT_SELF來取得agent自己的本體」；cwd 由誰設選丙（兩個都要）：kernel `exec --cwd <絕對路徑>`（kernel v0.1.5），agent `cwd`／`cwd set`、原始碼預設 `S/agent/cwd`；第 112 段「cwd也可以納入proc介面」→ proc v0.1.2 可選 `cwd`、`cwd set`，agent 沿用（原始碼 v0.1.4、執行中的本體 v0.1.11）。起來時 `--cwd` 優先、再來原始碼預設、再沒有才是本體夾（AI 定）；工具繼承這個 cwd（第 126 段甲改掉 agent 那一半，見最後一列） | 第 110～112 段 |
 | `$AOS_HOME`（搬移第 5 題） | 選甲：照 apt 裝完的樣子——`bin/`（人會打的指令，含 schema-check、iface-check 這類檢查器）、`lib/`、`src/`（出廠原始碼，例如 `src/kernel`、`src/agent`）、`tool/`（出廠工具包 `tool/<包>/<工具>/`）、`iface/`、`doc/`；執行中的不放 `$AOS_HOME`（例如 `~/.aos/`）；packs 名字退場 → user-advice「aos安裝佈局（$AOS_HOME）v0.1.0」（名字 AI 取的）；`$AOS_HOME/tool/schema-check` 改成 `$AOS_HOME/bin/schema-check`（spec、`proto9/py` 跟著改） | 第 112、113 段選甲 |
 | 信（搬移第 6 題） | 另開 `mail` 領域；使用者專區「我要回家想想」，以後另出一版規範（使用者如何喬裝打扮混入 agent 群中），過渡期 proto8 `aos-user` 照用 | 第 114 段 |
 | 計時（搬移第 7 題） | 選甲：`timer` 領域；`mail` 與 `timer` 都是 agent 的子領域；agent 自己開一隻 timer proc，不登記在 kernel，算 agent 自身的一部分。mail、timer 只記定位，條文照搬移順序第 6、7 步再設計 | 第 115 段選甲 |
@@ -299,8 +310,9 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.9，加上tool的JSON Schema描
 | `X state`、`X log` 跟讀檔相同（洞 81） | 選甲：有 `.sock`／`.exec` 的 proc 自己也收 `state`、`log` 兩個呼叫，內容跟讀 `X/state`、`X/log` 一樣 → proc v0.1.3 第 1 條（`.in/.out`、`status` 也算，沒有 `X/log` 時返回碼非 0 是 AI 補的） | 第 116 段第 3 題甲 |
 | 停下時手上的呼叫（洞 82） | 選乙：`ctl stop` 時 proc 先回完手上的呼叫再停（還在等的 listen 回 `agent stopped`、返回碼 1、帶收尾）；kernel kill 先讓它自己停、給足時間才 SIGKILL，5 秒是 AI 定的 → proc v0.1.3 第 2 條、kernel v0.1.6、上面 v0.1.12 第 3 條 | 第 116 段第 4 題乙 |
 | 題目上 AI 擬定的 4 條（洞 75、76、78、80） | 沒有異議，照定：75 邊收邊印只扣最後一個 NUL 起（實作，不進條文；user-advice 那句改寫）；76 返回碼照舊、英文寫出是誰（v0.0.11 第 6 條）；78 chat 1 與 3 同時有時回 3（上面 v0.1.12 第 2 條）；80 根基本身是 sock 檔時不硬寫 log 路徑（v0.0.11 第 6 條） | 第 116 段 |
+| agent 不另設 cwd（原型洞 84） | 第 125 段「我覺得只需要kernel,proc有cwd就好了，agent不需要...還是需要？畢竟agent這塊最主要的目標就是分為tool執行的所在、agent自身，還有兩者的關聯聯繫。」選甲：cwd 只有 kernel（`exec --cwd`）與 proc（`cwd`／`cwd set`）有；拿掉原始碼預設 `S/agent/cwd` 與 `S agent cwd`（上面原始碼 v0.1.5）；agent 是 proc 所以照收 `cwd`／`cwd set`；條文補「agent 自己執行的工具、hook、llm 在 proc 的 cwd 跑，agent 自身靠 `AOS_AGENT_SELF`」（上面執行中的本體 v0.1.13，取代 v0.1.11）；起來時 `--cwd`、沒給是本體夾；洞 84 跟著沒了。版號與切法是 AI 取的 | 第 125、126 段選甲 |
 
-AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。總題目頁（decide-1207pm）「AI 擬定」各條（chat 結束的返回碼、`--with`、`iface-check` 的提醒、洞 72～74、工具與 llm 的逾時等）收在 user-advice「上面的草稿裡，AI 自己加的或改的」的「總題目頁…AI 擬定各條」那項；第 116 段的版號、題目上 AI 擬定的 4 條與寫條文時補的，收在同一節最後一項。
+AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。總題目頁（decide-1207pm）「AI 擬定」各條（chat 結束的返回碼、`--with`、`iface-check` 的提醒、洞 72～74、工具與 llm 的逾時等）收在 user-advice「上面的草稿裡，AI 自己加的或改的」的「總題目頁…AI 擬定各條」那項；第 116 段的版號、題目上 AI 擬定的 4 條與寫條文時補的，收在同一節倒數第二項；第 126 段的版號與細節（`S/agent/cwd` 擺著也不讀、再起接著 `cwd set` 的、一次性 ask 用叫它的人的 cwd）收在最後一項。
 
 ### 還沒談的（第 30 段起）
 - `proto9/spec/tool.md` 的 `NAME.json` 要改成 tooldef（沒動）。
@@ -317,7 +329,9 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 - 使用者專區（第 114 段）：「我要回家想想」，以後另出一版規範，題目是「使用者如何喬裝打扮混入 agent 群中」；過渡期 proto8 `aos-user` 照用。
 - `layout-check` 程式（呼叫格式 v0.0.10 第 9 條）之後做；kernel 的 log 放 `K/log` 等 log 規範。
 - 第 116 段寫條文時碰到、還沒問的：`ctl stop` 時還在等回答的 `ask` 回 1 還是 3（v0.1.9 再起後那句照樣會答，像 3）；條文只寫了 listen 回 1（全文在 user-advice「先放著的」）。
-- 寫條文時碰到、還沒問的：agent 叫工具、hook 時 env 的 `AOS_KERNEL` 是上層 kernel 還是它自己；`kernel ls -l` 對 add 進來的那一欄；`exec --cwd` 剛好指本體夾時 agent 分不出有沒有給（全文在 user-advice「先放著的」）。
+- 寫條文時碰到、還沒問的：agent 叫工具、hook 時 env 的 `AOS_KERNEL` 是上層 kernel 還是它自己；`kernel ls -l` 對 add 進來的那一欄（全文在 user-advice「先放著的」）。`exec --cwd` 剛好指本體夾時 agent 分不出有沒有給那個角落，第 126 段甲後沒了。
+- kernel 定期清掉停太久的 proc；起同 id 的新 proc 時，停太久的舊的直接刪（第 127 段）：多久、在哪設、`exec` 能不能指定 id 都還沒定。
+- agent 樹掛載（第 128 段，proto8 遷移完成後做）：FUSE，`cd agents/department-a/group-1/workman-1 && say "hello, how are you"`。
 
 ## 原話（逐字，按講的順序）
 
@@ -1076,3 +1090,27 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 （eca-aos 問 agent 要不要自己的 cwd——甲〔推薦〕agent 不另設：拿掉原始碼預設 S/agent/cwd 與 S agent cwd，agent 照 proc 收 cwd／cwd set，條文補「agent 自己執行的工具、hook、llm 在 proc 的 cwd 跑」〔工具所在＝proc 的 cwd、自身＝AOS_AGENT_SELF〕，洞 84 跟著沒了；乙留原始碼預設（現況）。他回：）
 
 > 甲
+
+### 第 127 段
+
+（eca-aos 報 cwd 甲派了、原型第九輪交件、洞 83～99 待出題。他說：）
+
+> 幫我記一下，之後要找一個版本的kernel規範，把這個功能塞進去：定期把stopped太久的proc刪掉。還有如果stopped太久，然後想要起同id的新proc的時候，可以直接將其刪掉。
+
+### 第 128 段
+
+（eca-aos 記好第 127 段；報 timer 擬好、派 mail。他說：）
+
+> 對了，在幫我記一個，應該會在完成proto8遷移後來做的事情：一個agent樹掛載。預期是一個fuse，我可以cd agents/department-a/group-1/workman-1 && say "hello, how are you"。
+
+### 第 129 段
+
+（eca-aos 報第 126 段回來在重跑驗收、第 127、128 段記好；佇列 A 第 3 條、B 第 3 條在跑。他說：）
+
+> 剩下的就一次全派出去吧
+
+### 第 130 段
+
+（eca-aos 正要把剩下七條一次全派，已派出 A4 盟約。他說：）
+
+> 啊，可能有點太繁重了，那還是多派三個名額吧

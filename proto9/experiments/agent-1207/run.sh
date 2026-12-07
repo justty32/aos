@@ -1,5 +1,5 @@
 #!/bin/bash
-# run.sh: one-shot check of the agent-1207 prototype -- call format v0.0.9 (the trailer "\0exit N\n") and v0.0.10 rule 9 (layout-check), kernel v0.1.0-0.1.5, proc v0.1.0-0.1.2, agent source v0.1.0-0.1.4, running agent v0.1.0-0.1.11 (exit 3 = taken), tooldef v0.1.0; prints PASS/FAIL per item and a total. includes llm/litellm against a fake OpenAI server (no network). Over .sock and .in/.out the exit code comes back in the trailer, so every failure is checked by its exit code. usage: ./run.sh > out.txt 2>&1
+# run.sh: one-shot check of the agent-1207 prototype -- call format v0.0.9 (the trailer "\0exit N\n") and v0.0.10 rule 9 (layout-check), kernel v0.1.0-0.1.5, proc v0.1.0-0.1.2, agent source v0.1.0-0.1.5, running agent v0.1.0-0.1.13 (exit 3 = taken), tooldef v0.1.0; prints PASS/FAIL per item and a total. includes llm/litellm against a fake OpenAI server (no network). Over .sock and .in/.out the exit code comes back in the trailer, so every failure is checked by its exit code. usage: ./run.sh > out.txt 2>&1
 cd "$(dirname "$0")" || exit 2
 [ -n "$RUN_SH_CAPPED" ] || RUN_SH_CAPPED=1 exec timeout -k 10 600 "$0" "$@"   # the whole run is capped at 600 s (a loaded machine)
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
@@ -1241,7 +1241,8 @@ xt "14.4 sleep an added one -> 1" E1 'cannot be put to sleep' "$C" "$K" kernel s
 xt "14.4 rm an added one: only its link goes -> 0" 0 '' "$C" "$K" kernel rm "$NID"
 c "14.4 ... (the link is gone, the target is there)" [ ! -e "$K/kernel/procs/$NID" -a -S "$W/sk/notr/.sock" ]
 
-# cwd replaces ws (kernel v0.1.5 exec --cwd, proc v0.1.2 cwd / cwd set, source v0.1.4 S/agent/cwd)
+# cwd replaces ws (kernel v0.1.5 exec --cwd, proc v0.1.2 cwd / cwd set); only kernel and proc have a cwd, the agent has
+# none of its own (part 126: source v0.1.5 retires S/agent/cwd, running agent v0.1.13: its tools, hooks, llm run in the proc's cwd)
 mkdir -p "$W/wd1" "$W/wd2" "$W/wd3"
 cat > "$W/t/pwdtool" <<'EOF'
 #!/bin/sh
@@ -1252,7 +1253,7 @@ fi
 cat >/dev/null; echo "cwd=$(pwd) kernel=${AOS_KERNEL:-none}"
 EOF
 chmod +x "$W/t/pwdtool"
-xt "14.5 a proc with no --cwd and no source default: cwd = its root" 0 "^$P14\$" "$C" "$P14" cwd
+xt "14.5 a proc with no --cwd: cwd = its root (PROC)" 0 "^$P14\$" "$C" "$P14" cwd
 x "$C" "$K" kernel exec --cwd "$W/wd1" "$S"; IC=$(printf '%s\n' "$OUT" | tail -1); PC=$K/kernel/procs/$IC
 t "14.5 kernel exec --cwd <abs> <target> -> 0" 0 '^alice'
 xt "14.5 ... X cwd prints it (proc v0.1.2)" 0 "^$W/wd1\$" "$C" "$PC" cwd
@@ -1269,9 +1270,16 @@ x sh -c "cd \"$W\" && \"$C\" \"$K\" kernel exec --cwd wd1 \"$S\""; t "14.5 kerne
 xt "14.5 after kill and start: the cwd set is kept (it beats the --cwd it was started with)" 0 "^$W/wd2\$" "$C" "$PC" cwd
 SC=$W/src-cwd; mkdir -p "$SC/agent"; ln -s "$ME/agent-src" "$SC/.exec"; echo "$ME/fake-llm" > "$SC/agent/llm"; echo "$W/wd3" > "$SC/agent/cwd"
 newagent "$SC"; PSC=$P
-xt "14.5 source default S/agent/cwd (source v0.1.4)" 0 "^$W/wd3\$" "$C" "$PSC" cwd
-x "$C" "$K" kernel exec --cwd "$W/wd1" "$SC"; PSC2=$K/kernel/procs/$(printf '%s\n' "$OUT" | tail -1)
-xt "14.5 ... --cwd beats it" 0 "^$W/wd1\$" "$C" "$PSC2" cwd
+xt "14.5 a leftover S/agent/cwd is not read (source v0.1.5): no --cwd -> PROC" 0 "^$PSC\$" "$C" "$PSC" cwd
+xt "14.5 ... and S agent cwd is no source call any more -> 2" E2 'usage' "$C" "$SC" agent cwd
+printf '#!/bin/sh\n# pwdhook: notify hook: notes the cwd it runs in\ncat >/dev/null; pwd > "%s/pwdhook.out"\n' "$W" > "$W/h/pwdhook"
+printf '#!/bin/sh\n# pwdllm: llm: notes the cwd it runs in, then is the fake llm\npwd > "%s/pwdllm.out"; exec "%s/fake-llm" "$@"\n' "$W" "$ME" > "$W/pwdllm"
+chmod +x "$W/h/pwdhook" "$W/pwdllm"
+"$C" "$PSC" agent tools add "$W/t/pwdtool" >/dev/null; "$C" "$PSC" agent hook done add "$W/h/pwdhook" >/dev/null
+"$C" "$PSC" agent llm set "$W/pwdllm" >/dev/null
+xt "14.5 ... cwd set <abs> on it -> 0" 0 '' "$C" "$PSC" cwd set "$W/wd3"
+xt "14.5 ... then its tool runs in the proc's cwd (running agent v0.1.13)" 0 "^tool results: cwd=$W/wd3 kernel=$PSC\$" "$C" "$PSC" agent ask 'use pwdtool {}'
+c "14.5 ... and so do its llm and hooks" waitfor '[ "$(cat "$W/pwdllm.out" 2>/dev/null)" = "$W/wd3" -a "$(cat "$W/pwdhook.out" 2>/dev/null)" = "$W/wd3" ]'
 
 # a running agent is a kernel for its subagents (agent v0.1.10); AOS_KERNEL (kernel v0.1.5); the kernel stops -> sleeping
 "$ME/kernel" "$W/K3" > "$W/kernel3.log" 2>&1 & K3P=$!; BG+=("$K3P")

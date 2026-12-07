@@ -1299,3 +1299,8 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 第 127 段（**待補進原話區與 UA「先放著的」**：第 126 段子 agent 在改 UA／thinking）。括號：eca-aos 報 cwd 甲派了、第九輪交件、洞 83～99 待出題。原話：「幫我記一下，之後要找一個版本的kernel規範，把這個功能塞進去：定期把stopped太久的proc刪掉。還有如果stopped太久，然後想要起同id的新proc的時候，可以直接將其刪掉。」→ 以後某版 kernel：① 定期清 stopped 太久的 proc（刪本體，像 rm --kill）② exec 要用同一個 id、而那隻 stopped 太久時，直接刪掉舊的再起。「多久」與「exec 指定 id」都還沒定。
 - 15:5x A2 llm kernel 回來（7 題全推甲；預算用完返回碼 4、避開使用者專區的 3），交件；派 A3 檢查時准做哪些呼叫（含 I11 誰是什麼）。
 - 15:5x B2 timer 回來（5 題；第 1 題要確認 11-10「改成寄信、不要跑任意aos函數」與第 115 段甲哪個算），交件；派 B3 mail。
+- 第 128 段（**待補進原話區與 UA「先放著的」**）。括號：eca-aos 報 timer 擬好、派 mail。原話：「對了，在幫我記一個，應該會在完成proto8遷移後來做的事情：一個agent樹掛載。預期是一個fuse，我可以cd agents/department-a/group-1/workman-1 && say "hello, how are you"。」→ proto8 遷移完成後：agent 樹的 FUSE 掛載，目錄就是 agent 樹（kernel/procs 一層層），cd 進去用裸指令 say（以 cwd 當根基）。
+- 15:5x 第 126 段子 agent 回來（原始碼 v0.1.5 退 cwd、執行中 v0.1.13；原型第十輪 716／21）；我在背景重跑 run／real。第 127、128 段已補進兩份原話區與「先放著的」／「還沒談的」。
+- 15:5x 第 129 段（已寫進原話區）「剩下的就一次全派出去吧」→ 一次派 A4 盟約、A5 常用詞、A6 自動配、B4 用量與 compact、B5 hook 補事件、B6 eca、B7 安裝（七條同時；各自不碰 index.html，回來我補連結）。
+- 15:5x 第 130 段（已寫進原話區）「啊，可能有點太繁重了，那還是多派三個名額吧」→ 讀成：兩條佇列之外多開三格（A4 已算一格），再派 A5 常用詞、B4 用量與 compact。正規流程同時最多 5 條（A3、B3、A4、A5、B4）。排著：A6 自動配、B5 hook 補事件、B6 eca、B7 安裝，有空格就補。
+- 15:58 第十輪我重跑 716／21、無殘留，交件。
