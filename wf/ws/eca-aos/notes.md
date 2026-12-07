@@ -1291,3 +1291,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 15:3x 第 116 段條文子 agent 回來（呼叫格式 v0.0.11、kernel v0.1.6、proc v0.1.3、執行中 v0.1.12；先放著：ctl stop 時等著的 ask 回 1 還 3）；重跑 py 測試中。log.html 做好。
 - 15:3x 使用者專區正規流程回來（推「換腦」：使用者穿一般 agent 本體 U、llm 指向人腦 proc B；擱著＝llm 回 3＋ctl retry；7 題），交件＋派 user-area.html。
 - 15:3x 第 116 段條文重跑 py 全過，交件。
+- 15:3x 第 116 段條文交件 ccbce1dcd。user-area.html 做好；drafts index 補 L、U、B1～B7 列（之後 B 各條回來由它們或我改連結）。

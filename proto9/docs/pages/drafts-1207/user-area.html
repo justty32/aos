@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<!-- 12-07 規範草擬：使用者專區（擬）——結論、圖、擬稿、方案比較、7 題拍板；自包含、不連外網。來源：proto8/thinking/2026-12/07/使用者專區調查-1207/ -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>使用者專區（擬）・12-07</title>
+<style>
+:root{color-scheme:light dark;
+  --bg:#f3f7fb;--card:#ffffff;--card2:#e9f2fa;--ink:#0a2540;--muted:#46607c;
+  --sky:#17689f;--skysoft:#d8ecfa;--pink:#c92a5a;--pinksoft:#fbe3ea;--green:#1d7a46;--greensoft:#dcf2e4;--line:#c6d8ea;--gray:#8a9bb0;}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#0a2540;--card:#0e2f52;--card2:#123a63;--ink:#ffffff;--muted:#a9c6e0;
+    --sky:#8fd3ff;--skysoft:#1b4c7a;--pink:#ff7aa0;--pinksoft:#4a1c33;--green:#7ee2a8;--greensoft:#173f30;--line:#24507d;--gray:#6f86a3;}
+}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.7 "Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
+main{max-width:800px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:28px;line-height:1.3;margin:8px 0 8px}
+h2{font-size:22px;line-height:1.35;margin:40px 0 10px}
+h3{font-size:19px;line-height:1.45;margin:0 0 10px}
+p{margin:0 0 12px}
+ul,ol{padding-left:22px;margin:4px 0 12px}
+li{margin:4px 0}
+a{color:var(--sky)}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;background:var(--card2);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;line-height:1.6;background:var(--card2);border-radius:8px;padding:10px 12px;margin:6px 0 12px;overflow-x:auto;white-space:pre}
+pre.wrap{white-space:pre-wrap;overflow-wrap:anywhere}
+.sub{color:var(--muted);margin-bottom:4px}
+.lead{font-size:17px;color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:18px 0}
+.concl{border-left:6px solid var(--sky)}
+.concl ol li{margin:8px 0}
+.tag{display:inline-block;font-size:12.5px;line-height:1.4;padding:1px 8px;border-radius:999px;margin-left:6px;vertical-align:1px;border:1px solid var(--sky);color:var(--sky);font-weight:600}
+.tag.draft{border-style:dashed;border-color:var(--muted);color:var(--muted)}
+.tag.rec{background:var(--sky);color:var(--bg)}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:8px 0 12px}
+th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600}
+tr.rec td{background:var(--skysoft)}
+.card td:first-child{white-space:nowrap}
+tr.rec td:first-child{box-shadow:inset 4px 0 0 var(--sky);font-weight:700}
+.tbl{overflow-x:auto}
+.why{border-left:3px solid var(--sky);padding:6px 12px;background:var(--card2);border-radius:0 8px 8px 0;font-size:15px;margin:6px 0 4px}
+.qid{display:inline-block;font-weight:700;color:var(--sky);margin-right:6px}
+figure{margin:14px 0 18px}
+figure svg{width:100%;height:auto;display:block}
+figcaption{color:var(--muted);font-size:14px;margin-top:4px}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:12px 0}
+details>summary{cursor:pointer;font-weight:700;color:var(--sky);min-height:28px}
+details[open]>summary{margin-bottom:8px}
+.src{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+footer{color:var(--muted);font-size:14px;margin-top:32px}
+svg text{font-family:"Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif;fill:var(--ink);font-size:14px}
+svg .t-muted{fill:var(--muted)}
+svg .t-sky{fill:var(--sky)}
+svg .t-pink{fill:var(--pink)}
+svg .t-green{fill:var(--green)}
+svg .b{font-weight:700}
+svg .s{font-size:12.5px}
+svg .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
+svg .box{fill:var(--card);stroke:var(--line);stroke-width:1.5}
+svg .box2{fill:var(--card2);stroke:var(--line);stroke-width:1.5}
+svg .gate{fill:var(--skysoft);stroke:var(--sky);stroke-width:2}
+svg .seen{fill:var(--greensoft);stroke:var(--green);stroke-width:1.8}
+svg .unseen{fill:var(--pinksoft);stroke:var(--pink);stroke-width:1.5;stroke-dasharray:5 4}
+svg .frame{fill:none;stroke:var(--sky);stroke-width:1.8;stroke-dasharray:7 4}
+svg .ln{stroke:var(--ink);stroke-width:1.6;fill:none}
+svg .ln-sky{stroke:var(--sky);stroke-width:2;fill:none}
+svg .ln-green{stroke:var(--green);stroke-width:2;fill:none}
+svg .ln-pink{stroke:var(--pink);stroke-width:1.8;fill:none;stroke-dasharray:5 4}
+svg .ln-muted{stroke:var(--gray);stroke-width:1.4;fill:none;stroke-dasharray:4 4}
+svg .life{stroke:var(--gray);stroke-width:1.2;stroke-dasharray:3 5}
+svg .ah{fill:var(--ink)}svg .ah-sky{fill:var(--sky)}svg .ah-green{fill:var(--green)}svg .ah-pink{fill:var(--pink)}
+</style>
+</head>
+<body>
+<main>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" class="ah"/></marker>
+<marker id="as" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" class="ah-sky"/></marker>
+<marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" class="ah-green"/></marker>
+<marker id="ap" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" class="ah-pink"/></marker>
+</defs></svg>
+
+<p class="sub">aos・proto9 規範草擬・2026-12-07・使用者專區</p>
+<h1>使用者專區：人怎麼混進 agent 群<span class="tag draft">擬</span></h1>
+<p class="lead">你在第 114 段說要回家想「使用者如何喬裝打扮混入 agent 群中」。這頁是照正規流程擬出來的材料：先給結論和圖，條文擬稿與方案比較收在摺疊裡，最後 7 題請你拍板。全部是推薦，沒有一條已定；規範檔與原型都沒動。</p>
+
+<section class="card concl">
+<h2 style="margin-top:0">結論</h2>
+<ol>
+<li><b>喬裝在規範上幾乎已經成立。</b>proto9 條文裡沒有「人」或「誰在說話」這種概念，任何照呼叫格式回話的東西，agent 叫它都跟叫別隻一樣。要解的只有三件事：你很慢、你要看得到誰在問、你的話要能當授權。</li>
+<li><b>推薦「換腦」。</b>你穿一副普通 agent 的身體（叫 U），U 的 llm 指到一隻專門給人答的 proc（叫 B）。別的 agent 照常叫 U，不知道裡面是人。最小版已驗過：agent.py 一行沒改，用 15 行的小伺服器當 llm，人寫答案，<code>listen</code> 就拿得到。</li>
+<li><b>推薦「擱著」。</b>U 問 B 時，B 不卡著等你，一秒內回「還沒有答案」（返回碼 3）；問的人馬上知道「收下了、別重送」。你答了，B 再叫 U 重跑那一輪。代價：agent 規範要補一小版（llm 返回碼 3、<code>ctl retry</code>）。</li>
+<li><b>授權只認 B 的留底。</b>U 的 history 誰都能改、U 的 llm 誰都能換，不能當證據。用 <code>B user verify</code> 對留底；強度跟 proto8 一樣（同一個 Linux 帳號，擋不住會自己去答、去改檔的 agent，條文照實寫）。</li>
+<li><b>還有一個洞專區解不了：</b>晚到的答案沒人通知問的人。v0.1.0 先請問的人自己 <code>listen</code>，真正的解法等 <code>mail</code> 條文。</li>
+</ol>
+</section>
+
+<h2>兩個詞先說白</h2>
+<ul>
+<li><b>換腦</b>：agent 的「腦」就是它設定的 llm。把 U 的 llm 設成 B（B 把問題轉給人），這副 agent 的腦就換成人。指令是原本就有的 <code>agent llm set</code>，不是新機制。</li>
+<li><b>擱著</b>：llm 回「還沒有答案，先放著」（返回碼 3）。agent 這一輪不算失敗，也不卡住，回到閒置；那幾句話留在 history，之後人答了，用 <code>ctl retry</code> 把這一輪重跑一次。</li>
+</ul>
+
+<h2>圖一：換腦的形狀</h2>
+<figure>
+<svg viewBox="0 0 760 270" role="img" aria-label="其他 agent 叫 U，U 的 llm 指到 B，B 把問題交給人">
+<rect class="box" x="10" y="95" width="130" height="70" rx="10"/>
+<text x="75" y="125" text-anchor="middle" class="b">其他 agent</text>
+<text x="75" y="147" text-anchor="middle" class="s t-muted">問的人</text>
+
+<rect class="frame" x="205" y="40" width="250" height="180" rx="14"/>
+<text x="215" y="62" class="s t-sky b">U：一副普通 agent 身體</text>
+<rect class="gate" x="225" y="85" width="210" height="50" rx="8"/>
+<text x="330" y="107" text-anchor="middle" class="b">agent 本體</text>
+<text x="330" y="125" text-anchor="middle" class="s t-muted">say / ask / listen / history…</text>
+<rect class="seen" x="225" y="160" width="210" height="42" rx="8"/>
+<text x="330" y="186" text-anchor="middle" class="b">llm = B</text>
+
+<rect class="box2" x="520" y="95" width="110" height="70" rx="10"/>
+<text x="575" y="125" text-anchor="middle" class="b">B</text>
+<text x="575" y="147" text-anchor="middle" class="s t-muted">proc：user 領域</text>
+
+<rect class="unseen" x="665" y="95" width="90" height="70" rx="10"/>
+<text x="710" y="125" text-anchor="middle" class="b">你</text>
+<text x="710" y="147" text-anchor="middle" class="s t-muted">終端／網頁</text>
+
+<path class="ln" d="M140 120H223" marker-end="url(#a)"/>
+<text x="181" y="112" text-anchor="middle" class="mono">ask U</text>
+<path class="ln-sky" d="M330 135V158" marker-end="url(#as)"/>
+<path class="ln-sky" d="M435 181H575V167" marker-end="url(#as)"/>
+<text x="500" y="200" text-anchor="middle" class="s t-sky">呼叫 llm</text>
+<path class="ln-green" d="M630 130H663" marker-end="url(#ag)"/>
+<path class="ln-green" d="M663 150H632" marker-end="url(#ag)"/>
+<text x="648" y="180" text-anchor="middle" class="s t-green">題／答</text>
+<text x="380" y="252" text-anchor="middle" class="s t-muted">虛線框是「同一個東西」：對別的 agent 來說，U 就是 agent，沒有任何特例。</text>
+</svg>
+<figcaption>別的 agent 只認得 U。U 要想答案時叫它的 llm，那個 llm 剛好是 B，B 把題排給你。</figcaption>
+</figure>
+
+<h2>圖二：擱著與重跑的流程</h2>
+<figure>
+<svg viewBox="0 0 760 600" role="img" aria-label="ask、U、B 一秒內回 3、問的人拿到 3、人晚點答、B 叫 U retry、答案送達">
+<g>
+<rect class="box" x="40" y="10" width="120" height="34" rx="8"/><text x="100" y="32" text-anchor="middle" class="b">問的 agent</text>
+<rect class="gate" x="220" y="10" width="120" height="34" rx="8"/><text x="280" y="32" text-anchor="middle" class="b">U（agent）</text>
+<rect class="box2" x="400" y="10" width="120" height="34" rx="8"/><text x="460" y="32" text-anchor="middle" class="b">B（proc）</text>
+<rect class="unseen" x="580" y="10" width="120" height="34" rx="8"/><text x="640" y="32" text-anchor="middle" class="b">你</text>
+</g>
+<path class="life" d="M100 44V585M280 44V585M460 44V585M640 44V585"/>
+
+<text x="12" y="78" class="s t-muted b">一秒內</text>
+<path class="ln" d="M100 90H278" marker-end="url(#a)"/>
+<text x="190" y="83" text-anchor="middle" class="mono">① ask U</text>
+<path class="ln-sky" d="M280 125H458" marker-end="url(#as)"/>
+<text x="370" y="118" text-anchor="middle" class="mono">② 呼叫 llm（B）</text>
+<path class="ln-pink" d="M458 165H282" marker-end="url(#ap)"/>
+<text x="370" y="156" text-anchor="middle" class="mono t-pink">③ 返回碼 3</text>
+<text x="370" y="180" text-anchor="middle" class="s t-pink">no answer yet: queued as q7</text>
+<path class="ln-pink" d="M278 215H102" marker-end="url(#ap)"/>
+<text x="190" y="207" text-anchor="middle" class="mono t-pink">④ 返回碼 3</text>
+<text x="190" y="232" text-anchor="middle" class="s t-muted">收下了，別重送</text>
+<rect class="seen" x="60" y="248" width="170" height="30" rx="6"/>
+<text x="145" y="268" text-anchor="middle" class="s">問的人可以去做別的事</text>
+
+<text x="12" y="316" class="s t-muted b">一會兒、一小時、隔天</text>
+<path class="ln-green" d="M638 335H462" marker-end="url(#ag)"/>
+<text x="550" y="327" text-anchor="middle" class="mono t-green">⑤ answer q7 「3」</text>
+<path class="ln-sky" d="M458 380H282" marker-end="url(#as)"/>
+<text x="370" y="372" text-anchor="middle" class="mono t-sky">⑥ ctl retry &lt;id&gt;</text>
+<text x="370" y="396" text-anchor="middle" class="s t-muted">重跑被擱著的那一輪</text>
+<path class="ln-sky" d="M280 430H458" marker-end="url(#as)"/>
+<text x="370" y="423" text-anchor="middle" class="mono">⑦ 再呼叫 llm</text>
+<path class="ln-green" d="M458 470H282" marker-end="url(#ag)"/>
+<text x="370" y="462" text-anchor="middle" class="mono t-green">⑧ {"text": "3"}，返回碼 0</text>
+<path class="ln" d="M100 525H278" marker-end="url(#a)"/>
+<text x="190" y="518" text-anchor="middle" class="mono">⑨ listen &lt;id&gt;</text>
+<path class="ln-green" d="M278 565H102" marker-end="url(#ag)"/>
+<text x="190" y="557" text-anchor="middle" class="mono t-green">⑩ 答案 3</text>
+</svg>
+<figcaption>關鍵：B 從不扣著等你，所以 U 不會忙到整晚；題排在 B，你不在時也先收下。⑨ 的 listen 要問的人自己下（見圖四）。</figcaption>
+</figure>
+
+<h2>圖三：你的話怎麼當授權</h2>
+<figure>
+<svg viewBox="0 0 760 360" role="img" aria-label="要授權的 agent 直接問 B 的 user verify，不看 U 的 history 與 llm">
+<rect class="unseen" x="10" y="20" width="230" height="130" rx="10"/>
+<text x="125" y="44" text-anchor="middle" class="b t-pink">不能拿來當證據</text>
+<text x="25" y="72" class="s">U 的 history：誰都能改</text>
+<text x="25" y="96" class="s">U 的 llm：誰都能換</text>
+<text x="25" y="120" class="s">對方轉述「他說可以」</text>
+<path class="ln-pink" d="M20 128H230"/>
+
+<rect class="box" x="10" y="200" width="170" height="70" rx="10"/>
+<text x="95" y="228" text-anchor="middle" class="b">要授權的 agent</text>
+<text x="95" y="250" text-anchor="middle" class="s t-muted">push、刪檔前要確認</text>
+
+<rect class="gate" x="290" y="200" width="190" height="70" rx="10"/>
+<text x="385" y="228" text-anchor="middle" class="b">$AOS_USER 的 B</text>
+<text x="385" y="250" text-anchor="middle" class="mono">user verify</text>
+<path class="ln-sky" d="M180 235H288" marker-end="url(#as)"/>
+<text x="234" y="226" text-anchor="middle" class="s t-sky">人的話</text>
+
+<rect class="box2" x="290" y="300" width="190" height="46" rx="8"/>
+<text x="385" y="327" text-anchor="middle" class="mono">B/user/record（留底）</text>
+<path class="ln-muted" d="M385 270V298" marker-end="url(#a)"/>
+<text x="395" y="288" class="s t-muted">對全文</text>
+
+<rect class="seen" x="540" y="170" width="210" height="60" rx="8"/>
+<text x="645" y="195" text-anchor="middle" class="b t-green">找到、via 不是 relay</text>
+<text x="645" y="216" text-anchor="middle" class="s">返回碼 0（level 1）</text>
+<rect class="unseen" x="540" y="245" width="210" height="60" rx="8"/>
+<text x="645" y="270" text-anchor="middle" class="b t-pink">relay 代打／找不到</text>
+<text x="645" y="291" text-anchor="middle" class="s">返回碼 1，不給過</text>
+<path class="ln-green" d="M480 220L538 205" marker-end="url(#ag)"/>
+<path class="ln-pink" d="M480 250L538 270" marker-end="url(#ap)"/>
+<text x="400" y="190" text-anchor="middle" class="s t-muted">三件自己做的事：直接問 $AOS_USER、核對「當時問的全文」、不看 history</text>
+</svg>
+<figcaption>Claude Code 或別的 agent 替你答的，要老實標 <code>--via relay</code>，verify 就不給過。強度只到「同一個 Linux 帳號」：會自己叫 <code>B user answer</code> 或改 B/user/ 的 agent 擋不住。</figcaption>
+</figure>
+
+<h2>圖四：還缺什麼</h2>
+<figure>
+<svg viewBox="0 0 760 250" role="img" aria-label="晚到的答案沒有人通知問的人，要問的人自己 listen">
+<rect class="box" x="10" y="30" width="130" height="50" rx="8"/><text x="75" y="60" text-anchor="middle" class="b">問的 agent</text>
+<rect class="gate" x="230" y="30" width="130" height="50" rx="8"/><text x="295" y="60" text-anchor="middle" class="b">U</text>
+<rect class="box2" x="450" y="30" width="130" height="50" rx="8"/><text x="515" y="60" text-anchor="middle" class="b">B</text>
+<rect class="unseen" x="640" y="30" width="110" height="50" rx="8"/><text x="695" y="60" text-anchor="middle" class="b">你</text>
+<path class="ln" d="M140 55H228" marker-end="url(#a)"/>
+<path class="ln-sky" d="M360 55H448" marker-end="url(#as)"/>
+<path class="ln-green" d="M640 55H582" marker-end="url(#ag)"/>
+<text x="610" y="22" text-anchor="middle" class="s t-green">很晚才答</text>
+
+<path class="ln-pink" d="M295 82V140H78V84" marker-end="url(#ap)"/>
+<text x="185" y="132" text-anchor="middle" class="s t-pink">× 沒有人通知「答案好了」</text>
+
+<rect class="seen" x="30" y="170" width="300" height="52" rx="8"/>
+<text x="180" y="193" text-anchor="middle" class="b">v0.1.0：問的人自己 listen &lt;id&gt;</text>
+<text x="180" y="212" text-anchor="middle" class="s t-muted">因為 say／ask 本來就沒有「回信」</text>
+<rect class="box2" x="400" y="170" width="340" height="52" rx="8" style="stroke-dasharray:6 4"/>
+<text x="570" y="193" text-anchor="middle" class="b t-sky">之後：mail 條文</text>
+<text x="570" y="212" text-anchor="middle" class="s t-muted">信箱收晚到的答案，問的人下次醒來就看到</text>
+</svg>
+<figcaption>這是 agent 之間通訊的缺口，不是專區獨有；專區只在條文裡提醒（第 10 條），不假裝解掉它。</figcaption>
+</figure>
+
+<h2>7 題拍板</h2>
+<p class="sub">每題都標了推薦<span class="tag rec">推薦</span>；後果與細節在調查資料夾的 04-細化.md 第六節。</p>
+
+<div class="card"><h3><span class="qid">Q1</span>你用哪一種樣子混進 agent 群？</h3>
+<div class="tbl"><table>
+<tr><th></th><th>樣子</th><th>代價</th></tr>
+<tr class="rec"><td>甲 換腦 <span class="tag rec">推薦</span></td><td>普通 agent 身體，llm 接到 B；別的 agent 不用特例；<code>body rm</code> 可換回模型；以後 agent 加的功能（mail、timer）你自動有</td><td>你的話在 history 裡記成 assistant；腦能被別人換（verify 擋得住）</td></tr>
+<tr><td>乙 自己做殼</td><td>另寫一支只答 say／ask／listen／status 的 proc</td><td>叫 history、hook 這些會失敗；規範一改要跟；兩份實作會走樣</td></tr>
+<tr><td>丙 只做信箱</td><td>你只有 <code>mail</code></td><td>say／ask 叫不到你，等於沒喬裝；要等 mail</td></tr>
+</table></div>
+<div class="why">理由：「喬裝打扮」就是穿一副 agent 的身體；選甲，丙在 mail 出來那天自動有。</div></div>
+
+<div class="card"><h3><span class="qid">Q2</span>agent 問了你、你還沒答，那一輪怎麼辦？（Q1 選甲才要答）</h3>
+<div class="tbl"><table>
+<tr><th></th><th>樣子</th><th>代價</th></tr>
+<tr class="rec"><td>甲 擱著 <span class="tag rec">推薦</span></td><td>問的人馬上拿 3；兩隻同時問就是兩題各答各的；你不在一晚，題照收；kernel 重啟後題與擱著的輪都還在</td><td>要補 agent v0.1.12（6 小條）；<code>retry</code> 是你第 15 段延後的那項，現在重提；沒做過原型，是讀碼推的</td></tr>
+<tr><td>乙 扣著</td><td>只補一句「llm 逾時能關」</td><td>你一次只看得到一題；另一隻的 ask 600 秒後被退回、題目消失；原型 300 秒就斷</td></tr>
+<tr><td>丙 先不改 agent</td><td>不補規範</td><td>所有問題滾成一題、一個回答；只適合當原型第一步</td></tr>
+</table></div></div>
+
+<div class="card"><h3><span class="qid">Q3</span>say／ask 要不要能帶「誰說的」？</h3>
+<div class="tbl"><table>
+<tr><th></th><th>樣子</th><th>代價</th></tr>
+<tr><td>甲 不加</td><td>維持現狀</td><td>你看不出是誰問的</td></tr>
+<tr class="rec"><td>乙 可選 <code>--from</code> <span class="tag rec">推薦</span></td><td>自報、不驗；是給你看的，不是拿來驗的</td><td>改的是 agent 規範（v0.1.13），不只為人</td></tr>
+<tr><td>丙 必填</td><td>每句都要報</td><td>舊用法全壞</td></tr>
+</table></div></div>
+
+<div class="card"><h3><span class="qid">Q4</span>你的回答能不能當授權？</h3>
+<div class="tbl"><table>
+<tr><th></th><th>樣子</th><th>代價</th></tr>
+<tr class="rec"><td>甲 verify 過就算 <span class="tag rec">推薦</span></td><td>含 push、刪檔；Claude Code 代打的標 relay，不給過</td><td>要改 AGENTS.md 鐵律 2 那句（proto9 的隊伍）</td></tr>
+<tr><td>乙 relay 也給過</td><td>代打也算數</td><td>等於誰都能替你答；同樣要改鐵律 2</td></tr>
+<tr><td>丙 不做驗證</td><td>只認當場說的</td><td>無法留底、無法事後查</td></tr>
+</table></div></div>
+
+<div class="card"><h3><span class="qid">Q5</span>你不在的時候怎麼辦？</h3>
+<div class="tbl"><table>
+<tr><th></th><th>樣子</th><th>代價</th></tr>
+<tr class="rec"><td>甲 題照收 <span class="tag rec">推薦</span></td><td>問的人馬上拿 3 和你的公告（例如 <code>away until 2026-12-08T09:00: 回家了</code>）</td><td>題會堆著，回來要處理</td></tr>
+<tr><td>乙 不收</td><td>題不留</td><td>你回來看不到發生過什麼</td></tr>
+<tr><td>丙 換模型代班</td><td>用 <code>body rm</code> 換回 llm</td><td>代班的話驗不過，不能當授權</td></tr>
+</table></div></div>
+
+<div class="card"><h3><span class="qid">Q6</span>決策單（選項、推薦、白話說明、不回就照預設）放哪？</h3>
+<div class="tbl"><table>
+<tr><th></th><th>樣子</th><th>代價</th></tr>
+<tr class="rec"><td>甲 當一種內容格式 <span class="tag rec">推薦</span></td><td>一句話的內容是決策單 JSON，前端畫成選項表；格式另出一份、跟 mail 一起談；之前照舊用 proto8 專區</td><td>這版沒有決策單</td></tr>
+<tr><td>乙 user 領域專用</td><td>放在專區裡</td><td>問的人要為人寫特例</td></tr>
+<tr><td>丙 不搬</td><td>留在 proto8</td><td>proto9 永遠沒有</td></tr>
+</table></div></div>
+
+<div class="card"><h3><span class="qid">Q7</span>能不能穿到現成的 agent 身上（臨時接管某隻的腦）？</h3>
+<div class="tbl"><table>
+<tr><th></th><th>樣子</th><th>代價</th></tr>
+<tr class="rec"><td>甲 可以 <span class="tag rec">推薦</span></td><td>對方正在忙時不換；<code>body rm</code> 還回去</td><td>要小心別接管到不該接管的</td></tr>
+<tr><td>乙 只能穿專門為你起的</td><td>限制範圍</td><td><code>llm set</code> 本來誰都能叫，乙只是規矩、擋不住</td></tr>
+</table></div>
+<div class="why">理由：甲把本來就存在的動作變成有紀錄的正路。</div></div>
+
+<details><summary>不問、AI 自己定的項目（做了會報）</summary>
+<p>各子指令與狀態的名字、<code>AOS_USER</code>、<code>B/user/record</code>、<code>$AOS_HOME/bin/aos-user</code>（跟 proto8 同名）、B 用 <code>kernel exec</code> 起在最上層 kernel 底下（id <code>user</code>）、公告併進 <code>away</code>、時間寫法、不標「這隻是人」、這版不讓你經身體叫工具。</p>
+<p><b>過渡：</b>proto9 的 U＋B 原型做出來之前，proto8 <code>aos-user</code> 與它的 verify 照用（第 114 段）；B 不放 <code>~/.aos/user</code>（proto8 佔著）。</p></details>
+
+<h2>摺疊：細節</h2>
+
+<details><summary>方案比較：為什麼推薦換腦＋擱著</summary>
+<div class="tbl"><table>
+<tr><th></th><th>甲 換腦</th><th>乙 自己做殼</th><th>丙 只做信箱</th></tr>
+<tr><td>別的 agent 要特例嗎</td><td>不用</td><td>不用，但 history、hook 會失敗</td><td>要，say／ask 叫不到</td></tr>
+<tr><td>新條文</td><td>專區一份＋agent 補一小版</td><td>專區一份＋「agent 最少要答哪些」</td><td>等 mail</td></tr>
+<tr><td>實作（估）</td><td>B 約 250～350 行、agent.py 約改 40 行</td><td>殼約 300 行</td><td>等 mail</td></tr>
+<tr><td>換回模型</td><td><code>body rm</code> 一行</td><td>不行</td><td>不行</td></tr>
+<tr><td>以後 agent 加的</td><td>自動有</td><td>沒有</td><td>—</td></tr>
+</table></div>
+<div class="tbl"><table>
+<tr><th>你還沒答時</th><th>甲 擱著</th><th>乙 扣著</th><th>丙 不改 agent</th></tr>
+<tr><td>兩隻同時問</td><td>兩題各答各的</td><td>只看得到一題；另一隻 600 秒後被退回</td><td>滾成一題</td></tr>
+<tr><td>你不在一晚</td><td>題照收，馬上拿 3＋公告</td><td>U 整晚忙著</td><td>滾成一題</td></tr>
+<tr><td>kernel 重啟</td><td>題在 B、擱著的輪在 U 的存檔，照樣送得到</td><td>連線斷，要 retry</td><td>要等下一個人說話</td></tr>
+<tr><td>驗過沒</td><td>沒有，讀碼推的</td><td>15 行版跑過</td><td>—</td></tr>
+</table></div></details>
+
+<details><summary>證據不足（哪些沒驗）</summary>
+<ul>
+<li>擱著＋retry 沒做原型，只跑過 15 行的扣著版；行數都是讀碼估的。</li>
+<li><code>--from</code> 進到 history 後真模型會不會受影響、verify 的全文比對在真實轉述下過不過、<code>watch</code> 夠不夠網頁用，都沒試。</li>
+<li>決策單在 proto9 的樣子完全沒設計；proto8 的 <code>dedupe_key</code>、<code>default_if_silent</code>、<code>risk</code> 搬不搬沒評估。</li>
+<li>業界那份憑記憶、沒上網查，設計沒拿它當依據。</li>
+<li>跟 log 線對齊的是它的 03 擬稿（「給程式讀的紀錄不叫 log」），那邊改了這邊要跟。</li>
+</ul></details>
+
+<details><summary>條文擬稿全文（使用者專區 v0.1.0＋agent v0.1.12、v0.1.13，全部【擬】）</summary>
+<p class="src">人＝你；U＝你穿的身體；B＝人腦 proc；題＝B 排給你的一件待答的事。〔〕是依的現有條文。kernel 規範與呼叫格式不用改。</p>
+<pre class="wrap">aos 使用者專區規範v0.1.0【擬】（依呼叫格式v0.0.10，領域爲user；依agent規範・執行中的本體到v0.1.13【擬】）：
+    人不另做一種東西：人穿一副普通的agent（身體U），U的llm指到人腦B。別的agent照agent規範叫U，不必知道裡面是人。
+    B是一個aos proc（proc規範：ctl stop、state、log），不是agent。人專用的都在B的user領域，資料放 B/user/ 底下。〔呼叫格式第9條；proc v0.1.0、v0.1.1〕
+    切法：B user &lt;子指令&gt;、B/user &lt;子指令&gt; 都叫得到。〔呼叫格式第4條〕
+    B的位置由env的 AOS_USER 指出（絕對路徑），跟AOS_HOME一樣設在使用者的殼設定裡。
+    1.身體：
+        U是照agent規範起的一隻（kernel exec &lt;S&gt;），不多加任何東西。〔agent・原始碼v0.1.0〕
+        body add &lt;U&gt;：穿上。B記下U現在的llm，再對U叫 U agent llm set &lt;B&gt; user brain --body &lt;U&gt;。〔agent v0.1.3〕
+            &lt;U&gt;只收絕對路徑（照kernel v0.1.0那條認）；U不是agent（U agent status 叫不動），或U的status第一行不是idle，返回碼非0，stdout用英文說明。
+        body rm &lt;U&gt;：脫下。把U的llm換回穿上時記下的那個。還沒答的題標成gone。
+        body ls：一行一副（U TAB ok|lost TAB 還有幾題在等）。lost＝U叫不動，或 U agent llm 印的已經不是B（被換掉了）。
+        一個B可以穿好幾副。
+    2.brain --body &lt;U&gt;：給U當llm叫的，人不直接叫。stdin、stdout照agent v0.1.3的「呼叫llm」。〔agent v0.1.3、v0.1.12〕
+        B不扣著，一秒內回完：
+            這一輪已經有答案：stdout {"text": 答案}，返回碼0。
+            還沒有：替這一輪開一題（開過了就還是那一題），返回碼3（agent v0.1.12：還沒有答案，這一輪擱著），stdout用英文說明，例如
+                no answer yet: queued as q7 (3 waiting).
+        這一輪是哪幾句，看stdin的 "round"（agent v0.1.12）：round裡包含已開的題的那幾句，就把那題擴大成這一輪；不然開新題。一輪好幾句是一題，共用一個回答。〔agent v0.1.0第3條〕
+        stdin沒有 "round"（舊的agent）：把最後一則assistant之後的那幾則user當一題。
+        --body 沒給，或那副身體沒穿上：返回碼非0（不是3），stdout用英文說明。
+    3.題：
+        題號是 q&lt;N&gt;，B自己編，不重複；B停了再起，接著編。
+        狀態：new（沒看過）、seen（看過）、answered（答了，還沒送到U）、done（送到了）、dropped（不答）、gone（那一輪不見了：被cancel、身體脫了）。
+        ls：列還沒了結的（new、seen、answered），一行一題（題號 TAB 狀態 TAB 身體 TAB 誰問的 TAB 第一句的開頭）。-a 全部；-j 輸出JSON。沒有題也是返回碼0。
+        show &lt;題號&gt;：印整題（身體、每一句的id、誰問的、全文、開題時間），new改成seen。-c K 多印U的history最後K則。〔agent v0.1.2〕
+        answer [--via &lt;名字&gt;] &lt;題號&gt;：回答。答案走stdin，也可以直接寫在argv後面。〔同agent v0.1.0的say〕
+            B先對U叫 U agent ctl retry &lt;這題的話的id&gt;，再記進留底（第6條）；U重問brain時，B回這個答案。〔agent v0.1.12〕
+            返回碼0：答案送到U了。
+            返回碼3：答案記下了，還沒送到（U停了或叫不動），不要重答；之後有人叫 ls 或 back 時，B再試。〔agent v0.1.0第5條的3〕
+            那一輪已經被丟了（retry說不是停著的）：題標gone，返回碼1，不記留底，stdout用英文說明。
+            已經答過、不答了、沒有這一題：返回碼非0（不是3）。答了就不能改。
+            --via 是哪個前端（cli、web…），自報，預設cli。替人代打的（例如agent照人在對話裡說的去答）必須寫 relay。
+        drop &lt;題號&gt;：不答。B對U叫 U agent ctl cancel &lt;id&gt;；問的人listen會拿到cancelled。〔agent v0.1.8、v0.1.12〕
+            要讓對方知道爲什麼不答，就用answer回一句話。
+    4.在不在：
+        away [-u|--until &lt;時間&gt;] [公告]：標成不在。公告走stdin，或直接寫在argv後面。&lt;時間&gt;是 2026-12-08T09:00 這種寫法，本地時間；過了就自動算回來。
+            不在時題照收，只是brain回的說明前面多一行，例如
+                away until 2026-12-08T09:00: 回家了
+            問的人因此馬上拿到返回碼3與這句話。〔agent v0.1.3：ask不乾等，原因照原樣〕
+        back：回來了。順便把answered的題再送一次。
+        door：第一行 here 或 away，第二行起是到什麼時候與公告。B/user/door 是可讀檔，直接讀也一樣。〔呼叫格式第4條〕
+    5.人主動說話：
+        say [--body &lt;U&gt;] &lt;對象&gt; [話]、ask [--body &lt;U&gt;] [-t S] [-k] &lt;對象&gt; [話]：B替人對 &lt;對象&gt; 叫 agent say／ask，帶 --from &lt;U&gt;，並記進留底。〔agent v0.1.0、v0.1.13〕
+            &lt;對象&gt;只收絕對路徑。stdout與返回碼就是對方回的（B把對方的收尾換成自己的）。〔呼叫格式第6條〕
+            只穿一副時 --body 可以不給。
+        人直接叫 &lt;對象&gt; agent say 也可以，只是沒有from、沒有留底。
+    6.留底與verify：
+        留底：只有經answer、say、ask進到B的話才記。一筆記：時間、哪一種（answer／say／ask）、via、身體、話的id、當時問的各句全文、人的話全文。放 B/user/record。
+            留底不是log：B的log（proc v0.1.1的 B/log）只給人看，B不靠它。brain回出去的答案、U的history，都不是留底。
+        verify [--body &lt;U&gt;] [--id &lt;話的id&gt;]：要驗的那段話走stdin，B找留底裡全文相同的一筆；給了--id就只比id與身體，全文只拿來印。
+            找到，而且via不是relay：返回碼0，stdout印那一筆（時間、via、身體、話的id、當時問的全文），最後一行固定是
+                level 1: same Linux account; an agent with a shell could fake this record.
+            找到但via是relay：返回碼1，stdout照印那一筆，並說明這是代打的。
+            找不到：返回碼1，stdout用英文說明。
+        要拿人的話當授權的，自己做三件事：
+            直接問 $AOS_USER 的B，不從 U agent llm 問出B在哪（llm誰都能換）。〔agent v0.1.3〕
+            對stdout印的「當時問的全文」是不是自己問的那一句（防舊答案套新問題）；有id就帶 --id。
+            不看U的history（誰都能改）。〔agent v0.1.2〕
+        擋得住：轉述（「他跟我說可以」）；改U的history；換掉U的llm之後的回答；老實標了relay的代打。
+        擋不住：自己去叫 B user answer 的agent；會開shell改 B/user/ 底下檔案的agent。全部的agent跟人同一個Linux帳號。
+    7.前端：
+        終端、網頁、有畫面的agent（eca）都只叫B的user領域；答案只有一種，留底只有一份。
+        watch（可選）：有新題就印一行（同ls的一行），一直到連線斷掉。
+        $AOS_HOME/bin/aos-user：人打的指令，aos-user &lt;子指令&gt; 就是對 $AOS_USER 叫 user &lt;子指令&gt;。〔安裝佈局v0.1.0〕
+    8.B自己：
+        state：running、stopping。log：記每一題的開、答、送、丟與每次body的變動。〔proc v0.1.0、v0.1.1〕
+        B停了：U問brain會沒問成（連不上或沒收尾），那一輪照agent v0.1.3停下，話留著。B再起時從 B/user/ 讀回題與留底，並對穿著的每副身體叫一次 U agent ctl retry。
+    9.決策單（預留）：一句話的內容是決策單格式的JSON時，前端畫成選項表（選項、推薦、白話說明、不回的預設）；格式另出一份，這版不定。
+    10.提醒（不是禁令）：別對人的身體設goal（每輪做完都催一次，每次催就是一題）。答案晚到時沒人通知問的人，問的人要自己 listen &lt;id&gt;；以後由mail補。
+    成敗：看返回碼；失敗時stdout用英文說明原因，幾行都可以。user領域的指令一律不往stderr印東西。〔同kernel v0.1.0、agent v0.1.1〕
+    返回碼3只用在brain（還沒有答案）與answer（記下了、還沒送到）。
+
+aos agent規範v0.1.12・執行中的本體【擬】（擱著與重跑）：
+    1.呼叫llm的stdin多一欄 "round": [{"id": "m42", "text": "…"}, …]，是這一輪要答的那幾句（有v0.1.13的from就帶上）；llm用不到就不理。
+    2.llm的返回碼3：收下了，還沒有答案。這一輪擱著：回到idle，那幾句留在history，listen照樣等；不發llm_failed，發內建事件 parked（事件JSON帶 "agent"、"ids"、"reason"）。
+        llm的3有固定意思；別的失敗不要用3。
+        擱著的輪不跟之後的話併成一輪，之後的話自己開新的一輪；只有 ctl retry 才重跑它。可以同時擱著好幾輪。
+        ask（沒加-k）馬上以返回碼3結束，原因照原樣（同v0.1.3的沒問成）；chat印一行 (parked: &lt;原因&gt;)，接著讀下一句，最後一句停在擱著的輪時返回碼3。
+        v0.1.0第5條「返回碼3只用在」的清單加上這兩處。parked加進v0.1.5的內建事件，v0.1.6的emit不能發。
+    3.X agent ctl retry [&lt;id&gt;]：重跑停著的輪（沒問成的、被擋的、擱著的都算）。給id只重跑含那一句的那一輪；不給就全部，照停下的先後。
+        正在跑別的輪時，排在它後面、新的話前面。重跑時不收新的話。返回碼0表示排上了，不等做完。沒有停著的，或那個id不是停著的：返回碼非0，stdout用英文說明。
+    4.擱著的輪算停著：v0.1.8的 ctl cancel、ctl cancel &lt;id&gt; 都管得到。
+    5.答完的那則assistant多帶 "ids"：答的是哪幾句（好幾輪亂序答完時對得上）；llm用不到就不理。
+    6.停了再起（補v0.1.9）：停著、擱著的輪跟話的id一起存；再起之後照樣停著、擱著，listen &lt;id&gt; 接得上。
+aos agent規範v0.1.13・執行中的本體【擬】（發話者）：
+    say、ask、chat可加 --from &lt;根基&gt;：自己報是誰說的，不驗。只收絕對路徑（照kernel v0.1.0那條認）。
+        記在history那一則的 "from"、received與before_received事件JSON的 "from"、呼叫llm時 "round" 那一項的 "from"。沒給就沒有這一欄。
+        history ls 在角色後面多印from。</pre></details>
+
+<footer>來源：proto8/thinking/2026-12/07/使用者專區調查-1207/（README、02-匯總、04-細化）。全部是【擬】，未寫進規範。</footer>
+</main>
+</body>
+</html>
