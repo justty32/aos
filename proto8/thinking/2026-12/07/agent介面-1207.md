@@ -4,7 +4,7 @@
 
 使用者 12-07 compact 後「我們直接來討論agent介面」。**這份記原話與當場定的**；AI 擬的稿標明是 AI 擬的。
 
-## 定了的（整理到第 18 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
+## 定了的（整理到第 19 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
 
 ```
 aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
@@ -60,16 +60,18 @@ aos agent規範v0.1.4・執行中的本體：
     叫工具前，先拿inputSchema驗參數；驗不過，把錯誤當這次的結果回給模型，不執行。
     呼叫llm時，stdin的tools就是各支的tooldef。
 aos agent規範v0.1.5・執行中的本體：
-    hook：某件事發生時，去呼叫一個東西。只通知：不看它回什麼，也不等它做完。
-        add --event E <target>：照呼叫格式呼叫target，事件內容JSON走stdin。名字取自target的檔名，撞名就失敗（要換名用 --name N）。記的是路徑，不複製。
-        rm <名字>；ls：一行一個（名字 TAB 事件 TAB target）。
-        事件：received（一句話收下）、done（一輪做完）、tool（叫完一支工具）、llm_failed（問模型沒問成）、status（狀態變了）。之後要加再加。
-aos agent規範v0.1.6・執行中的本體：
-    hook能擋：掛在「之前」那一類事件上的hook，會等它跑完；返回碼非0就不做那件事。hook自己當掉或逾時也算擋。
-        事件：before_received（收話之前）、before_tool（叫工具之前）、before_llm（問模型之前）。
-        逾時預設60秒，add 時用 --timeout S 改。
+    hook：某件事發生時，去呼叫一個東西。照呼叫格式呼叫，事件內容JSON走stdin。
+        事件：一個id，只有英文、數字、底線、-，沒有空白；必須明確指定，沒有預設。
+            現有：received（一句話收下）、done（一輪做完）、tool（叫完一支工具）、llm_failed（問模型沒問成）、status（狀態變了）、
+                  before_received（收話之前）、before_tool（叫工具之前）、before_llm（問模型之前）。之後要加再加。
+        X agent hook <事件> add [--block] [--timeout S] <target>：掛上。名字取自target的檔名，同一個事件裡撞名就失敗（要換名用 --name N）。記的是路徑，不複製。
+            不加--block：只通知，不看它回什麼，也不等它做完。
+            加--block：等它跑完；返回碼非0就不做那件事，hook自己當掉或逾時也算擋。只能掛在before_開頭的事件上。逾時預設60秒，用 --timeout S 改。
+        X agent hook <事件> rm <名字>
+        X agent hook <事件> ls：一行一個（名字 TAB block或notify TAB target）。
+        X agent hook ls：列出全部（事件 TAB 名字 TAB block或notify TAB target）。所以事件不能叫ls。
         被擋下時，hook的stdout當理由：擋工具時，理由當這次呼叫的結果回給模型（跟參數驗不過一樣）；擋收話時，say／ask返回碼非0、理由在stdout；擋問模型時，這一輪停下、回到idle。
-aos agent規範v0.1.7・執行中的本體：
+aos agent規範v0.1.6・執行中的本體：
     goal：（先放一邊：可能要hook＋tool配合。第17段AI擬的提醒做法留在thinking agent介面-1207「還沒談的」當參考。）
 
 aos eca agent規範（另一份，專門給eca；版本號與內容還沒談）：
@@ -107,12 +109,13 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描
 | hook／goal | v0.1.5 goal（挪到 hook 前）、v0.1.6 hook 只通知、v0.1.7 hook 能擋；hook 寫法與五個事件名 AI 取 | 第 16 段選甲 |
 | goal | 挪回 hook 兩版之後：v0.1.5 hook 只通知、v0.1.6 hook 能擋、v0.1.7 goal；goal 基於 hook 機制做甲（自己停下來時提醒）；指令與預設 AI 擬 | 第 17 段 |
 | hook 能擋 | v0.1.6 選甲：非 0 一律擋，當掉、逾時也算擋；三個事件、60 秒、擋下怎麼回 AI 取 | 第 18 段選甲 |
-| goal 先放 | 「goal先放一邊，他可能要hook+tool配合」；版本仍在 v0.1.7 | 第 18 段 |
+| goal 先放 | 「goal先放一邊，他可能要hook+tool配合」 | 第 18 段 |
+| hook 合一 | 兩個 hook 版本合成 v0.1.5：add 時指定擋不擋（AI 取名 `--block`），ls 列出擋不擋；事件沒有預設 → `hook <event> add <target>`；事件是英數、底線、- 的無空白 id。goal 跟著變 v0.1.6 | 第 19 段 |
 
 AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。
 
 ### 還沒談的（第 18 段）
-- goal（v0.1.7）先放一邊。第 17 段 AI 擬過的做法，留作參考：
+- goal（v0.1.6）先放一邊。第 17 段 AI 擬過的做法，留作參考：
 ```
     goal：給它一個目標，它自己停下來時就提醒它，直到目標完成。用hook機制做。
         X agent goal：印出目前的goal（狀態、內容、連續提醒了幾次）；沒有就不印。
@@ -234,3 +237,9 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 （eca-aos 問 v0.1.6 能擋的 hook 返回碼怎麼讀：甲〔推薦〕非 0 一律擋，當掉、逾時也算擋；乙約定一個碼〔如 10〕才擋，其他非 0 照做、記一筆。附預設：三個能擋的事件、逾時 60 秒、擋下時 stdout 當理由。他回：）
 
 > 算了，goal先放一邊，他可能要hook+tool配合。甲。
+
+### 第 19 段
+
+（eca-aos 寫好 v0.1.6 hook 能擋、goal 先放，問下一題 eca agent 規範的 open 怎麼開畫面〔甲印出怎麼接、乙直接接上終端〕。他回：）
+
+> 等等，我又想到，hook能擋這塊，其實可以兩個hook版本合併成一個版本。就在hook add的時候指定說是否要擋，然後在ls的時候列出是否會擋。然後--event E的E默認是啥？說一下就好，如果沒有默認的話那感覺不該用--event，而是直接hook <event> add <target>，也就是必須明確指定，然後事件必須是一個英文+數字的無空白id，可以有底線或-。eca先等等，我們先處理這個

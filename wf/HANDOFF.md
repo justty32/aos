@@ -29,7 +29,8 @@
 3. 11:10 第 16 段：hook 先甲（v0.1.6 只通知），再加一版做乙（v0.1.7 能擋，內容未談）；goal 挪到 hook 前（v0.1.5）。
 4. 11:12 第 17 段：goal 挪回 hook 兩版之後——v0.1.5 hook 只通知、v0.1.6 hook 能擋、v0.1.7 goal（基於 hook 做甲：自己停下來時提醒）。
 5. 11:14 第 18 段：v0.1.6 hook 能擋選甲（非 0 一律擋，當掉、逾時也算擋）；goal「先放一邊，他可能要hook+tool配合」（版本仍在 v0.1.7，AI 擬的做法留在 thinking「還沒談的」）。
-6. 接著談 eca agent 規範（open／close／watch／peek），之後回原始碼規範。原話從第 19 段續記。
+6. 11:17 第 19 段：兩個 hook 版本合成 v0.1.5（`hook <event> add [--block] <target>`，ls 列出擋不擋；事件沒有預設、是英數底線 - 的 id）；goal 變 v0.1.6（仍先放）。
+7. 接著談 eca agent 規範（open／close／watch／peek；open 那題甲印出怎麼接／乙直接接上終端還沒答），之後回原始碼規範。原話從第 20 段續記。
 
 **先放著的**：題單頁 12 題（`proto9/docs/pages/decide-1206/`，前提可能被今天改掉）；`quad-1206` 照新規範改（「先不用派工改」；quad 第 3 刀對到原始碼 v0.1.1）；`proto9/spec/tool.md` 的 `NAME.json` 要改成 tooldef（沒動）；proto8 安裝與公司五項（「別管proto8了」）。
 
