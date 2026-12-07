@@ -1216,3 +1216,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 第 47 段：litellm proxy 開了（localhost:4000，這次不用 key 就列得出模型），gpt 系可用 → 等目前原型子 agent 回來，再派：原型加一支真的 llm（我們的最小格式 ↔ OpenAI chat completions），跟 `T run`→AOS_PROC_SELF 一起做。
 - 第 48 段：cancel 選甲＝這一輪寫進 history 的全部拿掉（原型本來就這樣）。
 - 第 49 段：llm 失敗／被 before_llm 擋選甲＝那句留著、下次一起送（寫進 v0.1.3）。
+- 第 50 段：記路徑的指令只收絕對路徑（llm set、tools add、hook add、kernel exec/add）。原型待補。

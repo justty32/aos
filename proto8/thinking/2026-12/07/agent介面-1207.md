@@ -4,7 +4,7 @@
 
 使用者 12-07 compact 後「我們直接來討論agent介面」。**這份記原話與當場定的**；AI 擬的稿標明是 AI 擬的。
 
-## 定了的（整理到第 49 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
+## 定了的（整理到第 50 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
 
 ```
 aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
@@ -67,6 +67,7 @@ aos agent規範v0.1.3・執行中的本體：
     llm：它用的模型，是一個可呼叫的東西（根基）。
         X agent llm：印出現在用的llm（路徑與帶的參數）。
         X agent llm set <路徑> [參數與修正...]：換一個；後面的參數一起記下，每次呼叫都帶上。換model、effort就是同一個路徑換參數。
+            <路徑>只收絕對路徑：是unix路徑卻是相對路徑時，返回碼非0，stdout用英文說明並提醒改用絕對路徑（例如 $(realpath x)）。
     呼叫llm（照呼叫格式）：
         stdin：{"system": "...", "history": [一則, ...], "tools": [tooldef, ...]}
             一則 = {"role": "user|assistant|tool", "text": "..."}；assistant那則可多帶 "calls": [{"id", "name", "args"}]；tool那則要帶 "id"，說是回哪一次呼叫。
@@ -78,6 +79,7 @@ aos agent規範v0.1.3・執行中的本體：
 aos agent規範v0.1.4・執行中的本體：
     tools：它能用的工具。工具就是函數，註冊工具就是註冊函數。
         add <target>：target要合tooldef介面v0.1.0，否則加不進去。名字取自tooldef的name，撞名就失敗（要換名用 --name N）。記的是target的路徑，不複製。
+            <target>只收絕對路徑：是unix路徑卻是相對路徑時，返回碼非0，stdout用英文說明並提醒改用絕對路徑（例如 $(realpath x)）。
             送給模型的說明預設照tooldef的description原樣；--desc TEXT 改用加的人自己寫的（不信任那支工具的說明時用）。
         rm <名字>；ls：一行一支（名字 TAB 說明）；get <名字>：印那份tooldef。
     叫工具前，先拿inputSchema驗參數；驗不過，把錯誤當這次的結果回給模型，不執行。
@@ -90,6 +92,7 @@ aos agent規範v0.1.5・執行中的本體：
             現有：received（一句話收下）、done（一輪做完）、tool（叫完一支工具）、llm_failed（問模型沒問成）、status（狀態變了）、
                   before_received（收話之前）、before_tool（叫工具之前）、before_llm（問模型之前）。之後要加再加。
         X agent hook <事件> add [-b|--blockable] [-t|--timeout S] <target>：掛上。名字取自target的檔名，同一個事件裡撞名就失敗（要換名用 --name N）。記的是路徑，不複製。
+            <target>只收絕對路徑：是unix路徑卻是相對路徑時，返回碼非0，stdout用英文說明並提醒改用絕對路徑（例如 $(realpath x)）。
             不加-b（--blockable）：只通知，不看它回什麼，也不等它做完。
             加-b（--blockable）：等它跑完；返回碼非0就不做那件事，hook自己當掉或逾時也算擋。只能掛在before_開頭的事件上。逾時預設60秒，用 -t S（--timeout S）改。
         X agent hook <事件> rm <名字>
@@ -187,6 +190,7 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描
 | kernel exec 怎麼起（原型的洞） | 選乙：kernel 直接執行 target、不帶 argv，env 多 `AOS_PROC_SELF=<根基>`（kernel 規範自己加的）；寫在 user-advice 的 kernel v0.1.0。絕對路徑、本體放別處＋procs/<id> 連過去、rm 只拿連結是 AI 取的 | 第 46 段選乙 |
 | cancel 後的 history（原型的洞） | 選甲：這一輪寫進 history 的全部拿掉，包括觸發的那幾句 | 第 48 段選甲 |
 | llm 失敗或被擋後（原型的洞） | 選甲：觸發的那幾句留在 history，這一輪停下回 idle，下次一起送；listen 一直等 | 第 49 段選甲 |
+| 記路徑的指令（原型的洞） | 選乙：`llm set`、`tools add`、`hook add`、kernel `exec`／`add` 只收絕對路徑；是 unix 路徑卻相對時返回碼非 0、英文說明 | 第 50 段選乙 |
 | goal 次數 | 連續沒進展的上限預設 10 改 3，可用 argv 調（旗標 `-n`／`--nudges N` AI 取的）；他說「或許」，先照寫 | 第 30 段 |
 
 AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。
@@ -493,3 +497,9 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 （eca-aos 問原型的洞：問模型沒問成或被 `before_llm` 擋下時，那句話留不留——甲〔推薦〕留著、這一輪停下回 idle，下次一起送，listen 一直等；乙跟 cancel 一樣全部拿掉，listen 返回碼非 0。他回：）
 
 > 甲
+
+### 第 50 段
+
+（eca-aos 問原型的洞：`tools add ./x` 這類相對路徑照誰的 cwd 解——甲呼叫端先轉絕對路徑；乙〔推薦〕這幾個記路徑的指令只收絕對路徑，相對的返回碼非 0、英文說明；丙照 agent／kernel 的 cwd。他回：）
+
+> 乙。
