@@ -1167,3 +1167,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 10:08 agent 介面第 1 段（逐字進 `proto8/thinking/2026-12/07/agent介面-1207.md`）：「甲。你寫的這塊我覺得OK…記下來吧。然後咱們繼續」→ agent v0.1.0（say／ask／listen，起＝kernel exec S；llm／prompts／tools 留 v0.1.1）也寫進 user-advice 草稿正文（標 AI 擬、他說 OK）。下一題：插話／同時說話時 ask 拿回誰的回答（12-04 題 1）。
 - 10:1x 第 2 段：「啊對，這是agent子領域的東西」→ 稿改成領域爲 agent（`X agent say …`），thinking 與 user-advice 兩處都改。
 - 10:09 第 3 段：「agent規範這塊，也要分為原始碼和執行中的本體的兩種規範。…預設用甲，然後可以用--xxx來設定排隊與否」→ 草稿那版標成「執行中的本體」，加插話預設甲、`--queue` 排隊（旗標名我取的）。接著擬原始碼那份給他看。
+- 10:1x 第 4 段：原始碼那份選「乙」——只管起得來，沒有一次性 agent ask（跟 12-06 quad 第 3 刀「定義當 tool」不同，quad 照新規範要改時記得這條）。下一題：v0.1.1 的 prompts 怎麼露（12-04 題 2）。
