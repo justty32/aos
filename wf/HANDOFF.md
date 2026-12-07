@@ -14,7 +14,7 @@
 
 ## 2026-12-07 早（公司 WSL，eca-aos，Fable 5.2）——呼叫格式 v0.0.8 定了基礎、kernel／proc 規範疊上去的草稿交給使用者整理；下一個題目是 agent 介面
 
-**狀態**：使用者 10:0x「都弄好後跟我說，我要compact，之後再來討論agent介面」。**沒有子 agent 在跑**，沒有殘留行程。本機領先 origin 幾個 commit，16:50 例行 push（16:45～17:00 不交件）。活樹與 proto8 沒碰（使用者「別管proto8了」）。eca-aos 自己的細節在 [wf/ws/eca-aos/notes.md](ws/eca-aos/notes.md) 的「2026-12-07 早上」段。
+**狀態**：使用者 09:2x「都弄好後跟我說，我要compact，之後再來討論agent介面」。**沒有子 agent 在跑**，沒有殘留行程。本機領先 origin 幾個 commit，16:50 例行 push（16:45～17:00 不交件）。活樹與 proto8 沒碰（使用者「別管proto8了」）。eca-aos 自己的細節在 [wf/ws/eca-aos/notes.md](ws/eca-aos/notes.md) 的「2026-12-07 早上」段。
 
 **session 內授權**：照舊——他講想法就逐字記進 thinking（今天的檔 [呼叫格式-1207](../proto8/thinking/2026-12/07/呼叫格式-1207.md)，到第 6 段；討論 agent 介面時另開一份或續記）；大題一次一題；**小細節不要拿來問**（今天他對這類一律答「自己處理」「我們不管」）；KISS。Argon 可以叫來潤色或給第二意見（這台的叫法：`/mnt/c/Users/WG-Guanyu/AppData/Local/agy/bin/agy.exe -p … --model "Orchestrator (Argon)" --mode plan --print-timeout 840s`，**cwd 要在 /mnt/c 那側**，在 WSL 的 /tmp 或 repo 會一直要求登入）。
 
