@@ -18,7 +18,7 @@
 
 **關機時可能留下的半截**：使用者只給五分鐘，agent 可能被關機打斷。開工先 `git status`：
 - 寫「用量與 compact」條文的 opus：**已交完、已 push**（`da19f0c94` 原話到第 180 段、`74b83eacc` 本體 v0.1.22 compact＋v0.1.23 用量）。只剩網頁沒改：`usage-compact.html` 改定案版、`layout-words.html`／`mail.html`／`index.html`／`questions.js` 標已答、`compound-pact.html` 的「另見 06」改成直接指過去。compact 照純語法糖組不出來的四處（AI 的讀法，寫在 `用量與compact調查-1207/06-第178到179段定案.md`）還沒講給使用者聽：只壓到第一則還沒答到的話之前；進行中別人叫的 pause 會被它 resume 掉。
-- 三個對照稿 opus：安裝（`e375f4989`，6 題：2 大 4 細）、洞 83～99（`e8e796bd1`，剩 2 題：洞 87、停時 ask 回 1 還是 3）**已交已 push**；eca 的 `eca調查-1207/05-對過今晚的決定.md` 關機前沒回來，沒有就重派（要點：對過今晚決定、重編拍板題、只新增這一檔）。
+- 三個對照稿 opus：安裝（`e375f4989`，6 題：2 大 4 細）、洞 83～99（`e8e796bd1`，剩 2 題：洞 87、停時 ask 回 1 還是 3）**已交已 push**；eca（`15df8d718`，5 題：3 大 2 細；eca 的 CLI 不經過 llm kernel、done 的 tools 數法是 AI 取的）也**已交已 push**。三份都不用重派。
 
 **今晚定的（compact 之後）**
 - 介面檢查程式規範 v0.1.0～v0.1.2 已進條文（`check <種類名|絕對路徑>`、`rules`、`readonly ls|add|rm`、`kind ls`、`timeout [S]` 整次合計預設 3 秒）；配套 proc v0.1.5、kernel v0.1.9、原始碼 v0.1.6（不認得的呼叫不做事）；本體 v0.1.21（agent 不做 proc 的 `X ctl pause`，兩個 pause 是不同的東西）。
