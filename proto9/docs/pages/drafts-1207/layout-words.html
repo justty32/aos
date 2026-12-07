@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<!-- 12-07 規範草擬第五條：比佈局的常用詞（擬）——結論、圖、擬稿、方案比較、5 題拍板；自包含、不連外網。來源：proto8/thinking/2026-12/07/比佈局常用詞調查-1207/ -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>比佈局的常用詞（擬）・12-07</title>
+<style>
+:root{color-scheme:light dark;
+  --bg:#f3f7fb;--card:#ffffff;--card2:#e9f2fa;--ink:#0a2540;--muted:#46607c;
+  --sky:#17689f;--skysoft:#d8ecfa;--pink:#c92a5a;--pinksoft:#fbe3ea;--green:#1d7a46;--greensoft:#dcf2e4;--line:#c6d8ea;--gray:#8a9bb0;}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#0a2540;--card:#0e2f52;--card2:#123a63;--ink:#ffffff;--muted:#a9c6e0;
+    --sky:#8fd3ff;--skysoft:#1b4c7a;--pink:#ff7aa0;--pinksoft:#4a1c33;--green:#7ee2a8;--greensoft:#173f30;--line:#24507d;--gray:#6f86a3;}
+}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.7 "Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
+main{max-width:800px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:28px;line-height:1.3;margin:8px 0 8px}
+h2{font-size:22px;line-height:1.35;margin:40px 0 10px}
+h3{font-size:19px;line-height:1.45;margin:0 0 10px}
+p{margin:0 0 12px}
+ul,ol{padding-left:22px;margin:4px 0 12px}
+li{margin:4px 0}
+a{color:var(--sky)}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;background:var(--card2);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;line-height:1.6;background:var(--card2);border-radius:8px;padding:10px 12px;margin:6px 0 12px;overflow-x:auto;white-space:pre}
+.sub{color:var(--muted);margin-bottom:4px}
+.lead{font-size:17px;color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:18px 0}
+.concl{border-left:6px solid var(--sky)}
+.concl ol li{margin:8px 0}
+.tag{display:inline-block;font-size:12.5px;line-height:1.4;padding:1px 8px;border-radius:999px;margin-left:6px;vertical-align:1px;border:1px solid var(--sky);color:var(--sky);font-weight:600}
+.tag.draft{border-style:dashed;border-color:var(--muted);color:var(--muted)}
+.tag.ai{border-color:var(--pink);color:var(--pink)}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:8px 0 12px}
+th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600}
+tr.rec td{background:var(--skysoft)}
+.card td:first-child{white-space:nowrap}
+tr.rec td:first-child{box-shadow:inset 4px 0 0 var(--sky);font-weight:700}
+.tbl{overflow-x:auto}
+.why{border-left:3px solid var(--sky);padding:6px 12px;background:var(--card2);border-radius:0 8px 8px 0;font-size:15px;margin:6px 0 4px}
+.qid{display:inline-block;font-weight:700;color:var(--sky);margin-right:6px}
+figure{margin:14px 0 18px}
+figure svg{width:100%;height:auto;display:block}
+pre.wrap{white-space:pre-wrap;overflow-wrap:anywhere}
+figcaption{color:var(--muted);font-size:14px;margin-top:4px}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:12px 0}
+details>summary{cursor:pointer;font-weight:700;color:var(--sky);min-height:28px}
+details[open]>summary{margin-bottom:8px}
+.src{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.yes{color:var(--green);font-weight:700}
+.no{color:var(--pink);font-weight:700}
+footer{color:var(--muted);font-size:14px;margin-top:32px}
+/* svg */
+svg text{font-family:"Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif;fill:var(--ink)}
+svg .t-muted{fill:var(--muted)}
+svg .t-sky{fill:var(--sky)}
+svg .t-pink{fill:var(--pink)}
+svg .t-green{fill:var(--green)}
+svg .mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+svg .box{fill:var(--card);stroke:var(--line);stroke-width:1.5}
+svg .box2{fill:var(--card2);stroke:var(--line);stroke-width:1.5}
+svg .gate{fill:var(--skysoft);stroke:var(--sky);stroke-width:2}
+svg .gate-new{fill:var(--skysoft);stroke:var(--sky);stroke-width:2.5;stroke-dasharray:7 4}
+svg .seen{fill:var(--greensoft);stroke:var(--green);stroke-width:1.8}
+svg .unseen{fill:var(--pinksoft);stroke:var(--pink);stroke-width:1.5;stroke-dasharray:5 4}
+svg .frame{fill:none;stroke:var(--sky);stroke-width:1.8}
+svg .ln{stroke:var(--ink);stroke-width:1.6;fill:none}
+svg .ln-sky{stroke:var(--sky);stroke-width:2;fill:none}
+svg .ln-pink{stroke:var(--pink);stroke-width:1.6;fill:none;stroke-dasharray:5 4}
+svg .ln-muted{stroke:var(--gray);stroke-width:1.4;fill:none;stroke-dasharray:4 4}
+svg .ah{fill:var(--ink)}
+svg .ah-sky{fill:var(--sky)}
+svg .ah-pink{fill:var(--pink)}
+</style>
+
+</head>
+<body>
+<main>
+<p class="sub">aos・proto9 規範草擬・2026-12-07・第五條（共六條）</p>
+<h1>比佈局的常用詞<span class="tag draft">擬</span></h1>
+<p class="lead">你在第 74 段選了丙：「比佈局這版先陽春，可有可無、每個成員都合某介面、不准有多的、要叫得動這幾個詞，以後另出一版規範」。這頁就是那一版的擬稿：先給結論和圖，再給條文，最後 5 題請你拍板。全部是推薦，沒有一條已定；規範檔與原型都沒動。</p>
+
+<section class="card concl">
+<h2 style="margin-top:0">結論</h2>
+<ol>
+<li><b>四個詞有三個早就有了</b>，在 schema-check 那邊（JSON Schema 原字）：沒進 <code>required</code>＝可有可無；<code>additionalProperties: false</code>＝不准有多的；<code>additionalProperties: {"$ref": …}</code>＝每個成員都合某介面。缺的是「要叫得動」，還有<b>資料夾寫的介面</b>一個都說不出來。這版補的就是這兩件。</li>
+<li><b>推薦寫法</b>：介面夾每一層自己的 <code>.aosm</code> 多一個鍵 <code>"layout"</code>，裡面三個鍵：
+  <ul>
+  <li><code>"optional": [名字…]</code>　可有可無。</li>
+  <li><code>"others"</code>　沒點到的成員：不寫＝不管（跟現在一樣）；<code>false</code>＝不准有；寫一個介面路徑＝每一個都要合它。</li>
+  <li><code>"callable": [名字…]</code>　要叫得動；<code>"."</code> 是對方自己。</li>
+  </ul></li>
+<li><b>意思跟 schema-check 一樣</b>：「每個成員」只管沒點到的。schema-check 也補一個 <code>".aos": {"callable": true}</code>，兩邊同一個詞。</li>
+<li><b>「要叫得動」只看、不叫</b>：照呼叫格式第 4 條（可執行檔、sock，或資料夾有 <code>.exec</code>、<code>.sock</code>、<code>.in</code>＋<code>.out</code>）。不會碰到還沒定的「檢查時准做哪些呼叫」，<code>--run=no</code> 也判得出。</li>
+<li><b>沒寫 <code>"layout"</code> 的介面，判法跟現在一模一樣。</b>唯一會變的是介面這邊的 <code>.aosm</code> 壞了：從只提醒改成回 2，不然寫錯一個字，「不准有多的」就默默不見了。現有 6 份 <code>.aosm</code> 都是好的。</li>
+<li><b>layout-check（第 9 條）可以用這些詞寫</b>：<code>$AOS_HOME/iface/root/.aosm</code> 的一份名單就是第 9 條的正本，layout-check 變成十幾行的殼。詞說不出的部分用兩支十幾行的檢查程式補，順便補上現在漏掉的 <code>status</code>、<code>ctl</code>、<code>cwd</code>。</li>
+<li><b>改動量</b>：條文約 35 行；原型約 300 行，另開一支 <code>py/iface_layout.py</code>，讓每個檔都不超過 300 行。</li>
+</ol>
+</section>
+
+<h2>圖一：一個介面夾怎麼說這幾個詞</h2>
+<figure>
+<svg viewBox="0 0 740 380" role="img" aria-label="介面夾 A 的 .aosm 裡寫 layout：log 可有可無、沒點到的不准有、target 自己要叫得動；右邊 target T 每個成員的結果">
+  <defs>
+    <marker id="f1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+  </defs>
+  <rect x="10" y="14" width="330" height="352" rx="14" class="frame"/>
+  <text x="26" y="40" font-size="15" font-weight="700" class="t-sky">介面夾 A（拿來量別人）</text>
+
+  <rect x="26" y="56" width="298" height="150" rx="10" class="gate-new"/>
+  <text x="38" y="78" font-size="13" font-weight="700" class="mono">A/.aosm</text>
+  <text x="38" y="100" font-size="12" class="mono">{"description": "…",</text>
+  <text x="38" y="120" font-size="12" class="mono t-sky" font-weight="700"> "layout": {</text>
+  <text x="38" y="140" font-size="12" class="mono t-sky">   "optional": ["log"],</text>
+  <text x="38" y="160" font-size="12" class="mono t-sky">   "others": false,</text>
+  <text x="38" y="180" font-size="12" class="mono t-sky">   "callable": ["."]}}</text>
+  <text x="200" y="78" font-size="11.5" class="t-sky" font-weight="700">新的：一個鍵</text>
+
+  <rect x="26" y="226" width="140" height="40" rx="8" class="box2"/>
+  <text x="38" y="251" font-size="13" class="mono">state</text>
+  <text x="90" y="251" font-size="11.5" class="t-muted">說明檔</text>
+  <rect x="26" y="280" width="140" height="40" rx="8" class="box2"/>
+  <text x="38" y="305" font-size="13" class="mono">log</text>
+  <text x="90" y="305" font-size="11.5" class="t-muted">說明檔</text>
+  <text x="26" y="350" font-size="12" class="t-muted">A 裡的 .aosm 自己不算要求（v0.1 就這樣）</text>
+
+  <rect x="400" y="14" width="330" height="352" rx="14" class="frame"/>
+  <text x="416" y="40" font-size="15" font-weight="700" class="t-sky">target T（被量的）</text>
+
+  <rect x="416" y="56" width="298" height="44" rx="8" class="seen"/>
+  <text x="428" y="83" font-size="13" class="mono">.exec</text>
+  <text x="490" y="83" font-size="12.5" class="t-green" font-weight="700">✓ 叫得動（"." 點到它）</text>
+
+  <rect x="416" y="110" width="298" height="44" rx="8" class="seen"/>
+  <text x="428" y="137" font-size="13" class="mono">.aosm</text>
+  <text x="490" y="137" font-size="12.5" class="t-green" font-weight="700">✓ 永遠不算多的</text>
+
+  <rect x="416" y="226" width="298" height="40" rx="8" class="seen"/>
+  <text x="428" y="251" font-size="13" class="mono">state</text>
+  <text x="490" y="251" font-size="12.5" class="t-green" font-weight="700">✓ 有、是檔（v0.1 照舊）</text>
+
+  <rect x="416" y="280" width="298" height="40" rx="8" class="box" stroke-dasharray="5 4"/>
+  <text x="428" y="305" font-size="13" class="mono t-muted">（沒有 log）</text>
+  <text x="530" y="305" font-size="12.5" class="t-green" font-weight="700">✓ 可有可無</text>
+
+  <rect x="416" y="166" width="298" height="44" rx="8" class="unseen"/>
+  <text x="428" y="193" font-size="13" class="mono">notes.txt</text>
+  <text x="510" y="193" font-size="12.5" class="t-pink" font-weight="700">✗ not allowed</text>
+
+  <path d="M166,246 L414,246" class="ln" marker-end="url(#f1a)"/>
+  <path d="M166,300 L414,300" class="ln-muted" marker-end="url(#f1a)"/>
+  <path d="M324,170 L414,80" class="ln-sky" marker-end="url(#f1a)"/>
+  <path d="M324,160 L414,188" class="ln-pink" marker-end="url(#f1a)"/>
+  <text x="416" y="352" font-size="12" class="t-muted">→ 不合：T/notes.txt: not allowed</text>
+</svg>
+<figcaption>詞寫在介面夾 A 的 <code>.aosm</code>，量的是 target T。<code>state</code>、<code>log</code> 是說明檔（能讀、不能執行），v0.1 就要求 T 有同名的檔；<code>"optional"</code> 讓 <code>log</code> 可以缺。<code>"others": false</code> 抓到多出來的 <code>notes.txt</code>。<code>"callable": ["."]</code> 要 T 自己叫得動，T 的 <code>.exec</code> 也因此算點到，不算多的。</figcaption>
+</figure>
+
+<h2>圖二：沒點到的成員，看 <code>"others"</code></h2>
+<figure>
+<svg viewBox="0 0 740 330" role="img" aria-label="target 的成員分兩堆：點到的照各自那格判；沒點到的看 others：不寫就不管、false 就不准有、寫介面路徑就每個都要合那個介面">
+  <defs>
+    <marker id="f2a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+  </defs>
+  <rect x="10" y="12" width="720" height="92" rx="12" class="box2"/>
+  <text x="26" y="38" font-size="14" font-weight="700">target 這一層的每個成員，先分兩堆</text>
+  <text x="26" y="62" font-size="13"><tspan font-weight="700" class="t-green">點到的</tspan>：A 這層有同名的格，或列在 optional、callable 裡</text>
+  <text x="26" y="86" font-size="13"><tspan font-weight="700" class="t-pink">沒點到的</tspan>：其餘。target 自己的 .aosm 不算在任何一堆（不管它）</text>
+
+  <path d="M370,104 L370,130" class="ln" marker-end="url(#f2a)"/>
+  <text x="380" y="124" font-size="12.5" class="t-muted">沒點到的，看 "others"</text>
+
+  <rect x="10" y="136" width="230" height="150" rx="12" class="seen"/>
+  <text x="125" y="162" text-anchor="middle" font-size="14" font-weight="700">不寫（或 true）</text>
+  <text x="125" y="190" text-anchor="middle" font-size="13">不管</text>
+  <text x="125" y="214" text-anchor="middle" font-size="12" class="t-muted">＝v0.1「A 沒有的就忽略」</text>
+  <text x="125" y="268" text-anchor="middle" font-size="11.5" class="t-muted mono">additionalProperties 不寫</text>
+
+  <rect x="255" y="136" width="230" height="150" rx="12" class="unseen"/>
+  <text x="370" y="162" text-anchor="middle" font-size="14" font-weight="700">false</text>
+  <text x="370" y="190" text-anchor="middle" font-size="13">不准有多的</text>
+  <text x="370" y="214" text-anchor="middle" font-size="12" class="t-muted">每個印一行</text>
+  <text x="370" y="234" text-anchor="middle" font-size="11.5" class="t-muted mono">T/x: not allowed …</text>
+  <text x="370" y="268" text-anchor="middle" font-size="11.5" class="t-muted mono">additionalProperties: false</text>
+
+  <rect x="500" y="136" width="230" height="150" rx="12" class="gate"/>
+  <text x="615" y="162" text-anchor="middle" font-size="14" font-weight="700">"介面路徑"</text>
+  <text x="615" y="190" text-anchor="middle" font-size="13">每個成員都要合它</text>
+  <text x="615" y="214" text-anchor="middle" font-size="12" class="t-muted">例：procs 的每一格都合 proc</text>
+  <text x="615" y="234" text-anchor="middle" font-size="11.5" class="t-muted">（名字不固定也行）</text>
+  <text x="615" y="268" text-anchor="middle" font-size="11.5" class="t-muted mono">additionalProperties: {$ref}</text>
+
+  <text x="10" y="316" font-size="12.5" class="t-muted">點到的不再套 "others"：同 schema-check 現在的意思（第 3 題）。</text>
+</svg>
+<figcaption>「不准有多的」和「每個成員都合某介面」是同一個問題的兩種答法：A 沒點到的那些怎麼辦。所以合成一個鍵，值照 JSON Schema 的 <code>additionalProperties</code>。例子：kernel-demo 的 <code>procs/</code> 現在要靠一份 schema-check 入口，改成 <code>procs/.aosm</code> 寫 <code>{"layout": {"others": "../../proc-demo"}}</code> 就好，<code>iface-ls</code> 也看得穿。</figcaption>
+</figure>
+
+<h2>圖三：「要叫得動」怎麼判</h2>
+<figure>
+<svg viewBox="0 0 740 300" role="img" aria-label="要叫得動怎麼判：照呼叫格式第 4 條，只看不叫。可執行檔或 sock 算；資料夾有可執行的 .exec、.sock、或 .in 加 .out 算；旁邊有 x.sock 或 x.in 加 x.out 也算；只能讀的普通檔不算">
+  <rect x="10" y="12" width="210" height="70" rx="12" class="box2"/>
+  <text x="115" y="40" text-anchor="middle" font-size="14" font-weight="700">"callable": ["x"]</text>
+  <text x="115" y="64" text-anchor="middle" font-size="12.5" class="t-muted">T/x 要叫得動</text>
+
+  <rect x="250" y="12" width="480" height="70" rx="12" class="gate"/>
+  <text x="266" y="40" font-size="13.5" font-weight="700">照呼叫格式第 4 條的「叫得動」，只看、不叫</text>
+  <text x="266" y="64" font-size="12.5" class="t-muted">不連 .sock、不執行、不開檔——不碰「檢查時准做哪些呼叫」</text>
+
+  <rect x="10" y="102" width="230" height="130" rx="12" class="seen"/>
+  <text x="24" y="126" font-size="13.5" font-weight="700">T/x 是檔</text>
+  <text x="24" y="152" font-size="12.5">✓ 有 x 權限（可執行檔）</text>
+  <text x="24" y="176" font-size="12.5">✓ 是 sock</text>
+  <text x="24" y="210" font-size="12" class="t-pink" font-weight="700">✗ 只能讀的普通檔</text>
+  <text x="24" y="226" font-size="11" class="t-muted">（叫它只會印內容）</text>
+
+  <rect x="255" y="102" width="230" height="130" rx="12" class="seen"/>
+  <text x="269" y="126" font-size="13.5" font-weight="700">T/x 是資料夾</text>
+  <text x="269" y="152" font-size="12.5">✓ 有可執行的 .exec</text>
+  <text x="269" y="176" font-size="12.5">✓ 有 .sock</text>
+  <text x="269" y="200" font-size="12.5">✓ .in 和 .out 都在</text>
+  <text x="269" y="224" font-size="12" class="t-pink" font-weight="700">✗ 都沒有</text>
+
+  <rect x="500" y="102" width="230" height="130" rx="12" class="seen"/>
+  <text x="514" y="126" font-size="13.5" font-weight="700">T/x 不在也行，只要</text>
+  <text x="514" y="152" font-size="12.5">✓ 旁邊有 T/x.sock</text>
+  <text x="514" y="176" font-size="12.5">✓ 旁邊有 T/x.in 和 T/x.out</text>
+  <text x="514" y="210" font-size="11" class="t-muted">（第 4 條：N.sock 與 N/.sock 相同）</text>
+
+  <text x="10" y="262" font-size="12.5" class="t-muted">"." ＝ T 自己：T 是可執行檔或 sock；或 T 是資料夾、有 .exec／.sock／.in+.out。</text>
+  <text x="10" y="284" font-size="12.5" class="t-muted">不合時印一行：T/x: not callable (…)。--run=no 也照樣判（本來就不執行）。</text>
+</svg>
+<figcaption>呼叫格式第 4 條本來就寫了：「N本身叫得動（可執行檔，或有.exec、.sock、.in/.out）」，叫不動的普通檔只會印出內容。這裡直接照用，所以也順手補上 v0.1 的老洞「寫不出 target 要有 <code>.exec</code>」：寫 <code>"callable": [".exec"]</code>，或只講能力，寫 <code>"."</code>。</figcaption>
+</figure>
+
+<h2>圖四：layout-check 用這些詞寫</h2>
+<figure>
+<svg viewBox="0 0 740 400" role="img" aria-label="layout-check 變薄：對根基 X 跑 iface-check iface/root；root 的 .aosm 列出第 9 條准放的名字，其餘交給 root-member；kernel 那格是檢查程式，往 kernel/procs 底下真的資料夾再跑一次">
+  <defs>
+    <marker id="f4a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+    <marker id="f4s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-sky"/></marker>
+  </defs>
+  <rect x="10" y="14" width="190" height="60" rx="10" class="box2"/>
+  <text x="105" y="40" text-anchor="middle" font-size="14" class="mono" font-weight="700">layout-check X</text>
+  <text x="105" y="60" text-anchor="middle" font-size="12" class="t-muted">剩十幾行的殼</text>
+  <path d="M200,44 L246,44" class="ln" marker-end="url(#f4a)"/>
+  <rect x="250" y="14" width="480" height="60" rx="10" class="gate"/>
+  <text x="264" y="40" font-size="13.5" class="mono" font-weight="700">iface-check $AOS_HOME/iface/root X</text>
+  <text x="264" y="60" font-size="12" class="t-muted">X 本身是檔（可執行檔、sock）：沒有頂層，殼直接答 ok</text>
+
+  <rect x="10" y="96" width="460" height="168" rx="14" class="frame"/>
+  <text x="26" y="120" font-size="14.5" font-weight="700" class="t-sky">$AOS_HOME/iface/root/（第 9 條的正本）</text>
+  <rect x="26" y="132" width="428" height="80" rx="8" class="gate-new"/>
+  <text x="38" y="152" font-size="11.5" class="mono">.aosm  "layout": {</text>
+  <text x="38" y="170" font-size="11.5" class="mono"> "optional": [.sock .in .out .exec .iface state</text>
+  <text x="38" y="188" font-size="11.5" class="mono">              status log src ctl cwd kernel],</text>
+  <text x="38" y="206" font-size="11.5" class="mono t-sky"> "others": "$AOS_HOME/iface/root-member"}</text>
+  <rect x="26" y="222" width="200" height="32" rx="8" class="box2"/>
+  <text x="38" y="243" font-size="12.5" class="mono">kernel</text>
+  <text x="96" y="243" font-size="11.5" class="t-muted">檢查程式（12 行）</text>
+  <text x="240" y="243" font-size="11.5" class="t-muted">名字全部可有可無；.aosm 不用列</text>
+
+  <rect x="500" y="96" width="230" height="168" rx="12" class="box"/>
+  <text x="514" y="120" font-size="13.5" font-weight="700" class="mono">iface/root-member</text>
+  <text x="514" y="140" font-size="11.5" class="t-muted">檢查程式（12 行），沒點到的每一個</text>
+  <text x="514" y="164" font-size="12.5" class="t-green" font-weight="700">✓ 真的資料夾（領域）</text>
+  <text x="514" y="186" font-size="12.5" class="t-green" font-weight="700">✓ &lt;領域&gt;.sock／.in／.out</text>
+  <text x="514" y="212" font-size="12.5" class="t-pink" font-weight="700">✗ 檔、連結</text>
+  <text x="514" y="232" font-size="11" class="t-muted">T/x: a file at the top level;</text>
+  <text x="514" y="248" font-size="11" class="t-muted">move it into T/&lt;domain&gt;/</text>
+  <path d="M454,200 L498,180" class="ln-sky" marker-end="url(#f4s)"/>
+
+  <rect x="10" y="290" width="460" height="96" rx="12" class="box2"/>
+  <text x="26" y="314" font-size="13" font-weight="700">kernel 那格（詞說不出「如果」，用檢查程式）</text>
+  <text x="26" y="338" font-size="12.5">T/kernel/procs 是資料夾 → 裡面每個<tspan font-weight="700">真的資料夾</tspan>再跑一次 iface/root</text>
+  <text x="26" y="360" font-size="12.5" class="t-muted">add 進來的（連結）不查；procs 不在或是檔：答 ok</text>
+  <text x="26" y="378" font-size="11.5" class="t-muted">同一對（介面、target）正在判就不再進去</text>
+  <path d="M126,254 L126,288" class="ln" marker-end="url(#f4a)"/>
+  <text x="500" y="350" font-size="12" class="t-muted">以後 log、mail、使用者專區</text>
+  <text x="500" y="368" font-size="12" class="t-muted">讓頂層多名字：只改 optional 那一行</text>
+</svg>
+<figcaption>第 9 條的意思是：頂層只准這 12 個名字，一個都不強迫要有；其餘每個都要是領域夾。名單交給 <code>"optional"</code>，「其餘每個」交給 <code>"others"</code>。詞說不出的有三件：<code>X/&lt;領域&gt;.sock</code> 那種寫法（領域名字不固定）、連結算不算、往 <code>kernel/procs/&lt;id&gt;</code> 裡查。這三件交給兩支小檢查程式。連結照舊當檔看，跟「檢查時呼叫」那條線擬的一致。</figcaption>
+</figure>
+
+<h2>條文擬稿<span class="tag draft">擬</span><span class="tag ai">版號 AI 取的</span></h2>
+<p>「檢查時呼叫」那條線擬了 v0.2，所以這份取 v0.3，條文寫「同前一版」。進正本時照當時的順序重排。下面只寫跟 v0.1 規則 5 不同的地方。</p>
+<pre class="wrap">aos介面通用規範v0.3（依呼叫格式v0.0.11；同前一版，比佈局多認幾個常用詞）【擬】：
+    5.（規則5照舊，再加：）
+      比佈局時，介面夾A每一層資料夾自己的 .aosm 可以有一個鍵 "layout"（物件），只管這一層，不往下傳；子夾要用就寫在子夾自己的 .aosm。
+      沒寫 "layout" 的那一層照舊：A有的target必須有，A沒有的不管。
+      "layout" 認三個鍵；名單裡寫的都是target那邊的名字（A的 .aosmi 對到 ".aosm"）：
+        a."optional": [名字…]　可有可無：列到的，target缺了不算不合；有，就照A的那一格判。
+            可以列A這層沒有的名字：准有，是檔是夾都行，裡面不管。
+        b."others": true／false／"&lt;介面路徑&gt;"　沒被點到的成員：
+            沒寫或true＝不管；false＝不准有；介面路徑＝每一個都要合那個介面（照規則1～5判 target/&lt;成員&gt;）。
+            被點到＝A這層有同名的格，或列在 "optional"、"callable"。target的 .aosm 永遠不算。
+            介面路徑：絕對路徑照用；$AOS_HOME/ 開頭換成環境變數；其餘從這份 .aosm 所在的資料夾算。
+        c."callable": [名字…]　要叫得動：列到的名字target要在，而且照呼叫格式第4條叫得動：
+            可執行檔或sock；或資料夾裡有可執行的 .exec、sock的 .sock、或 .in 與 .out（兩個都是FIFO）；或旁邊有 &lt;名字&gt;.sock、&lt;名字&gt;.in 與 &lt;名字&gt;.out。
+            只看型態與執行權，不執行、不連線、不寫入；可讀檔＝印出內容不算。
+            "." 是target這一夾自己。讓它叫得動的那幾個名字（.exec、.sock、.in、.out、&lt;名字&gt;.sock…）都算被點到。
+            A這層也有那一格時，兩邊都要過。
+            「真的叫一次看看」這版不認，等檢查時准做哪些呼叫那版定了再說。
+      先判完這一層「缺的、種類不對的、不准有的、叫不動的」，全部列出；都沒有，才跑檢查程式與 "others" 的介面。
+      帶入口的資料夾只跑入口，它的 "layout" 不生效（提醒一行）。
+      只讀介面這邊的 .aosm；target的 .aosm 寫什麼都不影響判斷。
+      不合的原因一行一個，句型同schema-check：
+        T/x: missing
+        T/x: not allowed (not in the interface)
+        T/x: not callable (want an executable file, or a folder with .exec, .sock, or .in and .out)
+      介面寫錯，答 error:、返回碼2：
+        介面這邊的 .aosm 不是JSON物件（v0.1只提醒，這版起回2）；"layout" 不是物件，或有不認得的鍵；
+        名單不是字串陣列、名字空的、含 /、是 ..、重複；"." 寫在 "optional"；"others" 不是true、false、字串；介面路徑不在。
+      "layout" 是 .aosm 裡唯一會改變判斷結果的鍵；其他鍵照舊只讀、只列。
+    iface-ls：多 optional、others、callable 三個字；A的格又列在 "optional" 時說明最後加 (optional)；寫錯的標 WRONG。
+    schema-check：".aos" 多一個 "callable": true（這一層的物件要叫得動，判法、訊息同上）；其餘三個詞照舊用JSON Schema原字（不進required、additionalProperties: false、additionalProperties: {"$ref": …}）。</pre>
+
+<details>
+<summary>layout-check 那一份長什麼樣（iface/root）</summary>
+<pre class="wrap">$AOS_HOME/iface/root/
+    .aosm         {"description": "call format rule 9: what may sit at the top level of a root",
+                   "layout": {"optional": [".sock", ".in", ".out", ".exec", ".iface",
+                                           "state", "status", "log", "src", "ctl", "cwd", "kernel"],
+                              "others": "$AOS_HOME/iface/root-member"}}
+    kernel        檢查程式（約12行）：T/kernel/procs 是資料夾時，對裡面每個真的資料夾（不是連結）跑 iface-check $AOS_HOME/iface/root；其餘答 ok
+$AOS_HOME/iface/root-member   檢查程式（約12行）：
+    是資料夾而且不是連結 → ok（領域）
+    名字是 &lt;領域&gt;.sock 而且是sock、或 &lt;領域&gt;.in／&lt;領域&gt;.out 而且是FIFO → ok（第9條：算在 X/&lt;領域&gt;/ 裡）
+    其餘（檔、連結）→ 一行原因：T/x: a file at the top level; move it into T/&lt;domain&gt;/
+layout-check ROOT…   根基不在回2；根基本身是檔算合；其餘 iface-check $AOS_HOME/iface/root ROOT，原因接起來</pre>
+<div class="tbl"><table>
+<thead><tr><th>詞說不出的</th><th>為什麼</th><th>怎麼補</th></tr></thead>
+<tbody>
+<tr><td><code>X/&lt;領域&gt;.sock</code> 那種寫法</td><td>領域名字不固定，點不到；也不能把所有 <code>*.out</code> 都當成別人的一部分（<code>a.out</code> 是常見的真檔名）</td><td><code>root-member</code></td></tr>
+<tr><td>連結算不算</td><td>比佈局一律照連結走</td><td><code>root-member</code> 照舊當檔看</td></tr>
+<tr><td>往 <code>kernel/procs/&lt;id&gt;</code> 裡查、連結不查</td><td>詞只有「必須這樣」，沒有「如果是資料夾才…」</td><td>介面那格放檢查程式 <code>kernel</code></td></tr>
+<tr><td>整棵樹的規則（log 草稿的「頂層以外不准有 <code>log</code>」）</td><td>三個鍵都只管一層</td><td>檢查程式</td></tr>
+<tr><td>名字的樣式（<code>.</code> 開頭不算、<code>NAME.json</code> 配對）</td><td>這版沒有「樣式」這個詞</td><td><code>others</code> 指檢查程式；真的常用再開一版</td></tr>
+</tbody></table></div>
+</details>
+
+<h2>方案比較</h2>
+<h3>寫在哪（第 1 題）</h3>
+<div class="tbl"><table>
+<thead><tr><th>方案</th><th>資料夾介面說得出嗎</th><th>多的檔</th><th>跟你說過的話</th><th>原型</th></tr></thead>
+<tbody>
+<tr class="rec"><td>A <code>.aosm</code> 的 <code>"layout"</code> 鍵<span class="tag">推薦</span></td><td class="yes">說得出</td><td>無</td><td>合 12-06「在aosm中做更進一步的詳細設定」、第 57 段「通用於很多領域，值得放在aosm」；跟 12-07「不管零散的東西」有出入（只佔一個鍵）</td><td>約 300 行</td></tr>
+<tr><td>B 寫在 meta</td><td class="yes">說得出</td><td>每個用詞的子夾多一個</td><td>合 12-07「只指路」；但 meta 還沒定，第 8 條說「目前還不需要」</td><td>＋約 30 行</td></tr>
+<tr><td>C 名字上加記號</td><td class="yes">說得出</td><td>無</td><td>違反「保留字只有 <code>.aosm</code>」，會撞真名字</td><td>—</td></tr>
+<tr><td>D 只用 schema-check</td><td class="no">說不出</td><td>無</td><td>等於當時 A5 的乙</td><td>約 10 行</td></tr>
+</tbody></table></div>
+
+<h3>可有可無（第 2 題）</h3>
+<div class="tbl"><table>
+<thead><tr><th></th><th><code>"optional"</code> 列例外<span class="tag">推薦</span></th><th><code>"required"</code> 列必須的（12-05 第 39 段選的）</th></tr></thead>
+<tbody>
+<tr><td>沒寫</td><td>全部必須有</td><td>全部必須有</td></tr>
+<tr><td>寫了</td><td>列到的可以缺</td><td>只有列到的必須有，其他全變可以缺</td></tr>
+<tr><td>介面夾事後多放一格</td><td>新的那格必須有</td><td class="no">忘了補名單就安靜變鬆</td></tr>
+<tr><td>點到放不進介面夾的名字（<code>.exec</code>、檔或夾都行的 <code>ctl</code>）</td><td class="yes">同一個名單</td><td>要再多一個詞</td></tr>
+<tr><td>跟 JSON Schema</td><td>意思同、字不同</td><td class="yes">字也同</td></tr>
+</tbody></table></div>
+
+<h2>拍板題（5 題）</h2>
+<p>在終端跟 eca-aos 說「比佈局第 1 題 甲」這樣就好，可以一次說好幾題。沒意見的題可以說「照推薦」。</p>
+
+<article class="card" id="q1">
+<h3><span class="qid">第 1 題</span>這幾個詞寫在哪</h3>
+<div class="tbl"><table>
+<thead><tr><th></th><th>做法</th><th>後果</th></tr></thead>
+<tbody>
+<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>介面夾每一層自己的 <code>.aosm</code>，收在一個鍵 <code>"layout"</code></td><td>不用等 meta；<code>.aosm</code> 多一個會改判斷的鍵；介面這邊的 <code>.aosm</code> 壞了從提醒改成回 2</td></tr>
+<tr><td>乙</td><td><code>.aosm</code> 只寫 <code>"layout": "&lt;檔路徑&gt;"</code> 指過去，詞寫在那個檔（meta）</td><td><code>.aosm</code> 維持只指路；每個用詞的子夾多一個檔，檔名、放哪要再定</td></tr>
+<tr><td>丙</td><td>資料夾介面不學，要用就在那一格放 schema-check 的 JSON</td><td>零新條文；資料夾介面照舊說不出，<code>iface-ls</code> 看不穿</td></tr>
+</tbody></table></div>
+<p class="why"><b>為什麼推薦甲：</b>任何資料夾都能拿來當介面，「拿去比時怎麼讀這一夾」不屬於哪個領域，照第 57 段的標準算通用；只佔一個鍵，跟 <code>"lookup"</code> 同類。</p>
+</article>
+
+<article class="card" id="q2">
+<h3><span class="qid">第 2 題</span>可有可無怎麼寫（12-05 第 39 段你選過「照抄 required」）</h3>
+<div class="tbl"><table>
+<thead><tr><th></th><th>做法</th><th>後果</th></tr></thead>
+<tbody>
+<tr class="rec"><td>甲<span class="tag">推薦</span></td><td><code>"optional"</code> 列例外（跟那次不同）</td><td>沒列的照舊必須有；同一個名單也能點到放不進介面夾的名字；字跟 JSON Schema 不同</td></tr>
+<tr><td>乙</td><td><code>"required"</code> 列必須的（維持那次）</td><td>字跟 JSON Schema 一樣；要再加一個名單才點得到放不進去的名字；多放一格忘了補，會安靜變鬆</td></tr>
+</tbody></table></div>
+<p class="why"><b>為什麼推薦甲：</b>那次之後入口搬到 <code>A/.iface</code>、<code>A/.exec</code>，這兩個名字放不進介面夾；第 9 條又有檔或夾都行的名字。甲出錯時會報 missing，乙出錯時沒人知道。</p>
+</article>
+
+<article class="card" id="q3">
+<h3><span class="qid">第 3 題</span>「每個成員都合某介面」管不管有點到的成員</h3>
+<div class="tbl"><table>
+<thead><tr><th></th><th>做法</th><th>後果</th></tr></thead>
+<tbody>
+<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>只管沒點到的（JSON Schema、schema-check 現在的讀法）</td><td>一層裡可以同時有固定成員與名冊；第 9 條寫得出（<code>state</code> 是檔、其餘是領域夾）</td></tr>
+<tr><td>乙</td><td>點到的也要合（TypeScript 的讀法）</td><td>一層只能放同一種東西；第 9 條寫不出，要退回檢查程式</td></tr>
+</tbody></table></div>
+</article>
+
+<article class="card" id="q4">
+<h3><span class="qid">第 4 題</span>「要叫得動」怎麼判</h3>
+<div class="tbl"><table>
+<thead><tr><th></th><th>做法</th><th>後果</th></tr></thead>
+<tbody>
+<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>只看得到的（呼叫格式第 4 條），不去叫</td><td>不動對方，<code>--run=no</code> 也判得出；<code>.sock</code> 檔還在、程式已死時會判成叫得動（活不活著是 proc 的 <code>state</code> 在答）</td></tr>
+<tr><td>乙</td><td>真的叫一次（連 <code>.sock</code>、執行）</td><td>判得準；會動到對方，要等「檢查時准做哪些呼叫」那版先定</td></tr>
+</tbody></table></div>
+</article>
+
+<article class="card" id="q5">
+<h3><span class="qid">第 5 題</span>layout-check 跟這些詞的關係</h3>
+<div class="tbl"><table>
+<thead><tr><th></th><th>做法</th><th>後果</th></tr></thead>
+<tbody>
+<tr class="rec"><td>甲<span class="tag">推薦</span></td><td><code>$AOS_HOME/iface/root/</code> 是第 9 條的正本，layout-check 只替每個根基跑一次 iface-check</td><td>以後頂層多名字只改一行名單；順便補上 <code>status</code>、<code>ctl</code>、<code>cwd</code>、<code>X/&lt;領域&gt;.sock</code>；連結照舊算違規、add 進來的照舊不查；layout-check 要有 iface-check 才能跑</td></tr>
+<tr><td>乙</td><td>layout-check 照舊自己判，<code>iface/root/</code> 只當說明</td><td>兩份要人工同步（現在的程式已經漏了三個名字）</td></tr>
+<tr><td>丙</td><td>兩邊不相干，這版不寫 <code>iface/root/</code></td><td>新詞沒有第一個真用戶</td></tr>
+</tbody></table></div>
+</article>
+
+<h2>細節（需要時再展開）</h2>
+
+<details>
+<summary>不問，AI 取的（做了會報）</summary>
+<ul>
+<li>鍵名 <code>"layout"</code>、<code>"optional"</code>、<code>"others"</code>、<code>"callable"</code>，<code>"."</code>＝這一夾自己；「不准多」與「每個都合」合成 <code>"others"</code>。</li>
+<li>名單寫 target 那邊的名字，只管一層；target 的 <code>.aosm</code> 永遠不算多的；<code>callable</code> 帶進來的 <code>.exec</code>、<code>.sock</code>、<code>&lt;名字&gt;.sock</code> 等算點到。</li>
+<li>介面路徑：絕對路徑、<code>$AOS_HOME/</code> 開頭、其餘相對於 <code>.aosm</code> 所在的夾。</li>
+<li>三句英文訊息；寫錯一律回 2；帶入口的夾 <code>"layout"</code> 不生效、只提醒；繞圈時同一對不再進去、深度上限 64。</li>
+<li><code>iface/root</code>、<code>iface/root-member</code> 兩個名字；<code>root-member</code> 照舊把連結當檔看。</li>
+<li>版號 v0.3、條文寫「同前一版」。</li>
+</ul>
+</details>
+
+<details>
+<summary>邊緣狀況</summary>
+<ul>
+<li>同一個名字在 <code>optional</code> 和 <code>callable</code>：缺了算過，有就要叫得動。</li>
+<li><code>callable</code> 列的名字 A 這層也有那一格：兩邊都要過，種類照 A、再加叫得動。</li>
+<li>v0.1 第 94 段「檢查器那格名字仍要在」：列進 <code>optional</code> 是寫明的例外，target 缺了就不跑檢查器、算過。</li>
+<li><code>.aosmi</code> 對到 <code>".aosm"</code>：<code>"optional": [".aosm"]</code> 讓那格可以缺。</li>
+<li><code>others</code> 指的介面是沒入口的資料夾：對方那格要是資料夾，照規則 5。</li>
+<li><code>--run=no</code>：三個鍵照判；<code>others</code> 指的介面要執行才判得了時，照 v0.1 跳過、提醒、當作過。</li>
+<li>target 的 <code>.aosm</code> 裡寫了 <code>"layout"</code>：不看。被檢查的一方不能自己放寬檢查。</li>
+</ul>
+</details>
+
+<details>
+<summary>更多例子（都沒跑過）</summary>
+<ul>
+<li><b>agent 原始碼夾自己要叫得動</b>：<code>agent-src-layout/.aosm</code> 寫 <code>{"layout": {"callable": ["."]}}</code>。現在量 <code>Snoexec</code>（沒有 <code>.exec</code>）、<code>Snox</code>（<code>.exec</code> 不能執行）都回 0，改了之後都回 1。</li>
+<li><b>proc 的 <code>ctl</code> 要叫得動，檔或夾都行</b>：<code>proc-test/.aosm</code> 寫 <code>{"layout": {"callable": ["ctl"]}}</code>，介面夾裡不放 <code>ctl</code> 那一格。對方的 <code>ctl</code> 是可執行檔、帶 <code>.exec</code> 的夾，或只有 <code>ctl.sock</code>，都合。</li>
+<li><b>一支工具的夾不准有多的</b>（只是示意）：<code>{"layout": {"callable": ["."], "others": false}}</code>，加一份說明檔 <code>tooldef.json</code>。對方多放一個 <code>notes.txt</code> 就不合。</li>
+</ul>
+</details>
+
+<details>
+<summary>原型要改哪裡（只估、沒動）</summary>
+<div class="tbl"><table>
+<thead><tr><th>檔</th><th>做什麼</th><th>行</th></tr></thead>
+<tbody>
+<tr><td><code>py/iface_layout.py</code>（新）</td><td>讀與驗 <code>"layout"</code>、算點到、叫得動、介面路徑、繞圈記錄</td><td>＋90</td></tr>
+<tr><td><code>py/iface_lib.py</code></td><td><code>Aosm</code> 帶出 <code>layout</code>；介面這邊的 <code>.aosm</code> 壞了回 2</td><td>＋10</td></tr>
+<tr><td><code>py/iface-check</code></td><td><code>walk()</code> 叫新 lib：可缺的不記、列出多的、叫不動的、<code>others</code> 排進逐格那一輪</td><td>＋25</td></tr>
+<tr><td><code>py/iface-ls</code></td><td>三個字、<code>(optional)</code>、<code>WRONG</code></td><td>＋25</td></tr>
+<tr><td><code>py/schema-check</code></td><td><code>".aos": {"callable": true}</code></td><td>＋8</td></tr>
+<tr><td><code>layout-check</code></td><td>變薄</td><td>39 → 12</td></tr>
+<tr><td><code>iface/root/</code>、<code>iface/root-member</code></td><td>一份 <code>.aosm</code>、兩支檢查程式</td><td>＋33</td></tr>
+<tr><td>測試與夾具</td><td>每個鍵的好例壞例、三鍵一起、寫錯回 2、<code>--run=no</code>、帶入口的夾、繞圈；第 9 條的 ok／bad／why</td><td>＋約 100</td></tr>
+</tbody></table></div>
+<p>合計約 300 行。第 1 題選乙多約 30 行，第 2 題選乙多約 15 行。agent-1207 的 <code>run.sh</code> 裡 layout-check 那幾項照舊會過。</p>
+</details>
+
+<details>
+<summary>證據不足</summary>
+<ul>
+<li>你對這題只說過「丙。」。你當時沒選題單篩改過的甲（寫在 meta），也沒說為什麼；第 1 題就是在問這個。</li>
+<li>第 2 題推薦偏離你 12-05 的選擇，理由是那之後才出現的事實；你看重「字跟 JSON Schema 一樣」的話，乙也做得出。</li>
+<li>業界那份全憑記憶，沒有上網查。只拿了大方向：多的預設放行、「多的」要定義成「沒被點到的」、不認得的詞不能默默放行。</li>
+<li>原型沒改、例子都沒跑過；行數是讀程式估的。</li>
+</ul>
+</details>
+
+<details>
+<summary>來源與原話</summary>
+<ul class="src">
+<li>第 74 段（題單頁 A5；甲現在就寫進 <code>.aosm</code> 指過去的 meta、乙一直保持陽春、丙這版先陽春以後另出一版）：「丙。」</li>
+<li>第 122 段：「before_shell 事件、llm kernel 規範、檢查時准做哪些呼叫、複合領域盟約、比佈局常用詞、依格式自動配檢查程式 &lt;- 逐一派正規流程去擬，擬好一個就弄一個html」</li>
+<li>第 129 段：「剩下的就一次全派出去吧」</li>
+<li>12-05 第 39 段（資料夾寫的介面可有可無怎麼寫）：「1：照拄 required (Recommended)」；第 8 段「那不如乾脆學json schema」。</li>
+<li>12-06 晚：「關於後面加i這件事，或許可以在aosm中做更進一步的詳細設定，比如替換，忽略等」；第 57 段：「這種東西可以通用於很多領域，所以值得放在aosm。」</li>
+<li>現行條文：<code>proto9/spec/iface.md</code> §4.5（規則 5）、§4.6（<code>.aosm</code>）、§4.7（<code>.aosmi</code>）、§9（schema-check）；<code>proto9/user-advice/20261207-aos呼叫格式.md</code> 呼叫格式第 4、8、9 條。</li>
+<li>調查全文：<code>proto8/thinking/2026-12/07/比佈局常用詞調查-1207/</code>（README、01 蒐集三份、02 匯總、03 fable 方案、04 細化）。</li>
+</ul>
+</details>
+
+<footer>
+<p>aos・proto9 規範草擬 12-07・比佈局的常用詞（第五條）。全部是推薦與【擬】。<a href="index.html">回草擬一覽</a></p>
+</footer>
+</main>
+</body>
+</html>
