@@ -1213,3 +1213,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 第 45 段：工具找回 agent 用 env AOS_AGENT_SELF（寫進 v0.1.4）。原型待補：AGENT_BODY→AOS_AGENT_SELF、goal 改成 remind/progress 兩 hook 的接法（第 44 段）。
 - 12:2x 派第三條背景子 agent：原型 AGENT_BODY→AOS_AGENT_SELF、goal 改 remind/progress 接法。
 - 第 46 段：kernel exec 選乙＝直接執行 T、不帶 argv、env AOS_PROC_SELF（寫進 user-advice kernel v0.1.0／0.1.2）。原型的 `T run BODY` 待改（等目前那條子 agent 回來再派，免得撞檔）。
+- 第 47 段：litellm proxy 開了（localhost:4000，這次不用 key 就列得出模型），gpt 系可用 → 等目前原型子 agent 回來，再派：原型加一支真的 llm（我們的最小格式 ↔ OpenAI chat completions），跟 `T run`→AOS_PROC_SELF 一起做。

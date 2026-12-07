@@ -4,7 +4,7 @@
 
 使用者 12-07 compact 後「我們直接來討論agent介面」。**這份記原話與當場定的**；AI 擬的稿標明是 AI 擬的。
 
-## 定了的（整理到第 46 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
+## 定了的（整理到第 47 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
 
 ```
 aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
@@ -472,3 +472,9 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 （eca-aos 問原型撞到最大的洞：kernel exec 怎麼把 target 變成 proc、target 怎麼知道自己住哪——甲 kernel 執行 `T run <根基>`；乙〔推薦〕kernel 直接執行 `T`、不帶 argv，env 多 `AOS_PROC_SELF=<根基>`。他回：）
 
 > 乙
+
+### 第 47 段
+
+（eca-aos 正在把第 46 段寫進 kernel v0.1.0。他插話：）
+
+> litellm proxy我開了，gpt系列的可以用
