@@ -1183,3 +1183,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 11:14 第 18 段：v0.1.6 hook 能擋選甲（非 0 一律擋，當掉、逾時也算擋；三事件、60 秒、擋下怎麼回我取）；goal 先放一邊（可能要 hook＋tool），我擬的做法移到 thinking「還沒談的」。下一題：eca agent 規範的 open 是印出怎麼接（甲）還是直接接上終端（乙）。
 - 11:17 第 19 段：兩個 hook 版本合一（v0.1.5），add 時指定擋不擋（我取 --block），ls 列出；--event 沒有預設 → 改 hook <event> add <target>，事件是英數底線 - 的 id；goal 變 v0.1.6。eca 先等。
 - 11:20 第 20 段：--block 改 --blockable；hook ls 預設只列事件與個數，-a/--all 列全部；其餘 OK；eca 晚點。下一步提議原始碼規範（第一題：原始碼的預設怎麼露）。
+- 11:2x 第 21 段：加短旗標 -b（--blockable）、-t（--timeout）。原始碼第一題（預設怎麼露）他還沒答。

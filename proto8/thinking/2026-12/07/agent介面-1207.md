@@ -4,7 +4,7 @@
 
 使用者 12-07 compact 後「我們直接來討論agent介面」。**這份記原話與當場定的**；AI 擬的稿標明是 AI 擬的。
 
-## 定了的（整理到第 20 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
+## 定了的（整理到第 21 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
 
 ```
 aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
@@ -64,9 +64,9 @@ aos agent規範v0.1.5・執行中的本體：
         事件：一個id，只有英文、數字、底線、-，沒有空白；必須明確指定，沒有預設。
             現有：received（一句話收下）、done（一輪做完）、tool（叫完一支工具）、llm_failed（問模型沒問成）、status（狀態變了）、
                   before_received（收話之前）、before_tool（叫工具之前）、before_llm（問模型之前）。之後要加再加。
-        X agent hook <事件> add [--blockable] [--timeout S] <target>：掛上。名字取自target的檔名，同一個事件裡撞名就失敗（要換名用 --name N）。記的是路徑，不複製。
-            不加--blockable：只通知，不看它回什麼，也不等它做完。
-            加--blockable：等它跑完；返回碼非0就不做那件事，hook自己當掉或逾時也算擋。只能掛在before_開頭的事件上。逾時預設60秒，用 --timeout S 改。
+        X agent hook <事件> add [-b|--blockable] [-t|--timeout S] <target>：掛上。名字取自target的檔名，同一個事件裡撞名就失敗（要換名用 --name N）。記的是路徑，不複製。
+            不加-b（--blockable）：只通知，不看它回什麼，也不等它做完。
+            加-b（--blockable）：等它跑完；返回碼非0就不做那件事，hook自己當掉或逾時也算擋。只能掛在before_開頭的事件上。逾時預設60秒，用 -t S（--timeout S）改。
         X agent hook <事件> rm <名字>
         X agent hook <事件> ls：一行一個（名字 TAB blockable或notify TAB target）。
         X agent hook ls：只列出有哪些事件，以及各事件底下有幾個（事件 TAB 個數）；ls -a 或 ls --all 列出全部（事件 TAB 名字 TAB blockable或notify TAB target）。所以事件不能叫ls。
@@ -112,6 +112,7 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描
 | goal 先放 | 「goal先放一邊，他可能要hook+tool配合」 | 第 18 段 |
 | hook 合一 | 兩個 hook 版本合成 v0.1.5：add 時指定擋不擋（AI 取名 `--block`），ls 列出擋不擋；事件沒有預設 → `hook <event> add <target>`；事件是英數、底線、- 的無空白 id。goal 跟著變 v0.1.6 | 第 19 段 |
 | hook 細節 | 旗標叫 `--blockable`；`hook ls` 預設只列事件與底下個數，`ls -a`／`--all` 列全部；其餘 AI 取的「都OK」；eca「晚點再來說」 | 第 20 段 |
+| 短旗標 | `-b`＝`--blockable`、`-t`＝`--timeout` | 第 21 段 |
 
 AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。
 
@@ -250,3 +251,9 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 （eca-aos 把兩個 hook 版本合成 v0.1.5〔`hook <事件> add [--block] [--timeout S] <target>`、`hook <事件> rm`／`ls`、`hook ls` 列全部〕，說事件本來就沒有預設，列了 AI 取的四處。他回：）
 
 > 應該是--blockable。然後X agent hook ls默認只列出有哪些event，以及該event底下有多少，要看全部要用ls -a或ls --all。剩下的都OK。eca這塊晚點再來說。
+
+### 第 21 段
+
+（eca-aos 改好 `--blockable` 與 `hook ls`，提議回原始碼規範，問第一題：定義裡的預設〔llm、tools、system、hook〕怎麼露——甲用同一組名字唯讀呼叫；乙規定資料夾擺法。他先回：）
+
+> --blockable和-b，--timeout和-t，也加上。
