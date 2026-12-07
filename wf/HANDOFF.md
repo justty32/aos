@@ -12,7 +12,7 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-07 上午（公司 WSL，eca-aos，Opus 5.5）——agent 介面全部談完（執行中的本體 v0.1.0～v0.1.6、原始碼 v0.1.0～v0.1.3、eca agent v0.1.0、tooldef v0.1.0）；開工：兩條子 agent 在背景跑
+## 2026-12-07 上午（公司 WSL，eca-aos，Opus 5.5）——agent 介面全部談完（執行中的本體 v0.1.0～v0.1.7、原始碼 v0.1.0～v0.1.3、eca agent v0.1.0、tooldef v0.1.0）；開工：兩條子 agent 在背景跑
 
 **狀態**：使用者 11:43「好，你這邊整理一下，我要compact」（第二次 compact）。**有兩條背景子 agent 在跑**（Claude Code 的 Agent，opus，11:42 派；完成會自動通知，compact 後照樣收得到）：(1) 原型 `proto9/experiments/agent-1207/`；(2) 篩題單頁 12 題，結果寫到 `/tmp/claude-1000/s/790576106514/scratchpad/decide-1206-篩.md`。**收到後**：原型重跑 `run.sh`、看有沒有殘留行程、抽查 README，交件（線 call-format-1207，`--files` 列新夾），把「規範的洞」整理給使用者一題一題問；題單篩的結果抽查後寫進 thinking 12-07（新檔）再交件、報使用者。本機領先 origin 十幾個 commit，16:50 例行 push（16:45～17:00 不交件）。活樹與 proto8 沒碰（「別管proto8了」）。模型這段是 Opus 5.5（commit 署名 `Claude Opus 5.5`）。eca-aos 細節在 [wf/ws/eca-aos/notes.md](ws/eca-aos/notes.md) 的「2026-12-07 早上」段。
 

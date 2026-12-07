@@ -4,7 +4,7 @@
 
 使用者 12-07 compact 後「我們直接來討論agent介面」。**這份記原話與當場定的**；AI 擬的稿標明是 AI 擬的。
 
-## 定了的（整理到第 30 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
+## 定了的（整理到第 31 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
 
 ```
 aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
@@ -88,13 +88,21 @@ aos agent規範v0.1.5・執行中的本體：
         X agent hook ls：只列出有哪些事件，以及各事件底下有幾個（事件 TAB 個數）；ls -a 或 ls --all 列出全部（事件 TAB 名字 TAB blockable或notify TAB target）。所以事件不能叫ls。
         被擋下時，hook的stdout當理由：擋工具時，理由當這次呼叫的結果回給模型（跟參數驗不過一樣）；擋收話時，say／ask返回碼非0、理由在stdout；擋問模型時，這一輪停下、回到idle。
 aos agent規範v0.1.6・執行中的本體：
-    goal：給它一個目標，它自己停下來時就提醒它，直到目標完成。是hook＋tool的語法糖，沒有另外的機制。
+    emit：外面也能發事件。誰能對它say，誰就能emit（它自己的工具也行）。
+        X agent emit <事件>：發一個事件；內容走stdin，原樣交給掛在上面的hook當stdin。
+        事件id照v0.1.5的規則。v0.1.5列的八個事件名保留，emit不能發；before_開頭的也不能發。發不了就返回碼非0、原因在stdout。
+        hook可以掛在任何事件id上，不必是現有的那八個。
+        emit發的事件只通知：掛在上面的hook都當notify跑（-b只能掛在before_開頭的，所以碰不到）。
+        沒人掛也不算錯；返回碼0表示事件發出去了，不等hook做完。
+aos agent規範v0.1.7・執行中的本體：
+    goal：給它一個目標，它自己停下來時就提醒它，直到目標完成。是hook＋tool＋emit的語法糖，沒有另外的機制。
         X agent goal：印出目前的goal（狀態、內容、連續提醒了幾次）；沒有就不印。
         goal set [-n|--nudges N]：設一個新的，內容走stdin，也可以直接寫在argv後面；提醒次數從0算；N是連續沒進展幾次就暫停，預設3。
             同時掛上一個done事件的notify hook（催）、加上一支goal_done工具（讓它自己說做完了）；hook ls、tools ls看得到。
         goal done：標成完成，不再提醒。goal clear：刪掉，並拿掉那個hook與工具。
         催：done事件（一輪做完）時，若沒有排隊的話、goal還在進行，就對它say一句「goal：內容（第N次提醒）」。
         用過工具就算有進展，次數歸0；連續提醒N次都沒有進展，就暫停goal（再提醒一句說暫停了）；goal set重新開始。
+        goal用emit發三個事件：goal_set（設了新的）、goal_done（標成完成）、goal_paused（沒進展暫停）；內容是目前goal的JSON（狀態、內容、連續提醒了幾次）。
         hook或工具在goal clear前已被別人拿掉，自己處理。
 
 aos eca agent規範v0.1.0（另一份，專門給eca；依agent規範・執行中的本體，領域爲eca）：
@@ -150,12 +158,12 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描
 | eca v0.1.0 | open 選甲（只開畫面），stdout 最後一行是 tmux 名字 xxx；watch 隨時可退出、不影響；`peek xxxx` 自動補 `/`。骨架、領域 `eca`、close、已開不重開 AI 取；`-a`／`--attach` 第 27 段「-a也加」 | 第 26、27 段 |
 | peek 其他指令 | 不能 peek 的返回碼非 0、叫人改用 say（AI 擬）「可以」；context 以後要用再開新版本 | 第 29 段 |
 | goal | 選甲：子指令，是 hook＋tool 的語法糖；hook 被別處先清掉「我們不管」；細節照第 17 段 AI 擬的 | 第 29 段選甲 |
+| emit | 選乙，新開一版在 goal 前：v0.1.6 emit（`X agent emit <事件>`，hook 可掛任何事件 id），goal 變 v0.1.7、成 hook＋tool＋emit 的語法糖。細節（誰能發、內建名與 before_ 不准發、只通知、沒人掛不算錯、goal 的三個事件）AI 取 | 第 31 段選乙 |
 | goal 次數 | 連續沒進展的上限預設 10 改 3，可用 argv 調（旗標 `-n`／`--nudges N` AI 取的）；他說「或許」，先照寫 | 第 30 段 |
 
 AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。
 
 ### 還沒談的（第 30 段起）
-- goal「或許可以加上hook」、「hook的event感覺也可以做添加」：goal 有自己的事件，以及事件能不能由外面添加（第 30 段，正在問）。
 - `proto9/spec/tool.md` 的 `NAME.json` 要改成 tooldef（沒動）。
 
 ## 原話（逐字，按講的順序）
@@ -339,3 +347,9 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 （compact 之後，eca-aos 回報整理完、兩條子 agent 在背景跑。他回：）
 
 > 剛compact完，我這邊多說一些關於goal的想法：10次...或許可以改成3次，然後可以用argv調整。然後或許可以加上hook。就是說，hook的event感覺也可以做添加...喔天啊這個有點料。
+
+### 第 31 段
+
+（eca-aos 問 hook 的事件能不能添加：甲〔推薦〕清單仍由規範列，goal 自帶 goal_set／goal_done／goal_paused；乙開放，加 `X agent emit <事件>`，任何 id 誰都能發，內建名保留。他回：）
+
+> 乙，新開一版，在goal前面。
