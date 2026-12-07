@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<!-- 12-07 下午待拍板的題目收成一頁：error: 這套要不要換（調查 5 題）、holes 頁第 7 題、proto9/py 照新 iface.md 改完的洞、原型第七輪洞 72～74；14 題＋AI 擬定；自包含、不連外網。 -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>待拍板（12-07 下午）</title>
+<style>
+:root{color-scheme:light dark;
+  --bg:#f3f7fb;--card:#ffffff;--card2:#e9f2fa;--ink:#0a2540;--muted:#46607c;
+  --sky:#17689f;--skysoft:#d8ecfa;--pink:#c92a5a;--line:#c6d8ea;}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#0a2540;--card:#0e2f52;--card2:#123a63;--ink:#ffffff;--muted:#a9c6e0;
+    --sky:#8fd3ff;--skysoft:#1b4c7a;--pink:#ff7aa0;--line:#24507d;}
+}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.7 "Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:28px;line-height:1.3;margin:8px 0 8px}
+h2{font-size:22px;line-height:1.35;margin:40px 0 8px}
+h3{font-size:19px;line-height:1.45;margin:0 0 10px}
+p{margin:0 0 12px}
+ul,ol{padding-left:22px;margin:4px 0 12px}
+li{margin:3px 0}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;background:var(--card2);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;line-height:1.55;background:var(--card2);border-radius:8px;padding:10px 12px;margin:6px 0 12px;overflow-x:auto;white-space:pre}
+pre .bad{color:var(--pink);font-weight:700}
+pre .ok{color:var(--sky)}
+pre .c{color:var(--muted)}
+.sub{color:var(--muted);margin-bottom:4px}
+.lead{font-size:17px;color:var(--muted)}
+.meta{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:16px 0;font-size:15px}
+.meta dt{font-weight:700;color:var(--sky);margin-top:6px}
+.meta dd{margin:0 0 4px 0}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:8px 0 12px}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600}
+td a{color:var(--sky)}
+tr.sec td{color:var(--sky);font-weight:700;padding-top:12px}
+.secintro{color:var(--muted);font-size:15.5px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:20px 0}
+.qid{display:inline-block;font-weight:700;color:var(--sky);margin-right:6px}
+.hole{font-size:13px;color:var(--muted);font-weight:400;margin-left:4px}
+.lbl{font-weight:700;color:var(--sky);font-size:14px;letter-spacing:.02em;margin:12px 0 4px}
+.opts{display:grid;gap:10px;margin:6px 0 12px}
+.opt{display:block;width:100%;text-align:left;min-height:44px;padding:12px 14px;border-radius:10px;
+  border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;cursor:pointer}
+.opt b.k{font-size:17px;margin-right:4px}
+.opt .res,.opt .cost{display:block;font-size:15px;margin-top:4px}
+.opt .cost{color:var(--muted)}
+.opt .res::before{content:"結果：";font-weight:700}
+.opt .cost::before{content:"代價：";font-weight:700}
+.opt[aria-pressed=true]{border-color:var(--sky);background:var(--skysoft);box-shadow:inset 4px 0 0 var(--sky)}
+.opt[aria-pressed=true] .pick{display:inline}
+.pick{display:none;font-size:13px;font-weight:700;color:var(--sky);margin-left:6px}
+.opt:focus-visible,.btn:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.tag{display:inline-block;font-size:12.5px;line-height:1.4;padding:1px 8px;border-radius:999px;margin-left:6px;vertical-align:1px;border:1px solid var(--sky);color:var(--sky)}
+.tag.now{border-style:dashed;border-color:var(--muted);color:var(--muted)}
+.tag.dep{border-color:var(--pink);color:var(--pink)}
+.why{border-left:3px solid var(--sky);padding:6px 12px;background:var(--card2);border-radius:0 8px 8px 0;font-size:15px;margin:4px 0 10px}
+.when{border:1.5px dashed var(--pink);border-radius:10px;padding:8px 12px;font-size:15px;margin:4px 0 10px}
+.when b{color:var(--pink)}
+.redo{border:1.5px solid var(--pink);border-radius:10px;padding:10px 14px;margin:8px 0 12px;font-size:15.5px}
+.redo .h{font-weight:700;color:var(--pink)}
+blockquote{margin:6px 0 10px;padding:6px 12px;border-left:3px solid var(--muted);color:var(--ink);background:var(--card2);border-radius:0 8px 8px 0;font-size:15px}
+.src{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.src ul{margin:2px 0 0}
+.ai li{margin:8px 0}
+.ai .h{display:inline-block;min-width:4.2em;font-weight:700;color:var(--sky)}
+.ai h3{margin-top:14px}
+#mine #line{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:17px;background:var(--bg);border:1.5px dashed var(--sky);
+  border-radius:10px;padding:12px;margin:10px 0;overflow-wrap:anywhere;min-height:48px;user-select:all;-webkit-user-select:all}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn{min-height:44px;padding:0 18px;border-radius:10px;border:1.5px solid var(--sky);background:var(--sky);color:var(--bg);font:inherit;font-weight:700;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--sky)}
+#msg{color:var(--muted);font-size:15px}
+footer{color:var(--muted);font-size:14px;margin-top:32px}
+</style>
+</head>
+<body>
+<main>
+<p class="sub">aos・2026-12-07 下午</p>
+<h1>下午累積的待拍板：14 題給你決定、14 條 AI 先擬</h1>
+<p class="lead">最要緊的是第 1 題：「失敗寫在 stdout 第一行 <code>error:</code>」這套要不要換成「回覆最後附返回碼」。它是重問第 56 段，選了之後第 2、3、5 題才有意義，第 8、10、11 題的解法也跟著變。其餘是 holes 頁還沒答的一題、<code>proto9/py</code> 照新 iface.md 改完撞出的洞、原型第七輪的洞。全部是推薦，沒有一條已定。</p>
+
+<dl class="meta">
+  <dt>日期</dt><dd>2026-12-07 下午</dd>
+  <dt>來源</dt><dd>
+    第一節：error 回報調查（commit <code>cc5c62186</code>）<code>proto8/thinking/2026-12/07/error回報調查-1207/README.md</code>、<code>04-細化.md</code>。<br>
+    第二節：題目頁 <code>proto9/docs/pages/holes-1207/holes.html</code> 第 7 題（commit <code>7e3912019</code>）。<br>
+    第三節：<code>proto9/py</code> 照 12-07 iface.md 改（commit <code>3798ee438</code>）；規範 <code>proto9/spec/iface.md</code>。<br>
+    第四節：原型 <code>proto9/experiments/agent-1207/</code> 第七輪（commit <code>16831b570</code>）README 洞 72～74。<br>
+    規範全文 <code>proto9/user-advice/20261207-aos呼叫格式.md</code>（下面簡稱 UA，L 是行號）；「第 N 段」指那份檔尾的「agent 第 N 段」。</dd>
+  <dt>怎麼回答</dt><dd>在終端跟 eca-aos 說「第 1 題 甲」這樣就好，可以一次說好幾題（「第 1 題 甲、第 3 題 甲」）。不想現在決定的題跳過。第 1 題選丙的話，第 2、5 題不用答。AI 擬定那幾條有意見就說「擬定第 N 條 不行，改成……」。頁尾可以點選項自動組成一行再複製（只是方便，不點也行）。</dd>
+</dl>
+
+<h2 style="margin-top:24px">一覽</h2>
+<table>
+<thead><tr><th>題</th><th>問什麼</th><th>推薦</th><th>依賴</th></tr></thead>
+<tbody>
+<tr class="sec"><td colspan="4">第一節　<code>error:</code> 這套要不要換</td></tr>
+<tr><td><a href="#q1">1</a></td><td>交給對方執行時，返回碼要不要傳回來？（重問第 56 段）</td><td>甲：回覆最後附收尾，<code>error:</code> 拿掉</td><td>—</td></tr>
+<tr><td><a href="#q2">2</a></td><td>回覆結束時沒有收尾，算什麼？</td><td>甲：算失敗</td><td>第 1 題選甲或乙才答</td></tr>
+<tr><td><a href="#q3">3</a></td><td>「收下了但還沒做完」跟「沒收下」怎麼分？（併入 holes 頁第 6 題）</td><td>甲：返回碼 3（第 1 題選丙時改推乙）</td><td>看第 1 題</td></tr>
+<tr><td><a href="#q4">4</a></td><td>你提的 <code>.err</code>／<code>.log</code> 怎麼用？</td><td>甲：原因照樣在 stdout，proc 規範加可選的 <code>X/log</code></td><td>提示那半句看第 1、2 題</td></tr>
+<tr><td><a href="#q5">5</a></td><td>收尾長什麼樣？</td><td>甲：<code>\0exit N\n</code>（帶 NUL）</td><td>第 1 題選甲或乙才答</td></tr>
+<tr class="sec"><td colspan="4">第二節　holes 頁還沒答的</td></tr>
+<tr><td><a href="#q6">6</a></td><td>模型壞掉時，chat 要不要也不乾等？</td><td>乙：印一行原因，接著讀下一句</td><td>—</td></tr>
+<tr class="sec"><td colspan="4">第三節　proto9/py 照新 iface.md 改完撞出的洞</td></tr>
+<tr><td><a href="#q7">7</a></td><td>物件不在時，schema-check 該回「不合」還是「判不了」？</td><td>甲：回 1 不合（<code>路徑: missing</code>）</td><td>—</td></tr>
+<tr><td><a href="#q8">8</a></td><td>schema-check 的提醒把「合」變成「不合」，怎麼改？</td><td>甲：合時印 <code>ok</code>，提醒寫在答案後面</td><td>看第 1 題</td></tr>
+<tr><td><a href="#q9">9</a></td><td>介面那格是檢查器時，target 那邊的名字還要不要「在」？</td><td>甲：照現在，名字要在</td><td>看第 7 題</td></tr>
+<tr><td><a href="#q10">10</a></td><td>檢查程式 stdout 空、返回碼 2，算「不合」還是「判不了」？</td><td>甲：判不了</td><td>看第 1 題</td></tr>
+<tr><td><a href="#q11">11</a></td><td>一般的資料夾程式拿來當介面幾乎都答「不合」，要不要管？</td><td>甲：照現在，寫明</td><td>看第 1 題</td></tr>
+<tr class="sec"><td colspan="4">第四節　原型第七輪的洞</td></tr>
+<tr><td><a href="#q12">12</a></td><td>「含 <code>://</code> 就不是 unix 路徑」擋掉了合法的 <code>/data/a://b</code></td><td>甲：先看 <code>/</code> 開頭</td><td>—</td></tr>
+<tr><td><a href="#q13">13</a></td><td>target 一起來就死時看不到原因；log 放哪</td><td>甲：kernel 把 target 的輸出接進 <code>BODY/log</code>，失敗時附最後幾行</td><td>看第 4 題</td></tr>
+<tr><td><a href="#q14">14</a></td><td>cancel 丟停著的話：一次丟掉別人的、不發事件</td><td>甲：照樣全丟，但發一個事件</td><td>—</td></tr>
+</tbody>
+</table>
+
+<!-- ================================================================ -->
+<h2 id="s1">第一節　<code>error:</code> 這套要不要換</h2>
+<p class="secintro">你第 82 段開的調查：「幫我再開一個調查流程，去想想這種error: ...的方式，是否有更優雅的解決方法。比如.in/.out之外新增.err，或是sock那邊出錯了就斷掉，然後請人去看.err或.log」。調查的結論：<code>.err</code> 跟「出錯就斷線」單獨用都不夠；把斷線反過來做——<b>答完才在最後補一個收尾，沒收尾就算失敗</b>——就可行，而且能把第一行 <code>error:</code> 跟豁免清單整組拿掉。下面 5 題照調查的拍板題排。</p>
+
+<!-- ========== 第 1 題 ========== -->
+<article class="card" id="q1" data-q="1">
+<h3><span class="qid">第 1 題</span>交給對方執行（走 <code>.sock</code>、<code>.in/.out</code>）時，返回碼要不要傳回來？</h3>
+<div class="redo"><span class="h">這是重問第 56 段。</span>當時的問法與你的回答（UA 檔尾 agent 第 56 段，L393，原文）：
+<blockquote>agent 第 56 段（eca-aos 問：走 <code>.sock</code> 時返回碼傳不傳得回來——甲〔推薦〕改呼叫格式第 6 條，<code>.sock</code> 回覆最後附返回碼〔原型的 <code>\0exit N\n</code> 結尾〕；乙不傳，走 <code>.sock</code> 時結果都看 stdout，前面「返回碼非 0」的條文改成「stdout 第一行寫 error」。他回：）：「乙。」</blockquote>
+你當時沒說為什麼選乙。這次的甲就是當時的甲，再加上「沒收尾算失敗」和 <code>.in/.out</code> 也一樣。</div>
+<p class="lbl">為什麼再問一次</p>
+<ol>
+<li>現在對方當掉＝成功：回覆是空的，第一行不是 <code>error:</code>。所以走 <code>.sock</code> 的 <code>-b</code> hook 當掉會<b>放行</b>，跟第 18 段你選的「當掉、逾時也算擋」相反。</li>
+<li>第一行 <code>error:</code> 會撞內容（系統提示第一行剛好寫 <code>error: …</code>，<code>X agent system</code> 就被當成失敗），豁免清單一直要補，同一條規則抄了 8 處條文。</li>
+<li>你說的「出錯就斷掉」，在 unix socket 上做不出來：伺服器沒辦法做出「不正常的斷線」，發起端只看得到 EOF（WSL2 實測）。可靠的做法是反過來：答完才送收尾，沒收尾就是失敗。</li>
+<li>第 5 段你說「自己處理」的那件事（交給對方執行時 <code>kernel exec</code> 失敗，訊息最後一行會被當成 proc id），有返回碼就分得出。</li>
+</ol>
+<p class="lbl">代價，直接演給你看</p>
+<pre><span class="c"># 現在：kill 一個不存在的 proc，用 nc 手打</span>
+$ printf 'kernel kill 9\n' | nc -U K/.sock
+error: no proc "9"
+
+<span class="c"># 選甲之後：同一件事</span>
+$ printf 'kernel kill 9\n' | nc -U K/.sock
+error: no proc "9"         <span class="c">← error: 字樣規範不再要求，原型可以照留</span>
+<span class="bad">exit 1</span>                  <span class="c">← 多出來的收尾；前面有一個看不見的 NUL（cat -v 看是 ^@exit 1）</span>
+
+<span class="c"># 選甲之後，回覆原樣接管線會出的事（都實測過）</span>
+$ id=$(printf 'kernel exec /home/u/alice\n' | nc -U K/.sock)
+<span class="bad">bash: warning: command substitution: ignored null byte in input</span>
+$ echo "$id"
+alice
+<span class="bad">exit 0</span>                  <span class="c">← id 後面黏著收尾</span>
+$ printf 'kernel exec /home/u/alice\n' | nc -U K/.sock | tail -1
+<span class="bad">exit 0</span>                  <span class="c">← 拿到的是收尾（前面黏一個 NUL），不是 id</span>
+$ printf 'kernel ls\n' | nc -U K/.sock | grep alice
+<span class="bad">grep: (standard input): binary file matches</span>
+
+<span class="c"># 要接管線就改用 aoscall：它把收尾拆掉，N 當自己的結束碼</span>
+$ id=$(aoscall K kernel exec /home/u/alice); echo "$? $id"
+<span class="ok">0 alice</span></pre>
+<p>另外 JSON 回覆直接 <code>json.loads</code> 會失敗；zsh 的 <code>$(…)</code> 會把 NUL 留著。真的終端機（tmux、Windows Terminal）上 NUL 長什麼樣沒驗過，只用 <code>od -c</code>、<code>cat -v</code> 看過位元組。</p>
+<p class="lbl">選項</p>
+<div class="opts" role="group" aria-label="第 1 題的選項">
+<button type="button" class="opt" data-q="1" data-k="甲" data-rec="1"><b class="k">甲</b><span class="tag">推薦</span><span class="pick">已選</span><br>改呼叫格式第 6 條：交給對方執行時，對方回完在最後補一個收尾（NUL、<code>exit</code>、空白、返回碼 N、換行），發起端拆掉收尾，N 就是這次的返回碼。三條路（自己執行、<code>.sock</code>、<code>.in/.out</code>）都看返回碼；第一行 <code>error:</code> 與豁免清單拿掉。
+<span class="res">當掉＝沒收尾＝失敗；撞內容、豁免清單、8 處重抄一起消失；洞 59（走 <code>.sock</code> 的工具、hook、llm 無法失敗）跟著沒了；exec 的成敗分得出。</span>
+<span class="cost">上面演的那些：<code>nc -U</code> 多一行，接管線要用 <code>aoscall</code>。條文與記錄段要改約 30 處（04-細化第四節整張表），原型約 50 行。</span></button>
+<button type="button" class="opt" data-q="1" data-k="乙"><b class="k">乙</b><span class="pick">已選</span><br>呼叫格式不動，kernel、agent、tooldef 三份規範各自寫「我的回覆最後附收尾」。
+<span class="res">效果同甲。</span>
+<span class="cost">每個領域各寫一次，以後的新領域不一定照做；還是在回覆後面附返回碼，只是寫在下一層。</span></button>
+<button type="button" class="opt" data-q="1" data-k="丙"><b class="k">丙</b><span class="tag now">現況</span><span class="pick">已選</span><br>維持第一行 <code>error:</code>，只打補丁（豁免改成各指令自己標明、走 <code>.sock</code> 的工具／hook／llm 看第一行等）。
+<span class="res">輸出一個字都不多，<code>nc</code>、<code>grep</code>、<code>$(…)</code> 照常。</span>
+<span class="cost">當掉算成功、撞內容、豁免清單這幾個洞留著，要寫成已知限制；第 3 題只剩字樣那條路。</span></button>
+</div>
+<p class="why"><b>為什麼推薦甲：</b>一套規則管三條路，就是呼叫格式第 1 條本來寫的「得到stdout/err與返回碼」，規範反而變短。選甲或乙之後，第 81 段第 2、3 題（holes 頁第 2、3 題）用不到了——不是推翻，是沒用處了；選丙只改 UA L227、L241 並補豁免條目。</p>
+<div class="src">相關：
+<ul>
+<li>規範：呼叫格式 v0.0.8 第 1、6 條（UA L4、L20）；kernel「成敗」（L39）、agent 本體 v0.1.0 第 5 條（L93）；UA「AI 自己加的或改的」L233（第 6 條後半是 AI 照「返回碼我不管了」推的）、L260（<code>error: </code> 寫法是 AI 取的）。</li>
+<li>原話：第 56 段「乙。」；第 18 段（甲：非 0 一律擋，當掉、逾時也算擋）「…甲。」；第 5 段「自己處理。」；第 82 段（上面那句）。</li>
+<li>調查：README「結論」「拍板題第 1 題」；04-細化 E7（管線實測）、第四節（條文擬稿）、第五節（原型改動）。</li>
+</ul></div>
+</article>
+
+<!-- ========== 第 2 題 ========== -->
+<article class="card" id="q2" data-q="2" data-skip="1=丙">
+<h3><span class="qid">第 2 題</span>回覆結束時沒有收尾，算什麼？<span class="tag dep">第 1 題選甲或乙才答</span></h3>
+<p class="lbl">背景</p>
+<p>「沒收尾」會發生在：對方當掉、回到一半斷線、對方沒照規矩寫。例子：一支走 <code>.sock</code> 的 <code>before_tool</code> hook（<code>-b</code>，用來擋 <code>rm -rf</code>）程式寫壞了，讀完 stdin 就當掉。</p>
+<pre>現在（第 56 段乙）：回覆是空的 → 不是 error: → <span class="bad">放行</span>
+甲：沒收尾 → 算失敗（125）→ <span class="ok">擋下</span>，理由是一行英文：
+    the reply from /path/x.sock ended without its closing "exit N" (call format rule 6),
+    so this call counts as failed (exit 125). … see its log.
+乙：沒收尾 → 當 0 → <span class="bad">放行</span></pre>
+<p class="lbl">選項</p>
+<div class="opts" role="group" aria-label="第 2 題的選項">
+<button type="button" class="opt" data-q="2" data-k="甲" data-rec="1"><b class="k">甲</b><span class="tag">推薦</span><span class="pick">已選</span><br>算失敗：發起端給一個非 0（原型用 125），並印一行英文叫人去看對方的 log。不設過渡期。
+<span class="res">當掉、斷線一律算失敗，<code>-b</code> hook 當掉就擋。</span>
+<span class="cost">沒照新規矩寫的 <code>.sock</code> 伺服器每次都算失敗，要補一行 <code>printf '\0exit %d\n' $?</code>。</span></button>
+<button type="button" class="opt" data-q="2" data-k="乙"><b class="k">乙</b><span class="pick">已選</span><br>當成功（0）。
+<span class="res">舊的伺服器不用改。</span>
+<span class="cost">對方當掉照樣算成功，第 1 題理由 1 那個洞還在。</span></button>
+</div>
+<p class="why"><b>為什麼推薦甲：</b>會講 aos 呼叫格式的 <code>.sock</code> 伺服器（先讀「第一行 argv、之後 stdin」）本來就是為 aos 寫的，repo 裡現有的都是原型自己的；多一行就好，不需要過渡期。</p>
+<div class="src">相關：調查 README 拍板題第 2 題；04-細化 E1（第三方不設過渡期、提示英文擬稿）。選了之後改 UA L20 第二句、L253（<code>.in/.out</code>「對方送完收尾再關＝答完」）。</div>
+</article>
+
+<!-- ========== 第 3 題 ========== -->
+<article class="card" id="q3" data-q="3">
+<h3><span class="qid">第 3 題</span>「收下了但還沒做完」跟「沒收下」怎麼分？<span class="hole">洞 34、67</span><span class="tag dep">看第 1 題</span></h3>
+<p class="sub"><b>holes 頁第 6 題併到這裡</b>（你還沒回過）。兩邊問的是同一件事，這張卡取代那張。</p>
+<p class="lbl">背景</p>
+<p>ask 碰到模型壞掉時，那句話其實已經收進 history、下一輪會答；但它跟「沒收下」一樣只回一個失敗。只看「失敗了沒」的程式會重問一次，history 裡同一句出現兩次。ask 現在會回的失敗分兩類：</p>
+<table>
+<thead><tr><th>現在 stdout 第一行</th><th>那句話</th><th>該怎麼做</th></tr></thead>
+<tbody>
+<tr><td><code>error: not taken: …</code>（before_received 擋下）</td><td>沒收下</td><td>可以再問</td></tr>
+<tr><td><code>error: ask timed out after 600s. … so it was withdrawn …</code></td><td>沒收下（退回了）</td><td>可以再問</td></tr>
+<tr><td><code>error: ask timed out after 600s. … could not be withdrawn …</code></td><td>收下了</td><td>別再問，之後 listen</td></tr>
+<tr><td><code>error: llm failed: …</code>、<code>error: llm blocked: …</code></td><td>收下了</td><td>別再問，之後 listen</td></tr>
+</tbody>
+</table>
+<p>逾時那兩種開頭一模一樣，要分只能讀英文；「could not be withdrawn」裡也有「withdrawn」，比對字串容易判錯。選甲之後同一件事長這樣：</p>
+<pre>$ aoscall X agent ask 幫我整理 log; echo "rc=$?"
+llm failed: HTTP 502 …
+The round that took in this message (id m14) stopped without an answer: … Use "… agent listen m14" …
+m14                      <span class="c">← 最後一行是 id（跟 say「收下＝最後一行 id」同一個樣子）</span>
+<span class="ok">rc=3</span>                     <span class="c">← 3＝收下了，別重送</span></pre>
+<p class="lbl">選項</p>
+<div class="opts" role="group" aria-label="第 3 題的選項">
+<button type="button" class="opt" data-q="3" data-k="甲" data-rec="1" data-recunless="1=丙"><b class="k">甲</b><span class="tag">推薦（第 1 題選甲或乙時）</span><span class="pick">已選</span><br>agent 規範定返回碼 3：已收下、不要重送；跟話有關的，stdout 最後一行是那句的 id。其他非 0＝沒收下或沒做，可以再送。只用在 ask（llm 失敗或被擋、逾時退不了）和 <code>ctl pause -t</code> 逾時；listen 拿到退回的 id、一次性的 <code>S agent ask</code> 都不回 3。
+<span class="res">重試的程式只看一個數字；洞 34 一起解。</span>
+<span class="cost">第 1 題選丙時做不到（走 <code>.sock</code> 拿不到返回碼）。<code>pause -t</code> 原型還沒做，用在 pause 上只是推理。</span></button>
+<button type="button" class="opt" data-q="3" data-k="乙" data-recwhen="1=丙"><b class="k">乙</b><span class="tag">推薦（第 1 題選丙時）</span><span class="pick">已選</span><br>用字樣：收下了的，第一行一律 <code>error: taken &lt;id&gt;: …</code>；其他 <code>error:</code> 都是沒收下。（holes 頁第 6 題的甲是同一路的細分版：沒收下的 <code>not taken</code>、<code>ask timed out, withdrawn</code>，收下了的 <code>llm failed</code>、<code>llm blocked</code>、<code>ask timed out, kept</code>，最後一行 id。）
+<span class="res">不靠返回碼也分得出，第 1 題選哪個都能用。</span>
+<span class="cost">還是比字串；逾時那兩句的第一行要改寫；多一組要守的開頭。</span></button>
+<button type="button" class="opt" data-q="3" data-k="丙"><b class="k">丙</b><span class="tag now">現況</span><span class="pick">已選</span><br>不分，照現在讀英文；英文說明叫人 <code>listen &lt;id&gt;</code>，不叫人再問。
+<span class="res">條文、原型都不用改。</span>
+<span class="cost">只看「失敗了沒」的重試程式會把同一句問兩次。</span></button>
+</div>
+<p class="why"><b>為什麼推薦甲：</b>重試的程式只要看一個數字，而且跟 say「收下＝最後一行是 id」同一個樣子。第 1 題選丙時只剩乙、丙，那時推乙（holes 頁第 6 題原本也推這一路）。</p>
+<div class="src">相關：
+<ul>
+<li>規範：agent 本體 v0.1.0 第 2 條（ask <code>-t</code> 兩種逾時說明，UA L84～88）、第 5 條；v0.1.3「正在ask的人不乾等」（L128）；UA L255（<code>pause -t</code>，第五輪 AI 擬定）。</li>
+<li>原話：第 36 段（逾時自動退回）「甲。stdout說明的時候請用英文，然後稍微詳細一些。」；第 64 段「甲」。<code>error: </code>、<code>not taken</code> 這些字是 AI 取的（UA L260）。</li>
+<li>調查 README 拍板題第 3 題、04-細化 E4、E5（3 跟別的返回碼不撞）；holes 頁第 6 題；README 洞 34、67。</li>
+</ul></div>
+</article>
+
+<!-- ========== 第 4 題 ========== -->
+<article class="card" id="q4" data-q="4">
+<h3><span class="qid">第 4 題</span>你提的 <code>.err</code>／<code>.log</code> 怎麼用？<span class="tag dep">提示那半句看第 1、2 題</span></h3>
+<p class="lbl">背景</p>
+<p>原因一定要有地方寫：模型要知道工具為什麼失敗，只拿得到 stdout。<code>.err</code> 只管得到 <code>.in/.out</code>：<code>.sock</code> 是一條連線，沒地方放 <code>.err</code>；FIFO 沒人寫時讀的人會卡住；多人同時用時也對不上是誰的。log 真正補得到的只有一種情況：<b>對方當掉、沒人說原因</b>。現在原型 kernel 寫 <code>K/log</code>、agent 寫 <code>BODY/log</code>，位置是 AI 定的，沒寫進規範（UA L246～247）。例子：</p>
+<pre>$ aoscall X agent say hi
+error: the reply from /home/u/K/bodies/alice/.sock ended without its closing "exit N" … see its log.
+$ aoscall X/log          <span class="c"># 甲：proc 規範寫明可選的 X/log，叫它就印出來（呼叫格式第 4 條「可讀檔＝印出」）</span>
+Traceback (most recent call last): …</pre>
+<p class="lbl">選項</p>
+<div class="opts" role="group" aria-label="第 4 題的選項">
+<button type="button" class="opt" data-q="4" data-k="甲" data-rec="1"><b class="k">甲</b><span class="tag">推薦</span><span class="pick">已選</span><br>原因照樣寫在 stdout。proc 規範加一條可選的 <code>X/log</code>（可讀檔）；發起端碰到沒收尾時，提示去看它。不加 <code>.err</code>。
+<span class="res">人有固定地方查當掉的原因；模型照樣從 stdout 拿到工具為什麼失敗。</span>
+<span class="cost">proc 規範多一條；log 變成物件對外露出的一部分（第 13 題的洞 73 就是在說這件事）。</span></button>
+<button type="button" class="opt" data-q="4" data-k="乙"><b class="k">乙</b><span class="pick">已選</span><br>原因寫在 stdout，log 不寫進規範，各自處理；提示只說「see its log」。
+<span class="res">規範不動。</span>
+<span class="cost">不知道 log 在哪；每個實作各放各的。</span></button>
+<button type="button" class="opt" data-q="4" data-k="丙"><b class="k">丙</b><span class="pick">已選</span><br>加 <code>.err</code>：<code>.in/.out</code> 旁邊多一個 FIFO 放原因。
+<span class="res">原因跟內容分開。</span>
+<span class="cost">只有 <code>.in/.out</code> 有；FIFO 沒人寫時讀的人會卡住；要改呼叫格式第 3 條 b、第 7 條。</span></button>
+</div>
+<div class="when"><b>第 1 題選甲或乙、第 2 題選甲時：</b>「沒收尾時提示去看 <code>X/log</code>」才有用處。<b>第 1 題選丙時：</b>沒有「沒收尾」這回事，甲就只剩「proc 規範加可選的 <code>X/log</code>」。</div>
+<p class="why"><b>為什麼推薦甲：</b><code>.err</code> 管不到 <code>.sock</code> 還會卡；log 只補「當掉、沒人說原因」這一種，寫進 proc 規範大家才知道去哪看。</p>
+<div class="src">相關：調查 README 拍板題第 4 題、結論第 6 條；UA L246～247（AI 定的 log 寫檔）；原話第 82 段（「請人去看.err或.log」）。選甲之後改 proc 規範 v0.1.x 加一條；丙要改呼叫格式第 3 條 b、第 7 條。</div>
+</article>
+
+<!-- ========== 第 5 題 ========== -->
+<article class="card" id="q5" data-q="5" data-skip="1=丙">
+<h3><span class="qid">第 5 題</span>收尾長什麼樣？<span class="tag dep">第 1 題選甲或乙才答</span></h3>
+<p class="lbl">背景</p>
+<p>收尾要讓發起端分得出「這是收尾」還是「內容剛好這樣寫」。第 56 段甲當時寫的就是 <code>\0exit N\n</code>（原型的寫法）。兩種樣子的差別（例子：一支工具的輸出最後一行剛好是 <code>exit 0</code>，而它在那一刻當掉）：</p>
+<pre>甲 \0exit N\n ：內容 "…\nexit 0\n" 沒有 NUL → 不是收尾 → 沒收尾 → <span class="ok">算失敗（對）</span>
+乙 純文字 exit N：內容最後一行 "exit 0" → 當成收尾 → <span class="bad">算成功（錯）</span></pre>
+<p class="lbl">選項</p>
+<div class="opts" role="group" aria-label="第 5 題的選項">
+<button type="button" class="opt" data-q="5" data-k="甲" data-rec="1"><b class="k">甲</b><span class="tag">推薦</span><span class="pick">已選</span><br><code>\0exit N\n</code>：前面一個 NUL。
+<span class="res">內容裡怎麼寫都不會誤判，除非內容結尾剛好是這串、對方又剛好在那一刻當掉。</span>
+<span class="cost">第 1 題演的管線問題；<code>nc -U</code> 用 <code>cat -v</code> 看到 <code>^@</code>。</span></button>
+<button type="button" class="opt" data-q="5" data-k="乙"><b class="k">乙</b><span class="pick">已選</span><br>純文字的最後一行 <code>exit N</code>，沒有 NUL。
+<span class="res"><code>grep</code>、<code>$(…)</code> 都正常（<code>tail -1</code> 照樣拿到收尾）。</span>
+<span class="cost">上面那種情形會誤判成成功；內容不是換行結尾時要補一個換行，就分不出原本有沒有換行。</span></button>
+</div>
+<p class="why"><b>為什麼推薦甲：</b>甲只有在極窄的情況下才會錯，乙會誤判的情況寬得多，而且會動到內容的最後一個換行。接管線本來就建議用 <code>aoscall</code>。</p>
+<div class="src">相關：調查 README 拍板題第 5 題；04-細化 E7、第七節第 1～5 條（11 種收尾情形、管線、<code>printf</code> 在 dash／sh／bash 都印對）。選了之後改 UA L20 的位元組描述、aoslib 拆收尾那段。</div>
+</article>
+
+<!-- ================================================================ -->
+<h2 id="s2">第二節　holes 頁還沒答的</h2>
+<p class="secintro">holes 頁（<code>proto9/docs/pages/holes-1207/holes.html</code>）第 6、7 題你還沒回。第 6 題併進上面第 3 題；第 7 題照原樣搬過來。</p>
+
+<!-- ========== 第 6 題 ========== -->
+<article class="card" id="q6" data-q="6">
+<h3><span class="qid">第 6 題</span>模型壞掉時，chat 要不要也跟 ask 一樣不乾等？<span class="hole">洞 68</span></h3>
+<p class="sub">出處：holes 頁第 7 題，原樣搬過來。</p>
+<p class="lbl">背景</p>
+<p>chat 是「讀一句、say、listen 到回答印出來，再讀下一句」。v0.1.3 只讓 ask 不乾等，條文寫「listen照樣一直等」。所以模型一壞：</p>
+<ul>
+<li>打 chat 的人送出一句就卡住，什麼都不印。</li>
+<li>他想再打一句把它推動也不行：chat 卡在 listen 裡，不讀下一句。</li>
+<li>只能等別人從別處 say 一句（那一輪才會重開），或 Ctrl-C 跳出 chat。</li>
+</ul>
+<p>原型照字面，chat 不變（照樣一直等）。</p>
+<p class="lbl">選項</p>
+<div class="opts" role="group" aria-label="第 6 題的選項">
+<button type="button" class="opt" data-q="6" data-k="甲"><b class="k">甲</b><span class="tag now">現況</span><span class="pick">已選</span><br>照字面：chat 照樣一直等。
+<span class="res">條文不用改。</span>
+<span class="cost">模型一壞 chat 就卡住，沒有任何提示；只能 Ctrl-C 或靠別人說話。</span></button>
+<button type="button" class="opt" data-q="6" data-k="乙" data-rec="1"><b class="k">乙</b><span class="tag">推薦</span><span class="pick">已選</span><br>chat 碰到那一輪停下，印一行 <code>(llm failed: &lt;原因&gt;)</code>（被擋就是 <code>(llm blocked: …)</code>），接著讀下一句；下一句送出時，停下的那句跟著一起送、共用一個回答。chat 加 <code>-k</code> 就照樣等（同 ask）。
+<span class="res">人看得到壞了，也能接著打（例如換好 llm 再說「繼續」）。</span>
+<span class="cost">chat 條文要加一句；chat 的輸出多一種不是模型說的行；停下那句的回答跟下一句的合成一個印出來。</span></button>
+<button type="button" class="opt" data-q="6" data-k="丙"><b class="k">丙</b><span class="pick">已選</span><br>chat 碰到就整個結束，stdout 寫 <code>error: llm failed: …</code>（跟 ask 一樣）；要繼續就重開 chat。
+<span class="res">規矩跟 ask 完全一樣。</span>
+<span class="cost">一壞就斷；用管線餵的（<code>cat 問題 | X agent chat</code>）剩下的句子都不送了。</span></button>
+</div>
+<p class="why"><b>為什麼推薦乙：</b>第 64 段選甲是為了「正在等的人不乾等」，打 chat 的人也在等；乙讓他知道壞了又不用重開，加上 <code>-k</code> 就跟 ask 是同一套。</p>
+<div class="when"><b>跟第 1 題的關係（新加的）：</b>第 1 題選甲或乙時，chat 結束的返回碼也要定：全部答到回 0、有句子被拒或失敗回 1；這題選乙時，最後一句停在沒問成的那輪回 3、最後一行 id（04-細化 E4，列在 AI 擬定第 6 條）。</div>
+<div class="src">相關：
+<ul>
+<li>規範：agent 本體 v0.1.0 第 4 條 chat；v0.1.3「正在ask的人不乾等……listen照樣一直等。ask加 -k（--keep-waiting）就不馬上失敗」。</li>
+<li>原話：第 14 段「就是連續的say listen循環，然後我們不管途中有其他人要插話的情況」；第 64 段「甲」；第 65 段「不過乙也不錯。能弄個參數選項嗎」；第 66 段「配上-k」。</li>
+<li>README：洞 68。</li>
+</ul></div>
+</article>
+
+<!-- ================================================================ -->
+<h2 id="s3">第三節　<code>proto9/py</code> 照新 iface.md 改完撞出的洞</h2>
+<p class="secintro"><code>proto9/py</code> 的 <code>iface-check</code>、<code>schema-check</code> 照 12-07 的 iface.md 改了（commit <code>3798ee438</code>，測試全過）。現在的讀法（iface.md §3 第 2 條，第 71 段選甲）：檢查程式的答案看 stdout 第一行，<code>ok</code>＝合、<code>error: …</code>＝判不了、其他＝不合；stdout 空才看返回碼。改的時候撞出 6 個規範沒講清楚的地方：5 個做成第 7～11 題，<code>--with</code> 那個放 AI 擬定第 7 條。第 8、10、11 題的解法跟第 1 題有關，卡上分開寫。</p>
+
+<!-- ========== 第 7 題 ========== -->
+<article class="card" id="q7" data-q="7">
+<h3><span class="qid">第 7 題</span>物件不在時，schema-check 該答「不合」還是「判不了」？</h3>
+<p class="lbl">背景</p>
+<p>§11 第 3 條把「打不開（介面或物件不在）」歸成回 2（判不了）。可是規則 5 對同一件事答「不合」（「A 有的 B 也必須有」），§4.5 第 7 條也說 target 不存在時「由檢查程式決定（『不該存在』因此也寫得出來）」。同一個要求，兩種寫法答案不一樣：</p>
+<pre>$ iface-modules-1205/iface/kernel-demo /tmp/nothing-here   <span class="c"># 介面檔，第一行 #! 指向 schema-check</span>
+<span class="bad">error: schema-check: /tmp/nothing-here: No such file or directory</span>     → 2 判不了
+$ iface-check iface-dir-1206/iface/kernel-demo /tmp/nothing-here   <span class="c"># 同一個要求的資料夾寫法</span>
+/tmp/nothing-here: missing                                           → 1 不合</pre>
+<p><code>experiments/iface-dir-1206</code> 的 <code>nothing-here</code> 因此從 1 變成 2（12-06 時原因在 stderr，被讀成不合）。<code>iface-test</code> 把 2 算 ERROR，所以拿「不存在的東西」當壞例會失敗。</p>
+<p class="lbl">選項</p>
+<div class="opts" role="group" aria-label="第 7 題的選項">
+<button type="button" class="opt" data-q="7" data-k="甲" data-rec="1"><b class="k">甲</b><span class="tag">推薦</span><span class="pick">已選</span><br>物件不在時 schema-check 回 1，stdout 一行 <code>&lt;物件路徑&gt;: missing</code>（跟成員缺了同一句型）。介面檔不在、寫壞了照舊回 2。
+<span class="res">兩種寫法答案一致；<code>nothing-here</code> 回到 1。</span>
+<span class="cost">§11 第 3 條要改；「物件路徑打錯」跟「物件真的不合」看起來一樣，都是 1。</span></button>
+<button type="button" class="opt" data-q="7" data-k="乙"><b class="k">乙</b><span class="tag now">現況</span><span class="pick">已選</span><br>照 §11：物件不在＝打不開＝回 2。
+<span class="res">不用改。</span>
+<span class="cost">同一個要求寫成資料夾答 1、寫成介面檔答 2；拿「不存在的東西」當壞例，<code>iface-test</code> 記 ERROR。</span></button>
+</div>
+<div class="when"><b>跟第 1 題無關：</b>schema-check 是靠 <code>#!</code> 自己執行的，不經 <code>.sock</code>，第 1 題選哪個都一樣。</div>
+<p class="why"><b>為什麼推薦甲：</b>schema-check 本來就把「缺的成員」答成 <code>missing</code>（不合）；物件本身不在是同一件事的最上層，跟規則 5、§4.5 第 7 條對齊。</p>
+<div class="src">相關：iface.md §11 第 3 條、§4.5 第 1、7 條、§6.2 第 3 條（判不了算 ERROR）；<code>experiments/iface-dir-1206/README.md</code>「對不上的四處」第一列。</div>
+</article>
+
+<!-- ========== 第 8 題 ========== -->
+<article class="card" id="q8" data-q="8">
+<h3><span class="qid">第 8 題</span>schema-check 的提醒會把「合」變成「不合」，怎麼改？<span class="tag dep">看第 1 題</span></h3>
+<p class="lbl">背景</p>
+<p>§10 第 2 條：<code>$ref</code> 旁邊寫了別的 key 時，schema-check 在 <b>stderr</b> 印一行提醒、答案不變。合的時候 stdout 是空的；照呼叫格式第 7 條 stderr 預設混進 stdout，那行提醒就成了第一行，照 §3 第 2 條被讀成「不合」。這跟同一條的「檢查程式別往 stderr 印」也衝突。實測（這台、<code>2&gt;&amp;1</code> 模擬混在一起）：</p>
+<pre>$ schema-check ifc.json T 2&gt;&amp;1; echo "rc=$?"
+<span class="bad">schema-check: warning: /properties/a: keys next to $ref are dropped (N-45): description</span>
+rc=0                       <span class="c">← 其實合，但第一行不是 ok → 讀成不合</span>
+$ schema-check ifc.json nothing-here 2&gt;&amp;1; echo "rc=$?"
+<span class="bad">schema-check: warning: …</span>
+error: schema-check: nothing-here: No such file or directory
+rc=2                       <span class="c">← error: 被擠到第二行 → 也讀成不合</span></pre>
+<p><code>iface-check</code> 叫它時把 stderr 分開接，不受影響；直接執行介面檔、或經 <code>aoscall</code> 這類照預設混在一起的叫法才會碰到。</p>
+<p class="lbl">選項</p>
+<div class="opts" role="group" aria-label="第 8 題的選項">
+<button type="button" class="opt" data-q="8" data-k="甲" data-rec="1"><b class="k">甲</b><span class="tag">推薦</span><span class="pick">已選</span><br>schema-check 合時印 <code>ok</code>（跟 <code>iface-check</code> 一樣），提醒改寫在 stdout、排在答案後面；§10 第 2 條的「stderr」改掉，§3 第 2 條補一句「第一行之後的行不影響答案」。
+<span class="res">不管 stderr 混不混，第一行都是答案；提醒照樣看得到。</span>
+<span class="cost">schema-check 合時不再是「什麼都不印」，它的測試輸出要改。</span></button>
+<button type="button" class="opt" data-q="8" data-k="乙"><b class="k">乙</b><span class="pick">已選</span><br>量的時候不提醒；只在 <code>schema-check --schema 介面檔</code>（印組好的那份）時提醒。
+<span class="res">合時照舊什麼都不印。</span>
+<span class="cost">寫介面的人要自己跑 <code>--schema</code> 才看得到；量的時候不知道有 key 被丟掉。</span></button>
+<button type="button" class="opt" data-q="8" data-k="丙"><b class="k">丙</b><span class="pick">已選</span><br>不改程式，規範寫「讀檢查程式答案的人要把 stderr 分開」（<code>iface-check</code> 已經這樣做）。
+<span class="res">程式不動。</span>
+<span class="cost">跟呼叫格式第 7 條的預設相反；直接執行介面檔的人照樣會讀錯。</span></button>
+</div>
+<div class="when"><b>第 1 題選甲時：</b>返回碼三條路都傳得回來，就多一條路：答案改成以返回碼為準（0＝合，stdout 只是說明），提醒行就不礙事。但這等於重問第 71 段（你選了「看 stdout 第一行」），而且會讓第 11 題變成「隨便一支程式跑成功就算合」，所以不推薦。<b>第 1 題選丙時：</b>答案只能靠 stdout，只有上面三個選項；推薦一樣是甲。</div>
+<p class="why"><b>為什麼推薦甲：</b>做法跟 <code>iface-check</code> 自己的一樣（先印答案、提醒排在後面），一次把「第一行被擠掉」和「別往 stderr 印」兩件事都解掉。</p>
+<div class="src">相關：iface.md §10 第 2 條（提醒是【擬】・本稿）、§3 第 2 條與它下面「檢查程式別往 stderr 印」那條【擬・12-07】、§11 開頭；呼叫格式第 7 條；<code>proto9/py/README.md</code> 12-07 一節（iface-check 把 stderr 等答案印完才印）。</div>
+</article>
+
+<!-- ========== 第 9 題 ========== -->
+<article class="card" id="q9" data-q="9">
+<h3><span class="qid">第 9 題</span>介面那格是檢查器時，target 那邊的名字還要不要「在」？<span class="tag dep">看第 7 題</span></h3>
+<p class="lbl">背景</p>
+<p>第 75 段你選甲：介面那格是檢查器（可執行檔，或帶 <code>.iface</code>／<code>.exec</code> 的夾）時，不比「是檔是夾」，交給檢查器判。但沒說名字不在時怎麼辦。現在照舊：名字不在就直接 <code>missing</code>，檢查器不跑。所以佈局裡寫不出「這個名字不該存在」：</p>
+<pre>iface/agent-run/
+├── status        <span class="c">← 可執行：查 status 第一行是 idle|busy|paused|stopping</span>
+└── old.sock      <span class="c">← 可執行：想說「舊的 old.sock 不該還在」（不在就印 ok）</span>
+
+target 沒有 old.sock：
+  現在（甲） → <span class="bad">old.sock: missing → 不合</span>（檢查器根本沒跑）
+  乙         → 交給 old.sock 判 → <span class="ok">它印 ok → 合</span></pre>
+<p class="lbl">選項</p>
+<div class="opts" role="group" aria-label="第 9 題的選項">
+<button type="button" class="opt" data-q="9" data-k="甲" data-rec="1"><b class="k">甲</b><span class="tag">推薦</span><span class="tag now">現況</span><span class="pick">已選</span><br>名字要在：例外只放寬「是檔是夾」，名字不在照舊 <code>missing</code>。
+<span class="res">照你 v0.1 規則 5 原文「A有的B也必須有」；不用改。</span>
+<span class="cost">「不該存在」只能在上一層放入口程式寫。</span></button>
+<button type="button" class="opt" data-q="9" data-k="乙"><b class="k">乙</b><span class="pick">已選</span><br>名字不在也交給檢查器（把不存在的路徑交出去），跟 A 本身「target 不存在時由檢查程式決定」（§4.5 第 7 條）同一個想法。
+<span class="res">「不該存在」「可有可無」都寫得出來。</span>
+<span class="cost">檢查器那格不再保證名字在；沒照顧到「不存在」的檢查器可能答錯（schema-check 葉子要看第 7 題：選甲就答 missing，結果跟現在一樣）。</span></button>
+</div>
+<p class="why"><b>為什麼推薦甲：</b>第 75 段問的只是「檔夾要一樣」那一關；名字在不在是你原文寫死的，要放寬應該另外問。第 74 段你也說「可有可無」這類以後另出一版規範。</p>
+<div class="src">相關：iface.md §4.5 第 1、2 條（例外，第 75 段選甲）、第 7 條；<code>proto9/py/README.md</code>「名字不在照舊算 missing（AI 定的）」。原話：第 75 段「甲」；第 74 段選丙（常用詞以後另出一版）。</div>
+</article>
+
+<!-- ========== 第 10 題 ========== -->
+<article class="card" id="q10" data-q="10">
+<h3><span class="qid">第 10 題</span>檢查程式 stdout 空、返回碼 2，算「不合」還是「判不了」？<span class="tag dep">看第 1 題</span></h3>
+<p class="lbl">背景</p>
+<p>iface.md §3 第 2 條自己打架：主句說 stdout 空時「0＝符合、非 0＝不合」；同一條底下的【擬】又說「自己執行時返回碼照舊：0 合、1 不合、2 判不了」。例子：</p>
+<pre>檢查程式 check-k 被叫錯了：argparse 把 usage 印到 stderr、退 2，stdout 空
+iface-check 把 stderr 分開接 → 看到 stdout 空、返回碼 2
+  照主句：非 0＝不合 → iface-check 回 1「不合」   <span class="c">← 現在這樣</span>
+  照【擬】：2＝判不了 → iface-check 應該回 2</pre>
+<p class="lbl">選項</p>
+<div class="opts" role="group" aria-label="第 10 題的選項">
+<button type="button" class="opt" data-q="10" data-k="甲" data-rec="1"><b class="k">甲</b><span class="tag">推薦</span><span class="pick">已選</span><br>stdout 空時：0＝合、2＝判不了、其他非 0＝不合（把【擬】那句併進主句）。
+<span class="res">12-06 那種「不印、只退 0／1／2」的檢查程式照樣分得出三種；跟 schema-check、iface-check 自己的返回碼一致。</span>
+<span class="cost">iface-check 要改這一處；隨手寫的檢查程式剛好退 2 會變成「判不了」而不是「不合」（<code>iface-test</code> 記 ERROR）。</span></button>
+<button type="button" class="opt" data-q="10" data-k="乙"><b class="k">乙</b><span class="tag now">現況</span><span class="pick">已選</span><br>照主句：stdout 空時非 0 都算不合；【擬】那句改成「2＝判不了只在 stdout 第一行有 <code>error:</code> 時才算」。
+<span class="res">只有一個訊號說「判不了」：第一行 <code>error:</code>。</span>
+<span class="cost">只靠返回碼說話的舊檢查程式說不出「判不了」。</span></button>
+</div>
+<div class="when"><b>第 1 題選甲時：</b>04-細化已擬把主句改成「stdout 空時看返回碼，三種呼叫方式都一樣」，所以甲的 0／2／其他對 <code>.sock</code>、<code>.in/.out</code> 也成立。<b>第 1 題選丙時：</b>交給對方執行的照舊沒有返回碼、空就算不合；甲只管自己執行的。兩種情況都推甲。</div>
+<p class="why"><b>為什麼推薦甲：</b>§3 第 2 條講空時看返回碼，理由是你說的「偷偷用退出碼也可以」；既然 0、1、2 在 iface 這邊一直是合、不合、判不了，空的時候照同一套讀最自然。</p>
+<div class="src">相關：iface.md §3 第 2 條主句（第 71 段選甲）與其下「自己執行時返回碼照舊」【擬・12-07】、一覽第 1、2 條；§6 第 2 條、§11。原話：第 71 段「甲」。</div>
+</article>
+
+<!-- ========== 第 11 題 ========== -->
+<article class="card" id="q11" data-q="11">
+<h3><span class="qid">第 11 題</span>一般的資料夾程式拿來當介面，幾乎都答「不合」，要不要管？<span class="tag dep">看第 1 題</span></h3>
+<p class="lbl">背景</p>
+<p>§4.4 第 5 條說「任何資料夾程式（有 <code>.exec</code>）被拿來當介面，都會被真的執行」。一般程式被執行都會印東西，照 stdout 讀法第一行不是 <code>ok</code>，所以幾乎都答「不合」。12-06 時看返回碼，同一支程式退 0 就答「合」。</p>
+<pre>$ iface-check demo/prog /tmp/K           <span class="c"># prog 只有 .exec，被執行就印一行</span>
+prog: started, argument: /tmp/K
+→ 12-06：返回碼 0 → <span class="ok">合</span>
+→ 現在：第一行不是 ok → <span class="bad">不合（回 1）</span>
+
+$ iface-check ~/agents/alice /tmp/x      <span class="c"># 拿 agent 原始碼夾當介面：等於帶著 /tmp/x 起一隻 agent</span>
+→ 它印什麼都不是 ok → 不合</pre>
+<p class="lbl">選項</p>
+<div class="opts" role="group" aria-label="第 11 題的選項">
+<button type="button" class="opt" data-q="11" data-k="甲" data-rec="1"><b class="k">甲</b><span class="tag">推薦</span><span class="tag now">現況</span><span class="pick">已選</span><br>照現在，§4.4 第 5 條補一句：一般資料夾程式不是寫來當介面的，當介面時幾乎都答不合；要讓一個夾能當介面，放 <code>.iface</code>。
+<span class="res">錯也是錯在保守那邊（答不合，不會把什麼都答成合）。</span>
+<span class="cost">「<code>.exec</code> 當介面的後備」實際上只對專門寫成檢查程式的 <code>.exec</code> 有用。</span></button>
+<button type="button" class="opt" data-q="11" data-k="乙"><b class="k">乙</b><span class="pick">已選</span><br>當介面只認 <code>.iface</code>；只有 <code>.exec</code> 的夾不當入口，照規則 5 比佈局。
+<span class="res">資料夾程式不會被當成檢查程式亂跑。</span>
+<span class="cost">推翻你 v0.1 原文「若A/.iface不存在，則找A/.exec」和第 72 段甲；只有 <code>.exec</code> 的檢查夾要改名。</span></button>
+<button type="button" class="opt" data-q="11" data-k="丙"><b class="k">丙</b><span class="tag dep">第 1 題選甲才有</span><span class="pick">已選</span><br>答案改成以返回碼為準：返回碼 0、第一行又不是 <code>error:</code> 就算合（回到 12-06 的讀法）。
+<span class="res"><code>demo/prog</code> 這種回到「合」。</span>
+<span class="cost">重問第 71 段；隨便一支跑成功的程式就答「合」，錯在寬鬆那邊。</span></button>
+</div>
+<div class="when"><b>第 1 題選甲時：</b>返回碼三條路都可靠，丙才說得通（第 8 題的「以返回碼為準」是同一件事）。<b>第 1 題選丙時：</b>只有甲、乙；推薦一樣是甲。</div>
+<p class="why"><b>為什麼推薦甲：</b>你第 72 段選甲時，乙被否決的理由就是「<code>.exec</code> 本來做別的事時沒地方放判斷程式」——<code>.iface</code> 就是給這種情況的；甲只是把後果寫清楚。</p>
+<div class="src">相關：iface.md §4.4 第 1、5 條、§3 第 2 條（下面「代價」那條已提到 12-06 的檢查程式印東西會被讀成不合）；<code>experiments/iface-dir-1206/README.md</code>「介面夾裡的可執行檔會被執行」。原話：第 71 段「甲」；第 72 段「甲。」</div>
+</article>
+
+<!-- ================================================================ -->
+<h2 id="s4">第四節　原型第七輪的洞</h2>
+<p class="secintro">原型 agent-1207 第七輪照「AI 自己加的」幾條改了（commit <code>16831b570</code>，run.sh 521 項、real.sh 17 項全過），撞出 README 洞 72～74。三條都是 UA 檔尾「原型第四輪撞到的小洞，AI 直接定」（L244～249）裡的句子，不是你的原話。</p>
+
+<!-- ========== 第 12 題 ========== -->
+<article class="card" id="q12" data-q="12">
+<h3><span class="qid">第 12 題</span>「含 <code>://</code> 就不是 unix 路徑」擋掉了合法的 <code>/data/a://b</code><span class="hole">洞 72</span></h3>
+<p class="lbl">背景</p>
+<p>AI 定的那句（UA L245）：「以 <code>/</code> 開頭是絕對路徑；含 <code>://</code> 的不是 unix 路徑」。可是 <code>/data/a://b</code> 是合法的絕對路徑（夾 <code>/data/a:</code> 底下的 <code>b</code>，<code>//</code> 等於 <code>/</code>）；兩句誰先看也沒說。原型先看 <code>://</code>：</p>
+<pre>$ aoscall X agent tools add /data/a://b
+<span class="bad">error: tools add: "/data/a://b" is not a unix path (it has "://"); …</span>
+<span class="c"># kernel exec／add、llm set、hook add 也一樣收不下</span></pre>
+<p class="lbl">選項</p>
+<div class="opts" role="group" aria-label="第 12 題的選項">
+<button type="button" class="opt" data-q="12" data-k="甲" data-rec="1"><b class="k">甲</b><span class="tag">推薦</span><span class="pick">已選</span><br>先看 <code>/</code>：以 <code>/</code> 開頭一律是 unix 絕對路徑；不以 <code>/</code> 開頭、又含 <code>://</code> 的才「不是 unix 路徑」（例如 <code>9p://x</code>）；其他都當相對路徑。
+<span class="res"><code>/data/a://b</code> 收得下；<code>9p://x</code> 照舊交給各 kernel 決定收不收。</span>
+<span class="cost">UA L245 那句要改；原型改一處判斷與幾個測項。</span></button>
+<button type="button" class="opt" data-q="12" data-k="乙"><b class="k">乙</b><span class="tag now">現況</span><span class="pick">已選</span><br>先看 <code>://</code>：含 <code>://</code> 的（任何位置）一律不是 unix 路徑；真要用就換個路徑或連結。
+<span class="res">規則最短。</span>
+<span class="cost">合法的絕對路徑被拒；英文說明「不是 unix 路徑」對這種路徑是錯的。</span></button>
+</div>
+<p class="why"><b>為什麼推薦甲：</b><code>://</code> 那句原本要擋的是 <code>xxx://…</code> 這種網址樣子的 target，從來不會以 <code>/</code> 開頭；先看 <code>/</code> 就不會誤傷。</p>
+<div class="src">相關：UA L245（AI 定）、kernel v0.1.0「exec與v0.1.1的add：&lt;target&gt;只收絕對路徑」（L40）、v0.1.3／v0.1.4／v0.1.5 三處「只收絕對路徑」（L120、L134、L148）；原話：第 50 段「乙。」（只收絕對路徑）；README 洞 72、「自己定的」只收絕對路徑那條。</div>
+</article>
+
+<!-- ========== 第 13 題 ========== -->
+<article class="card" id="q13" data-q="13">
+<h3><span class="qid">第 13 題</span>target 一起來就死時看不到原因；log 放哪？<span class="hole">洞 73</span><span class="tag dep">看第 4 題</span></h3>
+<p class="lbl">背景</p>
+<p>AI 定的那句（UA L246）：「target 自己的輸出 kernel 不收（要 log 自己寫檔）」。第七輪照改，target 的 stdout、stderr 接到 <code>/dev/null</code>。target 一起來就結束（缺檔、語法錯、<code>AOS_PROC_SELF</code> 用錯）時，原因只印在它自己的輸出裡，沒地方看；它還沒來得及開自己的 log 就死，log 也沒有：</p>
+<pre>$ aoscall K kernel exec /home/u/broken-agent      <span class="c"># .exec 第一行 import 就錯</span>
+<span class="bad">error: broken-agent ended at once (exit 1); the kernel keeps none of its output
+(a target that wants a log writes its own file; its root was /home/u/K/bodies/broken-agent)</span>
+<span class="c"># 想知道為什麼：自己 AOS_PROC_SELF=… /home/u/broken-agent/.exec 重跑一次</span>
+
+<span class="c"># 甲：同一個失敗後面接 log 最後幾行</span>
+Traceback (most recent call last): …
+ModuleNotFoundError: No module named 'yaml'</pre>
+<p>另一半：原型把 log 擺在各自的根基裡（<code>K/log</code>、<code>BODY/log</code>），照呼叫格式第 4 條 <code>X/log</code> 就是一個可讀檔，叫它就印出 log——log 成了物件對外露出的一部分。這正是第 4 題甲要寫進 proc 規範的 <code>X/log</code>。</p>
+<p class="lbl">選項</p>
+<div class="opts" role="group" aria-label="第 13 題的選項">
+<button type="button" class="opt" data-q="13" data-k="甲" data-rec="1"><b class="k">甲</b><span class="tag">推薦</span><span class="pick">已選</span><br>kernel 先開好 <code>BODY/log</code>，把 target 的 stdout、stderr 接進去（target 自己要寫 log 也寫這一檔）；exec 發現 target 一起來就結束時，把 log 最後幾行附在失敗說明裡。
+<span class="res">一起來就死也看得到原因；每個 kernel 起的 proc 都有 <code>X/log</code>。</span>
+<span class="cost">推翻 AI 定的「kernel 不收」；log 會一直長，誰清沒說；第 4 題選乙時 log 不該擺在根基裡（見下）。</span></button>
+<button type="button" class="opt" data-q="13" data-k="乙"><b class="k">乙</b><span class="tag now">現況</span><span class="pick">已選</span><br>不收：失敗說明只給返回碼，原因要人手動重跑才看得到；log 由 target 自己寫、自己決定放哪。
+<span class="res">kernel 最簡單。</span>
+<span class="cost">一起來就死的最常見，偏偏最難查。</span></button>
+<button type="button" class="opt" data-q="13" data-k="丙"><b class="k">丙</b><span class="pick">已選</span><br>kernel 只收 exec 那一秒內（印 proc id 之前）的輸出，一起來就死時附在失敗說明裡；之後接到 <code>/dev/null</code>，不留檔。
+<span class="res">解掉「一起來就死」，又不用管 log 檔。</span>
+<span class="cost">撐過一秒才死的照樣看不到；log 放哪仍然沒定。</span></button>
+</div>
+<div class="when"><b>跟第 4 題：</b>第 4 題選甲，<code>X/log</code> 外露就是規範要的，甲順理成章。第 4 題選乙（log 不寫進規範），甲改成接到 kernel 自己的地方（例如第七輪之前的 <code>K/logs/&lt;id&gt;.log</code>），不擺進根基。<b>跟第 1 題：</b>只影響失敗說明長什麼樣（第一行 <code>error:</code> 或返回碼非 0），這題怎麼選都一樣。</div>
+<p class="why"><b>為什麼推薦甲：</b>target 起不來是最常碰到的失敗；甲一次解掉「看不到原因」和「log 放哪」，而且跟第 4 題甲的 <code>X/log</code> 是同一個東西。</p>
+<div class="src">相關：UA L246～247（AI 定）、kernel v0.1.0 第 1 條「怎麼啓動」（第 46 段選乙）；README 洞 73、「自己定的」kernel exec 怎麼起、警告那條（<code>K/log</code>、<code>BODY/log</code>）；調查 README 拍板題第 4 題。</div>
+</article>
+
+<!-- ========== 第 14 題 ========== -->
+<article class="card" id="q14" data-q="14">
+<h3><span class="qid">第 14 題</span>cancel 丟停著的話：一次丟掉別人的、也不發事件<span class="hole">洞 74</span></h3>
+<p class="lbl">背景</p>
+<p>AI 定的那句（UA L249）：「停著等下一輪的話不能單獨退：要丟就 <code>X agent ctl cancel</code>（那一輪已停，cancel 就丟掉停著的那幾句）」。第七輪照改。問題是停著的那幾句可能是好幾個人的：</p>
+<pre>小明 ask "整理 log"（不帶 -k）       → id m14
+小華 say "順便看 cpu"（插話，同一輪） → id m15
+這一輪 llm 壞掉 → 停下；m14、m15 都停著等下一輪
+小明拿到失敗和英文：「話還留著，之後 listen m14」
+小華想撤回自己那句 → X agent ctl cancel
+→ <span class="bad">m14、m15 一起丟</span>；received 過的 hook 不知道它們沒了（不發事件）
+→ 小明之後 listen m14 才知道被丟了（cancelled）</pre>
+<p class="lbl">選項</p>
+<div class="opts" role="group" aria-label="第 14 題的選項">
+<button type="button" class="opt" data-q="14" data-k="甲" data-rec="1"><b class="k">甲</b><span class="tag">推薦</span><span class="pick">已選</span><br>照樣一次全丟，但 cancel（不管丟的是正在跑的一輪還是停著的那幾句）發一個事件，例如 <code>cancelled</code>，內容帶被丟掉的 id。
+<span class="res">received 過的 hook、等著的人有辦法知道話沒了。</span>
+<span class="cost">v0.1.5 內建事件多一個名字（「之後要加再加」）；還是不能只丟自己那句。</span></button>
+<button type="button" class="opt" data-q="14" data-k="乙"><b class="k">乙</b><span class="pick">已選</span><br>cancel 可以帶 id：<code>agent ctl cancel &lt;id&gt;</code> 只丟停著的那一句；不給 id 照現在全丟。事件同甲。
+<span class="res">小華只撤自己的。</span>
+<span class="cost">很像第 36 段沒選的 <code>unsay &lt;id&gt;</code>；正在跑的那一輪仍只能整輪丟，兩種 cancel 不對稱。</span></button>
+<button type="button" class="opt" data-q="14" data-k="丙"><b class="k">丙</b><span class="tag now">現況</span><span class="pick">已選</span><br>照現在：全丟、不發事件；失敗時的英文說明提醒「cancel 會丟掉那一輪所有在等的話」。
+<span class="res">不用改。</span>
+<span class="cost">hook 不知道；別人的話被丟，要等 listen 才知道。</span></button>
+</div>
+<p class="why"><b>為什麼推薦甲：</b>第 48 段你選的 cancel 就是「整輪丟、等於沒發生過」，甲不動這個；第 15 段「初期就先簡單一些」，所以不加挑句子的功能，只補上「丟了要讓人知道」。</p>
+<div class="src">相關：UA L249（AI 定）、agent 本體 v0.1.1 cancel（L98）、v0.1.5 事件清單（L145～146）；原話：第 48 段「甲」；第 36 段（乙 <code>unsay &lt;id&gt;</code> 沒選）；第 15 段「我們初期就先簡單一些」；README 洞 33（退回時也不發事件）、74。</div>
+</article>
+
+<!-- ========== AI 擬定 ========== -->
+<section class="card ai" id="ai">
+<h2 style="margin-top:0">AI 擬定（先這樣定，不對再改）</h2>
+<p class="sub">一行一條。大多是原型已經這樣做、或調查「不問，做了會報」的；定了就寫進 UA「AI 自己加的或改的」。</p>
+<h3>第 1 題選甲或乙時才用</h3>
+<ol>
+<li><span class="h">撤字樣</span><code>error: </code> 開頭與豁免清單從規範撤掉（都是 AI 取的，UA L260）；原型照舊印 <code>error: </code> 當習慣，規範不要求。</li>
+<li><span class="h">收尾細節</span>沒收尾時發起端給 125；收尾最多扣住 16 個位元組；格式不對（N 大於 255、有前導 0、收尾後面還有東西）當作沒收尾。</li>
+<li><span class="h">轉發</span>轉發別人回覆的（<code>kernel procs</code>）拆掉對方的收尾、換成自己的，一次回覆只有一個收尾；kernel 找不到 proc 回 127。</li>
+<li><span class="h">exec</span>kernel exec 那句改成「一秒內必須回完：最後一行 proc id，接著收尾」；第 5 段「自己處理」的 exec 成敗跟著分得出。</li>
+<li><span class="h">iface</span>iface.md §3 第 2 條、一覽第 1 條照第 1 題改寫（空時看返回碼，三條路一樣）；第 71 段的三態（<code>ok</code>／<code>error:</code>／其他）不動。</li>
+<li><span class="h">chat</span>chat 結束時：全部答到回 0、有句子被拒或失敗回 1；第 6 題選乙時，最後一句停在沒問成的那輪回 3、最後一行 id。</li>
+</ol>
+<h3>第三節（iface）</h3>
+<ol start="7">
+<li><span class="h">--with</span><code>--with</code> 跑的描述葉子不算檢查器：照舊要檔對檔；檢查器例外只給可執行檔與帶入口的夾（現況）。</li>
+<li><span class="h">提醒</span><code>iface-check</code> 自己的提醒（<code>.aosm</code> 壞了、<code>--run=no</code> 跳過、沒有規則用得上）照現在印 stderr、排在答案之後，第一行一定是答案；第 8 題選甲時改成跟 schema-check 一樣寫 stdout 答案之後。</li>
+<li><span class="h">文字過時</span>iface.md §11 第 3 條與一覽第 13 條還寫「以後改成 stdout 印 <code>error:</code>、程式還沒改」，commit <code>3798ee438</code> 已經改了，文字跟著改。</li>
+</ol>
+<h3>第四節（原型第七輪）</h3>
+<ol start="10">
+<li><span class="h">洞 72</span>agent 的 <code>llm set</code>、<code>tools add</code>、<code>hook add</code> 碰到「不是 unix 路徑」的，照樣回失敗、返回 1（agent 叫的是根基，根基是 unix 路徑）（現況）。</li>
+<li><span class="h">洞 73</span>kernel 自己的 log 寫 <code>K/log</code>、跑起來的 agent 寫 <code>BODY/log</code>（現況，檔名 AI 取的）；最後放哪照第 4、13 題。</li>
+<li><span class="h">洞 74</span>不帶 <code>-k</code> 失敗時的英文說明多一句「要丟就 <code>agent ctl cancel</code>（會丟掉那一輪所有在等的話）」，status 的 <code>waiting:</code> 行也多一句（現況，第七輪加的）。</li>
+<li><span class="h">洞 74</span>被 cancel 丟掉的話，之後 listen 回 cancelled（現況是第一行 <code>error: cancelled</code>；第 1 題選甲時是返回碼 1、stdout <code>cancelled …</code>）。</li>
+<li><span class="h">逾時</span>工具、llm 的逾時各 300 秒、不能改（hook 的 60 秒才是規範的）；到了連同子行程一起殺，工具那次算失敗（exit 124），llm 那次算沒問成（第七輪記進「自己定的」）。</li>
+</ol>
+</section>
+
+<!-- ========== 我的選擇（可不用） ========== -->
+<section id="mine" class="card" hidden>
+  <h2 style="margin-top:0">我的選擇（點上面的選項會自動組成一行）</h2>
+  <p class="sub" id="count"></p>
+  <div id="line" aria-live="polite"></div>
+  <div class="row">
+    <button class="btn" id="copy" type="button">複製</button>
+    <button class="btn ghost" id="recs" type="button">沒選的照推薦補上</button>
+    <button class="btn ghost" id="clear" type="button">清掉重選</button>
+    <span id="msg" role="status"></span>
+  </div>
+</section>
+
+<footer>
+  <p>出處：<code>proto8/thinking/2026-12/07/error回報調查-1207/</code>（README、04-細化）、<code>proto9/docs/pages/holes-1207/holes.html</code>（第 6、7 題）、<code>proto9/spec/iface.md</code>、<code>proto9/py/README.md</code>、<code>proto9/experiments/iface-dir-1206/README.md</code>、<code>proto9/experiments/agent-1207/README.md</code>（洞 72～74、「自己定的」）、<code>proto9/user-advice/20261207-aos呼叫格式.md</code>（條文、「AI 自己加的或改的」、檔尾逐段原話）。「推薦」是 AI 的推薦，還沒定；「現況」是程式現在的做法。第 8 題的實測是在這台用 <code>proto9/py/schema-check</code> 跑的。</p>
+</footer>
+</main>
+
+<script>
+{
+const KEY = 'decide-1207pm', N = 14;
+let pick = {};
+try { pick = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { pick = {}; }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(pick)); } catch (e) {} };
+const mine = document.getElementById('mine'), lineEl = document.getElementById('line'),
+      countEl = document.getElementById('count'), msg = document.getElementById('msg');
+mine.hidden = false;
+// "1=丙" -> true when question 1 is picked as 丙
+const holds = s => { if (!s) return false; const [q, k] = s.split('='); return pick[q] === k; };
+const skipped = q => { const c = document.querySelector(`article[data-q="${q}"]`); return !!(c && holds(c.dataset.skip)); };
+function recFor(q) {
+  const opts = [...document.querySelectorAll(`.opt[data-q="${q}"]`)];
+  const when = opts.find(b => holds(b.dataset.recwhen));
+  if (when) return when.dataset.k;
+  const def = opts.find(b => b.dataset.rec && !holds(b.dataset.recunless));
+  return def ? def.dataset.k : null;
+}
+const text = () => Object.keys(pick).sort((a, b) => a - b).map(q => `第 ${q} 題 ${pick[q]}`).join('、');
+function render() {
+  document.querySelectorAll('.opt').forEach(b => b.setAttribute('aria-pressed', String(pick[b.dataset.q] === b.dataset.k)));
+  const n = Object.keys(pick).length;
+  const left = [], skip = [];
+  for (let i = 1; i <= N; i++) if (!pick[i]) (skipped(i) ? skip : left).push(i);
+  let s = n ? `已選 ${n}／${N} 題` + (left.length ? `，還沒選：第 ${left.join('、')} 題` : '，該答的都選了') : `還沒選（共 ${N} 題）`;
+  if (skip.length) s += `；第 1 題選丙，第 ${skip.join('、')} 題不用答`;
+  countEl.textContent = s + '。';
+  lineEl.textContent = n ? text() : '（點上面的選項，這裡會自動組成一行）';
+}
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('.opt'); if (!b) return;
+  const q = b.dataset.q, k = b.dataset.k;
+  if (pick[q] === k) delete pick[q]; else pick[q] = k;
+  save(); render(); msg.textContent = '';
+});
+document.getElementById('copy').addEventListener('click', async () => {
+  const t = text();
+  if (!t) { msg.textContent = '還沒選任何一題。'; return; }
+  try { await navigator.clipboard.writeText(t); msg.textContent = '已複製，貼到終端給 eca-aos 就好。'; }
+  catch (e) {
+    try { const r = document.createRange(); r.selectNodeContents(lineEl); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } catch (e2) {}
+    msg.textContent = '沒辦法自動複製，已幫你選取，自己複製一下。';
+  }
+});
+document.getElementById('recs').addEventListener('click', () => {
+  let n = 0;
+  if (!pick[1]) { const r = recFor(1); if (r) { pick[1] = r; n++; } }
+  for (let q = 2; q <= N; q++) {
+    if (pick[q] || skipped(q)) continue;
+    const r = recFor(q); if (r) { pick[q] = r; n++; }
+  }
+  save(); render(); msg.textContent = n ? `補了 ${n} 題。` : '沒有可以補的。';
+});
+document.getElementById('clear').addEventListener('click', () => { pick = {}; save(); render(); msg.textContent = '已清掉。'; });
+render();
+}
+</script>
+</body>
+</html>

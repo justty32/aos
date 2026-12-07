@@ -1234,3 +1234,16 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 第 64 段：llm 壞時 ask 馬上 error、話照留（甲）。原型第五輪沒含這條，回來後再補。
 - 第 65 段：乙做成 ask 選項 --keep-waiting（我取名）。原型待補（連第 64 段）。
 - 12:56 第 66 段：`-k` 配上；「整理收拾一下，我要compact」→ HANDOFF 狀態改寫（第 30～66 段大項、背景兩條、收到後步驟）、交件。compact 後：等兩條子 agent 通知；原型第五輪回來後再派補第 64～66 段。
+- 13:0x 第三次 compact 後：第 67 段「剛compact完」、第 68 段「繼續問」。問了「`llm.sock` 這類名字算內容還是呼叫」（甲看檔案種類〔推薦〕／乙看名字），等他答；下一題預告 tooldef.json 要不要套找檔規則（= iface 子 agent 的擬 14）。iface.md／tool.md 子 agent 回來，抽查過、交件 fe0f4fe23；它的【擬・12-07】19 條在 iface.md §0 一覽與 tool.md，之後一題一題問（只問有方向性的）。原型第五輪還在跑。
+- 13:2x 第 69～79 段：69 `llm.sock` 看檔案種類（甲）；70 tooldef 只認 tooldef.json（甲）；71 介面答案 stdout 第一行 ok／error:（甲）；72 入口拿掉 .aos/、先 .iface（甲）；73 .aosm description 留（甲）；74 A5 常用詞以後另一版（丙）；75 A3 檢查器可驗夾（甲）；76 A6 照現況 --with（乙）；77「甲這塊…以後出一版更聰明的」；79 py/ 照新 iface.md 改（甲）＋「都改好後，派一條正規調查線…opus帶隊、讓sonnet蒐集資料、opus匯總、交給fable吐出結果、opus細化…proto8的整套現有的aos體系，如果想要搬到proto9…重點在於需要設計哪些介面」。題單頁 12 題問完。
+- 原型第五輪重跑驗過（474／12 全過、無殘留）交件 7654f1fb5。原型 README 新洞 56～66 待挑方向性的問使用者（59 .sock 的 hook 擋不了、58 成功內容以 error: 開頭、56 只往下找要每層擺東西、66 proc state 看不到 paused 等）。
+- 背景兩條（13:2x 派）：① py/ 照 iface.md §13 改（不動 quad、agent-1207）② 原型第六輪：ask 碰 llm 失敗馬上 error、-k。兩條都回來、驗過交件後 → 派正規調查線（opus 帶隊；sonnet 蒐集；opus 匯總；fable 出結果；opus 細化），題目：proto8 整套 aos 搬到 proto9 介面上還要做什麼，重點是要設計哪些介面。
+- 13:3x 第 80 段「回來後再說。弄成網頁放到桌面我慢慢看」→ 派第三條子 agent 做洞 56～66 的題目頁：`proto9/docs/pages/holes-1207/holes.html`，複製到 Windows 桌面 `aos-原型的洞-1207.html`。回來我看過再交件（頁＋thinking 第 80 段）。第六輪若多出新洞，之後補進同一頁。
+- 13:3x 原型第六輪重跑驗過（500／17 全過、無殘留）＋題目頁（洞 56～66：5 題＋8 條 AI 擬定）＋第 80 段，交件 1fc34ce07。接著派：原型第七輪（README／程式跟規範對不上的 4 處：idle cancel、kernel 收 target 輸出、`://`、TOOL/LLM_TIMEOUT）、題目頁補洞 67～71。py/ 那條還在跑。三條都回來後 → 派正規調查線。
+- 13:4x 第 81 段：題目頁五題全甲（1～3 是推薦；4、5 的甲是現況、不是推薦——照現況，沒改規範）。寫進 user-advice（第 4 條、kernel 切法、成敗豁免、.sock 的 llm/hook/tooldef 看 error:）＋AI 擬定 8 條。**待派原型第八輪**（第七輪回來後）：豁免清單、.sock 的工具/hook/llm 看第一行 error:、pause -t、kill 不印 stderr。
+- 13:5x 題目頁補 67～71（第 6、7 題）交件；第八輪清單加：一次性 ask 的原因沒縮成一行。
+- 14:0x 第 82 段：goal 改第 5 題乙（用過工具也催；-m M 總上限，預設無）已寫進交件 7d93864cf；第八輪清單加 goal -m。派了 error: 調查線（opus 帶隊，產物 proto8/thinking/2026-12/07/error回報調查-1207/）；若它回報派不出子 agent，我代為分派。注意：error: 結論可能改掉第八輪的部分內容（豁免、.sock 看 error:），第八輪等調查出來再派比較省。
+- 13:5x py/ 照 iface.md 改那條回來，重跑：py/tests 全過、try/dir/mod 全過；tool.sh 第一次在高負載（load ~19）下 3 項 5 秒逾時、單獨重跑 88 全過。交件 3798ee438（含刪 iface-dir-1206 agent-src-layout/.aos/.aosm，已告知使用者，可 checkout 拿回）。py 那條的 6 個新洞（schema-check stderr 警告變不合、物件不在 schema-check 回 2 vs 規則 5 不合、§3 第 2 條空+退 2 打架、--with 葉子算不算檢查器、檢查器那格要不要名字在、資料夾程式當介面幾乎都不合）等 error: 調查回來一起出題。
+- 13:5x 原型第七輪重跑 521／17 全過，交件。新洞 72（含 :// 擋掉合法路徑）73（target 起來就死看不到原因、X/log 外露）74（cancel 一次丟別人的話）。等 error: 調查回來一起出題＋派第八輪。
+- 13:53 第 79 段的調查線派了（py/ 與原型六輪、七輪都交件後）：proto8 整套搬 proto9 要設計哪些介面，opus 帶隊，產物 proto8/thinking/2026-12/07/proto8搬proto9調查-1207/。背景現在：error: 調查、搬移調查兩條。
+- 14:00 error: 調查回來（推薦回覆附收尾  exit N、沒收尾算失敗＝重問第 56 段；返回碼 3＝已收下；proc 可選 X/log；不加 .err），交件 cc5c62186。派子 agent 做總題目頁 proto9/docs/pages/decide-1207pm/decide.html（桌面 aos-待拍板-1207下午.html）：error 5 題＋holes 第 7 題＋py 6 洞＋原型 72～74。第八輪等他答完第一節再派。
