@@ -1143,3 +1143,18 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 17:10 原型第二版回來：`fits.lua` 40 行（只用 list／get／meta）、`aos-fits` 50 行（Lua 5.4，這台 /usr/bin/lua 是 5.1，所以 shebang 用 lua5.4；沒有 lfs，用 io.popen ls）、`iface.lua`、tests 56 項——我重跑全過（約 3 秒）、沒殘留。兩種載體答案一樣、跨載體成立、死掉的 proc 不再合、介面樹 proc-a01 不再像一隻 proc。新看到的洞：佈局證明不了行為（沒變）、撞名往下移一層（`iface/proc-a01/.aos` 合 proc-a01）、Lua 的 `.aos` key 與 metatable 兩種寫法會混、數字 key、needs／each 繞圈只擋深度 32（會誤報）、葉子沒有跳脫區。17:11 頁同網址更新（#v2 那格）。源檔抄進 `proto9/docs/pages/naming-1204/`、proto9/README 改一列加一列、HANDOFF 改成「下午到下班」（加傍晚這段與第 5 組開著的）。交件；這之後的 commit 留本機等下一次例行 push。
 - **下一步**：等使用者（他在車上看頁）。開著的新題：誰說了算（用的人自己看／東西自己宣告）、`doc`／`needs`／`each` 三個名字；fable 重新設計還沒派（累積中，他說派才派或累積夠）。新想法從第 29 段續記。
 - 17:12 **第 29 段**（逐字進 thinking；下班前「還有七分鐘…弄一弄commit, push」）：五個邊緣狀況他的回答——`.aos` 撞＝已解；夾自己的說明＝放 `.aos`；名字不固定的＝另外弄一個介面描述；說明檔格式＝副檔名 `.aif` 就是文字檔、解析時當副檔名不存在；套圈的底＝隨意的文字。另：read／write／exec 當通用操作介面，任何 aoslua 物件都能存取（read／write 一串 byte、exec 給一串 byte 讓它執行），具體後續用介面規定。交件、push（他明講）。**還沒照這段改原型**（`each` 那個做法跟「另外弄一個介面做描述」怎麼對、`.aif`、read／write／exec 當通用介面）——下次接著，或累積給 fable。HANDOFF 的段數下次交件時改成第 29 段。
+
+## 2026-12-07 早上（公司）：pull 家機 12-04 晚～12-06 晚
+
+- 使用者：「早上好，我剛git pull完。現在是在公司，先看看狀況」→ 只看、沒動東西。
+- 07:5x 狀況：工作樹乾淨、跟 origin 一致；信箱空、`wf/inbox` 空；`wf/user` 自 d5e9a39e4 只多 11-24 那份 advice（舊的），user-seen 改到 HEAD。從公司 12-04 收工（92bd97833）起家機交了 147 個 commit。HANDOFF 是家機 12-06 晚那條：下一步是題單頁 decide-1206（12 題）與 kernel 規範 v0.0.8 新方向（未派工）。
+- 這台活樹的 `proto8/lib` 是 12-04 13:51 裝的，沒有家機的 `b615210e2`（resume 修法的洞）與 `3da53d91f`（install 換檔）；這台 `/bin/sh` 是 dash → 家機請公司做的第 2 項：安裝前先跑 `proto8/py/tests/test_install_swap.py`。要不要裝等使用者說。
+- 家機請公司做的五項（17b5e67b9 HANDOFF「請公司做的」）都還沒做。第 2 項的一半查了：根 daemon 七棵子樹都 running；唯一停的是 `mine_skyrim/dev`，11-25 就停了，跟 12-04 安裝無關。
+- 08:0x 背景全樹搜 jsonl／log：沒有任何「LaunchFailed … Permission denied」，第 2 項前半（12-04 13:51 安裝有沒有弄停 proc）可結：沒有。
+- 08:1x 使用者（逐字）：「別管proto8了，我想要繼續昨晚的討論」→ proto8 安裝與公司五項先擱著。接 kernel 規範 v0.0.8（原話在 `proto8/thinking/2026-12/06/kernel-proc規範-fable-1206.md` 檔尾）。我給了讀法、7 個邊緣、第一題（通用規則還是只給 kernel，推薦通用）。他的回話之後逐字記進 thinking 12-07。
+- 08:3x 使用者 /model 換成 Fable 5.2（署名跟著換），回了一大段（**方向是他講的**）：`.aosm` 保持至高、只當入口指路，不管零散的；`kernel/meta` 留著但現在不需要；X 是檔案時自己就是 sock；退出碼降級＝「這次呼叫成功與否」，返回值走 stdout/err；v0.0.8 是基礎；統一的「呼叫格式」＝根基＋argv（子領域、子指令、參數與修正）＋stdin→stdout/err，自己執行或交給對方執行（寫第一行＝argv，之後是 stdin），根基可以先吃掉子領域（`X/kernel.sock` ≡ `X/kernel/.sock`）；env 不默認支援。逐字記在 `proto8/thinking/2026-12/07/呼叫格式-1207.md` 第 1 段（**還沒交**：日索引 12-07 也還沒開，到段落再一起交）。
+- 我回的重點（都是我的讀法與邊緣，沒定）：通則 (N,[a,b,c])≡(N/a,[b,c])；原始碼物件天生是執行形、跑著的物件天生是訊息形，互轉＝兩支通用轉接；痛點＝退出碼那條線、回覆怎麼帶 stderr 與碼、相對路徑與 cwd、argv 一行怎麼切、quad 第 5 刀的 chain／deadline 走 env、`.in` 的 stdin 何時結束、介面規則 1 用退出碼當答案。先問的一題：kill 一隻不存在的 proc 回 0 還是非 0。
+- 08:4x 第 2 段（**裁定**，逐字進 thinking，還沒交）：返回碼只說「原則上 0 就是一切正常」，其他隨意；stderr 預設混在一起，要分開自己說、自己設計；相對路徑照執行那方的 cwd；帶空白的參數傳不了，要就自己支援跳脫；env 不默認支援；`.in` 結束自己處理；介面的答案改走 stdout，但偷用退出碼也可以，「我們不管」。→ 小細節他不想管，之後這類別再問。我回：把 v0.0.8 收成六條草稿給他看、問 `.sock` 帶不帶點、下一步要不要我把 kernel v0.1.x／proc v0.1.0 疊上去重寫。
+- 09:0x 第 3 段（**裁定**，逐字進 thinking）：「sock還是帶點吧。去幫我擬一版，擬好後讓argon潤色，之後我再自己整理成自己想要的樣子。」→ 我擬了草稿（scratchpad `v008/draft.txt`：呼叫格式 v0.0.8 八條＋kernel v0.1.0～0.1.2＋proc v0.1.0），送 Argon 潤色（背景）。
+- **這台叫 Argon 的方法**：`/mnt/c/Users/WG-Guanyu/AppData/Local/agy/bin/agy.exe -p … --model "Orchestrator (Argon)" --mode plan --print-timeout 840s`，**cwd 要在 Windows 那側**（我用 `/mnt/c/Users/WG-Guanyu/AppData/Local/Temp/agy-v008`）；cwd 在 WSL 的 /tmp 或 repo 會一直回 Authentication required（試了 5 次），換到 /mnt/c 兩次都過。`agy.exe models` 在哪都說要登入，不用理。
+- Argon 回來後：草稿＋潤色版＋它指的歧義＋我擬稿時跟他原稿不一樣的地方，寫成 `proto8/thinking/2026-12/07/規範草稿-v008-1207.md`；開 12-07 日索引；連 `呼叫格式-1207.md`、筆記一起交；把潤色版貼給他。
