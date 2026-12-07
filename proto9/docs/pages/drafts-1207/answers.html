@@ -138,7 +138,7 @@ section.topic{margin:28px 0 8px;scroll-margin-top:110px}
     if (store) { try { raw = store.getItem(PREFIX + q.id); } catch (e) { raw = null; } }
     else if (mem[q.id]) raw = mem[q.id];
     if (raw) { try { var v = JSON.parse(raw); return { a: v.a || '', n: v.n || '' }; } catch (e) {} }
-    if (q.preset && q.preset.answer) return { a: q.preset.answer, n: '' };
+    if (q.preset && q.preset.answer) return { a: q.preset.answer, n: q.preset.note || '' };
     return { a: '', n: '' };
   }
   function save(q, st) {

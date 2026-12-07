@@ -28,6 +28,7 @@
       topic: 'log規範',
       page: 'log.html',
       readme: R + 'log規範調查-1207/README.md',
+      intro: '使用者第 141～145 段已答完：不另出 log 規範，併進 proc 規範 v0.1.4（kernel 跟著開 v0.1.7），已寫進 user-advice。log 是文字檔，套找檔規則（`log > log.json > log.md > log.txt > 其他`）。7 題都標了已答；第 2、6、7 題的答案不是原本的選項，備註裡寫清楚了。',
       questions: [
         {
           id: 'log規範/Q1', title: '`X/log` 裡的字從哪來',
@@ -37,7 +38,8 @@
             O('乙', 'proc 自己也可以開檔寫，規定一律附加、一次寫一整行。', '有人沒照做時，別人的行會整批不見（實測 4 萬行剩 2 萬），沒人發現。'),
             O('丙', '分兩個檔：kernel 接的一份、proc 自己記的一份。', '兩份要對著看。')
           ],
-          recommend: '甲', note: '甲不加東西就收掉兩個寫的人；乙出錯時沒人發現。'
+          recommend: '甲', note: '甲不加東西就收掉兩個寫的人；乙出錯時沒人發現。',
+          preset: { answer: '甲', why: '第 142 段：「甲」（前一段第 141 段：「那就把X/log納入新一版的proc規範中，歸類爲proc子領域的東西」）' }
         },
         {
           id: 'log規範/Q2', title: '子領域能不能有自己的 log（你第 89 段擔心的那件事）',
@@ -47,7 +49,9 @@
             O('乙', '准 `X/<領域>/log`，照同一套規則。', '會慢慢長回 proto8 那樣。'),
             O('丙', '不管（現況）。', '同乙，更快。')
           ],
-          recommend: '甲', note: '乙、丙就是 proto8 那 10 種檔長出來的路。'
+          recommend: '甲', note: '乙、丙就是 proto8 那 10 種檔長出來的路。',
+          preset: { answer: '丙', why: '第 143 段：「不管。...啊我想到了，來個X/logs/資料夾，建議子領域放這裏，比如agent.log, kernel.log, agent/tools.log這樣。但只是建議。」',
+            note: '不是原選項：規範不管，但給建議——子領域建議全往 X/log 寫，有特殊需求才放 X/logs/（例如 agent.log、kernel.log、agent/tools.log），或自己另外放（第 143、144 段）。寫進 proc v0.1.4 第 8 條。' }
         },
         {
           id: 'log規範/Q3', title: 'kernel 自己的 log 搬不搬到 `K/log`',
@@ -56,7 +60,8 @@
             O('甲', '搬，`K/kernel/log` 退場；agent 同時是 kernel 時只有一份，kernel 那部分行首寫 `kernel:`。', '沒有例外，`K log` 直接通。'),
             O('乙', '不搬，留 `K/kernel/log` 當第 2 題的唯一例外。', '之後別的領域會問「為什麼 kernel 可以」；agent 當 kernel 時還是兩份。')
           ],
-          recommend: '甲', note: '甲沒有例外。'
+          recommend: '甲', note: '甲沒有例外。',
+          preset: { answer: '甲', why: '第 144 段：「甲...對，因爲嚴格來說，這些子領域，大多都基於proc規範」' }
         },
         {
           id: 'log規範/Q4', title: 'log 的格式與時間',
@@ -67,7 +72,8 @@
             O('丙', 'jsonl。', '人難讀，最容易被當成資料讀。'),
             O('丁', '不管（現況）。', '各寫各的。')
           ],
-          recommend: '甲', note: '乙讓 kernel 死了會拖垮 target；丙人難讀、容易被當資料。'
+          recommend: '甲', note: '乙讓 kernel 死了會拖垮 target；丙人難讀、容易被當資料。',
+          preset: { answer: '甲', why: '第 145 段：「都按照推薦」' }
         },
         {
           id: 'log規範/Q5', title: 'log 的上限與誰清',
@@ -78,7 +84,8 @@
             O('丙', '起之前把舊的改名成 `log.1`。', '多一個檔。'),
             O('丁', '不設（現況）。', '會一直長。')
           ],
-          recommend: '甲', note: '甲不需要 kernel 常駐；proto8 的清道夫做過乙，一次都沒觸發。'
+          recommend: '甲', note: '甲不需要 kernel 常駐；proto8 的清道夫做過乙，一次都沒觸發。',
+          preset: { answer: '甲', why: '第 145 段：「都按照推薦」' }
         },
         {
           id: 'log規範/Q6', title: '`X log` 怎麼讀',
@@ -87,7 +94,9 @@
             O('甲', '印整份；要尾巴、跟著看就用 `tail -n 20 X/log`、`tail -f X/log`。', 'log 就是普通檔。代價：模型用工具叫 `X log` 會一次吞整份。'),
             O('乙', '有 `.sock` 的 proc 必須答 `log -n N`、`log -f`。', '每隻 proc 都要做，純檔的又做不到，同一句 `X log -n 5` 會有兩種結果。')
           ],
-          recommend: '甲', note: 'log 就是普通檔；乙每隻都要做還會不一致。'
+          recommend: '甲', note: 'log 就是普通檔；乙每隻都要做還會不一致。',
+          preset: { answer: '甲', why: '第 145 段：「都按照推薦，但X log只印最後20行或最多1kb。」',
+            note: '不是原選項：X log 只印最後 20 行或最多 1 KB（AI 讀法：取最後 20 行，超過 1 KB 只留最後 1 KB、從整行開始）；要看整份直接讀檔（cat、tail -f）。標甲只因為「要尾巴用 tail」那半照留。寫進 proc v0.1.4 第 7 條。' }
         },
         {
           id: 'log規範/Q7', title: '「程式不准靠 log」管不管測試',
@@ -96,7 +105,9 @@
             O('甲', '也管；run.sh 那項改走別處。只有檢查 log 規範本身的測試可以讀 log。', '測試也不靠 log。'),
             O('乙', '測試除外。', '那一項照舊。')
           ],
-          recommend: '甲', note: '那一項現在很可能是「路徑過時、找不到檔所以過」，正好是靠 log 不可靠的例子。'
+          recommend: '甲', note: '那一項現在很可能是「路徑過時、找不到檔所以過」，正好是靠 log 不可靠的例子。',
+          preset: { answer: '乙', why: '第 145 段：「程式不准靠log這塊我們不管。」',
+            note: '不是原選項：「程式不准靠 log」整條不要，測試也不管（標乙只因為測試照舊不受限）。一起來就死附最後幾行、沒收尾時請人看 log 是既有功能，照舊。' }
         }
       ]
     },

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>log 規範調查：結論、擬稿與 7 個拍板題（12-07）</title>
+<title>log：已定案，併進 proc 規範 v0.1.4（12-07）</title>
 <style>
 :root{--bg:#fafaf8;--fg:#1d1f22;--mut:#5b6068;--card:#fff;--line:#d9dbe0;--acc:#2b6cb0;--ok:#1f7a4d;--okbg:#e3f4ea;--bad:#b3322f;--badbg:#fbe7e6;--warn:#8a5a00;--warnbg:#fdf1d6;--box:#eef2f8;--boxl:#9db3d3;--code:#f1f2f4}
 @media (prefers-color-scheme:dark){:root{--bg:#15171a;--fg:#e6e7ea;--mut:#9aa0a8;--card:#1d2024;--line:#363a41;--acc:#7fb3ee;--ok:#6fd6a0;--okbg:#17352a;--bad:#f08a86;--badbg:#3b1f1e;--warn:#e6b650;--warnbg:#3a2e12;--box:#222a36;--boxl:#4a6285;--code:#101214}}
@@ -44,61 +44,87 @@ tr.rec td:first-child{border-left:5px solid var(--ok);font-weight:700}
 .why{color:var(--mut);font-size:.93rem;margin:0 0 8px}
 .note{background:var(--warnbg);border:1px solid var(--warn);border-radius:8px;padding:8px 14px;margin:10px 0}
 .small{font-size:.9rem;color:var(--mut)}
+.diff{display:inline-block;background:var(--warn);color:var(--bg);border-radius:4px;padding:0 7px;font-size:.8rem;margin-left:6px}
 </style></head><body><main>
-<h1>log 規範調查：結論與擬稿</h1>
-<p class="sub">2026-12-07・全部是推薦與【擬】，沒有一條已定；規範檔、原型都沒動。你要做的只有第 4 節的 7 題。</p>
+<h1>log：已定案</h1>
+<p class="sub">2026-12-07 晚上・你第 141～145 段答完。不出獨立的 log 規範，併進 <b>proc 規範 v0.1.4</b>，kernel 跟著開 <b>kernel 規範 v0.1.7</b>，兩版都寫進 user-advice 了。原型還沒動。</p>
 
 <h2>1. 結論（先看這裡）</h2>
 <div class="card concl"><ol>
-<li><b>現在的毛病</b>：條文只說「proc 可以有 <code>X/log</code>、怎麼寫不管」。結果原型已經出現你擔心的苗頭：同一份 <code>X/log</code> 兩個人寫、沒時間、沒上限沒人清、同一件失敗抄三處、測試拿 grep log 當依據。</li>
-<li><b>proto8 已經演過一遍</b>：「log」這個字指 7 種東西、有 10 種像 log 的檔；其中 3 種被程式當資料讀。</li>
-<li><b>推薦的重點是畫界線，不是定格式</b>：一隻 proc 只有一份 log（<code>X/log</code>）；內容只來自它的 stdout、stderr；子領域不准另開 log；程式不准靠 log。</li>
-<li><b>機制只加三個小的</b>，都在 kernel「起它之前」做：附加方式開檔、超過 1 MiB 只留最後 64 KiB、寫一行帶時間的分隔。</li>
-<li><b>kernel 自己的 log 搬到 <code>K/log</code></b>（<code>K/kernel/log</code> 退場），agent 當 kernel 時也只剩一份。</li>
+<li><b>log 是 proc 的東西</b>：<code>X/log</code> 照舊放在根基頂層，規則寫在 proc 規範 v0.1.4，沒有另一份 log 規範。</li>
+<li><b>log 是文字檔，套找檔規則</b>：可以帶副檔名，同時有好幾個只取一個，順序 <code>log &gt; log.json &gt; log.md &gt; log.txt &gt; 其他</code>。</li>
+<li><b>字只來自 stdout、stderr</b>：由起它的那一方接好；proc 要記就往 stderr 印，不自己另外開檔。</li>
+<li><b><code>X log</code> 只印最後 20 行、最多 1 KB</b>。要看整份，直接讀檔（<code>cat X/log</code>、<code>tail -f X/log</code>）。</li>
+<li><b>子領域的 log 規範不管，只給建議</b>：建議全往 <code>X/log</code> 寫；有特殊需求才放 <code>X/logs/</code>，或自己另外放。</li>
+<li><b>kernel 自己的 log 放 <code>K/log</code></b>，<code>K/kernel/log</code> 退場。</li>
+<li><b>「程式不准靠 log」整條不要</b>，測試也不管。</li>
 </ol></div>
 
 <h2>2. 一張圖看懂</h2>
-<svg viewBox="0 0 900 330" role="img" aria-label="proc 的 stdout 與 stderr 經由 kernel 開好的檔寫進 X/log，人用 X log 或 tail 讀">
-<defs><marker id="a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9z" class="ah"/></marker>
-<marker id="ab" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9z" class="ahb"/></marker></defs>
+<svg viewBox="0 0 900 360" role="img" aria-label="proc 的 stdout 與 stderr 經由起它的一方接進 X/log；X log 只印最後 20 行最多 1 KB；X/logs 是子領域的建議位置">
+<defs><marker id="a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9z" class="ah"/></marker></defs>
 <rect class="box" x="20" y="110" width="170" height="110" rx="10"/>
-<text class="t" x="105" y="138" text-anchor="middle">target proc X</text>
+<text class="t" x="105" y="138" text-anchor="middle">proc X 的常駐行程</text>
 <text class="mono" x="105" y="166" text-anchor="middle">stdout</text>
 <text class="mono" x="105" y="190" text-anchor="middle">stderr</text>
 <text class="m" x="105" y="212" text-anchor="middle" font-size="11">要記就往 stderr 印</text>
 <rect class="okb" x="400" y="110" width="200" height="110" rx="10"/>
 <text class="t" x="500" y="138" text-anchor="middle">X/log</text>
-<text class="m" x="500" y="162" text-anchor="middle">一隻 proc 只有這一份</text>
-<text class="m" x="500" y="184" text-anchor="middle">O_APPEND、權限 0600</text>
-<text class="m" x="500" y="206" text-anchor="middle">自由文字，不分等級</text>
+<text class="m" x="500" y="162" text-anchor="middle">只取一份（找檔規則）</text>
+<text class="m" x="500" y="184" text-anchor="middle">附加方式、權限 0600</text>
+<text class="m" x="500" y="206" text-anchor="middle">英文、不分等級</text>
 <path class="ln" d="M190 150 L398 150" marker-end="url(#a)"/>
 <path class="ln" d="M190 185 L398 185" marker-end="url(#a)"/>
 <text class="m" x="294" y="142" text-anchor="middle" font-size="11">原樣，不加工</text>
 <rect class="box" x="210" y="20" width="180" height="56" rx="10"/>
 <text class="t" x="300" y="44" text-anchor="middle">kernel（起它的那一方）</text>
-<text class="m" x="300" y="63" text-anchor="middle" font-size="11">起之前開檔、接好</text>
-<path class="lnd" d="M300 76 L300 118"/>
+<text class="m" x="300" y="63" text-anchor="middle" font-size="11">起之前開檔、修剪、接好</text>
 <path class="lnd" d="M300 76 L430 108" marker-end="url(#a)"/>
-<text class="m" x="372" y="96" font-size="11">開檔</text>
-<rect class="box" x="680" y="40" width="200" height="60" rx="10"/>
+<rect class="okb" x="680" y="40" width="200" height="60" rx="10"/>
 <text class="t" x="780" y="66" text-anchor="middle">X log</text>
-<text class="m" x="780" y="86" text-anchor="middle" font-size="11">印出整份</text>
+<text class="m" x="780" y="86" text-anchor="middle" font-size="11">最後 20 行，最多 1 KB</text>
 <rect class="box" x="680" y="130" width="200" height="60" rx="10"/>
-<text class="t mono" x="780" y="156" text-anchor="middle">tail -n 20 / -f</text>
-<text class="m" x="780" y="176" text-anchor="middle" font-size="11">只看尾巴、跟著看：直接對檔</text>
-<rect class="badb" x="680" y="225" width="200" height="70" rx="10"/>
-<text class="t no" x="780" y="250" text-anchor="middle">程式讀 log 判斷成敗</text>
-<text class="m" x="780" y="270" text-anchor="middle" font-size="11">不准；清空後一切要照常</text>
+<text class="t mono" x="780" y="156" text-anchor="middle">cat / tail -f X/log</text>
+<text class="m" x="780" y="176" text-anchor="middle" font-size="11">要看整份、跟著看：直接讀檔</text>
 <path class="ln" d="M600 140 L678 75" marker-end="url(#a)"/>
 <path class="ln" d="M600 165 L678 160" marker-end="url(#a)"/>
-<path class="lnb" d="M600 200 L678 255" marker-end="url(#ab)"/>
-<text class="m" x="20" y="300" font-size="12">指令的回覆不是 log；.exec、工具、hook 叫起來的行程不記 log（它們的 stderr 照呼叫格式混進回覆）。</text>
+<rect class="wb" x="400" y="250" width="200" height="80" rx="10"/>
+<text class="t" x="500" y="274" text-anchor="middle">X/logs/（只是建議）</text>
+<text class="m mono" x="500" y="296" text-anchor="middle" font-size="11">agent.log　kernel.log</text>
+<text class="m mono" x="500" y="314" text-anchor="middle" font-size="11">agent/tools.log</text>
+<text class="m" x="620" y="280" font-size="12">子領域有特殊需求才放這裡；</text>
+<text class="m" x="620" y="298" font-size="12">自己開、自己清，kernel 不碰；</text>
+<text class="m" x="620" y="316" font-size="12">X log 不管它。</text>
+<text class="m" x="20" y="270" font-size="12">指令的回覆不是 log；</text>
+<text class="m" x="20" y="290" font-size="12">.exec、工具、hook 叫起來的行程不記 log</text>
+<text class="m" x="20" y="310" font-size="12">（它們的 stderr 照呼叫格式混進回覆）。</text>
 </svg>
 
 <h2>3. 圖解</h2>
 
-<h3>3.1 一次啟動 kernel 做什麼（機制只有這三件）</h3>
-<svg viewBox="0 0 900 250" role="img" aria-label="起之前修剪、寫分隔行、起 proc；跑著時沒有上限">
+<h3>3.1 <code>X log</code> 印什麼</h3>
+<svg viewBox="0 0 900 230" role="img" aria-label="X log 先取最後 20 行，超過 1 KB 再只留最後 1 KB">
+<defs><marker id="e" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9z" class="ah"/></marker></defs>
+<rect class="box" x="10" y="20" width="260" height="150" rx="10"/>
+<text class="t" x="140" y="46" text-anchor="middle">整份 X/log</text>
+<rect x="30" y="60" width="220" height="64" rx="4" class="box"/><text class="m" x="140" y="96" text-anchor="middle" font-size="12">前面的（不印）</text>
+<rect x="30" y="128" width="220" height="30" rx="4" class="okb"/><text x="140" y="148" text-anchor="middle" font-size="12">最後 20 行</text>
+<path class="ln" d="M275 143 L340 143" marker-end="url(#e)"/>
+<rect class="box" x="345" y="70" width="250" height="100" rx="10"/>
+<text class="t" x="470" y="96" text-anchor="middle">這 20 行超過 1 KB？</text>
+<text class="m" x="470" y="122" text-anchor="middle" font-size="12">沒超過：20 行全印</text>
+<text class="m" x="470" y="144" text-anchor="middle" font-size="12">超過：只印最後 1 KB，從整行開始</text>
+<path class="ln" d="M595 120 L660 120" marker-end="url(#e)"/>
+<rect class="okb" x="665" y="70" width="225" height="100" rx="10"/>
+<text class="t" x="777" y="96" text-anchor="middle">印出來的</text>
+<text class="m" x="777" y="122" text-anchor="middle" font-size="12">最多 20 行、最多 1 KB</text>
+<text class="m" x="777" y="144" text-anchor="middle" font-size="12">模型叫它不會一次吞整份</text>
+<text class="m" x="10" y="200" font-size="12">X 本身叫得動（有 .sock、.exec、.in/.out）：由 X 自己截。X 叫不動、只有檔：照呼叫格式第 4 條印整份（沒有行程替它截）。</text>
+<text class="m" x="10" y="220" font-size="12">「先取 20 行、再看 1 KB」是 AI 的讀法；一行就超過 1 KB 時印那一行的最後 1 KB（AI 取的）。</text>
+</svg>
+
+<h3>3.2 每次起之前做的三件事（照你選的第 5 題甲）</h3>
+<svg viewBox="0 0 900 180" role="img" aria-label="起之前修剪、寫分隔行、接上；跑著時沒有上限">
 <defs><marker id="b" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9z" class="ah"/></marker></defs>
 <rect class="box" x="10" y="30" width="190" height="90" rx="10"/>
 <text class="t" x="105" y="56" text-anchor="middle">① 修剪</text>
@@ -111,246 +137,156 @@ tr.rec td:first-child{border-left:5px solid var(--ok);font-weight:700}
 <text class="m mono" x="350" y="98" text-anchor="middle" font-size="11">kernel: starting X</text>
 <rect class="box" x="500" y="30" width="190" height="90" rx="10"/>
 <text class="t" x="595" y="56" text-anchor="middle">③ 起 proc</text>
-<text class="m" x="595" y="78" text-anchor="middle" font-size="12">用 O_APPEND 接上</text>
+<text class="m" x="595" y="78" text-anchor="middle" font-size="12">附加方式接上</text>
 <text class="m" x="595" y="98" text-anchor="middle" font-size="12">stdout、stderr</text>
 <rect class="wb" x="735" y="30" width="155" height="90" rx="10"/>
 <text class="t" x="812" y="56" text-anchor="middle">跑著的時候</text>
 <text class="m" x="812" y="78" text-anchor="middle" font-size="12">沒有上限</text>
 <text class="m" x="812" y="98" text-anchor="middle" font-size="12">印太多自己負責</text>
 <path class="ln" d="M200 75 L253 75" marker-end="url(#b)"/><path class="ln" d="M445 75 L498 75" marker-end="url(#b)"/><path class="ln" d="M690 75 L733 75" marker-end="url(#b)"/>
-<text class="m" x="10" y="150" font-size="12">觸發時機：exec、start、wake 每次起之前。</text>
-<text class="t" x="10" y="182">修剪前後的檔案</text>
-<rect x="10" y="194" width="520" height="26" rx="4" class="badb"/><text x="270" y="212" text-anchor="middle" class="m" font-size="12">舊內容超過 1 MiB</text>
-<path class="ln" d="M540 207 L600 207" marker-end="url(#b)"/>
-<rect x="610" y="194" width="60" height="26" rx="4" class="okb"/><text x="640" y="212" text-anchor="middle" font-size="11">64 KiB</text>
-<rect x="672" y="194" width="30" height="26" rx="4" class="wb"/><text x="687" y="212" text-anchor="middle" font-size="11">分隔</text>
-<text class="m" x="715" y="212" font-size="12">→ 新的輸出接在後面</text>
-<text class="m" x="10" y="242" font-size="12">人隨時可把 X/log 截成 0（附加方式開的，不會壞）。除此之外沒有人改已寫進去的內容。</text>
+<text class="m" x="10" y="150" font-size="12">什麼時候做：exec、start、wake 每次起之前。數字 1 MiB／64 KiB 是 AI 取的。人隨時可以把 X/log 截成 0。</text>
+<text class="m" x="10" y="170" font-size="12">只管頂層的 X/log；X/logs/ 不修剪、不寫分隔行。</text>
 </svg>
 
-<h3>3.2 准與不准</h3>
-<svg viewBox="0 0 900 330" role="img" aria-label="允許與禁止的清單">
-<rect class="okb" x="10" y="10" width="435" height="310" rx="10"/>
-<text class="t ok" x="28" y="38">允許</text>
-<text x="28" y="68">· 頂層 <tspan class="mono">X/log</tspan>（一份）</text>
-<text x="28" y="96">· 往自己的 stderr 印，領域名放行首</text>
-<text class="m mono" x="44" y="116" font-size="11">2026-12-07T14:46:38Z timer: fired</text>
-<text x="28" y="144">· aos 自己的程式用「時間 領域: 一句話」</text>
-<text x="28" y="172">· 給程式讀的紀錄：放自己領域、取別的名字</text>
-<text class="m" x="44" y="192" font-size="12">（對話、用量、帳、事件，格式由該領域規範定）</text>
-<text x="28" y="220">· 人讀：X log、tail -n 20、tail -f</text>
-<text x="28" y="248">· 人把 X/log 截成 0</text>
-<text x="28" y="276">· 兩個例外原樣轉給人看：一起來就死附最後幾行、</text>
-<text x="44" y="296">沒收尾時叫人去看</text>
-<rect class="badb" x="455" y="10" width="435" height="310" rx="10"/>
-<text class="t no" x="473" y="38">禁止</text>
-<text x="473" y="68">· 根基底下另開 <tspan class="mono">log、logs、*.log</tspan></text>
-<text class="m mono" x="489" y="88" font-size="11">X/agent/log　X/timer/log　X/kernel/log</text>
-<text x="473" y="116">· proc 自己另外開檔寫 X/log（兩個寫的人）</text>
-<text x="473" y="144">· 讀 log 內容來決定成敗或下一步（含測試）</text>
-<text x="473" y="172">· 把密碼、金鑰、整份 env 寫進 log</text>
-<text x="473" y="200">· 把對話內容（話、回答、系統提示、工具輸入結果）寫進 log</text>
-<text x="473" y="228">· 把給程式讀的資料叫 log</text>
-<text x="473" y="256">· 回覆裡已有的原因再抄進 log</text>
-<text class="m" x="473" y="284" font-size="12">X/kernel/procs/&lt;id&gt; 是另一隻 proc 的本體，</text>
-<text class="m" x="473" y="302" font-size="12">它的 log 照它自己的算，不算違規。</text>
-</svg>
-
-<h3>3.3 proto8 的「log」七種意思 vs 提議的一種</h3>
-<svg viewBox="0 0 900 360" role="img" aria-label="proto8 的 log 指七種東西，提議只留一種">
-<rect class="badb" x="10" y="10" width="520" height="340" rx="10"/>
-<text class="t no" x="28" y="36">proto8：「log」這個字指 7 種（另有 10 種像 log 的檔）</text>
-<text x="28" y="66">(a) daemon／loop 印到 stdout 的 JSON 行</text>
-<text x="28" y="94">(b) <tspan class="mono">stderr.txt</tspan>（子項 stderr，還被程式讀進 reason）</text>
-<text x="28" y="122">(c) 帳本 <tspan class="mono">ledger.jsonl</tspan>（額度、用量）</text>
-<text x="28" y="150">(d) 呼叫紀錄 <tspan class="mono">aos-mcp-logs.jsonl</tspan></text>
-<text x="28" y="178">(e) gdb 字條 <tspan class="mono">gdb/log.jsonl</tspan></text>
-<text x="28" y="206">(f) <tspan class="mono">wf/session_logs</tspan>（人寫的 markdown 日誌）</text>
-<text x="28" y="234">(g) 知識庫說的「its log」（其實是 stderr）</text>
-<text class="m" x="28" y="272" font-size="12">被程式當資料讀的 3 種：observed.jsonl、stderr.txt、user/log.jsonl</text>
-<text class="m" x="28" y="292" font-size="12">5 種時間格式；只有 stderr 有輪替、而且從沒觸發</text>
-<text class="m" x="28" y="312" font-size="12">最大的「log」是對話原文副本（70 MB 多），給人看的 stderr 只有 41 KB</text>
-<text class="m" x="28" y="334" font-size="12">同名旗標 --enable-logs：daemon 是印 stdout，aos-mcp 是寫檔</text>
-<path class="ln" d="M535 180 L598 180" marker-end="url(#c)"/>
-<defs><marker id="c" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9z" class="ah"/></marker></defs>
-<rect class="okb" x="605" y="10" width="285" height="340" rx="10"/>
-<text class="t ok" x="623" y="36">提議：只有 1 種</text>
-<text x="623" y="70"><tspan class="mono">X/log</tspan></text>
-<text class="m" x="623" y="96" font-size="12">給人看的經過：</text>
-<text class="m" x="623" y="116" font-size="12">起來、停了、內部錯誤、</text>
-<text class="m" x="623" y="136" font-size="12">target 的原始輸出</text>
-<text x="623" y="176">其他各歸各的名字：</text>
-<text class="m" x="623" y="200" font-size="12">帳本 → ledger（不叫 log）</text>
-<text class="m" x="623" y="220" font-size="12">對話 → history</text>
-<text class="m" x="623" y="240" font-size="12">用量、事件 → 各領域自己命名</text>
-<text class="m" x="623" y="260" font-size="12">狀態 → state／status</text>
-<text class="m" x="623" y="280" font-size="12">原因 → 回覆</text>
-<text class="m" x="623" y="312" font-size="12">程式不准讀它</text>
+<h3>3.3 子領域的 log：規範不管，只給建議</h3>
+<svg viewBox="0 0 900 220" role="img" aria-label="子領域建議先寫 X/log，有特殊需求才放 X/logs 或自己另外放">
+<defs><marker id="f" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9z" class="ah"/></marker></defs>
+<rect class="box" x="10" y="70" width="180" height="70" rx="10"/>
+<text class="t" x="100" y="100" text-anchor="middle">子領域要記 log</text>
+<text class="m" x="100" y="122" text-anchor="middle" font-size="12">agent、timer、tools…</text>
+<rect class="okb" x="260" y="10" width="300" height="60" rx="10"/>
+<text class="t ok" x="410" y="36" text-anchor="middle">① 建議：往 X/log 寫</text>
+<text class="m" x="410" y="56" text-anchor="middle" font-size="12">印到同一份 stderr，行首寫領域名</text>
+<rect class="wb" x="260" y="80" width="300" height="60" rx="10"/>
+<text class="t" x="410" y="106" text-anchor="middle">② 有特殊需求：X/logs/</text>
+<text class="m mono" x="410" y="126" text-anchor="middle" font-size="11">X/logs/agent/tools.log</text>
+<rect class="box" x="260" y="150" width="300" height="60" rx="10"/>
+<text class="t" x="410" y="176" text-anchor="middle">③ 或自己另外放</text>
+<text class="m" x="410" y="196" text-anchor="middle" font-size="12">規範不管</text>
+<path class="ln" d="M190 95 L258 45" marker-end="url(#f)"/>
+<path class="lnd" d="M190 105 L258 110" marker-end="url(#f)"/>
+<path class="lnd" d="M190 115 L258 175" marker-end="url(#f)"/>
+<text class="m" x="590" y="40" font-size="12">你第 144 段：「子領域，大多都基於proc規範，</text>
+<text class="m" x="590" y="58" font-size="12">所以proc規範這邊就會說：建議子領域的</text>
+<text class="m" x="590" y="76" font-size="12">全都往X/log寫，除非有特殊需求才去往</text>
+<text class="m" x="590" y="94" font-size="12">X/logs/，或是自己另外放。」</text>
+<text class="m" x="590" y="130" font-size="12">另一句建議：給程式讀的紀錄（對話、用量、</text>
+<text class="m" x="590" y="148" font-size="12">帳、事件）不叫 log，放自己領域、取別的名字。</text>
 </svg>
 
 <h3>3.4 kernel 自己的 log：搬到 K/log</h3>
-<svg viewBox="0 0 900 230" role="img" aria-label="K/kernel/log 搬到 K/log，與 agent 當 kernel 時合成一份">
+<svg viewBox="0 0 900 200" role="img" aria-label="K/kernel/log 退場，kernel 的 log 放 K/log，agent 當 kernel 時只有一份">
 <defs><marker id="d" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9z" class="ah"/></marker></defs>
-<rect class="wb" x="10" y="20" width="400" height="190" rx="10"/>
-<text class="t" x="28" y="46">現在（kernel v0.1.6）</text>
-<text class="mono" x="28" y="76">K/log</text><text class="m" x="130" y="76" font-size="12">條文預留「以後 log 規範才准放」</text>
-<text class="mono" x="28" y="104">K/kernel/log</text><text class="m" x="130" y="104" font-size="12">kernel 自己的 log</text>
-<text class="mono" x="28" y="132">K/agent/log …</text><text class="m" x="130" y="132" font-size="12">各領域各一份</text>
-<text class="m" x="28" y="168" font-size="12">agent 同時是 kernel 時會有兩份；</text>
-<text class="m" x="28" y="188" font-size="12">kernel 是子領域規則的唯一例外。</text>
-<path class="ln" d="M415 115 L478 115" marker-end="url(#d)"/>
-<rect class="okb" x="485" y="20" width="405" height="190" rx="10"/>
-<text class="t ok" x="503" y="46">提議（kernel v0.1.7）</text>
-<text class="mono" x="503" y="76">K/log</text><text class="m" x="600" y="76" font-size="12">這隻 kernel 的唯一一份</text>
-<text class="m" x="503" y="104" font-size="12">kernel 的行首寫 <tspan class="mono">kernel:</tspan>，其他領域寫自己的名字</text>
-<text class="no" x="503" y="132" font-size="13">K/kernel/log 退場</text>
-<text class="m" x="503" y="168" font-size="12">沒有例外；<tspan class="mono">K log</tspan> 直接通。</text>
-<text class="m" x="503" y="188" font-size="12">kernel v0.1.3 第 4 條從這版起不用。</text>
+<rect class="wb" x="10" y="20" width="400" height="160" rx="10"/>
+<text class="t" x="28" y="46">以前（kernel v0.1.3 第 4 條）</text>
+<text class="mono" x="28" y="80">K/kernel/log</text><text class="m" x="150" y="80" font-size="12">kernel 自己的 log</text>
+<text class="mono" x="28" y="108">K/log</text><text class="m" x="150" y="108" font-size="12">「等 log 規範出來才准放」</text>
+<text class="m" x="28" y="148" font-size="12">agent 同時是 kernel 時有兩份。</text>
+<path class="ln" d="M415 100 L478 100" marker-end="url(#d)"/>
+<rect class="okb" x="485" y="20" width="405" height="160" rx="10"/>
+<text class="t ok" x="503" y="46">現在（kernel v0.1.7）</text>
+<text class="mono" x="503" y="80">K/log</text><text class="m" x="600" y="80" font-size="12">kernel 往自己的 stderr 印</text>
+<text class="no" x="503" y="108" font-size="13">K/kernel/log 退場</text>
+<text class="m" x="503" y="140" font-size="12">agent 同時是 kernel 時只有一份，</text>
+<text class="m" x="503" y="160" font-size="12">kernel 的行行首寫 <tspan class="mono">kernel:</tspan></text>
 </svg>
 
-<h3>3.5 一件事的正本只在一處（log 不是正本）</h3>
-<svg viewBox="0 0 900 270" role="img" aria-label="各種資訊應該放哪裡">
-<rect class="box" x="10" y="10" width="280" height="40" rx="8"/><text class="t" x="150" y="36" text-anchor="middle">想記的事</text>
-<rect class="box" x="320" y="10" width="270" height="40" rx="8"/><text class="t" x="455" y="36" text-anchor="middle">正本放哪</text>
-<rect class="box" x="620" y="10" width="270" height="40" rx="8"/><text class="t" x="755" y="36" text-anchor="middle">log 要不要記</text>
-<g font-size="13">
-<text x="20" y="76">現在的狀況</text><text x="330" y="76" class="mono">state、status</text><text x="630" y="76" class="no">不抄</text>
-<text x="20" y="104">還沒處理的警告</text><text x="330" y="104" class="mono">status 第二行起</text><text x="630" y="104" class="no">不抄</text>
-<text x="20" y="132">這次呼叫成敗與原因</text><text x="330" y="132">返回碼與 stdout</text><text x="630" y="132" class="no">不抄</text>
-<text x="20" y="160">對話</text><text x="330" y="160" class="mono">history</text><text x="630" y="160" class="no">不放</text>
-<text x="20" y="188">要通知程式</text><text x="330" y="188">事件（hook）</text><text x="630" y="188" class="no">不靠 log</text>
-<text x="20" y="216">起來、停了、沒人接得到的內部錯誤、target 原始輸出</text><text x="330" y="216" class="m">（沒有別的正本）</text><text x="630" y="216" class="ok">只記這些</text>
-</g>
-<path class="lnd" d="M10 228 L890 228"/>
-<text class="m" x="10" y="252" font-size="12">判準：把 log 清空之後，所有功能照常，就對了。</text>
-</svg>
-
-<h2>4. 7 個拍板題（綠底＝推薦）</h2>
-<p class="small">全推甲。「第 N 段」指你這次回答的段號。後果細表在調查夾的 04-細化 第六節。</p>
-
-<div class="q">第 1 題　<code>X/log</code> 裡的字從哪來</div>
-<table><tr><th style="width:5em">選項</th><th>內容</th></tr>
-<tr class="rec"><td>甲 <span class="tag">推薦</span></td><td>只來自這隻 proc 常駐行程的 stdout、stderr，由起它的那一方接好；proc 要記就往 stderr 印，不自己另外開檔。</td></tr>
-<tr><td>乙</td><td>proc 自己也可以開檔寫，規定一律附加、一次寫一整行。</td></tr>
-<tr><td>丙</td><td>分兩個檔（kernel 接的一份、proc 自己記的一份）。</td></tr></table>
-<p class="why">理由：甲不加東西就把「兩種說法、兩個寫的人」收掉。乙有人沒照做時別人的行會整批不見（實測 4 萬行剩 2 萬），沒人發現。</p>
-
-<div class="q">第 2 題　子領域能不能有自己的 log（你第 89 段擔心的）</div>
-<table><tr><th style="width:5em">選項</th><th>內容</th></tr>
-<tr class="rec"><td>甲 <span class="tag">推薦</span></td><td>一隻 proc 只有一份；根基底下除了頂層 <code>X/log</code>，不准放叫 <code>log</code>、<code>logs</code>、<code>*.log</code> 的東西；子領域要記就印到同一份、行首寫領域名；給程式讀的紀錄不叫 log。</td></tr>
-<tr><td>乙</td><td>准 <code>X/&lt;領域&gt;/log</code>，照同一套規則。</td></tr>
-<tr><td>丙</td><td>不管（現況）。</td></tr></table>
-<p class="why">理由：乙、丙就是 proto8 那 10 種檔長出來的路。甲只是 <code>layout-check</code> 多查一個名字。</p>
-
-<div class="q">第 3 題　kernel 自己的 log 搬不搬到 <code>K/log</code>（你第 104 段：「等以後 log 規範出來後再允許放 K/log」）</div>
-<table><tr><th style="width:5em">選項</th><th>內容</th></tr>
-<tr class="rec"><td>甲 <span class="tag">推薦</span></td><td>搬，<code>K/kernel/log</code> 退場；agent 同時是 kernel 時只有一份，kernel 的行首寫 <code>kernel:</code>。</td></tr>
-<tr><td>乙</td><td>不搬，留 <code>K/kernel/log</code> 當第 2 題的唯一例外。</td></tr></table>
-<p class="why">理由：甲沒有例外，<code>K log</code> 直接通。乙之後別的領域會問「為什麼 kernel 可以」，agent 當 kernel 時還是兩份。</p>
-
-<div class="q">第 4 題　格式與時間</div>
-<table><tr><th style="width:5em">選項</th><th>內容</th></tr>
-<tr class="rec"><td>甲 <span class="tag">推薦</span></td><td>自由文字、英文、不設等級；只有 aos 自己的程式記的行寫成 <code>時間 領域: 一句話</code>（UTC）；target 印的原樣進去。</td></tr>
-<tr><td>乙</td><td>kernel 替每一行加時間。</td></tr>
-<tr><td>丙</td><td>jsonl。</td></tr>
-<tr><td>丁</td><td>不管（現況）。</td></tr></table>
-<p class="why">理由：乙要讓 kernel 夾在 target 與檔案中間，實測 kernel 一死 target 下一次印東西就失敗。丙人難讀、最容易被當資料讀。</p>
-
-<div class="q">第 5 題　上限與誰清</div>
-<table><tr><th style="width:5em">選項</th><th>內容</th></tr>
-<tr class="rec"><td>甲 <span class="tag">推薦</span></td><td>只在每次起之前修剪（超過 1 MiB 留最後 64 KiB，數字 AI 取的）並寫分隔行；跑著時不設上限、自己負責；人可隨時截成 0。</td></tr>
-<tr><td>乙</td><td>跑著時 kernel 也定期修剪。</td></tr>
-<tr><td>丙</td><td>起之前把舊的改名成 <code>log.1</code>。</td></tr>
-<tr><td>丁</td><td>不設（現況）。</td></tr></table>
-<p class="why">理由：甲不需要 kernel 常駐做 log 的事，之後要升成乙不衝突。proto8 的清道夫做過乙，一次都沒觸發。</p>
-
-<div class="q">第 6 題　<code>X log</code> 怎麼讀</div>
-<table><tr><th style="width:5em">選項</th><th>內容</th></tr>
-<tr class="rec"><td>甲 <span class="tag">推薦</span></td><td>印整份（proc v0.1.3 已定）；要尾巴、跟著看用 <code>tail -n 20 X/log</code>、<code>tail -f X/log</code>。</td></tr>
-<tr><td>乙</td><td>有 <code>.sock</code> 的 proc 必須答 <code>log -n N</code>、<code>log -f</code>。</td></tr></table>
-<p class="why">理由：log 就是普通檔。乙每隻 proc 都要做，純檔的又做不到，同一句 <code>X log -n 5</code> 會有兩種結果。甲的代價：模型用工具叫 <code>X log</code> 會一次吞整份。</p>
-
-<div class="q">第 7 題　「程式不准靠 log」管不管測試</div>
-<table><tr><th style="width:5em">選項</th><th>內容</th></tr>
-<tr class="rec"><td>甲 <span class="tag">推薦</span></td><td>也管；原型 run.sh 用 grep 抓 <code>BUG</code> 那項改走別處。只有檢查 log 規範本身的測試可以讀 log。</td></tr>
-<tr><td>乙</td><td>測試除外。</td></tr></table>
-<p class="why">理由：那一項現在很可能是「路徑過時、找不到檔所以過」，正好是靠 log 不可靠的例子。</p>
+<h2>4. 你怎麼答的</h2>
+<table>
+<tr><th style="width:9em">題</th><th>答案</th><th style="width:8em">段</th></tr>
+<tr><td>放哪一份</td><td>不另出 log 規範，併進 proc 新版；log 是文字檔，套找檔規則<span class="diff">跟推薦不同</span></td><td>第 141 段</td></tr>
+<tr class="rec"><td>1 字從哪來</td><td>甲：只來自 stdout、stderr</td><td>第 142 段</td></tr>
+<tr><td>2 子領域</td><td>「不管」，只給建議：全往 <code>X/log</code> 寫，特殊需求才放 <code>X/logs/</code>，或自己另外放<span class="diff">跟推薦不同</span></td><td>第 143、144 段</td></tr>
+<tr class="rec"><td>3 kernel 自己的</td><td>甲：<code>K/log</code></td><td>第 144 段</td></tr>
+<tr class="rec"><td>4 格式</td><td>照推薦：自由文字、英文、不分等級，aos 的行寫 <code>時間 領域: 一句話</code>（UTC）</td><td>第 145 段</td></tr>
+<tr class="rec"><td>5 上限</td><td>照推薦：起之前修剪、寫分隔行</td><td>第 145 段</td></tr>
+<tr><td>6 <code>X log</code></td><td>只印最後 20 行或最多 1 KB<span class="diff">跟推薦不同</span></td><td>第 145 段</td></tr>
+<tr><td>7 程式不准靠 log</td><td>整條不要，測試也不管<span class="diff">跟推薦不同</span></td><td>第 145 段</td></tr>
+</table>
+<p class="small">原話：第 141 段「那就把X/log納入新一版的proc規範中，歸類爲proc子領域的東西。然後這是文字檔，所以可以適用於先前那個system.txt那套。」；第 145 段「都按照推薦，但X log只印最後20行或最多1kb。程式不准靠log這塊我們不管。」</p>
 
 <h2>5. 細節（展開看）</h2>
 
-<details><summary>條文擬稿全文（log v0.1.0、proc v0.1.4、kernel v0.1.7，全部【擬】）</summary>
-<p class="small">依呼叫格式 v0.0.11、proc v0.1.3、kernel v0.1.6。呼叫格式不必開新版（第 9 條本來就預留）。</p>
-<pre>aos log規範v0.1.0【擬】（依呼叫格式v0.0.11、proc規範v0.1.3、kernel規範v0.1.6）：
+<details><summary>條文全文（proc 規範 v0.1.4、kernel 規範 v0.1.7，已寫進 user-advice）</summary>
+<pre>aos proc規範v0.1.4（依呼叫格式v0.0.11；log併進proc規範，不另出log規範）：
     log是給人看的經過：一隻proc什麼時候起來、停了、中間出了什麼事。模型把它當文字讀也算人看。
-    1.一隻proc只有一份log，就是 X/log（proc規範v0.1.1可選的那個）。內容只有兩種來源：這隻proc常駐行程的stdout、stderr，與第2條的分隔行。
-        要記log就往自己的stderr印；不另外開檔寫 X/log。
+    log是proc的東西：X/log照舊放在根基頂層（呼叫格式v0.0.10第9條）。v0.1.1「內容是這個proc自己記的log，怎麼寫不管」從這版起照下面第1～7條。
+    1.找檔：X/log是文字檔，名字照agent規範v0.1.3・原始碼的找檔規則：可以帶任意副檔名，同時有好幾個時只取一個，順序 log &gt; log.json &gt; log.md &gt; log.txt &gt; 其他（照字母與數字的預設排序）。以下說的 X/log 都是照這條取到的那一份。
+        只借名字與順序；.json 的自動識別（照則讀）不用在log。
+        log.jsonl、log.1 這類也算在log這個名字裡，同時有好幾個時只取一個。
+        替它開檔的那一方（第3條）一律開沒副檔名的 X/log。
+    2.內容：X/log的字只來自這隻proc常駐行程的stdout、stderr，由起它的那一方接好（第3條）。proc要記log就往自己的stderr印，不自己另外開檔寫 X/log。
         指令的回覆不是log；自己執行叫起來的行程（呼叫格式第2條，例如.exec、工具、hook）不記log，它的stderr照呼叫格式第7條混進回覆。
-    2.開檔：由起這隻proc的那一方開、把它的stdout、stderr接上去。kernel exec起的由kernel開（kernel v0.1.3第3條）；別的起法（例如agent自己開、不登記在kernel的proc）由起它的那一方開。
+        kernel v0.1.0「kernel的指令一律不往stderr印東西」、agent v0.1.1・執行中的本體「agent的指令一律不往stderr印東西」管的是指令的回覆；常駐行程的stderr接在 X/log，不在回覆裡，所以往stderr記log不違反那兩條。
+    3.誰開檔：起這隻proc的那一方開、把它的stdout、stderr接上去。kernel exec起的由kernel開（kernel v0.1.3第3條、v0.1.7第1條）；別的起法（例如agent自己開、不登記在kernel的proc）由起它的那一方開。
         env有AOS_PROC_SELF的（kernel起的）已經接好，不再開；沒有人替它開的（最上層的kernel、add進來的）自己把stdout、stderr接到自己的 X/log，或不提供。
         一律用附加方式開（O_APPEND），權限只給自己（0600）。
-        每次起它之前（exec、start、wake），開檔的那一方做兩件事：X/log 超過1MiB就只留最後64KiB（從整行開始）；再寫一行分隔 &lt;時間&gt; &lt;領域&gt;: starting &lt;target&gt;。
-        跑著的時候沒有上限，印太多自己負責。要清就把 X/log 截成0（附加方式開的，隨時可以截）。除了這兩種，沒有人改已經寫進去的內容。
-    3.子領域不另開log：根基底下除了頂層的 X/log，不放叫 log、logs、*.log 的東西；子領域要記就印到同一份（第1條），行首寫領域名（第4條）。
-        X/kernel/procs/&lt;proc id&gt; 是另一隻proc的本體，它的log照它自己的算。
-        kernel自己的log也照這份：就是kernel這隻的 X/log，不再放 X/kernel/log（呼叫格式v0.0.10第9條說的「等以後log的規範出來」就是這版）。agent同時是kernel時（執行中的本體v0.1.10）也只有一份。
-        給程式讀的紀錄（對話、用量、帳、事件）不是log：放自己領域底下、取別的名字、由那個領域的規範定格式。
-    4.格式：一行一件事，英文；不規定欄位，沒有等級。
+    4.上限：每次起它之前（kernel的exec、start、wake；別的起法同理），開檔的那一方做兩件事：X/log 超過1MiB就只留最後64KiB（從整行開始）；再寫一行分隔 &lt;時間&gt; &lt;領域&gt;: starting &lt;target&gt;。
+        跑著的時候沒有上限，印太多自己負責。人可以隨時把 X/log 截成0（附加方式開的，截了照樣能接著寫）。除了這兩種，沒有人改已經寫進去的內容。
+    5.格式：一行一件事，英文；不規定欄位，沒有等級。
         aos自己的程式（kernel、agent等）記的行寫成 &lt;時間&gt; &lt;領域&gt;: &lt;一句話&gt;。時間是UTC，寫成 2026-12-07T14:46:38Z。
         target自己印的原樣進去，不加工。
-    5.程式不准靠log：不准讀log的內容來決定成敗或下一步，測試也一樣。log隨時可能被截掉、清空；清空之後所有功能要照常。
-        例外只有兩個，都是原樣轉給人看、不解析：target一起來就結束時，exec的失敗說明附最後幾行（kernel v0.1.3第3條；只取這次分隔行之後的）；沒收到收尾時那行英文請人去看（呼叫格式v0.0.11第6條）。
-    6.不准放進log：密碼與金鑰、整份env、對話內容（話、回答、系統提示、工具的輸入與結果）、給程式讀的資料。
+    6.不放進log：密碼與金鑰、整份env、對話內容（話、回答、系統提示、工具的輸入與結果）。
         target自己印的kernel不過濾，由target負責。
-    7.log不是正本，一件事的正本只在一處：
-        現在的狀況在state、status；還沒處理的警告在status第二行之後；這次呼叫的成敗與原因在返回碼與stdout；對話在history；要通知程式的走事件（hook）。
-        log只記上面都沒有的：起來、停了、沒人接得到的內部錯誤、target的原始輸出。回覆裡已經有的原因不再抄進log。
-    8.讀法：照proc v0.1.3第1條，X log 印出整份 X/log（X叫得動時由X自己答），沒有就返回碼非0。
-        只看最後幾行或跟著看，直接對檔案用 tail -n 20 X/log、tail -f X/log。
-    提醒：stdout接到檔案時多半整塊緩衝，字會晚到，行程被砍時最後幾行會丟；stderr不會，所以第1條說往stderr印。
-          target的cwd是本體夾時（kernel v0.1.5），別在那裡自己開一個叫log的檔。
+    7.讀法：X log 只印最後20行；這20行超過1KB（1024位元組）時，只印最後1KB，從整行開始（最後一行本身就超過1KB時，印那一行的最後1KB）。
+        從這版起蓋過v0.1.1「照呼叫格式第4條，X log 呼叫也就是印出它」與v0.1.3第1條「X log 的（stdout）就是 X/log 的（內容）」；X state 照舊印整份。沒有X/log時照v0.1.3，返回碼非0、stdout用英文說明。
+        X本身叫得動的proc（v0.1.3第1條）由X自己截。X本身叫不動、只靠可讀檔的proc，X log 照呼叫格式第4條落到「印出 X/log」，沒有行程替它截，印的是整份；呼叫格式第4條只認 X/log 這個名字，所以這種proc的log要放成沒副檔名的 X/log，X log 才叫得到。
+        要看整份或跟著看，直接讀檔：cat X/log、tail -f X/log。
+    8.子領域的log：規範不管，下面只是建議。
+        子領域大多基於proc規範，建議全都往 X/log 寫（印到同一份stderr，行首寫領域名，照第5條）。
+        有特殊需求才放 X/logs/ 底下，例如 X/logs/agent.log、X/logs/kernel.log、X/logs/agent/tools.log；或自己另外放。
+        X/logs/ 由各子領域自己開、寫、清，kernel不碰（不修剪、不寫分隔行）；X log 只印 X/log，不管 X/logs/。
+        X/logs/ 算proc規範的，跟 X/log 一樣可以放在根基頂層（呼叫格式v0.0.10第9條「proc規範的」從這版起也包括 logs 與帶副檔名的 log）。
+        建議：給程式讀的紀錄（對話、用量、帳、事件）不叫log，不放 X/log 與 X/logs/，放自己領域底下、取別的名字。
+    9.建議：log只是給人看的經過，不當正本。現在的狀況看state、status；還沒處理的警告在status第二行之後；這次呼叫的成敗與原因在返回碼與stdout；對話在history；要通知程式的走事件（hook）。
+        log記上面都沒有的：起來、停了、沒人接得到的內部錯誤、target的原始輸出。回覆裡已經有的原因，不必再抄進log。
+    提醒：stdout接到檔案時多半整塊緩衝，字會晚到，行程被砍時最後幾行會丟；stderr不會，所以第2條說往stderr印。
+          target的cwd是本體夾時（kernel v0.1.5），別在那裡自己開一個叫log（或log.*）的檔。
 
-aos proc規範v0.1.4【擬】（依log規範v0.1.0）：
-    log照log規範v0.1.0。v0.1.1「內容是這個proc自己記的log，怎麼寫不管」從這版起照log規範第1、4條。
+aos kernel規範v0.1.7（依proc規範v0.1.4；log的檔名、內容、誰清由proc v0.1.4接上）：
+    1.exec、start、wake起proc之前，照proc v0.1.4第3、4條：開那隻的 X/log（沒副檔名的那個；附加方式、權限0600），超過1MiB就只留最後64KiB（從整行開始），再寫一行分隔 &lt;時間&gt; kernel: starting &lt;target&gt;，然後把target的stdout、stderr接上去。
+        v0.1.3第3條「log的檔名、內容、誰清，等以後的log規範」從這版起照proc v0.1.4（沒有另出log規範）。
+        v0.1.3第3條一起來就結束時附的「log最後幾行（最多20行）」，只取這次分隔行之後的；照舊原樣附給人看。
+        kernel只管根基頂層的 X/log；X/logs/ 不碰（不修剪、不寫分隔行，proc v0.1.4第8條）。proc結束時kernel不往它的log寫結束行（怎麼結束的看 ls -l 與kernel自己的log）。
+    2.kernel自己的log放kernel自己的 K/log（K是kernel的根基）：kernel要記就往自己的stderr印，照proc v0.1.4第2、3條接到 K/log（被別人exec起的由起它的那一方接好；最上層的kernel自己把stdout、stderr接到 K/log）。
+        v0.1.3第4條（K/kernel/log）從這版起不用。呼叫格式v0.0.10第9條「kernel自己的log放 X/kernel/log…等以後log的規範出來，才允許放 X/log」說的就是這版：log併進proc規範v0.1.4，kernel自己的log從這版起放 X/log。
+        agent同時是kernel時（agent規範v0.1.10・執行中的本體）只有一份 X/log；kernel那部分的行首寫 kernel:（照proc v0.1.4第5條，&lt;時間&gt; kernel: &lt;一句話&gt;）。
+</pre></details>
 
-aos kernel規範v0.1.7【擬】（依log規範v0.1.0）：
-    1.每次起proc之前（exec、start、wake）照log規範第2條修剪 X/log、寫分隔行。v0.1.3第3條「附上log最後幾行」只取這次分隔行之後的。
-    2.kernel自己的log放kernel自己的 X/log（log規範第3條）；v0.1.3第4條從這版起不用。</pre></details>
+<details><summary>跟答題前的草擬比，拿掉了什麼</summary>
+<ul>
+<li>「根基底下不准放叫 <code>log</code>、<code>logs</code>、<code>*.log</code> 的東西」整條拿掉（第 2 題答「不管」）。</li>
+<li>「程式不准靠 log」整條拿掉，含「測試也一樣」「清空之後所有功能要照常」。原本列成例外的兩件（一起來就死時附最後幾行、沒收尾時請人去看 log）本來就是既有條文的功能，照舊。</li>
+<li>「一件事的正本只在一處」改成建議：log 只是給人看的經過，不當正本。</li>
+<li>「<code>X log</code> 印出整份」改成最後 20 行、最多 1 KB；這蓋過 proc v0.1.1 與 v0.1.3 第 1 條。</li>
+<li>不放進 log 的東西（密碼與金鑰、整份 env、對話內容）留成規定；「給程式讀的資料」改成建議。</li>
+</ul></details>
 
-<details><summary>方案比較表（○ 擋了、△ 擋一半、× 沒擋）</summary>
-<table><tr><th>分歧</th><th>選項</th><th>兩種說法、兩個寫的人</th><th>子領域亂開</th><th>沒時間</th><th>沒上限</th><th>新機制</th></tr>
-<tr class="rec"><td>誰寫</td><td>甲 只有 stdout／stderr</td><td>○</td><td>—</td><td>—</td><td>—</td><td>無</td></tr>
-<tr><td></td><td>乙 proc 也可自己附加</td><td>×</td><td>—</td><td>—</td><td>—</td><td>無</td></tr>
-<tr class="rec"><td>子領域</td><td>甲 不准另開</td><td>—</td><td>○</td><td>—</td><td>—</td><td>layout-check 多一條</td></tr>
-<tr><td></td><td>乙 准、同規則</td><td>—</td><td>△</td><td>—</td><td>—</td><td>每個領域各做一套</td></tr>
-<tr class="rec"><td>kernel 自己的</td><td>甲 搬 K/log</td><td>○</td><td>○</td><td>—</td><td>—</td><td>無</td></tr>
-<tr><td></td><td>乙 留 K/kernel/log</td><td>△</td><td>△</td><td>—</td><td>—</td><td>無</td></tr>
-<tr class="rec"><td>格式</td><td>甲 自由＋aos 的行帶時間與領域</td><td>—</td><td>—</td><td>△</td><td>—</td><td>無</td></tr>
-<tr><td></td><td>乙 kernel 每行加時間</td><td>—</td><td>—</td><td>○</td><td>—</td><td>kernel 夾在中間；kernel 死 target 跟著出事</td></tr>
-<tr><td></td><td>丙 jsonl</td><td>—</td><td>—</td><td>○</td><td>—</td><td>同乙；更容易被當資料讀</td></tr>
-<tr class="rec"><td>上限</td><td>甲 起之前修剪</td><td>—</td><td>—</td><td>○（分隔行）</td><td>△</td><td>起之前約 10 行</td></tr>
-<tr><td></td><td>乙 跑著也修剪</td><td>—</td><td>—</td><td>—</td><td>○</td><td>kernel 定時動作</td></tr>
-<tr><td></td><td>丙 改名 log.1</td><td>—</td><td>—</td><td>○</td><td>△</td><td>頂層多一個名字</td></tr>
-<tr class="rec"><td>讀法</td><td>甲 整份＋tail</td><td>—</td><td>—</td><td>—</td><td>—</td><td>無</td></tr>
-<tr><td></td><td>乙 必答 -n／-f</td><td>—</td><td>—</td><td>—</td><td>—</td><td>每隻 proc 實作</td></tr></table>
-<p class="small">不推薦的理由一句話：多一份檔、多一個例外、多一個行程，都是 proto8 那 10 種檔長出來的路。</p></details>
+<details><summary>AI 取的與 AI 讀法</summary>
+<p><b>AI 取的</b>：版號 proc v0.1.4、kernel v0.1.7；1 MiB／64 KiB；權限 0600；附加方式；時間 <code>2026-12-07T14:46:38Z</code>；行首 <code>&lt;時間&gt; &lt;領域&gt;:</code>；分隔行 <code>starting &lt;target&gt;</code>；看 env 有沒有 <code>AOS_PROC_SELF</code> 分辨已經有人接好；proc 結束時 kernel 不寫結束行；1 KB＝1024 位元組；一行就超過 1 KB 時印那一行的最後 1 KB。</p>
+<p><b>AI 讀法</b>：「最後20行或最多1kb」＝先取 20 行、超過 1 KB 再截；純檔的 proc 照呼叫格式第 4 條印整份、log 要放成沒副檔名的；找檔規則只借名字與順序、<code>log.jsonl</code>、<code>log.1</code> 也算 log、開檔的一律開沒副檔名的 <code>X/log</code>；「指令一律不往 stderr 印」管的是回覆，往 stderr 記 log 不衝突；<code>X/logs/</code> 算 proc 規範的、可以放在根基頂層；草擬第 6、7 條的去留與語氣。</p></details>
 
-<details><summary>現在原型已出現的毛病</summary>
-<ul><li>同一份 <code>X/log</code> 有兩個寫的人、兩種說法。</li><li>沒時間，對不上事件先後。</li><li>沒上限、沒人清。</li><li>同一件「回合失敗」抄在三處。</li><li>測試拿 grep log 當依據。</li></ul></details>
+<details open><summary>還沒問的（寫條文時碰到的）</summary>
+<ul><li>純檔的 proc（X 本身叫不動）：<code>X log</code> 沒人替它截，印整份；它的 log 放成 <code>X/log.txt</code> 這類帶副檔名的，<code>X log</code> 也找不到（呼叫格式第 4 條只認 <code>X/log</code>）。條文先照這樣寫明；要不要讓發起端截、或讓第 4 條也套找檔規則，還沒問。</li></ul></details>
 
-<details><summary>proto8 被程式當資料讀的 log 例子</summary>
-<ul><li><code>observed.jsonl</code>：名義是流水帳，實際被 /usage 加總 token、context_wrap 讀 usage、gdb watcher 輪詢它觸發 pause。</li>
-<li><code>stderr.txt</code>：最後一行被接進表上的 reason，還得記 err_off 來分「這輩子」。</li>
-<li><code>~/.aos/user/log.jsonl</code>：被 aos-user verify 當憑證。照新規範它不是 log，要換名字（要跟使用者專區那條線對）。</li></ul></details>
+<details><summary>跟既有條文、紀錄對不上的地方（沒動，列出來）</summary>
+<ul>
+<li>user-advice 裡「target 自己的輸出 kernel 不收（要 log 自己寫檔）」「kernel、agent 行程自己的 log 寫進檔」是 kernel v0.1.3 之前的舊句。</li>
+<li>決定紀錄裡洞 73 那項 <code>K/log</code>、<code>K/kernel/log</code> 混寫（現在又回到 <code>K/log</code>）。</li>
+<li>找檔規則寫在 agent 原始碼 v0.1.3，proc 規範反過來引它。</li>
+<li>使用者專區那條線若沿用 proto8 的 <code>~/.aos/user/log.jsonl</code>：現在只是建議別叫 log，不算違規。</li>
+<li><code>spec/obey.md</code> 的 125 與呼叫格式的 125 撞號（承前，不歸這份）。</li>
+</ul></details>
 
-<details><summary>不問、做了會報的小決定（AI 取的）</summary>
-<p>1 MiB／64 KiB、權限 0600、時間寫法 <code>2026-12-07T14:46:38Z</code>、行首 <code>&lt;時間&gt; &lt;領域&gt;:</code>、分隔行 <code>starting &lt;target&gt;</code>、禁用名字只列 <code>log</code>／<code>logs</code>／<code>*.log</code>、最後 20 行沿用、用 env 有沒有 <code>AOS_PROC_SELF</code> 分辨「已經有人接好」、agent 自己開的 timer 沿用 agent 的 stderr 並以 <code>timer:</code> 開頭、第 3 條管所有根基、proc 結束時 kernel 不往它的 log 寫結束行。</p></details>
+<details><summary>原型要跟著改的（<code>proto9/experiments/agent-1207</code>，還沒動）</summary>
+<ul>
+<li><code>agent.py</code> 開頭再開一次 <code>PROC/log</code>：有 <code>AOS_PROC_SELF</code> 就不開。</li>
+<li><code>agent.py</code> 記 log 的行首改 <code>&lt;時間&gt; agent:</code>、寫 stderr；kernel 那部分只寫一處、行首 <code>kernel:</code>。</li>
+<li><code>kernlib.py</code>：kernel 自己的 log 從 <code>K/kernel/log</code> 改 <code>K/log</code>，<code>kernel log</code> 子指令拿掉；<code>launch</code> 起之前修剪、寫分隔行、0600；一起來就死附的行只取分隔行之後。</li>
+<li>答 <code>log</code> 的地方：只印最後 20 行、最多 1 KB；照找檔規則取檔。</li>
+<li><code>run.sh</code> grep <code>BUG</code> 那項不用改（第 7 題不管）；README、run.sh 裡「kernel 不收輸出」的舊說法照新條文改寫；新測項：修剪、分隔行、<code>X log</code> 的上限。</li>
+</ul></details>
 
-<details><summary>不歸這份、只列出來的既有不一致</summary>
-<ul><li>User Advice 裡「target 自己的輸出 kernel 不收」是 kernel v0.1.3 之前的舊句。</li><li>決定紀錄裡 <code>K/log</code>、<code>K/kernel/log</code> 混寫。</li><li><code>spec/obey.md</code> 的 125（exec 拒絕）與呼叫格式的 125（沒收尾）撞號。</li><li>原型 README、run.sh 還寫 kernel 不收輸出。</li></ul></details>
-
-<details open><summary>證據不足（要保留的懷疑）</summary>
-<ul><li>上限數字沒有實測依據；原型與 proto8 的 log 都是 KB 級。</li><li>7 個小實驗只在 WSL2、ext4、GNU tail、python3 上跑過。</li><li>業界那份蒐集全憑記憶、沒上網查，只取大方向。</li><li>規範在調查中途改了三版，寫進條文那天要再對一次版號與條號。</li><li>第 104 段的「再允許放 K/log」是「可以」還是「要搬」不確定，所以拿出來當第 3 題。</li></ul></details>
-
-<details><summary>原始資料夾（讀者要深挖時）</summary>
-<p class="small"><code>proto8/thinking/2026-12/07/log規範調查-1207/</code>：README、01-蒐集（規範／原型／proto8／業界）、02-匯總、03-fable方案、04-細化。</p></details>
+<details><summary>原始資料夾（要深挖時）</summary>
+<p class="small"><code>proto8/thinking/2026-12/07/log規範調查-1207/</code>：README（答案與條文）、05-第141到145段定案（改了什麼）、01-蒐集（規範／原型／proto8／業界）、02-匯總、03-fable方案、04-細化（答題前的擬稿與 7 題）。</p></details>
 </main></body></html>
