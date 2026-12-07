@@ -1197,3 +1197,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 11:5x 第 31 段選乙、「新開一版，在goal前面」：v0.1.6 emit（`X agent emit <事件>`，hook 可掛任何 id；八個內建名與 before_ 不准發、只通知、沒人掛不算錯、不等，都我取），goal 變 v0.1.7、發 goal_set／goal_done／goal_paused。原型子 agent 照的是舊版（10 次、沒 emit），回來後要補。
 - 第 32 段：emit「可以」；開始問題單頁 B3（互相 ask 卡死），題目與改寫在 thinking `題單篩-1207.md`。
 - 第 33、34 段：B3 選乙，ask 加 -t/--timeout，預設 600 秒（先說五秒、隨即改）；寫進 v0.1.0。題單頁剩 A2 A3 A4 A5 A6 B1 B2 B4 B5 C1。
+- 第 35、36 段：ask 逾時選甲＝還沒收進去的自動退回、已收進的附 id 可 listen；stdout 英文、詳細些（兩句我擬）。
