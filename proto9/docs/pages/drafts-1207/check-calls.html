@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<!-- 12-07 規範草擬第三條：檢查時准做哪些呼叫（A4 的另一版）與 I11「誰是什麼」（擬）——結論、圖、擬稿、方案比較、5 題拍板；自包含、不連外網。來源：proto8/thinking/2026-12/07/檢查時呼叫調查-1207/ -->
+<!-- 12-07 規範草擬第三條：介面檢查程式規範（原題「檢查時准做哪些呼叫」；定案：第 165～167 段換方向、第 173 段答完，介面檢查程式規範 v0.1.0～v0.1.2，配套 proc v0.1.5、kernel v0.1.9、原始碼 v0.1.6）——結論、結果、圖、用起來的樣子、條文、AI 的讀法；自包含、不連外網。來源：proto8/thinking/2026-12/07/檢查時呼叫調查-1207/ -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>檢查時准做哪些呼叫（擬）・12-07</title>
+<title>介面檢查程式規範・12-07</title>
 <style>
 :root{color-scheme:light dark;
   --bg:#f3f7fb;--card:#ffffff;--card2:#e9f2fa;--ink:#0a2540;--muted:#46607c;
@@ -82,385 +82,302 @@ svg .q{fill:var(--card);stroke:var(--sky);stroke-width:1.8}
 </head>
 <body>
 <main>
-<p class="sub">aos・proto9 規範草擬・2026-12-07・第三條（共六條）</p>
-<h1>檢查時准做哪些呼叫<span class="tag draft">擬</span></h1>
-<p class="lead">你在第 42 段答 A4：「a4用乙，後續再來做另一個版本的規範」。這頁就是那「另一個版本」，照正規流程擬的，順便把搬移 I11「誰是什麼」一起擬了，因為它就卡在這題。先給結論和圖，再給條文擬稿，最後 5 題請你拍板。全部是推薦，沒有一條已定；規範檔、程式、原型都沒動。</p>
+<p class="sub">aos・proto9 規範草擬・2026-12-07 晚上・第三條（共六條）</p>
+<h1>介面檢查程式規範<span class="tag">已定</span></h1>
+<p class="lead">原題「檢查時准做哪些呼叫」。你第 165～167 段把方向換成「先定規範、不綁 iface-check」，第 173 段答完 3 題與 <code>rules</code>，並要 timeout 可以設、預設 3 秒。條文寫進 user-advice：<b>介面檢查程式規範 v0.1.0～v0.1.2</b>（新系列，領域 <code>iface</code>），配套 <b>proc v0.1.5、kernel v0.1.9、agent 原始碼 v0.1.6</b>（不認得的呼叫不做事）。版號 AI 取的；<code>proto9/spec/iface.md</code> 與程式都還沒動。</p>
 
 <section class="card concl">
 <h2 style="margin-top:0">結論</h2>
 <ol>
-<li><b>檢查時的呼叫有兩層</b>：<code>iface-check</code> 執行介面那邊的檢查程式，這層已經有 <code>--run=no</code>。檢查程式再去叫 target（例如 <code>X agent status</code>），A4 問的是這一層，現在完全沒規定。</li>
-<li><b>推薦</b>：介面通用規範開 v0.2，加第 6 條。檢查時對 target 只准「唯讀呼叫」：不改對方看得到的東西、馬上回、再叫一次結果一樣。哪些算唯讀，由那個領域的規範答應，不看名字。現有的列一張表，以後各領域開新版自己標。</li>
-<li><b>唯讀不等於不執行</b>：<code>X tooldef</code>、<code>S agent llm</code> 都會執行對方的程式。所以要<b>先看檔</b>：位置或樣子說它是那個領域的，或已經知道它是 proc，才叫。看不出來就不叫，答不合。這樣普通程式不會被拿怪參數執行。</li>
-<li><b>要會改東西的呼叫才判得出來的，叫測試，不叫檢查</b>。測試對自己起的那一隻做。這就是 A4 原本甲說的「真的起起來試的另叫測試」。</li>
-<li><b>這是答應，不是牆</b>。<code>iface-check</code> 只多做兩件事：起檢查程式前拿掉 <code>AOS_PROC_SELF</code>、<code>AOS_AGENT_SELF</code>；逾時改答「判不了」。沒有 <code>.sock</code> 或連不上，就當它沒在跑，不叫。</li>
-<li><b>I11 疊在上面</b>：<code>$AOS_HOME/iface/</code> 放 proc、kernel、agent、eca、tooldef 五份介面檔，AI 另加一份 agent-src，每份都是先看檔、再叫唯讀呼叫。新程式 <code>iface-who</code> 照 kernel 的名單一層層往下，一行一隻。<code>layout-check</code> 一個呼叫都不做，搬進 <code>proto9/py/</code>。</li>
-<li><b>改動量</b>：第 6 條約 20 行。proc、kernel、原始碼各開一小版，答應「不認得的呼叫不做事」（原型已經這樣）。呼叫格式 v0.0.12 第 9 條加 4 行。程式約 430 行。</li>
+<li><b>只定做判斷的那個東西（下面叫 C）對外長什麼樣</b>：怎麼叫它、怎麼答、判的時候守什麼。用什麼寫、裡面怎麼做不管；<code>iface-check</code> 只是一支實作。C 照呼叫格式叫得動就可以，自己執行的、常駐的都行。</li>
+<li><b>問法</b>：<code>C iface check &lt;介面&gt; &lt;target&gt;</code>。答法照介面通用規範：第一行 <code>ok</code> 是合、<code>error: …</code> 是判不了、其他是不合；返回碼 0／1／2。</li>
+<li><b>給種類名，在承諾內；給路徑，是拿別人的介面來判</b>（第 1 題甲）：<code>check agent X</code> 用 C 自己的認法；<code>check /abs/介面 X</code> 照介面通用規範跑別人的介面，只保證 C 自己不叫。介面的入口這版不收 <code>.sock</code>（第 3 題甲）。</li>
+<li><b>規則用增刪查的方式看</b>：<code>C iface rules</code> 列出有哪幾種（你說留著）；第一種 <code>readonly</code>（它認為哪些呼叫唯讀，<code>ls</code>／<code>add</code>／<code>rm</code>），第二種 <code>kind</code>（它認得哪幾種物件、怎麼認、會叫什麼，只有 <code>ls</code>）。</li>
+<li><b>承諾</b>：check 時 C 對 target 只做「這種類在 <code>kind</code> 上列了、而且也在 <code>readonly</code> 上」的呼叫。拿掉一條 <code>readonly</code>，它就不叫那一條。</li>
+<li><b>timeout</b>（你第 173 段要的）：一次 check <b>合計</b>最多等 3 秒；<code>check -t S</code> 只管這一次；<code>C iface timeout</code> 看預設值、<code>C iface timeout S</code> 改掉並留著。逾時算判不了。「合計」與 <code>timeout</code> 這個子指令是 <b>AI 的讀法</b>（main 問了你沒回，當面說先照推薦寫，你沒反對）。</li>
+<li><b>要會改東西才判得出來的，叫測試、不叫檢查</b>；C 執行介面那邊的程式時，env 不帶 <code>AOS_PROC_SELF</code>、<code>AOS_AGENT_SELF</code>。</li>
+<li><b>配套三小版</b>（第 2 題甲）：proc、kernel、agent 原始碼碰到不認得的呼叫，返回碼非 0、不做任何事。所以 C 可以對已知是 proc 的東西問「你是不是 agent」，不會動到它。</li>
+<li><b>沒有新的題要你決定。</b></li>
 </ol>
-<p style="margin:0"><b>拍板題 5 題</b>：<a href="#q1">唯讀表寫哪</a>（甲）、<a href="#q2">什麼時候可以叫</a>（甲：先看檔）、<a href="#q3">要會改東西的呼叫時</a>（甲：那叫測試）、<a href="#q4">逾時</a>（乙：判不了）、<a href="#q5">誰是什麼走哪裡</a>（甲：照 kernel 名單）。</p>
 </section>
 
-<h2>圖一：兩層呼叫，各由誰管</h2>
-<figure>
-<svg viewBox="0 0 740 300" role="img" aria-label="做判斷的人叫 iface-check；第一層 iface-check 執行介面那邊的檢查程式，由 --run=no 管；第二層檢查程式對 target 叫呼叫，由新的第 6 條管；iface-check 自己對 target 只看檔">
-  <defs>
-    <marker id="b1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
-    <marker id="b1s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-sky"/></marker>
-  </defs>
-  <rect x="10" y="50" width="120" height="60" rx="10" class="box2"/>
-  <text x="70" y="76" text-anchor="middle" font-size="14">做判斷的人</text>
-  <text x="70" y="96" text-anchor="middle" font-size="12" class="t-muted">或 tools add</text>
-
-  <rect x="170" y="50" width="130" height="60" rx="10" class="box"/>
-  <text x="235" y="76" text-anchor="middle" font-size="14" class="mono">iface-check</text>
-  <text x="235" y="96" text-anchor="middle" font-size="12" class="mono t-muted">A target</text>
-
-  <rect x="350" y="50" width="160" height="60" rx="10" class="box"/>
-  <text x="430" y="76" text-anchor="middle" font-size="14">介面的檢查程式</text>
-  <text x="430" y="96" text-anchor="middle" font-size="12" class="mono t-muted">$AOS_HOME/iface/agent</text>
-
-  <rect x="570" y="40" width="160" height="80" rx="12" class="seen"/>
-  <text x="650" y="70" text-anchor="middle" font-size="14" font-weight="700">target</text>
-  <text x="650" y="92" text-anchor="middle" font-size="12" class="mono">/home/u/.aos/k/</text>
-  <text x="650" y="108" text-anchor="middle" font-size="12" class="mono">kernel/procs/1</text>
-
-  <path d="M130,80 L168,80" class="ln" marker-end="url(#b1)"/>
-  <path d="M300,80 L348,80" class="ln" marker-end="url(#b1)"/>
-  <path d="M510,80 L568,80" class="ln-sky" marker-end="url(#b1s)"/>
-  <text x="539" y="72" text-anchor="middle" font-size="11.5" class="t-sky">呼叫</text>
-
-  <path d="M235,110 C235,200 600,200 640,122" class="ln-muted" marker-end="url(#b1)"/>
-  <text x="420" y="196" text-anchor="middle" font-size="12" class="t-muted">iface-check 自己對 target 只看檔（stat），不開、不連、不寫</text>
-
-  <rect x="170" y="222" width="230" height="64" rx="10" class="gate"/>
-  <text x="285" y="246" text-anchor="middle" font-size="13.5" font-weight="700">① 第一層：執行介面那邊的程式</text>
-  <text x="285" y="268" text-anchor="middle" font-size="12.5">已有 <tspan class="mono">--run=no</tspan>（零呼叫，只比佈局）</text>
-
-  <rect x="420" y="222" width="310" height="64" rx="10" class="gate-new"/>
-  <text x="575" y="246" text-anchor="middle" font-size="13.5" font-weight="700" class="t-sky">② 第二層：檢查程式叫 target（新的）</text>
-  <text x="575" y="268" text-anchor="middle" font-size="12.5">第 6 條：只准唯讀呼叫，先看檔才叫</text>
-  <circle cx="325" cy="62" r="11" class="gate"/>
-  <text x="325" y="67" text-anchor="middle" font-size="13" font-weight="700">1</text>
-  <circle cx="539" cy="102" r="11" class="gate-new"/>
-  <text x="539" y="107" text-anchor="middle" font-size="13" font-weight="700" class="t-sky">2</text>
-</svg>
-<figcaption>A4 原本問的是第二層。第一層照舊：介面夾裡的可執行檔一定會被執行，怕的人用 <code>--run=no</code>。</figcaption>
-</figure>
-
-<h2>圖二：檢查程式碰到一個 target，怎麼決定叫不叫</h2>
-<figure>
-<svg viewBox="0 0 740 400" role="img" aria-label="流程：先看檔；看不出是那個領域就不叫、答不合；看得出但沒有 .sock 或連不上，就不叫、答判不了；在跑，就叫那個領域的唯讀呼叫，每個最多 2 秒；答得出就是合或不合，逾時或沒收尾就是判不了">
-  <defs>
-    <marker id="b2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
-    <marker id="b2p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-pink"/></marker>
-  </defs>
-  <rect x="20" y="14" width="250" height="68" rx="10" class="box2"/>
-  <text x="145" y="38" text-anchor="middle" font-size="14" font-weight="700">先看檔（不算呼叫）</text>
-  <text x="145" y="58" text-anchor="middle" font-size="12" class="t-muted">在不在、列資料夾、讀可讀檔</text>
-  <text x="145" y="74" text-anchor="middle" font-size="12" class="mono t-muted">X/state、X/agent/、X/.sock</text>
-
-  <rect x="20" y="110" width="250" height="88" rx="10" class="q"/>
-  <text x="145" y="134" text-anchor="middle" font-size="13.5" font-weight="700">看得出它是這個領域的嗎？</text>
-  <text x="145" y="154" text-anchor="middle" font-size="12" class="t-muted">位置：K/kernel/procs/&lt;id&gt;、tools/ 底下</text>
-  <text x="145" y="172" text-anchor="middle" font-size="12" class="t-muted">樣子：X/&lt;領域&gt;/ 夾、state、.sock</text>
-  <text x="145" y="186" text-anchor="middle" font-size="12" class="t-muted">或已知是 proc</text>
-
-  <rect x="20" y="222" width="250" height="64" rx="10" class="q"/>
-  <text x="145" y="248" text-anchor="middle" font-size="13.5" font-weight="700">它在跑嗎？</text>
-  <text x="145" y="268" text-anchor="middle" font-size="12" class="t-muted">有 .sock（或 .in/.out），而且連得上</text>
-
-  <rect x="20" y="316" width="250" height="64" rx="10" class="seen"/>
-  <text x="145" y="342" text-anchor="middle" font-size="13.5" font-weight="700">叫那個領域的唯讀呼叫</text>
-  <text x="145" y="362" text-anchor="middle" font-size="12">每個最多 2 秒</text>
-
-  <path d="M145,82 L145,110" class="ln" marker-end="url(#b2)"/>
-  <path d="M145,198 L145,220" class="ln" marker-end="url(#b2)"/>
-  <text x="155" y="214" font-size="12" class="t-green" font-weight="700">是</text>
-  <path d="M145,286 L145,314" class="ln" marker-end="url(#b2)"/>
-  <text x="155" y="304" font-size="12" class="t-green" font-weight="700">是</text>
-
-  <rect x="340" y="120" width="380" height="62" rx="10" class="unseen"/>
-  <text x="355" y="145" font-size="13.5" font-weight="700">不叫，答不合</text>
-  <text x="355" y="166" font-size="12" class="t-muted">原因寫「看不出是那個領域的」；普通程式不會被執行</text>
-  <path d="M270,151 L338,151" class="ln-pink" marker-end="url(#b2p)"/>
-  <text x="280" y="143" font-size="12" class="t-pink" font-weight="700">否</text>
-
-  <rect x="340" y="222" width="380" height="64" rx="10" class="unseen"/>
-  <text x="355" y="247" font-size="13.5" font-weight="700">不叫，答判不了（error: not running）</text>
-  <text x="355" y="268" font-size="12" class="t-muted">只看檔的部分照看；不拿 X/state 的舊內容判活不活</text>
-  <path d="M270,254 L338,254" class="ln-pink" marker-end="url(#b2p)"/>
-  <text x="280" y="246" font-size="12" class="t-pink" font-weight="700">否</text>
-
-  <rect x="340" y="316" width="180" height="64" rx="10" class="box"/>
-  <text x="430" y="342" text-anchor="middle" font-size="13.5" font-weight="700">答得出</text>
-  <text x="430" y="362" text-anchor="middle" font-size="12">ok，或一行一個原因</text>
-  <rect x="540" y="316" width="180" height="64" rx="10" class="unseen"/>
-  <text x="630" y="342" text-anchor="middle" font-size="13.5" font-weight="700">逾時、沒收尾</text>
-  <text x="630" y="362" text-anchor="middle" font-size="12">答判不了（error:）</text>
-  <path d="M270,348 L338,348" class="ln" marker-end="url(#b2)"/>
-  <path d="M520,348 L538,348" class="ln-muted"/>
-</svg>
-<figcaption>停掉的 agent 為什麼要先看 <code>.sock</code>：照呼叫格式第 4 條，<code>X agent status</code> 叫不動 X 時會一路找到 <code>X/agent/status</code> 這個檔，印出停下前的舊內容、返回碼 0，看起來像「在跑」。被 kill -9 留下的 sock 檔，實測連上去會立刻被拒，不會卡住。</figcaption>
-</figure>
-
-<h2>圖三：哪些呼叫算唯讀（現有的）</h2>
+<h2>3 題與 timeout 的結果</h2>
 <div class="tbl"><table>
-<thead><tr><th>領域</th><th class="yes">唯讀：檢查時可以叫</th><th class="no">不唯讀：檢查時不叫</th></tr></thead>
-<tbody>
-<tr><td>kernel</td><td><code>ls</code>、<code>ls -l</code>、<code>procs &lt;id&gt; &lt;唯讀呼叫&gt;</code></td><td>exec、add、kill、rm、start、sleep、wake</td></tr>
-<tr><td>proc</td><td><code>state</code>（<code>status</code>）、<code>log</code>、<code>src</code>、<code>cwd</code></td><td><code>ctl stop</code>、<code>ctl pause／resume</code>、<code>cwd set</code></td></tr>
-<tr><td>agent・原始碼</td><td><code>S agent llm</code>、<code>system</code>、<code>tools ls／get</code>、<code>hook ls</code>、<code>hook &lt;事件&gt; ls</code></td><td><code>S agent ask</code>（會臨時起一隻、叫 llm）；不帶 argv 叫 S（環境裡有 <code>AOS_PROC_SELF</code> 就會變成一隻 agent）</td></tr>
-<tr><td>agent・執行中的本體</td><td><code>agent status</code>、<code>history ls</code>、<code>system</code>、<code>llm</code>、<code>tools ls／get</code>（會問每支工具的 tooldef，可能慢）、<code>hook ls</code>、<code>goal</code>；只限印出來的寫法</td><td>say、ask、chat、<code>listen</code>（不改東西，但會一直等）、emit、ctl、各種 set／add／rm、<code>goal set</code></td></tr>
-<tr><td>tooldef</td><td>讀 <code>X/tooldef.json</code>；<code>X tooldef</code></td><td>叫工具本身（參數走 stdin）</td></tr>
-<tr><td>eca</td><td>還沒有</td><td>open、close、<code>watch</code>（會等到這一輪答完）、<code>peek</code>（會往畫面送字）</td></tr>
-</tbody></table></div>
-<p class="src">原型（agent-1207）逐個驗過：唯讀那欄的都不起東西、不寫對方的資料、不等。唯一的例外是原型每個經 <code>.sock</code> 的呼叫都會重寫自己的 <code>save.json</code>，內容不變，所以條文寫「動它自己的雜檔不算改」。</p>
+<tr><th>題</th><th>答案</th><th>跟推薦比</th></tr>
+<tr><td>1 問「它是不是 agent」怎麼叫</td><td>甲：給種類名；以 <code>/</code> 開頭的是物件 A</td><td>一樣</td></tr>
+<tr><td>2 配套三小版</td><td>甲：照開、跟這份分開進（proc v0.1.5、kernel v0.1.9、原始碼 v0.1.6）</td><td>一樣</td></tr>
+<tr><td>3 介面入口收不收 <code>.sock</code></td><td>甲：這版不放寬</td><td>一樣</td></tr>
+<tr><td><code>rules</code>（AI 加的）</td><td>「rules留著」</td><td>—</td></tr>
+<tr><td>timeout</td><td>「我希望可以設置，預設3秒」：合計 3 秒、<code>-t S</code> 管這次、<code>C iface timeout [S]</code> 改預設值</td><td class="no">新的；合計與子指令是 AI 的讀法</td></tr>
+</table></div>
 
-<h2>圖四：「誰是什麼」怎麼走（I11）</h2>
+<h2>圖一：兩種問法，承諾到哪</h2>
 <figure>
-<svg viewBox="0 0 740 360" role="img" aria-label="iface-who 從 kernel K 開始，叫 K kernel ls -l 得到兩隻：1 在跑、2 停了；對 1 叫 X state、X agent status、X kernel ls -l，它是 proc、kernel、agent，再往下找到它的子 agent；對 2 不叫，只看檔猜是 agent，後面加問號">
+<svg viewBox="0 0 740 290" role="img" aria-label="給種類名時，C 照自己的 kind 與 readonly 對 target 叫唯讀呼叫，在承諾內；給路徑時，C 執行介面那邊的程式，那支程式對 target 做什麼不在承諾內，C 自己只看 target 的檔">
   <defs>
-    <marker id="b4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+    <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+    <marker id="a1s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-sky"/></marker>
+    <marker id="a1p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-pink"/></marker>
   </defs>
-  <rect x="20" y="20" width="200" height="60" rx="10" class="gate"/>
-  <text x="120" y="44" text-anchor="middle" font-size="14" class="mono" font-weight="700">~/.aos/k</text>
-  <text x="120" y="64" text-anchor="middle" font-size="12.5">kernel・running</text>
-  <text x="240" y="44" font-size="12" class="mono t-sky">K kernel ls -l</text>
-  <text x="240" y="62" font-size="12" class="mono t-muted">1 running … / 2 stopped …</text>
+  <rect x="10" y="40" width="210" height="56" rx="10" class="box2"/>
+  <text x="115" y="64" text-anchor="middle" font-size="13" class="mono">C iface check agent X</text>
+  <text x="115" y="84" text-anchor="middle" font-size="12" class="t-muted">給種類名</text>
+  <rect x="10" y="190" width="210" height="56" rx="10" class="box2"/>
+  <text x="115" y="214" text-anchor="middle" font-size="13" class="mono">C iface check /abs/A X</text>
+  <text x="115" y="234" text-anchor="middle" font-size="12" class="t-muted">給路徑＝別人的介面</text>
 
-  <path d="M60,80 L60,150 L98,150" class="ln" marker-end="url(#b4)"/>
-  <path d="M60,150 L60,290 L98,290" class="ln" marker-end="url(#b4)"/>
+  <rect x="270" y="30" width="200" height="76" rx="12" class="gate"/>
+  <text x="370" y="56" text-anchor="middle" font-size="13.5" font-weight="700">C 自己的規則</text>
+  <text x="370" y="78" text-anchor="middle" font-size="12.5"><tspan class="mono">kind</tspan> 列了 ∩ <tspan class="mono">readonly</tspan> 有</text>
+  <text x="370" y="96" text-anchor="middle" font-size="12" class="t-muted">兩個都有才叫</text>
 
-  <rect x="100" y="118" width="250" height="64" rx="10" class="seen"/>
-  <text x="225" y="142" text-anchor="middle" font-size="13.5" class="mono" font-weight="700">kernel/procs/1</text>
-  <text x="225" y="163" text-anchor="middle" font-size="12.5">proc, kernel, agent・running</text>
-  <text x="370" y="132" font-size="12" class="mono t-sky">X state</text>
-  <text x="370" y="150" font-size="12" class="mono t-sky">X agent status</text>
-  <text x="370" y="168" font-size="12" class="mono t-sky">X kernel ls -l</text>
+  <rect x="270" y="180" width="200" height="76" rx="12" class="box"/>
+  <text x="370" y="206" text-anchor="middle" font-size="13.5" font-weight="700">介面那邊的程式</text>
+  <text x="370" y="228" text-anchor="middle" font-size="12" class="mono t-muted">A/.iface、A/.exec…</text>
+  <text x="370" y="246" text-anchor="middle" font-size="12" class="t-muted">入口不收 .sock</text>
 
-  <path d="M140,182 L140,222 L478,222 L478,198" class="ln" marker-end="url(#b4)"/>
-  <rect x="480" y="130" width="250" height="64" rx="10" class="seen"/>
-  <text x="605" y="154" text-anchor="middle" font-size="12.5" class="mono" font-weight="700">…/procs/1/kernel/procs/1</text>
-  <text x="605" y="175" text-anchor="middle" font-size="12.5">proc, kernel, agent・running</text>
-  <text x="300" y="216" font-size="12" class="t-muted">它也是 kernel，再往下一層</text>
+  <rect x="560" y="105" width="170" height="80" rx="12" class="seen"/>
+  <text x="645" y="140" text-anchor="middle" font-size="15" font-weight="700">target X</text>
+  <text x="645" y="162" text-anchor="middle" font-size="12" class="t-muted">例如一隻 agent</text>
 
-  <rect x="100" y="258" width="250" height="64" rx="10" class="unseen"/>
-  <text x="225" y="282" text-anchor="middle" font-size="13.5" class="mono" font-weight="700">kernel/procs/2</text>
-  <text x="225" y="303" text-anchor="middle" font-size="12.5">proc?, kernel?, agent?・stopped</text>
-  <text x="370" y="282" font-size="12" class="t-pink" font-weight="700">停了：一個都不叫</text>
-  <text x="370" y="300" font-size="12" class="t-muted">只看檔（state、agent/、kernel/）猜，後面加 ?</text>
-  <text x="20" y="348" font-size="12" class="t-muted">綠＝在跑、叫了唯讀呼叫；粉紅虛線框＝停了、只看檔。每一隻另外跑 layout-check，沒過的行尾多寫 layout。</text>
+  <path d="M220,68 L268,68" class="ln" marker-end="url(#a1)"/>
+  <path d="M220,218 L268,218" class="ln" marker-end="url(#a1)"/>
+  <path d="M470,68 C520,68 530,110 558,125" class="ln-sky" marker-end="url(#a1s)"/>
+  <text x="515" y="60" text-anchor="middle" font-size="12" class="t-sky">唯讀呼叫：在承諾內</text>
+  <path d="M470,218 C520,218 530,180 558,165" class="ln-pink" marker-end="url(#a1p)"/>
+  <text x="515" y="250" text-anchor="middle" font-size="12" class="t-pink">它叫什麼 C 看不到：不在承諾內</text>
+  <text x="370" y="148" text-anchor="middle" font-size="12" class="t-muted">兩種都算在 timeout 的 3 秒裡</text>
 </svg>
-<figcaption>只照 kernel 的名單往下（第 5 題甲），所以每一隻都有「位置」當依據，可以放心問 proc 的唯讀呼叫；狀態直接用 <code>ls -l</code> 的。</figcaption>
+<figcaption>給路徑時 C 自己只看 target 的檔（比佈局、讀介面這邊 <code>.aosm</code> 指到的 iface 領域 meta，<code>"callable"</code> 只看不叫）。信不過的介面，不要拿來 check。</figcaption>
 </figure>
-<p><code>iface-who</code> 印出來的樣子（一行一隻，TAB 分開）：</p>
-<pre>/home/u/.aos/k	kernel	running
-/home/u/.aos/k/kernel/procs/1	proc,kernel,agent	running
-/home/u/.aos/k/kernel/procs/1/kernel/procs/1	proc,kernel,agent	running
-/home/u/.aos/k/kernel/procs/2	proc?,kernel?,agent?	stopped</pre>
 
-<h2>條文擬稿<span class="tag draft">擬</span><span class="tag ai">版號 AI 取的</span></h2>
-<p>照你的條文寫法。版號：log 的擬稿已經佔了 proc v0.1.4、kernel v0.1.7，所以往後排成 v0.1.5、v0.1.8。呼叫格式 v0.0.12、介面通用規範 v0.2 可能跟複合領域盟約、比佈局常用詞那兩條撞，寫進 UA 時照當時順序再對一次。</p>
-<pre class="wrap">aos介面通用規範v0.2（同v0.1，規則1~5照舊，加第6條）【擬】：
-    6.判斷時對target做的呼叫，只准唯讀呼叫。只看檔（在不在、列資料夾、讀可讀檔）不算呼叫，隨時可以。
-        唯讀呼叫：不改對方讓人看得到的東西（不起、不停、不收話、不叫llm、不改設定、不寫對方的資料）；馬上回，不等別人做事；再叫一次結果一樣。
+<h2>圖二：timeout 算整次 check 合計</h2>
+<figure>
+<svg viewBox="0 0 740 170" role="img" aria-label="一次 check 裡的每一步都從同一個 3 秒裡扣：問 state、問 agent status、問 agent llm；到 3 秒還沒答完就收手，答判不了">
+  <rect x="40" y="40" width="660" height="40" rx="8" class="box2"/>
+  <rect x="40" y="40" width="160" height="40" rx="8" class="seen"/>
+  <text x="120" y="65" text-anchor="middle" font-size="12.5" class="mono">state</text>
+  <rect x="200" y="40" width="300" height="40" rx="0" class="seen"/>
+  <text x="350" y="65" text-anchor="middle" font-size="12.5" class="mono">agent status（卡住）</text>
+  <rect x="500" y="40" width="200" height="40" rx="8" class="unseen"/>
+  <text x="600" y="65" text-anchor="middle" font-size="12.5" class="t-pink">沒輪到</text>
+  <path d="M500,30 L500,100" class="ln-pink"/>
+  <text x="40" y="118" font-size="12" class="t-muted">0 秒</text>
+  <text x="500" y="118" text-anchor="middle" font-size="12" class="t-pink">3 秒：收手，答 error:、回 2</text>
+  <text x="40" y="150" font-size="12.5">每一步不另外計時，都從同一個 T 扣；T 預設 3 秒，<tspan class="mono">-t S</tspan> 只改這一次，<tspan class="mono">C iface timeout S</tspan> 改預設值。</text>
+</svg>
+<figcaption>取代擬稿的兩個建議值（每一步 5 秒、對 target 每個呼叫 2 秒）。算整次合計是 AI 的讀法。</figcaption>
+</figure>
+
+<h2>用起來的樣子<span class="tag draft">還沒有實作</span></h2>
+<p class="muted">輸出照條文寫的示意，英文字句 AI 取的；<code>readonly</code>、<code>kind</code> 的內容是出廠那支的參考，不是條文。</p>
+<pre>$ C=/home/u/.aos/checker          # 檢查程式的根基；放哪是安裝的事，這版不定
+
+$ aoscall $C iface rules
+readonly	ls,add,rm	calls this checker treats as read-only
+kind	ls	kinds of objects this checker knows: how it tells, what it calls
+
+$ aoscall $C iface timeout
+3
+$ aoscall $C iface timeout 5          # 改預設值；不印東西，停了再起照舊是 5
+
+$ aoscall $C iface readonly ls
+state
+status
+log
+kernel ls
+kernel ls -l
+agent status
+agent history ls
+agent system
+agent llm
+agent hook ls
+...
+
+$ aoscall $C iface check agent /home/u/.aos/k/kernel/procs/1 ; echo $?
+ok
+0
+$ aoscall $C iface check agent /usr/bin/ls ; echo $?            # 看不出是 agent：不叫、答不合
+/usr/bin/ls: does not look like a proc (no state file, no .sock); nothing was called
+1
+$ aoscall $C iface check agent /home/u/.aos/k/kernel/procs/3 ; echo $?   # 活著但卡住
+error: iface: "agent status" on /home/u/.aos/k/kernel/procs/3: no answer, gave up after 3s in total
+2
+
+$ aoscall $C iface readonly rm agent hook ls                    # 不信這一條，拿掉
+$ aoscall $C iface check agent /home/u/.aos/k/kernel/procs/1 ; echo $?
+error: iface: kind agent needs "agent hook ls", which is not in readonly
+2
+
+$ aoscall $C iface check /home/u/.aos/home/iface/tool /home/u/t/echo ; echo $?   # 給路徑＝別人的介面
+ok
+0</pre>
+
+<h2 id="todo">要你決定的</h2>
+<p>沒有新題。下面兩點是 AI 的讀法，當面講過、你沒反對；要改再說：</p>
+<ul>
+<li>timeout 算整次 check <b>合計</b>（不是每一步各 3 秒）。</li>
+<li>用 <code>C iface timeout</code>／<code>C iface timeout S</code> 看與改預設值；<code>rules</code> 不列它（它是一個數，不是一張名單）。</li>
+</ul>
+
+<h2>條文（已寫進 user-advice）<span class="tag ai">版號、名字、timeout 的讀法 AI 取的</span></h2>
+<pre class="wrap">
+aos介面檢查程式規範v0.1.0（依呼叫格式v0.0.12、介面通用規範v0.2，領域爲iface；第一版：定位、check、答法、等太久、timeout、測試不算檢查、env）：
+    介面檢查程式是做判斷的那個東西：有人問「target合不合這個介面」，它去判，它來答。以下根基寫成C。
+        這份只定C對外長什麼樣：怎麼叫它、它怎麼答、它判的時候守什麼。用什麼寫、裡面怎麼做不管；換一支實作，叫法照舊。
+        這份不取代介面通用規範：用物件A判target怎麼判，照舊是介面通用規範規則1～5（到v0.2）。這份定的是跑那五條規則的東西。
+        C照呼叫格式叫得動就可以：自己執行的（可執行檔、.exec）、常駐的（.sock、.in/.out）都行。
+            常駐的是一隻proc，state、log、ctl stop照proc規範，停時照呼叫格式v0.0.12第3條收拾。自己執行的沒有這些。
+        切法：C iface &lt;子指令&gt;。C自己的檔都放 C/iface/ 底下（呼叫格式v0.0.10第9條）。
+            C/iface/ 是C這支程式自己的東西；介面通用規範v0.2裡介面夾的 .aosm 指到的「iface領域的meta」是介面那邊的設定，兩個不是同一份。
+    1.check [-t|--timeout S] &lt;介面&gt; &lt;target&gt;：判target合不合&lt;介面&gt;。
+        &lt;介面&gt;是一個物件A：C照介面通用規範規則1～5判。A的入口照介面通用規範（可執行檔：A本身、A/.iface、A/.exec）；.sock、.in/.out 這版不認。
+        &lt;介面&gt;、&lt;target&gt;只收絕對路徑（照kernel v0.1.0那條認）。C可能是交給對方執行的，相對路徑會照C的cwd算（呼叫格式第7條）。
+        可自行加上參數與修正（例如只比佈局、介面那邊什麼都不執行的 --run=no），加的要說明。
+    2.答法照介面通用規範：stdout第一行 ok 是符合；error: &lt;英文說明&gt; 是判不了或介面寫錯；其他是不合，一行一個原因（建議寫成 路徑: 原因）。第一行之後的行不影響答案。
+        返回碼：0符合、1不合、2判不了。C的第一行一定是答案，不留空。
+        叫法不對（少了參數、給了相對路徑、不認得的旗標）也答 error: …、返回碼2。
+        iface領域的指令一律不往stderr印東西。
+    3.等太久算判不了，不算不合。
+        一次check從開始到答出來，合計最多等T秒；T預設3秒，可以改（第4條）。
+            執行介面那邊的檢查程式、等介面通用規範規則3的答案、C自己對target的呼叫（v0.1.2），都算在這T秒裡。
+        check -t S：只有這一次用S秒，不改預設值。
+        到了就收手（還在跑的收掉），答 error: …，寫出等的是誰、等了幾秒。
+    4.timeout：看與改T的預設值。
+        C iface timeout：stdout一行，現在的預設值（秒）。
+        C iface timeout S：改成S；之後沒給-t的check都用它。成功時返回碼0，stdout不輸出東西。
+            C停了再起、下一次再執行，照舊是改過的值；怎麼存是實作。能叫C的都能改。
+        S是大於0的秒數，可以有小數；不是的，返回碼非0，stdout用英文說明，不改。
+    5.要會改東西的呼叫才判得出來的事（例如 ctl stop 是不是真的會停），不叫檢查，叫測試。
+        測試只對自己起的那一隻做，不對別人交來的target做。check不做測試；這版沒有做測試的子指令。
+        所以check的ok只代表：不改東西就看得到的部分是對的。
+    6.env：C執行介面那邊的檢查程式時，env不帶 AOS_PROC_SELF、AOS_AGENT_SELF（kernel v0.1.0、agent v0.1.4・執行中的本體加的）。這兩個說的是C自己，不是被檢查的東西。
+    介面通用規範照舊不規定判斷時准做哪些呼叫：寫介面的人不受這份限制。這份限制的是C自己（v0.1.2）。
+
+aos介面檢查程式規範v0.1.1（規則：用增刪查的方式看與改；第一種規則 readonly）：
+    規則：C判的時候照著走的東西。分成幾種，一種一個名字。每一種都用同一個樣子看與改，樣子照agent規範的tools、hook：
+        C iface &lt;規則名&gt; ls：列出這一種現在有哪些。一行一條，欄用TAB分開；有哪幾欄由那一種規則自己定。一條都沒有就不印東西，返回碼0。
+        C iface &lt;規則名&gt; add &lt;…&gt;：加一條。C iface &lt;規則名&gt; rm &lt;…&gt;：拿掉一條。&lt;…&gt;怎麼寫由那一種規則自己定。成功時返回碼0，stdout不輸出東西。
+        ls一定要有。add、rm可以不支援：不支援時返回碼非0，stdout用英文說明這支不支援。
+        add、rm成功之後，下一次check與ls就照新的。C停了再起、下一次再執行，照舊留著。怎麼存是實作。
+        裡面怎麼存、是不是一張表都不管。只保證：ls印的就是它現在照著走的。
+        能叫C的都能add、rm。成敗看返回碼；失敗時stdout用英文說明。
+    1.rules：列出這支有哪幾種規則。一行一種：規則名 TAB 支援的動作（ls，或 ls,add,rm 這樣用逗號分開）TAB 一句英文說明。
+        規則名只有英文小寫、數字、-。不能叫check、rules、timeout。
+        v0.1.0第4條的timeout是一個設定值，不是規則，不列在rules裡。
+        以後要多一種規則：照上面的樣子多一個名字，開一小版寫它的欄與add、rm的寫法。舊條文不改。看的人碰到不認得的規則名，可以不理。
+    2.readonly：C認爲哪些呼叫是唯讀的。
+        一條＝一個呼叫，寫成根基之後的整串argv（先領域、再子指令），至少一個字。例如 state、kernel ls -l、agent history ls。
+            每個字不含空白、TAB、換行（呼叫格式第7條）。
+            逐字比：agent goal 在上面，不代表 agent goal set 也在。
+            帶會變的參數的（例如 agent tools get &lt;名字&gt;）這版寫不進來。
+            不帶argv的呼叫寫不進來。
+        readonly ls：一行一條，就是那串argv，字與字之間一個空白。
+        readonly add &lt;argv...&gt;、readonly rm &lt;argv...&gt;：add、rm後面整串就是那個呼叫，不用引號。
+            已經有的再add、沒有的去rm：返回碼非0，stdout用英文說明。
+        唯讀的意思：不改對方讓人看得到的東西（不起、不停、不收話、不叫llm、不改設定、不寫對方的資料）；馬上回，不等別人做事；再叫一次結果一樣。
             對方爲了回答而執行程式、動它自己的雜檔，不算改。
-            哪個呼叫唯讀，是那個領域的規範答應的，不看名字。
-        前提：先看檔，知道target是某個領域的，才叫那個領域的唯讀呼叫。怎麼知道：
-            位置：K/kernel/procs/&lt;id&gt; 是proc；S/agent/tools/、$AOS_HOME/tool/&lt;包&gt;/ 底下的是工具；$AOS_HOME/src/&lt;名&gt; 是原始碼。
-            樣子：有 X/&lt;領域&gt;/ 這個夾；proc看 X/state 是可讀檔，或X叫得動（.sock、.in/.out）。
-            已知是proc的，可以叫別的領域的唯讀呼叫去問它是不是（proc v0.1.5：不認得的不做事）。
-            都沒有就不叫，直接答不合，原因寫看不出是那個領域的。
-        沒有.sock（或.in/.out）、或連不上，就當它沒在跑，不叫，答判不了（error:）。只看檔的部分照看。
-        現有的唯讀呼叫：
-            kernel：ls、ls -l、procs &lt;id&gt; &lt;那個proc的唯讀呼叫&gt;。
-            proc：state（status）、log、src、cwd。
-            agent・原始碼：S agent llm、system、tools ls、tools get、hook ls、hook &lt;事件&gt; ls。ask不是；不帶argv叫S不是。
-            agent・執行中的本體：agent status、history ls、system、llm、tools ls、tools get、hook ls、hook &lt;事件&gt; ls、goal，都只限印出來的那種寫法；加上proc與kernel的。
-                tools ls、tools get會去問每支工具的tooldef，可能慢。
-            tooldef：X是資料夾讀 X/tooldef.json；X是檔案叫 X tooldef。
-            eca：還沒有。
-        以後各領域開新版，自己在條文裡寫「唯讀：…」，寫了以它爲準。沒列、沒標的都當不唯讀。
-        時間：檢查程式對target的每個呼叫自己設上限（建議2秒）；到了、沒收尾（125），答判不了。
-        要會改東西的呼叫才判得出來的（例如ctl stop真的會停），不叫檢查，叫測試：對自己起的那一隻做，不對別人交來的target做。
-        這是答應，不是牆：照這條寫的檢查程式不會動到target；要擋不照寫的，用執行環境。
-        v0.1的介面照舊能用；只看檔的檢查程式本來就合這條。
+        C不驗加進來的呼叫是不是真的唯讀（驗不了）。加了一條其實會改東西的，規範不擋，誰加誰負責。
+            這只擋失手；要擋住，用執行環境。
+        一條在readonly上，只是說「C認爲這樣叫是唯讀的」。C實際會對誰叫、叫哪幾個，看v0.1.2的kind。
+            別的檢查程式、介面那邊的程式想照同一份，可以自己來 readonly ls 查；不查不算錯。
 
-aos proc規範v0.1.5（依呼叫格式v0.0.11）【擬】：
-    不認得的呼叫（含不帶argv）：返回碼非0，stdout用英文說明，不做任何事。
-aos kernel規範v0.1.8（依呼叫格式v0.0.11）【擬】：
-    不認得的子指令：同proc v0.1.5。
-aos agent規範v0.1.6・原始碼（依呼叫格式v0.0.11）【擬】：
-    不認得的呼叫：同proc v0.1.5。
+aos介面檢查程式規範v0.1.2（第二種規則 kind：認物件；check收種類名；承諾）：
+    1.kind：C自己認得哪幾種物件，各是怎麼認的、認出來之後會叫什麼。
+        kind ls：一行一種：名字 TAB 怎麼認 TAB 呼叫 TAB 呼叫…。第三欄起一欄一個呼叫，寫法同readonly的一條。一個都不叫的只有前兩欄。
+            名字：這一種叫什麼（例如 proc、agent）。用字同規則名。
+            怎麼認：一句英文（不含TAB、換行），寫給人與AI看。要寫出：叫之前它看什麼（哪些檔在不在、要不要先是別的種類）、什麼情況下不叫。寫法不定，每支實作自己寫。
+            呼叫：問這一種時，它對target最多就做這幾個（含它先去認別的種類時叫的）。
+        怎麼認由每支實作自己決定（例如先看檔、看得出來才叫），規範不定。但要寫在「怎麼認」那一欄，讓人從外面看得到。
+        kind ls上列的，就是C自己的種類。不在上面的，C不認得。
+        這版沒定kind的add、rm怎麼寫：照v0.1.1回不支援。要讓它少叫一個，用 readonly rm。
+    2.check的&lt;介面&gt;可以是種類名：不以/開頭的，是kind ls上的一個名字；以/開頭的照v0.1.0，是物件A。
+        給種類名時，C用自己的認法判target是不是這一種。沒有物件A，不走介面通用規範規則1～5。答法照v0.1.0第2條。
+        名字不在kind ls上：error: …，並列出現有的種類。
+        C對target的呼叫也算在v0.1.0第3條的合計裡。
+        叫不到的也算判不了，不算不合：連不上、回覆沒有收尾（呼叫格式第6條的125）。
+    3.承諾：check時，C自己對target做的呼叫只有一種：這次問的那個種類在kind ls上列的，而且那一條也在readonly上。其他的呼叫一律不做。
+        kind上列了、readonly上沒有的：不做。少了它就判不出來時，答判不了（error: …），寫出缺的是哪一條。
+        只看檔不算呼叫，不必列：看在不在、是哪一種檔、列資料夾、讀可讀檔。看了什麼，寫在「怎麼認」那一欄。
+        對target自己執行的呼叫（呼叫格式第2條），env照v0.1.0第6條，不帶那兩個變數。
+    4.承諾只管C自己的種類。&lt;介面&gt;是物件A時，C照介面通用規範做：讀介面這邊的 .aosm 與它指到的iface領域的meta（v0.2）、執行介面那邊的可執行檔、往介面那邊的可寫檔寫、比佈局（v0.2的 "callable" 只看不叫）。C自己只看target的檔，不對target做呼叫。
+        介面那邊的程式自己會對target做什麼，C看不到，不在承諾內。信不過的介面，不要拿來check。
+        所以一次check在不在承諾內，看&lt;介面&gt;：是kind ls上的名字，就在；是路徑，只保證C自己不叫。
+
+aos kernel規範v0.1.9（依呼叫格式v0.0.12、proc規範v0.1.5；不認得的子指令不做事）：
+    X kernel 後面的子指令不認得（含沒給子指令）：返回碼非0，stdout用英文說明，不做任何事（同proc v0.1.5）。
+aos proc規範v0.1.5（依呼叫格式v0.0.12；不認得的呼叫不做事）：
+    不認得的呼叫（含不帶argv，與自己沒做的可選項）：返回碼非0，stdout用英文說明，不做任何事。
+        所以別人可以對已知是proc的X，叫別的領域的唯讀呼叫（例如 X agent status、X kernel ls）問它是不是那個領域的：不是的，照這條不做事。
+aos agent規範v0.1.6・原始碼（依呼叫格式v0.0.12；不認得的呼叫不做事）：
+    不認得的呼叫：返回碼非0，stdout用英文說明，不做任何事（同proc v0.1.5）。
     不帶argv、環境裡又沒有AOS_PROC_SELF（不是被kernel exec起的）：也一樣，不變成agent。
-
-aos呼叫格式v0.0.12（同v0.0.11，第9條加幾句）【擬】：
-    9.（v0.0.10的第9條照舊，再加：）
-        頂層的資料夾一律當領域；連結不算資料夾，照檔看。
-        寫檔用的暫存檔不放頂層，放自己那個 X/&lt;領域&gt;/ 裡。
-        layout-check &lt;根基&gt;...：只看檔，不做任何呼叫；答法照介面通用規範規則1（包好印ok，沒包好一行一個，用錯或根基不在印error:）。
-            K/kernel/procs/&lt;id&gt; 是真的資料夾（exec起的）時一起查；連結（add進來的）不查。</pre>
-<p class="src"><code>proto9/spec/iface.md</code> 的細則跟著改幾句（§3 第 4 條等的「不規定」改成「v0.1 不規定、v0.2 照第 6 條」；§4.1 第 2 條補拿掉兩個 env；§6 第 5 條照第 4 題），不動你的原文。</p>
-
-<h2>方案比較：誰說「哪些呼叫唯讀」</h2>
-<div class="tbl"><table>
-<thead><tr><th>方案</th><th>現在就能用</th><th>合「各管各的」</th><th>會不會把危險的算進來</th><th>新版號</th></tr></thead>
-<tbody>
-<tr class="rec"><td>A＋以後照 B<span class="tag">推薦</span></td><td class="yes">是</td><td>過渡期擦邊，之後合</td><td class="yes">不會（沒列的都不算）</td><td>1（另加配套三小版）</td></tr>
-<tr><td>B 各領域現在就各開一版</td><td>要等六版都開</td><td class="yes">最合</td><td class="yes">不會</td><td>6＋1</td></tr>
-<tr><td>C 照名字認</td><td class="yes">是</td><td>—</td><td class="no">會（ask、listen、watch、peek）</td><td>1</td></tr>
-<tr><td>D 對方自己在 .aosm／meta 宣告</td><td>要先定 meta 格式</td><td class="yes">合</td><td>看對方老不老實</td><td>1＋格式</td></tr>
-</tbody></table></div>
-<p>次佳：純 B（你覺得介面規範不該替別的領域列呼叫時）。內容一樣，只是版號多、要等。業界的對照：HTTP 的 safe 方法、MCP 的 readOnlyHint 也都只是「答應」，不強制；k8s 的 probe 一定有逾時。</p>
-
-<h2>拍板題（5 題）</h2>
-<p class="muted">「第 N 段」指你這次回答的段號。</p>
-
-<article class="card" id="q1">
-<h3><span class="qid">第 1 題</span>「哪些呼叫算唯讀」寫在哪</h3>
-<div class="tbl"><table>
-<thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
-<tbody>
-<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>介面規範 v0.2 裡一次列完現有的；以後各領域開新版自己寫「唯讀：…」，寫了以它為準</td><td>今天就能用，一處看完</td><td>介面規範暫時替別的領域說話；領域加新呼叫時表會舊，要等它自己標</td></tr>
-<tr><td>乙</td><td>各領域現在就各開一版自己標，介面規範只寫定義</td><td>最合「各管各的」</td><td>一次多六個版號（kernel、proc、原始碼、本體、eca、tooldef），最容易跟別條撞</td></tr>
-<tr><td>丙</td><td>不列表，照名字認（沒有 set／add／rm 的都算）</td><td>零條文</td><td><code>S agent ask</code>、<code>listen</code>、<code>eca watch</code> 會被算成唯讀</td></tr>
-</tbody></table></div>
-<p class="why"><b>為什麼推薦甲：</b>今天就能用，表以後可以慢慢搬回各領域。</p>
-</article>
-
-<article class="card" id="q2">
-<h3><span class="qid">第 2 題</span>檢查程式什麼時候可以對 target 叫唯讀呼叫</h3>
-<div class="tbl"><table>
-<thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
-<tbody>
-<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>先看檔：位置或樣子說它是那個領域的，或已知是 proc，才叫；看不出來就不叫、答不合</td><td>不會去跑一支不知道是什麼的程式</td><td>proc、kernel、原始碼各開一小版，答應「不認得的呼叫不做事」（原型已經這樣）</td></tr>
-<tr><td>乙</td><td>都可以叫，信對方會拒絕不認得的呼叫</td><td>條文少一段</td><td>普通程式沒答應過什麼，會被拿 <code>state</code> 這種它不認得的參數執行一次</td></tr>
-</tbody></table></div>
-<p class="why"><b>為什麼推薦甲：</b>「唯讀」是那個領域答應的；對方不是那個領域，就沒人答應過。</p>
-</article>
-
-<article class="card" id="q3">
-<h3><span class="qid">第 3 題</span>要「會改東西的呼叫」才判得出來（例如驗 <code>ctl stop</code> 真的會停）</h3>
-<div class="tbl"><table>
-<thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
-<tbody>
-<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>檢查不准；那叫測試，對自己起的那一隻做（kernel exec 一份、試完 <code>rm --kill</code>）</td><td>檢查永遠不會動到別人的東西</td><td>檢查的 ok 只代表「看得到的部分對」；會改東西的那些合不合，要另跑測試</td></tr>
-<tr><td>乙</td><td>准，但做判斷的人要明講（iface-check 多一個旗標）</td><td>一支程式就能量完</td><td>iface-check 看不到檢查程式叫了什麼，旗標只能原樣轉告，守不住</td></tr>
-<tr><td>丙</td><td>介面自己宣告「我要戳」，沒給旗標就判不了</td><td>看介面就知道會不會戳</td><td>要先定宣告寫在哪（meta 還沒有）</td></tr>
-</tbody></table></div>
-<p class="why"><b>為什麼推薦甲：</b>就是 A4 原本甲的那句「真的起起來試的另叫測試」；iface-test 的夾具腳本現成可以放這種事。</p>
-</article>
-
-<article class="card" id="q4">
-<h3><span class="qid">第 4 題</span><code>iface-check --wait</code> 時間到，檢查程式還沒答</h3>
-<div class="tbl"><table>
-<thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
-<tbody>
-<tr><td>甲</td><td>照舊：殺掉，算不合（返回碼 1）</td><td>不用改</td><td>對方只是卡住或不在，卻被說成「長得不對」；跟 iface-check 自己的規則 3（等不到回 2）不一致</td></tr>
-<tr class="rec"><td>乙<span class="tag">推薦</span></td><td>殺掉，算判不了（返回碼 2、<code>error: … timed out</code>）</td><td>跟規則 3、iface-test 一致</td><td>改兩個測項；靠「逾時＝返回碼 1」的會變 2（兩者都非 0）</td></tr>
-</tbody></table></div>
-<p class="why"><b>為什麼推薦乙：</b>卡住多半是對方不在或太忙，不是長得不對。</p>
-</article>
-
-<article class="card" id="q5">
-<h3><span class="qid">第 5 題</span>「誰是什麼」的程式走哪些地方</h3>
-<div class="tbl"><table>
-<thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
-<tbody>
-<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>只照 kernel 的名單往下</td><td>每一隻都有依據（位置），狀態現成（<code>ls -l</code>）</td><td>沒掛在任何 kernel 底下的東西看不到</td></tr>
-<tr><td>乙</td><td>整棵檔案樹都走</td><td>找得到散落的原始碼夾、工具</td><td>慢；大多數檔只能看樣子猜、不能叫；要處理連結繞圈</td></tr>
-</tbody></table></div>
-<p class="why"><b>為什麼推薦甲：</b>全景頁要的是「現在這棵樹裡有誰」，kernel 的名單就是答案。</p>
-</article>
+        被kernel exec起的（有AOS_PROC_SELF）照v0.1.0，起成一隻。</pre>
 
 <h2>細節（需要時再展開）</h2>
 
 <details>
-<summary>不問，AI 取的（做了會報）</summary>
+<summary>AI 取的與 AI 的讀法（擬稿的 19 點＋這次新加的）</summary>
 <ul>
-<li>唯讀的定義三句；對方為了回答而執行程式、動它自己的雜檔，不算改。</li>
-<li>檢查程式對 target 每個呼叫上限 2 秒；逾時、沒收尾（125）、連不上都答判不了。</li>
-<li>沒 <code>.sock</code>（或 <code>.in/.out</code>）或連不上＝沒在跑，不叫；<code>X/state</code> 的內容不拿來判活不活（乾淨停下寫的是 stopping，被 kill -9 的停在 running）。</li>
-<li>iface-check 起檢查程式前拿掉 <code>AOS_PROC_SELF</code>、<code>AOS_AGENT_SELF</code>，<code>AOS_KERNEL</code>、<code>AOS_HOME</code> 留著。原因：檢查程式不帶 argv 碰到原始碼夾時，會在別人的本體上變成一隻 agent。現有的介面檔、程式都沒用到這兩個變數。</li>
-<li><code>--run</code> 不加級：<code>--run=no</code>＝零呼叫，預設＝照第 6 條。iface-check 分不出檢查程式叫的是不是唯讀，多一級只是守不住的名字。</li>
-<li>eca 現在沒有唯讀呼叫：<code>peek</code> 會往畫面送字、<code>watch</code> 會等。等 eca 自己開新版再標。</li>
-<li>指名拿 tooldef 介面量一支單獨的可執行檔，就算說它是工具，照叫 <code>X tooldef</code>。這是照 <code>tools add</code> 現有的做法；proc、kernel、agent 都有樣子可看，不開這個口。</li>
-<li><code>tools ls</code>／<code>tools get</code> 列唯讀但註明可能慢；<code>agent</code> 介面檔不叫它。</li>
-<li>多一份介面檔 <code>agent-src</code>：原始碼與執行中的本體是兩份規範，一份介面檔答兩種，分不出是哪一種。不要就併回 <code>agent</code>。</li>
-<li>kernel 根基不必是 proc（原型就不是）：<code>proc</code> 介面對它答不合，<code>iface-who</code> 只寫 <code>kernel</code>。</li>
-<li>程式名 <code>iface-who</code>、<code>aos_call.py</code>；輸出三欄、<code>?</code>、<code>layout</code> 的寫法。</li>
-<li>layout-check：頂層的連結照檔看；白名單補 <code>status</code>、<code>ctl</code>、<code>cwd</code>（呼叫格式 v0.0.10 第 9 條已經允許）；暫存檔不放頂層。</li>
-<li>版號：proc v0.1.5、kernel v0.1.8、原始碼 v0.1.6、呼叫格式 v0.0.12、介面通用規範 v0.2。執行中的本體不另開，它是 proc，照 proc v0.1.5。</li>
+<li>規範名沿用你說的「介面檢查程式規範」；根基代號 C 是調度者取的；領域名 <code>iface</code>，只保證 <code>C iface &lt;子指令&gt;</code>。</li>
+<li>只收絕對路徑；用「以 <code>/</code> 開頭」分物件與種類名。叫法不對也答 <code>error:</code>、回 2；C 的第一行不留空。C 不必是 proc。</li>
+<li>env 那句放硬規定（寫不進規則；漏給介面那邊的程式，它不帶 argv 碰原始碼夾時會在 C 的本體上變成一隻 agent）。</li>
+<li>連不上、沒收尾（125）跟等太久同一類，都答判不了。</li>
+<li><code>rules</code> 的三欄、規則名的用字、不能叫 <code>check</code>、<code>rules</code>、<code>timeout</code>。<code>add</code>、<code>rm</code> 成功不印東西、馬上算數、停了再起照舊留著、能叫 C 的都能改、撞名算失敗。</li>
+<li><code>readonly</code> 一條＝整串 argv、一欄、逐字比（跟當面的例子「領域 TAB 指令」兩欄差一點：proc、tooldef 的呼叫前面沒有領域那個字）；帶會變參數的、不帶 argv 的寫不進來。</li>
+<li><code>kind</code> 一行「名字 TAB 怎麼認 TAB 呼叫…」；這版沒有 <code>add</code>、<code>rm</code>；列了、<code>readonly</code> 沒有就不做，少了它判不出來答判不了。「只看檔」包括看在不在、是哪種檔、列夾、讀可讀檔。不收 <code>-j</code>。</li>
+<li>版號切法 v0.1.0／v0.1.1／v0.1.2；依的版號改成呼叫格式 v0.0.12、介面通用規範 v0.2（對過：讀 meta、<code>"callable"</code> 只看不叫都不對 target 做呼叫；<code>C/iface/</code> 跟 iface 領域的 meta 是兩份東西）。</li>
+<li><b>timeout（AI 的讀法）</b>：整次合計；<code>C iface timeout [S]</code>。<b>AI 取的</b>：<code>-t</code> 不改預設值；S 大於 0、可以有小數；改了就留著。</li>
+<li>配套三小版：版號 proc v0.1.5、kernel v0.1.9、原始碼 v0.1.6（各系列下一個空號）；多補的半句（沒做的可選項、沒給子指令、被 kernel exec 起的照舊）。</li>
+<li>出廠那支的規則內容（<code>agent-src</code> 這個種類、<code>readonly</code> 預設不放 <code>agent tools ls</code>、英文句子）只當參考，不進條文。</li>
+</ul>
+<p class="src">全文：UA「AI 自己加的或改的」最後一項；<code>proto8/thinking/2026-12/07/檢查時呼叫調查-1207/07-第173到174段定案.md</code> 第四節。</p>
+</details>
+
+<details>
+<summary>其他草擬因此對不上的</summary>
+<ul>
+<li><b>依格式自動配</b>：擬稿綁 <code>iface-check</code> 的 <code>--format</code> 旗標、表放 <code>$AOS_HOME/iface/format/</code>、例外寫在 <code>.aosm</code> 的 <code>"format"</code>。你第 176 段選乙：整份改成想法草稿。以後要做時改成 C 的第三種規則 <code>format</code>、例外寫進 iface 領域的 meta，是調度者的想法、你沒選。</li>
+<li><b>eca</b>：擬稿第 107 行「唯讀的（檢查時可以叫）」——現在哪些唯讀是 C 自己的 <code>readonly</code>，各領域不必標；擬稿依盟約、給 CLI <code>AOS_KERNEL</code> 那幾句跟盟約一起變成想法草稿／規範不管。</li>
+<li><b>安裝</b>：C 放哪、別人怎麼找到它還沒定；六份介面檔、<code>iface/format/</code> 都不做了。</li>
+<li><b>用量與 compact</b>：<code>X agent tokens</code> 只印，是出廠 <code>readonly</code> 的候選；compact 用的是 agent 自己的 <code>agent ctl pause</code>，不衝突。</li>
+<li><b>mail</b>：<code>mail show</code> 會改「看過沒」，出廠 <code>readonly</code> 不放它（mail 05 已寫）。</li>
+<li><b>使用者專區</b>：<code>user ls</code> 會順便重送、<code>user show</code> 會改 new→seen，不能列成 readonly。</li>
 </ul>
 </details>
 
 <details>
-<summary>I11 的六份介面檔：看什麼、叫什麼</summary>
-<p>都放 <code>$AOS_HOME/iface/</code>，都是規則 1 的可執行檔（<code>A &lt;target&gt;</code>）。合就印 <code>ok</code>；不合就一行一個 <code>路徑: 原因</code>；沒在跑、逾時、叫不到印 <code>error: …</code>。</p>
-<div class="tbl"><table>
-<thead><tr><th>介面檔</th><th>先看</th><th>再叫（都是唯讀）</th><th>不叫</th></tr></thead>
-<tbody>
-<tr><td><code>proc</code></td><td><code>X/state</code> 可讀，或 X 叫得動</td><td><code>X state</code>；有 <code>X/log</code> 才叫 <code>X log</code></td><td>ctl、cwd set</td></tr>
-<tr><td><code>kernel</code></td><td>有 <code>X/kernel/</code>，或已知是 proc</td><td><code>X kernel ls</code>、<code>ls -l</code>；每個 id 的 <code>X/kernel/procs/&lt;id&gt;</code> 在不在</td><td>exec、add、kill、rm、start、sleep、wake</td></tr>
-<tr><td><code>agent</code></td><td>先過 <code>proc</code></td><td><code>X agent status</code>、<code>llm</code>、<code>system</code>、<code>hook ls</code></td><td>say、ask、listen、emit、set／add／rm、tools ls</td></tr>
-<tr><td><code>agent-src</code>（AI 加的）</td><td><code>S/agent/</code> 或在 <code>$AOS_HOME/src/</code> 底下；沒有 <code>.sock</code>、<code>state</code></td><td><code>S agent llm</code>、<code>system</code>、<code>hook ls</code></td><td><code>S agent ask</code>、不帶 argv</td></tr>
-<tr><td><code>eca</code></td><td>先過 <code>agent</code>，再看 <code>X/eca/</code></td><td>一個都不叫（合時多印一行提醒）</td><td>open、close、watch、peek</td></tr>
-<tr><td><code>tooldef</code></td><td>資料夾讀 <code>X/tooldef.json</code>；檔案要有 x</td><td>檔案才叫 <code>X tooldef</code>；查 name、description、inputSchema</td><td>工具本身</td></tr>
-</tbody></table></div>
-<p><code>iface-who</code> 依序跑 proc → kernel → agent → eca，前一個不合，後面的就不叫；另外每一隻跑 layout-check。都量得出回 0，有判不了的回 2。舊的 <code>iface/tool</code>、<code>tools</code>（12-06）在寫 <code>tooldef</code> 時一起退場。</p>
-</details>
-
-<details>
-<summary>邊緣狀況（AI 定的結論）</summary>
+<summary>程式要改哪裡（只列、沒動）</summary>
 <ul>
-<li>活著但卡住的 proc（連得上、不回）：靠 2 秒上限，答判不了。</li>
-<li>檢查程式自己又叫 <code>iface-check</code>：照舊不擋，每層都有上限；第 6 條對內層一樣成立。</li>
-<li><code>kernel procs &lt;id&gt; state</code> 轉給停掉的 proc：會照呼叫格式第 4 條印出舊檔。<code>kernel</code> 介面檔不走這條路，直接看夾和 <code>ls -l</code>。</li>
-<li>檢查程式是某隻 agent 的工具，env 帶著 <code>AOS_AGENT_SELF</code>：經 iface-check 的會被拿掉；直接叫介面檔的人自己負責。</li>
-<li><code>.aosm</code> 的 <code>"lookup": "deep"</code>：呼叫照呼叫格式走，不影響第 6 條。</li>
+<li><code>proto9/py/iface-check</code>：收 <code>iface check [-t S]</code>、<code>rules</code>、<code>readonly ls|add|rm</code>、<code>kind ls</code>、<code>timeout [S]</code>；<code>--wait</code>（預設 5 秒、每一步）改成合計 3 秒、可存；逾時從不合（1）改成判不了（2）；起介面那邊的程式前拿掉 <code>AOS_PROC_SELF</code>、<code>AOS_AGENT_SELF</code>；六個種類的認法；它要從單一個檔改成資料夾＋<code>.exec</code> 才有 <code>C/iface/</code> 可存。</li>
+<li>照呼叫格式叫一次的小程式庫（拆收尾、合計上限、連不上回報）。</li>
+<li>測試：規則的增刪查、<code>timeout</code>、合計逾時、六個種類、<code>readonly rm</code> 之後判不了、env 拿掉了。</li>
+<li><code>proto9/spec/iface.md</code>：幾處加一句指到這份規範；§6 寫明 <code>iface-check</code> 是一支實作、逾時改判不了（這次不改）。</li>
+<li>原型 <code>agent-1207</code>：配套三小版已經這樣做（核對 kernel 沒給子指令）；另外執行中的本體 v0.1.21 要 agent 拒收 <code>X ctl pause</code>（見<a href="compound-pact.html">盟約頁</a>）。</li>
 </ul>
 </details>
 
 <details>
-<summary>程式要改哪裡（只估、沒動）</summary>
-<div class="tbl"><table>
-<thead><tr><th>檔</th><th>動什麼</th><th>約幾行</th></tr></thead>
-<tbody>
-<tr><td><code>proto9/py/iface-check</code></td><td>起檢查程式前拿掉兩個 env；逾時改判不了（第 4 題乙才做）</td><td>10</td></tr>
-<tr><td><code>proto9/py/tests/iface-check.sh</code></td><td>逾時兩項改期望；加一項看 env</td><td>10</td></tr>
-<tr><td>新 <code>proto9/py/aos_call.py</code></td><td>照呼叫格式叫一次：自己執行／<code>.sock</code>／<code>.in/.out</code>、拆收尾、上限 2 秒、連不上回「沒在跑」；從原型 <code>aoslib.py</code> 搬</td><td>60</td></tr>
-<tr><td>新 <code>proto9/iface/</code> 六份介面檔</td><td>先看檔再叫</td><td>約 230</td></tr>
-<tr><td>新 <code>proto9/py/iface-who</code></td><td>照名單往下、印三欄</td><td>70</td></tr>
-<tr><td><code>layout-check</code></td><td>從原型搬進 <code>proto9/py/</code>；白名單加三個名字</td><td>39 搬＋8 改</td></tr>
-<tr><td>測試</td><td>用原型的 kernel、agent 起一棵小樹量；停掉一隻、kill -9 一隻再量；拿普通程式量、確認沒被執行</td><td>約 30 項</td></tr>
-</tbody></table></div>
-</details>
-
-<details>
-<summary>證據不足</summary>
-<ul>
-<li>你對這題只說過第 42、122 段兩句。「先看檔才叫」「逾時算判不了」「第六份 agent-src」「iface-who」都是 AI 推的。</li>
-<li>eca 沒有實作（原型沒有），eca 那幾行全照規範文字推。</li>
-<li>殘留 sock 會立刻被拒，只用 Python 試過一次；原型 kill -9 之後的真實情形沒跑。</li>
-<li>業界那份全憑記憶，沒有上網查，只用了大方向。</li>
-<li>比佈局常用詞（A5）那條還在擬，它要是也開介面規範新版，兩條的版號與條號要一起排。</li>
-</ul>
+<summary>答題前：原草擬（改介面通用規範 v0.2 加第 6 條）與它的 5 題，已不走</summary>
+<p>原草擬要在介面通用規範開 v0.2、加第 6 條「判斷時對 target 只准唯讀呼叫」，附一張現有唯讀呼叫的表、I11 的六份介面檔與 <code>iface-who</code>。你第 165～167 段換了方向：不改介面通用規範、不綁 iface-check，另開這份規範。原草擬的 5 題（唯讀表寫哪、什麼時候可以叫、要改東西才判得出來、逾時、iface-who 走哪）不問了：第 1 題變成 C 的 <code>readonly</code>；第 2 題變成 <code>kind</code> 的認法＋配套三小版；第 3、4 題寫死在 v0.1.0（測試不算檢查、等太久算判不了）；第 5 題跟著 <code>iface-who</code> 留給實作。v0.2 這個號後來給了比佈局常用詞。</p>
+<p class="src">原文：<code>proto8/thinking/2026-12/07/檢查時呼叫調查-1207/</code> 的 03、04 與 git 歷史 <code>a4969257b</code> 的 README；去留對照在 06 第五節。</p>
 </details>
 
 <details>
 <summary>來源與原話</summary>
 <ul class="src">
-<li>第 42 段（A4：甲〔推薦〕檢查時只准問描述的唯讀呼叫；乙不規定。同段另有 C1）：「甲。a4用乙，後續再來做另一個版本的規範」</li>
-<li>A4 原本的甲（題單篩-1207）：「只准問描述的呼叫（tooldef、state／status、src、原始碼 v0.1.2 那幾個唯讀的），不准 ctl、say／ask、kernel exec；真的起起來試的另叫測試」</li>
-<li>第 122 段：「before_shell 事件、llm kernel 規範、檢查時准做哪些呼叫、複合領域盟約、比佈局常用詞、依格式自動配檢查程式 &lt;- 逐一派正規流程去擬，擬好一個就弄一個html」</li>
-<li>第 103～104 段：子領域要包好、檢查程式叫 layout-check；搬移 I11：<code>$AOS_HOME/iface/{proc,kernel,agent,eca,tooldef}</code>＋<code>iface-check</code>，卡在這題。</li>
-<li>現行條文：<code>proto9/spec/iface.md</code> §3 第 4 條（不規定）、§4.5 第 5 條、§6；<code>proto9/user-advice/20261207-aos呼叫格式.md</code> 呼叫格式 v0.0.8～v0.0.11、kernel、proc、原始碼 v0.1.2（「唯讀查」）、執行中的本體、eca、tooldef、安裝佈局。</li>
-<li>調查全文：<code>proto8/thinking/2026-12/07/檢查時呼叫調查-1207/</code>（README、01 蒐集三份、02 匯總、03 fable 方案、04 細化）。</li>
+<li>第 42 段（A4）：「甲。a4用乙，後續再來做另一個版本的規範」</li>
+<li>第 165 段：「這個檢查程式有符合通用函數呼叫規範嗎？我希望有。然後這個iface-check是一個程式實作，我是想要先定規範啦，畢竟實作這塊推陳出新很快，不如就先定規範就好，確保不論啥版本的實作都能用一套方式去使用。好比這個界面檢查程式規範，我會覺得，他第一版規範就會說，他要維護一張表，表的實作無所謂，重點在於我們能從外面透過一些方式看到，對他而言，哪些指令算唯讀、面對哪些物件或領域他會做啥，這些。」</li>
+<li>第 166 段：「都按推薦。然後我這邊補充，不是要直接露出表，而是要能夠透過一套類似增刪查改的方式，確定某些規則的具體狀況。比如對於唯讀這塊規則，能夠用readonly ls的方式列出...舉個例子」</li>
+<li>第 167 段：「都按推薦」</li>
+<li>第 173 段：「都按推薦，rules留著。然後關於timeout這塊我希望可以設置，預設3秒。」</li>
+<li>第 174 段（timeout 兩個邊緣這段沒回；「timeout的時間差」說的是盟約的停的時間差）：「agent ctl pause和proc ctl pause是不同的東西，不要混爲一談。timeout的時間差確實是問題，，幫我開fable想想複合領域盟約能不能規定這塊。…」</li>
+<li>調查全文：<code>proto8/thinking/2026-12/07/檢查時呼叫調查-1207/</code>（README、01～04、06 重擬、07 定案）；條文在 <code>proto9/user-advice/20261207-aos呼叫格式.md</code>。</li>
 </ul>
 </details>
 
 <footer>
-<p>aos・proto9 規範草擬 12-07・檢查時准做哪些呼叫（第三條）。全部是推薦與【擬】。<a href="index.html">回草擬一覽</a></p>
+<p>aos・proto9 規範草擬 12-07・介面檢查程式規範（第三條）。已定（第 173 段）。<a href="index.html">回草擬一覽</a></p>
 </footer>
 </main>
 </body>

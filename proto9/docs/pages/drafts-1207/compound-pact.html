@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<!-- 12-07 規範草擬：複合領域的盟約（擬）——結論、圖、擬稿、方案比較、6 題拍板；自包含、不連外網。來源：proto8/thinking/2026-12/07/複合領域盟約調查-1207/ -->
+<!-- 12-07 規範草擬：複合領域的盟約（想法草稿、未定：第 174 段「先寫一份idea草稿就好，不急着定」；他定了兩件：兩個 pause 是不同的東西〔執行中的本體 v0.1.21〕、AOS_KERNEL 規範不管）——定位、結論、圖、擬稿、方案比較、6 題（不問了）；自包含、不連外網。來源：proto8/thinking/2026-12/07/複合領域盟約調查-1207/ -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>複合領域的盟約（擬）・12-07</title>
+<title>複合領域的盟約（想法草稿）・12-07</title>
 <style>
 :root{color-scheme:light dark;
   --bg:#f3f7fb;--card:#ffffff;--card2:#e9f2fa;--ink:#0a2540;--muted:#46607c;
@@ -78,12 +78,24 @@ svg .ln-muted{stroke:var(--gray);stroke-width:1.4;fill:none;stroke-dasharray:4 4
 svg .ah{fill:var(--ink)}
 svg .ah-sky{fill:var(--sky)}
 svg .ah-pink{fill:var(--pink)}
+.muted{color:var(--muted)}
 </style>
 </head>
 <body>
 <main>
 <p class="sub">aos・proto9 規範草擬・2026-12-07・複合領域的盟約</p>
-<h1>複合領域的盟約<span class="tag draft">擬</span></h1>
+<h1>複合領域的盟約<span class="tag draft">想法草稿、未定</span></h1>
+<section class="card" style="border-left:6px solid var(--pink)">
+<h2 style="margin-top:0">定位：想法草稿，不急著定（第 174、175 段）</h2>
+<p>你第 174 段：「…老實說，複合領域盟約這東西我只是一個初步構想，目前還沒遇到一個真的需要這個的狀況，我是覺得先寫一份idea草稿就好，不急着定。」所以這頁整份是<b>想法草稿</b>，不進條文；下面的結論、圖、擬稿、方案比較都留著當想法，6 題不問了。</p>
+<p>你定了的兩件，已經落地：</p>
+<ol>
+<li><b>兩個 pause 是不同的東西</b>：「agent ctl pause和proc ctl pause是不同的東西，不要混爲一談。」第 175 段「1按推薦」：agent 這版不做 proc 的 <code>X ctl pause</code>／<code>X ctl resume</code>，叫了回 2（叫法不對）、不做事；要停住 agent 的那一輪照舊用 <code>X agent ctl pause</code>。條文：<b>執行中的本體 v0.1.21</b>（已寫進 user-advice）。<code>X/state</code> 不因 <code>agent ctl pause</code> 改，是 AI 的讀法。所以擬稿裡<b>盟約一 b、c 與 proc v0.1.5【擬】不成立</b>（下面標了作廢）；原型把兩個 pause 做成同一件事，要改成 agent 拒收 <code>X ctl pause</code>。</li>
+<li><b><code>AOS_KERNEL</code> 規範不管</b>：第 175 段「2.這邊，我們沒有規定要不要給AOS_KERNEL吧，這個我們就不管了」——agent 叫工具、hook、llm 時給不給、給誰都不寫。<b>盟約一 e 不成立</b>。</li>
+</ol>
+<p class="muted">第 5 題（停的時間差，洞 92）：你說「timeout的時間差確實是問題，，幫我開fable想想複合領域盟約能不能規定這塊」，另有 fable 在想，見同夾 06（<code>proto8/thinking/2026-12/07/複合領域盟約調查-1207/</code>）。第 2、3 題（誰贏、怎麼宣告）不問了，留在草稿。詳細看同夾的 <code>05-第174到175段定位.md</code>。</p>
+</section>
+<p class="muted" style="margin-top:20px">（以下是答題前的草擬，留著當想法。）</p>
 <p class="lead">你在第 60 段說「後續有需要再去出一版新規範，用於這種複合領域的盟約」。這頁是照正規流程擬出來的版本：先給結論和圖，再給條文擬稿，最後 6 題請你拍板。全部是推薦，沒有一條已定；規範檔與原型都沒動。</p>
 
 <section class="card concl">
@@ -96,7 +108,7 @@ svg .ah-pink{fill:var(--pink)}
 <li><b>第一份具體盟約「跑著的 agent」</b>：寫明各件事歸誰、狀態對照、停的順序（合計最多 4 秒）；給工具的 <code>AOS_KERNEL</code> 是 agent 自己。</li>
 <li><b>改動量</b>：盟約規範約 45 行，proc、kernel、執行中的本體各補一小版；呼叫格式、原始碼、tooldef、eca 不動。原型程式約 35 行。</li>
 </ol>
-<p style="margin:0"><b>拍板題 6 題</b>：<a href="#q1">寫在哪</a>（甲：新規範）、<a href="#q2">誰贏</a>（甲：被疊的）、<a href="#q3">怎麼宣告</a>（甲：看領域夾）、<a href="#q4">pause 與 X/state</a>（甲：同一件事，<b>請你親自定</b>）、<a href="#q5">停的時間</a>（甲：3 秒）、<a href="#q6">工具的 AOS_KERNEL</a>（甲：agent 自己）。</p>
+<p style="margin:0"><b>拍板題 6 題（不問了，見上面的定位）</b>：<a href="#q1">寫在哪</a>（甲：新規範）、<a href="#q2">誰贏</a>（甲：被疊的）、<a href="#q3">怎麼宣告</a>（甲：看領域夾）、<a href="#q4">pause 與 X/state</a>（甲：同一件事，<b>請你親自定</b>）、<a href="#q5">停的時間</a>（甲：3 秒）、<a href="#q6">工具的 AOS_KERNEL</a>（甲：agent 自己）。</p>
 </section>
 
 <h2>圖一：一個根基，三份規範各住哪</h2>
@@ -295,18 +307,22 @@ svg .ah-pink{fill:var(--pink)}
             它起的proc：它的kernel領域（X/kernel/procs/）。timer proc是agent自身的一部分，不在裡面。
         b.pause、resume：X ctl pause、X ctl resume（proc v0.1.2）與 X agent ctl pause、resume（agent v0.1.1）是同一件事：兩個名字、一份狀態，叫哪個都一樣。
             X ctl pause 也收 -t S、逾時回3（agent加的，第1條）。
+            【作廢：第174段「不同的東西」；agent不做X ctl pause，見執行中的本體v0.1.21】
             只停住agent自己的那一輪；它起的proc、timer照跑（第8條）。
         c.狀態對照（agent status第一行 → X/state第一行）：idle、busy → running；paused → paused；stopping → stopping。
             先寫agent status、再寫X/state（第5條）。管它的kernel的名冊：這幾個都是running；行程沒了才是stopped或sleeping。
+            【作廢：同b；X/state不因agent ctl pause改】
         d.停的順序（合起來最多4秒）：
             (1)不收新的呼叫；還在等的listen回 agent stopped（v0.1.12）；回完手上的。
             (2)跟(1)同時：先停timer proc，再收它起的proc（照kernel v0.1.8，最多3秒）。
             (3)正在跑的notify hook最多再等1秒；排著還沒跑的不跑了。
         e.env：叫工具時給 AOS_AGENT_SELF 與 AOS_KERNEL，兩個都是它自己的根基；工具用 $AOS_KERNEL kernel exec 起的，掛在它底下、跟它一起停。
+            【作廢：第175段「這個我們就不管了」，規範不管】
             hook、llm不給AOS_KERNEL（hook用事件JSON的 "agent"）。
         f.錯誤說明開頭是 kernel &lt;根基&gt;: 的，是這個根基的kernel領域出的錯，不是agent領域的。
 
 aos proc規範v0.1.5（依呼叫格式v0.0.11、盟約規範v0.1.0）【擬】：
+    【作廢：第1、2條都靠「兩個pause是同一件事」；proc v0.1.5這個號已給了「不認得的呼叫不做事」】
     1.X/state 第一行這三個詞有固定的意思：running（在跑）、paused（ctl pause停住了，行程還在）、stopping（ctl stop之後在收尾）。要說這三個意思就用這三個詞；別的詞照舊可以用（例如idle），意思由它自己的規範說。
         有做ctl pause的proc，停住時寫paused，resume後寫回停住前的。
         行程沒了之後X/state停在最後寫的，不保證；在不在跑問管它的kernel。
@@ -354,7 +370,7 @@ $ aoscall K kernel kill 3     # A 回完手上的、同時讓 B 睡（最多 3 �
 </tbody></table></div>
 <p>次佳：第 1 題丙＋第 4 題乙（你覺得總則太早、或「各管各的」連效果也要分開時）。只開 kernel v0.1.8（3 秒）與執行中的本體一小版（停的順序、<code>AOS_KERNEL</code>、「看 paused 去 <code>X agent status</code>」），約 10 行。</p>
 
-<h2>拍板題（6 題）</h2>
+<h2>拍板題（6 題；不問了，整份是想法草稿）</h2>
 <p>在終端跟 eca-aos 說「盟約第 1 題 甲」這樣就好，可以一次說好幾題。沒意見的題可以說「照推薦」。</p>
 
 <article class="card" id="q1">
@@ -395,6 +411,7 @@ $ aoscall K kernel kill 3     # A 回完手上的、同時讓 B 睡（最多 3 �
 
 <article class="card" id="q4">
 <h3><span class="qid">第 4 題</span>跑著的 agent 上，<code>X ctl pause</code> 與 <code>X agent ctl pause</code> 是不是同一件事；<code>X/state</code> 要不要看得到 paused</h3>
+<p class="why"><b>你的答案（第 174、175 段）</b>：乙這邊——「agent ctl pause和proc ctl pause是不同的東西，不要混爲一談。」agent 不收 <code>X ctl pause</code>（回 2），見執行中的本體 v0.1.21。</p>
 <div class="tbl"><table>
 <thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
 <tbody>
@@ -408,6 +425,7 @@ $ aoscall K kernel kill 3     # A 回完手上的、同時讓 B 睡（最多 3 �
 
 <article class="card" id="q5">
 <h3><span class="qid">第 5 題</span>也是 kernel 的 agent 被上層收掉時，怎麼在 5 秒內停完（洞 92）</h3>
+<p class="why"><b>還在想</b>：第 174 段「timeout的時間差確實是問題，，幫我開fable想想複合領域盟約能不能規定這塊」，另見同夾 06。</p>
 <div class="tbl"><table>
 <thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
 <tbody>
@@ -420,6 +438,7 @@ $ aoscall K kernel kill 3     # A 回完手上的、同時讓 B 睡（最多 3 �
 
 <article class="card" id="q6">
 <h3><span class="qid">第 6 題</span>agent 叫工具時，env 的 <code>AOS_KERNEL</code> 給誰（UA「先放著的」那題）</h3>
+<p class="why"><b>你的答案（第 175 段）</b>：「我們沒有規定要不要給AOS_KERNEL吧，這個我們就不管了」——規範不管，不是甲乙丙任何一個。</p>
 <div class="tbl"><table>
 <thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
 <tbody>
@@ -508,7 +527,7 @@ $ aoscall K kernel kill 3     # A 回完手上的、同時讓 B 睡（最多 3 �
 </details>
 
 <footer>
-<p>aos・proto9 規範草擬 12-07・複合領域的盟約。全部是推薦與【擬】。<a href="index.html">回草擬一覽</a></p>
+<p>aos・proto9 規範草擬 12-07・複合領域的盟約。想法草稿、未定（第 174 段）；兩個 pause 不同（執行中的本體 v0.1.21）、<code>AOS_KERNEL</code> 規範不管（第 175 段）。<a href="index.html">回草擬一覽</a></p>
 </footer>
 </main>
 </body>

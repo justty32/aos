@@ -358,7 +358,7 @@
       topic: 'timer',
       page: 'timer.html',
       readme: R + 'timer調查-1207/README.md',
-      intro: '使用者第 163、164 段已答完，條文已寫進 user-advice：新開 agent規範v0.1.0・timer，agent 跟著開執行中的本體 v0.1.19。5 題都標了已答，都照推薦；第 2 題多一個選項（`--missed skip` 錯過了不補），備註裡寫清楚了。`before_timer_exec`、kernel 的 timer 這版不做，記成以後的。寫條文時碰到的 2 題（skip 管不管只叫一次的、返回碼 3 算不算失敗）還沒問，在頁上「要你決定的」。',
+      intro: '使用者第 163、164 段已答完，條文已寫進 user-advice：新開 agent規範v0.1.0・timer，agent 跟著開執行中的本體 v0.1.19。5 題都標了已答，都照推薦；第 2 題多一個選項（`--missed skip` 錯過了不補），備註裡寫清楚了。`before_timer_exec`、kernel 的 timer 這版不做，記成以後的。寫條文時碰到的 2 題（skip 管不管只叫一次的、返回碼 3 算不算失敗）第 171 段「都按推薦」：都照現在寫，條文不改。',
       questions: [
         {
           id: 'timer/Q1', title: '到點能叫什麼',
@@ -382,7 +382,7 @@
           ],
           recommend: '甲', note: '乙那種「起來就跑」，以後用 started 事件（B5）掛 hook 就有。',
           preset: { answer: '甲', why: '第 164 段：「這四題都按推薦。不過2.錯過了要不要補，我希望能有選項。」',
-            note: '照推薦，再加一個選項：`timer add --missed once|skip`，不給就是 once（補一次、錯過幾次都一次、回到原本的格子），skip 不補、照格子排下一個；ls 多一欄看得出是哪一種。選項掛在每一個 timer、add 時給、兩個值是調度者的讀法；旗標名 AI 取的。只叫一次的不看 `--missed`、照補一次（照「不補」那個選項的字面），還沒問。寫進 timer v0.1.0 第 2、3、5 條。' }
+            note: '照推薦，再加一個選項：`timer add --missed once|skip`，不給就是 once（補一次、錯過幾次都一次、回到原本的格子），skip 不補、照格子排下一個；ls 多一欄看得出是哪一種。選項掛在每一個 timer、add 時給、兩個值是調度者的讀法；旗標名 AI 取的。只叫一次的不看 `--missed`、照補一次（照「不補」那個選項的字面）；第 171 段「都按推薦」：照這樣。寫進 timer v0.1.0 第 2、3、5 條。' }
         },
         {
           id: 'timer/Q3', title: 'timer proc 對外算什麼',
@@ -417,7 +417,7 @@
           ],
           recommend: '乙', note: '只叫一次的叫完就不在名單上，不發事件就沒人知道它失敗了。',
           preset: { answer: '乙', why: '第 164 段：「這四題都按推薦。」',
-            note: '不重試；記下上次返回碼、log 一行（照 proc v0.1.4，行首 `timer:`），再用 emit 發 `timer_failed`。返回碼 3 也算失敗（擬稿字面），還沒問。寫進 timer v0.1.0 第 3、6、7 條。' }
+            note: '不重試；記下上次返回碼、log 一行（照 proc v0.1.4，行首 `timer:`），再用 emit 發 `timer_failed`。返回碼 3 也算失敗（擬稿字面）；第 171 段「都按推薦」：照這樣。寫進 timer v0.1.0 第 3、6、7 條。' }
         }
       ]
     },
@@ -426,6 +426,7 @@
       topic: '檢查時呼叫',
       page: 'check-calls.html',
       readme: R + '檢查時呼叫調查-1207/README.md',
+      intro: '第 165～167 段換了方向：不改介面通用規範、不綁 iface-check，另開「介面檢查程式規範」；第 173 段答完，條文已寫進 user-advice（介面檢查程式規範 v0.1.0～v0.1.2，配套 proc v0.1.5、kernel v0.1.9、原始碼 v0.1.6）。原草擬的 Q1～Q5 不問了（備註寫了各自落到哪）；N1～N3 是重擬稿的 3 題，當面答過，標已答。timeout 可設、預設 3 秒，整次合計與 `C iface timeout` 子指令是 AI 的讀法。',
       questions: [
         {
           id: '檢查時呼叫/Q1', title: '「哪些呼叫算唯讀」寫在哪',
@@ -435,7 +436,9 @@
             O('乙', '各領域現在就各開一版自己標，介面規範只寫定義。', '一次多六個版號。'),
             O('丙', '不列表，照名字認。', '`S agent ask`、`listen`、`eca watch` 會被算成唯讀。')
           ],
-          recommend: '甲', note: ''
+          recommend: '甲', note: '',
+          preset: { answer: "跳過", why: "第 165、166 段：「…不是要直接露出表，而是要能夠透過一套類似增刪查改的方式…比如對於唯讀這塊規則，能夠用readonly ls的方式列出」",
+            note: "不問了（方向換了，不是原選項）：哪些唯讀寫在介面檢查程式自己的 `readonly` 規則裡，從外面用 `C iface readonly ls|add|rm` 看與改（介面檢查程式規範 v0.1.1）；不寫在介面通用規範。" }
         },
         {
           id: '檢查時呼叫/Q2', title: '檢查程式什麼時候可以對 target 叫唯讀呼叫',
@@ -444,7 +447,9 @@
             O('甲', '先看檔：位置或樣子說它是那個領域的，或已知是 proc，才叫；看不出來就不叫、答不合。proc、kernel、原始碼各開一小版答應「不認得的呼叫不做事」。', '不會去跑一支不知道是什麼的程式。'),
             O('乙', '都可以叫。', '普通程式會被拿 `state` 這種它不認得的參數執行一次。')
           ],
-          recommend: '甲', note: ''
+          recommend: '甲', note: '',
+          preset: { answer: "跳過", why: "第 166 段「都按推薦」（「先看檔才叫」變成表的內容）；第 173 段「都按推薦」",
+            note: "不問了（方向換了）：「先看檔才叫」變成每支檢查程式自己的 `kind` 認法，寫在 `kind ls` 的「怎麼認」那一欄（v0.1.2）；甲裡的配套三小版照開（N2）：proc v0.1.5、kernel v0.1.9、原始碼 v0.1.6。" }
         },
         {
           id: '檢查時呼叫/Q3', title: '要「會改東西的呼叫」才判得出來時（例如驗 `ctl stop` 真的會停）',
@@ -454,7 +459,9 @@
             O('乙', '准，但做判斷的人要明講（iface-check 多一個旗標）。', 'iface-check 看不到檢查程式叫了什麼，守不住。'),
             O('丙', '介面自己宣告「我要戳」，沒給旗標就判不了。', '要先定宣告寫在哪。')
           ],
-          recommend: '甲', note: ''
+          recommend: '甲', note: '',
+          preset: { answer: "甲", why: "第 166 段：「都按推薦」（「動手的叫測試」留在規範）",
+            note: "寫死在介面檢查程式規範 v0.1.0 第 5 條：要會改東西才判得出來的叫測試，只對自己起的那一隻做；check 不做測試。" }
         },
         {
           id: '檢查時呼叫/Q4', title: '`iface-check --wait` 時間到，檢查程式還沒答',
@@ -463,7 +470,9 @@
             O('甲', '照舊：殺掉、算不合（返回碼 1）。', '卡住會被當成長得不對。'),
             O('乙', '殺掉、算判不了（返回碼 2、`error: … timed out`）。', '跟 iface-check 規則 3、iface-test 一致。')
           ],
-          recommend: '乙', note: '卡住多半是對方不在或太忙，不是長得不對。'
+          recommend: '乙', note: '卡住多半是對方不在或太忙，不是長得不對。',
+          preset: { answer: "乙", why: "第 166 段：「都按推薦」（「等太久算判不了」留在規範）；第 173 段：「然後關於timeout這塊我希望可以設置，預設3秒。」",
+            note: "寫死在 v0.1.0 第 3 條：等太久算判不了（error:、回 2）。時間：一次 check 合計最多 T 秒、T 預設 3 秒；`check -t S` 只管這一次；`C iface timeout [S]` 看與改預設值（第 4 條）。「合計」與 `timeout` 子指令是 AI 的讀法（main 問了沒回，當面說照推薦寫，他沒反對）。" }
         },
         {
           id: '檢查時呼叫/Q5', title: '「誰是什麼」的程式（iface-who）走哪些地方',
@@ -472,7 +481,39 @@
             O('甲', '只照 kernel 的名單往下。', '每一隻都有依據、狀態現成；沒掛在任何 kernel 底下的看不到。'),
             O('乙', '整棵檔案樹都走。', '找得到散落的原始碼夾、工具；慢，大多數檔只能看樣子猜。')
           ],
-          recommend: '甲', note: '名單就是「現在有誰」的答案。'
+          recommend: '甲', note: '名單就是「現在有誰」的答案。',
+          preset: { answer: "跳過", why: "第 166 段：「都按推薦」（iface-who 這版不進規範）",
+            note: "不問了：`iface-who` 是實作，不進規範；要做照舊可以做，走哪些地方到時候再定。" }
+        },
+        {
+          id: '檢查時呼叫/N1', title: '（重擬稿第 1 題）問「它是不是 agent」，怎麼叫',
+          context: '介面檢查程式規範 v0.1.2：檢查程式自己認得的種類列在 `kind ls`。',
+          options: [
+            O('甲', '給種類名：`C iface check agent <target>`；以 `/` 開頭的是物件 A，一律是「拿別人的介面來判」。', '`$AOS_HOME/iface/agent` 這類檔不再必要；一眼分得出自己的（名字）與外來的（路徑）。'),
+            O('乙', '只收路徑：`C iface check $AOS_HOME/iface/agent <target>`，`kind ls` 多一欄對應的介面檔。', '同一支檔換個路徑就變成外來的，要拿路徑去對表。')
+          ],
+          recommend: '甲', note: '短、不靠路徑。',
+          preset: { answer: '甲', why: '第 173 段：「都按推薦，rules留著。」', note: '寫進 v0.1.2 第 2、4 條。' }
+        },
+        {
+          id: '檢查時呼叫/N2', title: '（重擬稿第 2 題）proc、kernel、原始碼各開一小版「不認得的呼叫不做事」',
+          context: '',
+          options: [
+            O('甲', '照開，跟這份分開進、不互等。', '出廠那支可以對已知是 proc 的直接問「你是不是 agent」，沒擺 `X/agent/` 夾的也認得出來；原型已經這樣做。'),
+            O('乙', '不開。', '出廠那支只能靠看檔認。')
+          ],
+          recommend: '甲', note: '',
+          preset: { answer: '甲', why: '第 173 段：「都按推薦」', note: 'proc v0.1.5、kernel v0.1.9、agent 原始碼 v0.1.6（版號是各系列下一個空號，AI 取的）。' }
+        },
+        {
+          id: '檢查時呼叫/N3', title: '（重擬稿第 3 題）介面（A）的入口要不要也收 `.sock`',
+          context: '',
+          options: [
+            O('甲', '這版不放寬：只認可執行檔（A 本身、`A/.iface`、`A/.exec`）。', '活的東西想當介面，要另外放一支可執行的小殼。'),
+            O('乙', '放寬：A 是 sock 或資料夾有 `.sock` 時也當入口，要開介面通用規範新版。', '拿一個活的 kernel 夾當介面，會真的送一個呼叫給它。')
+          ],
+          recommend: '甲', note: '還沒有人需要活的介面。',
+          preset: { answer: '甲', why: '第 173 段：「都按推薦」', note: '寫進 v0.1.0 第 1 條一句：A 的入口照介面通用規範，`.sock`、`.in/.out` 這版不認。' }
         }
       ]
     },
@@ -547,6 +588,7 @@
       topic: '複合領域盟約',
       page: 'compound-pact.html',
       readme: R + '複合領域盟約調查-1207/README.md',
+      intro: '第 174 段：「…複合領域盟約這東西我只是一個初步構想…先寫一份idea草稿就好，不急着定。」整份是想法草稿、不進條文，6 題不問了。他定了的兩件寫在 Q4、Q6 的備註：兩個 pause 是不同的東西（執行中的本體 v0.1.21）；`AOS_KERNEL` 規範不管。Q5 停的時間差另有 fable 在想。',
       questions: [
         {
           id: '複合領域盟約/Q1', title: '盟約寫在哪',
@@ -556,7 +598,9 @@
             O('乙', '寫進呼叫格式 v0.0.12。', '不多一個系列；呼叫格式會多出跟「怎麼叫」無關的條文，各系列的「依」也要推一版。'),
             O('丙', '不寫總則，只補洞。', '約 10 行；下一個複合（eca、使用者專區）來時要再問一次。')
           ],
-          recommend: '甲', note: ''
+          recommend: '甲', note: '',
+          preset: { answer: "跳過", why: "第 174 段：「1.寫多大...老實說，複合領域盟約這東西我只是一個初步構想，目前還沒遇到一個真的需要這個的狀況，我是覺得先寫一份idea草稿就好，不急着定。」",
+            note: "不是原選項：先寫一份想法草稿，不進條文、不開版號。" }
         },
         {
           id: '複合領域盟約/Q2', title: '兩份規範說法不一樣時以誰為準',
@@ -566,7 +610,9 @@
             O('乙', '疊上去的可以蓋掉，寫明蓋哪一條。', '之後看 proc 規範的人要先知道它上面疊了什麼。'),
             O('丙', '一律日期晚的贏。', '要看日期才知道哪條算數。')
           ],
-          recommend: '甲', note: 'agent 想讓出 cwd，是自己開新版讓，不是去改 proc。'
+          recommend: '甲', note: 'agent 想讓出 cwd，是自己開新版讓，不是去改 proc。',
+          preset: { answer: "跳過", why: "第 174 段（整份當想法草稿）",
+            note: "不問了，留在草稿。" }
         },
         {
           id: '複合領域盟約/Q3', title: '一個根基合哪幾份規範，怎麼讓人與程式知道',
@@ -576,7 +622,9 @@
             O('乙', 'proc 多一個可選的 `X specs`，一行一份「規範名 版號」。', '看得到版號；多一個呼叫。'),
             O('丙', '寫在 `.aosm` 的一個鍵裡。', '多一個鍵。')
           ],
-          recommend: '甲', note: '現在沒有程式要讀版號；檢查時呼叫的擬稿也是先看領域夾。'
+          recommend: '甲', note: '現在沒有程式要讀版號；檢查時呼叫的擬稿也是先看領域夾。',
+          preset: { answer: "跳過", why: "第 174 段（整份當想法草稿）",
+            note: "不問了，留在草稿。" }
         },
         {
           id: '複合領域盟約/Q4', title: '跑著的 agent 上，`X ctl pause` 與 `X agent ctl pause` 是不是同一件事；`X/state` 要不要看得到 paused',
@@ -586,7 +634,9 @@
             O('乙', '不是：agent 不收 `X ctl pause`；`X/state` 照舊只有 running／stopping，要看 paused 去 `X agent status`。', '最貼第 59 段字面。'),
             O('丙', '`X/state` 改成多行，每個領域一行（`agent: paused`）。', '讀 state 的程式都要改。')
           ],
-          recommend: '甲', note: ''
+          recommend: '甲', note: '',
+          preset: { answer: "乙", why: "第 174 段：「agent ctl pause和proc ctl pause是不同的東西，不要混爲一談。」第 175 段：「1按推薦」",
+            note: "兩個 pause 是不同的東西：agent 這版不做 proc 的 `X ctl pause`／`X ctl resume`，叫了回 2、不做事（執行中的本體 v0.1.21）；proc v0.1.2 第 1 條不改。`X/state` 不因 `agent ctl pause` 改是 AI 的讀法。原型要改成拒收 `X ctl pause`。" }
         },
         {
           id: '複合領域盟約/Q5', title: '也是 kernel 的 agent 被上層收掉時，怎麼在 5 秒內停完（洞 92）',
@@ -596,7 +646,9 @@
             O('乙', '上層多等，等到它底下都停完。', '要改 kernel v0.1.6 的 5 秒。'),
             O('丙', '期限往下傳，每層自己扣（多一個 env 或 `ctl stop` 的參數）。', '多一個東西要傳。')
           ],
-          recommend: '甲', note: '現在最深是 kernel → agent → 子 agent；proto8 也是「每層自己做、葉先根後」。'
+          recommend: '甲', note: '現在最深是 kernel → agent → 子 agent；proto8 也是「每層自己做、葉先根後」。',
+          preset: { answer: "跳過", why: "第 174 段：「timeout的時間差確實是問題，，幫我開fable想想複合領域盟約能不能規定這塊。」",
+            note: "不問了：另有 fable 在想停的時間差（洞 92），結果見同夾 06；要再問會另出題。" }
         },
         {
           id: '複合領域盟約/Q6', title: 'agent 叫工具時，env 的 `AOS_KERNEL` 給誰（UA「先放著的」那題，也是洞 85）',
@@ -606,7 +658,9 @@
             O('乙', '給它的上層 kernel：工具起的變成它的兄弟。', '它停了那些不停。'),
             O('丙', '都不給，工具一律用 `$AOS_AGENT_SELF kernel exec`。', '工具要多知道一件事。')
           ],
-          recommend: '甲', note: '（before_shell 原第 4 題因第 136～138 段不再問，不再等這題。）'
+          recommend: '甲', note: '（before_shell 原第 4 題因第 136～138 段不再問，不再等這題。）',
+          preset: { answer: "跳過", why: "第 175 段：「2.這邊，我們沒有規定要不要給AOS_KERNEL吧，這個我們就不管了」",
+            note: "不是原選項：規範不管，agent 叫工具、hook、llm 時給不給、給誰都不寫。原型現在給工具的是 agent 自己，照留、不算規定。" }
         }
       ]
     },
@@ -758,7 +812,7 @@
       topic: '依格式自動配',
       page: 'auto-checker.html',
       readme: R + '依格式自動配調查-1207/README.md',
-      intro: '你第 76 段要的：`x.json` 用 JSON Schema 驗、`x.py` 用 py lint 驗之類，iface-check 依格式自動配檢查程式。',
+      intro: '你第 76 段要的：`x.json` 用 JSON Schema 驗、`x.py` 用 py lint 驗之類，iface-check 依格式自動配檢查程式。第 176 段選乙：整份當想法草稿、不進條文，6 題不問了。',
       questions: [
         {
           id: '依格式自動配/Q1', title: '一個文字檔是什麼格式，看什麼',
@@ -768,7 +822,9 @@
             O('乙', '只看副檔名。', '`.aosm` 不加鍵；沒副檔名的配不到；「這個 `.json` 只是範例」只能靠量的人下 `--format=no`。'),
             O('丙', '只看 `.aosm` 寫的。', '舊介面絕對不變；每一格都要自己寫一行才會驗。')
           ],
-          recommend: '甲', note: '甲讓你說的兩個例子直接成立，又留一個地方處理例外。'
+          recommend: '甲', note: '甲讓你說的兩個例子直接成立，又留一個地方處理例外。',
+          preset: { answer: "跳過", why: "第 176 段：「乙」（先當想法草稿，跟盟約一樣）",
+            note: "不問了（整份當想法草稿）。下午的擬稿綁 iface-check、例外寫在 `.aosm`，跟今晚的介面檢查程式規範、介面通用規範 v0.2 對不上；以後要做時改成介面檢查程式的第三種規則 `format`、例外寫進 iface 領域的 meta（調度者的想法，你沒選）。" }
         },
         {
           id: '依格式自動配/Q2', title: '格式對到哪支程式，記在哪',
@@ -778,7 +834,9 @@
             O('乙', '一份 JSON 表（`$AOS_HOME/iface/format.json`）。', '一個檔看全部；要多定一種檔的寫法，程式還是要另外放。'),
             O('丙', '寫死在 iface-check，只有出廠那幾種。', '最省；你說的「之類」加不進去。')
           ],
-          recommend: '甲', note: '跟 12-05 定的 schema-check `format`「值是一個介面名」同一個意思。'
+          recommend: '甲', note: '跟 12-05 定的 schema-check `format`「值是一個介面名」同一個意思。',
+          preset: { answer: "跳過", why: "第 176 段：「乙」（先當想法草稿，跟盟約一樣）",
+            note: "不問了（整份當想法草稿）。下午的擬稿綁 iface-check、例外寫在 `.aosm`，跟今晚的介面檢查程式規範、介面通用規範 v0.2 對不上；以後要做時改成介面檢查程式的第三種規則 `format`、例外寫進 iface 領域的 meta（調度者的想法，你沒選）。" }
         },
         {
           id: '依格式自動配/Q3', title: '介面裡的 `x.json`，內容是什麼',
@@ -788,7 +846,9 @@
             O('乙', '一律當 JSON Schema。', '規則最短；放範例的人會得到「幾乎什麼都合」或「判不了」。'),
             O('丙', '只驗 target 是合法 JSON；要 schema 另寫一支可執行的介面。', '最穩，但沒有你要的 JSON Schema。')
           ],
-          recommend: '甲', note: '甲不會把範例當成規則；12-05 也提過「`.json` 裡有 `$schema` 就當 JSON Schema」。'
+          recommend: '甲', note: '甲不會把範例當成規則；12-05 也提過「`.json` 裡有 `$schema` 就當 JSON Schema」。',
+          preset: { answer: "跳過", why: "第 176 段：「乙」（先當想法草稿，跟盟約一樣）",
+            note: "不問了（整份當想法草稿）。下午的擬稿綁 iface-check、例外寫在 `.aosm`，跟今晚的介面檢查程式規範、介面通用規範 v0.2 對不上；以後要做時改成介面檢查程式的第三種規則 `format`、例外寫進 iface 領域的 meta（調度者的想法，你沒選）。" }
         },
         {
           id: '依格式自動配/Q4', title: '出廠的 `.py` 驗到哪',
@@ -798,7 +858,9 @@
             O('乙', '出廠就用 pyflakes 或 ruff，沒裝的機器答判不了。', '真的是 lint；這台就沒裝，帶 `.py` 的介面都量不了；工具換版答案會變。'),
             O('丙', '出廠不放 `.py`，只放 `json`。', '')
           ],
-          recommend: '甲', note: '出廠的要每台答案一樣，lint 規則留給裝的人選。'
+          recommend: '甲', note: '出廠的要每台答案一樣，lint 規則留給裝的人選。',
+          preset: { answer: "跳過", why: "第 176 段：「乙」（先當想法草稿，跟盟約一樣）",
+            note: "不問了（整份當想法草稿）。下午的擬稿綁 iface-check、例外寫在 `.aosm`，跟今晚的介面檢查程式規範、介面通用規範 v0.2 對不上；以後要做時改成介面檢查程式的第三種規則 `format`、例外寫進 iface 領域的 meta（調度者的想法，你沒選）。" }
         },
         {
           id: '依格式自動配/Q5', title: '預設開不開；跟 `--with` 誰蓋誰',
@@ -808,7 +870,9 @@
             O('乙', '預設關，`--format=yes` 才開。', '絕對不影響舊用法；每次都要記得開。'),
             O('丙', '預設開，`--with` 改成只管表裡沒有的格式。', '一條命令可以混用；`--with=schema-check` 這種現有用法碰到 `.json` 答案會變。')
           ],
-          recommend: '甲', note: '甲不改 `--with` 一個字，又不用每次開。'
+          recommend: '甲', note: '甲不改 `--with` 一個字，又不用每次開。',
+          preset: { answer: "跳過", why: "第 176 段：「乙」（先當想法草稿，跟盟約一樣）",
+            note: "不問了（整份當想法草稿）。下午的擬稿綁 iface-check、例外寫在 `.aosm`，跟今晚的介面檢查程式規範、介面通用規範 v0.2 對不上；以後要做時改成介面檢查程式的第三種規則 `format`、例外寫進 iface 領域的 meta（調度者的想法，你沒選）。" }
         },
         {
           id: '依格式自動配/Q6', title: '該跑的格式程式找不到',
@@ -818,7 +882,9 @@
             O('乙', '全部算過、提醒一行。', '換一台少裝東西的機器，介面悄悄變鬆。'),
             O('丙', '全部判不了，連 `.md`、`.txt` 也是。', '等於每種副檔名都要先有程式，推翻第 76 段。')
           ],
-          recommend: '甲', note: ''
+          recommend: '甲', note: '',
+          preset: { answer: "跳過", why: "第 176 段：「乙」（先當想法草稿，跟盟約一樣）",
+            note: "不問了（整份當想法草稿）。下午的擬稿綁 iface-check、例外寫在 `.aosm`，跟今晚的介面檢查程式規範、介面通用規範 v0.2 對不上；以後要做時改成介面檢查程式的第三種規則 `format`、例外寫進 iface 領域的 meta（調度者的想法，你沒選）。" }
         }
       ]
     },
@@ -1047,7 +1113,7 @@
         { id: '洞85', title: '洞 85　agent 叫工具、hook、llm 時的 `AOS_KERNEL`',
           context: '原型：起來時把繼承的拿掉；工具給 agent 自己，hook、llm 不給。',
           options: [O('甲', '照建議：照這樣寫進本體 v0.1.10。'), O('乙', '不照（寫在備註）。')],
-          recommend: '甲', note: '跟「複合領域盟約」第 6 題是同一件事，兩邊答一樣就好。' },
+          recommend: '甲', note: '跟「複合領域盟約」第 6 題是同一件事，兩邊答一樣就好。', preset: { answer: "跳過", why: "第 175 段：「2.這邊，我們沒有規定要不要給AOS_KERNEL吧，這個我們就不管了」", note: "不寫進本體：規範不管（同複合領域盟約 Q6）。原型的做法照留、不算規定。" } },
         { id: '洞86', title: '洞 86　停著、睡著的 proc 在 `ls` 與 `procs` 裡',
           context: '原型：`ls` 列全部；`procs <id> …` 對停著的照樣轉（`procs <id> log` 印出 log、`procs <id> agent ask` 回 127 nothing to call）。',
           options: [O('甲', '照建議：照這樣；127 的英文多說一句「它停著，`kernel start <id>`」。'), O('乙', '不照（寫在備註）。')],
@@ -1075,7 +1141,7 @@
         { id: '洞92', title: '洞 92　一層套一層的停',
           context: '上層等 5 秒，agent 自己停可能超過，不理 SIGTERM 的子 agent 會成為孤兒。',
           options: [O('甲', '照建議：當 kernel 的 proc 等子的時間要比上層的短（例如 3 秒），或 kernel 停時先 sleep 子的、再停自己。'), O('乙', '不照（寫在備註）。')],
-          recommend: '甲', note: '跟「複合領域盟約」第 5 題是同一件事（那邊推薦 3 秒）。' },
+          recommend: '甲', note: '跟「複合領域盟約」第 5 題是同一件事（那邊推薦 3 秒；盟約第 174 段改成想法草稿，停的時間差另有 fable 在想）。' },
         { id: '洞93', title: '洞 93　`ctl cancel <id>` 只收停著的（第 101 段乙）',
           context: '還在收件匣的（`--queue` 排隊、或等下次問模型）不能用 id 丟。',
           options: [O('甲', '照建議：收件匣的也收（退回，listen 回 `cancelled`、發 `cancelled`）。'), O('乙', '不照（寫在備註）。')],

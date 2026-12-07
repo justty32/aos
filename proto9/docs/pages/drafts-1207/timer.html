@@ -89,12 +89,12 @@ svg .ah-pink{fill:var(--pink)}
 <ol>
 <li><b>怎麼叫</b>：<code>X agent timer add [--missed once|skip] (--every D | --after D | --at T [--every D]) -- &lt;根基&gt; [argv…]</code>，還有 <code>rm</code>、<code>ls</code>。add 時的 stdin 存下來，每次到點原樣交過去，所以要說的話放 stdin，不怕空白。</li>
 <li><b>到點叫什麼</b>（第 1 題甲）：照呼叫格式叫任何一個根基一次。叫自己就寫自己的根基：<code>… -- X agent say</code>、<code>… -- X agent emit tick</code>。到點那一下不經過 before_tool；要攔的 <code>before_timer_exec</code> 你說「有需要的話再去提供…以後再說」，這版不做。</li>
-<li><b>錯過的</b>（第 2 題甲＋選項）：預設 <code>--missed once</code>，agent 停著、睡著、機器休眠時錯過的，起來後只補一次，再回到原本的格子；<code>--missed skip</code> 不補，直接照格子排下一個。只叫一次的不看這個選項，照補一次（要你決定的第 1 題）。<code>ls</code> 多一欄看得出是哪一種。</li>
+<li><b>錯過的</b>（第 2 題甲＋選項）：預設 <code>--missed once</code>，agent 停著、睡著、機器休眠時錯過的，起來後只補一次，再回到原本的格子；<code>--missed skip</code> 不補，直接照格子排下一個。只叫一次的不看這個選項，照補一次（要你決定的第 1 題，第 171 段已答：照這樣）。<code>ls</code> 多一欄看得出是哪一種。</li>
 <li><b>timer proc 是 agent 的一部分</b>（第 3 題甲）：不是根基，外面一律經 agent 叫，名單放在 <code>X/agent/timer/</code>。起來的順序：叫醒它起的 proc → 發 started → 開 timer；停的時候先停 timer。</li>
 <li><b>失敗</b>（第 5 題乙）：不重試，記下上次返回碼、log 一行，再用 emit 發 <code>timer_failed</code>。不收 cron（第 4 題甲）。</li>
 <li><b>它叫不醒自己</b>：agent 停著時它的 timer 也停著，要叫醒就加在父 agent 上。最上層的 agent 這版沒有東西叫得醒；kernel 的 timer 你說「等有需要的時候再去弄，添入下一版規範中」。</li>
 <li><b>對過今晚已進的版本</b>：到點叫的 say 會帶上 <code>--from</code> 這隻 agent（v0.1.16，AI 讀法）；有擱著的輪時那句自己開新的一輪（v0.1.15）；log 照 proc v0.1.4；停最多 5 秒（kernel v0.1.6）。同一版還放了第 162 段的「tools call 外面叫的 id 建議避開正在跑的」。</li>
-<li><b>要你決定的有 2 題</b>（<a href="#todo">下面</a>）：<code>--missed skip</code> 管不管只叫一次的；到點叫的返回碼 3 算不算失敗。</li>
+<li><b>要你決定的 2 題，第 171 段已答</b>（<a href="#todo">下面</a>）：「都按推薦」——<code>--missed skip</code> 對只叫一次的不生效；到點叫的回 3 算失敗。條文不改。</li>
 </ol>
 </section>
 
@@ -243,7 +243,8 @@ t1	2026-12-08T09:00:00+08:00	at 2026-12-08T09:00:00+08:00	once	-	X agent say --q
 t2	2026-12-07T16:01:00+08:00	every 60	skip	0	X agent emit tick</pre>
 <p>（例子裡的 <code>X</code> 實際要寫絕對路徑。六欄是 名字、下次、排法、錯過、上次的返回碼、目標；還沒叫過的返回碼是 <code>-</code>。到點叫的 <code>X agent say</code> 會帶上 <code>--from X</code>：timer 照 v0.1.16 替它補，叫的是自己也一樣。）</p>
 
-<h2 id="todo">要你決定的（2 題，寫條文時碰到，沒擅自定）</h2>
+<h2 id="todo">要你決定的（2 題，寫條文時碰到；<span class="tag">第 171 段已答</span>）</h2>
+<p class="why"><b>你的答案（第 171 段）</b>：「都按推薦。然後整理一下，我要compact」——兩題都甲，照現在寫：<code>--missed skip</code> 對只叫一次的不生效（過期多久都補一次）；到點叫的回 3 算失敗、發 <code>timer_failed</code>。timer v0.1.0 不改字。</p>
 <article class="card">
 <h3><span class="qid">第 1 題</span><code>--missed skip</code> 管不管只叫一次的</h3>
 <p>條文照擬稿第 2 題「不補」那個選項的字面（「重複的跳過，只叫一次的照叫」）：只叫一次的不看 <code>--missed</code>，過期多久都補一次。</p>
@@ -497,7 +498,7 @@ aos agent規範v0.1.19・執行中的本體（依呼叫格式v0.0.11、proc規�
 </details>
 
 <footer>
-<p>aos・proto9 規範草擬 12-07・timer（第 124 段 B2）。第 163、164 段已定，條文在 user-advice；「要你決定的」2 題還沒問。<a href="index.html">回草擬一覽</a></p>
+<p>aos・proto9 規範草擬 12-07・timer（第 124 段 B2）。第 163、164 段已定，條文在 user-advice；「要你決定的」2 題第 171 段已答（都照現在寫）。<a href="index.html">回草擬一覽</a></p>
 </footer>
 </main>
 </body>

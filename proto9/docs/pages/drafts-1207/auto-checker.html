@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<!-- 12-07 規範草擬第六條：依格式自動配檢查程式（擬）——結論、圖、擬稿、方案比較、6 題拍板；自包含、不連外網。來源：proto8/thinking/2026-12/07/依格式自動配調查-1207/ -->
+<!-- 12-07 規範草擬第六條：依格式自動配檢查程式（想法草稿、未定：第 176 段選乙，不進條文）——定位、結論、圖、擬稿、方案比較、6 題（不問了）；自包含、不連外網。來源：proto8/thinking/2026-12/07/依格式自動配調查-1207/ -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>依格式自動配檢查程式（擬）・12-07</title>
+<title>依格式自動配檢查程式（想法草稿）・12-07</title>
 <style>
 :root{color-scheme:light dark;
   --bg:#f3f7fb;--card:#ffffff;--card2:#e9f2fa;--ink:#0a2540;--muted:#46607c;
@@ -76,12 +76,24 @@ svg .ln-muted{stroke:var(--gray);stroke-width:1.4;fill:none;stroke-dasharray:4 4
 svg .ah{fill:var(--ink)}
 svg .ah-sky{fill:var(--sky)}
 svg .ah-pink{fill:var(--pink)}
+.muted{color:var(--muted)}
 </style>
 </head>
 <body>
 <main>
 <p class="sub">aos・proto9 規範草擬・2026-12-07・第六條（共六條）</p>
-<h1>依格式自動配檢查程式<span class="tag draft">擬</span></h1>
+<h1>依格式自動配檢查程式<span class="tag draft">想法草稿、未定</span></h1>
+<section class="card" style="border-left:6px solid var(--pink)">
+<h2 style="margin-top:0">定位：想法草稿，不急著定（第 176 段）</h2>
+<p>main 問「現在進條文（縮成介面檢查程式的第三種規則）、先當想法草稿、還是照下午的擬稿」，你第 176 段答「<b>乙</b>」：整份是<b>想法草稿</b>，不進條文，跟複合領域盟約一樣（第 77 段你說的本來就是「以後出一版更聰明的」）。下面的結論、圖、擬稿、方案比較都留著當想法，6 題不問了。現況不變：沒配到程式的文字檔照舊只驗「有」，要驗內容用 <code>--with</code>。</p>
+<p><b>下午的擬稿跟今晚兩個決定對不上</b>（以後真要做時要改）：</p>
+<ol>
+<li>介面檢查程式規範（第 165～167、173 段）只定檢查程式對外的樣子、規則用 <code>ls</code>／<code>add</code>／<code>rm</code> 看與改；擬稿卻綁在 <code>iface-check</code> 這支實作（<code>--format</code> 旗標、表放 <code>$AOS_HOME/iface/format/</code>）。</li>
+<li>介面通用規範 v0.2（第 169、170 段）：<code>.aosm</code> 只指路，iface 的規則寫在 iface 領域的 meta；擬稿卻把例外寫在 <code>.aosm</code> 的 <code>"format"</code>。版號 v0.4 也對不上。</li>
+</ol>
+<p class="muted">以後要做時的方向（<b>調度者的想法，你沒選</b>，只記著）：改成介面檢查程式的第三種規則 <code>format</code>（<code>C iface format ls</code>、<code>add &lt;格式名&gt; &lt;程式&gt;</code>、<code>rm &lt;格式名&gt;</code>），例外寫進 iface 領域的 meta、跟 <code>"layout"</code> 並排。詳細看 <code>proto8/thinking/2026-12/07/依格式自動配調查-1207/05-第176段定位.md</code>。</p>
+</section>
+<p class="muted" style="margin-top:20px">（以下是答題前的草擬，留著當想法。）</p>
 <p class="lead">你在第 77 段說「然後甲這塊感覺也不錯，記下來，以後出一版更聰明的。不然有時候我會想要.json用json schema，.py用py lint之類」。這頁是照正規流程擬出來的那一版：先給結論和圖，再給條文擬稿，最後 6 題請你拍板。全部是推薦，沒有一條已定；規範檔、程式、原型都沒動。</p>
 
 <section class="card concl">
@@ -328,7 +340,7 @@ iface-test：--format 原樣傳給 iface-check。</pre>
 <p style="margin:0">原型不含測試（測試另約 140 行）。B 是你覺得 <code>.aosm</code> 不該再加會改判斷的鍵時的次佳：代價是沒副檔名的格、「這個 <code>.json</code> 只是範例」只能靠量的人下旗標。</p>
 </div>
 
-<h2>拍板題（6 題）</h2>
+<h2>拍板題（6 題；不問了，整份是想法草稿）</h2>
 <p>在終端跟 eca-aos 說「自動配 第 1 題 甲」這樣就好，可以一次說好幾題。沒意見的題可以說「照推薦」。</p>
 
 <article class="card" id="q1">
@@ -472,7 +484,7 @@ iface-test：--format 原樣傳給 iface-check。</pre>
 </details>
 
 <footer>
-<p>aos・proto9 規範草擬 12-07・依格式自動配檢查程式（第六條）。全部是推薦與【擬】。<a href="index.html">回草擬一覽</a></p>
+<p>aos・proto9 規範草擬 12-07・依格式自動配檢查程式（第六條）。想法草稿、未定（第 176 段）。<a href="index.html">回草擬一覽</a></p>
 </footer>
 </main>
 </body>
