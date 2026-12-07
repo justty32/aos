@@ -1,13 +1,170 @@
-這夾是「llm kernel 規範」的調查與擬稿（agent 第 40 段使用者說「以後可能有llm kernel的實作規範」，第 122 段派正規流程去擬，第 124 段「剩下的都得做」），這份是給使用者看的入口：結論、擬稿、方案比較、拍板題、各檔連結。
+這夾是「llm kernel 規範」的調查與擬稿（agent 第 40 段使用者說「以後可能有llm kernel的實作規範」，第 122 段派正規流程去擬，第 124 段「剩下的都得做」），使用者第 158～161 段答完、已定案（llm kernel 規範 v0.1.0～v0.1.3，加 agent 規範・執行中的本體 v0.1.18）；這份是給使用者看的入口：答案、寫進 user-advice 的條文、答題前的方案比較與拍板題、各檔連結。
 
 題目原話：
 - 第 40 段（題單頁 B1：金鑰放哪；甲＝規範寫明 llm 用 `.sock`、金鑰只在 llm 那邊，乙＝規範不管、記成設計原則）：「乙。以後可能有llm kernel的實作規範，到時候就會有甲了。」
 - 第 122 段：「before_shell 事件、llm kernel 規範、檢查時准做哪些呼叫、複合領域盟約、比佈局常用詞、依格式自動配檢查程式 <- 逐一派正規流程去擬，擬好一個就弄一個html」（這是六條裡的第二條）
 - 第 124 段：「…但剩下的都得做。」
 
-全部是推薦與【擬】，沒有一條已定；規範檔、原型都沒動，沒有跑任何模型。網頁：[`proto9/docs/pages/drafts-1207/llm-kernel.html`](../../../../../proto9/docs/pages/drafts-1207/llm-kernel.html)（桌面 `aos-規範草擬-1207/` 也有一份）。
+## 使用者第 158～161 段已答完（12-07 晚上在家）
 
-## 結論
+條文已寫進 `proto9/user-advice/20261207-aos呼叫格式.md`：**llm kernel 規範 v0.1.0～v0.1.3**（新系列，擺在使用者專區規範後面）與 **agent 規範・執行中的本體 v0.1.18**，全文在下面「條文（已寫進 user-advice）」。擬稿原本是什麼、他改了什麼、還有哪些要他決定，看 [05-第158到161段定案](05-第158到161段定案.md)。原型還沒動。
+
+| 題 | 答案 | 跟推薦一樣嗎 |
+|---|---|---|
+| 1 是什麼 | 甲：一隻 proc 擋在端點前面。定位照第 158 段重寫：llm 領域的 kernel，管資源和排程，端點前的降壓器（第 159 段「都按推薦」） | 一樣（定位句重寫） |
+| 2 怎麼叫 | `L llm call <preset> [旗標…]`；不用 preset 就 `L llm call --model <模型> [旗標…]`；沒有預設模型。常用旗標補齊、`--reason` 改 `--effort`（第 160、161 段） | **不是原選項**（`llm call` 那半照甲） |
+| 3 做到哪 | 甲：全做；順序改成 名單＋preset＋call＋排隊＋返回碼 → 金鑰 → 記帳 → hook（第 160 段、第 161 段邊緣 e） | 一樣（順序重排） |
+| 4 排隊 | 甲：先來先送、不分先後；上限只管同時幾個在送（第 159 段邊緣一、第 160 段） | 一樣 |
+| 5 誰在叫 | 甲：`--from` 自報、不驗、可不寫（第 160 段）；拉到「通用函數規範」只記成想法 | 一樣 |
+| 6 額度 | 只記不擋；要擋自己掛 hook（第 160 段「額度這塊先只記不擋，啊對，可以加上hook機制，要擋的話自己設」） | **不一樣**（近乙，加 hook） |
+| 7 返回碼 | 甲：0／1／2；被 hook 擋下專用 **5**（不用 3、4）；後面回 3 原樣轉（第 160 段、第 161 段邊緣 d） | 一樣（第三個數換成「被擋」） |
+
+另外：
+- 第 159 段「邊緣二這塊，重試確實該agent這邊處理。」：L 不自己重試，上游說太快了也直接回 1。agent 那邊現在沒有自動重試的條文，這題要你定（05 第六節）。
+- 第 159 段問的「全名 aos proc kernel 要不要寫進 kernel 規範」你沒答，kernel 規範沒動。
+- 第 160 段「--from這塊感覺可以拉抬到通用函數規範那邊...初步想法啦，先幫我記起來」：記進 user-advice「先放著的」，沒寫條文。
+
+下面「結論」「方案比較」「拍板題」是答題前的草擬，留著當過程；以「條文（已寫進 user-advice）」與 05 為準。答題前的五版擬稿（v0.1.0～v0.1.4【擬】，含額度 `budget` 與返回碼 4）已經拿掉，原文在 git 歷史 `09302c02b` 這份 README。網頁：[`proto9/docs/pages/drafts-1207/llm-kernel.html`](../../../../../proto9/docs/pages/drafts-1207/llm-kernel.html)（已改成定案版）。
+
+## 條文（已寫進 user-advice）
+
+名字、數字、旗標與版號是 AI 取的，清單在 [05 第四節](05-第158到161段定案.md#四ai-取的與-ai-讀法)。
+
+```
+aos llm kernel規範v0.1.0（依呼叫格式v0.0.11、proc規範v0.1.4，領域爲llm；第一版：定位、模型名單、preset、call、排隊、返回碼）：
+    llm kernel是llm領域的kernel：kernel就是管資源和排程的東西，llm kernel管的是「問模型」。
+        大家都直接叫某個llm端點，背後那個實際的端點就要承壓；llm kernel擋在中間當降壓器，請求進到最後的端點之前，先在它這裡排程。
+        它管的不是proc，所以沒有kernel規範的exec、kill、ls、procs。
+    llm kernel是一隻proc，背後接真正的端點；它的 llm call 就是一個llm（agent規範v0.1.3・執行中的本體說的那種可呼叫的東西）。以下根基寫成L。
+        L本身叫得動（.sock）；state（status）、log、ctl stop照proc規範。state第一行是 idle、busy、stopping 其中一個：有在送或排著的是busy，都沒有是idle，開始停之後是stopping。
+        切法：L llm <子指令>。llm kernel自己的檔都放 L/llm/ 底下（呼叫格式v0.0.10第9條）。
+        log照proc規範v0.1.4：L自己記的行寫成 <時間> llm: …；不記對話內容。
+    1.模型名單：L只認登記過的模型。一個模型名字背後綁著送去哪裡、金鑰（v0.1.1）、它收哪些旗標；先登記才叫得到。怎麼登記、名單怎麼改是實作。
+        名字是L自己取的，上游的真名不印。名字背後接什麼是實作：可以是另一個llm（根基與帶的參數），也可以L自己去問上游。
+        llm models：列出登記過的模型，一行一個：名字 TAB 一句話。可讀檔 L/llm/models 的內容跟它一樣。沒有預設模型。
+    2.preset：在一個登記過的模型上再套參數，是一組預先配好的東西（模型名字＋旗標）。怎麼設是實作。
+        llm presets：一行一個：preset名字 TAB 模型名字 TAB 帶的旗標（照argv寫，例如 --temperature 0.2 --effort high）。可讀檔 L/llm/presets 的內容跟它一樣。
+        preset名字不以 - 開頭，不含空白與TAB。
+    3.llm call [<preset>] [--model <名字>] [旗標...] [--from <名>]：問一次模型。stdin、stdout照agent規範v0.1.3的「呼叫llm」：
+        stdin {"system", "history", "tools"}，stdout一則回覆 {"text", "calls"}。stdin與一則裡多的鍵（例如agent v0.1.15的 "round"），原樣交給後面，L不看。
+        用哪個模型：給了preset，以它爲底，後面的旗標蓋過preset裡的值；--model也一樣，換掉preset的模型，preset的其他旗標照帶。
+            沒給preset就一定要給--model。兩個都沒給，叫法不對。沒有預設模型。
+        旗標：規範定下面這幾個，其他由實作自己加。
+            --model <名字>：登記過的模型名字（第1條）。
+            --temperature <數>、--top-p <數>、--top-k <整數>：取樣。
+            --max-tokens <整數>：這次最多吐出多少token。
+            --effort <程度>：思考程度（例如 low、medium、high；那個模型收哪些照登記）。
+          L不認得的旗標，或那個模型不收的旗標（preset與後面的旗標合起來之後，照那個模型看），算叫法不對，不偷偷丟掉。
+        --from <名>：呼叫的人自己報的名字，不驗，誰都可以報別人的；可以不寫，沒寫就記成 -。只給排隊、記帳與看的人用。
+            名字不含空白與TAB，最多256字；可以是一個詞，也可以是agent的根基。
+            agent叫llm時沒有人替它補（agent v0.1.16第2條的「發起端補」只管say、ask、chat）：要帶就寫在 llm set 那行。
+        agent這樣接：X agent llm set /abs/L llm call <preset> [--from <自己的名字>]；不用preset就是 X agent llm set /abs/L llm call --model <名字> [旗標...]。
+        不做串流：一次呼叫一則回覆。
+    4.排隊：同時往後面送的有上限，上限只管同時幾個在送（幾個是實作，可設定；要不要再加別種上限也是實作）。超過的排隊，先來先送，不分先後。
+        排著的不設逾時。呼叫的人整個斷線（不是只關了寫的那一半），就從隊伍拿掉；已經送出去的，L把後面那邊也斷掉。
+        llm queue：第一行 running <在送的個數>/<上限> waiting <排著的個數>；之後一行一個，先列在送的、再照順序列排著的：
+                running|waiting TAB 已經幾秒 TAB 模型名字 TAB 報的名字
+            不印對話內容。
+        停（proc規範v0.1.3第2條）：排著的、停的途中新來的，馬上回 stopping、返回碼1；在送的等它回完再停。
+            被kernel kill（kernel v0.1.6，最多5秒）而在送的等不到時，斷掉後面那邊，一樣回 stopping、返回碼1，送完收尾。
+    5.返回碼：0表示回了。1表示沒問成（後面失敗、上游說太快了、L正在停；晚點再試可能會好）。
+        2表示叫法不對（argv不認得、preset或模型不在名單裡、preset與--model都沒給、旗標不認得或那個模型不收、stdin不是JSON物件；改了才會好）。
+        L自己不用3；後面回3時原樣轉回（3的意思由agent規範v0.1.15定），回其他非0時一律轉成1。
+        非0時stdout用英文說明。L自己的原因第一行寫成 llm kernel <L的根基>: …；後面失敗的，寫出是哪個模型名字、它回的返回碼，再接它印的（最多20行）。例如：
+            llm kernel /home/u/.aos/k/kernel/procs/2: unknown preset "x"; presets: fast, strong
+        L不自己重試：上游說太快了也直接回1，不放回隊伍再送。要不要再問，由呼叫的人決定。
+
+aos llm kernel規範v0.1.1（金鑰）：
+    1.金鑰只在L這邊：L從自己的env讀，或從登記模型時指的一個檔讀。
+        那個檔不放在任何根基底下（呼叫格式第4條：根基底下的普通檔叫得到，就是印出內容），權限只給自己（0600）。
+    2.金鑰不出現在：argv、stdin、stdout、state、log、L/llm/ 底下的任何檔。L沒有收金鑰或印金鑰的子指令。
+    3.後面回的錯誤與它印的東西，轉給呼叫的人之前，裡面跟金鑰一樣的字串換成 ***。
+    4.後面是自己執行的（呼叫格式第2條）：金鑰靠env傳給它，不寫在登記帶的參數裡。是交給對方執行的（.sock、.in/.out）：金鑰在對方那邊，L不給。
+    5.這只擋失手：agent、工具、hook照規矩叫L就碰不到金鑰。同一個Linux帳號的程式照樣讀得到那個檔與L的env，要擋住用執行環境。
+        kernel exec會把kernel的env傳給它起的每一隻：起L的那個kernel的env不要放金鑰，用第1條的檔。
+
+aos llm kernel規範v0.1.2（用量；只記不擋）：
+    1.llm call的回覆可以多帶 "usage": {"in": N, "out": N}：這次送進去與吐出來的token數。上游沒給就不帶這個鍵。可以再多帶別的鍵（例如 "cached"）。
+    2.流水帳：每次llm call結束（回了、沒問成、呼叫的人斷線），往 L/llm/ledger/<日期> 加一行JSON；叫法不對（返回碼2）的不記。日期是UTC的 YYYY-MM-DD，一天一檔。
+            {"t": 時間, "from": 報的名字, "preset": preset名字或null, "model": 模型名字, "in": N, "out": N, "sec": 花了幾秒, "rc": 返回碼}
+        時間寫成 2026-12-07T14:46:38Z（同proc v0.1.4第5條）。沒有用量時in、out是null。呼叫的人斷線、沒回出去的，rc是null。
+        只加不改。不記對話內容、不記金鑰。這不是log（proc v0.1.4第8條的建議）。舊的檔誰清、留幾天不管，刪掉只是加總變少。
+    3.llm tokens [--day <YYYY-MM-DD>]：印那一天（不給是今天，UTC）的加總，一行一組：模型名字 TAB 報的名字 TAB 次數 TAB in TAB out；最後一行 total TAB - TAB 次數 TAB in TAB out。
+        加總每次從流水帳算，不另外存。帳裡讀不懂的行跳過，在total之前多印一行 (N bad lines skipped)；沒有用量的次數照算，in、out當0。
+        查用量的子指令叫tokens，不叫usage（eca的peek usage是另一件事）。
+    4.只記不擋：用了多少都照送，L不因爲用量拒絕誰。
+
+aos llm kernel規範v0.1.3（hook；照agent規範・執行中的本體的hook那套）：
+    hook照agent規範v0.1.5：某件事發生時，去呼叫一個東西，事件內容JSON走stdin；叫hook時env多一個 AOS_HOOK_EVENT=這次的事件名。只是掛在L的llm領域：
+        L llm hook <事件> add [-b|--blockable] [-t|--timeout S] <target>、L llm hook <事件> rm <名字>、L llm hook <事件> ls、L llm hook ls [-a]。
+        寫法、輸出、名字取自target的檔名、同一個事件裡撞名就失敗、記路徑不複製、<target>只收絕對路徑、逾時預設60秒，都照agent v0.1.5。
+        掛的hook存在 L/llm/ 底下，怎麼存是實作；L停了再起照舊掛著。
+    1.事件先只有一個：before_call，一次llm call進隊伍之前問一次。叫法不對（v0.1.0第5條的2）的直接回2，不發。
+        沒有emit。掛在before_call以外的事件上，返回碼非0，stdout用英文說明並列出現有的事件。
+        事件JSON：{"llm": L的根基, "from": 報的名字（沒寫是 -）, "preset": preset名字或null, "model": 模型名字, "args": 合起來之後的旗標}。
+            "args" 的鍵是旗標名去掉前面的 --、中間的 - 換成 _，例如 {"temperature": 0.2, "top_p": 0.9, "effort": "high"}；--model、--from 不在裡面（各有自己的鍵）。
+            不帶對話內容（stdin的system、history、tools都不帶）。
+    2.加-b（--blockable）：等它跑完；返回碼非0就擋下這次呼叫，hook自己當掉或逾時也算擋（照agent v0.1.5）。stdout當理由。
+        返回碼0時stdout不看：L的hook只擋、不改參數。
+        同一個事件上好幾支-b：照ls的順序一支接一支，任何一支擋下就停，後面的不跑。
+        不加-b：只通知，不看它回什麼，L也不等它做完（照agent v0.1.5）。
+    3.被擋下：返回碼5，意思是「被擋下，再試也沒用」（不是1那種晚點再試可能會好）。v0.1.0第5條從這版起多這一個數。
+        stdout用英文說明是哪個hook擋的，後面接它的理由。例如：
+            llm kernel /home/u/.aos/k/kernel/procs/2: blocked by before_call hook quota: alice used 200000 tokens today
+        被擋下的不進隊伍、不送；流水帳（v0.1.2第2條）照記一行，rc是5，in、out是null。
+    4.要擋額度的，hook裡自己叫 L llm tokens（v0.1.2第3條）看數字，自己決定擋不擋。
+        能叫L的都能掛、能拿掉hook；名字是自己報的（v0.1.0第3條的--from），換一個名字就躲得過看名字的hook。這只擋失手。
+
+aos agent規範v0.1.18・執行中的本體（依呼叫格式v0.0.11；llm回覆多帶的鍵）：
+    llm的回覆（v0.1.3的「一則回覆 {"text", "calls"}」）可以多帶別的鍵，例如 "usage": {"in": N, "out": N}（llm kernel規範v0.1.2）。回覆裡agent不認得的鍵一律不理，不算錯。
+```
+
+設計原則 3 那句「以後可能有llm kernel的實作規範，到時候才寫成條文」舊字不改，下面加了一句「金鑰只在llm那邊的一種寫法，已經寫成llm kernel規範v0.1.1」。
+
+例子（L 用最上層 kernel 起成 `/home/u/.aos/k/kernel/procs/2`）：
+
+```
+$ aoscall /home/u/.aos/k/kernel/procs/2 llm models
+chatgpt-gpt-6-sol	the strong one
+gpt-fast	quick and cheap; effort: low only
+$ aoscall /home/u/.aos/k/kernel/procs/2 llm presets
+strong	chatgpt-gpt-6-sol	--effort high
+fast	gpt-fast	--temperature 0.2
+$ X agent llm set /home/u/.aos/k/kernel/procs/2 llm call fast --from alice
+$ Y agent llm set /home/u/.aos/k/kernel/procs/2 llm call --model chatgpt-gpt-6-sol --effort medium --top-p 0.9
+$ aoscall /home/u/.aos/k/kernel/procs/2 llm queue
+running 2/2 waiting 1
+running	14	chatgpt-gpt-6-sol	bob
+running	3	gpt-fast	alice
+waiting	2	gpt-fast	carol
+$ aoscall /home/u/.aos/k/kernel/procs/2 llm tokens
+chatgpt-gpt-6-sol	bob	12	80113	9021
+gpt-fast	alice	40	51200	6400
+total	-	52	131313	15421
+$ aoscall /home/u/.aos/k/kernel/procs/2 llm hook before_call add -b /home/u/bin/quota
+```
+
+想擋額度的 hook 長這樣（範例，不進規範、不進原型）：讀 stdin 的事件，叫 `L llm tokens` 加總這個 `from` 今天的 in＋out，超過就印一行理由、回 1；L 就回呼叫的人返回碼 5。
+
+```sh
+#!/bin/sh
+# quota: block a caller once it used more than 200000 tokens today (example)
+ev=$(cat)
+from=$(printf '%s' "$ev" | python3 -c 'import json,sys; print(json.load(sys.stdin)["from"])')
+L=$(printf '%s' "$ev" | python3 -c 'import json,sys; print(json.load(sys.stdin)["llm"])')
+used=$(aoscall "$L" llm tokens | awk -F'\t' -v f="$from" '$2==f {s+=$4+$5} END {print s+0}')
+[ "$used" -lt 200000 ] && exit 0
+echo "$from used $used tokens today"
+exit 1
+```
+
+## 要你決定的（寫條文時碰到，沒擅自定；甲乙與後果在 [05 第六節](05-第158到161段定案.md#六要使用者決定的題)）
+
+- **agent 那邊的重試**：你說重試歸 agent，但 agent 現行條文沒有自動重試（沒問成就停下、等下一句話或 `ctl retry`），而且 agent 不分 llm 的 1（晚點再試）與 5（被擋、再試沒用）。
+- **L 的 hook 掛法字序**：條文照 agent 寫成 `L llm hook before_call add -b <程式>`；轉述的推薦是 `L llm hook add -b before_call <程式>`。
+- **hook 找不到算不算擋**：agent v0.1.5 只寫「當掉或逾時也算擋」，L 照抄；找不到沒寫。
+
+## 結論（答題前）
 
 1. **llm kernel 是什麼**：一隻 proc（叫它 L），給多隻 agent 共用模型。agent 照現在的規矩把它當一個 llm 來接：`X agent llm set /abs/L llm call --model <名字>`。agent 一個字不用改。
 2. **它只做四件事**：藏金鑰、排隊、記用量、管額度。要接哪一家模型，交給它名單背後的另一個 llm（原型的 `llm/litellm` 小殼原樣能用）。
@@ -18,100 +175,7 @@
    - 問模型改成 `L llm call`，不放在 L 本身。這樣跟人腦 B 的 `B user brain` 同一個形狀（第 2 題）。
 6. **改動量**：llm kernel 規範五小版（v0.1.0～v0.1.4）約 50 行；agent 配一小版 2 行（回覆可以多帶 `usage`）。原型約新寫 235 行、新測項約 30 個，agent.py 不動。
 
-## 擬稿（全部【擬】；版號 AI 取的）
-
-L＝llm kernel 的根基。llm kernel 是新系列，從 v0.1.0 起；agent 那一小版佔位 v0.1.14（v0.1.13 已被 before_shell、tools call、使用者專區三條線取了），寫進 UA 時照當時順序重編。
-
-```
-aos llm kernel規範v0.1.0【擬】（依呼叫格式v0.0.11、proc規範v0.1.3，領域爲llm）：
-    llm kernel是一隻proc，給多隻agent共用模型；它的 llm call 就是一個llm（agent規範v0.1.3・執行中的本體說的那種可呼叫的東西）。以下根基寫成L。
-        它不是kernel規範的kernel：沒有exec、kill、ls、procs。名字照舊叫llm kernel。
-        L本身叫得動（.sock）；state（status）、log、ctl stop照proc規範。state第一行是 idle、busy、stopping 其中一個。
-        切法：L llm <子指令>。llm kernel自己的檔都放 L/llm/ 底下（呼叫格式v0.0.10第9條）。
-    1.llm call [--model <名字>] [--effort <程度>]：問一次模型。stdin、stdout照agent規範v0.1.3的「呼叫llm」：
-        stdin {"system", "history", "tools"}，stdout一則回覆 {"text", "calls"}。stdin與一則裡多的鍵，原樣交給後面，L不看。
-        --model：用哪個模型，不給就用預設。--effort：思考程度，交給那個模型；那個名字不收或已經定死，算叫法不對。
-        其他的（溫度、長度上限、上游是哪一家、網址）由名單定，呼叫的人不能給。
-        agent這樣接：X agent llm set /abs/L llm call --model <名字>。
-    2.llm models：列出叫得到的模型，一行一個：名字 TAB 一句話。第一行是預設。可讀檔 L/llm/models 的內容跟它一樣。
-        名字是L自己取的，上游的真名不印。名字背後接什麼是實作：可以是另一個llm（根基與帶的參數），也可以L自己去問上游。名單怎麼改也是實作。
-    3.返回碼：0表示回了。1表示沒問成（後面失敗、L正在停；晚點再試可能會好）。2表示叫法不對（argv不認得、stdin不是JSON物件、名字不在名單裡；改了才會好）。
-        L自己不用3；後面回3時原樣轉回（3的意思由agent規範定），回其他非0時一律轉成1。
-        非0時stdout用英文說明。L自己的原因第一行寫成 llm kernel <L的根基>: …；後面失敗的，寫出是哪個名字、它回的返回碼，再接它印的（最多20行）。例如：
-            llm kernel /home/u/.aos/k/kernel/procs/2: unknown model "x"; models: chatgpt-gpt-6-sol, gpt-fast
-        L不自己重試；要不要再問由呼叫的人決定。
-    4.不做串流：一次呼叫一則回覆。
-
-aos llm kernel規範v0.1.1【擬】（金鑰）：
-    1.金鑰只在L這邊：L從自己的env讀，或從名單設定指的一個檔讀。
-        那個檔不放在任何根基底下（呼叫格式第4條：根基底下的普通檔叫得到，就是印出內容），權限只給自己（0600）。
-    2.金鑰不出現在：argv、stdin、stdout、state、log、L/llm/ 底下的任何檔。L沒有收金鑰或印金鑰的子指令。
-    3.後面回的錯誤與它印的東西，轉給呼叫的人之前，裡面跟金鑰一樣的字串換成 ***。
-    4.後面是自己執行的（呼叫格式第2條）：金鑰靠env傳給它，不寫在名單帶的參數裡。是交給對方執行的（.sock、.in/.out）：金鑰在對方那邊，L不給。
-    5.這只擋失手：agent、工具、hook照規矩叫L就碰不到金鑰。同一個Linux帳號的程式照樣讀得到那個檔與L的env，要擋住用執行環境。
-        kernel exec會把kernel的env傳給它起的每一隻：起L的那個kernel的env不要放金鑰，用第1條的檔。
-
-aos llm kernel規範v0.1.2【擬】（排隊）：
-    1.同時往後面送的有上限（幾個是實作，可設定）。超過的排隊，先來先送。
-    2.排著的不設逾時。呼叫的人整個斷線（不是只關了寫的那一半），就從隊伍拿掉；已經送出去的，L把後面那邊也斷掉。
-    3.llm call --from <名>：呼叫的人自己報的名字，不驗，誰都可以報別人的。只給排隊、記帳、額度看。不給就記成 -。
-        名字不含空白與TAB，最多256字；可以是一個詞，也可以是agent的根基。
-        agent這樣帶：X agent llm set /abs/L llm call --model <名字> --from <自己的名字>。
-    4.llm queue：第一行 running <在送的個數>/<上限> waiting <排著的個數>；之後一行一個，先列在送的、再照順序列排著的：
-            running|waiting TAB 已經幾秒 TAB 模型名字 TAB 報的名字
-        不印對話內容。
-    5.停（proc規範v0.1.3第2條）：排著的、停的途中新來的，馬上回 stopping、返回碼1；在送的等它回完再停。
-        被kernel kill（kernel v0.1.6，最多5秒）而在送的等不到時，斷掉後面那邊，一樣回 stopping、返回碼1，送完收尾。
-    state：有在送或排著的是busy，都沒有是idle，開始停之後是stopping。
-
-aos llm kernel規範v0.1.3【擬】（用量）：
-    1.llm call的回覆可以多帶 "usage": {"in": N, "out": N}：這次送進去與吐出來的token數。上游沒給就不帶這個鍵。可以再多帶別的鍵（例如 "cached"）。
-    2.流水帳：每次llm call結束（回了、沒問成、被額度擋、呼叫的人斷線），往 L/llm/ledger/<日期> 加一行JSON；叫法不對（返回碼2）的不記。日期是UTC的 YYYY-MM-DD，一天一檔。
-            {"t": 時間, "from": 報的名字, "model": 模型名字, "in": N, "out": N, "sec": 花了幾秒, "rc": 返回碼}
-        沒有用量時in、out是null。呼叫的人斷線、沒回出去的，rc是null。
-        只加不改。不記對話內容、不記金鑰。這不是log。舊的檔誰清、留幾天不管，刪掉只是加總變少。
-    3.llm tokens [--day <YYYY-MM-DD>]：印那一天（不給是今天，UTC）的加總，一行一組：模型名字 TAB 報的名字 TAB 次數 TAB in TAB out；最後一行 total TAB - TAB 次數 TAB in TAB out。
-        加總每次從流水帳算，不另外存。帳裡讀不懂的行跳過，在total之前多印一行 (N bad lines skipped)；沒有用量的次數照算，in、out當0。
-    查用量的子指令叫tokens，不叫usage（eca的peek usage是另一件事）。
-
-aos llm kernel規範v0.1.4【擬】（額度）：
-    1.額度的單位是token（in加out），每天UTC 0點重新算。可以設三種：total（全部加起來）、<名>（某個報的名字）、default（沒有自己那一條的名字，每個各自適用）。
-        --from 從這版起不能報 total、default、-：返回碼2。
-    2.llm budget：一行一條：total|default|<名> TAB 今天已經用的 TAB 上限。沒設的不列；default那行已經用的寫 -。
-      llm budget set <total|default|名> <N>：設上限。llm budget rm <total|default|名>：拿掉。
-      設定存在 L/llm/limits（一行一條：名 TAB 上限）；已經用的每次從流水帳算。
-    3.進隊伍時與輪到要送時各看一次：total或這個名字適用的那一條，已經用的到了上限，就不送：返回碼4，stdout用英文說明是哪一條、用了多少、什麼時候重新算。例如：
-            llm kernel /home/u/.aos/k/kernel/procs/2: budget used up for "alice": 200000/200000 tokens today; resets at 2026-12-08T00:00:00Z
-        不預扣：看的時候還沒到頂就送，同時在送的幾個可能一起超過一點。到頂之後不替人換模型。沒有用量的那幾次不算進額度。
-    4.名字是自己報的，換一個名字就躲得過<名>與default；擋得住的只有total。能叫L的都能budget set。額度只擋失手。
-    返回碼4只用在額度用完（加進v0.1.0第3條）。
-
-aos agent規範v0.1.14・執行中的本體【擬】（llm回覆的用量；版號佔位，寫進UA時照當時順序重編）：
-    llm的回覆可以多帶 "usage": {"in": N, "out": N}（llm kernel規範v0.1.3）。回覆裡agent不認得的鍵一律不理，不算錯。
-    agent要不要把用量記下來、要不要發事件，另外定（用量與compact那條）。
-```
-
-設計原則 3 那句「以後可能有llm kernel的實作規範，到時候才寫成條文」：v0.1.1 定下來之後，改成指到 llm kernel 規範 v0.1.1。
-
-例子（L 用最上層 kernel 起成 `/home/u/.aos/k/kernel/procs/2`）：
-
-```
-$ aoscall /home/u/.aos/k/kernel/procs/2 llm models
-chatgpt-gpt-6-sol	default: the strong one
-gpt-fast	quick and cheap; effort fixed to low
-$ X agent llm set /home/u/.aos/k/kernel/procs/2 llm call --model gpt-fast --from alice
-$ aoscall /home/u/.aos/k/kernel/procs/2 llm queue
-running 2/2 waiting 1
-running	14	chatgpt-gpt-6-sol	bob
-running	3	gpt-fast	alice
-waiting	2	gpt-fast	carol
-$ aoscall /home/u/.aos/k/kernel/procs/2 llm tokens
-chatgpt-gpt-6-sol	bob	12	80113	9021
-gpt-fast	alice	40	51200	6400
-total	-	52	131313	15421
-```
-
-## 方案比較
+## 方案比較（答題前）
 
 | 方案 | 金鑰只在 llm 那邊 | 共用隊伍／帳／額度 | agent 規範要改 | 綁一家產品 | 新子指令 | 條文 | 原型 |
 |---|---|---|---|---|---|---|---|
@@ -123,7 +187,7 @@ total	-	52	131313	15421
 
 次佳：只到 v0.1.1（等於 C 加一張名單），你覺得排隊、額度現在還用不到時選這個；後面三版留著擬稿，要時再開。不建議 B：要的東西 A 都有，多出來的是 kernel 規範整套的實作；而且 A 的名單本來就能接到「用 kernel 起的 llm」，以後要 B 的好處不用改條文。
 
-## 拍板題（7 題）
+## 拍板題（7 題，答題前；答案在最上面）
 
 「第 N 段」指你這次回答的段號。在終端說「llm kernel 第 1 題 甲」這樣就好；沒意見的可以說「照推薦」。
 
@@ -209,7 +273,7 @@ total	-	52	131313	15421
 
 提醒：名單別指回 L 自己（會佔著一格等自己）。人腦 B 不放進 L 的名單，U 直接 `llm set` 到 B。
 
-## 證據不足
+## 證據不足（答題前）
 
 - 你對這題只說過第 40、122 段兩句。排隊、用量、額度是從 proto8 與匯總推的；你心裡的 llm kernel 也可能是真的 kernel（第 1 題乙）。
 - 業界那份全憑記憶、沒上網查；`usage` 的上游欄位名要對一次真的回覆。
@@ -228,3 +292,4 @@ total	-	52	131313	15421
 | [02-匯總](02-匯總.md) | 事實表 F1～F20、要回答的 12 題、約束、方案 A／B／C | opus（帶隊） |
 | [03-fable方案](03-fable方案.md) | 各方案評估、比較表、推薦 A、五版擬稿、拍板題初稿 7 題、原型估計 | fable |
 | [04-細化](04-細化.md) | 核對 03（補正 K1～K15）、邊緣 E1～E12、條文定稿、原型改動清單、拍板題定稿 7 題 | opus |
+| [05-第158到161段定案](05-第158到161段定案.md) | 第 158～161 段怎麼答、擬稿改了什麼、AI 取的與讀法、要你決定的、其他草擬對不上的、原型改動清單 | fable |
