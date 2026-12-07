@@ -4,7 +4,7 @@
 
 使用者 12-07 compact 後「我們直接來討論agent介面」。**這份記原話與當場定的**；AI 擬的稿標明是 AI 擬的。
 
-## 定了的（整理到第 38 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
+## 定了的（整理到第 39 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
 
 ```
 aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
@@ -77,6 +77,7 @@ aos agent規範v0.1.3・執行中的本體：
 aos agent規範v0.1.4・執行中的本體：
     tools：它能用的工具。工具就是函數，註冊工具就是註冊函數。
         add <target>：target要合tooldef介面v0.1.0，否則加不進去。名字取自tooldef的name，撞名就失敗（要換名用 --name N）。記的是target的路徑，不複製。
+            送給模型的說明預設照tooldef的description原樣；--desc TEXT 改用加的人自己寫的（不信任那支工具的說明時用）。
         rm <名字>；ls：一行一支（名字 TAB 說明）；get <名字>：印那份tooldef。
     叫工具前，先拿inputSchema驗參數；驗不過，把錯誤當這次的結果回給模型，不執行。
     呼叫llm時，stdin的tools就是各支的tooldef。
@@ -171,6 +172,7 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描
 | ask 逾時後退回 | 選甲：逾時時還沒收進去的自動退回，已收進這一輪的退不了、附 id 可 listen；stdout 說明用英文、詳細一些（兩句寫法 AI 取） | 第 35、36 段 |
 | hook 知道是誰叫的（題單頁 A2） | 選甲：hook 的事件 JSON 一定帶 `"agent": 根基`，工具不帶。絕對路徑、emit 不替它加、goal 事件帶上是 AI 取的 | 第 37 段選甲 |
 | 任意指令的工具（題單頁 B4） | 選乙：規範不限，要擋就在 `before_tool` 掛 `-b` hook；之後可開新版本做 `before_shell` 這種 | 第 38 段選乙 |
+| 工具說明夾帶（題單頁 B5） | 選乙：預設照 tooldef 的 description 原樣送，`tools add --desc TEXT` 讓加的人蓋掉 | 第 39 段選乙 |
 | goal 次數 | 連續沒進展的上限預設 10 改 3，可用 argv 調（旗標 `-n`／`--nudges N` AI 取的）；他說「或許」，先照寫 | 第 30 段 |
 
 AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。
@@ -409,3 +411,9 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 （eca-aos 問題單頁 B4：能執行任意指令的工具——甲不限、信得過才加；乙〔推薦〕不限、要擋掛 `before_tool` 的 `-b` hook；丙規範禁止。他回：）
 
 > 乙。之後可以開新版本，做before_shell這種
+
+### 第 39 段
+
+（eca-aos 問題單頁 B5：別人寫的工具 description 可能夾帶命令——甲原樣送；乙〔推薦〕預設原樣、`tools add --desc TEXT` 讓加的人蓋掉；丙送模型時加來源標記。他回：）
+
+> 乙
