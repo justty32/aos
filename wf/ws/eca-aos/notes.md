@@ -1189,3 +1189,5 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 11:27 第 24 段選甲：hooks/<事件>/notify/ 與 blockable/，逾時一律 60 秒。agent 介面剩 eca（晚點）、goal（先放）。
 - 11:28 第 25 段：注意到呼叫用 -b、靜態用資料夾擺法的分別，「我覺得可以」；開始談 eca agent。
 - 11:36 第 26、27 段：eca v0.1.0 open 選甲，stdout 最後一行是 tmux 名字、-a/--attach 直接接上；watch 隨時可退出不影響；peek xxxx 自動補 /；close 與骨架我擬。agent 介面只剩 goal（先放）。
+- 11:38 第 28 段：問 peek 遇到 status／usage 以外的指令會怎樣；然後談 goal。
+- 11:41 第 29 段：peek 預設「可以」，context 以後另開版本；goal 選甲（語法糖），hook 被別處清掉「不管」；agent 介面談完。他：「然後可以開工了，想做啥就做啥。」→ 我來決定下一步並開工。
