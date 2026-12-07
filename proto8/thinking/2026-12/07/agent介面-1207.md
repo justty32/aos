@@ -32,6 +32,8 @@ aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
 - **一份定義本身就是一支工具，放 v0.1.1**（第 5 段）：原始碼 v0.1.1 加（可選）`S agent ask`＝臨時起一隻、交這句話、回答印在 stdout、然後收掉。
 - **看對話**（第 5 段）：參考 proto8 `aos-agent history`（ls／rm／summarize／set；ls 一則一行 `LINE TAB ROLE TAB TEXT`，工具呼叫寫成 `-> name(arguments)`）。工具呼叫三種顯示：跳過、濃縮（像 Claude Code，一行只說用了哪支工具、成功與否）、完整；**預設濃縮**，用 `--xxx yyy` 設定（AI 先寫 `--tools skip|brief|full`）。
 - **v0.1.1 執行中的本體整組照 proto8 搬**（第 6 段選甲）：history、tools、llm 三組改成呼叫格式的寫法；history 另外加 `append`。
+- **版本切法改了**（第 8 段）：執行中的本體 v0.1.1 只加 history；v0.1.2 是 llm；v0.1.3 才是 tools。「我們一個一個慢慢來」。（第 6 段的「三組照搬」因此只剩 history 照搬。）
+- **history 的小細節照 AI 預設**（第 8 段「history這塊可以」）：ls 預設最後 20 則、`-a`／`-n K`／範圍、行號從 1 算；太長截 200 字、`-l` 不截、`-j` JSON；`--tools skip|brief|full` 預設 brief；append `--role` 預設 user；rm／set／summarize 換掉的不留；跑著時被改，從下一次問模型起生效，不另加 pause。
 - **範圍：甲**——v0.1.0 只管對話（say／ask／listen）；`llm`、`prompts`、`tools` 留到 v0.1.1 再疊上去，像 kernel 一版疊一版。
 
 ## 原話（逐字，按講的順序）
@@ -71,3 +73,15 @@ aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
 （eca-aos 列了 proto8 `aos-agent history` 的樣子〔ls／rm／summarize／set；ls 預設最後 20 則、-a／-n／-l／-j；刪掉的預設留一份；改前建議 ctl pause〕，另有 tools〔ls／get／add／rm／reset〕、llm〔ls／set／rm／reset〕。問 v0.1.1 要不要整組照搬：甲〔推薦〕三組照搬改寫法；乙只放 history ls、其餘往後挪。他回：）
 
 > 甲。然後history這邊除了ls,rm,set之外，也幫我添加append
+
+### 第 7 段
+
+（eca-aos 正在記第 6 段、草稿裡寫「旗標名、--role 預設user、proto8 的 -n／--keep／reset 等小細節…實作時再刪補」時，他補：）
+
+> 小細節這塊馬上就來做處理
+
+### 第 8 段
+
+（eca-aos 列了 13 條小細節的預設：history 1～6〔ls 則數與範圍、截斷與 -l／-j、--tools、append --role、換掉的不留、跑著時被改從下次問模型起生效〕、tools 7～10、llm 11～13，說比較沒把握的是 5〔不留〕與 12〔set 改成 argparse 寫法〕。他回：）
+
+> history這塊可以。tools和llm先別動。...v0.1.1還是只加history就好了吧。然後v0.1.2就是llm，1.3才是tools。我們一個一個慢慢來
