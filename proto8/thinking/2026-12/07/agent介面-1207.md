@@ -4,7 +4,7 @@
 
 使用者 12-07 compact 後「我們直接來討論agent介面」。**這份記原話與當場定的**；AI 擬的稿標明是 AI 擬的。
 
-## 定了的（整理到第 14 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
+## 定了的（整理到第 15 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
 
 ```
 aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
@@ -22,7 +22,13 @@ aos agent規範v0.1.0・執行中的本體（依呼叫格式v0.0.8，領域爲ag
       say、ask都可加 --queue 改成排隊：一輪做完才收這句，一句一答。
     4.chat：連續的say、listen循環——讀一句、say、listen到回答印出來，再讀下一句，直到stdin結束。途中有其他人插話不管。
 aos agent規範v0.1.1・執行中的本體：
-    status、ctl：（放在history前一版；內容還沒談。proc v0.1.0已有ctl stop與state／status。）
+    1.ctl：proc v0.1.0的ctl stop之外，再加跑著時才用得到的：
+        pause：在兩步之間停住，它還活著；改history前先pause就安全。
+        resume：從pause停住的地方接著做。
+        cancel：丟掉正在做的這一輪，回去等下一句。
+        把停掉的叫起來（start／wake）要碰kernel，後續再說。
+    2.status（＝state）：第一行是 idle、busy、paused、stopping 其中一個；後面怎麼寫不管。
+        要細看它正在呼叫工具、正在產字等，後續再說。
 aos agent規範v0.1.2・執行中的本體：
     history：它的對話。
         ls：一則一行（行號、角色、內容），行號從1算。預設印最後20則；-a 全部、-n K 最後K則，或給範圍 N、A-B、A-。
@@ -89,11 +95,12 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描
 | chat | 補進 v0.1.0，跟 say／listen／ask 同處：連續的 say／listen 循環，不管插話 | 第 14 段 |
 | 版本重排 | v0.1.1 status／ctl（history 前一版）、v0.1.2 history＋system、v0.1.3 llm、v0.1.4 tools、v0.1.5 hook、v0.1.6 goal | 第 14 段 |
 | eca agent 規範 | open／close／watch 另開一份，專門給 eca；peek 他問「應該也是eca？」，AI 推薦是，先放進去 | 第 14 段 |
+| v0.1.1 | ctl 加 pause／resume／cancel，碰 kernel 的（start／wake）後續；status 第一行 idle／busy／paused／stopping，細看後續 | 第 15 段選甲 |
 
 AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。
 
-### 還沒談的（第 14 段）
-- 內容：status／ctl（v0.1.1）、hook（v0.1.5）、goal（v0.1.6）、eca agent 規範（open／close／watch／peek）。
+### 還沒談的（第 15 段）
+- 內容：hook（v0.1.5）、goal（v0.1.6）、eca agent 規範（open／close／watch／peek）。
 - 原始碼規範：執行期談完再回來。
 - `proto9/spec/tool.md` 的 `NAME.json` 要改成 tooldef（沒動）。
 
@@ -182,3 +189,9 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 （compact 之後；compact 前 eca-aos 回報整理完，列了 proto8 `aos-agent` 還沒搬的：status／ctl、chat、open／close／watch、peek、hook、system、goal。他回：）
 
 > 剛compact完。我先說，我們現在都是在說agent的執行期規範，原始碼規範等執行期討論完之後再回來弄。然後先說chat，這個直接幫我補到跟say/listen/ask同個地方，很簡單，就是連續的say listen循環，然後我們不管途中有其他人要插話的情況。open/close/watch得是另外開一個版本，這是專門用於eca的...對，eca agent規範。peek應該也是eca？。status,ctl幫我放在history前面一個版本。system跟history放在一起。hook放在新版本。goal放在hook後面的版本。
+
+### 第 15 段
+
+（eca-aos 重排完版本，問 v0.1.1 的 ctl 要比 proc 的 `ctl stop` 多哪些：甲〔推薦〕只加跑著時有意義的 pause／resume、cancel，叫醒停掉的（start／wake）歸 kernel；乙照 proto8 三對全搬加 retry。另說 status 先擬 state 第一行 `idle|busy|paused|stopping`。他回：）
+
+> 甲，確實，我們初期就先簡單一些。要碰kernel的就後續再說。status這個我也覺得可以，就先簡單一些，後續要詳細看到他正在工具呼叫中、產字中，就後續再說
