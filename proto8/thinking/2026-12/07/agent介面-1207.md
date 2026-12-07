@@ -908,3 +908,45 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 （同上，接著補：）
 
 > 不用避開proto8。我們就是要來取代proto8的
+
+### 第 109 段
+
+（eca-aos 報第 106～108 段記好，查了 proto8 11-03 三對〔pause／resume 自己的 ctl、行程在；stop／start 收掉、只有指令叫起；sleep／wake daemon 收工時還在跑的記 sleeping、再開自動醒〕；問 proto9 怎麼擺——甲〔推薦〕三對都留各歸各層：pause／resume 歸 proc〔新版可選〕、stop 歸 proc、start 歸 kernel、sleep／wake 歸 kernel〔kernel 停時跑著的記 sleeping、再起自動醒，也可手動〕，AI 定 kill 後記 stopped；乙不要 sleep／wake；丙 sleep／wake 當別名。他回：）
+
+> 甲
+
+### 第 110 段
+
+（eca-aos 問搬移第 4 題工作夾放哪層——甲〔推薦〕agent 領域 `X agent ws`、`ws set <絕對路徑>`、`S/agent/ws`，自己執行工具時 cwd 就是工作夾；乙 kernel `exec --cwd`；丙不設計、只收絕對路徑；名字 `ws` 還是 `cwd`〔推薦 ws〕。他回：）
+
+> 感覺ws可以退場了，就直接設置cwd就好。反正有AOS_AGENT_SELF來取得agent自己的本體
+
+### 第 111 段
+
+（eca-aos 記好第 110 段，問 cwd 由誰設——甲只有 kernel `exec --cwd`；乙只有 agent `cwd`／`cwd set`〔原始碼預設 `S/agent/cwd`〕；丙〔推薦〕兩個都要：起來時 `--cwd` 優先、再來原始碼預設、再沒有才是 PROC 夾〔AI 定〕。他回：）
+
+> 丙
+
+### 第 112 段
+
+（eca-aos 記好第 111 段，問搬移第 5 題出廠工具包與標準實作放哪——甲〔推薦〕工具包 `$AOS_HOME/packs/<包>/<工具>/`、標準實作 `$AOS_HOME/tool/`；乙 `tools/` 與頂層；丙全放 `tool/`。他回：）
+
+> 喔等等，感覺剛剛那個cwd也可以納入proc介面。然後這題：我預期是$AOS_HOME就是一個有bin, lib, tool, src等等的東西，想想看，就是我們sudo apt安裝之後會長啥樣的
+
+### 第 113 段
+
+（eca-aos 讀第 112 段 cwd 為 proc 新版可選 `cwd`／`cwd set <絕對路徑>`〔agent 沿用〕；重問第 5 題 `$AOS_HOME` 像 apt 裝完——甲〔推薦〕bin／lib／src／tool／iface／doc，執行中的不放 `$AOS_HOME`〔例如 `~/.aos/`〕，AI 定檢查器放 bin、packs 退場改叫 tool、文件夾 doc；乙同甲但執行中放 `$AOS_HOME/var/`；丙照 FHS 拆到系統各處。他回：）
+
+> 甲
+
+### 第 114 段
+
+（eca-aos 記好第 113 段；問搬移第 6 題使用者專區與 agent 之間的信——甲〔推薦，過渡期用丙〕專區做成一隻 proc、新開 `user` 領域〔send／ls／show／answer／verify〕，agent 之間用 ask／say 加 `--from`；乙另開 `mail` 領域，每隻一個信箱、六種 status；丙先不設計、proto8 `aos-user` 照用。他回：）
+
+> 另開mail領域。使用者專區這塊我要回家想想，我覺得這會是一個新版規範，關於使用者如何喬裝打扮混入agent群中
+
+### 第 115 段
+
+（eca-aos 記好第 114 段〔mail 另開領域；使用者專區先放著〕；問搬移第 7 題計時放哪——甲〔推薦〕新開 `timer` 領域，一隻 proc 管 `timer add／rm／ls`，到點照呼叫格式叫一次，AI 推 timer 也是 proc、kernel 停時記 sleeping；乙用 cron；丙做進 agent 內建定時事件。他回：）
+
+> mail領域和timer領域我覺得是agent的子領域。timer這塊...因為沒登記在kernel的proc，就算做自身的一部分，所以agent開這個proc跑timer，這個timer proc就和kernel無關，我覺得甲就好。

@@ -1267,3 +1267,10 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 第 105 段（待補進原話區）。括號：eca-aos 問搬移第 2 題停掉的 proc 留不留（甲現況拿掉／乙〔推薦〕留著、ls -l 標 running/stopped、kernel start <id>、agent 接原 history 與設定、停掉的用 rm --kill 刪本體／丙 exec 加旗標）。原話：「乙」
 - 第 106～108 段（待補進原話區）。括號：eca-aos 問搬移第 3 題 subagent 叫哪個 kernel（甲 env AOS_PROC_KERNEL／乙〔推薦〕agent 也合 kernel 規範、子掛 S/kernel/procs/<id>／丙不定）。原話 106：「對了，剛剛那個proc的，我記得不是還有sleep/wake,start/stop,pause/resume的區別？proto8那邊我記得有針對這點做探討，可以去看看。甲乙都要。乙這種開新版規範」107：「然後直接用AOS_KERNEL就好」108：「不用避開proto8。我們就是要來取代proto8的」→ 第 3 題甲乙都要：env 名 AOS_KERNEL；乙開新版規範。要查 proto8 sleep/wake、start/stop、pause/resume 的探討。
 - 14:4x 條文子 agent（91～97）回來：py 測試重跑全過（iface-check 231、schema-check 39、run 107、iface-ls 31、iface-test 40、tool 88）。剩 iface-check 自己的提醒改 stdout（AI 定：做，下一輪條文派工時一起）。
+- 第 109 段（已寫進原話區）：proc 三對選甲（pause/resume 歸 proc 可選、stop 歸 proc、start 與 sleep/wake 歸 kernel，kernel 停時跑著的記 sleeping、再起自動醒；kill 後記 stopped）。
+- 第 110 段（已寫進原話區）：ws 退場，直接設 cwd（本體靠 AOS_AGENT_SELF）。追問誰設 cwd。
+- 第 111 段（已寫進原話區）：cwd 丙＝kernel exec --cwd ＋ agent cwd/cwd set（S/agent/cwd 預設；順序 --cwd > 原始碼 > PROC 夾）。接著問搬移第 5 題出廠工具包放哪。
+- 第 112 段（已寫進原話區）：cwd 納入 proc 介面；$AOS_HOME 像 apt 裝完的樣子（bin、lib、tool、src…）。
+- 第 113 段（已寫進原話區）：$AOS_HOME 甲（bin/lib/src/tool/iface/doc，執行中的放 ~/.aos/ 等）。接著問搬移第 6 題使用者專區與信。
+- 第 114 段（已寫進原話區）：agent 之間另開 mail 領域（乙）；使用者專區他回家想（新版規範：使用者如何喬裝混入 agent 群）→ 先放著，過渡期 proto8 aos-user 照用（AI 推）。接著問搬移第 7 題計時。
+- 第 115 段（已寫進原話區）：mail、timer 都是 agent 的子領域；timer 甲，agent 自己開 timer proc、不登記 kernel、算 agent 自身一部分。搬移 7 題問完。
