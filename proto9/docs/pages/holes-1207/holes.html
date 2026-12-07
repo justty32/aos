@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<!-- 12-07 原型 agent-1207 第五輪撞出的規範洞（README 洞清單第 56～66 條）做成的題單：5 題給使用者拍板、其餘列成 AI 擬定；自包含、不連外網。 -->
+<!-- 12-07 原型 agent-1207 第五、六輪撞出的規範洞（README 洞清單第 56～71 條）做成的題單：7 題給使用者拍板、其餘列成 AI 擬定；自包含、不連外網。 -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>原型第五輪的洞（12-07）</title>
+<title>原型第五、六輪的洞（12-07）</title>
 <style>
 :root{color-scheme:light dark;
   --bg:#f3f7fb;--card:#ffffff;--card2:#e9f2fa;--ink:#0a2540;--muted:#46607c;
@@ -72,12 +72,12 @@ footer{color:var(--muted);font-size:14px;margin-top:32px}
 <body>
 <main>
 <p class="sub">aos・2026-12-07</p>
-<h1>原型第五輪撞出的洞：5 題給你拍板、8 條 AI 先擬</h1>
-<p class="lead">原型 agent-1207 照 12-07 的規範做到第五輪，README 洞清單第 56～66 條是這輪新撞出來的。方向性的做成 5 張題目卡；實作自然可解的列在最後「AI 擬定」，不對再改。</p>
+<h1>原型第五、六輪撞出的洞：7 題給你拍板、12 條 AI 先擬</h1>
+<p class="lead">原型 agent-1207 照 12-07 的規範做到第六輪。README 洞清單第 56～66 條是第五輪撞出來的，第 67～71 條是第六輪（ask 不乾等、<code>-k</code>）撞出來的。方向性的做成 7 張題目卡；實作自然可解的列在最後「AI 擬定」，不對再改。</p>
 
 <dl class="meta">
   <dt>日期</dt><dd>2026-12-07</dd>
-  <dt>來源</dt><dd>原型第五輪 commit <code>7654f1fb5</code>，<code>proto9/experiments/agent-1207/README.md</code>「照規範寫時碰到的洞」第 56～66 條；規範全文 <code>proto9/user-advice/20261207-aos呼叫格式.md</code>；段號指 <code>proto8/thinking/2026-12/07/agent介面-1207.md</code> 的「agent 第 N 段」。</dd>
+  <dt>來源</dt><dd>原型第五輪 commit <code>7654f1fb5</code>、README 第 56～66 條；第六輪 commit <code>1fc34ce07</code>、README 第 67～71 條（都在 <code>proto9/experiments/agent-1207/README.md</code>「照規範寫時碰到的洞」）；規範全文 <code>proto9/user-advice/20261207-aos呼叫格式.md</code>；段號指 <code>proto8/thinking/2026-12/07/agent介面-1207.md</code> 的「agent 第 N 段」。</dd>
   <dt>怎麼回答</dt><dd>在終端跟 eca-aos 說「第 1 題 甲」這樣就好，可以一次說好幾題（「第 1 題 甲、第 4 題 乙」）。不想現在決定的題跳過。AI 擬定那幾條有意見就說「擬定第 N 條 不行，改成……」。頁尾也可以點選項自動組成一行再複製（只是方便，不點也行）。</dd>
 </dl>
 
@@ -90,6 +90,8 @@ footer{color:var(--muted);font-size:14px;margin-top:32px}
 <tr><td><a href="#q3">3</a></td><td>工具、hook、llm 走 <code>.sock</code> 時，怎麼表示失敗或擋下？</td><td>甲：也看第一行 <code>error: </code></td></tr>
 <tr><td><a href="#q4">4</a></td><td>notify hook 排成一列，一支慢的拖住全部，要不要改？</td><td>乙：一支 hook 一列</td></tr>
 <tr><td><a href="#q5">5</a></td><td>一輪用過工具、goal 還沒完成，要不要繼續催？</td><td>乙：照催，加總上限</td></tr>
+<tr><td><a href="#q6">6</a></td><td>ask 回了 <code>error: llm failed</code>，話其實還留著；呼叫端怎麼知道別再問一次？</td><td>甲：固定開頭分兩類，留著的最後一行是 id</td></tr>
+<tr><td><a href="#q7">7</a></td><td>模型壞掉時，chat 要不要也不乾等？</td><td>乙：印一行原因，接著讀下一句</td></tr>
 </tbody>
 </table>
 
@@ -242,6 +244,75 @@ footer{color:var(--muted);font-size:14px;margin-top:32px}
 </ul></div>
 </article>
 
+<!-- ========== 第 6 題 ========== -->
+<article class="card" id="q6" data-q="6">
+<h3><span class="qid">第 6 題</span>ask 回了 <code>error: llm failed</code>，可是那句話其實還留著、之後會被答；呼叫端怎麼知道不要再問一次？<span class="hole">洞 67</span></h3>
+<p class="lbl">背景</p>
+<p>第 64 段選了甲：ask 碰到那一輪沒問成（或被擋），馬上失敗，第一行 <code>error: llm failed: &lt;原因&gt;</code>。但這個「失敗」跟別的失敗不一樣：那句已經收進 history，下一輪會一起答。原型現在印：</p>
+<pre><span class="bad">error: llm failed: &lt;llm 印的原因&gt;</span>
+The round that took in this message (id m14) stopped without an answer: … Use "X agent listen m14" to get that answer later …</pre>
+<p>一個只看第一行 <code>error: </code>、失敗就重試的程式會再 ask 一次。結果 history 裡同一句出現兩次，下一輪兩句一起送給模型、共用一個回答。</p>
+<p>ask 現在會回的 <code>error: </code> 其實分兩類，只是條文只有「error」一種：</p>
+<table>
+<thead><tr><th>第一行</th><th>那句話</th><th>該怎麼做</th></tr></thead>
+<tbody>
+<tr><td><code>error: not taken: …</code>（before_received 擋下）</td><td>沒收下</td><td>可以再問</td></tr>
+<tr><td><code>error: ask timed out after 600s. … so it was withdrawn …</code></td><td>沒收下（退回了）</td><td>可以再問</td></tr>
+<tr><td><code>error: ask timed out after 600s. … could not be withdrawn …</code></td><td>收下了</td><td>別再問，之後 listen</td></tr>
+<tr><td><code>error: llm failed: …</code>、<code>error: llm blocked: …</code></td><td>收下了（第六輪新的）</td><td>別再問，之後 listen</td></tr>
+</tbody>
+</table>
+<p>逾時那兩種開頭一模一樣，要分只能讀後面的英文；而且「could not be withdrawn」裡也有「withdrawn」，比對字串容易判錯（洞 34 是同一件事）。原型照條文；英文說明叫人 <code>listen &lt;id&gt;</code>，不叫人再問。</p>
+<p class="lbl">選項</p>
+<div class="opts" role="group" aria-label="第 6 題的選項">
+<button type="button" class="opt" data-q="6" data-k="甲" data-rec="1"><b class="k">甲</b><span class="tag">推薦</span><span class="pick">已選</span><br>條文把 ask 的失敗分兩類，各給固定的開頭：沒收下的 <code>error: not taken: …</code>、<code>error: ask timed out, withdrawn: …</code>；收下了的 <code>error: llm failed: …</code>、<code>error: llm blocked: …</code>、<code>error: ask timed out, kept: …</code>。收下了的那幾種，stdout 最後一行是那句的 id（同 say）。
+<span class="res">程式看開頭就知道要不要重試，拿最後一行就能 <code>listen</code>；洞 34 一起解。</span>
+<span class="cost">逾時那兩句的第一行要改寫（現在都是 <code>error: ask timed out after …</code>）；多了一組要守的開頭。</span></button>
+<button type="button" class="opt" data-q="6" data-k="乙"><b class="k">乙</b><span class="tag now">現況</span><span class="pick">已選</span><br>照條文：<code>error: </code> 只有一種；收下了的，英文說明寫 id、叫人 <code>listen &lt;id&gt;</code>、不叫人再問。
+<span class="res">條文、原型都不用改。</span>
+<span class="cost">只看第一行的重試程式會把同一句問兩次；要分兩類只能讀英文句子。</span></button>
+</div>
+<p class="why"><b>為什麼推薦甲：</b>第 56 段之後成敗只看 stdout，第一行就是程式唯一可靠的訊號；甲只是讓這一行多帶一點「話還在不在」，ask 印的英文說明照留。</p>
+<div class="src">相關：
+<ul>
+<li>規範：agent 本體 v0.1.0 第 2 條（ask <code>-t</code> 的兩種逾時說明）、第 5 條（成敗）；v0.1.3「正在ask的人不乾等……馬上失敗，stdout第一行 error: llm failed（或 blocked）: &lt;原因&gt;，並用英文說明這句（附id）還留著……之後可以 listen &lt;id&gt;」。</li>
+<li>原話：第 56 段「乙。」；第 64 段「甲」。<code>error: </code> 的寫法、<code>not taken</code> 這些字是 AI 取的（user-advice「AI 自己加的或改的」）。</li>
+<li>README：洞 34、67。</li>
+</ul></div>
+</article>
+
+<!-- ========== 第 7 題 ========== -->
+<article class="card" id="q7" data-q="7">
+<h3><span class="qid">第 7 題</span>模型壞掉時，chat 要不要也跟 ask 一樣不乾等？<span class="hole">洞 68</span></h3>
+<p class="lbl">背景</p>
+<p>chat 是「讀一句、say、listen 到回答印出來，再讀下一句」。v0.1.3 只讓 ask 不乾等，條文寫「listen照樣一直等」。所以模型一壞：</p>
+<ul>
+<li>打 chat 的人送出一句就卡住，什麼都不印。</li>
+<li>他想再打一句把它推動也不行：chat 卡在 listen 裡，不讀下一句。</li>
+<li>只能等別人從別處 say 一句（那一輪才會重開），或 Ctrl-C 跳出 chat。</li>
+</ul>
+<p>原型照字面，chat 不變（照樣一直等）。</p>
+<p class="lbl">選項</p>
+<div class="opts" role="group" aria-label="第 7 題的選項">
+<button type="button" class="opt" data-q="7" data-k="甲"><b class="k">甲</b><span class="tag now">現況</span><span class="pick">已選</span><br>照字面：chat 照樣一直等。
+<span class="res">條文不用改。</span>
+<span class="cost">模型一壞 chat 就卡住，沒有任何提示；只能 Ctrl-C 或靠別人說話。</span></button>
+<button type="button" class="opt" data-q="7" data-k="乙" data-rec="1"><b class="k">乙</b><span class="tag">推薦</span><span class="pick">已選</span><br>chat 碰到那一輪停下，印一行 <code>(llm failed: &lt;原因&gt;)</code>（被擋就是 <code>(llm blocked: …)</code>），接著讀下一句；下一句送出時，停下的那句跟著一起送、共用一個回答。chat 加 <code>-k</code> 就照樣等（同 ask）。
+<span class="res">人看得到壞了，也能接著打（例如換好 llm 再說「繼續」）。</span>
+<span class="cost">chat 條文要加一句；chat 的輸出多一種不是模型說的行；停下那句的回答跟下一句的合成一個印出來。</span></button>
+<button type="button" class="opt" data-q="7" data-k="丙"><b class="k">丙</b><span class="pick">已選</span><br>chat 碰到就整個結束，stdout 寫 <code>error: llm failed: …</code>（跟 ask 一樣）；要繼續就重開 chat。
+<span class="res">規矩跟 ask 完全一樣。</span>
+<span class="cost">一壞就斷；用管線餵的（<code>cat 問題 | X agent chat</code>）剩下的句子都不送了。</span></button>
+</div>
+<p class="why"><b>為什麼推薦乙：</b>第 64 段選甲是為了「正在等的人不乾等」，打 chat 的人也在等；乙讓他知道壞了又不用重開，加上 <code>-k</code> 就跟 ask 是同一套。</p>
+<div class="src">相關：
+<ul>
+<li>規範：agent 本體 v0.1.0 第 4 條 chat；v0.1.3「正在ask的人不乾等……listen照樣一直等。ask加 -k（--keep-waiting）就不馬上失敗」。</li>
+<li>原話：第 14 段「就是連續的say listen循環，然後我們不管途中有其他人要插話的情況」；第 64 段「甲」；第 65 段「不過乙也不錯。能弄個參數選項嗎」；第 66 段「配上-k」。</li>
+<li>README：洞 68。</li>
+</ul></div>
+</article>
+
 <!-- ========== AI 擬定 ========== -->
 <section class="card ai" id="ai">
 <h2 style="margin-top:0">AI 擬定（實作自然可解，先這樣定，不對再改）</h2>
@@ -255,6 +326,10 @@ footer{color:var(--muted);font-size:14px;margin-top:32px}
 <li><span class="h">洞 65</span><code>agent ctl pause</code> 加 <code>-t S</code>，不給就不設上限；逾時回 <code>error: pause timed out …</code>，pause 的要求照留（之後到兩步之間照停），不要了就 resume；等的途中被 resume 或 agent 要停，回 error（現況）。</li>
 <li><span class="h">洞 66</span>proc 的 <code>X/state</code> 先寫 <code>running</code>、停的時候 <code>stopping</code>；agent 的 paused 不反映到 proc 那層。兩邊怎麼搭，照第 60 段等「複合領域的盟約」那一版。</li>
 <li><span class="h">洞 66</span>kernel <code>kill</code> 那句「失敗才在stderr輸出」改成照成敗條：失敗時 stdout 第一行 <code>error: </code>。這句原本是你第 4 段的原話，第 51、56 段之後已被成敗條蓋過，只是條文沒跟著改。</li>
+<li><span class="h">洞 69</span>「ask 碰到這一輪」＝它那句所在的那一輪：別人的一輪停下時，它還在收件匣（<code>--queue</code> 排隊或在等下次問模型）就不算，agent 回 idle 馬上拿它開下一輪（停下的那幾句一起送），成敗看那一輪；途中插進來、被吸進別人那一輪的，那一輪停下它也馬上失敗。</li>
+<li><span class="h">洞 70</span>一次性的 <code>S agent ask</code> 也收 <code>-k</code>（同一串 argv 兩邊都能用），但沒有下一輪可等，llm 一失敗或被擋照樣馬上回 <code>error: llm failed|blocked: …</code>、返回 1（同洞 51）。「話還留著、可以 listen」的英文說明對它不成立，不印。</li>
+<li><span class="h">洞 71</span>原因縮成一行：換行與連續空白變一個空白、最多 300 字（同 status 的 <code>waiting:</code> 行）；完整的原因只在 <code>llm_failed</code> 事件 JSON 的 <code>"reason"</code>（被擋時沒有這個事件，只剩縮過的）。</li>
+<li><span class="h">洞 71</span>被擋寫成 <code>error: llm blocked: the before_llm hook "&lt;名&gt;" blocked it: &lt;hook 的 stdout&gt;</code>，跟 before_received 擋收話（<code>error: not taken: the before_received hook "&lt;名&gt;" blocked it: …</code>）同一個句型；原本的 <code>blocked before llm: …</code> 不用了，status 的 <code>waiting:</code> 行跟著改。</li>
 </ol>
 <p class="sub">洞 62（notify hook 回頭 ask 卡住整列）併進第 4 題。</p>
 </section>
@@ -273,20 +348,20 @@ footer{color:var(--muted);font-size:14px;margin-top:32px}
 </section>
 
 <footer>
-  <p>出處：<code>proto9/experiments/agent-1207/README.md</code>（洞 56～66、「自己定的」）、<code>proto9/user-advice/20261207-aos呼叫格式.md</code>（呼叫格式 v0.0.8、kernel v0.1.0～0.1.2、proc v0.1.0、agent 原始碼 v0.1.0～0.1.3、執行中的本體 v0.1.0～0.1.7、tooldef v0.1.0）、<code>proto8/thinking/2026-12/07/agent介面-1207.md</code>（「定了的」表與原話；第 80 段「弄成網頁放到桌面我慢慢看」）。「推薦」是 AI 的推薦，還沒定；「現況」是原型現在的做法。</p>
+  <p>出處：<code>proto9/experiments/agent-1207/README.md</code>（洞 56～71、「自己定的」）、<code>proto9/user-advice/20261207-aos呼叫格式.md</code>（呼叫格式 v0.0.8、kernel v0.1.0～0.1.2、proc v0.1.0、agent 原始碼 v0.1.0～0.1.3、執行中的本體 v0.1.0～0.1.7、tooldef v0.1.0）、<code>proto8/thinking/2026-12/07/agent介面-1207.md</code>（「定了的」表與原話；第 80 段「弄成網頁放到桌面我慢慢看」）。「推薦」是 AI 的推薦，還沒定；「現況」是原型現在的做法。</p>
 </footer>
 </main>
 
 <script>
 {
-const KEY = 'holes-1207', N = 5;
+const KEY = 'holes-1207', N = 7;
 let pick = {};
 try { pick = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { pick = {}; }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(pick)); } catch (e) {} };
 const mine = document.getElementById('mine'), lineEl = document.getElementById('line'),
       countEl = document.getElementById('count'), msg = document.getElementById('msg');
 mine.hidden = false;
-const text = () => Object.keys(pick).sort().map(q => `第 ${q} 題 ${pick[q]}`).join('、');
+const text = () => Object.keys(pick).sort((a, b) => a - b).map(q => `第 ${q} 題 ${pick[q]}`).join('、');
 function render() {
   document.querySelectorAll('.opt').forEach(b => b.setAttribute('aria-pressed', String(pick[b.dataset.q] === b.dataset.k)));
   const n = Object.keys(pick).length;
