@@ -446,15 +446,15 @@
       "title": "proto9 介面主線：照使用者 v0.1 做基礎實作",
       "status": "等使用者",
       "flow": "dispatch",
-      "what": "12-06 晚做完：保留字只剩 .aosm（.aosmi/.aosmii，ee93d1a4d；介面夾 .aos/ 當普通資料夾）；第 4 刀 AI 完善範例（9483ab9c7）；tool 介面＋JSON Schema 參數＋tool-ls/tool-call（9700431cb，spec/tool.md）；四合一 agent 五刀（proto9/experiments/quad-1206/，48b7e207e、0f4b091cd、d9e4e401b、85b199655、0a603bbd4）；試玩頁重傳到個人帳號（urls.txt）",
-      "next": "等使用者回家裁：①aos樹即lua 三份報告的題（fable 四題、Argon 三題、Neon 三題，有重疊，待合併）②四合一第 5 刀六個大設計題（金鑰、往上爬、環、量會執行對方、run、掛進來的說明；見 quad-1206/README）③tool 那刀 agent-running/tools/.aosm 刪不刪；頂層規範五題等 v0.2；decl 的 sandbox socket 位置先放著",
+      "what": "12-06 晚做完：保留字只剩 .aosm、第 4 刀範例、tool 介面＋JSON Schema、四合一 agent 五刀（proto9/experiments/quad-1206/）。12-07 早（公司）：使用者定了基礎的「呼叫格式 v0.0.8」（根基＋argv＋stdin，自己執行或交給對方執行；細節一律自己處理；sock 帶點），kernel v0.1.0～0.1.2、proc v0.1.0 疊上去的草稿寫在 proto9/user-advice/20261207-aos呼叫格式.md，等他自己整理成定稿；沒改程式與 spec",
+      "next": "①使用者 compact 後要談 agent 介面（材料：thinking 12-04 agent介面三份、agent-first-1204、quad-1206、spec/tool.md）②先放著：12-06 晚題單頁 12 題（proto9/docs/pages/decide-1206/；幾題前提可能被呼叫格式改掉，答之前先對一遍）、quad-1206 照新規範要改哪些（他說先不用派工）③定稿出來後 proto9/spec 與實驗要跟；頂層規範五題等 v0.2",
       "see": [
         "wf/HANDOFF.md",
+        "proto9/user-advice/20261207-aos呼叫格式.md",
+        "proto8/thinking/2026-12/07/呼叫格式-1207.md",
+        "proto8/thinking/2026-12/07/規範草稿-v008-1207.md",
         "proto9/spec/iface.md",
         "proto9/spec/tool.md",
-        "proto8/thinking/2026-12/06/aos樹即lua-1206.md",
-        "proto8/thinking/2026-12/06/aos樹即lua-argon-1206.md",
-        "proto8/thinking/2026-12/06/aos樹即lua-neon-1206.md",
         "proto9/experiments/quad-1206/README.md"
       ],
       "since": "2026-12-06"

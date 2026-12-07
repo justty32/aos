@@ -12,22 +12,28 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-06 晚（家機，main，個人帳號 ~/.claude，Opus 5.5）——保留字只剩 .aosm、tool 介面＋JSON Schema、四合一 agent 五刀、Lua 視角三家意見、題單頁
+## 2026-12-07 早（公司 WSL，eca-aos，Fable 5.2）——呼叫格式 v0.0.8 定了基礎、kernel／proc 規範疊上去的草稿交給使用者整理；下一個題目是 agent 介面
 
-**狀態**：使用者出門在外、用手機講，說「整理一下，我要compact」。**沒有子 agent 在跑**，沒有殘留行程。本地領先 origin 約 69 個 commit，照常 23:00 push。`proto9/user-advice/` 已進 git（`c7b66c2e1`；先前「不進 git」是頂層自己誤加的規矩，使用者 12-06 22:5x 說「我沒訂過這個規矩」——照一般檔案 commit、push；本文是他寫的，AI 只在檔尾分隔線後整理與附原話）。活樹（`~/aos-home`、proto8）沒碰。
+**狀態**：使用者 10:0x「都弄好後跟我說，我要compact，之後再來討論agent介面」。**沒有子 agent 在跑**，沒有殘留行程。本機領先 origin 幾個 commit，16:50 例行 push（16:45～17:00 不交件）。活樹與 proto8 沒碰（使用者「別管proto8了」）。eca-aos 自己的細節在 [wf/ws/eca-aos/notes.md](ws/eca-aos/notes.md) 的「2026-12-07 早上」段。
 
-**session 內授權**：「你自己開agent做，現在aos-root沒開，你也不在aos體系內，main-alt額度也快沒了。都可以做，全做。」＝main 自己開子 agent 做（opus 實作、fable 規劃、sonnet 小事），不經 main-alt。「家機這些可以清」＝scratch 已清到 213 MB（`~/.aos/scratch-cleanup-1206.txt`；`top-1121-ownerplan`、`top-1121-hooknew` 各剩幾個別 uid 的檔要 sudo）。試玩頁可重傳。agy 型號名改 `Orchestrator (Argon)`（使用者「好啊」，`4767bb48c`），Neon 用 `Gemini 4 Neon (XHigh)`。實作層抉擇照舊不問（標【擬】）。
+**session 內授權**：照舊——他講想法就逐字記進 thinking（今天的檔 [呼叫格式-1207](../proto8/thinking/2026-12/07/呼叫格式-1207.md)，到第 6 段；討論 agent 介面時另開一份或續記）；大題一次一題；**小細節不要拿來問**（今天他對這類一律答「自己處理」「我們不管」）；KISS。Argon 可以叫來潤色或給第二意見（這台的叫法：`/mnt/c/Users/WG-Guanyu/AppData/Local/agy/bin/agy.exe -p … --model "Orchestrator (Argon)" --mode plan --print-timeout 840s`，**cwd 要在 /mnt/c 那側**，在 WSL 的 /tmp 或 repo 會一直要求登入）。
 
-**今天晚上定的（都有原話在 user-advice 檔尾與 `proto9/spec/iface.md` §1.1）**：
-- **保留字只有 `.aosm`**：`.aosmi`＝target 的 `.aosm`、`.aosmii` 遞迴；`.aosme` 拿掉；不讀 `.aos/.meta`；`.aosi`／`.metai`／`.ifacei`／`.execi` 不做。介面夾裡的 `.aos/` 是普通資料夾（疊兩次退場），規則 4 入口照舊先判。替換／忽略／mapping 以後放 `.aosm` 設定（格式不替他設計）。「.aosm不要濫用」。`805b9f46c`→`07a9ed0ed`→`ee93d1a4d`；fable 報告 `aosmi-metai-可行性-1206.md`、`只留aosm-1206.md`。
-- **第 4 刀**：範例「先這樣就可以」，AI 完善已做（`f71eb65b6`、`9483ab9c7`，`proto9/experiments/iface-way2-1206/`）。
-- **tool 介面**：「可以去做結構化參數了，善用json和json schema」——工具旁放 `NAME.json`（MCP 形：name/description/inputSchema）、`tool-ls`、`tool-call`、`proto9/spec/tool.md`、`$AOS_HOME/iface/`（`9700431cb`）。
-- **四合一 agent**（agent+proc+tool+kernel，原始碼與執行時）：五刀全做完，`proto9/experiments/quad-1206/`（`48b7e207e`、`0f4b091cd`、`d9e4e401b`、`85b199655`、`0a603bbd4`）；施工書 `四合一agent-1206.md`，三題全照推薦。
-- decl 殘跡清了 aos-daemon（`5997a2c4d`，兩個【擬】）；sandbox 的 `.aos/decl/aos/llm|net` 「先放著」。
-- 試玩頁改由個人帳號發：https://claude.ai/artifact/ExFDyd7UYXvixpJiVXeepN（`proto9/docs/pages/try-1205/urls.txt`；舊連結在 main-alt 公司帳號停在凌晨版）。使用者還沒玩。
+**今天早上定的（原話第 1～6 段，都在 [呼叫格式-1207](../proto8/thinking/2026-12/07/呼叫格式-1207.md)）**
+- **呼叫格式 v0.0.8 是基礎**：一次呼叫＝根基＋argv（子領域、子指令、參數與修正）＋stdin → stdout/err＋返回碼；自己執行（可執行檔 N，或資料夾的 `N/.exec`）或交給對方執行（sock：檔案就是 N 本身、資料夾是 `N/.sock`；或 `N/.in`＋`N/.out`；第一行寫 argv、之後是 stdin），同一個格式。根基可以先提供子領域（`X/kernel.sock` ≡ `X/kernel/.sock`，寫入時省略 `kernel`）。**sock 帶點**。
+- **一律「自己處理」**：返回碼只說「原則上0就是一切正常」；stderr 預設混在 stdout；帶空白的參數傳不了；env 不默認支援；路徑照執行那方的 cwd；`.in` 何時結束；對方執行時 exec 失敗分不出來。「等以後愈用愈熟，就自然會長出規範…但目前這些基礎規範就是這些。」
+- 參數與修正是同一種東西，以 python argparse 為準；一秒從發起端算；`kill` 成功不輸出、失敗才 stderr；`rm` 只移出管理、要砍用 `rm --kill`；`state` 是單純的可讀檔案、跟呼叫無關；`status` 視同 `state`。
+- `.aosm` 保持至高、只當入口指路、不管零散的；`kernel/meta` 留著位子、現在不需要。
 
-**等使用者裁（下一步就是這個）**：題單頁「今晚待裁」https://claude.ai/artifact/RMJ35sgQaJV8HWSjwEhe8Z（`proto9/docs/pages/decide-1206/`，`3c14b0244`）——12 題：A1～A6 介面設計（Lua 視角三份報告合併：`aos樹即lua-1206.md`、`-argon-`、`-neon-`；Neon 挖到的真洞：規則 5 先比檔/夾，腳本檔驗不了資料夾）、B1～B5 四合一安全（金鑰、往上爬、環、run=shell、掛進來的說明）、C1 `agent-running/tools/.aosm` 刪不刪。他會貼回一行「A1甲 …」；A3 的推薦與 B2 丙是做頁的 agent 自己加的，要提醒。頁面沒在真瀏覽器看過。進度檔 `proto9-iface-v01` 已記。
+**產出**
+- 草稿（呼叫格式 v0.0.8 八條＋kernel v0.1.0～0.1.2＋proc v0.1.0）：**[proto9/user-advice/20261207-aos呼叫格式.md](../proto9/user-advice/20261207-aos呼叫格式.md)**（使用者「把東西寫到proto9/user-advice，我之後整理」；AI 擬、Argon 潤色、照第 4 段改過；檔尾列了 AI 自己加的五處與逐字原話）。**定稿由他自己整理**，別替他改正文。
+- 過程：[規範草稿-v008-1207](../proto8/thinking/2026-12/07/規範草稿-v008-1207.md)（初稿、Argon 潤色版與八處歧義、改過的版本）。
+- 沒改任何程式與 `proto9/spec/`。
 
-**12-06 22:5x 追加（使用者睡前）**：Fable 讀他新寫的 kernel/proc 規範（`proto9/user-advice/20261206-aos規範.md`）出報告 `proto8/thinking/2026-12/06/kernel-proc規範-fable-1206.md`（`6e82a7776`，六題快答）。他讀完沒裁六題，改提新方向：kernel 規範 v0.0.8——`X kernel xxx`、`X/kernel/xxx`、`X/kernel/some/xxx` 三形式皆可且可互轉；固定 meta（先 `X kernel meta`、後 `X/kernel/meta`；通道 x > .sock > .in/.out），meta 裡寫 some 是啥、mapping、各子指令實現方式。原話記在報告檔尾。下次接著談，未派工。
+**下一步：討論 agent 介面**（他 compact 後要談；他還沒說從哪裡談起）。手邊的材料：12-04 的 [agent介面pseudo](../proto8/thinking/2026-12/04/agent介面pseudo-1204.md)／[簽章](../proto8/thinking/2026-12/04/agent介面簽章-1204.md)／[規劃](../proto8/thinking/2026-12/04/agent介面規劃-1204.md)（當時三題沒裁）、原型 `proto9/experiments/agent-first-1204/`、12-06 的四合一 `proto9/experiments/quad-1206/`（agent＋proc＋tool＋kernel）、`proto9/spec/tool.md`；他過去的 pseudo code 在 `wf/user/advice/20261106.md`、`20261027.md`。今天的呼叫格式會直接影響 agent 介面怎麼寫（ask／say 是呼叫、state 是可讀檔案、env 不傳所以呼叫鏈要走 argv）——這是 eca-aos 的讀法，沒跟他談過。
 
-**還開著（承前）**：頂層規範五題等 v0.2；新 fsm agent 要不要取代 `py/agent`；`ctl_split` 測試偶爾失敗；請公司做的五項（見 `17b5e67b9` 的 HANDOFF）。
+**先放著的（他說的）**
+- 12-06 晚題單頁 12 題（https://claude.ai/artifact/RMJ35sgQaJV8HWSjwEhe8Z ，`proto9/docs/pages/decide-1206/`）：「先等等，我想先把agent介面討論好」。其中幾題的前提可能被呼叫格式改掉（例如 env 不默認支援碰到 B1 金鑰被繼承），答之前要先對一遍。
+- `quad-1206` 照新規範要改哪些：「先不用派工改」（也還沒列）。
+- proto8：這台活樹的 `proto8/lib` 還是 12-04 13:51 裝的，缺 `b615210e2`、`3da53d91f`；這台 `/bin/sh` 是 dash，裝之前先跑 `proto8/py/tests/test_install_swap.py`。家機 12-04 請公司做的五項（`17b5e67b9` 的 HANDOFF）只查了第 2 項前半（12-04 那次安裝沒有弄停任何 proc）。他說「別管proto8了」，不催。
+
+**還開著（承前）**：頂層規範五題等 v0.2；新 fsm agent 要不要取代 `py/agent`；`ctl_split` 測試偶爾失敗；12-06 fable 報告的六題快答（多數已被今天的呼叫格式答掉或改掉前提，沒逐題對）。
