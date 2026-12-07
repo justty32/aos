@@ -4,7 +4,7 @@
 
 使用者 12-07 compact 後「我們直接來討論agent介面」。**這份記原話與當場定的**；AI 擬的稿標明是 AI 擬的。
 
-## 定了的（整理到第 43 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
+## 定了的（整理到第 44 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
 
 ```
 aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
@@ -106,12 +106,15 @@ aos agent規範v0.1.7・執行中的本體：
     goal：給它一個目標，它自己停下來時就提醒它，直到目標完成。是hook＋tool＋emit的語法糖，沒有另外的機制。
         X agent goal：印出目前的goal（狀態、內容、連續提醒了幾次）；沒有就不印。
         goal set [-n|--nudges N]：設一個新的，內容走stdin，也可以直接寫在argv後面；提醒次數從0算；N是連續沒進展幾次就暫停，預設3。
-            同時掛上一個done事件的notify hook（催）、加上一支goal_done工具（讓它自己說做完了）；hook ls、tools ls看得到。
-        goal done：標成完成，不再提醒。goal clear：刪掉，並拿掉那個hook與工具。
-        催：done事件（一輪做完）時，若沒有排隊的話、goal還在進行，就對它say一句「goal：內容（第N次提醒）」。
-        用過工具就算有進展，次數歸0；連續提醒N次都沒有進展，就暫停goal（再提醒一句說暫停了）；goal set重新開始。
+            同時掛上兩個notify hook與一支工具，hook ls、tools ls看得到：
+              done事件 → 呼叫 X agent goal remind（催）；tool事件 → 呼叫 X agent goal progress（有進展）；goal_done工具 → 呼叫 X agent goal done（讓它自己說做完了）。
+        goal done：標成完成，不再提醒。goal clear：刪掉，並拿掉那兩個hook與工具。
+        goal remind：若沒有排隊的話、goal還在進行，就對它say一句「goal：內容（第N次提醒）」；連續提醒N次都沒有進展，就暫停goal（再提醒一句說暫停了）；goal set重新開始。
+        goal progress：次數歸0（用過工具就算有進展）。
+        這兩個是給hook叫的，人也能叫。計數記在agent裡（X agent goal印得出來）。
         goal用emit發三個事件：goal_set（設了新的）、goal_done（標成完成）、goal_paused（沒進展暫停）；內容是目前goal的JSON（"agent"、狀態、內容、連續提醒了幾次）。
         hook或工具在goal clear前已被別人拿掉，自己處理。
+        goal_done工具怎麼知道要叫回哪一隻agent：還沒定（第 44 段之後在問）。
 
 aos eca agent規範v0.1.0（另一份，專門給eca；依agent規範・執行中的本體，領域爲eca）：
     這是一隻有畫面的agent：畫面是跑在tmux裡的CLI（例如Claude Code）。
@@ -177,6 +180,7 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描
 | 舊範例退場（題單頁 C1） | 選甲：`proto9/experiments/iface-way2-1206/agent-running/` 整個刪掉（git 歷史還在），等原型 agent-1207 驗過再刪 | 第 41 段選甲 |
 | 檢查時准做哪些呼叫（題單頁 A4） | 選乙：不規定，寫檢查的人自己小心；後續再做另一個版本的規範 | 第 42 段 |
 | 舊範例退場範圍 | 選甲：整個 `proto9/experiments/iface-way2-1206/` 退場；quad-1206 的 run.sh 因此暫時跑不完，README 註明，等 quad 改時處理（第 43 段甲） | 第 42、43 段 |
+| goal 維持純語法糖 | 選乙：計數記在 agent 裡，但由兩個 notify hook（done → `goal remind`、tool → `goal progress`）與 goal_done 工具（→ `goal done`）驅動；`remind`／`progress` 兩個子指令與這套接法 AI 取的；工具怎麼知道是哪隻叫的還在問 | 第 44 段選乙 |
 | goal 次數 | 連續沒進展的上限預設 10 改 3，可用 argv 調（旗標 `-n`／`--nudges N` AI 取的）；他說「或許」，先照寫 | 第 30 段 |
 
 AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。
@@ -447,3 +451,9 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 （eca-aos 要刪 `iface-way2-1206` 前發現 `quad-1206` 的 `run.sh`〔6 處〕與 `iface/quad-running/.aos/.iface` 也用到 `agent-running`，問：甲〔推薦〕照樣刪、quad README 開頭註明 run.sh 暫時跑不完；乙等 quad 改完再一起刪。他回：）
 
 > 甲
+
+### 第 44 段
+
+（eca-aos 說原型撞到兩個洞〔goal 的計數得看 agent 內部狀態；goal_done 是工具、不知道是哪隻叫的〕，問 goal 是：甲〔推薦〕agent 內建，goal_done 是內建工具；乙維持純語法糖，補一條讓工具知道是誰叫的〔例如 cwd 設成根基、或工具也帶 "agent"〕，agent 露出 `goal remind` 這類子指令給 hook 叫。他回：）
+
+> 乙
