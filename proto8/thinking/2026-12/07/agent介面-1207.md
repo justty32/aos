@@ -4,7 +4,7 @@
 
 使用者 12-07 compact 後「我們直接來討論agent介面」。**這份記原話與當場定的**；AI 擬的稿標明是 AI 擬的。
 
-## 定了的（整理到第 59 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
+## 定了的（整理到第 60 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
 
 ```
 aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
@@ -215,6 +215,7 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 - 之後開新版本做 `before_shell` 這種事件（第 38 段）。
 - 以後可能有 llm kernel 的實作規範（第 40 段）。
 - 檢查時准做哪些呼叫，另一個版本的規範（第 42 段）。
+- 複合領域的盟約（agent 的 ctl／status 跟 proc 的怎麼搭），後續有需要再出一版（第 60 段）。
 - 題單頁剩的題（見 [題單篩-1207](題單篩-1207.md)）。
 
 ## 原話（逐字，按講的順序）
@@ -572,3 +573,9 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 （eca-aos 問原型的洞：pause 這些放 `X ctl` 還是 `X agent ctl`——甲〔推薦〕ctl、status 只有一份在 proc 那層；乙放 agent 領域〔`X agent ctl pause`、`X agent status`〕，`X ctl stop` 照樣在 proc。他回：）
 
 > 乙。必須各管各的
+
+### 第 60 段
+
+（eca-aos 寫好 ctl／status 各管各的〔`X agent ctl`、`X agent status` 與 proc 的 `X ctl`、`X/state` 分開〕。他補一句：）
+
+> 後續有需要再去出一版新規範，用於這種複合領域的盟約
