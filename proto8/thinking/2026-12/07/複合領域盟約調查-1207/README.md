@@ -6,6 +6,18 @@
 - 第 122 段：「before_shell 事件、llm kernel 規範、檢查時准做哪些呼叫、複合領域盟約、比佈局常用詞、依格式自動配檢查程式 <- 逐一派正規流程去擬，擬好一個就弄一個html」
 - 第 129 段：「剩下的就一次全派出去吧」
 
+## 定位：想法草稿、未定（使用者第 174、175 段，12-07 晚上在家）
+
+使用者第 174 段：「…1.寫多大...老實說，複合領域盟約這東西我只是一個初步構想，目前還沒遇到一個真的需要這個的狀況，我是覺得先寫一份idea草稿就好，不急着定。」所以**整份是想法草稿、不急著定，不進條文**；下面的結論、擬稿、方案比較、拍板題都留著當想法。逐題的處理與原型改動看 [05-第174到175段定位](05-第174到175段定位.md)。
+
+- **第 1 題（寫多大）**：先寫 idea 草稿。
+- **第 4 題（pause）他定了**：「agent ctl pause和proc ctl pause是不同的東西，不要混爲一談。」第 175 段「1按推薦」：agent 這版不做 proc 的 `ctl pause`／`ctl resume`，叫了回 2 → 執行中的本體 v0.1.21（已寫進 user-advice）。所以擬稿裡**盟約一 b、c 與 proc v0.1.5【擬】那兩條不成立**（下面擬稿裡標了作廢，原文不刪）。
+- **第 6 題（`AOS_KERNEL`）**：第 175 段「2.這邊，我們沒有規定要不要給AOS_KERNEL吧，這個我們就不管了」——規範不管，**盟約一 e 不成立**。
+- **第 5 題（停的時間差）**：「timeout的時間差確實是問題，，幫我開fable想想複合領域盟約能不能規定這塊。」另有 fable 在想，另見同夾 06。
+- **第 2、3 題**（誰贏、怎麼宣告）：不問了，留在草稿。
+
+（以下是答題前的草擬，留著當想法。）
+
 全部是推薦與【擬】，沒有一條已定；規範檔、原型都沒動。網頁：[`proto9/docs/pages/drafts-1207/compound-pact.html`](../../../../../proto9/docs/pages/drafts-1207/compound-pact.html)。
 
 ## 結論
@@ -70,19 +82,23 @@ aos 盟約規範v0.1.0（複合領域；依呼叫格式v0.0.11，沒有自己的
             cancel、history、system、llm、tools、hook、goal：agent。
             它起的proc：它的kernel領域（X/kernel/procs/）。timer proc是agent自身的一部分，不在裡面。
         b.pause、resume：X ctl pause、X ctl resume（proc v0.1.2）與 X agent ctl pause、resume（agent v0.1.1）是同一件事：兩個名字、一份狀態，叫哪個都一樣。
+            【作廢：第174段「agent ctl pause和proc ctl pause是不同的東西」；agent不做X ctl pause，見執行中的本體v0.1.21】
             X ctl pause 也收 -t S、逾時回3（agent加的，第1條）。
             只停住agent自己的那一輪；它起的proc、timer照跑（第8條）。
         c.狀態對照（agent status第一行 → X/state第一行）：idle、busy → running；paused → paused；stopping → stopping。
+            【作廢：同b；X/state不因agent ctl pause改】
             先寫agent status、再寫X/state（第5條）。管它的kernel的名冊：這幾個都是running；行程沒了才是stopped或sleeping。
         d.停的順序（合起來最多4秒）：
             (1)不收新的呼叫；還在等的listen回 agent stopped（v0.1.12）；回完手上的。
             (2)跟(1)同時：先停timer proc，再收它起的proc（照kernel v0.1.8，最多3秒）。
             (3)正在跑的notify hook最多再等1秒；排著還沒跑的不跑了。
         e.env：叫工具時給 AOS_AGENT_SELF 與 AOS_KERNEL，兩個都是它自己的根基；工具用 $AOS_KERNEL kernel exec 起的，掛在它底下、跟它一起停。
+            【作廢：第175段「我們沒有規定要不要給AOS_KERNEL吧，這個我們就不管了」，規範不管】
             hook、llm不給AOS_KERNEL（hook用事件JSON的 "agent"）。
         f.錯誤說明開頭是 kernel <根基>: 的，是這個根基的kernel領域出的錯，不是agent領域的。
 
 aos proc規範v0.1.5（依呼叫格式v0.0.11、盟約規範v0.1.0）【擬】：
+    【作廢：第1、2條都靠「兩個pause是同一件事」，第174段不成立；proc v0.1.5這個號已給了「不認得的呼叫不做事」】
     1.X/state 第一行這三個詞有固定的意思：running（在跑）、paused（ctl pause停住了，行程還在）、stopping（ctl stop之後在收尾）。要說這三個意思就用這三個詞；別的詞照舊可以用（例如idle），意思由它自己的規範說。
         有做ctl pause的proc，停住時寫paused，resume後寫回停住前的。
         行程沒了之後X/state停在最後寫的，不保證；在不在跑問管它的kernel。
@@ -97,12 +113,13 @@ aos agent規範v0.1.15・執行中的本體（依盟約規範v0.1.0）【擬】�
     跑著的agent照盟約一。
     v0.1.1的「跟proc的X ctl各管各的」「跟proc的X/state各管各的」照舊，說的是名字與放的地方；兩邊怎麼搭照盟約一b、c。
     v0.1.10「agent停時，它起的一起停」的順序與時間照盟約一d；它叫工具時的AOS_KERNEL照盟約一e。
+    【作廢：盟約一b、c、e那幾句（第174、175段）；盟約一d等同夾06】
 ```
 
 例子：上層 kernel K 起了 agent A（proc id 3），A 又起了子 agent B。
 
 ```
-$ aoscall K/kernel/procs/3 ctl pause            # 等於 … agent ctl pause
+$ aoscall K/kernel/procs/3 ctl pause            # 等於 … agent ctl pause 【作廢：第 174 段，不同的東西；照 v0.1.21 這行回 2】
 $ cat K/kernel/procs/3/state                     # 以前是 running
 paused
 $ aoscall K/kernel/procs/3 agent status | head -1
