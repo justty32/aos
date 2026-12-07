@@ -9,7 +9,7 @@ import agent as A
 os.dup2(1, 2)     # stderr goes with stdout (call format rule 7)
 S = os.path.dirname(os.path.abspath(sys.argv[0]))   # argv[0] is S/.exec: do not follow the symlink
 USAGE = ('usage: S run <body>\n'
-         '       S agent ask [--queue] [text...]\n'
+         '       S agent ask [--queue] [-t S] [text...]\n'
          '       S agent llm | system | tools ls | tools get <name> | hook ls [-a] | hook <event> ls\n')
 
 
@@ -23,12 +23,15 @@ def main(argv):
     if sub == 'ask':
         p = L.AP('agent ask')
         p.add_argument('--queue', action='store_true')
+        p.add_argument('-t', '--timeout', type=float, default=A.ASK_TIMEOUT)
         p.add_argument('text', nargs='*')
         a = p.parse_args(rest)
+        if a.timeout <= 0:
+            raise L.UsageError('agent ask: -t must be more than 0 seconds')
         text = A.read_text(a.text, sys.stdin.buffer if not a.text else None)
         if not text.strip():
             raise L.UsageError('agent ask: empty message (give it in argv or on stdin)')
-        rc, ans = A.ask_once(S, text, a.queue)
+        rc, ans = A.ask_once(S, text, a.queue, a.timeout)
         print(ans)
         return rc
     d = A.load_source(S)

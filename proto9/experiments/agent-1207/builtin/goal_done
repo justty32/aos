@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# goal_done: the tool that `agent goal set` adds (agent spec v0.1.6): the model calls it to say the goal is done; it calls `$AGENT_BODY agent goal done` (AGENT_BODY is set by the agent for its tools).
+# goal_done: the tool that `agent goal set` adds (agent spec v0.1.7): the model calls it to say the goal is done; it calls `$AGENT_BODY agent goal done` (AGENT_BODY is set by the agent for its tools).
 import json, os, subprocess, sys
 if sys.argv[1:] == ['tooldef']:
     print(json.dumps({'name': 'goal_done', 'description': 'Call this when the current goal is done.',

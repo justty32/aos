@@ -1,4 +1,4 @@
-# agent.py: the running agent of the agent-1207 prototype (agent spec, running body v0.1.0-v0.1.6, on top of proc v0.1.0) -- one process serving BODY/.sock and writing BODY/state; also loads an agent source folder (source v0.1.3) and runs in-process for a one-shot `S agent ask`.
+# agent.py: the running agent of the agent-1207 prototype (agent spec, running body v0.1.0-v0.1.7, on top of proc v0.1.0) -- one process serving BODY/.sock and writing BODY/state; also loads an agent source folder (source v0.1.3) and runs in-process for a one-shot `S agent ask`.
 import copy, json, os, re, signal, sys, threading, time
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
@@ -10,7 +10,9 @@ EVENT_RE = re.compile(r'^[A-Za-z0-9_-]+$')
 GOAL_HOOK = os.path.join(HERE, 'builtin', 'goal_nag')
 GOAL_TOOL = os.path.join(HERE, 'builtin', 'goal_done')
 LLM_TIMEOUT, TOOL_TIMEOUT, HOOK_TIMEOUT = 300, 300, 60
-GOAL_LIMIT = 10
+ASK_TIMEOUT = 600      # v0.1.0 ask -t default
+GOAL_NUDGES = 3        # v0.1.7 goal set -n default
+TIMED_OUT = 124        # our exit code for an ask that timed out (as timeout(1))
 
 
 def log(msg):
@@ -19,13 +21,41 @@ def log(msg):
 
 
 def check_event(ev):
+    """v0.1.5 rules for an event id; since v0.1.6 any valid id can take hooks, not only the eight in EVENTS."""
     if not EVENT_RE.match(ev or ''):
         return f'bad event id "{ev}": only letters, digits, _ and -'
     if ev == 'ls':
         return 'an event cannot be called "ls"'
-    if ev not in EVENTS:
-        return f'unknown event "{ev}"; known: {" ".join(EVENTS)}'
     return None
+
+
+def check_emit(ev):
+    """v0.1.6: what `agent emit` may not send -> (exit code, reason) or None."""
+    bad = check_event(ev)
+    if bad:
+        return 2, bad
+    if ev in EVENTS:
+        return 1, f'cannot emit "{ev}": the eight built-in events ({" ".join(EVENTS)}) are the agent\'s own'
+    if ev.startswith('before_'):
+        return 1, f'cannot emit "{ev}": before_ events cannot be emitted'
+    return None
+
+
+def ask_timeout_text(t, mid, where, root):
+    """v0.1.0 ask -t: the English stdout of an ask that timed out. where: 'gate' | 'queue' | 'next' (withdrawn) or 'round' (not)."""
+    head = f'ask timed out after {t:g}s. '
+    if where == 'gate':
+        return (head + 'The message had not been taken in yet (it was still waiting on the before_received hooks, so it never got '
+                'an id), so it was withdrawn: the agent never saw it and will not answer it. Say or ask again if you still '
+                'want an answer.')
+    if where in ('queue', 'next'):
+        at = ('it was still waiting in the queue (--queue) for the current round to finish' if where == 'queue'
+              else 'it was waiting for the agent\'s next call to the model')
+        return (head + f'The message (id {mid}) had not been taken in yet ({at}), so it was withdrawn: the agent never saw it '
+                'and will not answer it. Say or ask again if you still want an answer.')
+    return (head + f'The message (id {mid}) was already taken into the current round, so it could not be withdrawn: the agent '
+            f'may still answer it. Use "{root} agent listen {mid}" to get the answer later, or "{root} ctl cancel" to drop '
+            'the whole round (and every message in it).')
 
 
 # ---------- the source folder (source v0.1.3) ----------
@@ -99,18 +129,20 @@ def hook_lines(hooks, all_=False, event=None):
     return ''.join(x + '\n' for x in out)
 
 
-def tool_lines(tools):
+def tool_lines(tools, descs=None):
     out = ''
     for name, path in tools.items():
         try:
             desc = L.read_tooldef(path)['description']
         except ValueError as e:
             desc = f'(broken: {e})'
+        if descs and name in descs:     # v0.1.4 tools add --desc
+            desc = descs[name]
         out += f'{name}\t{" ".join(desc.split())}\n'
     return out
 
 
-def tool_get(tools, name):
+def tool_get(tools, name, descs=None):
     if name not in tools:
         return 1, f'no tool named "{name}"\n'
     try:
@@ -118,6 +150,8 @@ def tool_get(tools, name):
     except ValueError as e:
         return 1, f'{e}\n'
     td['name'] = name
+    if descs and name in descs:
+        td['description'] = descs[name]
     return 0, json.dumps(td, ensure_ascii=False, indent=2) + '\n'
 
 
@@ -147,6 +181,7 @@ class Agent:
         self.cv = threading.Condition(threading.RLock())
         self.llm, self.system, self.history = [], '', []
         self.tools, self.hooks = {}, {}
+        self.descs = {}           # v0.1.4 tools add --desc: name -> the description sent to the model
         self.goal = None
         self.inbox, self.answers, self.known = [], {}, set()
         self.round = None
@@ -161,6 +196,7 @@ class Agent:
         self.llm, self.system = list(d['llm']), d['system']
         self.history = copy.deepcopy(d['history'])
         self.tools = dict(d['tools'])
+        self.descs = {}
         self.hooks = copy.deepcopy(d['hooks'])
 
     # ----- state (proc v0.1.0 #2, agent v0.1.1 #2) -----
@@ -191,7 +227,9 @@ class Agent:
             return [(n, dict(h)) for n, h in self.hooks.get(event, {}).items() if h['blockable'] == blockable]
 
     def fire(self, event, data):
-        ev = json.dumps({'event': event, 'agent': self.body, **data}, ensure_ascii=False).encode()
+        self.fire_raw(event, json.dumps({'event': event, 'agent': self.body, **data}, ensure_ascii=False).encode())
+
+    def fire_raw(self, event, ev):
         for n, h in self._hooks(event, False):
             t = threading.Thread(target=L.call_capture, args=(h['target'], [], ev),
                                  kwargs={'timeout': h['timeout'], 'procs': self.children}, daemon=True)
@@ -209,28 +247,84 @@ class Agent:
         return None
 
     # ----- talking (v0.1.0) -----
-    def say(self, text, queue=False):
+    def say(self, text, queue=False, box=None):
+        """box (from ask -t): box['abort'] set = the ask gave up while the before_received hooks ran, so do not take it in;
+        box['mid'] is set the moment it is taken in."""
         if self.stopping:
             return 1, 'agent is stopping'
         reason = self.gate('before_received', {'text': text, 'queue': queue})
         if reason is not None:
             return 1, reason
         with self.cv:
+            if box is not None and box.get('abort'):
+                return 1, 'withdrawn (the ask timed out while the before_received hooks ran)'
             self.n += 1
             mid = f'm{self.n}'
             self.inbox.append({'id': mid, 'text': text, 'queue': queue})
             self.known.add(mid)
+            if box is not None:
+                box['mid'] = mid
             self.cv.notify_all()
         self.fire('received', {'id': mid, 'text': text, 'queue': queue})
         return 0, mid
 
-    def listen(self, mid):
+    def listen(self, mid, end=None):
+        """Wait for the answer; with end (a time.time()), give up then and return None."""
         with self.cv:
             if mid not in self.known:
                 return 2, f'unknown id "{mid}"'
             while mid not in self.answers:
-                self.cv.wait()
+                if end is None:
+                    self.cv.wait()
+                    continue
+                left = end - time.time()
+                if left <= 0:
+                    return None
+                self.cv.wait(left)
             return self.answers[mid]
+
+    def ask(self, text, queue=False, timeout=ASK_TIMEOUT):
+        """v0.1.0 ask with -t: say, wait for the answer at most timeout s; on timeout withdraw it if it was not taken in yet."""
+        end = time.time() + timeout
+        box = {}
+        th = threading.Thread(target=lambda: box.__setitem__('said', self.say(text, queue, box)), daemon=True)
+        th.start()
+        th.join(max(end - time.time(), 0))
+        with self.cv:
+            if 'mid' not in box and 'said' not in box:      # still in the before_received hooks: never let it in
+                box['abort'] = True
+                return TIMED_OUT, ask_timeout_text(timeout, None, 'gate', self.root())
+        th.join()
+        rc, mid = box['said']
+        if rc:
+            return rc, mid
+        res = self.listen(mid, end)
+        if res is not None:
+            return res
+        with self.cv:
+            if mid in self.answers:
+                return self.answers[mid]
+            for i, m in enumerate(self.inbox):
+                if m['id'] == mid:
+                    del self.inbox[i]
+                    msg = ask_timeout_text(timeout, mid, 'queue' if m['queue'] else 'next', self.root())
+                    self.answers[mid] = (1, 'withdrawn: ' + msg)
+                    self.cv.notify_all()
+                    return TIMED_OUT, msg
+            return TIMED_OUT, ask_timeout_text(timeout, mid, 'round', self.root())
+
+    def root(self):
+        return self.body or 'X'
+
+    # ----- emit (v0.1.6) -----
+    def emit(self, event, data):
+        bad = check_emit(event)
+        if bad:
+            return bad
+        if self.stopping:
+            return 1, 'agent is stopping'
+        self.fire_raw(event, data)     # as given: no "agent" added; every hook runs as notify, not waited for
+        return 0, ''
 
     # ----- the loop -----
     def loop(self):
@@ -283,6 +377,7 @@ class Agent:
     def tooldefs(self):
         with self.cv:
             items = list(self.tools.items())
+            descs = dict(self.descs)
         out = []
         for name, path in items:
             try:
@@ -291,6 +386,8 @@ class Agent:
                 log(f'tool "{name}" left out: {e}')
                 continue
             td['name'] = name
+            if name in descs:
+                td['description'] = descs[name]
             out.append(td)
         return out
 
@@ -420,19 +517,28 @@ class Agent:
         self.update_state()
         return 0, ''
 
-    # ----- goal (v0.1.6) -----
+    # ----- goal (v0.1.7) -----
     def goal_text(self):
         g = self.goal
-        return '' if not g else f'status: {g["status"]}\nreminders: {g["count"]}\ngoal: {g["text"]}\n'
+        return '' if not g else f'status: {g["status"]}\nreminders: {g["count"]}\nnudges: {g["nudges"]}\ngoal: {g["text"]}\n'
 
-    def goal_set(self, text):
+    def goal_emit(self, event):
+        """v0.1.7: goal_set / goal_done / goal_paused go out through emit; the content is the goal as JSON."""
         with self.cv:
-            self.goal = {'status': 'active', 'text': text, 'count': 0}
+            g = dict(self.goal or {})
+        data = {'agent': self.body, 'status': g.get('status'), 'goal': g.get('text'), 'reminders': g.get('count'),
+                'nudges': g.get('nudges')}
+        self.emit(event, json.dumps(data, ensure_ascii=False).encode())
+
+    def goal_set(self, text, nudges=GOAL_NUDGES):
+        with self.cv:
+            self.goal = {'status': 'active', 'text': text, 'count': 0, 'nudges': nudges}
             hs = self.hooks.setdefault('done', {})
             if 'goal' not in hs:
                 hs['goal'] = {'target': GOAL_HOOK, 'blockable': False, 'timeout': HOOK_TIMEOUT}
             if 'goal_done' not in self.tools:
                 self.tools['goal_done'] = GOAL_TOOL
+        self.goal_emit('goal_set')
 
     def goal_clear(self):
         with self.cv:
@@ -444,6 +550,7 @@ class Agent:
                 self.hooks.pop('done', None)
             if self.tools.get('goal_done') == GOAL_TOOL:
                 del self.tools['goal_done']
+                self.descs.pop('goal_done', None)
 
     def goal_remind(self, ev):
         with self.cv:
@@ -452,12 +559,15 @@ class Agent:
                 return 0, ''
             if ev.get('tools_used'):
                 g['count'] = 0
-            if g['count'] >= GOAL_LIMIT:
+            paused = g['count'] >= g['nudges']
+            if paused:
                 g['status'] = 'paused'
-                msg = f'goal paused after {GOAL_LIMIT} reminders without progress: {g["text"]}'
+                msg = f'goal paused after {g["nudges"]} reminders without progress: {g["text"]}'
             else:
                 g['count'] += 1
                 msg = f'goal: {g["text"]} (reminder {g["count"]})'
+        if paused:
+            self.goal_emit('goal_paused')
         rc, mid = self.say(msg)
         return rc, mid
 
@@ -488,22 +598,26 @@ class Agent:
 
     def h_agent(self, argv, stdin, out):
         if not argv:
-            raise L.UsageError('usage: agent say|ask|listen|chat|ctl|status|history|system|llm|tools|hook|goal ...')
+            raise L.UsageError('usage: agent say|ask|listen|chat|ctl|status|history|system|llm|tools|hook|emit|goal ...')
         sub, rest = argv[0], argv[1:]
         if sub in ('say', 'ask'):
             p = L.AP(f'agent {sub}')
             p.add_argument('--queue', action='store_true')
+            if sub == 'ask':
+                p.add_argument('-t', '--timeout', type=float, default=ASK_TIMEOUT)
             p.add_argument('text', nargs='*')
             a = p.parse_args(rest)
+            if sub == "ask" and a.timeout <= 0:
+                raise L.UsageError('agent ask: -t must be more than 0 seconds')
             text = read_text(a.text, stdin)
             if not text.strip():
                 raise L.UsageError(f'agent {sub}: empty message (give it in argv or on stdin)')
-            rc, mid = self.say(text, a.queue)
-            if rc or sub == 'say':
-                out.write(mid + '\n')
+            if sub == 'ask':
+                rc, ans = self.ask(text, a.queue, a.timeout)
+                out.write(ans + '\n')
                 return rc
-            rc, ans = self.listen(mid)
-            out.write(ans + '\n')
+            rc, mid = self.say(text, a.queue)
+            out.write(mid + '\n')
             return rc
         if sub == 'listen':
             if len(rest) != 1:
@@ -557,11 +671,18 @@ class Agent:
                 return 0
             raise L.UsageError('usage: agent llm [set <path> [args...]]')
         if sub == 'tools':
-            return self.h_tools(rest, out)
+            return self.h_tools(rest, stdin, out)
         if sub == 'hook':
             return self.h_hook(rest, out)
         if sub == 'goal':
             return self.h_goal(rest, stdin, out)
+        if sub == 'emit':
+            if len(rest) != 1:
+                raise L.UsageError('usage: agent emit <event>   (the content on stdin)')
+            rc, msg = self.emit(rest[0], stdin.read())
+            if msg:
+                out.write(msg + '\n')
+            return rc
         raise L.UsageError(f'agent: unknown command "{sub}"')
 
     def h_history(self, argv, stdin, out):
@@ -649,28 +770,31 @@ class Agent:
             return 0
         raise L.UsageError(f'agent history: unknown command "{sub}"')
 
-    def h_tools(self, argv, out):
+    def h_tools(self, argv, stdin, out):
         if not argv:
             raise L.UsageError('usage: agent tools add|rm|ls|get ...')
         sub, rest = argv[0], argv[1:]
         if sub == 'ls':
             with self.cv:
-                tools = dict(self.tools)
-            out.write(tool_lines(tools))
+                tools, descs = dict(self.tools), dict(self.descs)
+            out.write(tool_lines(tools, descs))
             return 0
         if sub == 'get':
             if len(rest) != 1:
                 raise L.UsageError('usage: agent tools get <name>')
             with self.cv:
-                tools = dict(self.tools)
-            rc, text = tool_get(tools, rest[0])
+                tools, descs = dict(self.tools), dict(self.descs)
+            rc, text = tool_get(tools, rest[0], descs)
             out.write(text)
             return rc
         if sub == 'add':
             p = L.AP('agent tools add')
             p.add_argument('--name')
+            p.add_argument('--desc', help='the description sent to the model instead of the tooldef\'s; "-" = read it from stdin')
             p.add_argument('target')
             a = p.parse_args(rest)
+            if a.desc == '-':      # our own: a description with spaces cannot ride in argv over .sock (call format 7)
+                a.desc = stdin.read().decode('utf-8', 'replace').strip()
             path = os.path.abspath(a.target)
             try:
                 td = L.read_tooldef(path)
@@ -683,6 +807,8 @@ class Agent:
                     out.write(f'name "{name}" is taken (use --name)\n')
                     return 1
                 self.tools[name] = path
+                if a.desc is not None:
+                    self.descs[name] = a.desc
             out.write(name + '\n')
             return 0
         if sub == 'rm':
@@ -693,6 +819,7 @@ class Agent:
                     out.write(f'no tool named "{rest[0]}"\n')
                     return 1
                 del self.tools[rest[0]]
+                self.descs.pop(rest[0], None)
             return 0
         raise L.UsageError(f'agent tools: unknown command "{sub}"')
 
@@ -762,17 +889,26 @@ class Agent:
             return 0
         sub, rest = argv[0], argv[1:]
         if sub == 'set':
-            text = read_text(rest, stdin)
+            p = L.AP('agent goal set')
+            p.add_argument('-n', '--nudges', type=int, default=GOAL_NUDGES)
+            p.add_argument('text', nargs='*')
+            a = p.parse_args(rest)
+            if a.nudges < 1:
+                raise L.UsageError('agent goal set: -n must be 1 or more')
+            text = read_text(a.text, stdin)
             if not text.strip():
                 raise L.UsageError('agent goal set: empty goal')
-            self.goal_set(text)
+            self.goal_set(text, a.nudges)
             return 0
         if sub == 'done':
             with self.cv:
                 if not self.goal:
                     out.write('no goal\n')
                     return 1
+                changed = self.goal['status'] != 'done'
                 self.goal['status'] = 'done'
+            if changed:
+                self.goal_emit('goal_done')
             return 0
         if sub == 'clear':
             self.goal_clear()
@@ -819,17 +955,17 @@ def run(S, body):
     return 0
 
 
-def ask_once(S, text, queue=False):
-    """Source v0.1.1 `S agent ask`: start one in-process, give it the sentence, print the answer, end it."""
+def ask_once(S, text, queue=False, timeout=ASK_TIMEOUT):
+    """Source v0.1.1 `S agent ask`: start one in-process, give it the sentence, print the answer, end it.
+    -t (our own here, like the running ask): on timeout the one-shot agent is ended either way, so nothing answers later."""
     a = Agent(None, S)
     a.apply_source(load_source(S))
     t = threading.Thread(target=a.loop, daemon=True)
     t.start()
-    rc, mid = a.say(text, queue)
-    if rc == 0:
-        rc, ans = a.listen(mid)
-    else:
-        ans = mid
+    rc, ans = a.ask(text, queue, timeout)
+    if rc == TIMED_OUT and 'already taken into' in ans:
+        ans = (f'ask timed out after {timeout:g}s. The message was already taken in, but this was a one-shot agent '
+               f'(S agent ask), so it was ended now and will not answer; there is nothing to listen to later.')
     a.stop()
     t.join(5)
     a.wait_hooks(5)

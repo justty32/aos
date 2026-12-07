@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# goal_nag: the "done" notify hook that `agent goal set` hangs (agent spec v0.1.6): hands the event to `AGENT agent goal remind`, which says the reminder when the goal is on and nothing is queued.
+# goal_nag: the "done" notify hook that `agent goal set` hangs (agent spec v0.1.7): hands the event to `AGENT agent goal remind`, which says the reminder when the goal is on and nothing is queued.
 import json, os, subprocess, sys
 raw = sys.stdin.buffer.read()
 ev = json.loads(raw or b'{}')
