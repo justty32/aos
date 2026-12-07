@@ -268,7 +268,7 @@
       topic: 'llm-kernel',
       page: 'llm-kernel.html',
       readme: R + 'llm-kernel調查-1207/README.md',
-      intro: '使用者第 158～161 段已答完，條文已寫進 user-advice：新開 llm kernel 規範 v0.1.0～v0.1.3，agent 跟著開執行中的本體 v0.1.18。7 題都標了已答：第 1、3、4、5 題照推薦；第 2 題不是原選項（preset 的叫法）、第 6 題跟推薦不同（只記不擋＋hook）、第 7 題第三個數換成「被 hook 擋下」，備註裡寫清楚了。寫條文時碰到的 3 題（agent 的重試、hook 掛法字序、hook 找不到算不算擋）還沒問，在頁上「要你決定的」。',
+      intro: '使用者第 158～161 段已答完，條文已寫進 user-advice：新開 llm kernel 規範 v0.1.0～v0.1.3，agent 跟著開執行中的本體 v0.1.18。7 題都標了已答：第 1、3、4、5 題照推薦；第 2 題不是原選項（preset 的叫法）、第 6 題跟推薦不同（只記不擋＋hook）、第 7 題第三個數換成「被 hook 擋下」，備註裡寫清楚了。寫條文時碰到的 3 題（agent 的重試、hook 掛法字序、hook 找不到算不算擋）：第 168 段答了重試（照推薦：不自動重試，`llm_failed` 多帶 `exit`）與 hook 找不到（放行，不照推薦），寫進執行中的本體 v0.1.20、llm kernel 規範 v0.1.4；字序還沒問，在頁上「要你決定的」。',
       questions: [
         {
           id: 'llm-kernel/Q1', title: 'llm kernel 是什麼',
@@ -481,6 +481,7 @@
       topic: '比佈局常用詞',
       page: 'layout-words.html',
       readme: R + '比佈局常用詞調查-1207/README.md',
+      intro: '使用者第 169、170 段已答完，條文已寫進 user-advice：介面通用規範 v0.2（比佈局的詞），另開呼叫格式 v0.0.12、kernel 規範 v0.1.8（`.sock` 要收拾乾淨）。5 題都標了已答：第 1 題乙，但寫法是 `.aosm` 指到 iface 領域的 meta；第 2 題不是原選項（兩張名單＋`all_optional`）；第 3、4 題照推薦；第 5 題先放著。備註裡寫清楚了。寫條文時碰到的 4 題（meta 在同層算不算成員〔調度者的讀法〕、`"meta"` 的寫法、target 同名的 meta、kernel 再起時掃不掃）還沒問，在頁上「要你決定的」。',
       questions: [
         {
           id: '比佈局常用詞/Q1', title: '這幾個詞（可有可無、不准多、每個都合、要叫得動）寫在哪',
@@ -490,7 +491,9 @@
             O('乙', '`.aosm` 只寫 `"layout": "<檔路徑>"` 指過去，詞寫在那個檔（meta）。', '`.aosm` 維持只指路；每個用詞的子夾多一個檔，檔名、放哪要再定。'),
             O('丙', '資料夾介面不學，要用就在那一格放 schema-check 的 JSON。', '零新條文；資料夾介面照舊說不出、看不穿。')
           ],
-          recommend: '甲', note: '「拿去比時怎麼讀這一夾」不屬於哪個領域，照第 57 段的標準算通用。'
+          recommend: '甲', note: '「拿去比時怎麼讀這一夾」不屬於哪個領域，照第 57 段的標準算通用。',
+          preset: { answer: '乙', why: '第 169 段：「1.乙。」第 170 段：「2.啊？那不如.aosm裏面寫一個指向iface領域的meta的路徑，然後在裏面寫這類規則。」',
+            note: '跟推薦不同。乙，但指過去的不是一個 layout 檔，而是 iface 領域的 meta：介面夾每層的 `.aosm` 寫 `"meta": {"iface": "<路徑>"}`（寫法 AI 取的），meta 是一份 JSON，詞收在它的 `"layout"` 裡；`.aosm` 照舊只指路。meta 就在同一層時不算成員，是調度者的讀法（第 170 段「啊？」回的是這個麻煩），要當面確認。寫進介面通用規範 v0.2 第 5 條開頭。' }
         },
         {
           id: '比佈局常用詞/Q2', title: '可有可無怎麼寫（12-05 第 39 段你選過「照抄 required」）',
@@ -499,7 +502,9 @@
             O('甲', '`"optional"` 列例外：沒列的照舊必須有；同一個名單也能點到介面夾放不進去的名字。', '出錯時會報 missing。（跟那次不同）'),
             O('乙', '`"required"` 列必須的，寫了之後沒列的全變可有可無。（維持那次）', '字跟 JSON Schema 一樣；要再加一個名單點放不進去的名字；多放一格忘了補會安靜變鬆，沒人知道。')
           ],
-          recommend: '甲', note: '甲出錯時會報 missing，乙出錯時沒人知道。'
+          recommend: '甲', note: '甲出錯時會報 missing，乙出錯時沒人知道。',
+          preset: { answer: '甲', why: '第 169 段：「2.甲乙都可，額外添加一個all_required。」第 170 段：「1.那還是叫all_optional吧，默認就是false。」',
+            note: '不是原選項（標甲只因為 `"optional"` 那張照留）：`"optional"`、`"required"` 兩張名單都有，再加總開關 `"all_optional"`——不寫或 false＝沒被點名的都必須有（＝v0.1），true＝都可以缺。兩張名單在 true、false 時都能寫、同一個名字兩張都有算寫錯，是 AI 取的。寫進 v0.2 第 5 條 a。' }
         },
         {
           id: '比佈局常用詞/Q3', title: '「每個成員都合某介面」管不管有點到的成員',
@@ -508,7 +513,9 @@
             O('甲', '只管沒點到的（JSON Schema、schema-check 現在的讀法）。', '一層裡可以同時有固定成員與名冊；第 9 條寫得出。'),
             O('乙', '點到的也要合（TypeScript 的讀法）。', '一層只能放同一種東西；第 9 條寫不出。')
           ],
-          recommend: '甲', note: ''
+          recommend: '甲', note: '',
+          preset: { answer: '甲', why: '第 169 段：「剩下都用推薦。」',
+            note: '`"others"` 只管沒被點到的成員；被點到＝A 這層有同名的格，或列在 optional、required、callable。寫進 v0.2 第 5 條 b。' }
         },
         {
           id: '比佈局常用詞/Q4', title: '「要叫得動」怎麼判',
@@ -517,7 +524,9 @@
             O('甲', '只看得到的：可執行檔、sock，或資料夾有 `.exec`、`.sock`、`.in`＋`.out`；不去叫。', '`--run=no` 也判得出；`.sock` 檔還在、程式已死時會判成叫得動（活不活著是 proc 的 `state` 在答）。'),
             O('乙', '真的叫一次。', '判得準；會動到對方，要等「檢查時准做哪些呼叫」那版先定。')
           ],
-          recommend: '甲', note: ''
+          recommend: '甲', note: '',
+          preset: { answer: '甲', why: '第 169 段：「剩下都用推薦。4.所以通用呼叫那邊要說一下，.sock記得要收拾乾淨。」第 170 段：「3.甲」',
+            note: '`"callable"` 只看不叫（v0.2 第 5 條 c）。另外為了不被死掉的 `.sock` 騙：呼叫格式 v0.0.12 第 3 條，正常停的自己拿掉 `.sock`、`.in`、`.out`；kernel 規範 v0.1.8，被硬殺的由管它的 kernel 收（第 170 段③甲）。範圍、時機等細節 AI 取的；kernel 自己被硬殺、再起時掃不掃還沒問。' }
         },
         {
           id: '比佈局常用詞/Q5', title: 'layout-check 跟這些詞的關係',
@@ -527,7 +536,9 @@
             O('乙', 'layout-check 照舊自己判，`iface/root/` 只當說明。', '兩份要人工同步（現在的程式已經漏了三個名字）。'),
             O('丙', '兩邊不相干，這版不寫 `iface/root/`。', '新詞沒有第一個真用戶。')
           ],
-          recommend: '甲', note: ''
+          recommend: '甲', note: '',
+          preset: { answer: '丙', why: '第 169 段（main 問時已改推薦「先放著，這版只定詞，不動 layout-check」）：「5.好，先放着」',
+            note: '不是原選項（標丙只因為「這版不寫 `iface/root/`」這點一樣）：先放著，這版只定詞本身，layout-check 不動、不改用這些詞寫；`iface-ls`、`schema-check` 的句子也不進條文（程式的事）。記進 user-advice「先放著的」。' }
         }
       ]
     },

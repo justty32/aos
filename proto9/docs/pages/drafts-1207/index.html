@@ -29,10 +29,10 @@ th{color:var(--muted);font-weight:600}
 <thead><tr><th>#</th><th>題目</th><th>頁</th></tr></thead>
 <tbody>
 <tr><td>1</td><td>before_shell 事件　<b>已定</b>（第 136～140、146 段：不加事件，在 before_tool 掛一支攔截程式，攔截程式只當範例；條文在執行中的本體 v0.1.14）</td><td><a href="before_shell.html">before_shell.html</a></td></tr>
-<tr><td>2</td><td>llm kernel 規範　<b>已定</b>（第 158～161 段：llm 領域的 kernel、端點前的降壓器；<code>L llm call &lt;preset&gt;</code>／<code>--model</code>＋常用旗標，沒有預設模型；先來先送、L 不重試；額度只記不擋，要擋掛 <code>before_call</code> hook，擋下回 5。條文是 llm kernel 規範 v0.1.0～v0.1.3、執行中的本體 v0.1.18；3 題還沒問）</td><td><a href="llm-kernel.html">llm-kernel.html</a></td></tr>
+<tr><td>2</td><td>llm kernel 規範　<b>已定</b>（第 158～161 段：llm 領域的 kernel、端點前的降壓器；<code>L llm call &lt;preset&gt;</code>／<code>--model</code>＋常用旗標，沒有預設模型；先來先送、L 不重試；額度只記不擋，要擋掛 <code>before_call</code> hook，擋下回 5。條文是 llm kernel 規範 v0.1.0～v0.1.3、執行中的本體 v0.1.18。第 168 段：agent 不自動重試、<code>llm_failed</code> 多帶 <code>exit</code>；hook 叫不起來就放行（執行中的本體 v0.1.20、llm kernel v0.1.4）；字序 1 題還沒問）</td><td><a href="llm-kernel.html">llm-kernel.html</a></td></tr>
 <tr><td>3</td><td>檢查時准做哪些呼叫</td><td><a href="check-calls.html">check-calls.html</a></td></tr>
 <tr><td>4</td><td>複合領域盟約</td><td><a href="compound-pact.html">compound-pact.html</a></td></tr>
-<tr><td>5</td><td>比佈局常用詞</td><td><a href="layout-words.html">layout-words.html</a></td></tr>
+<tr><td>5</td><td>比佈局常用詞　<b>已定</b>（第 169、170 段：詞寫在 iface 領域的 meta，<code>.aosm</code> 寫 <code>"meta": {"iface": "&lt;路徑&gt;"}</code> 只指路；<code>all_optional</code>（預設 false）、<code>optional</code>、<code>required</code>、<code>others</code>、<code>callable</code>；只看不叫，<code>.sock</code> 要收拾乾淨（呼叫格式 v0.0.12、kernel v0.1.8）；layout-check 先放著。條文是介面通用規範 v0.2；4 題還沒問）</td><td><a href="layout-words.html">layout-words.html</a></td></tr>
 <tr><td>6</td><td>依格式自動配檢查程式</td><td><a href="auto-checker.html">auto-checker.html</a></td></tr>
 </tbody>
 </table>

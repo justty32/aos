@@ -96,7 +96,7 @@ svg .ah-green{fill:var(--green)}
 <li><b>排隊</b>（第 4 題甲）：先來先送、不分先後；上限只管同時幾個在送。<b>L 不自己重試</b>，上游說太快了也直接回（第 159 段「重試確實該agent這邊處理」）。</li>
 <li><b>額度只記不擋</b>（第 6 題，不照推薦）：流水帳與 <code>llm tokens</code> 留著，<code>budget</code> 整套拿掉。要擋就掛 hook（照 agent 那套）：<code>before_call</code> 一個事件、進隊伍前問、不帶對話內容、非 0 就擋，擋下回 <b>5</b>。</li>
 <li><b>返回碼</b>（第 7 題甲，調整）：0 回了、1 沒問成（晚點再試）、2 叫法不對（改了才會好）、5 被 hook 擋下（再試也沒用）；3 L 自己不用，後面回 3 原樣轉。</li>
-<li><b>要你決定的有 3 題</b>（<a href="#todo">下面</a>）：agent 那邊的重試、hook 的掛法字序、hook 找不到算不算擋。<code>--from</code> 拉到「通用函數規範」只記成想法。</li>
+<li><b>要你決定的有 3 題</b>（<a href="#todo">下面</a>）：agent 那邊的重試、hook 的掛法字序、hook 找不到算不算擋。<b>第 168 段答了第 1、3 題</b>（「1.按推薦。2.放行。」）：agent 不自動重試、<code>llm_failed</code> 多帶 <code>"exit"</code>（執行中的本體 v0.1.20）；hook 找不到就放行、記一行警告（同一版與 llm kernel 規範 v0.1.4）。字序還沒問。<code>--from</code> 拉到「通用函數規範」只記成想法。</li>
 </ol>
 </section>
 
@@ -320,6 +320,7 @@ $ aoscall /home/u/.aos/k/kernel/procs/2 llm hook before_call add -b /home/u/bin/
 <p class="src">agent 那邊現在不分：非 0（3 以外）就是「這一輪沒問成」，話留著，照 v0.1.3 處理；被擋下的 5 也一樣，下一句話來時會一起再送。agent 要不要自己重試、怎麼分 1 與 5，是<a href="#todo">要你決定的第 1 題</a>。</p>
 
 <h2 id="todo">要你決定的（3 題，寫條文時碰到，沒擅自定）</h2>
+<p><b>第 168 段答了第 1、3 題</b>：「1.按推薦。2.放行。」第 1 題乙：agent 規範不加自動重試，<code>llm_failed</code> 的事件 JSON 多帶 <code>"exit"</code>（llm 的返回碼，分得出 1、2、5），要重試的掛 hook 自己叫 <code>ctl retry</code>（執行中的本體 v0.1.20 第 1 條）。第 3 題乙（不照推薦）：hook 指的程式不見了、叫不動就放行，往 log 記一行英文警告；當掉、逾時照舊算擋；agent 與 L 一樣（執行中的本體 v0.1.20 第 2 條、llm kernel 規範 v0.1.4）。第 2 題（字序）還沒問。</p>
 <article class="card">
 <h3><span class="qid">第 1 題</span>agent 那邊的重試</h3>
 <p>你說「重試確實該agent這邊處理」，但 agent 現行條文<b>沒有自動重試</b>：llm 沒問成就停下，等下一句話一起送，或有人叫 <code>ctl retry</code>。<code>llm_failed</code> 事件的 JSON 規範裡只有 <code>"agent"</code>（原型才多帶 <code>exit</code>）。而且 agent 不分 1 與 5：被擋下的那一輪，下一句話來時照樣再送。</p>
@@ -644,7 +645,7 @@ aos agent規範v0.1.18・執行中的本體（依呼叫格式v0.0.11；llm回覆
 </details>
 
 <footer>
-<p>aos・proto9 規範草擬 12-07・llm kernel（第二條）。第 158～161 段已定，條文在 user-advice；「要你決定的」3 題還沒問。<a href="index.html">回草擬一覽</a></p>
+<p>aos・proto9 規範草擬 12-07・llm kernel（第二條）。第 158～161 段已定，條文在 user-advice；「要你決定的」3 題，第 168 段答了第 1、3 題，字序還沒問。<a href="index.html">回草擬一覽</a></p>
 </footer>
 </main>
 </body>
