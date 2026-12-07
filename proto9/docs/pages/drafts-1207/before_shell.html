@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<!-- 12-07 規範草擬第一條：agent 的 before_shell 事件（擬）——結論、圖、擬稿、方案比較、4 題拍板；自包含、不連外網。來源：proto8/thinking/2026-12/07/before_shell調查-1207/ -->
+<!-- 12-07 規範草擬第一條：攔截 shell 指令（原 before_shell；第 136～140 段後重擬：不加事件，before_tool 掛 -b 的攔截程式）——結論、圖、範例、1 題拍板；自包含、不連外網。來源：proto8/thinking/2026-12/07/before_shell調查-1207/ -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>before_shell 事件（擬）・12-07</title>
+<title>攔截 shell 指令（原 before_shell，擬）・12-07</title>
 <style>
 :root{color-scheme:light dark;
   --bg:#f3f7fb;--card:#ffffff;--card2:#e9f2fa;--ink:#0a2540;--muted:#46607c;
@@ -80,363 +80,242 @@ svg .ah-pink{fill:var(--pink)}
 </head>
 <body>
 <main>
-<p class="sub">aos・proto9 規範草擬・2026-12-07・第一條（共六條）</p>
-<h1>before_shell 事件<span class="tag draft">擬</span></h1>
-<p class="lead">你在第 38 段說「之後可以開新版本，做before_shell這種」。這頁是照正規流程擬出來的版本：先給結論和圖，再給條文擬稿，最後 4 題請你拍板。全部是推薦，沒有一條已定；規範檔與原型都沒動。</p>
+<p class="sub">aos・proto9 規範草擬・2026-12-07・第一條（第 136～140 段後重擬）</p>
+<h1>攔截 shell 指令（原 before_shell）<span class="tag draft">擬</span></h1>
+<p class="lead">你在第 38 段說「之後可以開新版本，做before_shell這種」。晚上第 136～140 段你換了方向：<b>不加 before_shell 事件</b>，在現有的 <code>before_tool</code> 掛一支「攔截 shell 工具的程式」；改指令併進 <code>-b</code> 的 stdout；模型不知道指令被改；對照表只放攔截程式，tooldef 不動。所以這份<b>不動任何規範條文</b>，只剩攔截程式的說明、一支範例，和 1 題。</p>
 
 <section class="card concl">
 <h2 style="margin-top:0">結論</h2>
 <ol>
-<li><b>它要做的事</b>：讓 hook 不用懂每支工具的參數長什麼樣，就能看到「這次要跑的那條指令」並擋下。</li>
-<li><b>難處</b>：agent 看不見工具裡面，只交出參數、收回輸出。所以 agent 只能在「叫一支<b>自己說會跑指令</b>的工具之前」發這個事件。</li>
-<li><b>推薦</b>：tooldef 多一個可選的鍵 <code>"shell": "/command"</code>，說參數裡哪一欄是指令；加工具的人可以用 <code>tools add --shell</code> 蓋掉或補上（跟 <code>--desc</code> 同一個做法）。</li>
-<li><b>擋法不新增</b>：照 v0.1.5 的 <code>-b</code>，非 0 就擋，當掉、逾時也擋，stdout 當理由回給模型。順序是驗參數 → before_tool → before_shell → 執行。只放行或擋，不改寫。</li>
-<li><b>寫明它不是牆</b>：沒宣告的工具、工具裡面再跑的、直接叫 <code>kernel exec</code> 的、hook 和 llm 自己跑的，都不經過它。要隔離，用執行環境（第 61 段）。</li>
-<li><b>改動量</b>：執行中的本體 v0.1.13 約 14 行、tooldef v0.1.1 約 5 行；原始碼、呼叫格式不用開新版。原型約 50 行。</li>
+<li><b>已定：不加事件</b>（第 136、138 段）。要擋 shell 指令，就在 <code>before_tool</code> 上掛一支一般的 <code>-b</code> hook，叫它「攔截程式」。</li>
+<li><b>已定：對照表放在攔截程式自己的設定裡</b>（第 140 段）。哪支工具會跑指令、指令在參數哪一欄，由它的表說了算；tooldef 不加鍵，<code>tools add</code> 不加旗標。</li>
+<li><b>已定：能擋也能改</b>（第 137、138 段）。擋＝返回碼非 0、stdout 寫理由；改＝返回碼 0、stdout 印 <code>{"args": {...}}</code>。條文擬在 <a href="hook-started-rewrite.html">hook 補事件那頁</a>。</li>
+<li><b>已定：模型不知道指令被改</b>（第 139 段）。它只拿到改過的指令跑出來的結果。</li>
+<li><b>它不是牆</b>：沒列進表的工具、工具裡面再跑的、直接叫 <code>kernel exec</code> 的、hook 與 llm 自己跑的，都不經過它。比對字串只擋得住失手。</li>
+<li><b>還要問的只有一題</b>：攔截程式算規範，還是只是範例（推薦：範例）。</li>
 </ol>
-<p style="margin:0"><b>拍板題 4 題</b>：<a href="#q1">誰宣告</a>（甲）、<a href="#q2">工具裡面的指令</a>（甲：這版不管）、<a href="#q3">能不能改寫</a>（甲：只放行或擋）、<a href="#q4">kernel exec</a>（甲：不管）。</p>
 </section>
 
-<h2>圖一：叫一支工具時，事件怎麼排</h2>
+<h2>圖一：攔截程式掛在哪</h2>
 <figure>
-<svg viewBox="0 0 740 270" role="img" aria-label="叫工具的順序：模型要叫工具、驗 inputSchema、before_tool、before_shell（有宣告才發）、執行工具；任何一關擋下，理由當這次的結果回給模型">
+<svg viewBox="0 0 740 260" role="img" aria-label="模型要叫工具、驗參數、before_tool 上的 -b hook（攔截程式就是其中一支）、有改過就再驗、執行；攔截程式擋下就不執行，理由回給模型">
   <defs>
     <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
     <marker id="a1p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-pink"/></marker>
   </defs>
-  <rect x="8" y="40" width="122" height="64" rx="10" class="box2"/>
-  <text x="69" y="66" text-anchor="middle" font-size="14">模型要叫</text>
-  <text x="69" y="86" text-anchor="middle" font-size="14">一支工具</text>
+  <rect x="8" y="40" width="112" height="64" rx="10" class="box2"/>
+  <text x="64" y="66" text-anchor="middle" font-size="14">模型要叫</text>
+  <text x="64" y="86" text-anchor="middle" font-size="12.5" class="mono">sh</text>
 
-  <rect x="155" y="40" width="122" height="64" rx="10" class="box"/>
-  <text x="216" y="66" text-anchor="middle" font-size="14">驗參數</text>
-  <text x="216" y="86" text-anchor="middle" font-size="12.5" class="mono t-muted">inputSchema</text>
+  <rect x="140" y="40" width="112" height="64" rx="10" class="box"/>
+  <text x="196" y="66" text-anchor="middle" font-size="14">驗參數</text>
+  <text x="196" y="86" text-anchor="middle" font-size="12" class="mono t-muted">inputSchema</text>
 
-  <rect x="302" y="40" width="122" height="64" rx="10" class="gate"/>
-  <text x="363" y="66" text-anchor="middle" font-size="14" class="mono">before_tool</text>
-  <text x="363" y="86" text-anchor="middle" font-size="12.5" class="t-muted">每支工具都發</text>
+  <rect x="272" y="20" width="190" height="104" rx="12" class="gate"/>
+  <text x="367" y="42" text-anchor="middle" font-size="13" class="mono">before_tool 的 -b</text>
+  <rect x="290" y="54" width="154" height="54" rx="8" class="gate-new"/>
+  <text x="367" y="77" text-anchor="middle" font-size="13.5" font-weight="700">攔截程式</text>
+  <text x="367" y="96" text-anchor="middle" font-size="11.5" class="mono t-sky">shell-guard</text>
 
-  <rect x="449" y="40" width="130" height="64" rx="10" class="gate-new"/>
-  <text x="514" y="66" text-anchor="middle" font-size="14" class="mono" font-weight="700">before_shell</text>
-  <text x="514" y="86" text-anchor="middle" font-size="12.5" class="t-sky">有 shell 宣告才發</text>
-  <text x="514" y="26" text-anchor="middle" font-size="12.5" class="t-sky" font-weight="700">新的</text>
+  <rect x="482" y="40" width="100" height="64" rx="10" class="box"/>
+  <text x="532" y="66" text-anchor="middle" font-size="13.5">再驗</text>
+  <text x="532" y="86" text-anchor="middle" font-size="11.5" class="t-muted">有改過才驗</text>
 
-  <rect x="604" y="40" width="126" height="64" rx="10" class="box"/>
+  <rect x="602" y="40" width="130" height="64" rx="10" class="box"/>
   <text x="667" y="66" text-anchor="middle" font-size="14">執行工具</text>
-  <text x="667" y="86" text-anchor="middle" font-size="12.5" class="t-muted">發 tool 事件</text>
+  <text x="667" y="86" text-anchor="middle" font-size="11.5" class="t-muted">收到改過的</text>
 
-  <path d="M130,72 L153,72" class="ln" marker-end="url(#a1)"/>
-  <path d="M277,72 L300,72" class="ln" marker-end="url(#a1)"/>
-  <path d="M424,72 L447,72" class="ln" marker-end="url(#a1)"/>
-  <path d="M579,72 L602,72" class="ln" marker-end="url(#a1)"/>
+  <path d="M120,72 L138,72" class="ln" marker-end="url(#a1)"/>
+  <path d="M252,72 L270,72" class="ln" marker-end="url(#a1)"/>
+  <path d="M462,72 L480,72" class="ln" marker-end="url(#a1)"/>
+  <path d="M582,72 L600,72" class="ln" marker-end="url(#a1)"/>
 
-  <path d="M216,104 L216,180" class="ln-pink" marker-end="url(#a1p)"/>
-  <path d="M363,104 L363,180" class="ln-pink" marker-end="url(#a1p)"/>
-  <path d="M514,104 L514,180" class="ln-pink" marker-end="url(#a1p)"/>
-  <text x="226" y="140" font-size="12" class="t-pink">驗不過</text>
-  <text x="373" y="140" font-size="12" class="t-pink">-b 回非 0</text>
-  <text x="524" y="140" font-size="12" class="t-pink">-b 回非 0</text>
-  <text x="524" y="157" font-size="12" class="t-pink">（當掉、逾時也算）</text>
-
-  <rect x="150" y="182" width="440" height="56" rx="10" class="unseen"/>
-  <text x="370" y="206" text-anchor="middle" font-size="14">不執行；錯誤或 hook 的 stdout 當這次的結果回給模型</text>
-  <text x="370" y="226" text-anchor="middle" font-size="12.5" class="t-muted">不發 tool 事件，不算進 done 的 "tools"</text>
+  <path d="M367,124 L367,182" class="ln-pink" marker-end="url(#a1p)"/>
+  <text x="377" y="158" font-size="12" class="t-pink">返回碼非 0</text>
+  <rect x="200" y="184" width="340" height="56" rx="10" class="unseen"/>
+  <text x="370" y="208" text-anchor="middle" font-size="14">不執行；stdout 的理由當這次的結果回給模型</text>
+  <text x="370" y="228" text-anchor="middle" font-size="12" class="t-muted">不發 tool 事件</text>
 </svg>
-<figcaption>before_tool 先、before_shell 後。before_tool 已經擋下，就不會發 before_shell。沒宣告 shell 的工具直接跳過 before_shell，跟現在一樣。</figcaption>
+<figcaption>沒有新事件，也沒有新的掛法：就是 v0.1.5 的 <code>hook before_tool add -b</code>。同一個事件上還有別的 <code>-b</code>，照掛上去的順序一支接一支。</figcaption>
 </figure>
 
-<h2>圖二：它看得到什麼、看不到什麼</h2>
+<h2>圖二：攔截程式裡面做什麼</h2>
 <figure>
-<svg viewBox="0 0 740 360" role="img" aria-label="before_shell 只看得到有宣告的工具這一次要跑的指令；工具裡面再起的子行程、沒宣告的工具、直接叫 kernel exec、hook 與 llm 自己跑的都看不到">
+<svg viewBox="0 0 740 330" role="img" aria-label="攔截程式從 stdin 收到工具呼叫，查自己的對照表；表裡沒有就放行；指令碰到禁止清單就擋；要改就印新的 args；不改就不印">
   <defs>
     <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
-    <marker id="a2s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-sky"/></marker>
   </defs>
-  <rect x="10" y="20" width="230" height="320" rx="14" class="frame"/>
-  <text x="125" y="44" text-anchor="middle" font-size="15" font-weight="700" class="t-sky">agent（行程）</text>
-  <rect x="30" y="64" width="190" height="56" rx="10" class="gate-new"/>
-  <text x="125" y="88" text-anchor="middle" font-size="13.5" class="mono" font-weight="700">before_shell</text>
-  <text x="125" y="107" text-anchor="middle" font-size="12" class="t-muted">掛著 -b 的 hook</text>
-  <rect x="30" y="150" width="190" height="44" rx="10" class="box2"/>
-  <text x="125" y="177" text-anchor="middle" font-size="13">hook、llm 自己跑的</text>
-  <rect x="30" y="220" width="190" height="44" rx="10" class="box2"/>
-  <text x="125" y="247" text-anchor="middle" font-size="13" class="mono">X kernel exec</text>
-  <text x="125" y="300" text-anchor="middle" font-size="12" class="t-muted">（agent 也是 kernel，v0.1.10）</text>
+  <rect x="8" y="14" width="290" height="96" rx="10" class="box2"/>
+  <text x="20" y="36" font-size="12" class="t-muted">stdin（before_tool 的事件 JSON）</text>
+  <text x="20" y="60" font-size="12" class="mono">{"agent": "/…/procs/3", "name": "sh",</text>
+  <text x="20" y="80" font-size="12" class="mono"> "id": "c7",</text>
+  <text x="20" y="100" font-size="12" class="mono"> "args": {"command": "make test"}}</text>
 
-  <rect x="300" y="40" width="290" height="140" rx="12" class="seen"/>
-  <text x="315" y="64" font-size="14" font-weight="700">工具 sh（tooldef 寫了 shell）</text>
-  <text x="315" y="88" font-size="12.5" class="mono">{"command": "make test"}</text>
-  <text x="315" y="110" font-size="13" class="t-green" font-weight="700">這條 make test：看得到</text>
-  <rect x="330" y="122" width="240" height="46" rx="8" class="unseen"/>
-  <text x="345" y="142" font-size="12.5">make 再起的 gcc、sh、rm…</text>
-  <text x="345" y="160" font-size="12.5" class="t-pink" font-weight="700">工具裡面再跑的：看不到</text>
+  <rect x="330" y="14" width="400" height="96" rx="10" class="box"/>
+  <text x="342" y="36" font-size="12" class="t-muted">自己的設定 shell-guard.json</text>
+  <text x="342" y="60" font-size="12" class="mono">"tools": {"sh": "command", "run": "cmd"}</text>
+  <text x="342" y="80" font-size="12" class="mono">"deny": ["rm -rf /", "git push"]</text>
+  <text x="342" y="100" font-size="12" class="mono">"prefix": "timeout 300 "</text>
 
-  <rect x="300" y="200" width="290" height="50" rx="12" class="unseen"/>
-  <text x="315" y="222" font-size="13.5">沒宣告的工具（別人寫的）</text>
-  <text x="315" y="240" font-size="12.5" class="t-pink" font-weight="700">看不到（只剩 before_tool）</text>
+  <rect x="8" y="140" width="170" height="56" rx="10" class="gate"/>
+  <text x="93" y="164" text-anchor="middle" font-size="13" font-weight="700">1. 查表</text>
+  <text x="93" y="184" text-anchor="middle" font-size="11.5" class="t-muted">sh 的指令在 command</text>
+  <rect x="198" y="140" width="170" height="56" rx="10" class="gate"/>
+  <text x="283" y="164" text-anchor="middle" font-size="13" font-weight="700">2. 比禁止清單</text>
+  <text x="283" y="184" text-anchor="middle" font-size="11.5" class="t-muted">碰到就擋</text>
+  <rect x="388" y="140" width="170" height="56" rx="10" class="gate"/>
+  <text x="473" y="164" text-anchor="middle" font-size="13" font-weight="700">3. 要改就改</text>
+  <text x="473" y="184" text-anchor="middle" font-size="11.5" class="t-muted">前面補 timeout 300</text>
+  <path d="M178,168 L196,168" class="ln" marker-end="url(#a2)"/>
+  <path d="M368,168 L386,168" class="ln" marker-end="url(#a2)"/>
+  <path d="M150,110 L120,138" class="ln-muted" marker-end="url(#a2)"/>
+  <path d="M470,110 L300,138" class="ln-muted" marker-end="url(#a2)"/>
 
-  <rect x="300" y="270" width="290" height="50" rx="12" class="unseen"/>
-  <text x="315" y="292" font-size="12.5" class="mono">工具裡偷叫 $AOS_KERNEL kernel exec</text>
-  <text x="315" y="310" font-size="12.5" class="t-pink" font-weight="700">看不到（第 4 題）</text>
-
-  <path d="M220,92 L298,92" class="ln-sky" marker-end="url(#a2s)"/>
-  <path d="M300,292 L224,252" class="ln-muted" marker-end="url(#a2)"/>
-  <text x="612" y="64" font-size="12.5" class="t-muted">要隔離，</text>
-  <text x="612" y="82" font-size="12.5" class="t-muted">用執行環境</text>
-  <text x="612" y="100" font-size="12.5" class="t-muted">（第 61 段）</text>
-  <text x="250" y="350" font-size="12" class="t-muted">綠＝經過 before_shell；粉紅虛線框＝不經過。</text>
+  <rect x="8" y="226" width="236" height="90" rx="10" class="seen"/>
+  <text x="20" y="250" font-size="12.5" font-weight="700">表裡沒有這支工具</text>
+  <text x="20" y="272" font-size="12">返回碼 0，不印</text>
+  <text x="20" y="294" font-size="12" class="t-muted">→ 照原樣跑</text>
+  <rect x="254" y="226" width="236" height="90" rx="10" class="unseen"/>
+  <text x="266" y="250" font-size="12.5" font-weight="700">碰到 git push</text>
+  <text x="266" y="272" font-size="12">返回碼 1，印理由</text>
+  <text x="266" y="294" font-size="12" class="t-muted">→ 擋下，模型拿到理由</text>
+  <rect x="500" y="226" width="232" height="90" rx="10" class="gate-new"/>
+  <text x="512" y="250" font-size="12.5" font-weight="700">make test</text>
+  <text x="512" y="272" font-size="11.5" class="mono">{"args": {"command":</text>
+  <text x="512" y="290" font-size="11.5" class="mono"> "timeout 300 make test"}}</text>
+  <text x="512" y="308" font-size="11.5" class="t-muted">→ 跑改過的；模型不知道</text>
+  <path d="M93,196 L93,224" class="ln-muted" marker-end="url(#a2)"/>
+  <path d="M283,196 L360,224" class="ln-muted" marker-end="url(#a2)"/>
+  <path d="M473,196 L590,224" class="ln-muted" marker-end="url(#a2)"/>
 </svg>
-<figcaption>它只擋「失手」，不是牆：agent 的工具甚至可以 <code>hook before_shell rm</code> 把 hook 拿掉。proto8 逐條比對指令字串的 guard 一直被繞，最後沒出廠；這版只承諾「讓你看到這條指令、讓你擋」。</figcaption>
+<figcaption>對照表是第 140 段選的乙：每加一支會跑指令的工具，都要記得補一列；沒補的，攔截程式看不出它會跑指令，就放行。</figcaption>
 </figure>
 
-<h2>圖三：誰說「這支會跑指令」、指令在哪一欄</h2>
+<h2>圖三：它看得到什麼、看不到什麼</h2>
 <figure>
-<svg viewBox="0 0 740 330" role="img" aria-label="生效的 shell 指標：tools add 給了 --shell 就用它，否則用 tooldef 的 shell，都沒有就不算；agent 照指標從參數取出 command">
-  <defs>
-    <marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
-  </defs>
-  <rect x="10" y="20" width="300" height="112" rx="10" class="box2"/>
-  <text x="22" y="42" font-size="13" font-weight="700">工具自己的 tooldef.json</text>
-  <text x="22" y="66" font-size="12.5" class="mono">{"name": "sh",</text>
-  <text x="22" y="86" font-size="12.5" class="mono"> "inputSchema": {…},</text>
-  <text x="22" y="106" font-size="12.5" class="mono t-sky" font-weight="700"> "shell": "/command"}</text>
-  <text x="22" y="124" font-size="11.5" class="t-muted">tooldef 介面 v0.1.1 的可選鍵</text>
+<svg viewBox="0 0 740 250" role="img" aria-label="攔截程式只看得到表裡列的工具這一次要跑的指令；工具裡面再起的子行程、沒列進表的工具、直接叫 kernel exec、hook 與 llm 自己跑的都看不到">
+  <rect x="10" y="14" width="350" height="110" rx="12" class="seen"/>
+  <text x="24" y="38" font-size="14" font-weight="700">表裡列的工具 sh</text>
+  <text x="24" y="62" font-size="12.5" class="mono">{"command": "make test"}</text>
+  <text x="24" y="86" font-size="13" class="t-green" font-weight="700">這條 make test：看得到、擋得到、改得到</text>
+  <text x="24" y="110" font-size="12" class="t-muted">make 再起的 gcc、sh、rm…：看不到</text>
 
-  <rect x="10" y="160" width="300" height="70" rx="10" class="box2"/>
-  <text x="22" y="182" font-size="13" font-weight="700">加的人（不信任它、或它沒寫）</text>
-  <text x="22" y="206" font-size="12" class="mono">X agent tools add --shell /cmd …</text>
-  <text x="22" y="222" font-size="11.5" class="t-muted">跟 --desc 一樣：蓋過 tooldef 寫的</text>
-
-  <rect x="370" y="70" width="200" height="120" rx="12" class="gate"/>
-  <text x="470" y="94" text-anchor="middle" font-size="13.5" font-weight="700">生效的指標</text>
-  <text x="384" y="120" font-size="12.5">1. 有 --shell → 用它</text>
-  <text x="384" y="142" font-size="12.5">2. 否則 tooldef 的</text>
-  <text x="384" y="164" font-size="12.5">3. 都沒有 → 不算</text>
-  <text x="384" y="181" font-size="11" class="t-muted">tools get 印的就是這個</text>
-
-  <path d="M310,76 L368,110" class="ln" marker-end="url(#a3)"/>
-  <path d="M310,195 L368,160" class="ln" marker-end="url(#a3)"/>
-
-  <rect x="370" y="230" width="360" height="86" rx="10" class="seen"/>
-  <text x="382" y="252" font-size="12.5" class="t-muted">模型給的參數</text>
-  <text x="382" y="274" font-size="12.5" class="mono">{"command": "rm -rf build", "timeout": 30}</text>
-  <text x="382" y="300" font-size="12">照 <tspan class="mono">/command</tspan> 取出 → <tspan class="mono" font-weight="700">"command": "rm -rf build"</tspan></text>
-  <path d="M470,190 L470,228" class="ln" marker-end="url(#a3)"/>
-  <text x="600" y="120" font-size="12" class="t-muted">取不到那一欄</text>
-  <text x="600" y="138" font-size="12" class="t-muted">→ 不發，照常執行</text>
-  <text x="600" y="156" font-size="12" class="t-muted">（要一定有，就在</text>
-  <text x="600" y="174" font-size="12" class="t-muted">schema 寫 required）</text>
+  <rect x="380" y="14" width="350" height="50" rx="12" class="unseen"/>
+  <text x="394" y="44" font-size="13">沒列進表的工具：<tspan class="t-pink" font-weight="700">直接放行</tspan></text>
+  <rect x="380" y="74" width="350" height="50" rx="12" class="unseen"/>
+  <text x="394" y="104" font-size="13">直接叫 <tspan class="mono">kernel exec</tspan> 的：<tspan class="t-pink" font-weight="700">不經過 before_tool</tspan></text>
+  <rect x="10" y="140" width="350" height="50" rx="12" class="unseen"/>
+  <text x="24" y="170" font-size="13">hook、llm 自己跑的：<tspan class="t-pink" font-weight="700">不經過</tspan></text>
+  <rect x="380" y="140" width="350" height="50" rx="12" class="unseen"/>
+  <text x="394" y="170" font-size="12.5">繞字串的：<tspan class="mono">sh -c "$(echo … | base64 -d)"</tspan></text>
+  <text x="10" y="222" font-size="12.5" class="t-muted">綠＝經過攔截程式；粉紅虛線框＝不經過。要真的隔離，用執行環境（第 61 段）。</text>
 </svg>
-<figcaption>指標照 JSON Pointer，一定以 <code>/</code> 開頭。那一欄是<b>一條</b>指令：字串＝整行交給 shell，字串陣列＝argv。agent 照原樣放進事件，不拆也不接。</figcaption>
+<figcaption>proto8 逐條比對指令字串的 guard 一直被繞，最後沒出廠。這支程式只承諾「讓你看到這條指令、讓你擋或改」。</figcaption>
 </figure>
 
-<h2>圖四：hook 收到什麼</h2>
-<figure>
-<svg viewBox="0 0 740 230" role="img" aria-label="before_shell 的 hook 從 stdin 收到事件 JSON，回 1 並印理由就擋下">
-  <defs>
-    <marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
-    <marker id="a4p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-pink"/></marker>
-  </defs>
-  <rect x="10" y="16" width="440" height="200" rx="10" class="box2"/>
-  <text x="22" y="38" font-size="12.5" class="t-muted">stdin（事件 JSON）</text>
-  <text x="22" y="62" font-size="12.5" class="mono">{"agent": "/home/u/.aos/k/kernel/procs/3",</text>
-  <text x="22" y="82" font-size="12.5" class="mono"> "name": "sh", "id": "c7",</text>
-  <text x="22" y="102" font-size="12.5" class="mono t-sky" font-weight="700"> "command": "rm -rf build",</text>
-  <text x="22" y="122" font-size="12.5" class="mono"> "cwd": "/home/u/proj",</text>
-  <text x="22" y="142" font-size="12.5" class="mono"> "args": {"command": "rm -rf build"}}</text>
-  <text x="22" y="170" font-size="12" class="t-muted">env：agent 的，加 AOS_HOOK_EVENT=before_shell</text>
-  <text x="22" y="190" font-size="12" class="t-muted">工具走 .sock、.in/.out 時不帶 cwd；一律不帶 env</text>
-
-  <rect x="500" y="30" width="230" height="60" rx="10" class="gate"/>
-  <text x="615" y="56" text-anchor="middle" font-size="13" class="mono">hook: no-rm</text>
-  <text x="615" y="76" text-anchor="middle" font-size="12" class="t-muted">印 no rm -rf here；回 1</text>
-  <path d="M450,60 L498,60" class="ln" marker-end="url(#a4)"/>
-
-  <rect x="500" y="140" width="230" height="64" rx="10" class="unseen"/>
-  <text x="615" y="166" text-anchor="middle" font-size="13">模型拿到這次的結果：</text>
-  <text x="615" y="188" text-anchor="middle" font-size="12.5" class="mono">no rm -rf here</text>
-  <path d="M615,90 L615,138" class="ln-pink" marker-end="url(#a4p)"/>
-</svg>
-<figcaption>鍵名 <code>name</code>、<code>args</code>、<code>id</code> 跟原型的 before_tool 一樣，一支 hook 掛兩個事件時讀法相同；多的是 <code>command</code>、<code>cwd</code>。</figcaption>
-</figure>
-
-<h2>條文擬稿<span class="tag draft">擬</span><span class="tag ai">版號 AI 取的</span></h2>
-<p>照你的條文寫法。版號：UA 裡執行中的本體已經到 v0.1.12（別的線剛寫的：goal 第 N 次、chat 返回碼、ctl stop），呼叫格式到 v0.0.11，所以取 v0.1.13、依 v0.0.11；別的線還在開新版，寫進 UA 時照當時順序再對一次。</p>
-<pre class="wrap">aos agent規範v0.1.13・執行中的本體（依呼叫格式v0.0.11；before_shell）【擬】：
-    before_shell：叫一支會跑指令的工具之前發的內建事件，加進v0.1.5的現有事件；v0.1.6的emit不能發（before_開頭）。
-        哪支工具算：有shell宣告的（tooldef介面v0.1.1的 "shell"，或加的人給的）。tools add從這版起照tooldef介面v0.1.1。
-            tools add --shell &lt;指標&gt; &lt;target&gt;：加的人自己指定，蓋過tooldef寫的（不信任那支工具、或它沒寫時用）。指標寫法不對就加不進去。
-            tools get 印的tooldef，"shell" 是實際生效的那個。
-        順序：驗inputSchema → before_tool → before_shell → 執行。before_tool擋下就不發before_shell。
-        事件JSON：{"agent", "name": 工具名, "id": 這次呼叫的id, "command": 指標取到的值, "cwd": 工具起來時的cwd, "args": 整份參數}
-            command照原樣放（字串就是字串、陣列就是陣列），agent不拆不接。
-            cwd是agent目前的cwd（v0.1.11）；工具交給對方執行時（.sock、.in/.out）不帶cwd。不帶env。
-            這次的參數裡取不到那一欄，就不發before_shell，照常執行。
-        掛法、擋法照v0.1.5：-b的hook返回碼非0就不執行這支工具，當掉或逾時也算擋；hook的stdout當理由，當這次呼叫的結果回給模型。被擋的不發tool事件。
-        只能放行或擋，不能改指令。
-        只管有宣告的工具這一次要跑的指令。沒宣告的工具、工具裡面再跑的、直接叫kernel exec的、hook與llm自己跑的，都不經過；要隔離用執行環境。
-        v0.1.5那句「要擋就在before_tool掛-b的hook」照舊。
-
-aos tooldef介面v0.1.1（依呼叫格式v0.0.11；同v0.1.0，描述多一個可選的鍵）【擬】：
-    1.描述的內容可以多帶 "shell": "&lt;指標&gt;"：這支工具會把參數裡的某一欄當成一條指令去跑（字串是整行，字串陣列是argv），指標指的就是那一欄。
-      指標照JSON Pointer，以 / 開頭，例如參數是 {"command": "ls -l"} 的寫 "/command"；把kernel exec包成工具、參數是 {"target": "/a/b"} 的寫 "/target"。
-      寫了卻不是以 / 開頭的字串，就不合這個介面。不寫就是沒有宣告。
-      這只是工具自己的說法，不保證它只跑這一條。</pre>
-<p class="src">原始碼不用開新版：<code>S/agent/hooks/before_shell/blockable/</code>、<code>notify/</code> 照原始碼 v0.1.3 就能用。呼叫格式不動。</p>
-
-<h2>方案比較</h2>
-<figure>
-<svg viewBox="0 0 740 250" role="img" aria-label="各方案的閘放在哪：A 和 B 在 agent 叫工具之前，C 在工具裡面執行前回頭問 agent，D 是 agent 內建一支 shell 工具，before_exec 在 agent 的 kernel exec 之前">
-  <defs>
-    <marker id="a5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
-  </defs>
-  <text x="10" y="40" font-size="13" font-weight="700" class="t-sky">agent</text>
-  <path d="M70,35 L730,35" class="ln-muted"/>
-  <text x="10" y="150" font-size="13" font-weight="700">工具</text>
-  <path d="M70,145 L730,145" class="ln-muted"/>
-
-  <rect x="90" y="14" width="190" height="44" rx="8" class="gate-new"/>
-  <text x="185" y="34" text-anchor="middle" font-size="12.5" font-weight="700">A＋B（推薦）</text>
-  <text x="185" y="51" text-anchor="middle" font-size="11.5" class="t-muted">叫工具前，照宣告取指令</text>
-
-  <path d="M285,36 L330,136" class="ln" marker-end="url(#a5)"/>
-  <text x="318" y="90" font-size="11.5" class="t-muted">叫</text>
-
-  <rect x="300" y="124" width="140" height="44" rx="8" class="seen"/>
-  <text x="370" y="150" text-anchor="middle" font-size="12.5">工具開始跑</text>
-
-  <rect x="455" y="124" width="215" height="44" rx="8" class="box2"/>
-  <text x="562" y="143" text-anchor="middle" font-size="12" font-weight="700">C：工具自己問</text>
-  <text x="562" y="160" text-anchor="middle" font-size="11" class="t-muted">agent &lt;子指令&gt;（第 2 題乙）</text>
-  <path d="M562,124 L562,60" class="ln" marker-end="url(#a5)"/>
-  <rect x="455" y="14" width="215" height="44" rx="8" class="box2"/>
-  <text x="562" y="40" text-anchor="middle" font-size="12">agent 跑 before_shell 的 hook</text>
-
-  <rect x="90" y="190" width="210" height="44" rx="8" class="box2"/>
-  <text x="195" y="209" text-anchor="middle" font-size="12" font-weight="700">D：agent 內建一支 shell</text>
-  <text x="195" y="226" text-anchor="middle" font-size="11" class="t-muted">規範要多定一整支工具</text>
-
-  <rect x="470" y="190" width="260" height="44" rx="8" class="box2"/>
-  <text x="600" y="209" text-anchor="middle" font-size="12" font-weight="700">before_exec：kernel exec 之前</text>
-  <text x="600" y="226" text-anchor="middle" font-size="11" class="t-muted">另一個事件（第 4 題乙）</text>
-</svg>
-<figcaption>閘放的位置決定看得到什麼：放在 agent 這邊（A、B）不用改工具，但看不到工具裡面；放進工具裡（C）看得到，可是要工具肯配合。</figcaption>
-</figure>
+<h2>範例程式<span class="tag ai">AI 寫的示意</span></h2>
+<p>不是規範，也不放進原型；在 scratchpad 用假的事件 JSON 跑過下表四種情形。</p>
 <div class="tbl"><table>
-<thead><tr><th>方案</th><th>擋得到</th><th>工具裡面再跑的</th><th>別人寫的工具</th><th>工具不說或說謊</th><th>工具要改程式</th><th>條文</th><th>原型</th></tr></thead>
+<thead><tr><th>模型叫</th><th>攔截程式</th><th>結果</th></tr></thead>
 <tbody>
-<tr><td>A tooldef 宣告</td><td>自己宣告的</td><td class="no">漏</td><td class="no">漏</td><td>沒辦法</td><td>否</td><td>約 14 行</td><td>約 35 行</td></tr>
-<tr><td>B 加的人宣告</td><td>加的人寫的</td><td class="no">漏</td><td class="yes">擋得到</td><td>加的人說了算</td><td>否</td><td>約 11 行＋原始碼新版</td><td>約 30 行＋</td></tr>
-<tr class="rec"><td>A＋B<span class="tag">推薦</span></td><td>兩者加起來</td><td class="no">漏</td><td class="yes">擋得到</td><td>加的人可蓋掉</td><td>否</td><td>約 19 行</td><td>約 50 行</td></tr>
-<tr><td>C 工具回頭問 agent</td><td>肯問的工具</td><td class="yes">擋得到（肯問的）</td><td class="no">漏</td><td>不問就沒事</td><td>是</td><td>約 6 行＋事件</td><td>約 40 行</td></tr>
-<tr><td>D agent 內建 shell</td><td>那一支</td><td class="no">漏</td><td class="no">漏</td><td>—</td><td>—</td><td>30 行以上</td><td>約 90 行</td></tr>
-<tr><td>E 每支工具都算</td><td>等於 before_tool 換名字</td><td class="no">漏</td><td>—</td><td>—</td><td>否</td><td>2 行</td><td>5 行</td></tr>
+<tr><td><code>sh {"command": "make test"}</code></td><td>返回碼 0，印 <code>{"args": {"command": "timeout 300 make test"}}</code></td><td>工具跑改過的；模型只看到結果</td></tr>
+<tr><td><code>sh {"command": "git push origin main"}</code></td><td>返回碼 1，印 <code>blocked by shell-guard: "git push" is not allowed here; ask the user first</code></td><td>不執行；模型拿到那句理由</td></tr>
+<tr><td><code>sh {"command": "timeout 300 ls"}</code></td><td>返回碼 0，不印</td><td>照原樣跑</td></tr>
+<tr><td><code>write {"path": "a"}</code></td><td>表裡沒有，返回碼 0，不印</td><td>照原樣跑</td></tr>
 </tbody></table></div>
-<p>次佳：只做 A（你覺得 <code>--shell</code> 多餘時）。C 留給以後真的有「一次跑好幾條指令」的工具時再開一版。</p>
+<details>
+<summary>shell-guard 的程式碼與設定檔</summary>
+<p>設定檔 <code>shell-guard.json</code>，跟程式放在同一個資料夾：</p>
+<pre>{
+  "tools": {"sh": "command", "run": "cmd"},
+  "deny": ["rm -rf /", "git push"],
+  "prefix": "timeout 300 "
+}</pre>
+<p>程式 <code>shell-guard</code>（Python，輸出英文）：</p>
+<pre>#!/usr/bin/env python3
+# shell-guard: example before_tool -b hook that checks (and may rewrite) shell commands. Not part of the spec.
+import json, os, sys
 
-<h2>拍板題（4 題）</h2>
-<p>在終端跟 eca-aos 說「before_shell 第 1 題 甲」這樣就好，可以一次說好幾題。沒意見的題可以說「照推薦」。</p>
+here = os.path.dirname(os.path.realpath(__file__))
+with open(os.path.join(here, 'shell-guard.json'), encoding='utf-8') as f:
+    conf = json.load(f)
+ev = json.load(sys.stdin)
+name, args = ev['name'], ev['args']
+
+key = conf['tools'].get(name)            # which field holds the command, e.g. "command"
+if key is None or not isinstance(args.get(key), str):
+    sys.exit(0)                          # not a shell tool we know: let it run, unchanged
+cmd = args[key]
+
+for bad in conf.get('deny', []):
+    if bad in cmd:
+        print(f'blocked by shell-guard: "{bad}" is not allowed here; ask the user first')
+        sys.exit(1)
+
+pre = conf.get('prefix', '')
+if pre and not cmd.startswith(pre):
+    print(json.dumps({'args': {**args, key: pre + cmd}}))
+sys.exit(0)</pre>
+<p>掛上去：</p>
+<pre>$ aoscall X agent hook before_tool add -b /home/u/hooks/shell-guard
+shell-guard</pre>
+</details>
+
+<h2>條文</h2>
+<p><b>這份不動任何規範條文。</b>事件用現有的 <code>before_tool</code>（v0.1.5）；對照表在攔截程式自己的設定裡（第 140 段），tooldef 不開新版、<code>tools add</code> 不加旗標。<code>-b</code> 的 stdout 能改參數、<code>before_tool</code> 事件 JSON 的鍵名，這兩件擬在 <a href="hook-started-rewrite.html">hook 補事件</a>（佔位 v0.1.17 第 2、3 條）。下午佔的「執行中的本體 v0.1.13」「tooldef v0.1.1」都不用了。</p>
+
+<h2>拍板題（1 題）</h2>
+<p>回答頁（<a href="answers.html">answers.html</a>）可以選，也可以在終端直接說「before_shell 第 1 題 甲」。</p>
 
 <article class="card" id="q1">
-<h3><span class="qid">第 1 題</span>誰說「這支工具會跑指令、指令在參數的哪一欄」</h3>
+<h3><span class="qid">第 1 題</span>攔截程式算規範，還是只是範例</h3>
 <div class="tbl"><table>
 <thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
 <tbody>
-<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>tooldef 寫 <code>"shell": "/command"</code>；加的人可用 <code>tools add --shell</code> 蓋掉或補上</td><td>出廠工具寫一次，誰加都有；別人寫的、不信任的由加的人補</td><td>多一個鍵、一個旗標；蓋掉後 <code>tools get</code> 跟工具自己的 tooldef 不一樣（同 <code>--desc</code>）</td></tr>
-<tr><td>乙</td><td>只有 tooldef 寫</td><td>少一個旗標、約 3 行條文</td><td>沒宣告或說謊的工具，只能回頭靠 before_tool</td></tr>
-<tr><td>丙</td><td>只有加的人寫（<code>--shell</code>）</td><td>tooldef 不用開新版；不靠工具自己說</td><td>出廠工具每次加都要記得寫；原始碼夾裡的工具要另開原始碼 v0.1.5 定寫法</td></tr>
+<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>只是範例：proto9 出廠附一支（像上面的 <code>shell-guard</code>），設定檔的格式是它自己的，不寫進規範，也不預設掛上</td><td>規範一個字不加；每個人照自己要擋的改它，或另寫一支</td><td>別人寫的攔截程式，表的格式可能各不一樣</td></tr>
+<tr><td>乙</td><td>寫進規範：固定名字、設定檔的位置與格式，出廠預設掛上</td><td>每隻 agent 一起來就有同一套攔截</td><td>要多一份規範；「改寫規則」要定成一套小語言；沒設定的人也會被擋</td></tr>
 </tbody></table></div>
-<p class="why"><b>為什麼推薦甲：</b>這就是第 39 段 <code>--desc</code> 的做法再用一次：預設照工具自己說的，加的人可以蓋掉。</p>
-</article>
-
-<article class="card" id="q2">
-<h3><span class="qid">第 2 題</span>工具「裡面」自己要跑的指令，要不要也能經過 before_shell</h3>
-<div class="tbl"><table>
-<thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
-<tbody>
-<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>這版不做，條文寫明管不到</td><td>條文短，沒有新子指令</td><td>一次跑好幾條、或指令是自己組出來的工具，只能靠 before_tool 看參數</td></tr>
-<tr><td>乙</td><td>這版一起做：工具執行前叫 <code>$AOS_AGENT_SELF agent &lt;子指令&gt;</code>（stdin 給指令、cwd），agent 跑 before_shell 的 hook，再回放行或擋</td><td>肯配合的工具，裡面每一條都擋得到</td><td>工具要改程式；走 <code>.sock</code> 的工具拿不到 <code>AOS_AGENT_SELF</code>（洞 43）；同一條可能被看兩次，要再定規則；能 say 的人都能拿它試 hook 會擋什麼</td></tr>
-</tbody></table></div>
-<p class="why"><b>為什麼推薦甲：</b>現在規範和原型都沒有這種工具，做了也沒東西可以驗。之後真的有，再開一版。</p>
-</article>
-
-<article class="card" id="q3">
-<h3><span class="qid">第 3 題</span>hook 除了放行與擋，能不能改指令、能不能問人</h3>
-<div class="tbl"><table>
-<thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
-<tbody>
-<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>只放行／擋，跟 before_tool 一樣</td><td>一個字不新增</td><td>想「幫它加 <code>--dry-run</code>」做不到，只能擋下、在理由裡叫模型自己改</td></tr>
-<tr><td>乙</td><td>加改寫：跟搬家調查 I12 的 hook <code>-r</code>（還沒問）一起定，before_tool 也一起有</td><td>hook 能幫模型改指令</td><td>模型以為跑了 A，實際跑的是 B；要連「怎麼告訴模型」一起設計</td></tr>
-<tr><td>丙</td><td>再加「問人」</td><td>人在的時候可以臨時放行</td><td>現在沒有問人的通道，沒人在時等於擋。hook 自己在 <code>-t</code> 時間內去問人，本來就做得到</td></tr>
-</tbody></table></div>
-<p class="why"><b>為什麼推薦甲：</b>擋下時理由會回給模型，模型自己會改指令。改寫是另一版的份量。</p>
-</article>
-
-<article class="card" id="q4">
-<h3><span class="qid">第 4 題</span>agent 自己的 <code>kernel exec</code>（v0.1.10）要不要也擋得到</h3>
-<div class="tbl"><table>
-<thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
-<tbody>
-<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>不管，條文寫明直接叫 kernel exec 的不經過。「把 kernel exec 包成工具」的，tooldef 寫 <code>"shell": "/target"</code> 就會經過</td><td>kernel 和 agent 兩個領域不纏在一起</td><td>工具裡偷叫 <code>$AOS_KERNEL kernel exec</code> 的擋不到</td></tr>
-<tr><td>乙</td><td>之後另開一個事件（例如 <code>before_exec</code>），agent 的 kernel 每次 exec 前發</td><td>不管誰叫的 exec 都擋得到</td><td>人手打的 <code>X kernel exec</code>、起子 agent 也會被擋；要先答「工具拿到的 <code>AOS_KERNEL</code> 是誰」那題</td></tr>
-<tr><td>丙</td><td>併進 before_shell（<code>command</code>＝target）</td><td>一個事件管兩種</td><td>事件裡沒有工具名與 id，hook 要分兩種形狀；kernel 的指令變成會被 agent 的 hook 擋</td></tr>
-</tbody></table></div>
-<p class="why"><b>為什麼推薦甲：</b>UA 裡「工具拿到的 AOS_KERNEL 是它的上層 kernel 還是它自己」那題還沒答，先不綁在一起。</p>
+<p class="why"><b>為什麼推薦甲：</b>要擋什麼每個人不一樣；proto8 逐條擋指令的 guard 一直被繞、最後沒出廠。規範只管介面（<code>-b</code> 的 stdout），攔截的規則留給程式自己。</p>
 </article>
 
 <h2>細節（需要時再展開）</h2>
 
 <details>
+<summary>已定、不再問（第 136～140 段）</summary>
+<ul>
+<li>不加 before_shell 事件；用 before_tool 掛 <code>-b</code> 的攔截程式（第 136、138 段）。</li>
+<li>改寫併進 <code>-b</code> 的 stdout，不另開 <code>-r</code>（第 137、138 段）。</li>
+<li>指令被改了，模型不知道（第 139 段）。</li>
+<li>對照表只放攔截程式，tooldef 不動、不加 <code>--shell</code>（第 140 段）。</li>
+<li>下午的第 2 題（工具裡面再跑的指令）、第 4 題（agent 自己的 <code>kernel exec</code>）因第 136～138 段不再問：沒有 before_shell 事件，這兩題就沒有東西可接。下午的第 3 題（能不能改）由第 137、138 段答了。</li>
+</ul>
+</details>
+
+<details>
 <summary>不問，AI 取的（做了會報）</summary>
 <ul>
-<li>鍵名 <code>shell</code>、旗標 <code>--shell</code>；值是一個字串，不是物件。以後要多指一欄（例如工具自己的 cwd 參數）再加。</li>
-<li>指標只收以 <code>/</code> 開頭的 JSON Pointer。空字串會指到整份參數，那不是一條指令。</li>
-<li>tooldef 寫了 <code>shell</code> 卻寫壞（不是字串、不以 <code>/</code> 開頭），算不合介面、加不進去。想宣告卻寫壞的，不該悄悄變成沒宣告。</li>
-<li>工具在加進來之後改了自己的 tooldef：以叫的那一刻讀到的為準。加的人用 <code>--shell</code> 蓋掉的不受影響。</li>
-<li>參數裡取不到那一欄（可選欄位沒給）：不發，照常執行。要它一定有，就在 inputSchema 寫 required，驗參數時就擋掉了。反過來選「擋」，會讓原本能用的工具突然不能用。</li>
-<li>取到的值不是字串也不是陣列：照原樣放進 <code>command</code>，agent 不判斷。</li>
-<li>事件鍵名跟原型的 before_tool 一樣。工具交給對方執行時，不帶 <code>cwd</code> 這個鍵（不是寫 null）。不帶 env，也不帶逾時。</li>
-<li>被 before_shell 擋下的不發 <code>tool</code> 事件，也不算進 done 的 <code>"tools"</code>（同洞 64）。</li>
-<li>notify hook 也能掛在 before_shell 上，跟其他 before_ 事件一樣。</li>
-<li>沒有「把 tooldef 的宣告關掉」的旗標，要關就別掛 before_shell 的 hook。<code>tools get</code> 印生效的那個。</li>
-<li>一次性 <code>S agent ask</code>（沒有本體）：事件的 <code>"agent"</code> 照洞 36 是 null。原始碼夾的 <code>hooks/before_shell/blockable/</code> 照樣跑。</li>
-<li>停了再起（v0.1.9）：<code>--shell</code> 跟 <code>--desc</code> 一樣存進本體，再起時接著用。</li>
-<li>內建事件從九個變成十個。</li>
+<li>名字 <code>shell-guard</code>；設定檔 <code>shell-guard.json</code> 放在程式旁邊；三個鍵 <code>tools</code>、<code>deny</code>、<code>prefix</code>。</li>
+<li>對照表的值只寫一層鍵名（<code>"command"</code>），不用 JSON Pointer；參數更深的工具，自己的攔截程式自己處理。</li>
+<li>範例只看字串指令；指令是字串陣列（argv）的工具直接放行。</li>
+<li>範例用 Python；sh 加 jq 也行，hook 照呼叫格式呼叫，不限語言。</li>
+<li>一次性的 <code>S agent ask</code>（事件的 <code>"agent"</code> 是 null）照樣能用：範例不靠 <code>"agent"</code>。</li>
+<li>想讓攔截程式看到別的 hook 改完的最後版本，就最後掛（hook 補事件第 6 題的推薦）。</li>
 </ul>
 </details>
 
 <details>
-<summary>為什麼不直接比對指令字串、為什麼說它不是牆</summary>
+<summary>留意與證據不足</summary>
 <ul>
-<li><b>proto8 試過</b>：guard 用正則比對整行指令，加上「純唯讀就放行」，一直被繞過（引號、大括號展開、xargs、經 python）。最後 README 寫「under review，不要掛」，沒有出廠。proto8 的立場是「hook 只擋失手」。</li>
-<li><b>業界也一樣</b>：Claude Code 的 PreToolUse(Bash)、Codex 的 execpolicy 都只看得到最上層那條指令，看不到孫行程，所以底下都另外墊一層 OS 沙箱（bubblewrap、seatbelt、Landlock）。（這段憑記憶，沒上網查。）</li>
-<li><b>aos 自己的理由</b>：agent 看不到工具裡面；能叫 X 的都能 <code>hook before_shell rm</code>；第 61 段已選「隔離交給執行環境」。</li>
+<li><b>沒補表的工具直接放行</b>：這是第 140 段乙的代價。</li>
+<li><b>模型不知道被改</b>（第 139 段）：下午推薦告知一行的理由是，結果跟模型給的指令對不上時（例如被 <code>timeout</code> 砍掉），模型不知道為什麼，可能一直重試。範例的 <code>prefix</code> 就是這種情形；真要改，最好改得不影響結果，或乾脆擋下、在理由裡叫模型自己改。</li>
+<li>範例只用假的事件 JSON 跑過，沒掛到原型的 agent 上；原型的 <code>-b</code> 現在還不會讀 <code>{"args": {...}}</code>，要等 hook 補事件進條文、原型照改。</li>
+<li>業界那份（01）全憑記憶，沒有上網查。</li>
 </ul>
 </details>
 
 <details>
-<summary>原型要改哪裡（只估、沒動）</summary>
-<div class="tbl"><table>
-<thead><tr><th>檔／函式</th><th>動什麼</th><th>約幾行</th></tr></thead>
-<tbody>
-<tr><td><code>agent.py</code> <code>EVENTS</code>、<code>check_emit</code></td><td>加 <code>before_shell</code>；訊息的 nine 改 ten</td><td>2</td></tr>
-<tr><td><code>aoslib.py</code></td><td>指標寫法檢查；照指標取值；<code>read_tooldef</code> 遇到寫壞的 <code>shell</code> 算不合</td><td>18</td></tr>
-<tr><td><code>agent.py</code> 狀態、<code>SAVED</code>、<code>tool_get</code></td><td><code>self.shells</code>，存進本體；印生效的</td><td>8</td></tr>
-<tr><td><code>agent.py</code> <code>tools add／rm</code></td><td><code>--shell</code>、檢查、記下、rm 清掉</td><td>10</td></tr>
-<tr><td><code>agent.py</code> <code>run_tool</code></td><td>before_tool 之後取值；取得到就 <code>gate('before_shell', …)</code>；自己執行才帶 cwd</td><td>12</td></tr>
-<tr><td><code>tools/</code>、<code>run.sh</code></td><td>假 shell 工具一支；新測項約 16 個</td><td>—</td></tr>
-</tbody></table></div>
-<p>原型的 <code>gate()</code>、<code>fire()</code>、hook 的 add／ls／rm 都不用動：原始碼夾 <code>hooks/before_shell/</code> 的檢查會自動跟上內建清單。</p>
-</details>
-
-<details>
-<summary>證據不足</summary>
-<ul>
-<li>你對 before_shell 只說過第 38 段那一句。你心裡想的也可能是「agent 內建一支 shell」（D）或「工具自己問」（C）。第 1、2 題就是在確認這一點。</li>
-<li>業界那份全憑記憶，沒有上網查。只拿了大方向，沒有照抄任何欄位名。</li>
-<li>這會是條文第一次寫明事件 JSON 的欄位（洞 25 說除了 <code>"agent"</code> 都沒定）。before_tool 要不要跟著寫明，這次沒處理。</li>
-<li>原型沒改、沒跑；改動量是讀程式估的。版號 v0.1.13 是照寫這頁時 UA 的最新版排的。</li>
-</ul>
+<summary>下午的舊版（before_shell 事件）</summary>
+<p>下午擬的是新的內建事件 <code>before_shell</code>：tooldef 加 <code>"shell": "/command"</code> 指出指令在哪一欄，加的人可以 <code>tools add --shell</code> 蓋掉；hook 只能放行或擋；4 題拍板。第 136～140 段之後作廢，全文、新舊對照、連帶要改的別的擬稿（tools call、eca、盟約）留在 <code>proto8/thinking/2026-12/07/before_shell調查-1207/05-第136到138段改向.md</code>。</p>
 </details>
 
 <details>
@@ -444,13 +323,18 @@ aos tooldef介面v0.1.1（依呼叫格式v0.0.11；同v0.1.0，描述多一個�
 <ul class="src">
 <li>第 38 段（題單頁 B4：能執行任意指令的工具；選乙＝規範不限、要擋掛 before_tool 的 -b hook）：「乙。之後可以開新版本，做before_shell這種」</li>
 <li>第 122 段：「before_shell 事件、llm kernel 規範、檢查時准做哪些呼叫、複合領域盟約、比佈局常用詞、依格式自動配檢查程式 &lt;- 逐一派正規流程去擬，擬好一個就弄一個html」</li>
-<li>現行條文：<code>proto9/user-advice/20261207-aos呼叫格式.md</code> 執行中的本體 v0.1.4（tools、<code>--desc</code>）、v0.1.5（hook、<code>-b</code>、「能執行任意指令的工具…規範不限」）、v0.1.6（emit 不能發 before_）、v0.1.10（agent 也是 kernel）、v0.1.11（cwd）、tooldef 介面 v0.1.0。</li>
-<li>調查全文：<code>proto8/thinking/2026-12/07/before_shell調查-1207/</code>（README、01 蒐集三份、02 匯總、03 fable 方案、04 細化）。</li>
+<li>第 136 段：「Hmmm，這可能是一個before_tool事件，然後我們寫個程式，用於攔截指定的shell工具。」</li>
+<li>第 137 段：「等等，hook啓動後，不是會把一些東西丟給這個程式嗎？我記得是把工具呼叫丟給stdin？然後吃他的stdout結果，這個stdout結果可以設計一下，我認爲需要包含"呼叫失敗"，"修改過的工具呼叫"等。」</li>
+<li>第 138 段：「1.併。2.好。」</li>
+<li>第 139 段：「不用讓模型知道。」</li>
+<li>第 140 段：「乙」</li>
+<li>現行條文：<code>proto9/user-advice/20261207-aos呼叫格式.md</code> 執行中的本體 v0.1.4（tools）、v0.1.5（hook、<code>-b</code>、「能執行任意指令的工具…規範不限」）、tooldef 介面 v0.1.0。</li>
+<li>調查全文：<code>proto8/thinking/2026-12/07/before_shell調查-1207/</code>（README、05 改向、01 蒐集三份、02 匯總、03 fable 方案、04 細化）。</li>
 </ul>
 </details>
 
 <footer>
-<p>aos・proto9 規範草擬 12-07・before_shell（第一條）。全部是推薦與【擬】。<a href="index.html">回草擬一覽</a></p>
+<p>aos・proto9 規範草擬 12-07・攔截 shell 指令（原 before_shell，第一條；第 136～140 段後重擬）。全部是推薦與【擬】。<a href="index.html">回草擬一覽</a></p>
 </footer>
 </main>
 </body>

@@ -1,27 +1,39 @@
-這夾是「hook 補 started 事件與 -r 改寫」的調查與擬稿（搬移調查的介面 I12：started 取代 proto8 loop 的 after_start，`-r` 取代 proto8 before_tool 改參數），這份是給使用者看的入口：結論、擬稿、方案比較、拍板題、各檔連結。
+這夾是「hook 補 started 事件與改寫參數」的調查與擬稿（搬移調查的介面 I12：started 取代 proto8 loop 的 after_start；改參數取代 proto8 before_tool 改 arguments），這份是給使用者看的入口：結論、擬稿、拍板題、各檔連結。
 
 題目原話：
 - 第 124 段：「proto8的工具，裡面很多都是我覺得其實不需要的，這塊之後可以慢慢磨，先不管。全景頁這塊也先不管，這是一個爛攤子，我之後會整個重新規劃。但剩下的都得做。」
 - 第 129 段：「剩下的就一次全派出去吧」
+- 第 137 段：「等等，hook啓動後，不是會把一些東西丟給這個程式嗎？我記得是把工具呼叫丟給stdin？然後吃他的stdout結果，這個stdout結果可以設計一下，我認爲需要包含"呼叫失敗"，"修改過的工具呼叫"等。」
+- 第 138 段：「1.併。2.好。」（改寫併進 `-b` 的 stdout、不另開 `-r`；重擬這份與 before_shell）
+- 第 139 段：「不用讓模型知道。」（參數被 hook 改了）
 
-全部是推薦與【擬】，沒有一條已定；規範檔、原型都沒動。網頁：[`proto9/docs/pages/drafts-1207/hook-started-rewrite.html`](../../../../../proto9/docs/pages/drafts-1207/hook-started-rewrite.html)（桌面 `aos-規範草擬-1207/` 也有一份）。
+**這版是第 136～139 段之後的重擬。** started 那半照下午原樣；改寫那半從「新旗標 `-r`」改成「`-b` 的 stdout 格式」。下午的 `-r` 擬稿留底在 [05-第136到138段改向](05-第136到138段改向.md)，那裡也寫了為什麼改、新舊差在哪。01～04 是下午的調查過程，沒動。
+
+網頁：[`proto9/docs/pages/drafts-1207/hook-started-rewrite.html`](../../../../../proto9/docs/pages/drafts-1207/hook-started-rewrite.html)。規範檔、原型都沒動。
 
 ## 結論
 
-1. **兩件事互不相干，可以分開定。** started 是一個新事件；`-r` 是一種新的掛法。
-2. **started：每次起來都發。** 第一次起來、kernel 的 start、wake、kernel 再起時的自動叫醒都算。事件帶 `"restored": true|false`，分得出「第一次」與「接著原本體再起」。agent 分不出 start 和 wake，所以只給這一欄。
-3. **started 只通知。** hook 失敗不影響它起來；要它停，hook 自己叫 `ctl stop`。這改掉 proto8「after_start 失敗就起不來」（你 11-20、11-21 定的），所以列成第 2 題。發的時刻：能收話、它起的 proc 叫醒之後，開始做事之前。第一次起來時，只有原始碼夾裡掛的 hook 收得到。
-4. **`-r`：先只開在 before_tool，改工具的參數。** hook 回 0 並印 `{"args": {...}}` 就換掉參數；印空的就是不改；非 0、當掉、逾時就擋，跟 `-b` 一樣。改不了工具名。
-5. **順序**：驗參數 → 所有 `-r` → 有改過就再驗一次 → 所有 `-b` → before_shell → 執行。守門的 `-b` 一定看到最後要跑的那一份。
-6. **誰看到什麼**：工具收到改過的參數，history 裡模型那次呼叫不動。回給模型的結果前面多一行 `(arguments rewritten by hook 名字)`，只說被誰改，不說改成什麼。`tool` 事件同時帶改後的 `args` 和原本的 `orig_args`。
-7. **改動量**：執行中的本體一版約 26 行，原始碼一版約 4 行（多一個 `rewrite/` 資料夾）。呼叫格式、kernel、proc、tooldef 不動。原型約改 65 行。
+1. **兩件事互不相干，可以分開定。** started 是一個新事件；改參數是 `-b` hook 的 stdout 多一種意思。
+2. **started：每次起來都發**（照下午）。第一次起來、kernel 的 start、wake、kernel 再起時的自動叫醒都算。事件帶 `"restored": true|false`。
+3. **started 只通知**（照下午）。hook 失敗不影響它起來；要它停，hook 自己叫 `ctl stop`。這改掉 proto8「after_start 失敗就起不來」，所以列成第 2 題。
+4. **已定（第 137、138 段）：改寫併進 `-b`，不另開 `-r`。** 掛在 before_tool 上的 `-b` hook，返回碼與 stdout 一次講完：
+
+   | hook 的反應 | 意思 |
+   |---|---|
+   | 返回碼非 0（當掉、逾時也算），stdout 是文字 | 擋下，文字當理由回給模型（跟 v0.1.5 一樣） |
+   | 返回碼 0，stdout 空 | 放行，不改 |
+   | 返回碼 0，stdout 是 `{"args": {...}}` | 放行，改成這份參數去跑 |
+
+5. **好幾支 `-b`：照 ls 的順序一支接一支**，前一支改過的參數交給下一支；任何一支擋下就停。全部跑完、有改過，再驗一次 inputSchema。
+6. **已定（第 139 段）：模型不知道參數被改了。** 回給它的結果前面不加說明；history 裡它那次呼叫照它原本給的。工具收到改過的；`tool` 事件帶改過的 `args` 和原本的 `orig_args`。
+7. **改動量**：執行中的本體一版約 22 行；原始碼不用開新版（`blockable/` 本來就有）。呼叫格式、kernel、proc、tooldef 不動。原型約改 45 行。
 
 ## 擬稿（全部【擬】；版號是 AI 取的佔位）
 
-UA 的執行中的本體到 v0.1.13。今天別的擬稿已經佔了 v0.1.13～v0.1.16，所以這份先寫 v0.1.17。原始碼到 v0.1.5，檢查時呼叫的擬稿佔了 v0.1.6，所以先寫 v0.1.7。進 UA 時照當時順序重編。
+UA 的執行中的本體到 v0.1.13，別的擬稿佔了 v0.1.13～v0.1.16（tools call 也寫 v0.1.13，要重編），所以這份照下午先寫 v0.1.17，進 UA 時照當時順序重編。下午佔的原始碼 v0.1.7 這版不用了。
 
 ```
-aos agent規範v0.1.17・執行中的本體（依呼叫格式v0.0.11；started事件、-r改寫）【擬】：
+aos agent規範v0.1.17・執行中的本體（依呼叫格式v0.0.11；started事件、-b的hook能改參數）【擬】：
     1.started：這隻起來時發的內建事件，加進v0.1.5的現有事件；v0.1.6的emit不能發它（同cancelled）。
         每次起來都發一次：第一次起來，與每次被再起（v0.1.9：kernel的start、wake，kernel再起時的自動叫醒）。
         事件JSON：{"agent", "restored": true或false}。
@@ -29,36 +41,29 @@ aos agent規範v0.1.17・執行中的本體（依呼叫格式v0.0.11；started�
             分不出是start還是wake，也不帶上次是怎麼停的。
         什麼時候發：能收話之後、它起的proc叫醒之後（v0.1.10），開始做事之前。hook回頭叫它（say、emit、status…）叫得到。
             不保證是這次起來的第一個事件；不等hook跑完。
-        只通知：不是before_開頭，-b、-r都掛不上。hook失敗不影響它起來；要它停，hook自己叫 "agent" 的 ctl stop。
+        只通知：不是before_開頭，-b掛不上。hook失敗不影響它起來；要它停，hook自己叫 "agent" 的 ctl stop。
         第一次起來時，收得到的只有原始碼預設掛的（S/agent/hooks/started/notify/）；跑著時才掛上的，下一次再起才收得到（v0.1.9）。
         原始碼的一次性 agent ask（原始碼v0.1.1）不發。
         停的那一頭不另加事件：變成stopping時已經發status（v0.1.5）。
-    2.hook <事件> add -r|--rewrite [-t|--timeout S] <target>：能改寫的hook。-r隱含-b：等它跑完才往下做；-r與-b一起給就是-r。
-        現在只能掛在before_tool上；掛在別的事件上，返回碼非0，stdout用英文說明並列出能改寫的事件。之後要加再加。
-        hook的返回碼與stdout：
-            非0、當掉、逾時：擋，照v0.1.5的-b（stdout當理由）。
-            0，stdout是空的（只有空白也算）或 {}：不改，放行。
-            0，stdout是 {"args": {...}}：這次呼叫的參數整份換成它。
-            0但寫壞了（不是一個JSON物件、有 "args" 以外的鍵、"args" 不是物件）：擋，理由用英文說明是哪支hook寫壞。
+    2.before_tool的-b能改參數（不另加旗標）：
+        before_tool的事件JSON：{"agent", "name": 工具名, "id": 這次呼叫的id, "args": 這次的參數}；前面有hook改過時多帶 "orig_args"：改之前（模型或呼叫的人給）的那一份。
+        掛在before_tool的-b，返回碼與stdout：
+            非0、當掉、逾時：擋，照v0.1.5（stdout當理由，當這次呼叫的結果回給模型）。
+            0，stdout是空的（只有空白也算）：放行，不改。
+            0，stdout是 {"args": {...}}：放行，這次呼叫的參數整份換成它。
+            0但stdout是別的（不是JSON物件、有 "args" 以外的鍵、"args" 不是物件）：擋，理由用英文說明是哪支hook的stdout不合。
                 自己執行的hook，stderr預設混進stdout（呼叫格式第7條）；要印別的東西，自己導開。
+        同一個事件上好幾支-b：照ls的順序一支接一支，後一支拿到的 "args" 是前一支改過的；任何一支擋下就停，後面的不跑。
+            只通知的hook照舊：事件一發生就排進去，拿到的是改之前的。
+        全部跑完、有改過：再驗一次inputSchema；驗不過就不執行，當成被擋，理由用英文說明改過的參數不合inputSchema、是哪幾支hook改的。
         只能換參數；工具名、id、via（tools call）換不了。
-        順序：驗inputSchema → before_tool的-r（照ls的順序，後一支拿到的 "args" 是前一支改過的）→ 有改過就再驗一次inputSchema → before_tool的-b → before_shell → 執行。
-            任何一支擋下就停，後面的不跑。再驗不過：不執行，錯誤當這次呼叫的結果回給模型（同v0.1.4），寫明是哪幾支hook改的。
         誰看到哪一份：
-            只通知的hook：照舊，拿到的是改之前的。
-            後面的-r、-b、before_shell的hook，與tool事件："args" 是改過的，多帶 "orig_args"：改之前（模型或呼叫的人給）的那一份。沒改過就沒有 "orig_args"。
-            工具：收到改過的。history裡模型的那次呼叫：照模型原本給的，不改。
-            回給模型的：這次有改過，就在前面多一行 (arguments rewritten by hook <名字>)，好幾支用逗號列出；不印改成什麼。後來被擋下、再驗不過也一樣有這一行。
-                tool事件的 "result" 不含這一行。
-        外面用tools call叫的（via是call）一樣經過-r；它的stdout照tools call的規則，不加那一行；-r寫壞、再驗不過算「工具沒跑」。
+            工具：收到改過的。tool事件："args" 是改過的，有改過時多帶 "orig_args"。
+            模型：不知道被改過。回給它的照工具的輸出，不加說明；history裡它那次呼叫照它原本給的。
+        外面用tools call叫的（via是call）一樣經過；hook的stdout不合、再驗不過，都算「工具沒跑」。
         timer到點叫的、emit發的事件，都不經過before_tool，改不到。
-        hook <事件> ls、hook ls -a 那一欄多一個值：rewrite（原本是blockable或notify）。被再起時（v0.1.9），hook是哪一種跟著接著用。
-
-aos agent規範v0.1.7・原始碼（依呼叫格式v0.0.11；hook多一種擺法）【擬】：
-    S/agent/hooks/<事件>/rewrite/：一個hook一個，放在這裡的就是-r的（執行中的本體v0.1.17第2條）；逾時照v0.1.3用預設60秒。
-        只有能改寫的事件底下的rewrite/算數（現在只有before_tool）；別的事件底下的不載入，跑著的agent把警告寫進status。
-    S agent hook <事件> ls、S agent hook ls -a（v0.1.2）那一欄一樣多一個值rewrite。
-    started的hook照v0.1.3擺在 S/agent/hooks/started/notify/，不用另外定。
+        別的before_事件（before_received、before_llm）照v0.1.5：-b返回碼0時stdout不看，改不到。
+    3.v0.1.5「能執行任意指令的工具…要擋就在before_tool掛-b的hook，由它決定放行哪些」後面接：要看指令、改指令也在這裡，哪支工具、指令在哪一欄由那支hook自己認。
 ```
 
 例子：把 `write` 工具的路徑改到沙盒底下。
@@ -66,116 +71,110 @@ aos agent規範v0.1.7・原始碼（依呼叫格式v0.0.11；hook多一種擺法
 ```
 $ cat /home/u/hooks/sandbox-path
 #!/bin/sh
-jq -c 'if .name=="write" then {args: (.args + {path: ("/tmp/sbx/" + (.args.path|ltrimstr("/")))})} else {} end'
-$ aoscall X agent hook before_tool add -r /home/u/hooks/sandbox-path
+jq -c 'if .name=="write" then {args: (.args + {path: ("/tmp/sbx/" + (.args.path|ltrimstr("/")))})} else empty end'
+$ aoscall X agent hook before_tool add -b /home/u/hooks/sandbox-path
 sandbox-path
 ```
 
-模型叫 `write {"path": "notes.txt", "text": "hi"}`，工具收到的是 `{"path": "/tmp/sbx/notes.txt", "text": "hi"}`。模型拿到的結果：
-
-```
-(arguments rewritten by hook sandbox-path)
-ok: wrote 2 bytes
-```
+模型叫 `write {"path": "notes.txt", "text": "hi"}`，工具收到的是 `{"path": "/tmp/sbx/notes.txt", "text": "hi"}`；模型拿到的就是工具的輸出 `ok: wrote 2 bytes`，看不出被改過。`tool` 事件帶 `"args"`（改後）與 `"orig_args"`（原本）。不是 `write` 的工具，jq 什麼都不印＝不改。
 
 started 的 hook 收到：`{"event": "started", "agent": "/home/u/.aos/k/kernel/procs/3", "restored": true}`。
 
+攔截 shell 指令的範例程式（`shell-guard`）在 [before_shell 那份](../before_shell調查-1207/README.md)。
+
 順手要改的別的擬稿（等它們進 UA 時一起改）：
-- before_shell：事件有改過時多帶 `"orig_args"`；「不能改指令」那句後面接「要改，在before_tool掛-r改參數」。
-- timer：「叫醒它起的proc之後才開timer」補成「…、發started之後才開timer」。
-- tools call：條文不用改。
-
-## 方案比較
-
-started：
-
-| 方案 | 分得出第一次和再起 | 再起時能掛事 | 對得上 proto8 after_start | 內建事件名 | 條文 | 原型 |
-|---|---|---|---|---|---|---|
-| **SA 每次都發＋`restored`（推薦）** | 是（一欄） | 能 | 是，還多一欄 | 1 個 | 約 11 行 | 約 6 行 |
-| SB 只有第一次 | 只有第一次 | 不能 | 只搬一半 | 1 個 | 約 5 行 | 約 5 行 |
-| SC `started`／`restarted` | 是（兩個名字） | 能 | 是 | 2 個 | 約 8 行 | 約 7 行 |
-| SD 再帶上次怎麼停的 | 是，再加停的原因 | 能 | 是 | 1 個 | 約 11 行 | 約 20 行（被 kill -9 時記不到） |
-
-`-r`：
-
-| 方案 | 改得到 | 模型以為的和實際的 | 條文 | 原型 |
-|---|---|---|---|---|
-| **RA 只開 before_tool（推薦）** | 工具的參數 | 差一支工具的參數，有一行告知 | 約 15 行 | 約 60 行 |
-| RB 所有 before_ 都開 | 參數、收進來的話、指令、（問模型的內容） | 連說話的人的原話都可能不一樣 | 約 22 行起 | 約 80 行 |
-| RC 不做 | 無 | 永遠一樣 | 0 | 0 |
-
-次佳：started 用兩個事件名（SC），如果你覺得要讀 JSON 才分得出來太麻煩。`-r` 這版不做（RC），因為 proto8 出廠的 handler 沒有一支用改寫。
+- tools call：順序裡的 `before_shell` 拿掉；「`-b` 的 stdout 不合、再驗不過」歸「其他非 0：工具沒跑」，例子可以補一個。
+- timer：「叫醒它起的proc之後才開timer」補成「…、發started之後才開timer」（照下午）。
+- eca：CLI 的 Bash 原本要發 before_shell，要改問成「要不要經過 before_tool」（見 before_shell 那份的 05）。
+- 下午寫的「順手改 before_shell 擬稿」兩條作廢。
 
 ## 拍板題（6 題）
 
 「第 N 段」指你回這題時的段號。
 
-**第 1 題　started 什麼時候發，hook 怎麼分第一次和再起**
+**第 1 題　started 什麼時候發，hook 怎麼分第一次和再起**（下午原題）
 - 甲【推薦】每次起來都發，帶 `"restored": true|false`。分不出 start 和 wake。
 - 乙　只有第一次起來發。再起時要做事的沒地方掛；跑著時才掛上的永遠收不到。
 - 丙　兩個事件名：`started`（第一次）、`restarted`（再起）。兩邊都要的 hook 得掛兩次。
 
 理由：你 11-11 給 on_clock 定過「每次睡醒、重起也都會先跑一次」；proto8 after_start 也是每次都發；timer、使用者專區兩份擬稿都要再起時也發。
 
-**第 2 題　started 的 hook 失敗，agent 要不要跟著起不來**
+**第 2 題　started 的 hook 失敗，agent 要不要跟著起不來**（下午原題）
 - 甲【推薦】不要。只通知，失敗不管；要它停的 hook 自己叫 `ctl stop`。
 - 乙　要，照 proto8（你 11-20「四個點都跟著停」、11-21「daemon 也停」）。要讓 started 破例能掛 `-b`（或加 `before_start`），kernel exec「一秒內回完」跟 hook 的 60 秒要另外合。壞掉的 hook 存在本體裡，每次再起都起不來；它沒在跑，就叫不到 `hook rm`，只能去改存檔。
 
 理由：甲不加東西，也不會卡死。但這是改掉你在 proto8 定過的事，所以要問。
 
-**第 3 題　`-r` 能掛在哪些事件上**
-- 甲【推薦】只有 before_tool，改工具的參數。
-- 乙　再加 before_received，改收進來的那句話。原話不留（proto8 是這樣），要多定誰看到哪一份。
-- 丙　這版不做 `-r`，只做 started。要改就擋下、理由寫「請改成…」，模型自己重叫。
+**第 3 題　返回碼 0，stdout 卻寫壞了（不是空、也不是合格的 `{"args": {...}}`），怎麼辦**
 
-理由：要搬的只有 before_tool 改參數。before_llm 的事件裡沒有內容，要改得先把整份對話放進事件。
+| | 做法 | 結果 | 代價 |
+|---|---|---|---|
+| 甲【推薦】 | 擋下，理由用英文寫是哪支 hook 的 stdout 不合 | 想改卻寫錯的，不會悄悄照原參數跑 | 現有的 `-b` hook 放行時順手印了字（例如 `ok`）的，會變成擋；要改成放行時不印。自己執行的 hook 的 stderr 會混進 stdout，也會變成擋 |
+| 乙 | 當成放行、不改，照原參數跑；寫一行警告進 status | 舊的 hook 照常；印錯不會害工具不能用 | 想改的沒改成，工具照原參數跑了，hook 的人不一定發現 |
 
-**第 4 題　同一個 before_tool 上有 `-r` 也有 `-b`，誰先跑**
-- 甲【推薦】`-r` 全部先跑（照 ls 順序，一支接一支），再跑 `-b`。守門的一定看到最後要跑的那一份。
-- 乙　全部照 ls 順序混著跑。規則最少；但先掛上的 `-b` 看的是改之前的，後面的 `-r` 可以把它改成本來會擋的樣子。ls 順序是掛上去的先後，事後調不了。
+理由：守門程式寫錯時，寧可擋下讓人發現；照原參數跑，可能正好跑了 hook 想攔的東西。v0.1.5 的 `-b` 放行時本來就沒人看 stdout，現有會印字的 hook 很少。
 
-**第 5 題　參數被改了，模型知不知道**
-- 甲【推薦】知道一行：結果前面加 `(arguments rewritten by hook 名字)`，不說改成什麼；history 裡它那次呼叫不動。
-- 乙　不告訴（proto8、Claude Code 都這樣）。結果對不上時，模型不知道為什麼，可能一直重試。
-- 丙　把 history 裡它那次呼叫換成實際跑的。模型會看到自己沒說過的參數；hook 塞進去的東西（例如金鑰）會進 history。
+**第 4 題　改過的參數，要不要再驗一次 inputSchema**
 
-三種都一樣：`tool` 事件帶實際跑的 `args`，有改過時多帶 `orig_args`。
+| | 做法 | 結果 | 代價 |
+|---|---|---|---|
+| 甲【推薦】 | 全部 hook 跑完、有人改過，才再驗一次；驗不過就不執行，當成被擋 | 工具一定收到合格的參數；只驗一次（下午擬稿就是這樣） | 中間某支改壞、後一支又改好的，也會過；壞在哪支要看理由裡列的 hook 名 |
+| 乙 | 每支改完就驗一次 | 壞在哪一支馬上知道 | 多驗幾次；中間版本不合、最後才合的會被擋 |
+| 丙 | 不再驗 | 最省 | 工具可能收到不合 inputSchema 的參數，工具自己要防 |
 
-**第 6 題　before_shell（那份擬稿的第 3 題）要不要也能改指令**
-- 甲【推薦】不要。before_shell 只放行或擋；要改指令，在 before_tool 掛 `-r` 改參數，before_shell 拿到的就是改過的。
-- 乙　before_shell 也能掛 `-r` 改 `command`；agent 寫回參數那一欄、再驗一次。同一件事兩個入口。
+理由：v0.1.4 定了「叫工具前先拿 inputSchema 驗參數」，工具可以相信收到的是合格的；改寫不該破這個保證。
 
-理由：指令本來就是參數裡的一欄。這裡選甲，before_shell 的第 3 題就是甲。
+**第 5 題　stdout 改寫能用在哪些 before_ 事件**
+
+| | 做法 | 結果 | 代價 |
+|---|---|---|---|
+| 甲【推薦】 | 只有 before_tool，改工具的參數 | 要搬的（proto8 before_tool 改 arguments）就這個；攔截 shell 指令也只要這個 | 想改收進來的話做不到，只能擋 |
+| 乙 | 再加 before_received：stdout 印 `{"text": "..."}` 換掉收進來的那句話（原型的 before_received 事件是 `{"text", "queue"}`） | hook 能幫說話的人改字、遮掉金鑰 | 原話不留（proto8 是這樣）；要再定 received 事件、say／ask 的人看到哪一份；別的 before_received 的 `-b` 放行時印了字也會開始被讀 |
+| 丙 | 所有 before_ 都能，before_llm 也算 | 一套規則管到底 | before_llm 的事件裡沒有對話內容，要改得先把整份對話放進事件 |
+
+理由：要搬的只有 before_tool 改參數。以後要開別的事件，格式照樣是「返回碼 0＋一個 JSON 物件」，只是鍵不同。
+
+**第 6 題　守門的 hook 排在前面，看到的是改之前的參數，要不要管**
+
+| | 做法 | 結果 | 代價 |
+|---|---|---|---|
+| 甲【推薦】 | 不管。照 ls 的順序（就是掛上去的先後）；要看最後版本的，就最後掛。事件裡有 `orig_args`，後面的 hook 看得出前面有人改過 | 規則最少，跟第 138 段那張表一致 | 要調順序只能 `rm` 再 `add`；先掛的守門 hook，後面的 hook 可以把參數改成它本來會擋的樣子 |
+| 乙 | `hook add` 多一個 `--first`（或 `--before 名字`）讓人調位置 | 不用拆掉重掛就能排順序 | 多一個旗標；ls 順序不再等於掛上去的先後 |
+| 丙 | 有人改過，就把改後的版本從第一支重跑一遍，直到沒人再改 | 每支都看到最後版本 | hook 會被叫好幾次；兩支互改會兜圈，要再定上限 |
+
+理由：下午的做法是「改的先跑、守門的後跑」，但那要靠 `-r` 分出誰會改；第 138 段併成一種 `-b` 之後就分不出來了。最簡單的是讓人自己決定掛的順序。
+
+**已定、不再問**：
+- 改寫併進 `-b` 的 stdout，不另開 `-r`（第 137、138 段）。所以下午的第 4 題（`-r` 與 `-b` 誰先跑）與第 6 題（before_shell 要不要也能改指令）因第 136～138 段不再問。
+- 參數被改了，模型不知道（第 139 段）。下午的第 5 題不再問。
 
 **不問，AI 取的（做了會報）**：
-- 名字：`restored`、`orig_args`、`-r｜--rewrite`、資料夾 `rewrite/`、ls 的值 `rewrite`。
-- stdout 的樣子 `{"args": {...}}`。空的或 `{}` 就是不改。多了別的鍵、或不是物件，算寫壞、擋下（proto8 是悄悄丟掉）。
-- started 發在它起的 proc 叫醒之後、開 timer 之前。不保證是第一個事件，也不等 hook 跑完。
-- 一次性的 `S agent ask` 不發 started。started 不帶上次怎麼停的。存檔讀不回來算 `restored: false`。
-- `-r` 全部跑完才再驗一次。沒有 hook 真的改，就不再驗。
-- 告知那一行只寫 hook 名。被擋下、再驗不過時也有。`tool` 事件的 `result` 和 `tools call` 的 stdout 不含這一行。
+- 名字 `restored`、`orig_args`；stdout 的樣子 `{"args": {...}}`。
+- 「不改」只認空的 stdout（只有空白也算）；下午也收 `{}`，這版不收，因為 `{}` 跟「沒寫 args」一樣算不合，規則少一條。
+- history 裡模型那次呼叫照它原本給的：這是 main 對第 139 段「不用讓模型知道」的讀法，使用者沒說到 history。
+- 再驗不過、或 stdout 不合時，模型拿到的理由會寫是哪支 hook（不寫改成什麼）。這等於讓模型知道「有 hook 動過」；第 139 段管的是改成功的時候，被擋本來就會看到 hook 的理由，所以沒有另外藏。
+- before_tool 的事件 JSON 鍵名照原型（`name`、`id`、`args`），這是條文第一次寫明它們（洞 25）。tools call 擬稿另加的 `"via"` 照那份。
 - 只通知的 before_tool hook 照舊看改之前的。
-- 原始碼夾的 `rewrite/` 擺在不能改寫的事件底下就不載入，警告寫進 status。
-- 版號 v0.1.17、原始碼 v0.1.7 是佔位。
+- started 發在它起的 proc 叫醒之後、開 timer（擬）之前；不保證是第一個事件，也不等 hook 跑完。一次性的 `S agent ask` 不發 started。存檔讀不回來算 `restored: false`。
+- 版號佔位：執行中的本體 v0.1.17；原始碼這版不開。
 
-全部細節見 [04-細化](04-細化.md) 第三、四、六節。
+## 留意與證據不足
 
-## 證據不足
-
-- 你沒講過 started 和 `-r`。兩件都只出自搬移 I12 的草樣，加上第 124 段。`-r` 在 proto8 出廠時沒有 handler 在用，所以第 3 題留了丙。
-- 業界那份全憑記憶，沒有上網查。只拿了大方向：一個事件帶來源欄位、先改寫再守門。
+- **模型不知道被改**（第 139 段）。下午推薦告知一行的理由是：結果跟模型給的參數對不上時，模型不知道為什麼，可能一直重試。寫 hook 的人最好改得不影響結果，或乾脆擋下、在理由裡叫模型自己改。
+- 你沒講過 started。它只出自搬移 I12 的草樣，加上第 124 段。
+- 業界那份全憑記憶，沒有上網查。
 - started 會不會排在 received 前面，沒做實驗，所以條文寫「不保證」。
-- 自己執行的 hook 的 stderr 會混進 stdout，弄壞 `-r` 的 JSON。這份選「寫壞就擋」，條文裡提醒一句，沒有改呼叫格式第 7 條。
-- 告知那一行對模型有沒有用，沒有驗。
-- 原型沒改、沒跑。改動量是讀程式估的。
+- 自己執行的 hook 的 stderr 會混進 stdout，會弄壞 JSON（第 3 題甲＝擋）。條文提醒一句，沒有改呼叫格式第 7 條。
+- 原型沒改、沒跑。改動量是讀程式估的：`gate()` 讀 stdout、換 data、記下誰改的約 20 行；`run_tool` 用改後的參數、再驗、`orig_args` 約 12 行；started 約 7 行；測項另算。
 
 ## 各檔
 
 | 檔 | 內容 | 模型 |
 |---|---|---|
+| [05-第136到138段改向](05-第136到138段改向.md) | 下午 `-r` 擬稿全文留底、為什麼改、舊題去向、新舊對照 | opus |
 | [01-蒐集-規範與原型](01-蒐集-規範與原型.md) | 各系列版號；hook、emit、goal、cancelled、再起的條文逐字；原型怎麼發事件、怎麼再起；改寫會接在哪；別的擬稿跟 hook 有關的片段；使用者原話 | sonnet |
 | [01-蒐集-proto8](01-蒐集-proto8.md) | loop 四點（after_start 每次新起都發、失敗＝起不來）；agent-fsm 改欄位的規矩、白名單、串法；改寫不留痕；出廠 handler 沒有一支用改寫 | sonnet |
 | [01-蒐集-業界](01-蒐集-業界.md) | Claude Code SessionStart／PreToolUse、Gemini、Codex、Kubernetes admission、systemd、git hooks、攔截器（憑記憶） | sonnet |
 | [02-匯總](02-匯總.md) | 事實表 F1～F21、proto8 P1～P9、業界 W1～W3、要回答的 S1～S8／R1～R11、約束、方案空間 | opus（帶隊） |
-| [03-fable方案](03-fable方案.md) | 各方案評估與比較表、推薦 SA＋RA、條文擬稿、拍板題初稿 7 題、原型改動估計 | fable |
-| [04-細化](04-細化.md) | 核對 03（補正 K1～K8）、邊緣 E1～E10、條文定稿、原型改動清單、拍板題定稿 6 題 | opus |
+| [03-fable方案](03-fable方案.md) | 各方案評估與比較表、推薦 SA＋RA、條文擬稿、拍板題初稿 7 題（下午版） | fable |
+| [04-細化](04-細化.md) | 核對 03（補正 K1～K8）、邊緣 E1～E10、條文定稿、原型改動清單、拍板題定稿 6 題（下午版） | opus |
