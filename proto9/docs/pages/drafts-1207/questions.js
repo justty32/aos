@@ -1,0 +1,919 @@
+// 12-07 規範草擬的拍板題，給 answers.html 用。一個 topic 一條線；之後要加線，就在陣列尾巴多放一個 topic。
+// 題目取自各線 README 的「拍板題」，太濃的照 04-細化.md 補白話。id 全頁不能重複（存在 localStorage 用它當鑰匙）。
+// 匯出時寫成「[topic] 題號：選項」，題號就是 id 斜線後面那段。
+(function () {
+  function O(key, text, consequence) { return { key: key, text: text, consequence: consequence || '' }; }
+  var R = 'proto8/thinking/2026-12/07/';
+
+  window.AOS_QUESTIONS = [
+    {
+      topic: 'before_shell',
+      page: 'before_shell.html',
+      readme: R + 'before_shell調查-1207/README.md',
+      questions: [
+        {
+          id: 'before_shell/Q1', title: '誰說「這支工具會跑指令、指令在參數的哪一欄」',
+          context: 'before_shell 事件要在工具跑 shell 指令前，讓 hook 先看一眼、決定放不放行。所以得先知道：哪支工具會跑指令、指令放在它參數的哪一欄。',
+          options: [
+            O('甲', 'tooldef 寫 `"shell": "/command"`，加工具的人可以用 `tools add --shell` 蓋掉或補上。', '預設照工具自己說的，加的人能改。'),
+            O('乙', '只有 tooldef 寫。', '少一個旗標；沒宣告或說謊的工具，只能靠 before_tool 擋。'),
+            O('丙', '只有加工具的人寫。', 'tooldef 不用開新版；但出廠工具每次加都要記得寫，原始碼夾裡的工具要另開原始碼 v0.1.5 定怎麼寫。')
+          ],
+          recommend: '甲', note: '甲就是第 39 段 `--desc` 的做法再用一次（預設照工具說的，加的人可以蓋）。'
+        },
+        {
+          id: 'before_shell/Q2', title: '工具「裡面」自己要跑的指令，要不要也經過 before_shell',
+          context: '有些工具會在自己的程式裡再去跑別的指令，這些 agent 看不到。',
+          options: [
+            O('甲', '這版不做，條文寫明管不到。', '現在沒有這種工具，先不做也不會漏掉什麼。'),
+            O('乙', '這版一起做：工具執行前叫 `$AOS_AGENT_SELF agent <子指令>` 問 agent。', '工具要改程式；走 `.sock` 的工具拿不到 `AOS_AGENT_SELF`（洞 43）；同一條指令可能被看兩次，要再定規則。')
+          ],
+          recommend: '甲', note: '現在規範與原型都沒有這種工具，做了也沒東西驗。'
+        },
+        {
+          id: 'before_shell/Q3', title: 'hook 除了放行與擋，能不能改指令、能不能問人',
+          context: '掛在 before_shell 上的 hook 看完指令之後，能做哪些事。',
+          options: [
+            O('甲', '只放行或擋，跟 before_tool 一樣。', '擋下時理由會回給模型，模型自己會改。'),
+            O('乙', '加「改寫」：跟搬家調查 I12 的 hook `-r`（還沒問）一起定，before_tool 也一起有。', '「模型以為跑的」跟「實際跑的」會不一樣，要另外設計。'),
+            O('丙', '乙再加「問人」。', '現在沒有問人的通道，沒人在時就等於擋。')
+          ],
+          recommend: '甲', note: '擋下時理由會回給模型，模型自己會改；改寫要另外設計。跟「hook補事件」第 6 題連在一起，兩邊答一樣就好。'
+        },
+        {
+          id: 'before_shell/Q4', title: 'agent 自己的 `kernel exec`（v0.1.10）要不要也擋得到',
+          context: 'agent 也是 kernel，可以直接 `kernel exec` 起程式，這條路不經過工具。',
+          options: [
+            O('甲', '不管，條文寫明直接叫 kernel exec 的不經過。把 kernel exec 包成工具的，tooldef 寫 `"shell": "/target"` 就會經過。', '先不跟還沒答的題綁在一起。'),
+            O('乙', '之後另開一個事件（例如 `before_exec`）：agent 的 kernel 每次 exec 前發，人手打的也會經過。', '要先答「工具拿到的 `AOS_KERNEL` 是誰」（複合領域盟約第 6 題）。'),
+            O('丙', '併進 before_shell（`command`＝target）。', '事件裡沒有工具名與 id；kernel 的指令變成會被 agent 的 hook 擋。')
+          ],
+          recommend: '甲', note: '「工具的 AOS_KERNEL 是誰」還沒答，先不綁在一起。'
+        }
+      ]
+    },
+
+    {
+      topic: 'log規範',
+      page: 'log.html',
+      readme: R + 'log規範調查-1207/README.md',
+      questions: [
+        {
+          id: 'log規範/Q1', title: '`X/log` 裡的字從哪來',
+          context: '現在有兩種說法、兩個人在寫同一個 log：kernel 接 proc 的輸出，proc 自己也可能開檔寫。',
+          options: [
+            O('甲', '只來自這隻 proc 常駐行程的 stdout、stderr，由起它的那一方接好；proc 要記就往 stderr 印，不自己另外開檔。', '不加東西就把「兩種說法、兩個寫的人」一起收掉。'),
+            O('乙', 'proc 自己也可以開檔寫，規定一律附加、一次寫一整行。', '有人沒照做時，別人的行會整批不見（實測 4 萬行剩 2 萬），沒人發現。'),
+            O('丙', '分兩個檔：kernel 接的一份、proc 自己記的一份。', '兩份要對著看。')
+          ],
+          recommend: '甲', note: '甲不加東西就收掉兩個寫的人；乙出錯時沒人發現。'
+        },
+        {
+          id: 'log規範/Q2', title: '子領域能不能有自己的 log（你第 89 段擔心的那件事）',
+          context: 'proto8 長出了 10 種 log 檔。這題決定 proto9 會不會再長一次。',
+          options: [
+            O('甲', '一隻 proc 只有一份；根基底下除了頂層的 `X/log`，不准放叫 `log`、`logs`、`*.log` 的東西；子領域要記就印到同一份、行首寫領域名；給程式讀的紀錄不叫 log。', '只有一份，找得到；子領域的行靠行首分。'),
+            O('乙', '准 `X/<領域>/log`，照同一套規則。', '會慢慢長回 proto8 那樣。'),
+            O('丙', '不管（現況）。', '同乙，更快。')
+          ],
+          recommend: '甲', note: '乙、丙就是 proto8 那 10 種檔長出來的路。'
+        },
+        {
+          id: 'log規範/Q3', title: 'kernel 自己的 log 搬不搬到 `K/log`',
+          context: '你第 104 段：「等以後log的規範出來後再允許放K/log」。',
+          options: [
+            O('甲', '搬，`K/kernel/log` 退場；agent 同時是 kernel 時只有一份，kernel 那部分行首寫 `kernel:`。', '沒有例外，`K log` 直接通。'),
+            O('乙', '不搬，留 `K/kernel/log` 當第 2 題的唯一例外。', '之後別的領域會問「為什麼 kernel 可以」；agent 當 kernel 時還是兩份。')
+          ],
+          recommend: '甲', note: '甲沒有例外。'
+        },
+        {
+          id: 'log規範/Q4', title: 'log 的格式與時間',
+          context: '每一行長什麼樣子、要不要時間。',
+          options: [
+            O('甲', '自由文字、英文、不設等級；只有 aos 自己的程式記的行寫成 `時間 領域: 一句話`（UTC）；target 印的原樣進去。', '人好讀；target 照舊。'),
+            O('乙', 'kernel 替每一行加時間。', 'kernel 要夾在中間；實測 kernel 一死，target 下一次印東西就失敗。'),
+            O('丙', 'jsonl。', '人難讀，最容易被當成資料讀。'),
+            O('丁', '不管（現況）。', '各寫各的。')
+          ],
+          recommend: '甲', note: '乙讓 kernel 死了會拖垮 target；丙人難讀、容易被當資料。'
+        },
+        {
+          id: 'log規範/Q5', title: 'log 的上限與誰清',
+          context: 'log 一直長，要不要有上限、誰來修。',
+          options: [
+            O('甲', '只在每次起之前修剪（超過 1 MiB 只留最後 64 KiB，數字 AI 取的）並寫分隔行；跑著時不設上限、自己負責；人可以隨時截成 0。', '不需要 kernel 常駐做 log 的事；以後要升成乙不衝突。'),
+            O('乙', '跑著時 kernel 也定期修剪。', 'kernel 要常駐做事；proto8 的清道夫做過，一次都沒觸發。'),
+            O('丙', '起之前把舊的改名成 `log.1`。', '多一個檔。'),
+            O('丁', '不設（現況）。', '會一直長。')
+          ],
+          recommend: '甲', note: '甲不需要 kernel 常駐；proto8 的清道夫做過乙，一次都沒觸發。'
+        },
+        {
+          id: 'log規範/Q6', title: '`X log` 怎麼讀',
+          context: 'proc v0.1.3 已定 `X log` 印整份。',
+          options: [
+            O('甲', '印整份；要尾巴、跟著看就用 `tail -n 20 X/log`、`tail -f X/log`。', 'log 就是普通檔。代價：模型用工具叫 `X log` 會一次吞整份。'),
+            O('乙', '有 `.sock` 的 proc 必須答 `log -n N`、`log -f`。', '每隻 proc 都要做，純檔的又做不到，同一句 `X log -n 5` 會有兩種結果。')
+          ],
+          recommend: '甲', note: 'log 就是普通檔；乙每隻都要做還會不一致。'
+        },
+        {
+          id: 'log規範/Q7', title: '「程式不准靠 log」管不管測試',
+          context: '原型 run.sh 現在有一項用 grep 去 log 抓 `BUG`。',
+          options: [
+            O('甲', '也管；run.sh 那項改走別處。只有檢查 log 規範本身的測試可以讀 log。', '測試也不靠 log。'),
+            O('乙', '測試除外。', '那一項照舊。')
+          ],
+          recommend: '甲', note: '那一項現在很可能是「路徑過時、找不到檔所以過」，正好是靠 log 不可靠的例子。'
+        }
+      ]
+    },
+
+    {
+      topic: '使用者專區',
+      page: 'user-area.html',
+      readme: R + '使用者專區調查-1207/README.md',
+      questions: [
+        {
+          id: '使用者專區/Q1', title: '你用哪一種樣子混進 agent 群',
+          context: '「把人類當 llm」：你要怎麼讓別的 agent 叫得到你。',
+          options: [
+            O('甲', '換腦：你穿一副普通 agent 的身體（U），它的腦（llm）接到你。別的 agent 叫 U 跟叫別隻一樣；隨時能換回模型。', '以後 agent 有的（mail、timer、hook 守門）你都有；要新開「使用者專區規範」，還要第 2 題的 agent 小版本。'),
+            O('乙', '自己做殼：另寫一支只答 say／ask／listen／status 的 proc。', '一句一答最自然，但要先定「agent 最少要答哪些」（現在沒有），以後 agent 加的東西你都沒有。'),
+            O('丙', '只做信箱：等 mail 條文。', '別人 say／ask 叫不到你。')
+          ],
+          recommend: '甲', note: '「喬裝打扮」就是穿一副 agent 的身體；選甲，丙在 mail 出來那天自動有。',
+          preset: { answer: '甲', why: '第 125 段：「使用者專區那個我覺得好，就是把人類當llm」' }
+        },
+        {
+          id: '使用者專區/Q2', title: 'agent 問了你、你還沒答，那一輪怎麼辦（第 1 題選甲才要答）',
+          context: '模型幾秒就答，你可能幾小時後才答。問的人在這段時間拿到什麼。',
+          options: [
+            O('甲', '擱著：問的人馬上拿到返回碼 3（收下了、還沒答，別重送）；你答了那一輪才重跑。', '你看得到全部的題、先答哪題都行，kernel 重啟也不掉。要補 agent v0.1.12（llm 返回碼 3、`ctl retry`、llm 的 stdin 多一欄 `round`）；`retry` 是第 15 段延後的那項，這次重提，對普通模型也有用。'),
+            O('乙', '扣著：問模型那一下一直不回，直到你答。', '只要補「llm 逾時能關」一句；但你一次只看得到一題，其他人的 ask 600 秒後被退回、題目消失。'),
+            O('丙', '先不改 agent：在等的話全滾成一題、一個回答大家共用。', '你答了要等下一個人說話才送得出去。只適合原型第一步。')
+          ],
+          recommend: '甲', note: '甲看得到全部的題、重啟不掉。'
+        },
+        {
+          id: '使用者專區/Q3', title: 'say／ask 要不要能帶「誰說的」',
+          context: '你看到「可以 push 嗎」時，想知道是誰問的。',
+          options: [
+            O('甲', '不加。', '你看不出是誰問的。'),
+            O('乙', '可選的 `--from <根基>`，自報、不驗，記進 history 那一則與事件；B 替你說話時自動帶你的身體。', '能造假，所以授權走第 4 題。改的是 agent 規範（v0.1.13），不只為人。'),
+            O('丙', '必填。', '現有每個呼叫都要改。')
+          ],
+          recommend: '乙', note: '是給你看的，不是拿來驗的。'
+        },
+        {
+          id: '使用者專區/Q4', title: '你的回答能不能當授權（鐵律 2 的「專區回信」在 proto9 換成什麼）',
+          context: '有些事（push、刪檔）要你本人同意。proto8 靠專區回信驗。',
+          options: [
+            O('甲', '`B user verify` 返回碼 0 就算你本人的話，含 push、刪檔；Claude Code 照你在對話裡說的去答要標 `relay`，verify 不給過。', '等級同 proto8：擋得住轉述、改 history、換腦後的回答；擋不住會自己叫 `answer` 或改 B 檔案的 agent。要改 AGENTS.md 鐵律 2 那句（proto9 的隊伍）。'),
+            O('乙', '同甲，但 relay 也給過。', '你整天在 Claude Code 裡，這最順；代價是分不出「你說的」與「它說你說的」。也要改鐵律 2。'),
+            O('丙', 'proto9 不做驗證，授權只認你當場在對話裡說的。', '回家前在網頁按一下「可以 push」這種用法就沒了。')
+          ],
+          recommend: '甲', note: '甲分得出「你說的」與「代打的」。'
+        },
+        {
+          id: '使用者專區/Q5', title: '你不在的時候',
+          context: '你出門、睡覺時，agent 照樣會問你。',
+          options: [
+            O('甲', '題照收，問的人馬上拿到返回碼 3 和你的公告（例如「away until 2026-12-08T09:00: 回家了」）；回來一次看全部。', 'proto8「公告上線沒人通知 agent」的痛點順便沒了。'),
+            O('乙', '不在就不收（返回碼不是 3），題不留。', '回來看不到你不在時誰問了什麼。'),
+            O('丙', '換模型代班。', '代班答的驗不過、不能當授權，但問的人不驗就分不出來。v0.1.0 不做，要的人自己 `body rm` 再 `llm set`。')
+          ],
+          recommend: '甲', note: '題不丟、問的人也知道你不在。'
+        },
+        {
+          id: '使用者專區/Q6', title: '決策單（選項、推薦、白話說明、不回就照預設）放哪',
+          context: 'proto8 專區有 `--kind decide` 的選項表。proto9 要不要搬、搬到哪。',
+          options: [
+            O('甲', '當成「一句話的內容格式」，另出一份小規範，跟 mail 一起談；這版只留位置，前端認得就畫成選項表。在那之前，要選項表的題照舊寄 proto8 專區。', '不是只給人用的格式，agent 之間也能用。'),
+            O('乙', '`user` 領域專用（像 proto8 `aos-user send --kind decide`）。', '問的人要為人寫特例，跟喬裝相反。'),
+            O('丙', '不搬，全部自由文字。', '沒有選項表。')
+          ],
+          recommend: '甲', note: '甲不用為人寫特例。'
+        },
+        {
+          id: '使用者專區/Q7', title: '能不能穿到現成的 agent 身上（臨時接管某隻的腦）',
+          context: '例如某隻 agent 卡住了，你想進去替它答幾輪。',
+          options: [
+            O('甲', '可以：`body add` 對任何 agent 都能下，`body rm` 還回去；只有對方正在忙（不是 idle）時不換。', '代價：你那幾輪說的話之後算那隻 agent 說的（history 是它的）。'),
+            O('乙', '只能穿專門為你起的那幾副（出廠定義 `$AOS_HOME/src/user` 起的）。', '只是規矩，擋不了真的要換的人。')
+          ],
+          recommend: '甲', note: '`llm set` 本來誰都能叫；甲把它變成有紀錄（`body ls`）的正路。'
+        }
+      ]
+    },
+
+    {
+      topic: 'tools-call',
+      page: 'tools-call.html',
+      readme: R + 'tools-call調查-1207/README.md',
+      questions: [
+        {
+          id: 'tools-call/Q1', title: '`tools call` 的返回碼怎麼分',
+          context: 'agent 第 5 條說「其他非 0：沒收下或沒做，可以再送」。但工具跑了才失敗時，它可能已經改了東西，不合這句。',
+          options: [
+            O('甲', '0＝工具成功；4＝工具跑了但失敗；其他非 0＝工具沒跑。', '只看一個數就知道能不能放心再送。第 5 條加一句，其他指令不受影響。工具原本的返回碼要看 tool 事件。'),
+            O('乙', '照傳工具自己的碼（跟 kernel procs 一樣）。', '看得到工具的碼；但工具回 1、2、3 時，跟 agent 自己的碼分不開。'),
+            O('丙', '只分 0 與非 0。', '不用加新數；但分不出該不該再送，第 5 條要寫例外。')
+          ],
+          recommend: '甲', note: '三個方案下，被 hook 擋都是非 0。proto8 是「擋下不算錯」，要照 proto8 請在備註說。'
+        },
+        {
+          id: 'tools-call/Q2', title: 'agent 在 paused 時，外面叫工具怎麼辦',
+          context: '`tools call` 是從 agent 外面直接叫它登記的工具。',
+          options: [
+            O('甲', '照叫。', 'pause 管的是它自己的一輪；外面叫的不碰 history，「改 history 前先 pause 就安全」照樣成立。'),
+            O('乙', '等到 resume 才跑。', 'pause 變成連外面叫的也停，eca 上 pause 也擋得住 CLI 叫 aos 工具；但呼叫的人會一直等，要再加 `-t`。'),
+            O('丙', '拒絕（返回碼非 0）。', '不會卡；但 eca 的模型會看到一串錯誤，可能一直重試。')
+          ],
+          recommend: '甲', note: ''
+        },
+        {
+          id: 'tools-call/Q3', title: '外面叫的要不要記進 history',
+          context: '模型下次會不會看到「有人從外面叫了工具」。',
+          options: [
+            O('甲', '不記，只發 tool 事件。', '模型不會看到不是它叫的呼叫；要讓它知道，自己 `history append` 或 `say` 一句。llm 的格式不用改。'),
+            O('乙', '記一則，標「外面叫的」。', '模型下次看得到；但 llm 的格式要多一種 tool 則，各家 llm 小殼都要改；eca 的對話在 CLI 手上，做不到。'),
+            O('丙', '預設不記，`--record` 才記。', '同乙，只是預設不記；多一個旗標。')
+          ],
+          recommend: '甲', note: ''
+        },
+        {
+          id: 'tools-call/Q4', title: 'hook 要不要分得出「模型叫的」與「外面叫的」',
+          context: '擋危險工具的 hook（第 38 段乙）可能只想管其中一種。',
+          options: [
+            O('甲', '事件 JSON 多 `"via": "llm"`／`"call"`；順便把 before_tool、tool 的欄位（`name`、`args`、`id`、`ok`、`exit`、`result`）寫進條文（原型已經有）。', 'hook 可以只管其中一種；同時好幾個呼叫也對得起來。條文多四行。'),
+            O('乙', '不分，欄位照舊不寫進條文。', '條文最短；但 hook 只能一視同仁。')
+          ],
+          recommend: '甲', note: ''
+        }
+      ]
+    },
+
+    {
+      topic: 'llm-kernel',
+      page: 'llm-kernel.html',
+      readme: R + 'llm-kernel調查-1207/README.md',
+      questions: [
+        {
+          id: 'llm-kernel/Q1', title: 'llm kernel 是什麼',
+          context: '要一個地方統一管金鑰、排隊、用量、額度。這個東西長什麼樣。',
+          options: [
+            O('甲', '一隻 proc（叫它 L），它的 `llm call` 就是一個 llm；管理在 `L llm <子指令>`、資料在 `L/llm/`。', 'agent 不用改；金鑰、隊伍、帳、額度都在這一隻。代價：「kernel」在這裡是另一個意思（條文寫明）；L 掛了大家都問不成。'),
+            O('乙', '真的 kernel：`L kernel exec` 起每個後面一隻 proc。', '名字對得上；後面一個壞了不拖別的。但 kernel 規範整套要做，條文、程式多一倍；隊伍與帳照樣要另寫。'),
+            O('丙', '不做，交給 LiteLLM；規範只寫一句「金鑰只在 llm 那邊」。', '不用寫程式；但規範綁一家；要分人就得把它發的鑰匙放進 agent 的 `llm set` 參數。')
+          ],
+          recommend: '甲', note: '第 9 段你已經定「llm 是一個可呼叫的東西」，甲只是讓它多做幾件事；以後要乙的好處，把後面用 kernel 起、名單指過去就好。'
+        },
+        {
+          id: 'llm-kernel/Q2', title: '問模型的那一下怎麼叫',
+          context: '兩個做法功能完全一樣，只差寫法。',
+          options: [
+            O('甲', '`L llm call --model x`', '所有呼叫都是「領域＋子指令」，沒有例外；跟人腦的 `B user brain` 同形狀；人只打 `L llm` 會印用法。代價：`llm set` 多打 `llm call`。'),
+            O('乙', '`L --model x`（argv 空或以 `-` 開頭就是問模型）', '「L 自己就是一個 llm」最好懂、最短；但多一條「第一個字是不是 `-`」的規則；人只打 `L` 會卡著等 stdin。')
+          ],
+          recommend: '甲', note: '甲多兩個字，換到一致。'
+        },
+        {
+          id: 'llm-kernel/Q3', title: '做到哪一版',
+          context: '五版依序：名單 → 金鑰 → 排隊 → 用量 → 額度。每一版都能單獨停。',
+          options: [
+            O('甲', '五版都要，一版一版做。', '多隻共用、查得到誰用多少、有上限。條文約 50 行、原型約 235 行。'),
+            O('乙', '只到 v0.1.1（名單與金鑰）。', '「金鑰只在 llm 那邊」（第 40 段）成立；沒有隊伍與帳，多隻一起問時上游限流就各自失敗。')
+          ],
+          recommend: '甲', note: '第 124 段「剩下的都得做」。'
+        },
+        {
+          id: 'llm-kernel/Q4', title: '排隊要不要分先後',
+          context: '好幾隻 agent 同時要問模型時，誰先。',
+          options: [
+            O('甲', '不分，先來先送，整隻一個同時上限。', '最好懂；有人在等的那隻，可能排在跑背景的後面。'),
+            O('乙', '加 `--pri high`，排前面，不搶正在送的。', '有人等的可以先；但誰都能自己加，大家都加就等於沒有。'),
+            O('丙', '排滿就拒（排隊上限）。', '不會越排越長；但 agent 那一輪直接失敗，要等人再說話。')
+          ],
+          recommend: '甲', note: 'proto9 還沒有「誰比較急」的來源，有了再開一版。'
+        },
+        {
+          id: 'llm-kernel/Q5', title: '怎麼知道是誰在叫',
+          context: '`.sock` 本來就看不出是誰連進來。',
+          options: [
+            O('甲', '自己報 `--from <名>`，不驗；可以是一個詞或 agent 的根基。', '隊伍、帳看得到名字；每人額度擋得住失手；跟使用者專區的 `say --from` 同一個字。可以冒名、可以不報。'),
+            O('乙', '不分。', '少一個修正；查不出是哪一隻燒的，額度只能設總量。'),
+            O('丙', '每人一個入口 `L/llm/as/<名>.sock`。', '不用每次帶名字；但同一個帳號照樣能連別人的；多一堆 sock。')
+          ],
+          recommend: '甲', note: '甲最省，而且不假裝擋得住。'
+        },
+        {
+          id: 'llm-kernel/Q6', title: '額度的單位與用完怎麼辦',
+          context: '',
+          options: [
+            O('甲', 'token、每天 UTC 0 點（台灣早上 8 點）重新算、用完就擋（返回碼 4，說何時重新算）。', '有真的上限；到頂之後那隻當天問不成，要人去 `budget set`。'),
+            O('乙', '只記不擋。', '不會有人被卡住；燒過頭要靠人自己看 `tokens`。'),
+            O('丙', '用錢算。', '跟帳單對得上；要一張價目表，還要跟著上游改價。')
+          ],
+          recommend: '甲', note: 'token 是上游直接給的數字，不用另外維護東西。'
+        },
+        {
+          id: 'llm-kernel/Q7', title: '失敗的返回碼分不分',
+          context: '腳本與掛在 `llm_failed` 的 hook 要知道該等、該改，還是明天再來。',
+          options: [
+            O('甲', '分：1 沒問成（晚點再試）、2 叫法不對（改了才會好）、4 額度用完（明天才會好）；3 L 自己不用，後面回 3 原樣轉。', '腳本與 hook 知道要不要等、要不要改。條文多三行。'),
+            O('乙', '只分 0 與非 0（同 kernel）；後面回 3 照樣原樣轉。', '最短；要分只能讀英文訊息。')
+          ],
+          recommend: '甲', note: '使用者專區已把 llm 的 3 定成「擱著」；原型 litellm 小殼現在就是 1＝上游失敗、2＝叫法不對。'
+        }
+      ]
+    },
+
+    {
+      topic: 'timer',
+      page: 'timer.html',
+      readme: R + 'timer調查-1207/README.md',
+      questions: [
+        {
+          id: 'timer/Q1', title: '到點能叫什麼',
+          context: '11-10 你說過「改成寄信、不要跑任意 aos 函數」；第 115 段的甲原文是「到點照呼叫格式叫一次」。',
+          options: [
+            O('甲', '任何呼叫：`-- <根基> [argv…]`，stdin 存下來每次交過去。叫自己、叫別隻、叫 `kernel wake`、跑程式都一行。', '代價：到點那一下不經過 before_tool。'),
+            O('乙', '只對自己 say 或 emit。', '合 11-10 的字面；條文少約 7 行、原型少約 100 行；叫別人、叫醒子 agent 要多寫一支 hook。'),
+            O('丙', '只發一個事件，全部靠 hook。', '最少；什麼都要寫 hook。')
+          ],
+          recommend: '甲', note: '11-10 是在 proto8 說的，那時寄信和跑函數是兩條路；proto9 裡 say 本身就是一次呼叫。`hook add` 本來就能掛任意程式，沒有多開洞。'
+        },
+        {
+          id: 'timer/Q2', title: 'agent 停著、睡著時錯過的',
+          context: '',
+          options: [
+            O('甲', '有錯過才補一次，錯過幾次都一次，之後回到原本的格子。', 'proto8 的 clock_register 就是這樣。'),
+            O('乙', '重複的每次起來都先叫一次（你 11-11 給 on_clock 定的「一起來立刻跑一次」）。', '「每天 9 點提醒」每次重起也會多叫一次。'),
+            O('丙', '不補：重複的跳過，只叫一次的照叫。', '錯過就沒了。')
+          ],
+          recommend: '甲', note: '乙那種「起來就跑」，以後用 started 事件（B5）掛 hook 就有。'
+        },
+        {
+          id: 'timer/Q3', title: 'timer proc 對外算什麼',
+          context: '你說它「就算做自身的一部分」。',
+          options: [
+            O('甲', 'agent 的一部分、不是根基，沒有自己的 ctl、state、log；只保證 `X agent timer`、`X/agent timer`，都經 agent 轉。它掛了，agent 自己回錯、再開一隻。', '對外只有 agent 一張臉。'),
+            O('乙', '同甲，但也保證 `X/agent/timer <子指令>` 直通。', '少轉一手；它掛了時直通的人連不上，沒人回英文說明。'),
+            O('丙', '算一隻 aos proc（ctl stop、state、log）。', '名單得放 `X/agent/timer/timer/`；沒收尾時呼叫的人被叫去看 `X/agent/timer/log`，跟 log 規範「子領域不另開 log」打架。')
+          ],
+          recommend: '甲', note: ''
+        },
+        {
+          id: 'timer/Q4', title: '時間寫法收不收 cron',
+          context: '',
+          options: [
+            O('甲', '這版只有 `--every`、`--after`、`--at`。「每天 9 點」寫成 `--at 09:00 --every 1d`。', '「平日 9 點」寫不出來。'),
+            O('乙', '加 `--cron`，五欄用 `_` 接（`0_9_*_*_1-5`；參數不能帶空白）。', '多約 3 行條文、約 60 行程式。')
+          ],
+          recommend: '甲', note: 'proto8 出廠的定時全是「每隔多久」；以後加 cron 不會打破舊的。'
+        },
+        {
+          id: 'timer/Q5', title: '叫失敗了，誰知道',
+          context: '只叫一次的 timer 叫完就不在名單上了。',
+          options: [
+            O('甲', '只記：ls 的上次返回碼、log 一行。', '只叫一次的失敗了沒人知道。'),
+            O('乙', '甲＋用 emit 發 `timer_failed`（名字、目標、返回碼、輸出最後幾行），hook 接得到。', '不加內建事件名，跟 goal 的 goal_paused 同一招。'),
+            O('丙', '連續失敗 N 次就自己停用。', '會安靜地不見。')
+          ],
+          recommend: '乙', note: '只叫一次的叫完就不在名單上，不發事件就沒人知道它失敗了。'
+        }
+      ]
+    },
+
+    {
+      topic: '檢查時呼叫',
+      page: 'check-calls.html',
+      readme: R + '檢查時呼叫調查-1207/README.md',
+      questions: [
+        {
+          id: '檢查時呼叫/Q1', title: '「哪些呼叫算唯讀」寫在哪',
+          context: '檢查程式只准叫唯讀的呼叫，得有一張表說哪些是。',
+          options: [
+            O('甲', '介面規範 v0.2 裡一次列完現有的；以後各領域開新版自己寫「唯讀：…」，寫了以它為準。', '今天就能用，表以後慢慢搬回各領域。'),
+            O('乙', '各領域現在就各開一版自己標，介面規範只寫定義。', '一次多六個版號。'),
+            O('丙', '不列表，照名字認。', '`S agent ask`、`listen`、`eca watch` 會被算成唯讀。')
+          ],
+          recommend: '甲', note: ''
+        },
+        {
+          id: '檢查時呼叫/Q2', title: '檢查程式什麼時候可以對 target 叫唯讀呼叫',
+          context: 'target 可能只是一支普通程式，不認得 `state` 這種參數。',
+          options: [
+            O('甲', '先看檔：位置或樣子說它是那個領域的，或已知是 proc，才叫；看不出來就不叫、答不合。proc、kernel、原始碼各開一小版答應「不認得的呼叫不做事」。', '不會去跑一支不知道是什麼的程式。'),
+            O('乙', '都可以叫。', '普通程式會被拿 `state` 這種它不認得的參數執行一次。')
+          ],
+          recommend: '甲', note: ''
+        },
+        {
+          id: '檢查時呼叫/Q3', title: '要「會改東西的呼叫」才判得出來時（例如驗 `ctl stop` 真的會停）',
+          context: '',
+          options: [
+            O('甲', '檢查不准；那叫測試，對自己起的那一隻做。檢查的 ok 只代表看得到的部分對。', '就是 A4 原本甲那句「真的起起來試的另叫測試」。'),
+            O('乙', '准，但做判斷的人要明講（iface-check 多一個旗標）。', 'iface-check 看不到檢查程式叫了什麼，守不住。'),
+            O('丙', '介面自己宣告「我要戳」，沒給旗標就判不了。', '要先定宣告寫在哪。')
+          ],
+          recommend: '甲', note: ''
+        },
+        {
+          id: '檢查時呼叫/Q4', title: '`iface-check --wait` 時間到，檢查程式還沒答',
+          context: '',
+          options: [
+            O('甲', '照舊：殺掉、算不合（返回碼 1）。', '卡住會被當成長得不對。'),
+            O('乙', '殺掉、算判不了（返回碼 2、`error: … timed out`）。', '跟 iface-check 規則 3、iface-test 一致。')
+          ],
+          recommend: '乙', note: '卡住多半是對方不在或太忙，不是長得不對。'
+        },
+        {
+          id: '檢查時呼叫/Q5', title: '「誰是什麼」的程式（iface-who）走哪些地方',
+          context: '全景頁要知道「現在這棵樹裡有誰」。',
+          options: [
+            O('甲', '只照 kernel 的名單往下。', '每一隻都有依據、狀態現成；沒掛在任何 kernel 底下的看不到。'),
+            O('乙', '整棵檔案樹都走。', '找得到散落的原始碼夾、工具；慢，大多數檔只能看樣子猜。')
+          ],
+          recommend: '甲', note: '名單就是「現在有誰」的答案。'
+        }
+      ]
+    },
+
+    {
+      topic: '比佈局常用詞',
+      page: 'layout-words.html',
+      readme: R + '比佈局常用詞調查-1207/README.md',
+      questions: [
+        {
+          id: '比佈局常用詞/Q1', title: '這幾個詞（可有可無、不准多、每個都合、要叫得動）寫在哪',
+          context: '拿資料夾當介面去比時，要有地方說「這一夾怎麼讀」。',
+          options: [
+            O('甲', '介面夾每一層自己的 `.aosm`，收在一個鍵 `"layout"`。', '介面這邊的 `.aosm` 壞了從提醒變成回 2；不用等 meta。只佔一個鍵，跟 `"lookup"` 同類。'),
+            O('乙', '`.aosm` 只寫 `"layout": "<檔路徑>"` 指過去，詞寫在那個檔（meta）。', '`.aosm` 維持只指路；每個用詞的子夾多一個檔，檔名、放哪要再定。'),
+            O('丙', '資料夾介面不學，要用就在那一格放 schema-check 的 JSON。', '零新條文；資料夾介面照舊說不出、看不穿。')
+          ],
+          recommend: '甲', note: '「拿去比時怎麼讀這一夾」不屬於哪個領域，照第 57 段的標準算通用。'
+        },
+        {
+          id: '比佈局常用詞/Q2', title: '可有可無怎麼寫（12-05 第 39 段你選過「照抄 required」）',
+          context: '注意：這題的推薦跟你那次選的不同。那次之後入口搬到 `A/.iface`、`A/.exec`，這兩個名字放不進介面夾。',
+          options: [
+            O('甲', '`"optional"` 列例外：沒列的照舊必須有；同一個名單也能點到介面夾放不進去的名字。', '出錯時會報 missing。（跟那次不同）'),
+            O('乙', '`"required"` 列必須的，寫了之後沒列的全變可有可無。（維持那次）', '字跟 JSON Schema 一樣；要再加一個名單點放不進去的名字；多放一格忘了補會安靜變鬆，沒人知道。')
+          ],
+          recommend: '甲', note: '甲出錯時會報 missing，乙出錯時沒人知道。'
+        },
+        {
+          id: '比佈局常用詞/Q3', title: '「每個成員都合某介面」管不管有點到的成員',
+          context: '',
+          options: [
+            O('甲', '只管沒點到的（JSON Schema、schema-check 現在的讀法）。', '一層裡可以同時有固定成員與名冊；第 9 條寫得出。'),
+            O('乙', '點到的也要合（TypeScript 的讀法）。', '一層只能放同一種東西；第 9 條寫不出。')
+          ],
+          recommend: '甲', note: ''
+        },
+        {
+          id: '比佈局常用詞/Q4', title: '「要叫得動」怎麼判',
+          context: '',
+          options: [
+            O('甲', '只看得到的：可執行檔、sock，或資料夾有 `.exec`、`.sock`、`.in`＋`.out`；不去叫。', '`--run=no` 也判得出；`.sock` 檔還在、程式已死時會判成叫得動（活不活著是 proc 的 `state` 在答）。'),
+            O('乙', '真的叫一次。', '判得準；會動到對方，要等「檢查時准做哪些呼叫」那版先定。')
+          ],
+          recommend: '甲', note: ''
+        },
+        {
+          id: '比佈局常用詞/Q5', title: 'layout-check 跟這些詞的關係',
+          context: '',
+          options: [
+            O('甲', '`$AOS_HOME/iface/root/` 是第 9 條的正本，layout-check 只替每個根基跑一次 iface-check。', '以後頂層多名字只改一行名單；順便補上 `status`、`ctl`、`cwd`、`X/<領域>.sock`；layout-check 要有 iface-check 才能跑。'),
+            O('乙', 'layout-check 照舊自己判，`iface/root/` 只當說明。', '兩份要人工同步（現在的程式已經漏了三個名字）。'),
+            O('丙', '兩邊不相干，這版不寫 `iface/root/`。', '新詞沒有第一個真用戶。')
+          ],
+          recommend: '甲', note: ''
+        }
+      ]
+    },
+
+    {
+      topic: '複合領域盟約',
+      page: 'compound-pact.html',
+      readme: R + '複合領域盟約調查-1207/README.md',
+      questions: [
+        {
+          id: '複合領域盟約/Q1', title: '盟約寫在哪',
+          context: '一個根基同時是 proc、kernel、agent 時，幾份規範怎麼疊在一起。第 60 段原話是「再去出一版新規範」。',
+          options: [
+            O('甲', '新開一份「盟約規範」：總則九條＋盟約一；proc、kernel、執行中的本體各補一小版。', '照第 60 段。'),
+            O('乙', '寫進呼叫格式 v0.0.12。', '不多一個系列；呼叫格式會多出跟「怎麼叫」無關的條文，各系列的「依」也要推一版。'),
+            O('丙', '不寫總則，只補洞。', '約 10 行；下一個複合（eca、使用者專區）來時要再問一次。')
+          ],
+          recommend: '甲', note: ''
+        },
+        {
+          id: '複合領域盟約/Q2', title: '兩份規範說法不一樣時以誰為準',
+          context: '',
+          options: [
+            O('甲', '被疊的贏（呼叫格式 > proc、kernel > agent > eca）；疊上去的只能加，要改就到被疊的那個系列開新版。', 'cwd 與 src 都是照這樣做的。'),
+            O('乙', '疊上去的可以蓋掉，寫明蓋哪一條。', '之後看 proc 規範的人要先知道它上面疊了什麼。'),
+            O('丙', '一律日期晚的贏。', '要看日期才知道哪條算數。')
+          ],
+          recommend: '甲', note: 'agent 想讓出 cwd，是自己開新版讓，不是去改 proc。'
+        },
+        {
+          id: '複合領域盟約/Q3', title: '一個根基合哪幾份規範，怎麼讓人與程式知道',
+          context: '',
+          options: [
+            O('甲', '不另外宣告：頂層有 `X/<領域>/` 就是合那個領域，有 `X/state` 就是 proc；版號根基上不寫。', '零新東西。'),
+            O('乙', 'proc 多一個可選的 `X specs`，一行一份「規範名 版號」。', '看得到版號；多一個呼叫。'),
+            O('丙', '寫在 `.aosm` 的一個鍵裡。', '多一個鍵。')
+          ],
+          recommend: '甲', note: '現在沒有程式要讀版號；檢查時呼叫的擬稿也是先看領域夾。'
+        },
+        {
+          id: '複合領域盟約/Q4', title: '跑著的 agent 上，`X ctl pause` 與 `X agent ctl pause` 是不是同一件事；`X/state` 要不要看得到 paused',
+          context: '這題決定第 59 段「必須各管各的」說的是「放的地方」，還是連「效果」也要分開，請你自己定。',
+          options: [
+            O('甲', '是同一件事（兩個名字、各放各的地方、一份狀態）；agent paused 時 `X/state` 寫 paused。pause 只停 agent 自己，不停它起的。', 'proc v0.1.2 與 agent v0.1.1 講的 pause 本來就是同一個動作。'),
+            O('乙', '不是：agent 不收 `X ctl pause`；`X/state` 照舊只有 running／stopping，要看 paused 去 `X agent status`。', '最貼第 59 段字面。'),
+            O('丙', '`X/state` 改成多行，每個領域一行（`agent: paused`）。', '讀 state 的程式都要改。')
+          ],
+          recommend: '甲', note: ''
+        },
+        {
+          id: '複合領域盟約/Q5', title: '也是 kernel 的 agent 被上層收掉時，怎麼在 5 秒內停完（洞 92）',
+          context: '上層等 5 秒就 SIGKILL；agent 自己停要等子 agent、hook，加起來可能超過，留下孤兒。',
+          options: [
+            O('甲', '它收自己起的只給 3 秒，跟「回完手上的呼叫」同時做，合計最多 4 秒。', '兩層以內一定來得及，超過兩層條文寫明可能被強制。'),
+            O('乙', '上層多等，等到它底下都停完。', '要改 kernel v0.1.6 的 5 秒。'),
+            O('丙', '期限往下傳，每層自己扣（多一個 env 或 `ctl stop` 的參數）。', '多一個東西要傳。')
+          ],
+          recommend: '甲', note: '現在最深是 kernel → agent → 子 agent；proto8 也是「每層自己做、葉先根後」。'
+        },
+        {
+          id: '複合領域盟約/Q6', title: 'agent 叫工具時，env 的 `AOS_KERNEL` 給誰（UA「先放著的」那題，也是洞 85）',
+          context: '',
+          options: [
+            O('甲', '給它自己：工具起的子 agent 掛在它底下、跟它一起停。hook、llm 不給。', '原型現在的行為，接得上 v0.1.10。'),
+            O('乙', '給它的上層 kernel：工具起的變成它的兄弟。', '它停了那些不停。'),
+            O('丙', '都不給，工具一律用 `$AOS_AGENT_SELF kernel exec`。', '工具要多知道一件事。')
+          ],
+          recommend: '甲', note: 'before_shell 第 4 題也在等這題。'
+        }
+      ]
+    },
+
+    {
+      topic: '用量與compact',
+      page: 'usage-compact.html',
+      readme: R + '用量與compact調查-1207/README.md',
+      questions: [
+        {
+          id: '用量與compact/Q1', title: 'compact 給到哪',
+          context: '對話太長時，把前面壓成一段摘要。',
+          options: [
+            O('甲', '語法糖 `X agent compact [-k K] [指示]`：agent 自己停、問自己的 llm 寫摘要、換掉、接著做。', '人一行就壓；不拆配對、未答的話不丟、失敗不改，都只在 agent 裡顧一次。條文約 34 行。'),
+            O('乙', '規範不加，出廠一支腳本（pause → ls → 問 llm → summarize → resume）。', '規範零行；切點、防重複、逾時、腳本死掉 agent 一直 paused，都是腳本的事；別人 pause 住的會被它 resume 掉。'),
+            O('丙', '這版只做用量，compact 先放著。', '長對話只能人手動 `history summarize`，摘要自己寫。')
+          ],
+          recommend: '甲', note: '你在 Claude Code 上就是「整理一下，我要compact」一行手動壓；goal 已經是同一種語法糖。'
+        },
+        {
+          id: '用量與compact/Q2', title: 'compact 換掉的原文留不留',
+          context: '',
+          options: [
+            O('甲', '換之前抄到 `X/agent/compacted/<第幾次>`；`history summarize` 本身照舊不留。', '摘要寫錯（數字抄錯、「先不要修」變「已修」）找得回原文；佔磁碟、沒人清。'),
+            O('乙', '不留（照 v0.1.2「換掉的內容不留」）。', '一致；寫壞就救不回。'),
+            O('丙', '預設不留，`--keep-originals` 才留。', '自動壓那次沒人記得加。')
+          ],
+          recommend: '甲', note: '手動 summarize 是人自己寫的；compact 的摘要是模型寫的，會錯。proto8 一直都留。'
+        },
+        {
+          id: '用量與compact/Q3', title: '自動壓',
+          context: '',
+          options: [
+            O('甲', '`compact auto <N>`，N 是 token 數，hook 掛在 `llm` 事件；壓完要低於 N 才再觸發。', '一輪叫很多工具的中間也壓得到；hook 拿得掉、換得了。門檻要人照模型自己算；llm 沒回用量就永遠不觸發。'),
+            O('乙', '不做自動，要的人自己掛 hook 或用 timer 叫 `X agent compact`。', '條文少約 10 行；防重複觸發每個人自己寫。'),
+            O('丙', '門檻用百分比。', '換模型不用改數字；要先有「模型上限」的來源，現在沒有。')
+          ],
+          recommend: '甲', note: 'token 數是手上唯一真的數字；proto8 的 context_wrap 也是這樣。'
+        },
+        {
+          id: '用量與compact/Q4', title: 'agent 自己數不數用量',
+          context: '',
+          options: [
+            O('甲', '數：`X agent tokens` 印最近一次與累計；停了再起接著算。', '一打就有；沒有 llm kernel 也有。約 10 行條文。'),
+            O('乙', '數，但停了再起從 0 算。', '不用存；「這隻總共花多少」重起就沒了。'),
+            O('丙', '不數，只發 `llm` 事件。', '條文最短；第 3 題甲就做不成。')
+          ],
+          recommend: '甲', note: 'v0.1.9 已經定「再起接著原本體」，用量跟著走最不意外。'
+        },
+        {
+          id: '用量與compact/Q5', title: '摘要誰寫',
+          context: '',
+          options: [
+            O('甲', 'agent 自己的 llm、不給工具；stdin 多帶 `"compact": true`，要換便宜模型交給 llm kernel 看這個。', '不用多設東西；預設用貴的模型寫摘要。'),
+            O('乙', '`compact --llm <路徑> [參數]` 另外指定。', '能直接指便宜的；多一個修正，auto 也要帶；便宜模型比較會漏。')
+          ],
+          recommend: '甲', note: 'proto8 最後也從「便宜模型分段摘要」改回「自己的腦寫」。'
+        },
+        {
+          id: '用量與compact/Q6', title: '每一次的帳（取代 proto8 的 observed.jsonl）',
+          context: '',
+          options: [
+            O('甲', '規範不定；`llm`、`tool` 事件帶 `sec`、`usage`，要記的自己掛 hook。', '規範零行；沒掛就沒有逐筆紀錄。'),
+            O('乙', 'agent 自己寫 `X/agent/ledger/<日期>`，格式進規範。', '每隻都有；用 llm kernel 時跟 L 的帳重複；要定誰清。')
+          ],
+          recommend: '甲', note: 'observed.jsonl 真正被讀的只有「最後一次」與「加總」，`tokens` 已經給了。'
+        },
+        {
+          id: '用量與compact/Q7', title: 'eca 上的 `X agent compact`',
+          context: 'eca 的對話在 CLI 手上，agent 自己換不了。',
+          options: [
+            O('甲', '等同 `X agent ask /compact [指示]`；`-k`、`-n`、`auto` 不收。', '同一個指令兩種 agent 都能用；做的事不完全一樣（不留備份、沒有 K、不發事件）。'),
+            O('乙', '不收，返回碼非 0，請改用 `X agent say /compact`（同 peek 的做法）。', '不假裝一樣；寫腳本的人要分兩種 agent。')
+          ],
+          recommend: '甲', note: 'compact 本來就是排進去做的。eca 那條線還沒擬，可以併過去再定。'
+        }
+      ]
+    },
+
+    {
+      topic: 'mail',
+      page: 'mail.html',
+      readme: R + 'mail調查-1207/README.md',
+      questions: [
+        {
+          id: 'mail/Q1', title: '信怎麼放進對方信箱',
+          context: '',
+          options: [
+            O('甲', '寄件人直接寫檔進 `R/agent/mail/new/`（proto8 的做法）。', '最省事、停著也收；信箱夾名、檔名、格式要寫進規範，跑著的要每秒看一次。'),
+            O('乙', '只能叫 `R agent mail put`。', '最乾淨；對方停著、睡著就寄不到。'),
+            O('丙', '一律叫 `R agent mail put`；對方停著時落到它自己擺的 `.exec`，照樣收。', '對外只有呼叫、停著也收；條文多 3 行；停著時是寄件人的行程在跑對方的小程式；被 kill -9 的要多試一次。')
+          ],
+          recommend: '丙', note: '停著的 proc 的 `X state` 也是這樣印出來的，同一招；信怎麼存不寫進規範。'
+        },
+        {
+          id: 'mail/Q2', title: '信到了，腦怎麼知道',
+          context: '',
+          options: [
+            O('甲', '發事件 `new_mail`；出廠預設掛一支 hook，對自己 say 一行（號碼、status、誰、標題）。', '你 11-11 的原話；拿掉 hook 就是免打擾；閒著時一封一輪模型。'),
+            O('乙', 'agent 內建 `mail notify on|off`。', '一個開關；多一種機制。'),
+            O('丙', '只發事件，預設不掛。', '最省；沒人教的 agent 不知道有信。')
+          ],
+          recommend: '甲', note: 'proto8 那時沒有事件，才改成每分鐘輪詢。'
+        },
+        {
+          id: 'mail/Q3', title: '你的身體 U 上，這支 hook 要不要照掛',
+          context: '',
+          options: [
+            O('甲', '照掛（推薦，先這樣）。', 'U 跟別隻完全一樣，換回模型不用改；每批新信在 `aos-user ls` 多一題，看完要 drop；在那題打的回答到不了寄件人。'),
+            O('乙', 'B 認得「身體自己對自己說的」，不開題、只列成通知。', '不吵；`--from` 要先定。'),
+            O('丙', 'U 不掛，你自己 `U agent mail ls --new`。', '不吵；換回模型時要記得掛回去。')
+          ],
+          recommend: '甲', note: '第 125 段說讓人方便的接口以後再做；乙留到那時。'
+        },
+        {
+          id: 'mail/Q4', title: 'ask 拿到 3 之後，晚到的回答',
+          context: '問你的 ask 都馬上拿 3（還沒答、別重送），你可能幾小時後才答。',
+          options: [
+            O('甲', '不做；問的人自己守著 `listen`。', '問的人是模型時要卡著幾小時。'),
+            O('乙', 'say／ask 加 `--answer-to <根基>`：答出來時沒人在等，就寄一封 DONE 信。', '專區留給 mail 的洞補上；你照樣用 `answer` 答，`verify` 驗得到；約 7 行條文。'),
+            O('丙', '帶了 `--from` 就一律寄。', '每句 say 都多一封信；`--from` 還沒定。')
+          ],
+          recommend: '乙', note: '沒有這個，專區那套問了等於沒問。'
+        },
+        {
+          id: 'mail/Q5', title: '信留不留、要不要算「沒結的」',
+          context: '注意：推薦跟你 11-10 說的「默認讀完就沒」相反。',
+          options: [
+            O('甲', '收到的、寄出的都留，`rm` 才刪；`ls --open` 列沒結的 REQUEST。', 'compact 後查得回；「誰欠誰一封回信」算得出來；沒有上限。'),
+            O('乙', '都留，不做 `--open`。', '少約 35 行；欠回信的要自己翻。'),
+            O('丙', '照 11-10：讀完就沒，`--keep` 才留；不做 `--open`。', '最像 proto8；proto8 的查不回、寄件人沒底、待辦蒸發照舊。')
+          ],
+          recommend: '甲', note: 'proto8 的三個毛病都是「沒留」造成的。'
+        },
+        {
+          id: 'mail/Q6', title: 'status 與欄位',
+          context: '',
+          options: [
+            O('甲', '六種 status，別的不收；必有 `id from to at status title`、內文 `text`；`outputs`、`not_done`、`decide` 是建議的鍵；多的鍵照留。', '你選的「六種」；模型寫錯 status 會被退。'),
+            O('乙', '照搬 proto8 八欄全必有，沒內容寫 none。', '最像 proto8；每封多三個 none。'),
+            O('丙', '六種只是建議，別的大寫詞也收。', '寬；`--open` 認不出終局。')
+          ],
+          recommend: '甲', note: '5 隻說請保留的那幾欄留著，只是不逼著寫 none。'
+        }
+      ]
+    },
+
+    {
+      topic: '依格式自動配',
+      page: 'auto-checker.html',
+      readme: R + '依格式自動配調查-1207/README.md',
+      intro: '你第 76 段要的：`x.json` 用 JSON Schema 驗、`x.py` 用 py lint 驗之類，iface-check 依格式自動配檢查程式。',
+      questions: [
+        {
+          id: '依格式自動配/Q1', title: '一個文字檔是什麼格式，看什麼',
+          context: '',
+          options: [
+            O('甲', '看副檔名；那一層的 `.aosm` 可以用 `"format"` 逐個改，或寫 `"none"` 關掉。', '`x.json`、`x.py` 不用寫任何設定就會被驗；`.aosm` 多一個會改判斷的鍵。'),
+            O('乙', '只看副檔名。', '`.aosm` 不加鍵；沒副檔名的配不到；「這個 `.json` 只是範例」只能靠量的人下 `--format=no`。'),
+            O('丙', '只看 `.aosm` 寫的。', '舊介面絕對不變；每一格都要自己寫一行才會驗。')
+          ],
+          recommend: '甲', note: '甲讓你說的兩個例子直接成立，又留一個地方處理例外。'
+        },
+        {
+          id: '依格式自動配/Q2', title: '格式對到哪支程式，記在哪',
+          context: '',
+          options: [
+            O('甲', '`$AOS_HOME/iface/format/<格式名>`，一個名字一支程式；`ls` 就是表，加一種就放一支。介面裡只能寫格式名。', '安裝佈局開 v0.1.1 加一行。'),
+            O('乙', '一份 JSON 表（`$AOS_HOME/iface/format.json`）。', '一個檔看全部；要多定一種檔的寫法，程式還是要另外放。'),
+            O('丙', '寫死在 iface-check，只有出廠那幾種。', '最省；你說的「之類」加不進去。')
+          ],
+          recommend: '甲', note: '跟 12-05 定的 schema-check `format`「值是一個介面名」同一個意思。'
+        },
+        {
+          id: '依格式自動配/Q3', title: '介面裡的 `x.json`，內容是什麼',
+          context: '介面夾裡放的 `x.json` 可能是 schema，也可能只是範例或空檔。',
+          options: [
+            O('甲', '有 `"$schema"` 鍵的才當 JSON Schema，驗 target 的內容；空檔或範例只驗 target 是合法 JSON；寫的不是 JSON 算介面寫錯。', '代價：schema 忘了寫 `"$schema"` 只會驗語法。'),
+            O('乙', '一律當 JSON Schema。', '規則最短；放範例的人會得到「幾乎什麼都合」或「判不了」。'),
+            O('丙', '只驗 target 是合法 JSON；要 schema 另寫一支可執行的介面。', '最穩，但沒有你要的 JSON Schema。')
+          ],
+          recommend: '甲', note: '甲不會把範例當成規則；12-05 也提過「`.json` 裡有 `$schema` 就當 JSON Schema」。'
+        },
+        {
+          id: '依格式自動配/Q4', title: '出廠的 `.py` 驗到哪',
+          context: '你說的是「py lint」。',
+          options: [
+            O('甲', '只看語法（python 自己的 `compile()`，不跑、不寫快取）。', '每台都有；要 ruff、pyflakes 的自己包一支（約 6 行）放進表。選甲等於 lint 要自己加一支。'),
+            O('乙', '出廠就用 pyflakes 或 ruff，沒裝的機器答判不了。', '真的是 lint；這台就沒裝，帶 `.py` 的介面都量不了；工具換版答案會變。'),
+            O('丙', '出廠不放 `.py`，只放 `json`。', '')
+          ],
+          recommend: '甲', note: '出廠的要每台答案一樣，lint 規則留給裝的人選。'
+        },
+        {
+          id: '依格式自動配/Q5', title: '預設開不開；跟 `--with` 誰蓋誰',
+          context: '',
+          options: [
+            O('甲', '預設開。`--with=程式` 照舊蓋全樹；新旗標 `--format=no` 關掉、`--format=<格式>:<程式>` 只換一種。', '現有介面答案不變；`--with` 一字不改。'),
+            O('乙', '預設關，`--format=yes` 才開。', '絕對不影響舊用法；每次都要記得開。'),
+            O('丙', '預設開，`--with` 改成只管表裡沒有的格式。', '一條命令可以混用；`--with=schema-check` 這種現有用法碰到 `.json` 答案會變。')
+          ],
+          recommend: '甲', note: '甲不改 `--with` 一個字，又不用每次開。'
+        },
+        {
+          id: '依格式自動配/Q6', title: '該跑的格式程式找不到',
+          context: '',
+          options: [
+            O('甲', '看名字認出的、表裡沒有：照舊只驗「有」。`.aosm` 或旗標寫明的、表裡沒有：判不了。表裡有卻叫不起來：判不了。', '沒人要求驗的不吵，有人要求驗卻驗不了的要說。'),
+            O('乙', '全部算過、提醒一行。', '換一台少裝東西的機器，介面悄悄變鬆。'),
+            O('丙', '全部判不了，連 `.md`、`.txt` 也是。', '等於每種副檔名都要先有程式，推翻第 76 段。')
+          ],
+          recommend: '甲', note: ''
+        }
+      ]
+    },
+
+    {
+      topic: 'hook補事件',
+      page: '',
+      readme: R + 'hook補事件調查-1207/README.md',
+      intro: '這條的說明頁還沒做好，詳情看 README。內容：補 started 事件（起來時發）與 hook 的 `-r`（改寫參數）。',
+      questions: [
+        {
+          id: 'hook補事件/Q1', title: 'started 什麼時候發，hook 怎麼分第一次和再起',
+          context: '',
+          options: [
+            O('甲', '每次起來都發，帶 `"restored": true|false`。', '分不出 start 和 wake。'),
+            O('乙', '只有第一次起來發。', '再起時要做事的沒地方掛；跑著時才掛上的永遠收不到。'),
+            O('丙', '兩個事件名：`started`（第一次）、`restarted`（再起）。', '兩邊都要的 hook 得掛兩次。')
+          ],
+          recommend: '甲', note: '你 11-11 給 on_clock 定過「每次睡醒、重起也都會先跑一次」；proto8 after_start 也是每次都發；timer、使用者專區兩份擬稿都要再起時也發。'
+        },
+        {
+          id: 'hook補事件/Q2', title: 'started 的 hook 失敗，agent 要不要跟著起不來',
+          context: '注意：推薦是改掉你在 proto8 定過的事（11-20「四個點都跟著停」、11-21「daemon 也停」），所以要問。',
+          options: [
+            O('甲', '不要。只通知，失敗不管；要它停的 hook 自己叫 `ctl stop`。', '不加東西，也不會卡死。'),
+            O('乙', '要，照 proto8。', '要讓 started 破例能掛 `-b`（或加 `before_start`），kernel exec「一秒內回完」跟 hook 的 60 秒要另外合；壞掉的 hook 存在本體裡，每次再起都起不來，又叫不到 `hook rm`，只能去改存檔。')
+          ],
+          recommend: '甲', note: ''
+        },
+        {
+          id: 'hook補事件/Q3', title: '`-r`（改寫）能掛在哪些事件上',
+          context: '',
+          options: [
+            O('甲', '只有 before_tool，改工具的參數。', '要搬的只有這個。'),
+            O('乙', '再加 before_received，改收進來的那句話。', '原話不留（proto8 是這樣），要多定誰看到哪一份。'),
+            O('丙', '這版不做 `-r`，只做 started。', '要改就擋下、理由寫「請改成…」，模型自己重叫。')
+          ],
+          recommend: '甲', note: 'before_llm 的事件裡沒有內容，要改得先把整份對話放進事件。'
+        },
+        {
+          id: 'hook補事件/Q4', title: '同一個 before_tool 上有 `-r` 也有 `-b`，誰先跑',
+          context: '',
+          options: [
+            O('甲', '`-r` 全部先跑（照 ls 順序，一支接一支），再跑 `-b`。', '守門的一定看到最後要跑的那一份。'),
+            O('乙', '全部照 ls 順序混著跑。', '規則最少；但先掛上的 `-b` 看的是改之前的，後面的 `-r` 可以把它改成本來會擋的樣子；ls 順序是掛上去的先後，事後調不了。')
+          ],
+          recommend: '甲', note: ''
+        },
+        {
+          id: 'hook補事件/Q5', title: '參數被改了，模型知不知道',
+          context: '三種都一樣：`tool` 事件帶實際跑的 `args`，有改過時多帶 `orig_args`。',
+          options: [
+            O('甲', '知道一行：結果前面加 `(arguments rewritten by hook 名字)`，不說改成什麼；history 裡它那次呼叫不動。', ''),
+            O('乙', '不告訴（proto8、Claude Code 都這樣）。', '結果對不上時，模型不知道為什麼，可能一直重試。'),
+            O('丙', '把 history 裡它那次呼叫換成實際跑的。', '模型會看到自己沒說過的參數；hook 塞進去的東西（例如金鑰）會進 history。')
+          ],
+          recommend: '甲', note: ''
+        },
+        {
+          id: 'hook補事件/Q6', title: 'before_shell 要不要也能改指令（before_shell 那份的第 3 題）',
+          context: '',
+          options: [
+            O('甲', '不要。before_shell 只放行或擋；要改指令，在 before_tool 掛 `-r` 改參數，before_shell 拿到的就是改過的。', '這裡選甲，before_shell 的第 3 題就是甲。'),
+            O('乙', 'before_shell 也能掛 `-r` 改 `command`；agent 寫回參數那一欄、再驗一次。', '同一件事兩個入口。')
+          ],
+          recommend: '甲', note: '指令本來就是參數裡的一欄。'
+        }
+      ]
+    },
+
+    {
+      topic: '原型第九輪的洞 83～99',
+      page: '',
+      readme: 'proto9/experiments/agent-1207/README.md',
+      intro: '每個洞：甲＝照原型 README 寫的「建議」，乙＝不照（請在備註寫你要的）。建議裡有兩條路的，選甲時可在備註說哪條。洞 84 已解（第 126 段甲），不列。',
+      questions: [
+        { id: '洞83', title: '洞 83　unix socket 路徑太長（最多 107 位元組）',
+          context: '子 agent 的 sock 一層套一層，第二層就超過，bind 直接失敗。原型改用 `/proc/self/fd/<夾的 fd>/<檔名>` 繞過（只有 Linux 有）。',
+          options: [O('甲', '照建議：條文寫一句「實作要能處理超過 sun_path 的路徑」並附這個做法，或 kernel 的 id 取短、層數設上限；以後有 FUSE 再看。'), O('乙', '不照（寫在備註）。')],
+          recommend: '甲', note: '`nc -U`、`socat` 這類照字面一定連不上。' },
+        { id: '洞85', title: '洞 85　agent 叫工具、hook、llm 時的 `AOS_KERNEL`',
+          context: '原型：起來時把繼承的拿掉；工具給 agent 自己，hook、llm 不給。',
+          options: [O('甲', '照建議：照這樣寫進本體 v0.1.10。'), O('乙', '不照（寫在備註）。')],
+          recommend: '甲', note: '跟「複合領域盟約」第 6 題是同一件事，兩邊答一樣就好。' },
+        { id: '洞86', title: '洞 86　停著、睡著的 proc 在 `ls` 與 `procs` 裡',
+          context: '原型：`ls` 列全部；`procs <id> …` 對停著的照樣轉（`procs <id> log` 印出 log、`procs <id> agent ask` 回 127 nothing to call）。',
+          options: [O('甲', '照建議：照這樣；127 的英文多說一句「它停著，`kernel start <id>`」。'), O('乙', '不照（寫在備註）。')],
+          recommend: '甲', note: '' },
+        { id: '洞87', title: '洞 87　add 進來的 proc 與停了再起',
+          context: 'add 進來的 kill 後記 stopped，但不能 start、sleep、wake；`ls -l` 那欄只是 kernel 最後做過的，不是去問來的。',
+          options: [O('甲', '照建議：add 進來的那欄另寫 `added`，或叫它 `X state` 拿真的狀態。'), O('乙', '不照（寫在備註）。')],
+          recommend: '甲', note: '建議有兩條路，可在備註說哪條。' },
+        { id: '洞88', title: '洞 88　kernel 被 SIGKILL 之後再起',
+          context: '名冊裡還寫 running 的，起來時記 stopped；但它們多半還活著，之後 `kernel start` 會在同一個 PROC 再起一隻，兩隻搶同一個 `.sock`。原型沒防。',
+          options: [O('甲', '照建議：名冊多記 PID 與啟動時間，起來時對 `/proc` 查還在不在（在就收回來管、不在才記 stopped），或 proc 自己對 `PROC/state` 加鎖、第二隻起不來。'), O('乙', '不照（寫在備註）。')],
+          recommend: '甲', note: '建議有兩條路，可在備註說哪條。' },
+        { id: '洞89', title: '洞 89　「接著原 history 與設定」留哪些',
+          context: '原型留 history、system、llm、tools、`--desc`、hooks、goal、`cwd set`、下一個 id；不留誰答過什麼、收件匣、警告。存檔蓋過原始碼預設，所以之後改了原始碼夾，再起的那隻看不到。',
+          options: [O('甲', '照建議：條文列出留哪些；要「回到原始碼預設」另給一個動作（例如 `rm --kill` 再 exec，或 `agent reset`）。'), O('乙', '不照（寫在備註）。')],
+          recommend: '甲', note: '' },
+        { id: '洞90', title: '洞 90　停的那一刻正在跑的那一輪',
+          context: '照第 13 條回 `agent stopped`（1），這一輪寫進 history 的拿掉，再起時不見了；人可能以為那句還在。',
+          options: [O('甲', '照原型：照拿掉（呼叫的人拿到 1，可以重送）。'), O('乙', '不照：另一個做法是把它當「停著等下一輪的話」存起來、再起後跟下一句一起送（或寫在備註）。')],
+          recommend: '甲', note: '這個洞沒寫「建議」，甲是原型現在的做法。' },
+        { id: '洞91', title: '洞 91　sleep／wake 跟 stop／start 對 proc 來說一樣',
+          context: '都是 SIGTERM、之後用同一個 PROC 再起，proc 分不出自己是被 sleep 還是被 kill。`start` 只收 stopped、`wake` 只收 sleeping 是原型定的。',
+          options: [O('甲', '照建議：照這樣；要讓 proc 知道，另給 env（例如 `AOS_WOKEN=1`）。'), O('乙', '不照（寫在備註）。')],
+          recommend: '甲', note: '' },
+        { id: '洞92', title: '洞 92　一層套一層的停',
+          context: '上層等 5 秒，agent 自己停可能超過，不理 SIGTERM 的子 agent 會成為孤兒。',
+          options: [O('甲', '照建議：當 kernel 的 proc 等子的時間要比上層的短（例如 3 秒），或 kernel 停時先 sleep 子的、再停自己。'), O('乙', '不照（寫在備註）。')],
+          recommend: '甲', note: '跟「複合領域盟約」第 5 題是同一件事（那邊推薦 3 秒）。' },
+        { id: '洞93', title: '洞 93　`ctl cancel <id>` 只收停著的（第 101 段乙）',
+          context: '還在收件匣的（`--queue` 排隊、或等下次問模型）不能用 id 丟。',
+          options: [O('甲', '照建議：收件匣的也收（退回，listen 回 `cancelled`、發 `cancelled`）。'), O('乙', '不照（寫在備註）。')],
+          recommend: '甲', note: '' },
+        { id: '洞94', title: '洞 94　`ctl cancel <id>` 丟停著的其中一句',
+          context: '那句那行 history 拿掉，可是那一輪模型的 call 與工具結果留著，下一輪模型看到「沒有問題的回答」。',
+          options: [O('甲', '照建議：條文定「丟一句只拿掉那句自己」。'), O('乙', '不照（寫在備註）。')],
+          recommend: '甲', note: '' },
+        { id: '洞95', title: '洞 95　`cancelled` 事件的時機與範圍',
+          context: '正在跑的那一輪要等真的停下才發；`ctl stop` 停下的不發；`ask -t` 退回的也不發。',
+          options: [O('甲', '照建議：照這樣，退回另出一個事件或併進 `cancelled`。'), O('乙', '不照（寫在備註）。')],
+          recommend: '甲', note: '' },
+        { id: '洞96', title: '洞 96　`layout-check` 的「領域」',
+          context: '頂層的資料夾一律當領域、不往裡查；寫檔用的暫存檔剛好碰到就算違規（原型改成暫存檔放 `PROC/agent/` 再換名）。',
+          options: [O('甲', '照建議：條文寫明「頂層的資料夾都是領域」與暫存檔不准放頂層。'), O('乙', '不照（寫在備註）。')],
+          recommend: '甲', note: '檢查時呼叫、複合領域盟約的擬稿都已照這樣寫。' },
+        { id: '洞97', title: '洞 97　`X status` 呼叫與 `X/status` 檔',
+          context: '頂層不准有 `status` 了（只有 `state`），可是 `X status` 呼叫照收，所以 `X status` 與 `X/status` 不再一樣。',
+          options: [O('甲', '照建議：proc 的 `status` 別名拿掉，只留 `state`。'), O('乙', '不照：別名留著（或寫在備註）。')],
+          recommend: '甲', note: '注意：複合領域盟約的「不問、AI 取的」寫了「status 別名不拿掉（洞 97 的建議不採）」，比佈局第 5 題也把 `status` 補進頂層白名單。選甲要跟那兩份對。' },
+        { id: '洞98', title: '洞 98　kernel 的 `PROC/log` 與 target 自己的 log 是同一個檔',
+          context: 'kernel 接的輸出與 agent 自己寫的混在一起，分不出誰寫的；log 一直長。',
+          options: [O('甲', '照建議：等 log 規範（第 89 段）定檔名、輪替、誰清。'), O('乙', '不照（寫在備註）。')],
+          recommend: '甲', note: 'log 規範已擬好（第 1、5 題就在答這件事）。' },
+        { id: '洞99', title: '洞 99　kernel 自己的錯加 `kernel <K>: `',
+          context: 'K 是絕對路徑，一行常常很長；agent 當 kernel 時寫的是 agent 的根基，看起來像 agent 錯了。',
+          options: [O('甲', '照建議：照這樣；要短可以只寫 `kernel:`，誰的 kernel 由呼叫的人自己知道。'), O('乙', '不照（寫在備註）。')],
+          recommend: '甲', note: '複合領域盟約寫了「錯誤前綴 `kernel <根基>: ` 不改」。' }
+      ]
+    }
+  ];
+})();

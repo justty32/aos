@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<!-- 12-07 規範草擬的拍板題回答頁：題目在 questions.js；回答自動存在這台電腦的瀏覽器（localStorage）；匯出成純文字貼回給 AI。自包含、不連外網。 -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>拍板題回答・12-07</title>
+<style>
+:root{color-scheme:light dark;--bg:#f3f7fb;--card:#ffffff;--ink:#0a2540;--muted:#46607c;--sky:#17689f;--line:#c6d8ea;--rec:#e3f3e6;--recline:#2e8b57;--pick:#e6f0fa;--warn:#a35a00;--bar:#2e8b57;}
+@media (prefers-color-scheme: dark){:root{--bg:#0a2540;--card:#0e2f52;--ink:#ffffff;--muted:#a9c6e0;--sky:#8fd3ff;--line:#24507d;--rec:#123f35;--recline:#5fd39a;--pick:#16406b;--warn:#ffc46b;--bar:#5fd39a;}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
+main{max-width:820px;margin:0 auto;padding:12px 16px 80px}
+a{color:var(--sky)}
+code{font-family:ui-monospace,Consolas,"Cascadia Mono",monospace;font-size:.92em;background:var(--pick);padding:0 3px;border-radius:4px;word-break:break-all}
+h1{font-size:24px;line-height:1.3;margin:10px 0 4px}
+h2{font-size:21px;line-height:1.35;margin:0}
+.muted{color:var(--muted)}
+.small{font-size:14px}
+button{font:inherit;font-size:15px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px 12px;cursor:pointer}
+button:hover{border-color:var(--sky)}
+button.primary{background:var(--sky);color:var(--bg);border-color:var(--sky)}
+select{font:inherit;font-size:15px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 6px;max-width:170px}
+textarea{font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;width:100%;resize:vertical}
+header.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+header.bar .in{max-width:820px;margin:0 auto;padding:8px 16px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.prog{font-weight:600}
+.meter{flex:1 1 60px;min-width:50px;height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--bar);width:0}
+.filter label{margin-right:8px;white-space:nowrap}
+.toc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:12px 0}
+.toc ol{margin:4px 0;padding-left:24px}
+.toc li{margin:2px 0}
+.toc .cnt{color:var(--muted);font-size:14px;margin-left:6px}
+.toc .cnt.full{color:var(--recline)}
+section.topic{margin:28px 0 8px;scroll-margin-top:110px}
+.thead{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline;justify-content:space-between;border-bottom:2px solid var(--line);padding-bottom:6px;margin-bottom:10px}
+.thead .links{font-size:14px;color:var(--muted)}
+.intro{font-size:15px;color:var(--muted);margin:6px 0 10px}
+.q{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:12px 0;scroll-margin-top:110px}
+.q.done{border-left:5px solid var(--recline)}
+.q.skipped{border-left:5px solid var(--warn)}
+.q h3{font-size:17px;line-height:1.45;margin:0 0 4px}
+.q h3 .lab{display:inline-block;min-width:2.4em;color:var(--sky)}
+.ctx{margin:2px 0 8px;font-size:15px}
+.opt{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin:6px 0;cursor:pointer}
+.opt:hover{border-color:var(--sky)}
+.opt input{margin-top:6px;flex:none;width:17px;height:17px}
+.opt.rec{border-color:var(--recline);background:var(--rec)}
+.opt.on{outline:2px solid var(--sky)}
+.opt .k{font-weight:700;margin-right:4px}
+.opt .cons{display:block;color:var(--muted);font-size:14px}
+.badge{display:inline-block;font-size:12px;font-weight:700;line-height:1.5;padding:0 7px;border-radius:10px;margin-left:6px;vertical-align:1px;white-space:nowrap}
+.badge.rec{background:var(--recline);color:var(--card)}
+.badge.preset{background:var(--sky);color:var(--card)}
+.opt.skip{border-style:dashed}
+.why{font-size:14px;color:var(--muted);margin:6px 0}
+.notewrap{margin-top:6px}
+.notewrap label{font-size:14px;color:var(--muted)}
+.qfoot{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted);margin-top:4px}
+.qfoot button{font-size:13px;padding:1px 8px}
+.tnote{border:1px dashed var(--line);border-radius:12px;padding:10px 14px;margin:12px 0}
+.tnote label,.pnote label{font-size:15px;font-weight:600;color:var(--muted)}
+.pnote{margin:8px 0 4px}
+.panel .pnote textarea{font-family:inherit;font-size:15px;min-height:0}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:28px 0;scroll-margin-top:110px}
+.panel textarea{font-family:ui-monospace,Consolas,"Cascadia Mono",monospace;font-size:14px;min-height:220px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.msg{font-size:14px;color:var(--recline);min-height:1.4em}
+.msg.err{color:var(--warn)}
+.hide{display:none!important}
+#jserr{background:#b00020;color:#fff;padding:8px 12px;border-radius:8px;margin:10px 0}
+</style>
+</head>
+<body>
+<header class="bar"><div class="in">
+  <span class="prog" id="prog">載入中…</span>
+  <span class="meter" aria-hidden="true"><i id="meter"></i></span>
+  <span class="filter small">
+    <label><input type="radio" name="filter" value="all" checked> 全部</label>
+    <label><input type="radio" name="filter" value="open"> 只看還沒選的（含跳過）</label>
+  </span>
+  <select id="jump" aria-label="跳到哪一條"><option value="">跳到…</option></select>
+  <button class="primary" id="btnExport">匯出回答</button>
+</div></header>
+<main>
+<p class="muted small">aos・proto9・2026-12-07　<a href="index.html">← 規範草擬一覽</a></p>
+<h1>拍板題：一題一題選</h1>
+<p>今天各條線擬好的拍板題都在這裡。每題點一個選項就好；<b>綠框是推薦</b>，沒意見可以按該條的「全部照推薦」（只填還沒選的，之後照樣能改）。想之後再看的點「先跳過／之後再說」。有話要補就寫在備註；每條最後還有一格「這份草擬的總備註」，最下面匯出區有「整頁總備註」。</p>
+<p class="muted small">回答會自動存在這台電腦的這個瀏覽器裡，關掉再開還在（換瀏覽器或清瀏覽紀錄就沒了，所以選完記得按「匯出回答」，把那段字貼回給 AI）。</p>
+<div id="jserr" class="hide"></div>
+<nav class="toc" aria-label="各條線"><b>各條線</b>（已選／題數）<ol id="toc"></ol></nav>
+<div id="topics"></div>
+
+<section class="panel" id="exportPanel">
+  <h2>匯出／匯入</h2>
+  <p class="small muted">按「匯出回答」會在下面產生一段字並複製；整段貼回給 AI 就好。也可以下載成 .txt。想還原以前的回答：把匯出過的那段字貼進下面，按「從這段字匯入」。</p>
+  <div class="pnote">
+    <label for="pageNote">整頁總備註（可不寫）</label>
+    <textarea id="pageNote" rows="3" placeholder="對今天這批草擬整體的想法、跨好幾條的意見、要 AI 先處理哪條…"></textarea>
+  </div>
+  <div class="row">
+    <button class="primary" id="btnExport2">匯出回答（並複製）</button>
+    <button id="btnCopy">再複製一次</button>
+    <button id="btnDownload">下載 .txt</button>
+    <button id="btnImport">從這段字匯入</button>
+  </div>
+  <div class="msg" id="msg"></div>
+  <textarea id="out" spellcheck="false" placeholder="匯出的文字會出現在這裡；要匯入就把以前匯出的文字貼在這裡。"></textarea>
+  <div class="row"><button id="btnClearAll">全部清掉重來</button></div>
+</section>
+</main>
+
+<script src="questions.js"></script>
+<script>
+(function () {
+  'use strict';
+  var PREFIX = 'aos-answers-1207:';
+  var SKIP = '跳過';
+  var NONE = '（沒選）';
+  var DATA = window.AOS_QUESTIONS || [];
+  var store = null;
+  try { store = window.localStorage; store.setItem(PREFIX + '_test', '1'); store.removeItem(PREFIX + '_test'); }
+  catch (e) { store = null; }
+  var mem = {};
+  var byId = {};
+  var cards = {};
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function fmt(s) { return esc(s).replace(/`([^`]+)`/g, '<code>$1</code>'); }
+  function label(q) { var i = q.id.lastIndexOf('/'); return i >= 0 ? q.id.slice(i + 1) : q.id; }
+  function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+  function showErr(t) { var b = $('jserr'); b.textContent = t; b.classList.remove('hide'); }
+
+  function load(q) {
+    var raw = null;
+    if (store) { try { raw = store.getItem(PREFIX + q.id); } catch (e) { raw = null; } }
+    else if (mem[q.id]) raw = mem[q.id];
+    if (raw) { try { var v = JSON.parse(raw); return { a: v.a || '', n: v.n || '' }; } catch (e) {} }
+    if (q.preset && q.preset.answer) return { a: q.preset.answer, n: '' };
+    return { a: '', n: '' };
+  }
+  function save(q, st) {
+    var raw = JSON.stringify({ a: st.a, n: st.n });
+    if (store) { try { store.setItem(PREFIX + q.id, raw); return; } catch (e) {} }
+    mem[q.id] = raw;
+  }
+  function isChosen(st) { return st.a && st.a !== SKIP; }
+
+  // 總備註：每條一格（鑰匙用 topic 名），整頁一格。存純文字，鑰匙跟各題的分開，不動舊鑰匙。
+  var NOTE_KEY = '總備註';
+  var PAGE_TOPIC = '整頁';
+  var PAGE_NOTE = PREFIX + '_pagenote';
+  var noteBoxes = [];
+  function topicNoteKey(t) { return PREFIX + '_topicnote:' + t.topic; }
+  function loadNote(key) {
+    if (store) { try { return store.getItem(key) || ''; } catch (e) { return ''; } }
+    return mem[key] || '';
+  }
+  function saveNote(key, text) {
+    if (store) { try { if (text) store.setItem(key, text); else store.removeItem(key); return; } catch (e) {} }
+    if (text) mem[key] = text; else delete mem[key];
+  }
+  function bindNote(ta, key) {
+    var timer = null;
+    ta.value = loadNote(key);
+    ta.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { saveNote(key, ta.value); }, 250); });
+    ta.addEventListener('blur', function () { clearTimeout(timer); saveNote(key, ta.value); });
+    noteBoxes.push({ ta: ta, key: key });
+  }
+  function refreshNotes() { noteBoxes.forEach(function (b) { b.ta.value = loadNote(b.key); }); }
+
+  // ---------- 畫頁 ----------
+  function build() {
+    var topicsBox = $('topics'), toc = $('toc'), jump = $('jump');
+    DATA.forEach(function (t, ti) {
+      var secId = 'topic-' + ti;
+      t._sec = secId;
+      var sec = el('section', 'topic'); sec.id = secId;
+      var head = el('div', 'thead');
+      var left = el('div');
+      left.appendChild(el('h2', null, esc(t.topic) + ' <span class="muted small" data-tcount="' + ti + '"></span>'));
+      var links = [];
+      if (t.page) links.push('<a href="' + esc(t.page) + '" target="_blank">看說明頁 ' + esc(t.page) + '</a>');
+      if (t.readme) links.push('README：<code>' + esc(t.readme) + '</code>');
+      left.appendChild(el('div', 'links', links.join('　')));
+      head.appendChild(left);
+      var bRec = el('button', null, '全部照推薦');
+      bRec.title = '只填這條還沒選的題（跳過的不動），之後照樣能改';
+      bRec.addEventListener('click', function () { fillRec(t); });
+      head.appendChild(bRec);
+      sec.appendChild(head);
+      if (t.intro) sec.appendChild(el('p', 'intro', fmt(t.intro)));
+      t.questions.forEach(function (q) { byId[q.id] = { q: q, t: t, ti: ti }; sec.appendChild(buildQ(q, t)); });
+      var tn = el('div', 'tnote');
+      var tnId = 'tn-' + ti;
+      tn.appendChild(el('label', null, '這份草擬的總備註（可不寫）')).setAttribute('for', tnId);
+      var tnTa = document.createElement('textarea'); tnTa.id = tnId; tnTa.rows = 2;
+      tnTa.placeholder = '對「' + t.topic + '」整份草擬的想法：方向對不對、哪裡要重想、題目外的話…';
+      tn.appendChild(tnTa);
+      bindNote(tnTa, topicNoteKey(t));
+      sec.appendChild(tn);
+      topicsBox.appendChild(sec);
+
+      var li = el('li', null, '<a href="#' + secId + '">' + esc(t.topic) + '</a><span class="cnt" data-tocc="' + ti + '"></span>');
+      toc.appendChild(li);
+      var op = document.createElement('option'); op.value = secId; op.textContent = t.topic; jump.appendChild(op);
+    });
+  }
+
+  function buildQ(q, t) {
+    var st = load(q);
+    var card = el('div', 'q'); card.id = 'q-' + q.id.replace(/[^\w一-鿿-]/g, '_');
+    var name = 'r-' + card.id;
+    var h = '<span class="lab">' + esc(label(q)) + '</span> ' + fmt(q.title);
+    if (q.preset) h += '<span class="badge preset">已答 ' + esc(q.preset.answer) + '</span>';
+    card.appendChild(el('h3', null, h));
+    if (q.preset && q.preset.why) card.appendChild(el('div', 'why', '你已經說過：' + fmt(q.preset.why) + '（所以先替你選好 ' + esc(q.preset.answer) + '；要改照樣能改）'));
+    if (q.context) card.appendChild(el('div', 'ctx', fmt(q.context)));
+
+    var radios = [];
+    q.options.forEach(function (o) {
+      var isRec = o.key === q.recommend;
+      var lab = el('label', 'opt' + (isRec ? ' rec' : ''));
+      var inp = document.createElement('input'); inp.type = 'radio'; inp.name = name; inp.value = o.key;
+      lab.appendChild(inp);
+      var span = el('span', null, '<span class="k">' + esc(o.key) + '</span>' + fmt(o.text) +
+        (isRec ? '<span class="badge rec">推薦</span>' : '') +
+        (o.consequence ? '<span class="cons">' + fmt(o.consequence) + '</span>' : ''));
+      lab.appendChild(span);
+      card.appendChild(lab);
+      radios.push(inp);
+    });
+    var skipLab = el('label', 'opt skip');
+    var sk = document.createElement('input'); sk.type = 'radio'; sk.name = name; sk.value = SKIP;
+    skipLab.appendChild(sk); skipLab.appendChild(el('span', 'muted', '先跳過／之後再說'));
+    card.appendChild(skipLab); radios.push(sk);
+
+    if (q.note) card.appendChild(el('div', 'why', '為什麼推薦 ' + esc(q.recommend) + '：' + fmt(q.note)));
+
+    var nw = el('div', 'notewrap');
+    var taId = 'n-' + card.id;
+    nw.appendChild(el('label', null, '備註（可不寫）')).setAttribute('for', taId);
+    var ta = document.createElement('textarea'); ta.id = taId; ta.rows = 2; ta.placeholder = '想補充、想改條件、選「乙 不照」時寫你要的…';
+    nw.appendChild(ta);
+    card.appendChild(nw);
+
+    var foot = el('div', 'qfoot');
+    foot.appendChild(el('span', null, esc(t.topic) + ' ' + esc(label(q))));
+    var bClr = el('button', null, '清掉這題');
+    foot.appendChild(bClr);
+    card.appendChild(foot);
+
+    var c = { card: card, radios: radios, ta: ta, q: q };
+    cards[q.id] = c;
+
+    radios.forEach(function (r) {
+      r.addEventListener('change', function () {
+        var s = load(q); s.a = r.value; s.n = ta.value; save(q, s); paint(q.id); counts();
+      });
+    });
+    var timer = null;
+    ta.addEventListener('input', function () {
+      clearTimeout(timer);
+      timer = setTimeout(function () { var s = load(q); s.n = ta.value; save(q, s); }, 250);
+    });
+    ta.addEventListener('blur', function () { var s = load(q); s.n = ta.value; save(q, s); });
+    bClr.addEventListener('click', function () {
+      if (!confirm('清掉「' + t.topic + ' ' + label(q) + '」的選擇與備註？')) return;
+      save(q, { a: '', n: '' }); setUI(q.id); counts();
+    });
+
+    ta.value = st.n;
+    radios.forEach(function (r) { r.checked = (r.value === st.a); });
+    return card;
+  }
+
+  function setUI(id) {
+    var c = cards[id], st = load(c.q);
+    c.radios.forEach(function (r) { r.checked = (r.value === st.a); });
+    c.ta.value = st.n;
+    paint(id);
+  }
+  function paint(id) {
+    var c = cards[id], st = load(c.q);
+    c.card.classList.toggle('done', isChosen(st));
+    c.card.classList.toggle('skipped', st.a === SKIP);
+    c.radios.forEach(function (r) { r.parentNode.classList.toggle('on', r.checked); });
+  }
+
+  function counts() {
+    var total = 0, chosen = 0, skipped = 0;
+    DATA.forEach(function (t, ti) {
+      var tc = 0;
+      t.questions.forEach(function (q) { var st = load(q); total++; if (isChosen(st)) { chosen++; tc++; } else if (st.a === SKIP) skipped++; });
+      var s1 = document.querySelector('[data-tcount="' + ti + '"]'); if (s1) s1.textContent = tc + '／' + t.questions.length;
+      var s2 = document.querySelector('[data-tocc="' + ti + '"]');
+      if (s2) { s2.textContent = tc + '／' + t.questions.length; s2.classList.toggle('full', tc === t.questions.length); }
+    });
+    $('prog').textContent = '已選 ' + chosen + '／' + total + (skipped ? '（跳過 ' + skipped + '）' : '');
+    $('meter').style.width = (total ? Math.round(chosen * 100 / total) : 0) + '%';
+  }
+
+  function fillRec(t) {
+    var n = 0;
+    t.questions.forEach(function (q) {
+      var st = load(q);
+      if (!st.a) { st.a = q.recommend; st.n = cards[q.id].ta.value; save(q, st); setUI(q.id); n++; }
+    });
+    counts();
+    flash(t.topic + '：照推薦填了 ' + n + ' 題' + (n ? '' : '（都已經選過了）'));
+  }
+
+  function applyFilter() {
+    var mode = document.querySelector('input[name="filter"]:checked').value;
+    DATA.forEach(function (t) {
+      var shown = 0;
+      t.questions.forEach(function (q) {
+        var hide = mode === 'open' && isChosen(load(q));
+        cards[q.id].card.classList.toggle('hide', hide);
+        if (!hide) shown++;
+      });
+      $(t._sec).classList.toggle('hide', shown === 0);
+    });
+  }
+
+  // ---------- 匯出、匯入 ----------
+  function oneLine(s) { return String(s || '').replace(/\s*\r?\n\s*/g, ' / ').trim(); }
+
+  function buildText() {
+    var lines = [], total = 0, chosen = 0, skipped = 0, open = [];
+    DATA.forEach(function (t) {
+      var block = [], miss = [];
+      t.questions.forEach(function (q) {
+        var st = load(q); total++;
+        var note = oneLine(st.n);
+        if (isChosen(st)) chosen++; else if (st.a === SKIP) skipped++;
+        if (st.a || note) {
+          block.push('[' + t.topic + '] ' + label(q) + '：' + (st.a || NONE) + (note ? ' — ' + note : ''));
+        }
+        if (!st.a) miss.push(label(q));
+      });
+      var tnote = oneLine(loadNote(topicNoteKey(t)));
+      if (tnote) block.push('[' + t.topic + '] ' + NOTE_KEY + '：' + tnote);
+      if (block.length) { lines.push(block.join('\n')); }
+      if (miss.length) open.push(t.topic + ' ' + miss.join('、'));
+    });
+    var pnote = oneLine(loadNote(PAGE_NOTE));
+    if (pnote) lines.push('[' + PAGE_TOPIC + '] ' + NOTE_KEY + '：' + pnote);
+    var head = 'aos 12-07 拍板題回答：已選 ' + chosen + '／' + total + ' 題，跳過 ' + skipped + ' 題，還沒選 ' + (total - chosen - skipped) + ' 題';
+    var tail = open.length ? '還沒選（' + (total - chosen - skipped) + ' 題）：' + open.join('；') : '每一題都選了或跳過了。';
+    return head + '\n\n' + (lines.length ? lines.join('\n\n') + '\n\n' : '') + tail + '\n';
+  }
+
+  function flash(t, err) { var m = $('msg'); m.textContent = t; m.classList.toggle('err', !!err); }
+
+  function copyText(text) {
+    var ta = $('out');
+    function fallback() {
+      try { ta.focus(); ta.select(); var ok = document.execCommand('copy'); flash(ok ? '已複製，可以貼回給 AI 了。' : '自動複製失敗，請在框裡按 Ctrl+A、Ctrl+C。', !ok); }
+      catch (e) { flash('自動複製失敗，請在框裡按 Ctrl+A、Ctrl+C。', true); }
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { flash('已複製，可以貼回給 AI 了。'); }, fallback);
+    } else fallback();
+  }
+
+  function doExport() {
+    var text = buildText();
+    $('out').value = text;
+    $('exportPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    copyText(text);
+  }
+
+  function doDownload() {
+    var text = $('out').value || buildText();
+    $('out').value = text;
+    var blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = 'aos-拍板題回答-1207.txt';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+    flash('已下載 aos-拍板題回答-1207.txt');
+  }
+
+  function doImport() {
+    var text = $('out').value;
+    if (!text.trim()) { flash('框裡是空的：先把以前匯出的文字貼進來。', true); return; }
+    var topicByName = {};
+    DATA.forEach(function (t) { topicByName[t.topic] = t; });
+    var n = 0, nn = 0, bad = [];
+    text.split(/\r?\n/).forEach(function (line) {
+      var m = /^\[([^\]]+)\]\s*(\S+?)：(.*)$/.exec(line.trim());
+      if (!m) return;
+      var t = topicByName[m[1]];
+      if (m[2] === NOTE_KEY && (m[1] === PAGE_TOPIC || t)) {
+        saveNote(m[1] === PAGE_TOPIC ? PAGE_NOTE : topicNoteKey(t), m[3].trim()); nn++; return;
+      }
+      var q = null;
+      if (t) t.questions.forEach(function (x) { if (label(x) === m[2]) q = x; });
+      if (!q) { bad.push(line.trim()); return; }
+      var rest = m[3], ans = rest, note = '';
+      var k = rest.indexOf(' — ');
+      if (k >= 0) { ans = rest.slice(0, k); note = rest.slice(k + 3); }
+      ans = ans.trim();
+      if (ans === NONE) ans = '';
+      else if (ans !== SKIP && !q.options.some(function (o) { return o.key === ans; })) { bad.push(line.trim()); return; }
+      save(q, { a: ans, n: note.trim() }); setUI(q.id); n++;
+    });
+    refreshNotes();
+    counts();
+    flash('匯入了 ' + n + ' 題' + (nn ? '、' + nn + ' 則總備註' : '') + (bad.length ? '；認不得 ' + bad.length + ' 行（例如：' + bad[0] + '）' : '') + '。沒列到的題不動。', bad.length > 0 || (n === 0 && nn === 0));
+  }
+
+  function clearAll() {
+    if (!confirm('全部清掉重來？所有選擇與備註（含總備註）都會不見（建議先匯出一份）。')) return;
+    DATA.forEach(function (t) { t.questions.forEach(function (q) { save(q, { a: '', n: '' }); setUI(q.id); }); saveNote(topicNoteKey(t), ''); });
+    saveNote(PAGE_NOTE, '');
+    refreshNotes();
+    counts(); flash('已全部清掉。');
+  }
+
+  // ---------- 開始 ----------
+  try {
+    if (!DATA.length) { showErr('讀不到 questions.js（要跟這頁放在同一個資料夾）。'); return; }
+    build();
+    bindNote($('pageNote'), PAGE_NOTE);
+    Object.keys(cards).forEach(paint);
+    counts();
+    if (!store) showErr('這個瀏覽器不讓這頁存東西（localStorage 被關掉），關掉頁面回答就會不見。選完請馬上按「匯出回答」。');
+    Array.prototype.forEach.call(document.querySelectorAll('input[name="filter"]'), function (r) { r.addEventListener('change', applyFilter); });
+    $('jump').addEventListener('change', function () { var v = this.value; if (v) { $(v).scrollIntoView({ behavior: 'smooth', block: 'start' }); this.value = ''; } });
+    $('btnExport').addEventListener('click', doExport);
+    $('btnExport2').addEventListener('click', doExport);
+    $('btnCopy').addEventListener('click', function () { var t = $('out').value || buildText(); $('out').value = t; copyText(t); });
+    $('btnDownload').addEventListener('click', doDownload);
+    $('btnImport').addEventListener('click', doImport);
+    $('btnClearAll').addEventListener('click', clearAll);
+    window.AOS_SELFTEST = { buildText: buildText, doImport: doImport, fillRec: fillRec, counts: counts, clearAll: clearAll };
+  } catch (e) {
+    showErr('這頁出錯了：' + (e && e.message ? e.message : e));
+  }
+})();
+</script>
+</body>
+</html>
