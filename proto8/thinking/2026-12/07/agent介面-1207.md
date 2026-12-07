@@ -205,6 +205,7 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描
 | 從哪一層開始找（呼叫格式第 4 條、原型的洞） | 預設甲：只往下、從淺的開始，一律不往上；可在 `.aosm` 設（「這種東西可以通用於很多領域，所以值得放在aosm」）；鍵名 `"lookup": "deep"` AI 取的。寫進 user-advice 呼叫格式第 4 條 | 第 57 段 |
 | 可讀檔＝印出內容（題單篩第 5 點、原型的洞） | 選乙：呼叫格式第 4 條加「找到底碰到叫不動的普通檔，呼叫它＝印出內容，剩下的 argv 與 stdin 不理」；proc 第 2 條「不是呼叫」改成「X state 呼叫也就是印出它」；第 5 條把可讀檔算進呼叫方式 | 第 58 段選乙 |
 | ctl／status 的位置（原型的洞） | 選乙，「必須各管各的」：`X agent ctl pause|resume|cancel`、`X agent status`；proc 的 `X ctl stop`、`X/state` 照舊。`X agent ctl` 沒有 stop 是 AI 讀法 | 第 59 段選乙 |
+| 原型的小洞（AI 直接定） | say 等能擋的 hook、pause 等真的停住、`--` 隔開、`--desc -`、tools/ 撞名、llm 檔相對路徑從 S/agent/、起來時清掉繼承的 AOS_* 、ask 逾時碰到 hook 中、人叫 remind 在一輪中——全文在 user-advice「AI 自己加的或改的」 | 第 59 段後 |
 | goal 次數 | 連續沒進展的上限預設 10 改 3，可用 argv 調（旗標 `-n`／`--nudges N` AI 取的）；他說「或許」，先照寫 | 第 30 段 |
 
 AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。
