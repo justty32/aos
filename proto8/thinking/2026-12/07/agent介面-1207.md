@@ -4,7 +4,7 @@
 
 使用者 12-07 compact 後「我們直接來討論agent介面」。**這份記原話與當場定的**；AI 擬的稿標明是 AI 擬的。
 
-## 定了的（整理到第 53 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
+## 定了的（整理到第 54 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
 
 ```
 aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
@@ -98,6 +98,7 @@ aos agent規範v0.1.5・執行中的本體：
             不加-b（--blockable）：只通知，不看它回什麼，agent也不等它做完。
             只通知的hook有順序：同一隻agent的notify hook排成一列，照事件發生的順序一個跑完才跑下一個（同一事件上有好幾個，照ls的順序）。逾時一樣預設60秒、-t改，逾時就收掉、換下一個。
             加-b（--blockable）：等它跑完；返回碼非0就不做那件事，hook自己當掉或逾時也算擋。只能掛在before_開頭的事件上。逾時預設60秒，用 -t S（--timeout S）改。
+            before_開頭的事件名保留給內建：掛在不存在的before_事件上（不管有沒有-b），返回碼非0，stdout用英文說明並列出現有的before_事件。
         X agent hook <事件> rm <名字>
         X agent hook <事件> ls：一行一個（名字 TAB blockable或notify TAB target）。
         X agent hook ls：只列出有哪些事件，以及各事件底下有幾個（事件 TAB 個數）；ls -a 或 ls --all 列出全部（事件 TAB 名字 TAB blockable或notify TAB target）。所以事件不能叫ls。
@@ -196,6 +197,7 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描
 | 警告不進 stderr（原型的洞） | 選甲：agent、kernel 的指令成功時不往 stderr 印，警告寫進 status 第二行之後，失敗才印原因 | 第 51 段選甲 |
 | hook 順序＋done 帶 tools（原型的洞） | 甲乙都要：done 事件 JSON 帶 `"tools"`，goal 只掛一個 done hook（`goal remind --tools K`），拿掉 `goal progress`；同一隻 agent 的 notify hook 排成一列照事件順序一個跑完才下一個，agent 本身不等。notify 也吃 `-t`／預設 60 秒、同事件照 ls 順序、`--tools` 旗標是 AI 取的 | 第 52 段 |
 | hook 知道是哪個事件（原型的洞） | 選甲：叫 hook 時 env 多 `AOS_HOOK_EVENT=<事件名>`，內建與 emit 都帶 | 第 53 段選甲 |
+| before_ 保留（原型的洞） | 選甲：`before_` 開頭保留給內建，掛在不存在的 `before_` 事件上返回碼非 0、英文說明並列出現有的 | 第 54 段選甲 |
 | goal 次數 | 連續沒進展的上限預設 10 改 3，可用 argv 調（旗標 `-n`／`--nudges N` AI 取的）；他說「或許」，先照寫 | 第 30 段 |
 
 AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。
@@ -526,3 +528,9 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 （eca-aos 問原型的洞：emit 的內容原樣交出、沒有事件名，掛在好幾個事件上的 hook 分不出是哪一個——甲〔推薦〕叫 hook 時 env 多 `AOS_HOOK_EVENT=<事件名>`，內建與 emit 都帶；乙不帶，一事件一支。他回：）
 
 > 甲
+
+### 第 54 段
+
+（eca-aos 問原型的洞：`hook before_xxx add -b` 掛得上但永遠不觸發——甲〔推薦〕`before_` 開頭保留給內建，掛在不存在的 `before_` 事件上返回碼非 0、英文說明並列出現有的；乙照現在。他回：）
+
+> 甲。
