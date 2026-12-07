@@ -1179,3 +1179,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 11:03（compact 後）第 14 段（逐字進 thinking）：只談執行期、原始碼之後；chat 補進 v0.1.0；版本重排 v0.1.1 status/ctl、v0.1.2 history＋system、v0.1.3 llm、v0.1.4 tools、v0.1.5 hook、v0.1.6 goal；open/close/watch 另開 eca agent 規範；他問 peek 是不是 eca → 我推薦是、先放進去。user-advice 與 thinking 都重排；system 的寫法、llm stdin 多 "system"、chat 讀到 stdin 結束是我取的。下一題：v0.1.1 ctl 要多哪些動作（甲 pause/resume＋cancel，start/wake 歸 kernel；乙照 proto8 三對全搬）。
 - 11:08 第 15 段選甲：v0.1.1 ctl＝pause/resume/cancel（start/wake 碰 kernel，後續），status 第一行 idle|busy|paused|stopping，細看工具呼叫中／產字中後續。下一題：hook 只通知還是能擋。
 - 11:10 第 16 段：hook 先甲（v0.1.6 只通知，寫法與五事件我取），再新增一版做乙（v0.1.7 能擋）；goal 挪到 v0.1.5。下一題：goal 的作法（甲照 proto8 自己停下來時提醒、乙只是一段每次都帶的文字）。
+- 11:12 第 17 段：goal 挪回 hook 兩版之後，v0.1.5 hook 只通知、v0.1.6 hook 能擋、v0.1.7 goal（基於 hook 做甲，指令與預設我擬）。下一題：v0.1.6 能擋的 hook 壞掉或逾時算擋還是照做。

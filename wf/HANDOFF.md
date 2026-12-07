@@ -27,7 +27,8 @@
 1. 11:0x 第 14 段（compact 後）定了版本位置：現在只談**執行期**規範，原始碼之後再回來；chat 補進 v0.1.0（連續 say／listen，不管插話）；v0.1.1 status／ctl、v0.1.2 history＋system、v0.1.3 llm、v0.1.4 tools、v0.1.5 hook、v0.1.6 goal；open／close／watch（＋AI 推薦的 peek）另開「eca agent規範」。user-advice 正文已重排。
 2. 11:08 第 15 段選甲：v0.1.1 ctl 加 pause／resume／cancel（碰 kernel 的後續），status 第一行 idle／busy／paused／stopping。
 3. 11:10 第 16 段：hook 先甲（v0.1.6 只通知），再加一版做乙（v0.1.7 能擋，內容未談）；goal 挪到 hook 前（v0.1.5）。
-4. 接著談 goal（v0.1.5）、hook 能擋（v0.1.7）、eca agent 規範；一題一題來。原話從第 17 段續記。
+4. 11:12 第 17 段：goal 挪回 hook 兩版之後——v0.1.5 hook 只通知、v0.1.6 hook 能擋、v0.1.7 goal（基於 hook 做甲：自己停下來時提醒）。
+5. 接著談 hook 能擋（v0.1.6）、eca agent 規範；一題一題來。原話從第 18 段續記。
 
 **先放著的**：題單頁 12 題（`proto9/docs/pages/decide-1206/`，前提可能被今天改掉）；`quad-1206` 照新規範改（「先不用派工改」；quad 第 3 刀對到原始碼 v0.1.1）；`proto9/spec/tool.md` 的 `NAME.json` 要改成 tooldef（沒動）；proto8 安裝與公司五項（「別管proto8了」）。
 

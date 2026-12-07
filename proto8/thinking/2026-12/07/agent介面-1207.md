@@ -4,7 +4,7 @@
 
 使用者 12-07 compact 後「我們直接來討論agent介面」。**這份記原話與當場定的**；AI 擬的稿標明是 AI 擬的。
 
-## 定了的（整理到第 16 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
+## 定了的（整理到第 17 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
 
 ```
 aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
@@ -60,14 +60,19 @@ aos agent規範v0.1.4・執行中的本體：
     叫工具前，先拿inputSchema驗參數；驗不過，把錯誤當這次的結果回給模型，不執行。
     呼叫llm時，stdin的tools就是各支的tooldef。
 aos agent規範v0.1.5・執行中的本體：
-    goal：（放在hook前面一版；內容還沒談，參考proto8 aos-agent goal。）
-aos agent規範v0.1.6・執行中的本體：
     hook：某件事發生時，去呼叫一個東西。只通知：不看它回什麼，也不等它做完。
         add --event E <target>：照呼叫格式呼叫target，事件內容JSON走stdin。名字取自target的檔名，撞名就失敗（要換名用 --name N）。記的是路徑，不複製。
         rm <名字>；ls：一行一個（名字 TAB 事件 TAB target）。
         事件：received（一句話收下）、done（一輪做完）、tool（叫完一支工具）、llm_failed（問模型沒問成）、status（狀態變了）。之後要加再加。
-aos agent規範v0.1.7・執行中的本體：
+aos agent規範v0.1.6・執行中的本體：
     hook能擋：（內容還沒談）「之前」那一類事件的hook，返回碼非0就不做那件事。
+aos agent規範v0.1.7・執行中的本體：
+    goal：給它一個目標，它自己停下來時就提醒它，直到目標完成。用hook機制做。
+        X agent goal：印出目前的goal（狀態、內容、連續提醒了幾次）；沒有就不印。
+        goal set：設一個新的，內容走stdin，也可以直接寫在argv後面；提醒次數從0算。
+        goal done：標成完成，不再提醒；goal clear：刪掉。誰都能叫，包括它自己（做成它的工具，之後再說）。
+        做法：goal掛在hook上。done事件（一輪做完）時，若沒有排隊的話、goal還在進行，就對它say一句「goal：內容（第N次提醒）」；tool事件算有進展，次數歸0。
+        連續提醒10次都沒有進展，就暫停goal（再提醒一句說暫停了）；goal set重新開始。
 
 aos eca agent規範（另一份，專門給eca；版本號與內容還沒談）：
     open／close／watch：開它的畫面、關掉、跟著看。
@@ -102,11 +107,12 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描
 | eca agent 規範 | open／close／watch 另開一份，專門給 eca；peek 他問「應該也是eca？」，AI 推薦是，先放進去 | 第 14 段 |
 | v0.1.1 | ctl 加 pause／resume／cancel，碰 kernel 的（start／wake）後續；status 第一行 idle／busy／paused／stopping，細看後續 | 第 15 段選甲 |
 | hook／goal | v0.1.5 goal（挪到 hook 前）、v0.1.6 hook 只通知、v0.1.7 hook 能擋；hook 寫法與五個事件名 AI 取 | 第 16 段選甲 |
+| goal | 挪回 hook 兩版之後：v0.1.5 hook 只通知、v0.1.6 hook 能擋、v0.1.7 goal；goal 基於 hook 機制做甲（自己停下來時提醒）；指令與預設 AI 擬 | 第 17 段 |
 
 AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。
 
-### 還沒談的（第 16 段）
-- 內容：goal（v0.1.5）、hook 能擋（v0.1.7）、eca agent 規範（open／close／watch／peek）。
+### 還沒談的（第 17 段）
+- 內容：hook 能擋（v0.1.6）、eca agent 規範（open／close／watch／peek）。
 - 原始碼規範：執行期談完再回來。
 - `proto9/spec/tool.md` 的 `NAME.json` 要改成 tooldef（沒動）。
 
@@ -207,3 +213,9 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 （eca-aos 問 v0.1.5 hook 只能看還是能擋：甲〔推薦〕只通知，不看結果、不等；乙能擋，「之前」類事件的 hook 返回碼非 0 就不做。事件清單 AI 預設五個。他回：）
 
 > 先甲，然後再來新增一個版本做乙。goal版本...放在hook這個版本的前面好了。
+
+### 第 17 段
+
+（eca-aos 問 v0.1.5 goal 怎麼做：甲〔推薦〕照 proto8，它自己停下來時把 goal 當一句話塞回去催，連續催 N 次沒進展就暫停；乙只是一段每次問模型都帶上的文字，不會催。附甲的預設：goal／set／done／clear、用了工具算進展、10 次、goal done 誰都能叫。他回：）
+
+> 啊，那看來goal版本還是得在hook的兩個版本後面，並基於hook機制去做甲。
