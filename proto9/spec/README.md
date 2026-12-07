@@ -2,7 +2,7 @@
 
 這份是 **proto9 自己的**規範。頂層 [`spec/README.md`](../../spec/README.md) 的總原則（**規範沒寫的，就是允許**）與第 1 條（**能用 unix 路徑循址到的東西 `X`，`X/.aos` 就是 `X` 的 aos 屬性描述**）在 proto9 一樣成立，這裡不重抄、只連過去。這裡的條文都是 proto9 在頂層之上多加的；開發途中會斟酌擢升到頂層。概念在 [concept.md](concept.md)。
 
-介面怎麼寫在 [iface.md](iface.md)（12-06 照使用者親手寫的 aos介面通用規範 v0.1 改寫：用物件 A 描述 target 時照規則 1～5 依序判斷——可執行檔跑 `A <target>`、可讀檔配程式跑、可寫檔寫進去等回覆、資料夾跑入口 `.iface`／`.exec` 或比佈局；答案走 stdout，第一行 `ok` 是符合、`error: …` 是判不了、其他是不合，stdout 空時看返回碼（0 合、2 判不了、其他不合）；資料夾被執行時跑 `.exec`；aos 自己的介面檔第一行 `#!` 指向 `schema-check`、下面純 JSON。12-07 照 [aos 呼叫格式](../user-advice/20261207-aos呼叫格式.md) 改過：入口拿掉 `.aos/` 那一層、答案改走 stdout；現在依 v0.0.9）。
+介面怎麼寫在 [iface.md](iface.md)（12-06 照使用者親手寫的 aos介面通用規範 v0.1 改寫：用物件 A 描述 target 時照規則 1～5 依序判斷——可執行檔跑 `A <target>`、可讀檔配程式跑、可寫檔寫進去等回覆、資料夾跑入口 `.iface`／`.exec` 或比佈局；答案走 stdout，第一行 `ok` 是符合、`error: …` 是判不了、其他是不合，stdout 空時看返回碼（0 合、2 判不了、其他不合）；資料夾被執行時跑 `.exec`；aos 自己的介面檔第一行 `#!` 指向 `$AOS_HOME/bin/schema-check`（12-07 下午前是 `$AOS_HOME/tool/schema-check`；`$AOS_HOME` 照 apt 佈局，見 [aos 呼叫格式](../user-advice/20261207-aos呼叫格式.md)「aos安裝佈局（$AOS_HOME）v0.1.0」）、下面純 JSON。12-07 照 [aos 呼叫格式](../user-advice/20261207-aos呼叫格式.md) 改過：入口拿掉 `.aos/` 那一層、答案改走 stdout；現在依 v0.0.9）。
 
 obey（被 kernel 管的那隻願意配合到什麼程度）的條文收在 [obey.md](obey.md)（12-05）。
 

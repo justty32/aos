@@ -1,4 +1,4 @@
-#!/usr/bin/env -S ${AOS_HOME}/tool/schema-check
+#!/usr/bin/env -S ${AOS_HOME}/bin/schema-check
 {
   "$override": "../../iface-modules-1205/iface/agent-release",
   ".aos": { "name": "fsm-agent", "description": "draft (try-1205): agent-release plus fsm.json (read: the table it walks, {start, states: {NAME: {exec, next}}}, the proto8 aos-fsm shape). Each exec other than wait is something aos-call can run: the conversation (JSON list) in on stdin, the new one (or nothing) out on stdout, the exit code picks next. Which state it is in: ctl state (content not measured)." },

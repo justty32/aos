@@ -135,7 +135,7 @@ root kernel   ~/.aos/scratch/try-1205/root              py/aos-kernel（從殼�
 
 ## 執行介面檔量的結果
 
-使用者 12-05 傍晚「1.好。」＝iface-modules-1205 的 DLC 三塊都上。`tests/run.sh` 第 1 節直接執行介面檔：`介面檔 物件`，0 合、1 不合（12-05 晚起介面是可執行檔，使用者第 73～75 段；介面名字指 `../iface-modules-1205/iface/`，輸出裡寫成 `M/`）。自己量一次（12-06 起）：另開一個殼 `export AOS_HOME=~/repo/aos/proto9/home`（proto9 自己的固定 home，`tool` 連到 `py/`；`aos-directive` 靠 `PATH` 上 proto8 那支），再打 `../iface-modules-1205/iface/agent-release <bob 那格>`；也可以經通用檢查程式 `$AOS_HOME/tool/iface-check 介面 物件`，介面是資料夾也行（例 `../iface-dir-1206/iface/kernel-demo <普通 kernel 那格>`），`$AOS_HOME/tool/iface-ls 介面` 列出一個介面會被怎麼讀、不執行任何東西。教學頁 `proto9/docs/pages/try-1205/try.html` 有照抄版。
+使用者 12-05 傍晚「1.好。」＝iface-modules-1205 的 DLC 三塊都上。`tests/run.sh` 第 1 節直接執行介面檔：`介面檔 物件`，0 合、1 不合（12-05 晚起介面是可執行檔，使用者第 73～75 段；介面名字指 `../iface-modules-1205/iface/`，輸出裡寫成 `M/`）。自己量一次（12-06 起）：另開一個殼 `export AOS_HOME=~/repo/aos/proto9/home`（proto9 自己的固定 home，`bin` 連到 `py/`〔12-07 下午前是 `tool`〕；`aos-directive` 靠 `PATH` 上 proto8 那支），再打 `../iface-modules-1205/iface/agent-release <bob 那格>`；也可以經通用檢查程式 `$AOS_HOME/bin/iface-check 介面 物件`，介面是資料夾也行（例 `../iface-dir-1206/iface/kernel-demo <普通 kernel 那格>`），`$AOS_HOME/bin/iface-ls 介面` 列出一個介面會被怎麼讀、不執行任何東西。教學頁 `proto9/docs/pages/try-1205/try.html` 有照抄版。
 
 | 物件 | 介面 | 結果 |
 |---|---|---|

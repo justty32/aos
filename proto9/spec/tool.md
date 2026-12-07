@@ -116,6 +116,7 @@ tools/                 （例：原始碼夾 S/agent/tools/，或任何地方；
 | 6 | 給模型看、叫工具 | `py/tool-ls`（印 JSON 陣列）、`py/tool-call`（驗參數再 `exec aos-call TOOLS/NAME ARGS`，不合退 127／2） | agent 自己做：`tools ls`／`get`，呼叫 llm 時 stdin 的 `tools` 就是各支 tooldef；驗不過把錯誤當結果回給模型 | agent v0.1.3、v0.1.4（定） |
 | 7 | 結果 | 退 0 給輸出；非 0 給 `error: NAME exited CODE: …` | stdout 是結果、返回碼 0 成功、非 0 失敗；走 `.sock`、`.in`／`.out` 時返回碼由收尾帶回，沒收尾算失敗 | tooldef 第 2 條（定，agent 第 84～86 段後依呼叫格式 v0.0.9；原本 `.sock` 看第一行 `error:` 是【擬・12-07】，退場） |
 | 8 | 放哪個夾的介面 | `$AOS_HOME/iface/`（`tool`、`tools`、`tools-cases`） | 沒有對應的介面檔；tooldef 是呼叫格式上的約定，由 `tools add` 驗 | 照上面幾列推 |
+| 9 | 出廠的工具放哪 | 沒定（示範工具在 `proto9/py/alice/tools/`；12-06 說的 `$AOS_HOME/tool/` 放的是 schema-check 這類標準實作） | 出廠工具包放 `$AOS_HOME/tool/<包>/<工具>/`，每支合 tooldef；schema-check、iface-check 這類檢查器改放 `$AOS_HOME/bin/`；proto8 的 packs 名字退場 | 「aos安裝佈局（$AOS_HOME）v0.1.0」（定，agent 第 112、113 段；版號與名字 AI 取的），在 [aos 呼叫格式](../user-advice/20261207-aos呼叫格式.md) |
 
 ## 7. 跟這份不一致的程式（只列，還沒改）
 

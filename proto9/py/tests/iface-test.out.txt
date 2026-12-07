@@ -292,29 +292,29 @@ $ iface-test ../experiments/iface-dir-1206/iface/agent-src-demo tests/iface-test
   PASS  bad/tools-file: does not fit, reason found
   iface-test: all as wanted: 7 cases (2 ok, 5 bad): 7 pass, 0 fail, 0 cannot tell
   -> 0
-  ok: iface-check was taken from $AOS_HOME/tool
+  ok: iface-check was taken from $AOS_HOME/bin
 $ iface-test ../experiments/iface-dir-1206/iface/agent-src-demo tests/iface-test-demo/agent-src
   ERROR ok/full: cannot tell: a checker gave no answer (exit 127)
           ok/full: does not fit ../experiments/iface-dir-1206/iface/agent-src-demo/.iface (exit 127)
-          /usr/bin/env: '/tool/schema-check': No such file or directory
+          /usr/bin/env: '/bin/schema-check': No such file or directory
   ERROR ok/prompts-file: cannot tell: a checker gave no answer (exit 127)
           ok/prompts-file: does not fit ../experiments/iface-dir-1206/iface/agent-src-demo/.iface (exit 127)
-          /usr/bin/env: '/tool/schema-check': No such file or directory
+          /usr/bin/env: '/bin/schema-check': No such file or directory
   ERROR bad/exec-not-x: cannot tell: a checker gave no answer (exit 127)
           bad/exec-not-x: does not fit ../experiments/iface-dir-1206/iface/agent-src-demo/.iface (exit 127)
-          /usr/bin/env: '/tool/schema-check': No such file or directory
+          /usr/bin/env: '/bin/schema-check': No such file or directory
   ERROR bad/llm-not-x: cannot tell: a checker gave no answer (exit 127)
           bad/llm-not-x: does not fit ../experiments/iface-dir-1206/iface/agent-src-demo/.iface (exit 127)
-          /usr/bin/env: '/tool/schema-check': No such file or directory
+          /usr/bin/env: '/bin/schema-check': No such file or directory
   ERROR bad/no-exec: cannot tell: a checker gave no answer (exit 127)
           bad/no-exec: does not fit ../experiments/iface-dir-1206/iface/agent-src-demo/.iface (exit 127)
-          /usr/bin/env: '/tool/schema-check': No such file or directory
+          /usr/bin/env: '/bin/schema-check': No such file or directory
   ERROR bad/no-llm: cannot tell: a checker gave no answer (exit 127)
           bad/no-llm: does not fit ../experiments/iface-dir-1206/iface/agent-src-demo/.iface (exit 127)
-          /usr/bin/env: '/tool/schema-check': No such file or directory
+          /usr/bin/env: '/bin/schema-check': No such file or directory
   ERROR bad/tools-file: cannot tell: a checker gave no answer (exit 127)
           bad/tools-file: does not fit ../experiments/iface-dir-1206/iface/agent-src-demo/.iface (exit 127)
-          /usr/bin/env: '/tool/schema-check': No such file or directory
+          /usr/bin/env: '/bin/schema-check': No such file or directory
   iface-test: warning: no ok case fits: A may be broken (does it reject everything, or can it not run?)
   iface-test: NOT as wanted: 7 cases (2 ok, 5 bad): 0 pass, 0 fail, 7 cannot tell
   -> 1

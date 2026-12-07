@@ -229,6 +229,7 @@ rm i/Mb/.aosm; mkfifo i/Mb/.aosm; t 0 i/Mb o/D                     # a FIFO .aos
 mkdir -p i/Mc; printf 'oops' > i/Mc/.aosm; logger i/Mc/.iface 'test -d "$1"'; t 0 i/Mc o/D; t 1 i/Mc o/F  # with an entry
 mkdir -p i/Md/sub; printf '{' > i/Md/sub/.aosm; logger i/Md/sub/.iface; t 0 i/Md o/D   # a subfolder with an entry
 t 0 --run=no i/Mb o/D
+yes_ "iface-check's own warnings are on stdout, after the answer (12-07 pm): .aosm bad, --run=no skip, x but not a program" "[ \"\$('$IC' i/Mb o/D 2>/dev/null | sed -n '1p;2s/: .*//p' | tr '\\n' ' ')\" = 'ok iface-check ' ] && '$IC' --run=no i/Kc o/D 2>/dev/null | sed -n 2p | grep -q 'iface-check: warning: .*--run=no' && [ -z \"\$('$IC' i/Lr3 o/D 2>&1 >/dev/null)\" ] && '$IC' i/Lr3 o/D 2>/dev/null | sed -n 2p | grep -q 'iface-check: warning: '"
 echo "## escape (2026-12-06 evening): .aosm plus i is an ordinary node for TARGET/.aosm -- .aosmi"
 mkdir -p o/Y/sub o/Yd/.aosm o/Yd/sub; : > o/Y/.aosm; : > o/Y/sub/g; mkdir -p o/Yl2; ln -s /nonexistent-$$ o/Yl2/.aosm
 mkdir -p i/Ye; : > i/Ye/.aosmi                                       # an empty text .aosmi: TARGET/.aosm, a file

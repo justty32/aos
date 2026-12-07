@@ -8,7 +8,7 @@ PY=$PWD; SC=$PY/schema-check
 mkdir -p "$HOME/.aos/scratch/iface-exec-1205"
 W=$(mktemp -d "$HOME/.aos/scratch/iface-exec-1205/sc-XXXXXX") || exit 2
 trap 'chmod -R u+rwX "$W" 2>/dev/null; rm -rf "$W"' EXIT
-. tests/aos-home.sh "$W/home" || exit 2                     # a scratch AOS_HOME: tool/schema-check, bin/aos-directive
+. tests/aos-home.sh "$W/home" || exit 2                     # a scratch AOS_HOME: bin/schema-check, bin/aos-directive
 mkdir -p "$W/nojs"; echo 'raise ImportError("hidden: the builtin run")' > "$W/nojs/jsonschema.py"   # python3 -s does not hide a system-wide jsonschema
 NOJS=(env PYTHONPATH="$W/nojs" python3 -s)                    # the builtin checker's runs
 ok=0; no=0
@@ -32,7 +32,7 @@ python3 -c 'import jsonschema' 2>/dev/null && echo "(jsonschema: yes)" || echo "
 
 # interfaces: written like aos's own, "#!" line then JSON
 I=$W/iface; O=$W/obj; mkdir -p "$I" "$O"
-HB='#!/usr/bin/env -S ${AOS_HOME}/tool/schema-check'
+HB='#!/usr/bin/env -S ${AOS_HOME}/bin/schema-check'
 mk() { { echo "$HB"; cat; } > "$I/$1"; chmod 755 "$I/$1"; }   # mk <name> < JSON
 mk proc <<'E'
 {".aos": {"name": "proc", "mode": "daaaaaaaaa", "all_required": true}, "properties": {".aos": {"properties": {"proc": {}}}}}

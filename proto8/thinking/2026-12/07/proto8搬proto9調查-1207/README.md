@@ -1,4 +1,4 @@
-這夾是「proto8 整套搬到 proto9，在 12-07 這套介面上還要設計哪些介面」的調查：結論、12 個要設計的介面、建議順序、7 題拍板題、各階段檔。全部是推薦與草稿，沒有一條已定。
+這夾是「proto8 整套搬到 proto9，在 12-07 這套介面上還要設計哪些介面」的調查：結論、12 個要設計的介面、建議順序、7 題拍板題、各階段檔。當初全部是推薦與草稿；7 題使用者 12-07 下午（agent 第 103～115 段）都拍板了，選擇記在各題底下，寫進條文的在 `proto9/user-advice/20261207-aos呼叫格式.md`（呼叫格式 v0.0.10、kernel v0.1.3～v0.1.5、proc v0.1.2、agent 原始碼 v0.1.4、執行中的本體 v0.1.8～v0.1.11、「aos安裝佈局（$AOS_HOME）v0.1.0」）。
 
 # proto8 搬 proto9：還要設計哪些介面（12-07）
 
@@ -69,24 +69,28 @@
 - 乙：第 2 步之後先做 eca（要 tmux 和真的 Claude Code），工具與 subagent 往後。
 - 丙：兩條同時開兩條線。
 - **推薦甲**：eca 也得先有工作夾、`tools call`、停了再起，先做這三樣，eca 就不用回頭改。代價是能離開 proto8 的日子比乙晚。
+- **使用者選甲**（agent 第 103 段：「之後實作出來後，也要去檢查一下，是否都有被子領域包好...這得納入規範。搬移這塊，第一題用甲。」）：先搬 API 模型那條（第 1～4 步），eca 第 5 步。前半句「包好」第 104 段選甲，成了呼叫格式 v0.0.10 第 9 條與 `layout-check`。
 
 **第 2 題：停掉的 proc，本體與對話留不留**
 - 甲：停了就沒了，從名單拿掉（原型現況）。要接著做，就自己先把 history 存出來，再起一隻新的、用 `history append` 塞回去。
 - 乙：停了之後，名單那一列和本體都留著。`kernel start <id>` 用原本體再起，agent 接著原來的 history 與設定。
 - 丙：不加 `start`。本體留著，由 `kernel exec` 加一個旗標指定「用這個舊本體起」。
 - **推薦乙**：proto8 的 sleep／wake、重開機接續都靠它；選甲的話，agent 自己改過的工具與 hook 一停就沒了。代價是 agent 和 kernel 都要開始存檔，原型現在兩邊都只放在記憶體。
+- **使用者選乙**（agent 第 105 段）：`X/kernel/procs/<id>` 與裡面的留著，`ls -l` 標 running／stopped／sleeping，`kernel start <id>` 用原本體再起，agent 接原 history 與設定，停掉的用 `rm --kill` 刪本體 → kernel v0.1.4、執行中的本體 v0.1.9。第 109 段甲另把 proto8 三對各歸各層：pause／resume、stop 歸 proc（proc v0.1.2），start、sleep／wake 歸 kernel（kernel 停時跑著的記 sleeping、再起自動叫醒，也可手動），kill 後記 stopped（AI 定）。
 
 **第 3 題：subagent 去叫哪個 kernel**
 - 甲：kernel 起 proc 時多給一個 env（草稿名 `AOS_PROC_KERNEL`，避開 proto8 的 `AOS_KERNEL`）。會動到主檔 34～35；子 agent 跟自己同一層。
 - 乙：agent 本體也合 kernel 規範，子 agent 掛在自己底下（`X/kernel/procs/<id>`），自己停了就一起收。
 - 丙：規範不定，工具自己想辦法。
 - **推薦乙**：父子關係看得到，下屬也不用知道老闆的 kernel 在哪。這就是你 12-06 晚說的「agent當kernel管理agent」（`proto8/thinking/2026-12/06/四合一agent-1206.md` 第 9 行）。代價是要照 kernel 切法條開三種切法，而且照 12-07 規範還沒人試過。
+- **使用者甲乙都要**（agent 第 106～108 段：「甲乙都要。乙這種開新版規範」「然後直接用AOS_KERNEL就好」「不用避開proto8。我們就是要來取代proto8的」）：kernel exec 多給 env `AOS_KERNEL`（kernel v0.1.5）；agent 本體也合 kernel 規範、子 agent 掛在自己的 `kernel/procs/<id>`、它起的拿到的 `AOS_KERNEL` 就是它自己（執行中的本體 v0.1.10）；agent 停時它起的一起停（AI 推）。
 
 **第 4 題：工作夾放哪一層**
 - 甲：放 agent 領域：`X agent ws`、`ws set`、`S/agent/ws`；叫工具時 cwd 就是工作夾。
 - 乙：放 kernel 領域：`kernel exec --cwd <絕對路徑>`。要改主檔 246 那句 AI 定的「cwd 就是本體夾」。
 - 丙：不設計，工具一律只收絕對路徑。
 - **推薦甲**：跟 llm、system 同一個模式（原始碼有預設、跑著能換），不碰 kernel。名字用 `ws` 還是 `cwd` 請你定。走 `.sock` 的工具，甲乙都管不到。
+- **使用者：`ws` 退場，改用 cwd**（agent 第 110 段：「感覺ws可以退場了，就直接設置cwd就好。反正有AOS_AGENT_SELF來取得agent自己的本體」）；cwd 由誰設選丙、兩個都要（第 111 段）：kernel `exec --cwd <絕對路徑>`（kernel v0.1.5）；第 112 段「cwd也可以納入proc介面」：proc v0.1.2 可選 `cwd`、`cwd set`，agent 沿用、原始碼預設 `S/agent/cwd`（原始碼 v0.1.4、執行中的本體 v0.1.11）。起來時 `--cwd` 優先、再來原始碼預設、再沒有才是本體夾（AI 定）。
 
 **第 5 題：出廠工具包與標準實作放哪**
 - 甲：工具包放 `$AOS_HOME/packs/<包>/<工具>/`；kernel、agent 這些標準實作放 `$AOS_HOME/tool/`。
@@ -96,18 +100,21 @@
   - 照你 12-06 說的「$AOS_HOME/tool/schema-check之類」（`proto9/spec/iface.md` 第 104 行）。
   - proto8 本來就叫 packs。
   - 乙的 `tools/` 跟現有的 `tool/` 只差一個字，`iface/tools` 又是另一個意思，很容易混。
+- **使用者重問後選甲**（agent 第 112 段：「我預期是$AOS_HOME就是一個有bin, lib, tool, src等等的東西，想想看，就是我們sudo apt安裝之後會長啥樣的」；第 113 段重問的甲）：`bin/`（人會打的指令，含檢查器）、`lib/`、`src/`（出廠原始碼，例如 `src/kernel`、`src/agent`）、`tool/`（出廠工具包 `tool/<包>/<工具>/`）、`iface/`、`doc/`；執行中的不放 `$AOS_HOME`（例如 `~/.aos/`）；packs 名字退場 → 「aos安裝佈局（$AOS_HOME）v0.1.0」；`$AOS_HOME/tool/schema-check` 改成 `$AOS_HOME/bin/schema-check`。上面原本的甲（packs、標準實作進 `tool/`）不用了。
 
 **第 6 題：使用者專區與 agent 之間的信**
 - 甲：專區做成一隻 proc，新開 `user` 領域（send／ls／show／answer／verify），答案用 `agent say` 送回去。agent 之間不另開領域，用 ask／say 加 `--from`。
 - 乙：另開 `mail` 領域，每隻 agent 一個信箱，有六種 status。最像 proto8。
 - 丙：先不設計，proto8 的 `aos-user` 照用。
 - **推薦甲，過渡期用丙**：agent 之間的要求與回答，ask／listen 已經對得上，再開信箱等於第二套投遞。人不是 agent，才需要一個放題目的地方。
+- **使用者：agent 之間的信選乙，另開 `mail` 領域；使用者專區先放著**（agent 第 114 段：「另開mail領域。使用者專區這塊我要回家想想，我覺得這會是一個新版規範，關於使用者如何喬裝打扮混入agent群中」）。第 115 段補：`mail` 是 agent 的子領域。只記定位，條文照第 7 步再設計；使用者專區過渡期 proto8 `aos-user` 照用。
 
 **第 7 題：計時放哪**
 - 甲：新開 `timer` 領域，一隻 proc 負責 `timer add／rm／ls`，到點就照呼叫格式叫一次。
 - 乙：不做，用系統的 cron。
 - 丙：做進 agent，加一個內建的定時事件。
 - **推薦甲**：agent 要能自己登記「十分鐘後叫我」，也要叫得到 agent 以外的東西。乙在沙箱裡多半用不了；丙會讓每隻 agent 都多一個計時器。
+- **使用者選甲**（agent 第 115 段：「mail領域和timer領域我覺得是agent的子領域。timer這塊...因為沒登記在kernel的proc，就算做自身的一部分，所以agent開這個proc跑timer，這個timer proc就和kernel無關，我覺得甲就好。」）：`timer` 是 agent 的子領域；agent 自己開一隻 timer proc，不登記在 kernel，算 agent 自身的一部分。只記定位，條文照第 6 步再設計。
 
 以後再問：llm kernel 現在要不要做。推薦的是「現在不做」，llm 直接打本機 proxy，也就是現況。做到第 9 步再問。
 

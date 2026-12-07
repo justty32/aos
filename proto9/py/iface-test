@@ -12,7 +12,7 @@ Every name in ok/ and bad/ is a case, hidden names too. Or FIXTURES is an execut
 FIXTURES DIR with DIR an empty temp folder, makes ok/ bad/ why/ in DIR (for what git cannot keep: empty
 folders, modes other than x, FIFOs), and DIR is removed after.
 
-iface-check is $AOS_HOME/tool/iface-check, else the one next to this file. Each case gets one line:
+iface-check is $AOS_HOME/bin/iface-check, else the one next to this file. Each case gets one line:
   PASS   as wanted
   FAIL   not as wanted: an ok case does not fit, a bad case fits, or a why line was not found
   ERROR  cannot tell: iface-check exited 2 or anything but 0/1 (a checker answered "error: ..."), or said a
@@ -41,12 +41,12 @@ class Wrong(Exception):
 
 
 def checker():
-    """$AOS_HOME/tool/iface-check, else iface-check next to this file (links followed)."""
+    """$AOS_HOME/bin/iface-check, else iface-check next to this file (links followed)."""
     home = os.environ.get("AOS_HOME")
-    for p in ([os.path.join(home, "tool", "iface-check")] if home else []) + \
+    for p in ([os.path.join(home, "bin", "iface-check")] if home else []) + \
              [os.path.join(os.path.dirname(os.path.realpath(__file__)), "iface-check")]:
         if os.path.isfile(p) and os.access(p, os.X_OK): return p
-    raise Wrong("no iface-check: not in $AOS_HOME/tool, not next to %s" % os.path.realpath(__file__))
+    raise Wrong("no iface-check: not in $AOS_HOME/bin, not next to %s" % os.path.realpath(__file__))
 
 
 def load(root):

@@ -520,6 +520,7 @@ $ iface-check --run=no i/Mb o/D
   ok
   iface-check: warning: i/Mb/.aosm: not a regular file; a .aosm is only read and listed, nothing changes
   -> 0
+  ok: iface-check's own warnings are on stdout, after the answer (12-07 pm): .aosm bad, --run=no skip, x but not a program
 ## escape (2026-12-06 evening): .aosm plus i is an ordinary node for TARGET/.aosm -- .aosmi
 $ iface-check i/Ye o/Y
   ok
@@ -731,4 +732,4 @@ $ iface-check --run=maybe i/isdir o/D
   error: iface-check: unknown flag --run=maybe (usage: iface-check [--run=no] [--wait=SECONDS] [--with=PROGRAM] A TARGET)
   -> 2
 
-231 as wanted, 0 not
+232 as wanted, 0 not

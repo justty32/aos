@@ -9,7 +9,7 @@ mkdir -p "$HOME/.aos/scratch/base-fixture-1206"
 W=$(mktemp -d "$HOME/.aos/scratch/base-fixture-1206/it-XXXXXX") || exit 2
 trap 'chmod -R u+rwX "$W" 2>/dev/null; rm -rf "$W"' EXIT
 export TMPDIR=$W/tmp; mkdir -p "$TMPDIR"                     # fixture scripts' temp folders go here; must be left empty
-. tests/aos-home.sh "$W/home" || exit 2                      # a scratch AOS_HOME: tool -> proto9/py, so #! lines find schema-check
+. tests/aos-home.sh "$W/home" || exit 2                      # a scratch AOS_HOME: bin/schema-check, so #! lines find it
 ok=0; no=0
 show() { sed "s|$W/||g; s|$PY/||g; /^ *\^\{1,\}\$/d"; }   # caret lines: only some pythons print them
 t() {  # t <wanted exit> <args to iface-test...>
@@ -64,10 +64,10 @@ t 2; t 2 $D/note; t 2 --frob $D/note $D/cases; t 2 --wait=0 $D/note $D/cases; t 
 
 echo; echo "# a real interface: iface-dir-1206's agent-src-demo (read in place) with the fixtures in $D/agent-src"
 t 0 $REAL $D/agent-src
-mkdir -p "$W/home2/tool"; printf '#!/bin/sh\n: > "%s"\nexec "%s" "$@"\n' "$W/used" "$PY/iface-check" > "$W/home2/tool/iface-check"
-chmod 755 "$W/home2/tool/iface-check"; ln -s "$PY/schema-check" "$W/home2/tool/schema-check"
+mkdir -p "$W/home2/bin"; printf '#!/bin/sh\n: > "%s"\nexec "%s" "$@"\n' "$W/used" "$PY/iface-check" > "$W/home2/bin/iface-check"
+chmod 755 "$W/home2/bin/iface-check"; ln -s "$PY/schema-check" "$W/home2/bin/schema-check"
 AOS_HOME=$W/home2 t 0 $REAL $D/agent-src
-yes_ "iface-check was taken from \$AOS_HOME/tool" '[ -e "$W/used" ]'
+yes_ "iface-check was taken from \$AOS_HOME/bin" '[ -e "$W/used" ]'
 (unset AOS_HOME; t 1 $REAL $D/agent-src; echo "$ok $no" > "$W/count")   # no AOS_HOME: iface-check next to iface-test; schema-check is not found
 read ok no < "$W/count"
 

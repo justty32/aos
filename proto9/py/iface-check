@@ -24,15 +24,16 @@ code disagree, stdout wins.
      (an executable file, or a subfolder with an entry) is not held to the same kind: TARGET must have the name,
      the checker judges the rest (12-07, agent 75th para.); a subfolder with an entry runs only its entry, its
      insides are not compared. A description leaf counts as fitting, silently; a node no rule applies to counts
-     as fitting with a stderr warning.
+     as fitting with a warning.
   In every interface folder: .aosm is read first, as a JSON object ("description": a string; other keys kept); it
-  changes no answer, a bad one is a stderr warning. .aosm is not layout, never run.
+  changes no answer, a bad one is a warning. .aosm is not layout, never run.
   Escape: .aosmi is an ordinary node for TARGET/.aosm; one more i, one more level (.aosmii is TARGET/.aosmi).
 Output (spec 6.2): fits: stdout "ok", exit 0; does not fit: "path: reason" lines on stdout (a checker's own stdout
       follows the line about it, as it is), exit 1; cannot tell, A written wrong, or bad usage: stdout line 1
-      "error: reason", exit 2. Warnings and the checkers' stderr go to stderr, after the answer (so line 1 stays
-      the answer even when stderr is merged into stdout).
-  --run=no        run nothing, write nothing: compare layouts only. Nodes that need running are skipped (stderr
+      "error: reason", exit 2. Our own warnings ("iface-check: warning: ...") go on stdout after the answer
+      (lines after line 1 do not change the answer, spec 3.2); the checkers' own stderr goes to our stderr,
+      written after stdout (so line 1 stays the answer even when stderr is merged into stdout).
+  --run=no        run nothing, write nothing: compare layouts only. Nodes that need running are skipped (a
                   warning) and count as fitting; if A itself needs running, 2.
   --wait=SECONDS  limit for each checker run and each rule 3 answer (default 5); a checker past it is killed and
                   counts as "does not fit"; a rule 3 answer past it is 2.
@@ -52,12 +53,13 @@ class Opts:
 
 
 class Out:
-    """Held back until the answer is known: stdout lines (reasons), stderr bytes (warnings, checkers' stderr)."""
-    lines, err = [], []
+    """Held back until the answer is known: stdout lines (reasons), our warnings (stdout, after the answer),
+    stderr bytes (the checkers' stderr)."""
+    lines, warns, err = [], [], []
 
 
 def out(line): Out.lines.append(line)
-def warn(msg): Out.err.append(("%s: warning: %s\n" % (PROG, msg)).encode())
+def warn(msg): Out.warns.append("%s: warning: %s" % (PROG, msg))
 
 
 # ---- running a checker ----------------------------------------------------------------------------------------
@@ -263,7 +265,7 @@ def main(argv):
     except Broken as e: r = CANT; Out.lines.insert(0, "error: %s" % e)
     except KeyboardInterrupt: return 130
     if r == FIT: Out.lines = ["ok"]
-    sys.stdout.write("".join(line + "\n" for line in Out.lines)); sys.stdout.flush()
+    sys.stdout.write("".join(line + "\n" for line in Out.lines + Out.warns)); sys.stdout.flush()
     sys.stderr.buffer.write(b"".join(Out.err)); sys.stderr.flush()
     return r
 

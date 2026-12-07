@@ -192,7 +192,7 @@ $ iface/proc-demo-nox obj/P
   ./run.sh: line 25: iface/proc-demo-nox: Permission denied
   -> 126
 $ env -u AOS_HOME iface/proc-demo obj/P
-  /usr/bin/env: ‘/tool/schema-check’: No such file or directory
+  /usr/bin/env: ‘/bin/schema-check’: No such file or directory
   -> 127
 $ aos-call iface/kernel-demo obj/K
   ok

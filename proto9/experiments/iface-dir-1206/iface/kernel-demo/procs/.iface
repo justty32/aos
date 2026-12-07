@@ -1,2 +1,2 @@
-#!/usr/bin/env -S ${AOS_HOME}/tool/schema-check
+#!/usr/bin/env -S ${AOS_HOME}/bin/schema-check
 {".aos": {"description": "rule 4 entry: TARGET/procs is a folder and every member but .aos fits proc-demo (names are not fixed, so a layout cannot say it).", "mode": "daaaaaaaaa"}, "patternProperties": {"^\\.aos$": true}, "additionalProperties": {"$ref": "../../../../iface-modules-1205/iface/proc-demo"}}

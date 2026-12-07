@@ -13,9 +13,9 @@ aos 介面規範：使用者 12-06 親手寫（中午改版）的 aos介面通�
 - 「【擬】・出處」：還沒定。出處是 fable 12-06 報告（寫「fable 12-06」）、盤點（[介面改可執行檔-盤點-1205](../../proto8/thinking/2026-12/05/介面改可執行檔-盤點-1205.md)）、原型、小擬（[open.md](../experiments/iface-spec-1205/open.md)），或「本稿」（這份自己推的）。
 - 「【擬・12-07】」：12-07 照呼叫格式改這份時，新規範沒說、這次自己擬的；一覽在 §0，之後一題一題問使用者。
 
-**實作現況**：規則 1～5 由 [`proto9/py/iface-check`](../py/iface-check) 實作（§6），12-07 晚已跟上 12-07 的改動（入口 `.iface`／`.exec`、答案讀 stdout），12-07 下午總題目頁第 7～12 題（agent 第 92～97 段）也照改了；還不一致的列在 §13。§1.1 實作規劃裡「純文字葉子只是描述」「先讀 `A/.aosm`、它是 json」「`$AOS_HOME/tool/`」三件已照使用者 12-06 下午的裁定做了最小版（§4.2、§4.6、§7 第 2 條），12-06 晚裁的「加 i 的跳脫名字」也做了（§4.7），列出一棵介面樹會被怎麼讀的是 [`proto9/py/iface-ls`](../py/iface-ls)（§6.1）；基礎規範的「mapping」、方式 1 的 lib 沒有實作；`schema-check` 與 12 塊介面檔照舊是規則 1、2 那條路（schema-check 合時印 `ok`、返回碼 0，§11）。
+**實作現況**：規則 1～5 由 [`proto9/py/iface-check`](../py/iface-check) 實作（§6），12-07 晚已跟上 12-07 的改動（入口 `.iface`／`.exec`、答案讀 stdout），12-07 下午總題目頁第 7～12 題（agent 第 92～97 段）也照改了；還不一致的列在 §13。§1.1 實作規劃裡「純文字葉子只是描述」「先讀 `A/.aosm`、它是 json」「`$AOS_HOME/tool/`」三件已照使用者 12-06 下午的裁定做了最小版（§4.2、§4.6、§7 第 2 條；最後一件 12-07 下午 agent 第 113 段改成 `$AOS_HOME/bin/`，`$AOS_HOME` 照 apt 佈局），12-06 晚裁的「加 i 的跳脫名字」也做了（§4.7），列出一棵介面樹會被怎麼讀的是 [`proto9/py/iface-ls`](../py/iface-ls)（§6.1）；基礎規範的「mapping」、方式 1 的 lib 沒有實作；`schema-check` 與 12 塊介面檔照舊是規則 1、2 那條路（schema-check 合時印 `ok`、返回碼 0，§11）。
 
-**例子不是正式介面**：條文裡的 `kernel-a01`、`kernel-a02`、`procs-a01`、`proc-a01`、`agent-a01` 這五個只是規範的例子；kernel、proc、agent 正式要什麼看 [iface-modules-1205](../experiments/iface-modules-1205/README.md)（例如 proc 的是 `proc-demo` 那幾塊）。（定・12-05 第 67 段）12-07 起 kernel、proc、agent 的正式規範改寫在 [aos 呼叫格式](../user-advice/20261207-aos呼叫格式.md) 那份裡（kernel v0.1.0～0.1.2、proc v0.1.0、agent、tooldef），走呼叫，不再是拿介面夾去量；iface-modules-1205 那幾塊是 12-05 的舊樣子。
+**例子不是正式介面**：條文裡的 `kernel-a01`、`kernel-a02`、`procs-a01`、`proc-a01`、`agent-a01` 這五個只是規範的例子；kernel、proc、agent 正式要什麼看 [iface-modules-1205](../experiments/iface-modules-1205/README.md)（例如 proc 的是 `proc-demo` 那幾塊）。（定・12-05 第 67 段）12-07 起 kernel、proc、agent 的正式規範改寫在 [aos 呼叫格式](../user-advice/20261207-aos呼叫格式.md) 那份裡（kernel v0.1.0～0.1.5、proc v0.1.0～0.1.2、agent、tooldef，以及「aos安裝佈局（$AOS_HOME）v0.1.0」），走呼叫，不再是拿介面夾去量；iface-modules-1205 那幾塊是 12-05 的舊樣子。
 
 ## 0. 12-07 照呼叫格式改了什麼
 
@@ -49,7 +49,7 @@ aos 介面規範：使用者 12-06 親手寫（中午改版）的 aos介面通�
 
 1. **（已定・agent 第 71 段選甲）** 答案的寫法：stdout 第一行 `ok`＝符合；`error: <英文>`＝判不了或介面寫錯；其他＝不合（一行一個原因）；第一行之後的行不影響答案（已定・agent 第 93 段）；stdout 空時看返回碼（0 合、2 判不了、其他非 0 不合；2 那半已定・agent 第 95 段，原本「非 0 不合」），自己執行、交給對方執行都一樣（照 agent 第 84～86 段的呼叫格式 v0.0.9 第 6 條改；原本「交給對方執行的算不合」）。（§3 第 2 條）
 2. 自己執行時返回碼照舊：0 合、1 不合、2 判不了；跟 stdout 對不上時聽 stdout。（§3 第 2 條；stdout 空時的 0／2／其他已定・agent 第 95 段，併進第 1 條）
-3. 檢查程式別往 stderr 印（預設混進 stdout，會被讀成不合）；提醒要印就寫在 stdout 答案之後（已定・agent 第 93 段，schema-check 這樣做）；`iface-check` 自己執行時把 stderr 分開、原樣露出（自行支援）。（§4.1 第 2 條、§6）
+3. 檢查程式別往 stderr 印（預設混進 stdout，會被讀成不合）；提醒要印就寫在 stdout 答案之後（已定・agent 第 93 段，schema-check 這樣做；`iface-check` 自己的提醒 12-07 下午也照改，§6 第 9 條）；`iface-check` 自己執行時把 stderr 分開、原樣露出（自行支援）。（§4.1 第 2 條、§6）
 4. **（已定・agent 第 72 段選甲）** 入口：`.aos/.iface` 跟 `.aos/.exec` 一起拿掉；`A/.iface` 留著、仍先於 `A/.exec`。（§4.4 第 1 條）
 5. 資料夾的 `.sock`、`.in`／`.out` 與 sock 檔，先不當介面的入口；只認可執行檔。（§4.4 第 1 條、§4.3 第 6 條）
 6. 判斷時不照呼叫格式第 4 條往下找（target 是路徑、不是子指令）；A 是叫不動的普通檔時是規則 2 的描述，不是「印出內容」。（§2 第 7 條）
@@ -119,7 +119,7 @@ aos界面規範實作規劃v0.1：
 
 > 都按照推薦。A.description。D.如果資料夾內有.aosme，那就代表他必須有.aosm，其餘一些特殊的設定就放.aosm中。E.我們這套是用來徹底替代proto8的，所以可以用AOS_HOME。開始做吧
 
-照這句做了的：純文字葉子只是描述（§4.2，照報告的推薦）；`.aosm` 第一版一夾一份 JSON 物件、只解析與列出、「介紹」的鍵叫 `description`（§4.6）；`.aosme`＝target 那層必須有 `.aosm`（12-06 晚已由 `.aosmi` 取代，見下一段與 §4.7）；`$AOS_HOME/tool/`（§7 第 2 條）。還沒做的：`.aosm`、`.aos/.meta` 拿來給 `.iface`、`.exec` 做 mapping（基礎規範第 1 條）、「其餘一些特殊的設定」（§4.6 第 5 條）、方式 1 的 lib。（定・使用者 2026-12-06）
+照這句做了的：純文字葉子只是描述（§4.2，照報告的推薦）；`.aosm` 第一版一夾一份 JSON 物件、只解析與列出、「介紹」的鍵叫 `description`（§4.6）；`.aosme`＝target 那層必須有 `.aosm`（12-06 晚已由 `.aosmi` 取代，見下一段與 §4.7）；`$AOS_HOME/tool/`（§7 第 2 條；12-07 下午 agent 第 113 段改成 `$AOS_HOME/bin/`）。還沒做的：`.aosm`、`.aos/.meta` 拿來給 `.iface`、`.exec` 做 mapping（基礎規範第 1 條）、「其餘一些特殊的設定」（§4.6 第 5 條）、方式 1 的 lib。（定・使用者 2026-12-06）
 
 **12-06 傍晚到晚上：跳脫名字改成「加 i」。** 傍晚使用者提了 `.aosmi`、`.aos/.metai`（上面區塊倒數第二條），fable 評估可行、擺了五題（[aosmi-metai-可行性-1206](../../proto8/thinking/2026-12/06/aosmi-metai-可行性-1206.md) 第五節）；晚上他裁：
 
@@ -202,7 +202,7 @@ aos界面規範實作規劃v0.1：
    - 要用規則 2 判它，**由做判斷的人明講程式**：`iface-check --with=程式`；這時樹裡每一個能讀、不能執行的葉子都用這支程式跑 `<程式> <葉子> <target 那一點>`。可執行的葉子照舊是規則 1，`--with` 不碰它。（【擬】・同上；12-07 照現況留著：定・agent 第 76 段選乙，題單頁 A6；依格式自動配程式〔`.json` 用 JSON Schema、`.py` 用 py lint〕以後另出一版，第 77 段）
    - 「第一行 `#!` 的介面檔」被系統執行時（規則 1），系統做的事逐字就是 `<程式> <介面檔> <target>`：規則 1 的 `#!` 腳本等於系統替你做規則 2。`schema-check` 就是一支現成的規則 2 程式（§7）；拿掉 x 的介面檔要量就寫 `--with=schema-check`。（【擬】・fable 12-06；拿掉 x 那句照上一條改）
 3. **沒指定程式時，描述判不了**：它仍是合法介面。單獨拿它當 A、沒給 `--with`，`iface-check` 回 2，訊息說要給程式（第一行是 `#!` 的另外提醒「`chmod +x` 或 `--with`」），**不會默默照 `#!` 執行**；在規則 5 的樹裡碰到它，算過、不出聲（§4.5 第 6 條）。（合法 定・12-05 第 74 段第 3 題甲；A 本身回 2【擬】・fable 12-06 報告2 第二節乙「單獨拿沒 x 的檔當 A 而沒給 --with，照舊回 2」）
-   - 有 x 但系統說它不是程式（§4.1 第 3 條）：退到這條，跟沒 x 的描述一樣；只是在樹裡多印一行 stderr 提醒，因為有 x 多半是寫的人想讓它當檢查程式。（提醒那句【擬】・本稿，線 base-check-1206）
+   - 有 x 但系統說它不是程式（§4.1 第 3 條）：退到這條，跟沒 x 的描述一樣；只是在樹裡多印一行提醒（stdout、排在答案之後，§6 第 9 條），因為有 x 多半是寫的人想讓它當檢查程式。（提醒那句【擬】・本稿，線 base-check-1206；寫 stdout 12-07 下午改，原本 stderr）
    - 代價：寫了檢查腳本卻忘了 `chmod +x`，介面會悄悄變鬆、照樣算合。用 `iface-ls` 看得出哪些葉子只是描述（§6.1）。（【擬】・fable 12-06 報告2）
 4. 只算普通檔：FIFO、socket 就算有 r 也讀不出固定內容，跳過規則 2 往下看規則 3。（【擬】・fable 12-06）
 
@@ -266,7 +266,7 @@ aos界面規範實作規劃v0.1：
 4. **A 裡的每個節點，本身就是它在 B 裡對應那個節點的介面**（跳脫名字對應的是剝掉一個 i 的那個名字，§4.7）：可執行的葉子，呼叫 `A/x B/x`；能讀不能執行的葉子是描述，算過（給了 `--with` 才跑規則 2，§4.2 第 2 條）；只能寫的葉子，寫進去；帶入口的子資料夾（入口是它的 `.iface`、`.exec` 之一，照 §4.4 第 1 條的順序；12-07 前還有 `.aos/.iface`、`.aos/.exec`），target 那邊要有這個名字（照 v0.1「A有的B也必須有」；定・agent 第 94 段），是不是資料夾交給入口判（第 2 條的例外），然後只跑它的入口、不再往裡走（§4.4 第 3 條）；沒入口的子資料夾，照這條繼續往下比。（【擬】・fable 12-06；帶入口那格 定・使用者 12-06）
 5. **介面夾裡的可執行檔一定會被執行**（只能寫的 FIFO、裝置檔也會被寫入）。所以介面夾要專門寫，不能隨手拿一個真的 kernel 夾當介面：它的 `exec` 會被當成檢查程式跑，也就是真的起東西。怕的人用 `iface-check --run=no`，只比佈局（§6）。（【擬】・fable 12-06）
 6. **描述葉子（能讀、不能執行、沒給 `--with`）：佈局那一關已經比過，沒有更多要求，算過、不出聲。** 第一行是 `#!` 也一樣不執行（§4.2 第 2 條）。（不出聲【擬】・fable 12-06 報告2 第二節乙；依據 §1.1「就只是普通的描述」）
-   - 節點沒有任何一條規則用得上（沒有 r、w、x，或是 socket）：同樣算過，`iface-check` 在 stderr 印一行提醒。（【擬】・fable 12-06，依據頂層總原則「規範沒寫的，就是允許」、12-05 第 55 段「空的跟{}都是相同意思」）
+   - 節點沒有任何一條規則用得上（沒有 r、w、x，或是 socket）：同樣算過，`iface-check` 印一行提醒（stdout、排在答案之後，§6 第 9 條；12-07 下午前在 stderr）。（【擬】・fable 12-06，依據頂層總原則「規範沒寫的，就是允許」、12-05 第 55 段「空的跟{}都是相同意思」）
 7. 邊緣狀況（【擬】・fable 12-06）：
    - A 是空資料夾、沒入口：任何資料夾都合；B 是檔就不合。
    - target 不存在：規則 1～4 照樣把路徑交出去，由檢查程式決定（「不該存在」因此也寫得出來）；規則 5 是不合。schema-check 對不存在的物件答不合（`物件: missing`，§11 第 2 條），所以同一個要求寫成資料夾或寫成介面檔，答案一樣。（schema-check 那句 定・agent 第 92 段）
@@ -288,7 +288,7 @@ aos界面規範實作規劃v0.1：
 2. **它不改變任何判斷結果。** 程式只解析與列出：`iface-check` 不因它的內容改變答案、不改變找到哪個入口；`iface-ls` 把 `description` 與其他鍵印出來（§6.1）。（定・使用者 2026-12-06）
    - **進資料夾先讀 `.aosm`，再走規則 4、5**（§5 第 3 條的順序）。A 自己、規則 5 走到的每個子資料夾、帶入口的子資料夾，都先讀它的 `.aosm`。（順序 定・使用者 12-06；每一層都讀【擬】・線 base-check-1206）
    - `.aosm` 照舊不算佈局要求（§4.5 第 3 條）。
-3. **`.aosm` 在、但不是一份好的 JSON 物件**（不是普通檔、讀不到、超過 1 MiB、不是 UTF-8、不是 JSON、不是物件、`description` 不是字串）：**`iface-check` 在 stderr 印一行提醒，答案照舊；`iface-ls` 那一行標 `AOSM-BAD`。** 不算介面寫錯、不回 2。理由：使用者說程式「只解析、列出」，壞了就列出「壞了」，不拿它改變判斷。（【擬】・線 base-check-1206）
+3. **`.aosm` 在、但不是一份好的 JSON 物件**（不是普通檔、讀不到、超過 1 MiB、不是 UTF-8、不是 JSON、不是物件、`description` 不是字串）：**`iface-check` 印一行提醒（stdout、排在答案之後，§6 第 9 條；12-07 下午前在 stderr），答案照舊；`iface-ls` 那一行標 `AOSM-BAD`。** 不算介面寫錯、不回 2。理由：使用者說程式「只解析、列出」，壞了就列出「壞了」，不拿它改變判斷。（【擬】・線 base-check-1206）
    - 不是普通檔（資料夾、FIFO）不打開，所以不會卡住。
    - 報告2 第三節末提醒過：使用者手寫的 `.aosm` 可能先不是合法 JSON，等 AI 完善時才整理；這個讀法讓那種 `.aosm` 不會讓介面失效。
 4. **要說「target 要有 `.aosm`」或它長什麼樣，用 `.aosmi`**（§4.7）。12-06 下午定的 `.aosme` 12-06 晚拿掉，由 `.aosmi` 取代：空的 `.aosmi` 檔≈舊的 `.aosme`，差別是 target 的 `.aosm` 現在要是檔（照規則 5 檔對檔；舊 `.aosme` 檔或夾都算）。（定・使用者 2026-12-06 晚，題 2 甲）
@@ -343,13 +343,13 @@ aos界面規範實作規劃v0.1：
 2. **答案照 §3 第 2 條：合，stdout 第一行 `ok`；不合，一行一個原因；判不了或介面寫錯，stdout 第一行 `error: <英文說明>`。返回碼照舊：0 合、1 不合、2 判不了或介面寫錯。**（介面寫錯的例子見 §4.4 第 2 條〔入口在但不可執行，兩個位置都一樣〕、§4.5 第 7 條；判不了的例子見 §4.2 第 3 條、§4.3 第 5 條）（返回碼【擬】・fable 12-06；`ok`、`error:` 走 stdout【擬・12-07】，12-06 版合時什麼都不印、2 的原因印在 stderr）
 3. 不合的原因一行一個印在 stdout，格式沿用 schema-check 的 `路徑: 原因`（`/x/K/procs_ctl: missing`、`/x/K/procs: is a file, want a folder`）。程式的輸出全英文。
    - 檢查程式（樹裡的節點、入口）的 stdout 是它的答案，`iface-check` 照 §3 第 2 條讀；不合時它印的原因原樣接進 `iface-check` 的 stdout。檢查程式的 stderr，`iface-check` 分開接、原樣露在自己的 stderr（自己執行時自行支援，呼叫格式第 7 條），不算進答案。（【擬・12-07】；12-06 版是 stdout、stderr 都原樣露出、只看退出碼）
-4. **`--run=no`**：一律不執行、不寫入，只比佈局。要執行或寫入才判得了的節點跳過、在 stderr 印一行，當作過；A 本身就得執行或寫入才判得了（規則 1～4），回 2。（跳過與回 2 那兩句【擬】・本稿）
+4. **`--run=no`**：一律不執行、不寫入，只比佈局。要執行或寫入才判得了的節點跳過、印一行提醒（stdout、排在答案之後，§6 第 9 條；12-07 下午前在 stderr），當作過；A 本身就得執行或寫入才判得了（規則 1～4），回 2。（跳過與回 2 那兩句【擬】・本稿）
    - 有 x 的檔一律當成要執行：沒執行就分不出「有 x 但系統說它不是程式」（§4.1 第 3 條，該改看規則 2）的情形，所以不先猜，同樣跳過（樹裡）或回 2（A 本身）。（【擬】・實作 `iface-check`）
 5. **`--wait=秒`**：每一次執行檢查程式、每一次等規則 3 的答案，都有上限，預設 5 秒。執行的時間到就殺掉、算不合；規則 3 等不到答案回 2（§4.3 第 5 條）。（規則 3 預設 5 秒 定・使用者 12-06；其餘【擬】・fable 12-06，選項名與 5 秒照 12-05 第 40、51 段）
 6. **`--with=程式`**：規則 2 用的程式（§4.2 第 2 條）；給了，樹裡每個能讀、不能執行的葉子都用它跑。沒給，那些葉子只是描述。
 7. 入口程式自己又叫 `iface-check` 回頭量同一個介面：不擋，每一層都有 `--wait`，不會永遠卡住。
-8. 全程不經 sh；放 `proto9/py/iface-check`，跟 `schema-check` 一樣住在 `$AOS_HOME/tool/`（見 §7 第 2 條）。
-9. `.aosm` 壞了：stderr 一行提醒，答案不變（§4.6 第 3 條）。`iface-check` 自己的提醒（`.aosm` 壞了、`--run=no` 跳過、沒有規則用得上）現在印 stderr、等答案印完才印，所以第一行一定是答案；總題目頁第 8 題選甲之後，要改成跟 schema-check 一樣寫在 stdout 答案之後（AI 擬定「提醒」那條；**程式還沒改**，§13）。跳脫名字對到的 target 名字缺了或種類不對：跟別的節點一樣回 1，訊息寫 target 那邊的名字（`T/.aosm: missing`，§4.7）。
+8. 全程不經 sh；放 `proto9/py/iface-check`，跟 `schema-check` 一樣住在 `$AOS_HOME/bin/`（見 §7 第 2 條；12-07 下午前是 `$AOS_HOME/tool/`）。
+9. `.aosm` 壞了：一行提醒，答案不變（§4.6 第 3 條）。**`iface-check` 自己的提醒（`.aosm` 壞了、`--run=no` 跳過、沒有規則用得上、有 x 卻不是程式）跟 schema-check 一樣寫 stdout、排在答案之後**（一行一個，`iface-check: warning: …`；第一行之後不影響答案，§3 第 2 條），所以第一行一定是答案；檢查程式自己的 stderr 照第 3 條分開露在 stderr、等 stdout 印完才印。（總題目頁第 8 題選甲之後 AI 擬定「提醒」那條；程式 12-07 下午照改，原本這些提醒印 stderr）跳脫名字對到的 target 名字缺了或種類不對：跟別的節點一樣回 1，訊息寫 target 那邊的名字（`T/.aosm: missing`，§4.7）。
 
 ### 6.1 `iface-ls`：列出一棵介面樹會被怎麼讀
 
@@ -365,7 +365,7 @@ aos界面規範實作規劃v0.1：
 
 要知道一份介面寫得對不對，得有一批該合與該不合的例子；`iface-test` 就是把這批例子一次跑完。（要有【擬】・線 base-fixture-1206）
 
-1. **用法：`iface-test [--one-sided] [--show] [--run=no] [--wait=秒] [--with=程式] 介面A 夾具`**。程式在 [`proto9/py/iface-test`](../py/iface-test)，測試 `proto9/py/tests/iface-test.sh`（40 項），示範夾具 `proto9/py/tests/iface-test-demo/`。`--run`、`--wait`、`--with` 原樣傳給 `iface-check`；`iface-check` 取 `$AOS_HOME/tool/iface-check`，沒有就用同夾的。
+1. **用法：`iface-test [--one-sided] [--show] [--run=no] [--wait=秒] [--with=程式] 介面A 夾具`**。程式在 [`proto9/py/iface-test`](../py/iface-test)，測試 `proto9/py/tests/iface-test.sh`（40 項），示範夾具 `proto9/py/tests/iface-test-demo/`。`--run`、`--wait`、`--with` 原樣傳給 `iface-check`；`iface-check` 取 `$AOS_HOME/bin/iface-check`（12-07 下午前是 `$AOS_HOME/tool/`），沒有就用同夾的。
 2. **夾具**＝只放 `ok/`、`bad/`、`why/` 的資料夾，或是造出這三夾的可執行腳本（被叫時帶一個空暫存夾，腳本在裡面造，跑完刪；用在 git 存不了的東西）。`ok/名字` 必須合（`iface-check` 回 0）；`bad/名字` 必須不合（回 1）；`why/名字` 選填，是 `bad/名字` 的原因，每個非空行要照字面（不是樣式，大小寫與空白都算）出現在 `iface-check` 印的東西裡。
 3. **每個案例印 `PASS`／`FAIL`／`ERROR`**：`FAIL`＝好例不合、壞例卻合、或 why 的行找不到；`ERROR`＝判不了（`iface-check` 回 2 或其他碼，或它說檢查程式跑不起來、逾時、被殺）。**判不了算 ERROR，不算反例通過。**
 4. **結束碼**：0＝全過（好例壞例都要有，`--one-sided` 才可缺一邊）；1＝有 `FAIL` 或 `ERROR`；2＝用法錯或夾具寫錯。
@@ -374,20 +374,20 @@ aos界面規範實作規劃v0.1：
 
 aos 自己的介面檔（kernel、proc、agent 那 12 塊）都是規則 1 的檔，背後跑的是規則 2 的程式 schema-check。§7～§11 講這支程式與它吃的格式；別人可以寫別的規則 2 程式、別的格式。
 
-1. **第一行 `#!/usr/bin/env -S ${AOS_HOME}/tool/schema-check`，第二行起是一份純 JSON**（寫法見 §9）。（定・12-05 第 75 段第 2 題甲：「都先用甲，有需求再去擴充腳本」）
-   - 系統執行 `介面檔 物件` 時，實際跑的是 `$AOS_HOME/tool/schema-check 介面檔 物件`。介面檔裡沒有程式，只有資料。
+1. **第一行 `#!/usr/bin/env -S ${AOS_HOME}/bin/schema-check`，第二行起是一份純 JSON**（寫法見 §9）。（定・12-05 第 75 段第 2 題甲：「都先用甲，有需求再去擴充腳本」；`bin/` 照第 2 條，12-07 下午前是 `tool/`）
+   - 系統執行 `介面檔 物件` 時，實際跑的是 `$AOS_HOME/bin/schema-check 介面檔 物件`。介面檔裡沒有程式，只有資料。
    - `env -S` 會把 `${AOS_HOME}` 換成值，不用改 `PATH`。`AOS_HOME` 沒設，就找不到 schema-check，回 127。
    - 例（kernel-demo 的開頭）：
 
      ```
-     #!/usr/bin/env -S ${AOS_HOME}/tool/schema-check
+     #!/usr/bin/env -S ${AOS_HOME}/bin/schema-check
      {
        ".aos": { "name": "kernel", "mode": "daaaaaaaaa", "all_required": true, "description": "..." },
        "properties": { "exec": { ".aos": { "mode": "aaaxaaaaaa" } }, ... }
      }
      ```
-2. **schema-check 放在 `$AOS_HOME/tool/schema-check`。**（定・使用者 12-06 原檔：「預期是會有一個$AOS_HOME環境變數，我們可以找到我們aos的標準實作，比如$AOS_HOME/tool/schema-check之類。」；12-06 下午被問要不要真的有 `$AOS_HOME/tool/`：「E.我們這套是用來徹底替代proto8的，所以可以用AOS_HOME。」原本 12-05 第 74 段定的是 `$AOS_HOME/bin/py/`，照新話改）
-   - 程式本身在 [`proto9/py/schema-check`](../py/schema-check)。proto9 自己有一個固定的 home：[`proto9/home/`](../home/README.md)，`tool` 連到 `../py`；`export AOS_HOME=<repo>/proto9/home` 後介面檔就能直接執行。（【擬】・線 base-tool-1206）測試照舊用暫存的 AOS_HOME（`tool` 連到 `proto9/py`，見 `proto9/py/tests/aos-home.sh`），不靠殼裡的 `AOS_HOME`；不碰活樹、不改 proto8。
+2. **schema-check 放在 `$AOS_HOME/bin/schema-check`。**（定・12-07 下午 agent 第 112、113 段：`$AOS_HOME` 照 apt 裝完的樣子，`bin/` 放人會打的指令、含 schema-check、iface-check 這類檢查器，`tool/` 改放出廠工具包；條文「aos安裝佈局（$AOS_HOME）v0.1.0」在 [aos 呼叫格式](../user-advice/20261207-aos呼叫格式.md)。之前：使用者 12-06 原檔「預期是會有一個$AOS_HOME環境變數，我們可以找到我們aos的標準實作，比如$AOS_HOME/tool/schema-check之類。」、12-06 下午「E.我們這套是用來徹底替代proto8的，所以可以用AOS_HOME。」定的是 `$AOS_HOME/tool/schema-check`；更早 12-05 第 74 段是 `$AOS_HOME/bin/py/`）
+   - 程式本身在 [`proto9/py/schema-check`](../py/schema-check)。proto9 自己有一個固定的 home：[`proto9/home/`](../home/README.md)，`bin` 連到 `../py`（12-07 下午前是 `tool`）；`export AOS_HOME=<repo>/proto9/home` 後介面檔就能直接執行。（【擬】・線 base-tool-1206）測試照舊用暫存的 AOS_HOME（`bin/` 底下逐支連到 `proto9/py` 的程式，見 `proto9/py/tests/aos-home.sh`），不靠殼裡的 `AOS_HOME`；不碰活樹、不改 proto8。
 3. **schema-check 只看物件，不開物件裡的檔、不執行任何東西**：名字、是檔是夾、權限、擁有者、群組（§8）。（【擬】・本稿；照盤點第 1 題甲）
    - 有 python 的 `jsonschema` 套件就用它；沒有就用內建的小驗證器，只認介面實際用到的幾個關鍵字（`properties`、`required`、`additionalProperties`、`patternProperties`、`allOf`、`anyOf`、`oneOf`、`not`），不認得的回 2、叫你裝 jsonschema。（使用者交代：有裝就用、沒裝用內建）
 4. **靜態讀出要求**：`tail -n +2 介面檔` 就是原本的 JSON；`schema-check --schema 介面檔` 印組好的那份（`$ref`、`$env`、`$override` 都換掉）。（【擬】・盤點第 4 節第 2 條）
@@ -455,7 +455,7 @@ aos 自己的介面檔（kernel、proc、agent 那 12 塊）都是規則 1 的�
    - **mod 就是自己寫兩行的介面檔**，不動別人的檔。例：同時要 proc-state 與 agent-decl 的 agent，不另出模組（定・12-05 第 49 段），自己寫一份、給 x：
 
      ```
-     #!/usr/bin/env -S ${AOS_HOME}/tool/schema-check
+     #!/usr/bin/env -S ${AOS_HOME}/bin/schema-check
      {"$override": ["iface/proc-state", "iface/agent-decl"]}
      ```
 4. **`$env` 照 N-45。** 介面裡很少用得到，寫了照樣解。（【擬】・本稿）
@@ -511,6 +511,7 @@ aos 自己的介面檔（kernel、proc、agent 那 12 塊）都是規則 1 的�
 - **已改，quad-1206 除外**（使用者說先不改）：入口還擺在 `.aos/.exec`／`.aos/.iface` 的範例：`py/alice/.aos/.exec`、`py/tests/iface-test-demo/agent-src/{ok,bad}/*/.aos/.exec`、`experiments/try-1205/bob/.aos/.exec`、`experiments/iface-dir-1206/`（`demo/prog/.aos/.exec`、`iface/kernel-demo/procs/.aos/.iface`、`iface/agent-src-demo/.aos/.iface`）、`experiments/iface-modules-1205/`（`agent-src-demo` 介面檔）、`experiments/quad-1206/`（`defs/*/.aos/.exec`、`iface/quad-src/.aos/.iface`、`iface/quad-running/.aos/.iface`；quad 使用者說「先不用派工改」）。以及照它們寫的測試：`py/tests/{iface-check,iface-ls,iface-test,run,tool}.sh`、`iface-dir-1206/run.sh`、`iface-modules-1205/run.sh`、`try-1205/tests/run.sh`、`quad-1206/run.sh`。
 - **已改**：[`py/schema-check`](../py/schema-check)：回 2 的原因在 stderr，應改成 stdout 第一行 `error: …`（§11 第 3 條）。12-07 下午再改（agent 第 92、93 段）：物件不在回 1、印 `物件: missing`；合時印 `ok`；`$ref` 旁邊有 key 的提醒寫 stdout、排在答案之後（`--schema` 時照舊 stderr）。
 - **已改**（12-07 下午，agent 第 95 段）：`py/iface_lib.py` 的 `answer()`：檢查程式 stdout 空、返回碼 2＝判不了（`iface-check` 回 2，訊息 `answered: nothing on stdout, exit 2 (cannot tell)`）；原本非 0 一律不合。
-- **未改**（AI 擬定「提醒」那條，總題目頁第 8 題甲之後）：`py/iface-check` 自己的提醒（`.aosm` 壞了、`--run=no` 跳過、沒有規則用得上）仍印 stderr（等答案印完才印）；應改成寫 stdout、排在答案之後（§6 第 9 條）。
+- **已改**（12-07 下午；AI 擬定「提醒」那條，總題目頁第 8 題甲之後）：`py/iface-check` 自己的提醒（`.aosm` 壞了、`--run=no` 跳過、沒有規則用得上、有 x 卻不是程式）原本印 stderr（等答案印完才印）；現在寫 stdout、排在答案之後（§6 第 9 條）。
+- **已改**（12-07 下午，agent 第 113 段）：`$AOS_HOME/tool/` 換成 `$AOS_HOME/bin/`——`py/iface-test` 找 `$AOS_HOME/bin/iface-check`、`py/schema-check` 的說明、`py/tests/aos-home.sh`、`proto9/home`；介面檔第一行改 `${AOS_HOME}/bin/schema-check`（`experiments/` 的 iface-dir-1206、iface-modules-1205、try-1205）。
 - **看過、未改**（12 塊介面檔背後是 schema-check，合時不印；`iface-dir-1206` 的 `demo/prog`、`demo/kernel-like` 印一行，當介面現在是不合，留著當代價的示範）：12 塊介面檔與 `experiments/` 裡自己寫的規則 1 檢查腳本：合時若往 stdout 印了不是 `ok` 的東西，或往 stderr 印東西，照 §3 第 2 條會被讀成不合；要逐支看。
 - **已改**：頂層 [`proto9/spec/README.md`](README.md) 第 1 條與開頭那段（「`.aos` 必須是資料夾」「`.aos/.iface`、`.aos/.exec`」「0 是符合」）、[`proto9/py/README.md`](../py/README.md)、[`proto9/README.md`](../README.md) 裡講 `.aos/.exec` 的地方。

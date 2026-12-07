@@ -124,7 +124,7 @@ $ iface/kernel-nox obj/K
   tests/schema-check.sh: line 22: iface/kernel-nox: Permission denied
   -> 126
 $ env -u AOS_HOME iface/kernel obj/K
-  /usr/bin/env: ‘/tool/schema-check’: No such file or directory
+  /usr/bin/env: ‘/bin/schema-check’: No such file or directory
   -> 127
 
 39 as wanted, 0 not

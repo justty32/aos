@@ -1,4 +1,4 @@
-#!/usr/bin/env -S ${AOS_HOME}/tool/schema-check
+#!/usr/bin/env -S ${AOS_HOME}/bin/schema-check
 {
   "$override": ["agent-test", "proc-release"],
   ".aos": { "name": "agent", "description": "release: agent-test plus the content of proc-release (state, ctl). .aos/decl only has to be there; its format is DLC agent-decl. Content not measured by schema-check." }

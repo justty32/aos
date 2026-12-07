@@ -1,4 +1,4 @@
-#!/usr/bin/env -S ${AOS_HOME}/tool/schema-check
+#!/usr/bin/env -S ${AOS_HOME}/bin/schema-check
 {
   "$override": "../../iface-modules-1205/iface/proc-demo",
   ".aos": { "name": "llm-kernel", "description": "draft (try-1205): a live proc that puts a model out as aos/llm. sock = the socket named in .aos/decl/aos/llm/path, speaking OpenAI-style HTTP (POST <base>/chat/completions); status = requests_used, requests_limit, models, upstream; .aos/decl/aos/llm/{kind,path,protocol,api,base,models} one line each, as pi-sandbox/llm_kernel.py writes them. Not measured: that sock is a socket, what the files say." },

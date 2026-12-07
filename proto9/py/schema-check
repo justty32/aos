@@ -7,7 +7,7 @@ Line 1 of stdout is the answer; warnings (keys next to $ref, dropped by N-45) co
 nothing. With --schema the stdout is the JSON, so its warnings go to stderr.
 
 IFACE is aos's JSON Schema (2020-12 plus one key ".aos" at any level), optionally after one "#!" line, so an
-interface file can start with   #!/usr/bin/env -S ${AOS_HOME}/tool/schema-check   and be run as  IFACE TARGET.
+interface file can start with   #!/usr/bin/env -S ${AOS_HOME}/bin/schema-check   and be run as  IFACE TARGET.
 $ref and $env are put in by aos-directive (looked up in $AOS_HOME/bin, then PATH). $override is one path or a list,
 stacked in order (later wins; objects merge key by key, anything else replaces); paths are from the file's folder.
 The result must pass the meta rules: no format or type, no leftover directive, a well-formed ".aos".
