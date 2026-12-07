@@ -1298,3 +1298,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 15:4x 交件 60b1aa43e（第九輪＋原話 126）。派第 126 段子 agent（條文：新原始碼版退 S/agent/cwd、新執行中版補「工具、hook、llm 在 proc 的 cwd 跑」；原型第十輪拿掉 S/agent/cwd；它改 UA／thinking，之後原話先記這裡）。第九輪洞 83～99 待出題。
 - 第 127 段（**待補進原話區與 UA「先放著的」**：第 126 段子 agent 在改 UA／thinking）。括號：eca-aos 報 cwd 甲派了、第九輪交件、洞 83～99 待出題。原話：「幫我記一下，之後要找一個版本的kernel規範，把這個功能塞進去：定期把stopped太久的proc刪掉。還有如果stopped太久，然後想要起同id的新proc的時候，可以直接將其刪掉。」→ 以後某版 kernel：① 定期清 stopped 太久的 proc（刪本體，像 rm --kill）② exec 要用同一個 id、而那隻 stopped 太久時，直接刪掉舊的再起。「多久」與「exec 指定 id」都還沒定。
 - 15:5x A2 llm kernel 回來（7 題全推甲；預算用完返回碼 4、避開使用者專區的 3），交件；派 A3 檢查時准做哪些呼叫（含 I11 誰是什麼）。
+- 15:5x B2 timer 回來（5 題；第 1 題要確認 11-10「改成寄信、不要跑任意aos函數」與第 115 段甲哪個算），交件；派 B3 mail。
