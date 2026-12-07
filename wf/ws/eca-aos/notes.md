@@ -1294,3 +1294,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 15:3x 第 116 段條文交件 ccbce1dcd。user-area.html 做好；drafts index 補 L、U、B1～B7 列（之後 B 各條回來由它們或我改連結）。
 - 15:30 B1 tools call 回來（API 529 中斷在做 html 前；README 與 01～04 齊），交件＋另派 tools-call.html；派 B2 timer。
 - 15:3x 第 125 段（已寫進原話區）：使用者專區「把人類當llm」好（換腦方向定，7 題細節還沒逐題答）；以後做讓人方便看 history、下 tool 指令的接口。cwd：「只需要kernel,proc有cwd…agent不需要…還是需要？」→ 出題：甲〔推薦〕agent 不另有 cwd（拿掉 S/agent/cwd、S agent cwd，工具就在 proc 的 cwd 跑、AOS_AGENT_SELF 是自身；洞 84 跟著消失）／乙留原始碼預設。另：原型第九輪、llm kernel 兩條被 API 529 中斷：第九輪停在最後 run.sh 寫 out.txt（real 21/21 已過），我自己重跑驗；llm kernel 有 01～03，重派做 04＋README＋html。tools-call.html 做好。
+- 15:4x 原型第九輪我重跑：run.sh 713／0、real.sh 21／0、pgrep 無殘留（中斷時留的 15:02 測試 kernel 已收）；out.txt、real-out.txt 換成我這次的，交件。新洞 83～99。第 126 段「甲」：agent 不另設 cwd（拿掉 S/agent/cwd、S agent cwd；條文補工具、hook、llm 在 proc 的 cwd 跑）→ 待派條文＋原型第十輪。

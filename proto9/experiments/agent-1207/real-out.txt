@@ -1,4 +1,4 @@
-scratch: /home/guanyu/.aos/scratch/agent-1207/real-20261207-144530-qtyy
+scratch: /home/guanyu/.aos/scratch/agent-1207/real-20261207-154029-4v8M
 model: chatgpt-gpt-6-sol
 PASS 0 the proxy lists chatgpt-gpt-6-sol
 PASS 1 kernel exec the source folder (absolute path) -> 0 (the exit code comes back in the trailer)
@@ -15,15 +15,20 @@ PASS 3 ... and the tool entry: add, ok, the sum
        4	assistant	1111111111111111110
 PASS 3 the done event (a notify hook) says "tools": 1 and the hook got AOS_HOOK_EVENT=done
 PASS 4 status: idle, no warnings
-     failed ask (0 s): llm failed: litellm: cannot reach http://127.0.0.1:47081/v1/chat/completions: [Errno 111] Connection refused
+     failed ask (0 s): llm failed: litellm: cannot reach http://127.0.0.1:46097/v1/chat/completions: [Errno 111] Connection refused
 PASS 4b llm unreachable -> ask (no -k) ends at once with 3 (taken, do not send again): line 1 'llm failed: litellm: cannot reach ...'
 PASS 4b ... the English after it: the id (m2) stays, listen <id>; the last line is the id
-     asked in 4 s; answer: 8888888
+     asked in 3 s; answer: 8888888
 PASS 4b llm back: the next sentence takes the failed one along; the answer has 8888888
 PASS 4b ... listen m2 gets that same answer (exit 0)
 PASS 4b status: idle, nothing waiting
+PASS 4c kernel kill -> 0; ls -l: stopped
+PASS 4c kernel start -> 0; the history is the same (9 lines)
+     asked in 3 s; answer: 1111111111111111110
+PASS 4c ... the model still knows the first sum (1111111111111111110)
+PASS 4c layout-check on the kernel and its agent: ok (call format v0.0.10 rule 9)
 PASS 5 the kernel ended on SIGTERM
 PASS 5 ... and its agent with it
 PASS 5 no process left behind
 
-TOTAL: 17 PASS, 0 FAIL (12 s; model chatgpt-gpt-6-sol; scratch /home/guanyu/.aos/scratch/agent-1207/real-20261207-144530-qtyy)
+TOTAL: 21 PASS, 0 FAIL (16 s; model chatgpt-gpt-6-sol; scratch /home/guanyu/.aos/scratch/agent-1207/real-20261207-154029-4v8M)

@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+# layout-check: call format v0.0.10 rule 9 ("wrapped in subdomains", user-advice 12-07 part 104) -- `layout-check ROOT...`: the top level of a root may hold only the call format's entries (.sock .in .out .exec .iface .aosm) and the proc's (state log src); everything else goes in a domain folder X/<domain>/. Also checks the roots of the procs a kernel keeps (X/kernel/procs/<id>, real folders; an added one is a link and not ours to check). Prints one line per violation and exits 1; none: prints "ok", exits 0; 2 = usage or a root that is not there.
+import os, sys
+
+CALL = ('.sock', '.in', '.out', '.exec', '.iface', '.aosm')
+PROC = ('state', 'log', 'src')
+
+
+def check(root, bad):
+    if not os.path.isdir(root):      # a root that is itself a file (an executable, a socket) has no top level to check
+        return
+    for n in sorted(os.listdir(root)):
+        p = os.path.join(root, n)
+        if n in CALL or n in PROC:
+            continue
+        if os.path.isdir(p) and not os.path.islink(p):
+            continue                 # a domain folder: X/<domain>/
+        kind = 'a link' if os.path.islink(p) else 'a folder' if os.path.isdir(p) else 'a file'
+        bad.append(f'{p}: {kind} at the top level of {root}; only {" ".join(CALL)} (call format), {" ".join(PROC)} '
+                   f'(proc) and domain folders may be there: move it into {root}/<domain>/')
+    pd = os.path.join(root, 'kernel', 'procs')
+    if os.path.isdir(pd):
+        for n in sorted(os.listdir(pd)):
+            p = os.path.join(pd, n)
+            if os.path.isdir(p) and not os.path.islink(p):
+                check(p, bad)
+
+
+if len(sys.argv) < 2 or sys.argv[1] in ('-h', '--help'):
+    print('error: usage: layout-check ROOT...   (prints the violations of call format v0.0.10 rule 9, or "ok")')
+    sys.exit(2)
+bad = []
+for r in sys.argv[1:]:
+    if not os.path.lexists(r):
+        print(f'error: layout-check: {r} is not there')
+        sys.exit(2)
+    check(os.path.abspath(r), bad)
+sys.stdout.write(''.join(x + '\n' for x in bad) or 'ok\n')
+sys.exit(1 if bad else 0)

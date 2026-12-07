@@ -7,19 +7,19 @@ import aoslib as L
 import agent as A
 
 S = os.path.dirname(os.path.abspath(sys.argv[0]))   # argv[0] is S/.exec: do not follow the symlink
-USAGE = ('usage: AOS_PROC_SELF=<absolute body> S   (no argv: what kernel exec does)\n'
+USAGE = ('usage: AOS_PROC_SELF=<absolute proc root> S   (no argv: what kernel exec does)\n'
          '       S agent ask [--queue] [-t S] [-k] [text...]\n'
          '       S agent llm | system | tools ls | tools get <name> | hook ls [-a] | hook <event> ls\n')
 
 
 def main(argv):
     if not argv:
-        body = os.environ.get(A.PROC_ENV, '')
-        if not body.startswith('/'):
+        proc = os.environ.get(A.PROC_ENV, '')
+        if not proc.startswith('/'):
             sys.stdout.write(L.err_text(f'no argv and no absolute {A.PROC_ENV}: kernel exec runs me with {A.PROC_ENV}=<the '
                                         f'proc\'s root>; by hand use an agent command\n{USAGE}'))
             return 2
-        return A.run(S, body)
+        return A.run(S, proc)
     if argv[:1] != ['agent'] or len(argv) < 2:
         sys.stdout.write(L.err_text(USAGE))
         return 2

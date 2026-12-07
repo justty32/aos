@@ -1070,3 +1070,9 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 （eca-aos 報第 116 段條文交件、使用者專區草擬回來〔換腦：使用者穿一般 agent 本體 U、llm 指向人腦 proc B；擱著＋ctl retry；7 題〕、桌面草擬頁三頁；佇列 A、B 在跑。他說：）
 
 > 我這邊說一些：使用者專區那個我覺得好，就是把人類當llm，這樣之後有需要，可以無縫銜接讓AI做使用者這套。後續有空再來做相關接口，關於如何讓人類更方便的看history、下tool指令等。然後關於cwd，我覺得只需要kernel,proc有cwd就好了，agent不需要...還是需要？畢竟agent這塊最主要的目標就是分為tool執行的所在、agent自身，還有兩者的關聯聯繫。
+
+### 第 126 段
+
+（eca-aos 問 agent 要不要自己的 cwd——甲〔推薦〕agent 不另設：拿掉原始碼預設 S/agent/cwd 與 S agent cwd，agent 照 proc 收 cwd／cwd set，條文補「agent 自己執行的工具、hook、llm 在 proc 的 cwd 跑」〔工具所在＝proc 的 cwd、自身＝AOS_AGENT_SELF〕，洞 84 跟著沒了；乙留原始碼預設（現況）。他回：）
+
+> 甲

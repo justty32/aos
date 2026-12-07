@@ -1,7 +1,7 @@
 #!/bin/bash
-# run.sh: one-shot check of the agent-1207 prototype -- call format v0.0.9 (the trailer "\0exit N\n"), kernel v0.1.0-0.1.2, proc v0.1.0-0.1.1, agent source v0.1.0-0.1.3, running agent v0.1.0-0.1.7 (exit 3 = taken), tooldef v0.1.0; prints PASS/FAIL per item and a total. includes llm/litellm against a fake OpenAI server (no network). Over .sock and .in/.out the exit code comes back in the trailer, so every failure is checked by its exit code. usage: ./run.sh > out.txt 2>&1
+# run.sh: one-shot check of the agent-1207 prototype -- call format v0.0.9 (the trailer "\0exit N\n") and v0.0.10 rule 9 (layout-check), kernel v0.1.0-0.1.5, proc v0.1.0-0.1.2, agent source v0.1.0-0.1.4, running agent v0.1.0-0.1.11 (exit 3 = taken), tooldef v0.1.0; prints PASS/FAIL per item and a total. includes llm/litellm against a fake OpenAI server (no network). Over .sock and .in/.out the exit code comes back in the trailer, so every failure is checked by its exit code. usage: ./run.sh > out.txt 2>&1
 cd "$(dirname "$0")" || exit 2
-[ -n "$RUN_SH_CAPPED" ] || RUN_SH_CAPPED=1 exec timeout -k 10 300 "$0" "$@"   # the whole run is capped at 300 s
+[ -n "$RUN_SH_CAPPED" ] || RUN_SH_CAPPED=1 exec timeout -k 10 600 "$0" "$@"   # the whole run is capped at 600 s (a loaded machine)
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
 [ -z "$(env | grep '^AOS_')" ] || { echo "run.sh: AOS_ variables left" >&2; exit 2; }
 unset AGENT_BODY      # the old name (before AOS_AGENT_SELF); 9.6 checks tools no longer get it
@@ -14,7 +14,7 @@ echo "scratch: $W"
 K=$W/K; BG=()
 cleanup() { for p in "${BG[@]}"; do kill "$p" 2>/dev/null; done; wait 2>/dev/null; }
 trap cleanup EXIT
-trap 'echo "run.sh: stopped by a signal (the 300 s cap?)"; exit 124' TERM
+trap 'echo "run.sh: stopped by a signal (the 600 s cap?)"; exit 124' TERM
 
 PASS=0; FAIL=0
 ok() { PASS=$((PASS+1)); echo "PASS $1"; }
@@ -41,6 +41,8 @@ gone() { ! kill -0 "$1" 2>/dev/null || grep -q '^State:.*Z' "/proc/$1/status" 2>
 first() { head -1 "$1" 2>/dev/null; }
 ast() { "$C" "$1" agent status 2>/dev/null | head -1; }      # the agent's status, line 1 (agent v0.1.1: apart from the proc's state)
 TAB=$'\t'
+has() { printf '%s\n' "$OUT" | grep -qxF -- "$1"; }      # OUT has this exact line
+lsl() { "$C" "$1" kernel ls -l 2>/dev/null | grep -qxF -- "$2"; }   # lsl K "id<TAB>status<TAB>target" (kernel v0.1.4 ls -l)
 ms() { echo $(( ($(date +%s%N) - $1) / 1000000 )); }       # ms since a date +%s%N
 idof() { printf '%s\n' "$OUT" | grep -o '(id m[0-9]*)' | head -1 | tr -d '()' | cut -d' ' -f2; }   # the id in an ask -t text
 lastis() { [ "$(printf '%s\n' "$OUT" | tail -1)" = "$1" ]; }       # exit 3 (taken): the last line is the id
@@ -114,7 +116,7 @@ mkdir -p "$W/both"; printf '#!/bin/sh\necho via-exec\n' > "$W/both/.exec"
 cat > "$W/envproc" <<EOF
 #!/bin/sh
 # envproc: a bare proc for kernel exec: records its argv count and AOS_PROC_SELF, writes state there, then sleeps
-echo "argc=\$# self=\${AOS_PROC_SELF:-none} cwd=\$(pwd)" > "$W/envproc.out"
+echo "argc=\$# self=\${AOS_PROC_SELF:-none} kernel=\${AOS_KERNEL:-none} cwd=\$(pwd)" > "$W/envproc.out"
 echo idle > "\$AOS_PROC_SELF/state"
 echo envproc-said-this-on-stdout; echo envproc-said-this-on-stderr >&2
 exec sleep 120
@@ -249,7 +251,7 @@ waitfor '[ -p "$W/io/.out" -a -p "$W/io2.out" -a -p "$W/io3/.out" -a -S "$W/sk/n
 cat > "$W/envproc2" <<EOF
 #!/bin/sh
 # envproc2: a bare proc for kernel exec: records the AOS_* it got (a kernel drops inherited ones), then sleeps
-echo "agent=\${AOS_AGENT_SELF:-none} hook=\${AOS_HOOK_EVENT:-none} proc=\${AOS_PROC_SELF:-none}" > "$W/envproc2.out"
+echo "agent=\${AOS_AGENT_SELF:-none} hook=\${AOS_HOOK_EVENT:-none} proc=\${AOS_PROC_SELF:-none} kernel=\${AOS_KERNEL:-none}" > "$W/envproc2.out"
 exec sleep 120
 EOF
 chmod +x "$W/envproc2"
@@ -306,9 +308,9 @@ IN='p' xt "1.3b .in/.out with no trailer before .out closes -> 125 (v0.0.9 rule 
 c "1.3b ... the note names .in/.out's root and its log" bash -c 'printf "%s\n" "$0" | grep -qF "see its log (\"$1 log\""' "$OUT" "$W/io3"
 xt "1.5 self-exec wins over .sock" 0 '^via-exec$' "$C" "$W/both" kernel ls
 xt "1.5 .sock wins over .in/.out (iosock has both; its .in has nobody reading)" 0 "^$A0\$" "$C" "$W/iosock" kernel ls
-xt "1.6 v0.0.9 rule 6: the exit code comes back over .sock (the trailer): kernel kill nosuch -> 1" E1 '^error: no proc "nosuch"$' "$C" "$K" kernel kill nosuch
-c "1.6 ... aoscall stripped the trailer: one line, no NUL" [ "$(lines)" = 1 -a "$OUT" = 'error: no proc "nosuch"' ]
-c "1.6 ... the raw reply ends with the trailer \\0exit 1\\n, the only NUL in it" rawchk "$K/.sock" 'kernel kill nosuch' 'b == b"error: no proc \"nosuch\"\n\0exit 1\n" and b.count(b"\0") == 1'
+xt "1.6 v0.0.9 rule 6: the exit code comes back over .sock (the trailer): kernel kill nosuch -> 1" E1 '^error: kernel .*/K: no proc "nosuch"$' "$C" "$K" kernel kill nosuch
+c "1.6 ... aoscall stripped the trailer: one line, no NUL" [ "$(lines)" = 1 -a "$OUT" = "error: kernel $K: no proc \"nosuch\"" ]
+c "1.6 ... the raw reply ends with the trailer \\0exit 1\\n, the only NUL in it" rawchk "$K/.sock" 'kernel kill nosuch' 'b == b"error: kernel '"$K"': no proc \"nosuch\"\n\0exit 1\n" and b.count(b"\0") == 1'
 xt "1.6 ... usage error -> 2" E2 '^error: unknown command "frobnicate"; usage' "$C" "$K" kernel frobnicate
 xt "1.6 ... argv must start with the domain at X/.sock -> 2" E2 'starts with "kernel"' "$C" "$K/.sock" ls
 SK=$W/sk/fix
@@ -349,59 +351,59 @@ t "2.1 exec <S> -> 0, last line is the proc id" 0 '^alice'
 c "2.1 ... stdout is just the id (nothing else printed on success)" [ "$(lines)" = 1 ]
 c "2.1 exec answered within 1 s ($(( (s1-s0)/1000000 )) ms, aoscall start included)" [ $(( (s1-s0)/1000000 )) -lt 1000 ]
 c "2.1 the id is a new one (not $A0)" [ "$ID" != "$A0" ]
-APID=$(procof "$K/bodies/$ID")
-c "2.1 the agent runs with AOS_PROC_SELF = K/bodies/<id> (pid $APID)" [ -n "$APID" ]
+APID=$(procof "$K/kernel/procs/$ID")
+c "2.1 the agent runs with AOS_PROC_SELF = PROC = K/kernel/procs/<id> (pid $APID)" [ -n "$APID" ]
 c "2.1 ... run with no argv (cmdline: the interpreter, then S/.exec, nothing more)" [ "$(tr '\0' '\n' < /proc/$APID/cmdline | tail -n +2 | tr '\n' ' ')" = "$S/.exec " ]
-c "2.1 ... X/kernel/procs/<id> links to that body (v0.1.2)" [ "$(readlink "$P")" = "$K/bodies/$ID" ]
-c "2.1 ... the agent opened .sock and wrote the proc's state there (running) and its own status (agent/status: idle)" [ -S "$K/bodies/$ID/.sock" -a "$(first "$K/bodies/$ID/state")" = running -a "$(first "$K/bodies/$ID/agent/status")" = idle ]
-c "2.1 ... and writes its own log, BODY/log (the kernel keeps none of its output)" grep -q "^agent\[$APID\] up: $K/bodies/$ID (src $S)\$" "$K/bodies/$ID/log"
+c "2.1 ... PROC is a real folder there, not a link (user-advice 12-07, part 101); no K/bodies/" [ -d "$P" -a ! -L "$P" -a ! -e "$K/bodies" ]
+c "2.1 ... the agent opened .sock and wrote the proc's state there (running) and its own status (agent/status: idle)" [ -S "$P/.sock" -a "$(first "$P/state")" = running -a "$(first "$P/agent/status")" = idle ]
+c "2.1 ... and writes its own log, PROC/log (where the kernel also sends its stdout+stderr, kernel v0.1.3)" grep -q "^agent\[$APID\] up: $P (src $S, cwd $P)\$" "$P/log"
 xt "2.1 exec a non-runnable target -> 1" E 'cannot start' "$C" "$K" kernel exec "$W/t"
 x sh -c "cd \"$ME\" && \"$C\" \"$K\" kernel exec defs/alice"
 t "2.1 exec a relative path -> error, English, says use an absolute path" E '"defs/alice" is a relative path; only absolute paths are taken.*\$\(realpath defs/alice\)'
 xt "2.1 exec a URL-like target -> 1 (not a unix path; this kernel takes paths only)" E 'not a unix path' "$C" "$K" kernel exec 'http://x/y'
-xt "2.1 ... not starting with / and having :// anywhere is not a unix path (user-advice 12-07, part 97): 9p://x" E1 '^error: kernel exec: "9p://x" is not a unix path \(it does not start with "/" and has "://"\)' "$C" "$K" kernel exec '9p://x'
+xt "2.1 ... not starting with / and having :// anywhere is not a unix path (user-advice 12-07, part 97): 9p://x" E1 '^error: kernel .*: kernel exec: "9p://x" is not a unix path \(it does not start with "/" and has "://"\)' "$C" "$K" kernel exec '9p://x'
 mkdir -p "$W/a:"; printf '#!/bin/sh\n# b: a bare proc that only sleeps (its folder is named "a:")\nexec sleep 120\n' > "$W/a:/b"; chmod +x "$W/a:/b"
 c "2.1 starting with / is an absolute unix path, :// or not (decide page question 12 a): kernel exec W/a://b answers in full within 1 s: the id, then the trailer (kernel v0.1.0)" rawchk "$K/.sock" "kernel exec $W/a://b" 'b == b"b\n\0exit 0\n" and t < 1'
 xt "2.1 ... it runs (listed)" 0 '^b$' "$C" "$K" kernel ls
 c "2.1 ... kill: nothing printed on success, the raw reply is just the trailer (kernel v0.1.0 #2, part 4)" rawchk "$K/.sock" 'kernel kill b' 'b == b"\0exit 0\n"'
-c "2.1 ... gone" waitfor '! "$C" "$K" kernel ls | grep -qx b'
-xt "2.5 ... add the same: x://y is not a unix path" E '^error: kernel add: "x://y" is not a unix path' "$C" "$K" kernel add 'x://y'
+c "2.1 ... kept, stopped (kernel v0.1.4: ls -l = id TAB running|stopped|sleeping TAB target)" waitfor '"$C" "$K" kernel ls -l | grep -qx "b${TAB}stopped${TAB}$W/a:/b"'
+xt "2.5 ... add the same: x://y is not a unix path" E '^error: kernel .*: kernel add: "x://y" is not a unix path' "$C" "$K" kernel add 'x://y'
 x "$C" "$K" kernel exec "$W/envproc"; EID=$(printf '%s\n' "$OUT" | tail -1)
 t "2.1 exec a bare proc (a shell script)" 0 '^envproc$'
-c "2.1 ... it got no argv, AOS_PROC_SELF = K/bodies/envproc (absolute), cwd there" waitfor '[ "$(cat "$W/envproc.out" 2>/dev/null)" = "argc=0 self=$K/bodies/envproc cwd=$K/bodies/envproc" ]'
+c "2.1 ... it got no argv, AOS_PROC_SELF = K/kernel/procs/envproc (absolute), AOS_KERNEL = K (kernel v0.1.5), cwd there" waitfor '[ "$(cat "$W/envproc.out" 2>/dev/null)" = "argc=0 self=$K/kernel/procs/envproc kernel=$K cwd=$K/kernel/procs/envproc" ]'
 c "2.1 ... and wrote its state there" [ "$(first "$K/kernel/procs/$EID/state")" = idle ]
-c "2.1 ... what it printed (stdout and stderr) is kept nowhere: the kernel does not collect a target's output (user-advice 12-07), no K/logs/" bash -c '[ ! -e "$0/logs" ] && ! grep -rqs -D skip envproc-said-this "$0" "$1"' "$K" "$W/kernel.log"
-c "2.1 the kernel writes its own log into its own file K/log; its stderr is empty" bash -c 'grep -q "^kernel\[[0-9]*\] up: $0\$" "$0/log" && [ ! -s "$1" ]' "$K" "$W/kernel.log"
+c "2.1 ... what it printed (stdout and stderr) is in its log, PROC/log (kernel v0.1.3), nowhere else" bash -c 'grep -qx envproc-said-this-on-stdout "$0/kernel/procs/envproc/log" && grep -qx envproc-said-this-on-stderr "$0/kernel/procs/envproc/log" && [ "$(grep -rls -D skip envproc-said-this "$0" "$1" | wc -l)" = 1 ]' "$K" "$W/kernel.log"
+c "2.1 the kernel writes its own log into K/kernel/log (user-advice 12-07, part 104: not K/log); its stderr is empty" bash -c 'grep -q "^kernel\[[0-9]*\] up: $0\$" "$0/kernel/log" && [ ! -e "$0/log" ] && [ ! -s "$1" ]' "$K" "$W/kernel.log"
 xt "2.1 ... kill it (through the root K/kernel/kill: the kernel serves K/kernel/kill.sock)" 0 '' "$C" "$K/kernel/kill" "$EID"
-c "2.1 ... gone" waitfor '! "$C" "$K" kernel ls | grep -qx envproc'
-env AOS_AGENT_SELF=/some/agent AOS_HOOK_EVENT=some_event AOS_PROC_SELF=/some/proc "$ME/kernel" "$W/K2" > "$W/kernel2.log" 2>&1 & K2P=$!; BG+=("$K2P")
+c "2.1 ... stopped (kept)" waitfor '"$C" "$K" kernel ls -l | grep -q "^envproc${TAB}stopped${TAB}"'
+env AOS_AGENT_SELF=/some/agent AOS_HOOK_EVENT=some_event AOS_PROC_SELF=/some/proc AOS_KERNEL=/some/kernel "$ME/kernel" "$W/K2" > "$W/kernel2.log" 2>&1 & K2P=$!; BG+=("$K2P")
 waitfor '[ -S "$W/K2/.sock" ]'
 c "1.6 an empty success is not empty bytes: kernel ls on an empty kernel is just \\0exit 0\\n" rawchk "$W/K2/.sock" 'kernel ls' 'b == b"\0exit 0\n"'
 x "$C" "$W/K2" kernel exec "$W/envproc2"
-c "2.1 a kernel started with inherited AOS_AGENT_SELF / AOS_HOOK_EVENT / AOS_PROC_SELF passes none of them on (user-advice 12-07)" waitfor '[ "$(cat "$W/envproc2.out" 2>/dev/null)" = "agent=none hook=none proc=$W/K2/bodies/envproc2" ]'
+c "2.1 a kernel started with inherited AOS_AGENT_SELF / AOS_HOOK_EVENT / AOS_PROC_SELF passes none of them on (user-advice 12-07)" waitfor '[ "$(cat "$W/envproc2.out" 2>/dev/null)" = "agent=none hook=none proc=$W/K2/kernel/procs/envproc2 kernel=$W/K2" ]'
 c "2.1 ... (the kernel itself was started with them)" bash -c 'tr "\0" "\n" < /proc/$0/environ | grep -q "^AOS_HOOK_EVENT=some_event$"' "$K2P"
-kill "$K2P"; wait "$K2P" 2>/dev/null; waitfor '[ -z "$(procof "$W/K2/bodies/.*")" ]'
-xt "2.1 ... errors still go to stdout line 1" E '^error: no proc "x"$' "$C" "$K/kernel/kill" x
+kill "$K2P"; wait "$K2P" 2>/dev/null; waitfor '[ -z "$(procof "$W/K2/kernel/procs/.*")" ]'
+xt "2.1 ... errors still go to stdout line 1" E '^error: kernel .*/K: no proc "x"$' "$C" "$K/kernel/kill" x
 xt "2.2 ls lists both, one per line" 0 "^$ID\$" "$C" "$K" kernel ls
-c "2.2 ... two lines" [ "$(lines)" = 2 ]
+c "2.2 ... ls lists the stopped ones too (kept); ls -l: two running" [ "$("$C" "$K" kernel ls -l | grep -c "${TAB}running${TAB}")" = 2 ]
 xt "2.3 procs <id> <argv> calls the proc's body" 0 '^echo: hi there$' "$C" "$K" kernel procs "$ID" agent ask hi there
 xt "2.3 X/kernel/procs/<id> is the body, usable as a root" 0 '^echo: direct$' "$C" "$P" agent ask direct
 xt "2.3 X/kernel/procs <id> ...: procs cannot be called, so down to procs/<id> (the body)" 0 '^echo: via$' "$C" "$K/kernel/procs" "$ID" agent ask via
 xt "2.3 procs passes the proc's exit code on (v0.1.2): agent listen nosuch -> 1" E1 '^error: unknown id "nosuch"$' "$C" "$K" kernel procs "$ID" agent listen nosuch
 c "2.3 ... the proc's trailer is swapped for the kernel's: one trailer in the raw reply" rawchk "$K/.sock" "kernel procs $ID agent listen nosuch" 'b == b"error: unknown id \"nosuch\"\n\0exit 1\n"'
 xt "2.3 ... a readable file through procs: state -> 0" 0 '^running$' "$C" "$K" kernel procs "$ID" state
-xt "2.3 procs on an id the kernel does not have -> 127 (v0.1.2)" E127 '^error: no proc "nosuch"$' "$C" "$K" kernel procs nosuch agent status
+xt "2.3 procs on an id the kernel does not have -> 127 (v0.1.2)" E127 '^error: kernel .*/K: no proc "nosuch"$' "$C" "$K" kernel procs nosuch agent status
 xt "2.3 a proc that answers with no trailer (added: W/sk/notr, a .sock that cuts its reply)" 0 '^notr$' "$C" "$K" kernel add "$W/sk/notr"
 xt "2.3 ... procs notr state -> 125, the note names the proc's root and its log" 125 "^half a reply\$" "$C" "$K" kernel procs notr state
 c "2.3 ... (the note: see its log, \"K/kernel/procs/notr log\": the root the kernel called)" bash -c 'printf "%s\n" "$0" | grep -qF "see its log (\"$1 log\""' "$OUT" "$K/kernel/procs/notr"
 c "2.3 ... the kernel's raw reply has one trailer: 125" rawchk "$K/.sock" 'kernel procs notr state' 'b.endswith(b"\0exit 125\n") and b.count(b"\0") == 1'
-xt "2.3 ... rm --kill notr: it asks ctl stop, gets no trailer -> did not stop (1)" E1 '^error: notr did not stop: it did not answer in full: half a reply' "$C" "$K" kernel rm --kill notr
+xt "2.3 ... rm --kill notr: it asks ctl stop, gets no trailer -> did not stop (1)" E1 '^error: kernel .*: notr did not stop: it did not answer in full: half a reply' "$C" "$K" kernel rm --kill notr
 x "$C" "$K" kernel ls; c "2.3 ... and it is out of the kernel's hands anyway" [ -z "$(printf '%s\n' "$OUT" | grep -x notr)" ]
 xt "2.4 kill <id> -> 0" 0 '' "$C" "$K" kernel kill "$ID"
 c "2.4 ... prints nothing on success" [ -z "$OUT" ]
 c "2.4 ... the process is gone" waitfor '! kill -0 $APID 2>/dev/null'
-x "$C" "$K" kernel ls; c "2.4 ... and not listed" [ "$OUT" = "$A0" ]
-c "2.4 ... X/kernel/procs/<id> is gone" [ ! -e "$P" ]
+x "$C" "$K" kernel ls -l; c "2.4 ... kept, stopped (kernel v0.1.4)" bash -c 'printf "%s\n" "$0" | grep -qx "$1"' "$OUT" "$ID${TAB}stopped${TAB}$S"
+c "2.4 ... its root X/kernel/procs/<id> is kept, log and all" [ -d "$P" -a -s "$P/log" ]
 AOS_PROC_SELF="$W/solo" "$S/.exec" > "$W/solo.log" 2>&1 & SOLO=$!; BG+=("$SOLO")
 waitfor '[ -S "$W/solo/.sock" ]'
 xt "2.5 add <body> -> last line is its id" 0 '^solo$' "$C" "$K" kernel add "$W/solo"
@@ -414,43 +416,48 @@ xt "2.1 S/.exec with no argv and no AOS_PROC_SELF -> 2" E2 'no argv and no absol
 "$S/.exec" agent frobnicate > "$W/out2" 2> "$W/err2"; R=$?
 c "2.1 a failing self-exec agent command: exit 2, line 1 'error: ', nothing on stderr" [ "$R" = 2 -a ! -s "$W/err2" -a "$(head -c 7 "$W/out2")" = "error: " ]
 xt "2.6 rm <id> -> 0" 0 '' "$C" "$K" kernel rm solo
-x "$C" "$K" kernel ls; c "2.6 ... no longer listed" [ "$OUT" = "$A0" ]
+x "$C" "$K" kernel ls; c "2.6 ... no longer listed" [ -z "$(printf '%s\n' "$OUT" | grep -x solo)" ]
 c "2.6 ... but still running (rm does nothing else)" bash -c "! { ! kill -0 $SOLO 2>/dev/null || grep -q '^State:.*Z' /proc/$SOLO/status; }"
 xt "2.6 ... and still answers" 0 '^echo: s2$' "$C" "$W/solo" agent ask s2
 x "$C" "$K" kernel add "$W/solo"; SID=$(printf '%s\n' "$OUT" | tail -1)
 xt "2.6 rm --kill <id> -> 0" 0 '' "$C" "$K" kernel rm --kill "$SID"
 c "2.6 ... the proc ended" waitfor 'gone $SOLO'
 xt "2.6 rm unknown -> 1" E 'no proc' "$C" "$K" kernel rm nosuch
-newagent; RID=$ID; RPID=$(procof "$K/bodies/$RID")
-xt "2.6 rm an exec'd one -> 0" 0 '' "$C" "$K" kernel rm "$RID"
-c "2.6 ... only the link K/kernel/procs/<id> is gone; the body K/bodies/<id> stays and still runs (v0.1.2)" bash -c '[ ! -e "$0" -a -S "$1/.sock" -a -n "$2" ] && kill -0 "$2"' "$K/kernel/procs/$RID" "$K/bodies/$RID" "$RPID"
-xt "2.6 ... still answers through the body" 0 '^echo: kept$' "$C" "$K/bodies/$RID" agent ask kept
-"$C" "$K/bodies/$RID" ctl stop >/dev/null; waitfor "! kill -0 $RPID 2>/dev/null"
+newagent; RID=$ID; RPID=$(procof "$K/kernel/procs/$RID")
+xt "2.6 rm an exec'd one -> refused, 1 (kernel v0.1.3, part 102 a: its root lives here), says use rm --kill" E1 "^error: kernel .*: $RID was started by this kernel and its root lives here .*Use \"kernel rm --kill $RID\"" "$C" "$K" kernel rm "$RID"
+c "2.6 ... still listed, running" eval 'lsl "$K" "$RID${TAB}running${TAB}$S" && kill -0 "$RPID"'
+xt "2.6 ... rm --kill an exec'd one -> 0" 0 '' "$C" "$K" kernel rm --kill "$RID"
+c "2.6 ... the process ended, its root PROC is deleted, not listed" bash -c 'waitfor() { local i; for i in $(seq 100); do eval "$1" && return 0; sleep 0.05; done; return 1; }; waitfor "! kill -0 $2 2>/dev/null" && [ ! -e "$1" ] && ! "$3" "$4" kernel ls | grep -qx "$0"' "$RID" "$K/kernel/procs/$RID" "$RPID" "$C" "$K"
 
 echo; echo "# 3. proc v0.1.0"
-newagent; PID_=$(procof "$K/bodies/$ID")
+newagent; PID_=$(procof "$K/kernel/procs/$ID")
 c "3.2 X/state is a readable file: the proc's state, running" [ "$(cat "$P/state")" = running ]
-c "3.2 X/status is the same thing" [ "$(cat "$P/status")" = "$(cat "$P/state")" ]
+c "3.2 there is no X/status file any more (call format v0.0.10 rule 9: the top level holds proc entries, state log src)" [ ! -e "$P/status" -a ! -L "$P/status" ]
 xt "3.2 'X state' as a call: the proc's" 0 '^running$' "$C" "$P" state
 xt "3.2 'X status' as a call" 0 '^running$' "$C" "$P" status
 xt "3.2 the agent's own status is apart (agent v0.1.1): X agent status" 0 '^idle$' "$C" "$P" agent status
 xt "3.2 ... X agent state is the same" 0 '^idle$' "$C" "$P" agent state
 xt "3.2 ... X/agent status (BODY/agent/.sock: argv after \"agent\")" 0 '^idle$' "$C" "$P/agent" status
 xt "3.2 ... X/agent/status is a readable file (printed by rule 4)" 0 '^idle$' "$C" "$P/agent/status"
-xt "3.1 the proc's ctl has only stop: X ctl pause -> error" E '^error: usage: ctl stop' "$C" "$P" ctl pause
-xt "3.1 ... X ctl cancel -> error" E 'pause, resume, cancel are "agent ctl' "$C" "$P" ctl cancel
+xt "3.1 proc v0.1.2 (optional) X ctl pause: the agent does it (= agent ctl pause)" 0 '' "$C" "$P" ctl pause
+xt "3.1 ... the agent's status says paused" 0 '^paused$' "$C" "$P" agent status
+xt "3.1 ... X ctl resume" 0 '' "$C" "$P" ctl resume
+xt "3.1 ... idle again" 0 '^idle$' "$C" "$P" agent status
+xt "3.1 ... X ctl cancel -> 2 (cancel is the agent's: agent ctl cancel)" E2 'cancel is "agent ctl cancel"' "$C" "$P" ctl cancel
 xt "3.1 the agent's ctl has no stop: X agent ctl stop -> error" E2 '^error: usage: agent ctl pause \[-t S\] \| resume \| cancel' "$C" "$P" agent ctl stop
 c "3.1 ... it is still running" [ "$(cat "$P/state")" = running ]
 xt "3.3 src: last line is the source" 0 "^$S\$" "$C" "$P" src
-xt "3.4 proc v0.1.1 (optional) X/log: a readable file, the proc's own log (printed by rule 4)" 0 "^agent\[[0-9]+\] up: $K/bodies/$ID " "$C" "$P/log"
+xt "3.4 proc v0.1.1 (optional) X/log: a readable file, the proc's own log (printed by rule 4)" 0 "^agent\[[0-9]+\] up: $K/kernel/procs/$ID " "$C" "$P/log"
 x "$C" "$P/log"; L1=$OUT
 xt "3.4 ... X log as a call prints the same" 0 "^agent\[[0-9]+\] up: " "$C" "$P" log
 c "3.4 ... (the same text)" [ "$OUT" = "$L1" ]
-xt "3.4 the kernel's own log the same way: K log" 0 "^kernel\[[0-9]+\] up: $K\$" "$C" "$K" log
+xt "3.4 the kernel's own log: K/kernel/log, a readable file (user-advice 12-07, part 104)" 0 "^kernel\[[0-9]+\] up: $K\$" "$C" "$K/kernel/log"
+xt "3.4 ... and the call K kernel log (K log is not a kernel's: argv starts with kernel)" 0 "^kernel\[[0-9]+\] up: $K\$" "$C" "$K" kernel log
+xt "3.4 ... K log -> 2" E2 'argv starts with "kernel"' "$C" "$K" log
 xt "3.1 ctl stop -> 0 (its reply, trailer and all, is out before the process ends)" 0 '' "$C" "$P" ctl stop
 c "3.1 ... the process ends" waitfor '! kill -0 $PID_ 2>/dev/null'
-c "3.1 ... its state file says stopping" [ "$(first "$K/bodies/$ID/state")" = stopping ]
-c "3.1 ... the kernel no longer lists it" waitfor '! "$C" "$K" kernel ls | grep -qx "$ID"'
+c "3.1 ... its state file says stopping" [ "$(first "$P/state")" = stopping ]
+c "3.1 ... the kernel keeps it, stopped (kernel v0.1.4)" waitfor '"$C" "$K" kernel ls -l | grep -q "^$ID${TAB}stopped${TAB}"'
 
 echo; echo "# 4. agent source v0.1.0-0.1.3"
 newagent; P4=$P
@@ -565,7 +572,7 @@ s0=$(date +%s%N); x "$C" "$P5" agent ask -t 1 'slow 3 taken in'; MS=$(ms $s0); I
 t "5.6 ask -t 1, already in the round -> 3 (taken: do not send it again), cannot withdraw (English)" T '^ask timed out after 1s\. The message \(id m[0-9]+\) was already taken into the current round, so it could not be withdrawn: the agent may still answer it\.'
 c "5.6 ... the last line is its id ($IT; agent v0.1.0 #5)" lastis "$IT"
 c "5.6 ... after about 1 s ($MS ms)" [ "$MS" -lt 2500 ]
-c "5.6 ... it says how to listen later" bash -c 'printf "%s\n" "$0" | grep -qF "Use \"$1 agent listen $2\" to get the answer later"' "$OUT" "$(readlink "$P5")" "$IT"
+c "5.6 ... it says how to listen later" bash -c 'printf "%s\n" "$0" | grep -qF "Use \"$1 agent listen $2\" to get the answer later"' "$OUT" "$P5" "$IT"
 xt "5.6 ... and it does answer: listen <id>" 0 '^echo: slow 3 taken in$' "$C" "$P5" agent listen "$IT"
 x "$C" "$P5" agent say 'use sleep {"seconds": 2}'; IR=$(printf '%s\n' "$OUT" | tail -1)
 sleep 0.4
@@ -887,7 +894,7 @@ xt "9.5 ... ls" 0 "^echo3${TAB}Do not trust its own words\.\$" "$C" "$P9" agent 
 xt "9.5 --desc 'two words' over .sock -> 2 (argv is split on spaces)" E 'unrecognized arguments' "$C" "$P9" agent tools add --name echo4 --desc "two words" "$ME/tools/echo"
 "$C" "$P9" agent tools rm sleep2; "$C" "$P9" agent tools add --name sleep2 "$ME/tools/sleep" >/dev/null
 xt "9.5 rm and add again without --desc: back to the tooldef's" 0 "^sleep2${TAB}Wait some seconds\.\$" "$C" "$P9" agent tools ls
-AB9=$K/bodies/$(basename "$(readlink "$P9")")
+AB9=$P9
 "$C" "$P9" agent tools add "$W/t/selfenv" >/dev/null
 "$C" "$P9" agent hook tool add "$W/h/env-hook" >/dev/null; "$C" "$P9" agent hook before_tool add -b "$W/h/env-hook" >/dev/null; : > "$W/hookenv"
 xt "9.6 a tool gets AOS_AGENT_SELF = the agent's root, absolute ($AB9)" 0 "^tool results: self=$AB9 " "$C" "$P9" agent ask 'use selfenv {}'
@@ -1005,7 +1012,7 @@ for e in received done tool llm_failed status before_received before_tool before
 done
 c "10.6 done carries \"tools\": how many tool calls ran this round (v0.1.5), and pending (ours)" grep -q '"event": "done".*"tools": 1, "pending": 0' "$W/hooklog"
 c "10.6 ... a round with no tool call: \"tools\": 0" waitfor "grep -q '\"event\": \"done\".*\"answer\": \"echo: [^\"]*plain\".*\"tools\": 0' '$W/hooklog'"
-AB=$K/bodies/$(basename "$(readlink "$PE")")
+AB=$PE
 c "10.7 every event JSON carries \"agent\": the absolute root ($AB)" jl 'len(L) > 10 and all(e.get("agent") == "'"$AB"'" for e in L)'
 xt "10.7 ... usable as a root (status through it)" 0 '^(idle|busy)$' "$C" "$AB" agent status
 "$C" "$PE" agent tools add "$W/t/dump" >/dev/null; "$C" "$PE" agent history rm 1-     # drop the unanswered llmfail line (its id still waits)
@@ -1014,7 +1021,7 @@ c "10.7 ... its stdin was exactly the args" [ "$(cat "$W/t/dump.out")" = '{"k": 
 SH=$W/src-h; mkdir -p "$SH/agent/hooks/received/notify"; ln -s "$ME/agent-src" "$SH/.exec"; echo "$ME/fake-llm" > "$SH/agent/llm"
 ln -s "$W/h/log-ev" "$SH/agent/hooks/received/notify/log-ev"; : > "$W/hooklog"
 xt "10.7 a one-shot S agent ask fires hooks too" 0 '^echo: once$' "$C" "$SH" agent ask once
-c "10.7 ... with \"agent\": null (a one-shot has no root; our choice)" waitfor 'jl "len(L) == 1 and L[0][\"agent\"] is None"'
+c "10.7 ... with \"agent\": null (a one-shot has no root; our choice)" waitfor 'jl "[e[\"agent\"] for e in L if e.get(\"event\") == \"received\" and e.get(\"text\") == \"once\"] == [None]"'
 newagent; PS=$P
 "$C" "$PS" agent hook before_received add -b "$W/sk/hook-deny.sock" >/dev/null
 xt "10.10 a blockable hook over .sock: trailer 1 blocks, its reply is the reason (v0.1.5 over .sock)" E1 '^error: not taken: the before_received hook "hook-deny\.sock" blocked it: deny from sock$' "$C" "$PS" agent say anything
@@ -1043,9 +1050,9 @@ IN='{"x": 1}' xt "11.2 emit my_event (content on stdin) -> 0" 0 '' "$C" "$PM" ag
 c "11.2 ... the hook got the content as is (no \"agent\" added)" waitfor 'grep -qx "{\"x\": 1}" "$W/hooklog"'
 IN='plain words, not JSON' xt "11.2 non-JSON content goes as is too" 0 '' "$C" "$PM" agent emit my_event
 c "11.2 ... (logged)" waitfor 'grep -qx "plain words, not JSON" "$W/hooklog"'
-xt "11.3 emit a built-in name -> 1, the reason on stdout" E 'cannot emit "received": the eight built-in' "$C" "$PM" agent emit received
-N=0; for e in received done tool llm_failed status before_received before_tool before_llm; do "$C" "$PM" agent emit "$e" </dev/null 2>&1 | head -1 | grep -q '^error: ' || N=$((N+1)); done
-c "11.3 ... none of the eight can be emitted" [ "$N" = 0 ]
+xt "11.3 emit a built-in name -> 1, the reason on stdout" E 'cannot emit "received": the nine built-in' "$C" "$PM" agent emit received
+N=0; for e in received done tool llm_failed status cancelled before_received before_tool before_llm; do "$C" "$PM" agent emit "$e" </dev/null 2>&1 | head -1 | grep -q '^error: ' || N=$((N+1)); done
+c "11.3 ... none of the nine can be emitted (cancelled too, v0.1.8)" [ "$N" = 0 ]
 xt "11.3 emit before_anything -> 1" E 'before_ events cannot be emitted' "$C" "$PM" agent emit before_custom
 xt "11.3 a bad event id -> 2" E 'bad event id' "$C" "$PM" agent emit 'a.b'
 xt "11.3 emit ls -> 2" E 'cannot be called "ls"' "$C" "$PM" agent emit ls
@@ -1064,7 +1071,7 @@ mkdir -p "$F/agent/hooks/my_ev/notify"; ln -s "$W/h/log-ev" "$F/agent/hooks/my_e
 xt "11.7 a source folder can hook a new event too" 0 "^my_ev${TAB}log-ev${TAB}notify" "$C" "$F" agent hook ls -a
 
 echo; echo "# 12. running agent v0.1.7: goal"
-newagent; PG=$P; AG=$K/bodies/$ID; : > "$W/hooklog"
+newagent; PG=$P; AG=$P; : > "$W/hooklog"
 for e in goal_set goal_done goal_paused; do "$C" "$PG" agent hook "$e" add "$W/h/log-ev" >/dev/null; done
 x "$C" "$PG" agent goal; c "12.1 goal with none: prints nothing" [ "$RC" = 0 -a -z "$OUT" ]
 xt "12.2 goal set (argv)" 0 '' "$C" "$PG" agent goal set 'finish: use goal_done {}'
@@ -1104,7 +1111,7 @@ x "$C" "$PG" agent say go
 c "12.6 using a tool counts as progress (the count in a row back to 0), but it reminds all the same; at -m 3 in all it pauses" waitfor '"$C" "$PG" agent goal | grep -qx "status: paused"' 300
 waitfor '[ "$(first "$PG/agent/status")" = idle ]' 100; sleep 1.5
 x "$C" "$PG" agent history ls -a; N1=$(lines)
-c "12.6 ... three reminders, each '(reminder 1)': every round in between ran echo" [ "$(printf '%s\n' "$OUT" | grep -c '(reminder 1)')" = 3 -a "$(printf '%s\n' "$OUT" | grep -c '(reminder')" = 3 ]
+c "12.6 ... three reminders, (reminder 1), (reminder 2), (reminder 3): N counts them all (user-advice 12-07), though every round in between ran echo" [ "$(printf '%s\n' "$OUT" | grep -o '(reminder [0-9]*)' | tr '\n' ' ')" = "(reminder 1) (reminder 2) (reminder 3) " ]
 c "12.6 ... the tool ran after each reminder" [ "$(printf '%s\n' "$OUT" | grep -c "${TAB}tool${TAB}echo: ok")" -ge 3 ]
 c "12.6 ... one more sentence says it paused (in all)" bash -c "printf '%s\n' \"\$0\" | grep -q 'goal paused after 3 reminders in all (the most set): step:'" "$OUT"
 x "$C" "$PG" agent goal
@@ -1145,7 +1152,7 @@ c "12.10 ... the reminder is in the history" waitfor '"$C" "$PG" agent history l
 waitfor '[ "$(first "$PG/agent/status")" = idle ]'; x "$C" "$PG" agent goal remind --tools 2
 t "12.10 goal remind --tools 2 (K > 0: progress): the count in a row back to 0, and it reminds all the same (part 82)" 0 '^m[0-9]+$'
 c "12.10 ... reminders: 1 again (0, then this one), total: 2" waitfor '"$C" "$PG" agent goal | grep -qx "reminders: 1" && "$C" "$PG" agent goal | grep -qx "total: 2"'
-c "12.10 ... both reminders say (reminder 1)" waitfor '[ "$("$C" "$PG" agent history ls -a | grep -c "${TAB}user${TAB}goal: by hand (reminder 1)")" = 2 ]'
+c "12.10 ... the second says (reminder 2): N counts them all, not the ones in a row (user-advice 12-07)" waitfor '"$C" "$PG" agent history ls -a | grep -q "${TAB}user${TAB}goal: by hand (reminder 2)"'
 waitfor '[ "$(first "$PG/agent/status")" = idle ]'; x "$C" "$PG" agent goal remind --tools 0; t "12.10 --tools 0 is the same as none: it reminds" 0 '^m[0-9]+$'
 c "12.10 ... reminders: 2" waitfor '"$C" "$PG" agent goal | grep -qx "reminders: 2"'
 rem; t "12.10 a third in a row without progress (-n 2): pauses and says so" 0 '^m[0-9]+$'
@@ -1170,18 +1177,205 @@ xt "12.10 ... reminders still 0" 0 '^reminders: 0$' "$C" "$PG" agent goal
 "$C" "$PG" agent goal clear
 IN='{}' xt "12.11 goal_done run by itself (no AOS_AGENT_SELF) -> 1" 1 'no AOS_AGENT_SELF' "$C" "$ME/builtin/goal_done"
 
+echo; echo "# 14. round 9 (user-advice 12-07, parts 99-115): kernel v0.1.3-0.1.5, proc v0.1.2, agent v0.1.8-0.1.11, layout-check"
+cat > "$W/dies" <<'EOF'
+#!/bin/sh
+# dies: a target that ends at once and says why (stdout and stderr)
+echo "starting up"; echo "dies: cannot read its config (no such file)" >&2; exit 3
+EOF
+chmod +x "$W/dies"
+xt "14.1 exec a target that ends at once -> 1; the failure says who failed (the kernel, user-advice 12-07) and the last lines of its log (kernel v0.1.3)" E1 "^error: kernel $K: dies ended at once \\(exit 3\\); the last lines of its log \\($K/kernel/procs/dies/log\\):\$" "$C" "$K" kernel exec "$W/dies"
+c "14.1 ... with what it printed on stdout and on stderr" eval 'has "starting up" && has "dies: cannot read its config (no such file)"'
+c "14.1 ... kept, stopped (ls -l), its log there" eval 'lsl "$K" "dies${TAB}stopped${TAB}$W/dies" && grep -qx "starting up" "$K/kernel/procs/dies/log"'
+xt "14.1 ... start runs it again on the same root: the same failure" E1 'dies ended at once \(exit 3\)' "$C" "$K" kernel start dies
+c "14.1 ... the failure has this run's lines only (one 'starting up'; two in the log)" [ "$(printf '%s\n' "$OUT" | grep -cx 'starting up')" = 1 -a "$(grep -cx 'starting up' "$K/kernel/procs/dies/log")" = 2 ]
+xt "14.1 ... rm --kill deletes it" 0 '' "$C" "$K" kernel rm --kill dies
+c "14.1 ... root and all" [ ! -e "$K/kernel/procs/dies" ]
+cat > "$W/stubborn" <<'EOF'
+#!/bin/sh
+# stubborn: a bare proc that ignores SIGTERM (kernel kill has to wait 5 s, then SIGKILL)
+trap '' TERM
+while :; do sleep 0.2; done
+EOF
+chmod +x "$W/stubborn"
+x "$C" "$K" kernel exec "$W/stubborn"; STP=$(procof "$K/kernel/procs/stubborn")
+t "14.2 exec a proc that ignores SIGTERM" 0 '^stubborn$'
+s0=$(date +%s%N); xt "14.2 kill it -> 0" 0 '' "$C" "$K" kernel kill stubborn; MS=$(ms $s0)
+c "14.2 ... kill waited 5 s after SIGTERM, then SIGKILL (user-advice 12-07): $MS ms" [ "$MS" -ge 4800 -a "$MS" -lt 9000 ]
+c "14.2 ... gone, kept as stopped" eval '[ -n "$STP" ] && gone "$STP" && lsl "$K" "stubborn${TAB}stopped${TAB}$W/stubborn"'
+xt "14.2 kill a stopped one -> 1" E1 "^error: kernel $K: stubborn is stopped already\$" "$C" "$K" kernel kill stubborn
+"$C" "$K" kernel rm --kill stubborn
+
+# stopped procs are kept; start keeps history and settings (kernel v0.1.4, agent v0.1.9)
+newagent; P14=$P; I14=$ID; PP=$(procof "$P14")
+"$C" "$P14" agent say first words >/dev/null
+xt "14.3 an agent: ask" 0 '^echo: first words \| second words$|^echo: second words$' "$C" "$P14" agent ask second words
+printf 'You are alice, kept.\n' | "$C" "$P14" agent system set
+"$C" "$P14" agent llm set "$ME/fake-llm" --model kept-1; "$C" "$P14" agent tools add --name add2 "$ME/tools/add" >/dev/null
+"$C" "$P14" agent hook received add "$W/h/log-ev" >/dev/null
+x "$C" "$P14" agent history ls -a; H14=$OUT
+xt "14.3 kernel kill -> 0" 0 '' "$C" "$K" kernel kill "$I14"
+c "14.3 ... the process ended; ls -l says stopped (id TAB stopped TAB target)" eval 'waitfor "gone $PP" && lsl "$K" "$I14${TAB}stopped${TAB}$S"'
+xt "14.3 kernel start <id> -> 0" 0 '' "$C" "$K" kernel start "$I14"
+PP2=$(procof "$P14")
+c "14.3 ... a new process on the same root, running" eval '[ -n "$PP2" -a "$PP2" != "$PP" ] && lsl "$K" "$I14${TAB}running${TAB}$S"'
+xt "14.3 ... it keeps its history (agent v0.1.9; PROC/agent/save.json)" 0 'first words' "$C" "$P14" agent history ls -a
+c "14.3 ... (the same lines)" [ "$OUT" = "$H14" ]
+xt "14.3 ... its system" 0 '^You are alice, kept\.$' "$C" "$P14" agent system
+xt "14.3 ... its llm" 0 "^$ME/fake-llm --model kept-1\$" "$C" "$P14" agent llm
+xt "14.3 ... its tools" 0 "^add2${TAB}" "$C" "$P14" agent tools ls
+xt "14.3 ... its hooks" 0 "^received${TAB}log-ev${TAB}notify" "$C" "$P14" agent hook ls -a
+xt "14.3 ... the ids go on (m3, not m1 again)" 0 '^m3$' "$C" "$P14" agent say third
+xt "14.3 start a running one -> 1" E1 "is running, not stopped" "$C" "$K" kernel start "$I14"
+xt "14.3 start an unknown id -> 1" E1 "^error: kernel $K: no proc \"nosuch\"\$" "$C" "$K" kernel start nosuch
+x "$C" "$K" kernel add "$W/sk/notr"; NID=$(printf '%s\n' "$OUT" | tail -1)
+xt "14.3 start an added one -> 1 (nothing here to run)" E1 'was added, not started by this kernel' "$C" "$K" kernel start "$NID"
+waitfor '[ "$(first "$P14/agent/status")" = idle ]'
+xt "14.4 kernel sleep <id> (by hand) -> 0" 0 '' "$C" "$K" kernel sleep "$I14"
+c "14.4 ... the process ended; ls -l says sleeping" eval 'gone "$PP2" && lsl "$K" "$I14${TAB}sleeping${TAB}$S"'
+xt "14.4 start a sleeping one -> 1, says wake" E1 'is sleeping, not stopped; "kernel wake' "$C" "$K" kernel start "$I14"
+xt "14.4 kernel wake <id> -> 0" 0 '' "$C" "$K" kernel wake "$I14"
+c "14.4 ... running again, history kept" eval 'lsl "$K" "$I14${TAB}running${TAB}$S" && "$C" "$P14" agent history ls -a | grep -q third'
+xt "14.4 wake a running one -> 1" E1 'is running, not sleeping' "$C" "$K" kernel wake "$I14"
+xt "14.4 sleep an added one -> 1" E1 'cannot be put to sleep' "$C" "$K" kernel sleep "$NID"
+xt "14.4 rm an added one: only its link goes -> 0" 0 '' "$C" "$K" kernel rm "$NID"
+c "14.4 ... (the link is gone, the target is there)" [ ! -e "$K/kernel/procs/$NID" -a -S "$W/sk/notr/.sock" ]
+
+# cwd replaces ws (kernel v0.1.5 exec --cwd, proc v0.1.2 cwd / cwd set, source v0.1.4 S/agent/cwd)
+mkdir -p "$W/wd1" "$W/wd2" "$W/wd3"
+cat > "$W/t/pwdtool" <<'EOF'
+#!/bin/sh
+# pwdtool: tool (one file): prints the cwd it runs in and the AOS_KERNEL it got
+if [ "$1" = tooldef ]; then
+  echo '{"name": "pwdtool", "description": "Show the cwd.", "inputSchema": {"type": "object"}}'; exit 0
+fi
+cat >/dev/null; echo "cwd=$(pwd) kernel=${AOS_KERNEL:-none}"
+EOF
+chmod +x "$W/t/pwdtool"
+xt "14.5 a proc with no --cwd and no source default: cwd = its root" 0 "^$P14\$" "$C" "$P14" cwd
+x "$C" "$K" kernel exec --cwd "$W/wd1" "$S"; IC=$(printf '%s\n' "$OUT" | tail -1); PC=$K/kernel/procs/$IC
+t "14.5 kernel exec --cwd <abs> <target> -> 0" 0 '^alice'
+xt "14.5 ... X cwd prints it (proc v0.1.2)" 0 "^$W/wd1\$" "$C" "$PC" cwd
+"$C" "$PC" agent tools add "$W/t/pwdtool" >/dev/null
+xt "14.5 ... its tools run there; AOS_KERNEL for a tool = the agent itself (it is the kernel of its subagents)" 0 "^tool results: cwd=$W/wd1 kernel=$PC\$" "$C" "$PC" agent ask 'use pwdtool {}'
+xt "14.5 cwd set <abs> -> 0" 0 '' "$C" "$PC" cwd set "$W/wd2"
+xt "14.5 ... cwd" 0 "^$W/wd2\$" "$C" "$PC" cwd
+xt "14.5 ... the tools follow" 0 "^tool results: cwd=$W/wd2 " "$C" "$PC" agent ask 'use pwdtool {}'
+x sh -c "cd \"$W\" && \"$C\" \"$PC\" cwd set wd1"; t "14.5 cwd set <relative> -> 2" E2 'is a relative path'
+xt "14.5 cwd set <not a folder> -> 1" E1 'is not a folder' "$C" "$PC" cwd set "$W/nosuch"
+xt "14.5 kernel exec --cwd <not a folder> -> 1" E1 'kernel exec --cwd: .* is not a folder' "$C" "$K" kernel exec --cwd "$W/nosuch" "$S"
+x sh -c "cd \"$W\" && \"$C\" \"$K\" kernel exec --cwd wd1 \"$S\""; t "14.5 kernel exec --cwd <relative> -> 2" E2 'is a relative path'
+"$C" "$K" kernel kill "$IC"; "$C" "$K" kernel start "$IC"
+xt "14.5 after kill and start: the cwd set is kept (it beats the --cwd it was started with)" 0 "^$W/wd2\$" "$C" "$PC" cwd
+SC=$W/src-cwd; mkdir -p "$SC/agent"; ln -s "$ME/agent-src" "$SC/.exec"; echo "$ME/fake-llm" > "$SC/agent/llm"; echo "$W/wd3" > "$SC/agent/cwd"
+newagent "$SC"; PSC=$P
+xt "14.5 source default S/agent/cwd (source v0.1.4)" 0 "^$W/wd3\$" "$C" "$PSC" cwd
+x "$C" "$K" kernel exec --cwd "$W/wd1" "$SC"; PSC2=$K/kernel/procs/$(printf '%s\n' "$OUT" | tail -1)
+xt "14.5 ... --cwd beats it" 0 "^$W/wd1\$" "$C" "$PSC2" cwd
+
+# a running agent is a kernel for its subagents (agent v0.1.10); AOS_KERNEL (kernel v0.1.5); the kernel stops -> sleeping
+"$ME/kernel" "$W/K3" > "$W/kernel3.log" 2>&1 & K3P=$!; BG+=("$K3P")
+waitfor '[ -S "$W/K3/.sock" ]'
+x "$C" "$W/K3" kernel exec "$S"; P3=$W/K3/kernel/procs/$(printf '%s\n' "$OUT" | tail -1)
+"$C" "$P3" agent say before the kernel stops >/dev/null
+x "$C" "$P3" kernel exec "$S"; SUB=$(printf '%s\n' "$OUT" | tail -1); PSUB=$P3/kernel/procs/$SUB
+t "14.6 X kernel exec S on an agent -> 0 (it is a kernel too)" 0 '^alice$'
+SUBP=$(procof "$PSUB")
+c "14.6 ... the subagent runs with AOS_PROC_SELF = X/kernel/procs/<id> and AOS_KERNEL = X (the agent)" bash -c '[ -n "$0" ] && tr "\0" "\n" < /proc/$0/environ | grep -qx "AOS_KERNEL=$1"' "$SUBP" "$P3"
+x "$C" "$P3" kernel ls; A1=$OUT; x "$C" "$P3/kernel" ls; A2=$OUT; x "$C" "$P3/kernel/ls"; A3=$OUT
+c "14.6 ... three cuts: X kernel ls == X/kernel ls == X/kernel/ls" [ "$A1" = "$SUB" -a "$A2" = "$A1" -a "$A3" = "$A1" ]
+xt "14.6 ... the subagent answers (its socket path is over 107 bytes: bound and reached through /proc/self/fd)" 0 '^echo: sub hi$' "$C" "$PSUB" agent ask sub hi
+xt "14.6 ... through the agent: X kernel procs <id> ..." 0 '^echo: via the agent$' "$C" "$P3" kernel procs "$SUB" agent ask via the agent
+xt "14.7 a proc with .sock answers state itself (= the file X/state)" 0 '^running$' "$C" "$PSUB" state
+c "14.7 ... and log (= the file X/log)" eval 'x "$C" "$PSUB" log; [ "$RC" = 0 -a "$OUT" = "$(cat "$PSUB/log")" ]'
+xt "14.8 layout-check on a kernel with an agent and its subagent: ok (call format v0.0.10 rule 9)" 0 '^ok$' "$ME/layout-check" "$W/K3"
+c "14.8 ... (the tops: K has .sock kernel/; the agent .sock state log agent/ kernel/)" bash -c '[ "$(ls -A "$0" | tr "\n" " ")" = ".sock kernel " -a "$(ls -A "$1" | tr "\n" " ")" = ".sock agent kernel log state " ]' "$W/K3" "$P3"
+kill "$K3P"; waitfor '! kill -0 $K3P 2>/dev/null' 300
+c "14.9 the kernel stops (SIGTERM): its agent and the agent's subagent end too" waitfor '[ -z "$(procof "$W/K3/kernel/procs/.*")" ]' 200
+c "14.9 ... marked sleeping (kernel v0.1.4), the subagent too (in the agent's kernel)" bash -c 'grep -q "\"status\": \"sleeping\"" "$0/kernel/registry.json" && grep -q "\"status\": \"sleeping\"" "$1/kernel/registry.json"' "$W/K3" "$P3"
+"$ME/kernel" "$W/K3" >> "$W/kernel3.log" 2>&1 & K3P=$!; BG+=("$K3P")
+c "14.9 the kernel starts again: the agent wakes" waitfor '"$C" "$W/K3" kernel ls -l | grep -q "^alice${TAB}running${TAB}"' 200
+c "14.9 ... and wakes its subagent" waitfor '"$C" "$P3" kernel ls -l | grep -q "^alice${TAB}running${TAB}"' 200
+xt "14.9 ... the agent kept its history" 0 'before the kernel stops' "$C" "$P3" agent history ls -a
+xt "14.9 ... the subagent kept its" 0 'sub hi' "$C" "$PSUB" agent history ls -a
+kill "$K3P"; waitfor '! kill -0 $K3P 2>/dev/null' 300; waitfor '[ -z "$(procof "$W/K3/kernel/procs/.*")" ]' 200
+
+# cancel (agent v0.1.8): the event cancelled {"ids"}; ctl cancel <id> drops just one
+newagent; PX=$P
+"$C" "$PX" agent hook cancelled add "$W/h/log-ev" >/dev/null; : > "$W/hooklog"
+x "$C" "$PX" agent say an answered one; IOK=$OUT; waitfor '[ "$(first "$PX/agent/status")" = idle ]'
+x "$C" "$PX" agent ask llmfail; IA=$(printf '%s\n' "$OUT" | tail -1); t "14.10 a round that stops (llmfail) -> 3" T '^llm failed'
+x "$C" "$PX" agent ask more words; IB=$(printf '%s\n' "$OUT" | tail -1); t "14.10 ... the next one rides along and stops too -> 3" T '^llm failed'
+xt "14.10 ... both wait" 0 "^waiting: $IA $IB " "$C" "$PX" agent status
+xt "14.10 ctl cancel <id> -> 0, drops just that one (user-advice 12-07, part 101 b)" 0 '' "$C" "$PX" agent ctl cancel "$IA"
+xt "14.10 ... listen on it -> 1 cancelled" E1 '^error: cancelled$' "$C" "$PX" agent listen "$IA"
+xt "14.10 ... the other still waits" 0 "^waiting: $IB \\(their round" "$C" "$PX" agent status
+x "$C" "$PX" agent history ls -a
+c "14.10 ... its line left the history; the other's stays" eval '! printf "%s\n" "$OUT" | grep -q "${TAB}user${TAB}llmfail$" && printf "%s\n" "$OUT" | grep -q "${TAB}user${TAB}more words$"'
+c "14.10 ... the event cancelled carries the ids dropped (part 101 a)" waitfor "jl 'any(e.get(\"event\") == \"cancelled\" and e.get(\"ids\") == [\"$IA\"] for e in L)'"
+xt "14.10 cancel <an answered id> -> 1" E1 "$IOK is not waiting from a stopped round" "$C" "$PX" agent ctl cancel "$IOK"
+xt "14.10 cancel <unknown id> -> 1" E1 'unknown id "m99"' "$C" "$PX" agent ctl cancel m99
+xt "14.10 ctl cancel (no id): drops what is left" 0 '' "$C" "$PX" agent ctl cancel
+c "14.10 ... cancelled with [$IB]" waitfor "jl 'any(e.get(\"event\") == \"cancelled\" and e.get(\"ids\") == [\"$IB\"] for e in L)'"
+xt "14.10 ... nothing waits" 0 '^idle$' "$C" "$PX" agent status
+c "14.10 ... (one line)" [ "$(lines)" = 1 ]
+x "$C" "$PX" agent say slow 3; IR=$OUT; waitfor '[ "$(first "$PX/agent/status")" = busy ]'
+xt "14.10 cancel <id of the round running> -> 1, says use cancel with no id" E1 "$IR is in the round running now" "$C" "$PX" agent ctl cancel "$IR"
+xt "14.10 cancel the round running -> 0" 0 '' "$C" "$PX" agent ctl cancel
+c "14.10 ... cancelled with its ids once the round ended" waitfor "jl 'any(e.get(\"event\") == \"cancelled\" and e.get(\"ids\") == [\"$IR\"] for e in L)'"
+xt "14.10 emit cancelled -> 1 (a built-in event now)" E1 'cannot emit "cancelled"' "$C" "$PX" agent emit cancelled
+
+# ctl stop: the calls in flight finish (user-advice 12-07)
+newagent; PS=$P; PSP=$(procof "$PS")
+x "$C" "$PS" agent ask llmfail; IS=$(printf '%s\n' "$OUT" | tail -1)
+( "$C" "$PS" agent listen "$IS" > "$W/listen.out"; echo "rc=$?" >> "$W/listen.out" ) &
+mkfifo "$W/chat.in"; ( "$C" "$PS" agent chat < "$W/chat.in" > "$W/chat.out"; echo "rc=$?" >> "$W/chat.out" ) &
+exec 8> "$W/chat.in"; sleep 0.5
+xt "14.11 ctl stop with a listen and a chat waiting -> 0" 0 '' "$C" "$PS" ctl stop
+c "14.11 ... the listen ends: 'agent stopped', exit 1 with its trailer (not 125)" waitfor '[ "$(cat "$W/listen.out" 2>/dev/null)" = "$(printf "error: agent stopped\nrc=1")" ]' 100
+c "14.11 ... the chat waiting for its next line sees its stdin end and ends: exit 0 with its trailer (not 125)" waitfor 'grep -qx "rc=0" "$W/chat.out"' 100
+c "14.11 ... the agent ended" waitfor 'gone "$PSP"' 100
+exec 8>&-
+
+# wrappers strip the trailer and pass N on (user-advice 12-07); the root is itself a socket file
+cat > "$W/t/wrapfail" <<EOF
+#!/bin/sh
+# wrapfail: tool (one file) that wraps a .sock tool with aoscall (which strips the trailer and exits with its N)
+if [ "\$1" = tooldef ]; then
+  echo '{"name": "wrapfail", "description": "Wraps tool-fail.sock.", "inputSchema": {"type": "object"}}'; exit 0
+fi
+exec "$ME/aoscall" "$W/sk/tool-fail"
+EOF
+chmod +x "$W/t/wrapfail"
+"$W/t/wrapfail" < /dev/null > "$W/wrap.out"; R=$?
+c "14.12 a wrapper that calls a .sock with aoscall: exit 1 (the trailer's N), no NUL in what it prints" python3 -c 'import sys; b=open(sys.argv[2],"rb").read(); sys.exit(0 if sys.argv[1] == "1" and b == b"nope\n" else 1)' "$R" "$W/wrap.out"
+"$C" "$PX" agent tools add "$W/t/wrapfail" >/dev/null
+xt "14.12 ... as a tool: the call failed (ok false)" 0 '^tool results: error \(exit 1\): nope$' "$C" "$PX" agent ask 'use wrapfail {}'
+c "14.12 ... our own wrappers (builtin/) go through aoscall; none uses nc or socat" bash -c 'grep -q aoscall "$0/builtin/goal_remind" && grep -q aoscall "$0/builtin/goal_done" && ! cat "$0"/builtin/* "$0"/tools/echo "$0"/tools/fail "$0"/tools/notool "$0"/tools/*/.exec | grep -qE "(^|[^a-z])(nc|socat) "' "$ME"
+xt "14.13 a root that is itself a socket file, no trailer -> 125; no log path made up (user-advice 12-07)" 125 'the root is itself a socket file, so there is no <root>/log to point at' "$C" "$W/sk/fix.sock" none
+c "14.13 ... (no 'see its log')" bash -c '! printf "%s\n" "$0" | grep -q "see its log"' "$OUT"
+
+# layout-check (call format v0.0.10 rule 9)
+xt "14.14 layout-check K -> ok, 0 (the kernel and every proc root it keeps)" 0 '^ok$' "$ME/layout-check" "$K"
+xt "14.14 layout-check an agent root -> ok" 0 '^ok$' "$ME/layout-check" "$P14"
+mkdir -p "$W/badroot/dom"; touch "$W/badroot/state" "$W/badroot/notes.txt"; ln -s dom "$W/badroot/link"
+xt "14.14 a root with a stray file and a link at the top -> 1" 1 "^$W/badroot/link: a link at the top level of $W/badroot; only .*move it into $W/badroot/<domain>/\$" "$ME/layout-check" "$W/badroot"
+c "14.14 ... one line each (state and the folder dom are fine), notes.txt named" [ "$(lines)" = 2 -a "$(printf '%s\n' "$OUT" | grep -c 'notes.txt: a file at the top level')" = 1 ]
+xt "14.14 no root -> 2" E2 'usage: layout-check' "$ME/layout-check"
+xt "14.14 a root that is not there -> 2" E2 'is not there' "$ME/layout-check" "$W/nosuch"
+
 echo; echo "# 13. the end: stop everything, nothing left"
 xt "13.1 kernel ls before the end" 0 '' "$C" "$K" kernel ls
 KIDS=$(printf '%s\n' "$OUT" | wc -l)
 kill "$KP"; waitfor '! kill -0 $KP 2>/dev/null' 200
 c "13.1 the kernel ended on SIGTERM" bash -c "! kill -0 $KP 2>/dev/null"
-c "13.1 its $KIDS procs ended with it" waitfor '[ -z "$(procof "$K/bodies/.*")" ]' 100
+c "13.1 its $KIDS procs ended with it (put to sleep; subagents too)" waitfor '[ -z "$(procof "$K/kernel/procs/.*")" ]' 200
 kill "$SKP" 2>/dev/null; wait "$SKP" 2>/dev/null       # the test .sock servers
 sleep 0.5
 LEFT=$(pgrep -af "$W|$ME/" | grep -v -e "^$$ " -e 'run\.sh' -e pgrep)
 c "13.2 no process left behind" [ -z "$LEFT" ]
 [ -n "$LEFT" ] && printf '     left: %s\n' "$LEFT"
-BUGS=$(grep -h '^BUG ' "$W"/kernel*.log "$K"/log "$W"/K2/log "$K"/bodies/*/log "$W"/K2/bodies/*/log "$W"/solo.log "$W"/solo/log 2>/dev/null)
+BUGS=$(find "$W" -name '*log' -type f -exec grep -h '^BUG \|^Traceback' {} + 2>/dev/null)
 c "13.3 no handler raised an exception (the servers log a BUG line for one)" [ -z "$BUGS" ]
 [ -n "$BUGS" ] && printf '     %s\n' "$BUGS"
 

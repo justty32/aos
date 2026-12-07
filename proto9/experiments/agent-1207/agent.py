@@ -1,11 +1,12 @@
-# agent.py: the running agent of the agent-1207 prototype (agent spec, running body v0.1.0-v0.1.7, on top of proc v0.1.0-v0.1.1 and call format v0.0.9) -- one process serving BODY/.sock (all argv) and BODY/agent/.sock (argv after "agent"), writing BODY/state (the proc's: running|stopping), BODY/agent/status (the agent's: idle|busy|paused|stopping) and its own log BODY/log (proc v0.1.1 X/log; "X log" prints it); exit codes go back in the reply's trailer (rule 6), 3 = taken, do not send again (ask, ctl pause -t); BODY = AOS_PROC_SELF from kernel exec; also loads an agent source folder (source v0.1.3) and runs in-process for a one-shot `S agent ask`.
+# agent.py: the running agent of the agent-1207 prototype (agent spec, running body v0.1.0-v0.1.11, on top of proc v0.1.0-v0.1.2 and call format v0.0.9) -- one process serving PROC/.sock (all argv), PROC/agent/.sock (argv after "agent") and, as a kernel for its subagents, PROC/kernel/ (kernlib); writing PROC/state (the proc's: running|stopping), PROC/agent/status (the agent's: idle|busy|paused|stopping), its own log PROC/log ("X log" prints it) and what it keeps across a restart, PROC/agent/save.json; exit codes go back in the reply's trailer (rule 6), 3 = taken, do not send again (ask, ctl pause -t); PROC = AOS_PROC_SELF from kernel exec; also loads an agent source folder (source v0.1.4) and runs in-process for a one-shot `S agent ask`.
 import collections, copy, json, os, re, signal, sys, threading, time
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import aoslib as L
+import kernlib
 
 HERE = os.path.dirname(os.path.realpath(__file__))
-EVENTS = ['received', 'done', 'tool', 'llm_failed', 'status', 'before_received', 'before_tool', 'before_llm']
+EVENTS = ['received', 'done', 'tool', 'llm_failed', 'status', 'cancelled', 'before_received', 'before_tool', 'before_llm']
 BEFORE_EVENTS = [e for e in EVENTS if e.startswith('before_')]     # v0.1.5: before_ names are kept for these
 EVENT_RE = re.compile(r'^[A-Za-z0-9_-]+$')
 GOAL_HOOKS = {'done': ('goal_remind', os.path.join(HERE, 'builtin', 'goal_remind'))}      # v0.1.7: event -> (hook name, target)
@@ -15,7 +16,7 @@ PROC_ENV = 'AOS_PROC_SELF'    # kernel v0.1.0: kernel exec runs the target with 
 HOOK_ENV = 'AOS_HOOK_EVENT'   # v0.1.5: put in the env of a hook = the event's name (built-in and emitted alike)
 MAX_WARNINGS = 10      # status keeps the last 10 distinct warnings (lines after the first)
 LLM_TIMEOUT, TOOL_TIMEOUT, HOOK_TIMEOUT = 300, 300, 60    # llm / tool: ours (no spec); hook: source v0.1.3, v0.1.5
-LOG = {'on': False}     # a running agent logs into BODY/log (its own file); a one-shot or read-only S command logs nowhere
+LOG = {'on': False}     # a running agent logs into PROC/log (its own file); a one-shot or read-only S command logs nowhere
 ASK_TIMEOUT = 600      # v0.1.0 ask -t default
 GOAL_NUDGES = 3        # v0.1.7 goal set -n default
 TIMED_OUT = 124        # our exit code for an ask that timed out and was withdrawn (as timeout(1))
@@ -23,8 +24,8 @@ TAKEN = 3              # agent v0.1.0 #5: taken (the sentence or the request), n
 
 
 def log(msg):
-    """The process log: a running agent writes its own, BODY/log (the kernel keeps none of a target's output, user-advice
-    12-07); a one-shot has no body, so nothing. Never the output of a call: warnings go into status (v0.1.1)."""
+    """The process log: a running agent writes its own, PROC/log (the kernel keeps none of a target's output, user-advice
+    12-07); a one-shot has no PROC, so nothing. Never the output of a call: warnings go into status (v0.1.1)."""
     if LOG['on']:
         sys.stderr.write(f'agent[{os.getpid()}] {msg}\n')
         sys.stderr.flush()
@@ -60,7 +61,7 @@ def check_emit(ev):
     if bad:
         return 2, bad
     if ev in EVENTS:
-        return 1, f'cannot emit "{ev}": the eight built-in events ({" ".join(EVENTS)}) are the agent\'s own'
+        return 1, f'cannot emit "{ev}": the nine built-in events ({" ".join(EVENTS)}) are the agent\'s own'
     if ev.startswith('before_'):
         return 1, f'cannot emit "{ev}": before_ events cannot be emitted'
     return None
@@ -109,8 +110,16 @@ def load_source(S):
     """Defaults of a source folder S: S/agent/{llm,system,tools/,hooks/<event>/{notify,blockable}/}. Warnings go to
     d['warnings'] (never stderr): the running one shows them in its status; the read-only S commands drop them."""
     ad = os.path.join(S, 'agent')
-    d = {'llm_line': '', 'llm': [], 'system': '', 'history': [], 'tools': {}, 'hooks': {}, 'warnings': []}
+    d = {'llm_line': '', 'llm': [], 'system': '', 'history': [], 'tools': {}, 'hooks': {}, 'warnings': [], 'cwd': None}
     log = d['warnings'].append
+    p, raw, _ = L.read_named(ad, 'cwd')      # source v0.1.4: the default cwd (a relative one is taken from S/agent/, as llm)
+    if p and raw.strip():
+        c = raw.strip().splitlines()[0].strip()
+        c = os.path.normpath(c if os.path.isabs(c) else os.path.join(ad, c))
+        if os.path.isdir(c):
+            d['cwd'] = c
+        else:
+            log(f'source cwd skipped: {p}: {c} is not a folder')
     p, raw, _ = L.read_named(ad, 'llm')
     if p:
         lines = raw.strip().splitlines()
@@ -231,8 +240,10 @@ def reply(out, rc, text):
     return rc
 
 
-def write_file(path, text):
-    tmp = os.path.join(os.path.dirname(path), '.' + os.path.basename(path) + '.tmp')
+def write_file(path, text, tmpdir=None):
+    """Write by a temp file and a rename. tmpdir: where the temp file goes (PROC/state's goes in PROC/agent/, so not even
+    for a moment is there anything but proc entries at the top level, call format v0.0.10 rule 9)."""
+    tmp = os.path.join(tmpdir or os.path.dirname(path), '.' + os.path.basename(path) + '.tmp')
     with open(tmp, 'w') as fh:
         fh.write(text)
     os.replace(tmp, path)
@@ -249,20 +260,23 @@ def read_file(path):
 # ---------- the running agent ----------
 
 class Agent:
-    def __init__(self, body=None, src=''):
+    def __init__(self, proc=None, src=''):
         # v0.1.4 gives AOS_AGENT_SELF to tools only; one inherited from whoever started us (e.g. this is a one-shot
         # `S agent ask` run inside another agent's tool) must not reach our hooks, llm or tools. One agent per process.
         # Likewise AOS_PROC_SELF (kernel v0.1.0): read once by run(); a tool or hook is also run with no argv, and one that is
         # an agent source folder must not take it for "kernel exec started me here".
         # user-advice 12-07: drop all three inherited ones (AOS_HOOK_EVENT too: a hook that runs a one-shot ask), give only ours.
-        for v in (SELF_ENV, PROC_ENV, HOOK_ENV):
+        for v in (SELF_ENV, PROC_ENV, HOOK_ENV, kernlib.KERNEL_ENV):   # AOS_KERNEL too: tools get ours, see run_tool
             os.environ.pop(v, None)
-        self.body, self.src = body, src
+        self.proc, self.src = proc, src
         self.cv = threading.Condition(threading.RLock())
         self.llm, self.system, self.history = [], '', []
         self.tools, self.hooks = {}, {}
         self.descs = {}           # v0.1.4 tools add --desc: name -> the description sent to the model
         self.goal = None
+        self.cwd = None           # proc v0.1.2 cwd: where its tools, hooks and llm run (None = the caller's, a one-shot)
+        self.cwd_set = None       # one given by "cwd set" (kept across a restart, so it wins then)
+        self.kernel = None        # agent v0.1.10: a running agent is a kernel for its subagents (PROC/kernel/)
         self.inbox, self.answers, self.known = [], {}, set()
         self.round = None
         self.stalled = None       # v0.1.3: {"ids", "added", "reason"} of a round that stopped (llm failed / before_llm blocked)
@@ -277,6 +291,7 @@ class Agent:
         self.hook_busy = False
         self.hook_quit = False
         self.hook_worker = None
+        self.save_lock = threading.Lock()
         self.update_state()
 
     def apply_source(self, d):
@@ -286,7 +301,32 @@ class Agent:
         self.descs = {}
         self.hooks = copy.deepcopy(d['hooks'])
         self.warnings = list(d['warnings'])[-MAX_WARNINGS:]
+        self.cwd = d['cwd']
         self.update_state()
+
+    # ----- kept across a restart (kernel start / wake, agent v0.1.9): PROC/agent/save.json -----
+    SAVED = ('n', 'llm', 'system', 'history', 'tools', 'descs', 'hooks', 'goal', 'cwd_set')
+
+    def save(self):
+        if not self.proc:
+            return
+        with self.cv:
+            d = json.dumps({k: getattr(self, k) for k in self.SAVED}, ensure_ascii=False)
+        with self.save_lock:
+            write_file(os.path.join(self.proc, 'agent', 'save.json'), d)
+
+    def restore(self):
+        """After apply_source: what the agent had when it stopped wins over the source's defaults."""
+        try:
+            with open(os.path.join(self.proc, 'agent', 'save.json'), encoding='utf-8') as fh:
+                d = json.load(fh)
+        except (OSError, ValueError):
+            return False
+        with self.cv:
+            for k in self.SAVED:
+                if k in d:
+                    setattr(self, k, d[k])
+        return True
 
     # ----- state (proc v0.1.0 #2, agent v0.1.1 #2) -----
     def update_state(self):
@@ -310,10 +350,10 @@ class Agent:
             if text == self.state_text:
                 return
             old, self.state, self.state_text = self.state, s, text
-            if self.body:       # v0.1.1: the agent's own status, apart from the proc's BODY/state
-                write_file(os.path.join(self.body, 'agent', 'status'), text)
+            if self.proc:       # v0.1.1: the agent's own status, apart from the proc's PROC/state
+                write_file(os.path.join(self.proc, 'agent', 'status'), text)
                 if s == 'stopping':
-                    write_file(os.path.join(self.body, 'state'), 'stopping\n')
+                    write_file(os.path.join(self.proc, 'state'), 'stopping\n', os.path.join(self.proc, 'agent'))
             self.cv.notify_all()
         if old is not None and old != s:
             self.fire('status', {'from': old, 'to': s})
@@ -335,7 +375,7 @@ class Agent:
         return dict(os.environ, **{HOOK_ENV: event})
 
     def fire(self, event, data):
-        self.fire_raw(event, json.dumps({'event': event, 'agent': self.body, **data}, ensure_ascii=False).encode())
+        self.fire_raw(event, json.dumps({'event': event, 'agent': self.proc, **data}, ensure_ascii=False).encode())
 
     def fire_raw(self, event, ev):
         """Notify: queue the hooks in the agent's one line (event order; on one event, the hook ls order); not waited for."""
@@ -366,15 +406,17 @@ class Agent:
                     return
                 event, n, h, ev = self.hookq.popleft()
                 self.hook_busy = True
-            L.call_capture(h['target'], [], ev, timeout=h['timeout'], procs=self.children, env=self.hook_env(event))
+            L.call_capture(h['target'], [], ev, timeout=h['timeout'], procs=self.children, env=self.hook_env(event),
+                           cwd=self.cwd)
 
     def gate(self, event, data):
         """Queue the notify hooks, then run the blockable ones in order; the first non-0 (or crash, or timeout) blocks.
         Returns (hook name, reason) or None."""
         self.fire(event, data)
-        ev = json.dumps({'event': event, 'agent': self.body, **data}, ensure_ascii=False).encode()
+        ev = json.dumps({'event': event, 'agent': self.proc, **data}, ensure_ascii=False).encode()
         for n, h in self._hooks(event, True):
-            rc, out = L.call_capture(h['target'], [], ev, timeout=h['timeout'], procs=self.children, env=self.hook_env(event))
+            rc, out = L.call_capture(h['target'], [], ev, timeout=h['timeout'], procs=self.children, env=self.hook_env(event),
+                                     cwd=self.cwd)
             if rc != 0:
                 return n, out.strip() or f'blocked by hook {n} (exit {rc})'
         return None
@@ -504,7 +546,7 @@ class Agent:
         return 1 if bad else 0
 
     def root(self):
-        return self.body or 'X'
+        return self.proc or 'X'
 
     # ----- emit (v0.1.6) -----
     def emit(self, event, data):
@@ -525,13 +567,14 @@ class Agent:
                 if self.stopping:
                     break
                 m = self.inbox.pop(0)
-                r = {'ids': [m['id']], 'cancel': threading.Event(), 'tools_used': 0, 'added': []}
+                r = {'ids': [m['id']], 'cancel': threading.Event(), 'tools_used': 0, 'added': [], 'entries': {}}
                 if self.stalled:    # v0.1.3: the sentences of a stopped round ride along and share this round's answer
                     r['ids'][:0] = self.stalled['ids']
                     r['added'] = list(self.stalled['added'])
+                    r['entries'].update(self.stalled['entries'])
                     self.stalled = None
                 self.round = r
-                self.add(r, {'role': 'user', 'text': m['text']})
+                self.take(r, m)
             self.update_state()
             try:
                 self.run_round(r)
@@ -552,6 +595,17 @@ class Agent:
         self.history.append(e)
         r['added'].append(e)
 
+    def take(self, r, m):
+        """A sentence into the round's history; its entry is kept by id (agent v0.1.8: ctl cancel <id> drops just that one)."""
+        e = {'role': 'user', 'text': m['text']}
+        self.add(r, e)
+        r['entries'][m['id']] = e
+
+    def halted(self):
+        """Why a round ended without its answer: a cancel, or the agent stopping (user-advice 12-07: the calls in flight
+        then end with "agent stopped", exit 1)."""
+        return 'agent stopped' if self.stopping else 'cancelled'
+
     def step(self, r, absorb):
         """Between two steps: wait while paused; before asking the model, take in the new non-queued messages. False = drop this round."""
         with self.cv:
@@ -567,7 +621,7 @@ class Agent:
                         keep.append(m)
                     else:
                         r['ids'].append(m['id'])
-                        self.add(r, {'role': 'user', 'text': m['text']})
+                        self.take(r, m)
                 self.inbox[:] = keep
         self.update_state()
         return not (r['cancel'].is_set() or self.stopping)
@@ -592,7 +646,7 @@ class Agent:
     def run_round(self, r):
         while True:
             if not self.step(r, True):
-                return self.finish(r, 1, 'cancelled')
+                return self.finish(r, 1, self.halted())
             with self.cv:
                 n = len(self.history)
             blocked = self.gate('before_llm', {'history_len': n})
@@ -607,9 +661,9 @@ class Agent:
             with self.cv:
                 req = {'system': self.system, 'history': copy.deepcopy(self.history), 'tools': tools}
             rc, out = L.call_capture(llm[0], llm[1:], json.dumps(req, ensure_ascii=False).encode(), timeout=LLM_TIMEOUT,
-                                     cancel=r['cancel'], procs=self.children)
+                                     cancel=r['cancel'], procs=self.children, cwd=self.cwd)
             if r['cancel'].is_set() or self.stopping:
-                return self.finish(r, 1, 'cancelled')
+                return self.finish(r, 1, self.halted())
             reply = None
             if rc == 0:
                 try:
@@ -633,11 +687,11 @@ class Agent:
                 return self.finish(r, 0, entry['text'])
             for c in calls:
                 if not self.step(r, False):
-                    return self.finish(r, 1, 'cancelled')
+                    return self.finish(r, 1, self.halted())
                 name = c.get('name') if isinstance(c, dict) else None
                 text, ok = self.run_tool(r, c if isinstance(c, dict) else {})
                 if r['cancel'].is_set() or self.stopping:
-                    return self.finish(r, 1, 'cancelled')
+                    return self.finish(r, 1, self.halted())
                 with self.cv:
                     self.add(r, {'role': 'tool', 'id': c.get('id', '') if isinstance(c, dict) else '',
                                          'name': name, 'ok': ok, 'text': text})
@@ -659,10 +713,11 @@ class Agent:
         if blocked is not None:
             return f'blocked: {blocked[1]}', False
         env = dict(os.environ)
-        if self.body:
-            env[SELF_ENV] = self.body
+        if self.proc:
+            env[SELF_ENV] = self.proc
+            env[kernlib.KERNEL_ENV] = self.proc     # our own: a tool that starts a subagent hangs it under this agent
         rc, out = L.call_capture(path, [], json.dumps(args, ensure_ascii=False).encode(), timeout=TOOL_TIMEOUT,
-                                 cancel=r['cancel'], env=env, procs=self.children)
+                                 cancel=r['cancel'], env=env, procs=self.children, cwd=self.cwd)
         r['tools_used'] += 1
         ok = rc == 0
         text = out.rstrip('\n') if ok else f'error (exit {rc}): {out.rstrip()}'
@@ -672,15 +727,19 @@ class Agent:
     def finish(self, r, rc, text, stall=False):
         """stall (v0.1.3: the llm call failed, or v0.1.5: before_llm blocked it): the round stops and goes back to idle;
         its sentences stay in the history unanswered and go with the next one (listen keeps waiting)."""
+        cancelled = None
         with self.cv:
             if rc and r['cancel'].is_set():   # v0.1.1 cancel: all this round put in the history goes, the sentences too
                 ids = {id(e) for e in r['added']}
                 self.history[:] = [e for e in self.history if id(e) not in ids]
+                if not self.stopping:          # v0.1.8: the event cancelled, with the ids dropped
+                    cancelled = list(r['ids'])
             if stall and self.oneshot:     # a one-shot has no next round: it fails (1), the reason on one line
                 text = L.one_line(text)
             if stall and not self.oneshot and not self.stopping:
                 reason = L.one_line(text, 300)     # for the status "waiting:" line (and an ask -k timeout)
-                self.stalled = {'ids': list(r['ids']), 'added': list(r['added']), 'reason': reason}
+                self.stalled = {'ids': list(r['ids']), 'added': list(r['added']), 'reason': reason,
+                                'entries': dict(r['entries'])}
                 for i in r['ids']:      # an ask (no -k) waiting on one of them ends at once (v0.1.3), the reason as it is
                     self.stall_notes[i] = text
             else:
@@ -692,8 +751,11 @@ class Agent:
             pending = len(self.inbox)
             self.cv.notify_all()
         self.update_state()
+        if cancelled:
+            self.fire('cancelled', {'ids': cancelled})
         if rc == 0:     # v0.1.5: "tools" = how many tool calls ran in this round
             self.fire('done', {'ids': r['ids'], 'answer': text, 'tools': r['tools_used'], 'pending': pending})
+        self.save()
 
     # ----- ctl (proc v0.1.0 #1, agent v0.1.1 #1) -----
     def stop(self):
@@ -715,28 +777,60 @@ class Agent:
         for i in st['ids']:
             self.answers[i] = (1, 'cancelled')
             self.stall_notes.pop(i, None)
+        return list(st['ids'])
+
+    def drop_one(self, mid):
+        """v0.1.8 ctl cancel <id> (with self.cv held): drop just that sentence waiting from a stopped round -- its line in
+        the history goes, its listen (and ask -k) get "error: cancelled"; the others keep waiting. When it was the last
+        one, the rest of that round (the model's calls and their results) goes too."""
+        st = self.stalled
+        e = st['entries'].pop(mid)
+        self.history[:] = [x for x in self.history if x is not e]
+        st['added'] = [x for x in st['added'] if x is not e]
+        st['ids'].remove(mid)
+        self.answers[mid] = (1, 'cancelled')
+        self.stall_notes.pop(mid, None)
+        if not st['ids']:
+            self.drop_stalled()
 
     def kill_children(self):
         for p in list(self.children):
             L.killpg(p)
 
-    def ctl(self, what, timeout=None):
+    def ctl(self, what, timeout=None, mid=None):
         """v0.1.1 X agent ctl pause|resume|cancel (no stop: that is the proc's X ctl stop). pause -t S: wait at most S s
-        for it to stop; then exit 3 (the request stays, it stops later)."""
+        for it to stop; then exit 3 (the request stays, it stops later). v0.1.8 cancel [<id>]: no id = the round running,
+        or every sentence waiting from a stopped round; an id = just that waiting sentence. Fires cancelled {"ids"} for
+        what it dropped (a running round's ids go out when the round has ended)."""
+        dropped = None
         with self.cv:
             if what == 'pause':
                 self.paused = True
             elif what == 'resume':
                 self.paused = False
+            elif what == 'cancel' and mid is not None:
+                if self.stalled and mid in self.stalled['ids']:
+                    self.drop_one(mid)
+                    dropped = [mid]
+                elif mid not in self.known:
+                    return 1, f'unknown id "{mid}"'
+                elif self.round is not None and mid in self.round['ids']:
+                    return 1, (f'{mid} is in the round running now, not waiting: "agent ctl cancel" (no id) drops that whole '
+                               'round')
+                else:
+                    return 1, (f'{mid} is not waiting from a stopped round (only those can be dropped one by one; '
+                               'answered, dropped or still in the inbox)')
             elif what == 'cancel':
                 if self.round is not None:
                     self.round['cancel'].set()
                 elif self.stalled:      # user-advice 12-07 (4th round): the round already stopped; cancel drops what waits from it
-                    self.drop_stalled()
+                    dropped = self.drop_stalled()
                 else:
                     return 1, 'nothing to cancel: the agent is not in a round, and no stopped round has messages waiting'
             self.cv.notify_all()
         self.update_state()
+        if dropped:
+            self.fire('cancelled', {'ids': dropped})
         if what != 'pause':
             return 0, ''
         end = None if timeout is None else time.time() + timeout
@@ -765,7 +859,7 @@ class Agent:
         """v0.1.7: goal_set / goal_done / goal_paused go out through emit; the content is the goal as JSON."""
         with self.cv:
             g = dict(self.goal or {})
-        data = {'agent': self.body, 'status': g.get('status'), 'goal': g.get('text'), 'reminders': g.get('count'),
+        data = {'agent': self.proc, 'status': g.get('status'), 'goal': g.get('text'), 'reminders': g.get('count'),
                 'nudges': g.get('nudges'), 'total': g.get('total'), 'max': g.get('max')}
         self.emit(event, json.dumps(data, ensure_ascii=False).encode())
 
@@ -822,34 +916,69 @@ class Agent:
             else:
                 g['count'] += 1
                 g['total'] += 1
-                msg = f'goal: {g["text"]} (reminder {g["count"]})'
+                msg = f'goal: {g["text"]} (reminder {g["total"]})'      # user-advice 12-07: N counts them all
         if paused:
             self.goal_emit('goal_paused')
         return self.say(msg)
 
     # ----- the calls -----
     def handle(self, argv, stdin, out):
-        """BODY/.sock: the proc's own (ctl stop, state, status, src, log) and the agent domain."""
+        """PROC/.sock: the proc's own (ctl stop|pause|resume, state, status, src, log, cwd), the kernel domain (agent
+        v0.1.10: it is a kernel for its subagents) and the agent domain. Whatever changed is saved (kept across a restart)."""
+        try:
+            return self.handle1(argv, stdin, out)
+        finally:
+            self.save()
+
+    def handle1(self, argv, stdin, out):
+        usage = 'usage: ctl stop|pause|resume | state | status | src | log | cwd [set <abs>] | kernel ... | agent ...'
         if not argv:
-            raise L.UsageError('usage: ctl stop | state | status | src | log | agent ...')
+            raise L.UsageError(usage)
         head, rest = argv[0], argv[1:]
-        if head == 'ctl':     # proc v0.1.0: only stop here; the agent's pause/resume/cancel are X agent ctl (v0.1.1)
-            if rest != ['stop']:
-                raise L.UsageError('usage: ctl stop   (the proc\'s ctl; pause, resume, cancel are "agent ctl ...")')
-            self.stop()
-            return 0
-        if head in ('state', 'status'):    # the proc's state (= the file BODY/state); the agent's is "agent status"
-            out.write(read_file(os.path.join(self.body, 'state')) if self.body else 'running\n')
+        if head == 'ctl':     # proc v0.1.0 stop; proc v0.1.2 (optional) pause [-t S] / resume = the agent's own
+            u = ('usage: ctl stop | pause [-t S] | resume   (the proc\'s ctl; cancel is "agent ctl cancel")')
+            if rest == ['stop']:
+                self.stop()
+                return 0
+            if rest == ['resume']:
+                return reply(out, *self.ctl('resume'))
+            if rest[:1] == ['pause']:
+                p = L.AP('ctl pause')
+                p.add_argument('-t', '--timeout', type=float)
+                a = p.parse_args(rest[1:])
+                if a.timeout is not None and a.timeout <= 0:
+                    raise L.UsageError('ctl pause: -t must be more than 0 seconds')
+                return reply(out, *self.ctl('pause', a.timeout))
+            raise L.UsageError(u)
+        if head == 'cwd':     # proc v0.1.2 (optional): cwd, cwd set <abs>
+            if not rest:
+                out.write((self.cwd or os.getcwd()) + '\n')
+                return 0
+            if rest[0] == 'set' and len(rest) == 2:
+                bad = L.path_check('cwd set', rest[1], 'a cwd is a unix folder (give an absolute path)')
+                if bad:
+                    return reply(out, *bad)
+                c = os.path.normpath(rest[1])
+                if not os.path.isdir(c):
+                    return reply(out, 1, f'cwd set: {c} is not a folder')
+                with self.cv:
+                    self.cwd = self.cwd_set = c
+                return 0
+            raise L.UsageError('usage: cwd | cwd set <absolute folder>')
+        if head == 'kernel' and self.kernel is not None:     # agent v0.1.10: X kernel exec ... (three cuts, as a kernel)
+            return self.kernel.cmd(rest, stdin, out)
+        if head in ('state', 'status'):    # the proc's state (= the file PROC/state); the agent's is "agent status"
+            out.write(read_file(os.path.join(self.proc, 'state')) if self.proc else 'running\n')
             return 0
         if head == 'src':
             out.write(self.src + '\n')
             return 0
         if head == 'log':      # proc v0.1.1 (optional): X/log is a readable file, its own log; "X log" prints it
-            out.write(read_file(os.path.join(self.body, 'log')) if self.body else '')
+            out.write(read_file(os.path.join(self.proc, 'log')) if self.proc else '')
             return 0
         if head == 'agent':
             return self.h_agent(rest, stdin, out)
-        raise L.UsageError(f'unknown command "{head}"; known: ctl state status src log agent')
+        raise L.UsageError(f'unknown command "{head}"; {usage}')
 
     def h_agent(self, argv, stdin, out):
         if not argv:
@@ -882,9 +1011,11 @@ class Agent:
             a = p.parse_args(rest)
             return self.chat(stdin, out, a.keep_waiting)
         if sub == 'ctl':
-            usage = 'usage: agent ctl pause [-t S] | resume | cancel   (no stop here: the proc\'s "ctl stop" does that)'
+            usage = 'usage: agent ctl pause [-t S] | resume | cancel [<id>]   (no stop here: the proc\'s "ctl stop" does that)'
             if not rest or rest[0] not in ('pause', 'resume', 'cancel'):
                 raise L.UsageError(usage)
+            if rest[0] == 'cancel' and len(rest) == 2 and not rest[1].startswith('-'):
+                return reply(out, *self.ctl('cancel', mid=rest[1]))
             if rest[0] != 'pause':
                 if len(rest) != 1:
                     raise L.UsageError(usage)
@@ -1193,34 +1324,60 @@ class Agent:
         self.kill_children()
 
 
-def run(S, body):
-    """`S/.exec` with no argv and AOS_PROC_SELF=BODY (kernel v0.1.0): become a running agent with S's defaults, serving
-    BODY/.sock (all argv) and BODY/agent/.sock (argv after "agent", so BODY/agent is a root too: rule 4 looks down only),
-    writing BODY/state (the proc's), BODY/agent/status (the agent's) and its own log BODY/log, until ctl stop or SIGTERM."""
-    body = os.path.abspath(body)
-    ad = os.path.join(body, 'agent')
+def run(S, proc):
+    """`S/.exec` with no argv and AOS_PROC_SELF=PROC (kernel v0.1.0): become a running agent with S's defaults (and what
+    it had when it last stopped, PROC/agent/save.json: kernel start / wake, agent v0.1.9), serving PROC/.sock (all argv),
+    PROC/agent/.sock (argv after "agent", so PROC/agent is a root too: rule 4 looks down only) and, as a kernel for its
+    subagents (agent v0.1.10), PROC/kernel/; writing PROC/state (the proc's), PROC/agent/status (the agent's) and its own
+    log PROC/log, until ctl stop or SIGTERM. cwd (proc v0.1.2): "cwd set" kept from before > kernel exec --cwd (the cwd
+    it was started in, when that is not PROC) > S/agent/cwd > PROC."""
+    proc = os.path.abspath(proc)
+    ad = os.path.join(proc, 'agent')
     os.makedirs(ad, exist_ok=True)
-    L.open_log(os.path.join(body, 'log'))      # its own log (the kernel keeps none of its output; user-advice 12-07)
+    L.open_log(os.path.join(proc, 'log'))      # its own log (the kernel also sends its stdout+stderr there, kernel v0.1.3)
     LOG['on'] = True
-    write_file(os.path.join(body, 'state'), 'running\n')
-    for d, a_, b_ in ((body, 'status', 'state'), (ad, 'state', 'status')):   # proc: status = state; agent: state = status
-        if not os.path.lexists(os.path.join(d, a_)):
-            os.symlink(b_, os.path.join(d, a_))
-    a = Agent(body, S)
+    write_file(os.path.join(proc, 'state'), 'running\n', ad)
+    sl = os.path.join(proc, 'status')
+    if os.path.islink(sl):       # rounds 1-8 kept a link PROC/status -> state; the top level holds proc entries only now
+        os.unlink(sl)
+    if not os.path.lexists(os.path.join(ad, 'state')):      # agent: state = status
+        os.symlink('status', os.path.join(ad, 'state'))
+    started_in = os.getcwd()
+    a = Agent(proc, S)
     a.apply_source(load_source(S))
-    sp, asp = os.path.join(body, '.sock'), os.path.join(ad, '.sock')
-    srv = L.serve(sp, a.handle, 'agent')
-    asrv = L.serve(asp, lambda argv, stdin, out: a.h_agent(argv, stdin, out), 'agent')
+    if started_in != proc:       # kernel exec --cwd (kernel v0.1.5) beats the source default
+        a.cwd = started_in
+    if a.restore():
+        a.cwd = a.cwd_set or a.cwd
+        log(f'restored from {ad}/save.json ({len(a.history)} history lines)')
+    if a.cwd is None:
+        a.cwd = proc
+    a.update_state()
+    a.kernel = kernlib.Kernel(proc)
+    sp, asp = os.path.join(proc, '.sock'), os.path.join(ad, '.sock')
+
+    def agent_sock(argv, stdin, out):
+        try:
+            return a.h_agent(argv, stdin, out)
+        finally:
+            a.save()
+    srvs = [L.serve(sp, a.handle, 'agent'), L.serve(asp, agent_sock, 'agent')]
+    a.kernel.serve()
     signal.signal(signal.SIGTERM, lambda *_: a.stop())
     signal.signal(signal.SIGINT, lambda *_: a.stop())
-    log(f'up: {body} (src {S})')
+    log(f'up: {proc} (src {S}, cwd {a.cwd})')
+    a.kernel.log(f'up: {proc} (the kernel of agent {proc})')
+    a.kernel.wake_all()
     t = threading.Thread(target=a.loop, daemon=True)
     t.start()
     while t.is_alive():
         t.join(0.2)
-    L.stop_serving(srv, sp, 2)      # let the replies being sent (the ctl stop itself) get their trailers out
-    L.stop_serving(asrv, asp, 2)
+    # the calls in flight end (listen: "agent stopped"; a chat sees the end of its stdin) and get their trailers out;
+    # the subagents go to sleep with it (they wake when it starts again)
+    L.stop_serving_all(srvs, 2)
+    a.kernel.shutdown()
     a.wait_hooks(2)
+    a.save()
     log('stopped')
     return 0
 

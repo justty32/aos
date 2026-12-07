@@ -1,5 +1,5 @@
 #!/bin/bash
-# real.sh: one run with a real model -- kernel + one agent whose llm is llm/litellm (the local LiteLLM proxy, a gpt / chatgpt model), asked a sum it must use the add tool for; checks the answer, the tool entry in the history and the done event ("tools", AOS_HOOK_EVENT); then (v0.1.3) an ask whose llm cannot reach the proxy ends at once with exit 3 (taken; call format v0.0.9 brings the code back over .sock), and the next one answers both. SKIP (exit 0) when the proxy is not up. usage: ./real.sh [MODEL] > real-out.txt 2>&1
+# real.sh: one run with a real model -- kernel + one agent whose llm is llm/litellm (the local LiteLLM proxy, a gpt / chatgpt model), asked a sum it must use the add tool for; checks the answer, the tool entry in the history and the done event ("tools", AOS_HOOK_EVENT); then (v0.1.3) an ask whose llm cannot reach the proxy ends at once with exit 3 (taken; call format v0.0.9 brings the code back over .sock), and the next one answers both; (round 9) kernel kill + start keeps the history, so the model still knows the first sum; layout-check. SKIP (exit 0) when the proxy is not up. usage: ./real.sh [MODEL] > real-out.txt 2>&1
 cd "$(dirname "$0")" || exit 2
 [ -n "$REAL_SH_CAPPED" ] || REAL_SH_CAPPED=1 exec timeout -k 10 180 "$0" "$@"   # the whole run is capped at 180 s
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
@@ -77,6 +77,18 @@ LA=$("$C" "$P" agent listen "$IDF" 2>&1); RC=$?
 c "4b ... listen $IDF gets that same answer (exit 0)" [ "$RC" = 0 -a -n "$LA" -a "$LA" = "$ANS" ]
 ST=$("$C" "$P" agent status 2>&1)
 c "4b status: idle, nothing waiting" [ "$ST" = idle ]
+
+# 4c. round 9: stopped procs are kept (kernel v0.1.4); start runs it again on the same root with its history (agent v0.1.9)
+NH=$("$C" "$P" agent history ls -a 2>&1 | wc -l)
+OUT=$("$C" "$K" kernel kill "$ID" 2>&1); RC=$?
+c "4c kernel kill -> 0; ls -l: stopped" bash -c '[ "$1" = 0 ] && "$2" "$3" kernel ls -l | grep -qx "$0"' "$ID	stopped	$S" "$RC" "$C" "$K"
+OUT=$("$C" "$K" kernel start "$ID" 2>&1); RC=$?
+c "4c kernel start -> 0; the history is the same ($NH lines)" bash -c '[ "$0" = 0 ] && [ "$("$1" "$2" agent history ls -a | wc -l)" = "$3" ]' "$RC" "$C" "$P" "$NH"
+s0=$(date +%s); ANS=$("$C" "$P" agent ask -t 120 "What was the result of the very first addition in this conversation? Reply with the digits only." 2>&1); RC=$?
+echo "     asked in $(( $(date +%s) - s0 )) s; answer: $(printf '%s' "$ANS" | head -c 300 | tr '\n' ' ')"
+c "4c ... the model still knows the first sum ($SUM)" bash -c '[ "$1" = 0 ] && printf "%s" "$0" | tr -d ", " | grep -q "$2"' "$ANS" "$RC" "$SUM"
+OUT=$("$ME/layout-check" "$K" 2>&1); RC=$?
+c "4c layout-check on the kernel and its agent: ok (call format v0.0.10 rule 9)" [ "$RC" = 0 -a "$OUT" = ok ]
 
 KP0=$KP; kill "$KP"; waitfor '! kill -0 $KP0 2>/dev/null' 200; KP=
 c "5 the kernel ended on SIGTERM" bash -c "! kill -0 $KP0 2>/dev/null"
