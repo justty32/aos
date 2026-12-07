@@ -1,3 +1,0 @@
-{
-  "description": "這隻 agent 能用的工具（從原始碼夾帶過來，通常是連結）。每個不是點開頭、不是 NAME.json 的名字都是一支工具，要合 aos 的 tool 介面（proto9/iface/tool：叫得動、旁邊有 NAME.json 描述、inputSchema 是 JSON Schema）。由入口 tools/.aos/.iface 檢查。"
-}

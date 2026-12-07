@@ -4,7 +4,7 @@
 
 使用者 12-07 compact 後「我們直接來討論agent介面」。**這份記原話與當場定的**；AI 擬的稿標明是 AI 擬的。
 
-## 定了的（整理到第 42 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
+## 定了的（整理到第 43 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
 
 ```
 aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
@@ -176,7 +176,7 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描
 | 金鑰放哪（題單頁 B1） | 選乙：規範不管；llm 用 `.sock`、金鑰只在 llm 那邊記成設計原則第 3 條；以後可能有 llm kernel 的實作規範，到時候才有甲 | 第 40 段選乙 |
 | 舊範例退場（題單頁 C1） | 選甲：`proto9/experiments/iface-way2-1206/agent-running/` 整個刪掉（git 歷史還在），等原型 agent-1207 驗過再刪 | 第 41 段選甲 |
 | 檢查時准做哪些呼叫（題單頁 A4） | 選乙：不規定，寫檢查的人自己小心；後續再做另一個版本的規範 | 第 42 段 |
-| 舊範例退場範圍 | 選甲：整個 `proto9/experiments/iface-way2-1206/` 退場 | 第 42 段 |
+| 舊範例退場範圍 | 選甲：整個 `proto9/experiments/iface-way2-1206/` 退場；quad-1206 的 run.sh 因此暫時跑不完，README 註明，等 quad 改時處理（第 43 段甲） | 第 42、43 段 |
 | goal 次數 | 連續沒進展的上限預設 10 改 3，可用 argv 調（旗標 `-n`／`--nudges N` AI 取的）；他說「或許」，先照寫 | 第 30 段 |
 
 AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。
@@ -441,3 +441,9 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 （eca-aos 回報原型驗過；說刪 `agent-running/` 會讓整個 `iface-way2-1206` 跑不起來，問範圍：甲〔推薦〕整夾退場；乙只刪 agent-running；丙不刪只註明。另 A4 還在等：甲〔推薦〕檢查時只准問描述的唯讀呼叫；乙不規定。他回：）
 
 > 甲。a4用乙，後續再來做另一個版本的規範
+
+### 第 43 段
+
+（eca-aos 要刪 `iface-way2-1206` 前發現 `quad-1206` 的 `run.sh`〔6 處〕與 `iface/quad-running/.aos/.iface` 也用到 `agent-running`，問：甲〔推薦〕照樣刪、quad README 開頭註明 run.sh 暫時跑不完；乙等 quad 改完再一起刪。他回：）
+
+> 甲

@@ -1,3 +1,0 @@
-{
-  "description": "target 的 .aos/proc：kernel 擺的，連到 /proc/<PID>，所以是資料夾。連結斷了＝那隻已經不在，算缺。"
-}

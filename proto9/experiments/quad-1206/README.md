@@ -1,5 +1,8 @@
 四合一 agent 第 1～5 刀：三合一（agent＋proc＋kernel）、「agent 當 kernel 管別人」、「定義當 tool」、「跑著的功能當 tool」、邊緣（遞迴、互叫的環、整條鏈共用死線、kernel 面死掉、斷掉的掛載自動清、風險印出來）——`quad-agent` 起來時多起一支 `aos-kernel` 在自己那格，同一個夾同時合 agent、proc、kernel、tool 的介面；第 2 刀管理工具 spawn／ps／stop／kill／run（`quad-tools`）、巢狀、收養、起普通程式；第 3 刀定義夾被當 tool 叫時在呼叫者的 kernel 面起一隻短命的、原始碼夾的 `.aos/kernel/exec` 配方；第 4 刀跑起來的夾多一格 `funcs/`（四個內建＋定義夾自己加的）、mount／unmount、扇出、向上回報；第 5 刀呼叫帶鏈與死線（環當場拒絕）、kernel 面死了 agent 跟著退、斷掉的掛載自動清、往下傳的環境只留白名單、五種風險印成實測；附介面 `kernel-13`、組合介面 `quad-running`、`quad-src` 與夾具、實跑結果（線 quad-1-1206、quad-234-1206、quad-5-1206）。
 
+
+> **12-07 註**：`run.sh` 量 agent 的那幾步（`$AR`，6 處）與 `iface/quad-running/.aos/.iface` 用到的範例 `proto9/experiments/iface-way2-1206/agent-running` 已退場（使用者 12-07 選甲，整個 `iface-way2-1206` 刪掉，git 歷史還在），所以 `run.sh` 暫時跑不完；等 quad 照 12-07 新規範改時一起處理。
+
 # quad-1206：四合一 agent（第 1～5 刀）
 
 ← [proto9](../../README.md)｜施工書：[四合一agent-1206](../../../proto8/thinking/2026-12/06/四合一agent-1206.md)（第六節第 1～4 刀）｜介面怎麼判：[spec/iface.md](../../spec/iface.md)

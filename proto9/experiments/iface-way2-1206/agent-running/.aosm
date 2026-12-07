@@ -1,3 +1,0 @@
-{
-  "description": "跑起來的 agent 那個夾（kernel 開的格 K/procs/<名>）該長怎樣。照 proto9/py/alice 起起來的那一格擬的範例，AI 完善成介面（12-06）。用法：iface-check 這個夾 <跑起來的 agent 的夾>。這個夾裡每個名字＝target 也要有、而且檔對檔、夾對夾；每個葉子都是一支檢查程式（有 x，會被執行成「葉子 T/同名」），範例原本的描述原樣留在各檢查程式開頭的註解裡；tools/ 帶入口（tools/.aos/.iface），只跑它。機器查不了、仍只寫在這裡的要求：target 被執行時要跑得起來（要有 .aos/.exec，執行它＝ask）——介面夾裡放 .aos/.exec 會變成整個介面的入口，寫不出「target 要有」；ask、say 的退出碼與 llm 的叫法（要真的問一句或問模型才知道，不試）。"
-}
