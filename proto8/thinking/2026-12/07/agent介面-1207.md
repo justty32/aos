@@ -4,7 +4,7 @@
 
 使用者 12-07 compact 後「我們直接來討論agent介面」。**這份記原話與當場定的**；AI 擬的稿標明是 AI 擬的。
 
-## 定了的（整理到第 37 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
+## 定了的（整理到第 38 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
 
 ```
 aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
@@ -92,6 +92,7 @@ aos agent規範v0.1.5・執行中的本體：
         X agent hook <事件> rm <名字>
         X agent hook <事件> ls：一行一個（名字 TAB blockable或notify TAB target）。
         X agent hook ls：只列出有哪些事件，以及各事件底下有幾個（事件 TAB 個數）；ls -a 或 ls --all 列出全部（事件 TAB 名字 TAB blockable或notify TAB target）。所以事件不能叫ls。
+        能執行任意指令的工具（像run、把kernel exec包成工具），規範不限；要擋就在before_tool掛-b的hook，由它決定放行哪些。
         被擋下時，hook的stdout當理由：擋工具時，理由當這次呼叫的結果回給模型（跟參數驗不過一樣）；擋收話時，say／ask返回碼非0、理由在stdout；擋問模型時，這一輪停下、回到idle。
 aos agent規範v0.1.6・執行中的本體：
     emit：外面也能發事件。誰能對它say，誰就能emit（它自己的工具也行）。
@@ -169,12 +170,15 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描
 | ask 逾時（題單頁 B3） | 選乙：ask 加 `-t`/`--timeout S`，逾時返回碼非 0；預設先說 5 秒、隨即改 600 秒。放 v0.1.0、話照樣收著、附 id 可 listen 是 AI 取的 | 第 33、34 段 |
 | ask 逾時後退回 | 選甲：逾時時還沒收進去的自動退回，已收進這一輪的退不了、附 id 可 listen；stdout 說明用英文、詳細一些（兩句寫法 AI 取） | 第 35、36 段 |
 | hook 知道是誰叫的（題單頁 A2） | 選甲：hook 的事件 JSON 一定帶 `"agent": 根基`，工具不帶。絕對路徑、emit 不替它加、goal 事件帶上是 AI 取的 | 第 37 段選甲 |
+| 任意指令的工具（題單頁 B4） | 選乙：規範不限，要擋就在 `before_tool` 掛 `-b` hook；之後可開新版本做 `before_shell` 這種 | 第 38 段選乙 |
 | goal 次數 | 連續沒進展的上限預設 10 改 3，可用 argv 調（旗標 `-n`／`--nudges N` AI 取的）；他說「或許」，先照寫 | 第 30 段 |
 
 AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。
 
 ### 還沒談的（第 30 段起）
 - `proto9/spec/tool.md` 的 `NAME.json` 要改成 tooldef（沒動）。
+- 之後開新版本做 `before_shell` 這種事件（第 38 段）。
+- 題單頁剩的題（見 [題單篩-1207](題單篩-1207.md)）。
 
 ## 原話（逐字，按講的順序）
 
@@ -399,3 +403,9 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 （eca-aos 問題單頁 A2：工具、hook 被叫時要不要知道是哪隻 agent 叫的——甲〔推薦〕只有 hook，事件 JSON 多 `"agent": 根基`；乙 hook 與工具都帶，工具 stdin 改 `{"args", "agent"}`；丙都不帶。他回：）
 
 > 甲
+
+### 第 38 段
+
+（eca-aos 問題單頁 B4：能執行任意指令的工具——甲不限、信得過才加；乙〔推薦〕不限、要擋掛 `before_tool` 的 `-b` hook；丙規範禁止。他回：）
+
+> 乙。之後可以開新版本，做before_shell這種
