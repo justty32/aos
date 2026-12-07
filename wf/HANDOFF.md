@@ -12,11 +12,11 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-07 上午（公司 WSL，eca-aos，Opus 5.5）——agent 介面 v0.1.0～v0.1.3 與 tooldef 介面 v0.1.0 談完、整理好；compact 後接著談 agent status／ctl 與 proto8 aos-agent 還沒抄的
+## 2026-12-07 上午（公司 WSL，eca-aos，Opus 5.5）——agent 介面全部談完（執行中的本體 v0.1.0～v0.1.6、原始碼 v0.1.0～v0.1.3、eca agent v0.1.0、tooldef v0.1.0）；開工：兩條子 agent 在背景跑
 
-**狀態**：使用者 10:57「然後我想compact，compact後繼續」。**沒有子 agent 在跑**，沒有殘留行程。本機領先 origin 十幾個 commit，16:50 例行 push（16:45～17:00 不交件）。活樹與 proto8 沒碰（「別管proto8了」）。模型這段是 Opus 5.5（commit 署名 `Claude Opus 5.5`）。eca-aos 細節在 [wf/ws/eca-aos/notes.md](ws/eca-aos/notes.md) 的「2026-12-07 早上」段。
+**狀態**：使用者 11:43「好，你這邊整理一下，我要compact」（第二次 compact）。**有兩條背景子 agent 在跑**（Claude Code 的 Agent，opus，11:42 派；完成會自動通知，compact 後照樣收得到）：(1) 原型 `proto9/experiments/agent-1207/`；(2) 篩題單頁 12 題，結果寫到 `/tmp/claude-1000/s/790576106514/scratchpad/decide-1206-篩.md`。**收到後**：原型重跑 `run.sh`、看有沒有殘留行程、抽查 README，交件（線 call-format-1207，`--files` 列新夾），把「規範的洞」整理給使用者一題一題問；題單篩的結果抽查後寫進 thinking 12-07（新檔）再交件、報使用者。本機領先 origin 十幾個 commit，16:50 例行 push（16:45～17:00 不交件）。活樹與 proto8 沒碰（「別管proto8了」）。模型這段是 Opus 5.5（commit 署名 `Claude Opus 5.5`）。eca-aos 細節在 [wf/ws/eca-aos/notes.md](ws/eca-aos/notes.md) 的「2026-12-07 早上」段。
 
-**session 內授權**：照舊——他講的話逐字記進 thinking（agent 介面記在 [agent介面-1207](../proto8/thinking/2026-12/07/agent介面-1207.md)，到第 13 段；compact 後續記第 14 段起）；**大題一次一題**，每題甲乙表＋推薦＋選法；他選完就記、交件、接下一題；**小細節不要拿來問**，AI 擬預設、標「AI 取的」，他會說要不要處理（第 7 段「小細節這塊馬上就來做處理」那次是他主動要的）；KISS。Argon 叫法見 notes（cwd 要在 /mnt/c 那側）。
+**session 內授權**：照舊——他講的話逐字記進 thinking（agent 介面記在 [agent介面-1207](../proto8/thinking/2026-12/07/agent介面-1207.md)，到第 29 段；之後續記第 30 段起）；**大題一次一題**，每題甲乙表＋推薦＋選法；他選完就記、交件、接下一題；**小細節不要拿來問**，AI 擬預設、標「AI 取的」，他會說要不要處理（第 7 段「小細節這塊馬上就來做處理」那次是他主動要的）；KISS。Argon 叫法見 notes（cwd 要在 /mnt/c 那側）。
 
 **今天定的（全部在 [proto9/user-advice/20261207-aos呼叫格式.md](../proto9/user-advice/20261207-aos呼叫格式.md) 正文；檔尾有結論、AI 自己加的、逐字原話）**
 - 呼叫格式 v0.0.8＋kernel v0.1.0～0.1.2＋proc v0.1.0（compact 前定的，原話 [呼叫格式-1207](../proto8/thinking/2026-12/07/呼叫格式-1207.md) 第 1～7 段；第 7 段是「函數怎麼接上呼叫格式」的設計原則：參數弄成 json 當 stdin、頂層可當 argv、argv 照 argparse 顧人體工學）。
@@ -33,6 +33,7 @@
 7. 11:20 第 20 段：旗標叫 `--blockable`；`hook ls` 預設只列事件與個數，`-a`／`--all` 列全部；其餘 OK。eca「晚點再來說」（open 那題甲印出怎麼接／乙直接接上終端還沒答）。
 8. 執行期除了 goal（先放）與 eca（晚點）都談完；下一步提議回原始碼規範。原話從第 30 段續記。
 13. 11:41 第 28、29 段：peek 不能的指令返回碼非 0、叫人改用 say（context 以後另開版本）；goal 選甲＝子指令、hook＋tool 的語法糖（v0.1.6 寫完）。**agent 介面談完**。他說「然後可以開工了，想做啥就做啥。」
+14. 開工：派了兩條背景子 agent（opus，不 commit）——原型 `proto9/experiments/agent-1207/`（全套規範、eca 跳過、run.sh）、篩題單頁 12 題（結果在 scratchpad `decide-1206-篩.md`）。回來先驗再交件。
 12. 第 25 段：呼叫用 -b、靜態用資料夾，「可以」。第 26、27 段 eca v0.1.0：open 只開畫面、stdout 最後一行是 tmux 名字（`-a`／`--attach` 直接接上）；close；watch 隨時可退出不影響；`peek xxxx` 自動補 `/`。剩 goal（先放）。
 9. 11:2x 第 21 段加 -b、-t；第 22 段原始碼選甲：v0.1.2 用同一組名字唯讀查預設（`S agent llm`／`system`／`tools ls`／`hook ls`），資料夾擺法另用一版 v0.1.3（骨架 AI 擬、內容未談）。
 10. 11:3x 第 23 段：v0.1.3 擺 `S/agent/` 底下；system 任意副檔名，順序 system > .json > .md > .txt > 其他，.json 自動識別 role 格式，模式可套用到類似的。

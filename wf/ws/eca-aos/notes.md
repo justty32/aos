@@ -1191,3 +1191,5 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 11:36 第 26、27 段：eca v0.1.0 open 選甲，stdout 最後一行是 tmux 名字、-a/--attach 直接接上；watch 隨時可退出不影響；peek xxxx 自動補 /；close 與骨架我擬。agent 介面只剩 goal（先放）。
 - 11:38 第 28 段：問 peek 遇到 status／usage 以外的指令會怎樣；然後談 goal。
 - 11:41 第 29 段：peek 預設「可以」，context 以後另開版本；goal 選甲（語法糖），hook 被別處清掉「不管」；agent 介面談完。他：「然後可以開工了，想做啥就做啥。」→ 我來決定下一步並開工。
+- 11:42 開工：派兩條（背景，opus，不 commit）——(1) 原型 proto9/experiments/agent-1207/：照今天全套規範做（eca 跳過），run.sh 一鍵測，回報規範的洞；(2) 篩題單頁 decide-1206 12 題（已答掉／前提變了／仍開著），寫到 scratchpad decide-1206-篩.md。回來先驗再交件。
+- 11:43 使用者「好，你這邊整理一下，我要compact」→ HANDOFF 標題與狀態改成兩條子 agent 在背景跑、收到後怎麼驗與交件；交件。compact 後：等兩條的通知。
