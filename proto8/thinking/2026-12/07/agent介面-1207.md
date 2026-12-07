@@ -4,7 +4,7 @@
 
 使用者 12-07 compact 後「我們直接來討論agent介面」。**這份記原話與當場定的**；AI 擬的稿標明是 AI 擬的。
 
-## 定了的（整理到第 66 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
+## 定了的（整理到第 69 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
 
 ```
 aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
@@ -28,6 +28,7 @@ aos agent規範v0.1.3・原始碼（資料夾擺法）：
     找檔規則（system是第一個用的；一個名字一份內容的，像llm，也照這條）：
         名字N可以帶任意副檔名。同時有好幾個時只取一個，順序：N > N.json > N.md > N.txt > 其他（照字母與數字的預設排序）。
         .json會自動識別：內容合 {"role": ..., "text": ...} 這種一則（或一串這種則）就照則讀；不合就當一般文字。
+        `.sock`、`.in`、`.out` 結尾的看檔案種類：`N.sock` 真的是 unix socket、或 `N.in` 與 `N.out` 兩個都是 FIFO，才算呼叫格式第 4 條的呼叫；普通檔不管叫什麼，都照這條當內容讀。
 
 aos agent規範v0.1.0・執行中的本體（依呼叫格式v0.0.8，領域爲agent；本身是一個aos proc，有ctl stop、state、src）：
     1.say：交一句話給它。話走stdin；人用的時候也可以直接寫在argv後面（X agent say 幫我看一下log，剩下的argv用空白接回一句話）。
@@ -212,6 +213,7 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描
 | iface.md 過時 | 「幫我修掉。允許直接動我的原文」：`proto9/spec/iface.md` 照 12-07 呼叫格式改（派子 agent） | 第 63 段 |
 | llm 壞時 ask 不乾等（原型的洞） | 預設甲（第 65 段：乙做成選項 `--keep-waiting`，旗標名 AI 取的；第 66 段配上 `-k`）：ask 碰到這一輪沒問成或被擋，馬上 `error: llm failed|blocked: <原因>`、附 id、話照留可 listen；listen 照樣一直等 | 第 64 段選甲 |
 | 原型第四輪的小洞（AI 直接定） | 「unix 路徑」怎麼認、AOS_PROC_SELF 夾由 kernel 建＋cwd、log 不算 stderr、一次性 ask 不留、停著的話用 cancel 丟、各家 API 的窄處由各支 llm 補——全文在 user-advice「AI 自己加的或改的」 | 第 64 段後 |
+| `llm.sock` 這類名字（題單篩第 6 點） | 選甲：看檔案種類，`N.sock` 真的是 socket、`N.in`／`N.out` 兩個都是 FIFO 才算呼叫；普通檔照找檔規則讀 | 第 69 段選甲 |
 | goal 次數 | 連續沒進展的上限預設 10 改 3，可用 argv 調（旗標 `-n`／`--nudges N` AI 取的）；他說「或許」，先照寫 | 第 30 段 |
 
 AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。
@@ -633,3 +635,9 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 （eca-aos 回報剛接上：背景兩條還在跑、題單頁剩 A3、A5、A6 等 iface.md。他回：）
 
 > 繼續問
+
+### 第 69 段
+
+（eca-aos 問：`S/agent/` 底下叫 `llm.sock`、`system.in` 的檔，找檔規則說可帶任意副檔名、呼叫格式第 4 條說 `N.sock` 是 N 的 sock，撞了——甲〔推薦〕看檔案種類，真的 socket／兩個都是 FIFO 才算呼叫，普通檔照讀；乙看名字，三個副檔名留給呼叫、找檔規則跳過。他回：）
+
+> 甲。
