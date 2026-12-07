@@ -1202,3 +1202,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 第 38 段：B4 選乙（不限，要擋掛 before_tool -b）；之後開新版本做 before_shell。題單頁剩 A3 A4 A5 A6 B1 B2 B5 C1。
 - 第 39 段：B5 選乙，tools add --desc TEXT。題單頁剩 A3 A4 A5 A6 B1 B2 C1。
 - 第 40 段：B1 選乙（規範不管，記成設計原則第 3 條）；以後可能有 llm kernel 實作規範。題單頁剩 A3 A4 A5 A6 B2 C1。
+- 第 41 段：C1 選甲＝刪 proto9/experiments/iface-way2-1206/agent-running/（他同意刪），**等原型 agent-1207 驗過再刪**。題單頁剩 A3 A4 A5 A6 B2。
