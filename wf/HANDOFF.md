@@ -12,33 +12,26 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-07 上午～中午（公司 WSL，eca-aos，Opus 5.5）——agent 介面談完，接著用原型逼出規範的洞、一題一題問完（原話到第 66 段）；背景兩條子 agent 在跑（iface.md 改寫、原型第五輪）
+## 2026-12-07 下午（公司 WSL，eca-aos，Opus 5.5）——第四次 compact 前：題單頁問完、error 換成收尾（呼叫格式 v0.0.9）、總題目頁問到第 12 題；背景一條搬移調查在跑
 
-**狀態（12:56，第三次 compact 前）**：原話記到第 66 段（[agent介面-1207](../proto8/thinking/2026-12/07/agent介面-1207.md)；「定了的」表有每條出處），定了的都同步在 `proto9/user-advice/20261207-aos呼叫格式.md` 正文，AI 自己定的小細節在檔尾「AI 自己加的或改的」。第 30～66 段定的大項：goal 改 v0.1.7（`-n` 預設 3、純語法糖、只掛一個 done hook `goal remind --tools K`）；新 v0.1.6 emit（名字不保留，「這叫做feature」）；hook 事件 JSON 帶 `"agent"`、env 帶 `AOS_HOOK_EVENT`、notify hook 照事件順序排成一列、done 帶 `"tools"`、`before_` 保留；工具 env 帶 `AOS_AGENT_SELF`；kernel exec 直接執行 target、env 帶 `AOS_PROC_SELF`；ask `-t` 預設 600 秒、逾時自動退回沒收進去的、llm 壞時馬上 error（`-k`/`--keep-waiting` 改成照等）；cancel 拿掉整輪、llm 失敗留句；記路徑的指令只收絕對路徑；`.sock` 不傳返回碼 → 失敗時 stdout 第一行 `error: …`；呼叫格式第 4 條查找只往下從淺開始（`.aosm` 可設）、叫不動的普通檔＝印出內容；`X agent ctl`／`X agent status` 跟 proc 的各管各的；`tools add --desc`；題單頁問掉 A1 A2 A4 B1 B2 B3 B4 B5 C1（剩 A3 A5 A6，等 iface.md 改完），`iface-way2-1206` 整夾刪了（quad-1206 README 註明 run.sh 暫時跑不完）。原型 `proto9/experiments/agent-1207/` 交到第四輪（run.sh 416、real.sh 經本機 LiteLLM 真模型 11 全過）。**背景兩條子 agent（Claude Code Agent，compact 後照樣收得到通知）**：(1) 改 `proto9/spec/iface.md`＋`tool.md`（他「允許直接動我的原文」），回來抽查改動表、交件、把【擬・12-07】一題一題問，再看 A3 A5 A6；(2) 原型第五輪（hook 順序、AOS_HOOK_EVENT、error: 第一行、只往下找＋可讀檔、ctl／status 分家、AI 定的小洞），回來重跑 run.sh 與 real.sh、看殘留、交件，**再派補第 64～66 段**（ask 碰 llm 失敗馬上 error、`-k`）。本機領先 origin 七十幾個 commit，16:50 例行 push（16:45～17:00 不交件）。細節在 [wf/ws/eca-aos/notes.md](ws/eca-aos/notes.md)。
+**狀態（14:18）**：原話記到第 97 段（[agent介面-1207](../proto8/thinking/2026-12/07/agent介面-1207.md)，「定了的」表每條附出處）；定了的都在 [proto9/user-advice/20261207-aos呼叫格式.md](../proto9/user-advice/20261207-aos呼叫格式.md) 正文（檔尾結論、AI 自己加的、先放著的、原話）。工作樹除本條交接外乾淨；本機領先 origin 約 100 個 commit，**16:50 照例 push**（16:45～17:00 不交件）。
 
-**session 內授權**：照舊——他講的話逐字記進 thinking（agent 介面記在 [agent介面-1207](../proto8/thinking/2026-12/07/agent介面-1207.md)，到第 66 段；之後續記第 67 段起）；**大題一次一題**，每題甲乙表＋推薦＋選法；他選完就記、交件、接下一題；**小細節不要拿來問**，AI 擬預設、標「AI 取的」，他會說要不要處理（第 7 段「小細節這塊馬上就來做處理」那次是他主動要的）；KISS。Argon 叫法見 notes（cwd 要在 /mnt/c 那側）。
+**session 內授權**：照舊——他的話逐字記進 thinking（續記第 98 段起）與 user-advice 原話區；大題一次一題、甲乙表＋推薦；小細節 AI 定、標「AI 取的」；交件走 `wf/tools/commit-request submit --line call-format-1207`；只准 gpt／chatgpt 系模型（本機 LiteLLM proxy 他開著）；「允許直接動我的原文」（第 63 段，限規範條文）。
 
-**今天定的（全部在 [proto9/user-advice/20261207-aos呼叫格式.md](../proto9/user-advice/20261207-aos呼叫格式.md) 正文；檔尾有結論、AI 自己加的、逐字原話）**
-- 呼叫格式 v0.0.8＋kernel v0.1.0～0.1.2＋proc v0.1.0（compact 前定的，原話 [呼叫格式-1207](../proto8/thinking/2026-12/07/呼叫格式-1207.md) 第 1～7 段；第 7 段是「函數怎麼接上呼叫格式」的設計原則：參數弄成 json 當 stdin、頂層可當 argv、argv 照 argparse 顧人體工學）。
-- agent 規範分**原始碼**與**執行中的本體**兩份，領域爲 agent（`X agent say …`）。原始碼 v0.1.0 只管起得來（`kernel exec S`，src 指回 S）、v0.1.1 `S agent ask`（定義本身就是工具）。執行中的本體 v0.1.0 say／ask／listen（插話預設同一輪共用回答，`--queue` 排隊）、v0.1.1 history（照 proto8，加 append，工具呼叫預設濃縮）、v0.1.2 llm（可呼叫的東西，`llm set <路徑> [參數]`，自己的最小 JSON 格式）、v0.1.3 tools（工具＝函數，`tools add <target>`）。
-- tooldef 介面 v0.1.0：資料夾 `X/tooldef.json`、檔案 `X tooldef`；內容 name／description／inputSchema；參數 JSON 走 stdin。不要旁邊一份 `NAME.json`。
+**下午定的（第 67～97 段）**
+- 找檔規則碰到 `.sock`／`.in`／`.out` 看檔案種類（69）；tooldef 只認 `tooldef.json`（70）；介面答案 stdout 第一行 `ok`／`error:`／其他（71）；入口拿掉 `.aos/`、先 `.iface` 再 `.exec`（72）；`.aosm` 的 description 留（73）；題單頁 12 題全問完（A5 丙以後另一版、A3 甲、A6 乙；77「依格式自動配程式」以後另一版）。
+- 原型洞題目頁（[holes-1207](../proto9/docs/pages/holes-1207/holes.html)）第 1～5 題（81、82：goal 改乙＝用過工具也催、`goal set -m M` 預設無上限）。
+- **error 換掉**（83～88）：另開**呼叫格式 v0.0.9**（只換第 6 條：交給對方執行的回覆最後附收尾 `\0exit N`，沒收尾算失敗 125），kernel／proc／agent／tooldef 依 v0.0.9；第一行 `error:` 與豁免清單拿掉；agent 返回碼 3＝已收下不要重送（ask、`ctl pause -t`）；proc v0.1.1 可選 `X/log`；不加 `.err`。已寫進條文（commit 650424675）。
+- 89：log 以後**專門出一版規範**（怕濫用、混淆）。
+- 總題目頁（[decide-1207pm](../proto9/docs/pages/decide-1207pm/decide.html)，桌面 `aos-待拍板-1207下午.html`）第 1～5 題＝上面 error 五題；第 6 題 chat 不乾等乙（91）；第 7～11 題全甲（92～96：schema-check 物件不在回 1、合時印 ok＋提醒排答案後、檢查器那格名字仍要在、stdout 空時 0 合 2 判不了其他不合、一般資料夾程式當介面照現況）；第 12 題甲（97：先看 `/`，以 `/` 開頭一律絕對路徑）。**91～97 的條文還沒寫進**（user-advice 結論與 thinking 表已記，標「條文還沒寫進」）。
 
-**下一步（compact 後已接上）**：
-1. 11:0x 第 14 段（compact 後）定了版本位置：現在只談**執行期**規範，原始碼之後再回來；chat 補進 v0.1.0（連續 say／listen，不管插話）；v0.1.1 status／ctl、v0.1.2 history＋system、v0.1.3 llm、v0.1.4 tools、v0.1.5 hook、v0.1.6 goal；open／close／watch（＋AI 推薦的 peek）另開「eca agent規範」。user-advice 正文已重排。
-2. 11:08 第 15 段選甲：v0.1.1 ctl 加 pause／resume／cancel（碰 kernel 的後續），status 第一行 idle／busy／paused／stopping。
-3. 11:10 第 16 段：hook 先甲（v0.1.6 只通知），再加一版做乙（v0.1.7 能擋，內容未談）；goal 挪到 hook 前（v0.1.5）。
-4. 11:12 第 17 段：goal 挪回 hook 兩版之後——v0.1.5 hook 只通知、v0.1.6 hook 能擋、v0.1.7 goal（基於 hook 做甲：自己停下來時提醒）。
-5. 11:14 第 18 段：v0.1.6 hook 能擋選甲（非 0 一律擋，當掉、逾時也算擋）；goal「先放一邊，他可能要hook+tool配合」（版本仍在 v0.1.7，AI 擬的做法留在 thinking「還沒談的」）。
-6. 11:17 第 19 段：兩個 hook 版本合成 v0.1.5（`hook <event> add [--blockable] <target>`，ls 列出擋不擋；事件沒有預設、是英數底線 - 的 id）；goal 變 v0.1.6（仍先放）。
-7. 11:20 第 20 段：旗標叫 `--blockable`；`hook ls` 預設只列事件與個數，`-a`／`--all` 列全部；其餘 OK。eca「晚點再來說」（open 那題甲印出怎麼接／乙直接接上終端還沒答）。
-8. 執行期除了 goal（先放）與 eca（晚點）都談完；下一步提議回原始碼規範。原話從第 30 段續記。
-13. 11:41 第 28、29 段：peek 不能的指令返回碼非 0、叫人改用 say（context 以後另開版本）；goal 選甲＝子指令、hook＋tool 的語法糖（v0.1.6 寫完）。**agent 介面談完**。他說「然後可以開工了，想做啥就做啥。」
-14. 開工：派了兩條背景子 agent（opus，不 commit）——原型 `proto9/experiments/agent-1207/`（全套規範、eca 跳過、run.sh）、篩題單頁 12 題（結果在 scratchpad `decide-1206-篩.md`）。回來先驗再交件。
-12. 第 25 段：呼叫用 -b、靜態用資料夾，「可以」。第 26、27 段 eca v0.1.0：open 只開畫面、stdout 最後一行是 tmux 名字（`-a`／`--attach` 直接接上）；close；watch 隨時可退出不影響；`peek xxxx` 自動補 `/`。剩 goal（先放）。
-9. 11:2x 第 21 段加 -b、-t；第 22 段原始碼選甲：v0.1.2 用同一組名字唯讀查預設（`S agent llm`／`system`／`tools ls`／`hook ls`），資料夾擺法另用一版 v0.1.3（骨架 AI 擬、內容未談）。
-10. 11:3x 第 23 段：v0.1.3 擺 `S/agent/` 底下；system 任意副檔名，順序 system > .json > .md > .txt > 其他，.json 自動識別 role 格式，模式可套用到類似的。
-11. 第 24 段：資料夾裡的 hook 分 `hooks/<事件>/notify/` 與 `blockable/`，逾時一律 60 秒。剩：eca（晚點）、goal（先放）。
+**下一步（compact 後）**
+1. 問總題目頁剩的**第 13 題**（target 一起來就死看不到原因、log 放哪；推薦甲：kernel 把 target 輸出接進 `BODY/log`、失敗附最後幾行——注意第 89 段 log 要另出規範，問時要提）與**第 14 題**（cancel 一次丟別人的話、不發事件；推薦甲：照全丟但發事件）。
+2. 派一條子 agent 把第 91～97 段（加 13、14 的答案）寫進條文：user-advice 正文、thinking「定了的」正文、`proto9/spec/iface.md`（§3、§4.4、§4.5、§10、§11；另補 v0.0.9 漏改：L5、L28、L157、「依 v0.0.8」幾處）、`proto9/py`（schema-check 回 1、印 ok、提醒；iface-check 空＋2＝判不了）。
+3. 再派**原型第八輪**（`proto9/experiments/agent-1207/`）：v0.0.9 收尾（aoslib 收發、125、kernel procs 換收尾、127）、拿掉第一行 error: 寫法、返回碼 3、`ctl pause -t`、`X/log`、goal `-m M`、chat 不乾等、unix 路徑先看 `/`、一次性 ask 原因一行、13／14 的答案。驗收：`./run.sh`、`./real.sh` 全過、pgrep 無殘留。
+4. **背景還在跑**：正規調查線「proto8 整套搬 proto9 要設計哪些介面」（第 79 段；opus 帶隊、sonnet 蒐集、opus 匯總、fable、opus 細化），產物 `proto8/thinking/2026-12/07/proto8搬proto9調查-1207/`。回來：抽查、交件（逐檔列、day_upsert）、把拍板題一題一題問。
+5. 筆記 [wf/ws/eca-aos/notes.md](ws/eca-aos/notes.md) 記到 14:18。
 
-**先放著的**：題單頁 12 題（`proto9/docs/pages/decide-1206/`，前提可能被今天改掉）；`quad-1206` 照新規範改（「先不用派工改」；quad 第 3 刀對到原始碼 v0.1.1）；`proto9/spec/tool.md` 的 `NAME.json` 要改成 tooldef（沒動）；proto8 安裝與公司五項（「別管proto8了」）。
+**以後另出一版的（先放著）**：before_shell 事件、llm kernel 規範、檢查時准做哪些呼叫、複合領域盟約、比佈局常用詞、依格式自動配檢查程式、log 規範；`quad-1206` 照新規範改（先不用派）；proto8 安裝與公司五項（「別管proto8了」擱著）。
 
 **還開著（承前）**：頂層規範五題等 v0.2；新 fsm agent 要不要取代 `py/agent`；`ctl_split` 測試偶爾失敗。
