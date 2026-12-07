@@ -4,7 +4,7 @@
 
 使用者 12-07 compact 後「我們直接來討論agent介面」。**這份記原話與當場定的**；AI 擬的稿標明是 AI 擬的。
 
-## 定了的（整理到第 22 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
+## 定了的（整理到第 23 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
 
 ```
 aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
@@ -19,12 +19,15 @@ aos agent規範v0.1.2・原始碼：
         S agent tools ls、S agent tools get <名字>：預設的工具。
         S agent hook ls [-a]、S agent hook <事件> ls：預設掛的hook。
     只能看，沒有set、add、rm。沒有的項目就印空。原始碼裡面怎麼擺不管。
-aos agent規範v0.1.3・原始碼（資料夾擺法；內容還沒談，以下是AI擬的骨架）：
-    S爲資料夾時，預設也可以直接擺出來，打開就看得到：
-        S/llm：一行，路徑與參數（同 S agent llm 印的）。
-        S/system：系統提示文字。
-        S/tools/：一支工具一個（合tooldef介面的檔案、資料夾或連結）。
-        S/hooks/<事件>/：一個hook一個；能不能擋怎麼標還沒談。
+aos agent規範v0.1.3・原始碼（資料夾擺法）：
+    S爲資料夾時，預設也可以直接擺在 S/agent/ 底下，打開就看得到（對上呼叫格式第4條：S agent system 就是 S/agent/system，是直接讀的檔）：
+        S/agent/llm：一行，路徑與參數（同 S agent llm 印的）。
+        S/agent/system：系統提示文字。
+        S/agent/tools/：一支工具一個（合tooldef介面的檔案、資料夾或連結）。
+        S/agent/hooks/<事件>/：一個hook一個；能不能擋怎麼標還沒談。
+    找檔規則（system是第一個用的；一個名字一份內容的，像llm，也照這條）：
+        名字N可以帶任意副檔名。同時有好幾個時只取一個，順序：N > N.json > N.md > N.txt > 其他（照字母與數字的預設排序）。
+        .json會自動識別：內容合 {"role": ..., "text": ...} 這種一則（或一串這種則）就照則讀；不合就當一般文字。
 
 aos agent規範v0.1.0・執行中的本體（依呼叫格式v0.0.8，領域爲agent；本身是一個aos proc，有ctl stop、state、src）：
     1.say：交一句話給它。話走stdin；人用的時候也可以直接寫在argv後面（X agent say 幫我看一下log，剩下的argv用空白接回一句話）。
@@ -127,6 +130,7 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描
 | hook 細節 | 旗標叫 `--blockable`；`hook ls` 預設只列事件與底下個數，`ls -a`／`--all` 列全部；其餘 AI 取的「都OK」；eca「晚點再來說」 | 第 20 段 |
 | 短旗標 | `-b`＝`--blockable`、`-t`＝`--timeout` | 第 21 段 |
 | 原始碼 v0.1.2／0.1.3 | 定義的預設用同一組名字唯讀查（`S agent llm` 等）；資料夾擺法另用一個版本（v0.1.3，骨架 AI 擬、內容未談） | 第 22 段選甲 |
+| 原始碼 v0.1.3 | 擺在 `S/agent/` 底下；system 可帶任意副檔名，順序 system > system.json > system.md > system.txt > 其他（字母與數字預設排序）；.json 自動識別是否合 `{"role": …}`；這模式可套用到類似的東西。「只取一個」「不合當文字」「llm 也照」是 AI 讀法 | 第 23 段選甲 |
 
 AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。
 
@@ -141,7 +145,7 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
         連續提醒10次都沒有進展，就暫停goal（再提醒一句說暫停了）；goal set重新開始。
 ```
 - 內容：eca agent 規範（open／close／watch／peek）。
-- 原始碼 v0.1.3 資料夾擺法的內容（AI 只擬了骨架）。
+- 原始碼 v0.1.3：hooks 能不能擋怎麼在資料夾裡標。
 - `proto9/spec/tool.md` 的 `NAME.json` 要改成 tooldef（沒動）。
 
 ## 原話（逐字，按講的順序）
@@ -277,3 +281,9 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 （同第 21 段那題：原始碼定義裡的預設怎麼露——甲〔推薦〕用跟執行中的本體同一組名字唯讀呼叫〔`S agent llm`、`tools ls`、`system`、`hook ls`〕；乙規定資料夾擺法〔`S/llm`、`S/tools/`、`S/system`、`S/hooks/`〕。他回：）
 
 > 甲。資料夾擺法的話另用一個版本
+
+### 第 23 段
+
+（eca-aos 寫好原始碼 v0.1.2／v0.1.3 骨架，問 v0.1.3 的檔擺哪一層：甲〔推薦〕`S/agent/` 底下，對上呼叫格式第 4 條；乙頂層 `S/llm`…。他回：）
+
+> 甲。然後system這塊，我覺得可以接受任意的副檔名，順序以system > system.json > system.md > system.txt > 其他，剩下的就用字母和數字順序的默認排序。其中的.json這塊比較智能，會自動識別是否符合{"role":"....}這種格式。然後這樣的模式的可以套用到其他類似的東西。
