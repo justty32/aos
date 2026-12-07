@@ -210,6 +210,7 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描
 | 隔離（題單頁 B2） | 選乙：規範不管，隔離交給執行環境 | 第 61 段選乙 |
 | iface.md 過時 | 「幫我修掉。允許直接動我的原文」：`proto9/spec/iface.md` 照 12-07 呼叫格式改（派子 agent） | 第 63 段 |
 | llm 壞時 ask 不乾等（原型的洞） | 選甲：ask 碰到這一輪沒問成或被擋，馬上 `error: llm failed|blocked: <原因>`、附 id、話照留可 listen；listen 照樣一直等 | 第 64 段選甲 |
+| 原型第四輪的小洞（AI 直接定） | 「unix 路徑」怎麼認、AOS_PROC_SELF 夾由 kernel 建＋cwd、log 不算 stderr、一次性 ask 不留、停著的話用 cancel 丟、各家 API 的窄處由各支 llm 補——全文在 user-advice「AI 自己加的或改的」 | 第 64 段後 |
 | goal 次數 | 連續沒進展的上限預設 10 改 3，可用 argv 調（旗標 `-n`／`--nudges N` AI 取的）；他說「或許」，先照寫 | 第 30 段 |
 
 AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。
