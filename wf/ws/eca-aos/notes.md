@@ -1228,3 +1228,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 第 58 段：可讀檔＝印出內容（乙），寫進呼叫格式第 4、5 條與 proc 第 2 條。原型待補（查找改只往下＋可讀檔 cat）。
 - 第 59 段：ctl／status 各管各的（乙）：X agent ctl、X agent status；proc 的 X ctl stop、X/state 照舊。原型待補（只收 agent 那處）。
 - 12:4x 原型小洞我直接定了一批（寫在 user-advice「AI 自己加的」）。第 60 段：複合領域的盟約，後續有需要再出一版。
+- 第 61 段：B2 選乙（隔離交給執行環境）。題單頁剩 A3 A5 A6（都是介面檢查 iface.md 那套）。
