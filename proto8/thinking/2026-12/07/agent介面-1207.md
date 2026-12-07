@@ -1064,3 +1064,9 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 （eca-aos 列 proto9 還缺的：工具搬成 tooldef、tools call、eca、用量與 compact、timer、mail、使用者專區、誰是什麼、hook 補事件、llm kernel、全景頁、安裝；問要不要先派 tools call 與第一批工具。他回：）
 
 > proto8的工具，裡面很多都是我覺得其實不需要的，這塊之後可以慢慢磨，先不管。全景頁這塊也先不管，這是一個爛攤子，我之後會整個重新規劃。但剩下的都得做。
+
+### 第 125 段
+
+（eca-aos 報第 116 段條文交件、使用者專區草擬回來〔換腦：使用者穿一般 agent 本體 U、llm 指向人腦 proc B；擱著＋ctl retry；7 題〕、桌面草擬頁三頁；佇列 A、B 在跑。他說：）
+
+> 我這邊說一些：使用者專區那個我覺得好，就是把人類當llm，這樣之後有需要，可以無縫銜接讓AI做使用者這套。後續有空再來做相關接口，關於如何讓人類更方便的看history、下tool指令等。然後關於cwd，我覺得只需要kernel,proc有cwd就好了，agent不需要...還是需要？畢竟agent這塊最主要的目標就是分為tool執行的所在、agent自身，還有兩者的關聯聯繫。
