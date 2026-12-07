@@ -49,7 +49,7 @@ th{color:var(--muted);font-weight:600}
 <thead><tr><th>#</th><th>題目</th><th>頁</th></tr></thead>
 <tbody>
 <tr><td>B1</td><td>tools call　<b>已定</b>（第 156～158 段：返回碼 0／4／其他；不等閒、paused 時照叫；不進 history；hook 不分誰叫的，不加 <code>via</code>。條文是執行中的本體 v0.1.17）</td><td><a href="tools-call.html">tools-call.html</a></td></tr>
-<tr><td>B2</td><td>timer</td><td><a href="timer.html">timer.html</a></td></tr>
+<tr><td>B2</td><td>timer　<b>已定</b>（第 163、164 段：到點叫任何呼叫、不經過 before_tool；錯過預設補一次，<code>--missed skip</code> 不補；timer proc 是 agent 的一部分、只經 agent；不收 cron；失敗記下並 emit <code>timer_failed</code>。<code>before_timer_exec</code>、kernel 的 timer 以後再說。條文是 agent規範v0.1.0・timer、執行中的本體 v0.1.19；2 題還沒問）</td><td><a href="timer.html">timer.html</a></td></tr>
 <tr><td>B3</td><td>mail</td><td><a href="mail.html">mail.html</a></td></tr>
 <tr><td>B4</td><td>用量與 compact</td><td><a href="usage-compact.html">usage-compact.html</a></td></tr>
 <tr><td>B5</td><td>hook 補 started 事件與改寫參數　<b>已定</b>（第 146、147 段：started 每次起來都發、帶 <code>init</code>；before_tool 的 -b 用 stdout 改參數，寫壞就放行，這一版不再驗；進執行中的本體 v0.1.14）</td><td><a href="hook-started-rewrite.html">hook-started-rewrite.html</a></td></tr>

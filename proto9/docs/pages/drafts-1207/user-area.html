@@ -244,14 +244,15 @@ svg .ah{fill:var(--ink)}svg .ah-sky{fill:var(--sky)}svg .ah-green{fill:var(--gre
 </ul>
 <div class="why">第 150 段：「關於公告,授權,決策單這些先等等，我覺得這應該要是後續的新版規範才有的」</div></div>
 
-<div class="card"><h3>還沒問你的一題：停著的 agent 能不能換 llm</h3>
+<div class="card"><h3>停著的 agent 能不能換 llm　<span class="tag">第 162 段已答：甲</span></h3>
 <p>你第 151 段說「不管是執行中替換，還是停下來替換都可以」。跑著時換已經有了。停著時換，現在的條文做不到：停著的 agent 沒有行程、叫不動，它的 llm 存在本體裡，怎麼存是實作。所以這版先寫「停著的穿不上」。</p>
 <div class="tbl"><table>
 <tr><th></th><th>做法</th><th>後果</th></tr>
 <tr><td>甲</td><td>規範不加：要換就先 <code>kernel start</code> 起來，再 <code>llm set</code></td><td>起來會發 started、叫醒它起的 proc</td></tr>
 <tr><td>乙</td><td>規範定一個停著時能改的位置（例如 <code>X/agent/llm</code>）</td><td>存法變成規範；停著時打 <code>llm set</code> 會變成「印出那個檔」、返回碼 0、什麼都沒改，要另外處理</td></tr>
 </table></div>
-<p class="src">也可能你的意思是「兩種擇一就好」，那跑著時換已經夠了。main 會再問你。</p></div>
+<p class="src">也可能你的意思是「兩種擇一就好」，那跑著時換已經夠了。</p>
+<p class="why"><b>第 162 段「都按推薦」：</b>選甲，規範不加。這版的「停著的穿不上」（v0.1.0 第 1 條）就是定案，條文不改字；要穿停著的，先 <code>kernel start</code> 起來，再 <code>body add</code>（裡面就是 <code>llm set</code>）。</p></div>
 
 <h2>摺疊：細節</h2>
 

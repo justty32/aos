@@ -203,7 +203,7 @@
           ],
           recommend: '甲', note: '`llm set` 本來誰都能叫；甲把它變成有紀錄（`body ls`）的正路。',
           preset: { answer: '甲', why: '第 151 段：「我是希望可以穿到任何一隻閒着的agent身上」',
-            note: '「閒著」＝status 第一行 idle（AI 讀法）。他說換 llm「不管是執行中替換，還是停下來替換都可以」：跑著時換已有；停著的現在叫不動、這版穿不上，要不要讓停著的也能換還沒問。條文是使用者專區規範 v0.1.0 第 1 條。' }
+            note: '「閒著」＝status 第一行 idle（AI 讀法）。他說換 llm「不管是執行中替換，還是停下來替換都可以」：跑著時換已有；停著的現在叫不動、這版穿不上。第 162 段「都按推薦」：規範不加，「停著的穿不上」就是定案，要穿停著的先 `kernel start` 再 `llm set`（`body add`）。條文是使用者專區規範 v0.1.0 第 1 條。' }
         }
       ]
     },
@@ -259,7 +259,7 @@
           ],
           recommend: '甲', note: '',
           preset: { answer: '乙', why: '第 157 段：「都按推薦」；第 158 段改掉：「等等，剛剛那個hook分不分得出是誰叫的，我想了想，其實via這東西不需要。」',
-            note: '跟推薦不同，也不完全是原選項：不加 `"via"`，hook 不分模型叫的與外面叫的，事件長得一樣（標乙只因為「不分」這點跟乙一樣）。但 before_tool、tool 的其他欄位（name、args、id，tool 再多 ok、exit、result）照樣寫進 v0.1.17 第 6 條、外面叫的 id 照樣由 agent 自己編——這是調度者的讀法（他只說不要 via），當面確認。沒有 via 之後，外面叫的 id 可能跟模型的撞號，還沒問。' }
+            note: '跟推薦不同，也不完全是原選項：不加 `"via"`，hook 不分模型叫的與外面叫的，事件長得一樣（標乙只因為「不分」這點跟乙一樣）。但 before_tool、tool 的其他欄位（name、args、id，tool 再多 ok、exit、result）照樣寫進 v0.1.17 第 6 條、外面叫的 id 照樣由 agent 自己編——這是調度者的讀法（他只說不要 via），當面確認。沒有 via 之後，外面叫的 id 可能跟模型的撞號：第 162 段「條文這塊改成：建議避開」，執行中的本體 v0.1.19 第 6 條寫成「建議避開正在跑的工具呼叫的 id」。tools call 收不收 `--from`：第 162 段「都按推薦」，這版不收，等「--from 拉到通用那一層」想清楚再一起定。' }
         }
       ]
     },
@@ -358,6 +358,7 @@
       topic: 'timer',
       page: 'timer.html',
       readme: R + 'timer調查-1207/README.md',
+      intro: '使用者第 163、164 段已答完，條文已寫進 user-advice：新開 agent規範v0.1.0・timer，agent 跟著開執行中的本體 v0.1.19。5 題都標了已答，都照推薦；第 2 題多一個選項（`--missed skip` 錯過了不補），備註裡寫清楚了。`before_timer_exec`、kernel 的 timer 這版不做，記成以後的。寫條文時碰到的 2 題（skip 管不管只叫一次的、返回碼 3 算不算失敗）還沒問，在頁上「要你決定的」。',
       questions: [
         {
           id: 'timer/Q1', title: '到點能叫什麼',
@@ -367,7 +368,9 @@
             O('乙', '只對自己 say 或 emit。', '合 11-10 的字面；條文少約 7 行、原型少約 100 行；叫別人、叫醒子 agent 要多寫一支 hook。'),
             O('丙', '只發一個事件，全部靠 hook。', '最少；什麼都要寫 hook。')
           ],
-          recommend: '甲', note: '11-10 是在 proto8 說的，那時寄信和跑函數是兩條路；proto9 裡 say 本身就是一次呼叫。`hook add` 本來就能掛任意程式，沒有多開洞。'
+          recommend: '甲', note: '11-10 是在 proto8 說的，那時寄信和跑函數是兩條路；proto9 裡 say 本身就是一次呼叫。`hook add` 本來就能掛任意程式，沒有多開洞。',
+          preset: { answer: '甲', why: '第 163 段：「甲」。第 164 段：「有需要的話再去提供before_timer_exec就好，以後再說。」',
+            note: '到點可以叫任何呼叫（`-- <根基> [argv…]`，add 時的 stdin 存下每次交過去）；到點那一下不經過 before_tool。要攔的 `before_timer_exec` 這版不做，記進「先放著的」。寫進 timer v0.1.0 第 2、4 條。' }
         },
         {
           id: 'timer/Q2', title: 'agent 停著、睡著時錯過的',
@@ -377,7 +380,9 @@
             O('乙', '重複的每次起來都先叫一次（你 11-11 給 on_clock 定的「一起來立刻跑一次」）。', '「每天 9 點提醒」每次重起也會多叫一次。'),
             O('丙', '不補：重複的跳過，只叫一次的照叫。', '錯過就沒了。')
           ],
-          recommend: '甲', note: '乙那種「起來就跑」，以後用 started 事件（B5）掛 hook 就有。'
+          recommend: '甲', note: '乙那種「起來就跑」，以後用 started 事件（B5）掛 hook 就有。',
+          preset: { answer: '甲', why: '第 164 段：「這四題都按推薦。不過2.錯過了要不要補，我希望能有選項。」',
+            note: '照推薦，再加一個選項：`timer add --missed once|skip`，不給就是 once（補一次、錯過幾次都一次、回到原本的格子），skip 不補、照格子排下一個；ls 多一欄看得出是哪一種。選項掛在每一個 timer、add 時給、兩個值是調度者的讀法；旗標名 AI 取的。只叫一次的不看 `--missed`、照補一次（照「不補」那個選項的字面），還沒問。寫進 timer v0.1.0 第 2、3、5 條。' }
         },
         {
           id: 'timer/Q3', title: 'timer proc 對外算什麼',
@@ -387,7 +392,9 @@
             O('乙', '同甲，但也保證 `X/agent/timer <子指令>` 直通。', '少轉一手；它掛了時直通的人連不上，沒人回英文說明。'),
             O('丙', '算一隻 aos proc（ctl stop、state、log）。', '名單得放 `X/agent/timer/timer/`；沒收尾時呼叫的人被叫去看 `X/agent/timer/log`，跟 log 規範「子領域不另開 log」打架。')
           ],
-          recommend: '甲', note: ''
+          recommend: '甲', note: '',
+          preset: { answer: '甲', why: '第 164 段：「這四題都按推薦。」',
+            note: 'timer proc 是 agent 的一部分、不是根基，沒有自己的 ctl、state、log；外面一律經 agent。起來的順序 收話 → 叫醒子 proc → started → 開 timer（AI 取的）。寫進 timer v0.1.0 第 1 條、執行中的本體 v0.1.19。' }
         },
         {
           id: 'timer/Q4', title: '時間寫法收不收 cron',
@@ -396,7 +403,9 @@
             O('甲', '這版只有 `--every`、`--after`、`--at`。「每天 9 點」寫成 `--at 09:00 --every 1d`。', '「平日 9 點」寫不出來。'),
             O('乙', '加 `--cron`，五欄用 `_` 接（`0_9_*_*_1-5`；參數不能帶空白）。', '多約 3 行條文、約 60 行程式。')
           ],
-          recommend: '甲', note: 'proto8 出廠的定時全是「每隔多久」；以後加 cron 不會打破舊的。'
+          recommend: '甲', note: 'proto8 出廠的定時全是「每隔多久」；以後加 cron 不會打破舊的。',
+          preset: { answer: '甲', why: '第 164 段：「這四題都按推薦。」',
+            note: '這版只有 `--every`、`--after`、`--at`，不收 cron。寫進 timer v0.1.0 第 2 條。' }
         },
         {
           id: 'timer/Q5', title: '叫失敗了，誰知道',
@@ -406,7 +415,9 @@
             O('乙', '甲＋用 emit 發 `timer_failed`（名字、目標、返回碼、輸出最後幾行），hook 接得到。', '不加內建事件名，跟 goal 的 goal_paused 同一招。'),
             O('丙', '連續失敗 N 次就自己停用。', '會安靜地不見。')
           ],
-          recommend: '乙', note: '只叫一次的叫完就不在名單上，不發事件就沒人知道它失敗了。'
+          recommend: '乙', note: '只叫一次的叫完就不在名單上，不發事件就沒人知道它失敗了。',
+          preset: { answer: '乙', why: '第 164 段：「這四題都按推薦。」',
+            note: '不重試；記下上次返回碼、log 一行（照 proc v0.1.4，行首 `timer:`），再用 emit 發 `timer_failed`。返回碼 3 也算失敗（擬稿字面），還沒問。寫進 timer v0.1.0 第 3、6、7 條。' }
         }
       ]
     },

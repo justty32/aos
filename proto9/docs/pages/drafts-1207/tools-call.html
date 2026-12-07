@@ -296,7 +296,7 @@ svg .ah-pink{fill:var(--pink)}
   <path d="M590,162 L590,194" class="ln-pink" marker-end="url(#b5p)"/>
   <text x="20" y="276" font-size="12" class="t-muted">tool 事件一樣帶這幾欄（改過參數時多 "orig_args"）；tool 另外帶 "ok"、"exit"、"result"。</text>
 </svg>
-<figcaption>外面叫的 id 由 agent 自己編（<code>call-1</code>、<code>call-2</code>…，停了再起接著編），條文只保證外面叫的之間不重複。沒有 <code>via</code> 之後，跟模型給的 id 撞號就對不上是哪一次；這題還沒問，見下面「還沒問的」。</figcaption>
+<figcaption>外面叫的 id 由 agent 自己編（<code>call-1</code>、<code>call-2</code>…，停了再起接著編），條文只保證外面叫的之間不重複。沒有 <code>via</code> 之後，跟模型給的 id 撞號就對不上是哪一次。第 162 段：「條文這塊改成：建議避開」——執行中的本體 v0.1.19 第 6 條，編外面叫的 id 時建議避開正在跑的工具呼叫的 id。</figcaption>
 </figure>
 
 <h2>圖六：整體形狀的三個方案</h2>
@@ -369,10 +369,10 @@ $ echo '{"cmd": "ls"}'        | aoscall X agent tools call sh   # invalid argume
 </details>
 
 <section class="card">
-<h3>還沒問的（寫條文時碰到，沒擅自定）</h3>
+<h3>寫條文時碰到的兩題（第 162 段已答）</h3>
 <ul style="margin:0">
-<li><b>外面叫的 id 會不會跟模型的撞號。</b>不加 <code>via</code> 之後，<code>call-1</code> 只保證外面叫的之間不重複。甲 照現在寫，撞了就撞了；乙 外面叫的 id 編成模型不會用的樣子並寫進條文（等於用 id 暗中分來源）；丙 改成「同一隻 agent 正在跑的呼叫之間不重複」，撞號時 agent 換一個。</li>
-<li><b>tools call 收不收 <code>--from</code>。</b>v0.1.16 只給 say／ask／chat；不收的話，事件裡看不出是誰從外面叫的。</li>
+<li><b>外面叫的 id 會不會跟模型的撞號。</b>不加 <code>via</code> 之後，<code>call-1</code> 只保證外面叫的之間不重複。甲 照現在寫，撞了就撞了；乙 外面叫的 id 編成模型不會用的樣子並寫進條文（等於用 id 暗中分來源）；丙 改成「同一隻 agent 正在跑的呼叫之間不重複」，撞號時 agent 換一個。<br><b>第 162 段</b>「都按推薦。然後2.這邊，條文這塊改成：建議避開。」：選丙（main 問時叫乙），但寫成建議——執行中的本體 v0.1.19 第 6 條「建議避開這隻agent正在跑的工具呼叫的id（模型叫的、外面叫的都算）。只是建議，撞了不算錯」；v0.1.17 第 6 條照舊。</li>
+<li><b>tools call 收不收 <code>--from</code>。</b>v0.1.16 只給 say／ask／chat；不收的話，事件裡看不出是誰從外面叫的。<br><b>第 162 段</b>「都按推薦」：這版不收；等「--from 拉到通用那一層」想清楚再一起定。</li>
 </ul>
 </section>
 
