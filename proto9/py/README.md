@@ -53,7 +53,7 @@ py/
 ├── agent          agent 程式（原始碼夾的 .exec 連到這）：11-06 的 agent(llm, prompts, tools) 迴圈
 ├── agent-client   跑起來那隻的 say、ask、prompts、ctl（同一支，看叫的名字）
 ├── fake-llm       假模型：「use 工具 參數」就叫工具，「LLMFAIL」就失敗，其餘回 answer to: …
-├── schema-check   aos 介面檔背後的程式：介面檔第一行 #! 指向它，`介面檔 物件` 就是 `schema-check 介面檔 物件`；0 合（不印）、1 不合（一行一個「完整路徑: 原因」）、2 用錯或介面寫壞（stdout 第一行 `error: schema-check: …`）
+├── schema-check   aos 介面檔背後的程式：介面檔第一行 #! 指向它，`介面檔 物件` 就是 `schema-check 介面檔 物件`；0 合（印 `ok`）、1 不合（一行一個「完整路徑: 原因」；物件不在是 `物件: missing`）、2 用錯或介面寫壞（stdout 第一行 `error: schema-check: …`）；提醒印在答案之後、同樣走 stdout
 ├── iface-check    通用介面檢查：`iface-check [--run=no] [--wait=秒] [--with=程式] A 物件`，照 v0.1 規則 1～5 判斷物件合不合 A（A 可以是可執行檔、可讀檔、可寫檔、帶入口的資料夾、拿佈局比的資料夾）；答案走 stdout：合印 `ok`（退 0）、不合一行一個「路徑: 原因」（退 1）、判不了或介面寫錯第一行 `error: …`（退 2）
 ├── iface-ls       列出一棵介面樹會被 iface-check 怎麼讀：`iface-ls [--with=程式] A`，一行一個節點（會被執行的檢查／只是描述／入口／跳過的保留名／寫錯的地方），印各層 .aosm 的 description；不執行任何東西
 ├── iface_lib.py   iface-check 與 iface-ls 共用的那半（讀 .aosm、找入口、佈局成員與 .aosmi、哪條規則接一個檔）；為了單檔三百行內、兩邊讀法一致拆出來，不是程式
@@ -61,7 +61,7 @@ py/
 ├── tool-call      agent 叫工具都經它：`tool-call [--iface=A] TOOLS NAME ARGS`，工具不合介面退 127（no such tool）、ARGS 不是 JSON 物件或不合 inputSchema 退 2（不執行），都過了 exec `aos-call TOOLS/NAME ARGS`
 ├── tool_lib.py    tool 介面（../iface/tool）、tool-ls、tool-call 共用的那半：描述在哪（NAME.json）、好描述長怎樣、JSON Schema 驗證（有 jsonschema 用它，沒有用內建一小套）；不是程式
 ├── alice/         原始碼夾範例：.exec -> ../agent、llm -> ../fake-llm、prompts/、tools/（echo、upper、slow，各帶一份 NAME.json）、.aos/decl
-└── tests/         tool.sh 與 tool.out.txt（tool 介面、tool-ls、tool-call 的測試，88 項，jsonschema 與內建驗證器各跑一次）；run.sh（一鍵驗收）、out.txt（上一次的結果）；schema-check.sh 與 schema-check.out.txt（schema-check 自己的測試）；iface-check.sh 與 iface-check.out.txt（iface-check 自己的測試，228 項）；iface-ls.sh 與 iface-ls.out.txt（iface-ls 的測試，31 項）；iface-test.sh 與 iface-test.out.txt（40 項）；aos-home.sh（測試用：在暫存夾做一個 AOS_HOME，`tool` 連到這個夾）
+└── tests/         tool.sh 與 tool.out.txt（tool 介面、tool-ls、tool-call 的測試，88 項，jsonschema 與內建驗證器各跑一次）；run.sh（一鍵驗收）、out.txt（上一次的結果）；schema-check.sh 與 schema-check.out.txt（schema-check 自己的測試）；iface-check.sh 與 iface-check.out.txt（iface-check 自己的測試，231 項）；iface-ls.sh 與 iface-ls.out.txt（iface-ls 的測試，31 項）；iface-test.sh 與 iface-test.out.txt（40 項）；aos-home.sh（測試用：在暫存夾做一個 AOS_HOME，`tool` 連到這個夾）
 ```
 
 ### schema-check（12-05 晚，使用者第 73～75 段）
@@ -73,7 +73,7 @@ py/
 - 有 `jsonschema` 套件就用它，沒有就用內建的小驗證器（只認介面實際用到的那幾個關鍵字，不認得的就回 2、叫你裝 jsonschema）。測試每一項都兩種各跑一次（內建那次用 `python3 -s`，看不到家目錄裝的套件），兩邊印的要一字不差。
 - `schema-check --schema 介面檔` 印組好的那份；`tail -n +2 介面檔` 就是原本的 JSON。
 - 標準實作的位置是 `$AOS_HOME/tool/<工具>`（使用者 12-06：「預期是會有一個$AOS_HOME環境變數，我們可以找到我們aos的標準實作，比如$AOS_HOME/tool/schema-check之類。」）。要在自己的殼裡直接執行介面檔，把 `AOS_HOME` 指到 proto9 的固定 home：`export AOS_HOME=<repo>/proto9/home`（`tool` 連到這個夾，見 [`../home/README.md`](../home/README.md)）；測試則用 `. tests/aos-home.sh <暫存夾>` 另做一個暫存的。
-- 測試：`tests/schema-check.sh > tests/schema-check.out.txt 2>&1`，33 項。
+- 測試：`tests/schema-check.sh > tests/schema-check.out.txt 2>&1`，39 項（12-07 下午加物件不在、合時印 `ok`、提醒排在答案後 6 項）。
 
 跑起來那隻的夾 `P`＝kernel 開的格 `K/procs/<名>`：`.aos/proc`（kernel 擺的）、`llm`、`tools`、`.aos/decl`（連回原始碼夾）、`prompts`、`say`、`ask`、`ctl`、`.exec -> ask`、`state`、`.agent.sock`（say／ask／ctl 找它用的，實作不是介面）。`say` 最後擺：在＝準備好了。
 
@@ -84,10 +84,10 @@ py/
 依據：使用者 12-07 說 iface.md 過時、「幫我修掉」，iface.md 照 aos 呼叫格式 v0.0.8 改寫後，再說照 §13 改程式（agent介面-1207 第 79 段「甲」）。改了：
 
 - **入口**：資料夾被執行只認 `N/.exec`（`aos-call`、`agent`、`agent-client`、`alice/.exec`、`try-1205` 的 `fsm-agent` 與 `bob/.exec`）；當介面依序找 `.iface`、`.exec`（`iface_lib.ENTRIES`）。`.aos` 只是普通名字。
-- **答案走 stdout**（iface.md §3 第 2 條）：`iface-check` 讀檢查程式的 stdout——第一行 `ok` 合、`error: …` 判不了（回 2）、其他不合；stdout 空才看返回碼（0 合、非 0 不合）；stdout 跟返回碼對不上聽 stdout。`iface-check` 自己合時印 `ok`、判不了第一行印 `error: …`，返回碼照舊 0／1／2。不合時先印自己的一行（`路徑: does not fit 檢查程式 (exit N)`），檢查程式的 stdout 原樣接在後面。檢查程式的 stderr 分開接，連同 `iface-check` 自己的警告**等答案印完才**印到 stderr，所以就算 stderr 被混進 stdout，第一行仍是答案。
+- **答案走 stdout**（iface.md §3 第 2 條）：`iface-check` 讀檢查程式的 stdout——第一行 `ok` 合、`error: …` 判不了（回 2）、其他不合；stdout 空才看返回碼（0 合、2 判不了、其他非 0 不合；2 那半是 12-07 下午 agent 第 95 段加的）；stdout 跟返回碼對不上聽 stdout。`iface-check` 自己合時印 `ok`、判不了第一行印 `error: …`，返回碼照舊 0／1／2。不合時先印自己的一行（`路徑: does not fit 檢查程式 (exit N)`），檢查程式的 stdout 原樣接在後面。檢查程式的 stderr 分開接，連同 `iface-check` 自己的警告**等答案印完才**印到 stderr，所以就算 stderr 被混進 stdout，第一行仍是答案。
 - **規則 3** 的 `<result>` 照同一寫法讀（`ok`／`error: …`／原因），不再是一行 `0`。
-- **規則 5 的例外**（iface.md §4.5 第 2 條）：介面那一格是檢查器（可執行檔，或帶 `.iface`／`.exec` 入口的子夾）時不比檔夾，物件那邊有這個名字就交給檢查器判；名字不在照舊算 `missing`（AI 定的，見下）。有 x 卻不是程式、退成描述的葉子，照舊要檔對檔。
-- **`schema-check`** 回 2 時原因改印在 stdout 第一行 `error: schema-check: …`（iface.md §11 第 3 條）；合時照舊不印。
+- **規則 5 的例外**（iface.md §4.5 第 2 條）：介面那一格是檢查器（可執行檔，或帶 `.iface`／`.exec` 入口的子夾）時不比檔夾，物件那邊有這個名字就交給檢查器判；名字不在照舊算 `missing`（原本是 AI 定的；12-07 下午使用者照這樣定了，agent 第 94 段）。有 x 卻不是程式、退成描述的葉子，照舊要檔對檔。
+- **`schema-check`** 回 2 時原因改印在 stdout 第一行 `error: schema-check: …`（iface.md §11 第 3 條）。12-07 下午（總題目頁第 7、8 題，agent 第 92、93 段）再改：物件不在回 1、stdout 一行 `物件: missing`（介面檔不在或寫壞照舊 2）；合時印 `ok`；`$ref` 旁邊有 key 的提醒改寫 stdout、排在答案之後（`--schema` 的 stdout 是 JSON，那時提醒照舊在 stderr）。
 - **`iface-test`**：「檢查程式沒回答」只認 exit 0、1 以外的碼（stdout 印了原因、退 0 也算不合，stdout 說了算）。
 - tool 舊路只小改：`tool_lib.callable_why`、`../iface/tool` 只認 `.exec`；`../iface/tool`、`../iface/tools` 判不了時 stdout 第一行 `error: …`。`NAME.json`、參數走 argv 那些跟 tooldef（[spec/tool.md](../spec/tool.md)）不一致的照舊，整條路見下一節，**算退場中**：新的做法在 `experiments/agent-1207`。
 

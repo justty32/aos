@@ -2,9 +2,9 @@
 
 # 資料夾寫的介面（12-06，線 v01-dirdemo-1206）
 
-**結論：資料夾也能當介面，`iface-check 介面夾 物件` 就量得出來。`./run.sh` 77 項全照預期（`out.txt`，約 7 秒；12-06 下午照使用者中午版 v0.1 規則 4 改過 `agent-src-layout`，見「已知的洞」第 3 條）。同一個物件用資料夾寫的介面和 iface-modules-1205 的介面檔量，有 4 處答案不同，都是故意擺的、原因都在「佈局只說得出『在不在、是檔還是夾』，而且說不出要有叫 `.exec`／`.iface` 的成員」（見下面「對不上的四處」）。** 介面夾裡的可執行檔會被真的執行；怕的話加 `--run=no`，只比佈局。
+**結論：資料夾也能當介面，`iface-check 介面夾 物件` 就量得出來。`./run.sh` 77 項全照預期（`out.txt`，約 7 秒；12-06 下午照使用者中午版 v0.1 規則 4 改過 `agent-src-layout`，見「已知的洞」第 3 條）。同一個物件用資料夾寫的介面和 iface-modules-1205 的介面檔量，有 3 處答案不同，都是故意擺的、原因都在「佈局只說得出『在不在、是檔還是夾』，而且說不出要有叫 `.exec`／`.iface` 的成員」（見下面「對不上的三處」）。** 介面夾裡的可執行檔會被真的執行；怕的話加 `--run=no`，只比佈局。
 
-**12-07 照 aos 呼叫格式 v0.0.8 改（[spec/iface.md](../../spec/iface.md) §13）**：入口搬出 `.aos/`——`agent-src-demo/.iface`、`kernel-demo/procs/.iface`、`demo/prog/.exec`；`agent-src-layout/.aos/`（當時用來說「物件要有 `.aos` 夾」，`.exec` 住在裡面）跟著拿掉；物件 `S` 的入口改成 `S/.exec`。`iface-check` 改讀 stdout（第一行 `ok` 才算合），所以 `demo/prog`、`demo/kernel-like` 這兩個被執行就印一行的假程式，當介面時現在是「不合」（iface.md §3 第 2 條說的代價）；介面那格是檢查器時不比檔夾（§4.5 第 2 條），`Kexecdir` 兩邊都判合了；`schema-check` 判不了改印 `error: …`，`nothing-here` 量 1205 介面檔變成 2。`run.sh` 照舊 77 項全照預期，對不上的仍是 4 處（換了一處，見下表）。
+**12-07 照 aos 呼叫格式 v0.0.8 改（[spec/iface.md](../../spec/iface.md) §13）**：入口搬出 `.aos/`——`agent-src-demo/.iface`、`kernel-demo/procs/.iface`、`demo/prog/.exec`；`agent-src-layout/.aos/`（當時用來說「物件要有 `.aos` 夾」，`.exec` 住在裡面）跟著拿掉；物件 `S` 的入口改成 `S/.exec`。`iface-check` 改讀 stdout（第一行 `ok` 才算合），所以 `demo/prog`、`demo/kernel-like` 這兩個被執行就印一行的假程式，當介面時現在是「不合」（iface.md §3 第 2 條說的代價）；介面那格是檢查器時不比檔夾（§4.5 第 2 條），`Kexecdir` 兩邊都判合了；`schema-check` 判不了改印 `error: …`，`nothing-here` 量 1205 介面檔變成 2。`run.sh` 照舊 77 項全照預期，對不上的仍是 4 處（換了一處，見下表）。12-07 下午使用者定了物件不在時 schema-check 回 1、印 `物件: missing`（agent 第 92 段，總題目頁第 7 題甲），`nothing-here` 量 1205 介面檔回到 1，跟資料夾寫法一樣，對不上的剩 3 處。
 
 依據：`proto9/spec/iface.md` §1（使用者 12-06 親手寫的 v0.1）規則 4、5，與 §4.4、§4.5；fable 12-06 報告第 4.3 節的樣子、第 5 節第 4 刀（`proto8/thinking/2026-12/06/照v0.1重想-1206.md`）。`.aos`、`.aos/.meta` 這些名字使用者之後還要定規範，這裡只照 v0.1 原文用入口名字，沒有另外發明名字（12-07 起是 `.iface`、`.exec`，不在 `.aos/` 裡）。
 
@@ -68,15 +68,14 @@ cd proto9/experiments/iface-dir-1206
 - `iface-check demo/kernel-like 物件`：規則 5 把 `kernel-like/exec` 當檢查程式跑（印 `started a proc`；12-07 起同上，回 1）。拿真的 kernel 夾當介面，它的 `exec` 就會真的起東西。加 `--run=no`：跳過、stderr 印一行、只比佈局，回 0。
 - `run.sh` 第 4 節最後一項：拿活著的 root kernel R 當介面量它自己，加 `--run=no`，跳過 4 個節點，R/procs 前後一樣，沒起任何東西。（12-06 下午以前是 5 個：kernel 的 `.sock` 是 socket，以前在 `--run=no` 下也算「跳過」；線 base-check-1206 改成「規則 3 用不上、算過」，因為它本來就不用執行或寫入。答案、項數不變。同一次改版裡沒 x 的可讀葉子改成只是描述，這組的葉子都有 x，量的結果沒變。）
 
-## 對不上的四處（都是故意擺的）
+## 對不上的三處（都是故意擺的）
 
 | 物件 | 資料夾介面 | 1205 介面檔 | 為什麼 |
 |---|---|---|---|
-| `nothing-here`（物件不在）（12-07 起） | 1（`missing`） | 2（`error: schema-check: …: No such file or directory`） | schema-check 打不開物件回 2（iface.md §11 第 3 條），12-07 起原因印在 stdout 第一行 `error: …`，`iface-check` 照讀成「判不了」；12-06 時原因在 stderr，讀成「不合（exit 2）」。資料夾寫法照規則 5「A 有的 B 也必須有」答不合。 |
 | `Snox`（`.exec` 不能執行）、`Snoexec`（沒有 `.exec`） | 0（`agent-src-layout`） | 1（`.exec` 不能執行／`missing`） | 佈局說不出權限，也說不出「要有一個叫 `.exec` 的成員」（「已知的洞」第 3 條；介面夾頂層放 `.exec` 就成了入口）。這件事交給 `agent-src-demo/` 的入口查：它照 1205 的介面檔要 `.exec` 是能執行的檔，`Snox`、`Snoexec` 量 `agent-src-demo` 都是 1。 |
 | `Snoprompts`（沒有 `prompts`） | 0（`agent-src-layout`） | 1（`prompts: missing`） | `agent-src-demo` 要 `prompts` 在、檔或夾都行；佈局寫不出「檔或夾都行」，所以 `agent-src-layout` 乾脆沒放 `prompts`，少了這條要求。要完整就得用入口（`agent-src-demo/` 就是這樣做）。 |
 
-其餘 31 組兩邊一樣。（12-06 原本的 `Kexecdir`〔`exec` 是一個有 x 的資料夾〕12-07 起兩邊都是 0：介面那格 `exec` 是檢查器，不比檔夾，交給它判，iface.md §4.5 第 2 條。）不合的時候印的原因不全一樣：資料夾寫法逐點量，原因行多一行「哪個葉子說不合」；佈局沒過時，就不再跑葉子與入口（所以 `Kmin` 印的是佈局的 `procs: missing`、`procs_ctl: missing`，`procs/` 的入口沒跑）。
+其餘 32 組兩邊一樣。（12-06 原本的 `Kexecdir`〔`exec` 是一個有 x 的資料夾〕12-07 起兩邊都是 0：介面那格 `exec` 是檢查器，不比檔夾，交給它判，iface.md §4.5 第 2 條。`nothing-here`〔物件不在〕12-07 上午一度是資料夾 1、介面檔 2〔schema-check 打不開物件回 2，原因 `error: …` 讀成判不了〕；下午照 agent 第 92 段改成兩邊都是 1〔`nothing-here: missing`〕。）不合的時候印的原因不全一樣：資料夾寫法逐點量，原因行多一行「哪個葉子說不合」；佈局沒過時，就不再跑葉子與入口（所以 `Kmin` 印的是佈局的 `procs: missing`、`procs_ctl: missing`，`procs/` 的入口沒跑）。
 
 ## 已知的洞
 

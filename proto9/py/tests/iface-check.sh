@@ -59,6 +59,9 @@ sh_ i/says-why0 'echo "$1: too small"; exit 0'; t 1 i/says-why0 o/D   # reasons 
 sh_ i/says-err 'echo "error: cannot read the thing"'; t 2 i/says-err o/D
 sh_ i/says-blank 'echo "   "'; t 0 i/says-blank o/D                  # blanks only count as empty: exit 0 fits
 sh_ i/says-blank3 'printf "\n\n"; exit 3'; t 1 i/says-blank3 o/D
+sh_ i/says-none2 'echo "usage: ..." >&2; exit 2'; t 2 i/says-none2 o/D   # empty and exit 2: cannot tell (12-07, seg. 95)
+mkdir -p i/Lnone2; cp i/says-none2 i/Lnone2/f; t 2 i/Lnone2 o/D            # the same as a node in a layout
+sh_ i/says-why2 'echo "$1: too small"; exit 2'; t 1 i/says-why2 o/D       # not empty: stdout wins, the 2 does not count
 sh_ i/says-late 'echo; echo ok'; t 1 i/says-late o/D                 # line 1 is blank, not "ok"
 sh_ i/says-noise 'echo "a warning" >&2; exit 0'; t 0 i/says-noise o/D   # a checker's stderr is kept apart, not the answer
 yes_ "stdout is just \"ok\"; the checker's stderr comes after it on stderr" "[ \"\$('$IC' i/says-noise o/D 2>/dev/null)\" = ok ] && [ \"\$('$IC' i/says-noise o/D 2>&1 | head -n1)\" = ok ]"

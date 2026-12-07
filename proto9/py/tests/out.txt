@@ -26,14 +26,19 @@ $ ls -A K K/procs K/procs/alice
 
 # 1. demo: the four modules fit (want 0)
 $ M/kernel-demo K
+  ok
   -> 0
 $ M/proc-demo K/procs/sleep
+  ok
   -> 0
 $ M/proc-demo K/procs/alice
+  ok
   -> 0
 $ M/agent-src-demo alice
+  ok
   -> 0
 $ M/agent-demo K/procs/alice
+  ok
   -> 0
 
 # 2. demo: things that should not fit (want 1)
@@ -124,20 +129,28 @@ $ aos-call Fi   (only .iface: not an entry when called)
 
 # 4. test and release: alice and K fit (want 0); a plain sleep stays proc-demo only (want 1)
 $ M/proc-test K/procs/alice
+  ok
   -> 0
 $ M/agent-test K/procs/alice
+  ok
   -> 0
 $ M/proc-release K/procs/alice
+  ok
   -> 0
 $ M/agent-release K/procs/alice
+  ok
   -> 0
 $ M/kernel-release K
+  ok
   -> 0
 $ M/kernel-ns K
+  ok
   -> 0
 $ M/proc-state K/procs/alice
+  ok
   -> 0
 $ M/agent-decl K/procs/alice
+  ok
   -> 0
 $ K/ns is empty and read-only
   -> 0

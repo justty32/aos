@@ -1,8 +1,10 @@
 (jsonschema: yes)
 # 1. fits and does not fit (want 0 / 1); every line starts with the target's path as given
 $ schema-check iface/proc obj/K/procs/a
+  ok
   -> 0
 $ schema-check iface/kernel obj/K
+  ok
   -> 0
 $ schema-check iface/kernel obj/Kbad
   obj/Kbad/exec: mode is -rw-r--r--, want aaaxaaaaaa
@@ -27,20 +29,33 @@ $ schema-check iface/mine obj/C
   obj/C: owner is ME, want root
   -> 1
 $ schema-check iface/either obj/C
+  ok
   -> 0
 $ schema-check iface/either obj/AB
   obj/AB: not failed
   -> 1
 $ schema-check iface/proc.schema.json obj/K/procs/a
+  ok
   -> 0
+## the target not there: does not fit, "TARGET: missing" (12-07, seg. 92); the interface not there is still 2
+$ schema-check iface/proc obj/no-such
+  obj/no-such: missing
+  -> 1
+$ schema-check iface/proc obj/K/exec/x
+  obj/K/exec/x: missing
+  -> 1
+  ok: the one line is the target as given, then missing
+  ok: fits: stdout is just ok (12-07, seg. 93)
 ## $override (a mod, two lines) and $ref to a file whose first line is #!
 $ schema-check iface/kernel-ns obj/K
   obj/K/ns: missing
   -> 1
 $ schema-check iface/kernel-ns obj/KR
+  ok
   -> 0
 ## the target is only looked at: a FIFO is not opened, an executable member is not run
 $ schema-check iface/proc obj/T
+  ok
   -> 0
 $ test -e RAN
   -> 1
@@ -63,9 +78,6 @@ $ schema-check iface/broken obj/K
 $ schema-check iface/no-such obj/K
   error: schema-check: iface/no-such: cannot read as JSON: [Errno 2] No such file or directory: 'iface/no-such'
   -> 2
-$ schema-check iface/proc obj/no-such
-  error: schema-check: obj/no-such: No such file or directory
-  -> 2
 $ schema-check iface/proc
   error: schema-check: usage: schema-check IFACE TARGET | schema-check --schema IFACE
   -> 2
@@ -78,10 +90,17 @@ $ env PYTHONPATH=nojs python3 -s schema-check iface/counted obj/C
 $ schema-check iface/counted obj/C
   obj/C: minProperties failed
   -> 1
-## a warning (stderr) does not change the answer
+## a warning does not change the answer: it goes on stdout after the answer, so line 1 stays the answer (12-07, seg. 93)
 $ schema-check iface/side obj/K
+  ok
   schema-check: warning: /properties/p: keys next to $ref are dropped (N-45): description
   -> 0
+  ok: line 1 is ok, the warning after it, nothing on stderr
+$ schema-check iface/side obj/no-such
+  obj/no-such: missing
+  schema-check: warning: /properties/p: keys next to $ref are dropped (N-45): description
+  -> 1
+  ok: does not fit: the reason first, the warning after it
 
 # 3. --schema: put together, no directive left
 $ sh -c 'schema-check' --schema 'iface/kernel-ns' | python3 -c 'import json,sys; d=json.load(sys.stdin); assert "$override" not in d and "ns" in d["properties"] and d["properties"]["procs"]["additionalProperties"][".aos"]["name"] == "proc"; print("ok")'
@@ -93,17 +112,19 @@ $ sh -c tail -n +2 'iface/kernel' | python3 -c 'import json,sys; json.load(sys.s
 
 # 4. an interface file is a program: IFACE TARGET (AOS_HOME = the scratch home)
 $ iface/kernel obj/K
+  ok
   -> 0
 $ iface/kernel-ns obj/K
   obj/K/ns: missing
   -> 1
 $ aos-call iface/proc obj/K/procs/a
+  ok
   -> 0
 $ iface/kernel-nox obj/K
-  tests/schema-check.sh: line 21: iface/kernel-nox: Permission denied
+  tests/schema-check.sh: line 22: iface/kernel-nox: Permission denied
   -> 126
 $ env -u AOS_HOME iface/kernel obj/K
   /usr/bin/env: ‘/tool/schema-check’: No such file or directory
   -> 127
 
-33 as wanted, 0 not
+39 as wanted, 0 not

@@ -55,8 +55,9 @@ $ iface-check iface/kernel-demo obj/nothing-here
     obj/nothing-here: missing
   -> 1 ok
 $ iface-check iface-modules-1205/iface/kernel-demo obj/nothing-here
-    error: iface-modules-1205/iface/kernel-demo (checking obj/nothing-here) answered: error: schema-check: obj/nothing-here: No such file or directory
-  -> 2 ok
+    obj/nothing-here: does not fit iface-modules-1205/iface/kernel-demo (exit 1)
+    obj/nothing-here: missing
+  -> 1 ok
 $ iface-check iface/proc-demo obj/K/procs/a
     ok
   -> 0 ok
@@ -291,8 +292,7 @@ $ iface-check --run=no R R
     (0 nodes skipped with a warning; link loop under .aos/proc: no; R/procs before: alice good-proc sleep ; after: alice good-proc sleep )
   -> 2 ok
 
-# folder interface and interface file disagree (4):
-  obj/nothing-here against kernel-demo: folder 1, file 2
+# folder interface and interface file disagree (3):
   obj/Snox against agent-src-layout / agent-src-demo: folder 0, file 1
   obj/Snoexec against agent-src-layout / agent-src-demo: folder 0, file 1
   obj/Snoprompts against agent-src-layout / agent-src-demo: folder 0, file 1

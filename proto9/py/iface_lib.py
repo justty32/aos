@@ -151,8 +151,8 @@ OK, ERROR = "ok", "error:"
 def answer(out, rc=None):
     """What a checker said, from its stdout OUT (text) and, when it ran itself, its exit code RC (None: no code came
     back). Line 1 "ok": FIT; line 1 "error: ...": CANT; any other line 1: NOFIT (the stdout wins over the exit code).
-    A stdout of blanks only goes by RC: 0 FIT, anything else (no code at all too) NOFIT."""
-    if not out.strip(): return FIT if rc == 0 else NOFIT
+    A stdout of blanks only goes by RC: 0 FIT, 2 CANT, anything else (no code at all too) NOFIT (12-07, seg. 95)."""
+    if not out.strip(): return FIT if rc == 0 else CANT if rc == 2 else NOFIT
     first = first_line(out)
     if first == OK: return FIT
     return CANT if first.startswith(ERROR) else NOFIT

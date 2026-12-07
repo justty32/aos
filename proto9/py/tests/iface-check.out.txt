@@ -52,6 +52,18 @@ $ iface-check i/says-blank o/D
 $ iface-check i/says-blank3 o/D
   o/D: does not fit i/says-blank3 (exit 3)
   -> 1
+$ iface-check i/says-none2 o/D
+  error: i/says-none2 (checking o/D) answered: nothing on stdout, exit 2 (cannot tell)
+  usage: ...
+  -> 2
+$ iface-check i/Lnone2 o/D
+  error: i/Lnone2/f (checking o/D/f) answered: nothing on stdout, exit 2 (cannot tell)
+  usage: ...
+  -> 2
+$ iface-check i/says-why2 o/D
+  o/D: does not fit i/says-why2 (exit 2)
+  o/D: too small
+  -> 1
 $ iface-check i/says-late o/D
   o/D: does not fit i/says-late (exit 0)
   
@@ -719,4 +731,4 @@ $ iface-check --run=maybe i/isdir o/D
   error: iface-check: unknown flag --run=maybe (usage: iface-check [--run=no] [--wait=SECONDS] [--with=PROGRAM] A TARGET)
   -> 2
 
-228 as wanted, 0 not
+231 as wanted, 0 not

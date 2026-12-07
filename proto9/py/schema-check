@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
-# schema-check: the program behind aos's interface files -- schema-check IFACE TARGET -> 0 fits (prints nothing), 1 does not ("path: reason" lines), 2 bad usage or broken interface ("error: ..." on stdout).
-"""usage: schema-check IFACE TARGET      0 = TARGET fits IFACE; 1 = it does not (stdout: one "path: reason" a line); 2 = bad usage or a broken interface (stdout line 1: "error: schema-check: reason")
+# schema-check: the program behind aos's interface files -- schema-check IFACE TARGET -> 0 fits ("ok"), 1 does not ("path: reason" lines; a TARGET not there is "TARGET: missing"), 2 bad usage or broken interface ("error: ..." on stdout).
+"""usage: schema-check IFACE TARGET      0 = TARGET fits IFACE (stdout: "ok"); 1 = it does not (stdout: one "path: reason" a line; TARGET not there: "TARGET: missing"); 2 = bad usage or a broken interface (stdout line 1: "error: schema-check: reason")
        schema-check --schema IFACE    print IFACE put together ($ref, $env, $override replaced) as one JSON
+
+Line 1 of stdout is the answer; warnings (keys next to $ref, dropped by N-45) come after it, on stdout too, and change
+nothing. With --schema the stdout is the JSON, so its warnings go to stderr.
 
 IFACE is aos's JSON Schema (2020-12 plus one key ".aos" at any level), optionally after one "#!" line, so an
 interface file can start with   #!/usr/bin/env -S ${AOS_HOME}/tool/schema-check   and be run as  IFACE TARGET.
@@ -258,17 +261,25 @@ def main(a):
     if a[:1] in (["-h"], ["--help"]): print(__doc__); return 0
     if len(a) != 2: print("error: %s: usage: schema-check IFACE TARGET | schema-check --schema IFACE" % PROG); return 2
     show = a[0] == "--schema"
+    warns = []
     try:
         doc, warns = put_together(a[1] if show else a[0])
-        for w in warns: print("%s: warning: %s" % (PROG, w), file=sys.stderr)
-        if show: print(json.dumps(doc, ensure_ascii=False, indent=1)); return 0
-        lines = fits(a[1], fill_required(doc))
+        if show:                                    # stdout is one JSON here: the warnings stay on stderr
+            for w in warns: print("%s: warning: %s" % (PROG, w), file=sys.stderr)
+            print(json.dumps(doc, ensure_ascii=False, indent=1)); return 0
+        try: lines = fits(a[1], fill_required(doc))
+        except (FileNotFoundError, NotADirectoryError) as e:   # the target itself is not there: does not fit (12-07, seg. 92)
+            if e.filename not in (None, a[1]): raise
+            lines = ["%s: %s" % (at(a[1]), MISSING)]
+        r = 1 if lines else 0
+        if not lines: lines = ["ok"]                # fits: "ok" on line 1 (12-07, seg. 93)
     except Bad as e:
-        print("error: %s: %s" % (PROG, e)); return 2
+        lines, r = ["error: %s: %s" % (PROG, e)], 2
     except OSError as e:
-        print("error: %s: %s: %s" % (PROG, e.filename or a[1], e.strerror)); return 2
-    for line in lines: print(line)
-    return 1 if lines else 0
+        lines, r = ["error: %s: %s: %s" % (PROG, e.filename or a[1], e.strerror)], 2
+    for line in lines: print(line)                  # the answer first, then the warnings: line 1 stays the answer
+    for w in warns: print("%s: warning: %s" % (PROG, w))
+    return r
 
 
 if __name__ == "__main__": sys.exit(main(sys.argv[1:]))

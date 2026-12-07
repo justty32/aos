@@ -72,7 +72,7 @@ pair "$O/Kjunk" kernel-demo 1
 pair "$O/Kdead" kernel-demo 1
 pair "$O/Kexecdir" kernel-demo 0           # a folder with x as exec: the file's mode "aaax" lets it by; the layout leaf exec is a checker, so its kind is not compared (12-07, spec 4.5.2)
 pair "$O/F" kernel-demo 1
-pair "$O/nothing-here" kernel-demo 1 2      # the file: schema-check cannot open the target, "error: ..." (12-07: on stdout) = cannot tell
+pair "$O/nothing-here" kernel-demo 1        # the file: schema-check answers "nothing-here: missing", 1 (12-07, agent seg. 92; was 2)
 pair "$O/K/procs/a" proc-demo 0
 pair "$O/K/procs/a" proc-test 1
 pair "$O/P" proc-demo 0

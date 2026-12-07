@@ -23,29 +23,41 @@ $ ls R/procs/kernel/procs
 
 # 1. interface files (M = iface-modules-1205/iface): kernels against kernel-release and DLC kernel-ns, the llm kernel against proc-demo and the draft llm-kernel, bob against agent-release and the draft fsm-agent
 $ M/kernel-release root
+  ok
   -> 0
 $ M/kernel-release root/procs/kernel
+  ok
   -> 0
 $ M/proc-demo root/procs/llm-kernel
+  ok
   -> 0
 $ iface/llm-kernel root/procs/llm-kernel
+  ok
   -> 0
 $ M/agent-release root/procs/kernel/procs/bob
+  ok
   -> 0
 $ iface/fsm-agent root/procs/kernel/procs/bob
+  ok
   -> 0
 $ M/agent-src-demo bob
+  ok
   -> 0
 ## DLC: kernel-ns (K/ns), proc-state (state with aos_name, aos_pid), agent-decl (.aos/decl a readable file, one JSON object)
 $ M/kernel-ns root
+  ok
   -> 0
 $ M/kernel-ns root/procs/kernel
+  ok
   -> 0
 $ M/proc-state root/procs/llm-kernel
+  ok
   -> 0
 $ M/proc-state root/procs/kernel/procs/bob
+  ok
   -> 0
 $ M/agent-decl root/procs/kernel/procs/bob
+  ok
   -> 0
 $ R/ns is empty (procs here see the kernel's own world)
   -> 0
@@ -237,7 +249,7 @@ $ root folder is gone
   -> 1
 $ root kernel and llm kernel processes are gone
   -> 0
-$ no aos-3890551-* cgroup left
+$ no aos-350023-* cgroup left
   -> 0
 $ try ls (not up)
   try: not up at root

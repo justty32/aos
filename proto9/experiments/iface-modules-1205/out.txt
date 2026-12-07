@@ -1,5 +1,6 @@
 # 1. built objects
 $ iface/kernel-demo obj/K
+  ok
   -> 0
 $ iface/kernel-demo obj/Kmin
   obj/Kmin/procs: missing
@@ -15,19 +16,23 @@ $ iface/kernel-demo obj/Kdead
   obj/Kdead/procs/b/.aos/proc: missing
   -> 1
 $ iface/proc-demo obj/K/procs/a
+  ok
   -> 0
 $ iface/proc-test obj/K/procs/a
   obj/K/procs/a/ctl: missing
   obj/K/procs/a/state: missing
   -> 1
 $ iface/proc-demo obj/P
+  ok
   -> 0
 $ iface/proc-test obj/P
+  ok
   -> 0
 $ iface/proc-test obj/Pnox
   obj/Pnox/ctl: mode is -rw-r--r--, want aaaxaaaaaa
   -> 1
 $ iface/agent-src-demo obj/S
+  ok
   -> 0
 $ iface/agent-src-demo obj/Sfile
   obj/Sfile/tools: mode is -rw-r--r--, want daaaaaaaaa
@@ -48,6 +53,7 @@ $ iface/klive obj/K
   -> 1
 ## two DLCs stacked with an $override array, later wins (proc-state + agent-decl; no shipped module for it)
 $ iface/state-decl obj/A
+  ok
   -> 0
 $ iface/state-decl obj/Adir
   obj/Adir/.aos/decl: mode is drwxr-xr-x, want -raaaaaaaa
@@ -64,24 +70,29 @@ $ iface/state-decl obj/P
 
 # 3. built objects against the release modules (schema-check sees names and modes only, not what the files say)
 $ iface/kernel-release obj/K
+  ok
   -> 0
 $ iface/kernel-release obj/Kmin
   obj/Kmin/procs: missing
   obj/Kmin/procs_ctl: missing
   -> 1
 $ iface/proc-release obj/P
+  ok
   -> 0
 $ iface/proc-release obj/K/procs/a
   obj/K/procs/a/ctl: missing
   obj/K/procs/a/state: missing
   -> 1
 $ iface/agent-release obj/A
+  ok
   -> 0
 $ iface/agent-release obj/Adir
+  ok
   -> 0
 
 # 4. built objects against the DLC modules (what release no longer asks for)
 $ iface/kernel-ns obj/KR
+  ok
   -> 0
 $ iface/kernel-ns obj/K
   obj/K/ns: missing
@@ -90,12 +101,14 @@ $ iface/kernel-ns obj/KRnor
   obj/KRnor/ns: mode is ----------, want araaaaaaaa
   -> 1
 $ iface/proc-state obj/P
+  ok
   -> 0
 $ iface/proc-state obj/K/procs/a
   obj/K/procs/a/ctl: missing
   obj/K/procs/a/state: missing
   -> 1
 $ iface/agent-decl obj/A
+  ok
   -> 0
 $ iface/agent-decl obj/Adir
   obj/Adir/.aos/decl: mode is drwxr-xr-x, want -raaaaaaaa
@@ -103,22 +116,29 @@ $ iface/agent-decl obj/Adir
 
 # 5. real objects: proto9/py root kernel, a sleep, kernel-first-1204 good-proc and proto9/py alice started in it
 $ iface/kernel-demo R
+  ok
   -> 0
 $ iface/klive R
+  ok
   -> 0
 $ iface/proc-demo R/procs/sleep
+  ok
   -> 0
 $ iface/proc-test R/procs/sleep
   R/procs/sleep/ctl: missing
   R/procs/sleep/state: missing
   -> 1
 $ iface/agent-src-demo R/procs/alice
+  ok
   -> 0
 $ iface/agent-demo R/procs/alice
+  ok
   -> 0
 $ iface/agent-test R/procs/alice
+  ok
   -> 0
 $ iface/agent-src-demo ../py/alice
+  ok
   -> 0
 $ iface/agent-demo ../py/alice
   ../py/alice/.aos/proc: missing
@@ -134,6 +154,7 @@ $ iface/agent-src-demo kernel-first-1204/samples/agent
   -> 1
 ## release
 $ iface/kernel-release R
+  ok
   -> 0
 $ iface/proc-release R/procs/sleep
   R/procs/sleep/ctl: missing
@@ -146,11 +167,14 @@ $ iface/proc-release R/procs/good-proc
   R/procs/good-proc/ctl: mode is prw-r--r--, want aaaxaaaaaa
   -> 1
 $ iface/agent-release R/procs/alice
+  ok
   -> 0
 ## DLC
 $ iface/kernel-ns R
+  ok
   -> 0
 $ iface/agent-decl R/procs/alice
+  ok
   -> 0
 ## shown, not measured: what state says (DLC proc-state wants aos_name and aos_pid lines); a number value turned into N
 $ cat R/procs/good-proc/state
@@ -171,6 +195,7 @@ $ env -u AOS_HOME iface/proc-demo obj/P
   /usr/bin/env: ‘/tool/schema-check’: No such file or directory
   -> 127
 $ aos-call iface/kernel-demo obj/K
+  ok
   -> 0
 
 51 as wanted, 0 not

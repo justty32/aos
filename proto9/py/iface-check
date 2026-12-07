@@ -4,8 +4,9 @@
 
 Takes the first rule that applies to A; that rule decides (a checker saying "does not fit" is final, no later rule
 is tried). A checker's answer is its stdout (spec 3.2): line 1 "ok" fits; line 1 "error: ..." cannot tell (A is
-written wrong); any other line 1 does not fit (one reason a line); a stdout of blanks only goes by its exit code,
-0 fits, anything else does not. When stdout and exit code disagree, stdout wins.
+written wrong); any other line 1 does not fit (one reason a line); lines after line 1 do not change the answer; a
+stdout of blanks only goes by its exit code, 0 fits, 2 cannot tell, anything else does not. When stdout and exit
+code disagree, stdout wins.
   1. A is an executable file: run  A TARGET  (directly, no sh; stdin /dev/null). If the system says it is not a
      program (Exec format error), go on to rule 2.
   2. A is a readable regular file without x: with --with, run  PROGRAM A TARGET. Without --with it is a description
@@ -89,7 +90,9 @@ def verdict(r, so, target, iface):
     else:
         a = answer(so, r)
         if a == FIT: return FIT
-        if a == CANT: raise Broken("%s (checking %s) answered: %s" % (iface, target, first_line(so)))
+        if a == CANT:
+            said = first_line(so) if so.strip() else "nothing on stdout, exit 2 (cannot tell)"
+            raise Broken("%s (checking %s) answered: %s" % (iface, target, said))
         why = "killed by signal %d" % -r if r < 0 else "exit %d" % r
     out("%s: does not fit %s (%s)" % (target, iface, why))
     if so.strip() and r != "timeout": Out.lines.extend(so.rstrip("\n").split("\n"))

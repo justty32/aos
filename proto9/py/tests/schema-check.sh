@@ -17,6 +17,7 @@ judge() {  # judge <wanted> <got> <what> <out>
   echo "\$ $3" | show; [ -n "$4" ] && printf '%s\n' "$4" | show | sed 's/^/  /'
   if [ "$2" = "$1" ]; then ok=$((ok+1)); echo "  -> $2"; else no=$((no+1)); echo "  -> $2   NOT AS WANTED (want $1)"; fi
 }
+yes_() { if eval "$2"; then ok=$((ok+1)); echo "  ok: $1"; else no=$((no+1)); echo "  NOT AS WANTED: $1"; fi; }   # yes_ <what> <shell test>
 run() {  # run <wanted exit> <command...>: once, as it is
   local want=$1 out e; shift; out=$("$@" 2>&1); e=$?; judge "$want" "$e" "$*" "$out"
 }
@@ -88,6 +89,11 @@ both 1 "$I/mine" "$O/C"
 both 0 "$I/either" "$O/C"
 both 1 "$I/either" "$O/AB"
 both 0 "$I/proc.schema.json" "$O/K/procs/a"
+echo "## the target not there: does not fit, \"TARGET: missing\" (12-07, seg. 92); the interface not there is still 2"
+both 1 "$I/proc" "$O/no-such"
+both 1 "$I/proc" "$O/K/exec/x"
+yes_ "the one line is the target as given, then missing" "[ \"\$('$SC' '$I/proc' '$O/no-such')\" = '$O/no-such: missing' ]"
+yes_ "fits: stdout is just ok (12-07, seg. 93)" "[ \"\$('$SC' '$I/proc' '$O/K/procs/a' 2>/dev/null)\" = ok ]"
 echo "## \$override (a mod, two lines) and \$ref to a file whose first line is #!"
 both 1 "$I/kernel-ns" "$O/K"
 both 0 "$I/kernel-ns" "$O/KR"
@@ -101,13 +107,15 @@ both 2 "$I/typed" "$O/K"
 both 2 "$I/badmode" "$O/K"
 both 2 "$I/broken" "$O/K"
 both 2 "$I/no-such" "$O/K"
-both 2 "$I/proc" "$O/no-such"
 both 2 "$I/proc"
 both 2
 run 2 "${NOJS[@]}" "$SC" "$I/counted" "$O/C"                   # the builtin checker refuses what it does not know
 run 1 "$SC" "$I/counted" "$O/C"                               # jsonschema knows minProperties
-echo "## a warning (stderr) does not change the answer"
+echo "## a warning does not change the answer: it goes on stdout after the answer, so line 1 stays the answer (12-07, seg. 93)"
 both 0 "$I/side" "$O/K"
+yes_ "line 1 is ok, the warning after it, nothing on stderr" "[ \"\$('$SC' '$I/side' '$O/K' 2>/dev/null | head -n1)\" = ok ] && [ -z \"\$('$SC' '$I/side' '$O/K' 2>&1 >/dev/null)\" ] && '$SC' '$I/side' '$O/K' | sed -n 2p | grep -q 'warning: /properties/p: keys next to'"
+both 1 "$I/side" "$O/no-such"
+yes_ "does not fit: the reason first, the warning after it" "[ \"\$('$SC' '$I/side' '$O/no-such' | head -n1)\" = '$O/no-such: missing' ]"
 
 echo; echo "# 3. --schema: put together, no directive left"
 run 0 sh -c "'$SC' --schema '$I/kernel-ns' | python3 -c 'import json,sys; d=json.load(sys.stdin); assert \"\$override\" not in d and \"ns\" in d[\"properties\"] and d[\"properties\"][\"procs\"][\"additionalProperties\"][\".aos\"][\"name\"] == \"proc\"; print(\"ok\")'"
