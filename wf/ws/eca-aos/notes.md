@@ -1217,3 +1217,5 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 第 48 段：cancel 選甲＝這一輪寫進 history 的全部拿掉（原型本來就這樣）。
 - 第 49 段：llm 失敗／被 before_llm 擋選甲＝那句留著、下次一起送（寫進 v0.1.3）。
 - 第 50 段：記路徑的指令只收絕對路徑（llm set、tools add、hook add、kernel exec/add）。原型待補。
+- 12:3x 第三條原型回來：我重跑 355 PASS、無殘留，交件。新洞 42～45（remind／progress 誰先到、.sock 工具拿不到 env、AOS_AGENT_SELF 往子孫傳、人叫 remind 的回法）。
+- 第 51 段：警告不進 stderr（甲），寫進 agent v0.1.1 status 與 kernel。
