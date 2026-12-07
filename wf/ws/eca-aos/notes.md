@@ -1209,3 +1209,5 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 第 43 段「甲」：刪整個 proto9/experiments/iface-way2-1206/（15 檔）；quad-1206 README 開頭加註 run.sh 暫時跑不完；proto9/README 那列改成已退場。
 - 12:1x 派背景子 agent 把原型補到新規範（ask -t、hook "agent"、emit、goal 3 次＋事件、--desc），不 commit，回來驗。
 - 第 44 段：goal 選乙＝維持純語法糖；我擬 done→goal remind、tool→goal progress、goal_done→goal done。接著問：工具怎麼知道是哪隻叫的（cwd 還是帶 "agent"）。原型子 agent 照的是第 44 段之前的 goal，回來後再補。
+- 12:2x 原型補完回來：我重跑 325 PASS、無殘留，交件 7924b71e9。新洞 32～41 在 README。
+- 第 45 段：工具找回 agent 用 env AOS_AGENT_SELF（寫進 v0.1.4）。原型待補：AGENT_BODY→AOS_AGENT_SELF、goal 改成 remind/progress 兩 hook 的接法（第 44 段）。

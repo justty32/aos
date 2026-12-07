@@ -4,7 +4,7 @@
 
 使用者 12-07 compact 後「我們直接來討論agent介面」。**這份記原話與當場定的**；AI 擬的稿標明是 AI 擬的。
 
-## 定了的（整理到第 44 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
+## 定了的（整理到第 45 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
 
 ```
 aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
@@ -80,6 +80,7 @@ aos agent規範v0.1.4・執行中的本體：
             送給模型的說明預設照tooldef的description原樣；--desc TEXT 改用加的人自己寫的（不信任那支工具的說明時用）。
         rm <名字>；ls：一行一支（名字 TAB 說明）；get <名字>：印那份tooldef。
     叫工具前，先拿inputSchema驗參數；驗不過，把錯誤當這次的結果回給模型，不執行。
+    叫工具時，env多一個 AOS_AGENT_SELF=這隻的根基（絕對路徑）；工具要回頭找它（例如goal_done叫goal done）就用這個。這是agent規範自己加的，不是呼叫格式的預設。
     呼叫llm時，stdin的tools就是各支的tooldef。
 aos agent規範v0.1.5・執行中的本體：
     hook：某件事發生時，去呼叫一個東西。照呼叫格式呼叫，事件內容JSON走stdin。
@@ -114,7 +115,7 @@ aos agent規範v0.1.7・執行中的本體：
         這兩個是給hook叫的，人也能叫。計數記在agent裡（X agent goal印得出來）。
         goal用emit發三個事件：goal_set（設了新的）、goal_done（標成完成）、goal_paused（沒進展暫停）；內容是目前goal的JSON（"agent"、狀態、內容、連續提醒了幾次）。
         hook或工具在goal clear前已被別人拿掉，自己處理。
-        goal_done工具怎麼知道要叫回哪一隻agent：還沒定（第 44 段之後在問）。
+        goal_done工具靠env的AOS_AGENT_SELF找回那隻agent（v0.1.4）。
 
 aos eca agent規範v0.1.0（另一份，專門給eca；依agent規範・執行中的本體，領域爲eca）：
     這是一隻有畫面的agent：畫面是跑在tmux裡的CLI（例如Claude Code）。
@@ -181,6 +182,7 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描
 | 檢查時准做哪些呼叫（題單頁 A4） | 選乙：不規定，寫檢查的人自己小心；後續再做另一個版本的規範 | 第 42 段 |
 | 舊範例退場範圍 | 選甲：整個 `proto9/experiments/iface-way2-1206/` 退場；quad-1206 的 run.sh 因此暫時跑不完，README 註明，等 quad 改時處理（第 43 段甲） | 第 42、43 段 |
 | goal 維持純語法糖 | 選乙：計數記在 agent 裡，但由兩個 notify hook（done → `goal remind`、tool → `goal progress`）與 goal_done 工具（→ `goal done`）驅動；`remind`／`progress` 兩個子指令與這套接法 AI 取的；工具怎麼知道是哪隻叫的還在問 | 第 44 段選乙 |
+| 工具找回 agent | 都不選，透過環境變數 `AOS_AGENT_SELF` 傳遞；寫在 v0.1.4（叫工具時 env 多這個），值是根基的絕對路徑；只給工具、不給 hook 是 AI 讀法 | 第 45 段 |
 | goal 次數 | 連續沒進展的上限預設 10 改 3，可用 argv 調（旗標 `-n`／`--nudges N` AI 取的）；他說「或許」，先照寫 | 第 30 段 |
 
 AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。
@@ -457,3 +459,9 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 （eca-aos 說原型撞到兩個洞〔goal 的計數得看 agent 內部狀態；goal_done 是工具、不知道是哪隻叫的〕，問 goal 是：甲〔推薦〕agent 內建，goal_done 是內建工具；乙維持純語法糖，補一條讓工具知道是誰叫的〔例如 cwd 設成根基、或工具也帶 "agent"〕，agent 露出 `goal remind` 這類子指令給 hook 叫。他回：）
 
 > 乙
+
+### 第 45 段
+
+（eca-aos 問 goal_done 工具怎麼知道要叫回哪一隻 agent：甲〔推薦〕叫工具時 cwd 設成根基；乙工具 stdin 改 `{"args", "agent"}`。他回：）
+
+> 透過環境變數AOS_AGENT_SELF傳遞。
