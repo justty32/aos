@@ -4,9 +4,9 @@
 
 使用者 12-07 compact 後「我們直接來討論agent介面」。**這份記原話與當場定的**；AI 擬的稿標明是 AI 擬的。
 
-## 定了的（整理到第 115 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
+## 定了的（整理到第 116 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
 
-下面只抄 agent、eca、tooldef 這幾份；第 99～115 段新開的呼叫格式 v0.0.10、kernel v0.1.3～v0.1.5、proc v0.1.2、「aos安裝佈局（$AOS_HOME）v0.1.0」只在 user-advice 正文。
+下面只抄 agent、eca、tooldef 這幾份；第 99～116 段新開的呼叫格式 v0.0.10～v0.0.11、kernel v0.1.3～v0.1.6、proc v0.1.2～v0.1.3、「aos安裝佈局（$AOS_HOME）v0.1.0」只在 user-advice 正文。
 
 ```
 aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.9，領域爲agent）：
@@ -165,6 +165,12 @@ aos agent規範v0.1.11・執行中的本體（cwd；ws退場）：
     起來時的cwd：kernel exec給了--cwd就用它；沒給，用原始碼的預設（原始碼v0.1.4的 S agent cwd）；再沒有，才是本體夾（kernel v0.1.5）。
     它自己執行的工具繼承這個cwd（hook、llm自己執行時也是）；交給對方執行的（.sock、.in/.out），照呼叫格式第7條用對方的cwd。
     工具要找agent自己的本體，照v0.1.4靠 AOS_AGENT_SELF，不靠cwd。proto8的工作夾（ws、AOS_WS）不搬，用cwd就好。
+aos agent規範v0.1.12・執行中的本體（依呼叫格式v0.0.11）：
+    1.goal（v0.1.7）催的那句「goal：內容（第N次提醒）」：N是從goal set起總共的第幾次提醒，不是連續的第幾次；用過工具、連續次數歸0照催的，N照樣往上加。
+        跟goal set -m M的「總共提醒滿M次」數的是同一個數；說暫停了的那一句不是提醒，不算進去。
+        X agent goal 與goal的三個事件的JSON，除了連續提醒了幾次，也帶總共提醒了幾次。
+    2.chat結束時（v0.1.0第4條）同時有被拒或失敗的句子（返回碼1）與停在沒問成那輪的句子（返回碼3），回3；stdout最後一行是還停著的那句的id（不一定是chat讀到的最後一句）。
+    3.ctl stop（proc v0.1.3第2條）時：還在等回答的listen（chat裡等的也是）馬上回，返回碼1，stdout用英文說明agent停了（例如 agent stopped），送完收尾再停。
 
 aos eca agent規範v0.1.0（另一份，專門給eca；依agent規範・執行中的本體，領域爲eca）：
     這是一隻有畫面的agent：畫面是跑在tmux裡的CLI（例如Claude Code）。
@@ -288,8 +294,13 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.9，加上tool的JSON Schema描
 | `$AOS_HOME`（搬移第 5 題） | 選甲：照 apt 裝完的樣子——`bin/`（人會打的指令，含 schema-check、iface-check 這類檢查器）、`lib/`、`src/`（出廠原始碼，例如 `src/kernel`、`src/agent`）、`tool/`（出廠工具包 `tool/<包>/<工具>/`）、`iface/`、`doc/`；執行中的不放 `$AOS_HOME`（例如 `~/.aos/`）；packs 名字退場 → user-advice「aos安裝佈局（$AOS_HOME）v0.1.0」（名字 AI 取的）；`$AOS_HOME/tool/schema-check` 改成 `$AOS_HOME/bin/schema-check`（spec、`proto9/py` 跟著改） | 第 112、113 段選甲 |
 | 信（搬移第 6 題） | 另開 `mail` 領域；使用者專區「我要回家想想」，以後另出一版規範（使用者如何喬裝打扮混入 agent 群中），過渡期 proto8 `aos-user` 照用 | 第 114 段 |
 | 計時（搬移第 7 題） | 選甲：`timer` 領域；`mail` 與 `timer` 都是 agent 的子領域；agent 自己開一隻 timer proc，不登記在 kernel，算 agent 自身的一部分。mail、timer 只記定位，條文照搬移順序第 6、7 步再設計 | 第 115 段選甲 |
+| 包裝要拆收尾（洞 77） | 選甲：自己執行、裡面又接 `.sock` 的包裝（工具、hook、llm 的小殼）要把收尾拿掉、用 N 當自己的返回碼（原型 `aoscall` 就是這樣）→ 呼叫格式 v0.0.11 第 6 條（版號 AI 取的；`.in/.out` 也算、包裝沒收尾也給 125 是 AI 補的） | 第 116 段第 1 題甲 |
+| goal 第 N 次（洞 79） | 選甲：「第N次提醒」是從 goal set 起總共的第幾次，不是連續的；跟 `-m M` 數同一個數 → 上面執行中的本體 v0.1.12 第 1 條（說暫停那句不算、`X agent goal` 也帶總共次數是 AI 取的） | 第 116 段第 2 題甲 |
+| `X state`、`X log` 跟讀檔相同（洞 81） | 選甲：有 `.sock`／`.exec` 的 proc 自己也收 `state`、`log` 兩個呼叫，內容跟讀 `X/state`、`X/log` 一樣 → proc v0.1.3 第 1 條（`.in/.out`、`status` 也算，沒有 `X/log` 時返回碼非 0 是 AI 補的） | 第 116 段第 3 題甲 |
+| 停下時手上的呼叫（洞 82） | 選乙：`ctl stop` 時 proc 先回完手上的呼叫再停（還在等的 listen 回 `agent stopped`、返回碼 1、帶收尾）；kernel kill 先讓它自己停、給足時間才 SIGKILL，5 秒是 AI 定的 → proc v0.1.3 第 2 條、kernel v0.1.6、上面 v0.1.12 第 3 條 | 第 116 段第 4 題乙 |
+| 題目上 AI 擬定的 4 條（洞 75、76、78、80） | 沒有異議，照定：75 邊收邊印只扣最後一個 NUL 起（實作，不進條文；user-advice 那句改寫）；76 返回碼照舊、英文寫出是誰（v0.0.11 第 6 條）；78 chat 1 與 3 同時有時回 3（上面 v0.1.12 第 2 條）；80 根基本身是 sock 檔時不硬寫 log 路徑（v0.0.11 第 6 條） | 第 116 段 |
 
-AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。總題目頁（decide-1207pm）「AI 擬定」各條（chat 結束的返回碼、`--with`、`iface-check` 的提醒、洞 72～74、工具與 llm 的逾時等）收在 user-advice「上面的草稿裡，AI 自己加的或改的」最後一項。
+AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。總題目頁（decide-1207pm）「AI 擬定」各條（chat 結束的返回碼、`--with`、`iface-check` 的提醒、洞 72～74、工具與 llm 的逾時等）收在 user-advice「上面的草稿裡，AI 自己加的或改的」的「總題目頁…AI 擬定各條」那項；第 116 段的版號、題目上 AI 擬定的 4 條與寫條文時補的，收在同一節最後一項。
 
 ### 還沒談的（第 30 段起）
 - `proto9/spec/tool.md` 的 `NAME.json` 要改成 tooldef（沒動）。
@@ -305,6 +316,7 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 - `timer` 領域（第 115 段）：agent 的子領域，agent 自己開的 timer proc、不登記在 kernel；條文照搬移順序第 6 步再設計。
 - 使用者專區（第 114 段）：「我要回家想想」，以後另出一版規範，題目是「使用者如何喬裝打扮混入 agent 群中」；過渡期 proto8 `aos-user` 照用。
 - `layout-check` 程式（呼叫格式 v0.0.10 第 9 條）之後做；kernel 的 log 放 `K/log` 等 log 規範。
+- 第 116 段寫條文時碰到、還沒問的：`ctl stop` 時還在等回答的 `ask` 回 1 還是 3（v0.1.9 再起後那句照樣會答，像 3）；條文只寫了 listen 回 1（全文在 user-advice「先放著的」）。
 - 寫條文時碰到、還沒問的：agent 叫工具、hook 時 env 的 `AOS_KERNEL` 是上層 kernel 還是它自己；`kernel ls -l` 對 add 進來的那一欄；`exec --cwd` 剛好指本體夾時 agent 分不出有沒有給（全文在 user-advice「先放著的」）。
 
 ## 原話（逐字，按講的順序）
