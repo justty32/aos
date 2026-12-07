@@ -1174,3 +1174,5 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 10:3x 第 9 段：llm 選乙＝一個可呼叫的東西（路徑），set <路徑> 換。下一題：llm 的 stdin／stdout 格式用自己的最小格式還是某家 API 的。
 - 10:3x 第 10 段：llm 格式選甲（自己的最小格式）；v0.1.2 寫完。下一題 v0.1.3 tools：agent 怎麼把參數交給工具——spec/tool.md 是 argv 一個 JSON 字串，跟他第 7 段「json 是 stdin」與「空白傳不了」對不上。
 - 10:4x 第 11 段：不要 NAME.json；tools add <target>，target 合 tooldef 介面 v0.1.0（資料夾 X/tooldef.json，檔案 X tooldef 印 JSON）。參數怎麼交他沒直接答，我照第 7 段當甲（JSON 走 stdin）擺進稿、跟他講明。spec/tool.md 之後要跟（NAME.json → tooldef）。
+- 10:5x 第 12 段：「好，就是這樣」（v0.1.3＋tooldef 照我擬的）；問 proto8 aos-agent 還有啥沒抄、agent status/ctl 等一下，先整理收拾。→ 整理：thinking `agent介面-1207` 的「定了的」改成整版規範＋每條出處表；user-advice 正文 agent 段換成整理後的一份（原始碼 v0.1.0／0.1.1、執行中本體 v0.1.0～0.1.3、tooldef v0.1.0），檔尾加 agent 結論、AI 加的、agent 原話 12 段。
+- 10:57 第 13 段「然後我想compact，compact後繼續」→ HANDOFF 換成「12-07 上午」這條、進度檔與日月索引跟上、交件。**compact 後**：讀 HANDOFF，下一題大概是 agent status／ctl 與 proto8 aos-agent 還沒抄的（清單在 HANDOFF），等他開口。

@@ -446,14 +446,13 @@
       "title": "proto9 介面主線：照使用者 v0.1 做基礎實作",
       "status": "等使用者",
       "flow": "dispatch",
-      "what": "12-06 晚做完：保留字只剩 .aosm、第 4 刀範例、tool 介面＋JSON Schema、四合一 agent 五刀（proto9/experiments/quad-1206/）。12-07 早（公司）：使用者定了基礎的「呼叫格式 v0.0.8」（根基＋argv＋stdin，自己執行或交給對方執行；細節一律自己處理；sock 帶點），kernel v0.1.0～0.1.2、proc v0.1.0 疊上去的草稿寫在 proto9/user-advice/20261207-aos呼叫格式.md，等他自己整理成定稿；沒改程式與 spec",
-      "next": "①使用者 compact 後要談 agent 介面（材料：thinking 12-04 agent介面三份、agent-first-1204、quad-1206、spec/tool.md）②先放著：12-06 晚題單頁 12 題（proto9/docs/pages/decide-1206/；幾題前提可能被呼叫格式改掉，答之前先對一遍）、quad-1206 照新規範要改哪些（他說先不用派工）③定稿出來後 proto9/spec 與實驗要跟；頂層規範五題等 v0.2",
+      "what": "12-07 早（公司）：使用者定了基礎的「呼叫格式 v0.0.8」，kernel v0.1.0～0.1.2、proc v0.1.0 疊上去；compact 後談完 agent 介面（原始碼 v0.1.0～0.1.1、執行中的本體 v0.1.0～0.1.3）與 tooldef 介面 v0.1.0。全部寫在 proto9/user-advice/20261207-aos呼叫格式.md，等他自己整理成定稿；沒改程式與 spec",
+      "next": "①compact 後接著談 agent status／ctl 與 proto8 aos-agent 還沒抄的（ctl、chat、open／watch、peek、hook、system、goal），一題一題疊 v0.1.4 起 ②先放著：題單頁 12 題、quad-1206 照新規範改、spec/tool.md 的 NAME.json 改成 tooldef ③定稿出來後 proto9/spec 與實驗要跟；頂層規範五題等 v0.2",
       "see": [
         "wf/HANDOFF.md",
         "proto9/user-advice/20261207-aos呼叫格式.md",
+        "proto8/thinking/2026-12/07/agent介面-1207.md",
         "proto8/thinking/2026-12/07/呼叫格式-1207.md",
-        "proto8/thinking/2026-12/07/規範草稿-v008-1207.md",
-        "proto9/spec/iface.md",
         "proto9/spec/tool.md",
         "proto9/experiments/quad-1206/README.md"
       ],

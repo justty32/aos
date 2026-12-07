@@ -12,28 +12,21 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-07 早（公司 WSL，eca-aos，Fable 5.2）——呼叫格式 v0.0.8 定了基礎、kernel／proc 規範疊上去的草稿交給使用者整理；下一個題目是 agent 介面
+## 2026-12-07 上午（公司 WSL，eca-aos，Opus 5.5）——agent 介面 v0.1.0～v0.1.3 與 tooldef 介面 v0.1.0 談完、整理好；compact 後接著談 agent status／ctl 與 proto8 aos-agent 還沒抄的
 
-**狀態**：使用者 09:2x「都弄好後跟我說，我要compact，之後再來討論agent介面」。**沒有子 agent 在跑**，沒有殘留行程。本機領先 origin 幾個 commit，16:50 例行 push（16:45～17:00 不交件）。活樹與 proto8 沒碰（使用者「別管proto8了」）。eca-aos 自己的細節在 [wf/ws/eca-aos/notes.md](ws/eca-aos/notes.md) 的「2026-12-07 早上」段。
+**狀態**：使用者 10:57「然後我想compact，compact後繼續」。**沒有子 agent 在跑**，沒有殘留行程。本機領先 origin 十幾個 commit，16:50 例行 push（16:45～17:00 不交件）。活樹與 proto8 沒碰（「別管proto8了」）。模型這段是 Opus 5.5（commit 署名 `Claude Opus 5.5`）。eca-aos 細節在 [wf/ws/eca-aos/notes.md](ws/eca-aos/notes.md) 的「2026-12-07 早上」段。
 
-**session 內授權**：照舊——他講想法就逐字記進 thinking（今天的檔 [呼叫格式-1207](../proto8/thinking/2026-12/07/呼叫格式-1207.md)，到第 6 段；討論 agent 介面時另開一份或續記）；大題一次一題；**小細節不要拿來問**（今天他對這類一律答「自己處理」「我們不管」）；KISS。Argon 可以叫來潤色或給第二意見（這台的叫法：`/mnt/c/Users/WG-Guanyu/AppData/Local/agy/bin/agy.exe -p … --model "Orchestrator (Argon)" --mode plan --print-timeout 840s`，**cwd 要在 /mnt/c 那側**，在 WSL 的 /tmp 或 repo 會一直要求登入）。
+**session 內授權**：照舊——他講的話逐字記進 thinking（agent 介面記在 [agent介面-1207](../proto8/thinking/2026-12/07/agent介面-1207.md)，到第 13 段；compact 後續記第 14 段起）；**大題一次一題**，每題甲乙表＋推薦＋選法；他選完就記、交件、接下一題；**小細節不要拿來問**，AI 擬預設、標「AI 取的」，他會說要不要處理（第 7 段「小細節這塊馬上就來做處理」那次是他主動要的）；KISS。Argon 叫法見 notes（cwd 要在 /mnt/c 那側）。
 
-**今天早上定的（原話第 1～6 段，都在 [呼叫格式-1207](../proto8/thinking/2026-12/07/呼叫格式-1207.md)）**
-- **呼叫格式 v0.0.8 是基礎**：一次呼叫＝根基＋argv（子領域、子指令、參數與修正）＋stdin → stdout/err＋返回碼；自己執行（可執行檔 N，或資料夾的 `N/.exec`）或交給對方執行（sock：檔案就是 N 本身、資料夾是 `N/.sock`；或 `N/.in`＋`N/.out`；第一行寫 argv、之後是 stdin），同一個格式。根基可以先提供子領域（`X/kernel.sock` ≡ `X/kernel/.sock`，寫入時省略 `kernel`）。**sock 帶點**。
-- **一律「自己處理」**：返回碼只說「原則上0就是一切正常」；stderr 預設混在 stdout；帶空白的參數傳不了；env 不默認支援；路徑照執行那方的 cwd；`.in` 何時結束；對方執行時 exec 失敗分不出來。「等以後愈用愈熟，就自然會長出規範…但目前這些基礎規範就是這些。」
-- 參數與修正是同一種東西，以 python argparse 為準；一秒從發起端算；`kill` 成功不輸出、失敗才 stderr；`rm` 只移出管理、要砍用 `rm --kill`；`state` 是單純的可讀檔案、跟呼叫無關；`status` 視同 `state`。
-- `.aosm` 保持至高、只當入口指路、不管零散的；`kernel/meta` 留著位子、現在不需要。
+**今天定的（全部在 [proto9/user-advice/20261207-aos呼叫格式.md](../proto9/user-advice/20261207-aos呼叫格式.md) 正文；檔尾有結論、AI 自己加的、逐字原話）**
+- 呼叫格式 v0.0.8＋kernel v0.1.0～0.1.2＋proc v0.1.0（compact 前定的，原話 [呼叫格式-1207](../proto8/thinking/2026-12/07/呼叫格式-1207.md) 第 1～7 段；第 7 段是「函數怎麼接上呼叫格式」的設計原則：參數弄成 json 當 stdin、頂層可當 argv、argv 照 argparse 顧人體工學）。
+- agent 規範分**原始碼**與**執行中的本體**兩份，領域爲 agent（`X agent say …`）。原始碼 v0.1.0 只管起得來（`kernel exec S`，src 指回 S）、v0.1.1 `S agent ask`（定義本身就是工具）。執行中的本體 v0.1.0 say／ask／listen（插話預設同一輪共用回答，`--queue` 排隊）、v0.1.1 history（照 proto8，加 append，工具呼叫預設濃縮）、v0.1.2 llm（可呼叫的東西，`llm set <路徑> [參數]`，自己的最小 JSON 格式）、v0.1.3 tools（工具＝函數，`tools add <target>`）。
+- tooldef 介面 v0.1.0：資料夾 `X/tooldef.json`、檔案 `X tooldef`；內容 name／description／inputSchema；參數 JSON 走 stdin。不要旁邊一份 `NAME.json`。
 
-**產出**
-- 草稿（呼叫格式 v0.0.8 八條＋kernel v0.1.0～0.1.2＋proc v0.1.0）：**[proto9/user-advice/20261207-aos呼叫格式.md](../proto9/user-advice/20261207-aos呼叫格式.md)**（使用者「把東西寫到proto9/user-advice，我之後整理」；AI 擬、Argon 潤色、照第 4 段改過；檔尾列了 AI 自己加的五處與逐字原話）。**定稿由他自己整理**，別替他改正文。
-- 過程：[規範草稿-v008-1207](../proto8/thinking/2026-12/07/規範草稿-v008-1207.md)（初稿、Argon 潤色版與八處歧義、改過的版本）。
-- 沒改任何程式與 `proto9/spec/`。
+**下一步（compact 後他要「繼續」）**：
+1. 他第 12 段問「接下來還有啥？proto8的aos-agent還有東西沒抄過來嗎？喔對，還有agent status/ctl，不過這個等一下」。proto8 `aos-agent` 還沒抄的：`ctl`（attach、list、start／stop／sleep／wake／pause／resume…）、`state`（= ctl state）、`chat`、`open`／`close`／`watch`（畫面）、`peek`（/status、/usage）、`hook`、`system`、`goal`。status／ctl 他說等一下，可能就是下一題（注意 proc v0.1.0 已有 `ctl stop` 與 `state`／`status` 視同；agent 要加什麼疊在上面）。
+2. 一題一題來，版本照 v0.1.4、v0.1.5 往下疊。
 
-**下一步：討論 agent 介面**（他 compact 後要談；他還沒說從哪裡談起）。手邊的材料：12-04 的 [agent介面pseudo](../proto8/thinking/2026-12/04/agent介面pseudo-1204.md)／[簽章](../proto8/thinking/2026-12/04/agent介面簽章-1204.md)／[規劃](../proto8/thinking/2026-12/04/agent介面規劃-1204.md)（當時三題沒裁）、原型 `proto9/experiments/agent-first-1204/`、12-06 的四合一 `proto9/experiments/quad-1206/`（agent＋proc＋tool＋kernel）、`proto9/spec/tool.md`；他過去的 pseudo code 在 `wf/user/advice/20261106.md`、`20261027.md`。今天的呼叫格式會直接影響 agent 介面怎麼寫（ask／say 是呼叫、state 是可讀檔案、env 不傳所以呼叫鏈要走 argv）——這是 eca-aos 的讀法，沒跟他談過。
+**先放著的**：題單頁 12 題（`proto9/docs/pages/decide-1206/`，前提可能被今天改掉）；`quad-1206` 照新規範改（「先不用派工改」；quad 第 3 刀對到原始碼 v0.1.1）；`proto9/spec/tool.md` 的 `NAME.json` 要改成 tooldef（沒動）；proto8 安裝與公司五項（「別管proto8了」）。
 
-**先放著的（他說的）**
-- 12-06 晚題單頁 12 題（https://claude.ai/artifact/RMJ35sgQaJV8HWSjwEhe8Z ，`proto9/docs/pages/decide-1206/`）：「先等等，我想先把agent介面討論好」。其中幾題的前提可能被呼叫格式改掉（例如 env 不默認支援碰到 B1 金鑰被繼承），答之前要先對一遍。
-- `quad-1206` 照新規範要改哪些：「先不用派工改」（也還沒列）。
-- proto8：這台活樹的 `proto8/lib` 還是 12-04 13:51 裝的，缺 `b615210e2`、`3da53d91f`；這台 `/bin/sh` 是 dash，裝之前先跑 `proto8/py/tests/test_install_swap.py`。家機 12-04 請公司做的五項（`17b5e67b9` 的 HANDOFF）只查了第 2 項前半（12-04 那次安裝沒有弄停任何 proc）。他說「別管proto8了」，不催。
-
-**還開著（承前）**：頂層規範五題等 v0.2；新 fsm agent 要不要取代 `py/agent`；`ctl_split` 測試偶爾失敗；12-06 fable 報告的六題快答（多數已被今天的呼叫格式答掉或改掉前提，沒逐題對）。
+**還開著（承前）**：頂層規範五題等 v0.2；新 fsm agent 要不要取代 `py/agent`；`ctl_split` 測試偶爾失敗。

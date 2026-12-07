@@ -4,40 +4,78 @@
 
 使用者 12-07 compact 後「我們直接來討論agent介面」。**這份記原話與當場定的**；AI 擬的稿標明是 AI 擬的。
 
-## 定了的
-
-### agent 規範 v0.1.0（AI 擬；使用者「你寫的這塊我覺得OK，剩下一些細微之處實作的時候自然就能補足」）
-
-```
-aos agent規範v0.1.0（依呼叫格式v0.0.8，領域爲agent；本身是一個aos proc，有 ctl stop、state、src）：
-    1.say：交一句話給它。話走stdin；人用的時候也可以直接寫在argv後面
-      （X agent say 幫我看一下log，剩下的argv用空白接回一句話）。
-      收下就回、不等做完；返回碼0表示收下，stdout最後一行爲這句話的id。
-    2.ask：同say，但等到有回答；stdout爲回答。
-    3.listen <id>：拿say那句話的回答，還沒有就等。（可選）
-    啓動：kernel exec <S>，S爲agent的定義（原始碼）。
-```
-
-- **say／ask／listen 放在 agent 子領域**（第 2 段）：`X agent say …`、`X/agent/say …`、往 `X/agent/.sock` 寫 `say …`，照呼叫格式第 4 條都一樣；跟 kernel 規範同一個寫法。
-- **agent 規範分兩份**（第 3 段）：原始碼一份、執行中的本體一份。上面那版是**執行中的本體**那份；原始碼那份 AI 另擬，見對話（還沒定）。
-- **插話**（第 3 段）：預設用甲（照 pseudo code 的順序：新的話在下次問模型前加進去，同一輪收進來的幾句共用一個回答）；用 `--xxx` 設定排隊與否（排隊＝一輪做完才收這句、一句一答）。旗標名字 AI 先寫 `--queue`。
-- **原始碼那份**（第 4 段選乙）：只管「起得來」，沒有一次性的 `agent ask`；要問一定先 `kernel exec` 起一隻、再對那隻 ask。
+## 定了的（整理到第 12 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
 
 ```
 aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
     這是agent的定義，還沒跑起來。
-    1.必須能用 kernel exec <S> 起成一隻；起來的那隻符合執行中的本體那份規範，它的 src 指回 S。
+    1.必須能用 kernel exec <S> 起成一隻；起來的那隻符合agent規範・執行中的本體，它的src指回S。
+aos agent規範v0.1.1・原始碼：
+    agent ask：臨時起一隻、交這句話、等到回答印在stdout，然後收掉。（可選）一份定義因此本身就是一支工具。
+
+aos agent規範v0.1.0・執行中的本體（依呼叫格式v0.0.8，領域爲agent；本身是一個aos proc，有ctl stop、state、src）：
+    1.say：交一句話給它。話走stdin；人用的時候也可以直接寫在argv後面（X agent say 幫我看一下log，剩下的argv用空白接回一句話）。
+      收下就回、不等做完；返回碼0表示收下，stdout最後一行爲這句話的id。
+    2.ask：同say，但等到有回答；stdout爲回答。
+    3.listen <id>：拿say那句話的回答，還沒有就等。（可選）
+    它正在做一句話時又有人說話：預設新的話在下次問模型前加進去，同一輪收進來的幾句共用一個回答。
+      say、ask都可加 --queue 改成排隊：一輪做完才收這句，一句一答。
+aos agent規範v0.1.1・執行中的本體：
+    history：它的對話。
+        ls：一則一行（行號、角色、內容），行號從1算。預設印最後20則；-a 全部、-n K 最後K則，或給範圍 N、A-B、A-。
+            太長的一則截到200字；-l 不截，-j 輸出JSON（格式同下面llm的「一則」）。
+            工具呼叫有三種顯示：跳過、濃縮（一行，只說用了哪支工具、成功與否）、完整；預設濃縮，用 --tools skip|brief|full 設定。
+        append：在最後加一則，內容走stdin，--role 指定角色（預設user）。
+        rm <範圍>：刪掉一段。
+        set <行號>：換掉那一則，新內容走stdin。
+        summarize <範圍>：把一段換成一則，內容走stdin。
+        被rm、set、summarize換掉的內容不留。它跑著時對話被改，從它下一次問模型起生效；改到一半接不上，自己處理。
+aos agent規範v0.1.2・執行中的本體：
+    llm：它用的模型，是一個可呼叫的東西（根基）。
+        X agent llm：印出現在用的llm（路徑與帶的參數）。
+        X agent llm set <路徑> [參數與修正...]：換一個；後面的參數一起記下，每次呼叫都帶上。換model、effort就是同一個路徑換參數。
+    呼叫llm（照呼叫格式）：
+        stdin：{"history": [一則, ...], "tools": [tooldef, ...]}
+            一則 = {"role": "user|assistant|tool", "text": "..."}；assistant那則可多帶 "calls": [{"id", "name", "args"}]；tool那則要帶 "id"，說是回哪一次呼叫。
+            tools 在v0.1.3之前一律是空的 []。
+        stdout：一則回覆 {"text": "...", "calls": [...]}；沒有calls就是最後的回答。
+        返回碼：0表示回了；非0表示這次沒問成，原因在stdout。
+    要接哪一家模型，由那個llm自己轉換。
+aos agent規範v0.1.3・執行中的本體：
+    tools：它能用的工具。工具就是函數，註冊工具就是註冊函數。
+        add <target>：target要合tooldef介面v0.1.0，否則加不進去。名字取自tooldef的name，撞名就失敗（要換名用 --name N）。記的是target的路徑，不複製。
+        rm <名字>；ls：一行一支（名字 TAB 說明）；get <名字>：印那份tooldef。
+    叫工具前，先拿inputSchema驗參數；驗不過，把錯誤當這次的結果回給模型，不執行。
+    呼叫llm時，stdin的tools就是各支的tooldef。
+
+aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描述）：
+    一個可以拿來當工具的函數。
+    1.描述：X爲資料夾時讀 X/tooldef.json；X爲檔案時，X tooldef 的stdout就是那份json。
+      內容：{"name": "...", "description": "...", "inputSchema": {JSON Schema}}
+    2.呼叫：照呼叫格式，參數json走stdin；stdout爲結果（給模型看的）；返回碼0表示成功。
 ```
 
-- **一份定義本身就是一支工具，放 v0.1.1**（第 5 段）：原始碼 v0.1.1 加（可選）`S agent ask`＝臨時起一隻、交這句話、回答印在 stdout、然後收掉。
-- **看對話**（第 5 段）：參考 proto8 `aos-agent history`（ls／rm／summarize／set；ls 一則一行 `LINE TAB ROLE TAB TEXT`，工具呼叫寫成 `-> name(arguments)`）。工具呼叫三種顯示：跳過、濃縮（像 Claude Code，一行只說用了哪支工具、成功與否）、完整；**預設濃縮**，用 `--xxx yyy` 設定（AI 先寫 `--tools skip|brief|full`）。
-- **v0.1.1 執行中的本體整組照 proto8 搬**（第 6 段選甲）：history、tools、llm 三組改成呼叫格式的寫法；history 另外加 `append`。
-- **版本切法改了**（第 8 段）：執行中的本體 v0.1.1 只加 history；v0.1.2 是 llm；v0.1.3 才是 tools。「我們一個一個慢慢來」。（第 6 段的「三組照搬」因此只剩 history 照搬。）
-- **history 的小細節照 AI 預設**（第 8 段「history這塊可以」）：ls 預設最後 20 則、`-a`／`-n K`／範圍、行號從 1 算；太長截 200 字、`-l` 不截、`-j` JSON；`--tools skip|brief|full` 預設 brief；append `--role` 預設 user；rm／set／summarize 換掉的不留；跑著時被改，從下一次問模型起生效，不另加 pause。
-- **llm 是一個可呼叫的東西**（第 9 段選乙）：llm 就是一個根基，照呼叫格式呼叫；對話以 JSON 走 stdin，回覆從 stdout 出來；`X agent llm` 印現在用哪個，`X agent llm set <路徑>` 換；換 model、effort 是那個 llm 自己的參數與修正。stdin／stdout 長什麼樣還要定。
-- **llm 的呼叫格式用自己的最小格式**（第 10 段選甲）：stdin `{"history": [一則...], "tools": [...]}`，一則＝`{"role", "text"}`（assistant 可帶 `calls: [{id, name, args}]`，tool 帶 `id`）；stdout 一則回覆 `{"text", "calls"}`，沒有 calls 就是最後的回答；返回碼 0 回了、非 0 沒問成（原因在 stdout）；`llm set L --model X` 連後面的參數一起記、每次呼叫都帶。接哪一家由那個 llm 自己轉。
-- **工具＝函數，註冊工具＝註冊函數**（第 11 段）：不要「旁邊一份 NAME.json」（太麻煩）。`X agent tools add <target>`，target 必須合 **tooldef 介面 v0.1.0**：承繼函數呼叫格式，加上 tool 的 JSON Schema 描述——資料夾要有 `X/tooldef.json`，檔案要能用 `X tooldef` 取得那份 JSON。（跟 12-06 `proto9/spec/tool.md` 的 `NAME.json` 不同，spec 之後要跟。）
-- **範圍：甲**——v0.1.0 只管對話（say／ask／listen）；`llm`、`prompts`、`tools` 留到 v0.1.1 再疊上去，像 kernel 一版疊一版。
+### 每一條是哪段定的
+
+| 題 | 定了什麼 | 段 |
+|---|---|---|
+| 範圍 | v0.1.0 只管對話；其餘一版疊一版 | 第 1 段選甲 |
+| 子領域 | say／ask／listen 放在 agent 子領域（`X agent say`） | 第 2 段 |
+| 兩份 | agent 規範分原始碼、執行中的本體兩份 | 第 3 段 |
+| 插話 | 預設照 pseudo code 順序、同一輪共用回答；`--xxx` 設定排隊（AI 取名 `--queue`） | 第 3 段 |
+| 原始碼 v0.1.0 | 只管起得來 | 第 4 段選乙 |
+| 原始碼 v0.1.1 | 一份定義本身就是一支工具（`S agent ask`） | 第 5 段 |
+| history | 參考 proto8 `aos-agent history`；工具呼叫跳過／濃縮／完整，預設濃縮；加 append；小細節照 AI 預設 | 第 5、6、8 段 |
+| 版本切法 | 執行中的本體 v0.1.1 history、v0.1.2 llm、v0.1.3 tools，「一個一個慢慢來」 | 第 8 段 |
+| llm | 一個可呼叫的東西（`llm set <路徑>`） | 第 9 段選乙 |
+| llm 格式 | 自己的最小格式（role／text／calls／id） | 第 10 段選甲 |
+| tools | 工具＝函數；`tools add <target>`，target 合 tooldef 介面 v0.1.0（資料夾 `X/tooldef.json`、檔案 `X tooldef`）；不要旁邊一份 `NAME.json` | 第 11 段 |
+| v0.1.3 全文 | AI 擬的整版（參數 JSON 走 stdin、撞名失敗、記路徑、驗不過不執行）「好，就是這樣」 | 第 12 段 |
+
+### 還沒談的（第 12 段）
+- agent status／ctl：「這個等一下」。
+- proto8 `aos-agent` 還沒抄過來的：見對話（ctl、chat、open／close／watch、peek、hook、system、goal、state）。
+- `proto9/spec/tool.md` 的 `NAME.json` 要改成 tooldef（沒動）。
 
 ## 原話（逐字，按講的順序）
 
@@ -106,3 +144,15 @@ aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
 （eca-aos 說 v0.1.3 tools 可沿用 12-06 `proto9/spec/tool.md`〔`NAME`＋旁邊 `NAME.json`、MCP 形狀、JSON Schema 驗參數〕，只有參數塞成 argv 一個 JSON 字串跟呼叫格式打架；問參數怎麼交：甲〔推薦〕JSON 走 stdin；乙 JSON 頂層攤成 argv。他回：）
 
 > 這外我有意見，"旁邊一份NAME.json"太麻煩了。工具這東西就是一種函數呼叫，所以要註冊工具，就是註冊函數。我們先前的函數呼叫格式就可以，只是說要添加tool json schema格式。所以我會覺得，X agent tools add <target>，這個target必須符合tooldef介面v0.1.0，這個tooldef介面v0.1.0，就是承繼於函數呼叫，如果是資料夾，那要有X/tooldef.json，如果是檔案，那要能用X tooldef取得相應json。
+
+### 第 12 段
+
+（eca-aos 把 tooldef 介面 v0.1.0 與 v0.1.3 擬完整〔描述 `X/tooldef.json` 或 `X tooldef`，內容 name／description／inputSchema；參數 JSON 走 stdin；tools add 撞名失敗、`--name`、記路徑不複製；ls、get、rm；叫之前用 inputSchema 驗〕，說明參數走 stdin 是照第 7 段當成甲、`proto9/spec/tool.md` 之後要跟。他回：）
+
+> 好，就是這樣。接下來還有啥？proto8的aos-agent還有東西沒抄過來嗎？喔對，還有agent status/ctl，不過這個等一下，先把我們目前的成果整理收拾一下
+
+### 第 13 段
+
+（eca-aos 正在整理成果時，他補：）
+
+> 然後我想compact，compact後繼續
