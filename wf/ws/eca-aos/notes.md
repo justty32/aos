@@ -1231,3 +1231,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 第 61 段：B2 選乙（隔離交給執行環境）。題單頁剩 A3 A5 A6（都是介面檢查 iface.md 那套）。
 - 12:5x 第四條原型回來：我重跑 run.sh 416、real.sh 11（真模型）全過、無殘留、llm/ 沒有金鑰；交件。
 - 第 62、63 段：iface.md「過時了，幫我修掉。允許直接動我的原文」→ 派子 agent 改 iface.md（連 tool.md 的 NAME.json→tooldef 一起），A3 A5 A6 等改完再看。
+- 第 64 段：llm 壞時 ask 馬上 error、話照留（甲）。原型第五輪沒含這條，回來後再補。

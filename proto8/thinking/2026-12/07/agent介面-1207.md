@@ -4,7 +4,7 @@
 
 使用者 12-07 compact 後「我們直接來討論agent介面」。**這份記原話與當場定的**；AI 擬的稿標明是 AI 擬的。
 
-## 定了的（整理到第 63 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
+## 定了的（整理到第 64 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
 
 ```
 aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
@@ -77,6 +77,7 @@ aos agent規範v0.1.3・執行中的本體：
         stdout：一則回覆 {"text": "...", "calls": [...]}；沒有calls就是最後的回答。
         返回碼：0表示回了；非0表示這次沒問成，原因在stdout。
         沒問成（或在v0.1.5被before_llm擋下）時：這一輪停下、回到idle，觸發的那幾句留在history裡，下次有人說話時一起送；listen那幾句會一直等到被答到。
+        正在ask的人不乾等：ask碰到這一輪沒問成（或被擋），馬上失敗，stdout第一行 error: llm failed（或 blocked）: <原因>，並用英文說明這句（附id）還留著、下一輪會一起答、之後可以 listen <id>。listen照樣一直等。
     要接哪一家模型，由那個llm自己轉換。
 aos agent規範v0.1.4・執行中的本體：
     tools：它能用的工具。工具就是函數，註冊工具就是註冊函數。
@@ -208,6 +209,7 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描
 | 原型的小洞（AI 直接定） | say 等能擋的 hook、pause 等真的停住、`--` 隔開、`--desc -`、tools/ 撞名、llm 檔相對路徑從 S/agent/、起來時清掉繼承的 AOS_* 、ask 逾時碰到 hook 中、人叫 remind 在一輪中——全文在 user-advice「AI 自己加的或改的」 | 第 59 段後 |
 | 隔離（題單頁 B2） | 選乙：規範不管，隔離交給執行環境 | 第 61 段選乙 |
 | iface.md 過時 | 「幫我修掉。允許直接動我的原文」：`proto9/spec/iface.md` 照 12-07 呼叫格式改（派子 agent） | 第 63 段 |
+| llm 壞時 ask 不乾等（原型的洞） | 選甲：ask 碰到這一輪沒問成或被擋，馬上 `error: llm failed|blocked: <原因>`、附 id、話照留可 listen；listen 照樣一直等 | 第 64 段選甲 |
 | goal 次數 | 連續沒進展的上限預設 10 改 3，可用 argv 調（旗標 `-n`／`--nudges N` AI 取的）；他說「或許」，先照寫 | 第 30 段 |
 
 AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。
@@ -599,3 +601,9 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 （eca-aos 說明 `proto9/spec/iface.md` 是 12-06 的 aos 介面規範〔用 A 描述 target 怎麼判，規則 1～5，附 iface-check 等〕，第 1 節是他親手寫的 v0.1 原文，跟今天的呼叫格式有幾處衝突。他回：）
 
 > 喔，那就是過時了，幫我修掉。允許直接動我的原文
+
+### 第 64 段
+
+（eca-aos 問原型的洞：模型一直壞時，不帶 `-t` 的 ask 要乾等 600 秒——甲〔推薦〕ask 碰到 llm 失敗馬上回 `error: llm failed: <原因>`、附 id、說明話還留著可之後 listen；乙照現在等。他回：）
+
+> 甲
