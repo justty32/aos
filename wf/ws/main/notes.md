@@ -219,3 +219,4 @@
 - 收尾：使用者「你這邊也整理一下，我要compact」；最小方案 fable 還在跑（見 HANDOFF）。
 - 11-27 午：最小方案回來、使用者兩題照甲＋先找輪子（第 161 段），派 opus 調查（brief 在 `~/.aos/scratch/proto9-wheels-1127/brief.md`）。使用者出門前要手機好用：做了 main 專用定義 `wf/ws/main/def/`（多跳選項、artifact、上網），不改共用範本——範本也給沒人盯的 eca-aos-* 用，它們跳選項會卡住。`claude -p` 實測：`--tools` 寫錯名字會被略過；`AskUserQuestion`、`Artifact*` 在 `-p` 看不到。
 - 12-07 晚（家機，不在樹裡，自己派子 agent）：使用者不自己看回答頁，要 main 一份一份講、當場答；每份答完派一個 opus 寫條文（同時只跑一個）。已定 before_shell、hook（執行中 v0.1.14）、log（proc v0.1.4、kernel v0.1.7）、使用者專區第一版（在寫條文）；下一份 tools call。細節在 HANDOFF。
+- 12-07 晚第二次 compact 前（22:45）：又定了 tools call（本體 v0.1.17，不加 via）、llm kernel（新系列 v0.1.0～v0.1.3，llm 領域的 kernel、preset、只記不擋＋hook）、timer（・timer v0.1.0，`--missed`）；比佈局常用詞在寫條文（詞寫在 iface 領域的 meta、`all_optional`）；「檢查時呼叫」改方向成「介面檢查程式規範」（先定規範不定實作，規則用 ls／add／rm），fable 在重擬。下一份複合領域盟約。細節在 HANDOFF。
