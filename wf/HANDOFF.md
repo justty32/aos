@@ -23,9 +23,9 @@
 - agent 規範分**原始碼**與**執行中的本體**兩份，領域爲 agent（`X agent say …`）。原始碼 v0.1.0 只管起得來（`kernel exec S`，src 指回 S）、v0.1.1 `S agent ask`（定義本身就是工具）。執行中的本體 v0.1.0 say／ask／listen（插話預設同一輪共用回答，`--queue` 排隊）、v0.1.1 history（照 proto8，加 append，工具呼叫預設濃縮）、v0.1.2 llm（可呼叫的東西，`llm set <路徑> [參數]`，自己的最小 JSON 格式）、v0.1.3 tools（工具＝函數，`tools add <target>`）。
 - tooldef 介面 v0.1.0：資料夾 `X/tooldef.json`、檔案 `X tooldef`；內容 name／description／inputSchema；參數 JSON 走 stdin。不要旁邊一份 `NAME.json`。
 
-**下一步（compact 後他要「繼續」）**：
-1. 他第 12 段問「接下來還有啥？proto8的aos-agent還有東西沒抄過來嗎？喔對，還有agent status/ctl，不過這個等一下」。proto8 `aos-agent` 還沒抄的：`ctl`（attach、list、start／stop／sleep／wake／pause／resume…）、`state`（= ctl state）、`chat`、`open`／`close`／`watch`（畫面）、`peek`（/status、/usage）、`hook`、`system`、`goal`。status／ctl 他說等一下，可能就是下一題（注意 proc v0.1.0 已有 `ctl stop` 與 `state`／`status` 視同；agent 要加什麼疊在上面）。
-2. 一題一題來，版本照 v0.1.4、v0.1.5 往下疊。
+**下一步（compact 後已接上）**：
+1. 11:0x 第 14 段（compact 後）定了版本位置：現在只談**執行期**規範，原始碼之後再回來；chat 補進 v0.1.0（連續 say／listen，不管插話）；v0.1.1 status／ctl、v0.1.2 history＋system、v0.1.3 llm、v0.1.4 tools、v0.1.5 hook、v0.1.6 goal；open／close／watch（＋AI 推薦的 peek）另開「eca agent規範」。user-advice 正文已重排。
+2. 接著談內容：先 v0.1.1 status／ctl，再 hook、goal、eca agent 規範；一題一題來。原話從第 15 段續記。
 
 **先放著的**：題單頁 12 題（`proto9/docs/pages/decide-1206/`，前提可能被今天改掉）；`quad-1206` 照新規範改（「先不用派工改」；quad 第 3 刀對到原始碼 v0.1.1）；`proto9/spec/tool.md` 的 `NAME.json` 要改成 tooldef（沒動）；proto8 安裝與公司五項（「別管proto8了」）。
 

@@ -4,7 +4,7 @@
 
 使用者 12-07 compact 後「我們直接來討論agent介面」。**這份記原話與當場定的**；AI 擬的稿標明是 AI 擬的。
 
-## 定了的（整理到第 12 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
+## 定了的（整理到第 14 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
 
 ```
 aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
@@ -20,7 +20,10 @@ aos agent規範v0.1.0・執行中的本體（依呼叫格式v0.0.8，領域爲ag
     3.listen <id>：拿say那句話的回答，還沒有就等。（可選）
     它正在做一句話時又有人說話：預設新的話在下次問模型前加進去，同一輪收進來的幾句共用一個回答。
       say、ask都可加 --queue 改成排隊：一輪做完才收這句，一句一答。
+    4.chat：連續的say、listen循環——讀一句、say、listen到回答印出來，再讀下一句，直到stdin結束。途中有其他人插話不管。
 aos agent規範v0.1.1・執行中的本體：
+    status、ctl：（放在history前一版；內容還沒談。proc v0.1.0已有ctl stop與state／status。）
+aos agent規範v0.1.2・執行中的本體：
     history：它的對話。
         ls：一則一行（行號、角色、內容），行號從1算。預設印最後20則；-a 全部、-n K 最後K則，或給範圍 N、A-B、A-。
             太長的一則截到200字；-l 不截，-j 輸出JSON（格式同下面llm的「一則」）。
@@ -30,23 +33,34 @@ aos agent規範v0.1.1・執行中的本體：
         set <行號>：換掉那一則，新內容走stdin。
         summarize <範圍>：把一段換成一則，內容走stdin。
         被rm、set、summarize換掉的內容不留。它跑著時對話被改，從它下一次問模型起生效；改到一半接不上，自己處理。
-aos agent規範v0.1.2・執行中的本體：
+    system：它的系統提示文字（跟history放在一起）。
+        X agent system：印出來。
+        X agent system set：整份換掉，新內容走stdin。跑著時被改，同樣從它下一次問模型起生效。
+aos agent規範v0.1.3・執行中的本體：
     llm：它用的模型，是一個可呼叫的東西（根基）。
         X agent llm：印出現在用的llm（路徑與帶的參數）。
         X agent llm set <路徑> [參數與修正...]：換一個；後面的參數一起記下，每次呼叫都帶上。換model、effort就是同一個路徑換參數。
     呼叫llm（照呼叫格式）：
-        stdin：{"history": [一則, ...], "tools": [tooldef, ...]}
+        stdin：{"system": "...", "history": [一則, ...], "tools": [tooldef, ...]}
             一則 = {"role": "user|assistant|tool", "text": "..."}；assistant那則可多帶 "calls": [{"id", "name", "args"}]；tool那則要帶 "id"，說是回哪一次呼叫。
-            tools 在v0.1.3之前一律是空的 []。
+            tools 在v0.1.4之前一律是空的 []。
         stdout：一則回覆 {"text": "...", "calls": [...]}；沒有calls就是最後的回答。
         返回碼：0表示回了；非0表示這次沒問成，原因在stdout。
     要接哪一家模型，由那個llm自己轉換。
-aos agent規範v0.1.3・執行中的本體：
+aos agent規範v0.1.4・執行中的本體：
     tools：它能用的工具。工具就是函數，註冊工具就是註冊函數。
         add <target>：target要合tooldef介面v0.1.0，否則加不進去。名字取自tooldef的name，撞名就失敗（要換名用 --name N）。記的是target的路徑，不複製。
         rm <名字>；ls：一行一支（名字 TAB 說明）；get <名字>：印那份tooldef。
     叫工具前，先拿inputSchema驗參數；驗不過，把錯誤當這次的結果回給模型，不執行。
     呼叫llm時，stdin的tools就是各支的tooldef。
+aos agent規範v0.1.5・執行中的本體：
+    hook：（自成一版；內容還沒談，參考proto8 aos-agent hook。）
+aos agent規範v0.1.6・執行中的本體：
+    goal：（放在hook後面一版；內容還沒談，參考proto8 aos-agent goal。）
+
+aos eca agent規範（另一份，專門給eca；版本號與內容還沒談）：
+    open／close／watch：開它的畫面、關掉、跟著看。
+    peek：馬上回 /status、/usage，不排隊、不進對話。（使用者問「peek應該也是eca？」；AI 推薦放這份。）
 
 aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描述）：
     一個可以拿來當工具的函數。
@@ -66,15 +80,21 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描
 | 原始碼 v0.1.0 | 只管起得來 | 第 4 段選乙 |
 | 原始碼 v0.1.1 | 一份定義本身就是一支工具（`S agent ask`） | 第 5 段 |
 | history | 參考 proto8 `aos-agent history`；工具呼叫跳過／濃縮／完整，預設濃縮；加 append；小細節照 AI 預設 | 第 5、6、8 段 |
-| 版本切法 | 執行中的本體 v0.1.1 history、v0.1.2 llm、v0.1.3 tools，「一個一個慢慢來」 | 第 8 段 |
+| 版本切法 | 執行中的本體 v0.1.1 history、v0.1.2 llm、v0.1.3 tools，「一個一個慢慢來」（第 14 段再往後挪一號） | 第 8 段 |
 | llm | 一個可呼叫的東西（`llm set <路徑>`） | 第 9 段選乙 |
 | llm 格式 | 自己的最小格式（role／text／calls／id） | 第 10 段選甲 |
 | tools | 工具＝函數；`tools add <target>`，target 合 tooldef 介面 v0.1.0（資料夾 `X/tooldef.json`、檔案 `X tooldef`）；不要旁邊一份 `NAME.json` | 第 11 段 |
-| v0.1.3 全文 | AI 擬的整版（參數 JSON 走 stdin、撞名失敗、記路徑、驗不過不執行）「好，就是這樣」 | 第 12 段 |
+| tools 全文（現 v0.1.4） | AI 擬的整版（參數 JSON 走 stdin、撞名失敗、記路徑、驗不過不執行）「好，就是這樣」 | 第 12 段 |
+| 先談執行期 | 現在談的都是執行期規範，原始碼規範之後再回來 | 第 14 段 |
+| chat | 補進 v0.1.0，跟 say／listen／ask 同處：連續的 say／listen 循環，不管插話 | 第 14 段 |
+| 版本重排 | v0.1.1 status／ctl（history 前一版）、v0.1.2 history＋system、v0.1.3 llm、v0.1.4 tools、v0.1.5 hook、v0.1.6 goal | 第 14 段 |
+| eca agent 規範 | open／close／watch 另開一份，專門給 eca；peek 他問「應該也是eca？」，AI 推薦是，先放進去 | 第 14 段 |
 
-### 還沒談的（第 12 段）
-- agent status／ctl：「這個等一下」。
-- proto8 `aos-agent` 還沒抄過來的：見對話（ctl、chat、open／close／watch、peek、hook、system、goal、state）。
+AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。
+
+### 還沒談的（第 14 段）
+- 內容：status／ctl（v0.1.1）、hook（v0.1.5）、goal（v0.1.6）、eca agent 規範（open／close／watch／peek）。
+- 原始碼規範：執行期談完再回來。
 - `proto9/spec/tool.md` 的 `NAME.json` 要改成 tooldef（沒動）。
 
 ## 原話（逐字，按講的順序）
@@ -156,3 +176,9 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描
 （eca-aos 正在整理成果時，他補：）
 
 > 然後我想compact，compact後繼續
+
+### 第 14 段
+
+（compact 之後；compact 前 eca-aos 回報整理完，列了 proto8 `aos-agent` 還沒搬的：status／ctl、chat、open／close／watch、peek、hook、system、goal。他回：）
+
+> 剛compact完。我先說，我們現在都是在說agent的執行期規範，原始碼規範等執行期討論完之後再回來弄。然後先說chat，這個直接幫我補到跟say/listen/ask同個地方，很簡單，就是連續的say listen循環，然後我們不管途中有其他人要插話的情況。open/close/watch得是另外開一個版本，這是專門用於eca的...對，eca agent規範。peek應該也是eca？。status,ctl幫我放在history前面一個版本。system跟history放在一起。hook放在新版本。goal放在hook後面的版本。
