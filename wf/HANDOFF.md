@@ -14,7 +14,7 @@
 
 ## 2026-12-07 上午（公司 WSL，eca-aos，Opus 5.5）——agent 介面全部談完（執行中的本體 v0.1.0～v0.1.7、原始碼 v0.1.0～v0.1.3、eca agent v0.1.0、tooldef v0.1.0）；開工：兩條子 agent 在背景跑
 
-**狀態（12:0x 更新）**：第二次 compact 後繼續談，原話記到第 41 段（goal 改 3 次＋`-n`；新增 v0.1.6 emit、goal 挪 v0.1.7；題單頁已問掉 B3〔ask `-t` 預設 600 秒、逾時自動退回〕、A2〔hook 事件帶 `"agent"`〕、B4、B5〔`tools add --desc`〕、B1、C1；剩 A3 A4 A5 A6 B2，見 `proto8/thinking/2026-12/07/題單篩-1207.md`）。篩題單那條子 agent 已回、已交件。**原型那條還在背景跑**（`proto9/experiments/agent-1207/`，照的是舊版：goal 10 次、沒 emit／ask 逾時／hook "agent"／--desc）。**收到後**：重跑 `run.sh`、看殘留行程、抽查 README、交件（線 call-format-1207，`--files` 列新夾）；再派補上這些新條文；驗過後刪 `proto9/experiments/iface-way2-1206/agent-running/`（第 41 段 C1 選甲，已同意刪）；規範的洞一題一題問。本機領先 origin 四十個左右 commit，16:50 例行 push（16:45～17:00 不交件）。模型 Opus 5.5。細節在 [wf/ws/eca-aos/notes.md](ws/eca-aos/notes.md)。
+**狀態（12:5x 更新）**：原話記到第 63 段（`proto8/thinking/2026-12/07/agent介面-1207.md`），定了的都同步在 `proto9/user-advice/20261207-aos呼叫格式.md` 正文；題單頁只剩 A3 A5 A6（等 iface.md 改完再看）。原型 `proto9/experiments/agent-1207/` 已交到第四輪（run.sh 416、real.sh 真模型 11 全過）。**背景兩條子 agent 在跑**：(1) 改 `proto9/spec/iface.md`＋`tool.md`（他「允許直接動我的原文」）；(2) 原型第五輪（hook 順序、AOS_HOOK_EVENT、error: 第一行、只往下找＋可讀檔、ctl／status 分家、AI 定的小洞）。**收到後**：iface 那條抽查改動表、交件、把【擬・12-07】一題一題問；原型那條重跑 run.sh 與 real.sh、看殘留、交件。16:50 例行 push（16:45～17:00 不交件）。細節在 [wf/ws/eca-aos/notes.md](ws/eca-aos/notes.md)。
 
 **session 內授權**：照舊——他講的話逐字記進 thinking（agent 介面記在 [agent介面-1207](../proto8/thinking/2026-12/07/agent介面-1207.md)，到第 29 段；之後續記第 30 段起）；**大題一次一題**，每題甲乙表＋推薦＋選法；他選完就記、交件、接下一題；**小細節不要拿來問**，AI 擬預設、標「AI 取的」，他會說要不要處理（第 7 段「小細節這塊馬上就來做處理」那次是他主動要的）；KISS。Argon 叫法見 notes（cwd 要在 /mnt/c 那側）。
 
