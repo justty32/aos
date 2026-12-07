@@ -1,0 +1,9 @@
+#!/bin/sh
+# goal_remind: the "done" notify hook that `agent goal set` hangs (agent spec v0.1.7): calls `X agent goal remind` (says the reminder when the goal is on and nothing is waiting), X = the "agent" in the event JSON on stdin.
+x=$(python3 -c 'import json, sys
+try:
+    print(json.load(sys.stdin).get("agent") or "")
+except Exception:
+    pass')
+[ -n "$x" ] || exit 0
+exec "$(dirname "$(dirname "$(realpath "$0")")")/aoscall" "$x" agent goal remind </dev/null

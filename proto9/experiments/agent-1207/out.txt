@@ -1,4 +1,4 @@
-scratch: /home/guanyu/.aos/scratch/agent-1207/run-20261207-122040-uq32
+scratch: /home/guanyu/.aos/scratch/agent-1207/run-20261207-123218-zXTy
 
 # 1. call format v0.0.8
 PASS 1.2 self-exec a file (N <argv>)
@@ -18,7 +18,7 @@ PASS 1.7 stderr goes with stdout (self-exec)
 
 # 2. kernel v0.1.0-0.1.2
 PASS 2.1 exec <S> -> 0, last line is the proc id
-PASS 2.1 exec answered within 1 s (142 ms, aoscall start included)
+PASS 2.1 exec answered within 1 s (135 ms, aoscall start included)
 PASS 2.1 the id is a new one (not alice)
 PASS 2.1 exec a non-runnable target -> 1
 PASS 2.2 ls lists both, one per line
@@ -61,7 +61,7 @@ PASS 4.1 ... with S's tools
 PASS 4.1 ... with S's hooks (blockable before_tool in the folder)
 PASS 4.1 ... nothing left running
 PASS 4.1 S agent ask -t 1 (our own here): times out -> 124; a one-shot cannot answer later
-PASS 4.1 ... after about 1 s (1146 ms)
+PASS 4.1 ... after about 1 s (1186 ms)
 PASS 4.1 ... the one-shot and its llm are gone
 PASS 4.1 S agent ask -t 0 -> 2
 PASS 4.2 S agent llm
@@ -111,7 +111,7 @@ PASS 5.5 a sentence said mid-round joins it: one shared answer (echo: butting in
 PASS 5.5 --queue: one answer each (tool results: slept 1 / echo: waits its turn)
 PASS 5.6 ask -t 5: answered in time -> 0
 PASS 5.6 ask -t 1, already in the round -> 124, cannot withdraw (English)
-PASS 5.6 ... after about 1 s (1142 ms)
+PASS 5.6 ... after about 1 s (1062 ms)
 PASS 5.6 ... it says how to listen later
 PASS 5.6 ... and it does answer: listen <id>
 PASS 5.6 ask -t 1, waiting for the next model call -> 124, withdrawn
@@ -236,6 +236,12 @@ PASS 9.5 --desc - reads it from stdin (our own)
 PASS 9.5 ... ls
 PASS 9.5 --desc 'two words' over .sock -> 2 (argv is split on spaces)
 PASS 9.5 rm and add again without --desc: back to the tooldef's
+PASS 9.6 a tool gets AOS_AGENT_SELF = the agent's root, absolute (/home/guanyu/.aos/scratch/agent-1207/run-20261207-123218-zXTy/K/bodies/alice-7)
+PASS 9.6 ... the old name AGENT_BODY is gone
+PASS 9.6 ... usable as a root
+PASS 9.6 hooks do not get it (notify on tool, blockable on before_tool)
+PASS 9.6 the llm does not get it
+PASS 9.6 one inherited from outside is dropped (our own): a one-shot S agent ask run with someone's AOS_AGENT_SELF gives its tools none
 
 # 10. running agent v0.1.5: hooks
 PASS 10.1 hook received add <target> -> name from the file name
@@ -246,7 +252,7 @@ PASS 10.1 target not callable -> 1
 PASS 10.1 bad event id -> 2
 PASS 10.2 notify: fires with the event JSON on stdin
 PASS 10.2 ... logged twice (log-ev and log2)
-PASS 10.2 notify does not wait for the hook (59 ms, the hook takes 3 s)
+PASS 10.2 notify does not wait for the hook (80 ms, the hook takes 3 s)
 PASS 10.3 -b on before_received
 PASS 10.3 ... blocks: say -> non-0, the reason on stdout
 PASS 10.3 ... ask too
@@ -256,7 +262,7 @@ PASS 10.3 ... other tools pass
 PASS 10.3 before_llm blocked: the round stops
 PASS 10.3 ... back to idle
 PASS 10.3 -t 1: a hook that times out blocks
-PASS 10.3 ... after about 1 s (1070 ms)
+PASS 10.3 ... after about 1 s (1063 ms)
 PASS 10.3 a hook that dies blocks (no output -> a made-up reason)
 PASS 10.4 hook <event> ls: name TAB kind TAB target
 PASS 10.4 hook ls: events and counts only
@@ -267,7 +273,7 @@ PASS 10.4 ... 6 lines (alice brings deny-danger)
 PASS 10.5 hook <event> rm
 PASS 10.5 rm unknown -> 1
 PASS 10.8 (v0.1.0) ask -t 0.5 while the before_received hooks still run -> 124, withdrawn with no id
-PASS 10.8 ... after about 0.5 s (624 ms; the hook takes 2 s)
+PASS 10.8 ... after about 0.5 s (567 ms; the hook takes 2 s)
 PASS 10.8 ... the hook let it through later, but it was not taken in
 PASS 10.6 event received fires
 PASS 10.6 event done fires
@@ -278,7 +284,7 @@ PASS 10.6 event before_received fires
 PASS 10.6 event before_tool fires
 PASS 10.6 event before_llm fires
 PASS 10.6 done carries tools_used and pending
-PASS 10.7 every event JSON carries "agent": the absolute root (/home/guanyu/.aos/scratch/agent-1207/run-20261207-122040-uq32/K/bodies/alice-9)
+PASS 10.7 every event JSON carries "agent": the absolute root (/home/guanyu/.aos/scratch/agent-1207/run-20261207-123218-zXTy/K/bodies/alice-9)
 PASS 10.7 ... usable as a root (status through it)
 PASS 10.7 a tool is called with its args only (no "agent")
 PASS 10.7 ... its stdin was exactly the args
@@ -298,10 +304,10 @@ PASS 11.3 emit before_anything -> 1
 PASS 11.3 a bad event id -> 2
 PASS 11.3 emit ls -> 2
 PASS 11.4 nobody hooked -> still 0
-PASS 11.4 emit does not wait for the hooks (51 ms, the hook takes 3 s)
+PASS 11.4 emit does not wait for the hooks (63 ms, the hook takes 3 s)
 PASS 11.5 -b on a new non-before_ event -> 1
 PASS 11.5 -b on a new before_ event is taken, though nothing can fire it
-PASS 11.6 the agent's own tool can emit (through AGENT_BODY)
+PASS 11.6 the agent's own tool can emit (through AOS_AGENT_SELF)
 PASS 11.6 ... the hook got it
 PASS 11.7 a source folder can hook a new event too
 
@@ -312,13 +318,17 @@ PASS 12.2 ... goal prints status, reminders, text
 PASS 12.2 ... reminders: 0
 PASS 12.2 ... nudges: 3 (the default; this line is our own)
 PASS 12.2 ... goal_set emitted: agent, status, goal, reminders
-PASS 12.2 ... a done hook shows in hook ls
+PASS 12.2 ... hook ls -a: done -> goal_remind (notify)
+PASS 12.2 ... and tool -> goal_progress (notify)
+PASS 12.2 ... no other builtin hook
 PASS 12.2 ... goal_done shows in tools ls
-PASS 12.3 nudged after the round; the model calls goal_done; status done
+PASS 12.3 nudged after the round; the model calls goal_done (it finds the agent by AOS_AGENT_SELF); status done
 PASS 12.3 ... the reminder is in the history
+PASS 12.3 ... the goal_done call succeeded (history: goal_done: ok)
+PASS 12.3 ... the tool event's goal progress put the count back to 0
 PASS 12.3 ... goal_done emitted (status done)
 PASS 12.4 goal clear
-PASS 12.4 ... the hook is gone
+PASS 12.4 ... both hooks are gone
 PASS 12.4 ... the tool is gone
 PASS 12.4 ... no goal
 PASS 12.5 goal set (stdin), no tool use
@@ -329,21 +339,41 @@ PASS 12.5 ... one more sentence says it paused
 PASS 12.5 ... goal shows reminders: 3
 PASS 12.5 ... goal_paused emitted (status paused, reminders 3)
 PASS 12.6 using a tool counts as progress
-PASS 12.6 ... reminders stay at 1
+PASS 12.6 ... reminders stay at 0 or 1 (goal progress and goal remind are two notify hooks: either may come first)
 PASS 12.6 ... several reminders, never reminder 2
 PASS 12.6 goal clear stops it
 PASS 12.6 ... the history stops growing
 PASS 12.7 goal done by hand
 PASS 12.7 ... 
 PASS 12.7 ... status done
-PASS 12.8 goal clear after someone took the hook away: still 0
+PASS 12.8 goal clear after someone took a hook away: still 0
 PASS 12.8 ... the tool is gone
+PASS 12.8 ... the other hook is gone
 PASS 12.9 goal set -n 1
 PASS 12.9 ... pauses after 1 reminder
 PASS 12.9 ... reminder 1, no reminder 2, then the pause sentence
 PASS 12.9 goal set --nudges 5
 PASS 12.9 ... goal shows nudges: 5
 PASS 12.9 -n 0 -> 2
+PASS 12.10 goal remind with no goal -> 1
+PASS 12.10 goal progress with no goal -> 1
+PASS 12.10 goal remind takes no arguments -> 2
+PASS 12.10 a person calls goal remind: it says the reminder (prints its id)
+PASS 12.10 ... reminders: 1
+PASS 12.10 ... the reminder is in the history
+PASS 12.10 goal progress -> 0, the count back to 0
+PASS 12.10 ... reminders: 0
+PASS 12.10 remind twice more (-n 2)
+PASS 12.10 a third time: pauses and says so
+PASS 12.10 ... status paused
+PASS 12.10 ... the pause sentence
+PASS 12.10 remind on a paused goal: nothing said, 0
+PASS 12.10 goal set starts it again
+PASS 12.10 ... and hangs the done hook again
+PASS 12.10 remind while a round runs: nothing said
+PASS 12.10 remind with a message queued: nothing said
+PASS 12.10 ... reminders still 0
+PASS 12.11 goal_done run by itself (no AOS_AGENT_SELF) -> 1
 
 # 13. the end: stop everything, nothing left
 PASS 13.1 kernel ls before the end
@@ -351,4 +381,4 @@ PASS 13.1 the kernel ended on SIGTERM
 PASS 13.1 its 11 procs ended with it
 PASS 13.2 no process left behind
 
-TOTAL: 325 PASS, 0 FAIL (63 s; scratch /home/guanyu/.aos/scratch/agent-1207/run-20261207-122040-uq32)
+TOTAL: 355 PASS, 0 FAIL (68 s; scratch /home/guanyu/.aos/scratch/agent-1207/run-20261207-123218-zXTy)

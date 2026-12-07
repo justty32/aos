@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# fake-llm: a deterministic stand-in model (agent spec v0.1.3 llm call: stdin {"system","history","tools"}, stdout {"text","calls"}). Looks at the user lines since the last assistant: "use NAME {json}" -> a call; "slow S" sleeps; "llmfail" exits 1; "badjson" prints junk; "show system|tools|descs|history|args"; otherwise "echo: <lines joined by | >". After tool results it answers "tool results: ...". Its own argv (e.g. --model x) is shown with "show args". --fail always fails.
-import json, re, sys, time
+# fake-llm: a deterministic stand-in model (agent spec v0.1.3 llm call: stdin {"system","history","tools"}, stdout {"text","calls"}). Looks at the user lines since the last assistant: "use NAME {json}" -> a call; "slow S" sleeps; "llmfail" exits 1; "badjson" prints junk; "show system|tools|descs|history|args|self"; otherwise "echo: <lines joined by | >". After tool results it answers "tool results: ...". Its own argv (e.g. --model x) is shown with "show args". --fail always fails.
+import json, os, re, sys, time
 
 args = sys.argv[1:]
 req = json.load(sys.stdin)
@@ -48,6 +48,8 @@ elif 'show descs' in joined:
     text = 'descs=' + ' | '.join(f"{t.get('name', '?')}: {t.get('description', '')}" for t in req.get('tools') or [])
 elif 'show history' in joined:
     text = 'history=' + ' / '.join(f'{e.get("role")}:{e.get("text", "")}' for e in hist)
+elif 'show self' in joined:      # the AOS_AGENT_SELF the llm got (agent v0.1.4 gives it to tools only)
+    text = 'self=' + os.environ.get('AOS_AGENT_SELF', 'none')
 elif 'show args' in joined:
     text = 'args=' + ' '.join(args)
 else:

@@ -7,8 +7,10 @@ import aoslib as L
 HERE = os.path.dirname(os.path.realpath(__file__))
 EVENTS = ['received', 'done', 'tool', 'llm_failed', 'status', 'before_received', 'before_tool', 'before_llm']
 EVENT_RE = re.compile(r'^[A-Za-z0-9_-]+$')
-GOAL_HOOK = os.path.join(HERE, 'builtin', 'goal_nag')
+GOAL_HOOKS = {'done': ('goal_remind', os.path.join(HERE, 'builtin', 'goal_remind')),       # v0.1.7: event -> (hook name, target)
+              'tool': ('goal_progress', os.path.join(HERE, 'builtin', 'goal_progress'))}
 GOAL_TOOL = os.path.join(HERE, 'builtin', 'goal_done')
+SELF_ENV = 'AOS_AGENT_SELF'   # v0.1.4: put in the env of the tools it calls = this agent's root (absolute)
 LLM_TIMEOUT, TOOL_TIMEOUT, HOOK_TIMEOUT = 300, 300, 60
 ASK_TIMEOUT = 600      # v0.1.0 ask -t default
 GOAL_NUDGES = 3        # v0.1.7 goal set -n default
@@ -177,6 +179,9 @@ def read_text(words, stdin):
 
 class Agent:
     def __init__(self, body=None, src=''):
+        # v0.1.4 gives AOS_AGENT_SELF to tools only; one inherited from whoever started us (e.g. this is a one-shot
+        # `S agent ask` run inside another agent's tool) must not reach our hooks, llm or tools. One agent per process.
+        os.environ.pop(SELF_ENV, None)
         self.body, self.src = body, src
         self.cv = threading.Condition(threading.RLock())
         self.llm, self.system, self.history = [], '', []
@@ -462,7 +467,7 @@ class Agent:
             return f'blocked: {reason}', False
         env = dict(os.environ)
         if self.body:
-            env['AGENT_BODY'] = self.body
+            env[SELF_ENV] = self.body
         rc, out = L.call_capture(path, [], json.dumps(args, ensure_ascii=False).encode(), timeout=TOOL_TIMEOUT,
                                  cancel=r['cancel'], env=env, procs=self.children)
         r['tools_used'] += 1
@@ -531,11 +536,14 @@ class Agent:
         self.emit(event, json.dumps(data, ensure_ascii=False).encode())
 
     def goal_set(self, text, nudges=GOAL_NUDGES):
+        """v0.1.7: a new goal; hangs the two notify hooks (done -> goal remind, tool -> goal progress) and the goal_done
+        tool. A name someone else already has is left alone (not hung)."""
         with self.cv:
             self.goal = {'status': 'active', 'text': text, 'count': 0, 'nudges': nudges}
-            hs = self.hooks.setdefault('done', {})
-            if 'goal' not in hs:
-                hs['goal'] = {'target': GOAL_HOOK, 'blockable': False, 'timeout': HOOK_TIMEOUT}
+            for ev, (name, target) in GOAL_HOOKS.items():
+                hs = self.hooks.setdefault(ev, {})
+                if name not in hs:
+                    hs[name] = {'target': target, 'blockable': False, 'timeout': HOOK_TIMEOUT}
             if 'goal_done' not in self.tools:
                 self.tools['goal_done'] = GOAL_TOOL
         self.goal_emit('goal_set')
@@ -543,22 +551,31 @@ class Agent:
     def goal_clear(self):
         with self.cv:
             self.goal = None
-            hs = self.hooks.get('done', {})
-            if hs.get('goal', {}).get('target') == GOAL_HOOK:   # only take away what goal set put there
-                del hs['goal']
-            if not hs:
-                self.hooks.pop('done', None)
+            for ev, (name, target) in GOAL_HOOKS.items():   # only take away what goal set put there
+                hs = self.hooks.get(ev, {})
+                if hs.get(name, {}).get('target') == target:
+                    del hs[name]
+                if not hs:
+                    self.hooks.pop(ev, None)
             if self.tools.get('goal_done') == GOAL_TOOL:
                 del self.tools['goal_done']
                 self.descs.pop('goal_done', None)
 
-    def goal_remind(self, ev):
+    def goal_remind(self):
+        """v0.1.7 `goal remind` (the done hook calls it; people may too): when nothing is waiting and the goal is on,
+        say the reminder; after N reminders in a row without progress, pause it and say so. -> (exit code, text)."""
         with self.cv:
             g = self.goal
-            if not g or g['status'] != 'active' or self.inbox or ev.get('pending') or self.stopping:
-                return 0, ''
-            if ev.get('tools_used'):
-                g['count'] = 0
+            if not g:
+                return 1, 'no goal'
+            if g['status'] != 'active':
+                return 0, f'not reminded: the goal is {g["status"]}'
+            if self.stopping:
+                return 1, 'agent is stopping'
+            if self.inbox:
+                return 0, f'not reminded: {len(self.inbox)} message(s) waiting'
+            if self.round is not None:
+                return 0, 'not reminded: the agent is in a round'
             paused = g['count'] >= g['nudges']
             if paused:
                 g['status'] = 'paused'
@@ -568,8 +585,15 @@ class Agent:
                 msg = f'goal: {g["text"]} (reminder {g["count"]})'
         if paused:
             self.goal_emit('goal_paused')
-        rc, mid = self.say(msg)
-        return rc, mid
+        return self.say(msg)
+
+    def goal_progress(self):
+        """v0.1.7 `goal progress` (the tool hook calls it; people may too): the count goes back to 0."""
+        with self.cv:
+            if not self.goal:
+                return 1, 'no goal'
+            self.goal['count'] = 0
+        return 0, ''
 
     # ----- the calls -----
     def handle(self, argv, stdin, out):
@@ -913,12 +937,10 @@ class Agent:
         if sub == 'clear':
             self.goal_clear()
             return 0
-        if sub == 'remind':     # our own, internal: what the goal hook calls on "done"
-            try:
-                ev = json.loads(stdin.read() or b'{}')
-            except ValueError:
-                ev = {}
-            rc, msg = self.goal_remind(ev if isinstance(ev, dict) else {})
+        if sub in ('remind', 'progress'):
+            if rest:
+                raise L.UsageError(f'usage: agent goal {sub}')
+            rc, msg = self.goal_remind() if sub == 'remind' else self.goal_progress()
             if msg:
                 out.write(msg + '\n')
             return rc

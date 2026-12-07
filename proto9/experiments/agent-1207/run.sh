@@ -4,6 +4,7 @@ cd "$(dirname "$0")" || exit 2
 [ -n "$RUN_SH_CAPPED" ] || RUN_SH_CAPPED=1 exec timeout -k 10 300 "$0" "$@"   # the whole run is capped at 300 s
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
 [ -z "$(env | grep '^AOS_')" ] || { echo "run.sh: AOS_ variables left" >&2; exit 2; }
+unset AGENT_BODY      # the old name (before AOS_AGENT_SELF); 9.6 checks tools no longer get it
 export PYTHONDONTWRITEBYTECODE=1
 umask 022
 ME=$PWD; C=$ME/aoscall; S=$ME/defs/alice; T0=$(date +%s)
@@ -73,16 +74,29 @@ cat > "$W/t/dump.out"; echo dumped
 EOF
 cat > "$W/t/emitter" <<EOF
 #!/bin/sh
-# emitter: tool (one file): emits from_tool on the agent that called it (AGENT_BODY), v0.1.6 "its own tools can emit too"
+# emitter: tool (one file): emits from_tool on the agent that called it (AOS_AGENT_SELF, v0.1.4), v0.1.6 "its own tools can emit too"
 if [ "\$1" = tooldef ]; then
   echo '{"name": "emitter", "description": "Emit from_tool.", "inputSchema": {"type": "object"}}'; exit 0
 fi
-cat >/dev/null; printf '{"from": "tool"}' | "$ME/aoscall" "\$AGENT_BODY" agent emit from_tool && echo emitted
+cat >/dev/null; printf '{"from": "tool"}' | "$ME/aoscall" "\$AOS_AGENT_SELF" agent emit from_tool && echo emitted
+EOF
+cat > "$W/t/selfenv" <<'EOF'
+#!/bin/sh
+# selfenv: tool (one file): prints the AOS_AGENT_SELF it got (agent v0.1.4) and whether the old name AGENT_BODY is still around
+if [ "$1" = tooldef ]; then
+  echo '{"name": "selfenv", "description": "Show AOS_AGENT_SELF.", "inputSchema": {"type": "object"}}'; exit 0
+fi
+cat >/dev/null; echo "self=${AOS_AGENT_SELF:-none} old=${AGENT_BODY:-none}"
+EOF
+cat > "$W/h/env-hook" <<EOF
+#!/bin/sh
+# env-hook: hook: appends the AOS_AGENT_SELF it got to $W/hookenv (v0.1.4 gives it to tools only, so: none)
+cat >/dev/null; echo "self=\${AOS_AGENT_SELF:-none}" >> "$W/hookenv"
 EOF
 echo '{"name": "nodef", "description": "folder without .exec", "inputSchema": {"type": "object"}}' > "$W/t/nodef/tooldef.json"
 printf '#!/bin/sh\n# errer: writes to stderr only\necho to-stderr >&2\n' > "$W/errer"
 mkdir -p "$W/both"; printf '#!/bin/sh\necho via-exec\n' > "$W/both/.exec"
-chmod +x "$W"/h/* "$W/t/touch" "$W/t/dump" "$W/t/emitter" "$W/errer" "$W/both/.exec"
+chmod +x "$W"/h/* "$W/t/touch" "$W/t/dump" "$W/t/emitter" "$W/t/selfenv" "$W/errer" "$W/both/.exec"
 
 "$ME/kernel" "$K" > "$W/kernel.log" 2>&1 & KP=$!; BG+=("$KP")
 waitfor '[ -S "$K/.sock" ]' || { echo "kernel did not come up"; exit 1; }
@@ -391,6 +405,18 @@ xt "9.5 ... ls" 0 "^echo3${TAB}Do not trust its own words\.\$" "$C" "$P9" agent 
 xt "9.5 --desc 'two words' over .sock -> 2 (argv is split on spaces)" 2 'unrecognized arguments' "$C" "$P9" agent tools add --name echo4 --desc "two words" "$ME/tools/echo"
 "$C" "$P9" agent tools rm sleep2; "$C" "$P9" agent tools add --name sleep2 "$ME/tools/sleep" >/dev/null
 xt "9.5 rm and add again without --desc: back to the tooldef's" 0 "^sleep2${TAB}Wait some seconds\.\$" "$C" "$P9" agent tools ls
+AB9=$K/bodies/$(basename "$(readlink "$P9")")
+"$C" "$P9" agent tools add "$W/t/selfenv" >/dev/null
+"$C" "$P9" agent hook tool add "$W/h/env-hook" >/dev/null; "$C" "$P9" agent hook before_tool add -b "$W/h/env-hook" >/dev/null; : > "$W/hookenv"
+xt "9.6 a tool gets AOS_AGENT_SELF = the agent's root, absolute ($AB9)" 0 "^tool results: self=$AB9 " "$C" "$P9" agent ask 'use selfenv {}'
+c "9.6 ... the old name AGENT_BODY is gone" bash -c "printf '%s\n' \"\$0\" | grep -q ' old=none\$'" "$OUT"
+xt "9.6 ... usable as a root" 0 '^(idle|busy)$' "$C" "$AB9" agent status
+c "9.6 hooks do not get it (notify on tool, blockable on before_tool)" waitfor '[ "$(sort -u "$W/hookenv")" = "self=none" ] && [ "$(grep -c . "$W/hookenv")" = 2 ]'
+xt "9.6 the llm does not get it" 0 '^self=none$' "$C" "$P9" agent ask show self
+"$C" "$P9" agent hook tool rm env-hook; "$C" "$P9" agent hook before_tool rm env-hook
+SX=$W/src-x; mkdir -p "$SX/agent/tools"; ln -s "$ME/agent-src" "$SX/.exec"; echo "$ME/fake-llm" > "$SX/agent/llm"; ln -s "$W/t/selfenv" "$SX/agent/tools/selfenv"
+x env AOS_AGENT_SELF=/some/other/agent "$C" "$SX" agent ask 'use selfenv {}'
+t "9.6 one inherited from outside is dropped (our own): a one-shot S agent ask run with someone's AOS_AGENT_SELF gives its tools none" 0 '^tool results: self=none '
 
 echo; echo "# 10. running agent v0.1.5: hooks"
 newagent; PH=$P; : > "$W/hooklog"
@@ -479,7 +505,7 @@ c "11.4 emit does not wait for the hooks ($MS ms, the hook takes 3 s)" [ "$RC" =
 xt "11.5 -b on a new non-before_ event -> 1" 1 'only before_' "$C" "$PM" agent hook my_event add -b "$W/h/deny-word"
 xt "11.5 -b on a new before_ event is taken, though nothing can fire it" 0 '^always-no$' "$C" "$PM" agent hook before_custom add -b "$W/h/always-no"
 "$C" "$PM" agent tools add "$W/t/emitter" >/dev/null; "$C" "$PM" agent hook from_tool add "$W/h/log-ev" >/dev/null
-xt "11.6 the agent's own tool can emit (through AGENT_BODY)" 0 '^tool results: emitted$' "$C" "$PM" agent ask 'use emitter {}'
+xt "11.6 the agent's own tool can emit (through AOS_AGENT_SELF)" 0 '^tool results: emitted$' "$C" "$PM" agent ask 'use emitter {}'
 c "11.6 ... the hook got it" waitfor 'grep -qx "{\"from\": \"tool\"}" "$W/hooklog"'
 mkdir -p "$F/agent/hooks/my_ev/notify"; ln -s "$W/h/log-ev" "$F/agent/hooks/my_ev/notify/log-ev"
 xt "11.7 a source folder can hook a new event too" 0 "^my_ev${TAB}log-ev${TAB}notify" "$C" "$F" agent hook ls -a
@@ -493,15 +519,19 @@ xt "12.2 ... goal prints status, reminders, text" 0 '^status: active$' "$C" "$PG
 c "12.2 ... reminders: 0" bash -c "printf '%s\n' \"\$0\" | grep -qx 'reminders: 0'" "$OUT"
 c "12.2 ... nudges: 3 (the default; this line is our own)" bash -c "printf '%s\n' \"\$0\" | grep -qx 'nudges: 3'" "$OUT"
 c "12.2 ... goal_set emitted: agent, status, goal, reminders" waitfor 'jl "[(e[\"agent\"], e[\"status\"], e[\"goal\"], e[\"reminders\"], e[\"nudges\"]) for e in L] == [(\"$AG\", \"active\", \"finish: use goal_done {}\", 0, 3)]"'
-xt "12.2 ... a done hook shows in hook ls" 0 "^done${TAB}1\$" "$C" "$PG" agent hook ls
+xt "12.2 ... hook ls -a: done -> goal_remind (notify)" 0 "^done${TAB}goal_remind${TAB}notify${TAB}$ME/builtin/goal_remind\$" "$C" "$PG" agent hook ls -a
+c "12.2 ... and tool -> goal_progress (notify)" bash -c "printf '%s\n' \"\$0\" | grep -qx 'tool${TAB}goal_progress${TAB}notify${TAB}$ME/builtin/goal_progress'" "$OUT"
+c "12.2 ... no other builtin hook" [ "$(printf '%s\n' "$OUT" | grep -c "$ME/builtin/")" = 2 ]
 xt "12.2 ... goal_done shows in tools ls" 0 "^goal_done${TAB}" "$C" "$PG" agent tools ls
 x "$C" "$PG" agent ask hello
-c "12.3 nudged after the round; the model calls goal_done; status done" waitfor '"$C" "$PG" agent goal | grep -qx "status: done"' 200
+c "12.3 nudged after the round; the model calls goal_done (it finds the agent by AOS_AGENT_SELF); status done" waitfor '"$C" "$PG" agent goal | grep -qx "status: done"' 200
 xt "12.3 ... the reminder is in the history" 0 'goal: finish: use goal_done \{\} \(reminder 1\)' "$C" "$PG" agent history ls -a
+c "12.3 ... the goal_done call succeeded (history: goal_done: ok)" bash -c "printf '%s\n' \"\$0\" | grep -q 'goal_done: ok'" "$OUT"
+c "12.3 ... the tool event's goal progress put the count back to 0" waitfor '"$C" "$PG" agent goal | grep -qx "reminders: 0"'
 c "12.3 ... goal_done emitted (status done)" waitfor 'jl "any(e.get(\"status\") == \"done\" and e[\"agent\"] == \"$AG\" for e in L)"'
 waitfor '[ "$(first "$PG/state")" = idle ]'
 xt "12.4 goal clear" 0 '' "$C" "$PG" agent goal clear
-x "$C" "$PG" agent hook ls; c "12.4 ... the hook is gone" [ -z "$(printf '%s\n' "$OUT" | grep '^done')" ]
+x "$C" "$PG" agent hook ls; c "12.4 ... both hooks are gone" [ -z "$(printf '%s\n' "$OUT" | grep -e '^done' -e '^tool')" ]
 x "$C" "$PG" agent tools ls; c "12.4 ... the tool is gone" [ -z "$(printf '%s\n' "$OUT" | grep goal_done)" ]
 x "$C" "$PG" agent goal; c "12.4 ... no goal" [ -z "$OUT" ]
 IN='keep going' xt "12.5 goal set (stdin), no tool use" 0 '' "$C" "$PG" agent goal set
@@ -518,7 +548,7 @@ c "12.5 ... goal_paused emitted (status paused, reminders 3)" waitfor 'jl "any(e
 xt "12.6 using a tool counts as progress" 0 '' "$C" "$PG" agent goal set 'step: use echo {"text": "x"}'
 x "$C" "$PG" agent say go
 waitfor '[ "$("$C" "$PG" agent history ls -a | grep -c "(reminder 1)")" -ge 3 ]' 200
-xt "12.6 ... reminders stay at 1" 0 '^reminders: 1$' "$C" "$PG" agent goal
+xt "12.6 ... reminders stay at 0 or 1 (goal progress and goal remind are two notify hooks: either may come first)" 0 '^reminders: [01]$' "$C" "$PG" agent goal
 x "$C" "$PG" agent history ls -a
 c "12.6 ... several reminders, never reminder 2" bash -c "! printf '%s\n' \"\$0\" | grep -q '(reminder 2)'" "$OUT"
 xt "12.6 goal clear stops it" 0 '' "$C" "$PG" agent goal clear
@@ -528,9 +558,10 @@ c "12.6 ... the history stops growing" [ "$(lines)" = "$N1" ]
 xt "12.7 goal done by hand" 0 '' "$C" "$PG" agent goal set another
 xt "12.7 ... " 0 '' "$C" "$PG" agent goal done
 xt "12.7 ... status done" 0 '^status: done$' "$C" "$PG" agent goal
-"$C" "$PG" agent hook done rm goal
-xt "12.8 goal clear after someone took the hook away: still 0" 0 '' "$C" "$PG" agent goal clear
+"$C" "$PG" agent hook done rm goal_remind
+xt "12.8 goal clear after someone took a hook away: still 0" 0 '' "$C" "$PG" agent goal clear
 x "$C" "$PG" agent tools ls; c "12.8 ... the tool is gone" [ -z "$(printf '%s\n' "$OUT" | grep goal_done)" ]
+x "$C" "$PG" agent hook ls; c "12.8 ... the other hook is gone" [ -z "$(printf '%s\n' "$OUT" | grep '^tool')" ]
 x "$C" "$PG" agent history rm 1-
 xt "12.9 goal set -n 1" 0 '' "$C" "$PG" agent goal set -n 1 just once
 x "$C" "$PG" agent say go
@@ -542,6 +573,33 @@ xt "12.9 goal set --nudges 5" 0 '' "$C" "$PG" agent goal set --nudges 5 later
 xt "12.9 ... goal shows nudges: 5" 0 '^nudges: 5$' "$C" "$PG" agent goal
 xt "12.9 -n 0 -> 2" 2 '1 or more' "$C" "$PG" agent goal set -n 0 x
 "$C" "$PG" agent goal clear
+x "$C" "$PG" agent history rm 1-
+xt "12.10 goal remind with no goal -> 1" 1 '^no goal$' "$C" "$PG" agent goal remind
+xt "12.10 goal progress with no goal -> 1" 1 '^no goal$' "$C" "$PG" agent goal progress
+xt "12.10 goal remind takes no arguments -> 2" 2 'usage' "$C" "$PG" agent goal remind now
+"$C" "$PG" agent goal set -n 2 by hand; "$C" "$PG" agent hook done rm goal_remind     # no hook: only people remind here
+rem() { waitfor '[ "$(first "$PG/state")" = idle ]'; x "$C" "$PG" agent goal remind; }
+rem; t "12.10 a person calls goal remind: it says the reminder (prints its id)" 0 '^m[0-9]+$'
+c "12.10 ... reminders: 1" waitfor '"$C" "$PG" agent goal | grep -qx "reminders: 1"'
+c "12.10 ... the reminder is in the history" waitfor '"$C" "$PG" agent history ls -a | grep -q "goal: by hand (reminder 1)"'
+xt "12.10 goal progress -> 0, the count back to 0" 0 '' "$C" "$PG" agent goal progress
+xt "12.10 ... reminders: 0" 0 '^reminders: 0$' "$C" "$PG" agent goal
+rem; rem; t "12.10 remind twice more (-n 2)" 0 '^m[0-9]+$'
+rem; t "12.10 a third time: pauses and says so" 0 '^m[0-9]+$'
+xt "12.10 ... status paused" 0 '^status: paused$' "$C" "$PG" agent goal
+c "12.10 ... the pause sentence" waitfor '"$C" "$PG" agent history ls -a | grep -q "goal paused after 2 reminders without progress: by hand"'
+rem; t "12.10 remind on a paused goal: nothing said, 0" 0 '^not reminded: the goal is paused$'
+IN='again' xt "12.10 goal set starts it again" 0 '' "$C" "$PG" agent goal set
+xt "12.10 ... and hangs the done hook again" 0 "^goal_remind${TAB}notify" "$C" "$PG" agent hook done ls
+"$C" "$PG" agent hook done rm goal_remind
+x "$C" "$PG" agent ask slow 2 & SP=$!; sleep 0.3
+x "$C" "$PG" agent goal remind; t "12.10 remind while a round runs: nothing said" 0 'not reminded: the agent is in a round'
+x "$C" "$PG" agent say --queue later; x "$C" "$PG" agent goal remind
+t "12.10 remind with a message queued: nothing said" 0 'not reminded: 1 message\(s\) waiting'
+wait "$SP"; waitfor '[ "$(first "$PG/state")" = idle ]' 200
+xt "12.10 ... reminders still 0" 0 '^reminders: 0$' "$C" "$PG" agent goal
+"$C" "$PG" agent goal clear
+IN='{}' xt "12.11 goal_done run by itself (no AOS_AGENT_SELF) -> 1" 1 'no AOS_AGENT_SELF' "$C" "$ME/builtin/goal_done"
 
 echo; echo "# 13. the end: stop everything, nothing left"
 xt "13.1 kernel ls before the end" 0 '' "$C" "$K" kernel ls
