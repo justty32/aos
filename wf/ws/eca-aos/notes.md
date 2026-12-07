@@ -1222,3 +1222,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 第 52 段：甲乙都要＝done 事件帶 "tools"、goal 只掛 done hook（remind --tools K）、拿掉 goal progress；notify hook 照事件順序排成一列。原型待補（第四條子 agent 跑完後再派）。
 - 第 53 段：hook env 帶 AOS_HOOK_EVENT（甲）。原型待補。
 - 第 54 段：before_ 保留給內建，掛不存在的 before_ 報錯（甲）。原型待補。
+- 第 55 段：事件名不保留、可假冒（乙，「這叫做feature」）。

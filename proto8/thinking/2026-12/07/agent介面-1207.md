@@ -4,7 +4,7 @@
 
 使用者 12-07 compact 後「我們直接來討論agent介面」。**這份記原話與當場定的**；AI 擬的稿標明是 AI 擬的。
 
-## 定了的（整理到第 54 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
+## 定了的（整理到第 55 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
 
 ```
 aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
@@ -111,6 +111,7 @@ aos agent規範v0.1.6・執行中的本體：
         hook可以掛在任何事件id上，不必是現有的那八個。
         emit發的事件只通知：掛在上面的hook都當notify跑（-b只能掛在before_開頭的，所以碰不到）。
         沒人掛也不算錯；返回碼0表示事件發出去了，不等hook做完。
+        除了上面不准發的，名字不保留：goal的三個事件別人也能emit，hook要分真假自己看內容；以後新版本加的內建事件名跟別人在emit的撞了，也不管。（使用者：「這叫做feature」）
 aos agent規範v0.1.7・執行中的本體：
     goal：給它一個目標，它自己停下來時就提醒它，直到目標完成。是hook＋tool＋emit的語法糖，沒有另外的機制。
         X agent goal：印出目前的goal（狀態、內容、連續提醒了幾次）；沒有就不印。
@@ -198,6 +199,7 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描
 | hook 順序＋done 帶 tools（原型的洞） | 甲乙都要：done 事件 JSON 帶 `"tools"`，goal 只掛一個 done hook（`goal remind --tools K`），拿掉 `goal progress`；同一隻 agent 的 notify hook 排成一列照事件順序一個跑完才下一個，agent 本身不等。notify 也吃 `-t`／預設 60 秒、同事件照 ls 順序、`--tools` 旗標是 AI 取的 | 第 52 段 |
 | hook 知道是哪個事件（原型的洞） | 選甲：叫 hook 時 env 多 `AOS_HOOK_EVENT=<事件名>`，內建與 emit 都帶 | 第 53 段選甲 |
 | before_ 保留（原型的洞） | 選甲：`before_` 開頭保留給內建，掛在不存在的 `before_` 事件上返回碼非 0、英文說明並列出現有的 | 第 54 段選甲 |
+| 事件名撞名、假冒（原型的洞） | 選乙：不管，goal 的事件別人也能 emit，以後撞名也不管——「這叫做feature」 | 第 55 段選乙 |
 | goal 次數 | 連續沒進展的上限預設 10 改 3，可用 argv 調（旗標 `-n`／`--nudges N` AI 取的）；他說「或許」，先照寫 | 第 30 段 |
 
 AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。
@@ -534,3 +536,9 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 （eca-aos 問原型的洞：`hook before_xxx add -b` 掛得上但永遠不觸發——甲〔推薦〕`before_` 開頭保留給內建，掛在不存在的 `before_` 事件上返回碼非 0、英文說明並列出現有的；乙照現在。他回：）
 
 > 甲。
+
+### 第 55 段
+
+（eca-aos 問原型的洞：emit 什麼名字都能發，能假冒 goal_done、以後新內建名會撞——甲〔推薦〕內建名不含 `-`、emit 的名字必須含 `-`；乙不管，hook 自己看內容判斷。他回：）
+
+> 乙。...這叫做feature
