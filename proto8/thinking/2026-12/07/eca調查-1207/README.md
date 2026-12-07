@@ -6,7 +6,9 @@
 - 第 129 段：「剩下的就一次全派出去吧」
 - 你對 eca 說過的只有第 26、27、29 段（open 印 tmux 名字、`-a`、watch 隨時可退、peek 自動補 `/`、peek context 以後再開）。下面其餘的全是 AI 推的。
 
-全部是推薦與【擬】，沒有一條已定；規範檔、原型都沒動，沒有起任何 CLI 或模型。網頁：[`proto9/docs/pages/drafts-1207/eca.html`](../../../../../proto9/docs/pages/drafts-1207/eca.html)（桌面 `aos-規範草擬-1207/` 也有一份）。
+全部是推薦與【擬】，沒有一條已定；規範檔、原型都沒動，沒有起任何 CLI 或模型。
+
+**12-07 晚上改過一處：因第 136～140 段，before_shell 事件不做**（要擋 shell 指令改成在 before_tool 掛 `-b` 的攔截程式；第 146、147 段後寫進執行中的本體 v0.1.14，before_tool 的 `-b` 能擋也能改參數）。所以下面原本寫「eca 發 before_shell」的地方（結論第 5 點、eca v0.1.4 擬稿第 3 條、對照表、第 6 題）都改成「CLI 的 Bash 要不要經過 before_tool 的 hook」；第 6 題照樣留給你答。網頁：[`proto9/docs/pages/drafts-1207/eca.html`](../../../../../proto9/docs/pages/drafts-1207/eca.html)（桌面 `aos-規範草擬-1207/` 也有一份）。
 
 ## 結論
 
@@ -20,7 +22,7 @@
 4. **忙閒與回答**：靠 CLI 自己的 hook（Claude Code 的 UserPromptSubmit、Stop），不看畫面猜。**你在畫面上自己打的那一輪也算一輪**：status 是 busy，記進 history，發 done。
 5. **工具**：
    - `$AOS_HOME/bin/aos-mcp <X>` 是一支 MCP server，替 CLI 列 `X agent tools ls -j`、叫 `X agent tools call --own <名字>`，所以 aos 工具照樣過驗參數與 hook。
-   - CLI 自己的 Bash 跑之前，eca 發 before_shell，擋得住。
+   - CLI 自己的 Bash 跑之前，eca 替它發 before_tool（`via: cli`），掛在上面的 `-b` hook（例如攔截程式）擋得住、也能改指令（第 6 題）。
    - CLI 自己的其他工具（Write、Edit…），agent 管不到，條文寫明。
 6. **改 history**：
    - `history append` 會跟下一句一起交給 CLI，不換對話。
@@ -104,7 +106,7 @@ aos eca agent規範v0.1.3（畫面；補v0.1.0）【擬】：
       peek usage：另起一個CLI問，不碰這隻的對話、不往畫面送字；最多等30秒。那支CLI沒有這個指令，返回碼非0。
       唯讀的（檢查時可以叫）：peek status、X eca screen、X eca session。其餘都不是。
 
-aos eca agent規範v0.1.4（工具；依agent規範的tools call【擬】、before_shell【擬】）【擬】：
+aos eca agent規範v0.1.4（工具；依agent規範的tools call【擬】、執行中的本體v0.1.14）【擬】：
     1.aos工具經aos-mcp交給CLI：$AOS_HOME/bin/aos-mcp [--only <檔>] <X>，一支stdio的MCP server；X是這隻eca的根基（絕對路徑）。eca起CLI時替它接上。
         列工具＝X agent tools ls -j；叫工具＝X agent tools call --own <名字>，參數走stdin。
         它是自己執行的包裝（呼叫格式v0.0.11）：把收尾拿掉；返回碼非0（含沒收尾的125）就回isError，stdout照樣當內容。
@@ -112,7 +114,9 @@ aos eca agent規範v0.1.4（工具；依agent規範的tools call【擬】、befo
         --only <檔>：只列、只叫檔裡的名字（一行一個）；給子agent用。
     2.tools call --own：eca加的修正，說這次是它自己的CLI叫的；事件JSON的 "via" 是 "llm"。其餘照tools call。誰都能加，不是牆。
     3.CLI自己的工具（Bash、Write…）不經agent：不驗參數，不發before_tool、tool。
-        例外：CLI要跑shell指令之前（例如Claude Code的Bash），eca發before_shell：{"agent", "name": CLI的工具名, "id", "command", "cwd", "args", "via": "cli"}；擋法照before_shell，理由回給CLI的模型。
+        例外：CLI要跑shell指令之前（例如Claude Code的Bash），eca替它發before_tool：{"agent", "name": CLI的工具名（例如 Bash）, "id", "args": CLI給的參數, "via": "cli"}；不驗inputSchema。
+            掛在before_tool的-b照執行中的本體v0.1.14第2條：擋下時理由回給CLI的模型；改過的參數交回CLI去跑（CLI收不收得下改過的參數，看那支CLI的hook）；寫壞照樣放行。
+            不發tool事件（CLI自己跑，eca拿不到結果）。
         人在畫面上自己跑的（!xxx）、CLI不通知的，不經過。
         要再細管CLI自己的工具，用CLI自己的hook（原始碼的S/eca/settings）。
     4.CLI自己再起的子agent：只拿得到原始碼S/eca/tools_sub列的aos工具；沒列就一支都不給。它們經Bash自己叫aoscall的擋不住。
@@ -168,7 +172,7 @@ $ aoscall $X agent history rm 1-2                       # 改到過去的：下�
 | goal | 照做；催的那句是新的一輪 |
 | 停了再起、也是 kernel、cwd、stop 時 listen 馬上回 | 照做；多存 CLI 對話的 id；換了 cwd 就換新 CLI 對話；watch 也馬上回 |
 | tools call、tools ls -j（擬） | 照做；多一個 `--own`（eca v0.1.4） |
-| before_shell（擬） | 照做；多發一種：CLI 自己的 Bash，`via: cli` |
+| before_tool 的 `-b` 能改參數（v0.1.14） | 照做；多發一種：CLI 自己的 Bash，`via: cli`（第 6 題） |
 | tokens（擬） | 從 CLI 的紀錄讀；讀不到印 `-`（eca v0.1.5） |
 | compact（擬） | 交給 CLI 自己壓；`-k`、`-n`、`auto`、`check` 不收（一小版第 5 點） |
 
@@ -176,7 +180,7 @@ $ aoscall $X agent history rm 1-2                       # 改到過去的：下�
 
 - eca v0.1.0 的 open、close、watch、peek 照留；v0.1.3 只補細節（名字、`X/eca/screen`、watch 的結束、peek 的欄位）。
 - 用量與 compact：eca v0.1.1 佔位由 v0.1.5 取代；「`-k`、`-n`、`auto`、`check` 不收」照盟約改寫在 agent v0.1.17 第 5 點；壓完改成發 compacted（少欄位）。
-- tools call：多一個修正 `--own`；before_shell：`via` 多一個值 `cli`。
+- tools call：多一個修正 `--own`；before_tool 的 `via` 多一個值 `cli`（原本寫在 before_shell，因第 136～140 段 before_shell 不做，改到 before_tool）。
 - 檢查時呼叫：eca 的唯讀呼叫是 `peek status`、`X eca screen`、`X eca session`；「peek 會往畫面送字」拿掉。
 - 盟約一：加一句「eca 的 CLI 與畫面是它自身的一部分」。
 - 搬移 I5 草樣：`S/eca/cli` 改成 `S/agent/llm`＋`S/eca/`；`tool/aos-mcp` 改成 `bin/aos-mcp`。
@@ -202,7 +206,7 @@ $ aoscall $X agent history rm 1-2                       # 改到過去的：下�
 | 3 畫面關著 | 甲：起一次不帶畫面的 CLI | 兩條路；那一輪在答時不能 open |
 | 4 你打的那一輪 | 甲：算一輪、記進 history | goal 的催在你打完之後也會跑 |
 | 5 停時畫面 | 甲：馬上關 | 停完不能回頭看畫面 |
-| 6 CLI 的 Bash | 甲：經過 before_shell | 每跑一次 Bash 多一次呼叫 |
+| 6 CLI 的 Bash | 甲：經過 before_tool 的 `-b` hook | 每跑一次 Bash 多一次呼叫；改過的參數要 CLI 吃得下 |
 | 7 aos 工具算誰叫的 | 甲：`--own`，`via: llm` | 誰都能加 `--own`，不是牆 |
 
 ## 拍板題（7 題）
@@ -253,14 +257,14 @@ $ aoscall $X agent history rm 1-2                       # 改到過去的：下�
 | 乙 | 延後 600 秒才關（proto8） | 停完還能看。eca 已經停了、CLI 還活著，它叫 aos 工具會連不上；盟約要開例外 |
 | 丙 | CLI 收掉，tmux 的 session 留著給人看最後的畫面，下次 open 才清 | 沒有活著的行程。全螢幕的 CLI 結束後留下的畫面可能是空的（沒試） |
 
-**第 6 題　CLI 自己的 Bash，要不要經過 before_shell**
+**第 6 題　CLI 自己的 Bash，要不要經過 before_tool 的 hook**
 
-為什麼要問：第 38 段「之後可以開新版本，做before_shell這種」。在 eca 上，會跑任意指令的就是 CLI 的 Bash；不接的話，before_shell 在你每天用的那種 agent 上一次都不會發。
+為什麼要問：第 38 段「之後可以開新版本，做before_shell這種」；第 136～140 段改成不加 before_shell 事件，要擋 shell 指令就在 before_tool 掛 `-b` 的攔截程式（執行中的本體 v0.1.14）。在 eca 上，會跑任意指令的就是 CLI 的 Bash，而它不經過 agent 叫工具那條路；不接的話，攔截程式在你每天用的那種 agent 上一次都不會被叫到。
 
 | | 做法 | 後果 |
 |---|---|---|
-| **甲【推薦】** | 要：CLI 跑 Bash 之前 eca 發 before_shell（`via: cli`），擋得住，理由回給 CLI 的模型 | 一支 before_shell 的 hook 兩種 agent 都能用。你在畫面上打的 `!xxx` 不經過；不是牆 |
-| 乙 | 不要：寫明管不到，要擋用 CLI 自己的 hook（`S/eca/settings`） | 條文少 3 行。before_shell 在 eca 上幾乎不會發 |
+| **甲【推薦】** | 要：CLI 跑 Bash 之前（靠 CLI 自己的 hook 通知 eca，例如 Claude Code 的 PreToolUse），eca 替它發 before_tool（`name` 是 CLI 的工具名、`via: cli`）；`-b` hook 照 v0.1.14 擋、放行或改參數；擋下的理由回給 CLI 的模型 | 一支攔截程式兩種 agent 都能用，只要它的對照表多一列 CLI 的 Bash（例如 `"Bash": "command"`）。改過的參數要交回 CLI 去跑，CLI 吃不吃得下要另看（Claude Code 的 PreToolUse 據記憶能回改過的輸入，沒驗）。你在畫面上打的 `!xxx` 不經過；不是牆 |
+| 乙 | 不要：寫明管不到，要擋用 CLI 自己的 hook（`S/eca/settings`） | 條文少 3 行。攔截程式在 eca 上幾乎不會被叫到 |
 
 **第 7 題　CLI 經 aos-mcp 叫 aos 工具，算誰叫的**
 
@@ -298,7 +302,7 @@ $ aoscall $X agent history rm 1-2                       # 改到過去的：下�
 - 帶隊自己用假 CLI 在 tmux 3.4 試過：bracketed paste 時多行、中文、引號原樣到；CLI 沒開 bracketed paste 時多行會半路送出；CLI 死了看得出來（`pane_dead`）。沒在預設 server 上跑過真的 Claude Code。
 - 推的、沒驗：按 Esc 之後怎麼認（「不發 Stop」是憑記憶）；忙的時候貼進去的話怎麼對回哪一輪；畫面開著讓 CLI 跟上新的 system、model；`history append` 的那幾則怎麼標角色；權限提問看不看得出來；`/usage` 花不花額度。
 - 業界那份全憑記憶，沒上網查。
-- 今天的擬稿都還沒拍板（盟約、tools call、before_shell、用量與 compact、檢查時呼叫）。哪份改了，這份要跟著改。
+- 今天的擬稿都還沒拍板（盟約、tools call、用量與 compact、檢查時呼叫）。哪份改了，這份要跟著改。before_shell 那份第 136～140、146 段定了（不做 before_shell 事件，before_tool 的 `-b` 能擋能改，條文在執行中的本體 v0.1.14），這份已照改。
 
 ## 各檔
 

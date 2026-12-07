@@ -2,11 +2,13 @@
 
 第 124 段原話：「proto8的工具，裡面很多都是我覺得其實不需要的，這塊之後可以慢慢磨，先不管。全景頁這塊也先不管，這是一個爛攤子，我之後會整個重新規劃。但剩下的都得做。」
 
-全部是推薦與【擬】，沒有一條已定；規範檔、原型都沒動。網頁：[`proto9/docs/pages/drafts-1207/tools-call.html`](../../../../../proto9/docs/pages/drafts-1207/tools-call.html)（桌面 `aos-規範草擬-1207/` 也有一份）。
+全部是推薦與【擬】，沒有一條已定；規範檔、原型都沒動。
+
+**12-07 晚上改過一處：因第 136～140 段，before_shell 事件不做**（要擋 shell 指令改成在 before_tool 掛 `-b` 的攔截程式；第 146、147 段後寫進執行中的本體 v0.1.14）。所以下面的順序與事件 JSON 拿掉了 `before_shell`；別的沒動，4 題照樣留給你答。版號 v0.1.13 在 UA 已經是「cwd 只歸 kernel 與 proc」那版、v0.1.14 是 started 與改參數那版，這份進 UA 時要重編。網頁：[`proto9/docs/pages/drafts-1207/tools-call.html`](../../../../../proto9/docs/pages/drafts-1207/tools-call.html)（桌面 `aos-規範草擬-1207/` 也有一份）。
 
 ## 結論
 
-1. **要做的事**：加一個子指令 `X agent tools call <名字>`，參數 JSON 走 stdin。agent 收到後，照模型叫工具的同一條路跑：找工具 → 驗 inputSchema → before_tool → before_shell → 執行 → tool 事件。一步不少，也不多。
+1. **要做的事**：加一個子指令 `X agent tools call <名字>`，參數 JSON 走 stdin。agent 收到後，照模型叫工具的同一條路跑：找工具 → 驗 inputSchema → before_tool → 執行 → tool 事件。一步不少，也不多。
 2. **proto8 其實沒有這個**：`aos-tools call` 與 aos-mcp 都是直接起工具，agent 不在路上，沒有驗參數、也沒有 `AOS_AGENT_SELF`。所以這是新加一條路，不是照搬。
 3. **它不等 agent 閒**：跟 agent 自己的一輪同時跑，可以好幾個一起跑。不進 history，不算進 done 的 `"tools"`，status 不變。不等閒是必須的：eca 的一輪就是 CLI 在叫工具的時候，等閒就會自己卡住自己。
 4. **返回碼多一個數 4**：0＝工具跑了且成功；4＝工具跑了但失敗（可能已經做了一部分）；其他非 0＝工具沒跑，可以放心再送。stdout 就是工具的輸出原樣。
@@ -19,7 +21,7 @@
 ```
 aos agent規範v0.1.13・執行中的本體（依呼叫格式v0.0.11；tools call）【擬】：
     1.tools call <名字>：外面的人經它叫它的一支工具。參數json走stdin（空的當 {}），原樣交給工具。
-        跟模型叫的走同一條路：找工具 → 驗inputSchema（v0.1.4）→ before_tool（v0.1.5）→ before_shell → 執行 → tool事件。一步不少，也不多。
+        跟模型叫的走同一條路：找工具 → 驗inputSchema（v0.1.4）→ before_tool（v0.1.5）→ 執行 → tool事件。一步不少，也不多。
         env、cwd、逾時都跟模型叫的一樣（v0.1.4的AOS_AGENT_SELF、v0.1.11的cwd）；呼叫的人的env、cwd不帶。
         只能叫tools add進來的，名字照tools ls印的。
     2.返回碼與stdout：
@@ -31,7 +33,7 @@ aos agent規範v0.1.13・執行中的本體（依呼叫格式v0.0.11；tools cal
         ctl stop時照proc v0.1.3第2條：開始停之後不收新的；正在跑的收掉那支工具，照第2條回4、送完收尾再停。
     4.取消：走.sock的，呼叫的人在回覆收完之前把連線整個關掉，agent就收掉那支工具，照樣發tool事件。只關寫的那一半（stdin送完）不算。走.in/.out的取消不了。
     5.誰能對它say，誰就能call（同v0.1.6的emit）；要細管，在before_tool的hook裡看 "via"。
-    6.before_tool、before_shell、tool的事件JSON，除了 "agent" 還帶：
+    6.before_tool、tool的事件JSON，除了 "agent" 還帶：
         "name": 工具名、"args": 參數、"id": 這次呼叫的id、"via": "llm"（模型叫的）或 "call"（外面叫的）。
         tool再多帶 "ok": 成功與否、"exit": 工具的返回碼、"result": 結果文字。
         模型叫的，id就是calls裡的id；外面叫的，id由agent自己編，外面叫的之間不重複。
@@ -42,7 +44,7 @@ aos agent規範v0.1.13・執行中的本體（依呼叫格式v0.0.11；tools cal
 跟著要動的現有條文：
 - v0.1.0 第 5 條加一句「返回碼4：只用在tools call」，下一句改成「其他非0（3、4以外）」。
 - v0.1.4「驗不過」、v0.1.5「擋工具」兩句各加半句：「外面叫的回給呼叫的人」。
-- before_shell 擬稿的事件 JSON 加 `"via"`。
+- （作廢）~~before_shell 擬稿的事件 JSON 加 `"via"`~~：before_shell 事件不做（第 136～140 段）。
 
 例子：
 
@@ -118,7 +120,7 @@ before_tool 的 hook 收到的事件：`{"agent": "/…/procs/3", "name": "sh", 
 - `"via"` 這個欄名與兩個值；外面叫的 id 編成 `call-1`、`call-2`…（停了再起接著編）。
 - 斷線＝取消；`tools ls -j`。
 - 不算進 done 的 `"tools"`；status 不變；只能叫登記過的；原始碼上沒有 call；誰能 say 誰就能 call。
-- 版號 v0.1.13（UA 已有 v0.1.12，before_shell 擬稿也自稱 v0.1.12，兩份進 UA 時照先後重編）。
+- 版號 v0.1.13（寫的時候 UA 只到 v0.1.12；現在 UA 已到 v0.1.14，進 UA 時重編。before_shell 那份已不佔版號）。
 
 ## 留給別的介面的
 
