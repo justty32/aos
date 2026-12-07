@@ -1165,3 +1165,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - （更正）上面幾行的時間原本是估的、估晚了半小時，09:28 看鐘後改正。
 - 09:52（compact 後）第 7 段（逐字進 thinking `呼叫格式-1207` 第 7 段）：「直接來討論agent介面」，並要我把「函數怎麼接上呼叫格式」補到前面：參數先弄成 json（弄不進的放檔案路徑或 base64），json 是 stdin、頂層可當 argv；argv 照 argparse、要顧人體工學（人主要用 argv）。「隨意說說…以後碰到再回來細看」→ 補進 `proto9/user-advice/20261207-aos呼叫格式.md` 正文後的「設計原則」兩條（標明不是條文）＋原話第 7 段。接著開 agent 介面：先擺一版疊在 proc v0.1.0 上的 agent v0.1.0 骨架，問第一題「範圍：只 say/ask，還是 llm/prompts/tools 也露」。他講的 agent 介面原話另開 `proto8/thinking/2026-12/07/agent介面-1207.md`。
 - 10:08 agent 介面第 1 段（逐字進 `proto8/thinking/2026-12/07/agent介面-1207.md`）：「甲。你寫的這塊我覺得OK…記下來吧。然後咱們繼續」→ agent v0.1.0（say／ask／listen，起＝kernel exec S；llm／prompts／tools 留 v0.1.1）也寫進 user-advice 草稿正文（標 AI 擬、他說 OK）。下一題：插話／同時說話時 ask 拿回誰的回答（12-04 題 1）。
+- 10:1x 第 2 段：「啊對，這是agent子領域的東西」→ 稿改成領域爲 agent（`X agent say …`），thinking 與 user-advice 兩處都改。
