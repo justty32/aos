@@ -779,9 +779,9 @@
 
     {
       topic: 'hook補事件',
-      page: '',
+      page: 'hook-started-rewrite.html',
       readme: R + 'hook補事件調查-1207/README.md',
-      intro: '這條的說明頁還沒做好，詳情看 README。內容：補 started 事件（起來時發）與 hook 的 `-r`（改寫參數）。',
+      intro: '補 started 事件（起來時發）與 hook 的 `-r`（改寫參數）。',
       questions: [
         {
           id: 'hook補事件/Q1', title: 'started 什麼時候發，hook 怎麼分第一次和再起',
@@ -839,6 +839,62 @@
             O('乙', 'before_shell 也能掛 `-r` 改 `command`；agent 寫回參數那一欄、再驗一次。', '同一件事兩個入口。')
           ],
           recommend: '甲', note: '指令本來就是參數裡的一欄。'
+        }
+      ]
+    },
+
+    {
+      topic: '安裝',
+      page: 'install.html',
+      readme: R + '安裝調查-1207/README.md',
+      intro: '你第 112、113 段要的：`$AOS_HOME` 長得像 apt 裝完的樣子（bin、lib、src、tool、iface、doc），由 repo 裡的 `proto9/install` 裝出來，取代 proto8 的 install.py。',
+      questions: [
+        {
+          id: '安裝/Q1', title: '沒給夾時裝到哪裡',
+          context: '',
+          options: [
+            O('甲', '`~/.local/share/aos`。', '不用 sudo；跟 `~/.aos/`（執行中的）分開。'),
+            O('乙', '沒有預設，每次都自己給夾。', '不會裝錯；每次多打一段。'),
+            O('丙', '`/usr/lib/aos`（真的 apt 位置）。', '要 sudo，原型每次升級都要；建議等做 .deb 再用。')
+          ],
+          recommend: '甲', note: '甲現在就能用；丙以後打包時用 `--destdir` 照樣做得到。'
+        },
+        {
+          id: '安裝/Q2', title: '預設抄一份，還是連回 repo',
+          context: '抄：改了 repo 要重裝才生效。連（`--link`）：每個檔連回 repo，改了馬上生效。',
+          options: [
+            O('甲', '預設抄（像 apt），開發與測試加 `--link`。', ''),
+            O('乙', '原型階段預設連，要抄才加 `--copy`。', '少打一個旗標；但裝好的那棵會跟著 repo 換分支而變，給 agent 長期用時要記得加 `--copy`。')
+          ],
+          recommend: '甲', note: '「裝」的意思從現在到 .deb 都一樣。你自己天天改的那棵，裝一次 `--link` 就不用再管。'
+        },
+        {
+          id: '安裝/Q3', title: '`proto9/home` 怎麼辦',
+          context: '`proto9/home` 是現在手做的假 home（只有 `bin`、`iface` 兩條連結）。',
+          options: [
+            O('甲', '退場：拿掉那兩條連結，README 改成「用 `proto9/install --link <夾>`」；`tests/aos-home.sh` 改叫安裝程式。', ''),
+            O('乙', '留著當 `--link` 的固定目標（內容不進 git）。', 'repo 裡有固定路徑；但安裝樹又回到原始碼裡，`.gitignore` 要補。'),
+            O('丙', '都不動。', '兩套手做的 home 繼續缺 `lib/ src/ tool/ doc/`，跟佈局對不上。')
+          ],
+          recommend: '甲', note: '假的 home 只剩一種做法，測試量的就是真的佈局。'
+        },
+        {
+          id: '安裝/Q4', title: '過渡期怎麼跟 proto8 並存',
+          context: '',
+          options: [
+            O('甲', '一個殼一套：rc 照舊是 proto8，要用 proto9 的殼 source `lib/env.sh`。', '那個殼裡不操作 proto8 的樹、不開 Claude 工作；從它再開的子殼會被 rc 改回 proto8，要再 source 一次。proto8 退場那天，rc 那段換成這一行。'),
+            O('乙', '現在就把 rc 換成 proto9。', '要先改 proto8 的 env.sh、`AGENTS.md`、proto8 定義裡指 `AOS_HOME` 的地方，等於先動 proto8。')
+          ],
+          recommend: '甲', note: '你第 114 段說過渡期 proto8 的 `aos-user` 照用；甲一行 proto8 都不用改。兩邊的指令名除了 `aos-directive` 都沒撞。'
+        },
+        {
+          id: '安裝/Q5', title: '`aos-directive` 從哪來',
+          context: '`schema-check` 處理 `$ref`、`$env` 靠它，現在是 proto8 編出來的 C++ 執行檔。',
+          options: [
+            O('甲', '先從 `proto8/bin/` 抄一份進 `bin/`，proto9 自己重寫另外排。', 'proto8 沒編過時印警告、照裝。'),
+            O('乙', '這次就用 Python 重寫。', '安裝完全不靠 proto8；但要先把 `$ref`、`$env` 的行為從 C++ 讀清楚，是另一件工作。')
+          ],
+          recommend: '甲', note: '要取代 proto8，乙遲早要做；只是不必卡住安裝。'
         }
       ]
     },
