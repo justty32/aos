@@ -4,7 +4,7 @@
 
 使用者 12-07 compact 後「我們直接來討論agent介面」。**這份記原話與當場定的**；AI 擬的稿標明是 AI 擬的。
 
-## 定了的（整理到第 77 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
+## 定了的（整理到第 81 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
 
 ```
 aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
@@ -43,7 +43,7 @@ aos agent規範v0.1.0・執行中的本體（依呼叫格式v0.0.8，領域爲ag
     它正在做一句話時又有人說話：預設新的話在下次問模型前加進去，同一輪收進來的幾句共用一個回答。
       say、ask都可加 --queue 改成排隊：一輪做完才收這句，一句一答。
     4.chat：連續的say、listen循環——讀一句、say、listen到回答印出來，再讀下一句，直到stdin結束。途中有其他人插話不管。
-    5.成敗：走.sock時返回碼傳不回來（呼叫格式第6條），所以指令失敗時，stdout第一行一律是 error: <英文說明>（自己執行時返回碼也非0）；條文裡寫「返回碼非0」的地方都同時這樣做。成功時stdout第一行不以 error: 開頭（ask的回答是模型說的話，不在此限）。
+    5.成敗：走.sock時返回碼傳不回來（呼叫格式第6條），所以指令失敗時，stdout第一行一律是 error: <英文說明>（自己執行時返回碼也非0）；條文裡寫「返回碼非0」的地方都同時這樣做。成功時stdout第一行不以 error: 開頭；印內容的指令不在此限：模型說的話（ask、listen、chat）、存著的文字（system、history 等）、可讀檔的內容、轉來別的proc的回覆（kernel procs）。
 aos agent規範v0.1.1・執行中的本體：
     1.X agent ctl：agent自己的控制，跟proc的X ctl各管各的（X ctl stop照樣是proc的；X agent ctl沒有stop）。跑著時才用得到的：
         pause：在兩步之間停住，它還活著；改history前先pause就安全。
@@ -76,7 +76,7 @@ aos agent規範v0.1.3・執行中的本體：
             一則 = {"role": "user|assistant|tool", "text": "..."}；assistant那則可多帶 "calls": [{"id", "name", "args"}]；tool那則要帶 "id"，說是回哪一次呼叫。
             tools 在v0.1.4之前一律是空的 []。
         stdout：一則回覆 {"text": "...", "calls": [...]}；沒有calls就是最後的回答。
-        返回碼：0表示回了；非0表示這次沒問成，原因在stdout。
+        返回碼：0表示回了；非0表示這次沒問成，原因在stdout。llm走.sock、.in/.out時，stdout第一行 error: 就是沒問成。
         沒問成（或在v0.1.5被before_llm擋下）時：這一輪停下、回到idle，觸發的那幾句留在history裡，下次有人說話時一起送；listen那幾句會一直等到被答到。
         正在ask的人不乾等：ask碰到這一輪沒問成（或被擋），馬上失敗，stdout第一行 error: llm failed（或 blocked）: <原因>，並用英文說明這句（附id）還留著、下一輪會一起答、之後可以 listen <id>。listen照樣一直等。
           ask加 -k（--keep-waiting）就不馬上失敗：照樣等到被答到或 -t 逾時。
@@ -101,7 +101,7 @@ aos agent規範v0.1.5・執行中的本體：
             <target>只收絕對路徑：是unix路徑卻是相對路徑時，返回碼非0，stdout用英文說明並提醒改用絕對路徑（例如 $(realpath x)）。
             不加-b（--blockable）：只通知，不看它回什麼，agent也不等它做完。
             只通知的hook有順序：同一隻agent的notify hook排成一列，照事件發生的順序一個跑完才跑下一個（同一事件上有好幾個，照ls的順序）。逾時一樣預設60秒、-t改，逾時就收掉、換下一個。
-            加-b（--blockable）：等它跑完；返回碼非0就不做那件事，hook自己當掉或逾時也算擋。只能掛在before_開頭的事件上。逾時預設60秒，用 -t S（--timeout S）改。
+            加-b（--blockable）：等它跑完；返回碼非0就不做那件事（hook走.sock、.in/.out時，stdout第一行 error: <理由> 就是擋），hook自己當掉或逾時也算擋。只能掛在before_開頭的事件上。逾時預設60秒，用 -t S（--timeout S）改。
             before_開頭的事件名保留給內建：掛在不存在的before_事件上（不管有沒有-b），返回碼非0，stdout用英文說明並列出現有的before_事件。
         X agent hook <事件> rm <名字>
         X agent hook <事件> ls：一行一個（名字 TAB blockable或notify TAB target）。
@@ -144,7 +144,7 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描
     一個可以拿來當工具的函數。
     1.描述：X爲資料夾時讀 X/tooldef.json（只認這個名字，不套找檔規則）；X爲檔案時，X tooldef 的stdout就是那份json。
       內容：{"name": "...", "description": "...", "inputSchema": {JSON Schema}}
-    2.呼叫：照呼叫格式，參數json走stdin；stdout爲結果（給模型看的）；返回碼0表示成功。
+    2.呼叫：照呼叫格式，參數json走stdin；stdout爲結果（給模型看的）；返回碼0表示成功。走.sock、.in/.out時沒有返回碼，stdout第一行 error: 表示失敗（結果照樣交給模型）。
 ```
 
 ### 每一條是哪段定的
@@ -221,6 +221,8 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描
 | 比佈局的常用詞（題單頁 A5） | 選丙：這版先陽春，常用詞以後另出一版規範 | 第 74 段選丙 |
 | 檢查器驗對方的夾（題單頁 A3） | 選甲：介面那格是檢查器時跳過「檔夾要一樣」，交給檢查器判 | 第 75 段選甲 |
 | 文字檔怎麼驗（題單頁 A6） | 選乙，照現況：只驗「有」，要驗內容由量的人用 `--with` 指定一支 | 第 76 段選乙 |
+| 原型洞 56、58、59（題目頁第 1～3 題） | 選甲：第 4 條切法改「可以、不保證、各領域寫明」；印內容的指令豁免 `error:`；走 `.sock` 的工具／hook／llm 看第一行 `error:` | 第 81 段 |
+| 原型洞 61～63（題目頁第 4、5 題） | 選甲（現況，不是推薦）：notify hook 照舊一隻 agent 一列；用過工具 goal 照舊不催 | 第 81 段 |
 | goal 次數 | 連續沒進展的上限預設 10 改 3，可用 argv 調（旗標 `-n`／`--nudges N` AI 取的）；他說「或許」，先照寫 | 第 30 段 |
 
 AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。
@@ -716,3 +718,9 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 （eca-aos 報原型第五輪交件、背景兩條派出、調查線排在之後；原型新洞 56～66 有幾個方向性的，問現在問還是等兩條回來。他回：）
 
 > 回來後再說。弄成網頁放到桌面我慢慢看
+
+### 第 81 段
+
+（eca-aos 把原型第五輪的洞 56～66 做成題目頁〔`proto9/docs/pages/holes-1207/holes.html`，桌面一份〕：第 1 題洞 56 切法是保證還是「可以」——甲〔推薦〕可以擺、不保證、各領域寫明；第 2 題洞 58 成功內容以 `error: ` 開頭——甲〔推薦〕印內容的指令都豁免；第 3 題洞 59 走 `.sock` 的工具／hook／llm 怎麼表示失敗——甲〔推薦〕也看第一行 `error: `；第 4 題洞 61、62 notify hook 一列被慢的拖住——甲〔現況〕照現在一列、乙〔推薦〕一支 hook 一列、丙設上限丟最舊；第 5 題洞 63 用過工具 goal 不催——甲〔現況〕照現在、乙〔推薦〕照催加總上限 `-m`、丙不看工具。頁尾 AI 擬定 8 條。他回：）
+
+> 第 1 題 甲、第 2 題 甲、第 3 題 甲、第 4 題 甲、第 5 題 甲
