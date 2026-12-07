@@ -1184,3 +1184,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 11:17 第 19 段：兩個 hook 版本合一（v0.1.5），add 時指定擋不擋（我取 --block），ls 列出；--event 沒有預設 → 改 hook <event> add <target>，事件是英數底線 - 的 id；goal 變 v0.1.6。eca 先等。
 - 11:20 第 20 段：--block 改 --blockable；hook ls 預設只列事件與個數，-a/--all 列全部；其餘 OK；eca 晚點。下一步提議原始碼規範（第一題：原始碼的預設怎麼露）。
 - 11:2x 第 21 段：加短旗標 -b（--blockable）、-t（--timeout）。原始碼第一題（預設怎麼露）他還沒答。
+- 11:2x 第 22 段：原始碼選甲＝v0.1.2 唯讀查預設（同一組名字），資料夾擺法另一版 v0.1.3（我擬骨架）。剩：eca（晚點）、goal（先放）、原始碼 v0.1.3 內容。

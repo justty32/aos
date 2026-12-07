@@ -4,7 +4,7 @@
 
 使用者 12-07 compact 後「我們直接來討論agent介面」。**這份記原話與當場定的**；AI 擬的稿標明是 AI 擬的。
 
-## 定了的（整理到第 21 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
+## 定了的（整理到第 22 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
 
 ```
 aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
@@ -12,6 +12,19 @@ aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
     1.必須能用 kernel exec <S> 起成一隻；起來的那隻符合agent規範・執行中的本體，它的src指回S。
 aos agent規範v0.1.1・原始碼：
     agent ask：臨時起一隻、交這句話、等到回答印在stdout，然後收掉。（可選）一份定義因此本身就是一支工具。
+aos agent規範v0.1.2・原始碼：
+    用跟執行中的本體同一組名字，唯讀查這份定義的預設（起來之後一開始的樣子）：
+        S agent llm：預設的llm（路徑與參數）。
+        S agent system：預設的系統提示文字。
+        S agent tools ls、S agent tools get <名字>：預設的工具。
+        S agent hook ls [-a]、S agent hook <事件> ls：預設掛的hook。
+    只能看，沒有set、add、rm。沒有的項目就印空。原始碼裡面怎麼擺不管。
+aos agent規範v0.1.3・原始碼（資料夾擺法；內容還沒談，以下是AI擬的骨架）：
+    S爲資料夾時，預設也可以直接擺出來，打開就看得到：
+        S/llm：一行，路徑與參數（同 S agent llm 印的）。
+        S/system：系統提示文字。
+        S/tools/：一支工具一個（合tooldef介面的檔案、資料夾或連結）。
+        S/hooks/<事件>/：一個hook一個；能不能擋怎麼標還沒談。
 
 aos agent規範v0.1.0・執行中的本體（依呼叫格式v0.0.8，領域爲agent；本身是一個aos proc，有ctl stop、state、src）：
     1.say：交一句話給它。話走stdin；人用的時候也可以直接寫在argv後面（X agent say 幫我看一下log，剩下的argv用空白接回一句話）。
@@ -113,6 +126,7 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描
 | hook 合一 | 兩個 hook 版本合成 v0.1.5：add 時指定擋不擋（AI 取名 `--block`），ls 列出擋不擋；事件沒有預設 → `hook <event> add <target>`；事件是英數、底線、- 的無空白 id。goal 跟著變 v0.1.6 | 第 19 段 |
 | hook 細節 | 旗標叫 `--blockable`；`hook ls` 預設只列事件與底下個數，`ls -a`／`--all` 列全部；其餘 AI 取的「都OK」；eca「晚點再來說」 | 第 20 段 |
 | 短旗標 | `-b`＝`--blockable`、`-t`＝`--timeout` | 第 21 段 |
+| 原始碼 v0.1.2／0.1.3 | 定義的預設用同一組名字唯讀查（`S agent llm` 等）；資料夾擺法另用一個版本（v0.1.3，骨架 AI 擬、內容未談） | 第 22 段選甲 |
 
 AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。
 
@@ -127,7 +141,7 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
         連續提醒10次都沒有進展，就暫停goal（再提醒一句說暫停了）；goal set重新開始。
 ```
 - 內容：eca agent 規範（open／close／watch／peek）。
-- 原始碼規範：執行期談完再回來。
+- 原始碼 v0.1.3 資料夾擺法的內容（AI 只擬了骨架）。
 - `proto9/spec/tool.md` 的 `NAME.json` 要改成 tooldef（沒動）。
 
 ## 原話（逐字，按講的順序）
@@ -257,3 +271,9 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 （eca-aos 改好 `--blockable` 與 `hook ls`，提議回原始碼規範，問第一題：定義裡的預設〔llm、tools、system、hook〕怎麼露——甲用同一組名字唯讀呼叫；乙規定資料夾擺法。他先回：）
 
 > --blockable和-b，--timeout和-t，也加上。
+
+### 第 22 段
+
+（同第 21 段那題：原始碼定義裡的預設怎麼露——甲〔推薦〕用跟執行中的本體同一組名字唯讀呼叫〔`S agent llm`、`tools ls`、`system`、`hook ls`〕；乙規定資料夾擺法〔`S/llm`、`S/tools/`、`S/system`、`S/hooks/`〕。他回：）
+
+> 甲。資料夾擺法的話另用一個版本
