@@ -1203,3 +1203,6 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 第 39 段：B5 選乙，tools add --desc TEXT。題單頁剩 A3 A4 A5 A6 B1 B2 C1。
 - 第 40 段：B1 選乙（規範不管，記成設計原則第 3 條）；以後可能有 llm kernel 實作規範。題單頁剩 A3 A4 A5 A6 B2 C1。
 - 第 41 段：C1 選甲＝刪 proto9/experiments/iface-way2-1206/agent-running/（他同意刪），**等原型 agent-1207 驗過再刪**。題單頁剩 A3 A4 A5 A6 B2。
+- 12:1x 原型 agent-1207 回來：我重跑 run.sh 263 PASS、0 FAIL、46 秒、無殘留行程；交件 6fd1b520a（含日索引一列）。README 末節 31 個洞待一題一題問（例：goal_done 是工具、拿不到 agent 根基 → 它自訂 env AGENT_BODY）。原型還是舊版（goal 10 次、沒 emit／ask 逾時／hook "agent"／--desc），要再派補。
+- C1 刪 agent-running：發現整個 iface-way2-1206（README、fixtures、run.sh、out.txt）都繞著它，只刪它會讓 run.sh 壞 → 先問範圍，沒刪。A4 還在等他答。
+- 第 42 段：整個 iface-way2-1206 退場（甲）；A4 選乙＝不規定，後續另一版。要刪前發現 quad-1206 的 run.sh（6 處）與 iface/quad-running/.aos/.iface 也用到 agent-running → 再問一次，還沒刪。題單頁剩 A3 A5 A6 B2。

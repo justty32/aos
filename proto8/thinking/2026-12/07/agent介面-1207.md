@@ -4,7 +4,7 @@
 
 使用者 12-07 compact 後「我們直接來討論agent介面」。**這份記原話與當場定的**；AI 擬的稿標明是 AI 擬的。
 
-## 定了的（整理到第 41 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
+## 定了的（整理到第 42 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
 
 ```
 aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
@@ -175,6 +175,8 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描
 | 工具說明夾帶（題單頁 B5） | 選乙：預設照 tooldef 的 description 原樣送，`tools add --desc TEXT` 讓加的人蓋掉 | 第 39 段選乙 |
 | 金鑰放哪（題單頁 B1） | 選乙：規範不管；llm 用 `.sock`、金鑰只在 llm 那邊記成設計原則第 3 條；以後可能有 llm kernel 的實作規範，到時候才有甲 | 第 40 段選乙 |
 | 舊範例退場（題單頁 C1） | 選甲：`proto9/experiments/iface-way2-1206/agent-running/` 整個刪掉（git 歷史還在），等原型 agent-1207 驗過再刪 | 第 41 段選甲 |
+| 檢查時准做哪些呼叫（題單頁 A4） | 選乙：不規定，寫檢查的人自己小心；後續再做另一個版本的規範 | 第 42 段 |
+| 舊範例退場範圍 | 選甲：整個 `proto9/experiments/iface-way2-1206/` 退場 | 第 42 段 |
 | goal 次數 | 連續沒進展的上限預設 10 改 3，可用 argv 調（旗標 `-n`／`--nudges N` AI 取的）；他說「或許」，先照寫 | 第 30 段 |
 
 AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。
@@ -183,6 +185,7 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 - `proto9/spec/tool.md` 的 `NAME.json` 要改成 tooldef（沒動）。
 - 之後開新版本做 `before_shell` 這種事件（第 38 段）。
 - 以後可能有 llm kernel 的實作規範（第 40 段）。
+- 檢查時准做哪些呼叫，另一個版本的規範（第 42 段）。
 - 題單頁剩的題（見 [題單篩-1207](題單篩-1207.md)）。
 
 ## 原話（逐字，按講的順序）
@@ -432,3 +435,9 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 （eca-aos 問題單頁 C1：`iface-way2-1206/agent-running/` 範例怎麼辦——甲〔推薦〕退場，整個刪掉〔git 歷史還在〕，等原型 agent-1207 驗過再刪；乙照新規範重寫；丙不動。他回：）
 
 > 甲
+
+### 第 42 段
+
+（eca-aos 回報原型驗過；說刪 `agent-running/` 會讓整個 `iface-way2-1206` 跑不起來，問範圍：甲〔推薦〕整夾退場；乙只刪 agent-running；丙不刪只註明。另 A4 還在等：甲〔推薦〕檢查時只准問描述的唯讀呼叫；乙不規定。他回：）
+
+> 甲。a4用乙，後續再來做另一個版本的規範
