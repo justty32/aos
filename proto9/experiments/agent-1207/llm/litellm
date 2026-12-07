@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+# litellm: a real llm for the agent (agent spec v0.1.3 llm call: stdin {"system","history","tools"}, stdout {"text","calls"}, exit 0 = answered) that turns the call into an OpenAI chat completions request to the local LiteLLM proxy (default http://localhost:4000/v1/chat/completions, model chatgpt-gpt-6-sol); only gpt / chatgpt models; no key is read, sent or printed.
+import argparse, json, re, sys, urllib.error, urllib.request
+
+DEFAULT_URL = 'http://localhost:4000/v1/chat/completions'
+DEFAULT_MODEL = 'chatgpt-gpt-6-sol'
+ALLOWED = re.compile(r'^(chatgpt-|gpt-)', re.I)      # gpt / chatgpt models only (no ollama-*, lm-*, LM Studio)
+NAME_RE = re.compile(r'^[A-Za-z0-9_-]{1,64}$')       # what OpenAI takes as a function name
+
+
+def fail(msg, code=1):
+    print(f'litellm: {msg}')       # the reason on stdout (v0.1.3: non-0 = not answered, the reason on stdout)
+    sys.exit(code)
+
+
+class AP(argparse.ArgumentParser):
+    def error(self, message):
+        fail(f'{message}; usage: litellm [--model M] [--url U] [--effort E] [--temperature T] [--max-tokens N] '
+             f'[--timeout S]', 2)
+
+
+def to_messages(req):
+    """Our minimal format -> OpenAI chat messages. A tool entry with no matching call before it becomes a user line;
+    a call with no result after it gets a "(no result)" tool message (OpenAI refuses either one as is)."""
+    msgs = []
+    if req.get('system'):
+        msgs.append({'role': 'system', 'content': req['system']})
+    hist = req.get('history') or []
+    open_calls = []            # ids of the last assistant's calls still waiting for a tool message
+
+    def close_calls():
+        for cid in open_calls:
+            msgs.append({'role': 'tool', 'tool_call_id': cid, 'content': '(no result)'})
+        open_calls.clear()
+    for e in hist:
+        role, text = e.get('role'), e.get('text') or ''
+        if role == 'tool' and e.get('id') in open_calls:
+            open_calls.remove(e['id'])
+            msgs.append({'role': 'tool', 'tool_call_id': e['id'], 'content': text})
+            continue
+        close_calls()
+        if role == 'assistant':
+            m = {'role': 'assistant', 'content': text or None}
+            calls = [c for c in e.get('calls') or [] if isinstance(c, dict)]
+            if calls:
+                m['tool_calls'] = []
+                for i, c in enumerate(calls):
+                    cid = str(c.get('id') or f'call_{len(msgs)}_{i}')
+                    m['tool_calls'].append({'id': cid, 'type': 'function', 'function': {
+                        'name': str(c.get('name') or '?'), 'arguments': json.dumps(c.get('args', {}), ensure_ascii=False)}})
+                    open_calls.append(cid)
+            elif m['content'] is None:
+                m['content'] = ''
+            msgs.append(m)
+        elif role == 'tool':
+            msgs.append({'role': 'user', 'content': f'[tool result {e.get("name") or e.get("id") or ""}]: {text}'})
+        else:
+            msgs.append({'role': 'user', 'content': text})
+    close_calls()
+    return msgs
+
+
+def to_tools(tooldefs):
+    out = []
+    for td in tooldefs or []:
+        name = td.get('name', '')
+        if not NAME_RE.match(name):
+            continue           # OpenAI would refuse the whole request
+        out.append({'type': 'function', 'function': {'name': name, 'description': td.get('description', ''),
+                                                     'parameters': td.get('inputSchema') or {'type': 'object'}}})
+    return out
+
+
+def main():
+    p = AP(prog='litellm', add_help=False)
+    p.add_argument('--model', default=DEFAULT_MODEL)
+    p.add_argument('--url', default=DEFAULT_URL)
+    p.add_argument('--effort', help='sent as reasoning_effort')
+    p.add_argument('--temperature', type=float)
+    p.add_argument('--max-tokens', type=int)
+    p.add_argument('--timeout', type=float, default=120)
+    a = p.parse_args()
+    if not ALLOWED.match(a.model):
+        fail(f'model "{a.model}" is not allowed here: only gpt / chatgpt models (chatgpt-*, gpt-*)', 2)
+    try:
+        req = json.load(sys.stdin)
+    except ValueError as e:
+        fail(f'stdin is not JSON: {e}', 2)
+    if not isinstance(req, dict):
+        fail('stdin must be {"system", "history", "tools"}', 2)
+    body = {'model': a.model, 'messages': to_messages(req)}
+    tools = to_tools(req.get('tools'))
+    if tools:
+        body['tools'] = tools
+    if a.effort:
+        body['reasoning_effort'] = a.effort
+    if a.temperature is not None:
+        body['temperature'] = a.temperature
+    if a.max_tokens is not None:
+        body['max_tokens'] = a.max_tokens
+    hr = urllib.request.Request(a.url, data=json.dumps(body, ensure_ascii=False).encode(), method='POST',
+                                headers={'Content-Type': 'application/json'})     # no Authorization: the proxy needs no key
+    try:
+        with urllib.request.urlopen(hr, timeout=a.timeout) as r:
+            raw = r.read()
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode('utf-8', 'replace')
+        fail(f'HTTP {e.code} from {a.url}: {" ".join(detail.split())[:500]}')
+    except (urllib.error.URLError, OSError) as e:
+        fail(f'cannot reach {a.url}: {getattr(e, "reason", e)}')
+    try:
+        msg = json.loads(raw)['choices'][0]['message']
+    except (ValueError, KeyError, IndexError, TypeError):
+        fail(f'not a chat completions reply: {raw[:300].decode("utf-8", "replace")}')
+    calls = []
+    for i, tc in enumerate(msg.get('tool_calls') or []):
+        f = tc.get('function') or {}
+        try:
+            args = json.loads(f.get('arguments') or '{}')
+        except ValueError:
+            args = {'_unparsed_arguments': f.get('arguments')}   # the agent's schema check sends the error back
+        calls.append({'id': tc.get('id') or f'call_{i}', 'name': f.get('name', ''), 'args': args})
+    out = {'text': msg.get('content') or ''}
+    if calls:
+        out['calls'] = calls
+    print(json.dumps(out, ensure_ascii=False))
+
+
+main()

@@ -1,0 +1,21 @@
+scratch: /home/guanyu/.aos/scratch/agent-1207/real-20261207-124720-dBt4
+model: chatgpt-gpt-6-sol
+PASS 0 the proxy lists chatgpt-gpt-6-sol
+PASS 1 kernel exec the source folder (absolute path)
+PASS 1 ... its llm is llm/litellm --model chatgpt-gpt-6-sol
+     asked in 4 s; answer: 1111111111111111110
+PASS 2 ask -> 0
+PASS 2 the answer has 1111111111111111110 (commas and spaces ignored)
+PASS 3 the history has the assistant's add call
+PASS 3 ... and the tool entry: add, ok, the sum
+     history:
+       1	user	What is 987654321987654321 + 123456789123456789? Use the add tool.
+       2	assistant	[call add]
+       3	tool	add: ok
+       4	assistant	1111111111111111110
+PASS 4 status: idle, no warnings
+PASS 5 the kernel ended on SIGTERM
+PASS 5 ... and its agent with it
+PASS 5 no process left behind
+
+TOTAL: 11 PASS, 0 FAIL (6 s; model chatgpt-gpt-6-sol; scratch /home/guanyu/.aos/scratch/agent-1207/real-20261207-124720-dBt4)

@@ -1,21 +1,25 @@
 #!/usr/bin/env python3
-# agent-src: the `.exec` of an agent source folder S (agent spec, source v0.1.0-v0.1.3; S/.exec is a symlink to this file): `run BODY` becomes a running agent (what kernel exec uses); `agent ask` is one-shot; `agent llm|system|tools ls|tools get|hook ls` show S's defaults, read-only.
+# agent-src: the `.exec` of an agent source folder S (agent spec, source v0.1.0-v0.1.3; S/.exec is a symlink to this file): run with no argv and AOS_PROC_SELF=BODY (what kernel exec does, kernel v0.1.0) it becomes a running agent there; `agent ask` is one-shot; `agent llm|system|tools ls|tools get|hook ls` show S's defaults, read-only. Nothing goes to stderr on success.
 import os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import aoslib as L
 import agent as A
 
-os.dup2(1, 2)     # stderr goes with stdout (call format rule 7)
 S = os.path.dirname(os.path.abspath(sys.argv[0]))   # argv[0] is S/.exec: do not follow the symlink
-USAGE = ('usage: S run <body>\n'
+USAGE = ('usage: AOS_PROC_SELF=<absolute body> S   (no argv: what kernel exec does)\n'
          '       S agent ask [--queue] [-t S] [text...]\n'
          '       S agent llm | system | tools ls | tools get <name> | hook ls [-a] | hook <event> ls\n')
 
 
 def main(argv):
-    if argv[:1] == ['run'] and len(argv) == 2:
-        return A.run(S, argv[1])
+    if not argv:
+        body = os.environ.get(A.PROC_ENV, '')
+        if not body.startswith('/'):
+            sys.stdout.write(f'no argv and no absolute {A.PROC_ENV}: kernel exec runs me with {A.PROC_ENV}=<the proc\'s '
+                             f'root>; by hand use an agent command\n{USAGE}')
+            return 2
+        return A.run(S, body)
     if argv[:1] != ['agent'] or len(argv) < 2:
         sys.stdout.write(USAGE)
         return 2

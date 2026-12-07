@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# kernel: a tiny aos kernel daemon (kernel spec v0.1.0-v0.1.2) -- `kernel K` serves K/.sock (argv "kernel ...") and K/kernel/.sock (the same without "kernel"); exec, kill, add, rm [--kill], ls, procs; K/kernel/procs/<id> links to each proc's running body. Runs until SIGTERM, then kills what it exec'd and still manages.
-import os, signal, subprocess, sys, threading, time
+# kernel: a tiny aos kernel daemon (kernel spec v0.1.0-v0.1.2) -- `kernel K` serves K/.sock (argv "kernel ...") and K/kernel/.sock (the same without "kernel"); exec (runs the target with no argv, env AOS_PROC_SELF=K/bodies/<id>), kill, add, rm [--kill], ls, procs; K/kernel/procs/<id> links to each proc's running body; exec/add take absolute paths only. Runs until SIGTERM, then kills what it exec'd and still manages.
+import os, re, signal, subprocess, sys, threading, time
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import aoslib as L
@@ -64,6 +64,19 @@ def kill_entry(pid_, e):
     return 0, ''
 
 
+URL_RE = re.compile(r'^[A-Za-z][A-Za-z0-9+.-]*://')
+
+
+def check_target(what, t):
+    """kernel v0.1.0/v0.1.1: <target> takes absolute paths only. -> (exit code, English stdout) or None."""
+    if URL_RE.match(t):
+        return 1, f'{what}: "{t}" is not a unix path; this kernel only takes unix paths'
+    if not t.startswith('/'):
+        return 2, (f'{what}: "{t}" is a relative path; only absolute paths are taken here (a relative one would be read '
+                   f'from the kernel\'s cwd, not yours). Give an absolute path instead, e.g. $(realpath {t})')
+    return None
+
+
 def cmd(argv, stdin, out):
     if not argv:
         raise L.UsageError(USAGE)
@@ -71,7 +84,11 @@ def cmd(argv, stdin, out):
     if sub == 'exec':
         if len(rest) != 1:
             raise L.UsageError('usage: kernel exec <target>')
-        target = os.path.abspath(rest[0])
+        bad = check_target('kernel exec', rest[0])
+        if bad:
+            out.write(bad[1] + '\n')
+            return bad[0]
+        target = os.path.normpath(rest[0])
         m = L.method(target)
         if not m or m[0] != 'exec':
             out.write(f'cannot start {target}: it cannot be self-executed (no executable, no .exec)\n')
@@ -81,8 +98,9 @@ def cmd(argv, stdin, out):
             body = os.path.join(BODIES, pid_)
             os.makedirs(body)
             lf = open(os.path.join(LOGS, pid_ + '.log'), 'ab')
-            p = subprocess.Popen([m[1], 'run', body], stdin=subprocess.DEVNULL, stdout=lf, stderr=subprocess.STDOUT,
-                                 cwd=body, start_new_session=True)
+            env = dict(os.environ, AOS_PROC_SELF=body)     # v0.1.0: self-exec the target, no argv; it finds its root here
+            p = subprocess.Popen([m[1]], stdin=subprocess.DEVNULL, stdout=lf, stderr=subprocess.STDOUT,
+                                 cwd=body, env=env, start_new_session=True)
             lf.close()
             entry = {'path': body, 'popen': p}
             procs[pid_] = entry
@@ -112,7 +130,11 @@ def cmd(argv, stdin, out):
     if sub == 'add':
         if len(rest) != 1:
             raise L.UsageError('usage: kernel add <target>')
-        target = os.path.abspath(rest[0])
+        bad = check_target('kernel add', rest[0])
+        if bad:
+            out.write(bad[1] + '\n')
+            return bad[0]
+        target = os.path.normpath(rest[0])
         if not L.method(target):
             out.write(f'cannot add {target}: nothing to call there (not an aos proc)\n')
             return 1

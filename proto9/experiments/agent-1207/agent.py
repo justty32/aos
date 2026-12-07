@@ -1,4 +1,4 @@
-# agent.py: the running agent of the agent-1207 prototype (agent spec, running body v0.1.0-v0.1.7, on top of proc v0.1.0) -- one process serving BODY/.sock and writing BODY/state; also loads an agent source folder (source v0.1.3) and runs in-process for a one-shot `S agent ask`.
+# agent.py: the running agent of the agent-1207 prototype (agent spec, running body v0.1.0-v0.1.7, on top of proc v0.1.0) -- one process serving BODY/.sock and writing BODY/state (BODY = AOS_PROC_SELF from kernel exec); also loads an agent source folder (source v0.1.3) and runs in-process for a one-shot `S agent ask`.
 import copy, json, os, re, signal, sys, threading, time
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
@@ -11,6 +11,8 @@ GOAL_HOOKS = {'done': ('goal_remind', os.path.join(HERE, 'builtin', 'goal_remind
               'tool': ('goal_progress', os.path.join(HERE, 'builtin', 'goal_progress'))}
 GOAL_TOOL = os.path.join(HERE, 'builtin', 'goal_done')
 SELF_ENV = 'AOS_AGENT_SELF'   # v0.1.4: put in the env of the tools it calls = this agent's root (absolute)
+PROC_ENV = 'AOS_PROC_SELF'    # kernel v0.1.0: kernel exec runs the target with no argv and this = the proc's root (absolute)
+MAX_WARNINGS = 10      # status keeps the last 10 distinct warnings (lines after the first)
 LLM_TIMEOUT, TOOL_TIMEOUT, HOOK_TIMEOUT = 300, 300, 60
 ASK_TIMEOUT = 600      # v0.1.0 ask -t default
 GOAL_NUDGES = 3        # v0.1.7 goal set -n default
@@ -18,8 +20,17 @@ TIMED_OUT = 124        # our exit code for an ask that timed out (as timeout(1))
 
 
 def log(msg):
+    """The process log (a kernel-started agent: K/logs/<id>.log). Never the output of a call: warnings go into status (v0.1.1)."""
     sys.stderr.write(f'agent[{os.getpid()}] {msg}\n')
     sys.stderr.flush()
+
+
+def not_absolute(what, path):
+    """v0.1.3 llm set, v0.1.4 tools add, v0.1.5 hook add (and kernel exec/add): only absolute paths. -> the English stdout, or None."""
+    if path.startswith('/'):
+        return None
+    return (f'{what}: "{path}" is a relative path; only absolute paths are taken here (a relative one would be read from '
+            f'the cwd of whoever runs this, not yours). Give an absolute path instead, e.g. $(realpath {path})')
 
 
 def check_event(ev):
@@ -50,6 +61,11 @@ def ask_timeout_text(t, mid, where, root):
         return (head + 'The message had not been taken in yet (it was still waiting on the before_received hooks, so it never got '
                 'an id), so it was withdrawn: the agent never saw it and will not answer it. Say or ask again if you still '
                 'want an answer.')
+    if where.startswith('stalled'):
+        return (head + f'The message (id {mid}) was taken in, but its round stopped without an answer '
+                f'({where[len("stalled:"):] or "the model call failed or was blocked"}). It stays in the history and goes to '
+                f'the model again with the next message said to the agent, and gets that answer. Use "{root} agent listen '
+                f'{mid}" to get it later.')
     if where in ('queue', 'next'):
         at = ('it was still waiting in the queue (--queue) for the current round to finish' if where == 'queue'
               else 'it was waiting for the agent\'s next call to the model')
@@ -63,9 +79,11 @@ def ask_timeout_text(t, mid, where, root):
 # ---------- the source folder (source v0.1.3) ----------
 
 def load_source(S):
-    """Defaults of a source folder S: S/agent/{llm,system,tools/,hooks/<event>/{notify,blockable}/}. Warnings go to stderr."""
+    """Defaults of a source folder S: S/agent/{llm,system,tools/,hooks/<event>/{notify,blockable}/}. Warnings go to
+    d['warnings'] (never stderr): the running one shows them in its status; the read-only S commands drop them."""
     ad = os.path.join(S, 'agent')
-    d = {'llm_line': '', 'llm': [], 'system': '', 'history': [], 'tools': {}, 'hooks': {}}
+    d = {'llm_line': '', 'llm': [], 'system': '', 'history': [], 'tools': {}, 'hooks': {}, 'warnings': []}
+    log = d['warnings'].append
     p, raw, _ = L.read_named(ad, 'llm')
     if p:
         lines = raw.strip().splitlines()
@@ -181,7 +199,10 @@ class Agent:
     def __init__(self, body=None, src=''):
         # v0.1.4 gives AOS_AGENT_SELF to tools only; one inherited from whoever started us (e.g. this is a one-shot
         # `S agent ask` run inside another agent's tool) must not reach our hooks, llm or tools. One agent per process.
+        # Likewise AOS_PROC_SELF (kernel v0.1.0): read once by run(); a tool or hook is also run with no argv, and one that is
+        # an agent source folder must not take it for "kernel exec started me here".
         os.environ.pop(SELF_ENV, None)
+        os.environ.pop(PROC_ENV, None)
         self.body, self.src = body, src
         self.cv = threading.Condition(threading.RLock())
         self.llm, self.system, self.history = [], '', []
@@ -190,9 +211,12 @@ class Agent:
         self.goal = None
         self.inbox, self.answers, self.known = [], {}, set()
         self.round = None
+        self.stalled = None       # v0.1.3: {"ids", "added", "reason"} of a round that stopped (llm failed / before_llm blocked)
+        self.oneshot = False      # a one-shot S agent ask: nobody can say a next sentence, so a stopped round answers rc 1
+        self.warnings = []
         self.n = 0
         self.paused = self.stopping = self.gate_waiting = False
-        self.state = None
+        self.state = self.state_text = None
         self.children = set()
         self.hook_threads = []
         self.update_state()
@@ -203,9 +227,13 @@ class Agent:
         self.tools = dict(d['tools'])
         self.descs = {}
         self.hooks = copy.deepcopy(d['hooks'])
+        self.warnings = list(d['warnings'])[-MAX_WARNINGS:]
+        self.update_state()
 
     # ----- state (proc v0.1.0 #2, agent v0.1.1 #2) -----
     def update_state(self):
+        """First line idle|busy|paused|stopping; then (ours) a "waiting:" line for a stopped round, then "warning:" lines.
+        The status event fires only when the first line changes."""
         with self.cv:
             if self.stopping:
                 s = 'stopping'
@@ -215,16 +243,30 @@ class Agent:
                 s = 'busy'
             else:
                 s = 'idle'
-            if s == self.state:
+            lines = [s]
+            if self.stalled:
+                lines.append(f'waiting: {" ".join(self.stalled["ids"])} (their round stopped: {self.stalled["reason"]}; '
+                             'they go to the model with the next message)')
+            lines += ['warning: ' + w for w in self.warnings]
+            text = ''.join(x.replace('\n', ' ') + '\n' for x in lines)
+            if text == self.state_text:
                 return
-            old, self.state = self.state, s
+            old, self.state, self.state_text = self.state, s, text
             if self.body:
                 tmp = os.path.join(self.body, '.state.tmp')
                 with open(tmp, 'w') as fh:
-                    fh.write(s + '\n')
+                    fh.write(text)
                 os.replace(tmp, os.path.join(self.body, 'state'))
-        if old is not None:
+        if old is not None and old != s:
             self.fire('status', {'from': old, 'to': s})
+
+    def warn(self, msg):
+        """v0.1.1: a warning goes into status (line 2 on), never into a call's output; the last MAX_WARNINGS distinct ones."""
+        with self.cv:
+            if msg in self.warnings:
+                return
+            self.warnings = (self.warnings + [msg])[-MAX_WARNINGS:]
+        self.update_state()
 
     # ----- hooks (v0.1.5) -----
     def _hooks(self, event, blockable):
@@ -316,6 +358,8 @@ class Agent:
                     self.answers[mid] = (1, 'withdrawn: ' + msg)
                     self.cv.notify_all()
                     return TIMED_OUT, msg
+            if self.stalled and mid in self.stalled['ids']:
+                return TIMED_OUT, ask_timeout_text(timeout, mid, 'stalled:' + self.stalled['reason'], self.root())
             return TIMED_OUT, ask_timeout_text(timeout, mid, 'round', self.root())
 
     def root(self):
@@ -341,6 +385,10 @@ class Agent:
                     break
                 m = self.inbox.pop(0)
                 r = {'ids': [m['id']], 'cancel': threading.Event(), 'tools_used': 0, 'added': []}
+                if self.stalled:    # v0.1.3: the sentences of a stopped round ride along and share this round's answer
+                    r['ids'][:0] = self.stalled['ids']
+                    r['added'] = list(self.stalled['added'])
+                    self.stalled = None
                 self.round = r
                 self.add(r, {'role': 'user', 'text': m['text']})
             self.update_state()
@@ -348,11 +396,15 @@ class Agent:
                 self.run_round(r)
             except Exception as e:
                 log(f'round failed: {e!r}')
+                self.warn(f'a round failed inside the agent: {e!r}')
                 self.finish(r, 1, f'internal error: {e!r}')
         with self.cv:
             for m in self.inbox:
                 self.answers[m['id']] = (1, 'agent stopped')
             self.inbox.clear()
+            for i in (self.stalled or {}).get('ids', []):
+                self.answers[i] = (1, 'agent stopped')
+            self.stalled = None
             self.cv.notify_all()
 
     def add(self, r, e):
@@ -388,7 +440,7 @@ class Agent:
             try:
                 td = L.read_tooldef(path)
             except ValueError as e:
-                log(f'tool "{name}" left out: {e}')
+                self.warn(f'tool "{name}" left out of the model call: {e}')
                 continue
             td['name'] = name
             if name in descs:
@@ -404,12 +456,12 @@ class Agent:
                 n = len(self.history)
             reason = self.gate('before_llm', {'history_len': n})
             if reason is not None:
-                return self.finish(r, 1, f'blocked before llm: {reason}')
+                return self.finish(r, 1, f'blocked before llm: {reason}', stall=True)
             with self.cv:
                 llm = list(self.llm)
             if not llm:
                 self.fire('llm_failed', {'exit': None, 'reason': 'no llm set'})
-                return self.finish(r, 1, 'llm failed: no llm set')
+                return self.finish(r, 1, 'llm failed: no llm set', stall=True)
             tools = self.tooldefs()
             with self.cv:
                 req = {'system': self.system, 'history': copy.deepcopy(self.history), 'tools': tools}
@@ -429,7 +481,7 @@ class Agent:
             if reply is None:
                 reason = out.strip() or f'exit {rc}'
                 self.fire('llm_failed', {'exit': rc, 'reason': reason})
-                return self.finish(r, 1, f'llm failed: {reason}')
+                return self.finish(r, 1, f'llm failed: {reason}', stall=True)
             calls = reply.get('calls') or []
             entry = {'role': 'assistant', 'text': reply.get('text', '')}
             if calls:
@@ -476,13 +528,18 @@ class Agent:
         self.fire('tool', {'name': name, 'args': args, 'id': cid, 'ok': ok, 'exit': rc, 'result': text})
         return text, ok
 
-    def finish(self, r, rc, text):
+    def finish(self, r, rc, text, stall=False):
+        """stall (v0.1.3: the llm call failed, or v0.1.5: before_llm blocked it): the round stops and goes back to idle;
+        its sentences stay in the history unanswered and go with the next one (listen keeps waiting)."""
         with self.cv:
-            if rc and r['cancel'].is_set():   # cancel drops the round: what it put in the history goes too (our reading)
+            if rc and r['cancel'].is_set():   # v0.1.1 cancel: all this round put in the history goes, the sentences too
                 ids = {id(e) for e in r['added']}
                 self.history[:] = [e for e in self.history if id(e) not in ids]
-            for i in r['ids']:
-                self.answers[i] = (rc, text)
+            if stall and not self.oneshot and not self.stopping:
+                self.stalled = {'ids': list(r['ids']), 'added': list(r['added']), 'reason': ' '.join(text.split())[:300]}
+            else:
+                for i in r['ids']:
+                    self.answers[i] = (rc, text)
             if self.round is r:
                 self.round = None
             pending = len(self.inbox)
@@ -603,7 +660,8 @@ class Agent:
         if head == 'ctl':
             return self.h_ctl(rest, out)
         if head in ('state', 'status'):
-            out.write(self.state + '\n')
+            with self.cv:
+                out.write(self.state_text)
             return 0
         if head == 'src':
             out.write(self.src + '\n')
@@ -664,7 +722,8 @@ class Agent:
         if sub == 'ctl':
             return self.h_ctl(rest, out)
         if sub in ('status', 'state'):
-            out.write(self.state + '\n')
+            with self.cv:
+                out.write(self.state_text)
             return 0
         if sub == 'history':
             return self.h_history(rest, stdin, out)
@@ -686,7 +745,11 @@ class Agent:
                     out.write(' '.join(self.llm) + '\n')
                 return 0
             if rest[0] == 'set' and len(rest) >= 2:   # everything after the path is kept as the llm's own argv (not parsed here)
-                path = os.path.abspath(rest[1])
+                bad = not_absolute('agent llm set', rest[1])
+                if bad:
+                    out.write(bad + '\n')
+                    return 2
+                path = os.path.normpath(rest[1])
                 if not L.resolve(path, []):
                     out.write(f'cannot call {path}\n')
                     return 1
@@ -817,9 +880,13 @@ class Agent:
             p.add_argument('--desc', help='the description sent to the model instead of the tooldef\'s; "-" = read it from stdin')
             p.add_argument('target')
             a = p.parse_args(rest)
+            bad = not_absolute('agent tools add', a.target)
+            if bad:
+                out.write(bad + '\n')
+                return 2
             if a.desc == '-':      # our own: a description with spaces cannot ride in argv over .sock (call format 7)
                 a.desc = stdin.read().decode('utf-8', 'replace').strip()
-            path = os.path.abspath(a.target)
+            path = os.path.normpath(a.target)
             try:
                 td = L.read_tooldef(path)
             except ValueError as e:
@@ -879,7 +946,11 @@ class Agent:
             if a.blockable and not ev.startswith('before_'):
                 out.write(f'only before_ events can take a blockable hook, not "{ev}"\n')
                 return 1
-            path = os.path.abspath(a.target)
+            bad = not_absolute(f'agent hook {ev} add', a.target)
+            if bad:
+                out.write(bad + '\n')
+                return 2
+            path = os.path.normpath(a.target)
             if not L.resolve(path, []):
                 out.write(f'cannot call {path}\n')
                 return 1
@@ -954,7 +1025,8 @@ class Agent:
 
 
 def run(S, body):
-    """`S/.exec run BODY`: become a running agent with S's defaults, serving BODY/.sock until ctl stop or SIGTERM."""
+    """`S/.exec` with no argv and AOS_PROC_SELF=BODY (kernel v0.1.0): become a running agent with S's defaults, serving
+    BODY/.sock and writing BODY/state until ctl stop or SIGTERM."""
     body = os.path.abspath(body)
     os.makedirs(body, exist_ok=True)
     a = Agent(body, S)
@@ -981,6 +1053,7 @@ def ask_once(S, text, queue=False, timeout=ASK_TIMEOUT):
     """Source v0.1.1 `S agent ask`: start one in-process, give it the sentence, print the answer, end it.
     -t (our own here, like the running ask): on timeout the one-shot agent is ended either way, so nothing answers later."""
     a = Agent(None, S)
+    a.oneshot = True
     a.apply_source(load_source(S))
     t = threading.Thread(target=a.loop, daemon=True)
     t.start()
