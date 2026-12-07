@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<!-- 12-07 規範草擬：安裝 aos（$AOS_HOME 像 apt 裝完；擬）——結論、圖、擬稿、方案比較、5 題拍板；自包含、不連外網。來源：proto8/thinking/2026-12/07/安裝調查-1207/ -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>安裝 aos（擬）・12-07</title>
+<style>
+:root{color-scheme:light dark;
+  --bg:#f3f7fb;--card:#ffffff;--card2:#e9f2fa;--ink:#0a2540;--muted:#46607c;
+  --sky:#17689f;--skysoft:#d8ecfa;--pink:#c92a5a;--pinksoft:#fbe3ea;--green:#1d7a46;--greensoft:#dcf2e4;--line:#c6d8ea;--gray:#8a9bb0;}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#0a2540;--card:#0e2f52;--card2:#123a63;--ink:#ffffff;--muted:#a9c6e0;
+    --sky:#8fd3ff;--skysoft:#1b4c7a;--pink:#ff7aa0;--pinksoft:#4a1c33;--green:#7ee2a8;--greensoft:#173f30;--line:#24507d;--gray:#6f86a3;}
+}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.7 "Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
+main{max-width:800px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:28px;line-height:1.3;margin:8px 0 8px}
+h2{font-size:22px;line-height:1.35;margin:40px 0 10px}
+h3{font-size:19px;line-height:1.45;margin:0 0 10px}
+p{margin:0 0 12px}
+ul,ol{padding-left:22px;margin:4px 0 12px}
+li{margin:4px 0}
+a{color:var(--sky)}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;background:var(--card2);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;line-height:1.6;background:var(--card2);border-radius:8px;padding:10px 12px;margin:6px 0 12px;overflow-x:auto;white-space:pre}
+.sub{color:var(--muted);margin-bottom:4px}
+.lead{font-size:17px;color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:18px 0}
+.concl{border-left:6px solid var(--sky)}
+.concl ol li{margin:8px 0}
+.tag{display:inline-block;font-size:12.5px;line-height:1.4;padding:1px 8px;border-radius:999px;margin-left:6px;vertical-align:1px;border:1px solid var(--sky);color:var(--sky);font-weight:600}
+.tag.draft{border-style:dashed;border-color:var(--muted);color:var(--muted)}
+.tag.ai{border-color:var(--pink);color:var(--pink)}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:8px 0 12px}
+th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600}
+tr.rec td{background:var(--skysoft)}
+.card td:first-child{white-space:nowrap}
+tr.rec td:first-child{box-shadow:inset 4px 0 0 var(--sky);font-weight:700}
+.tbl{overflow-x:auto}
+.why{border-left:3px solid var(--sky);padding:6px 12px;background:var(--card2);border-radius:0 8px 8px 0;font-size:15px;margin:6px 0 4px}
+.qid{display:inline-block;font-weight:700;color:var(--sky);margin-right:6px}
+figure{margin:14px 0 18px}
+figure svg{width:100%;height:auto;display:block}
+pre.wrap{white-space:pre-wrap;overflow-wrap:anywhere}
+figcaption{color:var(--muted);font-size:14px;margin-top:4px}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:12px 0}
+details>summary{cursor:pointer;font-weight:700;color:var(--sky);min-height:28px}
+details[open]>summary{margin-bottom:8px}
+.src{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.yes{color:var(--green);font-weight:700}
+.no{color:var(--pink);font-weight:700}
+footer{color:var(--muted);font-size:14px;margin-top:32px}
+/* svg */
+svg text{font-family:"Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif;fill:var(--ink)}
+svg .t-muted{fill:var(--muted)}
+svg .t-sky{fill:var(--sky)}
+svg .t-pink{fill:var(--pink)}
+svg .t-green{fill:var(--green)}
+svg .mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+svg .box{fill:var(--card);stroke:var(--line);stroke-width:1.5}
+svg .box2{fill:var(--card2);stroke:var(--line);stroke-width:1.5}
+svg .gate{fill:var(--skysoft);stroke:var(--sky);stroke-width:2}
+svg .gate-new{fill:var(--skysoft);stroke:var(--sky);stroke-width:2.5;stroke-dasharray:7 4}
+svg .seen{fill:var(--greensoft);stroke:var(--green);stroke-width:1.8}
+svg .unseen{fill:var(--pinksoft);stroke:var(--pink);stroke-width:1.5;stroke-dasharray:5 4}
+svg .frame{fill:none;stroke:var(--sky);stroke-width:1.8}
+svg .ln{stroke:var(--ink);stroke-width:1.6;fill:none}
+svg .ln-sky{stroke:var(--sky);stroke-width:2;fill:none}
+svg .ln-pink{stroke:var(--pink);stroke-width:1.6;fill:none;stroke-dasharray:5 4}
+svg .ln-muted{stroke:var(--gray);stroke-width:1.4;fill:none;stroke-dasharray:4 4}
+svg .ah{fill:var(--ink)}
+svg .ah-sky{fill:var(--sky)}
+svg .ah-pink{fill:var(--pink)}
+svg .dir{fill:var(--card);stroke:var(--sky);stroke-width:1.8}
+svg .run{fill:var(--greensoft);stroke:var(--green);stroke-width:1.8}
+svg .keep{fill:var(--card2);stroke:var(--gray);stroke-width:1.4;stroke-dasharray:5 4}
+svg .ln-green{stroke:var(--green);stroke-width:1.8;fill:none}
+svg .ah-green{fill:var(--green)}
+</style>
+</head>
+<body>
+<main>
+<p class="sub">aos・proto9 規範草擬・2026-12-07・安裝</p>
+<h1>安裝 aos：$AOS_HOME 怎麼變出來<span class="tag draft">擬</span></h1>
+<p class="lead">你在第 112、113 段定了 <code>$AOS_HOME</code> 要長得像 sudo apt 裝完的樣子：bin、lib、src、tool、iface、doc，執行中的東西不放裡面。這頁補的是「怎麼把這棵樹變出來」：誰來裝、裝到哪、怎麼升級和拿掉、怎麼跟還在用的 proto8 並存。全部是推薦，沒有一條已定；規範檔、原型都沒動，這台機器上也沒裝任何東西。</p>
+
+<section class="card concl">
+<h2 style="margin-top:0">結論</h2>
+<ol>
+<li><b>安裝程式</b>：repo 裡的一支 <code>proto9/install</code>（Python，只用標準庫），加一份對照表 <code>proto9/install.json</code>，寫 repo 的哪個檔裝到哪裡。不用 make，先不做 .deb，但留了 <code>--destdir</code> 給以後打包。</li>
+<li><b>預設裝到 <code>~/.local/share/aos</code></b>，不用 sudo。它不看 env 的 <code>AOS_HOME</code>，因為你殼裡那個現在指的是 proto8 的夾。</li>
+<li><b>預設抄一份</b>，跟 apt 一樣，改了 repo 要重裝。<b><code>--link</code> 是每個檔連回 repo</b>，改了馬上生效，給開發和測試用。</li>
+<li><b>程式本體放 <code>lib/</code>，<code>bin/&lt;指令&gt;</code> 是連到 <code>../lib/</code> 的連結。</b>原型的 import 幾乎不用改。已在暫存夾手鋪一棵驗過：kernel 起得來，<code>kernel exec $AOS_HOME/src/agent</code> 起得來，agent 答得出來。</li>
+<li><b>整棵樹是一個單位。</b>升級＝在旁邊做好新的一棵再整棵換掉；移除＝整棵刪掉。<code>lib/aos-release.json</code> 是記號也是版本：有它才算裝好的 aos，裡面記著哪個 commit、抄或連、實作到哪幾版規範。</li>
+<li><b><code>AOS_HOME</code> 和 PATH 由 <code>lib/env.sh</code> 設</b>，source 一行就好。安裝程式不改你的 rc。</li>
+<li><b>過渡期一個殼一套</b>：rc 照舊是 proto8。要用 proto9 的那個殼 source <code>env.sh</code>；在那個殼裡，proto8 的 <code>aos-user</code> 照樣叫得到。</li>
+<li><b>執行中的東西照慣例放 <code>~/.aos/</code></b>：最上層 kernel 在 <code>~/.aos/k</code>（路徑要短），暫存在 <code>~/.aos/scratch/</code>，log 跟著各自的根基。proto8 的 <code>user/</code>、<code>stack/</code> 不碰。</li>
+</ol>
+<p style="margin:0"><b>拍板題 5 題</b>：<a href="#q1">裝到哪</a>（甲：<code>~/.local/share/aos</code>）、<a href="#q2">抄或連</a>（甲：預設抄）、<a href="#q3">proto9/home</a>（甲：退場）、<a href="#q4">跟 proto8 並存</a>（甲：一個殼一套）、<a href="#q5">aos-directive</a>（甲：先從 proto8 抄）。</p>
+</section>
+
+<h2>圖一：從 repo 到 $AOS_HOME，執行中的放 ~/.aos</h2>
+<figure>
+<svg viewBox="0 0 740 380" role="img" aria-label="repo 的檔經 proto9/install 照對照表裝成 ~/.local/share/aos，裡面有 bin、lib、src、tool、iface、doc；kernel 跑起來後，執行中的東西寫在 ~/.aos/k，proto8 的 ~/.aos/user 與 stack 不碰">
+  <defs>
+    <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+    <marker id="a1g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-green"/></marker>
+  </defs>
+  <text x="96" y="22" text-anchor="middle" font-size="14" font-weight="700">repo（原始碼）</text>
+  <rect x="8" y="34" width="176" height="236" rx="10" class="box2"/>
+  <text x="18" y="60" font-size="12.5" class="mono">proto9/py/</text>
+  <text x="18" y="78" font-size="11.5" class="t-muted">檢查器、*_lib.py</text>
+  <text x="18" y="104" font-size="12.5" class="mono">experiments/</text>
+  <text x="18" y="120" font-size="12.5" class="mono">  agent-1207/</text>
+  <text x="18" y="138" font-size="11.5" class="t-muted">kernel、agent、aoscall</text>
+  <text x="18" y="164" font-size="12.5" class="mono">proto9/iface/</text>
+  <text x="18" y="186" font-size="12.5" class="mono">proto9/spec/</text>
+  <text x="18" y="208" font-size="12.5" class="mono">proto9/dist/src/</text>
+  <text x="18" y="238" font-size="12.5" class="mono t-sky">install.json</text>
+  <text x="18" y="256" font-size="11.5" class="t-sky">對照表：哪個檔裝到哪</text>
+
+  <rect x="208" y="112" width="126" height="76" rx="10" class="gate"/>
+  <text x="271" y="138" text-anchor="middle" font-size="13.5" class="mono" font-weight="700">proto9/install</text>
+  <text x="271" y="158" text-anchor="middle" font-size="12.5">預設：抄一份</text>
+  <text x="271" y="176" text-anchor="middle" font-size="12.5" class="t-muted">--link：連回 repo</text>
+  <path d="M184,150 L206,150" class="ln" marker-end="url(#a1)"/>
+  <path d="M334,150 L356,150" class="ln" marker-end="url(#a1)"/>
+
+  <text x="458" y="22" text-anchor="middle" font-size="14" font-weight="700">$AOS_HOME</text>
+  <rect x="358" y="34" width="200" height="300" rx="10" class="dir"/>
+  <text x="368" y="56" font-size="12" class="mono t-muted">~/.local/share/aos</text>
+  <text x="368" y="84" font-size="13" class="mono" font-weight="700">bin/</text>
+  <text x="410" y="84" font-size="12">人會打的指令</text>
+  <text x="410" y="101" font-size="11.5" class="t-muted">連到 ../lib/</text>
+  <text x="368" y="128" font-size="13" class="mono" font-weight="700">lib/</text>
+  <text x="410" y="128" font-size="12">程式本體與程式庫</text>
+  <text x="410" y="145" font-size="11.5" class="mono t-sky">aos-release.json</text>
+  <text x="410" y="161" font-size="11.5" class="mono t-sky">env.sh</text>
+  <text x="368" y="188" font-size="13" class="mono" font-weight="700">src/</text>
+  <text x="410" y="188" font-size="12" class="mono">agent/</text>
+  <text x="368" y="214" font-size="13" class="mono" font-weight="700">tool/</text>
+  <text x="410" y="214" font-size="12" class="t-muted">（還沒有工具包）</text>
+  <text x="368" y="240" font-size="13" class="mono" font-weight="700">iface/</text>
+  <text x="418" y="240" font-size="12" class="mono">tool、tools</text>
+  <text x="368" y="266" font-size="13" class="mono" font-weight="700">doc/</text>
+  <text x="410" y="266" font-size="12">spec、條文</text>
+  <text x="458" y="300" text-anchor="middle" font-size="12" class="t-sky">裝完 aos 的程式不往裡寫</text>
+  <text x="458" y="318" text-anchor="middle" font-size="12" class="t-sky">整棵換、整棵刪</text>
+
+  <text x="656" y="22" text-anchor="middle" font-size="14" font-weight="700">~/.aos/（執行中的）</text>
+  <rect x="582" y="34" width="150" height="160" rx="10" class="run"/>
+  <text x="592" y="58" font-size="13" class="mono" font-weight="700">k/</text>
+  <text x="616" y="58" font-size="12">最上層 kernel</text>
+  <text x="592" y="80" font-size="11.5" class="mono">k/kernel/procs/&lt;id&gt;</text>
+  <text x="592" y="97" font-size="11.5">agent 的本體、log</text>
+  <text x="592" y="126" font-size="13" class="mono" font-weight="700">scratch/</text>
+  <text x="592" y="144" font-size="11.5">暫存（照舊）</text>
+  <text x="592" y="166" font-size="11" class="t-muted">路徑要短：.sock 路徑</text>
+  <text x="592" y="182" font-size="11" class="t-muted">最多 107 位元組</text>
+
+  <rect x="582" y="212" width="150" height="70" rx="10" class="keep"/>
+  <text x="592" y="236" font-size="12.5" class="mono">user/　stack/</text>
+  <text x="592" y="256" font-size="12" class="t-muted">proto8 的，不碰</text>
+  <text x="592" y="272" font-size="11.5" class="t-muted">（aos-user 照用）</text>
+
+  <path d="M558,120 C570,120 568,90 580,90" class="ln-green" marker-end="url(#a1g)"/>
+  <text x="540" y="352" text-anchor="middle" font-size="11.5" class="t-green">bin/kernel ~/.aos/k ＆　→　kernel exec $AOS_HOME/src/agent</text>
+  <text x="540" y="370" text-anchor="middle" font-size="11.5" class="t-muted">程式從 $AOS_HOME 讀，寫的都在 ~/.aos</text>
+</svg>
+<figcaption>repo 的檔照對照表裝進六個夾。kernel 起來後，agent 的本體、log、暫存都寫在 <code>~/.aos/</code>，所以 <code>$AOS_HOME</code> 可以整棵換掉、整棵刪掉。金鑰和每台機器自己的設定也不放 <code>$AOS_HOME</code>。</figcaption>
+</figure>
+
+<h2>圖二：抄一份和 --link 差在哪</h2>
+<figure>
+<svg viewBox="0 0 740 250" role="img" aria-label="抄的那棵：bin/kernel 連到 lib/kernel，lib/kernel 是抄來的檔；--link 的那棵：lib/kernel 是一條連到 repo 的連結，改 repo 馬上生效">
+  <defs>
+    <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+    <marker id="a2s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-sky"/></marker>
+  </defs>
+  <text x="180" y="24" text-anchor="middle" font-size="15" font-weight="700">抄一份（預設，像 apt）</text>
+  <rect x="20" y="44" width="140" height="50" rx="10" class="box"/>
+  <text x="90" y="74" text-anchor="middle" font-size="13" class="mono">bin/kernel</text>
+  <rect x="210" y="44" width="140" height="50" rx="10" class="dir"/>
+  <text x="280" y="66" text-anchor="middle" font-size="13" class="mono">lib/kernel</text>
+  <text x="280" y="84" text-anchor="middle" font-size="11.5" class="t-muted">抄來的檔＋.pyc</text>
+  <path d="M160,69 L208,69" class="ln" marker-end="url(#a2)"/>
+  <text x="184" y="60" text-anchor="middle" font-size="11" class="t-muted">連結</text>
+  <text x="180" y="128" text-anchor="middle" font-size="12.5">程式用 realpath 找同夾的 aoslib.py、kernlib.py：</text>
+  <text x="180" y="146" text-anchor="middle" font-size="12.5">落在 lib/，import 不用改</text>
+  <text x="180" y="176" text-anchor="middle" font-size="12.5" class="t-pink">改了 repo：要再裝一次</text>
+  <text x="180" y="196" text-anchor="middle" font-size="12.5">repo 換分支、搬走：不受影響</text>
+
+  <path d="M370,20 L370,230" class="ln-muted"/>
+
+  <text x="560" y="24" text-anchor="middle" font-size="15" font-weight="700">--link（開發、測試）</text>
+  <rect x="390" y="44" width="110" height="50" rx="10" class="box"/>
+  <text x="445" y="74" text-anchor="middle" font-size="13" class="mono">bin/kernel</text>
+  <rect x="520" y="44" width="100" height="50" rx="10" class="box"/>
+  <text x="570" y="74" text-anchor="middle" font-size="13" class="mono">lib/kernel</text>
+  <rect x="640" y="44" width="92" height="50" rx="10" class="box2"/>
+  <text x="686" y="66" text-anchor="middle" font-size="12" class="mono">repo 的</text>
+  <text x="686" y="84" text-anchor="middle" font-size="12" class="mono">kernel</text>
+  <path d="M500,69 L518,69" class="ln" marker-end="url(#a2)"/>
+  <path d="M620,69 L638,69" class="ln-sky" marker-end="url(#a2s)"/>
+  <text x="560" y="128" text-anchor="middle" font-size="12.5">每個檔一條連結（夾是真的夾）</text>
+  <text x="560" y="146" text-anchor="middle" font-size="12.5">.pyc 寫在 repo（本來就被 .gitignore 擋）</text>
+  <text x="560" y="176" text-anchor="middle" font-size="12.5" class="t-green">改了 repo：馬上生效</text>
+  <text x="560" y="196" text-anchor="middle" font-size="12.5">對照表多了新列：再跑一次</text>
+  <text x="560" y="216" text-anchor="middle" font-size="12.5" class="t-pink">repo 換分支：跟著變</text>
+</svg>
+<figcaption>兩種都會做，只差哪個是預設（第 2 題）。測試用的暫存 home 也改成 <code>proto9/install --link &lt;暫存夾&gt;</code>，量的就是真的佈局。</figcaption>
+</figure>
+
+<h2>圖三：過渡期，一個殼一套</h2>
+<figure>
+<svg viewBox="0 0 740 330" role="img" aria-label="新開的終端機照 rc 是 proto8；source env.sh 的殼是 proto9，PATH 前面是 proto9 的 bin，後面還有 proto8；這個殼起的 kernel 與 agent 都拿到 proto9 的 AOS_HOME；從它再開的子殼會被 rc 改回 proto8 的 AOS_HOME">
+  <defs>
+    <marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+    <marker id="a3g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-green"/></marker>
+    <marker id="a3p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-pink"/></marker>
+  </defs>
+  <rect x="8" y="16" width="226" height="140" rx="10" class="box"/>
+  <text x="121" y="40" text-anchor="middle" font-size="14" font-weight="700">新開的終端機（照舊）</text>
+  <text x="18" y="66" font-size="12" class="mono">AOS_HOME=~/repo/aos/proto8</text>
+  <text x="18" y="88" font-size="12" class="mono">PATH=proto8/frontend/bin:</text>
+  <text x="18" y="104" font-size="12" class="mono">     proto8/bin:…</text>
+  <text x="18" y="130" font-size="12">Claude 工作、proto8 的樹、</text>
+  <text x="18" y="146" font-size="12">aos-user 都在這裡</text>
+
+  <path d="M234,86 L262,86" class="ln" marker-end="url(#a3)"/>
+
+  <rect x="264" y="16" width="250" height="140" rx="10" class="dir"/>
+  <text x="389" y="40" text-anchor="middle" font-size="14" font-weight="700">用 proto9 的殼</text>
+  <text x="274" y="62" font-size="11.5" class="mono t-sky">. ~/.local/share/aos/lib/env.sh</text>
+  <text x="274" y="86" font-size="12" class="mono">AOS_HOME=~/.local/share/aos</text>
+  <text x="274" y="108" font-size="12" class="mono">PATH=~/.local/share/aos/bin:</text>
+  <text x="274" y="124" font-size="12" class="mono">     proto8/…（還在後面）</text>
+  <text x="274" y="146" font-size="12">aos-user 照樣叫得到</text>
+
+  <path d="M514,70 L546,70" class="ln-green" marker-end="url(#a3g)"/>
+  <rect x="548" y="16" width="184" height="110" rx="10" class="run"/>
+  <text x="640" y="40" text-anchor="middle" font-size="13.5" font-weight="700">kernel ~/.aos/k ＆</text>
+  <text x="558" y="64" font-size="12">它起的 agent、工具、hook</text>
+  <text x="558" y="82" font-size="12">直接繼承 env：</text>
+  <text x="558" y="100" font-size="12" class="mono">AOS_HOME 一路是 proto9</text>
+  <text x="558" y="118" font-size="11" class="t-muted">（暫存夾實驗看過 environ）</text>
+
+  <path d="M389,156 L389,196" class="ln-pink" marker-end="url(#a3p)"/>
+  <text x="400" y="182" font-size="11.5" class="t-pink">在裡面再開一個殼</text>
+  <rect x="264" y="198" width="250" height="110" rx="10" class="unseen"/>
+  <text x="389" y="222" text-anchor="middle" font-size="14" font-weight="700" class="t-pink">子殼：混的</text>
+  <text x="274" y="246" font-size="12">rc 又跑一次 → AOS_HOME 回到 proto8</text>
+  <text x="274" y="266" font-size="12">PATH 繼承來的 → proto9 的 bin 還在前面</text>
+  <text x="274" y="290" font-size="12" font-weight="700">要用 proto9 就再 source 一次</text>
+
+  <rect x="8" y="198" width="226" height="110" rx="10" class="unseen"/>
+  <text x="121" y="222" text-anchor="middle" font-size="13.5" font-weight="700" class="t-pink">在 proto8 的殼起 kernel</text>
+  <text x="18" y="246" font-size="11.5">它的 agent 拿到 proto8 的 AOS_HOME</text>
+  <text x="18" y="266" font-size="12">一執行介面檔就 127</text>
+  <text x="18" y="290" font-size="12" font-weight="700">kernel 要在 proto9 的殼起</text>
+
+  <rect x="548" y="198" width="184" height="110" rx="10" class="box2"/>
+  <text x="640" y="222" text-anchor="middle" font-size="13.5" font-weight="700">proto8 退場那天</text>
+  <text x="558" y="248" font-size="12">rc 那段換成一行</text>
+  <text x="558" y="268" font-size="11.5" class="mono">. ~/.local/share/aos/</text>
+  <text x="558" y="284" font-size="11.5" class="mono">  lib/env.sh</text>
+</svg>
+<figcaption>同一個殼裡 <code>AOS_HOME</code> 只能有一個值。proto8 的 env.sh 在 <code>AOS_HOME</code> 底下找不到 <code>install.py</code> 就會拒絕，<code>AGENTS.md</code> 也讀 <code>$AOS_HOME/knowledge</code>，所以 rc 先不動。兩邊的指令名除了 <code>aos-directive</code> 都沒撞。</figcaption>
+</figure>
+
+<h2>圖四：升級與移除</h2>
+<figure>
+<svg viewBox="0 0 740 200" role="img" aria-label="升級：在 夾.new 鋪好新的一棵，舊的改名 夾.old，新的改名成 夾，刪掉舊的；第一步失敗時舊的照舊。移除：有 aos-release.json 才整棵刪">
+  <defs>
+    <marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+  </defs>
+  <text x="8" y="22" font-size="14" font-weight="700">再裝一次＝升級</text>
+  <rect x="8" y="36" width="160" height="62" rx="10" class="box"/>
+  <text x="88" y="60" text-anchor="middle" font-size="13">① 在 <tspan class="mono">&lt;夾&gt;.new</tspan></text>
+  <text x="88" y="80" text-anchor="middle" font-size="13">鋪好新的一棵</text>
+  <rect x="196" y="36" width="160" height="62" rx="10" class="box"/>
+  <text x="276" y="60" text-anchor="middle" font-size="13">② 舊的改名</text>
+  <text x="276" y="80" text-anchor="middle" font-size="13" class="mono">&lt;夾&gt;.old</text>
+  <rect x="384" y="36" width="160" height="62" rx="10" class="box"/>
+  <text x="464" y="60" text-anchor="middle" font-size="13">③ 新的改名</text>
+  <text x="464" y="80" text-anchor="middle" font-size="13" class="mono">&lt;夾&gt;</text>
+  <rect x="572" y="36" width="160" height="62" rx="10" class="box"/>
+  <text x="652" y="60" text-anchor="middle" font-size="13">④ 刪掉</text>
+  <text x="652" y="80" text-anchor="middle" font-size="13" class="mono">&lt;夾&gt;.old</text>
+  <path d="M168,67 L194,67" class="ln" marker-end="url(#a4)"/>
+  <path d="M356,67 L382,67" class="ln" marker-end="url(#a4)"/>
+  <path d="M544,67 L570,67" class="ln" marker-end="url(#a4)"/>
+  <text x="88" y="118" text-anchor="middle" font-size="12" class="t-pink">這步失敗：舊的照舊</text>
+  <text x="370" y="118" text-anchor="middle" font-size="12" class="t-muted">②③之間有一瞬間 &lt;夾&gt; 不存在；已經在跑的照跑，要完全不停就先停 kernel</text>
+  <text x="8" y="160" font-size="14" font-weight="700">移除</text>
+  <text x="60" y="160" font-size="13"><tspan class="mono">aos-install --remove</tspan>：有 <tspan class="mono">lib/aos-release.json</tspan> 才整棵刪；<tspan class="mono">~/.aos/</tspan> 不碰</text>
+  <text x="60" y="184" font-size="12.5" class="t-muted">指到 proto8 的夾（有 install.py、沒有記號）、或任何別的不空的夾：拒絕</text>
+</svg>
+<figcaption>因為 <code>$AOS_HOME</code> 裡全是裝進去的東西，不用逐檔清單。要回到舊版，就 <code>git checkout</code> 舊的 commit 再裝一次。</figcaption>
+</figure>
+
+<h2>條文擬稿<span class="tag draft">擬</span><span class="tag ai">名字與版號 AI 取的</span></h2>
+<p>照你的條文寫法。UA 現在是「aos安裝佈局（$AOS_HOME）v0.1.0」，今天別的草稿沒有開它的新版，所以取 v0.1.1。「怎麼把樹變出來」另開一小塊「aos安裝程式 v0.1.0」，因為以後 .deb 也能變出同一棵樹。兩塊都照 v0.1.0 註明「不是呼叫格式上的規範」。寫進 UA 時照當時順序再對一次。</p>
+<pre class="wrap">aos安裝佈局（$AOS_HOME）v0.1.1（同v0.1.0，加上以下；不是呼叫格式上的規範）【擬】：
+    1.AOS_HOME要在env裡（絕對路徑，不能有空白），程式不猜；它照env一路往下傳，kernel、agent、工具、hook都拿得到。
+    2.$AOS_HOME/bin/ 只放人會打的指令，可以是連結；程式本身與程式庫放 lib/。
+    3.kernel是指令，放bin/；src/放能被kernel exec起的原始碼夾，例如 src/agent。
+    4.$AOS_HOME/lib/aos-release.json：這棵樹的記號與版本，有這個檔才算一棵裝好的aos。
+        內容：{"from": 從哪裡裝的, "commit": ..., "dirty": true|false, "mode": "copy"|"link", "time": ..., "spec": {規範名: 實作到的版號}}
+    5.$AOS_HOME/lib/env.sh：source它，就設好AOS_HOME、把bin/放到PATH最前面。只做這兩件事。
+    6.$AOS_HOME裡全是裝進去的東西，aos的程式不往裡寫：整棵樹可以整個換掉、整個刪掉。
+    7.執行中的東西，慣例放 ~/.aos/（程式不寫死這個路徑）：
+        最上層kernel的根基：~/.aos/k。路徑要短（.sock的路徑有長度上限）。
+        暫存：~/.aos/scratch/。
+        log跟著各自的根基，沒有共用的log夾。
+        金鑰與每台機器自己的設定也不放$AOS_HOME。
+
+aos安裝程式v0.1.0（把$AOS_HOME變出來；不是呼叫格式上的規範）【擬】：
+    1.aos-install [--link] [&lt;夾&gt;]：從原始碼所在的地方跑，把aos裝成&lt;夾&gt;，佈局照安裝佈局。&lt;夾&gt;沒給是 ~/.local/share/aos。不看env的AOS_HOME。不用sudo。
+        預設是抄一份（像apt）；--link 是每個檔連回原始碼，改了原始碼馬上生效（開發用）。
+    2.&lt;夾&gt;只能是：不存在、空的、或已經是一棵裝好的aos；路徑不能有空白。其他的拒絕，返回碼非0。
+    3.再裝一次就是升級：先在旁邊做好新的一棵，再整棵換掉。做到一半失敗，舊的那棵照舊。
+    4.aos-install --remove [&lt;夾&gt;]：整棵刪掉；不是裝好的aos就拒絕。~/.aos/ 不碰。
+    5.aos-install --info [&lt;夾&gt;]：印那棵樹的 lib/aos-release.json。
+    6.不改使用者的殼設定檔；裝完印出要source的那一行。
+    7.--destdir &lt;D&gt;：實際寫到 &lt;D&gt;&lt;夾&gt;，寫進檔案裡的路徑照&lt;夾&gt;（打包用）。
+    8.哪個檔裝到哪裡，寫在一份對照表裡；沒列的不裝。</pre>
+<p class="src"><code>aos-install</code> 在 repo 裡是 <code>proto9/install</code>，裝好後是 <code>$AOS_HOME/bin/aos-install</code>。抄的那棵旁邊沒有原始碼，所以只能用 <code>--info</code>、<code>--remove</code>，要裝或升級得回 repo 跑。</p>
+
+<h3>用起來長這樣</h3>
+<pre>$ cd ~/repo/aos &amp;&amp; proto9/install                  # 抄一份到 ~/.local/share/aos
+installed: /home/u/.local/share/aos  (copy, commit 0c07a8c73, dirty)
+to use it in this shell:   . /home/u/.local/share/aos/lib/env.sh
+
+$ . ~/.local/share/aos/lib/env.sh                  # 只有這個殼用 proto9
+$ kernel ~/.aos/k &amp;                                # 最上層 kernel（在 proto9 的殼起）
+$ aoscall ~/.aos/k kernel exec $AOS_HOME/src/agent # 回 id：agent
+$ aoscall ~/.aos/k/kernel/procs/agent agent ask 你好
+$ aos-user ls                                      # proto8 的，照樣叫得到
+
+$ git pull &amp;&amp; proto9/install                       # 升級：再裝一次
+$ aos-install --remove                             # 整棵刪；~/.aos 不碰
+$ proto9/install --link /tmp/x/home                # 開發、測試：每個檔連回 repo</pre>
+
+<h2>方案比較</h2>
+<div class="tbl"><table>
+<thead><tr><th>題</th><th>推薦</th><th>次佳</th><th>不採</th></tr></thead>
+<tbody>
+<tr class="rec"><td>安裝程式</td><td>Python 一支＋JSON 對照表</td><td>POSIX sh</td><td><code>make install</code>：沒東西要編，對照表寫在 Makefile 難讀</td></tr>
+<tr class="rec"><td>從哪裝</td><td>repo；條文不綁 git</td><td>—</td><td>現在就做 release、.deb</td></tr>
+<tr class="rec"><td>預設位置</td><td><code>~/.local/share/aos</code></td><td>每次自己給</td><td><code>/usr/lib/aos</code>（要 sudo）、<code>~/.aos/home</code>（跟執行中的混）</td></tr>
+<tr class="rec"><td>AOS_HOME、PATH</td><td><code>lib/env.sh</code>，source 一行</td><td>印兩行 export</td><td>改 rc；連進 <code>~/.local/bin</code>（<code>AOS_HOME</code> 還是要設）</td></tr>
+<tr class="rec"><td>抄或連</td><td>預設抄，<code>--link</code> 開發用</td><td>預設連</td><td>只有一種</td></tr>
+<tr class="rec"><td>升級、移除</td><td>整棵換、整棵刪</td><td>—</td><td>逐檔清單；多版本並存＋<code>current</code> 連結</td></tr>
+<tr class="rec"><td>版本</td><td><code>lib/aos-release.json</code></td><td>頂層 <code>VERSION</code></td><td>不記</td></tr>
+<tr class="rec"><td>aos-directive</td><td>先從 proto8 抄</td><td>Python 重寫</td><td>靠 PATH</td></tr>
+<tr class="rec"><td>執行中的</td><td><code>~/.aos/k</code>、<code>~/.aos/scratch/</code>，log 跟根基</td><td>—</td><td>照 XDG 拆兩處</td></tr>
+<tr class="rec"><td>proto9/home</td><td>退場，改叫安裝程式</td><td>當 <code>--link</code> 固定目標</td><td>不動</td></tr>
+<tr class="rec"><td>並存</td><td>一個殼一套</td><td>—</td><td>現在換 rc；換變數名（違反第 108 段）</td></tr>
+</tbody></table></div>
+
+<h2>拍板題（5 題）</h2>
+<p>在終端跟 eca-aos 說「安裝 第 1 題 甲」這樣就好，可以一次說好幾題。沒意見的題可以說「照推薦」。</p>
+
+<article class="card" id="q1">
+<h3><span class="qid">第 1 題</span>沒給夾時，裝到哪裡</h3>
+<div class="tbl"><table>
+<thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
+<tbody>
+<tr class="rec"><td>甲<span class="tag">推薦</span></td><td><code>~/.local/share/aos</code></td><td>不用 sudo；跟 <code>~/.aos/</code>（執行中的）分開</td><td>不是 apt 真正的位置</td></tr>
+<tr><td>乙</td><td>沒有預設，每次自己給夾</td><td>不會裝錯地方</td><td>每次多打一段</td></tr>
+<tr><td>丙</td><td><code>/usr/lib/aos</code></td><td>就是 apt 會裝的位置</td><td>要 sudo，原型每次升級都要</td></tr>
+</tbody></table></div>
+<p class="why"><b>為什麼推薦甲：</b>現在就能用。丙等做 .deb 時再說，那時用 <code>--destdir</code> 照樣做得到。</p>
+</article>
+
+<article class="card" id="q2">
+<h3><span class="qid">第 2 題</span>預設抄一份，還是連回 repo</h3>
+<div class="tbl"><table>
+<thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
+<tbody>
+<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>預設抄（像 apt），開發與測試加 <code>--link</code></td><td>「裝」的意思從現在到 .deb 都一樣；裝好的那棵不會跟著 repo 亂變</td><td>你自己天天改的那棵要記得用 <code>--link</code> 裝一次</td></tr>
+<tr><td>乙</td><td>原型階段預設連，要抄加 <code>--copy</code></td><td>少打一個旗標</td><td>「裝好的」那棵跟著 repo 換分支而變；給 agent 長期用時要記得加 <code>--copy</code></td></tr>
+</tbody></table></div>
+<p class="why"><b>為什麼推薦甲：</b>兩種都會做，只差預設。預設照 apt，出錯的機會比較少。</p>
+</article>
+
+<article class="card" id="q3">
+<h3><span class="qid">第 3 題</span><code>proto9/home</code> 怎麼辦</h3>
+<div class="tbl"><table>
+<thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
+<tbody>
+<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>退場：拿掉 <code>bin</code>、<code>iface</code> 兩條連結，README 改成「用 <code>proto9/install --link &lt;夾&gt;</code>」；<code>tests/aos-home.sh</code> 改叫安裝程式</td><td>假的 home 只剩一種做法，測試量的就是真的佈局</td><td>舊測試要的 12-06 程式要另外補連，直到它們退場</td></tr>
+<tr><td>乙</td><td>留著，當 <code>--link</code> 的固定目標（內容不進 git）</td><td>repo 裡有固定路徑可用</td><td>安裝樹又回到原始碼裡；<code>.gitignore</code> 要補</td></tr>
+<tr><td>丙</td><td>都不動</td><td>不用改</td><td>兩套手做的 home 繼續缺 <code>lib/ src/ tool/ doc/</code></td></tr>
+</tbody></table></div>
+<p class="why"><b>為什麼推薦甲：</b>現在的 <code>bin -&gt; ../py</code> 把 <code>*_lib.py</code>、<code>tests/</code>、12-06 舊程式都算進 bin，跟佈局對不上。</p>
+</article>
+
+<article class="card" id="q4">
+<h3><span class="qid">第 4 題</span>過渡期怎麼跟 proto8 並存</h3>
+<div class="tbl"><table>
+<thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
+<tbody>
+<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>一個殼一套：rc 照舊 proto8，要用 proto9 的殼 source <code>lib/env.sh</code></td><td>proto8 一行都不用改；<code>aos-user</code> 照用</td><td>那個殼裡不操作 proto8 的樹、不開 Claude 工作；子殼要再 source 一次；kernel 要在那個殼起</td></tr>
+<tr><td>乙</td><td>現在就把 rc 換成 proto9</td><td>只有一套，不會搞混</td><td>要先改 proto8 的 env.sh（沒看到 <code>install.py</code> 就拒絕）、<code>AGENTS.md</code>、proto8 定義裡指 <code>AOS_HOME</code> 的地方</td></tr>
+</tbody></table></div>
+<p class="why"><b>為什麼推薦甲：</b>第 114 段說過渡期 proto8 的 <code>aos-user</code> 照用。proto8 退場那天，rc 那段換成一行 <code>. ~/.local/share/aos/lib/env.sh</code> 就好。</p>
+</article>
+
+<article class="card" id="q5">
+<h3><span class="qid">第 5 題</span><code>aos-directive</code> 怎麼來</h3>
+<p><code>schema-check</code> 處理 <code>$ref</code>、<code>$env</code> 要靠它。它現在是 proto8 編出來的 C++ 執行檔，proto9 裡沒有。</p>
+<div class="tbl"><table>
+<thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
+<tbody>
+<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>先從 <code>proto8/bin/</code> 抄一份進 <code>bin/</code>，重寫另外排</td><td>不卡安裝；它是靜態執行檔，抄了就能跑</td><td>還靠 proto8 先編好；沒編過時印警告、照裝</td></tr>
+<tr><td>乙</td><td>這次就用 Python 在 proto9 重寫</td><td>安裝完全不靠 proto8</td><td>要先把 <code>$ref</code>、<code>$env</code> 的行為從 C++ 讀清楚，是另一件工作</td></tr>
+</tbody></table></div>
+<p class="why"><b>為什麼推薦甲：</b>要取代 proto8，乙遲早要做，只是不必卡住安裝。</p>
+</article>
+
+<h2>細節（需要時再展開）</h2>
+
+<details>
+<summary>不問，AI 取的（做了會報）</summary>
+<ul>
+<li>名字：<code>proto9/install</code>、<code>proto9/install.json</code>，裝好後叫 <code>aos-install</code>。旗標 <code>--link</code>、<code>--remove</code>、<code>--info</code>、<code>--destdir</code>。</li>
+<li>記號兼版本檔 <code>lib/aos-release.json</code>，鍵名 <code>from</code>、<code>commit</code>、<code>dirty</code>、<code>mode</code>、<code>time</code>、<code>spec</code>。放 <code>lib/</code> 不放頂層，因為頂層只有那六個夾。<code>spec</code> 的版號由人寫在對照表裡。</li>
+<li>程式放 <code>lib/</code>，<code>bin/</code> 用相對連結。kernel 放 <code>bin/</code>。佈局 v0.1.0 舉的 <code>src/kernel</code> 這版先沒有，因為現在的 kernel 是指令（<code>kernel K</code>），不是能被 <code>kernel exec</code> 起的原始碼夾。</li>
+<li>抄的那棵在裝的時候就編好 <code>.pyc</code>。實驗看到 Python 會在 <code>lib/</code> 寫 <code>.pyc</code>，那就違反了「aos 的程式不往裡寫」。</li>
+<li><code>tool_lib.py</code> 照裝；<code>iface/tool</code> 第 18 行改成先找 <code>../lib</code>、再找 <code>../py</code>。實驗看到抄的那棵跑 <code>iface/tool</code> 會 <code>ModuleNotFoundError</code>。</li>
+<li>夾的路徑有空白就拒絕，因為 <code>env -S ${AOS_HOME}/bin/schema-check</code> 會在空白處切開。</li>
+<li><code>aos-user</code> 等 proto9 的人腦 B 做好才放進 <code>bin/</code>。不然在 proto9 的殼裡，它會蓋掉 proto8 那支（使用者專區草稿把它定成同名）。</li>
+<li>金鑰與每台機器自己的設定不放 <code>$AOS_HOME</code>。</li>
+<li><code>lib/env.sh</code> 裡是裝的時候寫進去的絕對路徑；不清別的 <code>AOS_*</code>；source 兩次 PATH 不重複。</li>
+<li>升級用兩次換名，不上鎖，不留舊的那棵，不做回滾。有 kernel 正從那棵在跑也不擋。</li>
+<li><code>~/.aos/k</code>、<code>~/.aos/scratch/</code> 不由安裝程式建，誰用誰建。</li>
+<li>出廠原始碼夾在 repo 放 <code>proto9/dist/src/agent/</code>。<code>tool/</code> 先是空夾。<code>doc/</code> 先放 spec 五份與 UA 條文。不檢查相依，只要有 <code>python3</code>。</li>
+</ul>
+</details>
+
+<details>
+<summary>在暫存夾手鋪一棵試的結果</summary>
+<p>照對照表手鋪一棵抄的。每個指令都用 <code>env -i</code> 只帶 <code>HOME</code>、<code>PATH=/usr/bin:/bin</code>、<code>AOS_HOME=&lt;那棵&gt;</code> 跑，不帶殼裡 proto8 的 env。</p>
+<div class="tbl"><table>
+<thead><tr><th>做了什麼</th><th>結果</th></tr></thead>
+<tbody>
+<tr><td><code>bin/layout-check &lt;那棵&gt;/src/agent</code></td><td class="yes">ok、0</td></tr>
+<tr><td><code>src/agent/.exec agent ask hello</code>（測試用的假 llm）</td><td class="yes">echo: hello、0</td></tr>
+<tr><td><code>bin/kernel &lt;暫存&gt;/k &amp;</code>，再 <code>kernel exec &lt;那棵&gt;/src/agent</code></td><td class="yes">回 id <code>agent</code>、0</td></tr>
+<tr><td><code>aoscall &lt;暫存&gt;/k/kernel/procs/agent agent ask hi</code></td><td class="yes">echo: hi、0</td></tr>
+<tr><td>看那隻 agent 的 environ</td><td class="yes"><code>AOS_HOME</code>、<code>AOS_PROC_SELF</code>、<code>AOS_KERNEL</code> 都對</td></tr>
+<tr><td>介面檔（第一行 <code>env -S ${AOS_HOME}/bin/schema-check</code>）</td><td>有 <code>AOS_HOME</code>：0；沒有：127</td></tr>
+<tr><td><code>bin/iface-check &lt;那棵&gt;/iface/tool &lt;工具&gt;</code></td><td class="no">ModuleNotFoundError: tool_lib</td></tr>
+<tr><td>那行改找 <code>../lib</code>、抄 <code>tool_lib.py</code></td><td class="yes">0</td></tr>
+<tr><td>跑完看 <code>lib/</code></td><td class="no">多了 <code>__pycache__/</code></td></tr>
+</tbody></table></div>
+<p>沒做的：<code>--link</code>（等於 <code>tests/aos-home.sh</code> 每天在用的）、升級時的換名、<code>--destdir</code>。收尾時 kernel 和 agent 都停了，沒有留下行程。</p>
+</details>
+
+<details>
+<summary>對照表：現在的原型裝進哪裡</summary>
+<div class="tbl"><table>
+<thead><tr><th>佈局</th><th>內容</th><th>來自</th></tr></thead>
+<tbody>
+<tr><td><code>bin/</code></td><td><code>schema-check</code>、<code>iface-check</code>、<code>iface-ls</code>、<code>iface-test</code>、<code>kernel</code>、<code>aoscall</code>、<code>layout-check</code>、<code>aos-install</code>：都連到 <code>../lib/</code></td><td>見 lib</td></tr>
+<tr><td><code>bin/</code></td><td><code>aos-directive</code>（抄的執行檔）</td><td><code>proto8/bin/</code></td></tr>
+<tr><td><code>lib/</code></td><td>四支檢查器、<code>iface_lib.py</code>、<code>tool_lib.py</code></td><td><code>proto9/py/</code></td></tr>
+<tr><td><code>lib/</code></td><td><code>kernel</code>、<code>aoscall</code>、<code>layout-check</code>、<code>agent-src</code>、<code>agent.py</code>、<code>aoslib.py</code>、<code>kernlib.py</code>、<code>builtin/</code>、<code>llm/litellm</code></td><td><code>experiments/agent-1207/</code></td></tr>
+<tr><td><code>lib/</code></td><td><code>aos-install</code>、<code>install.json</code>；裝時生的 <code>aos-release.json</code>、<code>env.sh</code>、<code>.pyc</code></td><td>安裝程式</td></tr>
+<tr><td><code>src/agent/</code></td><td><code>.exec -&gt; ../../lib/agent-src</code>、<code>agent/system.md</code>、<code>agent/llm</code></td><td>新的 <code>proto9/dist/src/agent/</code></td></tr>
+<tr><td><code>tool/</code></td><td>空夾</td><td>—</td></tr>
+<tr><td><code>iface/</code></td><td><code>tool</code>、<code>tools</code></td><td><code>proto9/iface/</code></td></tr>
+<tr><td><code>doc/</code></td><td>spec 五份、UA 條文</td><td><code>proto9/spec/</code>、<code>user-advice/</code></td></tr>
+</tbody></table></div>
+<p><b>不裝</b>：12-06 舊程式（<code>aos-kernel</code>、<code>agent</code>、<code>agent-client</code>、<code>aos-call</code>、<code>tool-call</code>、<code>tool-ls</code>、<code>fake-llm</code>…，新舊名字會撞）、測試和夾具（<code>tests/</code>、<code>alice/</code>、<code>tools-cases</code>、<code>run.sh</code>、<code>defs/</code>、測試工具）、README、網頁、還沒做好的 <code>aos-user</code>。別的草稿做出來的東西（<code>src/llm</code>、<code>src/user</code>、<code>tool/agent/compact</code>、<code>iface/{proc,kernel,agent,eca,tooldef,root}</code>、<code>bin/iface-who</code>）各加一列。原型搬家時只改對照表。</p>
+</details>
+
+<details>
+<summary>跟今天別的草稿對過</summary>
+<ul>
+<li><b>使用者專區</b>：<code>bin/aos-user</code> 見上（等 B 做好才放）。B 用最上層 kernel 起成 id <code>user</code>，就在 <code>~/.aos/k/kernel/procs/user</code>，<code>AOS_USER</code> 指它。B 不放 proto8 的 <code>~/.aos/user</code>，兩邊一致。</li>
+<li><b>複合領域盟約</b>：<code>AOS_HOME</code> 照往下傳，跟佈局第 1 條一致，實驗也看到了。</li>
+<li><b>log 規範</b>：log 跟著各根基，<code>tool/&lt;包&gt;/&lt;工具&gt;/</code> 不該有 log，跟第 6、7 條一致。</li>
+<li><b>llm kernel</b>：<code>src/llm</code> 放得下；金鑰不在 <code>$AOS_HOME</code>（第 7 條最後一句）。</li>
+<li><b>用量與 compact、檢查時呼叫、比佈局常用詞</b>：往 <code>tool/</code>、<code>iface/</code>、<code>bin/</code> 加的東西，做出來時各加一列。<code>.aosm</code> 裡 <code>$AOS_HOME/</code> 開頭的路徑用 env 換，抄或連都一樣。</li>
+<li><b>搬移調查</b>：「根 kernel＝<code>$AOS_HOME/kernel &lt;K&gt; &amp;</code>」改成 <code>$AOS_HOME/bin/kernel ~/.aos/k &amp;</code>。</li>
+</ul>
+</details>
+
+<details>
+<summary>原型要改哪裡（只估、沒動）</summary>
+<div class="tbl"><table>
+<thead><tr><th>檔</th><th>動什麼</th><th>約幾行</th></tr></thead>
+<tbody>
+<tr><td><code>proto9/install</code>（新）</td><td>讀對照表、檢查目標夾、在 <code>&lt;夾&gt;.new</code> 鋪樹（抄或連）、抄 <code>aos-directive</code>、編 <code>.pyc</code>、寫 <code>aos-release.json</code> 與 <code>env.sh</code>、換名、<code>--remove</code>／<code>--info</code>／<code>--destdir</code></td><td>180</td></tr>
+<tr><td><code>proto9/install.json</code>（新）</td><td>對照表、<code>spec</code> 版號</td><td>50</td></tr>
+<tr><td><code>proto9/dist/src/agent/</code>（新）</td><td><code>.exec</code> 連結、<code>system.md</code>、<code>llm</code></td><td>3 個小檔</td></tr>
+<tr><td><code>proto9/iface/tool</code></td><td>先找 <code>../lib</code> 再找 <code>../py</code></td><td>1</td></tr>
+<tr><td><code>proto9/py/tests/install.sh</code>（新）</td><td>約 20 項：抄與連各裝一次、指令都跑得起來、介面檔回 0、<code>kernel exec $AOS_HOME/src/agent</code>、再裝一次換新、指到假 proto8 夾會拒絕、含空白會拒絕、抄的那棵跑完 <code>lib/</code> 沒有新檔、<code>--remove</code>、<code>--destdir</code></td><td>95</td></tr>
+<tr><td><code>proto9/py/tests/aos-home.sh</code></td><td>改叫 <code>proto9/install --link</code>，再補連舊測試要的 12-06 程式</td><td>約 10</td></tr>
+</tbody></table></div>
+</details>
+
+<details>
+<summary>證據不足</summary>
+<ul>
+<li>只手鋪過抄的那種，安裝程式本身還沒寫，升級時的換名、<code>--destdir</code> 都沒跑過。</li>
+<li>最上層 kernel 誰起、人的殼裡要不要設 <code>AOS_KERNEL=~/.aos/k</code>，是「怎麼開機」的題目，這頁只定了位置的慣例。</li>
+<li><code>src/agent</code> 的預設 llm 先寫 <code>lib/llm/litellm</code>，因為原型只有這一支是真的。它寫死本機 proxy，當出廠預設合不合適，要等 llm kernel 草稿定。</li>
+<li>業界那份全憑記憶，沒有上網查。只拿了大方向：安裝樹與執行資料分開、source 一個 env 檔、整棵換、<code>DESTDIR</code>。</li>
+</ul>
+</details>
+
+<details>
+<summary>來源與原話</summary>
+<ul class="src">
+<li>第 112 段：「…然後這題：我預期是$AOS_HOME就是一個有bin, lib, tool, src等等的東西，想想看，就是我們sudo apt安裝之後會長啥樣的」</li>
+<li>第 113 段：「甲」（bin／lib／src／tool／iface／doc，執行中的不放 $AOS_HOME，例如 ~/.aos/）</li>
+<li>第 108 段：「不用避開proto8。我們就是要來取代proto8的」；12-06：「E.我們這套是用來徹底替代proto8的，所以可以用AOS_HOME。」</li>
+<li>第 124 段：「…但剩下的都得做。」；第 129 段：「剩下的就一次全派出去吧」</li>
+<li>現行條文：<code>proto9/user-advice/20261207-aos呼叫格式.md</code>「aos安裝佈局（$AOS_HOME）v0.1.0」；介面檔第一行見 <code>proto9/spec/iface.md</code> 第 7 節。</li>
+<li>proto8：<code>proto8/install.py</code>、<code>proto8/env.sh</code>；proto9：<code>proto9/home/</code>、<code>proto9/py/tests/aos-home.sh</code>。</li>
+<li>調查全文：<code>proto8/thinking/2026-12/07/安裝調查-1207/</code>（README、01 蒐集三份、02 匯總、03 fable 方案、04 細化）。</li>
+</ul>
+</details>
+
+<footer>
+<p>aos・proto9 規範草擬 12-07・安裝。全部是推薦與【擬】。<a href="index.html">回草擬一覽</a></p>
+</footer>
+</main>
+</body>
+</html>
