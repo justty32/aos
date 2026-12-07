@@ -4,7 +4,7 @@
 
 使用者 12-07 compact 後「我們直接來討論agent介面」。**這份記原話與當場定的**；AI 擬的稿標明是 AI 擬的。
 
-## 定了的（整理到第 52 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
+## 定了的（整理到第 53 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
 
 ```
 aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
@@ -89,6 +89,7 @@ aos agent規範v0.1.4・執行中的本體：
 aos agent規範v0.1.5・執行中的本體：
     hook：某件事發生時，去呼叫一個東西。照呼叫格式呼叫，事件內容JSON走stdin。
         事件內容JSON裡一定有 "agent": 這隻的根基（絕對路徑），hook 要回頭找它（say、status…）就用這個。工具被叫時不帶。
+        叫hook時env多一個 AOS_HOOK_EVENT=這次的事件名（內建事件與emit發的都帶），一支hook掛在好幾個事件上也分得出來。
         事件：一個id，只有英文、數字、底線、-，沒有空白；必須明確指定，沒有預設。
             現有：received（一句話收下）、done（一輪做完；事件JSON多帶 "tools": 這一輪叫了幾次工具）、tool（叫完一支工具）、llm_failed（問模型沒問成）、status（狀態變了）、
                   before_received（收話之前）、before_tool（叫工具之前）、before_llm（問模型之前）。之後要加再加。
@@ -194,6 +195,7 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描
 | 記路徑的指令（原型的洞） | 選乙：`llm set`、`tools add`、`hook add`、kernel `exec`／`add` 只收絕對路徑；是 unix 路徑卻相對時返回碼非 0、英文說明 | 第 50 段選乙 |
 | 警告不進 stderr（原型的洞） | 選甲：agent、kernel 的指令成功時不往 stderr 印，警告寫進 status 第二行之後，失敗才印原因 | 第 51 段選甲 |
 | hook 順序＋done 帶 tools（原型的洞） | 甲乙都要：done 事件 JSON 帶 `"tools"`，goal 只掛一個 done hook（`goal remind --tools K`），拿掉 `goal progress`；同一隻 agent 的 notify hook 排成一列照事件順序一個跑完才下一個，agent 本身不等。notify 也吃 `-t`／預設 60 秒、同事件照 ls 順序、`--tools` 旗標是 AI 取的 | 第 52 段 |
+| hook 知道是哪個事件（原型的洞） | 選甲：叫 hook 時 env 多 `AOS_HOOK_EVENT=<事件名>`，內建與 emit 都帶 | 第 53 段選甲 |
 | goal 次數 | 連續沒進展的上限預設 10 改 3，可用 argv 調（旗標 `-n`／`--nudges N` AI 取的）；他說「或許」，先照寫 | 第 30 段 |
 
 AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。
@@ -518,3 +520,9 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 （eca-aos 問原型的洞：goal 的 progress、remind 兩個 notify hook 誰先跑完不保證——甲〔推薦〕done 事件帶 "tools"、goal 只掛一個 done hook，拿掉 tool 上的 hook 與 goal progress；乙規範改成同一隻 agent 的 notify hook 照事件順序一個跑完才下一個。他回：）
 
 > 甲乙都要。也就是hook那邊要有順序
+
+### 第 53 段
+
+（eca-aos 問原型的洞：emit 的內容原樣交出、沒有事件名，掛在好幾個事件上的 hook 分不出是哪一個——甲〔推薦〕叫 hook 時 env 多 `AOS_HOOK_EVENT=<事件名>`，內建與 emit 都帶；乙不帶，一事件一支。他回：）
+
+> 甲
