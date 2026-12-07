@@ -1,4 +1,4 @@
-# agent.py: the running agent of the agent-1207 prototype (agent spec, running body v0.1.0-v0.1.7, on top of proc v0.1.0) -- one process serving BODY/.sock (all argv) and BODY/agent/.sock (argv after "agent"), writing BODY/state (the proc's: running|stopping) and BODY/agent/status (the agent's: idle|busy|paused|stopping); BODY = AOS_PROC_SELF from kernel exec; also loads an agent source folder (source v0.1.3) and runs in-process for a one-shot `S agent ask`.
+# agent.py: the running agent of the agent-1207 prototype (agent spec, running body v0.1.0-v0.1.7, on top of proc v0.1.0) -- one process serving BODY/.sock (all argv) and BODY/agent/.sock (argv after "agent"), writing BODY/state (the proc's: running|stopping), BODY/agent/status (the agent's: idle|busy|paused|stopping) and its own log BODY/log; BODY = AOS_PROC_SELF from kernel exec; also loads an agent source folder (source v0.1.3) and runs in-process for a one-shot `S agent ask`.
 import collections, copy, json, os, re, signal, sys, threading, time
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
@@ -14,24 +14,25 @@ SELF_ENV = 'AOS_AGENT_SELF'   # v0.1.4: put in the env of the tools it calls = t
 PROC_ENV = 'AOS_PROC_SELF'    # kernel v0.1.0: kernel exec runs the target with no argv and this = the proc's root (absolute)
 HOOK_ENV = 'AOS_HOOK_EVENT'   # v0.1.5: put in the env of a hook = the event's name (built-in and emitted alike)
 MAX_WARNINGS = 10      # status keeps the last 10 distinct warnings (lines after the first)
-LLM_TIMEOUT, TOOL_TIMEOUT, HOOK_TIMEOUT = 300, 300, 60
+LLM_TIMEOUT, TOOL_TIMEOUT, HOOK_TIMEOUT = 300, 300, 60    # llm / tool: ours (no spec); hook: source v0.1.3, v0.1.5
+LOG = {'on': False}     # a running agent logs into BODY/log (its own file); a one-shot or read-only S command logs nowhere
 ASK_TIMEOUT = 600      # v0.1.0 ask -t default
 GOAL_NUDGES = 3        # v0.1.7 goal set -n default
 TIMED_OUT = 124        # our exit code for an ask that timed out (as timeout(1))
 
 
 def log(msg):
-    """The process log (a kernel-started agent: K/logs/<id>.log). Never the output of a call: warnings go into status (v0.1.1)."""
-    sys.stderr.write(f'agent[{os.getpid()}] {msg}\n')
-    sys.stderr.flush()
+    """The process log: a running agent writes its own, BODY/log (the kernel keeps none of a target's output, user-advice
+    12-07); a one-shot has no body, so nothing. Never the output of a call: warnings go into status (v0.1.1)."""
+    if LOG['on']:
+        sys.stderr.write(f'agent[{os.getpid()}] {msg}\n')
+        sys.stderr.flush()
 
 
 def not_absolute(what, path):
-    """v0.1.3 llm set, v0.1.4 tools add, v0.1.5 hook add (and kernel exec/add): only absolute paths. -> the English stdout, or None."""
-    if path.startswith('/'):
-        return None
-    return (f'{what}: "{path}" is a relative path; only absolute paths are taken here (a relative one would be read from '
-            f'the cwd of whoever runs this, not yours). Give an absolute path instead, e.g. $(realpath {path})')
+    """v0.1.3 llm set, v0.1.4 tools add, v0.1.5 hook add (as kernel exec/add): only absolute paths; one with "://" is not a
+    unix path (user-advice 12-07), and what the agent calls is a root, a unix path. -> (exit code, English stdout) or None."""
+    return L.path_check(what, path, 'the agent calls roots, which are unix paths (give an absolute one)')
 
 
 def check_event(ev):
@@ -74,7 +75,7 @@ def ask_timeout_text(t, mid, where, root):
         return (head + f'The message (id {mid}) was taken in, but its round stopped without an answer '
                 f'({where[len("stalled:"):] or "the model call failed or was blocked"}). It stays in the history and goes to '
                 f'the model again with the next message said to the agent, and gets that answer. Use "{root} agent listen '
-                f'{mid}" to get it later.')
+                f'{mid}" to get it later, or "{root} agent ctl cancel" before then to drop it.')
     if where in ('queue', 'next'):
         at = ('it was still waiting in the queue (--queue) for the current round to finish' if where == 'queue'
               else 'it was waiting for the agent\'s next call to the model')
@@ -93,7 +94,8 @@ def ask_stalled_text(reason, mid, root):
     return (f'{reason}\nThe round that took in this message (id {mid}) stopped without an answer: {why}. The message is not lost: '
             f'it stays in the history and goes to the model again with the next message said to the agent, which answers it '
             f'too (one answer for all of them). Use "{root} agent listen {mid}" to get that answer later (listen keeps waiting), '
-            'or ask with -k (--keep-waiting) to wait for it instead of failing at once.')
+            f'or ask with -k (--keep-waiting) to wait for it instead of failing at once. To drop it instead, "{root} agent ctl '
+            'cancel" before the next message (it drops every message waiting from that round).')
 
 
 # ---------- the source folder (source v0.1.3) ----------
@@ -295,7 +297,7 @@ class Agent:
             lines = [s]
             if self.stalled:
                 lines.append(f'waiting: {" ".join(self.stalled["ids"])} (their round stopped: {self.stalled["reason"]}; '
-                             'they go to the model with the next message)')
+                             'they go to the model with the next message; agent ctl cancel drops them)')
             lines += ['warning: ' + w for w in self.warnings]
             text = ''.join(x.replace('\n', ' ') + '\n' for x in lines)
             if text == self.state_text:
@@ -646,6 +648,16 @@ class Agent:
             self.cv.notify_all()
         self.update_state()
 
+    def drop_stalled(self):
+        """cancel while the sentences of a stopped round wait for the next one (with self.cv held): as a cancelled round,
+        what that round put in the history goes (those sentences too), their listen (and ask -k) get "error: cancelled"."""
+        st, self.stalled = self.stalled, None
+        ids = {id(e) for e in st['added']}
+        self.history[:] = [e for e in self.history if id(e) not in ids]
+        for i in st['ids']:
+            self.answers[i] = (1, 'cancelled')
+            self.stall_notes.pop(i, None)
+
     def kill_children(self):
         for p in list(self.children):
             L.killpg(p)
@@ -658,9 +670,12 @@ class Agent:
             elif what == 'resume':
                 self.paused = False
             elif what == 'cancel':
-                if self.round is None:
-                    return 1, 'nothing to cancel: the agent is not in a round'
-                self.round['cancel'].set()
+                if self.round is not None:
+                    self.round['cancel'].set()
+                elif self.stalled:      # user-advice 12-07 (4th round): the round already stopped; cancel drops what waits from it
+                    self.drop_stalled()
+                else:
+                    return 1, 'nothing to cancel: the agent is not in a round, and no stopped round has messages waiting'
             self.cv.notify_all()
         self.update_state()
         if what != 'pause':
@@ -834,7 +849,7 @@ class Agent:
             if rest[0] == 'set' and len(rest) >= 2:   # everything after the path is kept as the llm's own argv (not parsed here)
                 bad = not_absolute('agent llm set', rest[1])
                 if bad:
-                    return reply(out, 2, bad)
+                    return reply(out, *bad)
                 path = os.path.normpath(rest[1])
                 if not L.resolve(path, []):
                     return reply(out, 1, f'cannot call {path}')
@@ -964,7 +979,7 @@ class Agent:
             a = p.parse_args(rest)
             bad = not_absolute('agent tools add', a.target)
             if bad:
-                return reply(out, 2, bad)
+                return reply(out, *bad)
             if a.desc == '-':      # our own: a description with spaces cannot ride in argv over .sock (call format 7)
                 a.desc = stdin.read().decode('utf-8', 'replace').strip()
             path = os.path.normpath(a.target)
@@ -1027,7 +1042,7 @@ class Agent:
                 return reply(out, 1, f'only before_ events can take a blockable hook, not "{ev}"')
             bad = not_absolute(f'agent hook {ev} add', a.target)
             if bad:
-                return reply(out, 2, bad)
+                return reply(out, *bad)
             path = os.path.normpath(a.target)
             if not L.resolve(path, []):
                 return reply(out, 1, f'cannot call {path}')
@@ -1104,10 +1119,12 @@ class Agent:
 def run(S, body):
     """`S/.exec` with no argv and AOS_PROC_SELF=BODY (kernel v0.1.0): become a running agent with S's defaults, serving
     BODY/.sock (all argv) and BODY/agent/.sock (argv after "agent", so BODY/agent is a root too: rule 4 looks down only),
-    writing BODY/state (the proc's) and BODY/agent/status (the agent's), until ctl stop or SIGTERM."""
+    writing BODY/state (the proc's), BODY/agent/status (the agent's) and its own log BODY/log, until ctl stop or SIGTERM."""
     body = os.path.abspath(body)
     ad = os.path.join(body, 'agent')
     os.makedirs(ad, exist_ok=True)
+    L.open_log(os.path.join(body, 'log'))      # its own log (the kernel keeps none of its output; user-advice 12-07)
+    LOG['on'] = True
     write_file(os.path.join(body, 'state'), 'running\n')
     for d, a_, b_ in ((body, 'status', 'state'), (ad, 'state', 'status')):   # proc: status = state; agent: state = status
         if not os.path.lexists(os.path.join(d, a_)):

@@ -1,4 +1,4 @@
-# aoslib.py: shared pieces of the agent-1207 prototype -- call format v0.0.8 (rule 4 lookup: down only, shallow first or "deep" from .aosm; self-exec, .sock, .in/.out FIFOs, a plain file prints itself), a tiny unix-socket server (no exit code goes back: a failure is "error: " on stdout line 1), an argparse that raises, the find-a-file rule, role-JSON reading, a small JSON Schema subset, tooldef reading.
+# aoslib.py: shared pieces of the agent-1207 prototype -- call format v0.0.8 (rule 4 lookup: down only, shallow first or "deep" from .aosm; self-exec, .sock, .in/.out FIFOs, a plain file prints itself), a tiny unix-socket server (no exit code goes back: a failure is "error: " on stdout line 1), an argparse that raises, the absolute-unix-path check, a daemon's own log file, the find-a-file rule, role-JSON reading, a small JSON Schema subset, tooldef reading.
 import argparse, json, os, re, select, signal, socket, stat, subprocess, sys, threading, time
 
 ERR = 'error: '      # agent v0.1.0 #5 / kernel: a failed command's stdout starts with this (no exit code over .sock)
@@ -29,6 +29,26 @@ def err_text(text):
 def failed(rc, text):
     """A call failed: exit code non-0 (self-exec) or stdout line 1 "error: " (.sock, where no code comes back)."""
     return rc != 0 or text.startswith(ERR)
+
+
+def path_check(what, t, not_unix):
+    """Commands that take absolute paths only (kernel exec/add, llm set, tools add, hook add). user-advice 12-07 (4th round):
+    one with "://" in it is not a unix path; starting with "/" is absolute; anything else (./x, ../x, x) is relative.
+    not_unix: the English for the first case. -> (exit code, English stdout) or None."""
+    if '://' in t:
+        return 1, f'{what}: "{t}" is not a unix path (it has "://"); {not_unix}'
+    if not t.startswith('/'):
+        return 2, (f'{what}: "{t}" is a relative path; only absolute paths are taken here (a relative one would be read '
+                   f'from the cwd of whoever runs this, not yours). Give an absolute path instead, e.g. $(realpath {t})')
+    return None
+
+
+def open_log(path):
+    """A daemon's own log goes into its own file (user-advice 12-07, 4th round: a kernel does not keep its targets' output,
+    and a process log is not "a command printing to stderr"): fd 2 and sys.stderr both go to path (appended)."""
+    f = open(path, 'a', buffering=1)
+    os.dup2(f.fileno(), 2)
+    sys.stderr = f
 
 
 # ---------- call format v0.0.8 ----------

@@ -113,6 +113,7 @@ cat > "$W/envproc" <<EOF
 # envproc: a bare proc for kernel exec: records its argv count and AOS_PROC_SELF, writes state there, then sleeps
 echo "argc=\$# self=\${AOS_PROC_SELF:-none} cwd=\$(pwd)" > "$W/envproc.out"
 echo idle > "\$AOS_PROC_SELF/state"
+echo envproc-said-this-on-stdout; echo envproc-said-this-on-stderr >&2
 exec sleep 120
 EOF
 cat > "$W/fakeoai.py" <<'EOF'
@@ -237,14 +238,20 @@ c "2.1 the agent runs with AOS_PROC_SELF = K/bodies/<id> (pid $APID)" [ -n "$API
 c "2.1 ... run with no argv (cmdline: the interpreter, then S/.exec, nothing more)" [ "$(tr '\0' '\n' < /proc/$APID/cmdline | tail -n +2 | tr '\n' ' ')" = "$S/.exec " ]
 c "2.1 ... X/kernel/procs/<id> links to that body (v0.1.2)" [ "$(readlink "$P")" = "$K/bodies/$ID" ]
 c "2.1 ... the agent opened .sock and wrote the proc's state there (running) and its own status (agent/status: idle)" [ -S "$K/bodies/$ID/.sock" -a "$(first "$K/bodies/$ID/state")" = running -a "$(first "$K/bodies/$ID/agent/status")" = idle ]
+c "2.1 ... and writes its own log, BODY/log (the kernel keeps none of its output)" grep -q "^agent\[$APID\] up: $K/bodies/$ID (src $S)\$" "$K/bodies/$ID/log"
 xt "2.1 exec a non-runnable target -> 1" E 'cannot start' "$C" "$K" kernel exec "$W/t"
 x sh -c "cd \"$ME\" && \"$C\" \"$K\" kernel exec defs/alice"
 t "2.1 exec a relative path -> error, English, says use an absolute path" E '"defs/alice" is a relative path; only absolute paths are taken.*\$\(realpath defs/alice\)'
 xt "2.1 exec a URL-like target -> 1 (not a unix path; this kernel takes paths only)" E 'not a unix path' "$C" "$K" kernel exec 'http://x/y'
+xt "2.1 ... any target with '://' is not a unix path (user-advice 12-07), not only scheme:// at the start: 9p://x" E '^error: kernel exec: "9p://x" is not a unix path \(it has "://"\)' "$C" "$K" kernel exec '9p://x'
+xt "2.1 ... nor /tmp/a://b (it starts with / but has ://)" E '"/tmp/a://b" is not a unix path' "$C" "$K" kernel exec '/tmp/a://b'
+xt "2.5 ... add the same: x://y is not a unix path" E '^error: kernel add: "x://y" is not a unix path' "$C" "$K" kernel add 'x://y'
 x "$C" "$K" kernel exec "$W/envproc"; EID=$(printf '%s\n' "$OUT" | tail -1)
 t "2.1 exec a bare proc (a shell script)" 0 '^envproc$'
 c "2.1 ... it got no argv, AOS_PROC_SELF = K/bodies/envproc (absolute), cwd there" waitfor '[ "$(cat "$W/envproc.out" 2>/dev/null)" = "argc=0 self=$K/bodies/envproc cwd=$K/bodies/envproc" ]'
 c "2.1 ... and wrote its state there" [ "$(first "$K/kernel/procs/$EID/state")" = idle ]
+c "2.1 ... what it printed (stdout and stderr) is kept nowhere: the kernel does not collect a target's output (user-advice 12-07), no K/logs/" bash -c '[ ! -e "$0/logs" ] && ! grep -rqs -D skip envproc-said-this "$0" "$1"' "$K" "$W/kernel.log"
+c "2.1 the kernel writes its own log into its own file K/log; its stderr is empty" bash -c 'grep -q "^kernel\[[0-9]*\] up: $0\$" "$0/log" && [ ! -s "$1" ]' "$K" "$W/kernel.log"
 xt "2.1 ... kill it (through the root K/kernel/kill: the kernel serves K/kernel/kill.sock)" 0 '' "$C" "$K/kernel/kill" "$EID"
 c "2.1 ... gone" waitfor '! "$C" "$K" kernel ls | grep -qx envproc'
 env AOS_AGENT_SELF=/some/agent AOS_HOOK_EVENT=some_event AOS_PROC_SELF=/some/proc "$ME/kernel" "$W/K2" > "$W/kernel2.log" 2>&1 & K2P=$!; BG+=("$K2P")
@@ -358,6 +365,10 @@ xt "4.3 .json with one entry" 0 '^one entry$' "$C" "$F" agent system
 echo "exact" > "$F/agent/system"
 xt "4.3 find rule: N itself first" 0 '^exact$' "$C" "$F" agent system
 xt "4.3 llm is found by the same rule (llm.txt)" 0 'fake-llm --model from-txt$' "$C" "$F" agent llm
+F2=$W/src-f2; mkdir -p "$F2/agent"; ln -s "$ME/agent-src" "$F2/.exec"; mkfifo "$F2/agent/system.in" "$F2/agent/system.out"
+echo "plain sock-named" > "$F2/agent/system.sock"; ln -s "$K/.sock" "$F2/agent/llm.sock"
+xt "4.3 find rule x .sock/.in/.out names (user-advice 12-07, part 69): a plain system.sock is content; the FIFOs system.in/.out are not" 0 '^plain sock-named$' "$C" "$F2" agent system
+x "$C" "$F2" agent llm; c "4.3 ... a real socket llm.sock is not content (skipped): llm prints empty" [ "$RC" = 0 -a -z "$OUT" ]
 mkdir -p "$F/agent/hooks/received/notify" "$F/agent/hooks/done/blockable" "$F/agent/hooks/before_received/blockable"
 ln -s "$W/h/log-ev" "$F/agent/hooks/received/notify/log-ev"; ln -s "$W/h/always-no" "$F/agent/hooks/done/blockable/always-no"
 ln -s "$W/h/deny-word" "$F/agent/hooks/before_received/blockable/deny-word"
@@ -524,6 +535,7 @@ xt "8.1 ... used" 0 '^args=--model bob-2 --effort high$' "$C" "$P7" agent ask sh
 xt "8.1 llm set to nothing callable -> 1" E 'cannot call' "$C" "$P7" agent llm set "$W/no-llm"
 x sh -c "cd \"$ME\" && \"$C\" \"$P7\" agent llm set ./fake-llm --model rel"
 t "8.1 llm set a relative path -> error, says use an absolute path" E '"\./fake-llm" is a relative path; only absolute paths are taken.*realpath \./fake-llm'
+xt "8.1 llm set a path with :// -> error: not a unix path (user-advice 12-07)" E '^error: agent llm set: "http://localhost:4000/v1" is not a unix path \(it has "://"\)' "$C" "$P7" agent llm set http://localhost:4000/v1
 xt "8.1 ... the llm did not change" 0 'fake-llm --model bob-2 --effort high$' "$C" "$P7" agent llm
 xt "8.1 llm set -- <path> ... (a -- before the path is dropped)" 0 '' "$C" "$P7" agent llm set -- "$ME/fake-llm" --model bob-2 --effort high
 xt "8.1 ... printed without it" 0 "^$ME/fake-llm --model bob-2 --effort high\$" "$C" "$P7" agent llm
@@ -598,6 +610,22 @@ xt "8.10 ... still in the history" 0 "^[0-9]+${TAB}user${TAB}long wait\$" "$C" "
 "$C" "$P7" agent llm set "$ME/fake-llm"
 xt "8.10 ... answered with the next sentence" 0 '^echo: long wait \| after it$' "$C" "$P7" agent ask -t 5 after it
 xt "8.10 ... listen <id> gets it" 0 '^echo: long wait \| after it$' "$C" "$P7" agent listen "$I2"
+"$C" "$P7" agent llm set "$ME/fake-llm" --fail
+x "$C" "$P7" agent history ls -a; NC=$(lines)
+x "$C" "$P7" agent ask drop me; I3=$(idof)
+t "8.11 a stopped round: ask (no -k) fails at once; the English also says ctl cancel drops it" E 'agent ctl cancel" before the next message \(it drops every message waiting from that round\)' 
+( "$C" "$P7" agent ask -k -t 15 drop me too > "$W/kc.out" 2>&1; echo "rc=$?" >> "$W/kc.out" ) & KC=$!; BG+=("$KC")
+c "8.11 ... an ask -k joins (its round stops too; both wait, idle)" waitfor '"$C" "$P7" agent status | grep -qE "^waiting: $I3 m[0-9]+ \(their round stopped: .*; agent ctl cancel drops them\)$" && [ "$(first "$P7/agent/status")" = idle ]'
+xt "8.11 idle, with a stopped round's messages waiting: agent ctl cancel -> 0, drops them (user-advice 12-07, 4th round)" 0 '' "$C" "$P7" agent ctl cancel
+xt "8.11 ... listen on the one that failed at once: error: cancelled" E '^error: cancelled$' "$C" "$P7" agent listen "$I3"
+c "8.11 ... the waiting ask -k gets error: cancelled too" waitfor 'grep -q "^rc=0$" "$W/kc.out" && [ "$(head -1 "$W/kc.out")" = "error: cancelled" ]'
+x "$C" "$P7" agent history ls -a
+c "8.11 ... their lines left the history (back to $NC lines)" bash -c '[ "$(printf "%s\n" "$0" | grep -c .)" = "$1" ] && ! printf "%s\n" "$0" | grep -q "drop me"' "$OUT" "$NC"
+xt "8.11 ... status: idle, no waiting line" 0 '^idle$' "$C" "$P7" agent status
+c "8.11 ... (just the one line)" [ "$(lines)" = 1 ]
+xt "8.11 ... cancel again: nothing left -> error" E '^error: nothing to cancel: the agent is not in a round, and no stopped round' "$C" "$P7" agent ctl cancel
+"$C" "$P7" agent llm set "$ME/fake-llm"
+xt "8.11 ... the next sentence is answered alone (nothing rides along)" 0 '^echo: fresh start$' "$C" "$P7" agent ask -t 5 fresh start
 
 echo; echo "# 8b. llm/litellm (the real one's adapter, against a fake OpenAI server on 127.0.0.1: no network)"
 LL=$ME/llm/litellm
@@ -638,6 +666,7 @@ xt "9.1 nothing there -> 1" E 'not a tool' "$C" "$P9" agent tools add "$W/t/none
 x sh -c "cd \"$ME\" && \"$C\" \"$P9\" agent tools add --name rel tools/fail"
 t "9.1 a relative path -> error, English, says use an absolute path" E '"tools/fail" is a relative path; only absolute paths are taken here.*e\.g\. \$\(realpath tools/fail\)'
 c "9.1 ... not added" bash -c '! "$0" "$1" agent tools ls | grep -q "^rel"' "$C" "$P9"
+xt "9.1 a target with :// -> error: not a unix path (user-advice 12-07)" E '^error: agent tools add: "file:///x/y" is not a unix path' "$C" "$P9" agent tools add file:///x/y
 xt "9.2 tools ls: name TAB description" 0 "^touch${TAB}first description\$" "$C" "$P9" agent tools ls
 c "9.2 ... 5 tools (echo add sleep touch echo2)" [ "$(lines)" = 5 ]
 echo "second description" > "$W/t/desc.txt"
@@ -698,6 +727,7 @@ xt "10.1 target not callable -> 1" E 'cannot call' "$C" "$PH" agent hook receive
 xt "10.1 bad event id -> 2" E 'bad event id' "$C" "$PH" agent hook 'a.b' add "$W/h/log-ev"
 x sh -c "cd \"$W\" && \"$C\" \"$PH\" agent hook received add h/log-ev"
 t "10.1 a relative target -> error, says use an absolute path" E '"h/log-ev" is a relative path; only absolute paths.*realpath h/log-ev'
+xt "10.1 a target with :// -> error: not a unix path" E '^error: agent hook received add: "tcp://h:1" is not a unix path' "$C" "$PH" agent hook received add tcp://h:1
 xt "10.2 notify: fires with the event JSON on stdin" 0 '^m1$' "$C" "$PH" agent say hello hooks
 c "10.2 ... logged twice (log-ev and log2)" waitfor '[ "$(grep -c "\"event\": \"received\".*hello hooks" "$W/hooklog")" = 2 ]'
 "$C" "$PH" agent hook received add "$W/h/slow-notify" >/dev/null
@@ -917,7 +947,7 @@ sleep 0.5
 LEFT=$(pgrep -af "$W|$ME/" | grep -v -e "^$$ " -e 'run\.sh' -e pgrep)
 c "13.2 no process left behind" [ -z "$LEFT" ]
 [ -n "$LEFT" ] && printf '     left: %s\n' "$LEFT"
-BUGS=$(grep -h '^BUG ' "$W"/kernel*.log "$K"/logs/*.log "$W"/solo.log 2>/dev/null)
+BUGS=$(grep -h '^BUG ' "$W"/kernel*.log "$K"/log "$W"/K2/log "$K"/bodies/*/log "$W"/K2/bodies/*/log "$W"/solo.log "$W"/solo/log 2>/dev/null)
 c "13.3 every failed command over .sock said 'error: ' on line 1 (the servers log BUG otherwise)" [ -z "$BUGS" ]
 [ -n "$BUGS" ] && printf '     %s\n' "$BUGS"
 

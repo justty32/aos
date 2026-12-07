@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# kernel: a tiny aos kernel daemon (kernel spec v0.1.0-v0.1.2) -- `kernel K` serves K/.sock (argv "kernel ..."), K/kernel/.sock (the same without "kernel") and K/kernel/<sub>.sock for exec kill add rm ls (so K/kernel/ls is a root, call format rule 4 looks down only); exec (runs the target with no argv, env AOS_PROC_SELF=K/bodies/<id>), kill, add, rm [--kill], ls, procs; K/kernel/procs/<id> links to each proc's running body; exec/add take absolute paths only; a failure is "error: ..." on stdout line 1, nothing ever goes to stderr of a call. Runs until SIGTERM, then kills what it exec'd and still manages.
-import os, re, signal, subprocess, sys, threading, time
+# kernel: a tiny aos kernel daemon (kernel spec v0.1.0-v0.1.2) -- `kernel K` serves K/.sock (argv "kernel ..."), K/kernel/.sock (the same without "kernel") and K/kernel/<sub>.sock for exec kill add rm ls (so K/kernel/ls is a root, call format rule 4 looks down only); exec (runs the target with no argv, env AOS_PROC_SELF=K/bodies/<id>), kill, add, rm [--kill], ls, procs; K/kernel/procs/<id> links to each proc's running body; the target's own stdout/stderr is not kept (its log is its own to write), the kernel's log is K/log; exec/add take absolute paths only; a failure is "error: ..." on stdout line 1, nothing ever goes to stderr of a call. Runs until SIGTERM, then kills what it exec'd and still manages.
+import os, signal, subprocess, sys, threading, time
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import aoslib as L
@@ -11,9 +11,10 @@ if len(sys.argv) != 2:
 for v in ('AOS_AGENT_SELF', 'AOS_PROC_SELF', 'AOS_HOOK_EVENT'):   # inherited ones are not ours to pass on (user-advice 12-07)
     os.environ.pop(v, None)
 K = os.path.abspath(sys.argv[1])
-PROCS, BODIES, LOGS = (os.path.join(K, 'kernel', 'procs'), os.path.join(K, 'bodies'), os.path.join(K, 'logs'))
-for d in (PROCS, BODIES, LOGS):
+PROCS, BODIES = os.path.join(K, 'kernel', 'procs'), os.path.join(K, 'bodies')
+for d in (PROCS, BODIES):
     os.makedirs(d, exist_ok=True)
+L.open_log(os.path.join(K, 'log'))     # its own log, in its own file (user-advice 12-07); not any call's output
 lock = threading.Lock()
 procs = {}     # id -> {"path": body, "popen": Popen or None (added, not ours)}
 USAGE = 'usage: kernel exec <target> | kill <id> | add <target> | rm [--kill] <id> | ls | procs <id> <argv...>'
@@ -72,17 +73,10 @@ def kill_entry(pid_, e):
     return 0, ''
 
 
-URL_RE = re.compile(r'^[A-Za-z][A-Za-z0-9+.-]*://')
-
-
 def check_target(what, t):
-    """kernel v0.1.0/v0.1.1: <target> takes absolute paths only. -> (exit code, English stdout) or None."""
-    if URL_RE.match(t):
-        return 1, f'{what}: "{t}" is not a unix path; this kernel only takes unix paths'
-    if not t.startswith('/'):
-        return 2, (f'{what}: "{t}" is a relative path; only absolute paths are taken here (a relative one would be read '
-                   f'from the kernel\'s cwd, not yours). Give an absolute path instead, e.g. $(realpath {t})')
-    return None
+    """kernel v0.1.0/v0.1.1: <target> takes absolute paths only; one with "://" is not a unix path (user-advice 12-07:
+    up to each kernel; this one takes unix paths only). -> (exit code, English stdout) or None."""
+    return L.path_check(what, t, 'this kernel only takes (absolute) unix paths')
 
 
 def cmd(argv, stdin, out):
@@ -103,11 +97,10 @@ def cmd(argv, stdin, out):
             pid_ = new_id(os.path.basename(target.rstrip('/')))
             body = os.path.join(BODIES, pid_)
             os.makedirs(body)
-            lf = open(os.path.join(LOGS, pid_ + '.log'), 'ab')
             env = dict(os.environ, AOS_PROC_SELF=body)     # v0.1.0: self-exec the target, no argv; it finds its root here
-            p = subprocess.Popen([m[1]], stdin=subprocess.DEVNULL, stdout=lf, stderr=subprocess.STDOUT,
+            # user-advice 12-07 (4th round): the kernel does not keep the target's own output (a log is the target's to write)
+            p = subprocess.Popen([m[1]], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                  cwd=body, env=env, start_new_session=True)
-            lf.close()
             entry = {'path': body, 'popen': p}
             procs[pid_] = entry
             os.symlink(body, os.path.join(PROCS, pid_))
@@ -116,7 +109,8 @@ def cmd(argv, stdin, out):
         while time.time() < end and p.poll() is None and not L.is_sock(os.path.join(body, '.sock')):
             time.sleep(0.01)
         if p.poll() is not None:
-            return fail(out, f'{pid_} ended at once (exit {p.returncode}); see {LOGS}/{pid_}.log')
+            return fail(out, f'{pid_} ended at once (exit {p.returncode}); the kernel keeps none of its output (a target that '
+                             f'wants a log writes its own file; its root was {body})')
         out.write(pid_ + '\n')
         return 0
     if sub == 'kill':
