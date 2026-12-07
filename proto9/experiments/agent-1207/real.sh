@@ -1,5 +1,5 @@
 #!/bin/bash
-# real.sh: one run with a real model -- kernel + one agent whose llm is llm/litellm (the local LiteLLM proxy, a gpt / chatgpt model), asked a sum it must use the add tool for; checks the answer, the tool entry in the history and the done event ("tools", AOS_HOOK_EVENT). SKIP (exit 0) when the proxy is not up. usage: ./real.sh [MODEL] > real-out.txt 2>&1
+# real.sh: one run with a real model -- kernel + one agent whose llm is llm/litellm (the local LiteLLM proxy, a gpt / chatgpt model), asked a sum it must use the add tool for; checks the answer, the tool entry in the history and the done event ("tools", AOS_HOOK_EVENT); then (v0.1.3) an ask whose llm cannot reach the proxy fails at once, and the next one answers both. SKIP (exit 0) when the proxy is not up. usage: ./real.sh [MODEL] > real-out.txt 2>&1
 cd "$(dirname "$0")" || exit 2
 [ -n "$REAL_SH_CAPPED" ] || REAL_SH_CAPPED=1 exec timeout -k 10 180 "$0" "$@"   # the whole run is capped at 180 s
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
@@ -58,6 +58,25 @@ echo "     history:"; "$C" "$P" agent history ls -a 2>&1 | sed 's/^/       /'
 c "3 the done event (a notify hook) says \"tools\": 1 and the hook got AOS_HOOK_EVENT=done" waitfor 'python3 -c "import json,sys; e=json.load(open(sys.argv[1])); assert e[\"tools\"] >= 1 and e[\"event\"] == \"done\"" "$W/done.json" 2>/dev/null && [ "$(cat "$W/done.event" 2>/dev/null)" = done ]' 100
 ST=$("$C" "$P" agent status 2>&1)
 c "4 status: idle, no warnings" [ "$ST" = idle ]
+
+# 4b. v0.1.3 "ask does not just wait": the llm cannot reach its proxy (a free port on 127.0.0.1) -> ask fails at once, the
+# sentence stays; with the real llm back, the next sentence answers both and listen <id> gets it
+FREE=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
+"$C" "$P" agent llm set "$ME/llm/litellm" --model "$MODEL" --url "http://127.0.0.1:$FREE/v1/chat/completions" --timeout 5 >/dev/null
+A2=1234567; B2=7654321; SUM2=$((A2 + B2))
+s0=$(date +%s); OUT=$("$C" "$P" agent ask "What is $A2 + $B2? Use the add tool." 2>&1); MS=$(( $(date +%s) - s0 ))
+IDF=$(printf '%s\n' "$OUT" | grep -o '(id m[0-9]*)' | head -1 | tr -d '()' | cut -d' ' -f2)
+echo "     failed ask ($MS s): $(printf '%s' "$OUT" | head -1)"
+c "4b llm unreachable -> ask (no -k) fails at once: line 1 'error: llm failed: litellm: cannot reach ...'" bash -c '[ "$1" -le 10 ] && printf "%s\n" "$0" | head -1 | grep -q "^error: llm failed: litellm: cannot reach http://127\.0\.0\.1:"' "$OUT" "$MS"
+c "4b ... the English after it: the id ($IDF) stays, listen <id>" bash -c '[ -n "$1" ] && printf "%s\n" "$0" | sed 1d | grep -q "(id $1) stopped without an answer.*it stays in the history.*agent listen $1"' "$OUT" "$IDF"
+"$C" "$P" agent llm set "$ME/llm/litellm" --model "$MODEL" --url "$BASE/v1/chat/completions" >/dev/null
+s0=$(date +%s); ANS=$("$C" "$P" agent ask -k -t 120 "Please answer my question above." 2>&1); RC=$?
+echo "     asked in $(( $(date +%s) - s0 )) s; answer: $(printf '%s' "$ANS" | head -c 300 | tr '\n' ' ')"
+c "4b llm back: the next sentence takes the failed one along; the answer has $SUM2" bash -c '[ "$1" = 0 ] && [ "${0#error: }" = "$0" ] && printf "%s" "$0" | tr -d ", " | grep -q "$2"' "$ANS" "$RC" "$SUM2"
+LA=$("$C" "$P" agent listen "$IDF" 2>&1)
+c "4b ... listen $IDF gets that same answer" [ -n "$LA" -a "$LA" = "$ANS" ]
+ST=$("$C" "$P" agent status 2>&1)
+c "4b status: idle, nothing waiting" [ "$ST" = idle ]
 
 KP0=$KP; kill "$KP"; waitfor '! kill -0 $KP0 2>/dev/null' 200; KP=
 c "5 the kernel ended on SIGTERM" bash -c "! kill -0 $KP0 2>/dev/null"

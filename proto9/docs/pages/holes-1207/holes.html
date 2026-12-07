@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<!-- 12-07 原型 agent-1207 第五輪撞出的規範洞（README 洞清單第 56～66 條）做成的題單：5 題給使用者拍板、其餘列成 AI 擬定；自包含、不連外網。 -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>原型第五輪的洞（12-07）</title>
+<style>
+:root{color-scheme:light dark;
+  --bg:#f3f7fb;--card:#ffffff;--card2:#e9f2fa;--ink:#0a2540;--muted:#46607c;
+  --sky:#17689f;--skysoft:#d8ecfa;--pink:#c92a5a;--line:#c6d8ea;}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#0a2540;--card:#0e2f52;--card2:#123a63;--ink:#ffffff;--muted:#a9c6e0;
+    --sky:#8fd3ff;--skysoft:#1b4c7a;--pink:#ff7aa0;--line:#24507d;}
+}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.7 "Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:28px;line-height:1.3;margin:8px 0 8px}
+h2{font-size:22px;line-height:1.35;margin:40px 0 8px}
+h3{font-size:19px;line-height:1.45;margin:0 0 10px}
+p{margin:0 0 12px}
+ul{padding-left:22px;margin:4px 0 12px}
+li{margin:3px 0}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;background:var(--card2);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;line-height:1.55;background:var(--card2);border-radius:8px;padding:10px 12px;margin:6px 0 12px;overflow-x:auto;white-space:pre}
+pre .bad{color:var(--pink);font-weight:700}
+pre .ok{color:var(--sky)}
+.sub{color:var(--muted);margin-bottom:4px}
+.lead{font-size:17px;color:var(--muted)}
+.meta{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:16px 0;font-size:15px}
+.meta dt{font-weight:700;color:var(--sky);margin-top:6px}
+.meta dd{margin:0 0 4px 0}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:8px 0 12px}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600}
+td a{color:var(--sky)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:20px 0}
+.qid{display:inline-block;font-weight:700;color:var(--sky);margin-right:6px}
+.hole{font-size:13px;color:var(--muted);font-weight:400;margin-left:4px}
+.lbl{font-weight:700;color:var(--sky);font-size:14px;letter-spacing:.02em;margin:12px 0 4px}
+.opts{display:grid;gap:10px;margin:6px 0 12px}
+.opt{display:block;width:100%;text-align:left;min-height:44px;padding:12px 14px;border-radius:10px;
+  border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;cursor:pointer}
+.opt b.k{font-size:17px;margin-right:4px}
+.opt .res,.opt .cost{display:block;font-size:15px;margin-top:4px}
+.opt .cost{color:var(--muted)}
+.opt .res::before{content:"結果：";font-weight:700}
+.opt .cost::before{content:"代價：";font-weight:700}
+.opt[aria-pressed=true]{border-color:var(--sky);background:var(--skysoft);box-shadow:inset 4px 0 0 var(--sky)}
+.opt[aria-pressed=true] .pick{display:inline}
+.pick{display:none;font-size:13px;font-weight:700;color:var(--sky);margin-left:6px}
+.opt:focus-visible,.btn:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.tag{display:inline-block;font-size:12.5px;line-height:1.4;padding:1px 8px;border-radius:999px;margin-left:6px;vertical-align:1px;border:1px solid var(--sky);color:var(--sky)}
+.tag.now{border-style:dashed;border-color:var(--muted);color:var(--muted)}
+.why{border-left:3px solid var(--sky);padding:6px 12px;background:var(--card2);border-radius:0 8px 8px 0;font-size:15px;margin:4px 0 10px}
+.src{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.src ul{margin:2px 0 0}
+.ai li{margin:8px 0}
+.ai .h{display:inline-block;min-width:4.2em;font-weight:700;color:var(--sky)}
+#mine #line{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:17px;background:var(--bg);border:1.5px dashed var(--sky);
+  border-radius:10px;padding:12px;margin:10px 0;overflow-wrap:anywhere;min-height:48px;user-select:all;-webkit-user-select:all}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn{min-height:44px;padding:0 18px;border-radius:10px;border:1.5px solid var(--sky);background:var(--sky);color:var(--bg);font:inherit;font-weight:700;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--sky)}
+#msg{color:var(--muted);font-size:15px}
+footer{color:var(--muted);font-size:14px;margin-top:32px}
+</style>
+</head>
+<body>
+<main>
+<p class="sub">aos・2026-12-07</p>
+<h1>原型第五輪撞出的洞：5 題給你拍板、8 條 AI 先擬</h1>
+<p class="lead">原型 agent-1207 照 12-07 的規範做到第五輪，README 洞清單第 56～66 條是這輪新撞出來的。方向性的做成 5 張題目卡；實作自然可解的列在最後「AI 擬定」，不對再改。</p>
+
+<dl class="meta">
+  <dt>日期</dt><dd>2026-12-07</dd>
+  <dt>來源</dt><dd>原型第五輪 commit <code>7654f1fb5</code>，<code>proto9/experiments/agent-1207/README.md</code>「照規範寫時碰到的洞」第 56～66 條；規範全文 <code>proto9/user-advice/20261207-aos呼叫格式.md</code>；段號指 <code>proto8/thinking/2026-12/07/agent介面-1207.md</code> 的「agent 第 N 段」。</dd>
+  <dt>怎麼回答</dt><dd>在終端跟 eca-aos 說「第 1 題 甲」這樣就好，可以一次說好幾題（「第 1 題 甲、第 4 題 乙」）。不想現在決定的題跳過。AI 擬定那幾條有意見就說「擬定第 N 條 不行，改成……」。頁尾也可以點選項自動組成一行再複製（只是方便，不點也行）。</dd>
+</dl>
+
+<h2 style="margin-top:24px">一覽</h2>
+<table>
+<thead><tr><th>題</th><th>問什麼</th><th>推薦</th></tr></thead>
+<tbody>
+<tr><td><a href="#q1">1</a></td><td>「X/agent/ctl pause」跟「X agent ctl pause」一樣，是呼叫格式保證，還是物件願意擺才算？</td><td>甲：物件可以擺，不保證</td></tr>
+<tr><td><a href="#q2">2</a></td><td>成功的輸出剛好以 <code>error: </code> 開頭時怎麼辦？</td><td>甲：印內容的指令都豁免</td></tr>
+<tr><td><a href="#q3">3</a></td><td>工具、hook、llm 走 <code>.sock</code> 時，怎麼表示失敗或擋下？</td><td>甲：也看第一行 <code>error: </code></td></tr>
+<tr><td><a href="#q4">4</a></td><td>notify hook 排成一列，一支慢的拖住全部，要不要改？</td><td>乙：一支 hook 一列</td></tr>
+<tr><td><a href="#q5">5</a></td><td>一輪用過工具、goal 還沒完成，要不要繼續催？</td><td>乙：照催，加總上限</td></tr>
+</tbody>
+</table>
+
+<!-- ========== 第 1 題 ========== -->
+<article class="card" id="q1" data-q="1">
+<h3><span class="qid">第 1 題</span>「X/agent/ctl pause」跟「X agent ctl pause」一樣，是呼叫格式保證，還是物件願意擺才算？<span class="hole">洞 56</span></h3>
+<p class="lbl">背景</p>
+<p>第 57 段定了「只往下找、一律不往上」。所以 <code>X/agent/ctl pause</code> 要叫得到，<code>X/agent/ctl</code> 這個路徑上就得真的有東西（sock、<code>.exec</code> 或檔）。原型現在是這樣：</p>
+<pre><span class="ok">aoscall X agent ctl pause     → 通（X/.sock 收整串）</span>
+<span class="ok">aoscall X/agent ctl pause     → 通（agent 另外開了 X/agent/.sock）</span>
+<span class="bad">aoscall X/agent/ctl pause     → error: nothing to call at X/agent/ctl …</span>
+<span class="ok">aoscall X/kernel/kill &lt;id&gt;    → 通（kernel 為了條文的例子，多開了 kernel/{exec,kill,add,rm,ls}.sock）</span></pre>
+<p>條文第 4 條寫「X kernel kill、X/kernel kill、X/kernel/kill 相同」，實際上是「kernel 願意多擺五個 sock 才相同」。agent 的子指令有十幾個（say、ask、history ls、tools add……），每個前綴都擺一個 sock 不實際。<code>X/agent/status</code>（可讀檔）跟 <code>X agent status</code> 內容一樣，也是因為 agent 兩邊都寫，不是規範保證的。</p>
+<p class="lbl">選項</p>
+<div class="opts" role="group" aria-label="第 1 題的選項">
+<button type="button" class="opt" data-q="1" data-k="甲" data-rec="1"><b class="k">甲</b><span class="tag">推薦</span><span class="pick">已選</span><br>第 4 條改成「可以」：物件<em>可以</em>在 N/a 擺東西，讓（N/a，b c）也叫得到，但不保證；哪些切法叫得到，由各領域規範自己寫（例如 kernel 規範寫明 <code>X/kernel/&lt;子指令&gt;</code> 都叫得到）。
+<span class="res">條文對上原型現況，原型不用改。</span>
+<span class="cost">同一個呼叫換一種切法可能叫不到，要查那個領域的規範才知道。</span></button>
+<button type="button" class="opt" data-q="1" data-k="乙"><b class="k">乙</b><span class="pick">已選</span><br>規定「子領域那層一定叫得到」：<code>X/agent</code>、<code>X/kernel</code> 這種一定能當根基；再往下的子指令不要求。
+<span class="res"><code>X/agent say hi</code> 保證通；原型 agent 已經符合，kernel 那五個多的 sock 可以拿掉。</span>
+<span class="cost">每個領域都要多開一個 sock；<code>X/agent/ctl pause</code> 照樣叫不到；條文例子 <code>X/kernel/kill</code> 要刪。</span></button>
+<button type="button" class="opt" data-q="1" data-k="丙"><b class="k">丙</b><span class="pick">已選</span><br>找法改回會往上退：叫不到時往上退到最近叫得動的那層，把退掉的段接回 argv 前面。
+<span class="res">每一種切法都一樣，物件不用多擺東西。</span>
+<span class="cost">推翻第 57 段「一律不往上」；洞 1 回來——<code>look/nosuch</code> 會被上面的 <code>look/.exec</code> 接走，往上沒有邊界。</span></button>
+</div>
+<p class="why"><b>為什麼推薦甲：</b>你第 1 段的原話是子領域、子指令「可以提前被根基提供」，是「可以」不是「一定」；「（N，a b c）與（N/a，b c）爲同一個呼叫」這句寫法是 AI 加的（user-advice「AI 自己加的或改的」第一條）。</p>
+<div class="src">相關：
+<ul>
+<li>規範：呼叫格式 v0.0.8 第 4 條（「根基可先包含argv前面的部分」「從哪一層開始找：預設只往下」）。</li>
+<li>原話：第 1 段「其中子領域/子指令可以提前被根基提供，也就是指定了根基X/kernel.sock，那後續要寫入時，就可以省略kernel這塊」；第 57 段「預設甲。但可以在.aosm中設置。」</li>
+<li>README：洞 1、56；「物件為了『只往下』多擺的」。</li>
+</ul></div>
+</article>
+
+<!-- ========== 第 2 題 ========== -->
+<article class="card" id="q2" data-q="2">
+<h3><span class="qid">第 2 題</span>成功的輸出剛好以 <code>error: </code> 開頭時怎麼辦？<span class="hole">洞 58</span></h3>
+<p class="lbl">背景</p>
+<p>第 56 段之後，走 <code>.sock</code> 的失敗一律是 stdout 第一行 <code>error: …</code>，成功時第一行不能以它開頭；條文只豁免「ask 的回答」。可是不少指令印的是別人寫的內容：</p>
+<ul>
+<li><code>listen</code>、<code>chat</code>：模型的話</li>
+<li><code>X agent system</code>、<code>S agent system</code>、<code>history ls -j</code>：存著的文字</li>
+<li><code>X state</code>、<code>S/agent/system</code> 這種可讀檔：檔案內容（第 4 條「可讀檔＝印出」）</li>
+<li><code>kernel procs &lt;id&gt; …</code>：轉來別的 proc 的回覆</li>
+</ul>
+<p>例子：系統提示寫成「error: 開頭的訊息一律用英文」，那 <code>aoscall X agent system</code> 印出來，呼叫端就當成失敗了。原型現在：listen、chat 照 ask 豁免，其他照印、不處理。</p>
+<p class="lbl">選項</p>
+<div class="opts" role="group" aria-label="第 2 題的選項">
+<button type="button" class="opt" data-q="2" data-k="甲" data-rec="1"><b class="k">甲</b><span class="tag">推薦</span><span class="pick">已選</span><br>擴大豁免：印內容的指令（模型的話、存著的文字、檔案內容、轉來的回覆）都不在此限，條文把這幾類列出來。
+<span class="res">輸出一個字都不變，原型只要補上豁免清單。</span>
+<span class="cost">這幾個指令的呼叫端分不出「失敗」跟「內容剛好以 error: 開頭」。</span></button>
+<button type="button" class="opt" data-q="2" data-k="乙"><b class="k">乙</b><span class="pick">已選</span><br>跳脫：印內容時，內容第一行是空行或以 <code>error: </code> 開頭，就在最前面多印一行空行；讀的人看到第一行是空行就去掉一行。可讀檔由呼叫端（像 <code>aoscall</code>）印的時候幫忙加。
+<span class="res">第一行 <code>error: </code> 永遠代表失敗。</span>
+<span class="cost">每個印內容的指令、每個讀它的程式都要多做這一步；直接 <code>cat</code> 檔案跟「呼叫」印出來的會差一行。</span></button>
+<button type="button" class="opt" data-q="2" data-k="丙"><b class="k">丙</b><span class="pick">已選</span><br>成功時第一行一律印 <code>ok</code>，內容從第二行起（跟第 71 段介面答案的寫法同一套）。
+<span class="res">一眼分得出成敗，不用跳脫。</span>
+<span class="cost">所有指令的輸出都多一行，人打 ask、看 status 都多看一行 <code>ok</code>；可讀檔被印出時也要補，跟直接讀檔不一樣。</span></button>
+</div>
+<p class="why"><b>為什麼推薦甲：</b>撞到的機會小，條文本來就為「ask 的回答」開了同一種例外；甲只是把例外列完整，輸出不用動。</p>
+<div class="src">相關：
+<ul>
+<li>規範：agent 執行中的本體 v0.1.0 第 5 條、kernel 的「成敗」（「成功時stdout第一行不以 error: 開頭（ask的回答是模型說的話，不在此限）」）；呼叫格式第 4 條「可讀檔＝印出」。</li>
+<li>原話：第 56 段「乙。」；第 58 段「乙。」；第 71 段「甲」（介面答案第一行 <code>ok</code>）。<code>error: </code> 的寫法與 ask 的豁免是 AI 取的（user-advice「AI 自己加的或改的」）。</li>
+<li>README：洞 58。</li>
+</ul></div>
+</article>
+
+<!-- ========== 第 3 題 ========== -->
+<article class="card" id="q3" data-q="3">
+<h3><span class="qid">第 3 題</span>工具、hook、llm 做成常駐的（走 <code>.sock</code>）時，怎麼表示「失敗」或「擋下」？<span class="hole">洞 59</span></h3>
+<p class="lbl">背景</p>
+<p>三份條文都靠返回碼：tooldef「返回碼0表示成功」、能擋的 hook「返回碼非0就不做那件事」、llm「非0表示這次沒問成」。第 56 段選了返回碼不傳，走 <code>.sock</code> 只拿得到 stdout；「第一行 <code>error: </code>」只規定在 agent、kernel 自己的指令上。照字面做，結果是：</p>
+<pre><span class="bad">.sock 的 before_tool hook  → 永遠擋不了（每次都等於返回 0）</span>
+<span class="bad">.sock 的 llm               → 永遠不會「沒問成」（除非回的不是 JSON）</span>
+<span class="bad">.sock 的工具               → history 裡永遠記成功</span></pre>
+<p>原型照字面，一律當成功。</p>
+<p class="lbl">選項</p>
+<div class="opts" role="group" aria-label="第 3 題的選項">
+<button type="button" class="opt" data-q="3" data-k="甲" data-rec="1"><b class="k">甲</b><span class="tag">推薦</span><span class="pick">已選</span><br>把「第一行 <code>error: </code>」推廣到這三種：agent 叫它們時，走 <code>.sock</code>／<code>.in/.out</code> 就看第一行是不是 <code>error: </code>；自己執行的照看返回碼。hook 要擋就回 <code>error: &lt;理由&gt;</code>。
+<span class="res">常駐的也能失敗、能擋，跟 agent、kernel 的規矩同一套。</span>
+<span class="cost">tooldef 介面要出新版；工具的正常結果剛好以 <code>error: </code> 開頭會記成失敗（同第 2 題；結果照樣交給模型）。</span></button>
+<button type="button" class="opt" data-q="3" data-k="乙"><b class="k">乙</b><span class="tag now">現況</span><span class="pick">已選</span><br>照字面，寫明限制：走 <code>.sock</code> 的工具一律算成功、hook 擋不了、llm 只有回的不是 JSON 才算失敗；要能失敗或能擋，就做成自己執行的。
+<span class="res">介面不用改。</span>
+<span class="cost">常駐的 hook 不能拿來擋；設計原則第 3 條那種「llm 走 .sock、金鑰只在 llm 那邊」的 llm 沒辦法回報失敗，只能故意回壞 JSON。</span></button>
+</div>
+<p class="why"><b>為什麼推薦甲：</b>第 56 段你選的乙就是「走 .sock 時結果都看 stdout」，甲只是把同一句套到 agent 去叫的這三種東西；設計原則第 3 條想的常駐 llm 也需要它。</p>
+<div class="src">相關：
+<ul>
+<li>規範：呼叫格式 v0.0.8 第 6 條（返回碼不傳回發起端，「要傳回來的自行支援並說明」）；tooldef v0.1.0 第 2 條；agent 本體 v0.1.3「返回碼：0表示回了；非0表示這次沒問成」；v0.1.5「加-b……返回碼非0就不做那件事」；設計原則第 3 條。</li>
+<li>原話：第 2 段「我只會說"原則上0就是一切正常"，其他想怎麼用都可以」；第 40 段「乙。以後可能有llm kernel的實作規範」；第 56 段「乙。」</li>
+<li>README：洞 59；洞 43（<code>.sock</code> 的工具也拿不到 <code>AOS_AGENT_SELF</code>，同一個根：走 <code>.sock</code> 只有 stdin／stdout 過得去）。</li>
+</ul></div>
+</article>
+
+<!-- ========== 第 4 題 ========== -->
+<article class="card" id="q4" data-q="4">
+<h3><span class="qid">第 4 題</span>notify hook 排成一列時，一支慢的會拖住後面全部，要不要改？<span class="hole">洞 61、62</span></h3>
+<p class="lbl">背景</p>
+<p>第 52 段定了「同一隻 agent 的 notify hook 排成一列，一個跑完才下一個」，每支逾時預設 60 秒。</p>
+<ul>
+<li>例子一：在 status 事件上掛一支要跑 50 秒的 hook（例如上傳 log）。一輪會發好幾個 status 事件，goal 掛在 done 上的 <code>goal_remind</code> 排在它們後面，幾分鐘後才輪到；那時 agent 的狀態早變了，而 remind 看的是「現在」。</li>
+<li>例子二（洞 62）：notify hook 裡寫 <code>X agent ask …</code> 等回答。agent 不會死結（它不等 notify），但整列卡在這支上，直到答完或逾時；這段時間的事件，hook 全部晚到。</li>
+</ul>
+<p>條文也沒說列能多長、太長要不要丟。原型：不設上限、不丟。</p>
+<p class="lbl">選項</p>
+<div class="opts" role="group" aria-label="第 4 題的選項">
+<button type="button" class="opt" data-q="4" data-k="甲"><b class="k">甲</b><span class="tag now">現況</span><span class="pick">已選</span><br>照現在：一隻 agent 一列，不設上限、不丟；慢的 hook 自己用 <code>-t</code> 設短一點。
+<span class="res">所有 notify hook 看到的事件順序完全一致。</span>
+<span class="cost">一支慢的或回頭 ask 的 hook 拖慢全部，goal 的提醒會晚到、看錯狀態。</span></button>
+<button type="button" class="opt" data-q="4" data-k="乙" data-rec="1"><b class="k">乙</b><span class="tag">推薦</span><span class="pick">已選</span><br>一支 hook 一列：同一支 hook 收到的事件照發生順序、一個跑完才下一個；不同的 hook 各跑各的。
+<span class="res">慢的只拖自己；每支 hook 仍照順序看到事件。</span>
+<span class="cost">兩支不同 hook 之間誰先不保證；同時跑的行程變多；條文「同一隻agent的notify hook排成一列」要改寫。</span></button>
+<button type="button" class="opt" data-q="4" data-k="丙"><b class="k">丙</b><span class="pick">已選</span><br>還是一列，但設上限（例如 100 個），滿了丟最舊的、寫進 status 的警告。
+<span class="res">不會無限堆。</span>
+<span class="cost">會丟事件；拖慢的問題還在。</span></button>
+</div>
+<p class="why"><b>為什麼推薦乙：</b>第 52 段要「有順序」，當時的問題是 goal 的兩支 hook（progress、remind）誰先不一定；同一段也把 goal 改成只掛一支 done hook，那個競賽已經沒了。乙保住每支 hook 自己的順序就夠。</p>
+<div class="src">相關：
+<ul>
+<li>規範：agent 本體 v0.1.5「只通知的hook有順序：同一隻agent的notify hook排成一列……逾時一樣預設60秒、-t改」。</li>
+<li>原話：第 52 段「甲乙都要。也就是hook那邊要有順序」。逾時預設 60 秒、<code>-t</code> 也適用、同事件照 ls 順序是 AI 取的。</li>
+<li>README：洞 61、62（另見已解的 27、42）。</li>
+</ul></div>
+</article>
+
+<!-- ========== 第 5 題 ========== -->
+<article class="card" id="q5" data-q="5">
+<h3><span class="qid">第 5 題</span>一輪裡用過工具、但 goal 還沒完成時，goal 要不要繼續催？<span class="hole">洞 63</span></h3>
+<p class="lbl">背景</p>
+<p>v0.1.7 寫「<code>goal remind --tools K</code>：K&gt;0（這一輪用過工具）就算有進展，次數歸0、不催」。結果：模型用了工具、做到一半就停下來回話，goal 還是 active，卻不會再被催；要等有人說下一句、而且那一輪沒用工具，才會再催（原型 12.6 測了：只催一次，之後 history 不再長）。</p>
+<p>goal 的開頭寫「它自己停下來時就提醒它，直到目標完成」，現在做不到。「用過工具就不催」不在你的原話裡，是 AI 擬 v0.1.7 時為了避開舊洞 29（用工具就歸 0 → 永遠催下去）寫進去的。</p>
+<p class="lbl">選項</p>
+<div class="opts" role="group" aria-label="第 5 題的選項">
+<button type="button" class="opt" data-q="5" data-k="甲"><b class="k">甲</b><span class="tag now">現況</span><span class="pick">已選</span><br>照現在：用過工具就不催，次數歸 0。
+<span class="res">不會無限催。</span>
+<span class="cost">做到一半停下就沒人管，跟「直到目標完成」對不上。</span></button>
+<button type="button" class="opt" data-q="5" data-k="乙" data-rec="1"><b class="k">乙</b><span class="tag">推薦</span><span class="pick">已選</span><br>用過工具也催，次數照樣歸 0；另加一個總上限（例如 <code>goal set -m M</code>：從 set 起最多催 M 次，到了就暫停）。
+<span class="res">一直催到它叫 goal_done、連續 N 次沒進展、或催滿 M 次。</span>
+<span class="cost">多一個旗標與預設值要定；長任務會多花模型呼叫。</span></button>
+<button type="button" class="opt" data-q="5" data-k="丙"><b class="k">丙</b><span class="pick">已選</span><br>不看工具：連續催 N 次（中間沒有人說話）就暫停，用不用工具都算一次。
+<span class="res">規則最簡單，<code>--tools</code> 可以拿掉。</span>
+<span class="cost">要很多輪的工作，催 3 次（預設 N）就停了；「用過工具算進展」這條不見了。</span></button>
+</div>
+<p class="why"><b>為什麼推薦乙：</b>同時保住「直到目標完成」和「用過工具算進展」，再用總上限擋住舊洞 29 的一直催。</p>
+<div class="src">相關：
+<ul>
+<li>規範：agent 本體 v0.1.7 goal、<code>goal remind [--tools K]</code>。</li>
+<li>原話：第 17 段（「基於hook機制去做甲」；當時 AI 附的預設有「用了工具算進展」）；第 30 段「10次...或許可以改成3次，然後可以用argv調整」；第 52 段「甲乙都要」（done 帶 "tools"、goal 只掛一支 done hook；<code>--tools</code> 旗標 AI 取的）。</li>
+<li>README：洞 29、63；「tools 算幾次」（洞 64）見下面 AI 擬定。</li>
+</ul></div>
+</article>
+
+<!-- ========== AI 擬定 ========== -->
+<section class="card ai" id="ai">
+<h2 style="margin-top:0">AI 擬定（實作自然可解，先這樣定，不對再改）</h2>
+<p class="sub">一行一條；「洞 N」是 README 洞清單的號碼。大多是原型已經這樣做的，寫進規範的「AI 自己加的或改的」那節。</p>
+<ol>
+<li><span class="h">洞 57</span><code>.aosm</code> 只讀給的那個根基的 <code>N/.aosm</code>；往下走過的各層的 <code>.aosm</code> 不看。</li>
+<li><span class="h">洞 57</span>deep 時最深那個是叫不動的普通檔，就印出它（算找到底，不退一層）；同一個呼叫淺找與 deep 結果可能不同，寫進說明。</li>
+<li><span class="h">洞 57</span>「最深」＝沿 argv 往下走，碰到不存在或不是資料夾就停；<code>.aosm</code> 壞掉或讀不成 JSON 當作沒有（照預設只往下）。</li>
+<li><span class="h">洞 60</span><code>.in/.out</code> 兩個都是 FIFO 才算叫得動；寫完關掉 <code>.in</code>＝輸入結束，對方關掉 <code>.out</code>＝答完；開 <code>.in</code> 5 秒沒人讀算連不上；一次一個請求，多人同時用照第 7 條自己處理。</li>
+<li><span class="h">洞 64</span>done 的 <code>"tools"</code> 只數真的執行了的工具（參數驗不過、被 before_tool 擋、找不到的不算），成功失敗都算。</li>
+<li><span class="h">洞 65</span><code>agent ctl pause</code> 加 <code>-t S</code>，不給就不設上限；逾時回 <code>error: pause timed out …</code>，pause 的要求照留（之後到兩步之間照停），不要了就 resume；等的途中被 resume 或 agent 要停，回 error（現況）。</li>
+<li><span class="h">洞 66</span>proc 的 <code>X/state</code> 先寫 <code>running</code>、停的時候 <code>stopping</code>；agent 的 paused 不反映到 proc 那層。兩邊怎麼搭，照第 60 段等「複合領域的盟約」那一版。</li>
+<li><span class="h">洞 66</span>kernel <code>kill</code> 那句「失敗才在stderr輸出」改成照成敗條：失敗時 stdout 第一行 <code>error: </code>。這句原本是你第 4 段的原話，第 51、56 段之後已被成敗條蓋過，只是條文沒跟著改。</li>
+</ol>
+<p class="sub">洞 62（notify hook 回頭 ask 卡住整列）併進第 4 題。</p>
+</section>
+
+<!-- ========== 我的選擇（可不用） ========== -->
+<section id="mine" class="card" hidden>
+  <h2 style="margin-top:0">我的選擇（點上面的選項會自動組成一行）</h2>
+  <p class="sub" id="count"></p>
+  <div id="line" aria-live="polite"></div>
+  <div class="row">
+    <button class="btn" id="copy" type="button">複製</button>
+    <button class="btn ghost" id="recs" type="button">沒選的照推薦補上</button>
+    <button class="btn ghost" id="clear" type="button">清掉重選</button>
+    <span id="msg" role="status"></span>
+  </div>
+</section>
+
+<footer>
+  <p>出處：<code>proto9/experiments/agent-1207/README.md</code>（洞 56～66、「自己定的」）、<code>proto9/user-advice/20261207-aos呼叫格式.md</code>（呼叫格式 v0.0.8、kernel v0.1.0～0.1.2、proc v0.1.0、agent 原始碼 v0.1.0～0.1.3、執行中的本體 v0.1.0～0.1.7、tooldef v0.1.0）、<code>proto8/thinking/2026-12/07/agent介面-1207.md</code>（「定了的」表與原話；第 80 段「弄成網頁放到桌面我慢慢看」）。「推薦」是 AI 的推薦，還沒定；「現況」是原型現在的做法。</p>
+</footer>
+</main>
+
+<script>
+{
+const KEY = 'holes-1207', N = 5;
+let pick = {};
+try { pick = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { pick = {}; }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(pick)); } catch (e) {} };
+const mine = document.getElementById('mine'), lineEl = document.getElementById('line'),
+      countEl = document.getElementById('count'), msg = document.getElementById('msg');
+mine.hidden = false;
+const text = () => Object.keys(pick).sort().map(q => `第 ${q} 題 ${pick[q]}`).join('、');
+function render() {
+  document.querySelectorAll('.opt').forEach(b => b.setAttribute('aria-pressed', String(pick[b.dataset.q] === b.dataset.k)));
+  const n = Object.keys(pick).length;
+  const left = []; for (let i = 1; i <= N; i++) if (!pick[i]) left.push(i);
+  countEl.textContent = n ? `已選 ${n}／${N} 題` + (left.length ? `，還沒選：第 ${left.join('、')} 題` : '，全部選完。') : `還沒選（共 ${N} 題）。`;
+  lineEl.textContent = n ? text() : '（點上面的選項，這裡會自動組成一行）';
+}
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('.opt'); if (!b) return;
+  const q = b.dataset.q, k = b.dataset.k;
+  if (pick[q] === k) delete pick[q]; else pick[q] = k;
+  save(); render(); msg.textContent = '';
+});
+document.getElementById('copy').addEventListener('click', async () => {
+  const t = text();
+  if (!t) { msg.textContent = '還沒選任何一題。'; return; }
+  try { await navigator.clipboard.writeText(t); msg.textContent = '已複製，貼到終端給 eca-aos 就好。'; }
+  catch (e) {
+    try { const r = document.createRange(); r.selectNodeContents(lineEl); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } catch (e2) {}
+    msg.textContent = '沒辦法自動複製，已幫你選取，自己複製一下。';
+  }
+});
+document.getElementById('recs').addEventListener('click', () => {
+  let n = 0;
+  document.querySelectorAll('.opt[data-rec]').forEach(b => { if (!pick[b.dataset.q]) { pick[b.dataset.q] = b.dataset.k; n++; } });
+  save(); render(); msg.textContent = n ? `補了 ${n} 題。` : '沒有可以補的。';
+});
+document.getElementById('clear').addEventListener('click', () => { pick = {}; save(); render(); msg.textContent = '已清掉。'; });
+render();
+}
+</script>
+</body>
+</html>

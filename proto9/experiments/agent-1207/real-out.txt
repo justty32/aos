@@ -1,4 +1,4 @@
-scratch: /home/guanyu/.aos/scratch/agent-1207/real-20261207-131215-ThBY
+scratch: /home/guanyu/.aos/scratch/agent-1207/real-20261207-132441-JDvR
 model: chatgpt-gpt-6-sol
 PASS 0 the proxy lists chatgpt-gpt-6-sol
 PASS 1 kernel exec the source folder (absolute path; over .sock no exit code: line 1 is not 'error: ')
@@ -15,8 +15,15 @@ PASS 3 ... and the tool entry: add, ok, the sum
        4	assistant	1111111111111111110
 PASS 3 the done event (a notify hook) says "tools": 1 and the hook got AOS_HOOK_EVENT=done
 PASS 4 status: idle, no warnings
+     failed ask (0 s): error: llm failed: litellm: cannot reach http://127.0.0.1:45761/v1/chat/completions: [Errno 111] Connection refused
+PASS 4b llm unreachable -> ask (no -k) fails at once: line 1 'error: llm failed: litellm: cannot reach ...'
+PASS 4b ... the English after it: the id (m2) stays, listen <id>
+     asked in 3 s; answer: 8888888
+PASS 4b llm back: the next sentence takes the failed one along; the answer has 8888888
+PASS 4b ... listen m2 gets that same answer
+PASS 4b status: idle, nothing waiting
 PASS 5 the kernel ended on SIGTERM
 PASS 5 ... and its agent with it
 PASS 5 no process left behind
 
-TOTAL: 12 PASS, 0 FAIL (7 s; model chatgpt-gpt-6-sol; scratch /home/guanyu/.aos/scratch/agent-1207/real-20261207-131215-ThBY)
+TOTAL: 17 PASS, 0 FAIL (10 s; model chatgpt-gpt-6-sol; scratch /home/guanyu/.aos/scratch/agent-1207/real-20261207-132441-JDvR)

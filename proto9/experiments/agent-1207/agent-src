@@ -8,7 +8,7 @@ import agent as A
 
 S = os.path.dirname(os.path.abspath(sys.argv[0]))   # argv[0] is S/.exec: do not follow the symlink
 USAGE = ('usage: AOS_PROC_SELF=<absolute body> S   (no argv: what kernel exec does)\n'
-         '       S agent ask [--queue] [-t S] [text...]\n'
+         '       S agent ask [--queue] [-t S] [-k] [text...]\n'
          '       S agent llm | system | tools ls | tools get <name> | hook ls [-a] | hook <event> ls\n')
 
 
@@ -28,7 +28,8 @@ def main(argv):
         p = L.AP('agent ask')
         p.add_argument('--queue', action='store_true')
         p.add_argument('-t', '--timeout', type=float, default=A.ASK_TIMEOUT)
-        p.add_argument('text', nargs='*')
+        p.add_argument('-k', '--keep-waiting', action='store_true')   # taken for the same argv as a running ask; a one-shot
+        p.add_argument('text', nargs='*')                              # has no next round, so a failed llm call fails at once
         a = p.parse_args(rest)
         if a.timeout <= 0:
             raise L.UsageError('agent ask: -t must be more than 0 seconds')

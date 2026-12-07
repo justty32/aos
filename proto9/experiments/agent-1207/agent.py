@@ -85,6 +85,17 @@ def ask_timeout_text(t, mid, where, root):
             'drop the whole round (and every message in it).')
 
 
+def ask_stalled_text(reason, mid, root):
+    """v0.1.3 "the one who asks does not just wait": an ask (no -k) whose round stopped (llm failed / blocked) fails at once.
+    Line 1 "error: llm failed|blocked: <reason>" (reason is one line already); then, in English, what became of the message."""
+    why = ('a before_llm hook blocked the model call' if reason.startswith('llm blocked:')
+           else 'the model call did not go through')
+    return (f'{reason}\nThe round that took in this message (id {mid}) stopped without an answer: {why}. The message is not lost: '
+            f'it stays in the history and goes to the model again with the next message said to the agent, which answers it '
+            f'too (one answer for all of them). Use "{root} agent listen {mid}" to get that answer later (listen keeps waiting), '
+            'or ask with -k (--keep-waiting) to wait for it instead of failing at once.')
+
+
 # ---------- the source folder (source v0.1.3) ----------
 
 def load_source(S):
@@ -246,6 +257,7 @@ class Agent:
         self.inbox, self.answers, self.known = [], {}, set()
         self.round = None
         self.stalled = None       # v0.1.3: {"ids", "added", "reason"} of a round that stopped (llm failed / before_llm blocked)
+        self.stall_notes = {}     # v0.1.3: id -> the one-line reason its round last stopped (an ask without -k fails on it)
         self.oneshot = False      # a one-shot S agent ask: nobody can say a next sentence, so a stopped round answers rc 1
         self.warnings = []
         self.n = 0
@@ -395,8 +407,10 @@ class Agent:
                 self.cv.wait(left)
             return self.answers[mid]
 
-    def ask(self, text, queue=False, timeout=ASK_TIMEOUT):
-        """v0.1.0 ask with -t: say, wait for the answer at most timeout s; on timeout withdraw it if it was not taken in yet."""
+    def ask(self, text, queue=False, timeout=ASK_TIMEOUT, keep=False):
+        """v0.1.0 ask with -t: say, wait for the answer at most timeout s; on timeout withdraw it if it was not taken in yet.
+        v0.1.3: when the round it is in stops (llm failed / before_llm blocked) it fails at once ("error: llm failed|blocked:
+        ...", the message stays); keep (-k, --keep-waiting) waits on for the answer or the -t instead."""
         end = time.time() + timeout
         box = {}
         th = threading.Thread(target=lambda: box.__setitem__('said', self.say(text, queue, box)), daemon=True)
@@ -410,12 +424,16 @@ class Agent:
         rc, mid = box['said']
         if rc:
             return rc, mid
-        res = self.listen(mid, end)
-        if res is not None:
-            return res
         with self.cv:
+            while mid not in self.answers and (keep or mid not in self.stall_notes):
+                left = end - time.time()
+                if left <= 0:
+                    break
+                self.cv.wait(left)
             if mid in self.answers:
                 return self.answers[mid]
+            if not keep and mid in self.stall_notes:
+                return 1, ask_stalled_text(self.stall_notes[mid], mid, self.root())
             for i, m in enumerate(self.inbox):
                 if m['id'] == mid:
                     del self.inbox[i]
@@ -521,7 +539,7 @@ class Agent:
                 n = len(self.history)
             blocked = self.gate('before_llm', {'history_len': n})
             if blocked is not None:
-                return self.finish(r, 1, f'blocked before llm: {blocked[1]}', stall=True)
+                return self.finish(r, 1, f'llm blocked: the before_llm hook "{blocked[0]}" blocked it: {blocked[1]}', stall=True)
             with self.cv:
                 llm = list(self.llm)
             if not llm:
@@ -601,10 +619,14 @@ class Agent:
                 ids = {id(e) for e in r['added']}
                 self.history[:] = [e for e in self.history if id(e) not in ids]
             if stall and not self.oneshot and not self.stopping:
-                self.stalled = {'ids': list(r['ids']), 'added': list(r['added']), 'reason': ' '.join(text.split())[:300]}
+                reason = ' '.join(text.split())[:300]
+                self.stalled = {'ids': list(r['ids']), 'added': list(r['added']), 'reason': reason}
+                for i in r['ids']:      # an ask (no -k) waiting on one of them fails at once (v0.1.3)
+                    self.stall_notes[i] = reason
             else:
                 for i in r['ids']:
                     self.answers[i] = (rc, text)
+                    self.stall_notes.pop(i, None)
             if self.round is r:
                 self.round = None
             pending = len(self.inbox)
@@ -752,6 +774,7 @@ class Agent:
             p.add_argument('--queue', action='store_true')
             if sub == 'ask':
                 p.add_argument('-t', '--timeout', type=float, default=ASK_TIMEOUT)
+                p.add_argument('-k', '--keep-waiting', action='store_true')    # v0.1.3: do not fail when the round stops
             p.add_argument('text', nargs='*')     # words starting with "-" go after "--" (argparse)
             a = p.parse_args(rest)
             if sub == "ask" and a.timeout <= 0:
@@ -760,7 +783,7 @@ class Agent:
             if not text.strip():
                 raise L.UsageError(f'agent {sub}: empty message (give it in argv or on stdin)')
             if sub == 'ask':
-                rc, ans = self.ask(text, a.queue, a.timeout)
+                rc, ans = self.ask(text, a.queue, a.timeout, a.keep_waiting)
                 return reply(out, rc, ans)
             return reply(out, *self.say(text, a.queue))
         if sub == 'listen':
@@ -1111,7 +1134,8 @@ def run(S, body):
 
 def ask_once(S, text, queue=False, timeout=ASK_TIMEOUT):
     """Source v0.1.1 `S agent ask`: start one in-process, give it the sentence, print the answer, end it.
-    -t (our own here, like the running ask): on timeout the one-shot agent is ended either way, so nothing answers later."""
+    -t (our own here, like the running ask): on timeout the one-shot agent is ended either way, so nothing answers later.
+    A failed or blocked llm call answers "llm failed|blocked: ..." at once (no next round can come), -k or not."""
     a = Agent(None, S)
     a.oneshot = True
     a.apply_source(load_source(S))

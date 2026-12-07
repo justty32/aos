@@ -529,9 +529,10 @@ xt "8.1 llm set -- <path> ... (a -- before the path is dropped)" 0 '' "$C" "$P7"
 xt "8.1 ... printed without it" 0 "^$ME/fake-llm --model bob-2 --effort high\$" "$C" "$P7" agent llm
 xt "8.2 stdin carries the tooldefs" 0 '^tools=add,echo,fail$' "$C" "$P7" agent ask show tools
 "$C" "$P7" agent hook llm_failed add "$W/h/log-ev" >/dev/null; : > "$W/hooklog"
-s0=$(date +%s%N); x "$C" "$P7" agent ask -t 1 badjson; MS=$(ms $s0); IB=$(idof)
-t "8.3 llm prints junk -> the round stops; ask -t 1 times out (error), says why and that it stays" E "^error: ask timed out.*was taken in, but its round stopped without an answer \(llm failed: llm reply is not \{\"text\", \"calls\"\} JSON.*goes to the model again with the next message"
-c "8.3 ... after about 1 s ($MS ms)" [ "$MS" -lt 2500 ]
+s0=$(date +%s%N); x "$C" "$P7" agent ask badjson; MS=$(ms $s0); IB=$(idof)
+t "8.3 llm prints junk -> the round stops; ask (no -k) fails at once: line 1 'error: llm failed: <reason>' (v0.1.3)" E '^error: llm failed: llm reply is not \{"text", "calls"\} JSON: this is not json$'
+c "8.3 ... line 1 is just that; the English after it says the id ($IB) stays, goes with the next round, listen <id>" bash -c '[ "$(printf "%s\n" "$0" | head -1)" = "error: llm failed: llm reply is not {\"text\", \"calls\"} JSON: this is not json" ] && printf "%s\n" "$0" | sed 1d | grep -q "(id $1) stopped without an answer: the model call did not go through\. The message is not lost: it stays in the history and goes to the model again with the next message.*agent listen $1\" to get that answer later"' "$OUT" "$IB"
+c "8.3 ... at once ($MS ms)" [ -n "$IB" -a "$MS" -lt 1500 ]
 c "8.3 ... llm_failed fired" waitfor 'grep -q "\"llm_failed\"" "$W/hooklog"'
 c "8.3 ... back to idle" waitfor '[ "$(first "$P7/agent/status")" = idle ]'
 xt "8.3 ... status line 2 says who waits and why (ours)" 0 "^waiting: $IB \(their round stopped: llm failed: llm reply is not" "$C" "$P7" agent status
@@ -549,7 +550,9 @@ xt "8.3 ... and the second" 0 '^echo: was junk \| was fail \| next one$' "$C" "$
 xt "8.3 ... status has no waiting line now" 0 '^idle$' "$C" "$P7" agent status
 c "8.3 ... (just the one line)" [ "$(lines)" = 1 ]
 "$C" "$P7" agent llm set "$ME/fake-llm" --fail
-xt "8.3 llm set with --fail -> every ask stops (error with -t)" E 'round stopped without an answer \(llm failed: fake-llm: told to fail' "$C" "$P7" agent ask -t 1 anything
+s0=$(date +%s%N); x "$C" "$P7" agent ask -k -t 1 anything; MS=$(ms $s0)
+t "8.3 llm set with --fail; ask -k -t 1 does not fail at once: it times out, the third text (stays, goes with the next one)" E '^error: ask timed out after 1s\. .*round stopped without an answer \(llm failed: fake-llm: told to fail'
+c "8.3 ... after the -t, about 1 s ($MS ms)" [ "$MS" -ge 900 -a "$MS" -lt 2500 ]
 x "$C" "$P7" agent say then cancelled; IX=$(printf '%s\n' "$OUT" | tail -1)
 waitfor '"$C" "$P7" agent status | grep -q "^waiting: .*$IX"'
 x "$C" "$P7" agent history ls -a; NX=$(lines)
@@ -564,6 +567,37 @@ SF=$W/src-fail; mkdir -p "$SF/agent"; ln -s "$ME/agent-src" "$SF/.exec"; echo "$
 s0=$(date +%s%N); x "$C" "$SF" agent ask hi; MS=$(ms $s0)
 t "8.3 a one-shot S agent ask whose llm fails -> exit 1 at once, 'error: ' (no next sentence can come; ours)" E1 '^error: llm failed: fake-llm: told to fail'
 c "8.3 ... ($MS ms)" [ "$MS" -lt 3000 ]
+x "$C" "$SF" agent ask -k hi
+t "8.3 ... -k too: a one-shot has no next round, so it still fails at once (ours)" E1 '^error: llm failed: fake-llm: told to fail'
+
+echo; echo "# 8a. running agent v0.1.3: ask does not just wait (-k, --keep-waiting)"
+"$C" "$P7" agent llm set "$ME/fake-llm" --fail; "$C" "$P7" agent history rm 1- >/dev/null 2>&1
+s0=$(date +%s%N); x "$C" "$P7" agent ask first fails; MS=$(ms $s0); I1=$(idof)
+t "8.8 llm fails -> ask (no -k, default -t 600) fails at once: 'error: llm failed: <its stdout>'" E '^error: llm failed: fake-llm: told to fail \(--fail\)$'
+c "8.8 ... at once ($MS ms), with the id ($I1)" [ -n "$I1" -a "$MS" -lt 1500 ]
+c "8.8 ... line 2 on (English): the id stays, goes with the next round, listen <id>, or -k" bash -c 'printf "%s\n" "$0" | sed 1d | grep -q "(id $1) stopped without an answer.*it stays in the history and goes to the model again with the next message said to the agent.*agent listen $1\".*-k (--keep-waiting)"' "$OUT" "$I1"
+xt "8.8 ... the sentence is in the history" 0 "^[0-9]+${TAB}user${TAB}first fails\$" "$C" "$P7" agent history ls -a
+xt "8.8 ... and waits (status line 2)" 0 "^waiting: $I1 \(their round stopped: llm failed: fake-llm: told to fail" "$C" "$P7" agent status
+CAP=1.5 x "$C" "$P7" agent listen "$I1"
+c "8.8 ... listen on it keeps waiting (cut by our 1.5 s cap: 124, no output)" [ "$RC" = 124 -a -z "$OUT" ]
+( "$C" "$P7" agent ask -k -t 15 kept one > "$W/k.out" 2>&1; echo "rc=$?" >> "$W/k.out" ) & KA=$!; BG+=("$KA")
+c "8.9 ask -k: its round stops too (both ids wait)" waitfor '"$C" "$P7" agent status | grep -qE "^waiting: $I1 m[0-9]+ \(their round stopped: llm failed"'
+sleep 1
+c "8.9 ... but ask -k does not fail: still waiting 1 s later" [ ! -s "$W/k.out" ]
+"$C" "$P7" agent llm set "$ME/fake-llm"
+xt "8.9 llm fixed; the next sentence takes both along: one answer" 0 '^echo: first fails \| kept one \| wake up$' "$C" "$P7" agent ask -t 5 wake up
+c "8.9 ... and the ask -k gets that answer (aoscall 0)" waitfor 'grep -q "^rc=0$" "$W/k.out" && [ "$(head -1 "$W/k.out")" = "echo: first fails | kept one | wake up" ]'
+xt "8.9 ... listen <id> of the ask that failed at once answers it too" 0 '^echo: first fails \| kept one \| wake up$' "$C" "$P7" agent listen "$I1"
+x "$C" "$P7" agent history ls -a
+c "8.9 ... the history: the three user lines, then the one answer" [ "$(printf '%s\n' "$OUT" | cut -f2- | tr '\n\t' '| ')" = "user first fails|user kept one|user wake up|assistant echo: first fails | kept one | wake up|" ]
+"$C" "$P7" agent llm set "$ME/fake-llm" --fail
+s0=$(date +%s%N); x "$C" "$P7" agent ask --keep-waiting -t 1.5 long wait; MS=$(ms $s0); I2=$(idof)
+t "8.10 ask --keep-waiting -t 1.5: waits to the -t, then the timeout text (taken in, its round stopped, stays)" E '^error: ask timed out after 1\.5s\. The message \(id m[0-9]+\) was taken in, but its round stopped without an answer \(llm failed: fake-llm: told to fail'
+c "8.10 ... after about 1.5 s ($MS ms)" [ "$MS" -ge 1400 -a "$MS" -lt 3000 ]
+xt "8.10 ... still in the history" 0 "^[0-9]+${TAB}user${TAB}long wait\$" "$C" "$P7" agent history ls -a
+"$C" "$P7" agent llm set "$ME/fake-llm"
+xt "8.10 ... answered with the next sentence" 0 '^echo: long wait \| after it$' "$C" "$P7" agent ask -t 5 after it
+xt "8.10 ... listen <id> gets it" 0 '^echo: long wait \| after it$' "$C" "$P7" agent listen "$I2"
 
 echo; echo "# 8b. llm/litellm (the real one's adapter, against a fake OpenAI server on 127.0.0.1: no network)"
 LL=$ME/llm/litellm
@@ -691,11 +725,19 @@ xt "10.3 ... lets others through" 0 '^echo: allowed thing$' "$C" "$PH" agent ask
 xt "10.3 --blockable on before_tool: the reason goes to the model as the result" 0 '^tool results: blocked: deny-echo: no echo$' "$C" "$PH" agent ask 'use echo {"text": "t"}'
 xt "10.3 ... other tools pass" 0 '^tool results: 3$' "$C" "$PH" agent ask 'use add {"a": 1, "b": 2}'
 "$C" "$PH" agent hook before_llm add -b "$W/h/always-no" >/dev/null
-xt "10.3 before_llm blocked: the round stops (v0.1.3: ask -t 1 -> error, stays for next time)" E 'round stopped without an answer \(blocked before llm: always-no: not now\)' "$C" "$PH" agent ask -t 1 any; IA=$(idof)
+s0=$(date +%s%N); x "$C" "$PH" agent ask any; MS=$(ms $s0); IA=$(idof)
+t "10.3 before_llm blocked: the round stops; ask (no -k) fails at once: line 1 'error: llm blocked: <the hook's stdout>' (v0.1.3)" E '^error: llm blocked: the before_llm hook "always-no" blocked it: always-no: not now$'
+c "10.3 ... at once ($MS ms); the English after it: the id ($IA) stays, goes with the next round, listen <id>" bash -c '[ -n "$1" -a "$2" -lt 1500 ] && printf "%s\n" "$0" | sed 1d | grep -q "(id $1) stopped without an answer: a before_llm hook blocked the model call\. The message is not lost: it stays in the history.*agent listen $1\""' "$OUT" "$IA" "$MS"
 c "10.3 ... back to idle" waitfor '[ "$(first "$PH/agent/status")" = idle ]'
+xt "10.3 ... waiting (status line 2)" 0 "^waiting: $IA \(their round stopped: llm blocked: the before_llm hook \"always-no\" blocked it: always-no: not now;" "$C" "$PH" agent status
+( "$C" "$PH" agent ask -k -t 15 kept too > "$W/kb.out" 2>&1; echo "rc=$?" >> "$W/kb.out" ) & KB=$!; BG+=("$KB")
+c "10.3 ask -k: blocked too, but it keeps waiting" waitfor '"$C" "$PH" agent status | grep -qE "^waiting: $IA m[0-9]+ \(their round stopped: llm blocked"'
+sleep 1
+c "10.3 ... (nothing back 1 s later)" [ ! -s "$W/kb.out" ]
 "$C" "$PH" agent hook before_llm rm always-no
-xt "10.3 ... after the hook is gone, the next sentence takes it along" 0 '^echo: any \| later$' "$C" "$PH" agent ask -t 5 later
-xt "10.3 ... listen on the blocked one answers the same" 0 '^echo: any \| later$' "$C" "$PH" agent listen "$IA"
+xt "10.3 ... after the hook is gone, the next sentence takes them along" 0 '^echo: any \| kept too \| later$' "$C" "$PH" agent ask -t 5 later
+c "10.3 ... the ask -k gets that answer" waitfor 'grep -q "^rc=0$" "$W/kb.out" && [ "$(head -1 "$W/kb.out")" = "echo: any | kept too | later" ]'
+xt "10.3 ... listen on the blocked one answers the same" 0 '^echo: any \| kept too \| later$' "$C" "$PH" agent listen "$IA"
 "$C" "$PH" agent hook before_received add -b -t 1 "$W/h/slowhook" >/dev/null
 s0=$(date +%s%N); x "$C" "$PH" agent say slow gate; s1=$(date +%s%N)
 t "10.3 -t 1: a hook that times out blocks" E 'timed out after 1 s'
@@ -725,7 +767,8 @@ newagent; PE=$P; : > "$W/hooklog"
 for e in received done tool llm_failed status before_received before_tool before_llm; do "$C" "$PE" agent hook "$e" add "$W/h/log-ev" >/dev/null; done
 x "$C" "$PE" agent ask 'use echo {"text": "e"}'
 x "$C" "$PE" agent ask -t 5 plain
-x "$C" "$PE" agent ask -t 1 llmfail
+x "$C" "$PE" agent ask llmfail
+t "10.6 (an ask whose llm call fails: error at once)" E '^error: llm failed: fake-llm: asked to fail \(llmfail\)$'
 for e in received done tool llm_failed status before_received before_tool before_llm; do
   c "10.6 event $e fires" waitfor "grep -q '\"event\": \"$e\"' '$W/hooklog'"
 done

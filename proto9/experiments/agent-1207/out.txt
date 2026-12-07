@@ -1,4 +1,4 @@
-scratch: /home/guanyu/.aos/scratch/agent-1207/run-20261207-131402-Tzcw
+scratch: /home/guanyu/.aos/scratch/agent-1207/run-20261207-132208-gZUb
 
 # 1. call format v0.0.8
 PASS 1.2 self-exec a file (N <argv>)
@@ -34,9 +34,9 @@ PASS 1.7 stderr goes with stdout (self-exec)
 # 2. kernel v0.1.0-0.1.2
 PASS 2.1 exec <S> -> 0, last line is the proc id
 PASS 2.1 ... stdout is just the id (nothing else printed on success)
-PASS 2.1 exec answered within 1 s (107 ms, aoscall start included)
+PASS 2.1 exec answered within 1 s (267 ms, aoscall start included)
 PASS 2.1 the id is a new one (not alice)
-PASS 2.1 the agent runs with AOS_PROC_SELF = K/bodies/<id> (pid 3691138)
+PASS 2.1 the agent runs with AOS_PROC_SELF = K/bodies/<id> (pid 3799254)
 PASS 2.1 ... run with no argv (cmdline: the interpreter, then S/.exec, nothing more)
 PASS 2.1 ... X/kernel/procs/<id> links to that body (v0.1.2)
 PASS 2.1 ... the agent opened .sock and wrote the proc's state there (running) and its own status (agent/status: idle)
@@ -105,7 +105,7 @@ PASS 4.1 ... with S's tools
 PASS 4.1 ... with S's hooks (blockable before_tool in the folder)
 PASS 4.1 ... nothing left running
 PASS 4.1 S agent ask -t 1 (our own here): times out -> exit 124 and error: ; a one-shot cannot answer later
-PASS 4.1 ... after about 1 s (1308 ms)
+PASS 4.1 ... after about 1 s (1320 ms)
 PASS 4.1 ... the one-shot and its llm are gone
 PASS 4.1 S agent ask -t 0 -> 2
 PASS 4.2 S agent llm
@@ -169,7 +169,7 @@ PASS 5.5 a sentence said mid-round joins it: one shared answer (echo: butting in
 PASS 5.5 --queue: one answer each (tool results: slept 1 / echo: waits its turn)
 PASS 5.6 ask -t 5: answered in time -> 0
 PASS 5.6 ask -t 1, already in the round -> error, cannot withdraw (English)
-PASS 5.6 ... after about 1 s (1044 ms)
+PASS 5.6 ... after about 1 s (1092 ms)
 PASS 5.6 ... it says how to listen later
 PASS 5.6 ... and it does answer: listen <id>
 PASS 5.6 ask -t 1, waiting for the next model call -> error, withdrawn
@@ -186,7 +186,7 @@ PASS 6.2 agent status: idle
 PASS 6.2 state first line: busy
 PASS 6.2 ... back to idle
 PASS 6.1 agent ctl pause during a tool call -> 0
-PASS 6.1 ... it answered only once it really stopped between two steps (the tool runs 1.5 s; 1462 ms; user-advice 12-07)
+PASS 6.1 ... it answered only once it really stopped between two steps (the tool runs 1.5 s; 1540 ms; user-advice 12-07)
 PASS 6.1 ... so the status is paused already when it answers
 PASS 6.1 ... the tool finished, the model not asked yet
 PASS 6.1 edit history while paused
@@ -257,8 +257,9 @@ PASS 8.1 ... the llm did not change
 PASS 8.1 llm set -- <path> ... (a -- before the path is dropped)
 PASS 8.1 ... printed without it
 PASS 8.2 stdin carries the tooldefs
-PASS 8.3 llm prints junk -> the round stops; ask -t 1 times out (error), says why and that it stays
-PASS 8.3 ... after about 1 s (1088 ms)
+PASS 8.3 llm prints junk -> the round stops; ask (no -k) fails at once: line 1 'error: llm failed: <reason>' (v0.1.3)
+PASS 8.3 ... line 1 is just that; the English after it says the id (m8) stays, goes with the next round, listen <id>
+PASS 8.3 ... at once (351 ms)
 PASS 8.3 ... llm_failed fired
 PASS 8.3 ... back to idle
 PASS 8.3 ... status line 2 says who waits and why (ours)
@@ -270,12 +271,33 @@ PASS 8.3 ... listen on the first now answers
 PASS 8.3 ... and the second
 PASS 8.3 ... status has no waiting line now
 PASS 8.3 ... (just the one line)
-PASS 8.3 llm set with --fail -> every ask stops (error with -t)
+PASS 8.3 llm set with --fail; ask -k -t 1 does not fail at once: it times out, the third text (stays, goes with the next one)
+PASS 8.3 ... after the -t, about 1 s (1071 ms)
 PASS 8.3 cancel the round that took the waiting ones along
 PASS 8.3 ... the waiting ones are cancelled with it
 PASS 8.3 ... and their lines leave the history too (26 lines)
 PASS 8.3 a one-shot S agent ask whose llm fails -> exit 1 at once, 'error: ' (no next sentence can come; ours)
-PASS 8.3 ... (155 ms)
+PASS 8.3 ... (167 ms)
+PASS 8.3 ... -k too: a one-shot has no next round, so it still fails at once (ours)
+
+# 8a. running agent v0.1.3: ask does not just wait (-k, --keep-waiting)
+PASS 8.8 llm fails -> ask (no -k, default -t 600) fails at once: 'error: llm failed: <its stdout>'
+PASS 8.8 ... at once (85 ms), with the id (m14)
+PASS 8.8 ... line 2 on (English): the id stays, goes with the next round, listen <id>, or -k
+PASS 8.8 ... the sentence is in the history
+PASS 8.8 ... and waits (status line 2)
+PASS 8.8 ... listen on it keeps waiting (cut by our 1.5 s cap: 124, no output)
+PASS 8.9 ask -k: its round stops too (both ids wait)
+PASS 8.9 ... but ask -k does not fail: still waiting 1 s later
+PASS 8.9 llm fixed; the next sentence takes both along: one answer
+PASS 8.9 ... and the ask -k gets that answer (aoscall 0)
+PASS 8.9 ... listen <id> of the ask that failed at once answers it too
+PASS 8.9 ... the history: the three user lines, then the one answer
+PASS 8.10 ask --keep-waiting -t 1.5: waits to the -t, then the timeout text (taken in, its round stopped, stays)
+PASS 8.10 ... after about 1.5 s (1623 ms)
+PASS 8.10 ... still in the history
+PASS 8.10 ... answered with the next sentence
+PASS 8.10 ... listen <id> gets it
 
 # 8b. llm/litellm (the real one's adapter, against a fake OpenAI server on 127.0.0.1: no network)
 PASS 8.4 only gpt / chatgpt models: ollama-* -> 2
@@ -333,7 +355,7 @@ PASS 9.5 --desc - reads it from stdin (our own)
 PASS 9.5 ... ls
 PASS 9.5 --desc 'two words' over .sock -> 2 (argv is split on spaces)
 PASS 9.5 rm and add again without --desc: back to the tooldef's
-PASS 9.6 a tool gets AOS_AGENT_SELF = the agent's root, absolute (/home/guanyu/.aos/scratch/agent-1207/run-20261207-131402-Tzcw/K/bodies/alice-9)
+PASS 9.6 a tool gets AOS_AGENT_SELF = the agent's root, absolute (/home/guanyu/.aos/scratch/agent-1207/run-20261207-132208-gZUb/K/bodies/alice-9)
 PASS 9.6 ... the old name AGENT_BODY is gone
 PASS 9.6 ... and the kernel's AOS_PROC_SELF does not reach the tool (the agent drops it)
 PASS 9.6 ... nor AOS_HOOK_EVENT (that is for hooks)
@@ -355,11 +377,11 @@ PASS 10.1 bad event id -> 2
 PASS 10.1 a relative target -> error, says use an absolute path
 PASS 10.2 notify: fires with the event JSON on stdin
 PASS 10.2 ... logged twice (log-ev and log2)
-PASS 10.2 notify does not wait for the hook (88 ms, the hook takes 3 s)
+PASS 10.2 notify does not wait for the hook (183 ms, the hook takes 3 s)
 PASS 10.9 notify hooks in one line (v0.1.5): ask with 2 hooks on received, 1 on done (0.4 s each)
-PASS 10.9 ... the agent does not wait for them (123 ms)
+PASS 10.9 ... the agent does not wait for them (124 ms)
 PASS 10.9 ... one at a time, in event order, on one event in ls order; each knows its event by AOS_HOOK_EVENT
-PASS 10.9 emit: its hooks go in the line too; emit does not wait (40 ms)
+PASS 10.9 emit: its hooks go in the line too; emit does not wait (175 ms)
 PASS 10.9 ... the stuck one (-t 1) is killed after 1 s and the next runs; AOS_HOOK_EVENT is the emitted name
 PASS 10.9 ... (the stuck one's sleep is gone)
 PASS 10.3 -b on before_received
@@ -368,12 +390,17 @@ PASS 10.3 ... ask too
 PASS 10.3 ... lets others through
 PASS 10.3 --blockable on before_tool: the reason goes to the model as the result
 PASS 10.3 ... other tools pass
-PASS 10.3 before_llm blocked: the round stops (v0.1.3: ask -t 1 -> error, stays for next time)
+PASS 10.3 before_llm blocked: the round stops; ask (no -k) fails at once: line 1 'error: llm blocked: <the hook's stdout>' (v0.1.3)
+PASS 10.3 ... at once (148 ms); the English after it: the id (m6) stays, goes with the next round, listen <id>
 PASS 10.3 ... back to idle
-PASS 10.3 ... after the hook is gone, the next sentence takes it along
+PASS 10.3 ... waiting (status line 2)
+PASS 10.3 ask -k: blocked too, but it keeps waiting
+PASS 10.3 ... (nothing back 1 s later)
+PASS 10.3 ... after the hook is gone, the next sentence takes them along
+PASS 10.3 ... the ask -k gets that answer
 PASS 10.3 ... listen on the blocked one answers the same
 PASS 10.3 -t 1: a hook that times out blocks
-PASS 10.3 ... after about 1 s (1086 ms)
+PASS 10.3 ... after about 1 s (1070 ms)
 PASS 10.3 a hook that dies blocks (no output -> a made-up reason)
 PASS 10.4 hook <event> ls: name TAB kind TAB target
 PASS 10.4 hook ls: events and counts only
@@ -384,10 +411,11 @@ PASS 10.4 ... 6 lines (alice brings deny-danger)
 PASS 10.5 hook <event> rm
 PASS 10.5 rm unknown -> 1
 PASS 10.3 say 'taken' = past the blockable before_received hooks: it waits for them (user-advice 12-07)
-PASS 10.3 ... about 2 s, the hook's time (2095 ms)
+PASS 10.3 ... about 2 s, the hook's time (2127 ms)
 PASS 10.8 (v0.1.0) ask -t 0.5 while the before_received hooks still run -> error, withdrawn with no id (user-advice 12-07)
-PASS 10.8 ... after about 0.5 s (598 ms; the hook takes 2 s)
+PASS 10.8 ... after about 0.5 s (599 ms; the hook takes 2 s)
 PASS 10.8 ... the hook let it through later, but it was not taken in
+PASS 10.6 (an ask whose llm call fails: error at once)
 PASS 10.6 event received fires
 PASS 10.6 event done fires
 PASS 10.6 event tool fires
@@ -398,7 +426,7 @@ PASS 10.6 event before_tool fires
 PASS 10.6 event before_llm fires
 PASS 10.6 done carries "tools": how many tool calls ran this round (v0.1.5), and pending (ours)
 PASS 10.6 ... a round with no tool call: "tools": 0
-PASS 10.7 every event JSON carries "agent": the absolute root (/home/guanyu/.aos/scratch/agent-1207/run-20261207-131402-Tzcw/K/bodies/alice-12)
+PASS 10.7 every event JSON carries "agent": the absolute root (/home/guanyu/.aos/scratch/agent-1207/run-20261207-132208-gZUb/K/bodies/alice-12)
 PASS 10.7 ... usable as a root (status through it)
 PASS 10.7 a tool is called with its args only (no "agent")
 PASS 10.7 ... its stdin was exactly the args
@@ -418,7 +446,7 @@ PASS 11.3 emit before_anything -> 1
 PASS 11.3 a bad event id -> 2
 PASS 11.3 emit ls -> 2
 PASS 11.4 nobody hooked -> still 0
-PASS 11.4 emit does not wait for the hooks (131 ms, the hook takes 3 s)
+PASS 11.4 emit does not wait for the hooks (44 ms, the hook takes 3 s)
 PASS 11.5 -b on a new non-before_ event -> 1
 PASS 11.5 before_ names are kept for the built-in: -b on before_custom -> error listing the ones there (v0.1.5)
 PASS 11.5 ... without -b too
@@ -502,4 +530,4 @@ PASS 13.1 its 12 procs ended with it
 PASS 13.2 no process left behind
 PASS 13.3 every failed command over .sock said 'error: ' on line 1 (the servers log BUG otherwise)
 
-TOTAL: 474 PASS, 0 FAIL (101 s; scratch /home/guanyu/.aos/scratch/agent-1207/run-20261207-131402-Tzcw)
+TOTAL: 500 PASS, 0 FAIL (122 s; scratch /home/guanyu/.aos/scratch/agent-1207/run-20261207-132208-gZUb)
