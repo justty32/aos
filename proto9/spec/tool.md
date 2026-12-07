@@ -70,7 +70,7 @@ tools/                 （例：原始碼夾 S/agent/tools/，或任何地方；
    - 12-06 的「`name` 要跟檔名一樣」退場：agent 的名字取自 tooldef 的 `name`，要換用 `tools add --name N`（agent v0.1.4），檔名不再相干。（改・12-07，照 agent v0.1.4）
 3. **`description` 是不空的字串，1024 字內**（Agent Skills 的上限）。加的人不信任它時用 `tools add --desc TEXT`（有空白、走 `.sock` 時用 `--desc -` 從 stdin 讀）蓋掉。（上限【擬】・fable 報告第六節；`--desc` 定・agent 第 39 段，`--desc -` 是呼叫格式那份 AI 直接定的）
 4. **`inputSchema` 是一份合法的 JSON Schema，頂層 `"type": "object"`**：參數一律是一個 JSON 物件（MCP、OpenAI、Anthropic 都這樣要）。（定・12-06「結構化參數」；頂層一定是物件【擬】）
-5. **資料夾工具只認 `X/tooldef.json` 這個名字**，不套 agent 原始碼 v0.1.3 的找檔規則（`tooldef.md`、`tooldef` 之類不算）。（【擬・12-07】，題單篩第 6 點；tooldef 第 1 條字面就是 `X/tooldef.json`）
+5. **資料夾工具只認 `X/tooldef.json` 這個名字**，不套 agent 原始碼 v0.1.3 的找檔規則（`tooldef.md`、`tooldef` 之類不算）。（定・agent 第 70 段選甲，題單篩第 6 點；tooldef 第 1 條字面就是 `X/tooldef.json`）
 6. **工具本身要照呼叫格式叫得動**：檔案是可執行檔或 sock；資料夾有 `X/.exec`、`X/.sock` 或 `X/.in`／`X/.out`（呼叫格式第 2、3、5 條）。（照 tooldef「承繼呼叫格式」推）
    - 叫不動的普通檔：照呼叫格式第 4 條，`X tooldef` 會印出 X 的整份內容，叫它也只印出自己。所以一份內容就是 tooldef JSON 的純文字檔「合」tooldef，被叫時只會把那份 JSON 當結果。規範不另外擋。（【擬・12-07】）
 7. **檔案工具要拿描述，就得呼叫它一次（`X tooldef`）**；`tools add` 因此一定會執行它。檢查時准做哪些呼叫不規定（使用者 12-07 agent 第 42 段，題單頁 A4 選乙）。（定）
