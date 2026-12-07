@@ -10,7 +10,7 @@
       topic: 'before_shell',
       page: 'before_shell.html',
       readme: R + 'before_shell調查-1207/README.md',
-      intro: '使用者第 136～138 段已定：不加 before_shell 事件，用 before_tool 掛一支攔截 shell 工具的 `-b` hook；改寫併進 -b 的 stdout，不另開 -r。第 139 段：參數被改了不讓模型知道。第 140 段：對照表只放攔截程式，tooldef 不動。所以這份不動任何規範條文，只剩一題。',
+      intro: '使用者第 136～140、146 段已答完：不加 before_shell 事件，用 before_tool 掛一支攔截 shell 工具的 `-b` hook（攔截程式）；改寫併進 -b 的 stdout；模型不知道參數被改了；對照表只放攔截程式，tooldef 不動。條文已寫進 user-advice 的執行中的本體 v0.1.14（跟 hook補事件同一版）。唯一的一題標已答。',
       questions: [
         {
           id: 'before_shell/Q1', title: '攔截程式算規範，還是只是範例',
@@ -19,7 +19,9 @@
             O('甲', '只是範例：proto9 出廠附一支，設定檔格式是它自己的，不寫進規範，也不預設掛上。', '規範一個字不加；別人寫的攔截程式，表的格式可能各不一樣。'),
             O('乙', '寫進規範：固定名字、設定檔的位置與格式，出廠預設掛上。', '每隻 agent 一起來就有同一套；要多一份規範，「改寫規則」要定成一套小語言，沒設定的人也會被擋。')
           ],
-          recommend: '甲', note: '要擋什麼每個人不一樣；proto8 逐條擋指令的 guard 一直被繞、最後沒出廠。規範只管介面（-b 的 stdout）。'
+          recommend: '甲', note: '要擋什麼每個人不一樣；proto8 逐條擋指令的 guard 一直被繞、最後沒出廠。規範只管介面（-b 的 stdout）。',
+          preset: { answer: '甲', why: '第 146 段：「都按推薦。」',
+            note: '出廠附一支（例如 shell-guard）、預設不掛，不寫進規範；規範只在執行中的本體 v0.1.14 第 3 條留一句指路。' }
         }
       ]
     },
@@ -763,7 +765,7 @@
       topic: 'hook補事件',
       page: 'hook-started-rewrite.html',
       readme: R + 'hook補事件調查-1207/README.md',
-      intro: '補 started 事件（起來時發）與「before_tool 的 -b hook 用 stdout 改參數」。第 137、138 段已定：改寫併進 -b，不另開 -r（返回碼非 0＝擋；0＋空＝放行；0＋`{"args": {...}}`＝放行並改參數），好幾支照 ls 順序一支接一支。第 139 段已定：模型不知道參數被改了。',
+      intro: '使用者第 146、147 段已答完，條文已寫進 user-advice 的執行中的本體 v0.1.14（started 事件、before_tool 的 -b 用 stdout 改參數）。6 題都標了已答；第 1 題鍵名改成 `init`，第 3 題跟推薦不同、第 4 題不是原選項，備註裡寫清楚了。',
       questions: [
         {
           id: 'hook補事件/Q1', title: 'started 什麼時候發，hook 怎麼分第一次和再起',
@@ -773,7 +775,9 @@
             O('乙', '只有第一次起來發。', '再起時要做事的沒地方掛；跑著時才掛上的永遠收不到。'),
             O('丙', '兩個事件名：`started`（第一次）、`restarted`（再起）。', '兩邊都要的 hook 得掛兩次。')
           ],
-          recommend: '甲', note: '你 11-11 給 on_clock 定過「每次睡醒、重起也都會先跑一次」；proto8 after_start 也是每次都發；timer、使用者專區兩份擬稿都要再起時也發。'
+          recommend: '甲', note: '你 11-11 給 on_clock 定過「每次睡醒、重起也都會先跑一次」；proto8 after_start 也是每次都發；timer、使用者專區兩份擬稿都要再起時也發。',
+          preset: { answer: '甲', why: '第 147 段：「1.甲，restored改init。」',
+            note: '鍵名從 restored 改成 init：`"init": true|false`。意思反過來（AI 讀法）：true＝第一次起來，false＝停掉或睡著之後再起。寫進執行中的本體 v0.1.14 第 1 條。' }
         },
         {
           id: 'hook補事件/Q2', title: 'started 的 hook 失敗，agent 要不要跟著起不來',
@@ -782,7 +786,9 @@
             O('甲', '不要。只通知，失敗不管；要它停的 hook 自己叫 `ctl stop`。', '不加東西，也不會卡死。'),
             O('乙', '要，照 proto8。', '要讓 started 破例能掛 `-b`（或加 `before_start`），kernel exec「一秒內回完」跟 hook 的 60 秒要另外合；壞掉的 hook 存在本體裡，每次再起都起不來，又叫不到 `hook rm`，只能去改存檔。')
           ],
-          recommend: '甲', note: ''
+          recommend: '甲', note: '',
+          preset: { answer: '甲', why: '第 147 段：「2.甲」',
+            note: '只通知，hook 失敗不影響起來；要它停的 hook 自己叫 ctl stop。改掉 proto8 11-20、11-21 的做法。寫進 v0.1.14 第 1 條。' }
         },
         {
           id: 'hook補事件/Q3', title: '返回碼 0，stdout 卻寫壞了（不是空、也不是合格的 `{"args": {...}}`），怎麼辦',
@@ -791,7 +797,9 @@
             O('甲', '擋下，理由用英文寫是哪支 hook 的 stdout 不合。', '想改卻寫錯的不會悄悄照原參數跑；放行時順手印字的舊 hook 要改成不印，stderr 混進來的也會變成擋。'),
             O('乙', '當成放行、不改，照原參數跑；寫一行警告進 status。', '舊 hook 照常；但想改的沒改成，工具照原參數跑了，不一定有人發現。')
           ],
-          recommend: '甲', note: '守門程式寫錯時寧可擋下讓人發現；照原參數跑，可能正好跑了 hook 想攔的東西。'
+          recommend: '甲', note: '守門程式寫錯時寧可擋下讓人發現；照原參數跑，可能正好跑了 hook 想攔的東西。',
+          preset: { answer: '乙', why: '第 146 段：「2.stdout寫壞的話就放行，風險自己承擔。」',
+            note: '跟推薦不同：放行，照這支 hook 之前的參數跑、當它沒改，風險自己承擔。警告不寫 status，改成往 X/log 記一行英文（AI 取的），不告訴模型。寫進 v0.1.14 第 2 條。' }
         },
         {
           id: 'hook補事件/Q4', title: '改過的參數，要不要再驗一次 inputSchema',
@@ -801,7 +809,9 @@
             O('乙', '每支改完就驗一次。', '壞在哪支馬上知道；中間版本不合、最後才合的會被擋。'),
             O('丙', '不再驗。', '最省；工具可能收到不合 inputSchema 的參數。')
           ],
-          recommend: '甲', note: 'v0.1.4 定了叫工具前先驗參數，工具可以相信收到的是合格的；改寫不該破這個保證。'
+          recommend: '甲', note: 'v0.1.4 定了叫工具前先驗參數，工具可以相信收到的是合格的；改寫不該破這個保證。',
+          preset: { answer: '丙', why: '第 146 段：「3.我會希望可選...但這塊以後再做吧。」',
+            note: '不是原選項：希望「再驗」做成可選，以後另出一版。這一版不驗（AI 讀法；標丙只因為這一版的行為跟丙一樣），工具自己要防。寫進 v0.1.14 第 2 條。' }
         },
         {
           id: 'hook補事件/Q5', title: 'stdout 改寫能用在哪些 before_ 事件',
@@ -811,7 +821,8 @@
             O('乙', '再加 before_received：印 `{"text": "..."}` 換掉收進來的那句話。', '原話不留；要再定誰看到哪一份；別的 before_received 的 -b 放行時印字也會開始被讀。'),
             O('丙', '所有 before_ 都能，before_llm 也算。', 'before_llm 的事件裡沒有對話內容，要改得先把整份對話放進事件。')
           ],
-          recommend: '甲', note: '以後要開別的事件，格式照樣是「返回碼 0＋一個 JSON 物件」，只是鍵不同。'
+          recommend: '甲', note: '以後要開別的事件，格式照樣是「返回碼 0＋一個 JSON 物件」，只是鍵不同。',
+          preset: { answer: '甲', why: '第 146 段：「4.先甲就好，以後有需要再做別的。」' }
         },
         {
           id: 'hook補事件/Q6', title: '守門的 hook 排在前面，看到的是改之前的參數，要不要管',
@@ -821,7 +832,8 @@
             O('乙', '`hook add` 多一個 `--first`（或 `--before 名字`）調位置。', '多一個旗標；ls 順序不再等於掛上去的先後。'),
             O('丙', '有人改過就從第一支重跑一遍，直到沒人再改。', '每支都看到最後版本；hook 被叫好幾次，兩支互改會兜圈。')
           ],
-          recommend: '甲', note: '下午「改的先跑、守門的後跑」要靠 -r 分出誰會改；併成一種 -b 之後分不出來了。'
+          recommend: '甲', note: '下午「改的先跑、守門的後跑」要靠 -r 分出誰會改；併成一種 -b 之後分不出來了。',
+          preset: { answer: '甲', why: '第 146 段：「都按推薦。」' }
         }
       ]
     },
@@ -883,13 +895,13 @@
           recommend: '甲', note: ''
         },
         {
-          id: 'eca/Q6', title: 'CLI 自己的 Bash，要不要經過 before_shell',
-          context: '第 38 段「之後可以開新版本，做before_shell這種」。在 eca 上會跑任意指令的就是 CLI 的 Bash；不接的話，before_shell 在你每天用的那種 agent 上一次都不會發。',
+          id: 'eca/Q6', title: 'CLI 自己的 Bash，要不要經過 before_tool 的 hook',
+          context: '第 136～140 段定了不加 before_shell 事件：要擋 shell 指令就在 before_tool 掛 `-b` 的攔截程式（執行中的本體 v0.1.14，能擋也能改參數）。在 eca 上會跑任意指令的就是 CLI 的 Bash，它不經過 agent 叫工具那條路；不接的話，攔截程式在你每天用的那種 agent 上一次都不會被叫到。',
           options: [
-            O('甲', '要：CLI 跑 Bash 之前 eca 發 before_shell（`via: cli`），擋得住，理由回給 CLI 的模型。', '一支 before_shell 的 hook 兩種 agent 都能用；你在畫面上打的 `!xxx` 不經過，不是牆。'),
-            O('乙', '不要：寫明管不到，要擋用 CLI 自己的 hook（`S/eca/settings`）。', '條文少 3 行；before_shell 在 eca 上幾乎不會發。')
+            O('甲', '要：CLI 跑 Bash 之前（靠 CLI 自己的 hook 通知 eca，例如 Claude Code 的 PreToolUse），eca 替它發 before_tool（`via: cli`）；-b hook 照 v0.1.14 擋、放行或改參數，擋下的理由回給 CLI 的模型。', '一支攔截程式兩種 agent 都能用，對照表多一列 CLI 的 Bash；改過的參數要交回 CLI，CLI 吃不吃得下要另看（沒驗）；你在畫面上打的 `!xxx` 不經過，不是牆。'),
+            O('乙', '不要：寫明管不到，要擋用 CLI 自己的 hook（`S/eca/settings`）。', '條文少 3 行；攔截程式在 eca 上幾乎不會被叫到。')
           ],
-          recommend: '甲', note: '跟「before_shell」那份連在一起：甲讓 before_shell 事件的 `via` 多一個值 `cli`。注意：第 136～138 段已定不加 before_shell 事件，這題等 eca 那份重擬時要改問成「CLI 的 Bash 要不要經過 before_tool」。'
+          recommend: '甲', note: '跟「before_shell」那份連在一起：甲讓 before_tool 事件的 `via` 多一個值 `cli`。這題 12-07 晚上因第 136～140 段改問過（原本問「要不要經過 before_shell」），還沒答。'
         },
         {
           id: 'eca/Q7', title: 'CLI 經 aos-mcp 叫 aos 工具，算誰叫的',

@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<!-- 12-07 規範草擬第一條：攔截 shell 指令（原 before_shell；第 136～140 段後重擬：不加事件，before_tool 掛 -b 的攔截程式）——結論、圖、範例、1 題拍板；自包含、不連外網。來源：proto8/thinking/2026-12/07/before_shell調查-1207/ -->
+<!-- 12-07 規範草擬第一條：攔截 shell 指令（原 before_shell；第 136～140 段後重擬、第 146 段定案：不加事件，before_tool 掛 -b 的攔截程式，條文進執行中的本體 v0.1.14）——結論、圖、範例、條文、已答的 1 題；自包含、不連外網。來源：proto8/thinking/2026-12/07/before_shell調查-1207/ -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>攔截 shell 指令（原 before_shell，擬）・12-07</title>
+<title>攔截 shell 指令（原 before_shell）：已定案，進執行中的本體 v0.1.14（12-07）</title>
 <style>
 :root{color-scheme:light dark;
   --bg:#f3f7fb;--card:#ffffff;--card2:#e9f2fa;--ink:#0a2540;--muted:#46607c;
@@ -35,6 +35,7 @@ pre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;line-heig
 .tag{display:inline-block;font-size:12.5px;line-height:1.4;padding:1px 8px;border-radius:999px;margin-left:6px;vertical-align:1px;border:1px solid var(--sky);color:var(--sky);font-weight:600}
 .tag.draft{border-style:dashed;border-color:var(--muted);color:var(--muted)}
 .tag.ai{border-color:var(--pink);color:var(--pink)}
+.tag.done{border-color:var(--green);color:var(--green)}
 table{border-collapse:collapse;width:100%;font-size:15px;margin:8px 0 12px}
 th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
 th{color:var(--muted);font-weight:600}
@@ -80,25 +81,27 @@ svg .ah-pink{fill:var(--pink)}
 </head>
 <body>
 <main>
-<p class="sub">aos・proto9 規範草擬・2026-12-07・第一條（第 136～140 段後重擬）</p>
-<h1>攔截 shell 指令（原 before_shell）<span class="tag draft">擬</span></h1>
-<p class="lead">你在第 38 段說「之後可以開新版本，做before_shell這種」。晚上第 136～140 段你換了方向：<b>不加 before_shell 事件</b>，在現有的 <code>before_tool</code> 掛一支「攔截 shell 工具的程式」；改指令併進 <code>-b</code> 的 stdout；模型不知道指令被改；對照表只放攔截程式，tooldef 不動。所以這份<b>不動任何規範條文</b>，只剩攔截程式的說明、一支範例，和 1 題。</p>
+<p class="sub">aos・proto9 規範草擬・2026-12-07・第一條（第 136～140 段後重擬，第 146 段定案）</p>
+<h1>攔截 shell 指令（原 before_shell）<span class="tag done">已定</span></h1>
+<p class="lead">你在第 38 段說「之後可以開新版本，做before_shell這種」。晚上第 136～140 段你換了方向：<b>不加 before_shell 事件</b>，在現有的 <code>before_tool</code> 掛一支「攔截 shell 工具的程式」；改指令併進 <code>-b</code> 的 stdout；模型不知道指令被改；對照表只放攔截程式，tooldef 不動。第 146 段你答了最後一題：<b>攔截程式只當範例</b>（出廠附一支、預設不掛）。條文寫進 user-advice 的<b>執行中的本體 v0.1.14</b>（跟 <a href="hook-started-rewrite.html">hook 補事件</a>同一版），這頁是攔截程式的說明、一支範例和條文。</p>
 
 <section class="card concl">
 <h2 style="margin-top:0">結論</h2>
 <ol>
 <li><b>已定：不加事件</b>（第 136、138 段）。要擋 shell 指令，就在 <code>before_tool</code> 上掛一支一般的 <code>-b</code> hook，叫它「攔截程式」。</li>
 <li><b>已定：對照表放在攔截程式自己的設定裡</b>（第 140 段）。哪支工具會跑指令、指令在參數哪一欄，由它的表說了算；tooldef 不加鍵，<code>tools add</code> 不加旗標。</li>
-<li><b>已定：能擋也能改</b>（第 137、138 段）。擋＝返回碼非 0、stdout 寫理由；改＝返回碼 0、stdout 印 <code>{"args": {...}}</code>。條文擬在 <a href="hook-started-rewrite.html">hook 補事件那頁</a>。</li>
+<li><b>已定：能擋也能改</b>（第 137、138 段）。擋＝返回碼非 0、stdout 寫理由；改＝返回碼 0、stdout 印 <code>{"args": {...}}</code>。條文是 v0.1.14 第 2 條。</li>
+<li><b>已定：stdout 寫壞就放行</b>（第 146 段「風險自己承擔」）。返回 0 卻印了不合格的字，指令照原樣跑，<code>X/log</code> 多一行英文警告。<b>要擋就一定返回非 0。</b></li>
+<li><b>已定：改過的這一版不再驗 inputSchema</b>（第 146 段：希望以後做成可選）。攔截程式改壞的參數會直接交給工具。</li>
 <li><b>已定：模型不知道指令被改</b>（第 139 段）。它只拿到改過的指令跑出來的結果。</li>
 <li><b>它不是牆</b>：沒列進表的工具、工具裡面再跑的、直接叫 <code>kernel exec</code> 的、hook 與 llm 自己跑的，都不經過它。比對字串只擋得住失手。</li>
-<li><b>還要問的只有一題</b>：攔截程式算規範，還是只是範例（推薦：範例）。</li>
+<li><b>已定：攔截程式只當範例</b>（第 146 段「都按推薦」）。出廠附一支、預設不掛；規範只在 v0.1.14 第 3 條留一句指路。</li>
 </ol>
 </section>
 
 <h2>圖一：攔截程式掛在哪</h2>
 <figure>
-<svg viewBox="0 0 740 260" role="img" aria-label="模型要叫工具、驗參數、before_tool 上的 -b hook（攔截程式就是其中一支）、有改過就再驗、執行；攔截程式擋下就不執行，理由回給模型">
+<svg viewBox="0 0 740 260" role="img" aria-label="模型要叫工具、驗參數、before_tool 上的 -b hook（攔截程式就是其中一支）、改過的這一版不再驗、執行；攔截程式擋下就不執行，理由回給模型">
   <defs>
     <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
     <marker id="a1p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-pink"/></marker>
@@ -118,8 +121,8 @@ svg .ah-pink{fill:var(--pink)}
   <text x="367" y="96" text-anchor="middle" font-size="11.5" class="mono t-sky">shell-guard</text>
 
   <rect x="482" y="40" width="100" height="64" rx="10" class="box"/>
-  <text x="532" y="66" text-anchor="middle" font-size="13.5">再驗</text>
-  <text x="532" y="86" text-anchor="middle" font-size="11.5" class="t-muted">有改過才驗</text>
+  <text x="532" y="66" text-anchor="middle" font-size="13.5">不再驗</text>
+  <text x="532" y="86" text-anchor="middle" font-size="11.5" class="t-muted">這一版（第 146 段）</text>
 
   <rect x="602" y="40" width="130" height="64" rx="10" class="box"/>
   <text x="667" y="66" text-anchor="middle" font-size="14">執行工具</text>
@@ -136,7 +139,7 @@ svg .ah-pink{fill:var(--pink)}
   <text x="370" y="208" text-anchor="middle" font-size="14">不執行；stdout 的理由當這次的結果回給模型</text>
   <text x="370" y="228" text-anchor="middle" font-size="12" class="t-muted">不發 tool 事件</text>
 </svg>
-<figcaption>沒有新事件，也沒有新的掛法：就是 v0.1.5 的 <code>hook before_tool add -b</code>。同一個事件上還有別的 <code>-b</code>，照掛上去的順序一支接一支。</figcaption>
+<figcaption>沒有新事件，也沒有新的掛法：就是 v0.1.5 的 <code>hook before_tool add -b</code>。同一個事件上還有別的 <code>-b</code>，照 ls 的順序（掛上去的先後）一支接一支；改過的參數這一版不再驗，直接交給工具（v0.1.14 第 2 條）。</figcaption>
 </figure>
 
 <h2>圖二：攔截程式裡面做什麼</h2>
@@ -222,6 +225,7 @@ svg .ah-pink{fill:var(--pink)}
 <tr><td><code>sh {"command": "git push origin main"}</code></td><td>返回碼 1，印 <code>blocked by shell-guard: "git push" is not allowed here; ask the user first</code></td><td>不執行；模型拿到那句理由</td></tr>
 <tr><td><code>sh {"command": "timeout 300 ls"}</code></td><td>返回碼 0，不印</td><td>照原樣跑</td></tr>
 <tr><td><code>write {"path": "a"}</code></td><td>表裡沒有，返回碼 0，不印</td><td>照原樣跑</td></tr>
+<tr><td>（攔截程式寫錯）</td><td>返回碼 0，印了不合格的字（例如 <code>ok</code>）</td><td>照它之前的參數跑，當它沒改；<code>X/log</code> 多一行英文警告（第 146 段）</td></tr>
 </tbody></table></div>
 <details>
 <summary>shell-guard 的程式碼與設定檔</summary>
@@ -261,14 +265,36 @@ sys.exit(0)</pre>
 shell-guard</pre>
 </details>
 
-<h2>條文</h2>
-<p><b>這份不動任何規範條文。</b>事件用現有的 <code>before_tool</code>（v0.1.5）；對照表在攔截程式自己的設定裡（第 140 段），tooldef 不開新版、<code>tools add</code> 不加旗標。<code>-b</code> 的 stdout 能改參數、<code>before_tool</code> 事件 JSON 的鍵名，這兩件擬在 <a href="hook-started-rewrite.html">hook 補事件</a>（佔位 v0.1.17 第 2、3 條）。下午佔的「執行中的本體 v0.1.13」「tooldef v0.1.1」都不用了。</p>
+<h2>條文（已寫進 user-advice）</h2>
+<p>寫進 <code>proto9/user-advice/20261207-aos呼叫格式.md</code> 的是<b>執行中的本體 v0.1.14</b>（版號 AI 取的）。跟這頁有關的是第 2、3 條；第 1 條 started 在 <a href="hook-started-rewrite.html">hook 補事件那頁</a>。tooldef、呼叫格式、kernel、proc、原始碼都不開新版；下午佔的 v0.1.13、tooldef v0.1.1，重擬時佔位的 v0.1.17，都不用了。</p>
+<pre class="wrap">aos agent規範v0.1.14・執行中的本體（依呼叫格式v0.0.11、proc規範v0.1.4；started事件、before_tool的-b能改參數）：
+    1.started：（略，全文在 hook 補事件那頁）
+    2.before_tool的-b能改參數（不另加旗標）：
+        before_tool的事件JSON：{"agent", "name": 工具名, "id": 這次呼叫的id, "args": 這次的參數}；前面有hook改過時多帶 "orig_args"：模型原本給的那一份。
+        順序：驗inputSchema（v0.1.4，驗的是模型給的那一份）→ before_tool的-b → 執行。
+        掛在before_tool的-b，看返回碼與stdout：
+            非0、當掉、逾時：擋，照v0.1.5（stdout當理由，當這次呼叫的結果回給模型）。
+            0，stdout是空的（只有空白也算）：放行，不改。
+            0，stdout是 {"args": {...}}：放行，這次呼叫的參數整份換成它。
+            0但stdout是別的（不是JSON物件、有 "args" 以外的鍵、"args" 不是物件）：放行，照進這支hook之前的參數，當成它沒改；風險由掛hook的人自己承擔。
+                agent往自己的stderr印一行英文警告（照proc v0.1.4第2、5條進 X/log），例如 &lt;時間&gt; agent: before_tool hook &lt;名字&gt; printed something other than {"args": {...}}; ignored it。不告訴模型。
+                自己執行的hook，stderr預設混進stdout（呼叫格式第7條）：放行時印了字、或stderr有東西，這支的改寫就不算數。要印別的東西，自己導開。
+        同一個事件上好幾支-b：照ls的順序一支接一支，後一支拿到的 "args" 是前一支改過的；任何一支擋下就停，後面的不跑。
+            排在前面的hook只看到它之前改過的那一份，後面的hook可以把參數改成它本來會擋的樣子。要看最後那一份，就最後掛（調順序就rm再add）。
+            只通知的hook照舊：事件一發生就排進去，拿到的是改之前的。
+        改過的參數，這一版不再驗inputSchema：直接交給工具，工具自己要防。
+        只能換參數；工具名、id換不了。
+        誰看到哪一份：
+            工具：收到改過的。tool事件："args" 是改過的，有改過時多帶 "orig_args"。
+            模型：不知道被改過。回給它的照工具的輸出，不加說明；history裡它那次呼叫照它原本給的。
+        只有before_tool的-b看stdout。別的before_事件（before_received、before_llm）照v0.1.5：-b返回碼0時stdout不看，改不到。emit發的事件不經過before_tool。
+    3.v0.1.5「能執行任意指令的工具…要擋就在before_tool掛-b的hook，由它決定放行哪些」：要看指令、改指令也在這裡（第2條）。哪支工具會跑指令、指令在參數的哪一欄，由那支hook自己認，tooldef不動。這種hook規範不管；出廠可以附一支當範例，預設不掛。</pre>
 
-<h2>拍板題（1 題）</h2>
-<p>回答頁（<a href="answers.html">answers.html</a>）可以選，也可以在終端直接說「before_shell 第 1 題 甲」。</p>
+<h2>拍板題（1 題，已答）</h2>
+<p>第 146 段「都按推薦」＝甲。回答頁（<a href="answers.html">answers.html</a>）這題已標「已答 甲」。下面是答題前的原文。</p>
 
 <article class="card" id="q1">
-<h3><span class="qid">第 1 題</span>攔截程式算規範，還是只是範例</h3>
+<h3><span class="qid">第 1 題</span>攔截程式算規範，還是只是範例<span class="tag done">已答 甲</span></h3>
 <div class="tbl"><table>
 <thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
 <tbody>
@@ -281,25 +307,29 @@ shell-guard</pre>
 <h2>細節（需要時再展開）</h2>
 
 <details>
-<summary>已定、不再問（第 136～140 段）</summary>
+<summary>已定（第 136～140、146 段）</summary>
 <ul>
 <li>不加 before_shell 事件；用 before_tool 掛 <code>-b</code> 的攔截程式（第 136、138 段）。</li>
 <li>改寫併進 <code>-b</code> 的 stdout，不另開 <code>-r</code>（第 137、138 段）。</li>
 <li>指令被改了，模型不知道（第 139 段）。</li>
 <li>對照表只放攔截程式，tooldef 不動、不加 <code>--shell</code>（第 140 段）。</li>
+<li>攔截程式只當範例，出廠附一支、預設不掛（第 146 段）。</li>
+<li>stdout 寫壞就放行、風險自己承擔；改過的這一版不再驗；改寫只用在 before_tool（第 146 段，hook 補事件那份的題）。</li>
 <li>下午的第 2 題（工具裡面再跑的指令）、第 4 題（agent 自己的 <code>kernel exec</code>）因第 136～138 段不再問：沒有 before_shell 事件，這兩題就沒有東西可接。下午的第 3 題（能不能改）由第 137、138 段答了。</li>
 </ul>
 </details>
 
 <details>
-<summary>不問，AI 取的（做了會報）</summary>
+<summary>不問，AI 取的</summary>
 <ul>
 <li>名字 <code>shell-guard</code>；設定檔 <code>shell-guard.json</code> 放在程式旁邊；三個鍵 <code>tools</code>、<code>deny</code>、<code>prefix</code>。</li>
 <li>對照表的值只寫一層鍵名（<code>"command"</code>），不用 JSON Pointer；參數更深的工具，自己的攔截程式自己處理。</li>
 <li>範例只看字串指令；指令是字串陣列（argv）的工具直接放行。</li>
 <li>範例用 Python；sh 加 jq 也行，hook 照呼叫格式呼叫，不限語言。</li>
 <li>一次性的 <code>S agent ask</code>（事件的 <code>"agent"</code> 是 null）照樣能用：範例不靠 <code>"agent"</code>。</li>
-<li>想讓攔截程式看到別的 hook 改完的最後版本，就最後掛（hook 補事件第 6 題的推薦）。</li>
+<li>想讓攔截程式看到別的 hook 改完的最後版本，就最後掛（hook 補事件第 6 題，第 146 段照推薦）。</li>
+<li>條文那句「出廠可以附一支當範例，預設不掛」；範例放 proto9 哪個夾、真的要不要出廠，還沒定。</li>
+<li>寫壞時警告記 <code>X/log</code>、不告訴模型。</li>
 </ul>
 </details>
 
@@ -308,7 +338,9 @@ shell-guard</pre>
 <ul>
 <li><b>沒補表的工具直接放行</b>：這是第 140 段乙的代價。</li>
 <li><b>模型不知道被改</b>（第 139 段）：下午推薦告知一行的理由是，結果跟模型給的指令對不上時（例如被 <code>timeout</code> 砍掉），模型不知道為什麼，可能一直重試。範例的 <code>prefix</code> 就是這種情形；真要改，最好改得不影響結果，或乾脆擋下、在理由裡叫模型自己改。</li>
-<li>範例只用假的事件 JSON 跑過，沒掛到原型的 agent 上；原型的 <code>-b</code> 現在還不會讀 <code>{"args": {...}}</code>，要等 hook 補事件進條文、原型照改。</li>
+<li><b>寫壞就放行</b>（第 146 段）：想擋卻返回 0、想改卻寫壞 JSON，指令都照原樣跑。</li>
+<li><b>改過的不再驗</b>（第 146 段）：改壞參數（例如拿掉必填欄）工具會直接收到；範例的 <code>prefix</code> 只改字串內容，不受影響。</li>
+<li>範例只用假的事件 JSON 跑過，沒掛到原型的 agent 上；原型的 <code>-b</code> 現在還不會讀 <code>{"args": {...}}</code>（條文已進 v0.1.14，原型還沒照改）。</li>
 <li>業界那份（01）全憑記憶，沒有上網查。</li>
 </ul>
 </details>
@@ -328,13 +360,14 @@ shell-guard</pre>
 <li>第 138 段：「1.併。2.好。」</li>
 <li>第 139 段：「不用讓模型知道。」</li>
 <li>第 140 段：「乙」</li>
-<li>現行條文：<code>proto9/user-advice/20261207-aos呼叫格式.md</code> 執行中的本體 v0.1.4（tools）、v0.1.5（hook、<code>-b</code>、「能執行任意指令的工具…規範不限」）、tooldef 介面 v0.1.0。</li>
-<li>調查全文：<code>proto8/thinking/2026-12/07/before_shell調查-1207/</code>（README、05 改向、01 蒐集三份、02 匯總、03 fable 方案、04 細化）。</li>
+<li>第 146 段：「都按推薦。但2.stdout寫壞的話就放行，風險自己承擔。3.我會希望可選...但這塊以後再做吧。4.先甲就好，以後有需要再做別的。」</li>
+<li>現行條文：<code>proto9/user-advice/20261207-aos呼叫格式.md</code> 執行中的本體 v0.1.4（tools）、v0.1.5（hook、<code>-b</code>、「能執行任意指令的工具…規範不限」）、v0.1.14（這次寫進的：before_tool 的 <code>-b</code> 能改參數、v0.1.5 那句接半句）、tooldef 介面 v0.1.0。</li>
+<li>調查全文：<code>proto8/thinking/2026-12/07/before_shell調查-1207/</code>（README、06 定案、05 改向、01 蒐集三份、02 匯總、03 fable 方案、04 細化）。</li>
 </ul>
 </details>
 
 <footer>
-<p>aos・proto9 規範草擬 12-07・攔截 shell 指令（原 before_shell，第一條；第 136～140 段後重擬）。全部是推薦與【擬】。<a href="index.html">回草擬一覽</a></p>
+<p>aos・proto9 規範草擬 12-07・攔截 shell 指令（原 before_shell，第一條；第 136～140 段後重擬，第 146 段定案，條文在執行中的本體 v0.1.14）。<a href="index.html">回草擬一覽</a></p>
 </footer>
 </main>
 </body>

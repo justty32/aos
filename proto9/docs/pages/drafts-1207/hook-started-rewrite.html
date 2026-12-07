@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<!-- 12-07 規範草擬・搬移 I12：hook 補 started 事件與「-b 的 stdout 能改參數」（擬；第 136～139 段後重擬，不另開 -r）——結論、圖、擬稿、6 題拍板；自包含、不連外網。來源：proto8/thinking/2026-12/07/hook補事件調查-1207/ -->
+<!-- 12-07 規範草擬・搬移 I12：hook 補 started 事件與「-b 的 stdout 能改參數」（第 136～139 段後重擬，第 146、147 段定案，條文進執行中的本體 v0.1.14）——結論、圖、條文、已答的 6 題；自包含、不連外網。來源：proto8/thinking/2026-12/07/hook補事件調查-1207/ -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>hook 補 started 事件與改寫參數（擬）・12-07</title>
+<title>hook 補 started 事件與改寫參數：已定案，進執行中的本體 v0.1.14（12-07）</title>
 <style>
 :root{color-scheme:light dark;
   --bg:#f3f7fb;--card:#ffffff;--card2:#e9f2fa;--ink:#0a2540;--muted:#46607c;
@@ -35,6 +35,7 @@ pre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;line-heig
 .tag{display:inline-block;font-size:12.5px;line-height:1.4;padding:1px 8px;border-radius:999px;margin-left:6px;vertical-align:1px;border:1px solid var(--sky);color:var(--sky);font-weight:600}
 .tag.draft{border-style:dashed;border-color:var(--muted);color:var(--muted)}
 .tag.ai{border-color:var(--pink);color:var(--pink)}
+.tag.done{border-color:var(--green);color:var(--green)}
 table{border-collapse:collapse;width:100%;font-size:15px;margin:8px 0 12px}
 th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
 th{color:var(--muted);font-weight:600}
@@ -80,27 +81,29 @@ svg .ah-pink{fill:var(--pink)}
 </head>
 <body>
 <main>
-<p class="sub">aos・proto9 規範草擬・2026-12-07・搬移介面 I12（第 136～139 段後重擬）</p>
-<h1>hook 補 started 事件與改寫參數<span class="tag draft">擬</span></h1>
-<p class="lead">搬移調查的 I12：用 <code>started</code> 事件取代 proto8 loop 的 after_start；用 hook 改參數取代 proto8 before_tool 改 arguments。你晚上第 137、138 段定了：改寫<b>併進 <code>-b</code> 的 stdout</b>，不另開 <code>-r</code>；第 139 段定了：模型不知道參數被改了。這頁照這些重擬：started 那半沒變，改寫那半換成「<code>-b</code> 的 stdout 格式」。還有 6 題請你拍板。</p>
+<p class="sub">aos・proto9 規範草擬・2026-12-07・搬移介面 I12（第 136～139 段後重擬，第 146、147 段定案）</p>
+<h1>hook 補 started 事件與改寫參數<span class="tag done">已定</span></h1>
+<p class="lead">搬移調查的 I12：用 <code>started</code> 事件取代 proto8 loop 的 after_start；用 hook 改參數取代 proto8 before_tool 改 arguments。你晚上第 137、138 段定了：改寫<b>併進 <code>-b</code> 的 stdout</b>，不另開 <code>-r</code>；第 139 段定了：模型不知道參數被改了。第 146、147 段你答完了 6 題，條文寫進 user-advice 的<b>執行中的本體 v0.1.14</b>（版號 AI 取的）。跟推薦不同的三處：started 的鍵名 <code>restored</code> 改成 <code>init</code>；stdout 寫壞就放行；改過的參數這一版不再驗（你希望以後做成可選）。</p>
 
 <section class="card concl">
 <h2 style="margin-top:0">結論</h2>
 <ol>
-<li><b>兩件事互不相干</b>：started 是一個新事件；改參數是 before_tool 上 <code>-b</code> hook 的 stdout 多一種意思。</li>
-<li><b>started 每次起來都發</b>（照下午）：第一次起來、kernel 的 start、wake、kernel 再起時的自動叫醒都算，帶 <code>"restored": true|false</code>。</li>
-<li><b>started 只通知</b>（照下午）：hook 失敗不影響它起來；要它停，hook 自己叫 <code>ctl stop</code>。這改掉 proto8「after_start 失敗就起不來」，所以列成第 2 題。</li>
+<li><b>一版寫完</b>：執行中的本體 v0.1.14 第 1 條 started、第 2 條 before_tool 的 <code>-b</code> 能改參數、第 3 條給 v0.1.5「要擋就在 before_tool 掛 -b」接半句。呼叫格式、kernel、proc、原始碼、tooldef 都不開新版。</li>
+<li><b>已定：started 每次起來都發</b>（第 147 段甲）：第一次起來、kernel 的 start、wake、kernel 再起時的自動叫醒都算，帶 <code>"init": true|false</code>。<code>true</code>＝第一次起來，<code>false</code>＝停掉或睡著之後再起（意思是 AI 讀的）。</li>
+<li><b>已定：started 只通知</b>（第 147 段甲）：hook 失敗不影響它起來；要它停，hook 自己叫 <code>ctl stop</code>。這改掉 proto8「after_start 失敗就起不來」。</li>
 <li><b>已定：一種 hook，stdout 一次講完</b>（第 137、138 段）：返回碼非 0＝擋（stdout 是理由）；0＋空＝放行；0＋<code>{"args": {...}}</code>＝放行並改成這份參數。</li>
-<li><b>好幾支照 ls 順序一支接一支</b>：前一支改過的交給下一支；任何一支擋下就停；全部跑完、有改過，再驗一次 inputSchema。</li>
+<li><b>已定：stdout 寫壞就放行</b>（第 146 段「風險自己承擔」）：照這支 hook 之前的參數跑，當它沒改；agent 往 <code>X/log</code> 記一行英文警告，不告訴模型。</li>
+<li><b>已定：好幾支照 ls 順序一支接一支</b>：前一支改過的交給下一支；任何一支擋下就停。守門的排前面看到的是改之前的，不管；要看最後版本就最後掛（第 146 段，第 6 題甲）。</li>
+<li><b>已定：改過的這一版不再驗 inputSchema</b>（第 146 段：「我會希望可選...但這塊以後再做吧」）。工具自己要防；「可選的再驗」以後另出一版。</li>
+<li><b>已定：只有 before_tool 能改</b>（第 146 段，第 5 題甲）；以後有需要再開別的事件。</li>
 <li><b>已定：模型不知道</b>（第 139 段）：回給它的結果不加說明，history 不動。工具收到改過的；<code>tool</code> 事件帶改後的 <code>args</code> 和原本的 <code>orig_args</code>。</li>
-<li><b>改動量</b>：執行中的本體一版約 22 行；原始碼不用開新版。呼叫格式、kernel、proc、tooldef 不動。原型約 45 行。</li>
 </ol>
-<p style="margin:0"><b>拍板題 6 題</b>：<a href="#q1">started 什麼時候發</a>（甲：每次）、<a href="#q2">hook 失敗要不要起不來</a>（甲：不要）、<a href="#q3">stdout 寫壞</a>（甲：擋）、<a href="#q4">改完要不要再驗</a>（甲：跑完驗一次）、<a href="#q5">哪些事件能改</a>（甲：只有 before_tool）、<a href="#q6">守門的排前面</a>（甲：不管，要看最後版本就最後掛）。</p>
+<p style="margin:0"><b>6 題都答了</b>：<a href="#q1">started 什麼時候發</a>（甲，鍵名改 <code>init</code>）、<a href="#q2">hook 失敗要不要起不來</a>（甲：不要）、<a href="#q3">stdout 寫壞</a>（放行，跟推薦不同）、<a href="#q4">改完要不要再驗</a>（希望可選、以後再做；這版不驗）、<a href="#q5">哪些事件能改</a>（甲：只有 before_tool）、<a href="#q6">守門的排前面</a>（甲：不管）。</p>
 </section>
 
 <h2>圖一：agent 起來時，started 排在哪</h2>
 <figure>
-<svg viewBox="0 0 740 280" role="img" aria-label="agent 起來的順序：讀原始碼預設、接著原本體、能收話、叫醒它起的 proc、發 started、開 timer 並開始做事。有存檔且讀得回來時 restored 是 true，否則 false">
+<svg viewBox="0 0 740 280" role="img" aria-label="agent 起來的順序：讀原始碼預設、接著原本體、能收話、叫醒它起的 proc、發 started、開 timer 並開始做事。第一次起來 init 是 true，停掉或睡著之後再起是 false">
   <defs>
     <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
   </defs>
@@ -137,15 +140,15 @@ svg .ah-pink{fill:var(--pink)}
 
   <path d="M182,104 L182,148" class="ln-muted"/>
   <rect x="20" y="150" width="330" height="70" rx="10" class="box"/>
-  <text x="34" y="174" font-size="13"><tspan class="mono">restored: false</tspan>　第一次起來（沒有存檔）</text>
-  <text x="34" y="198" font-size="13"><tspan class="mono">restored: true</tspan>　start、wake、kernel 再起</text>
-  <text x="34" y="214" font-size="11.5" class="t-muted">分不出 start 和 wake；存檔讀不回來算 false</text>
+  <text x="34" y="174" font-size="13"><tspan class="mono">init: true</tspan>　第一次起來（從原始碼起）</text>
+  <text x="34" y="198" font-size="13"><tspan class="mono">init: false</tspan>　start、wake、kernel 再起</text>
+  <text x="34" y="214" font-size="11.5" class="t-muted">分不出 start 和 wake；存檔讀不回來算 true</text>
 
   <path d="M548,104 L548,148" class="ln-sky"/>
   <rect x="380" y="150" width="352" height="70" rx="10" class="seen"/>
   <text x="394" y="174" font-size="12.5" class="mono">{"event": "started",</text>
   <text x="394" y="194" font-size="12.5" class="mono"> "agent": "/…/kernel/procs/3",</text>
-  <text x="394" y="214" font-size="12.5" class="mono"> "restored": true}</text>
+  <text x="394" y="214" font-size="12.5" class="mono"> "init": false}</text>
 
   <text x="20" y="252" font-size="12.5" class="t-muted">hook 這時回頭 say、emit、status 都叫得到。agent 不等 hook 跑完；不保證 started 是這次起來的第一個事件。</text>
   <text x="20" y="272" font-size="12.5" class="t-muted">一次性的 S agent ask 沒有 proc，不發。停的那一頭不另加：變成 stopping 時已經發 status。</text>
@@ -157,9 +160,9 @@ svg .ah-pink{fill:var(--pink)}
 <figure>
 <svg viewBox="0 0 740 200" role="img" aria-label="原始碼夾裡掛的 hook，第一次起來與再起都收得到；跑著時才掛上的 hook，第一次收不到，再起時才收得到">
   <rect x="255" y="10" width="230" height="40" rx="8" class="box2"/>
-  <text x="370" y="35" text-anchor="middle" font-size="13.5">第一次起來（<tspan class="mono">restored: false</tspan>）</text>
+  <text x="370" y="35" text-anchor="middle" font-size="13.5">第一次起來（<tspan class="mono">init: true</tspan>）</text>
   <rect x="500" y="10" width="230" height="40" rx="8" class="box2"/>
-  <text x="615" y="35" text-anchor="middle" font-size="13.5">再起（<tspan class="mono">restored: true</tspan>）</text>
+  <text x="615" y="35" text-anchor="middle" font-size="13.5">再起（<tspan class="mono">init: false</tspan>）</text>
 
   <text x="12" y="84" font-size="13.5" font-weight="700">原始碼夾裡掛的</text>
   <text x="12" y="102" font-size="11.5" class="mono t-muted">S/agent/hooks/started/notify/</text>
@@ -216,14 +219,14 @@ svg .ah-pink{fill:var(--pink)}
   <path d="M362,110 L398,48" class="ln" marker-end="url(#a3)"/>
   <path d="M362,120 L398,120" class="ln" marker-end="url(#a3)"/>
   <path d="M362,130 L398,192" class="ln" marker-end="url(#a3)"/>
-  <text x="400" y="246" font-size="11.5" class="t-muted">返回碼 0 卻印了別的東西：第 3 題（推薦算擋）</text>
+  <text x="400" y="246" font-size="11.5" class="t-muted">返回碼 0 卻印了別的東西：放行、當它沒改，X/log 記一行警告（第 146 段）</text>
 </svg>
 <figcaption>不加旗標，也不加資料夾：原始碼的 <code>S/agent/hooks/before_tool/blockable/</code> 照舊。攔截 shell 指令的程式就是這樣一支 hook，範例在 <a href="before_shell.html">before_shell 頁</a>。</figcaption>
 </figure>
 
 <h2>圖四：叫一支工具時的順序</h2>
 <figure>
-<svg viewBox="0 0 740 290" role="img" aria-label="模型要叫工具、驗參數、before_tool 的 -b hook 照 ls 順序一支接一支、有改過就再驗、執行；任何一關擋下就不執行，理由回給模型">
+<svg viewBox="0 0 740 290" role="img" aria-label="模型要叫工具、驗參數、before_tool 的 -b hook 照 ls 順序一支接一支、改過的這一版不再驗、執行；驗不過或 hook 返回非 0 就不執行，理由回給模型">
   <defs>
     <marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
     <marker id="a4p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-pink"/></marker>
@@ -244,9 +247,9 @@ svg .ah-pink{fill:var(--pink)}
   <text x="376" y="66" text-anchor="middle" font-size="13" class="mono">-b 第 2 支</text>
   <text x="376" y="86" text-anchor="middle" font-size="11" class="t-muted">拿到改過的</text>
 
-  <rect x="438" y="40" width="92" height="64" rx="10" class="gate-new"/>
-  <text x="484" y="66" text-anchor="middle" font-size="13">再驗</text>
-  <text x="484" y="86" text-anchor="middle" font-size="11" class="t-sky">有改過才驗</text>
+  <rect x="438" y="40" width="92" height="64" rx="10" class="box2"/>
+  <text x="484" y="66" text-anchor="middle" font-size="13">不再驗</text>
+  <text x="484" y="86" text-anchor="middle" font-size="11" class="t-muted">這一版</text>
 
   <rect x="546" y="40" width="188" height="64" rx="10" class="box"/>
   <text x="640" y="66" text-anchor="middle" font-size="13">執行（工具收到改過的）</text>
@@ -261,21 +264,17 @@ svg .ah-pink{fill:var(--pink)}
   <path d="M160,104 L160,178" class="ln-pink" marker-end="url(#a4p)"/>
   <path d="M268,104 L268,178" class="ln-pink" marker-end="url(#a4p)"/>
   <path d="M376,104 L376,178" class="ln-pink" marker-end="url(#a4p)"/>
-  <path d="M484,104 L484,178" class="ln-pink" marker-end="url(#a4p)"/>
   <text x="166" y="140" font-size="11.5" class="t-pink">驗不過</text>
   <text x="274" y="134" font-size="11.5" class="t-pink">非 0</text>
-  <text x="274" y="150" font-size="11.5" class="t-pink">或寫壞</text>
   <text x="382" y="134" font-size="11.5" class="t-pink">非 0</text>
-  <text x="382" y="150" font-size="11.5" class="t-pink">或寫壞</text>
-  <text x="490" y="140" font-size="11.5" class="t-pink">驗不過</text>
 
   <rect x="110" y="180" width="420" height="50" rx="10" class="unseen"/>
   <text x="320" y="210" text-anchor="middle" font-size="13.5">不執行；理由當這次的結果回給模型</text>
 
-  <text x="10" y="258" font-size="12.5" class="t-muted">順序就是 hook ls 的順序（掛上去的先後）。守門的排在前面，看到的是改之前的（第 6 題）。</text>
+  <text x="10" y="258" font-size="12.5" class="t-muted">順序就是 hook ls 的順序（掛上去的先後）。守門的排在前面，看到的是改之前的（第 6 題甲：不管）。寫壞＝放行、當它沒改。</text>
   <text x="10" y="278" font-size="12.5" class="t-muted">只通知的 before_tool hook 在最前面就拿到事件，看到的是改之前的（跟現在一樣）。</text>
 </svg>
-<figcaption>下午版是「改的全部先跑、守門的後跑」，要靠 <code>-r</code> 分出誰會改；併成一種 <code>-b</code> 之後分不出來，所以照掛的順序。</figcaption>
+<figcaption>下午版是「改的全部先跑、守門的後跑」，要靠 <code>-r</code> 分出誰會改；併成一種 <code>-b</code> 之後分不出來，所以照掛的順序。重擬稿的「有改過再驗一次」第 146 段改成這一版不驗。</figcaption>
 </figure>
 
 <h2>圖五：誰看到哪一份參數<span class="tag">第 139 段</span></h2>
@@ -310,42 +309,44 @@ svg .ah-pink{fill:var(--pink)}
   <text x="120" y="223" font-size="12.5" class="mono">ok: wrote 2 bytes</text>
   <text x="290" y="223" font-size="12" class="t-muted">← 就是工具的輸出，前面不加說明；模型不知道被改過</text>
 </svg>
-<figcaption>外面用 <code>tools call</code> 叫的一樣經過這些 hook；它的 stdout 本來就是工具的結果原樣。</figcaption>
+<figcaption>tools call 還在草擬、沒進 UA；它進 UA 時，外面叫的也照這些走。</figcaption>
 </figure>
 
-<h2>條文擬稿<span class="tag draft">擬</span><span class="tag ai">版號 AI 取的</span></h2>
-<p>UA 的執行中的本體到 v0.1.13，別的擬稿佔了 v0.1.13～v0.1.16，所以這份照下午先寫 v0.1.17，進 UA 時照當時順序重編。下午佔的原始碼 v0.1.7 這版不用了。</p>
-<pre class="wrap">aos agent規範v0.1.17・執行中的本體（依呼叫格式v0.0.11；started事件、-b的hook能改參數）【擬】：
+<h2>條文（已寫進 user-advice）<span class="tag ai">版號 AI 取的</span></h2>
+<p>寫進 <code>proto9/user-advice/20261207-aos呼叫格式.md</code> 的執行中的本體 v0.1.14。草擬佔位的 v0.1.17、下午佔的原始碼 v0.1.7 都不用。</p>
+<pre class="wrap">aos agent規範v0.1.14・執行中的本體（依呼叫格式v0.0.11、proc規範v0.1.4；started事件、before_tool的-b能改參數）：
     1.started：這隻起來時發的內建事件，加進v0.1.5的現有事件；v0.1.6的emit不能發它（同cancelled）。
         每次起來都發一次：第一次起來，與每次被再起（v0.1.9：kernel的start、wake，kernel再起時的自動叫醒）。
-        事件JSON：{"agent", "restored": true或false}。
-            true＝這次接著本體裡存的東西起來（v0.1.9）；false＝沒有存著的（第一次），或存的讀不回來。
+        事件JSON：{"agent", "init": true或false}。
+            true＝第一次起來，從原始碼起；false＝停掉或睡著之後被再起，接著本體裡存的東西起來（v0.1.9）。
+            再起時存的東西讀不回來、只好從原始碼重來的，也算true。
             分不出是start還是wake，也不帶上次是怎麼停的。
         什麼時候發：能收話之後、它起的proc叫醒之後（v0.1.10），開始做事之前。hook回頭叫它（say、emit、status…）叫得到。
             不保證是這次起來的第一個事件；不等hook跑完。
-        只通知：不是before_開頭，-b掛不上。hook失敗不影響它起來；要它停，hook自己叫 "agent" 的 ctl stop。
-        第一次起來時，收得到的只有原始碼預設掛的（S/agent/hooks/started/notify/）；跑著時才掛上的，下一次再起才收得到（v0.1.9）。
+        只通知：不是before_開頭，-b掛不上。hook失敗（返回碼非0、當掉、逾時）不影響它起來；要它停，hook自己叫 "agent" 的 ctl stop。
+        第一次起來時，收得到的只有原始碼預設掛的（S/agent/hooks/started/notify/，原始碼v0.1.3）；跑著時才掛上的，下一次再起才收得到（v0.1.9）。
         原始碼的一次性 agent ask（原始碼v0.1.1）不發。
         停的那一頭不另加事件：變成stopping時已經發status（v0.1.5）。
     2.before_tool的-b能改參數（不另加旗標）：
-        before_tool的事件JSON：{"agent", "name": 工具名, "id": 這次呼叫的id, "args": 這次的參數}；前面有hook改過時多帶 "orig_args"：改之前（模型或呼叫的人給）的那一份。
-        掛在before_tool的-b，返回碼與stdout：
+        before_tool的事件JSON：{"agent", "name": 工具名, "id": 這次呼叫的id, "args": 這次的參數}；前面有hook改過時多帶 "orig_args"：模型原本給的那一份。
+        順序：驗inputSchema（v0.1.4，驗的是模型給的那一份）→ before_tool的-b → 執行。
+        掛在before_tool的-b，看返回碼與stdout：
             非0、當掉、逾時：擋，照v0.1.5（stdout當理由，當這次呼叫的結果回給模型）。
             0，stdout是空的（只有空白也算）：放行，不改。
             0，stdout是 {"args": {...}}：放行，這次呼叫的參數整份換成它。
-            0但stdout是別的（不是JSON物件、有 "args" 以外的鍵、"args" 不是物件）：擋，理由用英文說明是哪支hook的stdout不合。
-                自己執行的hook，stderr預設混進stdout（呼叫格式第7條）；要印別的東西，自己導開。
+            0但stdout是別的（不是JSON物件、有 "args" 以外的鍵、"args" 不是物件）：放行，照進這支hook之前的參數，當成它沒改；風險由掛hook的人自己承擔。
+                agent往自己的stderr印一行英文警告（照proc v0.1.4第2、5條進 X/log），例如 &lt;時間&gt; agent: before_tool hook &lt;名字&gt; printed something other than {"args": {...}}; ignored it。不告訴模型。
+                自己執行的hook，stderr預設混進stdout（呼叫格式第7條）：放行時印了字、或stderr有東西，這支的改寫就不算數。要印別的東西，自己導開。
         同一個事件上好幾支-b：照ls的順序一支接一支，後一支拿到的 "args" 是前一支改過的；任何一支擋下就停，後面的不跑。
+            排在前面的hook只看到它之前改過的那一份，後面的hook可以把參數改成它本來會擋的樣子。要看最後那一份，就最後掛（調順序就rm再add）。
             只通知的hook照舊：事件一發生就排進去，拿到的是改之前的。
-        全部跑完、有改過：再驗一次inputSchema；驗不過就不執行，當成被擋，理由用英文說明改過的參數不合inputSchema、是哪幾支hook改的。
-        只能換參數；工具名、id、via（tools call）換不了。
+        改過的參數，這一版不再驗inputSchema：直接交給工具，工具自己要防。
+        只能換參數；工具名、id換不了。
         誰看到哪一份：
             工具：收到改過的。tool事件："args" 是改過的，有改過時多帶 "orig_args"。
             模型：不知道被改過。回給它的照工具的輸出，不加說明；history裡它那次呼叫照它原本給的。
-        外面用tools call叫的（via是call）一樣經過；hook的stdout不合、再驗不過，都算「工具沒跑」。
-        timer到點叫的、emit發的事件，都不經過before_tool，改不到。
-        別的before_事件（before_received、before_llm）照v0.1.5：-b返回碼0時stdout不看，改不到。
-    3.v0.1.5「能執行任意指令的工具…要擋就在before_tool掛-b的hook，由它決定放行哪些」後面接：要看指令、改指令也在這裡，哪支工具、指令在哪一欄由那支hook自己認。</pre>
+        只有before_tool的-b看stdout。別的before_事件（before_received、before_llm）照v0.1.5：-b返回碼0時stdout不看，改不到。emit發的事件不經過before_tool。
+    3.v0.1.5「能執行任意指令的工具…要擋就在before_tool掛-b的hook，由它決定放行哪些」：要看指令、改指令也在這裡（第2條）。哪支工具會跑指令、指令在參數的哪一欄，由那支hook自己認，tooldef不動。這種hook規範不管；出廠可以附一支當範例，預設不掛。</pre>
 
 <details>
 <summary>例子：把 write 工具的路徑改到沙盒底下</summary>
@@ -354,25 +355,25 @@ svg .ah-pink{fill:var(--pink)}
 jq -c 'if .name=="write" then {args: (.args + {path: ("/tmp/sbx/" + (.args.path|ltrimstr("/")))})} else empty end'
 $ aoscall X agent hook before_tool add -b /home/u/hooks/sandbox-path
 sandbox-path</pre>
-<p>模型叫 <code>write {"path": "notes.txt", "text": "hi"}</code>，工具收到 <code>{"path": "/tmp/sbx/notes.txt", "text": "hi"}</code>；模型拿到的就是 <code>ok: wrote 2 bytes</code>，看不出被改過。不是 <code>write</code> 的工具，jq 什麼都不印＝不改。</p>
-<p>started 的 hook 收到：<code>{"event": "started", "agent": "/home/u/.aos/k/kernel/procs/3", "restored": true}</code>。</p>
+<p>模型叫 <code>write {"path": "notes.txt", "text": "hi"}</code>，工具收到 <code>{"path": "/tmp/sbx/notes.txt", "text": "hi"}</code>；模型拿到的就是 <code>ok: wrote 2 bytes</code>，看不出被改過。不是 <code>write</code> 的工具，jq 什麼都不印＝不改。印了不合格的東西卻返回 0，就照原參數跑、<code>X/log</code> 多一行警告。</p>
+<p>started 的 hook 收到（被 kernel 再起時）：<code>{"event": "started", "agent": "/home/u/.aos/k/kernel/procs/3", "init": false}</code>；第一次起來時是 <code>"init": true</code>。（原型的事件 JSON 都多帶 <code>"event"</code>，條文沒寫這個鍵。）</p>
 </details>
 
 <details>
 <summary>順手要改的別的擬稿</summary>
 <ul>
-<li>tools call：順序裡的 <code>before_shell</code> 拿掉；「<code>-b</code> 的 stdout 不合、再驗不過」歸「其他非 0：工具沒跑」。</li>
+<li>tools call：順序裡的 <code>before_shell</code> 拿掉（這次已改）；「<code>-b</code> 的 stdout 不合、再驗不過」那句作廢（寫壞是放行、這一版不再驗）。</li>
 <li>timer：「叫醒它起的proc之後才開timer」補成「…、發started之後才開timer」。</li>
-<li>eca：CLI 的 Bash 原本要發 before_shell，要改問成「要不要經過 before_tool」。</li>
+<li>eca：CLI 的 Bash 原本要發 before_shell，改問成「要不要經過 before_tool」（這次已改題目，等你答）。</li>
 <li>下午寫的「順手改 before_shell 擬稿」兩條作廢（before_shell 事件不加了）。</li>
 </ul>
 </details>
 
-<h2>拍板題（6 題）</h2>
-<p>回答頁（<a href="answers.html">answers.html</a>）可以一題一題選，也可以在終端直接說「hook補事件 第 3 題 甲」。</p>
+<h2>拍板題（6 題，已答）</h2>
+<p>第 146、147 段答完；回答頁（<a href="answers.html">answers.html</a>）6 題都標了已答，不是原選項的寫在備註。下面是答題前的原文。</p>
 
 <article class="card" id="q1">
-<h3><span class="qid">第 1 題</span>started 什麼時候發，hook 怎麼分第一次和再起</h3>
+<h3><span class="qid">第 1 題</span>started 什麼時候發，hook 怎麼分第一次和再起<span class="tag done">已答 甲（restored 改 init）</span></h3>
 <div class="tbl"><table>
 <thead><tr><th></th><th>做法</th><th>後果</th></tr></thead>
 <tbody>
@@ -384,7 +385,7 @@ sandbox-path</pre>
 </article>
 
 <article class="card" id="q2">
-<h3><span class="qid">第 2 題</span>started 的 hook 失敗，agent 要不要跟著起不來</h3>
+<h3><span class="qid">第 2 題</span>started 的 hook 失敗，agent 要不要跟著起不來<span class="tag done">已答 甲</span></h3>
 <div class="tbl"><table>
 <thead><tr><th></th><th>做法</th><th>後果</th></tr></thead>
 <tbody>
@@ -395,7 +396,7 @@ sandbox-path</pre>
 </article>
 
 <article class="card" id="q3">
-<h3><span class="qid">第 3 題</span>返回碼 0，stdout 卻寫壞了，怎麼辦</h3>
+<h3><span class="qid">第 3 題</span>返回碼 0，stdout 卻寫壞了，怎麼辦<span class="tag done">已答：放行（跟推薦不同）</span></h3>
 <p>「寫壞」＝不是空的，也不是合格的 <code>{"args": {...}}</code>。v0.1.5 的 <code>-b</code> 放行時 stdout 沒人看；現在 before_tool 上會被讀。</p>
 <div class="tbl"><table>
 <thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
@@ -407,7 +408,7 @@ sandbox-path</pre>
 </article>
 
 <article class="card" id="q4">
-<h3><span class="qid">第 4 題</span>改過的參數，要不要再驗一次 inputSchema</h3>
+<h3><span class="qid">第 4 題</span>改過的參數，要不要再驗一次 inputSchema<span class="tag done">已答：希望可選、以後再做；這版不驗</span></h3>
 <div class="tbl"><table>
 <thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
 <tbody>
@@ -419,7 +420,7 @@ sandbox-path</pre>
 </article>
 
 <article class="card" id="q5">
-<h3><span class="qid">第 5 題</span>stdout 改寫能用在哪些 before_ 事件</h3>
+<h3><span class="qid">第 5 題</span>stdout 改寫能用在哪些 before_ 事件<span class="tag done">已答 甲</span></h3>
 <div class="tbl"><table>
 <thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
 <tbody>
@@ -431,7 +432,7 @@ sandbox-path</pre>
 </article>
 
 <article class="card" id="q6">
-<h3><span class="qid">第 6 題</span>守門的 hook 排在前面，看到的是改之前的參數，要不要管</h3>
+<h3><span class="qid">第 6 題</span>守門的 hook 排在前面，看到的是改之前的參數，要不要管<span class="tag done">已答 甲</span></h3>
 <div class="tbl"><table>
 <thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
 <tbody>
@@ -445,24 +446,25 @@ sandbox-path</pre>
 <h2>細節（需要時再展開）</h2>
 
 <details>
-<summary>已定、不再問</summary>
+<summary>已定</summary>
 <ul>
+<li>6 題都答了（第 146、147 段），見上面結論。</li>
 <li>改寫併進 <code>-b</code> 的 stdout，不另開 <code>-r</code>（第 137、138 段）。所以下午的第 4 題（<code>-r</code> 與 <code>-b</code> 誰先跑）與第 6 題（before_shell 要不要也能改指令）因第 136～138 段不再問。</li>
 <li>參數被改了，模型不知道（第 139 段）。下午的第 5 題不再問。</li>
 </ul>
 </details>
 
 <details>
-<summary>不問，AI 取的（做了會報）</summary>
+<summary>不問，AI 取的</summary>
 <ul>
-<li>名字 <code>restored</code>、<code>orig_args</code>；stdout 的樣子 <code>{"args": {...}}</code>。</li>
-<li>「不改」只認空的 stdout（只有空白也算）。下午也收 <code>{}</code>，這版不收：<code>{}</code> 跟「沒寫 args」一樣算不合，規則少一條。</li>
+<li>名字 <code>orig_args</code>；stdout 的樣子 <code>{"args": {...}}</code>。<code>restored</code> 第 147 段改成 <code>init</code>；<code>true</code>＝第一次起來是 AI 讀法。</li>
+<li>「不改」只認空的 stdout（只有空白也算）。下午也收 <code>{}</code>，這版不收：<code>{}</code> 跟「沒寫 args」一樣算寫壞；第 146 段後寫壞是放行，結果跟不改一樣、只多一行警告。</li>
 <li>history 裡模型那次呼叫照它原本給的：這是 main 對第 139 段「不用讓模型知道」的讀法，你沒說到 history。</li>
-<li>再驗不過、或 stdout 不合時，模型拿到的理由會寫是哪支 hook（不寫改成什麼）。被擋本來就看得到 hook 的理由，第 139 段管的是改成功的時候，所以沒有另外藏。</li>
+<li>（作廢）重擬稿的「再驗不過、或 stdout 不合時，理由寫是哪支 hook」：第 146 段後寫壞是放行、這一版不再驗，這個情形不再發生。寫壞時的警告只進 <code>X/log</code>，不告訴模型。</li>
 <li>before_tool 的事件 JSON 鍵名照原型（<code>name</code>、<code>id</code>、<code>args</code>），這是條文第一次寫明（洞 25）；tools call 擬稿另加的 <code>"via"</code> 照那份。</li>
 <li>只通知的 before_tool hook 照舊看改之前的。</li>
-<li>started 發在它起的 proc 叫醒之後、開 timer（擬）之前；不保證是第一個事件，也不等 hook。一次性的 <code>S agent ask</code> 不發。存檔讀不回來算 <code>restored: false</code>。</li>
-<li>版號佔位：執行中的本體 v0.1.17；原始碼這版不開。</li>
+<li>started 發在它起的 proc 叫醒之後、開 timer（擬）之前；不保證是第一個事件，也不等 hook。一次性的 <code>S agent ask</code> 不發。存檔讀不回來、從原始碼重來的算 <code>init: true</code>。</li>
+<li>版號：進 UA 是執行中的本體 v0.1.14（佔位的 v0.1.17 不用）；原始碼這版不開。</li>
 </ul>
 </details>
 
@@ -470,6 +472,7 @@ sandbox-path</pre>
 <summary>邊角情形</summary>
 <ul>
 <li>hook 走 <code>.sock</code>：照呼叫格式的收尾看返回碼；沒收尾算失敗，就是擋。stdout 是收尾前的內容。</li>
+<li>中間某支寫壞：照它之前的參數交給下一支，前面幾支改過的照算。</li>
 <li><code>ctl cancel</code> 時 hook 正在跑：跟現在的 <code>-b</code> 一樣，等它回來再丟這一輪。</li>
 <li>started 的 hook 回頭 <code>ask</code> 自己：會卡住整列 notify hook。出廠的例子用 <code>say</code>。</li>
 <li>剛起來就被叫停：started 的 hook 可能來不及跑。</li>
@@ -478,14 +481,14 @@ sandbox-path</pre>
 </details>
 
 <details>
-<summary>原型要改哪裡（只估、沒動）</summary>
+<summary>原型要改哪裡（只估、沒動；照定案改過）</summary>
 <div class="tbl"><table>
 <thead><tr><th>檔／函式</th><th>動什麼</th><th>約幾行</th></tr></thead>
 <tbody>
-<tr><td><code>agent.py</code> <code>EVENTS</code>、<code>run()</code></td><td>加 <code>started</code>；記下 <code>restore()</code> 的回傳，<code>wake_all()</code> 之後發</td><td>7</td></tr>
-<tr><td><code>agent.py</code> <code>gate()</code></td><td>before_tool 時讀 <code>-b</code> 返回 0 的 stdout：空＝不改、<code>{"args"}</code>＝換進 data、別的＝擋；記下誰改的；後一支拿改過的、多帶 <code>orig_args</code></td><td>20</td></tr>
-<tr><td><code>agent.py</code> <code>run_tool</code></td><td>用改後的參數；有改過再驗一次；<code>tool</code> 事件帶 <code>orig_args</code></td><td>12</td></tr>
-<tr><td><code>run.sh</code></td><td>新測項：三種反應、寫壞擋、再驗不過、兩支串接、模型看不到、started 兩種 restored</td><td>—</td></tr>
+<tr><td><code>agent.py</code> <code>EVENTS</code>、<code>run()</code></td><td>加 <code>started</code>；記下 <code>restore()</code> 的回傳，<code>wake_all()</code> 之後發，帶 <code>init</code></td><td>7</td></tr>
+<tr><td><code>agent.py</code> <code>gate()</code></td><td>before_tool 時讀 <code>-b</code> 返回 0 的 stdout：空＝不改、<code>{"args"}</code>＝換進 data、別的＝放行並往 stderr 記一行警告；後一支拿改過的、多帶 <code>orig_args</code></td><td>20</td></tr>
+<tr><td><code>agent.py</code> <code>run_tool</code></td><td>用改後的參數（不再驗）；<code>tool</code> 事件帶 <code>orig_args</code></td><td>10</td></tr>
+<tr><td><code>run.sh</code></td><td>新測項：三種反應、寫壞放行並記警告、改壞不再驗、兩支串接、模型看不到、started 兩種 init</td><td>—</td></tr>
 </tbody></table></div>
 </details>
 
@@ -496,7 +499,9 @@ sandbox-path</pre>
 <li>你沒講過 started。它只出自搬移 I12 的草樣，加上第 124 段。</li>
 <li>業界那份全憑記憶，沒有上網查。</li>
 <li>started 會不會排在 received 前面，沒做實驗，所以條文寫「不保證」。</li>
-<li>自己執行的 hook 的 stderr 會混進 stdout、弄壞 JSON；條文提醒一句，沒有改呼叫格式第 7 條。</li>
+<li>自己執行的 hook 的 stderr 會混進 stdout、弄壞 JSON；第 146 段後結果是「這支的改寫不算數」。條文提醒一句，沒有改呼叫格式第 7 條。</li>
+<li><b>寫壞就放行</b>（第 146 段「風險自己承擔」）：想改卻寫錯的，工具照原參數跑，要看 <code>X/log</code> 才發現。</li>
+<li><b>改過的不再驗</b>（第 146 段）：v0.1.4「工具可以相信收到的參數合格」對改過的這一版不成立。</li>
 <li>原型沒改、沒跑；改動量是讀程式估的。</li>
 </ul>
 </details>
@@ -514,14 +519,16 @@ sandbox-path</pre>
 <li>第 137 段：「等等，hook啓動後，不是會把一些東西丟給這個程式嗎？我記得是把工具呼叫丟給stdin？然後吃他的stdout結果，這個stdout結果可以設計一下，我認爲需要包含"呼叫失敗"，"修改過的工具呼叫"等。」</li>
 <li>第 138 段：「1.併。2.好。」</li>
 <li>第 139 段：「不用讓模型知道。」</li>
+<li>第 146 段：「都按推薦。但2.stdout寫壞的話就放行，風險自己承擔。3.我會希望可選...但這塊以後再做吧。4.先甲就好，以後有需要再做別的。」</li>
+<li>第 147 段：「1.甲，restored改init。2.甲」</li>
 <li>proto8 的舊話：11-11（on_clock）「一起來立刻跑一次，之後照間隔。每次睡醒、重起也都會先跑一次。」；11-20「四個點都跟著停」、11-21「daemon 也停」（loop 的 after_start 失敗就起不來）。</li>
-<li>現行條文：<code>proto9/user-advice/20261207-aos呼叫格式.md</code> 執行中的本體 v0.1.4（驗參數）、v0.1.5（hook、<code>-b</code>）、v0.1.6（emit）、v0.1.8（cancelled）、v0.1.9（停了再起）、v0.1.10（agent 也是 kernel）；原始碼 v0.1.3（hooks 資料夾）；kernel v0.1.4（start、wake）。</li>
-<li>調查全文：<code>proto8/thinking/2026-12/07/hook補事件調查-1207/</code>（README、05 改向、01 蒐集三份、02 匯總、03 fable 方案、04 細化）。</li>
+<li>現行條文：<code>proto9/user-advice/20261207-aos呼叫格式.md</code> 執行中的本體 v0.1.4（驗參數）、v0.1.5（hook、<code>-b</code>）、v0.1.6（emit）、v0.1.8（cancelled）、v0.1.9（停了再起）、v0.1.10（agent 也是 kernel）、v0.1.14（這次寫進的）；原始碼 v0.1.3（hooks 資料夾）；kernel v0.1.4（start、wake）。</li>
+<li>調查全文：<code>proto8/thinking/2026-12/07/hook補事件調查-1207/</code>（README、06 定案、05 改向、01 蒐集三份、02 匯總、03 fable 方案、04 細化）。</li>
 </ul>
 </details>
 
 <footer>
-<p>aos・proto9 規範草擬 12-07・hook 補 started 事件與改寫參數（搬移 I12；第 136～139 段後重擬）。全部是推薦與【擬】。<a href="index.html">回草擬一覽</a></p>
+<p>aos・proto9 規範草擬 12-07・hook 補 started 事件與改寫參數（搬移 I12；第 136～139 段後重擬，第 146、147 段定案，條文在執行中的本體 v0.1.14）。<a href="index.html">回草擬一覽</a></p>
 </footer>
 </main>
 </body>

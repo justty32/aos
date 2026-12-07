@@ -83,6 +83,7 @@ svg .ah-pink{fill:var(--pink)}
 <p class="sub">aos・proto9 規範草擬・2026-12-07・搬移介面 I5</p>
 <h1>eca 補完<span class="tag draft">擬</span></h1>
 <p class="lead">eca 是身體為外面 CLI（Claude Code、pi）的 agent，跑在 tmux 裡，也就是你在 proto8 每天用的 eca-claude。你第 103 段選了甲（eca 排第 5 步），所以這是給以後用的草稿；第 124 段說「剩下的都得做」，所以先擬好。你對 eca 只說過第 26、27、29 段，其餘全是 AI 推的。全部是推薦，沒有一條已定；規範檔、原型都沒動，也沒起過任何 CLI。</p>
+<p class="lead"><b>12-07 晚上改過一處：因第 136～140 段，before_shell 事件不做</b>（要擋 shell 指令改成在 before_tool 掛 <code>-b</code> 的攔截程式；第 146、147 段後寫進執行中的本體 v0.1.14，before_tool 的 <code>-b</code> 能擋也能改參數）。所以原本寫「eca 發 before_shell」的地方都改成「CLI 的 Bash 要不要經過 before_tool 的 hook」；第 6 題照樣請你答。</p>
 
 <section class="card concl">
 <h2 style="margin-top:0">結論</h2>
@@ -96,7 +97,7 @@ svg .ah-pink{fill:var(--pink)}
   </ul></li>
 <li><b>畫面</b>：照你第 26 段，開在預設的 tmux server，名字例如 <code>aos-3-a1b2c3</code>，<code>tmux attach -t</code> 直接接上。畫面關著時，話照樣答：起一次不帶畫面的 CLI，接同一個對話。</li>
 <li><b>忙閒與回答</b>：靠 CLI 自己的 hook，不看畫面猜。<b>你在畫面上自己打的那一輪也算一輪</b>：busy、記進 history、發 done。</li>
-<li><b>工具</b>：<code>aos-mcp &lt;X&gt;</code> 把 aos 工具交給 CLI，叫的是 <code>X agent tools call --own</code>，照樣過驗參數與 hook。CLI 自己的 Bash 跑之前，發 before_shell。</li>
+<li><b>工具</b>：<code>aos-mcp &lt;X&gt;</code> 把 aos 工具交給 CLI，叫的是 <code>X agent tools call --own</code>，照樣過驗參數與 hook。CLI 自己的 Bash 跑之前，eca 替它發 before_tool（<code>via: cli</code>），攔截程式擋得住、也能改指令（第 6 題）。</li>
 <li><b>停</b>：CLI 和畫面算 eca 自己的一部分，停就一起收，4 秒內。再起後接回原來的對話。</li>
 <li><b>量</b>：條文約 85 行；原型約 1050 行（含一支假 CLI），要先有 <code>tools call</code>。</li>
 </ol>
@@ -161,7 +162,7 @@ svg .ah-pink{fill:var(--pink)}
 
 <h2>圖二：aos 工具怎麼到 CLI，CLI 自己的工具管到哪</h2>
 <figure>
-<svg viewBox="0 0 740 330" role="img" aria-label="CLI 經 aos-mcp 叫 X agent tools call --own，走驗參數、before_tool、before_shell、執行；CLI 自己的 Bash 之前 eca 發 before_shell；CLI 自己的 Write、Edit 不經過 agent">
+<svg viewBox="0 0 740 330" role="img" aria-label="CLI 經 aos-mcp 叫 X agent tools call --own，走驗參數、before_tool、執行；CLI 自己的 Bash 之前 eca 替它發 before_tool；CLI 自己的 Write、Edit 不經過 agent">
   <defs>
     <marker id="b2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
     <marker id="b2p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-pink"/></marker>
@@ -186,16 +187,16 @@ svg .ah-pink{fill:var(--pink)}
   <path d="M270,120 L294,120" class="ln" marker-end="url(#b2)"/>
 
   <rect x="460" y="96" width="270" height="50" rx="10" class="seen"/>
-  <text x="595" y="116" text-anchor="middle" font-size="12.5">驗參數 → before_tool → before_shell</text>
+  <text x="595" y="116" text-anchor="middle" font-size="12.5">驗參數 → before_tool</text>
   <text x="595" y="134" text-anchor="middle" font-size="12.5">→ 執行 → tool 事件</text>
   <path d="M436,120 L458,120" class="ln" marker-end="url(#b2)"/>
 
   <rect x="150" y="174" width="286" height="50" rx="10" class="gate-new"/>
   <text x="293" y="195" text-anchor="middle" font-size="12.5">CLI 的 PreToolUse(Bash) → eca 發</text>
-  <text x="293" y="213" text-anchor="middle" font-size="12.5" class="mono">before_shell（via: cli）</text>
+  <text x="293" y="213" text-anchor="middle" font-size="12.5" class="mono">before_tool（via: cli）</text>
   <path d="M118,198 L148,198" class="ln" marker-end="url(#b2)"/>
   <rect x="460" y="174" width="270" height="50" rx="10" class="seen"/>
-  <text x="595" y="195" text-anchor="middle" font-size="12.5">-b 的 hook 回非 0 就擋</text>
+  <text x="595" y="195" text-anchor="middle" font-size="12.5">-b 的 hook 回非 0 就擋，能改參數</text>
   <text x="595" y="213" text-anchor="middle" font-size="12.5">理由回給 CLI 的模型</text>
   <path d="M436,198 L458,198" class="ln" marker-end="url(#b2)"/>
 
@@ -329,7 +330,7 @@ aos eca agent規範v0.1.3（畫面；補v0.1.0）【擬】：
       peek usage：另起一個CLI問，不碰這隻的對話、不往畫面送字；最多等30秒。那支CLI沒有這個指令，返回碼非0。
       唯讀的（檢查時可以叫）：peek status、X eca screen、X eca session。其餘都不是。
 
-aos eca agent規範v0.1.4（工具；依agent規範的tools call【擬】、before_shell【擬】）【擬】：
+aos eca agent規範v0.1.4（工具；依agent規範的tools call【擬】、執行中的本體v0.1.14）【擬】：
     1.aos工具經aos-mcp交給CLI：$AOS_HOME/bin/aos-mcp [--only &lt;檔&gt;] &lt;X&gt;，一支stdio的MCP server；X是這隻eca的根基（絕對路徑）。eca起CLI時替它接上。
         列工具＝X agent tools ls -j；叫工具＝X agent tools call --own &lt;名字&gt;，參數走stdin。
         它是自己執行的包裝（呼叫格式v0.0.11）：把收尾拿掉；返回碼非0（含沒收尾的125）就回isError，stdout照樣當內容。
@@ -337,7 +338,9 @@ aos eca agent規範v0.1.4（工具；依agent規範的tools call【擬】、befo
         --only &lt;檔&gt;：只列、只叫檔裡的名字（一行一個）；給子agent用。
     2.tools call --own：eca加的修正，說這次是它自己的CLI叫的；事件JSON的 "via" 是 "llm"。其餘照tools call。誰都能加，不是牆。
     3.CLI自己的工具（Bash、Write…）不經agent：不驗參數，不發before_tool、tool。
-        例外：CLI要跑shell指令之前（例如Claude Code的Bash），eca發before_shell：{"agent", "name": CLI的工具名, "id", "command", "cwd", "args", "via": "cli"}；擋法照before_shell，理由回給CLI的模型。
+        例外：CLI要跑shell指令之前（例如Claude Code的Bash），eca替它發before_tool：{"agent", "name": CLI的工具名（例如 Bash）, "id", "args": CLI給的參數, "via": "cli"}；不驗inputSchema。
+            掛在before_tool的-b照執行中的本體v0.1.14第2條：擋下時理由回給CLI的模型；改過的參數交回CLI去跑（CLI收不收得下改過的參數，看那支CLI的hook）；寫壞照樣放行。
+            不發tool事件（CLI自己跑，eca拿不到結果）。
         人在畫面上自己跑的（!xxx）、CLI不通知的，不經過。
         要再細管CLI自己的工具，用CLI自己的hook（原始碼的S/eca/settings）。
     4.CLI自己再起的子agent：只拿得到原始碼S/eca/tools_sub列的aos工具；沒列就一支都不給。它們經Bash自己叫aoscall的擋不住。
@@ -388,7 +391,7 @@ $ aoscall $X agent history rm 1-2                       # 改到過去的：下�
 <tr><td>tool、before_tool</td><td>aos 工具照做（<code>via: llm</code>）；CLI 自己的不發</td></tr>
 <tr><td>before_llm、llm_failed</td><td>一輪一次：交給 CLI 之前；沒做成、被打斷算 llm_failed</td></tr>
 <tr><td>停了再起、也是 kernel、cwd</td><td class="yes">照做；多存對話 id；換了 cwd 就換新 CLI 對話</td></tr>
-<tr><td>tools call、before_shell（擬）</td><td>照做；多 <code>--own</code>；Bash 也發 before_shell（<code>via: cli</code>）</td></tr>
+<tr><td>tools call（擬）、before_tool 的 <code>-b</code> 改參數（v0.1.14）</td><td>照做；多 <code>--own</code>；Bash 也發 before_tool（<code>via: cli</code>，第 6 題）</td></tr>
 <tr><td>tokens、compact（擬）</td><td>tokens 從 CLI 的紀錄讀；compact 交給 CLI 自己壓，<code>-k</code>、<code>-n</code>、<code>auto</code> 不收</td></tr>
 </tbody></table></div>
 
@@ -467,14 +470,14 @@ $ aoscall $X agent history rm 1-2                       # 改到過去的：下�
 </article>
 
 <article class="card" id="q6">
-<h3><span class="qid">第 6 題</span>CLI 自己的 Bash，要不要經過 before_shell</h3>
+<h3><span class="qid">第 6 題</span>CLI 自己的 Bash，要不要經過 before_tool 的 hook</h3>
 <div class="tbl"><table>
 <thead><tr><th></th><th>做法</th><th>後果</th></tr></thead>
 <tbody>
-<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>要：CLI 跑 Bash 之前 eca 發 before_shell（<code>via: cli</code>），擋得住，理由回給模型</td><td>一支 before_shell 的 hook 兩種 agent 都能用；你打的 <code>!xxx</code> 不經過，不是牆</td></tr>
-<tr><td>乙</td><td>不要：寫明管不到，要擋用 CLI 自己的 hook</td><td>條文少 3 行；before_shell 在 eca 上幾乎不會發</td></tr>
+<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>要：CLI 跑 Bash 之前（靠 CLI 自己的 hook 通知，例如 Claude Code 的 PreToolUse），eca 替它發 before_tool（<code>via: cli</code>）；<code>-b</code> hook 照 v0.1.14 擋、放行或改參數，擋下的理由回給 CLI 的模型</td><td>一支攔截程式兩種 agent 都能用，對照表多一列 CLI 的 Bash；改過的參數要交回 CLI，CLI 吃不吃得下要另看（沒驗）；你打的 <code>!xxx</code> 不經過，不是牆</td></tr>
+<tr><td>乙</td><td>不要：寫明管不到，要擋用 CLI 自己的 hook</td><td>條文少 3 行；攔截程式在 eca 上幾乎不會被叫到</td></tr>
 </tbody></table></div>
-<p class="why"><b>為什麼推薦甲：</b>你第 38 段說「之後可以開新版本，做before_shell這種」。在 eca 上，會跑任意指令的就是 CLI 的 Bash。</p>
+<p class="why"><b>為什麼推薦甲：</b>你第 38 段說「之後可以開新版本，做before_shell這種」，第 136～140 段改成在 before_tool 掛攔截程式。在 eca 上，會跑任意指令的就是 CLI 的 Bash，不接的話攔截程式在 eca 上一次都不會被叫到。（這題 12-07 晚上改問過，原本問「要不要經過 before_shell」。）</p>
 </article>
 
 <article class="card" id="q7">
@@ -519,7 +522,7 @@ $ aoscall $X agent history rm 1-2                       # 改到過去的：下�
 <summary>要跟著改的別份擬稿</summary>
 <ul>
 <li>用量與 compact：eca v0.1.1 佔位由 v0.1.5 取代；「<code>-k</code>、<code>-n</code>、<code>auto</code>、<code>check</code> 不收」改寫在 agent v0.1.17；壓完改成發 compacted。</li>
-<li>tools call：多一個修正 <code>--own</code>。before_shell：<code>via</code> 多一個值 <code>cli</code>。</li>
+<li>tools call：多一個修正 <code>--own</code>。before_tool 的 <code>via</code> 多一個值 <code>cli</code>（原本寫在 before_shell，因第 136～140 段 before_shell 不做，改到 before_tool）。</li>
 <li>檢查時呼叫：eca 的唯讀呼叫補上；「peek 會往畫面送字」拿掉（照 proto8，peek 不碰畫面）。</li>
 <li>盟約一：加一句「eca 的 CLI 與畫面是它自身的一部分」。</li>
 <li>搬移 I5 草樣：<code>S/eca/cli</code> 改成 <code>S/agent/llm</code>＋<code>S/eca/</code>；<code>tool/aos-mcp</code> 改成 <code>bin/aos-mcp</code>。</li>
@@ -551,7 +554,7 @@ $ aoscall $X agent history rm 1-2                       # 改到過去的：下�
 <li>第 26 段：「甲。watch這塊要加上隨時可以退出，不影響。peek這塊可以用peek xxxx，它會自動加上/。然後open之後，stdout最後一行應該是xxx，讓我們可以用tmux attach -t xxx接上的那個。」第 27 段：「-a也加」。第 29 段：「peek這塊可以，後續有需要用context的話再另外開新版本規範。…」</li>
 <li>第 103 段：「…搬移這塊，第一題用甲。」第 124 段：「proto8的工具，裡面很多都是我覺得其實不需要的，這塊之後可以慢慢磨，先不管。全景頁這塊也先不管，這是一個爛攤子，我之後會整個重新規劃。但剩下的都得做。」第 129 段：「剩下的就一次全派出去吧」</li>
 <li>現行條文：<code>proto9/user-advice/20261207-aos呼叫格式.md</code> 的 eca v0.1.0、執行中的本體 v0.1.0～v0.1.13、原始碼 v0.1.0～v0.1.5、呼叫格式 v0.0.11。</li>
-<li>同一天的擬稿：複合領域盟約、tools call、before_shell、用量與 compact、檢查時呼叫。</li>
+<li>同一天的擬稿：複合領域盟約、tools call、用量與 compact、檢查時呼叫；before_shell 那份第 136～140、146 段定了（條文在執行中的本體 v0.1.14）。</li>
 <li>調查全文：<code>proto8/thinking/2026-12/07/eca調查-1207/</code>（README、01 蒐集三份、02 匯總、03 fable 方案、04 細化）。</li>
 </ul>
 </details>
