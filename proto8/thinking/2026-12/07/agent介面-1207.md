@@ -4,10 +4,10 @@
 
 使用者 12-07 compact 後「我們直接來討論agent介面」。**這份記原話與當場定的**；AI 擬的稿標明是 AI 擬的。
 
-## 定了的（整理到第 82 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
+## 定了的（整理到第 96 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
 
 ```
-aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
+aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.9，領域爲agent）：
     這是agent的定義，還沒跑起來。
     1.必須能用 kernel exec <S> 起成一隻；起來的那隻符合agent規範・執行中的本體，它的src指回S。
 aos agent規範v0.1.1・原始碼：
@@ -30,29 +30,33 @@ aos agent規範v0.1.3・原始碼（資料夾擺法）：
         .json會自動識別：內容合 {"role": ..., "text": ...} 這種一則（或一串這種則）就照則讀；不合就當一般文字。
         `.sock`、`.in`、`.out` 結尾的看檔案種類：`N.sock` 真的是 unix socket、或 `N.in` 與 `N.out` 兩個都是 FIFO，才算呼叫格式第 4 條的呼叫；普通檔不管叫什麼，都照這條當內容讀。
 
-aos agent規範v0.1.0・執行中的本體（依呼叫格式v0.0.8，領域爲agent；本身是一個aos proc，有ctl stop、state、src）：
+aos agent規範v0.1.0・執行中的本體（依呼叫格式v0.0.9，領域爲agent；本身是一個aos proc，有ctl stop、state、src）：
     1.say：交一句話給它。話走stdin；人用的時候也可以直接寫在argv後面（X agent say 幫我看一下log，剩下的argv用空白接回一句話）。
       收下就回、不等做完；返回碼0表示收下，stdout最後一行爲這句話的id。
     2.ask：同say，但等到有回答；stdout爲回答。
-      等太久：-t S（--timeout S）設上限，預設600秒；逾時返回碼非0，並看這句話走到哪：
-        還沒收進去（在排隊、或在等下次問模型）：自動退回，等於沒說過。stdout（英文）例如：
+      等太久：-t S（--timeout S）設上限，預設600秒；逾時返回碼非0，並看這句話走到哪（返回碼3見第5條）：
+        還沒收進去（在排隊、或在等下次問模型）：自動退回，等於沒說過；返回碼不是3。stdout（英文）例如：
           ask timed out after 600s. The message (id 42) had not been taken in yet, so it was withdrawn: the agent never saw it and will not answer it. Say or ask again if you still want an answer.
-        已經收進這一輪：退不了，照樣會答。stdout（英文）例如：
+        已經收進這一輪：退不了，照樣會答；返回碼3，stdout最後一行爲這句話的id。stdout（英文）例如：
           ask timed out after 600s. The message (id 42) was already taken into the current round, so it could not be withdrawn: the agent may still answer it. Use "X agent listen 42" to get the answer later.
+          42
     3.listen <id>：拿say那句話的回答，還沒有就等。（可選）
     它正在做一句話時又有人說話：預設新的話在下次問模型前加進去，同一輪收進來的幾句共用一個回答。
       say、ask都可加 --queue 改成排隊：一輪做完才收這句，一句一答。
     4.chat：連續的say、listen循環——讀一句、say、listen到回答印出來，再讀下一句，直到stdin結束。途中有其他人插話不管。
-    5.成敗：走.sock時返回碼傳不回來（呼叫格式第6條），所以指令失敗時，stdout第一行一律是 error: <英文說明>（自己執行時返回碼也非0）；條文裡寫「返回碼非0」的地方都同時這樣做。成功時stdout第一行不以 error: 開頭；印內容的指令不在此限：模型說的話（ask、listen、chat）、存著的文字（system、history 等）、可讀檔的內容、轉來別的proc的回覆（kernel procs）。
+    5.成敗：看返回碼，自己執行、.sock、.in/.out都一樣（呼叫格式第6條）。失敗時stdout用英文說明原因，幾行都可以。
+      返回碼3：這句話（或這個要求）已經收下，只是還沒做完，不要重送；跟話有關的，stdout最後一行爲這句話的id，之後用 listen <id> 拿回答。只用在ask（v0.1.3的沒問成或被擋、上面的逾時退不了）與v0.1.1的 ctl pause -t 逾時。
+      其他非0：沒收下或沒做，要的話可以再送一次。
 aos agent規範v0.1.1・執行中的本體：
     1.X agent ctl：agent自己的控制，跟proc的X ctl各管各的（X ctl stop照樣是proc的；X agent ctl沒有stop）。跑著時才用得到的：
         pause：在兩步之間停住，它還活著；改history前先pause就安全。
+          -t S（--timeout S）：最多等S秒，不給就不設上限；逾時返回碼3（v0.1.0第5條：pause的要求照留，之後照樣停住），stdout用英文說明。
         resume：從pause停住的地方接著做。
         cancel：丟掉正在做的這一輪，回去等下一句。這一輪寫進history的全部拿掉（包括觸發這一輪的那幾句話），等於這一輪沒發生過。
         把停掉的叫起來（start／wake）要碰kernel，後續再說。
     2.X agent status（＝X agent state）：agent自己的狀態，跟proc的X/state各管各的。第一行是 idle、busy、paused、stopping 其中一個；後面怎麼寫不管。
         要細看它正在呼叫工具、正在產字等，後續再說。
-        警告：agent的指令一律不往stderr印東西（stderr預設跟stdout混在一起，會混進答案），警告寫進status第二行之後；失敗的原因照v0.1.0第5條寫在stdout第一行。
+        警告：agent的指令一律不往stderr印東西（stderr預設跟stdout混在一起，會混進答案），警告寫進status第二行之後；失敗的原因照v0.1.0第5條寫在stdout。
 aos agent規範v0.1.2・執行中的本體：
     history：它的對話。
         ls：一則一行（行號、角色、內容），行號從1算。預設印最後20則；-a 全部、-n K 最後K則，或給範圍 N、A-B、A-。
@@ -76,10 +80,10 @@ aos agent規範v0.1.3・執行中的本體：
             一則 = {"role": "user|assistant|tool", "text": "..."}；assistant那則可多帶 "calls": [{"id", "name", "args"}]；tool那則要帶 "id"，說是回哪一次呼叫。
             tools 在v0.1.4之前一律是空的 []。
         stdout：一則回覆 {"text": "...", "calls": [...]}；沒有calls就是最後的回答。
-        返回碼：0表示回了；非0表示這次沒問成，原因在stdout。llm走.sock、.in/.out時，stdout第一行 error: 就是沒問成。
+        返回碼：0表示回了；非0表示這次沒問成，原因在stdout。
         沒問成（或在v0.1.5被before_llm擋下）時：這一輪停下、回到idle，觸發的那幾句留在history裡，下次有人說話時一起送；listen那幾句會一直等到被答到。
-        正在ask的人不乾等：ask碰到這一輪沒問成（或被擋），馬上失敗，stdout第一行 error: llm failed（或 blocked）: <原因>，並用英文說明這句（附id）還留著、下一輪會一起答、之後可以 listen <id>。listen照樣一直等。
-          ask加 -k（--keep-waiting）就不馬上失敗：照樣等到被答到或 -t 逾時。
+        正在ask的人不乾等：ask碰到這一輪沒問成（或被擋），馬上以返回碼3結束（v0.1.0第5條：已收下，不要重送）；stdout用英文寫原因（llm failed 或 blocked，原因照原樣，幾行都可以），說明這句還留著、下一輪會一起答、之後可以 listen <id>，最後一行爲這句的id。listen照樣一直等。
+          ask加 -k（--keep-waiting）就不馬上結束：照樣等到被答到或 -t 逾時。
     要接哪一家模型，由那個llm自己轉換。
 aos agent規範v0.1.4・執行中的本體：
     tools：它能用的工具。工具就是函數，註冊工具就是註冊函數。
@@ -101,7 +105,7 @@ aos agent規範v0.1.5・執行中的本體：
             <target>只收絕對路徑：是unix路徑卻是相對路徑時，返回碼非0，stdout用英文說明並提醒改用絕對路徑（例如 $(realpath x)）。
             不加-b（--blockable）：只通知，不看它回什麼，agent也不等它做完。
             只通知的hook有順序：同一隻agent的notify hook排成一列，照事件發生的順序一個跑完才跑下一個（同一事件上有好幾個，照ls的順序）。逾時一樣預設60秒、-t改，逾時就收掉、換下一個。
-            加-b（--blockable）：等它跑完；返回碼非0就不做那件事（hook走.sock、.in/.out時，stdout第一行 error: <理由> 就是擋），hook自己當掉或逾時也算擋。只能掛在before_開頭的事件上。逾時預設60秒，用 -t S（--timeout S）改。
+            加-b（--blockable）：等它跑完；返回碼非0就不做那件事，hook自己當掉或逾時也算擋。只能掛在before_開頭的事件上。逾時預設60秒，用 -t S（--timeout S）改。
             before_開頭的事件名保留給內建：掛在不存在的before_事件上（不管有沒有-b），返回碼非0，stdout用英文說明並列出現有的before_事件。
         X agent hook <事件> rm <名字>
         X agent hook <事件> ls：一行一個（名字 TAB blockable或notify TAB target）。
@@ -140,11 +144,11 @@ aos eca agent規範v0.1.0（另一份，專門給eca；依agent規範・執行�
         其他指令（context要問活著的畫面；compact、clear會改對話）不能peek：返回碼非0，stdout說請改用 X agent say /xxx，並列出能peek的。不會自動轉成排隊。
         要peek context之類的，以後另開新版本。
 
-aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描述）：
+aos tooldef介面v0.1.0（承繼呼叫格式v0.0.9，加上tool的JSON Schema描述）：
     一個可以拿來當工具的函數。
     1.描述：X爲資料夾時讀 X/tooldef.json（只認這個名字，不套找檔規則）；X爲檔案時，X tooldef 的stdout就是那份json。
       內容：{"name": "...", "description": "...", "inputSchema": {JSON Schema}}
-    2.呼叫：照呼叫格式，參數json走stdin；stdout爲結果（給模型看的）；返回碼0表示成功。走.sock、.in/.out時沒有返回碼，stdout第一行 error: 表示失敗（結果照樣交給模型）。
+    2.呼叫：照呼叫格式，參數json走stdin；stdout爲結果（給模型看的）；返回碼0表示成功，非0表示失敗，結果照樣交給模型。
 ```
 
 ### 每一條是哪段定的
@@ -204,26 +208,32 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描
 | hook 知道是哪個事件（原型的洞） | 選甲：叫 hook 時 env 多 `AOS_HOOK_EVENT=<事件名>`，內建與 emit 都帶 | 第 53 段選甲 |
 | before_ 保留（原型的洞） | 選甲：`before_` 開頭保留給內建，掛在不存在的 `before_` 事件上返回碼非 0、英文說明並列出現有的 | 第 54 段選甲 |
 | 事件名撞名、假冒（原型的洞） | 選乙：不管，goal 的事件別人也能 emit，以後撞名也不管——「這叫做feature」 | 第 55 段選乙 |
-| 走 .sock 的成敗（題單篩第 2 點、原型的洞） | 選乙：返回碼不傳；agent、kernel 的指令失敗時 stdout 第一行一律 `error: <英文說明>`（自己執行時返回碼也非 0），條文裡「返回碼非 0」都同時這樣做。`error: ` 這個寫法、ask 的回答不在此限、stderr 一律不印是 AI 取的。原型的 `\0exit N` 結尾要拿掉 | 第 56 段選乙 |
+| 走 .sock 的成敗（題單篩第 2 點、原型的洞） | 選乙：返回碼不傳；agent、kernel 的指令失敗時 stdout 第一行一律 `error: <英文說明>`（自己執行時返回碼也非 0），條文裡「返回碼非 0」都同時這樣做。`error: ` 這個寫法、ask 的回答不在此限、stderr 一律不印是 AI 取的。原型的 `\0exit N` 結尾要拿掉（第 84 段重問後改掉，見下面第 84～88 段） | 第 56 段選乙 |
 | 從哪一層開始找（呼叫格式第 4 條、原型的洞） | 預設甲：只往下、從淺的開始，一律不往上；可在 `.aosm` 設（「這種東西可以通用於很多領域，所以值得放在aosm」）；鍵名 `"lookup": "deep"` AI 取的。寫進 user-advice 呼叫格式第 4 條 | 第 57 段 |
 | 可讀檔＝印出內容（題單篩第 5 點、原型的洞） | 選乙：呼叫格式第 4 條加「找到底碰到叫不動的普通檔，呼叫它＝印出內容，剩下的 argv 與 stdin 不理」；proc 第 2 條「不是呼叫」改成「X state 呼叫也就是印出它」；第 5 條把可讀檔算進呼叫方式 | 第 58 段選乙 |
 | ctl／status 的位置（原型的洞） | 選乙，「必須各管各的」：`X agent ctl pause|resume|cancel`、`X agent status`；proc 的 `X ctl stop`、`X/state` 照舊。`X agent ctl` 沒有 stop 是 AI 讀法 | 第 59 段選乙 |
 | 原型的小洞（AI 直接定） | say 等能擋的 hook、pause 等真的停住、`--` 隔開、`--desc -`、tools/ 撞名、llm 檔相對路徑從 S/agent/、起來時清掉繼承的 AOS_* 、ask 逾時碰到 hook 中、人叫 remind 在一輪中——全文在 user-advice「AI 自己加的或改的」 | 第 59 段後 |
 | 隔離（題單頁 B2） | 選乙：規範不管，隔離交給執行環境 | 第 61 段選乙 |
 | iface.md 過時 | 「幫我修掉。允許直接動我的原文」：`proto9/spec/iface.md` 照 12-07 呼叫格式改（派子 agent） | 第 63 段 |
-| llm 壞時 ask 不乾等（原型的洞） | 預設甲（第 65 段：乙做成選項 `--keep-waiting`，旗標名 AI 取的；第 66 段配上 `-k`）：ask 碰到這一輪沒問成或被擋，馬上 `error: llm failed|blocked: <原因>`、附 id、話照留可 listen；listen 照樣一直等 | 第 64 段選甲 |
+| llm 壞時 ask 不乾等（原型的洞） | 預設甲（第 65 段：乙做成選項 `--keep-waiting`，旗標名 AI 取的；第 66 段配上 `-k`）：ask 碰到這一輪沒問成或被擋，馬上 `error: llm failed|blocked: <原因>`、附 id、話照留可 listen；listen 照樣一直等（第 87 段後改成返回碼 3、最後一行 id） | 第 64 段選甲 |
 | 原型第四輪的小洞（AI 直接定） | 「unix 路徑」怎麼認、AOS_PROC_SELF 夾由 kernel 建＋cwd、log 不算 stderr、一次性 ask 不留、停著的話用 cancel 丟、各家 API 的窄處由各支 llm 補——全文在 user-advice「AI 自己加的或改的」 | 第 64 段後 |
 | `llm.sock` 這類名字（題單篩第 6 點） | 選甲：看檔案種類，`N.sock` 真的是 socket、`N.in`／`N.out` 兩個都是 FIFO 才算呼叫；普通檔照找檔規則讀 | 第 69 段選甲 |
 | tooldef.json 的名字（題單篩第 6 點後半） | 選甲：資料夾工具只認 `X/tooldef.json`，不套找檔規則 | 第 70 段選甲 |
-| 介面判斷的答案（iface.md §3 第 2 條） | 選甲：stdout 第一行 `ok` 合、`error: …` 判不了、其他不合；空時自己執行看返回碼、走 `.sock` 算不合 | 第 71 段選甲 |
+| 介面判斷的答案（iface.md §3 第 2 條） | 選甲：stdout 第一行 `ok` 合、`error: …` 判不了、其他不合；空時自己執行看返回碼、走 `.sock` 算不合（後半第 84 段後照 v0.0.9 改成三條路都看返回碼；三態不動） | 第 71 段選甲 |
 | 資料夾當介面的入口（題單篩第 1 點） | 選甲：`.aos/` 整層拿掉，先找 `A/.iface`、沒有再找 `A/.exec` | 第 72 段選甲 |
 | `.aosm` 的 `description`（題單篩第 7 點） | 選甲：留著，一夾的入口說明不算零散的東西 | 第 73 段選甲 |
 | 比佈局的常用詞（題單頁 A5） | 選丙：這版先陽春，常用詞以後另出一版規範 | 第 74 段選丙 |
 | 檢查器驗對方的夾（題單頁 A3） | 選甲：介面那格是檢查器時跳過「檔夾要一樣」，交給檢查器判 | 第 75 段選甲 |
 | 文字檔怎麼驗（題單頁 A6） | 選乙，照現況：只驗「有」，要驗內容由量的人用 `--with` 指定一支 | 第 76 段選乙 |
-| 原型洞 56、58、59（題目頁第 1～3 題） | 選甲：第 4 條切法改「可以、不保證、各領域寫明」；印內容的指令豁免 `error:`；走 `.sock` 的工具／hook／llm 看第一行 `error:` | 第 81 段 |
+| 原型洞 56、58、59（題目頁第 1～3 題） | 選甲：第 4 條切法改「可以、不保證、各領域寫明」；印內容的指令豁免 `error:`；走 `.sock` 的工具／hook／llm 看第一行 `error:`（後兩題第 84 段後用不到，不是推翻：成敗看返回碼） | 第 81 段 |
 | 原型洞 61、62（題目頁第 4 題） | 選甲（現況）：notify hook 照舊一隻 agent 一列 | 第 81 段 |
 | 原型洞 63（題目頁第 5 題） | 改選乙：用過工具也催、連續次數歸 0；`goal set -m M` 總上限，沒設就無上限 | 第 82 段 |
+| 總題目頁第 6～11 題（chat、iface 細節） | 第 91 段 chat 選乙（不乾等，`-k` 照等）；第 92 段 schema-check 物件不在回 1；第 93 段 schema-check 合時印 `ok`、提醒排在答案後；第 94 段檢查器那格名字仍要在；第 95 段 stdout 空時 0 合、2 判不了、其他不合；第 96 段一般資料夾程式當介面照現況、要當介面放 `.iface`（**條文還沒寫進**，待一起改） | 第 91～96 段 |
+| 交給對方執行時返回碼傳不傳回來（error 調查第 1 題，重問第 56 段） | 選甲，加上乙的「開新版」：另開呼叫格式 v0.0.9（版號 AI 取的），只換第 6 條——交給對方執行（`.sock`、`.in/.out`）時回覆最後附收尾帶返回碼；v0.0.8 原文照留；kernel、proc、agent（原始碼、執行中的本體）、tooldef 改依 v0.0.9。第一行 `error:` 與豁免清單拿掉，成敗看返回碼、原因照樣寫 stdout；第 56 段的乙、第 81 段第 2、3 題因此用不到。kernel exec 改成一秒內回完（最後一行 id，接著收尾）、procs 換成自己的收尾、找不到 proc 回 127 是 AI 取的 | 第 84 段選甲 |
+| 沒收到收尾算什麼（error 調查第 2 題） | 選甲：算失敗，發起端給非 0（取 125，AI 取的）並另起一行英文叫人去看對方的 log；沒有過渡期；格式不對當沒收尾是 AI 取的 | 第 85 段選甲 |
+| 收尾的樣子（error 調查第 5 題） | 選甲：`\0exit N\n`（前面一個 NUL）；只認最後一個、N 十進位 0～255 是 AI 取的；接管線用 `aoscall` | 第 86 段選甲 |
+| 收下了但沒做完（error 調查第 3 題，holes 頁第 6 題） | 選甲：agent v0.1.0 第 5 條定返回碼 3＝已收下、不要重送，最後一行是那句的 id；只用在 ask（llm 失敗或被擋、逾時退不了）與 `ctl pause -t` 逾時；pause 的 `-t` 照洞 65 寫進 v0.1.1 條文是 AI 做的；listen 退回的 id、一次性 `S agent ask` 不回 3 | 第 87 段選甲 |
+| `.err`／`.log`（error 調查第 4 題） | 選甲：原因照樣寫 stdout；proc 規範加可選的 `X/log`（可讀檔；AI 放成 proc v0.1.1），沒收尾時發起端提示去看它；不加 `.err` | 第 88 段選甲 |
 | goal 次數 | 連續沒進展的上限預設 10 改 3，可用 argv 調（旗標 `-n`／`--nudges N` AI 取的）；他說「或許」，先照寫 | 第 30 段 |
 
 AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。
@@ -235,6 +245,7 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 - 檢查時准做哪些呼叫，另一個版本的規範（第 42 段）。
 - 比佈局的常用詞，另一個版本的規範（第 74 段，題單頁 A5）。
 - 文字檔依格式自動配程式（`.json` 用 JSON Schema、`.py` 用 py lint 之類），以後出一版更聰明的（第 77 段，題單頁 A6 的甲）。
+- log 專門規範（第 89 段：「不然一堆子領域都用他，我會怕有濫用、混淆的情況出現」）；proc v0.1.1 的 `X/log` 先只是可選。
 - 複合領域的盟約（agent 的 ctl／status 跟 proc 的怎麼搭），後續有需要再出一版（第 60 段）。
 - 題單頁 12 題都問完了（第 76 段；結論在 [題單篩-1207](題單篩-1207.md) 開頭）。
 
@@ -743,3 +754,75 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 （eca-aos 問 error 調查第 1 題〔重問第 56 段〕：交給對方執行時返回碼要不要傳回來——甲〔推薦〕改呼叫格式第 6 條，回覆最後附收尾帶返回碼、沒收尾算失敗，第一行 `error:` 與豁免清單拿掉；乙呼叫格式不動，kernel、agent、tooldef 各自寫「我的回覆最後附收尾」；丙維持第一行 `error:` 打補丁。他回：）
 
 > 那就甲。不過我會覺得乙感覺也不錯，也就是在開一個呼叫規範的新版本，kernel,agent,tooldef就說他們遵循這個新版
+
+### 第 85 段
+
+（eca-aos 記好第 84 段〔呼叫格式另開 v0.0.9，版號 AI 取的〕，問 error 調查第 2 題：回覆結束了卻沒收到收尾算什麼——甲〔推薦〕算失敗，發起端給非 0〔原型 125〕並印一行英文叫人去看對方的 log，沒有過渡期；乙算成功。他回：）
+
+> 甲
+
+### 第 86 段
+
+（eca-aos 問 error 調查第 5 題：收尾長什麼樣——甲〔推薦〕`\0exit N\n`，前面帶 NUL，內容怎麼寫都不誤判，代價是管線〔grep 當二進位、`$(…)` 丟 NUL〕要用 aoscall；乙純文字最後一行 `exit N`，管線正常但內容結尾剛好是 `exit 0` 又剛好當掉會誤判、還要補換行。他回：）
+
+> 甲
+
+### 第 87 段
+
+（eca-aos 問 error 調查第 3 題〔＝總題目頁第 3 題、holes 頁第 6 題〕：ask 失敗但話已收下，怎麼讓程式知道不要重送——甲〔推薦〕agent 規範定返回碼 3＝已收下、不要重送，最後一行是那句 id，只用在 ask〔llm 失敗或被擋、逾時退不了〕與 `ctl pause -t` 逾時；乙第一行字樣 `taken <id>: …`；丙不分。他回：）
+
+> 甲。
+
+### 第 88 段
+
+（eca-aos 問 error 調查第 4 題：`.err`／`.log` 怎麼用——甲〔推薦〕原因照樣寫 stdout，proc 規範加可選的 `X/log`〔可讀檔〕，沒收尾時發起端提示去看它，不加 `.err`；乙 log 不寫進規範、提示只說 see its log；丙加 `.err` FIFO。他回：）
+
+> 甲
+
+### 第 89 段
+
+（eca-aos 報 error 五題定了〔另開 v0.0.9、沒收尾算失敗、`\0exit N`、返回碼 3、proc 可選 `X/log`、不加 `.err`〕，派子 agent 寫進規範。他回：）
+
+> log這塊幫我記一下，以後要專門出一個針對這個的規範。不然一堆子領域都用他，我會怕有濫用、混淆的情況出現。
+
+### 第 90 段
+
+（eca-aos 記好 log 規範、列出以後另一版七件。他回：）
+
+> 繼續問
+
+### 第 91 段
+
+（eca-aos 問總題目頁第 6 題〔holes 頁第 7 題、洞 68〕：chat 碰 llm 壞要不要不乾等——甲〔現況〕一直等；乙〔推薦〕印一行 `(llm failed: …)` 接著讀下一句、停下那句跟下一句一起送、chat `-k` 照樣等；丙整個結束回失敗。他回：）
+
+> 乙
+
+### 第 92 段
+
+（eca-aos 問總題目頁第 7 題：物件不在時 schema-check 答不合還是判不了——甲〔推薦〕回 1、印 `<路徑>: missing`，介面檔不在或寫壞照舊 2；乙〔現況〕照 §11 回 2。他回：）
+
+> 甲
+
+### 第 93 段
+
+（eca-aos 問總題目頁第 8 題：schema-check 的提醒把「合」讀成「不合」——甲〔推薦〕合時印 `ok`、提醒改寫 stdout 排在答案後、規範補「第一行之後不影響答案」；乙量時不提醒、只在 `--schema` 時提醒；丙不改程式、規範寫讀的人要分開 stderr。他回：）
+
+> 甲
+
+### 第 94 段
+
+（eca-aos 問總題目頁第 9 題：介面那格是檢查器時 target 名字要不要在——甲〔推薦，現況〕要在、第 75 段例外只放寬檔夾；乙不在也交給檢查器判。他回：）
+
+> 甲
+
+### 第 95 段
+
+（eca-aos 問總題目頁第 10 題：檢查程式 stdout 空、返回碼 2 算不合還是判不了——甲〔推薦〕0 合、2 判不了、其他非 0 不合；乙〔現況〕非 0 都不合、判不了只能第一行 `error:`。他回：）
+
+> 甲
+
+### 第 96 段
+
+（eca-aos 問總題目頁第 11 題：一般資料夾程式當介面幾乎都答不合要不要管——甲〔推薦，現況〕照現在、§4.4 補一句要當介面就放 `.iface`；乙當介面只認 `.iface`；丙改看返回碼。他回：）
+
+> 甲

@@ -29,14 +29,14 @@ agent 第 12 段（eca-aos 擬完 tooldef v0.1.0〔參數 JSON 走 stdin 等〕�
 ## 1. tooldef 介面 v0.1.0（原文，逐字照 [aos呼叫格式](../user-advice/20261207-aos呼叫格式.md)）
 
 ```
-aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描述）：
+aos tooldef介面v0.1.0（承繼呼叫格式v0.0.9，加上tool的JSON Schema描述）：
     一個可以拿來當工具的函數。
-    1.描述：X爲資料夾時讀 X/tooldef.json；X爲檔案時，X tooldef 的stdout就是那份json。
+    1.描述：X爲資料夾時讀 X/tooldef.json（只認這個名字，不套找檔規則）；X爲檔案時，X tooldef 的stdout就是那份json。
       內容：{"name": "...", "description": "...", "inputSchema": {JSON Schema}}
-    2.呼叫：照呼叫格式，參數json走stdin；stdout爲結果（給模型看的）；返回碼0表示成功。
+    2.呼叫：照呼叫格式，參數json走stdin；stdout爲結果（給模型看的）；返回碼0表示成功，非0表示失敗，結果照樣交給模型。
 ```
 
-這段是 AI 照第 11 段擬、使用者第 12 段「好，就是這樣」；內容的三個鍵照 12-06 的 MCP 形狀，參數走 stdin 是 AI 照設計原則第 1 條（「這份json就是stdin」）當成甲（呼叫格式那份「agent 那幾段裡，AI 自己加的或取的」有記）。
+這段是 AI 照第 11 段擬、使用者第 12 段「好，就是這樣」；內容的三個鍵照 12-06 的 MCP 形狀，參數走 stdin 是 AI 照設計原則第 1 條（「這份json就是stdin」）當成甲（呼叫格式那份「agent 那幾段裡，AI 自己加的或取的」有記）。第 1 條括號「只認這個名字」是第 70 段加的；agent 第 84 段後依呼叫格式 v0.0.9，第 2 條後半從「走.sock、.in/.out時沒有返回碼，stdout第一行 error: 表示失敗」改成「非0表示失敗，結果照樣交給模型」。
 
 用到它的條文：agent 執行中的本體 v0.1.4（`tools add <target>` 要合 tooldef、名字取自 name、撞名失敗、`--name N`、記路徑不複製、只收絕對路徑、`--desc TEXT`、叫之前拿 inputSchema 驗、env 帶 `AOS_AGENT_SELF`、呼叫 llm 時 stdin 的 tools 就是各支的 tooldef）；agent 原始碼 v0.1.3（`S/agent/tools/` 一支工具一個，合 tooldef 的檔案、資料夾或連結）。
 
@@ -83,7 +83,7 @@ tools/                 （例：原始碼夾 S/agent/tools/，或任何地方；
 2. **叫的時候不帶 argv**：只有 stdin。帶 argv 的 `X tooldef` 是拿描述，不是叫它。（【擬・12-07】，照原型 [agent-1207](../experiments/agent-1207/README.md) 的做法）
 3. **交給工具的是模型寫的那段 JSON 原樣（驗過的），不重排。** 叫之前 agent 先驗：是 JSON、是物件、合 `inputSchema`；驗不過不執行，錯誤當這次的結果回給模型。（驗 定・agent v0.1.4；原樣不重排【擬】）
 4. **env**：叫工具時 env 多一個 `AOS_AGENT_SELF`＝那隻 agent 的根基（絕對路徑），其餘照呼叫格式第 7 條「誰執行用誰的 env」。金鑰要不要給工具，規範不管（題單頁 B1 選乙）。（定・agent 第 45 段、v0.1.4）
-5. **失敗怎麼看**：自己執行的看返回碼（tooldef 第 2 條）。工具是 sock、走 `.sock` 時返回碼傳不回來（呼叫格式第 6 條），失敗就照 kernel、agent 的寫法：stdout 第一行 `error: <英文說明>`。（【擬・12-07】，照 agent 第 56 段；tooldef 原文沒寫）
+5. **失敗怎麼看**：看返回碼，自己執行、`.sock`、`.in`／`.out` 都一樣（tooldef 第 2 條；呼叫格式 v0.0.9 第 6 條：交給對方執行時返回碼由回覆最後的收尾 `\0exit N\n` 帶回）。工具走 `.sock`、`.in`／`.out` 卻沒送收尾（當掉、斷線、沒照做）算失敗，返回碼由 agent 那邊給（125），已收到的內容加上那一行英文提示照樣交給模型。（定・agent 第 84～86 段；125 與「照樣交給模型」照 v0.0.9、tooldef 第 2 條推。12-07 早先的「stdout 第一行 `error:`」【擬・12-07】退場）
 6. stderr 預設混進 stdout（呼叫格式第 7 條），會一起當結果回給模型；不想讓模型看到的別往 stderr 印。（照呼叫格式第 7 條推）
 7. 工具自己解析 stdin 的 JSON（python `json.load(sys.stdin)`）；不看參數的工具可以不讀 stdin。（【擬】，照 12-06 第 3 節第 4 條改成 stdin）
 
@@ -114,7 +114,7 @@ tools/                 （例：原始碼夾 S/agent/tools/，或任何地方；
 | 4 | 哪些算工具 | 一個 `tools/` 夾，點開頭不看；合 tool 介面（`proto9/iface/tool`）的才給模型看，不合的藏起來 | `tools add <target>` 一支一支註冊，不合 tooldef 就加不進去；原始碼夾 `S/agent/tools/` 一支一個 | agent v0.1.4、原始碼 v0.1.3（定） |
 | 5 | 怎麼檢查 | `iface-check $AOS_HOME/iface/tool 某工具`（規則 1 的檢查程式，0／1／2，不執行工具、只開 `T.json`） | `tools add` 當下驗；檔案工具一定要呼叫 `X tooldef`；准做哪些呼叫不規定 | agent v0.1.4、agent 第 42 段（定） |
 | 6 | 給模型看、叫工具 | `py/tool-ls`（印 JSON 陣列）、`py/tool-call`（驗參數再 `exec aos-call TOOLS/NAME ARGS`，不合退 127／2） | agent 自己做：`tools ls`／`get`，呼叫 llm 時 stdin 的 `tools` 就是各支 tooldef；驗不過把錯誤當結果回給模型 | agent v0.1.3、v0.1.4（定） |
-| 7 | 結果 | 退 0 給輸出；非 0 給 `error: NAME exited CODE: …` | stdout 是結果、返回碼 0 成功；走 `.sock` 失敗時 stdout 第一行 `error: …` | tooldef 第 2 條（定）；`.sock` 那半【擬・12-07】 |
+| 7 | 結果 | 退 0 給輸出；非 0 給 `error: NAME exited CODE: …` | stdout 是結果、返回碼 0 成功、非 0 失敗；走 `.sock`、`.in`／`.out` 時返回碼由收尾帶回，沒收尾算失敗 | tooldef 第 2 條（定，agent 第 84～86 段後依呼叫格式 v0.0.9；原本 `.sock` 看第一行 `error:` 是【擬・12-07】，退場） |
 | 8 | 放哪個夾的介面 | `$AOS_HOME/iface/`（`tool`、`tools`、`tools-cases`） | 沒有對應的介面檔；tooldef 是呼叫格式上的約定，由 `tools add` 驗 | 照上面幾列推 |
 
 ## 7. 跟這份不一致的程式（只列，還沒改）
