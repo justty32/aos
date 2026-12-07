@@ -26,13 +26,10 @@ def desc_path(tool):
 def callable_why(p):
     """None if aos-call can run p, else why not (the rules in py/aos-call's head)."""
     if os.path.isdir(p):
-        if os.path.lexists(f"{p}/.aos") and not os.path.isdir(f"{p}/.aos"):
-            return ".aos is not a folder"
-        for n in (".aos/.exec", ".exec"):
-            e = f"{p}/{n}"
-            if os.path.lexists(e):
-                return None if os.path.isfile(e) and os.access(e, os.X_OK) else f"its entry {n} is not an executable file"
-        return "a folder with no entry (.aos/.exec or .exec)"
+        e = f"{p}/.exec"                      # a folder's entry: only .exec (call format v0.0.8 rule 2, 12-07)
+        if os.path.lexists(e):
+            return None if os.path.isfile(e) and os.access(e, os.X_OK) else "its entry .exec is not an executable file"
+        return "a folder with no entry (.exec)"
     if not os.path.lexists(p):
         return "missing"
     if not os.path.exists(p):

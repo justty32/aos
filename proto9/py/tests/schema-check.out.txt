@@ -47,33 +47,33 @@ $ test -e RAN
 
 # 2. a broken interface or bad usage (want 2)
 $ schema-check iface/loop-a obj/K
-  schema-check: iface/loop-a: $override goes round in a loop
+  error: schema-check: iface/loop-a: $override goes round in a loop
   -> 2
 $ schema-check iface/typed obj/K
-  schema-check: iface/typed: the interface is written wrong
+  error: schema-check: iface/typed: the interface is written wrong
   /properties/a/type: not allowed in an interface
   -> 2
 $ schema-check iface/badmode obj/K
-  schema-check: iface/badmode: the interface is written wrong
+  error: schema-check: iface/badmode: the interface is written wrong
   /.aos/mode: "--x" is not well formed
   -> 2
 $ schema-check iface/broken obj/K
-  schema-check: iface/broken: cannot read as JSON: Expecting value: line 2 column 16 (char 16)
+  error: schema-check: iface/broken: cannot read as JSON: Expecting value: line 2 column 16 (char 16)
   -> 2
 $ schema-check iface/no-such obj/K
-  schema-check: iface/no-such: cannot read as JSON: [Errno 2] No such file or directory: 'iface/no-such'
+  error: schema-check: iface/no-such: cannot read as JSON: [Errno 2] No such file or directory: 'iface/no-such'
   -> 2
 $ schema-check iface/proc obj/no-such
-  schema-check: obj/no-such: No such file or directory
+  error: schema-check: obj/no-such: No such file or directory
   -> 2
 $ schema-check iface/proc
-  schema-check: usage: schema-check IFACE TARGET | schema-check --schema IFACE
+  error: schema-check: usage: schema-check IFACE TARGET | schema-check --schema IFACE
   -> 2
 $ schema-check 
-  schema-check: usage: schema-check IFACE TARGET | schema-check --schema IFACE
+  error: schema-check: usage: schema-check IFACE TARGET | schema-check --schema IFACE
   -> 2
-$ python3 -s schema-check iface/counted obj/C
-  schema-check: the builtin checker does not know minProperties; install the jsonschema package
+$ env PYTHONPATH=nojs python3 -s schema-check iface/counted obj/C
+  error: schema-check: the builtin checker does not know minProperties; install the jsonschema package
   -> 2
 $ schema-check iface/counted obj/C
   obj/C: minProperties failed
@@ -100,10 +100,10 @@ $ iface/kernel-ns obj/K
 $ aos-call iface/proc obj/K/procs/a
   -> 0
 $ iface/kernel-nox obj/K
-  ./schema-check.sh: line 19: iface/kernel-nox: Permission denied
+  tests/schema-check.sh: line 21: iface/kernel-nox: Permission denied
   -> 126
 $ env -u AOS_HOME iface/kernel obj/K
-  env: ‘/tool/schema-check’: No such file or directory
+  /usr/bin/env: ‘/tool/schema-check’: No such file or directory
   -> 127
 
 33 as wanted, 0 not

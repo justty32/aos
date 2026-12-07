@@ -33,7 +33,7 @@ $ iface/agent-src-demo obj/Sfile
   obj/Sfile/tools: mode is -rw-r--r--, want daaaaaaaaa
   -> 1
 $ iface/agent-demo obj/S
-  obj/S/.aos/proc: missing
+  obj/S/.aos: missing
   obj/S/ask: missing
   obj/S/say: missing
   obj/S/state: missing
@@ -53,8 +53,8 @@ $ iface/state-decl obj/Adir
   obj/Adir/.aos/decl: mode is drwxr-xr-x, want -raaaaaaaa
   -> 1
 $ iface/state-decl obj/P
-  obj/P/.aos/.exec: missing
   obj/P/.aos/decl: missing
+  obj/P/.exec: missing
   obj/P/ask: missing
   obj/P/llm: missing
   obj/P/prompts: missing
@@ -127,7 +127,7 @@ $ iface/agent-demo ../py/alice
   ../py/alice/state: missing
   -> 1
 $ iface/agent-src-demo kernel-first-1204/samples/agent
-  kernel-first-1204/samples/agent/.aos/.exec: missing
+  kernel-first-1204/samples/agent/.exec: missing
   kernel-first-1204/samples/agent/llm: missing
   kernel-first-1204/samples/agent/prompts: missing
   kernel-first-1204/samples/agent/tools: missing
@@ -168,7 +168,7 @@ $ iface/proc-demo-nox obj/P
   ./run.sh: line 25: iface/proc-demo-nox: Permission denied
   -> 126
 $ env -u AOS_HOME iface/proc-demo obj/P
-  env: ‘/tool/schema-check’: No such file or directory
+  /usr/bin/env: ‘/tool/schema-check’: No such file or directory
   -> 127
 $ aos-call iface/kernel-demo obj/K
   -> 0

@@ -1,15 +1,18 @@
 # rule 1: an executable file -- run  A TARGET
 $ iface-check /usr/bin/true o/D
+  ok
   -> 0
 $ iface-check /usr/bin/false o/D
   o/D: does not fit /usr/bin/false (exit 1)
   -> 1
 $ iface-check i/isdir o/D
+  ok
   -> 0
 $ iface-check i/isdir o/F
   o/F: does not fit i/isdir (exit 1)
   -> 1
 $ iface-check i/absent o/nothing
+  ok
   -> 0
 $ iface-check i/noint o/D
   o/D: does not fit i/noint (cannot run: No such file or directory)
@@ -19,198 +22,244 @@ $ iface-check --wait=1 i/slow o/D
   -> 1
   ok: the slow checker was killed within the limit
 $ iface-check i/argv o/a b;$(touch PWNED)
+  ok
   -> 0
   ok: target passed literally, nothing ran from it
 $ iface-check --run=no i/isdir o/D
-  iface-check: i/isdir: rule 1 runs it, and --run=no
+  error: i/isdir: rule 1 runs it, and --run=no
   -> 2
 ## executable, but the system says it is not a program: on to rule 2
 $ iface-check i/xtext o/D
-  iface-check: i/xtext: executable, but the system says it is not a program, so it is a description (give --with=PROGRAM to judge it by rule 2)
+  error: i/xtext: executable, but the system says it is not a program, so it is a description (give --with=PROGRAM to judge it by rule 2)
   -> 2
 $ iface-check --with=i/prog2 i/xtext o/D
+  ok
   -> 0
+## the answer is on stdout (12-07, spec 3.2): line 1 "ok" fits, "error: ..." cannot tell, anything else does not; empty: the exit code
+$ iface-check i/says-ok1 o/D
+  ok
+  -> 0
+$ iface-check i/says-why0 o/D
+  o/D: does not fit i/says-why0 (exit 0)
+  o/D: too small
+  -> 1
+$ iface-check i/says-err o/D
+  error: i/says-err (checking o/D) answered: error: cannot read the thing
+  -> 2
+$ iface-check i/says-blank o/D
+  ok
+  -> 0
+$ iface-check i/says-blank3 o/D
+  o/D: does not fit i/says-blank3 (exit 3)
+  -> 1
+$ iface-check i/says-late o/D
+  o/D: does not fit i/says-late (exit 0)
+  
+  ok
+  -> 1
+$ iface-check i/says-noise o/D
+  ok
+  a warning
+  -> 0
+  ok: stdout is just "ok"; the checker's stderr comes after it on stderr
+  ok: does not fit: line 1 is ours, then the checker's stdout
 
 # rule 2: a readable file without x -- a description, unless --with: PROGRAM A TARGET
 $ iface-check i/text o/D
-  iface-check: i/text: readable but not executable, so it is a description (give --with=PROGRAM to judge it by rule 2)
+  error: i/text: readable but not executable, so it is a description (give --with=PROGRAM to judge it by rule 2)
   -> 2
 $ iface-check i/rlog o/D
-  iface-check: i/rlog: readable but not executable, so it is a description (chmod +x it, or give --with=PROGRAM)
+  error: i/rlog: readable but not executable, so it is a description (chmod +x it, or give --with=PROGRAM)
   -> 2
 $ iface-check i/rlog o/nothing
-  iface-check: i/rlog: readable but not executable, so it is a description (chmod +x it, or give --with=PROGRAM)
+  error: i/rlog: readable but not executable, so it is a description (chmod +x it, or give --with=PROGRAM)
   -> 2
   ok: the #! text was not run
 $ iface-check i/rdir o/F
-  iface-check: i/rdir: readable but not executable, so it is a description (chmod +x it, or give --with=PROGRAM)
+  error: i/rdir: readable but not executable, so it is a description (chmod +x it, or give --with=PROGRAM)
   -> 2
 $ iface-check --with=i/prog2 i/text o/D
+  ok
   -> 0
 $ iface-check --with=i/prog2 i/text o/F
   o/F: does not fit i/text (exit 1)
   -> 1
 $ iface-check --with=/bin/sh i/rdir o/D
+  ok
   -> 0
 $ iface-check --with=/bin/sh i/rdir o/F
   o/F: does not fit i/rdir (exit 1)
   -> 1
 $ iface-check --with=/no/such/program i/text o/D
-  iface-check: --with=/no/such/program: cannot run: No such file or directory
+  error: --with=/no/such/program: cannot run: No such file or directory
   -> 2
 $ iface-check --run=no i/rdir o/D
-  iface-check: i/rdir: readable but not executable, so it is a description (chmod +x it, or give --with=PROGRAM)
+  error: i/rdir: readable but not executable, so it is a description (chmod +x it, or give --with=PROGRAM)
   -> 2
 $ iface-check --run=no --with=/bin/sh i/rdir o/D
-  iface-check: i/rdir: rule 2 runs --with, and --run=no
+  error: i/rdir: rule 2 runs --with, and --run=no
   -> 2
 
-# rule 3: writable only -- append "TARGET RESULT" to A, wait for one line at RESULT (0 fits)
+# rule 3: writable only -- append "TARGET RESULT" to A, wait for one line at RESULT ("ok" fits, as a stdout)
 $ iface-check i/q3 o/D
+  ok
   -> 0
   ok: the line was TARGET and a reply path in TMPDIR
 $ iface-check i/q3 o/F
-  o/F: does not fit i/q3 (answered '1')
+  o/F: does not fit i/q3 (answered 'o/F: not a folder')
   -> 1
 $ iface-check i/q3 o/a b
+  ok
   -> 0
   ok: a target with a blank went in whole
 $ iface-check i/q3 o/D
 x
-  iface-check: 'o/D\nx': a target with a newline cannot go into rule 3's one line
+  error: 'o/D\nx': a target with a newline cannot go into rule 3's one line
   -> 2
   ok: nothing was written for it
+$ iface-check i/q3err o/D
+  error: i/q3err (checking o/D) answered: error: iface-check-fifo-demo cannot tell
+  -> 2
 $ iface-check --wait=1 i/q3mute o/D
-  iface-check: i/q3mute: no answer at tmp/iface-check-XXXXXXXX/result within 1s
+  error: i/q3mute: no answer at tmp/iface-check-XXXXXXXX/result within 1s
   -> 2
   ok: gave up within the limit
 $ iface-check i/fifo o/D
-  iface-check: i/fifo: cannot write rule 3's line: nobody is reading it
+  error: i/fifo: cannot write rule 3's line: nobody is reading it
   -> 2
   ok: no reader is known at once
 $ iface-check --wait=1 i/wonly o/D
-  iface-check: i/wonly: no answer at tmp/iface-check-XXXXXXXX/result within 1s
+  error: i/wonly: no answer at tmp/iface-check-XXXXXXXX/result within 1s
   -> 2
   ok: appended, not truncated
 $ iface-check --run=no i/q3 o/D
-  iface-check: i/q3: rule 3 writes into it, and --run=no
+  error: i/q3: rule 3 writes into it, and --run=no
   -> 2
 $ iface-check i/none o/D
-  iface-check: i/none: no rule applies (not executable, not a readable file, not writable)
+  error: i/none: no rule applies (not executable, not a readable file, not writable)
   -> 2
   ok: every reply path was cleaned up
 
-# rule 4: a folder with an entry -- only the entry runs
+# rule 4: a folder with an entry, A/.iface else A/.exec (12-07: no .aos/ level) -- only the entry runs
 $ iface-check i/E1 o/D
+  ok
   -> 0
 $ iface-check i/E1 o/F
-  o/F: does not fit i/E1/.aos/.iface (exit 1)
+  o/F: does not fit i/E1/.iface (exit 1)
   -> 1
   ok: the entry got the target as its one argument
 $ iface-check i/E2 o/F
+  ok
   -> 0
-$ iface-check i/E3 o/D
-  iface-check: i/E3/.aos/.iface: an entry must be an executable file
-  -> 2
-  ok: .aos/.exec was not run
+  ok: A/.exec got the target as its one argument
 $ iface-check i/E4 o/D
-  iface-check: i/E4/.aos/.iface: an entry must be an executable file
+  error: i/E4/.iface: an entry must be an executable file
   -> 2
 $ iface-check i/E5 o/D
-  iface-check: i/E5/.aos/.iface: an entry must be a program
+  error: i/E5/.iface: an entry must be a program
   -> 2
 $ iface-check i/E6 o/D
+  ok
   -> 0
 $ iface-check i/E7 o/D
-  iface-check: i/E7/.aos/.iface: broken link
+  error: i/E7/.iface: broken link
+  -> 2
+$ iface-check i/E8 o/D
+  error: i/E8/.iface (checking o/D) answered: error: this entry cannot tell
   -> 2
 $ iface-check --run=no i/E1 o/D
-  iface-check: i/E1/.aos/.iface: rule 4 runs the entry, and --run=no
+  error: i/E1/.iface: rule 4 runs the entry, and --run=no
   -> 2
-## no A/.aos entry: then A/.iface, then A/.exec (v0.1 as of 12-06 noon)
-$ iface-check i/Eb1 o/D
-  -> 0
-$ iface-check i/Eb1 o/F
-  o/F: does not fit i/Eb1/.iface (exit 1)
-  -> 1
-$ iface-check i/Eb2 o/F
-  -> 0
-  ok: A/.iface and A/.exec each got the target as their one argument
-$ iface-check --run=no i/Eb1 o/D
-  iface-check: i/Eb1/.iface: rule 4 runs the entry, and --run=no
-  -> 2
-## the order: A/.aos/.iface, A/.aos/.exec, A/.iface, A/.exec -- only the first one there runs
+## the order: A/.iface, then A/.exec -- only the first one there runs
 $ iface-check i/P o/D
-  -> 0
-  ok: only i/P/.aos/.iface ran
-$ iface-check i/P o/D
-  -> 0
-  ok: only i/P/.aos/.exec ran
-$ iface-check i/P o/D
+  ok
   -> 0
   ok: only i/P/.iface ran
 $ iface-check i/P o/D
+  ok
   -> 0
   ok: only i/P/.exec ran
 $ iface-check i/P o/D
+  ok
   -> 0
-  ok: none of the four left: rule 5 (empty layout), nothing ran
-## the first one there not executable: written wrong (2), the later ones not tried, no fall back to rule 5
+  ok: neither left: rule 5 (empty layout), nothing ran
+## the first one there not executable: written wrong (2), the later one not tried, no fall back to rule 5
 $ iface-check i/Eb3 o/D
-  iface-check: i/Eb3/.iface: an entry must be an executable file
+  error: i/Eb3/.iface: an entry must be an executable file
   -> 2
   ok: A/.exec was not run
-$ iface-check i/Eb4 o/D
-  iface-check: i/Eb4/.aos/.exec: an entry must be an executable file
-  -> 2
-  ok: A/.iface was not run after a non-executable A/.aos/.exec
 $ iface-check i/Eb5 o/D
-  iface-check: i/Eb5/.exec: an entry must be an executable file
+  error: i/Eb5/.exec: an entry must be an executable file
   -> 2
 $ iface-check i/Eb6 o/D
-  iface-check: i/Eb6/.iface: an entry must be a program
+  error: i/Eb6/.iface: an entry must be a program
+  -> 2
+## 12-07: A/.aos/.iface and A/.aos/.exec are no entry of A; they make A/.aos a subfolder with an entry (rule 5)
+$ iface-check i/Eo1 o/D
+  ok
+  -> 0
+  ok: A/.aos/.iface got TARGET/.aos
+$ iface-check i/Eo1 o/N
+  o/N/.aos: missing
+  -> 1
+$ iface-check i/Eo1 o/F
+  o/F: is a file, want a folder
+  -> 1
+$ iface-check i/Eo2 o/D
+  ok
+  -> 0
+$ iface-check i/Eo3 o/D
+  error: i/Eo3/.aos/.exec: an entry must be an executable file
   -> 2
 ## with an entry, A/.aosm and A/.aos/.meta change nothing: there or not, file or folder
 $ iface-check i/Emf o/D
+  ok
   iface-check: warning: i/Emf/.aosm: not JSON (Expecting value); a .aosm is only read and listed, nothing changes
   -> 0
 $ iface-check i/Emf o/F
+  o/F: does not fit i/Emf/.iface (exit 1)
   iface-check: warning: i/Emf/.aosm: not JSON (Expecting value); a .aosm is only read and listed, nothing changes
-  o/F: does not fit i/Emf/.aos/.iface (exit 1)
   -> 1
 $ iface-check i/Etf o/D
+  ok
   -> 0
 $ iface-check i/Etf o/F
-  o/F: does not fit i/Etf/.aos/.iface (exit 1)
+  o/F: does not fit i/Etf/.iface (exit 1)
   -> 1
 $ iface-check i/Emd o/D
+  ok
   iface-check: warning: i/Emd/.aosm: not a regular file; a .aosm is only read and listed, nothing changes
   -> 0
 $ iface-check i/Emd o/F
+  o/F: does not fit i/Emd/.iface (exit 1)
   iface-check: warning: i/Emd/.aosm: not a regular file; a .aosm is only read and listed, nothing changes
-  o/F: does not fit i/Emd/.aos/.iface (exit 1)
   -> 1
 $ iface-check i/Etd o/D
+  ok
   -> 0
 $ iface-check i/Etd o/F
-  o/F: does not fit i/Etd/.aos/.iface (exit 1)
+  o/F: does not fit i/Etd/.iface (exit 1)
   -> 1
 $ iface-check i/Lm1 o/D
   o/D/.aos/.meta: missing
   -> 1
-## A/.aos must be a folder: a file there means A is written wrong (2), also in a subfolder
+## A/.aos is an ordinary name (12-07): a file there is layout, not written wrong
 $ iface-check i/Ef o/D
-  iface-check: i/Ef/.aos: must be a folder
-  -> 2
-$ iface-check --run=no i/Ef o/D
-  iface-check: i/Ef/.aos: must be a folder
-  -> 2
+  o/D/.aos: is a folder, want a file
+  -> 1
+$ iface-check i/Ef o/Fa
+  ok
+  -> 0
+$ iface-check --run=no i/Ef o/Fa
+  ok
+  -> 0
 $ iface-check i/Ef2 o/D
-  iface-check: i/Ef2/sub/.aos: must be a folder
-  -> 2
+  o/D/sub/.aos: missing
+  -> 1
 
 # rule 5: a folder without an entry -- compare the layout, then judge each node
 $ iface-check i/L o/D
+  ok
   -> 0
 $ iface-check i/Lm o/D
   o/D/gone: missing
@@ -223,6 +272,7 @@ $ iface-check i/Lk2 o/D
   o/D/sub: is a folder, want a file
   -> 1
 $ iface-check i/Le o/D
+  ok
   -> 0
 $ iface-check i/Le o/F
   o/F: is a file, want a folder
@@ -232,11 +282,13 @@ $ iface-check i/Le o/nothing
   -> 1
 ## A/.aos is layout like any folder (2026-12-06 evening "都按照推薦"): A/.aos/x is TARGET/.aos/x; .aos stacked twice is gone
 $ iface-check i/La o/D
+  ok
   -> 0
 $ iface-check i/La o/D
   o/D/.aos/y: missing
   -> 1
 $ iface-check i/La0 o/D
+  ok
   -> 0
 $ iface-check i/La0 o/Y
   o/Y: missing
@@ -245,27 +297,62 @@ $ iface-check i/La2 o/D
   o/D/.aos/.aos: missing
   -> 1
 $ iface-check i/La2 o/D2
+  ok
   -> 0
 $ iface-check i/La3 o/D2
   o/D2/.aos/sub: missing
   -> 1
 $ iface-check i/La3 o/D2
+  ok
   -> 0
 ## nodes are judged by rules 1-4, each against its TARGET node
 $ iface-check i/Ln o/D
   o/D/sub/g: does not fit i/Ln/sub/g (exit 3)
   -> 1
   ok: each executable node ran once with its own target node
+$ iface-check i/Lerr o/D
+  error: i/Lerr/f (checking o/D/f) answered: error: broke
+  -> 2
+$ iface-check i/Lmix o/D
+  error: i/Lmix/sub (checking o/D/sub) answered: error: broke
+  o/D/f: does not fit i/Lmix/f (exit 0)
+  o/D/f: no
+  -> 2
+  ok: line 1 is the error even after a node that did not fit
+## a checker node is not held to the same kind (12-07, agent 75th para.): TARGET must have the name, the checker judges
+$ iface-check i/Kc o/D
+  ok
+  -> 0
+$ iface-check i/Kc o/D
+  o/D/f: does not fit i/Kc/f (exit 1)
+  -> 1
+$ iface-check i/Kc2 o/D
+  o/D/gone: missing
+  -> 1
+$ iface-check i/Kc3 o/D
+  ok
+  -> 0
+$ iface-check i/Kc4 o/D
+  o/D/sub: is a folder, want a file
+  -> 1
+$ iface-check --run=no i/Kc o/D
+  ok
+  iface-check: warning: i/Kc/f: skipped (rule 1 runs it, --run=no), counted as fits
+  iface-check: warning: i/Kc/sub: skipped (rule 1 runs it, --run=no), counted as fits
+  -> 0
 ## a readable leaf without x is a description: counts as fits, silently, never run -- even with a #! line
 $ iface-check i/Lr o/D
+  ok
   -> 0
 $ iface-check i/Lr2 o/D
+  ok
   -> 0
   ok: none of the #! texts ran
 $ iface-check i/Lr2 o/F
   o/F: is a file, want a folder
   -> 1
 $ iface-check i/Lr3 o/D
+  ok
   iface-check: warning: i/Lr3/f: executable, but the system says it is not a program; read as a description, counted as fits
   -> 0
 ## --with: then every readable leaf without x runs as  PROGRAM LEAF TARGET-NODE
@@ -274,143 +361,156 @@ $ iface-check --with=/bin/sh i/Lr2 o/D
   -> 1
   ok: both #! texts ran with their target nodes
 $ iface-check --with=/bin/sh i/Lr2 o/D
+  ok
   -> 0
 $ iface-check --with=i/prog2 i/Lr o/D
   o/D/f: does not fit i/Lr/f (exit 1)
   -> 1
 $ iface-check --with=/bin/false i/Lr4 o/D
+  ok
   -> 0
   ok: the executable leaf ran itself
 $ iface-check --run=no --with=/bin/sh i/Lr2 o/D
+  ok
   iface-check: warning: i/Lr2/f: skipped (rule 2 runs --with, --run=no), counted as fits
   iface-check: warning: i/Lr2/sub/g: skipped (rule 2 runs --with, --run=no), counted as fits
   -> 0
 $ iface-check --wait=1 i/Lw o/D
-  iface-check: i/Lw/f: no answer at tmp/iface-check-XXXXXXXX/result within 1s
+  error: i/Lw/f: no answer at tmp/iface-check-XXXXXXXX/result within 1s
   -> 2
 $ iface-check i/L3 o/D
-  o/D/f: does not fit i/L3/f (answered '1')
+  o/D/f: does not fit i/L3/f (answered 'o/D/f: not a folder')
   -> 1
 $ iface-check i/L3b o/D
-  o/D/sub/g: does not fit i/L3b/sub/g (answered '1')
+  o/D/sub/g: does not fit i/L3b/sub/g (answered 'o/D/sub/g: not a folder')
   -> 1
 $ iface-check --wait=1 i/Lt o/D
   o/D/f: does not fit i/Lt/f (timed out after 1s)
   -> 1
-## a subfolder with an entry: only its entry runs, its insides are not compared
+## a subfolder with an entry (its .iface, else its .exec): only its entry runs, its insides are not compared
 $ iface-check i/Ls o/D
+  ok
   -> 0
-  ok: the subfolder's entry got TARGET/sub
+$ iface-check i/Lb2 o/D
+  ok
+  -> 0
+  ok: the subfolder's .iface / .exec got TARGET/sub
 $ iface-check i/Ls2 o/D
-  iface-check: i/Ls2/sub/.aos/.iface: an entry must be an executable file
+  error: i/Ls2/sub/.iface: an entry must be an executable file
   -> 2
-## ...but the subfolder itself is layout: TARGET must have it, as a folder (v0.1 rule 5 "what A has, B must have")
+## ...but the subfolder itself is layout: TARGET must have the name; its kind is the entry's to judge (12-07)
 $ iface-check i/Ls3 o/D
   o/D/nosuch: missing
   -> 1
 $ iface-check i/Ls4 o/D
-  o/D/f: is a file, want a folder
+  ok
+  -> 0
+$ iface-check i/Lb4 o/D
+  o/D/f: does not fit i/Lb4/f/.exec (exit 1)
   -> 1
 $ iface-check i/Ls5 o/D
-  -> 0
-## a subfolder with a bare .iface or .exec is a subfolder with an entry too: TARGET must have it as a folder, then only that runs
-$ iface-check i/Lb1 o/D
-  -> 0
-$ iface-check i/Lb2 o/D
-  -> 0
-  ok: the subfolder's .iface / .exec got TARGET/sub
-$ iface-check i/Lb3 o/D
-  o/D/nosuch: missing
+  o/D/sub/.aos: missing
   -> 1
-$ iface-check i/Lb4 o/D
-  o/D/f: is a file, want a folder
-  -> 1
-$ iface-check i/Lb5 o/D
-  iface-check: i/Lb5/sub/.iface: an entry must be an executable file
-  -> 2
 ## a .aosm anywhere in A is not a requirement (2026-12-06): TARGET need not have it; it is never run or walked into
 $ iface-check i/Lmf o/D
+  ok
   iface-check: warning: i/Lmf/.aosm: not JSON (Expecting value); a .aosm is only read and listed, nothing changes
   -> 0
 $ iface-check i/Lmf o/Mf
+  ok
   iface-check: warning: i/Lmf/.aosm: not JSON (Expecting value); a .aosm is only read and listed, nothing changes
   -> 0
 $ iface-check i/Lmf o/Md
+  ok
   iface-check: warning: i/Lmf/.aosm: not JSON (Expecting value); a .aosm is only read and listed, nothing changes
   -> 0
 $ iface-check i/Lmf o/F
-  iface-check: warning: i/Lmf/.aosm: not JSON (Expecting value); a .aosm is only read and listed, nothing changes
   o/F: is a file, want a folder
+  iface-check: warning: i/Lmf/.aosm: not JSON (Expecting value); a .aosm is only read and listed, nothing changes
   -> 1
   ok: the executable .aosm was not run
 $ iface-check i/Lmd o/D
+  ok
   iface-check: warning: i/Lmd/.aosm: not a regular file; a .aosm is only read and listed, nothing changes
   -> 0
 $ iface-check i/Lmd o/Mf
+  ok
   iface-check: warning: i/Lmd/.aosm: not a regular file; a .aosm is only read and listed, nothing changes
   -> 0
 $ iface-check i/Lms o/D
+  ok
   iface-check: warning: i/Lms/sub/.aosm: not JSON (Expecting value); a .aosm is only read and listed, nothing changes
   -> 0
 $ iface-check i/Lms o/D
-  iface-check: warning: i/Lms/sub/.aosm: not JSON (Expecting value); a .aosm is only read and listed, nothing changes
   o/D/gone: missing
+  iface-check: warning: i/Lms/sub/.aosm: not JSON (Expecting value); a .aosm is only read and listed, nothing changes
   -> 1
 ## .aosm is read first, as a JSON object (2026-12-06 "A.description"); it changes no answer, a bad one is a warning
 $ iface-check i/Ma o/D
+  ok
   -> 0
 $ iface-check i/Ma o/F
   o/F: is a file, want a folder
   -> 1
 $ iface-check i/Mb o/D
-  iface-check: warning: i/Mb/.aosm: not JSON (Expecting value); a .aosm is only read and listed, nothing changes
   o/D/sub: is a folder, want a file
+  iface-check: warning: i/Mb/.aosm: not JSON (Expecting value); a .aosm is only read and listed, nothing changes
   -> 1
 $ iface-check i/Mb o/D
+  ok
   iface-check: warning: i/Mb/.aosm: not JSON (Expecting value); a .aosm is only read and listed, nothing changes
   -> 0
 $ iface-check i/Mb o/D
+  o/D/sub: is a folder, want a file
   iface-check: warning: i/Mb/.aosm: not a JSON object; a .aosm is only read and listed, nothing changes
-  o/D/sub: is a folder, want a file
   -> 1
 $ iface-check i/Mb o/D
+  ok
   iface-check: warning: i/Mb/.aosm: not a JSON object; a .aosm is only read and listed, nothing changes
   -> 0
 $ iface-check i/Mb o/D
-  iface-check: warning: i/Mb/.aosm: "description" is not a string; a .aosm is only read and listed, nothing changes
   o/D/sub: is a folder, want a file
+  iface-check: warning: i/Mb/.aosm: "description" is not a string; a .aosm is only read and listed, nothing changes
   -> 1
 $ iface-check i/Mb o/D
+  ok
   iface-check: warning: i/Mb/.aosm: "description" is not a string; a .aosm is only read and listed, nothing changes
   -> 0
 $ iface-check i/Mb o/D
-  iface-check: warning: i/Mb/.aosm: not JSON (Expecting value); a .aosm is only read and listed, nothing changes
   o/D/sub: is a folder, want a file
+  iface-check: warning: i/Mb/.aosm: not JSON (Expecting value); a .aosm is only read and listed, nothing changes
   -> 1
 $ iface-check i/Mb o/D
+  ok
   iface-check: warning: i/Mb/.aosm: not JSON (Expecting value); a .aosm is only read and listed, nothing changes
   -> 0
 $ iface-check i/Mb o/D
+  ok
   iface-check: warning: i/Mb/.aosm: not UTF-8; a .aosm is only read and listed, nothing changes
   -> 0
 $ iface-check i/Mb o/D
+  ok
   iface-check: warning: i/Mb/.aosm: not a regular file; a .aosm is only read and listed, nothing changes
   -> 0
 $ iface-check i/Mc o/D
+  ok
   iface-check: warning: i/Mc/.aosm: not JSON (Expecting value); a .aosm is only read and listed, nothing changes
   -> 0
 $ iface-check i/Mc o/F
+  o/F: does not fit i/Mc/.iface (exit 1)
   iface-check: warning: i/Mc/.aosm: not JSON (Expecting value); a .aosm is only read and listed, nothing changes
-  o/F: does not fit i/Mc/.aos/.iface (exit 1)
   -> 1
 $ iface-check i/Md o/D
+  ok
   iface-check: warning: i/Md/sub/.aosm: not JSON (Expecting property name enclosed in double quotes); a .aosm is only read and listed, nothing changes
   -> 0
 $ iface-check --run=no i/Mb o/D
+  ok
   iface-check: warning: i/Mb/.aosm: not a regular file; a .aosm is only read and listed, nothing changes
   -> 0
 ## escape (2026-12-06 evening): .aosm plus i is an ordinary node for TARGET/.aosm -- .aosmi
 $ iface-check i/Ye o/Y
+  ok
   -> 0
 $ iface-check i/Ye o/D
   o/D/.aosm: missing
@@ -425,6 +525,7 @@ $ iface-check i/Ye o/F
   o/F: is a file, want a folder
   -> 1
 $ iface-check i/Yr o/Yd/sub
+  ok
   -> 0
 $ iface-check i/Yr o/Yj
   o/Yj/.aosm: does not fit i/Yr/.aosmi (exit 1)
@@ -434,6 +535,7 @@ $ iface-check i/Yr o/D
   -> 1
   ok: the .aosmi checker ran with TARGET/.aosm
 $ iface-check i/Yf o/Yd
+  ok
   -> 0
 $ iface-check i/Yf o/Y
   o/Y/.aosm: is a file, want a folder
@@ -442,6 +544,7 @@ $ iface-check i/Ys o/Y
   o/Y/sub/.aosm: missing
   -> 1
 $ iface-check i/Ys o/Y
+  ok
   -> 0
 $ iface-check i/Ys o/D
   o/D/sub/.aosm: missing
@@ -450,12 +553,16 @@ $ iface-check i/Yo o/Y
   o/Y/.aosme: missing
   -> 1
 $ iface-check i/Yo o/Y
+  ok
   -> 0
 $ iface-check i/Yx o/D
+  ok
   -> 0
 $ iface-check i/Yy o/D
+  ok
   -> 0
 $ iface-check --run=no i/Ye o/Y
+  ok
   -> 0
 $ iface-check --run=no i/Ye o/D
   o/D/.aosm: missing
@@ -465,59 +572,68 @@ $ iface-check i/Zb o/Z
   o/Z/.aosi: missing
   -> 1
 $ iface-check i/Zb o/Z
+  ok
   -> 0
 $ iface-check i/Zm o/Z
   o/Z/.aos/.metai: missing
   -> 1
 $ iface-check i/Zm o/Z
+  ok
   -> 0
 $ iface-check i/Zu o/D
   o/D/.aos/.aosm: missing
   -> 1
 $ iface-check i/Zu o/Z
+  ok
   -> 0
 ## one more i, one more level: .aosmii is TARGET/.aosmi
 $ iface-check i/Zr o/Z
   o/Z/.aosmi: missing
   -> 1
 $ iface-check i/Zr o/Z
+  ok
   -> 0
 $ iface-check i/Zr3 o/Z
   o/Z/.aosmii: missing
   -> 1
 $ iface-check i/Zr3 o/Z
+  ok
   -> 0
 ## links, loops, unreadable folders, A missing
 $ iface-check i/Lln o/D
+  ok
   -> 0
 $ iface-check i/Lln o/D
-  o/D/sub: is a folder, want a file
+  o/D/sub: does not fit i/Lln/sub (exit 1)
   -> 1
 $ iface-check i/Lb o/D
-  iface-check: i/Lb/x: broken link
+  error: i/Lb/x: broken link
   -> 2
 $ iface-check i/Lloop o/D
-  iface-check: i/Lloop/a/up: link loop (a folder inside itself)
+  error: i/Lloop/a/up: link loop (a folder inside itself)
   -> 2
 $ iface-check i/Ld o/D
   o/D/dead: missing
   -> 1
 $ iface-check i/Lu o/D
+  error: i/Lu/sub/.iface: Permission denied
   iface-check: warning: i/Lu/sub/.aosm: Permission denied; a .aosm is only read and listed, nothing changes
-  iface-check: i/Lu/sub/.aos: Permission denied
   -> 2
 $ iface-check i/no-such o/D
-  iface-check: i/no-such: no such interface
+  error: i/no-such: no such interface
   -> 2
 $ iface-check i/Self i/Self
+  ok
   -> 0
   ok: the node ran once, with itself as target
 ## --run=no: compare layouts only, run and write nothing
 $ iface-check --run=no i/Ln o/D
+  ok
   iface-check: warning: i/Ln/f: skipped (rule 1 runs it, --run=no), counted as fits
   iface-check: warning: i/Ln/sub/g: skipped (rule 1 runs it, --run=no), counted as fits
   -> 0
 $ iface-check --run=no i/Lw o/D
+  ok
   iface-check: warning: i/Lw/f: skipped (rule 3 writes into it, --run=no), counted as fits
   -> 0
 $ iface-check --run=no i/Lm o/D
@@ -528,52 +644,58 @@ $ iface-check --run=no i/Lm o/D
 
 # aos's own interface files (rule 1: a #! line to schema-check, then JSON), read in place
 $ iface-check MOD/kernel-demo o/K
+  ok
   -> 0
 $ iface-check MOD/kernel-demo o/Kbad
+  o/Kbad: does not fit MOD/kernel-demo (exit 1)
   o/Kbad/exec: mode is -rw-r--r--, want aaaxaaaaaa
   o/Kbad/procs/junk: is a file, want a folder
   o/Kbad/procs_ctl: missing
-  o/Kbad: does not fit MOD/kernel-demo (exit 1)
   -> 1
 $ iface-check MOD/proc-demo o/K/procs/a
+  ok
   -> 0
 $ iface-check MOD/proc-demo o/K
-  o/K/.aos: missing
   o/K: does not fit MOD/proc-demo (exit 1)
+  o/K/.aos: missing
   -> 1
 $ iface-check MOD/agent-src-demo o/S
+  ok
   -> 0
 $ iface-check MOD/agent-src-demo o/K
-  o/K/.aos: missing
+  o/K: does not fit MOD/agent-src-demo (exit 1)
+  o/K/.exec: missing
   o/K/llm: missing
   o/K/prompts: missing
   o/K/tools: missing
-  o/K: does not fit MOD/agent-src-demo (exit 1)
   -> 1
 $ iface-check MOD/kernel-ns o/K
-  o/K/ns: missing
   o/K: does not fit MOD/kernel-ns (exit 1)
+  o/K/ns: missing
   -> 1
 ## the same file without x: a description; with --with=schema-check, rule 2, same answers
 $ iface-check i/proc-demo-r o/K/procs/a
-  iface-check: i/proc-demo-r: readable but not executable, so it is a description (chmod +x it, or give --with=PROGRAM)
+  error: i/proc-demo-r: readable but not executable, so it is a description (chmod +x it, or give --with=PROGRAM)
   -> 2
 $ iface-check --with=schema-check i/proc-demo-r o/K/procs/a
+  ok
   -> 0
 $ iface-check --with=schema-check i/proc-demo-r o/K
-  o/K/.aos: missing
   o/K: does not fit i/proc-demo-r (exit 1)
+  o/K/.aos: missing
   -> 1
 $ iface-check --with=schema-check i/kernel-demo-r o/K
+  ok
   -> 0
 $ iface-check --with=schema-check i/kernel-demo-r o/Kbad
+  o/Kbad: does not fit i/kernel-demo-r (exit 1)
   o/Kbad/exec: mode is -rw-r--r--, want aaaxaaaaaa
   o/Kbad/procs/junk: is a file, want a folder
   o/Kbad/procs_ctl: missing
-  o/Kbad: does not fit i/kernel-demo-r (exit 1)
   -> 1
 ## a folder interface whose leaves are those files
 $ iface-check i/KF o/K
+  ok
   -> 0
 $ iface-check i/KF o/Kbad
   o/Kbad/procs/a: missing
@@ -582,19 +704,19 @@ $ iface-check i/KF o/Kbad
 
 # bad usage (want 2)
 $ iface-check 
-  iface-check: want A and TARGET (usage: iface-check [--run=no] [--wait=SECONDS] [--with=PROGRAM] A TARGET)
+  error: iface-check: want A and TARGET (usage: iface-check [--run=no] [--wait=SECONDS] [--with=PROGRAM] A TARGET)
   -> 2
 $ iface-check i/isdir
-  iface-check: want A and TARGET (usage: iface-check [--run=no] [--wait=SECONDS] [--with=PROGRAM] A TARGET)
+  error: iface-check: want A and TARGET (usage: iface-check [--run=no] [--wait=SECONDS] [--with=PROGRAM] A TARGET)
   -> 2
 $ iface-check --frob i/isdir o/D
-  iface-check: unknown flag --frob (usage: iface-check [--run=no] [--wait=SECONDS] [--with=PROGRAM] A TARGET)
+  error: iface-check: unknown flag --frob (usage: iface-check [--run=no] [--wait=SECONDS] [--with=PROGRAM] A TARGET)
   -> 2
 $ iface-check --wait=0 i/isdir o/D
-  iface-check: --wait wants seconds > 0 (usage: iface-check [--run=no] [--wait=SECONDS] [--with=PROGRAM] A TARGET)
+  error: iface-check: --wait wants seconds > 0 (usage: iface-check [--run=no] [--wait=SECONDS] [--with=PROGRAM] A TARGET)
   -> 2
 $ iface-check --run=maybe i/isdir o/D
-  iface-check: unknown flag --run=maybe (usage: iface-check [--run=no] [--wait=SECONDS] [--with=PROGRAM] A TARGET)
+  error: iface-check: unknown flag --run=maybe (usage: iface-check [--run=no] [--wait=SECONDS] [--with=PROGRAM] A TARGET)
   -> 2
 
-217 as wanted, 0 not
+228 as wanted, 0 not

@@ -15,8 +15,9 @@ folders, modes other than x, FIFOs), and DIR is removed after.
 iface-check is $AOS_HOME/tool/iface-check, else the one next to this file. Each case gets one line:
   PASS   as wanted
   FAIL   not as wanted: an ok case does not fit, a bad case fits, or a why line was not found
-  ERROR  cannot tell: iface-check exited 2 or anything but 0/1, or said a checker could not run, timed
-         out, was killed, or exited other than 1 (e.g. 127: a program not found). Never counted as pass.
+  ERROR  cannot tell: iface-check exited 2 or anything but 0/1 (a checker answered "error: ..."), or said a
+         checker could not run, timed out, was killed, or exited other than 0 or 1 (e.g. 127: a program not
+         found). Never counted as pass. (Exit 0 with reasons on stdout is "does not fit": stdout wins.)
 Then warnings (A looks broken when every bad case fits or no ok case fits; no ok or no bad cases), then
 one total line. Exit 0 when every case passes (and there are ok and bad cases, unless --one-sided), else 1;
 2 on bad usage or a fixture written wrong (stderr: "iface-test: reason").
@@ -30,7 +31,7 @@ PROG = "iface-test"
 USAGE = "usage: iface-test [--one-sided] [--show] [--run=no] [--wait=SECONDS] [--with=PROGRAM] A FIXTURES"
 PARTS = ("ok", "bad", "why")
 # iface-check's "does not fit X (WHY)" lines where WHY says the checker did not answer: cannot tell, not "does not fit"
-NOANSWER = re.compile(r"does not fit .* \((exit (?!1\))\d+|cannot run: [^)]*|timed out after [^)]*|killed by signal \d+)\)$",
+NOANSWER = re.compile(r"does not fit .* \((exit (?![01]\))\d+|cannot run: [^)]*|timed out after [^)]*|killed by signal \d+)\)$",
                       re.M)
 SHOWN = 8                                                      # output lines shown under a case
 

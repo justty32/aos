@@ -3,14 +3,15 @@
 """usage: tool T      (T = a tool: TOOLS/NAME)
 T fits when:
   1. its name (the last part of T) is 1-64 of A-Z a-z 0-9 _ -   (what model APIs take as a tool name)
-  2. aos-call can run it: an executable plain file (or a link to one), or a folder whose entry (.aos/.exec, else
-     .exec; .aos a folder) is an executable plain file
+  2. aos-call can run it: an executable plain file (or a link to one), or a folder whose entry .exec is an
+     executable plain file
   3. T.json is there: a plain file, at most 64 KiB, UTF-8, one JSON object, with
        "name": the name of T;  "description": a non-empty string, at most 1024 characters;
        "inputSchema": a JSON Schema (2020-12) with "type": "object" (the arguments are one JSON object).
      Other keys are allowed (MCP has title, outputSchema, annotations).
-T is never run and never opened but T.json. Exit 0 = fits; 1 = does not (stdout: one "path: reason" a line);
-2 = bad usage, or cannot tell (the builtin JSON Schema checker met a keyword it does not know: install jsonschema).
+T is never run and never opened but T.json. Exit 0 = fits (prints nothing); 1 = does not (stdout: one "path: reason"
+a line); 2 = bad usage, or cannot tell (the builtin JSON Schema checker met a keyword it does not know: install
+jsonschema; stdout line 1 "error: ...").
 JSON Schema checks use the jsonschema package when python sees it, else a small builtin subset."""
 import os, sys
 sys.dont_write_bytecode = True
@@ -23,7 +24,7 @@ if len(sys.argv) != 2 or sys.argv[1].startswith("-"):
 try:
     why = tool_lib.check_tool(sys.argv[1])
 except tool_lib.CantTell as e:
-    print(f"tool: error: CannotTell {sys.argv[1]}: {e}", file=sys.stderr)
+    print(f"error: tool: CannotTell {sys.argv[1]}: {e}")
     sys.exit(2)
 for w in why:
     print(w)

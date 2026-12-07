@@ -7,8 +7,9 @@ Runs nothing, needs no target: walks A the way iface-check does and prints one l
 PATH is relative to A ("." is A itself, folders end in "/"); T stands for the target. .aosmi is an ordinary
 node for T/.aosm (one more i, one more level: .aosmii is T/.aosmi); its line says so. WORD is one of:
   folder    a folder T must have (rule 5); its members follow
-  entry     a folder with an entry: only the entry runs (rule 4), with which name was found and after which
-  check     an executable file: WILL BE RUN as a checker (rule 1)
+  entry     a folder with an entry (A/.iface, else A/.exec): only the entry runs (rule 4), with which name was
+            found and after which; T must have the name, its kind is the entry's to judge
+  check     an executable file: WILL BE RUN as a checker (rule 1); T must have the name, any kind
   text      a readable file without x: a description, counted as fitting, never run (chmod +x makes it a checker)
   rule2     the same with --with: WILL BE RUN as  PROGRAM FILE T
   write     writable only: rule 3 WRITES a line into it
@@ -44,7 +45,8 @@ class Lister:
         """A file node: which rule takes it; t is its TARGET path as shown ('T' for A itself)."""
         must = "" if top else "%s must be a file; " % t
         how = read_as(a, st, self.with_)
-        if how == "run":
+        if how == "run":                                       # a checker: kind not compared (12-07, spec 4.5.2)
+            must = "" if top else "%s must be there (file or folder: the checker judges); " % t
             what = "%sWILL BE RUN: %s %s (executable: a checker, rule 1)" % (must, rel if not top else "A", t)
             if not looks_runnable(a):
                 then = "iface-check answers 2 unless --with" if top else "it is then read as a description"
@@ -74,7 +76,8 @@ class Lister:
             self.row(rel + ("" if rel == "." else "/"), "WRONG", str(x))
             return self.aosm(m, pre)
         must = "" if rel == "." else "%s must be a folder; " % t
-        if e:
+        if e:                                                  # a checker: kind not compared (12-07, spec 4.5.2)
+            must = "" if rel == "." else "%s must be there (file or folder: the entry judges); " % t
             name = os.path.relpath(e, f)
             tried = ENTRIES[:ENTRIES.index(name)]
             after = " (after %s: not there)" % ", ".join(tried) if tried else " (the first name looked for)"

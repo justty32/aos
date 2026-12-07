@@ -7,7 +7,7 @@ Members of TOOLS:
   NAME.json next to NAME       NAME's description; not a tool itself
   NAME.json with no NAME       left out (a description without its tool)
   anything else                a tool: measured with  iface-check A TOOLS/NAME ; does not fit (1) or cannot tell
-                               (2, iface-check says why on stderr): left out
+                               (2, iface-check says "error: ..." on stdout): left out
 Every tool left out: one stderr line "tool-ls: warning: left out ..." (iface-check's reason lines follow it).
 A: default the tool interface of aos (proto9/iface/tool, next to this folder); any interface iface-check takes.
 Exit 0 = every member counts; 1 = some left out (the list is still printed, the rest are fine);

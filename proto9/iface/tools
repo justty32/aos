@@ -4,7 +4,8 @@
 Members of T: a name starting with "." is not a tool (not looked at); NAME.json next to NAME is NAME's description,
 measured with it; NAME.json with no NAME does not fit (a description without its tool); every other name is a tool
 and must fit the tool interface: run  tool T/NAME  (its reason lines go through). An empty folder fits.
-Exit 0 = fits; 1 = does not (stdout: one "path: reason" a line); 2 = bad usage, or the tool interface could not tell.
+Exit 0 = fits (prints nothing); 1 = does not (stdout: one "path: reason" a line); 2 = bad usage, or the tool
+interface could not tell (stdout line 1 "error: ...", then the rest).
 The same reading as py/tool-ls, which lists what fits for the model and hides the rest (an agent keeps running);
 this one is for measuring: every tool must fit."""
 import os, subprocess, sys
@@ -23,16 +24,20 @@ except OSError as e:
     print(f"{t}: cannot read: {e.strerror}")
     sys.exit(1)
 bad = cant = False
+lines = []                                          # held back: with a "cannot tell", line 1 must be "error: ..."
 for n in names:
     if n.endswith(".json") and n[:-5] in names:
         continue                                    # a tool's description, measured with it
     if n.endswith(".json"):
-        print(f"{t}/{n}: a description without its tool ({n[:-5]} is not there)")
+        lines.append(f"{t}/{n}: a description without its tool ({n[:-5]} is not there)\n")
         bad = True
         continue
     p = subprocess.run([f"{HERE}/tool", f"{t}/{n}"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True)
-    sys.stdout.write(p.stdout)
     bad |= p.returncode == 1
     cant |= p.returncode not in (0, 1)
+    lines.append(p.stdout)
+if cant:
+    lines.insert(0, f"error: tools: the tool interface could not tell for some tool in {t}\n")
+sys.stdout.write("".join(lines))
 sys.stdout.flush()
 sys.exit(2 if cant else 1 if bad else 0)

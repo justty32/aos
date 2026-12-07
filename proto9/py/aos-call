@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-# aos-call: call one thing -- a plain executable file is exec'd; a folder runs only its .aos/.exec (else its .exec); nothing else can be called.
+# aos-call: call one thing -- a plain executable file is exec'd; a folder runs only its .exec; nothing else can be called (no .sock, .in/.out, lookup down or printing a plain file yet).
 """usage: aos-call <target> [args...]
 
 - No slash in target: look it up in PATH (like the shell); with a slash: a path (from the cwd).
 - A plain executable file: exec it (same PID), args passed as they are.
-- A folder: only its entry, the first there of <target>/.aos/.exec, <target>/.exec (never .iface). The one
-  found must be an executable file (program, script or a link to one), else 126 (the next is not tried); its
-  argv[0] is "<target>/.aos/.exec" or "<target>/.exec", so it knows its folder. The cwd stays.
-- Exit code: the target's own; 126 = found but cannot be called (no entry, .aos not a folder, entry not
-  an executable file, not a plain file, unknown format); 127 = not found; 2 = usage. stdin/stdout/stderr are the caller's.
+- A folder: only its entry <target>/.exec (call format v0.0.8 rule 2; never .iface, no .aos/ level since 12-07).
+  It must be an executable file (program, script or a link to one), else 126; its argv[0] is "<target>/.exec",
+  so it knows its folder. The cwd stays.
+- Exit code: the target's own; 126 = found but cannot be called (no entry, entry not an executable file, not
+  a plain file, unknown format); 127 = not found; 2 = usage. stdin/stdout/stderr are the caller's.
 - .aosm is a reserved name: never read here, it changes nothing.
+- Not done here (call format v0.0.8 rules 3-5; see proto9/experiments/agent-1207/aoscall): .sock and .in/.out,
+  looking down argv (rule 4), printing a plain file. This one only self-executes, keeping the PID (aos-kernel
+  counts on that).
 - Reads no aos format, guesses no main or run.sh, finds no interpreter for a file without #!.
 """
 import os, shutil, stat, sys
@@ -20,15 +23,13 @@ def fail(code, msg):
     sys.exit(code)
 
 
-ENTRIES = (".aos/.exec", ".exec")             # a folder's entry, in this order (user 2026-12-06; spec/iface.md 5)
+ENTRIES = (".exec",)                          # a folder's entry (call format v0.0.8 rule 2; spec/iface.md 5)
 
 
 def entry(folder):
     """where a folder's entry is: the first of ENTRIES that is there (a broken link counts), else None.
     The one place that knows it."""
-    # order: folder/.aosm, then folder/.aos (a folder), then the fixed layout; .aosm is reserved, not read yet
-    if os.path.lexists(os.path.join(folder, ".aos")) and not os.path.isdir(os.path.join(folder, ".aos")):
-        fail(126, f"{folder}/.aos: not a folder; it must be one")
+    # order: folder/.aosm, then the fixed layout; .aosm is reserved, not read yet (a mapping via its meta hooks in here)
     for n in ENTRIES:
         e = os.path.join(folder, n)
         if os.path.lexists(e):

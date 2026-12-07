@@ -1,262 +1,298 @@
 # 1. built objects: each one against the folder interface iface/NAME, then the file iface-modules-1205/iface/NAME
 $ iface-check iface/kernel-demo obj/K
+    ok
   -> 0 ok
 $ iface-check iface-modules-1205/iface/kernel-demo obj/K
+    ok
   -> 0 ok
 $ iface-check iface/kernel-demo obj/Kmin
     obj/Kmin/procs: missing
     obj/Kmin/procs_ctl: missing
   -> 1 ok
 $ iface-check iface-modules-1205/iface/kernel-demo obj/Kmin
+    obj/Kmin: does not fit iface-modules-1205/iface/kernel-demo (exit 1)
     obj/Kmin/procs: missing
     obj/Kmin/procs_ctl: missing
-    obj/Kmin: does not fit iface-modules-1205/iface/kernel-demo (exit 1)
   -> 1 ok
 $ iface-check iface/kernel-demo obj/Knox
-    obj/Knox/exec: mode is -r--r--r--, want aaaxaaaaaa
     obj/Knox/exec: does not fit iface/kernel-demo/exec (exit 1)
+    obj/Knox/exec: mode is -r--r--r--, want aaaxaaaaaa
   -> 1 ok
 $ iface-check iface-modules-1205/iface/kernel-demo obj/Knox
-    obj/Knox/exec: mode is -r--r--r--, want aaaxaaaaaa
     obj/Knox: does not fit iface-modules-1205/iface/kernel-demo (exit 1)
+    obj/Knox/exec: mode is -r--r--r--, want aaaxaaaaaa
   -> 1 ok
 $ iface-check iface/kernel-demo obj/Kjunk
+    obj/Kjunk/procs: does not fit iface/kernel-demo/procs/.iface (exit 1)
     obj/Kjunk/procs/junk: is a file, want a folder
-    obj/Kjunk/procs: does not fit iface/kernel-demo/procs/.aos/.iface (exit 1)
   -> 1 ok
 $ iface-check iface-modules-1205/iface/kernel-demo obj/Kjunk
-    obj/Kjunk/procs/junk: is a file, want a folder
     obj/Kjunk: does not fit iface-modules-1205/iface/kernel-demo (exit 1)
+    obj/Kjunk/procs/junk: is a file, want a folder
   -> 1 ok
 $ iface-check iface/kernel-demo obj/Kdead
+    obj/Kdead/procs: does not fit iface/kernel-demo/procs/.iface (exit 1)
     obj/Kdead/procs/b/.aos/proc: missing
-    obj/Kdead/procs: does not fit iface/kernel-demo/procs/.aos/.iface (exit 1)
   -> 1 ok
 $ iface-check iface-modules-1205/iface/kernel-demo obj/Kdead
-    obj/Kdead/procs/b/.aos/proc: missing
     obj/Kdead: does not fit iface-modules-1205/iface/kernel-demo (exit 1)
+    obj/Kdead/procs/b/.aos/proc: missing
   -> 1 ok
 $ iface-check iface/kernel-demo obj/Kexecdir
-    obj/Kexecdir/exec: is a folder, want a file
-  -> 1 ok
+    ok
+  -> 0 ok
 $ iface-check iface-modules-1205/iface/kernel-demo obj/Kexecdir
+    ok
   -> 0 ok
 $ iface-check iface/kernel-demo obj/F
     obj/F: is a file, want a folder
   -> 1 ok
 $ iface-check iface-modules-1205/iface/kernel-demo obj/F
-    obj/F: is a file, want a folder
     obj/F: does not fit iface-modules-1205/iface/kernel-demo (exit 1)
+    obj/F: is a file, want a folder
   -> 1 ok
 $ iface-check iface/kernel-demo obj/nothing-here
     obj/nothing-here: missing
   -> 1 ok
 $ iface-check iface-modules-1205/iface/kernel-demo obj/nothing-here
-    schema-check: obj/nothing-here: No such file or directory
-    obj/nothing-here: does not fit iface-modules-1205/iface/kernel-demo (exit 2)
-  -> 1 ok
+    error: iface-modules-1205/iface/kernel-demo (checking obj/nothing-here) answered: error: schema-check: obj/nothing-here: No such file or directory
+  -> 2 ok
 $ iface-check iface/proc-demo obj/K/procs/a
+    ok
   -> 0 ok
 $ iface-check iface-modules-1205/iface/proc-demo obj/K/procs/a
+    ok
   -> 0 ok
 $ iface-check iface/proc-test obj/K/procs/a
     obj/K/procs/a/ctl: missing
     obj/K/procs/a/state: missing
   -> 1 ok
 $ iface-check iface-modules-1205/iface/proc-test obj/K/procs/a
+    obj/K/procs/a: does not fit iface-modules-1205/iface/proc-test (exit 1)
     obj/K/procs/a/ctl: missing
     obj/K/procs/a/state: missing
-    obj/K/procs/a: does not fit iface-modules-1205/iface/proc-test (exit 1)
   -> 1 ok
 $ iface-check iface/proc-demo obj/P
+    ok
   -> 0 ok
 $ iface-check iface-modules-1205/iface/proc-demo obj/P
+    ok
   -> 0 ok
 $ iface-check iface/proc-test obj/P
+    ok
   -> 0 ok
 $ iface-check iface-modules-1205/iface/proc-test obj/P
+    ok
   -> 0 ok
 $ iface-check iface/proc-test obj/Pnox
-    obj/Pnox/ctl: mode is -rw-r--r--, want aaaxaaaaaa
     obj/Pnox/ctl: does not fit iface/proc-test/ctl (exit 1)
+    obj/Pnox/ctl: mode is -rw-r--r--, want aaaxaaaaaa
   -> 1 ok
 $ iface-check iface-modules-1205/iface/proc-test obj/Pnox
-    obj/Pnox/ctl: mode is -rw-r--r--, want aaaxaaaaaa
     obj/Pnox: does not fit iface-modules-1205/iface/proc-test (exit 1)
+    obj/Pnox/ctl: mode is -rw-r--r--, want aaaxaaaaaa
   -> 1 ok
 $ iface-check iface/agent-src-demo obj/S
+    ok
   -> 0 ok
 $ iface-check iface-modules-1205/iface/agent-src-demo obj/S
+    ok
   -> 0 ok
 $ iface-check iface/agent-src-demo obj/Sfile
+    obj/Sfile: does not fit iface/agent-src-demo/.iface (exit 1)
     obj/Sfile/tools: mode is -rw-r--r--, want daaaaaaaaa
-    obj/Sfile: does not fit iface/agent-src-demo/.aos/.iface (exit 1)
   -> 1 ok
 $ iface-check iface-modules-1205/iface/agent-src-demo obj/Sfile
-    obj/Sfile/tools: mode is -rw-r--r--, want daaaaaaaaa
     obj/Sfile: does not fit iface-modules-1205/iface/agent-src-demo (exit 1)
+    obj/Sfile/tools: mode is -rw-r--r--, want daaaaaaaaa
   -> 1 ok
 $ iface-check iface/agent-src-demo obj/Snox
-    obj/Snox/.aos/.exec: mode is -rw-r--r--, want -aaxaaaaaa
-    obj/Snox: does not fit iface/agent-src-demo/.aos/.iface (exit 1)
+    obj/Snox: does not fit iface/agent-src-demo/.iface (exit 1)
+    obj/Snox/.exec: mode is -rw-r--r--, want -aaxaaaaaa
   -> 1 ok
 $ iface-check iface-modules-1205/iface/agent-src-demo obj/Snox
-    obj/Snox/.aos/.exec: mode is -rw-r--r--, want -aaxaaaaaa
     obj/Snox: does not fit iface-modules-1205/iface/agent-src-demo (exit 1)
+    obj/Snox/.exec: mode is -rw-r--r--, want -aaxaaaaaa
   -> 1 ok
 $ iface-check iface/agent-src-demo obj/Snoexec
-    obj/Snoexec/.aos/.exec: missing
-    obj/Snoexec: does not fit iface/agent-src-demo/.aos/.iface (exit 1)
+    obj/Snoexec: does not fit iface/agent-src-demo/.iface (exit 1)
+    obj/Snoexec/.exec: missing
   -> 1 ok
 $ iface-check iface-modules-1205/iface/agent-src-demo obj/Snoexec
-    obj/Snoexec/.aos/.exec: missing
     obj/Snoexec: does not fit iface-modules-1205/iface/agent-src-demo (exit 1)
+    obj/Snoexec/.exec: missing
   -> 1 ok
 ## the layout-only version of agent-src-demo: it cannot say "prompts, a file or a folder", nor "has a member named .exec"
 $ iface-check iface/agent-src-layout obj/S
+    ok
   -> 0 ok
 $ iface-check iface-modules-1205/iface/agent-src-demo obj/S
+    ok
   -> 0 ok
 $ iface-check iface/agent-src-layout obj/Spfile
+    ok
   -> 0 ok
 $ iface-check iface-modules-1205/iface/agent-src-demo obj/Spfile
+    ok
   -> 0 ok
 $ iface-check iface/agent-src-layout obj/Sfile
     obj/Sfile/tools: is a file, want a folder
   -> 1 ok
 $ iface-check iface-modules-1205/iface/agent-src-demo obj/Sfile
-    obj/Sfile/tools: mode is -rw-r--r--, want daaaaaaaaa
     obj/Sfile: does not fit iface-modules-1205/iface/agent-src-demo (exit 1)
+    obj/Sfile/tools: mode is -rw-r--r--, want daaaaaaaaa
   -> 1 ok
 $ iface-check iface/agent-src-layout obj/Snox
+    ok
   -> 0 ok
 $ iface-check iface-modules-1205/iface/agent-src-demo obj/Snox
-    obj/Snox/.aos/.exec: mode is -rw-r--r--, want -aaxaaaaaa
     obj/Snox: does not fit iface-modules-1205/iface/agent-src-demo (exit 1)
+    obj/Snox/.exec: mode is -rw-r--r--, want -aaxaaaaaa
   -> 1 ok
 $ iface-check iface/agent-src-layout obj/Snoexec
+    ok
   -> 0 ok
 $ iface-check iface-modules-1205/iface/agent-src-demo obj/Snoexec
-    obj/Snoexec/.aos/.exec: missing
     obj/Snoexec: does not fit iface-modules-1205/iface/agent-src-demo (exit 1)
+    obj/Snoexec/.exec: missing
   -> 1 ok
 $ iface-check iface/agent-src-layout obj/Snoprompts
+    ok
   -> 0 ok
 $ iface-check iface-modules-1205/iface/agent-src-demo obj/Snoprompts
-    obj/Snoprompts/prompts: missing
     obj/Snoprompts: does not fit iface-modules-1205/iface/agent-src-demo (exit 1)
+    obj/Snoprompts/prompts: missing
   -> 1 ok
 
 # 2. real objects: proto9/py root kernel, a sleep, kernel-first-1204 good-proc and proto9/py alice started in it
 $ iface-check iface/kernel-demo R
+    ok
   -> 0 ok
 $ iface-check iface-modules-1205/iface/kernel-demo R
+    ok
   -> 0 ok
 $ iface-check iface/proc-demo R/procs/sleep
+    ok
   -> 0 ok
 $ iface-check iface-modules-1205/iface/proc-demo R/procs/sleep
+    ok
   -> 0 ok
 $ iface-check iface/proc-test R/procs/sleep
     R/procs/sleep/ctl: missing
     R/procs/sleep/state: missing
   -> 1 ok
 $ iface-check iface-modules-1205/iface/proc-test R/procs/sleep
+    R/procs/sleep: does not fit iface-modules-1205/iface/proc-test (exit 1)
     R/procs/sleep/ctl: missing
     R/procs/sleep/state: missing
-    R/procs/sleep: does not fit iface-modules-1205/iface/proc-test (exit 1)
   -> 1 ok
 $ iface-check iface/proc-test R/procs/good-proc
-    R/procs/good-proc/ctl: mode is prw-r--r--, want aaaxaaaaaa
     R/procs/good-proc/ctl: does not fit iface/proc-test/ctl (exit 1)
+    R/procs/good-proc/ctl: mode is prw-r--r--, want aaaxaaaaaa
   -> 1 ok
 $ iface-check iface-modules-1205/iface/proc-test R/procs/good-proc
-    R/procs/good-proc/ctl: mode is prw-r--r--, want aaaxaaaaaa
     R/procs/good-proc: does not fit iface-modules-1205/iface/proc-test (exit 1)
+    R/procs/good-proc/ctl: mode is prw-r--r--, want aaaxaaaaaa
   -> 1 ok
 $ iface-check iface/proc-test R/procs/alice
+    ok
   -> 0 ok
 $ iface-check iface-modules-1205/iface/proc-test R/procs/alice
+    ok
   -> 0 ok
 $ iface-check iface/agent-src-demo R/procs/alice
+    ok
   -> 0 ok
 $ iface-check iface-modules-1205/iface/agent-src-demo R/procs/alice
+    ok
   -> 0 ok
 $ iface-check iface/agent-src-layout R/procs/alice
+    ok
   -> 0 ok
 $ iface-check iface-modules-1205/iface/agent-src-demo R/procs/alice
+    ok
   -> 0 ok
 $ iface-check iface/agent-src-demo py/alice
+    ok
   -> 0 ok
 $ iface-check iface-modules-1205/iface/agent-src-demo py/alice
+    ok
   -> 0 ok
 $ iface-check iface/agent-src-layout py/alice
+    ok
   -> 0 ok
 $ iface-check iface-modules-1205/iface/agent-src-demo py/alice
+    ok
   -> 0 ok
 $ iface-check iface/proc-demo py/alice
     py/alice/.aos/proc: missing
   -> 1 ok
 $ iface-check iface-modules-1205/iface/proc-demo py/alice
-    py/alice/.aos/proc: missing
     py/alice: does not fit iface-modules-1205/iface/proc-demo (exit 1)
+    py/alice/.aos/proc: missing
   -> 1 ok
 $ iface-check iface/agent-src-demo kernel-first-1204/samples/agent
-    kernel-first-1204/samples/agent/.aos/.exec: missing
+    kernel-first-1204/samples/agent: does not fit iface/agent-src-demo/.iface (exit 1)
+    kernel-first-1204/samples/agent/.exec: missing
     kernel-first-1204/samples/agent/llm: missing
     kernel-first-1204/samples/agent/prompts: missing
     kernel-first-1204/samples/agent/tools: missing
-    kernel-first-1204/samples/agent: does not fit iface/agent-src-demo/.aos/.iface (exit 1)
   -> 1 ok
 $ iface-check iface-modules-1205/iface/agent-src-demo kernel-first-1204/samples/agent
-    kernel-first-1204/samples/agent/.aos/.exec: missing
+    kernel-first-1204/samples/agent: does not fit iface-modules-1205/iface/agent-src-demo (exit 1)
+    kernel-first-1204/samples/agent/.exec: missing
     kernel-first-1204/samples/agent/llm: missing
     kernel-first-1204/samples/agent/prompts: missing
     kernel-first-1204/samples/agent/tools: missing
-    kernel-first-1204/samples/agent: does not fit iface-modules-1205/iface/agent-src-demo (exit 1)
   -> 1 ok
 $ iface-check iface/agent-src-layout kernel-first-1204/samples/agent
     kernel-first-1204/samples/agent/llm: missing
     kernel-first-1204/samples/agent/tools: missing
   -> 1 ok
 $ iface-check iface-modules-1205/iface/agent-src-demo kernel-first-1204/samples/agent
-    kernel-first-1204/samples/agent/.aos/.exec: missing
+    kernel-first-1204/samples/agent: does not fit iface-modules-1205/iface/agent-src-demo (exit 1)
+    kernel-first-1204/samples/agent/.exec: missing
     kernel-first-1204/samples/agent/llm: missing
     kernel-first-1204/samples/agent/prompts: missing
     kernel-first-1204/samples/agent/tools: missing
-    kernel-first-1204/samples/agent: does not fit iface-modules-1205/iface/agent-src-demo (exit 1)
   -> 1 ok
 
 # 3. an interface folder written wrong: 2, not "does not fit"
 $ iface-check wrong1 obj/S
-    iface-check: wrong1/.aos/.iface: an entry must be an executable file
+    error: wrong1/.iface: an entry must be an executable file
   -> 2 ok
 $ iface-check wrong2 obj/K
-    iface-check: wrong2/exec: broken link
+    error: wrong2/exec: broken link
   -> 2 ok
 
 # 4. an interface folder's executables get run; --run=no runs nothing
-## a folder program as the interface: rule 4 runs its .aos/.exec with the target as argument
+## a folder program as the interface: rule 4 runs its .exec with the target as argument
+## (12-07: the answer is its stdout; it prints "prog: started ...", not "ok", so: does not fit -- spec/iface.md 3.2, the cost)
 $ iface-check demo/prog obj/K
+    obj/K: does not fit demo/prog/.exec (exit 0)
     prog: started, argument: obj/K
-  -> 0 ok
+  -> 1 ok
 $ iface-check --run=no demo/prog obj/K
-    iface-check: demo/prog/.aos/.exec: rule 4 runs the entry, and --run=no
+    error: demo/prog/.exec: rule 4 runs the entry, and --run=no
   -> 2 ok
 ## a kernel-like folder as the interface: rule 5 runs its exec as the checker for TARGET/exec
+## (12-07: it prints "started a proc", not "ok": does not fit, as with demo/prog)
 $ iface-check demo/kernel-like obj/K
+    obj/K/exec: does not fit demo/kernel-like/exec (exit 0)
     kernel-like/exec: started a proc, argument: obj/K/exec
-  -> 0 ok
+  -> 1 ok
 $ iface-check --run=no demo/kernel-like obj/K
+    ok
     iface-check: warning: demo/kernel-like/exec: skipped (rule 1 runs it, --run=no), counted as fits
   -> 0 ok
 ## the live kernel R itself as the interface, against itself, with --run=no: layout only, nothing started
 ## (since 12-06 evening A/.aos is layout too, so R/procs/*/.aos/proc -> /proc/<PID> is walked and loops back: written wrong, 2)
 $ iface-check --run=no R R
-    (0 nodes skipped with a warning; link loop under .aos/proc: yes; R/procs before: alice good-proc sleep ; after: alice good-proc sleep )
+    (0 nodes skipped with a warning; link loop under .aos/proc: no; R/procs before: alice good-proc sleep ; after: alice good-proc sleep )
   -> 2 ok
 
 # folder interface and interface file disagree (4):
-  obj/Kexecdir against kernel-demo: folder 1, file 0
+  obj/nothing-here against kernel-demo: folder 1, file 2
   obj/Snox against agent-src-layout / agent-src-demo: folder 0, file 1
   obj/Snoexec against agent-src-layout / agent-src-demo: folder 0, file 1
   obj/Snoprompts against agent-src-layout / agent-src-demo: folder 0, file 1

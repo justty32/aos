@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# schema-check: the program behind aos's interface files -- schema-check IFACE TARGET -> 0 fits, 1 does not ("path: reason" lines), 2 bad usage or broken interface.
-"""usage: schema-check IFACE TARGET      0 = TARGET fits IFACE; 1 = it does not (stdout: one "path: reason" a line); 2 = bad usage or a broken interface (stderr)
+# schema-check: the program behind aos's interface files -- schema-check IFACE TARGET -> 0 fits (prints nothing), 1 does not ("path: reason" lines), 2 bad usage or broken interface ("error: ..." on stdout).
+"""usage: schema-check IFACE TARGET      0 = TARGET fits IFACE; 1 = it does not (stdout: one "path: reason" a line); 2 = bad usage or a broken interface (stdout line 1: "error: schema-check: reason")
        schema-check --schema IFACE    print IFACE put together ($ref, $env, $override replaced) as one JSON
 
 IFACE is aos's JSON Schema (2020-12 plus one key ".aos" at any level), optionally after one "#!" line, so an
@@ -256,7 +256,7 @@ def fits(target, schema):
 
 def main(a):
     if a[:1] in (["-h"], ["--help"]): print(__doc__); return 0
-    if len(a) != 2: print("%s: usage: schema-check IFACE TARGET | schema-check --schema IFACE" % PROG, file=sys.stderr); return 2
+    if len(a) != 2: print("error: %s: usage: schema-check IFACE TARGET | schema-check --schema IFACE" % PROG); return 2
     show = a[0] == "--schema"
     try:
         doc, warns = put_together(a[1] if show else a[0])
@@ -264,9 +264,9 @@ def main(a):
         if show: print(json.dumps(doc, ensure_ascii=False, indent=1)); return 0
         lines = fits(a[1], fill_required(doc))
     except Bad as e:
-        print("%s: %s" % (PROG, e), file=sys.stderr); return 2
+        print("error: %s: %s" % (PROG, e)); return 2
     except OSError as e:
-        print("%s: %s: %s" % (PROG, e.filename or a[1], e.strerror), file=sys.stderr); return 2
+        print("error: %s: %s: %s" % (PROG, e.filename or a[1], e.strerror)); return 2
     for line in lines: print(line)
     return 1 if lines else 0
 

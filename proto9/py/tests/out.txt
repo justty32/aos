@@ -2,11 +2,11 @@
 $ ls -A K K/procs K/procs/alice
   K:
   .aos
+  .sock
   exec
   ns
   procs
   procs_ctl
-  .sock
   
   K/procs:
   alice
@@ -15,6 +15,7 @@ $ ls -A K K/procs K/procs/alice
   K/procs/alice:
   .agent.sock
   .aos
+  .exec
   ask
   ctl
   llm
@@ -43,7 +44,7 @@ $ M/agent-demo alice
   alice/state: missing
   -> 1
 $ M/agent-demo K/procs/sleep
-  K/procs/sleep/.aos/.exec: missing
+  K/procs/sleep/.exec: missing
   K/procs/sleep/ask: missing
   K/procs/sleep/llm: missing
   K/procs/sleep/prompts: missing
@@ -94,37 +95,31 @@ $ K/procs/alice/ask 'LLMFAIL x'   (the model fails: no answer)
 $ K/procs_ctl frob
   usage: procs_ctl kill <name> | procs_ctl add <name> <abs path> [stop|kill|tree|tree=<cgroup>|none ...]
   -> 2
-## aos-call on a folder runs only its .aos/.exec, which must be an executable file (else 126)
-$ aos-call F a b   (F/.aos/.exec, argv[0] names the folder)
-  entry: F a b
-  -> 0
-$ aos-call Fnone   (no .aos/.exec)
-  aos-call: Fnone: a folder without its entry (.aos/.exec or .exec)
-  -> 126
-$ aos-call Fnox   (.aos/.exec not executable)
-  aos-call: Fnox/.aos/.exec: not an executable file; a folder's entry must be one
-  -> 126
-$ aos-call Fdir   (.aos/.exec is a folder: not looked into)
-  aos-call: Fdir/.aos/.exec: not an executable file; a folder's entry must be one
-  -> 126
-$ aos-call Ffile   (.aos is a file: it must be a folder)
-  aos-call: Ffile/.aos: not a folder; it must be one
-  -> 126
-## ...else its .exec (user 2026-12-06: "A/.exec也認吧，但就只有A/.exec。"): .aos/.exec first; the one found must be executable
-$ aos-call Fb a b   (only Fb/.exec)
+## aos-call on a folder runs only its .exec (call format v0.0.8 rule 2), which must be an executable file (else 126)
+$ aos-call Fb a b   (Fb/.exec, argv[0] names the folder)
   bare entry: Fb a b
   -> 0
-$ aos-call Fboth a   (both there: .aos/.exec runs)
-  entry: Fboth a
-  -> 0
+$ aos-call Fnone   (no .exec)
+  aos-call: Fnone: a folder without its entry (.exec)
+  -> 126
 $ aos-call Fbnox   (.exec not executable)
   aos-call: Fbnox/.exec: not an executable file; a folder's entry must be one
   -> 126
-$ aos-call Fbx   (.aos/.exec there, not executable: .exec not tried)
-  aos-call: Fbx/.aos/.exec: not an executable file; a folder's entry must be one
+$ aos-call Fdir   (.exec is a folder: not looked into)
+  aos-call: Fdir/.exec: not an executable file; a folder's entry must be one
   -> 126
+## 12-07: no .aos/ level -- .aos/.exec is no entry, a file .aos is just a name
+$ aos-call F   (only F/.aos/.exec: no entry)
+  aos-call: F: a folder without its entry (.exec)
+  -> 126
+$ aos-call Fboth a   (both there: .exec runs)
+  bare entry: Fboth a
+  -> 0
+$ aos-call Ffile a   (.aos is a file: just a name)
+  bare entry: Ffile a
+  -> 0
 $ aos-call Fi   (only .iface: not an entry when called)
-  aos-call: Fi: a folder without its entry (.aos/.exec or .exec)
+  aos-call: Fi: a folder without its entry (.exec)
   -> 126
 
 # 4. test and release: alice and K fit (want 0); a plain sleep stays proc-demo only (want 1)
@@ -354,4 +349,4 @@ $ test ! -e K   (the kernel took its folder down)
   agent[PID] T ctl stop
   agent[PID] T stopped (ctl stop)
 
-109 as wanted, 0 not
+107 as wanted, 0 not

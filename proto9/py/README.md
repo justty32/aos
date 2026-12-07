@@ -2,7 +2,7 @@ proto9 的乾淨實作（Python）：照 `experiments/iface-modules-1205/` 的 9
 
 # proto9/py：照介面重寫的實作（demo → 測試版 → 正式版）
 
-**結論：demo 4 塊都合；跑起來的 alice 也合測試版 proc-test、agent-test，與瘦身後的正式版 proc-release、agent-release；kernel 合 kernel-release。** 使用者 12-05 把 `state` 該有哪幾行（題 6）、kernel 的 `ns`（題 7）、`.aos/decl` 的格式（題 8）都改成 DLC，正式版瘦身後程式不用動。一個 kernel（起、看名冊、kill）、一支 agent 程式、一個 agent 原始碼夾範例 `alice/`。`tests/run.sh` 98 項照預期（12-05 傍晚加 DLC 4 項；12-05 晚加正式版 3 項；深夜加 obey 33 項；傍晚加「沒有可寫 cgroup」17 項、`--obey=` 錯字回 125 加 3 項；12-06 入口改名加 `aos-call` 認 `.aos/.exec` 4 項；`.aos` 是檔退 126 加 1 項）（`tests/out.txt`）；kill 後那格當場不見；跑完沒有殘留行程、cgroup、暫存夾。模型是假的（`fake-llm`），不連網。
+**結論：demo 4 塊都合；跑起來的 alice 也合測試版 proc-test、agent-test，與瘦身後的正式版 proc-release、agent-release；kernel 合 kernel-release。** 使用者 12-05 把 `state` 該有哪幾行（題 6）、kernel 的 `ns`（題 7）、`.aos/decl` 的格式（題 8）都改成 DLC，正式版瘦身後程式不用動。一個 kernel（起、看名冊、kill）、一支 agent 程式、一個 agent 原始碼夾範例 `alice/`。`tests/run.sh` 107 項照預期（12-05 傍晚加 DLC 4 項；12-05 晚加正式版 3 項；深夜加 obey 33 項；傍晚加「沒有可寫 cgroup」17 項、`--obey=` 錯字回 125 加 3 項；12-06 入口改名加 `aos-call` 認 `.aos/.exec` 4 項；`.aos` 是檔退 126 加 1 項；12-07 照呼叫格式改成只認 `.exec`，`aos-call` 那段重寫成 10 項）（`tests/out.txt`）；kill 後那格當場不見；跑完沒有殘留行程、cgroup、暫存夾。模型是假的（`fake-llm`），不連網。
 
 測試版只在 agent 加了一樣東西：**`P/ctl <字>`**。alice 只認一個字 `stop`（做完手上這一步就結束，退 0）；不認得的字退 2、stderr 印一行（題 5＝a）。認哪些字寫在 `agent` 的 `CTL` 表，要加減改那一行附近就好。kernel、`state`、`.aos/decl` 都沒改。
 
@@ -49,19 +49,19 @@ py/
 ├── aos-kernel     kernel：exec、procs/、procs_ctl（kill、add）、ns（空的）；每隻放進自己的 cgroup，kill 連它起的一起收；名冊每格記 obey
 ├── aos_kernel_lib.py  aos-kernel 不帶狀態的那半（.aos/proc、cgroup、obey 的字、請 add 進來的 kernel 清名冊）；為了單檔三百行內拆出來，不是程式
 ├── aos-kclient    K/exec 與 K/procs_ctl 背後的程式（kernel 抄兩份唯讀的擺進 K）
-├── aos-call       call 的分派：普通執行檔直接跑；資料夾跑它的 .aos/.exec（必須是可執行檔，不是就退 126）
-├── agent          agent 程式（原始碼夾的 .aos/.exec 連到這）：11-06 的 agent(llm, prompts, tools) 迴圈
+├── aos-call       call 的分派：普通執行檔直接跑；資料夾跑它的 .exec（必須是可執行檔，不是就退 126）；呼叫格式的 .sock、.in/.out、往下找、印內容沒做（見下面 12-07 一節）
+├── agent          agent 程式（原始碼夾的 .exec 連到這）：11-06 的 agent(llm, prompts, tools) 迴圈
 ├── agent-client   跑起來那隻的 say、ask、prompts、ctl（同一支，看叫的名字）
 ├── fake-llm       假模型：「use 工具 參數」就叫工具，「LLMFAIL」就失敗，其餘回 answer to: …
-├── schema-check   aos 介面檔背後的程式：介面檔第一行 #! 指向它，`介面檔 物件` 就是 `schema-check 介面檔 物件`；0 合、1 不合（一行一個「完整路徑: 原因」）、2 用錯或介面寫壞
-├── iface-check    通用介面檢查：`iface-check [--run=no] [--wait=秒] [--with=程式] A 物件`，照 v0.1 規則 1～5 判斷物件合不合 A（A 可以是可執行檔、可讀檔、可寫檔、帶入口的資料夾、拿佈局比的資料夾）；0 合、1 不合（一行一個「路徑: 原因」）、2 判不了或介面寫錯
+├── schema-check   aos 介面檔背後的程式：介面檔第一行 #! 指向它，`介面檔 物件` 就是 `schema-check 介面檔 物件`；0 合（不印）、1 不合（一行一個「完整路徑: 原因」）、2 用錯或介面寫壞（stdout 第一行 `error: schema-check: …`）
+├── iface-check    通用介面檢查：`iface-check [--run=no] [--wait=秒] [--with=程式] A 物件`，照 v0.1 規則 1～5 判斷物件合不合 A（A 可以是可執行檔、可讀檔、可寫檔、帶入口的資料夾、拿佈局比的資料夾）；答案走 stdout：合印 `ok`（退 0）、不合一行一個「路徑: 原因」（退 1）、判不了或介面寫錯第一行 `error: …`（退 2）
 ├── iface-ls       列出一棵介面樹會被 iface-check 怎麼讀：`iface-ls [--with=程式] A`，一行一個節點（會被執行的檢查／只是描述／入口／跳過的保留名／寫錯的地方），印各層 .aosm 的 description；不執行任何東西
 ├── iface_lib.py   iface-check 與 iface-ls 共用的那半（讀 .aosm、找入口、佈局成員與 .aosmi、哪條規則接一個檔）；為了單檔三百行內、兩邊讀法一致拆出來，不是程式
 ├── tool-ls        列出一個工具夾裡合 tool 介面的工具（給模型看的清單）：`tool-ls [--iface=A] TOOLS`，印一個 JSON 陣列（各工具的 NAME.json 原樣），不合的在 stderr 說為什麼；0 全收、1 有藏起來的、2 用錯
 ├── tool-call      agent 叫工具都經它：`tool-call [--iface=A] TOOLS NAME ARGS`，工具不合介面退 127（no such tool）、ARGS 不是 JSON 物件或不合 inputSchema 退 2（不執行），都過了 exec `aos-call TOOLS/NAME ARGS`
 ├── tool_lib.py    tool 介面（../iface/tool）、tool-ls、tool-call 共用的那半：描述在哪（NAME.json）、好描述長怎樣、JSON Schema 驗證（有 jsonschema 用它，沒有用內建一小套）；不是程式
-├── alice/         原始碼夾範例：.aos/.exec -> ../../agent、llm -> ../fake-llm、prompts/、tools/（echo、upper、slow，各帶一份 NAME.json）、.aos/decl
-└── tests/         tool.sh 與 tool.out.txt（tool 介面、tool-ls、tool-call 的測試，88 項，jsonschema 與內建驗證器各跑一次）；run.sh（一鍵驗收）、out.txt（上一次的結果）；schema-check.sh 與 schema-check.out.txt（schema-check 自己的測試）；iface-check.sh 與 iface-check.out.txt（iface-check 自己的測試，217 項）；iface-ls.sh 與 iface-ls.out.txt（iface-ls 的測試，30 項）；aos-home.sh（測試用：在暫存夾做一個 AOS_HOME，`tool` 連到這個夾）
+├── alice/         原始碼夾範例：.exec -> ../agent、llm -> ../fake-llm、prompts/、tools/（echo、upper、slow，各帶一份 NAME.json）、.aos/decl
+└── tests/         tool.sh 與 tool.out.txt（tool 介面、tool-ls、tool-call 的測試，88 項，jsonschema 與內建驗證器各跑一次）；run.sh（一鍵驗收）、out.txt（上一次的結果）；schema-check.sh 與 schema-check.out.txt（schema-check 自己的測試）；iface-check.sh 與 iface-check.out.txt（iface-check 自己的測試，228 項）；iface-ls.sh 與 iface-ls.out.txt（iface-ls 的測試，31 項）；iface-test.sh 與 iface-test.out.txt（40 項）；aos-home.sh（測試用：在暫存夾做一個 AOS_HOME，`tool` 連到這個夾）
 ```
 
 ### schema-check（12-05 晚，使用者第 73～75 段）
@@ -75,9 +75,23 @@ py/
 - 標準實作的位置是 `$AOS_HOME/tool/<工具>`（使用者 12-06：「預期是會有一個$AOS_HOME環境變數，我們可以找到我們aos的標準實作，比如$AOS_HOME/tool/schema-check之類。」）。要在自己的殼裡直接執行介面檔，把 `AOS_HOME` 指到 proto9 的固定 home：`export AOS_HOME=<repo>/proto9/home`（`tool` 連到這個夾，見 [`../home/README.md`](../home/README.md)）；測試則用 `. tests/aos-home.sh <暫存夾>` 另做一個暫存的。
 - 測試：`tests/schema-check.sh > tests/schema-check.out.txt 2>&1`，33 項。
 
-跑起來那隻的夾 `P`＝kernel 開的格 `K/procs/<名>`：`.aos/proc`（kernel 擺的）、`llm`、`tools`、`.aos/decl`（連回原始碼夾）、`prompts`、`say`、`ask`、`ctl`、`.aos/.exec -> ../ask`、`state`、`.agent.sock`（say／ask／ctl 找它用的，實作不是介面）。`say` 最後擺：在＝準備好了。
+跑起來那隻的夾 `P`＝kernel 開的格 `K/procs/<名>`：`.aos/proc`（kernel 擺的）、`llm`、`tools`、`.aos/decl`（連回原始碼夾）、`prompts`、`say`、`ask`、`ctl`、`.exec -> ask`、`state`、`.agent.sock`（say／ask／ctl 找它用的，實作不是介面）。`say` 最後擺：在＝準備好了。
 
-**資料夾的入口 `.aos/.exec`（12-06，[spec/iface.md](../spec/iface.md) §5）**：執行一個資料夾＝執行它的 `.aos/.exec`，不在就執行 `.exec`（12-06 下午使用者「A/.exec也認吧，但就只有A/.exec。」），必須是可執行檔；兩個都不在、第一個在的不可執行或是資料夾都退 126，不往下找、不往裡面再找一層。入口在哪，每支程式只寫在一處：`aos-call` 的 `ENTRIES`／`entry()`，`agent`、`agent-client`（與 `try-1205/fsm-agent`）的常數 `TAIL`／`TAILS`；`iface-check` 把資料夾當介面時另找四個位置（`.aos/.iface`、`.aos/.exec`、`.iface`、`.exec`）；找入口的順序（12-06 使用者定）是 `.aosm` → `.aos`（必須是資料夾，不是就退 126）→ 定死的 `.aos/.iface`、`.aos/.exec`（`.aos/.meta` 12-06 晚放棄）；`.aosm` 現在是保留名、`aos-call` 不讀，那一處留了一行註解當以後的掛點。
+**資料夾的入口 `.exec`（12-07 照 [aos 呼叫格式 v0.0.8](../user-advice/20261207-aos呼叫格式.md) 第 2 條改，[spec/iface.md](../spec/iface.md) §5）**：執行一個資料夾＝執行它的 `.exec`，必須是可執行檔；不在、不可執行或是資料夾都退 126，不往裡面再找一層。`.aos/` 那一層拿掉：`.aos/.exec` 不再是入口，`.aos` 是檔也只是普通名字（12-06 是先 `.aos/.exec` 再 `.exec`、`.aos` 必須是資料夾）。入口在哪，每支程式只寫在一處：`aos-call` 的 `ENTRIES`／`entry()`，`agent`、`agent-client`（與 `try-1205/fsm-agent`）的常數 `TAIL`／`TAILS`；`iface-check` 把資料夾當介面時找 `.iface`、再找 `.exec`（`iface_lib.ENTRIES`）；`.aosm` 是保留名、`aos-call` 不讀，那一處留了一行註解當以後的掛點（mapping 照呼叫格式第 8 條寫在 `.aosm` 指出的 meta 裡）。
+
+### 12-07 照呼叫格式改（[spec/iface.md](../spec/iface.md) §13）
+
+依據：使用者 12-07 說 iface.md 過時、「幫我修掉」，iface.md 照 aos 呼叫格式 v0.0.8 改寫後，再說照 §13 改程式（agent介面-1207 第 79 段「甲」）。改了：
+
+- **入口**：資料夾被執行只認 `N/.exec`（`aos-call`、`agent`、`agent-client`、`alice/.exec`、`try-1205` 的 `fsm-agent` 與 `bob/.exec`）；當介面依序找 `.iface`、`.exec`（`iface_lib.ENTRIES`）。`.aos` 只是普通名字。
+- **答案走 stdout**（iface.md §3 第 2 條）：`iface-check` 讀檢查程式的 stdout——第一行 `ok` 合、`error: …` 判不了（回 2）、其他不合；stdout 空才看返回碼（0 合、非 0 不合）；stdout 跟返回碼對不上聽 stdout。`iface-check` 自己合時印 `ok`、判不了第一行印 `error: …`，返回碼照舊 0／1／2。不合時先印自己的一行（`路徑: does not fit 檢查程式 (exit N)`），檢查程式的 stdout 原樣接在後面。檢查程式的 stderr 分開接，連同 `iface-check` 自己的警告**等答案印完才**印到 stderr，所以就算 stderr 被混進 stdout，第一行仍是答案。
+- **規則 3** 的 `<result>` 照同一寫法讀（`ok`／`error: …`／原因），不再是一行 `0`。
+- **規則 5 的例外**（iface.md §4.5 第 2 條）：介面那一格是檢查器（可執行檔，或帶 `.iface`／`.exec` 入口的子夾）時不比檔夾，物件那邊有這個名字就交給檢查器判；名字不在照舊算 `missing`（AI 定的，見下）。有 x 卻不是程式、退成描述的葉子，照舊要檔對檔。
+- **`schema-check`** 回 2 時原因改印在 stdout 第一行 `error: schema-check: …`（iface.md §11 第 3 條）；合時照舊不印。
+- **`iface-test`**：「檢查程式沒回答」只認 exit 0、1 以外的碼（stdout 印了原因、退 0 也算不合，stdout 說了算）。
+- tool 舊路只小改：`tool_lib.callable_why`、`../iface/tool` 只認 `.exec`；`../iface/tool`、`../iface/tools` 判不了時 stdout 第一行 `error: …`。`NAME.json`、參數走 argv 那些跟 tooldef（[spec/tool.md](../spec/tool.md)）不一致的照舊，整條路見下一節，**算退場中**：新的做法在 `experiments/agent-1207`。
+
+**沒做的**：`aos-call` 只會自己執行（保住同一個 PID，`aos-kernel` 靠它記名冊）；呼叫格式第 3～5 條的 `.sock`、`.in`／`.out`、第 4 條往下找、「叫不動的普通檔＝印出內容」都沒搬，要用看 [`experiments/agent-1207/aoscall`](../experiments/agent-1207/aoscall)。`iface-check` 照 iface.md §4.3 第 6 條、§4.4 第 1 條，不拿 `.sock`、`.in`／`.out` 當介面。
 
 ### 工具基於介面（12-06 晚，線 tool-iface-1206）
 

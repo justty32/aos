@@ -18,16 +18,17 @@ t() {  # t <wanted exit> <command...>
 yes_() { if eval "$2"; then ok=$((ok+1)); echo "  ok: $1"; else no=$((no+1)); echo "  NOT AS WANTED: $1"; fi; }
 
 # a tools folder: alice's three, a marker tool (leaves a file when run), a folder tool, one without its NAME.json
-T=$W/tools; mkdir -p "$T/fold/.aos"; cp -a alice/tools/. "$T/"
+T=$W/tools; mkdir -p "$T/fold"; cp -a alice/tools/. "$T/"
 printf '#!/bin/sh\necho "mark $1"\n: > "%s/mark-ran"\nexit 3\n' "$W" > "$T/mark"; chmod +x "$T/mark"
 echo '{"name": "mark", "description": "Leaves a mark and exits 3.", "inputSchema": {"type": "object", "properties": {"n": {"type": "integer", "minimum": 1}}, "required": ["n"]}}' > "$T/mark.json"
-printf '#!/bin/sh\necho "fold got $1"\n' > "$T/fold/.aos/.exec"; chmod +x "$T/fold/.aos/.exec"
+printf '#!/bin/sh\necho "fold got $1"\n' > "$T/fold/.exec"; chmod +x "$T/fold/.exec"
 echo '{"name": "fold", "description": "A folder tool.", "inputSchema": {"type": "object"}}' > "$T/fold.json"
 printf '#!/bin/sh\n: > "%s/nodesc-ran"\n' "$W" > "$T/nodesc"; chmod +x "$T/nodesc"
 G=$W/good; mkdir -p "$G"; cp -a alice/tools/. "$G/"
+mkdir -p "$W/nojs"; echo 'raise ImportError("hidden: the builtin run")' > "$W/nojs/jsonschema.py"
 
 for mode in jsonschema builtin; do
-  if [ $mode = builtin ]; then export PYTHONNOUSERSITE=1; else unset PYTHONNOUSERSITE; fi
+  if [ $mode = builtin ]; then export PYTHONNOUSERSITE=1 PYTHONPATH=$W/nojs; else unset PYTHONNOUSERSITE PYTHONPATH; fi   # nojs: hides a system-wide jsonschema too
   echo; echo "######## $mode: $(python3 -c 'import tool_lib; print("jsonschema" if tool_lib.jsonschema else "builtin")' 2>&1)"
 
   echo; echo "# 1. the tool interface: iface/tool T"

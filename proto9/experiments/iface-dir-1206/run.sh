@@ -57,12 +57,12 @@ mkdir -p "$O/Kmin"; x "$O/Kmin/exec" 755
 x "$O/F" 755
 mkdir -p "$O/P/.aos"; ln -s /proc/$$ "$O/P/.aos/proc"; x "$O/P/ctl" 755; x "$O/P/state" 644
 cp -a "$O/P" "$O/Pnox"; chmod 644 "$O/Pnox/ctl"
-mkdir -p "$O/S/.aos" "$O/S/prompts" "$O/S/tools"; x "$O/S/.aos/.exec" 755; x "$O/S/llm" 755
+mkdir -p "$O/S/prompts" "$O/S/tools"; x "$O/S/.exec" 755; x "$O/S/llm" 755   # entry S/.exec (12-07: no .aos/ level)
 cp -a "$O/S" "$O/Sfile"; rm -r "$O/Sfile/tools"; : > "$O/Sfile/tools"
 cp -a "$O/S" "$O/Spfile"; rm -r "$O/Spfile/prompts"; : > "$O/Spfile/prompts"
 cp -a "$O/S" "$O/Snoprompts"; rm -r "$O/Snoprompts/prompts"
-cp -a "$O/S" "$O/Snox"; chmod 644 "$O/Snox/.aos/.exec"
-cp -a "$O/S" "$O/Snoexec"; rm "$O/Snoexec/.aos/.exec"
+cp -a "$O/S" "$O/Snox"; chmod 644 "$O/Snox/.exec"
+cp -a "$O/S" "$O/Snoexec"; rm "$O/Snoexec/.exec"
 
 echo "# 1. built objects: each one against the folder interface iface/NAME, then the file iface-modules-1205/iface/NAME"
 pair "$O/K" kernel-demo 0
@@ -70,9 +70,9 @@ pair "$O/Kmin" kernel-demo 1
 pair "$O/Knox" kernel-demo 1
 pair "$O/Kjunk" kernel-demo 1
 pair "$O/Kdead" kernel-demo 1
-pair "$O/Kexecdir" kernel-demo 1 0          # a folder with x as exec: the file's mode "aaax" lets it by, a layout leaf is a file
+pair "$O/Kexecdir" kernel-demo 0           # a folder with x as exec: the file's mode "aaax" lets it by; the layout leaf exec is a checker, so its kind is not compared (12-07, spec 4.5.2)
 pair "$O/F" kernel-demo 1
-pair "$O/nothing-here" kernel-demo 1
+pair "$O/nothing-here" kernel-demo 1 2      # the file: schema-check cannot open the target, "error: ..." (12-07: on stdout) = cannot tell
 pair "$O/K/procs/a" proc-demo 0
 pair "$O/K/procs/a" proc-test 1
 pair "$O/P" proc-demo 0
@@ -81,13 +81,13 @@ pair "$O/Pnox" proc-test 1
 pair "$O/S" agent-src-demo 0
 pair "$O/Sfile" agent-src-demo 1
 pair "$O/Snox" agent-src-demo 1
-pair "$O/Snoexec" agent-src-demo 1          # no .aos/.exec: the entry of agent-src-demo catches it
+pair "$O/Snoexec" agent-src-demo 1          # no .exec: the entry of agent-src-demo catches it
 echo "## the layout-only version of agent-src-demo: it cannot say \"prompts, a file or a folder\", nor \"has a member named .exec\""
 side "$O/S" agent-src-layout agent-src-demo 0 0
 side "$O/Spfile" agent-src-layout agent-src-demo 0 0
 side "$O/Sfile" agent-src-layout agent-src-demo 1 1
-side "$O/Snox" agent-src-layout agent-src-demo 0 1      # .aos/.exec not executable: layout cannot see it
-side "$O/Snoexec" agent-src-layout agent-src-demo 0 1   # no .aos/.exec at all: layout cannot ask for it
+side "$O/Snox" agent-src-layout agent-src-demo 0 1      # .exec not executable: layout cannot see it
+side "$O/Snoexec" agent-src-layout agent-src-demo 0 1   # no .exec at all: layout cannot ask for it (A/.exec would be A's entry)
 side "$O/Snoprompts" agent-src-layout agent-src-demo 0 1
 
 echo; echo "# 2. real objects: proto9/py root kernel, a sleep, kernel-first-1204 good-proc and proto9/py alice started in it"
@@ -112,17 +112,19 @@ pair "$KF/samples/agent" agent-src-demo 1
 side "$KF/samples/agent" agent-src-layout agent-src-demo 1 1
 
 echo; echo "# 3. an interface folder written wrong: 2, not \"does not fit\""
-mkdir -p "$W/wrong1/.aos"; x "$W/wrong1/.aos/.iface" 644    # an entry that is not executable
+mkdir -p "$W/wrong1"; x "$W/wrong1/.iface" 644              # an entry that is not executable
 t 2 "$W/wrong1" "$O/S"
 mkdir -p "$W/wrong2"; ln -s /nonexistent-$$ "$W/wrong2/exec"  # a broken link inside the layout
 t 2 "$W/wrong2" "$O/K"
 
 echo; echo "# 4. an interface folder's executables get run; --run=no runs nothing"
-echo "## a folder program as the interface: rule 4 runs its .aos/.exec with the target as argument"
-t 0 "$ME/demo/prog" "$O/K"
+echo "## a folder program as the interface: rule 4 runs its .exec with the target as argument"
+echo "## (12-07: the answer is its stdout; it prints \"prog: started ...\", not \"ok\", so: does not fit -- spec/iface.md 3.2, the cost)"
+t 1 "$ME/demo/prog" "$O/K"
 t 2 --run=no "$ME/demo/prog" "$O/K"
 echo "## a kernel-like folder as the interface: rule 5 runs its exec as the checker for TARGET/exec"
-t 0 "$ME/demo/kernel-like" "$O/K"
+echo "## (12-07: it prints \"started a proc\", not \"ok\": does not fit, as with demo/prog)"
+t 1 "$ME/demo/kernel-like" "$O/K"
 t 0 --run=no "$ME/demo/kernel-like" "$O/K"
 echo "## the live kernel R itself as the interface, against itself, with --run=no: layout only, nothing started"
 echo "## (since 12-06 evening A/.aos is layout too, so R/procs/*/.aos/proc -> /proc/<PID> is walked and loops back: written wrong, 2)"

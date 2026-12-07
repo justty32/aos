@@ -37,11 +37,11 @@ cp -a "$O/K" "$O/Kdead"; mkdir -p "$O/Kdead/procs/b/.aos"; ln -s /nonexistent-$$
 mkdir -p "$O/Kmin"; x "$O/Kmin/exec" 755
 mkdir -p "$O/P/.aos"; ln -s /proc/$$ "$O/P/.aos/proc"; x "$O/P/ctl" 755; x "$O/P/state" 644
 cp -a "$O/P" "$O/Pnox"; chmod 644 "$O/Pnox/ctl"
-mkdir -p "$O/S/.aos" "$O/S/prompts" "$O/S/tools"; x "$O/S/.aos/.exec" 755; x "$O/S/llm" 755
+mkdir -p "$O/S/prompts" "$O/S/tools"; x "$O/S/.exec" 755; x "$O/S/llm" 755   # entry S/.exec (12-07: no .aos/ level)
 cp -a "$O/S" "$O/Sfile"; rm -r "$O/Sfile/tools"; : > "$O/Sfile/tools"
 cp -a "$O/K" "$O/KR"; x "$O/KR/ns" 444
 cp -a "$O/KR" "$O/KRnor"; chmod 000 "$O/KRnor/ns"
-cp -a "$O/S" "$O/A"; ln -s /proc/$$ "$O/A/.aos/proc"; x "$O/A/.aos/decl" 644
+cp -a "$O/S" "$O/A"; mkdir "$O/A/.aos"; ln -s /proc/$$ "$O/A/.aos/proc"; x "$O/A/.aos/decl" 644
 for m in say ask ctl; do x "$O/A/$m" 755; done; x "$O/A/state" 644
 cp -a "$O/A" "$O/Adir"; rm "$O/Adir/.aos/decl"; mkdir "$O/Adir/.aos/decl"
 

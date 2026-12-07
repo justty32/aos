@@ -1,28 +1,36 @@
 #!/usr/bin/env python3
-# iface-check: tell whether TARGET fits interface A by aos's interface rules v0.1 (1 executable, 2 readable + a program, 3 writable + a reply, 4 folder entry, 5 folder layout) -- 0 fits, 1 does not, 2 cannot tell or A is written wrong.
+# iface-check: tell whether TARGET fits interface A by aos's interface rules v0.1 (1 executable, 2 readable + a program, 3 writable + a reply, 4 folder entry .iface/.exec, 5 folder layout) -- stdout line 1 "ok" fits, "error: ..." cannot tell, else reasons; exit 0 / 1 / 2.
 """usage: iface-check [--run=no] [--wait=SECONDS] [--with=PROGRAM] A TARGET
 
-Takes the first rule that applies to A; that rule decides (a checker's non-zero is "does not fit", no later rule is tried):
+Takes the first rule that applies to A; that rule decides (a checker saying "does not fit" is final, no later rule
+is tried). A checker's answer is its stdout (spec 3.2): line 1 "ok" fits; line 1 "error: ..." cannot tell (A is
+written wrong); any other line 1 does not fit (one reason a line); a stdout of blanks only goes by its exit code,
+0 fits, anything else does not. When stdout and exit code disagree, stdout wins.
   1. A is an executable file: run  A TARGET  (directly, no sh; stdin /dev/null). If the system says it is not a
      program (Exec format error), go on to rule 2.
   2. A is a readable regular file without x: with --with, run  PROGRAM A TARGET. Without --with it is a description
      (markdown, json, text: for people and AI), never run, even if it starts with "#!"; as A itself that is 2.
   3. A is writable only (e.g. a FIFO): append one line "TARGET RESULT" to A (no truncating, no creating, never
-     blocks); RESULT is an empty file iface-check makes in a temp folder. The other end writes one line there:
-     0 fits, anything else does not. No reader on a FIFO, a newline in TARGET, or no answer in --wait: 2.
-  4. A is a folder with an entry, the first there of A/.aos/.iface, A/.aos/.exec, A/.iface, A/.exec: run
-     ENTRY TARGET  and nothing else. The first one there must be an executable file, else A is written wrong (2;
-     the later ones are not tried, no fall back to rule 5); an A/.aos that is not a folder is written wrong too.
+     blocks); RESULT is an empty file iface-check makes in a temp folder. The other end writes its answer there,
+     the same way as a stdout (line 1 "ok", "error: ...", or reasons; empty means not yet). No reader on a FIFO,
+     a newline in TARGET, or no answer in --wait: 2.
+  4. A is a folder with an entry, the first there of A/.iface, A/.exec: run  ENTRY TARGET  and nothing else. The
+     first one there must be an executable file, else A is written wrong (2; the later one is not tried, no fall
+     back to rule 5). A/.aos is an ordinary name (12-07).
   5. A is a folder without an entry: every name under A must be in TARGET, of the same kind (folder or file);
      names only in TARGET do not matter; modes are not looked at. A/.aos is layout like any folder (A/.aos/x:
-     TARGET/.aos/x). Then every node of A is judged against its TARGET node by rules 1-4 (a subfolder with an
-     entry must be a folder in TARGET too, then only its entry runs; its insides are not compared). A description
-     leaf counts as fitting, silently; a node no rule applies to counts as fitting with a stderr warning.
+     TARGET/.aos/x). Then every node of A is judged against its TARGET node by rules 1-4. A node that is a checker
+     (an executable file, or a subfolder with an entry) is not held to the same kind: TARGET must have the name,
+     the checker judges the rest (12-07, agent 75th para.); a subfolder with an entry runs only its entry, its
+     insides are not compared. A description leaf counts as fitting, silently; a node no rule applies to counts
+     as fitting with a stderr warning.
   In every interface folder: .aosm is read first, as a JSON object ("description": a string; other keys kept); it
   changes no answer, a bad one is a stderr warning. .aosm is not layout, never run.
   Escape: .aosmi is an ordinary node for TARGET/.aosm; one more i, one more level (.aosmii is TARGET/.aosmi).
-Exit: 0 fits; 1 does not (stdout: "path: reason" lines; checkers' own output goes through as it is);
-      2 cannot tell, A is written wrong, or bad usage (stderr: "iface-check: reason").
+Output (spec 6.2): fits: stdout "ok", exit 0; does not fit: "path: reason" lines on stdout (a checker's own stdout
+      follows the line about it, as it is), exit 1; cannot tell, A written wrong, or bad usage: stdout line 1
+      "error: reason", exit 2. Warnings and the checkers' stderr go to stderr, after the answer (so line 1 stays
+      the answer even when stderr is merged into stdout).
   --run=no        run nothing, write nothing: compare layouts only. Nodes that need running are skipped (stderr
                   warning) and count as fitting; if A itself needs running, 2.
   --wait=SECONDS  limit for each checker run and each rule 3 answer (default 5); a checker past it is killed and
@@ -33,7 +41,7 @@ import errno, os, shutil, stat, subprocess, sys, tempfile, time
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from iface_lib import (FIT, NOFIT, CANT, MISSING, WANT_DIR, WANT_FILE, Broken, pathify, kind,   # noqa: E402
-                       a_stat, read_aosm, entry, members, read_as, has_shebang)
+                       a_stat, read_aosm, entry, members, read_as, has_shebang, answer, first_line)
 
 PROG = "iface-check"
 
@@ -42,33 +50,49 @@ class Opts:
     run, wait, with_ = True, 5.0, None
 
 
-def out(line): print(line, flush=True)
-def warn(msg): print("%s: warning: %s" % (PROG, msg), file=sys.stderr, flush=True)
+class Out:
+    """Held back until the answer is known: stdout lines (reasons), stderr bytes (warnings, checkers' stderr)."""
+    lines, err = [], []
+
+
+def out(line): Out.lines.append(line)
+def warn(msg): Out.err.append(("%s: warning: %s\n" % (PROG, msg)).encode())
 
 
 # ---- running a checker ----------------------------------------------------------------------------------------
 def run(argv):
-    """Run argv directly with the --wait limit: exit code, 'timeout', or the OSError from starting it."""
-    sys.stdout.flush()
-    try: p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, start_new_session=True)
-    except OSError as e: return e
-    try: return p.wait(timeout=Opts.wait)
+    """Run argv directly with the --wait limit, stdout and stderr apart: (exit code, 'timeout', or the OSError from
+    starting it; its stdout as text). Its stderr is kept for our own stderr."""
+    try: p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              start_new_session=True)
+    except OSError as e: return e, ""
+    try:
+        so, se = p.communicate(timeout=Opts.wait)
+        r = p.returncode
     except BaseException as e:                                 # timeout, Ctrl-C: take its whole group down
         try: os.killpg(p.pid, 9)
         except OSError: pass
+        try: so, se = p.communicate(timeout=1)
+        except subprocess.TimeoutExpired: so, se = b"", b""    # something outside its group holds the pipes
         p.wait()
-        if isinstance(e, subprocess.TimeoutExpired): return "timeout"
-        raise
+        if not isinstance(e, subprocess.TimeoutExpired): raise
+        r = "timeout"
+    Out.err.append(se or b"")
+    return r, (so or b"").decode("utf-8", "replace")
 
 
-def verdict(r, target, iface):
-    """Turn a run() result into FIT/NOFIT, printing one line when it does not fit."""
-    if r == 0: return FIT
+def verdict(r, so, target, iface):
+    """Turn a run() result into FIT/NOFIT by its stdout (spec 3.2); "error: ..." on line 1 is Broken (2). When it does
+    not fit: one line of ours, then the checker's own stdout as it is."""
     if r == "timeout": why = "timed out after %gs" % Opts.wait
     elif isinstance(r, OSError): why = "cannot run: %s" % r.strerror
-    elif r < 0: why = "killed by signal %d" % -r
-    else: why = "exit %d" % r
+    else:
+        a = answer(so, r)
+        if a == FIT: return FIT
+        if a == CANT: raise Broken("%s (checking %s) answered: %s" % (iface, target, first_line(so)))
+        why = "killed by signal %d" % -r if r < 0 else "exit %d" % r
     out("%s: does not fit %s (%s)" % (target, iface, why))
+    if so.strip() and r != "timeout": Out.lines.extend(so.rstrip("\n").split("\n"))
     return NOFIT
 
 
@@ -88,7 +112,7 @@ def cannot(a, top, why):
 
 # ---- rules 1-3: A is a file -----------------------------------------------------------------------------------
 def rule3(a, target, top):
-    """Rule 3: append the line "<target> <result>" to A, then wait (--wait) for one line at <result>: 0 fits.
+    """Rule 3: append the line "<target> <result>" to A, then wait (--wait) for one line at <result>: "ok" fits.
     <result> is a plain file in a fresh temp folder: whoever answers never blocks on it, even after we are gone."""
     if not Opts.run: return skip(a, top, "rule 3 writes into it")
     if "\n" in target: raise Broken("%r: a target with a newline cannot go into rule 3's one line" % target)
@@ -113,9 +137,11 @@ def rule3(a, target, top):
             if b"\n" in got or time.monotonic() >= end: break
             time.sleep(0.02)
         if not got: raise Broken("%s: no answer at %s within %gs" % (a, res, Opts.wait))
-        ans = got.split(b"\n", 1)[0].strip().decode("utf-8", "replace")
-        if ans == "0": return FIT
-        out("%s: does not fit %s (answered %r)" % (target, a, ans))
+        got = got.decode("utf-8", "replace")
+        ans = answer(got)                                      # same as a stdout; it is not empty here
+        if ans == FIT: return FIT
+        if ans == CANT: raise Broken("%s (checking %s) answered: %s" % (a, target, first_line(got)))
+        out("%s: does not fit %s (answered %r)" % (target, a, first_line(got)))
         return NOFIT
     finally: shutil.rmtree(d, ignore_errors=True)
 
@@ -135,15 +161,18 @@ def judge_file(a, st, target, top):
     how = read_as(a, st, Opts.with_)
     if how == "run":
         if not Opts.run: return skip(a, top, "rule 1 runs it")
-        r = run([pathify(a), target])
-        if not (isinstance(r, OSError) and r.errno == errno.ENOEXEC): return verdict(r, target, a)
+        r, so = run([pathify(a), target])
+        if not (isinstance(r, OSError) and r.errno == errno.ENOEXEC): return verdict(r, so, target, a)
         how = read_as(a, st, Opts.with_, x=False)              # executable, but not a program: on to rule 2
+        if not top and kind(target) != "-":                    # not a checker after all: same kind again (rule 5)
+            out("%s: %s" % (target, MISSING if kind(target) is None else WANT_FILE))
+            return NOFIT
         if how == "text": return text(a, top, "executable, but the system says it is not a program")
     if how == "rule2":
         if not Opts.run: return skip(a, top, "rule 2 runs --with")
-        r = run([Opts.with_, a, target])
+        r, so = run([Opts.with_, a, target])
         if isinstance(r, OSError): raise Broken("--with=%s: cannot run: %s" % (Opts.with_, r.strerror))
-        return verdict(r, target, a)
+        return verdict(r, so, target, a)
     if how == "text": return text(a, top)
     if how == "socket": return cannot(a, top, "a socket; rule 3 does not apply (spec 4.3.6)")
     if how == "write": return rule3(a, target, top)
@@ -160,9 +189,9 @@ def look_in(f):
 
 def judge_entry(e, target, top):
     if not Opts.run: return skip(e, top, "rule 4 runs the entry")
-    r = run([e, target])
+    r, so = run([e, target])
     if isinstance(r, OSError) and r.errno == errno.ENOEXEC: raise Broken("%s: an entry must be a program" % e)
-    return verdict(r, target, e)
+    return verdict(r, so, target, e)
 
 
 # ---- rule 5: a folder without an entry ------------------------------------------------------------------------
@@ -177,14 +206,17 @@ def walk(f, b, seen, nodes, bad):
             if key in seen: raise Broken("%s: link loop (a folder inside itself)" % a)
             e = look_in(a)
             k = kind(bt) if bt is not None else None
-            if bt is not None and k != "d": bad.append("%s: %s" % (bt, MISSING if k is None else WANT_DIR))
-            if e:                                              # itself compared, then only its entry (spec 4.4.3)
-                if k == "d": nodes.append((e, None, bt))
+            if e:                     # a checker: TARGET must have it, the entry judges its kind and insides (4.4.3, 4.5.2)
+                if bt is not None:
+                    if k is None: bad.append("%s: %s" % (bt, MISSING))
+                    else: nodes.append((e, None, bt))
                 continue
+            if bt is not None and k != "d": bad.append("%s: %s" % (bt, MISSING if k is None else WANT_DIR))
             walk(a, bt if k == "d" else None, seen | {key}, nodes, bad)
         elif bt is not None:
             k = kind(bt)
-            if k != "-": bad.append("%s: %s" % (bt, MISSING if k is None else WANT_FILE))
+            if k is None or (k != "-" and read_as(a, st, Opts.with_) != "run"):   # an executable leaf: kind not compared
+                bad.append("%s: %s" % (bt, MISSING if k is None else WANT_FILE))
             else: nodes.append((a, st, bt))
 
 
@@ -219,14 +251,18 @@ def main(argv):
         elif x.startswith("--wait="):
             try: Opts.wait = float(x[7:])
             except ValueError: Opts.wait = -1
-            if not Opts.wait > 0: print("%s: --wait wants seconds > 0 (%s)" % (PROG, usage), file=sys.stderr); return 2
+            if not Opts.wait > 0: print("error: %s: --wait wants seconds > 0 (%s)" % (PROG, usage)); return 2
         elif x.startswith("--with=") and x[7:]: Opts.with_ = x[7:]
-        elif x.startswith("-") and x != "-": print("%s: unknown flag %s (%s)" % (PROG, x, usage), file=sys.stderr); return 2
+        elif x.startswith("-") and x != "-": print("error: %s: unknown flag %s (%s)" % (PROG, x, usage)); return 2
         else: args.append(x)
-    if len(args) != 2: print("%s: want A and TARGET (%s)" % (PROG, usage), file=sys.stderr); return 2
-    try: return check(*args)
-    except Broken as e: print("%s: %s" % (PROG, e), file=sys.stderr); return CANT
+    if len(args) != 2: print("error: %s: want A and TARGET (%s)" % (PROG, usage)); return 2
+    try: r = check(*args)
+    except Broken as e: r = CANT; Out.lines.insert(0, "error: %s" % e)
     except KeyboardInterrupt: return 130
+    if r == FIT: Out.lines = ["ok"]
+    sys.stdout.write("".join(line + "\n" for line in Out.lines)); sys.stdout.flush()
+    sys.stderr.buffer.write(b"".join(Out.err)); sys.stderr.flush()
+    return r
 
 
 if __name__ == "__main__":

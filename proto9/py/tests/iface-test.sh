@@ -38,7 +38,7 @@ t 1 $D/note-typo-sh $D/cases                                  # "[" without "]":
 t 1 $D/note-typo-py $D/cases                                  # a typo: exit 1 everywhere, looks like "does not fit"
 t 1 $D/note-typo-py "$W/nowhy"                                # ... without why/ files only the ok cases catch it
 t 1 $D/note-no-tool $D/cases                                  # #! program not there: env exits 127, cannot tell
-mkdir -p "$W/i/wrong/.aos"; printf 'not a program\n' > "$W/i/wrong/.aos/.iface"; chmod 644 "$W/i/wrong/.aos/.iface"
+mkdir -p "$W/i/wrong"; printf 'not a program\n' > "$W/i/wrong/.iface"; chmod 644 "$W/i/wrong/.iface"
 t 1 "$W/i/wrong" $D/cases                                     # A written wrong: iface-check exits 2, cannot tell
 printf '#!/bin/sh\nsleep 5\n' > "$W/i/slow"; chmod 755 "$W/i/slow"
 s=$SECONDS; t 1 --wait=1 "$W/i/slow" $D/make-cases            # --wait goes to iface-check: timed out is cannot tell

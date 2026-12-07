@@ -88,8 +88,8 @@ check "bob/fsm.json is the table it walks" 0 python3 -c "import json,sys; t=json
 
 echo; echo "# 3. grow, only in a copy of the source folder: carl (brain = py/fake-llm: 'use NAME ARGS' calls a tool)"
 mkcopy() {  # mkcopy <name> <llm>: a copy of bob/ with its links made absolute
-  mkdir -p "$W/$1"; cp -a "$T/bob/." "$W/$1/"; rm -f "$W/$1/llm" "$W/$1/.aos/.exec"
-  ln -s "$T/fsm-agent" "$W/$1/.aos/.exec"; ln -s "$2" "$W/$1/llm"; cp "$T/../../py/alice/tools/slow" "$T/../../py/alice/tools/slow.json" "$W/$1/tools/"
+  mkdir -p "$W/$1"; cp -a "$T/bob/." "$W/$1/"; rm -f "$W/$1/llm" "$W/$1/.exec"
+  ln -s "$T/fsm-agent" "$W/$1/.exec"; ln -s "$2" "$W/$1/llm"; cp "$T/../../py/alice/tools/slow" "$T/../../py/alice/tools/slow.json" "$W/$1/tools/"
 }
 table() {  # table <name> <python that changes t>
   python3 -c "import json,sys; t=json.load(open(sys.argv[1])); $2; json.dump(t, open(sys.argv[1], 'w'))" "$W/$1/fsm.json"

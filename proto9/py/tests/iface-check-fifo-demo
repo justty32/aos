@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-# iface-check-fifo-demo: a tiny "other end" of a rule 3 interface, for tests -- reads "<target> <result>" lines from a FIFO and writes 0 (target is a folder) or 1 to <result>.
-"""usage: iface-check-fifo-demo FIFO READY LOG [dir|mute]
+# iface-check-fifo-demo: a tiny "other end" of a rule 3 interface, for tests -- reads "<target> <result>" lines from a FIFO and writes its answer to <result> the way a stdout is read (12-07): "ok" (target is a folder) or a reason line.
+"""usage: iface-check-fifo-demo FIFO READY LOG [dir|mute|err]
 Makes FIFO if it is not there, opens it (read+write, so it never sees end-of-file), touches READY, then for each
-line appends the line to LOG and, in mode dir (default), writes "0" to <result> if <target> is a folder, else "1".
-Mode mute reads and logs but never answers. Runs until killed."""
+line appends the line to LOG and, in mode dir (default), writes "ok" to <result> if <target> is a folder, else
+"<target>: not a folder". Mode mute reads and logs but never answers; mode err answers "error: ...". Runs until killed."""
 import os, stat, sys
 
 fifo, ready, log = sys.argv[1:4]
@@ -18,5 +18,7 @@ for raw in f:
     if mode == "mute" or " " not in line: continue
     target, result = line.rsplit(" ", 1)
     try:
-        with open(result, "w") as r: r.write("0\n" if os.path.isdir(target) else "1\n")
+        if mode == "err": ans = "error: iface-check-fifo-demo cannot tell\n"
+        else: ans = "ok\n" if os.path.isdir(target) else "%s: not a folder\n" % target
+        with open(result, "w") as r: r.write(ans)
     except OSError as e: print("iface-check-fifo-demo: %s: %s" % (result, e.strerror), file=sys.stderr)

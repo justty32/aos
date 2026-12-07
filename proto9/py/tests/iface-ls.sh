@@ -53,12 +53,13 @@ rm -f "$L"; "$IC" --with=/bin/sh i/C o/C > /dev/null 2>&1
 yes_ "with --with, iface-check ran it, as iface-ls --with lists" "grep -qx 'i/C/sub/desc o/C/sub/desc' '$L' && $LS --with=/bin/sh i/C | grep -q '^sub/desc  *rule2 '"
 
 echo; echo "# places written wrong: WRONG, exit 2, the rest still listed"
-mkdir -p i/B/bad i/B/dotaos i/B/ok/.aos i/B/loop; : > i/B/bad/.iface; : > i/B/dotaos/.aos; ln -s /nonexistent-$$ i/B/dead
+mkdir -p i/B/bad i/B/dotaos i/B/ok/.aos i/B/loop; : > i/B/bad/.iface; : > i/B/dotaos/.aos; ln -s /nonexistent-$$ i/B/dead   # dotaos/.aos: just a name (12-07)
 logger i/B/ok/.aos/.exec; ln -s .. i/B/loop/up; printf 'fine\n' > i/B/zz
 t 2 "$LS" i/B
-mkdir -p i/B2/.aos; : > i/B2/.aos/.iface; t 2 "$LS" i/B2       # A's own entry not executable
-mkdir -p i/B3; : > i/B3/.aos; t 2 "$LS" i/B3
-mkdir -p i/B4/.aos; printf 'not a program\n' > i/B4/.aos/.iface; chmod 755 i/B4/.aos/.iface; t 0 "$LS" i/B4   # iface-check finds out by running
+mkdir -p i/B2; : > i/B2/.iface; t 2 "$LS" i/B2                 # A's own entry not executable
+mkdir -p i/B5/.aos; : > i/B5/.aos/.iface; t 2 "$LS" i/B5       # 12-07: A/.aos/.iface is the entry of the subfolder .aos, not executable
+mkdir -p i/B3; : > i/B3/.aos; t 0 "$LS" i/B3                    # 12-07: a file .aos is an ordinary name, not wrong
+mkdir -p i/B4; printf 'not a program\n' > i/B4/.iface; chmod 755 i/B4/.iface; t 0 "$LS" i/B4   # iface-check finds out by running
 
 echo; echo "# A is a file"
 rm -f "$L"; logger i/f-run; t 0 "$LS" i/f-run

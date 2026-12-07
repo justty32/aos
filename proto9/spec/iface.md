@@ -495,14 +495,14 @@ aos 自己的介面檔（kernel、proc、agent 那 12 塊）都是規則 1 的�
 8. 拿 sock 或資料夾的 `.sock`、`.in`／`.out` 當介面（交給對方執行的檢查程式）：這次先不認（§4.3 第 6 條、§4.4 第 1 條）。（【擬・12-07】）
 9. 檢查時准做哪些呼叫：不規定，後續另做一版規範（§3 第 4 條）。（定・使用者 12-07，agent 第 42 段）
 
-## 13. 12-07 改完，跟這份不一致的程式與範例（只列，還沒改）
+## 13. 12-07 改完，跟這份不一致的程式與範例（12-07 晚照這張改了，各條標「已改」或「未改」）
 
-- [`py/iface_lib.py`](../py/iface_lib.py) 的 `ENTRIES`／`entry()`：仍是 `.aos/.iface` → `.aos/.exec` → `.iface` → `.exec`，`.aos` 不是資料夾算寫錯。應為 `.iface` → `.exec`（§4.4 第 1 條）。
-- [`py/iface-check`](../py/iface-check)：只看檢查程式的退出碼、stdout／stderr 原樣露出；合時不印 `ok`、判不了的原因在 stderr。應照 §3 第 2 條讀檢查程式的 stdout、自己印 `ok`／`error: …`（§6 第 2、3 條）；規則 3 仍等一行 `0`（§4.3 第 1 條改成 `ok`）。
-- [`py/iface-ls`](../py/iface-ls)：`entry` 的「找過哪幾個名字」與 `WRONG`（`.aos` 不是資料夾）照 12-06 的四個位置。
-- [`py/aos-call`](../py/aos-call)：`entry()` 先找 `.aos/.exec`、`.aos` 不是資料夾退 126；只會自己執行，沒有 `.sock`、`.in`／`.out`、第 4 條往下找、「可讀檔＝印出內容」。應照呼叫格式第 2～5 條（原型 `experiments/agent-1207/aoscall` 已照做）。
-- [`py/agent`](../py/agent)、[`py/agent-client`](../py/agent-client)、`experiments/try-1205/fsm-agent`：`TAILS` 認 `.aos/.exec`；agent 替跑起來的夾擺的入口是 `P/.aos/.exec`。（整套是 12-06 的 agent 介面，12-07 agent 規範已改走呼叫。）
-- 入口還擺在 `.aos/.exec`／`.aos/.iface` 的範例：`py/alice/.aos/.exec`、`py/tests/iface-test-demo/agent-src/{ok,bad}/*/.aos/.exec`、`experiments/try-1205/bob/.aos/.exec`、`experiments/iface-dir-1206/`（`demo/prog/.aos/.exec`、`iface/kernel-demo/procs/.aos/.iface`、`iface/agent-src-demo/.aos/.iface`）、`experiments/iface-modules-1205/`（`agent-src-demo` 介面檔）、`experiments/quad-1206/`（`defs/*/.aos/.exec`、`iface/quad-src/.aos/.iface`、`iface/quad-running/.aos/.iface`；quad 使用者說「先不用派工改」）。以及照它們寫的測試：`py/tests/{iface-check,iface-ls,iface-test,run,tool}.sh`、`iface-dir-1206/run.sh`、`iface-modules-1205/run.sh`、`try-1205/tests/run.sh`、`quad-1206/run.sh`。
-- [`py/schema-check`](../py/schema-check)：回 2 的原因在 stderr（§11 第 3 條擬改成 stdout `error: …`）；合與不合不用改。
-- 12 塊介面檔與 `experiments/` 裡自己寫的規則 1 檢查腳本：合時若往 stdout 印了不是 `ok` 的東西，或往 stderr 印東西，照 §3 第 2 條會被讀成不合；要逐支看。
-- 頂層 [`proto9/spec/README.md`](README.md) 第 1 條與開頭那段（「`.aos` 必須是資料夾」「`.aos/.iface`、`.aos/.exec`」「0 是符合」）、[`proto9/py/README.md`](../py/README.md)、[`proto9/README.md`](../README.md) 裡講 `.aos/.exec` 的地方。
+- **已改**：[`py/iface_lib.py`](../py/iface_lib.py) 的 `ENTRIES`／`entry()`：仍是 `.aos/.iface` → `.aos/.exec` → `.iface` → `.exec`，`.aos` 不是資料夾算寫錯。應為 `.iface` → `.exec`（§4.4 第 1 條）。
+- **已改**（規則 5 的檢查器例外〔§4.5 第 2 條〕也做了）：[`py/iface-check`](../py/iface-check)：只看檢查程式的退出碼、stdout／stderr 原樣露出；合時不印 `ok`、判不了的原因在 stderr。應照 §3 第 2 條讀檢查程式的 stdout、自己印 `ok`／`error: …`（§6 第 2、3 條）；規則 3 仍等一行 `0`（§4.3 第 1 條改成 `ok`）。
+- **已改**：[`py/iface-ls`](../py/iface-ls)：`entry` 的「找過哪幾個名字」與 `WRONG`（`.aos` 不是資料夾）照 12-06 的四個位置。
+- **入口已改、其餘未改**（`.sock`、`.in`／`.out`、往下找、印內容沒搬：`aos-call` 要保住同一個 PID 給 `aos-kernel` 記名冊，見 [py/README](../py/README.md) 12-07 一節）：[`py/aos-call`](../py/aos-call)：`entry()` 先找 `.aos/.exec`、`.aos` 不是資料夾退 126；只會自己執行，沒有 `.sock`、`.in`／`.out`、第 4 條往下找、「可讀檔＝印出內容」。應照呼叫格式第 2～5 條（原型 `experiments/agent-1207/aoscall` 已照做）。
+- **已改**（只改入口，agent 介面本身照舊是 12-06 的）：[`py/agent`](../py/agent)、[`py/agent-client`](../py/agent-client)、`experiments/try-1205/fsm-agent`：`TAILS` 認 `.aos/.exec`；agent 替跑起來的夾擺的入口是 `P/.aos/.exec`。（整套是 12-06 的 agent 介面，12-07 agent 規範已改走呼叫。）
+- **已改，quad-1206 除外**（使用者說先不改）：入口還擺在 `.aos/.exec`／`.aos/.iface` 的範例：`py/alice/.aos/.exec`、`py/tests/iface-test-demo/agent-src/{ok,bad}/*/.aos/.exec`、`experiments/try-1205/bob/.aos/.exec`、`experiments/iface-dir-1206/`（`demo/prog/.aos/.exec`、`iface/kernel-demo/procs/.aos/.iface`、`iface/agent-src-demo/.aos/.iface`）、`experiments/iface-modules-1205/`（`agent-src-demo` 介面檔）、`experiments/quad-1206/`（`defs/*/.aos/.exec`、`iface/quad-src/.aos/.iface`、`iface/quad-running/.aos/.iface`；quad 使用者說「先不用派工改」）。以及照它們寫的測試：`py/tests/{iface-check,iface-ls,iface-test,run,tool}.sh`、`iface-dir-1206/run.sh`、`iface-modules-1205/run.sh`、`try-1205/tests/run.sh`、`quad-1206/run.sh`。
+- **已改**：[`py/schema-check`](../py/schema-check)：回 2 的原因在 stderr（§11 第 3 條擬改成 stdout `error: …`）；合與不合不用改。
+- **看過、未改**（12 塊介面檔背後是 schema-check，合時不印；`iface-dir-1206` 的 `demo/prog`、`demo/kernel-like` 印一行，當介面現在是不合，留著當代價的示範）：12 塊介面檔與 `experiments/` 裡自己寫的規則 1 檢查腳本：合時若往 stdout 印了不是 `ok` 的東西，或往 stderr 印東西，照 §3 第 2 條會被讀成不合；要逐支看。
+- **已改**：頂層 [`proto9/spec/README.md`](README.md) 第 1 條與開頭那段（「`.aos` 必須是資料夾」「`.aos/.iface`、`.aos/.exec`」「0 是符合」）、[`proto9/py/README.md`](../py/README.md)、[`proto9/README.md`](../README.md) 裡講 `.aos/.exec` 的地方。

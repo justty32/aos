@@ -12,11 +12,11 @@ desc() {  # desc FILE NAME [SCHEMA]: a good description
 }
 base() {  # base DIR: a tools folder that fits: a script tool, a folder tool, a link to a program
   local t=$1
-  mkdir -p "$t/fold/.aos"
+  mkdir -p "$t/fold"
   printf '#!/bin/sh\necho "$1"\n' > "$t/echo"
-  printf '#!/bin/sh\necho folder tool\n' > "$t/fold/.aos/.exec"
+  printf '#!/bin/sh\necho folder tool\n' > "$t/fold/.exec"
   ln -s /bin/true "$t/yes"
-  chmod +x "$t/echo" "$t/fold/.aos/.exec"
+  chmod +x "$t/echo" "$t/fold/.exec"
   desc "$t/echo.json" echo '{"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"], "additionalProperties": false}'
   desc "$t/fold.json" fold; desc "$t/yes.json" yes
 }
@@ -28,7 +28,7 @@ bad() {  # bad NAME WHY: a base copy to break; WHY = the line the check must pri
 # --- ok: must fit ---
 base ok/base
 mkdir ok/empty                                                 # no tools: fits
-base ok/bare-exec; rm -r ok/bare-exec/fold/.aos; printf '#!/bin/sh\necho bare\n' > ok/bare-exec/fold/.exec; chmod +x ok/bare-exec/fold/.exec
+base ok/dot-aos; mkdir ok/dot-aos/fold/.aos; : > ok/dot-aos/fold/.aos/notes   # a folder's .aos is an ordinary name (12-07)
 base ok/dots; : > ok/dots/.hidden; : > ok/dots/.notes.json       # dot names are not tools
 base ok/mcp-extras                                             # MCP's other keys are allowed
 printf '{"name": "echo", "title": "Echo", "description": "x", "inputSchema": {"type": "object"}, "annotations": {"readOnlyHint": true}}\n' > ok/mcp-extras/echo.json
@@ -41,8 +41,10 @@ bad orphan-json   "bad/orphan-json/gone.json: a description without its tool (go
 
 # --- bad: the tool itself ---
 bad not-x         "bad/not-x/echo: not executable";                    chmod -x bad/not-x/echo
-bad no-entry      "bad/no-entry/fold: a folder with no entry (.aos/.exec or .exec)"; rm bad/no-entry/fold/.aos/.exec
-bad entry-not-x   "bad/entry-not-x/fold: its entry .aos/.exec is not an executable file"; chmod -x bad/entry-not-x/fold/.aos/.exec
+bad no-entry      "bad/no-entry/fold: a folder with no entry (.exec)"; rm bad/no-entry/fold/.exec
+bad old-entry     "bad/old-entry/fold: a folder with no entry (.exec)"   # .aos/.exec is no entry since 12-07
+mkdir bad/old-entry/fold/.aos; mv bad/old-entry/fold/.exec bad/old-entry/fold/.aos/.exec
+bad entry-not-x   "bad/entry-not-x/fold: its entry .exec is not an executable file"; chmod -x bad/entry-not-x/fold/.exec
 bad broken-link   "bad/broken-link/gone: a broken link";               ln -s /nowhere-at-all bad/broken-link/gone; desc bad/broken-link/gone.json gone
 bad bad-name      "bad/bad-name/my-tool!: the name is not 1-64 of A-Z a-z 0-9 _ -"
 cp -a bad/bad-name/echo 'bad/bad-name/my-tool!'; desc 'bad/bad-name/my-tool!.json' 'my-tool!'

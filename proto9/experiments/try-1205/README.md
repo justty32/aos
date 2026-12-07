@@ -91,7 +91,7 @@ root kernel   ~/.aos/scratch/try-1205/root              py/aos-kernel（從殼�
 | agent 的腦 | `llm-ask`（`bob/llm` 連到它） | 106 | 守 `py/agent` 的 llm 約定（`llm - TOOLS`），換成去問 llm kernel；人設另抄一份到第一句 user 話前面（見「已知的洞」）；12-06 晚起給模型看的工具＝`py/tool-ls` 列的（合 tool 介面的），`parameters` 就是各工具 `NAME.json` 的 `inputSchema`，模型回的參數 JSON 原樣留著 |
 | 起收與看樹 | `try` | 149 | `ls` 對 fsm agent 改問 `ctl state` |
 
-`bob/` 裡：`fsm.json`（表）、`cells/`（think、tool、mark）、`llm -> ../llm-ask`、`prompts/0000-system`、`tools/upper`、`tools/now`（各帶 `upper.json`、`now.json`）、`.aos/decl`、`.aos/.exec -> ../../fsm-agent`。
+`bob/` 裡：`fsm.json`（表）、`cells/`（think、tool、mark）、`llm -> ../llm-ask`、`prompts/0000-system`、`tools/upper`、`tools/now`（各帶 `upper.json`、`now.json`）、`.aos/decl`、`.exec -> ../fsm-agent`（12-07 照 aos 呼叫格式 v0.0.8 第 2 條，從 `.aos/.exec` 搬出來）。
 
 ## fsm agent 是什麼
 
@@ -99,7 +99,7 @@ root kernel   ~/.aos/scratch/try-1205/root              py/aos-kernel（從殼�
 
 - **一支普通 proc**，記憶只有兩樣：現在在哪一格、整段對話。kernel 起它、kill 它、圈它，跟起一支 `sleep` 一樣。
 - **表**：原始碼夾的 `fsm.json`，格式照 proto8 aos-fsm（`start`、`states`、`exec`、`next`；`next` 字串只接 0，物件照碼查、`"*"` 接其他）。最小三格：`idle`（wait）→ `think` → `tool` → `think` → `idle`。起來時查一次，指到不存在的格就起不來、退 1。
-- **一格**：任何 `py/aos-call` 叫得動的東西（可執行檔，或帶 `.aos/.exec` 的資料夾），在跑起來那格（`P`）裡跑。stdin＝整段對話（JSON 陣列）；stdout 空＝對話不變，有東西＝整份新的對話（印的不是 JSON 陣列算 125）；結束碼選下一格；接不住的碼回 `start`。唯一的內建格是 `wait`：先把上一句答案交給在等的 `ask`（成不成功＝進 `wait` 的前一步退的是不是 0），再睡到有人說話。
+- **一格**：任何 `py/aos-call` 叫得動的東西（可執行檔，或帶 `.exec` 的資料夾），在跑起來那格（`P`）裡跑。stdin＝整段對話（JSON 陣列）；stdout 空＝對話不變，有東西＝整份新的對話（印的不是 JSON 陣列算 125）；結束碼選下一格；接不住的碼回 `start`。唯一的內建格是 `wait`：先把上一句答案交給在等的 `ask`（成不成功＝進 `wait` 的前一步退的是不是 0），再睡到有人說話。
 - **不寫檔**：跑起來之後主程式一個檔都不寫；`state` 起來時寫一次（`aos_name`、`aos_pid`），在哪一格用 `ctl state` 問（定・使用者 12-05「甲」）。閒著睡在 socket 上，不輪詢。
 - **長**：加能力＝原始碼夾多放一支格、表多一列，或 `tools/` 多放一樣；主程式不動。
 
@@ -119,7 +119,7 @@ root kernel   ~/.aos/scratch/try-1205/root              py/aos-kernel（從殼�
 | 工具 `tools/*` | 原始碼夾的成員，各是能 call 的東西加旁邊一份 `NAME.json` | **tool 介面** `proto9/iface/tool`、整夾 `proto9/iface/tools`（12-06 晚，[spec/tool.md](../../spec/tool.md)）；agent-src-demo 只要求 `tools` 是夾 | `llm-ask` 經 `tool-ls` 給模型看合的；`cells/tool` 跑 `tool-call ./tools 名 '{JSON}'`：先驗再 `aos-call`，參數是 argv 一個 JSON 字串【擬】 |
 | 表裡的格 `cells/*` | 能 call 的東西 | 沒有模組管（格的約定是內容，量不到） | `aos-call <exec>`，對話 stdin 進 stdout 出 |
 | 表 `fsm.json` | 跑起來那格的檔 | 試玩組的 `iface/fsm-agent`（合；規劃說之後升成 DLC） | 起來時讀一次 |
-| 被 kernel 起 | `K/exec bob/` → `aos-call` → `.aos/.exec` | kernel-release、kernel-ns（兩個 kernel 都合） | kernel 叫它 |
+| 被 kernel 起 | `K/exec bob/` → `aos-call` → `.exec` | kernel-release、kernel-ns（兩個 kernel 都合） | kernel 叫它 |
 | 被 kill／obey | kernel 殺整個 cgroup | [obey 條文](../../spec/obey.md) | bob 這邊 0 行；SIGTERM 退 143 |
 | `say`、`ask`、`prompts`、`ctl`、`state`、`.aos/decl` | 跑起來那格的成員 | agent-release、DLC proc-state、DLC agent-decl（都合） | `py/agent-client` 原樣，走 `P/.agent.sock` |
 
@@ -159,7 +159,7 @@ root kernel   ~/.aos/scratch/try-1205/root              py/aos-kernel（從殼�
 
 ## 測試
 
-`tests/run.sh > tests/out.txt 2>&1`：fake 全自動，**84 項照預期**（12-06 晚，線 tool-iface-1206：多了沒有描述的工具被擋、參數不合 schema 被擋、llm-ask 每次都送出 bob 的兩支工具三項；之前 81 項），約 25 秒；`tests/run.sh --real` 多一節真模型（兩個問題、最多 5 次請求），**87 項照預期**。fake 連跑三次都 81 項全過。`tests/out.txt` 現在是 12-05 晚改成可執行介面檔後的 fake 那次（81 項，答案跟改之前一樣）；之前那份是 `--real`，這次沒打真模型。暫存在 `~/.aos/scratch/try-1205/test-*`，跑完刪掉；開頭 unset 所有 `AOS_*`。`proto9/py/tests/run.sh` 106 項（12-06 下午）。12-06 下午在 `git archive` 抄出的乾淨複本上重跑：fake 81 項照預期（線 try-page-1206）。
+`tests/run.sh > tests/out.txt 2>&1`：fake 全自動，**84 項照預期**（12-06 晚，線 tool-iface-1206：多了沒有描述的工具被擋、參數不合 schema 被擋、llm-ask 每次都送出 bob 的兩支工具三項；之前 81 項），約 25 秒；`tests/run.sh --real` 多一節真模型（兩個問題、最多 5 次請求），**87 項照預期**。fake 連跑三次都 81 項全過。`tests/out.txt` 現在是 12-05 晚改成可執行介面檔後的 fake 那次（81 項，答案跟改之前一樣）；之前那份是 `--real`，這次沒打真模型。暫存在 `~/.aos/scratch/try-1205/test-*`，跑完刪掉；開頭 unset 所有 `AOS_*`。`proto9/py/tests/run.sh` 106 項（12-06 下午）。12-06 下午在 `git archive` 抄出的乾淨複本上重跑：fake 81 項照預期（線 try-page-1206）。12-07 入口照 aos 呼叫格式改成 `bob/.exec`（`fsm-agent` 替跑起來的夾擺 `P/.exec -> ask`）後，在公司 WSL 重跑 fake：84 項照預期，`tests/out.txt` 是這次。
 
 測了：
 - **起與量**：整套與兩層名冊、15 項執行介面檔（含 DLC 5 項）、llm kernel 的 `state`／`ctl`。

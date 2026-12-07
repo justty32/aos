@@ -63,26 +63,22 @@ check "K/procs/alice/ask 'use nope {}'   (no such tool: 127)" 0 "$K/procs/alice/
 check "aos-call K/procs/alice hi   (calling a running agent = ask)" 0 ./aos-call "$K/procs/alice" hi
 check "K/procs/alice/ask 'LLMFAIL x'   (the model fails: no answer)" 1 "$K/procs/alice/ask" "LLMFAIL x"
 check "K/procs_ctl frob" 2 "$K/procs_ctl" frob
-echo "## aos-call on a folder runs only its .aos/.exec, which must be an executable file (else 126)"
-mkdir -p "$W/F/.aos"; printf '#!/bin/sh\necho "entry: $(basename "$(dirname "$(dirname "$0")")") $*"\n' > "$W/F/.aos/.exec"; chmod 755 "$W/F/.aos/.exec"
-check "aos-call F a b   (F/.aos/.exec, argv[0] names the folder)" 0 ./aos-call "$W/F" a b
-mkdir -p "$W/Fnone"
-check "aos-call Fnone   (no .aos/.exec)" 126 ./aos-call "$W/Fnone"
-cp -a "$W/F" "$W/Fnox"; chmod 644 "$W/Fnox/.aos/.exec"
-check "aos-call Fnox   (.aos/.exec not executable)" 126 ./aos-call "$W/Fnox"
-mkdir -p "$W/Fdir/.aos/.exec/.aos"; cp -a "$W/F/.aos/.exec" "$W/Fdir/.aos/.exec/.aos/.exec"
-check "aos-call Fdir   (.aos/.exec is a folder: not looked into)" 126 ./aos-call "$W/Fdir"
-mkdir -p "$W/Ffile"; : > "$W/Ffile/.aos"
-check "aos-call Ffile   (.aos is a file: it must be a folder)" 126 ./aos-call "$W/Ffile"
-echo "## ...else its .exec (user 2026-12-06: \"A/.exec也認吧，但就只有A/.exec。\"): .aos/.exec first; the one found must be executable"
+echo "## aos-call on a folder runs only its .exec (call format v0.0.8 rule 2), which must be an executable file (else 126)"
 mkdir -p "$W/Fb"; printf '#!/bin/sh\necho "bare entry: $(basename "$(dirname "$0")") $*"\n' > "$W/Fb/.exec"; chmod 755 "$W/Fb/.exec"
-check "aos-call Fb a b   (only Fb/.exec)" 0 ./aos-call "$W/Fb" a b
-cp -a "$W/F" "$W/Fboth"; cp -a "$W/Fb/.exec" "$W/Fboth/.exec"
-check "aos-call Fboth a   (both there: .aos/.exec runs)" 0 ./aos-call "$W/Fboth" a
+check "aos-call Fb a b   (Fb/.exec, argv[0] names the folder)" 0 ./aos-call "$W/Fb" a b
+mkdir -p "$W/Fnone"
+check "aos-call Fnone   (no .exec)" 126 ./aos-call "$W/Fnone"
 cp -a "$W/Fb" "$W/Fbnox"; chmod 644 "$W/Fbnox/.exec"
 check "aos-call Fbnox   (.exec not executable)" 126 ./aos-call "$W/Fbnox"
-cp -a "$W/Fb" "$W/Fbx"; mkdir -p "$W/Fbx/.aos"; : > "$W/Fbx/.aos/.exec"
-check "aos-call Fbx   (.aos/.exec there, not executable: .exec not tried)" 126 ./aos-call "$W/Fbx"
+mkdir -p "$W/Fdir/.exec"; cp -a "$W/Fb/.exec" "$W/Fdir/.exec/.exec"
+check "aos-call Fdir   (.exec is a folder: not looked into)" 126 ./aos-call "$W/Fdir"
+echo "## 12-07: no .aos/ level -- .aos/.exec is no entry, a file .aos is just a name"
+mkdir -p "$W/F/.aos"; cp -a "$W/Fb/.exec" "$W/F/.aos/.exec"
+check "aos-call F   (only F/.aos/.exec: no entry)" 126 ./aos-call "$W/F"
+cp -a "$W/F" "$W/Fboth"; cp -a "$W/Fb/.exec" "$W/Fboth/.exec"
+check "aos-call Fboth a   (both there: .exec runs)" 0 ./aos-call "$W/Fboth" a
+cp -a "$W/Fb" "$W/Ffile"; : > "$W/Ffile/.aos"
+check "aos-call Ffile a   (.aos is a file: just a name)" 0 ./aos-call "$W/Ffile" a
 mkdir -p "$W/Fi"; cp -a "$W/Fb/.exec" "$W/Fi/.iface"
 check "aos-call Fi   (only .iface: not an entry when called)" 126 ./aos-call "$W/Fi"
 

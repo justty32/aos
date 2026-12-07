@@ -22,17 +22,19 @@ $ iface/tool
   usage: tool T      (T = a tool: TOOLS/NAME)
   T fits when:
     1. its name (the last part of T) is 1-64 of A-Z a-z 0-9 _ -   (what model APIs take as a tool name)
-    2. aos-call can run it: an executable plain file (or a link to one), or a folder whose entry (.aos/.exec, else
-       .exec; .aos a folder) is an executable plain file
+    2. aos-call can run it: an executable plain file (or a link to one), or a folder whose entry .exec is an
+       executable plain file
     3. T.json is there: a plain file, at most 64 KiB, UTF-8, one JSON object, with
          "name": the name of T;  "description": a non-empty string, at most 1024 characters;
          "inputSchema": a JSON Schema (2020-12) with "type": "object" (the arguments are one JSON object).
        Other keys are allowed (MCP has title, outputSchema, annotations).
-  T is never run and never opened but T.json. Exit 0 = fits; 1 = does not (stdout: one "path: reason" a line);
-  2 = bad usage, or cannot tell (the builtin JSON Schema checker met a keyword it does not know: install jsonschema).
+  T is never run and never opened but T.json. Exit 0 = fits (prints nothing); 1 = does not (stdout: one "path: reason"
+  a line); 2 = bad usage, or cannot tell (the builtin JSON Schema checker met a keyword it does not know: install
+  jsonschema; stdout line 1 "error: ...").
   JSON Schema checks use the jsonschema package when python sees it, else a small builtin subset.
   -> 2
 $ ./iface-check iface/tool tools/upper
+  ok
   -> 0
 $ iface/tool dep
   -> 0
@@ -44,8 +46,8 @@ $ iface/tools tools
   tools/nodesc.json: missing
   -> 1
 $ ./iface-test iface/tools iface/tools-cases
-  PASS  ok/bare-exec: fits
   PASS  ok/base: fits
+  PASS  ok/dot-aos: fits
   PASS  ok/dots: fits
   PASS  ok/empty: fits
   PASS  ok/mcp-extras: fits
@@ -65,6 +67,7 @@ $ ./iface-test iface/tools iface/tools-cases
   PASS  bad/not-json: does not fit, reason found
   PASS  bad/not-utf8: does not fit, reason found
   PASS  bad/not-x: does not fit, reason found
+  PASS  bad/old-entry: does not fit, reason found
   PASS  bad/orphan-json: does not fit, reason found
   PASS  bad/schema-min: does not fit, reason found
   PASS  bad/schema-required: does not fit, reason found
@@ -72,7 +75,7 @@ $ ./iface-test iface/tools iface/tools-cases
   PASS  bad/schema-type: does not fit, reason found
   PASS  bad/too-big: does not fit, reason found
   PASS  bad/tools-file: does not fit, reason found
-  iface-test: all as wanted: 28 cases (6 ok, 22 bad): 28 pass, 0 fail, 0 cannot tell
+  iface-test: all as wanted: 29 cases (6 ok, 23 bad): 29 pass, 0 fail, 0 cannot tell
   -> 0
 
 # 3. tool-ls: what the model is shown
@@ -82,8 +85,8 @@ $ sh -c ./tool-ls 'good' | python3 -c 'import json,sys; print([d["name"] for d i
 $ sh -c ./tool-ls 'tools' 2>'ls.err' | python3 -c 'import json,sys; print([d["name"] for d in json.load(sys.stdin)])'; e=$?; cat 'ls.err'; exit 1
   ['echo', 'fold', 'mark', 'slow', 'upper']
   tool-ls: warning: left out tools/nodesc: it does not fit the tool interface iface/tool
-    tools/nodesc.json: missing
     tools/nodesc: does not fit iface/tool (exit 1)
+    tools/nodesc.json: missing
   -> 1
   ok: tool-ls tools exits 1 (some left out) and still prints the rest
 $ ./tool-ls good/../good/
@@ -157,7 +160,7 @@ $ ./tool-ls
     NAME.json next to NAME       NAME's description; not a tool itself
     NAME.json with no NAME       left out (a description without its tool)
     anything else                a tool: measured with  iface-check A TOOLS/NAME ; does not fit (1) or cannot tell
-                                 (2, iface-check says why on stderr): left out
+                                 (2, iface-check says "error: ..." on stdout): left out
   Every tool left out: one stderr line "tool-ls: warning: left out ..." (iface-check's reason lines follow it).
   A: default the tool interface of aos (proto9/iface/tool, next to this folder); any interface iface-check takes.
   Exit 0 = every member counts; 1 = some left out (the list is still printed, the rest are fine);
@@ -169,14 +172,14 @@ $ ./tool-ls empty
   -> 1
 $ ./tool-ls --iface=never good
   tool-ls: warning: left out good/echo: it does not fit the tool interface never
-    good/echo: always no
     good/echo: does not fit never (exit 1)
+    good/echo: always no
   tool-ls: warning: left out good/slow: it does not fit the tool interface never
-    good/slow: always no
     good/slow: does not fit never (exit 1)
+    good/slow: always no
   tool-ls: warning: left out good/upper: it does not fit the tool interface never
-    good/upper: always no
     good/upper: does not fit never (exit 1)
+    good/upper: always no
   []
   -> 1
 
@@ -274,20 +277,22 @@ $ iface/tool
   usage: tool T      (T = a tool: TOOLS/NAME)
   T fits when:
     1. its name (the last part of T) is 1-64 of A-Z a-z 0-9 _ -   (what model APIs take as a tool name)
-    2. aos-call can run it: an executable plain file (or a link to one), or a folder whose entry (.aos/.exec, else
-       .exec; .aos a folder) is an executable plain file
+    2. aos-call can run it: an executable plain file (or a link to one), or a folder whose entry .exec is an
+       executable plain file
     3. T.json is there: a plain file, at most 64 KiB, UTF-8, one JSON object, with
          "name": the name of T;  "description": a non-empty string, at most 1024 characters;
          "inputSchema": a JSON Schema (2020-12) with "type": "object" (the arguments are one JSON object).
        Other keys are allowed (MCP has title, outputSchema, annotations).
-  T is never run and never opened but T.json. Exit 0 = fits; 1 = does not (stdout: one "path: reason" a line);
-  2 = bad usage, or cannot tell (the builtin JSON Schema checker met a keyword it does not know: install jsonschema).
+  T is never run and never opened but T.json. Exit 0 = fits (prints nothing); 1 = does not (stdout: one "path: reason"
+  a line); 2 = bad usage, or cannot tell (the builtin JSON Schema checker met a keyword it does not know: install
+  jsonschema; stdout line 1 "error: ...").
   JSON Schema checks use the jsonschema package when python sees it, else a small builtin subset.
   -> 2
 $ ./iface-check iface/tool tools/upper
+  ok
   -> 0
 $ iface/tool dep
-  tool: error: CannotTell dep: the builtin checker does not know the keyword 'dependentRequired' (at /); install the jsonschema package
+  error: tool: CannotTell dep: the builtin checker does not know the keyword 'dependentRequired' (at /); install the jsonschema package
   -> 2
 
 # 2. the tools interface and its fixture: iface/tools T; iface-test iface/tools iface/tools-cases
@@ -297,8 +302,8 @@ $ iface/tools tools
   tools/nodesc.json: missing
   -> 1
 $ ./iface-test iface/tools iface/tools-cases
-  PASS  ok/bare-exec: fits
   PASS  ok/base: fits
+  PASS  ok/dot-aos: fits
   PASS  ok/dots: fits
   PASS  ok/empty: fits
   PASS  ok/mcp-extras: fits
@@ -318,6 +323,7 @@ $ ./iface-test iface/tools iface/tools-cases
   PASS  bad/not-json: does not fit, reason found
   PASS  bad/not-utf8: does not fit, reason found
   PASS  bad/not-x: does not fit, reason found
+  PASS  bad/old-entry: does not fit, reason found
   PASS  bad/orphan-json: does not fit, reason found
   PASS  bad/schema-min: does not fit, reason found
   PASS  bad/schema-required: does not fit, reason found
@@ -325,7 +331,7 @@ $ ./iface-test iface/tools iface/tools-cases
   PASS  bad/schema-type: does not fit, reason found
   PASS  bad/too-big: does not fit, reason found
   PASS  bad/tools-file: does not fit, reason found
-  iface-test: all as wanted: 28 cases (6 ok, 22 bad): 28 pass, 0 fail, 0 cannot tell
+  iface-test: all as wanted: 29 cases (6 ok, 23 bad): 29 pass, 0 fail, 0 cannot tell
   -> 0
 
 # 3. tool-ls: what the model is shown
@@ -335,8 +341,8 @@ $ sh -c ./tool-ls 'good' | python3 -c 'import json,sys; print([d["name"] for d i
 $ sh -c ./tool-ls 'tools' 2>'ls.err' | python3 -c 'import json,sys; print([d["name"] for d in json.load(sys.stdin)])'; e=$?; cat 'ls.err'; exit 1
   ['echo', 'fold', 'mark', 'slow', 'upper']
   tool-ls: warning: left out tools/nodesc: it does not fit the tool interface iface/tool
-    tools/nodesc.json: missing
     tools/nodesc: does not fit iface/tool (exit 1)
+    tools/nodesc.json: missing
   -> 1
   ok: tool-ls tools exits 1 (some left out) and still prints the rest
 $ ./tool-ls good/../good/
@@ -410,7 +416,7 @@ $ ./tool-ls
     NAME.json next to NAME       NAME's description; not a tool itself
     NAME.json with no NAME       left out (a description without its tool)
     anything else                a tool: measured with  iface-check A TOOLS/NAME ; does not fit (1) or cannot tell
-                                 (2, iface-check says why on stderr): left out
+                                 (2, iface-check says "error: ..." on stdout): left out
   Every tool left out: one stderr line "tool-ls: warning: left out ..." (iface-check's reason lines follow it).
   A: default the tool interface of aos (proto9/iface/tool, next to this folder); any interface iface-check takes.
   Exit 0 = every member counts; 1 = some left out (the list is still printed, the rest are fine);
@@ -422,14 +428,14 @@ $ ./tool-ls empty
   -> 1
 $ ./tool-ls --iface=never good
   tool-ls: warning: left out good/echo: it does not fit the tool interface never
-    good/echo: always no
     good/echo: does not fit never (exit 1)
+    good/echo: always no
   tool-ls: warning: left out good/slow: it does not fit the tool interface never
-    good/slow: always no
     good/slow: does not fit never (exit 1)
+    good/slow: always no
   tool-ls: warning: left out good/upper: it does not fit the tool interface never
-    good/upper: always no
     good/upper: does not fit never (exit 1)
+    good/upper: always no
   []
   -> 1
 

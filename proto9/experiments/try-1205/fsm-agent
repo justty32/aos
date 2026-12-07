@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # fsm-agent: a plain proc that walks the table S/fsm.json; a cell is anything aos-call can run (conversation in on stdin, out on stdout, exit code picks the next state); nothing is written to disk while it runs.
-"""usage: K/exec S   (S = an agent source folder: .aos/.exec -> this, fsm.json, llm, prompts/, tools/, cells/)
+"""usage: K/exec S   (S = an agent source folder: .exec -> this, fsm.json, llm, prompts/, tools/, cells/)
 fsm.json: {"start": NAME, "states": {NAME: {"exec": CELL, "next": NAME | {"CODE": NAME, "*": NAME}}}}   (the proto8 aos-fsm shape)
   CELL "wait": the one cell I do myself. Hand the last message to whoever asked (ok = the step before exited 0),
        then sleep until someone speaks. Always goes to next "0".
@@ -8,17 +8,17 @@ fsm.json: {"start": NAME, "states": {NAME: {"exec": CELL, "next": NAME | {"CODE"
        stdout = empty (conversation unchanged) or the whole new conversation. Its exit code picks next
        (a string next takes 0 only); a code next does not take: back to start. Not a JSON list on stdout: code 125.
   What was said meanwhile joins the conversation before each cell. The only memory: the state I am in + the conversation.
-P (= $AOS_SELF, the slot the kernel opened) gets links to everything in S except prompts and .aos (of .aos: decl); say, ask, prompts,
-ctl (-> py/agent-client, over P/.agent.sock); .aos/.exec (-> ../ask); state, written once: aos_name, aos_pid
+P (= $AOS_SELF, the slot the kernel opened) gets links to everything in S except prompts, .exec and .aos (of .aos: decl); say, ask, prompts,
+ctl (-> py/agent-client, over P/.agent.sock); .exec (-> ask); state, written once: aos_name, aos_pid
 (which state I am in: ctl state; user 12-05 chose a). PATH gets py/ first, so cells and tools say just `aos-call`.
 ctl words: state (prints stage and queue), stop (finish the cell in hand, exit 0). SIGTERM: 143. Log: stderr.
 """
 import json, os, queue, signal, socket, subprocess, sys, threading, time
 
 PY = os.path.normpath(os.path.dirname(os.path.realpath(__file__)) + "/../../py")   # aos-call, agent-client
-TAIL, PID = "/.aos/.exec", os.getpid()                # the entry I make in my running folder: P + TAIL
-TAILS = (TAIL, "/.exec")                               # where aos-call may have found mine, in its order (user 2026-12-06)
-# entry order: .aosm, then .aos (a folder), then the fixed layout; .aosm is reserved, not read yet
+TAIL, PID = "/.exec", os.getpid()                      # the entry I make in my running folder: P + TAIL
+TAILS = (TAIL,)                                        # where aos-call found mine (call format v0.0.8 rule 2: only N/.exec)
+# entry order: .aosm, then the fixed layout; .aosm is reserved, not read yet
 CTL = {"state": "print the state I am in and how many sentences wait", "stop": "finish the cell in hand, then end (exit 0)"}
 inbox, held = queue.Queue(), []                         # what was said: (text, asker's conn or None); ctl stop callers
 prompts, batch, stage, stopping, child = [], [], "-", False, None
@@ -150,10 +150,9 @@ def main():
             with open(f"{pd}/{n}") as f:
                 prompts.append({"role": n.split("-", 1)[1], "text": f.read().strip()})
     os.makedirs(f"{P}/.aos", exist_ok=True)
-    for m in [n for n in os.listdir(S) if n not in ("prompts", ".aos")] + [".aos/decl"]:
+    for m in [n for n in os.listdir(S) if n not in ("prompts", ".exec", ".aos")] + [".aos/decl"]:
         if os.path.lexists(f"{S}/{m}"):
             link(f"{S}/{m}", f"{P}/{m}")
-    os.makedirs(os.path.dirname(P + TAIL), exist_ok=True)
     link(os.path.relpath(f"{P}/ask", os.path.dirname(P + TAIL)), P + TAIL)
     os.environ["PATH"] = PY + os.pathsep + os.environ.get("PATH", "")   # cells and tools say just `aos-call`
     os.chdir(P)                                         # my cells and tools run here; relative bind: socket paths stop at 107 bytes

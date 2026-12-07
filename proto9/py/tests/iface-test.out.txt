@@ -9,16 +9,18 @@ $ iface-test tests/iface-test-demo/note tests/iface-test-demo/cases
   -> 0
 $ iface-test --show tests/iface-test-demo/note tests/iface-test-demo/cases
   PASS  ok/extra: fits
+          ok
   PASS  ok/full: fits
+          ok
   PASS  bad/empty-title: does not fit, reason found
-          bad/empty-title/title: empty
           bad/empty-title: does not fit tests/iface-test-demo/note (exit 1)
+          bad/empty-title/title: empty
   PASS  bad/file: does not fit, reason found
-          bad/file: not a folder
           bad/file: does not fit tests/iface-test-demo/note (exit 1)
+          bad/file: not a folder
   PASS  bad/no-title: does not fit, reason found
-          bad/no-title/title: missing
           bad/no-title: does not fit tests/iface-test-demo/note (exit 1)
+          bad/no-title/title: missing
   iface-test: all as wanted: 5 cases (2 ok, 3 bad): 5 pass, 0 fail, 0 cannot tell
   -> 0
 $ iface-test tests/iface-test-demo/note tests/iface-test-demo/make-cases
@@ -41,8 +43,8 @@ $ iface-test tests/iface-test-demo/note nowhy
 $ iface-test tests/iface-test-demo/note okfail
   PASS  ok/extra: fits
   FAIL  ok/full: does not fit, want fits
-          ok/full/title: missing
           ok/full: does not fit tests/iface-test-demo/note (exit 1)
+          ok/full/title: missing
   PASS  bad/empty-title: does not fit, reason found
   PASS  bad/file: does not fit, reason found
   PASS  bad/no-title: does not fit, reason found
@@ -54,6 +56,7 @@ $ iface-test tests/iface-test-demo/note badfit
   PASS  bad/empty-title: does not fit, reason found
   PASS  bad/file: does not fit, reason found
   FAIL  bad/fine: fits, want does not fit
+          ok
   PASS  bad/no-title: does not fit, reason found
   iface-test: warning: bad cases without a why/ file: fine
   iface-test: NOT as wanted: 6 cases (2 ok, 4 bad): 5 pass, 1 fail, 0 cannot tell
@@ -64,16 +67,16 @@ $ iface-test tests/iface-test-demo/note why
   PASS  bad/empty-title: does not fit, reason found
   PASS  bad/file: does not fit, reason found
   FAIL  bad/no-title: does not fit, but the reason is not there: 'bad/no-title/body: missing'
-          bad/no-title/title: missing
           bad/no-title: does not fit tests/iface-test-demo/note (exit 1)
+          bad/no-title/title: missing
   iface-test: NOT as wanted: 5 cases (2 ok, 3 bad): 4 pass, 1 fail, 0 cannot tell
   -> 1
 $ iface-test tests/iface-test-demo/note why2
   PASS  ok/extra: fits
   PASS  ok/full: fits
   FAIL  bad/empty-title: does not fit, but the reason is not there: 'second line not printed'
-          bad/empty-title/title: empty
           bad/empty-title: does not fit tests/iface-test-demo/note (exit 1)
+          bad/empty-title/title: empty
   PASS  bad/file: does not fit, reason found
   PASS  bad/no-title: does not fit, reason found
   iface-test: NOT as wanted: 5 cases (2 ok, 3 bad): 4 pass, 1 fail, 0 cannot tell
@@ -84,61 +87,64 @@ $ iface-test tests/iface-test-demo/note-typo-sh tests/iface-test-demo/cases
   PASS  ok/extra: fits
   PASS  ok/full: fits
   FAIL  bad/empty-title: fits, want does not fit
-          tests/iface-test-demo/note-typo-sh: line 3: [: missing `]'
+          ok
+          tests/iface-test-demo/note-typo-sh: 3: [: missing ]
   FAIL  bad/file: fits, want does not fit
-          tests/iface-test-demo/note-typo-sh: line 3: [: missing `]'
+          ok
+          tests/iface-test-demo/note-typo-sh: 3: [: missing ]
   FAIL  bad/no-title: fits, want does not fit
-          tests/iface-test-demo/note-typo-sh: line 3: [: missing `]'
+          ok
+          tests/iface-test-demo/note-typo-sh: 3: [: missing ]
   iface-test: warning: every bad case fits: A may be broken (does it accept everything?)
   iface-test: NOT as wanted: 5 cases (2 ok, 3 bad): 2 pass, 3 fail, 0 cannot tell
   -> 1
 $ iface-test tests/iface-test-demo/note-typo-py tests/iface-test-demo/cases
   FAIL  ok/extra: does not fit, want fits
-          Traceback (most recent call last):
-            File "tests/iface-test-demo/note-typo-py", line 5, in <module>
-              if not os.path.isdri(t): print("%s: not a folder" % t); sys.exit(1)
-          AttributeError: module 'posixpath' has no attribute 'isdri'. Did you mean: 'isdir'?
           ok/extra: does not fit tests/iface-test-demo/note-typo-py (exit 1)
+          Traceback (most recent call last):
+            File "tests/iface-test-demo/note-typo-py", line 5, in <module>
+              if not os.path.isdri(t): print("%s: not a folder" % t); sys.exit(1)
+          AttributeError: module 'posixpath' has no attribute 'isdri'. Did you mean: 'isdir'?
   FAIL  ok/full: does not fit, want fits
-          Traceback (most recent call last):
-            File "tests/iface-test-demo/note-typo-py", line 5, in <module>
-              if not os.path.isdri(t): print("%s: not a folder" % t); sys.exit(1)
-          AttributeError: module 'posixpath' has no attribute 'isdri'. Did you mean: 'isdir'?
           ok/full: does not fit tests/iface-test-demo/note-typo-py (exit 1)
+          Traceback (most recent call last):
+            File "tests/iface-test-demo/note-typo-py", line 5, in <module>
+              if not os.path.isdri(t): print("%s: not a folder" % t); sys.exit(1)
+          AttributeError: module 'posixpath' has no attribute 'isdri'. Did you mean: 'isdir'?
   FAIL  bad/empty-title: does not fit, but the reason is not there: 'bad/empty-title/title: empty'
-          Traceback (most recent call last):
-            File "tests/iface-test-demo/note-typo-py", line 5, in <module>
-              if not os.path.isdri(t): print("%s: not a folder" % t); sys.exit(1)
-          AttributeError: module 'posixpath' has no attribute 'isdri'. Did you mean: 'isdir'?
           bad/empty-title: does not fit tests/iface-test-demo/note-typo-py (exit 1)
+          Traceback (most recent call last):
+            File "tests/iface-test-demo/note-typo-py", line 5, in <module>
+              if not os.path.isdri(t): print("%s: not a folder" % t); sys.exit(1)
+          AttributeError: module 'posixpath' has no attribute 'isdri'. Did you mean: 'isdir'?
   FAIL  bad/file: does not fit, but the reason is not there: 'bad/file: not a folder'
-          Traceback (most recent call last):
-            File "tests/iface-test-demo/note-typo-py", line 5, in <module>
-              if not os.path.isdri(t): print("%s: not a folder" % t); sys.exit(1)
-          AttributeError: module 'posixpath' has no attribute 'isdri'. Did you mean: 'isdir'?
           bad/file: does not fit tests/iface-test-demo/note-typo-py (exit 1)
-  FAIL  bad/no-title: does not fit, but the reason is not there: 'bad/no-title/title: missing'
           Traceback (most recent call last):
             File "tests/iface-test-demo/note-typo-py", line 5, in <module>
               if not os.path.isdri(t): print("%s: not a folder" % t); sys.exit(1)
           AttributeError: module 'posixpath' has no attribute 'isdri'. Did you mean: 'isdir'?
+  FAIL  bad/no-title: does not fit, but the reason is not there: 'bad/no-title/title: missing'
           bad/no-title: does not fit tests/iface-test-demo/note-typo-py (exit 1)
+          Traceback (most recent call last):
+            File "tests/iface-test-demo/note-typo-py", line 5, in <module>
+              if not os.path.isdri(t): print("%s: not a folder" % t); sys.exit(1)
+          AttributeError: module 'posixpath' has no attribute 'isdri'. Did you mean: 'isdir'?
   iface-test: warning: no ok case fits: A may be broken (does it reject everything, or can it not run?)
   iface-test: NOT as wanted: 5 cases (2 ok, 3 bad): 0 pass, 5 fail, 0 cannot tell
   -> 1
 $ iface-test tests/iface-test-demo/note-typo-py nowhy
   FAIL  ok/extra: does not fit, want fits
-          Traceback (most recent call last):
-            File "tests/iface-test-demo/note-typo-py", line 5, in <module>
-              if not os.path.isdri(t): print("%s: not a folder" % t); sys.exit(1)
-          AttributeError: module 'posixpath' has no attribute 'isdri'. Did you mean: 'isdir'?
           ok/extra: does not fit tests/iface-test-demo/note-typo-py (exit 1)
-  FAIL  ok/full: does not fit, want fits
           Traceback (most recent call last):
             File "tests/iface-test-demo/note-typo-py", line 5, in <module>
               if not os.path.isdri(t): print("%s: not a folder" % t); sys.exit(1)
           AttributeError: module 'posixpath' has no attribute 'isdri'. Did you mean: 'isdir'?
+  FAIL  ok/full: does not fit, want fits
           ok/full: does not fit tests/iface-test-demo/note-typo-py (exit 1)
+          Traceback (most recent call last):
+            File "tests/iface-test-demo/note-typo-py", line 5, in <module>
+              if not os.path.isdri(t): print("%s: not a folder" % t); sys.exit(1)
+          AttributeError: module 'posixpath' has no attribute 'isdri'. Did you mean: 'isdir'?
   PASS  bad/empty-title: does not fit (no why/ file, reason not checked)
   PASS  bad/file: does not fit (no why/ file, reason not checked)
   PASS  bad/no-title: does not fit (no why/ file, reason not checked)
@@ -148,34 +154,34 @@ $ iface-test tests/iface-test-demo/note-typo-py nowhy
   -> 1
 $ iface-test tests/iface-test-demo/note-no-tool tests/iface-test-demo/cases
   ERROR ok/extra: cannot tell: a checker gave no answer (exit 127)
-          env: 'aos-no-such-checker': No such file or directory
           ok/extra: does not fit tests/iface-test-demo/note-no-tool (exit 127)
+          /usr/bin/env: 'aos-no-such-checker': No such file or directory
   ERROR ok/full: cannot tell: a checker gave no answer (exit 127)
-          env: 'aos-no-such-checker': No such file or directory
           ok/full: does not fit tests/iface-test-demo/note-no-tool (exit 127)
+          /usr/bin/env: 'aos-no-such-checker': No such file or directory
   ERROR bad/empty-title: cannot tell: a checker gave no answer (exit 127)
-          env: 'aos-no-such-checker': No such file or directory
           bad/empty-title: does not fit tests/iface-test-demo/note-no-tool (exit 127)
+          /usr/bin/env: 'aos-no-such-checker': No such file or directory
   ERROR bad/file: cannot tell: a checker gave no answer (exit 127)
-          env: 'aos-no-such-checker': No such file or directory
           bad/file: does not fit tests/iface-test-demo/note-no-tool (exit 127)
+          /usr/bin/env: 'aos-no-such-checker': No such file or directory
   ERROR bad/no-title: cannot tell: a checker gave no answer (exit 127)
-          env: 'aos-no-such-checker': No such file or directory
           bad/no-title: does not fit tests/iface-test-demo/note-no-tool (exit 127)
+          /usr/bin/env: 'aos-no-such-checker': No such file or directory
   iface-test: warning: no ok case fits: A may be broken (does it reject everything, or can it not run?)
   iface-test: NOT as wanted: 5 cases (2 ok, 3 bad): 0 pass, 0 fail, 5 cannot tell
   -> 1
 $ iface-test i/wrong tests/iface-test-demo/cases
   ERROR ok/extra: cannot tell: iface-check exited 2
-          iface-check: i/wrong/.aos/.iface: an entry must be an executable file
+          error: i/wrong/.iface: an entry must be an executable file
   ERROR ok/full: cannot tell: iface-check exited 2
-          iface-check: i/wrong/.aos/.iface: an entry must be an executable file
+          error: i/wrong/.iface: an entry must be an executable file
   ERROR bad/empty-title: cannot tell: iface-check exited 2
-          iface-check: i/wrong/.aos/.iface: an entry must be an executable file
+          error: i/wrong/.iface: an entry must be an executable file
   ERROR bad/file: cannot tell: iface-check exited 2
-          iface-check: i/wrong/.aos/.iface: an entry must be an executable file
+          error: i/wrong/.iface: an entry must be an executable file
   ERROR bad/no-title: cannot tell: iface-check exited 2
-          iface-check: i/wrong/.aos/.iface: an entry must be an executable file
+          error: i/wrong/.iface: an entry must be an executable file
   iface-test: warning: no ok case fits: A may be broken (does it reject everything, or can it not run?)
   iface-test: NOT as wanted: 5 cases (2 ok, 3 bad): 0 pass, 0 fail, 5 cannot tell
   -> 1
@@ -289,26 +295,26 @@ $ iface-test ../experiments/iface-dir-1206/iface/agent-src-demo tests/iface-test
   ok: iface-check was taken from $AOS_HOME/tool
 $ iface-test ../experiments/iface-dir-1206/iface/agent-src-demo tests/iface-test-demo/agent-src
   ERROR ok/full: cannot tell: a checker gave no answer (exit 127)
-          env: '/tool/schema-check': No such file or directory
-          ok/full: does not fit ../experiments/iface-dir-1206/iface/agent-src-demo/.aos/.iface (exit 127)
+          ok/full: does not fit ../experiments/iface-dir-1206/iface/agent-src-demo/.iface (exit 127)
+          /usr/bin/env: '/tool/schema-check': No such file or directory
   ERROR ok/prompts-file: cannot tell: a checker gave no answer (exit 127)
-          env: '/tool/schema-check': No such file or directory
-          ok/prompts-file: does not fit ../experiments/iface-dir-1206/iface/agent-src-demo/.aos/.iface (exit 127)
+          ok/prompts-file: does not fit ../experiments/iface-dir-1206/iface/agent-src-demo/.iface (exit 127)
+          /usr/bin/env: '/tool/schema-check': No such file or directory
   ERROR bad/exec-not-x: cannot tell: a checker gave no answer (exit 127)
-          env: '/tool/schema-check': No such file or directory
-          bad/exec-not-x: does not fit ../experiments/iface-dir-1206/iface/agent-src-demo/.aos/.iface (exit 127)
+          bad/exec-not-x: does not fit ../experiments/iface-dir-1206/iface/agent-src-demo/.iface (exit 127)
+          /usr/bin/env: '/tool/schema-check': No such file or directory
   ERROR bad/llm-not-x: cannot tell: a checker gave no answer (exit 127)
-          env: '/tool/schema-check': No such file or directory
-          bad/llm-not-x: does not fit ../experiments/iface-dir-1206/iface/agent-src-demo/.aos/.iface (exit 127)
+          bad/llm-not-x: does not fit ../experiments/iface-dir-1206/iface/agent-src-demo/.iface (exit 127)
+          /usr/bin/env: '/tool/schema-check': No such file or directory
   ERROR bad/no-exec: cannot tell: a checker gave no answer (exit 127)
-          env: '/tool/schema-check': No such file or directory
-          bad/no-exec: does not fit ../experiments/iface-dir-1206/iface/agent-src-demo/.aos/.iface (exit 127)
+          bad/no-exec: does not fit ../experiments/iface-dir-1206/iface/agent-src-demo/.iface (exit 127)
+          /usr/bin/env: '/tool/schema-check': No such file or directory
   ERROR bad/no-llm: cannot tell: a checker gave no answer (exit 127)
-          env: '/tool/schema-check': No such file or directory
-          bad/no-llm: does not fit ../experiments/iface-dir-1206/iface/agent-src-demo/.aos/.iface (exit 127)
+          bad/no-llm: does not fit ../experiments/iface-dir-1206/iface/agent-src-demo/.iface (exit 127)
+          /usr/bin/env: '/tool/schema-check': No such file or directory
   ERROR bad/tools-file: cannot tell: a checker gave no answer (exit 127)
-          env: '/tool/schema-check': No such file or directory
-          bad/tools-file: does not fit ../experiments/iface-dir-1206/iface/agent-src-demo/.aos/.iface (exit 127)
+          bad/tools-file: does not fit ../experiments/iface-dir-1206/iface/agent-src-demo/.iface (exit 127)
+          /usr/bin/env: '/tool/schema-check': No such file or directory
   iface-test: warning: no ok case fits: A may be broken (does it reject everything, or can it not run?)
   iface-test: NOT as wanted: 7 cases (2 ok, 5 bad): 0 pass, 0 fail, 7 cannot tell
   -> 1

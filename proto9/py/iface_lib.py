@@ -1,15 +1,15 @@
 # iface_lib: the shared half of iface-check and iface-ls -- how an interface folder is read (its .aosm, its entry, its layout members with the names escaped by a trailing i) and which rule takes a file node; runs nothing.
 """Imported by iface-check and iface-ls (same folder); split out to keep each file under 300 lines (user 12-02). Not a program.
 
-Reading order in an interface folder F (spec 4.4, 5.3): F/.aosm first (parsed, listed, changes nothing), then F/.aos
-(must be a folder), then the entry names in ENTRIES; no entry: F's layout.
+Reading order in an interface folder F (spec 4.4, 5.3): F/.aosm first (parsed, listed, changes nothing), then the
+entry names in ENTRIES; no entry: F's layout. F/.aos is an ordinary name (12-07, call format rule 2: no .aos/ level).
 Escapes (user 12-06 evening, spec 4.7): .aosm is the one reserved name (F/.aos is layout like any folder); .aosm plus one or more i stands for that name
 with one i less in TARGET -- F/.aosmi is TARGET/.aosm, F/.aosmii is TARGET/.aosmi; such a node is an ordinary node,
 judged by rules 1-5 like any other."""
 import json, os, stat
 
 FIT, NOFIT, CANT = 0, 1, 2
-ENTRIES = (".aos/.iface", ".aos/.exec", ".iface", ".exec")      # rule 4's order (user's v0.1, 12-06 noon)
+ENTRIES = (".iface", ".exec")                                   # rule 4's order (v0.1 as changed 12-07; agent 72nd para.)
 AOSM = ".aosm"                                                  # the folder's own JSON
 NOT_LAYOUT = (AOSM,)                                            # never compared, never judged, never walked into
 ESC = (AOSM,)                                                   # reserved: F/<name>i stands for TARGET/<name>
@@ -79,13 +79,10 @@ def read_aosm(f):
 
 # ---- rule 4: where a folder's entry is -------------------------------------------------------------------------
 def entry(f, aosm=None):
-    """The first there of F/.aos/.iface, F/.aos/.exec, F/.iface, F/.exec; None when none is. Broken when F/.aos is there
-    but not a folder, or the one found is not an executable file (the later ones are not tried). The only place that
-    knows where a folder's entry is (spec 4.4, 5)."""
+    """The first there of F/.iface, F/.exec; None when neither is. Broken when the one found is not an executable file
+    (the later one is not tried). The only place that knows where a folder's entry is (spec 4.4, 5)."""
     # order: F/.aosm (read by the caller first, passed in as aosm; nothing in it moves the entry yet -- this is where a
-    # later mapping of .iface/.exec will hook in), then F/.aos (a folder), then the fixed names
-    st = a_stat(os.path.join(f, ".aos"))
-    if st is not None and not stat.S_ISDIR(st.st_mode): raise Broken("%s/.aos: must be a folder" % f)
+    # later mapping of .iface/.exec, written in the meta .aosm points to, will hook in), then the fixed names
     for n in ENTRIES:
         e = os.path.join(f, n)
         st = a_stat(e)
@@ -145,3 +142,20 @@ def has_shebang(a):
     try:
         with open(a, "rb") as fh: return fh.read(2) == b"#!"
     except OSError: return False
+
+
+# ---- what a checker answered (spec 3.2, 12-07: the answer is on stdout) ----------------------------------------
+OK, ERROR = "ok", "error:"
+
+
+def answer(out, rc=None):
+    """What a checker said, from its stdout OUT (text) and, when it ran itself, its exit code RC (None: no code came
+    back). Line 1 "ok": FIT; line 1 "error: ...": CANT; any other line 1: NOFIT (the stdout wins over the exit code).
+    A stdout of blanks only goes by RC: 0 FIT, anything else (no code at all too) NOFIT."""
+    if not out.strip(): return FIT if rc == 0 else NOFIT
+    first = first_line(out)
+    if first == OK: return FIT
+    return CANT if first.startswith(ERROR) else NOFIT
+
+
+def first_line(out): return out.split("\n", 1)[0].strip()

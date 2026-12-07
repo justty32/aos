@@ -4,7 +4,7 @@
   P/say TEXT...    hand over one sentence; prints its id. Exit 0 = received (not done), 2 = usage, 3 = not running
   P/ask TEXT...    hand over one sentence, wait for the final answer of the round it landed in.
                    Exit 0 = answer, 1 = that round has no answer (the model failed), 3 = not running, 4 = it ended first
-  call P TEXT...   the same as ask (P/.aos/.exec -> ../ask; a P/.exec -> ../ask works too)
+  call P TEXT...   the same as ask (P/.exec -> ask)
   P/prompts        print the conversation so far
   P/ctl WORD       tell it one word (which words: the agent's CTL). stop = finish the step in hand and end;
                    returns once it has ended. Exit 0 = done, 2 = a word it does not know (one line on stderr), 3 = not running
@@ -14,8 +14,8 @@ say only hands the sentence over (the id it prints is just a receipt); the answe
 """
 import json, os, socket, sys, time
 
-TAILS = ("/.aos/.exec", "/.exec")   # a folder's entry = folder + one of these, in aos-call's order; the one place that knows it
-# entry order: .aosm, then .aos (a folder), then the fixed layout; .aosm is reserved, not read yet
+TAILS = ("/.exec",)   # a folder's entry = folder + this (call format v0.0.8 rule 2); the one place that knows it
+# entry order: .aosm, then the fixed layout; .aosm is reserved, not read yet
 
 
 def main():

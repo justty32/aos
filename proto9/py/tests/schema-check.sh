@@ -9,6 +9,8 @@ mkdir -p "$HOME/.aos/scratch/iface-exec-1205"
 W=$(mktemp -d "$HOME/.aos/scratch/iface-exec-1205/sc-XXXXXX") || exit 2
 trap 'chmod -R u+rwX "$W" 2>/dev/null; rm -rf "$W"' EXIT
 . tests/aos-home.sh "$W/home" || exit 2                     # a scratch AOS_HOME: tool/schema-check, bin/aos-directive
+mkdir -p "$W/nojs"; echo 'raise ImportError("hidden: the builtin run")' > "$W/nojs/jsonschema.py"   # python3 -s does not hide a system-wide jsonschema
+NOJS=(env PYTHONPATH="$W/nojs" python3 -s)                    # the builtin checker's runs
 ok=0; no=0
 show() { sed "s|$W/||g; s|$PY/||g; s|$(id -un)|ME|g"; }
 judge() {  # judge <wanted> <got> <what> <out>
@@ -20,12 +22,12 @@ run() {  # run <wanted exit> <command...>: once, as it is
 }
 both() {  # both <wanted exit> <args...>: schema-check with jsonschema and with the builtin checker; the two must say the same
   local want=$1 out e o2 e2; shift
-  out=$("$SC" "$@" 2>&1); e=$?; o2=$(python3 -s "$SC" "$@" 2>&1); e2=$?
+  out=$("$SC" "$@" 2>&1); e=$?; o2=$("${NOJS[@]}" "$SC" "$@" 2>&1); e2=$?
   if [ "$o2|$e2" != "$out|$e" ]; then e="$e (builtin said $e2: $(echo "$o2" | show | tr '\n' ' '))"; fi
   judge "$want" "$e" "schema-check $*" "$out"
 }
 python3 -c 'import jsonschema' 2>/dev/null && echo "(jsonschema: yes)" || echo "(jsonschema: no, both runs use the builtin checker)"
-python3 -s -c 'import jsonschema' 2>/dev/null && echo "(python3 -s still finds jsonschema: the builtin checker is not exercised)"
+"${NOJS[@]}" -c 'import jsonschema' 2>/dev/null && echo "(the builtin run still finds jsonschema: the builtin checker is not exercised)"
 
 # interfaces: written like aos's own, "#!" line then JSON
 I=$W/iface; O=$W/obj; mkdir -p "$I" "$O"
@@ -102,7 +104,7 @@ both 2 "$I/no-such" "$O/K"
 both 2 "$I/proc" "$O/no-such"
 both 2 "$I/proc"
 both 2
-run 2 python3 -s "$SC" "$I/counted" "$O/C"                   # the builtin checker refuses what it does not know
+run 2 "${NOJS[@]}" "$SC" "$I/counted" "$O/C"                   # the builtin checker refuses what it does not know
 run 1 "$SC" "$I/counted" "$O/C"                               # jsonschema knows minProperties
 echo "## a warning (stderr) does not change the answer"
 both 0 "$I/side" "$O/K"
