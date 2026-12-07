@@ -34,6 +34,7 @@ aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
 - **v0.1.1 執行中的本體整組照 proto8 搬**（第 6 段選甲）：history、tools、llm 三組改成呼叫格式的寫法；history 另外加 `append`。
 - **版本切法改了**（第 8 段）：執行中的本體 v0.1.1 只加 history；v0.1.2 是 llm；v0.1.3 才是 tools。「我們一個一個慢慢來」。（第 6 段的「三組照搬」因此只剩 history 照搬。）
 - **history 的小細節照 AI 預設**（第 8 段「history這塊可以」）：ls 預設最後 20 則、`-a`／`-n K`／範圍、行號從 1 算；太長截 200 字、`-l` 不截、`-j` JSON；`--tools skip|brief|full` 預設 brief；append `--role` 預設 user；rm／set／summarize 換掉的不留；跑著時被改，從下一次問模型起生效，不另加 pause。
+- **llm 是一個可呼叫的東西**（第 9 段選乙）：llm 就是一個根基，照呼叫格式呼叫；對話以 JSON 走 stdin，回覆從 stdout 出來；`X agent llm` 印現在用哪個，`X agent llm set <路徑>` 換；換 model、effort 是那個 llm 自己的參數與修正。stdin／stdout 長什麼樣還要定。
 - **範圍：甲**——v0.1.0 只管對話（say／ask／listen）；`llm`、`prompts`、`tools` 留到 v0.1.1 再疊上去，像 kernel 一版疊一版。
 
 ## 原話（逐字，按講的順序）
@@ -85,3 +86,9 @@ aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
 （eca-aos 列了 13 條小細節的預設：history 1～6〔ls 則數與範圍、截斷與 -l／-j、--tools、append --role、換掉的不留、跑著時被改從下次問模型起生效〕、tools 7～10、llm 11～13，說比較沒把握的是 5〔不留〕與 12〔set 改成 argparse 寫法〕。他回：）
 
 > history這塊可以。tools和llm先別動。...v0.1.1還是只加history就好了吧。然後v0.1.2就是llm，1.3才是tools。我們一個一個慢慢來
+
+### 第 9 段
+
+（eca-aos 問 v0.1.2 的大題：llm 對 agent 是什麼——甲一組設定〔proto8：model、effort，怎麼連是 agent 內部的事〕；乙〔推薦〕一個可呼叫的東西〔pseudo code 的 `llm(prompts, tools)`、12-04 alice 的 `S/llm`〕，照呼叫格式呼叫，`llm set <路徑>` 換，model 等是它自己的參數。他回：）
+
+> 乙！

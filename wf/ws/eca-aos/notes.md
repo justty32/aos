@@ -1171,3 +1171,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 10:2x 第 5 段：定義當工具（`S agent ask`）放原始碼 v0.1.1；看對話參考 proto8 `aos-agent history`，工具呼叫三種顯示（跳過／濃縮／完整），預設濃縮，`--tools skip|brief|full`。user-advice 加 v0.1.1 兩份（執行中的本體標「寫到一半」）。下一題：v0.1.1 要不要整組照 proto8（history 的改法、tools、llm）。
 - 10:2x 第 6 段：v0.1.1 執行中的本體選甲（history／tools／llm 照 proto8 搬），history 加 append。user-advice 的 v0.1.1 寫完整。下一題我推薦：工具在呼叫格式底下長什麼樣（接他第 7 段設計原則與 spec/tool.md）。
 - 10:3x 第 8 段：history 小細節照我的預設；版本切成 v0.1.1 只 history、v0.1.2 llm、v0.1.3 tools，「一個一個慢慢來」。原始碼 v0.1.1 的一次性 agent ask 照舊留在 v0.1.1（他這句沒提原始碼）。下一題：llm 是「設定」還是「一個可呼叫的東西」。
+- 10:3x 第 9 段：llm 選乙＝一個可呼叫的東西（路徑），set <路徑> 換。下一題：llm 的 stdin／stdout 格式用自己的最小格式還是某家 API 的。
