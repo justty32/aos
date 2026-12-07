@@ -1,0 +1,5 @@
+#!/usr/bin/env python3
+# add/.exec: a tool that is a folder (tooldef v0.1.0: tooldef.json beside it): JSON {"a","b"} on stdin, prints a+b.
+import json, sys
+a = json.load(sys.stdin)
+print(a['a'] + a['b'])

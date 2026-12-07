@@ -1,0 +1,4 @@
+#!/bin/sh
+# deny-danger: a blockable before_tool hook in a source folder: blocks any tool call whose event JSON says "danger".
+if grep -q danger; then echo "deny-danger: no dangerous calls"; exit 1; fi
+exit 0

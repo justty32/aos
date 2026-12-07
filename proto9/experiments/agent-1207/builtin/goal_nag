@@ -1,0 +1,10 @@
+#!/usr/bin/env python3
+# goal_nag: the "done" notify hook that `agent goal set` hangs (agent spec v0.1.6): hands the event to `AGENT agent goal remind`, which says the reminder when the goal is on and nothing is queued.
+import json, os, subprocess, sys
+raw = sys.stdin.buffer.read()
+ev = json.loads(raw or b'{}')
+if not ev.get('agent'):
+    sys.exit(0)
+here = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+subprocess.run([os.path.join(here, 'aoscall'), ev['agent'], 'agent', 'goal', 'remind'], input=raw,
+               capture_output=True, timeout=30)

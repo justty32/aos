@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+# agent-src: the `.exec` of an agent source folder S (agent spec, source v0.1.0-v0.1.3; S/.exec is a symlink to this file): `run BODY` becomes a running agent (what kernel exec uses); `agent ask` is one-shot; `agent llm|system|tools ls|tools get|hook ls` show S's defaults, read-only.
+import os, sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import aoslib as L
+import agent as A
+
+os.dup2(1, 2)     # stderr goes with stdout (call format rule 7)
+S = os.path.dirname(os.path.abspath(sys.argv[0]))   # argv[0] is S/.exec: do not follow the symlink
+USAGE = ('usage: S run <body>\n'
+         '       S agent ask [--queue] [text...]\n'
+         '       S agent llm | system | tools ls | tools get <name> | hook ls [-a] | hook <event> ls\n')
+
+
+def main(argv):
+    if argv[:1] == ['run'] and len(argv) == 2:
+        return A.run(S, argv[1])
+    if argv[:1] != ['agent'] or len(argv) < 2:
+        sys.stdout.write(USAGE)
+        return 2
+    sub, rest = argv[1], argv[2:]
+    if sub == 'ask':
+        p = L.AP('agent ask')
+        p.add_argument('--queue', action='store_true')
+        p.add_argument('text', nargs='*')
+        a = p.parse_args(rest)
+        text = A.read_text(a.text, sys.stdin.buffer if not a.text else None)
+        if not text.strip():
+            raise L.UsageError('agent ask: empty message (give it in argv or on stdin)')
+        rc, ans = A.ask_once(S, text, a.queue)
+        print(ans)
+        return rc
+    d = A.load_source(S)
+    if sub == 'llm' and not rest:
+        print(d['llm_line'])
+        return 0
+    if sub == 'system' and not rest:
+        s = d['system']
+        sys.stdout.write(s if not s or s.endswith('\n') else s + '\n')
+        return 0
+    if sub == 'tools' and rest == ['ls']:
+        sys.stdout.write(A.tool_lines(d['tools']))
+        return 0
+    if sub == 'tools' and len(rest) == 2 and rest[0] == 'get':
+        rc, text = A.tool_get(d['tools'], rest[1])
+        sys.stdout.write(text)
+        return rc
+    if sub == 'hook' and rest and rest[0] == 'ls':
+        p = L.AP('agent hook ls')
+        p.add_argument('-a', '--all', action='store_true')
+        a = p.parse_args(rest[1:])
+        sys.stdout.write(A.hook_lines(d['hooks'], a.all))
+        return 0
+    if sub == 'hook' and len(rest) == 2 and rest[1] == 'ls':
+        sys.stdout.write(A.hook_lines(d['hooks'], event=rest[0]))
+        return 0
+    sys.stdout.write(f'agent source is read-only here (no set, add, rm); {USAGE}')
+    return 2
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except L.UsageError as e:
+        print(e)
+        sys.exit(2)

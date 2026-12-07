@@ -1,0 +1,1 @@
+{"name": "sleep", "description": "Wait some seconds.", "inputSchema": {"type": "object", "properties": {"seconds": {"type": "number", "minimum": 0, "maximum": 30}}, "required": ["seconds"]}}

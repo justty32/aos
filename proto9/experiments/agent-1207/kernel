@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+# kernel: a tiny aos kernel daemon (kernel spec v0.1.0-v0.1.2) -- `kernel K` serves K/.sock (argv "kernel ...") and K/kernel/.sock (the same without "kernel"); exec, kill, add, rm [--kill], ls, procs; K/kernel/procs/<id> links to each proc's running body. Runs until SIGTERM, then kills what it exec'd and still manages.
+import os, signal, subprocess, sys, threading, time
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import aoslib as L
+
+if len(sys.argv) != 2:
+    print('usage: kernel K   (K: a folder to serve; made if missing)')
+    sys.exit(2)
+K = os.path.abspath(sys.argv[1])
+PROCS, BODIES, LOGS = (os.path.join(K, 'kernel', 'procs'), os.path.join(K, 'bodies'), os.path.join(K, 'logs'))
+for d in (PROCS, BODIES, LOGS):
+    os.makedirs(d, exist_ok=True)
+lock = threading.Lock()
+procs = {}     # id -> {"path": body, "popen": Popen or None (added, not ours)}
+USAGE = 'usage: kernel exec <target> | kill <id> | add <target> | rm [--kill] <id> | ls | procs <id> <argv...>'
+
+
+def log(msg):
+    sys.stderr.write(f'kernel[{os.getpid()}] {msg}\n')
+    sys.stderr.flush()
+
+
+def new_id(base):
+    base = ''.join(c if c.isalnum() or c in '_-.' else '_' for c in base) or 'proc'
+    i, n = 1, base
+    while n in procs or os.path.lexists(os.path.join(PROCS, n)) or os.path.lexists(os.path.join(BODIES, n)):
+        i += 1
+        n = f'{base}-{i}'
+    return n
+
+
+def drop(pid_):
+    procs.pop(pid_, None)
+    try:
+        os.unlink(os.path.join(PROCS, pid_))
+    except OSError:
+        pass
+
+
+def watch(pid_, entry):
+    entry['popen'].wait()
+    with lock:
+        if procs.get(pid_) is entry:   # it ended on its own: no longer under us
+            drop(pid_)
+            log(f'{pid_} ended (exit {entry["popen"].returncode})')
+
+
+def kill_entry(pid_, e):
+    p = e['popen']
+    if p is None:                      # added, not started by us: we have no PID, so ask it to stop
+        rc, out = L.call_capture(e['path'], ['ctl', 'stop'], b'', timeout=10)
+        return rc, out
+    try:
+        os.killpg(p.pid, signal.SIGTERM)
+    except OSError:
+        pass
+    try:
+        p.wait(3)
+    except subprocess.TimeoutExpired:
+        L.killpg(p)
+        p.wait()
+    return 0, ''
+
+
+def cmd(argv, stdin, out):
+    if not argv:
+        raise L.UsageError(USAGE)
+    sub, rest = argv[0], argv[1:]
+    if sub == 'exec':
+        if len(rest) != 1:
+            raise L.UsageError('usage: kernel exec <target>')
+        target = os.path.abspath(rest[0])
+        m = L.method(target)
+        if not m or m[0] != 'exec':
+            out.write(f'cannot start {target}: it cannot be self-executed (no executable, no .exec)\n')
+            return 1
+        with lock:
+            pid_ = new_id(os.path.basename(target.rstrip('/')))
+            body = os.path.join(BODIES, pid_)
+            os.makedirs(body)
+            lf = open(os.path.join(LOGS, pid_ + '.log'), 'ab')
+            p = subprocess.Popen([m[1], 'run', body], stdin=subprocess.DEVNULL, stdout=lf, stderr=subprocess.STDOUT,
+                                 cwd=body, start_new_session=True)
+            lf.close()
+            entry = {'path': body, 'popen': p}
+            procs[pid_] = entry
+            os.symlink(body, os.path.join(PROCS, pid_))
+        threading.Thread(target=watch, args=(pid_, entry), daemon=True).start()
+        end = time.time() + 0.8          # spec: the id must be readable within 1 s; wait for its .sock until then
+        while time.time() < end and p.poll() is None and not L.is_sock(os.path.join(body, '.sock')):
+            time.sleep(0.01)
+        if p.poll() is not None:
+            out.write(f'{pid_} ended at once (exit {p.returncode}); see {LOGS}/{pid_}.log\n')
+            return 1
+        out.write(pid_ + '\n')
+        return 0
+    if sub == 'kill':
+        if len(rest) != 1:
+            raise L.UsageError('usage: kernel kill <id>')
+        with lock:
+            e = procs.get(rest[0])
+            if not e:
+                out.write(f'no proc "{rest[0]}"\n')
+                return 1
+            drop(rest[0])
+        rc, msg = kill_entry(rest[0], e)
+        if rc:
+            out.write(msg)
+        return 1 if rc else 0
+    if sub == 'add':
+        if len(rest) != 1:
+            raise L.UsageError('usage: kernel add <target>')
+        target = os.path.abspath(rest[0])
+        if not L.method(target):
+            out.write(f'cannot add {target}: nothing to call there (not an aos proc)\n')
+            return 1
+        with lock:
+            pid_ = new_id(os.path.basename(target.rstrip('/')))
+            procs[pid_] = {'path': target, 'popen': None}
+            os.symlink(target, os.path.join(PROCS, pid_))
+        out.write(pid_ + '\n')
+        return 0
+    if sub == 'rm':
+        p = L.AP('kernel rm')
+        p.add_argument('--kill', action='store_true')
+        p.add_argument('id')
+        a = p.parse_args(rest)
+        with lock:
+            e = procs.get(a.id)
+            if not e:
+                out.write(f'no proc "{a.id}"\n')
+                return 1
+            drop(a.id)
+        if a.kill:
+            rc, msg = kill_entry(a.id, e)
+            if rc:
+                out.write(msg)
+                return 1
+        return 0
+    if sub == 'ls':
+        with lock:
+            out.write(''.join(i + '\n' for i in sorted(procs)))
+        return 0
+    if sub == 'procs':
+        if not rest:
+            raise L.UsageError('usage: kernel procs <id> <argv...>')
+        with lock:
+            e = procs.get(rest[0])
+        if not e:
+            out.write(f'no proc "{rest[0]}"\n')
+            return 1
+        return L.call_stream(os.path.join(PROCS, rest[0]), rest[1:], stdin, out.write)
+    raise L.UsageError(f'unknown command "{sub}"; {USAGE}')
+
+
+def top(argv, stdin, out):
+    if argv[:1] != ['kernel']:
+        raise L.UsageError(f'this is a kernel: argv starts with "kernel"; {USAGE}')
+    return cmd(argv[1:], stdin, out)
+
+
+done = threading.Event()
+signal.signal(signal.SIGTERM, lambda *_: done.set())
+signal.signal(signal.SIGINT, lambda *_: done.set())
+s1 = L.serve(os.path.join(K, '.sock'), top)
+s2 = L.serve(os.path.join(K, 'kernel', '.sock'), cmd)
+log(f'up: {K}')
+while not done.wait(0.2):
+    pass
+L.stop_serving(s1, os.path.join(K, '.sock'))
+L.stop_serving(s2, os.path.join(K, 'kernel', '.sock'))
+with lock:
+    left = list(procs.items())
+    for i, _ in left:
+        drop(i)
+for i, e in left:
+    if e['popen'] is not None:
+        kill_entry(i, e)
+log('stopped')

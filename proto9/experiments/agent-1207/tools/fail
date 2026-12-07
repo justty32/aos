@@ -1,0 +1,7 @@
+#!/bin/sh
+# fail: a tool that always fails (exit 3), to see a failed call in history.
+if [ "$1" = tooldef ]; then
+  echo '{"name": "fail", "description": "Always fails.", "inputSchema": {"type": "object"}}'
+  exit 0
+fi
+cat >/dev/null; echo boom; exit 3

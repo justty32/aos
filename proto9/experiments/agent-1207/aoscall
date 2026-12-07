@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+# aoscall: call format v0.0.8 from the shell -- `aoscall ROOT [argv...]` self-executes ROOT (a file, or ROOT/.exec) or writes argv+stdin to its .sock and prints the reply; rule 4 lets ROOT carry the head of argv (X/kernel/ls == X kernel ls). Exit: the callee's code (over .sock it comes back in our trailer), 127 nothing to call, 126 cannot connect, 2 usage.
+import os, sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import aoslib as L
+
+if len(sys.argv) < 2:
+    print('usage: aoscall ROOT [argv...]   (stdin goes to the callee)')
+    sys.exit(2)
+root, argv = sys.argv[1], sys.argv[2:]
+if any('\n' in a for a in argv):
+    print('aoscall: an argument holds a newline; argv is one line')
+    sys.exit(2)
+r = L.resolve(root, argv)
+if not r:
+    print(f'aoscall: nothing to call at {root} (no executable, .exec or .sock)')
+    sys.exit(127)
+kind, target, rest = r
+sys.stdout.flush()
+if kind == 'exec':
+    os.dup2(1, 2)       # rule 7: stderr goes with stdout
+    os.execv(target, [target] + rest)
+
+
+def write(b):
+    sys.stdout.buffer.write(b)
+    sys.stdout.buffer.flush()
+
+
+rc = L.call_stream(target, rest, sys.stdin.buffer, write)
+os._exit(rc)     # do not wait for the stdin pump thread (it may sit on a terminal)

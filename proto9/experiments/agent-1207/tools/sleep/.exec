@@ -1,0 +1,6 @@
+#!/usr/bin/env python3
+# sleep/.exec: a slow folder tool: JSON {"seconds"} on stdin, sleeps, prints "slept N".
+import json, sys, time
+s = json.load(sys.stdin)['seconds']
+time.sleep(s)
+print(f'slept {s}')

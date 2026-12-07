@@ -1,0 +1,465 @@
+# aoslib.py: shared pieces of the agent-1207 prototype -- call format v0.0.8 (find how to call a root, self-exec or .sock, the exit-code trailer), a tiny unix-socket server, an argparse that raises, the find-a-file rule, role-JSON reading, a small JSON Schema subset, tooldef reading.
+import argparse, json, os, re, signal, socket, stat, subprocess, threading, time
+
+TRAILER = re.compile(rb'\x00exit (-?\d+)\n\Z')   # our own add-on to rule 6: the server ends its reply with NUL "exit N" LF
+
+
+class UsageError(Exception):
+    pass
+
+
+class AP(argparse.ArgumentParser):
+    """argparse that raises UsageError instead of printing to stderr and exiting (a server must not exit)."""
+    def __init__(self, prog, **kw):
+        super().__init__(prog=prog, add_help=False, **kw)
+
+    def error(self, message):
+        raise UsageError(f'{self.prog}: {message}\n{self.format_usage().strip()}')
+
+    def exit(self, status=0, message=None):
+        raise UsageError(message or self.format_usage().strip())
+
+
+# ---------- call format v0.0.8 ----------
+
+def is_sock(p):
+    try:
+        return stat.S_ISSOCK(os.stat(p).st_mode)
+    except OSError:
+        return False
+
+
+def is_exe_file(p):
+    return os.path.isfile(p) and os.access(p, os.X_OK)
+
+
+def method(p):
+    """How p itself can be called (rule 2, 3a, 5): ('exec', path) or ('sock', path) or None. Self-exec wins over .sock."""
+    if os.path.isdir(p):
+        if is_exe_file(os.path.join(p, '.exec')):
+            return ('exec', os.path.join(p, '.exec'))
+        if is_sock(os.path.join(p, '.sock')):
+            return ('sock', os.path.join(p, '.sock'))
+    elif is_exe_file(p):
+        return ('exec', p)
+    elif is_sock(p):
+        return ('sock', p)
+    if is_sock(p + '.sock'):          # rule 4: N.sock == N/.sock
+        return ('sock', p + '.sock')
+    return None
+
+
+def resolve(root, argv):
+    """Rule 4: (N, a b c) == (N/a, b c). Walk down argv from N first (the shallowest callable wins),
+    then up N's parents. Returns (kind, target, rest_argv) or None."""
+    root = os.path.abspath(root)
+    p = root
+    for k in range(len(argv) + 1):
+        if k:
+            a = argv[k - 1]
+            if not a or '/' in a or a in ('.', '..'):
+                break
+            p = os.path.join(p, a)
+        m = method(p)
+        if m:
+            return m[0], m[1], list(argv[k:])
+        if not os.path.isdir(p):
+            break
+    a, rest = root, []
+    while True:
+        parent = os.path.dirname(a)
+        if parent == a:
+            return None
+        rest.insert(0, os.path.basename(a))
+        a = parent
+        m = method(a)
+        if m:
+            return m[0], m[1], rest + list(argv)
+
+
+def _read1(f):
+    return f.read1(65536) if hasattr(f, 'read1') else f.read(65536)
+
+
+def read_reply(c, write):
+    """Copy a .sock reply to write(); hold back from the last NUL so the trailer is never printed. Returns the exit code."""
+    hold = b''
+    while True:
+        try:
+            b = c.recv(65536)
+        except OSError:
+            b = b''
+        if not b:
+            break
+        hold += b
+        i = hold.rfind(b'\x00')
+        if i < 0:
+            write(hold)
+            hold = b''
+        elif i:
+            write(hold[:i])
+            hold = hold[i:]
+    c.close()
+    m = TRAILER.match(hold)
+    if m:
+        return int(m.group(1))
+    if hold:
+        write(hold)
+    return 0          # replied without a trailer: rule 6 says the caller only knows it got a reply
+
+
+def call_stream(root, argv, in_file, write):
+    """One call, streaming both ways (stdin from in_file, output to write). Returns the exit code.
+    127 = nothing to call there, 126 = cannot connect / cannot run."""
+    r = resolve(root, argv)
+    if not r:
+        write(f'nothing to call at {root} (no executable, .exec or .sock)\n'.encode())
+        return 127
+    kind, target, rest = r
+    if kind == 'exec':
+        try:
+            p = subprocess.Popen([target] + rest, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        except OSError as e:
+            write(f'cannot run {target}: {e}\n'.encode())
+            return 126
+
+        def pump():
+            try:
+                while in_file is not None:
+                    b = _read1(in_file)
+                    if not b:
+                        break
+                    p.stdin.write(b)
+                    p.stdin.flush()
+            except (OSError, ValueError):
+                pass
+            try:
+                p.stdin.close()
+            except OSError:
+                pass
+        threading.Thread(target=pump, daemon=True).start()
+        for b in iter(lambda: p.stdout.read1(65536), b''):
+            write(b)
+        return p.wait()
+    c = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        c.settimeout(5)
+        c.connect(target)
+        c.settimeout(None)
+    except OSError as e:
+        write(f'cannot connect to {target}: {e}\n'.encode())
+        return 126
+    c.sendall((' '.join(rest) + '\n').encode())
+
+    def pump():
+        try:
+            while in_file is not None:
+                b = _read1(in_file)
+                if not b:
+                    break
+                c.sendall(b)
+        except (OSError, ValueError):
+            pass
+        try:
+            c.shutdown(socket.SHUT_WR)
+        except OSError:
+            pass
+    threading.Thread(target=pump, daemon=True).start()
+    return read_reply(c, write)
+
+
+def killpg(p):
+    try:
+        os.killpg(p.pid, signal.SIGKILL)
+    except OSError:
+        pass
+
+
+def call_capture(root, argv, data=b'', timeout=None, cancel=None, env=None, procs=None, cwd=None):
+    """One call with all of stdin given and all output collected: (exit code, text).
+    124 = timed out, 130 = cancelled (both kill the callee's process group when we started it)."""
+    r = resolve(root, argv)
+    if not r:
+        return 127, f'nothing to call at {root} (no executable, .exec or .sock)\n'
+    kind, target, rest = r
+    end = time.time() + timeout if timeout else None
+
+    def expired():
+        return (cancel is not None and cancel.is_set()) or (end is not None and time.time() > end)
+
+    def why():
+        if cancel is not None and cancel.is_set():
+            return 130, 'cancelled\n'
+        return 124, f'timed out after {timeout:g} s\n'
+    if kind == 'exec':
+        try:
+            p = subprocess.Popen([target] + rest, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                 stderr=subprocess.STDOUT, start_new_session=True, env=env, cwd=cwd)
+        except OSError as e:
+            return 126, f'cannot run {target}: {e}\n'
+        if procs is not None:
+            procs.add(p)
+        buf = []
+
+        def feed():
+            try:
+                p.stdin.write(data)
+                p.stdin.close()
+            except OSError:
+                pass
+
+        def drain():
+            for b in iter(lambda: p.stdout.read1(65536), b''):
+                buf.append(b)
+        threading.Thread(target=feed, daemon=True).start()
+        td = threading.Thread(target=drain, daemon=True)
+        td.start()
+        try:
+            while True:
+                try:
+                    p.wait(timeout=0.03)
+                    break
+                except subprocess.TimeoutExpired:
+                    if expired():
+                        killpg(p)
+                        p.wait()
+                        return why()
+            td.join(1)
+        finally:
+            if procs is not None:
+                procs.discard(p)
+        return p.returncode, b''.join(buf).decode('utf-8', 'replace')
+    c = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        c.settimeout(5)
+        c.connect(target)
+        c.sendall((' '.join(rest) + '\n').encode() + data)
+        c.shutdown(socket.SHUT_WR)
+    except OSError as e:
+        c.close()
+        return 126, f'cannot connect to {target}: {e}\n'
+    c.settimeout(0.05)
+    chunks = []
+    while True:
+        if expired():
+            c.close()
+            return why()
+        try:
+            b = c.recv(65536)
+        except socket.timeout:
+            continue
+        except OSError:
+            b = b''
+        if not b:
+            break
+        chunks.append(b)
+    c.close()
+    raw = b''.join(chunks)
+    m = re.search(rb'\x00exit (-?\d+)\n\Z', raw)
+    if m:
+        return int(m.group(1)), raw[:m.start()].decode('utf-8', 'replace')
+    return 0, raw.decode('utf-8', 'replace')
+
+
+# ---------- server side of .sock ----------
+
+class Out:
+    """What a handler writes to: str or bytes, straight down the connection (stdout and stderr are one stream, rule 7)."""
+    def __init__(self, c):
+        self.c = c
+
+    def write(self, s):
+        if isinstance(s, str):
+            s = s.encode()
+        try:
+            self.c.sendall(s)
+        except OSError:
+            pass
+
+
+def serve(path, handler):
+    """Serve path as a unix socket: first line = argv (split on whitespace), the rest = stdin; handler(argv, stdin, out) -> exit code,
+    sent back as the trailer. One thread per connection."""
+    if os.path.lexists(path):
+        os.unlink(path)
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.bind(path)
+    s.listen(64)
+
+    def one(c):
+        try:
+            f = c.makefile('rb')
+            argv = f.readline().decode('utf-8', 'replace').split()
+            out = Out(c)
+            try:
+                rc = handler(argv, f, out)
+            except UsageError as e:
+                out.write(f'{e}\n')
+                rc = 2
+            except Exception as e:      # a bug must not kill the server
+                out.write(f'internal error: {e!r}\n')
+                rc = 1
+            try:
+                c.sendall(b'\x00exit %d\n' % (rc or 0))
+            except OSError:
+                pass
+        finally:
+            try:
+                c.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            c.close()
+
+    def loop():
+        while True:
+            try:
+                c, _ = s.accept()
+            except OSError:
+                return
+            threading.Thread(target=one, args=(c,), daemon=True).start()
+    threading.Thread(target=loop, daemon=True).start()
+    return s
+
+
+def stop_serving(s, path):
+    try:
+        s.shutdown(socket.SHUT_RDWR)
+    except OSError:
+        pass
+    s.close()
+    try:
+        os.unlink(path)
+    except OSError:
+        pass
+
+
+# ---------- agent source v0.1.3: find-a-file rule, role JSON ----------
+
+def find_named(d, name):
+    """N > N.json > N.md > N.txt > other N.* (sorted). Only regular files count."""
+    try:
+        names = os.listdir(d)
+    except OSError:
+        return None
+
+    def f(n):
+        return n in names and os.path.isfile(os.path.join(d, n))
+    for c in (name, name + '.json', name + '.md', name + '.txt'):
+        if f(c):
+            return os.path.join(d, c)
+    rest = sorted(n for n in names if n.startswith(name + '.') and f(n))
+    return os.path.join(d, rest[0]) if rest else None
+
+
+def is_entry(v):
+    return isinstance(v, dict) and isinstance(v.get('role'), str) and isinstance(v.get('text'), str)
+
+
+def read_named(d, name):
+    """(path, text, entries): entries is a list when the file is .json holding one entry or a list of entries, else None."""
+    p = find_named(d, name)
+    if not p:
+        return None, '', None
+    with open(p, encoding='utf-8', errors='replace') as fh:
+        raw = fh.read()
+    if p.endswith('.json'):
+        try:
+            v = json.loads(raw)
+        except ValueError:
+            return p, raw, None
+        if is_entry(v):
+            return p, raw, [v]
+        if isinstance(v, list) and v and all(is_entry(x) for x in v):
+            return p, raw, v
+    return p, raw, None
+
+
+# ---------- JSON Schema, a small subset ----------
+
+def _type_ok(v, t):
+    return {
+        'object': lambda: isinstance(v, dict),
+        'array': lambda: isinstance(v, list),
+        'string': lambda: isinstance(v, str),
+        'boolean': lambda: isinstance(v, bool),
+        'null': lambda: v is None,
+        'integer': lambda: isinstance(v, int) and not isinstance(v, bool),
+        'number': lambda: isinstance(v, (int, float)) and not isinstance(v, bool),
+    }.get(t, lambda: True)()
+
+
+def validate(v, s, path='$'):
+    """Supported: type (one or a list), enum, const, properties, required, additionalProperties (false or a schema),
+    items (one schema), minimum, maximum, minLength, maxLength, minItems, maxItems. Everything else is ignored."""
+    if not isinstance(s, dict):
+        return []
+    t = s.get('type')
+    if t is not None:
+        ts = t if isinstance(t, list) else [t]
+        if not any(_type_ok(v, x) for x in ts):
+            return [f'{path}: expected {"/".join(ts)}']
+    errs = []
+    if 'enum' in s and v not in s['enum']:
+        errs.append(f'{path}: must be one of {json.dumps(s["enum"])}')
+    if 'const' in s and v != s['const']:
+        errs.append(f'{path}: must be {json.dumps(s["const"])}')
+    if isinstance(v, dict):
+        props = s.get('properties') or {}
+        for r in s.get('required') or []:
+            if r not in v:
+                errs.append(f'{path}: missing required "{r}"')
+        ap = s.get('additionalProperties', True)
+        for k, x in v.items():
+            if k in props:
+                errs += validate(x, props[k], f'{path}.{k}')
+            elif ap is False:
+                errs.append(f'{path}: unexpected "{k}"')
+            elif isinstance(ap, dict):
+                errs += validate(x, ap, f'{path}.{k}')
+    if isinstance(v, list):
+        if isinstance(s.get('items'), dict):
+            for i, x in enumerate(v):
+                errs += validate(x, s['items'], f'{path}[{i}]')
+        if 'minItems' in s and len(v) < s['minItems']:
+            errs.append(f'{path}: fewer than {s["minItems"]} items')
+        if 'maxItems' in s and len(v) > s['maxItems']:
+            errs.append(f'{path}: more than {s["maxItems"]} items')
+    if _type_ok(v, 'number'):
+        if 'minimum' in s and v < s['minimum']:
+            errs.append(f'{path}: less than {s["minimum"]}')
+        if 'maximum' in s and v > s['maximum']:
+            errs.append(f'{path}: more than {s["maximum"]}')
+    if isinstance(v, str):
+        if 'minLength' in s and len(v) < s['minLength']:
+            errs.append(f'{path}: shorter than {s["minLength"]}')
+        if 'maxLength' in s and len(v) > s['maxLength']:
+            errs.append(f'{path}: longer than {s["maxLength"]}')
+    return errs
+
+
+# ---------- tooldef v0.1.0 ----------
+
+def read_tooldef(target, timeout=10):
+    """Folder: X/tooldef.json and X itself callable. File: `X tooldef` prints the JSON. Raises ValueError."""
+    if os.path.isdir(target):
+        if not method(target):
+            raise ValueError(f'{target}: folder has no .exec or .sock (cannot be called)')
+        try:
+            with open(os.path.join(target, 'tooldef.json'), encoding='utf-8') as fh:
+                td = json.load(fh)
+        except (OSError, ValueError) as e:
+            raise ValueError(f'{target}/tooldef.json: {e}')
+    else:
+        if not method(target):
+            raise ValueError(f'{target}: not executable and not a socket')
+        rc, out = call_capture(target, ['tooldef'], b'', timeout=timeout)
+        if rc != 0:
+            raise ValueError(f'`{target} tooldef` exited {rc}: {out.strip()[:200]}')
+        try:
+            td = json.loads(out)
+        except ValueError as e:
+            raise ValueError(f'`{target} tooldef` did not print JSON: {e}')
+    if not isinstance(td, dict) or not isinstance(td.get('name'), str) or not td['name'] \
+            or not isinstance(td.get('description'), str) or not isinstance(td.get('inputSchema'), dict):
+        raise ValueError(f'{target}: tooldef needs "name" (string), "description" (string), "inputSchema" (object)')
+    return td
