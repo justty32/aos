@@ -1211,3 +1211,5 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 第 44 段：goal 選乙＝維持純語法糖；我擬 done→goal remind、tool→goal progress、goal_done→goal done。接著問：工具怎麼知道是哪隻叫的（cwd 還是帶 "agent"）。原型子 agent 照的是第 44 段之前的 goal，回來後再補。
 - 12:2x 原型補完回來：我重跑 325 PASS、無殘留，交件 7924b71e9。新洞 32～41 在 README。
 - 第 45 段：工具找回 agent 用 env AOS_AGENT_SELF（寫進 v0.1.4）。原型待補：AGENT_BODY→AOS_AGENT_SELF、goal 改成 remind/progress 兩 hook 的接法（第 44 段）。
+- 12:2x 派第三條背景子 agent：原型 AGENT_BODY→AOS_AGENT_SELF、goal 改 remind/progress 接法。
+- 第 46 段：kernel exec 選乙＝直接執行 T、不帶 argv、env AOS_PROC_SELF（寫進 user-advice kernel v0.1.0／0.1.2）。原型的 `T run BODY` 待改（等目前那條子 agent 回來再派，免得撞檔）。
