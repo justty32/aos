@@ -1,9 +1,10 @@
 #!/bin/sh
-# goal_remind: the "done" notify hook that `agent goal set` hangs (agent spec v0.1.7): calls `X agent goal remind` (says the reminder when the goal is on and nothing is waiting), X = the "agent" in the event JSON on stdin.
-x=$(python3 -c 'import json, sys
+# goal_remind: the one "done" notify hook that `agent goal set` hangs (agent spec v0.1.7): calls `X agent goal remind --tools K`, X = "agent" and K = "tools" (tool calls this round) from the event JSON on stdin.
+set -- $(python3 -c 'import json, sys
 try:
-    print(json.load(sys.stdin).get("agent") or "")
+    e = json.load(sys.stdin)
+    print(e.get("agent") or "", int(e.get("tools") or 0))
 except Exception:
     pass')
-[ -n "$x" ] || exit 0
-exec "$(dirname "$(dirname "$(realpath "$0")")")/aoscall" "$x" agent goal remind </dev/null
+[ -n "$1" ] || exit 0
+exec "$(dirname "$(dirname "$(realpath "$0")")")/aoscall" "$1" agent goal remind --tools "${2:-0}" </dev/null

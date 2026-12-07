@@ -1,82 +1,61 @@
-scratch: /home/guanyu/.aos/scratch/agent-1207/run-20261207-124854-X3I9
+scratch: /home/guanyu/.aos/scratch/agent-1207/run-20261207-131402-Tzcw
 
 # 1. call format v0.0.8
 PASS 1.2 self-exec a file (N <argv>)
 PASS 1.2 self-exec a folder (N/.exec <argv>)
-PASS 1.4 (N, a b) == (N/a, b): S/agent llm walks up to S/.exec
-PASS 1.4 ... and S/agent/llm (a plain file) too
+PASS 1.4 S/agent cannot be called, so S/agent llm goes down to S/agent/llm, a plain file: printed as is
+PASS 1.4 ... (just its content)
+PASS 1.4 a plain file as the root: printed; the rest of argv and stdin are ignored
+PASS 1.4 down only, shallow first: N callable -> all of argv to N (look/sub/.exec is not used)
+PASS 1.4 ... N/a when given as the root
+PASS 1.4 never up: look/nosuch cannot be called -> nothing (look/.exec above it is not tried)
+PASS 1.4 ... nor S/agent/nosuch (S/.exec is above)
+PASS 1.4 shallow: look notes -> look/.exec gets 'notes'
+PASS 1.4 .aosm {"lookup": "deep"}: the deepest callable wins (deep/sub/.exec)
+PASS 1.4 ... deep: cannot call deep/nosub -> one level back (deep/.exec gets it all)
+PASS 1.4 ... deep: the deepest is a plain file -> printed
+PASS 1.4 ... a bad .aosm counts as the default (shallow)
 PASS 1.3a .sock: X kernel ls
-PASS 1.4 X kernel ls == X/kernel ls == X/kernel/ls
+PASS 1.4 X kernel ls == X/kernel ls == X/kernel/ls (the kernel serves K/kernel/ls.sock)
 PASS 1.4 raw: 'kernel ls' to X/.sock == 'ls' to X/kernel/.sock
 PASS 1.4 N.sock == N/.sock (kalias.sock)
+PASS 1.3b .in/.out (two FIFOs): argv line and stdin go to .in, the reply comes from .out
+PASS 1.4 ... N.in/N.out == N/.in/N/.out
+PASS 1.4 ... found going down: W io -> W/io (W cannot be called)
 PASS 1.5 self-exec wins over .sock
-PASS 1.6 exit code comes back over .sock (our trailer): kill unknown -> 1
-PASS 1.6 ... usage error -> 2
+PASS 1.5 .sock wins over .in/.out (iosock has both; its .in has nobody reading)
+PASS 1.6 no exit code over .sock: a failure is line 1 'error: ', aoscall exits 0
+PASS 1.6 ... the raw reply has no trailer (no NUL byte), just the error line
+PASS 1.6 ... usage error
 PASS 1.6 ... argv must start with the domain at X/.sock
-PASS aoscall: nothing to call -> 127
+PASS aoscall: nothing to call -> 127, 'error: ' too
 PASS 1.7 stderr goes with stdout (self-exec)
 
 # 2. kernel v0.1.0-0.1.2
 PASS 2.1 exec <S> -> 0, last line is the proc id
 PASS 2.1 ... stdout is just the id (nothing else printed on success)
-PASS 2.1 exec answered within 1 s (243 ms, aoscall start included)
+PASS 2.1 exec answered within 1 s (107 ms, aoscall start included)
 PASS 2.1 the id is a new one (not alice)
-./run.sh: line 33: /proc/1/environ: Permission denied
-./run.sh: line 33: /proc/108/environ: Permission denied
-./run.sh: line 33: /proc/116/environ: Permission denied
-./run.sh: line 33: /proc/1163/environ: Permission denied
-./run.sh: line 33: /proc/1165/environ: Permission denied
-./run.sh: line 33: /proc/119/environ: Permission denied
-./run.sh: line 33: /proc/125/environ: Permission denied
-./run.sh: line 33: /proc/132/environ: Permission denied
-./run.sh: line 33: /proc/139/environ: Permission denied
-./run.sh: line 33: /proc/142/environ: Permission denied
-./run.sh: line 33: /proc/1499/environ: Permission denied
-./run.sh: line 33: /proc/1501/environ: Permission denied
-./run.sh: line 33: /proc/178/environ: Permission denied
-./run.sh: line 33: /proc/180/environ: Permission denied
-./run.sh: line 33: /proc/19429/environ: Permission denied
-./run.sh: line 33: /proc/2/environ: Permission denied
-./run.sh: line 33: /proc/224/environ: Permission denied
-./run.sh: line 33: /proc/225/environ: Permission denied
-./run.sh: line 33: /proc/237/environ: Permission denied
-./run.sh: line 33: /proc/241/environ: Permission denied
-./run.sh: line 33: /proc/25841/environ: Permission denied
-./run.sh: line 33: /proc/25871/environ: Permission denied
-./run.sh: line 33: /proc/273/environ: Permission denied
-./run.sh: line 33: /proc/296/environ: Permission denied
-./run.sh: line 33: /proc/297/environ: Permission denied
-./run.sh: line 33: /proc/3345318/environ: No such file or directory
-./run.sh: line 33: /proc/3345326/environ: No such file or directory
-./run.sh: line 33: /proc/3345328/environ: No such file or directory
-./run.sh: line 33: /proc/3345342/environ: No such file or directory
-./run.sh: line 33: /proc/3345343/environ: No such file or directory
-./run.sh: line 33: /proc/410/environ: Permission denied
-./run.sh: line 33: /proc/412/environ: Permission denied
-./run.sh: line 33: /proc/416/environ: Permission denied
-./run.sh: line 33: /proc/44400/environ: Permission denied
-./run.sh: line 33: /proc/44406/environ: Permission denied
-./run.sh: line 33: /proc/484/environ: Permission denied
-./run.sh: line 33: /proc/54/environ: Permission denied
-./run.sh: line 33: /proc/6/environ: Permission denied
-./run.sh: line 33: /proc/8589/environ: Permission denied
-./run.sh: line 33: /proc/8603/environ: Permission denied
-PASS 2.1 the agent runs with AOS_PROC_SELF = K/bodies/<id> (pid 3345313)
+PASS 2.1 the agent runs with AOS_PROC_SELF = K/bodies/<id> (pid 3691138)
 PASS 2.1 ... run with no argv (cmdline: the interpreter, then S/.exec, nothing more)
 PASS 2.1 ... X/kernel/procs/<id> links to that body (v0.1.2)
-PASS 2.1 ... the agent opened .sock and wrote state there
+PASS 2.1 ... the agent opened .sock and wrote the proc's state there (running) and its own status (agent/status: idle)
 PASS 2.1 exec a non-runnable target -> 1
-PASS 2.1 exec a relative path -> 2, English, says use an absolute path
+PASS 2.1 exec a relative path -> error, English, says use an absolute path
 PASS 2.1 exec a URL-like target -> 1 (not a unix path; this kernel takes paths only)
 PASS 2.1 exec a bare proc (a shell script)
 PASS 2.1 ... it got no argv, AOS_PROC_SELF = K/bodies/envproc (absolute), cwd there
 PASS 2.1 ... and wrote its state there
-PASS 2.1 ... kill it
+PASS 2.1 ... kill it (through the root K/kernel/kill: the kernel serves K/kernel/kill.sock)
+PASS 2.1 ... gone
+PASS 2.1 a kernel started with inherited AOS_AGENT_SELF / AOS_HOOK_EVENT / AOS_PROC_SELF passes none of them on (user-advice 12-07)
+PASS 2.1 ... (the kernel itself was started with them)
+PASS 2.1 ... errors still go to stdout line 1
 PASS 2.2 ls lists both, one per line
 PASS 2.2 ... two lines
 PASS 2.3 procs <id> <argv> calls the proc's body
 PASS 2.3 X/kernel/procs/<id> is the body, usable as a root
-PASS 2.3 X/kernel/procs <id> ... (rule 4 through the kernel's own .sock)
+PASS 2.3 X/kernel/procs <id> ...: procs cannot be called, so down to procs/<id> (the body)
 PASS 2.4 kill <id> -> 0
 PASS 2.4 ... prints nothing on success
 PASS 2.4 ... the process is gone
@@ -86,8 +65,9 @@ PASS 2.5 add <body> -> last line is its id
 PASS 2.5 ... listed
 PASS 2.5 ... procs solo works
 PASS 2.5 add a non-proc -> 1
-PASS 2.5 add a relative path -> 2, says use an absolute path
+PASS 2.5 add a relative path -> error, says use an absolute path
 PASS 2.1 S/.exec with no argv and no AOS_PROC_SELF -> 2
+PASS 2.1 a failing self-exec agent command: exit 2, line 1 'error: ', nothing on stderr
 PASS 2.6 rm <id> -> 0
 PASS 2.6 ... no longer listed
 PASS 2.6 ... but still running (rm does nothing else)
@@ -95,99 +75,23 @@ PASS 2.6 ... and still answers
 PASS 2.6 rm --kill <id> -> 0
 PASS 2.6 ... the proc ended
 PASS 2.6 rm unknown -> 1
-./run.sh: line 33: /proc/1/environ: Permission denied
-./run.sh: line 33: /proc/108/environ: Permission denied
-./run.sh: line 33: /proc/116/environ: Permission denied
-./run.sh: line 33: /proc/1163/environ: Permission denied
-./run.sh: line 33: /proc/1165/environ: Permission denied
-./run.sh: line 33: /proc/119/environ: Permission denied
-./run.sh: line 33: /proc/125/environ: Permission denied
-./run.sh: line 33: /proc/132/environ: Permission denied
-./run.sh: line 33: /proc/139/environ: Permission denied
-./run.sh: line 33: /proc/142/environ: Permission denied
-./run.sh: line 33: /proc/1499/environ: Permission denied
-./run.sh: line 33: /proc/1501/environ: Permission denied
-./run.sh: line 33: /proc/178/environ: Permission denied
-./run.sh: line 33: /proc/180/environ: Permission denied
-./run.sh: line 33: /proc/19429/environ: Permission denied
-./run.sh: line 33: /proc/2/environ: Permission denied
-./run.sh: line 33: /proc/224/environ: Permission denied
-./run.sh: line 33: /proc/225/environ: Permission denied
-./run.sh: line 33: /proc/237/environ: Permission denied
-./run.sh: line 33: /proc/241/environ: Permission denied
-./run.sh: line 33: /proc/25841/environ: Permission denied
-./run.sh: line 33: /proc/25871/environ: Permission denied
-./run.sh: line 33: /proc/273/environ: Permission denied
-./run.sh: line 33: /proc/296/environ: Permission denied
-./run.sh: line 33: /proc/297/environ: Permission denied
-./run.sh: line 33: /proc/3346971/environ: No such file or directory
-./run.sh: line 33: /proc/3346973/environ: No such file or directory
-./run.sh: line 33: /proc/3346975/environ: No such file or directory
-./run.sh: line 33: /proc/410/environ: Permission denied
-./run.sh: line 33: /proc/412/environ: Permission denied
-./run.sh: line 33: /proc/416/environ: Permission denied
-./run.sh: line 33: /proc/44400/environ: Permission denied
-./run.sh: line 33: /proc/44406/environ: Permission denied
-./run.sh: line 33: /proc/484/environ: Permission denied
-./run.sh: line 33: /proc/54/environ: Permission denied
-./run.sh: line 33: /proc/6/environ: Permission denied
-./run.sh: line 33: /proc/8589/environ: Permission denied
-./run.sh: line 33: /proc/8603/environ: Permission denied
 PASS 2.6 rm an exec'd one -> 0
 PASS 2.6 ... only the link K/kernel/procs/<id> is gone; the body K/bodies/<id> stays and still runs (v0.1.2)
 PASS 2.6 ... still answers through the body
 
 # 3. proc v0.1.0
-./run.sh: line 33: /proc/1/environ: Permission denied
-./run.sh: line 33: /proc/108/environ: Permission denied
-./run.sh: line 33: /proc/116/environ: Permission denied
-./run.sh: line 33: /proc/1163/environ: Permission denied
-./run.sh: line 33: /proc/1165/environ: Permission denied
-./run.sh: line 33: /proc/119/environ: Permission denied
-./run.sh: line 33: /proc/125/environ: Permission denied
-./run.sh: line 33: /proc/132/environ: Permission denied
-./run.sh: line 33: /proc/139/environ: Permission denied
-./run.sh: line 33: /proc/142/environ: Permission denied
-./run.sh: line 33: /proc/1499/environ: Permission denied
-./run.sh: line 33: /proc/1501/environ: Permission denied
-./run.sh: line 33: /proc/178/environ: Permission denied
-./run.sh: line 33: /proc/180/environ: Permission denied
-./run.sh: line 33: /proc/19429/environ: Permission denied
-./run.sh: line 33: /proc/2/environ: Permission denied
-./run.sh: line 33: /proc/224/environ: Permission denied
-./run.sh: line 33: /proc/225/environ: Permission denied
-./run.sh: line 33: /proc/237/environ: Permission denied
-./run.sh: line 33: /proc/241/environ: Permission denied
-./run.sh: line 33: /proc/25841/environ: Permission denied
-./run.sh: line 33: /proc/25871/environ: Permission denied
-./run.sh: line 33: /proc/273/environ: Permission denied
-./run.sh: line 33: /proc/296/environ: Permission denied
-./run.sh: line 33: /proc/297/environ: Permission denied
-./run.sh: line 33: /proc/3347838/environ: No such file or directory
-./run.sh: line 33: /proc/3347842/environ: No such file or directory
-./run.sh: line 33: /proc/3347854/environ: No such file or directory
-./run.sh: line 33: /proc/3347858/environ: No such file or directory
-./run.sh: line 33: /proc/3347859/environ: No such file or directory
-./run.sh: line 33: /proc/3347861/environ: No such file or directory
-./run.sh: line 33: /proc/3347865/environ: No such file or directory
-./run.sh: line 33: /proc/3347866/environ: No such file or directory
-./run.sh: line 33: /proc/3347868/environ: No such file or directory
-./run.sh: line 33: /proc/3347871/environ: No such file or directory
-./run.sh: line 33: /proc/3347874/environ: No such file or directory
-./run.sh: line 33: /proc/410/environ: Permission denied
-./run.sh: line 33: /proc/412/environ: Permission denied
-./run.sh: line 33: /proc/416/environ: Permission denied
-./run.sh: line 33: /proc/44400/environ: Permission denied
-./run.sh: line 33: /proc/44406/environ: Permission denied
-./run.sh: line 33: /proc/484/environ: Permission denied
-./run.sh: line 33: /proc/54/environ: Permission denied
-./run.sh: line 33: /proc/6/environ: Permission denied
-./run.sh: line 33: /proc/8589/environ: Permission denied
-./run.sh: line 33: /proc/8603/environ: Permission denied
-PASS 3.2 X/state is a readable file: idle
+PASS 3.2 X/state is a readable file: the proc's state, running
 PASS 3.2 X/status is the same thing
-PASS 3.2 'X state' as a call
+PASS 3.2 'X state' as a call: the proc's
 PASS 3.2 'X status' as a call
+PASS 3.2 the agent's own status is apart (agent v0.1.1): X agent status
+PASS 3.2 ... X agent state is the same
+PASS 3.2 ... X/agent status (BODY/agent/.sock: argv after "agent")
+PASS 3.2 ... X/agent/status is a readable file (printed by rule 4)
+PASS 3.1 the proc's ctl has only stop: X ctl pause -> error
+PASS 3.1 ... X ctl cancel -> error
+PASS 3.1 the agent's ctl has no stop: X agent ctl stop -> error
+PASS 3.1 ... it is still running
 PASS 3.3 src: last line is the source
 PASS 3.1 ctl stop -> 0
 PASS 3.1 ... the process ends
@@ -200,8 +104,8 @@ PASS 4.1 S agent ask: one-shot answer
 PASS 4.1 ... with S's tools
 PASS 4.1 ... with S's hooks (blockable before_tool in the folder)
 PASS 4.1 ... nothing left running
-PASS 4.1 S agent ask -t 1 (our own here): times out -> 124; a one-shot cannot answer later
-PASS 4.1 ... after about 1 s (1440 ms)
+PASS 4.1 S agent ask -t 1 (our own here): times out -> exit 124 and error: ; a one-shot cannot answer later
+PASS 4.1 ... after about 1 s (1308 ms)
 PASS 4.1 ... the one-shot and its llm are gone
 PASS 4.1 S agent ask -t 0 -> 2
 PASS 4.2 S agent llm
@@ -236,33 +140,43 @@ PASS 4.3 ... (done/blockable not listed)
 PASS 4.3 ... and no warning line in the output (only the 2 hooks)
 PASS 4.3 S agent hook ls succeeds with nothing on stderr
 PASS 4.3 the running one puts the warning in status, line 2 on (first line still idle)
-PASS 4.3 ... first line idle; the state file says the same
+PASS 4.3 ... first line idle; the file agent/status says the same
 PASS 4.3 a folder blockable hook blocks in the running one
 PASS 4.3 a folder notify hook fires
 PASS 4.3 ... (received logged)
+PASS 4.3 tools/ with two tooldefs named echo: only the first in sorted order is taken (user-advice 12-07)
+PASS 4.3 ... two tools (echo, add)
+PASS 4.3 a source hook on a before_ event that does not exist is skipped
+PASS 4.3 ... the running one: status says which echo was skipped and why
+PASS 4.3 ... and the skipped before_custom hooks
+PASS 4.3 ... the model gets echo once
 
 # 5. running agent v0.1.0: say, ask, listen, chat
 PASS 5.1 say with words in argv -> last line is the id
 PASS 5.1 say with the sentence on stdin
 PASS 5.3 listen <id>
 PASS 5.3 listen the stdin one
-PASS 5.3 listen unknown -> 2
+PASS 5.3 listen unknown -> error
 PASS 5.2 ask waits for the answer
-PASS 5.1 empty say -> 2
+PASS 5.1 empty say -> error
+PASS 5.1 words starting with - go after -- (argparse; user-advice 12-07)
+PASS 5.1 ... the sentence is whole
+PASS 5.1 ... without --, a usage error
+PASS 5.2 ask with -- too
 PASS 5.4 chat: a say/listen loop until stdin ends
 PASS 5.4 ... one answer per line
 PASS 5.5 a sentence said mid-round joins it: one shared answer (echo: butting in)
 PASS 5.5 --queue: one answer each (tool results: slept 1 / echo: waits its turn)
 PASS 5.6 ask -t 5: answered in time -> 0
-PASS 5.6 ask -t 1, already in the round -> 124, cannot withdraw (English)
-PASS 5.6 ... after about 1 s (1059 ms)
+PASS 5.6 ask -t 1, already in the round -> error, cannot withdraw (English)
+PASS 5.6 ... after about 1 s (1044 ms)
 PASS 5.6 ... it says how to listen later
 PASS 5.6 ... and it does answer: listen <id>
-PASS 5.6 ask -t 1, waiting for the next model call -> 124, withdrawn
+PASS 5.6 ask -t 1, waiting for the next model call -> error, withdrawn
 PASS 5.6 ... the round goes on without it
-PASS 5.6 ... listen on the withdrawn id -> 1
+PASS 5.6 ... listen on the withdrawn id -> 'error: withdrawn ...' (user-advice 12-07)
 PASS 5.6 ... it is not in the history
-PASS 5.6 ask -t 1 --queue while busy -> 124, withdrawn from the queue
+PASS 5.6 ask -t 1 --queue while busy -> error, withdrawn from the queue
 PASS 5.6 ... the round's answer is its own
 PASS 5.6 ... the queued one never ran
 PASS 5.6 --timeout 0 -> 2
@@ -271,26 +185,27 @@ PASS 5.6 --timeout 0 -> 2
 PASS 6.2 agent status: idle
 PASS 6.2 state first line: busy
 PASS 6.2 ... back to idle
-PASS 6.1 ctl pause -> 0
-PASS 6.1 ... stops between two steps: state paused
+PASS 6.1 agent ctl pause during a tool call -> 0
+PASS 6.1 ... it answered only once it really stopped between two steps (the tool runs 1.5 s; 1462 ms; user-advice 12-07)
+PASS 6.1 ... so the status is paused already when it answers
 PASS 6.1 ... the tool finished, the model not asked yet
 PASS 6.1 edit history while paused
-PASS 6.1 ctl resume -> 0 (agent ctl works too)
+PASS 6.1 agent ctl resume -> 0
 PASS 6.1 ... it goes on; the edit is seen at the next model call
 PASS 6.1 ctl cancel -> 0
-PASS 6.1 ... the round is dropped: listen -> 1, cancelled
+PASS 6.1 ... the round is dropped: listen -> error: cancelled
 PASS 6.1 ... idle again
 PASS 6.1 ... the cancelled sentence is not in the history
 PASS 6.1 cancel a round with a tool call and a sentence that joined it
 PASS 6.1 ... both sentences get cancelled
 PASS 6.1 ... (the one that joined too)
-PASS 6.1 ... all the round wrote is gone: both sentences, the call, the tool result (back to 38 lines)
-PASS 6.1 cancel when idle -> 1
-PASS 6.1 pause when idle
+PASS 6.1 ... all the round wrote is gone: both sentences, the call, the tool result (back to 42 lines)
+PASS 6.1 cancel when idle -> error
+PASS 6.1 pause when idle: answers at once
 PASS 6.2 ... state paused
 PASS 6.1 ... a new sentence waits while paused
 PASS 6.1 ... and is answered after resume
-PASS 6.1 bad ctl word -> 2
+PASS 6.1 bad ctl word -> error
 
 # 7. running agent v0.1.2: history, system
 PASS 7.1 history ls: last 20 by default
@@ -337,11 +252,13 @@ PASS 8.1 llm set <path> [args...] (flags kept as the llm's own)
 PASS 8.1 ... printed
 PASS 8.1 ... used
 PASS 8.1 llm set to nothing callable -> 1
-PASS 8.1 llm set a relative path -> 2, says use an absolute path
+PASS 8.1 llm set a relative path -> error, says use an absolute path
 PASS 8.1 ... the llm did not change
+PASS 8.1 llm set -- <path> ... (a -- before the path is dropped)
+PASS 8.1 ... printed without it
 PASS 8.2 stdin carries the tooldefs
-PASS 8.3 llm prints junk -> the round stops; ask -t 1 times out (124), says why and that it stays
-PASS 8.3 ... after about 1 s (1078 ms)
+PASS 8.3 llm prints junk -> the round stops; ask -t 1 times out (error), says why and that it stays
+PASS 8.3 ... after about 1 s (1088 ms)
 PASS 8.3 ... llm_failed fired
 PASS 8.3 ... back to idle
 PASS 8.3 ... status line 2 says who waits and why (ours)
@@ -353,12 +270,12 @@ PASS 8.3 ... listen on the first now answers
 PASS 8.3 ... and the second
 PASS 8.3 ... status has no waiting line now
 PASS 8.3 ... (just the one line)
-PASS 8.3 llm set with --fail -> every ask stops (124 with -t)
+PASS 8.3 llm set with --fail -> every ask stops (error with -t)
 PASS 8.3 cancel the round that took the waiting ones along
 PASS 8.3 ... the waiting ones are cancelled with it
 PASS 8.3 ... and their lines leave the history too (26 lines)
-PASS 8.3 a one-shot S agent ask whose llm fails -> 1 at once (no next sentence can come; ours)
-PASS 8.3 ... (359 ms)
+PASS 8.3 a one-shot S agent ask whose llm fails -> exit 1 at once, 'error: ' (no next sentence can come; ours)
+PASS 8.3 ... (155 ms)
 
 # 8b. llm/litellm (the real one's adapter, against a fake OpenAI server on 127.0.0.1: no network)
 PASS 8.4 only gpt / chatgpt models: ollama-* -> 2
@@ -386,7 +303,7 @@ PASS 9.1 --name N
 PASS 9.1 not a tool (no JSON from 'X tooldef') -> 1
 PASS 9.1 a folder with tooldef.json but nothing to call -> 1
 PASS 9.1 nothing there -> 1
-PASS 9.1 a relative path -> 2, English, says use an absolute path
+PASS 9.1 a relative path -> error, English, says use an absolute path
 PASS 9.1 ... not added
 PASS 9.2 tools ls: name TAB description
 PASS 9.2 ... 5 tools (echo add sleep touch echo2)
@@ -416,13 +333,14 @@ PASS 9.5 --desc - reads it from stdin (our own)
 PASS 9.5 ... ls
 PASS 9.5 --desc 'two words' over .sock -> 2 (argv is split on spaces)
 PASS 9.5 rm and add again without --desc: back to the tooldef's
-PASS 9.6 a tool gets AOS_AGENT_SELF = the agent's root, absolute (/home/guanyu/.aos/scratch/agent-1207/run-20261207-124854-X3I9/K/bodies/alice-9)
+PASS 9.6 a tool gets AOS_AGENT_SELF = the agent's root, absolute (/home/guanyu/.aos/scratch/agent-1207/run-20261207-131402-Tzcw/K/bodies/alice-9)
 PASS 9.6 ... the old name AGENT_BODY is gone
-PASS 9.6 ... and the kernel's AOS_PROC_SELF does not reach the tool (the agent drops it; ours)
+PASS 9.6 ... and the kernel's AOS_PROC_SELF does not reach the tool (the agent drops it)
+PASS 9.6 ... nor AOS_HOOK_EVENT (that is for hooks)
 PASS 9.6 ... usable as a root
-PASS 9.6 hooks do not get it (notify on tool, blockable on before_tool)
+PASS 9.6 hooks do not get it, they get AOS_HOOK_EVENT = the event (blockable on before_tool, notify on tool)
 PASS 9.6 the llm does not get it
-PASS 9.6 one inherited from outside is dropped (our own): a one-shot S agent ask run with someone's AOS_AGENT_SELF gives its tools none
+PASS 9.6 inherited ones are dropped (user-advice 12-07): a one-shot S agent ask run with someone's AOS_AGENT_SELF, AOS_HOOK_EVENT, AOS_PROC_SELF gives its tools none
 PASS 9.7 a tooldef that breaks: the ask answer has no warning in it
 PASS 9.7 ... (one line)
 PASS 9.7 ... the warning is in status, line 2 on
@@ -434,22 +352,28 @@ PASS 10.1 --name
 PASS 10.1 -b on a non-before_ event -> 1
 PASS 10.1 target not callable -> 1
 PASS 10.1 bad event id -> 2
-PASS 10.1 a relative target -> 2, says use an absolute path
+PASS 10.1 a relative target -> error, says use an absolute path
 PASS 10.2 notify: fires with the event JSON on stdin
 PASS 10.2 ... logged twice (log-ev and log2)
-PASS 10.2 notify does not wait for the hook (62 ms, the hook takes 3 s)
+PASS 10.2 notify does not wait for the hook (88 ms, the hook takes 3 s)
+PASS 10.9 notify hooks in one line (v0.1.5): ask with 2 hooks on received, 1 on done (0.4 s each)
+PASS 10.9 ... the agent does not wait for them (123 ms)
+PASS 10.9 ... one at a time, in event order, on one event in ls order; each knows its event by AOS_HOOK_EVENT
+PASS 10.9 emit: its hooks go in the line too; emit does not wait (40 ms)
+PASS 10.9 ... the stuck one (-t 1) is killed after 1 s and the next runs; AOS_HOOK_EVENT is the emitted name
+PASS 10.9 ... (the stuck one's sleep is gone)
 PASS 10.3 -b on before_received
-PASS 10.3 ... blocks: say -> non-0, the reason on stdout
+PASS 10.3 ... blocks: say -> error, the hook's reason on stdout
 PASS 10.3 ... ask too
 PASS 10.3 ... lets others through
 PASS 10.3 --blockable on before_tool: the reason goes to the model as the result
 PASS 10.3 ... other tools pass
-PASS 10.3 before_llm blocked: the round stops (v0.1.3: ask -t 1 -> 124, stays for next time)
+PASS 10.3 before_llm blocked: the round stops (v0.1.3: ask -t 1 -> error, stays for next time)
 PASS 10.3 ... back to idle
 PASS 10.3 ... after the hook is gone, the next sentence takes it along
 PASS 10.3 ... listen on the blocked one answers the same
 PASS 10.3 -t 1: a hook that times out blocks
-PASS 10.3 ... after about 1 s (1113 ms)
+PASS 10.3 ... after about 1 s (1086 ms)
 PASS 10.3 a hook that dies blocks (no output -> a made-up reason)
 PASS 10.4 hook <event> ls: name TAB kind TAB target
 PASS 10.4 hook ls: events and counts only
@@ -459,8 +383,10 @@ PASS 10.4 hook ls --all
 PASS 10.4 ... 6 lines (alice brings deny-danger)
 PASS 10.5 hook <event> rm
 PASS 10.5 rm unknown -> 1
-PASS 10.8 (v0.1.0) ask -t 0.5 while the before_received hooks still run -> 124, withdrawn with no id
-PASS 10.8 ... after about 0.5 s (685 ms; the hook takes 2 s)
+PASS 10.3 say 'taken' = past the blockable before_received hooks: it waits for them (user-advice 12-07)
+PASS 10.3 ... about 2 s, the hook's time (2095 ms)
+PASS 10.8 (v0.1.0) ask -t 0.5 while the before_received hooks still run -> error, withdrawn with no id (user-advice 12-07)
+PASS 10.8 ... after about 0.5 s (598 ms; the hook takes 2 s)
 PASS 10.8 ... the hook let it through later, but it was not taken in
 PASS 10.6 event received fires
 PASS 10.6 event done fires
@@ -470,8 +396,9 @@ PASS 10.6 event status fires
 PASS 10.6 event before_received fires
 PASS 10.6 event before_tool fires
 PASS 10.6 event before_llm fires
-PASS 10.6 done carries tools_used and pending
-PASS 10.7 every event JSON carries "agent": the absolute root (/home/guanyu/.aos/scratch/agent-1207/run-20261207-124854-X3I9/K/bodies/alice-11)
+PASS 10.6 done carries "tools": how many tool calls ran this round (v0.1.5), and pending (ours)
+PASS 10.6 ... a round with no tool call: "tools": 0
+PASS 10.7 every event JSON carries "agent": the absolute root (/home/guanyu/.aos/scratch/agent-1207/run-20261207-131402-Tzcw/K/bodies/alice-12)
 PASS 10.7 ... usable as a root (status through it)
 PASS 10.7 a tool is called with its args only (no "agent")
 PASS 10.7 ... its stdin was exactly the args
@@ -491,9 +418,11 @@ PASS 11.3 emit before_anything -> 1
 PASS 11.3 a bad event id -> 2
 PASS 11.3 emit ls -> 2
 PASS 11.4 nobody hooked -> still 0
-PASS 11.4 emit does not wait for the hooks (69 ms, the hook takes 3 s)
+PASS 11.4 emit does not wait for the hooks (131 ms, the hook takes 3 s)
 PASS 11.5 -b on a new non-before_ event -> 1
-PASS 11.5 -b on a new before_ event is taken, though nothing can fire it
+PASS 11.5 before_ names are kept for the built-in: -b on before_custom -> error listing the ones there (v0.1.5)
+PASS 11.5 ... without -b too
+PASS 11.5 ... nothing hung there
 PASS 11.6 the agent's own tool can emit (through AOS_AGENT_SELF)
 PASS 11.6 ... the hook got it
 PASS 11.7 a source folder can hook a new event too
@@ -506,16 +435,15 @@ PASS 12.2 ... reminders: 0
 PASS 12.2 ... nudges: 3 (the default; this line is our own)
 PASS 12.2 ... goal_set emitted: agent, status, goal, reminders
 PASS 12.2 ... hook ls -a: done -> goal_remind (notify)
-PASS 12.2 ... and tool -> goal_progress (notify)
-PASS 12.2 ... no other builtin hook
+PASS 12.2 ... that one hook only (no hook on tool any more)
 PASS 12.2 ... goal_done shows in tools ls
 PASS 12.3 nudged after the round; the model calls goal_done (it finds the agent by AOS_AGENT_SELF); status done
 PASS 12.3 ... the reminder is in the history
 PASS 12.3 ... the goal_done call succeeded (history: goal_done: ok)
-PASS 12.3 ... the tool event's goal progress put the count back to 0
+PASS 12.3 ... that round ran a tool: done tools: 1 -> goal remind --tools 1 put the count back to 0
 PASS 12.3 ... goal_done emitted (status done)
 PASS 12.4 goal clear
-PASS 12.4 ... both hooks are gone
+PASS 12.4 ... the hook is gone
 PASS 12.4 ... the tool is gone
 PASS 12.4 ... no goal
 PASS 12.5 goal set (stdin), no tool use
@@ -526,30 +454,35 @@ PASS 12.5 ... one more sentence says it paused
 PASS 12.5 ... goal shows reminders: 3
 PASS 12.5 ... goal_paused emitted (status paused, reminders 3)
 PASS 12.6 using a tool counts as progress
-PASS 12.6 ... reminders stay at 0 or 1 (goal progress and goal remind are two notify hooks: either may come first)
-PASS 12.6 ... several reminders, never reminder 2
-PASS 12.6 goal clear stops it
+PASS 12.6 ... the first round used no tool: reminder 1; the model then calls echo
+PASS 12.6 ... that round ran a tool, so the count is back to 0 (one done hook, --tools K: no race)
+PASS 12.6 ... and nobody is nudged after a round with progress: one reminder in all
 PASS 12.6 ... the history stops growing
+PASS 12.6 ... the goal is still active (nothing will remind it until someone talks)
+PASS 12.6 goal clear
 PASS 12.7 goal done by hand
 PASS 12.7 ... 
 PASS 12.7 ... status done
 PASS 12.8 goal clear after someone took a hook away: still 0
 PASS 12.8 ... the tool is gone
-PASS 12.8 ... the other hook is gone
 PASS 12.9 goal set -n 1
 PASS 12.9 ... pauses after 1 reminder
 PASS 12.9 ... reminder 1, no reminder 2, then the pause sentence
 PASS 12.9 goal set --nudges 5
 PASS 12.9 ... goal shows nudges: 5
 PASS 12.9 -n 0 -> 2
-PASS 12.10 goal remind with no goal -> 1
-PASS 12.10 goal progress with no goal -> 1
-PASS 12.10 goal remind takes no arguments -> 2
+PASS 12.10 goal remind with no goal -> error
+PASS 12.10 goal progress is gone (v0.1.7: --tools K instead)
+PASS 12.10 goal remind takes no other arguments
+PASS 12.10 ... --tools must be a number
 PASS 12.10 a person calls goal remind: it says the reminder (prints its id)
 PASS 12.10 ... reminders: 1
 PASS 12.10 ... the reminder is in the history
-PASS 12.10 goal progress -> 0, the count back to 0
+PASS 12.10 goal remind --tools 2 (K > 0: progress) -> not reminded, the count back to 0
 PASS 12.10 ... reminders: 0
+PASS 12.10 --tools 0 is the same as none: it reminds
+PASS 12.10 ... reminders: 1
+PASS 12.10 ... back to 0 for the rest
 PASS 12.10 remind twice more (-n 2)
 PASS 12.10 a third time: pauses and says so
 PASS 12.10 ... status paused
@@ -557,7 +490,7 @@ PASS 12.10 ... the pause sentence
 PASS 12.10 remind on a paused goal: nothing said, 0
 PASS 12.10 goal set starts it again
 PASS 12.10 ... and hangs the done hook again
-PASS 12.10 remind while a round runs: nothing said
+PASS 12.10 a person calls remind mid-round: not reminded, says why in English, not a failure (user-advice 12-07)
 PASS 12.10 remind with a message queued: nothing said
 PASS 12.10 ... reminders still 0
 PASS 12.11 goal_done run by itself (no AOS_AGENT_SELF) -> 1
@@ -565,53 +498,8 @@ PASS 12.11 goal_done run by itself (no AOS_AGENT_SELF) -> 1
 # 13. the end: stop everything, nothing left
 PASS 13.1 kernel ls before the end
 PASS 13.1 the kernel ended on SIGTERM
-./run.sh: line 33: /proc/1/environ: Permission denied
-./run.sh: line 33: /proc/108/environ: Permission denied
-./run.sh: line 33: /proc/116/environ: Permission denied
-./run.sh: line 33: /proc/1163/environ: Permission denied
-./run.sh: line 33: /proc/1165/environ: Permission denied
-./run.sh: line 33: /proc/119/environ: Permission denied
-./run.sh: line 33: /proc/125/environ: Permission denied
-./run.sh: line 33: /proc/132/environ: Permission denied
-./run.sh: line 33: /proc/139/environ: Permission denied
-./run.sh: line 33: /proc/142/environ: Permission denied
-./run.sh: line 33: /proc/1499/environ: Permission denied
-./run.sh: line 33: /proc/1501/environ: Permission denied
-./run.sh: line 33: /proc/178/environ: Permission denied
-./run.sh: line 33: /proc/180/environ: Permission denied
-./run.sh: line 33: /proc/19429/environ: Permission denied
-./run.sh: line 33: /proc/2/environ: Permission denied
-./run.sh: line 33: /proc/224/environ: Permission denied
-./run.sh: line 33: /proc/225/environ: Permission denied
-./run.sh: line 33: /proc/237/environ: Permission denied
-./run.sh: line 33: /proc/241/environ: Permission denied
-./run.sh: line 33: /proc/25841/environ: Permission denied
-./run.sh: line 33: /proc/25871/environ: Permission denied
-./run.sh: line 33: /proc/273/environ: Permission denied
-./run.sh: line 33: /proc/296/environ: Permission denied
-./run.sh: line 33: /proc/297/environ: Permission denied
-./run.sh: line 33: /proc/3368536/environ: No such file or directory
-./run.sh: line 33: /proc/3368538/environ: No such file or directory
-./run.sh: line 33: /proc/3368541/environ: No such file or directory
-./run.sh: line 33: /proc/3368542/environ: No such file or directory
-./run.sh: line 33: /proc/3368544/environ: No such file or directory
-./run.sh: line 33: /proc/3368546/environ: No such file or directory
-./run.sh: line 33: /proc/3368547/environ: No such file or directory
-./run.sh: line 33: /proc/3368548/environ: No such file or directory
-./run.sh: line 33: /proc/3368550/environ: No such file or directory
-./run.sh: line 33: /proc/3368551/environ: No such file or directory
-./run.sh: line 33: /proc/3368553/environ: No such file or directory
-./run.sh: line 33: /proc/410/environ: Permission denied
-./run.sh: line 33: /proc/412/environ: Permission denied
-./run.sh: line 33: /proc/416/environ: Permission denied
-./run.sh: line 33: /proc/44400/environ: Permission denied
-./run.sh: line 33: /proc/44406/environ: Permission denied
-./run.sh: line 33: /proc/484/environ: Permission denied
-./run.sh: line 33: /proc/54/environ: Permission denied
-./run.sh: line 33: /proc/6/environ: Permission denied
-./run.sh: line 33: /proc/8589/environ: Permission denied
-./run.sh: line 33: /proc/8603/environ: Permission denied
 PASS 13.1 its 12 procs ended with it
 PASS 13.2 no process left behind
+PASS 13.3 every failed command over .sock said 'error: ' on line 1 (the servers log BUG otherwise)
 
-TOTAL: 416 PASS, 0 FAIL (86 s; scratch /home/guanyu/.aos/scratch/agent-1207/run-20261207-124854-X3I9)
+TOTAL: 474 PASS, 0 FAIL (101 s; scratch /home/guanyu/.aos/scratch/agent-1207/run-20261207-131402-Tzcw)

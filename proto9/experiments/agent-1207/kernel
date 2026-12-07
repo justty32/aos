@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-# kernel: a tiny aos kernel daemon (kernel spec v0.1.0-v0.1.2) -- `kernel K` serves K/.sock (argv "kernel ...") and K/kernel/.sock (the same without "kernel"); exec (runs the target with no argv, env AOS_PROC_SELF=K/bodies/<id>), kill, add, rm [--kill], ls, procs; K/kernel/procs/<id> links to each proc's running body; exec/add take absolute paths only. Runs until SIGTERM, then kills what it exec'd and still manages.
+# kernel: a tiny aos kernel daemon (kernel spec v0.1.0-v0.1.2) -- `kernel K` serves K/.sock (argv "kernel ..."), K/kernel/.sock (the same without "kernel") and K/kernel/<sub>.sock for exec kill add rm ls (so K/kernel/ls is a root, call format rule 4 looks down only); exec (runs the target with no argv, env AOS_PROC_SELF=K/bodies/<id>), kill, add, rm [--kill], ls, procs; K/kernel/procs/<id> links to each proc's running body; exec/add take absolute paths only; a failure is "error: ..." on stdout line 1, nothing ever goes to stderr of a call. Runs until SIGTERM, then kills what it exec'd and still manages.
 import os, re, signal, subprocess, sys, threading, time
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import aoslib as L
 
 if len(sys.argv) != 2:
-    print('usage: kernel K   (K: a folder to serve; made if missing)')
+    print('error: usage: kernel K   (K: a folder to serve; made if missing)')
     sys.exit(2)
+for v in ('AOS_AGENT_SELF', 'AOS_PROC_SELF', 'AOS_HOOK_EVENT'):   # inherited ones are not ours to pass on (user-advice 12-07)
+    os.environ.pop(v, None)
 K = os.path.abspath(sys.argv[1])
 PROCS, BODIES, LOGS = (os.path.join(K, 'kernel', 'procs'), os.path.join(K, 'bodies'), os.path.join(K, 'logs'))
 for d in (PROCS, BODIES, LOGS):
@@ -15,6 +17,12 @@ for d in (PROCS, BODIES, LOGS):
 lock = threading.Lock()
 procs = {}     # id -> {"path": body, "popen": Popen or None (added, not ours)}
 USAGE = 'usage: kernel exec <target> | kill <id> | add <target> | rm [--kill] <id> | ls | procs <id> <argv...>'
+SUBS = ('exec', 'kill', 'add', 'rm', 'ls')      # each also gets K/kernel/<sub>.sock
+
+
+def fail(out, msg, rc=1):
+    out.write(L.err_text(msg))
+    return rc
 
 
 def log(msg):
@@ -51,7 +59,7 @@ def kill_entry(pid_, e):
     p = e['popen']
     if p is None:                      # added, not started by us: we have no PID, so ask it to stop
         rc, out = L.call_capture(e['path'], ['ctl', 'stop'], b'', timeout=10)
-        return rc, out
+        return (1 if L.failed(rc, out) else 0), out
     try:
         os.killpg(p.pid, signal.SIGTERM)
     except OSError:
@@ -86,13 +94,11 @@ def cmd(argv, stdin, out):
             raise L.UsageError('usage: kernel exec <target>')
         bad = check_target('kernel exec', rest[0])
         if bad:
-            out.write(bad[1] + '\n')
-            return bad[0]
+            return fail(out, bad[1], bad[0])
         target = os.path.normpath(rest[0])
         m = L.method(target)
         if not m or m[0] != 'exec':
-            out.write(f'cannot start {target}: it cannot be self-executed (no executable, no .exec)\n')
-            return 1
+            return fail(out, f'cannot start {target}: it cannot be self-executed (no executable, no .exec)')
         with lock:
             pid_ = new_id(os.path.basename(target.rstrip('/')))
             body = os.path.join(BODIES, pid_)
@@ -110,8 +116,7 @@ def cmd(argv, stdin, out):
         while time.time() < end and p.poll() is None and not L.is_sock(os.path.join(body, '.sock')):
             time.sleep(0.01)
         if p.poll() is not None:
-            out.write(f'{pid_} ended at once (exit {p.returncode}); see {LOGS}/{pid_}.log\n')
-            return 1
+            return fail(out, f'{pid_} ended at once (exit {p.returncode}); see {LOGS}/{pid_}.log')
         out.write(pid_ + '\n')
         return 0
     if sub == 'kill':
@@ -120,24 +125,21 @@ def cmd(argv, stdin, out):
         with lock:
             e = procs.get(rest[0])
             if not e:
-                out.write(f'no proc "{rest[0]}"\n')
-                return 1
+                return fail(out, f'no proc "{rest[0]}"')
             drop(rest[0])
         rc, msg = kill_entry(rest[0], e)
         if rc:
-            out.write(msg)
-        return 1 if rc else 0
+            return fail(out, f'{rest[0]} did not stop: {msg.strip()}')
+        return 0
     if sub == 'add':
         if len(rest) != 1:
             raise L.UsageError('usage: kernel add <target>')
         bad = check_target('kernel add', rest[0])
         if bad:
-            out.write(bad[1] + '\n')
-            return bad[0]
+            return fail(out, bad[1], bad[0])
         target = os.path.normpath(rest[0])
         if not L.method(target):
-            out.write(f'cannot add {target}: nothing to call there (not an aos proc)\n')
-            return 1
+            return fail(out, f'cannot add {target}: nothing to call there (not an aos proc)')
         with lock:
             pid_ = new_id(os.path.basename(target.rstrip('/')))
             procs[pid_] = {'path': target, 'popen': None}
@@ -152,14 +154,12 @@ def cmd(argv, stdin, out):
         with lock:
             e = procs.get(a.id)
             if not e:
-                out.write(f'no proc "{a.id}"\n')
-                return 1
+                return fail(out, f'no proc "{a.id}"')
             drop(a.id)
         if a.kill:
             rc, msg = kill_entry(a.id, e)
             if rc:
-                out.write(msg)
-                return 1
+                return fail(out, f'{a.id} did not stop: {msg.strip()}')
         return 0
     if sub == 'ls':
         with lock:
@@ -171,9 +171,9 @@ def cmd(argv, stdin, out):
         with lock:
             e = procs.get(rest[0])
         if not e:
-            out.write(f'no proc "{rest[0]}"\n')
-            return 1
-        return L.call_stream(os.path.join(PROCS, rest[0]), rest[1:], stdin, out.write)
+            return fail(out, f'no proc "{rest[0]}"')
+        rc = L.call_stream(os.path.join(PROCS, rest[0]), rest[1:], stdin, out.write)
+        return rc if rc in (126, 127) else 0     # the proc's own reply is passed on as is (its "error: " line, if any)
     raise L.UsageError(f'unknown command "{sub}"; {USAGE}')
 
 
@@ -186,13 +186,16 @@ def top(argv, stdin, out):
 done = threading.Event()
 signal.signal(signal.SIGTERM, lambda *_: done.set())
 signal.signal(signal.SIGINT, lambda *_: done.set())
-s1 = L.serve(os.path.join(K, '.sock'), top)
-s2 = L.serve(os.path.join(K, 'kernel', '.sock'), cmd)
+servers = [(L.serve(os.path.join(K, '.sock'), top, 'kernel'), os.path.join(K, '.sock')),
+           (L.serve(os.path.join(K, 'kernel', '.sock'), cmd, 'kernel'), os.path.join(K, 'kernel', '.sock'))]
+for sub in SUBS:          # rule 4 looks down only: K/kernel/ls is a root only if something is there
+    sp = os.path.join(K, 'kernel', sub + '.sock')
+    servers.append((L.serve(sp, lambda argv, stdin, out, sub=sub: cmd([sub] + argv, stdin, out), 'kernel'), sp))
 log(f'up: {K}')
 while not done.wait(0.2):
     pass
-L.stop_serving(s1, os.path.join(K, '.sock'))
-L.stop_serving(s2, os.path.join(K, 'kernel', '.sock'))
+for srv, sp in servers:
+    L.stop_serving(srv, sp)
 with lock:
     left = list(procs.items())
     for i, _ in left:

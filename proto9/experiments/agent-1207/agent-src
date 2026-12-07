@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# agent-src: the `.exec` of an agent source folder S (agent spec, source v0.1.0-v0.1.3; S/.exec is a symlink to this file): run with no argv and AOS_PROC_SELF=BODY (what kernel exec does, kernel v0.1.0) it becomes a running agent there; `agent ask` is one-shot; `agent llm|system|tools ls|tools get|hook ls` show S's defaults, read-only. Nothing goes to stderr on success.
+# agent-src: the `.exec` of an agent source folder S (agent spec, source v0.1.0-v0.1.3; S/.exec is a symlink to this file): run with no argv and AOS_PROC_SELF=BODY (what kernel exec does, kernel v0.1.0) it becomes a running agent there; `agent ask` is one-shot; `agent llm|system|tools ls|tools get|hook ls` show S's defaults, read-only. A failure prints "error: ..." as stdout line 1 and exits non-0; nothing goes to stderr.
 import os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
@@ -16,12 +16,12 @@ def main(argv):
     if not argv:
         body = os.environ.get(A.PROC_ENV, '')
         if not body.startswith('/'):
-            sys.stdout.write(f'no argv and no absolute {A.PROC_ENV}: kernel exec runs me with {A.PROC_ENV}=<the proc\'s '
-                             f'root>; by hand use an agent command\n{USAGE}')
+            sys.stdout.write(L.err_text(f'no argv and no absolute {A.PROC_ENV}: kernel exec runs me with {A.PROC_ENV}=<the '
+                                        f'proc\'s root>; by hand use an agent command\n{USAGE}'))
             return 2
         return A.run(S, body)
     if argv[:1] != ['agent'] or len(argv) < 2:
-        sys.stdout.write(USAGE)
+        sys.stdout.write(L.err_text(USAGE))
         return 2
     sub, rest = argv[1], argv[2:]
     if sub == 'ask':
@@ -36,7 +36,7 @@ def main(argv):
         if not text.strip():
             raise L.UsageError('agent ask: empty message (give it in argv or on stdin)')
         rc, ans = A.ask_once(S, text, a.queue, a.timeout)
-        print(ans)
+        sys.stdout.write(L.err_text(ans) if rc else ans + '\n')
         return rc
     d = A.load_source(S)
     if sub == 'llm' and not rest:
@@ -62,7 +62,7 @@ def main(argv):
     if sub == 'hook' and len(rest) == 2 and rest[1] == 'ls':
         sys.stdout.write(A.hook_lines(d['hooks'], event=rest[0]))
         return 0
-    sys.stdout.write(f'agent source is read-only here (no set, add, rm); {USAGE}')
+    sys.stdout.write(L.err_text(f'agent source is read-only here (no set, add, rm); {USAGE}'))
     return 2
 
 
@@ -70,5 +70,5 @@ if __name__ == '__main__':
     try:
         sys.exit(main(sys.argv[1:]))
     except L.UsageError as e:
-        print(e)
+        sys.stdout.write(L.err_text(str(e)))
         sys.exit(2)

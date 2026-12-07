@@ -1,10 +1,10 @@
-scratch: /home/guanyu/.aos/scratch/agent-1207/real-20261207-124720-dBt4
+scratch: /home/guanyu/.aos/scratch/agent-1207/real-20261207-131215-ThBY
 model: chatgpt-gpt-6-sol
 PASS 0 the proxy lists chatgpt-gpt-6-sol
-PASS 1 kernel exec the source folder (absolute path)
+PASS 1 kernel exec the source folder (absolute path; over .sock no exit code: line 1 is not 'error: ')
 PASS 1 ... its llm is llm/litellm --model chatgpt-gpt-6-sol
-     asked in 4 s; answer: 1111111111111111110
-PASS 2 ask -> 0
+     asked in 5 s; answer: 1111111111111111110
+PASS 2 ask answered (aoscall 0; over .sock a failure would be line 1 'error: ')
 PASS 2 the answer has 1111111111111111110 (commas and spaces ignored)
 PASS 3 the history has the assistant's add call
 PASS 3 ... and the tool entry: add, ok, the sum
@@ -13,9 +13,10 @@ PASS 3 ... and the tool entry: add, ok, the sum
        2	assistant	[call add]
        3	tool	add: ok
        4	assistant	1111111111111111110
+PASS 3 the done event (a notify hook) says "tools": 1 and the hook got AOS_HOOK_EVENT=done
 PASS 4 status: idle, no warnings
 PASS 5 the kernel ended on SIGTERM
 PASS 5 ... and its agent with it
 PASS 5 no process left behind
 
-TOTAL: 11 PASS, 0 FAIL (6 s; model chatgpt-gpt-6-sol; scratch /home/guanyu/.aos/scratch/agent-1207/real-20261207-124720-dBt4)
+TOTAL: 12 PASS, 0 FAIL (7 s; model chatgpt-gpt-6-sol; scratch /home/guanyu/.aos/scratch/agent-1207/real-20261207-131215-ThBY)

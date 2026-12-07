@@ -1,17 +1,18 @@
-# agent.py: the running agent of the agent-1207 prototype (agent spec, running body v0.1.0-v0.1.7, on top of proc v0.1.0) -- one process serving BODY/.sock and writing BODY/state (BODY = AOS_PROC_SELF from kernel exec); also loads an agent source folder (source v0.1.3) and runs in-process for a one-shot `S agent ask`.
-import copy, json, os, re, signal, sys, threading, time
+# agent.py: the running agent of the agent-1207 prototype (agent spec, running body v0.1.0-v0.1.7, on top of proc v0.1.0) -- one process serving BODY/.sock (all argv) and BODY/agent/.sock (argv after "agent"), writing BODY/state (the proc's: running|stopping) and BODY/agent/status (the agent's: idle|busy|paused|stopping); BODY = AOS_PROC_SELF from kernel exec; also loads an agent source folder (source v0.1.3) and runs in-process for a one-shot `S agent ask`.
+import collections, copy, json, os, re, signal, sys, threading, time
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import aoslib as L
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 EVENTS = ['received', 'done', 'tool', 'llm_failed', 'status', 'before_received', 'before_tool', 'before_llm']
+BEFORE_EVENTS = [e for e in EVENTS if e.startswith('before_')]     # v0.1.5: before_ names are kept for these
 EVENT_RE = re.compile(r'^[A-Za-z0-9_-]+$')
-GOAL_HOOKS = {'done': ('goal_remind', os.path.join(HERE, 'builtin', 'goal_remind')),       # v0.1.7: event -> (hook name, target)
-              'tool': ('goal_progress', os.path.join(HERE, 'builtin', 'goal_progress'))}
+GOAL_HOOKS = {'done': ('goal_remind', os.path.join(HERE, 'builtin', 'goal_remind'))}      # v0.1.7: event -> (hook name, target)
 GOAL_TOOL = os.path.join(HERE, 'builtin', 'goal_done')
 SELF_ENV = 'AOS_AGENT_SELF'   # v0.1.4: put in the env of the tools it calls = this agent's root (absolute)
 PROC_ENV = 'AOS_PROC_SELF'    # kernel v0.1.0: kernel exec runs the target with no argv and this = the proc's root (absolute)
+HOOK_ENV = 'AOS_HOOK_EVENT'   # v0.1.5: put in the env of a hook = the event's name (built-in and emitted alike)
 MAX_WARNINGS = 10      # status keeps the last 10 distinct warnings (lines after the first)
 LLM_TIMEOUT, TOOL_TIMEOUT, HOOK_TIMEOUT = 300, 300, 60
 ASK_TIMEOUT = 600      # v0.1.0 ask -t default
@@ -39,6 +40,14 @@ def check_event(ev):
         return f'bad event id "{ev}": only letters, digits, _ and -'
     if ev == 'ls':
         return 'an event cannot be called "ls"'
+    return None
+
+
+def check_hook_event(ev):
+    """v0.1.5: before_ names are kept for the built-in ones: a hook on a before_ event that does not exist is refused."""
+    if ev.startswith('before_') and ev not in BEFORE_EVENTS:
+        return (f'"{ev}" is not a built-in before_ event; before_ names are kept for the agent\'s own, and the ones there '
+                f'are: {" ".join(BEFORE_EVENTS)}')
     return None
 
 
@@ -72,8 +81,8 @@ def ask_timeout_text(t, mid, where, root):
         return (head + f'The message (id {mid}) had not been taken in yet ({at}), so it was withdrawn: the agent never saw it '
                 'and will not answer it. Say or ask again if you still want an answer.')
     return (head + f'The message (id {mid}) was already taken into the current round, so it could not be withdrawn: the agent '
-            f'may still answer it. Use "{root} agent listen {mid}" to get the answer later, or "{root} ctl cancel" to drop '
-            'the whole round (and every message in it).')
+            f'may still answer it. Use "{root} agent listen {mid}" to get the answer later, or "{root} agent ctl cancel" to '
+            'drop the whole round (and every message in it).')
 
 
 # ---------- the source folder (source v0.1.3) ----------
@@ -108,15 +117,15 @@ def load_source(S):
         except ValueError as e:
             log(f'source tool skipped: {e}')
             continue
-        if name in d['tools']:
-            log(f'source tool skipped: {path}: name "{name}" already taken')
+        if name in d['tools']:      # user-advice 12-07: the first in sorted order wins, the others become warnings
+            log(f'source tool skipped: {path}: name "{name}" already taken by {d["tools"][name]} (the first in sorted order)')
             continue
         d['tools'][name] = path
     hd = os.path.join(ad, 'hooks')
     for ev in sorted(os.listdir(hd)) if os.path.isdir(hd) else []:
-        bad = check_event(ev)
+        bad = check_event(ev) or check_hook_event(ev)
         if bad:
-            log(f'source hooks skipped: {bad}')
+            log(f'source hooks skipped: {os.path.join(hd, ev)}: {bad}')
             continue
         for kind in ('notify', 'blockable'):
             kd = os.path.join(hd, ev, kind)
@@ -164,11 +173,11 @@ def tool_lines(tools, descs=None):
 
 def tool_get(tools, name, descs=None):
     if name not in tools:
-        return 1, f'no tool named "{name}"\n'
+        return 1, L.err_text(f'no tool named "{name}"')
     try:
         td = L.read_tooldef(tools[name])
     except ValueError as e:
-        return 1, f'{e}\n'
+        return 1, L.err_text(str(e))
     td['name'] = name
     if descs and name in descs:
         td['description'] = descs[name]
@@ -193,6 +202,30 @@ def read_text(words, stdin):
     return stdin.read().decode('utf-8', 'replace').rstrip('\n') if stdin is not None else ''
 
 
+def reply(out, rc, text):
+    """Write a command's result: a failure as "error: <English>" on line 1 (agent v0.1.0 #5; nothing on stderr ever)."""
+    if rc:
+        out.write(L.err_text(text))
+    elif text:
+        out.write(text if text.endswith('\n') else text + '\n')
+    return rc
+
+
+def write_file(path, text):
+    tmp = os.path.join(os.path.dirname(path), '.' + os.path.basename(path) + '.tmp')
+    with open(tmp, 'w') as fh:
+        fh.write(text)
+    os.replace(tmp, path)
+
+
+def read_file(path):
+    try:
+        with open(path, encoding='utf-8', errors='replace') as fh:
+            return fh.read()
+    except OSError:
+        return ''
+
+
 # ---------- the running agent ----------
 
 class Agent:
@@ -201,8 +234,9 @@ class Agent:
         # `S agent ask` run inside another agent's tool) must not reach our hooks, llm or tools. One agent per process.
         # Likewise AOS_PROC_SELF (kernel v0.1.0): read once by run(); a tool or hook is also run with no argv, and one that is
         # an agent source folder must not take it for "kernel exec started me here".
-        os.environ.pop(SELF_ENV, None)
-        os.environ.pop(PROC_ENV, None)
+        # user-advice 12-07: drop all three inherited ones (AOS_HOOK_EVENT too: a hook that runs a one-shot ask), give only ours.
+        for v in (SELF_ENV, PROC_ENV, HOOK_ENV):
+            os.environ.pop(v, None)
         self.body, self.src = body, src
         self.cv = threading.Condition(threading.RLock())
         self.llm, self.system, self.history = [], '', []
@@ -218,7 +252,10 @@ class Agent:
         self.paused = self.stopping = self.gate_waiting = False
         self.state = self.state_text = None
         self.children = set()
-        self.hook_threads = []
+        self.hookq = collections.deque()     # v0.1.5: the notify hooks, one line for the whole agent, run one at a time
+        self.hook_busy = False
+        self.hook_quit = False
+        self.hook_worker = None
         self.update_state()
 
     def apply_source(self, d):
@@ -252,11 +289,11 @@ class Agent:
             if text == self.state_text:
                 return
             old, self.state, self.state_text = self.state, s, text
-            if self.body:
-                tmp = os.path.join(self.body, '.state.tmp')
-                with open(tmp, 'w') as fh:
-                    fh.write(text)
-                os.replace(tmp, os.path.join(self.body, 'state'))
+            if self.body:       # v0.1.1: the agent's own status, apart from the proc's BODY/state
+                write_file(os.path.join(self.body, 'agent', 'status'), text)
+                if s == 'stopping':
+                    write_file(os.path.join(self.body, 'state'), 'stopping\n')
+            self.cv.notify_all()
         if old is not None and old != s:
             self.fire('status', {'from': old, 'to': s})
 
@@ -273,24 +310,52 @@ class Agent:
         with self.cv:
             return [(n, dict(h)) for n, h in self.hooks.get(event, {}).items() if h['blockable'] == blockable]
 
+    def hook_env(self, event):
+        return dict(os.environ, **{HOOK_ENV: event})
+
     def fire(self, event, data):
         self.fire_raw(event, json.dumps({'event': event, 'agent': self.body, **data}, ensure_ascii=False).encode())
 
     def fire_raw(self, event, ev):
-        for n, h in self._hooks(event, False):
-            t = threading.Thread(target=L.call_capture, args=(h['target'], [], ev),
-                                 kwargs={'timeout': h['timeout'], 'procs': self.children}, daemon=True)
-            t.start()
-            self.hook_threads.append(t)
+        """Notify: queue the hooks in the agent's one line (event order; on one event, the hook ls order); not waited for."""
+        hs = self._hooks(event, False)
+        if not hs:
+            return
+        with self.cv:
+            if self.hook_quit:
+                return
+            for n, h in hs:
+                self.hookq.append((event, n, h, ev))
+            if self.hook_worker is None:
+                self.hook_worker = threading.Thread(target=self.hook_loop, daemon=True)
+                self.hook_worker.start()
+            self.cv.notify_all()
+
+    def hook_loop(self):
+        """v0.1.5: one notify hook at a time; each has its timeout (60 s or -t): when it runs out it is killed, the next goes."""
+        while True:
+            with self.cv:
+                while not self.hookq and not self.hook_quit:
+                    self.hook_busy = False
+                    self.cv.notify_all()
+                    self.cv.wait()
+                if self.hook_quit:
+                    self.hook_busy = False
+                    self.cv.notify_all()
+                    return
+                event, n, h, ev = self.hookq.popleft()
+                self.hook_busy = True
+            L.call_capture(h['target'], [], ev, timeout=h['timeout'], procs=self.children, env=self.hook_env(event))
 
     def gate(self, event, data):
-        """Fire the notify hooks, then run the blockable ones in order; the first non-0 (or crash, or timeout) blocks. Returns the reason or None."""
+        """Queue the notify hooks, then run the blockable ones in order; the first non-0 (or crash, or timeout) blocks.
+        Returns (hook name, reason) or None."""
         self.fire(event, data)
         ev = json.dumps({'event': event, 'agent': self.body, **data}, ensure_ascii=False).encode()
         for n, h in self._hooks(event, True):
-            rc, out = L.call_capture(h['target'], [], ev, timeout=h['timeout'], procs=self.children)
+            rc, out = L.call_capture(h['target'], [], ev, timeout=h['timeout'], procs=self.children, env=self.hook_env(event))
             if rc != 0:
-                return out.strip() or f'blocked by hook {n} (exit {rc})'
+                return n, out.strip() or f'blocked by hook {n} (exit {rc})'
         return None
 
     # ----- talking (v0.1.0) -----
@@ -299,9 +364,9 @@ class Agent:
         box['mid'] is set the moment it is taken in."""
         if self.stopping:
             return 1, 'agent is stopping'
-        reason = self.gate('before_received', {'text': text, 'queue': queue})
-        if reason is not None:
-            return 1, reason
+        blocked = self.gate('before_received', {'text': text, 'queue': queue})
+        if blocked is not None:     # say "taken" = past the blockable before_received hooks (user-advice 12-07)
+            return 1, f'not taken: the before_received hook "{blocked[0]}" blocked it: {blocked[1]}'
         with self.cv:
             if box is not None and box.get('abort'):
                 return 1, 'withdrawn (the ask timed out while the before_received hooks ran)'
@@ -319,7 +384,7 @@ class Agent:
         """Wait for the answer; with end (a time.time()), give up then and return None."""
         with self.cv:
             if mid not in self.known:
-                return 2, f'unknown id "{mid}"'
+                return 1, f'unknown id "{mid}"'
             while mid not in self.answers:
                 if end is None:
                     self.cv.wait()
@@ -355,7 +420,7 @@ class Agent:
                 if m['id'] == mid:
                     del self.inbox[i]
                     msg = ask_timeout_text(timeout, mid, 'queue' if m['queue'] else 'next', self.root())
-                    self.answers[mid] = (1, 'withdrawn: ' + msg)
+                    self.answers[mid] = (1, 'withdrawn: ' + msg)     # listen on it: "error: withdrawn ..." (user-advice 12-07)
                     self.cv.notify_all()
                     return TIMED_OUT, msg
             if self.stalled and mid in self.stalled['ids']:
@@ -454,9 +519,9 @@ class Agent:
                 return self.finish(r, 1, 'cancelled')
             with self.cv:
                 n = len(self.history)
-            reason = self.gate('before_llm', {'history_len': n})
-            if reason is not None:
-                return self.finish(r, 1, f'blocked before llm: {reason}', stall=True)
+            blocked = self.gate('before_llm', {'history_len': n})
+            if blocked is not None:
+                return self.finish(r, 1, f'blocked before llm: {blocked[1]}', stall=True)
             with self.cv:
                 llm = list(self.llm)
             if not llm:
@@ -514,9 +579,9 @@ class Agent:
         errs = L.validate(args, td.get('inputSchema'))
         if errs:   # v0.1.4: not run; the error goes back to the model as the result
             return 'invalid arguments: ' + '; '.join(errs), False
-        reason = self.gate('before_tool', {'name': name, 'args': args, 'id': cid})
-        if reason is not None:
-            return f'blocked: {reason}', False
+        blocked = self.gate('before_tool', {'name': name, 'args': args, 'id': cid})
+        if blocked is not None:
+            return f'blocked: {blocked[1]}', False
         env = dict(os.environ)
         if self.body:
             env[SELF_ENV] = self.body
@@ -545,8 +610,8 @@ class Agent:
             pending = len(self.inbox)
             self.cv.notify_all()
         self.update_state()
-        if rc == 0:
-            self.fire('done', {'ids': r['ids'], 'answer': text, 'tools_used': r['tools_used'], 'pending': pending})
+        if rc == 0:     # v0.1.5: "tools" = how many tool calls ran in this round
+            self.fire('done', {'ids': r['ids'], 'answer': text, 'tools': r['tools_used'], 'pending': pending})
 
     # ----- ctl (proc v0.1.0 #1, agent v0.1.1 #1) -----
     def stop(self):
@@ -564,6 +629,7 @@ class Agent:
             L.killpg(p)
 
     def ctl(self, what):
+        """v0.1.1 X agent ctl pause|resume|cancel (no stop: that is the proc's X ctl stop)."""
         with self.cv:
             if what == 'pause':
                 self.paused = True
@@ -571,12 +637,19 @@ class Agent:
                 self.paused = False
             elif what == 'cancel':
                 if self.round is None:
-                    return 1, 'nothing to cancel'
+                    return 1, 'nothing to cancel: the agent is not in a round'
                 self.round['cancel'].set()
             self.cv.notify_all()
-        if what == 'stop':
-            self.stop()
         self.update_state()
+        if what != 'pause':
+            return 0, ''
+        with self.cv:      # user-advice 12-07: pause answers once it really stopped between two steps (status: paused)
+            while self.state != 'paused':
+                if self.stopping:
+                    return 1, 'the agent is stopping'
+                if not self.paused:
+                    return 1, 'resumed (by someone else) before it came to a stop'
+                self.cv.wait(0.2)
         return 0, ''
 
     # ----- goal (v0.1.7) -----
@@ -593,8 +666,8 @@ class Agent:
         self.emit(event, json.dumps(data, ensure_ascii=False).encode())
 
     def goal_set(self, text, nudges=GOAL_NUDGES):
-        """v0.1.7: a new goal; hangs the two notify hooks (done -> goal remind, tool -> goal progress) and the goal_done
-        tool. A name someone else already has is left alone (not hung)."""
+        """v0.1.7: a new goal; hangs one notify hook (done -> goal remind --tools K) and the goal_done tool.
+        A name someone else already has is left alone (not hung)."""
         with self.cv:
             self.goal = {'status': 'active', 'text': text, 'count': 0, 'nudges': nudges}
             for ev, (name, target) in GOAL_HOOKS.items():
@@ -618,17 +691,22 @@ class Agent:
                 del self.tools['goal_done']
                 self.descs.pop('goal_done', None)
 
-    def goal_remind(self):
-        """v0.1.7 `goal remind` (the done hook calls it; people may too): when nothing is waiting and the goal is on,
-        say the reminder; after N reminders in a row without progress, pause it and say so. -> (exit code, text)."""
+    def goal_remind(self, tools=0):
+        """v0.1.7 `goal remind [--tools K]` (the done hook calls it with the event's "tools"; people may too, K = 0):
+        K > 0 = progress: the count goes back to 0, nothing said. Else, when nothing is waiting and the goal is on, say the
+        reminder; after N reminders in a row without progress, pause it and say so. -> (exit code, text)."""
         with self.cv:
             g = self.goal
             if not g:
                 return 1, 'no goal'
+            if tools > 0:
+                g['count'] = 0
+                return 0, (f'not reminded: this round ran {tools} tool call(s), which counts as progress '
+                           '(reminders back to 0)')
             if g['status'] != 'active':
                 return 0, f'not reminded: the goal is {g["status"]}'
             if self.stopping:
-                return 1, 'agent is stopping'
+                return 1, 'the agent is stopping'
             if self.inbox:
                 return 0, f'not reminded: {len(self.inbox)} message(s) waiting'
             if self.round is not None:
@@ -644,24 +722,19 @@ class Agent:
             self.goal_emit('goal_paused')
         return self.say(msg)
 
-    def goal_progress(self):
-        """v0.1.7 `goal progress` (the tool hook calls it; people may too): the count goes back to 0."""
-        with self.cv:
-            if not self.goal:
-                return 1, 'no goal'
-            self.goal['count'] = 0
-        return 0, ''
-
     # ----- the calls -----
     def handle(self, argv, stdin, out):
+        """BODY/.sock: the proc's own (ctl stop, state, status, src) and the agent domain."""
         if not argv:
-            raise L.UsageError('usage: ctl stop|pause|resume|cancel | state | status | src | agent ...')
+            raise L.UsageError('usage: ctl stop | state | status | src | agent ...')
         head, rest = argv[0], argv[1:]
-        if head == 'ctl':
-            return self.h_ctl(rest, out)
-        if head in ('state', 'status'):
-            with self.cv:
-                out.write(self.state_text)
+        if head == 'ctl':     # proc v0.1.0: only stop here; the agent's pause/resume/cancel are X agent ctl (v0.1.1)
+            if rest != ['stop']:
+                raise L.UsageError('usage: ctl stop   (the proc\'s ctl; pause, resume, cancel are "agent ctl ...")')
+            self.stop()
+            return 0
+        if head in ('state', 'status'):    # the proc's state (= the file BODY/state); the agent's is "agent status"
+            out.write(read_file(os.path.join(self.body, 'state')) if self.body else 'running\n')
             return 0
         if head == 'src':
             out.write(self.src + '\n')
@@ -669,14 +742,6 @@ class Agent:
         if head == 'agent':
             return self.h_agent(rest, stdin, out)
         raise L.UsageError(f'unknown command "{head}"; known: ctl state status src agent')
-
-    def h_ctl(self, argv, out):
-        if len(argv) != 1 or argv[0] not in ('stop', 'pause', 'resume', 'cancel'):
-            raise L.UsageError('usage: ctl stop|pause|resume|cancel')
-        rc, msg = self.ctl(argv[0])
-        if msg:
-            out.write(msg + '\n')
-        return rc
 
     def h_agent(self, argv, stdin, out):
         if not argv:
@@ -687,7 +752,7 @@ class Agent:
             p.add_argument('--queue', action='store_true')
             if sub == 'ask':
                 p.add_argument('-t', '--timeout', type=float, default=ASK_TIMEOUT)
-            p.add_argument('text', nargs='*')
+            p.add_argument('text', nargs='*')     # words starting with "-" go after "--" (argparse)
             a = p.parse_args(rest)
             if sub == "ask" and a.timeout <= 0:
                 raise L.UsageError('agent ask: -t must be more than 0 seconds')
@@ -696,17 +761,12 @@ class Agent:
                 raise L.UsageError(f'agent {sub}: empty message (give it in argv or on stdin)')
             if sub == 'ask':
                 rc, ans = self.ask(text, a.queue, a.timeout)
-                out.write(ans + '\n')
-                return rc
-            rc, mid = self.say(text, a.queue)
-            out.write(mid + '\n')
-            return rc
+                return reply(out, rc, ans)
+            return reply(out, *self.say(text, a.queue))
         if sub == 'listen':
             if len(rest) != 1:
                 raise L.UsageError('usage: agent listen <id>')
-            rc, ans = self.listen(rest[0])
-            out.write(ans + '\n')
-            return rc
+            return reply(out, *self.listen(rest[0]))
         if sub == 'chat':
             for line in stdin:
                 text = line.decode('utf-8', 'replace').strip()
@@ -720,7 +780,9 @@ class Agent:
                 out.write(ans + '\n')
             return 0
         if sub == 'ctl':
-            return self.h_ctl(rest, out)
+            if len(rest) != 1 or rest[0] not in ('pause', 'resume', 'cancel'):
+                raise L.UsageError('usage: agent ctl pause|resume|cancel   (no stop here: the proc\'s "ctl stop" does that)')
+            return reply(out, *self.ctl(rest[0]))
         if sub in ('status', 'state'):
             with self.cv:
                 out.write(self.state_text)
@@ -744,15 +806,15 @@ class Agent:
                 with self.cv:
                     out.write(' '.join(self.llm) + '\n')
                 return 0
+            if rest[:2] == ['set', '--']:    # "--" before the path is taken and dropped (argparse habit)
+                rest = ['set'] + rest[2:]
             if rest[0] == 'set' and len(rest) >= 2:   # everything after the path is kept as the llm's own argv (not parsed here)
                 bad = not_absolute('agent llm set', rest[1])
                 if bad:
-                    out.write(bad + '\n')
-                    return 2
+                    return reply(out, 2, bad)
                 path = os.path.normpath(rest[1])
                 if not L.resolve(path, []):
-                    out.write(f'cannot call {path}\n')
-                    return 1
+                    return reply(out, 1, f'cannot call {path}')
                 with self.cv:
                     self.llm = [path] + rest[2:]
                 return 0
@@ -766,10 +828,7 @@ class Agent:
         if sub == 'emit':
             if len(rest) != 1:
                 raise L.UsageError('usage: agent emit <event>   (the content on stdin)')
-            rc, msg = self.emit(rest[0], stdin.read())
-            if msg:
-                out.write(msg + '\n')
-            return rc
+            return reply(out, *self.emit(rest[0], stdin.read()))
         raise L.UsageError(f'agent: unknown command "{sub}"')
 
     def h_history(self, argv, stdin, out):
@@ -872,7 +931,7 @@ class Agent:
             with self.cv:
                 tools, descs = dict(self.tools), dict(self.descs)
             rc, text = tool_get(tools, rest[0], descs)
-            out.write(text)
+            out.write(text)     # a failure is already "error: ..."
             return rc
         if sub == 'add':
             p = L.AP('agent tools add')
@@ -882,21 +941,18 @@ class Agent:
             a = p.parse_args(rest)
             bad = not_absolute('agent tools add', a.target)
             if bad:
-                out.write(bad + '\n')
-                return 2
+                return reply(out, 2, bad)
             if a.desc == '-':      # our own: a description with spaces cannot ride in argv over .sock (call format 7)
                 a.desc = stdin.read().decode('utf-8', 'replace').strip()
             path = os.path.normpath(a.target)
             try:
                 td = L.read_tooldef(path)
             except ValueError as e:
-                out.write(f'not a tool (tooldef v0.1.0): {e}\n')
-                return 1
+                return reply(out, 1, f'not a tool (tooldef v0.1.0): {e}')
             name = a.name or td['name']
             with self.cv:
                 if name in self.tools:
-                    out.write(f'name "{name}" is taken (use --name)\n')
-                    return 1
+                    return reply(out, 1, f'name "{name}" is taken (use --name)')
                 self.tools[name] = path
                 if a.desc is not None:
                     self.descs[name] = a.desc
@@ -907,8 +963,7 @@ class Agent:
                 raise L.UsageError('usage: agent tools rm <name>')
             with self.cv:
                 if rest[0] not in self.tools:
-                    out.write(f'no tool named "{rest[0]}"\n')
-                    return 1
+                    return reply(out, 1, f'no tool named "{rest[0]}"')
                 del self.tools[rest[0]]
                 self.descs.pop(rest[0], None)
             return 0
@@ -927,8 +982,7 @@ class Agent:
         ev, rest = argv[0], argv[1:]
         bad = check_event(ev)
         if bad:
-            out.write(bad + '\n')
-            return 2
+            return reply(out, 2, bad)
         if not rest:
             raise L.UsageError(f'usage: agent hook {ev} add|rm|ls ...')
         sub, rest = rest[0], rest[1:]
@@ -943,23 +997,22 @@ class Agent:
             p.add_argument('--name')
             p.add_argument('target')
             a = p.parse_args(rest)
+            reserved = check_hook_event(ev)
+            if reserved:      # v0.1.5: with or without -b
+                return reply(out, 1, reserved)
             if a.blockable and not ev.startswith('before_'):
-                out.write(f'only before_ events can take a blockable hook, not "{ev}"\n')
-                return 1
+                return reply(out, 1, f'only before_ events can take a blockable hook, not "{ev}"')
             bad = not_absolute(f'agent hook {ev} add', a.target)
             if bad:
-                out.write(bad + '\n')
-                return 2
+                return reply(out, 2, bad)
             path = os.path.normpath(a.target)
             if not L.resolve(path, []):
-                out.write(f'cannot call {path}\n')
-                return 1
+                return reply(out, 1, f'cannot call {path}')
             name = a.name or os.path.basename(path)
             with self.cv:
                 hs = self.hooks.setdefault(ev, {})
                 if name in hs:
-                    out.write(f'hook "{name}" is already on {ev} (use --name)\n')
-                    return 1
+                    return reply(out, 1, f'hook "{name}" is already on {ev} (use --name)')
                 hs[name] = {'target': path, 'blockable': a.blockable, 'timeout': a.timeout}
             out.write(name + '\n')
             return 0
@@ -969,8 +1022,7 @@ class Agent:
             with self.cv:
                 hs = self.hooks.get(ev, {})
                 if rest[0] not in hs:
-                    out.write(f'no hook "{rest[0]}" on {ev}\n')
-                    return 1
+                    return reply(out, 1, f'no hook "{rest[0]}" on {ev}')
                 del hs[rest[0]]
                 if not hs:
                     self.hooks.pop(ev, None)
@@ -998,8 +1050,7 @@ class Agent:
         if sub == 'done':
             with self.cv:
                 if not self.goal:
-                    out.write('no goal\n')
-                    return 1
+                    return reply(out, 1, 'no goal')
                 changed = self.goal['status'] != 'done'
                 self.goal['status'] = 'done'
             if changed:
@@ -1008,33 +1059,41 @@ class Agent:
         if sub == 'clear':
             self.goal_clear()
             return 0
-        if sub in ('remind', 'progress'):
-            if rest:
-                raise L.UsageError(f'usage: agent goal {sub}')
-            rc, msg = self.goal_remind() if sub == 'remind' else self.goal_progress()
-            if msg:
-                out.write(msg + '\n')
-            return rc
+        if sub == 'remind':
+            p = L.AP('agent goal remind')
+            p.add_argument('--tools', type=int, default=0, metavar='K')
+            a = p.parse_args(rest)
+            return reply(out, *self.goal_remind(a.tools))
         raise L.UsageError(f'agent goal: unknown command "{sub}"')
 
     def wait_hooks(self, t=5):
+        """At the end: let the notify line run out for at most t s, then drop what is left and kill what still runs."""
         end = time.time() + t
-        for th in self.hook_threads:
-            th.join(max(end - time.time(), 0))
+        with self.cv:
+            while (self.hookq or self.hook_busy) and time.time() < end:
+                self.cv.wait(max(min(end - time.time(), 0.2), 0.01))
+            self.hook_quit = True
+            self.hookq.clear()
+            self.cv.notify_all()
         self.kill_children()
 
 
 def run(S, body):
     """`S/.exec` with no argv and AOS_PROC_SELF=BODY (kernel v0.1.0): become a running agent with S's defaults, serving
-    BODY/.sock and writing BODY/state until ctl stop or SIGTERM."""
+    BODY/.sock (all argv) and BODY/agent/.sock (argv after "agent", so BODY/agent is a root too: rule 4 looks down only),
+    writing BODY/state (the proc's) and BODY/agent/status (the agent's), until ctl stop or SIGTERM."""
     body = os.path.abspath(body)
-    os.makedirs(body, exist_ok=True)
+    ad = os.path.join(body, 'agent')
+    os.makedirs(ad, exist_ok=True)
+    write_file(os.path.join(body, 'state'), 'running\n')
+    for d, a_, b_ in ((body, 'status', 'state'), (ad, 'state', 'status')):   # proc: status = state; agent: state = status
+        if not os.path.lexists(os.path.join(d, a_)):
+            os.symlink(b_, os.path.join(d, a_))
     a = Agent(body, S)
     a.apply_source(load_source(S))
-    if not os.path.lexists(os.path.join(body, 'status')):
-        os.symlink('state', os.path.join(body, 'status'))     # proc v0.1.0 #2: status is the same as state
-    sp = os.path.join(body, '.sock')
-    srv = L.serve(sp, a.handle)
+    sp, asp = os.path.join(body, '.sock'), os.path.join(ad, '.sock')
+    srv = L.serve(sp, a.handle, 'agent')
+    asrv = L.serve(asp, lambda argv, stdin, out: a.h_agent(argv, stdin, out), 'agent')
     signal.signal(signal.SIGTERM, lambda *_: a.stop())
     signal.signal(signal.SIGINT, lambda *_: a.stop())
     log(f'up: {body} (src {S})')
@@ -1044,6 +1103,7 @@ def run(S, body):
         t.join(0.2)
     time.sleep(0.2)        # let the last replies (the ctl stop itself) go out
     L.stop_serving(srv, sp)
+    L.stop_serving(asrv, asp)
     a.wait_hooks(2)
     log('stopped')
     return 0

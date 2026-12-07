@@ -1,5 +1,5 @@
 #!/bin/bash
-# run.sh: one-shot check of the agent-1207 prototype -- call format v0.0.8, kernel v0.1.0-0.1.2, proc v0.1.0, agent source v0.1.0-0.1.3, running agent v0.1.0-0.1.7, tooldef v0.1.0; prints PASS/FAIL per item and a total. includes llm/litellm against a fake OpenAI server (no network). usage: ./run.sh > out.txt 2>&1
+# run.sh: one-shot check of the agent-1207 prototype -- call format v0.0.8, kernel v0.1.0-0.1.2, proc v0.1.0, agent source v0.1.0-0.1.3, running agent v0.1.0-0.1.7, tooldef v0.1.0; prints PASS/FAIL per item and a total. includes llm/litellm against a fake OpenAI server (no network). Over .sock no exit code comes back: a failure is checked by stdout line 1 "error: ". usage: ./run.sh > out.txt 2>&1
 cd "$(dirname "$0")" || exit 2
 [ -n "$RUN_SH_CAPPED" ] || RUN_SH_CAPPED=1 exec timeout -k 10 300 "$0" "$@"   # the whole run is capped at 300 s
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
@@ -20,17 +20,28 @@ PASS=0; FAIL=0
 ok() { PASS=$((PASS+1)); echo "PASS $1"; }
 no() { FAIL=$((FAIL+1)); echo "FAIL $1"; [ -n "$2" ] && printf '     %s\n' "$2"; }
 x() { OUT=$(printf '%s' "${IN-}" | timeout -k 2 "${CAP:-20}" "$@" 2>&1); RC=$?; }       # run one command (capped); stdin = $IN
-t() { if [ "$RC" = "$2" ] && { [ -z "$3" ] || printf '%s\n' "$OUT" | grep -qE -- "$3"; }; then ok "$1"; else no "$1" "exit $RC (want $2); output: $(printf '%s' "$OUT" | head -c 400 | tr '\n\t' '|>')"; fi; }
-xt() { local n=$1 w=$2 p=$3; shift 3; x "$@"; t "$n" "$w" "$p"; }   # xt NAME EXIT ERE cmd...
+iserr() { case "$OUT" in "error: "*) return 0;; esac; return 1; }        # stdout line 1 starts with "error: "
+# t NAME WANT ERE. WANT: 0 = success (exit 0, line 1 not "error: "); E = failed over .sock (no exit code comes back, so
+# aoscall exits 0; line 1 "error: "); E<n> = failed when self-executed (exit n and line 1 "error: "); <n> = exit n only.
+t() { local w=$2 good=1
+  case "$w" in
+    0) [ "$RC" = 0 ] && ! iserr || good= ;;
+    E) [ "$RC" = 0 ] && iserr || good= ;;
+    E*) [ "$RC" = "${w#E}" ] && iserr || good= ;;
+    *) [ "$RC" = "$w" ] || good= ;;
+  esac
+  if [ -n "$good" ] && { [ -z "$3" ] || printf '%s\n' "$OUT" | grep -qE -- "$3"; }; then ok "$1"; else no "$1" "exit $RC (want $w); output: $(printf '%s' "$OUT" | head -c 400 | tr '\n\t' '|>')"; fi; }
+xt() { local n=$1 w=$2 p=$3; shift 3; x "$@"; t "$n" "$w" "$p"; }   # xt NAME WANT ERE cmd...
 c() { local n=$1; shift; if "$@"; then ok "$n"; else no "$n" "check failed: $*"; fi; }
 waitfor() { local i; for i in $(seq "${2:-100}"); do eval "$1" && return 0; sleep 0.05; done; return 1; }   # default 5 s
 lines() { printf '%s\n' "$OUT" | grep -c .; }
 gone() { ! kill -0 "$1" 2>/dev/null || grep -q '^State:.*Z' "/proc/$1/status" 2>/dev/null; }   # ended (a zombie counts)
 first() { head -1 "$1" 2>/dev/null; }
+ast() { "$C" "$1" agent status 2>/dev/null | head -1; }      # the agent's status, line 1 (agent v0.1.1: apart from the proc's state)
 TAB=$'\t'
 ms() { echo $(( ($(date +%s%N) - $1) / 1000000 )); }       # ms since a date +%s%N
 idof() { printf '%s\n' "$OUT" | grep -o '(id m[0-9]*)' | head -1 | tr -d '()' | cut -d' ' -f2; }   # the id in an ask -t text
-procof() { local f e; for f in /proc/[0-9]*/environ; do e=$(tr '\0' '\n' < "$f" 2>/dev/null) || continue; printf '%s\n' "$e" | grep -qE "^AOS_PROC_SELF=$1\$" && { f=${f#/proc/}; echo "${f%/environ}"; }; done; }   # pids started with AOS_PROC_SELF matching the ERE
+procof() { local f e; for f in /proc/[0-9]*/environ; do e=$(tr '\0' '\n' 2>/dev/null < "$f") 2>/dev/null || continue; printf '%s\n' "$e" | grep -qE "^AOS_PROC_SELF=$1\$" && { f=${f#/proc/}; echo "${f%/environ}"; }; done; }   # pids started with AOS_PROC_SELF matching the ERE
 jl() { python3 -c 'import json,sys; L=[json.loads(l) for l in open(sys.argv[1]) if l.strip().startswith("{")]; sys.exit(0 if eval(sys.argv[2]) else 1)' "$W/hooklog" "$1"; }   # jl PY-EXPR over L = the JSON lines in hooklog
 
 # scratch hooks and tools (they write under $W)
@@ -87,12 +98,12 @@ cat > "$W/t/selfenv" <<'EOF'
 if [ "$1" = tooldef ]; then
   echo '{"name": "selfenv", "description": "Show AOS_AGENT_SELF.", "inputSchema": {"type": "object"}}'; exit 0
 fi
-cat >/dev/null; echo "self=${AOS_AGENT_SELF:-none} old=${AGENT_BODY:-none} proc=${AOS_PROC_SELF:-none}"
+cat >/dev/null; echo "self=${AOS_AGENT_SELF:-none} old=${AGENT_BODY:-none} proc=${AOS_PROC_SELF:-none} hook=${AOS_HOOK_EVENT:-none}"
 EOF
 cat > "$W/h/env-hook" <<EOF
 #!/bin/sh
-# env-hook: hook: appends the AOS_AGENT_SELF it got to $W/hookenv (v0.1.4 gives it to tools only, so: none)
-cat >/dev/null; echo "self=\${AOS_AGENT_SELF:-none}" >> "$W/hookenv"
+# env-hook: hook: appends the AOS_AGENT_SELF (v0.1.4 gives it to tools only, so: none) and AOS_HOOK_EVENT (v0.1.5) it got to $W/hookenv
+cat >/dev/null; echo "self=\${AOS_AGENT_SELF:-none} event=\${AOS_HOOK_EVENT:-none}" >> "$W/hookenv"
 EOF
 echo '{"name": "nodef", "description": "folder without .exec", "inputSchema": {"type": "object"}}' > "$W/t/nodef/tooldef.json"
 printf '#!/bin/sh\n# errer: writes to stderr only\necho to-stderr >&2\n' > "$W/errer"
@@ -129,35 +140,91 @@ s = HTTPServer(('127.0.0.1', 0), H)
 open(os.path.join(D, 'oai.port.tmp'), 'w').write(str(s.server_address[1])); os.replace(os.path.join(D, 'oai.port.tmp'), os.path.join(D, 'oai.port'))
 s.serve_forever()
 EOF
+mkdir -p "$W/look/sub" "$W/deep/sub" "$W/badaosm/sub"
+for d in look deep badaosm; do printf '#!/bin/sh\necho "%s-exec: $*"\n' "$d" > "$W/$d/.exec"; printf '#!/bin/sh\necho "sub-exec: $*"\n' > "$W/$d/sub/.exec"; echo "notes text" > "$W/$d/notes"; chmod +x "$W/$d/.exec" "$W/$d/sub/.exec"; done
+echo '{"lookup": "deep"}' > "$W/deep/.aosm"; echo 'not json' > "$W/badaosm/.aosm"
+cat > "$W/ioserver.py" <<'PYEOF'
+# ioserver.py: serves BASE+"in" / BASE+"out" (call format 3b, two FIFOs): reads one request until the writer closes .in,
+# replies "io argv=[line 1] stdin=[the rest]" on .out; loops until killed. usage: python3 ioserver.py BASE
+import os, sys
+B = sys.argv[1]
+for n in ('in', 'out'):
+    if not os.path.exists(B + n):
+        os.mkfifo(B + n)
+while True:
+    with open(B + 'in', 'rb') as f:
+        req = f.read().decode()
+    line, _, rest = req.partition('\n')
+    with open(B + 'out', 'wb') as f:
+        f.write(f'io argv=[{line}] stdin=[{rest}]\n'.encode())
+PYEOF
+mkdir -p "$W/io" "$W/iosock"; mkfifo "$W/iosock/.in" "$W/iosock/.out"
+python3 -I "$W/ioserver.py" "$W/io/." > /dev/null 2>&1 & IO1=$!; BG+=("$IO1")
+python3 -I "$W/ioserver.py" "$W/io2." > /dev/null 2>&1 & IO2=$!; BG+=("$IO2")
+waitfor '[ -p "$W/io/.out" -a -p "$W/io2.out" ]'
+cat > "$W/envproc2" <<EOF
+#!/bin/sh
+# envproc2: a bare proc for kernel exec: records the AOS_* it got (a kernel drops inherited ones), then sleeps
+echo "agent=\${AOS_AGENT_SELF:-none} hook=\${AOS_HOOK_EVENT:-none} proc=\${AOS_PROC_SELF:-none}" > "$W/envproc2.out"
+exec sleep 120
+EOF
+chmod +x "$W/envproc2"
+cat > "$W/h/seq-a" <<EOF
+#!/bin/sh
+# seq-a (also seq-b, a copy): notify hook that logs "<AOS_HOOK_EVENT> <its name> start", sleeps 0.4 s, logs "... end" to $W/seqlog
+cat >/dev/null; n=\$(basename "\$0"); echo "\$AOS_HOOK_EVENT \$n start" >> "$W/seqlog"; sleep 0.4; echo "\$AOS_HOOK_EVENT \$n end" >> "$W/seqlog"
+EOF
+cp "$W/h/seq-a" "$W/h/seq-b"
+cat > "$W/h/stuck" <<EOF
+#!/bin/sh
+# stuck: notify hook that logs its start to $W/seqlog and then hangs (sleep 31)
+cat >/dev/null; echo "\$AOS_HOOK_EVENT stuck start" >> "$W/seqlog"; sleep 31; echo "\$AOS_HOOK_EVENT stuck end" >> "$W/seqlog"
+EOF
 chmod +x "$W"/h/* "$W/t/touch" "$W/t/dump" "$W/t/emitter" "$W/t/selfenv" "$W/errer" "$W/both/.exec" "$W/envproc"
 
 "$ME/kernel" "$K" > "$W/kernel.log" 2>&1 & KP=$!; BG+=("$KP")
 waitfor '[ -S "$K/.sock" ]' || { echo "kernel did not come up"; exit 1; }
-ln -s "$K/.sock" "$W/both/.sock"
+ln -s "$K/.sock" "$W/both/.sock"; ln -s "$K/.sock" "$W/iosock/.sock"
 newagent() { x "$C" "$K" kernel exec "${1:-$S}"; ID=$(printf '%s\n' "$OUT" | tail -1); P=$K/kernel/procs/$ID; }
 
 echo; echo "# 1. call format v0.0.8"
 xt "1.2 self-exec a file (N <argv>)" 0 '"name": "echo"' "$C" "$ME/tools/echo" tooldef
 xt "1.2 self-exec a folder (N/.exec <argv>)" 0 'fake-llm --model alice-1' "$C" "$S" agent llm
-xt "1.4 (N, a b) == (N/a, b): S/agent llm walks up to S/.exec" 0 'fake-llm --model alice-1' "$C" "$S/agent" llm
-xt "1.4 ... and S/agent/llm (a plain file) too" 0 'fake-llm --model alice-1' "$C" "$S/agent/llm"
+IN='stdin is ignored' xt "1.4 S/agent cannot be called, so S/agent llm goes down to S/agent/llm, a plain file: printed as is" 0 '^\.\./\.\./\.\./fake-llm --model alice-1$' "$C" "$S/agent" llm
+c "1.4 ... (just its content)" [ "$OUT" = "$(cat "$S/agent/llm")" ]
+IN='ignored' xt "1.4 a plain file as the root: printed; the rest of argv and stdin are ignored" 0 '^\.\./\.\./\.\./fake-llm --model alice-1$' "$C" "$S/agent/llm" more args
+xt "1.4 down only, shallow first: N callable -> all of argv to N (look/sub/.exec is not used)" 0 '^look-exec: sub x$' "$C" "$W/look" sub x
+xt "1.4 ... N/a when given as the root" 0 '^sub-exec: x$' "$C" "$W/look/sub" x
+xt "1.4 never up: look/nosuch cannot be called -> nothing (look/.exec above it is not tried)" E127 'nothing to call at .*look/nosuch \(looked down only' "$C" "$W/look/nosuch" x
+xt "1.4 ... nor S/agent/nosuch (S/.exec is above)" E127 'nothing to call' "$C" "$S/agent/nosuch"
+xt "1.4 shallow: look notes -> look/.exec gets 'notes'" 0 '^look-exec: notes$' "$C" "$W/look" notes
+xt "1.4 .aosm {\"lookup\": \"deep\"}: the deepest callable wins (deep/sub/.exec)" 0 '^sub-exec: x$' "$C" "$W/deep" sub x
+xt "1.4 ... deep: cannot call deep/nosub -> one level back (deep/.exec gets it all)" 0 '^deep-exec: nosub x$' "$C" "$W/deep" nosub x
+xt "1.4 ... deep: the deepest is a plain file -> printed" 0 '^notes text$' "$C" "$W/deep" notes extra
+xt "1.4 ... a bad .aosm counts as the default (shallow)" 0 '^badaosm-exec: sub x$' "$C" "$W/badaosm" sub x
 xt "1.3a .sock: X kernel ls" 0 '' "$C" "$K" kernel ls; A1=$OUT
 newagent; A0=$ID
 x "$C" "$K" kernel ls; A1=$OUT
 x "$C" "$K/kernel" ls; A2=$OUT
 x "$C" "$K/kernel/ls"; A3=$OUT
-c "1.4 X kernel ls == X/kernel ls == X/kernel/ls" [ "$A1" = "$A2" -a "$A2" = "$A3" -a -n "$A1" ]
-R1=$(printf 'kernel ls\n' | timeout 5 python3 -c 'import socket,sys; c=socket.socket(socket.AF_UNIX); c.connect(sys.argv[1]); c.sendall(sys.stdin.buffer.read()); c.shutdown(1); b=b"".join(iter(lambda: c.recv(9999), b"")); print(b.split(b"\0")[0].decode(), end="")' "$K/.sock")
-R2=$(printf 'ls\n' | timeout 5 python3 -c 'import socket,sys; c=socket.socket(socket.AF_UNIX); c.connect(sys.argv[1]); c.sendall(sys.stdin.buffer.read()); c.shutdown(1); b=b"".join(iter(lambda: c.recv(9999), b"")); print(b.split(b"\0")[0].decode(), end="")' "$K/kernel/.sock")
+c "1.4 X kernel ls == X/kernel ls == X/kernel/ls (the kernel serves K/kernel/ls.sock)" [ "$A1" = "$A2" -a "$A2" = "$A3" -a -n "$A1" ]
+raw() { printf '%s\n' "$1" | timeout 5 python3 -c 'import socket,sys; c=socket.socket(socket.AF_UNIX); c.connect(sys.argv[1]); c.sendall(sys.stdin.buffer.read()); c.shutdown(1); sys.stdout.buffer.write(b"".join(iter(lambda: c.recv(9999), b"")))' "$2"; }
+R1=$(raw 'kernel ls' "$K/.sock"); R2=$(raw ls "$K/kernel/.sock")
 c "1.4 raw: 'kernel ls' to X/.sock == 'ls' to X/kernel/.sock" [ "$R1" = "$R2" -a "$R1" = "$A1" ]
 ln -s "$K/.sock" "$W/kalias.sock"
 xt "1.4 N.sock == N/.sock (kalias.sock)" 0 "^$A0\$" "$C" "$W/kalias" kernel ls
+IN='payload' xt "1.3b .in/.out (two FIFOs): argv line and stdin go to .in, the reply comes from .out" 0 '^io argv=\[kernel ls\] stdin=\[payload\]$' "$C" "$W/io" kernel ls
+xt "1.4 ... N.in/N.out == N/.in/N/.out" 0 '^io argv=\[x y\] stdin=\[\]$' "$C" "$W/io2" x y
+xt "1.4 ... found going down: W io -> W/io (W cannot be called)" 0 '^io argv=\[z\]' "$C" "$W" io z
 xt "1.5 self-exec wins over .sock" 0 '^via-exec$' "$C" "$W/both" kernel ls
-xt "1.6 exit code comes back over .sock (our trailer): kill unknown -> 1" 1 'no proc' "$C" "$K" kernel kill nosuch
-xt "1.6 ... usage error -> 2" 2 'usage' "$C" "$K" kernel frobnicate
-xt "1.6 ... argv must start with the domain at X/.sock" 2 'starts with "kernel"' "$C" "$K/.sock" ls
-xt "aoscall: nothing to call -> 127" 127 'nothing to call' "$C" "$W/no/such/thing" x
+xt "1.5 .sock wins over .in/.out (iosock has both; its .in has nobody reading)" 0 "^$A0\$" "$C" "$W/iosock" kernel ls
+xt "1.6 no exit code over .sock: a failure is line 1 'error: ', aoscall exits 0" E '^error: no proc "nosuch"$' "$C" "$K" kernel kill nosuch
+c "1.6 ... the raw reply has no trailer (no NUL byte), just the error line" [ "$(raw 'kernel kill nosuch' "$K/.sock" | tr -d '\n' | od -An -tx1 | grep -c ' 00')" = 0 -a "$(raw 'kernel kill nosuch' "$K/.sock")" = 'error: no proc "nosuch"' ]
+xt "1.6 ... usage error" E '^error: unknown command "frobnicate"; usage' "$C" "$K" kernel frobnicate
+xt "1.6 ... argv must start with the domain at X/.sock" E 'starts with "kernel"' "$C" "$K/.sock" ls
+xt "aoscall: nothing to call -> 127, 'error: ' too" E127 'nothing to call' "$C" "$W/no/such/thing" x
 x sh -c "\"$C\" \"$W/errer\" 2>/dev/null"; t "1.7 stderr goes with stdout (self-exec)" 0 'to-stderr'
+kill "$IO1" "$IO2" 2>/dev/null; wait "$IO1" "$IO2" 2>/dev/null
 
 echo; echo "# 2. kernel v0.1.0-0.1.2"
 s0=$(date +%s%N); x "$C" "$K" kernel exec "$S"; s1=$(date +%s%N); ID=$(printf '%s\n' "$OUT" | tail -1); P=$K/kernel/procs/$ID
@@ -169,21 +236,29 @@ APID=$(procof "$K/bodies/$ID")
 c "2.1 the agent runs with AOS_PROC_SELF = K/bodies/<id> (pid $APID)" [ -n "$APID" ]
 c "2.1 ... run with no argv (cmdline: the interpreter, then S/.exec, nothing more)" [ "$(tr '\0' '\n' < /proc/$APID/cmdline | tail -n +2 | tr '\n' ' ')" = "$S/.exec " ]
 c "2.1 ... X/kernel/procs/<id> links to that body (v0.1.2)" [ "$(readlink "$P")" = "$K/bodies/$ID" ]
-c "2.1 ... the agent opened .sock and wrote state there" [ -S "$K/bodies/$ID/.sock" -a "$(first "$K/bodies/$ID/state")" = idle ]
-xt "2.1 exec a non-runnable target -> 1" 1 'cannot start' "$C" "$K" kernel exec "$W/t"
+c "2.1 ... the agent opened .sock and wrote the proc's state there (running) and its own status (agent/status: idle)" [ -S "$K/bodies/$ID/.sock" -a "$(first "$K/bodies/$ID/state")" = running -a "$(first "$K/bodies/$ID/agent/status")" = idle ]
+xt "2.1 exec a non-runnable target -> 1" E 'cannot start' "$C" "$K" kernel exec "$W/t"
 x sh -c "cd \"$ME\" && \"$C\" \"$K\" kernel exec defs/alice"
-t "2.1 exec a relative path -> 2, English, says use an absolute path" 2 '"defs/alice" is a relative path; only absolute paths are taken.*\$\(realpath defs/alice\)'
-xt "2.1 exec a URL-like target -> 1 (not a unix path; this kernel takes paths only)" 1 'not a unix path' "$C" "$K" kernel exec 'http://x/y'
+t "2.1 exec a relative path -> error, English, says use an absolute path" E '"defs/alice" is a relative path; only absolute paths are taken.*\$\(realpath defs/alice\)'
+xt "2.1 exec a URL-like target -> 1 (not a unix path; this kernel takes paths only)" E 'not a unix path' "$C" "$K" kernel exec 'http://x/y'
 x "$C" "$K" kernel exec "$W/envproc"; EID=$(printf '%s\n' "$OUT" | tail -1)
 t "2.1 exec a bare proc (a shell script)" 0 '^envproc$'
 c "2.1 ... it got no argv, AOS_PROC_SELF = K/bodies/envproc (absolute), cwd there" waitfor '[ "$(cat "$W/envproc.out" 2>/dev/null)" = "argc=0 self=$K/bodies/envproc cwd=$K/bodies/envproc" ]'
 c "2.1 ... and wrote its state there" [ "$(first "$K/kernel/procs/$EID/state")" = idle ]
-xt "2.1 ... kill it" 0 '' "$C" "$K" kernel kill "$EID"
+xt "2.1 ... kill it (through the root K/kernel/kill: the kernel serves K/kernel/kill.sock)" 0 '' "$C" "$K/kernel/kill" "$EID"
+c "2.1 ... gone" waitfor '! "$C" "$K" kernel ls | grep -qx envproc'
+env AOS_AGENT_SELF=/some/agent AOS_HOOK_EVENT=some_event AOS_PROC_SELF=/some/proc "$ME/kernel" "$W/K2" > "$W/kernel2.log" 2>&1 & K2P=$!; BG+=("$K2P")
+waitfor '[ -S "$W/K2/.sock" ]'
+x "$C" "$W/K2" kernel exec "$W/envproc2"
+c "2.1 a kernel started with inherited AOS_AGENT_SELF / AOS_HOOK_EVENT / AOS_PROC_SELF passes none of them on (user-advice 12-07)" waitfor '[ "$(cat "$W/envproc2.out" 2>/dev/null)" = "agent=none hook=none proc=$W/K2/bodies/envproc2" ]'
+c "2.1 ... (the kernel itself was started with them)" bash -c 'tr "\0" "\n" < /proc/$0/environ | grep -q "^AOS_HOOK_EVENT=some_event$"' "$K2P"
+kill "$K2P"; wait "$K2P" 2>/dev/null; waitfor '[ -z "$(procof "$W/K2/bodies/.*")" ]'
+xt "2.1 ... errors still go to stdout line 1" E '^error: no proc "x"$' "$C" "$K/kernel/kill" x
 xt "2.2 ls lists both, one per line" 0 "^$ID\$" "$C" "$K" kernel ls
 c "2.2 ... two lines" [ "$(lines)" = 2 ]
 xt "2.3 procs <id> <argv> calls the proc's body" 0 '^echo: hi there$' "$C" "$K" kernel procs "$ID" agent ask hi there
 xt "2.3 X/kernel/procs/<id> is the body, usable as a root" 0 '^echo: direct$' "$C" "$P" agent ask direct
-xt "2.3 X/kernel/procs <id> ... (rule 4 through the kernel's own .sock)" 0 '^echo: via$' "$C" "$K/kernel/procs" "$ID" agent ask via
+xt "2.3 X/kernel/procs <id> ...: procs cannot be called, so down to procs/<id> (the body)" 0 '^echo: via$' "$C" "$K/kernel/procs" "$ID" agent ask via
 xt "2.4 kill <id> -> 0" 0 '' "$C" "$K" kernel kill "$ID"
 c "2.4 ... prints nothing on success" [ -z "$OUT" ]
 c "2.4 ... the process is gone" waitfor '! kill -0 $APID 2>/dev/null'
@@ -194,10 +269,12 @@ waitfor '[ -S "$W/solo/.sock" ]'
 xt "2.5 add <body> -> last line is its id" 0 '^solo$' "$C" "$K" kernel add "$W/solo"
 xt "2.5 ... listed" 0 '^solo$' "$C" "$K" kernel ls
 xt "2.5 ... procs solo works" 0 '^echo: s1$' "$C" "$K" kernel procs solo agent ask s1
-xt "2.5 add a non-proc -> 1" 1 'cannot add' "$C" "$K" kernel add "$W/h"
+xt "2.5 add a non-proc -> 1" E 'cannot add' "$C" "$K" kernel add "$W/h"
 x sh -c "cd \"$W\" && \"$C\" \"$K\" kernel add solo"
-t "2.5 add a relative path -> 2, says use an absolute path" 2 '"solo" is a relative path; only absolute paths.*realpath solo'
-xt "2.1 S/.exec with no argv and no AOS_PROC_SELF -> 2" 2 'no argv and no absolute AOS_PROC_SELF' "$S/.exec"
+t "2.5 add a relative path -> error, says use an absolute path" E '"solo" is a relative path; only absolute paths.*realpath solo'
+xt "2.1 S/.exec with no argv and no AOS_PROC_SELF -> 2" E2 'no argv and no absolute AOS_PROC_SELF' "$S/.exec"
+"$S/.exec" agent frobnicate > "$W/out2" 2> "$W/err2"; R=$?
+c "2.1 a failing self-exec agent command: exit 2, line 1 'error: ', nothing on stderr" [ "$R" = 2 -a ! -s "$W/err2" -a "$(head -c 7 "$W/out2")" = "error: " ]
 xt "2.6 rm <id> -> 0" 0 '' "$C" "$K" kernel rm solo
 x "$C" "$K" kernel ls; c "2.6 ... no longer listed" [ "$OUT" = "$A0" ]
 c "2.6 ... but still running (rm does nothing else)" bash -c "! { ! kill -0 $SOLO 2>/dev/null || grep -q '^State:.*Z' /proc/$SOLO/status; }"
@@ -205,7 +282,7 @@ xt "2.6 ... and still answers" 0 '^echo: s2$' "$C" "$W/solo" agent ask s2
 x "$C" "$K" kernel add "$W/solo"; SID=$(printf '%s\n' "$OUT" | tail -1)
 xt "2.6 rm --kill <id> -> 0" 0 '' "$C" "$K" kernel rm --kill "$SID"
 c "2.6 ... the proc ended" waitfor 'gone $SOLO'
-xt "2.6 rm unknown -> 1" 1 'no proc' "$C" "$K" kernel rm nosuch
+xt "2.6 rm unknown -> 1" E 'no proc' "$C" "$K" kernel rm nosuch
 newagent; RID=$ID; RPID=$(procof "$K/bodies/$RID")
 xt "2.6 rm an exec'd one -> 0" 0 '' "$C" "$K" kernel rm "$RID"
 c "2.6 ... only the link K/kernel/procs/<id> is gone; the body K/bodies/<id> stays and still runs (v0.1.2)" bash -c '[ ! -e "$0" -a -S "$1/.sock" -a -n "$2" ] && kill -0 "$2"' "$K/kernel/procs/$RID" "$K/bodies/$RID" "$RPID"
@@ -214,10 +291,18 @@ xt "2.6 ... still answers through the body" 0 '^echo: kept$' "$C" "$K/bodies/$RI
 
 echo; echo "# 3. proc v0.1.0"
 newagent; PID_=$(procof "$K/bodies/$ID")
-c "3.2 X/state is a readable file: idle" [ "$(first "$P/state")" = idle ]
+c "3.2 X/state is a readable file: the proc's state, running" [ "$(cat "$P/state")" = running ]
 c "3.2 X/status is the same thing" [ "$(cat "$P/status")" = "$(cat "$P/state")" ]
-xt "3.2 'X state' as a call" 0 '^idle$' "$C" "$P" state
-xt "3.2 'X status' as a call" 0 '^idle$' "$C" "$P" status
+xt "3.2 'X state' as a call: the proc's" 0 '^running$' "$C" "$P" state
+xt "3.2 'X status' as a call" 0 '^running$' "$C" "$P" status
+xt "3.2 the agent's own status is apart (agent v0.1.1): X agent status" 0 '^idle$' "$C" "$P" agent status
+xt "3.2 ... X agent state is the same" 0 '^idle$' "$C" "$P" agent state
+xt "3.2 ... X/agent status (BODY/agent/.sock: argv after \"agent\")" 0 '^idle$' "$C" "$P/agent" status
+xt "3.2 ... X/agent/status is a readable file (printed by rule 4)" 0 '^idle$' "$C" "$P/agent/status"
+xt "3.1 the proc's ctl has only stop: X ctl pause -> error" E '^error: usage: ctl stop' "$C" "$P" ctl pause
+xt "3.1 ... X ctl cancel -> error" E 'pause, resume, cancel are "agent ctl' "$C" "$P" ctl cancel
+xt "3.1 the agent's ctl has no stop: X agent ctl stop -> error" E '^error: usage: agent ctl pause\|resume\|cancel' "$C" "$P" agent ctl stop
+c "3.1 ... it is still running" [ "$(cat "$P/state")" = running ]
 xt "3.3 src: last line is the source" 0 "^$S\$" "$C" "$P" src
 xt "3.1 ctl stop -> 0" 0 '' "$C" "$P" ctl stop
 c "3.1 ... the process ends" waitfor '! kill -0 $PID_ 2>/dev/null'
@@ -232,10 +317,10 @@ xt "4.1 ... with S's tools" 0 '^tool results: 5$' "$C" "$S" agent ask 'use add {
 xt "4.1 ... with S's hooks (blockable before_tool in the folder)" 0 'blocked: deny-danger' "$C" "$S" agent ask 'use echo {"text": "danger"}'
 c "4.1 ... nothing left running" [ -z "$(pgrep -f "$S/.exec agent ask")" ]
 s0=$(date +%s%N); x "$C" "$S" agent ask -t 1 'slow 4 too slow'; MS=$(ms $s0)
-t "4.1 S agent ask -t 1 (our own here): times out -> 124; a one-shot cannot answer later" 124 'one-shot agent .* will not answer'
+t "4.1 S agent ask -t 1 (our own here): times out -> exit 124 and error: ; a one-shot cannot answer later" E124 'one-shot agent .* will not answer'
 c "4.1 ... after about 1 s ($MS ms)" [ "$MS" -lt 2500 ]
 c "4.1 ... the one-shot and its llm are gone" waitfor '[ -z "$(pgrep -f "$S/.exec agent ask|$ME/fake-llm")" ]' 60
-xt "4.1 S agent ask -t 0 -> 2" 2 'more than 0' "$C" "$S" agent ask -t 0 x
+xt "4.1 S agent ask -t 0 -> 2" E2 'more than 0' "$C" "$S" agent ask -t 0 x
 xt "4.2 S agent llm" 0 '^\.\./\.\./\.\./fake-llm --model alice-1$' "$C" "$S" agent llm
 xt "4.2 S agent system" 0 '^You are alice, a test agent\.$' "$C" "$S" agent system
 xt "4.2 S agent tools ls" 0 "^add${TAB}Add two numbers\.\$" "$C" "$S" agent tools ls
@@ -244,8 +329,8 @@ xt "4.2 S agent tools get echo" 0 '"description": "Say the text back."' "$C" "$S
 xt "4.2 S agent hook ls (events and counts)" 0 "^before_tool${TAB}1\$" "$C" "$S" agent hook ls
 xt "4.2 S agent hook ls -a" 0 "^before_tool${TAB}deny-danger${TAB}blockable${TAB}" "$C" "$S" agent hook ls -a
 xt "4.2 S agent hook before_tool ls" 0 "^deny-danger${TAB}blockable${TAB}" "$C" "$S" agent hook before_tool ls
-xt "4.2 read-only: S agent system set -> 2" 2 'read-only' "$C" "$S" agent system set
-xt "4.2 read-only: S agent tools add -> 2" 2 'read-only' "$C" "$S" agent tools add "$ME/tools/fail"
+xt "4.2 read-only: S agent system set -> 2" E2 'read-only' "$C" "$S" agent system set
+xt "4.2 read-only: S agent tools add -> 2" E2 'read-only' "$C" "$S" agent tools add "$ME/tools/fail"
 mkdir -p "$W/src-empty"; ln -s "$ME/agent-src" "$W/src-empty/.exec"
 x "$C" "$W/src-empty" agent llm; c "4.2 nothing there -> llm prints empty" [ "$RC" = 0 -a -z "$OUT" ]
 x "$C" "$W/src-empty" agent system; c "4.2 ... system prints empty" [ "$RC" = 0 -a -z "$OUT" ]
@@ -283,11 +368,23 @@ c "4.3 ... and no warning line in the output (only the 2 hooks)" [ "$(lines)" = 
 c "4.3 S agent hook ls succeeds with nothing on stderr" [ $? = 0 -a ! -s "$W/err4" -a -s "$W/out4" ]
 newagent "$F"; PF=$P
 xt "4.3 the running one puts the warning in status, line 2 on (first line still idle)" 0 '^warning: source hooks skipped: .*/done/blockable: only before_ events' "$C" "$PF" agent status
-c "4.3 ... first line idle; the state file says the same" [ "$(printf '%s\n' "$OUT" | head -1)" = idle -a "$(cat "$PF/state")" = "$OUT" ]
+c "4.3 ... first line idle; the file agent/status says the same" [ "$(printf '%s\n' "$OUT" | head -1)" = idle -a "$(cat "$PF/agent/status")" = "$OUT" ]
 : > "$W/hooklog"
-xt "4.3 a folder blockable hook blocks in the running one" 1 'deny-word' "$C" "$PF" agent say forbidden words
+xt "4.3 a folder blockable hook blocks in the running one" E 'deny-word' "$C" "$PF" agent say forbidden words
 xt "4.3 a folder notify hook fires" 0 '^m' "$C" "$PF" agent say fine words
 c "4.3 ... (received logged)" waitfor 'grep -q "\"received\".*fine words" "$W/hooklog"'
+
+SD=$W/src-dup; mkdir -p "$SD/agent/tools" "$SD/agent/hooks/before_custom/notify"; ln -s "$ME/agent-src" "$SD/.exec"; echo "$ME/fake-llm" > "$SD/agent/llm"
+ln -s "$ME/tools/echo" "$SD/agent/tools/b-echo"; ln -s "$ME/tools/echo" "$SD/agent/tools/a-echo"; ln -s "$ME/tools/add" "$SD/agent/tools/c-add"
+ln -s "$W/h/log-ev" "$SD/agent/hooks/before_custom/notify/log-ev"
+xt "4.3 tools/ with two tooldefs named echo: only the first in sorted order is taken (user-advice 12-07)" 0 "^echo${TAB}Say the text back\.\$" "$C" "$SD" agent tools ls
+c "4.3 ... two tools (echo, add)" [ "$(lines)" = 2 ]
+x "$C" "$SD" agent hook ls; c "4.3 a source hook on a before_ event that does not exist is skipped" [ -z "$OUT" ]
+newagent "$SD"; PD=$P
+xt "4.3 ... the running one: status says which echo was skipped and why" 0 "^warning: source tool skipped: $SD/agent/tools/b-echo: name \"echo\" already taken by $SD/agent/tools/a-echo" "$C" "$PD" agent status
+c "4.3 ... and the skipped before_custom hooks" bash -c "printf '%s\n' \"\$0\" | grep -q '^warning: source hooks skipped: .*/before_custom: \"before_custom\" is not a built-in before_ event'" "$OUT"
+xt "4.3 ... the model gets echo once" 0 '^tools=echo,add$' "$C" "$PD" agent ask show tools
+"$C" "$PD" ctl stop >/dev/null
 
 echo; echo "# 5. running agent v0.1.0: say, ask, listen, chat"
 newagent; P5=$P; "$C" "$P5" agent tools add "$ME/tools/sleep" >/dev/null
@@ -295,9 +392,13 @@ xt "5.1 say with words in argv -> last line is the id" 0 '^m1$' "$C" "$P5" agent
 IN='from stdin' xt "5.1 say with the sentence on stdin" 0 '^m2$' "$C" "$P5" agent say
 xt "5.3 listen <id>" 0 '^echo: 幫我看一下log$' "$C" "$P5" agent listen m1
 xt "5.3 listen the stdin one" 0 '^echo: from stdin$' "$C" "$P5" agent listen m2
-xt "5.3 listen unknown -> 2" 2 'unknown id' "$C" "$P5" agent listen m999
+xt "5.3 listen unknown -> error" E '^error: unknown id' "$C" "$P5" agent listen m999
 xt "5.2 ask waits for the answer" 0 '^echo: what now$' "$C" "$P5" agent ask what now
-xt "5.1 empty say -> 2" 2 'empty message' "$C" "$P5" agent say
+xt "5.1 empty say -> error" E '^error: agent say: empty message' "$C" "$P5" agent say
+xt "5.1 words starting with - go after -- (argparse; user-advice 12-07)" 0 '^m[0-9]+$' "$C" "$P5" agent say -- -x marks the spot; ID5=$(printf '%s\n' "$OUT" | tail -1)
+xt "5.1 ... the sentence is whole" 0 '^echo: -x marks the spot$' "$C" "$P5" agent listen "$ID5"
+xt "5.1 ... without --, a usage error" E '^error: agent say: unrecognized arguments: -x' "$C" "$P5" agent say -x marks
+xt "5.2 ask with -- too" 0 '^echo: --not-a-flag here$' "$C" "$P5" agent ask -t 5 -- --not-a-flag here
 IN=$'one\ntwo\n' xt "5.4 chat: a say/listen loop until stdin ends" 0 '^echo: two$' "$C" "$P5" agent chat
 c "5.4 ... one answer per line" [ "$(printf '%s\n' "$OUT" | tr '\n' '|')" = "echo: one|echo: two|" ]
 x "$C" "$P5" agent say 'use sleep {"seconds": 1}'; I1=$(printf '%s\n' "$OUT" | tail -1)
@@ -314,62 +415,64 @@ x "$C" "$P5" agent listen "$I2"; L2=$OUT
 c "5.5 --queue: one answer each ($L1 / $L2)" [ "$L1" = "tool results: slept 1" -a "$L2" = "echo: waits its turn" ]
 xt "5.6 ask -t 5: answered in time -> 0" 0 '^echo: quick one$' "$C" "$P5" agent ask -t 5 quick one
 s0=$(date +%s%N); x "$C" "$P5" agent ask -t 1 'slow 3 taken in'; MS=$(ms $s0); IT=$(idof)
-t "5.6 ask -t 1, already in the round -> 124, cannot withdraw (English)" 124 '^ask timed out after 1s\. The message \(id m[0-9]+\) was already taken into the current round, so it could not be withdrawn: the agent may still answer it\.'
+t "5.6 ask -t 1, already in the round -> error, cannot withdraw (English)" E '^error: ask timed out after 1s\. The message \(id m[0-9]+\) was already taken into the current round, so it could not be withdrawn: the agent may still answer it\.'
 c "5.6 ... after about 1 s ($MS ms)" [ "$MS" -lt 2500 ]
 c "5.6 ... it says how to listen later" bash -c 'printf "%s\n" "$0" | grep -qF "Use \"$1 agent listen $2\" to get the answer later"' "$OUT" "$(readlink "$P5")" "$IT"
 xt "5.6 ... and it does answer: listen <id>" 0 '^echo: slow 3 taken in$' "$C" "$P5" agent listen "$IT"
 x "$C" "$P5" agent say 'use sleep {"seconds": 2}'; IR=$(printf '%s\n' "$OUT" | tail -1)
 sleep 0.4
 x "$C" "$P5" agent ask -t 1 joiner; IW=$(idof)
-t "5.6 ask -t 1, waiting for the next model call -> 124, withdrawn" 124 "had not been taken in yet \(it was waiting for the agent's next call to the model\), so it was withdrawn: the agent never saw it and will not answer it\. Say or ask again"
+t "5.6 ask -t 1, waiting for the next model call -> error, withdrawn" E "^error: ask timed out.*had not been taken in yet \(it was waiting for the agent's next call to the model\), so it was withdrawn: the agent never saw it and will not answer it\. Say or ask again"
 xt "5.6 ... the round goes on without it" 0 '^tool results: slept 2$' "$C" "$P5" agent listen "$IR"
-xt "5.6 ... listen on the withdrawn id -> 1" 1 '^withdrawn: ask timed out' "$C" "$P5" agent listen "$IW"
+xt "5.6 ... listen on the withdrawn id -> 'error: withdrawn ...' (user-advice 12-07)" E '^error: withdrawn: ask timed out' "$C" "$P5" agent listen "$IW"
 x "$C" "$P5" agent history ls -a; c "5.6 ... it is not in the history" [ -z "$(printf '%s\n' "$OUT" | grep joiner)" ]
 x "$C" "$P5" agent say 'slow 2 q-round'; IR=$(printf '%s\n' "$OUT" | tail -1)
 sleep 0.4
-xt "5.6 ask -t 1 --queue while busy -> 124, withdrawn from the queue" 124 'had not been taken in yet \(it was still waiting in the queue' "$C" "$P5" agent ask -t 1 --queue queued one
+xt "5.6 ask -t 1 --queue while busy -> error, withdrawn from the queue" E 'had not been taken in yet \(it was still waiting in the queue' "$C" "$P5" agent ask -t 1 --queue queued one
 xt "5.6 ... the round's answer is its own" 0 '^echo: slow 2 q-round$' "$C" "$P5" agent listen "$IR"
 sleep 0.3; x "$C" "$P5" agent history ls -a; c "5.6 ... the queued one never ran" [ -z "$(printf '%s\n' "$OUT" | grep 'queued one')" ]
-xt "5.6 --timeout 0 -> 2" 2 'more than 0' "$C" "$P5" agent ask --timeout 0 x
+xt "5.6 --timeout 0 -> 2" E 'more than 0' "$C" "$P5" agent ask --timeout 0 x
 
 echo; echo "# 6. running agent v0.1.1: ctl, status"
 xt "6.2 agent status: idle" 0 '^idle$' "$C" "$P5" agent status
 x "$C" "$P5" agent say 'slow 1.5 busy one'; IB=$(printf '%s\n' "$OUT" | tail -1)
-c "6.2 state first line: busy" waitfor '[ "$(first "$P5/state")" = busy ]'
+c "6.2 state first line: busy" waitfor '[ "$(first "$P5/agent/status")" = busy ]'
 x "$C" "$P5" agent listen "$IB"
-c "6.2 ... back to idle" waitfor '[ "$(first "$P5/state")" = idle ]'
-x "$C" "$P5" agent say 'use sleep {"seconds": 1}'; IP=$(printf '%s\n' "$OUT" | tail -1)
-sleep 0.3
-xt "6.1 ctl pause -> 0" 0 '' "$C" "$P5" ctl pause
-c "6.1 ... stops between two steps: state paused" waitfor '[ "$(first "$P5/state")" = paused ]'
+c "6.2 ... back to idle" waitfor '[ "$(first "$P5/agent/status")" = idle ]'
+x "$C" "$P5" agent say 'use sleep {"seconds": 1.5}'; IP=$(printf '%s\n' "$OUT" | tail -1)
+waitfor '"$C" "$P5" agent history ls -n 1 | grep -q "call sleep"'
+s0=$(date +%s%N); x "$C" "$P5" agent ctl pause; MS=$(ms $s0)
+t "6.1 agent ctl pause during a tool call -> 0" 0 ''
+c "6.1 ... it answered only once it really stopped between two steps (the tool runs 1.5 s; $MS ms; user-advice 12-07)" [ "$MS" -gt 700 ]
+c "6.1 ... so the status is paused already when it answers" [ "$(first "$P5/agent/status")" = paused ]
 x "$C" "$P5" agent history ls -n 1; c "6.1 ... the tool finished, the model not asked yet" [ "$(printf '%s' "$OUT" | cut -f2)" = tool ]
 IN='edited while paused' xt "6.1 edit history while paused" 0 '' "$C" "$P5" agent history append
-xt "6.1 ctl resume -> 0 (agent ctl works too)" 0 '' "$C" "$P5" agent ctl resume
+xt "6.1 agent ctl resume -> 0" 0 '' "$C" "$P5" agent ctl resume
 xt "6.1 ... it goes on; the edit is seen at the next model call" 0 '^echo: edited while paused$' "$C" "$P5" agent listen "$IP"
 x "$C" "$P5" agent say 'slow 5 to cancel'; IC=$(printf '%s\n' "$OUT" | tail -1)
-waitfor '[ "$(first "$P5/state")" = busy ]'
-xt "6.1 ctl cancel -> 0" 0 '' "$C" "$P5" ctl cancel
-xt "6.1 ... the round is dropped: listen -> 1, cancelled" 1 '^cancelled$' "$C" "$P5" agent listen "$IC"
-c "6.1 ... idle again" waitfor '[ "$(first "$P5/state")" = idle ]' 20
+waitfor '[ "$(first "$P5/agent/status")" = busy ]'
+xt "6.1 ctl cancel -> 0" 0 '' "$C" "$P5" agent ctl cancel
+xt "6.1 ... the round is dropped: listen -> error: cancelled" E '^error: cancelled$' "$C" "$P5" agent listen "$IC"
+c "6.1 ... idle again" waitfor '[ "$(first "$P5/agent/status")" = idle ]' 20
 x "$C" "$P5" agent history ls -a; NH=$(lines)
 c "6.1 ... the cancelled sentence is not in the history" [ -z "$(printf '%s\n' "$OUT" | grep 'slow 5 to cancel')" ]
 x "$C" "$P5" agent say 'use sleep {"seconds": 1}'; IC1=$(printf '%s\n' "$OUT" | tail -1); sleep 0.3
 x "$C" "$P5" agent say 'slow 5 joins then cancelled'; IC2=$(printf '%s\n' "$OUT" | tail -1)
 waitfor '"$C" "$P5" agent history ls -a | grep -q "slow 5 joins"' 100
-xt "6.1 cancel a round with a tool call and a sentence that joined it" 0 '' "$C" "$P5" ctl cancel
-xt "6.1 ... both sentences get cancelled" 1 '^cancelled$' "$C" "$P5" agent listen "$IC1"
-xt "6.1 ... (the one that joined too)" 1 '^cancelled$' "$C" "$P5" agent listen "$IC2"
+xt "6.1 cancel a round with a tool call and a sentence that joined it" 0 '' "$C" "$P5" agent ctl cancel
+xt "6.1 ... both sentences get cancelled" E '^error: cancelled$' "$C" "$P5" agent listen "$IC1"
+xt "6.1 ... (the one that joined too)" E '^error: cancelled$' "$C" "$P5" agent listen "$IC2"
 x "$C" "$P5" agent history ls -a
 c "6.1 ... all the round wrote is gone: both sentences, the call, the tool result (back to $NH lines)" bash -c '[ "$(printf "%s\n" "$0" | grep -c .)" = "$1" ] && ! printf "%s\n" "$0" | grep -q "slow 5 joins"' "$OUT" "$NH"
-waitfor '[ "$(first "$P5/state")" = idle ]' 100
-xt "6.1 cancel when idle -> 1" 1 'nothing to cancel' "$C" "$P5" ctl cancel
-xt "6.1 pause when idle" 0 '' "$C" "$P5" ctl pause
-c "6.2 ... state paused" [ "$(first "$P5/state")" = paused ]
+waitfor '[ "$(first "$P5/agent/status")" = idle ]' 100
+xt "6.1 cancel when idle -> error" E '^error: nothing to cancel' "$C" "$P5" agent ctl cancel
+xt "6.1 pause when idle: answers at once" 0 '' "$C" "$P5" agent ctl pause
+c "6.2 ... state paused" [ "$(first "$P5/agent/status")" = paused ]
 x "$C" "$P5" agent say held; IH=$(printf '%s\n' "$OUT" | tail -1); sleep 0.3
-c "6.1 ... a new sentence waits while paused" [ "$(first "$P5/state")" = paused ]
-x "$C" "$P5" ctl resume
+c "6.1 ... a new sentence waits while paused" [ "$(first "$P5/agent/status")" = paused ]
+x "$C" "$P5" agent ctl resume
 xt "6.1 ... and is answered after resume" 0 '^echo: held$' "$C" "$P5" agent listen "$IH"
-xt "6.1 bad ctl word -> 2" 2 'usage' "$C" "$P5" ctl dance
+xt "6.1 bad ctl word -> error" E '^error: usage' "$C" "$P5" agent ctl dance
 
 echo; echo "# 7. running agent v0.1.2: history, system"
 newagent; P7=$P
@@ -382,7 +485,7 @@ xt "7.1 ls -n 3" 0 "^23${TAB}" "$C" "$P7" agent history ls -n 3; c "7.1 ... 3 li
 xt "7.1 ls N" 0 "^2${TAB}user${TAB}line 2\$" "$C" "$P7" agent history ls 2; c "7.1 ... 1 line" [ "$(lines)" = 1 ]
 xt "7.1 ls A-B" 0 "^4${TAB}" "$C" "$P7" agent history ls 2-4; c "7.1 ... 3 lines" [ "$(lines)" = 3 ]
 xt "7.1 ls A-" 0 "^25${TAB}" "$C" "$P7" agent history ls 24-; c "7.1 ... 2 lines" [ "$(lines)" = 2 ]
-xt "7.1 bad range -> 2" 2 'outside' "$C" "$P7" agent history ls 30-40
+xt "7.1 bad range -> 2" E 'outside' "$C" "$P7" agent history ls 30-40
 LONG=$(printf 'x%.0s' $(seq 300))
 IN=$LONG x "$C" "$P7" agent history append
 xt "7.1 a long one is cut at 200 chars" 0 "^26${TAB}user${TAB}x{200}\.\.\.\$" "$C" "$P7" agent history ls 26
@@ -418,17 +521,19 @@ xt "8.1 the argv goes with every call" 0 '^args=--model alice-1$' "$C" "$P7" age
 xt "8.1 llm set <path> [args...] (flags kept as the llm's own)" 0 '' "$C" "$P7" agent llm set "$ME/fake-llm" --model bob-2 --effort high
 xt "8.1 ... printed" 0 "^$ME/fake-llm --model bob-2 --effort high\$" "$C" "$P7" agent llm
 xt "8.1 ... used" 0 '^args=--model bob-2 --effort high$' "$C" "$P7" agent ask show args
-xt "8.1 llm set to nothing callable -> 1" 1 'cannot call' "$C" "$P7" agent llm set "$W/no-llm"
+xt "8.1 llm set to nothing callable -> 1" E 'cannot call' "$C" "$P7" agent llm set "$W/no-llm"
 x sh -c "cd \"$ME\" && \"$C\" \"$P7\" agent llm set ./fake-llm --model rel"
-t "8.1 llm set a relative path -> 2, says use an absolute path" 2 '"\./fake-llm" is a relative path; only absolute paths are taken.*realpath \./fake-llm'
+t "8.1 llm set a relative path -> error, says use an absolute path" E '"\./fake-llm" is a relative path; only absolute paths are taken.*realpath \./fake-llm'
 xt "8.1 ... the llm did not change" 0 'fake-llm --model bob-2 --effort high$' "$C" "$P7" agent llm
+xt "8.1 llm set -- <path> ... (a -- before the path is dropped)" 0 '' "$C" "$P7" agent llm set -- "$ME/fake-llm" --model bob-2 --effort high
+xt "8.1 ... printed without it" 0 "^$ME/fake-llm --model bob-2 --effort high\$" "$C" "$P7" agent llm
 xt "8.2 stdin carries the tooldefs" 0 '^tools=add,echo,fail$' "$C" "$P7" agent ask show tools
 "$C" "$P7" agent hook llm_failed add "$W/h/log-ev" >/dev/null; : > "$W/hooklog"
 s0=$(date +%s%N); x "$C" "$P7" agent ask -t 1 badjson; MS=$(ms $s0); IB=$(idof)
-t "8.3 llm prints junk -> the round stops; ask -t 1 times out (124), says why and that it stays" 124 "was taken in, but its round stopped without an answer \(llm failed: llm reply is not \{\"text\", \"calls\"\} JSON.*goes to the model again with the next message"
+t "8.3 llm prints junk -> the round stops; ask -t 1 times out (error), says why and that it stays" E "^error: ask timed out.*was taken in, but its round stopped without an answer \(llm failed: llm reply is not \{\"text\", \"calls\"\} JSON.*goes to the model again with the next message"
 c "8.3 ... after about 1 s ($MS ms)" [ "$MS" -lt 2500 ]
 c "8.3 ... llm_failed fired" waitfor 'grep -q "\"llm_failed\"" "$W/hooklog"'
-c "8.3 ... back to idle" waitfor '[ "$(first "$P7/state")" = idle ]'
+c "8.3 ... back to idle" waitfor '[ "$(first "$P7/agent/status")" = idle ]'
 xt "8.3 ... status line 2 says who waits and why (ours)" 0 "^waiting: $IB \(their round stopped: llm failed: llm reply is not" "$C" "$P7" agent status
 x "$C" "$P7" agent say llmfail; IF=$(printf '%s\n' "$OUT" | tail -1)
 c "8.3 llm exits non-0 -> stops too (llm_failed again, reason from its stdout)" waitfor '[ "$(grep -c "\"llm_failed\".*fake-llm: asked to fail" "$W/hooklog")" = 1 ]'
@@ -444,20 +549,20 @@ xt "8.3 ... and the second" 0 '^echo: was junk \| was fail \| next one$' "$C" "$
 xt "8.3 ... status has no waiting line now" 0 '^idle$' "$C" "$P7" agent status
 c "8.3 ... (just the one line)" [ "$(lines)" = 1 ]
 "$C" "$P7" agent llm set "$ME/fake-llm" --fail
-xt "8.3 llm set with --fail -> every ask stops (124 with -t)" 124 'round stopped without an answer \(llm failed: fake-llm: told to fail' "$C" "$P7" agent ask -t 1 anything
+xt "8.3 llm set with --fail -> every ask stops (error with -t)" E 'round stopped without an answer \(llm failed: fake-llm: told to fail' "$C" "$P7" agent ask -t 1 anything
 x "$C" "$P7" agent say then cancelled; IX=$(printf '%s\n' "$OUT" | tail -1)
 waitfor '"$C" "$P7" agent status | grep -q "^waiting: .*$IX"'
 x "$C" "$P7" agent history ls -a; NX=$(lines)
 "$C" "$P7" agent llm set "$ME/fake-llm"
 x "$C" "$P7" agent say 'slow 5 rides along'; IY=$(printf '%s\n' "$OUT" | tail -1)
-waitfor '[ "$(first "$P7/state")" = busy ]'
-xt "8.3 cancel the round that took the waiting ones along" 0 '' "$C" "$P7" ctl cancel
-xt "8.3 ... the waiting ones are cancelled with it" 1 '^cancelled$' "$C" "$P7" agent listen "$IX"
+waitfor '[ "$(first "$P7/agent/status")" = busy ]'
+xt "8.3 cancel the round that took the waiting ones along" 0 '' "$C" "$P7" agent ctl cancel
+xt "8.3 ... the waiting ones are cancelled with it" E '^error: cancelled$' "$C" "$P7" agent listen "$IX"
 x "$C" "$P7" agent history ls -a
 c "8.3 ... and their lines leave the history too ($((NX - 2)) lines)" bash -c '[ "$(printf "%s\n" "$0" | grep -c .)" = "$1" ] && ! printf "%s\n" "$0" | grep -qE "anything|then cancelled|rides along"' "$OUT" "$((NX - 2))"
 SF=$W/src-fail; mkdir -p "$SF/agent"; ln -s "$ME/agent-src" "$SF/.exec"; echo "$ME/fake-llm --fail" > "$SF/agent/llm"
 s0=$(date +%s%N); x "$C" "$SF" agent ask hi; MS=$(ms $s0)
-t "8.3 a one-shot S agent ask whose llm fails -> 1 at once (no next sentence can come; ours)" 1 'llm failed: fake-llm: told to fail'
+t "8.3 a one-shot S agent ask whose llm fails -> exit 1 at once, 'error: ' (no next sentence can come; ours)" E1 '^error: llm failed: fake-llm: told to fail'
 c "8.3 ... ($MS ms)" [ "$MS" -lt 3000 ]
 
 echo; echo "# 8b. llm/litellm (the real one's adapter, against a fake OpenAI server on 127.0.0.1: no network)"
@@ -491,22 +596,22 @@ IN='{"text": "yo"}' xt "9.0 a file tool too" 0 '^yo$' "$C" "$ME/tools/echo"
 newagent; P9=$P
 xt "9.1 tools add <folder> -> its name" 0 '^sleep$' "$C" "$P9" agent tools add "$ME/tools/sleep"
 xt "9.1 tools add <file>" 0 '^touch$' "$C" "$P9" agent tools add "$W/t/touch"
-xt "9.1 name taken -> 1" 1 'taken' "$C" "$P9" agent tools add "$ME/tools/echo"
+xt "9.1 name taken -> 1" E 'taken' "$C" "$P9" agent tools add "$ME/tools/echo"
 xt "9.1 --name N" 0 '^echo2$' "$C" "$P9" agent tools add --name echo2 "$ME/tools/echo"
-xt "9.1 not a tool (no JSON from 'X tooldef') -> 1" 1 'not a tool' "$C" "$P9" agent tools add "$ME/tools/notool"
-xt "9.1 a folder with tooldef.json but nothing to call -> 1" 1 'not a tool' "$C" "$P9" agent tools add "$W/t/nodef"
-xt "9.1 nothing there -> 1" 1 'not a tool' "$C" "$P9" agent tools add "$W/t/none"
+xt "9.1 not a tool (no JSON from 'X tooldef') -> 1" E 'not a tool' "$C" "$P9" agent tools add "$ME/tools/notool"
+xt "9.1 a folder with tooldef.json but nothing to call -> 1" E 'not a tool' "$C" "$P9" agent tools add "$W/t/nodef"
+xt "9.1 nothing there -> 1" E 'not a tool' "$C" "$P9" agent tools add "$W/t/none"
 x sh -c "cd \"$ME\" && \"$C\" \"$P9\" agent tools add --name rel tools/fail"
-t "9.1 a relative path -> 2, English, says use an absolute path" 2 '"tools/fail" is a relative path; only absolute paths are taken here.*e\.g\. \$\(realpath tools/fail\)'
+t "9.1 a relative path -> error, English, says use an absolute path" E '"tools/fail" is a relative path; only absolute paths are taken here.*e\.g\. \$\(realpath tools/fail\)'
 c "9.1 ... not added" bash -c '! "$0" "$1" agent tools ls | grep -q "^rel"' "$C" "$P9"
 xt "9.2 tools ls: name TAB description" 0 "^touch${TAB}first description\$" "$C" "$P9" agent tools ls
 c "9.2 ... 5 tools (echo add sleep touch echo2)" [ "$(lines)" = 5 ]
 echo "second description" > "$W/t/desc.txt"
 xt "9.2 the path is kept, not a copy: a changed tooldef shows" 0 "^touch${TAB}second description\$" "$C" "$P9" agent tools ls
 xt "9.2 tools get echo2 (name as registered)" 0 '"name": "echo2"' "$C" "$P9" agent tools get echo2
-xt "9.2 tools get unknown -> 1" 1 'no tool' "$C" "$P9" agent tools get nope
+xt "9.2 tools get unknown -> 1" E 'no tool' "$C" "$P9" agent tools get nope
 xt "9.2 tools rm echo2" 0 '' "$C" "$P9" agent tools rm echo2
-xt "9.2 tools rm again -> 1" 1 'no tool' "$C" "$P9" agent tools rm echo2
+xt "9.2 tools rm again -> 1" E 'no tool' "$C" "$P9" agent tools rm echo2
 xt "9.3 the model calls a tool" 0 '^tool results: 42$' "$C" "$P9" agent ask 'use add {"a": 2, "b": 40}'
 xt "9.4 schema: missing required -> error to the model" 0 'invalid arguments: \$: missing required "b"' "$C" "$P9" agent ask 'use add {"a": 2}'
 xt "9.4 schema: additionalProperties false" 0 'unexpected "c"' "$C" "$P9" agent ask 'use add {"a": 1, "b": 2, "c": 3}'
@@ -526,7 +631,7 @@ xt "9.5 ... the model gets it" 0 '(^| \| )sleep2: Trusted( \||$)' "$C" "$P9" age
 c "9.5 ... without --desc, the tooldef's own as is" bash -c "printf '%s\n' \"\$0\" | grep -qF '| sleep: Wait some seconds. |'" "$OUT"
 IN='Do not trust its own words.' xt "9.5 --desc - reads it from stdin (our own)" 0 '^echo3$' "$C" "$P9" agent tools add --name echo3 --desc - "$ME/tools/echo"
 xt "9.5 ... ls" 0 "^echo3${TAB}Do not trust its own words\.\$" "$C" "$P9" agent tools ls
-xt "9.5 --desc 'two words' over .sock -> 2 (argv is split on spaces)" 2 'unrecognized arguments' "$C" "$P9" agent tools add --name echo4 --desc "two words" "$ME/tools/echo"
+xt "9.5 --desc 'two words' over .sock -> 2 (argv is split on spaces)" E 'unrecognized arguments' "$C" "$P9" agent tools add --name echo4 --desc "two words" "$ME/tools/echo"
 "$C" "$P9" agent tools rm sleep2; "$C" "$P9" agent tools add --name sleep2 "$ME/tools/sleep" >/dev/null
 xt "9.5 rm and add again without --desc: back to the tooldef's" 0 "^sleep2${TAB}Wait some seconds\.\$" "$C" "$P9" agent tools ls
 AB9=$K/bodies/$(basename "$(readlink "$P9")")
@@ -534,14 +639,15 @@ AB9=$K/bodies/$(basename "$(readlink "$P9")")
 "$C" "$P9" agent hook tool add "$W/h/env-hook" >/dev/null; "$C" "$P9" agent hook before_tool add -b "$W/h/env-hook" >/dev/null; : > "$W/hookenv"
 xt "9.6 a tool gets AOS_AGENT_SELF = the agent's root, absolute ($AB9)" 0 "^tool results: self=$AB9 " "$C" "$P9" agent ask 'use selfenv {}'
 c "9.6 ... the old name AGENT_BODY is gone" bash -c "printf '%s\n' \"\$0\" | grep -q ' old=none '" "$OUT"
-c "9.6 ... and the kernel's AOS_PROC_SELF does not reach the tool (the agent drops it; ours)" bash -c "printf '%s\n' \"\$0\" | grep -q ' proc=none\$'" "$OUT"
+c "9.6 ... and the kernel's AOS_PROC_SELF does not reach the tool (the agent drops it)" bash -c "printf '%s\n' \"\$0\" | grep -q ' proc=none '" "$OUT"
+c "9.6 ... nor AOS_HOOK_EVENT (that is for hooks)" bash -c "printf '%s\n' \"\$0\" | grep -q ' hook=none\$'" "$OUT"
 xt "9.6 ... usable as a root" 0 '^(idle|busy)$' "$C" "$AB9" agent status
-c "9.6 hooks do not get it (notify on tool, blockable on before_tool)" waitfor '[ "$(sort -u "$W/hookenv")" = "self=none" ] && [ "$(grep -c . "$W/hookenv")" = 2 ]'
+c "9.6 hooks do not get it, they get AOS_HOOK_EVENT = the event (blockable on before_tool, notify on tool)" waitfor '[ "$(sort "$W/hookenv" | tr "\n" "|")" = "self=none event=before_tool|self=none event=tool|" ]'
 xt "9.6 the llm does not get it" 0 '^self=none$' "$C" "$P9" agent ask show self
 "$C" "$P9" agent hook tool rm env-hook; "$C" "$P9" agent hook before_tool rm env-hook
 SX=$W/src-x; mkdir -p "$SX/agent/tools"; ln -s "$ME/agent-src" "$SX/.exec"; echo "$ME/fake-llm" > "$SX/agent/llm"; ln -s "$W/t/selfenv" "$SX/agent/tools/selfenv"
-x env AOS_AGENT_SELF=/some/other/agent "$C" "$SX" agent ask 'use selfenv {}'
-t "9.6 one inherited from outside is dropped (our own): a one-shot S agent ask run with someone's AOS_AGENT_SELF gives its tools none" 0 '^tool results: self=none '
+x env AOS_AGENT_SELF=/some/other/agent AOS_HOOK_EVENT=some_event AOS_PROC_SELF=/some/proc "$C" "$SX" agent ask 'use selfenv {}'
+t "9.6 inherited ones are dropped (user-advice 12-07): a one-shot S agent ask run with someone's AOS_AGENT_SELF, AOS_HOOK_EVENT, AOS_PROC_SELF gives its tools none" 0 '^tool results: self=none old=none proc=none hook=none$'
 "$C" "$P9" agent tools add "$W/t/touch" >/dev/null 2>&1; printf 'broken "quote' > "$W/t/desc.txt"
 xt "9.7 a tooldef that breaks: the ask answer has no warning in it" 0 '^tools=add,echo,sleep,echo3,sleep2,selfenv$' "$C" "$P9" agent ask show tools
 c "9.7 ... (one line)" [ "$(lines)" = 1 ]
@@ -551,39 +657,52 @@ echo "first description" > "$W/t/desc.txt"
 echo; echo "# 10. running agent v0.1.5: hooks"
 newagent; PH=$P; : > "$W/hooklog"
 xt "10.1 hook received add <target> -> name from the file name" 0 '^log-ev$' "$C" "$PH" agent hook received add "$W/h/log-ev"
-xt "10.1 same name on the same event -> 1" 1 'already' "$C" "$PH" agent hook received add "$W/h/log-ev"
+xt "10.1 same name on the same event -> 1" E 'already' "$C" "$PH" agent hook received add "$W/h/log-ev"
 xt "10.1 --name" 0 '^log2$' "$C" "$PH" agent hook received add --name log2 "$W/h/log-ev"
-xt "10.1 -b on a non-before_ event -> 1" 1 'only before_' "$C" "$PH" agent hook received add -b "$W/h/deny-word"
-xt "10.1 target not callable -> 1" 1 'cannot call' "$C" "$PH" agent hook received add "$W/h/none"
-xt "10.1 bad event id -> 2" 2 'bad event id' "$C" "$PH" agent hook 'a.b' add "$W/h/log-ev"
+xt "10.1 -b on a non-before_ event -> 1" E 'only before_' "$C" "$PH" agent hook received add -b "$W/h/deny-word"
+xt "10.1 target not callable -> 1" E 'cannot call' "$C" "$PH" agent hook received add "$W/h/none"
+xt "10.1 bad event id -> 2" E 'bad event id' "$C" "$PH" agent hook 'a.b' add "$W/h/log-ev"
 x sh -c "cd \"$W\" && \"$C\" \"$PH\" agent hook received add h/log-ev"
-t "10.1 a relative target -> 2, says use an absolute path" 2 '"h/log-ev" is a relative path; only absolute paths.*realpath h/log-ev'
+t "10.1 a relative target -> error, says use an absolute path" E '"h/log-ev" is a relative path; only absolute paths.*realpath h/log-ev'
 xt "10.2 notify: fires with the event JSON on stdin" 0 '^m1$' "$C" "$PH" agent say hello hooks
 c "10.2 ... logged twice (log-ev and log2)" waitfor '[ "$(grep -c "\"event\": \"received\".*hello hooks" "$W/hooklog")" = 2 ]'
 "$C" "$PH" agent hook received add "$W/h/slow-notify" >/dev/null
 s0=$(date +%s%N); x "$C" "$PH" agent say not waiting; s1=$(date +%s%N)
 c "10.2 notify does not wait for the hook ($(( (s1-s0)/1000000 )) ms, the hook takes 3 s)" [ $(( (s1-s0)/1000000 )) -lt 1500 ]
 "$C" "$PH" agent hook received rm slow-notify
+newagent; PO=$P; : > "$W/seqlog"
+for h in seq-a seq-b; do "$C" "$PO" agent hook received add "$W/h/$h" >/dev/null; done
+"$C" "$PO" agent hook done add "$W/h/seq-a" >/dev/null
+s0=$(date +%s%N); xt "10.9 notify hooks in one line (v0.1.5): ask with 2 hooks on received, 1 on done (0.4 s each)" 0 '^echo: in order$' "$C" "$PO" agent ask -t 5 in order; MS=$(ms $s0)
+c "10.9 ... the agent does not wait for them ($MS ms)" [ "$MS" -lt 800 ]
+c "10.9 ... one at a time, in event order, on one event in ls order; each knows its event by AOS_HOOK_EVENT" waitfor '[ "$(tr "\n" "|" < "$W/seqlog")" = "received seq-a start|received seq-a end|received seq-b start|received seq-b end|done seq-a start|done seq-a end|" ]' 100
+: > "$W/seqlog"
+"$C" "$PO" agent hook my_ord add -t 1 "$W/h/stuck" >/dev/null; "$C" "$PO" agent hook my_ord add "$W/h/seq-b" >/dev/null
+s0=$(date +%s%N); IN='{}' x "$C" "$PO" agent emit my_ord; MS=$(ms $s0)
+t "10.9 emit: its hooks go in the line too; emit does not wait ($MS ms)" 0 ''
+c "10.9 ... the stuck one (-t 1) is killed after 1 s and the next runs; AOS_HOOK_EVENT is the emitted name" waitfor '[ "$(tr "\n" "|" < "$W/seqlog")" = "my_ord stuck start|my_ord seq-b start|my_ord seq-b end|" ]' 100
+c "10.9 ... (the stuck one's sleep is gone)" [ -z "$(pgrep -f "sleep 31")" ]
+"$C" "$PO" ctl stop >/dev/null
 xt "10.3 -b on before_received" 0 '^deny-word$' "$C" "$PH" agent hook before_received add -b "$W/h/deny-word"
-xt "10.3 ... blocks: say -> non-0, the reason on stdout" 1 '^deny-word: the word is forbidden$' "$C" "$PH" agent say a forbidden thing
-xt "10.3 ... ask too" 1 'forbidden' "$C" "$PH" agent ask a forbidden thing
+xt "10.3 ... blocks: say -> error, the hook's reason on stdout" E '^error: not taken: the before_received hook "deny-word" blocked it: deny-word: the word is forbidden$' "$C" "$PH" agent say a forbidden thing
+xt "10.3 ... ask too" E 'forbidden' "$C" "$PH" agent ask a forbidden thing
 xt "10.3 ... lets others through" 0 '^echo: allowed thing$' "$C" "$PH" agent ask allowed thing
 "$C" "$PH" agent hook before_tool add --blockable "$W/h/deny-echo" >/dev/null
 xt "10.3 --blockable on before_tool: the reason goes to the model as the result" 0 '^tool results: blocked: deny-echo: no echo$' "$C" "$PH" agent ask 'use echo {"text": "t"}'
 xt "10.3 ... other tools pass" 0 '^tool results: 3$' "$C" "$PH" agent ask 'use add {"a": 1, "b": 2}'
 "$C" "$PH" agent hook before_llm add -b "$W/h/always-no" >/dev/null
-xt "10.3 before_llm blocked: the round stops (v0.1.3: ask -t 1 -> 124, stays for next time)" 124 'round stopped without an answer \(blocked before llm: always-no: not now\)' "$C" "$PH" agent ask -t 1 any; IA=$(idof)
-c "10.3 ... back to idle" waitfor '[ "$(first "$PH/state")" = idle ]'
+xt "10.3 before_llm blocked: the round stops (v0.1.3: ask -t 1 -> error, stays for next time)" E 'round stopped without an answer \(blocked before llm: always-no: not now\)' "$C" "$PH" agent ask -t 1 any; IA=$(idof)
+c "10.3 ... back to idle" waitfor '[ "$(first "$PH/agent/status")" = idle ]'
 "$C" "$PH" agent hook before_llm rm always-no
 xt "10.3 ... after the hook is gone, the next sentence takes it along" 0 '^echo: any \| later$' "$C" "$PH" agent ask -t 5 later
 xt "10.3 ... listen on the blocked one answers the same" 0 '^echo: any \| later$' "$C" "$PH" agent listen "$IA"
 "$C" "$PH" agent hook before_received add -b -t 1 "$W/h/slowhook" >/dev/null
 s0=$(date +%s%N); x "$C" "$PH" agent say slow gate; s1=$(date +%s%N)
-t "10.3 -t 1: a hook that times out blocks" 1 'timed out after 1 s'
+t "10.3 -t 1: a hook that times out blocks" E 'timed out after 1 s'
 c "10.3 ... after about 1 s ($(( (s1-s0)/1000000 )) ms)" [ $(( (s1-s0)/1000000 )) -lt 2500 ]
 "$C" "$PH" agent hook before_received rm slowhook
 "$C" "$PH" agent hook before_received add --blockable --timeout 5 "$W/h/crash" >/dev/null
-xt "10.3 a hook that dies blocks (no output -> a made-up reason)" 1 'blocked by hook crash \(exit 3\)' "$C" "$PH" agent say crash gate
+xt "10.3 a hook that dies blocks (no output -> a made-up reason)" E 'blocked by hook crash \(exit 3\)' "$C" "$PH" agent say crash gate
 xt "10.4 hook <event> ls: name TAB kind TAB target" 0 "^crash${TAB}blockable${TAB}$W/h/crash\$" "$C" "$PH" agent hook before_received ls
 xt "10.4 hook ls: events and counts only" 0 "^before_tool${TAB}2\$" "$C" "$PH" agent hook ls
 c "10.4 ... one line per event (received, before_received, before_tool)" [ "$(lines)" = 3 ]
@@ -591,10 +710,13 @@ xt "10.4 hook ls -a" 0 "^received${TAB}log2${TAB}notify${TAB}$W/h/log-ev\$" "$C"
 xt "10.4 hook ls --all" 0 "^before_tool${TAB}deny-echo${TAB}blockable${TAB}" "$C" "$PH" agent hook ls --all
 c "10.4 ... 6 lines (alice brings deny-danger)" [ "$(lines)" = 6 ]
 xt "10.5 hook <event> rm" 0 '' "$C" "$PH" agent hook before_received rm crash
-xt "10.5 rm unknown -> 1" 1 'no hook' "$C" "$PH" agent hook before_received rm crash
+xt "10.5 rm unknown -> 1" E 'no hook' "$C" "$PH" agent hook before_received rm crash
 "$C" "$PH" agent hook before_received add -b --name slow-pass "$W/h/slow-pass" >/dev/null
+s0=$(date +%s%N); x "$C" "$PH" agent say passed gate; MS=$(ms $s0)
+t "10.3 say 'taken' = past the blockable before_received hooks: it waits for them (user-advice 12-07)" 0 '^m[0-9]+$'
+c "10.3 ... about 2 s, the hook's time ($MS ms)" [ "$MS" -ge 1800 -a "$MS" -lt 4000 ]
 s0=$(date +%s%N); x "$C" "$PH" agent ask -t 0.5 gated words; MS=$(ms $s0)
-t "10.8 (v0.1.0) ask -t 0.5 while the before_received hooks still run -> 124, withdrawn with no id" 124 'still waiting on the before_received hooks, so it never got an id\), so it was withdrawn'
+t "10.8 (v0.1.0) ask -t 0.5 while the before_received hooks still run -> error, withdrawn with no id (user-advice 12-07)" E 'still waiting on the before_received hooks, so it never got an id\), so it was withdrawn'
 c "10.8 ... after about 0.5 s ($MS ms; the hook takes 2 s)" [ "$MS" -lt 1500 ]
 sleep 2.2; x "$C" "$PH" agent history ls -a
 c "10.8 ... the hook let it through later, but it was not taken in" [ -z "$(printf '%s\n' "$OUT" | grep 'gated words')" ]
@@ -602,11 +724,13 @@ c "10.8 ... the hook let it through later, but it was not taken in" [ -z "$(prin
 newagent; PE=$P; : > "$W/hooklog"
 for e in received done tool llm_failed status before_received before_tool before_llm; do "$C" "$PE" agent hook "$e" add "$W/h/log-ev" >/dev/null; done
 x "$C" "$PE" agent ask 'use echo {"text": "e"}'
+x "$C" "$PE" agent ask -t 5 plain
 x "$C" "$PE" agent ask -t 1 llmfail
 for e in received done tool llm_failed status before_received before_tool before_llm; do
   c "10.6 event $e fires" waitfor "grep -q '\"event\": \"$e\"' '$W/hooklog'"
 done
-c "10.6 done carries tools_used and pending" grep -q '"event": "done".*"tools_used": 1, "pending": 0' "$W/hooklog"
+c "10.6 done carries \"tools\": how many tool calls ran this round (v0.1.5), and pending (ours)" grep -q '"event": "done".*"tools": 1, "pending": 0' "$W/hooklog"
+c "10.6 ... a round with no tool call: \"tools\": 0" waitfor "grep -q '\"event\": \"done\".*\"answer\": \"echo: [^\"]*plain\".*\"tools\": 0' '$W/hooklog'"
 AB=$K/bodies/$(basename "$(readlink "$PE")")
 c "10.7 every event JSON carries \"agent\": the absolute root ($AB)" jl 'len(L) > 10 and all(e.get("agent") == "'"$AB"'" for e in L)'
 xt "10.7 ... usable as a root (status through it)" 0 '^(idle|busy)$' "$C" "$AB" agent status
@@ -626,18 +750,20 @@ IN='{"x": 1}' xt "11.2 emit my_event (content on stdin) -> 0" 0 '' "$C" "$PM" ag
 c "11.2 ... the hook got the content as is (no \"agent\" added)" waitfor 'grep -qx "{\"x\": 1}" "$W/hooklog"'
 IN='plain words, not JSON' xt "11.2 non-JSON content goes as is too" 0 '' "$C" "$PM" agent emit my_event
 c "11.2 ... (logged)" waitfor 'grep -qx "plain words, not JSON" "$W/hooklog"'
-xt "11.3 emit a built-in name -> 1, the reason on stdout" 1 'cannot emit "received": the eight built-in' "$C" "$PM" agent emit received
-N=0; for e in received done tool llm_failed status before_received before_tool before_llm; do "$C" "$PM" agent emit "$e" </dev/null >/dev/null 2>&1 && N=$((N+1)); done
+xt "11.3 emit a built-in name -> 1, the reason on stdout" E 'cannot emit "received": the eight built-in' "$C" "$PM" agent emit received
+N=0; for e in received done tool llm_failed status before_received before_tool before_llm; do "$C" "$PM" agent emit "$e" </dev/null 2>&1 | head -1 | grep -q '^error: ' || N=$((N+1)); done
 c "11.3 ... none of the eight can be emitted" [ "$N" = 0 ]
-xt "11.3 emit before_anything -> 1" 1 'before_ events cannot be emitted' "$C" "$PM" agent emit before_custom
-xt "11.3 a bad event id -> 2" 2 'bad event id' "$C" "$PM" agent emit 'a.b'
-xt "11.3 emit ls -> 2" 2 'cannot be called "ls"' "$C" "$PM" agent emit ls
+xt "11.3 emit before_anything -> 1" E 'before_ events cannot be emitted' "$C" "$PM" agent emit before_custom
+xt "11.3 a bad event id -> 2" E 'bad event id' "$C" "$PM" agent emit 'a.b'
+xt "11.3 emit ls -> 2" E 'cannot be called "ls"' "$C" "$PM" agent emit ls
 xt "11.4 nobody hooked -> still 0" 0 '' "$C" "$PM" agent emit nobody_here
 "$C" "$PM" agent hook slow_ev add "$W/h/slow-notify" >/dev/null
 s0=$(date +%s%N); x "$C" "$PM" agent emit slow_ev; MS=$(ms $s0)
 c "11.4 emit does not wait for the hooks ($MS ms, the hook takes 3 s)" [ "$RC" = 0 -a "$MS" -lt 1500 ]
-xt "11.5 -b on a new non-before_ event -> 1" 1 'only before_' "$C" "$PM" agent hook my_event add -b "$W/h/deny-word"
-xt "11.5 -b on a new before_ event is taken, though nothing can fire it" 0 '^always-no$' "$C" "$PM" agent hook before_custom add -b "$W/h/always-no"
+xt "11.5 -b on a new non-before_ event -> 1" E 'only before_' "$C" "$PM" agent hook my_event add -b "$W/h/deny-word"
+xt "11.5 before_ names are kept for the built-in: -b on before_custom -> error listing the ones there (v0.1.5)" E '^error: "before_custom" is not a built-in before_ event.*: before_received before_tool before_llm$' "$C" "$PM" agent hook before_custom add -b "$W/h/always-no"
+xt "11.5 ... without -b too" E 'not a built-in before_ event' "$C" "$PM" agent hook before_custom add "$W/h/log-ev"
+x "$C" "$PM" agent hook ls; c "11.5 ... nothing hung there" [ -z "$(printf '%s\n' "$OUT" | grep before_custom)" ]
 "$C" "$PM" agent tools add "$W/t/emitter" >/dev/null; "$C" "$PM" agent hook from_tool add "$W/h/log-ev" >/dev/null
 xt "11.6 the agent's own tool can emit (through AOS_AGENT_SELF)" 0 '^tool results: emitted$' "$C" "$PM" agent ask 'use emitter {}'
 c "11.6 ... the hook got it" waitfor 'grep -qx "{\"from\": \"tool\"}" "$W/hooklog"'
@@ -654,24 +780,23 @@ c "12.2 ... reminders: 0" bash -c "printf '%s\n' \"\$0\" | grep -qx 'reminders: 
 c "12.2 ... nudges: 3 (the default; this line is our own)" bash -c "printf '%s\n' \"\$0\" | grep -qx 'nudges: 3'" "$OUT"
 c "12.2 ... goal_set emitted: agent, status, goal, reminders" waitfor 'jl "[(e[\"agent\"], e[\"status\"], e[\"goal\"], e[\"reminders\"], e[\"nudges\"]) for e in L] == [(\"$AG\", \"active\", \"finish: use goal_done {}\", 0, 3)]"'
 xt "12.2 ... hook ls -a: done -> goal_remind (notify)" 0 "^done${TAB}goal_remind${TAB}notify${TAB}$ME/builtin/goal_remind\$" "$C" "$PG" agent hook ls -a
-c "12.2 ... and tool -> goal_progress (notify)" bash -c "printf '%s\n' \"\$0\" | grep -qx 'tool${TAB}goal_progress${TAB}notify${TAB}$ME/builtin/goal_progress'" "$OUT"
-c "12.2 ... no other builtin hook" [ "$(printf '%s\n' "$OUT" | grep -c "$ME/builtin/")" = 2 ]
+c "12.2 ... that one hook only (no hook on tool any more)" [ "$(printf '%s\n' "$OUT" | grep -c "$ME/builtin/")" = 1 -a -z "$(printf '%s\n' "$OUT" | grep "^tool")" ]
 xt "12.2 ... goal_done shows in tools ls" 0 "^goal_done${TAB}" "$C" "$PG" agent tools ls
 x "$C" "$PG" agent ask hello
 c "12.3 nudged after the round; the model calls goal_done (it finds the agent by AOS_AGENT_SELF); status done" waitfor '"$C" "$PG" agent goal | grep -qx "status: done"' 200
 xt "12.3 ... the reminder is in the history" 0 'goal: finish: use goal_done \{\} \(reminder 1\)' "$C" "$PG" agent history ls -a
 c "12.3 ... the goal_done call succeeded (history: goal_done: ok)" bash -c "printf '%s\n' \"\$0\" | grep -q 'goal_done: ok'" "$OUT"
-c "12.3 ... the tool event's goal progress put the count back to 0" waitfor '"$C" "$PG" agent goal | grep -qx "reminders: 0"'
+c "12.3 ... that round ran a tool: done "tools": 1 -> goal remind --tools 1 put the count back to 0" waitfor '"$C" "$PG" agent goal | grep -qx "reminders: 0"'
 c "12.3 ... goal_done emitted (status done)" waitfor 'jl "any(e.get(\"status\") == \"done\" and e[\"agent\"] == \"$AG\" for e in L)"'
-waitfor '[ "$(first "$PG/state")" = idle ]'
+waitfor '[ "$(first "$PG/agent/status")" = idle ]'
 xt "12.4 goal clear" 0 '' "$C" "$PG" agent goal clear
-x "$C" "$PG" agent hook ls; c "12.4 ... both hooks are gone" [ -z "$(printf '%s\n' "$OUT" | grep -e '^done' -e '^tool')" ]
+x "$C" "$PG" agent hook ls; c "12.4 ... the hook is gone" [ -z "$(printf '%s\n' "$OUT" | grep -e '^done')" ]
 x "$C" "$PG" agent tools ls; c "12.4 ... the tool is gone" [ -z "$(printf '%s\n' "$OUT" | grep goal_done)" ]
 x "$C" "$PG" agent goal; c "12.4 ... no goal" [ -z "$OUT" ]
 IN='keep going' xt "12.5 goal set (stdin), no tool use" 0 '' "$C" "$PG" agent goal set
 x "$C" "$PG" agent say go
 c "12.5 after 3 reminders (the default) with no progress the goal pauses" waitfor '"$C" "$PG" agent goal | grep -qx "status: paused"' 300
-waitfor '[ "$(first "$PG/state")" = idle ] && "$C" "$PG" agent history ls -n 1 | grep -q "goal paused"' 100
+waitfor '[ "$(first "$PG/agent/status")" = idle ] && "$C" "$PG" agent history ls -n 1 | grep -q "goal paused"' 100
 x "$C" "$PG" agent history ls -a
 c "12.5 ... reminder 3 was said" bash -c "printf '%s\n' \"\$0\" | grep -q 'goal: keep going (reminder 3)'" "$OUT"
 c "12.5 ... no reminder 4" bash -c "! printf '%s\n' \"\$0\" | grep -q '(reminder 4)'" "$OUT"
@@ -681,43 +806,47 @@ c "12.5 ... goal_paused emitted (status paused, reminders 3)" waitfor 'jl "any(e
 "$C" "$PG" agent goal clear; x "$C" "$PG" agent history rm 1-
 xt "12.6 using a tool counts as progress" 0 '' "$C" "$PG" agent goal set 'step: use echo {"text": "x"}'
 x "$C" "$PG" agent say go
-waitfor '[ "$("$C" "$PG" agent history ls -a | grep -c "(reminder 1)")" -ge 3 ]' 200
-xt "12.6 ... reminders stay at 0 or 1 (goal progress and goal remind are two notify hooks: either may come first)" 0 '^reminders: [01]$' "$C" "$PG" agent goal
-x "$C" "$PG" agent history ls -a
-c "12.6 ... several reminders, never reminder 2" bash -c "! printf '%s\n' \"\$0\" | grep -q '(reminder 2)'" "$OUT"
-xt "12.6 goal clear stops it" 0 '' "$C" "$PG" agent goal clear
-waitfor '[ "$(first "$PG/state")" = idle ]'; sleep 1; waitfor '[ "$(first "$PG/state")" = idle ]'
-x "$C" "$PG" agent history ls -a; N1=$(lines); sleep 1; x "$C" "$PG" agent history ls -a
+c "12.6 ... the first round used no tool: reminder 1; the model then calls echo" waitfor '"$C" "$PG" agent history ls -a | grep -q "tool results: x"' 200
+c "12.6 ... that round ran a tool, so the count is back to 0 (one done hook, --tools K: no race)" waitfor '"$C" "$PG" agent goal | grep -qx "reminders: 0"' 100
+waitfor '[ "$(first "$PG/agent/status")" = idle ]'; sleep 1.5
+x "$C" "$PG" agent history ls -a; N1=$(lines)
+c "12.6 ... and nobody is nudged after a round with progress: one reminder in all" [ "$(printf '%s\n' "$OUT" | grep -c '(reminder')" = 1 ]
+sleep 1; x "$C" "$PG" agent history ls -a
 c "12.6 ... the history stops growing" [ "$(lines)" = "$N1" ]
+xt "12.6 ... the goal is still active (nothing will remind it until someone talks)" 0 '^status: active$' "$C" "$PG" agent goal
+xt "12.6 goal clear" 0 '' "$C" "$PG" agent goal clear
 xt "12.7 goal done by hand" 0 '' "$C" "$PG" agent goal set another
 xt "12.7 ... " 0 '' "$C" "$PG" agent goal done
 xt "12.7 ... status done" 0 '^status: done$' "$C" "$PG" agent goal
 "$C" "$PG" agent hook done rm goal_remind
 xt "12.8 goal clear after someone took a hook away: still 0" 0 '' "$C" "$PG" agent goal clear
 x "$C" "$PG" agent tools ls; c "12.8 ... the tool is gone" [ -z "$(printf '%s\n' "$OUT" | grep goal_done)" ]
-x "$C" "$PG" agent hook ls; c "12.8 ... the other hook is gone" [ -z "$(printf '%s\n' "$OUT" | grep '^tool')" ]
 x "$C" "$PG" agent history rm 1-
 xt "12.9 goal set -n 1" 0 '' "$C" "$PG" agent goal set -n 1 just once
 x "$C" "$PG" agent say go
 c "12.9 ... pauses after 1 reminder" waitfor '"$C" "$PG" agent goal | grep -qx "status: paused"' 200
-waitfor '[ "$(first "$PG/state")" = idle ] && "$C" "$PG" agent history ls -n 1 | grep -q "goal paused"' 100
+waitfor '[ "$(first "$PG/agent/status")" = idle ] && "$C" "$PG" agent history ls -n 1 | grep -q "goal paused"' 100
 x "$C" "$PG" agent history ls -a
 c "12.9 ... reminder 1, no reminder 2, then the pause sentence" bash -c "printf '%s\n' \"\$0\" | grep -q '(reminder 1)' && ! printf '%s\n' \"\$0\" | grep -q '(reminder 2)' && printf '%s\n' \"\$0\" | grep -q 'goal paused after 1 reminders'" "$OUT"
 xt "12.9 goal set --nudges 5" 0 '' "$C" "$PG" agent goal set --nudges 5 later
 xt "12.9 ... goal shows nudges: 5" 0 '^nudges: 5$' "$C" "$PG" agent goal
-xt "12.9 -n 0 -> 2" 2 '1 or more' "$C" "$PG" agent goal set -n 0 x
+xt "12.9 -n 0 -> 2" E '1 or more' "$C" "$PG" agent goal set -n 0 x
 "$C" "$PG" agent goal clear
 x "$C" "$PG" agent history rm 1-
-xt "12.10 goal remind with no goal -> 1" 1 '^no goal$' "$C" "$PG" agent goal remind
-xt "12.10 goal progress with no goal -> 1" 1 '^no goal$' "$C" "$PG" agent goal progress
-xt "12.10 goal remind takes no arguments -> 2" 2 'usage' "$C" "$PG" agent goal remind now
+xt "12.10 goal remind with no goal -> error" E '^error: no goal$' "$C" "$PG" agent goal remind
+xt "12.10 goal progress is gone (v0.1.7: --tools K instead)" E '^error: agent goal: unknown command "progress"' "$C" "$PG" agent goal progress
+xt "12.10 goal remind takes no other arguments" E '^error: agent goal remind: unrecognized arguments: now' "$C" "$PG" agent goal remind now
+xt "12.10 ... --tools must be a number" E '^error: agent goal remind: argument --tools' "$C" "$PG" agent goal remind --tools x
 "$C" "$PG" agent goal set -n 2 by hand; "$C" "$PG" agent hook done rm goal_remind     # no hook: only people remind here
-rem() { waitfor '[ "$(first "$PG/state")" = idle ]'; x "$C" "$PG" agent goal remind; }
+rem() { waitfor '[ "$(first "$PG/agent/status")" = idle ]'; x "$C" "$PG" agent goal remind; }
 rem; t "12.10 a person calls goal remind: it says the reminder (prints its id)" 0 '^m[0-9]+$'
 c "12.10 ... reminders: 1" waitfor '"$C" "$PG" agent goal | grep -qx "reminders: 1"'
 c "12.10 ... the reminder is in the history" waitfor '"$C" "$PG" agent history ls -a | grep -q "goal: by hand (reminder 1)"'
-xt "12.10 goal progress -> 0, the count back to 0" 0 '' "$C" "$PG" agent goal progress
+xt "12.10 goal remind --tools 2 (K > 0: progress) -> not reminded, the count back to 0" 0 '^not reminded: this round ran 2 tool call\(s\), which counts as progress' "$C" "$PG" agent goal remind --tools 2
 xt "12.10 ... reminders: 0" 0 '^reminders: 0$' "$C" "$PG" agent goal
+waitfor '[ "$(first "$PG/agent/status")" = idle ]'; x "$C" "$PG" agent goal remind --tools 0; t "12.10 --tools 0 is the same as none: it reminds" 0 '^m[0-9]+$'
+c "12.10 ... reminders: 1" waitfor '"$C" "$PG" agent goal | grep -qx "reminders: 1"'
+xt "12.10 ... back to 0 for the rest" 0 '' "$C" "$PG" agent goal remind --tools 1
 rem; rem; t "12.10 remind twice more (-n 2)" 0 '^m[0-9]+$'
 rem; t "12.10 a third time: pauses and says so" 0 '^m[0-9]+$'
 xt "12.10 ... status paused" 0 '^status: paused$' "$C" "$PG" agent goal
@@ -727,10 +856,10 @@ IN='again' xt "12.10 goal set starts it again" 0 '' "$C" "$PG" agent goal set
 xt "12.10 ... and hangs the done hook again" 0 "^goal_remind${TAB}notify" "$C" "$PG" agent hook done ls
 "$C" "$PG" agent hook done rm goal_remind
 x "$C" "$PG" agent ask slow 2 & SP=$!; sleep 0.3
-x "$C" "$PG" agent goal remind; t "12.10 remind while a round runs: nothing said" 0 'not reminded: the agent is in a round'
+x "$C" "$PG" agent goal remind; t "12.10 a person calls remind mid-round: not reminded, says why in English, not a failure (user-advice 12-07)" 0 '^not reminded: the agent is in a round$'
 x "$C" "$PG" agent say --queue later; x "$C" "$PG" agent goal remind
 t "12.10 remind with a message queued: nothing said" 0 'not reminded: 1 message\(s\) waiting'
-wait "$SP"; waitfor '[ "$(first "$PG/state")" = idle ]' 200
+wait "$SP"; waitfor '[ "$(first "$PG/agent/status")" = idle ]' 200
 xt "12.10 ... reminders still 0" 0 '^reminders: 0$' "$C" "$PG" agent goal
 "$C" "$PG" agent goal clear
 IN='{}' xt "12.11 goal_done run by itself (no AOS_AGENT_SELF) -> 1" 1 'no AOS_AGENT_SELF' "$C" "$ME/builtin/goal_done"
@@ -745,6 +874,9 @@ sleep 0.5
 LEFT=$(pgrep -af "$W|$ME/" | grep -v -e "^$$ " -e 'run\.sh' -e pgrep)
 c "13.2 no process left behind" [ -z "$LEFT" ]
 [ -n "$LEFT" ] && printf '     left: %s\n' "$LEFT"
+BUGS=$(grep -h '^BUG ' "$W"/kernel*.log "$K"/logs/*.log "$W"/solo.log 2>/dev/null)
+c "13.3 every failed command over .sock said 'error: ' on line 1 (the servers log BUG otherwise)" [ -z "$BUGS" ]
+[ -n "$BUGS" ] && printf '     %s\n' "$BUGS"
 
 echo
 echo "TOTAL: $PASS PASS, $FAIL FAIL ($(( $(date +%s) - T0 )) s; scratch $W)"
