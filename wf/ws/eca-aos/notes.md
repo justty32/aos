@@ -1308,3 +1308,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 16:2x A5 比佈局常用詞回來（5 題全推甲；介面通用規範 v0.3 .aosm 的 "layout" 鍵；第 2 題跟 12-05 第 39 段「照抄 required」反向），交件；補派 B5 hook 補事件。
 - 16:2x A4 盟約回來（6 題全推甲；第 4 題 pause 要他親自定：第 59 段「各管各的」是位置分開還是效果也分開），交件；補派 B6 eca。index 補 A4、A5 連結。
 - 16:2x B4 用量與 compact 回來（7 題全推甲；X agent tokens、llm 事件、compact 糖指令、compact auto N），交件；補派 B7 安裝（最後一條）。
+- 16:2x B3 mail 回來（6 題；第 1 題推丙：一律叫 put、停著時落到 .exec；第 5 題跟 11-10「默認讀完就沒」反向），交件。

@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<!-- 12-07 規範草擬第 124 段 B3：agent 的 mail 子領域（擬）——結論、圖、例子、擬稿、方案比較、6 題拍板；自包含、不連外網。來源：proto8/thinking/2026-12/07/mail調查-1207/ -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mail：agent 之間寄信（擬）・12-07</title>
+<style>
+:root{color-scheme:light dark;
+  --bg:#f3f7fb;--card:#ffffff;--card2:#e9f2fa;--ink:#0a2540;--muted:#46607c;
+  --sky:#17689f;--skysoft:#d8ecfa;--pink:#c92a5a;--pinksoft:#fbe3ea;--green:#1d7a46;--greensoft:#dcf2e4;--line:#c6d8ea;--gray:#8a9bb0;}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#0a2540;--card:#0e2f52;--card2:#123a63;--ink:#ffffff;--muted:#a9c6e0;
+    --sky:#8fd3ff;--skysoft:#1b4c7a;--pink:#ff7aa0;--pinksoft:#4a1c33;--green:#7ee2a8;--greensoft:#173f30;--line:#24507d;--gray:#6f86a3;}
+}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.7 "Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
+main{max-width:800px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:28px;line-height:1.3;margin:8px 0 8px}
+h2{font-size:22px;line-height:1.35;margin:40px 0 10px}
+h3{font-size:19px;line-height:1.45;margin:0 0 10px}
+p{margin:0 0 12px}
+ul,ol{padding-left:22px;margin:4px 0 12px}
+li{margin:4px 0}
+a{color:var(--sky)}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;background:var(--card2);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;line-height:1.6;background:var(--card2);border-radius:8px;padding:10px 12px;margin:6px 0 12px;overflow-x:auto;white-space:pre}
+.sub{color:var(--muted);margin-bottom:4px}
+.lead{font-size:17px;color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:18px 0}
+.concl{border-left:6px solid var(--sky)}
+.concl ol li{margin:8px 0}
+.tag{display:inline-block;font-size:12.5px;line-height:1.4;padding:1px 8px;border-radius:999px;margin-left:6px;vertical-align:1px;border:1px solid var(--sky);color:var(--sky);font-weight:600}
+.tag.draft{border-style:dashed;border-color:var(--muted);color:var(--muted)}
+.tag.ai{border-color:var(--pink);color:var(--pink)}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:8px 0 12px}
+th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600}
+tr.rec td{background:var(--skysoft)}
+.card td:first-child{white-space:nowrap}
+tr.rec td:first-child{box-shadow:inset 4px 0 0 var(--sky);font-weight:700}
+.tbl{overflow-x:auto}
+.why{border-left:3px solid var(--sky);padding:6px 12px;background:var(--card2);border-radius:0 8px 8px 0;font-size:15px;margin:6px 0 4px}
+.qid{display:inline-block;font-weight:700;color:var(--sky);margin-right:6px}
+figure{margin:14px 0 18px}
+figure svg{width:100%;height:auto;display:block}
+pre.wrap{white-space:pre-wrap;overflow-wrap:anywhere}
+figcaption{color:var(--muted);font-size:14px;margin-top:4px}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:12px 0}
+details>summary{cursor:pointer;font-weight:700;color:var(--sky);min-height:28px}
+details[open]>summary{margin-bottom:8px}
+.src{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.yes{color:var(--green);font-weight:700}
+.no{color:var(--pink);font-weight:700}
+footer{color:var(--muted);font-size:14px;margin-top:32px}
+/* svg */
+svg text{font-family:"Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif;fill:var(--ink)}
+svg .t-muted{fill:var(--muted)}
+svg .t-sky{fill:var(--sky)}
+svg .t-pink{fill:var(--pink)}
+svg .t-green{fill:var(--green)}
+svg .mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+svg .box{fill:var(--card);stroke:var(--line);stroke-width:1.5}
+svg .box2{fill:var(--card2);stroke:var(--line);stroke-width:1.5}
+svg .gate{fill:var(--skysoft);stroke:var(--sky);stroke-width:2}
+svg .gate-new{fill:var(--skysoft);stroke:var(--sky);stroke-width:2.5;stroke-dasharray:7 4}
+svg .seen{fill:var(--greensoft);stroke:var(--green);stroke-width:1.8}
+svg .unseen{fill:var(--pinksoft);stroke:var(--pink);stroke-width:1.5;stroke-dasharray:5 4}
+svg .frame{fill:none;stroke:var(--sky);stroke-width:1.8}
+svg .ln{stroke:var(--ink);stroke-width:1.6;fill:none}
+svg .ln-sky{stroke:var(--sky);stroke-width:2;fill:none}
+svg .ln-pink{stroke:var(--pink);stroke-width:1.6;fill:none;stroke-dasharray:5 4}
+svg .ln-muted{stroke:var(--gray);stroke-width:1.4;fill:none;stroke-dasharray:4 4}
+svg .ah{fill:var(--ink)}
+svg .ah-sky{fill:var(--sky)}
+svg .ah-pink{fill:var(--pink)}
+</style>
+</head>
+<body>
+<main>
+<p class="sub">aos・proto9 規範草擬・2026-12-07・第 124 段 B3</p>
+<h1>mail：agent 之間寄信（也寄給你）<span class="tag draft">擬</span></h1>
+<p class="lead">你在第 114 段選了「另開 mail 領域」（每隻 agent 一個信箱、六種 status），第 115 段說它是 agent 的子領域，第 124 段說剩下的都得做。這頁是照正規流程擬出來的條文：先給結論和圖，再給擬稿，最後 6 題請你拍板。全部是推薦，沒有一條已定；規範檔與原型都沒動。</p>
+
+<section class="card concl">
+<h2 style="margin-top:0">結論</h2>
+<ol>
+<li><b>mail 跟 say 怎麼分</b>：say 是把話放進對方的腦，會進對話、開一輪，對方要在跑。mail 是把信放在對方桌上：不進對話，對方自己決定什麼時候看；停著、睡著也收得到；有 status、有回信；寄的和收的兩邊都留底。</li>
+<li><b>怎麼寄</b>：<code>X agent mail send --to R --status REQUEST</code>，標題與內文走 stdin。寄的時候是叫對方的 <code>R agent mail put</code>。對方停著時，這個呼叫照呼叫格式第 4 條往下找，落到對方自己擺的一支 <code>.exec</code>，照樣把信放好。信怎麼存不寫進規範，跑著的對方也當場就知道。</li>
+<li><b>腦怎麼知道有信</b>：收進新信時用 emit 發 <code>new_mail</code>。出廠的原始碼預設掛一支 hook，對自己說一行，寫號碼、status、誰寄的、標題。拿掉 hook 就是免打擾，這正是你 11-11 說的做法。</li>
+<li><b>寄給你</b>：你就是 U（專區擬稿裡你穿的那副身體），信寄到 U 的信箱。你直接用 <code>U agent mail show</code>、<code>send</code> 看信、回信。寄件人不驗，所以<b>信不能當授權</b>。</li>
+<li><b>晚到的回答</b>：問你的 ask 都會馬上拿到 3，之後答案晚到也沒人通知，這是專區擬稿留下的洞。這裡補一個旗標 <code>ask --answer-to A</code>：答出來時如果沒人在等，就寄一封 DONE 信給 A。你照樣用 <code>answer</code> 回答，<code>verify</code> 驗得到。</li>
+<li><b>改動量</b>：新開「agent規範v0.1.0・mail」約 46 行，執行中的本體 v0.1.15（佔位）約 12 行；呼叫格式、kernel、proc、原始碼不用動。原型約 575 行（含測試）。</li>
+</ol>
+<p style="margin:0"><b>拍板題 6 題</b>：<a href="#q1">信怎麼放進對方信箱</a>（丙：叫 put，停著落到 <code>.exec</code>）、<a href="#q2">腦怎麼知道</a>（甲：事件＋預設 hook）、<a href="#q3">你的身體 U 上要不要照掛</a>（甲：先照掛）、<a href="#q4">晚到的回答</a>（乙：<code>--answer-to</code>）、<a href="#q5">信留不留</a>（甲：都留＋<code>ls --open</code>）、<a href="#q6">status 與欄位</a>（甲：六種、必有六鍵）。</p>
+</section>
+
+<h2>圖一：寄一封信，對方在跑和停著兩種</h2>
+<figure>
+<svg viewBox="0 0 740 380" role="img" aria-label="A 叫 A agent mail send，A 的信箱去叫 B agent mail put。B 在跑時，B 收下、編號、發 new_mail 事件，mail_notify hook 對 B 自己說一行，B 的腦下一輪看到。B 停著時沒有 .sock，呼叫往下找到 B/agent/mail/.exec，由寄件人自己執行，信先放著，B 起來時收進來、合成一次事件">
+  <defs>
+    <marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+    <marker id="m1s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-sky"/></marker>
+    <marker id="m1p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-pink"/></marker>
+  </defs>
+  <rect x="8" y="140" width="168" height="100" rx="10" class="box2"/>
+  <text x="92" y="166" text-anchor="middle" font-size="14" font-weight="700">agent A</text>
+  <text x="92" y="190" text-anchor="middle" font-size="11.5" class="mono">A agent mail send</text>
+  <text x="92" y="208" text-anchor="middle" font-size="11.5" class="mono">--to B</text>
+  <text x="92" y="228" text-anchor="middle" font-size="11.5" class="t-muted">成了才在自己信箱留一份</text>
+
+  <rect x="206" y="14" width="526" height="166" rx="14" class="frame"/>
+  <text x="222" y="38" font-size="14" font-weight="700" class="t-sky">B 在跑（有 .sock）</text>
+  <rect x="222" y="62" width="150" height="76" rx="10" class="box"/>
+  <text x="297" y="88" text-anchor="middle" font-size="13.5">B 收下 put</text>
+  <text x="297" y="108" text-anchor="middle" font-size="12" class="t-muted">檢查、編號（#7）</text>
+  <text x="297" y="126" text-anchor="middle" font-size="12" class="t-muted">放進 B/agent/mail/</text>
+  <rect x="402" y="62" width="150" height="76" rx="10" class="gate-new"/>
+  <text x="477" y="88" text-anchor="middle" font-size="13" class="mono">mail_notify</text>
+  <text x="477" y="108" text-anchor="middle" font-size="12" class="t-muted">出廠預設掛的 hook</text>
+  <text x="477" y="126" text-anchor="middle" font-size="12" class="t-muted">拿掉＝免打擾</text>
+  <rect x="582" y="62" width="136" height="76" rx="10" class="seen"/>
+  <text x="650" y="88" text-anchor="middle" font-size="13.5">B 的腦</text>
+  <text x="650" y="108" text-anchor="middle" font-size="11" class="mono">[mail] 1 new: #7</text>
+  <text x="650" y="126" text-anchor="middle" font-size="11" class="mono">REQUEST from A…</text>
+  <path d="M372,100 L400,100" class="ln-sky" marker-end="url(#m1s)"/>
+  <text x="386" y="156" text-anchor="middle" font-size="11.5" class="t-sky">new_mail</text>
+  <path d="M552,100 L580,100" class="ln-sky" marker-end="url(#m1s)"/>
+  <text x="566" y="156" text-anchor="middle" font-size="11.5" class="t-sky">say 一行</text>
+
+  <rect x="206" y="200" width="526" height="166" rx="14" class="unseen"/>
+  <text x="222" y="224" font-size="14" font-weight="700" class="t-pink">B 停著、睡著（沒有 .sock）</text>
+  <rect x="222" y="248" width="150" height="86" rx="10" class="gate-new"/>
+  <text x="297" y="272" text-anchor="middle" font-size="12" class="mono">B/agent/mail/.exec</text>
+  <text x="297" y="294" text-anchor="middle" font-size="12" class="t-muted">B 自己擺的小程式</text>
+  <text x="297" y="314" text-anchor="middle" font-size="12" class="t-muted">寄件人自己執行它</text>
+  <rect x="402" y="248" width="150" height="86" rx="10" class="box"/>
+  <text x="477" y="280" text-anchor="middle" font-size="13.5">信先放著</text>
+  <text x="477" y="302" text-anchor="middle" font-size="12" class="t-muted">還沒編號、沒事件</text>
+  <rect x="582" y="248" width="136" height="86" rx="10" class="seen"/>
+  <text x="650" y="276" text-anchor="middle" font-size="13.5">B 起來時</text>
+  <text x="650" y="298" text-anchor="middle" font-size="12" class="t-muted">收進來、編號</text>
+  <text x="650" y="318" text-anchor="middle" font-size="12" class="t-muted">合成一次 new_mail</text>
+  <path d="M372,291 L400,291" class="ln" marker-end="url(#m1)"/>
+  <path d="M552,291 L580,291" class="ln" marker-end="url(#m1)"/>
+
+  <path d="M176,170 C195,150 200,110 220,100" class="ln-sky" marker-end="url(#m1s)"/>
+  <text x="14" y="70" font-size="12" class="mono t-sky">B agent mail put</text>
+  <text x="14" y="88" font-size="11.5" class="t-muted">（呼叫，信走 stdin）</text>
+  <path d="M176,212 C195,240 200,285 220,291" class="ln-pink" marker-end="url(#m1p)"/>
+  <text x="18" y="290" font-size="12" class="t-pink">叫不動 → 照第 4 條</text>
+  <text x="18" y="308" font-size="12" class="t-pink">往下找到 .exec</text>
+</svg>
+<figcaption>對外只有一個呼叫 <code>R agent mail put</code>。停著的 proc 的 <code>X state</code> 也是這樣「往下找」印出來的（proc v0.1.3 第 1 條），同一招。信怎麼存是 B 自己的事。</figcaption>
+</figure>
+
+<h2>圖二：交辦與回信，兩邊的號碼怎麼對上</h2>
+<figure>
+<svg viewBox="0 0 740 270" role="img" aria-label="A 的信箱 12 號是寄出的 REQUEST，B 收成 7 號；B 用 send --re 7 回 DONE，B 那邊是 8 號，A 收成 13 號，re 是 12，就是 A 自己寄的那封；ls --open 在回信之前兩邊都列著">
+  <defs>
+    <marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-sky"/></marker>
+  </defs>
+  <rect x="10" y="20" width="300" height="190" rx="14" class="frame"/>
+  <text x="160" y="46" text-anchor="middle" font-size="14" font-weight="700" class="t-sky">A 的信箱</text>
+  <rect x="26" y="64" width="268" height="54" rx="8" class="box"/>
+  <text x="38" y="86" font-size="12.5" class="mono">#12 out REQUEST → B</text>
+  <text x="38" y="106" font-size="12" class="t-muted">數一下 data/ 有幾個 csv</text>
+  <rect x="26" y="136" width="268" height="54" rx="8" class="seen"/>
+  <text x="38" y="158" font-size="12.5" class="mono">#13 in DONE ← B  re=12</text>
+  <text x="38" y="178" font-size="12" class="t-muted">數完了：37 個</text>
+
+  <rect x="430" y="20" width="300" height="190" rx="14" class="frame"/>
+  <text x="580" y="46" text-anchor="middle" font-size="14" font-weight="700" class="t-sky">B 的信箱</text>
+  <rect x="446" y="64" width="268" height="54" rx="8" class="box"/>
+  <text x="458" y="86" font-size="12.5" class="mono">#7 in REQUEST ← A  id=12</text>
+  <text x="458" y="106" font-size="12" class="t-muted">數一下 data/ 有幾個 csv</text>
+  <rect x="446" y="136" width="268" height="54" rx="8" class="seen"/>
+  <text x="458" y="158" font-size="12.5" class="mono">#8 out DONE → A  re=12</text>
+  <text x="458" y="178" font-size="12" class="t-muted">send --re 7 --status DONE</text>
+
+  <path d="M294,91 L444,91" class="ln-sky" marker-end="url(#m2)"/>
+  <text x="369" y="82" text-anchor="middle" font-size="12" class="t-sky">put</text>
+  <path d="M446,163 L296,163" class="ln-sky" marker-end="url(#m2)"/>
+  <text x="371" y="154" text-anchor="middle" font-size="12" class="t-sky">put</text>
+  <text x="20" y="238" font-size="12.5">信的 id＝寄件人那邊的號碼，所以回信的 re 就是自己當初寄的那封（12）。</text>
+  <text x="20" y="258" font-size="12.5" class="t-muted">ls --open：DONE 回來之前，A 的 #12 和 B 的 #7 都列著；回來之後兩邊都不列。</text>
+</svg>
+<figcaption>你跟模型只打自己信箱的號碼（B 打 7、A 打 12）。不另做 <code>reply</code>：<code>send --re 7</code> 自動填收件人與 <code>re</code>。</figcaption>
+</figure>
+
+<h2>圖三：問你一件事，你晚點才答</h2>
+<figure>
+<svg viewBox="0 0 740 300" role="img" aria-label="A 對 U ask --answer-to A，U 問人腦 B，B 擱著，A 馬上拿到返回碼 3；兩小時後你在 B 答，B 叫 U ctl retry，U 答完那一輪，沒人在等，U 寄一封 DONE 信給 A，A 再去 B 驗">
+  <defs>
+    <marker id="m3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+    <marker id="m3s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-sky"/></marker>
+  </defs>
+  <text x="14" y="64" font-size="14" font-weight="700">A</text>
+  <text x="14" y="154" font-size="14" font-weight="700">U</text>
+  <text x="14" y="236" font-size="13" font-weight="700">你（B）</text>
+  <path d="M70,60 L730,60" class="ln-muted"/>
+  <path d="M70,150 L730,150" class="ln-muted"/>
+  <path d="M70,240 L730,240" class="ln-muted"/>
+
+  <path d="M90,62 L90,146" class="ln" marker-end="url(#m3)"/>
+  <text x="98" y="96" font-size="11.5" class="mono">ask --answer-to A</text>
+  <path d="M120,152 L120,236" class="ln" marker-end="url(#m3)"/>
+  <text x="128" y="200" font-size="12" class="t-muted">開一題 q7、擱著</text>
+  <path d="M250,146 L250,64" class="ln-sky" marker-end="url(#m3s)"/>
+  <text x="258" y="120" font-size="12" class="t-sky" font-weight="700">馬上拿 3</text>
+  <text x="258" y="136" font-size="11.5" class="t-muted">收下了，別重送</text>
+
+  <text x="380" y="100" text-anchor="middle" font-size="12.5" class="t-muted">A 去做別的</text>
+  <text x="320" y="200" text-anchor="middle" font-size="12.5" class="t-muted">…兩小時後…</text>
+
+  <circle cx="430" cy="240" r="8" class="gate"/>
+  <text x="430" y="268" text-anchor="middle" font-size="11.5" class="mono">answer q7 可以</text>
+  <path d="M440,236 L440,154" class="ln" marker-end="url(#m3)"/>
+  <text x="448" y="200" font-size="11.5" class="mono">ctl retry m42</text>
+  <circle cx="520" cy="150" r="8" class="seen"/>
+  <text x="520" y="176" text-anchor="middle" font-size="11.5" class="t-muted">答完，沒人在等</text>
+  <path d="M560,146 L560,64" class="ln-sky" marker-end="url(#m3s)"/>
+  <text x="568" y="100" font-size="12" class="t-sky" font-weight="700">寄信 DONE</text>
+  <text x="568" y="116" font-size="11.5" class="mono t-muted">say_id=m42</text>
+  <path d="M670,64 L670,234" class="ln-sky" marker-end="url(#m3s)"/>
+  <text x="664" y="40" text-anchor="middle" font-size="11.5" class="mono">user verify --id m42</text>
+  <text x="678" y="200" font-size="12" class="t-sky">驗過才動手</text>
+</svg>
+<figcaption>A 要是還在 <code>listen m42</code>，回答就交給 listen，不寄信；回答只會到一個地方。你直接從 U 寄的信不經過 B、驗不到，所以要授權的事走這條。</figcaption>
+</figure>
+
+<h2>例子</h2>
+<pre class="wrap"># A 交辦 B（標題一行、內文接著，走 stdin）
+$ printf '數一下 data/ 有幾個 csv\n數完回 DONE，數字寫在內文。\n' | aoscall A agent mail send --to B --status REQUEST
+12
+
+# B 這邊看信、回信
+$ aoscall B agent mail ls --new
+7	in	new	REQUEST	/…/A	2026-12-07T14:46:38Z	數一下 data/ 有幾個 csv
+$ aoscall B agent mail show 7
+$ printf '數完了：37 個\n37\n' | aoscall B agent mail send --re 7 --status DONE
+8
+
+# 誰欠誰一封回信
+$ aoscall A agent mail ls --open
+
+# timer 每天寄一封提醒給你（要 timer 第 1 題選甲）
+$ printf '每日提醒\n看一下 wf/progress.json 有沒有等你的條目。\n' | \
+  aoscall A agent timer add --name daily --at 09:00 --every 1d -- A agent mail send --to U --status PROGRESS
+
+# 不想被通知吵
+$ aoscall B agent hook new_mail rm mail_notify</pre>
+<p>（例子裡的 <code>A</code>、<code>B</code>、<code>U</code> 實際要寫絕對路徑；在工具裡自己就是 <code>$AOS_AGENT_SELF</code>。）</p>
+
+<h2>條文擬稿<span class="tag draft">擬</span><span class="tag ai">版號 AI 取的</span></h2>
+<p>另開一份「agent規範・mail」，跟「・原始碼」「・執行中的本體」「・timer（擬）」並排。執行中的本體那段佔位 v0.1.15，因為 v0.1.12～v0.1.14 已被別的擬稿取了；進 UA 時照當時順序重排。</p>
+<pre class="wrap" id="draft">aos agent規範v0.1.0・mail（agent的子領域；依呼叫格式v0.0.11、執行中的本體v0.1.13）【擬】：
+    mail：把一封信放進另一隻agent的信箱。信不進對話；對方自己決定什麼時候看、要不要做（信是情報與請求，不是命令）。
+        say、ask是現在說、進對話，對方要在跑；mail是放著，對方停著、睡著也收得到，有status、有回信，兩邊都留底。兩種都能用。
+    切法：X agent mail &lt;子指令&gt;、X/agent mail &lt;子指令&gt;。一隻agent一個信箱，東西都放 X/agent/mail/ 底下；信怎麼存是實作。
+    1.信：一個JSON物件。
+        必有："id"、"from"、"to"（根基，絕對路徑）、"at"（UTC，寫成 2026-12-07T14:46:38Z）、"status"、"title"（一行，不空）。
+        可有："text"（內文）、"re"（回的是哪一封的id）、"reply_to"（回信改寄到這個根基）、"say_id"（本體v0.1.15第4條）。
+        建議的鍵："outputs"（產出在哪）、"not_done"（沒做到的）、"decide"（要對方決定的）；沒內容就不寫。
+        其他的鍵隨便加，信箱照留、不看。寄出去就不改；要補就再寄一封。
+    2.status只收六種：REQUEST（請你做一件事）、PROGRESS（還沒完，報個進度）、DONE（做完了）、BLOCKED（卡住了）、NEEDS-USER（只有使用者能決定，我這邊到此為止）、FAILED（放棄了）。
+        後四種是終局。接了REQUEST，最後要回一封終局的（帶re）；做得久不算BLOCKED。這句沒有東西檢查，只有 ls --open 看得出來。
+    3.號碼：信箱裡每封信（收到的、寄出的）有一個號碼，1、2、3…同一串，接著編、不重用。
+        寄出的信，"id"就是它在寄件人信箱裡的號碼；所以收到回信時，"re"就是自己當初寄的那封的號碼。
+    4.send [--to &lt;根基&gt;] --status S [--re &lt;號碼&gt;] [-j] [標題...]：寄一封。
+        stdin：第一行是標題，第二行起是內文。標題也可以直接寫在argv後面，這時stdin整份是內文。
+        -j：stdin是一個JSON物件，放 "title"、"text" 與其他想帶的鍵。
+        "id"、"from"、"at"由信箱填，不能自己給；"from"就是這隻agent的根基。
+        --re &lt;號碼&gt;：回信箱裡收到的那一封："re"填那封的id；沒給--to，就寄給那封的reply_to，沒有就寄給它的from。
+        --to、--re至少給一個。--to只收絕對路徑（照kernel v0.1.0那條認）。
+        寄＝對收件人R叫 R agent mail put（第5條）；叫不動時再用 R/agent/mail put 試一次。成了才在自己信箱留一份。
+        返回碼0表示放進對方信箱了，stdout最後一行爲這封的號碼。對方沒在跑也是0，stdout多一行英文說明。
+        放不進去（對方不是agent、叫不動、拒收）：返回碼非0，stdout用英文說明；沒寄出、自己這邊不留，要的話再寄一次。
+    5.put：收一封信，信的JSON走stdin。是給send叫的；沒有信箱的人也能直接叫，整封自己寫好。
+        檢查第1條必有的鍵與第2條的status，不合就不收：返回碼非0，stdout用英文說明。"from"不驗，"to"不比對。
+        收下：給它一個號碼、放進信箱、發事件（第7條）。返回碼0，stdout不輸出東西。
+        停著、睡著時也收：agent在 X/agent/mail/ 擺一支自己執行的（呼叫格式第2條的.exec）。X叫不動時，X agent mail put 照呼叫格式第4條往下找到它，由叫的人自己執行，把信放好；等X起來才編號、發事件。
+        所以put多一種切法 X/agent/mail put。其他子指令要X在跑。
+        信不叫醒對方；要叫醒，自己去叫管它的kernel（kernel v0.1.4的wake、start）。
+    6.ls：一行一封，號碼 TAB in|out TAB new|seen|- TAB status TAB 對方 TAB at TAB 標題。預設最後20封；-a 全部、-n K 最後K封。
+            --new：只列收到還沒看過的。--in、--out：只列收到的、寄出的。-j：一行一個JSON（信原樣，多帶號碼、方向、看過沒）。
+            --open：只列沒結的REQUEST。收到的：自己還沒寄出回它的終局信（to是它的from、re是它的id）；寄出的：還沒收到回它的終局信（from是它的to、re是它的id）。
+                列的是「沒結」，不是「接了沒結」：決定不做的，rm掉才不列。
+        show &lt;號碼&gt;：印那一封，一行一個「鍵: 值」，內文放最後；-j 印原樣。收到的信show過就算看過。
+            有"re"而信箱裡有那一封，多印一行它的號碼與標題。
+        rm &lt;號碼&gt;...：刪掉。信箱不自動刪信，沒有上限。
+        沒有這個號碼：返回碼非0，stdout用英文說明。沒有信不算錯，返回碼0。
+    7.事件 new_mail：信箱收進新信時用emit發（同goal，v0.1.7；不是內建事件）。內容JSON："agent"、"letters": [{"n": 號碼, "from", "status", "title", "re"}, ...]。
+        跑著時收一封發一次；停著、睡著時到的，起來時合成一次。
+        出廠的原始碼預設在new_mail掛一支notify hook（名字 mail_notify）：對agent自己say一句，例如
+            [mail] 2 new: #7 REQUEST from /…/alice: &lt;標題&gt;; #8 DONE from /…/bob: &lt;標題&gt;. Read: mail show &lt;n&gt;. Reply: mail send --re &lt;n&gt;.
+        最多列5封。不想被吵就 X agent hook new_mail rm mail_notify；要挑信，換成自己寫的hook。沒掛的agent要自己ls。
+    8.誰能對它say，誰就能用它的信箱（同v0.1.6的emit）。所以用X的名義寄信的不一定是X的腦（例如它的子agent、它的timer）。
+        信不是授權。要拿人的話當授權，照使用者專區規範問B（user verify）。
+    9.log：不另開。信與信箱的紀錄不是log；出錯才往 X/log 記一行，行首寫 mail:，只寫號碼與對方，不寫標題與內文。
+    成敗：看返回碼；失敗時stdout用英文說明原因，幾行都可以。mail的指令一律不往stderr印東西，也不用返回碼3。
+
+aos agent規範v0.1.15・執行中的本體（接上mail；號碼佔位，進UA時照當時順序排）【擬】：
+    1.有mail子領域（agent規範v0.1.0・mail）。
+    2.v0.1.9「接著的設定」加一項：信箱（信、號碼、看過沒）。
+        起來時先開好.sock，再把停著時落到.exec的信收進來、編號，合成一次發new_mail；之後每次有人叫mail的子指令也順便收一次。
+    3.停的時候（proc v0.1.3第2條）：先拿掉 X/.sock 與 X/agent/.sock，之後來的put照mail第5條落到.exec；手上的send、put回完才停。
+    4.say、ask可加 --answer-to &lt;根基&gt;：這句答出來時，沒有人正在等它（ask已經結束、沒有listen在等），就用自己的信箱把回答寄到&lt;根基&gt;。
+        信：status DONE，"say_id"是這句話的id，title是回答的第一行（最多80字），text是回答全文。
+        這句被丟掉（v0.1.8的ctl cancel）：寄FAILED，text寫cancelled。
+        有人在等，就照舊交給等的人，不寄信；回答只到一個地方。寄不成記一行log，不重試；listen &lt;id&gt; 照樣拿得到。
+        只收絕對路徑（照kernel v0.1.0那條認）。停了再起，還沒答的句子的answer-to一起留著（v0.1.9）。
+        所以ask拿到返回碼3（v0.1.0第5條）之後不必守著listen：回答會到信箱。
+    5.原始碼不用開新版：預設的通知hook就是 S/agent/hooks/new_mail/notify/mail_notify（原始碼v0.1.3的擺法）。</pre>
+
+<h2>方案比較</h2>
+<div class="tbl"><table>
+<thead><tr><th>整包</th><th>投遞</th><th>停著收</th><th>跑著多久知道</th><th>通知</th><th>留底</th><th>晚到的回答</th><th>條文</th><th>原型</th></tr></thead>
+<tbody>
+<tr class="rec"><td>P1（推薦）</td><td>叫 put，停著落到 <code>.exec</code></td><td class="yes">是</td><td>當場</td><td><code>new_mail</code>＋預設 hook</td><td>兩邊都留、<code>--open</code></td><td><code>--answer-to</code></td><td>約 46＋12 行</td><td>約 575 行</td></tr>
+<tr><td>P2 寫檔</td><td>寄件人直接寫進 <code>new/</code></td><td class="yes">是</td><td>最多晚 1 秒（輪詢）</td><td>同 P1</td><td>同 P1</td><td>同 P1</td><td>約 48＋12 行，信箱擺法寫進規範</td><td>約 560 行</td></tr>
+<tr><td>P3 最小</td><td>只叫 put</td><td class="no">否</td><td>當場</td><td>同 P1</td><td>兩邊都留</td><td>不做</td><td>約 30＋3 行</td><td>約 360 行</td></tr>
+<tr><td>P4 照搬 proto8</td><td>寫檔</td><td class="yes">是</td><td>每分鐘輪詢</td><td>只說幾封、誰寄的</td><td>讀完就刪</td><td>不做</td><td>約 30 行</td><td>約 400 行</td></tr>
+<tr><td>P5 不開領域</td><td>say 加 <code>--from</code></td><td class="no">否</td><td>當場</td><td>—</td><td>—</td><td>—</td><td>約 5 行</td><td>你第 114 段沒選</td></tr>
+</tbody></table></div>
+<p>次佳是 P2：你如果覺得「停著時落到 <code>.exec</code>」太繞，寫檔最直白，代價是信箱的夾名、檔名、格式要寫死在規範裡，每隻 agent 都得一樣。</p>
+
+<h2>拍板題（6 題）</h2>
+<p>在終端跟 eca-aos 說「mail 第 1 題 丙」這樣就好，可以一次說好幾題。沒意見的可以說「照推薦」。</p>
+
+<article class="card" id="q1">
+<h3><span class="qid">第 1 題</span>信怎麼放進對方信箱</h3>
+<div class="tbl"><table>
+<thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
+<tbody>
+<tr><td>甲</td><td>寄件人直接寫檔進 <code>R/agent/mail/new/</code>（proto8 的做法）</td><td>最省事；停著也收</td><td>信箱的夾名、檔名、格式寫進規範，每隻都得一樣；跑著的要每秒看一次</td></tr>
+<tr><td>乙</td><td>只能叫 <code>R agent mail put</code></td><td>最乾淨</td><td>對方停著、睡著就寄不到</td></tr>
+<tr class="rec"><td>丙<span class="tag">推薦</span></td><td>一律叫 <code>R agent mail put</code>；對方停著時落到它自己擺的 <code>.exec</code>，照樣收</td><td>對外只有呼叫；停著也收；跑著的當場知道</td><td>條文多 3 行；停著時是寄件人的行程在跑對方的小程式；被 kill -9 留下壞掉的 <code>.sock</code> 時要多試一次</td></tr>
+</tbody></table></div>
+<p class="why"><b>為什麼推薦丙：</b>停著的 proc 的 <code>X state</code> 也是這樣往下找、印出來的（proc v0.1.3 第 1 條），同一招。信怎麼存仍是收件那隻自己的事，以後換存法、接 FUSE 都不用改規範。</p>
+</article>
+
+<article class="card" id="q2">
+<h3><span class="qid">第 2 題</span>信到了，腦怎麼知道</h3>
+<div class="tbl"><table>
+<thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
+<tbody>
+<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>發事件 <code>new_mail</code>；出廠預設掛一支 hook，對自己說一行（號碼、status、誰、標題）</td><td>拿掉 hook 就是免打擾；要挑信就換成自己寫的 hook</td><td>閒著時一封一輪模型（忙時會併進同一輪）</td></tr>
+<tr><td>乙</td><td>agent 內建，<code>mail notify on|off</code></td><td>一個開關</td><td>多一種機制、多一種「自己對自己說話」</td></tr>
+<tr><td>丙</td><td>只發事件，預設不掛</td><td>最省</td><td>沒人教的 agent 永遠不知道有信</td></tr>
+</tbody></table></div>
+<p class="why"><b>為什麼推薦甲：</b>你 11-11 的原話是「透過hook，當有新信來的時候執行一次aos-say…agent自身也可以調整hook，類似免打擾」。proto8 那時沒有「新信」事件，才改成每分鐘輪詢、只說「幾封、誰寄的」，4 隻 agent 抱怨太簡陋；這次那一行帶標題。</p>
+</article>
+
+<article class="card" id="q3">
+<h3><span class="qid">第 3 題</span>你的身體 U 上，那支 hook 要不要照掛</h3>
+<div class="tbl"><table>
+<thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
+<tbody>
+<tr class="rec"><td>甲<span class="tag">推薦，先這樣</span></td><td>照掛</td><td>U 跟別隻完全一樣，換回模型不用改（第 125 段的「無縫」）</td><td>每批新信在 <code>aos-user ls</code> 多一題，看完要 drop；在那題打的回答到不了寄件人（那一行會寫怎麼回信）</td></tr>
+<tr><td>乙</td><td>B 認得「身體自己對自己說的」，不開題、只列成通知</td><td>不吵</td><td>要 <code>--from</code> 先定；專區擬稿要補一句</td></tr>
+<tr><td>丙</td><td>U 不掛，你自己 <code>U agent mail ls --new</code></td><td>不吵</td><td>換回模型時要記得掛回去</td></tr>
+</tbody></table></div>
+<p class="why"><b>為什麼推薦甲：</b>你第 125 段說「後續有空再來做相關接口，關於如何讓人類更方便的看history」；乙就是那種接口，留到那時一起做。</p>
+</article>
+
+<article class="card" id="q4">
+<h3><span class="qid">第 4 題</span>ask 拿到 3 之後，晚到的回答</h3>
+<div class="tbl"><table>
+<thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
+<tbody>
+<tr><td>甲</td><td>不做；問的人自己守著 <code>listen</code></td><td>不加東西</td><td>問你的每個 ask 都馬上拿 3，3 又不准重送；問的人是模型時要卡著幾小時</td></tr>
+<tr class="rec"><td>乙<span class="tag">推薦</span></td><td>say／ask 加 <code>--answer-to &lt;根基&gt;</code>：答出來時沒人在等，就寄一封 DONE 信</td><td>專區留給 mail 的洞補上；你照樣用 <code>answer</code> 答，<code>verify</code> 驗得到</td><td>執行中的本體多約 7 行</td></tr>
+<tr><td>丙</td><td>帶了 <code>--from</code> 就一律寄</td><td>不用另一個旗標</td><td>每句 say 都多一封信；<code>--from</code> 還沒定</td></tr>
+</tbody></table></div>
+<p class="why"><b>為什麼推薦乙：</b>「慢的事改用信問」對你行不通：ask 已經拿到 3（別重送），再寄信就是重送；而且你從 U 直接寄的信驗不到。乙只在沒人等的時候才寄，回答只會到一個地方，不會像 proto8 <code>listen --mailbox</code> 那樣兩條路都可能。</p>
+</article>
+
+<article class="card" id="q5">
+<h3><span class="qid">第 5 題</span>信留不留、要不要算「沒結的」</h3>
+<div class="tbl"><table>
+<thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
+<tbody>
+<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>收到的、寄出的都留，<code>rm</code> 才刪；<code>ls --open</code> 列沒結的 REQUEST</td><td>compact 後查得回；「誰欠誰一封回信」算得出來</td><td>跟你 11-10「默認讀完就沒」相反；信箱沒有上限</td></tr>
+<tr><td>乙</td><td>都留，不做 <code>--open</code></td><td>少約 35 行</td><td>欠回信的要自己翻</td></tr>
+<tr><td>丙</td><td>照 11-10：讀完就沒，<code>--keep</code> 才留；不做 <code>--open</code></td><td>最像 proto8</td><td>proto8 的三個毛病（查不回、寄件人沒底、待辦蒸發）照舊</td></tr>
+</tbody></table></div>
+<p class="why"><b>為什麼推薦甲：</b>那三個毛病都是「沒留」造成的；proto8 後來補了 <code>keep</code>，寄件人那邊還是空的。<code>--open</code> 列的是「沒結」不是「接了沒結」：決定不做的 REQUEST 要 <code>rm</code> 掉才不列。</p>
+</article>
+
+<article class="card" id="q6">
+<h3><span class="qid">第 6 題</span>status 與欄位</h3>
+<div class="tbl"><table>
+<thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
+<tbody>
+<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>六種，別的不收；必有 <code>id from to at status title</code>、內文 <code>text</code>；<code>outputs</code>、<code>not_done</code>、<code>decide</code> 是建議的鍵；多的鍵照留</td><td>你選的「六種」；5 隻 agent 說請保留的那幾欄還在</td><td>模型寫錯 status 會被退</td></tr>
+<tr><td>乙</td><td>照搬 proto8 八欄全必有，沒內容寫 none</td><td>最像 proto8</td><td>每封多三個 none</td></tr>
+<tr><td>丙</td><td>六種只是建議，別的大寫詞也收</td><td>寬</td><td><code>--open</code> 認不出哪些是終局</td></tr>
+</tbody></table></div>
+<p class="why"><b>為什麼推薦甲：</b>你 11-13 說「信件格式是json，好處是多的key，程式可以忽略」；所以只定最少要有的，其他隨人加（決策單以後也是多放幾個鍵）。不加第七種 status，11-13 已經裁過不加 FYI。</p>
+</article>
+
+<h2>細節（需要時再展開）</h2>
+
+<details>
+<summary>不問，AI 取的（做了會報）</summary>
+<ul>
+<li>名字：子指令 send／put／ls／show／rm；事件 <code>new_mail</code>；hook <code>mail_notify</code>；鍵 <code>re</code>、<code>reply_to</code>、<code>say_id</code>；旗標 <code>--answer-to</code>。</li>
+<li>號碼從 1 編，收寄同一串；信的 id＝寄件人那邊的號碼；<code>--open</code> 比對方與 id 兩樣（兩個寄件人都可能寄出 12 號）。</li>
+<li>stdin 第一行是標題、其餘是內文；<code>-j</code> 收 JSON；時間用 UTC。</li>
+<li>不加 <code>reply</code>（<code>send --re</code> 已經是一步，proto8 也是「少一個要學的東西」）、<code>done</code>、歸檔夾、整串檢視、收信前能擋的事件、第七種 status。</li>
+<li>信不叫醒對方；對方沒在跑時 send 多印一行英文。寄不成不留底、不自動重寄。put 不驗 <code>from</code>、不比對 <code>to</code>。</li>
+<li>agent 起來時收一次停著時到的信，之後每次有人叫 mail 的子指令也順便收；停的時候先拿掉 <code>.sock</code>，之後來的信落到 <code>.exec</code>，不會被拒。被 kill -9 的再用 <code>R/agent/mail put</code> 試一次。</li>
+<li>mail 不另開 proc、不用返回碼 3；log 行首 <code>mail:</code>，只寫號碼與對方，不寫標題與內文（log 擬稿：對話內容不進 log）。</li>
+<li>給模型的工具不進規範（第 124 段「工具先不管」），之後出廠工具包補三支（看、讀、寄）。</li>
+<li>版號：「agent規範v0.1.0・mail」＋執行中的本體 v0.1.15（佔位）。</li>
+</ul>
+</details>
+
+<details>
+<summary>proto8 的換成什麼</summary>
+<div class="tbl"><table>
+<thead><tr><th>proto8</th><th>proto9（擬）</th></tr></thead>
+<tbody>
+<tr><td><code>mailbox_peek</code></td><td><code>X agent mail ls --new</code></td></tr>
+<tr><td><code>mailbox_read</code>（讀最舊、讀完就刪）</td><td><code>X agent mail show &lt;號碼&gt;</code>（指定哪封、留著）</td></tr>
+<tr><td><code>mailbox_send</code>（兼回信）</td><td><code>X agent mail send</code>（<code>--re</code> 回信）</td></tr>
+<tr><td><code>letter.json</code>（信封＋body 八欄）</td><td>一個 JSON：必有六鍵＋<code>text</code>、<code>re</code>，三個建議鍵</td></tr>
+<tr><td>六種 STATUS</td><td>照留，意思不變</td></tr>
+<tr><td><code>mail_notify</code>（每分鐘輪詢、只說幾封）</td><td><code>new_mail</code> 事件＋<code>mail_notify</code> hook（當場、帶標題）</td></tr>
+<tr><td><code>brain_notify</code>（腦出事寄 BLOCKED）</td><td>不搬成機制：在 <code>llm_failed</code> 掛一支 hook 叫 <code>mail send --status BLOCKED</code></td></tr>
+<tr><td><code>listen --mailbox</code>（答案可能走兩條路）</td><td><code>--answer-to</code>（沒人在等才寄，只走一條）</td></tr>
+<tr><td>專區 <code>aos-user send</code>（寄給人）</td><td>寄給 U；要授權用 <code>ask --answer-to</code>＋<code>B user verify</code></td></tr>
+<tr><td><code>aos-clock</code> 時鐘信</td><td>timer 到點叫 <code>mail send</code>（或 <code>say</code>）</td></tr>
+</tbody></table></div>
+</details>
+
+<details>
+<summary>邊緣狀況</summary>
+<ul>
+<li>寄給自己：照收，信箱裡一封寄出、一封收到，兩個號碼。</li>
+<li>收件人被 <code>rm --kill</code> 了：叫不動、也沒有 <code>.exec</code>，返回碼非 0，不留底；沒有死信箱。</li>
+<li>同一個 id 砍掉重起（你第 127 段想做的）：舊信會寄到新的那隻，不擋；它收到的回信對不到自己寄過的信，<code>show</code> 看得出來。</li>
+<li>寄給人腦 B 或 kernel：不是 agent，叫不動。寄給你要寄 U。</li>
+<li>對方 paused：照收；通知那一句等 resume 後才進一輪。</li>
+<li><code>--answer-to</code> 的那句被 cancel：寄 FAILED。對方寄不到：記一行 log，回答照樣 <code>listen</code> 拿得到。</li>
+<li>ask 逾時退回（話沒收進去）：沒有回答，也不寄。</li>
+<li>亂寄塞爆信箱：不擋、沒有上限，照你 11-13 說的當紀律問題；拿掉通知 hook 只是不吵。</li>
+<li>連結或 add 進來的 agent 有好幾個路徑：put 不比對，不掉信；只有 <code>--open</code> 可能對不上。</li>
+</ul>
+</details>
+
+<details>
+<summary>原型要改哪裡（只估、沒動）</summary>
+<div class="tbl"><table>
+<thead><tr><th>檔</th><th>動什麼</th><th>約幾行</th></tr></thead>
+<tbody>
+<tr><td><code>agent.py</code></td><td>信箱：存、編號、put 的檢查、send（含叫不動再試一次）、ls 各種篩法、show、rm、<code>--open</code>、發事件、起來時收、停時先刪 sock</td><td>約 185</td></tr>
+<tr><td><code>agent.py</code></td><td><code>h_agent</code> 多 <code>mail</code> 與各子指令的參數</td><td>約 60</td></tr>
+<tr><td><code>agent.py</code></td><td>say／ask 的 <code>--answer-to</code>：跟句子一起記、答出來時看有沒有人在等、寄信、cancel 時寄 FAILED</td><td>約 35</td></tr>
+<tr><td>新 <code>builtin/mail_put</code></td><td>停著時用的 <code>.exec</code>：檢查、寫暫存再換名</td><td>約 45</td></tr>
+<tr><td>新 <code>builtin/mail_notify</code>＋<code>agent-src</code> 預設掛上</td><td>讀事件、組一句、對自己 say</td><td>約 30</td></tr>
+<tr><td>新 <code>tools/mail_*</code>（三支）</td><td>tooldef＋包 <code>$AOS_AGENT_SELF agent mail</code></td><td>約 50</td></tr>
+<tr><td><code>run.sh</code></td><td>寄與收、六種 status、壞信、回信的 re、停著收、再起合成一次、hook 那句、免打擾、<code>--open</code>、<code>--answer-to</code> 有人等與沒人等、cancel</td><td>約 150</td></tr>
+<tr><td><code>README.md</code></td><td>一段說明</td><td>約 20</td></tr>
+</tbody></table></div>
+<p>合計約 575 行。<code>kernlib.py</code>、<code>layout-check</code> 不用動。<code>--answer-to</code> 跨重起要先修原型洞 89、90（停了再起不丟沒答的話），那是 v0.1.9 本來就要的。</p>
+</details>
+
+<details>
+<summary>證據不足</summary>
+<ul>
+<li>你對 mail 只說過第 114、115 段的定位；細節全是這次擬的。「六種 status」是那個選項自帶的，你沒單獨說要不要。</li>
+<li><b>沒有做實驗</b>。「停著時落到 <code>.exec</code>」是讀原型的查找程式推的；被 kill -9 留下的 <code>.sock</code>、起停交界的小空隙，都只在紙上補。</li>
+<li><code>--answer-to</code> 跨重起要靠 v0.1.9「沒答的話留著」，原型現在停了再起會丟（洞 89、90）。</li>
+<li>U 上的通知（第 3 題甲）是將就的；在通知那題打回答的陷阱，只靠那一行字提醒。</li>
+<li>你從 U 寄出的信驗不到，不能當授權；要讓你的信也能當授權，專區那邊得加東西，這次沒設計。</li>
+<li>業界那份全憑記憶，沒上網查；只用了大方向（信箱在收件人那邊、送的人不等、通知跟信分開）。</li>
+<li>專區、timer、log、tools call、llm kernel 也都還是擬稿；這份照它們現在的樣子對齊，它們改了要回頭對。</li>
+</ul>
+</details>
+
+<details>
+<summary>來源與原話</summary>
+<ul class="src">
+<li>第 114 段：「另開mail領域。使用者專區這塊我要回家想想，我覺得這會是一個新版規範，關於使用者如何喬裝打扮混入agent群中」</li>
+<li>第 115 段：「mail領域和timer領域我覺得是agent的子領域。…」第 124 段：「…但剩下的都得做。」</li>
+<li>第 125 段：「使用者專區那個我覺得好，就是把人類當llm，這樣之後有需要，可以無縫銜接讓AI做使用者這套。後續有空再來做相關接口，關於如何讓人類更方便的看history、下tool指令等。」</li>
+<li>11-11（proto8 mail-notify）：「我們可以透過hook，當有新信來的時候執行一次aos-say "[aos] new_mail: you got a new mail from xxx"這樣。當然，具體這是可調整的，agent自身也可以調整hook，類似免打擾」</li>
+<li>11-13（proto8 agents-feedback）：「信件格式是json，好處是多的key，程式可以忽略。所以我們的aos-post和相關工具不用改。…亂發信亂打擾人的行爲，本質上是AI紀律問題」</li>
+<li>11-10（proto8 mailbox）：「6.可選，默認讀完就沒。」11-10（clock-letters）：「時鐘這塊幫我改成寄信好了，不要用跑任意aos函數。」</li>
+<li>現行條文：<code>proto9/user-advice/20261207-aos呼叫格式.md</code> 呼叫格式 v0.0.10 第 9 條、v0.0.11 第 4、6 條；kernel v0.1.4；proc v0.1.3；執行中的本體 v0.1.0、v0.1.5～v0.1.9。</li>
+<li>調查全文：<code>proto8/thinking/2026-12/07/mail調查-1207/</code>（README、01 蒐集三份、02 匯總、03 fable 方案、04 細化）。</li>
+</ul>
+</details>
+
+<footer>
+<p>aos・proto9 規範草擬 12-07・mail（第 124 段 B3）。全部是推薦與【擬】。<a href="index.html">回草擬一覽</a></p>
+</footer>
+</main>
+</body>
+</html>
