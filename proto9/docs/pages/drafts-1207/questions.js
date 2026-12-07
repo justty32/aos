@@ -844,6 +844,84 @@
     },
 
     {
+      topic: 'eca',
+      page: 'eca.html',
+      readme: R + 'eca調查-1207/README.md',
+      intro: 'eca 是跑在 tmux 裡的外面 CLI agent（Claude Code、pi；就是 proto8 的 eca-claude）。難在它的一輪整個在 CLI 裡：CLI 自己叫工具、自己存對話。這份是搬移第 5 步，給以後用的草稿。',
+      questions: [
+        {
+          id: 'eca/Q1', title: 'eca 的身體、原始碼、做不到的必有項（三件事綁在一起問）',
+          context: 'CLI 不是 agent v0.1.3 那種 llm。盟約擬稿說疊上去的只能加，所以照字面做不到的那幾條（pause 停在兩步之間、cancel、改 history）要有地方交代。',
+          options: [
+            O('甲', '另一支 eca 本體；`S/agent/llm` 指一支 CLI 轉接；agent 開一小版 v0.1.17，只放寬「一輪可以交給外面做」；其餘 agent 的呼叫全收。', '`llm set` 換 model 兩種 agent 一樣打；你在畫面上打的看得到。agent 多約 10 行；`history rm／set／summarize`、`ctl cancel` 之後會換新的 CLI 對話。'),
+            O('乙', '同甲，但 CLI 寫在 `S/eca/cli`，`S/agent/llm` 不放。', 'CLI 不跟 llm 混在一起；`X agent llm` 在 eca 上要另外定（印 `S/eca/cli`，或回非 0）。'),
+            O('丙', '一般 agent，把 llm 換成一支 CLI 小殼。', 'agent 條文與原型都不動；但你在畫面上打的那一輪 agent 不知道（status 說 idle），cancel 停不了 CLI。')
+          ],
+          recommend: '甲', note: '換新 CLI 對話的代價是 CLI 讀過的檔、工具結果都不在了；要留前文就在畫面上按 Esc（算沒問成，不換對話）。`history append` 不換。跟「用量與compact」第 7 題連在一起：甲把 compact 交給 CLI 自己壓，`-k`、`-n`、`auto`、`check` 不收，寫在 agent 這一小版。'
+        },
+        {
+          id: 'eca/Q2', title: '畫面的 tmux 開在哪、名字是什麼',
+          context: '你第 26 段要「stdout 最後一行是 xxx，用 `tmux attach -t xxx` 接上」。這只在預設的 tmux server 上成立；proto8 每隻用自己的 socket，名字都叫 `cli`，這樣接不到。',
+          options: [
+            O('甲', '預設的 tmux server；名字像 `aos-3-a1b2c3`（根基最後一段＋路徑雜湊），整台不重複。', '`tmux attach -t aos-3-a1b2c3` 直接接上；你的 `tmux ls` 會看到它們，`tmux kill-server` 會全關（對話還在）。'),
+            O('乙', 'aos 自己一個 server（`tmux -L aos`）。', '跟你自己的 tmux 分開；要打 `tmux -L aos attach -t xxx`，或用 `open -a`。'),
+            O('丙', '每隻自己的 socket（proto8），名字都叫 `cli`。', '最後一行只能印整條指令，不合第 26 段。')
+          ],
+          recommend: '甲', note: '你自己的 tmux 設定、前綴鍵照用。'
+        },
+        {
+          id: 'eca/Q3', title: '畫面關著時，對它 say',
+          context: '',
+          options: [
+            O('甲', '起一次不帶畫面的 CLI 答這一輪，接同一個對話（proto8 的 `claude -p --resume`）。', '不開畫面也能用，最穩；這一輪在答時不能 open（請用 watch 或等它答完）。'),
+            O('乙', '自動在背景把畫面開起來，再送進去。', '只有一條路，隨時接得上去看；但每隻 eca 都掛著一個沒人看的 CLI，起來要幾秒。'),
+            O('丙', '拒絕，請先 open。', '最簡單；腳本要自己先 open。')
+          ],
+          recommend: '甲', note: ''
+        },
+        {
+          id: 'eca/Q4', title: '你在畫面上自己打的那一輪',
+          context: '',
+          options: [
+            O('甲', '算一輪：status busy；答完記進 history（一則 user、一則 assistant）；發 done（`ids` 是空的）。', '`history ls` 看得到你打的，換新 CLI 對話時帶得進去；掛在 done 上的 hook（例如 goal 的催）在你打完之後也會跑。'),
+            O('乙', 'busy，但不進 history、不發事件（proto8）。', 'aos 這邊的紀錄只有經 say 進來的；換新對話時你打的那些都不在。'),
+            O('丙', '完全不管。', 'status 可能說 idle 其實在忙。')
+          ],
+          recommend: '甲', note: '你打的不發 received、不經 before_received（打進去了，擋不了）；`/xxx`、`!xxx` 不記。'
+        },
+        {
+          id: 'eca/Q5', title: 'eca 停的時候，畫面怎麼辦',
+          context: '',
+          options: [
+            O('甲', '馬上關（CLI 一起收），4 秒內。', '合盟約「停往下傳」；剛停完想回頭看畫面看不到，再起後 open 接得回對話。'),
+            O('乙', '延後 600 秒才關（proto8）。', '停完還能看；但 eca 已經停了、CLI 還活著，它叫 aos 工具會連不上，盟約要開例外。'),
+            O('丙', 'CLI 收掉，tmux 的 session 留著給人看最後的畫面，下次 open 才清。', '沒有活著的行程；全螢幕的 CLI 結束後留下的畫面可能是空的（沒試）。')
+          ],
+          recommend: '甲', note: ''
+        },
+        {
+          id: 'eca/Q6', title: 'CLI 自己的 Bash，要不要經過 before_shell',
+          context: '第 38 段「之後可以開新版本，做before_shell這種」。在 eca 上會跑任意指令的就是 CLI 的 Bash；不接的話，before_shell 在你每天用的那種 agent 上一次都不會發。',
+          options: [
+            O('甲', '要：CLI 跑 Bash 之前 eca 發 before_shell（`via: cli`），擋得住，理由回給 CLI 的模型。', '一支 before_shell 的 hook 兩種 agent 都能用；你在畫面上打的 `!xxx` 不經過，不是牆。'),
+            O('乙', '不要：寫明管不到，要擋用 CLI 自己的 hook（`S/eca/settings`）。', '條文少 3 行；before_shell 在 eca 上幾乎不會發。')
+          ],
+          recommend: '甲', note: '跟「before_shell」那份連在一起：甲讓 before_shell 事件的 `via` 多一個值 `cli`。'
+        },
+        {
+          id: 'eca/Q7', title: 'CLI 經 aos-mcp 叫 aos 工具，算誰叫的',
+          context: 'tools call 擬稿讓 hook 分「模型叫的」（`via: llm`）與「外面叫的」（`via: call`）。eca 的模型叫工具，走的也是 tools call。',
+          options: [
+            O('甲', 'aos-mcp 用 `tools call --own`：算它自己的模型叫的，hook 看到 `via: llm`。', '給一般 agent 寫的 hook 在 eca 上不用改；誰都能加 `--own`，不是牆。'),
+            O('乙', '一律 `via: call`。', 'tools call 擬稿一個字不動；hook 分不出是它自己的模型還是外面的人。'),
+            O('丙', 'eca 另開 `X eca tools call`。', '分得出來；同一條路寫兩次。')
+          ],
+          recommend: '甲', note: '跟「tools-call」那份連在一起：甲讓 tools call 多一個修正 `--own`。三案下 done 的 `"tools"` 都數 CLI 這一輪叫的全部工具（含它自己的 Bash），goal 才判斷得出有沒有進展。'
+        }
+      ]
+    },
+
+    {
       topic: '安裝',
       page: 'install.html',
       readme: R + '安裝調查-1207/README.md',
