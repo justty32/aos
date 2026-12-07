@@ -1,4 +1,4 @@
-# agent.py: the running agent of the agent-1207 prototype (agent spec, running body v0.1.0-v0.1.7, on top of proc v0.1.0) -- one process serving BODY/.sock (all argv) and BODY/agent/.sock (argv after "agent"), writing BODY/state (the proc's: running|stopping), BODY/agent/status (the agent's: idle|busy|paused|stopping) and its own log BODY/log; BODY = AOS_PROC_SELF from kernel exec; also loads an agent source folder (source v0.1.3) and runs in-process for a one-shot `S agent ask`.
+# agent.py: the running agent of the agent-1207 prototype (agent spec, running body v0.1.0-v0.1.7, on top of proc v0.1.0-v0.1.1 and call format v0.0.9) -- one process serving BODY/.sock (all argv) and BODY/agent/.sock (argv after "agent"), writing BODY/state (the proc's: running|stopping), BODY/agent/status (the agent's: idle|busy|paused|stopping) and its own log BODY/log (proc v0.1.1 X/log; "X log" prints it); exit codes go back in the reply's trailer (rule 6), 3 = taken, do not send again (ask, ctl pause -t); BODY = AOS_PROC_SELF from kernel exec; also loads an agent source folder (source v0.1.3) and runs in-process for a one-shot `S agent ask`.
 import collections, copy, json, os, re, signal, sys, threading, time
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
@@ -18,7 +18,8 @@ LLM_TIMEOUT, TOOL_TIMEOUT, HOOK_TIMEOUT = 300, 300, 60    # llm / tool: ours (no
 LOG = {'on': False}     # a running agent logs into BODY/log (its own file); a one-shot or read-only S command logs nowhere
 ASK_TIMEOUT = 600      # v0.1.0 ask -t default
 GOAL_NUDGES = 3        # v0.1.7 goal set -n default
-TIMED_OUT = 124        # our exit code for an ask that timed out (as timeout(1))
+TIMED_OUT = 124        # our exit code for an ask that timed out and was withdrawn (as timeout(1))
+TAKEN = 3              # agent v0.1.0 #5: taken (the sentence or the request), not done yet; do not send it again
 
 
 def log(msg):
@@ -30,8 +31,9 @@ def log(msg):
 
 
 def not_absolute(what, path):
-    """v0.1.3 llm set, v0.1.4 tools add, v0.1.5 hook add (as kernel exec/add): only absolute paths; one with "://" is not a
-    unix path (user-advice 12-07), and what the agent calls is a root, a unix path. -> (exit code, English stdout) or None."""
+    """v0.1.3 llm set, v0.1.4 tools add, v0.1.5 hook add (as kernel exec/add): only absolute paths; one that does not start
+    with "/" and has "://" is not a unix path (user-advice 12-07, part 97), and what the agent calls is a root, a unix path.
+    -> (exit code, English stdout) or None."""
     return L.path_check(what, path, 'the agent calls roots, which are unix paths (give an absolute one)')
 
 
@@ -65,7 +67,8 @@ def check_emit(ev):
 
 
 def ask_timeout_text(t, mid, where, root):
-    """v0.1.0 ask -t: the English stdout of an ask that timed out. where: 'gate' | 'queue' | 'next' (withdrawn) or 'round' (not)."""
+    """v0.1.0 ask -t: the English stdout of an ask that timed out. where: 'gate' | 'queue' | 'next' (withdrawn: exit 124)
+    or 'round' | 'stalled:<reason>' (taken in: exit 3, the last line is the id)."""
     head = f'ask timed out after {t:g}s. '
     if where == 'gate':
         return (head + 'The message had not been taken in yet (it was still waiting on the before_received hooks, so it never got '
@@ -75,7 +78,7 @@ def ask_timeout_text(t, mid, where, root):
         return (head + f'The message (id {mid}) was taken in, but its round stopped without an answer '
                 f'({where[len("stalled:"):] or "the model call failed or was blocked"}). It stays in the history and goes to '
                 f'the model again with the next message said to the agent, and gets that answer. Use "{root} agent listen '
-                f'{mid}" to get it later, or "{root} agent ctl cancel" before then to drop it.')
+                f'{mid}" to get it later, or "{root} agent ctl cancel" before then to drop it.\n{mid}')
     if where in ('queue', 'next'):
         at = ('it was still waiting in the queue (--queue) for the current round to finish' if where == 'queue'
               else 'it was waiting for the agent\'s next call to the model')
@@ -83,19 +86,21 @@ def ask_timeout_text(t, mid, where, root):
                 'and will not answer it. Say or ask again if you still want an answer.')
     return (head + f'The message (id {mid}) was already taken into the current round, so it could not be withdrawn: the agent '
             f'may still answer it. Use "{root} agent listen {mid}" to get the answer later, or "{root} agent ctl cancel" to '
-            'drop the whole round (and every message in it).')
+            f'drop the whole round (and every message in it).\n{mid}')
 
 
 def ask_stalled_text(reason, mid, root):
-    """v0.1.3 "the one who asks does not just wait": an ask (no -k) whose round stopped (llm failed / blocked) fails at once.
-    Line 1 "error: llm failed|blocked: <reason>" (reason is one line already); then, in English, what became of the message."""
+    """v0.1.3 "the one who asks does not just wait": an ask (no -k) whose round stopped (llm failed / blocked) ends at once
+    with exit 3 (taken, do not send it again). "llm failed|blocked: <reason>" (the reason as it is, any number of lines);
+    then, in English, what became of the message; the last line is its id."""
     why = ('a before_llm hook blocked the model call' if reason.startswith('llm blocked:')
            else 'the model call did not go through')
+    reason = reason.rstrip('\n')
     return (f'{reason}\nThe round that took in this message (id {mid}) stopped without an answer: {why}. The message is not lost: '
             f'it stays in the history and goes to the model again with the next message said to the agent, which answers it '
             f'too (one answer for all of them). Use "{root} agent listen {mid}" to get that answer later (listen keeps waiting), '
-            f'or ask with -k (--keep-waiting) to wait for it instead of failing at once. To drop it instead, "{root} agent ctl '
-            'cancel" before the next message (it drops every message waiting from that round).')
+            f'or ask with -k (--keep-waiting) to wait for it instead of ending at once. To drop it instead, "{root} agent ctl '
+            f'cancel" before the next message (it drops every message waiting from that round).\n{mid}')
 
 
 # ---------- the source folder (source v0.1.3) ----------
@@ -216,8 +221,10 @@ def read_text(words, stdin):
 
 
 def reply(out, rc, text):
-    """Write a command's result: a failure as "error: <English>" on line 1 (agent v0.1.0 #5; nothing on stderr ever)."""
-    if rc:
+    """Write a command's result; the exit code goes back in the trailer (call format v0.0.9 rule 6). A failure says why in
+    English, with "error: " in front as our habit (agent v0.1.0 #5 asks for none; nothing on stderr ever); exit 3 (taken,
+    not done yet) is not a failure, so it has no "error: "."""
+    if rc and rc != TAKEN:
         out.write(L.err_text(text))
     elif text:
         out.write(text if text.endswith('\n') else text + '\n')
@@ -259,7 +266,7 @@ class Agent:
         self.inbox, self.answers, self.known = [], {}, set()
         self.round = None
         self.stalled = None       # v0.1.3: {"ids", "added", "reason"} of a round that stopped (llm failed / before_llm blocked)
-        self.stall_notes = {}     # v0.1.3: id -> the one-line reason its round last stopped (an ask without -k fails on it)
+        self.stall_notes = {}     # v0.1.3: id -> the reason (as it is) its round last stopped (an ask without -k ends on it, 3)
         self.oneshot = False      # a one-shot S agent ask: nobody can say a next sentence, so a stopped round answers rc 1
         self.warnings = []
         self.n = 0
@@ -410,9 +417,10 @@ class Agent:
             return self.answers[mid]
 
     def ask(self, text, queue=False, timeout=ASK_TIMEOUT, keep=False):
-        """v0.1.0 ask with -t: say, wait for the answer at most timeout s; on timeout withdraw it if it was not taken in yet.
-        v0.1.3: when the round it is in stops (llm failed / before_llm blocked) it fails at once ("error: llm failed|blocked:
-        ...", the message stays); keep (-k, --keep-waiting) waits on for the answer or the -t instead."""
+        """v0.1.0 ask with -t: say, wait for the answer at most timeout s; on timeout withdraw it if it was not taken in yet
+        (exit 124), else exit 3 (taken: do not send it again; the last line is its id). v0.1.3: when the round it is in
+        stops (llm failed / before_llm blocked) it ends at once with exit 3 ("llm failed|blocked: ...", the message stays);
+        keep (-k, --keep-waiting) waits on for the answer or the -t instead."""
         end = time.time() + timeout
         box = {}
         th = threading.Thread(target=lambda: box.__setitem__('said', self.say(text, queue, box)), daemon=True)
@@ -435,17 +443,65 @@ class Agent:
             if mid in self.answers:
                 return self.answers[mid]
             if not keep and mid in self.stall_notes:
-                return 1, ask_stalled_text(self.stall_notes[mid], mid, self.root())
+                return TAKEN, ask_stalled_text(self.stall_notes[mid], mid, self.root())
             for i, m in enumerate(self.inbox):
                 if m['id'] == mid:
                     del self.inbox[i]
                     msg = ask_timeout_text(timeout, mid, 'queue' if m['queue'] else 'next', self.root())
-                    self.answers[mid] = (1, 'withdrawn: ' + msg)     # listen on it: "error: withdrawn ..." (user-advice 12-07)
+                    self.answers[mid] = (1, 'withdrawn: ' + msg)     # listen on it: exit 1, "withdrawn: ..." (user-advice 12-07)
                     self.cv.notify_all()
                     return TIMED_OUT, msg
             if self.stalled and mid in self.stalled['ids']:
-                return TIMED_OUT, ask_timeout_text(timeout, mid, 'stalled:' + self.stalled['reason'], self.root())
-            return TIMED_OUT, ask_timeout_text(timeout, mid, 'round', self.root())
+                return TAKEN, ask_timeout_text(timeout, mid, 'stalled:' + self.stalled['reason'], self.root())
+            return TAKEN, ask_timeout_text(timeout, mid, 'round', self.root())
+
+    def chat(self, stdin, out, keep=False):
+        """v0.1.0 chat: read a line, say it, print its answer, the next line... until stdin ends. Decide page question 6 b
+        (part 91): when the round of a line stops (llm failed / blocked), print "(llm failed: <reason>)" (or "(llm blocked:
+        ...)") and read the next line; that one takes the stopped ones along and their one answer is printed once. keep (-k):
+        wait as before. Exit: 0 all answered; 1 a line was refused or failed (cancelled, agent stopped); 3 the last line
+        still waits in a stopped round (the last line printed is its id)."""
+        bad, waiting = False, None      # waiting: the id of our last line whose round stopped (not answered yet)
+
+        def shown(mid):
+            """Print the answer of mid if it has one now; True when printed."""
+            nonlocal bad
+            with self.cv:
+                res = self.answers.get(mid)
+            if res is None:
+                return False
+            rc, ans = res
+            if rc:
+                out.write(f'({L.one_line(ans)})\n')
+                bad = True
+            else:
+                out.write(ans + '\n')
+            return True
+        for line in stdin:
+            text = line.decode('utf-8', 'replace').strip()
+            if not text:
+                continue
+            if waiting and shown(waiting):     # answered meanwhile (someone else's round took it along)
+                waiting = None
+            rc, mid = self.say(text)
+            if rc:
+                out.write(f'(refused: {L.one_line(mid)})\n')
+                bad = True
+                continue
+            with self.cv:
+                while mid not in self.answers and (keep or mid not in self.stall_notes):
+                    self.cv.wait()
+                note = None if mid in self.answers else self.stall_notes[mid]
+            if note is not None:
+                out.write(f'({L.one_line(note)})\n')
+                waiting = mid
+                continue
+            waiting = None
+            shown(mid)
+        if waiting and not shown(waiting):
+            out.write(waiting + '\n')
+            return TAKEN
+        return 1 if bad else 0
 
     def root(self):
         return self.body or 'X'
@@ -620,11 +676,13 @@ class Agent:
             if rc and r['cancel'].is_set():   # v0.1.1 cancel: all this round put in the history goes, the sentences too
                 ids = {id(e) for e in r['added']}
                 self.history[:] = [e for e in self.history if id(e) not in ids]
+            if stall and self.oneshot:     # a one-shot has no next round: it fails (1), the reason on one line
+                text = L.one_line(text)
             if stall and not self.oneshot and not self.stopping:
-                reason = ' '.join(text.split())[:300]
+                reason = L.one_line(text, 300)     # for the status "waiting:" line (and an ask -k timeout)
                 self.stalled = {'ids': list(r['ids']), 'added': list(r['added']), 'reason': reason}
-                for i in r['ids']:      # an ask (no -k) waiting on one of them fails at once (v0.1.3)
-                    self.stall_notes[i] = reason
+                for i in r['ids']:      # an ask (no -k) waiting on one of them ends at once (v0.1.3), the reason as it is
+                    self.stall_notes[i] = text
             else:
                 for i in r['ids']:
                     self.answers[i] = (rc, text)
@@ -662,8 +720,9 @@ class Agent:
         for p in list(self.children):
             L.killpg(p)
 
-    def ctl(self, what):
-        """v0.1.1 X agent ctl pause|resume|cancel (no stop: that is the proc's X ctl stop)."""
+    def ctl(self, what, timeout=None):
+        """v0.1.1 X agent ctl pause|resume|cancel (no stop: that is the proc's X ctl stop). pause -t S: wait at most S s
+        for it to stop; then exit 3 (the request stays, it stops later)."""
         with self.cv:
             if what == 'pause':
                 self.paused = True
@@ -680,33 +739,41 @@ class Agent:
         self.update_state()
         if what != 'pause':
             return 0, ''
+        end = None if timeout is None else time.time() + timeout
         with self.cv:      # user-advice 12-07: pause answers once it really stopped between two steps (status: paused)
             while self.state != 'paused':
                 if self.stopping:
                     return 1, 'the agent is stopping'
                 if not self.paused:
                     return 1, 'resumed (by someone else) before it came to a stop'
-                self.cv.wait(0.2)
+                if end is not None and time.time() >= end:     # v0.1.1 pause -t: 3, the request stays
+                    return TAKEN, (f'pause timed out after {timeout:g}s: the agent is still inside a step (a tool or the '
+                                   'model call is running). The pause request stays: it stops at the next point between '
+                                   f'two steps (watch "{self.root()} agent status" for paused). "{self.root()} agent ctl '
+                                   'resume" takes the request back.')
+                self.cv.wait(0.2 if end is None else max(min(0.2, end - time.time()), 0.01))
         return 0, ''
 
     # ----- goal (v0.1.7) -----
     def goal_text(self):
         g = self.goal
-        return '' if not g else f'status: {g["status"]}\nreminders: {g["count"]}\nnudges: {g["nudges"]}\ngoal: {g["text"]}\n'
+        return '' if not g else (f'status: {g["status"]}\nreminders: {g["count"]}\nnudges: {g["nudges"]}\n'
+                                 f'total: {g["total"]}\nmax: {g["max"] if g["max"] is not None else "none"}\n'
+                                 f'goal: {g["text"]}\n')
 
     def goal_emit(self, event):
         """v0.1.7: goal_set / goal_done / goal_paused go out through emit; the content is the goal as JSON."""
         with self.cv:
             g = dict(self.goal or {})
         data = {'agent': self.body, 'status': g.get('status'), 'goal': g.get('text'), 'reminders': g.get('count'),
-                'nudges': g.get('nudges')}
+                'nudges': g.get('nudges'), 'total': g.get('total'), 'max': g.get('max')}
         self.emit(event, json.dumps(data, ensure_ascii=False).encode())
 
-    def goal_set(self, text, nudges=GOAL_NUDGES):
+    def goal_set(self, text, nudges=GOAL_NUDGES, max_=None):
         """v0.1.7: a new goal; hangs one notify hook (done -> goal remind --tools K) and the goal_done tool.
-        A name someone else already has is left alone (not hung)."""
+        A name someone else already has is left alone (not hung). nudges: -n N (in a row); max_: -m M (in all; None = no cap)."""
         with self.cv:
-            self.goal = {'status': 'active', 'text': text, 'count': 0, 'nudges': nudges}
+            self.goal = {'status': 'active', 'text': text, 'count': 0, 'nudges': nudges, 'total': 0, 'max': max_}
             for ev, (name, target) in GOAL_HOOKS.items():
                 hs = self.hooks.setdefault(ev, {})
                 if name not in hs:
@@ -730,16 +797,15 @@ class Agent:
 
     def goal_remind(self, tools=0):
         """v0.1.7 `goal remind [--tools K]` (the done hook calls it with the event's "tools"; people may too, K = 0):
-        K > 0 = progress: the count goes back to 0, nothing said. Else, when nothing is waiting and the goal is on, say the
-        reminder; after N reminders in a row without progress, pause it and say so. -> (exit code, text)."""
+        K > 0 = progress: the count in a row goes back to 0, and it reminds all the same (user-advice 12-07, part 82: 5th
+        question b). When nothing is waiting and the goal is on, say the reminder; after N reminders in a row without
+        progress, or M in all (goal set -m M; none = no cap), pause it and say so. -> (exit code, text)."""
         with self.cv:
             g = self.goal
             if not g:
                 return 1, 'no goal'
-            if tools > 0:
+            if tools > 0:      # progress, whatever the goal's status (a paused one stays paused)
                 g['count'] = 0
-                return 0, (f'not reminded: this round ran {tools} tool call(s), which counts as progress '
-                           '(reminders back to 0)')
             if g['status'] != 'active':
                 return 0, f'not reminded: the goal is {g["status"]}'
             if self.stopping:
@@ -748,12 +814,14 @@ class Agent:
                 return 0, f'not reminded: {len(self.inbox)} message(s) waiting'
             if self.round is not None:
                 return 0, 'not reminded: the agent is in a round'
-            paused = g['count'] >= g['nudges']
+            paused = g['count'] >= g['nudges'] or (g['max'] is not None and g['total'] >= g['max'])
             if paused:
                 g['status'] = 'paused'
-                msg = f'goal paused after {g["nudges"]} reminders without progress: {g["text"]}'
+                msg = (f'goal paused after {g["nudges"]} reminders without progress: {g["text"]}' if g['count'] >= g['nudges']
+                       else f'goal paused after {g["total"]} reminders in all (the most set): {g["text"]}')
             else:
                 g['count'] += 1
+                g['total'] += 1
                 msg = f'goal: {g["text"]} (reminder {g["count"]})'
         if paused:
             self.goal_emit('goal_paused')
@@ -761,9 +829,9 @@ class Agent:
 
     # ----- the calls -----
     def handle(self, argv, stdin, out):
-        """BODY/.sock: the proc's own (ctl stop, state, status, src) and the agent domain."""
+        """BODY/.sock: the proc's own (ctl stop, state, status, src, log) and the agent domain."""
         if not argv:
-            raise L.UsageError('usage: ctl stop | state | status | src | agent ...')
+            raise L.UsageError('usage: ctl stop | state | status | src | log | agent ...')
         head, rest = argv[0], argv[1:]
         if head == 'ctl':     # proc v0.1.0: only stop here; the agent's pause/resume/cancel are X agent ctl (v0.1.1)
             if rest != ['stop']:
@@ -776,9 +844,12 @@ class Agent:
         if head == 'src':
             out.write(self.src + '\n')
             return 0
+        if head == 'log':      # proc v0.1.1 (optional): X/log is a readable file, its own log; "X log" prints it
+            out.write(read_file(os.path.join(self.body, 'log')) if self.body else '')
+            return 0
         if head == 'agent':
             return self.h_agent(rest, stdin, out)
-        raise L.UsageError(f'unknown command "{head}"; known: ctl state status src agent')
+        raise L.UsageError(f'unknown command "{head}"; known: ctl state status src log agent')
 
     def h_agent(self, argv, stdin, out):
         if not argv:
@@ -806,21 +877,24 @@ class Agent:
                 raise L.UsageError('usage: agent listen <id>')
             return reply(out, *self.listen(rest[0]))
         if sub == 'chat':
-            for line in stdin:
-                text = line.decode('utf-8', 'replace').strip()
-                if not text:
-                    continue
-                rc, mid = self.say(text)
-                if rc:
-                    out.write(f'(refused: {mid})\n')
-                    continue
-                rc, ans = self.listen(mid)
-                out.write(ans + '\n')
-            return 0
+            p = L.AP('agent chat')
+            p.add_argument('-k', '--keep-waiting', action='store_true')    # decide page question 6 b: as ask -k
+            a = p.parse_args(rest)
+            return self.chat(stdin, out, a.keep_waiting)
         if sub == 'ctl':
-            if len(rest) != 1 or rest[0] not in ('pause', 'resume', 'cancel'):
-                raise L.UsageError('usage: agent ctl pause|resume|cancel   (no stop here: the proc\'s "ctl stop" does that)')
-            return reply(out, *self.ctl(rest[0]))
+            usage = 'usage: agent ctl pause [-t S] | resume | cancel   (no stop here: the proc\'s "ctl stop" does that)'
+            if not rest or rest[0] not in ('pause', 'resume', 'cancel'):
+                raise L.UsageError(usage)
+            if rest[0] != 'pause':
+                if len(rest) != 1:
+                    raise L.UsageError(usage)
+                return reply(out, *self.ctl(rest[0]))
+            p = L.AP('agent ctl pause')
+            p.add_argument('-t', '--timeout', type=float)       # v0.1.1: none = no limit
+            a = p.parse_args(rest[1:])
+            if a.timeout is not None and a.timeout <= 0:
+                raise L.UsageError('agent ctl pause: -t must be more than 0 seconds')
+            return reply(out, *self.ctl('pause', a.timeout))
         if sub in ('status', 'state'):
             with self.cv:
                 out.write(self.state_text)
@@ -1076,14 +1150,17 @@ class Agent:
         if sub == 'set':
             p = L.AP('agent goal set')
             p.add_argument('-n', '--nudges', type=int, default=GOAL_NUDGES)
+            p.add_argument('-m', '--max', type=int)      # v0.1.7: reminders in all; none = no cap
             p.add_argument('text', nargs='*')
             a = p.parse_args(rest)
             if a.nudges < 1:
                 raise L.UsageError('agent goal set: -n must be 1 or more')
+            if a.max is not None and a.max < 1:
+                raise L.UsageError('agent goal set: -m must be 1 or more')
             text = read_text(a.text, stdin)
             if not text.strip():
                 raise L.UsageError('agent goal set: empty goal')
-            self.goal_set(text, a.nudges)
+            self.goal_set(text, a.nudges, a.max)
             return 0
         if sub == 'done':
             with self.cv:
@@ -1141,9 +1218,8 @@ def run(S, body):
     t.start()
     while t.is_alive():
         t.join(0.2)
-    time.sleep(0.2)        # let the last replies (the ctl stop itself) go out
-    L.stop_serving(srv, sp)
-    L.stop_serving(asrv, asp)
+    L.stop_serving(srv, sp, 2)      # let the replies being sent (the ctl stop itself) get their trailers out
+    L.stop_serving(asrv, asp, 2)
     a.wait_hooks(2)
     log('stopped')
     return 0
@@ -1159,9 +1235,10 @@ def ask_once(S, text, queue=False, timeout=ASK_TIMEOUT):
     t = threading.Thread(target=a.loop, daemon=True)
     t.start()
     rc, ans = a.ask(text, queue, timeout)
-    if rc == TIMED_OUT and 'already taken into' in ans:
-        ans = (f'ask timed out after {timeout:g}s. The message was already taken in, but this was a one-shot agent '
-               f'(S agent ask), so it was ended now and will not answer; there is nothing to listen to later.')
+    if rc == TAKEN:     # never 3 here (user-advice 12-07, part 87): the one-shot is ended now, nothing answers later
+        rc, ans = TIMED_OUT, (f'ask timed out after {timeout:g}s. The message was already taken in, but this was a one-shot '
+                              f'agent (S agent ask), so it was ended now and will not answer; there is nothing to listen to '
+                              'later.')
     a.stop()
     t.join(5)
     a.wait_hooks(5)

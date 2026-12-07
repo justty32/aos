@@ -1,7 +1,10 @@
-# aoslib.py: shared pieces of the agent-1207 prototype -- call format v0.0.8 (rule 4 lookup: down only, shallow first or "deep" from .aosm; self-exec, .sock, .in/.out FIFOs, a plain file prints itself), a tiny unix-socket server (no exit code goes back: a failure is "error: " on stdout line 1), an argparse that raises, the absolute-unix-path check, a daemon's own log file, the find-a-file rule, role-JSON reading, a small JSON Schema subset, tooldef reading.
+# aoslib.py: shared pieces of the agent-1207 prototype -- call format v0.0.9 (rule 4 lookup: down only, shallow first or "deep" from .aosm; self-exec, .sock, .in/.out FIFOs, a plain file prints itself; rule 6: a reply handed over ends with the trailer "\0exit N\n", the caller strips it and N is the exit code, no trailer = failed, 125), a tiny unix-socket server (sends the trailer), an argparse that raises, the unix-path check, a daemon's own log file, the find-a-file rule, role-JSON reading, a small JSON Schema subset, tooldef reading.
 import argparse, json, os, re, select, signal, socket, stat, subprocess, sys, threading, time
 
-ERR = 'error: '      # agent v0.1.0 #5 / kernel: a failed command's stdout starts with this (no exit code over .sock)
+ERR = 'error: '      # our habit only (no longer how a failure is told: that is the exit code, call format v0.0.9 rule 6)
+NO_TRAILER = 125     # call format v0.0.9 rule 6: the reply ended without its trailer -> the caller's own exit code
+HOLD = 16            # a streaming caller holds back the last 16 bytes until the reply ends (the trailer is at most 10)
+TRAILER_RE = re.compile(rb'\0exit (0|[1-9][0-9]{0,2})\n')
 
 
 class UsageError(Exception):
@@ -21,26 +24,29 @@ class AP(argparse.ArgumentParser):
 
 
 def err_text(text):
-    """The stdout of a failed command: line 1 starts with "error: " (added unless it is there already)."""
+    """The stdout of a failed command: line 1 starts with "error: " (added unless it is there already). Only a habit of
+    ours since call format v0.0.9: the exit code tells failure, over .sock and .in/.out too."""
     text = text if text.endswith('\n') else text + '\n'
     return text if text.startswith(ERR) else ERR + text
 
 
-def failed(rc, text):
-    """A call failed: exit code non-0 (self-exec) or stdout line 1 "error: " (.sock, where no code comes back)."""
-    return rc != 0 or text.startswith(ERR)
+def one_line(text, n=None):
+    """Newlines and runs of blanks become one blank (a reason that has to fit on one line); cut at n characters."""
+    t = ' '.join(str(text).split())
+    return t if n is None else t[:n]
 
 
 def path_check(what, t, not_unix):
-    """Commands that take absolute paths only (kernel exec/add, llm set, tools add, hook add). user-advice 12-07 (4th round):
-    one with "://" in it is not a unix path; starting with "/" is absolute; anything else (./x, ../x, x) is relative.
-    not_unix: the English for the first case. -> (exit code, English stdout) or None."""
+    """Commands that take absolute paths only (kernel exec/add, llm set, tools add, hook add). user-advice 12-07 (part 97,
+    decide page question 12 a): "/" first -- starting with "/" is an absolute unix path, "://" or not (/data/a://b is one);
+    not starting with "/" and having "://" is not a unix path; anything else (./x, ../x, x) is relative.
+    not_unix: the English for the second case. -> (exit code, English stdout) or None."""
+    if t.startswith('/'):
+        return None
     if '://' in t:
-        return 1, f'{what}: "{t}" is not a unix path (it has "://"); {not_unix}'
-    if not t.startswith('/'):
-        return 2, (f'{what}: "{t}" is a relative path; only absolute paths are taken here (a relative one would be read '
-                   f'from the cwd of whoever runs this, not yours). Give an absolute path instead, e.g. $(realpath {t})')
-    return None
+        return 1, f'{what}: "{t}" is not a unix path (it does not start with "/" and has "://"); {not_unix}'
+    return 2, (f'{what}: "{t}" is a relative path; only absolute paths are taken here (a relative one would be read '
+               f'from the cwd of whoever runs this, not yours). Give an absolute path instead, e.g. $(realpath {t})')
 
 
 def open_log(path):
@@ -51,7 +57,7 @@ def open_log(path):
     sys.stderr = f
 
 
-# ---------- call format v0.0.8 ----------
+# ---------- call format v0.0.9 ----------
 
 def is_sock(p):
     try:
@@ -151,14 +157,88 @@ def nothing_to_call(root):
     return err_text(f'nothing to call at {root} (looked down only: no executable, .exec, .sock, .in/.out or plain file)')
 
 
+# ----- rule 6 (v0.0.9): the trailer "\0exit N\n" at the very end of a reply handed over -----
+
+def trailer(rc):
+    """What a server sends last: NUL, "exit", a blank, N (decimal 0-255), a newline."""
+    return b'\0exit %d\n' % (rc if isinstance(rc, int) and 0 <= rc <= 255 else 1)
+
+
+def split_trailer(b):
+    """(content, N) when b ends with a well-formed trailer, else (b, None). Only the last trailer counts: the last NUL in
+    the last HOLD bytes; N over 255, a leading 0 or anything after it = no trailer. The same bytes inside the content
+    stay content."""
+    i = b.rfind(b'\0', max(0, len(b) - HOLD))
+    if i < 0:
+        return b, None
+    m = TRAILER_RE.fullmatch(b, i)
+    if not m or int(m.group(1)) > 255:
+        return b, None
+    return b[:i], int(m.group(1))
+
+
+class Untrail:
+    """A streaming caller's side of rule 6: pass the reply on as it comes, holding back what may still turn out to be the
+    trailer until the end: only from the last NUL among the last HOLD bytes on (a trailer starts with a NUL and is at most
+    10 bytes), so a short answer line with no NUL near it goes out at once (chat over .sock stays live).
+    end() -> the exit code: N, or NO_TRAILER after writing the English note."""
+    def __init__(self, write, target):
+        self.write, self.target, self.buf, self.last = write, target, b'', b''
+
+    def feed(self, b):
+        self.buf += b
+        i = self.buf.rfind(b'\0', max(0, len(self.buf) - HOLD))
+        out, self.buf = (self.buf, b'') if i < 0 else (self.buf[:i], self.buf[i:])
+        if out:
+            self.last = out[-1:]
+            self.write(out)
+
+    def end(self):
+        body, n = split_trailer(self.buf)
+        if body:
+            self.write(body)
+            self.last = body[-1:]
+        if n is not None:
+            return n
+        self.write(no_trailer_text(self.target, self.last not in (b'', b'\n')).encode())
+        return NO_TRAILER
+
+
+def root_of(target):
+    """The root a .sock / .in-.out target belongs to (N/.sock, N.sock, N/., N. -> N): where its X/log would be."""
+    for suf in ('/.sock', '.sock', '/.', '.'):
+        if target.endswith(suf):
+            return target[:-len(suf)]
+    return target
+
+
+def no_trailer_text(target, newline_first=False):
+    """The English line a caller adds when a reply ended without its trailer (on a line of its own)."""
+    r = root_of(target)
+    return (('\n' if newline_first else '') +
+            f'error: the reply from {target} ended without its closing "exit N" (call format v0.0.9 rule 6), so this call '
+            f'counts as failed (exit {NO_TRAILER}). The other side may have crashed or cut the reply short; see its log '
+            f'("{r} log", the readable file {r}/log, proc v0.1.1, if it keeps one).\n')
+
+
+def untrail_text(target, b):
+    """A whole reply (bytes) -> (exit code, text): N and the content, or NO_TRAILER and the content plus the note."""
+    body, n = split_trailer(b)
+    text = body.decode('utf-8', 'replace')
+    if n is not None:
+        return n, text
+    return NO_TRAILER, text + no_trailer_text(target, bool(text) and not text.endswith('\n'))
+
+
 def _read1(f):
     return f.read1(65536) if hasattr(f, 'read1') else f.read(65536)
 
 
 def inout_call(base, argv, data, end=None, cancel=None):
     """Rule 3b: write the argv line + stdin to BASE+"in" and close it (closing = the end of the input; our own, rule 7),
-    then read the reply from BASE+"out" until the server closes it. BASE is "N/." or "N." (both FIFOs). Gives up at end
-    (time.time()) or on cancel -> TimeoutError; no reader on .in within 5 s -> OSError."""
+    then read the reply from BASE+"out" until the server closes it (v0.0.9: after its trailer). BASE is "N/." or "N."
+    (both FIFOs). Gives up at end (time.time()) or on cancel -> TimeoutError; no reader on .in within 5 s -> OSError.
+    Returns the raw reply (trailer and all)."""
     def expired():
         return (end is not None and time.time() > end) or (cancel is not None and cancel.is_set())
     t5 = time.time() + 5
@@ -216,28 +296,42 @@ def inout_call(base, argv, data, end=None, cancel=None):
     return b''.join(chunks)
 
 
+def _read_file(target):
+    """Rule 4, a plain file: its content, or (126, English) when it cannot be read."""
+    try:
+        with open(target, 'rb') as fh:
+            return fh.read()
+    except OSError as e:
+        return 126, err_text(f'cannot read {target}: {e}')
+
+
 def call_stream(root, argv, in_file, write, r=None):
     """One call, streaming both ways (stdin from in_file, output to write). Returns the exit code: the callee's when
-    self-executed; over .sock or .in/.out none comes back (rule 6), so 0 once there was a reply.
-    127 = nothing to call, 126 = cannot connect / cannot run. r: an already resolved (kind, target, rest)."""
+    self-executed; over .sock or .in/.out the N of the reply's trailer, which is stripped (v0.0.9 rule 6; no trailer =
+    125 and an English line). 127 = nothing to call, 126 = cannot connect / cannot run / cannot read.
+    r: an already resolved (kind, target, rest)."""
     r = r or resolve(root, argv)
     if not r:
         write(nothing_to_call(root).encode())
         return 127
     kind, target, rest = r
     if kind == 'file':
-        with open(target, 'rb') as fh:
-            for b in iter(lambda: fh.read(65536), b''):
-                write(b)
+        b = _read_file(target)
+        if isinstance(b, tuple):
+            write(b[1].encode())
+            return b[0]
+        write(b)
         return 0
     if kind == 'inout':
         data = in_file.read() if in_file is not None else b''
         try:
-            write(inout_call(target, rest, data))
+            raw = inout_call(target, rest, data)
         except (OSError, TimeoutError) as e:
             write(err_text(f'cannot use {target}in / {target}out: {e}').encode())
             return 126
-        return 0
+        u = Untrail(write, target)
+        u.feed(raw)
+        return u.end()
     if kind == 'exec':
         try:
             p = subprocess.Popen([target] + rest, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -287,6 +381,7 @@ def call_stream(root, argv, in_file, write, r=None):
         except OSError:
             pass
     threading.Thread(target=pump, daemon=True).start()
+    u = Untrail(write, target)
     while True:
         try:
             b = c.recv(65536)
@@ -294,9 +389,9 @@ def call_stream(root, argv, in_file, write, r=None):
             b = b''
         if not b:
             break
-        write(b)
+        u.feed(b)
     c.close()
-    return 0          # rule 6: over .sock the caller only knows it got a reply
+    return u.end()          # v0.0.9 rule 6: the trailer's N, or 125
 
 
 def killpg(p):
@@ -307,9 +402,9 @@ def killpg(p):
 
 
 def call_capture(root, argv, data=b'', timeout=None, cancel=None, env=None, procs=None, cwd=None):
-    """One call with all of stdin given and all output collected: (exit code, text). Over .sock / .in/.out no exit
-    code comes back (rule 6): 0 once there was a reply. 124 = timed out, 130 = cancelled (both kill the callee's
-    process group when we started it)."""
+    """One call with all of stdin given and all output collected: (exit code, text). Over .sock / .in/.out the code is
+    the N of the reply's trailer (stripped), 125 with an English line when there is none (v0.0.9 rule 6).
+    124 = timed out, 130 = cancelled (both kill the callee's process group when we started it)."""
     r = resolve(root, argv)
     if not r:
         return 127, nothing_to_call(root)
@@ -324,11 +419,11 @@ def call_capture(root, argv, data=b'', timeout=None, cancel=None, env=None, proc
             return 130, 'cancelled\n'
         return 124, f'timed out after {timeout:g} s\n'
     if kind == 'file':
-        with open(target, 'rb') as fh:
-            return 0, fh.read().decode('utf-8', 'replace')
+        b = _read_file(target)
+        return b if isinstance(b, tuple) else (0, b.decode('utf-8', 'replace'))
     if kind == 'inout':
         try:
-            return 0, inout_call(target, rest, data, end, cancel).decode('utf-8', 'replace')
+            return untrail_text(target, inout_call(target, rest, data, end, cancel))
         except TimeoutError:
             return why()
         except OSError as e:
@@ -396,38 +491,44 @@ def call_capture(root, argv, data=b'', timeout=None, cancel=None, env=None, proc
             break
         chunks.append(b)
     c.close()
-    return 0, b''.join(chunks).decode('utf-8', 'replace')
+    return untrail_text(target, b''.join(chunks))
 
 
 # ---------- server side of .sock ----------
 
 class Out:
-    """What a handler writes to: str or bytes, straight down the connection (stdout and stderr are one stream, rule 7).
-    Keeps the first bytes so the server can check a failure starts with "error: "."""
+    """What a handler writes to: str or bytes, straight down the connection (stdout and stderr are one stream, rule 7)."""
     def __init__(self, c):
         self.c = c
-        self.head = b''
 
     def write(self, s):
         if isinstance(s, str):
             s = s.encode()
-        if len(self.head) < 16:
-            self.head += s[:16]
         try:
             self.c.sendall(s)
         except OSError:
             pass
 
 
+class Server:
+    """A served unix socket: the listening socket and the connections still being answered (stop_serving waits a bit
+    for them, so a reply such as the one to "ctl stop" gets its trailer out before the process ends)."""
+    def __init__(self, path, sock):
+        self.path, self.sock = path, sock
+        self.cv = threading.Condition()
+        self.busy = 0
+
+
 def serve(path, handler, name=''):
     """Serve path as a unix socket: first line = argv (split on whitespace), the rest = stdin; handler(argv, stdin, out)
-    -> exit code. No exit code goes back (rule 6, agent v0.1.0 #5): a failed command writes "error: ..." as line 1.
-    A non-0 return whose output does not start so is a bug of ours: logged as "BUG" (run.sh looks for it)."""
+    -> exit code, sent back as the trailer "\0exit N\n" after the reply (call format v0.0.9 rule 6). A usage error is
+    exit 2, a bug of ours exit 1 (both with an English "error: " text)."""
     if os.path.lexists(path):
         os.unlink(path)
     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     s.bind(path)
     s.listen(64)
+    srv = Server(path, s)
 
     def one(c):
         try:
@@ -441,16 +542,19 @@ def serve(path, handler, name=''):
                 rc = 2
             except Exception as e:      # a bug must not kill the server
                 out.write(err_text(f'internal error: {e!r}'))
-                rc = 1
-            if rc and not out.head.startswith(ERR.encode()):
-                sys.stderr.write(f'BUG {name or path}: {" ".join(argv)!r} returned {rc} without "error: " on line 1\n')
+                sys.stderr.write(f'BUG {name or path}: {" ".join(argv)!r}: {e!r}\n')
                 sys.stderr.flush()
+                rc = 1
+            out.write(trailer(rc))
         finally:
             try:
                 c.shutdown(socket.SHUT_RDWR)
             except OSError:
                 pass
             c.close()
+            with srv.cv:
+                srv.busy -= 1
+                srv.cv.notify_all()
 
     def loop():
         while True:
@@ -458,21 +562,28 @@ def serve(path, handler, name=''):
                 c, _ = s.accept()
             except OSError:
                 return
+            with srv.cv:
+                srv.busy += 1
             threading.Thread(target=one, args=(c,), daemon=True).start()
     threading.Thread(target=loop, daemon=True).start()
-    return s
+    return srv
 
 
-def stop_serving(s, path):
+def stop_serving(srv, path=None, wait=0):
+    """Stop taking connections, then wait at most `wait` s for the ones being answered (their trailers)."""
     try:
-        s.shutdown(socket.SHUT_RDWR)
+        srv.sock.shutdown(socket.SHUT_RDWR)
     except OSError:
         pass
-    s.close()
+    srv.sock.close()
     try:
-        os.unlink(path)
+        os.unlink(path or srv.path)
     except OSError:
         pass
+    end = time.time() + wait
+    with srv.cv:
+        while srv.busy > 0 and time.time() < end:
+            srv.cv.wait(max(min(end - time.time(), 0.05), 0.01))
 
 
 # ---------- agent source v0.1.3: find-a-file rule, role JSON ----------

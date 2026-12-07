@@ -13,6 +13,6 @@ here = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 r = subprocess.run([os.path.join(here, 'aoscall'), me, 'agent', 'goal', 'done'], stdin=subprocess.DEVNULL,
                    capture_output=True, timeout=30)
 out = r.stdout.decode()
-bad = r.returncode != 0 or out.startswith('error: ')     # over .sock no exit code comes back: line 1 "error: " says it
+bad = r.returncode != 0      # call format v0.0.9: aoscall exits with the N of the reply's trailer, over .sock too
 print('goal_done failed: ' + out.strip() if bad else 'goal marked done')
 sys.exit(1 if bad else 0)
