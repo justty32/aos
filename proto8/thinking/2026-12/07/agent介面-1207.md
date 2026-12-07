@@ -4,7 +4,7 @@
 
 使用者 12-07 compact 後「我們直接來討論agent介面」。**這份記原話與當場定的**；AI 擬的稿標明是 AI 擬的。
 
-## 定了的（整理到第 58 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
+## 定了的（整理到第 59 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
 
 ```
 aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
@@ -44,12 +44,12 @@ aos agent規範v0.1.0・執行中的本體（依呼叫格式v0.0.8，領域爲ag
     4.chat：連續的say、listen循環——讀一句、say、listen到回答印出來，再讀下一句，直到stdin結束。途中有其他人插話不管。
     5.成敗：走.sock時返回碼傳不回來（呼叫格式第6條），所以指令失敗時，stdout第一行一律是 error: <英文說明>（自己執行時返回碼也非0）；條文裡寫「返回碼非0」的地方都同時這樣做。成功時stdout第一行不以 error: 開頭（ask的回答是模型說的話，不在此限）。
 aos agent規範v0.1.1・執行中的本體：
-    1.ctl：proc v0.1.0的ctl stop之外，再加跑著時才用得到的：
+    1.X agent ctl：agent自己的控制，跟proc的X ctl各管各的（X ctl stop照樣是proc的；X agent ctl沒有stop）。跑著時才用得到的：
         pause：在兩步之間停住，它還活著；改history前先pause就安全。
         resume：從pause停住的地方接著做。
         cancel：丟掉正在做的這一輪，回去等下一句。這一輪寫進history的全部拿掉（包括觸發這一輪的那幾句話），等於這一輪沒發生過。
         把停掉的叫起來（start／wake）要碰kernel，後續再說。
-    2.status（＝state）：第一行是 idle、busy、paused、stopping 其中一個；後面怎麼寫不管。
+    2.X agent status（＝X agent state）：agent自己的狀態，跟proc的X/state各管各的。第一行是 idle、busy、paused、stopping 其中一個；後面怎麼寫不管。
         要細看它正在呼叫工具、正在產字等，後續再說。
         警告：agent的指令一律不往stderr印東西（stderr預設跟stdout混在一起，會混進答案），警告寫進status第二行之後；失敗的原因照v0.1.0第5條寫在stdout第一行。
 aos agent規範v0.1.2・執行中的本體：
@@ -204,6 +204,7 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描
 | 走 .sock 的成敗（題單篩第 2 點、原型的洞） | 選乙：返回碼不傳；agent、kernel 的指令失敗時 stdout 第一行一律 `error: <英文說明>`（自己執行時返回碼也非 0），條文裡「返回碼非 0」都同時這樣做。`error: ` 這個寫法、ask 的回答不在此限、stderr 一律不印是 AI 取的。原型的 `\0exit N` 結尾要拿掉 | 第 56 段選乙 |
 | 從哪一層開始找（呼叫格式第 4 條、原型的洞） | 預設甲：只往下、從淺的開始，一律不往上；可在 `.aosm` 設（「這種東西可以通用於很多領域，所以值得放在aosm」）；鍵名 `"lookup": "deep"` AI 取的。寫進 user-advice 呼叫格式第 4 條 | 第 57 段 |
 | 可讀檔＝印出內容（題單篩第 5 點、原型的洞） | 選乙：呼叫格式第 4 條加「找到底碰到叫不動的普通檔，呼叫它＝印出內容，剩下的 argv 與 stdin 不理」；proc 第 2 條「不是呼叫」改成「X state 呼叫也就是印出它」；第 5 條把可讀檔算進呼叫方式 | 第 58 段選乙 |
+| ctl／status 的位置（原型的洞） | 選乙，「必須各管各的」：`X agent ctl pause|resume|cancel`、`X agent status`；proc 的 `X ctl stop`、`X/state` 照舊。`X agent ctl` 沒有 stop 是 AI 讀法 | 第 59 段選乙 |
 | goal 次數 | 連續沒進展的上限預設 10 改 3，可用 argv 調（旗標 `-n`／`--nudges N` AI 取的）；他說「或許」，先照寫 | 第 30 段 |
 
 AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。
@@ -564,3 +565,9 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 （eca-aos 問：讀檔算不算呼叫〔proc 說讀 state「不是呼叫」，原始碼 v0.1.3 卻說 `S agent system` 就是讀 `S/agent/system`〕——甲讀檔不算呼叫，`S agent system` 一定由 `S/.exec` 處理；乙〔推薦〕呼叫格式加一條，一路找到叫不動的普通檔時，呼叫＝印出它的內容。他回：）
 
 > 乙。
+
+### 第 59 段
+
+（eca-aos 問原型的洞：pause 這些放 `X ctl` 還是 `X agent ctl`——甲〔推薦〕ctl、status 只有一份在 proc 那層；乙放 agent 領域〔`X agent ctl pause`、`X agent status`〕，`X ctl stop` 照樣在 proc。他回：）
+
+> 乙。必須各管各的
