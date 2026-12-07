@@ -4,7 +4,7 @@
 
 使用者 12-07 compact 後「我們直接來討論agent介面」。**這份記原話與當場定的**；AI 擬的稿標明是 AI 擬的。
 
-## 定了的（整理到第 15 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
+## 定了的（整理到第 16 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
 
 ```
 aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
@@ -60,9 +60,14 @@ aos agent規範v0.1.4・執行中的本體：
     叫工具前，先拿inputSchema驗參數；驗不過，把錯誤當這次的結果回給模型，不執行。
     呼叫llm時，stdin的tools就是各支的tooldef。
 aos agent規範v0.1.5・執行中的本體：
-    hook：（自成一版；內容還沒談，參考proto8 aos-agent hook。）
+    goal：（放在hook前面一版；內容還沒談，參考proto8 aos-agent goal。）
 aos agent規範v0.1.6・執行中的本體：
-    goal：（放在hook後面一版；內容還沒談，參考proto8 aos-agent goal。）
+    hook：某件事發生時，去呼叫一個東西。只通知：不看它回什麼，也不等它做完。
+        add --event E <target>：照呼叫格式呼叫target，事件內容JSON走stdin。名字取自target的檔名，撞名就失敗（要換名用 --name N）。記的是路徑，不複製。
+        rm <名字>；ls：一行一個（名字 TAB 事件 TAB target）。
+        事件：received（一句話收下）、done（一輪做完）、tool（叫完一支工具）、llm_failed（問模型沒問成）、status（狀態變了）。之後要加再加。
+aos agent規範v0.1.7・執行中的本體：
+    hook能擋：（內容還沒談）「之前」那一類事件的hook，返回碼非0就不做那件事。
 
 aos eca agent規範（另一份，專門給eca；版本號與內容還沒談）：
     open／close／watch：開它的畫面、關掉、跟著看。
@@ -96,11 +101,12 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描
 | 版本重排 | v0.1.1 status／ctl（history 前一版）、v0.1.2 history＋system、v0.1.3 llm、v0.1.4 tools、v0.1.5 hook、v0.1.6 goal | 第 14 段 |
 | eca agent 規範 | open／close／watch 另開一份，專門給 eca；peek 他問「應該也是eca？」，AI 推薦是，先放進去 | 第 14 段 |
 | v0.1.1 | ctl 加 pause／resume／cancel，碰 kernel 的（start／wake）後續；status 第一行 idle／busy／paused／stopping，細看後續 | 第 15 段選甲 |
+| hook／goal | v0.1.5 goal（挪到 hook 前）、v0.1.6 hook 只通知、v0.1.7 hook 能擋；hook 寫法與五個事件名 AI 取 | 第 16 段選甲 |
 
 AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。
 
-### 還沒談的（第 15 段）
-- 內容：hook（v0.1.5）、goal（v0.1.6）、eca agent 規範（open／close／watch／peek）。
+### 還沒談的（第 16 段）
+- 內容：goal（v0.1.5）、hook 能擋（v0.1.7）、eca agent 規範（open／close／watch／peek）。
 - 原始碼規範：執行期談完再回來。
 - `proto9/spec/tool.md` 的 `NAME.json` 要改成 tooldef（沒動）。
 
@@ -195,3 +201,9 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 （eca-aos 重排完版本，問 v0.1.1 的 ctl 要比 proc 的 `ctl stop` 多哪些：甲〔推薦〕只加跑著時有意義的 pause／resume、cancel，叫醒停掉的（start／wake）歸 kernel；乙照 proto8 三對全搬加 retry。另說 status 先擬 state 第一行 `idle|busy|paused|stopping`。他回：）
 
 > 甲，確實，我們初期就先簡單一些。要碰kernel的就後續再說。status這個我也覺得可以，就先簡單一些，後續要詳細看到他正在工具呼叫中、產字中，就後續再說
+
+### 第 16 段
+
+（eca-aos 問 v0.1.5 hook 只能看還是能擋：甲〔推薦〕只通知，不看結果、不等；乙能擋，「之前」類事件的 hook 返回碼非 0 就不做。事件清單 AI 預設五個。他回：）
+
+> 先甲，然後再來新增一個版本做乙。goal版本...放在hook這個版本的前面好了。
