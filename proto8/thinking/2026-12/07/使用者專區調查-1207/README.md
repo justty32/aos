@@ -1,11 +1,146 @@
-這夾是「使用者專區：使用者如何喬裝打扮混入 agent 群中」的調查與擬稿，這份是給使用者看的入口：結論、條文擬稿、方案比較、拍板題、各檔連結。
+這夾是「使用者專區：使用者如何喬裝打扮混入 agent 群中」的調查與擬稿，使用者第 148～154 段答完、第一版已定案（使用者專區規範 v0.1.0＋agent 規範・執行中的本體 v0.1.15、v0.1.16）；這份是給使用者看的入口：答案、寫進 user-advice 的條文、答題前的方案比較與拍板題、各檔連結。
 
 題目（使用者原話）：
 - agent 第 114 段：「另開mail領域。使用者專區這塊我要回家想想，我覺得這會是一個新版規範，關於使用者如何喬裝打扮混入agent群中」
 - 第 115 段：「mail領域和timer領域我覺得是agent的子領域。…」
 - 第 121 段：「log規範、使用者專區這兩個，先派兩條正規流程去擬」
 
-**全部是推薦與【擬】，沒有一條已定**；你說要回家想，這份是給你想的材料。規範檔、原型、題目頁都沒動。
+## 使用者第 125、148～154 段已答完（12-07 晚上在家）
+
+**定案：第一版只做「使用者喬裝成普通 agent」。** 第 150 段：「使用者專區這塊我們就先擬定"使用者喬裝成普通agent"爲第一版」。人穿一隻普通 agent（U），U 的 llm 換成 B；B 是「一個符合llm界面的，由人類在背後回應的界面」（第 151 段）。公告與不在、授權與驗證、決策單都留到以後的版本，擬稿裡這幾段整段拿掉。
+
+條文已寫進 `proto9/user-advice/20261207-aos呼叫格式.md`：**使用者專區規範 v0.1.0**、**agent 規範・執行中的本體 v0.1.15（擱著與重跑）**、**v0.1.16（`--from`）**，全文在下面「條文（已寫進 user-advice）」。擬稿原本是什麼、他改了什麼，看 [05-第148到154段定案](05-第148到154段定案.md)。原型還沒動。
+
+| 題 | 答案 | 跟推薦一樣嗎 |
+|---|---|---|
+| 1 用哪種樣子 | 甲 換腦（第 125 段「就是把人類當llm」；第 151 段「只要實作一個符合llm界面的，由人類在背後回應的界面就好囉」） | 一樣 |
+| 2 你還沒答時 | 擱著（第 153 段「兩種合起來，主體用擱著」）。第 148 段先提「say 的底層是寄信、馬上回固定句」，第 153 段改成擱著，後者為準；答案出來沒人在聽要不要寄信是可選的（「我們要不要寄信就隨意」） | 一樣（多了「可選寄信」一句） |
+| 3 「誰說的」 | `--from` 可寫可不寫、自己報、不驗；**沒寫時由發起端用自己 env 的 `AOS_AGENT_SELF` 補**（第 149、154 段） | 不完全一樣：推薦是乙（可選），他加了「沒寫就自動補」 |
+| 4 授權 | 留到以後的版本（第 150 段） | 這版不定 |
+| 5 你不在時 | 留到以後的版本（第 150 段「公告」） | 這版不定 |
+| 6 決策單 | 留到以後的版本（第 150 段） | 這版不定 |
+| 7 穿現成的 agent | 可以穿任何一隻閒著的（第 151 段「我是希望可以穿到任何一隻閒着的agent身上」），靠 agent 本來就有的換 llm | 一樣（甲） |
+
+另外：「沒寫來源就提醒對方改用寄信」不進規範（第 152～154 段），要的人自己掛 hook，範例在下面。
+
+下面「結論」「方案比較」「拍板題」是答題前的草擬，留著當過程；以「條文（已寫進 user-advice）」與 05 為準。答題前的條文擬稿（含公告、留底、verify、決策單）已經拿掉，原文在 git 歷史 `6f0bb6adb` 這份 README。
+
+## 條文（已寫進 user-advice）
+
+人＝你；U＝你穿的身體（一隻普通 agent）；B＝人腦 proc；題＝B 排給你的一件待答的事。〔〕是依的現有條文；名字與版號是 AI 取的，清單在 [05 第五節](05-第148到154段定案.md#五ai-取的與-ai-讀法)。
+
+```
+aos 使用者專區規範v0.1.0（依呼叫格式v0.0.11，領域爲user；依agent規範・執行中的本體到v0.1.16；第一版：使用者喬裝成普通agent）：
+    人不另做一種東西：人穿一隻普通的agent（身體U），把U的llm換成人腦B。B符合llm的介面（agent v0.1.3的「呼叫llm」），由人在背後回應。
+        別的agent照agent規範叫U，不必知道裡面是人；agent規範不爲人改，也沒有「這隻是人」的標記（想知道的看 U agent llm）。
+    B是一個aos proc（proc規範：ctl stop、state、log），不是agent。人專用的都在B的user領域，資料放 B/user/ 底下。〔呼叫格式第9條〕
+    切法：B user <子指令>、B/user <子指令> 都叫得到。〔呼叫格式第4條〕
+    B的位置由env的 AOS_USER 指出（絕對路徑），跟AOS_HOME一樣設在使用者的殼設定裡。
+    1.身體：
+        body add <U>：穿上。可以穿任何一隻閒著的agent：專門爲人起的，或現成的（臨時接管）。
+            B記下U現在的llm（U agent llm 印的那一行），再對U叫 U agent llm set <B> user brain --body <U>。〔agent v0.1.3〕
+            <U>只收絕對路徑（照kernel v0.1.0那條認）。U叫不動（不是agent、停著），U agent status 第一行不是idle，或這副已經穿著：返回碼非0，stdout用英文說明。
+        body rm <U>：脫下。把U的llm換回穿上時記下的那個。還沒答的題標成gone；U裡擱著的輪照樣擱著（要讓換回的模型答，叫 U agent ctl retry；不要了就 ctl cancel）。
+        body ls：一行一副（U TAB ok|lost TAB 還有幾題在等）。lost＝U叫不動，或 U agent llm 印的已經不是B（被別人換掉了）。
+        一個B可以穿好幾副。
+    2.brain --body <U>：給U當llm叫的，人不直接叫。stdin、stdout照agent v0.1.3的「呼叫llm」。
+        B不扣著，一秒內回完：
+            這一輪已經有人的答案：stdout {"text": 答案}，返回碼0。
+            還沒有：替這一輪開一題（開過了就還是那一題），返回碼3（agent v0.1.15：還沒有答案，這一輪擱著），stdout用英文說明，例如
+                no answer yet: queued as q7 (3 waiting).
+        這一輪是哪幾句，看stdin的 "round"（agent v0.1.15）：round裡包含已開的題的那幾句，就把那題擴大成這一輪；不然開新題。一輪好幾句是一題，共用一個回答。〔agent v0.1.0第3條〕
+        stdin沒有 "round"：把最後一則assistant之後的那幾則user當一題。
+        --body 沒給，或那副身體沒穿上：返回碼非0（不是3），stdout用英文說明。
+        這版人不經身體叫工具：brain回的一律沒有 "calls"。
+    3.題：
+        題號是 q<N>，B自己編，不重複；B停了再起，接著編。
+        狀態：new（沒看過）、seen（看過）、answered（答了，還沒送到U）、done（送到了）、dropped（不答）、gone（那一輪不在了：被cancel、身體脫了）。
+        ls：列還沒了結的（new、seen、answered），一行一題（題號 TAB 狀態 TAB 身體 TAB 誰問的 TAB 第一句的開頭）。-a 全部；-j 輸出JSON。沒有題也是返回碼0。
+            誰問的＝那句話的from（agent v0.1.16）；沒有from印 -。
+        show <題號>：印整題（身體、每一句的id、from、全文、開題時間），new改成seen。-c K 多印U的history最後K則。〔agent v0.1.2〕
+        answer <題號> [答案]：回答。答案走stdin，也可以直接寫在argv後面。〔同agent v0.1.0的say〕
+            B先記下答案，再對U叫 U agent ctl retry <這題的一句話的id>。U重跑那一輪、再問brain時，B回這個答案（題變成done）；這就是U這一輪的回答，順著問的人的 listen <id>（或還在等的ask）回去。〔agent v0.1.15〕
+            返回碼0：U排上重跑了。
+            返回碼3：答案記下了，還沒送到（U停了或叫不動），不要重答；B之後再試（什麼時候試是實作，至少下一次有人叫 ls 時試一次）。〔同agent v0.1.0第5條的3〕
+            那一輪已經不在了（retry說那個id不是停著的，例如被cancel了）：題標gone，答案丟掉，返回碼1，stdout用英文說明。
+            已經答過、不答了、沒有這一題：返回碼非0（不是3）。答了就不能改。
+        drop <題號>：不答。B對U叫 U agent ctl cancel <id>（那一輪的每一句）；問的人listen會拿到cancelled。題標dropped。〔agent v0.1.8、v0.1.15第4條〕
+            要讓對方知道爲什麼不答，就用answer回一句話。
+        答案送到時問的人沒在等（ask早就拿3走了、沒人listen）：B可以另外通知它（例如照from寄信）。可選，這份規範不要求，也不管怎麼通知。
+    4.人主動說話：
+        say [--body <U>] <對象> [話]、ask [--body <U>] [-t S] [-k] <對象> [話]：B替人對 <對象> 叫 agent say／ask，帶 --from <U>。〔agent v0.1.0、v0.1.16〕
+            <對象>只收絕對路徑。stdout與返回碼就是對方回的（B把對方的收尾換成自己的）。〔呼叫格式第6條〕
+            只穿一副時 --body 可以不給；沒穿，或穿好幾副又沒給：返回碼非0，stdout用英文說明。
+        人直接叫 <對象> agent say 也可以，只是沒有from（人的殼沒有AOS_AGENT_SELF，agent v0.1.16第2條）。
+    5.前端：
+        終端、網頁、有畫面的agent（eca）都只叫B的user領域。
+        watch（可選）：有新題就印一行（同ls的一行），一直到連線斷掉。
+        $AOS_HOME/bin/aos-user：人打的指令，aos-user <子指令> 就是對 $AOS_USER 叫 user <子指令>。〔安裝佈局v0.1.0〕
+    6.B自己：
+        state：running、stopping。log：記每一題的開、答、送、丟與每次body的變動（照proc v0.1.4：往stderr印；不記話與答案的內容）。
+        題與答案存在 B/user/ 底下，怎麼存是實作。
+        B停著時U問brain：連不上、或沒收尾（呼叫格式第6條的125），那一輪照agent v0.1.3沒問成、停下，話留著。B再起時讀回題，並對穿著的每副身體叫一次 U agent ctl retry。
+    7.提醒（不是禁令）：
+        穿上之後，U的每一輪都變成一題給人；人沒答之前，那一輪擱著，U不會替那幾句往下做。接管現成的agent時，別人交給它的事、它自己的goal因此都等人答，直到人答或脫下。
+        hook與goal照跑：每答一題就是U的一輪做完（done照發）；goal每催一次就多一題給人，所以別對人的身體設goal。
+        人的答案就是U那一輪的assistant，history裡是完整的問答（那則帶ids，agent v0.1.15第5條）。脫下、換回模型之後，模型會把那幾輪當成自己先前答的；不想要就用 history rm 刪掉那幾則。
+    成敗：看返回碼；失敗時stdout用英文說明原因，幾行都可以。user領域的指令一律不往stderr印東西。〔同kernel v0.1.0、agent v0.1.1〕
+    返回碼3只用在brain（還沒有答案）與answer（記下了、還沒送到）。
+
+aos agent規範v0.1.15・執行中的本體（依呼叫格式v0.0.11；擱著與重跑）：
+    1.呼叫llm（v0.1.3）的stdin多一欄 "round": [{"id": "m42", "text": "…"}, …]：這一輪要答的是哪幾句話（v0.1.0第3條，一輪可以好幾句）。llm用不到就不理。
+    2.llm的返回碼3：收下了，還沒有答案（例如背後是人，見使用者專區規範v0.1.0）。這一輪擱著：
+        回到idle，那幾句留在history，listen照樣等；不發llm_failed，改發內建事件 parked（事件JSON：{"agent", "ids": [這一輪的話的id, ...], "reason": llm的stdout}）。
+        llm的3有固定意思，別的失敗不要用3：用了，那一輪就被擱著，只有ctl retry救得回。
+        擱著的輪不跟之後的話併成一輪（不照v0.1.3「下次有人說話時一起送」），之後的話自己開新的一輪；只有ctl retry（第3條）才重跑它。可以同時擱著好幾輪。
+        ask（沒加-k）：馬上以返回碼3結束，stdout用英文寫原因（照原樣，是llm的stdout），說明這句擱著、不會跟下一句併、之後可以 listen <id>，最後一行爲這句的id（同v0.1.3的沒問成，只是不併）。加-k照樣等到被答到或-t逾時。
+        chat：印一行 (parked: <原因>)，接著讀下一句；下一句自己開新的一輪，不跟擱著的併。chat結束時最後一句停在擱著的輪，算v0.1.0第4條、v0.1.12第2條說的「停在沒問成的那輪」，返回碼3。
+        v0.1.0第5條「返回碼3只用在」的清單，從這版起加上這兩處（llm回3時的ask、chat）。
+        parked是內建事件名，加進v0.1.5的現有事件；v0.1.6的emit不能發它（同cancelled、started）。
+    3.X agent ctl retry [<id>]：重跑停著的輪。停著的包括擱著的（第2條），與v0.1.3沒問成的、被before_llm擋下的。
+        給id：只重跑含那一句的那一輪。不給：全部，照停下的先後。
+        它正在跑別的輪時，排在那一輪後面、還沒收進來的話前面；重跑的那一輪不收新的話（新的話等下一輪）。
+        返回碼0表示排上了，不等做完；答案照舊用 listen <id> 拿。沒有停著的輪，或那個id不在停著的輪裡（沒有這個id、還在排隊、正在跑、已經答完）：返回碼非0，stdout用英文說明。
+    4.擱著的輪算停著：v0.1.8的 ctl cancel（不給id全丟）、ctl cancel <id> 都管得到，照樣發cancelled。
+    5.一輪答完時，history裡那一輪最後的assistant那則多帶 "ids": [這一輪答的話的id, ...]（好幾輪擱著、亂序答完時對得上）；llm用不到就不理。
+    6.停了再起（補v0.1.9）：停著的輪跟話的id一起存進本體；再起之後，擱著的照樣擱著（不照v0.1.9併進下一輪），listen <id> 照樣接得上。沒問成、被擋的照v0.1.9。
+aos agent規範v0.1.16・執行中的本體（依呼叫格式v0.0.11；發話者 --from）：
+    1.say、ask、chat可加 --from <根基>：自己報這句話是誰說的，不驗。只收絕對路徑（照kernel v0.1.0那條認）。chat的 --from 套在它讀的每一句。
+        say、ask的回答照舊順著這次呼叫（與之後的 listen <id>）回去，不靠from。from是讓看的人、要另外回覆（例如寄信）的人知道是誰說的。
+    2.沒寫 --from 時由發起端補：發起端（發出這次 X agent say／ask／chat 呼叫的那支程式）自己的env有 AOS_AGENT_SELF、argv沒有 --from 時，補上 --from $AOS_AGENT_SELF。
+        這是發起端的事：env過不了.sock（呼叫格式第7條，誰執行用誰的env），收話的agent看不到發起端的env。
+        所以agent的工具（v0.1.4：env有AOS_AGENT_SELF）對別隻說話時，自動帶上它那隻agent。hook、llm、人的殼沒有AOS_AGENT_SELF，不會自動帶；hook要帶，就從事件JSON的 "agent"（v0.1.5）拿、自己寫 --from。
+        出廠用來發呼叫的程式照這條補；自己接.sock、沒照這條補的，收話的一方就當沒有from，不算錯。
+    3.from記在：history那一則的 "from"（history ls -j、呼叫llm時history裡的那一則也帶）；received與before_received事件JSON的 "from"；v0.1.15呼叫llm時 "round" 那一項的 "from"。沒有from就沒有這一欄；llm用不到就不理。
+        history ls 在角色後面多印from。
+```
+
+kernel 規範、proc 規範、呼叫格式、原始碼都**不用改**：U 是 `exec` 起的普通 agent，B 是普通 proc。
+
+## 範例：沒寫來源就請對方改寄信（不進規範、不進原型）
+
+第 152 段想要「如果對方有寫from，那就很好，如果沒寫，那就提醒對方請用寄信的」；第 153 段「我想不到不使用hook實作please send a mail instead的方法」。做得到的只有 before_received 的 `-b` hook：say 在收下那一刻就回，還沒問到腦，B 插不上手。要的人自己掛在那副身體（或任何 agent）上：
+
+```sh
+#!/bin/sh
+# need-from: before_received -b hook; refuse a message that does not say who sent it (agent v0.1.16 "from")
+if jq -e 'has("from")' >/dev/null; then exit 0; fi
+echo "please send a mail instead"
+exit 1
+```
+
+```
+U agent hook before_received add -b $(realpath need-from)
+```
+
+擋下時，對方的 say／ask 拿到非 0 的返回碼，stdout 是 `please send a mail instead`（v0.1.5）。返回碼 0 時 stdout 不看（v0.1.14 第 2 條末），所以放行時印什麼都沒關係。
+
+## 還沒問的（寫條文時碰到，沒擅自定）
+
+- **停著的 agent 換 llm**：停著的沒有行程、`.sock` 已拿掉，`X agent llm set` 叫不動；llm 存在本體裡（原型 `PROC/agent/save.json` 的 `"llm"`），怎麼存是實作（v0.1.9）。所以專區 v0.1.0 寫「停著的穿不上」。要能換有兩種做法，後果差很多，見 [05 第六節](05-第148到154段定案.md#六還沒問的)。
+- **發起端怎麼認出這是 agent 的 say**：v0.1.16 只寫「發起端補」；通用的發呼叫程式本來不懂領域，`X agent say` 與 `X/agent say` 兩種切法都要認。
+
+（以下是答題前的原文：）
 
 ## 結論
 
@@ -14,103 +149,6 @@
 3. **推薦「擱著」**：U 問 B 時，B 不卡著等你，一秒內回「還沒有答案」（返回碼 3），問的人馬上知道「收下了、別重送」；你答了，B 再叫 U 重跑那一輪。你看得到全部的題、先答哪題都行，你不在時問的人還會直接看到你的公告。代價是 agent 規範要補一小版（llm 返回碼 3、`ctl retry`），`retry` 是你第 15 段說「初期先簡單」延後的那項。
 4. **授權只認 B 的留底**：U 的 history 誰都能改、U 的腦誰都能換，所以不能拿來當證據。`B user verify` 對留底，等級跟 proto8 一樣（同一個 Linux 帳號，擋不住會自己去答、去改檔的 agent，條文照寫）。
 5. 還有一個洞專區解不了：**晚到的答案沒人通知問的人**（say／ask 沒有回信）。v0.1.0 請問的人自己 `listen`，真正的解法等 `mail` 條文。
-
-## 條文擬稿（全部【擬】）
-
-人＝你；U＝你穿的身體（一隻普通 agent）；B＝人腦 proc；題＝B 排給你的一件待答的事。〔〕是依的現有條文；名字與預設多半是 AI 取的，列在 [04 第六節](04-細化.md#六拍板題定稿7-題只是推薦使用者回家想)。
-
-```
-aos 使用者專區規範v0.1.0【擬】（依呼叫格式v0.0.10，領域爲user；依agent規範・執行中的本體到v0.1.13【擬】）：
-    人不另做一種東西：人穿一副普通的agent（身體U），U的llm指到人腦B。別的agent照agent規範叫U，不必知道裡面是人。
-    B是一個aos proc（proc規範：ctl stop、state、log），不是agent。人專用的都在B的user領域，資料放 B/user/ 底下。〔呼叫格式第9條；proc v0.1.0、v0.1.1〕
-    切法：B user <子指令>、B/user <子指令> 都叫得到。〔呼叫格式第4條〕
-    B的位置由env的 AOS_USER 指出（絕對路徑），跟AOS_HOME一樣設在使用者的殼設定裡。
-    1.身體：
-        U是照agent規範起的一隻（kernel exec <S>），不多加任何東西。〔agent・原始碼v0.1.0〕
-        body add <U>：穿上。B記下U現在的llm，再對U叫 U agent llm set <B> user brain --body <U>。〔agent v0.1.3〕
-            <U>只收絕對路徑（照kernel v0.1.0那條認）；U不是agent（U agent status 叫不動），或U的status第一行不是idle，返回碼非0，stdout用英文說明。
-        body rm <U>：脫下。把U的llm換回穿上時記下的那個。還沒答的題標成gone。
-        body ls：一行一副（U TAB ok|lost TAB 還有幾題在等）。lost＝U叫不動，或 U agent llm 印的已經不是B（被換掉了）。
-        一個B可以穿好幾副。
-    2.brain --body <U>：給U當llm叫的，人不直接叫。stdin、stdout照agent v0.1.3的「呼叫llm」。〔agent v0.1.3、v0.1.12〕
-        B不扣著，一秒內回完：
-            這一輪已經有答案：stdout {"text": 答案}，返回碼0。
-            還沒有：替這一輪開一題（開過了就還是那一題），返回碼3（agent v0.1.12：還沒有答案，這一輪擱著），stdout用英文說明，例如
-                no answer yet: queued as q7 (3 waiting).
-        這一輪是哪幾句，看stdin的 "round"（agent v0.1.12）：round裡包含已開的題的那幾句，就把那題擴大成這一輪；不然開新題。一輪好幾句是一題，共用一個回答。〔agent v0.1.0第3條〕
-        stdin沒有 "round"（舊的agent）：把最後一則assistant之後的那幾則user當一題。
-        --body 沒給，或那副身體沒穿上：返回碼非0（不是3），stdout用英文說明。
-    3.題：
-        題號是 q<N>，B自己編，不重複；B停了再起，接著編。
-        狀態：new（沒看過）、seen（看過）、answered（答了，還沒送到U）、done（送到了）、dropped（不答）、gone（那一輪不見了：被cancel、身體脫了）。
-        ls：列還沒了結的（new、seen、answered），一行一題（題號 TAB 狀態 TAB 身體 TAB 誰問的 TAB 第一句的開頭）。-a 全部；-j 輸出JSON。沒有題也是返回碼0。
-        show <題號>：印整題（身體、每一句的id、誰問的、全文、開題時間），new改成seen。-c K 多印U的history最後K則。〔agent v0.1.2〕
-        answer [--via <名字>] <題號>：回答。答案走stdin，也可以直接寫在argv後面。〔同agent v0.1.0的say〕
-            B先對U叫 U agent ctl retry <這題的話的id>，再記進留底（第6條）；U重問brain時，B回這個答案。〔agent v0.1.12〕
-            返回碼0：答案送到U了。
-            返回碼3：答案記下了，還沒送到（U停了或叫不動），不要重答；之後有人叫 ls 或 back 時，B再試。〔agent v0.1.0第5條的3〕
-            那一輪已經被丟了（retry說不是停著的）：題標gone，返回碼1，不記留底，stdout用英文說明。
-            已經答過、不答了、沒有這一題：返回碼非0（不是3）。答了就不能改。
-            --via 是哪個前端（cli、web…），自報，預設cli。替人代打的（例如agent照人在對話裡說的去答）必須寫 relay。
-        drop <題號>：不答。B對U叫 U agent ctl cancel <id>；問的人listen會拿到cancelled。〔agent v0.1.8、v0.1.12〕
-            要讓對方知道爲什麼不答，就用answer回一句話。
-    4.在不在：
-        away [-u|--until <時間>] [公告]：標成不在。公告走stdin，或直接寫在argv後面。<時間>是 2026-12-08T09:00 這種寫法，本地時間；過了就自動算回來。
-            不在時題照收，只是brain回的說明前面多一行，例如
-                away until 2026-12-08T09:00: 回家了
-            問的人因此馬上拿到返回碼3與這句話。〔agent v0.1.3：ask不乾等，原因照原樣〕
-        back：回來了。順便把answered的題再送一次。
-        door：第一行 here 或 away，第二行起是到什麼時候與公告。B/user/door 是可讀檔，直接讀也一樣。〔呼叫格式第4條〕
-    5.人主動說話：
-        say [--body <U>] <對象> [話]、ask [--body <U>] [-t S] [-k] <對象> [話]：B替人對 <對象> 叫 agent say／ask，帶 --from <U>，並記進留底。〔agent v0.1.0、v0.1.13〕
-            <對象>只收絕對路徑。stdout與返回碼就是對方回的（B把對方的收尾換成自己的）。〔呼叫格式第6條〕
-            只穿一副時 --body 可以不給。
-        人直接叫 <對象> agent say 也可以，只是沒有from、沒有留底。
-    6.留底與verify：
-        留底：只有經answer、say、ask進到B的話才記。一筆記：時間、哪一種（answer／say／ask）、via、身體、話的id、當時問的各句全文、人的話全文。放 B/user/record。
-            留底不是log：B的log（proc v0.1.1的 B/log）只給人看，B不靠它。brain回出去的答案、U的history，都不是留底。
-        verify [--body <U>] [--id <話的id>]：要驗的那段話走stdin，B找留底裡全文相同的一筆；給了--id就只比id與身體，全文只拿來印。
-            找到，而且via不是relay：返回碼0，stdout印那一筆（時間、via、身體、話的id、當時問的全文），最後一行固定是
-                level 1: same Linux account; an agent with a shell could fake this record.
-            找到但via是relay：返回碼1，stdout照印那一筆，並說明這是代打的。
-            找不到：返回碼1，stdout用英文說明。
-        要拿人的話當授權的，自己做三件事：
-            直接問 $AOS_USER 的B，不從 U agent llm 問出B在哪（llm誰都能換）。〔agent v0.1.3〕
-            對stdout印的「當時問的全文」是不是自己問的那一句（防舊答案套新問題）；有id就帶 --id。
-            不看U的history（誰都能改）。〔agent v0.1.2〕
-        擋得住：轉述（「他跟我說可以」）；改U的history；換掉U的llm之後的回答；老實標了relay的代打。
-        擋不住：自己去叫 B user answer 的agent；會開shell改 B/user/ 底下檔案的agent。全部的agent跟人同一個Linux帳號。
-    7.前端：
-        終端、網頁、有畫面的agent（eca）都只叫B的user領域；答案只有一種，留底只有一份。
-        watch（可選）：有新題就印一行（同ls的一行），一直到連線斷掉。
-        $AOS_HOME/bin/aos-user：人打的指令，aos-user <子指令> 就是對 $AOS_USER 叫 user <子指令>。〔安裝佈局v0.1.0〕
-    8.B自己：
-        state：running、stopping。log：記每一題的開、答、送、丟與每次body的變動。〔proc v0.1.0、v0.1.1〕
-        B停了：U問brain會沒問成（連不上或沒收尾），那一輪照agent v0.1.3停下，話留著。B再起時從 B/user/ 讀回題與留底，並對穿著的每副身體叫一次 U agent ctl retry。
-    9.決策單（預留）：一句話的內容是決策單格式的JSON時，前端畫成選項表（選項、推薦、白話說明、不回的預設）；格式另出一份，這版不定。
-    10.提醒（不是禁令）：別對人的身體設goal（每輪做完都催一次，每次催就是一題）。答案晚到時沒人通知問的人，問的人要自己 listen <id>；以後由mail補。
-    成敗：看返回碼；失敗時stdout用英文說明原因，幾行都可以。user領域的指令一律不往stderr印東西。〔同kernel v0.1.0、agent v0.1.1〕
-    返回碼3只用在brain（還沒有答案）與answer（記下了、還沒送到）。
-
-aos agent規範v0.1.12・執行中的本體【擬】（擱著與重跑）：
-    1.呼叫llm的stdin多一欄 "round": [{"id": "m42", "text": "…"}, …]，是這一輪要答的那幾句（有v0.1.13的from就帶上）；llm用不到就不理。
-    2.llm的返回碼3：收下了，還沒有答案。這一輪擱著：回到idle，那幾句留在history，listen照樣等；不發llm_failed，發內建事件 parked（事件JSON帶 "agent"、"ids"、"reason"）。
-        llm的3有固定意思；別的失敗不要用3。
-        擱著的輪不跟之後的話併成一輪，之後的話自己開新的一輪；只有 ctl retry 才重跑它。可以同時擱著好幾輪。
-        ask（沒加-k）馬上以返回碼3結束，原因照原樣（同v0.1.3的沒問成）；chat印一行 (parked: <原因>)，接著讀下一句，最後一句停在擱著的輪時返回碼3。
-        v0.1.0第5條「返回碼3只用在」的清單加上這兩處。parked加進v0.1.5的內建事件，v0.1.6的emit不能發。
-    3.X agent ctl retry [<id>]：重跑停著的輪（沒問成的、被擋的、擱著的都算）。給id只重跑含那一句的那一輪；不給就全部，照停下的先後。
-        正在跑別的輪時，排在它後面、新的話前面。重跑時不收新的話。返回碼0表示排上了，不等做完。沒有停著的，或那個id不是停著的：返回碼非0，stdout用英文說明。
-    4.擱著的輪算停著：v0.1.8的 ctl cancel、ctl cancel <id> 都管得到。
-    5.答完的那則assistant多帶 "ids"：答的是哪幾句（好幾輪亂序答完時對得上）；llm用不到就不理。
-    6.停了再起（補v0.1.9）：停著、擱著的輪跟話的id一起存；再起之後照樣停著、擱著，listen <id> 接得上。
-aos agent規範v0.1.13・執行中的本體【擬】（發話者）：
-    say、ask、chat可加 --from <根基>：自己報是誰說的，不驗。只收絕對路徑（照kernel v0.1.0那條認）。
-        記在history那一則的 "from"、received與before_received事件JSON的 "from"、呼叫llm時 "round" 那一項的 "from"。沒給就沒有這一欄。
-        history ls 在角色後面多印from。
-```
-
-kernel 規範與呼叫格式**不用改**：U 是 `exec` 起的普通 agent，B 是普通 proc。
 
 ## 方案比較
 
@@ -138,7 +176,7 @@ kernel 規範與呼叫格式**不用改**：U 是 `exec` 起的普通 agent，B 
 
 ## 拍板題（7 題，只是推薦）
 
-細節與後果在 [04 第六節](04-細化.md#六拍板題定稿7-題只是推薦使用者回家想)。
+細節與後果在 [04 第六節](04-細化.md#六拍板題定稿7-題只是推薦使用者回家想)。這是答題前的原題；怎麼答的看上面的表與 05。
 
 1. **你用哪一種樣子混進 agent 群**：甲【推薦】換腦／乙 自己做殼／丙 只做信箱。理由：「喬裝打扮」就是穿一副 agent 的身體；選甲，丙在 mail 出來那天自動有。
 2. **agent 問了你、你還沒答，那一輪怎麼辦**（第 1 題選甲才要答）：甲【推薦】擱著（問的人馬上拿 3，你答了才重跑；要補 agent v0.1.12，`retry` 是重提第 15 段延後的那項）／乙 扣著（只補「llm 逾時能關」，但一次只看得到一題、別人的題會消失）／丙 先不改 agent（全滾成一題，只當原型第一步）。
@@ -171,3 +209,4 @@ kernel 規範與呼叫格式**不用改**：U 是 `exec` 起的普通 agent，B 
 | [02-匯總](02-匯總.md) | 事實表、要決定的 10 件事、約束、方案空間 | opus（帶隊） |
 | [03-fable方案](03-fable方案.md) | 修正匯總（扣著的洞、併輪、round 欄）、各方案評估、條文初稿、要改的現有條文、替代方案、拍板題初稿 | fable |
 | [04-細化](04-細化.md) | 核對 03 的 12 處引用、8 個跟現有條文的接縫、8 個邊緣、條文修改清單、拍板題定稿 | opus |
+| [05-第148到154段定案](05-第148到154段定案.md) | 第 148～154 段怎麼答、跟推薦哪裡不同、擬稿拿掉與改了什麼、AI 取的與讀法、原型要改的 | opus（main 交辦） |
