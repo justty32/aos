@@ -1309,3 +1309,6 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 16:2x A4 盟約回來（6 題全推甲；第 4 題 pause 要他親自定：第 59 段「各管各的」是位置分開還是效果也分開），交件；補派 B6 eca。index 補 A4、A5 連結。
 - 16:2x B4 用量與 compact 回來（7 題全推甲；X agent tokens、llm 事件、compact 糖指令、compact auto N），交件；補派 B7 安裝（最後一條）。
 - 16:2x B3 mail 回來（6 題；第 1 題推丙：一律叫 put、停著時落到 .exec；第 5 題跟 11-10「默認讀完就沒」反向），交件。
+- 16:2x 第 131 段（已寫進原話區）：要互動式網頁蒐集他的回答，放 drafts-1207 → 派子 agent 做 answers.html＋questions.js（資料分開，之後四條回來我補題）。
+- 第 132 段（已寫進原話區）「要留我可以備註的地方」→ 每題已有備註；回答頁回來後我確認，並補每份草擬一格、整頁一格的總備註，都進匯出。
+- 16:2x 第 133 段（待補原話區）原話：「好，你整理一下，我要compact」（前有 /context）→ HANDOFF 換第六次 compact 交接、交件。
