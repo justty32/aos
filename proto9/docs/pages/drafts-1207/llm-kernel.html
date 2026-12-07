@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<!-- 12-07 規範草擬第二條：llm kernel 規範（擬）——結論、圖、擬稿、方案比較、7 題拍板；自包含、不連外網。來源：proto8/thinking/2026-12/07/llm-kernel調查-1207/ -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>llm kernel 規範（擬）・12-07</title>
+<style>
+:root{color-scheme:light dark;
+  --bg:#f3f7fb;--card:#ffffff;--card2:#e9f2fa;--ink:#0a2540;--muted:#46607c;
+  --sky:#17689f;--skysoft:#d8ecfa;--pink:#c92a5a;--pinksoft:#fbe3ea;--green:#1d7a46;--greensoft:#dcf2e4;--line:#c6d8ea;--gray:#8a9bb0;}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#0a2540;--card:#0e2f52;--card2:#123a63;--ink:#ffffff;--muted:#a9c6e0;
+    --sky:#8fd3ff;--skysoft:#1b4c7a;--pink:#ff7aa0;--pinksoft:#4a1c33;--green:#7ee2a8;--greensoft:#173f30;--line:#24507d;--gray:#6f86a3;}
+}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.7 "Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
+main{max-width:800px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:28px;line-height:1.3;margin:8px 0 8px}
+h2{font-size:22px;line-height:1.35;margin:40px 0 10px}
+h3{font-size:19px;line-height:1.45;margin:0 0 10px}
+p{margin:0 0 12px}
+ul,ol{padding-left:22px;margin:4px 0 12px}
+li{margin:4px 0}
+a{color:var(--sky)}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;background:var(--card2);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;line-height:1.6;background:var(--card2);border-radius:8px;padding:10px 12px;margin:6px 0 12px;overflow-x:auto;white-space:pre}
+.sub{color:var(--muted);margin-bottom:4px}
+.lead{font-size:17px;color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:18px 0}
+.concl{border-left:6px solid var(--sky)}
+.concl ol li{margin:8px 0}
+.tag{display:inline-block;font-size:12.5px;line-height:1.4;padding:1px 8px;border-radius:999px;margin-left:6px;vertical-align:1px;border:1px solid var(--sky);color:var(--sky);font-weight:600}
+.tag.draft{border-style:dashed;border-color:var(--muted);color:var(--muted)}
+.tag.ai{border-color:var(--pink);color:var(--pink)}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:8px 0 12px}
+th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600}
+tr.rec td{background:var(--skysoft)}
+.card td:first-child{white-space:nowrap}
+tr.rec td:first-child{box-shadow:inset 4px 0 0 var(--sky);font-weight:700}
+.tbl{overflow-x:auto}
+.why{border-left:3px solid var(--sky);padding:6px 12px;background:var(--card2);border-radius:0 8px 8px 0;font-size:15px;margin:6px 0 4px}
+.qid{display:inline-block;font-weight:700;color:var(--sky);margin-right:6px}
+figure{margin:14px 0 18px}
+figure svg{width:100%;height:auto;display:block}
+pre.wrap{white-space:pre-wrap;overflow-wrap:anywhere}
+figcaption{color:var(--muted);font-size:14px;margin-top:4px}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:12px 0}
+details>summary{cursor:pointer;font-weight:700;color:var(--sky);min-height:28px}
+details[open]>summary{margin-bottom:8px}
+.src{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.yes{color:var(--green);font-weight:700}
+.no{color:var(--pink);font-weight:700}
+footer{color:var(--muted);font-size:14px;margin-top:32px}
+/* svg */
+svg text{font-family:"Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif;fill:var(--ink)}
+svg .t-muted{fill:var(--muted)}
+svg .t-sky{fill:var(--sky)}
+svg .t-pink{fill:var(--pink)}
+svg .t-green{fill:var(--green)}
+svg .mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+svg .box{fill:var(--card);stroke:var(--line);stroke-width:1.5}
+svg .box2{fill:var(--card2);stroke:var(--line);stroke-width:1.5}
+svg .gate{fill:var(--skysoft);stroke:var(--sky);stroke-width:2}
+svg .gate-new{fill:var(--skysoft);stroke:var(--sky);stroke-width:2.5;stroke-dasharray:7 4}
+svg .seen{fill:var(--greensoft);stroke:var(--green);stroke-width:1.8}
+svg .unseen{fill:var(--pinksoft);stroke:var(--pink);stroke-width:1.5;stroke-dasharray:5 4}
+svg .frame{fill:none;stroke:var(--sky);stroke-width:1.8}
+svg .frame-green{fill:none;stroke:var(--green);stroke-width:1.8;stroke-dasharray:8 5}
+svg .ln{stroke:var(--ink);stroke-width:1.6;fill:none}
+svg .ln-sky{stroke:var(--sky);stroke-width:2;fill:none}
+svg .ln-pink{stroke:var(--pink);stroke-width:1.6;fill:none;stroke-dasharray:5 4}
+svg .ln-green{stroke:var(--green);stroke-width:1.8;fill:none}
+svg .ln-muted{stroke:var(--gray);stroke-width:1.4;fill:none;stroke-dasharray:4 4}
+svg .ah{fill:var(--ink)}
+svg .ah-sky{fill:var(--sky)}
+svg .ah-pink{fill:var(--pink)}
+svg .ah-green{fill:var(--green)}
+</style>
+</head>
+<body>
+<main>
+<p class="sub">aos・proto9 規範草擬・2026-12-07・第二條（共六條）</p>
+<h1>llm kernel 規範<span class="tag draft">擬</span></h1>
+<p class="lead">你在第 40 段說「以後可能有llm kernel的實作規範，到時候就會有甲了」（甲＝金鑰只放在 llm 那邊）。這頁照正規流程擬出來：先給結論和圖，再給條文擬稿，最後 7 題請你拍板。全部是推薦，沒有一條已定；規範檔與原型都沒動，也沒有跑任何模型。</p>
+
+<section class="card concl">
+<h2 style="margin-top:0">結論</h2>
+<ol>
+<li><b>它是什麼</b>：一隻 proc（下面叫它 L），給好幾隻 agent 共用模型。agent 照現在的規矩把它當一個 llm 接上：<code>X agent llm set /abs/L llm call --model gpt-fast</code>。agent 一個字都不用改。</li>
+<li><b>它只做四件事</b>：藏金鑰、排隊、記用量、管額度。要接哪一家模型，交給它名單背後的另一個 llm（原型的 <code>llm/litellm</code> 小殼原樣能用）。</li>
+<li><b>它不是 kernel 領域的 kernel</b>：沒有 exec、kill、ls。名字照你的叫法留著，條文第一句就寫明。</li>
+<li><b>「誰在叫」只能自己報</b>（<code>--from alice</code>）：<code>.sock</code> 看不出是誰，同一個 Linux 帳號也分不出來。所以排隊、記帳、每人額度都只擋失手，真的擋得住的只有總量。金鑰也一樣：照規矩叫就碰不到，存心去讀檔的擋不住。</li>
+<li><b>跟別的線對過後，改了兩件大事</b>：返回碼 3 留給使用者專區的「擱著」，額度用完改用 <b>4</b>；問模型改成 <code>L llm call</code>，跟人腦 B 的 <code>B user brain</code> 同一個形狀（第 2 題）。</li>
+<li><b>改動量</b>：llm kernel 規範五小版約 50 行；agent 配一小版 2 行（回覆可以多帶 <code>usage</code>）。原型約新寫 235 行，agent.py 不動。</li>
+</ol>
+<p style="margin:0"><b>拍板題 7 題</b>：<a href="#q1">它是什麼</a>（甲：一隻 proc）、<a href="#q2">問模型怎麼叫</a>（甲：<code>llm call</code>）、<a href="#q3">做到哪一版</a>（甲：五版）、<a href="#q4">排隊分先後</a>（甲：不分）、<a href="#q5">誰在叫</a>（甲：自報）、<a href="#q6">額度</a>（甲：token、每日、擋）、<a href="#q7">返回碼</a>（甲：分）。</p>
+</section>
+
+<h2>圖一：誰在哪、金鑰在哪</h2>
+<figure>
+<svg viewBox="0 0 740 330" role="img" aria-label="三隻 agent 都把 llm 設成 L 的 llm call；L 裡面依序是隊伍、額度、名單，旁邊記流水帳；名單指到 litellm 小殼，再到本機 LiteLLM proxy；金鑰只在右邊">
+  <defs>
+    <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+    <marker id="a1g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-green"/></marker>
+  </defs>
+  <rect x="10" y="40" width="140" height="52" rx="10" class="box2"/>
+  <text x="80" y="62" text-anchor="middle" font-size="13.5" class="mono">agent alice</text>
+  <text x="80" y="81" text-anchor="middle" font-size="11.5" class="mono t-muted">--from alice</text>
+  <rect x="10" y="110" width="140" height="52" rx="10" class="box2"/>
+  <text x="80" y="132" text-anchor="middle" font-size="13.5" class="mono">agent bob</text>
+  <text x="80" y="151" text-anchor="middle" font-size="11.5" class="mono t-muted">--from bob</text>
+  <rect x="10" y="180" width="140" height="52" rx="10" class="box2"/>
+  <text x="80" y="202" text-anchor="middle" font-size="13.5" class="mono">S agent ask</text>
+  <text x="80" y="221" text-anchor="middle" font-size="11.5" class="t-muted">一次性的也行</text>
+  <text x="80" y="262" text-anchor="middle" font-size="12" class="t-muted">agent、工具、hook</text>
+  <text x="80" y="280" text-anchor="middle" font-size="12" class="t-pink" font-weight="700">碰不到金鑰</text>
+
+  <rect x="195" y="14" width="305" height="306" rx="14" class="frame"/>
+  <text x="347" y="36" text-anchor="middle" font-size="14" font-weight="700" class="t-sky">L（llm kernel，一隻 proc）</text>
+  <rect x="215" y="50" width="265" height="54" rx="10" class="gate"/>
+  <text x="347" y="73" text-anchor="middle" font-size="13.5" font-weight="700">隊伍：先來先送</text>
+  <text x="347" y="93" text-anchor="middle" font-size="12" class="mono t-muted">running 2/2  waiting 1</text>
+  <rect x="215" y="120" width="265" height="54" rx="10" class="gate"/>
+  <text x="347" y="143" text-anchor="middle" font-size="13.5" font-weight="700">額度：今天用了多少</text>
+  <text x="347" y="163" text-anchor="middle" font-size="12" class="t-muted">到頂回 4（total 擋得住，每人只擋失手）</text>
+  <rect x="215" y="190" width="265" height="54" rx="10" class="box"/>
+  <text x="347" y="213" text-anchor="middle" font-size="13.5" font-weight="700">名單：名字 → 後面的 llm</text>
+  <text x="347" y="233" text-anchor="middle" font-size="12" class="mono t-muted">gpt-fast → litellm --model …</text>
+  <rect x="215" y="260" width="265" height="46" rx="10" class="box2"/>
+  <text x="347" y="281" text-anchor="middle" font-size="12.5">流水帳 <tspan class="mono">L/llm/ledger/</tspan></text>
+  <text x="347" y="298" text-anchor="middle" font-size="11.5" class="t-muted">一次一行：誰、哪個模型、in、out</text>
+
+  <path d="M150,66 L213,72" class="ln" marker-end="url(#a1)"/>
+  <path d="M150,136 L213,80" class="ln" marker-end="url(#a1)"/>
+  <path d="M150,206 L213,88" class="ln" marker-end="url(#a1)"/>
+  <text x="14" y="28" font-size="11" class="t-muted">都 llm set 成 <tspan class="mono">L llm call</tspan></text>
+  <path d="M347,104 L347,118" class="ln" marker-end="url(#a1)"/>
+  <path d="M347,174 L347,188" class="ln" marker-end="url(#a1)"/>
+
+  <rect x="535" y="70" width="198" height="236" rx="14" class="frame-green"/>
+  <text x="634" y="92" text-anchor="middle" font-size="13" font-weight="700" class="t-green">金鑰只在這邊</text>
+  <rect x="550" y="110" width="168" height="54" rx="10" class="box"/>
+  <text x="634" y="133" text-anchor="middle" font-size="13" class="mono">llm/litellm</text>
+  <text x="634" y="152" text-anchor="middle" font-size="11.5" class="t-muted">小殼：轉成 HTTP</text>
+  <rect x="550" y="200" width="168" height="62" rx="10" class="seen"/>
+  <text x="634" y="224" text-anchor="middle" font-size="13">本機 LiteLLM proxy</text>
+  <text x="634" y="245" text-anchor="middle" font-size="11.5" class="t-green" font-weight="700">這台的真金鑰在這</text>
+  <text x="634" y="290" text-anchor="middle" font-size="11.5" class="t-muted">只用 gpt／chatgpt 系</text>
+  <path d="M480,217 L548,140" class="ln-green" marker-end="url(#a1g)"/>
+  <path d="M634,164 L634,198" class="ln-green" marker-end="url(#a1g)"/>
+</svg>
+<figcaption>agent 只看到一個 llm。名單把「名字」對到「後面那個 llm 加上固定的參數」，呼叫的人只能選名字、給 <code>--effort</code>、報 <code>--from</code>，溫度、網址、上游真名都由名單定。這台機器的 proxy 本來就不要客戶端帶金鑰，所以 L 手上一把都沒有；條文管的是哪天 L 直接打雲端。</figcaption>
+</figure>
+
+<h2>圖二：一次 llm call 走過哪幾關、回什麼</h2>
+<figure>
+<svg viewBox="0 0 740 330" role="img" aria-label="llm call 依序經過叫法檢查、進隊伍時的額度、排隊、輪到時再看額度、送給後面；叫法不對回 2，額度到頂回 4，斷線就從隊伍拿掉，後面回 0 或 3 原樣轉回，其他非 0 轉成 1">
+  <defs>
+    <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+    <marker id="a2p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-pink"/></marker>
+    <marker id="a2g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-green"/></marker>
+  </defs>
+  <rect x="10" y="40" width="105" height="60" rx="10" class="box2"/>
+  <text x="62" y="66" text-anchor="middle" font-size="13.5" class="mono">llm call</text>
+  <text x="62" y="86" text-anchor="middle" font-size="11.5" class="t-muted">stdin 一份 JSON</text>
+  <rect x="133" y="40" width="105" height="60" rx="10" class="box"/>
+  <text x="185" y="66" text-anchor="middle" font-size="13.5">叫法對嗎</text>
+  <text x="185" y="86" text-anchor="middle" font-size="11.5" class="t-muted">名字在名單裡？</text>
+  <rect x="256" y="40" width="105" height="60" rx="10" class="gate"/>
+  <text x="308" y="66" text-anchor="middle" font-size="13.5">額度</text>
+  <text x="308" y="86" text-anchor="middle" font-size="11.5" class="t-muted">進隊伍時看</text>
+  <rect x="379" y="40" width="105" height="60" rx="10" class="box"/>
+  <text x="431" y="66" text-anchor="middle" font-size="13.5">排隊</text>
+  <text x="431" y="86" text-anchor="middle" font-size="11.5" class="t-muted">先來先送</text>
+  <rect x="502" y="40" width="105" height="60" rx="10" class="gate"/>
+  <text x="554" y="66" text-anchor="middle" font-size="13.5">輪到了</text>
+  <text x="554" y="86" text-anchor="middle" font-size="11.5" class="t-muted">額度再看一次</text>
+  <rect x="625" y="40" width="105" height="60" rx="10" class="box"/>
+  <text x="677" y="66" text-anchor="middle" font-size="13.5">送給後面</text>
+  <text x="677" y="86" text-anchor="middle" font-size="11.5" class="t-muted">名單指的 llm</text>
+  <path d="M115,70 L131,70" class="ln" marker-end="url(#a2)"/>
+  <path d="M238,70 L254,70" class="ln" marker-end="url(#a2)"/>
+  <path d="M361,70 L377,70" class="ln" marker-end="url(#a2)"/>
+  <path d="M484,70 L500,70" class="ln" marker-end="url(#a2)"/>
+  <path d="M607,70 L623,70" class="ln" marker-end="url(#a2)"/>
+
+  <path d="M185,100 L185,168" class="ln-pink" marker-end="url(#a2p)"/>
+  <path d="M308,100 L308,168" class="ln-pink" marker-end="url(#a2p)"/>
+  <path d="M431,100 L431,168" class="ln-pink" marker-end="url(#a2p)"/>
+  <path d="M554,100 L554,168" class="ln-pink" marker-end="url(#a2p)"/>
+  <path d="M677,100 L677,168" class="ln-green" marker-end="url(#a2g)"/>
+  <text x="191" y="135" font-size="11.5" class="t-pink">不對</text>
+  <text x="314" y="135" font-size="11.5" class="t-pink">到頂</text>
+  <text x="437" y="135" font-size="11.5" class="t-pink">斷線</text>
+  <text x="560" y="135" font-size="11.5" class="t-pink">到頂</text>
+  <text x="683" y="135" font-size="11.5" class="t-green">回了</text>
+
+  <rect x="133" y="170" width="105" height="54" rx="10" class="unseen"/>
+  <text x="185" y="193" text-anchor="middle" font-size="14" font-weight="700">返回碼 2</text>
+  <text x="185" y="213" text-anchor="middle" font-size="11.5" class="t-muted">改了才會好</text>
+  <rect x="256" y="170" width="105" height="54" rx="10" class="unseen"/>
+  <text x="308" y="193" text-anchor="middle" font-size="14" font-weight="700">返回碼 4</text>
+  <text x="308" y="213" text-anchor="middle" font-size="11.5" class="t-muted">明天才會好</text>
+  <rect x="379" y="170" width="105" height="54" rx="10" class="unseen"/>
+  <text x="431" y="193" text-anchor="middle" font-size="13.5" font-weight="700">拿掉</text>
+  <text x="431" y="213" text-anchor="middle" font-size="11.5" class="t-muted">沒人可回</text>
+  <rect x="502" y="170" width="105" height="54" rx="10" class="unseen"/>
+  <text x="554" y="193" text-anchor="middle" font-size="14" font-weight="700">返回碼 4</text>
+  <text x="554" y="213" text-anchor="middle" font-size="11.5" class="t-muted">排的時候到頂了</text>
+  <rect x="625" y="170" width="105" height="54" rx="10" class="seen"/>
+  <text x="677" y="193" text-anchor="middle" font-size="13" font-weight="700">0、3 原樣</text>
+  <text x="677" y="213" text-anchor="middle" font-size="11.5" class="t-muted">帶 usage</text>
+  <rect x="625" y="236" width="105" height="54" rx="10" class="unseen"/>
+  <text x="677" y="259" text-anchor="middle" font-size="13" font-weight="700">其他 → 1</text>
+  <text x="677" y="279" text-anchor="middle" font-size="11.5" class="t-muted">晚點再試</text>
+
+  <text x="10" y="262" font-size="12" class="t-muted">每次結束都往流水帳加一行，</text>
+  <text x="10" y="281" font-size="12" class="t-muted">只有返回碼 2 的不記。</text>
+  <text x="10" y="310" font-size="12" class="t-muted">L 停的時候：排著的、新來的馬上回 stopping、返回碼 1；在送的等它回完。L 自己不重試。</text>
+</svg>
+<figcaption>返回碼 3 L 自己不用：使用者專區那份【擬】已經把 llm 的 3 定成「收下了、還沒有答案，這一輪擱著」。後面那個 llm 回 3 時原樣轉回，其他非 0 一律變成 1，並在訊息裡寫出是哪個名字、它回了多少。</figcaption>
+</figure>
+
+<h2>圖三：L 的資料夾，與金鑰為什麼不能放在裡面</h2>
+<figure>
+<svg viewBox="0 0 740 300" role="img" aria-label="L 的資料夾：頂層只有 .sock、state、log；llm 夾裡有 conf.json、models、limits、ledger。金鑰檔放在根基外面，因為呼叫格式第 4 條讓根基底下的普通檔一叫就印出內容">
+  <defs>
+    <marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+  </defs>
+  <rect x="10" y="14" width="430" height="272" rx="12" class="box2"/>
+  <text x="24" y="40" font-size="13" class="mono" font-weight="700">L/</text>
+  <text x="70" y="40" font-size="11.5" class="mono t-muted">/home/u/.aos/k/kernel/procs/2</text>
+  <text x="34" y="66" font-size="13" class="mono">├ .sock</text>
+  <text x="250" y="66" font-size="12" class="t-muted">呼叫格式的</text>
+  <text x="34" y="90" font-size="13" class="mono">├ state  log</text>
+  <text x="250" y="90" font-size="12" class="t-muted">proc 規範的</text>
+  <text x="34" y="114" font-size="13" class="mono t-sky" font-weight="700">└ llm/</text>
+  <text x="250" y="114" font-size="12" class="t-sky">llm kernel 自己的</text>
+  <text x="58" y="140" font-size="13" class="mono">├ conf.json</text>
+  <text x="250" y="140" font-size="12" class="t-muted">名單與設定（沒有金鑰）</text>
+  <text x="58" y="164" font-size="13" class="mono">├ models</text>
+  <text x="250" y="164" font-size="12" class="t-muted">＝ L llm models</text>
+  <text x="58" y="188" font-size="13" class="mono">├ limits</text>
+  <text x="250" y="188" font-size="12" class="t-muted">額度設定</text>
+  <text x="58" y="212" font-size="13" class="mono">└ ledger/2026-12-07</text>
+  <text x="250" y="212" font-size="12" class="t-muted">流水帳（不是 log）</text>
+  <text x="24" y="250" font-size="11.5" class="t-muted">這裡每一個普通檔都「叫得到」：</text>
+  <text x="24" y="270" font-size="11.5" class="mono t-muted">L/llm models  就是印出 L/llm/models</text>
+
+  <rect x="480" y="20" width="250" height="110" rx="12" class="seen"/>
+  <text x="496" y="44" font-size="13" font-weight="700" class="t-green">金鑰檔（要的話）</text>
+  <text x="496" y="68" font-size="12" class="mono">/home/u/.config/aos-llm/key</text>
+  <text x="496" y="90" font-size="12">不在任何根基底下、0600</text>
+  <text x="496" y="112" font-size="11.5" class="t-muted">conf.json 只寫它的路徑</text>
+  <path d="M420,136 C445,132 455,96 478,84" class="ln-muted" marker-end="url(#a3)"/>
+  <text x="414" y="160" font-size="11" class="mono t-muted">key_file</text>
+
+  <rect x="480" y="160" width="250" height="126" rx="12" class="unseen"/>
+  <text x="496" y="184" font-size="13" font-weight="700" class="t-pink">不能這樣放</text>
+  <text x="496" y="208" font-size="12" class="mono">L/llm/secret/key</text>
+  <text x="496" y="232" font-size="12">一叫 <tspan class="mono">L/llm secret key</tspan></text>
+  <text x="496" y="254" font-size="12">就把金鑰印出來</text>
+  <text x="496" y="276" font-size="11.5" class="t-muted">（呼叫格式第 4 條；0600 擋不住）</text>
+</svg>
+<figcaption>頂層只有呼叫格式與 proc 規範的東西，其餘都在 <code>L/llm/</code>（呼叫格式第 9 條）。額度設定檔叫 <code>limits</code> 不叫 <code>budget</code>，也是同一個原因：不然 <code>L/llm budget</code> 印的是設定檔，<code>L llm budget</code> 印的是「用了多少／上限」，同一串字兩種結果。</figcaption>
+</figure>
+
+<h2>用起來長這樣</h2>
+<pre>$ aoscall /home/u/.aos/k/kernel/procs/2 llm models
+chatgpt-gpt-6-sol	default: the strong one
+gpt-fast	quick and cheap; effort fixed to low
+
+$ X agent llm set /home/u/.aos/k/kernel/procs/2 llm call --model gpt-fast --from alice
+
+$ aoscall /home/u/.aos/k/kernel/procs/2 llm queue
+running 2/2 waiting 1
+running	14	chatgpt-gpt-6-sol	bob
+running	3	gpt-fast	alice
+waiting	2	gpt-fast	carol
+
+$ aoscall /home/u/.aos/k/kernel/procs/2 llm tokens
+chatgpt-gpt-6-sol	bob	12	80113	9021
+gpt-fast	alice	40	51200	6400
+total	-	52	131313	15421</pre>
+
+<h2>返回碼一覽</h2>
+<div class="tbl"><table>
+<thead><tr><th>碼</th><th>意思</th><th>呼叫的人該怎麼辦</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>回了，一則 <code>{"text", "calls"}</code>，可能多帶 <code>usage</code></td><td>—</td></tr>
+<tr><td>1</td><td>沒問成：後面失敗、L 正在停</td><td>晚點再試可能會好</td></tr>
+<tr><td>2</td><td>叫法不對：argv 不認得、stdin 不是 JSON、名字不在名單</td><td>改了才會好</td></tr>
+<tr><td>3</td><td>L 自己不用；後面回 3 時原樣轉（意思由 agent 規範定）</td><td>看使用者專區那題怎麼定</td></tr>
+<tr><td>4</td><td>額度用完</td><td>等重新算（UTC 0 點），或請人 <code>budget set</code></td></tr>
+</tbody></table></div>
+<p class="src">agent 那邊不分：非 0 就是「這一輪沒問成」，話留著，照 v0.1.3 處理。分出來是給人、腳本、掛在 <code>llm_failed</code> 的 hook 看的（原型的事件 JSON 本來就帶 <code>exit</code>）。</p>
+
+<h2>條文擬稿<span class="tag draft">擬</span><span class="tag ai">版號 AI 取的</span></h2>
+<p>照你的條文寫法，一版一件事。llm kernel 是新系列，從 v0.1.0 起；agent 那一小版佔位 v0.1.14（v0.1.13 已經被 before_shell、tools call、使用者專區三條線取了），寫進 UA 時照當時順序重編。</p>
+<pre class="wrap">aos llm kernel規範v0.1.0【擬】（依呼叫格式v0.0.11、proc規範v0.1.3，領域爲llm）：
+    llm kernel是一隻proc，給多隻agent共用模型；它的 llm call 就是一個llm（agent規範v0.1.3・執行中的本體說的那種可呼叫的東西）。以下根基寫成L。
+        它不是kernel規範的kernel：沒有exec、kill、ls、procs。名字照舊叫llm kernel。
+        L本身叫得動（.sock）；state（status）、log、ctl stop照proc規範。state第一行是 idle、busy、stopping 其中一個。
+        切法：L llm &lt;子指令&gt;。llm kernel自己的檔都放 L/llm/ 底下（呼叫格式v0.0.10第9條）。
+    1.llm call [--model &lt;名字&gt;] [--effort &lt;程度&gt;]：問一次模型。stdin、stdout照agent規範v0.1.3的「呼叫llm」：
+        stdin {"system", "history", "tools"}，stdout一則回覆 {"text", "calls"}。stdin與一則裡多的鍵，原樣交給後面，L不看。
+        --model：用哪個模型，不給就用預設。--effort：思考程度，交給那個模型；那個名字不收或已經定死，算叫法不對。
+        其他的（溫度、長度上限、上游是哪一家、網址）由名單定，呼叫的人不能給。
+        agent這樣接：X agent llm set /abs/L llm call --model &lt;名字&gt;。
+    2.llm models：列出叫得到的模型，一行一個：名字 TAB 一句話。第一行是預設。可讀檔 L/llm/models 的內容跟它一樣。
+        名字是L自己取的，上游的真名不印。名字背後接什麼是實作：可以是另一個llm（根基與帶的參數），也可以L自己去問上游。名單怎麼改也是實作。
+    3.返回碼：0表示回了。1表示沒問成（後面失敗、L正在停；晚點再試可能會好）。2表示叫法不對（argv不認得、stdin不是JSON物件、名字不在名單裡；改了才會好）。
+        L自己不用3；後面回3時原樣轉回（3的意思由agent規範定），回其他非0時一律轉成1。
+        非0時stdout用英文說明。L自己的原因第一行寫成 llm kernel &lt;L的根基&gt;: …；後面失敗的，寫出是哪個名字、它回的返回碼，再接它印的（最多20行）。例如：
+            llm kernel /home/u/.aos/k/kernel/procs/2: unknown model "x"; models: chatgpt-gpt-6-sol, gpt-fast
+        L不自己重試；要不要再問由呼叫的人決定。
+    4.不做串流：一次呼叫一則回覆。
+
+aos llm kernel規範v0.1.1【擬】（金鑰）：
+    1.金鑰只在L這邊：L從自己的env讀，或從名單設定指的一個檔讀。
+        那個檔不放在任何根基底下（呼叫格式第4條：根基底下的普通檔叫得到，就是印出內容），權限只給自己（0600）。
+    2.金鑰不出現在：argv、stdin、stdout、state、log、L/llm/ 底下的任何檔。L沒有收金鑰或印金鑰的子指令。
+    3.後面回的錯誤與它印的東西，轉給呼叫的人之前，裡面跟金鑰一樣的字串換成 ***。
+    4.後面是自己執行的（呼叫格式第2條）：金鑰靠env傳給它，不寫在名單帶的參數裡。是交給對方執行的（.sock、.in/.out）：金鑰在對方那邊，L不給。
+    5.這只擋失手：agent、工具、hook照規矩叫L就碰不到金鑰。同一個Linux帳號的程式照樣讀得到那個檔與L的env，要擋住用執行環境。
+        kernel exec會把kernel的env傳給它起的每一隻：起L的那個kernel的env不要放金鑰，用第1條的檔。
+
+aos llm kernel規範v0.1.2【擬】（排隊）：
+    1.同時往後面送的有上限（幾個是實作，可設定）。超過的排隊，先來先送。
+    2.排著的不設逾時。呼叫的人整個斷線（不是只關了寫的那一半），就從隊伍拿掉；已經送出去的，L把後面那邊也斷掉。
+    3.llm call --from &lt;名&gt;：呼叫的人自己報的名字，不驗，誰都可以報別人的。只給排隊、記帳、額度看。不給就記成 -。
+        名字不含空白與TAB，最多256字；可以是一個詞，也可以是agent的根基。
+        agent這樣帶：X agent llm set /abs/L llm call --model &lt;名字&gt; --from &lt;自己的名字&gt;。
+    4.llm queue：第一行 running &lt;在送的個數&gt;/&lt;上限&gt; waiting &lt;排著的個數&gt;；之後一行一個，先列在送的、再照順序列排著的：
+            running|waiting TAB 已經幾秒 TAB 模型名字 TAB 報的名字
+        不印對話內容。
+    5.停（proc規範v0.1.3第2條）：排著的、停的途中新來的，馬上回 stopping、返回碼1；在送的等它回完再停。
+        被kernel kill（kernel v0.1.6，最多5秒）而在送的等不到時，斷掉後面那邊，一樣回 stopping、返回碼1，送完收尾。
+    state：有在送或排著的是busy，都沒有是idle，開始停之後是stopping。
+
+aos llm kernel規範v0.1.3【擬】（用量）：
+    1.llm call的回覆可以多帶 "usage": {"in": N, "out": N}：這次送進去與吐出來的token數。上游沒給就不帶這個鍵。可以再多帶別的鍵（例如 "cached"）。
+    2.流水帳：每次llm call結束（回了、沒問成、被額度擋、呼叫的人斷線），往 L/llm/ledger/&lt;日期&gt; 加一行JSON；叫法不對（返回碼2）的不記。日期是UTC的 YYYY-MM-DD，一天一檔。
+            {"t": 時間, "from": 報的名字, "model": 模型名字, "in": N, "out": N, "sec": 花了幾秒, "rc": 返回碼}
+        沒有用量時in、out是null。呼叫的人斷線、沒回出去的，rc是null。
+        只加不改。不記對話內容、不記金鑰。這不是log。舊的檔誰清、留幾天不管，刪掉只是加總變少。
+    3.llm tokens [--day &lt;YYYY-MM-DD&gt;]：印那一天（不給是今天，UTC）的加總，一行一組：模型名字 TAB 報的名字 TAB 次數 TAB in TAB out；最後一行 total TAB - TAB 次數 TAB in TAB out。
+        加總每次從流水帳算，不另外存。帳裡讀不懂的行跳過，在total之前多印一行 (N bad lines skipped)；沒有用量的次數照算，in、out當0。
+    查用量的子指令叫tokens，不叫usage（eca的peek usage是另一件事）。
+
+aos llm kernel規範v0.1.4【擬】（額度）：
+    1.額度的單位是token（in加out），每天UTC 0點重新算。可以設三種：total（全部加起來）、&lt;名&gt;（某個報的名字）、default（沒有自己那一條的名字，每個各自適用）。
+        --from 從這版起不能報 total、default、-：返回碼2。
+    2.llm budget：一行一條：total|default|&lt;名&gt; TAB 今天已經用的 TAB 上限。沒設的不列；default那行已經用的寫 -。
+      llm budget set &lt;total|default|名&gt; &lt;N&gt;：設上限。llm budget rm &lt;total|default|名&gt;：拿掉。
+      設定存在 L/llm/limits（一行一條：名 TAB 上限）；已經用的每次從流水帳算。
+    3.進隊伍時與輪到要送時各看一次：total或這個名字適用的那一條，已經用的到了上限，就不送：返回碼4，stdout用英文說明是哪一條、用了多少、什麼時候重新算。例如：
+            llm kernel /home/u/.aos/k/kernel/procs/2: budget used up for "alice": 200000/200000 tokens today; resets at 2026-12-08T00:00:00Z
+        不預扣：看的時候還沒到頂就送，同時在送的幾個可能一起超過一點。到頂之後不替人換模型。沒有用量的那幾次不算進額度。
+    4.名字是自己報的，換一個名字就躲得過&lt;名&gt;與default；擋得住的只有total。能叫L的都能budget set。額度只擋失手。
+    返回碼4只用在額度用完（加進v0.1.0第3條）。
+
+aos agent規範v0.1.14・執行中的本體【擬】（llm回覆的用量；版號佔位，寫進UA時照當時順序重編）：
+    llm的回覆可以多帶 "usage": {"in": N, "out": N}（llm kernel規範v0.1.3）。回覆裡agent不認得的鍵一律不理，不算錯。
+    agent要不要把用量記下來、要不要發事件，另外定（用量與compact那條）。</pre>
+<p class="src">設計原則 3 那句「以後可能有llm kernel的實作規範，到時候才寫成條文」：v0.1.1 定下來之後，改成指到 llm kernel 規範 v0.1.1。呼叫格式、kernel、proc 都不用開新版。</p>
+
+<h2>方案比較</h2>
+<div class="tbl"><table>
+<thead><tr><th>方案</th><th>金鑰只在 llm 那邊</th><th>共用隊伍／帳／額度</th><th>agent 規範要改</th><th>綁一家產品</th><th>條文</th><th>原型</th></tr></thead>
+<tbody>
+<tr class="rec"><td>A 一隻 proc，<code>llm call</code> 就是一個 llm<span class="tag">推薦</span></td><td class="yes">是</td><td class="yes">是</td><td>不必（<code>usage</code> 是配套）</td><td>否</td><td>約 50 行</td><td>約 235 行</td></tr>
+<tr><td>A 但問模型放在 L 本身（<code>L --model x</code>）</td><td class="yes">是</td><td class="yes">是</td><td>不必</td><td>否</td><td>約 50 行</td><td>約 230 行</td></tr>
+<tr><td>B 真的 kernel（<code>L kernel exec</code> 起各後面）</td><td class="yes">是（還能分後面）</td><td class="yes">是</td><td>不必</td><td>否</td><td>70 行以上</td><td>約 400 行</td></tr>
+<tr><td>C 不做，交給 LiteLLM</td><td>真金鑰是；每人的鑰匙會進 <code>llm set</code> 參數</td><td>交給 LiteLLM</td><td>不必</td><td class="no">是</td><td>2 行</td><td>0</td></tr>
+<tr><td>只到 v0.1.1</td><td class="yes">是</td><td class="no">否</td><td>不必</td><td>否</td><td>約 20 行</td><td>約 90 行</td></tr>
+</tbody></table></div>
+<p>次佳：只到 v0.1.1（等於 C 加一張名單），你覺得排隊、額度現在還用不到時選這個；後面三版留著擬稿，要時再開。不建議 B：要的東西 A 都有，多的是 kernel 規範整套；而且 A 的名單本來就能指到「用 kernel 起的 llm」，以後要 B 的好處不用改條文。</p>
+
+<h2>拍板題（7 題）</h2>
+<p>在終端跟 eca-aos 說「llm kernel 第 1 題 甲」這樣就好，可以一次說好幾題。沒意見的題可以說「照推薦」。</p>
+
+<article class="card" id="q1">
+<h3><span class="qid">第 1 題</span>llm kernel 是什麼</h3>
+<div class="tbl"><table>
+<thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
+<tbody>
+<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>一隻 proc，它的 <code>llm call</code> 就是一個 llm；管理在 <code>L llm &lt;子指令&gt;</code>、資料在 <code>L/llm/</code></td><td>agent 不用改；金鑰、隊伍、帳、額度都在這一隻</td><td>「kernel」在這裡是另一個意思（條文寫明）；L 掛了大家都問不成</td></tr>
+<tr><td>乙</td><td>真的 kernel：<code>L kernel exec</code> 起每個後面一隻 proc</td><td>名字對得上；後面一個壞了不拖別的</td><td>kernel 規範整套要做，條文、程式多一倍；隊伍與帳照樣要另寫</td></tr>
+<tr><td>丙</td><td>不做，交給 LiteLLM；規範只寫一句「金鑰只在 llm 那邊」</td><td>不用寫程式</td><td>規範綁一家；要分人就得把它發的鑰匙放進 agent 的 <code>llm set</code> 參數</td></tr>
+</tbody></table></div>
+<p class="why"><b>為什麼推薦甲：</b>第 9 段你已經定「llm 是一個可呼叫的東西」，甲只是讓它多做幾件事。以後要乙的好處，把後面用 kernel 起、名單指過去就好。</p>
+</article>
+
+<article class="card" id="q2">
+<h3><span class="qid">第 2 題</span>問模型的那一下怎麼叫</h3>
+<div class="tbl"><table>
+<thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
+<tbody>
+<tr class="rec"><td>甲<span class="tag">推薦</span></td><td><code>L llm call --model x</code></td><td>所有呼叫都是「領域＋子指令」，沒有例外（呼叫格式第 1 條「先放子領域」）；跟使用者專區人腦的 <code>B user brain</code> 同形狀；人只打 <code>L llm</code> 會印用法</td><td><code>llm set</code> 多打 <code>llm call</code></td></tr>
+<tr><td>乙</td><td><code>L --model x</code>（argv 空或以 <code>-</code> 開頭就是問模型；fable 原本推薦的）</td><td>「L 自己就是一個 llm」最好懂，<code>llm set</code> 最短</td><td>多一條「第一個字是不是 <code>-</code>」的規則；人只打 <code>L</code> 會卡著等 stdin</td></tr>
+</tbody></table></div>
+<p class="why"><b>為什麼推薦甲：</b>兩個功能完全一樣；甲多兩個字，換到一致。這題是核對時改的推薦，你喜歡乙的說法，選乙不吃虧。</p>
+</article>
+
+<article class="card" id="q3">
+<h3><span class="qid">第 3 題</span>做到哪一版</h3>
+<div class="tbl"><table>
+<thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
+<tbody>
+<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>五版都要，一版一版做：名單 → 金鑰 → 排隊 → 用量 → 額度</td><td>多隻共用、查得到誰用多少、有上限</td><td>條文約 50 行、原型約 235 行</td></tr>
+<tr><td>乙</td><td>只到 v0.1.1（名單與金鑰）</td><td>第 40 段的「金鑰只在 llm 那邊」成立</td><td>沒有隊伍與帳；多隻一起問時上游限流就各自失敗</td></tr>
+</tbody></table></div>
+<p class="why"><b>為什麼推薦甲：</b>每一版都能單獨停，先全擬好不吃虧；第 124 段「剩下的都得做」。</p>
+</article>
+
+<article class="card" id="q4">
+<h3><span class="qid">第 4 題</span>排隊要不要分先後</h3>
+<div class="tbl"><table>
+<thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
+<tbody>
+<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>不分，先來先送，整隻一個同時上限</td><td>最好懂</td><td>有人在等的那隻，可能排在跑背景的後面</td></tr>
+<tr><td>乙</td><td>加 <code>--pri high</code>，排前面，不搶正在送的</td><td>有人等的可以先</td><td>誰都能自己加，大家都加就等於沒有</td></tr>
+<tr><td>丙</td><td>排滿就拒（排隊上限）</td><td>不會越排越長</td><td>agent 那一輪直接失敗，要等人再說話</td></tr>
+</tbody></table></div>
+<p class="why"><b>為什麼推薦甲：</b>proto9 還沒有「誰比較急」的來源（proto8 那時有部門）；有了再開一版。</p>
+</article>
+
+<article class="card" id="q5">
+<h3><span class="qid">第 5 題</span>怎麼知道是誰在叫</h3>
+<div class="tbl"><table>
+<thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
+<tbody>
+<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>自己報 <code>--from &lt;名&gt;</code>，不驗；可以是一個詞或 agent 的根基</td><td>隊伍、帳看得到名字；每人額度擋得住失手；跟使用者專區【擬】的 <code>say --from</code> 同一個字、同一個意思</td><td>可以冒名、可以不報</td></tr>
+<tr><td>乙</td><td>不分</td><td>少一個修正</td><td>查不出是哪一隻燒的；額度只能設總量</td></tr>
+<tr><td>丙</td><td>每人一個入口 <code>L/llm/as/&lt;名&gt;.sock</code></td><td>不用每次帶名字</td><td>同一個帳號照樣能連別人的入口；多一堆 sock</td></tr>
+</tbody></table></div>
+<p class="why"><b>為什麼推薦甲：</b><code>.sock</code> 本來就看不出是誰，同一個 Linux 帳號也分不出來；甲最省，而且不假裝擋得住。</p>
+</article>
+
+<article class="card" id="q6">
+<h3><span class="qid">第 6 題</span>額度的單位與用完怎麼辦</h3>
+<div class="tbl"><table>
+<thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
+<tbody>
+<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>token、每天 UTC 0 點（台灣早上 8 點）重新算、用完就擋（返回碼 4，說什麼時候重新算）</td><td>有真的上限</td><td>到頂之後那隻當天問不成，要人去 <code>budget set</code></td></tr>
+<tr><td>乙</td><td>只記不擋</td><td>不會有人被卡住</td><td>燒過頭要靠人自己看 <code>tokens</code></td></tr>
+<tr><td>丙</td><td>用錢算</td><td>跟帳單對得上</td><td>要一張價目表，還要跟著上游改價</td></tr>
+</tbody></table></div>
+<p class="why"><b>為什麼推薦甲：</b>token 是上游直接給的數字，不用另外維護東西。12-05 舊草稿用的「次數」量不準：一次可以是 200 token，也可以是 20 萬。</p>
+</article>
+
+<article class="card" id="q7">
+<h3><span class="qid">第 7 題</span>失敗的返回碼分不分</h3>
+<div class="tbl"><table>
+<thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
+<tbody>
+<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>分：1 沒問成（晚點再試）、2 叫法不對（改了才會好）、4 額度用完（明天才會好）；3 L 自己不用，後面回 3 原樣轉</td><td>腳本與掛在 <code>llm_failed</code> 的 hook 知道要不要等、要不要改</td><td>條文多三行</td></tr>
+<tr><td>乙</td><td>只分 0 與非 0（同 kernel）；後面回 3 照樣原樣轉</td><td>最短</td><td>要分只能讀英文訊息</td></tr>
+</tbody></table></div>
+<p class="why"><b>為什麼推薦甲：</b>使用者專區【擬】已經把 llm 的 3 定成「擱著」，還寫明別的失敗不用 3，所以額度挪到 4。原型 <code>litellm</code> 小殼現在就是 1＝上游失敗、2＝叫法不對，甲只是寫成條文。</p>
+</article>
+
+<h2>細節（需要時再展開）</h2>
+
+<details>
+<summary>不問，AI 取的（做了會報）</summary>
+<ul>
+<li>名字：領域 <code>llm</code>；子指令 <code>call</code>、<code>models</code>、<code>queue</code>、<code>tokens</code>、<code>budget</code>（<code>set</code>、<code>rm</code>）；修正 <code>--model</code>、<code>--effort</code>、<code>--from</code>；用量的鍵 <code>in</code>、<code>out</code>，可多帶 <code>cached</code>。</li>
+<li>檔：名單與設定 <code>L/llm/conf.json</code>（<code>L/llm/models</code> 由它生）、帳 <code>L/llm/ledger/&lt;UTC 日期&gt;</code>、額度設定 <code>L/llm/limits</code>。</li>
+<li>金鑰檔不放在任何根基底下，<code>conf.json</code> 只寫它的路徑（<code>"key_file"</code>）。</li>
+<li>訊息：L 自己的原因首行 <code>llm kernel &lt;L的根基&gt;:</code>；後面失敗時寫出名字、它的返回碼，再接它印的最多 20 行（呼叫格式 v0.0.11：轉發的人要寫出是不是自己失敗）。</li>
+<li>帳：一行一筆 JSON；返回碼 2 的不記；斷線的 <code>rc</code> 是 null（返回碼只有 0～255，不寫 -1）。時間寫法 <code>2026-12-07T14:46:38Z</code>。</li>
+<li>額度在進隊伍時與要送時各看一次：不然已經到頂的會先排很久，還可能排到 agent 那邊逾時，原因就變成「逾時」而不是「額度」。</li>
+<li>指到它：照舊寫絕對路徑、不加新 env。L 用最上層 kernel <code>kernel exec</code> 起一次，停了用 <code>start</code>（kernel v0.1.4 不換 id），路徑一直有效。fable 原本把這題拿來問，核對後不必問。</li>
+<li>同時上限預設 2；L 等後面 120 秒；被 kill 時在送的最多等 4 秒（留 1 秒送收尾）；state 三個字 <code>idle</code>、<code>busy</code>、<code>stopping</code>；<code>.sock</code> 只給自己（0600）。</li>
+<li>log 照 log 規範【擬】：L 自己記的行寫成 <code>&lt;時間&gt; llm: …</code>，不印對話、不印金鑰；帳不叫 log。</li>
+<li>出廠原始碼放 <code>$AOS_HOME/src/llm</code>（安裝佈局 v0.1.0 照排，不改條文）。</li>
+<li>版號：llm kernel v0.1.0～v0.1.4；agent 那一小版佔位 v0.1.14。</li>
+</ul>
+</details>
+
+<details>
+<summary>跟現行條文、另兩條線對出來的改動（15 處）</summary>
+<ul>
+<li><b>返回碼 3</b>：使用者專區【擬】寫「llm的3有固定意思；別的失敗不要用3」。額度用完從 3 改成 4；L 自己不用 3，後面回 3 原樣轉。</li>
+<li><b>問模型放哪</b>：呼叫格式第 1 條「先放子領域、子指令」；人腦 B 是 <code>B user brain</code>。推薦改成 <code>L llm call</code>（第 2 題）。</li>
+<li><b>金鑰檔</b>：原本放 <code>L/llm/secret/</code>，但呼叫格式第 4 條讓 <code>L/llm secret key</code> 直接印出金鑰。移到根基外面。</li>
+<li><b>額度設定檔</b>：<code>L/llm/budget</code> 改名 <code>limits</code>，免得跟 <code>L llm budget</code> 同一串字兩種結果。</li>
+<li><b>訊息寫出是誰失敗</b>（呼叫格式 v0.0.11）；<b>後面是 .sock 時金鑰在對方那邊</b>（呼叫格式第 7 條）。</li>
+<li><b>停</b>：proc v0.1.3「開始停之後不收新的」、kernel v0.1.6 最多 5 秒，都寫進 v0.1.2 第 5 條。</li>
+<li><b>指到它</b>：kernel v0.1.4 的 start 不換 id，原本的第 7 題降成 AI 取的。</li>
+<li><b><code>--from</code></b>：跟使用者專區【擬】的 <code>say --from &lt;根基&gt;</code> 同一個字、同一個意思；值放寬到可以是根基。</li>
+<li><b>stdin 多的鍵</b>（使用者專區的 <code>"round"</code>、<code>"ids"</code>）原樣交給後面。</li>
+<li>帳的 <code>rc</code> 不寫 -1；返回碼 2 的不記帳；額度進隊伍時也看；L 的 log 照 log【擬】；agent 那一小版版號挪到 v0.1.14。</li>
+</ul>
+</details>
+
+<details>
+<summary>邊緣狀況</summary>
+<ul>
+<li>名單裡某個名字指回 L 自己：會佔著一格等自己，卡住。不偵測，別這樣設。</li>
+<li>兩層 L（名字背後是另一隻 L，像 proto8 的 llm-team）：允許，各記各的帳、各擋各的額度；<code>--from</code> 不自動往下帶。</li>
+<li>agent <code>ctl cancel</code> 或 ask 逾時：走 <code>.sock</code> 就是斷線，排著的拿掉、在送的斷掉後面。上游已經算的 token 照樣收錢，帳上那筆是 null。</li>
+<li>排隊比 agent 的 300 秒久：agent 自己斷線，那一輪算沒問成、話留著。300 秒是原型的數字，條文不寫。</li>
+<li>人腦 B 不放進 L 的名單（<code>brain</code> 要 <code>--body</code>，一副身體一個）；U 直接 <code>llm set</code> 到 B。</li>
+<li>L 當掉：在送、排著的都拿到 125（沒收尾），agent 當沒問成；帳與 limits 在檔裡留著。</li>
+<li>一次性 <code>S agent ask</code>：<code>S/agent/llm</code> 一行寫 <code>/abs/L llm call --model x --from s-ask</code> 就能用。</li>
+<li>模型自己 <code>budget set</code> 把額度調高：做得到，條文寫明「能叫L的都能budget set」。</li>
+</ul>
+</details>
+
+<details>
+<summary>原型要改哪裡（只估、沒動）</summary>
+<div class="tbl"><table>
+<thead><tr><th>檔</th><th>動什麼</th><th>約幾行</th></tr></thead>
+<tbody>
+<tr><td>新檔 <code>llm/kernel</code>（名字暫定）</td><td>開 <code>.sock</code>、分 argv、讀名單、寫 <code>models</code> 與 <code>state</code></td><td>60</td></tr>
+<tr><td>同上</td><td><code>llm call</code>：叫後面、拆 <code>usage</code>、0／3 原樣其他轉 1、金鑰字串換 <code>***</code></td><td>40</td></tr>
+<tr><td>同上</td><td>排隊、斷線偵測、<code>llm queue</code>、停的時候回 stopping</td><td>50</td></tr>
+<tr><td>同上</td><td>流水帳、<code>llm tokens</code></td><td>35</td></tr>
+<tr><td>同上</td><td><code>llm budget</code>、<code>set</code>、<code>rm</code>、返回碼 4</td><td>30</td></tr>
+<tr><td><code>llm/litellm</code></td><td>上游的 usage 換成 <code>{"in","out"}</code> 帶在回覆裡（現在是丟掉）</td><td>8</td></tr>
+<tr><td><code>fake-llm</code></td><td><code>--usage</code>、<code>--exit N</code></td><td>8</td></tr>
+<tr><td><code>layout-check</code></td><td>認得 <code>llm</code> 領域夾</td><td>3</td></tr>
+</tbody></table></div>
+<p>run.sh 新測項約 30 個：後面接 <code>fake-llm</code>。<code>real.sh</code> 才把一個名字接到 <code>llm/litellm --model chatgpt-gpt-6-sol</code>（本機 proxy 不用金鑰，不設任何金鑰 env）。agent.py 不用動。</p>
+</details>
+
+<details>
+<summary>證據不足</summary>
+<ul>
+<li>你對這題只說過第 40、122 段兩句。排隊、用量、額度是從 proto8 與匯總推的；你心裡的 llm kernel 也可能是真的 kernel（第 1 題乙）。</li>
+<li>業界那份全憑記憶、沒上網查；<code>usage</code> 的上游欄位名要對一次真的回覆。</li>
+<li>agent 等 llm 的 300 秒是原型的數字，排隊時間算在裡面；隊伍一長，agent 會自己斷線。這次沒處理。</li>
+<li>第 2 題改了 fable 的推薦，理由是一致，不是功能。</li>
+<li>返回碼 3、<code>--from</code>、log 的寫法，跟使用者專區、log 規範兩條【擬】綁著；它們改了，這份要跟。</li>
+<li>原型沒改、沒跑；行數是讀程式估的。</li>
+</ul>
+</details>
+
+<details>
+<summary>來源與原話</summary>
+<ul class="src">
+<li>第 40 段（題單頁 B1：金鑰放哪；甲＝規範寫明 llm 用 <code>.sock</code>、金鑰只在 llm 那邊，乙＝規範不管、記成設計原則）：「乙。以後可能有llm kernel的實作規範，到時候就會有甲了。」</li>
+<li>第 122 段：「before_shell 事件、llm kernel 規範、檢查時准做哪些呼叫、複合領域盟約、比佈局常用詞、依格式自動配檢查程式 &lt;- 逐一派正規流程去擬，擬好一個就弄一個html」</li>
+<li>第 124 段：「…但剩下的都得做。」</li>
+<li>現行條文：<code>proto9/user-advice/20261207-aos呼叫格式.md</code> 呼叫格式 v0.0.8～v0.0.11（第 1、4、6、7、9 條）、kernel v0.1.4～v0.1.6、proc v0.1.0～v0.1.3、執行中的本體 v0.1.3（llm）、設計原則 3。</li>
+<li>對過的另兩條線：<code>proto8/thinking/2026-12/07/log規範調查-1207/</code>、<code>使用者專區調查-1207/</code>（人腦 B、llm 返回碼 3、<code>ctl retry</code>、<code>--from</code>）。</li>
+<li>調查全文：<code>proto8/thinking/2026-12/07/llm-kernel調查-1207/</code>（README、01 蒐集三份、02 匯總、03 fable 方案、04 細化）。</li>
+</ul>
+</details>
+
+<footer>
+<p>aos・proto9 規範草擬 12-07・llm kernel（第二條）。全部是推薦與【擬】。<a href="index.html">回草擬一覽</a></p>
+</footer>
+</main>
+</body>
+</html>

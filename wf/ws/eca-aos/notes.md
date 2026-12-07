@@ -1295,3 +1295,6 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 15:30 B1 tools call 回來（API 529 中斷在做 html 前；README 與 01～04 齊），交件＋另派 tools-call.html；派 B2 timer。
 - 15:3x 第 125 段（已寫進原話區）：使用者專區「把人類當llm」好（換腦方向定，7 題細節還沒逐題答）；以後做讓人方便看 history、下 tool 指令的接口。cwd：「只需要kernel,proc有cwd…agent不需要…還是需要？」→ 出題：甲〔推薦〕agent 不另有 cwd（拿掉 S/agent/cwd、S agent cwd，工具就在 proc 的 cwd 跑、AOS_AGENT_SELF 是自身；洞 84 跟著消失）／乙留原始碼預設。另：原型第九輪、llm kernel 兩條被 API 529 中斷：第九輪停在最後 run.sh 寫 out.txt（real 21/21 已過），我自己重跑驗；llm kernel 有 01～03，重派做 04＋README＋html。tools-call.html 做好。
 - 15:4x 原型第九輪我重跑：run.sh 713／0、real.sh 21／0、pgrep 無殘留（中斷時留的 15:02 測試 kernel 已收）；out.txt、real-out.txt 換成我這次的，交件。新洞 83～99。第 126 段「甲」：agent 不另設 cwd（拿掉 S/agent/cwd、S agent cwd；條文補工具、hook、llm 在 proc 的 cwd 跑）→ 待派條文＋原型第十輪。
+- 15:4x 交件 60b1aa43e（第九輪＋原話 126）。派第 126 段子 agent（條文：新原始碼版退 S/agent/cwd、新執行中版補「工具、hook、llm 在 proc 的 cwd 跑」；原型第十輪拿掉 S/agent/cwd；它改 UA／thinking，之後原話先記這裡）。第九輪洞 83～99 待出題。
+- 第 127 段（**待補進原話區與 UA「先放著的」**：第 126 段子 agent 在改 UA／thinking）。括號：eca-aos 報 cwd 甲派了、第九輪交件、洞 83～99 待出題。原話：「幫我記一下，之後要找一個版本的kernel規範，把這個功能塞進去：定期把stopped太久的proc刪掉。還有如果stopped太久，然後想要起同id的新proc的時候，可以直接將其刪掉。」→ 以後某版 kernel：① 定期清 stopped 太久的 proc（刪本體，像 rm --kill）② exec 要用同一個 id、而那隻 stopped 太久時，直接刪掉舊的再起。「多久」與「exec 指定 id」都還沒定。
+- 15:5x A2 llm kernel 回來（7 題全推甲；預算用完返回碼 4、避開使用者專區的 3），交件；派 A3 檢查時准做哪些呼叫（含 I11 誰是什麼）。
