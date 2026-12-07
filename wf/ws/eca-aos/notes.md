@@ -1223,3 +1223,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 第 53 段：hook env 帶 AOS_HOOK_EVENT（甲）。原型待補。
 - 第 54 段：before_ 保留給內建，掛不存在的 before_ 報錯（甲）。原型待補。
 - 第 55 段：事件名不保留、可假冒（乙，「這叫做feature」）。
+- 第 56 段：.sock 返回碼不傳（乙）→ 失敗時 stdout 第一行 `error: …`（agent v0.1.0 第 5 條、kernel 成敗）。原型的 \0exit 結尾要拿掉。

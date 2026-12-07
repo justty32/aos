@@ -4,7 +4,7 @@
 
 使用者 12-07 compact 後「我們直接來討論agent介面」。**這份記原話與當場定的**；AI 擬的稿標明是 AI 擬的。
 
-## 定了的（整理到第 55 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
+## 定了的（整理到第 56 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
 
 ```
 aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
@@ -42,6 +42,7 @@ aos agent規範v0.1.0・執行中的本體（依呼叫格式v0.0.8，領域爲ag
     它正在做一句話時又有人說話：預設新的話在下次問模型前加進去，同一輪收進來的幾句共用一個回答。
       say、ask都可加 --queue 改成排隊：一輪做完才收這句，一句一答。
     4.chat：連續的say、listen循環——讀一句、say、listen到回答印出來，再讀下一句，直到stdin結束。途中有其他人插話不管。
+    5.成敗：走.sock時返回碼傳不回來（呼叫格式第6條），所以指令失敗時，stdout第一行一律是 error: <英文說明>（自己執行時返回碼也非0）；條文裡寫「返回碼非0」的地方都同時這樣做。成功時stdout第一行不以 error: 開頭（ask的回答是模型說的話，不在此限）。
 aos agent規範v0.1.1・執行中的本體：
     1.ctl：proc v0.1.0的ctl stop之外，再加跑著時才用得到的：
         pause：在兩步之間停住，它還活著；改history前先pause就安全。
@@ -50,7 +51,7 @@ aos agent規範v0.1.1・執行中的本體：
         把停掉的叫起來（start／wake）要碰kernel，後續再說。
     2.status（＝state）：第一行是 idle、busy、paused、stopping 其中一個；後面怎麼寫不管。
         要細看它正在呼叫工具、正在產字等，後續再說。
-        警告：agent的指令成功時一律不往stderr印東西（stderr預設跟stdout混在一起，會混進答案），警告寫進status第二行之後；失敗時才印原因。
+        警告：agent的指令一律不往stderr印東西（stderr預設跟stdout混在一起，會混進答案），警告寫進status第二行之後；失敗的原因照v0.1.0第5條寫在stdout第一行。
 aos agent規範v0.1.2・執行中的本體：
     history：它的對話。
         ls：一則一行（行號、角色、內容），行號從1算。預設印最後20則；-a 全部、-n K 最後K則，或給範圍 N、A-B、A-。
@@ -200,6 +201,7 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描
 | hook 知道是哪個事件（原型的洞） | 選甲：叫 hook 時 env 多 `AOS_HOOK_EVENT=<事件名>`，內建與 emit 都帶 | 第 53 段選甲 |
 | before_ 保留（原型的洞） | 選甲：`before_` 開頭保留給內建，掛在不存在的 `before_` 事件上返回碼非 0、英文說明並列出現有的 | 第 54 段選甲 |
 | 事件名撞名、假冒（原型的洞） | 選乙：不管，goal 的事件別人也能 emit，以後撞名也不管——「這叫做feature」 | 第 55 段選乙 |
+| 走 .sock 的成敗（題單篩第 2 點、原型的洞） | 選乙：返回碼不傳；agent、kernel 的指令失敗時 stdout 第一行一律 `error: <英文說明>`（自己執行時返回碼也非 0），條文裡「返回碼非 0」都同時這樣做。`error: ` 這個寫法、ask 的回答不在此限、stderr 一律不印是 AI 取的。原型的 `\0exit N` 結尾要拿掉 | 第 56 段選乙 |
 | goal 次數 | 連續沒進展的上限預設 10 改 3，可用 argv 調（旗標 `-n`／`--nudges N` AI 取的）；他說「或許」，先照寫 | 第 30 段 |
 
 AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。
@@ -542,3 +544,9 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 （eca-aos 問原型的洞：emit 什麼名字都能發，能假冒 goal_done、以後新內建名會撞——甲〔推薦〕內建名不含 `-`、emit 的名字必須含 `-`；乙不管，hook 自己看內容判斷。他回：）
 
 > 乙。...這叫做feature
+
+### 第 56 段
+
+（eca-aos 問：走 `.sock` 時返回碼傳不傳得回來——甲〔推薦〕改呼叫格式第 6 條，`.sock` 回覆最後附返回碼〔原型的 `\0exit N\n` 結尾〕；乙不傳，走 `.sock` 時結果都看 stdout，前面「返回碼非 0」的條文改成「stdout 第一行寫 error」。他回：）
+
+> 乙。
