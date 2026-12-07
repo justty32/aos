@@ -1233,3 +1233,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 第 62、63 段：iface.md「過時了，幫我修掉。允許直接動我的原文」→ 派子 agent 改 iface.md（連 tool.md 的 NAME.json→tooldef 一起），A3 A5 A6 等改完再看。
 - 第 64 段：llm 壞時 ask 馬上 error、話照留（甲）。原型第五輪沒含這條，回來後再補。
 - 第 65 段：乙做成 ask 選項 --keep-waiting（我取名）。原型待補（連第 64 段）。
+- 12:56 第 66 段：`-k` 配上；「整理收拾一下，我要compact」→ HANDOFF 狀態改寫（第 30～66 段大項、背景兩條、收到後步驟）、交件。compact 後：等兩條子 agent 通知；原型第五輪回來後再派補第 64～66 段。
