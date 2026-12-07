@@ -12,7 +12,7 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-07 下午（公司 WSL，eca-aos，Opus 5.5）——第四次 compact 前：題單頁問完、error 換成收尾（呼叫格式 v0.0.9）、總題目頁問到第 12 題；背景一條搬移調查在跑
+## 2026-12-07 下午（公司 WSL，eca-aos，Opus 5.5）——第四次 compact 前：題單頁問完、error 換成收尾（呼叫格式 v0.0.9）、總題目頁問到第 12 題；搬移調查已回來待問
 
 **狀態（14:18）**：原話記到第 97 段（[agent介面-1207](../proto8/thinking/2026-12/07/agent介面-1207.md)，「定了的」表每條附出處）；定了的都在 [proto9/user-advice/20261207-aos呼叫格式.md](../proto9/user-advice/20261207-aos呼叫格式.md) 正文（檔尾結論、AI 自己加的、先放著的、原話）。工作樹除本條交接外乾淨；本機領先 origin 約 100 個 commit，**16:50 照例 push**（16:45～17:00 不交件）。
 
@@ -29,7 +29,7 @@
 1. 問總題目頁剩的**第 13 題**（target 一起來就死看不到原因、log 放哪；推薦甲：kernel 把 target 輸出接進 `BODY/log`、失敗附最後幾行——注意第 89 段 log 要另出規範，問時要提）與**第 14 題**（cancel 一次丟別人的話、不發事件；推薦甲：照全丟但發事件）。
 2. 派一條子 agent 把第 91～97 段（加 13、14 的答案）寫進條文：user-advice 正文、thinking「定了的」正文、`proto9/spec/iface.md`（§3、§4.4、§4.5、§10、§11；另補 v0.0.9 漏改：L5、L28、L157、「依 v0.0.8」幾處）、`proto9/py`（schema-check 回 1、印 ok、提醒；iface-check 空＋2＝判不了）。
 3. 再派**原型第八輪**（`proto9/experiments/agent-1207/`）：v0.0.9 收尾（aoslib 收發、125、kernel procs 換收尾、127）、拿掉第一行 error: 寫法、返回碼 3、`ctl pause -t`、`X/log`、goal `-m M`、chat 不乾等、unix 路徑先看 `/`、一次性 ask 原因一行、13／14 的答案。驗收：`./run.sh`、`./real.sh` 全過、pgrep 無殘留。
-4. **背景還在跑**：正規調查線「proto8 整套搬 proto9 要設計哪些介面」（第 79 段；opus 帶隊、sonnet 蒐集、opus 匯總、fable、opus 細化），產物 `proto8/thinking/2026-12/07/proto8搬proto9調查-1207/`。回來：抽查、交件（逐檔列、day_upsert）、把拍板題一題一題問。
+4. **搬移調查已回來、已交件**（第 79 段；[README](../proto8/thinking/2026-12/07/proto8搬proto9調查-1207/README.md)）：缺 12 個介面（P0：I1 停了再起、I2 工作夾、I3 出廠佈局與工具逾時、I4 `tools call`、I6 proc 找 kernel）；新領域只有 timer、user、llm 管理面。**拍板題 7 題還沒問**（1 先搬哪條、2 停掉的 proc 留不留、3 subagent 叫哪個 kernel、4 工作夾放哪層、5 出廠工具包放哪、6 使用者專區與信、7 計時），排在第 13、14 題之後，一題一題問。
 5. 筆記 [wf/ws/eca-aos/notes.md](ws/eca-aos/notes.md) 記到 14:18。
 
 **以後另出一版的（先放著）**：before_shell 事件、llm kernel 規範、檢查時准做哪些呼叫、複合領域盟約、比佈局常用詞、依格式自動配檢查程式、log 規範；`quad-1206` 照新規範改（先不用派）；proto8 安裝與公司五項（「別管proto8了」擱著）。
