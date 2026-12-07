@@ -1,40 +1,87 @@
-這夾是「用量與 compact」的調查與擬稿（搬移調查的 I7：一隻 agent 用了多少 token、對話太長怎麼壓），這份是給使用者看的入口：結論、擬稿、方案比較、拍板題、各檔連結。
+這夾是「用量與 compact」的調查與擬稿（搬移調查的 I7：一隻 agent 用了多少 token、對話太長怎麼壓），使用者第 178、179 段答完、已定案（執行中的本體 v0.1.22 compact、v0.1.23 用量）；這份是給使用者看的入口：答案、寫進 user-advice 的條文、用起來的樣子、各檔連結。
 
 題目原話：
 - 第 124 段：「proto8的工具，裡面很多都是我覺得其實不需要的，這塊之後可以慢慢磨，先不管。全景頁這塊也先不管，這是一個爛攤子，我之後會整個重新規劃。但剩下的都得做。」（eca-aos 列的「還缺」裡有「用量與 compact」）
 - 第 129 段：「剩下的就一次全派出去吧」
 
-全部是推薦與【擬】，沒有一條已定；規範檔、原型都沒動，沒有跑任何模型。網頁：[`proto9/docs/pages/drafts-1207/usage-compact.html`](../../../../../proto9/docs/pages/drafts-1207/usage-compact.html)（桌面 `aos-規範草擬-1207/` 也有一份）。
+## 使用者第 178、179 段已答完（12-07 晚上在家）
 
-## 結論
+條文已寫進 `proto9/user-advice/20261207-aos呼叫格式.md`：**執行中的本體 v0.1.22**（compact，跟 v0.1.7 的 goal 同一類的語法糖）與 **v0.1.23**（用量），擺在 v0.1.21 後面。全文在下面「條文」。[05](05-對過今晚的決定.md) 的擬稿改了什麼、AI 取的與讀法、照「純語法糖」組不出來的幾處、其他草擬對不上的、程式清單，看 [06-第178到179段定案](06-第178到179段定案.md)。原型、程式都還沒動。
 
-1. **現在規範裡完全沒有用量**。llm 的回覆只有 `text`、`calls`；agent 也沒有「問完模型」的事件。compact 要的零件（pause、`history summarize`、hook、emit）倒是都有了，缺的是「數字」。
-2. **用量（幾乎沒分歧）**：
-   - llm 的回覆可以多帶 `"usage": {"in": N, "out": N}`。這跟 llm kernel 擬稿同一個寫法。沒帶就是不知道，不估、不補 0。
-   - agent 自己記「最近一次」與「累計」。`X agent tokens` 印兩行。不叫 `usage`，因為 eca 的 `peek usage` 是 Claude Code 的額度，是另一件事。
-   - 新的內建事件 `llm`：問完一次模型就發，帶秒數和用量。
-   - 每一次的帳不進規範，要記的掛 hook。帳也不是 log。
-3. **compact（推薦做成像 goal 那樣的語法糖）**：
-   - `X agent compact [指示]`：agent 自己停在兩步之間，叫自己的 llm 寫摘要，把前面一大段換成一則，再接著做。
-   - 最後 6 則留著。assistant 的工具呼叫和工具結果不會被拆開。還沒答到的話原樣留著。
-   - 失敗就一個字不改。
-4. **自動壓**：`compact auto 120000` 會掛一支 hook 在 `llm` 事件上。最近一次送進去的 token 到了門檻就壓。壓完要先讀到低於門檻，才會再觸發；compact 自己那次不算。
-5. **原文**：推薦 compact 換掉之前先抄一份到 `X/agent/compacted/<第幾次>`。`history summarize` 本身「不留」照舊（第 2 題）。
-6. **改動量**：條文兩小版約 51 行（用量 17、compact 34），eca 約 3 行。原型約 210 行、新測項約 34 個；只做用量那一版約 60 行。
+原話：
+- 第 178 段（三個大題）：「1.甲，但這要放在跟goal同個版本。2.乙，但提供腳本做語法糖。3.甲，後續有需要再擴充更多功能。」
+- 第 179 段（main 問「跟 goal 同個版本」怎麼讀〔甲 開新版、寫明跟 goal 同一類；乙 真的補進 v0.1.7〕與 5 個細節）：「1.那還是開新版吧。剩下五個細節：4.不留。7.不帶。8.不規定，各家自己處理。剩下按推薦」
 
-## 擬稿（全部【擬】；版號 AI 取的）
+| 題 | 答案 | 跟推薦一樣嗎 |
+|---|---|---|
+| 1 compact 做不做成指令 | 做成 `X agent compact [-k K] [指示]`，**開新版**（v0.1.22），照 goal 那版的寫法當語法糖：ctl pause＋問一次自己的 llm＋history summarize＋ctl resume＋emit | 一樣（甲）；「跟goal同個版本」讀成同一類、開新版，舊版不改字 |
+| 2 自動壓 | 規範不做；要的人自己掛 hook 或用 timer 叫 `X agent compact`。**出廠附一支掛在 `llm` 事件上的 hook 腳本當語法糖**（不是條文） | **不一樣**（乙，加出廠腳本） |
+| 3 agent 自己數用量 | 數：`X agent tokens` 印最近一次與累計，停了再起接著算；這版只做這些，以後有需要再擴充 | 一樣（甲） |
+| 4 換掉的原文留不留 | **不留**（照 v0.1.2「換掉的內容不留」），`X/agent/compacted/` 不做 | **不一樣** |
+| 5 摘要用哪個模型 | agent 自己的 llm，不加 `--llm` | 一樣 |
+| 6 agent 要不要逐筆記帳 | 不記；`llm` 事件帶 `sec`、`usage`，`tool`、`llm_failed` 多帶 `sec` | 一樣 |
+| 7 送給 llm 的要不要帶 `"compact": true` | **不帶**；使用者專區不補那一句。人當腦時被 compact 會開一題（寫成提醒） | **不一樣** |
+| 8 in 算不算走快取的 | **不規定**，各家自己處理；llm kernel 不補句 | **不一樣** |
 
-UA 的執行中的本體到 v0.1.13；別的擬稿已佔 v0.1.12～v0.1.14（使用者專區、tools call、before_shell、llm kernel、timer），可能還有人取下一號。這裡取 v0.1.15、v0.1.16、eca v0.1.1，寫進 UA 時照當時順序重編。
+另外：
+- **照「純語法糖」組不出來的幾處**，照實寫、標成 AI 的讀法（細節在 [06 第四節](06-第178到179段定案.md)）：問 llm 那一下走 agent 自己問模型的路（才發得出 before_llm、llm_failed、llm 事件）；還沒答到的話搬不動，改成「只壓到第一則還沒答到的話之前」；「被改了就不換」是先比再換；做的期間別人叫的 `ctl pause` 會被它 resume 掉。
+- agent 自己的事件（before_llm、llm、llm_failed）在寫摘要那次帶 `"compact": true`，是 AI 取的（第 7 題只說送給 llm 的不帶）。
+- 擬稿的 `-n`、`compact auto`／`compact check`、`compacted/` 備份夾、事件裡的 `"n"`、`"file"`、`"auto"` 跟著答案拿掉。
+
+答題前的擬稿、方案比較與拍板題在 git 歷史 `0b5ceacd9` 這份 README 與 [05](05-對過今晚的決定.md)（對過今晚決定的版本）。網頁：[`proto9/docs/pages/drafts-1207/usage-compact.html`](../../../../../proto9/docs/pages/drafts-1207/usage-compact.html)（還是答題前的版本，還沒改）。
+
+## 條文（已寫進 user-advice）
+
+版號、名字、照純語法糖組不出來那幾處的寫法是 AI 取的，清單在 [06 第三、四節](06-第178到179段定案.md)與 UA「AI 自己加的或改的」最後一項。
 
 ```
-aos agent規範v0.1.15・執行中的本體【擬】（用量；依llm kernel規範v0.1.3【擬】的usage）：
-    1.llm的回覆可以多帶 "usage": {"in": N, "out": N}：這次送進去與吐出來的token數。in是送進去的全部，走快取的也算在裡面；各家的數法由那個llm自己換成這樣（v0.1.3）。
-        可以再多帶別的鍵（例如 "cached"），agent原樣留著、不看。不是物件、或in、out不是0以上的整數，當沒帶，不算錯。
-        沒帶就是不知道：agent不自己估，不補0。回覆裡agent不認得的鍵一律不理，不算錯。（llm kernel擬稿佔的那一小版若先收，這段就是它。）
+aos agent規範v0.1.22・執行中的本體（依呼叫格式v0.0.12、proc規範v0.1.5；compact：跟v0.1.7的goal同一類）：
+    compact：對話太長時，把前面一大段換成一則摘要。跟goal（v0.1.7）一樣是語法糖：ctl pause（v0.1.1）＋問一次自己的llm（v0.1.3）＋history summarize（v0.1.2）＋ctl resume（v0.1.1），再用emit（v0.1.6）發事件，沒有另外的機制。system不動。
+        X agent compact [-k|--keep K] [指示]：壓一次，等做完才回。指示也可以走stdin（同goal set），是給寫摘要的模型看的（例如「檔案路徑與還沒做完的事都要留」）。
+        1.停：先ctl pause，停在兩步之間（idle就馬上停；正在一輪中間，等到下一個兩步之間）。停著的期間新來的話照收，做完才收進來（就是pause）。
+            叫的時候已經是paused（別人pause住的）：不再pause，做完也不resume，照樣停著。
+            做的期間 X agent status 第一行是paused（就是ctl pause）；第二行之後多一行 compacting。
+            同時只做一次：已經有一次在做，返回碼非0，stdout用英文說明。
+        2.換掉哪一段：最後K則留著（預設6），前面的換成一則摘要。
+            不拆開：切的地方落在一則帶calls的assistant與它的tool結果中間，往前移到那則assistant之前。
+            還沒答到的話（正在做的這一輪的、v0.1.3停著的、v0.1.15擱著的）不換：要換的那段只到第一則還沒答到的話之前為止。
+            之前的摘要落在那段裡的，一起重寫成新的一則。
+            要換掉的不到2則：不做，返回碼0，stdout一行 nothing to compact，不發事件；照第5條接著做。
+        3.寫摘要：問一次它自己的llm（X agent llm印的那個，帶著llm set記下的參數），照v0.1.3：
+                stdin {"system": 它的system, "history": [要換掉的那一段..., 最後一則user：請它寫摘要的英文說明＋指示], "tools": []}
+            不帶v0.1.15的 "round"（這不是一輪），也不另加記號：llm看到的就是一次普通的呼叫。最後那則請求不進history。
+            這次跟它平常問模型走同一條路：照樣發before_llm（-b擋得下）、llm_failed，事件JSON多帶 "compact": true。
+        4.換：照v0.1.2的history summarize，把那一段換成一則 {"role": "user", "text": "(summary of N earlier entries, compacted <時間>)\n<摘要>"}。
+            第一行是固定的英文，看得出這是摘要；不另加鍵。時間照proc v0.1.4第5條，寫成 2026-12-07T15:02:11Z。
+            換掉的原文不留（v0.1.2「被rm、set、summarize換掉的內容不留」）。
+            換之前再讀一次那一段：跟問模型時不一樣（被history rm、set，或ctl cancel拿掉了一輪…），不換，算第6條的失敗。
+                這是先比再換：比完到換之間又被改，照v0.1.2「改到一半接不上，自己處理」。
+            成功時stdout一行，例如：
+                compacted 58 entries into 1, kept 7
+        5.接著做：ctl resume，從停住的地方接著做（第1條叫的時候已經是paused的除外）。
+            做的期間別人也叫了ctl pause：分不出來（pause不記是誰叫的），照樣resume；要它停著的，等compact回了再pause。
+        6.失敗：沒設llm、沒問成（llm回非0都算，3也是）、被before_llm擋下、摘要是空的、回覆帶了calls、history被改了——history一個字不改；返回碼1，原因在stdout（英文）；照第5條接著做原本的事。
+            llm回3時不擱著、不發parked（v0.1.15第2條管的是一輪，這次不是一輪）。
+            不自動重試（同v0.1.20第1條）：要再壓就再叫一次。掛在llm_failed上叫ctl retry的hook，看到 "compact": true 就別叫（沒有停著的輪，ctl retry會回非0）。
+            做到一半碰到ctl stop：這次放棄，history不改；叫的人照v0.1.12第3條拿到 agent stopped。
+            叫的人中途斷線：照樣做完，不因此放棄。
+        7.compact用emit發兩個事件（同goal，名字不保留）：
+                compacted：{"agent", "replaced": 換掉幾則, "kept": 留了幾則}
+                compact_failed：{"agent", "reason": 原因}
+            沒有before_compact：要擋，掛-b在before_llm，看 "compact": true。
+        8.規範不做自動壓：要的人自己掛hook（看用量的，見v0.1.23的llm事件）或用timer（agent規範v0.1.0・timer）去叫 X agent compact。出廠附一支這樣的hook當語法糖；放哪、門檻怎麼帶、怎麼防重複觸發是實作，不在這份條文。
+        沒有要存進本體的東西：停了再起時（v0.1.9）沒做完的compact不接著做，history照停時的樣子。
+        提醒（不是禁令）：身體是人腦（使用者專區規範v0.1.0）時，寫摘要那次送去的跟平常一樣，人腦分不出來，會開一題給人；brain回3，這次compact馬上算失敗。那一題答了也送不回去（沒有停著的輪），不理它或drop掉就好。
+
+aos agent規範v0.1.23・執行中的本體（依呼叫格式v0.0.12、proc規範v0.1.5；用量）：
+    1.llm回覆的 "usage"（v0.1.18、llm kernel規範v0.1.2第1條）：從這版起agent讀它。
+        不是物件、或in、out不是0以上的整數，當沒帶，不算錯（這則回覆照樣用）。別的鍵（例如 "cached"）原樣留著、不看。
+        in含不含走快取的那部分不規定，各家自己處理；agent照llm回的數用。
+        沒帶就是不知道：agent不自己估，不補0。
         用量不放進history的那一則：history ls -j、送給llm的history都跟以前一樣。
     2.agent自己記兩樣：
-        last：最近一次問模型的usage，原樣；那一次沒帶就是不知道。v0.1.16的compact那一次不算；compact換過對話之後也變成不知道，下一次問模型才又有。
-        total：從這隻agent第一次起來到現在，問成了幾次、其中幾次帶了usage、in與out各加起來多少；compact那幾次也算。別的鍵不加。
+        last：最近一次問模型的usage，原樣；那一次沒帶就是不知道。v0.1.22的compact寫摘要那一次不算；compact換過對話之後也變成不知道，下一次問模型才又有。
+        total：從這隻agent第一次起來到現在，問成了幾次（返回碼0、回覆讀得懂）、其中幾次帶了usage、in與out各加起來多少；compact那幾次也算。別的鍵不加。
         兩樣都存進本體，加進v0.1.9接著用的那一串：停了再起接著算。沒有歸零的指令。
     3.X agent tokens：印兩行。
             last TAB in TAB out
@@ -42,198 +89,46 @@ aos agent規範v0.1.15・執行中的本體【擬】（用量；依llm kernel規
         不知道的寫 -（last不知道；total裡一次usage都沒有）。有幾次沒帶usage，多印第三行 (N calls without usage)。
         last的in大約就是現在這份對話有多大；total是總共花了多少。兩個不要混用。
         -j：印一行JSON {"last": usage原樣或null, "total": {"calls": N, "known": N, "in": N, "out": N}}。
-        叫tokens不叫usage：eca的peek usage是另一件事；跟llm kernel的 L llm tokens 同一個字。
-    4.內建事件 llm：問完一次模型（返回碼0、回覆讀得懂）就發。事件JSON多帶 "sec": 花了幾秒（可以有小數）；回覆有usage就多帶 "usage": 原樣。
-        加進v0.1.5的現有事件；v0.1.6的emit不能發它。
-        tool、llm_failed也多帶 "sec"（llm_failed那次根本沒叫出去的，例如沒設llm，不帶）。
-    5.每一次的紀錄（帳）規範不定：要留的掛notify hook在llm、tool上自己寫。那不是log（log規範【擬】第3條），不放X/log。用llm kernel的，L那邊本來就有流水帳。
-
-aos agent規範v0.1.16・執行中的本體【擬】（compact）：
-    compact：對話太長時，把前面一大段換成一則摘要。是pause＋問一次自己的llm＋history summarize＋hook＋emit的語法糖，沒有另外的機制。system不動。
-    1.X agent compact [-k|--keep K] [-n|--no-wait] [指示]：壓一次。指示也可以走stdin（同goal set）。
-        什麼時候做：在兩步之間（v0.1.1的pause停的地方）。idle或paused就馬上做；正在一輪中間，等到下一個兩步之間。
-        預設等做完才回；-n 收下就回（返回碼0）。已經有一次在等或在做，返回碼非0。
-        做的期間不往下做：新來的話照收，做完才收進來。原本idle的，status第一行是busy；第二行之後多一行 compacting。
-        做完從停住的地方接著做。原本是別人pause住的，照樣停著，不替人resume。
-        做到一半碰到ctl stop、ctl cancel：這次放棄，history不改（算第5條的失敗）。
-    2.換掉哪一段：最後K則留著（預設6），前面的換成一則摘要。
-        不拆開：切的地方落在一則帶calls的assistant與它的tool結果中間，往前移到那則assistant之前。
-        還沒答到的話（正在做的這一輪的、v0.1.3停著的、擱著的）落在要換的那段裡：原樣拿出來，照原本的先後接在摘要後面，不算進摘要。
-            正在做的這一輪已經換進摘要的部分（assistant、tool那幾則），之後ctl cancel這一輪拿不掉；拿得掉的只有還在history裡的。
-        之前的摘要落在那段裡的，一起重寫成新的一則。
-        要換掉的不到2則：不做，返回碼0，stdout一行 nothing to compact，不發事件。
-    3.摘要誰寫：它自己的llm（X agent llm印的那個），照v0.1.3呼叫一次：
-            stdin {"system": 它的system, "history": [要換掉的那一段..., 最後一則user：請它寫摘要的英文說明＋指示], "tools": [], "compact": true}
-        "compact": true 是給llm看的（例如llm kernel可以照這個換便宜的模型）；不認得就不理。最後那則請求不進history。
-        這次照樣發before_llm、llm、llm_failed，事件JSON多帶 "compact": true；用量加進total，不改last（v0.1.15）。
-    4.成功：
-        先把要換掉的原文抄一份到 X/agent/compacted/<第幾次>（可讀檔，一行一則JSON，同history ls -j）。次數從1算，停了再起接著編。
-            這是讓人找回原文的，不是log；誰清、留幾份不管，刪掉不影響什麼。v0.1.2「換掉的內容不留」說的是summarize本身，照舊。
-        再把那一段換成一則（就是history summarize）：{"role": "user", "text": "(summary of N earlier entries, compacted <時間>)\n<摘要>"}
-            第一行是固定的英文，看得出這是摘要；不另加鍵。時間是UTC，寫成 2026-12-07T15:02:11Z。
-        問模型之後、換之前，要換的那幾則被別人改了（history rm、set…）：不換，算第5條的失敗。
-        stdout一行，例如：
-            compacted 58 entries into 1, kept 7; originals in /home/u/.aos/k/kernel/procs/3/agent/compacted/1
-    5.失敗：沒設llm、沒問成（llm回非0都算，含3、4）、被before_llm擋下、摘要是空的、回覆帶了calls、history被改了——history一個字不改，不留備份；返回碼1，原因在stdout（英文）；接著做原本的事。
-    6.compact用emit發兩個事件（同goal，名字不保留）：
-            compacted：{"agent", "n": 第幾次, "replaced": 換掉幾則, "kept": 留了幾則, "file": 備份的路徑, "auto": 是不是自動的}
-            compact_failed：{"agent", "reason": 原因, "auto": 是不是自動的}
-        沒有before_compact：要擋，掛-b在before_llm，看 "compact": true。
-    7.compact auto <N> [-k K]：最近一次送進去的token數（llm事件的usage的in）到了N，就自動壓。同時掛上一個notify hook，hook ls看得到：
-              llm事件 → 呼叫 X agent compact check，並把事件的in與 "compact" 交給它。
-        compact auto：印目前的設定，一行：N TAB armed|fired|paused TAB K；沒設就不印。compact auto off：拿掉設定與那個hook。
-        compact check [--in T] [--compact]：T到了N、而且是armed，就等於叫一次 compact -n -k K，並變成fired。
-            沒給--in（不知道用量）或帶了--compact（那是compact自己那一次）：什麼都不做。
-            fired之後，要等某一次T低於N才回到armed。壓完還是到N：不再壓，status第二行之後寫一行警告。
-            壓失敗：回到armed，下一次再試；連續失敗3次變成paused（status也寫一行警告），compact auto <N> 重新開始。
-        N是token數，不是百分比：模型的上限agent不知道，設的人自己算；設在上限七成以下，留位置給寫摘要那一次。
-        compact check是給hook叫的，人也能叫。要換別的做法（先叫它收尾再壓、看時間壓），拿掉這個hook，自己掛一支（或用timer）去叫 X agent compact。
-        hook在compact auto off之前已被別人拿掉，自己處理（同goal）。
-    compact後面第一個字是auto、check就是子指令；指示剛好要用這兩個字開頭，走stdin。
-    compact auto的設定與狀態、compacted的次數，加進v0.1.9接著用的那一串。
-
-aos eca agent規範v0.1.1【擬】（用量與compact；eca那條線可以併走）：
-    X agent tokens：eca拿不到每次問模型的用量，照「不知道」印（last - -、total 0 - -）；要看額度照舊 peek usage。
-    X agent compact [指示]：等同 X agent ask /compact [指示]，由畫面裡的CLI自己壓，等它做完才回。
-        -k、-n、auto、check不收：返回碼非0，stdout用英文說明。不留備份，不發事件。
+        跟llm kernel規範v0.1.2第3條的 L llm tokens 同一個字，不叫usage（eca的peek usage是另一件事）。
+        這版只有最近一次與累計；要看更多（例如按天、按模型）以後再開新版。
+    4.內建事件 llm：問完一次模型（返回碼0、回覆讀得懂）就發。事件JSON：{"agent", "sec": 花了幾秒（可以有小數）}；回覆有usage就多帶 "usage": 原樣。
+        加進v0.1.5的現有事件；v0.1.6的emit不能發它（同cancelled、started、parked）。
+        v0.1.22的compact寫摘要那一次也發，事件JSON多帶 "compact": true（同那版的before_llm、llm_failed）。
+        tool（v0.1.17第6條）、llm_failed（v0.1.20第1條）的事件JSON從這版起也多帶 "sec"；llm_failed的exit是null（根本沒叫出去）的不帶。
+    5.每一次的紀錄（帳）規範不定，agent不自己記：要留的掛notify hook在llm、tool上自己寫。照proc v0.1.4第8條的建議，不叫log、不放X/log。
+        用llm kernel的，L那邊本來就有流水帳（llm kernel規範v0.1.2第2條）。
 ```
 
-例子：
+## 用起來的樣子（還沒有實作；輸出是照條文寫的示意，英文字句是 AI 取的）
+
+agent 接 llm kernel（`fast` 是登記過的 preset）：
 
 ```
+$ X agent llm set /home/u/.aos/k/kernel/procs/2 llm call fast --from /home/u/.aos/k/kernel/procs/3
 $ X agent tokens
 last	41250	812
 total	37	903211	20114
 $ X agent compact 檔案路徑與還沒做完的事都要留
-compacted 58 entries into 1, kept 7; originals in /home/u/.aos/k/kernel/procs/3/agent/compacted/1
-$ X agent history ls -n 2
+compacted 58 entries into 1, kept 7
+$ X agent history ls 1-2
 1	user	(summary of 58 earlier entries, compacted 2026-12-07T15:02:11Z) The user asked to move the timer code ...
 2	user	順便看一下 run.sh 第 40 項為什麼慢
 $ X agent tokens
 last	-	-
 total	38	944902	21377
-$ X agent compact auto 120000
-$ X agent compact auto
-120000	armed	6
 ```
 
-掛在 `llm` 上的 hook 收到：`{"event": "llm", "agent": "/home/u/.aos/k/kernel/procs/3", "sec": 8.4, "usage": {"in": 41250, "out": 812, "cached": 39000}}`；寫摘要那一次多 `"compact": true`。
+掛在 `llm` 上的 hook 收到（env 的 `AOS_HOOK_EVENT=llm`）：`{"agent": "/home/u/.aos/k/kernel/procs/3", "sec": 8.4, "usage": {"in": 41250, "out": 812, "cached": 39000}}`；寫摘要那一次多 `"compact": true`。`cached` 是那個 llm 自己多帶的鍵，agent 不看；in 含不含它照各家。
 
-## 方案比較
+自動壓：出廠那支 hook 掛在 `llm` 事件上，看 `usage.in` 到了門檻（`"compact": true` 的那次跳過）就叫 `X agent compact`。腳本叫什麼、放哪、門檻怎麼帶還沒定（實作，見 06 第七節）。也可以不用它，自己用 timer 定時叫 `X agent compact`。
 
-用量：
-
-| 方案 | 查「現在多大」 | 查「總共花多少」 | 沒有 llm kernel 時 | 條文 |
-|---|---|---|---|---|
-| U1 只加 `usage` 與 `llm` 事件 | 自己掛 hook 存 | 自己掛 hook 加 | 要自己做 | 約 6 行 |
-| **U2 再加 agent 自己數＋`tokens`（推薦）** | `tokens` 第一行 | `tokens` 第二行 | 照樣有 | 約 17 行 |
-| U3 寫進 status 第二行之後 | 讀 status | 讀 status | 照樣有 | 約 6 行；那裡是放警告的 |
-
-compact：
-
-| 方案 | 人手動壓 | 自動壓 | 不拆配對、未答的話誰顧 | 防重複觸發誰顧 | 中途死掉 | 條文 | 原型 |
-|---|---|---|---|---|---|---|---|
-| **C-B 語法糖 `X agent compact`（推薦）** | 一行 | `compact auto <N>` | agent | agent | 沒換就不改、接著做 | 約 34 行 | 約 150 行 |
-| C-A 只給零件＋出廠腳本（搬移稿原樣） | 跑腳本 | 腳本掛 hook（要 `-t`） | 每支腳本 | 每支腳本 | agent 一直 paused | 0 | 腳本約 60 行 |
-| C-C agent 內建門檻、沒有 hook | 一行 | 設一個數 | agent | agent | 同 C-B | 約 20 行 | 約 110 行 |
-| C-D 交給 llm 送出前自己縮 | 沒有 | llm 自己 | llm | 不用 | — | 0 | history 看不到摘要；每次重縮 |
-
-次佳：只收 v0.1.15（用量），compact 走 C-A 出廠腳本（第 1 題乙）。你覺得 compact 還不急時選這個，v0.1.16 留著擬稿。
-
-## 拍板題（7 題）
-
-「第 N 段」指你這次回答的段號。在終端說「用量 第 1 題 甲」這樣就好；沒意見的可以說「照推薦」。
-
-**第 1 題　compact 給到哪**
-
-| | 做法 | 結果 | 代價 |
-|---|---|---|---|
-| 甲【推薦】 | 語法糖 `X agent compact [-k K] [指示]`：agent 自己停、問自己的 llm 寫摘要、換掉、接著做 | 人一行就壓；不拆配對、未答的話不丟、失敗不改，都只在 agent 裡顧一次 | 條文約 34 行；agent 多一個「自己問模型」的地方 |
-| 乙 | 規範不加，出廠一支腳本（pause → ls → 問 llm → summarize → resume） | 規範零行 | 切點、防重複、60 秒逾時、腳本死掉 agent 一直 paused，都是腳本的事；別人 pause 住的會被它 resume 掉 |
-| 丙 | 這版只做用量，compact 先放著 | 最少 | 長對話只能人手動 `history summarize`，摘要自己寫 |
-
-理由：你在 Claude Code 上就是「整理一下，我要compact」一行手動壓；goal 已經是同一種語法糖。
-
-**第 2 題　compact 換掉的原文留不留**
-
-| | 做法 | 結果 | 代價 |
-|---|---|---|---|
-| 甲【推薦】 | 換之前抄到 `X/agent/compacted/<第幾次>`；`history summarize` 本身照舊不留 | 摘要寫錯（數字抄錯、「先不要修」變「已修」）找得回原文 | 佔磁碟、沒人清 |
-| 乙 | 不留（照 v0.1.2「換掉的內容不留」） | 一致 | 寫壞就救不回 |
-| 丙 | 預設不留，`--keep-originals` 才留 | 兩邊都行 | 自動壓那次沒人記得加 |
-
-理由：手動 summarize 的內容是人自己寫的；compact 的摘要是模型寫的，會錯。proto8 一直都留。
-
-**第 3 題　自動壓**
-
-| | 做法 | 結果 | 代價 |
-|---|---|---|---|
-| 甲【推薦】 | `compact auto <N>`，N 是 token 數，hook 掛在 `llm` 事件；壓完要低於 N 才再觸發 | 一輪叫很多工具的中間也壓得到；hook 拿得掉、換得了 | 門檻要人照模型自己算；llm 沒回用量就永遠不觸發 |
-| 乙 | 不做自動，要的人自己掛 hook 或用 timer 叫 `X agent compact` | 條文少約 10 行 | 防重複觸發每個人自己寫 |
-| 丙 | 門檻用百分比 | 換模型不用改數字 | 要先有「模型上限」的來源（llm kernel 的 `models` 多一欄），現在沒有 |
-
-理由：token 數是手上唯一真的數字；proto8 的 context_wrap 也是 hook、也有「壓完要低於門檻才再武裝」。
-
-**第 4 題　agent 自己數不數用量**
-
-| | 做法 | 結果 | 代價 |
-|---|---|---|---|
-| 甲【推薦】 | 數：`X agent tokens` 印最近一次與累計；停了再起接著算 | 一打就有；沒有 llm kernel 也有 | 一個指令、約 10 行條文 |
-| 乙 | 數，但停了再起從 0 算 | 不用存 | 「這隻總共花多少」重起就沒了 |
-| 丙 | 不數，只發 `llm` 事件 | 條文最短 | 第 3 題甲就做不成，要自己存讀數 |
-
-理由：v0.1.9 已經定「再起接著原本體」，用量跟著走最不意外。
-
-**第 5 題　摘要誰寫**
-
-| | 做法 | 結果 | 代價 |
-|---|---|---|---|
-| 甲【推薦】 | agent 自己的 llm、不給工具；stdin 多帶 `"compact": true`，要換便宜模型交給 llm kernel 看這個 | 不用多設東西 | 預設用貴的模型寫摘要 |
-| 乙 | `compact --llm <路徑> [參數]` 另外指定 | 能直接指便宜的 | 多一個修正，auto 也要帶；便宜模型比較會漏 |
-
-理由：proto8 最後也從「便宜模型分段摘要」改回「自己的腦寫」。
-
-**第 6 題　每一次的帳（取代 observed.jsonl）**
-
-| | 做法 | 結果 | 代價 |
-|---|---|---|---|
-| 甲【推薦】 | 規範不定；`llm`、`tool` 事件帶 `sec`、`usage`，要記的自己掛 hook | 規範零行 | 沒掛就沒有逐筆紀錄 |
-| 乙 | agent 自己寫 `X/agent/ledger/<日期>`，格式進規範 | 每隻都有 | 用 llm kernel 時跟 L 的帳重複；要定誰清 |
-
-理由：proto8 的 observed.jsonl 真正被讀的只有「最後一次」與「加總」，`tokens` 已經給了。
-
-**第 7 題　eca 上的 `X agent compact`**
-
-| | 做法 | 結果 | 代價 |
-|---|---|---|---|
-| 甲【推薦】 | 等同 `X agent ask /compact [指示]`；`-k`、`-n`、`auto` 不收 | 同一個指令兩種 agent 都能用 | 做的事不完全一樣（不留備份、沒有 K、不發事件） |
-| 乙 | 不收，返回碼非 0，請改用 `X agent say /compact`（同 peek 的做法） | 不假裝一樣 | 寫腳本的人要分兩種 agent |
-
-理由：peek 不自動轉，是因為 peek 的意思是「馬上、不排隊」；compact 本來就是排進去做的。eca 那條線還沒擬，可以併過去再定。
-
-**不問，AI 取的（做了會報）**：
-- 名字：指令 `tokens`、`compact`（`auto`、`check`、`-k`、`-n`）；事件 `llm`；emit 的 `compacted`、`compact_failed`；秒數鍵 `sec`；備份夾 `compacted`（不叫 `compact`，免得跟子指令撞）。
-- 用量鍵 `in`、`out`，in 含走快取的；寫壞的當沒帶；不進 history。
-- compact 預設留最後 6 則；要換的不到 2 則就不做（返回碼 0）。摘要那則角色 user、第一行固定英文、不加新鍵。
-- 一輪中間可以壓；還沒答到的話搬到摘要後面；已換進摘要的，cancel 拿不掉。
-- 寫摘要那次 stdin 多 `"compact": true`；llm 回非 0（含使用者專區的 3、llm kernel 的 4）都算失敗；換之前對一次那幾則沒被別人改。
-- 沒有 before_compact、after_compact：要擋掛 `-b` 在 before_llm 看 `"compact"`。
-- 自動壓連續失敗 3 次就 paused（學 goal）；門檻建議上限七成以下。
-- 版號 v0.1.15、v0.1.16、eca v0.1.1（佔位）。
-
-全部細節見 [04-細化](04-細化.md)：補正 K1～K12 在第二節、邊緣 E1～E12 在第三節、選了別的選項擬稿怎麼改在第四節末。
-
-跨擬稿要跟著補的（這次沒動那幾份檔）：
-- llm kernel v0.1.3 第 1 條補「in 含走快取的」。
-- tools call 寫明的 tool 事件欄位多一個 `sec`。
-- 使用者專區的人腦 B 看到 stdin 有 `"compact": true` 就直接回非 0，免得替人開一題「請寫摘要」。
+被 compact 時的人腦：身體是人的 agent 被 compact，`aos-user ls` 會多一題「請寫摘要」（送去的沒有記號，分不出來）；那次 compact 已經算失敗，這題答了也送不回去，不理或 drop 掉就好。
 
 ## 證據不足
 
-- 你對這題沒說過設計上的話，只有第 124、129 段。語法糖、留原文、`compact auto` 全是推的；你心裡的也可能是搬移稿那樣「出廠 hook 拼」（第 1 題乙）。
-- 業界那份全憑記憶。in 含不含快取、LiteLLM 回的 usage 欄名，要對一次真的回覆。
-- 對話已經比模型上限大時，寫摘要那次自己也問不成，這版沒有對策。一則超大的工具輸出在最後 6 則裡也壓不掉（proto8「先清舊工具輸出」沒搬）。
-- 一輪中間壓、切點規則、跟 cancel／stop 的交互只推理過，原型沒改、沒跑；行數是讀程式估的。
+- 業界那份全憑記憶：各家 in 含不含快取、LiteLLM 回的 usage 欄名，要對一次真的回覆。現在條文不規定，換一家時門檻的意思可能跟著變（例如 Anthropic 的 input 不含快取，in 會小很多），出廠那支腳本的門檻要照用的那家設。
+- 對話已經比模型上限大時，寫摘要那次自己也問不成，這版沒有對策。一則超大的工具輸出在最後 6 則裡壓不掉。一輪中間很長的那一串工具呼叫，這版也壓不到（還沒答到的話之前才壓）。
+- 「純語法糖」那幾處、切點、跟 cancel／stop 的交互只推理過，原型沒改、沒跑。
 - 寫摘要的提示詞沒寫進條文；proto8 那份（誰要什麼、做到哪、下一步、檔案路徑、要續守的規則）可以照搬當出廠文字。
 
 ## 各檔
@@ -246,3 +141,5 @@ compact：
 | [02-匯總](02-匯總.md) | 事實表 F1～F22、要回答的 11 題、約束 C1～C11、方案 U1～U3、L1～L3、C-A～C-D | opus（帶隊） |
 | [03-fable方案](03-fable方案.md) | 各方案評估、比較表、推薦 U2＋L1＋C-B、兩小版擬稿、C-A 腳本對照、例子、拍板題初稿 7 題、原型估計 | fable |
 | [04-細化](04-細化.md) | 核對 03（補正 K1～K12）、邊緣 E1～E12、條文定稿、原型改動清單、拍板題定稿 7 題 | opus |
+| [05-對過今晚的決定](05-對過今晚的決定.md) | 跟今晚已定的條文對過：被答掉或作廢的、對過之後的擬稿、重編的 8 題、拿不準的 | opus |
+| [06-第178到179段定案](06-第178到179段定案.md) | 第 178、179 段怎麼定案：逐題答案、05 擬稿改了什麼、AI 取的與讀法、純語法糖組不出來的幾處、跟今晚其他版對過的、其他草擬對不上的、程式清單（含出廠腳本） | opus |
