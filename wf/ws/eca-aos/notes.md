@@ -1169,3 +1169,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 10:09 第 3 段：「agent規範這塊，也要分為原始碼和執行中的本體的兩種規範。…預設用甲，然後可以用--xxx來設定排隊與否」→ 草稿那版標成「執行中的本體」，加插話預設甲、`--queue` 排隊（旗標名我取的）。接著擬原始碼那份給他看。
 - 10:1x 第 4 段：原始碼那份選「乙」——只管起得來，沒有一次性 agent ask（跟 12-06 quad 第 3 刀「定義當 tool」不同，quad 照新規範要改時記得這條）。下一題：v0.1.1 的 prompts 怎麼露（12-04 題 2）。
 - 10:2x 第 5 段：定義當工具（`S agent ask`）放原始碼 v0.1.1；看對話參考 proto8 `aos-agent history`，工具呼叫三種顯示（跳過／濃縮／完整），預設濃縮，`--tools skip|brief|full`。user-advice 加 v0.1.1 兩份（執行中的本體標「寫到一半」）。下一題：v0.1.1 要不要整組照 proto8（history 的改法、tools、llm）。
+- 10:2x 第 6 段：v0.1.1 執行中的本體選甲（history／tools／llm 照 proto8 搬），history 加 append。user-advice 的 v0.1.1 寫完整。下一題我推薦：工具在呼叫格式底下長什麼樣（接他第 7 段設計原則與 spec/tool.md）。

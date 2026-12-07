@@ -31,6 +31,7 @@ aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
 
 - **一份定義本身就是一支工具，放 v0.1.1**（第 5 段）：原始碼 v0.1.1 加（可選）`S agent ask`＝臨時起一隻、交這句話、回答印在 stdout、然後收掉。
 - **看對話**（第 5 段）：參考 proto8 `aos-agent history`（ls／rm／summarize／set；ls 一則一行 `LINE TAB ROLE TAB TEXT`，工具呼叫寫成 `-> name(arguments)`）。工具呼叫三種顯示：跳過、濃縮（像 Claude Code，一行只說用了哪支工具、成功與否）、完整；**預設濃縮**，用 `--xxx yyy` 設定（AI 先寫 `--tools skip|brief|full`）。
+- **v0.1.1 執行中的本體整組照 proto8 搬**（第 6 段選甲）：history、tools、llm 三組改成呼叫格式的寫法；history 另外加 `append`。
 - **範圍：甲**——v0.1.0 只管對話（say／ask／listen）；`llm`、`prompts`、`tools` 留到 v0.1.1 再疊上去，像 kernel 一版疊一版。
 
 ## 原話（逐字，按講的順序）
@@ -64,3 +65,9 @@ aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
 （eca-aos 記下第 4 段，接著問 v0.1.1 的 prompts 怎麼露：甲〔推薦〕做成呼叫 `X agent prompts`／`add`／`rm`／`set`，對話平常在記憶體；乙真的資料夾 `X/agent/prompts/` 一則一檔。他回：）
 
 > 剛剛那個一份定義本身就是一支工具，應該放在v0.1.1。然後我們繼續這邊，要看對話...去看看proto8的aos-agent xxx吧，我記得有history。不過那裏面混雜了工具呼叫之類...但或許可以用--only-chat來限制沒有工具呼叫...不對，應該說history默認就是跳過工具呼叫？claude code這類的作法是工具呼叫會被濃縮成一行，只說用了啥工具、成功與否...所以有三種：跳過、濃縮、有，預設用濃縮吧，然後可以有相關的--xxx yyy做設定
+
+### 第 6 段
+
+（eca-aos 列了 proto8 `aos-agent history` 的樣子〔ls／rm／summarize／set；ls 預設最後 20 則、-a／-n／-l／-j；刪掉的預設留一份；改前建議 ctl pause〕，另有 tools〔ls／get／add／rm／reset〕、llm〔ls／set／rm／reset〕。問 v0.1.1 要不要整組照搬：甲〔推薦〕三組照搬改寫法；乙只放 history ls、其餘往後挪。他回：）
+
+> 甲。然後history這邊除了ls,rm,set之外，也幫我添加append
