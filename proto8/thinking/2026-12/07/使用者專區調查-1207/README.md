@@ -137,7 +137,7 @@ U agent hook before_received add -b $(realpath need-from)
 
 ## 還沒問的（寫條文時碰到，沒擅自定）
 
-- **停著的 agent 換 llm**：停著的沒有行程、`.sock` 已拿掉，`X agent llm set` 叫不動；llm 存在本體裡（原型 `PROC/agent/save.json` 的 `"llm"`），怎麼存是實作（v0.1.9）。所以專區 v0.1.0 寫「停著的穿不上」。要能換有兩種做法，後果差很多，見 [05 第六節](05-第148到154段定案.md#六還沒問的)。
+- **停著的 agent 換 llm**：停著的沒有行程、`.sock` 已拿掉，`X agent llm set` 叫不動；llm 存在本體裡（原型 `PROC/agent/save.json` 的 `"llm"`），怎麼存是實作（v0.1.9）。所以專區 v0.1.0 寫「停著的穿不上」。要能換有兩種做法，後果差很多，見 [05 第六節](05-第148到154段定案.md#六還沒問的)。→ **第 162 段甲**（「都按推薦」）：規範不加，「停著的穿不上」就是定案；要穿停著的，先 `kernel start` 起來再 `body add`。
 - **發起端怎麼認出這是 agent 的 say**：v0.1.16 只寫「發起端補」；通用的發呼叫程式本來不懂領域，`X agent say` 與 `X/agent say` 兩種切法都要認。
 
 （以下是答題前的原文：）
