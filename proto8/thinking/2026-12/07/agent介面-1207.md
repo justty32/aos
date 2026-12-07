@@ -4,7 +4,7 @@
 
 使用者 12-07 compact 後「我們直接來討論agent介面」。**這份記原話與當場定的**；AI 擬的稿標明是 AI 擬的。
 
-## 定了的（整理到第 36 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
+## 定了的（整理到第 37 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
 
 ```
 aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
@@ -82,6 +82,7 @@ aos agent規範v0.1.4・執行中的本體：
     呼叫llm時，stdin的tools就是各支的tooldef。
 aos agent規範v0.1.5・執行中的本體：
     hook：某件事發生時，去呼叫一個東西。照呼叫格式呼叫，事件內容JSON走stdin。
+        事件內容JSON裡一定有 "agent": 這隻的根基（絕對路徑），hook 要回頭找它（say、status…）就用這個。工具被叫時不帶。
         事件：一個id，只有英文、數字、底線、-，沒有空白；必須明確指定，沒有預設。
             現有：received（一句話收下）、done（一輪做完）、tool（叫完一支工具）、llm_failed（問模型沒問成）、status（狀態變了）、
                   before_received（收話之前）、before_tool（叫工具之前）、before_llm（問模型之前）。之後要加再加。
@@ -94,7 +95,7 @@ aos agent規範v0.1.5・執行中的本體：
         被擋下時，hook的stdout當理由：擋工具時，理由當這次呼叫的結果回給模型（跟參數驗不過一樣）；擋收話時，say／ask返回碼非0、理由在stdout；擋問模型時，這一輪停下、回到idle。
 aos agent規範v0.1.6・執行中的本體：
     emit：外面也能發事件。誰能對它say，誰就能emit（它自己的工具也行）。
-        X agent emit <事件>：發一個事件；內容走stdin，原樣交給掛在上面的hook當stdin。
+        X agent emit <事件>：發一個事件；內容走stdin，原樣交給掛在上面的hook當stdin（不會替它加 "agent"，要的話發的人自己放）。
         事件id照v0.1.5的規則。v0.1.5列的八個事件名保留，emit不能發；before_開頭的也不能發。發不了就返回碼非0、原因在stdout。
         hook可以掛在任何事件id上，不必是現有的那八個。
         emit發的事件只通知：掛在上面的hook都當notify跑（-b只能掛在before_開頭的，所以碰不到）。
@@ -107,7 +108,7 @@ aos agent規範v0.1.7・執行中的本體：
         goal done：標成完成，不再提醒。goal clear：刪掉，並拿掉那個hook與工具。
         催：done事件（一輪做完）時，若沒有排隊的話、goal還在進行，就對它say一句「goal：內容（第N次提醒）」。
         用過工具就算有進展，次數歸0；連續提醒N次都沒有進展，就暫停goal（再提醒一句說暫停了）；goal set重新開始。
-        goal用emit發三個事件：goal_set（設了新的）、goal_done（標成完成）、goal_paused（沒進展暫停）；內容是目前goal的JSON（狀態、內容、連續提醒了幾次）。
+        goal用emit發三個事件：goal_set（設了新的）、goal_done（標成完成）、goal_paused（沒進展暫停）；內容是目前goal的JSON（"agent"、狀態、內容、連續提醒了幾次）。
         hook或工具在goal clear前已被別人拿掉，自己處理。
 
 aos eca agent規範v0.1.0（另一份，專門給eca；依agent規範・執行中的本體，領域爲eca）：
@@ -167,6 +168,7 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描
 | emit 細節 | AI 取的那些「可以」 | 第 32 段 |
 | ask 逾時（題單頁 B3） | 選乙：ask 加 `-t`/`--timeout S`，逾時返回碼非 0；預設先說 5 秒、隨即改 600 秒。放 v0.1.0、話照樣收著、附 id 可 listen 是 AI 取的 | 第 33、34 段 |
 | ask 逾時後退回 | 選甲：逾時時還沒收進去的自動退回，已收進這一輪的退不了、附 id 可 listen；stdout 說明用英文、詳細一些（兩句寫法 AI 取） | 第 35、36 段 |
+| hook 知道是誰叫的（題單頁 A2） | 選甲：hook 的事件 JSON 一定帶 `"agent": 根基`，工具不帶。絕對路徑、emit 不替它加、goal 事件帶上是 AI 取的 | 第 37 段選甲 |
 | goal 次數 | 連續沒進展的上限預設 10 改 3，可用 argv 調（旗標 `-n`／`--nudges N` AI 取的）；他說「或許」，先照寫 | 第 30 段 |
 
 AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。
@@ -391,3 +393,9 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 （eca-aos 問：甲〔推薦〕逾時自動退回，沒收進去的拿掉、已收進的退不了附 id 可 listen；乙不自動退、另加 `unsay <id>`；丙不加，用 cancel 或改 history。他回：）
 
 > 甲。stdout說明的時候請用英文，然後稍微詳細一些。
+
+### 第 37 段
+
+（eca-aos 問題單頁 A2：工具、hook 被叫時要不要知道是哪隻 agent 叫的——甲〔推薦〕只有 hook，事件 JSON 多 `"agent": 根基`；乙 hook 與工具都帶，工具 stdin 改 `{"args", "agent"}`；丙都不帶。他回：）
+
+> 甲
