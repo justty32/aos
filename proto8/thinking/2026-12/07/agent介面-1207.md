@@ -4,7 +4,7 @@
 
 使用者 12-07 compact 後「我們直接來討論agent介面」。**這份記原話與當場定的**；AI 擬的稿標明是 AI 擬的。
 
-## 定了的（整理到第 25 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
+## 定了的（整理到第 26 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
 
 ```
 aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
@@ -90,9 +90,14 @@ aos agent規範v0.1.5・執行中的本體：
 aos agent規範v0.1.6・執行中的本體：
     goal：（先放一邊：可能要hook＋tool配合。第17段AI擬的提醒做法留在thinking agent介面-1207「還沒談的」當參考。）
 
-aos eca agent規範（另一份，專門給eca；版本號與內容還沒談）：
-    open／close／watch：開它的畫面、關掉、跟著看。
-    peek：馬上回 /status、/usage，不排隊、不進對話。（使用者問「peek應該也是eca？」；AI 推薦放這份。）
+aos eca agent規範v0.1.0（另一份，專門給eca；依agent規範・執行中的本體，領域爲eca）：
+    這是一隻有畫面的agent：畫面是跑在tmux裡的CLI（例如Claude Code）。
+    1.open：把畫面開起來（已經開著就不重開）。stdout最後一行爲畫面的名字xxx，用 tmux attach -t xxx 接上。
+        -a／--attach：開完直接接上（只有自己執行時能用）。
+    2.close：關掉畫面，對話保留。正在回答時拒絕關，返回碼非0。
+    3.watch：跟著看它在做什麼，這一輪答完就結束。隨時可以退出，退出不影響它。
+    4.peek <指令>：馬上回那個指令的結果，不排隊、不進對話。前面的/可以省略，會自動補上：peek status 就是 peek /status。
+        現有：status、usage。
 
 aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描述）：
     一個可以拿來當工具的函數。
@@ -133,6 +138,7 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描
 | 原始碼 v0.1.3 | 擺在 `S/agent/` 底下；system 可帶任意副檔名，順序 system > system.json > system.md > system.txt > 其他（字母與數字預設排序）；.json 自動識別是否合 `{"role": …}`；這模式可套用到類似的東西。「只取一個」「不合當文字」「llm 也照」是 AI 讀法 | 第 23 段選甲 |
 | 資料夾裡的 hook | `hooks/<事件>/notify/` 與 `hooks/<事件>/blockable/`，放哪個就是哪種；逾時一律預設 60 秒 | 第 24 段選甲 |
 | 呼叫與靜態的分別 | 呼叫時用 `-b` 指定能不能擋；原始碼大部分是靜態的，用資料夾擺法分——「好，我覺得可以」 | 第 25 段 |
+| eca v0.1.0 | open 選甲（只開畫面），stdout 最後一行是 tmux 名字 xxx；watch 隨時可退出、不影響；`peek xxxx` 自動補 `/`。骨架、領域 `eca`、close、已開不重開 AI 取；`-a`／`--attach` 第 27 段「-a也加」 | 第 26、27 段 |
 
 AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。
 
@@ -146,7 +152,6 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
         做法：goal掛在hook上。done事件（一輪做完）時，若沒有排隊的話、goal還在進行，就對它say一句「goal：內容（第N次提醒）」；tool事件算有進展，次數歸0。
         連續提醒10次都沒有進展，就暫停goal（再提醒一句說暫停了）；goal set重新開始。
 ```
-- 內容：eca agent 規範（open／close／watch／peek）。
 - `proto9/spec/tool.md` 的 `NAME.json` 要改成 tooldef（沒動）。
 
 ## 原話（逐字，按講的順序）
@@ -300,3 +305,15 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 （eca-aos 寫好 `hooks/<事件>/notify/`、`blockable/`，列了還開著的〔eca、goal；題單頁、quad-1206、spec/tool.md〕，推薦先談 eca。他回：）
 
 > 然後看起來從這裡就開始有所分別了。先前的呼叫格式那邊，就是要用-b的方式去指定，現在這邊因為是大部份都靜態了，所以...好，我覺得可以。然後來看eca agent
+
+### 第 26 段
+
+（eca-aos 擬了 eca agent 規範骨架〔另一份，疊在 agent 執行中的本體上；畫面＝tmux 裡的 CLI；領域 `eca`〕，問 open 怎麼開畫面：甲〔推薦〕只開、stdout 印怎麼接；乙照 proto8 直接接上終端。另擬 close／watch／peek 預設。他回：）
+
+> 甲。watch這塊要加上隨時可以退出，不影響。peek這塊可以用peek xxxx，它會自動加上/。然後open之後，stdout最後一行應該是xxx，讓我們可以用tmux attach -t xxx接上的那個。
+
+### 第 27 段
+
+（eca-aos 正在把第 26 段寫進去時，他補：）
+
+> -a也加
