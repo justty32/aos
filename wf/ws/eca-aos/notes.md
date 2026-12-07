@@ -1315,3 +1315,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 16:3x 第六次 compact 後：第 133 段已補進兩份原話區。回答頁回來（14 份 91 題，每題有備註；eca、安裝還沒 README 沒收），派子 agent 補每份總備註＋整頁總備註（進匯出、可匯回）。A6 自動配回來（6 題全推甲；第 4 題推「只查語法」但他原話是「py lint」；比佈局常用詞頁「layout 是唯一改判決的鍵」要跟著改），交件 ff07531d7、目錄補連結。還在跑：B5 hook（html 已出）、B6 eca、B7 安裝、總備註子 agent。之後：三條回來補題進 questions.js。
 - 16:2x B5 hook 補事件回來（6 題全推甲；第 2 題「started 失敗不擋起來」跟他 11-20、11-21 proto8 的決定反向，要他親自定；before_shell、tools-call 都佔了執行中 v0.1.13，進條文時要重編號），交件 72fae362d、目錄補連結。回答頁已收這條的題（當時只有 README）。
 - 16:3x B7 安裝回來（5 題全推甲：~/.local/share/aos、預設複製＋--link、退 proto9/home、一個 shell 一套系統、aos-directive 先抄；實驗抓到 iface/tool 找 ../py、.pyc、路徑含空白、aos-user 撞名），交件、目錄補連結。還沒收進回答頁（等 eca 一起補）。
+- 16:39 B6 eca 回來（7 題全推甲：另一個本體、S/agent/llm 指 CLI 轉接、agent v0.1.17 小版；tmux 預設 server 唯一名；關著畫面用 claude -p --resume；畫面裡打的算一輪；停時 4 秒內關畫面；CLI 自己的 Bash 走 before_shell via cli；aos-mcp 走 tools call --own）。牽動用量、tools-call、before_shell、檢查時呼叫、盟約各一處（04 第六節）。交件、目錄補連結；題目補進回答頁待 17:00 後交。

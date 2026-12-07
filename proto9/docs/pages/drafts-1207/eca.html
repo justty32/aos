@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<!-- 12-07 規範草擬：eca 補完（搬移 I5，擬）——結論、圖、擬稿、eca 做到哪、方案比較、7 題拍板；自包含、不連外網。來源：proto8/thinking/2026-12/07/eca調查-1207/ -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>eca 補完（擬）・12-07</title>
+<style>
+:root{color-scheme:light dark;
+  --bg:#f3f7fb;--card:#ffffff;--card2:#e9f2fa;--ink:#0a2540;--muted:#46607c;
+  --sky:#17689f;--skysoft:#d8ecfa;--pink:#c92a5a;--pinksoft:#fbe3ea;--green:#1d7a46;--greensoft:#dcf2e4;--line:#c6d8ea;--gray:#8a9bb0;}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#0a2540;--card:#0e2f52;--card2:#123a63;--ink:#ffffff;--muted:#a9c6e0;
+    --sky:#8fd3ff;--skysoft:#1b4c7a;--pink:#ff7aa0;--pinksoft:#4a1c33;--green:#7ee2a8;--greensoft:#173f30;--line:#24507d;--gray:#6f86a3;}
+}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.7 "Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
+main{max-width:800px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:28px;line-height:1.3;margin:8px 0 8px}
+h2{font-size:22px;line-height:1.35;margin:40px 0 10px}
+h3{font-size:19px;line-height:1.45;margin:0 0 10px}
+p{margin:0 0 12px}
+ul,ol{padding-left:22px;margin:4px 0 12px}
+li{margin:4px 0}
+a{color:var(--sky)}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;background:var(--card2);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;line-height:1.6;background:var(--card2);border-radius:8px;padding:10px 12px;margin:6px 0 12px;overflow-x:auto;white-space:pre}
+.sub{color:var(--muted);margin-bottom:4px}
+.lead{font-size:17px;color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:18px 0}
+.concl{border-left:6px solid var(--sky)}
+.concl ol li{margin:8px 0}
+.tag{display:inline-block;font-size:12.5px;line-height:1.4;padding:1px 8px;border-radius:999px;margin-left:6px;vertical-align:1px;border:1px solid var(--sky);color:var(--sky);font-weight:600}
+.tag.draft{border-style:dashed;border-color:var(--muted);color:var(--muted)}
+.tag.ai{border-color:var(--pink);color:var(--pink)}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:8px 0 12px}
+th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600}
+tr.rec td{background:var(--skysoft)}
+.card td:first-child{white-space:nowrap}
+tr.rec td:first-child{box-shadow:inset 4px 0 0 var(--sky);font-weight:700}
+.tbl{overflow-x:auto}
+.why{border-left:3px solid var(--sky);padding:6px 12px;background:var(--card2);border-radius:0 8px 8px 0;font-size:15px;margin:6px 0 4px}
+.qid{display:inline-block;font-weight:700;color:var(--sky);margin-right:6px}
+figure{margin:14px 0 18px}
+figure svg{width:100%;height:auto;display:block}
+pre.wrap{white-space:pre-wrap;overflow-wrap:anywhere}
+figcaption{color:var(--muted);font-size:14px;margin-top:4px}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:12px 0}
+details>summary{cursor:pointer;font-weight:700;color:var(--sky);min-height:28px}
+details[open]>summary{margin-bottom:8px}
+.src{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.yes{color:var(--green);font-weight:700}
+.no{color:var(--pink);font-weight:700}
+footer{color:var(--muted);font-size:14px;margin-top:32px}
+/* svg */
+svg text{font-family:"Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif;fill:var(--ink)}
+svg .t-muted{fill:var(--muted)}
+svg .t-sky{fill:var(--sky)}
+svg .t-pink{fill:var(--pink)}
+svg .t-green{fill:var(--green)}
+svg .mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+svg .box{fill:var(--card);stroke:var(--line);stroke-width:1.5}
+svg .box2{fill:var(--card2);stroke:var(--line);stroke-width:1.5}
+svg .gate{fill:var(--skysoft);stroke:var(--sky);stroke-width:2}
+svg .gate-new{fill:var(--skysoft);stroke:var(--sky);stroke-width:2.5;stroke-dasharray:7 4}
+svg .seen{fill:var(--greensoft);stroke:var(--green);stroke-width:1.8}
+svg .unseen{fill:var(--pinksoft);stroke:var(--pink);stroke-width:1.5;stroke-dasharray:5 4}
+svg .frame{fill:none;stroke:var(--sky);stroke-width:1.8}
+svg .ln{stroke:var(--ink);stroke-width:1.6;fill:none}
+svg .ln-sky{stroke:var(--sky);stroke-width:2;fill:none}
+svg .ln-pink{stroke:var(--pink);stroke-width:1.6;fill:none;stroke-dasharray:5 4}
+svg .ln-muted{stroke:var(--gray);stroke-width:1.4;fill:none;stroke-dasharray:4 4}
+svg .ah{fill:var(--ink)}
+svg .ah-sky{fill:var(--sky)}
+svg .ah-pink{fill:var(--pink)}
+</style>
+</head>
+<body>
+<main>
+<p class="sub">aos・proto9 規範草擬・2026-12-07・搬移介面 I5</p>
+<h1>eca 補完<span class="tag draft">擬</span></h1>
+<p class="lead">eca 是身體為外面 CLI（Claude Code、pi）的 agent，跑在 tmux 裡，也就是你在 proto8 每天用的 eca-claude。你第 103 段選了甲（eca 排第 5 步），所以這是給以後用的草稿；第 124 段說「剩下的都得做」，所以先擬好。你對 eca 只說過第 26、27、29 段，其餘全是 AI 推的。全部是推薦，沒有一條已定；規範檔、原型都沒動，也沒起過任何 CLI。</p>
+
+<section class="card concl">
+<h2 style="margin-top:0">結論</h2>
+<ol>
+<li><b>難處</b>：一般 agent 的一輪是「agent 問模型 → 模型要工具 → agent 叫工具」。eca 的一輪整個在 CLI 裡，CLI 自己叫工具、自己存對話。agent 規範裡講「一輪裡面」的幾條，eca 沒辦法照字面做。</li>
+<li><b>推薦的形狀</b>：
+  <ul>
+  <li>eca 是另一支本體，收話、listen、status、hook、goal 都跟 agent 共用，只把「一輪」換成「交給 CLI、等它答完」。</li>
+  <li>原始碼的 <code>S/agent/llm</code> 直接寫一支「CLI 轉接」，所以 <code>llm set</code> 換 model 跟一般 agent 一樣打。</li>
+  <li>agent 開一小版（約 10 行），只放寬「一輪可以交給外面做」。其餘 agent 的呼叫，eca 全收。</li>
+  </ul></li>
+<li><b>畫面</b>：照你第 26 段，開在預設的 tmux server，名字例如 <code>aos-3-a1b2c3</code>，<code>tmux attach -t</code> 直接接上。畫面關著時，話照樣答：起一次不帶畫面的 CLI，接同一個對話。</li>
+<li><b>忙閒與回答</b>：靠 CLI 自己的 hook，不看畫面猜。<b>你在畫面上自己打的那一輪也算一輪</b>：busy、記進 history、發 done。</li>
+<li><b>工具</b>：<code>aos-mcp &lt;X&gt;</code> 把 aos 工具交給 CLI，叫的是 <code>X agent tools call --own</code>，照樣過驗參數與 hook。CLI 自己的 Bash 跑之前，發 before_shell。</li>
+<li><b>停</b>：CLI 和畫面算 eca 自己的一部分，停就一起收，4 秒內。再起後接回原來的對話。</li>
+<li><b>量</b>：條文約 85 行；原型約 1050 行（含一支假 CLI），要先有 <code>tools call</code>。</li>
+</ol>
+<p style="margin:0"><b>拍板題 7 題</b>：<a href="#q1">形狀</a>、<a href="#q2">tmux</a>、<a href="#q3">畫面關著</a>、<a href="#q4">你打的那一輪</a>、<a href="#q5">停時畫面</a>、<a href="#q6">CLI 的 Bash</a>、<a href="#q7">aos 工具算誰叫的</a>。全部推薦甲。</p>
+</section>
+
+<h2>圖一：eca 的一輪，兩條路</h2>
+<figure>
+<svg viewBox="0 0 740 400" role="img" aria-label="say 進到 eca 本體；畫面關著時起一次不帶畫面的 CLI，畫面開著時把話貼進 tmux 裡的 CLI；兩條路接同一個 CLI 對話；CLI 的 hook 告訴 eca 忙閒與回答；人也可以在畫面上直接打字">
+  <defs>
+    <marker id="b1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+    <marker id="b1s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-sky"/></marker>
+  </defs>
+  <rect x="8" y="160" width="120" height="70" rx="10" class="box2"/>
+  <text x="68" y="188" text-anchor="middle" font-size="14" class="mono">say／ask</text>
+  <text x="68" y="210" text-anchor="middle" font-size="12" class="t-muted">agent、人、腳本</text>
+
+  <rect x="160" y="140" width="150" height="110" rx="12" class="gate"/>
+  <text x="235" y="168" text-anchor="middle" font-size="15" font-weight="700">eca 本體</text>
+  <text x="235" y="190" text-anchor="middle" font-size="12.5">收話、id、listen</text>
+  <text x="235" y="208" text-anchor="middle" font-size="12.5">status、hook、goal</text>
+  <text x="235" y="226" text-anchor="middle" font-size="12.5" class="t-sky">一輪＝交給 CLI</text>
+
+  <path d="M128,195 L158,195" class="ln" marker-end="url(#b1)"/>
+
+  <rect x="372" y="40" width="200" height="74" rx="10" class="box"/>
+  <text x="472" y="64" text-anchor="middle" font-size="14" font-weight="700">畫面關著</text>
+  <text x="472" y="84" text-anchor="middle" font-size="12.5">起一次不帶畫面的 CLI</text>
+  <text x="472" y="102" text-anchor="middle" font-size="12" class="mono t-muted">claude -p --resume &lt;id&gt;</text>
+
+  <rect x="372" y="250" width="200" height="96" rx="10" class="box"/>
+  <text x="472" y="274" text-anchor="middle" font-size="14" font-weight="700">畫面開著</text>
+  <text x="472" y="294" text-anchor="middle" font-size="12.5">tmux 裡的 CLI</text>
+  <text x="472" y="312" text-anchor="middle" font-size="12" class="mono t-muted">aos-3-a1b2c3</text>
+  <text x="472" y="332" text-anchor="middle" font-size="12.5">話貼進去，跟人打的一樣</text>
+
+  <path d="M310,170 C340,140 345,90 370,80" class="ln" marker-end="url(#b1)"/>
+  <path d="M310,222 C340,250 345,290 370,296" class="ln" marker-end="url(#b1)"/>
+
+  <rect x="610" y="140" width="122" height="110" rx="10" class="seen"/>
+  <text x="671" y="166" text-anchor="middle" font-size="14" font-weight="700">同一個</text>
+  <text x="671" y="186" text-anchor="middle" font-size="14" font-weight="700">CLI 對話</text>
+  <text x="671" y="210" text-anchor="middle" font-size="12" class="mono">X/eca/session</text>
+  <text x="671" y="230" text-anchor="middle" font-size="12" class="t-muted">記著對話 id</text>
+  <path d="M572,80 C600,95 610,120 640,140" class="ln-muted"/>
+  <path d="M572,296 C600,285 610,270 640,250" class="ln-muted"/>
+
+  <rect x="372" y="150" width="200" height="74" rx="10" class="box2"/>
+  <text x="472" y="174" text-anchor="middle" font-size="13">CLI 自己的 hook</text>
+  <text x="472" y="194" text-anchor="middle" font-size="12" class="t-muted">收到一句 → busy</text>
+  <text x="472" y="212" text-anchor="middle" font-size="12" class="t-muted">答完（Stop）→ 回答、idle</text>
+  <path d="M372,187 L314,187" class="ln-sky" marker-end="url(#b1s)"/>
+
+  <rect x="610" y="300" width="122" height="64" rx="10" class="box2"/>
+  <text x="671" y="326" text-anchor="middle" font-size="13">你在畫面上</text>
+  <text x="671" y="346" text-anchor="middle" font-size="13">直接打字</text>
+  <path d="M610,330 L576,322" class="ln" marker-end="url(#b1)"/>
+  <text x="472" y="384" text-anchor="middle" font-size="12.5" class="t-sky">你打的那一輪也算：busy、記進 history、發 done</text>
+</svg>
+<figcaption>畫面開與關，接的是同一個 CLI 對話。忙閒與回答都從 CLI 自己的 hook 來，不看畫面猜。唯一讀畫面的地方，是看輸入框裡有沒有人打到一半；看不出來就先不送。</figcaption>
+</figure>
+
+<h2>圖二：aos 工具怎麼到 CLI，CLI 自己的工具管到哪</h2>
+<figure>
+<svg viewBox="0 0 740 330" role="img" aria-label="CLI 經 aos-mcp 叫 X agent tools call --own，走驗參數、before_tool、before_shell、執行；CLI 自己的 Bash 之前 eca 發 before_shell；CLI 自己的 Write、Edit 不經過 agent">
+  <defs>
+    <marker id="b2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+    <marker id="b2p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-pink"/></marker>
+  </defs>
+  <rect x="8" y="30" width="110" height="270" rx="12" class="box2"/>
+  <text x="63" y="58" text-anchor="middle" font-size="15" font-weight="700">CLI</text>
+  <text x="63" y="78" text-anchor="middle" font-size="12" class="t-muted">（Claude Code）</text>
+
+  <text x="63" y="122" text-anchor="middle" font-size="13">aos 工具</text>
+  <text x="63" y="200" text-anchor="middle" font-size="13">自己的 Bash</text>
+  <text x="63" y="270" text-anchor="middle" font-size="13">自己的</text>
+  <text x="63" y="288" text-anchor="middle" font-size="13">Write、Edit</text>
+
+  <rect x="150" y="96" width="120" height="50" rx="10" class="box"/>
+  <text x="210" y="118" text-anchor="middle" font-size="13" class="mono">aos-mcp &lt;X&gt;</text>
+  <text x="210" y="136" text-anchor="middle" font-size="11.5" class="t-muted">拆收尾、isError</text>
+  <path d="M118,120 L148,120" class="ln" marker-end="url(#b2)"/>
+
+  <rect x="296" y="96" width="140" height="50" rx="10" class="gate"/>
+  <text x="366" y="116" text-anchor="middle" font-size="12" class="mono">tools call --own</text>
+  <text x="366" y="134" text-anchor="middle" font-size="11.5" class="t-sky">via: llm</text>
+  <path d="M270,120 L294,120" class="ln" marker-end="url(#b2)"/>
+
+  <rect x="460" y="96" width="270" height="50" rx="10" class="seen"/>
+  <text x="595" y="116" text-anchor="middle" font-size="12.5">驗參數 → before_tool → before_shell</text>
+  <text x="595" y="134" text-anchor="middle" font-size="12.5">→ 執行 → tool 事件</text>
+  <path d="M436,120 L458,120" class="ln" marker-end="url(#b2)"/>
+
+  <rect x="150" y="174" width="286" height="50" rx="10" class="gate-new"/>
+  <text x="293" y="195" text-anchor="middle" font-size="12.5">CLI 的 PreToolUse(Bash) → eca 發</text>
+  <text x="293" y="213" text-anchor="middle" font-size="12.5" class="mono">before_shell（via: cli）</text>
+  <path d="M118,198 L148,198" class="ln" marker-end="url(#b2)"/>
+  <rect x="460" y="174" width="270" height="50" rx="10" class="seen"/>
+  <text x="595" y="195" text-anchor="middle" font-size="12.5">-b 的 hook 回非 0 就擋</text>
+  <text x="595" y="213" text-anchor="middle" font-size="12.5">理由回給 CLI 的模型</text>
+  <path d="M436,198 L458,198" class="ln" marker-end="url(#b2)"/>
+
+  <rect x="150" y="252" width="580" height="50" rx="10" class="unseen"/>
+  <text x="440" y="273" text-anchor="middle" font-size="12.5" class="t-pink">agent 看不到：不驗參數、不發 before_tool、tool</text>
+  <text x="440" y="291" text-anchor="middle" font-size="12.5" class="t-pink">要細管，用 CLI 自己的 hook（S/eca/settings）</text>
+  <path d="M118,278 L148,278" class="ln-pink" marker-end="url(#b2p)"/>
+</svg>
+<figcaption>aos 工具經 aos-mcp 走的是 agent 的同一條路，hook 看到的是 <code>via: llm</code>（第 7 題）。Bash 那一條是第 6 題；你在畫面上自己打的 <code>!xxx</code> 不經過，它不是牆。</figcaption>
+</figure>
+
+<h2>圖三：改了 history，CLI 那邊怎麼跟</h2>
+<figure>
+<svg viewBox="0 0 740 250" role="img" aria-label="history append 不換對話，下一輪一起交給 CLI；history rm、set、summarize、ctl cancel 下一輪換新的 CLI 對話並帶紀錄；在畫面上按 Esc 算沒問成，話留著、不換對話">
+  <rect x="8" y="20" width="230" height="64" rx="10" class="box"/>
+  <text x="123" y="46" text-anchor="middle" font-size="14" class="mono">history append</text>
+  <text x="123" y="68" text-anchor="middle" font-size="12.5" class="t-muted">加在最後</text>
+  <rect x="270" y="20" width="460" height="64" rx="10" class="seen"/>
+  <text x="500" y="46" text-anchor="middle" font-size="13.5">不換對話：加的那幾則跟下一輪的話一起交給 CLI</text>
+  <text x="500" y="68" text-anchor="middle" font-size="12.5" class="t-muted">tools call 擬稿說的「要讓它知道就 append」照樣便宜</text>
+
+  <rect x="8" y="96" width="230" height="64" rx="10" class="box"/>
+  <text x="123" y="122" text-anchor="middle" font-size="13" class="mono">rm／set／summarize</text>
+  <text x="123" y="144" text-anchor="middle" font-size="13" class="mono">ctl cancel</text>
+  <rect x="270" y="96" width="460" height="64" rx="10" class="gate"/>
+  <text x="500" y="122" text-anchor="middle" font-size="13.5">下一輪換一個新的 CLI 對話，把 history 帶進去</text>
+  <text x="500" y="144" text-anchor="middle" font-size="12.5" class="t-muted">照字面「等於沒發生過」；代價：CLI 讀過的檔、工具結果不在了</text>
+
+  <rect x="8" y="172" width="230" height="64" rx="10" class="box"/>
+  <text x="123" y="198" text-anchor="middle" font-size="13.5">你在畫面上按 Esc</text>
+  <text x="123" y="220" text-anchor="middle" font-size="12.5" class="t-muted">或畫面被關掉</text>
+  <rect x="270" y="172" width="460" height="64" rx="10" class="box2"/>
+  <text x="500" y="198" text-anchor="middle" font-size="13.5">算「沒問成」：話留著，不換對話</text>
+  <text x="500" y="220" text-anchor="middle" font-size="12.5" class="t-muted">已經在 CLI 對話裡的不再送；下一輪的回答照樣算它們的</text>
+</svg>
+<figcaption>eca 自己為了跟上 CLI 改的（記你打的那一輪、CLI 壓完換成摘要、<code>/clear</code> 清空）不算，不會觸發換對話。</figcaption>
+</figure>
+
+<h2>圖四：誰疊在誰上面</h2>
+<figure>
+<svg viewBox="0 0 740 230" role="img" aria-label="呼叫格式在最底，上面是 proc 與 kernel，再上面是 agent，最上面是 eca；agent 開一小版放寬一輪可以交給外面做；eca 只加不改">
+  <rect x="40" y="180" width="660" height="40" rx="8" class="box2"/>
+  <text x="370" y="205" text-anchor="middle" font-size="14">呼叫格式</text>
+  <rect x="40" y="134" width="320" height="40" rx="8" class="box"/>
+  <text x="200" y="159" text-anchor="middle" font-size="14">proc</text>
+  <rect x="380" y="134" width="320" height="40" rx="8" class="box"/>
+  <text x="540" y="159" text-anchor="middle" font-size="14">kernel</text>
+  <rect x="40" y="76" width="660" height="52" rx="8" class="box"/>
+  <text x="240" y="100" text-anchor="middle" font-size="14">agent（執行中的本體）</text>
+  <rect x="440" y="84" width="250" height="36" rx="8" class="gate-new"/>
+  <text x="565" y="107" text-anchor="middle" font-size="12.5">v0.1.17：一輪可以交給外面做</text>
+  <rect x="40" y="18" width="660" height="52" rx="8" class="gate"/>
+  <text x="240" y="42" text-anchor="middle" font-size="14" font-weight="700">eca</text>
+  <text x="240" y="60" text-anchor="middle" font-size="12.5" class="t-muted">只加：open、close、watch、peek、X/eca/</text>
+  <text x="565" y="50" text-anchor="middle" font-size="12.5" class="t-sky">做不到字面的，放寬寫在 agent 那層</text>
+</svg>
+<figcaption>盟約擬稿的規矩：被疊的贏，疊上去的只能加。所以「CLI 不是 v0.1.3 那種 llm」這件事，寫在 agent 系列的一小版，不寫在 eca 裡。</figcaption>
+</figure>
+
+<h2>條文擬稿<span class="tag draft">擬</span><span class="tag ai">版號 AI 取的</span></h2>
+<p>照你的條文寫法。今天別的擬稿已經佔了執行中的本體 v0.1.12～v0.1.16、eca v0.1.1、原始碼 v0.1.6，所以這裡取：執行中的本體 v0.1.17；另起「eca・原始碼」v0.1.0；eca v0.1.2～v0.1.5。進 UA 時照當時的順序重編。</p>
+<details open>
+<summary>條文全文（約 85 行）</summary>
+<pre class="wrap">aos agent規範v0.1.17・執行中的本體（一輪交給外面做的agent）【擬】：
+    v0.1.3的「呼叫llm」（stdin、stdout的格式）、v0.1.4的「呼叫llm時，stdin的tools就是各支的tooldef」，說的是agent自己跑一輪時怎麼做。
+    疊在這份上面的規範，可以把一輪整個交給外面做（例如eca交給CLI），怎麼交由那份規範定。這種agent：
+        1.對外的呼叫一個不少：say、ask、listen、chat、ctl、status、history、system、llm、tools、hook、emit、goal照樣收，返回碼照舊。
+        2.llm照舊是一個路徑與參數，X agent llm、llm set照舊；那份規範可以只收它會用的那幾種，別的返回碼非0。
+        3.各條裡的「兩步之間」「下次問模型」「問模型之前」，在這種agent上是「兩輪之間」「下一輪開始」「把一輪交出去之前」；「沒問成」是交出去的那一輪沒做成。
+        4.工具是外面那個在叫：經agent叫的（tools call）照樣驗參數、發before_tool、tool；外面自己的工具agent看不到，由那份規範寫明。done的 "tools" 怎麼數，由那份規範定。
+        5.compact（v0.1.16【擬】）：可以交給外面做；-k、-n、auto、check可以不收（返回碼非0），compacted事件的欄位可以少。
+
+aos eca agent規範v0.1.0・原始碼（依agent規範・原始碼v0.1.3，領域爲eca）【擬】：
+    eca的原始碼是一份agent原始碼（kernel exec &lt;S&gt; 起成一隻eca），多一個 S/eca/ 夾。
+    1.S/agent/llm：一行，路徑是一支CLI轉接，後面是給它的參數。例如 /opt/aos/lib/eca/claude --model opus --effort high。
+        CLI轉接：替eca起CLI、交話、讀回答的程式，一種CLI一支。eca怎麼叫它是實作，這版不定。
+      S/agent/system、S/agent/tools/、S/agent/hooks/ 照agent原始碼v0.1.3。
+    2.S/eca/ 底下（都可以沒有；照agent原始碼v0.1.3的找檔規則）：
+        S/eca/flags：多給CLI的旗標，一行一個argv（一個argv裡可以有空白）。轉接自己會帶的那幾個不准寫，寫了起不來。
+        S/eca/settings：CLI自己的設定（例如Claude Code的settings，裡面可以掛CLI自己的hook）；跟eca要用的併在一起。
+        S/eca/mcp/：別的MCP server，一台一個檔。
+        S/eca/tools_sub：一行一個工具名；CLI自己再起的子agent只拿得到這幾支aos工具。沒有這個檔就一支都不給。
+        哪支CLI認哪幾項，由那支轉接說明；不認的不理。
+    3.S eca flags 這類呼叫就是印出那個檔（呼叫格式第4條）。只能看。
+    4.S agent ask（agent原始碼v0.1.1，可選）：有做的話不開畫面。
+
+aos eca agent規範v0.1.2（一輪；依agent規範v0.1.17・執行中的本體）【擬】：
+    eca是一輪交給外面做的agent（agent v0.1.17）：外面就是CLI。
+    1.起來時不起CLI、不開畫面；第一句話來了才起。
+        CLI起在這個proc的cwd（agent v0.1.13）。env給 AOS_AGENT_SELF 與 AOS_KERNEL（都是這隻的根基）；eca自己被起時拿到的AOS_PROC_SELF、AOS_KERNEL不往下傳。
+    2.一輪：把收下的話交給CLI，等CLI這一輪答完；回答＝CLI這一輪最後的回覆文字。
+        畫面開著：話送進畫面裡的CLI，跟人打的一樣出現在畫面上。
+        畫面沒開：起一次不帶畫面的CLI，答完就結束。
+        兩種接的是同一個CLI對話；對話的id記在 X/eca/session（可讀檔）。
+    3.busy＝CLI正在答（不管是誰起的頭）。在不在答、答完了沒，靠CLI自己的通知（例如Claude Code的hook），不看畫面猜。
+        CLI的通知回到eca的路放在 X/eca/ 底下，是實作，不算介面。
+    4.話什麼時候算「收進這一輪」（agent v0.1.0的ask逾時）：交給CLI的那一刻。
+      正在答時又來話（agent v0.1.0的插話）：畫面開著就馬上送進去，CLI自己在下一步之前收，共用這一輪的回答；畫面沒開，等這一輪完，下一輪一起送。--queue照舊。
+    5./開頭的話是CLI自己的指令（例如 /compact、/clear）：原樣交給CLI，自己一輪，不跟別句併；回答是CLI印的，可以是空的。
+    6.畫面的輸入框裡有人打到一半的字、或畫面停在CLI自己的選單（例如權限提問）：先不送，等好了再送；不清人的字，不替人按鍵。等的原因寫進status第二行之後。
+    7.人在畫面上自己打的一輪也算一輪：status是busy；答完，history記一則user、一則assistant，發done（"ids" 是空的）。不發received、不經before_received。
+        人在畫面上打的CLI指令（/xxx、!xxx）不記。
+    8.history：eca這邊只記話與每輪最後的回答；CLI中間叫的工具在CLI自己的紀錄裡，history ls看不到。
+        history append：加的那幾則跟下一輪的話一起交給CLI，不換對話。
+        history rm、set、summarize改到已經交給CLI的、或ctl cancel：下一輪換一個新的CLI對話，把history帶進去（太長只帶後面的；上限是實作）。
+        CLI那邊接不回原來的對話時（例如換了cwd、換了另一種CLI）也一樣。
+        eca自己爲了跟上CLI改的不算（第7條、CLI壓過換成摘要、/clear清空）。
+    9.system set、llm set：下一輪起生效，對話接著。畫面開著時，eca在兩輪之間讓畫面裡的CLI跟上。
+        llm set只收CLI轉接；不是的返回碼非0，stdout用英文說明。換成另一種CLI，照第8條換新對話。
+    10.ctl pause：這一輪做完才停住，不再把話交給CLI；人在畫面上打的不擋。ctl resume照舊。
+       ctl cancel：打斷CLI這一輪（畫面開著送中斷鍵，沒開就收掉那個CLI），照agent v0.1.1、v0.1.8拿掉history裡的、發cancelled；下一輪換新的CLI對話（第8條）。
+       人在畫面上自己打斷的（例如按Esc）、或畫面被關掉：算這一輪沒問成（agent v0.1.3）：話留著；已經在CLI對話裡的不再送，下一輪的回答照樣算它們的。
+    11.事件：before_llm在把一輪交給CLI之前發一次（人打的那輪不發）；llm_failed是這一輪沒做成（CLI出錯、被打斷）。
+        done的 "tools"：CLI這一輪叫了幾次工具，它自己的（例如Bash）與aos的都算。
+    12.停（ctl stop、被kernel收掉、sleep）：CLI與畫面是eca自身的一部分（盟約第7條），一起收掉，照盟約一d在4秒內；沒答完的話照agent v0.1.9留著。
+        再起之後是idle、畫面沒開；下一輪接著原來的CLI對話。
+
+aos eca agent規範v0.1.3（畫面；補v0.1.0）【擬】：
+    1.open印的名字xxx：預設的tmux server上的一個session名，整台不重複，只用英文、數字、底線、-；同一隻eca每次開都是同一個名字。
+        開著時 X/eca/screen 是一行這個名字（X eca screen 印的一樣）；沒開時是空的。
+        「已經開著」＝這個session在、裡面的CLI還活著。CLI自己結束了（例如人打 /exit）就是沒開。
+        沒開畫面的一輪正在答時不能open：返回碼非0，stdout用英文說明，請等它答完或用watch。
+        -a 在交給對方執行時（.sock、.in/.out）：不開，返回碼非0，stdout用英文說明-a只能自己執行。
+        tmux不在、CLI不在、名字被別人用了：返回碼非0，stdout用英文說明。
+    2.close：正在回答（busy）就拒絕，人打的那一輪也算。close之後照樣能say（v0.1.2第2條）。
+    3.watch：一行一件事（CLI說的話、叫了哪支工具、成功與否），給人看的文字；-j 改成一行一個JSON。
+        沒有一輪在跑：馬上結束，返回碼0，stdout一行 idle；-w（--wait）改成等下一輪開始。
+        這一輪答完，返回碼0；被丟掉、沒做成，返回碼1，最後一行是原因；agent停了，照agent v0.1.12回 agent stopped、返回碼1。
+        看的人斷線不影響它；可以好幾個人同時看。
+    4.peek status：eca自己答，不問CLI、不起東西。一行一項（名字 TAB 值）：cli、llm、session、screen、busy或idle；後面可以再加。
+      peek usage：另起一個CLI問，不碰這隻的對話、不往畫面送字；最多等30秒。那支CLI沒有這個指令，返回碼非0。
+      唯讀的（檢查時可以叫）：peek status、X eca screen、X eca session。其餘都不是。
+
+aos eca agent規範v0.1.4（工具；依agent規範的tools call【擬】、before_shell【擬】）【擬】：
+    1.aos工具經aos-mcp交給CLI：$AOS_HOME/bin/aos-mcp [--only &lt;檔&gt;] &lt;X&gt;，一支stdio的MCP server；X是這隻eca的根基（絕對路徑）。eca起CLI時替它接上。
+        列工具＝X agent tools ls -j；叫工具＝X agent tools call --own &lt;名字&gt;，參數走stdin。
+        它是自己執行的包裝（呼叫格式v0.0.11）：把收尾拿掉；返回碼非0（含沒收尾的125）就回isError，stdout照樣當內容。
+        每次叫完重跑一次 tools ls -j，跟上次不一樣就通知CLI清單變了。一次呼叫一條連線，不互等。CLI取消一次呼叫＝把那條連線關掉。
+        --only &lt;檔&gt;：只列、只叫檔裡的名字（一行一個）；給子agent用。
+    2.tools call --own：eca加的修正，說這次是它自己的CLI叫的；事件JSON的 "via" 是 "llm"。其餘照tools call。誰都能加，不是牆。
+    3.CLI自己的工具（Bash、Write…）不經agent：不驗參數，不發before_tool、tool。
+        例外：CLI要跑shell指令之前（例如Claude Code的Bash），eca發before_shell：{"agent", "name": CLI的工具名, "id", "command", "cwd", "args", "via": "cli"}；擋法照before_shell，理由回給CLI的模型。
+        人在畫面上自己跑的（!xxx）、CLI不通知的，不經過。
+        要再細管CLI自己的工具，用CLI自己的hook（原始碼的S/eca/settings）。
+    4.CLI自己再起的子agent：只拿得到原始碼S/eca/tools_sub列的aos工具；沒列就一支都不給。它們經Bash自己叫aoscall的擋不住。
+
+aos eca agent規範v0.1.5（用量與compact；取代v0.1.1【擬】那個佔位）【擬】：
+    X agent tokens：從CLI的紀錄讀得到就照印（last＝CLI最近一次問模型的；total＝這隻eca經手的各輪加起來）；讀不到的照「不知道」印。額度照舊 peek usage。
+    X agent compact [指示]：等同 X agent ask /compact [指示]，CLI自己壓，等它做完才回。-k、-n、auto、check不收（agent v0.1.17第5點）：返回碼非0，stdout用英文說明。
+    壓完（誰起的頭都算，CLI自動壓的也算）：history照v0.1.2第8條換成摘要，用emit發compacted（JSON只有 "agent"、"n"、"auto"）。原文在CLI自己的紀錄裡，eca不另留。</pre>
+</details>
+<details>
+<summary>例子</summary>
+<pre class="wrap">$ aoscall K kernel exec /opt/aos/src/eca-claude        # 一秒內回，CLI 還沒起
+3
+$ X=K/kernel/procs/3
+$ aoscall $X agent ask 這個夾有幾個檔                    # 畫面沒開：起一次不帶畫面的 CLI
+12 個。
+$ aoscall $X eca open                                   # 接同一個對話
+aos-3-a1b2c3
+$ tmux attach -t aos-3-a1b2c3                           # 在裡面自己打一輪，離開
+$ aoscall $X agent history ls -n 2                      # 人打的那一輪也在
+3	user	順便看一下 run.sh
+4	assistant	看了，第 40 項……
+$ aoscall $X agent llm set /opt/aos/lib/eca/claude --model haiku   # 下一輪起用 haiku，對話接著
+$ echo '外面剛替你跑了 build' | aoscall $X agent history append     # 不換對話，下一輪一起交給 CLI
+$ aoscall $X agent history rm 1-2                       # 改到過去的：下一輪換新的 CLI 對話，帶第 3 則以後</pre>
+</details>
+
+<h2>eca 做到哪</h2>
+<p>agent 規範每一項在 eca 上怎麼做。「一小版」＝agent v0.1.17。</p>
+<div class="tbl"><table>
+<thead><tr><th>agent 的項目</th><th>在 eca 上</th></tr></thead>
+<tbody>
+<tr><td>say、ask、listen、chat、<code>--queue</code>、返回碼 3</td><td class="yes">照做。「收進這一輪」＝交給 CLI 的那一刻</td></tr>
+<tr><td>插話（併進這一輪）</td><td>畫面開著：馬上送，CLI 自己收；畫面關著：等下一輪</td></tr>
+<tr><td>ctl pause／resume</td><td>兩輪之間停，不再交話給 CLI；一輪裡面停不住（一小版）</td></tr>
+<tr><td>ctl cancel、cancelled</td><td class="yes">照做：打斷 CLI、history 拿掉、下一輪換新 CLI 對話</td></tr>
+<tr><td>status</td><td class="yes">照做；busy 也包括你在畫面上打的那一輪</td></tr>
+<tr><td>history ls</td><td>只有 user、assistant；工具來回在 CLI 自己的紀錄裡</td></tr>
+<tr><td>history append</td><td class="yes">照做：下一輪一起交給 CLI，不換對話</td></tr>
+<tr><td>history rm／set／summarize</td><td class="yes">照做：下一輪換新 CLI 對話，帶紀錄</td></tr>
+<tr><td>system、system set</td><td class="yes">照做：附加在 CLI 自己的系統提示後面，下一輪起生效</td></tr>
+<tr><td>llm、llm set</td><td class="yes">照做：路徑是 CLI 轉接，只收轉接</td></tr>
+<tr><td>呼叫 llm 的格式（v0.1.3）</td><td class="no">不照：CLI 不是這種 llm（一小版放寬）</td></tr>
+<tr><td>tools、驗 inputSchema、<code>AOS_AGENT_SELF</code></td><td>aos 工具照做，經 aos-mcp；CLI 自己的工具不驗</td></tr>
+<tr><td>hook、<code>-b</code>、emit、goal</td><td class="yes">照做</td></tr>
+<tr><td>received、before_received</td><td>照做；你在畫面上打的不發（打進去了，擋不了）</td></tr>
+<tr><td>done 與 <code>"tools"</code></td><td class="yes">照做；<code>"tools"</code>＝CLI 這一輪叫的全部工具；你打的那輪 <code>ids</code> 是空的</td></tr>
+<tr><td>tool、before_tool</td><td>aos 工具照做（<code>via: llm</code>）；CLI 自己的不發</td></tr>
+<tr><td>before_llm、llm_failed</td><td>一輪一次：交給 CLI 之前；沒做成、被打斷算 llm_failed</td></tr>
+<tr><td>停了再起、也是 kernel、cwd</td><td class="yes">照做；多存對話 id；換了 cwd 就換新 CLI 對話</td></tr>
+<tr><td>tools call、before_shell（擬）</td><td>照做；多 <code>--own</code>；Bash 也發 before_shell（<code>via: cli</code>）</td></tr>
+<tr><td>tokens、compact（擬）</td><td>tokens 從 CLI 的紀錄讀；compact 交給 CLI 自己壓，<code>-k</code>、<code>-n</code>、<code>auto</code> 不收</td></tr>
+</tbody></table></div>
+
+<h2>方案比較（第 1 題的形狀）</h2>
+<div class="tbl"><table>
+<thead><tr><th>方案</th><th>你在畫面上打的那一輪</th><th><code>llm set</code></th><th>pause、cancel、history</th><th>agent 條文</th><th>盟約</th></tr></thead>
+<tbody>
+<tr class="rec"><td>甲 另一支本體＋<code>S/agent/llm</code> 是 CLI 轉接＋一小版<span class="tag">推薦</span></td><td class="yes">看得到</td><td>跟一般 agent 一樣</td><td>都收</td><td>約 10 行</td><td class="yes">合</td></tr>
+<tr><td>乙 同甲，CLI 寫在 <code>S/eca/cli</code></td><td class="yes">看得到</td><td>要另外定</td><td>都收</td><td>約 12 行</td><td class="yes">合</td></tr>
+<tr><td>丙 一般 agent＋CLI 小殼當 llm</td><td class="no">看不到</td><td>一樣</td><td>cancel 停不了 CLI</td><td>0 行</td><td class="yes">合</td></tr>
+<tr><td>丁 只做畫面</td><td class="yes">看得到</td><td>—</td><td>—</td><td>要寫「關著不能 say」</td><td class="no">跟 close 的用意不合</td></tr>
+<tr><td>戊 做不到的回非 0</td><td class="yes">看得到</td><td class="no">回非 0</td><td class="no">回非 0</td><td>0 行</td><td class="no">不合</td></tr>
+</tbody></table></div>
+
+<h2>拍板題（7 題）</h2>
+<p>在終端跟 eca-aos 說「eca 第 1 題 甲」這樣就好，可以一次說好幾題。沒意見的題可以說「照推薦」。</p>
+
+<article class="card" id="q1">
+<h3><span class="qid">第 1 題</span>eca 的身體、原始碼、做不到的必有項</h3>
+<div class="tbl"><table>
+<thead><tr><th></th><th>做法</th><th>後果</th></tr></thead>
+<tbody>
+<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>另一支 eca 本體；<code>S/agent/llm</code> 指 CLI 轉接；agent 開一小版 v0.1.17，只放寬「一輪可以交給外面做」；其餘全收</td><td><code>llm set</code> 換 model 兩種 agent 一樣打；你在畫面上打的看得到。agent 多約 10 行；rm、set、summarize、cancel 之後換新的 CLI 對話</td></tr>
+<tr><td>乙</td><td>同甲，但 CLI 寫在 <code>S/eca/cli</code></td><td>CLI 不跟 llm 混在一起；<code>X agent llm</code> 在 eca 上要另外定</td></tr>
+<tr><td>丙</td><td>一般 agent，把 llm 換成一支 CLI 小殼</td><td>agent 條文與原型都不動；你在畫面上打的那一輪 agent 不知道（status 說 idle）；cancel 停不了 CLI</td></tr>
+</tbody></table></div>
+<p class="why"><b>為什麼推薦甲：</b>你每天就是在畫面上打字，丙會讓 status 說錯。盟約要「改就到被疊的那層開新版」，甲只在 agent 開一小版，對外的呼叫一個不少。v0.1.3 說「換model、effort就是同一個路徑換參數」，CLI 轉接放在 <code>S/agent/llm</code>，這句在 eca 上一字不改。</p>
+</article>
+
+<article class="card" id="q2">
+<h3><span class="qid">第 2 題</span>畫面的 tmux 開在哪、名字是什麼</h3>
+<div class="tbl"><table>
+<thead><tr><th></th><th>做法</th><th>後果</th></tr></thead>
+<tbody>
+<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>預設的 tmux server；名字像 <code>aos-3-a1b2c3</code>，整台不重複</td><td><code>tmux attach -t aos-3-a1b2c3</code> 直接接上。你的 <code>tmux ls</code> 看得到它們；你的 tmux 設定照用；<code>tmux kill-server</code> 會全關（對話還在）</td></tr>
+<tr><td>乙</td><td>aos 自己一個 server（<code>tmux -L aos</code>）</td><td>跟你自己的 tmux 分開；要打 <code>tmux -L aos attach -t xxx</code></td></tr>
+<tr><td>丙</td><td>每隻自己的 socket（proto8），名字都叫 <code>cli</code></td><td>最後一行只能印整條指令，不合第 26 段</td></tr>
+</tbody></table></div>
+<p class="why"><b>為什麼推薦甲：</b>你第 26 段說「stdout最後一行應該是xxx，讓我們可以用tmux attach -t xxx接上」。只有預設 server 照字面成立。proto8 用自己的 socket，是因為 /mnt/c 上開不了 socket；預設 server 的 socket 在 /tmp，沒有這個問題。</p>
+</article>
+
+<article class="card" id="q3">
+<h3><span class="qid">第 3 題</span>畫面關著時，對它 say</h3>
+<div class="tbl"><table>
+<thead><tr><th></th><th>做法</th><th>後果</th></tr></thead>
+<tbody>
+<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>起一次不帶畫面的 CLI 答這一輪，接同一個對話（proto8）</td><td>不開畫面也能用，最穩；這一輪在答時不能 open（請用 watch）</td></tr>
+<tr><td>乙</td><td>自動在背景把畫面開起來，再送進去</td><td>只有一條路；每隻 eca 都掛著一個沒人看的互動 CLI</td></tr>
+<tr><td>丙</td><td>拒絕，請先 open</td><td>最簡單；腳本要自己先 open</td></tr>
+</tbody></table></div>
+<p class="why"><b>為什麼推薦甲：</b>v0.1.0 的 close 說「對話保留」，意思是畫面關了對話還能用。proto8 的不帶畫面那條路是用得最久、最穩的。</p>
+</article>
+
+<article class="card" id="q4">
+<h3><span class="qid">第 4 題</span>你在畫面上自己打的那一輪</h3>
+<div class="tbl"><table>
+<thead><tr><th></th><th>做法</th><th>後果</th></tr></thead>
+<tbody>
+<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>算一輪：busy；記進 history；發 done（<code>ids</code> 空的）</td><td><code>history ls</code> 看得到你打的；換新 CLI 對話帶得進去；goal 的催在你打完之後也會跑</td></tr>
+<tr><td>乙</td><td>busy，但不進 history、不發事件（proto8）</td><td>紀錄只有經 say 進來的；換新對話時你打的都不在</td></tr>
+<tr><td>丙</td><td>完全不管</td><td>status 可能說 idle 其實在忙</td></tr>
+</tbody></table></div>
+<p class="why"><b>為什麼推薦甲：</b>你大部分的對話是在畫面上打的。不記的話，<code>history ls</code> 是空殼，換新對話時帶進去的也是空殼。</p>
+</article>
+
+<article class="card" id="q5">
+<h3><span class="qid">第 5 題</span>eca 停的時候，畫面怎麼辦</h3>
+<div class="tbl"><table>
+<thead><tr><th></th><th>做法</th><th>後果</th></tr></thead>
+<tbody>
+<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>馬上關（CLI 一起收），4 秒內</td><td>合盟約「停往下傳」；停完不能回頭看畫面，再起後 open 接得回對話</td></tr>
+<tr><td>乙</td><td>延後 600 秒才關（proto8）</td><td>停完還能看；eca 停了、CLI 還活著，叫 aos 工具會連不上；盟約要開例外</td></tr>
+<tr><td>丙</td><td>CLI 收掉，tmux 的 session 留著，下次 open 才清</td><td>沒有活著的行程；全螢幕的 CLI 結束後留下的畫面可能是空的（沒試）</td></tr>
+</tbody></table></div>
+<p class="why"><b>為什麼推薦甲：</b>盟約擬稿說停往下傳、合計 4 秒；CLI 還活著卻連不到已經停的 eca，只會留下一堆錯誤。</p>
+</article>
+
+<article class="card" id="q6">
+<h3><span class="qid">第 6 題</span>CLI 自己的 Bash，要不要經過 before_shell</h3>
+<div class="tbl"><table>
+<thead><tr><th></th><th>做法</th><th>後果</th></tr></thead>
+<tbody>
+<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>要：CLI 跑 Bash 之前 eca 發 before_shell（<code>via: cli</code>），擋得住，理由回給模型</td><td>一支 before_shell 的 hook 兩種 agent 都能用；你打的 <code>!xxx</code> 不經過，不是牆</td></tr>
+<tr><td>乙</td><td>不要：寫明管不到，要擋用 CLI 自己的 hook</td><td>條文少 3 行；before_shell 在 eca 上幾乎不會發</td></tr>
+</tbody></table></div>
+<p class="why"><b>為什麼推薦甲：</b>你第 38 段說「之後可以開新版本，做before_shell這種」。在 eca 上，會跑任意指令的就是 CLI 的 Bash。</p>
+</article>
+
+<article class="card" id="q7">
+<h3><span class="qid">第 7 題</span>CLI 經 aos-mcp 叫 aos 工具，算誰叫的</h3>
+<div class="tbl"><table>
+<thead><tr><th></th><th>做法</th><th>後果</th></tr></thead>
+<tbody>
+<tr class="rec"><td>甲<span class="tag">推薦</span></td><td><code>tools call --own</code>：算它自己的模型叫的，hook 看到 <code>via: llm</code></td><td>給一般 agent 寫的 hook 在 eca 上不用改；誰都能加 <code>--own</code>，不是牆</td></tr>
+<tr><td>乙</td><td>一律 <code>via: call</code></td><td>tools call 擬稿一字不動；hook 分不出是它自己的模型還是外面的人</td></tr>
+<tr><td>丙</td><td>eca 另開 <code>X eca tools call</code></td><td>分得出來；同一條路寫兩次</td></tr>
+</tbody></table></div>
+<p class="why"><b>為什麼推薦甲：</b>不分的話，一支「只擋外面叫的危險工具」的 hook 會把 eca 自己的模型全擋掉。三案下 done 的 <code>"tools"</code> 都數 CLI 這一輪叫的全部工具，goal 才判斷得出有沒有進展。</p>
+</article>
+
+<h2>細節（需要時再展開）</h2>
+
+<details>
+<summary>不問，但要讓你知道的</summary>
+<ul>
+<li><code>history rm／set／summarize</code>、<code>ctl cancel</code> 之後，下一輪會換一個新的 CLI 對話、把紀錄帶進去（照 v0.1.1「等於沒發生過」、v0.1.2「下次起生效」的字面）。代價是 CLI 讀過的檔、工具結果都不在了。要留前文，就在畫面上按 Esc：算「沒問成」，話留著，不換對話。<code>history append</code> 不換。</li>
+<li>這份是搬移第 5 步，要先有 <code>tools call</code>（I4）、停了再起、cwd。</li>
+</ul>
+</details>
+
+<details>
+<summary>AI 取的小地方（做了會報）</summary>
+<ul>
+<li>名字：「CLI 轉接」、<code>X/eca/screen</code>、<code>X/eca/session</code>、<code>S/eca/flags</code>（一行一個 argv，解掉「不支援帶空白的參數」）、<code>settings</code>、<code>mcp/</code>、<code>tools_sub</code>、<code>--own</code>、<code>--only</code>、watch 的 <code>-j</code>、<code>-w</code>。</li>
+<li>tmux 名字 <code>aos-&lt;根基最後一段&gt;-&lt;路徑雜湊前 6 碼&gt;</code>，不安全的字換 <code>_</code>；eca 叫 tmux 一律用預設的 socket；起 tmux 時清掉自己的 <code>AOS_*</code>。CLI 拿到 <code>AOS_AGENT_SELF</code> 與 <code>AOS_KERNEL</code>（都是這隻自己）。</li>
+<li>被 kernel 起來時不起 CLI，第一句話來了才起；再起後不自動開畫面。</li>
+<li><code>open -a</code> 經 <code>.sock</code> 叫：不開，回非 0。</li>
+<li><code>/</code> 開頭的話自己一輪；<code>/clear</code> 之後 history 清空；CLI 壓過之後 history 換成摘要，發 compacted（只帶 <code>agent</code>、<code>n</code>、<code>auto</code>）。</li>
+<li>輸入框裡有人在打、或 CLI 停在選單：不送、不清字、不替人按鍵，原因寫進 status。</li>
+<li>watch 沒有一輪在跑就馬上回 <code>idle</code>，<code>-w</code> 才等；peek status 的欄位 cli、llm、session、screen、busy 或 idle；peek usage 最多等 30 秒。唯讀的是 <code>peek status</code>、<code>X eca screen</code>、<code>X eca session</code>。</li>
+<li><code>X agent tokens</code> 從 CLI 的紀錄讀得到就印。</li>
+<li>自動重試、冷卻（proto8 的 retry、cooldown）不進規範；Claude Code 的跨 session socket、live_mail 這版不做。</li>
+<li>aos-mcp 放 <code>$AOS_HOME/bin/</code>。Claude Code 先做，pi 第二，codex 不搬；CLI 轉接的介面等 pi 做完再定。</li>
+</ul>
+</details>
+
+<details>
+<summary>要跟著改的別份擬稿</summary>
+<ul>
+<li>用量與 compact：eca v0.1.1 佔位由 v0.1.5 取代；「<code>-k</code>、<code>-n</code>、<code>auto</code>、<code>check</code> 不收」改寫在 agent v0.1.17；壓完改成發 compacted。</li>
+<li>tools call：多一個修正 <code>--own</code>。before_shell：<code>via</code> 多一個值 <code>cli</code>。</li>
+<li>檢查時呼叫：eca 的唯讀呼叫補上；「peek 會往畫面送字」拿掉（照 proto8，peek 不碰畫面）。</li>
+<li>盟約一：加一句「eca 的 CLI 與畫面是它自身的一部分」。</li>
+<li>搬移 I5 草樣：<code>S/eca/cli</code> 改成 <code>S/agent/llm</code>＋<code>S/eca/</code>；<code>tool/aos-mcp</code> 改成 <code>bin/aos-mcp</code>。</li>
+</ul>
+</details>
+
+<details>
+<summary>原型要改多少（只估）</summary>
+<ul>
+<li><code>agent.py</code>：把「一輪」拆成可換的一段、認 <code>eca</code> 頭、<code>tools call --own</code>，約 70 行。</li>
+<li>新 <code>eca.py</code> 約 360 行；新 CLI 轉接 <code>lib/eca/claude</code> 約 280 行；新 <code>aos-mcp</code> 約 180 行；新假 CLI <code>fake_claude</code> 約 160 行。</li>
+<li><code>run.sh</code> 新測項約 60 個，用假 CLI 與這台的 tmux 3.4，不起模型。真的 Claude Code 另一支 <code>real.sh</code>，用 haiku 約 15 項，人手動跑。</li>
+</ul>
+</details>
+
+<details>
+<summary>證據不足</summary>
+<ul>
+<li>沒有原型，沒起過 CLI。Claude Code 的行為照 proto8 的實測（2.1.32x）與記憶。</li>
+<li>帶隊用假 CLI 在 tmux 3.4 試過：CLI 開了 bracketed paste 時，多行、中文、引號原樣到；沒開的話多行會半路送出；CLI 死了看得出來。沒在預設 server 上跑過真的 Claude Code。</li>
+<li>推的、沒驗：按 Esc 之後怎麼認；忙的時候貼進去的話怎麼對回哪一輪；畫面開著讓 CLI 跟上新的 system、model；權限提問看不看得出來；<code>/usage</code> 花不花額度。</li>
+<li>業界那份全憑記憶，沒上網查。今天的其他擬稿都還沒拍板，哪份改了，這份要跟著改。</li>
+</ul>
+</details>
+
+<details>
+<summary>來源與原話</summary>
+<ul class="src">
+<li>第 26 段：「甲。watch這塊要加上隨時可以退出，不影響。peek這塊可以用peek xxxx，它會自動加上/。然後open之後，stdout最後一行應該是xxx，讓我們可以用tmux attach -t xxx接上的那個。」第 27 段：「-a也加」。第 29 段：「peek這塊可以，後續有需要用context的話再另外開新版本規範。…」</li>
+<li>第 103 段：「…搬移這塊，第一題用甲。」第 124 段：「proto8的工具，裡面很多都是我覺得其實不需要的，這塊之後可以慢慢磨，先不管。全景頁這塊也先不管，這是一個爛攤子，我之後會整個重新規劃。但剩下的都得做。」第 129 段：「剩下的就一次全派出去吧」</li>
+<li>現行條文：<code>proto9/user-advice/20261207-aos呼叫格式.md</code> 的 eca v0.1.0、執行中的本體 v0.1.0～v0.1.13、原始碼 v0.1.0～v0.1.5、呼叫格式 v0.0.11。</li>
+<li>同一天的擬稿：複合領域盟約、tools call、before_shell、用量與 compact、檢查時呼叫。</li>
+<li>調查全文：<code>proto8/thinking/2026-12/07/eca調查-1207/</code>（README、01 蒐集三份、02 匯總、03 fable 方案、04 細化）。</li>
+</ul>
+</details>
+
+<footer>
+<p>aos・proto9 規範草擬 12-07・eca 補完（搬移 I5）。全部是推薦與【擬】。<a href="index.html">回草擬一覽</a></p>
+</footer>
+</main>
+</body>
+</html>
