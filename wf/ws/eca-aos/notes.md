@@ -1306,3 +1306,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 15:58 第十輪我重跑 716／21、無殘留，交件。
 - 16:xx A3 檢查時准做哪些呼叫回來（5 題；iface 通用規範 v0.2 第 6 條唯讀呼叫、iface-who、layout-check 搬 py），交件；補派 A6 自動配。
 - 16:2x A5 比佈局常用詞回來（5 題全推甲；介面通用規範 v0.3 .aosm 的 "layout" 鍵；第 2 題跟 12-05 第 39 段「照抄 required」反向），交件；補派 B5 hook 補事件。
+- 16:2x A4 盟約回來（6 題全推甲；第 4 題 pause 要他親自定：第 59 段「各管各的」是位置分開還是效果也分開），交件；補派 B6 eca。index 補 A4、A5 連結。

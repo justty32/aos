@@ -1,0 +1,50 @@
+{
+ "README.md": {
+  "description": "proto8 討論紀錄：2026-12-07"
+ },
+ "agent介面-1207.md": {
+  "description": "agent 介面（12-07 早上，公司；compact 之後）"
+ },
+ "before_shell調查-1207": {
+  "description": "結論"
+ },
+ "error回報調查-1207": {
+  "description": "結論"
+ },
+ "llm-kernel調查-1207": {
+  "description": "結論"
+ },
+ "log規範調查-1207": {
+  "description": "結論"
+ },
+ "proto8搬proto9調查-1207": {
+  "description": "proto8 搬 proto9：還要設計哪些介面（12-07）"
+ },
+ "timer調查-1207": {
+  "description": "結論"
+ },
+ "tools-call調查-1207": {
+  "description": "結論"
+ },
+ "使用者專區調查-1207": {
+  "description": "結論"
+ },
+ "呼叫格式-1207.md": {
+  "description": "呼叫格式與 kernel 規範 v0.0.8（12-07 早上，公司）"
+ },
+ "檢查時呼叫調查-1207": {
+  "description": "結論"
+ },
+ "比佈局常用詞調查-1207": {
+  "description": "結論"
+ },
+ "複合領域盟約調查-1207": {
+  "description": "結論"
+ },
+ "規範草稿-v008-1207.md": {
+  "description": "規範草稿：呼叫格式 v0.0.8 與疊在上面的 kernel／proc 規範（12-07 早上，公司）"
+ },
+ "題單篩-1207.md": {
+  "description": "12-06 晚題單頁 12 題，照 12-07 規範篩過"
+ }
+}

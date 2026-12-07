@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<!-- 12-07 規範草擬：複合領域的盟約（擬）——結論、圖、擬稿、方案比較、6 題拍板；自包含、不連外網。來源：proto8/thinking/2026-12/07/複合領域盟約調查-1207/ -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>複合領域的盟約（擬）・12-07</title>
+<style>
+:root{color-scheme:light dark;
+  --bg:#f3f7fb;--card:#ffffff;--card2:#e9f2fa;--ink:#0a2540;--muted:#46607c;
+  --sky:#17689f;--skysoft:#d8ecfa;--pink:#c92a5a;--pinksoft:#fbe3ea;--green:#1d7a46;--greensoft:#dcf2e4;--amber:#9a5b00;--ambersoft:#fbeed6;--line:#c6d8ea;--gray:#8a9bb0;}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#0a2540;--card:#0e2f52;--card2:#123a63;--ink:#ffffff;--muted:#a9c6e0;
+    --sky:#8fd3ff;--skysoft:#1b4c7a;--pink:#ff7aa0;--pinksoft:#4a1c33;--green:#7ee2a8;--greensoft:#173f30;--amber:#ffc56b;--ambersoft:#4a3510;--line:#24507d;--gray:#6f86a3;}
+}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.7 "Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
+main{max-width:800px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:28px;line-height:1.3;margin:8px 0 8px}
+h2{font-size:22px;line-height:1.35;margin:40px 0 10px}
+h3{font-size:19px;line-height:1.45;margin:0 0 10px}
+p{margin:0 0 12px}
+ul,ol{padding-left:22px;margin:4px 0 12px}
+li{margin:4px 0}
+a{color:var(--sky)}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;background:var(--card2);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;line-height:1.6;background:var(--card2);border-radius:8px;padding:10px 12px;margin:6px 0 12px;overflow-x:auto;white-space:pre}
+.sub{color:var(--muted);margin-bottom:4px}
+.lead{font-size:17px;color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:18px 0}
+.concl{border-left:6px solid var(--sky)}
+.concl ol li{margin:8px 0}
+.tag{display:inline-block;font-size:12.5px;line-height:1.4;padding:1px 8px;border-radius:999px;margin-left:6px;vertical-align:1px;border:1px solid var(--sky);color:var(--sky);font-weight:600}
+.tag.draft{border-style:dashed;border-color:var(--muted);color:var(--muted)}
+.tag.ai{border-color:var(--pink);color:var(--pink)}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:8px 0 12px}
+th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600}
+tr.rec td{background:var(--skysoft)}
+.card td:first-child{white-space:nowrap}
+tr.rec td:first-child{box-shadow:inset 4px 0 0 var(--sky);font-weight:700}
+.tbl{overflow-x:auto}
+.why{border-left:3px solid var(--sky);padding:6px 12px;background:var(--card2);border-radius:0 8px 8px 0;font-size:15px;margin:6px 0 4px}
+.warn{border-left:3px solid var(--pink);padding:6px 12px;background:var(--pinksoft);border-radius:0 8px 8px 0;font-size:15px;margin:6px 0 4px}
+.qid{display:inline-block;font-weight:700;color:var(--sky);margin-right:6px}
+figure{margin:14px 0 18px}
+figure svg{width:100%;height:auto;display:block}
+pre.wrap{white-space:pre-wrap;overflow-wrap:anywhere}
+figcaption{color:var(--muted);font-size:14px;margin-top:4px}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:12px 0}
+details>summary{cursor:pointer;font-weight:700;color:var(--sky);min-height:28px}
+details[open]>summary{margin-bottom:8px}
+.src{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.yes{color:var(--green);font-weight:700}
+.no{color:var(--pink);font-weight:700}
+footer{color:var(--muted);font-size:14px;margin-top:32px}
+/* svg */
+svg text{font-family:"Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif;fill:var(--ink)}
+svg .t-muted{fill:var(--muted)}
+svg .t-sky{fill:var(--sky)}
+svg .t-pink{fill:var(--pink)}
+svg .t-green{fill:var(--green)}
+svg .t-amber{fill:var(--amber)}
+svg .mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+svg .box{fill:var(--card);stroke:var(--line);stroke-width:1.5}
+svg .box2{fill:var(--card2);stroke:var(--line);stroke-width:1.5}
+svg .proc{fill:var(--skysoft);stroke:var(--sky);stroke-width:1.8}
+svg .agent{fill:var(--greensoft);stroke:var(--green);stroke-width:1.8}
+svg .kern{fill:var(--ambersoft);stroke:var(--amber);stroke-width:1.8}
+svg .bad{fill:var(--pinksoft);stroke:var(--pink);stroke-width:1.5;stroke-dasharray:5 4}
+svg .frame{fill:none;stroke:var(--sky);stroke-width:1.8}
+svg .ln{stroke:var(--ink);stroke-width:1.6;fill:none}
+svg .ln-sky{stroke:var(--sky);stroke-width:2;fill:none}
+svg .ln-pink{stroke:var(--pink);stroke-width:1.8;fill:none;stroke-dasharray:5 4}
+svg .ln-muted{stroke:var(--gray);stroke-width:1.4;fill:none;stroke-dasharray:4 4}
+svg .ah{fill:var(--ink)}
+svg .ah-sky{fill:var(--sky)}
+svg .ah-pink{fill:var(--pink)}
+</style>
+</head>
+<body>
+<main>
+<p class="sub">aos・proto9 規範草擬・2026-12-07・複合領域的盟約</p>
+<h1>複合領域的盟約<span class="tag draft">擬</span></h1>
+<p class="lead">你在第 60 段說「後續有需要再去出一版新規範，用於這種複合領域的盟約」。這頁是照正規流程擬出來的版本：先給結論和圖，再給條文擬稿，最後 6 題請你拍板。全部是推薦，沒有一條已定；規範檔與原型都沒動。</p>
+
+<section class="card concl">
+<h2 style="margin-top:0">結論</h2>
+<ol>
+<li><b>問題</b>：一隻跑著的 agent 同時是 proc、是 agent、也是 kernel（v0.1.10）。三份規範疊在同一個根基上，現在沒有條文說<b>誰贏</b>、<b>哪些要對齊</b>、<b>怎麼知道它合哪幾份</b>。</li>
+<li><b>其實已經做了一半</b>：條文一路在用三種做法，只是沒寫成總則——各領域關進 <code>X/&lt;領域&gt;/</code>（呼叫格式第 9 條）；pause、status 兩層各一份（第 59 段）；一件事只歸一層（cwd 只歸 proc，第 126 段；start／sleep／wake 只歸 kernel，第 109 段）。</li>
+<li><b>還沒對齊的三處</b>：paused 的 agent，<code>X/state</code> 和 <code>kernel ls -l</code> 都說 running（洞 66）；<code>X ctl pause</code> 與 <code>X agent ctl pause</code> 條文說各管各的、原型做成同一件事；上層只給 5 秒，也是 kernel 的 agent 自己停最壞要 10 秒（洞 92）。</li>
+<li><b>推薦</b>：新開一份「盟約規範」。九條總則把那三種做法寫明，再加四件新的：<b>被疊的贏</b>（呼叫格式 &gt; proc、kernel &gt; agent &gt; eca，疊上去的只能加）；<b>不另外宣告</b>（有 <code>X/&lt;領域&gt;/</code> 就是合那個領域）；<b>狀態列對照</b>（agent paused 時 <code>X/state</code> 寫 paused；pause 不往下傳、stop 往下傳）；<b>停要塞進 5 秒</b>（也是 kernel 的，收它起的只給 3 秒、同時做）。</li>
+<li><b>第一份具體盟約「跑著的 agent」</b>：寫明各件事歸誰、狀態對照、停的順序（合計最多 4 秒）；給工具的 <code>AOS_KERNEL</code> 是 agent 自己。</li>
+<li><b>改動量</b>：盟約規範約 45 行，proc、kernel、執行中的本體各補一小版；呼叫格式、原始碼、tooldef、eca 不動。原型程式約 35 行。</li>
+</ol>
+<p style="margin:0"><b>拍板題 6 題</b>：<a href="#q1">寫在哪</a>（甲：新規範）、<a href="#q2">誰贏</a>（甲：被疊的）、<a href="#q3">怎麼宣告</a>（甲：看領域夾）、<a href="#q4">pause 與 X/state</a>（甲：同一件事，<b>請你親自定</b>）、<a href="#q5">停的時間</a>（甲：3 秒）、<a href="#q6">工具的 AOS_KERNEL</a>（甲：agent 自己）。</p>
+</section>
+
+<h2>圖一：一個根基，三份規範各住哪</h2>
+<figure>
+<svg viewBox="0 0 740 360" role="img" aria-label="一隻跑著的 agent 的根基：頂層放呼叫格式與 proc 的名字；X/agent/ 是 agent 規範的；X/kernel/ 是 kernel 規範的，底下 procs/ 放它起的子 agent；timer proc 算 agent 自身的一部分，不在 kernel/procs 裡">
+  <rect x="10" y="14" width="720" height="334" rx="14" class="frame"/>
+  <text x="26" y="40" font-size="15" font-weight="700" class="t-sky mono">X ＝ K/kernel/procs/3</text>
+  <text x="250" y="40" font-size="13" class="t-muted">一隻跑著的 agent 的根基（它的本體）</text>
+
+  <rect x="26" y="56" width="220" height="210" rx="10" class="proc"/>
+  <text x="40" y="80" font-size="14" font-weight="700">頂層：呼叫格式＋proc</text>
+  <text x="40" y="106" font-size="13" class="mono">.sock</text>
+  <text x="40" y="128" font-size="13" class="mono">state　log　src</text>
+  <text x="40" y="150" font-size="13" class="mono">X ctl stop</text>
+  <text x="40" y="172" font-size="13" class="mono">X ctl pause／resume</text>
+  <text x="40" y="194" font-size="13" class="mono">X cwd　X cwd set</text>
+  <text x="40" y="222" font-size="11.5" class="t-muted">state：running／paused／stopping</text>
+  <text x="40" y="250" font-size="12" class="t-muted">誰都不能在頂層放別的檔</text>
+
+  <rect x="262" y="56" width="220" height="210" rx="10" class="agent"/>
+  <text x="276" y="80" font-size="14" font-weight="700">X/agent/：agent 規範</text>
+  <text x="276" y="106" font-size="13" class="mono">X agent say／ask／listen</text>
+  <text x="276" y="128" font-size="13" class="mono">X agent status <tspan class="t-muted" font-size="12">idle…</tspan></text>
+  <text x="276" y="150" font-size="13" class="mono">X agent ctl pause／cancel</text>
+  <text x="276" y="172" font-size="13" class="mono">history system llm</text>
+  <text x="276" y="194" font-size="13" class="mono">tools hook goal</text>
+  <text x="276" y="216" font-size="13" class="mono">X/agent/timer/</text>
+  <text x="276" y="250" font-size="12" class="t-muted">timer proc：agent 自身的一部分</text>
+
+  <rect x="498" y="56" width="220" height="210" rx="10" class="kern"/>
+  <text x="512" y="80" font-size="14" font-weight="700">X/kernel/：kernel 規範</text>
+  <text x="512" y="106" font-size="13" class="mono">X kernel exec／kill</text>
+  <text x="512" y="128" font-size="13" class="mono">X kernel ls -l</text>
+  <text x="512" y="150" font-size="13" class="mono">start sleep wake</text>
+  <text x="512" y="172" font-size="13" class="mono">X/kernel/log</text>
+  <rect x="512" y="186" width="192" height="58" rx="8" class="box"/>
+  <text x="524" y="208" font-size="12.5" class="mono">procs/b1/</text>
+  <text x="524" y="228" font-size="12" class="t-muted">它起的子 agent（又一個根基）</text>
+
+  <text x="26" y="292" font-size="13"><tspan class="t-sky" font-weight="700">藍</tspan>＝proc 與呼叫格式　<tspan class="t-green" font-weight="700">綠</tspan>＝agent　<tspan class="t-amber" font-weight="700">黃</tspan>＝kernel</text>
+  <text x="26" y="316" font-size="13">宣告就是這三塊本身：有 <tspan class="mono">X/agent/</tspan> 就合 agent，有 <tspan class="mono">X/kernel/</tspan> 就合 kernel，</text>
+  <text x="26" y="336" font-size="13">有 <tspan class="mono">X/state</tspan> 就是 proc。不另外放清單。</text>
+</svg>
+<figcaption>名字不撞靠的是呼叫格式第 9 條（已經有了）。盟約補的是：頂層的夾都是領域（proc 的 <code>ctl</code>、<code>cwd</code> 夾除外）、領域名不能叫 <code>state</code> 這類頂層名字、「名字裡有 kernel 不算數，看有沒有 <code>X/kernel/</code>」（所以 llm kernel 的領域是 <code>llm</code>，不必合 kernel 規範）。</figcaption>
+</figure>
+
+<h2>圖二：誰贏——被疊的贏，疊上去的只能加</h2>
+<figure>
+<svg viewBox="0 0 740 300" role="img" aria-label="規範疊起來的樣子：最底下呼叫格式，上面 proc 與 kernel 並排，再上面 agent 執行中的本體，最上面 eca；說法不一樣時下面的贏；上面的可以加，不能改；要改就到下面那一層開新版">
+  <defs>
+    <marker id="b1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-pink"/></marker>
+    <marker id="b2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-sky"/></marker>
+  </defs>
+  <rect x="60" y="230" width="400" height="48" rx="10" class="box2"/>
+  <text x="260" y="260" text-anchor="middle" font-size="14" font-weight="700">呼叫格式 v0.0.11</text>
+  <rect x="60" y="170" width="195" height="48" rx="10" class="proc"/>
+  <text x="157" y="200" text-anchor="middle" font-size="14" font-weight="700">proc</text>
+  <rect x="265" y="170" width="195" height="48" rx="10" class="kern"/>
+  <text x="362" y="200" text-anchor="middle" font-size="14" font-weight="700">kernel</text>
+  <rect x="60" y="110" width="400" height="48" rx="10" class="agent"/>
+  <text x="260" y="140" text-anchor="middle" font-size="14" font-weight="700">agent・執行中的本體</text>
+  <rect x="60" y="50" width="400" height="48" rx="10" class="box"/>
+  <text x="260" y="80" text-anchor="middle" font-size="14" font-weight="700">eca agent</text>
+
+  <path d="M30,60 L30,270" class="ln-sky" marker-end="url(#b2)"/>
+  <text x="22" y="40" font-size="12.5" class="t-sky" font-weight="700">說法不一樣：</text>
+  <text x="14" y="294" font-size="12.5" class="t-sky" font-weight="700">越下面越贏</text>
+
+  <text x="484" y="66" font-size="13" font-weight="700" class="t-green">上面的可以：</text>
+  <text x="484" y="88" font-size="12.5">・加新名字（放自己的領域）</text>
+  <text x="484" y="108" font-size="12.5">・把下面的可選定成必有</text>
+  <text x="484" y="128" font-size="12.5">・替下面沒定的值定值（src 指回 S）</text>
+  <text x="484" y="148" font-size="12.5">・多加參數、返回碼（pause -t）</text>
+  <text x="484" y="182" font-size="13" font-weight="700" class="t-pink">上面的不能：</text>
+  <text x="484" y="204" font-size="12.5">・改下面已經定的</text>
+  <text x="484" y="224" font-size="12.5">・要改 → 到下面那個系列開新版</text>
+  <text x="484" y="244" font-size="12.5" class="t-muted">（kernel v0.1.8 改「停時 3 秒」就是）</text>
+  <text x="484" y="272" font-size="12" class="t-muted">proc 與 kernel 誰也不依誰：兩邊都要合</text>
+</svg>
+<figcaption>這就是 cwd 那次的做法：agent 想讓出 cwd，是自己開 v0.1.13 讓，不是去改 proc。好處是只看 proc 規範的人（kernel、檢查器）可以相信 proc 的條文對每一隻 proc 都成立。</figcaption>
+</figure>
+
+<h2>圖三：一隻 paused 的 agent，三個地方怎麼說</h2>
+<figure>
+<svg viewBox="0 0 740 270" role="img" aria-label="現在：X agent status 說 paused，X/state 說 running，kernel ls -l 說 running。擬：X/state 改寫 paused；kernel ls -l 照舊 running，因為它只管在不在跑">
+  <text x="200" y="30" text-anchor="middle" font-size="15" font-weight="700">現在</text>
+  <text x="560" y="30" text-anchor="middle" font-size="15" font-weight="700" class="t-sky">擬（第 4 題甲）</text>
+  <path d="M380,16 L380,256" class="ln-muted"/>
+
+  <rect x="20" y="48" width="340" height="56" rx="10" class="agent"/>
+  <text x="34" y="72" font-size="13" class="mono">X agent status</text>
+  <text x="34" y="94" font-size="14" font-weight="700">paused</text>
+  <rect x="20" y="118" width="340" height="56" rx="10" class="bad"/>
+  <text x="34" y="142" font-size="13" class="mono">X/state（X state）</text>
+  <text x="34" y="164" font-size="14" font-weight="700" class="t-pink">running ← 只看 proc 的人不知道它停著</text>
+  <rect x="20" y="188" width="340" height="56" rx="10" class="kern"/>
+  <text x="34" y="212" font-size="13" class="mono">K kernel ls -l</text>
+  <text x="34" y="234" font-size="14" font-weight="700">running</text>
+
+  <rect x="400" y="48" width="320" height="56" rx="10" class="agent"/>
+  <text x="414" y="72" font-size="13" class="mono">X agent status</text>
+  <text x="414" y="94" font-size="14" font-weight="700">paused</text>
+  <rect x="400" y="118" width="320" height="56" rx="10" class="proc"/>
+  <text x="414" y="142" font-size="13" class="mono">X/state（X state）</text>
+  <text x="414" y="164" font-size="14" font-weight="700" class="t-sky">paused ← 照對照表寫過來</text>
+  <rect x="400" y="188" width="320" height="56" rx="10" class="kern"/>
+  <text x="414" y="212" font-size="13" class="mono">K kernel ls -l</text>
+  <text x="414" y="234" font-size="14" font-weight="700">running <tspan font-size="12" class="t-muted" font-weight="400">（只管在不在跑）</tspan></text>
+</svg>
+<figcaption>對照表：agent 的 idle、busy → <code>X/state</code> 的 running；paused → paused；stopping → stopping。三層各放各的、不合成一份；「在不在跑」以 kernel 為準（行程被 kill -9 之後 <code>X/state</code> 停在最後寫的，洞 12）。<code>X/state</code> 不限定詞表：只固定這三個詞的意思，寫 <code>idle</code> 的光禿 proc 照樣合規。</figcaption>
+</figure>
+
+<h2>圖四：停的時間要塞進上層的 5 秒</h2>
+<figure>
+<svg viewBox="0 0 740 330" role="img" aria-label="上層 kernel kill 一隻 agent，給 5 秒。現在原型一段接一段：關 sock 2 秒、kernel sock 1 秒、收子 agent 5 秒、hook 2 秒，最壞 10 秒，5 秒時被強制收掉，子 agent 可能變孤兒。擬：回完手上的與收子 agent 同時做，子 agent 最多 3 秒，hook 最多 1 秒，合計 4 秒">
+  <text x="20" y="28" font-size="13" class="t-muted">上層 kernel kill 這隻 agent：最多等 5 秒（kernel v0.1.6）</text>
+  <!-- axis: 0s at x=120, 1s = 58px -->
+  <path d="M120,44 L120,310" class="ln-muted"/>
+  <path d="M410,44 L410,310" class="ln-pink"/>
+  <text x="414" y="58" font-size="12.5" class="t-pink" font-weight="700">5 秒：強制收掉</text>
+  <text x="116" y="322" font-size="12" class="t-muted" text-anchor="middle">0</text>
+  <text x="178" y="322" font-size="12" class="t-muted" text-anchor="middle">1</text>
+  <text x="236" y="322" font-size="12" class="t-muted" text-anchor="middle">2</text>
+  <text x="294" y="322" font-size="12" class="t-muted" text-anchor="middle">3</text>
+  <text x="352" y="322" font-size="12" class="t-muted" text-anchor="middle">4</text>
+  <text x="410" y="322" font-size="12" class="t-muted" text-anchor="middle">5</text>
+  <text x="526" y="322" font-size="12" class="t-muted" text-anchor="middle">7</text>
+  <text x="700" y="322" font-size="12" class="t-muted" text-anchor="middle">10 秒</text>
+
+  <text x="20" y="92" font-size="14" font-weight="700">現在</text>
+  <text x="20" y="110" font-size="12" class="t-muted">一段接一段</text>
+  <rect x="120" y="76" width="116" height="34" rx="6" class="proc"/>
+  <text x="178" y="98" text-anchor="middle" font-size="12">關 sock 2</text>
+  <rect x="236" y="76" width="58" height="34" rx="6" class="kern"/>
+  <text x="265" y="98" text-anchor="middle" font-size="12">1</text>
+  <rect x="294" y="76" width="290" height="34" rx="6" class="kern"/>
+  <text x="439" y="98" text-anchor="middle" font-size="12">收子 agent，最多 5</text>
+  <rect x="584" y="76" width="116" height="34" rx="6" class="agent"/>
+  <text x="642" y="98" text-anchor="middle" font-size="12">hook 2</text>
+  <rect x="412" y="122" width="300" height="40" rx="8" class="bad"/>
+  <text x="422" y="140" font-size="12" class="t-pink">5 秒時這隻被強制收掉；不理 SIGTERM 的</text>
+  <text x="422" y="156" font-size="12" class="t-pink">子 agent 是新 session，變成孤兒（洞 92）</text>
+
+  <text x="20" y="208" font-size="14" font-weight="700" class="t-sky">擬</text>
+  <text x="20" y="226" font-size="12" class="t-muted">同時做</text>
+  <rect x="120" y="190" width="116" height="30" rx="6" class="proc"/>
+  <text x="178" y="210" text-anchor="middle" font-size="12">回完手上的</text>
+  <rect x="120" y="226" width="174" height="30" rx="6" class="kern"/>
+  <text x="207" y="246" text-anchor="middle" font-size="12">停 timer → 收子，最多 3</text>
+  <rect x="294" y="226" width="58" height="30" rx="6" class="agent"/>
+  <text x="323" y="246" text-anchor="middle" font-size="12">hook 1</text>
+  <path d="M352,270 L352,282" class="ln-sky"/>
+  <text x="122" y="290" font-size="12.5" class="t-sky" font-weight="700">合計最多 4 秒，留 1 秒</text>
+</svg>
+<figcaption>3 秒寫在 kernel 系列（kernel v0.1.8）：照「被疊的贏」，盟約不能自己改 kernel 的 5 秒。兩層以內（kernel → agent → 子 agent）一定來得及；更深的條文寫明可能被強制收掉。<b>pause 不往下傳</b>：<code>X ctl pause</code> 只停住 agent 自己，它起的子 agent、timer 照跑；<b>stop 往下傳</b>。</figcaption>
+</figure>
+
+<h2>條文擬稿<span class="tag draft">擬</span><span class="tag ai">版號 AI 取的</span></h2>
+<p>照你的條文寫法。版號：別線的擬稿已經佔了 proc v0.1.4、kernel v0.1.7、執行中的本體 v0.1.13～v0.1.14，這裡先用下一個空號；寫進 UA 時照當時順序重編。</p>
+<pre class="wrap">aos 盟約規範v0.1.0（複合領域；依呼叫格式v0.0.11，沒有自己的領域）【擬】：
+    一個根基同時合好幾份規範時，照這份。只合一份的不受影響；現有的根基不用改、不用多放東西。
+    1.怎麼疊：規範B寫「依A」「本身是一個A」「也合A」，就是B疊在A上；合B的根基也要合A（A的可選項照舊可選）。
+        B可以：加新的名字（放自己的領域裡）；把A的可選項定成必有；替A沒定的值定值（例如src指回S）；替A的呼叫多加參數與修正、多加返回碼。
+        B不能：改A已經定的；拿掉A的必有項。要改，就到A那個系列開新版（寫明「改」「取代」哪一條），不寫在B裡。
+    2.誰贏：兩份說法不一樣時，被疊的贏：呼叫格式 &gt; 被依的（例如proc、kernel）&gt; 依它的（例如agent）&gt; 再依的（例如eca）。
+        同一個系列裡，版號晚的贏（照舊）。
+        誰也不依誰的兩份（例如proc與kernel）說法不一樣時，沒有誰贏：兩邊都要合；合不了，要有一份盟約（第9條）寫明。
+    3.領域與名字：
+        領域名就是 X/&lt;領域&gt;/ 的那個名字（各規範標題的「領域爲…」）；一個領域名只歸一個系列（例如agent規範的原始碼、執行中的本體都是agent）。
+        根基頂層的資料夾都是領域，除了呼叫格式第9條列給proc的（ctl、cwd擺成夾時）；連結不算。頂層能放的檔照呼叫格式第9條。暫存檔不放頂層。
+        領域名不能用頂層已有的名字（state、status、log、src、ctl、cwd，與.開頭的）。
+        東西取什麼名字不算數：名字裡有kernel、agent，不代表它合那份規範，只看它有沒有那個領域（例如llm kernel的領域是llm，不是kernel）。
+    4.宣告：不用另外宣告。頂層有 X/&lt;領域&gt;/，就是說它合那個領域的規範；有 X/state（或收 X state）就是合proc規範。
+        所以不合某領域規範的，不拿那個領域名當頂層的資料夾名。
+        同一個系列有好幾份的（例如agent的原始碼與執行中的本體），看它是不是proc分。
+        根基本身是檔案時沒得看，叫 X &lt;領域&gt; … 試。合哪一版，根基上不寫；以後要給程式讀再開一版。
+    5.同名的檔與呼叫要一致：X/&lt;a&gt;/&lt;b&gt; 是可讀檔、X自己也收 X &lt;a&gt; &lt;b&gt; 這個呼叫時，兩邊印的要一樣（proc v0.1.3第1條對state、log的要求，各領域都照這樣；例如 X/agent/status 與 X agent status）。
+        兩個檔要一起改時（例如盟約裡的狀態對照），保證的是改完之後一致，不保證中間那一下。
+    6.兩個領域有同名的子指令（例如 X ctl pause 與 X agent ctl pause）：預設是兩件事，各照各的規範；是同一件事就要盟約寫明。
+    7.一件事只歸一層：同一個根基上，一個設定、一份資料、一個動作，只由一份規範管；別份要用就寫「照某規範」，不自己再定一份（例如cwd只歸proc，agent規範v0.1.13・執行中的本體）。
+        根基自己內部用的行程（例如agent的timer proc）是它自身的一部分，跟它一起起停，不算它「起的proc」，不必登記在它的kernel領域。
+        env：一個env名只歸一份規範定。規範給的「你是誰、誰管你」這類env（AOS_PROC_SELF、AOS_KERNEL、AOS_AGENT_SELF、AOS_HOOK_EVENT）被起時拿到的不往下傳；給它起的、叫的東西什麼值，只照它自己那幾份規範寫明的給。其他env照呼叫格式第7條。
+    8.狀態與停：
+        每一層有自己的狀態，放自己的地方，不合成一份。上層的每個狀態詞要對得到下層的一個詞（盟約裡列對照），下層寫的就是對過去的那個詞。
+        在不在跑以管它的kernel爲準（kernel ls -l）；X/state是proc自己寫的，行程沒了就不準。
+        停只歸proc（X ctl stop，或被kernel kill、sleep、kernel停時收掉）。各層的收尾合起來要在kernel v0.1.6的5秒內：能同時做的同時做，順序由盟約定。
+        暫停（pause）只停住被叫的那一隻，不往下傳；停往下傳（它起的一起停）。
+    9.具體的盟約：哪幾份疊在一起、第5～8條各項怎麼定，寫成一份盟約，編號列在這份規範底下；疊上去的那份規範寫「照盟約N」。
+
+    盟約一：跑著的agent（proc＋kernel＋agent・執行中的本體；eca再疊上去時照樣）【擬】
+        a.各歸誰：
+            停：proc（X ctl stop）。X agent ctl 沒有stop，kernel領域也沒有停自己的指令。
+            停了再起：管它的那個kernel（start、sleep、wake）。再起之後agent是idle（v0.1.9），X/state是running；停之前paused的也一樣。
+            cwd：proc。src：proc，值是原始碼S。log：照proc、kernel規範（log規範定了就照它）。
+            cancel、history、system、llm、tools、hook、goal：agent。
+            它起的proc：它的kernel領域（X/kernel/procs/）。timer proc是agent自身的一部分，不在裡面。
+        b.pause、resume：X ctl pause、X ctl resume（proc v0.1.2）與 X agent ctl pause、resume（agent v0.1.1）是同一件事：兩個名字、一份狀態，叫哪個都一樣。
+            X ctl pause 也收 -t S、逾時回3（agent加的，第1條）。
+            只停住agent自己的那一輪；它起的proc、timer照跑（第8條）。
+        c.狀態對照（agent status第一行 → X/state第一行）：idle、busy → running；paused → paused；stopping → stopping。
+            先寫agent status、再寫X/state（第5條）。管它的kernel的名冊：這幾個都是running；行程沒了才是stopped或sleeping。
+        d.停的順序（合起來最多4秒）：
+            (1)不收新的呼叫；還在等的listen回 agent stopped（v0.1.12）；回完手上的。
+            (2)跟(1)同時：先停timer proc，再收它起的proc（照kernel v0.1.8，最多3秒）。
+            (3)正在跑的notify hook最多再等1秒；排著還沒跑的不跑了。
+        e.env：叫工具時給 AOS_AGENT_SELF 與 AOS_KERNEL，兩個都是它自己的根基；工具用 $AOS_KERNEL kernel exec 起的，掛在它底下、跟它一起停。
+            hook、llm不給AOS_KERNEL（hook用事件JSON的 "agent"）。
+        f.錯誤說明開頭是 kernel &lt;根基&gt;: 的，是這個根基的kernel領域出的錯，不是agent領域的。
+
+aos proc規範v0.1.5（依呼叫格式v0.0.11、盟約規範v0.1.0）【擬】：
+    1.X/state 第一行這三個詞有固定的意思：running（在跑）、paused（ctl pause停住了，行程還在）、stopping（ctl stop之後在收尾）。要說這三個意思就用這三個詞；別的詞照舊可以用（例如idle），意思由它自己的規範說。
+        有做ctl pause的proc，停住時寫paused，resume後寫回停住前的。
+        行程沒了之後X/state停在最後寫的，不保證；在不在跑問管它的kernel。
+    2.v0.1.2第1條「agent規範的 X agent ctl pause／resume 照舊，跟這兩個各管各的」：名字、參數、返回碼照舊各照各的規範；在跑著的agent上兩邊是同一件事（盟約一b）。
+
+aos kernel規範v0.1.8（依盟約規範v0.1.0；改v0.1.6的「kernel停時」）【擬】：
+    kernel自己也是被別的kernel管的proc時（被起時env有AOS_KERNEL，例如跑著的agent）：「kernel停時」收它起的proc，最多給3秒（不是5秒），其餘照v0.1.6。
+        沒有上層kernel的照舊5秒。kill、sleep照舊5秒。
+        一層套一層超過兩層時，裡面的仍可能被上層強制收掉；它來不及收的proc，照v0.1.4「自己處理」。
+
+aos agent規範v0.1.15・執行中的本體（依盟約規範v0.1.0）【擬】：
+    跑著的agent照盟約一。
+    v0.1.1的「跟proc的X ctl各管各的」「跟proc的X/state各管各的」照舊，說的是名字與放的地方；兩邊怎麼搭照盟約一b、c。
+    v0.1.10「agent停時，它起的一起停」的順序與時間照盟約一d；它叫工具時的AOS_KERNEL照盟約一e。</pre>
+<p class="src">呼叫格式、agent 原始碼、tooldef、eca 都不用開新版。</p>
+<p>例子：上層 kernel K 起了 agent A（proc id 3），A 又起了子 agent B（id b1）。</p>
+<pre>$ aoscall K/kernel/procs/3 ctl pause            # 等於 … agent ctl pause
+$ cat K/kernel/procs/3/state                     # 現在是 running
+paused
+$ aoscall K/kernel/procs/3 kernel procs b1 agent status | head -1   # B 沒被停住
+busy
+$ aoscall K kernel kill 3     # A 回完手上的、同時讓 B 睡（最多 3 秒），整個 5 秒內回</pre>
+
+<h2>方案比較</h2>
+<div class="tbl"><table>
+<thead><tr><th>題</th><th>方案</th><th>新東西</th><th>現有根基要改</th><th>解掉的洞</th><th>跟已拍板的</th></tr></thead>
+<tbody>
+<tr class="rec"><td>寫在哪</td><td>甲 新開盟約規範<span class="tag">推薦</span></td><td>一個新系列</td><td class="yes">否</td><td>66、92（兩層內）、85，96、97、99 有歸屬</td><td>合第 60 段</td></tr>
+<tr><td></td><td>乙 寫進呼叫格式 v0.0.12</td><td>無</td><td class="yes">否</td><td>同上</td><td>呼叫格式多出跟「怎麼叫」無關的</td></tr>
+<tr><td></td><td>丙 不寫總則，只補洞</td><td>無</td><td class="yes">否</td><td>66、92</td><td>誰贏、宣告仍空</td></tr>
+<tr class="rec"><td>誰贏</td><td>被疊的贏<span class="tag">推薦</span></td><td>無</td><td class="yes">否</td><td>—</td><td>cwd、src 都這樣做</td></tr>
+<tr><td></td><td>疊上去的可蓋</td><td>無</td><td class="yes">否</td><td>—</td><td>看 proc 規範的人不能再信它</td></tr>
+<tr><td></td><td>日期晚的贏</td><td>無</td><td class="yes">否</td><td>—</td><td>誰晚寫只是碰巧</td></tr>
+<tr class="rec"><td>宣告</td><td>看 <code>X/&lt;領域&gt;/</code><span class="tag">推薦</span></td><td>無</td><td class="yes">否</td><td>96</td><td>接得上檢查時呼叫擬稿</td></tr>
+<tr><td></td><td><code>X specs</code></td><td>一個呼叫</td><td class="no">想被查的要加</td><td>—</td><td>—</td></tr>
+<tr><td></td><td><code>.aosm</code> 鍵</td><td>一個鍵</td><td class="no">每隻多一個檔</td><td>—</td><td><code>.aosm</code> 原本只指路</td></tr>
+<tr class="rec"><td>狀態</td><td>pause 同一件事、<code>X/state</code> 有 paused<span class="tag">推薦</span></td><td>三個有固定意思的詞</td><td class="yes">否</td><td>66</td><td>要重讀第 59 段</td></tr>
+<tr><td></td><td>維持現狀</td><td>無</td><td class="no">原型 <code>X ctl pause</code> 改拒收</td><td class="no">無</td><td>最貼第 59 段字面</td></tr>
+<tr><td></td><td><code>X/state</code> 多行</td><td>多行格式</td><td class="yes">否</td><td>66</td><td>同一份狀態寫兩處</td></tr>
+<tr class="rec"><td>停</td><td>給子 3 秒、同時做<span class="tag">推薦</span></td><td>一個秒數</td><td class="yes">否</td><td>92（兩層內）</td><td>守住 5 秒</td></tr>
+<tr><td></td><td>上層多等</td><td>無</td><td class="yes">否</td><td>92</td><td class="no">推翻 kernel v0.1.6 的 5 秒</td></tr>
+<tr><td></td><td>期限往下傳</td><td>env 或參數</td><td class="no">每層要會扣</td><td>92（幾層都對）</td><td>合</td></tr>
+<tr class="rec"><td>env</td><td>工具的 <code>AOS_KERNEL</code>＝agent 自己<span class="tag">推薦</span></td><td>無</td><td class="yes">否</td><td>85</td><td>合 v0.1.10</td></tr>
+<tr><td></td><td>給上層 kernel</td><td>無</td><td class="no">原型要改</td><td>85</td><td>子 agent 不跟著停</td></tr>
+</tbody></table></div>
+<p>次佳：第 1 題丙＋第 4 題乙（你覺得總則太早、或「各管各的」連效果也要分開時）。只開 kernel v0.1.8（3 秒）與執行中的本體一小版（停的順序、<code>AOS_KERNEL</code>、「看 paused 去 <code>X agent status</code>」），約 10 行。</p>
+
+<h2>拍板題（6 題）</h2>
+<p>在終端跟 eca-aos 說「盟約第 1 題 甲」這樣就好，可以一次說好幾題。沒意見的題可以說「照推薦」。</p>
+
+<article class="card" id="q1">
+<h3><span class="qid">第 1 題</span>盟約寫在哪</h3>
+<div class="tbl"><table>
+<thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
+<tbody>
+<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>新開一份「盟約規範」：總則九條＋盟約一；proc、kernel、執行中的本體各補一小版</td><td>總則寫一次，以後 eca、使用者專區、mail、timer 再疊時只要寫「照盟約規範」</td><td>多一個系列，約 45 行</td></tr>
+<tr><td>乙</td><td>寫進呼叫格式 v0.0.12</td><td>不多一個系列</td><td>呼叫格式多出狀態、秒數這類跟「怎麼叫」無關的；各系列的「依」都要推一版</td></tr>
+<tr><td>丙</td><td>不寫總則，只補洞（<code>X/state</code> 加 paused、停的秒數、layout-check）</td><td>約 10 行</td><td>誰贏、怎麼宣告照舊沒答案，下一個複合來時要再問一次</td></tr>
+</tbody></table></div>
+<p class="why"><b>為什麼推薦甲：</b>第 60 段原話就是「再去出一版新規範」。</p>
+</article>
+
+<article class="card" id="q2">
+<h3><span class="qid">第 2 題</span>兩份規範說法不一樣時以誰為準</h3>
+<div class="tbl"><table>
+<thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
+<tbody>
+<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>被疊的贏（呼叫格式 &gt; proc、kernel &gt; agent &gt; eca）；疊上去的只能加，要改就到被疊的那個系列開新版</td><td>只看 proc 規範的人可以相信它對每一隻 proc 都成立</td><td>真要改底下時要多開一版（例如 kernel v0.1.8）</td></tr>
+<tr><td>乙</td><td>疊上去的可以蓋掉，寫明蓋哪一條</td><td>彈性最大</td><td>看 proc 規範的人要先知道它上面疊了什麼，才知道哪幾條還算數</td></tr>
+<tr><td>丙</td><td>一律日期晚的贏</td><td>不用新規則</td><td>兩份誰晚寫只是碰巧，不是誰該讓誰</td></tr>
+</tbody></table></div>
+<p class="why"><b>為什麼推薦甲：</b>cwd（第 126 段）與 src 都是這樣做的：agent 要讓出 cwd，是自己開新版讓，不是去改 proc。</p>
+</article>
+
+<article class="card" id="q3">
+<h3><span class="qid">第 3 題</span>一個根基合哪幾份規範，怎麼讓人與程式知道</h3>
+<div class="tbl"><table>
+<thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
+<tbody>
+<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>不另外宣告：頂層有 <code>X/&lt;領域&gt;/</code> 就是合那個領域，有 <code>X/state</code> 就是 proc</td><td>零機制，現有根基全部照舊合規</td><td>看不出版號；根基本身是檔案時只能叫叫看</td></tr>
+<tr><td>乙</td><td>proc 多一個可選的 <code>X specs</code>，一行一份「規範名 版號」</td><td>看得到版號</td><td>要有人維護；寫錯時以誰為準是新的一題；現在沒有程式會讀</td></tr>
+<tr><td>丙</td><td>寫在 <code>.aosm</code> 的一個鍵裡</td><td>同乙</td><td>每隻都要多放一個 <code>.aosm</code>；<code>.aosm</code> 原本只指路</td></tr>
+</tbody></table></div>
+<p class="why"><b>為什麼推薦甲：</b>現在沒有程式要讀版號；「檢查時准做哪些呼叫」的擬稿也是先看有沒有領域夾、再叫那個領域的唯讀呼叫，跟甲接得上。</p>
+</article>
+
+<article class="card" id="q4">
+<h3><span class="qid">第 4 題</span>跑著的 agent 上，<code>X ctl pause</code> 與 <code>X agent ctl pause</code> 是不是同一件事；<code>X/state</code> 要不要看得到 paused</h3>
+<div class="tbl"><table>
+<thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
+<tbody>
+<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>是同一件事（兩個名字、各放各的地方、一份狀態）；agent paused 時 <code>X/state</code> 寫 paused；pause 只停 agent 自己，不停它起的</td><td>只看 proc 的人（kernel、使用者專區、通用工具）看得到它停著，也叫得動。原型的 ctl 已經是這樣，只差 <code>X/state</code></td><td>要重讀第 59 段（見下）；proc v0.1.2 那句「各管各的」要補一句說明</td></tr>
+<tr><td>乙</td><td>不是：agent 不收 <code>X ctl pause</code>（proc 的 pause 是可選的，agent 就不做）；<code>X/state</code> 照舊 running／stopping，看 paused 去 <code>X agent status</code></td><td>最貼第 59 段字面</td><td>洞 66 變成「本來就這樣」；原型 <code>X ctl pause</code> 要改成拒收</td></tr>
+<tr><td>丙</td><td><code>X/state</code> 改成多行：第一行 proc 的詞，之後每個領域一行（<code>agent: paused</code>）</td><td>最完整</td><td>同一份狀態寫在兩處，多一個不同步的機會</td></tr>
+</tbody></table></div>
+<p class="why"><b>為什麼推薦甲：</b>proc v0.1.2 的 pause（做完手上這一步就停住、行程還在）與 agent v0.1.1 的（兩步之間停住、它還活著）講的是同一個動作，一隻 agent 沒有第二種「停住」可以給 proc 那層。</p>
+<p class="warn"><b>請你親自定：</b>這題決定第 59 段「乙。必須各管各的」說的是「名字放的地方分開」，還是連「效果」也要分開。甲的讀法你沒說過。</p>
+</article>
+
+<article class="card" id="q5">
+<h3><span class="qid">第 5 題</span>也是 kernel 的 agent 被上層收掉時，怎麼在 5 秒內停完（洞 92）</h3>
+<div class="tbl"><table>
+<thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
+<tbody>
+<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>它收自己起的只給 3 秒，跟「回完手上的呼叫」同時做；hook 最多再等 1 秒，合計最多 4 秒</td><td>兩層以內一定來得及；不動 proc 的 ctl、不加 env</td><td>超過兩層，最裡面那層可能被強制收掉（條文寫明）；3 秒沒實測過</td></tr>
+<tr><td>乙</td><td>上層多等：kill 一隻也是 kernel 的 proc 時，等到它底下都停完</td><td>不會有孤兒</td><td>推翻 kernel v0.1.6「最多 5 秒」；kill 要等多久看底下有幾層</td></tr>
+<tr><td>丙</td><td>期限往下傳（多一個 env 或 <code>ctl stop</code> 的參數），每層自己扣</td><td>幾層都對</td><td>機制最多；現在沒有三層以上的實際用法</td></tr>
+</tbody></table></div>
+<p class="why"><b>為什麼推薦甲：</b>現在最深是 kernel → agent → 子 agent。proto8 也是「每層自己做、葉先根後」，甲只是把秒數講死。</p>
+</article>
+
+<article class="card" id="q6">
+<h3><span class="qid">第 6 題</span>agent 叫工具時，env 的 <code>AOS_KERNEL</code> 給誰（UA「先放著的」那題）</h3>
+<div class="tbl"><table>
+<thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
+<tbody>
+<tr class="rec"><td>甲<span class="tag">推薦</span></td><td>給它自己；hook、llm 不給</td><td>工具用 <code>$AOS_KERNEL kernel exec</code> 起的子 agent 掛在它底下、跟它一起停</td><td>工具想起「兄弟」得自己找上層</td></tr>
+<tr><td>乙</td><td>給它的上層 kernel</td><td>工具起的變成它的兄弟</td><td>它停了那些不停，也不在 <code>X kernel ls</code> 裡；add 進來的 agent 沒有上層可給</td></tr>
+<tr><td>丙</td><td>都不給，工具一律用 <code>$AOS_AGENT_SELF kernel exec</code></td><td>少一個 env</td><td>同一支程式被 kernel 起時認 <code>AOS_KERNEL</code>、當工具時認 <code>AOS_AGENT_SELF</code>，要寫兩種</td></tr>
+</tbody></table></div>
+<p class="why"><b>為什麼推薦甲：</b>就是原型現在的行為，接得上 v0.1.10「agent 停時它起的一起停」。before_shell 第 4 題也在等這題。</p>
+</article>
+
+<h2>細節（需要時再展開）</h2>
+
+<details>
+<summary>不問，AI 取的（做了會報）</summary>
+<ul>
+<li>系列名「盟約規範」、具體的叫「盟約一」；沒有自己的領域、不放任何檔。「疊」的認法：條文寫「依」「本身是一個」「也合」三種都算。</li>
+<li>頂層的夾都是領域（proc 的 <code>ctl</code>、<code>cwd</code> 夾除外），連結不算，暫存檔不放頂層（洞 96）。領域名不能叫 <code>state</code>、<code>status</code>、<code>log</code>、<code>src</code>、<code>ctl</code>、<code>cwd</code> 或以 <code>.</code> 開頭。</li>
+<li>layout-check 照 UA 第 9 條補述放行頂層 <code>status</code>、<code>ctl</code>、<code>cwd</code>（現在程式會報違規，跟條文不一致）；<code>status</code> 別名不拿掉（洞 97 的建議不採：拿掉要改 proc v0.1.0）。</li>
+<li><code>X/state</code> 不限定詞表，只固定 running、paused、stopping 的意思（原型裡寫 <code>idle</code> 的光禿 proc 照樣合規）；不加 <code>stopped</code>；再起之後是 running。</li>
+<li>兩檔一起改時先寫 agent status、後寫 <code>X/state</code>，只保證改完一致。busy 時叫 pause，等真的停在兩步之間才寫 paused。paused 時被停，停贏。</li>
+<li>pause 不往下傳（跟 timer 擬稿「paused 時 timer 照叫」一致），stop 往下傳。</li>
+<li>3 秒寫在 kernel 系列；「有沒有上層」看被起時 env 有沒有 <code>AOS_KERNEL</code>。notify hook 停時最多再等 1 秒、排著的不跑（原型現在 2 秒）。</li>
+<li>不往下傳的 env 只限四個「你是誰、誰管你」的（<code>AOS_PROC_SELF</code>、<code>AOS_KERNEL</code>、<code>AOS_AGENT_SELF</code>、<code>AOS_HOOK_EVENT</code>）；<code>AOS_HOME</code>、使用者專區擬稿的 <code>AOS_USER</code> 照傳。</li>
+<li>錯誤前綴 <code>kernel &lt;根基&gt;: </code> 不改（洞 99），盟約一 f 說明怎麼讀。</li>
+<li>eca 的畫面（tmux）算 eca agent 自身的一部分。log 不綁還沒定的 log 規範。</li>
+</ul>
+</details>
+
+<details>
+<summary>核對時改掉的地方（fable 初稿 → 定稿）</summary>
+<ul>
+<li>proc v0.1.5 原本把 <code>X/state</code> 第一行<b>限定</b>成三個詞，會讓現有 proc 不合規 → 改成「三個詞有固定意思，別的詞照舊可以用」。</li>
+<li>總則原本寫「被起時拿到的 <code>AOS_</code> 開頭 env 不往下傳」，會擋掉 <code>AOS_HOME</code> → 改成只限四個。</li>
+<li>「頂層的資料夾都是領域」漏了第 9 條補述「proc 的 <code>ctl</code>、<code>cwd</code> 擺成夾」→ 補上例外。</li>
+<li>「一個領域名只歸一份規範」跟 agent 有原始碼、執行中的本體、timer 好幾份衝突 → 改成「只歸一個系列」，宣告那條補「看是不是 proc 分原始碼與跑著的」。</li>
+<li>盟約一的 log 原本綁還沒定的 log 規範 → 改成「照 proc、kernel 規範，log 規範定了就照它」。</li>
+<li>「停只歸 proc」補上 kernel 的 sleep 與「kernel 停時」。</li>
+<li>新加「pause 不往下傳」。</li>
+</ul>
+</details>
+
+<details>
+<summary>原型要改哪裡（只估、沒動）</summary>
+<div class="tbl"><table>
+<thead><tr><th>檔／函式</th><th>動什麼</th><th>約幾行</th></tr></thead>
+<tbody>
+<tr><td><code>agent.py</code> 寫 status 處</td><td>第一行變時照對照表一併寫 <code>PROC/state</code>，先 status 後 state</td><td>6</td></tr>
+<tr><td><code>agent.py</code> 起來時</td><td>拿掉繼承的 <code>AOS_KERNEL</code> 前記下「有沒有上層」</td><td>2</td></tr>
+<tr><td><code>agent.py</code> 停的順序</td><td>關 sock 與收子 proc 同時做；hook 等 2 秒改 1 秒、排著的丟掉</td><td>15</td></tr>
+<tr><td><code>kernlib.py</code> <code>shutdown()</code></td><td>等的秒數改參數：有上層 3、沒有 5；kill、sleep 照舊 5</td><td>6</td></tr>
+<tr><td><code>layout-check</code></td><td>放行頂層 <code>status</code>、<code>ctl</code>、<code>cwd</code>；頂層夾叫 <code>state</code> 這類名字的報違規</td><td>6</td></tr>
+<tr><td><code>run.sh</code></td><td>新測項約 15 個：paused 時 <code>X state</code> 是 paused、resume 後回 running；兩個 pause 互通；pause 不停子 agent；上層 kill 帶子 agent 的 agent 5 秒內回、子記 sleeping；工具的 <code>AOS_KERNEL</code>＝<code>AOS_AGENT_SELF</code>；layout-check 新規則等</td><td>—</td></tr>
+</tbody></table></div>
+<p>程式合計約 35 行。動手前要先查 run.sh 有沒有寫死「paused 時 <code>PROC/state</code> 是 running」或停要等幾秒的。</p>
+</details>
+
+<details>
+<summary>前例：proto8 與業界</summary>
+<ul>
+<li><b>proto8</b>：狀態只有一套 phase，paused 不是 phase、是表外另標；pause 直寫那隻的 ctl、stop 經 daemon，兩條路打過架（直接寫 stop 會讓那列從表上消失）；巢狀停是「葉先睡、根最後、每層自己做」，父等每支 10 秒；paused 的停了再起「仍 paused」（proto9 v0.1.9 選了相反：再起是 idle）。沒有優先序、沒有「我合哪幾份」的宣告。你在 11-02 說過「未來可以考慮弄一些契約或機制，但那是以後的事情」。</li>
+<li><b>業界</b>（全憑記憶，沒上網查）：D-Bus 一個物件好幾個介面、方法名掛在介面名底下；Java 的 default 方法衝突是固定三步、平手要自己寫；Kubernetes 的 phase＋conditions、systemd 的 ActiveState＋SubState 都是「粗的一個詞＋各自的細狀態」；Erlang/OTP 的 supervisor 子項停時不設固定秒數，讓樹由下往上收。</li>
+</ul>
+</details>
+
+<details>
+<summary>證據不足</summary>
+<ul>
+<li>你對盟約只說過三句（第 59、60 段，加上 proto8 11-02 那句）。九條總則全是從現有條文歸納的；你要的也可能只是補洞（第 1 題丙）。</li>
+<li>第 4 題甲等於重讀第 59 段，沒有你的原話支持。</li>
+<li>3 秒、4 秒是算出來的，沒在原型跑過；超過兩層只是推理。</li>
+<li>獨立的 kernel 沒有 <code>X/state</code>，不是 proc；這份把 proc 與 kernel 當成「誰也不依誰」。你若認為 kernel 也該是 proc，第 2 條要多一層。</li>
+<li>log、timer、llm kernel、使用者專區、檢查時呼叫的擬稿都還沒拍板，盟約一提到它們的地方要跟著改；mail 擬稿還沒寫到條文，沒對。</li>
+</ul>
+</details>
+
+<details>
+<summary>來源與原話</summary>
+<ul class="src">
+<li>第 59 段（pause 放 <code>X ctl</code> 還是 <code>X agent ctl</code>）：「乙。必須各管各的」</li>
+<li>第 60 段：「後續有需要再去出一版新規範，用於這種複合領域的盟約」</li>
+<li>第 122 段：「before_shell 事件、llm kernel 規範、檢查時准做哪些呼叫、複合領域盟約、比佈局常用詞、依格式自動配檢查程式 &lt;- 逐一派正規流程去擬，擬好一個就弄一個html」</li>
+<li>第 129 段：「剩下的就一次全派出去吧」</li>
+<li>現行條文：<code>proto9/user-advice/20261207-aos呼叫格式.md</code> 呼叫格式 v0.0.10 第 9 條、proc v0.1.0～v0.1.3、kernel v0.1.4～v0.1.6、執行中的本體 v0.1.1、v0.1.9、v0.1.10、v0.1.12、v0.1.13；「先放著的」盟約、<code>AOS_KERNEL</code> 那兩條。原型洞 12、66、85、92、96、97、99（<code>proto9/experiments/agent-1207/README.md</code>）。</li>
+<li>調查全文：<code>proto8/thinking/2026-12/07/複合領域盟約調查-1207/</code>（README、01 蒐集三份、02 匯總、03 fable 方案、04 細化）。</li>
+</ul>
+</details>
+
+<footer>
+<p>aos・proto9 規範草擬 12-07・複合領域的盟約。全部是推薦與【擬】。<a href="index.html">回草擬一覽</a></p>
+</footer>
+</main>
+</body>
+</html>
