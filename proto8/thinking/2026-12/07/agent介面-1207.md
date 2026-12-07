@@ -4,9 +4,9 @@
 
 使用者 12-07 compact 後「我們直接來討論agent介面」。**這份記原話與當場定的**；AI 擬的稿標明是 AI 擬的。
 
-## 定了的（整理到第 126 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
+## 定了的（整理到第 145 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
 
-下面只抄 agent、eca、tooldef 這幾份；第 99～116 段新開的呼叫格式 v0.0.10～v0.0.11、kernel v0.1.3～v0.1.6、proc v0.1.2～v0.1.3、「aos安裝佈局（$AOS_HOME）v0.1.0」只在 user-advice 正文。
+下面只抄 agent、eca、tooldef 這幾份；第 99～116 段新開的呼叫格式 v0.0.10～v0.0.11、kernel v0.1.3～v0.1.6、proc v0.1.2～v0.1.3、「aos安裝佈局（$AOS_HOME）v0.1.0」只在 user-advice 正文；第 141～145 段新開的 kernel v0.1.7、proc v0.1.4（log 併進 proc 規範）也只在 user-advice 正文。
 
 ```
 aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.9，領域爲agent）：
@@ -311,23 +311,36 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.9，加上tool的JSON Schema描
 | 停下時手上的呼叫（洞 82） | 選乙：`ctl stop` 時 proc 先回完手上的呼叫再停（還在等的 listen 回 `agent stopped`、返回碼 1、帶收尾）；kernel kill 先讓它自己停、給足時間才 SIGKILL，5 秒是 AI 定的 → proc v0.1.3 第 2 條、kernel v0.1.6、上面 v0.1.12 第 3 條 | 第 116 段第 4 題乙 |
 | 題目上 AI 擬定的 4 條（洞 75、76、78、80） | 沒有異議，照定：75 邊收邊印只扣最後一個 NUL 起（實作，不進條文；user-advice 那句改寫）；76 返回碼照舊、英文寫出是誰（v0.0.11 第 6 條）；78 chat 1 與 3 同時有時回 3（上面 v0.1.12 第 2 條）；80 根基本身是 sock 檔時不硬寫 log 路徑（v0.0.11 第 6 條） | 第 116 段 |
 | agent 不另設 cwd（原型洞 84） | 第 125 段「我覺得只需要kernel,proc有cwd就好了，agent不需要...還是需要？畢竟agent這塊最主要的目標就是分為tool執行的所在、agent自身，還有兩者的關聯聯繫。」選甲：cwd 只有 kernel（`exec --cwd`）與 proc（`cwd`／`cwd set`）有；拿掉原始碼預設 `S/agent/cwd` 與 `S agent cwd`（上面原始碼 v0.1.5）；agent 是 proc 所以照收 `cwd`／`cwd set`；條文補「agent 自己執行的工具、hook、llm 在 proc 的 cwd 跑，agent 自身靠 `AOS_AGENT_SELF`」（上面執行中的本體 v0.1.13，取代 v0.1.11）；起來時 `--cwd`、沒給是本體夾；洞 84 跟著沒了。版號與切法是 AI 取的 | 第 125、126 段選甲 |
+| 不加 before_shell 事件 | 「這可能是一個before_tool事件，然後我們寫個程式，用於攔截指定的shell工具」：不加新事件，在 `before_tool` 掛一支 `-b` 的攔截程式。方向定了，條文還沒寫（重擬稿在 [before_shell調查-1207](before_shell調查-1207/README.md)） | 第 136 段 |
+| 改寫併進 `-b` 的 stdout | 第 137 段提「stdout結果…需要包含"呼叫失敗"，"修改過的工具呼叫"等」；第 138 段「1.併。2.好。」：不另開 `-r`，返回碼非 0＋文字＝擋、0＋空＝放行、0＋`{"args": {...}}`＝放行並改參數；重擬 before_shell 與 hook補事件兩份。好幾支照 ls 順序串接、跑完有改過再驗一次是 AI 擬的。條文還沒寫（[hook補事件調查-1207](hook補事件調查-1207/README.md)） | 第 137、138 段 |
+| 參數被改要不要讓模型知道 | 「不用讓模型知道。」：結果前面不加說明 | 第 139 段 |
+| 攔截程式的對照表放哪 | 選乙：只放攔截程式，tooldef 完全不動（不加 `"shell"` 鍵） | 第 140 段選乙 |
+| log 不另出規範 | 「把X/log納入新一版的proc規範中，歸類爲proc子領域的東西」：併進 user-advice 的 proc v0.1.4（版號 AI 取的）；`X/log` 照舊在根基頂層 | 第 141 段 |
+| log 套找檔規則 | 「這是文字檔，所以可以適用於先前那個system.txt那套」：名字可帶任意副檔名、只取一個，順序 `log > log.json > log.md > log.txt > 其他` → proc v0.1.4 第 1 條。只借名字與順序、`log.jsonl` 也算、開檔的一律開沒副檔名的是 AI 讀法 | 第 141、142 段 |
+| log 的字從哪來（log 第 1 題） | 選甲：只來自常駐行程的 stdout、stderr，由起它的那一方接好；proc 要記就往 stderr 印，不另外開檔 → proc v0.1.4 第 2、3 條。看 `AOS_PROC_SELF` 分辨有沒有人接好、0600、附加方式是 AI 取的；「指令一律不往 stderr 印」管的是回覆、不衝突是 AI 讀法 | 第 142 段選甲 |
+| 子領域的 log（log 第 2 題） | 答「不管」（不是原選項）：規範不管，只給建議——建議全往 `X/log` 寫，有特殊需求才放 `X/logs/`（`agent.log`、`kernel.log`、`agent/tools.log`），或自己另外放 → proc v0.1.4 第 8 條；草擬「不准放叫 log、logs、*.log」整條拿掉。`X/logs/` 由子領域自己清、kernel 不碰、`X log` 只印 `X/log` 是 main 在第 144 段前講的讀法 | 第 143、144 段 |
+| kernel 自己的 log（log 第 3 題） | 選甲：放 `K/log`，kernel 往 stderr 印；`K/kernel/log` 退場；agent 同時是 kernel 時只有一份、kernel 的行首寫 `kernel:` → kernel v0.1.7 第 2 條（版號 AI 取的） | 第 144 段選甲 |
+| 格式、上限（log 第 4、5 題） | 「都按照推薦」：自由文字、英文、不分等級，aos 的行寫 `時間 領域: 一句話`（UTC）；每次起之前修剪（超過 1 MiB 留最後 64 KiB，數字 AI 取的）、寫分隔行 → proc v0.1.4 第 4、5 條、kernel v0.1.7 第 1 條 | 第 145 段 |
+| `X log` 怎麼讀（log 第 6 題） | 改（不是原選項）：「X log只印最後20行或最多1kb」→ proc v0.1.4 第 7 條，蓋過 v0.1.1、v0.1.3 的「印出整份」。讀法「取最後 20 行，超過 1 KB 只留最後 1 KB、從整行開始」與純檔的 proc 照呼叫格式第 4 條印整份，是 AI 讀法 | 第 145 段 |
+| 程式不准靠 log（log 第 7 題） | 「程式不准靠log這塊我們不管」：整條不寫、測試也不管；一起來就死附最後幾行、沒收尾時請人看 log 是既有功能，照舊。草擬第 6 條（不放進 log 的）留成規定、第 7 條（log 不是正本）改成建議 | 第 145 段 |
 
-AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。總題目頁（decide-1207pm）「AI 擬定」各條（chat 結束的返回碼、`--with`、`iface-check` 的提醒、洞 72～74、工具與 llm 的逾時等）收在 user-advice「上面的草稿裡，AI 自己加的或改的」的「總題目頁…AI 擬定各條」那項；第 116 段的版號、題目上 AI 擬定的 4 條與寫條文時補的，收在同一節倒數第二項；第 126 段的版號與細節（`S/agent/cwd` 擺著也不讀、再起接著 `cwd set` 的、一次性 ask 用叫它的人的 cwd）收在最後一項。
+AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。總題目頁（decide-1207pm）「AI 擬定」各條（chat 結束的返回碼、`--with`、`iface-check` 的提醒、洞 72～74、工具與 llm 的逾時等）收在 user-advice「上面的草稿裡，AI 自己加的或改的」的「總題目頁…AI 擬定各條」那項；第 116 段的版號、題目上 AI 擬定的 4 條與寫條文時補的，收在同一節倒數第二項；第 126 段的版號與細節（`S/agent/cwd` 擺著也不讀、再起接著 `cwd set` 的、一次性 ask 用叫它的人的 cwd）收在倒數第二項；第 141～145 段的版號、數字與 AI 讀法收在最後一項。
 
 ### 還沒談的（第 30 段起）
 - `proto9/spec/tool.md` 的 `NAME.json` 要改成 tooldef（沒動）。
-- 之後開新版本做 `before_shell` 這種事件（第 38 段）。
+- 之後開新版本做 `before_shell` 這種事件（第 38 段）。→ 第 136～140 段改向：不加事件，`before_tool` 掛 `-b` 的攔截程式；條文還沒寫。
 - 以後可能有 llm kernel 的實作規範（第 40 段）。
 - 檢查時准做哪些呼叫，另一個版本的規範（第 42 段）。
 - 比佈局的常用詞，另一個版本的規範（第 74 段，題單頁 A5）。
 - 文字檔依格式自動配程式（`.json` 用 JSON Schema、`.py` 用 py lint 之類），以後出一版更聰明的（第 77 段，題單頁 A6 的甲）。
-- log 專門規範（第 89 段：「不然一堆子領域都用他，我會怕有濫用、混淆的情況出現」）；proc v0.1.1 的 `X/log` 先只是可選。
+- log 專門規範（第 89 段：「不然一堆子領域都用他，我會怕有濫用、混淆的情況出現」）；proc v0.1.1 的 `X/log` 先只是可選。→ 第 141～145 段：不另出，併進 proc v0.1.4、kernel v0.1.7。
 - 複合領域的盟約（agent 的 ctl／status 跟 proc 的怎麼搭），後續有需要再出一版（第 60 段）。
 - 題單頁 12 題都問完了（第 76 段；結論在 [題單篩-1207](題單篩-1207.md) 開頭）。
 - `mail` 領域（第 114 段）：agent 的子領域，條文照搬移順序第 7 步再設計。
 - `timer` 領域（第 115 段）：agent 的子領域，agent 自己開的 timer proc、不登記在 kernel；條文照搬移順序第 6 步再設計。
 - 使用者專區（第 114 段）：「我要回家想想」，以後另出一版規範，題目是「使用者如何喬裝打扮混入 agent 群中」；過渡期 proto8 `aos-user` 照用。
-- `layout-check` 程式（呼叫格式 v0.0.10 第 9 條）之後做；kernel 的 log 放 `K/log` 等 log 規範。
+- `layout-check` 程式（呼叫格式 v0.0.10 第 9 條）之後做；kernel 的 log 放 `K/log` 等 log 規範（→ 第 144 段甲：kernel v0.1.7 起放 `K/log`）。
+- 第 141～145 段寫條文時碰到、還沒問的：純檔的 proc（X 本身叫不動）`X log` 沒人替它截，照呼叫格式第 4 條印整份；它的 log 帶副檔名時 `X log` 也找不到（全文在 user-advice「先放著的」）。
 - 第 116 段寫條文時碰到、還沒問的：`ctl stop` 時還在等回答的 `ask` 回 1 還是 3（v0.1.9 再起後那句照樣會答，像 3）；條文只寫了 listen 回 1（全文在 user-advice「先放著的」）。
 - 寫條文時碰到、還沒問的：agent 叫工具、hook 時 env 的 `AOS_KERNEL` 是上層 kernel 還是它自己；`kernel ls -l` 對 add 進來的那一欄（全文在 user-advice「先放著的」）。`exec --cwd` 剛好指本體夾時 agent 分不出有沒有給那個角落，第 126 段甲後沒了。
 - kernel 定期清掉停太久的 proc；起同 id 的新 proc 時，停太久的舊的直接刪（第 127 段）：多久、在哪設、`exec` 能不能指定 id 都還沒定。
