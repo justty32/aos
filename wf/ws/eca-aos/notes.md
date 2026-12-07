@@ -1187,3 +1187,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 11:2x 第 22 段：原始碼選甲＝v0.1.2 唯讀查預設（同一組名字），資料夾擺法另一版 v0.1.3（我擬骨架）。剩：eca（晚點）、goal（先放）、原始碼 v0.1.3 內容。
 - 11:26 第 23 段：v0.1.3 選甲擺 S/agent/；system 任意副檔名，順序 system > .json > .md > .txt > 其他（字母數字排序），.json 自動識別 role 格式，模式套用到類似的。下一題：hooks 能不能擋在資料夾裡怎麼標。
 - 11:27 第 24 段選甲：hooks/<事件>/notify/ 與 blockable/，逾時一律 60 秒。agent 介面剩 eca（晚點）、goal（先放）。
+- 11:28 第 25 段：注意到呼叫用 -b、靜態用資料夾擺法的分別，「我覺得可以」；開始談 eca agent。

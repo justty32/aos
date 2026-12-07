@@ -4,7 +4,7 @@
 
 使用者 12-07 compact 後「我們直接來討論agent介面」。**這份記原話與當場定的**；AI 擬的稿標明是 AI 擬的。
 
-## 定了的（整理到第 24 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
+## 定了的（整理到第 25 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
 
 ```
 aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
@@ -132,6 +132,7 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描
 | 原始碼 v0.1.2／0.1.3 | 定義的預設用同一組名字唯讀查（`S agent llm` 等）；資料夾擺法另用一個版本（v0.1.3，骨架 AI 擬、內容未談） | 第 22 段選甲 |
 | 原始碼 v0.1.3 | 擺在 `S/agent/` 底下；system 可帶任意副檔名，順序 system > system.json > system.md > system.txt > 其他（字母與數字預設排序）；.json 自動識別是否合 `{"role": …}`；這模式可套用到類似的東西。「只取一個」「不合當文字」「llm 也照」是 AI 讀法 | 第 23 段選甲 |
 | 資料夾裡的 hook | `hooks/<事件>/notify/` 與 `hooks/<事件>/blockable/`，放哪個就是哪種；逾時一律預設 60 秒 | 第 24 段選甲 |
+| 呼叫與靜態的分別 | 呼叫時用 `-b` 指定能不能擋；原始碼大部分是靜態的，用資料夾擺法分——「好，我覺得可以」 | 第 25 段 |
 
 AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。
 
@@ -293,3 +294,9 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 （eca-aos 問資料夾裡的 hook 怎麼標能擋：甲〔推薦〕`hooks/<事件>/` 底下分 `notify/` 與 `blockable/` 兩個資料夾，逾時一律預設 60 秒；乙每個 hook 一個資料夾，裡面有 `blockable` 檔就是能擋、內容寫逾時。他回：）
 
 > 甲。
+
+### 第 25 段
+
+（eca-aos 寫好 `hooks/<事件>/notify/`、`blockable/`，列了還開著的〔eca、goal；題單頁、quad-1206、spec/tool.md〕，推薦先談 eca。他回：）
+
+> 然後看起來從這裡就開始有所分別了。先前的呼叫格式那邊，就是要用-b的方式去指定，現在這邊因為是大部份都靜態了，所以...好，我覺得可以。然後來看eca agent
