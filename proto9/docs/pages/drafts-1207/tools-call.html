@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<!-- 12-07 規範草擬 B1：tools call（擬）——結論、圖、擬稿、方案比較、4 題拍板；自包含、不連外網。來源：proto8/thinking/2026-12/07/tools-call調查-1207/ -->
+<!-- 12-07 規範草擬 B1：tools call（定案：第 156～158 段答完，執行中的本體 v0.1.17）——結論、4 題的結果、圖、條文、答題前的方案比較與拍板題；自包含、不連外網。來源：proto8/thinking/2026-12/07/tools-call調查-1207/ -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>tools call（擬）・12-07</title>
+<title>tools call（定案）・12-07</title>
 <style>
 :root{color-scheme:light dark;
   --bg:#f3f7fb;--card:#ffffff;--card2:#e9f2fa;--ink:#0a2540;--muted:#46607c;
@@ -80,23 +80,31 @@ svg .ah-pink{fill:var(--pink)}
 </head>
 <body>
 <main>
-<p class="sub">aos・proto9 規範草擬・2026-12-07・第 124 段「剩下的都得做」・B1</p>
-<h1>tools call：外面經 agent 叫它的工具<span class="tag draft">擬</span></h1>
-<p class="lead">這是搬移調查的介面 I4。你在第 124 段說「剩下的都得做」。這頁先給結論和圖，再給條文擬稿（折起來），最後 4 題請你拍板。全部是推薦，沒有一條已定；規範檔與原型都沒動。</p>
-<p class="lead"><b>12-07 晚上改過一處：因第 136～140 段，before_shell 事件不做</b>（要擋 shell 指令改成在 before_tool 掛 <code>-b</code> 的攔截程式；第 146、147 段後寫進執行中的本體 v0.1.14，before_tool 的 <code>-b</code> 能擋也能改參數）。所以順序與事件 JSON 裡的 before_shell 拿掉了；4 題照樣請你答。</p>
+<p class="sub">aos・proto9 規範草擬・2026-12-07 晚上・第 124 段「剩下的都得做」・B1</p>
+<h1>tools call：外面經 agent 叫它的工具<span class="tag">已定</span></h1>
+<p class="lead">你第 156～158 段答完。第 1、2、3 題照推薦；<b>第 4 題第 158 段改成不要 <code>via</code></b>。條文寫進 user-advice 的 <b>agent 規範・執行中的本體 v0.1.17</b>（版號 AI 取的）。原型還沒動。</p>
 
 <section class="card concl">
 <h2 style="margin-top:0">結論</h2>
 <ol>
-<li><b>要做的事</b>：加一個子指令 <code>X agent tools call &lt;名字&gt;</code>，參數 JSON 走 stdin。agent 收到後，照模型叫工具的<b>同一條路</b>跑：找工具 → 驗 inputSchema → before_tool → 執行 → tool 事件。一步不少，也不多。</li>
-<li><b>proto8 其實沒有這個</b>：<code>aos-tools call</code> 與 aos-mcp 都是直接起工具，agent 不在路上，沒有驗參數，也沒有 <code>AOS_AGENT_SELF</code>。所以這是新加一條路，不是照搬。</li>
-<li><b>它不等 agent 閒</b>：跟 agent 自己的一輪同時跑，可以好幾個一起跑。不進 history，不算進 done 的 <code>"tools"</code>，status 不變。不等閒是必須的：eca 的一輪就是 CLI 在叫工具的時候，等閒會自己卡住自己（圖二、圖三）。</li>
-<li><b>返回碼多一個數 4</b>：0＝工具跑了且成功；4＝工具跑了但失敗（可能已經做了一部分）；其他非 0＝工具沒跑，可以放心再送。stdout 就是工具的輸出原樣（圖四）。</li>
-<li><b>hook 分得出是誰叫的</b>：事件 JSON 多一欄 <code>"via": "llm"</code>（模型叫的）或 <code>"call"</code>（外面叫的）。要擋「外面叫的危險工具」，就在 before_tool 掛 <code>-b</code> 的 hook 看這一欄（圖五）。</li>
-<li><b>取消不用另加指令</b>：呼叫的人把連線整個關掉就是取消（這台實測分得出「stdin 送完」與「整個關掉」）。另加 <code>tools ls -j</code>，一次列出整份 tooldef，給 aos-mcp 用。</li>
-<li>要你定的有 <b>4 題</b>：<a href="#q1">返回碼</a>（甲）、<a href="#q2">paused 時</a>（甲：照叫）、<a href="#q3">記不記 history</a>（甲：不記）、<a href="#q4">hook 分不分來源</a>（甲：分）。其餘小地方是 AI 取的，都標了。</li>
+<li><b>加一個子指令 <code>X agent tools call &lt;名字&gt;</code></b>，參數 JSON 走 stdin。agent 照模型叫工具的<b>同一條路</b>跑：找工具 → 驗 inputSchema → before_tool（<code>-b</code> 能擋、能改參數，v0.1.14）→ 執行 → tool 事件。一步不少，也不多。</li>
+<li><b>返回碼看一個數就知道能不能再送</b>（第 1 題甲）：0＝工具跑了且成功；4＝工具跑了但失敗（可能已經做了一部分）；其他非 0＝工具沒跑，可以再送。被 hook 擋算非 0（圖四）。</li>
+<li><b>不等 agent 閒</b>：跟它自己的一輪同時跑，busy、paused 時都照叫（第 2 題甲），可以好幾個一起跑（圖二、圖三）。</li>
+<li><b>不進 history</b>（第 3 題甲）：只發 tool 事件；也不算進 done 的 <code>"tools"</code>，status 不變。</li>
+<li><b>hook 不分是誰叫的</b>（第 4 題，第 158 段「其實via這東西不需要」）：模型叫的與外面叫的，事件長得一樣。before_tool、tool 的欄位（<code>name</code>、<code>args</code>、<code>id</code>，tool 再多 <code>ok</code>、<code>exit</code>、<code>result</code>）照樣寫進條文，這是調度者的讀法，會當面跟你確認（圖五）。</li>
+<li><b>取消不用另加指令</b>：呼叫的人把連線整個關掉就是取消。另加 <code>tools ls -j</code>，一次列出整份 tooldef，給 aos-mcp 用。</li>
+<li>你第 156 段說的：這個指令主要給測試與 eca 用，人類會自己用 shell 下 argv。條文不因此改。</li>
 </ol>
 </section>
+
+<h2>4 題的結果</h2>
+<div class="tbl"><table>
+<tr><th>題</th><th>答案</th><th>跟推薦比</th></tr>
+<tr><td>1 返回碼</td><td>甲：0／4／其他（第 156 段「好，就用甲。」）。被 hook 擋算非 0（你沒說要照 proto8 的「擋下不算錯」）</td><td>一樣</td></tr>
+<tr><td>2 paused 時</td><td>甲：照叫（第 157 段「都按推薦」）</td><td>一樣</td></tr>
+<tr><td>3 記不記 history</td><td>甲：不記，只發 tool 事件（第 157 段）</td><td>一樣</td></tr>
+<tr><td>4 hook 分不分誰叫的</td><td>第 157 段「都按推薦」，<b>第 158 段改掉</b>：不加 <code>"via"</code>，hook 不分</td><td class="no">不一樣</td></tr>
+</table></div>
 
 <h2>圖一：一次呼叫走的路，llm 與外面叫的共用</h2>
 <figure>
@@ -108,10 +116,10 @@ svg .ah-pink{fill:var(--pink)}
   </defs>
   <rect x="8" y="22" width="150" height="62" rx="10" class="box2"/>
   <text x="83" y="46" text-anchor="middle" font-size="13.5">模型叫的</text>
-  <text x="83" y="66" text-anchor="middle" font-size="12" class="mono t-muted">via: "llm"</text>
+  <text x="83" y="66" text-anchor="middle" font-size="12" class="t-muted">calls 裡的一個</text>
   <rect x="8" y="104" width="150" height="62" rx="10" class="gate-new"/>
   <text x="83" y="126" text-anchor="middle" font-size="13" class="mono" font-weight="700">tools call 名字</text>
-  <text x="83" y="146" text-anchor="middle" font-size="12" class="mono t-sky">via: "call"（新的）</text>
+  <text x="83" y="146" text-anchor="middle" font-size="12" class="t-sky">外面叫的（新的）</text>
 
   <rect x="188" y="10" width="546" height="160" rx="14" class="frame"/>
   <text x="200" y="30" font-size="13" font-weight="700" class="t-sky">agent 裡同一段程式</text>
@@ -149,7 +157,7 @@ svg .ah-pink{fill:var(--pink)}
   <path d="M258,170 L200,202" class="ln" marker-end="url(#b1)"/>
   <path d="M600,170 L560,202" class="ln-sky" marker-end="url(#b1s)"/>
 </svg>
-<figcaption>前半段共用，差別只在入口（誰叫的）與出口（結果回給誰）。因為共用，hook 與驗參數對兩邊一視同仁；要分，看事件裡的 <code>via</code>。</figcaption>
+<figcaption>前半段共用，差別只在入口（誰叫的）與出口（結果回給誰）。因為共用，hook 與驗參數對兩邊一視同仁；事件裡不帶「誰叫的」（第 158 段不要 <code>via</code>）。</figcaption>
 </figure>
 
 <h2>圖二：跟 agent 自己的一輪同時跑，不等閒</h2>
@@ -258,9 +266,9 @@ svg .ah-pink{fill:var(--pink)}
 <figcaption>為什麼要多一個 4：agent 現有的第 5 條說「其他非 0：沒收下或沒做，可以再送」。工具跑到一半才失敗，不合這句，所以另外給一個數。</figcaption>
 </figure>
 
-<h2>圖五：hook 看 <code>via</code>，分得出誰叫的</h2>
+<h2>圖五：hook 收到的事件，兩邊長得一樣（不加 <code>via</code>）</h2>
 <figure>
-<svg viewBox="0 0 740 300" role="img" aria-label="before_tool、tool 兩個事件的 JSON 都帶 name、args、id、via。模型叫的 via 是 llm，id 是 calls 裡的 id；外面叫的 via 是 call，id 由 agent 編成 call-1、call-2。掛 -b 的 hook 讀 via，只擋 call 的危險工具">
+<svg viewBox="0 0 740 300" role="img" aria-label="before_tool 事件的 JSON 帶 agent、name、args、id。模型叫的 id 是 calls 裡的 id；外面叫的 id 由 agent 編成 call-1、call-2。沒有 via，掛 -b 的 hook 只看 name 與 args，兩邊一樣擋">
   <defs>
     <marker id="b5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
     <marker id="b5p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-pink"/></marker>
@@ -268,29 +276,27 @@ svg .ah-pink{fill:var(--pink)}
   <rect x="8" y="12" width="380" height="104" rx="10" class="box2"/>
   <text x="20" y="34" font-size="12" class="t-muted">模型叫的：before_tool 事件</text>
   <text x="20" y="56" font-size="12" class="mono">{"agent": "/…/procs/3", "name": "sh",</text>
-  <text x="20" y="76" font-size="12" class="mono"> "args": {"command": "ls"}, "id": "c7",</text>
-  <text x="20" y="96" font-size="12" class="mono t-green" font-weight="700"> "via": "llm"}</text>
+  <text x="20" y="76" font-size="12" class="mono"> "args": {"command": "ls"}, "id": "c7"}</text>
 
   <rect x="8" y="136" width="380" height="104" rx="10" class="gate-new"/>
   <text x="20" y="158" font-size="12" class="t-muted">外面叫的：before_tool 事件</text>
   <text x="20" y="180" font-size="12" class="mono">{"agent": "/…/procs/3", "name": "sh",</text>
-  <text x="20" y="200" font-size="12" class="mono"> "args": {"command": "ls"}, "id": "call-1",</text>
-  <text x="20" y="220" font-size="12" class="mono t-sky" font-weight="700"> "via": "call"}</text>
+  <text x="20" y="200" font-size="12" class="mono"> "args": {"command": "ls"}, "id": "call-1"}</text>
 
   <rect x="450" y="86" width="280" height="76" rx="10" class="gate"/>
   <text x="590" y="110" text-anchor="middle" font-size="13" class="mono">before_tool 的 -b hook</text>
-  <text x="590" y="130" text-anchor="middle" font-size="12">讀 via 與 name</text>
-  <text x="590" y="148" text-anchor="middle" font-size="12" class="t-muted">例：via=call 且 name=sh → 回 1</text>
+  <text x="590" y="130" text-anchor="middle" font-size="12">讀 name 與 args</text>
+  <text x="590" y="148" text-anchor="middle" font-size="12" class="t-muted">分不出是誰叫的</text>
   <path d="M388,64 L448,110" class="ln" marker-end="url(#b5)"/>
   <path d="M388,190 L448,140" class="ln" marker-end="url(#b5)"/>
 
   <rect x="450" y="196" width="280" height="56" rx="10" class="unseen"/>
-  <text x="590" y="220" text-anchor="middle" font-size="12.5">外面叫的 sh 被擋：返回碼非 0</text>
-  <text x="590" y="239" text-anchor="middle" font-size="11.5" class="t-muted">模型叫的 sh 照放行</text>
+  <text x="590" y="220" text-anchor="middle" font-size="12.5">要擋 sh，兩邊一起擋</text>
+  <text x="590" y="239" text-anchor="middle" font-size="11.5" class="t-muted">模型叫的：理由回給模型；外面叫的：返回碼非 0</text>
   <path d="M590,162 L590,194" class="ln-pink" marker-end="url(#b5p)"/>
-  <text x="20" y="276" font-size="12" class="t-muted">tool 事件一樣帶這幾欄；tool 另外帶 "ok"、"exit"、"result"。同時好幾個呼叫，靠 id 對得起來。</text>
+  <text x="20" y="276" font-size="12" class="t-muted">tool 事件一樣帶這幾欄（改過參數時多 "orig_args"）；tool 另外帶 "ok"、"exit"、"result"。</text>
 </svg>
-<figcaption>外面叫的 id 由 agent 自己編（<code>call-1</code>、<code>call-2</code>…，停了再起接著編）；模型叫的 id 就是 calls 裡的 id。兩邊撞號也沒關係，<code>via</code> 分得開。</figcaption>
+<figcaption>外面叫的 id 由 agent 自己編（<code>call-1</code>、<code>call-2</code>…，停了再起接著編），條文只保證外面叫的之間不重複。沒有 <code>via</code> 之後，跟模型給的 id 撞號就對不上是哪一次；這題還沒問，見下面「還沒問的」。</figcaption>
 </figure>
 
 <h2>圖六：整體形狀的三個方案</h2>
@@ -329,44 +335,49 @@ svg .ah-pink{fill:var(--pink)}
 <tr><td>C 直接叫</td><td>照 tooldef 直接起那支工具（proto8 現況）</td><td class="no">不會</td><td class="yes">能</td><td>不會</td><td>現在就做得到，但不是這題要的</td></tr>
 </tbody></table></div>
 
-<details>
-<summary>條文擬稿（執行中的本體 v0.1.13，全部【擬】；點開看）</summary>
-<p>照你的條文寫法。版號 v0.1.13 是 AI 取的（寫的時候 UA 只到 v0.1.12）；現在 UA 已到 v0.1.14，進 UA 時重編。before_shell 那份已不佔版號。選了別的拍板題，只換標了題號的那幾行。</p>
-<pre class="wrap">aos agent規範v0.1.13・執行中的本體（依呼叫格式v0.0.11；tools call）【擬】：
-    1.tools call &lt;名字&gt;：外面的人經它叫它的一支工具。參數json走stdin（空的當 {}），原樣交給工具。
-        跟模型叫的走同一條路：找工具 → 驗inputSchema（v0.1.4）→ before_tool（v0.1.5）→ 執行 → tool事件。一步不少，也不多。
-        env、cwd、逾時都跟模型叫的一樣（v0.1.4的AOS_AGENT_SELF、v0.1.11的cwd）；呼叫的人的env、cwd不帶。
+<details open>
+<summary>條文全文（執行中的本體 v0.1.17，已寫進 user-advice）</summary>
+<p>版號 v0.1.17 是 AI 取的，接 UA 現在最高的 v0.1.16。舊條文一個字不改，要蓋過的都用「從這版起」寫在第 2 條：v0.1.0 第 5 條多一句返回碼 4、「其他非0」指 3、4 以外；v0.1.4「驗不過」、v0.1.5「擋工具」、v0.1.14 第 2 條「擋」的「回給模型」，外面叫的改回給呼叫的人。</p>
+<pre class="wrap">aos agent規範v0.1.17・執行中的本體（依呼叫格式v0.0.11；tools call：外面經它叫它的工具）：
+    1.tools call &lt;名字&gt;：外面的人經它叫它的一支工具。參數json走stdin（空的當 {}），原樣交給工具（before_tool的-b改過，就交改過的，照v0.1.14第2條）。
+        跟模型叫的走同一條路：找工具 → 驗inputSchema（v0.1.4）→ before_tool（v0.1.5；-b能擋、能改參數，v0.1.14第2條）→ 執行 → tool事件。一步不少，也不多。
+        env、cwd、逾時都跟模型叫的一樣（v0.1.4的AOS_AGENT_SELF、v0.1.13的cwd）；呼叫的人的env、cwd不帶。
         只能叫tools add進來的，名字照tools ls印的。
-    2.返回碼與stdout：【第1題】
+    2.返回碼與stdout：
         0：工具跑了，它回0。stdout就是工具的stdout，原樣，不加東西。
         4：工具跑了，但失敗（它回非0、逾時、跑到一半被收掉）。stdout是工具已經印的；是agent收掉的，後面另起一行用英文說明。可能已經做了一部分，要不要再送看那支工具。
         其他非0：工具沒跑（沒有這支、參數不是json物件、驗不過、被hook擋）。stdout用英文說明原因；被擋的寫出是哪個hook，後面接它的理由。可以再送。
-    3.跟它自己的一輪各跑各的：不等它閒，busy、paused時照樣叫得到【第2題】，同時可以有好幾個。
-        不進history【第3題】，不算進done的 "tools"，status不變。ctl cancel只丟它自己的一輪，不碰外面叫的。
-        ctl stop時照proc v0.1.3第2條：開始停之後不收新的；正在跑的收掉那支工具，照第2條回4、送完收尾再停。
+        v0.1.0第5條從這版起多一句：返回碼4：只用在tools call：工具跑了但失敗，可能已經做了一部分。那條的「其他非0：沒收下或沒做，要的話可以再送一次」從這版起指3、4以外（返回碼3用在哪幾處，照v0.1.0第5條加上v0.1.15第2條的兩處）。
+        v0.1.4「驗不過，把錯誤當這次的結果回給模型」、v0.1.5「擋工具時，理由當這次呼叫的結果回給模型」、v0.1.14第2條「擋，照v0.1.5」：外面叫的，從這版起不回給模型，回給呼叫的人，返回碼照這條。
+    3.跟它自己的一輪各跑各的：不等它閒，busy、paused時照樣叫得到，同時可以有好幾個。
+        不進history，不算進done的 "tools"，status不變。ctl cancel（v0.1.8）、ctl retry（v0.1.15）只管它自己的輪，不碰外面叫的。
+        ctl stop時照proc v0.1.3第2條：開始停之後不收新的；正在跑的收掉那支工具，照第2條回4、送完收尾再停（kernel kill最多給5秒，kernel v0.1.6）。
     4.取消：走.sock的，呼叫的人在回覆收完之前把連線整個關掉，agent就收掉那支工具，照樣發tool事件。只關寫的那一半（stdin送完）不算。走.in/.out的取消不了。
-    5.誰能對它say，誰就能call（同v0.1.6的emit）；要細管，在before_tool的hook裡看 "via"。
-    6.before_tool、tool的事件JSON，除了 "agent" 還帶：【第4題】
-        "name": 工具名、"args": 參數、"id": 這次呼叫的id、"via": "llm"（模型叫的）或 "call"（外面叫的）。
-        tool再多帶 "ok": 成功與否、"exit": 工具的返回碼、"result": 結果文字。
+    5.誰能對它say，誰就能call（同v0.1.6的emit）。
+    6.before_tool、tool的事件JSON（v0.1.14第2條寫過的照舊，這裡補齊）：
+        before_tool：{"agent", "name": 工具名, "id": 這次呼叫的id, "args": 這次的參數}；前面有hook改過時多帶 "orig_args"（v0.1.14）。
+        tool：同樣帶 "agent"、"name"、"id"、"args"（有改過時多帶 "orig_args"），再多帶 "ok": 成功與否、"exit": 工具的返回碼、"result": 結果文字。
+        模型叫的與外面叫的，事件長得一樣，不分是誰叫的。
         模型叫的，id就是calls裡的id；外面叫的，id由agent自己編，外面叫的之間不重複。
     7.tools ls -j：一行一份tooldef的json，就是送給模型的那份（name是登記的名字，description是 --desc 蓋過的）。讀不到的那支不列，警告寫進status。
       原始碼上沒有call（原始碼v0.1.2只能看）；S agent tools ls -j 有。</pre>
-<p><b>跟著要動的現有條文</b>（各一處，都【擬】）：</p>
-<ul>
-<li>v0.1.0 第 5 條加一句「返回碼4：只用在tools call」，下一句改成「其他非0（3、4以外）」。【第 1 題選甲才要】</li>
-<li>v0.1.4「驗不過」、v0.1.5「擋工具」兩句各加半句：「外面叫的回給呼叫的人」。</li>
-<li>（作廢）<s>before_shell 擬稿的事件 JSON 加 <code>"via"</code></s>：before_shell 事件不做（第 136～140 段）。</li>
-</ul>
 <p><b>例子</b>：</p>
 <pre>$ echo '{"command": "ls"}'    | aoscall X agent tools call sh   # ls 的結果，返回碼 0
 $ echo '{"command": "false"}' | aoscall X agent tools call sh   # 工具印的，返回碼 4
 $ echo '{"cmd": "ls"}'        | aoscall X agent tools call sh   # invalid arguments: …，返回碼 1</pre>
-<p>before_tool 的 hook 收到的事件：<code>{"agent": "/…/procs/3", "name": "sh", "args": {"command": "ls"}, "id": "call-1", "via": "call"}</code></p>
+<p>before_tool 的 hook 收到的事件（跟模型叫的長得一樣）：<code>{"agent": "/…/procs/3", "name": "sh", "args": {"command": "ls"}, "id": "call-1"}</code></p>
 </details>
 
-<h2>拍板題（4 題）</h2>
-<p>在終端跟 eca-aos 說「tools call 第 1 題 甲」這樣就好，可以一次說好幾題。沒意見的題可以說「照推薦」。</p>
+<section class="card">
+<h3>還沒問的（寫條文時碰到，沒擅自定）</h3>
+<ul style="margin:0">
+<li><b>外面叫的 id 會不會跟模型的撞號。</b>不加 <code>via</code> 之後，<code>call-1</code> 只保證外面叫的之間不重複。甲 照現在寫，撞了就撞了；乙 外面叫的 id 編成模型不會用的樣子並寫進條文（等於用 id 暗中分來源）；丙 改成「同一隻 agent 正在跑的呼叫之間不重複」，撞號時 agent 換一個。</li>
+<li><b>tools call 收不收 <code>--from</code>。</b>v0.1.16 只給 say／ask／chat；不收的話，事件裡看不出是誰從外面叫的。</li>
+</ul>
+</section>
+
+<h2>拍板題（4 題，答題前）</h2>
+<p>下面是答題前的樣子，留著當過程；答案在上面「4 題的結果」。</p>
 
 <article class="card" id="q1">
 <h3><span class="qid">第 1 題</span>tools call 的返回碼怎麼分</h3>
@@ -411,6 +422,7 @@ $ echo '{"cmd": "ls"}'        | aoscall X agent tools call sh   # invalid argume
 <tr class="rec"><td>甲<span class="tag">推薦</span></td><td>事件 JSON 多 <code>"via": "llm"</code>／<code>"call"</code>；順便把 before_tool、tool 的欄位（<code>name</code>、<code>args</code>、<code>id</code>、<code>ok</code>、<code>exit</code>、<code>result</code>）寫進條文（原型已經有）</td><td>擋危險工具的 hook（第 38 段乙）可以只管外面叫的，或只管模型叫的。同時好幾個呼叫也對得起來。條文多四行</td></tr>
 <tr><td>乙</td><td>不分，欄位照舊不寫進條文</td><td>條文最短。但 hook 只能一視同仁，同時好幾個外面叫的對不起來</td></tr>
 </tbody></table></div>
+<p class="why"><b>結果：</b>第 157 段「都按推薦」，第 158 段改成「其實via這東西不需要」：不加 <code>via</code>。欄位照樣寫進條文（調度者的讀法），所以不是乙，是「甲去掉 via」。</p>
 </article>
 
 <section class="card">
@@ -421,13 +433,14 @@ $ echo '{"cmd": "ls"}'        | aoscall X agent tools call sh   # invalid argume
 <h2>細節（需要時再展開）</h2>
 
 <details>
-<summary>不問，AI 取的（做了會報）</summary>
+<summary>AI 取的與 AI 讀法</summary>
 <ul>
 <li>名字 <code>call</code>；stdin 空的當 <code>{}</code>；數字 <code>4</code>；英文說明的字句；v0.1.0 第 5 條改成「其他非0（3、4以外）」。</li>
-<li><code>"via"</code> 這個欄名與兩個值；外面叫的 id 編成 <code>call-1</code>、<code>call-2</code>…（停了再起接著編）。</li>
+<li><s><code>"via"</code> 這個欄名與兩個值</s>（第 158 段不要）；外面叫的 id 編成 <code>call-1</code>、<code>call-2</code>…（停了再起接著編）。</li>
 <li>斷線＝取消；<code>tools ls -j</code>。</li>
 <li>不算進 done 的 <code>"tools"</code>；status 不變；只能叫登記過的；原始碼上沒有 call；誰能 say 誰就能 call。</li>
-<li>版號 v0.1.13。</li>
+<li>版號：擬稿是 v0.1.13，進 UA 是 v0.1.17。</li>
+<li>外面叫的也吃 v0.1.14 的 <code>-b</code> 改參數、寫壞就放行、這一版不再驗（AI 讀法：同一條路）；tools call 不收 <code>--from</code>（AI 讀法：v0.1.16 只列 say、ask、chat）。</li>
 </ul>
 </details>
 
@@ -440,9 +453,9 @@ $ echo '{"cmd": "ls"}'        | aoscall X agent tools call sh   # invalid argume
 <tr><td>E2</td><td>外面拿不到工具自己的返回碼（4 只說失敗）</td><td>在 tool 事件的 <code>"exit"</code>；除錯時掛 notify hook 看</td></tr>
 <tr><td>E3</td><td>工具一直回頭叫 tools call（無限遞迴）</td><td>這版不設上限；跟「工具輸出沒有上限」同一類，記在風險</td></tr>
 <tr><td>E4</td><td>eca 上所有 aos 工具都經 tools call，不算進 done 的 <code>"tools"</code>，goal 會以為沒進展</td><td>這份不算；eca 規範（I5）要自己定怎麼數</td></tr>
-<tr><td>E5</td><td>goal_done 這支工具被外面叫</td><td>照樣把 goal 標成完成；要擋就在 before_tool 看 <code>"via"</code></td></tr>
+<tr><td>E5</td><td>goal_done 這支工具被外面叫</td><td>照樣把 goal 標成完成；沒有 <code>via</code>，before_tool 的 hook 擋它就是兩邊一起擋</td></tr>
 <tr><td>E6</td><td>工具清單變了，aos-mcp 怎麼知道</td><td>沒有「tools 變了」的事件；aos-mcp 每次叫完重跑 <code>tools ls -j</code> 比對（proto8 也這樣）</td></tr>
-<tr><td>E7</td><td>外面叫的 id 怎麼編</td><td><code>call-N</code>，agent 自己數，停了再起接著編；撞到模型的 id 也沒關係，<code>via</code> 分得開</td></tr>
+<tr><td>E7</td><td>外面叫的 id 怎麼編</td><td><code>call-N</code>，agent 自己數，停了再起接著編；沒有 <code>via</code> 之後撞到模型的 id 會對不上，還沒問</td></tr>
 <tr><td>E8</td><td>一次性 <code>S agent ask</code></td><td>沒有根基，沒人叫得到，不用寫</td></tr>
 <tr><td>E9</td><td>before_shell 那條線若沒過</td><td>沒過：第 136～140 段定了不做 before_shell 事件，擬稿裡那一段已拿掉，其他不動</td></tr>
 <tr><td>E10</td><td>英文說明會不會撞到工具的輸出</td><td>成敗看返回碼，stdout 只是給人看；0 與 4 時 stdout 是工具原樣，agent 只在自己收掉工具時另起一行，不撞</td></tr>
@@ -450,11 +463,11 @@ $ echo '{"cmd": "ls"}'        | aoscall X agent tools call sh   # invalid argume
 </details>
 
 <details>
-<summary>原型要改哪裡（只估、沒動）</summary>
+<summary>原型要跟著改的（這次沒動）</summary>
 <div class="tbl"><table>
 <thead><tr><th>檔／位置</th><th>改什麼</th><th>約幾行</th></tr></thead>
 <tbody>
-<tr><td><code>agent.py</code> <code>run_tool</code></td><td>多收 cancel、via、要不要數進 tools_used；多回「跑了沒」；事件帶 <code>"via"</code></td><td>20</td></tr>
+<tr><td><code>agent.py</code> <code>run_tool</code></td><td>多收 cancel、要不要數進 tools_used；多回「跑了沒」；<b>不加 via</b>；tool 事件欄位對齊 v0.1.17 第 6 條</td><td>20</td></tr>
 <tr><td><code>agent.py</code> <code>h_tools</code></td><td>加 <code>call</code>（讀 stdin、空當 <code>{}</code>、解 JSON、編 <code>call-N</code>、stopping 拒絕、對成 0／4／1）；加 <code>ls -j</code></td><td>40</td></tr>
 <tr><td><code>agent.py</code> <code>stop</code></td><td>外面叫的各有一個 cancel，stop 時一起設（要在 kernel 的 5 秒內回完）</td><td>8</td></tr>
 <tr><td><code>agent.py</code> 存檔</td><td><code>call-N</code> 的 N 存進 save.json，再起接著編</td><td>3</td></tr>
@@ -487,13 +500,16 @@ $ echo '{"cmd": "ls"}'        | aoscall X agent tools call sh   # invalid argume
 <summary>來源與原話</summary>
 <ul class="src">
 <li>第 124 段：「proto8的工具，裡面很多都是我覺得其實不需要的，這塊之後可以慢慢磨，先不管。全景頁這塊也先不管，這是一個爛攤子，我之後會整個重新規劃。但剩下的都得做。」</li>
-<li>調查全文：<code>proto8/thinking/2026-12/07/tools-call調查-1207/</code>（README、01 蒐集三份、02 匯總、03 fable 方案、04 細化）。</li>
-<li>現行條文：<code>proto9/user-advice/20261207-aos呼叫格式.md</code>（呼叫格式 v0.0.11、agent v0.1.0／v0.1.4／v0.1.5／v0.1.6／v0.1.11、proc v0.1.3）。</li>
+<li>第 156 段：「他除了測試，還有給eca使用之外，感覺就沒啥用了。你說給人類用？人類會自己用shell下argv...。好，就用甲。」</li>
+<li>第 157 段：「都按推薦」</li>
+<li>第 158 段（前半）：「等等，剛剛那個hook分不分得出是誰叫的，我想了想，其實via這東西不需要。」後半講 llm kernel，全文在 agent介面-1207.md 檔尾。</li>
+<li>調查全文：<code>proto8/thinking/2026-12/07/tools-call調查-1207/</code>（README、01 蒐集三份、02 匯總、03 fable 方案、04 細化、05 第 156 到 158 段定案）。</li>
+<li>現行條文：<code>proto9/user-advice/20261207-aos呼叫格式.md</code>（呼叫格式 v0.0.11、agent v0.1.0／v0.1.4／v0.1.5／v0.1.6／v0.1.13／v0.1.14／v0.1.15／v0.1.16、proc v0.1.3，新的 v0.1.17）。</li>
 </ul>
 </details>
 
 <footer>
-<p>aos・proto9 規範草擬 12-07・B1 tools call。全部是推薦與【擬】。<a href="index.html">回草擬一覽</a></p>
+<p>aos・proto9 規範草擬 12-07・B1 tools call。第 156～158 段已定案，條文在 user-advice 的執行中的本體 v0.1.17。<a href="index.html">回草擬一覽</a></p>
 </footer>
 </main>
 </body>

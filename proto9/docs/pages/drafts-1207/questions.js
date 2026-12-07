@@ -212,6 +212,7 @@
       topic: 'tools-call',
       page: 'tools-call.html',
       readme: R + 'tools-call調查-1207/README.md',
+      intro: '使用者第 156～158 段已答完，條文已寫進 user-advice 的執行中的本體 v0.1.17（tools call）。4 題都標了已答：第 1、2、3 題照推薦；第 4 題第 157 段「都按推薦」之後，第 158 段改成不要 `via`，跟推薦不同，備註裡寫清楚了。',
       questions: [
         {
           id: 'tools-call/Q1', title: '`tools call` 的返回碼怎麼分',
@@ -221,7 +222,9 @@
             O('乙', '照傳工具自己的碼（跟 kernel procs 一樣）。', '看得到工具的碼；但工具回 1、2、3 時，跟 agent 自己的碼分不開。'),
             O('丙', '只分 0 與非 0。', '不用加新數；但分不出該不該再送，第 5 條要寫例外。')
           ],
-          recommend: '甲', note: '三個方案下，被 hook 擋都是非 0。proto8 是「擋下不算錯」，要照 proto8 請在備註說。'
+          recommend: '甲', note: '三個方案下，被 hook 擋都是非 0。proto8 是「擋下不算錯」，要照 proto8 請在備註說。',
+          preset: { answer: '甲', why: '第 156 段：「他除了測試，還有給eca使用之外，感覺就沒啥用了。你說給人類用？人類會自己用shell下argv...。好，就用甲。」',
+            note: '0＝工具跑了且成功；4＝工具跑了但失敗；其他非 0＝工具沒跑。被 hook 擋算非 0（沒說要照 proto8 的「擋下不算錯」）；數字 4 是 AI 取的。寫進執行中的本體 v0.1.17 第 2 條，v0.1.0 第 5 條從這版起多一句。前半是說這個指令主要給測試與 eca 用，人類會自己用 shell 下 argv，條文不因此改。' }
         },
         {
           id: 'tools-call/Q2', title: 'agent 在 paused 時，外面叫工具怎麼辦',
@@ -231,7 +234,9 @@
             O('乙', '等到 resume 才跑。', 'pause 變成連外面叫的也停，eca 上 pause 也擋得住 CLI 叫 aos 工具；但呼叫的人會一直等，要再加 `-t`。'),
             O('丙', '拒絕（返回碼非 0）。', '不會卡；但 eca 的模型會看到一串錯誤，可能一直重試。')
           ],
-          recommend: '甲', note: ''
+          recommend: '甲', note: '',
+          preset: { answer: '甲', why: '第 157 段：「都按推薦」',
+            note: '照叫。寫進 v0.1.17 第 3 條。' }
         },
         {
           id: 'tools-call/Q3', title: '外面叫的要不要記進 history',
@@ -241,7 +246,9 @@
             O('乙', '記一則，標「外面叫的」。', '模型下次看得到；但 llm 的格式要多一種 tool 則，各家 llm 小殼都要改；eca 的對話在 CLI 手上，做不到。'),
             O('丙', '預設不記，`--record` 才記。', '同乙，只是預設不記；多一個旗標。')
           ],
-          recommend: '甲', note: ''
+          recommend: '甲', note: '',
+          preset: { answer: '甲', why: '第 157 段：「都按推薦」',
+            note: '不記，只發 tool 事件；也不算進 done 的 "tools"。寫進 v0.1.17 第 3 條。' }
         },
         {
           id: 'tools-call/Q4', title: 'hook 要不要分得出「模型叫的」與「外面叫的」',
@@ -250,7 +257,9 @@
             O('甲', '事件 JSON 多 `"via": "llm"`／`"call"`；順便把 before_tool、tool 的欄位（`name`、`args`、`id`、`ok`、`exit`、`result`）寫進條文（原型已經有）。', 'hook 可以只管其中一種；同時好幾個呼叫也對得起來。條文多四行。'),
             O('乙', '不分，欄位照舊不寫進條文。', '條文最短；但 hook 只能一視同仁。')
           ],
-          recommend: '甲', note: ''
+          recommend: '甲', note: '',
+          preset: { answer: '乙', why: '第 157 段：「都按推薦」；第 158 段改掉：「等等，剛剛那個hook分不分得出是誰叫的，我想了想，其實via這東西不需要。」',
+            note: '跟推薦不同，也不完全是原選項：不加 `"via"`，hook 不分模型叫的與外面叫的，事件長得一樣（標乙只因為「不分」這點跟乙一樣）。但 before_tool、tool 的其他欄位（name、args、id，tool 再多 ok、exit、result）照樣寫進 v0.1.17 第 6 條、外面叫的 id 照樣由 agent 自己編——這是調度者的讀法（他只說不要 via），當面確認。沒有 via 之後，外面叫的 id 可能跟模型的撞號，還沒問。' }
         }
       ]
     },
