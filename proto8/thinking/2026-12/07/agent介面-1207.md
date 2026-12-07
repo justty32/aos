@@ -4,7 +4,7 @@
 
 使用者 12-07 compact 後「我們直接來討論agent介面」。**這份記原話與當場定的**；AI 擬的稿標明是 AI 擬的。
 
-## 定了的（整理到第 32 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
+## 定了的（整理到第 34 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
 
 ```
 aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
@@ -33,6 +33,7 @@ aos agent規範v0.1.0・執行中的本體（依呼叫格式v0.0.8，領域爲ag
     1.say：交一句話給它。話走stdin；人用的時候也可以直接寫在argv後面（X agent say 幫我看一下log，剩下的argv用空白接回一句話）。
       收下就回、不等做完；返回碼0表示收下，stdout最後一行爲這句話的id。
     2.ask：同say，但等到有回答；stdout爲回答。
+      等太久：-t S（--timeout S）設上限，預設600秒；逾時返回碼非0、stdout說逾時並附這句話的id，話照樣收著，要的話之後listen <id>。
     3.listen <id>：拿say那句話的回答，還沒有就等。（可選）
     它正在做一句話時又有人說話：預設新的話在下次問模型前加進去，同一輪收進來的幾句共用一個回答。
       say、ask都可加 --queue 改成排隊：一輪做完才收這句，一句一答。
@@ -160,6 +161,7 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描
 | goal | 選甲：子指令，是 hook＋tool 的語法糖；hook 被別處先清掉「我們不管」；細節照第 17 段 AI 擬的 | 第 29 段選甲 |
 | emit | 選乙，新開一版在 goal 前：v0.1.6 emit（`X agent emit <事件>`，hook 可掛任何事件 id），goal 變 v0.1.7、成 hook＋tool＋emit 的語法糖。細節（誰能發、內建名與 before_ 不准發、只通知、沒人掛不算錯、goal 的三個事件）AI 取 | 第 31 段選乙 |
 | emit 細節 | AI 取的那些「可以」 | 第 32 段 |
+| ask 逾時（題單頁 B3） | 選乙：ask 加 `-t`/`--timeout S`，逾時返回碼非 0；預設先說 5 秒、隨即改 600 秒。放 v0.1.0、話照樣收著、附 id 可 listen 是 AI 取的 | 第 33、34 段 |
 | goal 次數 | 連續沒進展的上限預設 10 改 3，可用 argv 調（旗標 `-n`／`--nudges N` AI 取的）；他說「或許」，先照寫 | 第 30 段 |
 
 AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。
@@ -360,3 +362,15 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 （eca-aos 寫好 v0.1.6 emit〔細節 AI 取〕、goal 挪 v0.1.7，推薦接著問題單頁 B3〔兩隻 agent 互相 ask 卡死〕。他回：）
 
 > emit這個可以。可以先問
+
+### 第 33 段
+
+（eca-aos 問題單頁 B3〔A 等工具、工具 ask B、B 回頭 ask A 會卡死〕：甲 ask 帶「誰在等」認出圈；乙〔推薦〕ask 加 `-t`/`--timeout S` 逾時返回碼非 0，AI 擬放 v0.1.0、預設不設上限；丙等工具時另開一輪回答。他回：）
+
+> 我也覺得乙更好，預設用五秒吧。
+
+### 第 34 段
+
+（他打斷 eca-aos，接著說：）
+
+> 喔等等，600秒好了
