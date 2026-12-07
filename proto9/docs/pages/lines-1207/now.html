@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<!-- aos 工作線：正在背景跑的 2 條（條文線第 99～115 段、原型第九輪），附 kernel／proc 的樹、kernel exec 流程、proc 狀態圖、$AOS_HOME 佈局。 -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>跑著的 2 條（12-07 下午）</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<nav class="top">
+  <a href="index.html">總覽</a>
+  <a href="now.html" aria-current="page">跑著的 2 條</a>
+  <a href="next.html">排隊與 push</a>
+  <a href="migrate.html">搬移路線</a>
+  <a href="later.html">先放著與承前</a>
+</nav>
+
+<h1>跑著的 2 條</h1>
+<div class="bottom">
+  <b class="h">結論</b>
+  <ul>
+    <li>兩條都在 14:5x 派出去，背景跑，<b>都不 commit</b>。回來由 eca-aos 驗過才交件。</li>
+    <li><b>條文線</b>把你第 99～115 段的決定寫成條文：kernel 升到 v0.1.5、proc v0.1.2、呼叫格式 v0.0.10，新開「aos 安裝佈局 v0.1.0」。</li>
+    <li><b>原型第九輪</b>把同一批決定（再加第 116 段）做進 <code>agent-1207</code>。驗收：<code>run.sh</code>、<code>real.sh</code> 全過，跑完沒有殘留行程。</li>
+  </ul>
+</div>
+
+<h2>先看圖：做完之後一個 kernel 長怎樣</h2>
+<p>兩條線改的是同一件事。下面三張圖是改完之後的樣子。</p>
+
+<figure>
+<svg viewBox="0 0 760 372" role="img" aria-label="kernel 根基 K 的樹：頂層只有 .sock；其他都進 K/kernel/；kernel 自己的 log 在 K/kernel/log；exec 起的本體直接住 K/kernel/procs/&lt;id&gt;；alice 也當 kernel，子 agent bob 住 alice/kernel/procs/bob；add 進來的是連結。">
+  <!-- 樹線 -->
+  <path class="edge mut" d="M22,36 V94 M22,60 H38 M22,94 H38"/>
+  <path class="edge mut" d="M48,104 V162 M48,128 H64 M48,162 H64"/>
+  <path class="edge mut" d="M74,172 V332 M74,196 H90 M74,332 H90"/>
+  <path class="edge mut" d="M100,210 V298 M100,230 H116 M100,264 H116 M100,298 H116"/>
+  <!-- 節點 -->
+  <text x="16" y="30" class="mono b">K/</text>
+  <text x="42" y="64" class="mono">.sock</text>
+  <text x="42" y="98" class="mono b">kernel/</text>
+  <text x="68" y="132" class="mono">log</text>
+  <text x="68" y="166" class="mono b">procs/</text>
+  <rect class="box sky" x="90" y="184" width="62" height="22" rx="5"/>
+  <text x="96" y="200" class="mono b">alice/</text>
+  <text x="120" y="234" class="mono">.sock  state  log  src</text>
+  <text x="120" y="268" class="mono">agent/</text>
+  <text x="120" y="302" class="mono">kernel/procs/bob/</text>
+  <text x="94" y="336" class="mono">carol → /別處</text>
+  <!-- 說明 -->
+  <text x="330" y="30" class="mut">kernel 的根基</text>
+  <text x="330" y="64" class="sky">頂層只准放呼叫格式自己的東西</text>
+  <text x="330" y="80" class="s mut">.sock .in .out .exec .iface .aosm，加 proc 的 state log src</text>
+  <text x="330" y="98">kernel 領域：其他東西都包在這裡面</text>
+  <text x="330" y="132">kernel 自己的 log</text>
+  <text x="330" y="148" class="s mut">不放 K/log，等 log 規範出來再說</text>
+  <text x="330" y="166">名單：每個 proc 一格</text>
+  <text x="330" y="200">exec 起的本體直接住這（原型以前叫 BODY）</text>
+  <text x="330" y="216" class="s pink">rm 拒絕，要 rm --kill 才刪</text>
+  <text x="330" y="234" class="sky">proc 准放頂層的四樣</text>
+  <text x="330" y="250" class="s mut">log 接 target 的 stdout、stderr</text>
+  <text x="330" y="268">agent 領域（status、history…）</text>
+  <text x="330" y="302">alice 也當 kernel：它起的子 agent 住這</text>
+  <text x="330" y="318" class="s mut">bob 拿到的 AOS_KERNEL 就是 alice</text>
+  <text x="330" y="336">add 進來的：只是連結</text>
+  <text x="330" y="352" class="s mut">rm 只拿掉連結，照舊</text>
+</svg>
+<figcaption>「包好」規則（呼叫格式 v0.0.10）：頂層只放呼叫格式和 proc 自己的東西，別的領域一律收進 <code>X/&lt;領域&gt;/</code>。<code>layout-check</code> 就是檢查這條。</figcaption>
+</figure>
+
+<figure>
+<svg viewBox="0 0 760 304" role="img" aria-label="kernel exec 的流程：叫的人送 kernel exec --cwd D S；kernel 建本體夾並開 log；起 target，帶 AOS_PROC_SELF、AOS_KERNEL，cwd 是 D；target 的輸出寫進 log；一秒內回 id。target 一起來就死時，回失敗並附 log 最後幾行。">
+  <defs>
+    <marker id="ex-ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ex-arp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk pink" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <rect class="box" x="20" y="10" width="120" height="30" rx="6"/><text x="80" y="30" text-anchor="middle" class="b">叫的人</text>
+  <rect class="box sky" x="220" y="10" width="120" height="30" rx="6"/><text x="280" y="30" text-anchor="middle" class="b">kernel K</text>
+  <rect class="box" x="400" y="10" width="140" height="30" rx="6"/><text x="470" y="30" text-anchor="middle" class="mono b">procs/&lt;id&gt;/</text>
+  <rect class="box" x="590" y="10" width="120" height="30" rx="6"/><text x="650" y="30" text-anchor="middle" class="b">target 行程</text>
+  <line class="edge mut dash" x1="80" y1="40" x2="80" y2="296"/>
+  <line class="edge mut dash" x1="280" y1="40" x2="280" y2="296"/>
+  <line class="edge mut dash" x1="470" y1="40" x2="470" y2="296"/>
+  <line class="edge mut dash" x1="650" y1="40" x2="650" y2="296"/>
+
+  <line class="edge" x1="80" y1="72" x2="278" y2="72" marker-end="url(#ex-ar)"/>
+  <text x="180" y="64" text-anchor="middle" class="mono s">kernel exec --cwd D S</text>
+  <line class="edge" x1="280" y1="106" x2="468" y2="106" marker-end="url(#ex-ar)"/>
+  <text x="375" y="98" text-anchor="middle" class="s">建本體夾、開 log</text>
+  <line class="edge" x1="280" y1="142" x2="648" y2="142" marker-end="url(#ex-ar)"/>
+  <text x="484" y="134" class="s">起 target（S/.exec）</text>
+  <text x="484" y="160" class="s mut">env：AOS_PROC_SELF、</text>
+  <text x="484" y="176" class="s mut">AOS_KERNEL＝K；cwd＝D</text>
+  <line class="edge" x1="650" y1="204" x2="472" y2="204" marker-end="url(#ex-ar)"/>
+  <text x="560" y="196" text-anchor="middle" class="s">stdout、stderr 寫進 log</text>
+  <line class="edge" x1="280" y1="236" x2="82" y2="236" marker-end="url(#ex-ar)"/>
+  <text x="180" y="228" text-anchor="middle" class="s">一秒內回 &lt;id&gt;，返回碼 0</text>
+  <line class="edge pink dash" x1="280" y1="284" x2="82" y2="284" marker-end="url(#ex-arp)"/>
+  <text x="180" y="260" text-anchor="middle" class="s pink">target 一起來就死：</text>
+  <text x="180" y="276" text-anchor="middle" class="s pink">回失敗＋log 最後幾行</text>
+</svg>
+<figcaption>kernel v0.1.3 和 v0.1.5 加的就是這張：kernel 替 target 接 log、給 <code>AOS_KERNEL</code>、照 <code>--cwd</code> 設工作夾。<code>ws</code> 退場，改用 cwd。</figcaption>
+</figure>
+
+<figure>
+<svg viewBox="0 0 760 352" role="img" aria-label="proc 的三個狀態：kernel exec 進 running；X ctl stop 或 kernel kill 進 stopped；kernel start 從 stopped 回 running；kernel sleep 或 kernel 自己停時進 sleeping；kernel wake 或 kernel 再起時回 running；stopped 用 rm --kill 刪掉。">
+  <defs>
+    <marker id="lc-ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="lc-ars" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk sky" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="lc-arp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk pink" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <!-- 狀態 -->
+  <rect class="box ok" x="300" y="50" width="160" height="56" rx="12"/>
+  <text x="380" y="74" text-anchor="middle" class="b mono">running</text>
+  <text x="380" y="94" text-anchor="middle" class="s">裡面可 pause／resume</text>
+  <rect class="box" x="60" y="230" width="160" height="56" rx="12"/>
+  <text x="140" y="254" text-anchor="middle" class="b mono">stopped</text>
+  <text x="140" y="274" text-anchor="middle" class="s">本體、history 留著</text>
+  <rect class="box" x="540" y="230" width="160" height="56" rx="12"/>
+  <text x="620" y="254" text-anchor="middle" class="b mono">sleeping</text>
+  <text x="620" y="274" text-anchor="middle" class="s">等 kernel 叫醒</text>
+  <!-- 進場 -->
+  <circle class="dot ok" cx="150" cy="78" r="5"/>
+  <line class="edge sky" x1="155" y1="78" x2="298" y2="78" marker-end="url(#lc-ars)"/>
+  <text x="226" y="70" text-anchor="middle" class="s sky">kernel exec</text>
+  <!-- running → stopped -->
+  <line class="edge" x1="318" y1="106" x2="120" y2="228" marker-end="url(#lc-ar)"/>
+  <text x="8" y="128" class="s b mono">X ctl stop</text>
+  <text x="8" y="144" class="s">先回完手上的呼叫</text>
+  <text x="8" y="166" class="s b mono sky">kernel kill</text>
+  <text x="8" y="182" class="s">5 秒後才 SIGKILL</text>
+  <!-- stopped → running -->
+  <line class="edge sky" x1="190" y1="230" x2="358" y2="108" marker-end="url(#lc-ars)"/>
+  <text x="232" y="214" class="s b mono sky">kernel start &lt;id&gt;</text>
+  <text x="232" y="230" class="s">用原本體、接原 history</text>
+  <!-- running → sleeping -->
+  <line class="edge sky" x1="420" y1="106" x2="580" y2="228" marker-end="url(#lc-ars)"/>
+  <text x="462" y="150" text-anchor="end" class="s b mono sky">kernel sleep &lt;id&gt;</text>
+  <text x="462" y="166" text-anchor="end" class="s">kernel 自己停時也記這個</text>
+  <!-- sleeping → running -->
+  <path class="edge sky" d="M700,230 V70 H462" marker-end="url(#lc-ars)"/>
+  <text x="590" y="44" text-anchor="middle" class="s b mono sky">kernel wake &lt;id&gt;</text>
+  <text x="590" y="62" text-anchor="middle" class="s">kernel 再起時自動叫醒</text>
+  <!-- 刪本體 -->
+  <line class="edge pink" x1="140" y1="286" x2="140" y2="310" marker-end="url(#lc-arp)"/>
+  <rect class="box pink" x="60" y="312" width="160" height="30" rx="8"/>
+  <text x="140" y="332" text-anchor="middle" class="s mono">rm --kill：刪本體</text>
+  <text x="240" y="332" class="s pink">沒加 --kill 的 rm 碰到 exec 起的本體，一律拒絕</text>
+</svg>
+<figcaption>黑線是 proc 自己的動作（<code>X ctl …</code>），藍線是 kernel 的（<code>K kernel …</code>）。proto8 的三對各歸各層：pause／resume 歸 proc（可選），stop 歸 proc，start、sleep／wake 歸 kernel。<code>kernel ls -l</code> 每行印 <code>id</code>、狀態、target。</figcaption>
+</figure>
+
+<h2 id="clause">1. 條文線（第 99～115 段）<span class="tag run">跑著</span></h2>
+<p>把你下午定的寫進規範。不 commit；回來後 eca-aos 抽查、重跑 <code>proto9/py/tests/*.sh</code>、把第 116 段以後的原話補進原話區，再交件。</p>
+<table>
+  <tr><th>規範</th><th>新版</th><th>多了什麼</th></tr>
+  <tr><td>呼叫格式</td><td>v0.0.10</td><td>「包好」：頂層只放呼叫格式和 proc 的，其他進 <code>X/&lt;領域&gt;/</code>；檢查程式叫 <code>layout-check</code></td></tr>
+  <tr><td>kernel</td><td>v0.1.3</td><td>exec 開 <code>X/log</code> 接 target 輸出；本體住 <code>X/kernel/procs/&lt;id&gt;</code>；rm 要 <code>--kill</code>；kernel 自己的 log 在 <code>K/kernel/log</code></td></tr>
+  <tr><td>kernel</td><td>v0.1.4</td><td>停了留著；<code>ls -l</code> 三種狀態；<code>start</code>、<code>sleep</code>、<code>wake</code></td></tr>
+  <tr><td>kernel</td><td>v0.1.5</td><td>env <code>AOS_KERNEL</code>；<code>exec --cwd</code></td></tr>
+  <tr><td>proc</td><td>v0.1.2</td><td>可選 <code>ctl pause</code>／<code>resume</code>、<code>cwd</code>、<code>cwd set</code></td></tr>
+  <tr><td>agent 原始碼</td><td>v0.1.4</td><td>預設工作夾 <code>S/agent/cwd</code></td></tr>
+  <tr><td>agent 執行中的本體</td><td>v0.1.8～v0.1.11</td><td>cancel 發 <code>cancelled</code> 事件、<code>ctl cancel &lt;id&gt;</code>；停了接原 history；agent 也當 kernel；cwd</td></tr>
+  <tr><td>aos 安裝佈局</td><td>v0.1.0（新）</td><td><code>$AOS_HOME</code> 照 apt 裝完的樣子（下圖）</td></tr>
+</table>
+
+<figure>
+<svg viewBox="0 0 760 250" role="img" aria-label="$AOS_HOME 佈局：裝好的放 bin、lib、src、tool、iface、doc；執行中的放外面，例如 ~/.aos/；src/agent 經 kernel exec 起成外面的一隻。">
+  <defs>
+    <marker id="ah-ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk sky" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <rect class="box soft" x="10" y="10" width="452" height="218" rx="12"/>
+  <text x="24" y="34" class="b">$AOS_HOME：裝好的（像 apt 裝完）</text>
+  <rect class="box" x="24" y="50" width="134" height="74" rx="8"/>
+  <text x="34" y="72" class="mono b">bin/</text><text x="34" y="92" class="s">人會打的指令</text><text x="34" y="110" class="s mut">schema-check 等</text>
+  <rect class="box" x="168" y="50" width="134" height="74" rx="8"/>
+  <text x="178" y="72" class="mono b">lib/</text><text x="178" y="92" class="s">程式庫</text>
+  <rect class="box sky" x="312" y="50" width="134" height="74" rx="8"/>
+  <text x="322" y="72" class="mono b">src/</text><text x="322" y="92" class="s">出廠原始碼</text><text x="322" y="110" class="s mono">kernel、agent</text>
+  <rect class="box" x="24" y="136" width="134" height="74" rx="8"/>
+  <text x="34" y="158" class="mono b">tool/</text><text x="34" y="178" class="s">出廠工具包</text><text x="34" y="196" class="s mono">&lt;包&gt;/&lt;工具&gt;/</text>
+  <rect class="box" x="168" y="136" width="134" height="74" rx="8"/>
+  <text x="178" y="158" class="mono b">iface/</text><text x="178" y="178" class="s">介面檔</text>
+  <rect class="box" x="312" y="136" width="134" height="74" rx="8"/>
+  <text x="322" y="158" class="mono b">doc/</text><text x="322" y="178" class="s">文件</text>
+
+  <rect class="box soft" x="490" y="10" width="260" height="218" rx="12"/>
+  <text x="504" y="34" class="b">執行中的：放外面</text>
+  <rect class="box ok" x="504" y="50" width="232" height="74" rx="8"/>
+  <text x="514" y="72" class="mono b">~/.aos/…（例）</text>
+  <text x="514" y="92" class="s">kernel 根基、proc 本體</text>
+  <text x="514" y="110" class="s mut">裡面怎麼擺，這版沒定</text>
+  <line class="edge sky" x1="446" y1="87" x2="502" y2="87" marker-end="url(#ah-ar)"/>
+  <text x="474" y="80" text-anchor="middle" class="s sky">exec</text>
+  <text x="504" y="160" class="s">退場：<tspan class="mono">packs</tspan> 這個名字</text>
+  <text x="504" y="184" class="s">改路徑：<tspan class="mono">tool/schema-check</tspan></text>
+  <text x="504" y="202" class="s">　　→ <tspan class="mono">bin/schema-check</tspan></text>
+</svg>
+<figcaption>左邊裝好就不動；右邊是跑起來才有的。<code>src/</code> 裡的出廠原始碼經 <code>kernel exec</code> 起成外面的一隻。</figcaption>
+</figure>
+
+<details>
+<summary>條文線還順手做的兩件、會帶回來的 3 個小角落</summary>
+<ul>
+  <li><code>iface-check</code> 自己的提醒改寫到 stdout（排在答案後面），跟 <code>schema-check</code> 第 93 段的做法一樣。</li>
+  <li>搬移調查的 README：7 題你選了什麼，記在各題底下（見<a href="migrate.html">搬移路線</a>）。</li>
+</ul>
+<p>它寫條文時碰到、沒擅自定的（已寫進 UA「先放著的」最後一條，回來後 eca-aos 會再問你）：</p>
+<ol>
+  <li>agent 叫工具、hook 時，env 的 <code>AOS_KERNEL</code> 給它的上層 kernel 還是它自己？</li>
+  <li><code>kernel ls -l</code> 對 add 進來的 proc，狀態那欄寫什麼？（它的起停不歸 kernel 管）</li>
+  <li><code>exec --cwd</code> 剛好指到本體夾時，agent 分不出有沒有給。</li>
+</ol>
+</details>
+
+<h2 id="r9">2. 原型第九輪<span class="tag run">跑著</span></h2>
+<p>在 <code>proto9/experiments/agent-1207/</code> 照第 99～116 段改，外加 AI 定的 4 條（見<a href="next.html">排隊頁</a>）。只動這個夾；<code>layout-check</code> 先放在原型夾裡；新洞從 83 開始編；不 commit。</p>
+<p><b>驗收</b>：<code>run.sh</code>（上一輪 609 項）和 <code>real.sh</code>（真模型，上一輪 17 項）全過，跑完 <code>pgrep</code> 查不到殘留行程。</p>
+
+<details>
+<summary>第九輪要改的全部項目（分 7 組）</summary>
+<table>
+  <tr><th>組</th><th>改什麼</th></tr>
+  <tr><td>名字與位置</td><td>BODY 改叫 PROC；exec 起的本體直接住 <code>X/kernel/procs/&lt;id&gt;</code>（不再有 <code>K/bodies/</code>）；對它 rm 拒絕，要 <code>rm --kill</code></td></tr>
+  <tr><td>log</td><td>kernel exec 把 target 的輸出接進 <code>X/log</code>；kernel 自己的 log 搬到 <code>K/kernel/log</code>；有 <code>.sock</code>／<code>.exec</code> 的 proc 自己也回 <code>state</code>、<code>log</code></td></tr>
+  <tr><td>起停</td><td>停了留著；<code>ls -l</code> 印 running｜stopped｜sleeping；<code>kernel start &lt;id&gt;</code>；pause／resume 歸 proc（可選）、stop 歸 proc、start 與 sleep／wake 歸 kernel；kernel 停時記 sleeping、再起自動叫醒</td></tr>
+  <tr><td>收得乾淨</td><td><code>ctl stop</code> 先回完手上的呼叫才停；<code>kernel kill</code> 等 5 秒才 SIGKILL</td></tr>
+  <tr><td>cwd</td><td><code>kernel exec --cwd</code>；proc 的 <code>cwd</code>、<code>cwd set</code>；<code>ws</code> 退場</td></tr>
+  <tr><td>找 kernel</td><td>env <code>AOS_KERNEL</code>；agent 也當 kernel，子 agent 住在自己的 <code>kernel/procs/&lt;id&gt;</code></td></tr>
+  <tr><td>agent 與呼叫格式</td><td><code>ctl cancel</code> 發 <code>cancelled</code> 事件、<code>ctl cancel &lt;id&gt;</code> 只丟那一句；goal 提醒的「第 N 次」改成總共第幾次；包裝程式拆掉收尾、用 N 當返回碼；<code>layout-check</code> 驗頂層</td></tr>
+</table>
+</details>
+
+<details>
+<summary>上一輪（第八輪）交了什麼</summary>
+<p>7af407969：呼叫格式 v0.0.9 的收尾（回覆最後附 <code>\0exit N</code>）、成敗只看返回碼、返回碼 3、<code>ctl pause -t</code>、<code>X log</code>、<code>goal -m</code>、chat 不乾等。run.sh 609、real.sh 17 全過。新洞 75～82，其中 4 個成了第 116 段的題目。</p>
+</details>
+
+<footer>來源：<code>wf/HANDOFF.md</code>、<code>wf/ws/eca-aos/notes.md</code> 第 99～118 段、<code>proto9/user-advice/20261207-aos呼叫格式.md</code>「12-07 下午」一節（條文線改到一半的版本）、<code>proto9/experiments/agent-1207/README.md</code>。</footer>
+</main>
+</body>
+</html>

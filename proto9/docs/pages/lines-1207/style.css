@@ -1,0 +1,88 @@
+/* aos 工作線頁（12-07 下午）共用樣式：淺色深色兩套、手畫 SVG 的配色、摺疊與卡片。 */
+:root{color-scheme:light dark;
+  --bg:#f3f7fb;--card:#ffffff;--card2:#e9f2fa;--ink:#0a2540;--muted:#5a7290;
+  --sky:#17689f;--skysoft:#d8ecfa;--pink:#c92a5a;--pinksoft:#fbe3ea;--line:#c6d8ea;--ok:#1f7a4d;--oksoft:#dcf2e6;}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#0a2540;--card:#0e2f52;--card2:#123a63;--ink:#ffffff;--muted:#a9c6e0;
+    --sky:#8fd3ff;--skysoft:#1b4c7a;--pink:#ff7aa0;--pinksoft:#4a2340;--line:#2e5c8a;--ok:#7be0a8;--oksoft:#16463a;}
+}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.7 "Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
+main{max-width:800px;margin:0 auto;padding:16px 16px 48px}
+nav.top{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 14px;font-size:14.5px}
+nav.top a{color:var(--sky);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:2px 12px;background:var(--card)}
+nav.top a[aria-current=page]{background:var(--sky);color:var(--bg);border-color:var(--sky)}
+h1{font-size:27px;line-height:1.3;margin:6px 0 6px}
+h2{font-size:21px;line-height:1.35;margin:36px 0 8px}
+h3{font-size:18px;line-height:1.45;margin:16px 0 6px}
+p{margin:0 0 10px}
+ul,ol{padding-left:22px;margin:4px 0 10px}
+li{margin:3px 0}
+a{color:var(--sky)}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;background:var(--card2);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.sub{color:var(--muted);font-size:14.5px;margin:0 0 10px}
+.bottom{background:var(--card);border:1.5px solid var(--sky);border-radius:12px;padding:12px 16px;margin:12px 0 18px}
+.bottom b.h{display:block;color:var(--sky);margin-bottom:2px}
+.bottom ul{margin:2px 0 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:14px 0}
+.card h3{margin-top:0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:12px 0}
+.cards a.card{display:block;margin:0;text-decoration:none;color:var(--ink)}
+.cards a.card b{color:var(--sky);font-size:17px}
+.cards a.card span{display:block;color:var(--muted);font-size:14.5px;margin-top:2px}
+.tag{display:inline-block;font-size:12.5px;line-height:1.4;padding:1px 8px;border-radius:999px;margin-left:6px;vertical-align:1px;border:1px solid var(--sky);color:var(--sky)}
+.tag.run{background:var(--skysoft)}
+.tag.wait{border-style:dashed}
+.tag.time{border-color:var(--pink);color:var(--pink)}
+.tag.later{border-color:var(--muted);color:var(--muted)}
+.tag.ai{border-color:var(--muted);color:var(--muted);border-style:dotted}
+details{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin:8px 0}
+details>summary{cursor:pointer;color:var(--sky);font-weight:600;min-height:32px;padding:3px 0}
+details[open]>summary{margin-bottom:6px}
+details details{background:var(--card2)}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:6px 0 10px}
+th,td{border-bottom:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600;white-space:nowrap}
+.src{color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+.unk{color:var(--muted);font-style:italic}
+footer{color:var(--muted);font-size:13.5px;margin-top:30px;overflow-wrap:anywhere}
+
+/* 圖 */
+figure{margin:14px 0 18px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 10px 6px}
+figure svg{display:block;width:100%;height:auto;max-width:100%;color:var(--ink)}
+svg a{color:inherit}
+figcaption{color:var(--muted);font-size:14px;margin:6px 4px 2px}
+svg text{fill:currentColor;font-size:13px;font-family:"Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
+svg text.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
+svg text.s{font-size:11.5px}
+svg text.b{font-weight:700}
+svg text.mut{fill:var(--muted)}
+svg text.sky{fill:var(--sky)}
+svg text.pink{fill:var(--pink)}
+svg text.ok{fill:var(--ok)}
+svg .box{fill:var(--card);stroke:var(--line);stroke-width:1.5}
+svg .box.sky{fill:var(--skysoft);stroke:var(--sky)}
+svg .box.skyd{fill:var(--card);stroke:var(--sky);stroke-dasharray:5 4}
+svg .box.pink{fill:var(--pinksoft);stroke:var(--pink)}
+svg .box.ok{fill:var(--oksoft);stroke:var(--ok)}
+svg .box.dim{fill:var(--card2);stroke:var(--line);stroke-dasharray:4 3}
+svg .box.soft{fill:var(--card2);stroke:none}
+svg .band{fill:var(--pinksoft);stroke:none}
+svg .edge{stroke:currentColor;stroke-width:1.4;fill:none}
+svg .edge.mut{stroke:var(--muted)}
+svg .edge.sky{stroke:var(--sky)}
+svg .edge.pink{stroke:var(--pink)}
+svg .edge.ok{stroke:var(--ok)}
+svg .edge.dash{stroke-dasharray:5 4}
+svg .edge.thick{stroke-width:6;stroke-linecap:round}
+svg .mk{fill:currentColor}
+svg .mk.sky{fill:var(--sky)}
+svg .mk.pink{fill:var(--pink)}
+svg .mk.mut{fill:var(--muted)}
+svg .mk.ok{fill:var(--ok)}
+svg .dot{fill:var(--sky)}
+svg .dot.pink{fill:var(--pink)}
+svg .dot.mut{fill:var(--muted)}
+svg .dot.ok{fill:var(--ok)}

@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<!-- aos 工作線：proto8 整套搬到 proto9 的 10 步路線圖（現在做到哪）、7 題拍板的選擇、建議不搬的東西。 -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>搬移路線（12-07 下午）</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<nav class="top">
+  <a href="index.html">總覽</a>
+  <a href="now.html">跑著的 2 條</a>
+  <a href="next.html">排隊與 push</a>
+  <a href="migrate.html" aria-current="page">搬移路線</a>
+  <a href="later.html">先放著與承前</a>
+</nav>
+
+<h1>proto8 搬到 proto9：路線與進度</h1>
+<div class="bottom">
+  <b class="h">結論</b>
+  <ul>
+    <li>一共 10 步（第 0～9 步）。<b>第 0 步做完了</b>；第 1、2、4 步的一部分正在條文線和第九輪裡做。</li>
+    <li><b>要做到第 7 步才能整個離開 proto8</b>（你每天用的 eca-claude 和 <code>aos-user</code> 在第 5、7 步）。</li>
+    <li>7 題你都拍板了，第 1 題選甲：先搬 API 模型那條，eca 排第 5 步。</li>
+  </ul>
+</div>
+
+<figure>
+<svg viewBox="0 0 760 466" role="img" aria-label="搬移 10 步：第 0 步做完；第 1、2、4 步正在做；第 6、7 步只定了位置；第 3、5、8、9 步還沒開始；做到第 7 步才能整個離開 proto8。">
+  <text x="30" y="30" text-anchor="middle" class="s mut">步</text>
+  <text x="58" y="30" class="s mut">做什麼</text>
+  <text x="292" y="30" class="s mut">現在</text>
+  <text x="470" y="30" class="s mut">做完後 proto9 能跑的 proto8 用法</text>
+  <line class="edge mut" x1="30" y1="62" x2="30" y2="78"/>
+  <circle class="dot ok" cx="30" cy="50" r="12"/>
+  <text x="30" y="55" text-anchor="middle" class="b" style="fill:var(--bg)">0</text>
+  <text x="58" y="48" class="b">原型先對齊條文</text>
+  <text x="58" y="64" class="s mut">goal -m、pause -t</text>
+  <rect class="box ok" x="284" y="36" width="168" height="28" rx="14"/>
+  <text x="368" y="55" text-anchor="middle" class="s">做完（第八輪）</text>
+  <text x="470" y="55" class="s">原型＝規範</text>
+  <line class="edge mut" x1="30" y1="102" x2="30" y2="118"/>
+  <circle class="dot" cx="30" cy="90" r="12"/>
+  <text x="30" y="95" text-anchor="middle" class="b" style="fill:var(--bg)">1</text>
+  <text x="58" y="88" class="b">cwd＋佈局＋tools call</text>
+  <text x="58" y="104" class="s mut">I2、I3、I4</text>
+  <rect class="box sky" x="284" y="76" width="168" height="28" rx="14"/>
+  <text x="368" y="95" text-anchor="middle" class="s">一部分在做</text>
+  <text x="470" y="95" class="s">agent 在專案夾讀檔、改檔、跑指令</text>
+  <line class="edge mut" x1="30" y1="142" x2="30" y2="158"/>
+  <circle class="dot" cx="30" cy="130" r="12"/>
+  <text x="30" y="135" text-anchor="middle" class="b" style="fill:var(--bg)">2</text>
+  <text x="58" y="128" class="b">停了再起</text>
+  <text x="58" y="144" class="s mut">I1</text>
+  <rect class="box sky" x="284" y="116" width="168" height="28" rx="14"/>
+  <text x="368" y="135" text-anchor="middle" class="s">兩條線在做</text>
+  <text x="470" y="135" class="s">停掉、隔天叫起來接著做</text>
+  <line class="edge mut" x1="30" y1="182" x2="30" y2="198"/>
+  <circle class="dot mut" cx="30" cy="170" r="12"/>
+  <text x="30" y="175" text-anchor="middle" class="b" style="fill:var(--bg)">3</text>
+  <text x="58" y="168" class="b">用量與 compact</text>
+  <text x="58" y="184" class="s mut">I7</text>
+  <rect class="box dim" x="284" y="156" width="168" height="28" rx="14"/>
+  <text x="368" y="175" text-anchor="middle" class="s">還沒</text>
+  <text x="470" y="175" class="s">長對話自己壓縮、有帳</text>
+  <line class="edge mut" x1="30" y1="222" x2="30" y2="238"/>
+  <circle class="dot" cx="30" cy="210" r="12"/>
+  <text x="30" y="215" text-anchor="middle" class="b" style="fill:var(--bg)">4</text>
+  <text x="58" y="208" class="b">proc 找 kernel</text>
+  <text x="58" y="224" class="s mut">I6</text>
+  <rect class="box sky" x="284" y="196" width="168" height="28" rx="14"/>
+  <text x="368" y="215" text-anchor="middle" class="s">兩條線在做</text>
+  <text x="470" y="215" class="s">subagent、派一隊子 agent</text>
+  <line class="edge mut" x1="30" y1="262" x2="30" y2="278"/>
+  <circle class="dot mut" cx="30" cy="250" r="12"/>
+  <text x="30" y="255" text-anchor="middle" class="b" style="fill:var(--bg)">5</text>
+  <text x="58" y="248" class="b">eca 補完</text>
+  <text x="58" y="264" class="s mut">I5</text>
+  <rect class="box dim" x="284" y="236" width="168" height="28" rx="14"/>
+  <text x="368" y="255" text-anchor="middle" class="s">還沒</text>
+  <text x="470" y="255" class="s">Claude Code 當 agent 的身體</text>
+  <line class="edge mut" x1="30" y1="302" x2="30" y2="318"/>
+  <circle class="dot mut" cx="30" cy="290" r="12"/>
+  <text x="30" y="295" text-anchor="middle" class="b" style="fill:var(--bg)">6</text>
+  <text x="58" y="288" class="b">計時 timer</text>
+  <text x="58" y="304" class="s mut">I8</text>
+  <rect class="box skyd" x="284" y="276" width="168" height="28" rx="14"/>
+  <text x="368" y="295" text-anchor="middle" class="s">只定了位置</text>
+  <text x="470" y="295" class="s">定時叫醒、定時發事件</text>
+  <line class="edge mut" x1="30" y1="342" x2="30" y2="384"/>
+  <circle class="dot mut" cx="30" cy="330" r="12"/>
+  <text x="30" y="335" text-anchor="middle" class="b" style="fill:var(--bg)">7</text>
+  <text x="58" y="328" class="b">使用者專區與信</text>
+  <text x="58" y="344" class="s mut">I9</text>
+  <rect class="box skyd" x="284" y="316" width="168" height="28" rx="14"/>
+  <text x="368" y="335" text-anchor="middle" class="s">mail 定位；專區你在想</text>
+  <text x="470" y="335" class="s">問使用者、agent 互相交辦</text>
+  <line class="edge mut" x1="30" y1="408" x2="30" y2="424"/>
+  <circle class="dot mut" cx="30" cy="396" r="12"/>
+  <text x="30" y="401" text-anchor="middle" class="b" style="fill:var(--bg)">8</text>
+  <text x="58" y="394" class="b">誰是什麼</text>
+  <text x="58" y="410" class="s mut">I11</text>
+  <rect class="box dim" x="284" y="382" width="168" height="28" rx="14"/>
+  <text x="368" y="401" text-anchor="middle" class="s">還沒</text>
+  <text x="470" y="401" class="s">全景頁改讀 proto9 的樹</text>
+  <circle class="dot mut" cx="30" cy="436" r="12"/>
+  <text x="30" y="441" text-anchor="middle" class="b" style="fill:var(--bg)">9</text>
+  <text x="58" y="434" class="b">llm kernel、hook 改寫</text>
+  <text x="58" y="450" class="s mut">I10、I12</text>
+  <rect class="box dim" x="284" y="422" width="168" height="28" rx="14"/>
+  <text x="368" y="441" text-anchor="middle" class="s">以後再問</text>
+  <text x="470" y="441" class="s">多隻共用額度</text>
+  <line class="edge pink dash" x1="10" y1="363" x2="750" y2="363"/>
+  <text x="750" y="357" text-anchor="end" class="s pink b">做到第 7 步，才能整個離開 proto8</text>
+</svg>
+<figcaption>綠＝做完，藍實框＝兩條背景線正在做，藍虛框＝只定了放哪、條文還沒寫，灰虛框＝還沒開始。第 1 步裡 cwd 在第九輪、<code>$AOS_HOME</code> 佈局在條文線；第一批工具（look、change、shell…）和 <code>tools call</code> 還沒人做。</figcaption>
+</figure>
+
+<h2>7 題你選了什麼</h2>
+<table>
+  <tr><th>題</th><th>你選</th><th>結果</th></tr>
+  <tr><td>1 先搬哪條</td><td>甲</td><td>先搬 API 模型那條（第 1～4 步），eca 第 5 步</td></tr>
+  <tr><td>2 停了留不留</td><td>乙</td><td>留著；<code>ls -l</code> 標狀態；<code>kernel start &lt;id&gt;</code> 接著做</td></tr>
+  <tr><td>3 subagent 叫哪個 kernel</td><td>甲乙都要</td><td>env <code>AOS_KERNEL</code>；agent 也當 kernel，子 agent 掛自己底下</td></tr>
+  <tr><td>4 工作夾</td><td>ws 退場、cwd 兩邊都設</td><td><code>kernel exec --cwd</code>＋proc 的 <code>cwd</code>／<code>cwd set</code></td></tr>
+  <tr><td>5 出廠東西放哪</td><td>甲（重問後）</td><td><code>$AOS_HOME</code> 照 apt：bin／lib／src／tool／iface／doc，執行中的放外面</td></tr>
+  <tr><td>6 信與使用者專區</td><td>乙＋先放著</td><td>agent 之間另開 <code>mail</code>（agent 子領域）；使用者專區你回家想</td></tr>
+  <tr><td>7 計時</td><td>甲</td><td><code>timer</code> 是 agent 子領域；agent 自己開 timer proc，不登記 kernel</td></tr>
+</table>
+
+<details>
+<summary>你的原話（摘）</summary>
+<ul>
+  <li>第 103 段：「之後實作出來後，也要去檢查一下，是否都有被子領域包好...這得納入規範。搬移這塊，第一題用甲。」</li>
+  <li>第 106～108 段：「甲乙都要。乙這種開新版規範」「然後直接用AOS_KERNEL就好」「不用避開proto8。我們就是要來取代proto8的」</li>
+  <li>第 110 段：「感覺ws可以退場了，就直接設置cwd就好。反正有AOS_AGENT_SELF來取得agent自己的本體」</li>
+  <li>第 112 段：「我預期是$AOS_HOME就是一個有bin, lib, tool, src等等的東西，想想看，就是我們sudo apt安裝之後會長啥樣的」</li>
+  <li>第 114 段：「另開mail領域。使用者專區這塊我要回家想想，我覺得這會是一個新版規範，關於使用者如何喬裝打扮混入agent群中」</li>
+  <li>第 115 段：「mail領域和timer領域我覺得是agent的子領域。……這個timer proc就和kernel無關，我覺得甲就好。」</li>
+</ul>
+</details>
+
+<details>
+<summary>12 個介面各是什麼（I1～I12）</summary>
+<table>
+  <tr><th>介面</th><th>一句話</th><th>優先</th></tr>
+  <tr><td>I1 停了再起</td><td>停了本體留著，<code>kernel start</code> 叫回來</td><td>P0</td></tr>
+  <tr><td>I2 工作夾</td><td>工具的相對路徑從哪算（現在改叫 cwd）</td><td>P0</td></tr>
+  <tr><td>I3 出廠佈局</td><td>出廠工具與原始碼放哪（現在是 apt 佈局）</td><td>P0</td></tr>
+  <tr><td>I4 tools call</td><td>外面經 agent 叫它的工具，照樣過檢查與 hook</td><td>P0</td></tr>
+  <tr><td>I5 eca 補完</td><td>Claude Code 這類 CLI 當 agent 的身體</td><td>P1</td></tr>
+  <tr><td>I6 proc 找 kernel</td><td>subagent 該叫哪個 kernel</td><td>P0</td></tr>
+  <tr><td>I7 用量與 compact</td><td>用了多少 token、太長怎麼收</td><td>P1</td></tr>
+  <tr><td>I8 計時</td><td>到時間叫誰</td><td>P1</td></tr>
+  <tr><td>I9 使用者專區與信</td><td>問人一題、驗真；agent 之間的信</td><td>P1</td></tr>
+  <tr><td>I10 llm kernel</td><td>多隻共用模型的排隊與額度</td><td>P2</td></tr>
+  <tr><td>I11 誰是什麼</td><td>一棵樹裡哪隻是 agent</td><td>P1</td></tr>
+  <tr><td>I12 hook 補事件與改寫</td><td><code>started</code> 事件、改寫參數</td><td>P2</td></tr>
+</table>
+</details>
+
+<details>
+<summary>建議不搬的 proto8 東西</summary>
+<p>aos-loop／fsm／idle、procs_requests、poke、lock、sweeper、<code>$ref</code>／<code>$env</code>、agent.py 編譯、kits、stack 覆蓋層、cooldown、兩鐘規則、三套沙箱、board 等。理由：它們是實作零件，或已經被呼叫格式取代。全表在調查夾的 03-fable方案 第 3 節。</p>
+</details>
+
+<footer>來源：<code>proto8/thinking/2026-12/07/proto8搬proto9調查-1207/README.md</code>（結論、建議順序、拍板題底下的選擇）。</footer>
+</main>
+</body>
+</html>

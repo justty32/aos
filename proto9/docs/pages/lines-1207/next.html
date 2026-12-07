@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<!-- aos 工作線：排隊的那條（第 116 段 4 題＋AI 定的 4 條寫進規範）與 16:50 push，附「為什麼要等」與「包裝拆收尾」的圖。 -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>排隊與 push（12-07 下午）</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<nav class="top">
+  <a href="index.html">總覽</a>
+  <a href="now.html">跑著的 2 條</a>
+  <a href="next.html" aria-current="page">排隊與 push</a>
+  <a href="migrate.html">搬移路線</a>
+  <a href="later.html">先放著與承前</a>
+</nav>
+
+<h1>排隊的 1 條、排定的 push</h1>
+<div class="bottom">
+  <b class="h">結論</b>
+  <ul>
+    <li><b>第 116 段那條條文線還沒派</b>，要等第 99～115 段那條交件：兩條改的是同幾份檔。</li>
+    <li>內容你都答完了（「1甲 2甲 3甲 4乙」），另有 4 條是 AI 定的。<b>原型第九輪已經照這 8 條在做</b>，這條只是把它們寫成條文。</li>
+    <li><b>16:50 push</b>，16:45～17:00 不交件。</li>
+  </ul>
+</div>
+
+<h2>為什麼要等</h2>
+<figure>
+<svg viewBox="0 0 760 190" role="img" aria-label="條文線 99～115 正在寫 UA 與 thinking 兩份檔；第 116 段條文線也要寫這兩份，所以等前一條交件後才派。">
+  <defs>
+    <marker id="dp-ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk sky" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="dp-arm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk mut" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <rect class="box sky" x="10" y="20" width="180" height="58" rx="10"/>
+  <text x="100" y="44" text-anchor="middle" class="b">條文線 99～115</text>
+  <text x="100" y="64" text-anchor="middle" class="s sky">跑著</text>
+  <rect class="box skyd" x="10" y="112" width="180" height="58" rx="10"/>
+  <text x="100" y="136" text-anchor="middle" class="b">條文線 116</text>
+  <text x="100" y="156" text-anchor="middle" class="s mut">排隊</text>
+  <rect class="box" x="400" y="40" width="350" height="110" rx="10"/>
+  <text x="414" y="64" class="b">同幾份檔</text>
+  <text x="414" y="88" class="s mono">proto9/user-advice/20261207-aos呼叫格式.md</text>
+  <text x="414" y="108" class="s mono">proto8/thinking/…/agent介面-1207.md</text>
+  <text x="414" y="128" class="s mut">（條文正文、「定了的」、原話區）</text>
+  <line class="edge sky" x1="190" y1="49" x2="398" y2="70" marker-end="url(#dp-ar)"/>
+  <text x="290" y="48" text-anchor="middle" class="s sky">正在改</text>
+  <line class="edge mut dash" x1="190" y1="141" x2="398" y2="120" marker-end="url(#dp-arm)"/>
+  <text x="290" y="154" text-anchor="middle" class="s mut">交件後才改</text>
+</svg>
+<figcaption>兩條同時改同一份檔會互相蓋掉。所以照順序：前一條回來、驗過、交件，再派這條。</figcaption>
+</figure>
+
+<h2>第 116 段：你答的 4 題</h2>
+<table>
+  <tr><th>題</th><th>你選</th><th>意思</th><th>寫進</th></tr>
+  <tr><td>1（洞 77）</td><td>甲</td><td>自己執行、再轉給 <code>.sock</code> 的包裝程式，要把收尾拆掉、用 N 當自己的返回碼（<code>aoscall</code> 本來就這樣）</td><td>呼叫格式新版</td></tr>
+  <tr><td>2（洞 79）</td><td>甲</td><td>goal 提醒的「第 N 次」＝總共第幾次，不是連續第幾次</td><td>agent</td></tr>
+  <tr><td>3（洞 81）</td><td>甲</td><td>有 <code>.sock</code>／<code>.exec</code> 的 proc，自己也收 <code>state</code>、<code>log</code> 呼叫，答得跟讀檔一樣</td><td>proc 新版</td></tr>
+  <tr><td>4（洞 82）</td><td>乙</td><td><code>ctl stop</code> 先回完手上的呼叫才停；<code>kernel kill</code> 等 5 秒才 SIGKILL</td><td>proc、kernel</td></tr>
+</table>
+
+<figure>
+<svg viewBox="0 0 760 210" role="img" aria-label="包裝程式拆收尾：.sock 回的是回覆內容加最後的 \0exit 3；內容邊收邊印到 stdout，從最後一個 NUL 起先扣住；結束時拆掉收尾，自己用 3 當返回碼。">
+  <defs>
+    <marker id="tr-ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="tr-arp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk pink" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <text x="10" y="26" class="b">.sock 回來的位元組</text>
+  <rect class="box sky" x="10" y="40" width="470" height="40" rx="6"/>
+  <text x="245" y="65" text-anchor="middle">回覆內容……（中間有 \0 也照印）</text>
+  <rect class="box pink" x="480" y="40" width="150" height="40" rx="6"/>
+  <text x="555" y="65" text-anchor="middle" class="mono">\0exit 3\n</text>
+  <line class="edge pink" x1="480" y1="34" x2="480" y2="96"/>
+  <text x="486" y="108" class="s pink">最後一個 NUL：從這裡起先扣住</text>
+  <line class="edge" x1="245" y1="80" x2="245" y2="150" marker-end="url(#tr-ar)"/>
+  <rect class="box" x="145" y="152" width="200" height="40" rx="8"/>
+  <text x="245" y="177" text-anchor="middle">邊收邊印到 stdout</text>
+  <line class="edge pink" x1="555" y1="80" x2="555" y2="150" marker-end="url(#tr-arp)"/>
+  <rect class="box pink" x="455" y="152" width="200" height="40" rx="8"/>
+  <text x="555" y="177" text-anchor="middle">拆掉；返回碼＝3</text>
+</svg>
+<figcaption>第 1 題和 AI 定的第 75 條合起來就是這張：殼看到的是乾淨的回覆，成敗看返回碼。</figcaption>
+</figure>
+
+<h3>AI 定的 4 條 <span class="tag ai">AI 取的，可以撤</span></h3>
+<table>
+  <tr><th>洞</th><th>定了什麼</th></tr>
+  <tr><td>75</td><td>收尾只從最後一個 NUL 起扣住（實作的事）</td></tr>
+  <tr><td>76</td><td>返回碼照現在；英文說明寫清楚是誰失敗</td></tr>
+  <tr><td>78</td><td>chat 結束時，返回碼 1 和 3 都說得通的話回 3</td></tr>
+  <tr><td>80</td><td>根基本身就是一個 sock 檔時，不硬寫 log 的路徑</td></tr>
+</table>
+
+<details>
+<summary>這條派出去以後的順序</summary>
+<ol>
+  <li>條文線 99～115 回來 → eca-aos 抽查、重跑 <code>proto9/py/tests/*.sh</code>、補原話 → 交件。</li>
+  <li>派這條（第 116 段＋AI 4 條），一樣不 commit。</li>
+  <li>回來再驗、再交。若第九輪做出來跟條文對不上，記成新洞（第九輪從 83 號起編）。</li>
+</ol>
+</details>
+
+<h2 id="push">16:50 push <span class="tag time">排定</span></h2>
+<figure>
+<svg viewBox="0 0 760 120" role="img" aria-label="16:30 到 17:10 的時間軸：16:45 到 17:00 不交件，16:50 push。">
+  <rect class="band" x="200" y="20" width="180" height="56"/>
+  <text x="290" y="36" text-anchor="middle" class="s pink b">16:45～17:00 不交件</text>
+  <line class="edge pink" x1="260" y1="44" x2="260" y2="80"/>
+  <circle class="dot pink" cx="260" cy="62" r="8"/>
+  <text x="273" y="66" class="s b pink">16:50 push</text>
+  <line class="edge mut" x1="20" y1="84" x2="740" y2="84"/>
+  <line class="edge mut" x1="20" y1="80" x2="20" y2="88"/><text x="20" y="106" text-anchor="start" class="s mut">16:30</text>
+  <line class="edge mut" x1="200" y1="80" x2="200" y2="88"/><text x="200" y="106" text-anchor="middle" class="s mut">16:45</text>
+  <line class="edge mut" x1="380" y1="80" x2="380" y2="88"/><text x="380" y="106" text-anchor="middle" class="s mut">17:00</text>
+  <line class="edge mut" x1="500" y1="80" x2="500" y2="88"/><text x="500" y="106" text-anchor="middle" class="s mut">17:10</text>
+  <text x="400" y="62" class="s">17:00 後交件照常</text>
+  <text x="40" y="62" class="s">16:45 前能交就交</text>
+</svg>
+<figcaption>本機領先 origin 95 個 commit（15:02 數的）。前後 15 分鐘不交件，push 時才不會跟交件撞在一起。</figcaption>
+</figure>
+<p class="src">每晚 23:00 一律 push 的常設規矩照舊，跟這次 16:50 是兩件事。</p>
+
+<footer>來源：<code>wf/HANDOFF.md</code>、<code>wf/ws/eca-aos/notes.md</code> 第 116、118 段。</footer>
+</main>
+</body>
+</html>

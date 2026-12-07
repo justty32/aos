@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<!-- aos 工作線總覽（12-07 15:00）：跑著 2、排隊 1、排定 1、先放著 12、承前開著 3，附今天下午的時間線與各頁入口；自包含、不連外網。 -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>aos 工作線（12-07 下午）</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<nav class="top">
+  <a href="index.html" aria-current="page">總覽</a>
+  <a href="now.html">跑著的 2 條</a>
+  <a href="next.html">排隊與 push</a>
+  <a href="migrate.html">搬移路線</a>
+  <a href="later.html">先放著與承前</a>
+</nav>
+
+<h1>aos 工作線：12-07 下午 15:00 的樣子</h1>
+<p class="sub">eca-aos 這個 session 手上的全部線。公司 WSL，資料到 15:02。</p>
+
+<div class="bottom">
+  <b class="h">結論</b>
+  <ul>
+    <li><b>2 條在背景跑</b>：條文線（把你第 99～115 段的決定寫進規範）、原型第九輪（照第 99～116 段改 <code>agent-1207</code>）。兩條都不自己 commit，回來由 eca-aos 驗過才交件。</li>
+    <li><b>1 條排隊</b>：第 116 段那 4 題＋AI 定的 4 條寫進規範，要等條文線交件，因為改的是同幾份檔。</li>
+    <li><b>16:50 push</b>（領先 origin 95 個 commit）；16:45～17:00 不交件。</li>
+    <li><b>沒有題目在等你回。</b>掛你名下的只有「使用者專區」，你說回家想。</li>
+  </ul>
+</div>
+
+<figure>
+<svg viewBox="0 0 760 352" role="img" aria-label="工作線看板：跑著 2 條、排隊 1 條、排定 1 件、先放著 12 件、承前開著 3 件；排隊那條等條文線 99～115 交件。">
+  <!-- 欄 1：跑著 -->
+  <a href="now.html">
+  <rect class="box sky" x="8" y="8" width="136" height="50" rx="10"/>
+  <text x="76" y="30" text-anchor="middle" class="b">跑著</text>
+  <text x="76" y="49" text-anchor="middle" class="s sky">2 條（背景）</text>
+  <rect class="box sky" x="8" y="70" width="136" height="58" rx="8"/>
+  <text x="18" y="92" class="b">條文線</text>
+  <text x="18" y="114" class="s">第 99～115 段</text>
+  <rect class="box sky" x="8" y="138" width="136" height="58" rx="8"/>
+  <text x="18" y="160" class="b">原型第九輪</text>
+  <text x="18" y="182" class="s mono">agent-1207</text>
+  </a>
+  <!-- 欄 2：排隊 -->
+  <a href="next.html">
+  <rect class="box skyd" x="160" y="8" width="136" height="50" rx="10"/>
+  <text x="228" y="30" text-anchor="middle" class="b">排隊</text>
+  <text x="228" y="49" text-anchor="middle" class="s sky">1 條</text>
+  <rect class="box skyd" x="160" y="70" width="136" height="80" rx="8"/>
+  <text x="170" y="92" class="b">條文線</text>
+  <text x="170" y="114" class="s">第 116 段 4 題</text>
+  <text x="170" y="134" class="s">＋AI 定的 4 條</text>
+  </a>
+  <line class="edge pink" x1="144" y1="99" x2="154" y2="99"/>
+  <polygon class="mk pink" points="160,99 152,95 152,103"/>
+  <text x="228" y="170" text-anchor="middle" class="s pink">等左邊那條交件</text>
+  <text x="228" y="188" text-anchor="middle" class="s pink">（改同幾份檔）</text>
+  <!-- 欄 3：排定 -->
+  <a href="next.html#push">
+  <rect class="box pink" x="312" y="8" width="136" height="50" rx="10"/>
+  <text x="380" y="30" text-anchor="middle" class="b">排定</text>
+  <text x="380" y="49" text-anchor="middle" class="s pink">1 件</text>
+  <rect class="box pink" x="312" y="70" width="136" height="58" rx="8"/>
+  <text x="322" y="92" class="b">16:50 push</text>
+  <text x="322" y="114" class="s">領先 95 個 commit</text>
+  <rect class="box dim" x="312" y="138" width="136" height="58" rx="8"/>
+  <text x="322" y="160" class="s b">16:45～17:00</text>
+  <text x="322" y="182" class="s">這段不交件</text>
+  </a>
+  <!-- 欄 4：先放著 -->
+  <a href="later.html">
+  <rect class="box dim" x="464" y="8" width="136" height="50" rx="10"/>
+  <text x="532" y="30" text-anchor="middle" class="b">先放著</text>
+  <text x="532" y="49" text-anchor="middle" class="s mut">12 件（以後的版）</text>
+  <rect class="box dim" x="464" y="70" width="136" height="274" rx="8"/>
+  <text x="474" y="90" class="s">log 規範</text>
+  <text x="474" y="112" class="s">使用者專區</text>
+  <text x="474" y="134" class="s">mail 條文</text>
+  <text x="474" y="156" class="s">timer 條文</text>
+  <text x="474" y="178" class="s">before_shell 事件</text>
+  <text x="474" y="200" class="s">llm kernel 規範</text>
+  <text x="474" y="222" class="s">檢查時准做的呼叫</text>
+  <text x="474" y="244" class="s">複合領域盟約</text>
+  <text x="474" y="266" class="s">比佈局的常用詞</text>
+  <text x="474" y="288" class="s">依格式配檢查程式</text>
+  <text x="474" y="310" class="s">quad-1206 改新版</text>
+  <text x="474" y="332" class="s">proto8 安裝／五項</text>
+  </a>
+  <!-- 欄 5：承前開著 -->
+  <a href="later.html#old">
+  <rect class="box" x="616" y="8" width="136" height="50" rx="10"/>
+  <text x="684" y="30" text-anchor="middle" class="b">承前開著</text>
+  <text x="684" y="49" text-anchor="middle" class="s mut">3 件</text>
+  <rect class="box" x="616" y="70" width="136" height="58" rx="8"/>
+  <text x="626" y="92" class="s">頂層規範五題</text>
+  <text x="626" y="114" class="s mut">等 v0.2</text>
+  <rect class="box" x="616" y="138" width="136" height="58" rx="8"/>
+  <text x="626" y="160" class="s">新 fsm agent 要不要</text>
+  <text x="626" y="182" class="s">取代 py/agent</text>
+  <rect class="box" x="616" y="206" width="136" height="58" rx="8"/>
+  <text x="626" y="228" class="s mono">ctl_split</text>
+  <text x="626" y="250" class="s">測試偶爾失敗</text>
+  </a>
+</svg>
+<figcaption>五欄看板。點欄位會跳到那一頁。左兩欄是今天會動的，右兩欄是以後才做的。</figcaption>
+</figure>
+
+<h2>今天下午怎麼走</h2>
+<p>兩條背景線各自跑。條文線回來後，驗過、交件，才能派第 116 段那條。16:50 push，前後 15 分鐘不交件。</p>
+<figure>
+<svg viewBox="0 0 760 250" role="img" aria-label="時間線：條文線與第九輪從 14:55 跑到現在；條文線回來後驗、交件、再派第 116 段條文線；第九輪回來後驗、交件；16:45～17:00 不交件，16:50 push。">
+  <defs>
+    <marker id="tl-ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk sky" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <rect class="band" x="652" y="30" width="72" height="180"/>
+  <text x="688" y="46" text-anchor="middle" class="s pink b">不交件</text>
+  <line class="edge pink" x1="676" y1="54" x2="676" y2="210"/>
+  <!-- 現在 -->
+  <line class="edge mut dash" x1="158" y1="26" x2="158" y2="210"/>
+  <text x="158" y="20" text-anchor="middle" class="s mut">現在 15:02</text>
+  <!-- 泳道名 -->
+  <text x="8" y="74" class="b">條文線</text>
+  <text x="8" y="134" class="b">第九輪</text>
+  <text x="8" y="194" class="b">push</text>
+  <!-- 條文線 -->
+  <line class="edge sky thick" x1="124" y1="70" x2="158" y2="70"/>
+  <line class="edge mut dash" x1="158" y1="70" x2="340" y2="70" stroke-width="3"/>
+  <text x="240" y="60" text-anchor="middle" class="s mut">跑著，幾時回來不一定</text>
+  <circle class="dot" cx="360" cy="70" r="7"/>
+  <text x="360" y="96" text-anchor="middle" class="s">驗＋重跑 py 測試</text>
+  <circle class="dot" cx="450" cy="70" r="7"/>
+  <text x="450" y="96" text-anchor="middle" class="s">交件</text>
+  <line class="edge sky" x1="457" y1="70" x2="500" y2="70" marker-end="url(#tl-ar)"/>
+  <rect class="box skyd" x="506" y="56" width="138" height="28" rx="6"/>
+  <text x="575" y="75" text-anchor="middle" class="s">派第 116 段條文線</text>
+  <!-- 第九輪 -->
+  <line class="edge sky thick" x1="124" y1="130" x2="158" y2="130"/>
+  <line class="edge mut dash" x1="158" y1="130" x2="380" y2="130" stroke-width="3"/>
+  <text x="260" y="120" text-anchor="middle" class="s mut">跑著，幾時回來不一定</text>
+  <circle class="dot" cx="400" cy="130" r="7"/>
+  <text x="400" y="156" text-anchor="middle" class="s">run.sh＋real.sh＋查殘留</text>
+  <circle class="dot" cx="520" cy="130" r="7"/>
+  <text x="520" y="156" text-anchor="middle" class="s">交件</text>
+  <!-- push -->
+  <circle class="dot pink" cx="676" cy="190" r="8"/>
+  <text x="664" y="194" text-anchor="end" class="s pink b">16:50 push</text>
+  <!-- 軸 -->
+  <line class="edge mut" x1="100" y1="214" x2="728" y2="214"/>
+  <g class="s mut">
+    <line class="edge mut" x1="148" y1="210" x2="148" y2="218"/><text x="148" y="236" text-anchor="middle" class="s mut">15:00</text>
+    <line class="edge mut" x1="292" y1="210" x2="292" y2="218"/><text x="292" y="236" text-anchor="middle" class="s mut">15:30</text>
+    <line class="edge mut" x1="436" y1="210" x2="436" y2="218"/><text x="436" y="236" text-anchor="middle" class="s mut">16:00</text>
+    <line class="edge mut" x1="580" y1="210" x2="580" y2="218"/><text x="580" y="236" text-anchor="middle" class="s mut">16:30</text>
+    <line class="edge mut" x1="724" y1="210" x2="724" y2="218"/><text x="724" y="236" text-anchor="middle" class="s mut">17:00</text>
+  </g>
+</svg>
+<figcaption>兩條都是 14:5x 派的。虛線後面的點只是先後順序，不是預定時刻：誰先回來就先驗誰。驗完若落在 16:45～17:00，就等 17:00 後再交。</figcaption>
+</figure>
+
+<h2>各頁</h2>
+<div class="cards">
+  <a class="card" href="now.html"><b>跑著的 2 條</b><span>條文線寫了哪些版本；第九輪改了什麼。附 kernel／proc 的樹、proc 的狀態圖、$AOS_HOME 佈局。</span></a>
+  <a class="card" href="next.html"><b>排隊與 push</b><span>第 116 段 4 題＋AI 定的 4 條；16:50 push。</span></a>
+  <a class="card" href="migrate.html"><b>搬移路線</b><span>proto8 搬到 proto9 的 10 步，現在做到哪；7 題你選了什麼。</span></a>
+  <a class="card" href="later.html"><b>先放著與承前</b><span>以後另出一版的 12 件；之前就開著的 3 件。</span></a>
+</div>
+
+<details>
+<summary>資料從哪來</summary>
+<p class="src"><code>wf/HANDOFF.md</code>（14:53 第五次交接）、<code>wf/ws/eca-aos/notes.md</code> 第 98～120 段、<code>proto9/user-advice/20261207-aos呼叫格式.md</code>「12-07 下午」與「先放著的」兩節、<code>proto8/thinking/2026-12/07/proto8搬proto9調查-1207/README.md</code>、<code>proto9/experiments/agent-1207/README.md</code>。條文線正在改 UA 和 thinking，這頁看到的 UA 是它改到一半的版本。</p>
+</details>
+
+<footer>12-07 15:0x 子 agent 依 eca-aos 第 120 段派工做的頁；repo 裡在 <code>proto9/docs/pages/lines-1207/</code>。</footer>
+</main>
+</body>
+</html>
