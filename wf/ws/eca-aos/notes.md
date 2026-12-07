@@ -1286,3 +1286,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 15:08 條文子 agent（99～115）回來，py 測試重跑全過（39/232/31/40/88/107）。原話補到第 124 段。第 123 段問 proto9 還缺啥；第 124 段：proto8 工具先不管、全景頁先不管（他之後重規劃），剩下都得做：tools call、eca、用量與 compact、timer、mail、使用者專區、誰是什麼、hook 補事件、llm kernel、安裝。
 - 15:1x 交件 6b6fa7412（99～115 條文＋原話到 124）。派第 116 段條文子 agent。第 124 段「剩下都得做」→ 開第二條依序佇列 B（正規流程＋各一頁 html 到 drafts-1207，不碰 index.html，最後我補目錄）：tools call（已派，tools-call調查-1207/）→ timer → mail → 用量與 compact → hook 補事件（started、-r）→ eca → 安裝。佇列 A（六題）照舊：before_shell 跑著 → llm kernel → 檢查時准做哪些呼叫（含誰是什麼）→ 複合領域盟約 → 比佈局常用詞 → 依格式自動配。
 - 15:2x 工作線網頁回來（5 頁＋style.css，桌面 aos-工作線-1207/），交件。內容停在 15:0x（還沒有佇列 A／B）。
+- 15:2x log 規範正規流程回來（7 題全推甲；README 在 log規範調查-1207/），交件；派子 agent 做 drafts-1207/log.html。
