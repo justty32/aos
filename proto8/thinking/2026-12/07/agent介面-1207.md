@@ -36,6 +36,7 @@ aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
 - **history 的小細節照 AI 預設**（第 8 段「history這塊可以」）：ls 預設最後 20 則、`-a`／`-n K`／範圍、行號從 1 算；太長截 200 字、`-l` 不截、`-j` JSON；`--tools skip|brief|full` 預設 brief；append `--role` 預設 user；rm／set／summarize 換掉的不留；跑著時被改，從下一次問模型起生效，不另加 pause。
 - **llm 是一個可呼叫的東西**（第 9 段選乙）：llm 就是一個根基，照呼叫格式呼叫；對話以 JSON 走 stdin，回覆從 stdout 出來；`X agent llm` 印現在用哪個，`X agent llm set <路徑>` 換；換 model、effort 是那個 llm 自己的參數與修正。stdin／stdout 長什麼樣還要定。
 - **llm 的呼叫格式用自己的最小格式**（第 10 段選甲）：stdin `{"history": [一則...], "tools": [...]}`，一則＝`{"role", "text"}`（assistant 可帶 `calls: [{id, name, args}]`，tool 帶 `id`）；stdout 一則回覆 `{"text", "calls"}`，沒有 calls 就是最後的回答；返回碼 0 回了、非 0 沒問成（原因在 stdout）；`llm set L --model X` 連後面的參數一起記、每次呼叫都帶。接哪一家由那個 llm 自己轉。
+- **工具＝函數，註冊工具＝註冊函數**（第 11 段）：不要「旁邊一份 NAME.json」（太麻煩）。`X agent tools add <target>`，target 必須合 **tooldef 介面 v0.1.0**：承繼函數呼叫格式，加上 tool 的 JSON Schema 描述——資料夾要有 `X/tooldef.json`，檔案要能用 `X tooldef` 取得那份 JSON。（跟 12-06 `proto9/spec/tool.md` 的 `NAME.json` 不同，spec 之後要跟。）
 - **範圍：甲**——v0.1.0 只管對話（say／ask／listen）；`llm`、`prompts`、`tools` 留到 v0.1.1 再疊上去，像 kernel 一版疊一版。
 
 ## 原話（逐字，按講的順序）
@@ -99,3 +100,9 @@ aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
 （eca-aos 擬了 llm 的呼叫〔stdin history＋tools、stdout 一則回覆、返回碼、`llm set L --model X` 連參數一起記〕，問「一則」與「回覆」的形狀：甲〔推薦〕自己的最小格式，跟 history `ls -j` 同一份；乙照某一家 API〔如 OpenAI chat messages〕。他回：）
 
 > 甲
+
+### 第 11 段
+
+（eca-aos 說 v0.1.3 tools 可沿用 12-06 `proto9/spec/tool.md`〔`NAME`＋旁邊 `NAME.json`、MCP 形狀、JSON Schema 驗參數〕，只有參數塞成 argv 一個 JSON 字串跟呼叫格式打架；問參數怎麼交：甲〔推薦〕JSON 走 stdin；乙 JSON 頂層攤成 argv。他回：）
+
+> 這外我有意見，"旁邊一份NAME.json"太麻煩了。工具這東西就是一種函數呼叫，所以要註冊工具，就是註冊函數。我們先前的函數呼叫格式就可以，只是說要添加tool json schema格式。所以我會覺得，X agent tools add <target>，這個target必須符合tooldef介面v0.1.0，這個tooldef介面v0.1.0，就是承繼於函數呼叫，如果是資料夾，那要有X/tooldef.json，如果是檔案，那要能用X tooldef取得相應json。

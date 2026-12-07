@@ -1173,3 +1173,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 10:3x 第 8 段：history 小細節照我的預設；版本切成 v0.1.1 只 history、v0.1.2 llm、v0.1.3 tools，「一個一個慢慢來」。原始碼 v0.1.1 的一次性 agent ask 照舊留在 v0.1.1（他這句沒提原始碼）。下一題：llm 是「設定」還是「一個可呼叫的東西」。
 - 10:3x 第 9 段：llm 選乙＝一個可呼叫的東西（路徑），set <路徑> 換。下一題：llm 的 stdin／stdout 格式用自己的最小格式還是某家 API 的。
 - 10:3x 第 10 段：llm 格式選甲（自己的最小格式）；v0.1.2 寫完。下一題 v0.1.3 tools：agent 怎麼把參數交給工具——spec/tool.md 是 argv 一個 JSON 字串，跟他第 7 段「json 是 stdin」與「空白傳不了」對不上。
+- 10:4x 第 11 段：不要 NAME.json；tools add <target>，target 合 tooldef 介面 v0.1.0（資料夾 X/tooldef.json，檔案 X tooldef 印 JSON）。參數怎麼交他沒直接答，我照第 7 段當甲（JSON 走 stdin）擺進稿、跟他講明。spec/tool.md 之後要跟（NAME.json → tooldef）。
