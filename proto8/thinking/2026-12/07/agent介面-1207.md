@@ -4,7 +4,7 @@
 
 使用者 12-07 compact 後「我們直接來討論agent介面」。**這份記原話與當場定的**；AI 擬的稿標明是 AI 擬的。
 
-## 定了的（整理到第 31 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
+## 定了的（整理到第 32 段；正文同一份在 [proto9/user-advice/20261207-aos呼叫格式.md](../../../../proto9/user-advice/20261207-aos呼叫格式.md)）
 
 ```
 aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
@@ -159,6 +159,7 @@ aos tooldef介面v0.1.0（承繼呼叫格式v0.0.8，加上tool的JSON Schema描
 | peek 其他指令 | 不能 peek 的返回碼非 0、叫人改用 say（AI 擬）「可以」；context 以後要用再開新版本 | 第 29 段 |
 | goal | 選甲：子指令，是 hook＋tool 的語法糖；hook 被別處先清掉「我們不管」；細節照第 17 段 AI 擬的 | 第 29 段選甲 |
 | emit | 選乙，新開一版在 goal 前：v0.1.6 emit（`X agent emit <事件>`，hook 可掛任何事件 id），goal 變 v0.1.7、成 hook＋tool＋emit 的語法糖。細節（誰能發、內建名與 before_ 不准發、只通知、沒人掛不算錯、goal 的三個事件）AI 取 | 第 31 段選乙 |
+| emit 細節 | AI 取的那些「可以」 | 第 32 段 |
 | goal 次數 | 連續沒進展的上限預設 10 改 3，可用 argv 調（旗標 `-n`／`--nudges N` AI 取的）；他說「或許」，先照寫 | 第 30 段 |
 
 AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `system`／`system set`（整份、走 stdin、下一次問模型起生效）；llm stdin 多 `"system"`。
@@ -353,3 +354,9 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 （eca-aos 問 hook 的事件能不能添加：甲〔推薦〕清單仍由規範列，goal 自帶 goal_set／goal_done／goal_paused；乙開放，加 `X agent emit <事件>`，任何 id 誰都能發，內建名保留。他回：）
 
 > 乙，新開一版，在goal前面。
+
+### 第 32 段
+
+（eca-aos 寫好 v0.1.6 emit〔細節 AI 取〕、goal 挪 v0.1.7，推薦接著問題單頁 B3〔兩隻 agent 互相 ask 卡死〕。他回：）
+
+> emit這個可以。可以先問
