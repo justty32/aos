@@ -1224,3 +1224,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 第 54 段：before_ 保留給內建，掛不存在的 before_ 報錯（甲）。原型待補。
 - 第 55 段：事件名不保留、可假冒（乙，「這叫做feature」）。
 - 第 56 段：.sock 返回碼不傳（乙）→ 失敗時 stdout 第一行 `error: …`（agent v0.1.0 第 5 條、kernel 成敗）。原型的 \0exit 結尾要拿掉。
+- 第 57 段：查找預設只往下、從淺開始、不往上；.aosm 可設（"lookup": "deep" 我取）。注意：他認為通用於多領域的設定值得放 .aosm（跟早上「.aosm 只指路」的說法並存）。
