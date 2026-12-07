@@ -35,6 +35,7 @@ aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
 - **版本切法改了**（第 8 段）：執行中的本體 v0.1.1 只加 history；v0.1.2 是 llm；v0.1.3 才是 tools。「我們一個一個慢慢來」。（第 6 段的「三組照搬」因此只剩 history 照搬。）
 - **history 的小細節照 AI 預設**（第 8 段「history這塊可以」）：ls 預設最後 20 則、`-a`／`-n K`／範圍、行號從 1 算；太長截 200 字、`-l` 不截、`-j` JSON；`--tools skip|brief|full` 預設 brief；append `--role` 預設 user；rm／set／summarize 換掉的不留；跑著時被改，從下一次問模型起生效，不另加 pause。
 - **llm 是一個可呼叫的東西**（第 9 段選乙）：llm 就是一個根基，照呼叫格式呼叫；對話以 JSON 走 stdin，回覆從 stdout 出來；`X agent llm` 印現在用哪個，`X agent llm set <路徑>` 換；換 model、effort 是那個 llm 自己的參數與修正。stdin／stdout 長什麼樣還要定。
+- **llm 的呼叫格式用自己的最小格式**（第 10 段選甲）：stdin `{"history": [一則...], "tools": [...]}`，一則＝`{"role", "text"}`（assistant 可帶 `calls: [{id, name, args}]`，tool 帶 `id`）；stdout 一則回覆 `{"text", "calls"}`，沒有 calls 就是最後的回答；返回碼 0 回了、非 0 沒問成（原因在 stdout）；`llm set L --model X` 連後面的參數一起記、每次呼叫都帶。接哪一家由那個 llm 自己轉。
 - **範圍：甲**——v0.1.0 只管對話（say／ask／listen）；`llm`、`prompts`、`tools` 留到 v0.1.1 再疊上去，像 kernel 一版疊一版。
 
 ## 原話（逐字，按講的順序）
@@ -92,3 +93,9 @@ aos agent規範v0.1.0・原始碼（依呼叫格式v0.0.8，領域爲agent）：
 （eca-aos 問 v0.1.2 的大題：llm 對 agent 是什麼——甲一組設定〔proto8：model、effort，怎麼連是 agent 內部的事〕；乙〔推薦〕一個可呼叫的東西〔pseudo code 的 `llm(prompts, tools)`、12-04 alice 的 `S/llm`〕，照呼叫格式呼叫，`llm set <路徑>` 換，model 等是它自己的參數。他回：）
 
 > 乙！
+
+### 第 10 段
+
+（eca-aos 擬了 llm 的呼叫〔stdin history＋tools、stdout 一則回覆、返回碼、`llm set L --model X` 連參數一起記〕，問「一則」與「回覆」的形狀：甲〔推薦〕自己的最小格式，跟 history `ls -j` 同一份；乙照某一家 API〔如 OpenAI chat messages〕。他回：）
+
+> 甲
