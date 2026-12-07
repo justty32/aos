@@ -1219,3 +1219,4 @@ daemon 派出（第三隻子 agent，opus，背景）：`proto9/cpp/aos-daemon/`
 - 第 50 段：記路徑的指令只收絕對路徑（llm set、tools add、hook add、kernel exec/add）。原型待補。
 - 12:3x 第三條原型回來：我重跑 355 PASS、無殘留，交件。新洞 42～45（remind／progress 誰先到、.sock 工具拿不到 env、AOS_AGENT_SELF 往子孫傳、人叫 remind 的回法）。
 - 第 51 段：警告不進 stderr（甲），寫進 agent v0.1.1 status 與 kernel。
+- 第 52 段：甲乙都要＝done 事件帶 "tools"、goal 只掛 done hook（remind --tools K）、拿掉 goal progress；notify hook 照事件順序排成一列。原型待補（第四條子 agent 跑完後再派）。
