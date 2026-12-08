@@ -1,0 +1,220 @@
+# agentround.py: the loop of a running agent and one round in it -- take the messages in, ask the llm, run the tool calls, finish (answered, stopped and waiting for the next one, parked, cancelled, the agent stopping); a mixin of agent.Agent.
+import copy, json, threading, time
+
+import aoslib as L
+from agentbase import LLM_PARKED, LLM_TIMEOUT, log
+
+
+class RoundMixin:
+    """the loop and one round (agent rules 14-16, 26, 29-31, 33): a mixin of agent.Agent."""
+
+    # ----- the loop -----
+    def loop(self):
+        while True:
+            with self.cv:
+                while not self.stopping and (self.paused or (not self.inbox and not self.retryq)):
+                    self.cv.wait()
+                if self.stopping:
+                    break
+                if self.retryq:     # agent rule 31: a round put back by ctl retry goes before the messages not taken in
+                    g = self.retryq.pop(0)
+                    r = {'ids': list(g['ids']), 'cancel': threading.Event(), 'tools_used': 0, 'added': list(g['added']),
+                         'entries': dict(g['entries']), 'retry': True, 'kind': g.get('kind', 'stalled')}
+                else:
+                    m = self.inbox.pop(0)
+                    r = {'ids': [m['id']], 'cancel': threading.Event(), 'tools_used': 0, 'added': [], 'entries': {}}
+                    if self.stalled:    # agent rule 14: the sentences of a stopped round ride along, share this round's answer
+                        r['ids'][:0] = self.stalled['ids']
+                        r['added'] = list(self.stalled['added'])
+                        r['entries'].update(self.stalled['entries'])
+                        self.stalled = None
+                    self.take(r, m)
+                self.round = r
+            self.update_state()
+            try:
+                self.run_round(r)
+            except Exception as e:
+                log(f'round failed: {type(e).__name__}')
+                self.warn(f'a round failed inside the agent: {e!r}')
+                self.finish(r, 1, f'internal error: {e!r}')
+        # agent rule 26: what was not answered when it stopped stays in the history, as a round that did not go through
+        # (it goes with the next message after a restart); the messages not taken in yet too (rule 44 keeps them)
+        with self.cv:
+            if self.inbox:
+                g = {'ids': [], 'added': [], 'entries': {}, 'reason': 'the agent stopped'}
+                for m in self.inbox:
+                    self.take(g, m)
+                    g['ids'].append(m['id'])
+                self.inbox.clear()
+                self.merge_stalled(g)
+            for g in self.retryq:
+                self.keep_group(g, g.get('kind', 'stalled'))
+            self.retryq.clear()
+            self.down = True
+            self.cv.notify_all()
+
+    def keep_group(self, g, kind):
+        """(with self.cv held) a stopped round goes back where it waits: parked (rule 30) or along with the next one."""
+        if kind == 'parked':
+            self.seq += 1
+            g['seq'] = self.seq
+            self.parked.append(g)
+        else:
+            self.merge_stalled(g)
+
+    def add(self, r, e):
+        self.history.append(e)
+        r['added'].append(e)
+
+    def take(self, r, m):
+        """A sentence into the round's history; its entry is kept by id (ctl cancel <id> drops just that one). Its --from
+        goes into that history entry (agent rule 37)."""
+        e = {'role': 'user', 'text': m['text']}
+        if m.get('from'):
+            e['from'] = m['from']
+        self.add(r, e)
+        r['entries'][m['id']] = e
+
+    def halted(self):
+        """Why a round ended without its answer: a cancel, or the agent stopping."""
+        return 'agent stopped' if self.stopping else 'cancelled'
+
+    def step(self, r, absorb):
+        """Between two steps: wait while paused; before asking the model, take in the new non-queued messages (not in a
+        round put back by ctl retry: agent rule 31). False = drop this round."""
+        with self.cv:
+            while self.paused and not r['cancel'].is_set() and not self.stopping:
+                self.gate_waiting = True
+                self.update_state()
+                self.cv.wait()
+            self.gate_waiting = False
+            if absorb and not r.get('retry') and not r['cancel'].is_set():
+                keep = []
+                for m in self.inbox:
+                    if m['queue']:
+                        keep.append(m)
+                    else:
+                        r['ids'].append(m['id'])
+                        self.take(r, m)
+                self.inbox[:] = keep
+        self.update_state()
+        return not (r['cancel'].is_set() or self.stopping)
+
+    def run_round(self, r):
+        while True:
+            if not self.step(r, True):
+                return self.finish(r, 1, self.halted())
+            with self.cv:
+                n = len(self.history)
+            blocked = self.gate('before_llm', {'history_len': n})
+            if blocked is not None:
+                return self.finish(r, 1, f'llm blocked: the before_llm hook "{blocked[0]}" blocked it: {blocked[1]}', stall=True)
+            with self.cv:
+                llm = list(self.llm)
+            if not llm:      # agent rule 16: never called out: "exit" is null
+                self.fire('llm_failed', {'exit': None, 'reason': 'no llm set'})
+                return self.finish(r, 1, 'llm failed: no llm set', stall=True)
+            tools = self.tooldefs()
+            with self.cv:
+                # agent rule 29: "round" = the sentences this round answers (with their --from, rule 37)
+                rnd = []
+                for i in r['ids']:
+                    e = r['entries'].get(i) or {}
+                    rnd.append({'id': i, 'text': e.get('text', ''), **({'from': e['from']} if e.get('from') else {})})
+                req = {'system': self.system, 'history': copy.deepcopy(self.history), 'tools': tools, 'round': rnd}
+            ns = {}
+            t0 = time.time()
+            rc, out = L.call_capture(llm[0], llm[1:], json.dumps(req, ensure_ascii=False).encode(), timeout=LLM_TIMEOUT,
+                                     cancel=r['cancel'], procs=self.children, cwd=self.cwd, nostart=ns)
+            sec = round(time.time() - t0, 3)
+            if r['cancel'].is_set() or self.stopping:
+                return self.finish(r, 1, self.halted())
+            if rc == LLM_PARKED and 'why' not in ns and not self.oneshot:
+                # agent rule 30: taken, no answer yet -> parked; no llm_failed, the event parked (reason = its stdout)
+                self.fire('parked', {'ids': list(r['ids']), 'reason': out})
+                return self.finish(r, 1, out, park=True)
+            reply = None
+            if rc == 0:
+                try:
+                    reply = json.loads(out)
+                except ValueError:
+                    pass
+                # agent rule 15: keys the agent does not know are left alone (not an error)
+                if not isinstance(reply, dict) or not isinstance(reply.get('text', ''), str) \
+                        or not isinstance(reply.get('calls') or [], list):
+                    reply, out = None, f'llm reply is not {{"text", "calls"}} JSON: {out.strip()[:200]}'
+            if reply is None:
+                reason = ns.get('why') or out.strip() or f'exit {rc}'
+                # agent rule 16: "exit" = the llm's exit code (0 when its reply was not readable; 125 no trailer);
+                # null when it could not be called at all (no path, not executable, nobody on its socket); rule 41: "sec"
+                # too, but not with a null exit (it never went out)
+                self.fire('llm_failed', {'exit': None, 'reason': reason} if 'why' in ns else
+                          {'exit': rc, 'reason': reason, 'sec': sec})
+                return self.finish(r, 1, f'llm failed: {reason}', stall=True)
+            self.llm_done(reply, sec)
+            calls = reply.get('calls') or []
+            entry = {'role': 'assistant', 'text': reply.get('text', '')}
+            if calls:
+                entry['calls'] = calls
+            else:      # agent rule 33: the round's last assistant entry carries the ids it answers
+                entry['ids'] = list(r['ids'])
+            with self.cv:
+                self.add(r, entry)
+            if not calls:
+                return self.finish(r, 0, entry['text'])
+            for c in calls:
+                if not self.step(r, False):
+                    return self.finish(r, 1, self.halted())
+                name = c.get('name') if isinstance(c, dict) else None
+                text, ok = self.run_tool(r, c if isinstance(c, dict) else {})
+                if r['cancel'].is_set() or self.stopping:
+                    return self.finish(r, 1, self.halted())
+                with self.cv:
+                    self.add(r, {'role': 'tool', 'id': c.get('id', '') if isinstance(c, dict) else '',
+                                         'name': name, 'ok': ok, 'text': text})
+
+    def finish(self, r, rc, text, stall=False, park=False):
+        """stall (agent rule 14: the llm call failed, or before_llm blocked it): the round stops and goes back to idle; its
+        sentences stay in the history unanswered and go with the next one (listen keeps waiting). park (rule 30: the llm
+        exited 3): the same, but the round waits on its own until ctl retry. The agent stopping (rule 26): the round is
+        kept as one that did not go through (it goes with the next message after a restart)."""
+        cancelled = None
+        with self.cv:
+            g = {'ids': list(r['ids']), 'added': list(r['added']), 'entries': dict(r['entries'])}
+            if rc and self.stopping and not self.oneshot:
+                g['reason'] = 'the agent stopped'
+                self.keep_group(g, 'parked' if r.get('kind') == 'parked' else 'stalled')
+            elif rc and r['cancel'].is_set():   # ctl cancel: all this round put in the history goes, the sentences too
+                ids = {id(e) for e in r['added']}
+                self.history[:] = [e for e in self.history if id(e) not in ids]
+                cancelled = list(r['ids'])
+                for i in r['ids']:
+                    self.answers[i] = (1, 'cancelled')
+                    self.stall_notes.pop(i, None)
+            elif (stall or park) and self.oneshot:     # a one-shot has no next round: it fails (1), the reason on one line
+                for i in r['ids']:
+                    self.answers[i] = (1, L.one_line(text if stall else 'llm parked the round: ' + text))
+            elif park:
+                g['reason'] = text
+                self.keep_group(g, 'parked')
+                for i in r['ids']:
+                    self.stall_notes[i] = 'parked: ' + text
+            elif stall:
+                g['reason'] = L.one_line(text, 300)     # for the status "waiting:" line (and an ask -k timeout)
+                self.merge_stalled(g)
+                for i in r['ids']:      # an ask (no -k) waiting on one of them ends at once, the reason as it is
+                    self.stall_notes[i] = text
+            else:
+                for i in r['ids']:
+                    self.answers[i] = (rc, text)
+                    self.stall_notes.pop(i, None)
+            if self.round is r:
+                self.round = None
+            pending = len(self.inbox)
+            self.cv.notify_all()
+        self.update_state()
+        if cancelled:
+            self.fire('cancelled', {'ids': cancelled})
+        if rc == 0:     # "tools" = how many tool calls ran in this round
+            self.fire('done', {'ids': r['ids'], 'answer': text, 'tools': r['tools_used'], 'pending': pending})
+        self.save()

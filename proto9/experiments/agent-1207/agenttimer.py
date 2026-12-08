@@ -1,0 +1,140 @@
+# agenttimer.py: the agent's side of its timer proc (agent rules 51-55, timer rule 1): TimerLink starts ./timerproc, talks to it in JSON lines, starts it again when it ends, hands "agent timer ..." to it.
+import base64, json, subprocess, sys, threading, time
+
+import aoslib as L
+from agentbase import TIMERPROC, TIMER_FAILED_START, TIMER_TRIES, TIMER_WAIT, log
+
+
+class TimerLink:
+    """agent rules 51-55, timer rule 1: the agent's side of its timer proc (./timerproc X), a child of the agent (its own
+    session; not in any kernel), talked to on its stdin and stdout (JSON lines). Started after started (rule 53); a
+    "X agent timer ..." that comes before it is up waits for it (at most TIMER_WAIT s). When it ends it is started again;
+    TIMER_TRIES failed starts in a row (ended before it said it is up, or within TIMER_FAILED_START s) and it is not
+    (rule 54: a warning in status, "X agent timer ..." fails). Its stderr is the agent's (X/log, timer rule 7). When the
+    agent stops, its stdin is closed (rule 53); when the agent is gone (kill -9), its stdin ends all the same (rule 55)."""
+
+    def __init__(self, a):
+        self.a = a
+        self.cv = threading.Condition()
+        self.wlock = threading.Lock()
+        self.p = None
+        self.gen = 0             # one more each time it is started (a reply waited for from an older one never comes)
+        self.ready = self.gave_up = self.quit = False
+        self.replies, self.k = {}, 0
+        self.thread = None
+
+    def start(self):
+        self.thread = threading.Thread(target=self.supervise, daemon=True)
+        self.thread.start()
+
+    def send(self, d):
+        with self.wlock:
+            p = self.p
+            if p is None:
+                return False
+            try:
+                p.stdin.write((json.dumps(d, ensure_ascii=False) + '\n').encode())
+                p.stdin.flush()
+                return True
+            except (OSError, ValueError):
+                return False
+
+    def supervise(self):
+        fails = 0
+        while True:
+            t0 = time.time()
+            try:
+                p = subprocess.Popen([sys.executable, TIMERPROC, self.a.proc], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                     start_new_session=True, cwd=self.a.proc)
+            except OSError as e:
+                p = None
+                log(f'the timer proc could not be run: {e}')
+            if p is not None:
+                with self.cv:
+                    if self.quit:
+                        p.stdin.close()
+                    self.p, self.ready = p, False
+                    self.gen += 1
+                self.send({'op': 'cwd', 'cwd': self.a.cwd})
+                for line in p.stdout:
+                    try:
+                        m = json.loads(line)
+                    except ValueError:
+                        continue
+                    if m.get('ready'):
+                        with self.cv:
+                            self.ready = True
+                            self.cv.notify_all()
+                    elif 'emit' in m:       # timer rule 6: timer_failed goes out through emit
+                        self.a.emit(str(m['emit']), json.dumps(m.get('data'), ensure_ascii=False).encode())
+                    elif 'id' in m:
+                        with self.cv:
+                            self.replies[m['id']] = m
+                            self.cv.notify_all()
+                rc = p.wait()
+            with self.cv:
+                was_ready = self.ready
+                self.p, self.ready = None, False
+                self.cv.notify_all()
+                if self.quit:
+                    return
+            if p is not None and was_ready and time.time() - t0 >= TIMER_FAILED_START:
+                fails = 0
+                log(f'the timer proc ended (exit {rc}); starting it again')
+                continue
+            fails += 1
+            if fails >= TIMER_TRIES:      # agent rule 54
+                with self.cv:
+                    self.gave_up = True
+                    self.cv.notify_all()
+                log(f'the timer proc did not come up {fails} times in a row; not starting it again')
+                self.a.warn(f'timer: the timer proc did not come up {fails} times in a row (see {self.a.proc}/log); '
+                            '"agent timer ..." fails and no timer is called until the agent is started again')
+                return
+            log(f'the timer proc did not come up (exit {None if p is None else rc}); starting it again')
+            time.sleep(0.2)
+
+    def set_cwd(self, c):
+        self.send({'op': 'cwd', 'cwd': c})
+
+    def call(self, argv, stdin):
+        """Hand "agent timer <argv>" (and its stdin) to the timer proc; its reply and exit code are ours (timer rule 1,
+        base spec call rule 6). -> (exit code, text)."""
+        end = time.time() + TIMER_WAIT
+        with self.cv:
+            while not (self.ready or self.gave_up or self.quit) and time.time() < end:
+                self.cv.wait(max(end - time.time(), 0.01))
+            if self.quit or self.a.stopping:
+                return 1, L.err_text('agent timer: the agent is stopping')
+            if self.gave_up:
+                return 1, L.err_text(f'agent timer: the timer proc did not come up {TIMER_TRIES} times in a row, so it is '
+                                     f'not run any more (see "{self.a.root()} log"); start the agent again to try again')
+            if not self.ready:
+                return 1, L.err_text(f'agent timer: the timer proc is not up (waited {TIMER_WAIT} s)')
+            self.k += 1
+            k, gen = self.k, self.gen
+        if not self.send({'id': k, 'argv': list(argv), 'stdin': base64.b64encode(stdin or b'').decode()}):
+            return 1, L.err_text('agent timer: could not hand the call to the timer proc (it ended)')
+        with self.cv:
+            while k not in self.replies and self.gen == gen and self.p is not None:
+                self.cv.wait(1)
+            m = self.replies.pop(k, None)
+        if m is None:
+            return 1, L.err_text('agent timer: the timer proc ended before it answered (the change may or may not have '
+                                 'been made: look with "agent timer ls")')
+        return int(m.get('rc', 1)), str(m.get('out', ''))
+
+    def stop(self):
+        with self.cv:
+            self.quit = True
+            self.cv.notify_all()
+        with self.wlock:
+            if self.p is not None:
+                try:
+                    self.p.stdin.close()
+                except OSError:
+                    pass
+
+    def join(self, t):
+        if self.thread is not None:
+            self.thread.join(t)

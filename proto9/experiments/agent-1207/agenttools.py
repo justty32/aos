@@ -1,0 +1,211 @@
+# agenttools.py: the tools of a running agent (spec-1208 tooldef.md, agent rules 17-18, 22-24) and the extension tools-call: the tooldefs sent to the model, running a tool call, "agent tools call" from outside, and the "agent tools" calls; a mixin of agent.Agent.
+import json, os, threading, time
+
+import aoslib as L
+import kernlib
+from agentbase import SELF_ENV, TOOL_FAILED, TOOL_TIMEOUT, not_absolute, reply
+from agentsrc import tool_get, tool_jsons, tool_lines
+
+
+def watch_hangup(conn, ev, why):
+    """tools-call rule 4: the caller closed the whole connection (not just its writing half, which is how stdin ends)
+    before the reply was read -> set ev (the tool is stopped). Ends when ev is set. A unix socket shows POLLHUP only when
+    both halves are shut."""
+    import select
+    try:
+        po = select.poll()
+        po.register(conn.fileno(), select.POLLHUP | select.POLLERR)
+    except (OSError, ValueError):
+        return
+    while not ev.is_set():
+        try:
+            r = po.poll(100)
+        except OSError:
+            return
+        if any(m & (select.POLLHUP | select.POLLERR) for _, m in r):
+            why['hup'] = True
+            ev.set()
+            return
+
+
+class ToolsMixin:
+    """tools (agent rules 17-18, 22-24, extension tools-call) and "agent tools ...": a mixin of agent.Agent."""
+
+    def tooldefs(self):
+        with self.cv:
+            items = list(self.tools.items())
+            descs = dict(self.descs)
+        out = []
+        for name, path in items:
+            try:
+                td = L.read_tooldef(path)
+            except ValueError as e:
+                self.warn(f'tool "{name}" left out of the model call: {e}')
+                continue
+            td['name'] = name
+            if name in descs:
+                td['description'] = descs[name]
+            out.append(td)
+        return out
+
+    def tool_env(self):
+        env = dict(os.environ)
+        if self.proc:
+            env[SELF_ENV] = self.proc
+            env[kernlib.KERNEL_ENV] = self.proc     # our own: a tool that starts a subagent hangs it under this agent
+        return env
+
+    def run_tool(self, r, c):
+        """A tool call of the model: find, check the inputSchema (agent rule 17), before_tool (rule 22: -b may block or
+        change the args), run, the event tool (rule 24). The history keeps the model's own args."""
+        name, args, cid = c.get('name'), c.get('args', {}), c.get('id', '')
+        with self.cv:
+            path = self.tools.get(name)
+        if not path:
+            return f'error: no tool named "{name}"', False
+        try:
+            td = L.read_tooldef(path)
+        except ValueError as e:
+            return f'error: {e}', False
+        errs = L.validate(args, td.get('inputSchema'))
+        if errs:   # agent rule 17: not run; the error goes back to the model as the result
+            return 'invalid arguments: ' + '; '.join(errs), False
+        blocked, args2, orig = self.gate_tool(name, cid, args)
+        if blocked is not None:
+            return f'blocked: {blocked[1]}', False
+        t0 = time.time()
+        rc, out = L.call_capture(path, [], json.dumps(args2, ensure_ascii=False).encode(), timeout=TOOL_TIMEOUT,
+                                 cancel=r['cancel'], env=self.tool_env(), procs=self.children, cwd=self.cwd)
+        sec = round(time.time() - t0, 3)
+        r['tools_used'] += 1
+        ok = rc == 0
+        text = out.rstrip('\n') if ok else f'error (exit {rc}): {out.rstrip()}'
+        self.fire('tool', {'name': name, 'args': args2, **({'orig_args': orig} if orig is not None else {}), 'id': cid,
+                           'ok': ok, 'exit': rc, 'result': text, 'sec': sec})     # agent rule 41: "sec"
+        return text, ok
+
+    def tools_call(self, name, data, conn=None):
+        """tools-call rules 1-7: a tool called from outside (X agent tools call <name>, the args JSON on stdin): the same
+        way as the model's (find, inputSchema, before_tool, run, the event tool) but apart from the rounds: not in the
+        history, not counted in done's "tools", any number at once, busy or paused. -> (exit code, stdout, raw):
+        0 = it ran and exited 0 (stdout = its stdout as it is); 4 = it ran and failed; other = it did not run."""
+        with self.cv:
+            if self.stopping:
+                return 1, 'tools call: the agent is stopping, so it takes no new calls (the tool did not run)', False
+            path = self.tools.get(name)
+        if not path:
+            return 1, f'tools call: no tool named "{name}" (agent tools ls lists them); the tool did not run', False
+        try:
+            args = json.loads(data) if data.strip() else {}
+        except ValueError as e:
+            return 1, f'tools call: the arguments on stdin are not JSON ({e}); the tool did not run', False
+        if not isinstance(args, dict):
+            return 1, 'tools call: the arguments on stdin are not a JSON object; the tool did not run', False
+        try:
+            td = L.read_tooldef(path)
+        except ValueError as e:
+            return 1, f'tools call: {e}; the tool did not run', False
+        errs = L.validate(args, td.get('inputSchema'))
+        if errs:
+            return 1, 'tools call: invalid arguments: ' + '; '.join(errs) + '; the tool did not run', False
+        with self.cv:
+            self.ext_n += 1
+            cid = f'ext-{self.ext_n}'      # tools-call rules 6, 7: ours, apart from the model's ids (c<N>-<K>)
+            ev = threading.Event()
+            self.ext[cid] = ev
+        try:
+            blocked, args2, orig = self.gate_tool(name, cid, args)
+            if blocked is not None:
+                return 1, f'tools call: the before_tool hook "{blocked[0]}" blocked it: {blocked[1]}', False
+            why = {}
+            if conn is not None:      # tools-call rule 4: the caller closed the whole connection -> stop the tool
+                threading.Thread(target=watch_hangup, args=(conn, ev, why), daemon=True).start()
+            ns = {}
+            t0 = time.time()
+            rc, out = L.call_capture(path, [], json.dumps(args2, ensure_ascii=False).encode(), timeout=TOOL_TIMEOUT,
+                                     cancel=ev, env=self.tool_env(), procs=self.children, cwd=self.cwd, nostart=ns,
+                                     partial=True)
+            sec = round(time.time() - t0, 3)
+        finally:
+            with self.cv:
+                self.ext.pop(cid, None)
+            ev.set()       # ends the hang-up watcher
+        if 'why' in ns:
+            return 1, f'tools call: the tool could not be started ({ns["why"]}); it did not run', False
+        ok = rc == 0
+        text = out.rstrip('\n') if ok else f'error (exit {rc}): {out.rstrip()}'
+        self.fire('tool', {'name': name, 'args': args2, **({'orig_args': orig} if orig is not None else {}), 'id': cid,
+                           'ok': ok, 'exit': rc, 'result': text, 'sec': sec})
+        if ok:
+            return 0, out, True
+        if rc in (124, 130):      # the agent ended it: what it printed, then a line saying so
+            body = out
+            why_ = ('it ran out of its time (%d s)' % TOOL_TIMEOUT if rc == 124 else
+                    'the caller closed the connection' if why.get('hup') else 'the agent is stopping')
+            body = body + ('' if not body or body.endswith('\n') else '\n')
+            return TOOL_FAILED, body + f'tools call: the agent stopped the tool ({why_}); it may have done part of it.\n', True
+        return TOOL_FAILED, out, True
+
+    def h_tools(self, argv, stdin, out, conn=None):
+        if not argv:
+            raise L.UsageError('usage: agent tools add|rm|ls [-j]|get|call ...')
+        sub, rest = argv[0], argv[1:]
+        if sub == 'ls':
+            p = L.AP('agent tools ls')
+            p.add_argument('-j', '--json', action='store_true')     # agent rule 18
+            a = p.parse_args(rest)
+            with self.cv:
+                tools, descs = dict(self.tools), dict(self.descs)
+            out.write(tool_jsons(tools, descs, self.warn) if a.json else tool_lines(tools, descs))
+            return 0
+        if sub == 'call':     # the extension tools-call
+            if len(rest) != 1:
+                raise L.UsageError('usage: agent tools call <name>   (the args JSON on stdin; none = {})')
+            rc, text, raw = self.tools_call(rest[0], stdin.read().decode('utf-8', 'replace'), conn)
+            if raw:            # tools-call rule 2: 0 and 4 print what the tool printed, as it is
+                out.write(text)
+                return rc
+            return reply(out, rc, text)
+        if sub == 'get':
+            if len(rest) != 1:
+                raise L.UsageError('usage: agent tools get <name>')
+            with self.cv:
+                tools, descs = dict(self.tools), dict(self.descs)
+            rc, text = tool_get(tools, rest[0], descs)
+            out.write(text)     # a failure is already "error: ..."
+            return rc
+        if sub == 'add':
+            p = L.AP('agent tools add')
+            p.add_argument('--name')
+            p.add_argument('--desc', help='the description sent to the model instead of the tooldef\'s; "-" = read it from stdin')
+            p.add_argument('target')
+            a = p.parse_args(rest)
+            bad = not_absolute('agent tools add', a.target)
+            if bad:
+                return reply(out, *bad)
+            if a.desc == '-':      # our own: a description with spaces cannot ride in argv over .sock (call format 7)
+                a.desc = stdin.read().decode('utf-8', 'replace').strip()
+            path = os.path.normpath(a.target)
+            try:
+                td = L.read_tooldef(path)
+            except ValueError as e:
+                return reply(out, 1, f'not a tool (tooldef v0.1.0): {e}')
+            name = a.name or td['name']
+            with self.cv:
+                if name in self.tools:
+                    return reply(out, 1, f'name "{name}" is taken (use --name)')
+                self.tools[name] = path
+                if a.desc is not None:
+                    self.descs[name] = a.desc
+            out.write(name + '\n')
+            return 0
+        if sub == 'rm':
+            if len(rest) != 1:
+                raise L.UsageError('usage: agent tools rm <name>')
+            with self.cv:
+                if rest[0] not in self.tools:
+                    return reply(out, 1, f'no tool named "{rest[0]}"')
+                del self.tools[rest[0]]
+                self.descs.pop(rest[0], None)
+            return 0
+        raise L.UsageError(f'agent tools: unknown command "{sub}"')

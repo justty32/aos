@@ -1,0 +1,122 @@
+# agentgoal.py: the goal of a running agent (extension goal, was agent v0.1.7): goal set/clear/done/remind and the "agent goal" calls; a mixin of agent.Agent.
+import json
+
+import aoslib as L
+from agentbase import GOAL_HOOKS, GOAL_NUDGES, GOAL_TOOL, HOOK_TIMEOUT, read_text, reply
+
+
+class GoalMixin:
+    """goal (extension goal) and "agent goal ...": a mixin of agent.Agent."""
+
+    # ----- goal (v0.1.7) -----
+    def goal_text(self):
+        g = self.goal
+        return '' if not g else (f'status: {g["status"]}\nreminders: {g["count"]}\nnudges: {g["nudges"]}\n'
+                                 f'total: {g["total"]}\nmax: {g["max"] if g["max"] is not None else "none"}\n'
+                                 f'goal: {g["text"]}\n')
+
+    def goal_emit(self, event):
+        """v0.1.7: goal_set / goal_done / goal_paused go out through emit; the content is the goal as JSON."""
+        with self.cv:
+            g = dict(self.goal or {})
+        data = {'agent': self.proc, 'status': g.get('status'), 'goal': g.get('text'), 'reminders': g.get('count'),
+                'nudges': g.get('nudges'), 'total': g.get('total'), 'max': g.get('max')}
+        self.emit(event, json.dumps(data, ensure_ascii=False).encode())
+
+    def goal_set(self, text, nudges=GOAL_NUDGES, max_=None):
+        """v0.1.7: a new goal; hangs one notify hook (done -> goal remind --tools K) and the goal_done tool.
+        A name someone else already has is left alone (not hung). nudges: -n N (in a row); max_: -m M (in all; None = no cap)."""
+        with self.cv:
+            self.goal = {'status': 'active', 'text': text, 'count': 0, 'nudges': nudges, 'total': 0, 'max': max_}
+            for ev, (name, target) in GOAL_HOOKS.items():
+                hs = self.hooks.setdefault(ev, {})
+                if name not in hs:
+                    hs[name] = {'target': target, 'blockable': False, 'timeout': HOOK_TIMEOUT}
+            if 'goal_done' not in self.tools:
+                self.tools['goal_done'] = GOAL_TOOL
+        self.goal_emit('goal_set')
+
+    def goal_clear(self):
+        with self.cv:
+            self.goal = None
+            for ev, (name, target) in GOAL_HOOKS.items():   # only take away what goal set put there
+                hs = self.hooks.get(ev, {})
+                if hs.get(name, {}).get('target') == target:
+                    del hs[name]
+                if not hs:
+                    self.hooks.pop(ev, None)
+            if self.tools.get('goal_done') == GOAL_TOOL:
+                del self.tools['goal_done']
+                self.descs.pop('goal_done', None)
+
+    def goal_remind(self, tools=0):
+        """v0.1.7 `goal remind [--tools K]` (the done hook calls it with the event's "tools"; people may too, K = 0):
+        K > 0 = progress: the count in a row goes back to 0, and it reminds all the same (user-advice 12-07, part 82: 5th
+        question b). When nothing is waiting and the goal is on, say the reminder; after N reminders in a row without
+        progress, or M in all (goal set -m M; none = no cap), pause it and say so. -> (exit code, text)."""
+        with self.cv:
+            g = self.goal
+            if not g:
+                return 1, 'no goal'
+            if tools > 0:      # progress, whatever the goal's status (a paused one stays paused)
+                g['count'] = 0
+            if g['status'] != 'active':
+                return 0, f'not reminded: the goal is {g["status"]}'
+            if self.stopping:
+                return 1, 'the agent is stopping'
+            if self.inbox:
+                return 0, f'not reminded: {len(self.inbox)} message(s) waiting'
+            if self.round is not None:
+                return 0, 'not reminded: the agent is in a round'
+            paused = g['count'] >= g['nudges'] or (g['max'] is not None and g['total'] >= g['max'])
+            if paused:
+                g['status'] = 'paused'
+                msg = (f'goal paused after {g["nudges"]} reminders without progress: {g["text"]}' if g['count'] >= g['nudges']
+                       else f'goal paused after {g["total"]} reminders in all (the most set): {g["text"]}')
+            else:
+                g['count'] += 1
+                g['total'] += 1
+                msg = f'goal: {g["text"]} (reminder {g["total"]})'      # user-advice 12-07: N counts them all
+        if paused:
+            self.goal_emit('goal_paused')
+        return self.say(msg)
+
+    def h_goal(self, argv, stdin, out):
+        if not argv:
+            with self.cv:
+                out.write(self.goal_text())
+            return 0
+        sub, rest = argv[0], argv[1:]
+        if sub == 'set':
+            p = L.AP('agent goal set')
+            p.add_argument('-n', '--nudges', type=int, default=GOAL_NUDGES)
+            p.add_argument('-m', '--max', type=int)      # v0.1.7: reminders in all; none = no cap
+            p.add_argument('text', nargs='*')
+            a = p.parse_args(rest)
+            if a.nudges < 1:
+                raise L.UsageError('agent goal set: -n must be 1 or more')
+            if a.max is not None and a.max < 1:
+                raise L.UsageError('agent goal set: -m must be 1 or more')
+            text = read_text(a.text, stdin)
+            if not text.strip():
+                raise L.UsageError('agent goal set: empty goal')
+            self.goal_set(text, a.nudges, a.max)
+            return 0
+        if sub == 'done':
+            with self.cv:
+                if not self.goal:
+                    return reply(out, 1, 'no goal')
+                changed = self.goal['status'] != 'done'
+                self.goal['status'] = 'done'
+            if changed:
+                self.goal_emit('goal_done')
+            return 0
+        if sub == 'clear':
+            self.goal_clear()
+            return 0
+        if sub == 'remind':
+            p = L.AP('agent goal remind')
+            p.add_argument('--tools', type=int, default=0, metavar='K')
+            a = p.parse_args(rest)
+            return reply(out, *self.goal_remind(a.tools))
+        raise L.UsageError(f'agent goal: unknown command "{sub}"')
