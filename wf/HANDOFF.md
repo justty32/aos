@@ -12,19 +12,20 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-08 下午 16:35（公司 WSL，eca-aos，Fable 5.2）——使用者要 compact；他 17:00 關機、說做到 16:55 然後迅速收尾 push；背景還有一塊（llm-self＋洞 150）在跑
+## 2026-12-08 下午 16:50（公司 WSL，eca-aos，Fable 5.2）——收工；使用者 17:00 關機，明天開工照下面的順序做
 
 **怎麼做事（照舊）**：我只調度。規範條文、原型都派 opus（Agent 工具、背景；走 `commit-request --line call-format-1207`，用 bash、檔名加引號、claim 一個檔一個檔給；同時只跑一個會改規範夾的、一個會改原型夾的）；機械活可派 sonnet；規劃派 fable。我親手只寫活狀態（HANDOFF、筆記、progress）、把使用者的話抄進規矩（原話檔）、`wf/org`。看時間跑 `date`。這台每天 17:00 關機：背景的活要在那之前交件；`/tmp` 的 scratchpad 關機就沒了，要留的放 `wf/ws/eca-aos/`。
 
-**今天收尾（compact 後馬上接著做）**
-1. **背景在跑：子二**（opus，原型第十四輪之一）——只改 `proto9/experiments/agent-1207/`：擴充 llm-self（`ext/llm-self.md` 兩條）＋洞 150 的 `user-brain` 小改（`user.md` 0.2.1 第3條：`retry` 回非 0 時再查 `U agent status`，正在停就當叫不動、回 3）；新測試 `tests/18-round14.sh`；洞 153～159（有的話在 `proto8/thinking/2026-12/08/洞153起-第十四輪.md`）。交代它 16:45 前交件、16:40 沒全過就只交過的。會收到完成通知；沒收到就看 `git log`、`git status`。它回來：時間夠（16:45 前）就自己重跑 `cd proto9/experiments/agent-1207 && ./run.sh > <暫存檔> 2>&1`（約七分鐘，**不能 `bash run.sh`**，放背景）驗；不夠就不驗、寫明「明天開工先驗」。
-2. **16:52 開始收尾**（有一個背景提醒會叫我）：筆記補最後一筆 → HANDOFF 這條照實改（子二交了沒、驗了沒、工作樹有沒有留它沒交的東西）→ 交件 → `git status`、`git log origin/main..` 看過 → `git push origin main`（使用者 12-08：「可以繼續做，做到4:55，然後迅速收尾push。」）。子二到時還沒交：它沒交的改動留在工作樹（關機不會丟），不要替它交、不要還原，HANDOFF 寫明明天派人接手。
-3. push 紀錄：16:14 推過一次（main 到 `f671509d6`、tag `spec-1208` 已在遠端）；之後的 commit 還沒推。
+**今天收工時的樣子**
+- 子二（十四輪之一：擴充 llm-self＋洞 150 的 `user-brain` 小改）交了：`82ded6356`。沒有新的洞（153～159 沒用掉）。**我 16:46 自己重跑驗過：`run.sh` 1321 PASS／0 FAIL（380 秒），沒留行程。** `real.sh` 這塊沒重跑（上次 36／0）。工作樹沒有留誰沒交的東西。
+- 它留的一題（明天併進題目問使用者）：`retry` 叫得到、接著 `U agent status` 叫不到時，原型照舊標 gone；也可以改成回 3。
+- 使用者 16:41 新要的評估線（逐字：「派一條線去幫我評估：https://tecoai.teco.com.tw/maigpt，我想要讓這東西符合agent介面，或是llm介面。就是這種網頁聊天式的，受限嚴重的。」）：報告交了（`7ef67f402`，`proto8/thinking/2026-12/08/網頁聊天接llm介面評估-1208.md`）。結論：包成 llm介面；網站背後是 MaiAgent 平台。評估線在跑時他直接對它補了三句（逐字）：「走chrome」「因為它是用我公司帳號的」「chrome的profile注意一下」→ 用程式開 Chrome 操作那條路。**報告寫的「另開專用 profile、不碰他平常用的」是評估線的讀法，明天要跟他對**；報告列的五題（公司准不准自動操作／拿不拿得到 MaiAgent 的 API key／拿來做什麼／有哪些限制／工具呼叫做不做）明天問他。**只評估，沒有說要動手做**；月索引那天的份數沒加（明天下一筆交件帶 `month_bump`）。原話檔第 227 段。
+- push：16:14 推過一次（main＋tag `spec-1208`）；收工這筆交完再推一次 main（推到含這筆為止）。明天開工先看 `git log origin/main..` 是不是空的，不是就表示收工那次沒推成。
 
 **明天開工照順序做**（使用者 12-08：「等一切準備就緒，我就要把aos home拿掉。愈快愈好，proto8的效能實在太差了」——讓 proto9 能接手排最前面）
 1. 筆記：把 12-08 下午的流水帳搬到 `wf/ws/eca-aos/notes/2026-12-08.md`（接在後面，照原字），主檔只留現況。
-2. 先驗：`run.sh`（子二交了的話應該比 1305 多）、`./proto9/install/test.sh`（52／0）。
-3. **派第十四輪剩下的**（opus；四輪原型他已同意）：eca（真的 CLI：Claude Code 預設帳號 `~/.claude`＋haiku、codex、pi 各挑最小的；獨立一支腳本、要跑才跑）、`proto9/home` 兩條連結退場（已當場確認可拿；README 改寫）、`proto9/py/README.md` 寫明舊 kernel／agent 已被取代、安裝程式接上 eca 與 `AOS_USER`（`user.md` 第5條沒測到的）、安裝程式的洞 162（`proto9/iface/tool` 用相對位置找 `../py/tool_lib.py`，裝出來叫不動）。任務書 `wf/ws/eca-aos/原型第十四輪-任務書.md`——**派之前要改**：llm-self、洞 150、安裝程式第一版（`proto9/install/`：`install`、`test.sh`、`README.md`，`84b9e399e`＋`9a0c70719`）已經做了的拿掉；夾名一律 `proto9/install/`；洞從子二與安裝那兩份之後接著編（安裝用到 163，下一個從 164 起；子二若用了 153～159 以它的洞檔為準）。
+2. 先驗：`run.sh`（1321／0）、`./proto9/install/test.sh`（52／0）。
+3. **派第十四輪剩下的**（opus；四輪原型他已同意）：eca（真的 CLI：Claude Code 預設帳號 `~/.claude`＋haiku、codex、pi 各挑最小的；獨立一支腳本、要跑才跑）、`proto9/home` 兩條連結退場（已當場確認可拿；README 改寫）、`proto9/py/README.md` 寫明舊 kernel／agent 已被取代、安裝程式接上 eca 與 `AOS_USER`（`user.md` 第5條沒測到的）、安裝程式的洞 162（`proto9/iface/tool` 用相對位置找 `../py/tool_lib.py`，裝出來叫不動）。任務書 `wf/ws/eca-aos/原型第十四輪-任務書.md`——**派之前要改**：llm-self、洞 150、安裝程式第一版（`proto9/install/`：`install`、`test.sh`、`README.md`，`84b9e399e`＋`9a0c70719`）已經做了的拿掉；夾名一律 `proto9/install/`；洞從 164 起編（安裝用到 163；子二沒用掉 153～159，那幾號空著不補）。
 4. **同時派人擬「裝一份真的、接手 proto8」的計劃**（fable 或 opus，只擬不動手；擬好給他看，**他說了才動手**）。方向他定了（原話檔第 225、226 段）：**proto8 與 proto9 不並存**，準備就緒後他自己把 `~/aos-home` 拿掉（**我不動 `~/aos-home`**），proto9 新起的樹接手；全新的試用 eca 先試；CLI 用自己的 shell 直接打 aos 指令、不做 MCP 橋（第十四輪做完再確認）；試用期不要不經 CLI 的 agent；一個 kernel、agent 平放；最小工具包用 proto8 現成那幾支包成新規範的工具夾。底稿：`proto8/thinking/2026-12/08/模仿proto8要做到哪-1208.md`（四步、沒查完的清單）。計劃要寫清楚：哪幾樣做完才算準備就緒、我（eca-aos）和他那些 eca 怎麼搬（對話接不過去）、直接關機後再起接不接得上要驗、`wf/` 裡寫死 proto8 的幾處（`compact_reload.sh`、`notes_path`、工具名）、`agent-1207` 要不要搬出 `experiments/`。
 5. 第十四輪回來：重跑驗 → 洞（153 起、160～163、第十四輪新的）整理成題目問他 → 要改規範的派 opus（樣子照 `git show afbed4035`）。
 6. 收尾（不擋上面）：派 opus 更新 `proto9/spec/aos/base.md` 分隔線以下的 AI 說明（分隔線上面他親手寫的不動；第 222 段）→ 打新 tag（日期取名）→ 原型 README 改成照新 tag。
@@ -34,7 +35,7 @@
 - 原型 `proto9/experiments/agent-1207/`：第十一輪、第十二輪、拆檔（`agent*.py` 13 檔、`run.sh`＋`tests/`、README＋`docs/`）、第十三輪 `2c267a0f2`（`llm-kernel`、`user-brain`、`aos-user`）。**我 16:11 驗：`run.sh` 1305 PASS／0 FAIL（427 秒，上限 900 秒）、`real.sh` 36 PASS／0 FAIL。** 洞檔：`proto8/thinking/2026-12/08/` 的 `洞100起-第十一輪.md`、`洞115起-第十二輪.md`、`洞134起-第十三輪.md`、`洞160起-第十四輪-安裝.md`。
 - 安裝程式第一版 `proto9/install/`（我 16:27 驗 `test.sh` 52 PASS／0 FAIL）；`.gitignore` 加了例外 `!proto9/install/`（使用者：「把repo的.gitignore改掉」）。
 - 這台 load average 常在 20 以上（他的 proto8 那批 eca agent 在輪詢，他說「不停，你就多重跑幾次。」）：測試偶爾紅一兩項，重跑；同一項一再紅才當成壞的。
-- 規範 tag 後的改動：mail 0.2.2、kernel 0.3.0、agent 0.2.2、timer 0.2.1、擴充 compact 0.1.1、llm kernel 0.2.1、使用者專區 0.2.1（`afbed4035`，第 223 段）、proc 0.2.1（`e24e8584a`，第 224 段）。**原話記到第 226 段**（`proto9/spec/aos-原話.md`；第 222、225、226 段我親手記的）。
+- 規範 tag 後的改動：mail 0.2.2、kernel 0.3.0、agent 0.2.2、timer 0.2.1、擴充 compact 0.1.1、llm kernel 0.2.1、使用者專區 0.2.1（`afbed4035`，第 223 段）、proc 0.2.1（`e24e8584a`，第 224 段）。**原話記到第 227 段**（`proto9/spec/aos-原話.md`；第 222、225、226、227 段我親手記的）。
 - 重構拆檔＋tidy 文件三路做完；規劃線報告 `模仿proto8要做到哪-1208.md`（`a8ec570b7`），六題他答了（第 225 段）。
 
 **規範現在在哪**
