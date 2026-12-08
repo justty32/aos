@@ -2,7 +2,7 @@
 
 ← [aos 規範夾](../README.md)
 
-檔名跟規範檔同名；擴充的叫 `ext-<短名字>.md`。llm-self 在 UA 裡沒有條文，[ext-llm-self.md](ext-llm-self.md) 列的是每一句的出處。
+檔名跟規範檔同名；擴充的叫 `ext-<短名字>.md`。從 agent・執行中的本體切出來的三個擴充 goal、compact、tools-call 沒有自己的檔，對照表併在 [agent.md](agent.md)。llm-self 在 UA 裡沒有條文，[ext-llm-self.md](ext-llm-self.md) 列的是每一句的出處。[hook.md](hook.md) 列的是 hook介面每一句從切之前的 agent.md、llm-kernel.md 哪裡來。
 
 | 對照表 | 規範檔 |
 |---|---|
@@ -13,13 +13,14 @@
 | [timer.md](timer.md) | [../timer.md](../timer.md) |
 | [mail.md](mail.md) | [../mail.md](../mail.md) |
 | [tooldef.md](tooldef.md) | [../tooldef.md](../tooldef.md) |
+| [hook.md](hook.md) | [../hook.md](../hook.md) |
 | [eca.md](eca.md) | [../eca.md](../eca.md) |
 | [user.md](user.md) | [../user.md](../user.md) |
 | [llm-kernel.md](llm-kernel.md) | [../llm-kernel.md](../llm-kernel.md) |
 | [iface.md](iface.md) | [../iface.md](../iface.md) |
 | [iface-check.md](iface-check.md) | [../iface-check.md](../iface-check.md) |
 | [home.md](home.md) | [../home.md](../home.md) |
-| [ext-goal.md](ext-goal.md) | [../ext/goal.md](../ext/goal.md) |
-| [ext-compact.md](ext-compact.md) | [../ext/compact.md](../ext/compact.md) |
-| [ext-tools-call.md](ext-tools-call.md) | [../ext/tools-call.md](../ext/tools-call.md) |
+| [agent.md](agent.md)（併在一起） | [../ext/goal.md](../ext/goal.md) |
+| [agent.md](agent.md)（併在一起） | [../ext/compact.md](../ext/compact.md) |
+| [agent.md](agent.md)（併在一起） | [../ext/tools-call.md](../ext/tools-call.md) |
 | [ext-llm-self.md](ext-llm-self.md) | [../ext/llm-self.md](../ext/llm-self.md) |

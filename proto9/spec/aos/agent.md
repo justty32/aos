@@ -1,6 +1,6 @@
 這份是 aos agent・執行中的本體的現在全文（主線；goal、compact、tools-call 是另外的擴充，在 ext/）；UA 哪條到這裡哪條看 [map/agent.md](map/agent.md)。
 
-aos agent・執行中的本體 0.2.0（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、agent・原始碼 ≥ 0.2.0；領域爲agent；本身是一個aos proc，有ctl stop、state、src）：
+aos agent・執行中的本體 0.2.0（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、hook介面 ≥ 0.1.0、agent・原始碼 ≥ 0.2.0；領域爲agent；本身是一個aos proc，有ctl stop、state、src）：
 
 ## 對話：say、ask、listen、chat 與返回碼
 
@@ -104,26 +104,18 @@ aos agent・執行中的本體 0.2.0（需要 基礎通用規範 ≥ 0.1.0、pro
 
 ## hook 與事件
 
-    19.hook：某件事發生時，去呼叫一個東西。照呼叫格式呼叫，事件內容JSON走stdin。
+    19.hook：照hook介面，掛在agent這個領域名底下：X agent hook <事件> add …、X agent hook <事件> rm <名字>、X agent hook <事件> ls、X agent hook ls [-a]（hook介面第4～7條）。
         事件內容JSON裡一定有 "agent": 這隻的根基（絕對路徑），hook 要回頭找它（say、status…）就用這個。工具被叫時不帶。
-        叫hook時env多一個 AOS_HOOK_EVENT=這次的事件名（內建事件與emit發的都帶），一支hook掛在好幾個事件上也分得出來。
-        事件：一個id，只有英文、數字、底線、-，沒有空白；必須明確指定，沒有預設。
+        叫hook時env多的 AOS_HOOK_EVENT（hook介面第1條），內建事件與emit發的都帶。
+        事件（id照hook介面第3條）：
             現有：received（一句話收下）、done（一輪做完；事件JSON多帶 "tools": 這一輪叫了幾次工具）、tool（叫完一支工具）、llm_failed（問模型沒問成）、status（狀態變了）、
                   before_received（收話之前）、before_tool（叫工具之前）、before_llm（問模型之前）。之後要加再加。
-        X agent hook <事件> add [-b|--blockable] [-t|--timeout S] <target>：掛上。名字取自target的檔名，同一個事件裡撞名就失敗（要換名用 --name N）。記的是路徑，不複製。
-            <target>只收絕對路徑：是unix路徑卻是相對路徑時，返回碼非0，stdout用英文說明並提醒改用絕對路徑（例如 $(realpath x)）。
-            不加-b（--blockable）：只通知，不看它回什麼，agent也不等它做完。
-            只通知的hook有順序：同一隻agent的notify hook排成一列，照事件發生的順序一個跑完才跑下一個（同一事件上有好幾個，照ls的順序）。逾時一樣預設60秒、-t改，逾時就收掉、換下一個。
-            加-b（--blockable）：等它跑完；返回碼非0就不做那件事，hook自己當掉或逾時也算擋。只能掛在before_開頭的事件上。逾時預設60秒，用 -t S（--timeout S）改。
-            before_開頭的事件名保留給內建：掛在不存在的before_事件上（不管有沒有-b），返回碼非0，stdout用英文說明並列出現有的before_事件。
-        X agent hook <事件> rm <名字>
-        X agent hook <事件> ls：一行一個（名字 TAB blockable或notify TAB target）。
-        X agent hook ls：只列出有哪些事件，以及各事件底下有幾個（事件 TAB 個數）；ls -a 或 ls --all 列出全部（事件 TAB 名字 TAB blockable或notify TAB target）。所以事件不能叫ls。
+        before_開頭的事件名保留給內建：掛在不存在的before_事件上（不管有沒有-b），返回碼非0，stdout用英文說明並列出現有的before_事件。
         能執行任意指令的工具（像run、把kernel exec包成工具），規範不限；要擋就在before_tool掛-b的hook，由它決定放行哪些。
-        被擋下時，hook的stdout當理由：擋工具時，理由當這次呼叫的結果回給模型（跟參數驗不過一樣）；擋收話時，say／ask返回碼非0、理由在stdout；擋問模型時，這一輪停下、回到idle。
+        被擋下時，hook的stdout當理由（hook介面第11條）：擋工具時，理由當這次呼叫的結果回給模型（跟參數驗不過一樣）；擋收話時，say／ask返回碼非0、理由在stdout；擋問模型時，這一輪停下、回到idle。
     20.emit：外面也能發事件。誰能對它say，誰就能emit（它自己的工具也行）。
         X agent emit <事件>：發一個事件；內容走stdin，原樣交給掛在上面的hook當stdin（不會替它加 "agent"，要的話發的人自己放）。
-        事件id照第19條的規則。第19條列的八個事件名保留，emit不能發；before_開頭的也不能發。發不了就返回碼非0、原因在stdout。
+        事件id照hook介面第3條的規則。第19條列的八個事件名保留，emit不能發；before_開頭的也不能發。發不了就返回碼非0、原因在stdout。
         hook可以掛在任何事件id上，不必是現有的那八個。
         emit發的事件只通知：掛在上面的hook都當notify跑（-b只能掛在before_開頭的，所以碰不到）。
         沒人掛也不算錯；返回碼0表示事件發出去了，不等hook做完。
@@ -150,7 +142,7 @@ aos agent・執行中的本體 0.2.0（需要 基礎通用規範 ≥ 0.1.0、pro
             0但stdout是別的（不是JSON物件、有 "args" 以外的鍵、"args" 不是物件）：放行，照進這支hook之前的參數，當成它沒改；風險由掛hook的人自己承擔。
                 agent往自己的stderr印一行英文警告（照〔→proc：proc v0.1.4 第2、5條〕進 X/log），例如 <時間> agent: before_tool hook <名字> printed something other than {"args": {...}}; ignored it。不告訴模型。
                 自己執行的hook，stderr預設混進stdout（基礎通用規範・呼叫第7條）：放行時印了字、或stderr有東西，這支的改寫就不算數。要印別的東西，自己導開。
-        同一個事件上好幾支-b：照ls的順序一支接一支，後一支拿到的 "args" 是前一支改過的；任何一支擋下就停，後面的不跑。
+        同一個事件上好幾支-b（照hook介面第10條一支接一支，任何一支擋下就停）：後一支拿到的 "args" 是前一支改過的。
             排在前面的hook只看到它之前改過的那一份，後面的hook可以把參數改成它本來會擋的樣子。要看最後那一份，就最後掛（調順序就rm再add）。
             只通知的hook照舊：事件一發生就排進去，拿到的是改之前的。
         改過的參數，這一版不再驗inputSchema：直接交給工具，工具自己要防。
@@ -158,20 +150,14 @@ aos agent・執行中的本體 0.2.0（需要 基礎通用規範 ≥ 0.1.0、pro
         誰看到哪一份：
             工具：收到改過的。tool事件："args" 是改過的，有改過時多帶 "orig_args"。
             模型：不知道被改過。回給它的照工具的輸出，不加說明；history裡它那次呼叫照它原本給的。
-        只有before_tool的-b看stdout。別的before_事件（before_received、before_llm）照第19條：-b返回碼0時stdout不看，改不到。emit發的事件不經過before_tool。
+        只有before_tool的-b看stdout。別的before_事件（before_received、before_llm）照hook介面第9條：-b返回碼0時stdout不看，改不到。emit發的事件不經過before_tool。
     23.第19條「能執行任意指令的工具…要擋就在before_tool掛-b的hook，由它決定放行哪些」：要看指令、改指令也在這裡（第22條）。哪支工具會跑指令、指令在參數的哪一欄，由那支hook自己認，tooldef不動。這種hook規範不管；出廠可以附一支當範例，預設不掛。
     24.before_tool、tool的事件JSON（第22條寫過的照舊，這裡補齊）：
         before_tool：{"agent", "name": 工具名, "id": 這次呼叫的id, "args": 這次的參數}；前面有hook改過時多帶 "orig_args"（第22條）。
         tool：同樣帶 "agent"、"name"、"id"、"args"（有改過時多帶 "orig_args"），再多帶 "ok": 成功與否、"exit": 工具的返回碼、"result": 結果文字。
         模型叫的，id就是calls裡的id。
-    25.hook叫不起來：hook指的那支程式不見了、或叫不動，放行，不算擋。
-        叫不起來＝根本沒跑起來：target不在（含斷掉的連結）；是檔，但不能執行（沒有執行權、系統說它不是程式、#!指的程式不在）又不是sock；是資料夾，但沒有能用的 .exec、.sock、.in與.out；sock連不上。
-            叫不動的普通檔在這裡不照基礎通用規範・呼叫第4條當成「印出內容」，一律算叫不起來。
-        跑起來了、沒好好結束（當掉、被訊號收掉、逾時、交給對方執行時連上了卻沒收尾）照第19條算擋；跑完回非0照第19條算擋。第19條「hook自己當掉或逾時也算擋」照舊，這條只補「叫不起來」。
-        叫不起來時，agent往自己的stderr印一行英文警告（照〔→proc：proc v0.1.4 第2、5條〕進 X/log），例如
-            <時間> agent: before_tool hook guard could not be started (/home/u/guard: no such file); let it through
-        同一個事件上好幾支-b：叫不起來的那支當成放行，照ls的順序接著跑下一支（第22條），後面那支照樣能擋；before_tool的那支當成沒改參數。
-        不帶-b的（只通知）本來就不看它回什麼（第19條），叫不起來一樣不影響；也記同一行警告。
+    25.hook叫不起來：照hook介面第12條，放行，不算擋。
+        before_tool的-b叫不起來時，那支當成沒改參數（第22條）。
 
 ## 停了再起、agent 也是 kernel、cwd
 

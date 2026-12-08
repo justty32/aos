@@ -1,6 +1,6 @@
 這份是 aos llm kernel 的現在全文：llm 領域的 kernel，擋在模型端點前面排程，管模型名單、preset、call、排隊、返回碼、金鑰、用量與 hook。
 
-aos llm kernel 0.2.0（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0；領域爲llm）：
+aos llm kernel 0.2.0（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、hook介面 ≥ 0.1.0；領域爲llm）：
 
 ## 定位
 
@@ -73,29 +73,22 @@ aos llm kernel 0.2.0（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0；�
 
 ## hook
 
-    hook照〔→agent：本體 v0.1.5（hook）〕：某件事發生時，去呼叫一個東西，事件內容JSON走stdin；叫hook時env多一個 AOS_HOOK_EVENT=這次的事件名。只是掛在L的llm領域：
-        L llm hook <事件> add [-b|--blockable] [-t|--timeout S] <target>、L llm hook <事件> rm <名字>、L llm hook <事件> ls、L llm hook ls [-a]。
-        寫法、輸出、名字取自target的檔名、同一個事件裡撞名就失敗、記路徑不複製、<target>只收絕對路徑、逾時預設60秒，都照〔→agent：本體 v0.1.5（hook）〕。
+    hook照hook介面，掛在L的llm這個領域名底下：
+        L llm hook <事件> add [-b|--blockable] [-t|--timeout S] <target>、L llm hook <事件> rm <名字>、L llm hook <事件> ls、L llm hook ls [-a]（hook介面第4～7條）。
         掛的hook存在 L/llm/ 底下，怎麼存是實作；L停了再起照舊掛著。
     15.事件先只有一個：before_call，一次llm call進隊伍之前問一次。叫法不對（第5條的2）的直接回2，不發。
         沒有emit。掛在before_call以外的事件上，返回碼非0，stdout用英文說明並列出現有的事件。
         事件JSON：{"llm": L的根基, "from": 報的名字（沒寫是 -）, "preset": preset名字或null, "model": 模型名字, "args": 合起來之後的旗標}。
             "args" 的鍵是旗標名去掉前面的 --、中間的 - 換成 _，例如 {"temperature": 0.2, "top_p": 0.9, "effort": "high"}；--model、--from 不在裡面（各有自己的鍵）。
             不帶對話內容（stdin的system、history、tools都不帶）。
-    16.加-b（--blockable）：等它跑完；返回碼非0就擋下這次呼叫，hook自己當掉或逾時也算擋（照〔→agent：本體 v0.1.5（hook）〕）。stdout當理由。
-        返回碼0時stdout不看：L的hook只擋、不改參數。
-        同一個事件上好幾支-b：照ls的順序一支接一支，任何一支擋下就停，後面的不跑。
-        不加-b：只通知，不看它回什麼，L也不等它做完（照〔→agent：本體 v0.1.5（hook）〕）。
+    16.加-b、不加-b照hook介面第8～11條；加-b的擋下的是這次llm call。
+        返回碼0時stdout不看（hook介面第9條）：L的hook只擋、不改參數。
     17.被擋下：返回碼5，意思是「被擋下，再試也沒用」（不是1那種晚點再試可能會好）。第5條的返回碼另有這一個數。
         stdout用英文說明是哪個hook擋的，後面接它的理由。例如：
             llm kernel /home/u/.aos/k/kernel/procs/2: blocked by before_call hook quota: alice used 200000 tokens today
         被擋下的不進隊伍、不送；流水帳（第12條）照記一行，rc是5，in、out是null。
     18.要擋額度的，hook裡自己叫 L llm tokens（第13條）看數字，自己決定擋不擋。
         能叫L的都能掛、能拿掉hook；名字是自己報的（第3條的--from），換一個名字就躲得過看名字的hook。這只擋失手。
-    19.hook（第15～18條）指的那支程式不見了、或叫不動，放行，不算擋。什麼算叫不起來、什麼算跑了沒好好結束，照〔→agent：本體 v0.1.20 第2條〕。
-        第16條「hook自己當掉或逾時也算擋」照舊。
-        L往自己的stderr印一行英文警告（照〔→proc：proc v0.1.4（log）〕進 L/log），例如
-            <時間> llm: before_call hook quota could not be started (/home/u/quota: no such file); let the call through
-        好幾支-b：叫不起來的那支當成放行，照ls的順序接著跑下一支，後面那支照樣能擋。不帶-b的，叫不起來一樣不影響，也記同一行。
+    19.hook（第15～18條）指的那支程式不見了、或叫不動，照hook介面第12條：放行，不算擋；L往自己的stderr印一行英文警告，進 L/log。
         放行的那次照常進隊伍、照常記流水帳（第12條）。
         後果：掛來擋額度的hook，檔被刪了或搬走，大家照送，只有L的log多一行。

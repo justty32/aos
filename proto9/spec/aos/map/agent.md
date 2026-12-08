@@ -1,8 +1,8 @@
-這份是 [agent.md](../agent.md)（aos agent・執行中的本體 0.2.0，主線）與三個從它切出來的擴充 [ext/goal.md](../ext/goal.md)、[ext/compact.md](../ext/compact.md)、[ext/tools-call.md](../ext/tools-call.md)（各 0.1.0）的對照表：UA 的 agent規範・執行中的本體 v0.1.0～v0.1.27 每一版每一條搬到哪個檔哪一條、字動了哪些、拿不準的。
+這份是 [agent.md](../agent.md)（aos agent・執行中的本體 0.2.0，主線）與三個從它切出來的擴充 [ext/goal.md](../ext/goal.md)、[ext/compact.md](../ext/compact.md)、[ext/tools-call.md](../ext/tools-call.md)（各 0.1.0）的對照表：UA 的 agent規範・執行中的本體 v0.1.0～v0.1.27 每一版每一條搬到哪個檔哪一條、字動了哪些、拿不準的。12-08 hook 再切出去成 [hook.md](../hook.md)（aos hook介面 0.1.0），本體 v0.1.5、v0.1.14 第2條、v0.1.20 第2條有一部分句子現在在那份；那份每句的出處在 [map/hook.md](hook.md)。
 
 UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261207-aos呼叫格式.md) 條文區（執行中的本體在第 230～594 行）。基礎通用規範＝[proto9/user-advice/20261208-aos基礎通用規範.md](../../../user-advice/20261208-aos基礎通用規範.md)。切法照 [主線重整提案 03 第三節](../../../../proto8/thinking/2026-12/08/主線重整-1208/03-整理後的樣子.md)。
 
-驗收的意思：agent.md＋ext/goal＋ext/compact＋ext/tools-call 加起來＝UA 本體 v0.1.27 那時的意思（扣掉 v0.1.11、v0.1.24 第1～3條這些早就撤掉的）。
+驗收的意思：agent.md＋ext/goal＋ext/compact＋ext/tools-call＋hook.md（hook 介面裡 agent 用到的部分）加起來＝UA 本體 v0.1.27 那時的意思（扣掉 v0.1.11、v0.1.24 第1～3條這些早就撤掉的）。
 
 ## agent.md 的小節
 
@@ -40,8 +40,8 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 | 本體 v0.1.2 history、system | 第13條 | 一版一條；system 那段縮排多兩格 |
 | 本體 v0.1.3 llm、呼叫llm | 第14條 | 一版一條；「tools 在v0.1.4之前一律是空的 []」不搬（被 v0.1.4「呼叫llm時，stdin的tools就是各支的tooldef」換掉） |
 | 本體 v0.1.4 tools | 第17條 | 一版一條；「叫工具時，env多一個 AOS_AGENT_SELF」在這條 |
-| 本體 v0.1.5 hook | 第19條 | 一版一條 |
-| 本體 v0.1.6 emit | 第20條 | 一版一條 |
+| 本體 v0.1.5 hook | 第19條＋hook.md 第1、3～11條 | 一版一條；12-08 切出 hook：hook 是什麼、AOS_HOOK_EVENT、事件 id 的規則、add／rm／ls／hook ls、只通知的、加 -b 的、被擋時 stdout 當理由，去了 hook.md（逐句見 map/hook.md）；"agent"、八個事件、before_ 保留給內建、任意指令的工具、被擋之後三種情形留第19條 |
+| 本體 v0.1.6 emit | 第20條 | 一版一條；「事件id照v0.1.5的規則」現在指 hook.md 第3條 |
 | 本體 v0.1.7 goal | ext/goal 第1條 | 擴充 goal |
 | 本體 v0.1.8 第1條 ctl cancel | 第9條 |  |
 | 本體 v0.1.8 第2條 ctl cancel <id> | 第10條 |  |
@@ -55,7 +55,7 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 | 本體 v0.1.12 第3條 ctl stop 時的 listen | 第43條 | 括號「chat裡等的也是」照 v0.1.27 第1條拿掉 |
 | 本體 v0.1.13 cwd只歸kernel與proc | 第28條 | 一版一條 |
 | 本體 v0.1.14 第1條 started | 第21條 |  |
-| 本體 v0.1.14 第2條 before_tool 的 -b 能改參數 | 第22條 |  |
+| 本體 v0.1.14 第2條 before_tool 的 -b 能改參數 | 第22條＋hook.md 第9條第2行、第10條 | 12-08 切出 hook：「同一個事件上好幾支-b：照ls的順序一支接一支…任何一支擋下就停」去了 hook.md 第10條；「-b返回碼0時stdout不看，改不到」也是 hook.md 第9條第2行的出處（第22條照留、改指那條） |
 | 本體 v0.1.14 第3條 任意指令的工具 | 第23條 |  |
 | 本體 v0.1.15 第1條 round | 第29條 |  |
 | 本體 v0.1.15 第2條 llm 回3＝擱著 | 第30條 |  |
@@ -81,7 +81,7 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 | 本體 v0.1.19 第5條 agent 沒了 | 第55條 |  |
 | 本體 v0.1.19 第6條 外面叫的 id 建議避開 | ext/tools-call 第7條 |  |
 | 本體 v0.1.20 第1條 重試、llm_failed 帶返回碼 | 第16條 |  |
-| 本體 v0.1.20 第2條 hook叫不起來 | 第25條 |  |
+| 本體 v0.1.20 第2條 hook叫不起來 | hook.md 第12條＋第25條 | 12-08 切出 hook：整條去了 hook.md 第12條，只有「before_tool的那支當成沒改參數」留第25條 |
 | 本體 v0.1.21 不做proc的ctl pause、ctl resume | 第12條 | 一版一條；後兩段縮排多兩格 |
 | 本體 v0.1.22 compact 開頭兩行（compact：…、X agent compact …） | ext/compact 前言（沒編號） | 照 UA 放在第1條前，讓 UA 裡的第1～8條號碼不變 |
 | 本體 v0.1.22 第1～8條 | ext/compact 第1～8條 | 號碼照舊 |
@@ -151,7 +151,12 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 - agent.md 第16條（本體 v0.1.20 第1條）〔改寫舊版號〕：「那一輪照v0.1.3停下」→「那一輪照第14條停下」
 - agent.md 第17條（本體 v0.1.4）〔改寫舊版號〕：「target要合tooldef介面v0.1.0，否則加不進去」→「target要合tooldef介面（〔→tooldef：tooldef v0.1.0〕），否則加不進去」
 - agent.md 第18條（本體 v0.1.17 第7條）〔搬去擴充／從主線切出〕：「原始碼上沒有call（原始碼v0.1.2只能看）；S agent tools ls -j 有。」→「S agent tools ls -j 有。（拿掉的字去了 ext/tools-call 第8條）」
-- agent.md 第20條（本體 v0.1.6）〔改寫舊版號〕：「事件id照v0.1.5的規則。v0.1.5列的八個事件名保留」→「事件id照第19條的規則。第19條列的八個事件名保留」
+- agent.md 第19條（本體 v0.1.5）〔切出 hook〕：第1行「hook：某件事發生時，去呼叫一個東西。照呼叫格式呼叫，事件內容JSON走stdin。」→「19.hook：照hook介面，掛在agent這個領域名底下：X agent hook <事件> add …、X agent hook <事件> rm <名字>、X agent hook <事件> ls、X agent hook ls [-a]（hook介面第4～7條）。」（原句去了 hook.md 第1條）
+- agent.md 第19條（本體 v0.1.5）〔切出 hook〕：「叫hook時env多一個 AOS_HOOK_EVENT=這次的事件名（內建事件與emit發的都帶），一支hook掛在好幾個事件上也分得出來。」→「叫hook時env多的 AOS_HOOK_EVENT（hook介面第1條），內建事件與emit發的都帶。」
+- agent.md 第19條（本體 v0.1.5）〔切出 hook〕：「事件：一個id，只有英文、數字、底線、-，沒有空白；必須明確指定，沒有預設。」→「事件（id照hook介面第3條）：」（底下「現有：…」兩行照舊）
+- agent.md 第19條（本體 v0.1.5）〔切出 hook〕：「X agent hook <事件> add …」「<target>只收絕對路徑…」「不加-b…」「只通知的hook有順序…」「加-b…」「X agent hook <事件> rm」「X agent hook <事件> ls」「X agent hook ls…所以事件不能叫ls。」→（刪去）（去了 hook.md 第4～9條）。「before_開頭的事件名保留給內建…」那行照留，縮排從 12 格改成 8 格
+- agent.md 第19條（本體 v0.1.5）〔切出 hook〕：「被擋下時，hook的stdout當理由：擋工具時，」→「被擋下時，hook的stdout當理由（hook介面第11條）：擋工具時，」
+- agent.md 第20條（本體 v0.1.6）〔改寫舊版號〕：「事件id照v0.1.5的規則。v0.1.5列的八個事件名保留」→「事件id照hook介面第3條的規則。第19條列的八個事件名保留」（12-08 切出 hook 前是「照第19條的規則」）
 - agent.md 第21條（本體 v0.1.14 第1條）〔改寫舊版號〕：「加進v0.1.5的現有事件；v0.1.6的emit不能發它（同cancelled）」→「加進第19條的現有事件；第20條的emit不能發它（同cancelled）」
 - agent.md 第21條（本體 v0.1.14 第1條）〔改寫舊版號〕：「與每次被再起（v0.1.9：」→「與每次被再起（第26條：」
 - agent.md 第21條（本體 v0.1.14 第1條）〔改寫舊版號〕：「接著本體裡存的東西起來（v0.1.9）」→「接著本體裡存的東西起來（第26條）」
@@ -164,18 +169,15 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 - agent.md 第22條（本體 v0.1.14 第2條）〔改寫舊版號〕：「擋，照v0.1.5（stdout當理由」→「擋，照第19條（stdout當理由」
 - agent.md 第22條（本體 v0.1.14 第2條）〔改寫舊版號〕：「（照proc v0.1.4第2、5條進 X/log）」→「（照〔→proc：proc v0.1.4 第2、5條〕進 X/log）」
 - agent.md 第22條（本體 v0.1.14 第2條）〔改寫舊版號〕：「（呼叫格式第7條）」→「（基礎通用規範・呼叫第7條）」
-- agent.md 第22條（本體 v0.1.14 第2條）〔改寫舊版號〕：「別的before_事件（before_received、before_llm）照v0.1.5」→「別的before_事件（before_received、before_llm）照第19條」
+- agent.md 第22條（本體 v0.1.14 第2條）〔改寫舊版號〕：「別的before_事件（before_received、before_llm）照v0.1.5」→「別的before_事件（before_received、before_llm）照hook介面第9條」（12-08 切出 hook 前是「照第19條」）
+- agent.md 第22條（本體 v0.1.14 第2條）〔切出 hook〕：「同一個事件上好幾支-b：照ls的順序一支接一支，後一支拿到的 "args" 是前一支改過的；任何一支擋下就停，後面的不跑。」→「同一個事件上好幾支-b（照hook介面第10條一支接一支，任何一支擋下就停）：後一支拿到的 "args" 是前一支改過的。」
 - agent.md 第23條（本體 v0.1.14 第3條）〔改寫舊版號〕：「v0.1.5「能執行任意指令的工具」→「第19條「能執行任意指令的工具」
 - agent.md 第23條（本體 v0.1.14 第3條）〔改寫舊版號〕：「也在這裡（第2條）」→「也在這裡（第22條）」
 - agent.md 第24條（本體 v0.1.17 第6條）〔改寫舊版號〕：「（v0.1.14第2條寫過的照舊，這裡補齊）」→「（第22條寫過的照舊，這裡補齊）」
 - agent.md 第24條（本體 v0.1.17 第6條）〔改寫舊版號〕：「多帶 "orig_args"（v0.1.14）」→「多帶 "orig_args"（第22條）」
 - agent.md 第24條（本體 v0.1.17 第6條）〔搬去擴充／從主線切出〕：「模型叫的與外面叫的，事件長得一樣，不分是誰叫的。」→「（刪去）（拿掉的字去了 ext/tools-call 第6條）」
 - agent.md 第24條（本體 v0.1.17 第6條）〔搬去擴充／從主線切出〕：「模型叫的，id就是calls裡的id；外面叫的，id由agent自己編，外面叫的之間不重複。」→「模型叫的，id就是calls裡的id。（拿掉的字去了 ext/tools-call 第6條）」
-- agent.md 第25條（本體 v0.1.20 第2條）〔改寫舊版號〕：「照呼叫格式第4條當成」→「照基礎通用規範・呼叫第4條當成」
-- agent.md 第25條（本體 v0.1.20 第2條）〔改寫舊版號〕：「沒收尾）照v0.1.5算擋；跑完回非0照v0.1.5算擋。v0.1.5「hook自己當掉」→「沒收尾）照第19條算擋；跑完回非0照第19條算擋。第19條「hook自己當掉」
-- agent.md 第25條（本體 v0.1.20 第2條）〔改寫舊版號〕：「（照proc v0.1.4第2、5條進 X/log）」→「（照〔→proc：proc v0.1.4 第2、5條〕進 X/log）」
-- agent.md 第25條（本體 v0.1.20 第2條）〔改寫舊版號〕：「（v0.1.14第2條）」→「（第22條）」
-- agent.md 第25條（本體 v0.1.20 第2條）〔改寫舊版號〕：「本來就不看它回什麼（v0.1.5）」→「本來就不看它回什麼（第19條）」
+- agent.md 第25條（本體 v0.1.20 第2條）〔切出 hook〕：整條（「hook叫不起來：…放行，不算擋」到「也記同一行警告」）→「25.hook叫不起來：照hook介面第12條，放行，不算擋。／before_tool的-b叫不起來時，那支當成沒改參數（第22條）。」搬走的句子在 hook.md 第12條，原句、改寫舊版號那幾處（「呼叫格式第4條」「照v0.1.5算擋」「proc v0.1.4第2、5條」「（v0.1.14第2條）」「（v0.1.5）」）列在 map/hook.md；留下的半句原字是「before_tool的那支當成沒改參數」
 - agent.md 第26條（本體 v0.1.9）〔改寫舊版號〕：「被kernel再起（kernel v0.1.4的start、wake）時」→「被kernel再起（〔→kernel：kernel v0.1.4 第2、3條〕的start、wake）時」
 - agent.md 第26條（本體 v0.1.9）〔只留現在算數的〕：「（system、llm、tools、hook、goal，以及v0.1.11的cwd）」→「（system、llm、tools、hook，以及cwd（第28條））」
 - agent.md 第26條（本體 v0.1.9）〔改寫舊版號〕：「（照呼叫格式v0.0.10第9條，」→「（照基礎通用規範・呼叫第9條，」
@@ -324,4 +326,4 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 15. **ext/compact 第11、12條**是從 UA v0.1.23 第2、4條拆出來的句子，字照原字，前面加了「用量（agent・執行中的本體第39條）：」「內建事件 llm（agent・執行中的本體第41條）：」當頭；第39條 total 那句原本是「in與out各加起來多少；compact那幾次也算。」拿掉後半，分號改成句號。
 16. **別組要換的佔位**：別組寫 `〔→agent：本體 v0.1.X 第N條〕` 的，照上面對照表換。擴充 llm-self（別組寫的）用到的兩處：`本體 v0.1.16 第2條`＝agent・執行中的本體第36條（「hook、llm、人的殼沒有AOS_AGENT_SELF，不會自動帶」在這條第三行）；`本體 v0.1.4`＝第17條（「叫工具時，env多一個 AOS_AGENT_SELF」是這條的第三段）。
 17. **小節順序與名字**是 AI 定的：「被停時還在等的」（第43～50條）把 v0.1.12 第3條、v0.1.26、v0.1.27 收在一起；v0.1.12 第2條（chat 1與3並存）放在對話那節第6條。
-
+18. **12-08 切出 hook 之後條號沒變**：第 210 段使用者同意「條號直接重排不留空號」，可是切完第19、22、25條都還留著 agent 自己的句子（第25條只剩「before_tool的那支當成沒改參數」一句），沒有哪一條空掉，所以不必重排；agent-src、ext/goal、ext/compact、ext/tools-call 引的條號照舊對。哪些句子算 agent 自己的、哪些算共通的，拿不準的在 [map/hook.md](hook.md)「拿不準的」。

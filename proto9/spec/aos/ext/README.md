@@ -6,5 +6,5 @@
 |---|---|---|---|
 | [goal.md](goal.md) | goal | 0.1.0 | agent・執行中的本體 ≥ 0.2.0 |
 | [compact.md](compact.md) | compact | 0.1.0 | agent・執行中的本體 ≥ 0.2.0 |
-| [tools-call.md](tools-call.md) | tools-call | 0.1.0 | agent・執行中的本體 ≥ 0.2.0 |
+| [tools-call.md](tools-call.md) | tools-call | 0.1.0 | agent・執行中的本體 ≥ 0.2.0；在 agent・執行中的本體第5條加一個返回碼4，那條「其他非0」換成指3、4以外 |
 | [llm-self.md](llm-self.md) | llm-self | 0.1.0 | agent・執行中的本體 ≥ 0.2.0 |
