@@ -1650,3 +1650,33 @@ AI 這次自己取的：chat「讀一句…直到 stdin 結束」；system 的 `
 > 我給你五分鐘
 
 （AI 讀法：關機前收尾、push；mail 條文、停的時間差兩題的紀錄、用量與 compact 沒改完的網頁，留到隔天派 opus 做〔wf/HANDOFF.md 12-07 晚上 23:17 那條〕。）
+
+### 第 186 段
+
+（12-08 早上，公司 WSL；新的一天，main 還沒開口。他說：）
+
+> 早上好，現在是在公司WSL。請先看看昨晚我們做了些啥
+
+### 第 187 段
+
+（main 報昨晚做了什麼、還開著的；說打算先派一個 opus 收沒寫完的三項〔mail 條文、停的時間差兩題的紀錄、用量與 compact 的網頁〕、同時開始講 eca 5 題，問要不要照這個順序。他說：）
+
+> 就照這個順訊
+
+（AI 讀法：「順訊」是「順序」，照這個順序做。收尾的三項後來交成 9073031dc、e5eec06f2、27568b19b。）
+
+### 第 188 段
+
+（main 派 opus 收尾，講 eca 5 題〔`eca調查-1207/05-對過今晚的決定.md` 第四節〕：大題 1 eca 怎麼套進 agent 規範〔推甲：另一支本體、讀法寫在 eca 規範自己〕、大題 2 畫面關著時 say〔推甲：起一次不帶畫面的 CLI〕、大題 3 CLI 自己的 Bash 要不要經 before_tool〔推甲：要〕、細節 4 人在畫面上打的一輪算不算〔推甲：算〕、細節 5 eca 上的 X agent compact〔推甲：把 /compact 交給 CLI〕。他說：）
+
+> eca也是一個規範，他承繼於agent規範，並在此之上額外規定一些邊緣狀況下的處理方式，還有open/close等使用方法。重新想想
+
+（AI 讀法：eca 規範承繼 agent 規範：agent 規範在 eca 上照字面成立，eca 規範只在上面加邊緣狀況的處理與 open／close 這類用法，不替 agent 的條文換讀法。05 的大題 1「讀法寫在 eca 規範自己」那條路因此不成立。）
+
+### 第 189 段
+
+（main 重對 agent 條文後說：上一版把 eca 講成「agent 規範有四條做不到、要換讀法」是錯的；只要「eca 的 llm 就是一支 CLI 轉接，照 agent v0.1.3 的 llm 呼叫格式被叫，回一則只有 text、沒有 calls 的回覆，一輪等於問一次 llm」成立，pause、cancel、history／system 改了下次生效、before_llm／llm_failed／llm 事件／tokens、aos 工具經 tools call、compact〔v0.1.22 照字面，-k 照收〕、畫面關著時 say 一定要答，全都照字面成立；原大題 1、大題 2、細節 5 不問，細節 5 原本推的撤回；請他確認這個前提。剩 3 個要定：①你在畫面上自己打一輪〔推甲：算一輪〕②CLI 自己的工具（Bash、Write）不在 tools ls 裡〔推甲：eca 替 Bash 發 before_tool〕③CLI 自己動了它的對話（自動壓、人打 /clear、/compact）〔推甲：history 不跟著改〕。另說「唯一跟 agent 字面擰的」是 done 的工具次數想改成照 CLI 的通知數，「你要守字面的話，這條就不寫」。他說：）
+
+> 1.我自己在畫面上打的，目前是管不著的，以後再看看要不要新開一版規範看看能不能攔截到並處理，比如claude code有hook機制。2.不管，要擋用自己的hook。有需要的話另開規範，規定要提供相關實作。3.不管，同樣，有需要的話另開規範，說明這個要攔截到並提供aos agent hook。 簡單來說，就是我們這第一版eca規範，他就是純純把他當LLM接口再用，其他東西管不著
+
+（AI 讀法：前提照 main 說的成立〔他沒反對，接著答了剩下 3 個〕。第一版 eca 規範純粹把 CLI 當 llm 接口：①人在畫面上自己打的管不著〔不算一輪，status、history、事件都不反映〕；②CLI 自己的工具不經 agent，要擋用 CLI 自己的 hook；③CLI 自己動了它的對話，history 不跟著改；三樣以後有需要另開規範。05 擬稿裡替 Bash 發 before_tool、人打的一輪記進 history、done 的工具次數照 CLI 的通知數，都不寫。寫成 `eca agent規範v0.1.1`，agent 系列不開新版；定案與調度者的讀法見 `eca調查-1207/06-第188到189段定案.md`。）
