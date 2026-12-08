@@ -1,13 +1,13 @@
-# agent.py: the running agent of the agent-1207 prototype (spec-1208: agent.md 0.2.0 sections on talk, ctl, history, llm, tools, hooks, restart, cwd, parked rounds and retry, --from, being stopped -- not yet: usage, timer, mail; extensions goal and tools-call; on hook.md, llm.md, proc.md, kernel.md and the base spec's call rules; it was running body v0.1.0-v0.1.13) -- one process serving PROC/.sock (all argv), PROC/agent/.sock (argv after "agent") and, as a kernel for its subagents, PROC/kernel/ (kernlib); writing PROC/state (the proc's: running|stopping), PROC/agent/status (the agent's: idle|busy|paused|stopping), its own log PROC/log ("X log" prints it) and what it keeps across a restart, PROC/agent/save.json; exit codes go back in the reply's trailer (rule 6), 3 = taken, do not send again (ask, ctl pause -t); PROC = AOS_PROC_SELF from kernel exec; also loads an agent source folder (source v0.1.5: no cwd of its own) and runs in-process for a one-shot `S agent ask`.
-import collections, copy, json, os, re, signal, sys, threading, time
+# agent.py: the running agent of the agent-1207 prototype (spec-1208: agent.md 0.2.1 -- talk, ctl, history, llm, tools, hooks, restart, cwd, parked rounds and retry, --from, being stopped, usage (tokens, the event llm), timer (rules 51-55: the timer proc is ./timerproc) and mail (rules 56-60, mail 0.2.1: agentmail.py, X/agent/mail/.exec = ./mail-exec); extensions goal, tools-call and compact; on hook.md, llm.md, proc.md, kernel.md and the base spec's call rules; it was running body v0.1.0-v0.1.13) -- one process serving PROC/.sock (all argv), PROC/agent/.sock (argv after "agent") and, as a kernel for its subagents, PROC/kernel/ (kernlib); writing PROC/state (the proc's: running|stopping), PROC/agent/status (the agent's: idle|busy|paused|stopping), its own log PROC/log ("X log" prints it) and what it keeps across a restart, PROC/agent/save.json (the timer proc keeps its list in PROC/agent/timer/list.json); exit codes go back in the reply's trailer (rule 6), 3 = taken, do not send again (ask, ctl pause -t); PROC = AOS_PROC_SELF from kernel exec; also loads an agent source folder (source v0.1.5: no cwd of its own) and runs in-process for a one-shot `S agent ask`.
+import base64, collections, copy, json, os, re, signal, subprocess, sys, threading, time
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import aoslib as L
 import kernlib
+import agentmail
 
 HERE = os.path.dirname(os.path.realpath(__file__))
-# agent rule 19: the built-in events. "llm" (agent rule 41) belongs to the usage section, which this round does not do: the
-# name is kept (it cannot be emitted) but the agent never fires it yet.
+# agent rule 19: the built-in events (12 since spec-1208; "llm" is fired since round 12: agent rule 41).
 EVENTS = ['received', 'done', 'tool', 'llm_failed', 'status', 'cancelled', 'started', 'parked', 'llm',
           'before_received', 'before_tool', 'before_llm']
 BEFORE_EVENTS = [e for e in EVENTS if e.startswith('before_')]     # v0.1.5: before_ names are kept for these
@@ -26,6 +26,15 @@ TIMED_OUT = 124        # our exit code for an ask that timed out and was withdra
 TAKEN = 3              # agent rule 5: taken (the sentence or the request), not done yet; do not send it again
 TOOL_FAILED = 4        # tools-call rule 2: the tool ran but failed (it may have done part of it)
 LLM_PARKED = 3         # llm rule 5: taken, no answer yet -> the round is parked (agent rule 30)
+TIMERPROC = os.path.join(HERE, 'timerproc')       # agent rule 51, timer rule 1: the timer proc
+MAIL_EXEC = os.path.join(HERE, 'mail-exec')       # agent rule 57: X/agent/mail/.exec is a symlink to this
+TIMER_WAIT = 15        # ours: a timer command waits at most 15 s for the timer proc to be up (agent rule 53)
+TIMER_TRIES = 3        # agent rule 54: three failed starts in a row and it is not started again
+TIMER_FAILED_START = 5     # ours: a timer proc that ends before it says it is up, or within 5 s, did not come up
+COMPACT_KEEP = 6       # compact rule 2: the last K entries stay (6 by default)
+COMPACT_ASK = ('Write a summary of the conversation above. It will replace those entries in the history, so keep what is '
+               'needed to go on: facts, decisions, names, file paths, numbers, and what is still to be done. Reply with the '
+               'summary only.')      # compact rule 3: the English asking for it (the caller's instructions follow it)
 
 
 def log(msg):
@@ -315,7 +324,15 @@ def read_file(path):
 
 # ---------- the running agent ----------
 
-class Agent:
+def usage_of(reply):
+    """agent rule 38: the reply's "usage" when it is an object whose in and out are whole numbers 0 or more (other keys
+    such as "cached" are kept as they are, not looked at); else None (taken as not given: not an error, not guessed)."""
+    u = reply.get('usage') if isinstance(reply, dict) else None
+    ok = lambda v: isinstance(v, int) and not isinstance(v, bool) and v >= 0
+    return u if isinstance(u, dict) and ok(u.get('in')) and ok(u.get('out')) else None
+
+
+class Agent(agentmail.MailMixin):
     def __init__(self, proc=None, src=''):
         # v0.1.4 gives AOS_AGENT_SELF to tools only; one inherited from whoever started us (e.g. this is a one-shot
         # `S agent ask` run inside another agent's tool) must not reach our hooks, llm or tools. One agent per process.
@@ -355,6 +372,14 @@ class Agent:
         self.hook_quit = False
         self.hook_worker = None
         self.save_lock = threading.Lock()
+        self.usage = {'last': None, 'calls': 0, 'known': 0, 'in': 0, 'out': 0}     # agent rule 39 (kept: rule 26)
+        self.mail = self.mail_new()      # agent rule 58: the mailbox (kept)
+        self.compacting = False   # compact rule 1: one at a time; status line 2 says "compacting"
+        self.compact_ev = None    # set on ctl stop: the compact running gives up (compact rule 6)
+        self.timer = None         # agent rules 51-55: the TimerLink of a running agent
+        self.srvs = []            # PROC/.sock and PROC/agent/.sock (taken away the moment it starts to stop: rule 60)
+        self.up = threading.Event()   # set after started (and the new_mail of what came while it was stopped): agent
+                                      # rule 58 -- a mail command before that waits, so it does not take the spool first
         self.update_state()
 
     def apply_source(self, d):
@@ -367,7 +392,7 @@ class Agent:
         self.update_state()
 
     # ----- kept across a restart (kernel start / wake, agent rules 26, 34): PROC/agent/save.json -----
-    SAVED = ('n', 'llm', 'system', 'history', 'tools', 'descs', 'hooks', 'goal', 'cwd_set')
+    SAVED = ('n', 'llm', 'system', 'history', 'tools', 'descs', 'hooks', 'goal', 'cwd_set', 'usage', 'mail')
 
     def group_out(self, g, where):
         """A stopped round for save.json: its history entries by their place in the history (they are the same objects)."""
@@ -439,6 +464,8 @@ class Agent:
             else:
                 s = 'idle'
             lines = [s]
+            if self.compacting:      # compact rule 1: line 1 is paused (it is ctl pause), then this line
+                lines.append('compacting')
             if self.stalled:
                 lines.append(f'waiting: {" ".join(self.stalled["ids"])} (their round stopped: {self.stalled["reason"]}; '
                              'they go to the model with the next message, or agent ctl retry; agent ctl cancel drops them)')
@@ -868,8 +895,10 @@ class Agent:
                     rnd.append({'id': i, 'text': e.get('text', ''), **({'from': e['from']} if e.get('from') else {})})
                 req = {'system': self.system, 'history': copy.deepcopy(self.history), 'tools': tools, 'round': rnd}
             ns = {}
+            t0 = time.time()
             rc, out = L.call_capture(llm[0], llm[1:], json.dumps(req, ensure_ascii=False).encode(), timeout=LLM_TIMEOUT,
                                      cancel=r['cancel'], procs=self.children, cwd=self.cwd, nostart=ns)
+            sec = round(time.time() - t0, 3)
             if r['cancel'].is_set() or self.stopping:
                 return self.finish(r, 1, self.halted())
             if rc == LLM_PARKED and 'why' not in ns and not self.oneshot:
@@ -889,9 +918,12 @@ class Agent:
             if reply is None:
                 reason = ns.get('why') or out.strip() or f'exit {rc}'
                 # agent rule 16: "exit" = the llm's exit code (0 when its reply was not readable; 125 no trailer);
-                # null when it could not be called at all (no path, not executable, nobody on its socket)
-                self.fire('llm_failed', {'exit': None if 'why' in ns else rc, 'reason': reason})
+                # null when it could not be called at all (no path, not executable, nobody on its socket); rule 41: "sec"
+                # too, but not with a null exit (it never went out)
+                self.fire('llm_failed', {'exit': None, 'reason': reason} if 'why' in ns else
+                          {'exit': rc, 'reason': reason, 'sec': sec})
                 return self.finish(r, 1, f'llm failed: {reason}', stall=True)
+            self.llm_done(reply, sec)
             calls = reply.get('calls') or []
             entry = {'role': 'assistant', 'text': reply.get('text', '')}
             if calls:
@@ -912,6 +944,36 @@ class Agent:
                 with self.cv:
                     self.add(r, {'role': 'tool', 'id': c.get('id', '') if isinstance(c, dict) else '',
                                          'name': name, 'ok': ok, 'text': text})
+
+    def llm_done(self, reply, sec, compact=False):
+        """A model call that went through (exit 0, a readable reply): agent rules 38, 39 -- last (not for compact's call:
+        compact rule 11) and total; rule 41 -- the event llm {"agent", "sec"} (+ "usage" as it is when it has one;
+        + "compact": true for compact's call, compact rule 12)."""
+        u = usage_of(reply)
+        with self.cv:
+            us = self.usage
+            us['calls'] += 1
+            if u is not None:
+                us['known'] += 1
+                us['in'] += u['in']
+                us['out'] += u['out']
+            if not compact:
+                us['last'] = copy.deepcopy(u)
+        self.fire('llm', {'sec': sec, **({'usage': u} if u is not None else {}), **({'compact': True} if compact else {})})
+
+    def tokens(self, as_json):
+        """agent rule 40: X agent tokens."""
+        with self.cv:
+            us = copy.deepcopy(self.usage)
+        last, k = us['last'], us['known']
+        if as_json:
+            return json.dumps({'last': last, 'total': {'calls': us['calls'], 'known': k, 'in': us['in'], 'out': us['out']}},
+                              ensure_ascii=False) + '\n'
+        s = 'last\t' + (f'{last["in"]}\t{last["out"]}' if last else '-\t-') + '\n'
+        s += f'total\t{us["calls"]}\t' + (f'{us["in"]}\t{us["out"]}' if k else '-\t-') + '\n'
+        if us['calls'] > k:
+            s += f'({us["calls"] - k} calls without usage)\n'
+        return s
 
     def tool_env(self):
         env = dict(os.environ)
@@ -938,13 +1000,15 @@ class Agent:
         blocked, args2, orig = self.gate_tool(name, cid, args)
         if blocked is not None:
             return f'blocked: {blocked[1]}', False
+        t0 = time.time()
         rc, out = L.call_capture(path, [], json.dumps(args2, ensure_ascii=False).encode(), timeout=TOOL_TIMEOUT,
                                  cancel=r['cancel'], env=self.tool_env(), procs=self.children, cwd=self.cwd)
+        sec = round(time.time() - t0, 3)
         r['tools_used'] += 1
         ok = rc == 0
         text = out.rstrip('\n') if ok else f'error (exit {rc}): {out.rstrip()}'
         self.fire('tool', {'name': name, 'args': args2, **({'orig_args': orig} if orig is not None else {}), 'id': cid,
-                           'ok': ok, 'exit': rc, 'result': text})
+                           'ok': ok, 'exit': rc, 'result': text, 'sec': sec})     # agent rule 41: "sec"
         return text, ok
 
     def tools_call(self, name, data, conn=None):
@@ -984,9 +1048,11 @@ class Agent:
             if conn is not None:      # tools-call rule 4: the caller closed the whole connection -> stop the tool
                 threading.Thread(target=watch_hangup, args=(conn, ev, why), daemon=True).start()
             ns = {}
+            t0 = time.time()
             rc, out = L.call_capture(path, [], json.dumps(args2, ensure_ascii=False).encode(), timeout=TOOL_TIMEOUT,
                                      cancel=ev, env=self.tool_env(), procs=self.children, cwd=self.cwd, nostart=ns,
                                      partial=True)
+            sec = round(time.time() - t0, 3)
         finally:
             with self.cv:
                 self.ext.pop(cid, None)
@@ -996,7 +1062,7 @@ class Agent:
         ok = rc == 0
         text = out.rstrip('\n') if ok else f'error (exit {rc}): {out.rstrip()}'
         self.fire('tool', {'name': name, 'args': args2, **({'orig_args': orig} if orig is not None else {}), 'id': cid,
-                           'ok': ok, 'exit': rc, 'result': text})
+                           'ok': ok, 'exit': rc, 'result': text, 'sec': sec})
         if ok:
             return 0, out, True
         if rc in (124, 130):      # the agent ended it: what it printed, then a line saying so
@@ -1063,7 +1129,14 @@ class Agent:
                 self.round['cancel'].set()
             for ev in self.ext.values():      # tools-call rule 3: the calls from outside still running are ended (exit 4)
                 ev.set()
+            if self.compact_ev is not None:     # compact rule 6: a compact half done gives up, the history stays
+                self.compact_ev.set()
             self.cv.notify_all()
+        # agent rule 60: X/.sock and X/agent/.sock go the moment it starts to stop (the calls in hand are still answered);
+        # a put after this finds X/agent/mail/.exec (mail rule 4)
+        L.stop_listening(self.srvs)
+        if self.timer is not None:      # agent rule 53: the timer first (no more times; the calls it runs are ended)
+            self.timer.stop()
         self.update_state()
 
     def stopped_groups(self):
@@ -1174,6 +1247,104 @@ class Agent:
                 self.cv.wait(0.2 if end is None else max(min(0.2, end - time.time()), 0.01))
         return 0, ''
 
+    # ----- compact (extension compact 0.1.0) -----
+    def compact(self, keep, note):
+        """X agent compact [-k K] [instructions]: ctl pause (unless paused already), ask its own llm once for a summary of
+        the entries before the last K (and before the first sentence not answered yet), history summarize them into one,
+        ctl resume (unless it was paused already); waits until done. -> (exit code, text)."""
+        with self.cv:
+            if self.compacting:
+                return 1, 'compact: one is running already (one at a time); call it again when that one is done'
+            if self.stopping:
+                return 1, 'agent stopped'
+            self.compacting = True
+            self.compact_ev = threading.Event()
+            was_paused = self.paused
+        self.update_state()
+        try:
+            if not was_paused:      # compact rule 1: pause first (it stops between two steps)
+                rc, msg = self.ctl('pause')
+                if rc:
+                    return 1, ('agent stopped' if self.stopping else
+                               f'compact: the agent did not stop between two steps ({msg}); nothing changed')
+            rc, text = self.compact1(keep, note)
+            if rc and text != 'agent stopped':
+                self.emit('compact_failed', json.dumps({'agent': self.proc, 'reason': text}, ensure_ascii=False).encode())
+                text = 'compact failed: ' + text + ' (the history is as it was)'
+            return rc, text
+        finally:
+            with self.cv:
+                self.compacting = False
+                self.compact_ev = None
+                if not was_paused and not self.stopping:     # compact rule 5: go on (one paused before stays paused)
+                    self.paused = False
+                self.cv.notify_all()
+            self.update_state()
+            self.save()
+
+    def compact1(self, keep, note):
+        with self.cv:
+            h = self.history
+            open_ = {id(e) for g in self.stopped_groups() + ([self.round] if self.round else []) for e in g['entries'].values()}
+            end = max(len(h) - keep, 0)
+            first = next((i for i, e in enumerate(h) if id(e) in open_), None)
+            if first is not None:      # compact rule 2: what is not answered yet stays, and all after it
+                end = min(end, first)
+            while 0 < end < len(h) and h[end].get('role') == 'tool':     # not between a call and its results
+                end -= 1
+            if end < 2:
+                return 0, 'nothing to compact'      # compact rule 2: no event; it goes on (rule 5)
+            snap = list(h[:end])
+            seg = copy.deepcopy(snap)
+            system, llm = self.system, list(self.llm)
+            ev = self.compact_ev
+        if not llm:
+            self.fire('llm_failed', {'exit': None, 'reason': 'no llm set', 'compact': True})
+            return 1, 'no llm set'
+        ask = COMPACT_ASK + ('\n' + note.strip() if note and note.strip() else '')
+        req = {'system': system, 'history': seg + [{'role': 'user', 'text': ask}], 'tools': []}    # no "round" (rule 3)
+        blocked = self.gate('before_llm', {'history_len': len(req['history']), 'compact': True})
+        if blocked is not None:
+            return 1, f'a before_llm hook "{blocked[0]}" blocked the call for the summary: {blocked[1]}'
+        ns = {}
+        t0 = time.time()
+        rc, out = L.call_capture(llm[0], llm[1:], json.dumps(req, ensure_ascii=False).encode(), timeout=LLM_TIMEOUT,
+                                 cancel=ev, procs=self.children, cwd=self.cwd, nostart=ns)
+        sec = round(time.time() - t0, 3)
+        if self.stopping:      # compact rule 6: a ctl stop half way: given up, the history stays
+            return 1, 'agent stopped'
+        if rc == LLM_PARKED and 'why' not in ns:      # rule 6: not parked, no parked event (it is not a round)
+            return 1, f'the llm exited 3 (taken, no answer yet), so there is no summary: {L.one_line(out, 300)}'
+        reply_ = None
+        if rc == 0:
+            try:
+                reply_ = json.loads(out)
+            except ValueError:
+                pass
+            if not isinstance(reply_, dict) or not isinstance(reply_.get('text', ''), str) \
+                    or not isinstance(reply_.get('calls') or [], list):
+                reply_, out = None, f'llm reply is not {{"text", "calls"}} JSON: {out.strip()[:200]}'
+        if reply_ is None:
+            reason = ns.get('why') or out.strip() or f'exit {rc}'
+            self.fire('llm_failed', {'exit': None, 'reason': reason, 'compact': True} if 'why' in ns else
+                      {'exit': rc, 'reason': reason, 'sec': sec, 'compact': True})
+            return 1, f'llm failed: {L.one_line(reason, 300)}'
+        self.llm_done(reply_, sec, compact=True)
+        if reply_.get('calls'):
+            return 1, 'the reply for the summary has calls (it is asked with no tools)'
+        summary = reply_.get('text', '').strip()
+        if not summary:
+            return 1, 'the summary is empty'
+        with self.cv:      # compact rule 4: compare, then change (same objects and the same content as when asked)
+            h = self.history
+            if len(h) < end or any(a is not b for a, b in zip(h[:end], snap)) or h[:end] != seg:
+                return 1, 'the history changed while the summary was being written (history rm, set, a cancel ...)'
+            h[:end] = [{'role': 'user', 'text': f'(summary of {end} earlier entries, compacted {L.now_ts()})\n{summary}'}]
+            kept = len(h) - 1
+            self.usage['last'] = None      # compact rule 11: not known again until the next model call
+        self.emit('compacted', json.dumps({'agent': self.proc, 'replaced': end, 'kept': kept}, ensure_ascii=False).encode())
+        return 0, f'compacted {end} entries into 1, kept {kept}'
+
     # ----- goal (v0.1.7) -----
     def goal_text(self):
         g = self.goal
@@ -1283,6 +1454,8 @@ class Agent:
                     return reply(out, 1, f'cwd set: {c} is not a folder')
                 with self.cv:
                     self.cwd = self.cwd_set = c
+                if self.timer is not None:      # timer rule 4: a target it runs itself runs in the agent's cwd now
+                    self.timer.set_cwd(c)
                 return 0
             raise L.UsageError('usage: cwd | cwd set <absolute folder>')
         if head == 'kernel' and self.kernel is not None:     # agent v0.1.10: X kernel exec ... (three cuts, as a kernel)
@@ -1305,7 +1478,8 @@ class Agent:
 
     def h_agent(self, argv, stdin, out):
         if not argv:
-            raise L.UsageError('usage: agent say|ask|listen|chat|ctl|status|history|system|llm|tools|hook|emit|goal ...')
+            raise L.UsageError('usage: agent say|ask|listen|chat|ctl|status|history|system|llm|tools|hook|emit|goal|tokens|'
+                               'compact|timer|mail ...')
         sub, rest = argv[0], argv[1:]
         if sub in ('say', 'ask'):
             p = L.AP(f'agent {sub}')
@@ -1399,6 +1573,29 @@ class Agent:
             return self.h_hook(rest, out)
         if sub == 'goal':
             return self.h_goal(rest, stdin, out)
+        if sub == 'tokens':      # agent rule 40
+            p = L.AP('agent tokens')
+            p.add_argument('-j', '--json', action='store_true')
+            a = p.parse_args(rest)
+            out.write(self.tokens(a.json))
+            return 0
+        if sub == 'compact':     # extension compact
+            p = L.AP('agent compact')
+            p.add_argument('-k', '--keep', type=int, default=COMPACT_KEEP)
+            p.add_argument('note', nargs='*')
+            a = p.parse_args(rest)
+            if a.keep < 0:
+                raise L.UsageError('agent compact: -k must be 0 or more')
+            return reply(out, *self.compact(a.keep, read_text(a.note, stdin)))
+        if sub == 'timer':       # agent rule 51: handed to the timer proc, its trailer is ours
+            if self.timer is None:
+                return reply(out, 1, 'agent timer: this agent has no timer proc (a one-shot agent has none)')
+            data = stdin.read() if stdin is not None and rest[:1] == ['add'] else b''     # only add keeps a stdin (timer rule 2)
+            rc, text = self.timer.call(rest, data)
+            out.write(text)
+            return rc
+        if sub == 'mail':        # agent rule 56
+            return self.h_mail(rest, stdin, out)
         if sub == 'emit':
             if len(rest) != 1:
                 raise L.UsageError('usage: agent emit <event>   (the content on stdin)')
@@ -1667,6 +1864,154 @@ class Agent:
         self.kill_children()
 
 
+class TimerLink:
+    """agent rules 51-55, timer rule 1: the agent's side of its timer proc (./timerproc X), a child of the agent (its own
+    session; not in any kernel), talked to on its stdin and stdout (JSON lines). Started after started (rule 53); a
+    "X agent timer ..." that comes before it is up waits for it (at most TIMER_WAIT s). When it ends it is started again;
+    TIMER_TRIES failed starts in a row (ended before it said it is up, or within TIMER_FAILED_START s) and it is not
+    (rule 54: a warning in status, "X agent timer ..." fails). Its stderr is the agent's (X/log, timer rule 7). When the
+    agent stops, its stdin is closed (rule 53); when the agent is gone (kill -9), its stdin ends all the same (rule 55)."""
+
+    def __init__(self, a):
+        self.a = a
+        self.cv = threading.Condition()
+        self.wlock = threading.Lock()
+        self.p = None
+        self.gen = 0             # one more each time it is started (a reply waited for from an older one never comes)
+        self.ready = self.gave_up = self.quit = False
+        self.replies, self.k = {}, 0
+        self.thread = None
+
+    def start(self):
+        self.thread = threading.Thread(target=self.supervise, daemon=True)
+        self.thread.start()
+
+    def send(self, d):
+        with self.wlock:
+            p = self.p
+            if p is None:
+                return False
+            try:
+                p.stdin.write((json.dumps(d, ensure_ascii=False) + '\n').encode())
+                p.stdin.flush()
+                return True
+            except (OSError, ValueError):
+                return False
+
+    def supervise(self):
+        fails = 0
+        while True:
+            t0 = time.time()
+            try:
+                p = subprocess.Popen([sys.executable, TIMERPROC, self.a.proc], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                     start_new_session=True, cwd=self.a.proc)
+            except OSError as e:
+                p = None
+                log(f'the timer proc could not be run: {e}')
+            if p is not None:
+                with self.cv:
+                    if self.quit:
+                        p.stdin.close()
+                    self.p, self.ready = p, False
+                    self.gen += 1
+                self.send({'op': 'cwd', 'cwd': self.a.cwd})
+                for line in p.stdout:
+                    try:
+                        m = json.loads(line)
+                    except ValueError:
+                        continue
+                    if m.get('ready'):
+                        with self.cv:
+                            self.ready = True
+                            self.cv.notify_all()
+                    elif 'emit' in m:       # timer rule 6: timer_failed goes out through emit
+                        self.a.emit(str(m['emit']), json.dumps(m.get('data'), ensure_ascii=False).encode())
+                    elif 'id' in m:
+                        with self.cv:
+                            self.replies[m['id']] = m
+                            self.cv.notify_all()
+                rc = p.wait()
+            with self.cv:
+                was_ready = self.ready
+                self.p, self.ready = None, False
+                self.cv.notify_all()
+                if self.quit:
+                    return
+            if p is not None and was_ready and time.time() - t0 >= TIMER_FAILED_START:
+                fails = 0
+                log(f'the timer proc ended (exit {rc}); starting it again')
+                continue
+            fails += 1
+            if fails >= TIMER_TRIES:      # agent rule 54
+                with self.cv:
+                    self.gave_up = True
+                    self.cv.notify_all()
+                log(f'the timer proc did not come up {fails} times in a row; not starting it again')
+                self.a.warn(f'timer: the timer proc did not come up {fails} times in a row (see {self.a.proc}/log); '
+                            '"agent timer ..." fails and no timer is called until the agent is started again')
+                return
+            log(f'the timer proc did not come up (exit {None if p is None else rc}); starting it again')
+            time.sleep(0.2)
+
+    def set_cwd(self, c):
+        self.send({'op': 'cwd', 'cwd': c})
+
+    def call(self, argv, stdin):
+        """Hand "agent timer <argv>" (and its stdin) to the timer proc; its reply and exit code are ours (timer rule 1,
+        base spec call rule 6). -> (exit code, text)."""
+        end = time.time() + TIMER_WAIT
+        with self.cv:
+            while not (self.ready or self.gave_up or self.quit) and time.time() < end:
+                self.cv.wait(max(end - time.time(), 0.01))
+            if self.quit or self.a.stopping:
+                return 1, L.err_text('agent timer: the agent is stopping')
+            if self.gave_up:
+                return 1, L.err_text(f'agent timer: the timer proc did not come up {TIMER_TRIES} times in a row, so it is '
+                                     f'not run any more (see "{self.a.root()} log"); start the agent again to try again')
+            if not self.ready:
+                return 1, L.err_text(f'agent timer: the timer proc is not up (waited {TIMER_WAIT} s)')
+            self.k += 1
+            k, gen = self.k, self.gen
+        if not self.send({'id': k, 'argv': list(argv), 'stdin': base64.b64encode(stdin or b'').decode()}):
+            return 1, L.err_text('agent timer: could not hand the call to the timer proc (it ended)')
+        with self.cv:
+            while k not in self.replies and self.gen == gen and self.p is not None:
+                self.cv.wait(1)
+            m = self.replies.pop(k, None)
+        if m is None:
+            return 1, L.err_text('agent timer: the timer proc ended before it answered (the change may or may not have '
+                                 'been made: look with "agent timer ls")')
+        return int(m.get('rc', 1)), str(m.get('out', ''))
+
+    def stop(self):
+        with self.cv:
+            self.quit = True
+            self.cv.notify_all()
+        with self.wlock:
+            if self.p is not None:
+                try:
+                    self.p.stdin.close()
+                except OSError:
+                    pass
+
+    def join(self, t):
+        if self.thread is not None:
+            self.thread.join(t)
+
+
+def place_mail_exec(proc):
+    """agent rule 57: X/agent/mail/.exec, so a letter can still be put while it is stopped or asleep (mail rule 4); put
+    on the first start and left there (a symlink to ./mail-exec)."""
+    d = os.path.join(proc, 'agent', 'mail')
+    os.makedirs(d, exist_ok=True)
+    e = os.path.join(d, '.exec')
+    if os.path.islink(e) and os.readlink(e) == MAIL_EXEC:
+        return
+    if os.path.lexists(e):
+        os.unlink(e)
+    os.symlink(MAIL_EXEC, e)
+
+
 def run(S, proc):
     """`S/.exec` with no argv and AOS_PROC_SELF=PROC (kernel v0.1.0): become a running agent with S's defaults (and what
     it had when it last stopped, PROC/agent/save.json: kernel start / wake, agent v0.1.9), serving PROC/.sock (all argv),
@@ -1695,6 +2040,8 @@ def run(S, proc):
         log(f'restored from {ad}/save.json ({len(a.history)} history lines)')
     a.update_state()
     a.kernel = kernlib.Kernel(proc)
+    place_mail_exec(proc)
+    a.timer = TimerLink(a)       # started after started (agent rule 53); a timer call before that waits for it
     sp, asp = os.path.join(proc, '.sock'), os.path.join(ad, '.sock')
 
     def agent_sock(argv, stdin, out):
@@ -1703,19 +2050,30 @@ def run(S, proc):
         finally:
             a.save()
     srvs = [L.serve(sp, a.handle, 'agent'), L.serve(asp, agent_sock, 'agent')]
+    a.srvs = srvs
     a.kernel.serve()
     signal.signal(signal.SIGTERM, lambda *_: a.stop())
     signal.signal(signal.SIGINT, lambda *_: a.stop())
     log(f'up: {proc} (src {S}, cwd {a.cwd})')
     a.kernel.log(f'up: {proc} (the kernel of agent {proc})')
     a.kernel.wake_all()
+    # agent rule 58: it can take calls; the letters the .exec put while it was stopped are taken in (numbered) now ...
+    rows = a.mail_take_spool()
     # agent rule 21: started -- it can take calls now and the procs it started are awake; before it starts any work.
     # init: true = from the source (first start, or nothing readable kept), false = going on from what it kept.
     a.fire('started', {'init': not restored})
+    a.mail_event(rows)       # ... and told in one new_mail after started (mail rule 9)
+    if rows:
+        a.save()
+    a.up.set()
+    if not a.stopping:
+        a.timer.start()      # agent rule 53: the timer after started
     t = threading.Thread(target=a.loop, daemon=True)
     t.start()
     while t.is_alive():
         t.join(0.2)
+    a.timer.stop()           # agent rule 53: the timer first (stop() did it already), then the procs it started
+    a.timer.join(5)
     # the calls in flight end (listen: "agent stopped"; a chat sees the end of its stdin) and get their trailers out;
     # the subagents go to sleep with it (they wake when it starts again)
     L.stop_serving_all(srvs, 2)       # also takes our own .sock entries away (call rule 3)

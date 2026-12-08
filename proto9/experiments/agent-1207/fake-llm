@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# fake-llm: a deterministic stand-in model (spec-1208 llm.md: stdin {"system","history","tools"} and the agent's extra "round", stdout {"text","calls"}, exit 3 = taken, no answer yet). When none of the round's sentences is among the user lines since the last assistant and no tool result is there (a parked round run again by ctl retry), it looks at the round's sentences instead; park / parkuntil look at the round's sentences only. "park" exits 3; "parkuntil PATH" exits 3 while PATH is not there; "extrakeys" adds keys to its reply; "show round|from". Looks at the user lines since the last assistant: "use NAME {json}" -> a call; "slow S" sleeps; "llmfail" exits 1; "badjson" prints junk; "show system|tools|descs|history|args|self"; otherwise "echo: <lines joined by | >". After tool results it answers "tool results: ...". Its own argv (e.g. --model x) is shown with "show args". --fail always fails.
+# fake-llm: a deterministic stand-in model (spec-1208 llm.md: stdin {"system","history","tools"} and the agent's extra "round", stdout {"text","calls"}, exit 3 = taken, no answer yet). When none of the round's sentences is among the user lines since the last assistant and no tool result is there (a parked round run again by ctl retry), it looks at the round's sentences instead; park / parkuntil look at the round's sentences only. "park" exits 3; "parkuntil PATH" exits 3 while PATH is not there; "extrakeys" adds keys to its reply; "show round|from". Looks at the user lines since the last assistant: "use NAME {json}" -> a call; "slow S" sleeps; "llmfail" exits 1; "badjson" prints junk; "show system|tools|descs|history|args|self"; otherwise "echo: <lines joined by | >". After tool results it answers "tool results: ...". Its own argv (e.g. --model x) is shown with "show args". --fail always fails. Usage (llm rule 7, agent rule 38): every reply carries "usage": {"in": <the history's JSON length / 4>, "out": <the text's length / 4, at least 1>}; "usage A B" in the user lines makes it {"in": A, "out": B}; "nousage" leaves it out; "badusage" sends one that is not readable. A request whose last user line starts with compact's "Write a summary of the conversation above" (extension compact rule 3) is answered with "summary of N entries: role:text / ..."; in that line "sumfail" exits 1, "sumpark" exits 3, "sumcalls" answers with a call, "sumempty" with an empty text, "sumslow S" sleeps S s first.
 import json, os, re, sys, time
 
 args = sys.argv[1:]
@@ -8,6 +8,37 @@ if '--fail' in args:
     print('fake-llm: told to fail (--fail)')
     sys.exit(1)
 hist = req.get('history') or []
+
+
+def usage_for(text, joined):
+    m = re.search(r'\busage (\d+) (\d+)', joined)
+    if 'nousage' in joined:
+        return {}
+    if 'badusage' in joined:
+        return {'usage': {'in': -1, 'out': 'many'}}
+    if m:
+        return {'usage': {'in': int(m.group(1)), 'out': int(m.group(2))}}
+    return {'usage': {'in': len(json.dumps(hist)) // 4, 'out': max(1, len(text) // 4)}}
+
+
+last = hist[-1].get('text', '') if hist and hist[-1].get('role') == 'user' else ''
+if last.startswith('Write a summary of the conversation above'):      # extension compact rule 3
+    m = re.search(r'\bsumslow (\d+(?:\.\d+)?)', last)
+    if m:
+        time.sleep(float(m.group(1)))
+    if 'sumfail' in last:
+        print('fake-llm: asked to fail the summary (sumfail)')
+        sys.exit(1)
+    if 'sumpark' in last:
+        print('fake-llm: taken, no summary yet (sumpark)')
+        sys.exit(3)
+    if 'sumcalls' in last:
+        print(json.dumps({'text': '', 'calls': [{'id': 'cs-1', 'name': 'echo', 'args': {'text': 'x'}}]}))
+        sys.exit(0)
+    text = '' if 'sumempty' in last else ('summary of %d entries: ' % (len(hist) - 1)) + ' / '.join(
+        f'{e.get("role")}:{e.get("text", "")}' for e in hist[:-1])[:400]
+    print(json.dumps({'text': text, **usage_for(text, '')}, ensure_ascii=False))
+    sys.exit(0)
 tail = []
 for e in reversed(hist):
     if e.get('role') == 'assistant':
@@ -16,7 +47,8 @@ for e in reversed(hist):
 tail.reverse()
 if tail and tail[-1].get('role') == 'tool':
     res = [f'{e.get("text", "")}' for e in tail if e.get('role') == 'tool']
-    print(json.dumps({'text': 'tool results: ' + ' ; '.join(res)}))
+    text = 'tool results: ' + ' ; '.join(res)
+    print(json.dumps({'text': text, **usage_for(text, ' '.join(e.get('text', '') for e in hist if e.get('role') == 'user')[-200:])}))
     sys.exit(0)
 users = [e.get('text', '') for e in tail if e.get('role') == 'user']
 rtexts = [x.get('text', '') for x in req.get('round') or [] if isinstance(x, dict)]
@@ -49,7 +81,7 @@ for m in re.finditer(r'\buse (\S+) ', joined):
         continue
     calls.append({'id': f'c{len(hist)}-{len(calls) + 1}', 'name': m.group(1), 'args': a})
 if calls:
-    print(json.dumps({'text': '', 'calls': calls}))
+    print(json.dumps({'text': '', 'calls': calls, **usage_for('', joined)}))
     sys.exit(0)
 if 'show system' in joined:
     text = 'system=' + req.get('system', '')
@@ -69,7 +101,7 @@ elif 'show args' in joined:
     text = 'args=' + ' '.join(args)
 else:
     text = 'echo: ' + joined
-out = {'text': text}
+out = {'text': text, **usage_for(text, joined)}
 if 'extrakeys' in joined:        # llm rule 7, agent rule 15: keys the agent does not know are left alone
-    out.update(usage={'in': 1, 'out': 2}, mood='fine', calls=[])
+    out.update(usage={'in': 1, 'out': 2, 'cached': 1}, mood='fine', calls=[])
 print(json.dumps(out, ensure_ascii=False))

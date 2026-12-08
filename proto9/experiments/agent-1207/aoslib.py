@@ -687,6 +687,21 @@ def serve(path, handler, name=''):
     return srv
 
 
+def stop_listening(srvs):
+    """Take no new connections and take the socket files away now (agent rule 60: the moment it starts to stop); the
+    calls in flight go on (stop_serving_all later ends them and waits)."""
+    for srv in srvs:
+        try:
+            srv.sock.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+        srv.sock.close()
+        try:
+            os.unlink(srv.path)
+        except OSError:
+            pass
+
+
 def stop_serving(srv, path=None, wait=0):
     stop_serving_all([srv], wait)
 

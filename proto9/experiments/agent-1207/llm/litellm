@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# litellm: a real llm for the agent (agent spec v0.1.3 llm call: stdin {"system","history","tools"}, stdout {"text","calls"}, exit 0 = answered) that turns the call into an OpenAI chat completions request to the local LiteLLM proxy (default http://localhost:4000/v1/chat/completions, model chatgpt-gpt-6-sol); only gpt / chatgpt models; no key is read, sent or printed.
+# litellm: a real llm for the agent (agent spec v0.1.3 llm call: stdin {"system","history","tools"}, stdout {"text","calls"}, exit 0 = answered; since round 12 the reply also carries "usage": {"in", "out"} from OpenAI's prompt_tokens and completion_tokens, plus "cached" when the proxy says how many prompt tokens came from its cache: llm rule 7, agent rule 38) that turns the call into an OpenAI chat completions request to the local LiteLLM proxy (default http://localhost:4000/v1/chat/completions, model chatgpt-gpt-6-sol); only gpt / chatgpt models; no key is read, sent or printed.
 import argparse, json, re, sys, urllib.error, urllib.request
 
 DEFAULT_URL = 'http://localhost:4000/v1/chat/completions'
@@ -109,7 +109,8 @@ def main():
     except (urllib.error.URLError, OSError) as e:
         fail(f'cannot reach {a.url}: {getattr(e, "reason", e)}')
     try:
-        msg = json.loads(raw)['choices'][0]['message']
+        full = json.loads(raw)
+        msg = full['choices'][0]['message']
     except (ValueError, KeyError, IndexError, TypeError):
         fail(f'not a chat completions reply: {raw[:300].decode("utf-8", "replace")}')
     calls = []
@@ -123,6 +124,12 @@ def main():
     out = {'text': msg.get('content') or ''}
     if calls:
         out['calls'] = calls
+    u = full.get('usage') if isinstance(full, dict) else None
+    if isinstance(u, dict) and isinstance(u.get('prompt_tokens'), int) and isinstance(u.get('completion_tokens'), int):
+        out['usage'] = {'in': u['prompt_tokens'], 'out': u['completion_tokens']}     # in: whatever OpenAI counts (rule 38)
+        c = (u.get('prompt_tokens_details') or {}).get('cached_tokens') if isinstance(u.get('prompt_tokens_details'), dict) else None
+        if isinstance(c, int):
+            out['usage']['cached'] = c
     print(json.dumps(out, ensure_ascii=False))
 
 

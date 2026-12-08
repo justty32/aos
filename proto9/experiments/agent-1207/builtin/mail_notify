@@ -1,0 +1,17 @@
+#!/bin/sh
+# mail_notify: the notify hook on new_mail that an agent source has by default (mail rule 9, agent rule 59): says one line to the agent itself, with --from the event's "agent" (a hook has no AOS_AGENT_SELF, agent rule 36): "[mail] N new: #n STATUS from <from>: <title>; ... Read: ... Reply: ..." (at most 5 letters listed).
+line=$(python3 -c 'import json, sys
+try:
+    e = json.load(sys.stdin)
+except Exception:
+    sys.exit(0)
+a, ls = e.get("agent") or "", e.get("letters") or []
+if not a or not ls:
+    sys.exit(0)
+items = ["#%s %s from %s: %s" % (l.get("n"), l.get("status"), l.get("from"), " ".join(str(l.get("title", "")).split())) for l in ls[:5]]
+more = " (and %d more: mail ls --new)" % (len(ls) - 5) if len(ls) > 5 else ""
+print(a)
+print("[mail] %d new: %s%s. Read: mail show <n> (gone after reading; add --keep to keep it). Reply: mail send --re <n>." % (len(ls), "; ".join(items), more))') || exit 0
+agent=$(printf '%s\n' "$line" | head -1)
+[ -n "$agent" ] || exit 0
+printf '%s\n' "$line" | sed 1d | exec "$(dirname "$(dirname "$(realpath "$0")")")/aoscall" "$agent" agent say --from "$agent"

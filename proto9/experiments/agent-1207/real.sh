@@ -1,5 +1,5 @@
 #!/bin/bash
-# real.sh: one run with a real model -- kernel + one agent whose llm is llm/litellm (the local LiteLLM proxy, a gpt / chatgpt model), asked a sum it must use the add tool for; checks the answer, the tool entry in the history and the done event ("tools", AOS_HOOK_EVENT); then (v0.1.3) an ask whose llm cannot reach the proxy ends at once with exit 3 (taken; call format v0.0.9 brings the code back over .sock), and the next one answers both; (round 9) kernel kill + start keeps the history, so the model still knows the first sum; layout-check. SKIP (exit 0) when the proxy is not up. usage: ./real.sh [MODEL] > real-out.txt 2>&1
+# real.sh: one run with a real model -- kernel + one agent whose llm is llm/litellm (the local LiteLLM proxy, a gpt / chatgpt model), asked a sum it must use the add tool for; checks the answer, the tool entry in the history and the done event ("tools", AOS_HOOK_EVENT); then (v0.1.3) an ask whose llm cannot reach the proxy ends at once with exit 3 (taken; call format v0.0.9 brings the code back over .sock), and the next one answers both; (round 9) kernel kill + start keeps the history, so the model still knows the first sum; layout-check; (round 11) tools call, --from, ask -> 3 when stopped; (round 12) real usage numbers in agent tokens and one agent compact. SKIP (exit 0) when the proxy is not up. usage: ./real.sh [MODEL] > real-out.txt 2>&1
 cd "$(dirname "$0")" || exit 2
 [ -n "$REAL_SH_CAPPED" ] || REAL_SH_CAPPED=1 exec timeout -k 10 300 "$0" "$@"   # the whole run is capped at 300 s
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
@@ -114,6 +114,22 @@ s0=$(date +%s); ANS=$("$C" "$P" agent ask -t 120 "Go on." 2>&1); RC=$?
 echo "     asked in $(( $(date +%s) - s0 )) s; answer: $(printf '%s' "$ANS" | head -c 300 | tr '\n' ' ')"
 OUT=$(timeout 30 "$C" "$P" agent listen "$SID" 2>&1); LRC=$?
 c "4d agent rules 26, 34: started again, the next message takes it along; listen $SID -> 0" [ "$RC" = 0 -a "$LRC" = 0 -a "$OUT" = "$ANS" ]
+
+# 4e. round 12: usage from the real proxy (agent rules 38-40), one compact with the real model (extension compact 0.1.0)
+OUT=$("$C" "$P" agent tokens -j 2>&1)
+echo "     tokens -j: $OUT"
+c "4e agent rules 38-40: after real calls, tokens -j has numbers (last in > 0, total known > 0)" python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["last"]["in"] > 0 and d["last"]["out"] > 0 and d["total"]["known"] > 0 and d["total"]["in"] >= d["last"]["in"], d' "$OUT"
+NH=$("$C" "$P" agent history ls -a 2>&1 | wc -l)
+s0=$(date +%s); OUT=$("$C" "$P" agent compact -k 2 "Keep every sum and its result." 2>&1); RC=$?
+echo "     compact in $(( $(date +%s) - s0 )) s ($NH entries before): $OUT"
+c "4e compact rules 2-4: compact -k 2 -> 0, 'compacted N entries into 1, kept K' (K 2, or more when the cut moves back to keep a call with its tool result)" bash -c '[ "$0" = 0 ] && printf "%s\n" "$1" | grep -qE "^compacted [0-9]+ entries into 1, kept [0-9]+$"' "$RC" "$OUT"
+KEPT=$(printf '%s\n' "$OUT" | sed -n 's/.*, kept \([0-9]*\)$/\1/p')
+HJ=$("$C" "$P" agent history ls -j -a 2>&1)
+echo "     the summary: $(printf '%s' "$HJ" | head -1 | head -c 400)"
+c "4e ... the history: the summary first, then the $KEPT kept" python3 -c 'import json,sys; L=[json.loads(l) for l in sys.argv[1].splitlines()]; assert len(L) == 1 + int(sys.argv[2]) and L[0]["text"].startswith("(summary of ") and len(L[0]["text"].split("\n", 1)[1].strip()) > 0' "$HJ" "$KEPT"
+s0=$(date +%s); ANS=$("$C" "$P" agent ask -t 120 "What was the first sum I asked you, and its result? Answer from the conversation, no tools." 2>&1); RC=$?
+echo "     asked in $(( $(date +%s) - s0 )) s; answer: $(printf '%s' "$ANS" | head -c 300 | tr '\n' ' ')"
+c "4e ... the model still answers after it (exit 0; the number is printed above, not checked: a summary may drop it)" [ "$RC" = 0 ]
 
 KP0=$KP; kill "$KP"; waitfor '! kill -0 $KP0 2>/dev/null' 200; KP=
 c "5 the kernel ended on SIGTERM" bash -c "! kill -0 $KP0 2>/dev/null"

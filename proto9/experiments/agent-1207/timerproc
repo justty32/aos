@@ -1,0 +1,359 @@
+#!/usr/bin/env python3
+# timerproc: the timer proc of a running agent (spec-1208 timer.md, timer 0.2.0; agent rules 51-55) -- `timerproc X`, started by the agent X (not by a kernel: not in any kernel's procs, no ctl, state or log of its own). Talks with the agent on its stdin and stdout, one JSON a line: the agent hands it "X agent timer add|rm|ls ..." ({"id", "argv", "stdin"} -> {"id", "rc", "out"}) and its cwd ({"op": "cwd"}); it says {"ready": true} once it runs and {"emit": "timer_failed", "data"} for the agent to emit. Keeps its list in X/agent/timer/list.json (kept across a restart, agent rule 52). At the time it calls the target through aoscall (so a call handed over gets --from X, agent rule 36, and a self-executed one runs in the agent's cwd with AOS_AGENT_SELF=X and AOS_TIMER=<name>: timer rule 4); its stdin is the agent's pipe: when that ends (the agent stopped, or is gone: agent rules 53, 55) it ends the calls still running and exits. Log lines "<time> timer: ..." go to its stderr, which is the agent's (X/log): only failures, skips, missed ones and its own start and stop (timer rule 7).
+import base64, datetime, json, os, re, sys, threading, time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+import aoslib as L
+
+AOSCALL = os.path.join(HERE, 'aoscall')
+NAME_RE = re.compile(r'^[A-Za-z0-9_-]+$')       # hook rule 3 (an event id)
+DUR_RE = re.compile(r'^([1-9][0-9]*)([smhd]?)$')
+UNIT = {'': 1, 's': 1, 'm': 60, 'h': 3600, 'd': 86400}
+DEFAULT_T = 60          # timer rule 2: -t S, 60 by default
+LATE = 5                # ours (no spec): a running timer that comes to its time more than 5 s late counts as missed (timer rule 5)
+TICK = 1.0              # it looks at the clock at least once a second (timer rule 4: at most 1 s late; and a clock set forward is seen)
+TAIL = 5                # timer_failed "output": the last 5 lines
+
+
+def log(msg):
+    L.logline('timer', msg)
+
+
+def dur(s):
+    """timer rule 2: D = a positive whole number of seconds, or with s, m, h, d; at least 1 s. -> seconds or None."""
+    m = DUR_RE.match(s or '')
+    return int(m.group(1)) * UNIT[m.group(2)] if m else None
+
+
+def when(s, now):
+    """timer rule 2: T = 09:00 (the next 09:00) or ISO 8601 with no blanks (no zone = local time). -> epoch or None."""
+    if not s or any(c.isspace() for c in s):
+        return None
+    m = re.fullmatch(r'(\d{1,2}):(\d{2})(?::(\d{2}))?', s)
+    if m:
+        h, mi, se = int(m.group(1)), int(m.group(2)), int(m.group(3) or 0)
+        if h > 23 or mi > 59 or se > 59:
+            return None
+        base = datetime.datetime.fromtimestamp(now).astimezone()
+        t = base.replace(hour=h, minute=mi, second=se, microsecond=0)
+        if t.timestamp() <= now:
+            t = (base + datetime.timedelta(days=1)).replace(hour=h, minute=mi, second=se, microsecond=0)
+        return t.timestamp()
+    try:
+        t = datetime.datetime.fromisoformat(s)
+    except ValueError:
+        return None
+    if t.tzinfo is None:
+        t = t.astimezone()      # no zone: local time
+    return t.timestamp()
+
+
+def local(t):
+    """timer rule 3: times in local time with the zone."""
+    return datetime.datetime.fromtimestamp(t).astimezone().isoformat(timespec='seconds')
+
+
+def next_on_grid(anchor, period, after):
+    """The first anchor + k*period that is later than after (k >= 0)."""
+    if anchor > after:
+        return anchor
+    k = int((after - anchor) // period) + 1
+    return anchor + k * period
+
+
+class Timers:
+    def __init__(self, X):
+        self.X = X
+        self.dir = os.path.join(X, 'agent', 'timer')
+        self.path = os.path.join(self.dir, 'list.json')
+        self.cv = threading.Condition(threading.RLock())
+        self.out_lock = threading.Lock()
+        self.timers = {}        # name -> timer (insertion order = add order)
+        self.n = 0              # the last t<N> given (timer rule 2: on, never again)
+        self.cwd = os.getcwd()
+        self.quit = threading.Event()
+        self.calls = []         # the threads of calls running
+        self.running = set()    # names with a call running (timer rule 4: skip the next time while one runs)
+
+    # ----- kept (agent rule 52) -----
+    def load(self):
+        os.makedirs(self.dir, exist_ok=True)
+        try:
+            with open(self.path, encoding='utf-8') as fh:
+                d = json.load(fh)
+            if not isinstance(d, dict):
+                raise ValueError('not a JSON object')
+        except FileNotFoundError:
+            return
+        except (OSError, ValueError) as e:
+            log(f'could not read {self.path} ({e}); going on with no timers')
+            return
+        self.n = int(d.get('n') or 0)
+        for t in d.get('timers') or []:
+            if isinstance(t, dict) and t.get('name'):
+                self.timers[t['name']] = t
+
+    def save(self):
+        with self.cv:
+            d = json.dumps({'n': self.n, 'timers': list(self.timers.values())}, ensure_ascii=False)
+        tmp = os.path.join(self.dir, '.list.json.tmp')
+        with open(tmp, 'w') as fh:
+            fh.write(d)
+        os.replace(tmp, self.path)
+
+    def send(self, d):
+        with self.out_lock:
+            try:
+                sys.stdout.write(json.dumps(d, ensure_ascii=False) + '\n')
+                sys.stdout.flush()
+            except (OSError, ValueError):
+                self.quit.set()
+
+    # ----- the commands -----
+    def cmd(self, argv, stdin):
+        if not argv:
+            return 2, L.err_text('usage: agent timer add|rm|ls ...')
+        sub, rest = argv[0], argv[1:]
+        try:
+            if sub == 'add':
+                return self.add(rest, stdin)
+            if sub == 'rm':
+                if len(rest) != 1:
+                    raise L.UsageError('usage: agent timer rm <name>')
+                with self.cv:
+                    if rest[0] not in self.timers:
+                        return 1, L.err_text(f'agent timer rm: no timer named "{rest[0]}" (agent timer ls lists them)')
+                    del self.timers[rest[0]]      # a call running now is not stopped (timer rule 3)
+                    self.cv.notify_all()
+                self.save()
+                return 0, ''
+            if sub == 'ls':
+                p = L.AP('agent timer ls')
+                p.add_argument('-j', '--json', action='store_true')
+                a = p.parse_args(rest)
+                return 0, self.ls(a.json)
+        except L.UsageError as e:
+            return 2, L.err_text(str(e))
+        return 2, L.err_text(f'agent timer: unknown command "{sub}" (nothing done); usage: agent timer add|rm|ls ...')
+
+    def add(self, argv, stdin):
+        if '--' not in argv:
+            raise L.UsageError('usage: agent timer add [--name N] [-t S] [--missed once|skip] (--every D | --after D | '
+                               '--at T [--every D]) -- <target> [argv...]   ("--" before the target is a must here)')
+        i = argv.index('--')
+        opts, tgt = argv[:i], argv[i + 1:]
+        p = L.AP('agent timer add')
+        p.add_argument('--name')
+        p.add_argument('-t', '--timeout', type=float, default=DEFAULT_T)
+        p.add_argument('--missed', choices=['once', 'skip'], default='once')
+        p.add_argument('--every')
+        p.add_argument('--after')
+        p.add_argument('--at')
+        a = p.parse_args(opts)
+        if not tgt:
+            raise L.UsageError('agent timer add: no target after "--"')
+        if a.timeout <= 0:
+            raise L.UsageError('agent timer add: -t must be more than 0 seconds')
+        if bool(a.after) + bool(a.every or a.at) != 1 or (a.after and (a.every or a.at)):
+            raise L.UsageError('agent timer add: give one of --every D, --after D, --at T (--at T may take --every D too)')
+        bad = L.path_check('agent timer add', tgt[0], 'a timer calls a root, a unix path (give an absolute one)')
+        if bad:      # timer rule 2: <target> absolute paths only (as kernel rule 9); not checked to be there
+            return bad[0], L.err_text(bad[1])
+        now = time.time()
+        t = {'missed': a.missed, 'timeout': a.timeout, 'target': os.path.normpath(tgt[0]), 'argv': tgt[1:],
+             'stdin': base64.b64encode(stdin).decode(), 'last': None}
+        if a.every is not None and dur(a.every) is None or a.after is not None and dur(a.after) is None:
+            raise L.UsageError(f'agent timer add: bad D "{a.every or a.after}": a whole number of seconds (at least 1), '
+                               'or with s, m, h, d (90, 10m, 1d)')
+        if a.after:
+            t.update(period=None, anchor=now + dur(a.after), next=now + dur(a.after), sched=f'after {a.after}')
+        elif a.at:
+            at = when(a.at, now)
+            if at is None:
+                raise L.UsageError(f'agent timer add: bad T "{a.at}": 09:00 (the next 09:00), or ISO 8601 with no blanks '
+                                   '(2026-12-08T09:00, 2026-12-08T09:00:00+08:00)')
+            if a.every:
+                d = dur(a.every)
+                t.update(period=d, anchor=at, next=next_on_grid(at, d, now) if at <= now else at,
+                         sched=f'at {local(at)} every {a.every}')
+            else:
+                if at <= now:      # timer rule 2: a one-time T that is past
+                    return 1, L.err_text(f'agent timer add: {a.at} ({local(at)}) is past already; a timer that is called '
+                                         'once needs a time to come (add --every D to call it from then on, on that grid)')
+                t.update(period=None, anchor=at, next=at, sched=f'at {local(at)}')
+        else:
+            d = dur(a.every)
+            t.update(period=d, anchor=now + d, next=now + d, sched=f'every {a.every}')
+        with self.cv:
+            if a.name is not None:
+                if not NAME_RE.match(a.name):
+                    raise L.UsageError(f'agent timer add: bad name "{a.name}": only letters, digits, _ and - (as an event '
+                                       'id, hook rule 3)')
+                if a.name in self.timers:
+                    return 1, L.err_text(f'agent timer add: the name "{a.name}" is taken (agent timer rm it first, or '
+                                         'give another --name)')
+                name = a.name
+            else:
+                n = self.n + 1
+                while f't{n}' in self.timers:
+                    n += 1
+                self.n, name = n, f't{n}'
+            t['name'] = name
+            self.timers[name] = t
+            self.cv.notify_all()
+        self.save()
+        return 0, name + '\n'
+
+    def ls(self, as_json):
+        with self.cv:
+            ts = [dict(t) for t in self.timers.values()]
+        out = ''
+        for t in ts:
+            tg = ' '.join([t['target']] + list(t['argv']))
+            last = '-' if t.get('last') is None else str(t['last'])
+            if as_json:
+                out += json.dumps({'name': t['name'], 'next': local(t['next']), 'schedule': t['sched'],
+                                   'missed': t['missed'], 'last': t.get('last'), 'target': t['target'], 'argv': t['argv'],
+                                   'timeout': t['timeout']}, ensure_ascii=False) + '\n'
+            else:
+                out += f'{t["name"]}\t{local(t["next"])}\t{t["sched"]}\t{t["missed"]}\t{last}\t{tg}\n'
+        return out
+
+    # ----- the clock -----
+    def due(self, startup=False):
+        """Every timer whose time has come: call it, skip it (one still running), or count it missed (startup: its
+        time passed while the timer proc was not running; else: more than LATE s late -- asleep, clock set forward)."""
+        now = time.time()
+        fire = []
+        with self.cv:
+            for name, t in list(self.timers.items()):
+                if t['next'] > now:
+                    continue
+                late = now - t['next']
+                missed = startup or late > LATE
+                if t['period'] is None:      # called once: called now however late (timer rule 5), then off the list
+                    del self.timers[name]
+                    if missed:
+                        log(f'{name} missed its time ({local(t["next"])}); calling it now (it is called once)')
+                    fire.append(t)
+                    continue
+                if missed:
+                    k = int(late // t['period']) + 1
+                    t['next'] = next_on_grid(t['anchor'], t['period'], now)
+                    if t['missed'] == 'once':
+                        log(f'{name} missed {k} time(s); calling it once now (--missed once)')
+                        if name in self.running:
+                            log(f'{name} skipped: its last call has not ended')
+                        else:
+                            fire.append(t)
+                    else:
+                        log(f'{name} missed {k} time(s); not calling it (--missed skip)')
+                    continue
+                t['next'] = next_on_grid(t['anchor'], t['period'], max(now, t['next']))
+                if name in self.running:      # timer rule 4: the last call has not ended -> skip this time
+                    log(f'{name} skipped: its last call has not ended')
+                    continue
+                fire.append(t)
+            for t in fire:
+                self.running.add(t['name'])
+        if fire or startup:
+            self.save()
+        self.calls = [c for c in self.calls if c.is_alive()]
+        for t in fire:
+            th = threading.Thread(target=self.call, args=(t,), daemon=True)
+            self.calls.append(th)
+            th.start()
+
+    def call(self, t):
+        name = t['name']
+        env = dict(os.environ, AOS_AGENT_SELF=self.X, AOS_TIMER=name)
+        for v in ('AOS_HOOK_EVENT', 'AOS_PROC_SELF'):
+            env.pop(v, None)
+        with self.cv:
+            cwd = self.cwd
+        argv = [t['target']] + list(t['argv'])
+        rc, out = L.call_capture(AOSCALL, argv, base64.b64decode(t['stdin']), timeout=t['timeout'], cancel=self.quit,
+                                 env=env, cwd=cwd if os.path.isdir(cwd) else None)
+        with self.cv:
+            self.running.discard(name)
+            if name in self.timers:
+                self.timers[name]['last'] = rc
+        if self.quit.is_set() and rc == 130:      # the timer proc is stopping: the call was ended (agent rule 53)
+            return
+        self.save()
+        if rc != 0:      # timer rule 6: not tried again; the event timer_failed through emit, a line in the log
+            why = f'timed out after {t["timeout"]:g} s' if rc == 124 else f'exit {rc}'
+            log(f'{name} failed ({why}): {" ".join(argv)}')
+            lines = out.rstrip('\n').splitlines()[-TAIL:]
+            self.send({'emit': 'timer_failed', 'data': {'agent': self.X, 'name': name, 'target': ' '.join(argv),
+                                                        'exit': rc, 'output': '\n'.join(lines)}})
+
+    def clock(self):
+        try:
+            self.clock1()
+        except Exception as e:      # a bug must not end in a traceback at exit; one log line, then the timers stop
+            log(f'BUG in the clock: {type(e).__name__}')
+            self.quit.set()
+
+    def clock1(self):
+        self.due(startup=True)
+        while not self.quit.is_set():
+            with self.cv:
+                nxt = min((t['next'] for t in self.timers.values()), default=None)
+                left = TICK if nxt is None else min(max(nxt - time.time(), 0), TICK)
+                if left > 0:
+                    self.cv.wait(left)
+            if self.quit.is_set():
+                break
+            self.due()
+
+
+def main():
+    if len(sys.argv) != 2 or not sys.argv[1].startswith('/'):
+        print('error: usage: timerproc <absolute root of the agent>   (the agent starts it; it talks on stdin and stdout)')
+        return 2
+    T = Timers(sys.argv[1])
+    try:
+        T.load()
+    except OSError as e:
+        log(f'cannot start: {e}')
+        return 1
+    log(f'started ({len(T.timers)} timer(s))')
+    T.send({'ready': True})
+    th = threading.Thread(target=T.clock, daemon=True)
+    th.start()
+    for line in sys.stdin:
+        try:
+            m = json.loads(line)
+        except ValueError:
+            continue
+        if m.get('op') == 'cwd':
+            with T.cv:
+                T.cwd = m.get('cwd') or T.cwd
+            continue
+        if m.get('op') == 'stop':
+            break
+        if 'id' in m:
+            try:
+                rc, out = T.cmd(m.get('argv') or [], base64.b64decode(m.get('stdin') or ''))
+            except Exception as e:      # a bug must not kill the timer proc
+                log(f'BUG in {" ".join((m.get("argv") or [])[:1])!r}: {type(e).__name__}')
+                rc, out = 1, L.err_text(f'internal error in the timer proc: {e!r}')
+            T.send({'id': m['id'], 'rc': rc, 'out': out})
+    T.quit.set()       # the agent is stopping or gone (agent rules 53, 55): no more times; calls running are ended
+    with T.cv:
+        T.cv.notify_all()
+    th.join(3)         # the clock ends before the process does (a daemon thread writing at exit is a crash)
+    for c in list(T.calls):
+        c.join(3)
+    try:
+        T.save()
+    except OSError:
+        pass
+    log('stopped')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
