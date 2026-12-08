@@ -110,7 +110,7 @@ svg .cell-t{font-size:13px}
 <tr><td>7 送給 llm 帶不帶 <code>"compact": true</code></td><td>不帶（「7.不帶。」）</td><td class="no">不一樣</td></tr>
 <tr><td>8 in 算不算走快取的</td><td>不規定（「8.不規定，各家自己處理。」）</td><td class="no">不一樣</td></tr>
 </table></div>
-<p class="src">這頁下面「拍板題（7 題，答題前）」是更早的題號；對照：舊 1＝新 1、舊 2＝新 4、舊 3＝新 2、舊 4＝新 3、舊 5＝新 5（加新 7）、舊 6＝新 6、舊 7（eca 上的 compact）這次沒問，留給 eca 那條線。</p>
+<p class="src">這頁下面「拍板題（7 題，答題前）」是更早的題號；對照：舊 1＝新 1、舊 2＝新 4、舊 3＝新 2、舊 4＝新 3、舊 5＝新 5（加新 7）、舊 6＝新 6、舊 7（eca 上的 compact）這次沒問，留給 eca 那條線；12-08 第 188、189 段答掉：<b>照執行中的本體 v0.1.22 字面，eca 不另寫</b>（eca 承繼 agent 規範，eca 的 llm 就是一支 CLI 轉接，<code>-k</code> 照收；見 <a href="eca.html">eca 頁</a>）。</p>
 
 <h2>圖一：用量從哪來、到哪去</h2>
 <figure>
@@ -761,6 +761,7 @@ $ X agent compact auto
 <tr><td>乙</td><td>不收，返回碼非 0，請改用 <code>X agent say /compact</code>（同 peek 的做法）</td><td>不假裝一樣</td><td>寫腳本的人要分兩種 agent</td></tr>
 </tbody></table></div>
 <p class="why"><b>為什麼推薦甲：</b>peek 不自動轉，是因為 peek 的意思是「馬上、不排隊」；compact 本來就是排進去做的。eca 那條線還沒擬，可以併過去再定。</p>
+<p class="why"><b>已答（12-08 第 188、189 段，不是原選項）：</b>照執行中的本體 v0.1.22 字面，eca 不另寫。eca 承繼 agent 規範，eca 的 llm 是一支 CLI 轉接（eca agent規範v0.1.1）：<code>X agent compact</code> 一樣是 pause＋問一次自己的 llm（交給 CLI 寫摘要）＋history summarize＋resume，<code>-k</code> 照收。CLI 自己壓、或有人打 <code>/compact</code>，history 不跟著改（v0.1.1 第 3 條，這版不管）。</p>
 </article>
 
 <h2>細節（需要時再展開）</h2>

@@ -669,7 +669,7 @@
       topic: '用量與compact',
       page: 'usage-compact.html',
       readme: R + '用量與compact調查-1207/README.md',
-      intro: '使用者第 178、179 段已答完，條文已寫進 user-advice：執行中的本體 v0.1.22（compact，跟 goal 同一類的語法糖、開新版）、v0.1.23（用量）。那兩段用的是另一套題號（05 對過今晚的決定的 8 題），這裡 6 題照內容標已答：第 1、4、5、6 題照推薦，第 2 題（原文）不留、第 3 題（自動壓）乙加出廠腳本，第 5 題的「帶 compact 記號」不做。第 7 題（eca 上的 compact）這次沒問，留給 eca 那條線。',
+      intro: '使用者第 178、179 段已答完，條文已寫進 user-advice：執行中的本體 v0.1.22（compact，跟 goal 同一類的語法糖、開新版）、v0.1.23（用量）。那兩段用的是另一套題號（05 對過今晚的決定的 8 題），這裡 6 題照內容標已答：第 1、4、5、6 題照推薦，第 2 題（原文）不留、第 3 題（自動壓）乙加出廠腳本，第 5 題的「帶 compact 記號」不做。第 7 題（eca 上的 compact）這次沒問，留給 eca 那條線；12-08 第 188、189 段答掉：照 v0.1.22 字面，eca 不另寫。',
       questions: [
         {
           id: '用量與compact/Q1', title: 'compact 給到哪',
@@ -748,7 +748,9 @@
             O('甲', '等同 `X agent ask /compact [指示]`；`-k`、`-n`、`auto` 不收。', '同一個指令兩種 agent 都能用；做的事不完全一樣（不留備份、沒有 K、不發事件）。'),
             O('乙', '不收，返回碼非 0，請改用 `X agent say /compact`（同 peek 的做法）。', '不假裝一樣；寫腳本的人要分兩種 agent。')
           ],
-          recommend: '甲', note: 'compact 本來就是排進去做的。eca 那條線還沒擬，可以併過去再定。'
+          recommend: '甲', note: 'compact 本來就是排進去做的。eca 那條線還沒擬，可以併過去再定。',
+          preset: { answer: '跳過', why: '第 188 段：「eca也是一個規範，他承繼於agent規範，並在此之上額外規定一些邊緣狀況下的處理方式，還有open/close等使用方法。重新想想」；第 189 段：「…簡單來說，就是我們這第一版eca規範，他就是純純把他當LLM接口再用，其他東西管不著」',
+            note: '不是原選項（被答掉）：照執行中的本體 v0.1.22 字面，eca 不另寫；eca 的 llm 是一支 CLI 轉接（eca agent規範v0.1.1），compact 照樣是 pause＋問自己的 llm＋summarize＋resume，`-k` 照收。CLI 自己壓或有人打 `/compact`，history 不跟著改（v0.1.1 第 3 條）。原本推的甲撤回。' }
         }
       ]
     },
@@ -996,7 +998,7 @@
       topic: 'eca',
       page: 'eca.html',
       readme: R + 'eca調查-1207/README.md',
-      intro: 'eca 是跑在 tmux 裡的外面 CLI agent（Claude Code、pi；就是 proto8 的 eca-claude）。難在它的一輪整個在 CLI 裡：CLI 自己叫工具、自己存對話。這份是搬移第 5 步，給以後用的草稿。',
+      intro: '使用者 12-08 第 188、189 段已答完，條文已寫進 user-advice：eca agent規範v0.1.1（第一版）。eca 承繼 agent 規範、照字面，agent 系列不開新版；第一版只把 CLI 當 llm 接口（eca 的 llm 是一支 CLI 轉接、回覆不帶 calls、aos 工具經 tools call）；人在畫面上打的、CLI 自己的工具、CLI 動了它的對話三樣不管，以後有需要另開規範。7 題都標了：第 4 題丙、第 6 題乙（都不照推薦），其餘被「承繼、照字面」答掉或早就不問。',
       questions: [
         {
           id: 'eca/Q1', title: 'eca 的身體、原始碼、做不到的必有項（三件事綁在一起問）',
@@ -1006,7 +1008,9 @@
             O('乙', '同甲，但 CLI 寫在 `S/eca/cli`，`S/agent/llm` 不放。', 'CLI 不跟 llm 混在一起；`X agent llm` 在 eca 上要另外定（印 `S/eca/cli`，或回非 0）。'),
             O('丙', '一般 agent，把 llm 換成一支 CLI 小殼。', 'agent 條文與原型都不動；但你在畫面上打的那一輪 agent 不知道（status 說 idle），cancel 停不了 CLI。')
           ],
-          recommend: '甲', note: '換新 CLI 對話的代價是 CLI 讀過的檔、工具結果都不在了；要留前文就在畫面上按 Esc（算沒問成，不換對話）。`history append` 不換。跟「用量與compact」第 7 題連在一起：甲把 compact 交給 CLI 自己壓，`-k`、`-n`、`auto`、`check` 不收，寫在 agent 這一小版。'
+          recommend: '甲', note: '換新 CLI 對話的代價是 CLI 讀過的檔、工具結果都不在了；要留前文就在畫面上按 Esc（算沒問成，不換對話）。`history append` 不換。跟「用量與compact」第 7 題連在一起：甲把 compact 交給 CLI 自己壓，`-k`、`-n`、`auto`、`check` 不收，寫在 agent 這一小版。',
+          preset: { answer: '跳過', why: '第 188 段：「eca也是一個規範，他承繼於agent規範，並在此之上額外規定一些邊緣狀況下的處理方式，還有open/close等使用方法。重新想想」',
+            note: '不是原選項（被答掉）：eca 承繼 agent 規範，agent 每一條在 eca 上照字面、不換讀法，agent 系列不開新版（甲的「agent 開一小版」不要）。形狀最接近丙：eca 的 llm（`S/agent/llm`）是一支 CLI 轉接，照 v0.1.3 被叫、回覆不帶 calls、aos 工具經 tools call。寫成 eca agent規範v0.1.1 第 1 條。' }
         },
         {
           id: 'eca/Q2', title: '畫面的 tmux 開在哪、名字是什麼',
@@ -1016,7 +1020,9 @@
             O('乙', 'aos 自己一個 server（`tmux -L aos`）。', '跟你自己的 tmux 分開；要打 `tmux -L aos attach -t xxx`，或用 `open -a`。'),
             O('丙', '每隻自己的 socket（proto8），名字都叫 `cli`。', '最後一行只能印整條指令，不合第 26 段。')
           ],
-          recommend: '甲', note: '你自己的 tmux 設定、前綴鍵照用。'
+          recommend: '甲', note: '你自己的 tmux 設定、前綴鍵照用。',
+          preset: { answer: '跳過', why: '第 189 段：「…簡單來說，就是我們這第一版eca規範，他就是純純把他當LLM接口再用，其他東西管不著」',
+            note: '不問了：照 eca v0.1.0 第 1 條（`tmux attach -t xxx` 接得上，只有預設 server 合這句）；名字怎麼取是實作，v0.1.1 不寫。' }
         },
         {
           id: 'eca/Q3', title: '畫面關著時，對它 say',
@@ -1026,7 +1032,9 @@
             O('乙', '自動在背景把畫面開起來，再送進去。', '只有一條路，隨時接得上去看；但每隻 eca 都掛著一個沒人看的 CLI，起來要幾秒。'),
             O('丙', '拒絕，請先 open。', '最簡單；腳本要自己先 open。')
           ],
-          recommend: '甲', note: ''
+          recommend: '甲', note: '',
+          preset: { answer: '跳過', why: '第 188 段：「eca也是一個規範，他承繼於agent規範，並在此之上額外規定一些邊緣狀況下的處理方式，還有open/close等使用方法。重新想想」',
+            note: '被答掉（不是原選項）：照 agent 規範字面，畫面關著時話照樣要答（eca v0.1.1 第 2 條）；怎麼答（例如起一次不帶畫面的 CLI）是實作。' }
         },
         {
           id: 'eca/Q4', title: '你在畫面上自己打的那一輪',
@@ -1036,7 +1044,9 @@
             O('乙', 'busy，但不進 history、不發事件（proto8）。', 'aos 這邊的紀錄只有經 say 進來的；換新對話時你打的那些都不在。'),
             O('丙', '完全不管。', 'status 可能說 idle 其實在忙。')
           ],
-          recommend: '甲', note: '你打的不發 received、不經 before_received（打進去了，擋不了）；`/xxx`、`!xxx` 不記。'
+          recommend: '甲', note: '你打的不發 received、不經 before_received（打進去了，擋不了）；`/xxx`、`!xxx` 不記。',
+          preset: { answer: '丙', why: '第 189 段：「1.我自己在畫面上打的，目前是管不著的，以後再看看要不要新開一版規範看看能不能攔截到並處理，比如claude code有hook機制。」',
+            note: '不照推薦：這版不管，不算一輪，status、history、事件都不反映（eca v0.1.1 第 3 條；寫法是 AI 的讀法）；以後有需要另開規範。' }
         },
         {
           id: 'eca/Q5', title: 'eca 停的時候，畫面怎麼辦',
@@ -1046,7 +1056,9 @@
             O('乙', '延後 600 秒才關（proto8）。', '停完還能看；但 eca 已經停了、CLI 還活著，它叫 aos 工具會連不上，盟約要開例外。'),
             O('丙', 'CLI 收掉，tmux 的 session 留著給人看最後的畫面，下次 open 才清。', '沒有活著的行程；全螢幕的 CLI 結束後留下的畫面可能是空的（沒試）。')
           ],
-          recommend: '甲', note: ''
+          recommend: '甲', note: '',
+          preset: { answer: '跳過', why: '第 189 段：「…簡單來說，就是我們這第一版eca規範，他就是純純把他當LLM接口再用，其他東西管不著」',
+            note: '不問了：停的時候 CLI 與畫面怎麼收不進條文，留給實作（停照 proc、kernel、agent v0.1.9 字面）。' }
         },
         {
           id: 'eca/Q6', title: 'CLI 自己的 Bash，要不要經過 before_tool 的 hook',
@@ -1055,7 +1067,9 @@
             O('甲', '要：CLI 跑 Bash 之前（靠 CLI 自己的 hook 通知 eca，例如 Claude Code 的 PreToolUse），eca 替它發 before_tool（`via: cli`）；-b hook 照 v0.1.14 擋、放行或改參數，擋下的理由回給 CLI 的模型。', '一支攔截程式兩種 agent 都能用，對照表多一列 CLI 的 Bash；改過的參數要交回 CLI，CLI 吃不吃得下要另看（沒驗）；你在畫面上打的 `!xxx` 不經過，不是牆。'),
             O('乙', '不要：寫明管不到，要擋用 CLI 自己的 hook（`S/eca/settings`）。', '條文少 3 行；攔截程式在 eca 上幾乎不會被叫到。')
           ],
-          recommend: '甲', note: '跟「before_shell」那份連在一起：甲讓 before_tool 事件的 `via` 多一個值 `cli`。這題 12-07 晚上因第 136～140 段改問過（原本問「要不要經過 before_shell」），還沒答。'
+          recommend: '甲', note: '跟「before_shell」那份連在一起：甲讓 before_tool 事件的 `via` 多一個值 `cli`。這題 12-07 晚上因第 136～140 段改問過（原本問「要不要經過 before_shell」），還沒答。',
+          preset: { answer: '乙', why: '第 189 段：「2.不管，要擋用自己的hook。有需要的話另開規範，規定要提供相關實作。」',
+            note: '不照推薦：CLI 自己的工具不經 agent，不驗參數、不發 before_tool、tool；要擋用 CLI 自己的 hook（eca v0.1.1 第 3 條）。攔截程式在 eca 上攔不到 CLI 的 Bash。以後有需要另開規範。' }
         },
         {
           id: 'eca/Q7', title: 'CLI 經 aos-mcp 叫 aos 工具，算誰叫的',
@@ -1065,7 +1079,9 @@
             O('乙', '一律 `via: call`。', 'tools call 擬稿一個字不動；hook 分不出是它自己的模型還是外面的人。'),
             O('丙', 'eca 另開 `X eca tools call`。', '分得出來；同一條路寫兩次。')
           ],
-          recommend: '甲', note: '跟「tools-call」那份連在一起：甲讓 tools call 多一個修正 `--own`。三案下 done 的 `"tools"` 都數 CLI 這一輪叫的全部工具（含它自己的 Bash），goal 才判斷得出有沒有進展。'
+          recommend: '甲', note: '跟「tools-call」那份連在一起：甲讓 tools call 多一個修正 `--own`。三案下 done 的 `"tools"` 都數 CLI 這一輪叫的全部工具（含它自己的 Bash），goal 才判斷得出有沒有進展。',
+          preset: { answer: '跳過', why: '第 158 段「via這東西不需要」（執行中的本體 v0.1.17）',
+            note: '不問了：前提（`via`、`--own`）沒了；CLI 叫 aos 工具就是 `X agent tools call`，事件不分誰叫的（eca v0.1.1 第 1 條）。done 的 `"tools"` 照 v0.1.17 第 3 條字面不算，所以 goal 在 eca 上每輪都當沒進展。' }
         }
       ]
     },
