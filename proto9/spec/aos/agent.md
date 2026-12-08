@@ -160,7 +160,7 @@ aos agent・執行中的本體 0.2.0（需要 基礎通用規範 ≥ 0.1.0、pro
         所以agent要把這些存進自己的本體（照基礎通用規範・呼叫第9條，放在 X/agent/ 底下）；怎麼存、什麼格式是實作。
         話的id接著編，不跟停之前的重複。
         停的時候還沒答完的話，照第14條「沒問成」那樣留在history裡，等下一輪一起送；再起之後是idle（不是paused）。
-    27.執行中的本體也合kernel規範（kernel 第1、2、4～9、11～20、22～27條）：X kernel <子指令>、X/kernel <子指令>、X/kernel/<子指令> 三種切法都叫得到。
+    27.執行中的本體也合kernel規範：X kernel <子指令>、X/kernel <子指令>、X/kernel/<子指令> 三種切法都叫得到。
         它起的子agent（或任何proc）掛在 X/kernel/procs/<proc id>（也就是 $AOS_AGENT_SELF/kernel/procs/<proc id>）。
         它起的proc拿到的 AOS_KERNEL（kernel 第4條）就是它自己的根基。
       agent停時，它起的一起停（就是kernel 第24條的「kernel停時」：還在跑的收掉、記sleeping，agent再起時叫醒）。
@@ -170,7 +170,7 @@ aos agent・執行中的本體 0.2.0（需要 基礎通用規範 ≥ 0.1.0、pro
       agent自己執行的工具、hook、llm，都在它這個proc的cwd跑；交給對方執行的（.sock、.in/.out），照基礎通用規範・呼叫第7條用對方的cwd。
       agent自身（它的本體）靠 AOS_AGENT_SELF 找（第17條），不靠cwd：工具執行的所在＝proc的cwd，agent自身＝AOS_AGENT_SELF。
       proto8的工作夾（ws、AOS_WS）不搬，用proc的cwd就好。
-      kernel 第5條「target自己的規範可以再定沒給--cwd時用什麼」：agent不另定（那句舉的agent例子不適用）。
+      kernel 第5條「target自己的規範可以再定沒給--cwd時用什麼」：agent不另定。
 
 ## 擱著與重跑
 
@@ -204,7 +204,7 @@ aos agent・執行中的本體 0.2.0（需要 基礎通用規範 ≥ 0.1.0、pro
 
 ## 用量
 
-    38.llm回覆的 "usage"（llm介面第7條、第15條、llm kernel 第11條）：agent讀它。
+    38.llm回覆的 "usage"（第15條、llm介面第7條、llm kernel 第11條）：agent讀它。
         不是物件、或in、out不是0以上的整數，當沒帶，不算錯（這則回覆照樣用）。別的鍵（例如 "cached"）原樣留著、不看。
         in含不含走快取的那部分不規定，各家自己處理；agent照llm回的數用。
         沒帶就是不知道：agent不自己估，不補0。

@@ -12,7 +12,7 @@
 - 不逐條標誰說的；要查出處，看 `map/` 的對照表與 UA。
 - 改內容的那個 commit，要連檔頭的版號一起改，不留「字改了、號沒動」的狀態。
 - 條號不重排；拿掉的條留空號（寫「（已拿掉）」），新的條加在後面。
-- 引用寫「<系列> 第 N 條」（例如「mail 第4條」）；指基礎通用規範的呼叫格式寫「基礎通用規範・呼叫第 N 條」。
+- 引用照 [map/refs.md](map/refs.md)「引用的寫法」寫：系列名英文結尾的空一格（例如「mail 第4條」），中文結尾的不空（例如「agent・執行中的本體第14條」「hook介面第3條」）；指基礎通用規範的呼叫格式寫「基礎通用規範・呼叫第N條」。
 - 擴充的短名字只用英文小寫、數字、`-`，同一個夾裡不重複；取名前先看下面的一覽。
 
 搬檔時還沒換掉的引用，當時寫成指到 UA 系列名與版號的佔位；12-08 已照 `map/` 的對照表統一換成新條號，每一處換成什麼見 [map/refs.md](map/refs.md)。
@@ -48,24 +48,24 @@
 | [ext/goal.md](ext/goal.md) | goal | 0.1.0 | agent・執行中的本體 ≥ 0.2.0 |
 | [ext/compact.md](ext/compact.md) | compact | 0.1.0 | agent・執行中的本體 ≥ 0.2.0 |
 | [ext/tools-call.md](ext/tools-call.md) | tools-call | 0.1.0 | agent・執行中的本體 ≥ 0.2.0；在 agent・執行中的本體第5條加一個返回碼4，那條「其他非0」換成指3、4以外 |
-| [ext/llm-self.md](ext/llm-self.md) | llm-self | 0.1.0 | agent・執行中的本體 ≥ 0.2.0 |
+| [ext/llm-self.md](ext/llm-self.md) | llm-self | 0.1.0 | agent・執行中的本體 ≥ 0.2.0；換掉agent・執行中的本體第36條裡「hook、llm、人的殼沒有AOS_AGENT_SELF，不會自動帶」那一句 |
 
 每個檔的對照表在 [map/](map/README.md)，檔名同名；擴充 goal、compact、tools-call 是從 agent・執行中的本體切出來的，對照表併在 [map/agent.md](map/agent.md)，llm-self 的在 [map/ext-llm-self.md](map/ext-llm-self.md)。hook介面是 12-08 從 agent・執行中的本體與 llm kernel 切出來的（第 209、210 段），對照表在 [map/hook.md](map/hook.md)。llm介面（呼叫 llm 的格式）是同一天從 agent・執行中的本體切出來的（第 211、212 段），對照表在 [map/llm.md](map/llm.md)。
 
 ## 誰需要誰
 
-箭頭左邊是被需要的（照主線重整提案 [03](../../../proto8/thinking/2026-12/08/主線重整-1208/03-整理後的樣子.md) 第四節；呼叫格式改叫基礎通用規範，eca 那行照第 207 段改，hook介面那幾行照第 209、210 段加，llm介面那幾行照第 211、212 段加）。
+箭頭左邊是被需要的（照主線重整提案 [03](../../../proto8/thinking/2026-12/08/主線重整-1208/03-整理後的樣子.md) 第四節；呼叫格式改叫基礎通用規範，eca 那行照第 207 段改，hook介面那幾行照第 209、210 段加，llm介面那幾行照第 211、212 段加；12-08 檢查後照各檔現在的檔頭補齊漏畫的）。
 
 ```
-基礎通用規範 ← tooldef
+基礎通用規範 ← tooldef、介面通用規範、agent・原始碼
 基礎通用規範 ← proc ← kernel
 基礎通用規範、proc ← hook介面
 基礎通用規範、tooldef ← llm介面
-基礎通用規範、proc、kernel、tooldef、hook介面、llm介面、agent 原始碼 ← agent 本體主線
+基礎通用規範、proc、kernel、tooldef、hook介面、llm介面、agent・原始碼 ← agent 本體主線
 agent 本體主線 ← 擴充 goal、compact、tools-call、llm-self（各自獨立）
-agent 本體主線 ← timer、mail（子領域）
-agent 本體主線（用到 llm set、擱著與 ctl retry、cancel <id>、--from）、llm介面 ← 使用者專區
-agent 本體主線、llm介面＋擴充 goal、compact、tools-call、llm-self ← eca
+基礎通用規範、proc、agent 本體主線 ← timer、mail（子領域）
+基礎通用規範、agent 本體主線（用到 llm set、擱著與 ctl retry、cancel <id>、--from）、llm介面 ← 使用者專區
+基礎通用規範、agent 本體主線、llm介面＋擴充 goal、compact、tools-call、llm-self ← eca
 基礎通用規範、proc、hook介面、llm介面 ← llm kernel
 基礎通用規範、介面通用規範 ← 介面檢查程式
 安裝佈局：不需要別人
@@ -75,7 +75,7 @@ agent 本體主線、llm介面＋擴充 goal、compact、tools-call、llm-self �
 
 [UA](../../user-advice/20261207-aos呼叫格式.md)（`proto9/user-advice/20261207-aos呼叫格式.md`）是這批全文的來源：條文區各系列的每一版，併成這裡的一份全文；被後面的版換掉或撤掉的不搬，列在 `map/` 的對照表裡。誰說的、哪句是 AI 取的，查 UA 的結論區與原話區。
 
-**寫這份 README 的時候 UA 還沒凍結**：要等另一個人照 `map/` 逐條對過、使用者點頭之後，才在 UA 檔頭標凍結、打第一個 tag。凍結之後，UA 裡的舊號碼（`v0.1.x` 這種）只指 UA，不回頭照新的版號規則解讀；新檔的號碼從 0.2.0（介面通用規範 0.3.0、擴充 0.1.0）起，不跟舊號撞。
+**寫這份 README 的時候 UA 還沒凍結**：要等另一個人照 `map/` 逐條對過、使用者點頭之後，才在 UA 檔頭標凍結、打第一個 tag。凍結之後，UA 裡的舊號碼（`v0.1.x` 這種）只指 UA，不回頭照新的版號規則解讀；新檔的號碼從 0.2.0（介面通用規範 0.3.0、擴充 0.1.0）起，不跟舊號撞；hook介面、llm介面是 12-08 新切出來的系列，從 0.1.0 起。
 
 ## tag
 

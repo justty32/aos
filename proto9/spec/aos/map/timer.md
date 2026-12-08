@@ -42,6 +42,8 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 
 「到點照呼叫格式叫」（第2條）、「agent規範」這類沒有版號、沒有條號的字照原字留。
 
+這節寫的〔→…〕佔位已於 12-08 統一換成新條號，見 [refs.md](refs.md)。
+
 ## 拿不準的
 
 1. **檔頭沒列擴充**：timer 第6條（「同goal用emit發事件」）、第10條（「v0.1.17的tools call」）提到 goal、tools call，都只是拿來比的（第6條用的是 emit，第10條說的是誰能用），沒有用到 goal、tools call 本身，所以檔頭照 UA 版頭只列主線。UA 寫的時候「本體到 v0.1.18」裡面含 goal（v0.1.7）與 tools call（v0.1.17）；要不要列，照提案 03 第四節「三個擴充…也不需要 timer、mail」的反方向推，AI 判斷不用。

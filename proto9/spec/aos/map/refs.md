@@ -75,7 +75,7 @@
 | proc.md | 第11條 | 〔→agent：本體 v0.1.1 第2條〕 | agent・執行中的本體第8條 | map/agent.md：本體 v0.1.1 第2條 → 第8條 |
 | llm.md | 第5條 | 見〔→user：使用者專區 v0.1.0〕 | 見使用者專區 第2條 | map/user.md：v0.1.0 第2條 brain → 第2條（回3的就是 brain） |
 | llm.md | 第7條 | 〔→llm-kernel：llm kernel v0.1.2〕 | llm kernel 第11條 | map/llm-kernel.md：v0.1.2 第1條 usage → 第11條 |
-| ext/llm-self.md | 檔頭 | 〔→agent：本體 v0.1.16 第2條〕 | agent・執行中的本體第36條 | map/agent.md：本體 v0.1.16 第2條 → 第36條（那一句在第三行，已對過） |
+| ext/llm-self.md | 檔頭 | 〔→agent：本體 v0.1.16 第2條〕 | agent・執行中的本體第36條 | map/agent.md：本體 v0.1.16 第2條 → 第36條（那一句在第三行，已對過）。前後的空格 12-08 檢查後拿掉（見有問題的第 10 項） |
 | ext/llm-self.md | 第1條 | 〔→agent：本體 v0.1.4〕 | agent・執行中的本體第17條 | map/agent.md：本體 v0.1.4 → 第17條（「叫工具時，env多一個 AOS_AGENT_SELF」，已對過） |
 | ext/llm-self.md | 第2條 | 〔→agent：本體 v0.1.16 第2條〕 | agent・執行中的本體第36條 | 同檔頭 |
 | ext/tools-call.md | 第3條 | 〔→proc：proc v0.1.3 第2條〕 | proc 第5條 | map/proc.md：v0.1.3 第2條 → 第5條 |
@@ -119,14 +119,14 @@
 | agent.md | 第17條 | 合tooldef介面（〔→tooldef：tooldef v0.1.0〕） | tooldef 第1、2條 | map/tooldef.md：v0.1.0 第1、2條 → 第1、2條（tooldef 只有這一版、這兩條） |
 | agent.md | 第22條 | 〔→proc：proc v0.1.4 第2、5條〕 | proc 第11、14條 | map/proc.md |
 | agent.md | 第26條 | 〔→kernel：kernel v0.1.4 第2、3條〕的start、wake | kernel 第22、23條 | map/kernel.md |
-| agent.md | 第27條 | 〔→kernel：kernel v0.1.0～v0.1.5〕 | kernel 第1、2、4～9、11～20、22～27條 | map/kernel.md「新檔每一條的來處」：v0.1.0～v0.1.5 ＝ 1、2、4～9、11～20、22～27（見有問題的第 3 項） |
+| agent.md | 第27條 | 〔→kernel：kernel v0.1.0～v0.1.5〕 | kernel 第1、2、4～9、11～20、22～27條 | map/kernel.md「新檔每一條的來處」：v0.1.0～v0.1.5 ＝ 1、2、4～9、11～20、22～27（見有問題的第 3 項）。**12-08 檢查後改成整份「kernel規範」、不列條號**（使用者第 213 段） |
 | agent.md | 第27條 | AOS_KERNEL（〔→kernel：kernel v0.1.5 第1條〕） | kernel 第4條 | map/kernel.md：v0.1.5 第1條 → 第4條 |
 | agent.md | 第27條 | 〔→kernel：kernel v0.1.4 第4條〕的「kernel停時」 | kernel 第24條 | map/kernel.md：v0.1.4 第4條 → 第24條 |
 | agent.md | 第28條 | 〔→proc：proc v0.1.2 第2條〕的cwd | proc 第8條 | map/proc.md |
 | agent.md | 第28條 | 本體夾（〔→kernel：kernel v0.1.5 第2條〕） | kernel 第5條 | map/kernel.md |
-| agent.md | 第28條 | 〔→kernel：kernel v0.1.5 第2條〕「target自己的規範…」（最後一行） | kernel 第5條 | map/kernel.md（見有問題的第 1 項） |
+| agent.md | 第28條 | 〔→kernel：kernel v0.1.5 第2條〕「target自己的規範…」（最後一行） | kernel 第5條 | map/kernel.md（見有問題的第 1 項）。**12-08 檢查後拿掉了後面落空的括號** |
 | agent.md | 第35條 | 〔→kernel：kernel v0.1.0（只收絕對路徑那條）〕 | kernel 第9條 | map/kernel.md |
-| agent.md | 第38條 | 〔→llm-kernel：llm kernel v0.1.2 第1條〕 | llm kernel 第11條 | map/llm-kernel.md：v0.1.2 第1條 → 第11條 |
+| agent.md | 第38條 | 〔→llm-kernel：llm kernel v0.1.2 第1條〕 | llm kernel 第11條 | map/llm-kernel.md：v0.1.2 第1條 → 第11條。同一個括號裡「llm介面第7條、第15條」會讀成 llm介面第15條，12-08 檢查後換順序成「（第15條、llm介面第7條、llm kernel 第11條）」（05b 發現 3；紀錄在 map/agent.md） |
 | agent.md | 第40條 | 〔→llm-kernel：llm kernel v0.1.2 第3條〕 | llm kernel 第13條 | map/llm-kernel.md：v0.1.2 第3條 llm tokens → 第13條 |
 | agent.md | 第42條 | 〔→proc：proc v0.1.4 第8條〕 | proc 第17條 | map/proc.md |
 | agent.md | 第42條 | 〔→llm-kernel：llm kernel v0.1.2 第2條〕 | llm kernel 第12條 | map/llm-kernel.md：v0.1.2 第2條 流水帳 → 第12條 |
@@ -156,9 +156,12 @@
 ## 有問題的
 
 1. **agent.md 第28條最後一行「（那句舉的agent例子不適用）」落空**：佔位換成 kernel 第5條沒問題，但 kernel.md 第5條在搬檔時已經把 UA 的那個 agent 例子（「例如agent用原始碼的預設…」）拿掉了（map/kernel.md 拿不準第 2 項、map/agent.md 拿不準第 12 項）。現在讀起來是「那句舉的例子」卻找不到例子。照規矩沒刪字。建議：拿掉後半括號，或整行改成「agent不另定」；兩邊的對照表都要跟著記。
+   - **結果（12-08 檢查後）**：拿掉括號，改成「…：agent不另定。」；map/agent.md、map/kernel.md 都記了（檢查報告 05a 發現 3、05b 發現 2、05c 同意）。
 2. **mail.md 第4條「被硬收掉的由kernel收，kernel 第30條」**：UA 只寫 kernel v0.1.8（整版）。選了第30條（kernel 拿掉結束的 proc 的 .sock）。X 是由 agent 當 kernel 管的時候，還要加 kernel 第33條（agent 也是 kernel，照第30～32條收）。建議維持第30條；要更完整可寫「kernel 第30、33條」。
 3. **agent.md 第27條「也合kernel規範（kernel 第1、2、4～9、11～20、22～27條）」**：照 UA「kernel v0.1.0～v0.1.5」逐條換，結果是一串很長的號碼，而且把後來 kernel 加的第3條（kill 先讓它自己停）、第10條（不認得的子指令）、第21條（added）、第28～33條（log、收拾 .sock）排除在外。可是本體別的條（第44、53、60條）又要求 agent 照 kernel 第3條停，kernel 第33條也說 agent 照第30～32條收。照字面的範圍跟現在全文的意思對不上。建議：改成整份「kernel規範」，不列條號（要使用者點頭，因為這等於擴大 agent 要合的範圍）。
+   - **結果（12-08 檢查後）**：使用者第 213 段「按推薦。」改成「執行中的本體也合kernel規範：…」（整份，不列條號）；agent 當 kernel 時也照 kernel 第3、10、21、28～33條。紀錄在 map/agent.md「字動了哪些」第27條〔檢查後修〕。
 4. **agent.md 第27條這句講的是「三種切法都叫得到」**，切法在 kernel.md 開頭沒編號的那行；換成的號碼裡不含那行。跟第 3 項一起看。
+   - **結果（12-08 檢查後）**：第 3 項改成整份，開頭那行也在裡面了。
 5. **ext/compact.md 第8條「用timer（timer 第2條）」與 timer 只寫整份的地方**：UA 原本只寫「agent規範v0.1.0・timer」整個系列。compact 這句講的是用 timer 去叫，所以指 add（第2條）；agent.md 第51條「有timer子領域」、第56條「有mail子領域」講的是整個子領域，寫成「timer規範」「mail規範」。兩種寫法不一樣，是照句子選的；若要全夾一律寫條號，第51、56條可改「timer 第1～10條」「mail 第1～11條」。
 6. **一個佔位拆成好幾條時怎麼選的**（其他沒列的都只有一個對得上的條）：
    - timer.md 第10條「〔→ext/tools-call：本體 v0.1.17〕的tools call」：UA 寫整版 v0.1.17；這句講「誰能對它say，誰就能用」，對上 tools-call 第5條（誰能call），也跟 mail.md 第10條同一句一致。
@@ -176,6 +179,7 @@
    - proc.md 第10條：「名字照〔→agent-src：原始碼 v0.1.3（找檔規則）〕：」→「名字照agent・原始碼第4條的找檔規則：」，佔位裡的「（找檔規則）」改成「的找檔規則」留在句子裡。
    - user.md 第3條、第4條、成敗與 agent.md 第16條：一對〔〕或括號裡的兩個佔位指同一個系列的，併成一個引用（系列名只寫一次，例如「llm kernel 第5、17條」）；user.md 外層原本的〔〕照留，只換裡層。
 10. **ext/llm-self.md 檔頭的「換掉 agent・執行中的本體第36條 裡…」**：佔位前後原本各有一個空格，照留；讀起來多一個空格。要清就把兩個空格拿掉。
+    - **結果（12-08 檢查後）**：兩個空格拿掉了，紀錄在 map/ext-llm-self.md「字動了哪些」。
 
 ## 順手抽查的直接引用
 

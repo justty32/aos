@@ -78,6 +78,8 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 
 agent.md、llm-kernel.md 這次怎麼改的，各在 [map/agent.md](agent.md)、[map/llm-kernel.md](llm-kernel.md) 的「12-08 切出 hook」那節。
 
+這節寫的〔→…〕佔位已於 12-08 統一換成新條號，見 [refs.md](refs.md)。
+
 ## 拿不準的
 
 1. **系列名寫「hook介面」**：檔頭照任務書寫「aos hook介面 0.1.0」，所以別的檔的「需要」寫「hook介面 ≥ 0.1.0」、引用寫「hook介面第N條」（任務書「需要」那句寫的是 `hook ≥ 0.1.0`，為了跟引用一致沒照那個寫）。要改成短的「hook」只是換字。

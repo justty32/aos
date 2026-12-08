@@ -33,6 +33,8 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 - agent-src.md 第5條（原始碼 v0.1.5）〔改寫舊版號〕：「（kernel v0.1.5的exec --cwd、proc v0.1.2的cwd／cwd set）」→「（〔→kernel：kernel v0.1.5 第2條〕的exec --cwd、〔→proc：proc v0.1.2 第2條〕的cwd／cwd set）」
 - agent-src.md 第5條（原始碼 v0.1.5）〔改寫舊版號〕：「起來時的cwd見執行中的本體v0.1.13。」→「起來時的cwd見agent・執行中的本體第28條。」
 
+這節寫的〔→…〕佔位已於 12-08 統一換成新條號，見 [refs.md](refs.md)。
+
 ## 拿不準的
 
 1. **檔頭的「需要」只寫了基礎通用規範**：照任務書給的樣子寫。條文其實還用到 kernel（第1條 kernel exec、第2條 AOS_PROC_SELF）、proc（第2條「同proc」、第5條）、tooldef（第4條「合tooldef介面」）、agent・執行中的本體（第1條、第3條「同一組名字」、第5條）。UA 版頭也只寫呼叫格式，所以沒加；要加的話是 kernel ≥ 0.2.0、proc ≥ 0.2.0、tooldef ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0。

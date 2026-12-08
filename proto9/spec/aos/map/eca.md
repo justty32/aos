@@ -36,6 +36,8 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 | v0.1.1 第1條：經 X agent tools call（agent v0.1.17）叫 | 經 X agent tools call（〔→ext/tools-call：本體 v0.1.17〕）叫 | 佔位；tools call 拉成擴充，佔位指 `ext/tools-call` |
 | v0.1.1 第2條：畫面（v0.1.0的open） | 畫面（第1條的open） | 指同一份檔，改成新條號 |
 
+這節寫的〔→…〕佔位已於 12-08 統一換成新條號，見 [refs.md](refs.md)。
+
 ## 拿不準的
 
 1. **第8條要不要編號**：任務書與提案示意寫的是「全文最後加一句」，示意裡沒編號；這裡編成第8條，好讓別處寫「eca 第8條」。不要的話拿掉「8.」就好，意思不變。

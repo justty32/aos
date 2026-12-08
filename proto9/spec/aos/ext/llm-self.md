@@ -1,6 +1,6 @@
 這份是 aos agent 的擴充 llm-self 現在的全文：agent 叫 llm 時，env 也給 AOS_AGENT_SELF。
 
-aos agent 擴充 llm-self 0.1.0（需要 agent・執行中的本體 ≥ 0.2.0；換掉 agent・執行中的本體第36條 裡「hook、llm、人的殼沒有AOS_AGENT_SELF，不會自動帶」那一句）：
+aos agent 擴充 llm-self 0.1.0（需要 agent・執行中的本體 ≥ 0.2.0；換掉agent・執行中的本體第36條裡「hook、llm、人的殼沒有AOS_AGENT_SELF，不會自動帶」那一句）：
 
 ## 叫 llm 時的 env
 
