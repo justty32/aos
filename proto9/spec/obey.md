@@ -1,4 +1,4 @@
-obey 的條文（12-05）：被 kernel 管的那隻願意配合 kernel 到什麼程度，怎麼寫、kernel 怎麼照做。
+obey 的條文（12-05）：被 kernel 管的那隻願意配合 kernel 到什麼程度，怎麼寫、kernel 怎麼照做。12-08 起現行規範在 [aos/](aos/README.md)，本檔是 12-01～12-06 的版本：obey 沒有搬進 [aos/kernel.md](aos/kernel.md)，kernel 的 kill 以那份為準；本檔不算現行。
 
 # obey
 

@@ -1,16 +1,10 @@
-# proto9 的規範
+# proto9 的規範（12-01～12-06 版；現行在 aos/）
 
 這份是 **proto9 自己的**規範。頂層 [`spec/README.md`](../../spec/README.md) 的總原則（**規範沒寫的，就是允許**）與第 1 條（**能用 unix 路徑循址到的東西 `X`，`X/.aos` 就是 `X` 的 aos 屬性描述**）在 proto9 一樣成立，這裡不重抄、只連過去。這裡的條文都是 proto9 在頂層之上多加的；開發途中會斟酌擢升到頂層。概念在 [concept.md](concept.md)。
 
-介面怎麼寫在 [iface.md](iface.md)（12-06 照使用者親手寫的 aos介面通用規範 v0.1 改寫：用物件 A 描述 target 時照規則 1～5 依序判斷——可執行檔跑 `A <target>`、可讀檔配程式跑、可寫檔寫進去等回覆、資料夾跑入口 `.iface`／`.exec` 或比佈局；答案走 stdout，第一行 `ok` 是符合、`error: …` 是判不了、其他是不合，stdout 空時看返回碼（0 合、2 判不了、其他不合）；資料夾被執行時跑 `.exec`；aos 自己的介面檔第一行 `#!` 指向 `$AOS_HOME/bin/schema-check`（12-07 下午前是 `$AOS_HOME/tool/schema-check`；`$AOS_HOME` 照 apt 佈局，見 [aos 呼叫格式](../user-advice/20261207-aos呼叫格式.md)「aos安裝佈局（$AOS_HOME）v0.1.0」）、下面純 JSON。12-07 照 [aos 呼叫格式](../user-advice/20261207-aos呼叫格式.md) 改過：入口拿掉 `.aos/` 那一層、答案改走 stdout；現在依 v0.0.9）。
+**12-08 起現行規範在 [aos/](aos/README.md)**（kernel、proc、agent…一個系列一個檔，寫法以那個夾自己的 README 為準）；本檔是 12-01～12-06 的版本。介面看 [aos/iface.md](aos/iface.md)，工具描述看 [aos/tooldef.md](aos/tooldef.md)。**本檔第 26～43 條（kernel pack、根基、daemon 與 init）沒有搬進 `aos/`，不算現行規範也不算作廢；要用時照 `aos/` 的規矩重寫進去。** 旁邊三份舊檔：[iface.md](iface.md) 是使用者 12-06 親手寫的 aos介面通用規範 v0.1 舊原文加細則，以 `aos/iface.md` 為準（安裝佈局當時照 [aos 呼叫格式](../user-advice/20261207-aos呼叫格式.md)「aos安裝佈局（$AOS_HOME）v0.1.0」）；[obey.md](obey.md) 是 12-05 的 obey（被 kernel 管的那隻願意配合到什麼程度），沒有搬進 `aos/kernel.md`，kernel 的 kill 以那份為準、不算現行；[tool.md](tool.md) 是 agent 的工具的條文（12-06 晚，使用者「都先按照推薦……對了，.aosm不要濫用，以及可以去做結構化參數了，善用json和json schema」），§1 以 `aos/tooldef.md` 為準，§2～§4 細則與 §7 舊程式清單照留。
 
-obey（被 kernel 管的那隻願意配合到什麼程度）的條文收在 [obey.md](obey.md)（12-05）。
-
-agent 的工具（tool 介面、`tools/` 裡每支工具旁邊一份 MCP 形狀的 `NAME.json`、參數是 JSON 物件用 JSON Schema 驗）的條文收在 [tool.md](tool.md)（12-06 晚，使用者「都先按照推薦……對了，.aosm不要濫用，以及可以去做結構化參數了，善用json和json schema」）。
-
-aos 各領域規範（kernel、proc、agent…）現在的全文在 [aos/](aos/README.md)（12-08 起，一個系列一個檔）；那個夾的寫法跟本檔的規矩不同（不逐條附來源、不標定或【擬】），以那個夾自己的 README 為準。
-
-規矩：
+規矩（只管本檔）：
 
 - 一條一句（粗體），下面附「來源（使用者某日，逐字）」與「現在照這條做的程式」。
 - 每條標狀態：**定**＝使用者明說；**【擬】**＝使用者說「先照推薦」「都按推薦」之類，或 eca-aos／main-alt 擬的、使用者沒反對。【擬】的可以撤。

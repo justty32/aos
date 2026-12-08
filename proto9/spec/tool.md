@@ -1,4 +1,4 @@
-tool 規範：agent 的工具＝合 tooldef 介面 v0.1.0 的東西（12-07 取代 12-06 的「旁邊一份 NAME.json、參數走 argv」）——描述是資料夾的 `X/tooldef.json` 或檔案的 `X tooldef`，內容 MCP 形狀（name、description、inputSchema），叫的時候照呼叫格式、參數 JSON 走 stdin；這份收 tooldef 原文、還有效的細則、改前改後與跟不上的程式。
+tool 規範：agent 的工具＝合 tooldef 介面 v0.1.0 的東西（12-07 取代 12-06 的「旁邊一份 NAME.json、參數走 argv」）——描述是資料夾的 `X/tooldef.json` 或檔案的 `X tooldef`，內容 MCP 形狀（name、description、inputSchema），叫的時候照呼叫格式、參數 JSON 走 stdin；這份收 tooldef 原文、還有效的細則、改前改後與跟不上的程式。12-08 起現行規範在 [aos/](aos/README.md)，本檔是 12-01～12-06 的版本：§1 以 [aos/tooldef.md](aos/tooldef.md) 為準，§2～§4 細則與 §7 舊程式清單照留。
 
 # tool 規範
 

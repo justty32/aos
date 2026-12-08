@@ -1,3 +1,5 @@
+proto9 的概念 8 條：12-08 起現行規範在 [aos/](aos/README.md)，本檔是 12-01～12-06 的版本；這 8 條沒有搬進 `aos/`（[aos/base.md](aos/base.md)「一、概念」只講到檔案系統、unix 路徑、物件、介面），不算現行規範也不算作廢；要用時照 `aos/` 的規矩重寫進去。
+
 # proto9 的概念
 
 這份是 **proto9 自己的**概念：proto9 認為 aos 是什麼。頂層 [`spec/concept.md`](../../spec/concept.md) 的「以 unix 路徑為核心」與「獨特在自由」在 proto9 一樣成立，這裡不重抄。這裡只寫 proto9 多出來的幾條；開發途中會斟酌擢升到頂層。規範在 [README.md](README.md)。
