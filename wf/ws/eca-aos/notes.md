@@ -32,12 +32,12 @@
 - [2026-12-07](notes/2026-12-07.md)（50 KB）
 - [2026-12-08](notes/2026-12-08.md)（42 KB）
 
-## 現況（2026-12-08 16:15）
+## 現況（2026-12-08 16:35）
 
-- 交接看 [`wf/HANDOFF.md`](../../HANDOFF.md) 16:15 那條（背景在跑什麼、回來要做什麼都在那裡）。
-- 規範在 `proto9/spec/aos/`（tag `spec-1208`；之後改到 kernel 0.3.0、agent 0.2.2、mail 0.2.2、timer 0.2.1、compact 0.1.1、llm kernel 0.2.1、使用者專區 0.2.1、proc 0.2.1）；原話記在 `proto9/spec/aos-原話.md`（記到第 224 段）。
-- 原型四輪：十一、十二、拆檔、十三都驗過（現在 1305／36）；**第十四輪明天一開工就派**（任務書 `wf/ws/eca-aos/原型第十四輪-任務書.md`）。使用者每天 17:00 關機。
-- 文件 tidy 三路做完。規劃線報告 `proto8/thinking/2026-12/08/模仿proto8要做到哪-1208.md`（六題等他答，不急）。push：見流水帳最後。
+- 交接看 [`wf/HANDOFF.md`](../../HANDOFF.md) 16:35 那條（今天怎麼收尾、明天照什麼順序做都在那裡）。
+- 規範在 `proto9/spec/aos/`（tag `spec-1208`；之後改到 kernel 0.3.0、agent 0.2.2、mail 0.2.2、timer 0.2.1、compact 0.1.1、llm kernel 0.2.1、使用者專區 0.2.1、proc 0.2.1）；原話記在 `proto9/spec/aos-原話.md`（記到第 226 段）。
+- 原型：十一、十二、拆檔、十三驗過（1305／36）；第十四輪切塊做：安裝程式第一版 `proto9/install/` 驗過（52／0）、llm-self＋洞 150 在背景跑（子二）、eca 與 `proto9/home` 退場明天。使用者每天 17:00 關機。
+- 方向（第 225、226 段）：proto8 與 proto9 不並存，proto9 準備就緒後他自己拿掉 `~/aos-home`（我不動），愈快愈好；明天同時擬「裝一份真的、接手 proto8」的計劃，他說了才動手。push：16:14 推過，之後的 16:52 收尾再推。
 
 ## 2026-12-08 下午的流水帳（13:14 之前的在 [notes/2026-12-08.md](notes/2026-12-08.md)）
 
@@ -75,3 +75,5 @@
 - 16:26（date 實測）使用者（逐字）：「把repo的.gitignore改掉」→ 夾名改回 `proto9/install/`。查過 repo 裡沒有別的被擋的 install/ 夾；我定的做法：不刪 `install/` 那一行（別處的建置產物照擋），在下一行加例外 `!proto9/install/`。派 sonnet 寅二（.gitignore 加一行、`proto9/installer` 搬成 `proto9/install`、改四處的字、重跑 test.sh 要 52／0、一筆交完含 --rm；16:40 前交）。背景：子二（llm-self＋洞150）、寅二。
 - 16:27（date 實測）寅二回來：9a0c70719（沒 push）。.gitignore 第 3 行 `!proto9/install/`；`proto9/installer` → `proto9/install`（三個檔，舊夾沒了）；我自己重跑 `./proto9/install/test.sh`：52 PASS／0 FAIL。**之後一律寫 `proto9/install/`。** 背景只剩子二（llm-self＋洞150）。
 - 16:30（date 實測）使用者（逐字，我親手記成原話檔第 225 段，連同「把repo的.gitignore改掉」）：「然後我不打算讓proto8和proto9共存。我之後打算直接放掉proto8。~/aos-home會直接拿掉。反正後續就是讓proto9新起的樹收拾殘局。然後剩下都先按照推薦。」→ **規劃線第 1 題不照推薦：proto8 與 proto9 不並存，之後直接放掉 proto8、~/aos-home 拿掉，proto9 新起的樹接手**（什麼時候、誰拿掉沒說：我不動 ~/aos-home，等他說）；第 2～6 題先照推薦（全新的試用 eca／CLI 用自己的 shell 打指令、不做橋／不要不經 CLI 的 agent／一個 kernel、agent 平放／工具包用 proto8 現成的包）。**原話記到第 225 段。** 「裝一份真的」計劃照這個方向擬。
+- 16:31（date 實測）使用者（逐字，我親手記成第 226 段）：「等一切準備就緒，我就要把aos home拿掉。愈快愈好，proto8的效能實在太差了」→ **~/aos-home 他自己拿，時機是 proto9 準備就緒之後；我不動它。讓 proto9 能接手要愈快愈好**：明天第十四輪（eca）一派出去，就同時派人擬「裝一份真的、接手 proto8」的計劃（底稿是規劃線報告＋第 225 段的方向），擬好給他看，他說了才動手。**原話記到第 226 段。**
+- 16:38（date 實測）使用者跑 /context（49%）：「整理一下，我要compact」→ HANDOFF 換成 16:35 那條、現況改寫。背景：子二（llm-self＋洞150）、16:52 的提醒。compact 後先讀 HANDOFF 與這份，接著做「今天收尾」那三步。
