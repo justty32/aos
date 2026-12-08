@@ -1,10 +1,69 @@
-照 12-07 的規範（呼叫格式 v0.0.9〔回覆最後附收尾 `\0exit N\n`〕與 v0.0.10 第 9 條〔子領域包好〕、kernel v0.1.0～0.1.5、proc v0.1.0～0.1.2、agent 原始碼 v0.1.0～0.1.5、agent 執行中的本體 v0.1.0～0.1.13〔含返回碼 3、ask 不乾等、`-k`、`ctl pause -t`、chat 不乾等、goal `-m`、cancel 事件、停了再起、agent 也是 kernel、cwd 只歸 proc〕、tooldef v0.1.0）做的一個能跑的原型，Python 標準庫、自成一套（不靠 proto8／proto9 的 py）；`run.sh` 716 項全過（假模型、不連網），`real.sh` 接本機 LiteLLM proxy 的真模型跑一題；目的是用實作把規範的洞逼出來，洞列在最後一節。
+照規範 tag `spec-1208`（[`proto9/spec/aos/`](../../spec/aos/README.md)）的底層做的一個能跑的 agent 原型，Python 標準庫、自成一套（不靠 proto8／proto9 的 py）。主線做完的：[base](../../spec/aos/base.md) 的呼叫規則、[kernel](../../spec/aos/kernel.md)、[proc](../../spec/aos/proc.md)、[hook](../../spec/aos/hook.md)（agent 這邊）、[llm](../../spec/aos/llm.md)（假模型與 `llm/litellm`）、[agent-src](../../spec/aos/agent-src.md)、[tooldef](../../spec/aos/tooldef.md)、[agent](../../spec/aos/agent.md)（除了「用量」「接上 timer」「接上 mail」三節）；擴充做了 [goal](../../spec/aos/ext/goal.md) 與 [tools-call](../../spec/aos/ext/tools-call.md)。沒做、留給後面幾輪的：第十二輪 timer、mail、agent 的用量（`llm` 事件名字先保留、從來不發）、compact；第十三輪 llm kernel、user；第十四輪 eca、llm-self、home、iface、iface-check、安裝。`run.sh` 882 項全過（假模型、不連網），`real.sh` 接本機 LiteLLM proxy 的真模型；目的是用實作把規範的洞逼出來，第十一輪的洞在 [洞100起-第十一輪](../../../proto8/thinking/2026-12/08/洞100起-第十一輪.md)，之前的列在最後一節。
 
-# agent-1207：照 12-07 規範的 agent 原型
+# agent-1207：照 spec-1208 的 agent 原型
 
-← [proto9](../../README.md)｜規範：[20261207-aos呼叫格式](../../user-advice/20261207-aos呼叫格式.md)（分隔線之前與檔尾「AI 自己加的或改的」）｜過程：[agent介面-1207](../../../proto8/thinking/2026-12/07/agent介面-1207.md)
+← [proto9](../../README.md)｜規範：[proto9/spec/aos/](../../spec/aos/README.md)（tag `spec-1208`）｜第十一輪的洞：[洞100起-第十一輪](../../../proto8/thinking/2026-12/08/洞100起-第十一輪.md)｜第十輪以前照的：[20261207-aos呼叫格式](../../user-advice/20261207-aos呼叫格式.md)｜過程：[agent介面-1207](../../../proto8/thinking/2026-12/07/agent介面-1207.md)
 
-**結論：規範裡能測的條目都做出來、都測過，`run.sh` 716 項 PASS、0 FAIL（第十輪約 218 秒，機器很忙時）；真模型那支 `real.sh` 也過（12-07 第九輪、第十輪用 `chatgpt-gpt-6-sol` 21 項 PASS、0 FAIL；第九輪多測了 kill 再 start 之後模型還記得第一題的答案、`layout-check` 合）。** 12-07 傍晚照使用者當天定的第 99～115 段（條文還在寫，以派工的 14 條為準）改的（第九輪）都做了、都有測（run.sh 第 14 節，其他節跟著改）；之前幾輪的做法列在後面（第九輪改掉的標了）。
+**結論（第十一輪，12-08）：spec-1208 底層裡能測的條目都做出來、都測過，`run.sh` 882 項 PASS、0 FAIL（約 290 秒）；`real.sh` 用 `chatgpt-gpt-6-sol` 27 項 PASS、0 FAIL（31 秒，多了第 4d 節：tools call、`--from`、停時 `ask` 回 3）。** 第十一輪做了什麼、照哪一條、run.sh 哪一節測的，見下面「第十一輪」；第十輪以前的做法照留在後面（條號是舊的 UA 版號，第十一輪改掉的在「第十一輪」裡寫了）。
+
+第十輪以前的結論（12-07）：`run.sh` 716 項 PASS、0 FAIL；`real.sh` 用 `chatgpt-gpt-6-sol` 21 項 PASS、0 FAIL。
+
+## 第十一輪（12-08，照 spec-1208 的底層）
+
+條號照 `proto9/spec/aos/` 各檔現在的編號；「15.x」是 run.sh 第 15 節，其他節號是舊節裡跟著改的。規範沒寫、原型自己取的，run.sh 裡註「規範沒寫，原型取的」，洞記在 [洞100起-第十一輪](../../../proto8/thinking/2026-12/08/洞100起-第十一輪.md)。
+
+**base（呼叫規則）**
+
+- 第 3 條收拾：agent、kernel 正常停時拿掉自己開的 `.sock`、`.in`、`.out`（`aoslib.serve` 停的時候刪）。15.3。
+- 第 6 條：沒有收尾時的英文改寫成「(base spec, call rule 6)」，說去看對方的 log（proc 第 9 條）；自己執行的包裝、轉手的（kernel `procs`、aoscall）照舊把對方的 N 接著傳。1.6b、1.3b。
+
+**kernel**
+
+- 第 10 條：不認得的子指令回 2、什麼都不做，英文說「(nothing done)」；`kernel log` 不再是 kernel 的呼叫。1.6、15.1。
+- 第 21 條：`ls -l` 對 add 進來的寫 `added`（洞 87）。15.1。
+- 第 22 條：`start` 收 stopped、sleeping 都可以（洞 91）；對停著、睡著的 `kernel procs <id> …` 回 127 時英文多說一句怎麼起（洞 86）。14.4。
+- 第 27 條：一起來就結束的不算起來：回 1、附它 log 最後幾行（只取這次分隔行之後的），不給 id、不列、PROC 不留（洞 100）；已經在名冊裡的 `start` 時一起來就結束，照留、記 stopped。14.1、15.1。
+- 第 28 條：`PROC/log` 由 kernel 開：0600、附加、起之前超過 1 MiB 就修剪成最後 64 KiB（從整行起）、寫分隔行 `<時間> kernel: starting <target>`。15.1。
+- 第 29 條：頂層 kernel 自己的 log 在 `K/log`（不再是 `K/kernel/log`），行首 `<時間> kernel: `；agent 同時是 kernel 時，kernel 那部分寫進同一個 `X/log`、行首 `kernel:`。頂層 kernel 還答 `state`、`log`、`ctl stop`（洞 101）。2.1、3.4、14.8、15.1。
+- 第 30 條：proc 死了（含被別人 SIGKILL），kernel 在記 stopped 之前收掉它頂層與領域夾一層的 socket、FIFO；普通檔、連結、更深的不動（洞 102）。15.1。
+
+**proc**
+
+- 第 4、16 條：`X log` 印最後 20 行、最多 1 KB（從整行起；最後一行本身超過 1 KB 就印它的最後 1 KB）；沒有 log 回 1。3.4、15.2。
+- 第 6 條：不認得的呼叫回 2、什麼都不做。15.2、15.7。
+- 第 11～15 條：log 一行 `<UTC 時間> <領域>: 一句話`；agent、kernel 只寫到 stderr，由起它的 kernel 接進 `PROC/log`；說的話不進 log（BUG 行只記是哪個指令、什麼例外）。2.1、15.1、15.2。
+
+**hook（agent 這邊）**
+
+- 第 12 條：叫不動的 hook（刪了、不能執行、socket 沒人答）放行，`X/log` 記一行「… hook <名字> could not be started (<為什麼>); let it through」；跑了而失敗的照舊擋（-b）。15.4。
+- notify hook 照舊排一條隊依序跑（第十輪以前就這樣）。
+
+**agent**
+
+- 第 12 條：不支援 proc 的 `X ctl pause`／`resume`，回 2、一行英文（洞 114）。3.1、15.5。**改掉的**：以前 `X ctl pause` 等於 `agent ctl pause`。
+- 第 15 條／llm 第 7 條：模型回的多的鍵不理。15.5。
+- 第 16 條：不自動重試；`llm_failed` 帶 `exit`（叫不動時 `null`）。15.5。
+- 第 18 條：`tools ls -j`（執行中與原始碼都收）。15.5。
+- 第 19～21、30、41 條：內建事件變 12 個，多 `started`、`parked`、`llm`（`llm` 名字保留、不發，第十二輪做，洞 112）。`started` 每次起來（含 wake）發，帶 `init`（從原始碼起是 true）；一次性的 `S agent ask` 不發。11.3、15.5。
+- 第 22～25 條：before_tool 的 -b hook 印 `{"args": {...}}` 就換掉參數，後面的 hook 拿到新的與 `orig_args`；印別的放行、記一行；叫不動的放行、不換；`tool` 事件帶 `args`（換過的）與 `orig_args`；history 留模型的原參數。15.5。
+- 第 26、34、43～48 條：停時正在跑的那一輪、收件匣的話都留著（存進 `save.json`），再起後跟下一句一起送（洞 103）；還在等的 `ask`（含 `-k`、`--queue`）與 chat 回 3、最後一行是 id，`listen` 回 1；再起後 `listen <id>` 拿得到（答過的也存，洞 108）。15.5（real.sh 4d）。**改掉的**：第九輪停時照 cancel 拿掉正在跑的那一輪（洞 90）。
+- 第 29 條：送給 llm 的多一個 `"round"`（這一輪的句子、有 from 就帶）。第 33 條：這一輪最後一筆 assistant 帶 `"ids"`。15.5、8.5（litellm 不往外送 round、ids、from）。
+- 第 30～32 條：llm 回 3 = 擱著：不併進下一句，發 `parked`、`ask` 回 3；`status` 多一行 `parked: …`（洞 113）；`ctl retry [<id>]` 重跑（擱著的、llm 失敗停下的都行，洞 107）；`ctl cancel` 不給 id 連擱著的一起丟（洞 104）。15.5。
+- 第 35～37 條：`say`／`ask`／`chat --from <絕對路徑>`；aoscall 沒給時自動補 `--from $AOS_AGENT_SELF`；history、`received`、`before_received`、`round` 都帶 from；`history ls` 印成 `user (from X)`（洞 105）；一次性的 `S agent ask` 也收 `--from`。15.5、9.6。
+- `X log`、未知呼叫（proc 第 4、6 條）照 proc 那邊。
+
+**agent-src**：第 2 條未知呼叫回 2、什麼都不做；`S agent tools ls -j`；`S agent tools call` 回 2（原始碼不跑工具）。15.5、15.6、15.7。
+
+**tools-call（擴充）**：`X agent tools call <名字>`，stdin 是參數（空＝`{}`）；照 before_tool hook（可擋、可換參數）、跑工具、發 `tool` 事件（id `ext-N`），不進 history、不算進 `done` 的 tools；忙、暫停時也馬上叫；呼叫的人斷線就停工具；agent 停時停工具、回 4。回 0（工具成功）、4（工具跑了但失敗，stdout 是工具的）、1（沒跑：沒這個工具、參數不對、被擋）。等多久是自己定的 300 秒（洞 111）。15.6（real.sh 4d）。
+
+**goal**：對過 `ext/goal.md`，第十輪以前的做法合，沒改；第 10 節照舊測。
+
+**llm**：fake-llm 收 `round`、回 3（`park`、`parkuntil <檔>`）、多帶鍵（`extrakeys`）；`llm/litellm` 不往外送 round、ids、from（8.5）。
+
+**layout-check**：白名單補 `status`、`ctl`、`cwd`、`logs`、`log.<副檔名>`（洞 97）。
+
+**沒做的**：agent 的「用量」「接上 timer」「接上 mail」三節（第十二輪），llm kernel、user（第十三輪），eca、llm-self、home、iface、iface-check、安裝（第十四輪）。
+
 
 第十輪（12-07 晚，第 125、126 段甲：agent 不另設 cwd）：
 

@@ -1,4 +1,4 @@
-scratch: /home/guanyu/.aos/scratch/agent-1207/run-20261207-155338-H5yf
+scratch: /home/guanyu/.aos/scratch/agent-1207/run-20261208-130949-4mHA
 
 # 1. call format v0.0.9
 PASS 1.2 self-exec a file (N <argv>)
@@ -30,8 +30,8 @@ PASS 1.5 .sock wins over .in/.out (iosock has both; its .in has nobody reading)
 PASS 1.6 v0.0.9 rule 6: the exit code comes back over .sock (the trailer): kernel kill nosuch -> 1
 PASS 1.6 ... aoscall stripped the trailer: one line, no NUL
 PASS 1.6 ... the raw reply ends with the trailer \0exit 1\n, the only NUL in it
-PASS 1.6 ... usage error -> 2
-PASS 1.6 ... argv must start with the domain at X/.sock -> 2
+PASS 1.6 ... usage error -> 2 (kernel rule 10: an unknown subcommand does nothing)
+PASS 1.6 ... at K/.sock a kernel's argv starts with "kernel": ls alone is an unknown call -> 2 (proc rule 6)
 PASS 1.6b a reply with trailer 0 -> 0, the content without the trailer
 PASS 1.6b ... trailer 1 -> 1 (aoscall exits with N)
 PASS 1.6b ... a reply that is only \0exit 0\n -> 0, empty
@@ -53,13 +53,13 @@ PASS 1.7 stderr goes with stdout (self-exec)
 # 2. kernel v0.1.0-0.1.2
 PASS 2.1 exec <S> -> 0, last line is the proc id
 PASS 2.1 ... stdout is just the id (nothing else printed on success)
-PASS 2.1 exec answered within 1 s (420 ms, aoscall start included)
+PASS 2.1 exec answered within 1 s (312 ms, aoscall start included)
 PASS 2.1 the id is a new one (not alice)
-PASS 2.1 the agent runs with AOS_PROC_SELF = PROC = K/kernel/procs/<id> (pid 1428781)
+PASS 2.1 the agent runs with AOS_PROC_SELF = PROC = K/kernel/procs/<id> (pid 2152711)
 PASS 2.1 ... run with no argv (cmdline: the interpreter, then S/.exec, nothing more)
 PASS 2.1 ... PROC is a real folder there, not a link (user-advice 12-07, part 101); no K/bodies/
 PASS 2.1 ... the agent opened .sock and wrote the proc's state there (running) and its own status (agent/status: idle)
-PASS 2.1 ... and writes its own log, PROC/log (where the kernel also sends its stdout+stderr, kernel v0.1.3)
+PASS 2.1 ... and writes its own log lines on its stderr, which the kernel joined to PROC/log (proc rules 11, 12, 14: '<time> agent: ...')
 PASS 2.1 exec a non-runnable target -> 1
 PASS 2.1 exec a relative path -> error, English, says use an absolute path
 PASS 2.1 exec a URL-like target -> 1 (not a unix path; this kernel takes paths only)
@@ -73,7 +73,7 @@ PASS 2.1 exec a bare proc (a shell script)
 PASS 2.1 ... it got no argv, AOS_PROC_SELF = K/kernel/procs/envproc (absolute), AOS_KERNEL = K (kernel v0.1.5), cwd there
 PASS 2.1 ... and wrote its state there
 PASS 2.1 ... what it printed (stdout and stderr) is in its log, PROC/log (kernel v0.1.3), nowhere else
-PASS 2.1 the kernel writes its own log into K/kernel/log (user-advice 12-07, part 104: not K/log); its stderr is empty
+PASS 2.1 the kernel writes its own log into K/log (kernel rule 29; no K/kernel/log any more); what it was started with gets nothing
 PASS 2.1 ... kill it (through the root K/kernel/kill: the kernel serves K/kernel/kill.sock)
 PASS 2.1 ... stopped (kept)
 PASS 1.6 an empty success is not empty bytes: kernel ls on an empty kernel is just \0exit 0\n
@@ -128,20 +128,19 @@ PASS 3.2 the agent's own status is apart (agent v0.1.1): X agent status
 PASS 3.2 ... X agent state is the same
 PASS 3.2 ... X/agent status (BODY/agent/.sock: argv after "agent")
 PASS 3.2 ... X/agent/status is a readable file (printed by rule 4)
-PASS 3.1 proc v0.1.2 (optional) X ctl pause: the agent does it (= agent ctl pause)
-PASS 3.1 ... the agent's status says paused
-PASS 3.1 ... X ctl resume
-PASS 3.1 ... idle again
+PASS 3.1 agent rule 12: X ctl pause (proc rule 7, optional) is not done by this agent -> 2
+PASS 3.1 ... the agent's status is not touched
+PASS 3.1 ... X ctl resume -> 2
 PASS 3.1 ... X ctl cancel -> 2 (cancel is the agent's: agent ctl cancel)
 PASS 3.1 the agent's ctl has no stop: X agent ctl stop -> error
 PASS 3.1 ... it is still running
 PASS 3.3 src: last line is the source
-PASS 3.4 proc v0.1.1 (optional) X/log: a readable file, the proc's own log (printed by rule 4)
-PASS 3.4 ... X log as a call prints the same
-PASS 3.4 ... (the same text)
-PASS 3.4 the kernel's own log: K/kernel/log, a readable file (user-advice 12-07, part 104)
-PASS 3.4 ... and the call K kernel log (K log is not a kernel's: argv starts with kernel)
-PASS 3.4 ... K log -> 2
+PASS 3.4 proc rule 9 (optional) X/log: a readable file, the proc's log (printed by call rule 4)
+PASS 3.4 ... X log as a call prints its last lines (proc rule 16)
+PASS 3.4 ... (the end of the same text)
+PASS 3.4 the kernel's own log: K/log, a readable file (kernel rule 29)
+PASS 3.4 ... and the call K log (the top kernel answers the proc calls, proc rule 4; its last lines, proc rule 16)
+PASS 3.4 ... K kernel log -> 2 (no such kernel call, kernel rule 10)
 PASS 3.1 ctl stop -> 0 (its reply, trailer and all, is out before the process ends)
 PASS 3.1 ... the process ends
 PASS 3.1 ... its state file says stopping
@@ -154,7 +153,7 @@ PASS 4.1 ... with S's tools
 PASS 4.1 ... with S's hooks (blockable before_tool in the folder)
 PASS 4.1 ... nothing left running
 PASS 4.1 S agent ask -t 1 (our own here): times out -> exit 124 and error: ; a one-shot cannot answer later
-PASS 4.1 ... after about 1 s (1513 ms)
+PASS 4.1 ... after about 1 s (1336 ms)
 PASS 4.1 ... the one-shot and its llm are gone
 PASS 4.1 S agent ask -t 0 -> 2
 PASS 4.2 S agent llm
@@ -221,7 +220,7 @@ PASS 5.5 --queue: one answer each (tool results: slept 1 / echo: waits its turn)
 PASS 5.6 ask -t 5: answered in time -> 0
 PASS 5.6 ask -t 1, already in the round -> 3 (taken: do not send it again), cannot withdraw (English)
 PASS 5.6 ... the last line is its id (m13; agent v0.1.0 #5)
-PASS 5.6 ... after about 1 s (1248 ms)
+PASS 5.6 ... after about 1 s (1152 ms)
 PASS 5.6 ... it says how to listen later
 PASS 5.6 ... and it does answer: listen <id>
 PASS 5.6 ask -t 1, waiting for the next model call -> 124 (not 3: withdrawn)
@@ -238,7 +237,7 @@ PASS 6.2 agent status: idle
 PASS 6.2 state first line: busy
 PASS 6.2 ... back to idle
 PASS 6.1 agent ctl pause during a tool call -> 0
-PASS 6.1 ... it answered only once it really stopped between two steps (the tool runs 1.5 s; 1550 ms; user-advice 12-07)
+PASS 6.1 ... it answered only once it really stopped between two steps (the tool runs 1.5 s; 1535 ms; user-advice 12-07)
 PASS 6.1 ... so the status is paused already when it answers
 PASS 6.1 ... the tool finished, the model not asked yet
 PASS 6.1 edit history while paused
@@ -259,7 +258,7 @@ PASS 6.1 ... a new sentence waits while paused
 PASS 6.1 ... and is answered after resume
 PASS 6.1 bad ctl word -> 2
 PASS 6.3 agent ctl pause -t 0.5 while a 2 s tool runs -> 3 (v0.1.1: the request stays), English
-PASS 6.3 ... after about 0.5 s (602 ms), not paused yet
+PASS 6.3 ... after about 0.5 s (1147 ms), not paused yet
 PASS 6.3 ... the request stays: it stops between two steps later
 PASS 6.3 ... (the tool finished, the model not asked yet)
 PASS 6.3 ... resume: it goes on
@@ -322,7 +321,7 @@ PASS 8.2 stdin carries the tooldefs
 PASS 8.3 llm prints junk -> the round stops; ask (no -k) ends at once with 3 (taken; v0.1.3): 'llm failed: <reason>'
 PASS 8.3 ... the last line is its id (m8)
 PASS 8.3 ... line 1 is just that; the English after it says the id (m8) stays, goes with the next round, listen <id>
-PASS 8.3 ... at once (188 ms)
+PASS 8.3 ... at once (225 ms)
 PASS 8.3 ... llm_failed fired
 PASS 8.3 ... back to idle
 PASS 8.3 ... status line 2 says who waits and why (ours)
@@ -335,17 +334,17 @@ PASS 8.3 ... and the second
 PASS 8.3 ... status has no waiting line now
 PASS 8.3 ... (just the one line)
 PASS 8.3 llm set with --fail; ask -k -t 1 does not end at once: it times out -> 3, the third text (stays, goes with the next one)
-PASS 8.3 ... after the -t, about 1 s (1188 ms)
+PASS 8.3 ... after the -t, about 1 s (1115 ms)
 PASS 8.3 cancel the round that took the waiting ones along
 PASS 8.3 ... the waiting ones are cancelled with it
 PASS 8.3 ... and their lines leave the history too (26 lines)
 PASS 8.3 a one-shot S agent ask whose llm fails -> exit 1 at once, 'error: ' (no next sentence can come; ours)
-PASS 8.3 ... (254 ms)
+PASS 8.3 ... (311 ms)
 PASS 8.3 ... -k too: a one-shot has no next round, so it still fails at once (ours)
 
 # 8a. running agent v0.1.3: ask does not just wait (-k, --keep-waiting)
 PASS 8.8 llm fails -> ask (no -k, default -t 600) ends at once with 3: 'llm failed: <its stdout>'
-PASS 8.8 ... at once (165 ms), with the id (m14), the last line
+PASS 8.8 ... at once (214 ms), with the id (m14), the last line
 PASS 8.8 ... line 2 on (English): the id stays, goes with the next round, listen <id>, or -k
 PASS 8.8 ... the sentence is in the history
 PASS 8.8 ... and waits (status line 2)
@@ -357,7 +356,7 @@ PASS 8.9 ... and the ask -k gets that answer (aoscall 0)
 PASS 8.9 ... listen <id> of the ask that failed at once answers it too
 PASS 8.9 ... the history: the three user lines, then the one answer
 PASS 8.10 ask --keep-waiting -t 1.5: waits to the -t, then 3 and the timeout text (taken in, its round stopped, stays)
-PASS 8.10 ... after about 1.5 s (1722 ms)
+PASS 8.10 ... after about 1.5 s (1612 ms)
 PASS 8.10 ... still in the history
 PASS 8.10 ... answered with the next sentence
 PASS 8.10 ... listen <id> gets it
@@ -401,6 +400,8 @@ PASS 8.5 ... tools as OpenAI function tools (name, description, parameters = inp
 PASS 8.5 ... the history has the call and the tool entry (id call_x1, name add, 5)
 PASS 8.5 a tool entry with no call before it goes as a user line (OpenAI would refuse it)
 PASS 8.5 ... (seen in the request)
+PASS 8.5 llm rule 6: ask --from (the request has "round" and the history "from" and "ids")
+PASS 8.5 ... litellm sends none of round, ids, from to OpenAI (they are the agent's extra keys)
 
 # 9. tooldef v0.1.0 and running agent v0.1.4: tools
 PASS 9.0 tooldef of a file: X tooldef prints JSON
@@ -445,7 +446,7 @@ PASS 9.5 --desc - reads it from stdin (our own)
 PASS 9.5 ... ls
 PASS 9.5 --desc 'two words' over .sock -> 2 (argv is split on spaces)
 PASS 9.5 rm and add again without --desc: back to the tooldef's
-PASS 9.6 a tool gets AOS_AGENT_SELF = the agent's root, absolute (/home/guanyu/.aos/scratch/agent-1207/run-20261207-155338-H5yf/K/kernel/procs/alice-9)
+PASS 9.6 a tool gets AOS_AGENT_SELF = the agent's root, absolute (/home/guanyu/.aos/scratch/agent-1207/run-20261208-130949-4mHA/K/kernel/procs/alice-9)
 PASS 9.6 ... the old name AGENT_BODY is gone
 PASS 9.6 ... and the kernel's AOS_PROC_SELF does not reach the tool (the agent drops it)
 PASS 9.6 ... nor AOS_HOOK_EVENT (that is for hooks)
@@ -475,11 +476,11 @@ PASS 10.1 a relative target -> error, says use an absolute path
 PASS 10.1 a target with :// -> error: not a unix path
 PASS 10.2 notify: fires with the event JSON on stdin
 PASS 10.2 ... logged twice (log-ev and log2)
-PASS 10.2 notify does not wait for the hook (60 ms, the hook takes 3 s)
+PASS 10.2 notify does not wait for the hook (97 ms, the hook takes 3 s)
 PASS 10.9 notify hooks in one line (v0.1.5): ask with 2 hooks on received, 1 on done (0.4 s each)
-PASS 10.9 ... the agent does not wait for them (240 ms)
+PASS 10.9 ... the agent does not wait for them (216 ms)
 PASS 10.9 ... one at a time, in event order, on one event in ls order; each knows its event by AOS_HOOK_EVENT
-PASS 10.9 emit: its hooks go in the line too; emit does not wait (64 ms)
+PASS 10.9 emit: its hooks go in the line too; emit does not wait (116 ms)
 PASS 10.9 ... the stuck one (-t 1) is killed after 1 s and the next runs; AOS_HOOK_EVENT is the emitted name
 PASS 10.9 ... (the stuck one's sleep is gone)
 PASS 10.3 -b on before_received
@@ -489,7 +490,7 @@ PASS 10.3 ... lets others through
 PASS 10.3 --blockable on before_tool: the reason goes to the model as the result
 PASS 10.3 ... other tools pass
 PASS 10.3 before_llm blocked: the round stops; ask (no -k) ends at once with 3: 'llm blocked: <the hook's stdout>' (v0.1.3)
-PASS 10.3 ... at once (109 ms); the English after it: the id (m6) stays, goes with the next round, listen <id>
+PASS 10.3 ... at once (127 ms); the English after it: the id (m6) stays, goes with the next round, listen <id>
 PASS 10.3 ... back to idle
 PASS 10.3 ... waiting (status line 2)
 PASS 10.3 ask -k: blocked too, but it keeps waiting
@@ -498,7 +499,7 @@ PASS 10.3 ... after the hook is gone, the next sentence takes them along
 PASS 10.3 ... the ask -k gets that answer
 PASS 10.3 ... listen on the blocked one answers the same
 PASS 10.3 -t 1: a hook that times out blocks
-PASS 10.3 ... after about 1 s (1146 ms)
+PASS 10.3 ... after about 1 s (1168 ms)
 PASS 10.3 a hook that dies blocks (no output -> a made-up reason)
 PASS 10.4 hook <event> ls: name TAB kind TAB target
 PASS 10.4 hook ls: events and counts only
@@ -509,9 +510,9 @@ PASS 10.4 ... 6 lines (alice brings deny-danger)
 PASS 10.5 hook <event> rm
 PASS 10.5 rm unknown -> 1
 PASS 10.3 say 'taken' = past the blockable before_received hooks: it waits for them (user-advice 12-07)
-PASS 10.3 ... about 2 s, the hook's time (2166 ms)
+PASS 10.3 ... about 2 s, the hook's time (2145 ms)
 PASS 10.8 (v0.1.0) ask -t 0.5 while the before_received hooks still run -> error, withdrawn with no id (user-advice 12-07)
-PASS 10.8 ... after about 0.5 s (589 ms; the hook takes 2 s)
+PASS 10.8 ... after about 0.5 s (635 ms; the hook takes 2 s)
 PASS 10.8 ... the hook let it through later, but it was not taken in
 PASS 10.6 (an ask whose llm call fails: 3 at once)
 PASS 10.6 event received fires
@@ -524,7 +525,7 @@ PASS 10.6 event before_tool fires
 PASS 10.6 event before_llm fires
 PASS 10.6 done carries "tools": how many tool calls ran this round (v0.1.5), and pending (ours)
 PASS 10.6 ... a round with no tool call: "tools": 0
-PASS 10.7 every event JSON carries "agent": the absolute root (/home/guanyu/.aos/scratch/agent-1207/run-20261207-155338-H5yf/K/kernel/procs/alice-13)
+PASS 10.7 every event JSON carries "agent": the absolute root (/home/guanyu/.aos/scratch/agent-1207/run-20261208-130949-4mHA/K/kernel/procs/alice-13)
 PASS 10.7 ... usable as a root (status through it)
 PASS 10.7 a tool is called with its args only (no "agent")
 PASS 10.7 ... its stdin was exactly the args
@@ -549,12 +550,12 @@ PASS 11.2 ... the hook got the content as is (no "agent" added)
 PASS 11.2 non-JSON content goes as is too
 PASS 11.2 ... (logged)
 PASS 11.3 emit a built-in name -> 1, the reason on stdout
-PASS 11.3 ... none of the nine can be emitted (cancelled too, v0.1.8)
+PASS 11.3 ... none of the 12 can be emitted (agent rule 19: cancelled, started, parked, llm too)
 PASS 11.3 emit before_anything -> 1
 PASS 11.3 a bad event id -> 2
 PASS 11.3 emit ls -> 2
 PASS 11.4 nobody hooked -> still 0
-PASS 11.4 emit does not wait for the hooks (92 ms, the hook takes 3 s)
+PASS 11.4 emit does not wait for the hooks (124 ms, the hook takes 3 s)
 PASS 11.5 -b on a new non-before_ event -> 1
 PASS 11.5 before_ names are kept for the built-in: -b on before_custom -> error listing the ones there (v0.1.5)
 PASS 11.5 ... without -b too
@@ -641,16 +642,20 @@ PASS 12.10 ... reminders still 0
 PASS 12.11 goal_done run by itself (no AOS_AGENT_SELF) -> 1
 
 # 14. round 9 (user-advice 12-07, parts 99-115): kernel v0.1.3-0.1.5, proc v0.1.2, agent v0.1.8-0.1.11, layout-check
-PASS 14.1 exec a target that ends at once -> 1; the failure says who failed (the kernel, user-advice 12-07) and the last lines of its log (kernel v0.1.3)
+PASS 14.1 exec a target that ends at once -> 1; the failure says who failed (the kernel) and the last lines of its log (kernel rule 27)
 PASS 14.1 ... with what it printed on stdout and on stderr
-PASS 14.1 ... kept, stopped (ls -l), its log there
-PASS 14.1 ... start runs it again on the same root: the same failure
-PASS 14.1 ... the failure has this run's lines only (one 'starting up'; two in the log)
+PASS 14.1 ... kernel rule 27: it does not count as started: no id, not in ls, its root not kept
+PASS 14.1 ... start dies -> 1 (no such proc)
+PASS 14.1 ... a kept one that ends at once on start -> 1 (kernel rule 22: as exec)
+PASS 14.1 ... it says it is kept, stopped
+PASS 14.1 ... the failure has this start's lines only (kernel rule 28: after the separator)
+PASS 14.1 ... start again: the same failure
+PASS 14.1 ... still this start's lines only (one 'starting up'; two in the log)
 PASS 14.1 ... rm --kill deletes it
 PASS 14.1 ... root and all
 PASS 14.2 exec a proc that ignores SIGTERM
 PASS 14.2 kill it -> 0
-PASS 14.2 ... kill waited 5 s after SIGTERM, then SIGKILL (user-advice 12-07): 5085 ms
+PASS 14.2 ... kill waited 5 s after SIGTERM, then SIGKILL (user-advice 12-07): 5147 ms
 PASS 14.2 ... gone, kept as stopped
 PASS 14.2 kill a stopped one -> 1
 PASS 14.3 an agent: ask
@@ -670,7 +675,9 @@ PASS 14.3 start an unknown id -> 1
 PASS 14.3 start an added one -> 1 (nothing here to run)
 PASS 14.4 kernel sleep <id> (by hand) -> 0
 PASS 14.4 ... the process ended; ls -l says sleeping
-PASS 14.4 start a sleeping one -> 1, says wake
+PASS 14.4 kernel rule 22: start takes a sleeping one too -> 0
+PASS 14.4 ... running again
+PASS 14.4 kernel procs on a sleeping one -> 127, says it is sleeping and how to start it
 PASS 14.4 kernel wake <id> -> 0
 PASS 14.4 ... running again, history kept
 PASS 14.4 wake a running one -> 1
@@ -702,7 +709,7 @@ PASS 14.6 ... through the agent: X kernel procs <id> ...
 PASS 14.7 a proc with .sock answers state itself (= the file X/state)
 PASS 14.7 ... and log (= the file X/log)
 PASS 14.8 layout-check on a kernel with an agent and its subagent: ok (call format v0.0.10 rule 9)
-PASS 14.8 ... (the tops: K has .sock kernel/; the agent .sock state log agent/ kernel/)
+PASS 14.8 ... (the tops: K has .sock kernel/ log state; the agent .sock state log agent/ kernel/)
 PASS 14.9 the kernel stops (SIGTERM): its agent and the agent's subagent end too
 PASS 14.9 ... marked sleeping (kernel v0.1.4), the subagent too (in the agent's kernel)
 PASS 14.9 the kernel starts again: the agent wakes
@@ -743,11 +750,174 @@ PASS 14.14 ... one line each (state and the folder dom are fine), notes.txt name
 PASS 14.14 no root -> 2
 PASS 14.14 a root that is not there -> 2
 
+# 15. round 11 (spec-1208, proto9/spec/aos/): base spec call rules, kernel 0.2.0, proc 0.2.0, hook 0.1.0, llm 0.1.0, agent source 0.2.0, agent 0.2.0 (not usage, timer, mail), goal, tools-call
+PASS 15.1 kernel rule 29: the kernel's own log is K/log, lines '<time> kernel: ...' (proc rule 14); no K/kernel/log any more
+PASS 15.1 ... it opened K/log itself (the top kernel: nobody did it for it, proc rule 12): a separator line, mode 0600
+PASS 15.1 K log (proc rules 4, 16): the last lines of K/log
+PASS 15.1 K state: the top kernel's proc state (K/state)
+PASS 15.1 kernel rule 10: K kernel log is no kernel call now -> 2, nothing done
+PASS 15.1 ... K kernel (no subcommand) -> 2
+PASS 15.1 ... K frobnicate -> 2 (proc rule 6)
+PASS 15.1 kernel rule 28: PROC/log is opened by the kernel: mode 0600, the separator '<time> kernel: starting <target>' first
+PASS 15.1 proc rule 14: the agent's own lines: '<time> agent: up: ...'
+PASS 15.1 ... and the kernel part of it (agent rule 27) writes into the same X/log: '<time> kernel: up: ...' (kernel rule 29)
+PASS 15.1 (a log over 1 MiB: 1485679 bytes)
+PASS 15.1 kernel rule 28 / proc rule 13: start trims it first
+PASS 15.1 ... to the last 64 KiB or less, from a whole line, then this start's separator (65702 bytes now)
+PASS 15.1 kernel rule 27: a target that ends at once -> 1, the last lines of its log
+PASS 15.1 ... with what it printed (only this start's lines, after the separator)
+PASS 15.1 ... it does not count as started: not in ls, no root kept
+PASS 15.1 kernel rule 21: ls -l writes added for an added proc
+PASS 15.1 a bare proc left sockets and FIFOs on its root (two levels): .sock .in .out dom.sock io.in io.out dom/.sock dom/.in dom/.out
+PASS 15.1 kernel rule 30: kernel kill -> 0
+PASS 15.1 ... when it answers, the entries it left are gone already (taken away before it is marked stopped)
+PASS 15.1 ... only sockets and FIFOs: the plain file plain.sock, pd/.sock (a plain file) and the link link.sock stay
+PASS 15.1 ... only two levels: deep/x/.sock (a third level) stays
+PASS 15.1 ... ls -l: stopped
+PASS 15.1 ... the kernel's log says it took them away
+PASS 15.1 start it again
+PASS 15.1 kernel rule 30: killed by someone else (SIGKILL) -> the kernel still takes away what it left
+PASS 15.2 proc rule 16: X log prints the last 20 lines only
+PASS 15.2 ... (20 lines, the first is filler line 11)
+PASS 15.2 ... over 1 KB: only the last 1 KB, from a whole line (940 bytes, the first: long line 11 0)
+PASS 15.2 ... the last line alone is over 1 KB: its last 1 KB
+PASS 15.2 ... cat X/log still has all of it
+PASS 15.2 proc rule 4: a proc with no X/log (started by hand: nobody joined a log for it) -> X log is non-0, English
+PASS 15.2 proc rule 6: an unknown call -> 2, nothing done
+PASS 15.2 ... X kernel frob (a call of another domain) -> 2, nothing done
+PASS 15.2 ... no argv -> 2
+PASS 15.2 proc rule 15: what is said is not in the log
+PASS 15.3 base spec call rule 3: ctl stop -> 0
+PASS 15.3 ... it took away the call entries it had opened: .sock, agent/.sock, kernel/.sock, kernel/exec.sock
+PASS 15.3 ... a kernel: K ctl stop -> 0 (proc rule 1)
+PASS 15.3 ... it ends and takes its sockets away (K/.sock, K/kernel/*.sock)
+PASS 15.4 hook rule 12: blockable hooks that cannot be started (removed; not executable) let it through
+PASS 15.4 ... a warning line each in X/log: '<time> agent: before_received hook gone-b could not be started (...: no such file); let it through'
+PASS 15.4 ... a notify hook that cannot be started: the same line
+PASS 15.4 ... the next blockable one runs and can still block (hook rule 12, rule 10)
+PASS 15.4 ... a socket nobody answers (connection refused) lets it through too
+PASS 15.4 ... (logged: before_llm hook dead.sock could not be started)
+PASS 15.4 hook rule 12: a hook that ran and failed still blocks (rule 9): crash on before_llm
+PASS 15.5 agent rule 12: X ctl pause -> 2, one line of English, nothing done
+PASS 15.5 ... X ctl resume -> 2
+PASS 15.5 ... X/state unchanged, the agent idle
+PASS 15.5 agent rule 15 / llm rule 7: keys of the reply the agent does not know are left alone (usage, mood)
+PASS 15.5 agent rule 16: llm_failed carries the llm's exit: 1
+PASS 15.5 ... an llm that cannot be called (not there) -> the round stops (3)
+PASS 15.5 ... llm_failed with exit null
+PASS 15.5 ... a reply that is not {text, calls}: exit 0
+PASS 15.5 ... no automatic retry: the llm was asked once for that round (one llm_failed)
+PASS 15.5 agent rule 18: tools ls -j: one tooldef JSON a line, as sent to the model
+PASS 15.5 ... every line is a tooldef (name, description, inputSchema)
+PASS 15.5 ... S agent tools ls -j (agent rule 18)
+PASS 15.5 ... (two lines: add, echo)
+PASS 15.5 agent rules 19-21, 30, 41: emit started -> 1 (a built-in name)
+PASS 15.5 agent rules 19-21, 30, 41: emit parked -> 1 (a built-in name)
+PASS 15.5 agent rules 19-21, 30, 41: emit llm -> 1 (a built-in name)
+PASS 15.5 ... hook on llm (rule 41; the usage section is round 12): it can be hung (the agent does not fire it yet)
+PASS 15.5 agent rule 21: started fires on the first start: {"agent", "init": true}, AOS_HOOK_EVENT=started (the source's hook gets it)
+PASS 15.5 ... and on every start again (kernel start): init false
+PASS 15.5 ... wake with nothing readable kept: from the source again, init true
+PASS 15.5 ... (the hook can call back: the agent answers it)
+PASS 15.5 ... a one-shot S agent ask fires no started (agent rule 21)
+PASS 15.5 agent rule 22: a -b hook on before_tool prints {"args": {...}}: let through, the args changed
+PASS 15.5 ... the tool got the changed args
+PASS 15.5 ... the first -b hook got {agent, name, id, args} (no orig_args yet)
+PASS 15.5 ... the next one got the changed args and orig_args (rule 22)
+PASS 15.5 ... the notify hook on before_tool got the args before the change
+PASS 15.5 ... the event tool: args = the changed ones, orig_args = the model's, ok, exit, result (rule 24)
+PASS 15.5 ... the history keeps the model's own args (the model does not know)
+PASS 15.5 ... a -b hook that prints something else: let through, unchanged (rule 22)
+PASS 15.5 ... the tool got the model's args
+PASS 15.5 ... a warning line in X/log, not told to the model
+PASS 15.5 agent rule 25: a -b before_tool hook that cannot be started: no change, let through
+PASS 15.5 ... (the model's args)
+PASS 15.5 agent rule 29: the llm's stdin has "round": the sentences of this round
+PASS 15.5 agent rule 33: the round's last assistant entry carries "ids"
+PASS 15.5 agent rule 30: the llm exits 3 -> the round is parked; ask (no -k) ends at once with 3
+PASS 15.5 ... the reason as it is (the llm's stdout), says it is parked and will not go with the next one, listen <id>; the last line is the id
+PASS 15.5 ... the event parked {agent, ids, reason}; no llm_failed
+PASS 15.5 ... idle; status says parked (our line)
+PASS 15.5 ... (parked: m2 ...)
+PASS 15.5 ... the next message is a round of its own (not merged with the parked one)
+PASS 15.5 ... a second parked round (any number at once)
+PASS 15.5 ... two parked lines
+PASS 15.5 ... listen waits (cut by our 1 s cap)
+PASS 15.5 agent rule 31: ctl retry <id> of one that is not stopped -> 1
+PASS 15.5 ... ctl retry <unknown id> -> 1
+PASS 15.5 ... ctl retry <id> -> 0, put back (not waited for)
+PASS 15.5 ... listen <id> gets the answer of the round run again
+PASS 15.5 ... only the other one is still parked
+PASS 15.5 agent rule 33: answered late, the assistant entry carries its ids ([m2])
+PASS 15.5 agent rule 34: after kill and start the parked round is still parked
+PASS 15.5 ... ctl retry (no id) -> 0
+PASS 15.5 ... listen <id> still works after the restart
+PASS 15.5 ... ctl retry with nothing stopped -> 1
+PASS 15.5 ... ctl retry also reruns a round whose llm call failed (rule 31), alone
+PASS 15.5 ... (its answer)
+PASS 15.5 agent rule 32: ctl cancel (no id) drops a parked round too
+PASS 15.5 ... cancelled with its id; listen -> 1 cancelled
+PASS 15.5 ... (listen)
+PASS 15.5 ... ctl cancel <id> drops the parked one with that id
+PASS 15.5 ... nothing parked now
+PASS 15.5 ... (one line)
+PASS 15.5 agent rule 30: chat prints (parked: <reason>), the next line is a round of its own
+PASS 15.5 ... chat ends with 3, the last line the parked one's id (rules 4, 6)
+PASS 15.5 agent rule 35: say --from <abs root> -> 0
+PASS 15.5 ... --from <relative> -> 2
+PASS 15.5 ... --from x://y -> 1 (not a unix path)
+PASS 15.5 agent rule 37: ask --from: the llm sees it in the history entry
+PASS 15.5 ... and in "round"
+PASS 15.5 ... history ls prints from after the role
+PASS 15.5 ... history ls -j has "from"
+PASS 15.5 ... received and before_received carry "from"
+PASS 15.5 ... no --from, no from (agent rule 37)
+PASS 15.5 ... chat --from: for every line it reads
+PASS 15.5 agent rule 36: a tool of agent B asks agent F (aoscall, no --from)
+PASS 15.5 ... aoscall added --from $AOS_AGENT_SELF: F saw B as the sender
+PASS 15.5 ... a --from given is kept as it is
+PASS 15.5 ... the cut X/agent say gets it too
+PASS 15.5 kernel kill with an ask, an ask -k --queue, a listen and a chat waiting
+PASS 15.5 agent rule 44: the ask still waiting -> 3 'agent stopped. The message (id m1) is kept ...', the last line its id
+PASS 15.5 ... the ask -k still in the queue -> 3 too (rule 44)
+PASS 15.5 agent rule 43: the listen -> 1, agent stopped
+PASS 15.5 agent rule 47: the chat waiting for its line's answer -> 3, the last line its id (rule 48)
+PASS 15.5 agent rule 26: started again: idle, the three kept (they go with the next message)
+PASS 15.5 ... (waiting: m1 m2 m3)
+PASS 15.5 ... in the history: the ask, the queued one, the chat line
+PASS 15.5 ... the next message takes them along
+PASS 15.5 ... listen m2 after the restart gets that answer (agent rule 34)
+PASS 15.6 tools-call rule 1-2: X agent tools call echo, the args on stdin -> 0, the tool's stdout as it is
+PASS 15.6 ... the event tool, id given by the agent (ext-1), the same as a model's call
+PASS 15.6 tools-call rule 3: not in the history
+PASS 15.6 tools-call rule 2: the tool ran and failed -> 4, its stdout
+PASS 15.6 ... empty stdin = {}: echo needs text -> not run, 1
+PASS 15.6 ... not a JSON object -> 1
+PASS 15.6 ... not JSON -> 1
+PASS 15.6 ... no such tool -> 1
+PASS 15.6 ... blocked by a before_tool hook -> 1, the hook's name and its reason
+PASS 15.6 ... a before_tool -b can change the args (agent rule 22) -> the tool gets them
+PASS 15.6 ... (dumped the changed args)
+PASS 15.6 tools-call rule 3: busy: it is called at once
+PASS 15.6 ... (290 ms, not after the round)
+PASS 15.6 ... paused: too
+PASS 15.6 ... done's tools does not count them (0 tool calls in that round)
+Terminated
+PASS 15.6 tools-call rule 4: the caller closed the connection -> the agent stops the tool
+PASS 15.6 ... and still fires the event tool (not ok)
+PASS 15.6 tools-call rule 3: ctl stop with a tools call running -> 0
+PASS 15.6 ... the call ends with 4 and a line in English (the agent stopped the tool), trailer and all (not 125)
+PASS 15.6 tools-call rule 8: S agent tools call -> 2 (a source runs no tools)
+PASS 15.7 agent source rule 2: an unknown call -> 2, nothing done
+PASS 15.7 ... S frobnicate (not agent) -> 2
+PASS 15.7 ... S agent system set (read-only) -> 2
+
 # 13. the end: stop everything, nothing left
 PASS 13.1 kernel ls before the end
 PASS 13.1 the kernel ended on SIGTERM
-PASS 13.1 its 26 procs ended with it (put to sleep; subagents too)
+PASS 13.1 its 34 procs ended with it (put to sleep; subagents too)
 PASS 13.2 no process left behind
+     pgrep -af "<scratch>|<this folder>/" (but run.sh): nothing
 PASS 13.3 no handler raised an exception (the servers log a BUG line for one)
 
-TOTAL: 716 PASS, 0 FAIL (219 s; scratch /home/guanyu/.aos/scratch/agent-1207/run-20261207-155338-H5yf)
+TOTAL: 882 PASS, 0 FAIL (286 s; scratch /home/guanyu/.aos/scratch/agent-1207/run-20261208-130949-4mHA)

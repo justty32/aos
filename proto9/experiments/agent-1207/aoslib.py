@@ -1,4 +1,4 @@
-# aoslib.py: shared pieces of the agent-1207 prototype -- call format v0.0.9 (rule 4 lookup: down only, shallow first or "deep" from .aosm; self-exec, .sock, .in/.out FIFOs, a plain file prints itself; rule 6: a reply handed over ends with the trailer "\0exit N\n", the caller strips it and N is the exit code, no trailer = failed, 125), a tiny unix-socket server (sends the trailer; on stop, ends the input of the calls in flight and waits for them), long socket paths through /proc/self/fd, an argparse that raises, the unix-path check, a daemon's own log file, the find-a-file rule, role-JSON reading, a small JSON Schema subset, tooldef reading.
+# aoslib.py: shared pieces of the agent-1207 prototype -- the aos base spec's call rules (spec-1208 base.md section 2; was call format v0.0.9-v0.0.12) (rule 4 lookup: down only, shallow first or "deep" from .aosm; self-exec, .sock, .in/.out FIFOs, a plain file prints itself; rule 6: a reply handed over ends with the trailer "\0exit N\n", the caller strips it and N is the exit code, no trailer = failed, 125), a tiny unix-socket server (sends the trailer; on stop, ends the input of the calls in flight and waits for them), long socket paths through /proc/self/fd, an argparse that raises, the unix-path check, a daemon's own log file, the find-a-file rule, role-JSON reading, a small JSON Schema subset, tooldef reading.
 import argparse, json, os, re, select, signal, socket, stat, subprocess, sys, threading, time
 
 ERR = 'error: '      # our habit only (no longer how a failure is told: that is the exit code, call format v0.0.9 rule 6)
@@ -49,12 +49,81 @@ def path_check(what, t, not_unix):
                f'from the cwd of whoever runs this, not yours). Give an absolute path instead, e.g. $(realpath {t})')
 
 
-def open_log(path):
-    """A daemon's own log goes into its own file (user-advice 12-07, 4th round: a kernel does not keep its targets' output,
-    and a process log is not "a command printing to stderr"): fd 2 and sys.stderr both go to path (appended)."""
-    f = open(path, 'a', buffering=1)
+LOG_MAX, LOG_KEEP, LOG_SHOW_LINES, LOG_SHOW_BYTES = 1 << 20, 64 << 10, 20, 1024     # proc rules 13, 16
+
+
+def now_ts():
+    """proc rule 14: UTC, written 2026-12-07T14:46:38Z."""
+    return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+
+
+def logline(domain, msg):
+    """proc rules 11, 14: a log line of aos's own programs is "<time> <domain>: <one sentence>", printed on the process's
+    own stderr (whoever started it has joined that to X/log). Never the content of a conversation (proc rule 15)."""
+    try:
+        sys.stderr.write(f'{now_ts()} {domain}: {msg}\n')
+        sys.stderr.flush()
+    except (OSError, ValueError):
+        pass
+
+
+def trim_log(path):
+    """proc rule 13: over 1 MiB -> keep only the last 64 KiB, starting at a whole line (in place: the inode stays, so
+    whoever has it open for appending goes on)."""
+    try:
+        if os.path.getsize(path) <= LOG_MAX:
+            return
+        with open(path, 'r+b') as fh:
+            fh.seek(-LOG_KEEP, os.SEEK_END)
+            b = fh.read()
+            i = b.find(b'\n')
+            b = b[i + 1:] if i >= 0 else b''
+            fh.seek(0)
+            fh.write(b)
+            fh.truncate()
+    except OSError:
+        pass
+
+
+def open_proc_log(path, domain, target):
+    """proc rules 12, 13: the one who starts a proc opens its X/log (the name with no extension; appending, O_APPEND;
+    mode 0600), trims it (rule 13), writes the separator line "<time> <domain>: starting <target>", and gives back the open
+    file (binary; its offset is where this start's lines begin)."""
+    trim_log(path)
+    fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+    os.fchmod(fd, 0o600)
+    f = os.fdopen(fd, 'ab', buffering=0)
+    f.write(f'{now_ts()} {domain}: starting {target}\n'.encode())
+    return f
+
+
+def open_log(path, domain='kernel', target=''):
+    """A daemon nobody opened a log for (the top kernel, proc rule 12) joins its own stdout and stderr to its X/log."""
+    f = open_proc_log(path, domain, target)
+    os.dup2(f.fileno(), 1)
     os.dup2(f.fileno(), 2)
-    sys.stderr = f
+    sys.stderr = open(2, 'w', buffering=1, closefd=False)
+    sys.stdout = open(1, 'w', buffering=1, closefd=False)
+
+
+def log_tail(path):
+    """proc rule 16: X log prints the last 20 lines; when those are over 1 KB (1024 bytes), only the last 1 KB starting at
+    a whole line (when the last line alone is over 1 KB, that line's last 1 KB). -> bytes, or None when there is no file."""
+    try:
+        with open(path, 'rb') as fh:
+            b = fh.read()
+    except OSError:
+        return None
+    lines = b.splitlines(keepends=True)[-LOG_SHOW_LINES:]
+    out, n = [], 0
+    for x in reversed(lines):
+        if n + len(x) > LOG_SHOW_BYTES:
+            break
+        out.append(x)
+        n += len(x)
+    if not out and lines:
+        return lines[-1][-LOG_SHOW_BYTES:]
+    return b''.join(reversed(out))
 
 
 # ---------- call format v0.0.9 ----------
@@ -229,12 +298,12 @@ def no_trailer_text(target, newline_first=False, root=None):
     caller was given; when that root is itself the socket file (call format rule 3a), there is no root folder to find a
     log in, so no log path is made up (user-advice 12-07, AI-decided)."""
     head = (('\n' if newline_first else '') +
-            f'error: the reply from {target} ended without its closing "exit N" (call format v0.0.9 rule 6), so this call '
+            f'error: the reply from {target} ended without its closing "exit N" (base spec, call rule 6), so this call '
             f'counts as failed (exit {NO_TRAILER}). The other side may have crashed or cut the reply short; ')
     if root is not None and os.path.abspath(root) == target:
         return head + 'the root is itself a socket file, so there is no <root>/log to point at; ask whoever runs it.\n'
     r = root_of(target)
-    return head + f'see its log ("{r} log", the readable file {r}/log, proc v0.1.1, if it keeps one).\n'
+    return head + f'see its log ("{r} log", the readable file {r}/log, proc rule 9, if it keeps one).\n'
 
 
 def untrail_text(target, b, root=None):
@@ -417,11 +486,30 @@ def killpg(p):
         pass
 
 
-def call_capture(root, argv, data=b'', timeout=None, cancel=None, env=None, procs=None, cwd=None):
+def cannot_start_why(root):
+    """Why nothing could be started at root (hook rule 12's list): it is not there (a broken link too), or it is there but
+    cannot be called (a plain file counts too here: hook rule 12 does not print it)."""
+    if not os.path.lexists(root):
+        return f'{root}: no such file'
+    if not os.path.exists(root):
+        return f'{root}: a broken link'
+    if os.path.isdir(root):
+        return f'{root}: a folder with no usable .exec, .sock or .in and .out'
+    return f'{root}: not executable and not a socket'
+
+
+def call_capture(root, argv, data=b'', timeout=None, cancel=None, env=None, procs=None, cwd=None, nostart=None,
+                 partial=False):
     """One call with all of stdin given and all output collected: (exit code, text). Over .sock / .in/.out the code is
-    the N of the reply's trailer (stripped), 125 with an English line when there is none (v0.0.9 rule 6).
-    124 = timed out, 130 = cancelled (both kill the callee's process group when we started it)."""
+    the N of the reply's trailer (stripped), 125 with an English line when there is none (base spec, call rule 6).
+    124 = timed out, 130 = cancelled (both kill the callee's process group when we started it).
+    nostart (a dict): for hooks and the llm, where "could not be started" is its own case (hook rule 12, agent rule 16):
+    then nostart['why'] is set (English) -- nothing there, a plain file (not printed then), cannot exec, cannot connect.
+    partial: on a timeout or a cancel, give what the callee had printed so far instead of "timed out" / "cancelled"."""
     r = resolve(root, argv)
+    if nostart is not None and (not r or r[0] == 'file'):
+        nostart['why'] = cannot_start_why(root)
+        return 127, err_text(nostart['why'])
     if not r:
         return 127, nothing_to_call(root)
     kind, target, rest = r
@@ -443,12 +531,16 @@ def call_capture(root, argv, data=b'', timeout=None, cancel=None, env=None, proc
         except TimeoutError:
             return why()
         except OSError as e:
+            if nostart is not None:
+                nostart['why'] = f'{target}in: {e.strerror or e}'
             return 126, err_text(f'cannot use {target}in / {target}out: {e}')
     if kind == 'exec':
         try:
             p = subprocess.Popen([target] + rest, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                  stderr=subprocess.STDOUT, start_new_session=True, env=env, cwd=cwd)
         except OSError as e:
+            if nostart is not None:
+                nostart['why'] = f'{target}: {e.strerror or e}'
             return 126, err_text(f'cannot run {target}: {e}')
         if procs is not None:
             procs.add(p)
@@ -476,6 +568,9 @@ def call_capture(root, argv, data=b'', timeout=None, cancel=None, env=None, proc
                     if expired():
                         killpg(p)
                         p.wait()
+                        if partial:
+                            td.join(1)
+                            return why()[0], b''.join(buf).decode('utf-8', 'replace')
                         return why()
             td.join(1)
         finally:
@@ -490,12 +585,16 @@ def call_capture(root, argv, data=b'', timeout=None, cancel=None, env=None, proc
         c.shutdown(socket.SHUT_WR)
     except OSError as e:
         c.close()
+        if nostart is not None:
+            nostart['why'] = f'{target}: {e.strerror or e}'
         return 126, err_text(f'cannot connect to {target}: {e}')
     c.settimeout(0.05)
     chunks = []
     while True:
         if expired():
             c.close()
+            if partial:
+                return why()[0], split_trailer(b''.join(chunks))[0].decode('utf-8', 'replace')
             return why()
         try:
             b = c.recv(65536)
@@ -559,8 +658,8 @@ def serve(path, handler, name=''):
                 rc = 2
             except Exception as e:      # a bug must not kill the server
                 out.write(err_text(f'internal error: {e!r}'))
-                sys.stderr.write(f'BUG {name or path}: {" ".join(argv)!r}: {e!r}\n')
-                sys.stderr.flush()
+                # proc rule 15: no conversation in the log -- only the command words, never the text that came with them
+                logline(name or 'proc', f'BUG in {" ".join(argv[:2])!r}: {type(e).__name__}')
                 rc = 1
             out.write(trailer(rc))
         finally:

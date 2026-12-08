@@ -1,9 +1,9 @@
-scratch: /home/guanyu/.aos/scratch/agent-1207/real-20261207-155717-GVai
+scratch: /home/guanyu/.aos/scratch/agent-1207/real-20261208-131949-dHqj
 model: chatgpt-gpt-6-sol
 PASS 0 the proxy lists chatgpt-gpt-6-sol
 PASS 1 kernel exec the source folder (absolute path) -> 0 (the exit code comes back in the trailer)
 PASS 1 ... its llm is llm/litellm --model chatgpt-gpt-6-sol
-     asked in 6 s; answer: 1111111111111111110
+     asked in 5 s; answer: 1111111111111111110
 PASS 2 ask answered (exit 0)
 PASS 2 the answer has 1111111111111111110 (commas and spaces ignored)
 PASS 3 the history has the assistant's add call
@@ -15,20 +15,30 @@ PASS 3 ... and the tool entry: add, ok, the sum
        4	assistant	1111111111111111110
 PASS 3 the done event (a notify hook) says "tools": 1 and the hook got AOS_HOOK_EVENT=done
 PASS 4 status: idle, no warnings
-     failed ask (1 s): llm failed: litellm: cannot reach http://127.0.0.1:45237/v1/chat/completions: [Errno 111] Connection refused
+     failed ask (0 s): llm failed: litellm: cannot reach http://127.0.0.1:47349/v1/chat/completions: [Errno 111] Connection refused
 PASS 4b llm unreachable -> ask (no -k) ends at once with 3 (taken, do not send again): line 1 'llm failed: litellm: cannot reach ...'
 PASS 4b ... the English after it: the id (m2) stays, listen <id>; the last line is the id
-     asked in 5 s; answer: 8888888
+     asked in 4 s; answer: 8888888
 PASS 4b llm back: the next sentence takes the failed one along; the answer has 8888888
 PASS 4b ... listen m2 gets that same answer (exit 0)
 PASS 4b status: idle, nothing waiting
 PASS 4c kernel kill -> 0; ls -l: stopped
 PASS 4c kernel start -> 0; the history is the same (9 lines)
-     asked in 3 s; answer: 1111111111111111110
+     asked in 2 s; answer: 1111111111111111110
 PASS 4c ... the model still knows the first sum (1111111111111111110)
 PASS 4c layout-check on the kernel and its agent: ok (call format v0.0.10 rule 9)
+PASS 4d tools-call rules 1-2: X agent tools call add (no model) -> 0, the tool's stdout: 42
+PASS 4d ... not in the history (tools-call rule 3)
+     asked in 4 s; answer: 1234
+PASS 4d agent rule 35: ask --from /some/agent/root -> answered (litellm leaves from, round, ids out: llm rule 6)
+PASS 4d ... the history keeps from (agent rule 37) and the answer's ids (rule 33)
+     the ask while stopped (exit 3): agent stopped. The message (id m6) is kept: it will be answered after the agent is started again. Use "/home/guanyu/.aos/scratch/agent-1207/real-20261208-131949-dHqj/K/kernel/procs/calc agent listen m6" to get the answer then. m6 
+PASS 4d agent rule 44: kernel kill while the model works -> the waiting ask ends with 3, 'agent stopped. The message (id ...) is kept', the last line its id
+     asked in 8 s; answer: 11 15
+PASS 4d agent rules 26, 34: started again, the next message takes it along; listen m6 -> 0
 PASS 5 the kernel ended on SIGTERM
 PASS 5 ... and its agent with it
 PASS 5 no process left behind
+     pgrep -af "<scratch>|<this folder>/" (but real.sh): nothing
 
-TOTAL: 21 PASS, 0 FAIL (17 s; model chatgpt-gpt-6-sol; scratch /home/guanyu/.aos/scratch/agent-1207/real-20261207-155717-GVai)
+TOTAL: 27 PASS, 0 FAIL (31 s; model chatgpt-gpt-6-sol; scratch /home/guanyu/.aos/scratch/agent-1207/real-20261208-131949-dHqj)

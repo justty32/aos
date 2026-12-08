@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
-# layout-check: call format v0.0.10 rule 9 ("wrapped in subdomains", user-advice 12-07 part 104) -- `layout-check ROOT...`: the top level of a root may hold only the call format's entries (.sock .in .out .exec .iface .aosm) and the proc's (state log src); everything else goes in a domain folder X/<domain>/. Also checks the roots of the procs a kernel keeps (X/kernel/procs/<id>, real folders; an added one is a link and not ours to check). Prints one line per violation and exits 1; none: prints "ok", exits 0; 2 = usage or a root that is not there.
+# layout-check: the base spec's call rule 9 ("wrapped in subdomains"; was call format v0.0.10 rule 9) -- `layout-check ROOT...`: the top level of a root may hold only the call format's entries (.sock .in .out .exec .iface .aosm) and the proc's (state log src; status, ctl, cwd laid out as files or folders; logs and a log with an extension, proc rule 17); everything else goes in a domain folder X/<domain>/. Also checks the roots of the procs a kernel keeps (X/kernel/procs/<id>, real folders; an added one is a link and not ours to check). Prints one line per violation and exits 1; none: prints "ok", exits 0; 2 = usage or a root that is not there.
 import os, sys
 
 CALL = ('.sock', '.in', '.out', '.exec', '.iface', '.aosm')
-PROC = ('state', 'log', 'src')
+PROC = ('state', 'log', 'src', 'status', 'ctl', 'cwd', 'logs')     # call rule 9 + proc rule 17 (logs, log.<ext>)
+
+
+def proc_name(n):
+    return n in PROC or (n.startswith('log.') and len(n) > 4)
 
 
 def check(root, bad):
@@ -11,7 +15,7 @@ def check(root, bad):
         return
     for n in sorted(os.listdir(root)):
         p = os.path.join(root, n)
-        if n in CALL or n in PROC:
+        if n in CALL or proc_name(n):
             continue
         if os.path.isdir(p) and not os.path.islink(p):
             continue                 # a domain folder: X/<domain>/
@@ -27,7 +31,7 @@ def check(root, bad):
 
 
 if len(sys.argv) < 2 or sys.argv[1] in ('-h', '--help'):
-    print('error: usage: layout-check ROOT...   (prints the violations of call format v0.0.10 rule 9, or "ok")')
+    print('error: usage: layout-check ROOT...   (prints the violations of base spec call rule 9, or "ok")')
     sys.exit(2)
 bad = []
 for r in sys.argv[1:]:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# aoscall: call format v0.0.9 from the shell -- `aoscall ROOT [argv...]` finds what to call by rule 4 (down only, shallow first; "deep" if ROOT/.aosm says so), then self-executes it, writes argv+stdin to its .sock or .in/.out, or prints it when it is a plain file. Exit: the callee's code -- when self-executed its own; over .sock / .in/.out the N of the reply's trailer "\0exit N\n" (rule 6), which is stripped (so pipes, tail -1 and $(...) see no NUL); 125 when the reply ended without a trailer (an English line says so and points at the other side's log); 127 nothing to call, 126 cannot connect / cannot read, 2 usage.
+# aoscall: the base spec's call rules from the shell (also: "X agent say|ask|chat" gets --from $AOS_AGENT_SELF when that is set and no --from is given, agent rule 36) -- `aoscall ROOT [argv...]` finds what to call by rule 4 (down only, shallow first; "deep" if ROOT/.aosm says so), then self-executes it, writes argv+stdin to its .sock or .in/.out, or prints it when it is a plain file. Exit: the callee's code -- when self-executed its own; over .sock / .in/.out the N of the reply's trailer "\0exit N\n" (rule 6), which is stripped (so pipes, tail -1 and $(...) see no NUL); 125 when the reply ended without a trailer (an English line says so and points at the other side's log); 127 nothing to call, 126 cannot connect / cannot read, 2 usage.
 import os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
@@ -12,6 +12,32 @@ root, argv = sys.argv[1], sys.argv[2:]
 if any('\n' in a for a in argv):
     print('error: aoscall: an argument holds a newline; argv is one line')
     sys.exit(2)
+
+
+def add_from(root, argv):
+    """agent rule 36: the one who sends "X agent say|ask|chat" adds --from $AOS_AGENT_SELF when its own env has one and argv
+    has no --from (env does not cross a .sock: the agent that gets it cannot see ours). Cuts: X agent say ..., X/agent say
+    ..., X/agent/say ... (only the --from before a "--" counts)."""
+    me = os.environ.get('AOS_AGENT_SELF', '')
+    if not me.startswith('/'):
+        return argv
+    head = argv[:argv.index('--')] if '--' in argv else argv
+    if any(a == '--from' or a.startswith('--from=') for a in head):
+        return argv
+    talk = ('say', 'ask', 'chat')
+    base = os.path.basename(os.path.normpath(root))
+    if len(argv) >= 2 and argv[0] == 'agent' and argv[1] in talk:
+        k = 2
+    elif argv[:1] and argv[0] in talk and base == 'agent':
+        k = 1
+    elif base in talk and os.path.basename(os.path.dirname(os.path.normpath(root))) == 'agent':
+        k = 0
+    else:
+        return argv
+    return argv[:k] + ['--from', me] + argv[k:]
+
+
+argv = add_from(root, argv)
 r = L.resolve(root, argv)
 if not r:
     sys.stdout.write(L.nothing_to_call(root))

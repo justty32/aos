@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# kernel: a tiny aos kernel daemon (kernel spec v0.1.0-v0.1.5 on call format v0.0.9; the work is kernlib.Kernel) -- `kernel K` serves K/.sock (argv "kernel ..."), K/kernel/.sock (the same without "kernel") and K/kernel/<sub>.sock; exec'd procs live in K/kernel/procs/<id> (their stdout+stderr go into its log), stopped ones are kept (start, rm --kill), the kernel's own log is K/kernel/log; every reply ends with the trailer "\0exit N\n" (rule 6). Runs until SIGTERM, then puts the procs it runs to sleep (they wake when it starts again).
+# kernel: a tiny aos kernel daemon (spec-1208 kernel.md, kernel 0.2.0, on the base spec's call rules; the work is kernlib.Kernel) -- `kernel K` serves K/.sock (argv "kernel ..."; and, as the top proc nobody started, the proc calls state, status, log, ctl stop), K/kernel/.sock (the same without "kernel") and K/kernel/<sub>.sock; exec'd procs live in K/kernel/procs/<id> (their stdout+stderr go into its log), stopped ones are kept (start, rm --kill); nobody opened a log for it, so it joins its own stdout and stderr to K/log (kernel rule 29, proc rule 12); every reply ends with the trailer "\0exit N\n" (call rule 6). Runs until SIGTERM or "K ctl stop", then puts the procs it runs to sleep (they wake when it starts again) and takes its own call entries away (call rule 3).
 import os, signal, sys, threading
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
@@ -12,17 +12,47 @@ if len(sys.argv) != 2:
 for v in ('AOS_AGENT_SELF', 'AOS_PROC_SELF', 'AOS_HOOK_EVENT', 'AOS_KERNEL'):   # inherited ones are not ours to pass on
     os.environ.pop(v, None)
 K = os.path.abspath(sys.argv[1])
+os.makedirs(K, exist_ok=True)
+# kernel rule 29 / proc rules 12-13: the top kernel joins its own stdout and stderr to K/log (trimmed, a separator line, 0600)
+L.open_log(os.path.join(K, 'log'), 'kernel', K)
 k = kernlib.Kernel(K)
-L.open_log(k.logpath)     # its own log, K/kernel/log (user-advice 12-07: not K/log until a log spec allows it)
+STATE = os.path.join(K, 'state')
+PROC_USAGE = 'the proc calls here: state | status | log | ctl stop'
 
 
-def top(argv, stdin, out):
-    if argv[:1] != ['kernel']:
-        raise L.UsageError(f'this is a kernel: argv starts with "kernel"; {kernlib.USAGE}')
-    return k.cmd(argv[1:], stdin, out)
+def set_state(s):
+    tmp = os.path.join(K, 'kernel', '.state.tmp')      # the temp file is not at the top level (call rule 9)
+    with open(tmp, 'w') as fh:
+        fh.write(s + '\n')
+    os.replace(tmp, STATE)
 
 
 done = threading.Event()
+
+
+def top(argv, stdin, out):
+    """K/.sock: "kernel ..." goes to the kernel; the top kernel is a proc nobody started, so it also answers the proc calls
+    it can (proc rules 1, 2, 4, 16): state (= status), log, ctl stop. Anything else: 2, nothing done (proc rule 6)."""
+    if argv[:1] == ['kernel']:
+        return k.cmd(argv[1:], stdin, out)
+    if argv in (['state'], ['status']):
+        with open(STATE, 'rb') as fh:
+            out.write(fh.read())
+        return 0
+    if argv == ['log']:
+        b = L.log_tail(os.path.join(K, 'log'))
+        if b is None:
+            out.write(L.err_text(f'{K} keeps no log ({K}/log is not there)'))
+            return 1
+        out.write(b)
+        return 0
+    if argv == ['ctl', 'stop']:
+        done.set()
+        return 0
+    raise L.UsageError(f'unknown call "{" ".join(argv)}" (nothing done): {kernlib.USAGE}; {PROC_USAGE}')
+
+
+set_state('running')
 signal.signal(signal.SIGTERM, lambda *_: done.set())
 signal.signal(signal.SIGINT, lambda *_: done.set())
 top_srv = L.serve(os.path.join(K, '.sock'), top, 'kernel')
@@ -31,4 +61,5 @@ k.log(f'up: {K}')
 k.wake_all()
 while not done.wait(0.2):
     pass
-k.shutdown([top_srv])
+set_state('stopping')
+k.shutdown([top_srv])     # stop_serving takes our own .sock entries away (call rule 3)

@@ -1,7 +1,7 @@
 #!/bin/bash
 # real.sh: one run with a real model -- kernel + one agent whose llm is llm/litellm (the local LiteLLM proxy, a gpt / chatgpt model), asked a sum it must use the add tool for; checks the answer, the tool entry in the history and the done event ("tools", AOS_HOOK_EVENT); then (v0.1.3) an ask whose llm cannot reach the proxy ends at once with exit 3 (taken; call format v0.0.9 brings the code back over .sock), and the next one answers both; (round 9) kernel kill + start keeps the history, so the model still knows the first sum; layout-check. SKIP (exit 0) when the proxy is not up. usage: ./real.sh [MODEL] > real-out.txt 2>&1
 cd "$(dirname "$0")" || exit 2
-[ -n "$REAL_SH_CAPPED" ] || REAL_SH_CAPPED=1 exec timeout -k 10 180 "$0" "$@"   # the whole run is capped at 180 s
+[ -n "$REAL_SH_CAPPED" ] || REAL_SH_CAPPED=1 exec timeout -k 10 300 "$0" "$@"   # the whole run is capped at 300 s
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
 export PYTHONDONTWRITEBYTECODE=1
 ME=$PWD; C=$ME/aoscall; T0=$(date +%s)
@@ -17,7 +17,7 @@ echo "scratch: $W"; echo "model: $MODEL"
 K=$W/K; KP=
 cleanup() { [ -n "$KP" ] && kill "$KP" 2>/dev/null; wait 2>/dev/null; }
 trap cleanup EXIT
-trap 'echo "real.sh: stopped by a signal (the 180 s cap?)"; exit 124' TERM
+trap 'echo "real.sh: stopped by a signal (the 300 s cap?)"; exit 124' TERM
 
 PASS=0; FAIL=0
 ok() { PASS=$((PASS+1)); echo "PASS $1"; }
@@ -83,12 +83,37 @@ NH=$("$C" "$P" agent history ls -a 2>&1 | wc -l)
 OUT=$("$C" "$K" kernel kill "$ID" 2>&1); RC=$?
 c "4c kernel kill -> 0; ls -l: stopped" bash -c '[ "$1" = 0 ] && "$2" "$3" kernel ls -l | grep -qx "$0"' "$ID	stopped	$S" "$RC" "$C" "$K"
 OUT=$("$C" "$K" kernel start "$ID" 2>&1); RC=$?
+waitfor '[ -S "$P/.sock" ]' 200
 c "4c kernel start -> 0; the history is the same ($NH lines)" bash -c '[ "$0" = 0 ] && [ "$("$1" "$2" agent history ls -a | wc -l)" = "$3" ]' "$RC" "$C" "$P" "$NH"
 s0=$(date +%s); ANS=$("$C" "$P" agent ask -t 120 "What was the result of the very first addition in this conversation? Reply with the digits only." 2>&1); RC=$?
 echo "     asked in $(( $(date +%s) - s0 )) s; answer: $(printf '%s' "$ANS" | head -c 300 | tr '\n' ' ')"
 c "4c ... the model still knows the first sum ($SUM)" bash -c '[ "$1" = 0 ] && printf "%s" "$0" | tr -d ", " | grep -q "$2"' "$ANS" "$RC" "$SUM"
 OUT=$("$ME/layout-check" "$K" 2>&1); RC=$?
 c "4c layout-check on the kernel and its agent: ok (call format v0.0.10 rule 9)" [ "$RC" = 0 -a "$OUT" = ok ]
+
+# 4d. round 11 (spec-1208): tools call (extension tools-call), --from (agent rules 35-37), ask -> 3 when the agent is stopped (agent rule 44)
+OUT=$(printf '{"a": 40, "b": 2}' | "$C" "$P" agent tools call add 2>&1); RC=$?
+c "4d tools-call rules 1-2: X agent tools call add (no model) -> 0, the tool's stdout: 42" [ "$RC" = 0 -a "$(printf '%s' "$OUT" | tr -d ' \n')" = 42 ]
+NH=$("$C" "$P" agent history ls -a 2>&1 | wc -l)
+c "4d ... not in the history (tools-call rule 3)" [ "$NH" = "$("$C" "$P" agent history ls -a 2>&1 | wc -l)" ]
+s0=$(date +%s); ANS=$("$C" "$P" agent ask -t 120 --from /some/agent/root "Add 1000 and 234." 2>&1); RC=$?
+echo "     asked in $(( $(date +%s) - s0 )) s; answer: $(printf '%s' "$ANS" | head -c 300 | tr '\n' ' ')"
+c "4d agent rule 35: ask --from /some/agent/root -> answered (litellm leaves from, round, ids out: llm rule 6)" bash -c '[ "$1" = 0 ] && printf "%s" "$0" | tr -d ", " | grep -q 1234' "$ANS" "$RC"
+HJ=$("$C" "$P" agent history ls -j -a 2>&1)
+c "4d ... the history keeps from (agent rule 37) and the answer's ids (rule 33)" python3 -c 'import json,sys; L=[json.loads(l) for l in sys.argv[1].splitlines()]; assert any(e["role"]=="user" and e.get("from")=="/some/agent/root" for e in L); assert L[-1]["role"]=="assistant" and L[-1].get("ids")' "$HJ"
+"$C" "$P" agent ask -t 120 "Add 5 and 6, then add 7 and 8, one call at a time." > "$W/stopped.out" 2>&1 & AP=$!
+waitfor '[ "$("$C" "$P" agent status 2>/dev/null | head -1)" = busy ]' 200
+OUT=$("$C" "$K" kernel kill "$ID" 2>&1); RC=$?
+wait "$AP"; ARC=$?
+echo "     the ask while stopped (exit $ARC): $(head -c 300 "$W/stopped.out" | tr '\n' ' ')"
+c "4d agent rule 44: kernel kill while the model works -> the waiting ask ends with 3, 'agent stopped. The message (id ...) is kept', the last line its id" bash -c '[ "$0" = 3 ] && grep -q "^agent stopped\. The message (id m[0-9]*) is kept" "$1" && tail -1 "$1" | grep -qx "m[0-9]*"' "$ARC" "$W/stopped.out"
+SID=$(tail -1 "$W/stopped.out")
+"$C" "$K" kernel start "$ID" >/dev/null 2>&1
+waitfor '[ -S "$P/.sock" ]' 200      # kernel start does not wait for the agent's .sock
+s0=$(date +%s); ANS=$("$C" "$P" agent ask -t 120 "Go on." 2>&1); RC=$?
+echo "     asked in $(( $(date +%s) - s0 )) s; answer: $(printf '%s' "$ANS" | head -c 300 | tr '\n' ' ')"
+OUT=$(timeout 30 "$C" "$P" agent listen "$SID" 2>&1); LRC=$?
+c "4d agent rules 26, 34: started again, the next message takes it along; listen $SID -> 0" [ "$RC" = 0 -a "$LRC" = 0 -a "$OUT" = "$ANS" ]
 
 KP0=$KP; kill "$KP"; waitfor '! kill -0 $KP0 2>/dev/null' 200; KP=
 c "5 the kernel ended on SIGTERM" bash -c "! kill -0 $KP0 2>/dev/null"
@@ -97,6 +122,7 @@ sleep 0.5
 LEFT=$(pgrep -af "$W|$ME/" | grep -v -e "^$$ " -e 'real\.sh' -e pgrep)
 c "5 no process left behind" [ -z "$LEFT" ]
 [ -n "$LEFT" ] && printf '     left: %s\n' "$LEFT"
+echo "     pgrep -af \"<scratch>|<this folder>/\" (but real.sh): ${LEFT:-nothing}"
 
 echo
 echo "TOTAL: $PASS PASS, $FAIL FAIL ($(( $(date +%s) - T0 )) s; model $MODEL; scratch $W)"
