@@ -1,6 +1,6 @@
 這份是 [agent.md](../agent.md)（aos agent・執行中的本體 0.2.0，主線）與三個從它切出來的擴充 [ext/goal.md](../ext/goal.md)、[ext/compact.md](../ext/compact.md)、[ext/tools-call.md](../ext/tools-call.md)（各 0.1.0）的對照表：UA 的 agent規範・執行中的本體 v0.1.0～v0.1.27 每一版每一條搬到哪個檔哪一條、字動了哪些、拿不準的。12-08 hook 再切出去成 [hook.md](../hook.md)（aos hook介面 0.1.0），本體 v0.1.5、v0.1.14 第2條、v0.1.20 第2條有一部分句子現在在那份；那份每句的出處在 [map/hook.md](hook.md)。同一天「呼叫 llm 的格式」也切出去成 [llm.md](../llm.md)（aos llm介面 0.1.0；使用者第 211 段「都按照推薦」、第 212 段「好，就照這個切法」），本體 v0.1.3、v0.1.15 第1、2、5條、v0.1.16 第3條、v0.1.18 有一部分句子現在在那份；那份每句的出處在 [map/llm.md](llm.md)。
 
-UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261207-aos呼叫格式.md) 條文區（執行中的本體在第 230～594 行）。基礎通用規範＝[proto9/user-advice/20261208-aos基礎通用規範.md](../../../user-advice/20261208-aos基礎通用規範.md)。切法照 [主線重整提案 03 第三節](../../../../proto8/thinking/2026-12/08/主線重整-1208/03-整理後的樣子.md)。
+UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261207-aos呼叫格式.md) 條文區（執行中的本體在第 237～601 行）。基礎通用規範＝[proto9/spec/aos/base.md](../base.md)。切法照 [主線重整提案 03 第三節](../../../../proto8/thinking/2026-12/08/主線重整-1208/03-整理後的樣子.md)。
 
 驗收的意思：agent.md＋ext/goal＋ext/compact＋ext/tools-call＋hook.md（hook 介面裡 agent 用到的部分）＋llm.md（llm 介面裡 agent 用到的部分）加起來＝UA 本體 v0.1.27 那時的意思（扣掉 v0.1.11、v0.1.24 第1～3條這些早就撤掉的）。
 

@@ -1,6 +1,6 @@
 這份是 tooldef 新全文的對照表：UA 的 tooldef 介面 v0.1.0 每一條搬到 [tooldef.md](../tooldef.md) 哪一條、字動了哪些、拿不準的。
 
-UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261207-aos呼叫格式.md) 條文區「aos tooldef介面v0.1.0」那段（第 744～748 行）。只有這一版，UA 結論區沒有換掉或撤掉它任何一句。
+UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261207-aos呼叫格式.md) 條文區「aos tooldef介面v0.1.0」那段（第 751～755 行）。只有這一版，UA 結論區沒有換掉或撤掉它任何一句。
 
 ## 對照表
 

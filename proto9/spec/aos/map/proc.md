@@ -1,6 +1,6 @@
 這份是 [proc.md](../proc.md)（aos proc 0.2.0）的對照表：UA 的 proc規範 v0.1.0～v0.1.5 每一版每一條搬到新檔哪一條、字動了哪些、拿不準的。
 
-UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261207-aos呼叫格式.md) 條文區（proc 在第 134～195 行）。基礎通用規範＝[proto9/user-advice/20261208-aos基礎通用規範.md](../../../user-advice/20261208-aos基礎通用規範.md)。
+UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261207-aos呼叫格式.md) 條文區（proc 在第 141～202 行）。基礎通用規範＝[proto9/spec/aos/base.md](../base.md)。
 
 ## 對照表
 

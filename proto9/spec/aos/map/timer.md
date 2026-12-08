@@ -1,6 +1,6 @@
 這份是 timer 新全文的對照表：UA 的 agent規範v0.1.0・timer 每一條搬到 [timer.md](../timer.md) 哪一條、字動了哪些、拿不準的。
 
-UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261207-aos呼叫格式.md) 條文區「aos agent規範v0.1.0・timer」那段（第 596～633 行）。timer 只有這一版；UA 結論區「第 163、164 段」「第 171～176 段」講到 timer 的都是「照現行寫法、不改字」，沒有換掉或撤掉任何一句。
+UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261207-aos呼叫格式.md) 條文區「aos agent規範v0.1.0・timer」那段（第 603～640 行）。timer 只有這一版；UA 結論區「第 163、164 段」「第 171～176 段」講到 timer 的都是「照現行寫法、不改字」，沒有換掉或撤掉任何一句。
 
 ## 對照表
 

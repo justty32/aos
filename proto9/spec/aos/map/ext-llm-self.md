@@ -22,8 +22,8 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 
 ## 跟本體原文對過（任務書要求）
 
-- **本體 v0.1.4**（UA 第 296 行）：「叫工具時，env多一個 AOS_AGENT_SELF=這隻的根基（絕對路徑）；工具要回頭找它（例如goal_done叫goal done）就用這個。這是agent規範自己加的，不是呼叫格式的預設。」——第1條的「這隻的根基（絕對路徑）」「跟叫工具時給的是同一個」對得上。
-- **本體 v0.1.16 第2條**（UA 第 426～429 行）：「沒寫 --from 時由發起端補：發起端…自己的env有 AOS_AGENT_SELF、argv沒有 --from 時，補上 --from $AOS_AGENT_SELF。…所以agent的工具（v0.1.4：env有AOS_AGENT_SELF）對別隻說話時，自動帶上它那隻agent。hook、llm、人的殼沒有AOS_AGENT_SELF，不會自動帶；hook要帶，就從事件JSON的 "agent"（v0.1.5）拿、自己寫 --from。」——第2條引的那句跟原字一樣（原句後面還有「；hook要帶…」，那半句講 hook，不換）。
+- **本體 v0.1.4**（UA 第 303 行）：「叫工具時，env多一個 AOS_AGENT_SELF=這隻的根基（絕對路徑）；工具要回頭找它（例如goal_done叫goal done）就用這個。這是agent規範自己加的，不是呼叫格式的預設。」——第1條的「這隻的根基（絕對路徑）」「跟叫工具時給的是同一個」對得上。
+- **本體 v0.1.16 第2條**（UA 第 433～436 行）：「沒寫 --from 時由發起端補：發起端…自己的env有 AOS_AGENT_SELF、argv沒有 --from 時，補上 --from $AOS_AGENT_SELF。…所以agent的工具（v0.1.4：env有AOS_AGENT_SELF）對別隻說話時，自動帶上它那隻agent。hook、llm、人的殼沒有AOS_AGENT_SELF，不會自動帶；hook要帶，就從事件JSON的 "agent"（v0.1.5）拿、自己寫 --from。」——第2條引的那句跟原字一樣（原句後面還有「；hook要帶…」，那半句講 hook，不換）。
 - 示意兩條跟條文對得上，字只動了三處：
   1. 示意的「（呼叫格式：誰執行用誰的env）」寫成「（基礎通用規範・呼叫第7條：誰執行用誰的env）」——補上條號，指到基礎通用規範。
   2. 示意第1條「跟叫工具時給的是同一個」後面加了佔位〔→agent：本體 v0.1.4〕，指到叫工具時那句。

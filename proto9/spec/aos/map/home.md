@@ -1,6 +1,6 @@
 這份是 [home.md](../home.md)（aos安裝佈局（$AOS_HOME）0.2.0）的對照表：UA 的安裝佈局 v0.1.0、v0.1.1 每一條搬到新檔哪一條、字動了哪些、拿不準的。
 
-UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261207-aos呼叫格式.md) 條文區（安裝佈局在第 750～766 行）。
+UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261207-aos呼叫格式.md) 條文區（安裝佈局在第 757～773 行）。
 
 ## 對照表
 
