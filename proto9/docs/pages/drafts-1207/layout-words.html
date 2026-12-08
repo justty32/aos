@@ -95,7 +95,7 @@ svg .ah-pink{fill:var(--pink)}
 <li><b>要叫得動只看、不叫</b>（第 4 題甲）。為了不被死掉的 <code>.sock</code> 騙：<b>呼叫格式 v0.0.12</b>，正常停的自己拿掉 <code>.sock</code>、<code>.in</code>、<code>.out</code>；<b>kernel 規範 v0.1.8</b>，被硬殺的由管它的 kernel 收（第 170 段③甲）。沒有 kernel 管的只能留著，連不上就當它沒在跑。</li>
 <li><b>沒指 meta 的介面，判法跟現在一樣。</b>唯一會變的是介面這邊的 <code>.aosm</code> 壞了：從只提醒變成回 2。</li>
 <li><b>這版只定詞</b>：layout-check 先放著（第 5 題），<code>iface-ls</code>、<code>schema-check</code> 的句子是程式的事、不進條文。</li>
-<li><b>要你決定的有 4 題</b>（<a href="#todo">下面</a>）：meta 在同層算不算成員（調度者的讀法）、<code>"meta"</code> 的寫法、target 同名的 meta、kernel 再起時掃不掃。</li>
+<li><b>要你決定的 4 題，第 177 段已答</b>（<a href="#todo">下面</a>）：「都按推薦」——都是現在的寫法，條文不改：meta 在同一層時不算成員（原是調度者的讀法，這次你定了）；<code>"meta": {"iface": …}</code> 不平放；target 同名的 meta 照一般成員判；kernel 再起時先不掃，等停的時間差一起定——第 182 段講完：不掃（調度者的讀法，你沒反對）。</li>
 </ol>
 </section>
 
@@ -268,13 +268,14 @@ svg .ah-pink{fill:var(--pink)}
 <tr><td>自己正常停（<code>ctl stop</code>、kernel kill 時 5 秒內自己停了）</td><td>它自己，連 <code>N.sock</code>、<code>X/&lt;領域&gt;.sock</code> 那種另一種寫法開的一起</td><td>呼叫格式 v0.0.12 第 3 條</td></tr>
 <tr><td>被硬殺（SIGKILL、當掉），是 kernel exec 起的</td><td>管它的 kernel：一收到它結束就收拾本體頂層與下一層的 sock、FIFO（<code>X/kernel/procs</code> 底下不碰），再記 stopped</td><td>kernel 規範 v0.1.8</td></tr>
 <tr><td>被硬殺，是 add 進來的，或沒有 kernel 管</td><td>沒人，只能留著；連的人連不上就當它沒在跑</td><td>呼叫格式 v0.0.12、kernel v0.1.8 第 2 條</td></tr>
-<tr><td>kernel 自己被硬殺</td><td>它起的 proc 留下的照舊留著，再起時不補掃（要你決定的第 4 題）</td><td>kernel v0.1.8 第 3 條</td></tr>
+<tr><td>kernel 自己被硬殺</td><td>它起的 proc 留下的照舊留著，再起時不補掃（要你決定的第 4 題：第 177 段照推薦，第 182 段後確定不掃）</td><td>kernel v0.1.8 第 3 條</td></tr>
 </tbody></table></div>
 <p>agent 也是 kernel（執行中的本體 v0.1.10），它起的子 agent 一樣照 v0.1.8 收。</p>
 
-<h2 id="todo">要你決定的（4 題，寫條文時碰到，沒擅自定）</h2>
+<h2 id="todo">要你決定的（4 題，寫條文時碰到，沒擅自定；<span class="tag">第 177 段已答</span>）</h2>
+<p class="why"><b>第 177 段</b>：「都按推薦」。四題都選甲（現在的寫法），介面通用規範 v0.2、kernel v0.1.8 不改字。第 4 題當時說等停的時間差一起定；第 182 段那兩題都不進條文，調度者讀成不掃，你沒反對。</p>
 <article class="card">
-<h3><span class="qid">第 1 題</span>meta 就在同一層時算不算成員（調度者的讀法，當面確認）</h3>
+<h3><span class="qid">第 1 題</span>meta 就在同一層時算不算成員（調度者的讀法，當面確認）<span class="tag">已答 甲</span></h3>
 <div class="tbl"><table>
 <thead><tr><th></th><th>做法</th><th>後果</th></tr></thead>
 <tbody>
@@ -283,15 +284,15 @@ svg .ah-pink{fill:var(--pink)}
 </tbody></table></div>
 </article>
 <article class="card">
-<h3><span class="qid">第 2 題</span><code>.aosm</code> 指 meta 的寫法</h3>
+<h3><span class="qid">第 2 題</span><code>.aosm</code> 指 meta 的寫法<span class="tag">已答 甲</span></h3>
 <p>甲（現在寫的）：<code>"meta": {"iface": "&lt;路徑&gt;"}</code>，一個領域一個鍵，以後 kernel、agent 照加，不跟 <code>description</code>、<code>lookup</code> 撞。乙：<code>"iface": "&lt;路徑&gt;"</code> 直接平放，短一層，但領域名跟 <code>.aosm</code> 自己的鍵擠在同一層。</p>
 </article>
 <article class="card">
-<h3><span class="qid">第 3 題</span>target 那邊跟介面的 meta 同名的東西</h3>
+<h3><span class="qid">第 3 題</span>target 那邊跟介面的 meta 同名的東西<span class="tag">已答 甲</span></h3>
 <p>甲（現在寫的）：照一般的成員判，<code>"others": false</code> 時 target 自己也帶一份同名 meta 會被判 not allowed，要放行就列進 <code>"optional"</code>。乙：target 自己的 <code>.aosm</code> 指到的 meta 也不算成員——要讀 target 的 <code>.aosm</code>，跟「target 的 <code>.aosm</code> 寫什麼都不影響判斷」相反，也讓被量的一方能藏一個檔。</p>
 </article>
 <article class="card">
-<h3><span class="qid">第 4 題</span>kernel 自己被硬殺、再起時要不要先掃</h3>
+<h3><span class="qid">第 4 題</span>kernel 自己被硬殺、再起時要不要先掃<span class="tag">已答 甲</span></h3>
 <p>甲（現在寫的）：不補掃；那段時間留下的 <code>.sock</code> 會被只看不叫的檢查判成叫得動，連的人連不上。乙：kernel 再起時，對名單上記 stopped、sleeping 的先收拾一次再叫醒；乾淨，但 kernel 死時它起的行程可能還活著（孤兒），掃掉會把它們的入口拿走。</p>
 </article>
 
@@ -574,7 +575,7 @@ aos kernel規範v0.1.8（依呼叫格式v0.0.12；收拾死掉的proc留下的.s
 </details>
 
 <footer>
-<p>aos・proto9 規範草擬 12-07・比佈局的常用詞（第五條）。第 169、170 段已定，條文在 user-advice；「要你決定的」4 題還沒問。<a href="index.html">回草擬一覽</a></p>
+<p>aos・proto9 規範草擬 12-07・比佈局的常用詞（第五條）。第 169、170 段已定，條文在 user-advice；「要你決定的」4 題第 177 段已答（都照推薦，條文不改）。<a href="index.html">回草擬一覽</a></p>
 </footer>
 </main>
 </body>

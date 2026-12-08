@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<!-- 12-07 規範草擬（第 124 段 B4）：用量與 compact（擬）——結論、圖、擬稿、方案比較、7 題拍板；自包含、不連外網。來源：proto8/thinking/2026-12/07/用量與compact調查-1207/ -->
+<!-- 12-07 規範草擬（第 124 段 B4）：用量與 compact（定案：第 178、179 段答完，執行中的本體 v0.1.22 compact、v0.1.23 用量）——結論、答案、圖、例子、AI 的讀法、條文、答題前的結論圖擬稿、方案比較與拍板題；自包含、不連外網。來源：proto8/thinking/2026-12/07/用量與compact調查-1207/ -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>用量與 compact（擬）・12-07</title>
+<title>用量與 compact（定案）・12-07</title>
 <style>
 :root{color-scheme:light dark;
   --bg:#f3f7fb;--card:#ffffff;--card2:#e9f2fa;--ink:#0a2540;--muted:#46607c;
@@ -81,10 +81,274 @@ svg .cell-t{font-size:13px}
 </head>
 <body>
 <main>
-<p class="sub">aos・proto9 規範草擬・2026-12-07・第 124 段「剩下的都得做」B4</p>
-<h1>用量與 compact<span class="tag draft">擬</span></h1>
-<p class="lead">搬移調查的 I7：一隻 agent 用了多少 token、對話太長怎麼壓。你在第 124 段說「剩下的都得做」，第 129 段說「剩下的就一次全派出去吧」。這頁先放結論和圖，再放條文擬稿，最後是 7 題拍板題。全部是推薦，沒有一條已定；規範檔與原型都沒動。</p>
+<p class="sub">aos・proto9 規範草擬・2026-12-07 晚上・第 124 段「剩下的都得做」B4</p>
+<h1>用量與 compact<span class="tag">已定</span></h1>
+<p class="lead">你第 178、179 段答完：compact 做成 agent 的指令、跟 goal 同一類的語法糖，<b>開新版</b>；規範不做自動壓，<b>出廠附一支腳本</b>當語法糖；agent 自己數用量；原文不留、送給 llm 的不帶 <code>"compact": true</code>、in 含不含快取不規定。條文寫進 user-advice：<b>執行中的本體 v0.1.22</b>（compact）、<b>v0.1.23</b>（用量），版號 AI 取的。照「純語法糖」組不出來的幾處標了 AI 的讀法，在<a href="#ai">下面</a>。原型還沒動。</p>
 
+<section class="card concl">
+<h2 style="margin-top:0">結論</h2>
+<ol>
+<li><b>compact</b>（第 1 題甲、第 179 段「那還是開新版吧」）：<code>X agent compact [-k K] [指示]</code>，壓一次、等做完才回。跟 goal 一樣是語法糖：<code>ctl pause</code>＋問一次自己的 llm＋<code>history summarize</code>＋<code>ctl resume</code>，再用 emit 發 <code>compacted</code>／<code>compact_failed</code>。goal 那版（v0.1.7）一個字不改。</li>
+<li><b>換掉哪一段</b>：最後 K 則留著（預設 6）；工具呼叫跟它的結果不拆開；還沒答到的話不換，<b>只壓到第一則還沒答到的話之前</b>；失敗一個字不改、不自動重試。</li>
+<li><b>原文不留</b>（第 4 題）：照 v0.1.2「換掉的內容不留」，<code>X/agent/compacted/</code> 不做。<b>摘要用 agent 自己的 llm</b>（第 5 題），不加 <code>--llm</code>。</li>
+<li><b>不帶記號</b>（第 7 題）：送給 llm 的就是一次普通的呼叫，不帶 <code>"compact": true</code>；agent 自己的事件（before_llm、llm、llm_failed）帶，<span class="tag ai">AI 取的</span>。身體是人腦時，那次會開一題給人，寫成提醒。</li>
+<li><b>自動壓</b>（第 2 題乙）：規範不做；要的人自己掛 hook 或用 timer 叫 <code>X agent compact</code>。出廠附一支掛在 <code>llm</code> 事件上的 hook 腳本當語法糖；放哪、門檻、防重複是實作，跟安裝一起定。</li>
+<li><b>用量</b>（第 3 題甲）：agent 讀 llm 回覆的 <code>"usage"</code>，記最近一次（last）與累計（total），停了再起接著算；<code>X agent tokens</code> 印兩行。in 含不含快取不規定（第 8 題），各家自己處理。以後有需要再擴充。</li>
+<li><b>帳</b>（第 6 題）：agent 不逐筆記；新的內建事件 <code>llm</code> 帶 <code>sec</code>、<code>usage</code>，<code>tool</code>、<code>llm_failed</code> 多帶 <code>sec</code>，要記的自己掛 hook。</li>
+</ol>
+</section>
+
+<h2>答案（第 178、179 段的題號）</h2>
+<div class="tbl"><table>
+<tr><th>題</th><th>答案</th><th>跟推薦比</th></tr>
+<tr><td>1 compact 做不做成指令</td><td>甲，開新版（v0.1.22），寫法照 goal 當語法糖（第 178 段「1.甲，但這要放在跟goal同個版本。」第 179 段「1.那還是開新版吧。」）</td><td>一樣</td></tr>
+<tr><td>2 自動壓</td><td>乙：規範不做，出廠附腳本（「2.乙，但提供腳本做語法糖。」）</td><td class="no">不一樣（推甲）</td></tr>
+<tr><td>3 agent 自己數用量</td><td>甲：last 與 total、接著算（「3.甲，後續有需要再擴充更多功能。」）</td><td>一樣</td></tr>
+<tr><td>4 原文留不留</td><td>不留（「4.不留。」）</td><td class="no">不一樣</td></tr>
+<tr><td>5 摘要用哪個模型</td><td>agent 自己的 llm</td><td>一樣</td></tr>
+<tr><td>6 逐筆記帳</td><td>不記，事件帶 sec、usage</td><td>一樣</td></tr>
+<tr><td>7 送給 llm 帶不帶 <code>"compact": true</code></td><td>不帶（「7.不帶。」）</td><td class="no">不一樣</td></tr>
+<tr><td>8 in 算不算走快取的</td><td>不規定（「8.不規定，各家自己處理。」）</td><td class="no">不一樣</td></tr>
+</table></div>
+<p class="src">這頁下面「拍板題（7 題，答題前）」是更早的題號；對照：舊 1＝新 1、舊 2＝新 4、舊 3＝新 2、舊 4＝新 3、舊 5＝新 5（加新 7）、舊 6＝新 6、舊 7（eca 上的 compact）這次沒問，留給 eca 那條線。</p>
+
+<h2>圖一：用量從哪來、到哪去</h2>
+<figure>
+<svg viewBox="0 0 740 300" role="img" aria-label="llm 的回覆多帶 usage；agent 記下 last 與 total，存進本體；X agent tokens 印出來；每次問完發 llm 事件，帶 sec 與 usage；要記帳的自己掛 hook，出廠的自動壓腳本也掛在這裡">
+  <defs>
+    <marker id="b1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+    <marker id="b1s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-sky"/></marker>
+  </defs>
+  <rect x="10" y="40" width="210" height="100" rx="10" class="box2"/>
+  <text x="115" y="64" text-anchor="middle" font-size="15" font-weight="700">llm</text>
+  <text x="115" y="84" text-anchor="middle" font-size="12" class="t-muted">litellm 小殼、llm kernel…</text>
+  <text x="22" y="108" font-size="12" class="mono">{"text", "calls",</text>
+  <text x="22" y="127" font-size="12" class="mono t-sky" font-weight="700"> "usage": {"in","out"}}</text>
+  <text x="22" y="170" font-size="12" class="t-muted">沒帶＝不知道，不估、不補 0</text>
+  <text x="22" y="188" font-size="12" class="t-muted">in 含不含快取：各家自己處理</text>
+  <text x="22" y="220" font-size="12" class="t-muted">llm kernel 另有自己的流水帳</text>
+  <text x="22" y="238" font-size="12" class="t-muted mono">L llm tokens</text>
+
+  <path d="M220,90 L266,90" class="ln" marker-end="url(#b1)"/>
+  <text x="243" y="82" text-anchor="middle" font-size="11.5" class="t-muted">回覆</text>
+
+  <rect x="270" y="20" width="220" height="262" rx="14" class="frame"/>
+  <text x="380" y="44" text-anchor="middle" font-size="15" font-weight="700" class="t-sky">agent（v0.1.23）</text>
+  <rect x="285" y="58" width="190" height="52" rx="10" class="gate"/>
+  <text x="380" y="80" text-anchor="middle" font-size="13.5" class="mono" font-weight="700">last</text>
+  <text x="380" y="99" text-anchor="middle" font-size="12" class="t-muted">最近一次的 usage，原樣</text>
+  <rect x="285" y="122" width="190" height="52" rx="10" class="gate"/>
+  <text x="380" y="144" text-anchor="middle" font-size="13.5" class="mono" font-weight="700">total</text>
+  <text x="380" y="163" text-anchor="middle" font-size="12" class="t-muted">次數、帶了幾次、in、out</text>
+  <text x="380" y="200" text-anchor="middle" font-size="12" class="t-muted">存進本體，停了再起接著算</text>
+  <text x="380" y="220" text-anchor="middle" font-size="12" class="t-muted">沒有歸零的指令</text>
+  <text x="380" y="240" text-anchor="middle" font-size="12" class="t-muted">compact 那次算進 total、不改 last</text>
+
+  <rect x="530" y="24" width="200" height="62" rx="10" class="box"/>
+  <text x="630" y="48" text-anchor="middle" font-size="13" class="mono" font-weight="700">X agent tokens</text>
+  <text x="545" y="70" font-size="11.5" class="mono t-muted">last  41250  812</text>
+  <text x="545" y="84" font-size="11.5" class="mono t-muted">total 37 903211 20114</text>
+
+  <rect x="530" y="108" width="200" height="58" rx="10" class="gate"/>
+  <text x="630" y="132" text-anchor="middle" font-size="13.5" class="mono" font-weight="700">llm 事件</text>
+  <text x="630" y="152" text-anchor="middle" font-size="12" class="t-muted">問完一次就發：sec、usage</text>
+
+  <rect x="530" y="196" width="95" height="78" rx="10" class="box2"/>
+  <text x="577" y="220" text-anchor="middle" font-size="12.5" font-weight="700">帳 hook</text>
+  <text x="577" y="240" text-anchor="middle" font-size="11.5" class="t-muted">要記的</text>
+  <text x="577" y="256" text-anchor="middle" font-size="11.5" class="t-muted">自己掛</text>
+  <rect x="635" y="196" width="95" height="78" rx="10" class="gate-new"/>
+  <text x="682" y="218" text-anchor="middle" font-size="12" font-weight="700">出廠腳本</text>
+  <text x="682" y="238" text-anchor="middle" font-size="11.5" class="t-muted">到門檻叫</text>
+  <text x="682" y="254" text-anchor="middle" font-size="11" class="mono t-muted">agent compact</text>
+  <text x="682" y="268" text-anchor="middle" font-size="10.5" class="t-sky">不是條文</text>
+
+  <path d="M475,84 L528,60" class="ln" marker-end="url(#b1)"/>
+  <path d="M475,148 L528,138" class="ln-sky" marker-end="url(#b1s)"/>
+  <path d="M600,166 L582,194" class="ln" marker-end="url(#b1)"/>
+  <path d="M660,166 L678,194" class="ln" marker-end="url(#b1)"/>
+</svg>
+<figcaption>「last 的 in」大約就是現在這份對話有多大；「total」是總共花了多少。兩個不要混用。自動壓不在規範裡：出廠那支腳本是掛在 <code>llm</code> 事件上的普通 hook，拿得掉、換得了。</figcaption>
+</figure>
+
+<h2>圖二：一次 compact 做了什麼</h2>
+<figure>
+<svg viewBox="0 0 740 210" role="img" aria-label="compact 的四步：ctl pause 停在兩步之間；問自己的 llm 寫摘要，走平常的路、發 before_llm，事件帶 compact true，送給 llm 的不帶；history summarize 換成一則、原文不留；ctl resume 接著做並 emit compacted。任何一步失敗，history 一個字不改、emit compact_failed">
+  <defs>
+    <marker id="b2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+  </defs>
+  <rect x="10" y="20" width="160" height="96" rx="10" class="box"/>
+  <text x="90" y="44" text-anchor="middle" font-size="13.5" font-weight="700">1 停</text>
+  <text x="90" y="66" text-anchor="middle" font-size="11.5" class="mono">ctl pause</text>
+  <text x="90" y="86" text-anchor="middle" font-size="11.5" class="t-muted">停在兩步之間</text>
+  <text x="90" y="104" text-anchor="middle" font-size="11" class="t-muted">已 paused 就不動它</text>
+  <rect x="194" y="20" width="170" height="96" rx="10" class="gate"/>
+  <text x="279" y="44" text-anchor="middle" font-size="13.5" font-weight="700">2 寫摘要</text>
+  <text x="279" y="66" text-anchor="middle" font-size="11.5" class="t-muted">問一次自己的 llm</text>
+  <text x="279" y="86" text-anchor="middle" font-size="11.5" class="t-muted">發 before_llm（擋得下）</text>
+  <text x="279" y="104" text-anchor="middle" font-size="11" class="t-muted">送去的不帶記號</text>
+  <rect x="388" y="20" width="170" height="96" rx="10" class="box"/>
+  <text x="473" y="44" text-anchor="middle" font-size="13.5" font-weight="700">3 換</text>
+  <text x="473" y="66" text-anchor="middle" font-size="11.5" class="mono">history summarize</text>
+  <text x="473" y="86" text-anchor="middle" font-size="11.5" class="t-muted">換前再比一次</text>
+  <text x="473" y="104" text-anchor="middle" font-size="11" class="t-pink">原文不留</text>
+  <rect x="582" y="20" width="148" height="96" rx="10" class="seen"/>
+  <text x="656" y="44" text-anchor="middle" font-size="13.5" font-weight="700">4 接著做</text>
+  <text x="656" y="66" text-anchor="middle" font-size="11.5" class="mono">ctl resume</text>
+  <text x="656" y="86" text-anchor="middle" font-size="11.5" class="mono">emit compacted</text>
+  <text x="656" y="104" text-anchor="middle" font-size="11" class="t-muted">回一行 compacted …</text>
+  <path d="M170,68 L192,68" class="ln" marker-end="url(#b2)"/>
+  <path d="M364,68 L386,68" class="ln" marker-end="url(#b2)"/>
+  <path d="M558,68 L580,68" class="ln" marker-end="url(#b2)"/>
+  <rect x="194" y="140" width="364" height="56" rx="10" class="unseen"/>
+  <text x="376" y="164" text-anchor="middle" font-size="13" font-weight="700" class="t-pink">失敗（沒問成、被擋、摘要空、帶了 calls、history 被改）</text>
+  <text x="376" y="184" text-anchor="middle" font-size="12" class="t-muted">history 一個字不改、返回碼 1、emit compact_failed、照樣 resume；不自動重試</text>
+  <path d="M279,116 L279,138" class="ln-pink"/>
+  <path d="M473,116 L473,138" class="ln-pink"/>
+</svg>
+<figcaption>沒有另外的機制：四步都是現成的指令。照「純語法糖」組不出來的幾處（例如問 llm 那一下要走 agent 自己的路，才發得出事件），照實寫，標成 AI 的讀法。</figcaption>
+</figure>
+
+<h2>圖三：哪一段被換掉</h2>
+<figure>
+<svg viewBox="0 0 740 320" role="img" aria-label="14 則對話，-k 6 本來會切在第 8、9 則之間，往前移到帶 calls 的第 7 則之前；但第 4 則還沒答到，要換的那段只到它之前，所以只有 1 到 3 換成摘要，4 以後都留著">
+  <defs>
+    <marker id="b3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+  </defs>
+  <text x="20" y="26" font-size="13" font-weight="700">壓之前（-k 6）</text>
+  <rect x="20" y="40" width="46" height="46" rx="6" class="unseen"/><text x="43" y="60" text-anchor="middle" class="mono" font-size="13">u</text><text x="43" y="78" text-anchor="middle" font-size="11" class="t-muted">1</text>
+  <rect x="70" y="40" width="46" height="46" rx="6" class="unseen"/><text x="93" y="60" text-anchor="middle" class="mono" font-size="13">a</text><text x="93" y="78" text-anchor="middle" font-size="11" class="t-muted">2</text>
+  <rect x="120" y="40" width="46" height="46" rx="6" class="unseen"/><text x="143" y="60" text-anchor="middle" class="mono" font-size="13">t</text><text x="143" y="78" text-anchor="middle" font-size="11" class="t-muted">3</text>
+  <rect x="170" y="40" width="46" height="46" rx="6" class="gate"/><text x="193" y="60" text-anchor="middle" class="mono" font-size="13" font-weight="700">u</text><text x="193" y="78" text-anchor="middle" font-size="11" class="t-sky">4 未答</text>
+  <rect x="220" y="40" width="46" height="46" rx="6" class="seen"/><text x="243" y="60" text-anchor="middle" class="mono" font-size="13">a</text><text x="243" y="78" text-anchor="middle" font-size="11" class="t-muted">5</text>
+  <rect x="270" y="40" width="46" height="46" rx="6" class="seen"/><text x="293" y="60" text-anchor="middle" class="mono" font-size="13">u</text><text x="293" y="78" text-anchor="middle" font-size="11" class="t-muted">6</text>
+  <rect x="320" y="40" width="46" height="46" rx="6" class="seen"/><text x="343" y="60" text-anchor="middle" class="mono" font-size="13">a+c</text><text x="343" y="78" text-anchor="middle" font-size="11" class="t-muted">7</text>
+  <rect x="370" y="40" width="46" height="46" rx="6" class="seen"/><text x="393" y="60" text-anchor="middle" class="mono" font-size="13">t</text><text x="393" y="78" text-anchor="middle" font-size="11" class="t-muted">8</text>
+  <rect x="420" y="40" width="46" height="46" rx="6" class="seen"/><text x="443" y="60" text-anchor="middle" class="mono" font-size="13">t</text><text x="443" y="78" text-anchor="middle" font-size="11" class="t-muted">9</text>
+  <rect x="470" y="40" width="46" height="46" rx="6" class="seen"/><text x="493" y="60" text-anchor="middle" class="mono" font-size="13">a</text><text x="493" y="78" text-anchor="middle" font-size="11" class="t-muted">10</text>
+  <rect x="520" y="40" width="46" height="46" rx="6" class="seen"/><text x="543" y="60" text-anchor="middle" class="mono" font-size="13">u</text><text x="543" y="78" text-anchor="middle" font-size="11" class="t-muted">11</text>
+  <rect x="570" y="40" width="46" height="46" rx="6" class="seen"/><text x="593" y="60" text-anchor="middle" class="mono" font-size="13">a+c</text><text x="593" y="78" text-anchor="middle" font-size="11" class="t-muted">12</text>
+  <rect x="620" y="40" width="46" height="46" rx="6" class="seen"/><text x="643" y="60" text-anchor="middle" class="mono" font-size="13">t</text><text x="643" y="78" text-anchor="middle" font-size="11" class="t-muted">13</text>
+  <rect x="670" y="40" width="46" height="46" rx="6" class="seen"/><text x="693" y="60" text-anchor="middle" class="mono" font-size="13">a</text><text x="693" y="78" text-anchor="middle" font-size="11" class="t-muted">14</text>
+  <path d="M418,32 L418,96" class="ln-muted"/>
+  <text x="424" y="112" font-size="11.5" class="t-muted">只數最後 6 則會切在這裡（會拆開 7 與 8、9）</text>
+  <path d="M318,32 L318,96" class="ln-muted"/>
+  <text x="312" y="128" text-anchor="end" font-size="11.5" class="t-muted">不拆開：往前移到 7 之前</text>
+  <path d="M168,32 L168,96" class="ln-sky"/>
+  <text x="20" y="150" font-size="11.5" class="t-sky" font-weight="700">藍線＝實際切點：第 4 則還沒答到，只壓到它之前</text>
+
+  <text x="20" y="182" font-size="13" font-weight="700">壓之後</text>
+  <rect x="20" y="196" width="180" height="46" rx="6" class="box2"/>
+  <text x="110" y="216" text-anchor="middle" font-size="12.5" class="mono">u (summary of 3…)</text>
+  <text x="110" y="234" text-anchor="middle" font-size="11" class="t-muted">1–3 換成一則</text>
+  <rect x="210" y="196" width="46" height="46" rx="6" class="gate"/><text x="233" y="216" text-anchor="middle" class="mono" font-size="13" font-weight="700">u</text><text x="233" y="234" text-anchor="middle" font-size="11" class="t-sky">4</text>
+  <rect x="258" y="196" width="46" height="46" rx="6" class="seen"/><text x="281" y="216" text-anchor="middle" class="mono" font-size="13">a</text><text x="281" y="234" text-anchor="middle" font-size="11" class="t-muted">5</text>
+  <rect x="306" y="196" width="46" height="46" rx="6" class="seen"/><text x="329" y="216" text-anchor="middle" class="mono" font-size="13">u</text><text x="329" y="234" text-anchor="middle" font-size="11" class="t-muted">6</text>
+  <rect x="354" y="196" width="46" height="46" rx="6" class="seen"/><text x="377" y="216" text-anchor="middle" class="mono" font-size="13">a+c</text><text x="377" y="234" text-anchor="middle" font-size="11" class="t-muted">7</text>
+  <rect x="402" y="196" width="46" height="46" rx="6" class="seen"/><text x="425" y="216" text-anchor="middle" class="mono" font-size="13">t</text><text x="425" y="234" text-anchor="middle" font-size="11" class="t-muted">8</text>
+  <rect x="450" y="196" width="46" height="46" rx="6" class="seen"/><text x="473" y="216" text-anchor="middle" class="mono" font-size="13">t</text><text x="473" y="234" text-anchor="middle" font-size="11" class="t-muted">9</text>
+  <rect x="498" y="196" width="46" height="46" rx="6" class="seen"/><text x="521" y="216" text-anchor="middle" class="mono" font-size="13">a</text><text x="521" y="234" text-anchor="middle" font-size="11" class="t-muted">10</text>
+  <rect x="546" y="196" width="46" height="46" rx="6" class="seen"/><text x="569" y="216" text-anchor="middle" class="mono" font-size="13">u</text><text x="569" y="234" text-anchor="middle" font-size="11" class="t-muted">11</text>
+  <rect x="594" y="196" width="46" height="46" rx="6" class="seen"/><text x="617" y="216" text-anchor="middle" class="mono" font-size="13">a+c</text><text x="617" y="234" text-anchor="middle" font-size="11" class="t-muted">12</text>
+  <rect x="642" y="196" width="46" height="46" rx="6" class="seen"/><text x="665" y="216" text-anchor="middle" class="mono" font-size="13">t</text><text x="665" y="234" text-anchor="middle" font-size="11" class="t-muted">13</text>
+  <rect x="690" y="196" width="46" height="46" rx="6" class="seen"/><text x="713" y="216" text-anchor="middle" class="mono" font-size="13">a</text><text x="713" y="234" text-anchor="middle" font-size="11" class="t-muted">14</text>
+  <path d="M190,88 L200,192" class="ln" marker-end="url(#b3)"/>
+  <text x="20" y="276" font-size="12" class="t-muted">u＝user、a＝assistant、a+c＝帶 calls 的 assistant、t＝工具結果。</text>
+  <text x="20" y="296" font-size="12" class="t-muted">粉紅虛線＝換進摘要（原文不留）；藍＝還沒答到的話；綠＝留著。</text>
+</svg>
+<figcaption>還沒答到的話（這一輪的、沒問成停著的、擱著的）不換，也不搬：history 的指令搬不動一則話的 id 與 from，所以要換的那段只到第一則還沒答到的話之前。後果：前面有擱著很久的話時，壓得到的變少（<span class="tag ai">AI 的讀法</span>）。</figcaption>
+</figure>
+
+<h2>例子</h2>
+<pre class="wrap">$ aoscall X agent tokens
+last	41250	812
+total	37	903211	20114
+
+$ aoscall X agent compact 檔案路徑與還沒做完的事都要留
+compacted 58 entries into 1, kept 7
+
+# 自動壓：規範不做；出廠附一支 hook 腳本掛在 llm 事件上（放哪、門檻怎麼帶是實作）
+$ aoscall X agent hook llm add &lt;出廠那支腳本的絕對路徑&gt;</pre>
+
+<h2 id="ai">AI 的讀法：照「純語法糖」組不出來的幾處</h2>
+<ol>
+<li>問 llm 那一下走 agent 自己問模型的路，才發得出 before_llm（<code>-b</code> 擋得下）、llm_failed、llm 事件，事件帶 <code>"compact": true</code>。外面的程式自己叫 llm 不經過這些 hook，emit 也發不了內建事件。</li>
+<li>還沒答到的話：history 的 append、set 搬不動一則話的 id 與 from，所以不搬，只壓到它之前（圖三）。</li>
+<li>「被改了就不換」是先比再換；比完到換之間又被改，照 v0.1.2「改到一半接不上，自己處理」。</li>
+<li>「別人 pause 住的不替人 resume」只做得到「叫的時候已經 paused」那種；做的期間別人叫的 <code>ctl pause</code> 分不出來，照樣 resume。</li>
+<li>「同時只做一次」「叫的人中途斷線照樣做完」要 agent 自己記著（同 goal 的計數）。</li>
+</ol>
+<p>要你聽一下的：第 2、4 點（壓得到的變少、做的期間別人的 pause 會被 resume）；人當腦時被 compact 會開一題、答了送不回去。不行就再開一版改。</p>
+
+<h2>條文（已寫進 user-advice）<span class="tag ai">版號、名字、上面五處 AI 取的</span></h2>
+<details>
+<summary>條文全文（執行中的本體 v0.1.22 compact、v0.1.23 用量）</summary>
+<pre class="wrap">aos agent規範v0.1.22・執行中的本體（依呼叫格式v0.0.12、proc規範v0.1.5；compact：跟v0.1.7的goal同一類）：
+    compact：對話太長時，把前面一大段換成一則摘要。跟goal（v0.1.7）一樣是語法糖：ctl pause（v0.1.1）＋問一次自己的llm（v0.1.3）＋history summarize（v0.1.2）＋ctl resume（v0.1.1），再用emit（v0.1.6）發事件，沒有另外的機制。system不動。
+        X agent compact [-k|--keep K] [指示]：壓一次，等做完才回。指示也可以走stdin（同goal set），是給寫摘要的模型看的（例如「檔案路徑與還沒做完的事都要留」）。
+        1.停：先ctl pause，停在兩步之間（idle就馬上停；正在一輪中間，等到下一個兩步之間）。停著的期間新來的話照收，做完才收進來（就是pause）。
+            叫的時候已經是paused（別人pause住的）：不再pause，做完也不resume，照樣停著。
+            做的期間 X agent status 第一行是paused（就是ctl pause）；第二行之後多一行 compacting。
+            同時只做一次：已經有一次在做，返回碼非0，stdout用英文說明。
+        2.換掉哪一段：最後K則留著（預設6），前面的換成一則摘要。
+            不拆開：切的地方落在一則帶calls的assistant與它的tool結果中間，往前移到那則assistant之前。
+            還沒答到的話（正在做的這一輪的、v0.1.3停著的、v0.1.15擱著的）不換：要換的那段只到第一則還沒答到的話之前為止。
+            之前的摘要落在那段裡的，一起重寫成新的一則。
+            要換掉的不到2則：不做，返回碼0，stdout一行 nothing to compact，不發事件；照第5條接著做。
+        3.寫摘要：問一次它自己的llm（X agent llm印的那個，帶著llm set記下的參數），照v0.1.3：
+                stdin {"system": 它的system, "history": [要換掉的那一段..., 最後一則user：請它寫摘要的英文說明＋指示], "tools": []}
+            不帶v0.1.15的 "round"（這不是一輪），也不另加記號：llm看到的就是一次普通的呼叫。最後那則請求不進history。
+            這次跟它平常問模型走同一條路：照樣發before_llm（-b擋得下）、llm_failed，事件JSON多帶 "compact": true。
+        4.換：照v0.1.2的history summarize，把那一段換成一則 {"role": "user", "text": "(summary of N earlier entries, compacted &lt;時間&gt;)\n&lt;摘要&gt;"}。
+            第一行是固定的英文，看得出這是摘要；不另加鍵。時間照proc v0.1.4第5條，寫成 2026-12-07T15:02:11Z。
+            換掉的原文不留（v0.1.2「被rm、set、summarize換掉的內容不留」）。
+            換之前再讀一次那一段：跟問模型時不一樣（被history rm、set，或ctl cancel拿掉了一輪…），不換，算第6條的失敗。
+                這是先比再換：比完到換之間又被改，照v0.1.2「改到一半接不上，自己處理」。
+            成功時stdout一行，例如：
+                compacted 58 entries into 1, kept 7
+        5.接著做：ctl resume，從停住的地方接著做（第1條叫的時候已經是paused的除外）。
+            做的期間別人也叫了ctl pause：分不出來（pause不記是誰叫的），照樣resume；要它停著的，等compact回了再pause。
+        6.失敗：沒設llm、沒問成（llm回非0都算，3也是）、被before_llm擋下、摘要是空的、回覆帶了calls、history被改了——history一個字不改；返回碼1，原因在stdout（英文）；照第5條接著做原本的事。
+            llm回3時不擱著、不發parked（v0.1.15第2條管的是一輪，這次不是一輪）。
+            不自動重試（同v0.1.20第1條）：要再壓就再叫一次。掛在llm_failed上叫ctl retry的hook，看到 "compact": true 就別叫（沒有停著的輪，ctl retry會回非0）。
+            做到一半碰到ctl stop：這次放棄，history不改；叫的人照v0.1.12第3條拿到 agent stopped。
+            叫的人中途斷線：照樣做完，不因此放棄。
+        7.compact用emit發兩個事件（同goal，名字不保留）：
+                compacted：{"agent", "replaced": 換掉幾則, "kept": 留了幾則}
+                compact_failed：{"agent", "reason": 原因}
+            沒有before_compact：要擋，掛-b在before_llm，看 "compact": true。
+        8.規範不做自動壓：要的人自己掛hook（看用量的，見v0.1.23的llm事件）或用timer（agent規範v0.1.0・timer）去叫 X agent compact。出廠附一支這樣的hook當語法糖；放哪、門檻怎麼帶、怎麼防重複觸發是實作，不在這份條文。
+        沒有要存進本體的東西：停了再起時（v0.1.9）沒做完的compact不接著做，history照停時的樣子。
+        提醒（不是禁令）：身體是人腦（使用者專區規範v0.1.0）時，寫摘要那次送去的跟平常一樣，人腦分不出來，會開一題給人；brain回3，這次compact馬上算失敗。那一題答了也送不回去（沒有停著的輪），不理它或drop掉就好。
+
+aos agent規範v0.1.23・執行中的本體（依呼叫格式v0.0.12、proc規範v0.1.5；用量）：
+    1.llm回覆的 "usage"（v0.1.18、llm kernel規範v0.1.2第1條）：從這版起agent讀它。
+        不是物件、或in、out不是0以上的整數，當沒帶，不算錯（這則回覆照樣用）。別的鍵（例如 "cached"）原樣留著、不看。
+        in含不含走快取的那部分不規定，各家自己處理；agent照llm回的數用。
+        沒帶就是不知道：agent不自己估，不補0。
+        用量不放進history的那一則：history ls -j、送給llm的history都跟以前一樣。
+    2.agent自己記兩樣：
+        last：最近一次問模型的usage，原樣；那一次沒帶就是不知道。v0.1.22的compact寫摘要那一次不算；compact換過對話之後也變成不知道，下一次問模型才又有。
+        total：從這隻agent第一次起來到現在，問成了幾次（返回碼0、回覆讀得懂）、其中幾次帶了usage、in與out各加起來多少；compact那幾次也算。別的鍵不加。
+        兩樣都存進本體，加進v0.1.9接著用的那一串：停了再起接著算。沒有歸零的指令。
+    3.X agent tokens：印兩行。
+            last TAB in TAB out
+            total TAB 次數 TAB in TAB out
+        不知道的寫 -（last不知道；total裡一次usage都沒有）。有幾次沒帶usage，多印第三行 (N calls without usage)。
+        last的in大約就是現在這份對話有多大；total是總共花了多少。兩個不要混用。
+        -j：印一行JSON {"last": usage原樣或null, "total": {"calls": N, "known": N, "in": N, "out": N}}。
+        跟llm kernel規範v0.1.2第3條的 L llm tokens 同一個字，不叫usage（eca的peek usage是另一件事）。
+        這版只有最近一次與累計；要看更多（例如按天、按模型）以後再開新版。
+    4.內建事件 llm：問完一次模型（返回碼0、回覆讀得懂）就發。事件JSON：{"agent", "sec": 花了幾秒（可以有小數）}；回覆有usage就多帶 "usage": 原樣。
+        加進v0.1.5的現有事件；v0.1.6的emit不能發它（同cancelled、started、parked）。
+        v0.1.22的compact寫摘要那一次也發，事件JSON多帶 "compact": true（同那版的before_llm、llm_failed）。
+        tool（v0.1.17第6條）、llm_failed（v0.1.20第1條）的事件JSON從這版起也多帶 "sec"；llm_failed的exit是null（根本沒叫出去）的不帶。
+    5.每一次的紀錄（帳）規範不定，agent不自己記：要留的掛notify hook在llm、tool上自己寫。照proc v0.1.4第8條的建議，不叫log、不放X/log。
+        用llm kernel的，L那邊本來就有流水帳（llm kernel規範v0.1.2第2條）。</pre>
+</details>
+
+<details>
+<summary>答題前的結論、圖與擬稿（compact auto、compacted/ 備份、未答的話搬到摘要後面）</summary>
 <section class="card concl">
 <h2 style="margin-top:0">結論</h2>
 <ol>
@@ -393,7 +657,9 @@ $ X agent compact auto
 <pre class="wrap">{"event": "llm", "agent": "/home/u/.aos/k/kernel/procs/3", "sec": 8.4, "usage": {"in": 41250, "out": 812, "cached": 39000}}</pre>
 <p class="src">寫摘要那一次多 <code>"compact": true</code>。llm 沒回用量時（例如還沒改的 litellm 小殼），<code>tokens</code> 印 <code>last - -</code>、<code>total 12 - -</code>，再多一行 <code>(12 calls without usage)</code>。</p>
 
-<h2>方案比較</h2>
+</details>
+
+<h2>方案比較（答題前）</h2>
 <h3>用量</h3>
 <div class="tbl"><table>
 <thead><tr><th>方案</th><th>查「現在多大」</th><th>查「總共花多少」</th><th>沒有 llm kernel 時</th><th>條文</th></tr></thead>
@@ -413,7 +679,7 @@ $ X agent compact auto
 </tbody></table></div>
 <p>次佳：只收 v0.1.15（用量），compact 走 C-A 出廠腳本（第 1 題乙）。你覺得 compact 還不急時選這個，v0.1.16 留著擬稿。</p>
 
-<h2>拍板題（7 題）</h2>
+<h2>拍板題（7 題，答題前；答案在上面，題號對照在「答案」表下）</h2>
 <p>在終端跟 eca-aos 說「用量 第 1 題 甲」這樣就好，可以一次說好幾題。沒意見的題可以說「照推薦」。</p>
 
 <article class="card" id="q1">
@@ -500,7 +766,7 @@ $ X agent compact auto
 <h2>細節（需要時再展開）</h2>
 
 <details>
-<summary>不問，AI 取的（做了會報）</summary>
+<summary>不問，AI 取的（做了會報）（答題前）</summary>
 <ul>
 <li>名字：指令 <code>tokens</code>、<code>compact</code>（<code>auto</code>、<code>check</code>、<code>-k</code>、<code>-n</code>）；事件 <code>llm</code>；emit 的 <code>compacted</code>、<code>compact_failed</code>；秒數鍵 <code>sec</code>（跟 llm kernel 的流水帳同字）；備份夾 <code>compacted</code>（不叫 <code>compact</code>，免得跟子指令撞）。</li>
 <li>用量鍵 <code>in</code>、<code>out</code>，in 含走快取的；別的鍵原樣留著、不加總；寫壞的當沒帶。用量不進 history 那一則。</li>
@@ -517,7 +783,7 @@ $ X agent compact auto
 </details>
 
 <details>
-<summary>邊緣情形</summary>
+<summary>邊緣情形（答題前）</summary>
 <ul>
 <li><b>對話已經比模型上限大</b>：寫摘要那次自己也問不成，compact_failed、什麼都沒變。只能人手動 <code>history rm／summarize</code>。門檻設低一點可以避開。</li>
 <li><b>一則超大的工具輸出在最後 6 則裡</b>：原樣留著，壓不掉。proto8 的「先把舊工具輸出換成一行佔位」這版沒搬。</li>
@@ -532,7 +798,7 @@ $ X agent compact auto
 </details>
 
 <details>
-<summary>跟今天別的擬稿怎麼接</summary>
+<summary>跟今天別的擬稿怎麼接（答題前）</summary>
 <ul>
 <li><b>llm kernel</b>：<code>usage</code> 的寫法同一個；它的 v0.1.3 第 1 條要補一句「in 含走快取的」。它佔的 agent 那一小版若先收，這邊 v0.1.15 第 1 條就是它。<code>"compact": true</code> 它會原樣往後交。</li>
 <li><b>log</b>：用量、帳、compacted 的備份都不是 log，不放 <code>X/log</code>（log 擬稿第 3 條）。</li>
@@ -543,7 +809,7 @@ $ X agent compact auto
 </details>
 
 <details>
-<summary>原型要改哪裡（只估、沒動）</summary>
+<summary>原型要改哪裡（只估、沒動）（答題前）</summary>
 <div class="tbl"><table>
 <thead><tr><th>檔／地方</th><th>動什麼</th><th>約幾行</th></tr></thead>
 <tbody>
@@ -563,7 +829,7 @@ $ X agent compact auto
 </details>
 
 <details>
-<summary>證據不足</summary>
+<summary>證據不足（答題前）</summary>
 <ul>
 <li>你對這題沒說過設計上的話，只有第 124、129 段。語法糖、留原文、<code>compact auto</code> 全是推的；你心裡的也可能是搬移稿那樣「出廠 hook 拼」（第 1 題乙）。</li>
 <li>業界那份全憑記憶，沒上網查。in 含不含快取、LiteLLM 回的 usage 欄名，要對一次真的回覆。</li>
@@ -575,16 +841,18 @@ $ X agent compact auto
 <details>
 <summary>來源與原話</summary>
 <ul class="src">
+<li>第 178 段：「1.甲，但這要放在跟goal同個版本。2.乙，但提供腳本做語法糖。3.甲，後續有需要再擴充更多功能。」</li>
+<li>第 179 段：「1.那還是開新版吧。剩下五個細節：4.不留。7.不帶。8.不規定，各家自己處理。剩下按推薦」</li>
 <li>第 124 段：「proto8的工具，裡面很多都是我覺得其實不需要的，這塊之後可以慢慢磨，先不管。全景頁這塊也先不管，這是一個爛攤子，我之後會整個重新規劃。但剩下的都得做。」</li>
 <li>第 129 段：「剩下的就一次全派出去吧」</li>
 <li>現行條文：<code>proto9/user-advice/20261207-aos呼叫格式.md</code> 執行中的本體 v0.1.1（pause）、v0.1.2（history summarize「換掉的內容不留」）、v0.1.3（呼叫 llm）、v0.1.5（hook、事件）、v0.1.6（emit）、v0.1.7（goal）、v0.1.9（停了再起）；eca v0.1.0 的 peek（「現有：status、usage」）。</li>
 <li>proto8：<code>py/tools/agent/context_wrap</code>、<code>py/aos/agentlib/context_use.py</code>、<code>py/aos/apps/agent_fsm/compact.py</code>、<code>py/aos/observed.py</code>、<code>py/aos/apps/agent_fsm/slash.py</code>。</li>
-<li>調查全文：<code>proto8/thinking/2026-12/07/用量與compact調查-1207/</code>（README、01 蒐集三份、02 匯總、03 fable 方案、04 細化）。</li>
+<li>調查全文：<code>proto8/thinking/2026-12/07/用量與compact調查-1207/</code>（README、01 蒐集三份、02 匯總、03 fable 方案、04 細化、05 對過今晚的決定、06 第 178 到 179 段定案）。</li>
 </ul>
 </details>
 
 <footer>
-<p>aos・proto9 規範草擬 12-07・用量與 compact（第 124 段 B4）。全部是推薦與【擬】。<a href="index.html">回草擬一覽</a></p>
+<p>aos・proto9 規範草擬 12-07・用量與 compact（第 124 段 B4）。第 178、179 段定案；條文在 user-advice。<a href="index.html">回草擬一覽</a></p>
 </footer>
 </main>
 </body>

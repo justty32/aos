@@ -522,7 +522,7 @@
       topic: '比佈局常用詞',
       page: 'layout-words.html',
       readme: R + '比佈局常用詞調查-1207/README.md',
-      intro: '使用者第 169、170 段已答完，條文已寫進 user-advice：介面通用規範 v0.2（比佈局的詞），另開呼叫格式 v0.0.12、kernel 規範 v0.1.8（`.sock` 要收拾乾淨）。5 題都標了已答：第 1 題乙，但寫法是 `.aosm` 指到 iface 領域的 meta；第 2 題不是原選項（兩張名單＋`all_optional`）；第 3、4 題照推薦；第 5 題先放著。備註裡寫清楚了。寫條文時碰到的 4 題（meta 在同層算不算成員〔調度者的讀法〕、`"meta"` 的寫法、target 同名的 meta、kernel 再起時掃不掃）還沒問，在頁上「要你決定的」。',
+      intro: '使用者第 169、170 段已答完，條文已寫進 user-advice：介面通用規範 v0.2（比佈局的詞），另開呼叫格式 v0.0.12、kernel 規範 v0.1.8（`.sock` 要收拾乾淨）。5 題都標了已答：第 1 題乙，但寫法是 `.aosm` 指到 iface 領域的 meta；第 2 題不是原選項（兩張名單＋`all_optional`）；第 3、4 題照推薦；第 5 題先放著。備註裡寫清楚了。寫條文時碰到的 4 題（meta 在同層算不算成員〔調度者的讀法〕、`"meta"` 的寫法、target 同名的 meta、kernel 再起時掃不掃）第 177 段「都按推薦」：都照現在的寫法，條文不改；kernel 再起時不掃（第 182 段停的時間差講完後確定，調度者的讀法）。',
       questions: [
         {
           id: '比佈局常用詞/Q1', title: '這幾個詞（可有可無、不准多、每個都合、要叫得動）寫在哪',
@@ -648,7 +648,7 @@
           ],
           recommend: '甲', note: '現在最深是 kernel → agent → 子 agent；proto8 也是「每層自己做、葉先根後」。',
           preset: { answer: "跳過", why: "第 174 段：「timeout的時間差確實是問題，，幫我開fable想想複合領域盟約能不能規定這塊。」",
-            note: "不問了：另有 fable 在想停的時間差（洞 92），結果見同夾 06；要再問會另出題。" }
+            note: "不問了：fable 另擬了停的時間差（洞 92，同夾 06）；第 182 段講了那份的兩題：「1.乙。要的話自己建議用cgroup處理，倒是可以用一個after_stop的hook做一些處理。2.這塊關於時間的我還需要沉澱思考，先不管」——都不進條文。" }
         },
         {
           id: '複合領域盟約/Q6', title: 'agent 叫工具時，env 的 `AOS_KERNEL` 給誰（UA「先放著的」那題，也是洞 85）',
@@ -669,6 +669,7 @@
       topic: '用量與compact',
       page: 'usage-compact.html',
       readme: R + '用量與compact調查-1207/README.md',
+      intro: '使用者第 178、179 段已答完，條文已寫進 user-advice：執行中的本體 v0.1.22（compact，跟 goal 同一類的語法糖、開新版）、v0.1.23（用量）。那兩段用的是另一套題號（05 對過今晚的決定的 8 題），這裡 6 題照內容標已答：第 1、4、5、6 題照推薦，第 2 題（原文）不留、第 3 題（自動壓）乙加出廠腳本，第 5 題的「帶 compact 記號」不做。第 7 題（eca 上的 compact）這次沒問，留給 eca 那條線。',
       questions: [
         {
           id: '用量與compact/Q1', title: 'compact 給到哪',
@@ -678,7 +679,9 @@
             O('乙', '規範不加，出廠一支腳本（pause → ls → 問 llm → summarize → resume）。', '規範零行；切點、防重複、逾時、腳本死掉 agent 一直 paused，都是腳本的事；別人 pause 住的會被它 resume 掉。'),
             O('丙', '這版只做用量，compact 先放著。', '長對話只能人手動 `history summarize`，摘要自己寫。')
           ],
-          recommend: '甲', note: '你在 Claude Code 上就是「整理一下，我要compact」一行手動壓；goal 已經是同一種語法糖。'
+          recommend: '甲', note: '你在 Claude Code 上就是「整理一下，我要compact」一行手動壓；goal 已經是同一種語法糖。',
+          preset: { answer: '甲', why: '第 178 段：「1.甲，但這要放在跟goal同個版本。」第 179 段：「1.那還是開新版吧。」',
+            note: '開新版：執行中的本體 v0.1.22，寫法照 goal 那版當語法糖；v0.1.7 不改字。' }
         },
         {
           id: '用量與compact/Q2', title: 'compact 換掉的原文留不留',
@@ -688,7 +691,9 @@
             O('乙', '不留（照 v0.1.2「換掉的內容不留」）。', '一致；寫壞就救不回。'),
             O('丙', '預設不留，`--keep-originals` 才留。', '自動壓那次沒人記得加。')
           ],
-          recommend: '甲', note: '手動 summarize 是人自己寫的；compact 的摘要是模型寫的，會錯。proto8 一直都留。'
+          recommend: '甲', note: '手動 summarize 是人自己寫的；compact 的摘要是模型寫的，會錯。proto8 一直都留。',
+          preset: { answer: '乙', why: '第 179 段：「4.不留。」',
+            note: '不照推薦：照 v0.1.2「換掉的內容不留」，`X/agent/compacted/` 不做。' }
         },
         {
           id: '用量與compact/Q3', title: '自動壓',
@@ -698,7 +703,9 @@
             O('乙', '不做自動，要的人自己掛 hook 或用 timer 叫 `X agent compact`。', '條文少約 10 行；防重複觸發每個人自己寫。'),
             O('丙', '門檻用百分比。', '換模型不用改數字；要先有「模型上限」的來源，現在沒有。')
           ],
-          recommend: '甲', note: 'token 數是手上唯一真的數字；proto8 的 context_wrap 也是這樣。'
+          recommend: '甲', note: 'token 數是手上唯一真的數字；proto8 的 context_wrap 也是這樣。',
+          preset: { answer: '乙', why: '第 178 段：「2.乙，但提供腳本做語法糖。」',
+            note: '不照推薦：規範不做 `compact auto`；出廠附一支掛在 `llm` 事件上的 hook 腳本（不是條文，放哪、門檻、防重複是實作）。v0.1.22 第 8 條。' }
         },
         {
           id: '用量與compact/Q4', title: 'agent 自己數不數用量',
@@ -708,7 +715,9 @@
             O('乙', '數，但停了再起從 0 算。', '不用存；「這隻總共花多少」重起就沒了。'),
             O('丙', '不數，只發 `llm` 事件。', '條文最短；第 3 題甲就做不成。')
           ],
-          recommend: '甲', note: 'v0.1.9 已經定「再起接著原本體」，用量跟著走最不意外。'
+          recommend: '甲', note: 'v0.1.9 已經定「再起接著原本體」，用量跟著走最不意外。',
+          preset: { answer: '甲', why: '第 178 段：「3.甲，後續有需要再擴充更多功能。」',
+            note: '`X agent tokens` 印最近一次與累計，停了再起接著算；這版只做這些。v0.1.23。' }
         },
         {
           id: '用量與compact/Q5', title: '摘要誰寫',
@@ -717,7 +726,9 @@
             O('甲', 'agent 自己的 llm、不給工具；stdin 多帶 `"compact": true`，要換便宜模型交給 llm kernel 看這個。', '不用多設東西；預設用貴的模型寫摘要。'),
             O('乙', '`compact --llm <路徑> [參數]` 另外指定。', '能直接指便宜的；多一個修正，auto 也要帶；便宜模型比較會漏。')
           ],
-          recommend: '甲', note: 'proto8 最後也從「便宜模型分段摘要」改回「自己的腦寫」。'
+          recommend: '甲', note: 'proto8 最後也從「便宜模型分段摘要」改回「自己的腦寫」。',
+          preset: { answer: '甲', why: '第 179 段：「剩下按推薦」（摘要用自己的 llm）；「7.不帶。」',
+            note: '摘要用 agent 自己的 llm、不加 `--llm`；但送給 llm 的 stdin **不帶** `"compact": true`（甲選項的後半不做），agent 自己的事件帶（AI 取的）。' }
         },
         {
           id: '用量與compact/Q6', title: '每一次的帳（取代 proto8 的 observed.jsonl）',
@@ -726,7 +737,9 @@
             O('甲', '規範不定；`llm`、`tool` 事件帶 `sec`、`usage`，要記的自己掛 hook。', '規範零行；沒掛就沒有逐筆紀錄。'),
             O('乙', 'agent 自己寫 `X/agent/ledger/<日期>`，格式進規範。', '每隻都有；用 llm kernel 時跟 L 的帳重複；要定誰清。')
           ],
-          recommend: '甲', note: 'observed.jsonl 真正被讀的只有「最後一次」與「加總」，`tokens` 已經給了。'
+          recommend: '甲', note: 'observed.jsonl 真正被讀的只有「最後一次」與「加總」，`tokens` 已經給了。',
+          preset: { answer: '甲', why: '第 179 段：「剩下按推薦」',
+            note: 'agent 不逐筆記帳；`llm` 事件帶 `sec`、`usage`，`tool`、`llm_failed` 多帶 `sec`（v0.1.23 第 4、5 條）。' }
         },
         {
           id: '用量與compact/Q7', title: 'eca 上的 `X agent compact`',
