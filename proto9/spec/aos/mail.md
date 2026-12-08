@@ -1,6 +1,6 @@
 這份是 aos agent 的子領域 mail 現在的全文：把一封信放進另一隻 agent 的信箱。
 
-aos agent 的子領域 mail 0.2.1（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0、kernel ≥ 0.2.0；agent的子領域，由agent・執行中的本體第56～60條接上）：
+aos agent 的子領域 mail 0.2.2（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0、kernel ≥ 0.2.0；agent的子領域，由agent・執行中的本體第56～60條接上）：
     mail：把一封信放進另一隻agent的信箱。信不進對話；對方自己決定什麼時候看、要不要做（信是情報與請求，不是命令）。
         say、ask是現在說、進對話，對方要在跑；mail是放著，對方停著、睡著也收得到，有status、有回信。兩種都能用。
         say的from（agent・執行中的本體第35條）是讓對方知道要回給誰；要另外回覆，就寄信到那個from。
@@ -26,6 +26,7 @@ aos agent 的子領域 mail 0.2.1（需要 基礎通用規範 ≥ 0.1.0、proc �
         信箱怎麼存（夾、檔名、格式）是收件人自己的實作，寄件人不碰 R/agent/mail/ 底下任何東西。
         put：收一封信。是給send叫的；直接叫put的，寄件人照樣要合第1條（put不驗）。
             檢查：讀得成JSON物件、有第2條必有的鍵、status在第3條六種裡；不合就不收：返回碼非0，stdout用英文說明哪裡不合。"to"不比對。
+            "title"也要合第2條（一行，不空）；其他鍵的格式不查。
             收下：給它一個號碼（第6條）、放進信箱、發new_mail（第9條）。返回碼0，stdout不輸出東西。
         停著、睡著時也收：agent在 X/agent/mail/ 擺一支自己執行的（基礎通用規範・呼叫第2條的.exec）。
             X停著、睡著時，X/.sock、X/agent/.sock 已經拿掉（基礎通用規範・呼叫第3條；被硬收掉的由kernel收，kernel 第30條），X agent mail put 照基礎通用規範・呼叫第4條往下找到它，由叫的人自己執行：照上面檢查，合的就把信放好；等X起來才編號、發new_mail（agent・執行中的本體第58條）。
@@ -46,7 +47,9 @@ aos agent 的子領域 mail 0.2.1（需要 基礎通用規範 ≥ 0.1.0、proc �
     7.send [--to <根基>] --status S [--re <號碼>] [--keep] [-j] [標題...]：寄一封。
         stdin：第一行是標題，第二行起是內文。標題也可以直接寫在argv後面，這時stdin整份是內文。
         -j：stdin是一個JSON物件，放 "title"、"text" 與其他想帶的鍵。"id"、"from"、"at"由信箱填，不能自己給（第1條）。
+            "to"、"status"也不能放進JSON，只能用--to、--status給。"re"只能給一次：--re與JSON裡的"re"不能同時給。
         --re <號碼>：回信箱裡收到的那一封："re"填那封的id；沒給--to，就寄給那封的reply_to，沒有就寄給它的from。
+            --re只認收到的：給的號碼是自己寄出的那封，返回碼非0，stdout用英文說明。
             那一封已經讀完不在了（第8條），--re找不到；要回就用--to，"re"自己放進-j的JSON。
         --to、--re至少給一個。--to只收絕對路徑（照kernel 第9條認）。
         寄＝對收件人R叫 R agent mail put，整封信當stdin交過去（第4條）。寄給自己也一樣。
@@ -67,7 +70,7 @@ aos agent 的子領域 mail 0.2.1（需要 基礎通用規範 ≥ 0.1.0、proc �
 ## 事件、誰能用、log
 
     9.事件 new_mail：信箱收進新信時用emit發（同goal，擴充goal第1條；不是內建事件）。內容JSON："agent"、"letters": [{"n": 號碼, "from", "status", "title", "re"}, ...]。
-        跑著時收一批發一次；停著、睡著時到的，起來時合成一次。讀不懂而被刪掉的（第5條）不算。
+        跑著時收一封發一次；停著、睡著時到的，起來時合成一次。讀不懂而被刪掉的（第5條）不算。
         出廠的原始碼預設在new_mail掛一支notify hook（名字 mail_notify）：對agent自己say一句，帶 --from <事件JSON的"agent">（hook沒有AOS_AGENT_SELF，照agent・執行中的本體第36條自己寫），例如
             [mail] 2 new: #7 REQUEST from /…/alice: <標題>; #8 DONE from /…/bob: <標題>. Read: mail show <n> (gone after reading; add --keep to keep it). Reply: mail send --re <n>.
         最多列5封。不想被吵就 X agent hook new_mail rm mail_notify；要挑信，換成自己寫的hook。沒掛的agent要自己ls。

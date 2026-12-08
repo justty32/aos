@@ -1,6 +1,6 @@
 這份是 aos agent 的子領域 timer 現在的全文：時間到了，替 agent 去叫一個東西。
 
-aos agent 的子領域 timer 0.2.0（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0、kernel ≥ 0.2.0、hook介面 ≥ 0.1.0；agent的子領域，由agent・執行中的本體第51～55條接上）：
+aos agent 的子領域 timer 0.2.1（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0、kernel ≥ 0.2.0、hook介面 ≥ 0.1.0；agent的子領域，由agent・執行中的本體第51～55條接上）：
     timer：時間到了，替agent去叫一個東西（hook是事件到了，timer是時間到了）。
     切法：X agent timer <子指令>、X/agent timer <子指令>。它的東西都放 X/agent/timer/ 底下，名單怎麼存是實作。
 
@@ -27,7 +27,7 @@ aos agent 的子領域 timer 0.2.0（需要 基礎通用規範 ≥ 0.1.0、proc 
 
 ## 到點、錯過、失敗
 
-    4.到點：最多晚1秒。只叫一次的，叫完就從名單拿掉。
+    4.到點：最多晚1秒。只叫一次的，叫出去那一下就從名單拿掉，不等目標回完；目標還在跑時agent被停，那一次就沒了，不補。
         同一個timer上一次還沒回完又到點，跳過這一次。不同的timer各叫各的，不互等。
         自己執行的目標：cwd是agent目前的cwd（agent・執行中的本體第28條），env多 AOS_AGENT_SELF（同工具，agent・執行中的本體第17條）與 AOS_TIMER=名字。交給對方執行的照基礎通用規範・呼叫第7條。
         交給對方執行時，timer自己就是發起端：照agent・執行中的本體第36條補 --from 時，把這隻agent當成自己的AOS_AGENT_SELF。所以到點叫的 agent say、ask、chat 沒寫 --from，就帶上這隻agent（叫的是自己也一樣）。
@@ -38,6 +38,7 @@ aos agent 的子領域 timer 0.2.0（需要 基礎通用規範 ≥ 0.1.0、proc 
         skip：不補，照原本的格子排下一個。
         只叫一次的不看--missed：過期多久都照補一次，補完拿掉。
         要每次起來都叫一次的，不靠timer：在started（agent・執行中的本體第21條）掛hook。
+        晚多少算錯過由實作定（timer一直在跑時，分不出機器休眠、時鐘被往後調，只看得到晚了）。
     6.失敗（返回碼非0、叫不動、逾時、沒收尾）：不重試，照排的等下一次。
         用emit發事件 timer_failed（內容JSON："agent"、"name"、"target"、"exit"、"output": stdout最後幾行），hook接得到（同goal用emit發事件，擴充goal第1條）。
 

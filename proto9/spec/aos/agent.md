@@ -1,6 +1,6 @@
 這份是 aos agent・執行中的本體的現在全文（主線；goal、compact、tools-call 是另外的擴充，在 ext/）；UA 哪條到這裡哪條看 [map/agent.md](map/agent.md)。
 
-aos agent・執行中的本體 0.2.1（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.1.0、agent・原始碼 ≥ 0.2.0、timer ≥ 0.2.0、mail ≥ 0.2.0；領域爲agent；本身是一個aos proc，有ctl stop、state、src）：
+aos agent・執行中的本體 0.2.2（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.1.0、agent・原始碼 ≥ 0.2.0、timer ≥ 0.2.0、mail ≥ 0.2.0；領域爲agent；本身是一個aos proc，有ctl stop、state、src）：
 
 ## 對話：say、ask、listen、chat 與返回碼
 
@@ -225,7 +225,7 @@ aos agent・執行中的本體 0.2.1（需要 基礎通用規範 ≥ 0.1.0、pro
         -j：印一行JSON {"last": usage原樣或null, "total": {"calls": N, "known": N, "in": N, "out": N}}。
         跟llm kernel 第13條的 L llm tokens 同一個字，不叫usage（eca的peek usage是另一件事）。
         這版只有最近一次與累計；要看更多（例如按天、按模型）以後再開新版。
-    41.內建事件 llm：問完一次模型（返回碼0、回覆讀得懂）就發。事件JSON：{"agent", "sec": 花了幾秒（可以有小數）}；回覆有usage就多帶 "usage": 原樣。
+    41.內建事件 llm：問完一次模型（返回碼0、回覆讀得懂）就發。事件JSON：{"agent", "sec": 花了幾秒（可以有小數）}；回覆有讀得懂的usage（第38條）就多帶 "usage": 原樣；讀不懂的當沒帶，事件也不帶。
         列在第19條的現有事件裡（所以第20條的emit不能發它）。
         tool（第24條）、llm_failed（第16條）的事件JSON也多帶 "sec"；llm_failed的exit是null（根本沒叫出去）的不帶。
     42.每一次的紀錄（帳）規範不定，agent不自己記：要留的掛notify hook在llm、tool上自己寫。照proc 第17條的建議，不叫log、不放X/log。
@@ -264,6 +264,7 @@ aos agent・執行中的本體 0.2.1（需要 基礎通用規範 ≥ 0.1.0、pro
       再起時（第26條）的順序：能收話、叫醒它起的proc（第27條）、發started（第21條）、開timer。第一次起來也是發started之後才開timer。
       timer還沒開好時收到的 X agent timer …（例如started的hook叫的），agent等它開好再轉。
     54.timer那隻proc自己當掉，agent再開；連續三次起不來就不再開，警告寫進status（第8條），這時 X agent timer … 返回碼非0，stdout用英文說明。
+        什麼算起不來由實作定；agent停了再起（第26條）時，連續起不來的次數從頭算。
     55.agent沒了（例如被kill -9），timer那隻proc自己結束，不留下來亂叫。
 
 ## 接上 mail
@@ -271,8 +272,10 @@ aos agent・執行中的本體 0.2.1（需要 基礎通用規範 ≥ 0.1.0、pro
     56.有mail子領域（mail規範）：X agent mail <子指令>、X/agent mail <子指令>；put另外多一種切法 X/agent/mail put（mail 第4條）。
     57.X/agent/mail/.exec（mail 第4條）：停著、睡著時要在，別的agent才寄得進來。什麼時候擺、從哪來、它怎麼把信放好，是實作。
         信箱怎麼存照第26條「怎麼存是實作」；只有.exec這個位置寫死，因爲基礎通用規範・呼叫第4條要往下找得到它。
+        X跑著時，落到.exec的呼叫（例如 X/agent/mail put），.exec把它交給X：X/agent/mail … 與 X agent mail … 兩種切法，跑著時結果一樣。
     58.第26條「接著的設定」加一項：信箱（收進來的信、號碼、看過沒）。
         停著、睡著時由.exec放好的信，等它起來再收。起來時（第53條的順序）：能收話之後，先把.exec放好的信收進來、編號；發started之後，有收到的就合成一次發new_mail（mail 第9條）。
+        起來到合成的那次new_mail發完之前，mail的子指令等著，發完才做。
         之後每次有人叫mail的子指令也順便收一次：能收話之前已經往下落到.exec的，可能晚一點才放好。
     59.預設的通知hook就是 S/agent/hooks/new_mail/notify/mail_notify（agent・原始碼第4條的擺法）。
     60.停的時候（proc 第5條、kernel 第3條最多5秒）：基礎通用規範・呼叫第3條要拿掉的 X/.sock、X/agent/.sock 這些，開始停時就先拿掉，不等回完手上的；之後來的put照mail 第4條落到.exec。手上的send、put回完才停。

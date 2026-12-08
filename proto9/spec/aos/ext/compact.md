@@ -1,6 +1,6 @@
 這份是 aos agent 的擴充 compact 的現在全文：對話太長時把前面一大段換成一則摘要；從 agent・執行中的本體切出來的，UA 哪條到這裡哪條看 [../map/agent.md](../map/agent.md)。
 
-aos agent 擴充 compact 0.1.0（需要 agent・執行中的本體 ≥ 0.2.0、proc ≥ 0.2.0）：
+aos agent 擴充 compact 0.1.1（需要 agent・執行中的本體 ≥ 0.2.0、proc ≥ 0.2.0）：
     compact：對話太長時，把前面一大段換成一則摘要。跟goal（擴充goal第1條）一樣是語法糖：ctl pause（agent・執行中的本體第7條）＋問一次自己的llm（agent・執行中的本體第14條）＋history summarize（agent・執行中的本體第13條）＋ctl resume（agent・執行中的本體第7條），再用emit（agent・執行中的本體第20條）發事件，沒有另外的機制。system不動。
         X agent compact [-k|--keep K] [指示]：壓一次，等做完才回。指示也可以走stdin（同goal set），是給寫摘要的模型看的（例如「檔案路徑與還沒做完的事都要留」）。
         1.停：先ctl pause，停在兩步之間（idle就馬上停；正在一輪中間，等到下一個兩步之間）。停著的期間新來的話照收，做完才收進來（就是pause）。
@@ -27,8 +27,10 @@ aos agent 擴充 compact 0.1.0（需要 agent・執行中的本體 ≥ 0.2.0、p
             做的期間別人也叫了ctl pause：分不出來（pause不記是誰叫的），照樣resume；要它停著的，等compact回了再pause。
         6.失敗：沒設llm、沒問成（llm回非0都算，3也是）、被before_llm擋下、摘要是空的、回覆帶了calls、history被改了——history一個字不改；返回碼1，原因在stdout（英文）；照第5條接著做原本的事。
             llm回3時不擱著、不發parked（agent・執行中的本體第30條管的是一輪，這次不是一輪）。
+            llm回3時也不發llm_failed（同agent・執行中的本體第16條），只發compact_failed（第7條）。
             不自動重試（同agent・執行中的本體第16條）：要再壓就再叫一次。掛在llm_failed上叫ctl retry的hook，看到 "compact": true 就別叫（沒有停著的輪，ctl retry會回非0）。
             做到一半碰到ctl stop：這次放棄，history不改；叫的人照agent・執行中的本體第43條拿到 agent stopped。
+            這樣放棄的不發compact_failed（第7條）。
             叫的人中途斷線：照樣做完，不因此放棄。
         7.compact用emit發兩個事件（同goal，名字不保留）：
                 compacted：{"agent", "replaced": 換掉幾則, "kept": 留了幾則}

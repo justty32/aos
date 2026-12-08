@@ -38,9 +38,9 @@
 | [kernel.md](kernel.md) | kernel | 0.3.0 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0 |
 | [proc.md](proc.md) | proc | 0.2.0 | 基礎通用規範 ≥ 0.1.0、kernel ≥ 0.2.0、agent・原始碼 ≥ 0.2.0 |
 | [agent-src.md](agent-src.md) | agent・原始碼 | 0.2.0 | 基礎通用規範 ≥ 0.1.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0 |
-| [agent.md](agent.md) | agent・執行中的本體 | 0.2.1 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.1.0、agent・原始碼 ≥ 0.2.0、timer ≥ 0.2.0、mail ≥ 0.2.0 |
-| [timer.md](timer.md) | agent 的子領域 timer | 0.2.0 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0、kernel ≥ 0.2.0、hook介面 ≥ 0.1.0 |
-| [mail.md](mail.md) | agent 的子領域 mail | 0.2.1 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0、kernel ≥ 0.2.0 |
+| [agent.md](agent.md) | agent・執行中的本體 | 0.2.2 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.1.0、agent・原始碼 ≥ 0.2.0、timer ≥ 0.2.0、mail ≥ 0.2.0 |
+| [timer.md](timer.md) | agent 的子領域 timer | 0.2.1 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0、kernel ≥ 0.2.0、hook介面 ≥ 0.1.0 |
+| [mail.md](mail.md) | agent 的子領域 mail | 0.2.2 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0、kernel ≥ 0.2.0 |
 | [tooldef.md](tooldef.md) | tooldef | 0.2.0 | 基礎通用規範 ≥ 0.1.0 |
 | [hook.md](hook.md) | hook介面 | 0.1.0 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0 |
 | [llm.md](llm.md) | llm介面 | 0.1.0 | 基礎通用規範 ≥ 0.1.0、tooldef ≥ 0.2.0 |
@@ -56,7 +56,7 @@
 | 檔 | 擴充 | 版號 | 需要 |
 |---|---|---|---|
 | [ext/goal.md](ext/goal.md) | goal | 0.1.0 | agent・執行中的本體 ≥ 0.2.0 |
-| [ext/compact.md](ext/compact.md) | compact | 0.1.0 | agent・執行中的本體 ≥ 0.2.0、proc ≥ 0.2.0 |
+| [ext/compact.md](ext/compact.md) | compact | 0.1.1 | agent・執行中的本體 ≥ 0.2.0、proc ≥ 0.2.0 |
 | [ext/tools-call.md](ext/tools-call.md) | tools-call | 0.1.0 | agent・執行中的本體 ≥ 0.2.0、proc ≥ 0.2.0；在 agent・執行中的本體第5條加一個返回碼4，那條「其他非0」換成指3、4以外 |
 | [ext/llm-self.md](ext/llm-self.md) | llm-self | 0.1.0 | agent・執行中的本體 ≥ 0.2.0；換掉agent・執行中的本體第36條裡「hook、llm、人的殼沒有AOS_AGENT_SELF，不會自動帶」那一句 |
 
@@ -103,7 +103,7 @@ kernel、tooldef ← 安裝佈局
 |---|---|---|---|
 | `spec-1208` | 2026-12-08 | 基礎通用規範 0.1.0；主線：kernel 0.2.0、proc 0.2.0、agent・原始碼 0.2.0、agent・執行中的本體 0.2.0、timer 0.2.0、mail 0.2.0、tooldef 0.2.0、hook介面 0.1.0、llm介面 0.1.0、eca agent 0.2.0、使用者專區 0.2.0、llm kernel 0.2.0、介面通用規範 0.3.0、介面檢查程式 0.2.0、安裝佈局 0.2.0；擴充：goal 0.1.0、compact 0.1.0、tools-call 0.1.0、llm-self 0.1.0 | 第一個 tag（名字是使用者第 211 段第 3 題同意的）。等於 UA 凍結時（第 215 段）各系列的意思，加上當天從 agent・執行中的本體與 llm kernel 切出來的 hook介面、llm介面，與第一次寫成條文的擴充 llm-self |
 
-tag 之後改過的——mail 0.2.1（2026-12-08，第 216 段）；kernel 0.3.0、agent・執行中的本體 0.2.1（2026-12-08，第 217 段）。
+tag 之後改過的——mail 0.2.1（2026-12-08，第 216 段）；kernel 0.3.0、agent・執行中的本體 0.2.1（2026-12-08，第 217 段）；timer 0.2.1、mail 0.2.2、agent・執行中的本體 0.2.2、擴充 compact 0.1.1（2026-12-08，第 221 段）。
 
 ## 還沒定的放哪
 
