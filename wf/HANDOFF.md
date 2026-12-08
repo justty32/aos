@@ -12,28 +12,29 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-08 中午 12:40（公司 WSL，eca-aos，Fable 5.2）——主線重整做完、tag spec-1208 在本機；使用者午休中，原型第十一輪與 mail 0.2.1 在背景跑；17:00 push（main＋tag）
+## 2026-12-08 下午 13:30（公司 WSL，eca-aos，Fable 5.2）——原型第十一輪驗過（882／27）、第十二輪在背景跑；規範 tag 後改了三份；17:00 push（main＋tag spec-1208）
 
-**怎麼做事（照舊）**：我只調度。規範條文、原型都派 opus（Agent 工具、背景；走 `commit-request --line call-format-1207`，用 bash、檔名加引號、claim 一個檔一個檔給；同時只跑一個會改規範夾的、一個會改原型夾的）；規劃派 fable。看時間跑 `date`（我筆記裡的時間標常標錯）。**今天還沒 push**：公司下午五點下班前 push，使用者已同意 tag `spec-1208` 一起推（`git push origin main`、`git push origin spec-1208`；push 前看 `git status`、`git log origin/main..`）。
+**怎麼做事（照舊）**：我只調度。規範條文、原型都派 opus（Agent 工具、背景；走 `commit-request --line call-format-1207`，用 bash、檔名加引號、claim 一個檔一個檔給；同時只跑一個會改規範夾的、一個會改原型夾的）；規劃派 fable。看時間跑 `date`。**今天還沒 push**：公司下午五點下班前 push，使用者已同意 tag `spec-1208`（本機，指 `f3b334d09`）一起推（`git push origin main`、`git push origin spec-1208`；push 前看 `git status`、`git log origin/main..`）。
 
-**背景在跑（compact 後會收到完成通知；沒收到就看 `git log` 有沒有它們的 commit）**
-- **辛**：mail 0.2.0→0.2.1（第 9 條「壞檔不算。」→「讀不懂而被刪掉的（第5條）不算。」；第 11 條「只寫號碼、檔名與對方」→「只寫號碼與對方」）＋把第 216 段記進 `proto9/spec/aos-原話.md`＋README 版號。只改 `proto9/spec/aos/` 與原話檔。
-- **壬**：原型第十一輪（底層補齊），只改 `proto9/experiments/agent-1207/`，洞從 100 起寫到 `proto8/thinking/2026-12/08/洞100起-第十一輪.md`。範圍：`base.md` 呼叫第 3、6 條後加的、`kernel.md`、`proc.md`（log）、`hook.md`、`agent.md`（擱著與重跑、`--from`、多帶的鍵、重試、被停時回 3、三份清單）、`agent-src.md`、`ext/tools-call.md`；不做用量、timer、mail、compact、llm kernel、使用者專區、eca、安裝。
+**背景在跑（會收到完成通知；沒收到就看 `git log`）**
+- **子**：原型第十二輪——timer、mail 0.2.1（投遞用 put）、agent 的用量＋`llm` 事件、擴充 compact；只改 `proto9/experiments/agent-1207/`，洞從 115 起寫到 `proto8/thinking/2026-12/08/洞115起-第十二輪.md`。任務書在 `/tmp/claude-1000/s/312499143990/scratchpad/原型第十二輪-任務書.md`（重開機會不見；第十三輪的任務書照它的寫法改）。
 
-**使用者午休前定的（逐字「都按照推薦」，交給辛記成第 216 段）**：原型照誰靠誰分四輪**連著派、不用每輪等他點頭**，每輪回來我重跑測試、把洞收起來集中問他——十一 底層；十二 timer、mail（投遞用 put）、用量、擴充 compact；十三 llm kernel、使用者專區；十四 eca 第一版＋擴充 llm-self、安裝佈局與安裝程式。照舊在 `agent-1207` 夾做、README 改寫成照 `spec-1208`、新測試引新條號。mail 0.2.1 照上面兩句改。他說「我去午休了，麻煩你了。我先幫你compact，然後你再繼續？」
+**它回來我要做的**
+1. 自己重跑驗：`cd proto9/experiments/agent-1207 && ./run.sh > <暫存檔> 2>&1`（約五分鐘以上，**不能 `bash run.sh`**）、`./real.sh`；第十一輪是 882／27、沒留行程。記筆記。
+2. 把洞讀過、整理成題目問使用者（推薦＋另一條路＋後果；只問真的要選的，其餘說「照原型、規範不改」）。他定了要改規範的 → 派 opus 改規範夾（改內容要連檔頭版號一起升、map 加一節、README 版號、原話檔記一段；樣子照 `git show 9f9cc83c5`）。
+3. **接著派第十三輪**（llm kernel、使用者專區），再第十四輪（eca 第一版＋擴充 llm-self、安裝佈局與安裝程式；`proto9/home` 退場拿掉連結算刪檔，動手前當場問他）。四輪他已同意連著派、不用每輪等他點頭（第 216 段）。
+4. 17:00 前 push main＋tag `spec-1208`。
 
-**compact 後我要做的**
-1. 壬回來：自己重跑 `proto9/experiments/agent-1207/run.sh`、`real.sh` 驗（第十輪是 716／21；確認沒留行程）；記筆記；把洞讀過、整理成要問他的題目（等他午休回來，不追邊緣狀況）；**接著派第十二輪**（timer、mail〔照 mail 0.2.1〕、用量、擴充 compact；任務書照第十一輪那份的寫法：先讀什麼、範圍、規範是對的那邊、洞接著編號、測試引新條號、不能做的、交件與回報），再十三、十四。
-2. 辛回來：看一眼改的兩句、記筆記。mail 0.2.1 在 tag 之後，不另打 tag（除非他說）。
-3. 17:00 前 push main＋tag `spec-1208`（常設授權＋他同意）。
-4. 他回來時報：每輪結果、洞的題目；順便可以講的小事——`proto9/spec/aos/base.md` 分隔線以下 AI 的說明有 4 句過時（他修時處理）；新原話檔「先放著的」有三項判成已結沒抄（12 題、自動壓的 hook 腳本、版號新用法）。
+**今天下午到現在**
+- 第十一輪（`b0f646164`）：底層補齊，我重跑驗過 882／27。洞 100～114 在 `proto8/thinking/2026-12/08/洞100起-第十一輪.md`。
+- 使用者午休回來答五題「都按推薦。」（第 217 段）→ `9f9cc83c5`：kernel 0.2.0→**0.3.0**（第 27 條：多久算一起來由 kernel 定、不算起來的本體不留；第 29 條：最上層的 kernel 也是 proc，答 proc 第 1、2、4 條的必答呼叫）、agent 0.2.0→**0.2.1**（第 26 條停時沒答完的一律跟下一句一起送、第 32 條不給 id 的 ctl cancel 全丟、第 34 條答完沒拿的答案也存）。其餘 10 個洞照原型、規範不改。版號是我定的，已跟他講（他沒反對）。
+- mail 0.2.1（`fcb6ba763`，第 216 段）。
+- 可以之後順便問他的小事：有一輪正在跑時沒辦法「丟正在跑的、留某一輪擱著的」；`kernel start` 再起時一起來就結束照記 stopped、條文沒明講；`base.md` 分隔線以下 AI 的說明有 4 句過時；新原話檔「先放著的」有三項判成已結沒抄。
 
 **規範現在在哪（12-08 起）**
-- `proto9/spec/aos/`：`base.md`（基礎通用規範 0.1.0）＋15 份主線（kernel、proc、agent-src、agent、timer、mail、tooldef、hook、llm、eca、user、llm-kernel、iface 0.3.0、iface-check、home；hook介面、llm介面 0.1.0，其餘 0.2.0，mail 正在升 0.2.1）＋`ext/`（goal、compact、tools-call、llm-self，各 0.1.0）＋`map/`（對照表；`refs.md` 是跨檔引用總表）＋`README.md`。
-- 規矩：每個檔只放現在的全文；**tag 已打，之後改內容就要連檔頭版號一起升**；條號不重排；版號規則在 `base.md`「三、通則：版本號」。
-- **原話記在 `proto9/spec/aos-原話.md`，從第 216 段起**（每段後面一行「→」記改了哪個檔哪一條；檔尾有「先放著的」清單）。**UA（`proto9/user-advice/20261207-aos呼叫格式.md`）與 `proto8/thinking/2026-12/07/agent介面-1207.md` 已凍結在第 215 段，不再動。**
-- 今天的過程：提案與檢查報告在 `proto8/thinking/2026-12/08/主線重整-1208/`（README、01～04、05a～05d）；我的筆記 `wf/ws/eca-aos/notes.md`。
-
-**他說先記著／先不管的**：清單在 `proto9/spec/aos-原話.md` 檔尾（今天新加：多頻道 hook介面規範）。`proto9/home` 退場只記了決定，拿掉連結算刪檔，第十四輪做安裝程式時動手前當場問他。`proto9/spec/` 舊的五個檔沒動。
+- `proto9/spec/aos/`：`base.md`（基礎通用規範 0.1.0）＋15 份主線（kernel **0.3.0**、agent **0.2.1**、mail **0.2.1**、iface 0.3.0、hook介面與 llm介面 0.1.0，其餘 0.2.0）＋`ext/`（goal、compact、tools-call、llm-self，各 0.1.0）＋`map/`（對照表；`refs.md` 是跨檔引用總表）＋`README.md`。
+- 規矩：每個檔只放現在的全文；**tag 已打，改內容就要連檔頭版號一起升**；條號不重排；版號規則在 `base.md`「三、通則：版本號」。tag 之後的改動不另打 tag（除非他說）。
+- **原話記在 `proto9/spec/aos-原話.md`，已記到第 217 段**（每段後面一行「→」；檔尾有「先放著的」清單）。UA（`proto9/user-advice/20261207-aos呼叫格式.md`）與 `proto8/thinking/2026-12/07/agent介面-1207.md` 凍結在第 215 段，不再動。
+- 今天的過程：`proto8/thinking/2026-12/08/`（主線重整-1208 夾、洞檔）；我的筆記 `wf/ws/eca-aos/notes.md`。
 
 **不變的規矩**：未經確認不 push（公司 17:00、家裡 23:00 例外）、不開新工作（四輪原型他已同意連著派）；刪檔要當場確認；`wf/user/` 只讀；他親手寫的 `proto9/user-advice/20261206-aos核心規範.md` 一個字不動；arknights 凍結到至少 2026-12-14。
