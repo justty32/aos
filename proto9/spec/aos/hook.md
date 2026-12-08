@@ -38,3 +38,7 @@ aos hook介面 0.1.0（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0；�
             <時間> llm: before_call hook quota could not be started (/home/u/quota: no such file); let the call through
         同一個事件上好幾支-b：叫不起來的那支當成放行，照ls的順序接著跑下一支（第10條），後面那支照樣能擋。
         不帶-b的（只通知）本來就不看它回什麼（第8條），叫不起來一樣不影響；也記同一行警告。
+
+## 同時採用 hook介面的領域不只一個
+
+    13.如果一個物件同時是agent和llm kernel（同時採用hook介面的領域不只一個），那他們用的是同一個hook介面，撞名的風險必須自己承擔。

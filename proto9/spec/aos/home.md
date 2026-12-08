@@ -1,6 +1,6 @@
 這份是 aos 安裝佈局（$AOS_HOME）現在的全文。
 
-aos安裝佈局（$AOS_HOME）0.2.0（照sudo apt裝完的樣子；不是呼叫格式上的規範）：
+aos安裝佈局（$AOS_HOME）0.2.0（需要 kernel ≥ 0.2.0、tooldef ≥ 0.2.0；照sudo apt裝完的樣子；不是呼叫格式上的規範）：
 
 ## env
 

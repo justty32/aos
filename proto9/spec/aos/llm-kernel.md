@@ -1,6 +1,6 @@
 這份是 aos llm kernel 的現在全文：llm 領域的 kernel，擋在模型端點前面排程，管模型名單、preset、call、排隊、返回碼、金鑰、用量與 hook。
 
-aos llm kernel 0.2.0（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.1.0；領域爲llm）：
+aos llm kernel 0.2.0（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.1.0、kernel ≥ 0.2.0；領域爲llm）：
 
 ## 定位
 

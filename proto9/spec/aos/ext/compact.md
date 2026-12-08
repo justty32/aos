@@ -1,6 +1,6 @@
 這份是 aos agent 的擴充 compact 的現在全文：對話太長時把前面一大段換成一則摘要；從 agent・執行中的本體切出來的，UA 哪條到這裡哪條看 [../map/agent.md](../map/agent.md)。
 
-aos agent 擴充 compact 0.1.0（需要 agent・執行中的本體 ≥ 0.2.0）：
+aos agent 擴充 compact 0.1.0（需要 agent・執行中的本體 ≥ 0.2.0、proc ≥ 0.2.0）：
     compact：對話太長時，把前面一大段換成一則摘要。跟goal（擴充goal第1條）一樣是語法糖：ctl pause（agent・執行中的本體第7條）＋問一次自己的llm（agent・執行中的本體第14條）＋history summarize（agent・執行中的本體第13條）＋ctl resume（agent・執行中的本體第7條），再用emit（agent・執行中的本體第20條）發事件，沒有另外的機制。system不動。
         X agent compact [-k|--keep K] [指示]：壓一次，等做完才回。指示也可以走stdin（同goal set），是給寫摘要的模型看的（例如「檔案路徑與還沒做完的事都要留」）。
         1.停：先ctl pause，停在兩步之間（idle就馬上停；正在一輪中間，等到下一個兩步之間）。停著的期間新來的話照收，做完才收進來（就是pause）。

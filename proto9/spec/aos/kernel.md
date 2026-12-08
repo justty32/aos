@@ -36,7 +36,7 @@ aos kernel 0.2.0（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0；領域
     12.ls：列出底下的proc，一行一個proc id。
     13.procs <proc id> <argv...>：等同於以該proc的執行期本體爲根基，呼叫<argv...>。返回碼就是那個proc回的（kernel把proc的收尾換成自己的，基礎通用規範・呼叫第6條）；kernel找不到這個proc時，返回碼127，stdout用英文說明。
     14.依基礎通用規範・呼叫第4條，若以X爲根基，X/kernel/procs/<proc id>即爲該proc的執行期本體，可直接當根基使用。
-    15.add進來的proc：本體實際放在kernel自己決定的地方（就是AOS_PROC_SELF），X/kernel/procs/<proc id>連過去；所以rm只拿掉這個連結，本體不受影響。
+    15.add進來的proc：本體實際放在kernel自己決定的地方，X/kernel/procs/<proc id>連過去；所以rm只拿掉這個連結，本體不受影響。
     16.exec起的proc：X/kernel/procs/<proc id>就是它的執行期本體，不另放別處再連過去；AOS_PROC_SELF照第1條由kernel決定，就指這個本體。
         底下實際放在哪是實作，規範不綁死（原型直接住在這個資料夾；以後有FUSE，可以直接接到 /proc/<PID>）。
     17.rm <proc id>：對exec起的proc，不帶--kill的rm一律拒絕：返回碼非0，stdout用英文說明它是exec起的、本體就在這裡，要刪請用 rm --kill <proc id>。
