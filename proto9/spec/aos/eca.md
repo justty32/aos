@@ -18,7 +18,7 @@ aos eca agent 0.2.0（需要 基礎通用規範 ≥ 0.1.0、agent・執行中的
 ## llm：CLI 轉接
 
     5.eca的llm（X agent llm印的那個）是一支CLI轉接：照llm介面第3～5條被叫，把這一次交給CLI（例如Claude Code）做完才回。
-        CLI自己叫工具，所以回覆不帶calls，text是CLI這次最後的回答。stdin的tools那幾支，CLI要用時經 X agent tools call（〔→ext/tools-call：本體 v0.1.17〕）叫。
+        CLI自己叫工具，所以回覆不帶calls，text是CLI這次最後的回答。stdin的tools那幾支，CLI要用時經 X agent tools call（擴充tools-call第1條）叫。
     6.畫面（第1條的open）裡跑的就是這支CLI，跟llm那條路是同一個對話。畫面關著時，話照樣要答（say、ask照agent規範）。
         怎麼接同一個對話、轉接怎麼對上history，是實作。
     7.這版不管下面三樣，以後有需要另開規範：

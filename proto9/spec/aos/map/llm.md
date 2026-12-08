@@ -88,6 +88,8 @@ agent.md、llm-kernel.md、eca.md、user.md 這次怎麼改的，各在 [map/age
 
 mail.md、kernel.md、proc.md、home.md、iface.md、iface-check.md、tooldef.md、agent-src.md、ext/goal.md、ext/tools-call.md 沒有指到「呼叫 llm」的佔位。
 
+已於 12-08 統一換成新條號，見 [refs.md](refs.md)。
+
 ## 拿不準的
 
 1. **系列名寫「llm介面」**：照任務書檔頭「aos llm介面 0.1.0」，別的檔的「需要」寫「llm介面 ≥ 0.1.0」、引用寫「llm介面第N條」，跟 hook介面一樣。檔名 `llm.md` 跟 `llm-kernel.md`（llm kernel）是兩個系列。

@@ -14,7 +14,7 @@ aos proc 0.2.0（需要 基礎通用規範 ≥ 0.1.0）：
         沒有X/log（第9條：不提供）時，X log 返回碼非0，stdout用英文說明。
         基礎通用規範・呼叫第4條預設只往下、淺的先：X本身叫得動，整串argv就交給X，走不到「印出X/state」；第2條的「照基礎通用規範・呼叫第4條，X state 呼叫也就是印出它」，對這種proc要靠這條才成立。
     5.ctl stop（或被kernel kill讓它自己停時，kernel 第3條）：停之前先回完手上的呼叫，每個都送完收尾（基礎通用規範・呼叫第6條），不讓發起端拿到沒收尾的125。
-        還在等、一時答不了的呼叫（例如agent的listen），照各領域的說法馬上回一個結果再停（例如agent回 agent stopped、返回碼1，見〔→agent：本體 v0.1.12 第3條〕）。
+        還在等、一時答不了的呼叫（例如agent的listen），照各領域的說法馬上回一個結果再停（例如agent回 agent stopped、返回碼1，見agent・執行中的本體第43條）。
         開始停之後不收新的呼叫。回完要多久是實作；kernel kill最多給5秒。
     6.不認得的呼叫（含不帶argv，與自己沒做的可選項）：返回碼非0，stdout用英文說明，不做任何事。
         所以別人可以對已知是proc的X，叫別的領域的唯讀呼叫（例如 X agent status、X kernel ls）問它是不是那個領域的：不是的，照這條不做事。
@@ -34,13 +34,13 @@ aos proc 0.2.0（需要 基礎通用規範 ≥ 0.1.0）：
     log是proc的東西：X/log照舊放在根基頂層（基礎通用規範・呼叫第9條）。
     9.log（可選）：X/log是一個可讀檔案，內容照第10～16條。沒有就代表不提供。
       交給這個proc執行卻沒收到收尾時（基礎通用規範・呼叫第6條），發起端請人去看的就是它。失敗的原因照樣寫在stdout，不另開.err。
-    10.找檔：X/log是文字檔，名字照〔→agent-src：原始碼 v0.1.3（找檔規則）〕：可以帶任意副檔名，同時有好幾個時只取一個，順序 log > log.json > log.md > log.txt > 其他（照字母與數字的預設排序）。以下說的 X/log 都是照這條取到的那一份。
+    10.找檔：X/log是文字檔，名字照agent・原始碼第4條的找檔規則：可以帶任意副檔名，同時有好幾個時只取一個，順序 log > log.json > log.md > log.txt > 其他（照字母與數字的預設排序）。以下說的 X/log 都是照這條取到的那一份。
         只借名字與順序；.json 的自動識別（照則讀）不用在log。
         log.jsonl、log.1 這類也算在log這個名字裡，同時有好幾個時只取一個。
         替它開檔的那一方（第12條）一律開沒副檔名的 X/log。
     11.內容：X/log的字只來自這隻proc常駐行程的stdout、stderr，由起它的那一方接好（第12條）。proc要記log就往自己的stderr印，不自己另外開檔寫 X/log。
         指令的回覆不是log；自己執行叫起來的行程（基礎通用規範・呼叫第2條，例如.exec、工具、hook）不記log，它的stderr照基礎通用規範・呼叫第7條混進回覆。
-        kernel 第7條「kernel的指令一律不往stderr印東西」、〔→agent：本體 v0.1.1 第2條〕「agent的指令一律不往stderr印東西」管的是指令的回覆；常駐行程的stderr接在 X/log，不在回覆裡，所以往stderr記log不違反那兩條。
+        kernel 第7條「kernel的指令一律不往stderr印東西」、agent・執行中的本體第8條「agent的指令一律不往stderr印東西」管的是指令的回覆；常駐行程的stderr接在 X/log，不在回覆裡，所以往stderr記log不違反那兩條。
     12.誰開檔：起這隻proc的那一方開、把它的stdout、stderr接上去。kernel exec起的由kernel開（kernel 第27條、第28條）；別的起法（例如agent自己開、不登記在kernel的proc）由起它的那一方開。
         env有AOS_PROC_SELF的（kernel起的）已經接好，不再開；沒有人替它開的（最上層的kernel、add進來的）自己把stdout、stderr接到自己的 X/log，或不提供。
         一律用附加方式開（O_APPEND），權限只給自己（0600）。

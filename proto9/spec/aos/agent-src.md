@@ -6,7 +6,7 @@ aos agent・原始碼 0.2.0（需要 基礎通用規範 ≥ 0.1.0；領域爲age
 ## 起成一隻
 
     1.必須能用 kernel exec <S> 起成一隻；起來的那隻符合agent規範・執行中的本體，它的src指回S。
-    2.不認得的呼叫：返回碼非0，stdout用英文說明，不做任何事（同〔→proc：proc v0.1.5〕）。
+    2.不認得的呼叫：返回碼非0，stdout用英文說明，不做任何事（同proc 第6條）。
       不帶argv、環境裡又沒有AOS_PROC_SELF（不是被kernel exec起的）：也一樣，不變成agent。
         被kernel exec起的（有AOS_PROC_SELF）照第1條，起成一隻。
 
@@ -28,7 +28,7 @@ aos agent・原始碼 0.2.0（需要 基礎通用規範 ≥ 0.1.0；領域爲age
         .json會自動識別：內容合 {"role": ..., "text": ...} 這種一則（或一串這種則）就照則讀；不合就當一般文字。
         `.sock`、`.in`、`.out` 結尾的看檔案種類：`N.sock` 真的是 unix socket、或 `N.in` 與 `N.out` 兩個都是 FIFO，才算基礎通用規範・呼叫第 4 條的呼叫；普通檔不管叫什麼，都照這條當內容讀。
     5.沒有 S agent cwd，S/agent/cwd 也不讀（擺著也不算預設）。
-      agent沒有自己的cwd，cwd只有kernel與proc有（〔→kernel：kernel v0.1.5 第2條〕的exec --cwd、〔→proc：proc v0.1.2 第2條〕的cwd／cwd set）；起來時的cwd見agent・執行中的本體第28條。
+      agent沒有自己的cwd，cwd只有kernel與proc有（kernel 第5條的exec --cwd、proc 第8條的cwd／cwd set）；起來時的cwd見agent・執行中的本體第28條。
 
 ## 一次性的 agent ask
 

@@ -25,3 +25,4 @@
 | [agent.md](agent.md)（併在一起） | [../ext/compact.md](../ext/compact.md) |
 | [agent.md](agent.md)（併在一起） | [../ext/tools-call.md](../ext/tools-call.md) |
 | [ext-llm-self.md](ext-llm-self.md) | [../ext/llm-self.md](../ext/llm-self.md) |
+| [refs.md](refs.md)（總表） | 各規範檔裡的跨檔引用佔位，12-08 換成什麼新條號 |

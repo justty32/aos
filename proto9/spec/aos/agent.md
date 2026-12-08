@@ -31,7 +31,7 @@ aos agent・執行中的本體 0.2.0（需要 基礎通用規範 ≥ 0.1.0、pro
           -t S（--timeout S）：最多等S秒，不給就不設上限；逾時返回碼3（第5條：pause的要求照留，之後照樣停住），stdout用英文說明。
         resume：從pause停住的地方接著做。
         cancel：丟掉正在做的這一輪，回去等下一句。這一輪寫進history的全部拿掉（包括觸發這一輪的那幾句話），等於這一輪沒發生過。
-        把停掉的叫起來（start／wake）要碰kernel，由〔→kernel：kernel v0.1.4 第2、3條〕接上。
+        把停掉的叫起來（start／wake）要碰kernel，由kernel 第22、23條接上。
     8.X agent status（＝X agent state）：agent自己的狀態，跟proc的X/state各管各的。第一行是 idle、busy、paused、stopping 其中一個；後面怎麼寫不管。
         要細看它正在呼叫工具、正在產字等，後續再說。
         警告：agent的指令一律不往stderr印東西（stderr預設跟stdout混在一起，會混進答案），警告寫進status第二行之後；失敗的原因照第5條寫在stdout。
@@ -41,12 +41,12 @@ aos agent・執行中的本體 0.2.0（需要 基礎通用規範 ≥ 0.1.0、pro
       那句不是停著的（在正在跑的這一輪裡、還在排隊、已經答完、或沒有這個id），返回碼非0，stdout用英文說明（正在跑的那一輪要丟，用不帶id的cancel）。
     11.被丟掉的話，listen照舊返回碼1、stdout cancelled …。
       cancelled 是內建事件名，加進第19條的現有事件；第20條的emit不能發它（同那八個）。
-    12.X ctl pause、X ctl resume（〔→proc：proc v0.1.2 第1條〕，可選）跟 X agent ctl pause、X agent ctl resume（第7條）是不同的東西。agent這版不做前兩個。
+    12.X ctl pause、X ctl resume（proc 第7條，可選）跟 X agent ctl pause、X agent ctl resume（第7條）是不同的東西。agent這版不做前兩個。
         X ctl pause、X ctl resume：返回碼2（叫法不對），不做任何事，stdout一行英文，例如
             ctl pause is not supported by this agent; "agent ctl pause" is a different thing
         要停住agent的那一輪，照舊用 X agent ctl pause（第7條）。
       X agent ctl pause 停住的是agent的那一輪，不是proc的pause：X/state 不因它改；paused 看 X agent status（第8條「跟proc的X/state各管各的」）。
-      〔→proc：proc v0.1.2 第1條〕照舊（可選、各管各的），不改；以後agent要做，另開一版寫它在agent上是什麼意思。
+      proc 第7條照舊（可選、各管各的），不改；以後agent要做，另開一版寫它在agent上是什麼意思。
 
 ## history 與 system
 
@@ -78,7 +78,7 @@ aos agent・執行中的本體 0.2.0（需要 基礎通用規範 ≥ 0.1.0、pro
     15.llm的回覆可以多帶別的鍵（llm介面第7條）：回覆裡agent不認得的鍵一律不理，不算錯。
     16.重試：agent不自動重試問模型。第14條的沒問成照舊：這一輪停下，等下一句話來時一起送，或有人叫 ctl retry（第31條）。
         llm_failed（第19條）的事件JSON多帶返回碼：{"agent", "exit": 這次呼叫llm的返回碼}。
-            exit就是llm回的數；接的是llm kernel時，1＝晚點再試可能會好，2＝叫法不對，5＝被llm kernel的hook擋下、再試也沒用（〔→llm-kernel：llm kernel v0.1.0 第5條〕、〔→llm-kernel：llm kernel v0.1.3 第3條〕）。
+            exit就是llm回的數；接的是llm kernel時，1＝晚點再試可能會好，2＝叫法不對，5＝被llm kernel的hook擋下、再試也沒用（llm kernel 第5、17條）。
             交給對方執行卻沒收尾是125（基礎通用規範・呼叫第6條）。llm回了0、回覆卻不是一則 {"text", "calls"}，exit是0。沒設llm、llm叫不動（路徑不在、不能執行、連不上），exit是null。
             llm回3不發llm_failed，照第30條發parked。
         要重試的，在llm_failed掛一支hook，自己看 "exit" 決定要不要叫 "agent" 的 ctl retry；隔多久、最多幾次都由那支hook定。
@@ -87,7 +87,7 @@ aos agent・執行中的本體 0.2.0（需要 基礎通用規範 ≥ 0.1.0、pro
 ## tools
 
     17.tools：它能用的工具。工具就是函數，註冊工具就是註冊函數。
-        add <target>：target要合tooldef介面（〔→tooldef：tooldef v0.1.0〕），否則加不進去。名字取自tooldef的name，撞名就失敗（要換名用 --name N）。記的是target的路徑，不複製。
+        add <target>：target要合tooldef介面（tooldef 第1、2條），否則加不進去。名字取自tooldef的name，撞名就失敗（要換名用 --name N）。記的是target的路徑，不複製。
             <target>只收絕對路徑：是unix路徑卻是相對路徑時，返回碼非0，stdout用英文說明並提醒改用絕對路徑（例如 $(realpath x)）。
             送給模型的說明預設照tooldef的description原樣；--desc TEXT 改用加的人自己寫的（不信任那支工具的說明時用）。
         rm <名字>；ls：一行一支（名字 TAB 說明）；get <名字>：印那份tooldef。
@@ -135,7 +135,7 @@ aos agent・執行中的本體 0.2.0（需要 基礎通用規範 ≥ 0.1.0、pro
             0，stdout是空的（只有空白也算）：放行，不改。
             0，stdout是 {"args": {...}}：放行，這次呼叫的參數整份換成它。
             0但stdout是別的（不是JSON物件、有 "args" 以外的鍵、"args" 不是物件）：放行，照進這支hook之前的參數，當成它沒改；風險由掛hook的人自己承擔。
-                agent往自己的stderr印一行英文警告（照〔→proc：proc v0.1.4 第2、5條〕進 X/log），例如 <時間> agent: before_tool hook <名字> printed something other than {"args": {...}}; ignored it。不告訴模型。
+                agent往自己的stderr印一行英文警告（照proc 第11、14條進 X/log），例如 <時間> agent: before_tool hook <名字> printed something other than {"args": {...}}; ignored it。不告訴模型。
                 自己執行的hook，stderr預設混進stdout（基礎通用規範・呼叫第7條）：放行時印了字、或stderr有東西，這支的改寫就不算數。要印別的東西，自己導開。
         同一個事件上好幾支-b（照hook介面第10條一支接一支，任何一支擋下就停）：後一支拿到的 "args" 是前一支改過的。
             排在前面的hook只看到它之前改過的那一份，後面的hook可以把參數改成它本來會擋的樣子。要看最後那一份，就最後掛（調順序就rm再add）。
@@ -156,21 +156,21 @@ aos agent・執行中的本體 0.2.0（需要 基礎通用規範 ≥ 0.1.0、pro
 
 ## 停了再起、agent 也是 kernel、cwd
 
-    26.被kernel再起（〔→kernel：kernel v0.1.4 第2、3條〕的start、wake）時，接著原本體裡的history與設定（system、llm、tools、hook，以及cwd（第28條）），不從原始碼重來。
+    26.被kernel再起（kernel 第22、23條的start、wake）時，接著原本體裡的history與設定（system、llm、tools、hook，以及cwd（第28條）），不從原始碼重來。
         所以agent要把這些存進自己的本體（照基礎通用規範・呼叫第9條，放在 X/agent/ 底下）；怎麼存、什麼格式是實作。
         話的id接著編，不跟停之前的重複。
         停的時候還沒答完的話，照第14條「沒問成」那樣留在history裡，等下一輪一起送；再起之後是idle（不是paused）。
-    27.執行中的本體也合kernel規範（〔→kernel：kernel v0.1.0～v0.1.5〕）：X kernel <子指令>、X/kernel <子指令>、X/kernel/<子指令> 三種切法都叫得到。
+    27.執行中的本體也合kernel規範（kernel 第1、2、4～9、11～20、22～27條）：X kernel <子指令>、X/kernel <子指令>、X/kernel/<子指令> 三種切法都叫得到。
         它起的子agent（或任何proc）掛在 X/kernel/procs/<proc id>（也就是 $AOS_AGENT_SELF/kernel/procs/<proc id>）。
-        它起的proc拿到的 AOS_KERNEL（〔→kernel：kernel v0.1.5 第1條〕）就是它自己的根基。
-      agent停時，它起的一起停（就是〔→kernel：kernel v0.1.4 第4條〕的「kernel停時」：還在跑的收掉、記sleeping，agent再起時叫醒）。
-    28.agent沒有自己的cwd。X cwd、X cwd set <絕對路徑> 就是〔→proc：proc v0.1.2 第2條〕的cwd（proc的子指令，不在agent子領域裡）；agent是一個proc，所以收。
-      起來時的cwd：kernel exec給了--cwd就用它；沒給，是本體夾（〔→kernel：kernel v0.1.5 第2條〕）。不看原始碼（agent・原始碼第5條：沒有S agent cwd）。
+        它起的proc拿到的 AOS_KERNEL（kernel 第4條）就是它自己的根基。
+      agent停時，它起的一起停（就是kernel 第24條的「kernel停時」：還在跑的收掉、記sleeping，agent再起時叫醒）。
+    28.agent沒有自己的cwd。X cwd、X cwd set <絕對路徑> 就是proc 第8條的cwd（proc的子指令，不在agent子領域裡）；agent是一個proc，所以收。
+      起來時的cwd：kernel exec給了--cwd就用它；沒給，是本體夾（kernel 第5條）。不看原始碼（agent・原始碼第5條：沒有S agent cwd）。
         被kernel再起（第26條）時，cwd set換過的照接著用（第26條說的cwd就是這個proc的cwd）。
       agent自己執行的工具、hook、llm，都在它這個proc的cwd跑；交給對方執行的（.sock、.in/.out），照基礎通用規範・呼叫第7條用對方的cwd。
       agent自身（它的本體）靠 AOS_AGENT_SELF 找（第17條），不靠cwd：工具執行的所在＝proc的cwd，agent自身＝AOS_AGENT_SELF。
       proto8的工作夾（ws、AOS_WS）不搬，用proc的cwd就好。
-      〔→kernel：kernel v0.1.5 第2條〕「target自己的規範可以再定沒給--cwd時用什麼」：agent不另定（那句舉的agent例子不適用）。
+      kernel 第5條「target自己的規範可以再定沒給--cwd時用什麼」：agent不另定（那句舉的agent例子不適用）。
 
 ## 擱著與重跑
 
@@ -193,7 +193,7 @@ aos agent・執行中的本體 0.2.0（需要 基礎通用規範 ≥ 0.1.0、pro
 
 ## 發話者 --from
 
-    35.say、ask、chat可加 --from <根基>：自己報這句話是誰說的，不驗。只收絕對路徑（照〔→kernel：kernel v0.1.0（只收絕對路徑那條）〕認）。chat的 --from 套在它讀的每一句。
+    35.say、ask、chat可加 --from <根基>：自己報這句話是誰說的，不驗。只收絕對路徑（照kernel 第9條認）。chat的 --from 套在它讀的每一句。
         say、ask的回答照舊順著這次呼叫（與之後的 listen <id>）回去，不靠from。from是讓看的人、要另外回覆（例如寄信）的人知道是誰說的。
     36.沒寫 --from 時由發起端補：發起端（發出這次 X agent say／ask／chat 呼叫的那支程式）自己的env有 AOS_AGENT_SELF、argv沒有 --from 時，補上 --from $AOS_AGENT_SELF。
         這是發起端的事：env過不了.sock（基礎通用規範・呼叫第7條，誰執行用誰的env），收話的agent看不到發起端的env。
@@ -204,7 +204,7 @@ aos agent・執行中的本體 0.2.0（需要 基礎通用規範 ≥ 0.1.0、pro
 
 ## 用量
 
-    38.llm回覆的 "usage"（llm介面第7條、第15條、〔→llm-kernel：llm kernel v0.1.2 第1條〕）：agent讀它。
+    38.llm回覆的 "usage"（llm介面第7條、第15條、llm kernel 第11條）：agent讀它。
         不是物件、或in、out不是0以上的整數，當沒帶，不算錯（這則回覆照樣用）。別的鍵（例如 "cached"）原樣留著、不看。
         in含不含走快取的那部分不規定，各家自己處理；agent照llm回的數用。
         沒帶就是不知道：agent不自己估，不補0。
@@ -219,28 +219,28 @@ aos agent・執行中的本體 0.2.0（需要 基礎通用規範 ≥ 0.1.0、pro
         不知道的寫 -（last不知道；total裡一次usage都沒有）。有幾次沒帶usage，多印第三行 (N calls without usage)。
         last的in大約就是現在這份對話有多大；total是總共花了多少。兩個不要混用。
         -j：印一行JSON {"last": usage原樣或null, "total": {"calls": N, "known": N, "in": N, "out": N}}。
-        跟〔→llm-kernel：llm kernel v0.1.2 第3條〕的 L llm tokens 同一個字，不叫usage（eca的peek usage是另一件事）。
+        跟llm kernel 第13條的 L llm tokens 同一個字，不叫usage（eca的peek usage是另一件事）。
         這版只有最近一次與累計；要看更多（例如按天、按模型）以後再開新版。
     41.內建事件 llm：問完一次模型（返回碼0、回覆讀得懂）就發。事件JSON：{"agent", "sec": 花了幾秒（可以有小數）}；回覆有usage就多帶 "usage": 原樣。
         加進第19條的現有事件；第20條的emit不能發它（同cancelled、started、parked）。
         tool（第24條）、llm_failed（第16條）的事件JSON也多帶 "sec"；llm_failed的exit是null（根本沒叫出去）的不帶。
-    42.每一次的紀錄（帳）規範不定，agent不自己記：要留的掛notify hook在llm、tool上自己寫。照〔→proc：proc v0.1.4 第8條〕的建議，不叫log、不放X/log。
-        用llm kernel的，L那邊本來就有流水帳（〔→llm-kernel：llm kernel v0.1.2 第2條〕）。
+    42.每一次的紀錄（帳）規範不定，agent不自己記：要留的掛notify hook在llm、tool上自己寫。照proc 第17條的建議，不叫log、不放X/log。
+        用llm kernel的，L那邊本來就有流水帳（llm kernel 第12條）。
 
 ## 被停時還在等的
 
-    43.ctl stop（〔→proc：proc v0.1.3 第2條〕）時：還在等回答的listen馬上回，返回碼1，stdout用英文說明agent停了（例如 agent stopped），送完收尾再停。
-    44.agent被停（ctl stop，或被kernel收掉時讓它自己停：〔→kernel：kernel v0.1.6〕的kill，以及照它收的〔→kernel：kernel v0.1.4 第3、4條〕的sleep、kernel停時）：還在等回答的ask馬上回，返回碼3，送完收尾再停（〔→proc：proc v0.1.3 第2條〕）。
+    43.ctl stop（proc 第5條）時：還在等回答的listen馬上回，返回碼1，stdout用英文說明agent停了（例如 agent stopped），送完收尾再停。
+    44.agent被停（ctl stop，或被kernel收掉時讓它自己停：kernel 第3條的kill，以及照它收的kernel 第23、24條的sleep、kernel停時）：還在等回答的ask馬上回，返回碼3，送完收尾再停（proc 第5條）。
         照第5條那個3的意思：這句已經收下，不要重送。第26條停的時候還沒答完的話留著，再起後會答。
         stdout用英文說明agent停了、這句還留著、再起後會答、之後用 listen <id> 拿，最後一行爲這句的id。stdout（英文）例如：
           agent stopped. The message (id 42) is kept: it will be answered after the agent is started again. Use "X agent listen 42" to get the answer then.
           42
         還在排隊、沒收進一輪的也一樣回3：第26條說停的時候還沒答完的話都留著，不像第2條-t逾時那樣退回。
-        加-k（第14條）的也照這條回3：-k是等到被答到或-t逾時，可是停的時候還在等的呼叫要馬上回（〔→proc：proc v0.1.3 第2條〕）。
-        被硬收掉（例如〔→kernel：kernel v0.1.6〕等滿5秒之後的SIGKILL）的agent回不了，這條管不到；呼叫的人拿到的照基礎通用規範・呼叫第6條。
+        加-k（第14條）的也照這條回3：-k是等到被答到或-t逾時，可是停的時候還在等的呼叫要馬上回（proc 第5條）。
+        被硬收掉（例如kernel 第3條等滿5秒之後的SIGKILL）的agent回不了，這條管不到；呼叫的人拿到的照基礎通用規範・呼叫第6條。
     45.第5條「返回碼3只用在」的清單再加一處：agent被停時還在等回答的ask（第44條）。
     46.listen照第43條，返回碼1，不動。
-    47.agent被停（同第44條：ctl stop，或被kernel收掉時讓它自己停）時，chat正在等回答的那一句照第44條的樣子回：chat不再讀下一句，馬上以返回碼3結束，送完收尾再停（〔→proc：proc v0.1.3 第2條〕）。
+    47.agent被停（同第44條：ctl stop，或被kernel收掉時讓它自己停）時，chat正在等回答的那一句照第44條的樣子回：chat不再讀下一句，馬上以返回碼3結束，送完收尾再停（proc 第5條）。
         照第5條那個3的意思：這句已經收下，不要重送。第26條停的時候還沒答完的話留著，再起後會答。
         stdout用英文說明agent停了、這句還留著、再起後會答、之後用 listen <id> 拿，最後一行爲這句的id。stdout（英文）例如：
           agent stopped. The message (id 42) is kept: it will be answered after the agent is started again. Use "X agent listen 42" to get the answer then.
@@ -254,9 +254,9 @@ aos agent・執行中的本體 0.2.0（需要 基礎通用規範 ≥ 0.1.0、pro
 
 ## 接上 timer
 
-    51.有timer子領域（〔→timer：timer v0.1.0〕）：X agent timer <子指令>、X/agent timer <子指令>。
-    52.第26條「接著的設定」加一項timer：名單、編號、各自的排法與格子、錯過了補不補（〔→timer：timer v0.1.0 第2條〕的--missed）、上次的返回碼；還沒叫的只叫一次的也留著。再起時錯過的照〔→timer：timer v0.1.0 第5條〕。
-    53.agent停時（ctl stop、被kernel kill、被sleep）先停timer（不再到點，正在叫的收掉），再照第27條停它起的proc；整個停照〔→proc：proc v0.1.3 第2條〕、〔→kernel：kernel v0.1.6〕（最多5秒）。
+    51.有timer子領域（timer規範）：X agent timer <子指令>、X/agent timer <子指令>。
+    52.第26條「接著的設定」加一項timer：名單、編號、各自的排法與格子、錯過了補不補（timer 第2條的--missed）、上次的返回碼；還沒叫的只叫一次的也留著。再起時錯過的照timer 第5條。
+    53.agent停時（ctl stop、被kernel kill、被sleep）先停timer（不再到點，正在叫的收掉），再照第27條停它起的proc；整個停照proc 第5條、kernel 第3條（最多5秒）。
       再起時（第26條）的順序：能收話、叫醒它起的proc（第27條）、發started（第21條）、開timer。第一次起來也是發started之後才開timer。
       timer還沒開好時收到的 X agent timer …（例如started的hook叫的），agent等它開好再轉。
     54.timer那隻proc自己當掉，agent再開；連續三次起不來就不再開，警告寫進status（第8條），這時 X agent timer … 返回碼非0，stdout用英文說明。
@@ -264,11 +264,11 @@ aos agent・執行中的本體 0.2.0（需要 基礎通用規範 ≥ 0.1.0、pro
 
 ## 接上 mail
 
-    56.有mail子領域（〔→mail：mail v0.1.1〕）：X agent mail <子指令>、X/agent mail <子指令>；put另外多一種切法 X/agent/mail put（〔→mail：mail v0.1.1 第4條〕）。
-    57.X/agent/mail/.exec（〔→mail：mail v0.1.1 第4條〕）：停著、睡著時要在，別的agent才寄得進來。什麼時候擺、從哪來、它怎麼把信放好，是實作。
+    56.有mail子領域（mail規範）：X agent mail <子指令>、X/agent mail <子指令>；put另外多一種切法 X/agent/mail put（mail 第4條）。
+    57.X/agent/mail/.exec（mail 第4條）：停著、睡著時要在，別的agent才寄得進來。什麼時候擺、從哪來、它怎麼把信放好，是實作。
         信箱怎麼存照第26條「怎麼存是實作」；只有.exec這個位置寫死，因爲基礎通用規範・呼叫第4條要往下找得到它。
     58.第26條「接著的設定」加一項：信箱（收進來的信、號碼、看過沒）。
-        停著、睡著時由.exec放好的信，等它起來再收。起來時（第53條的順序）：能收話之後，先把.exec放好的信收進來、編號；發started之後，有收到的就合成一次發new_mail（〔→mail：mail v0.1.1 第9條〕）。
+        停著、睡著時由.exec放好的信，等它起來再收。起來時（第53條的順序）：能收話之後，先把.exec放好的信收進來、編號；發started之後，有收到的就合成一次發new_mail（mail 第9條）。
         之後每次有人叫mail的子指令也順便收一次：能收話之前已經往下落到.exec的，可能晚一點才放好。
     59.預設的通知hook就是 S/agent/hooks/new_mail/notify/mail_notify（agent・原始碼第4條的擺法）。
-    60.停的時候（〔→proc：proc v0.1.3 第2條〕、〔→kernel：kernel v0.1.6〕最多5秒）：基礎通用規範・呼叫第3條要拿掉的 X/.sock、X/agent/.sock 這些，開始停時就先拿掉，不等回完手上的；之後來的put照〔→mail：mail v0.1.1 第4條〕落到.exec。手上的send、put回完才停。
+    60.停的時候（proc 第5條、kernel 第3條最多5秒）：基礎通用規範・呼叫第3條要拿掉的 X/.sock、X/agent/.sock 這些，開始停時就先拿掉，不等回完手上的；之後來的put照mail 第4條落到.exec。手上的send、put回完才停。

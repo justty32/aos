@@ -1,15 +1,15 @@
 這份是 aos agent 的子領域 mail 現在的全文：把一封信放進另一隻 agent 的信箱。
 
-aos agent 的子領域 mail 0.2.0（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0；agent的子領域，由執行中的本體〔→agent：本體 v0.1.25〕接上）：
+aos agent 的子領域 mail 0.2.0（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0；agent的子領域，由agent・執行中的本體第56～60條接上）：
     mail：把一封信放進另一隻agent的信箱。信不進對話；對方自己決定什麼時候看、要不要做（信是情報與請求，不是命令）。
         say、ask是現在說、進對話，對方要在跑；mail是放著，對方停著、睡著也收得到，有status、有回信。兩種都能用。
-        say的from（〔→agent：本體 v0.1.16〕）是讓對方知道要回給誰；要另外回覆，就寄信到那個from。
+        say的from（agent・執行中的本體第35條）是讓對方知道要回給誰；要另外回覆，就寄信到那個from。
     切法：X agent mail <子指令>、X/agent mail <子指令>。一隻agent一個信箱，東西都放 X/agent/mail/ 底下。
 
 ## 寄件人、收件人與信
 
     1.寄件人、收件人：都必須是符合agent規範・執行中的本體的物件。
-        寄件人一律是信箱的主人：X agent mail send 寄出的信，"from"就是X的根基，不管是誰叫的send（它的腦經工具、hook、timer、tools call；第10條）。send不收--from，也不照〔→agent：本體 v0.1.16 第2條〕補。
+        寄件人一律是信箱的主人：X agent mail send 寄出的信，"from"就是X的根基，不管是誰叫的send（它的腦經工具、hook、timer、tools call；第10條）。send不收--from，也不照agent・執行中的本體第36條補。
         不是agent的（腳本、kernel…）不能自己當寄件人；要寄，經過某隻agent的send，寄件人就是那隻。
         收件人不驗寄件人：put收到的信，"from"是不是agent、是不是真的叫put的那一個，都不查。
     2.信：一個JSON物件。
@@ -28,15 +28,15 @@ aos agent 的子領域 mail 0.2.0（需要 基礎通用規範 ≥ 0.1.0、proc �
             檢查：讀得成JSON物件、有第2條必有的鍵、status在第3條六種裡；不合就不收：返回碼非0，stdout用英文說明哪裡不合。"to"不比對。
             收下：給它一個號碼（第6條）、放進信箱、發new_mail（第9條）。返回碼0，stdout不輸出東西。
         停著、睡著時也收：agent在 X/agent/mail/ 擺一支自己執行的（基礎通用規範・呼叫第2條的.exec）。
-            X停著、睡著時，X/.sock、X/agent/.sock 已經拿掉（基礎通用規範・呼叫第3條；被硬收掉的由kernel收，〔→kernel：kernel v0.1.8〕），X agent mail put 照基礎通用規範・呼叫第4條往下找到它，由叫的人自己執行：照上面檢查，合的就把信放好；等X起來才編號、發new_mail（〔→agent：本體 v0.1.25 第3條〕）。
+            X停著、睡著時，X/.sock、X/agent/.sock 已經拿掉（基礎通用規範・呼叫第3條；被硬收掉的由kernel收，kernel 第30條），X agent mail put 照基礎通用規範・呼叫第4條往下找到它，由叫的人自己執行：照上面檢查，合的就把信放好；等X起來才編號、發new_mail（agent・執行中的本體第58條）。
             這時返回碼0，stdout印一行英文，例如 X is not running; the letter will be read when it starts.
             所以put多一種切法 X/agent/mail put。其他子指令要X在跑：落到.exec時返回碼非0，stdout用英文說明X沒在跑。
-            .exec是叫的人自己執行的，不記log（〔→proc：proc v0.1.4 第2條〕）；出錯照上面寫在stdout。
+            .exec是叫的人自己執行的，不記log（proc 第11條）；出錯照上面寫在stdout。
     5.收：put回0就是收下了（跑著的當場收進信箱；停著、睡著的等它起來）。收件人不用定時去看什麼。
-        信不叫醒對方；要叫醒，自己去叫管它的kernel（〔→kernel：kernel v0.1.4〕的wake、start）。
+        信不叫醒對方；要叫醒，自己去叫管它的kernel（kernel 第23條的wake、第22條的start）。
         壞的信由put當場拒收（第4條），寄件人馬上知道，不進信箱。
         已經放進信箱的東西後來讀不懂（例如停著時.exec放好的，X起來時讀不成第2條的樣子）：直接刪；不給號碼、不發事件、不通知寄件人。
-            刪的時候往agent的stderr印一行英文警告，進 X/log（〔→proc：proc v0.1.4 第2、5條〕），只寫原因、不寫內容，例如
+            刪的時候往agent的stderr印一行英文警告，進 X/log（proc 第11、14條），只寫原因、不寫內容，例如
                 2026-12-08T09:30:01Z mail: deleted a letter it could not read (not a JSON object)
 
 ## 號碼、寄、讀
@@ -48,7 +48,7 @@ aos agent 的子領域 mail 0.2.0（需要 基礎通用規範 ≥ 0.1.0、proc �
         -j：stdin是一個JSON物件，放 "title"、"text" 與其他想帶的鍵。"id"、"from"、"at"由信箱填，不能自己給（第1條）。
         --re <號碼>：回信箱裡收到的那一封："re"填那封的id；沒給--to，就寄給那封的reply_to，沒有就寄給它的from。
             那一封已經讀完不在了（第8條），--re找不到；要回就用--to，"re"自己放進-j的JSON。
-        --to、--re至少給一個。--to只收絕對路徑（照〔→kernel：kernel v0.1.0（只收絕對路徑那條）〕認）。
+        --to、--re至少給一個。--to只收絕對路徑（照kernel 第9條認）。
         寄＝對收件人R叫 R agent mail put，整封信當stdin交過去（第4條）。寄給自己也一樣。
         --keep：在自己的信箱留一份（寄出的）。不帶就不留；號碼照樣佔一個（"id"要用）。
         返回碼0表示put回了0：對方收下了，或對方停著、由.exec放好了（第4條）。stdout最後一行爲這封的號碼；put印了那行英文的，照轉在號碼前面。
@@ -66,13 +66,13 @@ aos agent 的子領域 mail 0.2.0（需要 基礎通用規範 ≥ 0.1.0、proc �
 
 ## 事件、誰能用、log
 
-    9.事件 new_mail：信箱收進新信時用emit發（同goal，〔→ext/goal：本體 v0.1.7〕；不是內建事件）。內容JSON："agent"、"letters": [{"n": 號碼, "from", "status", "title", "re"}, ...]。
+    9.事件 new_mail：信箱收進新信時用emit發（同goal，擴充goal第1條；不是內建事件）。內容JSON："agent"、"letters": [{"n": 號碼, "from", "status", "title", "re"}, ...]。
         跑著時收一批發一次；停著、睡著時到的，起來時合成一次。壞檔不算。
-        出廠的原始碼預設在new_mail掛一支notify hook（名字 mail_notify）：對agent自己say一句，帶 --from <事件JSON的"agent">（hook沒有AOS_AGENT_SELF，照〔→agent：本體 v0.1.16 第2條〕自己寫），例如
+        出廠的原始碼預設在new_mail掛一支notify hook（名字 mail_notify）：對agent自己say一句，帶 --from <事件JSON的"agent">（hook沒有AOS_AGENT_SELF，照agent・執行中的本體第36條自己寫），例如
             [mail] 2 new: #7 REQUEST from /…/alice: <標題>; #8 DONE from /…/bob: <標題>. Read: mail show <n> (gone after reading; add --keep to keep it). Reply: mail send --re <n>.
         最多列5封。不想被吵就 X agent hook new_mail rm mail_notify；要挑信，換成自己寫的hook。沒掛的agent要自己ls。
-    10.誰能對它say，誰就能用它的信箱（同〔→agent：本體 v0.1.6〕的emit、〔→ext/tools-call：本體 v0.1.17 第5條〕的tools call、timer 第10條）。
+    10.誰能對它say，誰就能用它的信箱（同agent・執行中的本體第20條的emit、擴充tools-call第5條的tools call、timer 第10條）。
         所以用X的名義寄信的不一定是X的腦（例如它的子agent、它的timer、它的hook、叫它tools call的），信箱分不出是誰按的send。
         信不是授權："from"不驗（第1條）。
-    11.log：不另開（〔→proc：proc v0.1.4 第8條〕的建議）。信與信箱的紀錄不是log；出錯才往agent的stderr印一行，進 X/log，寫成 <時間> mail: <一句話>（〔→proc：proc v0.1.4 第2、5條〕），只寫號碼、檔名與對方，不寫標題與內文（〔→proc：proc v0.1.4 第6條〕：對話內容）。
-    成敗：看返回碼；失敗時stdout用英文說明原因，幾行都可以。mail的指令一律不往stderr印東西（同〔→agent：本體 v0.1.1〕；第5條、第11條的警告是常駐行程的log），也不用返回碼3、4。
+    11.log：不另開（proc 第17條的建議）。信與信箱的紀錄不是log；出錯才往agent的stderr印一行，進 X/log，寫成 <時間> mail: <一句話>（proc 第11、14條），只寫號碼、檔名與對方，不寫標題與內文（proc 第15條：對話內容）。
+    成敗：看返回碼；失敗時stdout用英文說明原因，幾行都可以。mail的指令一律不往stderr印東西（同agent・執行中的本體第8條；第5條、第11條的警告是常駐行程的log），也不用返回碼3、4。

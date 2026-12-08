@@ -17,7 +17,7 @@ aos agent 擴充 compact 0.1.0（需要 agent・執行中的本體 ≥ 0.2.0）�
             不帶agent・執行中的本體第29條的 "round"（這不是一輪），也不另加記號：llm看到的就是一次普通的呼叫。最後那則請求不進history。
             這次跟它平常問模型走同一條路：照樣發before_llm（-b擋得下）、llm_failed，事件JSON多帶 "compact": true。
         4.換：照agent・執行中的本體第13條的history summarize，把那一段換成一則 {"role": "user", "text": "(summary of N earlier entries, compacted <時間>)\n<摘要>"}。
-            第一行是固定的英文，看得出這是摘要；不另加鍵。時間照〔→proc：proc v0.1.4 第5條〕，寫成 2026-12-07T15:02:11Z。
+            第一行是固定的英文，看得出這是摘要；不另加鍵。時間照proc 第14條，寫成 2026-12-07T15:02:11Z。
             換掉的原文不留（agent・執行中的本體第13條「被rm、set、summarize換掉的內容不留」）。
             換之前再讀一次那一段：跟問模型時不一樣（被history rm、set，或ctl cancel拿掉了一輪…），不換，算第6條的失敗。
                 這是先比再換：比完到換之間又被改，照agent・執行中的本體第13條「改到一半接不上，自己處理」。
@@ -34,9 +34,9 @@ aos agent 擴充 compact 0.1.0（需要 agent・執行中的本體 ≥ 0.2.0）�
                 compacted：{"agent", "replaced": 換掉幾則, "kept": 留了幾則}
                 compact_failed：{"agent", "reason": 原因}
             沒有before_compact：要擋，掛-b在before_llm，看 "compact": true。
-        8.規範不做自動壓：要的人自己掛hook（看用量的，見agent・執行中的本體第41條的llm事件）或用timer（〔→timer：timer v0.1.0〕）去叫 X agent compact。出廠附一支這樣的hook當語法糖；放哪、門檻怎麼帶、怎麼防重複觸發是實作，不在這份條文。
+        8.規範不做自動壓：要的人自己掛hook（看用量的，見agent・執行中的本體第41條的llm事件）或用timer（timer 第2條）去叫 X agent compact。出廠附一支這樣的hook當語法糖；放哪、門檻怎麼帶、怎麼防重複觸發是實作，不在這份條文。
         9.沒有要存進本體的東西：停了再起時（agent・執行中的本體第26條）沒做完的compact不接著做，history照停時的樣子。
-        10.提醒（不是禁令）：身體是人腦（〔→user：使用者專區 v0.1.0〕）時，寫摘要那次送去的跟平常一樣，人腦分不出來，會開一題給人；brain回3，這次compact馬上算失敗。那一題答了也送不回去（沒有停著的輪），不理它或drop掉就好。
+        10.提醒（不是禁令）：身體是人腦（使用者專區 開頭）時，寫摘要那次送去的跟平常一樣，人腦分不出來，會開一題給人；brain回3，這次compact馬上算失敗。那一題答了也送不回去（沒有停著的輪），不理它或drop掉就好。
         11.用量（agent・執行中的本體第39條）：
             last：compact寫摘要那一次不算；compact換過對話之後也變成不知道，下一次問模型才又有。
             total：compact那幾次也算。

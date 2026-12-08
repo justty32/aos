@@ -33,7 +33,7 @@ aos hook介面 0.1.0（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0；�
         叫不起來＝根本沒跑起來：target不在（含斷掉的連結）；是檔，但不能執行（沒有執行權、系統說它不是程式、#!指的程式不在）又不是sock；是資料夾，但沒有能用的 .exec、.sock、.in與.out；sock連不上。
             叫不動的普通檔在這裡不照基礎通用規範・呼叫第4條當成「印出內容」，一律算叫不起來。
         跑起來了、沒好好結束（當掉、被訊號收掉、逾時、交給對方執行時連上了卻沒收尾）照第9條算擋；跑完回非0照第9條算擋。第9條「hook自己當掉或逾時也算擋」照舊，這條只補「叫不起來」。
-        叫不起來時，R往自己的stderr印一行英文警告（照〔→proc：proc v0.1.4 第2、5條〕進 R/log），例如（前一行是agent的，後一行是llm kernel的）
+        叫不起來時，R往自己的stderr印一行英文警告（照proc 第11、14條進 R/log），例如（前一行是agent的，後一行是llm kernel的）
             <時間> agent: before_tool hook guard could not be started (/home/u/guard: no such file); let it through
             <時間> llm: before_call hook quota could not be started (/home/u/quota: no such file); let the call through
         同一個事件上好幾支-b：叫不起來的那支當成放行，照ls的順序接著跑下一支（第10條），後面那支照樣能擋。
