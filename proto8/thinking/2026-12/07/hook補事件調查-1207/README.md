@@ -192,9 +192,9 @@ started 的 hook 收到（被 kernel 再起時）：`{"event": "started", "agent
 |---|---|---|
 | [06-第146到147段定案](06-第146到147段定案.md) | 第 146、147 段的答案、草擬原本是什麼、他改了什麼、AI 取的與讀法、原型要改的 | opus |
 | [05-第136到138段改向](05-第136到138段改向.md) | 下午 `-r` 擬稿全文留底、為什麼改、舊題去向、新舊對照 | opus |
-| [01-蒐集-規範與原型](01-蒐集-規範與原型.md) | 各系列版號；hook、emit、goal、cancelled、再起的條文逐字；原型怎麼發事件、怎麼再起；改寫會接在哪；別的擬稿跟 hook 有關的片段；使用者原話 | sonnet |
-| [01-蒐集-proto8](01-蒐集-proto8.md) | loop 四點（after_start 每次新起都發、失敗＝起不來）；agent-fsm 改欄位的規矩、白名單、串法；改寫不留痕；出廠 handler 沒有一支用改寫 | sonnet |
-| [01-蒐集-業界](01-蒐集-業界.md) | Claude Code SessionStart／PreToolUse、Gemini、Codex、Kubernetes admission、systemd、git hooks、攔截器（憑記憶） | sonnet |
-| [02-匯總](02-匯總.md) | 事實表 F1～F21、proto8 P1～P9、業界 W1～W3、要回答的 S1～S8／R1～R11、約束、方案空間 | opus（帶隊） |
-| [03-fable方案](03-fable方案.md) | 各方案評估與比較表、推薦 SA＋RA、條文擬稿、拍板題初稿 7 題（下午版） | fable |
-| [04-細化](04-細化.md) | 核對 03（補正 K1～K8）、邊緣 E1～E10、條文定稿、原型改動清單、拍板題定稿 6 題（下午版） | opus |
+| 01-蒐集-規範與原型（中間稿已刪，看 git 歷史） | 各系列版號；hook、emit、goal、cancelled、再起的條文逐字；原型怎麼發事件、怎麼再起；改寫會接在哪；別的擬稿跟 hook 有關的片段；使用者原話 | sonnet |
+| 01-蒐集-proto8（中間稿已刪，看 git 歷史） | loop 四點（after_start 每次新起都發、失敗＝起不來）；agent-fsm 改欄位的規矩、白名單、串法；改寫不留痕；出廠 handler 沒有一支用改寫 | sonnet |
+| 01-蒐集-業界（中間稿已刪，看 git 歷史） | Claude Code SessionStart／PreToolUse、Gemini、Codex、Kubernetes admission、systemd、git hooks、攔截器（憑記憶） | sonnet |
+| 02-匯總（中間稿已刪，看 git 歷史） | 事實表 F1～F21、proto8 P1～P9、業界 W1～W3、要回答的 S1～S8／R1～R11、約束、方案空間 | opus（帶隊） |
+| 03-fable方案（中間稿已刪，看 git 歷史） | 各方案評估與比較表、推薦 SA＋RA、條文擬稿、拍板題初稿 7 題（下午版） | fable |
+| 04-細化（中間稿已刪，看 git 歷史） | 核對 03（補正 K1～K8）、邊緣 E1～E10、條文定稿、原型改動清單、拍板題定稿 6 題（下午版） | opus |

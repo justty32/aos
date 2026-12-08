@@ -156,7 +156,7 @@ $ aoscall $X agent history rm 1-2                       # 改到過去的：下�
 
 ## eca 做到哪
 
-「一小版」＝agent v0.1.17【擬】；「eca N」＝eca v0.1.2 第 N 條。全表在 [03 第五節](03-fable方案.md)（append 那格照 04 的 K3 改過）。
+「一小版」＝agent v0.1.17【擬】；「eca N」＝eca v0.1.2 第 N 條。全表在 03 第五節（中間稿已刪，看 git 歷史）（append 那格照 04 的 K3 改過）。
 
 | agent 的項目 | 在 eca 上 |
 |---|---|
@@ -316,9 +316,9 @@ $ aoscall $X agent history rm 1-2                       # 改到過去的：下�
 
 | 檔 | 內容 | 模型 |
 |---|---|---|
-| [01-蒐集-規範與原型](01-蒐集-規範與原型.md) | eca 與 agent 各版條文對 eca 的意思、你的原話、原型的一輪怎麼跑與 eca 的兩條路、今天別份擬稿碰到 eca 的地方、27 個缺口 | sonnet |
-| [01-蒐集-proto8](01-蒐集-proto8.md) | proto8 eca 的定義夾、指令列、tmux、話怎麼進、答案與忙閒、aos-mcp、tools_sub、peek、compact、pi／codex、已知限制、保留／丟／改表 | sonnet |
-| [01-蒐集-業界](01-蒐集-業界.md) | tmux 驅動、無頭模式、hook 判閒、MCP 給工具、斜線指令與用量、tmux 多 agent 專案、9 種模式（憑記憶） | sonnet |
-| [02-匯總](02-匯總.md) | 事實表 F1～F32（含 tmux 小實驗）、要回答的 Q1～Q17、約束、方案空間 | opus（帶隊） |
-| [03-fable方案](03-fable方案.md) | 形狀組合比較、逐題設計、條文擬稿、eca 做到哪表、替代方案、拍板題初稿、原型估計 | fable |
-| [04-細化](04-細化.md) | 核對 03（K1～K9：版號改排、`-a` 不開、append 不換對話等）、10 個邊緣、條文定稿、拍板題定稿、要跟著改的別份擬稿、原型清單 | opus |
+| 01-蒐集-規範與原型（中間稿已刪，看 git 歷史） | eca 與 agent 各版條文對 eca 的意思、你的原話、原型的一輪怎麼跑與 eca 的兩條路、今天別份擬稿碰到 eca 的地方、27 個缺口 | sonnet |
+| 01-蒐集-proto8（中間稿已刪，看 git 歷史） | proto8 eca 的定義夾、指令列、tmux、話怎麼進、答案與忙閒、aos-mcp、tools_sub、peek、compact、pi／codex、已知限制、保留／丟／改表 | sonnet |
+| 01-蒐集-業界（中間稿已刪，看 git 歷史） | tmux 驅動、無頭模式、hook 判閒、MCP 給工具、斜線指令與用量、tmux 多 agent 專案、9 種模式（憑記憶） | sonnet |
+| 02-匯總（中間稿已刪，看 git 歷史） | 事實表 F1～F32（含 tmux 小實驗）、要回答的 Q1～Q17、約束、方案空間 | opus（帶隊） |
+| 03-fable方案（中間稿已刪，看 git 歷史） | 形狀組合比較、逐題設計、條文擬稿、eca 做到哪表、替代方案、拍板題初稿、原型估計 | fable |
+| 04-細化（中間稿已刪，看 git 歷史） | 核對 03（K1～K9：版號改排、`-a` 不開、append 不換對話等）、10 個邊緣、條文定稿、拍板題定稿、要跟著改的別份擬稿、原型清單 | opus |

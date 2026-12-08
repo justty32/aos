@@ -191,7 +191,7 @@ A 裡另有說明檔 `state`、`log`。拿它量 target T：T 有可執行的 `.
 - `iface/root`、`iface/root-member` 兩個名字；`root-member` 照舊把連結當檔看。
 - 版號 v0.3、條文寫「同前一版」。
 
-全部細節見 [04-細化](04-細化.md) 第三、六節。
+全部細節見 04-細化（中間稿已刪，看 git 歷史） 第三、六節。
 
 ## 證據不足（答題前）
 
@@ -204,10 +204,10 @@ A 裡另有說明檔 `state`、`log`。拿它量 target T：T 有可執行的 `.
 
 | 檔 | 內容 | 模型 |
 |---|---|---|
-| [01-蒐集-規範與原型](01-蒐集-規範與原型.md) | iface.md 規則 4、5、`.aosm`、`.aosmi`、iface-check、schema-check 逐字；呼叫格式第 4、8、9 條；iface_lib／iface-check 怎麼比佈局、掛點在哪；iface-dir-1206 的例子；layout-check 全部邏輯與缺口；同日草稿 | sonnet |
-| [01-蒐集-proto8](01-蒐集-proto8.md) | 你的原話（12-05 第 8、9、39 段，12-06 加 i、`.aosm`，12-07 第 57、73～76、94、103、104 段）；題單頁 A5 原題；fable／Argon／Neon 12-06 的報告；12-04「拆成另一個介面」的舊做法 | sonnet |
-| [01-蒐集-業界](01-蒐集-業界.md) | JSON Schema、TypeScript、CUE、Nix、mtree、OCI、`command -v`、Go／Python 的「叫得動」（憑記憶） | sonnet |
-| [02-匯總](02-匯總.md) | 事實表 F1～F18、要回答的 8 個問題、約束、方案空間 | opus（帶隊） |
-| [03-fable方案](03-fable方案.md) | 各方案評估與比較表、條文擬稿、layout-check 用詞寫一遍與「說不出的」表、四個例子、拍板題初稿、原型改動估計 | fable |
-| [04-細化](04-細化.md) | 核對 03（K1～K10：連結那條跟檢查時呼叫線對齊、版號、`.exec` 的洞順手補上…）、邊緣 E1～E10、條文定稿、拍板題定稿 5 題 | opus |
+| 01-蒐集-規範與原型（中間稿已刪，看 git 歷史） | iface.md 規則 4、5、`.aosm`、`.aosmi`、iface-check、schema-check 逐字；呼叫格式第 4、8、9 條；iface_lib／iface-check 怎麼比佈局、掛點在哪；iface-dir-1206 的例子；layout-check 全部邏輯與缺口；同日草稿 | sonnet |
+| 01-蒐集-proto8（中間稿已刪，看 git 歷史） | 你的原話（12-05 第 8、9、39 段，12-06 加 i、`.aosm`，12-07 第 57、73～76、94、103、104 段）；題單頁 A5 原題；fable／Argon／Neon 12-06 的報告；12-04「拆成另一個介面」的舊做法 | sonnet |
+| 01-蒐集-業界（中間稿已刪，看 git 歷史） | JSON Schema、TypeScript、CUE、Nix、mtree、OCI、`command -v`、Go／Python 的「叫得動」（憑記憶） | sonnet |
+| 02-匯總（中間稿已刪，看 git 歷史） | 事實表 F1～F18、要回答的 8 個問題、約束、方案空間 | opus（帶隊） |
+| 03-fable方案（中間稿已刪，看 git 歷史） | 各方案評估與比較表、條文擬稿、layout-check 用詞寫一遍與「說不出的」表、四個例子、拍板題初稿、原型改動估計 | fable |
+| 04-細化（中間稿已刪，看 git 歷史） | 核對 03（K1～K10：連結那條跟檢查時呼叫線對齊、版號、`.exec` 的洞順手補上…）、邊緣 E1～E10、條文定稿、拍板題定稿 5 題 | opus |
 | [05-第169到170段定案](05-第169到170段定案.md) | 第 169、170 段之後怎麼定案：5 題與三個邊緣的答案、擬稿改了什麼、AI 取的與讀法（調度者的讀法另標）、要你決定的 4 題、其他草擬對不上的、程式改動清單 | fable |

@@ -22,7 +22,7 @@
 
 ## 要設計的介面
 
-以 [04-細化](04-細化.md) 第五節的修正版為準。P0 的第一版條文草稿在 04 第四節。
+以 04-細化（中間稿已刪，看 git 歷史） 第五節的修正版為準。P0 的第一版條文草稿在 04 第四節。
 
 | 介面 | 領域 | 要回答的問題／大概長怎樣（草樣） | 靠它搬的 proto8 東西 | 大小 | 優先 | 拍板題 |
 |---|---|---|---|---|---|---|
@@ -120,7 +120,7 @@
 
 ## 建議不搬（或換做法）
 
-全表在 [03-fable方案](03-fable方案.md) 第 3 節。重點：
+全表在 03-fable方案（中間稿已刪，看 git 歷史） 第 3 節。重點：
 
 - aos-loop／fsm／idle：agent 內部怎麼跑，規範不管。
 - procs_requests、poke、`ctl.json`：kernel 的 `.sock` 當場就回。
@@ -138,14 +138,14 @@
 
 | 檔 | 誰寫 | 內容 |
 |---|---|---|
-| [01-蒐集-daemon-kernel](01-蒐集-daemon-kernel.md) | sonnet | proto8 daemon／kernel／proc／clock／sandbox／llm kernel，約 45 項 |
-| [01-蒐集-agent-tools](01-蒐集-agent-tools.md) | sonnet | proto8 agent 模板、stack、80 多支工具、pack、hook、mailbox、eca |
-| [01-蒐集-前端與部署](01-蒐集-前端與部署.md) | sonnet | 全景頁、使用者專區、知識庫、install、外部依賴 |
-| [01-蒐集-proto9規範](01-蒐集-proto9規範.md) | sonnet | 已定條文到子指令層級、先放著的、AI 加的、13 處新舊並存 |
-| [01-蒐集-proto9原型](01-蒐集-proto9原型.md) | sonnet | agent-1207 實作清單、74 個洞、py／cpp／舊實驗現況 |
-| [02-匯總](02-匯總.md) | opus（帶隊） | proto8 功能 × proto9 狀態表（A／B／C／X）、15 個候選 |
-| [03-fable方案](03-fable方案.md) | fable | 12 個介面（各附草樣）、不搬、順序、7 題 |
-| [04-細化](04-細化.md) | opus | 逐條查核 03（21 列）、草樣衝突（21 列）、P0 條文草稿、修正版總表與題目 |
+| 01-蒐集-daemon-kernel（中間稿已刪，看 git 歷史） | sonnet | proto8 daemon／kernel／proc／clock／sandbox／llm kernel，約 45 項 |
+| 01-蒐集-agent-tools（中間稿已刪，看 git 歷史） | sonnet | proto8 agent 模板、stack、80 多支工具、pack、hook、mailbox、eca |
+| 01-蒐集-前端與部署（中間稿已刪，看 git 歷史） | sonnet | 全景頁、使用者專區、知識庫、install、外部依賴 |
+| 01-蒐集-proto9規範（中間稿已刪，看 git 歷史） | sonnet | 已定條文到子指令層級、先放著的、AI 加的、13 處新舊並存 |
+| 01-蒐集-proto9原型（中間稿已刪，看 git 歷史） | sonnet | agent-1207 實作清單、74 個洞、py／cpp／舊實驗現況 |
+| 02-匯總（中間稿已刪，看 git 歷史） | opus（帶隊） | proto8 功能 × proto9 狀態表（A／B／C／X）、15 個候選 |
+| 03-fable方案（中間稿已刪，看 git 歷史） | fable | 12 個介面（各附草樣）、不搬、順序、7 題 |
+| 04-細化（中間稿已刪，看 git 歷史） | opus | 逐條查核 03（21 列）、草樣衝突（21 列）、P0 條文草稿、修正版總表與題目 |
 
 ## 證據不足
 

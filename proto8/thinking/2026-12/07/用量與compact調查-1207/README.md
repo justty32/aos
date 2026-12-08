@@ -135,11 +135,11 @@ total	38	944902	21377
 
 | 檔 | 內容 | 模型 |
 |---|---|---|
-| [01-蒐集-規範與原型](01-蒐集-規範與原型.md) | 各系列最高版號；llm、history、事件、pause、goal、eca peek 條文逐字；原型怎麼解析回覆、summarize、事件欄位、litellm 丟掉 usage；今天各擬稿佔的版號與欄位；接點與空白 | sonnet |
-| [01-蒐集-proto8](01-蒐集-proto8.md) | context_wrap（35% 門檻、防重複）、agent-fsm 的 /compact（自己的腦寫摘要、先清工具輸出、原文搬走、before／after_compact）、observed.jsonl、/usage 與 eca peek usage、可帶走與不必帶走的 | sonnet |
-| [01-蒐集-業界](01-蒐集-業界.md) | 各家 usage 欄位與坑、「現在多大」與「花了多少」、Claude Code／Codex／Aider／LangChain／Letta／Cline／Gemini 的 compact、失敗模式（憑記憶） | sonnet |
-| [02-匯總](02-匯總.md) | 事實表 F1～F22、要回答的 11 題、約束 C1～C11、方案 U1～U3、L1～L3、C-A～C-D | opus（帶隊） |
-| [03-fable方案](03-fable方案.md) | 各方案評估、比較表、推薦 U2＋L1＋C-B、兩小版擬稿、C-A 腳本對照、例子、拍板題初稿 7 題、原型估計 | fable |
-| [04-細化](04-細化.md) | 核對 03（補正 K1～K12）、邊緣 E1～E12、條文定稿、原型改動清單、拍板題定稿 7 題 | opus |
+| 01-蒐集-規範與原型（中間稿已刪，看 git 歷史） | 各系列最高版號；llm、history、事件、pause、goal、eca peek 條文逐字；原型怎麼解析回覆、summarize、事件欄位、litellm 丟掉 usage；今天各擬稿佔的版號與欄位；接點與空白 | sonnet |
+| 01-蒐集-proto8（中間稿已刪，看 git 歷史） | context_wrap（35% 門檻、防重複）、agent-fsm 的 /compact（自己的腦寫摘要、先清工具輸出、原文搬走、before／after_compact）、observed.jsonl、/usage 與 eca peek usage、可帶走與不必帶走的 | sonnet |
+| 01-蒐集-業界（中間稿已刪，看 git 歷史） | 各家 usage 欄位與坑、「現在多大」與「花了多少」、Claude Code／Codex／Aider／LangChain／Letta／Cline／Gemini 的 compact、失敗模式（憑記憶） | sonnet |
+| 02-匯總（中間稿已刪，看 git 歷史） | 事實表 F1～F22、要回答的 11 題、約束 C1～C11、方案 U1～U3、L1～L3、C-A～C-D | opus（帶隊） |
+| 03-fable方案（中間稿已刪，看 git 歷史） | 各方案評估、比較表、推薦 U2＋L1＋C-B、兩小版擬稿、C-A 腳本對照、例子、拍板題初稿 7 題、原型估計 | fable |
+| 04-細化（中間稿已刪，看 git 歷史） | 核對 03（補正 K1～K12）、邊緣 E1～E12、條文定稿、原型改動清單、拍板題定稿 7 題 | opus |
 | [05-對過今晚的決定](05-對過今晚的決定.md) | 跟今晚已定的條文對過：被答掉或作廢的、對過之後的擬稿、重編的 8 題、拿不準的 | opus |
 | [06-第178到179段定案](06-第178到179段定案.md) | 第 178、179 段怎麼定案：逐題答案、05 擬稿改了什麼、AI 取的與讀法、純語法糖組不出來的幾處、跟今晚其他版對過的、其他草擬對不上的、程式清單（含出廠腳本） | opus |

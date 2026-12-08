@@ -198,9 +198,9 @@ aos agent規範v0.1.14・執行中的本體（依呼叫格式v0.0.11、proc規�
 |---|---|---|
 | [06-第146到147段定案](06-第146到147段定案.md) | 第 146 段的答案、草擬原本是什麼、他改了什麼、寫進 UA 的哪一條 | opus |
 | [05-第136到138段改向](05-第136到138段改向.md) | 下午舊擬稿全文留底、為什麼改、新舊對照、連帶要改的別的擬稿 | opus |
-| [01-蒐集-規範與原型](01-蒐集-規範與原型.md) | 各系列最高版號；hook、事件、emit、工具、cwd 條文逐字；使用者原話；原型怎麼發事件、怎麼叫工具；agent 看不到工具裡面 | sonnet |
-| [01-蒐集-proto8](01-蒐集-proto8.md) | proto8 的 hook 點、shell 工具、guard（逐條擋指令一直被繞、最後沒出廠）、「hook 只擋失手」的立場 | sonnet |
-| [01-蒐集-業界](01-蒐集-業界.md) | Claude Code PreToolUse、Codex execpolicy、Gemini、sudoers、rbash、seccomp、AppArmor、Landlock 等（憑記憶） | sonnet |
-| [02-匯總](02-匯總.md) | 事實表 F1～F17、要回答的六個問題、約束、方案 A～E | opus（帶隊） |
-| [03-fable方案](03-fable方案.md) | 各方案評估、比較表、推薦 A＋B、條文擬稿、拍板題初稿（下午版） | fable |
-| [04-細化](04-細化.md) | 核對 03、邊緣 E1～E9、條文定稿、拍板題定稿 4 題（下午版） | opus |
+| 01-蒐集-規範與原型（中間稿已刪，看 git 歷史） | 各系列最高版號；hook、事件、emit、工具、cwd 條文逐字；使用者原話；原型怎麼發事件、怎麼叫工具；agent 看不到工具裡面 | sonnet |
+| 01-蒐集-proto8（中間稿已刪，看 git 歷史） | proto8 的 hook 點、shell 工具、guard（逐條擋指令一直被繞、最後沒出廠）、「hook 只擋失手」的立場 | sonnet |
+| 01-蒐集-業界（中間稿已刪，看 git 歷史） | Claude Code PreToolUse、Codex execpolicy、Gemini、sudoers、rbash、seccomp、AppArmor、Landlock 等（憑記憶） | sonnet |
+| 02-匯總（中間稿已刪，看 git 歷史） | 事實表 F1～F17、要回答的六個問題、約束、方案 A～E | opus（帶隊） |
+| 03-fable方案（中間稿已刪，看 git 歷史） | 各方案評估、比較表、推薦 A＋B、條文擬稿、拍板題初稿（下午版） | fable |
+| 04-細化（中間稿已刪，看 git 歷史） | 核對 03、邊緣 E1～E9、條文定稿、拍板題定稿 4 題（下午版） | opus |

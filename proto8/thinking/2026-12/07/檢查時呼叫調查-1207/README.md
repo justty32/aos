@@ -166,11 +166,11 @@ ok
 
 | 檔 | 內容 | 模型 |
 |---|---|---|
-| [01-蒐集-規範與檢查器](01-蒐集-規範與檢查器.md) | iface.md 跟「跑／叫 target」有關的條文逐字；iface-check、schema-check、iface-test 實際對 target 做了什麼；`--run`、`--wait`、`--with`；現有介面檔叫了什麼；16 條會動到 target 的缺口 | sonnet |
-| [01-蒐集-呼叫面](01-蒐集-呼叫面.md) | kernel、proc、原始碼、執行中的本體、eca、tooldef 每個呼叫唯不唯讀（原型驗過）；看似唯讀其實不是的；只看檔分得出什麼；layout-check 怎麼運作 | sonnet |
-| [01-蒐集-業界](01-蒐集-業界.md) | HTTP safe、k8s probe、dry-run、MCP annotations、gRPC health、`file(1)`、沙箱（憑記憶） | sonnet |
-| [02-匯總](02-匯總.md) | 事實表 F1～F19、要回答的十個問題、約束、方案空間 | opus（帶隊） |
-| [03-fable方案](03-fable方案.md) | 原方向（改介面通用規範）的評估、條文擬稿、I11 六份介面檔與 iface-who、拍板題初稿 | fable |
+| 01-蒐集-規範與檢查器（中間稿已刪，看 git 歷史） | iface.md 跟「跑／叫 target」有關的條文逐字；iface-check、schema-check、iface-test 實際對 target 做了什麼；`--run`、`--wait`、`--with`；現有介面檔叫了什麼；16 條會動到 target 的缺口 | sonnet |
+| 01-蒐集-呼叫面（中間稿已刪，看 git 歷史） | kernel、proc、原始碼、執行中的本體、eca、tooldef 每個呼叫唯不唯讀（原型驗過）；看似唯讀其實不是的；只看檔分得出什麼；layout-check 怎麼運作 | sonnet |
+| 01-蒐集-業界（中間稿已刪，看 git 歷史） | HTTP safe、k8s probe、dry-run、MCP annotations、gRPC health、`file(1)`、沙箱（憑記憶） | sonnet |
+| 02-匯總（中間稿已刪，看 git 歷史） | 事實表 F1～F19、要回答的十個問題、約束、方案空間 | opus（帶隊） |
+| 03-fable方案（中間稿已刪，看 git 歷史） | 原方向（改介面通用規範）的評估、條文擬稿、I11 六份介面檔與 iface-who、拍板題初稿 | fable |
 | [04-細化](04-細化.md) | 核對 03（K1～K10）、邊緣 E1～E9、原方向條文定稿、程式改動清單、拍板題 5 題（已不問） | opus |
 | [06-照新方向重擬](06-照新方向重擬.md) | 第 165～167 段之後重擬：介面檢查程式規範 v0.1.0～v0.1.2【擬】、例子、出廠規則內容、原草擬的去留、AI 取的 19 點、3 題 | fable |
 | [07-第173到174段定案](07-第173到174段定案.md) | 3 題與 timeout 怎麼答、擬稿改了什麼、AI 取的與讀法、跟今晚其他版對過的、其他草擬對不上的、程式清單 | opus |

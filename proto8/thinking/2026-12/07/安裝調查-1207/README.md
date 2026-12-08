@@ -71,7 +71,7 @@ $ aos-install --remove                             # 移除整棵；~/.aos 不�
 $ proto9/install --link /tmp/x/home                # 開發、測試用：每個檔連回 repo
 ```
 
-裝進去的是什麼（現在的原型）：`bin/` 有 `schema-check`、`iface-check`、`iface-ls`、`iface-test`、`kernel`、`aoscall`、`layout-check`、`aos-install`，都連到 `lib/`，另外抄一支 `aos-directive`；`lib/` 放這些程式本身、`agent.py`、`aoslib.py`、`kernlib.py`、`agent-src`、`builtin/`、`llm/litellm`；`src/agent/` 是一份出廠的原始碼夾；`iface/` 放 `tool`、`tools`；`doc/` 放 spec 與 UA 條文；`tool/` 是空夾。**不裝**的有：12-06 的舊程式（`aos-kernel`、`agent`、`tool-call`…，新舊名字會撞）、測試和夾具、`aos-user`（等 proto9 的人腦 B 做好）。完整表見 [04-細化](04-細化.md) 第七節。
+裝進去的是什麼（現在的原型）：`bin/` 有 `schema-check`、`iface-check`、`iface-ls`、`iface-test`、`kernel`、`aoscall`、`layout-check`、`aos-install`，都連到 `lib/`，另外抄一支 `aos-directive`；`lib/` 放這些程式本身、`agent.py`、`aoslib.py`、`kernlib.py`、`agent-src`、`builtin/`、`llm/litellm`；`src/agent/` 是一份出廠的原始碼夾；`iface/` 放 `tool`、`tools`；`doc/` 放 spec 與 UA 條文；`tool/` 是空夾。**不裝**的有：12-06 的舊程式（`aos-kernel`、`agent`、`tool-call`…，新舊名字會撞）、測試和夾具、`aos-user`（等 proto9 的人腦 B 做好）。完整表見 04-細化（中間稿已刪，看 git 歷史） 第七節。
 
 ## 方案比較
 
@@ -139,7 +139,7 @@ $ proto9/install --link /tmp/x/home                # 開發、測試用：每個
 - 出廠原始碼夾在 repo 放 `proto9/dist/src/agent/`；`tool/` 先是空夾；`doc/` 先放 spec 五份與 UA 條文。
 - 舊測試要用的 12-06 程式，由 `aos-home.sh` 在 `--link` 之後補連，直到那些程式退場。
 
-全部細節見 [04-細化](04-細化.md) 第三、五、八節。
+全部細節見 04-細化（中間稿已刪，看 git 歷史） 第三、五、八節。
 
 ## 證據不足
 
@@ -153,9 +153,9 @@ $ proto9/install --link /tmp/x/home                # 開發、測試用：每個
 
 | 檔 | 內容 | 模型 |
 |---|---|---|
-| [01-蒐集-規範與原型](01-蒐集-規範與原型.md) | 佈局條文逐字；原型哪裡讀 `AOS_HOME`、哪裡寫死 `~/.aos`；`proto9/home` 與 `aos-home.sh`；別的草稿往 `$AOS_HOME` 塞了什麼；11 個沒定的 | sonnet |
-| [01-蒐集-proto8](01-蒐集-proto8.md) | install.py 逐步、env.sh、實際裝出來的樹與 `~/.aos`、`aos-user` 與撞名、好用的與該丟的 | sonnet |
-| [01-蒐集-業界](01-蒐集-業界.md) | FHS、XDG、git、rustup、nvm、Go、Nix、stow、pipx、Homebrew、dpkg、`make install DESTDIR`、Erlang release、venv（憑記憶） | sonnet |
-| [02-匯總](02-匯總.md) | 事實 F1～F20、約束、題目 Q1～Q12、候選做法、帶隊先看到的六個坑 | opus（帶隊） |
-| [03-fable方案](03-fable方案.md) | Q1～Q12 評估與比較表、條文初稿、示範、對照表初稿、拍板題初稿、改動估計 | fable |
-| [04-細化](04-細化.md) | 暫存夾實驗 X1～X11、補正 K1～K9、對別的草稿、邊緣 E1～E9、條文定稿、對照表定稿、拍板題定稿 | opus |
+| 01-蒐集-規範與原型（中間稿已刪，看 git 歷史） | 佈局條文逐字；原型哪裡讀 `AOS_HOME`、哪裡寫死 `~/.aos`；`proto9/home` 與 `aos-home.sh`；別的草稿往 `$AOS_HOME` 塞了什麼；11 個沒定的 | sonnet |
+| 01-蒐集-proto8（中間稿已刪，看 git 歷史） | install.py 逐步、env.sh、實際裝出來的樹與 `~/.aos`、`aos-user` 與撞名、好用的與該丟的 | sonnet |
+| 01-蒐集-業界（中間稿已刪，看 git 歷史） | FHS、XDG、git、rustup、nvm、Go、Nix、stow、pipx、Homebrew、dpkg、`make install DESTDIR`、Erlang release、venv（憑記憶） | sonnet |
+| 02-匯總（中間稿已刪，看 git 歷史） | 事實 F1～F20、約束、題目 Q1～Q12、候選做法、帶隊先看到的六個坑 | opus（帶隊） |
+| 03-fable方案（中間稿已刪，看 git 歷史） | Q1～Q12 評估與比較表、條文初稿、示範、對照表初稿、拍板題初稿、改動估計 | fable |
+| 04-細化（中間稿已刪，看 git 歷史） | 暫存夾實驗 X1～X11、補正 K1～K9、對別的草稿、邊緣 E1～E9、條文定稿、對照表定稿、拍板題定稿 | opus |
