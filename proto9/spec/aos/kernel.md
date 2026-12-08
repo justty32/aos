@@ -1,6 +1,6 @@
 這份是 aos kernel 規範現在的全文。
 
-aos kernel 0.2.0（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0；領域爲kernel）：
+aos kernel 0.3.0（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0；領域爲kernel）：
     切法：X kernel <子指令>、X/kernel <子指令>、X/kernel/<子指令> 都叫得到（基礎通用規範・呼叫第4條）。
 
 ## exec 與 kill
@@ -63,6 +63,7 @@ aos kernel 0.2.0（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0；領域
 
     27.log：exec時，kernel先開好那個proc的 X/log（X是它的本體；就是proc 第9條可選的那個），把target的stdout、stderr接進去，再起target。
         target一起來就結束（exec還沒回就沒了）時，exec失敗：返回碼非0，stdout用英文說明它起來就結束了（結束碼或訊號），並附上log最後幾行（最多20行）。這隻不算起來了，不給proc id、不列在ls裡。
+        多久內結束算一起來就結束，由kernel自己定；不算起來的，它的本體（X，連同裡面的X/log）不留。
         log的檔名、內容、誰清照proc 第10～18條（沒有另出log規範）。
     28.exec、start、wake起proc之前，照proc 第12、13條：開那隻的 X/log（沒副檔名的那個；附加方式、權限0600），超過1MiB就只留最後64KiB（從整行開始），再寫一行分隔 <時間> kernel: starting <target>，然後把target的stdout、stderr接上去。
         第27條一起來就結束時附的「log最後幾行（最多20行）」，只取這次分隔行之後的；照舊原樣附給人看。
@@ -70,6 +71,7 @@ aos kernel 0.2.0（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0；領域
     29.kernel自己的log放kernel自己的 K/log（K是kernel的根基）：kernel要記就往自己的stderr印，照proc 第11、12條接到 K/log（被別人exec起的由起它的那一方接好；最上層的kernel自己把stdout、stderr接到 K/log）。
         基礎通用規範・呼叫第9條「kernel自己的log放 X/kernel/log…等以後log的規範出來，才允許放 X/log」說的就是這條：log併進proc規範（proc 第9～18條），kernel自己的log放 X/log。
         agent同時是kernel時（agent・執行中的本體第27條）只有一份 X/log；kernel那部分的行首寫 kernel:（照proc 第14條，<時間> kernel: <一句話>）。
+        最上層的kernel（沒有人起它的）也是一個proc，答proc的必答呼叫（proc 第1、2、4條：ctl stop、state（status）、log）。
 
 ## 收拾死掉的proc留下的.sock
 

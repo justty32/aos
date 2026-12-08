@@ -1,6 +1,6 @@
 這份是 aos agent・執行中的本體的現在全文（主線；goal、compact、tools-call 是另外的擴充，在 ext/）；UA 哪條到這裡哪條看 [map/agent.md](map/agent.md)。
 
-aos agent・執行中的本體 0.2.0（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.1.0、agent・原始碼 ≥ 0.2.0、timer ≥ 0.2.0、mail ≥ 0.2.0；領域爲agent；本身是一個aos proc，有ctl stop、state、src）：
+aos agent・執行中的本體 0.2.1（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.1.0、agent・原始碼 ≥ 0.2.0、timer ≥ 0.2.0、mail ≥ 0.2.0；領域爲agent；本身是一個aos proc，有ctl stop、state、src）：
 
 ## 對話：say、ask、listen、chat 與返回碼
 
@@ -161,6 +161,7 @@ aos agent・執行中的本體 0.2.0（需要 基礎通用規範 ≥ 0.1.0、pro
         所以agent要把這些存進自己的本體（照基礎通用規範・呼叫第9條，放在 X/agent/ 底下）；怎麼存、什麼格式是實作。
         話的id接著編，不跟停之前的重複。
         停的時候還沒答完的話，照第14條「沒問成」那樣留在history裡，等下一輪一起送；再起之後是idle（不是paused）。
+        停時還沒收進那一輪的話（在等下次問模型的，包括 --queue 排隊的）也一樣：停時沒答完的，再起後一律跟下一句一起送，不再各自一輪。擱著的照第34條。
     27.執行中的本體也合kernel規範：X kernel <子指令>、X/kernel <子指令>、X/kernel/<子指令> 三種切法都叫得到。
         它起的子agent（或任何proc）掛在 X/kernel/procs/<proc id>（也就是 $AOS_AGENT_SELF/kernel/procs/<proc id>）。
         它起的proc拿到的 AOS_KERNEL（kernel 第4條）就是它自己的根基。
@@ -189,8 +190,10 @@ aos agent・執行中的本體 0.2.0（需要 基礎通用規範 ≥ 0.1.0、pro
         它正在跑別的輪時，排在那一輪後面、還沒收進來的話前面；重跑的那一輪不收新的話（新的話等下一輪）。
         返回碼0表示排上了，不等做完；答案照舊用 listen <id> 拿。沒有停著的輪，或那個id不在停著的輪裡（沒有這個id、還在排隊、正在跑、已經答完）：返回碼非0，stdout用英文說明。
     32.擱著的輪算停著：第9、10條的 ctl cancel（不給id全丟）、ctl cancel <id> 都管得到，照樣發cancelled。
+        不給id的ctl cancel（第9條）全丟：正在跑的那一輪，加上所有停著、擱著的。
     33.一輪答完時，history裡那一輪最後的assistant那則多帶 "ids": [這一輪答的話的id, ...]（好幾輪擱著、亂序答完時對得上）；llm用不到就不理（llm介面第6條）。
     34.停了再起（補第26條）：停著的輪跟話的id一起存進本體；再起之後，擱著的照樣擱著（不照第26條併進下一輪），listen <id> 照樣接得上。沒問成、被擋的照第26條。
+        停之前已經答完、還沒人來拿的答案也存，再起後 listen <id> 照樣拿得到。
 
 ## 發話者 --from
 
