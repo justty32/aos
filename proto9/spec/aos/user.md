@@ -1,7 +1,7 @@
 這份是 aos 使用者專區規範現在的全文：人穿一隻普通的 agent，把它的 llm 換成人腦。
 
-aos 使用者專區 0.2.0（需要 基礎通用規範 ≥ 0.1.0、agent・執行中的本體 ≥ 0.2.0；領域爲user；第一版：使用者喬裝成普通agent）：
-    人不另做一種東西：人穿一隻普通的agent（身體U），把U的llm換成人腦B。B符合llm的介面（〔→agent：本體 v0.1.3〕的「呼叫llm」），由人在背後回應。
+aos 使用者專區 0.2.0（需要 基礎通用規範 ≥ 0.1.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0；領域爲user；第一版：使用者喬裝成普通agent）：
+    人不另做一種東西：人穿一隻普通的agent（身體U），把U的llm換成人腦B。B符合llm的介面（llm介面第3～5條），由人在背後回應。
         別的agent照agent規範叫U，不必知道裡面是人；agent規範不爲人改，也沒有「這隻是人」的標記（想知道的看 U agent llm）。
     B是一個aos proc（proc規範：ctl stop、state、log），不是agent。人專用的都在B的user領域，資料放 B/user/ 底下。〔基礎通用規範・呼叫第9條〕
     切法：B user <子指令>、B/user <子指令> 都叫得到。〔基礎通用規範・呼叫第4條〕
@@ -16,10 +16,10 @@ aos 使用者專區 0.2.0（需要 基礎通用規範 ≥ 0.1.0、agent・執行
         body rm <U>：脫下。把U的llm換回穿上時記下的那個。還沒答的題標成gone；U裡擱著的輪照樣擱著（要讓換回的模型答，叫 U agent ctl retry；不要了就 ctl cancel）。
         body ls：一行一副（U TAB ok|lost TAB 還有幾題在等）。lost＝U叫不動，或 U agent llm 印的已經不是B（被別人換掉了）。
         一個B可以穿好幾副。
-    2.brain --body <U>：給U當llm叫的，人不直接叫。stdin、stdout照〔→agent：本體 v0.1.3〕的「呼叫llm」。
+    2.brain --body <U>：給U當llm叫的，人不直接叫。stdin、stdout照llm介面第3、4條。
         B不扣著，一秒內回完：
             這一輪已經有人的答案：stdout {"text": 答案}，返回碼0。
-            還沒有：替這一輪開一題（開過了就還是那一題），返回碼3（〔→agent：本體 v0.1.15〕：還沒有答案，這一輪擱著），stdout用英文說明，例如
+            還沒有：替這一輪開一題（開過了就還是那一題），返回碼3（llm介面第5條：還沒有答案；〔→agent：本體 v0.1.15〕：這一輪擱著），stdout用英文說明，例如
                 no answer yet: queued as q7 (3 waiting).
         這一輪是哪幾句，看stdin的 "round"（〔→agent：本體 v0.1.15〕）：round裡包含已開的題的那幾句，就把那題擴大成這一輪；不然開新題。一輪好幾句是一題，共用一個回答。〔〔→agent：本體 v0.1.0 第3條〕〕
         stdin沒有 "round"：把最後一則assistant之後的那幾則user當一題。

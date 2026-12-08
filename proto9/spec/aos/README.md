@@ -21,21 +21,22 @@
 
 呼叫格式不在這夾：它併進了 [aos 基礎通用規範](../../user-advice/20261208-aos基礎通用規範.md) 的「二、通則：呼叫」，所有領域都要守，不另寫一個檔。
 
-主線（14 個）：
+主線（15 個）：
 
 | 檔 | 系列 | 版號 | 需要 |
 |---|---|---|---|
 | [kernel.md](kernel.md) | kernel | 0.2.0 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0 |
 | [proc.md](proc.md) | proc | 0.2.0 | 基礎通用規範 ≥ 0.1.0 |
 | [agent-src.md](agent-src.md) | agent・原始碼 | 0.2.0 | 基礎通用規範 ≥ 0.1.0 |
-| [agent.md](agent.md) | agent・執行中的本體 | 0.2.0 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、hook介面 ≥ 0.1.0、agent・原始碼 ≥ 0.2.0 |
+| [agent.md](agent.md) | agent・執行中的本體 | 0.2.0 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.1.0、agent・原始碼 ≥ 0.2.0 |
 | [timer.md](timer.md) | agent 的子領域 timer | 0.2.0 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0 |
 | [mail.md](mail.md) | agent 的子領域 mail | 0.2.0 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0 |
 | [tooldef.md](tooldef.md) | tooldef | 0.2.0 | 基礎通用規範 ≥ 0.1.0 |
 | [hook.md](hook.md) | hook介面 | 0.1.0 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0 |
-| [eca.md](eca.md) | eca agent | 0.2.0 | 基礎通用規範 ≥ 0.1.0、agent・執行中的本體 ≥ 0.2.0；擴充 goal、compact、tools-call、llm-self 各 ≥ 0.1.0 |
-| [user.md](user.md) | 使用者專區 | 0.2.0 | 基礎通用規範 ≥ 0.1.0、agent・執行中的本體 ≥ 0.2.0 |
-| [llm-kernel.md](llm-kernel.md) | llm kernel | 0.2.0 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、hook介面 ≥ 0.1.0 |
+| [llm.md](llm.md) | llm介面 | 0.1.0 | 基礎通用規範 ≥ 0.1.0、tooldef ≥ 0.2.0 |
+| [eca.md](eca.md) | eca agent | 0.2.0 | 基礎通用規範 ≥ 0.1.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0；擴充 goal、compact、tools-call、llm-self 各 ≥ 0.1.0 |
+| [user.md](user.md) | 使用者專區 | 0.2.0 | 基礎通用規範 ≥ 0.1.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0 |
+| [llm-kernel.md](llm-kernel.md) | llm kernel | 0.2.0 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.1.0 |
 | [iface.md](iface.md) | 介面通用規範 | 0.3.0 | 基礎通用規範 ≥ 0.1.0 |
 | [iface-check.md](iface-check.md) | 介面檢查程式 | 0.2.0 | 基礎通用規範 ≥ 0.1.0、介面通用規範 ≥ 0.3.0 |
 | [home.md](home.md) | 安裝佈局（$AOS_HOME） | 0.2.0 | 不需要別人（不是呼叫格式上的規範） |
@@ -49,22 +50,23 @@
 | [ext/tools-call.md](ext/tools-call.md) | tools-call | 0.1.0 | agent・執行中的本體 ≥ 0.2.0；在 agent・執行中的本體第5條加一個返回碼4，那條「其他非0」換成指3、4以外 |
 | [ext/llm-self.md](ext/llm-self.md) | llm-self | 0.1.0 | agent・執行中的本體 ≥ 0.2.0 |
 
-每個檔的對照表在 [map/](map/README.md)，檔名同名；擴充 goal、compact、tools-call 是從 agent・執行中的本體切出來的，對照表併在 [map/agent.md](map/agent.md)，llm-self 的在 [map/ext-llm-self.md](map/ext-llm-self.md)。hook介面是 12-08 從 agent・執行中的本體與 llm kernel 切出來的（第 209、210 段），對照表在 [map/hook.md](map/hook.md)。
+每個檔的對照表在 [map/](map/README.md)，檔名同名；擴充 goal、compact、tools-call 是從 agent・執行中的本體切出來的，對照表併在 [map/agent.md](map/agent.md)，llm-self 的在 [map/ext-llm-self.md](map/ext-llm-self.md)。hook介面是 12-08 從 agent・執行中的本體與 llm kernel 切出來的（第 209、210 段），對照表在 [map/hook.md](map/hook.md)。llm介面（呼叫 llm 的格式）是同一天從 agent・執行中的本體切出來的（第 211、212 段），對照表在 [map/llm.md](map/llm.md)。
 
 ## 誰需要誰
 
-箭頭左邊是被需要的（照主線重整提案 [03](../../../proto8/thinking/2026-12/08/主線重整-1208/03-整理後的樣子.md) 第四節；呼叫格式改叫基礎通用規範，eca 那行照第 207 段改，hook介面那幾行照第 209、210 段加）。
+箭頭左邊是被需要的（照主線重整提案 [03](../../../proto8/thinking/2026-12/08/主線重整-1208/03-整理後的樣子.md) 第四節；呼叫格式改叫基礎通用規範，eca 那行照第 207 段改，hook介面那幾行照第 209、210 段加，llm介面那幾行照第 211、212 段加）。
 
 ```
 基礎通用規範 ← tooldef
 基礎通用規範 ← proc ← kernel
 基礎通用規範、proc ← hook介面
-基礎通用規範、proc、kernel、tooldef、hook介面、agent 原始碼 ← agent 本體主線
+基礎通用規範、tooldef ← llm介面
+基礎通用規範、proc、kernel、tooldef、hook介面、llm介面、agent 原始碼 ← agent 本體主線
 agent 本體主線 ← 擴充 goal、compact、tools-call、llm-self（各自獨立）
 agent 本體主線 ← timer、mail（子領域）
-agent 本體主線（用到 llm set、擱著與 ctl retry、cancel <id>、--from）← 使用者專區
-agent 本體主線＋擴充 goal、compact、tools-call、llm-self ← eca
-基礎通用規範、proc、hook介面 ← llm kernel
+agent 本體主線（用到 llm set、擱著與 ctl retry、cancel <id>、--from）、llm介面 ← 使用者專區
+agent 本體主線、llm介面＋擴充 goal、compact、tools-call、llm-self ← eca
+基礎通用規範、proc、hook介面、llm介面 ← llm kernel
 基礎通用規範、介面通用規範 ← 介面檢查程式
 安裝佈局：不需要別人
 ```

@@ -1,13 +1,13 @@
 這份是 aos llm kernel 的現在全文：llm 領域的 kernel，擋在模型端點前面排程，管模型名單、preset、call、排隊、返回碼、金鑰、用量與 hook。
 
-aos llm kernel 0.2.0（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、hook介面 ≥ 0.1.0；領域爲llm）：
+aos llm kernel 0.2.0（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.1.0；領域爲llm）：
 
 ## 定位
 
     llm kernel是llm領域的kernel：kernel就是管資源和排程的東西，llm kernel管的是「問模型」。
         大家都直接叫某個llm端點，背後那個實際的端點就要承壓；llm kernel擋在中間當降壓器，請求進到最後的端點之前，先在它這裡排程。
         它管的不是proc，所以沒有kernel規範的exec、kill、ls、procs。
-    llm kernel是一隻proc，背後接真正的端點；它的 llm call 就是一個llm（〔→agent：本體 v0.1.3（llm）〕說的那種可呼叫的東西）。以下根基寫成L。
+    llm kernel是一隻proc，背後接真正的端點；它的 llm call 就是一個llm（llm介面第1條說的那種可呼叫的東西）。以下根基寫成L。
         L本身叫得動（.sock）；state（status）、log、ctl stop照proc規範。state第一行是 idle、busy、stopping 其中一個：有在送或排著的是busy，都沒有是idle，開始停之後是stopping。
         切法：L llm <子指令>。llm kernel自己的檔都放 L/llm/ 底下（基礎通用規範・呼叫第9條）。
         log照〔→proc：proc v0.1.4（log）〕：L自己記的行寫成 <時間> llm: …；不記對話內容。
@@ -20,7 +20,7 @@ aos llm kernel 0.2.0（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、ho
     2.preset：在一個登記過的模型上再套參數，是一組預先配好的東西（模型名字＋旗標）。怎麼設是實作。
         llm presets：一行一個：preset名字 TAB 模型名字 TAB 帶的旗標（照argv寫，例如 --temperature 0.2 --effort high）。可讀檔 L/llm/presets 的內容跟它一樣。
         preset名字不以 - 開頭，不含空白與TAB。
-    3.llm call [<preset>] [--model <名字>] [旗標...] [--from <名>]：問一次模型。stdin、stdout照〔→agent：本體 v0.1.3（呼叫llm）〕的「呼叫llm」：
+    3.llm call [<preset>] [--model <名字>] [旗標...] [--from <名>]：問一次模型。stdin、stdout照llm介面第3、4條：
         stdin {"system", "history", "tools"}，stdout一則回覆 {"text", "calls"}。stdin與一則裡多的鍵（例如〔→agent：本體 v0.1.15 第1條〕的 "round"），原樣交給後面，L不看。
         用哪個模型：給了preset，以它爲底，後面的旗標蓋過preset裡的值；--model也一樣，換掉preset的模型，preset的其他旗標照帶。
             沒給preset就一定要給--model。兩個都沒給，叫法不對。沒有預設模型。
@@ -44,7 +44,7 @@ aos llm kernel 0.2.0（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、ho
             被kernel kill（〔→kernel：kernel v0.1.6（kill）〕，最多5秒）而在送的等不到時，斷掉後面那邊，一樣回 stopping、返回碼1，送完收尾。
     5.返回碼：0表示回了。1表示沒問成（後面失敗、上游說太快了、L正在停；晚點再試可能會好）。
         2表示叫法不對（argv不認得、preset或模型不在名單裡、preset與--model都沒給、旗標不認得或那個模型不收、stdin不是JSON物件；改了才會好）。
-        L自己不用3；後面回3時原樣轉回（3的意思由〔→agent：本體 v0.1.15 第2條〕定），回其他非0時一律轉成1。
+        L自己不用3；後面回3時原樣轉回（3的意思由llm介面第5條定），回其他非0時一律轉成1。
         非0時stdout用英文說明。L自己的原因第一行寫成 llm kernel <L的根基>: …；後面失敗的，寫出是哪個模型名字、它回的返回碼，再接它印的（最多20行）。例如：
             llm kernel /home/u/.aos/k/kernel/procs/2: unknown preset "x"; presets: fast, strong
         L不自己重試：上游說太快了也直接回1，不放回隊伍再送。要不要再問，由呼叫的人決定。

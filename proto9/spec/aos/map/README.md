@@ -2,7 +2,7 @@
 
 ← [aos 規範夾](../README.md)
 
-檔名跟規範檔同名；擴充的叫 `ext-<短名字>.md`。從 agent・執行中的本體切出來的三個擴充 goal、compact、tools-call 沒有自己的檔，對照表併在 [agent.md](agent.md)。llm-self 在 UA 裡沒有條文，[ext-llm-self.md](ext-llm-self.md) 列的是每一句的出處。[hook.md](hook.md) 列的是 hook介面每一句從切之前的 agent.md、llm-kernel.md 哪裡來。
+檔名跟規範檔同名；擴充的叫 `ext-<短名字>.md`。從 agent・執行中的本體切出來的三個擴充 goal、compact、tools-call 沒有自己的檔，對照表併在 [agent.md](agent.md)。llm-self 在 UA 裡沒有條文，[ext-llm-self.md](ext-llm-self.md) 列的是每一句的出處。[hook.md](hook.md) 列的是 hook介面每一句從切之前的 agent.md、llm-kernel.md 哪裡來；[llm.md](llm.md) 列的是 llm介面每一句從切之前的 agent.md 哪裡來，以及別的檔指到「呼叫 llm」的佔位怎麼改。
 
 | 對照表 | 規範檔 |
 |---|---|
@@ -14,6 +14,7 @@
 | [mail.md](mail.md) | [../mail.md](../mail.md) |
 | [tooldef.md](tooldef.md) | [../tooldef.md](../tooldef.md) |
 | [hook.md](hook.md) | [../hook.md](../hook.md) |
+| [llm.md](llm.md) | [../llm.md](../llm.md) |
 | [eca.md](eca.md) | [../eca.md](../eca.md) |
 | [user.md](user.md) | [../user.md](../user.md) |
 | [llm-kernel.md](llm-kernel.md) | [../llm-kernel.md](../llm-kernel.md) |

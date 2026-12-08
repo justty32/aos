@@ -1,6 +1,6 @@
 這份是 aos agent・執行中的本體的現在全文（主線；goal、compact、tools-call 是另外的擴充，在 ext/）；UA 哪條到這裡哪條看 [map/agent.md](map/agent.md)。
 
-aos agent・執行中的本體 0.2.0（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、hook介面 ≥ 0.1.0、agent・原始碼 ≥ 0.2.0；領域爲agent；本身是一個aos proc，有ctl stop、state、src）：
+aos agent・執行中的本體 0.2.0（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.1.0、agent・原始碼 ≥ 0.2.0；領域爲agent；本身是一個aos proc，有ctl stop、state、src）：
 
 ## 對話：say、ask、listen、chat 與返回碼
 
@@ -52,7 +52,7 @@ aos agent・執行中的本體 0.2.0（需要 基礎通用規範 ≥ 0.1.0、pro
 
     13.history：它的對話。
         ls：一則一行（行號、角色、內容），行號從1算。預設印最後20則；-a 全部、-n K 最後K則，或給範圍 N、A-B、A-。
-            太長的一則截到200字；-l 不截，-j 輸出JSON（格式同下面llm的「一則」）。
+            太長的一則截到200字；-l 不截，-j 輸出JSON（格式同llm介面第3條的「一則」）。
             工具呼叫有三種顯示：跳過、濃縮（一行，只說用了哪支工具、成功與否）、完整；預設濃縮，用 --tools skip|brief|full 設定。
         append：在最後加一則，內容走stdin，--role 指定角色（預設user）。
         rm <範圍>：刪掉一段。
@@ -65,22 +65,17 @@ aos agent・執行中的本體 0.2.0（需要 基礎通用規範 ≥ 0.1.0、pro
 
 ## llm
 
-    14.llm：它用的模型，是一個可呼叫的東西（根基）。
+    14.llm：它用的模型，照llm介面（llm介面第1條）。
         X agent llm：印出現在用的llm（路徑與帶的參數）。
         X agent llm set <路徑> [參數與修正...]：換一個；後面的參數一起記下，每次呼叫都帶上。換model、effort就是同一個路徑換參數。
             <路徑>只收絕對路徑：是unix路徑卻是相對路徑時，返回碼非0，stdout用英文說明並提醒改用絕對路徑（例如 $(realpath x)）。
-      呼叫llm（照呼叫格式）：
-        stdin：{"system": "...", "history": [一則, ...], "tools": [tooldef, ...]}
-            一則 = {"role": "user|assistant|tool", "text": "..."}；assistant那則可多帶 "calls": [{"id", "name", "args"}]；tool那則要帶 "id"，說是回哪一次呼叫。
-        stdout：一則回覆 {"text": "...", "calls": [...]}；沒有calls就是最後的回答。
-        返回碼：0表示回了；非0表示這次沒問成，原因在stdout。
+      呼叫llm：stdin、stdout、返回碼照llm介面第3～5條。
         沒問成（或被第19條的before_llm擋下）時：這一輪停下、回到idle，觸發的那幾句留在history裡，下次有人說話時一起送；listen那幾句會一直等到被答到。
         正在ask的人不乾等：ask碰到這一輪沒問成（或被擋），馬上以返回碼3結束（第5條：已收下，不要重送）；stdout用英文寫原因（llm failed 或 blocked，原因照原樣，幾行都可以），說明這句還留著、下一輪會一起答、之後可以 listen <id>，最後一行爲這句的id。listen照樣一直等。
           ask加 -k（--keep-waiting）就不馬上結束：照樣等到被答到或 -t 逾時。
         正在chat的人也不乾等：chat碰到這一輪沒問成，印一行 (llm failed: <原因>)（被擋就是 (llm blocked: <原因>)），接著讀下一句；下一句送出時，停下的那句跟著一起送、共用一個回答。
           chat加 -k（--keep-waiting）就照樣等（同ask）。
-      要接哪一家模型，由那個llm自己轉換。
-    15.llm的回覆（第14條的「一則回覆 {"text", "calls"}」）可以多帶別的鍵，例如 "usage": {"in": N, "out": N}（〔→llm-kernel：llm kernel v0.1.2〕）。回覆裡agent不認得的鍵一律不理，不算錯。
+    15.llm的回覆可以多帶別的鍵（llm介面第7條）：回覆裡agent不認得的鍵一律不理，不算錯。
     16.重試：agent不自動重試問模型。第14條的沒問成照舊：這一輪停下，等下一句話來時一起送，或有人叫 ctl retry（第31條）。
         llm_failed（第19條）的事件JSON多帶返回碼：{"agent", "exit": 這次呼叫llm的返回碼}。
             exit就是llm回的數；接的是llm kernel時，1＝晚點再試可能會好，2＝叫法不對，5＝被llm kernel的hook擋下、再試也沒用（〔→llm-kernel：llm kernel v0.1.0 第5條〕、〔→llm-kernel：llm kernel v0.1.3 第3條〕）。
@@ -179,10 +174,10 @@ aos agent・執行中的本體 0.2.0（需要 基礎通用規範 ≥ 0.1.0、pro
 
 ## 擱著與重跑
 
-    29.呼叫llm（第14條）的stdin多一欄 "round": [{"id": "m42", "text": "…"}, …]：這一輪要答的是哪幾句話（第3條，一輪可以好幾句）。llm用不到就不理。
-    30.llm的返回碼3：收下了，還沒有答案（例如背後是人，見〔→user：使用者專區 v0.1.0〕）。這一輪擱著：
+    29.呼叫llm（第14條）的stdin多一欄 "round": [{"id": "m42", "text": "…"}, …]：這一輪要答的是哪幾句話（第3條，一輪可以好幾句）。llm用不到就不理（llm介面第6條）。
+    30.llm的返回碼3（llm介面第5條：收下了，還沒有答案）：這一輪擱著：
         回到idle，那幾句留在history，listen照樣等；不發llm_failed，改發內建事件 parked（事件JSON：{"agent", "ids": [這一輪的話的id, ...], "reason": llm的stdout}）。
-        llm的3有固定意思，別的失敗不要用3：用了，那一輪就被擱著，只有ctl retry救得回。
+        llm的3有固定意思（llm介面第5條：別的失敗不要用3）：別的失敗用了3，那一輪就被擱著，只有ctl retry救得回。
         擱著的輪不跟之後的話併成一輪（不照第14條「下次有人說話時一起送」），之後的話自己開新的一輪；只有ctl retry（第31條）才重跑它。可以同時擱著好幾輪。
         ask（沒加-k）：馬上以返回碼3結束，stdout用英文寫原因（照原樣，是llm的stdout），說明這句擱著、不會跟下一句併、之後可以 listen <id>，最後一行爲這句的id（同第14條的沒問成，只是不併）。加-k照樣等到被答到或-t逾時。
         chat：印一行 (parked: <原因>)，接著讀下一句；下一句自己開新的一輪，不跟擱著的併。chat結束時最後一句停在擱著的輪，算第4條、第6條說的「停在沒問成的那輪」，返回碼3。
@@ -193,7 +188,7 @@ aos agent・執行中的本體 0.2.0（需要 基礎通用規範 ≥ 0.1.0、pro
         它正在跑別的輪時，排在那一輪後面、還沒收進來的話前面；重跑的那一輪不收新的話（新的話等下一輪）。
         返回碼0表示排上了，不等做完；答案照舊用 listen <id> 拿。沒有停著的輪，或那個id不在停著的輪裡（沒有這個id、還在排隊、正在跑、已經答完）：返回碼非0，stdout用英文說明。
     32.擱著的輪算停著：第9、10條的 ctl cancel（不給id全丟）、ctl cancel <id> 都管得到，照樣發cancelled。
-    33.一輪答完時，history裡那一輪最後的assistant那則多帶 "ids": [這一輪答的話的id, ...]（好幾輪擱著、亂序答完時對得上）；llm用不到就不理。
+    33.一輪答完時，history裡那一輪最後的assistant那則多帶 "ids": [這一輪答的話的id, ...]（好幾輪擱著、亂序答完時對得上）；llm用不到就不理（llm介面第6條）。
     34.停了再起（補第26條）：停著的輪跟話的id一起存進本體；再起之後，擱著的照樣擱著（不照第26條併進下一輪），listen <id> 照樣接得上。沒問成、被擋的照第26條。
 
 ## 發話者 --from
@@ -204,12 +199,12 @@ aos agent・執行中的本體 0.2.0（需要 基礎通用規範 ≥ 0.1.0、pro
         這是發起端的事：env過不了.sock（基礎通用規範・呼叫第7條，誰執行用誰的env），收話的agent看不到發起端的env。
         所以agent的工具（第17條：env有AOS_AGENT_SELF）對別隻說話時，自動帶上它那隻agent。hook、llm、人的殼沒有AOS_AGENT_SELF，不會自動帶；hook要帶，就從事件JSON的 "agent"（第19條）拿、自己寫 --from。
         出廠用來發呼叫的程式照這條補；自己接.sock、沒照這條補的，收話的一方就當沒有from，不算錯。
-    37.from記在：history那一則的 "from"（history ls -j、呼叫llm時history裡的那一則也帶）；received與before_received事件JSON的 "from"；第29條呼叫llm時 "round" 那一項的 "from"。沒有from就沒有這一欄；llm用不到就不理。
+    37.from記在：history那一則的 "from"（history ls -j、呼叫llm時history裡的那一則也帶）；received與before_received事件JSON的 "from"；第29條呼叫llm時 "round" 那一項的 "from"。沒有from就沒有這一欄；llm用不到就不理（llm介面第6條）。
         history ls 在角色後面多印from。
 
 ## 用量
 
-    38.llm回覆的 "usage"（第15條、〔→llm-kernel：llm kernel v0.1.2 第1條〕）：agent讀它。
+    38.llm回覆的 "usage"（llm介面第7條、第15條、〔→llm-kernel：llm kernel v0.1.2 第1條〕）：agent讀它。
         不是物件、或in、out不是0以上的整數，當沒帶，不算錯（這則回覆照樣用）。別的鍵（例如 "cached"）原樣留著、不看。
         in含不含走快取的那部分不規定，各家自己處理；agent照llm回的數用。
         沒帶就是不知道：agent不自己估，不補0。

@@ -1,6 +1,6 @@
 這份是 aos eca agent 規範現在的全文：一隻有畫面的 agent，承繼 agent 規範，第一版把畫面裡的 CLI 當 llm 接口用。
 
-aos eca agent 0.2.0（需要 基礎通用規範 ≥ 0.1.0、agent・執行中的本體 ≥ 0.2.0；擴充 goal、compact、tools-call、llm-self 各 ≥ 0.1.0；另一份，專門給eca，領域爲eca；承繼agent規範，第一版：把CLI當llm接口用）：
+aos eca agent 0.2.0（需要 基礎通用規範 ≥ 0.1.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0；擴充 goal、compact、tools-call、llm-self 各 ≥ 0.1.0；另一份，專門給eca，領域爲eca；承繼agent規範，第一版：把CLI當llm接口用）：
     這是一隻有畫面的agent：畫面是跑在tmux裡的CLI（例如Claude Code）。
     eca承繼agent規範：agent規範每一條在eca上照舊，不換讀法。這份只加eca自己的。
 
@@ -17,7 +17,7 @@ aos eca agent 0.2.0（需要 基礎通用規範 ≥ 0.1.0、agent・執行中的
 
 ## llm：CLI 轉接
 
-    5.eca的llm（X agent llm印的那個）是一支CLI轉接：照〔→agent：本體 v0.1.3〕的「呼叫llm」被叫，把這一次交給CLI（例如Claude Code）做完才回。
+    5.eca的llm（X agent llm印的那個）是一支CLI轉接：照llm介面第3～5條被叫，把這一次交給CLI（例如Claude Code）做完才回。
         CLI自己叫工具，所以回覆不帶calls，text是CLI這次最後的回答。stdin的tools那幾支，CLI要用時經 X agent tools call（〔→ext/tools-call：本體 v0.1.17〕）叫。
     6.畫面（第1條的open）裡跑的就是這支CLI，跟llm那條路是同一個對話。畫面關著時，話照樣要答（say、ask照agent規範）。
         怎麼接同一個對話、轉接怎麼對上history，是實作。
