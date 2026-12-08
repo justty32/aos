@@ -1,6 +1,6 @@
 這份是 aos 使用者專區規範現在的全文：人穿一隻普通的 agent，把它的 llm 換成人腦。
 
-aos 使用者專區 0.2.0（需要 基礎通用規範 ≥ 0.1.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0、proc ≥ 0.2.0、kernel ≥ 0.2.0、安裝佈局 ≥ 0.2.0；領域爲user；第一版：使用者喬裝成普通agent）：
+aos 使用者專區 0.2.1（需要 基礎通用規範 ≥ 0.1.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0、proc ≥ 0.2.0、kernel ≥ 0.2.0、安裝佈局 ≥ 0.2.0；領域爲user；第一版：使用者喬裝成普通agent）：
     人不另做一種東西：人穿一隻普通的agent（身體U），把U的llm換成人腦B。B符合llm的介面（llm介面第3～5條），由人在背後回應。
         別的agent照agent規範叫U，不必知道裡面是人；agent規範不爲人改，也沒有「這隻是人」的標記（想知道的看 U agent llm）。
     B是一個aos proc（proc規範：ctl stop、state、log），不是agent。人專用的都在B的user領域，資料放 B/user/ 底下。〔基礎通用規範・呼叫第9條〕
@@ -14,6 +14,7 @@ aos 使用者專區 0.2.0（需要 基礎通用規範 ≥ 0.1.0、agent・執行
             B記下U現在的llm（U agent llm 印的那一行），再對U叫 U agent llm set <B> user brain --body <U>。〔agent・執行中的本體第14條〕
             <U>只收絕對路徑（照kernel 第9條認）。U叫不動（不是agent、停著），U agent status 第一行不是idle，或這副已經穿著：返回碼非0，stdout用英文說明。
         body rm <U>：脫下。把U的llm換回穿上時記下的那個。還沒答的題標成gone；U裡擱著的輪照樣擱著（要讓換回的模型答，叫 U agent ctl retry；不要了就 ctl cancel）。
+            換不回去時照樣脫下，返回碼0，stdout用英文說明；U的llm已經不是B的，不改它。
         body ls：一行一副（U TAB ok|lost TAB 還有幾題在等）。lost＝U叫不動，或 U agent llm 印的已經不是B（被別人換掉了）。
         一個B可以穿好幾副。
     2.brain --body <U>：給U當llm叫的，人不直接叫。stdin、stdout照llm介面第3、4條。
@@ -38,6 +39,7 @@ aos 使用者專區 0.2.0（需要 基礎通用規範 ≥ 0.1.0、agent・執行
             B先記下答案，再對U叫 U agent ctl retry <這題的一句話的id>。U重跑那一輪、再問brain時，B回這個答案（題變成done）；這就是U這一輪的回答，順著問的人的 listen <id>（或還在等的ask）回去。〔agent・執行中的本體第31條〕
             返回碼0：U排上重跑了。
             返回碼3：答案記下了，還沒送到（U停了或叫不動），不要重答；B之後再試（什麼時候試是實作，至少下一次有人叫 ls 時試一次）。〔同agent・執行中的本體第5條的3〕
+            U叫得到、retry回非0時，B再叫一次 U agent status；看到U正在停，就當叫不動（返回碼3，之後再送）。
             那一輪已經不在了（retry說那個id不是停著的，例如被cancel了）：題標gone，答案丟掉，返回碼1，stdout用英文說明。
             已經答過、不答了、沒有這一題：返回碼非0（不是3）。答了就不能改。
         drop <題號>：不答。B對U叫 U agent ctl cancel <id>（那一輪的每一句）；問的人listen會拿到cancelled。題標dropped。〔agent・執行中的本體第10、11、32條〕
