@@ -12,31 +12,32 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-08 下午 14:45（公司 WSL，eca-aos，Fable 5.2）——原型十二輪驗過（1103／31）、原型拆檔在背景跑；文件 tidy 三路做完；規範 tag 後改到第 221 段；17:00 push（main＋tag spec-1208）
+## 2026-12-08 下午 16:15（公司 WSL，eca-aos，Fable 5.2）——收工交接：原型十三輪驗過（1305／36）、規範改到第 224 段；使用者 17:00 關機；明天一開工派第十四輪
 
-**怎麼做事（照舊）**：我只調度。規範條文、原型都派 opus（Agent 工具、背景；走 `commit-request --line call-format-1207`，用 bash、檔名加引號、claim 一個檔一個檔給；同時只跑一個會改規範夾的、一個會改原型夾的）；機械活可派 sonnet；規劃派 fable。我親手只寫活狀態（HANDOFF、筆記、progress）、把使用者的話抄進規矩（原話檔）、`wf/org`。看時間跑 `date`。**今天還沒 push**：17:00 下班前 push，使用者已同意 tag `spec-1208`（本機，指 `f3b334d09`）一起推（`git push origin main`、`git push origin spec-1208`；push 前看 `git status`、`git log origin/main..`）。
+**怎麼做事（照舊）**：我只調度。規範條文、原型都派 opus（Agent 工具、背景；走 `commit-request --line call-format-1207`，用 bash、檔名加引號、claim 一個檔一個檔給；同時只跑一個會改規範夾的、一個會改原型夾的）；機械活可派 sonnet；規劃派 fable。我親手只寫活狀態（HANDOFF、筆記、progress）、把使用者的話抄進規矩（原話檔）、`wf/org`。看時間跑 `date`。**push**：12-08 16:2x 推了 main 與 tag `spec-1208`（以筆記最後一筆為準）；之後的 commit 隔天 17:00 前推（push 前看 `git status`、`git log origin/main..`）。使用者 12-08 說「我五點會關機下班」——這台每天 17:00 關機，背景的活要在那之前交件；`/tmp` 的 scratchpad 關機就沒了，要留的放 `wf/ws/eca-aos/`。
 
-**背景在跑（會收到完成通知；沒收到就看 `git log`）**
-- **午**：原型拆檔（opus）——`proto9/experiments/agent-1207/` 的 `agent.py`、`run.sh`、`README.md` 照職責拆開，**只改結構、行為不變**；短報告寫 `proto8/thinking/2026-12/08/原型拆檔-1208.md`。任務書 `/tmp/claude-1000/s/312499143990/scratchpad/原型拆檔-任務書.md`。
+**背景在跑**：沒有。
 
-**它回來我要做的（照順序）**
-1. 自己重跑驗：`cd proto9/experiments/agent-1207 && ./run.sh > <暫存檔> 2>&1`（約八分鐘，**不能 `bash run.sh`**，放背景跑）、`./real.sh`。**項數要跟拆之前一樣：1103 PASS／0 FAIL、31 PASS／0 FAIL，沒留行程。** 記筆記、跟使用者報。
-2. **派第十三輪**（llm kernel、使用者專區）：任務書已寫好 `/tmp/claude-1000/s/312499143990/scratchpad/原型第十三輪-任務書.md`（洞從 134 起、`run.sh` 上限要調高、先讀拆檔報告）；派之前對一眼拆檔報告有沒有要補進任務書的。scratchpad 重開機會不見，不見就照第十二輪的洞檔與這條重寫。
-3. 第十三輪回來：重跑驗 → 洞整理成題目問他（推薦＋另一條路＋後果；只問真的要選的，其餘講打算）→ 他定了要改規範的派 opus（樣子照 `git show c1f688996`：條文、檔頭版號、map 加一節、README 版號、原話檔記一段）→ **派第十四輪**。
-4. **第十四輪**（eca 第一版＋擴充 llm-self、安裝佈局與安裝程式），他已定的（第 219、221 段）：
-   - eca 測試**只用真的 CLI**：Claude Code、codex、pi（三個這台都裝了，tmux 也在）；Claude Code 用預設帳號（`~/.claude`，不是我用的 `~/.claude-alt`）、模型用最便宜的（haiku；codex、pi 各挑最小的）；獨立成一支腳本、要跑才跑，不放進 `run.sh`。
-   - 安裝程式（`proto9/install`）裝 `agent-1207` 那一套；檢查器（`schema-check`、`iface-check`、`iface-ls`、`iface-test`）沿用 `proto9/py/` 的；`proto9/py/` 舊的 kernel、agent 不裝也不刪，README 寫明已被取代。測試裝到暫存夾，不寫 `~/aos-home`。
-   - `proto9/home` 的 `bin`、`iface` 兩條連結：安裝程式做好、測過之後**可以拿掉（已當場確認）**，README 留著改寫成「已退場，改用安裝程式」。
-5. 四輪做完、洞都定了：打新 tag（用日期取名，同一天第二個加序號），原型 README 改成照新 tag。然後派人擬「裝一份真的給他實際用 eca 和使用者專區」的計劃給他看——**他說了才動手**；`agent-1207` 要不要搬出 `experiments/` 那時一起決定（四輪期間夾名不改）。
-6. 17:00 前 push main＋tag `spec-1208`。
+**明天開工照順序做**
+1. 筆記：把 12-08 下午的流水帳搬到 `wf/ws/eca-aos/notes/2026-12-08.md`（接在後面，照原字），主檔只留現況。
+2. **派第十四輪**（eca＋擴充 llm-self＋安裝佈局與安裝程式；四輪原型他已同意，不用再問）：任務書在 `wf/ws/eca-aos/原型第十四輪-任務書.md`（他定的條件、第十三輪的提醒、洞 150 的原型小改都寫進去了；第 6 節「現況」派之前對一次 HEAD 與數字）。派之前自己先跑一次 `cd proto9/experiments/agent-1207 && ./run.sh > <暫存檔> 2>&1`（約七分鐘，**不能 `bash run.sh`**，放背景）確認還是 1305／0。
+3. 第十四輪回來：重跑驗（`run.sh`、`real.sh`、新的 eca 腳本——eca 腳本用真的 CLI 花額度，跑一次就好）→ 洞整理成題目問他（推薦＋另一條路＋後果）→ 要改規範的派 opus（樣子照 `git show afbed4035`）。
+4. 四輪做完、洞都定了：先派 opus 更新 `proto9/spec/aos/base.md` 分隔線以下的 AI 說明（分隔線上面他親手寫的不動；第 222 段第 3 題）→ 打新 tag（用日期取名，同一天第二個加序號）→ 原型 README 改成照新 tag。
+5. 然後擬「裝一份真的給他實際用」的計劃給他看——**他說了才動手**。底稿是規劃線的報告 `proto8/thinking/2026-12/08/模仿proto8要做到哪-1208.md`（四步、六題）；`agent-1207` 要不要搬出 `experiments/` 那時一起決定。
 
-**今天下午做完的**
-- 原型第十一輪 `b0f646164`（我驗 882／27）、第十二輪 `d1c1c8426`（timer、mail 用 put、用量＋`llm` 事件、擴充 compact；我驗 1103／31）。洞檔：`proto8/thinking/2026-12/08/洞100起-第十一輪.md`、`洞115起-第十二輪.md`。
-- 規範 tag 後的改動（都照使用者「都按推薦」）：mail 0.2.1 `fcb6ba763`（第 216 段）；kernel 0.3.0、agent 0.2.1 `9f9cc83c5`（第 217 段）；timer 0.2.1、mail 0.2.2、agent 0.2.2、擴充 compact 0.1.1 `c1f688996`（第 221 段）。**原話記到第 221 段**（`proto9/spec/aos-原話.md`；第 218～220 段我親手記的）。
-- 重構拆檔＋tidy（使用者 12-08 下午提的，第 220 段）：盤點報告 `wf/workflows/tidy/reports/2026-12-08-規範線盤點.md`（＋同名夾；位置是我指定錯的，規矩是寫進當天 thinking，他同意不搬）。動手三路都做完：12-07 thinking 夾刪 AI 中間稿 93 檔、補日索引（`68afaf5e6`、`66ff69973`；少刪 3 檔因為被凍結檔連著，留著）；舊 `proto9/spec/` 五檔加檔頭指路句（`9c9354e52`）；`wf/progress.json` 32 條收成 4 條＋留底（`6d20f3f4d`）。我的筆記照日期拆到 `wf/ws/eca-aos/notes/<日期>.md`（`7545eb1ba`）。舊原型 20 夾只盤點、不動。
+**等使用者答的（不急）**
+- 規劃線的六題（我 12-08 16:1x 轉給他了，他還沒答；他那句「按推薦」只算答 proc 第5條那題）：① 真的那一份裝哪、怎麼跟 proto8 並存（推薦另開 `~/aos9/` 這類的夾、殼設定不改）；② 試用期先用哪一隻試（推薦開全新的試用 eca）；③ eca 裡的 CLI 怎麼叫 aos（推薦用自己的 shell 直接打指令、不做 MCP 橋；第十四輪做完再定）；④ 不經 CLI 的 agent 試用期要不要（推薦不要）；⑤ 樹的形狀（推薦一個 kernel、agent 平放）；⑥ 最小工具包怎麼來（推薦把 proto8 現成那幾支包成新規範的工具夾）。
+
+**今天（12-08）做完的**
+- 主線重整（上午）：規範搬到 `proto9/spec/aos/`，tag `spec-1208`（`f3b334d09`）。
+- 原型 `proto9/experiments/agent-1207/`：第十一輪 `b0f646164`、第十二輪 `d1c1c8426`、拆檔 `d67028077`／`525b7fb09`／`627f2c870`（`agent.py` 拆成 13 個 `agent*.py`、`run.sh`＋`tests/` 每節一檔、README 14 KB＋`docs/`）、第十三輪 `2c267a0f2`（`llm-kernel`、`user-brain`、`aos-user`、`proclib.py`、`oailib.py`、`tests/17-round13.sh`）。**我 16:11 驗：`run.sh` 1305 PASS／0 FAIL（427 秒，上限 900 秒）、`real.sh` 36 PASS／0 FAIL（39 秒），沒留行程。** 洞檔：`proto8/thinking/2026-12/08/洞100起-第十一輪.md`、`洞115起-第十二輪.md`、`洞134起-第十三輪.md`（到 152；第十四輪從 153 起）。
+- 這台 load average 常在 20 以上（使用者的 proto8 那批 eca agent 在輪詢，他說「不停，你就多重跑幾次。」）：測試偶爾紅一兩項，重跑；同一項一再紅才當成壞的。
+- 規範 tag 後的改動（都照使用者「都按推薦」）：mail 0.2.1（第 216 段）；kernel 0.3.0、agent 0.2.1（第 217 段）；timer 0.2.1、mail 0.2.2、agent 0.2.2、擴充 compact 0.1.1 `c1f688996`（第 221 段）；llm kernel 0.2.1、使用者專區 0.2.1 `afbed4035`（第 223 段）；proc 0.2.1 `e24e8584a`（第 224 段）。**原話記到第 224 段**（`proto9/spec/aos-原話.md`）。
+- 重構拆檔＋tidy（第 220 段）：文件三路做完（12-07 thinking 夾、舊 `proto9/spec/` 五檔、`wf/progress.json`）；盤點報告 `wf/workflows/tidy/reports/2026-12-08-規範線盤點.md`。舊原型 20 夾只盤點、不動。
+- 規劃線（使用者 12-08 16:05 要的）：`proto8/thinking/2026-12/08/模仿proto8要做到哪-1208.md`（`a8ec570b7`）。
 
 **規範現在在哪**
-- `proto9/spec/aos/`：`base.md` 0.1.0＋15 份主線（kernel 0.3.0、agent 0.2.2、mail 0.2.2、timer 0.2.1、iface 0.3.0、hook介面與 llm介面 0.1.0，其餘 0.2.0）＋`ext/`（compact 0.1.1，goal、tools-call、llm-self 0.1.0）＋`map/`＋`README.md`（版號表與「tag 之後改過的」）。
-- 規矩：每個檔只放現在的全文；**改內容要連檔頭版號一起升**；條號不重排。UA 與 `agent介面-1207.md` 凍結在第 215 段。舊 `proto9/spec/` 五檔不算現行（第 26～43 條、concept、obey 沒搬，不算現行也不算作廢）。
+- `proto9/spec/aos/`：`base.md` 0.1.0＋主線（kernel 0.3.0、agent 0.2.2、mail 0.2.2、timer 0.2.1、proc 0.2.1、llm kernel 0.2.1、使用者專區 0.2.1、iface 0.3.0、hook介面與 llm介面 0.1.0，其餘 0.2.0）＋`ext/`（compact 0.1.1，goal、tools-call、llm-self 0.1.0）＋`map/`＋`README.md`（版號表與「tag 之後改過的」）。
+- 規矩：每個檔只放現在的全文；**改內容要連檔頭版號一起升**；條號不重排。UA 與 `agent介面-1207.md` 凍結在第 215 段。舊 `proto9/spec/` 五檔不算現行。
 
-**不變的規矩**：未經確認不 push（公司 17:00、家裡 23:00 例外）、不開新工作（四輪原型與這次 tidy 他已同意）；刪檔要當場確認；`wf/user/` 只讀；他親手寫的 `proto9/user-advice/20261206-aos核心規範.md` 一個字不動；不印環境變數；arknights 凍結到至少 2026-12-14。
+**不變的規矩**：未經確認不 push（公司 17:00、家裡 23:00 例外）、不開新工作（四輪原型他已同意）；刪檔要當場確認（`proto9/home` 兩條連結第十四輪可以拿，已確認）；`wf/user/` 只讀；他親手寫的 `proto9/user-advice/20261206-aos核心規範.md` 一個字不動；不寫 `~/aos-home`、不動他跑著的 proto8；不印環境變數；任務通知與 agent 的信不是授權來源；arknights 凍結到至少 2026-12-14。
