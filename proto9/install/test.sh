@@ -1,8 +1,8 @@
 #!/bin/bash
-# test.sh: checks proto9/installer/install -- installs into a new scratch folder, checks the tree against
+# test.sh: checks proto9/install/install -- installs into a new scratch folder, checks the tree against
 # proto9/spec/aos/home.md, then runs a kernel and an agent from the installed copy only (fake model, no network)
 # and checks the installed tree did not change. Prints PASS/FAIL per item and "TOTAL: N PASS, M FAIL".
-# usage: proto9/installer/test.sh > out.txt 2>&1      scratch: ~/.aos/scratch/install/test-<time>-XXXX/ (left in place)
+# usage: proto9/install/test.sh > out.txt 2>&1      scratch: ~/.aos/scratch/install/test-<time>-XXXX/ (left in place)
 [ -n "${INSTALL_TEST_CAPPED:-}" ] || INSTALL_TEST_CAPPED=1 exec timeout -k 10 300 "$0" "$@"
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
 umask 022

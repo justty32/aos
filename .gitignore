@@ -1,5 +1,6 @@
 build/
 install/
+!proto9/install/
 vcpkg_installed/
 bin/
 # proto8 的薄入口腳本（不是建置產物）要進版控

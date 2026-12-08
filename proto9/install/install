@@ -108,7 +108,7 @@ done
 [ -e "$D/lib/checkers/aos-directive" ] && { ln -s ../lib/checkers/aos-directive "$D/bin/aos-directive" || die "link aos-directive failed"; }
 
 # doc/: how to use it, and the prototype's README as it was.
-cp "$REPO/proto9/installer/README.md" "$D/doc/README.md" && cp "$P/README.md" "$D/doc/agent-1207.md" \
+cp "$REPO/proto9/install/README.md" "$D/doc/README.md" && cp "$P/README.md" "$D/doc/agent-1207.md" \
   && cp "$REPO/proto9/spec/aos/home.md" "$D/doc/home.md" || die "copy doc failed"
 
 # compile the modules now: python would otherwise write lib/*/__pycache__ on the first run (home.md rule 12).

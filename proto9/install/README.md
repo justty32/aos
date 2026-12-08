@@ -1,15 +1,15 @@
 aos 的安裝程式：把原型 `proto9/experiments/agent-1207` 那一套加上 `proto9/py` 的檢查器，照安裝佈局（`proto9/spec/aos/home.md` 0.2.0）複製成一棵 `$AOS_HOME`。
 
-# proto9/installer：安裝程式
+# proto9/install：安裝程式
 
 ← [proto9](../README.md)｜佈局：[spec/aos/home.md](../spec/aos/home.md)｜原型：[experiments/agent-1207](../experiments/agent-1207/README.md)｜洞：[洞160起-第十四輪-安裝](../../proto8/thinking/2026-12/08/洞160起-第十四輪-安裝.md)
 
-12-08 第十四輪之二做的最小一版。夾名本來要叫 `proto9/install/`，但 repo 的 `.gitignore` 第 2 行 `install/` 會擋掉任何叫 install 的夾，所以叫 `installer/`。`test.sh` 52 項 PASS、0 FAIL（約 15 秒，不連網）。
+12-08 第十四輪之二做的最小一版。12-08 一開始因為 `.gitignore` 的 `install/` 擋著，叫過 `proto9/installer/`；同一天使用者說「把repo的.gitignore改掉」，`.gitignore` 加了例外 `!proto9/install/`，改回 `proto9/install/`。`test.sh` 52 項 PASS、0 FAIL（約 15 秒，不連網）。
 
 ## 怎麼裝
 
 ```sh
-proto9/installer/install ~/某個新夾      # 目的夾要不存在或是空的；不是空的就退 2、什麼都不動（舊的自己刪掉再裝）
+proto9/install/install ~/某個新夾      # 目的夾要不存在或是空的；不是空的就退 2、什麼都不動（舊的自己刪掉再裝）
 export AOS_HOME=~/某個新夾              # 絕對路徑、不能有空白（home.md 第1條）
 export PATH=$AOS_HOME/bin:$PATH
 ```
@@ -54,7 +54,7 @@ aoscall $K kernel kill alice; kill %1                  # 停
 
 ## 驗收
 
-`proto9/installer/test.sh > out.txt 2>&1`：裝到 `~/.aos/scratch/install/test-<時間>-XXXX/home`（不刪）→ 照 home.md 對各夾、`bin/` 只有指令、連結不出樹、沒有金鑰、樹裡沒有 repo 的路徑 → `AOS_HOME` 指過去、只用裝出來的那一份起 kernel、alice、llm kernel、user-brain，假模型問兩題 → 停掉 → 比對整棵樹跑前跑後（路徑、型別、權限、大小、修改時間、連結）一樣（第12條）→ 確認沒留行程。最後一行 `TOTAL: N PASS, M FAIL`。不連網、不花額度；等待一律輪詢。
+`proto9/install/test.sh > out.txt 2>&1`：裝到 `~/.aos/scratch/install/test-<時間>-XXXX/home`（不刪）→ 照 home.md 對各夾、`bin/` 只有指令、連結不出樹、沒有金鑰、樹裡沒有 repo 的路徑 → `AOS_HOME` 指過去、只用裝出來的那一份起 kernel、alice、llm kernel、user-brain，假模型問兩題 → 停掉 → 比對整棵樹跑前跑後（路徑、型別、權限、大小、修改時間、連結）一樣（第12條）→ 確認沒留行程。最後一行 `TOTAL: N PASS, M FAIL`。不連網、不花額度；等待一律輪詢。
 
 ## 還沒做的
 
