@@ -6,13 +6,13 @@
 
 ## 現在的樣子
 
-**結論（12-08，第十三輪做完）：base、kernel、proc、hook（agent 與 llm kernel 兩邊）、llm、agent-src、tooldef、agent、timer、mail、擴充 goal、tools-call、compact，加上這輪的 llm kernel 與使用者專區都做了；`./run.sh` 1305 項 PASS、0 FAIL（約 400（385～417） 秒，不連網），`./real.sh` 用 `chatgpt-gpt-6-sol` 36 項 PASS、0 FAIL（約 50 秒）。** 這輪做了什麼、哪幾條沒測到，寫在 [各輪紀錄](docs/各輪紀錄.md) 的「第十三輪」；碰到的洞在 [洞134起-第十三輪](../../../proto8/thinking/2026-12/08/洞134起-第十三輪.md)。12-08 第十二輪之後拆過檔（報告在 [原型拆檔-1208](../../../proto8/thinking/2026-12/08/原型拆檔-1208.md)）。
+**結論（12-08，第十三輪做完）：base、kernel、proc、hook（agent 與 llm kernel 兩邊）、llm、agent-src、tooldef、agent、timer、mail、擴充 goal、tools-call、compact，加上這輪的 llm kernel 與使用者專區都做了；`./run.sh` 1305 項 PASS、0 FAIL（約 400（385～417） 秒，不連網），`./real.sh` 用 `chatgpt-gpt-6-sol` 36 項 PASS、0 FAIL（約 50 秒）。** 這輪做了什麼、哪幾條沒測到，寫在 [各輪紀錄](docs/各輪紀錄.md) 的「第十三輪」；碰到的洞在 [洞134起-第十三輪](../../../proto8/thinking/2026-12/08/洞134起-第十三輪.md)。**第十四輪之一（12-08 16:20）**：做了擴充 llm-self 0.1.0（agent 叫 llm 時給 `AOS_AGENT_SELF`）與使用者專區 0.2.1 第 3 條新補的那句（answer 時 U 正在停算叫不動），測試是第 18 節，`./run.sh` 結果見各輪紀錄「第十四輪之一」；第十四輪其餘的（eca、安裝程式、proto9/home 退場）還沒做。12-08 第十二輪之後拆過檔（報告在 [原型拆檔-1208](../../../proto8/thinking/2026-12/08/原型拆檔-1208.md)）。
 
 照的規範：tag `spec-1208` 的各檔，加上 tag 之後改過的——kernel 0.3.0、agent・執行中的本體 0.2.2、mail 0.2.2、timer 0.2.1、擴充 compact 0.1.1。第 221 段補的 11 句（timer、mail、agent、compact）第十三輪逐條對過：都是原型本來的做法；只有 agent 第 58 條「起來到合成的 new_mail 發完之前，mail 的子指令等著」原型原本最多等 10 秒，這輪改成照條文一直等。
 
 ## 怎麼跑
 
-- **`./run.sh > out.txt 2>&1`**：一鍵驗收（假模型 `fake-llm`，不連網）。一定要在這個夾裡用 `./run.sh` 跑（它會 `exec timeout … "$0"` 給自己整支 900 秒上限；第十二輪以前是 600 秒，第十三輪加了第 17 節之後調高）；每個指令 20 秒上限；暫存在 `~/.aos/scratch/agent-1207/run-<時間>-XXXX/`（不刪）；開頭 unset 所有 `AOS_*`；結尾殺掉 kernel、確認沒留下行程、所有 log 沒有 `BUG`／`Traceback`，最後一行 `TOTAL: N PASS, M FAIL`。`run.sh` 本身只剩開頭的準備與結尾的 `TOTAL`：共用函式在 `tests/lib.sh`、測試用的 hook／工具／伺服器與 kernel 在 `tests/fixtures.sh`、每一節一個 `tests/<節號>-<名>.sh`，照原本的順序 source（1～12、14、15、16、17，最後 13）。節與節共用前面起的 kernel、agent 與變數，**不能只跑某一節**。跑的時候不要改 `run.sh` 與 `tests/` 底下的檔。
+- **`./run.sh > out.txt 2>&1`**：一鍵驗收（假模型 `fake-llm`，不連網）。一定要在這個夾裡用 `./run.sh` 跑（它會 `exec timeout … "$0"` 給自己整支 900 秒上限；第十二輪以前是 600 秒，第十三輪加了第 17 節之後調高）；每個指令 20 秒上限；暫存在 `~/.aos/scratch/agent-1207/run-<時間>-XXXX/`（不刪）；開頭 unset 所有 `AOS_*`；結尾殺掉 kernel、確認沒留下行程、所有 log 沒有 `BUG`／`Traceback`，最後一行 `TOTAL: N PASS, M FAIL`。`run.sh` 本身只剩開頭的準備與結尾的 `TOTAL`：共用函式在 `tests/lib.sh`、測試用的 hook／工具／伺服器與 kernel 在 `tests/fixtures.sh`、每一節一個 `tests/<節號>-<名>.sh`，照原本的順序 source（1～12、14、15、16、17、18，最後 13）。節與節共用前面起的 kernel、agent 與變數，**不能只跑某一節**。跑的時候不要改 `run.sh` 與 `tests/` 底下的檔。
 - **`./real.sh > real-out.txt 2>&1`**：接本機 LiteLLM proxy（`localhost:4000`）的真模型跑幾題（可帶一個參數換模型，例如 `./real.sh chatgpt-gpt-6-luna`；只准 gpt／chatgpt 系）；proxy 沒開就印 `SKIP`、退 0。整支 300 秒上限。第十三輪加了第 6 節：起一隻 llm kernel，它自己問 proxy（登記成 `"openai"` 的模型 `sol`），再讓一隻 agent 的 llm 指到它問一題。
 - 期待值的寫法（`t` 的第二個參數）：`0`＝成功（返回 0、第一行不是 `error: `）、`E`＝失敗（返回非 0 且不是 3、第一行 `error: `〔我們的習慣〕）、`E<n>`＝返回 n 的失敗、`T`＝收下了還沒做完（返回 3）、純數字＝只看返回碼。
 - 拆檔前 README 寫的細節（各節起了哪些測試伺服器、real.sh 每一步問什麼）照原字在 [docs/拆檔前的檔案表與跑法.md](docs/拆檔前的檔案表與跑法.md)，現在仍然對。
@@ -88,7 +88,7 @@
 | `run.sh`、`out.txt` | 一鍵驗收與上一次的結果；`run.sh` 依序 source 下面的檔 |
 | `tests/lib.sh` | 共用函式：`ok`、`no`、`x`、`t`、`xt`、`c`、`waitfor` 與幾個小查詢 |
 | `tests/fixtures.sh` | 第 1 節之前的準備：測試用的 hook、工具、`.in/.out` 與 `.sock` 小伺服器、kernel `$K`、`newagent` |
-| `tests/01-call-format.sh` … `tests/17-round13.sh`、`tests/13-end.sh` | 每一節一個檔（見下一節的表）；第 17 節是第十三輪（llm kernel、使用者專區） |
+| `tests/01-call-format.sh` … `tests/18-round14.sh`、`tests/13-end.sh` | 每一節一個檔（見下一節的表）；第 17 節是第十三輪（llm kernel、使用者專區），第 18 節是第十四輪之一（擴充 llm-self、使用者專區第 3 條新補的那句） |
 | `real.sh`、`real-out.txt` | 真模型跑幾題與上一次的結果（proxy 沒開就 SKIP） |
 
 舊紀錄（照原字從 README 搬來）：
@@ -118,9 +118,10 @@
 | [mail](../../spec/aos/mail.md) 0.2.2（agent 第 56～60 條） | `agentmail.py`、`mail-exec`、`builtin/mail_notify` | 16.4 | 第 10 條沒東西做；put 碰到「正在起、`.sock` 還沒開」那一瞬間 |
 | [ext/goal](../../spec/aos/ext/goal.md) 0.1.0 | `agentgoal.py`、`builtin/goal_done`、`builtin/goal_remind` | 12 | |
 | [ext/tools-call](../../spec/aos/ext/tools-call.md) 0.1.0 | `agenttools.py` 的 `tools_call` | 15.6；real.sh 4d | |
+| [ext/llm-self](../../spec/aos/ext/llm-self.md) 0.1.0（第十四輪） | `agenttools.py` 的 `llm_env`（`agentround.py`、`agentcompact.py` 叫 llm 時用）；第 2 條靠 `aoscall` 原本就有的補 `--from` | 18.1～18.2、9.6 | 第 1 條第二句（llm 走 `.sock`、`.in/.out` 拿不到 env）管不到、沒測；compact 叫 llm 也給，沒另測 |
 | [ext/compact](../../spec/aos/ext/compact.md) 0.1.1 | `agentcompact.py`、`builtin/compact_auto` | 16.2；real.sh 4e | 第 6 條的「沒設 llm」（llm 沒辦法取消設定）；第 10 條是提醒 |
 | [llm-kernel](../../spec/aos/llm-kernel.md) 0.2.0 | `llm-kernel`、`proclib.py`、`oailib.py` | 17.1～17.15；real.sh 6 | 第 6 條「從 L 的 env 讀金鑰」做了沒測（要另起一個帶金鑰 env 的 kernel，第 10 條又說別這樣做）；第 10 條是提醒；第 4 條「整個斷線」只認 `.sock` 進來的（L 不開 `.in/.out`） |
-| [user](../../spec/aos/user.md) 0.2.0 | `user-brain`、`aos-user`、`proclib.py` | 17.20～17.34 | 開頭「B 的位置由 env 的 AOS_USER 指出、設在殼設定裡」與第 5 條的 `$AOS_HOME/bin/aos-user` 要安裝佈局（第十四輪）：只做了夾裡的 `./aos-user`、用 `AOS_USER` 測；第 5 條「網頁、有畫面的 agent（eca）」不做；第 7 條是提醒；第 6 條的 ctl stop 回完手上的呼叫只測了 watch 那條 |
+| [user](../../spec/aos/user.md) 0.2.1（第 3 條新補的那句第十四輪做） | `user-brain`、`aos-user`、`proclib.py` | 17.20～17.34、18.3～18.4 | 開頭「B 的位置由 env 的 AOS_USER 指出、設在殼設定裡」與第 5 條的 `$AOS_HOME/bin/aos-user` 要安裝佈局（第十四輪）：只做了夾裡的 `./aos-user`、用 `AOS_USER` 測；第 5 條「網頁、有畫面的 agent（eca）」不做；第 7 條是提醒；第 6 條的 ctl stop 回完手上的呼叫只測了 watch 那條 |
 
 每一條怎麼做、哪一項測的，第十一輪、第十二輪的逐條寫在 [各輪紀錄](docs/各輪紀錄.md) 的「第十一輪」「第十二輪」兩節；規範沒寫、原型自己取的，`tests/` 裡註「規範沒寫，原型取的（洞 N）」。
 

@@ -55,6 +55,15 @@ class ToolsMixin:
             env[kernlib.KERNEL_ENV] = self.proc     # our own: a tool that starts a subagent hangs it under this agent
         return env
 
+    def llm_env(self):
+        """extension llm-self 0.1.0 rule 1: the llm gets AOS_AGENT_SELF too (the same as the tools, agent rule 17; not
+        AOS_KERNEL); so a say/ask/chat it sends through aoscall without --from gets --from this agent (rule 2, agent rule
+        36). Only when the llm is self-executed: over .sock or .in/.out env does not cross (base call rule 7)."""
+        env = dict(os.environ)
+        if self.proc:
+            env[SELF_ENV] = self.proc
+        return env
+
     def run_tool(self, r, c):
         """A tool call of the model: find, check the inputSchema (agent rule 17), before_tool (rule 22: -b may block or
         change the args), run, the event tool (rule 24). The history keeps the model's own args."""

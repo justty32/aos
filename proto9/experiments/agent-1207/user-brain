@@ -299,6 +299,10 @@ class Brain(P.Proc):
         answer); 3 (U cannot be called: the answer is kept, tried again later); 1 (the round is not there any more: gone)."""
         first = next((x['id'] for x in q['items'] if x.get('id')), None)
         rc, got, reached = self.callU(q['body'], ['agent', 'ctl', 'retry'] + ([first] if first else []))
+        if reached and rc != 0:     # user rule 3 (0.2.1): ask U's status once more; stopping counts as cannot be called
+            src, st, sreached = self.callU(q['body'], ['agent', 'status'])
+            if sreached and src == 0 and (st.splitlines() or [''])[0] == 'stopping':
+                reached, got = False, f'it is stopping (ctl retry said: {L.one_line(got, 200)})'
         with self.cv:
             if q['state'] != 'answered':
                 return 0, ''

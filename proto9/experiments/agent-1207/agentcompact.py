@@ -70,7 +70,8 @@ class CompactMixin:
         ns = {}
         t0 = time.time()
         rc, out = L.call_capture(llm[0], llm[1:], json.dumps(req, ensure_ascii=False).encode(), timeout=LLM_TIMEOUT,
-                                 cancel=ev, procs=self.children, cwd=self.cwd, nostart=ns)
+                                 cancel=ev, procs=self.children, cwd=self.cwd, nostart=ns,
+                                 env=self.llm_env())
         sec = round(time.time() - t0, 3)
         if self.stopping:      # compact rule 6: a ctl stop half way: given up, the history stays
             return 1, 'agent stopped'

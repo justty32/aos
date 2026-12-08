@@ -40,6 +40,7 @@ PASS=0; FAIL=0
 . "$ME/tests/15-round11.sh"
 . "$ME/tests/16-round12.sh"
 . "$ME/tests/17-round13.sh"
+. "$ME/tests/18-round14.sh"
 . "$ME/tests/13-end.sh"
 
 echo

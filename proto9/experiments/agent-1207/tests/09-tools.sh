@@ -55,7 +55,7 @@ c "9.6 ... and the kernel's AOS_PROC_SELF does not reach the tool (the agent dro
 c "9.6 ... nor AOS_HOOK_EVENT (that is for hooks)" bash -c "printf '%s\n' \"\$0\" | grep -q ' hook=none\$'" "$OUT"
 xt "9.6 ... usable as a root" 0 '^(idle|busy)$' "$C" "$AB9" agent status
 c "9.6 hooks do not get it, they get AOS_HOOK_EVENT = the event (blockable on before_tool, notify on tool)" waitfor '[ "$(sort "$W/hookenv" | tr "\n" "|")" = "self=none event=before_tool|self=none event=tool|" ]'
-xt "9.6 the llm does not get it" 0 '^self=none$' "$C" "$P9" agent ask show self
+xt "9.6 the llm gets it too (擴充llm-self 第1條; before round 14 it did not)" 0 "^self=$AB9\$" "$C" "$P9" agent ask show self
 "$C" "$P9" agent hook tool rm env-hook; "$C" "$P9" agent hook before_tool rm env-hook
 SX=$W/src-x; mkdir -p "$SX/agent/tools"; ln -s "$ME/agent-src" "$SX/.exec"; echo "$ME/fake-llm" > "$SX/agent/llm"; ln -s "$W/t/selfenv" "$SX/agent/tools/selfenv"
 x env AOS_AGENT_SELF=/some/other/agent AOS_HOOK_EVENT=some_event AOS_PROC_SELF=/some/proc "$C" "$SX" agent ask 'use selfenv {}'
