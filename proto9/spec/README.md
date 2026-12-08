@@ -8,6 +8,8 @@ obey（被 kernel 管的那隻願意配合到什麼程度）的條文收在 [obe
 
 agent 的工具（tool 介面、`tools/` 裡每支工具旁邊一份 MCP 形狀的 `NAME.json`、參數是 JSON 物件用 JSON Schema 驗）的條文收在 [tool.md](tool.md)（12-06 晚，使用者「都先按照推薦……對了，.aosm不要濫用，以及可以去做結構化參數了，善用json和json schema」）。
 
+aos 各領域規範（kernel、proc、agent…）現在的全文在 [aos/](aos/README.md)（12-08 起，一個系列一個檔）；那個夾的寫法跟本檔的規矩不同（不逐條附來源、不標定或【擬】），以那個夾自己的 README 為準。
+
 規矩：
 
 - 一條一句（粗體），下面附「來源（使用者某日，逐字）」與「現在照這條做的程式」。
