@@ -1,0 +1,120 @@
+#!/bin/bash
+# install: copies the agent-1207 prototype (proto9/experiments/agent-1207) and the checkers of proto9/py into a new
+# $AOS_HOME laid out as proto9/spec/aos/home.md says: bin/ lib/ src/ tool/ iface/ doc/. Everything is copied (no link back
+# into the repo); links made here are relative and stay inside the tree, so the tree can be moved or the repo removed.
+# usage: install <dest>      dest: an absolute or relative path that does not exist yet or is an empty folder;
+#                            anything else is refused (exit 2) -- remove the old tree yourself first (home.md rule 12).
+# exit: 0 installed, 1 a step failed (the half-made tree is left for you to look at), 2 bad use.
+set -u
+umask 022
+REPO=$(cd "$(dirname "$(realpath "$0")")/../.." && pwd) || exit 1
+P=$REPO/proto9/experiments/agent-1207        # the prototype: read only, never changed
+PY=$REPO/proto9/py                           # the checkers
+IF=$REPO/proto9/iface
+LIBNAME=agent-1207                           # lib/agent-1207/ keeps the prototype's own relative layout
+
+die() { echo "error: install: $*"; exit "${2:-1}"; }
+[ $# -eq 1 ] || die "usage: install <dest>  (a new or empty folder; it becomes AOS_HOME)" 2
+case "$1" in -h|--help) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
+D=$1
+if [ -e "$D" ] || [ -L "$D" ]; then
+  [ -d "$D" ] && [ ! -L "$D" ] || die "$D exists and is not a folder; refusing" 2
+  [ -z "$(ls -A "$D")" ] || die "$D is not empty; refusing (remove the old tree yourself, then install again)" 2
+fi
+mkdir -p "$D" || die "cannot make $D"
+D=$(cd "$D" && pwd) || die "cannot enter $D"
+case "$D" in *[[:space:]]*) die "$D has white space in it; AOS_HOME cannot (home.md rule 1)" 2;; esac
+[ -d "$P" ] || die "the prototype is not at $P"
+
+L=$D/lib/$LIBNAME
+mkdir -p "$D/bin" "$D/lib" "$D/src" "$D/tool" "$D/iface" "$D/doc" "$L" "$D/lib/checkers" || die "mkdir failed"
+
+# lib/agent-1207: the programs and the Python modules, plus builtin/ and llm/ (found by their place next to the programs).
+# Left out: defs/ (goes to src/), tools/ (goes to tool/demo/), the tests, the docs, the last outputs, __pycache__.
+for f in "$P"/*; do
+  b=$(basename "$f")
+  case "$b" in
+    defs|tools|tests|docs|__pycache__|run.sh|real.sh|out.txt|real-out.txt|README.md) continue;;
+  esac
+  cp -a "$f" "$L/" || die "copy $b failed"
+done
+
+# lib/checkers: the checkers of proto9/py with the module they import; aos-directive (proto8's, used by schema-check
+# for $ref and $env) is copied too when it is there.
+for f in schema-check iface-check iface-ls iface-test iface_lib.py tool_lib.py; do
+  cp -a "$PY/$f" "$D/lib/checkers/" || die "copy $f failed"
+done
+AD=$REPO/proto8/bin/aos-directive
+if [ -x "$AD" ]; then cp -a "$AD" "$D/lib/checkers/" || die "copy aos-directive failed"
+else echo "install: note: no aos-directive at $AD; schema-check will look on PATH for it" >&2; fi
+
+# tool/demo: the prototype's example tools (one pack); file tools stay files, folder tools stay folders.
+mkdir -p "$D/tool/demo" && cp -a "$P/tools/." "$D/tool/demo/" || die "copy tools failed"
+
+# iface/: proto9/iface as it is.
+cp -a "$IF/." "$D/iface/" || die "copy iface failed"
+
+# src/<name>: each source folder of defs/. Links into the prototype are made again as relative links to the same
+# file in this tree (tools/ -> tool/demo/, the rest -> lib/agent-1207/); a relative llm path in agent/llm likewise.
+map() {   # map <absolute path inside the prototype> -> the same thing in $D
+  case "$1" in
+    "$P"/tools/*) echo "$D/tool/demo/${1#"$P"/tools/}";;
+    "$P"/defs/*) echo "$D/src/${1#"$P"/defs/}";;
+    "$P"/*) echo "$L/${1#"$P"/}";;
+    *) echo "$1";;
+  esac
+}
+for s in "$P"/defs/*/; do
+  n=$(basename "$s")
+  cp -a "$s" "$D/src/$n" || die "copy defs/$n failed"
+  while IFS= read -r -d '' ln; do
+    rel=${ln#"$D/src/$n"}
+    orig=$P/defs/$n$rel
+    tgt=$(realpath -m "$(dirname "$orig")/$(readlink "$orig")")
+    new=$(map "$tgt")
+    rm -f "$ln" && ln -s "$(realpath -m --relative-to="$(dirname "$ln")" "$new")" "$ln" || die "relink $ln failed"
+  done < <(find "$D/src/$n" -type l -print0)
+  lf=$D/src/$n/agent/llm
+  if [ -f "$lf" ] && [ ! -L "$lf" ]; then
+    read -r first rest < "$lf"
+    case "$first" in
+      ''|/*) ;;
+      *) tgt=$(realpath -m "$P/defs/$n/agent/$first"); new=$(map "$tgt")
+         nl=$(realpath -m --relative-to="$D/src/$n/agent" "$new")
+         printf '%s%s\n' "$nl" "${rest:+ $rest}" > "$lf" || die "rewrite $lf failed";;
+    esac
+  fi
+done
+
+# src/llm: a source folder for the llm kernel (llm-kernel.md: S/.exec -> llm-kernel, S/llm/conf.json). As shipped it
+# lists one example model, the fake model of the prototype, and no key (home.md rule 13): put your own models and key
+# files in a copy of this folder outside AOS_HOME. conf.json takes absolute paths, so the fake model's path is written
+# at install time (moving the tree breaks only this example).
+mkdir -p "$D/src/llm/llm" && ln -s ../../lib/$LIBNAME/llm-kernel "$D/src/llm/.exec" || die "make src/llm failed"
+cat > "$D/src/llm/llm/conf.json" <<EOF || die "write conf.json failed"
+{"models": [
+  {"name": "fake", "about": "the prototype's fake model (no network; an example)", "llm": ["$L/fake-llm"], "flags": []}
+ ],
+ "presets": []}
+EOF
+
+# bin/: what a person types, as relative links into lib/ (the programs find their neighbours through the real path).
+for c in kernel aoscall layout-check llm-kernel user-brain aos-user; do
+  ln -s "../lib/$LIBNAME/$c" "$D/bin/$c" || die "link bin/$c failed"
+done
+for c in schema-check iface-check iface-ls iface-test; do
+  ln -s "../lib/checkers/$c" "$D/bin/$c" || die "link bin/$c failed"
+done
+[ -e "$D/lib/checkers/aos-directive" ] && { ln -s ../lib/checkers/aos-directive "$D/bin/aos-directive" || die "link aos-directive failed"; }
+
+# doc/: how to use it, and the prototype's README as it was.
+cp "$REPO/proto9/installer/README.md" "$D/doc/README.md" && cp "$P/README.md" "$D/doc/agent-1207.md" \
+  && cp "$REPO/proto9/spec/aos/home.md" "$D/doc/home.md" || die "copy doc failed"
+
+# compile the modules now: python would otherwise write lib/*/__pycache__ on the first run (home.md rule 12).
+python3 -m compileall -q "$D/lib" >/dev/null || die "compileall failed"
+
+# no write permission left for anyone but the owner; nothing under $D is written by aos itself (home.md rule 12).
+chmod -R go-w "$D" || die "chmod failed"
+echo "installed: $D"
+echo "next: export AOS_HOME=$D  (and add \$AOS_HOME/bin to PATH)"
