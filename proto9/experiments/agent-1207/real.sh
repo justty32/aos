@@ -1,5 +1,5 @@
 #!/bin/bash
-# real.sh: one run with a real model -- kernel + one agent whose llm is llm/litellm (the local LiteLLM proxy, a gpt / chatgpt model), asked a sum it must use the add tool for; checks the answer, the tool entry in the history and the done event ("tools", AOS_HOOK_EVENT); then (v0.1.3) an ask whose llm cannot reach the proxy ends at once with exit 3 (taken; call format v0.0.9 brings the code back over .sock), and the next one answers both; (round 9) kernel kill + start keeps the history, so the model still knows the first sum; layout-check; (round 11) tools call, --from, ask -> 3 when stopped; (round 12) real usage numbers in agent tokens and one agent compact. SKIP (exit 0) when the proxy is not up. usage: ./real.sh [MODEL] > real-out.txt 2>&1
+# real.sh: one run with a real model -- kernel + one agent whose llm is llm/litellm (the local LiteLLM proxy, a gpt / chatgpt model), asked a sum it must use the add tool for; checks the answer, the tool entry in the history and the done event ("tools", AOS_HOOK_EVENT); then (v0.1.3) an ask whose llm cannot reach the proxy ends at once with exit 3 (taken; call format v0.0.9 brings the code back over .sock), and the next one answers both; (round 9) kernel kill + start keeps the history, so the model still knows the first sum; layout-check; (round 11) tools call, --from, ask -> 3 when stopped; (round 12) real usage numbers in agent tokens and one agent compact; (round 13) the llm kernel asking the proxy itself and an agent whose llm is it. SKIP (exit 0) when the proxy is not up. usage: ./real.sh [MODEL] > real-out.txt 2>&1
 cd "$(dirname "$0")" || exit 2
 [ -n "$REAL_SH_CAPPED" ] || REAL_SH_CAPPED=1 exec timeout -k 10 300 "$0" "$@"   # the whole run is capped at 300 s
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
@@ -130,6 +130,27 @@ c "4e ... the history: the summary first, then the $KEPT kept" python3 -c 'impor
 s0=$(date +%s); ANS=$("$C" "$P" agent ask -t 120 "What was the first sum I asked you, and its result? Answer from the conversation, no tools." 2>&1); RC=$?
 echo "     asked in $(( $(date +%s) - s0 )) s; answer: $(printf '%s' "$ANS" | head -c 300 | tr '\n' ' ')"
 c "4e ... the model still answers after it (exit 0; the number is printed above, not checked: a summary may drop it)" [ "$RC" = 0 ]
+
+# 6. round 13: the llm kernel (llm-kernel.md 0.2.0) asking the proxy itself (an "openai" model), and an agent whose llm is it
+LS=$W/lk; mkdir -p "$LS/llm"; ln -s "$ME/llm-kernel" "$LS/.exec"
+printf '{"limit": 2, "models": [{"name": "sol", "about": "the local proxy, %s", "openai": {"url": "%s/v1/chat/completions", "model": "%s"}, "flags": ["max_tokens", "effort"]}], "presets": [{"name": "talk", "model": "sol", "args": []}]}\n' "$MODEL" "$BASE" "$MODEL" > "$LS/llm/conf.json"
+OUT=$("$C" "$K" kernel exec "$LS" 2>&1); RC=$?; LK=$K/kernel/procs/$(printf '%s\n' "$OUT" | tail -1)
+waitfor '[ -S "$LK/.sock" ]' 200
+c "6 llm kernel: kernel exec its source folder -> 0; llm models lists sol" bash -c '[ "$0" = 0 ] && "$1" "$2" llm models | grep -q "^sol	"' "$RC" "$C" "$LK"
+s0=$(date +%s)
+OUT=$(printf '{"system": "Answer in one word.", "history": [{"role": "user", "text": "Reply with exactly the word pong."}], "tools": []}' | "$C" "$LK" llm call --model sol --from real-sh 2>&1); RC=$?
+echo "     llm call in $(( $(date +%s) - s0 )) s: $(printf '%s' "$OUT" | head -c 300)"
+c "6 llm kernel rule 3: L llm call --model sol -> 0, {\"text\"} with pong, \"usage\" from the proxy (rule 11)" python3 -c 'import json,sys; assert sys.argv[2] == "0"; d=json.loads(sys.argv[1]); assert "pong" in d["text"].lower() and d["usage"]["in"] > 0 and d["usage"]["out"] > 0, d' "$OUT" "$RC"
+c "6 llm kernel rule 12: its ledger line (from real-sh, model sol, in > 0, rc 0)" python3 -c 'import json,sys; L=[json.loads(l) for l in open(sys.argv[1])]; assert any(d["from"] == "real-sh" and d["model"] == "sol" and d["in"] > 0 and d["rc"] == 0 for d in L), L' "$LK/llm/ledger/$(date -u +%F)"
+OUT=$("$C" "$K" kernel exec "$ME/defs/alice" 2>&1); PA=$K/kernel/procs/$(printf '%s\n' "$OUT" | tail -1)
+waitfor '[ -S "$PA/.sock" ]' 200
+"$C" "$PA" agent llm set "$LK" llm call talk --from "$PA" > /dev/null 2>&1
+s0=$(date +%s); ANS=$("$C" "$PA" agent ask -t 120 "Reply with exactly the word pong, nothing else." 2>&1); RC=$?
+echo "     the agent asked through L in $(( $(date +%s) - s0 )) s; answer: $(printf '%s' "$ANS" | head -c 200 | tr '\n' ' ')"
+c "6 an agent whose llm is 'L llm call talk --from <it>' asks through L -> 0, pong" bash -c '[ "$0" = 0 ] && printf "%s" "$1" | grep -qi pong' "$RC" "$ANS"
+OUT=$("$C" "$LK" llm tokens 2>&1)
+echo "     llm tokens: $(printf '%s' "$OUT" | tr '\n\t' '| ')"
+c "6 llm kernel rule 13: llm tokens has the agent's line and a total" bash -c 'printf "%s\n" "$0" | grep -q "^sol	$1	1	[1-9]" && printf "%s\n" "$0" | tail -1 | grep -q "^total	-	2	"' "$OUT" "$PA"
 
 KP0=$KP; kill "$KP"; waitfor '! kill -0 $KP0 2>/dev/null' 200; KP=
 c "5 the kernel ended on SIGTERM" bash -c "! kill -0 $KP0 2>/dev/null"

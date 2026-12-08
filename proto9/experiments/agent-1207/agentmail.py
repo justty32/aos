@@ -134,7 +134,8 @@ class MailMixin:
         if not argv:
             raise L.UsageError(usage)
         sub, rest = argv[0], argv[1:]
-        self.up.wait(10)      # agent rule 58: what came while it was stopped is taken in (and told) at start first
+        while not self.up.wait(1) and not self.stopping:      # agent rule 58 (0.2.2): what came while it was stopped is
+            pass      # taken in (and told) at start first; mail commands wait until then, with no cap (was at most 10 s)
         if sub == 'put':      # mail rule 4: called by send; takes it in at once (a running agent)
             if rest:
                 raise L.UsageError('usage: agent mail put   (the letter, a JSON object, on stdin)')

@@ -1,0 +1,135 @@
+# proclib.py: what the two stand-alone procs of round 13 share (llm-kernel: the llm kernel L; user-brain: the user's brain B) -- a proc started by kernel exec (AOS_PROC_SELF = its root X; its stdout and stderr already joined to X/log, proc rules 11-12): X/state written by a temp file in its domain folder (base spec call rule 9: nothing but proc entries at the top level, even for a moment), X/.sock (all argv) and X/<domain>/.sock (the argv after "<domain>", call rule 4) served, the proc's own calls (ctl stop, state / status, log, proc rules 1, 2, 4, 16; anything else not its own: exit 2, rule 6), SIGTERM / SIGINT = the kernel's kill (kernel rule 3), the hang-up watch (a caller that closed the whole connection, not only its writing half), and its log lines "<time> <domain>: ..." on stderr (proc rules 11, 14).
+import os, select, signal, threading
+
+import aoslib as L
+
+PROC_ENV = 'AOS_PROC_SELF'
+
+
+def write_file(path, text, tmpdir=None):
+    tmp = os.path.join(tmpdir or os.path.dirname(path), '.' + os.path.basename(path) + '.tmp')
+    with open(tmp, 'w') as fh:
+        fh.write(text)
+    os.replace(tmp, path)
+
+
+def reply(out, rc, text):
+    """A command's result; the exit code goes back in the trailer. A failure says why in English (our habit: "error: " in
+    front, unless the text already says whose it is, as the llm kernel's "llm kernel <L>: ..."); 3 is not a failure."""
+    if text and not text.endswith('\n'):
+        text += '\n'
+    if rc and rc != 3 and text and not text.startswith(('llm kernel ', L.ERR)):
+        text = L.ERR + text
+    if text:
+        out.write(text)
+    return rc
+
+
+def hung_up(out):
+    """Has the caller closed the whole connection (not just its writing half, which is how its stdin ends)? A unix socket
+    shows POLLHUP only when both halves are shut. out: the aoslib.Out of the call (its socket is out.c)."""
+    try:
+        po = select.poll()
+        po.register(out.c.fileno(), select.POLLHUP | select.POLLERR)
+        return any(m & (select.POLLHUP | select.POLLERR) for _, m in po.poll(0))
+    except (OSError, ValueError, AttributeError):
+        return True
+
+
+class Proc:
+    """The proc part. A subclass sets DOMAIN and answers dom(argv, stdin, out) (the argv after the domain name); it may
+    override stopping_now() (called once, when ctl stop or SIGTERM comes) and wait_done(kill) (blocks until it can end)."""
+    DOMAIN = ''
+
+    def __init__(self, root):
+        self.root = os.path.abspath(root)
+        self.dir = os.path.join(self.root, self.DOMAIN)
+        os.makedirs(self.dir, exist_ok=True)
+        self.cv = threading.Condition(threading.RLock())
+        self.stopping = False
+        self.killed = False          # SIGTERM (kernel kill, kernel rule 3): at most 5 s, so the ones in flight are cut
+        self.end = threading.Event()
+        self.state_text = None
+        self.srvs = []
+
+    def log(self, msg):
+        L.logline(self.DOMAIN, msg)
+
+    def set_state(self, s):
+        if s != self.state_text:
+            self.state_text = s
+            write_file(os.path.join(self.root, 'state'), s + '\n', self.dir)
+
+    def handle(self, argv, stdin, out):
+        """X/.sock: the proc's own calls, or "<domain> ..."."""
+        usage = f'usage: ctl stop | state | status | log | {self.DOMAIN} ...'
+        if not argv:
+            return reply(out, 2, f'no command; {usage}')
+        if argv == ['ctl', 'stop']:          # proc rule 1
+            self.stop()
+            return 0
+        if argv in (['state'], ['status']):  # proc rules 2, 4
+            try:
+                with open(os.path.join(self.root, 'state')) as fh:
+                    out.write(fh.read())
+            except OSError:
+                out.write('running\n')
+            return 0
+        if argv == ['log']:                  # proc rules 4, 16
+            b = L.log_tail(os.path.join(self.root, 'log'))
+            if b is None:
+                return reply(out, 1, f'{self.root} keeps no log ({self.root}/log is not there)')
+            out.write(b)
+            return 0
+        if argv[0] == self.DOMAIN:
+            return self.dom(argv[1:], stdin, out)
+        return reply(out, 2, f'unknown call "{" ".join(argv)}" (nothing done); {usage}')     # proc rule 6
+
+    def dom(self, argv, stdin, out):
+        raise NotImplementedError
+
+    def stop(self, kill=False):
+        with self.cv:
+            if kill:
+                self.killed = True
+            first = not self.stopping
+            self.stopping = True
+            self.cv.notify_all()
+        if first:
+            self.log('stopping' + (' (SIGTERM)' if kill else ''))
+            self.set_state('stopping')
+            self.stopping_now()
+            threading.Thread(target=self._finish, daemon=True).start()
+        elif kill:
+            self.stopping_now()
+
+    def stopping_now(self):
+        pass
+
+    def wait_done(self):
+        pass
+
+    def _finish(self):
+        self.wait_done()
+        self.end.set()
+
+    def run(self):
+        """Serve until stopped; then let the replies in flight get their trailers out, take the entries away (call rule
+        3), log "stopped"."""
+        self.srvs = [L.serve(os.path.join(self.root, '.sock'), self.handle, self.DOMAIN),
+                     L.serve(os.path.join(self.dir, '.sock'), self.dom, self.DOMAIN)]
+        signal.signal(signal.SIGTERM, lambda *_: self.stop(kill=True))
+        signal.signal(signal.SIGINT, lambda *_: self.stop(kill=True))
+        self.up()
+        while not self.end.wait(0.2):
+            pass
+        L.stop_serving_all(self.srvs, 2)
+        self.down()
+        self.log('stopped')
+        return 0
+
+    def up(self):
+        pass
+
+    def down(self):
+        pass

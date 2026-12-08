@@ -2,6 +2,7 @@
 echo; echo "# 5. running agent v0.1.0: say, ask, listen, chat"
 newagent; P5=$P; "$C" "$P5" agent tools add "$ME/tools/sleep" >/dev/null
 xt "5.1 say with words in argv -> last line is the id" 0 '^m1$' "$C" "$P5" agent say 幫我看一下log
+timeout 20 "$C" "$P5" agent listen m1 >/dev/null 2>&1   # the first one answered before the second is said (a loaded machine would take both into one round)
 IN='from stdin' xt "5.1 say with the sentence on stdin" 0 '^m2$' "$C" "$P5" agent say
 xt "5.3 listen <id>" 0 '^echo: 幫我看一下log$' "$C" "$P5" agent listen m1
 xt "5.3 listen the stdin one" 0 '^echo: from stdin$' "$C" "$P5" agent listen m2

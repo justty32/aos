@@ -1,0 +1,7 @@
+#!/bin/sh
+# aos-user: what a person types (user.md rule 5; installed as $AOS_HOME/bin/aos-user by the install layout, round 14): "aos-user <command...>" is "$AOS_USER user <command...>" -- AOS_USER is the brain B's root (absolute, set in the shell's profile like AOS_HOME). stdin goes on; the exit code is B's.
+case "$AOS_USER" in
+  /*) ;;
+  *) echo "error: aos-user: AOS_USER is not set to an absolute path (the root of your brain B, the user-brain proc)"; exit 2;;
+esac
+exec "$(dirname "$(realpath "$0")")/aoscall" "$AOS_USER" user "$@"

@@ -1,4 +1,4 @@
-scratch: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV
+scratch: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd
 
 # 1. call format v0.0.9
 PASS 1.2 self-exec a file (N <argv>)
@@ -53,9 +53,9 @@ PASS 1.7 stderr goes with stdout (self-exec)
 # 2. kernel v0.1.0-0.1.2
 PASS 2.1 exec <S> -> 0, last line is the proc id
 PASS 2.1 ... stdout is just the id (nothing else printed on success)
-PASS 2.1 exec answered within 1 s (467 ms, aoscall start included)
+PASS 2.1 exec answered within 1 s (306 ms, aoscall start included)
 PASS 2.1 the id is a new one (not alice)
-PASS 2.1 the agent runs with AOS_PROC_SELF = PROC = K/kernel/procs/<id> (pid 3145767)
+PASS 2.1 the agent runs with AOS_PROC_SELF = PROC = K/kernel/procs/<id> (pid 3579121)
 PASS 2.1 ... run with no argv (cmdline: the interpreter, then S/.exec, nothing more)
 PASS 2.1 ... PROC is a real folder there, not a link (user-advice 12-07, part 101); no K/bodies/
 PASS 2.1 ... the agent opened .sock and wrote the proc's state there (running) and its own status (agent/status: idle)
@@ -153,7 +153,7 @@ PASS 4.1 ... with S's tools
 PASS 4.1 ... with S's hooks (blockable before_tool in the folder)
 PASS 4.1 ... nothing left running
 PASS 4.1 S agent ask -t 1 (our own here): times out -> exit 124 and error: ; a one-shot cannot answer later
-PASS 4.1 ... after about 1 s (1298 ms)
+PASS 4.1 ... after about 1 s (1426 ms)
 PASS 4.1 ... the one-shot and its llm are gone
 PASS 4.1 S agent ask -t 0 -> 2
 PASS 4.2 S agent llm
@@ -220,7 +220,7 @@ PASS 5.5 --queue: one answer each (tool results: slept 1 / echo: waits its turn)
 PASS 5.6 ask -t 5: answered in time -> 0
 PASS 5.6 ask -t 1, already in the round -> 3 (taken: do not send it again), cannot withdraw (English)
 PASS 5.6 ... the last line is its id (m13; agent v0.1.0 #5)
-PASS 5.6 ... after about 1 s (1129 ms)
+PASS 5.6 ... after about 1 s (1062 ms)
 PASS 5.6 ... it says how to listen later
 PASS 5.6 ... and it does answer: listen <id>
 PASS 5.6 ask -t 1, waiting for the next model call -> 124 (not 3: withdrawn)
@@ -237,7 +237,7 @@ PASS 6.2 agent status: idle
 PASS 6.2 state first line: busy
 PASS 6.2 ... back to idle
 PASS 6.1 agent ctl pause during a tool call -> 0
-PASS 6.1 ... it answered only once it really stopped between two steps (the tool runs 1.5 s; 1571 ms; user-advice 12-07)
+PASS 6.1 ... it answered only once it really stopped between two steps (the tool runs 1.5 s; 1564 ms; user-advice 12-07)
 PASS 6.1 ... so the status is paused already when it answers
 PASS 6.1 ... the tool finished, the model not asked yet
 PASS 6.1 edit history while paused
@@ -258,7 +258,7 @@ PASS 6.1 ... a new sentence waits while paused
 PASS 6.1 ... and is answered after resume
 PASS 6.1 bad ctl word -> 2
 PASS 6.3 agent ctl pause -t 0.5 while a 2 s tool runs -> 3 (v0.1.1: the request stays), English
-PASS 6.3 ... after about 0.5 s (613 ms), not paused yet
+PASS 6.3 ... after about 0.5 s (616 ms), not paused yet
 PASS 6.3 ... the request stays: it stops between two steps later
 PASS 6.3 ... (the tool finished, the model not asked yet)
 PASS 6.3 ... resume: it goes on
@@ -321,7 +321,7 @@ PASS 8.2 stdin carries the tooldefs
 PASS 8.3 llm prints junk -> the round stops; ask (no -k) ends at once with 3 (taken; v0.1.3): 'llm failed: <reason>'
 PASS 8.3 ... the last line is its id (m8)
 PASS 8.3 ... line 1 is just that; the English after it says the id (m8) stays, goes with the next round, listen <id>
-PASS 8.3 ... at once (241 ms)
+PASS 8.3 ... at once (300 ms)
 PASS 8.3 ... llm_failed fired
 PASS 8.3 ... back to idle
 PASS 8.3 ... status line 2 says who waits and why (ours)
@@ -334,17 +334,17 @@ PASS 8.3 ... and the second
 PASS 8.3 ... status has no waiting line now
 PASS 8.3 ... (just the one line)
 PASS 8.3 llm set with --fail; ask -k -t 1 does not end at once: it times out -> 3, the third text (stays, goes with the next one)
-PASS 8.3 ... after the -t, about 1 s (1125 ms)
+PASS 8.3 ... after the -t, about 1 s (1071 ms)
 PASS 8.3 cancel the round that took the waiting ones along
 PASS 8.3 ... the waiting ones are cancelled with it
 PASS 8.3 ... and their lines leave the history too (26 lines)
 PASS 8.3 a one-shot S agent ask whose llm fails -> exit 1 at once, 'error: ' (no next sentence can come; ours)
-PASS 8.3 ... (362 ms)
+PASS 8.3 ... (204 ms)
 PASS 8.3 ... -k too: a one-shot has no next round, so it still fails at once (ours)
 
 # 8a. running agent v0.1.3: ask does not just wait (-k, --keep-waiting)
 PASS 8.8 llm fails -> ask (no -k, default -t 600) ends at once with 3: 'llm failed: <its stdout>'
-PASS 8.8 ... at once (210 ms), with the id (m14), the last line
+PASS 8.8 ... at once (227 ms), with the id (m14), the last line
 PASS 8.8 ... line 2 on (English): the id stays, goes with the next round, listen <id>, or -k
 PASS 8.8 ... the sentence is in the history
 PASS 8.8 ... and waits (status line 2)
@@ -356,7 +356,7 @@ PASS 8.9 ... and the ask -k gets that answer (aoscall 0)
 PASS 8.9 ... listen <id> of the ask that failed at once answers it too
 PASS 8.9 ... the history: the three user lines, then the one answer
 PASS 8.10 ask --keep-waiting -t 1.5: waits to the -t, then 3 and the timeout text (taken in, its round stopped, stays)
-PASS 8.10 ... after about 1.5 s (1603 ms)
+PASS 8.10 ... after about 1.5 s (1555 ms)
 PASS 8.10 ... still in the history
 PASS 8.10 ... answered with the next sentence
 PASS 8.10 ... listen <id> gets it
@@ -446,7 +446,7 @@ PASS 9.5 --desc - reads it from stdin (our own)
 PASS 9.5 ... ls
 PASS 9.5 --desc 'two words' over .sock -> 2 (argv is split on spaces)
 PASS 9.5 rm and add again without --desc: back to the tooldef's
-PASS 9.6 a tool gets AOS_AGENT_SELF = the agent's root, absolute (/home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/K/kernel/procs/alice-9)
+PASS 9.6 a tool gets AOS_AGENT_SELF = the agent's root, absolute (/home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/K/kernel/procs/alice-9)
 PASS 9.6 ... the old name AGENT_BODY is gone
 PASS 9.6 ... and the kernel's AOS_PROC_SELF does not reach the tool (the agent drops it)
 PASS 9.6 ... nor AOS_HOOK_EVENT (that is for hooks)
@@ -476,11 +476,11 @@ PASS 10.1 a relative target -> error, says use an absolute path
 PASS 10.1 a target with :// -> error: not a unix path
 PASS 10.2 notify: fires with the event JSON on stdin
 PASS 10.2 ... logged twice (log-ev and log2)
-PASS 10.2 notify does not wait for the hook (148 ms, the hook takes 3 s)
+PASS 10.2 notify does not wait for the hook (199 ms, the hook takes 3 s)
 PASS 10.9 notify hooks in one line (v0.1.5): ask with 2 hooks on received, 1 on done (0.4 s each)
-PASS 10.9 ... the agent does not wait for them (220 ms)
+PASS 10.9 ... the agent does not wait for them (346 ms)
 PASS 10.9 ... one at a time, in event order, on one event in ls order; each knows its event by AOS_HOOK_EVENT
-PASS 10.9 emit: its hooks go in the line too; emit does not wait (123 ms)
+PASS 10.9 emit: its hooks go in the line too; emit does not wait (241 ms)
 PASS 10.9 ... the stuck one (-t 1) is killed after 1 s and the next runs; AOS_HOOK_EVENT is the emitted name
 PASS 10.9 ... (the stuck one's sleep is gone)
 PASS 10.3 -b on before_received
@@ -490,7 +490,7 @@ PASS 10.3 ... lets others through
 PASS 10.3 --blockable on before_tool: the reason goes to the model as the result
 PASS 10.3 ... other tools pass
 PASS 10.3 before_llm blocked: the round stops; ask (no -k) ends at once with 3: 'llm blocked: <the hook's stdout>' (v0.1.3)
-PASS 10.3 ... at once (246 ms); the English after it: the id (m6) stays, goes with the next round, listen <id>
+PASS 10.3 ... at once (192 ms); the English after it: the id (m6) stays, goes with the next round, listen <id>
 PASS 10.3 ... back to idle
 PASS 10.3 ... waiting (status line 2)
 PASS 10.3 ask -k: blocked too, but it keeps waiting
@@ -499,7 +499,7 @@ PASS 10.3 ... after the hook is gone, the next sentence takes them along
 PASS 10.3 ... the ask -k gets that answer
 PASS 10.3 ... listen on the blocked one answers the same
 PASS 10.3 -t 1: a hook that times out blocks
-PASS 10.3 ... after about 1 s (1111 ms)
+PASS 10.3 ... after about 1 s (1175 ms)
 PASS 10.3 a hook that dies blocks (no output -> a made-up reason)
 PASS 10.4 hook <event> ls: name TAB kind TAB target
 PASS 10.4 hook ls: events and counts only
@@ -510,9 +510,9 @@ PASS 10.4 ... 7 lines (alice brings deny-danger and, since round 12, mail_notify
 PASS 10.5 hook <event> rm
 PASS 10.5 rm unknown -> 1
 PASS 10.3 say 'taken' = past the blockable before_received hooks: it waits for them (user-advice 12-07)
-PASS 10.3 ... about 2 s, the hook's time (2160 ms)
+PASS 10.3 ... about 2 s, the hook's time (2123 ms)
 PASS 10.8 (v0.1.0) ask -t 0.5 while the before_received hooks still run -> error, withdrawn with no id (user-advice 12-07)
-PASS 10.8 ... after about 0.5 s (612 ms; the hook takes 2 s)
+PASS 10.8 ... after about 0.5 s (675 ms; the hook takes 2 s)
 PASS 10.8 ... the hook let it through later, but it was not taken in
 PASS 10.6 (an ask whose llm call fails: 3 at once)
 PASS 10.6 event received fires
@@ -525,7 +525,7 @@ PASS 10.6 event before_tool fires
 PASS 10.6 event before_llm fires
 PASS 10.6 done carries "tools": how many tool calls ran this round (v0.1.5), and pending (ours)
 PASS 10.6 ... a round with no tool call: "tools": 0
-PASS 10.7 every event JSON carries "agent": the absolute root (/home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/K/kernel/procs/alice-13)
+PASS 10.7 every event JSON carries "agent": the absolute root (/home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/K/kernel/procs/alice-13)
 PASS 10.7 ... usable as a root (status through it)
 PASS 10.7 a tool is called with its args only (no "agent")
 PASS 10.7 ... its stdin was exactly the args
@@ -555,7 +555,7 @@ PASS 11.3 emit before_anything -> 1
 PASS 11.3 a bad event id -> 2
 PASS 11.3 emit ls -> 2
 PASS 11.4 nobody hooked -> still 0
-PASS 11.4 emit does not wait for the hooks (135 ms, the hook takes 3 s)
+PASS 11.4 emit does not wait for the hooks (142 ms, the hook takes 3 s)
 PASS 11.5 -b on a new non-before_ event -> 1
 PASS 11.5 before_ names are kept for the built-in: -b on before_custom -> error listing the ones there (v0.1.5)
 PASS 11.5 ... without -b too
@@ -655,7 +655,7 @@ PASS 14.1 ... rm --kill deletes it
 PASS 14.1 ... root and all
 PASS 14.2 exec a proc that ignores SIGTERM
 PASS 14.2 kill it -> 0
-PASS 14.2 ... kill waited 5 s after SIGTERM, then SIGKILL (user-advice 12-07): 5091 ms
+PASS 14.2 ... kill waited 5 s after SIGTERM, then SIGKILL (user-advice 12-07): 5156 ms
 PASS 14.2 ... gone, kept as stopped
 PASS 14.2 kill a stopped one -> 1
 PASS 14.3 an agent: ask
@@ -899,7 +899,7 @@ PASS 15.6 ... blocked by a before_tool hook -> 1, the hook's name and its reason
 PASS 15.6 ... a before_tool -b can change the args (agent rule 22) -> the tool gets them
 PASS 15.6 ... (dumped the changed args)
 PASS 15.6 tools-call rule 3: busy: it is called at once
-PASS 15.6 ... (188 ms, not after the round)
+PASS 15.6 ... (264 ms, not after the round)
 PASS 15.6 ... paused: too
 PASS 15.6 ... done's tools does not count them (0 tool calls in that round)
 Terminated
@@ -984,35 +984,35 @@ PASS 16.2 ... the caller gets 'agent stopped' (1)
 PASS 16.2 compact rule 9: started again, nothing of it goes on: the history as when it stopped
 PASS 16.2 compact rule 8: builtin/compact_auto is not hung by default
 PASS 16.2 ... (no llm line)
-PASS 16.2 ... hung on llm with the line 50 (/home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/K/kernel/procs/alice-31/agent/compact_at): below it, nothing
+PASS 16.2 ... hung on llm with the line 50 (/home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/K/kernel/procs/alice-31/agent/compact_at): below it, nothing
 PASS 16.2 ... a call with in 100 > 50: the hook calls compact (-k 6: 6 kept; 4 replaced, or 3 when it came before the round ended)
 PASS 16.2 ... once (the summary's own llm event, "compact": true, is left alone)
 PASS 16.3 timer rule 3: ls with no timer -> 0, nothing
 PASS 16.3 ... (empty)
 PASS 16.3 timer rule 2: add --every 1 -- <target> argv -> 0, the last line the name (t1)
 PASS 16.3 timer rule 3: ls: name TAB next (local, with zone) TAB schedule TAB missed TAB last exit (- not called yet) TAB target
-grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.t1: No such file or directory
-grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.t1: No such file or directory
-grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.t1: No such file or directory
-grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.t1: No such file or directory
-grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.t1: No such file or directory
-grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.t1: No such file or directory
-grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.t1: No such file or directory
-grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.t1: No such file or directory
-grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.t1: No such file or directory
-grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.t1: No such file or directory
-grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.t1: No such file or directory
-grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.t1: No such file or directory
-grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.t1: No such file or directory
-grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.t1: No such file or directory
-grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.t1: No such file or directory
+grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.t1: No such file or directory
+grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.t1: No such file or directory
+grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.t1: No such file or directory
+grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.t1: No such file or directory
+grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.t1: No such file or directory
+grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.t1: No such file or directory
+grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.t1: No such file or directory
+grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.t1: No such file or directory
+grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.t1: No such file or directory
+grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.t1: No such file or directory
+grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.t1: No such file or directory
+grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.t1: No such file or directory
+grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.t1: No such file or directory
+grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.t1: No such file or directory
+grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.t1: No such file or directory
 PASS 16.3 timer rule 4: it calls the target: AOS_TIMER=t1, AOS_AGENT_SELF=the agent, cwd = the agent's, the stdin given at add, the argv
 PASS 16.3 ... every 1 s
 PASS 16.3 ... the last exit is 0 now
 PASS 16.3 timer rule 4: cwd = the agent's cwd now (after cwd set)
 PASS 16.3 timer rule 1: the timer proc is not in a kernel: X kernel ls is empty
 PASS 16.3 ... (empty), and K kernel ls has no timer either
-PASS 16.3 ... it is a process of its own (./timerproc /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/K/kernel/procs/alice-32)
+PASS 16.3 ... it is a process of its own (./timerproc /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/K/kernel/procs/alice-32)
 PASS 16.3 timer rule 3: rm t1 -> 0
 PASS 16.3 ... no more calls; ls empty
 PASS 16.3 ... rm a name that is not there -> 1
@@ -1038,24 +1038,24 @@ PASS 16.3 ... (2026-12-09T09:00:00+08:00)
 PASS 16.3 timer rule 3: ls -j: one JSON a line
 PASS 16.3 ... (5 lines, names t2 my-timer t3 t4 t5)
 PASS 16.3 timer rule 2: --after 1 is called once, then off the list
-/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.t6: No such file or directory
-/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.t6: No such file or directory
-/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.t6: No such file or directory
-/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.t6: No such file or directory
-/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.t6: No such file or directory
-/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.t6: No such file or directory
-/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.t6: No such file or directory
-/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.t6: No such file or directory
-/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.t6: No such file or directory
-/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.t6: No such file or directory
-/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.t6: No such file or directory
-/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.t6: No such file or directory
-/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.t6: No such file or directory
-/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.t6: No such file or directory
-/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.t6: No such file or directory
-/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.t6: No such file or directory
-/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.t6: No such file or directory
-/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.t6: No such file or directory
+/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.t6: No such file or directory
+/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.t6: No such file or directory
+/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.t6: No such file or directory
+/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.t6: No such file or directory
+/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.t6: No such file or directory
+/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.t6: No such file or directory
+/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.t6: No such file or directory
+/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.t6: No such file or directory
+/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.t6: No such file or directory
+/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.t6: No such file or directory
+/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.t6: No such file or directory
+/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.t6: No such file or directory
+/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.t6: No such file or directory
+/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.t6: No such file or directory
+/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.t6: No such file or directory
+/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.t6: No such file or directory
+/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.t6: No such file or directory
+/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.t6: No such file or directory
 PASS 16.3 ... called once
 PASS 16.3 ... and gone from ls (still once after 1.5 s)
 PASS 16.3 timer rule 2: the target is not checked at add
@@ -1076,12 +1076,18 @@ PASS 16.3 ... (t12 called: off the list; the agent still paused)
 PASS 16.3 ... answered after resume
 PASS 16.3 agent rules 9, 53: the agent stopped: its timer proc too
 PASS 16.3 ... nothing called while it is stopped
-/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.mo: No such file or directory
-/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.mo: No such file or directory
-/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.mo: No such file or directory
-/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.mo: No such file or directory
-/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.mo: No such file or directory
-/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/ticks.mo: No such file or directory
+/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.mo: No such file or directory
+/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.mo: No such file or directory
+/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.mo: No such file or directory
+/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.mo: No such file or directory
+/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.mo: No such file or directory
+/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.mo: No such file or directory
+/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.mo: No such file or directory
+/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.mo: No such file or directory
+/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.mo: No such file or directory
+/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.mo: No such file or directory
+/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.mo: No such file or directory
+/home/guanyu/repo/aos/proto9/experiments/agent-1207/tests/lib.sh: line 20: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/ticks.mo: No such file or directory
 PASS 16.3 timer rule 5: missed while stopped, --missed once: called once when it is back
 PASS 16.3 ... the one called once (--after) is called however late, and gone
 PASS 16.3 ... --missed skip: not called now
@@ -1091,12 +1097,14 @@ PASS 16.3 agent rule 52: the list is kept (name, schedule, missed, last exit, ta
 PASS 16.3 ... (keepme the same)
 PASS 16.3 ... the names go on after a restart (t13)
 PASS 16.3 agent rule 53: stopped while the timer calls a target: the call is ended
-grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/tstart.out: No such file or directory
-grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/tstart.out: No such file or directory
-grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/tstart.out: No such file or directory
-grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/tstart.out: No such file or directory
-grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/tstart.out: No such file or directory
-grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV/tstart.out: No such file or directory
+grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/tstart.out: No such file or directory
+grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/tstart.out: No such file or directory
+grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/tstart.out: No such file or directory
+grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/tstart.out: No such file or directory
+grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/tstart.out: No such file or directory
+grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/tstart.out: No such file or directory
+grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/tstart.out: No such file or directory
+grep: /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd/tstart.out: No such file or directory
 PASS 16.3 agent rule 53: a timer call from the started hook (before the timer proc is up) waits for it: 0
 PASS 16.3 ... (it is in the list)
 PASS 16.3 agent rule 54: the timer proc dies: the agent starts it again
@@ -1181,12 +1189,216 @@ PASS 16.4 ... a put meanwhile goes to the .exec (the spool)
 PASS 16.4 ... and is read when it starts
 PASS 16.4 layout-check: mail and timer are under X/agent/ (ok)
 
+# 17. round 13: the llm kernel (llm kernel 0.2.0) and the user area (user area 0.2.0)
+PASS 17.1 llm kernel 定位: L is a proc -- kernel exec <a source folder whose .exec is llm-kernel> -> 0
+PASS 17.1 ... L state: the first line is idle (nothing sent or waiting)
+PASS 17.1 ... L log: <time> llm: up ... (proc rules 11, 14)
+PASS 17.1 ... a model whose key file is open to others is left out, a preset named -x too (both said in L/log)
+PASS 17.1 ... layout-check: L's top holds .sock state log llm/ only (base spec call rule 9)
+PASS 17.1 ... (its top: .sock llm log state)
+PASS 17.1 ... L/llm <sub> is the same call (L/llm/.sock; base spec call rule 4)
+PASS 17.1 ... a call L does not know -> 2, nothing done (proc rule 6)
+PASS 17.1 ... llm with no command -> 2, the first line 'llm kernel <L>: ' (llm kernel rule 5)
+PASS 17.2 llm kernel 第1條: llm models: one a line, name TAB a sentence (no default model; the upstream's real name not shown)
+PASS 17.2 ... 6 models (openkey left out), in the order of the list; upstream-real-name-7 not in it
+PASS 17.2 ... the readable file L/llm/models is the same
+PASS 17.3 llm kernel 第2條: llm presets: preset TAB model TAB its flags as argv
+PASS 17.3 ... smallp too, -x not (a preset name does not start with -); L/llm/presets is the same
+PASS 17.4 llm kernel 第3條: llm call <preset>: the model gets the preset's flags
+PASS 17.4 ... the reply is the model's {"text", "usage"} (llm介面第4條; llm kernel 第11條 usage passed on)
+PASS 17.4 ... flags after the preset win over its values
+PASS 17.4 ... --model swaps the preset's model, its other flags still go (smallp --model fast)
+PASS 17.4 ... no preset: --model <name> [flags]; --top-p, --top-k, --max-tokens, --effort=... too
+PASS 17.4 ... keys of stdin L does not know (round) go on as they are
+PASS 17.4 ... no preset and no --model -> 2 (there is no default model)
+PASS 17.4 ... an unknown preset -> 2: 'unknown preset "x"; presets: quick, smallp' (llm kernel 第5條's example)
+PASS 17.4 ... a model not in the list -> 2 (openkey was left out)
+PASS 17.4 ... a flag L does not know -> 2 (not dropped quietly)
+PASS 17.4 ... a flag that model does not take -> 2 (small takes --temperature only)
+PASS 17.4 ... preset + flags as the model sees them: quick --model small -> 2 (quick's --effort)
+PASS 17.4 ... an --effort that model does not take -> 2 (fast: low, medium, high)
+PASS 17.4 ... --temperature not a number -> 2
+PASS 17.4 ... --from over 256 characters -> 2
+PASS 17.4 ... stdin not JSON -> 2
+PASS 17.4 ... stdin JSON but not an object -> 2
+PASS 17.5 llm kernel 第5條: the model failed -> 1: 'model "fast" failed (exit 1):' then what it printed
+PASS 17.5 ... (its line follows)
+PASS 17.5 ... the model exits 3 -> 3, passed back as it is (llm介面第5條)
+PASS 17.5 ... another non-0 (7) -> 1, at most 20 lines of what it printed
+PASS 17.5 ... (lines 1-20 then a note: 22 lines in all)
+PASS 17.5 ... a model that cannot be called -> 1 (says which)
+PASS 17.5 ... a model over .sock (another llm's root) answers
+PASS 17.6 llm kernel 第9條: a self-executed model gets its key in its env (LLM_API_KEY here)
+PASS 17.6 llm kernel 第8條: what a failed model printed comes back with its key as ***
+PASS 17.6 llm kernel 第1條: a model L asks itself (OpenAI chat completions) answers {"text"}
+PASS 17.6 ... the upstream got the key in its Authorization header only, its real model name, the flags
+PASS 17.6 ... llm kernel 第11條: the upstream sent no usage, so the reply has no "usage"
+PASS 17.6 llm kernel 第6條: the key files are outside every root, 0600
+PASS 17.6 llm kernel 第7條: no key in L's argv, state, log, anything under L/llm/, nor in what the calls printed
+PASS 17.6 ... L has no call that takes or prints a key (llm key -> 2)
+PASS 17.7 llm kernel 第4條: at most 2 sending (limit 2 in conf.json); the third waits: llm queue 'running 2/2 waiting 1'
+PASS 17.7 ... then one line each: running TAB seconds TAB model TAB the name it gave, the running first (qa, qb), then qc waiting
+PASS 17.7 ... state busy while some are sent or wait (llm kernel 定位)
+PASS 17.7 ... all three answered (the third after one of the first two: first come, first sent)
+PASS 17.7 ... idle again: queue 'running 0/2 waiting 0'
+PASS 17.7 ... a waiting caller that hangs up is taken out of the queue
+PASS 17.7 ... a running one whose caller hangs up: the model's side is cut (its ledger line comes long before the 4 s)
+PASS 17.7 ... (both got a ledger line with rc null: llm kernel 第12條 the caller hung up)
+PASS 17.8 llm kernel 第12條: one JSON line per call that ended in L/llm/ledger/<UTC date>; a bad call (2) adds none
+PASS 17.8 ... a line: t (UTC), from, preset (or null), model, in, out, sec, rc; no usage: in, out null
+PASS 17.8 ... no conversation in it (the texts said are not there)
+PASS 17.8 ... a call with no --from is written as -
+PASS 17.8 llm kernel 第13條: llm tokens: model TAB name TAB calls TAB in TAB out; no usage counts as 0
+PASS 17.8 ... the last line: total TAB - TAB calls TAB in TAB out (the sum of the lines above)
+PASS 17.8 ... lines it cannot read are skipped: '(2 bad lines skipped)' before total
+PASS 17.8 ... (it is the line just before total)
+PASS 17.8 ... --day <another day>: that day's file (none: total 0)
+PASS 17.8 ... --day not YYYY-MM-DD -> 2
+PASS 17.9 hook介面第7條 (L llm hook): no hooks: hook ls prints nothing
+PASS 17.9 llm kernel 第15條: a hook on an event other than before_call -> non-0, the events listed
+PASS 17.9 hook介面第4條: a relative target -> non-0, use an absolute path
+PASS 17.9 hook介面第4條: L llm hook before_call add <abs> -> its name
+PASS 17.9 ... -b: a blockable one
+PASS 17.9 ... the same name again -> non-0 (use --name)
+PASS 17.9 hook介面第6、7條: hook ls 'before_call TAB 2'
+PASS 17.9 ... hook before_call ls: name TAB notify|blockable TAB target
+PASS 17.9 ... hook ls -a: event TAB name TAB kind TAB target
+PASS 17.9 ... a call goes through them
+PASS 17.9 llm kernel 第15條: the event JSON: {llm, from, preset, model, args}; args keys without -- and with _ (no model, from); no conversation; AOS_HOOK_EVENT=before_call
+PASS 17.9 ... no preset: preset null, from -; args {top_k, top_p, max_tokens} with numbers
+PASS 17.9 ... a bad call (2) is answered 2 at once and fires no event
+PASS 17.10 llm kernel 第17條: a blockable hook blocks -> 5: 'blocked by before_call hook no-mallory: <its reason>'
+PASS 17.10 ... not sent; one ledger line with rc 5, in and out null
+PASS 17.10 ... llm kernel 第16條: a blockable hook that exits 0 changes nothing (its stdout is not read)
+PASS 17.10 ... (the model still gets --temperature 0.2)
+PASS 17.10 llm kernel 第18條: a quota hook (it asks L llm tokens itself)
+PASS 17.10 ... acct used 40 out tokens today -> blocked, 5
+PASS 17.10 ... another name goes through (a name is only what the caller says)
+PASS 17.11 hook介面第12條: a blockable hook that cannot be started ...
+PASS 17.11 llm kernel 第19條: ... its file gone: the call goes through (not blocked)
+PASS 17.11 ... one English warning line in L/log: '<time> llm: before_call hook vanish could not be started (...); let the call through'
+PASS 17.11 ... the ledger as usual (rc 0)
+PASS 17.11 hook介面第5條: hook before_call rm <name>
+PASS 17.11 ... rm a name that is not there -> non-0
+PASS 17.11 ... two left: hook ls 'before_call TAB 2'
+PASS 17.12 llm kernel 第3條: X agent llm set <L> llm call quick --from <X>
+PASS 17.12 ... the agent asks through L (llm介面: L's call is an llm)
+PASS 17.12 ... L's ledger has the call under the agent's name
+PASS 17.12 ... and the usage L passed on reached the agent (agent tokens)
+PASS 17.12 ... L's 3 reaches the agent as 3: the round is parked (agent rule 30)
+PASS 17.12 ... L's 5 (blocked by mallory's hook) is a failed llm call for the agent
+PASS 17.12 ... (the ask ends with 3: the round stopped, llm failed with L's reason)
+PASS 17.13 proc rule 1: L ctl stop -> 0
+PASS 17.13 llm kernel 第4條: the waiting one gets 'stopping', 1, at once
+PASS 17.13 ... a new one while stopping: 'stopping', 1
+PASS 17.13 ... state: stopping
+PASS 17.13 ... the ones being sent are answered first (0)
+PASS 17.13 ... then L ends: kernel ls -l says stopped, its .sock taken away
+PASS 17.13 ... its log: stopping, stopped
+PASS 17.14 kernel start <L> -> 0
+PASS 17.14 llm kernel hook: the hooks are still on after a restart
+PASS 17.14 ... llm tokens still adds up the same ledger (acct: 4 calls now, the blocked one too)
+PASS 17.15 llm kernel 第4條: kernel kill while one is sent (it would take 30 s) -> 0
+PASS 17.15 ... the model's side is cut: the caller gets 'stopping', 1 (with the trailer), within the 5 s
+PASS 17.15 ... its ledger line says rc 1
+PASS 17.15 ... its fake-llm (--max-tokens 4242) is not left running
+PASS 17.20 使用者專區 開頭: B is an aos proc (kernel exec ./user-brain) -> 0
+PASS 17.20 使用者專區第6條: state: running
+PASS 17.20 ... B user <command> and B/user <command> are the same call
+PASS 17.20 ... a command B does not know -> non-0
+PASS 17.21 使用者專區第1條: body add <relative path> -> non-0
+PASS 17.21 ... body add <something that is not an agent> -> non-0
+PASS 17.21 ... body add <an agent that is not idle> -> non-0
+PASS 17.21 ... body add <U> -> 0
+PASS 17.21 ... U's llm is now <B> user brain --body <U> (agent rule 14)
+PASS 17.21 ... body add the same one again -> non-0
+PASS 17.21 ... body ls: U TAB ok TAB 0
+PASS 17.22 使用者專區第2條: an agent asks U: brain answers 3, so U parks the round and the ask ends with 3
+PASS 17.22 ... (the round is parked in U: U is idle, the ask's text is brain's English)
+PASS 17.23 使用者專區第3條: ls: q TAB state TAB body TAB who asked TAB the first sentence
+PASS 17.23 使用者專區第5條: watch printed the new question (the same line as ls)
+PASS 17.23 ... ls -j: JSON
+PASS 17.23 ... (a list: id, state, body, items with id / from / text, opened)
+PASS 17.23 ... show <q>: the body, each sentence's id, from and text, when it was opened
+PASS 17.23 ... (the whole question)
+PASS 17.23 ... show made it seen
+PASS 17.23 ... show -c 2: also U's last 2 history entries
+PASS 17.23 ... show <no such question> -> non-0
+PASS 17.24 使用者專區第3條: answer <q> (the answer on stdin) -> 0: U runs the round again
+PASS 17.24 ... the one who asked gets it with listen <id> (agent rule 31)
+PASS 17.24 ... q1 is done: ls does not list it, ls -a does
+PASS 17.24 ... (ls has nothing)
+PASS 17.24 使用者專區第7條: the answer is U's assistant entry, with ids (agent rule 33)
+PASS 17.24 ... answer it again -> non-0, not 3 (an answer cannot be changed)
+PASS 17.24 ... answer <no such question> -> non-0
+PASS 17.25 使用者專區第2條: brain --body <U> with a round -> 3 'no answer yet: queued as q2 (1 waiting).'
+PASS 17.25 ... it answers within 1 s (timed on its socket, Python's start not counted)
+PASS 17.25 ... a round holding an open question's sentence and more: the same question, grown
+PASS 17.25 ... (show q2 has both sentences)
+PASS 17.25 ... no round in stdin: the user entries after the last assistant one are the question
+PASS 17.25 ... (q3: both)
+PASS 17.25 ... no --body -> non-0, not 3
+PASS 17.25 ... a body not worn -> non-0, not 3
+PASS 17.26 使用者專區第3條: answer a question whose round is not in U (zz1 never was) -> 1, gone, the answer dropped
+PASS 17.26 ... (ls -a: gone)
+PASS 17.26 ... drop <q> with no ids (no round in its stdin: nothing to cancel in U) -> 0, dropped
+PASS 17.27 使用者專區第3條: drop <q>
+PASS 17.27 ... drop q4 -> 0: B calls U agent ctl cancel <id>
+PASS 17.27 ... the one who asked: listen gets cancelled (agent rule 11)
+PASS 17.27 ... ls -a: dropped
+PASS 17.27 ... answer a dropped one -> non-0
+PASS 17.28 使用者專區第3條: a round someone cancelled in U ...
+PASS 17.28 ... answering it -> 1 (retry says it is not waiting): gone, the answer dropped
+PASS 17.29 使用者專區第6條 ...
+PASS 17.29 ... B ctl stop -> 0
+PASS 17.29 ... B stopped: U's retry of the parked round cannot reach brain, so it stops (llm failed), the words kept
+PASS 17.29 ... U says more: it goes with the stopped round (agent rule 14), still no brain
+PASS 17.29 ... (the llm_failed: U's history keeps both, no answer)
+PASS 17.29 ... kernel start B -> 0
+PASS 17.29 ... B read its questions back and called U agent ctl retry: the round [first part, second part] grew q6
+PASS 17.29 ... (its log: woke body <U>)
+PASS 17.29 ... one answer for the whole round
+PASS 17.29 ... listen <the second id> gets it (agent rule 3: one round, one answer)
+PASS 17.29 ... listen <the first id> too
+PASS 17.29 ... numbering goes on after a restart (q7 next)
+PASS 17.30 使用者專區第3條: answer while U is stopped -> 3 (kept, not sent yet; do not answer again)
+PASS 17.30 ... ls: q7 answered
+PASS 17.30 ... body ls: lost while U cannot be called
+PASS 17.30 ... U is back; the next ls tries again
+PASS 17.30 ... the answer reaches the one who asked (listen)
+PASS 17.30 ... q7 done
+PASS 17.31 使用者專區第4條: say <to> [words]: B says it to <to> with --from <U>; its stdout and exit code
+PASS 17.31 ... the other one's history: the words, from U
+PASS 17.31 ... ask [-t S] <to> [words]: its answer
+PASS 17.31 ... the words on stdin
+PASS 17.31 ... what the other one says and its exit code come back as they are (an empty ask: its 2)
+PASS 17.31 ... <to> must be absolute -> non-0
+PASS 17.31 ... --body <not worn> -> non-0
+PASS 17.32 使用者專區第1條: a second body: body add <U2> (idle now) -> 0
+PASS 17.32 使用者專區第4條: two worn and no --body -> non-0
+PASS 17.32 ... with --body it goes (from U2)
+PASS 17.32 使用者專區第5條: aos-user <command> is $AOS_USER user <command>
+PASS 17.32 ... no AOS_USER -> 2
+PASS 17.33 使用者專區第1條: body ls: lost when U's llm is not B any more (someone changed it)
+PASS 17.33 ... body rm <it>: taken off; its llm left as the other one set it (a note says so)
+PASS 17.33 使用者專區第1條: an open question first ...
+PASS 17.33 ... (q8 open) body rm <U> -> 0
+PASS 17.33 ... U's llm is the one it had before it was worn
+PASS 17.33 ... its open question is gone
+PASS 17.33 ... the round stays parked in U: ctl retry lets the model answer it
+PASS 17.33 ... (the model's answer)
+PASS 17.33 ... body rm <not worn> -> non-0
+PASS 17.34 使用者專區第6條: B's log: questions opened, answered, sent, dropped, gone; bodies added and removed (<time> user: ...)
+PASS 17.34 ... (each kind of line is there)
+PASS 17.34 ... no words said or answered in it (proc rule 15)
+PASS 17.34 ... the questions and answers are kept under B/user/ (layout-check ok)
+
 # 13. the end: stop everything, nothing left
 PASS 13.1 kernel ls before the end
 PASS 13.1 the kernel ended on SIGTERM
-PASS 13.1 its 43 procs ended with it (put to sleep; subagents too)
+PASS 13.1 its 49 procs ended with it (put to sleep; subagents too)
 PASS 13.2 no process left behind
      pgrep -af "<scratch>|<this folder>/" (but run.sh): nothing
 PASS 13.3 no handler raised an exception (the servers log a BUG line for one)
 
-TOTAL: 1103 PASS, 0 FAIL (394 s; scratch /home/guanyu/.aos/scratch/agent-1207/run-20261208-150543-zGEV)
+TOTAL: 1305 PASS, 0 FAIL (417 s; scratch /home/guanyu/.aos/scratch/agent-1207/run-20261208-155550-WISd)

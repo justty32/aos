@@ -143,6 +143,7 @@ c "14.9 ... marked sleeping (kernel v0.1.4), the subagent too (in the agent's ke
 c "14.9 the kernel starts again: the agent wakes" waitfor '"$C" "$W/K3" kernel ls -l | grep -q "^alice${TAB}running${TAB}"' 200
 c "14.9 ... and wakes its subagent" waitfor '"$C" "$P3" kernel ls -l | grep -q "^alice${TAB}running${TAB}"' 200
 xt "14.9 ... the agent kept its history" 0 'before the kernel stops' "$C" "$P3" agent history ls -a
+waitfor '[ -S "$PSUB/.sock" ]' 200     # running in its kernel's list does not mean its .sock is open yet
 xt "14.9 ... the subagent kept its" 0 'sub hi' "$C" "$PSUB" agent history ls -a
 kill "$K3P"; waitfor '! kill -0 $K3P 2>/dev/null' 300; waitfor '[ -z "$(procof "$W/K3/kernel/procs/.*")" ]' 200
 
