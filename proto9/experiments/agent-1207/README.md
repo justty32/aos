@@ -1,198 +1,21 @@
-照規範 tag `spec-1208`（[`proto9/spec/aos/`](../../spec/aos/README.md)）的底層做的一個能跑的 agent 原型，Python 標準庫、自成一套（不靠 proto8／proto9 的 py）。主線做完的：[base](../../spec/aos/base.md) 的呼叫規則、[kernel](../../spec/aos/kernel.md)、[proc](../../spec/aos/proc.md)、[hook](../../spec/aos/hook.md)（agent 這邊）、[llm](../../spec/aos/llm.md)（假模型與 `llm/litellm`）、[agent-src](../../spec/aos/agent-src.md)、[tooldef](../../spec/aos/tooldef.md)、[agent](../../spec/aos/agent.md)（第十二輪起含「用量」「接上 timer」「接上 mail」三節）、[timer](../../spec/aos/timer.md)、[mail](../../spec/aos/mail.md)；擴充做了 [goal](../../spec/aos/ext/goal.md)、[tools-call](../../spec/aos/ext/tools-call.md)、[compact](../../spec/aos/ext/compact.md)。沒做、留給後面幾輪的：第十三輪 llm kernel、user；第十四輪 eca、llm-self、home、iface、iface-check、安裝。`run.sh` 1103 項全過（假模型、不連網），`real.sh` 接本機 LiteLLM proxy 的真模型；目的是用實作把規範的洞逼出來，第十二輪的洞在 [洞115起-第十二輪](../../../proto8/thinking/2026-12/08/洞115起-第十二輪.md)，第十一輪的在 [洞100起-第十一輪](../../../proto8/thinking/2026-12/08/洞100起-第十一輪.md)，之前的列在最後一節。
+照規範 tag `spec-1208`（[`proto9/spec/aos/`](../../spec/aos/README.md)）做的一個能跑的 agent 原型，Python 標準庫、自成一套（不靠 proto8／proto9 的 py）；目的是用實作把規範的洞逼出來。這份是入口，只寫現在的樣子；各輪做了什麼、自己定的、舊的洞在 [`docs/`](#檔案一覽)。
 
 # agent-1207：照 spec-1208 的 agent 原型
 
-← [proto9](../../README.md)｜規範：[proto9/spec/aos/](../../spec/aos/README.md)（tag `spec-1208`）｜第十二輪的洞：[洞115起-第十二輪](../../../proto8/thinking/2026-12/08/洞115起-第十二輪.md)｜第十一輪的洞：[洞100起-第十一輪](../../../proto8/thinking/2026-12/08/洞100起-第十一輪.md)｜第十輪以前照的：[20261207-aos呼叫格式](../../user-advice/20261207-aos呼叫格式.md)｜過程：[agent介面-1207](../../../proto8/thinking/2026-12/07/agent介面-1207.md)
+← [proto9](../../README.md)｜規範：[proto9/spec/aos/](../../spec/aos/README.md)（tag `spec-1208`）｜洞：[洞115起-第十二輪](../../../proto8/thinking/2026-12/08/洞115起-第十二輪.md)、[洞100起-第十一輪](../../../proto8/thinking/2026-12/08/洞100起-第十一輪.md)、[洞1到99](docs/洞1到99.md)｜歷史：[各輪紀錄](docs/各輪紀錄.md)
 
-**結論（第十二輪，12-08）：timer 0.2.0、mail 0.2.1、agent 的用量（第 38～42 條）、擴充 compact 0.1.0 都做出來了，能測的都測過：`run.sh` 1103 項 PASS、0 FAIL（約 450 秒，多了第 16 節）；`real.sh` 用 `chatgpt-gpt-6-sol` 31 項 PASS、0 FAIL（42 秒，多了第 4e 節：真的用量數字、真模型壓一次）。** 第十二輪做了什麼、照哪一條、run.sh 哪一節測的，見下面「第十二輪」；第十一輪的見「第十一輪」；第十輪以前的做法照留在後面（條號是舊的 UA 版號，第十一輪改掉的在「第十一輪」裡寫了）。
+## 現在的樣子
 
-第十一輪的結論（12-08）：`run.sh` 882 項 PASS、0 FAIL（約 290 秒）；`real.sh` 27 項 PASS、0 FAIL（31 秒）。
+**結論（12-08，第十二輪做完、之後拆檔）：base、kernel、proc、hook（agent 這邊）、llm、agent-src、tooldef、agent、timer、mail 與擴充 goal、tools-call、compact 都做了；`./run.sh` 1103 項 PASS、0 FAIL（約 460 秒，不連網），`./real.sh` 用 `chatgpt-gpt-6-sol` 31 項 PASS、0 FAIL（約 50 秒）。** 12-08 第十二輪之後把 `agent.py`、`run.sh`、README 照職責拆開（只改結構、行為不變；測項的名字與數量不變），報告在 [原型拆檔-1208](../../../proto8/thinking/2026-12/08/原型拆檔-1208.md)。
 
-第十輪以前的結論（12-07）：`run.sh` 716 項 PASS、0 FAIL；`real.sh` 用 `chatgpt-gpt-6-sol` 21 項 PASS、0 FAIL。
+照的規範：tag `spec-1208` 的各檔，加上 tag 之後改過的三份——kernel 0.3.0（第 27、29 條補的句子）、agent・執行中的本體 0.2.1（第 26、32、34 條補的句子）、mail 0.2.1（第 9、11 條拿掉直接寫檔的字）。這幾句原型在第十一、十二輪就是這樣做，對過、沒改。之後（12-08 14:42）規範又改了 timer 0.2.1、mail 0.2.2、agent・執行中的本體 0.2.2、擴充 compact 0.1.1（補第十二輪的洞 116～133 裡的 11 個，多半是把原型取的做法寫進條文），**原型還沒逐條對過這四份**，下面表裡寫的是原型照的版號。
 
-## 第十二輪（12-08 下午，timer、mail、用量、compact）
+## 怎麼跑
 
-條號照 `proto9/spec/aos/` 各檔現在的編號；「16.x」是 run.sh 第 16 節（16.1 用量、16.2 compact、16.3 timer、16.4 mail）。規範沒寫、原型自己取的，run.sh 裡註「規範沒寫，原型取的（洞 N）」，洞記在 [洞115起-第十二輪](../../../proto8/thinking/2026-12/08/洞115起-第十二輪.md)。tag 之後規範補的五句（kernel 0.3.0 第 27、29 條；agent 0.2.1 第 26、32、34 條）對過，原型第十一輪就這樣做，沒改。
-
-**agent 的用量（第 38～42 條）**
-
-- 第 38 條：讀回覆的 `usage`；不是物件、in／out 不是 0 以上的整數就當沒帶（照樣答）；別的鍵（`cached`）原樣留；不放進 history。16.1。
-- 第 39 條：`last`（原樣）與 `total`（calls、known、in、out）存進 `save.json`，停了再起接著算。16.1。
-- 第 40 條：`X agent tokens [-j]`：兩行 `last`、`total`，不知道寫 `-`，有沒帶的多一行 `(N calls without usage)`。16.1。
-- 第 41 條：真的發 `llm` 事件 `{"agent", "sec"[, "usage"]}`（洞 112 沒了）；讀不懂的 usage 不帶（洞 133）。`tool`、`llm_failed` 多帶 `sec`（`exit` 是 null 的不帶）。16.1。
-- 第 42 條：不記帳，沒做東西。
-- `llm/litellm` 把 OpenAI 的 `usage` 換成 `{"in": prompt_tokens, "out": completion_tokens[, "cached": …]}`；`fake-llm` 每個回覆都帶 usage（`usage A B`、`nousage`、`badusage`，預設 in＝history 的 JSON 長度／4）。real.sh 4e。
-
-**擴充 compact 0.1.0**
-
-- `X agent compact [-k K] [指示]`（指示也可以走 stdin）。第 1 條：自己 pause（已經 paused 的不再 pause、做完也不 resume）；status 第二行 `compacting`；同時只做一次。第 2 條：最後 K 則留著（預設 6），切點落在 calls 與 tool 結果中間就往前移，還沒答到的不換；不到 2 則回 0、`nothing to compact`、不發事件。第 3 條：問自己的 llm，`tools: []`、沒有 `round`，最後一則 user 是英文請求＋指示；before_llm、llm、llm_failed 帶 `"compact": true`。第 4 條：先比再換，`(summary of N earlier entries, compacted <時間>)`。第 5 條：resume。第 6 條：llm 失敗、回 3（不擱著、不發 parked，洞 129）、被擋、空摘要、帶 calls、history 被改 → 回 1、history 不動；ctl stop 中途 → `agent stopped`（不發 compact_failed，洞 130）；叫的人斷線照樣做完。第 7 條：emit `compacted`、`compact_failed`。第 9 條：沒做完的不接著做。第 11 條：`last` 變不知道、`total` 算進去。16.2（real.sh 4e）。
-- 第 8 條：出廠附 `builtin/compact_auto`（預設不掛；掛在 `llm`，`usage.in` 超過 `X/agent/compact_at`〔沒有就 100000〕就叫 compact，洞 131）。16.2。
-- 第 6 條的「沒設 llm」做不出來（llm 沒辦法取消設定），沒測；第 10 條是提醒，沒東西做。
-
-**timer 0.2.0（agent 第 51～55 條）**
-
-- timer proc 是 agent 起的另一支行程（`./timerproc X`，自己一個 session，不登記在 kernel），用 stdin／stdout 的 JSON 行跟 agent 講話；名單存 `X/agent/timer/list.json`。第 1 條。16.3。
-- 第 2、3 條：`add`（`--name`、`-t`、`--missed`、`--every`／`--after`／`--at [--every]`、`--` 一定要有〔洞 115〕、目標只收絕對路徑、名字照事件 id、自動編 t1、t2…不重用）、`rm`、`ls [-j]`（本機時間帶時區；格式見洞 120）。16.3。
-- 第 4 條：每秒看一次；env `AOS_AGENT_SELF`、`AOS_TIMER`，cwd 跟著 agent 的 `cwd set`；add 時的 stdin 每次照交；交給對方執行時照 agent 第 36 條補 `--from X`；上一次還沒回完就跳過（log 一行）；只叫一次的叫出去就拿掉（洞 117）。16.3。
-- 第 5 條：錯過的照 `--missed`（停著時錯過的、跑著時晚超過 5 秒的，洞 116）；只叫一次的照補。16.3。
-- 第 6、7 條：失敗（非 0、叫不動 127、逾時 124）emit `timer_failed`（`output` 是最後 5 行）、log 一行；成功的不記；stdin 與目標的輸出不進 log。16.3。
-- 第 8 條：paused 時照叫。16.3。
-- agent 第 52 條：名單、編號、上次的返回碼存著（就是 `list.json`）。第 53 條：停時先停 timer（正在叫的收掉），起來的順序是能收話、叫醒子 proc、started、開 timer；timer 還沒開好時的 `X agent timer …` 等它（最多 15 秒，洞 119）。第 54 條：當掉就再開，三次起不來（報好之前或 5 秒內就結束，洞 118）就不開、status 多一行 warning、`X agent timer …` 回 1。第 55 條：agent 被 kill -9，timer proc 讀到 stdin 結束就自己停。16.3。
-- 沒測的：第 4 條「最多晚 1 秒」只測了「每秒叫得到」；第 5 條的機器休眠、時鐘被往後調（測不出來，跟停著的是同一段程式）；第 8 條「有擱著的輪時 say 自己開新的一輪」（那是 agent 第 30 條的事，第十一輪測過，timer 叫的 say 跟別人叫的一樣）；第 9、10 條沒東西做。
-
-**mail 0.2.1（agent 第 56～60 條）**
-
-- 信箱存在 `save.json`（`mail: {next, box}`）；程式在 `agentmail.py`（不叫 `mailbox.py`：跟 Python 標準庫撞名）。
-- 第 1～3 條：信的必有鍵、六種 status；send 的 from 一定是自己、不收 `--from`；put 不驗 from、不比 to。16.4。
-- 第 4 條：`put` 檢查（多查 title 一行不空，洞 122），收下回 0、不印；`X/agent/mail/.exec`（連到 `./mail-exec`）：X 跑著就整個轉給 `X/agent/.sock`（洞 121），停著時 put 檢查後放進 `X/agent/mail/spool/`、印一行英文，其他子指令回 1。16.4。
-- 第 5 條：讀不懂的放好的信刪掉、log 一行只寫原因。第 6 條：號碼一串、不重用（寄失敗也用掉，洞 124）。第 7 條：`send`（stdin 或 argv 的標題、`-j`〔to、status 不能放在 JSON，洞 123〕、`--re`〔只認收到的〕、`reply_to`、`--keep`），put 的英文那行照轉在號碼前；放不進去回非 0、log 一行只寫號碼與對方；等 put 最多 30 秒（洞 125）。第 8 條：`ls`（`-a`、`-n`、`--new`、`--in`、`--out`、`-j`）、`show [--keep] [-j]`、`rm`（有一個不在就都不刪，洞 126）。第 9 條：new_mail（跑著時一封一次，洞 127；起來時合成一次）；出廠的 `mail_notify` hook（`builtin/mail_notify`，`defs/alice` 預設掛著）最多列 5 封。第 11 條：log 只寫號碼與對方。16.4。
-- agent 第 58 條：起來時能收話之後收 spool、發 started 之後合成一次 new_mail；在這之前叫的 mail 子指令先等（最多 10 秒，洞 128）。第 60 條：開始停時先拿掉 `X/.sock`、`X/agent/.sock`，之後的 put 落到 `.exec`。16.4。
-- 沒測的：第 10 條沒東西做；put 的 `.exec` 碰到「X 正在起、`.sock` 還沒開」的那一瞬間（只靠 agent 第 58 條「每次 mail 子指令順便收」補，測不準時間）。
-
-**layout-check**：新東西都在 `X/agent/` 底下（`agent/timer/`、`agent/mail/`、`agent/compact_at`），白名單不用改。16.4。
-
-**改掉的（以前會這樣、這輪變了）**
-
-- agent 停時（`ctl stop`、kernel kill／sleep）一開始就拿掉 `X/.sock`、`X/agent/.sock`（agent 第 60 條）；以前是收完手上的才拿掉。停的這段時間 `X agent …` 叫不到，put 落到 `.exec`。
-- `defs/alice` 多掛一支 new_mail 的 notify hook `mail_notify`，`hook ls` 多一行。
-- `fake-llm` 的回覆都帶 `usage`；`extrakeys` 的 usage 多一個 `cached`。
-- `tool`、`llm_failed` 事件多帶 `sec`；`llm` 事件真的發了。
-- run.sh 舊節跟著改：10.4 的 `hook ls` 多一行（mail_notify）；10.9 先等 timer proc 起來才計時（不然新 agent 起 timer proc 會吃到那 800 毫秒）；15.5 的 `ask -k` 與 chat 之間等 0.5 秒（機器忙時兩個的 id 會對調）。
-
-**結果**：`run.sh` 1103 項 PASS、0 FAIL（450 秒；第十一輪 882 項，第 16 節加 221 項）；`real.sh` 31 項 PASS、0 FAIL（42 秒；4e 加 4 項）；跑完沒留行程。600 秒的上限沒動，可是這輪 run.sh 從約 300 秒變成約 450 秒（第 16 節自己約 120 秒，每隻 agent 多起一支 timer proc 也慢一點），離上限剩約 150 秒；機器忙時要留意。
-
-**沒做的**：llm kernel、user（第十三輪），eca、llm-self、home、iface、iface-check、安裝（第十四輪）。
-
-## 第十一輪（12-08，照 spec-1208 的底層）
-
-條號照 `proto9/spec/aos/` 各檔現在的編號；「15.x」是 run.sh 第 15 節，其他節號是舊節裡跟著改的。規範沒寫、原型自己取的，run.sh 裡註「規範沒寫，原型取的」，洞記在 [洞100起-第十一輪](../../../proto8/thinking/2026-12/08/洞100起-第十一輪.md)。
-
-**base（呼叫規則）**
-
-- 第 3 條收拾：agent、kernel 正常停時拿掉自己開的 `.sock`、`.in`、`.out`（`aoslib.serve` 停的時候刪）。15.3。
-- 第 6 條：沒有收尾時的英文改寫成「(base spec, call rule 6)」，說去看對方的 log（proc 第 9 條）；自己執行的包裝、轉手的（kernel `procs`、aoscall）照舊把對方的 N 接著傳。1.6b、1.3b。
-
-**kernel**
-
-- 第 10 條：不認得的子指令回 2、什麼都不做，英文說「(nothing done)」；`kernel log` 不再是 kernel 的呼叫。1.6、15.1。
-- 第 21 條：`ls -l` 對 add 進來的寫 `added`（洞 87）。15.1。
-- 第 22 條：`start` 收 stopped、sleeping 都可以（洞 91）；對停著、睡著的 `kernel procs <id> …` 回 127 時英文多說一句怎麼起（洞 86）。14.4。
-- 第 27 條：一起來就結束的不算起來：回 1、附它 log 最後幾行（只取這次分隔行之後的），不給 id、不列、PROC 不留（洞 100）；已經在名冊裡的 `start` 時一起來就結束，照留、記 stopped。14.1、15.1。
-- 第 28 條：`PROC/log` 由 kernel 開：0600、附加、起之前超過 1 MiB 就修剪成最後 64 KiB（從整行起）、寫分隔行 `<時間> kernel: starting <target>`。15.1。
-- 第 29 條：頂層 kernel 自己的 log 在 `K/log`（不再是 `K/kernel/log`），行首 `<時間> kernel: `；agent 同時是 kernel 時，kernel 那部分寫進同一個 `X/log`、行首 `kernel:`。頂層 kernel 還答 `state`、`log`、`ctl stop`（洞 101）。2.1、3.4、14.8、15.1。
-- 第 30 條：proc 死了（含被別人 SIGKILL），kernel 在記 stopped 之前收掉它頂層與領域夾一層的 socket、FIFO；普通檔、連結、更深的不動（洞 102）。15.1。
-
-**proc**
-
-- 第 4、16 條：`X log` 印最後 20 行、最多 1 KB（從整行起；最後一行本身超過 1 KB 就印它的最後 1 KB）；沒有 log 回 1。3.4、15.2。
-- 第 6 條：不認得的呼叫回 2、什麼都不做。15.2、15.7。
-- 第 11～15 條：log 一行 `<UTC 時間> <領域>: 一句話`；agent、kernel 只寫到 stderr，由起它的 kernel 接進 `PROC/log`；說的話不進 log（BUG 行只記是哪個指令、什麼例外）。2.1、15.1、15.2。
-
-**hook（agent 這邊）**
-
-- 第 12 條：叫不動的 hook（刪了、不能執行、socket 沒人答）放行，`X/log` 記一行「… hook <名字> could not be started (<為什麼>); let it through」；跑了而失敗的照舊擋（-b）。15.4。
-- notify hook 照舊排一條隊依序跑（第十輪以前就這樣）。
-
-**agent**
-
-- 第 12 條：不支援 proc 的 `X ctl pause`／`resume`，回 2、一行英文（洞 114）。3.1、15.5。**改掉的**：以前 `X ctl pause` 等於 `agent ctl pause`。
-- 第 15 條／llm 第 7 條：模型回的多的鍵不理。15.5。
-- 第 16 條：不自動重試；`llm_failed` 帶 `exit`（叫不動時 `null`）。15.5。
-- 第 18 條：`tools ls -j`（執行中與原始碼都收）。15.5。
-- 第 19～21、30、41 條：內建事件變 12 個，多 `started`、`parked`、`llm`（`llm` 名字保留、不發，第十二輪做，洞 112）。`started` 每次起來（含 wake）發，帶 `init`（從原始碼起是 true）；一次性的 `S agent ask` 不發。11.3、15.5。
-- 第 22～25 條：before_tool 的 -b hook 印 `{"args": {...}}` 就換掉參數，後面的 hook 拿到新的與 `orig_args`；印別的放行、記一行；叫不動的放行、不換；`tool` 事件帶 `args`（換過的）與 `orig_args`；history 留模型的原參數。15.5。
-- 第 26、34、43～48 條：停時正在跑的那一輪、收件匣的話都留著（存進 `save.json`），再起後跟下一句一起送（洞 103）；還在等的 `ask`（含 `-k`、`--queue`）與 chat 回 3、最後一行是 id，`listen` 回 1；再起後 `listen <id>` 拿得到（答過的也存，洞 108）。15.5（real.sh 4d）。**改掉的**：第九輪停時照 cancel 拿掉正在跑的那一輪（洞 90）。
-- 第 29 條：送給 llm 的多一個 `"round"`（這一輪的句子、有 from 就帶）。第 33 條：這一輪最後一筆 assistant 帶 `"ids"`。15.5、8.5（litellm 不往外送 round、ids、from）。
-- 第 30～32 條：llm 回 3 = 擱著：不併進下一句，發 `parked`、`ask` 回 3；`status` 多一行 `parked: …`（洞 113）；`ctl retry [<id>]` 重跑（擱著的、llm 失敗停下的都行，洞 107）；`ctl cancel` 不給 id 連擱著的一起丟（洞 104）。15.5。
-- 第 35～37 條：`say`／`ask`／`chat --from <絕對路徑>`；aoscall 沒給時自動補 `--from $AOS_AGENT_SELF`；history、`received`、`before_received`、`round` 都帶 from；`history ls` 印成 `user (from X)`（洞 105）；一次性的 `S agent ask` 也收 `--from`。15.5、9.6。
-- `X log`、未知呼叫（proc 第 4、6 條）照 proc 那邊。
-
-**agent-src**：第 2 條未知呼叫回 2、什麼都不做；`S agent tools ls -j`；`S agent tools call` 回 2（原始碼不跑工具）。15.5、15.6、15.7。
-
-**tools-call（擴充）**：`X agent tools call <名字>`，stdin 是參數（空＝`{}`）；照 before_tool hook（可擋、可換參數）、跑工具、發 `tool` 事件（id `ext-N`），不進 history、不算進 `done` 的 tools；忙、暫停時也馬上叫；呼叫的人斷線就停工具；agent 停時停工具、回 4。回 0（工具成功）、4（工具跑了但失敗，stdout 是工具的）、1（沒跑：沒這個工具、參數不對、被擋）。等多久是自己定的 300 秒（洞 111）。15.6（real.sh 4d）。
-
-**goal**：對過 `ext/goal.md`，第十輪以前的做法合，沒改；第 10 節照舊測。
-
-**llm**：fake-llm 收 `round`、回 3（`park`、`parkuntil <檔>`）、多帶鍵（`extrakeys`）；`llm/litellm` 不往外送 round、ids、from（8.5）。
-
-**layout-check**：白名單補 `status`、`ctl`、`cwd`、`logs`、`log.<副檔名>`（洞 97）。
-
-**沒做的**：agent 的「用量」「接上 timer」「接上 mail」三節（第十二輪），llm kernel、user（第十三輪），eca、llm-self、home、iface、iface-check、安裝（第十四輪）。
-
-
-第十輪（12-07 晚，第 125、126 段甲：agent 不另設 cwd）：
-
-- **第十輪：cwd 只有 kernel 與 proc 有**（原始碼 v0.1.5、執行中的本體 v0.1.13）：拿掉原始碼預設 `S/agent/cwd`（`agent.py` 的 `load_source` 不再讀它，擺著也不理、不警告）；`S agent cwd` 本來就不是 `agent-src` 收的指令，照舊回 2。agent 是 proc，`X cwd`／`X cwd set <絕對路徑>` 照收（proc v0.1.2）。
-- **第十輪：起來時的 cwd**：存檔裡 `cwd set` 過的（再起時，本體 v0.1.9）> agent 被起在哪（就是 `kernel exec --cwd`，沒給是 PROC：kernel v0.1.5）。agent 不用再分「有沒有給 `--cwd`」，**洞 84 沒了**。一次性的 `S agent ask` 沿用叫它的人的 cwd。
-- **第十輪：工具、hook、llm 在 proc 的 cwd 跑**；agent 自身靠 `AOS_AGENT_SELF`（工具拿得到）。run.sh 14.5：拿掉「原始碼預設 `S/agent/cwd`」「`--cwd` 蓋過它」兩項，改測擺了 `S/agent/cwd` 也不讀（沒給 `--cwd` 就是 PROC）、`S agent cwd` 回 2，`cwd set` 之後工具、llm（一支記下 cwd 再轉給 `fake-llm` 的小殼）、done 的 notify hook 都在新的 cwd 跑；`--cwd`、`cwd set`、再起接著 `cwd set` 的照舊測。
-- **第十輪的結果**：`run.sh` 716 項 PASS、0 FAIL（218 秒；第九輪 713 項，14.5 拿掉 2 項、加 5 項）；`real.sh` 用 `chatgpt-gpt-6-sol` 21 項 PASS、0 FAIL（17 秒）；跑完沒留行程。
-
-第九輪：
-
-- **第九輪：kernel v0.1.3，target 的輸出進 `PROC/log`**（第 99、100 段甲）：exec 時 kernel 先開好（附加）`PROC/log`，把 target 的 stdout、stderr 接進去；一起來就結束時 exec 回 1，英文說是 kernel 失敗、附**這一次**起來寫的最後幾行（最多 20 行，我們取的），並說它照留成 stopped（`kernel start` 再跑、`rm --kill` 刪）（14.1、2.1）。洞 73 解。
-- **第九輪：BODY 改名 PROC，本體直接住 `K/kernel/procs/<id>`**（第 100、101 段）：真的資料夾，不另開 `K/bodies/`、不連結；add 進來的照舊是符號連結。`rm <id>` 碰到 exec 起的拒絕（返回 1，英文叫人用 `rm --kill`，第 102 段甲），`rm --kill` 停掉它並刪掉整個 PROC；add 進來的 rm 只拿掉連結（2.6、14.1）。
-- **第九輪：kernel 自己的 log 在 `K/kernel/log`**（第 104 段）：`K log` 拿掉（回 2）；`K kernel log` 與可讀檔 `K/kernel/log` 印出它（3.4）。
-- **第九輪：停了留著、再起（kernel v0.1.4、本體 v0.1.9）**（第 105 段乙）：proc 自己結束（`ctl stop`、當掉）或被 `kill` 都記 stopped，照樣在 `ls` 與 `procs/` 裡；`ls -l` 一行 `id TAB running|stopped|sleeping TAB target`；`kernel start <id>` 用同一個 PROC 再起；agent 每回完一個呼叫、每結束一輪就把 history、system、llm、tools（含 `--desc`）、hooks、goal、`cwd set` 的值、下一個 id 存進 `PROC/agent/save.json`，再起時接著用（蓋過原始碼預設，14.3）。kernel 的名冊存 `K/kernel/registry.json`。
-- **第九輪：三對各歸各層**（第 109 段甲）：proc v0.1.2 可選的 `X ctl pause [-t S]`／`X ctl resume`，agent 照收（＝`agent ctl pause|resume`，3.1）；`ctl stop` 歸 proc；`start`、`sleep`、`wake` 歸 kernel：`kernel sleep <id>` 停掉、記 sleeping，`kernel wake <id>` 再起；kernel 收到 SIGTERM 時把它 exec 起、還跑著的全部一起停掉、記 sleeping，下次起來自動叫醒（14.4、14.9）。`kill` 之後記 stopped。`start` 只收 stopped、`wake` 只收 sleeping（我們定的，錯了英文會指另一個）。
-- **第九輪：cwd 取代 ws（kernel v0.1.5、proc v0.1.2、原始碼 v0.1.4、本體 v0.1.11；第十輪拿掉 `S/agent/cwd`，見上）**（第 110～112 段）：`kernel exec --cwd <絕對路徑> <target>`（target 就起在那裡）；proc 可選 `X cwd`（印）、`X cwd set <絕對路徑>`（相對的回 2、不是資料夾回 1）；agent 的工具、hook、llm 都在這個 cwd 跑；原始碼預設 `S/agent/cwd`（相對的從 `S/agent/` 算，同 llm）。起來時：之前 `cwd set` 過、存著的 > `--cwd` > `S/agent/cwd` > PROC（14.5）。
-- **第九輪：`AOS_KERNEL`、agent 也是 kernel（kernel v0.1.5、本體 v0.1.10）**（第 106～108 段）：kernel exec 給 target env `AOS_KERNEL=K`；跑著的 agent 也合 kernel 規範——`X kernel exec|kill|add|rm|ls|start|sleep|wake|procs|log`，三種切法（`X kernel ls`、`X/kernel ls`、`X/kernel/ls`）都通，子 agent 住 `X/kernel/procs/<id>`、拿到的 `AOS_KERNEL` 就是 X。kernel 的程式抽成 `kernlib.py`，`kernel` 與 `agent.py` 共用。agent 停（stop、kill、sleep）時它起的子 agent 一起 sleep，再起時一起醒（14.6、14.9）。agent 的工具拿到的 `AOS_KERNEL` 是 agent 自己（見洞 85）。
-- **第九輪：cancel（本體 v0.1.8）**（第 101 段甲乙）：`agent ctl cancel` 發內建事件 `cancelled`、JSON 帶 `"ids"`（被丟掉的 id；正在跑的那一輪等它真的停下才發）；`agent ctl cancel <id>` 只丟停著的那一句（它的 listen 回 `cancelled`、其他照等），不給 id 照舊全丟；`cancelled` 是第九個內建事件、不能 emit（14.10、11.3）。洞 74 解。
-- **第九輪：子領域包好（呼叫格式 v0.0.10 第 9 條）**（第 103、104 段甲）：根基頂層只放 `.sock .in .out .exec .iface .aosm` 與 `state log src`，其他放 `X/<領域>/`。原型照改：拿掉 `PROC/status`（連到 state 的連結；`X status` 呼叫照收），kernel 的 `bodies/`、`log` 收進 `K/kernel/`。檢查程式 `layout-check ROOT...`（先放在這個夾）：違規一行一個、返回 1；沒有就印 `ok`、返回 0；用法錯或根基不在 2；也往下查 kernel 留著的每個 proc 根基（`X/kernel/procs/<id>` 真的資料夾；add 進來的連結不查）（14.8、14.14；real.sh 4c）。
-- **第九輪：包裝拆收尾**：自己執行、裡面接 `.sock` 的包裝一律用 `aoscall`（拆收尾、拿 N 當自己的返回碼）：`builtin/` 兩支本來就是；run.sh 加一支 `aoscall` 包 `.sock` 工具的小殼，收尾 1 → 小殼返回 1、輸出沒有 NUL、當工具是 `ok: false`（14.12）。洞 77 在原型裡的部分解。
-- **第九輪：goal 的「第 N 次」數總共的**：`goal: <內容> (reminder <total>)`（12.6、12.10）。洞 79 解。
-- **第九輪：有 `.sock`／`.exec` 的 proc 自己收 `state`、`log`**：agent 本來就收（3.2、3.4），子 agent 也測了（14.7）。洞 81 解。
-- **第九輪：`ctl stop` 收完手上的呼叫、kill 等 5 秒**：stop 時正在等的 listen 回 `agent stopped`（返回 1、有收尾）；跑到一半的那一輪也回 `agent stopped`（原本是 `cancelled`）；正在等下一句的 chat：伺服器關門時把還在答的連線的讀端關掉（`SHUT_RD`），chat 讀到 stdin 結束就照常收尾（0）（14.11）。關門時所有 sock 一起等（最多 2 秒，原本一個一個各等 2 秒）。`kernel kill` 對 exec 起的：SIGTERM 後等 5 秒才 SIGKILL（14.2 用一支不理 SIGTERM 的量了約 5 秒）。洞 82 解。
-- **第九輪：AI 定的四條**：扣住只從最後一個 NUL 起（第八輪就這樣，洞 75）；英文失敗說明說是誰失敗——kernel 自己的錯一律 `error: kernel <K>: …`（返回碼不變；轉發來的 proc 回覆照原樣，洞 76）；chat 裡 3 比 1 優先（第八輪就這樣，洞 78）；根基本身就是 socket 檔時，沒收尾那行不再編 log 路徑，改說 `the root is itself a socket file, so there is no <root>/log to point at; ask whoever runs it.`（14.13；洞 80 解）。
-- **第九輪新撞到的**：AF_UNIX 路徑最多 107 位元組，根基一層套一層（子 agent 的 `…/K/kernel/procs/alice/kernel/procs/alice/kernel/exec.sock` 放在 run.sh 的暫存夾就超過）就綁不起來——`aoslib.unix_addr` 碰到 100 位元組以上的路徑改走 `/proc/self/fd/<夾的 fd>/<檔名>` 綁、連（Linux 才有；14.6 測了），見洞 83；其他見洞 84～99。
-
-以下是第八輪的（第九輪改掉的地方標「第九輪」）：
-
-- **第八輪：收尾帶回返回碼**（呼叫格式 v0.0.9 第 6 條，第 84～86 段）：走 `.sock`、`.in/.out` 的回覆最後附 `\0exit N\n`；`aoslib.serve` 每次回完都送（`ctl stop` 那種回完就要停的，伺服器關門時最多再等 2 秒讓正在回的連線送完收尾，04 細化 E8）；發起端（`aoscall`、agent 叫工具／hook／llm、kernel 轉發、kernel 對 add 進來的 proc 叫 `ctl stop`）拆掉它、拿 N 當返回碼；沒收尾＝125，在已收到的內容後面另起一行英文叫人看對方的 log（`"<根基> log"`、可讀檔 `<根基>/log`）；格式不對（N>255、前導 0、收尾後還有東西）當沒收尾；內容裡出現一樣的位元組照原樣當內容（1.3b、1.6、1.6b 測了 04 細化第七節那 11 種情形）。**第一行 `error:` 不再當成敗判斷**：走 `.sock` 的工具、能擋的 hook、llm 一律看 N（9.8：`.sock` 工具印 `error: …` 但收尾 0 算成功、收尾 1 算失敗、沒收尾算失敗 125；10.10：`.sock` hook 收尾 1 擋、收尾 0 放、關線沒收尾也擋；`.sock` llm 收尾 1 算沒問成），伺服器那邊「非 0 卻沒以 `error: ` 開頭就記 BUG」拿掉（BUG 只剩處理程式丟例外）；豁免清單跟著沒了。`error: ` 只是習慣，失敗說明照樣帶（返回碼 3 不帶，見下）。
-- **第八輪：kernel**：`procs` 拆掉 proc 的收尾換成自己的（一次回覆只有一個收尾，2.3 用原始位元組驗了）、返回碼照傳（proc 回 1 就是 1、proc 沒收尾就是 125），找不到 proc 回 127；`exec` 一秒內回完（`<id>\n\0exit 0\n`，2.1 用原始位元組量了 < 1 秒）；`kill` 成功不印、只有收尾（第 4 段，原本就這樣，2.1 加測原始位元組），失敗回 1 與英文；add 進來的 proc 對 `ctl stop` 沒回收尾時 `rm --kill`／`kill` 回 1 `did not stop: it did not answer in full: …`（2.3）。
-- **第八輪：返回碼 3**（agent v0.1.0 第 5 條，第 87 段）：ask 碰到它那輪沒問成或被擋（不帶 `-k`）、ask `-t` 逾時但已收進這一輪（含停著等下一輪的）、`ctl pause -t` 逾時，都回 3；ask 的最後一行是那句的 id。不是 3 的：退回的（124）、被 before_received 擋（1）、listen 拿到退回或 cancel 掉的 id（1）、一次性 `S agent ask`（llm 失敗 1、逾時 124）（5.6、8.3、8.8～8.11、10.3、10.6、10.10、4.1）。**`agent ctl pause -t S`** 新做（原型原本沒有）：最多等 S 秒，逾時回 3、英文說要求照留，之後照樣停住（6.3）。
-- **第八輪：chat 不乾等**（總題目頁第 6 題乙，第 91 段）：一句那輪沒問成就印一行 `(llm failed: <原因>)`（被擋 `(llm blocked: …)`）、接著讀下一句；下一句送出時停下的那句跟著送、共用一個回答、只印一次；`chat -k` 照樣等。結束返回碼：全部答到 0、有句子被拒或失敗 1、最後一句停在沒問成的那輪 3（最後一行 id）（8.12）。
-- **第八輪：其他**：proc v0.1.1 可選 `X/log`——agent 的 `PROC/log` 本來就在根基裡，加上 `X log` 呼叫（走 `.sock` 也印出它）；kernel 的 `K/log` 也收 `K log`（3.4；**第九輪**改成 `K/kernel/log`、`K kernel log`）。goal 用過工具也照催、連續次數歸 0，`goal set -m M` 是總上限、沒設就無上限（第 82 段第 5 題乙；12.6、12.10）。unix 路徑先看 `/`（第 97 段）：`/` 開頭一律是絕對路徑，`$W/a://b` 收得下（2.1），不以 `/` 開頭又含 `://` 的才不是 unix 路徑。一次性 ask 的失敗原因縮成一行（10.10）；跑著那隻的 ask（返回碼 3）原因照原樣、幾行都可以（10.10 的 `.sock` llm 回兩行）。讀不出來的可讀檔回 126 加英文（原本丟 Python 例外，04 細化 E3）。
-
-以下是第七輪以前的（第八輪改掉的地方標「第八輪」）：
-
-- ~~**成敗不靠返回碼**（第 56 段乙）~~（**第八輪由呼叫格式 v0.0.9 取代**，見上）：走 `.sock` 不傳返回碼，原型自訂的 `\0exit N\n` 結尾拿掉，`aoscall` 走 `.sock`／`.in/.out` 時有回覆就 0；agent、kernel 的指令失敗時 stdout 第一行一律 `error: <英文>`（自己執行時返回碼也非 0），成功時不以它開頭；stderr 一律不印。run.sh 走 `.sock` 的失敗一律看第一行（第 1.6、13.3 節）。
-- **找法只往下**（第 57 段）：N 叫得動（可執行檔、`.exec`、`.sock`、`.in/.out`）就整串交給 N，叫不動才看 N/a，一律不往上；`.aosm` 的 `"lookup": "deep"` 改成從最深的試、叫不動退一層；找到底是叫不動的普通檔就印出它、其餘 argv 與 stdin 不理（第 58 段；1.4 節）。`.in/.out`（兩個 FIFO）也做了（1.3b）。
-- **ctl／status 各管各的**（第 59 段乙）：`X agent ctl pause|resume|cancel`、`X agent status`（＝`X agent state`，也是可讀檔 `X/agent/status`）；proc 的 `X ctl stop`、`X/state`（`running`／`stopping`）照舊，兩邊不再互收（3.1、3.2）。
-- **hook**（第 52～54 段）：同一隻的 notify hook 排成一列、照事件順序一個跑完才下一個（同事件照 ls 順序），agent 不等，逾時（預設 60、`-t`）就殺掉換下一個（10.9）；叫 hook 時 env 多 `AOS_HOOK_EVENT`（內建與 emit 都帶）；`before_` 開頭保留給內建，掛在不存在的 before_ 事件上（有沒有 `-b` 都一樣）回 error 並列出現有的三個（11.5）；done 事件多 `"tools"`。
-- **goal**（第 52 段甲；**第八輪改成 K>0 歸 0 照催、加 `-m`**，見上）：只掛一個 done 的 notify hook → `X agent goal remind --tools K`，K>0 歸 0 不催；tool 上的 hook 與 `goal progress` 拿掉（12.x）。
-- **ask 不乾等**（**第八輪改成返回碼 3、不帶 `error: `、最後一行 id**，見上；第六輪，第 64～66 段，條文 v0.1.3 第 128～129 行）：不帶 `-k` 的 ask，它那句所在的這一輪 llm 沒問成或被 before_llm 能擋的 hook 擋下，馬上回：stdout 第一行 `error: llm failed: <原因>` 或 `error: llm blocked: <原因>`，第二行起英文說明這句（附 id）還留在 history、下一輪會一起送、之後可 `listen <id>`、或改用 `-k`；話照留（status 的 `waiting:` 行照舊）。`ask -k`／`--keep-waiting` 照樣等到被答到或 `-t` 逾時（逾時是原本的第三種說明）；listen、chat 不受影響，照樣一直等（8.3、8a 的 8.8～8.10、10.3、10.6 測了；`real.sh` 4b 用真的 `llm/litellm` 打一個沒人聽的埠測了）。
-- **檔尾那串小洞**逐條確認：say 等能擋的 hook 才回（10.3）、`agent ctl pause` 真的停住才回（6.1）、`--` 隔開（5.1、8.1）、`--desc -`（9.5）、`tools/` 撞名取排序第一個＋警告（4.3）、`S/agent/llm` 相對路徑從 `S/agent/`（4.3）、agent 與 kernel 起來時清掉繼承的 `AOS_AGENT_SELF`／`AOS_PROC_SELF`／`AOS_HOOK_EVENT`（2.1、9.6）、ask 逾時碰到 hook 中算沒收進去（10.8）、listen 退回的 id 回 `error: withdrawn …`（5.6）、人在一輪中叫 `goal remind` 不催、不算失敗（12.10）。原本沒做而這輪補上的：pause 等停住、撞名的警告寫明取了哪一個、清掉 `AOS_HOOK_EVENT` 與 kernel 也清。
-- **第七輪：對上檔尾「原型第四輪撞到的小洞，AI 直接定」**（原型原本跟它不一樣的四處，照規範改）：① 停著等下一輪的那幾句，`X agent ctl cancel` 在 idle 時就丟掉它們（原本 idle 一律回 error；8.11）；② kernel 不收 target 自己的輸出（原本收進 `K/logs/<id>.log`），kernel、agent 的行程 log 各寫自己的檔 `K/log`、`PROC/log`（2.1）；③「不是 unix 路徑」照字面改成「含 `://` 的」（**第八輪改成先看 `/`**）（原本只認開頭的 `scheme://`），agent 的 `llm set`、`tools add`、`hook add` 也照這條（2.1、2.5、8.1、9.1、10.1）；④ 工具、llm 各 300 秒的逾時是 `agent.py` 自己的，補記在「自己定的」。順著再掃：找檔規則碰到 `.sock`／`.in`／`.out` 名字（第 69 段）原本做對了但沒測，補了 4.3 兩項。
-
-`kernel exec $(realpath defs/alice)` 一秒內回完（第九輪：本體＝`K/kernel/procs/alice`，真的資料夾）（id 與收尾；實測約 0.3 秒，含 `aoscall` 啟動）；`X kernel ls`、`X/kernel ls`、`X/kernel/ls`、往 `X/.sock` 寫 `kernel ls`、往 `X/kernel/.sock` 寫 `ls`、`X.sock` 六種寫法結果相同（`X/kernel/ls` 是 kernel 多開的 `K/kernel/ls.sock`，因為不往上找了）。其餘（說話、插話共用回答、`--queue`、ask `-t`、history、system、llm、tools、emit、goal）照舊跑得出來。run.sh 的模型是假的（`fake-llm`），不連網。**照字面做卡住或要自己定的地方有 99 處**，由條文解了的標「已解」（1、2、5、13、14、22、26、27、32、33、37、39、40、42、44、45、52，第七輪對上檔尾第四輪的 47、48、50、51、53、54、55 等；第八輪：返回碼回來了解掉 58、59、67，chat 不乾等解掉 68，先看 `/` 解掉 72，`pause -t` 解掉 65 的一半）；第八輪新撞到的是 75～82：最要緊的是**轉發與包裝**——kernel `procs` 轉來的 125／127 分不出是 kernel 的還是 proc 的（76）、shell 裡用 `nc -U` 之類包一層的會把收尾當內容（77）——以及「`X log` 照第 4 條就是印出它」對有 `.sock` 的 proc 不成立（81）。第九輪解掉 73、74、77（原型裡）、79、80、81、82，76 改成英文說是誰；第十輪（第 126 段甲）解掉 84；新撞到的是 83～99：最要緊的是 **AF_UNIX 路徑上限 × 根基一層套一層**（83）、kernel 被 SIGKILL 後再起會不會重複跑同一個 PROC（88）、一層層的 kill 等待加起來超過上一層的 5 秒（92）。第八輪以前還開著的大的：「只往下」之後 `(N，a b c)≡(N/a，b c)` 要靠物件在每個前綴擺東西（56）；notify 一列被一支慢 hook 拖住（61）；goal 每輪都用工具時沒設 `-m` 就一直催（63、79）；target 起來就死看不到原因（73，總題目頁第 13 題未定）；cancel 丟別人的話、不發事件（74，第 14 題未定）。eca agent 規範這輪**沒做**（要 tmux 與真的 CLI）。
-
-## 夾裡有什麼
-
-| 檔 | 做什麼 |
-|---|---|
-| `aoslib.py` | 共用：呼叫格式 v0.0.9（第 4 條只往下找、`.aosm` deep、自己執行／`.sock`／`.in/.out`、普通檔印出；第 6 條收尾：送、拆、邊收邊印時扣住、沒收尾 125 與那行英文）、unix socket 小伺服器（回完送收尾；關門時幾個 sock 一起等正在回的連線、先關它們的讀端；第九輪）、100 位元組以上的 socket 路徑走 `/proc/self/fd/<fd>/<名>`（第九輪）、會丟例外的 argparse、unix 路徑判斷、找檔規則、role JSON、JSON Schema 小子集、讀 tooldef |
-| `aoscall` | 給殼用的呼叫：`aoscall ROOT [argv...]`，stdin 照轉；返回碼是對方的（自己執行的照傳；走 `.sock`／`.in/.out` 的是收尾的 N，收尾拆掉；沒收尾 125）；讀的人先走了（`\| head -1`）就安靜丟掉剩下的 |
-| `kernel` | kernel 常駐：`kernel K` 開 `K/.sock`（argv 以 `kernel` 開頭）、`K/kernel/.sock`（不帶 `kernel`）與 `K/kernel/{exec,kill,add,rm,ls,start,sleep,wake}.sock`，事情交給 `kernlib.Kernel`；自己的 log 寫 `K/kernel/log`；起來時清掉繼承的四個 `AOS_*`、叫醒上次停時 sleeping 的；SIGTERM 時把跑著的全部 sleep |
-| `kernlib.py` | kernel 本身（第九輪抽出來，`kernel` 與 `agent.py` 共用）：exec `[--cwd]`（PROC＝`K/kernel/procs/<id>` 真的資料夾、target 不帶 argv、env `AOS_PROC_SELF=PROC`、`AOS_KERNEL=K`、stdout＋stderr 接進 `PROC/log`、一秒內回完、一起來就死附最後幾行）、kill（SIGTERM、5 秒、SIGKILL）、add、rm `[--kill]`、ls `[-l]`、start、sleep、wake、procs（換收尾、返回碼照傳、找不到 127）、log；名冊 `K/kernel/registry.json`（停了留著）；自己的錯說 `kernel <K>: …` |
-| `agent.py` | 執行中的 agent（一支行程，開 `PROC/.sock` 與 `PROC/agent/.sock`、寫 `PROC/state`〔proc 的〕、`PROC/agent/status`〔agent 的〕與自己的 log `PROC/log`〔`X log` 也印〕；v0.1.0～0.1.11，含返回碼 3、ask `-t`、`-k`、chat 不乾等、`ctl pause -t`、emit、notify 一列、goal `-n`／`-m`、cancel `<id>` 與 `cancelled` 事件、`X ctl pause|resume`、`X cwd [set]`、存檔 `PROC/agent/save.json`、自己也是 kernel〔`PROC/kernel/`，子 agent 住 `PROC/kernel/procs/<id>`〕；v0.1.12、v0.1.13）＋讀原始碼夾的預設（第十輪起不讀 `S/agent/cwd`）＋一次性 ask |
-| `agentmail.py` | 第十二輪：mail 0.2.1（agent 第 56～60 條）——信的檢查、spool、`MailMixin`（`put`、`send`、`ls`、`show`、`rm`、new_mail） |
-| `mail-exec` | 第十二輪：`X/agent/mail/.exec` 連到它；X 跑著就轉給 `X/agent/.sock`，停著時 put 放進 `X/agent/mail/spool/` |
-| `timerproc` | 第十二輪：timer 0.2.0 的 timer proc（agent 起、不登記在 kernel；stdin 結束就停） |
-| `layout-check` | 呼叫格式 v0.0.10 第 9 條的檢查（第九輪；先放這裡）：`layout-check ROOT...` 印違規、返回 1，沒有就 `ok`、0；也查 kernel 留著的 proc 根基 |
-| `agent-src` | 原始碼夾的 `.exec`（`S/.exec` 是連到它的符號連結）：不帶 argv、有 `AOS_PROC_SELF` 就在那裡起成一隻（kernel exec 用的）；`agent ask [-t S] [-k]`、唯讀的 `agent llm|system|tools|hook` |
-| `llm/litellm` | 真的 llm：v0.1.3 最小格式 ⇄ OpenAI chat completions，打本機 LiteLLM proxy；只准 `chatgpt-*`／`gpt-*` 模型；不讀、不送、不印任何金鑰 |
-| `fake-llm` | 假模型：最後幾句 user 寫 `use NAME {json}` 就回 call；`slow S`、`llmfail`、`badjson`、`show system|tools|descs|history|args|self` |
-| `tools/` | 範例工具：`echo`、`fail`、`notool`（檔案）、`add/`、`sleep/`（資料夾＋`tooldef.json`） |
-| `builtin/` | 第十二輪多兩支：`mail_notify`（new_mail 的 notify hook，對自己 say 一句）、`compact_auto`（llm 的 notify hook，預設不掛）。goal 掛的兩樣：`goal_done`（工具，叫 `$AOS_AGENT_SELF agent goal done`，看 `aoscall` 的返回碼判斷成敗）、`goal_remind`（done 事件的 notify hook，小殼，用事件 JSON 的 `"agent"`、`"tools"` 叫 `X agent goal remind --tools K`） |
-| `defs/alice/` | 範例原始碼夾：`.exec`、`agent/llm`、`agent/system.md`、`agent/tools/{echo,add}`、`agent/hooks/before_tool/blockable/deny-danger`、`agent/hooks/new_mail/notify/mail_notify`（第十二輪，連到 `builtin/mail_notify`） |
-| `run.sh`、`out.txt` | 一鍵驗收與上一次的結果（不連網；第 14 節是第九輪的） |
-| `real.sh`、`real-out.txt` | 真模型跑一題與上一次的結果（proxy 沒開就 SKIP） |
-
-## 一鍵重現
-
-`./run.sh > out.txt 2>&1`：整支 600 秒上限（第九輪從 300 調上來：機器很忙時第八輪那份就要近 300 秒，第九輪又多了兩支 kernel 與 5 秒的 kill）、每個指令 20 秒上限，不會掛住；暫存在 `~/.aos/scratch/agent-1207/run-<時間>-XXXX/`（新的空夾，不刪）；開頭 unset 所有 `AOS_*`；`t` 的期待值（第八輪起走 `.sock`、`.in/.out` 也有返回碼）：`0`＝成功（返回 0、第一行不是 `error: `）、`E`＝失敗（返回非 0 且不是 3、第一行 `error: `〔我們的習慣〕）、`E<n>`＝返回 n 的失敗、`T`＝收下了還沒做完（返回 3、第一行不是 `error: `；ask 的另外查最後一行是 id）、純數字＝只看返回碼。第 1 節起三個 `.in/.out` 小伺服器（`$W/ioserver.py`，一個不送收尾）、一支 `$W/sockserver.py` 開十一個測試用 `.sock`（`$W/sk/`：固定回覆的 `fix.sock`〔ok、fail、none、half、inner、fakeend、split、stream、big、lead0、after、emptyok〕，以及當工具、hook、llm、proc 用的，收尾 0／1／沒有），`$W/rawchk.py` 直接開 socket 看原始位元組（收尾、只有一個 NUL、一秒內）；2.1 另起一個帶著三個 `AOS_*` 的 kernel，各自用完就殺；8a 節（ask 不乾等）在背景跑兩個 `ask -k`（輸出與返回碼寫進 `$W/k.out`，10.3 的寫進 `$W/kb.out`）；8b 節在 127.0.0.1 隨機埠起一個假的 OpenAI 伺服器（`$W/fakeoai.py`）驗 `llm/litellm` 的轉換，驗完就殺；第 14 節（第九輪）另起一個 kernel `$W/K3` 測 agent 也是 kernel（子 agent）、kernel 停了再起會叫醒（各自用完就殺），並起一支不理 SIGTERM 的 `$W/stubborn` 量 kill 的 5 秒；最後殺 kernel、確認 agent 跟著走（用 `/proc/*/environ` 的 `AOS_PROC_SELF` 找）、殺測試 `.sock`、`pgrep` 確認沒有留下任何行程、`$W` 底下所有 log 沒有 `BUG` 或 `Traceback`（處理程式丟例外才會有；第 13 節）。
-
-**真模型**：`./real.sh > real-out.txt 2>&1`（可帶一個參數換模型，例如 `./real.sh chatgpt-gpt-6-luna`；只准 gpt／chatgpt 系，別的 `llm/litellm` 會回 2）。先 `curl localhost:4000/v1/models`，失敗就印 `SKIP` 退出 0；開著就在 `~/.aos/scratch/agent-1207/real-<時間>-XXXX/` 擺一份原始碼夾 `calc`（llm＝`llm/litellm --model <模型>`、tools 只有 `add`、system 叫它一定用工具算、`hooks/done/notify/keep-done` 留下 done 事件與 `AOS_HOOK_EVENT`），kernel exec 起來，`ask -t 120` 問 `987654321987654321 + 123456789123456789`，檢查回答（第一行不是 `error: `）含 `1111111111111111110`、history 裡有 add 的 call 與 tool 那則（ok、結果正確）、done 事件 `"tools"` ≥ 1 且 hook 拿到 `AOS_HOOK_EVENT=done`、status 只有 `idle`；接著（4b，v0.1.3 ask 不乾等）`llm set` 成同一支 `llm/litellm` 但 `--url` 指到 127.0.0.1 一個沒人聽的埠，問 `1234567 + 7654321`：不帶 `-k` 的 ask 要馬上以返回碼 3 結束、第一行 `llm failed: litellm: cannot reach …`、後面英文附 id、最後一行是 id；再 `llm set` 回 proxy，`ask -k -t 120` 一句「回答上面的問題」要答出 `8888888`、`listen <id>` 拿到同一個回答、status 只有 `idle`；（第九輪，4c）`kernel kill` 再 `kernel start`，history 行數不變、問「這段對話第一題加法的結果」要答出第一題的和，`layout-check K` 要 `ok`；整支 180 秒上限，最後殺 kernel、確認沒留行程。上一次：12-07 第九輪用 `chatgpt-gpt-6-sol` 21 項 PASS、0 FAIL，問一題約 4 秒、整支 19 秒（第八輪 17 項）。
+- **`./run.sh > out.txt 2>&1`**：一鍵驗收（假模型 `fake-llm`，不連網）。一定要在這個夾裡用 `./run.sh` 跑（它會 `exec timeout … "$0"` 給自己整支 600 秒上限）；每個指令 20 秒上限；暫存在 `~/.aos/scratch/agent-1207/run-<時間>-XXXX/`（不刪）；開頭 unset 所有 `AOS_*`；結尾殺掉 kernel、確認沒留下行程、所有 log 沒有 `BUG`／`Traceback`，最後一行 `TOTAL: N PASS, M FAIL`。`run.sh` 本身只剩開頭的準備與結尾的 `TOTAL`：共用函式在 `tests/lib.sh`、測試用的 hook／工具／伺服器與 kernel 在 `tests/fixtures.sh`、每一節一個 `tests/<節號>-<名>.sh`，照原本的順序 source（1～12、14、15、16，最後 13）。節與節共用前面起的 kernel、agent 與變數，**不能只跑某一節**。跑的時候不要改 `run.sh` 與 `tests/` 底下的檔。
+- **`./real.sh > real-out.txt 2>&1`**：接本機 LiteLLM proxy（`localhost:4000`）的真模型跑幾題（可帶一個參數換模型，例如 `./real.sh chatgpt-gpt-6-luna`；只准 gpt／chatgpt 系）；proxy 沒開就印 `SKIP`、退 0。整支 300 秒上限。
+- 期待值的寫法（`t` 的第二個參數）：`0`＝成功（返回 0、第一行不是 `error: `）、`E`＝失敗（返回非 0 且不是 3、第一行 `error: `〔我們的習慣〕）、`E<n>`＝返回 n 的失敗、`T`＝收下了還沒做完（返回 3）、純數字＝只看返回碼。
+- 拆檔前 README 寫的細節（各節起了哪些測試伺服器、real.sh 每一步問什麼）照原字在 [docs/拆檔前的檔案表與跑法.md](docs/拆檔前的檔案表與跑法.md)，現在仍然對。
 
 自己接真模型：`./aoscall X agent llm set $(realpath llm/litellm) --model chatgpt-gpt-6-sol`（`llm set` 後面的參數原樣帶給它：`--model`、`--url`〔預設 `http://localhost:4000/v1/chat/completions`〕、`--effort`〔送成 `reasoning_effort`〕、`--temperature`、`--max-tokens`、`--timeout`〔預設 120 秒〕）。
 
@@ -209,145 +32,102 @@
 ./aoscall defs/alice agent ask hi       # 一次性
 ```
 
-## 自己定的（規範沒說或叫我們自己定）
+## 檔案一覽
 
-- **成敗**（v0.1.0 第 5 條、kernel 成敗；第八輪起依呼叫格式 v0.0.9 第 6 條，第 84～88 段）：看返回碼，自己執行、`.sock`、`.in/.out` 都一樣（後兩者是收尾的 N）。失敗時 stdout 英文說明原因（幾行都可以）、**第一行照樣加 `error: `**——規範不要求（第 84 段後撤了），是我們留著的習慣（省得改測項的比對字串，人看也清楚）；**返回碼 3（收下了、還沒做完）不加**，它不是失敗；listen 拿到退回或 cancel 掉的 id 是 1、`error: withdrawn: …`／`error: cancelled`（UA「AI 自己加的」寫 stdout `withdrawn: …`、題目頁擬定寫 `cancelled …`，我們多了習慣的前綴）。stderr 一律不印。`aoscall`：返回碼就是對方的；它自己 127＝那裡沒有能叫的、126＝連不上／跑不起來／讀不出來、125＝回覆沒收尾、2＝用法錯。**自己執行時我們用的返回碼**：0 成功、1 做了但不成（含一次性 ask 碰到 llm 沒問成或被擋）、2 用法錯、3 收下了還沒做完（ask、`ctl pause -t`）、124 ask 逾時退回了（`S agent ask` 一律 124）。伺服器端：處理程式丟例外時回 1、在行程 log 記一行 `BUG`（run.sh 13.3 查）；原本「非 0 卻沒以 `error: ` 開頭就記 BUG」第八輪拿掉。**agent 叫工具、hook、llm**（第八輪）：三條路一律看返回碼（`.sock`／`.in/.out` 是收尾的 N，沒收尾 125＝失敗：工具 `ok: false`、能擋的 hook 擋、llm 沒問成）；原本「走 `.sock` 一律當 0」拿掉（洞 59 解）。**kernel 自己的失敗**（第九輪，「英文說是誰失敗」）：說明一律 `error: kernel <K>: …`（K 是那個 kernel 的根基；agent 當 kernel 時就是 agent 的根基），返回碼不變；`procs` 轉發來的 proc 回覆照原樣。
-- **收尾的細節**（呼叫格式 v0.0.9 第 6 條；以下是我們的做法）：伺服器的處理程式回來後送 `\0exit N\n`（N 不在 0～255 時送 1）。發起端整份收完才判斷的（agent 叫工具、hook、llm、kernel 對 proc 叫 `ctl stop`）：最後一個 NUL 在最後 16 位元組內、而且從它起剛好是合規的收尾，才算有收尾。**邊收邊印的**（`aoscall`、kernel `procs`）：只扣住「最後 16 位元組裡最後一個 NUL 起」的那段，沒有 NUL 的就馬上印——UA 檔尾 AI 寫的「最後 16 個位元組先留著」照字面會讓短的回答（`chat` 的一行）卡到整個回覆結束才看得到，第八輪改成只扣 NUL 起的（見洞 75；8.12、1.6b 測了一行 3 位元組的馬上印出）。沒收尾時的那行：`error: the reply from <target> ended without its closing "exit N" (call format v0.0.9 rule 6), so this call counts as failed (exit 125). The other side may have crashed or cut the reply short; see its log ("<根基> log", the readable file <根基>/log, proc v0.1.1, if it keeps one).`，內容沒以換行結尾時先補一個換行；`<根基>` 是 target 去掉 `/.sock`、`.sock`、`/.`、`.`（見洞 80）；第九輪起給的根基本身就是那個 socket 檔時（`aoscall X.sock …`），不編路徑，改說 `the root is itself a socket file, so there is no <root>/log to point at; ask whoever runs it.`。逾時（124）、取消（130）是發起端自己的，跟收尾無關。**`ctl stop` 與收尾**（04 細化 E8）：agent、kernel 關門時先不收新連線，再最多等 2 秒（kernel 1 秒）讓正在回的連線送完收尾（取代原本的 `sleep 0.2`）；還沒回完就被 SIGKILL 的，對方拿到 125。第九輪：幾個 sock 一起等（原本一個等完才等下一個），等之前先把還在答的連線的讀端關掉（`SHUT_RD`），讀 stdin 讀到一半的（chat 等下一句）看到 stdin 結束、照常回完。
-- **呼叫格式第 4 條的找法**（第 57、58 段）：預設從給的根基 N 開始、只往下：N 叫得動（自己執行 > `.sock` > `.in/.out`，含 `N.sock`、`N.in`/`N.out`）就整串 argv 給它；叫不動、N 是資料夾就看 N/a，以此類推；N 是叫不動的普通檔（沒執行權、不是 sock）就印出它、其餘 argv 與 stdin 不理；路徑不存在或 argv 用完就是「沒有能叫的」。**`.aosm`**：只讀給的那個根基的 `N/.aosm`（JSON）；`{"lookup": "deep"}` 時先沿 argv 往下走到最深（碰到不存在或不是資料夾就停），從最深試起、叫不動退一層；**最深那個是普通檔就印出它**（算「找到底」，不退）；`.aosm` 壞掉或沒有就是預設。**`.in/.out`**：兩個都是 FIFO 才算（普通檔的 `.in/.out` 不算叫得動）；寫入方開 `.in`（5 秒內沒人讀算連不上）、寫 argv 一行＋stdin、關掉＝輸入結束；再開 `.out` 讀到對方關掉＝答完；一次一個請求，多人同時用不管（第 7 條）。
-- **物件為了「只往下」多擺的**：kernel 除了 `K/.sock`、`K/kernel/.sock`，再開 `K/kernel/{exec,kill,add,rm,ls,start,sleep,wake}.sock`（第九輪加後三個；`log` 不開，`K/kernel/log` 本來就是可讀檔），所以 `X/kernel/kill <id>`、`X/kernel/ls` 叫得到；`X/kernel/procs <id> …` 不另開 sock，往下走到 `procs/<id>`（第九輪起就是本體 PROC，add 進來的是連結）就叫得到。agent（第九輪起也是 kernel）另開 `PROC/kernel/.sock` 與同一組 `<sub>.sock`，`X kernel …` 由 `PROC/.sock` 收。agent 開 `PROC/.sock`（整串 argv）與 `PROC/agent/.sock`（`agent` 之後的），所以 `X/agent status` 也通；`X/agent/status` 是可讀檔（印出 agent 的狀態）；`X/agent/ctl pause` 這種再往下的**沒有**（見洞 56）。
-- **kernel exec 怎麼起**（條文 v0.1.0 第 46 段起；第九輪照 kernel v0.1.3～0.1.5 改，以下是條文沒說的）：`T` 必須能自己執行（檔案或 `T/.exec`；只有 `.sock` 的回 1），kernel 先建好空的 PROC＝`K/kernel/procs/<id>`（真的資料夾，第 101 段），附加打開 `PROC/log`、把 target 的 stdout、stderr 接進去（v0.1.3），再跑 `T`（不帶 argv）、env 多 `AOS_PROC_SELF=PROC`、`AOS_KERNEL=K`（v0.1.5）、cwd 是 `--cwd` 給的或 PROC；id＝target 的檔名，撞了加 `-2`、`-3`；印 id 前最多等 0.8 秒讓 `PROC/.sock` 出現；這 0.8 秒內就結束的：回 1、`error: kernel <K>: <id> ended at once (exit N); the last lines of its log (<PROC>/log):` 接這次起來寫的最後最多 20 行、再一句它留成 stopped（`kernel start` 再跑、`kernel rm --kill` 刪）。`--cwd` 只收絕對路徑、要是資料夾（相對的 2、不是資料夾 1）。`start`／`wake` 用同一個 PROC、同一個 target 與 `--cwd` 再跑一次（log 接著寫）。`agent-src` 不帶 argv 又沒有絕對的 `AOS_PROC_SELF` 時回 error、返回 2。（第八輪以前：PROC 在 `K/bodies/<id>`、`procs/<id>` 是連到它的連結、target 的輸出不收。）
-- **起來時清掉繼承的 `AOS_*`**（檔尾小洞）：agent（kernel 起的與一次性的）與 kernel 一起來就把 env 裡的 `AOS_AGENT_SELF`、`AOS_PROC_SELF`、`AOS_HOOK_EVENT`、`AOS_KERNEL`（第九輪加）拿掉，之後只給自己該給的：kernel 給它起的 target `AOS_PROC_SELF` 與 `AOS_KERNEL`；agent 給工具 `AOS_AGENT_SELF` 與 `AOS_KERNEL`（＝agent 自己，見洞 85）、給 hook `AOS_HOOK_EVENT`，llm 什麼都不給（2.1、9.6、14.5、14.6 測了）。
-- **log**（proc v0.1.1 可選的 `X/log`，第 88 段；kernel v0.1.3，第 99 段；細節以後另出規範，第 89 段）：kernel exec 起的 proc，`PROC/log` 由 kernel 先開好、接上 target 的 stdout＋stderr；agent 自己的行程 log（起來、結束、`BUG`、traceback）也寫同一個檔（兩邊都是附加寫）。`X log` 呼叫（走 `PROC/.sock`）印出它——照第 4 條 shallow，`X log` 會整串交給 `X/.sock`，所以有 `.sock` 的 proc 得自己收 `log`、`state`（第九輪派工第 12 條；agent 收，子 agent 也測了）。**kernel 自己的 log 在 `K/kernel/log`**（第 104 段：log 規範出來前不放 `K/log`），`K kernel log` 印出它，`K log` 回 2；agent 當 kernel 時它的 kernel log 在 `PROC/kernel/log`。沒收尾時那行英文叫人看的是 `<根基>/log`。log 會一直長、沒人清（重起接著寫）。
-- **只收絕對路徑**（kernel exec／add、`llm set`、`tools add`、`hook <事件> add`）：**第八輪起先看 `/`**（總題目頁第 12 題甲，第 97 段）：以 `/` 開頭一律是絕對路徑（含 `://` 也是，`/data/a://b`＝夾 `/data/a:` 底下的 `b`，2.1 測了 `$W/a://b` exec 得起來）；不以 `/` 開頭又含 `://` 的（`9p://x`、`http://…`）是「不是 unix 路徑」，回 `error: <指令>: "…" is not a unix path (it does not start with "/" and has "://"); …`、返回 1：kernel 那邊是「收不收看各 kernel」，這個 kernel 只收 unix 路徑；agent 的 `llm set`、`tools add`、`hook add` 也一樣回 1（agent 叫的是根基，根基是 unix 路徑；題目頁擬定，2.1、2.5、8.1、9.1、10.1 測了）；其他（`./x`、`../x`、`x`）是相對路徑，回 2、英文說明、結尾 `e.g. $(realpath x)`。收下的路徑只做 `normpath`（`a://b` 變 `a:/b`），不跟連結。（第七輪是先看 `://`，見洞 72。）
-- **proc 結束、停了留著**（第九輪照 kernel v0.1.4 改；第八輪以前是「自己結束就從 `ls` 消失」）：exec 起的 proc 自己結束（`ctl stop`、當掉）或被 `kill`，記 stopped、PROC 照留，`ls` 照列（`ls` 列全部，`ls -l` 看狀態）；`kill` 是 SIGTERM 給它的行程組、最多等 5 秒、再 SIGKILL（第九輪從 3 秒改 5 秒），成功不印東西，已經 stopped 的回 1；`sleep` 同 kill 但記 sleeping；kernel 收到 SIGTERM 時把 exec 起、還跑著的全部一起 sleep（各自 5 秒、同時進行），下次起來全部 `wake`；上次是被 SIGKILL 的（名冊裡還寫 running）就記 stopped、寫一行 log（見洞 88）。add 進來的 kill＝叫它 `ctl stop`（沒有 PID），返回碼非 0 就算沒停成（沒收尾 125 時說 `did not stop: it did not answer in full: …`，2.3 測了），停成了記 stopped、連結照留；add 進來的不能 start、sleep（回 1），kernel 停時不管它們。`rm` 對 add 進來的只拿掉連結（`--kill` 先叫它 `ctl stop`）；對 exec 起的拒絕、要 `rm --kill`（停掉、刪掉整個 PROC）。名冊（id、kind、target、cwd、status）存 `K/kernel/registry.json`，每次變了就寫。
-- **ctl、status 各管各的**（第 59 段乙；第九輪照 proc v0.1.2 改）：`X ctl` 收 `stop`（proc 的）與可選的 `pause [-t S]`、`resume`（第 109 段甲：agent 照收，跟 `X agent ctl pause|resume` 同一件事）；`X agent ctl` 收 `pause|resume|cancel [<id>]`（沒有 stop）；`X ctl cancel` 回 2。`X state`／`X status`／`X/state` 是 proc 的狀態：`running`，停的時候 `stopping`（行程沒了也停在這，同洞 12；kernel 的 `ls -l` 才看得到 stopped）；第九輪起沒有 `X/status` 這個檔了（頂層只放 proc 的 `state log src`，`X status` 呼叫照收）；`X agent status`（＝`X agent state`，可讀檔 `X/agent/status`、`X/agent/state` 連到它）是 agent 的：第一行 idle／busy／paused／stopping，後面是我們的 `waiting:`、`warning:` 行。
-- **cancel**（v0.1.1，第 48 段）：殺掉正在跑的 llm／工具，這一輪放進 history 的（含觸發的那幾句、途中插進來的、assistant 的 call 與 tool 結果）全部拿掉，那幾句的 listen 回 `error: cancelled`（6.1 測了）。**之前停下、跟著這一輪送的那幾句也算觸發這一輪的**：一起拿掉、一起 cancelled（8.3 測了）。**idle 時、有停著等下一輪的那幾句**（status 有 `waiting:` 行）：cancel 就丟掉它們（檔尾第四輪 AI 定的「那一輪已停，cancel 就丟掉停著的那幾句」；原型原本 idle 一律回 error，第七輪改）——那一輪寫進 history 的拿掉（含那幾句）、listen 與還在等的 `ask -k` 回 `error: cancelled`、`waiting:` 行消失，下一句自己開一輪（8.11 測了）；一次丟全部，不能挑一句；不發事件。idle 又沒有停著的才回 `error: nothing to cancel: …`。**第九輪（本體 v0.1.8）**：丟掉東西時發內建事件 `cancelled`，JSON `{"event", "agent", "ids"}`（`"ids"` 是被丟掉的；正在跑的那一輪等它真的停下、history 拿掉之後才發；`ctl stop` 停下的那一輪不發）；`agent ctl cancel <id>`：那句是停著等下一輪的才丟（它那行 history 拿掉、listen 回 `cancelled`、事件 `ids` 只有它，其他照等；它是最後一句時，那一輪留下的 assistant 與 tool 那幾則也一起拿掉），是正在跑的那一輪的回 1 叫人不給 id，答過、丟過、還在收件匣的回 1，不認得的回 1（14.10）。
-- **llm 沒問成、before_llm 擋下**（v0.1.3，第 49 段）：這一輪停下回 idle，這一輪寫進 history 的都留著，那幾句的 id 記成「等下一次」；下一句話開一輪時排在最前面一起送、共用那一輪的回答（8.3、10.3 測了）；listen 一直等，`ctl stop` 時才回 `error: agent stopped`。這時 agent status 第二行是 `waiting: <ids> (their round stopped: <原因>; they go to the model with the next message; agent ctl cancel drops them)`（我們的）。`ask -t` 逾時時是第三種英文說明（「收進了、但那一輪停了、會跟下一句一起答」；第六輪起只有 `-k` 才碰得到）。**一次性的 `S agent ask` 沒有下一次，llm 一失敗就回 error、返回 1、原因縮成一行**（第八輪：換行與連續空白縮成一個空白，不截長度；8.3、10.10 測了）；它也收 `-k`（同一串 argv 兩邊都能用），但沒有下一輪可等，照樣馬上失敗（8.3 測了）。
-- **ask 不乾等、`-k`**（v0.1.3，第 64～66 段；第八輪照第 87 段改成返回碼 3；以下是我們定的）：「碰到這一輪沒問成」＝**它那句所在的那一輪**停下（觸發的、途中插進來的、跟著送的停下那幾句都算）；別人的一輪停下、它還在收件匣（`--queue` 或在等下次問模型）不算，它會跟著下一輪走。返回碼 3（收下了，不要重送），stdout 第一行起是 `llm failed: <原因>` 或 `llm blocked: the before_llm hook "<名>" blocked it: <hook 的 stdout>`（**不帶 `error: `**；原因＝llm 的 stdout **照原樣、幾行都可以**〔第八輪照 v0.1.3 條文，原本縮成一行〕，空的寫 `exit N`；回的不是 JSON 時是 `llm reply is not {"text", "calls"} JSON: …`；沒設 llm 是 `no llm set`），接著一段英文：`The round that took in this message (id mN) stopped without an answer: <the model call did not go through | a before_llm hook blocked the model call>. The message is not lost: … Use "<根基> agent listen mN" to get that answer later (listen keeps waiting), or ask with -k (--keep-waiting) to wait for it instead of ending at once. To drop it instead, "<根基> agent ctl cancel" before the next message (it drops every message waiting from that round).`，**最後一行是 id**（根基寫 PROC 的絕對路徑）。status 的 `waiting:` 行與 `-k -t` 逾時的說明裡，原因照舊縮成一行、最多 300 字。`-k` 不改 `-t` 的預設（600）；`-k` 時那一輪停下後照樣等，有人說下一句、那一輪答完才回答案，到 `-t` 就是原本的第三種逾時說明（也是 3、最後一行 id）。listen 照舊一直等；chat 見下。
-- **工具、llm 的逾時**（我們定的，規範沒有）：`agent.py` 的 `TOOL_TIMEOUT`、`LLM_TIMEOUT` 各 300 秒（hook 的 60 秒才是規範的），不能改；到了就連同子行程一起殺（走 `.sock`／`.in/.out` 的就斷線）。工具那次算失敗：結果 `error (exit 124): timed out after 300 s` 回給模型、tool 那則 `ok: false`；llm 那次算沒問成：這一輪停下（`llm failed: timed out after 300 s`，同 v0.1.3 沒問成）。`llm/litellm` 自己另有 `--timeout`（預設 120 秒）。pause 要等的就是這兩個（洞 65）。
-- **警告**（v0.1.1，第 51 段）：指令一律不往 stderr 印；警告寫進 agent status 的 `warning: …` 行（第二行之後；有 `waiting:` 行時排在它後面），同一句不重複、只留最後 10 句、不會自己清；status 事件只在第一行變時發。現在會產生警告的：原始碼夾裡被略過的工具與 hook（起來時）、問模型時壞掉被略過的 tooldef、一輪裡 agent 自己的例外。在原始碼夾上直接叫的唯讀指令（`S agent hook ls` 等）與一次性 ask 沒有 status，警告丟掉（4.3 測了 stderr 是空的）。kernel、agent 行程自己的 log（起來、結束、`BUG`）寫進各自的檔（檔尾第四輪 AI 定的「寫進檔，不算指令往 stderr 印」）：kernel 寫 `K/kernel/log`（第九輪，原本 `K/log`）、跑起來的 agent 寫 `PROC/log`（檔名我們取的；起來時把 fd 2 接到那個檔，所以 Python 的 traceback 也進去；kernel 自己的 stderr 因此是空的，2.1 測了），不是哪一個指令的輸出；一次性 ask 與原始碼夾上的唯讀指令沒有本體、不寫 log。
-- **pause**（檔尾小洞）：`agent ctl pause` 等它真的停在兩步之間（agent status 第一行已是 `paused`）才回；閒著時馬上回。等的途中被別人 resume、或 agent 要停了，回 error。不設上限：正在跑的工具或 llm 跑多久它就等多久（6.1 測了：工具還要 1.5 秒時，pause 約 1.5 秒才回、回時已是 paused）。 **`-t S`／`--timeout S`**（v0.1.1，第八輪新做）：最多等 S 秒；逾時回 3，stdout `pause timed out after Ss: the agent is still inside a step (a tool or the model call is running). The pause request stays: … "<根基> agent ctl resume" takes the request back.`（沒有 id：不是跟話有關的）；要求照留，之後照樣停住（6.3 測了：2 秒的工具、`-t 0.5` 約 0.5 秒回 3、那時還是 busy、之後變 paused）；`-t` 要大於 0；`-t` 只給 pause，`resume -t`／`cancel -t` 回 2。
-- **chat**（v0.1.0；第八輪照總題目頁第 6 題乙、第 91 段與題目頁擬定第 6 條）：讀一行、say、等它的回答；那一輪沒問成或被擋（不帶 `-k`）就印一行 `(llm failed: <原因>)`／`(llm blocked: …)`（原因縮成一行）、接著讀下一行；下一行送出時停下的那幾句跟著送（agent 本來就這樣）、共用一個回答、只印一次。停下那句在 chat 讀下一行之前就被別人的一輪答掉了，讀到下一行時先印它的回答。被拒的印 `(refused: <原因>)`，被 cancel、agent 停了印 `(<原因>)`。`chat -k`／`--keep-waiting` 照舊一直等。**結束返回碼**：全部答到 0；有句子被拒或失敗 1；stdin 結束時還有一句停在沒問成的那輪（chat 自己的最後一句、或之前停下又沒被答到的）回 3、最後一行印它的 id——同時有被拒的也回 3（我們定的：3 比 1 優先，因為 3 說「別重送、去 listen」，見洞 78）。輸出不帶 `error: `（它是對話，不是失敗說明）。
-- **say「收下」**（檔尾小洞）：＝過了 before_received 能擋的 hook，所以 say／ask 會等它們跑完才回（最多到各自逾時），不等回答（10.3 測了約 2 秒）。被擋時回 `error: not taken: the before_received hook "<名>" blocked it: <hook 的 stdout>`。
-- **ask `-t`（v0.1.0）**（以下是我們定的；預設 600 秒、兩種英文說明是規範的）：逾時時：還沒收進去的退回、返回 124、stdout `error: ask timed out after …`；已收進這一輪的（含停著等下一輪的）返回 3、stdout `ask timed out after …`（不帶 `error: `）、最後一行是 id（第八輪，第 87 段）；`-t` 要大於 0；「還沒收進去」＝還在 agent 的收件匣裡（`--queue` 排隊的，或不排隊、在等下次問模型的），退回時拿出收件匣，之後 `listen` 那個 id 回 `error: withdrawn: …`；**還在跑 before_received 能擋的 hook（還沒有 id）也算還沒收進去**：ask 照時回、hook 之後放行也不收（10.8）；已收進這一輪的 stdout 多一句可以 `agent ctl cancel` 丟掉整輪。stdout 裡的 `X` 寫成這隻的 PROC 絕對路徑。
-- **`S agent ask -t`（原始碼 v0.1.1）**：規範沒說一次性的 ask 有沒有 `-t`，我們也給了、預設 600；逾時時那隻一次性的照樣收掉，所以 stdout 改說「不會再答、沒有東西可 listen」。
-- **事件**：done 事件只在一輪正常答完時發（cancel、llm 失敗、被擋都不發）。內建事件 JSON：`{"event", "agent": PROC 的絕對路徑, …各自的欄位}`（`"agent"` 是 v0.1.5 規定的，`"event"` 與其他欄位是我們的）；`done` 帶 `ids`、`answer`、`tools`（v0.1.5；**只數真的執行了的工具**，schema 驗不過、被 before_tool 擋、找不到的不算）、`pending`（我們的）。**一次性的 `S agent ask` 沒有根基，`"agent"` 是 `null`**。第九輪多了內建事件 `cancelled`（`"ids"`），內建事件從八個變九個（emit 不能發）。
-- **hook**：任何合法事件 id 都收（打錯字也收），**除了不存在的 `before_` 事件**：有沒有 `-b` 都回 error 並列出 `before_received before_tool before_llm`（原始碼夾 `hooks/before_xxx/` 略過並警告）；能擋的照掛上順序同步跑，第一個非 0（含當掉、逾時）就擋；先驗 schema、再跑 before_tool。**notify 一列**：同一隻 agent 一條佇列、一支執行緒，事件發生時把掛在上面的 notify hook 依 ls 順序排進去，一次跑一支；每支各自的逾時（預設 60、`-t`），到了就連同它的子行程一起殺、換下一支；列沒有長度上限、不丟；`ctl stop` 時最多再等 2 秒，剩下的丟掉、正在跑的殺掉。能擋的不排隊（在觸發的那條執行緒裡跑）。叫 hook（兩種都是）時 env 多 `AOS_HOOK_EVENT=<事件名>`。
-- **emit（v0.1.6）**：成功時 stdout 空；不合規則的 id（含 `ls`）、八個內建名、`before_` 開頭回 error；agent 正在 stopping 時回 error；內容整段讀完才發，hook 一樣排進 notify 那一列，`AOS_HOOK_EVENT` 是 emit 的名字。
-- **tools add `--desc`（v0.1.4）**：`--desc -` 從 stdin 讀說明（檔尾小洞，因為帶空白的參數走 `.sock` 會被拆開）；`tools ls`、`tools get` 也顯示蓋掉後的說明；`tools rm` 時一起丟掉，再 add 沒帶 `--desc` 就回到 tooldef 的。
-- **`--` 隔開**（檔尾小洞）：參數本身以 `-` 開頭時放在 `--` 後面（argparse），say、ask、goal set 都是；`llm set` 的 `<路徑>` 之後全部原樣記下、不給 argparse 解析（否則 `--model` 會被當成 llm set 自己的旗標），`llm set -- <路徑> …` 的 `--` 拿掉。
-- **tool**：tool 那則多存 `name`、`ok` 兩欄（brief 顯示要用）；工具執行時 env 多一個 `AOS_AGENT_SELF`（v0.1.4；kernel 起的那隻給 PROC＝`K/kernel/procs/<id>`，一次性的 `S agent ask` 沒有根基就不給；第九輪起同時給 `AOS_KERNEL`＝agent 自己）；工具、hook、llm 都在 proc 的 cwd 跑（第九輪；第十輪起 agent 沒有自己的 cwd）；tooldef 每次用都重讀（記路徑不複製），壞掉的不給模型、記一行警告。
-- **history**：`-j` 一則一行 JSON；`--tools skip` 時被藏的那幾行行號照留（會跳號）；`set` 只換 text、角色與 calls 不動；`summarize` 換成的那則預設 `user`（`--role` 可改）；`append` 印新的行號。
-- **`llm/litellm`**（真的 llm）：預設模型 `chatgpt-gpt-6-sol`、網址 `http://localhost:4000/v1/chat/completions`、逾時 120 秒；模型名要以 `chatgpt-` 或 `gpt-` 開頭，否則回 2（ollama-*、lm-*、claude-* 都擋）。轉換：`system` → system 訊息；user → user；assistant 的 `calls` → `tool_calls`（`args` 轉成 JSON 字串）；tool 那則 → `role: tool`＋`tool_call_id`（`name`、`ok` 不送）；`tools` → `{"type": "function", "function": {name, description, parameters: inputSchema}}`。回來的 `tool_calls` → `calls`（`arguments` 解回 JSON；解不開包成 `{"_unparsed_arguments": …}`，schema 驗不過、錯誤回給模型）。對不上的 tool 那則改成 user 一句 `[tool result <名>]: …`，沒有結果的 call 補一則 `(no result)`，名字不合 OpenAI 規則（`[A-Za-z0-9_-]{1,64}`）的工具不送。HTTP 錯、連不上、回的不是 chat completions，都回 1、原因在 stdout（它是 llm、不是 agent 的指令，不加 `error: `）。不讀金鑰、不送 Authorization（proxy 不用 key）。
-- **原始碼夾**：`S/agent/llm` 的相對路徑從 `S/agent/` 算（靜態檔不受「只收絕對路徑」管）；`S agent llm` 印原文、跑起來的 `agent llm` 印絕對路徑。**`S/agent/tools/` 的工具名取 tooldef 的 name；撞名只取檔名排序（Python `sorted`）的第一個，其餘寫進 status 的警告，警告寫明被誰佔了**（4.3）；hook 名取檔名；`blockable/` 放在非 before_ 事件下、或放在不存在的 before_ 事件下，都略過並警告。找檔規則碰到 `.sock`、`.in`、`.out` 結尾的名字（第 69 段）：只拿一般檔當內容，真的 socket（含連到 socket 的連結）、FIFO 都略過（不當內容讀，也不去叫它；4.3 測了普通檔 `system.sock` 照讀、`system.in`／`.out` 兩個 FIFO 與連到 socket 的 `llm.sock` 略過）。system 的 `.json` 是 role 格式時：`role: system` 的串成系統提示、其他的當一開始的 history。
-- **goal（v0.1.7）**：`goal` 印 `status:`、`reminders:`（連續提醒了幾次）、`nudges:`（`-n` 的 N）、`total:`（從 set 起總共提醒了幾次）、`max:`（`-m` 的 M，沒設寫 `none`）、`goal:` 六行（`reminders:`、`goal:` 以外是我們加的）；`-n`、`-m` 要 ≥ 1。`goal set` 只掛一個 notify hook：done 上的 `goal_remind`（target 在 `builtin/`，它從事件 JSON 取 `"agent"` 與 `"tools"`、叫 `X agent goal remind --tools K`）與 `goal_done` 工具；名字已被別人佔就不掛；`goal clear` 只拿掉 target 是自己那支的。`goal remind [--tools K]`（第八輪照第 82 段第 5 題乙改）：沒有 goal 回 `error: no goal`；**K>0 先把連續次數歸 0，然後照樣往下走（照樣催）**（goal 不是進行中時只歸 0、不復活暫停的）；goal 不是進行中、收件匣有東西、正在一輪中，都不說話、stdout 一句 `not reminded: …`、不算失敗（「沒有排隊」我們解成收件匣空**而且**不在一輪中）；**連續 N 次沒進展、或總共已提醒 M 次**的下一次 remind 才暫停並說一句（`goal paused after N reminders without progress: …` 或 `goal paused after M reminders in all (the most set): …`，同時發 goal_paused）；否則說 `goal: <內容> (reminder <總共第幾次>)`、印那句的 id（第九輪：「第N次」數總共的，`total`；第八輪是連續的，每輪都用工具時每句都是 `(reminder 1)`，見洞 79）。說暫停的那句不算進 total。`--tools` 不給＝0。三個事件的內容 `{"agent", "status", "goal", "reminders", "nudges", "total", "max"}`（欄位名是我們取的）；`goal done` 狀態真的變了才發 goal_done（工具叫的、人叫的都算），goal clear 不發事件。
-- **停了再起時 agent 留什麼**（第九輪，本體 v0.1.9「接著原 history 與設定」）：`PROC/agent/save.json`（agent 領域裡）存 history、system、llm、tools、`--desc`、hooks（含 goal 掛的）、goal（含次數）、`cwd set` 的值、下一個 id；每回完一個呼叫、每結束一輪、停的時候寫（先寫暫存檔再換名）。起來時先套原始碼預設、再用存檔蓋過去。不留的：誰答過什麼（之前的 id 再 `listen` 回 `unknown id`）、收件匣與停著的話（停時都回 `agent stopped`）、警告（起來時從原始碼重算）（見洞 89）。
-- **cwd**（第九輪，第 110～112 段；**第十輪照第 126 段甲改**）：起來時的順序：存檔裡 `cwd set` 過的 > agent 被起在哪（`kernel exec --cwd`，沒給是 PROC）；第九輪還有一層 `S/agent/cwd`（agent 看自己被起在哪、不是 PROC 才當有給 `--cwd`），第十輪拿掉。一次性的 `S agent ask` 沿用叫它的人的 cwd。`X cwd` 印現在的；`cwd set` 只收絕對路徑的資料夾。agent 叫工具、hook、llm 時把它當 cwd（行程本身不 `chdir`）。
-- **agent 也是 kernel**（第九輪，本體 v0.1.10）：`kernlib.Kernel(PROC)` 跟獨立的 kernel 同一份程式：`PROC/kernel/{.sock,<sub>.sock,procs/,log,registry.json}`；子 agent 的 `AOS_KERNEL`＝PROC。agent 停時（`ctl stop`、被 kill、被 sleep）先關自己的 sock，再把子 agent 全部 sleep（各自最多 5 秒），起來時叫醒（14.9）。
-- **`layout-check`**（第九輪，呼叫格式 v0.0.10 第 9 條，名字是 AI 取的）：頂層的資料夾（不是連結）一律當領域夾、不往裡查；不是那九個名字的檔、連結（含連到資料夾的）都算違規；根基本身是檔（可執行檔、socket）時沒有頂層可查、算合。也查 `X/kernel/procs/` 底下真的資料夾（kernel 留著的 proc 根基，一層層往下）。
-- **AF_UNIX 長路徑**（第九輪自己定的）：`aoslib.unix_addr`：socket 路徑 100 位元組以上時，先開它所在的資料夾、用 `/proc/self/fd/<fd>/<檔名>` 去 bind／connect（Linux 才有），伺服器、`aoscall`、agent 叫工具、kernel 轉發都走它（見洞 83）。
-- **JSON Schema 小子集**：type（單一或陣列）、enum、const、properties、required、additionalProperties（false 或 schema）、items、minimum、maximum、minLength、maxLength、minItems、maxItems；其他關鍵字不看。
+給人叫的（入口沒變）：
 
-## 照規範寫時碰到的洞
+| 檔 | 做什麼 |
+|---|---|
+| `kernel` | kernel 常駐：`kernel K` 開 `K/.sock`、`K/kernel/.sock` 與 `K/kernel/<子指令>.sock`，事情交給 `kernlib.Kernel` |
+| `aoscall` | 給殼用的呼叫：`aoscall ROOT [argv...]`，stdin 照轉，返回碼是對方的（走 `.sock`／`.in/.out` 的是收尾的 N，沒收尾 125） |
+| `agent-src` | 原始碼夾的 `.exec`（`defs/alice/.exec` 連到它）：不帶 argv、有 `AOS_PROC_SELF` 就起成一隻跑著的 agent（叫 `agent.run`）；`agent ask` 一次性；`agent llm|system|tools|hook` 唯讀 |
+| `timerproc` | timer 0.2.0 的 timer proc（agent 起、不登記在 kernel；stdin 結束就停） |
+| `mail-exec` | `X/agent/mail/.exec` 連到它：X 跑著就轉給 `X/agent/.sock`，停著時 put 放進 `X/agent/mail/spool/` |
+| `layout-check` | 根基佈局的檢查：`layout-check ROOT...` 印違規、返回 1，沒有就 `ok`、0；也查 kernel 留著的 proc 根基 |
+| `fake-llm` | 假模型：最後幾句 user 寫 `use NAME {json}` 就回 call；`slow S`、`llmfail`、`badjson`、`park`、`usage A B`、`show …` 等 |
+| `llm/litellm` | 真的 llm：llm 介面 ⇄ OpenAI chat completions，打本機 LiteLLM proxy；只准 `chatgpt-*`／`gpt-*`；不讀、不送、不印任何金鑰 |
 
-（標的是規範的哪一版哪一條；「→」後面是這個原型怎麼處理；劃掉、標「已解」的是 12-07 由條文或檔尾「AI 直接定」解掉的，原文留著對照）
+程式庫（Python 模組，都在這一層；`agent.py` 的各部分是 `Agent` 類別的 mixin）：
 
-1. ~~**呼叫格式 4**：（N，a b c）≡（N/a，b c）是誰負責成立沒說；往上找沒有邊界~~ **已解**（第 57 段）：只往下、從淺的開始，一律不往上；`.aosm` 可改成 deep（1.4 測了：`look/nosuch` 不會被上面的 `look/.exec` 接走、deep 從最深試、退一層）。剩下的是物件得在每個前綴擺東西，見 56；deep 的細節見 57。
-2. ~~**呼叫格式 2 × 原始碼 v0.1.3**：`S agent system` 是直接讀的檔，但普通檔不在三種呼叫方式裡~~ **已解**（第 58 段）：找到底碰到叫不動的普通檔＝印出它，剩下的 argv 與 stdin 不理（1.4 測了 `S/agent llm`、`S/agent/llm more args`）。`S agent system` 在 S 有 `.exec` 時照舊由 `S/.exec` 答（淺的先），內容一樣。
-3. **呼叫格式 7（空白）**：同一個呼叫，自己執行時帶空白的參數傳得過去，走 `.sock` 就被拆開；`say` 的話連續空白、tab 會縮成一個空白；argv 裡不能有換行。走哪條路結果不同。
-4. ~~**呼叫格式 7（stderr 併進 stdout）× 「返回值走 stdout」**：警告、log 會混進答案~~ **已解**（第 51 段選甲）：agent、kernel 的指令成功時不往 stderr 印，警告寫進 status 第二行之後；`S agent hook ls` 不再多一行警告（4.3 測了 stderr 是空的、跑起來那隻的 status 看得到；9.7 測了壞掉的 tooldef 不混進答案）。剩下的見 53、54。
-5. ~~**呼叫格式 1（argparse 為準）× agent v0.1.0 say／v0.1.3 llm set**：`say` 的話以 `-` 開頭會被當旗標；`llm set <路徑> --model x` 用 argparse 解會報錯~~ **已解**（檔尾小洞，AI 定）：`--` 隔開；`llm set <路徑>` 之後原樣記下、不解析（5.1、8.1 測了）。
-6. ~~**呼叫格式 7（路徑照執行方的 cwd）× agent 的 add／set**：相對路徑照 agent／kernel 的 cwd 解，人從自己的殼打一定錯~~ **已解**（第 50 段選乙）：這五個記路徑的指令只收絕對路徑，相對的回 2、英文說明並提醒 `$(realpath x)`（2.1、2.5、8.1、9.1、10.1 測了）。剩下的見 48。
-7. ~~**kernel v0.1.0 第 1 條**：exec 怎麼把 target 變成一個 proc、它的執行期本體擺哪，都沒說~~ **已解**（第 46 段選乙）：kernel 直接執行 target、不帶 argv，env 多 `AOS_PROC_SELF`；原型自訂的 `T run PROC` 拿掉（2.1 測了：沒有 argv、值是 `K/bodies/<id>` 的絕對路徑、target 在那裡寫 state；一支 sh 寫的光禿 proc 也起得來）。剩下的見 46、47。
-8. **kernel v0.1.0 第 1 條（一秒）**：一秒內回 id 不等於那時 proc 已經能叫。→ 最多等 0.8 秒等 `.sock`，等不到也照回。
-9. ~~**kernel v0.1.1 rm × v0.1.2 procs**：本體直接住在 `X/kernel/procs/<id>` 的話 rm 就會毀掉本體~~ **已解**：v0.1.2 明寫本體放 kernel 決定的地方（＝`AOS_PROC_SELF`）、`procs/<id>` 連過去、rm 只拿掉連結，就是原型的做法（本體在 `K/bodies/<id>`；2.6 測了 rm 之後本體還在、還能叫）。 **第九輪又變了**（第 101、102 段甲）：本體直接住 `X/kernel/procs/<id>`（真的資料夾），`rm` 碰到 exec 起的拒絕、要 `rm --kill`（停掉並刪掉整個 PROC）；add 進來的照舊只拿連結（2.6）。
-10. **kernel v0.1.0 kill × v0.1.1 add**：add 進來的 proc，proc 規範裡沒有 PID，kernel 沒辦法「砍」，只能請它 `ctl stop`；它不理就砍不掉。
-11. **kernel v0.1.1 ls**：proc 自己結束（ctl stop）後還算不算「底下的 proc」沒說。→ 拿掉。 **第九輪已解**（kernel v0.1.4，第 105 段乙）：留著、記 stopped，`ls` 照列、`ls -l` 看得到（3.1、14.3）。
-12. **proc v0.1.0 state**：狀態檔沒有「活著」這層；行程被 `kill -9` 後檔案永遠停在最後的狀態（例如 busy）。 第九輪：kernel 的 `ls -l` 看得到 stopped，可是 proc 自己的 `X/state` 照舊停在它最後寫的（kernel 不動 proc 的檔）。
-13. ~~**agent 本體 v0.1.1 ctl**：pause／resume／cancel 是 `X ctl pause` 還是 `X agent ctl pause` 不清楚~~ **已解**（第 59 段乙）：各管各的，`X agent ctl pause|resume|cancel`、`X agent status`；proc 的 `X ctl stop`、`X/state` 照舊；原型原本兩處都收，改成只收各自那處（3.1、3.2 測了）。兩邊怎麼搭（例如 proc 的 state 該不該反映 agent 的 paused）留給「複合領域的盟約」（第 60 段），見 66。
-14. ~~**agent 本體 v0.1.1 pause**：pause 是要求，`ctl pause` 回 0 時還不安全~~ **已解**（檔尾小洞）：`agent ctl pause` 等 status 第一行真的是 `paused` 才回（6.1 測了）。剩下的見 65（要等多久）。
-15. ~~**agent 本體 v0.1.1 cancel**：丟掉這一輪時 history 怎麼辦沒說~~ **已解**（第 48 段選甲）：這一輪寫進 history 的全部拿掉，包括觸發的那幾句（原型本來就這樣；6.1 加測了帶工具呼叫、途中插話的一輪被 cancel 後 history 回到原樣）。剩下的見 50。
-16. ~~**agent 本體 v0.1.3 llm 失敗、v0.1.5 擋 before_llm**：那句留不留、listen 拿到什麼沒說~~ **已解**（第 49 段選甲）：停下回 idle、那幾句留在 history、下次一起送、listen 一直等。原型原本是「留著、listen 回 1」，照條文改成 listen 等到被答到（8.3、10.3 測了）。剩下的見 49～52；ask 那邊第六輪照 v0.1.3 第 128～129 行改成馬上失敗（見 52）。
-17. **agent 本體 v0.1.0 插話**：「下次問模型前加進去」——如果正在跑的是這一輪最後一次問模型（回來沒有 calls），途中進來的話其實進不了這一輪，會變成下一輪。只有中間有工具呼叫時才會「共用一個回答」。另外 `--queue` 的那句開了一輪之後，別人不帶 `--queue` 的話照樣插進它那輪。
-18. **agent 本體 v0.1.2 history × v0.1.3 一則的格式**：濃縮顯示要「用了哪支工具、成功與否」，但一則只有 role、text、id。→ tool 那則多存 `name`、`ok`（也會送給 llm）。
-19. **agent 本體 v0.1.2**：summarize 換成的那則是什麼角色、`set` 換掉帶 calls 的 assistant 時 calls 怎麼辦、`-j` 是一行一則還是一個陣列，都沒說。
-20. **原始碼 v0.1.3 system 的 .json**：role 格式的「一則」在 llm 那邊只有 user／assistant／tool，沒有 system；一串 role 則放在 system 裡是什麼意思（系統提示？預先的對話？）沒說。→ role system 當提示、其他當開頭的 history。
-21. **原始碼 v0.1.3 llm**：~~`S/agent/llm` 裡的相對路徑從哪算沒說~~（檔尾小洞定了：從 `S/agent/` 算，靜態檔不受「只收絕對路徑」管）；「同 S agent llm 印的」與跑起來的 `X agent llm`「印現在用的」仍會不一樣（一個原文、一個解過的路徑）。
-22. ~~**原始碼 v0.1.3 tools/**：名字取檔名還是 tooldef 的 name、同名怎麼辦~~ **已解**（檔尾小洞）：取 tooldef 的 name；撞名只取找檔排序的第一個，其餘寫進 status 的警告（4.3 測了，警告寫明被哪個佔了）。剩下的：資料夾裡沒地方放 `--name`／`--desc`，同名的第二支就是用不到；「找檔排序」是哪種排序（照字母與數字的預設排序 → Python `sorted`，大小寫、數字位數不同時跟人眼不一樣）。
-23. ~~**tooldef v0.1.0**：工具不知道是誰叫它~~ **已解**：v0.1.4 加了 env `AOS_AGENT_SELF`＝這隻的根基（絕對路徑），原型原本自訂的 `AGENT_PROC` 全部換成它（9.6 測了值、只給工具；11.6 工具 emit、12.3 goal_done 都靠它）。剩下的見 43、44：走 `.sock` 的工具拿不到 env；這個變數會被工具的子孫行程繼承。
-24. **agent 本體 v0.1.4**：「記路徑不複製」→ 每次問模型都要重跑每支檔案工具的 `X tooldef`；那時壞了要不要報、報給誰沒說。驗 schema 與 before_tool hook 誰先也沒說。
-25. ~~**agent 本體 v0.1.5 事件**：任何合法 id 能不能掛~~ **已消失**：v0.1.6 明說 hook 可掛任何合法 id，原型照改。剩下的是規範的選擇：打錯字（`recieved`）照收、永遠不會觸發、也不報錯（11.1 測了）。事件 JSON 除了 `"agent"` 其他欄位仍沒定（見 37）。
-26. ~~**agent 本體 v0.1.5 擋 before_received**：能擋的 hook 在 say 裡同步跑，跟「收下就回」打架~~ **已解**（檔尾小洞）：「收下」＝過了 before_received 的 hook，say／ask 會等它們跑完（最多到逾時），不等回答（10.3 測了約 2 秒）。
-27. ~~**agent 本體 v0.1.5 -t**：不能擋的掛住永遠不結束怎麼辦~~ **已解**（第 52 段）：notify 也有逾時（預設 60、`-t`），到了就收掉、換下一個（10.9 測了 `-t 1` 的卡住 hook 一秒後被殺、下一支接著跑）。剩下的是排成一列帶來的，見 61、62。
-28. ~~**agent 本體 v0.1.7 goal「沒有另外的機制」**：純 hook＋tool 做不到計數~~ **已解**：v0.1.7 改成 done→`goal remind`、tool→`goal progress` 兩個公開子指令（人也能叫）、計數明說記在 agent 裡；原型照改，原本的內部 `goal remind`（讀 done 事件的 `tools_used`、`pending`）與 `builtin/goal_nag` 拿掉，hook 只剩 `builtin/` 下兩支小殼（12.2、12.10 測了）。剩下的是拆成兩個 notify hook 帶來的順序問題，見 42。
-29. ~~**agent 本體 v0.1.7「用過工具就算有進展」**：提醒那句每次都讓模型用一次工具，次數永遠歸 0、會一直催下去~~ **變了**：v0.1.7 改成 `goal remind --tools K`、K>0 就歸 0 **而且不催**，所以不會一直催；反過來變成用過工具的那一輪之後就不再催，見 63。
-30. **agent 本體 v0.1.7 done 事件**：一輪失敗（llm 失敗、被擋）算不算「一輪做完」沒說；不算的話 llm 一壞 goal 就默默不催了，算的話會對著壞掉的 llm 連催 N 次。→ 不算。
-31. **agent 本體 v0.1.7 暫停**：「連續提醒 N 次都沒有進展就暫停（再提醒一句說暫停了）」——說暫停的那句本身又是一輪、又有 done；第 N 次之後是馬上暫停還是下一次 done 才暫停也要選。→ 下一次 done 才暫停並說一句、同時發 goal_paused。
-32. ~~**agent 本體 v0.1.0 ask `-t` × v0.1.5 before_received**：收話前能擋的 hook 在跑、還沒有 id 時算哪種~~ **已解**（檔尾小洞，就是原型原本的做法）：算還沒收進去、退回，hook 之後放行也不收（10.8 測了）。
-33. **agent 本體 v0.1.0 ask `-t` × v0.1.5 received 事件**：退回的那句早就發過 received（hook 以為收下了），之後沒有任何事件說它被退回。~~退回的 id 之後再 `listen` 會怎樣沒說~~（檔尾小洞定了：`error: withdrawn …`，5.6 測了）。
-34. **agent 本體 v0.1.0 ask `-t` 的兩種逾時**：退回了與退不了是兩種很不同的結果（後者 agent 還會答、會花錢）；第 56 段起走 `.sock` 一律看 stdout 第一行，兩種都是 `error: ask timed out…`，程式要分只能讀後面的英文句子（自己執行的 `S agent ask` 兩種都是 124）。 **第八輪**：分得出了——退回的 124、退不了的 3（最後一行 id），程式看返回碼就好（5.6 測了）；一次性的 `S agent ask` 兩種都是 124（它退不了也不會答）。
-35. **原始碼 v0.1.1 `S agent ask` × ask `-t`**：一次性的 ask 有沒有 `-t` 沒說；有的話，「已收進這一輪、照樣會答、之後 listen」不成立（那隻馬上被收掉）。B3 的卡死（A 等工具、工具 ask B…）用一份定義當工具時一樣會發生。→ 給了 `-t`，逾時就收掉、stdout 說不會答。
-36. **agent 本體 v0.1.5 `"agent"` × 原始碼 v0.1.1 一次性 ask**：「一定有 `"agent"`: 這隻的根基」，但一次性的那隻沒有本體、沒有 `.sock`，hook 想回頭叫它也叫不到。→ 寫 `null`（10.7 測了）。另外 kernel 起的那隻有兩個根基都能用（`K/bodies/<id>` 與 `K/kernel/procs/<id>`），要給哪個沒說。→ 給本體的那個。 **第九輪已解**：只剩一個根基（PROC 就在 `K/kernel/procs/<id>`）。
-37. ~~**agent 本體 v0.1.6 emit 的內容「原樣」**：一支 hook 掛在好幾個事件上時分不出是哪個事件~~ **已解**（第 53 段甲）：叫 hook 時 env 多 `AOS_HOOK_EVENT`，內建與 emit 都帶（9.6、10.9 測了）。內建事件 JSON 裡我們另放的 `"event"` 照留。
-38. **agent 本體 v0.1.6 emit × v0.1.7 goal**：`goal_set`／`goal_done`／`goal_paused` 不是保留名，誰能 say 誰就能 `emit goal_done` 假冒；以後新的內建事件名可能早被人拿去 emit 了。→ 第 55 段選乙「這叫做feature」：規範不管，hook 自己看內容判斷；原型照樣不擋。
-39. ~~**agent 本體 v0.1.5 `-b` × v0.1.6 emit**：`hook before_custom add -b` 掛得上卻永遠不會被觸發~~ **已解**（第 54 段甲）：`before_` 開頭保留給內建，掛在不存在的 before_ 事件上（不管有沒有 `-b`）回 error、列出現有的三個（11.5 測了）；原始碼夾裡的同樣略過並警告（4.3）。
-40. **agent 本體 v0.1.4 `--desc TEXT` × 呼叫格式 7（空白）**：說明幾乎一定有空白，走 `.sock` 時 argv 被拆開（9.5 測了）。~~→ 加 `--desc -`~~（檔尾小洞定了 `--desc -` 從 stdin 讀）。剩下的：`tools ls`、`tools get` 要顯示哪份沒說（→ 都顯示蓋掉的）；原始碼夾的 `S/agent/tools/` 沒地方放 `--desc`（同 22）。
-41. **agent 本體 v0.1.7 goal 事件**：goal_done 是每次 `goal done` 都發，還是狀態變了才發；`goal set` 蓋掉一個還在進行的 goal 時舊的那個算什麼（不發 done、也不發 paused）；`goal clear` 沒有事件；`-n 0` 是什麼意思。→ 變了才發；蓋掉不發；clear 不發；`-n` 要 ≥ 1。
-42. ~~**agent 本體 v0.1.7 goal 的兩個 hook × notify「不等它做完」**：progress 與 remind 兩個 notify hook 誰先到不一定~~ **已解**（第 52 段甲，再加上 notify 排成一列）：只掛一個 done hook、把 done 事件的 `"tools"` 用 `--tools K` 交給 `goal remind`，tool 上的 hook 與 `goal progress` 拿掉（12.3、12.6、12.10 測了：次數一定歸 0、沒有競賽）。
-43. **agent 本體 v0.1.4 `AOS_AGENT_SELF` × 呼叫格式（`.sock`）**：env 只有自己執行時傳得過去；工具如果是常駐的、走 `.sock` 叫（呼叫格式允許），它拿不到 `AOS_AGENT_SELF`，goal_done 這類要回頭找 agent 的工具就不能做成常駐的。→ 原型只在自己執行時給，`.sock` 的不給、也不報（沒測，讀 `aoslib.call_capture` 可見）。
-44. ~~**agent 本體 v0.1.4 `AOS_AGENT_SELF` 的繼承**：條文沒說 agent 起來時要不要清掉繼承來的~~ **已解**（檔尾小洞）：agent／proc 起來時把繼承來的 `AOS_AGENT_SELF`、`AOS_PROC_SELF`、`AOS_HOOK_EVENT` 拿掉，只給自己該給的；原型原本只清前兩個，補了第三個，kernel 也清（2.1、9.6 測了）。仍開著：kernel 起的那隻有兩個根基，給哪個跟 36 同一個問題 → 給 `K/bodies/<id>`；工具自己開的子孫行程（不是 agent）會繼承 `AOS_AGENT_SELF`，條文管不到。 第九輪：兩個根基合一（同 36）。
-45. ~~**agent 本體 v0.1.7 `goal remind` 給人叫**：人在一輪中叫 remind 回什麼~~ **已解**（檔尾小洞）：不催、stdout 一句英文說原因、不算失敗（12.10 測了）。`goal progress` 已拿掉；`--tools K` 對已暫停的 goal 只歸 0、不復活（我們的）。
-46. **kernel v0.1.0「自己執行、不帶 argv」× tooldef v0.1.0／agent v0.1.5（工具、hook 被叫時也不帶 argv）**：一支 target 被 kernel 起、被當工具叫、被當 hook 叫，argv 都是空的，只能靠 env 有沒有 `AOS_PROC_SELF` 分。~~proc 起來後要不要清掉~~（檔尾小洞定了：清掉，見 44）。仍開著：一份原始碼夾當工具叫（不帶 argv、參數 JSON 走 stdin）在原型裡叫不動（得用 `S agent ask`），兩條約定撞在同一個「空 argv」上。
-47. ~~**kernel v0.1.0 `AOS_PROC_SELF`**：那個根基誰建（kernel 先建好空夾，還是 target 自己建）、target 的 cwd 是什麼、stdout／stderr 往哪去，都沒說~~ **已解**（檔尾第四輪 AI 定）：kernel 建好空夾、cwd 設在那、target 自己的輸出 kernel 不收（要 log 自己寫檔）。原型原本把輸出收進 `K/logs/<id>.log`，第七輪照改成不收、`K/logs/` 拿掉，kernel 與 agent 的 log 各寫 `K/log`、`PROC/log`（2.1 測了）；不收之後的新洞見 73。仍開著：只寫了 exec，`add` 進來的 proc 不是 kernel 起的、沒有 `AOS_PROC_SELF`，本體就是 add 的那個路徑，`rm` 也只拿掉連結。 **第九輪**：target 的輸出改由 kernel 接進 `PROC/log`（v0.1.3），見 73。
-48. ~~**「只收絕對路徑」× kernel「`<target>` 不限於 unix 路徑」**：什麼叫「是 unix 路徑」沒說（`alice` 是相對路徑還是一個名字？）~~ **已解**（檔尾第四輪 AI 定）：`/` 開頭是絕對路徑、含 `://` 的不是 unix 路徑、其他都當相對路徑。原型原本只認開頭的 `scheme://`（`9p://x` 會被當成相對路徑、`/tmp/a://b` 會被收下），第七輪照字面改成「含 `://`」，kernel 與 agent 共用一支判斷（`aoslib.path_check`）：不是 unix 路徑的回 1（這個 kernel 不收；agent 叫的是根基），相對的回 2。仍開著：`~/x` 走 `.sock` 時沒有殼展開（照樣算相對、回 error）；字面帶來的新洞見 72。「返回碼非 0」取 2（用法錯）；第 56 段起走 `.sock` 時改成 stdout 第一行 `error: `。原始碼夾 `S/agent/llm` 檔裡的相對路徑（原始碼 v0.1.3）不在這條裡，照舊從 `S/agent/` 算，跟跑起來的 `llm set` 規則不同。
-49. **agent 本體 v0.1.3 停下的那幾句 × v0.1.0 ask `-t`**：逾時時那句「已收進」、可是那一輪已經停了，條文的兩種 stdout 都不對（「照樣會答」要等到下一句才成立）。→ 第三種英文說明，第一行同樣是 `error: ask timed out…`、自己執行時 124（8.3 測了）。第六輪起不帶 `-k` 的 ask 在那一輪停下時就馬上失敗、不會等到逾時，這種說明只剩 `ask -k -t` 碰得到（8.3、8.10 測了）。
-50. **agent 本體 v0.1.3 停下的那幾句 × v0.1.1 cancel 與 v0.1.2 history**：停下的那幾句跟著下一輪送，下一輪被 cancel 時它們算不算「觸發這一輪的那幾句」沒說。→ 算：一起拿掉、一起回 cancelled（8.3 測了）。~~反過來，停著的時候沒辦法只把它們退掉：`ctl cancel` 在 idle 時沒東西可取消~~ **這半已解**（檔尾第四輪 AI 定：「要丟就 `X agent ctl cancel`（那一輪已停，cancel 就丟掉停著的那幾句）」；原型原本 idle 時 cancel 一律回 error，第七輪照改，8.11 測了）。仍開著：一次只能全丟、不能挑一句；用 `history rm` 拿掉那幾行，它們的 id 還在等，會拿到下一輪的回答（10.7 就是這樣）。
-51. ~~**agent 本體 v0.1.3「listen 一直等」× 原始碼 v0.1.1 一次性 ask**~~ **已解**（檔尾第四輪 AI 定「llm 一失敗就馬上 error（沒有下一輪）」，就是原型的做法）：一次性的那隻沒有「下次有人說話」，照字面要等到 `-t`（預設 600 秒）才回、而且回的是逾時。→ 一次性的 llm 一失敗（或被 before_llm 擋）就收掉、回 1、原因在 stdout（8.3 測了）。第六輪條文的「ask 不乾等」跟這個做法一致；`-k` 一次性的也收，但照樣馬上失敗（見 70）。
-52. ~~**agent 本體 v0.1.3「listen 一直等」× llm 一直壞**：llm 壞了（proxy 關了、金鑰過期）時，每句話都停下、留著、等下一句；人打 `ask` 不帶 `-t` 要等 600 秒才知道~~ **已解**（第 64～66 段，條文 v0.1.3 第 128～129 行）：不帶 `-k` 的 ask 碰到它那一輪沒問成或被擋，馬上 `error: llm failed|blocked: <原因>`、英文附 id、話照留、可 `listen <id>`；`ask -k`／`--keep-waiting` 照舊等到被答到或 `-t`（8.3、8.8～8.10、10.3 測了；real.sh 4b 用真的 `llm/litellm` 測了）。仍開著：`say`＋`listen` 與 `chat` 照舊永遠等（見 68）；知道的管道只有 `llm_failed` 事件、status 第二行（我們加的 `waiting:`）與不帶 `-k` 的 ask；goal 的催也停了（done 不發）。~~條文沒有「放棄這幾句」的動作~~（檔尾第四輪定了：`agent ctl cancel`，見 50）。
-53. ~~**agent 本體 v0.1.1「警告寫進 status」× 原始碼 v0.1.2 唯讀查詢與一次性 ask**：原始碼夾沒有跑起來、沒有 status，`S agent hook ls` 的警告（例如放錯位置的 hook、撞名的工具）無處可寫~~ **已解**（檔尾第四輪 AI 定「一次性的沒有 status：警告直接丟掉」，就是原型的做法）→ 丟掉，起成一隻之後 status 才看得到。仍開著：警告何時清、留幾條、要不要觸發 status 事件也沒說 → 不清、留 10 條不重複、事件只看第一行。
-54. ~~**「agent、kernel 的指令一律不往 stderr 印」× 常駐行程自己的 log**：kernel 與 agent 都是常駐行程，它們自己的 stderr（起來了、某個 proc 結束了、我們的 `BUG` 行）不是哪一個指令的輸出；條文的「指令」包不包括這些沒說~~ **已解**（檔尾第四輪 AI 定「行程自己的 log 寫進檔，不算指令往 stderr 印」）：原型原本寫 stderr、靠 kernel 收進 `K/logs/`（agent）或起的人導向（kernel）；第七輪改成各自寫自己的檔，kernel `K/log`、agent `PROC/log`（見 47）。 第九輪：kernel 的搬到 `K/kernel/log`（第 104 段）。
-55. ~~**agent 本體 v0.1.3 最小格式 → OpenAI（`llm/litellm`）**~~ **已解**（檔尾第四輪 AI 定「由每支 llm 自己補」，就是原型的做法；下面的描述留著）：最小格式比 OpenAI 寬：tool 那則可以沒有對應的 call（`history append --role tool`）、assistant 的 call 可以沒有結果（`history rm` 拿掉一半）、工具名沒有字元限制、`calls` 的 `id` 可以重複，OpenAI 都會整個請求拒掉。→ 對不上的 tool 改成 user 一句、沒結果的 call 補 `(no result)`、名字不合的工具不送（8.5 測了第一種）。反方向，OpenAI 回的 `arguments` 是字串、可能不是 JSON → 包成 `{"_unparsed_arguments"}` 讓 schema 驗不過、錯誤回給模型。「要接哪一家由那個 llm 自己轉換」做得到，但每一支轉換都得各自補這些洞。
-56. **呼叫格式 4「只往下」× 「（N，a b c）≡（N/a，b c）」**：不往上找之後，`X/kernel/kill <id>` 要成立，`X/kernel/kill` 這個路徑上就得真的有東西；要每一種切法都成立，物件得在每個前綴各擺一個 sock（或檔）。原型的 kernel 為了條文的例子多開 `K/kernel/{exec,kill,add,rm,ls}.sock`；agent 只多開 `PROC/agent/.sock`，所以 `X/agent status` 通、`X/agent/ctl pause`、`X/agent/history/ls` 叫不到（nothing to call）。條文沒說物件必須支援哪些切法，「相同」從「呼叫格式保證」變成「物件願意擺才相同」。另外 `X/agent/status`（可讀檔）與 `X agent status`（叫 sock）內容一樣，是因為 agent 兩邊都寫，不是規範保證的。
-57. **呼叫格式 4 的 `.aosm` deep**：讀誰的 `.aosm` 沒說（給的那個根基的？往下走過的每一層的？）→ 只讀給的根基 `N/.aosm`。deep 時最深的是叫不動的普通檔，算「找到底、印出」還是「叫不動、退一層」沒說 → 印出（1.4 測了 `deep notes` 印出 notes、淺的時候是 `deep/.exec` 收到 `notes`；同一個呼叫兩種模式結果不同）。「最深」怎麼算也沒說（argv 裡哪些算路徑段）→ 沿 argv 走到路徑不存在或不是資料夾為止。`.aosm` 壞掉 → 當成沒有。
-58. **成敗「成功時第一行不以 error: 開頭」× 印內容的指令**：只有「ask 的回答」被豁免，可是 `listen`、`chat` 印的也是模型的話；`X agent system`、`S agent system`、`history ls -j`、可讀檔被印出（呼叫格式 4）、`kernel procs <id> …` 轉來的別人的回覆，內容都可能剛好以 `error: ` 開頭，呼叫端就會當成失敗。→ 原型沒跳脫：listen、chat 照 ask 豁免，其他照印。 **第八輪已解**（第 84 段：返回碼回來了，第一行 `error:` 不再當成敗判斷，豁免清單撤掉）：內容以 `error: ` 開頭照樣是成功（9.8 測了 `.sock` 工具印 `error: …`、收尾 0 → `ok: true`）。原型還是在失敗說明前加 `error: `，只是習慣。
-59. **返回碼不傳（第 56 段乙）× 工具、hook、llm 走 `.sock`**：tooldef「返回碼 0 表示成功」、能擋的 hook「返回碼非 0 就擋」、llm「非 0 表示沒問成」都靠返回碼；呼叫格式允許它們是 `.sock`／`.in/.out`，那時返回碼回不來：`.sock` 的 hook 擋不了任何東西、`.sock` 的 llm 永遠不會失敗（回的不是 JSON 才會）、`.sock` 的工具 `ok` 永遠是 true。「stdout 第一行 `error: `」只規定了 agent、kernel 的指令。→ 原型照字面一律當 0，不拿 `error: ` 去推（推的話一支工具的正常輸出剛好以 `error: ` 開頭就變失敗，同 58）。kernel 叫 add 進來的 proc `ctl stop` 例外：那是 proc 的指令，看 `error: `。 **第八輪已解**（呼叫格式 v0.0.9 第 6 條）：走 `.sock`／`.in/.out` 的工具、hook、llm 用收尾的 N 表示成敗，沒收尾算失敗（125）：`.sock` 的 hook 當掉也擋、`.sock` 的 llm 能失敗、`.sock` 的工具能 `ok: false`（9.8、10.10 測了）。
-60. **呼叫格式 3b `.in/.out`**：條文只說往 `.in` 寫、從 `.out` 讀；什麼算一次請求的結束、`.out` 何時算答完、`.in/.out` 是 FIFO 還是普通檔、沒有人在讀時算不算「叫得動」都沒說（第 7 條「自行處理」）。→ 兩個都是 FIFO 才算叫得動；關掉 `.in` 算輸入結束、伺服器關掉 `.out` 算答完；`.in` 5 秒內沒人讀算連不上（126）；一次一個請求（1.3b 測了）。普通檔的 `.in/.out`、或兩個 FIFO 但沒有伺服器的，在第 4 條的找法裡算法不同：前者叫不動、後者「叫得動」卻會卡 5 秒後失敗（1.5 的 `iosock` 是靠 `.sock` 優先才沒卡）。
-61. **v0.1.5 notify 排成一列 × 每支 60 秒**：一支慢的或卡住的 notify hook 會拖住後面所有事件的 hook（包括 goal 的 done hook）：status 事件一輪就有好幾個，掛一支要 60 秒才逾時的 hook，goal remind 可能幾分鐘後才輪到，那時 agent 的狀態早變了（remind 看的是「現在」）。條文沒說列有多長、太長要不要丟、stop 時列上剩的怎麼辦。→ 不設上限、不丟；`ctl stop` 時最多再等 2 秒，剩下的丟掉、正在跑的殺掉；一次性 ask 結束時最多等 5 秒。
-62. **v0.1.5 notify 一列 × hook 回頭叫 agent**：notify hook 若 `X agent ask`（等回答），agent 不等 notify 所以不會死結，但整列卡在它身上，直到 ask 答完或逾時；這段時間發生的事件，hook 全晚到。goal 的 `goal_remind` 只 `say`（不等回答）所以沒事。
-63. **v0.1.7 `goal remind --tools K`「K>0 就不催」**：一輪用了工具但沒做完 goal，就不催；agent 停下、goal 還是 active，之後沒有任何東西會再提醒它（要等有人說下一句、而那一輪沒用工具才會催）。舊的洞 29（一直催）變成反方向：用過工具的那輪之後就安靜了（12.6 測了：只催了一次、history 不再長、goal 仍是 active）。 **第八輪變了**（第 82 段第 5 題乙）：K>0 只把連續次數歸 0、照樣催；`goal set -m M` 是總上限，沒設就無上限。所以這個洞回到洞 29 的方向：每輪都用工具、又一直不叫 goal_done 的模型，沒設 `-m` 就永遠催下去（每輪都花錢）——這是使用者選的「沒設就當 M 無上限」，原型照做，只在 12.6 用 `-m 3` 測了會停（見 79）。
-64. **v0.1.5 done 的 `"tools"`「這一輪叫了幾次工具」**：schema 驗不過、被 before_tool 擋下、名字找不到的那幾次算不算「叫了」沒說 → 只數真的執行了的（返回碼不管）。所以模型一直叫錯參數不算進展、會照常被催；一支每次都失敗的工具卻算進展。
-65. **檔尾「pause 等它真的停住才回」**：要等目前那一步做完（工具、llm 各最長 300 秒；這 300 秒是 `agent.py` 的 `TOOL_TIMEOUT`、`LLM_TIMEOUT`，規範沒有，記在「自己定的」），人打的 `agent ctl pause` 可能卡好幾分鐘，`ctl pause` 也沒有 `-t`。等的途中別人 resume 了、或 agent 要停了怎麼回也沒說。→ 不設上限；被 resume 或 stopping 時回 error。 **第八輪做了一半**：`agent ctl pause -t S`（UA v0.1.1，第 87 段）——逾時回 3、要求照留（6.3 測了）；不給 `-t` 照舊不設上限。
-66. **v0.1.1 ctl／status 各管各的 × proc 規範的 state**：分開之後，proc 的 `X/state` 該寫什麼沒有詞（proc 規範只說「內容即爲目前的狀態」）→ `running`、停時 `stopping`（行程沒了也停在那，同 12）；agent 的 `paused` 不反映在 proc 的 state 上，只看 proc 的人不知道它停著。另外 kernel v0.1.0 kill 寫「失敗才在 stderr 輸出」，同一份後面又寫「kernel 的指令一律不往 stderr 印」與成敗條 → 照後者：失敗寫在 stdout 第一行 `error: `。 **第八輪**：kernel kill 對過 UA 第 4 段那條（成功不印、失敗照成敗條）——原本就是成功不印、失敗回 1 與英文，第八輪加測了原始回覆只有收尾（2.1）。 第九輪：proc v0.1.2 多了可選的 `X ctl pause|resume`（agent 照收），只看 proc 的人叫得動，可是 `X/state` 照舊看不出 paused。
-67. **v0.1.3「ask 碰到這一輪沒問成就馬上失敗」× v0.1.0 第 5 條「第一行 `error: ` 就是失敗」**：這個「失敗」其實已經收下了、之後還會被答。照第一行判成敗的程式（或重試的迴圈）會再問一次，history 裡就有兩句、各拿一個回答（下一輪兩句一起送、共用一個）。要分「沒收下」（`error: not taken: …`、`error: ask timed out … withdrawn`）與「收下了、那一輪停了」（`error: llm failed|blocked: …`），只能看第一行 `error: ` 之後的前綴，跟 34 同一類（條文的 error 只有一種）。→ 照條文；英文說明叫人 `listen <id>`，不叫人再問一次。 **第八輪已解**（第 87 段甲）：這種「收下了、那一輪停了」回 3＝不要重送、最後一行 id；「沒收下」（`not taken`、退回）是其他非 0，可以再送。剩下的：拿到 3 的人之後若有人 `ctl cancel`，那句還是會被丟（listen 回 1 `cancelled`），3 只保證「現在收著」（同 74）。
-68. **v0.1.3「listen 照樣一直等」× v0.1.0 chat（say、listen 的循環）**：條文只讓 ask 不乾等；chat 是 say＋listen，llm 一壞，打 chat 的人送出一句就卡住、什麼都看不到，要等別人說下一句（chat 自己讀不到下一句，因為它在 listen 裡）。→ 原型照字面，chat 不變（照樣一直等）。要嘛 chat 也照 ask 印一句 `(llm failed: …)` 接著讀下一句（下一句一送，停下的那句就一起答），要嘛給 chat 也加 `-k`；條文沒說。 **第八輪已解**（總題目頁第 6 題乙，第 91 段）：chat 碰到它那一句的那輪停下就印 `(llm failed: …)`／`(llm blocked: …)`、接著讀下一句，下一句送出時停下那句一起送、共用一個回答；`chat -k` 照樣等；結束返回碼 0／1／3（8.12 測了）。新撞到的見 75、78。
-69. **v0.1.3「ask 碰到這一輪」是哪一輪**：ask 那句可能還沒收進去（`--queue` 在排隊、或不排隊但在等下次問模型）時，正在跑的那一輪（別人的）停下了；這算不算「碰到這一輪沒問成」沒說。→ 不算：只看它那句所在的那一輪；別人的一輪停下時它還在收件匣，agent 回 idle 就馬上拿它開下一輪（停下的那幾句跟著送），它的命運看那一輪（8.9 測了它那一輪停下時才失敗）。反過來，一句途中插進來（被吸進別人的一輪）而那一輪停下，它也算、也馬上失敗。
-70. **v0.1.3 `ask -k` × 原始碼 v0.1.1 一次性 `S agent ask`**：`-k`＝等到被答到或 `-t`，但一次性的那隻沒有下一輪，永遠答不到，照字面要白等到 `-t`（預設 600 秒）。→ 一次性的也收 `-k`（同一串 argv 在兩邊都能用），但 llm 一失敗照樣馬上回 `error: llm failed|blocked: …`、返回 1（8.3 測了），跟洞 51 的做法一致。
-71. **v0.1.3 `error: llm failed（或 blocked）: <原因>` 的原因**：llm 的 stdout（例如 `llm/litellm` 把 HTTP 錯誤的內容印出來）、before_llm hook 的 stdout 都可能是多行，第一行卻得是一行；被擋時原因要不要帶 hook 的名字也沒說。→ 換行與連續空白縮成一個空白、最多 300 字（同 status 的 `waiting:` 行）；完整的原因只在 `llm_failed` 事件 JSON 的 `"reason"`（被擋時沒有事件，只剩縮過的）。被擋寫成 `llm blocked: the before_llm hook "<名>" blocked it: <stdout>`（照 before_received 擋收話的句型；原本是 `blocked before llm: <stdout>`，順手改了，status 的 `waiting:` 行跟著變）。 **第八輪變了**：v0.1.3 條文（第 87 段後）寫「原因照原樣，幾行都可以」，所以跑著那隻的 ask（返回碼 3）原因照原樣印、不縮（10.10 測了兩行的原因）；status 的 `waiting:` 行、ask `-k -t` 的逾時說明、chat 的 `(llm failed: …)` 照舊縮成一行（它們得是一行）；一次性 `S agent ask` 的失敗（返回 1）照派工縮成一行、不截長度（10.10）。同一個原因有三種長相，完整的只在 ask 的 3 與 `llm_failed` 事件的 `"reason"`。
-72. **檔尾第四輪「含 `://` 的不是 unix 路徑」× 合法的 unix 路徑**：`/data/a://b` 是合法的絕對路徑（夾 `/data/a:` 底下的 `b`，`//` 等於 `/`），照字面卻「不是 unix 路徑」；「以 `/` 開頭是絕對路徑」與「含 `://` 的不是」兩句先看哪句沒說。→ 先看 `://`：這種路徑 kernel exec／add、`llm set`、`tools add`、`hook add` 一律收不下（2.1 測了 `/tmp/a://b` 回 error），要用就換個沒有 `://` 的路徑或連結。另外「收不收看各 kernel」只說了 kernel；agent 的三個記路徑的指令碰到含 `://` 的怎麼辦沒說 → agent 叫的是根基（unix 路徑），所以照樣回 error、返回 1。 **第八輪已解**（總題目頁第 12 題甲，第 97 段）：先看 `/`——以 `/` 開頭一律是絕對路徑，不以 `/` 開頭又含 `://` 的才不是 unix 路徑；`$W/a://b`（夾 `$W/a:` 底下的 `b`）kernel exec 得起來（2.1 測了）。條文還沒寫進（第 97 段「條文還沒寫進」），原型先照選的做。
-73. **檔尾第四輪「target 自己的輸出 kernel 不收」× kernel exec 的成敗**：target 一起來就結束（缺檔、語法錯、`AOS_PROC_SELF` 用錯）時，原因通常只印在它自己的 stdout／stderr，kernel 不收就沒地方看；target 還沒來得及開自己的 log 檔就死，log 也沒有。→ exec 回 `error: <id> ended at once (exit N); the kernel keeps none of its output (a target that wants a log writes its own file; its root was <PROC>)`，原因要人自己手動 `AOS_PROC_SELF=… T` 重跑才看得到。另外 log 擺哪沒說 → 我們擺在各自的根基裡（`K/log`、`PROC/log`），所以照呼叫格式第 4 條 `X/log` 是一個可讀檔、叫它就印出 log（`X log` 則走 `X/.sock`、回 usage error），log 變成物件對外露出的一部分。 **第九輪已解**（第 99、100 段甲，kernel v0.1.3）：kernel 把 target 的 stdout、stderr 接進 `PROC/log`，一起來就結束時 exec 的失敗說明附這次起來的最後幾行（14.1）；kernel 自己的在 `K/kernel/log`。
-74. **檔尾第四輪「cancel 丟掉停著的那幾句」× v0.1.1「cancel：丟掉正在做的這一輪」與事件**：停著的那幾句可能來自好幾個人（插話、`ask -k`、不帶 `-k` 已經失敗回去的 ask），cancel 一次全丟，不能只丟自己那句；丟的時候不發任何事件（v0.1.5 沒有 cancel 事件，received 過的 hook 不知道它們沒了，同 33）；已經拿到「話還留著、之後 listen」那段英文的人，listen 時才知道被丟了（`error: cancelled`）。→ 照字面全丟、不發事件；不帶 `-k` 失敗時那段英文多一句「要丟就 `agent ctl cancel`（會丟掉那一輪所有在等的話）」、`waiting:` 行也多一句 `agent ctl cancel drops them`（8.11 測了）。 **第九輪已解**（第 101 段甲乙）：發 `cancelled` 事件帶 `"ids"`；`ctl cancel <id>` 只丟一句（14.10）。剩下的見 93～95。
-75. **UA 檔尾 AI 取的「發起端邊收邊印時，最後 16 個位元組先留著、等回覆結束再判斷」× v0.1.0 chat（與任何互動的回覆）**：照字面扣住最後 16 位元組，chat 走 `.sock` 時每個短的回答（`echo: hi\n` 9 位元組）都看不到，要等下一個回答把它推出去、或整個 chat 結束——第八輪讓 chat 不乾等之後，人打一句卻看不到回答，等於又卡住。→ 只扣「最後 16 位元組裡最後一個 NUL 起」的那段：收尾一定以 NUL 開頭、最長 10 位元組，NUL 之前的、或最後 16 位元組裡沒有 NUL 的，都不可能是收尾，馬上印（8.12 測了 chat 走 `.sock` 一句一答、1.6b 測了 3 位元組的一行馬上印出）。內容本身在結尾附近有 NUL（二進位）時照樣會被扣住一下。條文說這是實作的扣法、不寫進條文，但寫法照抄就會踩到。 **第九輪**：派工第 14 條（AI 定）確認「只從最後一個 NUL 起扣」，就是現在的做法。
-76. **v0.0.9「轉發的換成自己的收尾」× 一個返回碼只有一個數**：`kernel procs <id> …` 回 125，可能是 proc 沒送收尾（kernel 轉來的）、也可能是 kernel 自己回到一半當掉（`aoscall` 自己判的）；回 127 可能是這個 kernel 沒有這個 proc（v0.1.2 的 127）、proc 的本體叫不到（`nothing to call`）、或 proc 自己回 127；回 1 可能是 kernel 的 `no proc` 以外的錯、也可能是 proc 的。誰失敗只能讀英文（04 細化 E2 已提，第八輪做出來確認）。另外 kernel 轉發時，proc 沒收尾的那行英文是 kernel 寫進內容的，發起端若又碰到 kernel 沒收尾，會再加一行——兩行說的是兩件事，但長得一樣。→ 原型照字面，不分；英文裡寫了是誰（`the reply from <K/kernel/procs/id>/.sock`）。 **第九輪**（派工第 14 條「英文說是誰失敗、返回碼不變」）：kernel 自己的錯一律 `error: kernel <K>: …`，轉發來的照原樣，讀第一行就分得出；返回碼照樣是一個數裝兩件事（127、125 不分 kernel 或 proc）。
-77. **v0.0.9 收尾 × 自己執行的包裝**：收尾只在「交給對方執行」時有，發起端負責拆；但很多東西是一支自己執行的小殼去接 `.sock`（工具、hook、llm 都可能這樣包：`#!/bin/sh` 裡 `nc -U x.sock`），這時對方的收尾成了小殼的 stdout 內容（模型看到 `^@exit 1`），返回碼是 `nc` 的（通常 0），失敗變成功、沒收尾也變成功——v0.0.9 想解的洞 59 從包裝那層又漏出來。04 細化 E7 只說「接管線用 `aoscall`」，沒有說包裝必須拆收尾、傳 N。→ 原型自己的包裝（`builtin/goal_remind`、`goal_done`、run.sh 的 emitter）都用 `aoscall`，所以沒踩到；沒測第三方的 `nc` 包裝（這台的 OpenBSD nc 也包不了伺服器端，04 第七節）。 **第九輪**（派工第 10 條）：在本地執行、裡面接 `.sock` 的包裝一律拆收尾、拿 N 當自己的返回碼（用 `aoscall`）；原型自己的都是，14.12 測了一支包裝。第三方的包裝要等條文寫進去才管得到。
-78. **chat 的返回碼（題目頁擬定第 6 條）× 一個數裝兩件事**：一次 chat 可能同時有被拒的句子（1）與最後還停著的句子（3），擬定沒說誰優先；「最後一句停在沒問成的那輪」也沒說最後一句被拒、但前面一句還停著時算不算。→ 3 優先（3 的意思是「別重送、去 listen」，比「有東西沒做」更要緊），最後一行印還停著的那句的 id（不一定是 chat 讀到的最後一行）；被拒的那幾行只看得到 chat 印的 `(refused: …)`。另外最後一行是 id 只有返回 3 時才是：回答本身剛好是 `m5` 這種字時，看返回碼才分得出。
-79. **v0.1.7「goal：內容（第N次提醒）」× K>0 歸 0 照催、`-m` 總上限**：「第N次」是連續的第幾次還是總共的第幾次沒說；原型用連續的（跟 `-n` 一起看），每輪都用工具時每句都是 `(reminder 1)`，模型看到一模一樣的提醒一直來，看不出已經催了幾次；用總共的又跟 `-n` 的「連續」對不上。「總共最多提醒幾次」包不包括說「暫停了」的那一句也沒說（→ 不包括，那句不是提醒）。沒設 `-m` 時，每輪都叫工具、但永遠不叫 goal_done 的模型會被一直催（洞 63）。 **第九輪已解**（派工第 11 條）：數總共的，`(reminder <total>)`（12.6、12.10）。
-80. **v0.0.9「請人去看對方的 log」× 根基是檔案本身的 sock**：發起端要在那行英文裡指出 log 在哪，可是它手上只有 target：`N/.sock`、`N/.`（`.in/.out`）還好（根基是 `N`）；`N.sock` 依第 4 條「N.sock 與 N/.sock 相同」根基是 `N`，可是「根基 X 本身就是 sock」（呼叫格式第 3 條 a、proc v0.1.0「X 本身爲檔案時」）時根基就是那個 `.sock` 檔，兩種長得一樣、分不出；而且根基本身是 sock 時沒有 `X/log` 可讀，只能 `X log` 叫它——偏偏它就是剛剛沒回完的那個。→ 一律去掉 `.sock` 寫 `"<N> log"` 與 `<N>/log`（對根基是 sock 本身的那種是錯的）；kernel 轉發時寫的是 `K/kernel/procs/<id>`（kernel 叫的那個根基）。 **第九輪已解**（派工第 14 條）：給的根基本身就是 socket 檔時不編 log 路徑（14.13）；`N.sock` 那種照舊寫 `<N>/log`。
-81. **proc v0.1.0 第 2 條／v0.1.1「照呼叫格式第4條，X state（X log）呼叫也就是印出它」× 第 4 條預設只往下、淺的先**：X 本身叫得動（有 `.sock`／`.exec`，proc 幾乎一定有）時，`X log` 整串交給 `X/.sock`，根本不會走到「印出 X/log」；兩者相同要靠 proc 自己在 `.sock` 收 `log`、`state`（原型的 agent 是自己收的，3.2、3.4 測了），或 `.aosm` 設 deep。條文寫成「照第 4 條就是」，其實是「proc 必須自己也收這兩個字」，跟洞 56「物件願意擺才相同」同一類，但這裡是規範自己的例子。kernel 不是 proc，`K log` 是我們多收的。 **第九輪已解**（派工第 12 條）：有 `.sock` 或 `.exec` 的 proc 自己得收 `state` 與 `log`（內容同那兩個檔；3.2、3.4、14.7）。
-82. **`ctl stop`／kernel kill × 回到一半的連線**（04 細化 E8）：v0.0.9 之後，行程結束時還沒送完收尾的連線，發起端一律判成 125（看起來像對方當掉）。原型讓 agent 關門時最多等 2 秒、kernel 1 秒讓正在回的連線送完（`ctl stop` 自己那個回覆就靠這個）；但 kernel `kill` 對 exec 起的 proc 是 SIGTERM、3 秒後 SIGKILL，agent 兩個 sock 各等 2 秒加起來可能超過 3 秒，還在跑的 `chat`（等 stdin）、不帶 `-t` 的 `listen` 會被砍成 125 而不是 `agent stopped`（1）。條文沒說停下的 proc 要不要回完手上的呼叫、等多久。→ 原型照上面的秒數，沒測被 SIGKILL 的情形。 **第九輪已解**（派工第 13 條）：`ctl stop` 收完手上的呼叫（listen 回 `agent stopped`、chat 讀到 stdin 結束、跑到一半的那一輪也是 `agent stopped`），`kernel kill` SIGTERM 後等 5 秒（14.2、14.11）。剩下的一層套一層見 92。
-83. **（第九輪新撞到）AF_UNIX 路徑最多 107 位元組 × 根基一層套一層（本體 v0.1.10）**：子 agent 的 sock 是 `K/kernel/procs/<id>/kernel/procs/<id>/kernel/exec.sock`，`~/.aos/scratch/…/K` 底下第二層就超過，`bind` 直接失敗（子 agent 起來就死，第一次跑 run.sh 撞到的）。規範（呼叫格式第 3 條「`X/.sock` 是 unix socket」）沒說路徑太長怎麼辦，`nc -U`、`socat` 這類照字面一定連不上。→ 原型的 `aoslib.unix_addr` 碰到 100 位元組以上的路徑，改用 `/proc/self/fd/<夾的 fd>/<檔名>` bind 與 connect（Linux 才有；14.6 測了）。建議：條文寫一句「實作要能處理超過 sun_path 的路徑」並附這個做法，或 kernel 的 id 取短、層數設上限；以後有 FUSE 再看。
-84. ~~**（第九輪）kernel `exec --cwd` × 原始碼預設 `S/agent/cwd`**：kernel 只用「target 起在哪」把 `--cwd` 交過去，agent 看「起在哪不是 PROC」才知道有給；`--cwd` 剛好就是 PROC 時分不出來，原始碼預設會蓋過它（user-advice「先放著的」也列了）。→ 照這樣做、不測。建議：kernel 另給一個 env（例如 `AOS_CWD`）只在有 `--cwd` 時設，或條文定「`--cwd` 等於 PROC 算沒給」。~~ **已解**（第 126 段甲，第十輪）：agent 不另設 cwd，原始碼預設 `S/agent/cwd` 拿掉（原始碼 v0.1.5、本體 v0.1.13），起來時就是被起在哪，不用分有沒有給。
-85. **（第九輪）agent 叫工具、hook、llm 時的 `AOS_KERNEL`**：是上層 kernel 還是 agent 自己沒說（user-advice「先放著的」也列了）。→ 起來時把繼承的拿掉；工具給 agent 自己（工具要起子 agent 就掛在這隻底下，跟「子 agent 掛自己的 `kernel/procs/<id>`」一致；14.5 測了），hook、llm 不給。建議：照這樣寫進本體 v0.1.10。
-86. **（第九輪）停著、睡著的 proc 在 `ls` 與 `procs` 裡**：條文只定了 `ls -l` 的三欄。→ `ls`（不帶 `-l`）列全部；`procs <id> …` 對停著的照樣轉（沒有 `.sock` 了，照第 4 條找到底：`procs <id> log` 印出 `PROC/log`、`procs <id> agent ask` 回 127 nothing to call）。建議：照這樣；127 的英文可以多說一句「它停著，`kernel start <id>`」。
-87. **（第九輪）add 進來的 proc 與停了再起**：kill 之後記 stopped（連結照留），可是不能 start、sleep、wake（kernel 沒有東西可跑，回 1）；kernel 停時不管它們、起來時也不叫；`ls -l` 那欄只是 kernel 最後做過的（add 後 running、kill 後 stopped），不是去問來的；target 那欄印 add 的路徑（user-advice「先放著的」也列了）。建議：add 進來的那欄另寫 `added`，或叫它 `X state` 拿真的狀態。
-88. **（第九輪）kernel 被 SIGKILL（或當掉）之後再起**：名冊裡還寫 running 的，起來時記 stopped、寫一行 log；可是它們的行程是新 session，多半還活著，之後 `kernel start` 會在同一個 PROC 上再起一隻（兩隻搶同一個 `.sock`）。→ 原型沒防。建議：名冊多記 PID 與啟動時間，起來時對 `/proc` 查還在不在（在就收回來管、不在才記 stopped），或 proc 自己對 `PROC/state` 加鎖、第二隻起不來。
-89. **（第九輪）「接著原 history 與設定」留哪些**（本體 v0.1.9）：→ history、system、llm、tools、`--desc`、hooks（含 goal 的）、goal 與次數、`cwd set` 的值、下一個 id；不留誰答過什麼（之前的 id 再 listen 回 `unknown id`）、收件匣與停著的話（停時回 `agent stopped`）、警告。存檔蓋過原始碼預設，所以 exec 之後改了原始碼夾，再起的那隻看不到（tools、hooks、system 都是）。建議：條文列出留哪些；要「回到原始碼預設」另給一個動作（例如 `rm --kill` 再 exec，或 `agent reset`）。
-90. **（第九輪）停的那一刻正在跑的那一輪**：照第 13 條回 `agent stopped`（1），這一輪寫進 history 的照 cancel 拿掉（原本就這樣），再起時不見了。有了「停了再起」之後，人可能以為那句還在。→ 照拿掉（呼叫的人拿到 1，可以重送）。另一個做法是把它當「停著等下一輪的話」存起來、再起後跟下一句一起送。
-91. **（第九輪）sleep／wake 跟 stop／start 對 proc 來說一樣**：都是 SIGTERM、之後用同一個 PROC 再起，proc 分不出自己是被 sleep 還是被 kill；差別只在 kernel 的名冊與「kernel 再起時叫不叫醒」。`start` 只收 stopped、`wake` 只收 sleeping 是我們定的（錯了英文指另一個）。建議：照這樣；要讓 proc 知道，另給 env（例如 `AOS_WOKEN=1`）。
-92. **（第九輪）一層套一層的停**：上層 kernel kill 一隻 agent 等 5 秒；agent 自己停要：關 sock 最多 2 秒、子 agent 各最多 5 秒（同時）、notify hook 最多 2 秒，加起來可能超過 5 秒，上層就 SIGKILL 它；那時子 agent 已經收到 SIGTERM，多半會自己停，可是不理 SIGTERM 的子 agent 就成了沒人管的孤兒（它是新 session，SIGKILL 行程組碰不到它）。→ 原型沒處理、沒測。建議：當 kernel 的 proc 等子的時間要比上層的短（例如 3 秒），或 kernel 停時先 sleep 子的、再停自己（條文定順序與秒數）。
-93. **（第九輪）`ctl cancel <id>` 只收停著的**（第 101 段乙）：還在收件匣的（`--queue` 排隊、或等下次問模型）不能用 id 丟（只有 `ask -t` 逾時會退回）；正在跑的那一輪的 id 回 1、叫人不給 id。建議：收件匣的也收（退回，listen 回 `cancelled`、發 `cancelled`）。
-94. **（第九輪）`ctl cancel <id>` 丟停著的其中一句**：那句那行 history 拿掉，可是那一輪模型的 call 與工具結果留著（它是最後一句時才一起拿掉），下一輪模型看到的是一串「沒有問題的回答」。→ 照這樣。建議：條文定「丟一句只拿掉那句自己」。
-95. **（第九輪）`cancelled` 事件的時機與範圍**：正在跑的那一輪，`ctl cancel` 回 0 時還沒停，事件等它真的停下（工具、llm 被殺掉）才發；`ctl stop` 停下的那一輪不發（那不是 cancel）；`ask -t` 退回的也不發（同洞 33）。建議：照這樣，退回另出一個事件或併進 `cancelled`。
-96. **（第九輪）`layout-check` 的「領域」**：頂層的資料夾一律當領域、不看名字，也不往裡查（領域裡怎麼擺是各領域自己的規範）；寫檔用的暫存檔（例如 `.state.tmp`）寫的那一瞬間在頂層，剛好碰到就算違規——原型改成暫存檔放在 `PROC/agent/` 再換名過去。連到資料夾的連結也算違規（kernel 的 `procs/<id>` 不在頂層，不受影響）。建議：條文寫明「頂層的資料夾都是領域」與暫存檔不准放頂層。
-97. **（第九輪）`X status` 呼叫與 `X/status` 檔**：頂層不准有 `status` 了（只有 `state`），可是 `X status` 呼叫照收（第 59 段以前就有的別名），照第 4 條 `X status` 與 `X/status` 不再一樣。建議：proc 的 `status` 別名拿掉，只留 `state`。
-98. **（第九輪）kernel v0.1.3「PROC/log」與 target 自己的 log 是同一個檔**：kernel 接進去的 stdout／stderr 與 agent 自己寫的行程 log 混在一起（兩邊都附加，行不會切碎，但分不出誰寫的）；log 一直長、再起接著寫；exec 失敗時只附「這次起來」寫的（記了起來前的長度）。建議：等 log 規範（第 89 段）定檔名、輪替、誰清。
-99. **（第九輪）kernel 自己的錯加 `kernel <K>: `**：K 是絕對路徑，一行常常很長；agent 當 kernel 時寫的是 agent 的根基，看起來像 agent 錯了。agent 自己的錯（它是被叫的那個）沒加前綴。建議：照這樣；要短可以只寫 `kernel:`，誰的 kernel 由呼叫的人自己知道。
+| 檔 | 管什麼 |
+|---|---|
+| `aoslib.py` | 共用：呼叫規則（找法只往下、`.aosm` deep、自己執行／`.sock`／`.in/.out`、普通檔印出、收尾）、unix socket 小伺服器、長路徑、argparse、log 行、找檔規則、role JSON、JSON Schema 小子集、讀 tooldef |
+| `kernlib.py` | kernel 本身：exec、kill、add、rm、ls、start、sleep、wake、procs、log；名冊；`kernel` 與 agent（agent 也是 kernel）共用 |
+| `agent.py` | `Agent` 類別本身（狀態、status、警告、存檔與再起 `save.json`）、`run`（起成一隻跑著的 agent：開 sock、當 kernel、收 spool、發 started、開 timer、停）、`ask_once`（一次性 ask）；`agent-src` 只 import 它 |
+| `agentbase.py` | 大家共用的常數（內建事件、env 名、返回碼、逾時、timer／mail／compact 的設定）、行程 log、事件 id 檢查、ask／停的英文、`reply` 等小工具 |
+| `agentsrc.py` | 原始碼夾：`load_source` 讀預設（llm、system、tools/、hooks/），與 `hook ls`、`tools ls [-j]`、`tools get` 的列法 |
+| `agenttalk.py` | 說話：say、listen、ask（`-t`、`-k`）、chat |
+| `agentround.py` | 迴圈與一輪：收話、問 llm、跑工具呼叫、結束（答到、停下等下一句、擱著、cancel、agent 停） |
+| `agenttools.py` | 工具：送給模型的 tooldef、跑模型的工具呼叫、擴充 tools-call（`agent tools call`）、`agent tools …` |
+| `agenthook.py` | hook：notify 一列、能擋的 gate、before_tool 換參數、emit、`agent hook …`、停時讓 notify 跑完 |
+| `agentusage.py` | 用量：讀回覆的 `usage`、`last`／`total`、`llm` 事件、`agent tokens` |
+| `agentctl.py` | 停與 `agent ctl pause|resume|cancel|retry`、丟停下的輪 |
+| `agentcompact.py` | 擴充 compact：`agent compact [-k K] [指示]` |
+| `agentgoal.py` | 擴充 goal：`agent goal …`、提醒 |
+| `agentcalls.py` | 收到的呼叫怎麼分：proc 自己的（`ctl stop`、`state`、`src`、`log`、`cwd`）、`kernel …` 交給 kernlib、`agent …` 分給各部分、`agent history …` |
+| `agentmail.py` | mail 0.2.1：信的檢查、spool（`mail-exec` 也用）、`MailMixin`（put、send、ls、show、rm、new_mail） |
+| `agenttimer.py` | agent 這邊的 timer：`TimerLink` 起 `./timerproc`、用 JSON 行講話、當掉再開、把 `agent timer …` 交給它 |
+
+範例與出廠的：
+
+| 檔 | 做什麼 |
+|---|---|
+| `defs/alice/` | 範例原始碼夾：`.exec`、`agent/llm`、`agent/system.md`、`agent/tools/{echo,add}`、`agent/hooks/before_tool/blockable/deny-danger`、`agent/hooks/new_mail/notify/mail_notify` |
+| `tools/` | 範例工具：`echo`、`fail`、`notool`（檔案）、`add/`、`sleep/`（資料夾＋`tooldef.json`） |
+| `builtin/` | 出廠附的：`goal_done`（工具）、`goal_remind`（done 的 notify hook）、`mail_notify`（new_mail 的 notify hook）、`compact_auto`（llm 的 notify hook，預設不掛） |
+
+測試：
+
+| 檔 | 做什麼 |
+|---|---|
+| `run.sh`、`out.txt` | 一鍵驗收與上一次的結果；`run.sh` 依序 source 下面的檔 |
+| `tests/lib.sh` | 共用函式：`ok`、`no`、`x`、`t`、`xt`、`c`、`waitfor` 與幾個小查詢 |
+| `tests/fixtures.sh` | 第 1 節之前的準備：測試用的 hook、工具、`.in/.out` 與 `.sock` 小伺服器、kernel `$K`、`newagent` |
+| `tests/01-call-format.sh` … `tests/16-round12.sh`、`tests/13-end.sh` | 每一節一個檔（見下一節的表） |
+| `real.sh`、`real-out.txt` | 真模型跑幾題與上一次的結果（proxy 沒開就 SKIP） |
+
+舊紀錄（照原字從 README 搬來）：
+
+| 檔 | 內容 |
+|---|---|
+| [docs/各輪紀錄.md](docs/各輪紀錄.md) | 第一～十二輪各做了什麼、各輪的結論與結果、「改掉的」 |
+| [docs/自己定的.md](docs/自己定的.md) | 規範沒說或叫我們自己定、原型自己取的做法（成敗、收尾、找法、逾時、警告…） |
+| [docs/洞1到99.md](docs/洞1到99.md) | 第一～十輪碰到的洞 1～99 與當時怎麼處理 |
+| [docs/拆檔前的檔案表與跑法.md](docs/拆檔前的檔案表與跑法.md) | 拆檔前的「夾裡有什麼」「一鍵重現」 |
+
+## 每份規範做到哪
+
+條號照 `proto9/spec/aos/` 各檔的編號（版號是原型照的那一版）；「run.sh 節」是 `tests/` 的檔（舊節裡也有跟著改的項，細節在 [各輪紀錄](docs/各輪紀錄.md)）。
+
+| 規範（版號） | 在哪做 | run.sh 節 | 沒做、沒測的 |
+|---|---|---|---|
+| [base](../../spec/aos/base.md) 0.1.0（呼叫規則、佈局） | `aoslib.py`、`aoscall`、`layout-check` | 1、14（14.8、14.12～14.14）、15.3 | |
+| [kernel](../../spec/aos/kernel.md) 0.3.0 | `kernlib.py`、`kernel`；agent 也是 kernel：`agent.py` 的 `run`、`agentcalls.py` | 2、14、15.1 | |
+| [proc](../../spec/aos/proc.md) 0.2.0 | `agent.py`（state、status）、`agentcalls.py`（ctl stop、state、src、log、cwd、未知呼叫回 2） | 3、14.5、15.2 | |
+| [hook](../../spec/aos/hook.md) 0.1.0（agent 這邊） | `agenthook.py` | 10、15.4 | |
+| [llm](../../spec/aos/llm.md) 0.1.0 | `agentround.py`（叫 llm、擱著）、`fake-llm`、`llm/litellm` | 8、8a、8c、8b、15.5；real.sh | |
+| [agent-src](../../spec/aos/agent-src.md) 0.2.0 | `agent-src`、`agentsrc.py`、`agent.py` 的 `ask_once` | 4、15.7 | |
+| [tooldef](../../spec/aos/tooldef.md) 0.2.0 | `aoslib.read_tooldef`、`agenttools.py`、`tools/` | 9 | |
+| [agent](../../spec/aos/agent.md) 0.2.1 | `agent.py` 與各 mixin：說話 `agenttalk`、一輪 `agentround`、工具 `agenttools`、事件與 hook `agenthook`、ctl `agentctl`、history 與各呼叫 `agentcalls`、存檔與再起 `agent.py`、用量 `agentusage`、timer `agenttimer`、mail `agentmail` | 5、6、7、11、14、15.5、16.1 | 第 42 條（不記帳）沒東西做 |
+| [timer](../../spec/aos/timer.md) 0.2.0（agent 第 51～55 條） | `timerproc`、`agenttimer.py` | 16.3 | 第 4 條「最多晚 1 秒」只測了每秒叫得到；第 5 條的休眠、時鐘往後調；第 9、10 條沒東西做 |
+| [mail](../../spec/aos/mail.md) 0.2.1（agent 第 56～60 條） | `agentmail.py`、`mail-exec`、`builtin/mail_notify` | 16.4 | 第 10 條沒東西做；put 碰到「正在起、`.sock` 還沒開」那一瞬間 |
+| [ext/goal](../../spec/aos/ext/goal.md) 0.1.0 | `agentgoal.py`、`builtin/goal_done`、`builtin/goal_remind` | 12 | |
+| [ext/tools-call](../../spec/aos/ext/tools-call.md) 0.1.0 | `agenttools.py` 的 `tools_call` | 15.6；real.sh 4d | |
+| [ext/compact](../../spec/aos/ext/compact.md) 0.1.0 | `agentcompact.py`、`builtin/compact_auto` | 16.2；real.sh 4e | 第 6 條的「沒設 llm」（llm 沒辦法取消設定）；第 10 條是提醒 |
+
+每一條怎麼做、哪一項測的，第十一輪、第十二輪的逐條寫在 [各輪紀錄](docs/各輪紀錄.md) 的「第十一輪」「第十二輪」兩節；規範沒寫、原型自己取的，`tests/` 裡註「規範沒寫，原型取的（洞 N）」。
+
+## 沒做的，留給哪一輪
+
+- **第十三輪**：[llm kernel](../../spec/aos/llm-kernel.md)、[user](../../spec/aos/user.md)（使用者專區）。
+- **第十四輪**：[eca](../../spec/aos/eca.md)、[ext/llm-self](../../spec/aos/ext/llm-self.md)、[home](../../spec/aos/home.md)（安裝佈局）、[iface](../../spec/aos/iface.md)、[iface-check](../../spec/aos/iface-check.md)、安裝。
+
+新東西放哪：agent 的新部分照現在的樣子另開一個 `agent<名>.py` 的 mixin（共用常數放 `agentbase.py`），在 `agent.py` 的 `class Agent(...)` 加上它、在 `agentcalls.py` 的 `h_agent` 分過去；新的測試開新的一節 `tests/<節號>-<名>.sh`，在 `run.sh` 的 source 清單裡加在 `13-end.sh` 之前。
+
+## 洞在哪
+
+- 第十二輪（115 起）：[洞115起-第十二輪](../../../proto8/thinking/2026-12/08/洞115起-第十二輪.md)
+- 第十一輪（100～114）與洞 83～99 後來的樣子：[洞100起-第十一輪](../../../proto8/thinking/2026-12/08/洞100起-第十一輪.md)
+- 第一～十輪（1～99）：[docs/洞1到99.md](docs/洞1到99.md)
+
+**留意**：`run.sh` 約 460 秒，離整支 600 秒的上限剩約 140 秒；機器忙時要留意，再加測項要看總時間。
