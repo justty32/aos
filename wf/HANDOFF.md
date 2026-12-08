@@ -12,37 +12,34 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-08 上午 10:20（公司 WSL，eca-aos，Fable 5.2）——三份草擬都答完並進條文；版號改成「主線＋具名擴充＋tag」、規範改用 git 管；基礎通用規範樣本已交，等使用者看過才派搬檔
+## 2026-12-08 上午 11:15（公司 WSL，eca-aos，Fable 5.2）——規範已搬成 proto9/spec/aos/（15 份主線＋4 份擴充），hook介面、llm介面切出來了，佔位換完；三個檢查者在逐條對，等報告
 
-**怎麼做事（照舊）**：我只調度。使用者當場答，每份答完派一個 opus 寫條文（走 `commit-request --line call-format-1207`，用 bash、檔名加引號；**同時只跑一個會改 UA 的**，只新增自己檔的可並行）；規劃派 fable。看時間跑 `date`。**今天還沒 push**（公司是下午五點下班前 push；tag 要不要一起推到時問他）。背景現在沒有 agent 在跑。
+**怎麼做事（照舊）**：我只調度。規範條文派 opus（走 `commit-request --line call-format-1207`，用 bash、檔名加引號；同時只跑一個會改規範夾或 UA 的，只寫自己新檔的可並行）；規劃派 fable。看時間跑 `date`（我筆記裡的時間標常標錯）。**今天還沒 push**（公司下午五點下班前 push，使用者已說 tag 一起推）。
+
+**背景在跑**：三個檢查者（opus，只讀規範夾、各寫一份報告到 `proto8/thinking/2026-12/08/主線重整-1208/`）：`05a-檢查報告-kernel等七份.md`、`05b-檢查報告-agent與hook與llm.md`、`05c-檢查報告-timer等四份與引用.md`。共用任務書在 scratchpad（`/tmp/claude-1000/s/312499143990/scratchpad/檢查-共用任務書.md`、`搬檔-共用任務書.md`；重開機會不見）。同夾 `README.md` 的分檔表還沒補這三份。
 
 **今天已交（都沒 push）**
-- 昨晚收尾：原話第 181～185 段、mail v0.1.0（後來被改）、停的時間差記決定、用量與 compact 網頁。
-- eca v0.1.1（承繼 agent 規範、第一版純粹把 CLI 當 llm 接口；三樣不管）`76c8ffbdc`，定案檔 `eca調查-1207/06-第188到189段定案.md`。
-- mail 投遞改丙（呼叫 `R agent mail put`、停著落到 `R/agent/mail/.exec`）：mail v0.1.1＋本體 v0.1.25 `899b1e85e`，定案檔 `mail調查-1207/07`。
-- 安裝佈局 v0.1.1（補 5 條；安裝程式不進條文）`b5632ea6c`，定案檔 `安裝調查-1207/06`。
-- 洞 83～99：kernel v0.1.10（`ls -l` 寫 `added`）、本體 v0.1.26（被停時 ask 回 3）`640182fb9`；本體 v0.1.27（chat 裡等的也回 3）`13322c315`。
-- 主線重整提案（fable）`cdc98f994`：`proto8/thinking/2026-12/08/主線重整-1208/`（README＋01～04）。
-- **aos 基礎通用規範一整份** `58838a31e`：`proto9/user-advice/20261208-aos基礎通用規範.md`（概念＝他 12-06 親手寫的原字＋三處 AI 註；通則呼叫＝呼叫格式 v0.0.8～12 併成全文；通則版本號 8 條；版號 0.1.0 是 AI 取的）。UA 條文區沒動、沒開 v0.0.13。他說「先放著，我之後有空會修」。
-- 原話記到第 204 段。
+- 早上：三份草擬答完進條文（eca v0.1.1、mail 改丙、安裝佈局 v0.1.1、洞 83～99）、主線重整提案（fable）、基礎通用規範一整份 `proto9/user-advice/20261208-aos基礎通用規範.md`。
+- 搬檔四組：`7f1f05bb9`（kernel 33 條、proc 18、home 13）、`8c4f3e70d`（agent-src 6、agent 60、ext/goal 3、compact 12、tools-call 8）、`b2344ffd7`＋`a3bb089c4`（timer 10、mail 11、eca 8、user 7、ext/llm-self 2、夾的 README）、`a25d00cef`（tooldef 2、llm-kernel 19、iface 5〔0.3.0〕、iface-check 12）。
+- 切 hook介面 `6f5e4e7d1`（`hook.md` 12 條）、切 llm介面 `011cab179`（`llm.md` 7 條）；agent.md、llm-kernel.md 條號都沒變、版號照舊 0.2.0。
+- 換佔位 `af3de69df`（122 個，總表 `proto9/spec/aos/map/refs.md`）。
+- 原話記到第 212 段（UA 與 `agent介面-1207.md`），沒有欠記的。
 
-**今天定的方向（原話第 193～204 段）**
-- 版號：主線 `X.Y.Z`（普通版號的意思）；不需要納入主線的寫成**具名擴充**（短名字、自己的版號、寫明要哪個系列幾版以上；要用的人列「幾版以上＋哪幾個擴充」）；一整組版本用 **tag**；不用 `-` 後綴；真要分岔另取系列名。
-- 規範用 git 管：放同一個 repo 的一個夾、只用 main 加 tag、不開分支、不用 submodule；每個系列一個檔只放現在的全文、擴充各自一個檔；UA 大檔到時凍結當歷史。
-- 基礎通用規範＝所有領域都要守的一整份（概念＋通則），只分版本、不拆擴充；他親手寫的也補進去。
-- 主線重整兩大題「都按照推薦」：①只拉 goal、compact、tools-call、llm-self 四樣成擴充，其他留主線（只拆 agent 本體）；②新全文不逐條標誰說的，放 `proto9/spec/` 底下新開的夾（提案擬 `proto9/spec/aos/`）、自己的 README 訂規矩，另附「UA 哪版哪條→新檔哪條」對照表，版號第一位維持 0。
-
-**還沒記的原話（第 205 段起，逐字）**
-- 我問版本號規則寫進基礎通用規範那步可不可以派。他回：「可以派」
-- 我報主線重整提案的結論與兩個大題。他回：「都按照推薦」
+**使用者今天定的（compact 後；原話第 207～212 段）**
+- 樣本 OK、可以派；eca 檔頭要列 goal、compact（全列）。
+- 大檔凍結後整份不再動，原話另開一份檔放 `proto9/spec/aos/` 旁邊、段號接著編（`agent介面-1207.md` 的原話也停在同一段——這句是我定的、已講給他）。
+- 「把hook這塊獨立成一套新介面規範。」；「呼叫 llm 的格式」也獨立成 llm介面；兩個切法他都說「好，就照這個切法」。
+- 四題都按推薦：基礎通用規範打第一個 tag 前搬成 `proto9/spec/aos/base.md`（內容一字不動；搬檔他已點頭）；tag 叫 `spec-1208`、跟 17:00 的 push 一起推；他點頭前只看檢查報告＋`hook.md`＋`agent.md`（我建議加看 `llm.md`），其他份我摘「字動了哪些」唸給他聽。
+- 我定的小事（已講給他）：llm kernel 檔頭不列 agent（剩下的都是舉例）。
 
 **下一步**
-1. 把基礎通用規範樣本報給他看（還沒報）。要講的拿不準：他寫的「不限制 `.exec` 用法」跟呼叫第 2 條怎麼並存；第 9 條「kernel 的 log 放 `X/kernel/log`」已被 kernel v0.1.7 推翻但照原字留著；proc v0.1.4 加進第 9 條的 `logs` 沒補；條文裡指到別份的舊版號照留；他 12-06 那份叫「aos基礎規範v0.1」跟新檔 0.1.0 容易混；他原文編號重複照抄；版本號第 8 條後半是我的讀法。沒抄進來的：介面通用規範 v0.1 規則 1～5、實作方式與實作規劃、UA 的設計原則三條。
-2. 他看過點頭後**才派搬檔**（已把打算講給他）：四個 opus 並行各寫自己的新檔（①kernel、proc、安裝佈局 ②agent 原始碼、agent 本體＋擴充 goal、compact、tools-call ③timer、mail、eca、使用者專區＋新寫的擴充 llm-self ④tooldef、llm kernel、介面通用規範、介面檢查程式）→ 另派一個沒參與的逐條對 UA → 他點頭 → UA 檔頭標凍結 → 打第一個 tag。eca 新檔頭寫「需要 agent 主線＋tools-call＋llm-self」（就是原本的 eca v0.1.2；goal、compact 我傾向不列，要跟他確認）。llm-self＝叫 llm 時 env 也給 `AOS_AGENT_SELF`。
-3. 記第 205 段起的原話（併進下一個改 UA 的 opus）。
-4. 搬完再談原型第十一輪（先講打算、他點頭才派）。
-5. 下午五點前 push（常設授權）；tag 要不要一起推問他。
+1. 三份檢查報告回來 → 補主線重整夾 README 的分檔表 → 把「一定要修的」派一個 opus 修（改規範夾，連對照表）→「要使用者決定的」整理成題目問他。
+2. 已知要處理的（換佔位的人標的）：`agent.md` 第 28 條最後一行「（那句舉的agent例子不適用）」落空（建議拿掉）；`agent.md` 第 27 條「也合kernel規範」換成一長串條號、不含 kernel 後來加的條（建議改成整份 kernel 規範，等於擴大範圍，**要他點頭**）；各檔頭「需要」沒列到實際引用的系列（timer 引 hook介面；iface-check 引 kernel、agent 本體；compact、tools-call、mail 引 proc、kernel、timer、使用者專區）；`ext/llm-self.md` 檔頭多空格。
+3. 要唸給他聽的自己接的字：`hook.md` 第 2 條整條新寫、第 9 條後半；`--name` 與「只通知的排成一列」算進共通後 llm kernel 多了這兩樣；`llm.md` 第 2 條整條新寫、第 6 條併成通則；eca 新加那句編成第 8 條；各組「拿不準的」在各份 `map/*.md`。
+4. 他看過點頭 → 派一個 opus：UA 檔頭標凍結＋新開原話檔（段號從第 213 段接；位置檔名它擬）＋基礎通用規範 `git mv` 成 `proto9/spec/aos/base.md`（各處連結跟著改）＋README 補 tag 一節 → 打 tag `spec-1208`（打 tag 我自己下 `git tag`，不 push）。
+5. 17:00 前 push（main＋tag）。
+6. 之後：原型第十一輪（先講打算、他點頭才派）。
 
-**他說先記著／先不管的**：`--from` 拉到基礎通用規範那層；before_timer_exec；kernel 的 timer；`after_stop` hook；停的時間；aos-user。`proto9/home` 退場只記了決定，拿掉連結算刪檔，做安裝程式時動手前當場問。
+**他說先記著／先不管的**：`--from` 拉到基礎通用規範那層；before_timer_exec；kernel 的 timer；`after_stop` hook；停的時間；aos-user；基礎通用規範裡 `.exec` 兩種說法、第 9 條過時那句（他自己修）。`proto9/home` 退場只記了決定，拿掉連結算刪檔，做安裝程式時動手前當場問。`proto9/spec/` 舊的五個檔與 `proto9/spec/iface.md` 第 2 節以後的細則沒動、沒搬。
 
 **不變的規矩**：未經確認不 push（公司 17:00、家裡 23:00 例外）、不開新工作；刪檔要當場確認；`wf/user/` 只讀；他親手寫的 `proto9/user-advice/20261206-aos核心規範.md` 一個字不動；arknights 凍結到至少 2026-12-14。
