@@ -91,3 +91,4 @@ proto9/spec/aos/（夾名【擬】）
 | [05a-檢查報告-kernel等七份](05a-檢查報告-kernel等七份.md) | 檢查者 A：kernel、proc、安裝佈局、tooldef、介面通用規範、介面檢查程式、llm kernel 七份逐條對 UA；沒有一定要修的，3 項要使用者決定、5 份檔頭不合、8 項小事 |
 | [05b-檢查報告-agent與hook與llm](05b-檢查報告-agent與hook與llm.md) | 檢查者 B：agent・原始碼、agent・執行中的本體與三個擴充、hook介面、llm介面逐條對 UA；agent.md 兩處引用一定要修、4 項要使用者決定、檔頭與小事 |
 | [05c-檢查報告-timer等四份與引用](05c-檢查報告-timer等四份與引用.md) | 檢查者 C：timer、mail、eca、使用者專區、擴充 llm-self 逐句對 UA，refs.md「有問題的」十項判斷、三份 README 核對、全夾檔頭「需要」與條文引用總表 |
+| [05d-第二批改動複核](05d-第二批改動複核.md) | commit `30420e430`（照第 214 段 8 題改規範夾）的獨立複核：agent 三份清單併回對 UA 本體、hook介面第13條、kernel 第15條、七個檔的檔頭「需要」；可以打 tag，建議拿掉 hook 第13條 AI 加的括號，小事 3 項 |
