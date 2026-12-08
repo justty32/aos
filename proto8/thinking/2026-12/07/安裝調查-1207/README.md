@@ -1,5 +1,9 @@
 這夾是「安裝 aos」的調查與擬稿：`$AOS_HOME` 怎麼變成 apt 裝完的樣子，取代 proto8 的 install.py。這份是給使用者看的入口：結論、擬稿、方案比較、拍板題、各檔連結。
 
+**已定案（12-08 第 192 段「都用推薦。」）**：佈局寫成「aos安裝佈局（$AOS_HOME）v0.1.1」（同 v0.1.0，加 5 條），在 `proto9/user-advice/20261207-aos呼叫格式.md`；安裝程式不寫成條文，下面擬稿的「aos安裝程式」、`aos-release.json`、`env.sh`、`~/.aos/k` 都改成程式 README 的做法。6 題都照 05 的推薦（推薦全是 AI 推的）；`proto9/home` 退場只記決定、沒動。條文、6 題結果、README 做法清單、出廠附的東西（含 mail 改丙後多的 `.exec`）、拿不準的看 [06-第192段定案](06-第192段定案.md)。
+
+（以下是答題前的草擬，留著當想法。）
+
 題目原話：
 - 第 112 段：「…然後這題：我預期是$AOS_HOME就是一個有bin, lib, tool, src等等的東西，想想看，就是我們sudo apt安裝之後會長啥樣的」
 - 第 113 段：「甲」（bin／lib／src／tool／iface／doc，執行中的不放 `$AOS_HOME`，例如 `~/.aos/`）→ UA「aos安裝佈局（$AOS_HOME）v0.1.0」

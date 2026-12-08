@@ -54,7 +54,7 @@ th{color:var(--muted);font-weight:600}
 <tr><td>B4</td><td>用量與 compact　<b>已定</b>（第 178、179 段：<code>X agent compact [-k K] [指示]</code> 開新版、跟 goal 同一類的語法糖；只壓到第一則還沒答到的話之前、原文不留、送給 llm 的不帶記號；規範不做自動壓，出廠附一支腳本；<code>X agent tokens</code> 印最近一次與累計、停了再起接著算；<code>llm</code> 事件帶 sec、usage。條文是執行中的本體 v0.1.22、v0.1.23）</td><td><a href="usage-compact.html">usage-compact.html</a></td></tr>
 <tr><td>B5</td><td>hook 補 started 事件與改寫參數　<b>已定</b>（第 146、147 段：started 每次起來都發、帶 <code>init</code>；before_tool 的 -b 用 stdout 改參數，寫壞就放行，這一版不再驗；進執行中的本體 v0.1.14）</td><td><a href="hook-started-rewrite.html">hook-started-rewrite.html</a></td></tr>
 <tr><td>B6</td><td>eca　<b>已定（第一版）</b>（12-08 第 188、189 段：eca 承繼 agent 規範、照字面，agent 系列不開新版；第一版只把 CLI 當 llm 接口——eca 的 llm 是一支 CLI 轉接，交給 CLI 做完才回、回覆不帶 calls，aos 工具經 <code>tools call</code>，畫面裡是同一個對話；人在畫面上打的、CLI 自己的工具、CLI 動了它的對話三樣不管，以後有需要另開規範。條文是 eca agent規範v0.1.1）</td><td><a href="eca.html">eca.html</a></td></tr>
-<tr><td>B7</td><td>安裝</td><td><a href="install.html">install.html</a></td></tr>
+<tr><td>B7</td><td>安裝　<b>已定</b>（12-08 第 192 段「都用推薦。」：佈局加 5 條——<code>AOS_HOME</code> 在 env、<code>bin/</code> 只放指令、kernel 放 <code>bin/</code>、<code>$AOS_HOME</code> 不往裡寫、金鑰不放裡面；安裝程式不寫成條文，<code>~/.local/share/aos</code>、預設抄、<code>--link</code> 寫在 README；介面檢查程式放哪不定；出廠 <code>src/agent</code> 不帶 llm；<code>proto9/home</code> 退場（還沒動）。條文是 aos安裝佈局 v0.1.1）</td><td><a href="install.html">install.html</a></td></tr>
 </tbody>
 </table>
 </main>

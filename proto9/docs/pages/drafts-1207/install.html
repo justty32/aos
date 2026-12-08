@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<!-- 12-07 規範草擬：安裝 aos（$AOS_HOME 像 apt 裝完；擬）——結論、圖、擬稿、方案比較、5 題拍板；自包含、不連外網。來源：proto8/thinking/2026-12/07/安裝調查-1207/ -->
+<!-- 12-07 規範草擬：安裝 aos（$AOS_HOME 像 apt 裝完；定案：12-08 第 192 段「都用推薦。」，aos安裝佈局 v0.1.1）——結論、答案、圖、要你聽的、條文、README 做法、出廠附的；答題前的結論、圖、擬稿、方案比較、5 題收進展開；自包含、不連外網。來源：proto8/thinking/2026-12/07/安裝調查-1207/ -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>安裝 aos（擬）・12-07</title>
+<title>安裝 aos（定案）・12-07</title>
 <style>
 :root{color-scheme:light dark;
   --bg:#f3f7fb;--card:#ffffff;--card2:#e9f2fa;--ink:#0a2540;--muted:#46607c;
@@ -85,12 +85,114 @@ svg .ah-green{fill:var(--green)}
 </head>
 <body>
 <main>
-<p class="sub">aos・proto9 規範草擬・2026-12-07・安裝</p>
-<h1>安裝 aos：$AOS_HOME 怎麼變出來<span class="tag draft">擬</span></h1>
-<p class="lead">你在第 112、113 段定了 <code>$AOS_HOME</code> 要長得像 sudo apt 裝完的樣子：bin、lib、src、tool、iface、doc，執行中的東西不放裡面。這頁補的是「怎麼把這棵樹變出來」：誰來裝、裝到哪、怎麼升級和拿掉、怎麼跟還在用的 proto8 並存。全部是推薦，沒有一條已定；規範檔、原型都沒動，這台機器上也沒裝任何東西。</p>
+<p class="sub">aos・proto9 規範草擬・2026-12-07・安裝（12-08 定案）</p>
+<h1>安裝 aos：$AOS_HOME 怎麼變出來<span class="tag">已定</span></h1>
+<p class="lead">你 12-08 第 192 段對安裝 6 題說「都用推薦。」條文只補佈局：新開 <b>aos安裝佈局（$AOS_HOME）v0.1.1</b>（同 v0.1.0，加 5 條），v0.1.0 不動。安裝程式本身<b>不寫成條文</b>，旗標、預設位置這些寫在程式的 README。先講明：6 題的推薦全是 AI 推的，你對安裝說過的只有第 112、113 段。安裝程式還沒寫，<code>proto9/home</code> 也還沒動。</p>
 
 <section class="card concl">
 <h2 style="margin-top:0">結論</h2>
+<ol>
+<li><b>條文只有佈局 5 條</b>（大題 1 甲）：<code>AOS_HOME</code> 要在 env 裡、程式不猜；<code>bin/</code> 只放人打的指令、程式本身放 <code>lib/</code>；kernel 是指令放 <code>bin/</code>、<code>src/</code> 放 kernel exec 起得了的；<code>$AOS_HOME</code> 裡 aos 的程式不往裡寫、整棵可換可刪；金鑰與每台機器的設定不放裡面。</li>
+<li><b>安裝程式不進條文</b>：<code>proto9/install</code>、<code>--link</code>、<code>--remove</code>、<code>lib/aos-release.json</code>、<code>lib/env.sh</code>、<code>~/.aos/k</code> 都是做法，寫在程式的 README。改旗標不用開新版。</li>
+<li><b>介面檢查程式放哪這版不定、不加 env</b>（大題 2 甲）：出廠那支是 <code>bin/iface-check</code>，要叫的人自己給路徑；它改過的 timeout、readonly 存到 <code>$AOS_HOME</code> 外面（佈局第 4 條第二句）。</li>
+<li><b>出廠的 <code>src/agent</code> 不帶 llm</b>（細節 3 甲）：起來之後自己 <code>X agent llm set …</code>，跟 llm kernel「沒有預設模型」一致。</li>
+<li><b>預設裝到 <code>~/.local/share/aos</code>、預設抄一份、<code>--link</code> 連回 repo</b>（細節 4 甲）。</li>
+<li><b><code>proto9/home</code> 退場</b>（細節 5 甲）：要拿掉兩條連結，算刪檔，等你當場確認才動。<b><code>aos-directive</code> 先從 <code>proto8/bin/</code> 抄</b>（細節 6 甲）。</li>
+<li><b>出廠附的 hook 放 <code>lib/</code></b>：自動壓那支附著、預設不掛<span class="tag ai">AI 的讀法</span>；<code>mail_notify</code> 預設掛；mail 改丙之後多一支 mail 的 <code>.exec</code>。</li>
+</ol>
+</section>
+
+<h2>答案</h2>
+<div class="tbl"><table>
+<tr><th>題（05 重排的 6 題）</th><th>答案</th><th>頁上舊 5 題</th></tr>
+<tr class="rec"><td>大題 1 條文寫多少</td><td>甲：佈局補 5 條，安裝程式不寫成條文</td><td>（新題）</td></tr>
+<tr class="rec"><td>大題 2 介面檢查程式放哪</td><td>甲：這版不定、不加 env；<code>bin/iface-check</code>；改過的值存外面</td><td>（新題）</td></tr>
+<tr class="rec"><td>細節 3 出廠 <code>src/agent</code> 的 llm</td><td>甲：不帶</td><td>（新題）</td></tr>
+<tr class="rec"><td>細節 4 裝到哪、抄還是連</td><td>甲：<code>~/.local/share/aos</code>、預設抄、<code>--link</code></td><td>第 1、2 題</td></tr>
+<tr class="rec"><td>細節 5 <code>proto9/home</code></td><td>甲：退場（還沒動）</td><td>第 3 題</td></tr>
+<tr class="rec"><td>細節 6 <code>aos-directive</code></td><td>甲：先從 proto8 抄</td><td>第 5 題</td></tr>
+<tr><td>（沒問）跟 proto8 並存</td><td>一個殼一套：照第 114 段只有甲合，05 改成不問（AI 的判斷）</td><td>第 4 題</td></tr>
+<tr><td>（另問）自動壓 hook</td><td>附著、預設不掛：你沒另外說，照讀法</td><td>—</td></tr>
+</table></div>
+<p>全部「都用推薦。」；推薦是 AI 推的，第 192 段是你蓋的章。</p>
+
+<h2>圖一：哪些進條文、哪些只寫在 README</h2>
+<figure>
+<svg viewBox="0 0 740 340" role="img" aria-label="左欄是條文：aos安裝佈局 v0.1.1 的 5 條。中欄是安裝程式 README 的做法：proto9/install、預設位置、預設抄與 --link、aos-release.json、env.sh、~/.aos/k、src/agent 不帶 llm、aos-directive 先抄、proto9/home 退場、一個殼一套。右欄是出廠附的東西：自動壓 hook 附不掛、mail_notify 掛、mail 的 .exec、shell-guard 不掛、iface-check">
+  <text x="120" y="24" text-anchor="middle" font-size="14" font-weight="700" class="t-sky">條文（佈局 v0.1.1）</text>
+  <rect x="10" y="36" width="220" height="292" rx="12" class="gate"/>
+  <text x="22" y="64" font-size="12.5">1 AOS_HOME 在 env、不猜</text>
+  <text x="34" y="82" font-size="11.5" class="t-muted">kernel exec 照 env 往下傳</text>
+  <text x="22" y="112" font-size="12.5">2 bin/ 只放人打的指令</text>
+  <text x="34" y="130" font-size="11.5" class="t-muted">程式本身放 lib/</text>
+  <text x="22" y="160" font-size="12.5">3 kernel 放 bin/</text>
+  <text x="34" y="178" font-size="11.5" class="t-muted">src/ 放 exec 起得了的</text>
+  <text x="22" y="208" font-size="12.5">4 aos 的程式不往裡寫</text>
+  <text x="34" y="226" font-size="11.5" class="t-muted">整棵可換、可刪</text>
+  <text x="34" y="244" font-size="11.5" class="t-muted">要記住的存外面（大題 2）</text>
+  <text x="22" y="274" font-size="12.5">5 金鑰、機器設定</text>
+  <text x="34" y="292" font-size="11.5" class="t-muted">不放 $AOS_HOME</text>
+
+  <text x="370" y="24" text-anchor="middle" font-size="14" font-weight="700">安裝程式 README（不是條文）</text>
+  <rect x="250" y="36" width="240" height="292" rx="12" class="box2"/>
+  <text x="262" y="62" font-size="12" class="mono">proto9/install [--link] [夾]</text>
+  <text x="262" y="86" font-size="12">預設 <tspan class="mono">~/.local/share/aos</tspan></text>
+  <text x="262" y="110" font-size="12">預設抄；<tspan class="mono">--link</tspan> 連回 repo</text>
+  <text x="262" y="134" font-size="12" class="mono">--remove  --info  --destdir</text>
+  <text x="262" y="158" font-size="12" class="mono">lib/aos-release.json</text>
+  <text x="262" y="182" font-size="12"><tspan class="mono">lib/env.sh</tspan>、一個殼一套</text>
+  <text x="262" y="206" font-size="12">執行中的放 <tspan class="mono">~/.aos/k</tspan></text>
+  <text x="262" y="230" font-size="12"><tspan class="mono">src/agent</tspan> 不帶 llm</text>
+  <text x="262" y="254" font-size="12"><tspan class="mono">aos-directive</tspan> 先從 proto8 抄</text>
+  <text x="262" y="278" font-size="12"><tspan class="mono">proto9/home</tspan> 退場</text>
+  <text x="262" y="300" font-size="11" class="t-pink">（拿掉連結等你確認刪檔）</text>
+
+  <text x="620" y="24" text-anchor="middle" font-size="14" font-weight="700">出廠附的（lib/）</text>
+  <rect x="510" y="36" width="220" height="56" rx="10" class="unseen"/>
+  <text x="522" y="60" font-size="12">自動壓的 hook</text>
+  <text x="522" y="80" font-size="11.5" class="t-pink">附、預設不掛（AI 讀法）</text>
+  <rect x="510" y="102" width="220" height="56" rx="10" class="seen"/>
+  <text x="522" y="126" font-size="12" class="mono">mail_notify</text>
+  <text x="522" y="146" font-size="11.5" class="t-green">預設掛（src/agent 的 hooks）</text>
+  <rect x="510" y="168" width="220" height="56" rx="10" class="gate-new"/>
+  <text x="522" y="192" font-size="12">mail 的 <tspan class="mono">.exec</tspan>（改丙後新增）</text>
+  <text x="522" y="212" font-size="11.5" class="t-muted">agent 擺成 X/agent/mail/.exec</text>
+  <rect x="510" y="234" width="220" height="44" rx="10" class="box"/>
+  <text x="522" y="261" font-size="12"><tspan class="mono">shell-guard</tspan>：附、不掛</text>
+  <rect x="510" y="286" width="220" height="42" rx="10" class="box"/>
+  <text x="522" y="312" font-size="12"><tspan class="mono">bin/iface-check</tspan>：出廠那支</text>
+</svg>
+<figcaption>左欄改了要開新版；中、右兩欄是做法，改了不用開版。下午擬稿的「aos安裝程式 v0.1.0」8 條整份搬到中欄。</figcaption>
+</figure>
+
+<h2 id="todo">要你聽一下的</h2>
+<div class="tbl"><table>
+<tr><th>#</th><th>是什麼</th><th>為什麼要講</th></tr>
+<tr class="rec"><td>1</td><td>推薦全是 AI 推的</td><td>你只說了「都用推薦。」；第 112、113 段之外，安裝沒有你的原話撐</td></tr>
+<tr><td>2</td><td>自動壓 hook「附、不掛」<span class="tag ai">AI 的讀法</span></td><td>你沒另外說；如果你要出廠的 agent 就會自己壓，<code>src/agent</code> 要掛上</td></tr>
+<tr><td>3</td><td>佈局第 1 條「kernel exec照env往下傳」</td><td>佈局替 kernel 寫了一句行為，kernel 規範本身沒這句（子行程繼承 env 是 Linux 預設，試過）</td></tr>
+<tr><td>4</td><td><code>proto9/home</code> 退場還沒動</td><td>拿掉兩條連結算刪檔，要你當場說一聲</td></tr>
+<tr><td>5</td><td>出廠 agent 不帶 llm 的後果</td><td>第一句會「沒問成」，原型實際怎麼反應沒試</td></tr>
+<tr><td>6</td><td>使用者專區 v0.1.0 第 5 條的 <code>bin/aos-user</code></td><td>這版不裝，跟那句對不上；你說先不管，沒列成題</td></tr>
+</table></div>
+
+<h2>條文（已寫進 user-advice）<span class="tag ai">版號 AI 取的；推薦 AI 推的</span></h2>
+<details>
+<summary>條文全文（aos安裝佈局（$AOS_HOME）v0.1.1）</summary>
+<pre class="wrap">aos安裝佈局（$AOS_HOME）v0.1.1（同v0.1.0，加上以下；不是呼叫格式上的規範）：
+    1.AOS_HOME要在env裡（絕對路徑，不能有空白），程式不猜。kernel exec照env往下傳，它起的每一隻都拿得到。
+    2.$AOS_HOME/bin/ 只放人會打的指令，可以是連結；程式本身與程式庫放 lib/。
+    3.kernel是指令，放bin/；src/放能被kernel exec起的原始碼夾，例如 src/agent。v0.1.0舉的 src/kernel 不算。
+    4.$AOS_HOME裡全是裝進去的東西，aos的程式不往裡寫：整棵可以整個換掉、整個刪掉。
+        程式自己要記住的東西（例如介面檢查程式改過的timeout、readonly），存到$AOS_HOME外面；放哪是實作。
+    5.金鑰與每台機器自己的設定也不放$AOS_HOME。</pre>
+<p>接在 v0.1.0 後面；v0.1.0（bin／lib／src／tool／iface／doc、執行中的不放 <code>$AOS_HOME</code>、packs 改叫 tool）照舊。</p>
+</details>
+
+<details>
+<summary>答題前的結論、圖、擬稿、方案比較與 5 題（照下午的擬稿；答案在上面）</summary>
+<section class="card concl">
+<h2 style="margin-top:0">結論（答題前）</h2>
 <ol>
 <li><b>安裝程式</b>：repo 裡的一支 <code>proto9/install</code>（Python，只用標準庫），加一份對照表 <code>proto9/install.json</code>，寫 repo 的哪個檔裝到哪裡。不用 make，先不做 .deb，但留了 <code>--destdir</code> 給以後打包。</li>
 <li><b>預設裝到 <code>~/.local/share/aos</code></b>，不用 sudo。它不看 env 的 <code>AOS_HOME</code>，因為你殼裡那個現在指的是 proto8 的夾。</li>
@@ -425,6 +527,8 @@ $ proto9/install --link /tmp/x/home                # 開發、測試：每個檔
 <p class="why"><b>為什麼推薦甲：</b>要取代 proto8，乙遲早要做，只是不必卡住安裝。</p>
 </article>
 
+</details>
+
 <h2>細節（需要時再展開）</h2>
 
 <details>
@@ -521,18 +625,19 @@ $ proto9/install --link /tmp/x/home                # 開發、測試：每個檔
 <details>
 <summary>來源與原話</summary>
 <ul class="src">
+<li>第 192 段（12-08）：「都用推薦。」（題目是 <code>安裝調查-1207/05-對過今晚的決定.md</code> 第四節的 6 題，另問自動壓 hook 附不掛）</li>
 <li>第 112 段：「…然後這題：我預期是$AOS_HOME就是一個有bin, lib, tool, src等等的東西，想想看，就是我們sudo apt安裝之後會長啥樣的」</li>
 <li>第 113 段：「甲」（bin／lib／src／tool／iface／doc，執行中的不放 $AOS_HOME，例如 ~/.aos/）</li>
 <li>第 108 段：「不用避開proto8。我們就是要來取代proto8的」；12-06：「E.我們這套是用來徹底替代proto8的，所以可以用AOS_HOME。」</li>
 <li>第 124 段：「…但剩下的都得做。」；第 129 段：「剩下的就一次全派出去吧」</li>
 <li>現行條文：<code>proto9/user-advice/20261207-aos呼叫格式.md</code>「aos安裝佈局（$AOS_HOME）v0.1.0」；介面檔第一行見 <code>proto9/spec/iface.md</code> 第 7 節。</li>
 <li>proto8：<code>proto8/install.py</code>、<code>proto8/env.sh</code>；proto9：<code>proto9/home/</code>、<code>proto9/py/tests/aos-home.sh</code>。</li>
-<li>調查全文：<code>proto8/thinking/2026-12/07/安裝調查-1207/</code>（README、01 蒐集三份、02 匯總、03 fable 方案、04 細化）。</li>
+<li>調查全文：<code>proto8/thinking/2026-12/07/安裝調查-1207/</code>（README、01 蒐集三份、02 匯總、03 fable 方案、04 細化、05 對過今晚的決定、06 第 192 段定案）。</li>
 </ul>
 </details>
 
 <footer>
-<p>aos・proto9 規範草擬 12-07・安裝。全部是推薦與【擬】。<a href="index.html">回草擬一覽</a></p>
+<p>aos・proto9 規範草擬 12-07・安裝。12-08 第 192 段定案；條文是 aos安裝佈局 v0.1.1，安裝程式的做法寫在 README（還沒寫）。<a href="index.html">回草擬一覽</a></p>
 </footer>
 </main>
 </body>
