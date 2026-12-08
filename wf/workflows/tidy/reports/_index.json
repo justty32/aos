@@ -64,5 +64,11 @@
  },
  "2026-11-17-重構與tidy盤點.md": {
   "description": "2026-11-17 重構與 tidy 盤點：列出 repo 裡該拆檔、該收重複、該整理的文件，只盤點、沒動手"
+ },
+ "2026-12-08-規範線盤點": {
+  "description": "分檔夾：2026-12-08 規範線盤點：12-07 thinking、舊 proto9/spec 五檔、progress.json、proto9 舊實驗夾，只盤點、沒動手"
+ },
+ "2026-12-08-規範線盤點.md": {
+  "description": "2026-12-08 規範線盤點：12-07 thinking、舊 proto9/spec 五檔、progress.json、proto9 舊實驗夾，只盤點、沒動手"
  }
 }
