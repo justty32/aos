@@ -69,3 +69,6 @@
 
 - **12-09 12:15**：thinking 整夾搬到頂層交了（`38840c400`，指揮 opus＋codex sol；他兩題「按照推薦」＝舊紀錄字樣全換、他地盤只換路徑，第 280 段）。我親手管的檔照 `for-dispatcher.md` 換完（只把 `proto8/thinking/20…` 換成 `thinking/20…`，講搬家這件事本身的句子與他的原話不動）。他去買飯、叫我先做，另要一份 aos9 使用指南 HTML 放桌面（第 281 段，線 `aos9-guide-1209`）。
   - 學到的：①放行前要自己跑 `commit-request claims`——今早記錄線 `rec-domain-1209` 留了一個過期佔位，會擋整夾搬的那一筆，我 `release --line` 放掉的；②排隊對 `wf/progress.json` 只收 op，`_description` 改不到，是工具缺口；③搬家這種大筆，新版 `commit_queue.py` 的共用檔規則會擋自己，指揮是拿 HEAD 版抄到 scratch 用 `--repo` 交的；④codex 會把「照抄別處寫法的路徑」當成相對連結重算而算錯（3 檔，指揮手修）——以後叫 codex 改連結要它分清「連結」與「文字裡的路徑」；⑤他起了 aos9 之後（`~/aos9/run` 存在），任何 agent 對 `~/aos9` 都只准唯讀。
+
+- **12-09 12:30**：aos9 使用指南交了（`68895febe`，桌面＋`proto9/install/guide/`）；proto9 舊東西進 archive 交了（`9c92b3472`、`e943c19c9`、`def4317ed`、`4cf4d7142`、紀錄 `9788d5a6e`；901 檔全改名、三套測試數字不變）。收尾一批派出去了（線 `tidy-close-1209`）。11-13 那句 a2a 原話我補進 `aos-原話/舊檔裡的原話.md`。
+  - 學到的：叫帶隊「git 沒追蹤的東西不要動」會讓舊夾掛在原位、`git status` 多一條（原本擋它的 `.gitignore` 跟著搬走了）——整夾搬的任務書要直接寫「沒追蹤的跟著搬、不刪」。

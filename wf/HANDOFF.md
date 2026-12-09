@@ -12,7 +12,14 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-09 午 12:15（公司 WSL，頂層，Fable 5.2，沒配 aos 的 Claude Code session）——thinking 已搬到頂層；他去買飯，叫我先做
+## 2026-12-09 午 12:30（公司 WSL，頂層，Fable 5.2，沒配 aos 的 Claude Code session）——thinking 搬完、指南交了、proto9 進 archive 交了；只剩收尾一批在跑
+
+**12:30 的最新狀況（下面第 3、4 項的舊字以這段為準）**
+- **proto9 舊東西進 archive——做完了（12:27）**（帶隊 opus id `ae0ef842c0eb19afb`，線 `p9-archive-1209`，已收工）：A1 `9c92b3472`（頂層五夾 203 檔）、A2 `e943c19c9`（20 個舊試驗夾 613 檔＋`.gitignore:44`）、A3 `def4317ed`（`py/` 舊部分 82 檔＋`concept.md`、`tool.md`、`obey.md`）、L `4cf4d7142`（連結 77 檔 249 處、`proto9/README.md` 改短、`spec/README.md` 短入口）、紀錄 `9788d5a6e`（`thinking/2026-12/09/proto9整夾整理-結果.md`）。901 檔全認成改名、沒刪任何檔。**現在 `proto9/` 頂層**：`README.md`、`spec/`（`README.md`、`aos/`、原話檔、`iface.md`）、`experiments/`（`agent-1207`、`maigpt-1209`）、`install/`、`tool/`、`py/`（README＋6 支檢查器）、`iface/`、`user-advice/`、`archive/`。乾淨複本 `~/.aos/scratch/p9-archive-verify-1209/` 重跑：install 107／0、tool 113／0、run.sh 1536／0，跟今早一樣。沒追蹤的殘留（建置夾、`__pycache__`、pack-1129 的 `gate`、`drop`）還掛在原位→交給收尾那一批搬。
+- **aos9 使用指南——做完了（12:22，`68895febe`，線 `aos9-guide-1209`，已收工）**：Windows 桌面 `aos9-使用指南.html`（72 KB、單檔）＋repo `proto9/install/guide/aos9-使用指南.html`（兩份一樣）。九節、11 張 SVG、細節摺疊；實跑用的是 `~/.aos/scratch/aos9-guide-1209/` 的乾淨副本。**已報給他**，連同挖到的坑（都記在待辦清單尾巴，等體系裡做）：安裝程式裝完印的提示叫人把 `AOS_HOME` 設成帶日期的夾；eca 的畫面開在他平常的 tmux 伺服器；權限全開；退回舊版沒人測過；`aos9-up --help` 多印兩行原始碼。**他說等指南好了再進 `eca-claude` 畫面**——他進去後會回報信任資料夾與 artifact（在畫面打 `/mcp` 看）。
+- **收尾一批（12:28 派，opus 帶 sonnet，id `ab785074f20a079dd`，線 `tidy-close-1209`，還在跑）**：A 沒追蹤的殘留搬進 `proto9/archive/` 對應位置（只搬不刪；不動 `agent-1207`、`maigpt-1209`）；B `proto9/install/README.md:7` 的 `../home/README.md` 換成 `../archive/home/README.md`；C 規範夾 tidy 小項（`map/agent/02` 那列、`map/llm.md` 提使用者專區的三處、`map/eca.md` 嵌的第 207 段短原話、`iface.md` 的「12-07 下午前…」半句與 `proto9/py/tests/` 路徑）；D `index_gen_desc.json` proto8 那句說明；E 寫 `thinking/2026-12/09/規範夾tidy-報告.md`＋日索引。回來要做：把結果報給他、看它列給我的清單。**這一批回來，今天排的整理就全收了**；之後只剩 17:00 前推 main。
+- 11-13 那句不在原話檔的 a2a 原話，我已補進 `aos-原話/舊檔裡的原話.md`（下面「規範夾整理」(d) 那項已了）。
+- 學到的：Bash 指令的字裡（連 heredoc 的文字）出現刪除指令的名字，會被 Claude Code 的安全檢查擋；要寫這類字就用 Edit／Write 工具改檔。
 
 **這個 session 怎麼做事**
 - 使用者開場（逐字）：「老規矩，事情盡量交給agent做，你就負責跟我交流。普通工作交給opus，簡單工作與雜活交給sonnet。我沒給你配aos體系，所以咱們走回傳統wf/規矩，agent做事前都得讀過wf/規矩再開始。然後用繁體中文跟我對話。」
