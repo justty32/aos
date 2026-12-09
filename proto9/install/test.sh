@@ -9,8 +9,10 @@
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
 umask 022
 HERE=$(cd "$(dirname "$(realpath "$0")")" && pwd)
+. "$HERE/../experiments/agent-1207/tests/nocli.sh" && nocli_path install/test.sh || exit 2     # no real claude, codex or pi on PATH
 SCR=${INSTALL_TEST_SCRATCH:-$HOME/.aos/scratch/install}; mkdir -p "$SCR" || exit 2
 W=$(mktemp -d "$SCR/test-$(date +%Y%m%d-%H%M%S)-XXXX") || exit 2
+nocli_scratch install/test.sh "$W" || { rmdir "$W"; exit 2; }
 echo "scratch: $W"
 H=$W/home          # the AOS_HOME under test
 R=$W/run           # what runs (home.md rule 11): kernel root, bodies, logs

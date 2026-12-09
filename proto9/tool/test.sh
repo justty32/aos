@@ -9,6 +9,7 @@
 [ -n "${TOOL_TEST_CAPPED:-}" ] || TOOL_TEST_CAPPED=1 exec timeout -k 10 300 "$0" "$@"
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
 umask 022
+. "$(dirname "$(realpath "$0")")/../experiments/agent-1207/tests/nocli.sh" && nocli_path tool/test.sh || exit 2     # no real claude, codex or pi on PATH
 if [ $# -lt 1 ] || [ $# -gt 3 ]; then echo "usage: test.sh PROTO [PACK [SCRATCH]]"; exit 2; fi
 PROTO=$(cd "$1" 2>/dev/null && pwd) || { echo "error: test.sh: no folder $1"; exit 2; }
 PACK=$(cd "${2:-$(dirname "$(realpath "$0")")}" 2>/dev/null && pwd) || { echo "error: test.sh: no folder $2"; exit 2; }
@@ -19,6 +20,7 @@ done
 [ -d "$PACK/base" ] && [ -f "$PACK/lib/aostool/__init__.py" ] || { echo "error: test.sh: $PACK has no base/ and lib/aostool/"; exit 2; }
 mkdir -p "$SCR" || exit 2
 W=$(mktemp -d "$SCR/test-$(date +%Y%m%d-%H%M%S)-XXXX") || exit 2
+nocli_scratch tool/test.sh "$W" || { rmdir "$W"; exit 2; }
 echo "scratch: $W"
 TOOLS="now json_get json_ls index_view mail_send mail_ls mail_show"
 C=$PROTO/aoscall

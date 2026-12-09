@@ -337,9 +337,9 @@ c "16.4 mail rule 11: one line in the log, the number and the receiver only (no 
 xt "16.4 mail rule 6: in and out share one row of numbers, on and never again" 0 '' "$C" "$MA" agent mail ls -a
 c "16.4 ... (they only go up)" python3 -c 'import sys; ns=[int(l.split("\t")[0]) for l in sys.argv[1].splitlines()]; assert ns == sorted(ns) and len(set(ns)) == len(ns), ns' "$OUT"
 xt "16.4 mail rule 8: ls --new (only received, not seen)" 0 '' "$C" "$MB" agent mail ls --new
-c "16.4 ... (no seen, no out)" bash -c '! printf "%s\n" "$0" | grep -qE "${TAB}(seen|out)${TAB}"' "$OUT"
+c "16.4 ... (no seen, no out)" bash -c '! printf "%s\n" "$0" | grep -qE "$1(seen|out)$1"' "$OUT" "$TAB"
 xt "16.4 ... ls --out" 0 "^[0-9]+${TAB}out${TAB}-${TAB}" "$C" "$MB" agent mail ls --out
-c "16.4 ... (all out)" bash -c '! printf "%s\n" "$0" | grep -q "${TAB}in${TAB}"' "$OUT"
+c "16.4 ... (all out)" bash -c '! printf "%s\n" "$0" | grep -q "$1in$1"' "$OUT" "$TAB"
 xt "16.4 ... ls -n 1: the last one" 0 '' "$C" "$MB" agent mail ls -n 1
 c "16.4 ... (one line)" [ "$(lines)" = 1 ]
 xt "16.4 ... ls -j: the letter + n, dir, seen" 0 '' "$C" "$MB" agent mail ls -j -n 1      # 規範沒寫，原型取的（洞 120）

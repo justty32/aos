@@ -1,15 +1,14 @@
-# kernlib.py: the kernel side of the agent-1207 prototype, shared by `kernel` (a kernel of its own) and agent.py (a running agent is a kernel for its subagents, agent rule 27) -- spec-1208 kernel.md (kernel 0.2.0) on the base spec's call rules: exec [--cwd] (the proc's root PROC = K/kernel/procs/<id>, a real folder; PROC/log opened by the kernel: trimmed, a separator line, 0600, the target's stdout+stderr joined to it; env AOS_PROC_SELF=PROC, AOS_KERNEL=K), kill (SIGTERM, 5 s, SIGKILL), add, rm [--kill], ls [-l] (added ones: "added"), start, sleep, wake, procs; stopped procs are kept (K/kernel/registry.json); when an exec'd proc ends, the call entries it left (.sock, .in, .out; two levels) are taken away before it is marked stopped or sleeping (kernel rule 30); the kernel's own log lines ("<time> kernel: ...") go to its stderr, which is joined to K/log (kernel rule 29).
-import json, os, shutil, signal, subprocess, threading, time
+# kernlib.py: the kernel side of the agent-1207 prototype, shared by `kernel` (a kernel of its own) and agent.py (a running agent is a kernel for its subagents, agent rule 27) -- spec-1208 kernel.md (kernel 0.2.0) on the base spec's call rules: exec [--cwd] (the proc's root PROC = K/kernel/procs/<id>, a real folder; PROC/log opened by the kernel: trimmed, a separator line, 0600, the target's stdout+stderr joined to it; env AOS_PROC_SELF=PROC, AOS_KERNEL=K), kill (SIGTERM, 5 s, SIGKILL), add, rm [--kill], ls [-l] (added ones: "added"), start, sleep, wake, procs; stopped procs are kept (K/kernel/registry.json); when an exec'd proc ends, the call entries it left (.sock, .in, .out; two levels) are taken away before it is marked stopped or sleeping (kernel rule 30); the kernel's own log lines ("<time> kernel: ...") go to its stderr, which is joined to K/log (kernel rule 29). This file: the registry, serving, running and ending a proc; the calls themselves are the mixin kerncalls.KernelCalls (kernold.py: is a proc of an earlier run still there).
+import json, os, signal, subprocess, threading, time
 
 import aoslib as L
 import kernold
+from kerncalls import USAGE, KernelCalls     # the calls (a mixin); USAGE: `kernel` prints it too
 
 PROC_ENV, KERNEL_ENV = 'AOS_PROC_SELF', 'AOS_KERNEL'     # kernel v0.1.0, v0.1.5
 KILL_WAIT = 5          # user-advice 12-07: kill waits 5 s after SIGTERM before SIGKILL
 TAIL = 20              # kernel rule 27: exec that ends at once: at most 20 last lines of PROC/log (this start's) in the failure text
 SUBS = ('exec', 'kill', 'add', 'rm', 'ls', 'start', 'sleep', 'wake')   # each also gets K/kernel/<sub>.sock (log: K/kernel/log is a readable file)
-USAGE = ('usage: kernel exec [--cwd <abs>] <target> | kill <id> | add <target> | rm [--kill] <id> | ls [-l] | start <id> | '
-         'sleep <id> | wake <id> | procs <id> <argv...>')
 ENTRY_SUFFIXES = ('.sock', '.in', '.out')
 
 
@@ -56,7 +55,7 @@ def tail_lines(path, start, n=TAIL):
     return ''.join(x + '\n' for x in lines[-n:])
 
 
-class Kernel:
+class Kernel(KernelCalls):
     """One kernel rooted at K: everything of its own is under K/kernel/ (the recommended "wrapped in subdomains" layout,
     base spec 0.2.0 call rule 9). procs: id -> {"kind": exec|add, "target", "cwd", "status": running|stopped|sleeping, "popen"}."""
 
@@ -233,176 +232,3 @@ class Kernel:
         if rc == L.NO_TRAILER:      # v0.0.9 rule 6: no trailer = it did not answer in full
             out = 'it did not answer in full: ' + out
         return (1 if rc else 0), out
-
-    # ----- the calls -----
-    def get(self, i):
-        with self.lock:
-            return self.procs.get(i)
-
-    def cmd(self, argv, stdin, out):
-        if not argv:
-            raise L.UsageError(USAGE)
-        sub, rest = argv[0], argv[1:]
-        if sub == 'exec':
-            p = L.AP('kernel exec')
-            p.add_argument('--cwd')
-            p.add_argument('target')
-            a = p.parse_args(rest)
-            bad = L.path_check('kernel exec', a.target, 'this kernel only takes (absolute) unix paths')
-            if bad:
-                return self.fail(out, bad[1], bad[0])
-            cwd = None
-            if a.cwd is not None:
-                bad = L.path_check('kernel exec --cwd', a.cwd, 'a cwd is a unix folder')
-                if bad:
-                    return self.fail(out, bad[1], bad[0])
-                cwd = os.path.normpath(a.cwd)
-                if not os.path.isdir(cwd):
-                    return self.fail(out, f'kernel exec --cwd: {cwd} is not a folder')
-            target = os.path.normpath(a.target)
-            m = L.method(target)
-            if not m or m[0] != 'exec':
-                return self.fail(out, f'cannot start {target}: it cannot be self-executed (no executable, no .exec)')
-            with self.lock:
-                pid_ = self.new_id(os.path.basename(target.rstrip('/')))
-                os.makedirs(os.path.join(self.pdir, pid_))
-                self.procs[pid_] = {'kind': 'exec', 'target': target, 'cwd': cwd, 'status': 'stopped', 'popen': None,
-                                    'done': None}
-            rc, msg = self.launch(pid_)
-            if rc:      # kernel rule 27: it does not count as started -- no id, not in ls (its root goes too)
-                with self.lock:
-                    self.procs.pop(pid_, None)
-                shutil.rmtree(os.path.join(self.pdir, pid_), ignore_errors=True)
-                self.save()
-                return self.fail(out, msg)
-            out.write(pid_ + '\n')
-            return 0
-        if sub in ('start', 'wake', 'sleep', 'kill'):
-            if len(rest) != 1:
-                raise L.UsageError(f'usage: kernel {sub} <id>')
-            i = rest[0]
-            e = self.get(i)
-            if not e:
-                return self.fail(out, f'no proc "{i}"')
-            return getattr(self, 'c_' + sub)(i, e, out)
-        if sub == 'add':
-            if len(rest) != 1:
-                raise L.UsageError('usage: kernel add <target>')
-            bad = L.path_check('kernel add', rest[0], 'this kernel only takes (absolute) unix paths')
-            if bad:
-                return self.fail(out, bad[1], bad[0])
-            target = os.path.normpath(rest[0])
-            if not L.method(target):
-                return self.fail(out, f'cannot add {target}: nothing to call there (not an aos proc)')
-            with self.lock:
-                pid_ = self.new_id(os.path.basename(target.rstrip('/')))
-                self.procs[pid_] = {'kind': 'add', 'target': target, 'cwd': None, 'status': 'running', 'popen': None,
-                                    'done': None}
-                os.symlink(target, os.path.join(self.pdir, pid_))
-            self.save()
-            out.write(pid_ + '\n')
-            return 0
-        if sub == 'rm':
-            p = L.AP('kernel rm')
-            p.add_argument('--kill', action='store_true')
-            p.add_argument('id')
-            a = p.parse_args(rest)
-            return self.c_rm(a.id, a.kill, out)
-        if sub == 'ls':
-            p = L.AP('kernel ls')
-            p.add_argument('-l', '--long', action='store_true')
-            a = p.parse_args(rest)
-            with self.lock:
-                for i in sorted(self.procs):
-                    e = self.procs[i]
-                    st = 'added' if e['kind'] == 'add' else e['status']     # kernel rule 21: not read, not called
-                    out.write(f'{i}\t{st}\t{e["target"]}\n' if a.long else i + '\n')
-            return 0
-        if sub == 'procs':
-            if not rest:
-                raise L.UsageError('usage: kernel procs <id> <argv...>')
-            if not self.get(rest[0]):      # v0.1.2: no such proc -> 127 (as "nothing to call there")
-                return self.fail(out, f'no proc "{rest[0]}"', 127)
-            # kernel rule 13 + call rule 6: call_stream strips the proc's trailer and gives its N; serve sends ours
-            rc = L.call_stream(os.path.join(self.pdir, rest[0]), rest[1:], stdin, out.write)
-            e = self.get(rest[0]) or {}
-            if rc == 127 and e.get('kind') == 'exec' and e.get('status') in ('stopped', 'sleeping'):
-                out.write(f'({rest[0]} is {e["status"]}: nothing of it answers now; "kernel start {rest[0]}" runs it '
-                          'again)\n')
-            return rc
-        raise L.UsageError(f'unknown command "{sub}" (nothing done); {USAGE}')     # kernel rule 10
-
-    def c_start(self, i, e, out):
-        if e['kind'] != 'exec':
-            return self.fail(out, f'{i} was added, not started by this kernel: there is nothing here to run')
-        if e['status'] not in ('stopped', 'sleeping'):     # kernel rule 22: stopped or sleeping, both
-            return self.fail(out, f'{i} is {e["status"]}, not stopped or sleeping')
-        rc, msg = self.launch(i)
-        return self.fail(out, msg + f' It is kept, {e["status"]}: "kernel start {i}" runs it again, "kernel rm --kill {i}" '
-                                    'deletes it.') if rc else 0
-
-    def c_wake(self, i, e, out):
-        if e['status'] != 'sleeping':
-            return self.fail(out, f'{i} is {e["status"]}, not sleeping')
-        rc, msg = self.launch(i)
-        return self.fail(out, msg) if rc else 0
-
-    def c_sleep(self, i, e, out):
-        if e['kind'] != 'exec':
-            return self.fail(out, f'{i} was added, not started by this kernel: it cannot be put to sleep (and woken) here')
-        if e['status'] != 'running':
-            return self.fail(out, f'{i} is {e["status"]}, not running')
-        with self.lock:
-            e['ending'] = 'sleeping'
-        self.terminate(e)
-        with self.lock:
-            e['status'] = 'sleeping'
-        self.save()
-        return 0
-
-    def c_kill(self, i, e, out):
-        """kernel v0.1.0 kill: nothing printed on success; afterwards the proc is kept, stopped (v0.1.4)."""
-        if e['status'] == 'stopped':
-            return self.fail(out, f'{i} is stopped already')
-        if e['kind'] == 'add':
-            rc, msg = self.stop_added(e)
-            if rc:
-                return self.fail(out, f'{i} did not stop: {msg.strip()}')
-            with self.lock:
-                e['status'] = 'stopped'
-        else:
-            with self.lock:
-                e['ending'] = 'stopped'
-            self.terminate(e)      # kernel rules 3, 30: it ended and what it left is taken away before we answer
-            with self.lock:
-                e['status'] = 'stopped'
-        self.save()
-        return 0
-
-    def c_rm(self, i, kill, out):
-        """v0.1.3: rm on an exec'd proc is refused (its root lives here); rm --kill stops it and deletes its root. An added
-        one: rm takes the link away; --kill asks it to ctl stop first."""
-        with self.lock:
-            e = self.procs.get(i)
-            if not e:
-                return self.fail(out, f'no proc "{i}"')
-            if e['kind'] == 'exec' and not kill:
-                return self.fail(out, f'{i} was started by this kernel and its root lives here ({os.path.join(self.pdir, i)}); '
-                                      f'rm alone would leave it behind. Use "kernel rm --kill {i}" to stop it and delete '
-                                      'its root (history and all).')
-            self.procs.pop(i)
-        path = os.path.join(self.pdir, i)
-        rc, msg = 0, ''
-        if e['kind'] == 'add':
-            try:
-                os.unlink(path)
-            except OSError:
-                pass
-            if kill and e['status'] != 'stopped':
-                rc, msg = self.stop_added(e)
-        else:
-            e['ending'] = 'stopped'
-            self.terminate(e)
-            shutil.rmtree(path, ignore_errors=True)
-        self.save()
-        return self.fail(out, f'{i} did not stop: {msg.strip()}') if rc else 0

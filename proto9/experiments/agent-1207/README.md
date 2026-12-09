@@ -18,7 +18,7 @@
 
 ## 怎麼跑
 
-- **`./run.sh > out.txt 2>&1`**：一鍵驗收（假模型 `fake-llm`，不連網）。一定要在這個夾裡用 `./run.sh` 跑（它會 `exec timeout … "$0"` 給自己整支 900 秒上限；第十二輪以前是 600 秒，第十三輪加了第 17 節之後調高）；每個指令 20 秒上限；暫存在 `~/.aos/scratch/agent-1207/run-<時間>-XXXX/`（不刪）；開頭 unset 所有 `AOS_*`；結尾殺掉 kernel、確認沒留下行程、所有 log 沒有 `BUG`／`Traceback`，最後一行 `TOTAL: N PASS, M FAIL`。`run.sh` 本身只剩開頭的準備與結尾的 `TOTAL`：共用函式在 `tests/lib.sh`、測試用的 hook／工具／伺服器與 kernel 在 `tests/fixtures.sh`、每一節一個 `tests/<節號>-<名>.sh`，照原本的順序 source（1～12、14～21，最後 13）。節與節共用前面起的 kernel、agent 與變數，**不能只跑某一節**。跑的時候不要改 `run.sh` 與 `tests/` 底下的檔。
+- **`./run.sh > out.txt 2>&1`**：一鍵驗收（假模型 `fake-llm`，不連網）。一定要在這個夾裡用 `./run.sh` 跑（它會 `exec timeout … "$0"` 給自己整支 900 秒上限；第十二輪以前是 600 秒，第十三輪加了第 17 節之後調高）；每個指令 20 秒上限；暫存在 `~/.aos/scratch/agent-1207/run-<時間>-XXXX/`（不刪）；開頭 unset 所有 `AOS_*`，再 source `tests/nocli.sh` 把放著 `claude`、`codex`、`pi` 的夾從 PATH 拿掉（叫不到真的 CLI；暫存夾太長也拒跑，見下面測試表）；結尾殺掉 kernel、確認沒留下行程、所有 log 沒有 `BUG`／`Traceback`，最後一行 `TOTAL: N PASS, M FAIL`。`run.sh` 本身只剩開頭的準備與結尾的 `TOTAL`：共用函式在 `tests/lib.sh`、測試用的 hook／工具／伺服器與 kernel 在 `tests/fixtures.sh`、每一節一個 `tests/<節號>-<名>.sh`，照原本的順序 source（1～12、14～21，最後 13）。節與節共用前面起的 kernel、agent 與變數，**不能只跑某一節**。跑的時候不要改 `run.sh` 與 `tests/` 底下的檔。
 - **`./real.sh > real-out.txt 2>&1`**：接本機 LiteLLM proxy（`localhost:4000`）的真模型跑幾題（可帶一個參數換模型，例如 `./real.sh chatgpt-gpt-6-luna`；只准 gpt／chatgpt 系）；proxy 沒開就印 `SKIP`、退 0。整支 300 秒上限。第十三輪加了第 6 節：起一隻 llm kernel，它自己問 proxy（登記成 `"openai"` 的模型 `sol`），再讓一隻 agent 的 llm 指到它問一題。
 - **`./eca.sh > eca-out.txt 2>&1`**（第十四輪）：eca 接真的 CLI，要跑才跑（花額度、要各家 CLI 自己登入好；不進 `run.sh`）。Claude Code（預設帳號 `~/.claude`、`haiku`）、codex（`gpt-5.6-luna`）、pi（`openai-codex/gpt-5.6-luna`）各一隻 eca，每家兩次模型呼叫；可帶參數只跑其中幾家（`./eca.sh claude`），模型用 `ECA_CLAUDE_MODEL`、`ECA_CODEX_MODEL`、`ECA_PI_MODEL` 換。CLI 不在 PATH、或答不了而且像是沒登入的標 SKIP，不去裝、不去登入。整支 1800 秒上限（第十五輪以前 900 秒）；要有 tmux；第十六輪起用自己的 tmux 伺服器。第十六輪加了 Claude Code 的 eca-a2a（約十次模型呼叫），畫面開在 `ECA_A2A_PARENT`（預設 `/tmp`）底下新建的夾：Claude Code 要已經信任那一夾，不然標 SKIP。
 - 期待值的寫法（`t` 的第二個參數）：`0`＝成功（返回 0、第一行不是 `error: `）、`E`＝失敗（返回非 0 且不是 3、第一行 `error: `〔我們的習慣〕）、`E<n>`＝返回 n 的失敗、`T`＝收下了還沒做完（返回 3）、純數字＝只看返回碼。
@@ -64,7 +64,9 @@
 | 檔 | 管什麼 |
 |---|---|
 | `aoslib.py` | 共用：呼叫規則（找法只往下、`.aosm` deep、自己執行／`.sock`／`.in/.out`、普通檔印出、收尾）、unix socket 小伺服器、長路徑、argparse、log 行、找檔規則、role JSON、JSON Schema 小子集、讀 tooldef |
-| `kernlib.py` | kernel 本身：exec、kill、add、rm、ls、start、sleep、wake、procs、log；名冊；`kernel` 與 agent（agent 也是 kernel）共用 |
+| `kernlib.py` | kernel 本身（`Kernel` 類別）：名冊、開 sock、起一隻 proc 與它結束時收尾、停、log；`kernel` 與 agent（agent 也是 kernel）共用 |
+| `kerncalls.py` | 12-09 從 `kernlib.py` 拆出來（三百行上限）：kernel 收到的呼叫 exec、kill、add、rm、ls、start、sleep、wake、procs 與 `USAGE`，`Kernel` 的 mixin |
+| `kernold.py` | 12-09：kernel 再起時看上次的 proc 還在不在（pid 與 env 的 `AOS_PROC_SELF`，或 `X/.sock` 還收連線），`kernlib` 起 proc 前用 |
 | `agent.py` | `Agent` 類別本身（狀態、status、警告、存檔與再起 `save.json`）、`run`（起成一隻跑著的 agent：開 sock、當 kernel、收 spool、發 started、開 timer、停）、`ask_once`（一次性 ask）；`agent-src` 只 import 它 |
 | `agentbase.py` | 大家共用的常數（內建事件、env 名、返回碼、逾時、timer／mail／compact 的設定）、行程 log、事件 id 檢查、ask／停的英文、`reply` 等小工具 |
 | `agentsrc.py` | 原始碼夾：`load_source` 讀預設（llm、system、tools/、hooks/），與 `hook ls`、`tools ls [-j]`、`tools get` 的列法 |
@@ -103,6 +105,8 @@
 | `tests/fixtures.sh` | 第 1 節之前的準備：測試用的 hook、工具、`.in/.out` 與 `.sock` 小伺服器、kernel `$K`、`newagent` |
 | `tests/01-call-format.sh` … `tests/22-round17.sh`、`tests/13-end.sh` | 每一節一個檔（見下一節的表）；第 17 節是第十三輪（llm kernel），第 18 節是第十四輪之一（擴充 llm-self），第 19 節是第十四輪之三（aos mcp 當 MCP client 打、`eca-llm` 與 eca 領域不起 CLI 的部分），第 20 節是第十五輪（找法從深的開始、llm 回 3 再失敗再答、洞 173、畫面開著時擋掉、llm kernel 相對路徑、tooldef 0.3.0），第 21 節是第十六輪（eca-a2a 用假的 `claude` 與假收件口、洞 179～181），第 22 節是第十七輪（第3條a：自己執行、`.sock`、`.in/.out`、kernel procs 拿到一樣的參數，三種格式不對，`proto9/tool` 的 call.py；eca-a2a 預設開著） |
 | `tests/23-catchup.sh` | 第 23 節（12-09 線 p9-catchup-1209）：`agent tools add --name` 與 `aos-mcp` 兩邊的工具名字（tooldef 第1條）；跑 `tests/shell.sh`、把它的 PASS／FAIL 算進總數 |
+| `tests/nocli.sh` | 12-09：測試的保險，`run.sh`、`install/test.sh`、`tool/test.sh` 一開頭 source：PATH 上放著 `claude`、`codex`、`pi` 的夾整個拿掉（之後還找得到就拒跑，`python3` 之類跟著被拿掉也拒跑），暫存夾超過 72 字拒跑（畫面那台 tmux 的 socket 在它底下 34 字，socket 路徑最多 107 字；`aoslib` 會繞過長路徑，tmux 不會）；所以忘了放假 CLI 的測試只會拿到「not on PATH」，叫不到真的。`eca.sh`、`real.sh` 不 source |
+| `tests/27-nocli.sh` | 第 27 節（12-09 線 p9-kernlib-split-1209）：用只會留記號的「真」CLI 驗 `tests/nocli.sh` 擋得住：拿掉那夾後 `eca-llm claude` 回 not on PATH、記號沒出現；`python3` 跟 `claude` 同夾、暫存夾太長，`run.sh` 都在第一項之前拒跑 |
 | `tests/shell.sh`、`tests/shell_pty.py` | `aoscall` 介面（不帶參數進的 zsh）的測試，自己開 pty、不用終端機，要 zsh；單獨跑 `tests/shell.sh [原型夾]`，`run.sh` 第 23 節也跑它 |
 | `eca.sh`、`eca-out.txt` | 接真的 CLI 跑 eca 與上一次的結果（不在 PATH 或沒登入的標 SKIP） |
 | `real.sh`、`real-out.txt` | 真模型跑幾題與上一次的結果（proxy 沒開就 SKIP） |
