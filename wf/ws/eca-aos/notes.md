@@ -145,3 +145,5 @@
 - 12-09 16:03：`p9-human-src-1209` 交了（`652b3ae96`、`d43e37cae`），我對過（新檔行數、沒叫真模型、`home` 還是 d、g 裝好）。已 SendMessage 叫 `p9-ext-switch-1209` 從新 HEAD 套 patch 交件，時限 16:40。第 316 段：ask 預設回固定的話（現況）；舊的超長檔要拆、沒在用的封存（四個檔都在用→拆；要等 ext 交了才能派，會撞檔）；tmux socket 不清；ext 規範交了之後裝 h（只新建夾、不動 `home`）。原話檔開了 `第316段起.md`。
 
 - 12-09 16:08：第 317 段：他要 FUSE 樹原型，兩種檢視（`normals/aaa/bbb` 照 kernel、另一種照 agent 上下級）。派 `p9-fuse-tree-1209`（opus），只在 `~/.aos/scratch/p9ft/` 做、成品放 `wf/ws/eca-aos/p9-fuse-tree-1209/`，不碰 `proto9/`。機器現況：有 `/dev/fuse`、`fusermount3`、`libfuse3.so.3`，沒有 Python 的 fuse 模組。16:42～17:00 不准它 claim／submit（我要推 main）。
+
+- 12-09 16:11：第 318、319 段：FUSE 樹只有一種（照 kernel 排），加選項選排除／僅留（例：僅留符合 agent 介面的）。已 SendMessage 給 `p9-fuse-tree-1209` 改做法；選項樣子與被篩掉的中間節點怎麼顯示交給它定、列成替他定的事。
