@@ -27,7 +27,7 @@ p9-thinking-move 線的工作區：proto8/thinking 整夾搬到 repo 頂層 thin
 
 ## 要調度者親手改的
 
-乾跑報告出來後整理到 [for-dispatcher.md](for-dispatcher.md)。
+搬完後照新行號重寫在 [for-dispatcher.md](for-dispatcher.md)。
 
 ## 進度
 
@@ -36,4 +36,8 @@ p9-thinking-move 線的工作區：proto8/thinking 整夾搬到 repo 頂層 thin
 - 11:54 準備段做完（codex 自己報 goal achieved，約 8 分鐘）：`~/.aos/scratch/p9-thinking-move/move2.py`（`--dry-run`／`--apply`）、`dryrun-report.md`、`move2-plan.json`。之後在畫面打 `/fast`，畫面回「Service tier set to priority」、狀態列變「high fast」（使用者 11:50 要的）。
 - 乾跑數字：要搬 2346 個（比早上多 5 個，別線今天新加的）；工具會自動改 1023 個檔——夾外連進來的連結 385 檔 2362 處、夾內連出去的 558 檔 1644 處、程式與設定裡寫死的 99 檔 477 處（其中 91 處只列不自動改，見下）、其他文件裡的字樣 45 檔 459 處。不自動改：thinking 自己裡面的舊字樣 154 檔 879 處（B-hist）、規矩文件 25 處＋紀錄類 198 處（B-rule）、指定不准改的 17 檔 71 處（HOLD）、`wf/progress.json` 5 處；生成物 6 處交給排隊重生。清單在 [for-dispatcher.md](for-dispatcher.md)。
 - 程式要手改的（搬的那次一起做）：`wf/tools/commit_queue.py` 六處（`SHARED_RE`、`day_path`、`month_path`、`ls-files` 兩個 pattern、新日索引深度 4→3）；`proto8/templates/tests/test_daily.py:28` 的 `REPO / "thinking"` 改 `REPO.parent / "thinking"`（REPO＝proto8）；`proto8/frontend/aos-user/zone.py:2` 註解。其餘 79 處是程式註解裡從 proto8 算的 `thinking/…`，搬後讀成從 repo 根算也對，不改。`index_gen.json` 的 `codemap.skip_top` 那個 `"thinking"` 搬後沒作用，留著不動。
-- **下一步：等調度者說「可以搬了」**。搬前確認：`git status` 在 `proto8/thinking/` 底下乾淨、`commit-request claims` 沒有 `proto8/thinking/` 的檔；然後在同一個 codex session 換 goal 跑 `--apply`。
+- 11:57 調度者說「可以搬了」；11:58 重查乾淨（HEAD b81e0024d、claims 空）。同一個 codex session 換 goal：12:04 `--apply` 做完（搬 2346、自動改 1023、手改 33 處含規矩句子 25 處，原話跳過 0）；12:05 使用者答兩題「按照推薦」，再換 goal 把舊紀錄與使用者地盤（20261207 呼叫格式稿、wf/user）的字樣也換掉（254 檔 1293 處，「」裡的原話 4 處不換），12:07 做完。codex 停了 0 次。
+- 指揮查核時修了 3 個檔：`thinking/2026-12/08/progress-proto8尾巴留底.md`、`thinking/2026-11/14/skyrim-agentctl/04-wf改稿.md`、`thinking/2026-12/09/proto9整夾整理-盤點/02-experiments.md`——裡面的路徑是照抄別的檔（wf/ 或 proto9/experiments/）的寫法，codex 照 thinking 檔自己的位置重算錯了，改回「只把 `proto8/thinking` 換成 `thinking`」。另去掉 8 個檔工作區多出的 CR（blob 本來就沒有）。
+- 12:1x 交了 `38840c400`（5176 檔＋生成 71）：git 認成搬家的 2342 個，另 4 個連結改太多被認成刪＋增；根目錄第一次生出 `_index.json`（多了 thinking 後根目錄超過 15 項），因此 `index_gen_desc.json` 補了 `LICENSE`、`LICENSE-docs` 兩句。這一筆用 HEAD 版的 `commit_queue.py`（抄到 scratch、帶 `--repo`）交：新版把 `thinking/*/README.md` 當共用索引，搬家這一筆沒法用 `--files` 交。
+- 搬完的檢查：test_daily（機上沒有 pytest，照檔頭跑法直接跑，退 0）；斷鏈 861（搬前就斷 847；這次造成的 14 處，其中 progress.json 4 處已在同一筆用 progress_upsert 修好，剩下 9 處在調度者的檔、1 處是本工作區的舊 for-dispatcher）。
+- 剩給調度者的：[for-dispatcher.md](for-dispatcher.md)（已照搬完的行號重寫）。
