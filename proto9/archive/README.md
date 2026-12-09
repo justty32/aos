@@ -20,3 +20,23 @@ proto9 的封存區：不照現行規範的舊實驗、舊實作與舊規範，�
 | `proto9/home/` | 2026-12-09 | 12-06 的固定 `$AOS_HOME`，12-09 已退場，只剩說明；現在由 `proto9/install/` 裝 |
 | `proto9/mini-sandbox/` | 2026-12-09 | 11-27 最小沙箱原型（`systemd-run`＋`unshare`） |
 | `proto9/pi-sandbox/` | 2026-12-09 | 11-27 pi 住進 aos-daemon 沙箱的原型 |
+| `proto9/experiments/agent-first-1204/` | 2026-12-09 | 12-04 agent 介面第一版原型（say、ask、state、`.aos/.meta/call`） |
+| `proto9/experiments/agent-sock-1202/` | 2026-12-09 | 12-02 最小常駐 agent（`agentd.py`） |
+| `proto9/experiments/aos-boot-1130/` | 2026-12-09 | 11-30「`aos-boot root/` 就是 `aos-exec root/`」 |
+| `proto9/experiments/aos-run-1130/` | 2026-12-09 | 11-30 `aos-run` 的 C 與 sh 重寫版 |
+| `proto9/experiments/channels-1127/` | 2026-12-09 | 11-27 量 aos-daemon 底下的 proc 還碰得到什麼 |
+| `proto9/experiments/fuse-proc-1125/` | 2026-12-09 | 11-25 FUSE 玩具 proc |
+| `proto9/experiments/iface-dir-1206/` | 2026-12-09 | 12-06 用資料夾寫介面的示範組（`archive/py/tests/` 的舊測試用它） |
+| `proto9/experiments/iface-modules-1205/` | 2026-12-09 | 12-05 照遊戲階段切的 12 塊介面檔（`archive/py/tests/` 的舊測試用它） |
+| `proto9/experiments/iface-spec-1205/` | 2026-12-09 | 12-05 介面表示規範的例子 |
+| `proto9/experiments/iface-tree-1204/` | 2026-12-09 | 12-04 介面名字與介面樹的原型（第四版） |
+| `proto9/experiments/kernel-exec-1129/` | 2026-12-09 | 11-29「`aos-run xxx --kernel K`」小實驗 |
+| `proto9/experiments/kernel-first-1204/` | 2026-12-09 | 12-04 kernel 與 proc 介面第一版原型（cgroup 圈） |
+| `proto9/experiments/kernel-kill-1204/` | 2026-12-09 | 12-04 kill 一個 kernel 底下怎麼辦，各種解法實量 |
+| `proto9/experiments/pack-1129/` | 2026-12-09 | 11-29「資料夾＋資源限制→一包 kernel pack」；根層 `.gitignore` 的 `layers/**/bin/` 例外跟著改到新路徑 |
+| `proto9/experiments/pi-pack-1130/` | 2026-12-09 | 11-30 pi 住進 pack |
+| `proto9/experiments/pi-sandbox-1127/` | 2026-12-09 | 11-27 pi 住進沙箱的原型（`archive/pi-sandbox/` 的前身） |
+| `proto9/experiments/quad-1206/` | 2026-12-09 | 12-06 四合一 agent；12-07 起 `run.sh` 已跑不完 |
+| `proto9/experiments/schema-1203/` | 2026-12-09 | 12-03 schema 檢查第一版 |
+| `proto9/experiments/sky-1125/` | 2026-12-09 | 11-25 玩具 daemon 當 PID namespace 的 1 號 |
+| `proto9/experiments/try-1205/` | 2026-12-09 | 12-05 給使用者親手玩的 root kernel→llm kernel→fsm agent 一套 |
