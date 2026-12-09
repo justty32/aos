@@ -1,6 +1,6 @@
 這份是 aos agent・原始碼的現在全文（agent 的定義，還沒跑起來的那一份）；UA 哪條到這裡哪條看 [map/agent-src.md](map/agent-src.md)。
 
-aos agent・原始碼 0.2.0（需要 基礎通用規範 ≥ 0.1.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0；領域爲agent）：
+aos agent・原始碼 0.2.1（需要 基礎通用規範 ≥ 0.1.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0；領域爲agent）：
     這是agent的定義，還沒跑起來。
 
 ## 起成一隻
@@ -27,6 +27,7 @@ aos agent・原始碼 0.2.0（需要 基礎通用規範 ≥ 0.1.0、kernel ≥ 0
         名字N可以帶任意副檔名。同時有好幾個時只取一個，順序：N > N.json > N.md > N.txt > 其他（照字母與數字的預設排序）。
         .json會自動識別：內容合 {"role": ..., "text": ...} 這種一則（或一串這種則）就照則讀；不合就當一般文字。
         `.sock`、`.in`、`.out` 結尾的看檔案種類：`N.sock` 真的是 unix socket、或 `N.in` 與 `N.out` 兩個都是 FIFO，才算基礎通用規範・呼叫第 4 條的呼叫；普通檔不管叫什麼，都照這條當內容讀。
+      撞名：S/agent/ 底下放了跟子指令同名、又叫得動的東西（例如一支叫 add 的工具 S/agent/tools/add、FIFO 的 S/agent/system.in 與 system.out、S/agent/llm.sock），照基礎通用規範・呼叫第4條會先叫到它，不是S；規範不另立規則，放的人自己承擔。
     5.沒有 S agent cwd，S/agent/cwd 也不讀（擺著也不算預設）。
       agent沒有自己的cwd，cwd只有kernel與proc有（kernel 第5條的exec --cwd、proc 第8條的cwd／cwd set）；起來時的cwd見agent・執行中的本體第28條。
 
