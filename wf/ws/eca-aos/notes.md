@@ -85,3 +85,10 @@
 - **12-09 13:50**：他答（第 286 段）「1.能派的就先派，需要深入討論的就先放著。2.正常、試用起來還可以、可以收進規範。」原話檔記了（尾檔 10179 bytes，**下一段要開新檔 `第287段起.md`**）。派三條線（opus 帶隊）：`p9-shell-spec-1209`（條文收進規範＋規範夾過時路徑）、`p9-catchup-1209`（原型尾巴盤點與小項）、`p9-tails-1209`（progress 的 `_description` op、index_gen_desc、使用指南補段）。領地互不重疊；都不准裝進 `~/aos9`；16:40 前交完。洞 201 沒派（沒有他的原話），要問他。清單在待辦清單「13:50 補」。
 
 - **12-09 13:53**：三小題他答（第 287 段）「1.不用。2.甲。3.甲」＝洞 201 不補（沒照推薦）；eca 畫面改開在 aos 專用的 tmux 伺服器；`AOS_CALL_PREFER` 改名 `AOSCALL_PREFER`（名字是我舉的例）。原話檔記了（尾檔 11239 bytes，**第 288 段要開新檔**）。用 SendMessage 加派：改名與 tmux 兩項給 `p9-catchup-1209`（程式）；規範線先只改變數名，eca 第1條等程式線報出精確接法後我再傳；指南線用新變數名、接畫面那兩處先不動，等程式線交了另派一趟。規範線第一次回報（`0e22b7c32`：新檔 `proto9/spec/aos/tool-shell.md` 0.1.0、洞 202～205）是收到訊息之前的，已被訊息叫醒續做。
+
+- **12-09 14:05**：三條線都回來了。
+  - 規範線：`0e22b7c32`（新檔 `proto9/spec/aos/tool-shell.md`「aoscall介面」0.1.0）、`1d5baa478`（變數改名、升 0.2.0；洞 202 已裁拿掉）。還開著洞 203（`.exec` 根裡打錯字照轉）、204（沒在跑的 agent 補不出子指令）、205（只做 zsh）。**eca 第1條、第29行的 tmux 字還沒改**，等他答下面兩題再叫它補（SendMessage 續同一隻）。
+  - 雜項線：`89e6aad43`（排隊新 op `progress_desc_set`）、`3aded7266`、`d9c5b685a`、`35423c7aa`（指南新第 6 節「aoscall 介面」、信任畫面；接畫面的幾處沒動）。尾巴：指南第 1 節圖還畫 `home-20261209c`；`commit_queue.py` 911 行超過 300（沒拆，已告訴他）。`STRUCTURE/01` 的 op 清單與 `thinking/README.md` 標題派 sonnet 補（線 `p9-tails2-1209`）。
+  - 程式線：`af2d0e871`（回報 `wf/ws/eca-aos/p9-catchup-1209/for-dispatcher.md`）。清單裡的小項大多第十五輪就做了；這次：工具名字兩處補檢查、`aos9-up --help`、`tests/shell.sh` 掛進 `run.sh` 第 23 節、`AOSCALL_PREFER` 改名、**eca 畫面一個畫面一台 tmux 伺服器**（`tmux -L aos-eca-<sha1 前 10 碼>`，`eca open` 最後一行仍是名字、前一行多 `attach: …`；`aos9-down` 整台收）。三套測試 1573／0、112／0、113／0。實測：agent 停著 `say`／`ask` 回 127（連 kernel 被 kill -9 且 sock 還在才 126）；介面裡 `agent ask` 不接 stdin 不會卡。真 CLI 的 `eca.sh` 沒跑。
+  - **換 `~/aos9` 前要先用舊版 `aos9-down`**（新版看不到開在他平常那台 tmux 上的舊畫面）；換版＝這個 session 的畫面會關，先寫 HANDOFF。
+  - 要問他的三小題：伺服器一個畫面一台還是一棵樹一台；人已在 tmux 裡怎麼接（包一支指令）；`install/test.sh` 1.6、2.3b 兩段刪不刪。
