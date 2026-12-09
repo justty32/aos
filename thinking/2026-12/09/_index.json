@@ -20,6 +20,9 @@
  "proto9整夾整理-結果.md": {
   "description": "proto9 整夾整理：結果"
  },
+ "審核kernel-討論-1209.md": {
+  "description": "題目"
+ },
  "找法改deep實測-1209.diff": {
   "description": "the 12-09 experiment on a clean copy (not committed to the prototype): base lookup default deep in aoslib.py, two switches for the variants, run.sh s…"
  },
