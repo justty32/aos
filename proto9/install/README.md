@@ -50,6 +50,8 @@ $AOS_HOME/
 
 ## 起停：aos9-up、aos9-down
 
+給人看的圖解操作指南（起停、進畫面、交代工作、換版、出狀況；第十七輪）：[guide/aos9-使用指南.html](guide/aos9-使用指南.html)。
+
 安裝程式附的兩支小腳本（不進規範），`--help` 有全文：
 
 - `aos9-up`：起 kernel `main`（根在 `$AOS9_RUN/main`；`AOS9_RUN` 沒設＝`$AOS_HOME` 旁邊的 `run`，例如 `~/aos9/home` → `~/aos9/run`）。kernel 第一次起（還沒跑過任何東西）時順便 `kernel exec --cwd $AOS9_CWD $AOS_HOME/src/eca-claude`（`AOS9_CWD` 沒設＝`$HOME`）。`$AOS9_RUN/<名>.env` 每有一份就多起一個 kernel `<名>`，檔裡的 `NAME=value` 原樣放進那個 kernel 的 env（例如 `CLAUDE_CONFIG_DIR=…/.claude-alt`，第二個帳號）；值不印。kernel 的 env：拿掉 `AOS_HOME` 以外的 `AOS_*`、`$AOS_HOME/bin` 放 PATH 最前面。**直接關機（或 `kill -9`）之後**：kernel 名單上還記著 running 的，起好 kernel 後一隻隻 `kernel start` 回來，每隻底下的下屬也一樣往下；人自己 kill 的（記 stopped）不動。已經起著的 kernel 不碰，所以重複叫不會出事。

@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<!-- aos9 使用指南：起停、畫面、交代工作、換版與出狀況（第十七輪） -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>aos9 使用指南</title>
+<style>
+:root{
+  color-scheme: light dark;
+  --bg:#f5f5f2; --fg:#1c2024; --muted:#57606b; --card:#ffffff; --box:#f7f8fa; --line:#cbd2d9; --soft:#eaedf0;
+  --accent:#0a5fbd; --accent-bg:#e2eefc;
+  --ok:#17764a; --ok-bg:#e0f3e7;
+  --bad:#b53325; --bad-bg:#fce8e5;
+  --warn:#845900; --warn-bg:#fff2cc;
+  --vi:#5b40b3; --vi-bg:#eeeafb;
+  --term-bg:#14181d; --term-fg:#e8ebef; --term-dim:#9aa5b2; --term-line:#2b333c; --term-p:#7ed492; --term-bar:#1e242b;
+  --arrow:#69737f;
+  --mono: ui-monospace, Consolas, monospace;
+  --sans: system-ui, "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#13161a; --fg:#e7eaee; --muted:#a0aab6; --card:#1b2026; --box:#232930; --line:#3b444e; --soft:#2a3139;
+    --accent:#72b6ff; --accent-bg:#17314c;
+    --ok:#62d391; --ok-bg:#143424;
+    --bad:#ff8f80; --bad-bg:#41211d;
+    --warn:#f1c453; --warn-bg:#3a3011;
+    --vi:#bba6ff; --vi-bg:#2b2446;
+    --term-bg:#0c0f13; --term-fg:#e8ebef; --term-dim:#97a2af; --term-line:#353e48; --term-p:#7ed492; --term-bar:#171c22;
+    --arrow:#8b96a3;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:17px;line-height:1.75;-webkit-text-size-adjust:100%}
+.wrap{max-width:900px;margin:0 auto;padding:1.2rem 1rem 3rem}
+header.top{padding:1.2rem 0 .6rem;border-bottom:2px solid var(--line);margin-bottom:1rem}
+h1{font-size:1.9rem;line-height:1.3;margin:0 0 .3rem}
+.ver{color:var(--muted);font-size:.95rem;margin:0}
+.ver b{color:var(--fg)}
+nav.toc{display:flex;flex-wrap:wrap;gap:.4rem;margin:.9rem 0 .2rem;padding:0}
+nav.toc a{display:inline-block;padding:.25rem .7rem;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--fg);text-decoration:none;font-size:.9rem}
+nav.toc a:hover,nav.toc a:focus{border-color:var(--accent);color:var(--accent)}
+.tools-row{margin:.6rem 0 0}
+.btn{font:inherit;font-size:.85rem;padding:.25rem .7rem;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg);cursor:pointer}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+section{margin:2.2rem 0 0;padding-top:.4rem}
+h2{font-size:1.35rem;line-height:1.4;margin:0 0 .7rem;display:flex;align-items:center;gap:.6rem}
+h2 .no{flex:none;display:inline-flex;align-items:center;justify-content:center;width:1.9rem;height:1.9rem;border-radius:50%;background:var(--accent);color:var(--card);font-size:1rem}
+h3{font-size:1.08rem;margin:1.5rem 0 .4rem}
+p{margin:.5rem 0}
+.lead{font-size:1.05rem}
+a{color:var(--accent)}
+code,kbd,pre{font-family:var(--mono)}
+code{background:var(--soft);padding:.05em .35em;border-radius:4px;font-size:.9em;overflow-wrap:anywhere}
+kbd{display:inline-block;padding:0 .45em;border:1px solid var(--fg);border-bottom-width:3px;border-radius:5px;background:var(--card);font-size:.88em;line-height:1.5}
+.fig{margin:.6rem 0 .9rem;padding:.5rem;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow-x:auto}
+.fig svg{display:block;width:100%;min-width:600px;height:auto}
+.fig figcaption{font-size:.85rem;color:var(--muted);padding:.3rem .3rem 0}
+figure{margin:0}
+
+/* 指令框 */
+.cmd{display:flex;align-items:stretch;background:var(--term-bg);border:1px solid var(--term-line);border-radius:8px;margin:.4rem 0;overflow:hidden}
+.cmd pre{flex:1;margin:0;padding:.6rem .8rem;overflow-x:auto;color:var(--term-fg);font-size:.9rem;line-height:1.6;white-space:pre}
+.cmd pre::before{content:"$ ";color:var(--term-p)}
+.cmd.np pre::before{content:""}
+.cmd code,.term code{background:none;padding:0;font-size:1em;color:inherit;overflow-wrap:normal}
+.cp{flex:none;font:inherit;font-size:.8rem;min-width:4.2rem;padding:0 .7rem;border:0;border-left:1px solid var(--term-line);background:var(--term-bar);color:var(--term-fg);cursor:pointer}
+.cp:hover,.cp:focus{background:var(--accent);color:#fff}
+.cp.ok{background:var(--ok);color:#fff}
+.note{font-size:.9rem;color:var(--muted);margin:.1rem 0 .6rem}
+
+/* 終端機畫面示意框 */
+.term{background:var(--term-bg);border:1px solid var(--term-line);border-radius:10px;margin:.6rem 0;overflow:hidden}
+.term .bar{display:flex;align-items:stretch;background:var(--term-bar);border-bottom:1px solid var(--term-line);min-height:2rem}
+.term .dots{flex:none;display:flex;align-items:center;gap:5px;padding:0 .7rem}
+.term .dots i{width:9px;height:9px;border-radius:50%;background:var(--term-dim);opacity:.6}
+.term .name{flex:1;align-self:center;color:var(--term-dim);font-size:.8rem;font-family:var(--sans)}
+.term .cp{border-left:1px solid var(--term-line)}
+.term pre{margin:0;padding:.7rem .9rem;overflow-x:auto;color:var(--term-fg);font-size:.86rem;line-height:1.6;white-space:pre;tab-size:12}
+.term .p{color:var(--term-p)}
+.term .c{color:#fff;font-weight:600}
+.msg{background:var(--term-bg);color:var(--term-fg);border:1px solid var(--term-line);border-left:4px solid var(--warn);border-radius:6px;margin:.4rem 0;padding:.5rem .8rem;overflow-x:auto;font-size:.84rem;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* 摺疊 */
+details{border:1px solid var(--line);border-radius:8px;background:var(--card);margin:.45rem 0}
+summary{cursor:pointer;padding:.5rem .8rem;font-size:.93rem;color:var(--muted);list-style:none;display:flex;gap:.5rem;align-items:baseline}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"＋";flex:none;color:var(--accent);font-weight:700}
+details[open]>summary::before{content:"－"}
+details[open]>summary{color:var(--fg);border-bottom:1px dashed var(--line)}
+summary:hover{color:var(--accent)}
+.d{padding:.4rem .9rem .7rem;font-size:.95rem}
+.d ul{margin:.3rem 0;padding-left:1.2rem}
+.d li{margin:.25rem 0}
+dl{margin:.3rem 0}
+dt{font-weight:700;margin-top:.5rem}
+dd{margin:0 0 0 1rem}
+
+ol.steps{list-style:none;margin:.5rem 0;padding:0;counter-reset:st}
+ol.steps>li{counter-increment:st;position:relative;padding:.1rem 0 .5rem 2.4rem;margin:0}
+ol.steps>li::before{content:counter(st);position:absolute;left:0;top:.25rem;width:1.7rem;height:1.7rem;border-radius:50%;border:2px solid var(--accent);color:var(--accent);font-weight:700;font-size:.9rem;display:flex;align-items:center;justify-content:center}
+.warn{border:1px solid var(--warn);background:var(--warn-bg);border-radius:8px;padding:.6rem .9rem;margin:.6rem 0}
+.say{display:flex;align-items:stretch;border:1px solid var(--accent);background:var(--accent-bg);border-radius:8px;margin:.4rem 0;overflow:hidden}
+.say q{flex:1;padding:.6rem .8rem;quotes:none}
+.say .cp{border-left:1px solid var(--accent);background:var(--card);color:var(--fg)}
+.say .cp:hover,.say .cp:focus{background:var(--accent);color:#fff}
+.say .cp.ok{background:var(--ok);color:#fff}
+.card{border:1px solid var(--line);border-left:5px solid var(--accent);border-radius:8px;background:var(--card);padding:.6rem .9rem .5rem;margin:.8rem 0}
+.card h3{margin:.1rem 0 .2rem}
+.tw{overflow-x:auto;margin:.6rem 0;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:.93rem}
+th,td{text-align:left;padding:.45rem .7rem;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+th{background:var(--soft);font-size:.85rem;white-space:nowrap}
+td.k{white-space:nowrap}
+td.k code{white-space:pre}
+td .cp{border:1px solid var(--line);border-radius:6px;background:var(--box);color:var(--fg);padding:.25rem .6rem;min-width:3.6rem}
+td .cp:hover,td .cp:focus{background:var(--accent);color:#fff}
+td .cp.ok{background:var(--ok);color:#fff}
+footer{margin-top:3rem;padding-top:.8rem;border-top:2px solid var(--line);font-size:.85rem;color:var(--muted)}
+
+/* SVG 共用 */
+svg text{font-family:var(--sans)}
+.b{fill:var(--box);stroke:var(--line);stroke-width:1.5}
+.ba{fill:var(--accent-bg);stroke:var(--accent);stroke-width:1.5}
+.bo{fill:var(--ok-bg);stroke:var(--ok);stroke-width:1.5}
+.bb{fill:var(--bad-bg);stroke:var(--bad);stroke-width:1.5}
+.bw{fill:var(--warn-bg);stroke:var(--warn);stroke-width:1.5}
+.bv{fill:var(--vi-bg);stroke:var(--vi);stroke-width:1.5}
+.bt{fill:var(--term-bg);stroke:var(--term-line);stroke-width:1.5}
+.bd{fill:none;stroke:var(--arrow);stroke-width:1.5;stroke-dasharray:6 5}
+.bn{fill:var(--box);stroke:var(--arrow);stroke-width:1.5;stroke-dasharray:5 4}
+.t{font-size:15px;fill:var(--fg)}
+.tb{font-weight:700}
+.ts{font-size:12.5px;fill:var(--muted)}
+.tl{font-size:12.5px;fill:var(--fg)}
+.tm{font-family:var(--mono);font-size:13px;fill:var(--fg)}
+.tn{font-family:var(--mono);font-size:11.5px;fill:var(--fg)}
+.tt{font-family:var(--mono);font-size:13px;fill:var(--term-fg)}
+.td{font-size:12px;fill:var(--term-dim)}
+svg .mono{font-family:var(--mono)}
+.fo{fill:var(--ok)} .fb{fill:var(--bad)} .fa{fill:var(--accent)} .fw{fill:var(--warn)} .ff{fill:var(--fg)}
+.mid{text-anchor:middle} .end{text-anchor:end}
+.lb{paint-order:stroke;stroke:var(--card);stroke-width:5px;stroke-linejoin:round}
+.ar{fill:none;stroke:var(--arrow);stroke-width:1.8;marker-end:url(#ah)}
+.ara{stroke:var(--accent);marker-end:url(#aha)}
+.aro{stroke:var(--ok);marker-end:url(#aho)}
+.arb{stroke:var(--bad);marker-end:url(#ahb)}
+.dash{stroke-dasharray:6 5}
+.ln{fill:none;stroke:var(--arrow);stroke-width:1.4}
+.nb{fill:var(--accent)}
+.nt{fill:var(--card);font-size:13px;font-weight:700;text-anchor:middle}
+.key{fill:var(--card);stroke:var(--fg);stroke-width:1.6}
+.pp{fill:var(--accent)}
+.hla{fill:var(--accent-bg)} .hlo{fill:var(--ok-bg)}
+@media (max-width:560px){
+  body{font-size:16px}
+  h1{font-size:1.55rem}
+  .cp{min-width:3.4rem;padding:0 .5rem}
+}
+@media print{
+  details{break-inside:avoid}
+  .cp,.tools-row{display:none}
+}
+</style>
+</head>
+<body>
+<!-- 全頁共用的箭頭定義 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--arrow)"/></marker>
+    <marker id="aha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--accent)"/></marker>
+    <marker id="aho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--ok)"/></marker>
+    <marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--bad)"/></marker>
+  </defs>
+</svg>
+
+<div class="wrap">
+
+<header class="top" id="top">
+  <h1>aos9 使用指南</h1>
+  <p class="ver">版本：<b>原型第十七輪</b>・<code>home-20261209c</code>・2026-12-09</p>
+  <nav class="toc" aria-label="目錄">
+    <a href="#s1">1 總圖</a>
+    <a href="#s2">2 起與停</a>
+    <a href="#s3">3 進畫面</a>
+    <a href="#s4">4 第一次要做的事</a>
+    <a href="#s5">5 交代事情</a>
+    <a href="#s6">6 東西放在哪</a>
+    <a href="#s7">7 換版與退回</a>
+    <a href="#s8">8 出狀況</a>
+    <a href="#s9">9 小抄</a>
+  </nav>
+  <p class="tools-row"><button class="btn" type="button" id="tg">展開全部細節</button></p>
+</header>
+
+<!-- ============ 1 總圖 ============ -->
+<section id="s1">
+<h2><span class="no">1</span>總圖：起來之後有什麼</h2>
+<figure class="fig">
+<svg viewBox="0 0 760 424" role="img" aria-labelledby="f1">
+  <title id="f1">aos9 起來之後有哪些東西、誰跟誰講話</title>
+  <!-- 程式夾 -->
+  <rect class="bv" x="192" y="12" width="564" height="54" rx="8"/>
+  <text class="t tb" x="208" y="34">程式夾（裝好就不再寫）</text>
+  <text class="tm" x="208" y="55">~/aos9/home → ~/aos9/home-20261209c/</text>
+  <path class="ar" d="M640,66 V126"/>
+  <text class="ts lb end" x="632" y="88">aos9-up 起 kernel main</text>
+  <!-- run 夾 -->
+  <rect class="bd" x="192" y="98" width="564" height="314" rx="10"/>
+  <text class="ts lb" x="206" y="118">run 夾 <tspan class="mono ff">~/aos9/run/</tspan>：跑起來的東西（對話、信、log）</text>
+  <!-- kernel main -->
+  <rect class="b" x="204" y="128" width="540" height="272" rx="8"/>
+  <text class="t tb" x="220" y="152">kernel main</text>
+  <text class="ts" x="324" y="152">管 proc 的程式　根 <tspan class="mono ff">~/aos9/run/main</tspan></text>
+  <!-- eca-claude -->
+  <rect class="ba" x="220" y="166" width="270" height="220" rx="8"/>
+  <text class="t tb" x="234" y="190">eca-claude</text>
+  <text class="ts" x="234" y="208">有畫面的 agent　工作夾＝AOS9_CWD</text>
+  <rect class="bt" x="234" y="220" width="242" height="58" rx="6"/>
+  <text class="tt" x="246" y="244" style="font-family:var(--sans);font-size:14px">畫面：tmux 裡的 Claude Code</text>
+  <text class="td" x="246" y="264">tmux session，名字 aos-eca-…</text>
+  <path class="ar" d="M296,278 V304"/>
+  <rect class="b" x="234" y="306" width="126" height="44" rx="6"/>
+  <text class="tl mid" x="297" y="333" style="font-size:13px">MCP 伺服器 aos</text>
+  <path class="ar" d="M360,328 H380"/>
+  <rect class="b" x="382" y="306" width="94" height="44" rx="6"/>
+  <text class="tl mid" x="429" y="333" style="font-size:13px">七支工具</text>
+  <text class="ts" x="234" y="372">工具在 <tspan class="mono">$AOS_HOME/tool/base/</tspan></text>
+  <!-- 下屬 -->
+  <rect class="bo" x="600" y="196" width="130" height="120" rx="8"/>
+  <text class="t tb mid" x="665" y="222">下屬</text>
+  <text class="tm mid" x="665" y="244">eca-claude-sub</text>
+  <text class="ts mid" x="665" y="266">不帶筆記的 eca</text>
+  <text class="ts mid" x="665" y="286">也有自己的畫面</text>
+  <text class="ts mid" x="665" y="340">eca-claude 用</text>
+  <text class="ts mid" x="665" y="358">kernel exec 起的</text>
+  <path class="ar ara" d="M490,236 H598"/>
+  <text class="tn lb mid" x="545" y="227">agent ask/say</text>
+  <path class="ar aro" d="M600,290 H492"/>
+  <text class="tn lb mid" x="545" y="308">寄信 mail_send</text>
+  <!-- 人 -->
+  <text class="t tb mid" x="50" y="172">你</text>
+  <circle class="pp" cx="50" cy="196" r="12"/>
+  <path class="pp" d="M28,238 q22,-36 44,0 z"/>
+  <path class="ar ara" d="M80,214 L232,246"/>
+  <text class="tl lb" x="96" y="206">進畫面直接打字</text>
+  <path class="ar" d="M50,242 V296"/>
+  <rect class="b" x="8" y="298" width="96" height="52" rx="6"/>
+  <text class="t tb mid" x="56" y="320">殼</text>
+  <text class="tm mid" x="56" y="340">aoscall</text>
+  <path class="ar ara" d="M104,324 H218"/>
+  <text class="tn lb" x="110" y="315">agent ask/say</text>
+</svg>
+<figcaption>藍線＝交代事情；綠線＝做完用信回報。</figcaption>
+</figure>
+
+<p class="lead">起來之後有一個 kernel（管 proc 的程式；proc 就是它起來、在跑的東西）叫 <code>main</code>，它底下一隻 agent 叫 <code>eca-claude</code>。你跟 eca-claude 講話，它再去叫下屬。</p>
+<p>程式在 <code>~/aos9/home</code>，對話、信、log 在 <code>~/aos9/run/</code>，兩邊分開。</p>
+
+<details><summary>這些詞是什麼（kernel、proc、agent、eca、根、tmux、信、MCP、a2a）</summary><div class="d">
+<dl>
+  <dt>kernel</dt><dd>管 proc 的程式，負責起（exec）、停（kill）、列（ls）、停了再起（start）。</dd>
+  <dt>proc</dt><dd>kernel 起來、在跑的一個東西。一隻 agent 就是一個 proc。</dd>
+  <dt>agent</dt><dd>有對話、模型（llm）、工具、hook、信箱的 proc。agent 也是 kernel：它可以在自己底下起別的 agent（下屬）。</dd>
+  <dt>eca</dt><dd>有「畫面」的 agent。畫面是開在 tmux 裡的 Claude Code，這個 Claude Code 同時是它的模型。</dd>
+  <dt>根</dt><dd>一個資料夾路徑，對它用 <code>aoscall &lt;根&gt; &lt;字…&gt;</code> 說話。</dd>
+  <dt>tmux</dt><dd>終端機分身程式。eca 的畫面是一個 tmux session。</dd>
+  <dt>信（mail）</dt><dd>放進另一隻 agent 信箱的一封信；對方停著也收得到。</dd>
+  <dt>MCP 伺服器 <code>aos</code></dt><dd>讓畫面裡的 Claude Code 叫得到 aos 工具的接口（<code>aos-mcp</code>）。</dd>
+  <dt>a2a（eca-a2a）</dt><dd>畫面開著時，把外面 <code>agent ask</code> 的話投進畫面裡的 Claude Code 的功能。第十七輪起預設開。</dd>
+</dl>
+</div></details>
+
+<details><summary>畫面的名字怎麼來、開在哪個 tmux、裡面跑什麼</summary><div class="d">
+<ul>
+  <li>畫面是一個 tmux session，名字是 <code>aos-eca-</code> 加上根路徑 sha1 的前 10 碼。</li>
+  <li>它開在你平常那個 tmux 伺服器（預設 socket）。</li>
+  <li>畫面裡跑的是 <code>claude --dangerously-skip-permissions</code>，MCP 伺服器 <code>aos</code> 給它七支工具。</li>
+</ul>
+</div></details>
+
+<details><summary>下屬的根在哪</summary><div class="d">
+<p>在 eca-claude 的根底下：</p>
+<div class="cmd np"><pre><code>~/aos9/run/main/kernel/procs/eca-claude/kernel/procs/&lt;id&gt;</code></pre><button class="cp" type="button">複製</button></div>
+</div></details>
+
+<details><summary>想多起一個 kernel（例如第二個帳號）</summary><div class="d">
+<p><code>~/aos9/run/&lt;名&gt;.env</code> 每有一份，<code>aos9-up</code> 就多起一個 kernel <code>&lt;名&gt;</code>。例如 <code>alt.env</code> 裡寫 <code>CLAUDE_CONFIG_DIR=$HOME/.claude-alt</code>，就是第二個帳號、它自己的 eca。目前只有 <code>main</code>，沒有 .env。</p>
+</div></details>
+</section>
+
+<!-- ============ 2 起與停 ============ -->
+<section id="s2">
+<h2><span class="no">2</span>起與停</h2>
+<figure class="fig">
+<svg viewBox="0 0 760 232" role="img" aria-labelledby="f2">
+  <title id="f2">起與停的流程</title>
+  <text class="t tb" x="16" y="26">起</text>
+  <rect class="bt" x="16" y="36" width="180" height="56" rx="8"/>
+  <text class="tt" x="28" y="60">AOS9_CWD=~/repo/aos</text>
+  <text class="tt" x="28" y="80">aos9-up</text>
+  <path class="ar" d="M196,64 H224"/>
+  <rect class="b" x="226" y="36" width="180" height="56" rx="8"/>
+  <text class="t mid" x="316" y="60">kernel main</text>
+  <text class="t mid" x="316" y="80">起來</text>
+  <path class="ar" d="M406,64 C428,64 424,36 444,36"/>
+  <path class="ar" d="M406,64 C428,64 424,92 444,92"/>
+  <rect class="ba" x="446" y="14" width="306" height="44" rx="8"/>
+  <text class="t" x="460" y="41" style="font-size:14.5px">第一次：順便起一隻 eca-claude</text>
+  <rect class="bo" x="446" y="70" width="306" height="44" rx="8"/>
+  <text class="t" x="460" y="97" style="font-size:14.5px">之後每次：叫醒 sleeping 的 agent</text>
+
+  <text class="t tb" x="16" y="150">停</text>
+  <rect class="bt" x="16" y="160" width="180" height="56" rx="8"/>
+  <text class="tt" x="28" y="193">aos9-down</text>
+  <path class="ar" d="M196,188 H224"/>
+  <rect class="b" x="226" y="160" width="180" height="56" rx="8"/>
+  <text class="t mid" x="316" y="184">agent 都記成</text>
+  <text class="t mid" x="316" y="204">sleeping</text>
+  <path class="ar" d="M406,188 H444"/>
+  <rect class="b" x="446" y="160" width="306" height="56" rx="8"/>
+  <text class="t mid" x="599" y="184">關掉每隻 agent 的畫面</text>
+  <text class="ts mid" x="599" y="204">（tmux session）</text>
+  <path class="ar aro dash" d="M599,160 V116"/>
+  <text class="tl lb" x="609" y="142">下次 aos9-up</text>
+</svg>
+</figure>
+
+<p class="lead">起和停各一條指令。兩條都可以重複打，不會出事。</p>
+<div class="cmd"><pre><code>AOS9_CWD=~/repo/aos aos9-up</code></pre><button class="cp" type="button">複製</button></div>
+<div class="cmd"><pre><code>aos9-down</code></pre><button class="cp" type="button">複製</button></div>
+
+<p>畫面長這樣：</p>
+<div class="term"><div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="name">起（第一次）</span><button class="cp" type="button">複製指令</button></div>
+<pre><span class="p">$ </span><span class="c">AOS9_CWD=~/repo/aos aos9-up</span>
+aos9-up: kernel main is up: ~/aos9/run/main (pid 1379544)
+aos9-up: started the eca: ~/aos9/run/main/kernel/procs/eca-claude (cwd ~/repo/aos)
+--- kernel main (~/aos9/run/main): kernel ls -l
+eca-claude&#9;running&#9;~/aos9/home/src/eca-claude</pre></div>
+<div class="term"><div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="name">停</span><button class="cp" type="button">複製指令</button></div>
+<pre><span class="p">$ </span><span class="c">aos9-down</span>
+aos9-down: kernel main stopped: ~/aos9/run/main</pre></div>
+
+<details><summary>AOS9_CWD 是什麼、要不要每次都帶</summary><div class="d">
+<p>它決定 eca-claude 的工作夾。只有 kernel 第一次起（還沒起過任何 agent）時用到，之後不看。只有 <code>aos9-up</code> 讀它。</p>
+</div></details>
+
+<details><summary>重複打、停過再起，各印什麼</summary><div class="d">
+<div class="term"><div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="name">已經起著，再叫一次</span></div>
+<pre><span class="p">$ </span><span class="c">aos9-up</span>
+aos9-up: kernel main is up already: ~/aos9/run/main
+--- kernel main (~/aos9/run/main): kernel ls -l
+eca-claude&#9;running&#9;~/aos9/home/src/eca-claude</pre></div>
+<div class="term"><div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="name">已經停了，再停一次</span></div>
+<pre><span class="p">$ </span><span class="c">aos9-down</span>
+aos9-down: kernel main is down already: ~/aos9/run/main</pre></div>
+<div class="term"><div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="name">停過再起（不再起新的 eca，舊的被叫醒）</span></div>
+<pre><span class="p">$ </span><span class="c">aos9-up</span>
+aos9-up: kernel main is up: ~/aos9/run/main (pid 1379737)
+--- kernel main (~/aos9/run/main): kernel ls -l
+eca-claude&#9;running&#9;~/aos9/home/src/eca-claude</pre></div>
+</div></details>
+
+<details><summary>停的時候實際做了什麼</summary><div class="d">
+<p>kernel 把它管的 agent 都記成 sleeping，下次 <code>aos9-up</code> 自動叫醒；接著關掉每隻 agent 的畫面（tmux session）。畫面開著時會多印一行：</p>
+<pre class="msg">aos9-down: closed the screen aos-eca-&lt;10碼&gt;</pre>
+</div></details>
+
+<details><summary>直接關機或 kill -9 之後怎麼辦</summary><div class="d">
+<p>照樣打 <code>aos9-up</code>。它會把當時在跑的 agent 和它們的下屬一隻隻叫回來；你自己 kill 的不動。會看到：</p>
+<pre class="msg">aos9-up: started again: &lt;根&gt; (it was running when its kernel was cut off)</pre>
+<p>叫不回來的會印：</p>
+<pre class="msg">aos9-up: warning: could not start &lt;根&gt; again: &lt;原因&gt;</pre>
+</div></details>
+
+<details><summary>退出碼與參數</summary><div class="d">
+<ul>
+  <li>退出碼：0 好；1 有東西沒起來／有東西留著（訊息在 stdout）；2 用法錯。</li>
+  <li><code>aos9-up</code>、<code>aos9-down</code> 都不吃參數；<code>--help</code> 印說明。</li>
+</ul>
+</div></details>
+</section>
+
+<!-- ============ 3 進畫面 ============ -->
+<section id="s3">
+<h2><span class="no">3</span>進畫面、離開不關</h2>
+<figure class="fig">
+<svg viewBox="0 0 760 216" role="img" aria-labelledby="f3">
+  <title id="f3">進畫面三步：open、attach、Ctrl-b 再按 d</title>
+  <rect class="b" x="8" y="8" width="236" height="200" rx="10"/>
+  <rect class="b" x="262" y="8" width="236" height="200" rx="10"/>
+  <rect class="b" x="516" y="8" width="236" height="200" rx="10"/>
+  <path class="ar" d="M244,66 H260"/>
+  <path class="ar" d="M498,66 H514"/>
+
+  <text class="t tb" x="22" y="34">① 開畫面</text>
+  <rect class="bt" x="20" y="46" width="212" height="40" rx="6"/>
+  <text class="tt" x="30" y="71"><tspan style="fill:var(--term-p)">$ </tspan>aoscall $X eca open</text>
+  <text class="ts" x="22" y="112">最後一行印出畫面名字，例如：</text>
+  <rect class="ba" x="20" y="122" width="212" height="34" rx="6"/>
+  <text class="tm mid" x="126" y="144">aos-eca-3527223700</text>
+  <text class="ts" x="22" y="182">已開著就不重開，直接印名字</text>
+
+  <text class="t tb" x="276" y="34">② 進去</text>
+  <rect class="bt" x="274" y="46" width="212" height="40" rx="6"/>
+  <text class="tt" x="284" y="71"><tspan style="fill:var(--term-p)">$ </tspan>tmux attach -t &lt;名字&gt;</text>
+  <rect class="b" x="304" y="102" width="152" height="70" rx="7"/>
+  <rect class="bt" x="312" y="110" width="136" height="54" rx="4"/>
+  <text class="tt mid" x="380" y="134">Claude Code</text>
+  <text class="td mid" x="380" y="153">eca-claude 的畫面</text>
+  <text class="ts" x="276" y="194">&lt;名字&gt; 換成上一步印的那個</text>
+
+  <text class="t tb" x="530" y="34">③ 離開不關</text>
+  <rect class="key" x="530" y="48" width="62" height="40" rx="7"/>
+  <text class="tm mid" x="561" y="73" style="font-size:15px">Ctrl</text>
+  <text class="t mid" x="602" y="74">+</text>
+  <rect class="key" x="612" y="48" width="40" height="40" rx="7"/>
+  <text class="tm mid" x="632" y="73" style="font-size:15px">b</text>
+  <text class="ts" x="659" y="73">再按</text>
+  <rect class="key" x="694" y="48" width="40" height="40" rx="7"/>
+  <text class="tm mid" x="714" y="73" style="font-size:15px">d</text>
+  <text class="tl" x="530" y="116">按 Ctrl-b，放開，再按 d</text>
+  <text class="tl tb fa" x="530" y="146">這是 tmux 的預設按鍵</text>
+  <text class="ts" x="530" y="166">aos 沒有改 tmux 設定</text>
+  <text class="ts" x="530" y="194">畫面沒關，之後可以再 attach</text>
+</svg>
+</figure>
+
+<p class="lead">永遠是兩步：先 open 拿到名字，再 attach 進去。要離開就按 <kbd>Ctrl</kbd>-<kbd>b</kbd> 再按 <kbd>d</kbd>（tmux 預設），畫面不會關。</p>
+<p class="note">先設一次 X，它是 eca-claude 的根（一個資料夾路徑，<code>aoscall</code> 就是對著根說話）：</p>
+<div class="cmd"><pre><code>X=~/aos9/run/main/kernel/procs/eca-claude</code></pre><button class="cp" type="button">複製</button></div>
+<div class="cmd"><pre><code>aoscall $X eca open</code></pre><button class="cp" type="button">複製</button></div>
+<div class="cmd"><pre><code>tmux attach -t &lt;名字&gt;</code></pre><button class="cp" type="button">複製</button></div>
+
+<details><summary>真的要關掉畫面（對話留著）</summary><div class="d">
+<div class="cmd"><pre><code>aoscall $X eca close</code></pre><button class="cp" type="button">複製</button></div>
+<p>它正在回答時會拒絕，等這一輪答完再關：</p>
+<pre class="msg">error: eca close: it is answering (agent status: busy); close it after this round</pre>
+<p>畫面本來就沒開時印 <code>no screen open</code>。</p>
+</div></details>
+
+<details><summary>不進畫面，看它在做什麼</summary><div class="d">
+<p>看到這一輪答完為止：</p>
+<div class="cmd"><pre><code>aoscall $X eca watch</code></pre><button class="cp" type="button">複製</button></div>
+<p>立刻回一份狀態：</p>
+<div class="term"><div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="name">畫面沒開時</span><button class="cp" type="button">複製指令</button></div>
+<pre><span class="p">$ </span><span class="c">aoscall $X eca peek status</span>
+idle
+cli: claude --dangerously-skip-permissions
+session: none yet
+screen: closed
+a2a: on, wait 30 s</pre></div>
+<p>畫面開著時，第四行是 <code>screen: open (tmux attach -t aos-eca-…)</code>。</p>
+</div></details>
+
+<details><summary>為什麼不能一步就進去（eca open -a）</summary><div class="d">
+<p><code>eca open -a</code> 從 aoscall 叫會被拒絕，所以永遠是 open、再 attach 兩步：</p>
+<pre class="msg">open -a attaches only when you run it yourself; open it, then run "tmux attach -t &lt;名字&gt;"</pre>
+</div></details>
+
+<details><summary>進下屬的畫面</summary><div class="d">
+<p>做法一樣，根換成下屬的：</p>
+<div class="cmd"><pre><code>aoscall &lt;下屬的根&gt; eca open</code></pre><button class="cp" type="button">複製</button></div>
+<div class="cmd"><pre><code>tmux attach -t &lt;名字&gt;</code></pre><button class="cp" type="button">複製</button></div>
+</div></details>
+</section>
+
+<!-- ============ 4 第一次要做的事 ============ -->
+<section id="s4">
+<h2><span class="no">4</span>第一次要做的事</h2>
+<figure class="fig">
+<svg viewBox="0 0 760 120" role="img" aria-labelledby="f4a">
+  <title id="f4a">第一次要做的四件事</title>
+  <rect class="b" x="8" y="20" width="168" height="84" rx="8"/>
+  <rect class="b" x="198" y="20" width="168" height="84" rx="8"/>
+  <rect class="b" x="388" y="20" width="168" height="84" rx="8"/>
+  <rect class="bw" x="578" y="20" width="174" height="84" rx="8"/>
+  <path class="ar" d="M176,62 H196"/>
+  <path class="ar" d="M366,62 H386"/>
+  <path class="ar" d="M556,62 H576"/>
+  <circle class="nb" cx="28" cy="42" r="11"/><text class="nt" x="28" y="46.5">1</text>
+  <text class="t tb" x="46" y="47">AOS_HOME</text>
+  <text class="ts" x="20" y="74">要指連結 ~/aos9/home</text>
+  <text class="ts" x="20" y="92">不是帶日期的夾</text>
+  <circle class="nb" cx="218" cy="42" r="11"/><text class="nt" x="218" y="46.5">2</text>
+  <text class="t tb" x="236" y="47">開畫面</text>
+  <text class="ts" x="210" y="74">Claude Code 問要不要</text>
+  <text class="ts" x="210" y="92">信任這個資料夾：按同意</text>
+  <circle class="nb" cx="408" cy="42" r="11"/><text class="nt" x="408" y="46.5">3</text>
+  <text class="t tb" x="426" y="47">打 /mcp</text>
+  <text class="ts" x="400" y="74">在畫面裡打</text>
+  <text class="ts" x="400" y="92">要看得到 aos</text>
+  <circle class="nb" cx="598" cy="42" r="11"/><text class="nt" x="598" y="46.5">4</text>
+  <text class="t tb" x="616" y="47">記住一件事</text>
+  <text class="ts ff" x="590" y="74">這隻 eca 做任何事</text>
+  <text class="ts ff" x="590" y="92">都不會問人</text>
+</svg>
+</figure>
+
+<h3>第 1 步：確認 AOS_HOME 指的是連結</h3>
+<p>要指 <code>~/aos9/home</code> 這個連結，不要指帶日期的夾。</p>
+<figure class="fig">
+<svg viewBox="0 0 760 236" role="img" aria-labelledby="f4b">
+  <title id="f4b">AOS_HOME 指連結（對）與指帶日期的夾（錯）</title>
+  <rect class="bo" x="8" y="8" width="364" height="220" rx="10"/>
+  <text class="t tb fo" x="24" y="36">對　AOS_HOME 指連結</text>
+  <rect class="b" x="22" y="62" width="86" height="34" rx="6"/>
+  <text class="tn mid" x="65" y="84">AOS_HOME</text>
+  <path class="ar" d="M108,79 H126"/>
+  <rect class="ba" x="128" y="62" width="98" height="34" rx="6"/>
+  <text class="tn mid" x="177" y="84">~/aos9/home</text>
+  <text class="ts mid" x="170" y="114">（連結）</text>
+  <path class="ar" d="M226,79 H242"/>
+  <rect class="b" x="244" y="62" width="118" height="34" rx="6"/>
+  <text class="tn mid" x="303" y="84">home-20261209c/</text>
+  <rect class="bn" x="244" y="126" width="118" height="34" rx="6"/>
+  <text class="tn mid" x="303" y="148">home-&lt;新夾名&gt;</text>
+  <path class="ar aro dash" d="M212,96 C212,143 226,143 242,143"/>
+  <text class="t" x="24" y="190" style="font-size:14px">換連結，eca-claude 跟著換到新版</text>
+  <text class="ts" x="24" y="210">名單記的是 <tspan class="mono">~/aos9/home/src/eca-claude</tspan></text>
+
+  <rect class="bb" x="388" y="8" width="364" height="220" rx="10"/>
+  <text class="t tb fb" x="404" y="36">錯　AOS_HOME 指帶日期的夾</text>
+  <rect class="b" x="402" y="62" width="86" height="34" rx="6"/>
+  <text class="tn mid" x="445" y="84">AOS_HOME</text>
+  <path class="ar arb" d="M488,79 H622"/>
+  <text class="ts mid" x="555" y="70">直接指過去</text>
+  <rect class="b" x="624" y="62" width="118" height="34" rx="6"/>
+  <text class="tn mid" x="683" y="84">home-20261209c/</text>
+  <text class="ts mid" x="557" y="118">（連結）</text>
+  <rect class="ba" x="508" y="126" width="98" height="34" rx="6"/>
+  <text class="tn mid" x="557" y="148">~/aos9/home</text>
+  <path class="ar dash" d="M606,143 H622"/>
+  <rect class="bn" x="624" y="126" width="118" height="34" rx="6"/>
+  <text class="tn mid" x="683" y="148">home-&lt;新夾名&gt;</text>
+  <text class="t" x="404" y="190" style="font-size:14px">換了連結，eca-claude 仍從舊版起</text>
+  <text class="ts" x="404" y="210">不會報錯，看不出來</text>
+</svg>
+</figure>
+<p>檢查（第一條應該是 <code>$HOME/aos9/home</code>，第二條看連結指到哪一版）：</p>
+<div class="cmd"><pre><code>echo $AOS_HOME</code></pre><button class="cp" type="button">複製</button></div>
+<div class="cmd"><pre><code>readlink ~/aos9/home</code></pre><button class="cp" type="button">複製</button></div>
+<p>殼設定檔裡就這兩行：</p>
+<div class="cmd np"><pre><code>export AOS_HOME="$HOME/aos9/home"
+export PATH="$AOS_HOME/bin:$PATH"</code></pre><button class="cp" type="button">複製</button></div>
+
+<details><summary>為什麼不能指帶日期的夾</summary><div class="d">
+<ul>
+  <li><code>install</code> 裝完印的提示是帶日期的路徑，照抄就錯了。它印的是：
+    <pre class="msg">next: in your shell's profile: export AOS_HOME=~/aos9/home-20261209c; export PATH=$AOS_HOME/bin:$PATH</pre></li>
+  <li><code>aos9-up</code> 起 eca 時，把 <code>$AOS_HOME/src/eca-claude</code> 原樣記進 kernel 的名單。記成帶日期的路徑，之後換了連結，eca 仍從舊版起。</li>
+  <li><code>run</code> 的位置是 <code>$AOS_HOME</code> 旁邊的 <code>run</code>，兩種寫法都落在 <code>~/aos9/run</code>，所以不會報錯、看不出來。</li>
+  <li>你現在的名單記的是 <code>~/aos9/home/src/eca-claude</code>，是對的。</li>
+</ul>
+</div></details>
+
+<h3>第 2 步：開畫面，答「信任這個資料夾」</h3>
+<p>Claude Code 問要不要信任時，按同意。</p>
+<div class="cmd"><pre><code>aoscall $X eca open</code></pre><button class="cp" type="button">複製</button></div>
+<div class="cmd"><pre><code>tmux attach -t &lt;名字&gt;</code></pre><button class="cp" type="button">複製</button></div>
+
+<details><summary>沒按信任之前會怎樣</summary><div class="d">
+<p>畫面裡的 hook 不跑，外面 <code>agent ask</code> 的話投不進去，會看到這句：</p>
+<pre class="msg">blocked: the CLI in the screen has told no inbox yet (no SessionStart seen: the screen was opened without eca-a2a, or the CLI waits on a question such as trusting the folder; attach to look)</pre>
+<p>按了之後、或把畫面關掉，那一輪會自己重跑。</p>
+</div></details>
+<details><summary>可能另外跳出的一個確認警告</summary><div class="d">
+<p>第一次用 <code>--dangerously-skip-permissions</code> 的帳號，可能另外跳一個確認警告。12-09 在這台機器的預設帳號實測沒有跳。</p>
+</div></details>
+
+<h3>第 3 步：在畫面裡打 /mcp</h3>
+<p>要看得到 <code>aos</code>。答了信任才看得到。</p>
+<div class="cmd np"><pre><code>/mcp</code></pre><button class="cp" type="button">複製</button></div>
+<details><summary>順便看 artifact 連接器在不在</summary><div class="d">
+<p>第十七輪交件時，在預設帳號下沒看到它（猜是平常用另一份設定，沒查證）。不在就回報、派人查。</p>
+</div></details>
+
+<h3>第 4 步：記住它不會問人</h3>
+<div class="warn">這隻 eca 帶 <code>--dangerously-skip-permissions</code>，做任何事都不會問人，沒人看著時也一樣。</div>
+<details><summary>哪些情況也不問、不想要全開權限怎麼改</summary><div class="d">
+<p>從 <code>agent ask</code>、信、別的 agent 投進來的話，也一樣不問。</p>
+<p>要改，先看它現在那一行：</p>
+<div class="term"><div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="name">現在的設定</span><button class="cp" type="button">複製指令</button></div>
+<pre><span class="p">$ </span><span class="c">aoscall $X agent llm</span>
+~/aos9/home/lib/agent-1207/eca-llm claude --dangerously-skip-permissions</pre></div>
+<p>再設成你要的：</p>
+<div class="cmd"><pre><code>aoscall $X agent llm set &lt;那一行去掉 --dangerously-skip-permissions，換成你要的權限旗標&gt;</code></pre><button class="cp" type="button">複製</button></div>
+<p>機器若用政策關掉這個模式，Claude Code 會拒絕或不理這個旗標；原型不會自己換做法。</p>
+</div></details>
+</section>
+
+<!-- ============ 5 交代事情 ============ -->
+<section id="s5">
+<h2><span class="no">5</span>交代事情給 eca-claude</h2>
+<figure class="fig">
+<svg viewBox="0 0 760 232" role="img" aria-labelledby="f5a">
+  <title id="f5a">交代事情的兩條路，進的是同一段對話</title>
+  <rect class="b" x="8" y="12" width="300" height="78" rx="8"/>
+  <text class="t tb" x="24" y="42">進畫面直接打字</text>
+  <text class="ts" x="24" y="66">同一個 Claude Code，跟平常用一樣</text>
+  <rect class="b" x="8" y="126" width="300" height="96" rx="8"/>
+  <text class="t tb" x="24" y="152">不進畫面，從殼下指令</text>
+  <text class="tm" x="24" y="178">agent ask '…'</text><text class="ts" x="142" y="178">等答案</text>
+  <text class="tm" x="24" y="202">agent say '…'</text><text class="ts" x="142" y="202">不等，印 id（例如 m3）</text>
+  <rect class="ba" x="476" y="52" width="276" height="124" rx="10"/>
+  <text class="t tb mid" x="614" y="94" style="font-size:18px">eca-claude</text>
+  <text class="t mid" x="614" y="122">同一段對話</text>
+  <text class="ts mid" x="614" y="148">兩條路進來的話接在一起</text>
+  <path class="ar ara" d="M308,51 C400,51 386,98 474,98"/>
+  <path class="ar ara" d="M308,174 C400,174 386,130 474,130"/>
+  <text class="tl lb" x="318" y="198">畫面開著時，話會投進畫面：</text>
+  <text class="tn lb" x="318" y="216">Message from @aos-notify</text>
+</svg>
+</figure>
+
+<p class="lead">交代事情有兩條路，進的是同一段對話。最直接的是進畫面打字。</p>
+<p>不進畫面的話（X 照第 3 節設）：</p>
+<div class="cmd"><pre><code>aoscall $X agent ask '一句話'</code></pre><button class="cp" type="button">複製</button></div>
+<p class="note">等答案，預設最多等 600 秒。</p>
+<div class="cmd"><pre><code>aoscall $X agent say '一句話'</code></pre><button class="cp" type="button">複製</button></div>
+<p class="note">不等，印這句話的 id（例如 <code>m3</code>）。之後用下面這條拿答案：</p>
+<div class="cmd"><pre><code>aoscall $X agent listen m3</code></pre><button class="cp" type="button">複製</button></div>
+<p><b>要人批准的事，你要自己在畫面上打。</b></p>
+
+<details><summary>ask 的返回碼（0、3、124）</summary><div class="d">
+<ul>
+  <li>0：答了。</li>
+  <li>3：已收下但還沒答完。最後一行是 id，不要重送，之後 <code>agent listen &lt;id&gt;</code>。</li>
+  <li>124：逾時且撤回（沒收下，可以再問）。</li>
+</ul>
+</div></details>
+
+<details><summary>畫面開著時從外面問，會怎樣</summary><div class="d">
+<p>照樣會答。話被投進畫面，畫面上顯示 <code>Message from @aos-notify</code>（沒帶 <code>--from</code> 時的名字）。system 已經告訴它這是正常工作。</p>
+</div></details>
+
+<details><summary>斜線開頭的話（例如 /compact）</summary><div class="d">
+<p>畫面開著時，從外面不投。要自己進畫面打，或先 <code>eca close</code>。</p>
+</div></details>
+
+<details><summary>看狀態、用量、對話、log</summary><div class="d">
+<div class="term"><div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="name">狀態與用量（還沒用過時）</span><button class="cp" type="button">複製指令</button></div>
+<pre><span class="p">$ </span><span class="c">aoscall $X agent status</span>
+idle
+<span class="p">$ </span><span class="c">aoscall $X agent tokens</span>
+last&#9;-&#9;-
+total&#9;0&#9;-&#9;-</pre></div>
+<p>狀態可能是 idle／busy／paused／stopping。</p>
+<p>看對話（最後 20 則；加 <code>-a</code> 看全部）：</p>
+<div class="cmd"><pre><code>aoscall $X agent history ls</code></pre><button class="cp" type="button">複製</button></div>
+<p>看 log（最後 20 行）：</p>
+<div class="cmd"><pre><code>aoscall $X log</code></pre><button class="cp" type="button">複製</button></div>
+<p>一直跟著看整份 log：</p>
+<div class="cmd"><pre><code>tail -f ~/aos9/run/main/kernel/procs/eca-claude/log</code></pre><button class="cp" type="button">複製</button></div>
+</div></details>
+
+<details><summary>換模型</summary><div class="d">
+<div class="cmd"><pre><code>aoscall $X agent llm set $(aoscall $X agent llm) --model opus</code></pre><button class="cp" type="button">複製</button></div>
+</div></details>
+
+<h3>讓它叫下屬</h3>
+<figure class="fig">
+<svg viewBox="0 0 760 216" role="img" aria-labelledby="f5b">
+  <title id="f5b">eca-claude 起下屬、交代工作、下屬寄信回報</title>
+  <rect class="b" x="8" y="52" width="84" height="72" rx="8"/>
+  <text class="t tb mid" x="50" y="94">你</text>
+  <path class="ar ara" d="M92,88 H188"/>
+  <text class="tl lb mid" x="140" y="79">說一句話</text>
+  <rect class="ba" x="190" y="30" width="190" height="118" rx="8"/>
+  <text class="t tb mid" x="285" y="72">eca-claude</text>
+  <text class="ts mid" x="285" y="96">在自己底下起下屬</text>
+  <text class="ts mid" x="285" y="116">（agent 也是 kernel）</text>
+  <rect class="bo" x="570" y="30" width="182" height="118" rx="8"/>
+  <text class="t tb mid" x="661" y="62">下屬</text>
+  <text class="tm mid" x="661" y="86">eca-claude-sub</text>
+  <text class="ts mid" x="661" y="110">不帶筆記的 eca</text>
+  <text class="ts mid" x="661" y="130">一樣全開權限</text>
+  <path class="ar" d="M380,58 H568"/>
+  <text class="tl lb mid" x="474" y="50">① 起：<tspan class="mono">kernel exec</tspan></text>
+  <path class="ar ara" d="M380,93 H568"/>
+  <text class="tl lb mid" x="474" y="85">② 交代：<tspan class="mono">agent ask/say</tspan></text>
+  <path class="ar aro" d="M570,128 H382"/>
+  <text class="tl lb mid" x="474" y="120">③ 回報：寄信 <tspan class="mono">mail_send</tspan></text>
+  <path class="ln dash" d="M285,148 V166"/>
+  <rect class="b" x="190" y="166" width="562" height="38" rx="8"/>
+  <text class="ts" x="204" y="190">有新信時，收件的 agent 會被提醒一行：<tspan class="mono ff">[mail] N new: …</tspan></text>
+</svg>
+</figure>
+
+<p class="lead">直接跟 eca-claude 說這句就好（句子裡的 X 換成你要它做的事，不是上面的 $X）：</p>
+<div class="say"><q>起一隻下屬去做 X，做完寄信給你</q><button class="cp" type="button">複製</button></div>
+<p>從殼看它有哪些下屬：</p>
+<div class="cmd"><pre><code>aoscall $X kernel ls -l</code></pre><button class="cp" type="button">複製</button></div>
+<p>進某隻下屬的畫面（再 attach）：</p>
+<div class="cmd"><pre><code>aoscall $X/kernel/procs/&lt;id&gt; eca open</code></pre><button class="cp" type="button">複製</button></div>
+
+<details><summary>eca-claude 實際下的是哪幾行</summary><div class="d">
+<p>它的 system 指到 <code>$AOS_HOME/doc/agent.md</code>，裡面就是這幾行。這是 agent 的視角，<code>$AOS_AGENT_SELF</code> 是它自己的根；它用畫面裡的 Bash 下。</p>
+<div class="term"><div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="name">doc/agent.md 原文（agent 自己打，你不用打）</span></div>
+<pre>id=$(aoscall "$AOS_AGENT_SELF" kernel exec --cwd "$PWD" "$AOS_HOME/src/eca-claude-sub" | tail -n 1)
+sub=$AOS_AGENT_SELF/kernel/procs/$id
+aoscall "$sub" agent ask 'one short question'     # waits for its answer
+aoscall "$sub" agent say 'work to do; mail me (my root is ...) when done'      # does not wait
+aoscall "$AOS_AGENT_SELF" kernel ls -l             # yours, and how they are
+aoscall "$AOS_AGENT_SELF" kernel kill "$id"        # stop it (kept: kernel start "$id" runs it again)</pre></div>
+</div></details>
+
+<details><summary>下屬是什麼樣的 agent</summary><div class="d">
+<p><code>eca-claude-sub</code> 是不帶筆記的 eca，一樣全開權限；模型是 Claude Code 的預設。</p>
+</div></details>
+
+<details><summary>信怎麼寄、收到時長什麼樣</summary><div class="d">
+<p>下屬做完用工具 <code>mail_send</code> 寄信回報。欄位：</p>
+<ul>
+  <li><code>to</code>：對方的根；或 <code>re</code>：回某封信的號碼。</li>
+  <li><code>status</code>：只能是 REQUEST、PROGRESS、DONE、BLOCKED、NEEDS-USER、FAILED。</li>
+  <li><code>title</code>：一行；<code>text</code>：內文。</li>
+</ul>
+<p>收到新信時，agent 會被提醒一行：</p>
+<pre class="msg">[mail] N new: #n STATUS from &lt;寄件者&gt;: &lt;標題&gt;; … Read: mail show &lt;n&gt; (gone after reading; add --keep to keep it). Reply: mail send --re &lt;n&gt;.</pre>
+</div></details>
+
+<details><summary>停著的 agent 收得到信嗎</summary><div class="d">
+<p>收得到，但停掉的 agent 不會被信叫醒，要等它起來才讀。寄的時候會印：</p>
+<pre class="msg">&lt;根&gt; is not running; the letter will be read when it starts.</pre>
+</div></details>
+
+<h3>七支工具</h3>
+<p>這七支是給 agent 用的，你不用直接打。</p>
+<div class="tw"><table>
+<thead><tr><th>工具</th><th>一句話</th></tr></thead>
+<tbody>
+<tr><td class="k"><code>index_view</code></td><td>照索引看一個夾或檔，一行一項。</td></tr>
+<tr><td class="k"><code>json_get</code></td><td>拿檔裡某個位置的值，印成一行 JSON；也讀 .md。</td></tr>
+<tr><td class="k"><code>json_ls</code></td><td>列出某個位置底下的鍵；也讀 .md。</td></tr>
+<tr><td class="k"><code>mail_ls</code></td><td>列出自己的信。</td></tr>
+<tr><td class="k"><code>mail_send</code></td><td>寄信，或回某一封信。</td></tr>
+<tr><td class="k"><code>mail_show</code></td><td>看第 n 封信；讀完就刪，除非 keep。</td></tr>
+<tr><td class="k"><code>now</code></td><td>現在時間（UTC，也可以要當地時間）。</td></tr>
+</tbody></table></div>
+
+<details><summary>工具說明的原文（agent tools ls 的輸出）</summary><div class="d">
+<p>七支都在 <code>$AOS_HOME/tool/base/</code>，經 MCP 伺服器 <code>aos</code> 給 Claude Code 用。</p>
+<div class="term"><div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="name">agent tools ls 的輸出</span></div>
+<pre>index_view	Show a folder, FILE or FILE#/POINTER through its index (_index.json): KEY TAB description per entry.
+json_get	The value at FILE#/POINTER as one line of JSON (FILE alone = the whole file). Also reads .md: headings are keys.
+json_ls	List the keys or indexes at FILE#/POINTER, one per line. Also reads .md: headings are keys.
+mail_ls	List your letters: number, in/out, new/seen, status, other agent, time, title.
+mail_send	Send a letter. Give to (another agent's root path), or re (the number of a letter you got) to reply to its sender.
+mail_show	Show letter n. It is gone after reading unless keep is true.
+now	Current time in UTC (2026-12-09T08:00:00Z); local: true gives local time with offset and weekday.</pre></div>
+</div></details>
+
+<details><summary>加一支工具</summary><div class="d">
+<p>只收絕對路徑：</p>
+<div class="cmd"><pre><code>aoscall $X agent tools add &lt;絕對路徑&gt;</code></pre><button class="cp" type="button">複製</button></div>
+</div></details>
+</section>
+
+<!-- ============ 6 東西放在哪 ============ -->
+<section id="s6">
+<h2><span class="no">6</span>東西都放在哪</h2>
+<figure class="fig">
+<svg viewBox="0 0 760 530" role="img" aria-labelledby="f6">
+  <title id="f6">~/aos9 底下的資料夾樹</title>
+  <rect class="hla" x="30" y="38" width="722" height="23" rx="4"/>
+  <rect class="hlo" x="30" y="254" width="722" height="23" rx="4"/>
+  <rect class="hla" x="126" y="422" width="626" height="23" rx="4"/>
+  <path class="ln" d="M22,36 V266 M22,50 H36 M22,74 H36 M22,98 H36 M22,122 H36 M22,266 H36
+    M46,132 V242 M46,146 H60 M46,170 H60 M46,194 H60 M46,218 H60 M46,242 H60
+    M46,276 V314 M46,290 H60 M46,314 H60
+    M70,324 V362 M70,338 H84 M70,362 H84
+    M94,372 V410 M94,386 H108 M94,410 H108
+    M118,420 V434 H132
+    M142,444 V506 M142,458 H156 M142,482 H156 M142,506 H156"/>
+  <text class="tm tb" x="16" y="30">~/aos9/</text>
+  <text class="tm tb" x="40" y="54">home -&gt; home-20261209c</text><text class="tl tb" x="300" y="54">AOS_HOME 指這個連結</text>
+  <text class="tm" x="40" y="78">home-20261209/</text><text class="ts" x="300" y="78">舊版，留著可退回</text>
+  <text class="tm" x="40" y="102">home-20261209b/</text><text class="ts" x="300" y="102">舊版</text>
+  <text class="tm tb" x="40" y="126">home-20261209c/</text><text class="tl" x="300" y="126">現在這版（第十七輪），裝完就不再寫</text>
+  <text class="tm" x="64" y="150">bin/</text><text class="ts" x="300" y="150">人打的指令：kernel aoscall aos9-up aos9-down …</text>
+  <text class="tm" x="64" y="174">lib/</text><text class="ts" x="300" y="174">程式本體</text>
+  <text class="tm" x="64" y="198">src/</text><text class="ts" x="300" y="198">能被 kernel exec 起的原始碼夾：eca-claude/ eca-claude-sub/ …</text>
+  <text class="tm" x="64" y="222">tool/</text><text class="ts" x="300" y="222">base/（七支工具）</text>
+  <text class="tm" x="64" y="246">doc/</text><text class="ts" x="300" y="246">README.md agent.md agent-1207.md home.md</text>
+  <text class="tm tb" x="40" y="270">run/</text><text class="tl tb" x="300" y="270">跑起來的東西（對話、信、log），換版不動它</text>
+  <text class="tm" x="64" y="294">main.pid</text>
+  <text class="tm tb" x="64" y="318">main/</text><text class="tl" x="300" y="318">kernel main 的根</text>
+  <text class="tm" x="88" y="342">log</text><text class="ts" x="300" y="342">kernel 的 log</text>
+  <text class="tm" x="88" y="366">kernel/</text>
+  <text class="tm" x="112" y="390">registry.json</text><text class="ts" x="300" y="390">kernel 的名單（誰、狀態、從哪個原始碼夾起）</text>
+  <text class="tm" x="112" y="414">procs/</text>
+  <text class="tm tb" x="136" y="438">eca-claude/</text><text class="tl tb" x="300" y="438">eca-claude 的根（= X）</text>
+  <text class="tm" x="160" y="462">log</text><text class="ts" x="300" y="462">eca-claude 的 log</text>
+  <text class="tm" x="160" y="486">agent/</text><text class="ts" x="300" y="486">mail/（信箱）status timer/ …</text>
+  <text class="tm" x="160" y="510">kernel/</text><text class="ts" x="300" y="510">它自己當 kernel：procs/&lt;下屬 id&gt;/ …</text>
+</svg>
+</figure>
+
+<p class="lead">只要記兩個夾：程式在 <code>~/aos9/home</code>（連結），資料在 <code>~/aos9/run/</code>。換版只換前者。</p>
+
+<details><summary>完整的樹（文字版，含每個夾裡有什麼）</summary><div class="d">
+<div class="term"><div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="name">~/aos9/</span></div>
+<pre>~/aos9/
+├── home -&gt; home-20261209c      ← AOS_HOME 指這個連結
+├── home-20261209/               舊版（留著可退回）
+├── home-20261209b/              舊版
+├── home-20261209c/              現在這版（第十七輪）
+│   ├── bin/    人打的指令：kernel aoscall aos9-up aos9-down aos-mcp eca-llm llm-kernel layout-check
+│   │           schema-check iface-check iface-ls iface-test aos-directive（13 支，全是連到 lib/ 的連結）
+│   ├── lib/    程式本體：agent-1207/ checkers/ aostool/ aos9/
+│   ├── src/    能被 kernel exec 起的原始碼夾：eca-claude/ eca-claude-sub/ eca/ alice/ llm/
+│   ├── tool/   base/（七支工具）demo/（echo fail notool add sleep）
+│   ├── iface/  介面定義（tooldef tool tools tools-cases）
+│   └── doc/    README.md agent.md agent-1207.md home.md
+└── run/                         跑起來的東西（對話、信、log）——換版不動它
+    ├── main.pid
+    └── main/                    kernel main 的根
+        ├── log                  kernel 的 log
+        ├── state
+        └── kernel/
+            ├── registry.json    kernel 的名單（誰、狀態、從哪個原始碼夾起）
+            ├── *.sock           kernel 的呼叫入口
+            └── procs/
+                └── eca-claude/  eca-claude 的根（= X）
+                    ├── log
+                    ├── state
+                    ├── agent/   mail/（信箱）status timer/ …
+                    └── kernel/  它自己當 kernel：procs/&lt;下屬 id&gt;/ …</pre></div>
+</div></details>
+
+<details><summary>幾件要知道的事（哪些能刪、金鑰與對話放哪）</summary><div class="d">
+<ul>
+  <li><code>home-20261209c/</code> 裝完就不再寫，整棵可以換掉或刪掉。</li>
+  <li>金鑰與每台機器的設定不放 <code>$AOS_HOME</code>。</li>
+  <li>Claude Code 的對話本身在 Claude Code 自己的設定夾裡（<code>~/.claude/projects/…</code>），不在 <code>run/</code>。</li>
+  <li><code>home-20261209</code>、<code>home-20261209b</code> 是 12-09 稍早裝的兩版。</li>
+</ul>
+</div></details>
+</section>
+
+<!-- ============ 7 換版與退回 ============ -->
+<section id="s7">
+<h2><span class="no">7</span>換版與退回</h2>
+<figure class="fig">
+<svg viewBox="0 0 760 256" role="img" aria-labelledby="f7">
+  <title id="f7">換版與退回都只是把連結改指另一個夾</title>
+  <rect class="ba" x="24" y="84" width="176" height="50" rx="8"/>
+  <text class="tm mid" x="112" y="106">~/aos9/home</text>
+  <text class="ts mid" x="112" y="124">連結（AOS_HOME 指它）</text>
+  <rect class="b" x="430" y="16" width="190" height="38" rx="8"/>
+  <text class="tm mid" x="525" y="40">home-20261209b/</text><text class="ts" x="630" y="40">舊版</text>
+  <rect class="bo" x="430" y="90" width="190" height="38" rx="8"/>
+  <text class="tm mid" x="525" y="114">home-20261209c/</text><text class="tl" x="630" y="114">現在這版</text>
+  <rect class="bn" x="430" y="164" width="190" height="38" rx="8"/>
+  <text class="tm mid" x="525" y="188">home-&lt;新夾名&gt;</text><text class="ts" x="630" y="188">新裝的</text>
+  <path class="ar" d="M200,109 H428" style="stroke-width:2.4"/>
+  <text class="tl lb mid" x="314" y="103">現在指這裡</text>
+  <path class="ar ara dash" d="M200,124 C314,124 314,183 428,183"/>
+  <text class="tl lb fa" x="222" y="180">換版：改指新夾</text>
+  <path class="ar dash" d="M200,94 C314,94 314,35 428,35"/>
+  <text class="tl lb" x="222" y="50">退回：改指舊夾</text>
+  <text class="ts" x="24" y="160">① 先 aos9-down</text>
+  <text class="ts" x="24" y="178">② 換連結</text>
+  <text class="ts" x="24" y="196">③ 再 aos9-up</text>
+  <rect class="b" x="24" y="216" width="596" height="32" rx="8"/>
+  <text class="tm" x="40" y="237">~/aos9/run/</text>
+  <text class="ts" x="140" y="237">對話、信、log 都在這裡，換版不動它</text>
+</svg>
+</figure>
+
+<p class="lead">換版＝裝到新夾、停、把連結改指新夾、起。退回也一樣，只是連結指回舊夾。</p>
+
+<h3>換新版</h3>
+<ol class="steps">
+  <li><div class="cmd"><pre><code>cd ~/repo/aos</code></pre><button class="cp" type="button">複製</button></div></li>
+  <li><div class="cmd"><pre><code>proto9/install/install ~/aos9/home-&lt;新日期或加字母&gt;</code></pre><button class="cp" type="button">複製</button></div>
+      <p class="note">目的夾要不存在或空的。</p></li>
+  <li><div class="cmd"><pre><code>aos9-down</code></pre><button class="cp" type="button">複製</button></div></li>
+  <li><div class="cmd"><pre><code>ln -sfn home-&lt;新夾名&gt; ~/aos9/home</code></pre><button class="cp" type="button">複製</button></div></li>
+  <li><div class="cmd"><pre><code>aos9-up</code></pre><button class="cp" type="button">複製</button></div></li>
+</ol>
+
+<h3>退回舊版（只換連結）</h3>
+<ol class="steps">
+  <li><div class="cmd"><pre><code>aos9-down</code></pre><button class="cp" type="button">複製</button></div></li>
+  <li><div class="cmd"><pre><code>ln -sfn home-20261209b ~/aos9/home</code></pre><button class="cp" type="button">複製</button></div></li>
+  <li><div class="cmd"><pre><code>aos9-up</code></pre><button class="cp" type="button">複製</button></div></li>
+</ol>
+
+<h3>看現在是哪一版</h3>
+<div class="cmd"><pre><code>readlink ~/aos9/home</code></pre><button class="cp" type="button">複製</button></div>
+
+<details><summary>為什麼換連結前一定要先 aos9-down</summary><div class="d">
+<p>跑著的程式是從舊夾起的，換了連結也不會換掉。要先停、換連結、再起。</p>
+</div></details>
+
+<details><summary>換版會不會丟對話和信</summary><div class="d">
+<p>不會。<code>run/</code> 不跟著換，對話與信留著。</p>
+</div></details>
+
+<details><summary>install 會不會蓋掉舊的、有沒有升級或移除</summary><div class="d">
+<p>不會覆蓋。目的夾不是空的就退 2：</p>
+<pre class="msg">error: install: &lt;dest&gt; is not empty; refusing (remove the old tree yourself, then install again)</pre>
+<p>沒有升級、沒有 uninstall。</p>
+</div></details>
+
+<details><summary>確認跑著的真的是新版</summary><div class="d">
+<div class="cmd"><pre><code>pgrep -af "$HOME/aos9"</code></pre><button class="cp" type="button">複製</button></div>
+<p>印出來的行裡會出現實際的夾名，例如 <code>…/home-20261209c/lib/agent-1207/timerproc …</code>。</p>
+</div></details>
+
+<details><summary>出事了，全部退回</summary><div class="d">
+<ol>
+  <li><code>aos9-down</code>（停不乾淨，照它列的 pid 看）。</li>
+  <li>殼設定那兩行拿掉。</li>
+  <li>開新視窗。</li>
+</ol>
+<p><code>~/aos9</code> 要不要刪，你自己定。</p>
+</div></details>
+</section>
+
+<!-- ============ 8 出狀況 ============ -->
+<section id="s8">
+<h2><span class="no">8</span>出狀況先看哪裡</h2>
+<figure class="fig">
+<svg viewBox="0 0 760 280" role="img" aria-labelledby="f8">
+  <title id="f8">五種狀況，各先下哪一條指令</title>
+  <rect class="b" x="8" y="10" width="280" height="44" rx="8"/>
+  <circle class="nb" cx="30" cy="32" r="11"/><text class="nt" x="30" y="36.5">1</text>
+  <text class="t" x="50" y="37">起不來</text>
+  <path class="ar" d="M288,32 H326"/>
+  <rect class="bt" x="328" y="10" width="424" height="44" rx="8"/>
+  <text class="tt" x="342" y="37"><tspan style="fill:var(--term-p)">$ </tspan>tail ~/aos9/run/main/log</text>
+
+  <rect class="b" x="8" y="64" width="280" height="44" rx="8"/>
+  <circle class="nb" cx="30" cy="86" r="11"/><text class="nt" x="30" y="90.5">2</text>
+  <text class="t" x="50" y="91" style="font-size:14.5px">畫面沒反應、外面問不進去</text>
+  <path class="ar" d="M288,86 H326"/>
+  <rect class="bt" x="328" y="64" width="424" height="44" rx="8"/>
+  <text class="tt" x="342" y="91"><tspan style="fill:var(--term-p)">$ </tspan>aoscall $X eca peek status</text>
+
+  <rect class="b" x="8" y="118" width="280" height="44" rx="8"/>
+  <circle class="nb" cx="30" cy="140" r="11"/><text class="nt" x="30" y="144.5">3</text>
+  <text class="t" x="50" y="145">叫不到別的 agent</text>
+  <path class="ar" d="M288,140 H326"/>
+  <rect class="bt" x="328" y="118" width="424" height="44" rx="8"/>
+  <text class="tt" x="342" y="145"><tspan style="fill:var(--term-p)">$ </tspan>aoscall $X kernel ls -l</text>
+
+  <rect class="b" x="8" y="172" width="280" height="44" rx="8"/>
+  <circle class="nb" cx="30" cy="194" r="11"/><text class="nt" x="30" y="198.5">4</text>
+  <text class="t" x="50" y="199">起到舊版</text>
+  <path class="ar" d="M288,194 H326"/>
+  <rect class="bt" x="328" y="172" width="424" height="44" rx="8"/>
+  <text class="tt" x="342" y="199"><tspan style="fill:var(--term-p)">$ </tspan>echo $AOS_HOME</text>
+
+  <rect class="b" x="8" y="226" width="280" height="44" rx="8"/>
+  <circle class="nb" cx="30" cy="248" r="11"/><text class="nt" x="30" y="252.5">5</text>
+  <text class="t" x="50" y="253">aos9-down 退 1</text>
+  <path class="ar" d="M288,248 H326"/>
+  <rect class="bt" x="328" y="226" width="424" height="44" rx="8"/>
+  <text class="tt" x="342" y="253"><tspan style="fill:var(--term-p)">$ </tspan>pgrep -af "$HOME/aos9"</text>
+</svg>
+</figure>
+
+<div class="card">
+<h3>① 起不來（aos9-up 退 1 或 2）</h3>
+<p>先看 <code>aos9-up</code> 印的那一行，再看 kernel 的 log。</p>
+<div class="cmd"><pre><code>tail ~/aos9/run/main/log</code></pre><button class="cp" type="button">複製</button></div>
+<details><summary>三種訊息各代表什麼、怎麼辦</summary><div class="d">
+<p>退 2，沒設 AOS_HOME：開新視窗，或 <code>source</code> 殼設定。</p>
+<div class="term"><div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="name">沒設 AOS_HOME</span></div>
+<pre><span class="p">$ </span><span class="c">aos9-up</span>
+error: aos9-up: AOS_HOME is not set (home.md rule 1)</pre></div>
+<p>kernel 沒起來：看上面那條 <code>tail</code>。</p>
+<pre class="msg">aos9-up: error: kernel main did not come up at ~/aos9/run/main (see ~/aos9/run/main/log)</pre>
+<p>夾名打錯：</p>
+<pre class="msg">AOS9_CWD … is not a folder</pre>
+</div></details>
+</div>
+
+<div class="card">
+<h3>② 畫面沒反應、外面問不進去</h3>
+<p>先看這兩個狀態。最常見的原因：第一次的信任沒按，attach 進去按就好。</p>
+<div class="cmd"><pre><code>aoscall $X eca peek status</code></pre><button class="cp" type="button">複製</button></div>
+<div class="cmd"><pre><code>aoscall $X agent status</code></pre><button class="cp" type="button">複製</button></div>
+<details><summary>其他原因：斜線開頭的話、busy 很久</summary><div class="d">
+<ul>
+  <li>信任沒按時，訊息裡會有 <code>no SessionStart seen</code>（全文在第 4 節）。</li>
+  <li>話以 <code>/</code> 開頭：自己進畫面打。</li>
+  <li>busy 很久：先看它在做什麼。
+    <div class="cmd"><pre><code>aoscall $X eca watch</code></pre><button class="cp" type="button">複製</button></div></li>
+  <li>要丟掉這一輪：
+    <div class="cmd"><pre><code>aoscall $X agent ctl cancel</code></pre><button class="cp" type="button">複製</button></div></li>
+</ul>
+</div></details>
+</div>
+
+<div class="card">
+<h3>③ 叫不到別的 agent</h3>
+<p>多半是根的路徑打錯，或那隻停了。先列出來看 id 和狀態。</p>
+<div class="cmd"><pre><code>aoscall $X kernel ls -l</code></pre><button class="cp" type="button">複製</button></div>
+<details><summary>退 127、退 126、顯示 stopped 各怎麼辦</summary><div class="d">
+<ul>
+  <li><code>aoscall</code> 退 127，印 <code>nothing to call at &lt;根&gt; …</code>：根的路徑打錯，用上面那條看 id。</li>
+  <li>退 126（連不上）：那個 kernel 沒在跑，打 <code>aos9-up</code>。</li>
+  <li><code>kernel ls -l</code> 顯示 <code>stopped</code>：把它起回來（停了的不會被信叫醒）。
+    <div class="cmd"><pre><code>aoscall $X kernel start &lt;id&gt;</code></pre><button class="cp" type="button">複製</button></div></li>
+</ul>
+</div></details>
+</div>
+
+<div class="card">
+<h3>④ 起到舊版</h3>
+<p>先看 AOS_HOME 是不是指連結，再看 kernel 名單的第三欄。</p>
+<div class="cmd"><pre><code>echo $AOS_HOME</code></pre><button class="cp" type="button">複製</button></div>
+<div class="cmd"><pre><code>aoscall ~/aos9/run/main kernel ls -l</code></pre><button class="cp" type="button">複製</button></div>
+<details><summary>三種情況各怎麼辦</summary><div class="d">
+<ul>
+  <li><code>echo $AOS_HOME</code> 不是 <code>…/aos9/home</code>：改殼設定，然後 <code>aos9-down</code>、開新視窗、<code>aos9-up</code>。</li>
+  <li>名單第三欄是帶日期的路徑：那隻 eca 是用舊寫法起的，換連結不會影響它。這個沒有現成的修法，請回報。</li>
+  <li>換了連結但忘了先 down：<code>aos9-down</code> 再 <code>aos9-up</code>。</li>
+</ul>
+</div></details>
+</div>
+
+<div class="card">
+<h3>⑤ aos9-down 退 1，pgrep 還看得到東西</h3>
+<p>照它列的 pid 看。<code>aos9-down</code> 不替你殺。</p>
+<div class="cmd"><pre><code>pgrep -af "$HOME/aos9"</code></pre><button class="cp" type="button">複製</button></div>
+<details><summary>常見原因與它會印的訊息</summary><div class="d">
+<p>tmux 伺服器若是 eca 開的、你又在裡面開了別的 session，它會留著。這不是 aos 的行程沒停。</p>
+<p>它可能印的訊息：</p>
+<pre class="msg">aos9-down: error: kernel main did not stop in 30 s (~/aos9/run/main; pid N)</pre>
+<pre class="msg">aos9-down: error: still running with ~/aos9/run/main in their command line (not killed by aos9-down): &lt;pid…&gt;</pre>
+<pre class="msg">aos9-down: nothing to stop (~/aos9/run is not there)</pre>
+</div></details>
+</div>
+</section>
+
+<!-- ============ 9 小抄 ============ -->
+<section id="s9">
+<h2><span class="no">9</span>小抄</h2>
+<figure class="fig">
+<svg viewBox="0 0 760 96" role="img" aria-labelledby="f9">
+  <title id="f9">平常的一輪：起、開畫面、進去、交代、離開、停</title>
+  <rect class="bo" x="8" y="16" width="108" height="64" rx="8"/>
+  <text class="t tb mid" x="62" y="43">起</text><text class="tn mid" x="62" y="65">aos9-up</text>
+  <path class="ar" d="M116,48 H132"/>
+  <rect class="b" x="134" y="16" width="108" height="64" rx="8"/>
+  <text class="t tb mid" x="188" y="43">開畫面</text><text class="tn mid" x="188" y="65">eca open</text>
+  <path class="ar" d="M242,48 H259"/>
+  <rect class="b" x="261" y="16" width="108" height="64" rx="8"/>
+  <text class="t tb mid" x="315" y="43">進去</text><text class="tn mid" x="315" y="65">tmux attach</text>
+  <path class="ar" d="M369,48 H385"/>
+  <rect class="ba" x="387" y="16" width="108" height="64" rx="8"/>
+  <text class="t tb mid" x="441" y="43">交代事情</text><text class="tn mid" x="441" y="65">agent ask</text>
+  <path class="ar" d="M495,48 H512"/>
+  <rect class="b" x="514" y="16" width="108" height="64" rx="8"/>
+  <text class="t tb mid" x="568" y="43">離開不關</text><text class="tn mid" x="568" y="65">Ctrl-b d</text>
+  <path class="ar" d="M622,48 H638"/>
+  <rect class="b" x="640" y="16" width="112" height="64" rx="8"/>
+  <text class="t tb mid" x="696" y="43">停</text><text class="tn mid" x="696" y="65">aos9-down</text>
+</svg>
+</figure>
+
+<div class="tw"><table>
+<thead><tr><th>指令</th><th>做什麼</th><th></th></tr></thead>
+<tbody>
+<tr><td class="k"><code>AOS9_CWD=~/repo/aos aos9-up</code></td><td>起</td><td><button class="cp" type="button">複製</button></td></tr>
+<tr><td class="k"><code>aos9-down</code></td><td>停</td><td><button class="cp" type="button">複製</button></td></tr>
+<tr><td class="k"><code>X=~/aos9/run/main/kernel/procs/eca-claude</code></td><td>設 X＝eca-claude 的根</td><td><button class="cp" type="button">複製</button></td></tr>
+<tr><td class="k"><code>aoscall $X eca open</code></td><td>開畫面，印名字</td><td><button class="cp" type="button">複製</button></td></tr>
+<tr><td class="k"><code>tmux attach -t &lt;名字&gt;</code></td><td>進畫面；<kbd>Ctrl</kbd>-<kbd>b</kbd> <kbd>d</kbd> 離開不關（tmux 預設）</td><td><button class="cp" type="button">複製</button></td></tr>
+<tr><td class="k"><code>aoscall $X eca close</code></td><td>關畫面，對話留著</td><td><button class="cp" type="button">複製</button></td></tr>
+<tr><td class="k"><code>aoscall $X agent ask '一句話'</code></td><td>問，等答案</td><td><button class="cp" type="button">複製</button></td></tr>
+<tr><td class="k"><code>aoscall $X agent say '一句話'</code></td><td>交代，不等</td><td><button class="cp" type="button">複製</button></td></tr>
+<tr><td class="k"><code>aoscall $X agent status</code></td><td>idle / busy</td><td><button class="cp" type="button">複製</button></td></tr>
+<tr><td class="k"><code>aoscall $X eca peek status</code></td><td>畫面、a2a、session</td><td><button class="cp" type="button">複製</button></td></tr>
+<tr><td class="k"><code>aoscall $X kernel ls -l</code></td><td>它的下屬</td><td><button class="cp" type="button">複製</button></td></tr>
+<tr><td class="k"><code>aoscall ~/aos9/run/main kernel ls -l</code></td><td>kernel main 管的 agent</td><td><button class="cp" type="button">複製</button></td></tr>
+<tr><td class="k"><code>aoscall $X log</code></td><td>最後 20 行 log</td><td><button class="cp" type="button">複製</button></td></tr>
+<tr><td class="k"><code>readlink ~/aos9/home</code></td><td>現在是哪一版</td><td><button class="cp" type="button">複製</button></td></tr>
+<tr><td class="k"><code>pgrep -af "$HOME/aos9"</code></td><td>還有什麼在跑</td><td><button class="cp" type="button">複製</button></td></tr>
+</tbody></table></div>
+</section>
+
+<footer>
+<p>事實來源：proto9/install/README.md、aos9-up、aos9-down、doc/agent.md、原型 agent-1207；實跑：2026-12-09 在乾淨副本上</p>
+<p><a href="#top">回到最上面</a></p>
+</footer>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+  function label(b){ if(!b.dataset.label){ b.dataset.label = b.textContent; } return b.dataset.label; }
+  function flash(b, text, ok){
+    label(b);
+    b.textContent = text;
+    if(ok){ b.classList.add("ok"); }
+    setTimeout(function(){ b.textContent = b.dataset.label; b.classList.remove("ok"); }, 1800);
+  }
+  // 找出這顆鈕要複製的節點：終端機框只取指令（.c），指令框與表格取 code，說話框取 q
+  function nodesFor(b){
+    var box = b.closest(".cmd, .term, .say, tr");
+    if(!box){ return []; }
+    var cs = box.querySelectorAll(".c");
+    if(cs.length){ return Array.prototype.slice.call(cs); }
+    var one = box.querySelector("code, q");
+    return one ? [one] : [];
+  }
+  function selectNode(node){
+    var r = document.createRange();
+    r.selectNodeContents(node);
+    var s = window.getSelection();
+    s.removeAllRanges();
+    s.addRange(r);
+  }
+  function fallback(b, nodes){
+    // 剪貼簿不能用時：選取文字，再試一次舊式複製；還是不行就請使用者自己按複製
+    selectNode(nodes[0]);
+    var ok = false;
+    try { ok = nodes.length === 1 && document.execCommand("copy"); } catch(e){ ok = false; }
+    flash(b, ok ? "已複製" : "已選取", ok);
+  }
+  document.addEventListener("click", function(ev){
+    var b = ev.target.closest ? ev.target.closest(".cp") : null;
+    if(!b){ return; }
+    var nodes = nodesFor(b);
+    if(!nodes.length){ return; }
+    var text = nodes.map(function(n){ return n.textContent; }).join("\n");
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(function(){ flash(b, "已複製", true); }, function(){ fallback(b, nodes); });
+    } else {
+      fallback(b, nodes);
+    }
+  });
+  var tg = document.getElementById("tg");
+  if(tg){
+    tg.addEventListener("click", function(){
+      var all = document.querySelectorAll("details");
+      var open = tg.getAttribute("data-open") !== "1";
+      Array.prototype.forEach.call(all, function(d){ d.open = open; });
+      tg.setAttribute("data-open", open ? "1" : "0");
+      tg.textContent = open ? "收起全部細節" : "展開全部細節";
+    });
+  }
+})();
+</script>
+</body>
+</html>
