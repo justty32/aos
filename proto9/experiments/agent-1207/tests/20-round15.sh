@@ -48,3 +48,105 @@ xt "20.5 ... X21 agent status -> 126 cannot connect (X21/agent/.sock), not the o
 xt "20.5 ... K20 kernel ls -> 126 too" E126 'connect' "$C" "$K20" kernel ls
 rm -f "$X21/.sock" "$X21/agent/.sock" "$X21"/kernel/*.sock "$X21/kernel/.sock" "$K20/.sock" "$K20"/kernel/*.sock "$K20/kernel/.sock"
 xt "20.5 ... with the .sock files taken away by hand: X21 state prints the file (what the proc wrote last)" 0 '^running$' "$C" "$X21" state
+
+# --- an llm that answers 3 (taken, no answer yet), then fails, then answers: what 17.29 tested with ./user-brain (round 15
+# took the user area out; agent rules 14, 30, 31: a parked round, retry while the llm fails, more words join it) ---
+cat > "$W/llm20" <<EOF
+#!/bin/sh
+# llm20: an llm for section 20: exits 3 while $W/llm20.park is there, 1 while $W/llm20.fail is there, else is fake-llm
+[ -e "$W/llm20.park" ] && { cat > /dev/null; echo "llm20: taken, no answer yet"; exit 3; }
+[ -e "$W/llm20.fail" ] && { cat > /dev/null; echo "llm20: failing"; exit 1; }
+exec "$ME/fake-llm"
+EOF
+chmod +x "$W/llm20"; touch "$W/llm20.park"
+newagent; A20=$P; waitfor '[ -S "$A20/.sock" ]' 200
+"$C" "$A20" agent llm set "$W/llm20" > /dev/null
+x "$C" "$A20" agent ask --from /some/asker 'first part'; IA20=$(printf '%s\n' "$OUT" | tail -1)
+t "20.7 agent rule 30: an llm that exits 3 -> the round is parked, ask ends with 3" T '^llm20: taken, no answer yet$'
+rm "$W/llm20.park"; touch "$W/llm20.fail"
+xt "20.7 ... ctl retry while the llm fails -> 0 (put back, not waited for)" 0 '' "$C" "$A20" agent ctl retry
+waitfor '"$C" "$A20" agent status | grep -q "^waiting: $IA20"' 200
+xt "20.7 agent rule 14: the llm failed: the round stopped, idle, its words wait (waiting: <id>)" 0 "^waiting: $IA20" "$C" "$A20" agent status
+xt "20.7 ... say more: it goes with the stopped round" 0 '^m[0-9]+$' "$C" "$A20" agent say --from /some/asker 'second part'
+IB20=$(printf '%s\n' "$OUT" | tail -1)
+waitfor '"$C" "$A20" agent status | grep -q "^waiting: .*$IB20"' 200
+c "20.7 ... (waiting: both ids; history keeps both, no answer)" bash -c '"$0" "$1" agent status | grep -q "^waiting: .*$2" && "$0" "$1" agent history ls -a | grep -q "first part" && ! "$0" "$1" agent history ls -a -j | tail -1 | grep -q assistant' "$C" "$A20" "$IA20"
+rm "$W/llm20.fail"
+xt "20.7 ... the llm answers again: ctl retry -> 0" 0 '' "$C" "$A20" agent ctl retry
+xt "20.7 ... one answer for the whole round: listen <the second id>" 0 '^echo: first part \| second part$' "$C" "$A20" agent listen "$IB20"
+xt "20.7 ... listen <the first id> too (agent rule 3)" 0 '^echo: first part \| second part$' "$C" "$A20" agent listen "$IA20"
+
+# --- hole 173: words starting with -- in ask / say are words (the first word that is not a flag starts them) ---
+xt "20.8 agent ask <words with --model in them> -> the words as they are (hole 173)" 0 '^echo: tell it to use --model haiku$' "$C" "$A20" agent ask tell it to use --model haiku
+xt "20.8 ... flags before the words still count (-t 5)" 0 '^echo: -k is a word here$' "$C" "$A20" agent ask -t 5 -- -k is a word here
+xt "20.8 ... a flag after the first word is a word" 0 '^echo: hi -t 5$' "$C" "$A20" agent ask hi -t 5
+xt "20.8 ... say too" 0 '^m[0-9]+$' "$C" "$A20" agent say note --queue is a word
+SD20=$(printf '%s\n' "$OUT" | tail -1)
+xt "20.8 ... (its answer)" 0 '^echo: note --queue is a word$' "$C" "$A20" agent listen "$SD20"
+xt "20.8 ... aoscall adds --from when a --from is only in the words (agent rule 36)" 0 '^echo: tell --from x$' env AOS_AGENT_SELF=/some/self "$C" "$A20" agent ask tell --from x
+"$C" "$A20" agent history ls > "$W/h20.txt" 2>&1
+c "20.8 ... (in the history: from /some/self, the words as they are)" grep -q "user (from /some/self)${TAB}tell --from x" "$W/h20.txt"
+
+# --- eca 0.4.0 rule 6: while the screen is open, the llm path is blocked (no CLI started), non-0 not 3 ---
+mkdir -p "$W/eca20/bin"
+cat > "$W/eca20/bin/claude" <<'EOF'
+#!/bin/sh
+# claude: a stand-in for section 20 (no model): logs that it ran, answers "cli: <the prompt>"
+echo ran >> "$(dirname "$0")/../ran.log"
+prompt=$(cat); [ -z "$prompt" ] && for a; do prompt=$a; done
+printf '%s' "$prompt" | python3 -c 'import json,sys; print(json.dumps({"type": "result", "is_error": False, "result": "cli: " + sys.stdin.read()}))'
+EOF
+cat > "$W/eca20/eca-llm" <<EOF
+#!/bin/sh
+# eca-llm with the stand-in claude on PATH (the kernel's PATH has none); named eca-llm so the agent is an eca
+PATH="$W/eca20/bin:\$PATH" exec "$ME/eca-llm" "\$@"
+EOF
+chmod +x "$W/eca20/bin/claude" "$W/eca20/eca-llm"
+newagent; E20=$P; waitfor '[ -S "$E20/.sock" ]' 200
+"$C" "$E20" agent llm set "$W/eca20/eca-llm" claude > /dev/null
+xt "20.9 an eca (its llm is eca-llm claude, a stand-in claude): ask with no screen -> the CLI answers" 0 'cli: .*before the screen' "$C" "$E20" agent ask before the screen
+SN20=aos-eca-$(printf '%s' "$E20" | sha1sum | cut -c1-10)
+tmux new-session -d -s "$SN20" sleep 300      # the screen of eca rule 1 (same name; a tmux of run.sh's own)
+xt "20.9 ... peek status: screen open (the same tmux session name)" 0 "^screen: open \\(tmux attach -t $SN20\\)" "$C" "$E20" eca peek status
+: > "$W/eca20/ran.log"
+IN='{"system": "", "history": [], "tools": [], "round": [{"id": "m1", "text": "hi"}]}' xt "20.9 eca 0.4.0 rule 6: eca-llm while the screen is open -> 1 (not 3), one English line, says the screen is open" E1 '^error: eca-llm: the eca screen is open' env AOS_AGENT_SELF="$E20" "$W/eca20/eca-llm" claude
+c "20.9 ... (one line; no CLI started)" bash -c '[ "$(printf "%s\n" "$0" | grep -c .)" = 1 ] && [ ! -s "$1" ]' "$OUT" "$W/eca20/ran.log"
+x "$C" "$E20" agent ask while the screen is open; IE20=$(printf '%s\n' "$OUT" | tail -1)
+t "20.9 ... agent ask while it is open: one llm call that failed (agent rule 14: the round stops, 3)" T 'llm failed: .*the eca screen is open'
+c "20.9 ... no CLI started" [ ! -s "$W/eca20/ran.log" ]
+waitfor '"$C" "$E20" agent status | grep -q "^waiting: "' 200
+xt "20.9 ... the words are kept (waiting: <id>)" 0 '^waiting: ' "$C" "$E20" agent status
+LET20='{"id": 1, "from": "/some/sender", "to": "/elsewhere", "at": "2026-12-09T01:02:03Z", "status": "REQUEST", "title": "mail while the screen is open", "text": "body"}'
+IN=$LET20 xt "20.9 ... mail still goes into the mailbox (put -> 0)" 0 '' "$C" "$E20" agent mail put
+xt "20.9 ... (mail ls lists it)" 0 'mail while the screen is open' "$C" "$E20" agent mail ls
+c "20.9 ... the new-mail notice (the source's notify hook says it) goes with the stopped round and is blocked too: waiting: 2 ids" waitfor '"$C" "$E20" agent status | grep -qE "^waiting: m[0-9]+ m[0-9]+ "' 200
+tmux kill-session -t "=$SN20"
+xt "20.9 ... screen closed: peek status says closed" 0 '^screen: closed$' "$C" "$E20" eca peek status
+xt "20.9 ... ctl retry -> 0: the CLI answers the stopped round now" 0 '' "$C" "$E20" agent ctl retry
+xt "20.9 ... (listen <id>: the CLI's answer)" 0 '^cli: ' "$C" "$E20" agent listen "$IE20"
+c "20.9 ... (the CLI ran)" [ -s "$W/eca20/ran.log" ]
+"$C" "$K" kernel rm --kill "$(basename "$E20")" > /dev/null
+
+# --- llm kernel 0.3.2 rule 1: a relative path in S/llm/conf.json is from the folder of that file (hole 161) ---
+LS20=$W/lk20; mkdir -p "$LS20/llm/keys" "$W/fl20"; ln -s "$ME/llm-kernel" "$LS20/.exec"; ln -s "$ME/fake-llm" "$W/fl20/fake-llm"
+printf 'sk-rel-R15\n' > "$LS20/llm/keys/rel.key"; chmod 600 "$LS20/llm/keys/rel.key"
+printf '{"models": [{"name": "rel", "about": "a relative llm and key", "llm": ["../../fl20/fake-llm", "--model", "rel-1"], "key_file": "keys/rel.key", "flags": []}]}\n' > "$LS20/llm/conf.json"
+x "$C" "$K" kernel exec "$LS20"; L20=$K/kernel/procs/$(printf '%s\n' "$OUT" | tail -1)
+waitfor '[ -S "$L20/.sock" ]' 200
+xt "20.10 llm kernel 0.3.2 rule 1: the model with a relative llm and key_file is listed" 0 "^rel${TAB}a relative llm and key\$" "$C" "$L20" llm models
+IN='{"system": "", "history": [{"role": "user", "text": "show args"}], "tools": [], "round": [{"id": "m1", "text": "show args"}]}' xt "20.10 ... llm call --model rel: the llm found from the folder of conf.json answers" 0 'args=--model rel-1' "$C" "$L20" llm call --model rel
+"$C" "$K" kernel rm --kill "$(basename "$L20")" > /dev/null
+
+# --- tooldef 0.3.0 rule 1: name 1-64 of A-Z a-z 0-9 _ -, description may be empty, stdout only, a plain file is no tool ---
+td20() { printf '#!/bin/sh\nif [ "$1" = tooldef ]; then echo "noise on stderr" >&2; printf %%s %s; exit 0; fi\ncat > /dev/null; echo ran\n' "'$2'" > "$W/td20/$1"; chmod +x "$W/td20/$1"; }
+mkdir -p "$W/td20"
+td20 okname '{"name": "ok_name-1", "description": "", "inputSchema": {"type": "object"}}'
+td20 badname '{"name": "bad name", "description": "x", "inputSchema": {"type": "object"}}'
+td20 longname "{\"name\": \"$(printf 'a%.0s' $(seq 65))\", \"description\": \"x\", \"inputSchema\": {\"type\": \"object\"}}"
+printf '{"name": "plain", "description": "x", "inputSchema": {"type": "object"}}\n' > "$W/td20/plain"
+xt "20.11 tooldef 0.3.0 rule 1: tools add a tool whose description is empty and that writes on stderr too -> 0 (stdout only)" 0 '' "$C" "$A20" agent tools add "$W/td20/okname"
+xt "20.11 ... it is listed" 0 "^ok_name-1${TAB}" "$C" "$A20" agent tools ls
+xt "20.11 ... a name with a space -> non-0" E 'A-Z a-z 0-9' "$C" "$A20" agent tools add "$W/td20/badname"
+xt "20.11 ... a name of 65 characters -> non-0" E 'A-Z a-z 0-9' "$C" "$A20" agent tools add "$W/td20/longname"
+xt "20.11 ... a plain file that cannot be run is no tool -> non-0" E 'not executable' "$C" "$A20" agent tools add "$W/td20/plain"
+"$C" "$K" kernel rm --kill "$(basename "$A20")" > /dev/null

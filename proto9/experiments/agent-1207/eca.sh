@@ -1,5 +1,5 @@
 #!/bin/bash
-# eca.sh: the eca (spec eca.md 0.2.0) against the real CLIs, run it yourself (not part of run.sh: it spends tokens and needs the CLIs' own logins) -- for each of Claude Code (haiku), codex and pi (their smallest model): one kernel, one eca agent whose llm is ./eca-llm <cli>, a tool "codeword" (prints a random word) added with agent tools add; ask 1: call codeword through the aos MCP server (./aos-mcp = agent tools call) and reply with the word; ask 2: the same conversation remembers it (eca rule 6); first and last the screen: eca open (a tmux session running the CLI; first before any conversation, hole 165, then on the asks' conversation), peek status says open, eca close, no tmux session left. Two model calls per CLI. A CLI not on PATH, or whose first answer says it is not logged in, is SKIPped with the reason. usage: ./eca.sh [claude|codex|pi ...] > eca-out.txt 2>&1   (models: ECA_CLAUDE_MODEL, ECA_CODEX_MODEL, ECA_PI_MODEL)
+# eca.sh: the eca (spec eca.md 0.4.0 since round 15) against the real CLIs, run it yourself (not part of run.sh: it spends tokens and needs the CLIs' own logins) -- for each of Claude Code (haiku), codex and pi (their smallest model): one kernel, one eca agent whose llm is ./eca-llm <cli>, a tool "codeword" (prints a random word) added with agent tools add; ask 1: call codeword through the aos MCP server (./aos-mcp = agent tools call) and reply with the word; ask 2: the same conversation remembers it (eca rule 6); first and last the screen: eca open (a tmux session running the CLI; first before any conversation, hole 165, then on the asks' conversation), peek status says open, eca close, no tmux session left. Two model calls per CLI. A CLI not on PATH, or whose first answer says it is not logged in, is SKIPped with the reason. usage: ./eca.sh [claude|codex|pi ...] > eca-out.txt 2>&1   (models: ECA_CLAUDE_MODEL, ECA_CODEX_MODEL, ECA_PI_MODEL)
 cd "$(dirname "$0")" || exit 2
 [ -n "$ECA_SH_CAPPED" ] || ECA_SH_CAPPED=1 exec timeout -k 10 900 "$0" "$@"   # the whole run is capped at 900 s
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
@@ -75,8 +75,14 @@ EOF
   c "eca 第6條 ($cli): ... the screen runs the CLI on the same conversation (its command line has the session id, or codex resume)" bash -c 'sid=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))[\"session\"])" "$0/eca/session.json"); waitfor() { for i in $(seq 100); do eval "$1" && return 0; sleep 0.1; done; return 1; }; waitfor "pgrep -af -- \"\$sid\" | grep -q $1"' "$E" "$cli"
   x "$C" "$E" eca peek status
   c "eca 第4條 ($cli): peek status says the screen is open: $(show "$OUT")" bash -c '[ "$0" = 0 ] && printf "%s\n" "$1" | grep -q "^screen: open (tmux attach -t $2)"' "$RC" "$OUT" "$NAME"
+  # eca 0.4.0 rule 6 (round 15): while the screen is open the llm path is blocked, no CLI started
+  x "$C" "$E" agent ask -t 60 'Reply with only the word blue, nothing else.'; IDB=$(printf '%s\n' "$OUT" | tail -1)
+  c "eca 第6條 0.4.0 ($cli): agent ask while the screen is open -> 3 (one llm call that failed: the round stops, the words kept), says the screen is open: $(show "$OUT")" bash -c '[ "$0" = 3 ] && printf "%s" "$1" | grep -q "the eca screen is open"' "$RC" "$OUT"
   x "$C" "$E" eca close
   c "eca 第2條 ($cli): eca close -> 0 (not answering), the tmux session is gone" bash -c '[ "$0" = 0 ] && ! tmux has-session -t "=$1" 2>/dev/null' "$RC" "$NAME"
+  "$C" "$E" agent ctl retry > /dev/null
+  x "$C" "$E" agent listen "$IDB"
+  c "eca 第6條 0.4.0 ($cli): ... after close, ctl retry: the CLI answers the stopped round: $(show "$OUT")" bash -c '[ "$0" = 0 ] && printf "%s" "$1" | grep -qi blue' "$RC" "$OUT"
   c "eca 第2條 ($cli): ... the conversation is kept (X/eca/session.json still there)" [ -s "$E/eca/session.json" ]
   "$C" "$K" kernel kill "$ID" > /dev/null
 done

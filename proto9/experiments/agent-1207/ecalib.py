@@ -1,4 +1,6 @@
 # ecalib.py: what eca-llm (the eca's llm, eca rule 5) and agenteca.py (the screen, eca rules 1-4, 6) share -- the three CLIs (Claude Code, codex, pi): the argv to run one turn without a screen and the argv of the screen, both on the same conversation (eca rule 6: the CLI's session id kept in X/eca/session.json), with aos-mcp attached so the CLI sees the agent's tools (eca rule 5: through X agent tools call).
+import subprocess
+import hashlib
 import json
 import os
 import shutil
@@ -68,6 +70,23 @@ def mcp_argv(cli, root):
 
 def found(cli):
     return shutil.which(cli) is not None
+
+
+def screen_name(root):
+    """The tmux session of eca rule 1 for the agent at root (ours: one per root, a name tmux takes, no dots or colons)."""
+    return 'aos-eca-' + hashlib.sha1(root.encode()).hexdigest()[:10]
+
+
+def screen_open(root):
+    """eca 0.4.0 rule 6: the screen of rule 1 is still there (tmux has that session), whether anyone is attached or not."""
+    if not root or not found('tmux'):
+        return False
+    try:
+        p = subprocess.run(['tmux', 'has-session', '-t', '=' + screen_name(root)], stdin=subprocess.DEVNULL,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return p.returncode == 0
 
 
 def turn_argv(cli, flags, root, sid, system, last_file=None):

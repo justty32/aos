@@ -64,8 +64,7 @@ class EcaMixin:
             return E.split_llm(list(self.llm))
 
     def screen_name(self):
-        # ours: one tmux session per agent root, a name tmux takes (no dots or colons)
-        return 'aos-eca-' + hashlib.sha1(self.root().encode()).hexdigest()[:10]
+        return E.screen_name(self.root())     # eca-llm finds the same name from AOS_AGENT_SELF (eca 0.4.0 rule 6)
 
     def screen_up(self):
         return tmux('has-session', '-t', '=' + self.screen_name())[0] == 0
@@ -178,6 +177,6 @@ class EcaMixin:
                 st = self.state
             sid = E.read_session(self.proc, kind)
             scr = (f'open (tmux attach -t {self.screen_name()})' if self.screen_up() else 'closed')
-            out.write(f'agent: {st}\ncli: {" ".join([kind] + flags)}\nsession: {sid or "none yet"}\nscreen: {scr}\n')
+            out.write(f'{st}\ncli: {" ".join([kind] + flags)}\nsession: {sid or "none yet"}\nscreen: {scr}\n')
             return 0
         return self.h_agent(['tokens'], b'', out)       # usage: what agent tokens says (agent rule 40)
