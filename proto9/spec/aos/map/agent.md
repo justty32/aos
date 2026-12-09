@@ -1,4 +1,4 @@
-這份是 [agent.md](../agent.md)（aos agent・執行中的本體 0.3.0，主線）與四個從它切出來的擴充 [ext/goal.md](../ext/goal.md)、[ext/compact.md](../ext/compact.md)、[ext/tools-call.md](../ext/tools-call.md)、[ext/as-kernel.md](../ext/as-kernel.md)（goal、tools-call、as-kernel 各 0.1.0，compact 0.1.2；as-kernel 是 12-09 切的）的對照表：UA 的 agent規範・執行中的本體 v0.1.0～v0.1.27 每一版每一條搬到哪個檔哪一條、字動了哪些、拿不準的。12-08 hook 再切出去成 [hook.md](../hook.md)（aos hook介面 0.1.0），本體 v0.1.5、v0.1.14 第2條、v0.1.20 第2條有一部分句子現在在那份；那份每句的出處在 [map/hook.md](hook.md)。同一天「呼叫 llm 的格式」也切出去成 [llm.md](../llm.md)（aos llm介面 0.1.0；使用者第 211 段「都按照推薦」、第 212 段「好，就照這個切法」），本體 v0.1.3、v0.1.15 第1、2、5條、v0.1.16 第3條、v0.1.18 有一部分句子現在在那份；那份每句的出處在 [map/llm.md](llm.md)。
+這份是 [agent.md](../agent.md)（aos agent・執行中的本體 0.3.0，主線）與四個從它切出來的擴充 [ext/goal.md](../ext/goal.md)、[ext/compact.md](../ext/compact.md)、[ext/tools-call.md](../ext/tools-call.md)、[ext/as-kernel.md](../ext/as-kernel.md)（tools-call、as-kernel 各 0.1.0，goal、compact 各 0.2.0；as-kernel 是 12-09 切的）的對照表：UA 的 agent規範・執行中的本體 v0.1.0～v0.1.27 每一版每一條搬到哪個檔哪一條、字動了哪些、拿不準的。12-08 hook 再切出去成 [hook.md](../hook.md)（aos hook介面 0.1.0），本體 v0.1.5、v0.1.14 第2條、v0.1.20 第2條有一部分句子現在在那份；那份每句的出處在 [map/hook.md](hook.md)。同一天「呼叫 llm 的格式」也切出去成 [llm.md](../llm.md)（aos llm介面 0.1.0；使用者第 211 段「都按照推薦」、第 212 段「好，就照這個切法」），本體 v0.1.3、v0.1.15 第1、2、5條、v0.1.16 第3條、v0.1.18 有一部分句子現在在那份；那份每句的出處在 [map/llm.md](llm.md)。
 
 UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261207-aos呼叫格式.md) 條文區（執行中的本體在第 237～601 行）。基礎通用規範＝[proto9/spec/aos/base.md](../base.md)。切法照 [主線重整提案 03 第三節](../../../../proto8/thinking/2026-12/08/主線重整-1208/03-整理後的樣子.md)。
 
@@ -452,8 +452,9 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 - **其他收話的子指令（查過）**：
   - chat（第4條）：話只從 stdin 讀，argv 不收話，沒有要比照的；它的 --from（第35條）、-k（第14條）照舊是旗標。沒改。
   - listen <id>（第3條）：收的是 id 不是話。沒改。
-  - 擴充goal第1條 `goal set`：「內容走stdin，也可以直接寫在argv後面」，跟 say 一樣能把內容寫在 argv 後面；可是它是擴充、他沒提到，**沒改**，列在「拿不準的」第 21 項。
-  - mail 第7條 `send … [標題...]`：標題可以寫在 argv 後面，同類；mail 是另一個系列、他沒提到，**沒改**，同列第 21 項。
+  - 擴充goal第1條 `goal set`：「內容走stdin，也可以直接寫在argv後面」，跟 say 一樣能把內容寫在 argv 後面；可是它是擴充、他沒提到，**沒改**，列在「拿不準的」第 21 項。（→ 第 263 段洞 190 照甲，goal 0.2.0 照這條，見下面「ext/goal.md 0.2.0、ext/compact.md 0.2.0、mail 0.3.0」。）
+  - mail 第7條 `send … [標題...]`：標題可以寫在 argv 後面，同類；mail 是另一個系列、他沒提到，**沒改**，同列第 21 項。（→ 同上，mail 0.3.0。）
+  - 擴充compact 前言 `X agent compact [-k|--keep K] [指示]`：這時沒查到，漏了；同一類。（→ 同上，compact 0.2.0。）
   - eca 第4條提到的「X agent say /xxx」就是 say，照這條。
 - **範例裡沒加引號的好幾個字**：查過規範夾各檔，`agent ask`／`say` 的範例都是一個字（例如「X agent say 幫我看一下log」「X agent say /xxx」），沒有要改的。
 - 檔頭的需要不變。
@@ -469,6 +470,28 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 
 - 只補一句指路，意思不變，升最後一位。
 - 檔頭「需要 基礎通用規範 ≥ 0.1.0」照先例不動；可是這句走 sock 要成立，收的那邊要照基礎通用規範 0.4.0。要不要把下限拉到 0.4.0，跟基礎通用規範那邊「別份檔頭不動」的先例一起，是題目。
+
+### ext/goal.md 0.2.0、ext/compact.md 0.2.0、mail 0.3.0（2026-12-09，argv後面的話跟旗標照第1條）
+
+洞 190（[洞182起-第十六輪](../../../../proto8/thinking/2026-12/09/洞182起-第十六輪.md)）：原型第十六輪的 `goal set`、`mail send`、`compact` 也照 0.4.0 第1條分話跟旗標（`aoslib.parse_words`），比規範多做。依據：使用者第 263 段（見 [../../aos-原話.md](../../aos-原話.md)）「這兩題都按照推薦。」——洞 190 推薦甲：照原型、規範補上。
+
+這份（agent.md）的字沒改：規則照舊只寫在第1條，三個指令各自補一句「照agent・執行中的本體第1條」。不在主線第1條列擴充的指令，是照「主線不講擴充」（上面「拿不準的」第 1 項），擴充與子領域引主線，方向跟檔頭的需要一樣。
+
+| 檔・條 | 改前 | 改後 |
+|---|---|---|
+| ext/goal.md 檔頭 | aos agent 擴充 goal 0.1.0（需要 agent・執行中的本體 ≥ 0.2.0）： | aos agent 擴充 goal 0.2.0（需要 agent・執行中的本體 ≥ 0.4.0）： |
+| ext/goal.md 第1條 goal set（新的一行，接在 -n、-m 那行下面） | （無） | 內容寫在argv後面時，跟旗標怎麼分照agent・執行中的本體第1條（內容就是那條說的話）。 |
+| ext/compact.md 檔頭 | aos agent 擴充 compact 0.1.2（需要 agent・執行中的本體 ≥ 0.2.0、proc ≥ 0.2.0）： | aos agent 擴充 compact 0.2.0（需要 agent・執行中的本體 ≥ 0.4.0、proc ≥ 0.2.0）： |
+| ext/compact.md 前言（新的一行，接在 X agent compact 那行下面） | （無） | 指示寫在argv後面時，跟旗標怎麼分照agent・執行中的本體第1條（指示就是那條說的話）。 |
+
+mail 0.3.0 的表在 [map/mail.md](mail.md)（mail 第7條 send 加一行，標題就是那條說的話）。
+
+- **涵蓋哪幾個**：現行規範裡 argv 後面接一句話的，就 agent 第1、2條的 say、ask（本來就是），加上擴充goal第1條 `goal set` 的內容、擴充compact 前言 `X agent compact` 的指示、mail 第7條 `send` 的標題，共三個新的。查過沒算進來的：chat（話只走 stdin）、listen <id>、eca 第4條 peek <指令>（一個指令名，不是一句話）、timer 第2條 add 的 `-- <target> [argv...]`（是要叫的指令與它的 argv，原樣交過去）、llm kernel 第3條 llm call 的 [旗標...]、agent 第14條 llm set <路徑> [參數與修正...]（都是要記下的參數）、emit（內容走 stdin）。跟原型 `parse_words` 管的五個指令（say、ask、goal set、mail send、compact）一樣。
+- **mail send 的「話」是標題**：mail 第7條「標題也可以直接寫在argv後面，這時stdin整份是內文」，原型 `agentmail.py` 也是把 argv 後面的字當標題（`parse_words(p, rest, 'title')`）；內文照舊走 stdin。
+- **連帶進來的**：照第1條，`--` 之後全算話、旗標寫在前面也行、不認得的 `-x` 回2（叫法不對）、話裡有 `-` 開頭的字就加引號或寫 `--`，這三個指令都一樣（原型也是）。mail 第7條其他的錯誤是「返回碼非0」，2 也是非0，對得上。
+- **版號（AI 定的）**：話後面的 `-t 5` 這類從「算話」變成「算旗標」，同一個呼叫結果變了，三個都升中間一位（X 是 0）：goal 0.1.0 → 0.2.0、compact 0.1.2 → 0.2.0、mail 0.2.2 → 0.3.0。
+- **檔頭下限拉到 agent・執行中的本體 ≥ 0.4.0（AI 定的）**：引的是第1條話後面的旗標、`--`、`-x` 回2，0.4.0 才有；照 0.2.x、0.3.x 的第1條讀（剩下的 argv 全算話），意思相反。沒拉到 0.4.1：0.4.1 只補了走 .sock 時加回引號的指路，規定在基礎通用規範那邊。
+- 「拿不準的」第 21 項解了。
 
 ## 基礎通用規範 0.3.0（找法改成從深的開始）之後查過，不改字
 
@@ -502,7 +525,7 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 18. **12-08 切出 hook 之後條號沒變**：第 210 段使用者同意「條號直接重排不留空號」，可是切完第19、22、25條都還留著 agent 自己的句子（第25條只剩「before_tool的那支當成沒改參數」一句），沒有哪一條空掉，所以不必重排；agent-src、ext/goal、ext/compact、ext/tools-call 引的條號照舊對。哪些句子算 agent 自己的、哪些算共通的，拿不準的在 [map/hook.md](hook.md)「拿不準的」。
 19. **12-08 切出 llm 之後條號也沒變**：第14條留著 llm、llm set 與沒問成之後怎樣，第15條留著「回覆裡agent不認得的鍵一律不理，不算錯」，第30條留著擱著之後的一切，沒有哪一條空掉，不必重排。換佔位的人注意：別組寫 `〔→agent：本體 v0.1.3〕`「呼叫llm」、`〔→agent：本體 v0.1.15 第2條〕`「3的意思」、`〔→agent：本體 v0.1.18〕`「回覆多帶的鍵」的，內容現在在 llm.md（第1、3～5條；第5條；第7條），不在 agent.md；llm-kernel、eca、user 裡這幾種已經在 12-08 改掉了，列在 [map/llm.md](llm.md)「別的檔的佔位怎麼處理」。`〔→agent：本體 v0.1.3〕` 指 llm set、沒問成之後停下的，照舊換成第14條。哪些句子算叫的人與 llm 之間的、哪些算 agent 自己的，拿不準的在 [map/llm.md](llm.md)「拿不準的」。
 20. **旗標夾在話中間**（0.4.0 第1條，第 261 段之後 AI 定的）：`X agent ask hi -t 5 there` 照最單純的讀成話「hi there」、-t 5 是旗標。另一種讀法是「話後面碰到旗標，旗標讀完就不再收話、there 算叫法不對」，比較不會把打錯的字吞進話裡；他沒裁，照最單純的寫。
-21. **goal set、mail send 要不要比照**（0.4.0）：擴充goal第1條 `goal set` 的內容、mail 第7條 `send` 的標題也能寫在 argv 後面，同一個問題（後面的旗標算不算內容）；他只講了 ask／say，這兩處沒改。
+21. **〔已解，第 263 段洞 190 甲；見上面「ext/goal.md 0.2.0、ext/compact.md 0.2.0、mail 0.3.0」，compact 也算進去〕goal set、mail send 要不要比照**（0.4.0）：擴充goal第1條 `goal set` 的內容、mail 第7條 `send` 的標題也能寫在 argv 後面，同一個問題（後面的旗標算不算內容）；他只講了 ask／say，這兩處沒改。
 22. **〔已解，第 262 段；見上面 agent.md 0.4.1〕加引號那種寫法走.sock時不成立**（0.4.0 第1條）：基礎通用規範・呼叫第3條a「連上後，第一行寫入argv（以空白分隔）」、第7條「不支援帶空白的參數；需要時自行支援跳脫字元」。自己執行時 `X agent ask "fix the -t bug"` 是一個參數；交給對方執行（例如發起端接 X/.sock 轉送 argv）時，那一行用空白分開，收的一方看到的是 fix、the、-t、bug 四個字，-t 又變成旗標。`--` 那種寫法兩條路都成立。條文照他定的寫了兩種，沒加註；要不要補一句「走.sock的用 --」或讓發起端遇到帶空白的參數自己改成 `--` 的寫法，是題目。
 
 ## 檔頭的需要
@@ -532,12 +555,14 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 ### ext/goal.md
 
 - 改前、改後一樣：agent・執行中的本體 ≥ 0.2.0（第1、3條）。沒有別的引用。
+- 0.2.0（12-09）起：agent・執行中的本體 ≥ 0.4.0（第1條 goal set 那行引第1條的話跟旗標怎麼分，0.4.0 才有）。
 
 ### ext/compact.md
 
 - 改前：agent・執行中的本體 ≥ 0.2.0
 - 改後：agent・執行中的本體 ≥ 0.2.0、proc ≥ 0.2.0
 - 列了：proc（新列）：第4條「時間照proc 第14條，寫成 …」（UTC 與寫法照它）。
+- 0.2.0（12-09）起：agent・執行中的本體 ≥ 0.4.0（前言 X agent compact 那行引第1條的話跟旗標怎麼分，0.4.0 才有）。
 - 沒列的引用：擴充goal第1條（前言「跟goal…一樣是語法糖」、第7條「同goal」，拿來比）；timer 第2條（第8條「要的人自己掛hook…或用timer去叫」，是建議的做法）；使用者專區 開頭（第10條提醒）。
 
 ### ext/as-kernel.md

@@ -1,6 +1,6 @@
 這份是 aos eca agent 規範現在的全文：一隻有畫面的 agent，承繼 agent 規範，第一版把畫面裡的 CLI 當 llm 接口用。
 
-aos eca agent 0.5.0（需要 基礎通用規範 ≥ 0.1.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0；另一份，專門給eca，領域爲eca；承繼agent規範，第一版：把CLI當llm接口用）：
+aos eca agent 0.6.0（需要 基礎通用規範 ≥ 0.1.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0；另一份，專門給eca，領域爲eca；承繼agent規範，第一版：把CLI當llm接口用）：
     這是一隻有畫面的agent：畫面是跑在tmux裡的CLI（例如Claude Code）。
     切法：X eca <子指令>。
     eca承繼agent規範：agent規範每一條在eca上照舊，不換讀法。這份只加eca自己的。
@@ -10,7 +10,8 @@ aos eca agent 0.5.0（需要 基礎通用規範 ≥ 0.1.0、agent・執行中的
     1.open：把畫面開起來（已經開著就不重開）。stdout最後一行爲畫面的名字xxx，用 tmux attach -t xxx 接上。
         -a／--attach：開完直接接上（只有自己執行時能用）。
     2.close：關掉畫面，對話保留。正在回答時拒絕關，返回碼非0。
-        關掉之後，畫面開著時照第6條擋下而停著的輪，自動照 X agent ctl retry 重跑（agent・執行中的本體第31條）；別的原因停著的、擱著的（agent・執行中的本體第30條）不管。close不等重跑做完，返回碼只看畫面關掉了沒有。
+        畫面不在了之後，畫面開著時照第6條擋下而停著的輪，自動照 X agent ctl retry 重跑（agent・執行中的本體第31條）；別的原因停著的、擱著的（agent・執行中的本體第30條）不管。close不等重跑做完，返回碼只看畫面關掉了沒有。
+        畫面不在了＝第6條的「畫面開著」不成立了：close關的，或不是close（tmux被關掉、CLI自己結束）都算。不是close關的，多久發現、怎麼發現，是實作。
     3.watch：跟著看它在做什麼，這一輪答完就結束。隨時可以退出，退出不影響它。
     4.peek <指令>：馬上回那個指令的結果，不排隊、不進對話。前面的/可以省略，會自動補上：peek status 就是 peek /status。
         現有：status、usage。
