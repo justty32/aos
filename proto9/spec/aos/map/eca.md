@@ -25,7 +25,7 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 
 - 出處：使用者第 193 段（UA 原話區；答的是 [eca 06](../../../../thinking/2026-12/07/eca調查-1207/06-第188到189段定案.md) 第八節第 1 項：轉接怎麼知道自己替哪隻 X 叫 tools call）。
 - 句子照主線重整提案 [01-版號規則](../../../../thinking/2026-12/08/主線重整-1208/01-版號規則.md) 第三節 eca 示意的原字；寫成第8條（編號）是 AI 的處理，方便引用。
-- 檔頭四個擴充都列：使用者第 207 段「eca那個要列。」（回的是調度者問「eca 新檔頭要不要列 goal、compact」）。tools-call 是第5條用到的（`X agent tools call`），llm-self 是第8條用到的；goal、compact 照提案 03 第四節的理由列：eca v0.1.1 寫「agent規範每一條在eca上照舊」，寫的時候 goal（本體 v0.1.7）、compact（本體 v0.1.22）都在裡面。
+- 檔頭四個擴充都列：出處 第 207 段（回的是調度者問「eca 新檔頭要不要列 goal、compact」）。tools-call 是第5條用到的（`X agent tools call`），llm-self 是第8條用到的；goal、compact 照提案 03 第四節的理由列：eca v0.1.1 寫「agent規範每一條在eca上照舊」，寫的時候 goal（本體 v0.1.7）、compact（本體 v0.1.22）都在裡面。
 
 ## UA 以後加的句子
 
@@ -56,5 +56,5 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 
 ## 檔頭的需要
 
-- 列了誰、因為哪一條：基礎通用規範（UA 版頭依呼叫格式）；agent・執行中的本體（開頭「eca承繼agent規範」、第6條）；llm介面（第5條「照llm介面第3～5條被叫」）；擴充 goal、compact、tools-call、llm-self（使用者第 207 段「eca那個要列。」；條文裡第5條引擴充tools-call第1條、第8條寫「（擴充llm-self）」，goal、compact 條文沒引，照第 207 段列）；擴充aos-mcp（第5條「經 aos mcp（擴充aos-mcp）叫」，理由見 [ext-aos-mcp.md](ext-aos-mcp.md)「拿不準的」第 1 項）。
+- 列了誰、因為哪一條：基礎通用規範（UA 版頭依呼叫格式）；agent・執行中的本體（開頭「eca承繼agent規範」、第6條）；llm介面（第5條「照llm介面第3～5條被叫」）；擴充 goal、compact、tools-call、llm-self（出處 第 207 段；條文裡第5條引擴充tools-call第1條、第8條寫「（擴充llm-self）」，goal、compact 條文沒引，照第 207 段列）；擴充aos-mcp（第5條「經 aos mcp（擴充aos-mcp）叫」，理由見 [ext-aos-mcp.md](ext-aos-mcp.md)「拿不準的」第 1 項）。
 - 沒列的引用：擴充eca-a2a（第6條「見擴充eca-a2a」是指路、說明，不算需要；第 256 段照推薦先不列成每隻 eca 都要會的）。

@@ -33,7 +33,7 @@
   "description": "使用者 11-09 起親手重寫 aos 核心的 C++23 實作（一個零件一夾在 core/）；核心程式由使用者自己寫，agent 只動開發環境，怎麼建、跑、測、除錯看它的 README"
  },
  "proto8": {
-  "description": "現役本體（第八版原型）：C／C++ 基礎層 cpp、Python 原始碼 py（人打的指令、共用模組、腦叫的工具）、選配的網頁外掛 frontend、agent 與 kernel 範本 templates、出廠內容 knowledge、條文 docs、討論紀錄 thinking，加 install.py、env.sh；要找程式、條文或某次討論從這裡往下走"
+  "description": "現役本體（第八版原型）：C／C++ 基礎層 cpp、Python 原始碼 py（人打的指令、共用模組、腦叫的工具）、選配的網頁外掛 frontend、agent 與 kernel 範本 templates、出廠內容 knowledge、條文 docs，加 install.py、env.sh；要找程式或條文從這裡往下走"
  },
  "proto9": {
   "description": "proto9"
