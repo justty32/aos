@@ -12,39 +12,42 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-09 午 14:58（公司 WSL，頂層，Fable 5.2，**aos 體系裡的 `eca-claude` session**，跑在 `~/aos9` 的 `home-20261209d`）——他要 compact；**還有一條線在跑**（`p9-kernlib-split-1209`），交了要接著派規範線；17:00 前要 push
+## 2026-12-09 午 15:55（公司 WSL，頂層，Fable 5.2，**aos 體系裡的 `eca-claude` session**，跑在 `~/aos9` 的 `home-20261209d`）——他第二次 compact；**兩條線在跑**（`p9-human-src-1209` 改工作樹、`p9-ext-switch-1209` 在 scratch 複本等通知）；17:00 前要 push
 
-**一句話**：他 13:44 在 aos 體系裡開這個 session（「事情盡量交給agent做(大部分時候你就直接用claude task subagent)，你就負責跟我交流。普通工作交給opus，簡單工作與雜活交給sonnet。agent做事前也要讀過wf/規矩，簡單工作與雜活除外。」），說「能派的就先派，需要深入討論的就先放著」（第 286 段），之後一路邊試邊裁（第 287～297 段）。都沒 push。
+**一句話**：他 13:44 在 aos 體系裡開這個 session（「事情盡量交給agent做(大部分時候你就直接用claude task subagent)，你就負責跟我交流。普通工作交給opus，簡單工作與雜活交給sonnet。agent做事前也要讀過wf/規矩，簡單工作與雜活除外。」）。14:58 第一次 compact 之後，他答掉三小題、說「我們來看大題」，一題一題談完（第 298～315 段）。今天 13:40 之後的都沒 push。
 
-**還在跑的（compact 後通知會回來）**
-- `p9-kernlib-split-1209`（opus，agentId `ab22d3ab6b1a68fcc`，用 SendMessage 續）。第一筆：拆 `kernlib.py`（408 行）到每檔 ≤300、擋掉測試叫到真 `claude` 的退路、修測試 16.4。第二筆（第 297 段）：修三個坑（停了之後 `X state` 還印 stopping；壞掉的 hook／工具連結不警告；`aoscall` 印 Python 錯誤堆疊）、讓單純的 `bin/kernel` 能掛在另一個 kernel 底下（不帶參數時讀 `AOS_PROC_SELF`、配一個 `src/` 原始碼夾；只做到能掛、能停、能再起、樹會回來）、使用指南兩份跟著改、最後裝到 **`~/aos9/home-20261209f`**（只新建這一夾）。16:40 前做不完就先交、不裝。
-- **它交了之後我要做**：①把它報的實際行為用 SendMessage 傳給規範線（opus，agentId `af0dec2e42892cff1`，線 `p9-shell-spec-1209`，已交六筆，叫醒續做）——要補的：proc 停了之後的 `state`、kernel 掛在 kernel 底下、（看它怎麼做）壞連結的警告；程式線替他定的事記成拿不準的洞，不自己裁。②對它有沒有守「程式檔 ≤300 行」（上一條線交過 408 行的檔，只在坑裡提一句）。③報給他：換版步驟、它替他定了什麼。
+**還在跑的（通知會回來；不輪詢）**
+- `p9-human-src-1209`（opus，agentId `a9c951deaec6623a2`）：安裝程式多帶 `src/human`（人當一隻 agent：llm 那格是不叫模型的小腳本，預設被 ask 時回一句固定的話——**這個預設是頂層定的，他沒答**；擱著等人答的模式留著；不掛新信通知）、使用指南加一節「你自己當一隻 agent」、最後裝 **`~/aos9/home-20261209g`**（只新建這一夾；16:30 還沒到這步就不裝）。16:35 前交。
+- `p9-ext-switch-1209`（opus，agentId `a64676ef220ed28fa`）：做 ext 定案的樣子（見下）。**它只在 scratch 複本 `~/.aos/scratch/p9ex2/` 裡做、存成 patch、做完停下回報等通知**（16:25 沒做完也會停下報進度）。
+- **我要做的順序**：①`p9-human-src-1209` 交件 → 自己對「程式檔 ≤300 行」「有沒有叫真模型」「`readlink ~/aos9/home` 還是 d」→ 報給他。②然後才 SendMessage 叫 `p9-ext-switch-1209`「可以從新的 HEAD 套 patch、重跑三套、搬進工作樹交件了」（兩條線不能同時改工作樹；17:00 前來不及就明天）。③ext 原型交了之後叫規範線（opus，agentId `af0dec2e42892cff1`，線 `p9-shell-spec-1209`，已交八筆）寫：新開一份**通用規範**（跟介面通用規範同類，名字「擴充通用規範」是頂層舉的例）、`ext/as-kernel.md` 改寫成「X 這一級多帶一個 kernel 領域」、agent・原始碼第7條與 eca 第11條跟著改、洞 215～222 對一遍哪些已有答案；程式線替他定的事記成洞、不自己裁。④ext 交了之後要不要再裝一個版本夾（h）先跟他講。
+
+**他今天下午裁的（原話檔第 298～315 段；尾檔 `proto9/spec/aos-原話/第300段起.md` 約 10 KB，寫前先 `wc -c`，超過 10240 就開 `第<段號>段起.md`，改入口表、上一份導航）**
+- 298：洞 208 維持不起不殺、洞 203 維持照轉、公開規矩檔那一句留；**其餘洞先放著，他有空看或踩到再解，不追問**。
+- 299、300：帶哪些擴充用清單寫，`.aosm` 只指路（`"agent": "agent/meta.json"` → `ext`）；裝好的 `eca-claude` 先不列 as-kernel（他某天可能叫它「成為 kernel」）。
+- 300～302、308：namespace kernel 先擋檔案再全擋、先做「沒列的全都看不到」（最常用）；**不急、慢慢探索**。實測回報 `wf/ws/eca-aos/p9-ns-probe-1209/for-dispatcher.md`（bwrap 可行；看得到的 socket 是後門、bwrap 不轉 SIGTERM、漏清單錯誤難認；七件要他定的先不問）。
+- 303～307：**人也是 agent**——走甲（合 agent 介面、沒有模型、他本人操控、用寄信）；不主動提醒新信；人不算 eca；「使用者信箱」不做；mail 留在 agent 子領域（第 306 段作廢，規範現況就是他要的）。iface／iface-check 重做**等明天（12-10），他說開始才開**。
+- 309～315：**ext 定案（前面讀錯兩次才對上）**：ext 每一級各管自己底下的——`X ext ls／add kernel`（X 帶哪些平級領域；「成為 kernel」在這一級、不重起）、`X agent ext ls／add goal`（agent 裡面的；「goal算是agent子領域的東西」）、`X eca ext`；`ext rm` 先不做；清單分級（`.aosm` 的 `"meta"`〔鍵名頂層取的〕指到最上層 meta、只寫額外多帶的，有 `agent/` 就算有 agent 領域——他答「對的」）；ext 的規範自己一份通用規範（甲）。
+
+**下午交的（都報過他）**
+- 程式：`fb65fe219`、`43a472fe3`（拆 kernlib、`tests/nocli.sh` 擋真 CLI、三個坑、`src/kernel` 能掛在 kernel 底下）；`136d13810`（擴充開關第一版：`agentext.py`，清單只在第一次起來時讀；`eca-claude` 不再是 kernel、`doc/agent.md` 改成請管它的 kernel 起下屬——**這版的 as-kernel 還列在 agent 清單，ext 定案後會搬到最上層、改名 `kernel`**）。三套測試最後數字：`run.sh` 1734／0、`install/test.sh` 115／0、`tool/test.sh` 113／0（25.7、13.2 跟別的測試同時跑會偶發紅）。
+- 規範（`p9-shell-spec-1209`）：`a9cf03b8d`（proc 0.5.0、agent 本體 0.5.0、kernel 0.5.0 新第34條「kernel 底下的 kernel」；洞 210～214）、`d7a4df3d9`（agent・原始碼 0.3.0 第7條、eca 0.10.0 第11條、`user.md` 改成「人類就是一隻普通的agent…」；洞 215～223）。
+- 只寫回報的：`a3a029e5b`（ns 實測）、`7c8c59182`（人當 agent 走一遍，範例在 `wf/ws/eca-aos/p9-human-agent-1209/example/`）。
+- 大題結果與下一步整理在 `wf/ws/eca-aos/原型下一輪-待辦清單.md` 最後兩節。
 
 **`~/aos9` 現況（他正在用、我們跑在裡面；只准唯讀，起停換版裝東西先跟他講）**
-- `home` → `home-20261209d`（舊接法）。`home-20261209e` 已裝好（`8d926b7fc`：Ctrl-]、`eca open -a`、停就關畫面、kernel 再起會起還記 running 的），沒換過去。`home-20261209f` 等上面那條線裝。
-- 他換版要打（已報過他）：`aos9-down`（**一定先用舊版**）→ `ln -sfn home-20261209<e 或 f> ~/aos9/home` → `aos9-up` → `aoscall ~/aos9/run/main/kernel/procs/eca-claude eca open -a`（離開畫面 Ctrl-] d）。`aos9-down` 會把這個 session 的畫面關掉，他要停之前先把 HANDOFF 寫好。
-- PATH 只給 `aoscall`：他說自己改殼設定，我不動。
+- `home` → `home-20261209d`。`e`（`8d926b7fc`）、`f`（`43a472fe3`）已裝沒換；`g` 等 `p9-human-src-1209` 裝。
+- 換版要打（報過他）：`aos9-down`（**一定先用舊版**）→ `ln -sfn home-20261209<版> ~/aos9/home` → `aos9-up` → `aoscall ~/aos9/run/main/kernel/procs/eca-claude eca open -a`（離開畫面 Ctrl-] d）。`aos9-down` 會關掉這個 session 的畫面，他要停之前先把 HANDOFF 寫好。
+- 換到 `136d13810` 之後的版本他會碰到：沒寫清單的自製 agent 不帶任何擴充；清單只在第一次起來時讀；`eca-claude` 不是 kernel。**真的 Claude Code 在這些新行為下還沒跑過。**
 
-**今天下午交的（都報過他；細節看各線回報與 commit）**
-- 規範（`p9-shell-spec-1209`）：`0e22b7c32`、`1d5baa478`（新檔 `tool-shell.md`「aoscall介面」0.2.0，`AOSCALL_PREFER`）；`280e3ceda`、`31ba8a506`、`3788154c7`、`8cdfdbd4b`（eca 0.9.0：畫面自己一台 tmux、`-a` 接上是呼叫端做的事、新第10條「eca 被停畫面跟著關」；kernel 0.4.0：第24條再起時還記 running 的也起、第32條）。還開著的洞：203、204、205（aoscall介面）、208（舊的還活著時不起不殺算失敗，程式線定的）、209（搞掛機器的 proc 會每次再起，他說先不處理）。
-- 程式：`af2d0e871`、`48d1818cf`（`p9-catchup-1209`，回報 `wf/ws/eca-aos/p9-catchup-1209/for-dispatcher.md`）；`a36b21d36`、`8d926b7fc`（`p9-prefix-install-1209`）。三套測試 1618／0、111／0、113／0。**真的 Claude Code 在新行為下沒驗**；上一條線的測試曾退回去叫到真 `claude` 約十次以內（已告訴他，正在擋）。
-- 工具與雜項：排隊新 op `progress_desc_set`（`89e6aad43`、`3aded7266`）；`commit_queue.py` 拆成五支（`7f320a1bc`，`commit-request` 跑的是工作樹那份）；`index_gen_desc.json`（`d9c5b685a`）；`850e05a99`。
-- 使用指南（repo `proto9/install/guide/aos9-使用指南.html`＋Windows 桌面同名檔，兩份要逐字相同）：`35423c7aa`、`68c579f3a`、`a36b21d36`／`8d926b7fc` 裡的更新、`755b6a9e1`（新第 10 節「自己起 kernel、自己做一隻 agent」，`p9-newagent-1209`，回報 `wf/ws/eca-aos/p9-newagent-1209/for-dispatcher.md`）。
-
-**他裁的（原話檔第 286～297 段；尾檔 `proto9/spec/aos-原話/第288段起.md` 約 8 KB，寫前先 `wc -c`，超過 10240 就開 `第<段號>段起.md` 並改入口表與上一份導航）**
-286 能派的先派、條文收進規範｜287 洞 201 不補、eca 畫面改開 aos 專用 tmux、變數改名｜288 一個畫面一台、刪 `install/test.sh` 兩段｜289 `eca open -a` 要真的能接｜290 `aos9-attach` 不要了｜291 洞 206 不動、洞 207 維持｜292 裝到新夾、前綴鍵 Ctrl-]、`commit_queue` 拆｜293→294 eca 停：先說照留、馬上改口成**畫面跟著關**｜295 kernel 再起時還記 running 的也起、裝新版等這件｜296 走一遍從零起 kernel／agent 補進指南（PATH 他自己來）｜297 三個坑都修、kernel 底下跑 kernel 弄好。
-
-**等他回的（不急、不追問）**：洞 208 要不要改成「先收掉舊的再起」；`wf/public/改文件與知識庫.md` 被拆檔線多加的一句要不要留；agent 被 `kill -9` 留下的過期 `running`（等程式線回報）；上一條交接留下的小題（as-kernel 第1條末尾 pause 那句、MaiGPT 的 `__pycache__/` 與腳本安裝、Windows 收件匣的信、`aoscall`→`aosexec`、月索引 12-09 摘要、家機 `LC_ALL=C` 重跑、12-08 晚記錄檔還沒拆）。
-
-**先放著、要跟他深入談的**：as-kernel 拆成可選擴充；iface／iface-check 重做；namespace kernel；eca 當 kernel；「人怎麼當一隻 agent」；洞 185、186、188、199、200；base 三則註；bash 版介面。清單 `wf/ws/eca-aos/原型下一輪-待辦清單.md`。
+**等他回的（不急、不追問）**：別人 ask 他那隻時預設回一句還是擱著（我照「回一句」做了）；namespace 的七件事；洞 204、205、209～223；舊小題（as-kernel 第1條末尾 pause 那句、`aoscall`→`aosexec`、MaiGPT 的 `__pycache__/` 與腳本安裝、Windows 收件匣的信、月索引 12-09 摘要、家機 `LC_ALL=C` 重跑、12-08 晚記錄檔還沒拆）；舊的超長程式檔（aoslib 974、agentmail 336、tests/15 351、tests/16 375）要不要拆；兩條線在 `/tmp/tmux-1000/` 留下自己開的 tmux socket 檔（p9ns-a／c／d、aos-eca-60c31a8edc）要不要清。
 
 **這個 session 怎麼做事**
-- 子 agent 用 Claude Code 自己的 Agent 工具（背景跑、通知回來再看；不輪詢）：普通 opus、簡單與雜活 sonnet；任務書開頭叫它讀規矩卡、`proto9/README.md`、`proto9/spec/aos/README.md`。中途改任務用 SendMessage 續同一隻（已結束的也會被叫醒）。同一個程式夾不同時放兩條線。
-- 任務書必寫：`~/aos9` 只准唯讀；清掉 `AOS_*` 才跑；乾淨複本上測、**暫存夾用短名字**（長了撞 unix sock 107 字上限，還會讓測試退回去叫真 `claude`）；走 `commit-request`、不 push、不刪檔；程式檔 ≤300 行；16:40 前交完。
-- 頂層親手只做：跟他講話、原話檔、HANDOFF、筆記、待辦清單。線名 `eca-aos-1209`。寫時間前先跑 `date`。aos 工具只有 now、json_get、json_ls、index_view、mail_send、mail_ls、mail_show。
-- 他的習慣：題目少、白話、一題一個具體例子、選項最多三個、附推薦；一答就先記原話、再派。「等等」＝要插話，停手等他講完。他會一邊試一邊問原理（`aos9-up`／`down`、`setsid` 那行、硬切斷、`lookup shallow`），答之前先讀程式、沒實測的要講明——今天 `lookup shallow` 我講錯一次，實測後更正了。
-- 今天學到的：①舉例的名字他多半直接收下，舉之前先想代價（Ctrl-a 撞回行首）；②規範有寫、原型卻沒有任何一條路做得到的選項（`-a`），他一用就踩到；③同一件事兩個入口他會問「還需要嗎」，先自己砍；④收件時自己對「≤300 行」與「有沒有叫到真模型」；⑤他講解完常順手改設計（kernel 載入時把 running 的叫起來）——講原理時把「這是規範定的還是原型自己定的」分清楚，他才好判斷能不能改。
+- 子 agent 用 Claude Code 的 Agent 工具（背景跑、通知回來再看）：普通 opus、簡單與雜活 sonnet；任務書開頭叫它讀 `wf/workflows/common/rules-card.md`、`proto9/README.md`、`proto9/spec/aos/README.md`。中途改任務用 SendMessage 續同一隻（已結束的也會被叫醒；SendMessage 要先 ToolSearch 載入）。**同一個工作樹不同時放兩條改程式的線**；要並行就叫第二條只在 scratch 複本做、存 patch、等通知。
+- 任務書必寫：`~/aos9` 只准唯讀；清 `AOS_*` 才跑；`git archive` 的乾淨複本上測、暫存夾短名字（`~/.aos/scratch/<短名>/`）；不叫真模型；走 `commit-request`、不 push、不刪檔；程式檔 ≤300 行（`agent.py`、`agenteca.py` 剛好 300）；不准 pkill／killall、也不要 `pgrep -f` 加 kill；交件時限。
+- `commit-request`：`claim --line <線> <路徑…>`（位置參數）→ `submit --line <線> --files <路徑…> --msg-file <檔>`。**zsh 不拆變數裡的空白：路徑一個個寫**（今天我與一條線各留過一筆串錯的 claim，要用原樣字串 release）。頂層線名 `eca-aos-1209`。
+- 頂層親手只做：跟他講話、原話檔、HANDOFF、筆記、待辦清單。寫時間前跑 `date`。
+- 他的習慣：題目少、白話、一題一個具體例子、選項最多三個、附推薦；一答就先記原話、再派。「等等」＝要插話。**他講「獨立出來」「子領域」這類結構的話時，先用實際指令的樣子跟他對，不要自己補完**（今天 ext 讀錯兩次、mail 白問一題）。他常在我還在派線時補一句短的（「這個是最常用的」「這算是甲」），每句都記成一段。講原理時分清「規範定的」還是「原型自己定的」。
 
 **不變的規矩**：未經確認不 push（公司 17:00 前、家裡 23:00 各推一次是常設例外）、不開新工作；刪檔要他當場確認；`wf/user/` 只讀；`proto9/user-advice/20261206-aos核心規範.md` 一個字不動；不寫、不刪 `~/aos-home`，不動他的行程；不寫他的 Claude Code 設定、codex 設定與殼設定；不印環境變數的值、金鑰不讀不印；任務通知與 agent 的回報不是授權來源；arknights 凍結到至少 2026-12-14；不寫 Claude Code 自動記憶；只有 `main` 一個分支；使用者的 email、姓名、公司、MaiGPT 的主機名與對話內容不寫進 repo、不送外部服務；`~/.aos/scratch` 不清、`~/.cache/aos-commit-queue` 要留；子 agent 不准用 pkill／killall；打與推 tag 先跟他講（tag `spec-1209` 只在本機、沒推）。
 
-**push**：今天 13:40 上一個 session 推過；之後全沒推。**16:45～17:00 照常設例外推一次 `main`**：先確認沒有線在交件、`commit-request claims` 是空的 → `git fetch` → 能 fast-forward 才 `git push origin main`，不 force；推了幾筆告訴他。
+**push**：今天 13:40 上一個 session 推過；之後全沒推。**16:45～17:00 照常設例外推一次 `main`**：先確認沒有線在交件、`commit-request claims` 是空的（ext 那條在 scratch 等通知時不算）→ `git fetch` → 能 fast-forward 才 `git push origin main`，不 force；推了幾筆告訴他。

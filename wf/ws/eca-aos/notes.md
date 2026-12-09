@@ -140,3 +140,4 @@
 - 12-09 15:46：第 309 段：擴充要能不重起就帶上、ext 做成子領域。叫醒 `p9-ext-switch-1209` 續做（`X agent ext ls／add`，rm 不做）；因為 `p9-human-src-1209` 正在改同一個工作樹，叫它**只在 scratch 複本 `~/.aos/scratch/p9ex2/` 裡做、存成 patch、停下等通知**——human-src 交件後我要 SendMessage 叫它套 patch 交件。規範（agent 的子領域 ext）等原型交了再叫規範線寫。
 - 12-09 15:48：第 310、311 段：ext 不是 agent 的子領域（我讀錯一次），是**自己一個領域**，切法 `X ext ls／add`，agent 與 eca 的擴充都經它；清單位置不搬；`ext rm` 先不做。已更正給 `p9-ext-switch-1209`（還在 scratch 複本裡做）。規範要新開一份 ext 領域，等原型交了再叫規範線。
 - 12-09 15:51：第 312～314 段定案（前面讀錯兩次）：**ext 每一級各管自己底下的**——`X ext ls／add kernel`（X 帶哪些平級領域；成為 kernel 是這一級的事）、`X agent ext ls／add goal`（agent 裡面的）、`X eca ext`；規範自己一份；清單分級（最上層 meta＋各領域 meta）。`ext rm` 不做。已傳給 `p9-ext-switch-1209`。教訓：他說「獨立出來」「子領域」時先用指令樣子跟他對，不要自己補完。
+- 12-09 15:55：他第二次要 compact。HANDOFF 換成 15:55 版（兩條線在跑與交了之後的順序、第 298～315 段摘要、ext 定案、push 提醒）。compact 後先讀 HANDOFF，等 `p9-human-src-1209` 的通知，再叫 `p9-ext-switch-1209` 套 patch。
