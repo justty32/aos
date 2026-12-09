@@ -131,3 +131,4 @@
 - 12-09 15:18：規範線第七筆 `a9cf03b8d`（proc 0.5.0、agent 本體 0.5.0、kernel 0.5.0 新第34條「kernel 底下的 kernel」；洞 203、208 改記已裁；新洞 210～214；aoscall 回 126 沒寫進規範）。大題第一題他裁（第 299 段）：擴充清單寫在 `.aosm` 指到的 meta 裡（`"agent": "agent/meta.json"` → `ext`）。派 `p9-ext-switch-1209`（opus）做原型開關，不裝進 `~/aos9`；規範等它交了再叫規範線寫。**原話尾檔 `第288段起.md` 已 10.7 KB，下一段開 `第300段起.md`**（改入口表與上一份導航）。
 - 12-09 15:24：第 300 段（新開 `第300段起.md`）：`eca-claude` 先不列 as-kernel（他可能某天叫它「成為 kernel」，已叫 `p9-ext-switch-1209` 留路、回報怎麼帶上）；namespace kernel 先擋檔案、之後全擋。派 `p9-ns-probe-1209`（opus，只實測寫回報、不改程式）：這台 `bwrap`、`unshare -Ur` 都有。
 - 12-09 15:31：第 301～304 段：namespace kernel 先做「沒列的全都看不到」（最常用；唯讀、遮掉清單以後也可能要），已補給 `p9-ns-probe-1209`；人當 agent 走甲（合 agent 介面、沒有模型、他本人操控、用寄信；他說也算一種 eca），派 `p9-human-agent-1209`（opus，scratch 裡用現成零件拼一隻走一遍、只交回報與範例夾）。現在三條線在跑：ext-switch（改 agent-1207）、ns-probe、human-agent（後兩條不改程式）。大題還剩 iface／iface-check 重做。
+- 12-09 15:32：第 305 段：人那一隻也可以只合 mail 介面、叫「使用者信箱」（可能更常用），已叫 `p9-human-agent-1209` 兩種都拼；iface／iface-check 重做等明天（12-10）。
