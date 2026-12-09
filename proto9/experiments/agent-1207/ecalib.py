@@ -94,6 +94,29 @@ def attach_cmd(root):
     return f'tmux -L {n} attach -t {n}'
 
 
+# set on the screen's own server when it opens (user 12-09 paragraph 288): prefix Ctrl-a (Ctrl-a Ctrl-a sends one to the
+# CLI), no Ctrl-b, and the detach keys on the status line; attach() below sets them again
+SCREEN_KEYS = ('set-option', '-g', 'prefix', 'C-a', ';', 'set-option', '-g', 'prefix2', 'None', ';', 'unbind-key', 'C-b',
+               ';', 'bind-key', 'C-a', 'send-prefix', ';', 'set-option', '-g', 'status-right', ' detach: Ctrl-a d ')
+
+
+def attach(name):
+    """Put the person's terminal on the screen NAME (session NAME on the server tmux -L NAME) and never return: the one
+    piece "aoscall X eca open -a" uses (user 12-09 paragraphs 288-290). The prefix is set
+    again (a screen opened before it was set at open); inside tmux ($TMUX set) it attaches nested, TMUX cleared for this
+    one command. The exit code is tmux attach's (0 after a detach); 127 when tmux cannot be run."""
+    subprocess.run(['tmux', '-L', name] + list(SCREEN_KEYS), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                   stderr=subprocess.DEVNULL)
+    env = dict(os.environ)
+    nested = env.pop('TMUX', '') != ''
+    print(f'attaching to {name}{", nested in your tmux" if nested else ""}; detach: Ctrl-a d', flush=True)
+    try:
+        os.execvpe('tmux', ['tmux', '-L', name, 'attach', '-t', '=' + name], env)
+    except OSError as e:
+        print(f'error: cannot run tmux: {e}', flush=True)
+        os._exit(127)
+
+
 def screen_open(root):
     """eca 0.4.0 rule 6: the screen of rule 1 is still there (tmux has that session), whether anyone is attached or not."""
     if not root or not found('tmux'):

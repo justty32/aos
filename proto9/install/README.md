@@ -55,6 +55,7 @@ $AOS_HOME/
 安裝程式附的兩支小腳本（不進規範），`--help` 有全文：
 
 - `aos9-up`：起 kernel `main`（根在 `$AOS9_RUN/main`；`AOS9_RUN` 沒設＝`$AOS_HOME` 旁邊的 `run`，例如 `~/aos9/home` → `~/aos9/run`）。kernel 第一次起（還沒跑過任何東西）時順便 `kernel exec --cwd $AOS9_CWD $AOS_HOME/src/eca-claude`（`AOS9_CWD` 沒設＝`$HOME`）。`$AOS9_RUN/<名>.env` 每有一份就多起一個 kernel `<名>`，檔裡的 `NAME=value` 原樣放進那個 kernel 的 env（例如 `CLAUDE_CONFIG_DIR=…/.claude-alt`，第二個帳號）；值不印。kernel 的 env：拿掉 `AOS_HOME` 以外的 `AOS_*`、`$AOS_HOME/bin` 放 PATH 最前面。**直接關機（或 `kill -9`）之後**：kernel 名單上還記著 running 的，起好 kernel 後一隻隻 `kernel start` 回來，每隻底下的下屬也一樣往下；人自己 kill 的（記 stopped）不動。已經起著的 kernel 不碰，所以重複叫不會出事。
+- **接畫面**：`aoscall <根基> eca open -a`（在 `aoscall` 介面裡直接打 `eca open -a`）——沒開就開、開著就不重開，然後把這個終端機接上去（12-09 使用者第 289、290 段）。人在 tmux 外直接接；已經在 tmux 裡就自動畫中畫，不用自己加 `TMUX=`。接上前印一行 `attaching to <名>; detach: Ctrl-a d`。畫面那台伺服器的前綴鍵是 **Ctrl-a**（開畫面時就設好，手貼 `tmux -L <名> attach -t <名>` 也一樣；狀態列右邊寫著 `detach: Ctrl-a d`；要送一個 Ctrl-a 給裡面的 CLI 按兩次），你平常那台的 Ctrl-b 不撞。不是在終端機上叫（腳本、管線、別的 agent）：回 2、一行英文說明，畫面不開。
 - `aos9-down`：每個 kernel `ctl stop`（kernel 把手上的都改記 sleeping，下次 `aos9-up` 會叫醒），等它真的停；再把每隻 agent 的 eca 畫面關掉、等裡面的 CLI 結束（每個畫面開在它自己的一台 tmux 伺服器上，名字跟畫面一樣：`tmux -L aos-eca-…`；`aos9-down` 把那一台整個收掉，你平常的 tmux 不碰，12-09 使用者第 287 段）；最後看還有沒有命令列帶著那個 kernel 根的行程，有就列出、退 1（不替你殺）。已經停了的不碰。
 
 在終端機直接打 `aoscall`（不帶參數）會進一個還是 zsh 的介面，目標是所在的資料夾、跟著 `cd` 走，裡面直接打 `agent say "hello"`、按 Tab 看能接什麼；說明在 [工具包 README「給人用的：aoscall 介面」](../tool/README.md)。
@@ -68,7 +69,7 @@ aoscall $K kernel exec $AOS_HOME/src/alice             # 印 alice
 aoscall $K/kernel/procs/alice agent ask 'use add {"a": 2, "b": 3}'   # tool results: 5（假模型）
 aoscall $K kernel exec $AOS_HOME/src/llm               # 起 llm kernel（印它的名字）；llm models 會列出 fake
 aoscall $K kernel exec $AOS_HOME/src/eca              # 一隻 eca（要裝好、登入好的 Claude Code；換 CLI：agent llm set $AOS_HOME/bin/eca-llm codex --model …）
-aoscall $K/kernel/procs/eca eca open                   # 開畫面，最後一行是名字，前一行是接法：tmux -L <名字> attach -t <名字>
+aoscall $K/kernel/procs/eca eca open                   # 開畫面，最後一行是名字，前一行是接法：tmux -L <名字> attach -t <名字>（開完直接接上：eca open -a）
 aoscall $K kernel kill alice; kill %1                  # 停
 ```
 
@@ -78,7 +79,7 @@ aoscall $K kernel kill alice; kill %1                  # 停
 
 ## 驗收
 
-`proto9/install/test.sh > out.txt 2>&1`：裝到 `~/.aos/scratch/install/test-<時間>-XXXX/home`（不刪；另裝一份帶 `--notes` 的 `home2`，看筆記路徑寫進去、`src/eca-claude-sub` 沒有；`--user-zone` 回 2）→ 照 home.md 對各夾、`bin/` 只有指令、連結不出樹、沒有金鑰、樹裡沒有 repo 的路徑 → `AOS_HOME` 指過去、只用裝出來的那一份起 kernel、alice、llm kernel，假模型問兩題；整棵複製到別處後那份的 llm kernel 照樣叫得到 fake（洞 161）；`$AOS_HOME/iface/tool`、`iface/tools` 量一支合的與一支不合的工具（洞 162）；`bin/aos-mcp` 當 MCP 伺服器列 alice 的工具、叫 add；`src/eca` 起得來、`eca peek status`（不起 CLI、不叫模型）→ 停掉 → 比對整棵樹跑前跑後（路徑、型別、權限、大小、修改時間、連結）一樣（第12條）→ 確認沒留行程；第 6 節（第 6 步）：`tool/base` 七支各過 `iface/tooldef`、`src/eca-claude` 的連結與 notes_path、system＋`doc/agent.md` ≤ 3 KB，`aos9-up` 起 kernel 與 eca、`tools ls` 七支、叫 now／json_get／mail_ls、`aos-mcp` 列七支、重複 `aos9-up`、`alt.env` 起第二個 kernel（env 傳得到工具）、eca 底下用 `src/eca-claude-sub` 派一隻（它的 `src` 沒有 notes_path）、`kill -9` 整群＋停機時寄一封信 → `aos9-up` 三隻都回來、信收到了、log 沒 Traceback → `aos9-down` 沒留行程、名單都記 sleeping → 再 up 叫醒、再 down。最後一行 `TOTAL: N PASS, M FAIL`。不連網、不花額度；等待一律輪詢。
+`proto9/install/test.sh > out.txt 2>&1`：裝到 `~/.aos/scratch/install/test-<時間>-XXXX/home`（不刪；另裝一份帶 `--notes` 的 `home2`，看筆記路徑寫進去、`src/eca-claude-sub` 沒有）→ 照 home.md 對各夾、`bin/` 只有指令、連結不出樹、沒有金鑰、樹裡沒有 repo 的路徑 → `AOS_HOME` 指過去、只用裝出來的那一份起 kernel、alice、llm kernel，假模型問兩題；整棵複製到別處後那份的 llm kernel 照樣叫得到 fake（洞 161）；`$AOS_HOME/iface/tool`、`iface/tools` 量一支合的與一支不合的工具（洞 162）；`bin/aos-mcp` 當 MCP 伺服器列 alice 的工具、叫 add；`src/eca` 起得來、`eca peek status`（不起 CLI、不叫模型）→ 停掉 → 比對整棵樹跑前跑後（路徑、型別、權限、大小、修改時間、連結）一樣（第12條）→ 確認沒留行程；第 6 節（第 6 步）：`tool/base` 七支各過 `iface/tooldef`、`src/eca-claude` 的連結與 notes_path、system＋`doc/agent.md` ≤ 3 KB，`aos9-up` 起 kernel 與 eca、`tools ls` 七支、叫 now／json_get／mail_ls、`aos-mcp` 列七支、重複 `aos9-up`、`alt.env` 起第二個 kernel（env 傳得到工具）、eca 底下用 `src/eca-claude-sub` 派一隻（它的 `src` 沒有 notes_path）、`kill -9` 整群＋停機時寄一封信 → `aos9-up` 三隻都回來、信收到了、log 沒 Traceback → `aos9-down` 沒留行程、名單都記 sleeping → 再 up 叫醒、再 down。最後一行 `TOTAL: N PASS, M FAIL`。不連網、不花額度；等待一律輪詢。
 
 ## 第 7 步照著裝（使用者在 `~/aos9` 裝真的；第 6 步沒有做這些）
 
@@ -108,7 +109,7 @@ export PATH="$AOS_HOME/bin:$PATH"
 AOS9_CWD=~/repo/aos aos9-up          # 印 kernel main is up、started the eca、kernel ls -l 一行 running
 X=~/aos9/run/main/kernel/procs/eca-claude
 aoscall $X agent tools ls            # 七支
-aoscall $X eca open                  # 最後一行是畫面名字，前一行 attach: tmux -L <名字> attach -t <名字>（整行貼上就接上；aos9-up 第一次起 eca 時也印這行）；第一次會問信不信任這個夾，答了 /mcp 才看得到 aos
+aoscall $X eca open                  # 最後一行是畫面名字，前一行 attach: tmux -L <名字> attach -t <名字>（整行貼上就接上；更簡單：aoscall $X eca open -a，開完直接接上）；第一次會問信不信任這個夾，答了 /mcp 才看得到 aos
 aoscall $X agent ask '一句話'         # 不開畫面也答，跟畫面是同一段對話
 # 畫面開著時也答：話投進畫面裡的 Claude Code（擴充 eca-a2a，第十七輪起預設開著）；不要的話在 agent/llm 的 claude 後面寫 --no-a2a
 # 換模型（預設是 Claude Code 自己的預設）：aoscall $X agent llm set $(aoscall $X agent llm) --model opus

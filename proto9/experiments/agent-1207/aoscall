@@ -38,7 +38,36 @@ def add_from(root, argv):
     return argv[:k] + ['--from', me] + argv[k:]
 
 
+def attach_cut(root, argv):
+    """eca rule 1, -a / --attach (user 12-09 paragraph 289): "X eca open -a" (also X/eca open -a, X/eca/open -a) -> the
+    same argv without the flag, else None. Only this one call; the attaching itself is ours, the caller's (the agent
+    behind the socket has no terminal)."""
+    base = os.path.basename(os.path.normpath(root))
+    up = os.path.basename(os.path.dirname(os.path.normpath(root)))
+    for head in (['eca', 'open'], ['open'] if base == 'eca' else None, [] if base == 'open' and up == 'eca' else None):
+        if head is not None and len(argv) == len(head) + 1 and argv[:len(head)] == head and argv[-1] in ('-a', '--attach'):
+            return head
+    return None
+
+
 argv = add_from(root, argv)
+cut = attach_cut(root, argv)
+if cut is not None and sys.stdin.isatty() and sys.stdout.isatty():
+    # on a terminal: the callee opens the screen (or finds it open) as for "eca open"; its last line is the screen's
+    # name; then we put this terminal on it (ecalib.attach: tmux -L <name> attach -t =<name>, nested inside tmux)
+    rc, text = L.call_capture(root, cut, b'')
+    sys.stdout.write(text)
+    sys.stdout.flush()
+    lines = text.splitlines()
+    name = lines[-1].strip() if lines else ''
+    if rc != 0:
+        sys.exit(rc)
+    import ecalib
+    if not name.startswith('aos-eca-'):
+        print(f'error: aoscall: eca open did not end with a screen name (got {name[:80]!r}); not attaching')
+        sys.exit(1)
+    ecalib.attach(name)          # does not return
+# not on a terminal (a script, a pipe, another agent): -a goes on as it is and the eca says it cannot attach (eca rule 1)
 r = L.resolve(root, argv)
 if not r:
     sys.stdout.write(L.nothing_to_call(root))

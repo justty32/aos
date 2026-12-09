@@ -89,9 +89,10 @@ class EcaMixin:
             raise L.UsageError(USAGE)
         sub, rest = argv[0], argv[1:]
         if sub == 'open':
-            if rest in (['-a'], ['--attach']):     # eca rule 1: only when it runs itself; this came over a socket
-                return reply(out, 2, f'open -a attaches only when you run it yourself; open it, then run '
-                                     f'"{E.attach_cmd(self.root())}"')
+            if rest in (['-a'], ['--attach']):     # eca rule 1: aoscall on a terminal takes -a off and attaches itself; this came from a caller that cannot
+                return reply(out, 2, f'open -a attaches only from a terminal: "aoscall <root> eca open -a" run on '
+                                     f'one does it (the caller attaches, not the agent); nothing opened. Open it '
+                                     f'with "eca open", then run "{E.attach_cmd(self.root())}"')
             if rest:
                 raise L.UsageError(USAGE)
             return self.eca_open(cli, out)
@@ -142,6 +143,11 @@ class EcaMixin:
                        '-e', f'{E.SELF_ENV}={self.proc}', *envs, cmd)
         if rc != 0:
             return reply(out, 1, f'eca open: tmux new-session exited {rc}: {msg.strip()[:300]}')
+        # the server is this screen's own: its prefix is Ctrl-a, not the Ctrl-b of the user's own tmux, so a nested attach
+        # does not clash (user 12-09 paragraph 288); the status line says how to detach, also when attached by hand
+        rc2, msg2 = tmux(self.root(), *E.SCREEN_KEYS)
+        if rc2 != 0:
+            log(f'eca: warning: could not set the screen\'s keys (tmux exited {rc2}: {msg2.strip()[:200]})')
         log(f'eca: screen open: {name} ({kind}; attach: {E.attach_cmd(self.root())})')
         out.write(attach + f'{name}\n')
         return 0

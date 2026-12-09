@@ -41,8 +41,6 @@ OUT=$("$HERE/install" --notes some/where/notes.md "$H2" 2>&1); rc=$?
   && ok "1.4 install --notes some/where/notes.md -> 0; src/eca-claude/notes_path and the system text name it" || no "1.4 install --notes" "rc=$rc: $OUT"
 [ ! -e "$H2/src/eca-claude-sub/notes_path" ] && ! grep -q '^Your notes' "$H2/src/eca-claude-sub/agent/system.md" \
   && ok "1.4b ... src/eca-claude-sub has no notes_path and no notes line (hole 174)" || no "1.4b eca-claude-sub without notes"
-OUT=$("$HERE/install" --user-zone "$W/home3" 2>&1); rc=$?
-[ $rc = 2 ] && [ ! -e "$W/home3" ] && ok "1.6 install --user-zone -> 2, usage (the user zone is gone, 12-09; round 15)" || no "1.6 install --user-zone -> 2" "rc=$rc: $OUT"
 
 echo; echo "# 2. the layout (home.md)"
 for d in bin lib src tool iface doc; do c "2.1 \$AOS_HOME/$d/ is a folder (rules 2-7)" test -d "$H/$d" -a ! -L "$H/$d"; done
@@ -50,7 +48,6 @@ c "2.2 nothing else at the top" bash -c '[ "$(ls -A "$0" | tr "\n" " ")" = "bin 
 for x in kernel aoscall layout-check llm-kernel aos-mcp eca-llm schema-check iface-check iface-ls iface-test aos9-up aos9-down; do
   c "2.3 bin/$x: a link into lib/, executable (rules 2, 8, 9)" bash -c '[ -L "$0" ] && [ -x "$0" ] && case "$(realpath "$0")" in "$1"/lib/*) true;; *) false;; esac' "$H/bin/$x" "$H"
 done
-c "2.3b no user zone: no bin/user-brain, bin/aos-user (12-09: the user is an ordinary agent)" bash -c '[ ! -e "$0/bin/user-brain" ] && [ ! -e "$0/bin/aos-user" ]' "$H"
 c "2.4 bin/ holds only executables (rule 8)" bash -c 'for f in "$0"/bin/*; do [ -f "$f" ] && [ -x "$f" ] || exit 1; done' "$H"
 c "2.5 no .py module in bin/ (libraries go to lib/, rule 8)" bash -c '! ls "$0"/bin | grep -q "\.py$"' "$H"
 c "2.6 src/alice: a source folder kernel exec can start (.exec runs) (rules 4, 9)" test -x "$H/src/alice/.exec"
@@ -196,8 +193,8 @@ X=$R9/main/kernel/procs/eca-claude; SX=aos-eca-$(printf '%s' "$X" | sha1sum | cu
 OUT=$(aos9-up 2>&1); rc=$?
 [ $rc = 0 ] && printf '%s\n' "$OUT" | grep -q "^aos9-up: started the eca: $X " && printf '%s\n' "$OUT" | grep -q "^eca-claude	running	$H/src/eca-claude$" \
   && ok "6.1 aos9-up -> 0: kernel main at \$AOS9_RUN/main, the eca from src/eca-claude running" || no "6.1 aos9-up" "rc=$rc: $OUT"
-printf '%s\n' "$OUT" | grep -qxF "aos9-up: its screen: aoscall $X eca open; then: tmux -L $SX attach -t $SX" \
-  && ok "6.1b ... prints how to open and attach to its screen (its own tmux server, tmux -L <name>)" || no "6.1b attach line" "$OUT"
+printf '%s\n' "$OUT" | grep -qxF "aos9-up: its screen: aoscall $X eca open -a" \
+  && ok "6.1b ... prints the one line that opens its screen and puts you on it (eca open -a)" || no "6.1b attach line" "$OUT"
 OUT=$(aoscall "$X" cwd 2>&1)
 [ "$OUT" = "$W" ] && ok "6.2 the eca's cwd is AOS9_CWD" || no "6.2 the eca's cwd" "$OUT"
 OUT=$(aoscall "$X" agent tools ls 2>&1); rc=$?

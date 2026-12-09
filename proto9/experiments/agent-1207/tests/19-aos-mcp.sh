@@ -130,7 +130,7 @@ c "19.10 ... (cli: claude --model haiku; session: none yet; screen: closed)" bas
 xt "19.10 ... the / may be left out or written: peek /usage -> 0 (what agent tokens says)" 0 '' "$C" "$E19" eca peek /usage
 xt "19.10 ... another command (compact) -> non-0: use X agent say /compact, and what can be peeked" E2 'cannot peek /compact: .*agent say /compact.*Can peek: status, usage$' "$C" "$E19" eca peek compact
 xt "19.11 eca rule 2: close with no screen open -> 0 (nothing to close; ours)" 0 '^no screen open$' "$C" "$E19" eca close
-xt "19.11 eca rule 1: open -a over the socket -> 2 (only when run yourself), says how to attach" E2 'attaches only when you run it yourself.*tmux -L aos-eca-[0-9a-f]+ attach -t aos-eca-' "$C" "$E19" eca open -a
+xt "19.11 eca rule 1: open -a over the socket -> 2 (not a terminal: the caller cannot attach; user 12-09 paragraph 289), says how to attach" E2 'attaches only from a terminal.*tmux -L aos-eca-[0-9a-f]+ attach -t aos-eca-' "$C" "$E19" eca open -a
 xt "19.11 eca rule 3: watch with no round running -> 0 at once, says so (ours)" 0 '^no round running \(agent status: idle\)$' "$C" "$E19" eca watch
 xt "19.11 ... eca with nothing after it -> 2, usage" E2 'usage: eca open' "$C" "$E19" eca
 xt "19.11 an agent whose llm is not eca-llm has no eca domain -> 2" E2 'is no eca' "$C" "$M19" eca peek status

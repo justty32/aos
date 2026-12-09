@@ -109,6 +109,7 @@ c "21.1 ... (cli: claude)" bash -c 'printf "%s\n" "$0" | grep -qx "cli: claude"'
 xt "21.1 eca open -> 0, the screen's name" 0 "^$SN21\$" "$C" "$X21E" eca open
 c "21.1 ... (user 12-09 paragraph 287) the line before the name: attach: tmux -L <name> attach -t <name>" [ "$(printf '%s\n' "$OUT" | tail -2 | head -1)" = "attach: tmux -L $SN21 attach -t $SN21" ]
 c "21.1 ... the screen is on its own tmux server (tmux -L <name>), not on the default one" bash -c 'tmux -L "$0" has-session -t "=$0" && ! tmux has-session -t "=$0" 2>/dev/null' "$SN21"
+c "21.1 ... that server's prefix is C-a (not the user's C-b), the status line says detach: Ctrl-a d (user 12-09 paragraph 288)" bash -c '[ "$(tmux -L "$0" show-options -gv prefix)" = C-a ] && [ "$(tmux -L "$0" show-options -gv prefix2)" = None ] && tmux -L "$0" show-options -gv status-right | grep -q "detach: Ctrl-a d"' "$SN21"
 c "21.1 ... the screen's claude got --settings <X/eca/a2a/settings.json> (nothing of the user's own settings written)" waitfor 'grep -q -- "--settings $X21E/eca/a2a/settings.json" "$E21/screen-argv.log"' 200
 c "21.1 ... the settings: crossSessionInbound accept, SessionStart, UserPromptSubmit and Stop run eca-a2a-hook <X>" python3 -c 'import json,sys
 d=json.load(open(sys.argv[1]))

@@ -70,7 +70,7 @@ attach: tmux -L aos-eca-0123456789 attach -t aos-eca-0123456789
 aos-eca-0123456789
 ```
 
-**最後一行的意思沒變（仍是畫面的名字）**，前一行多了接法。`peek status` 的 screen 行是 `screen: open (tmux -L aos-eca-… attach -t aos-eca-…)`。`open -a` 經 socket 來的回 2，訊息裡的接法也是這一行。`aos9-up` 第一次起 eca 時多印一行 `aos9-up: its screen: aoscall <X> eca open; then: tmux -L <名字> attach -t <名字>`。
+**最後一行的意思沒變（仍是畫面的名字）**，前一行多了接法。`peek status` 的 screen 行是 `screen: open (tmux -L aos-eca-… attach -t aos-eca-…)`。`open -a` 經 socket 來的回 2，訊息裡的接法也是這一行。`aos9-up` 第一次起 eca 時多印一行接法（續做後改成 `aos9-up: its screen: aoscall <X> eca open -a`，見文末）。
 
 **人怎麼接上**：把 `attach:` 後面那段整行貼上：`tmux -L aos-eca-… attach -t aos-eca-…`。（`tmux -L aos-eca-… attach` 也行，那台上只有一個 session。）
 
@@ -105,7 +105,7 @@ aos-eca-0123456789
 
 ## 要使用者點頭或知道的
 
-- **已經在 tmux 裡的人接畫面**：`tmux -L … attach` 在 tmux 裡面會被 tmux 拒絕（"sessions should be nested with care"），要寫成 `TMUX= tmux -L … attach -t …`（變成畫中畫，前綴鍵會撞）。以前畫面在同一台時他可以 `switch-client` 切過去，現在不同台就不行了。要不要讓印出來的接法自動帶 `TMUX=`、或另外包一支指令，請他選。
+- ~~已經在 tmux 裡的人接畫面要自己加 `TMUX=`~~：第 288、289 段已處理（`eca open -a` 自動畫中畫、前綴鍵 Ctrl-a），見文末續做。
 - **換版時**：`~/aos9` 現在跑的 eca 畫面開在他平常那台預設伺服器上；新版只看 `tmux -L` 那台，**換版前要先用舊版 `eca close` 或 `aos9-down`**，不然新版看不到舊畫面（當成沒開，eca-llm 會直接起 CLI，跟舊畫面的對話撞）。
 - `aos9-down` 只收它找得到根基的畫面（`$AOS9_RUN/<kernel>` 底下的）；agent 的夾被刪掉之後還開著的畫面伺服器它找不到。
 - tmux 收掉伺服器後 socket 檔有時留在 `$TMUX_TMPDIR/tmux-<uid>/`（已經沒有伺服器），無害。
@@ -116,3 +116,37 @@ aos-eca-0123456789
 - 改到的程式檔都在 300 行內（`agenteca.py` 249、`ecalib.py` 231、`aos-mcp` 200、`agenttools.py` 239、`install/test.sh` 279、新的 `tests/23-catchup.sh` 37）。`aoslib.py`（974）、`llm-kernel`（710）這次沒碰。
 - `install/guide/aos9-使用指南.html`（別線的）還寫 `tmux attach -t`，要那條線跟著改；`wf/ws/eca-aos/notes.md` 與 `p9-aoscall-shell/` 的回報還寫舊名 `AOS_CALL_PREFER`（不在領地，沒動）。
 - 待辦清單裡這次確認「已做」的幾項（envproc、llm 相對路徑、peek 前綴、tooldef、4.0、iface-check 預設 3 秒），頂層可以從清單劃掉。
+
+## 續做（第 288～290 段，14:06～14:13 的三則）
+
+第 288 段三題照推薦；第 289 段要 `eca open -a` 真的能接上；第 290 段 `aos9-attach` 不要了。最後做成的樣子：
+
+**一、tmux 伺服器**：維持一個畫面一台（`tmux -L <畫面名>`），沒改。
+
+**二、`aos9-attach`：沒交、沒留在 repo。** 寫好過（含 `install/test-attach.sh` 測試），第 290 段後兩支都**搬到 `~/.aos/scratch/p9-catchup-1209/dropped/`**（沒進過 git，repo 裡沒有了）；`aos9-up`、`install`、`install/test.sh`、`install/README.md` 裡提到它的字都拿掉了。它的接畫面邏輯留下來，只給 `eca open -a` 用（`ecalib.attach`）。
+
+**三、`eca open -a`（與 `--attach`）真的接上：機制**
+
+1. **呼叫端怎麼知道要接**：`aoscall` 自己認這一種呼叫——`aoscall X eca open -a`（也認 `X/eca open -a`、`X/eca/open -a`，`-a` 或 `--attach`，後面不能再有別的字），而且 **stdin 與 stdout 都是終端機**。在 `aoscall` 介面裡打 `eca open -a` 會被轉成 `aoscall $PWD eca open -a`，走同一條。
+2. **接哪一台哪個 session**：`aoscall` 把 `-a` 拿掉，照常叫 `X eca open`（沒開就開、開著不重開），把它的 stdout 原樣印出；返回 0 時取**最後一行（畫面名 `aos-eca-…`，eca 第1條）**，接 `tmux -L <畫面名>` 那台上的 session `<畫面名>`：`exec tmux -L <名> attach -t =<名>`。人在 tmux 裡（`$TMUX` 有值）就清掉 `TMUX` 再接（畫中畫）。接之前對那台再設一次前綴鍵，印一行 `attaching to <名>; detach: Ctrl-a d`（tmux 裡是 `attaching to <名>, nested in your tmux; detach: Ctrl-a d`）。這段是 `ecalib.attach(name)`，只此一份。
+3. **返回碼是誰的**：`eca open` 失敗時是它的（例如 CLI 不在 PATH 回 1），不接；接上之後是 `tmux attach` 的（detach 後 0）；最後一行不是畫面名回 1（不接）。
+4. **不是終端機時**（腳本、管線、`< /dev/null`、別的 agent 經 `aoscall` 或 `.sock`、`.in/.out` 叫）：`-a` 照原樣送到 agent，agent 回 **2**，一行英文：`open -a attaches only from a terminal: "aoscall <root> eca open -a" run on one does it (the caller attaches, not the agent); nothing opened. Open it with "eca open", then run "tmux -L <名> attach -t <名>"`。**這時畫面不開**（我定的：照舊的行為，叫的人沒說要開；要開就打 `eca open`）。
+5. 沒有發明通用的「叫呼叫端跑指令」：`aoscall` 只認這一種呼叫，接的只有 eca 畫面。
+
+**規範線要照改的（eca 第1條）**：現在寫「-a／--attach：開完直接接上（只有自己執行時能用）」。照實作可改成像：「-a／--attach：開完把叫的人的終端機接上畫面。接上是呼叫端做的事（agent 那邊沒有終端機）：呼叫端在終端機上時，照常叫 open（不帶 -a），拿 stdout 最後一行的名字接上；不在終端機上時把 -a 照送，agent 回非0、stdout 說只有終端機上能接，畫面不開。」另外接法那半句要改成 `tmux -L xxx attach -t xxx`（上一節已報）。
+
+**前綴鍵怎麼設的**：`eca open` 開好畫面後對那台下 `set-option -g prefix C-a ; set-option -g prefix2 None ; unbind-key C-b ; bind-key C-a send-prefix ; set-option -g status-right " detach: Ctrl-a d "`（`ecalib.SCREEN_KEYS`；失敗只記 warning，不擋開畫面）。所以手貼 `tmux -L … attach` 也是 Ctrl-a，狀態列右邊看得到 `detach: Ctrl-a d`。那台是畫面自己的，`-g` 不會動到別台。`ecalib.attach` 接之前再設一次（給 12-09 下午以前開的畫面）。要送一個 Ctrl-a 給裡面的 CLI 按 Ctrl-a 兩次。
+
+**`aos9-up` 印的接法**：改印能直接貼的一行 `aos9-up: its screen: aoscall <X> eca open -a`（挑它：一行就開好、接上，不用先 open 再貼 tmux）。`eca open`、`peek status` 照舊印 `tmux -L …`。
+
+**三套數字（續做後，交件前最後一次，乾淨複本）**：`run.sh` 1583 PASS／0 FAIL（231 秒；比上一次交件的 1573 多 21.1 前綴 1 項、第 24 節 9 項）；`install/test.sh` 110／0（少了 1.6、2.3b）；`tool/test.sh` 113／0。沒有偶發紅。
+
+**四、使用者專區的測試**：刪了 `install/test.sh` 的 1.6、2.3b 兩段，與 `install/README.md` 講 `--user-zone` 回 2 的那半句。安裝程式裡沒有專門給 `--user-zone` 的分支（本來就走一般的用法錯，回 2），沒得拿。
+
+**測試**：`run.sh` 新的第 24 節 `tests/24-attach.sh`（一隻 eca、llm 是 `eca-llm claude`、畫面是 `tmux -L <名>` 上的假 session，不起 CLI）：不是終端機回 2、畫面沒開（24.1，`-a` 與 `--attach`）；**tmux 外**在自己開的 pty 裡 `aoscall X eca open -a`，接上、前綴 C-a、印了 eca open 的行（名字最後）與 `attaching to …; detach: Ctrl-a d`、送 Ctrl-a d 後回 0 且畫面還在（24.2～24.4）；**tmux 裡**在 run.sh 自己那台預設伺服器的 pane 裡跑，畫中畫接上、印 `nested in your tmux`、Ctrl-a d 後回 0（24.5、24.6）；**`aoscall` 介面裡**（`tests/shell_pty.py`，cwd＝X）打 `eca open -a`、Ctrl-a d 回到殼、`$?`＝0（24.7）。真的 `eca open` 設前綴這件在 21.1（假的 `claude`）。19.11 改看新的那行字。
+
+**留著的坑（續做）**
+- 「畫面沒開時 `eca open -a` 開了再接」只在 21 節的假 `claude` 驗過開、24 節驗過接，兩段沒在同一個測試裡連著跑（24 節不起 CLI）；真的 Claude Code 沒驗（`eca.sh` 沒跑）。
+- Ctrl-a 在 Claude Code／殼裡是「回行首」，現在要按 Ctrl-a Ctrl-a。
+- 伺服器讀使用者的 `~/.tmux.conf`；我們的設定蓋在它後面，所以他 conf 若把 `d` 改綁別的，detach 就不是 `Ctrl-a d`。
+- `aoscall` 只認 `-a` 是最後一個字的寫法（`eca open -a`）；`eca open -a 別的` 照舊送去、由 agent 回用法錯。
