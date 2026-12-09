@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- aos9 使用指南：起停、畫面、交代工作、aoscall 介面、換版與出狀況（第十七輪＋aoscall 介面） -->
+<!-- aos9 使用指南：起停、畫面、交代工作、aoscall 介面、換版與出狀況（repo 12-09 下午的程式：畫面開在自己的 tmux） -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
@@ -181,7 +181,16 @@ svg .mono{font-family:var(--mono)}
 
 <header class="top" id="top">
   <h1>aos9 使用指南</h1>
-  <p class="ver">版本：<b>原型第十七輪＋aoscall 介面</b>・<code>home-20261209d</code>・2026-12-09</p>
+  <p class="ver">版本：<b>repo 現在的程式</b>（12-09 下午：畫面開在自己的 tmux、<code>eca open -a</code>、<code>AOSCALL_PREFER</code>）・2026-12-09</p>
+  <p class="ver">你裝著的 <code>home-20261209d</code> 還是舊的：<b>接畫面與 <code>AOSCALL_PREFER</code> 這幾處，要重裝新版之後才是這份寫的樣子</b>（重裝前先看第 8 節的提醒）。</p>
+  <details><summary>還沒重裝時（home-20261209d 以前）怎麼接畫面</summary><div class="d">
+  <p>兩步：先 open 拿名字，再用你平常那台 tmux 接；離開按 <kbd>Ctrl</kbd>-<kbd>b</kbd> 再按 <kbd>d</kbd>（tmux 預設）。</p>
+  <div class="cmd"><pre><code>aoscall $X eca open</code></pre><button class="cp" type="button">複製</button></div>
+  <div class="cmd"><pre><code>tmux attach -t &lt;名字&gt;</code></pre><button class="cp" type="button">複製</button></div>
+  <p>舊版的 <code>eca open -a</code> 會被拒絕：</p>
+  <pre class="msg">error: open -a attaches only when you run it yourself; open it, then run "tmux attach -t aos-eca-…"</pre>
+  <p>（X 見第 3 節。）舊版 aoscall 介面裡的變數叫 <code>AOS_CALL_PREFER</code>，而且不要 export（測試看到環境裡有 <code>AOS_*</code> 會拒跑）。</p>
+  </div></details>
   <nav class="toc" aria-label="目錄">
     <a href="#s1">1 總圖</a>
     <a href="#s2">2 起與停</a>
@@ -206,7 +215,7 @@ svg .mono{font-family:var(--mono)}
   <!-- 程式夾 -->
   <rect class="bv" x="192" y="12" width="564" height="54" rx="8"/>
   <text class="t tb" x="208" y="34">程式夾（裝好就不再寫）</text>
-  <text class="tm" x="208" y="55">~/aos9/home → ~/aos9/home-20261209c/</text>
+  <text class="tm" x="208" y="55">~/aos9/home → ~/aos9/home-&lt;日期&gt;/</text>
   <path class="ar" d="M640,66 V126"/>
   <text class="ts lb end" x="632" y="88">aos9-up 起 kernel main</text>
   <!-- run 夾 -->
@@ -222,7 +231,7 @@ svg .mono{font-family:var(--mono)}
   <text class="ts" x="234" y="208">有畫面的 agent　工作夾＝AOS9_CWD</text>
   <rect class="bt" x="234" y="220" width="242" height="58" rx="6"/>
   <text class="tt" x="246" y="244" style="font-family:var(--sans);font-size:14px">畫面：tmux 裡的 Claude Code</text>
-  <text class="td" x="246" y="264">tmux session，名字 aos-eca-…</text>
+  <text class="td" x="246" y="264">自己一台 tmux，名字 aos-eca-…</text>
   <path class="ar" d="M296,278 V304"/>
   <rect class="b" x="234" y="306" width="126" height="44" rx="6"/>
   <text class="tl mid" x="297" y="333" style="font-size:13px">MCP 伺服器 aos</text>
@@ -268,7 +277,7 @@ svg .mono{font-family:var(--mono)}
   <dt>agent</dt><dd>有對話、模型（llm）、工具、hook、信箱的 proc。agent 也是 kernel：它可以在自己底下起別的 agent（下屬）。</dd>
   <dt>eca</dt><dd>有「畫面」的 agent。畫面是開在 tmux 裡的 Claude Code，這個 Claude Code 同時是它的模型。</dd>
   <dt>根</dt><dd>一個資料夾路徑，對它用 <code>aoscall &lt;根&gt; &lt;字…&gt;</code> 說話。</dd>
-  <dt>tmux</dt><dd>終端機分身程式。eca 的畫面是一個 tmux session。</dd>
+  <dt>tmux</dt><dd>終端機分身程式。eca 的畫面是一個 tmux session，開在它自己的一台 tmux 伺服器上。</dd>
   <dt>信（mail）</dt><dd>放進另一隻 agent 信箱的一封信；對方停著也收得到。</dd>
   <dt>MCP 伺服器 <code>aos</code></dt><dd>讓畫面裡的 Claude Code 叫得到 aos 工具的接口（<code>aos-mcp</code>）。</dd>
   <dt>a2a（eca-a2a）</dt><dd>畫面開著時，把外面 <code>agent ask</code> 的話投進畫面裡的 Claude Code 的功能。第十七輪起預設開。</dd>
@@ -278,7 +287,8 @@ svg .mono{font-family:var(--mono)}
 <details><summary>畫面的名字怎麼來、開在哪個 tmux、裡面跑什麼</summary><div class="d">
 <ul>
   <li>畫面是一個 tmux session，名字是 <code>aos-eca-</code> 加上根路徑 sha1 的前 10 碼。</li>
-  <li>它開在你平常那個 tmux 伺服器（預設 socket）。</li>
+  <li>它開在自己的一台 tmux 伺服器上，伺服器也叫這個名字（<code>tmux -L aos-eca-…</code>），不在你平常那台。一個畫面一台，下屬的畫面也各自一台。</li>
+  <li>那台的前綴鍵改成 <kbd>Ctrl</kbd>-<kbd>a</kbd>（你平常那台不受影響）。</li>
   <li>畫面裡跑的是 <code>claude --dangerously-skip-permissions</code>，MCP 伺服器 <code>aos</code> 給它七支工具。</li>
 </ul>
 </div></details>
@@ -324,7 +334,7 @@ svg .mono{font-family:var(--mono)}
   <path class="ar" d="M406,188 H444"/>
   <rect class="b" x="446" y="160" width="306" height="56" rx="8"/>
   <text class="t mid" x="599" y="184">關掉每隻 agent 的畫面</text>
-  <text class="ts mid" x="599" y="204">（tmux session）</text>
+  <text class="ts mid" x="599" y="204">（各自那台 tmux 整台收掉）</text>
   <path class="ar aro dash" d="M599,160 V116"/>
   <text class="tl lb" x="609" y="142">下次 aos9-up</text>
 </svg>
@@ -339,6 +349,7 @@ svg .mono{font-family:var(--mono)}
 <pre><span class="p">$ </span><span class="c">AOS9_CWD=~/repo/aos aos9-up</span>
 aos9-up: kernel main is up: ~/aos9/run/main (pid 1379544)
 aos9-up: started the eca: ~/aos9/run/main/kernel/procs/eca-claude (cwd ~/repo/aos)
+aos9-up: its screen: aoscall ~/aos9/run/main/kernel/procs/eca-claude eca open -a
 --- kernel main (~/aos9/run/main): kernel ls -l
 eca-claude&#9;running&#9;~/aos9/home/src/eca-claude</pre></div>
 <div class="term"><div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="name">停</span><button class="cp" type="button">複製指令</button></div>
@@ -366,8 +377,8 @@ eca-claude&#9;running&#9;~/aos9/home/src/eca-claude</pre></div>
 </div></details>
 
 <details><summary>停的時候實際做了什麼</summary><div class="d">
-<p>kernel 把它管的 agent 都記成 sleeping，下次 <code>aos9-up</code> 自動叫醒；接著關掉每隻 agent 的畫面（tmux session）。畫面開著時會多印一行：</p>
-<pre class="msg">aos9-down: closed the screen aos-eca-&lt;10碼&gt;</pre>
+<p>kernel 把它管的 agent 都記成 sleeping，下次 <code>aos9-up</code> 自動叫醒；接著把每個 eca 畫面的 tmux 伺服器整台收掉（你平常那台不碰），等畫面裡的 Claude Code 結束。畫面開著時會多印一行：</p>
+<pre class="msg">aos9-down: closed the screen aos-eca-&lt;10碼&gt; (and its tmux server, tmux -L aos-eca-&lt;10碼&gt;)</pre>
 </div></details>
 
 <details><summary>直接關機或 kill -9 之後怎麼辦</summary><div class="d">
@@ -390,51 +401,69 @@ eca-claude&#9;running&#9;~/aos9/home/src/eca-claude</pre></div>
 <h2><span class="no">3</span>進畫面、離開不關</h2>
 <figure class="fig">
 <svg viewBox="0 0 760 216" role="img" aria-labelledby="f3">
-  <title id="f3">進畫面三步：open、attach、Ctrl-b 再按 d</title>
+  <title id="f3">進畫面一行 eca open -a，離開按 Ctrl-a 再按 d</title>
   <rect class="b" x="8" y="8" width="236" height="200" rx="10"/>
   <rect class="b" x="262" y="8" width="236" height="200" rx="10"/>
   <rect class="b" x="516" y="8" width="236" height="200" rx="10"/>
   <path class="ar" d="M244,66 H260"/>
   <path class="ar" d="M498,66 H514"/>
 
-  <text class="t tb" x="22" y="34">① 開畫面</text>
+  <text class="t tb" x="22" y="34">① 一行進去</text>
   <rect class="bt" x="20" y="46" width="212" height="40" rx="6"/>
-  <text class="tt" x="30" y="71"><tspan style="fill:var(--term-p)">$ </tspan>aoscall $X eca open</text>
-  <text class="ts" x="22" y="112">最後一行印出畫面名字，例如：</text>
-  <rect class="ba" x="20" y="122" width="212" height="34" rx="6"/>
-  <text class="tm mid" x="126" y="144">aos-eca-3527223700</text>
-  <text class="ts" x="22" y="182">已開著就不重開，直接印名字</text>
+  <text class="tt" x="30" y="71"><tspan style="fill:var(--term-p)">$ </tspan>aoscall $X eca open -a</text>
+  <text class="ts" x="22" y="112">沒開就開，開著就直接接上</text>
+  <text class="ts" x="22" y="136">在 aoscall 介面裡只要打</text>
+  <rect class="bt" x="20" y="146" width="212" height="34" rx="6"/>
+  <text class="tt" x="30" y="168"><tspan style="fill:var(--term-p)">$ </tspan>eca open -a</text>
 
-  <text class="t tb" x="276" y="34">② 進去</text>
-  <rect class="bt" x="274" y="46" width="212" height="40" rx="6"/>
-  <text class="tt" x="284" y="71"><tspan style="fill:var(--term-p)">$ </tspan>tmux attach -t &lt;名字&gt;</text>
-  <rect class="b" x="304" y="102" width="152" height="70" rx="7"/>
-  <rect class="bt" x="312" y="110" width="136" height="54" rx="4"/>
-  <text class="tt mid" x="380" y="134">Claude Code</text>
-  <text class="td mid" x="380" y="153">eca-claude 的畫面</text>
-  <text class="ts" x="276" y="194">&lt;名字&gt; 換成上一步印的那個</text>
+  <text class="t tb" x="276" y="34">② 在畫面裡</text>
+  <rect class="b" x="304" y="46" width="152" height="70" rx="7"/>
+  <rect class="bt" x="312" y="54" width="136" height="54" rx="4"/>
+  <text class="tt mid" x="380" y="78">Claude Code</text>
+  <text class="td mid" x="380" y="97">eca-claude 的畫面</text>
+  <text class="ts" x="276" y="142">它開在自己的一台 tmux</text>
+  <text class="ts" x="276" y="162">不在你平常那台</text>
+  <text class="ts" x="276" y="188">人已在 tmux 裡：自動畫中畫</text>
 
   <text class="t tb" x="530" y="34">③ 離開不關</text>
   <rect class="key" x="530" y="48" width="62" height="40" rx="7"/>
   <text class="tm mid" x="561" y="73" style="font-size:15px">Ctrl</text>
   <text class="t mid" x="602" y="74">+</text>
   <rect class="key" x="612" y="48" width="40" height="40" rx="7"/>
-  <text class="tm mid" x="632" y="73" style="font-size:15px">b</text>
+  <text class="tm mid" x="632" y="73" style="font-size:15px">a</text>
   <text class="ts" x="659" y="73">再按</text>
   <rect class="key" x="694" y="48" width="40" height="40" rx="7"/>
   <text class="tm mid" x="714" y="73" style="font-size:15px">d</text>
-  <text class="tl" x="530" y="116">按 Ctrl-b，放開，再按 d</text>
-  <text class="tl tb fa" x="530" y="146">這是 tmux 的預設按鍵</text>
-  <text class="ts" x="530" y="166">aos 沒有改 tmux 設定</text>
-  <text class="ts" x="530" y="194">畫面沒關，之後可以再 attach</text>
+  <text class="tl" x="530" y="116">按 Ctrl-a，放開，再按 d</text>
+  <text class="tl tb fa" x="530" y="146">是 Ctrl-a，不是 Ctrl-b</text>
+  <text class="ts" x="530" y="166">畫面下方右邊也寫著</text>
+  <text class="ts" x="530" y="194">畫面沒關，再打同一行就回來</text>
 </svg>
 </figure>
 
-<p class="lead">永遠是兩步：先 open 拿到名字，再 attach 進去。要離開就按 <kbd>Ctrl</kbd>-<kbd>b</kbd> 再按 <kbd>d</kbd>（tmux 預設），畫面不會關。</p>
+<p class="lead">進畫面就一行：沒開會先開，開著就直接接上。離開按 <kbd>Ctrl</kbd>-<kbd>a</kbd> 再按 <kbd>d</kbd>，畫面不會關。</p>
 <p class="note">先設一次 X，它是 eca-claude 的根（一個資料夾路徑，<code>aoscall</code> 就是對著根說話）：</p>
 <div class="cmd"><pre><code>X=~/aos9/run/main/kernel/procs/eca-claude</code></pre><button class="cp" type="button">複製</button></div>
-<div class="cmd"><pre><code>aoscall $X eca open</code></pre><button class="cp" type="button">複製</button></div>
-<div class="cmd"><pre><code>tmux attach -t &lt;名字&gt;</code></pre><button class="cp" type="button">複製</button></div>
+<div class="cmd"><pre><code>aoscall $X eca open -a</code></pre><button class="cp" type="button">複製</button></div>
+<p class="note">接上前會印一行 <code>attaching to aos-eca-…; detach: Ctrl-a d</code>。<code>aos9-up</code> 第一次起 eca 時也會印這一行指令，照貼就好。</p>
+<div class="warn">Ctrl-a 在 Claude Code 和殼裡原本是「回到行首」。在畫面裡要回行首，<b>按兩次 Ctrl-a</b>。</div>
+
+<details><summary>人已經在 tmux 裡</summary><div class="d">
+<p>照打同一行就好，會自動用畫中畫接上，印的是：</p>
+<pre class="msg">attaching to aos-eca-&lt;10碼&gt;, nested in your tmux; detach: Ctrl-a d</pre>
+<p>按 <kbd>Ctrl</kbd>-<kbd>a</kbd> <kbd>d</kbd> 離開畫面，回到你原本的 tmux。</p>
+</div></details>
+
+<details><summary>不經 aoscall，自己用 tmux 接</summary><div class="d">
+<p>每個 eca 畫面開在它自己的一台 tmux 伺服器上，伺服器和畫面同名。只開不接：</p>
+<div class="term"><div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="name">eca open 印兩行：接法、名字</span><button class="cp" type="button">複製指令</button></div>
+<pre><span class="p">$ </span><span class="c">aoscall $X eca open</span>
+attach: tmux -L aos-eca-0123456789 attach -t aos-eca-0123456789
+aos-eca-0123456789</pre></div>
+<p>把 <code>attach:</code> 後面那段整行貼上：</p>
+<div class="cmd"><pre><code>tmux -L &lt;名字&gt; attach -t &lt;名字&gt;</code></pre><button class="cp" type="button">複製</button></div>
+<p>這樣接也是 <kbd>Ctrl</kbd>-<kbd>a</kbd> <kbd>d</kbd> 離開。</p>
+</div></details>
 
 <details><summary>真的要關掉畫面（對話留著）</summary><div class="d">
 <div class="cmd"><pre><code>aoscall $X eca close</code></pre><button class="cp" type="button">複製</button></div>
@@ -454,18 +483,18 @@ cli: claude --dangerously-skip-permissions
 session: none yet
 screen: closed
 a2a: on, wait 30 s</pre></div>
-<p>畫面開著時，第四行是 <code>screen: open (tmux attach -t aos-eca-…)</code>。</p>
+<p>畫面開著時，第四行是 <code>screen: open (tmux -L aos-eca-… attach -t aos-eca-…)</code>。</p>
 </div></details>
 
-<details><summary>為什麼不能一步就進去（eca open -a）</summary><div class="d">
-<p><code>eca open -a</code> 從 aoscall 叫會被拒絕，所以永遠是 open、再 attach 兩步：</p>
-<pre class="msg">open -a attaches only when you run it yourself; open it, then run "tmux attach -t &lt;名字&gt;"</pre>
+<details><summary>在腳本裡、或別的 agent 叫 eca open -a</summary><div class="d">
+<p>不在終端機上叫 <code>-a</code>，不會接、<b>也不會開畫面</b>，退 2：</p>
+<pre class="msg">open -a attaches only from a terminal: "aoscall &lt;root&gt; eca open -a" run on one does it (the caller attaches, not the agent); nothing opened. Open it with "eca open", then run "tmux -L &lt;名字&gt; attach -t &lt;名字&gt;"</pre>
+<p>只要開畫面就打 <code>eca open</code>（不帶 <code>-a</code>）。</p>
 </div></details>
 
 <details><summary>進下屬的畫面</summary><div class="d">
 <p>做法一樣，根換成下屬的：</p>
-<div class="cmd"><pre><code>aoscall &lt;下屬的根&gt; eca open</code></pre><button class="cp" type="button">複製</button></div>
-<div class="cmd"><pre><code>tmux attach -t &lt;名字&gt;</code></pre><button class="cp" type="button">複製</button></div>
+<div class="cmd"><pre><code>aoscall &lt;下屬的根&gt; eca open -a</code></pre><button class="cp" type="button">複製</button></div>
 </div></details>
 </section>
 
@@ -516,7 +545,7 @@ a2a: on, wait 30 s</pre></div>
   <text class="ts mid" x="170" y="114">（連結）</text>
   <path class="ar" d="M226,79 H242"/>
   <rect class="b" x="244" y="62" width="118" height="34" rx="6"/>
-  <text class="tn mid" x="303" y="84">home-20261209c/</text>
+  <text class="tn mid" x="303" y="84">home-&lt;日期&gt;/</text>
   <rect class="bn" x="244" y="126" width="118" height="34" rx="6"/>
   <text class="tn mid" x="303" y="148">home-&lt;新夾名&gt;</text>
   <path class="ar aro dash" d="M212,96 C212,143 226,143 242,143"/>
@@ -530,7 +559,7 @@ a2a: on, wait 30 s</pre></div>
   <path class="ar arb" d="M488,79 H622"/>
   <text class="ts mid" x="555" y="70">直接指過去</text>
   <rect class="b" x="624" y="62" width="118" height="34" rx="6"/>
-  <text class="tn mid" x="683" y="84">home-20261209c/</text>
+  <text class="tn mid" x="683" y="84">home-&lt;日期&gt;/</text>
   <text class="ts mid" x="557" y="118">（連結）</text>
   <rect class="ba" x="508" y="126" width="98" height="34" rx="6"/>
   <text class="tn mid" x="557" y="148">~/aos9/home</text>
@@ -551,7 +580,7 @@ export PATH="$AOS_HOME/bin:$PATH"</code></pre><button class="cp" type="button">�
 <details><summary>為什麼不能指帶日期的夾</summary><div class="d">
 <ul>
   <li><code>install</code> 裝完印的提示是帶日期的路徑，照抄就錯了。它印的是：
-    <pre class="msg">next: in your shell's profile: export AOS_HOME=~/aos9/home-20261209c; export PATH=$AOS_HOME/bin:$PATH</pre></li>
+    <pre class="msg">next: in your shell's profile: export AOS_HOME=~/aos9/home-&lt;日期&gt;; export PATH=$AOS_HOME/bin:$PATH</pre></li>
   <li><code>aos9-up</code> 起 eca 時，把 <code>$AOS_HOME/src/eca-claude</code> 原樣記進 kernel 的名單。記成帶日期的路徑，之後換了連結，eca 仍從舊版起。</li>
   <li><code>run</code> 的位置是 <code>$AOS_HOME</code> 旁邊的 <code>run</code>，兩種寫法都落在 <code>~/aos9/run</code>，所以不會報錯、看不出來。</li>
   <li>你現在的名單記的是 <code>~/aos9/home/src/eca-claude</code>，是對的。</li>
@@ -560,8 +589,7 @@ export PATH="$AOS_HOME/bin:$PATH"</code></pre><button class="cp" type="button">�
 
 <h3>第 2 步：開畫面，答「信任這個資料夾」</h3>
 <p>Claude Code 問要不要信任時，按同意。</p>
-<div class="cmd"><pre><code>aoscall $X eca open</code></pre><button class="cp" type="button">複製</button></div>
-<div class="cmd"><pre><code>tmux attach -t &lt;名字&gt;</code></pre><button class="cp" type="button">複製</button></div>
+<div class="cmd"><pre><code>aoscall $X eca open -a</code></pre><button class="cp" type="button">複製</button></div>
 
 <details><summary>信任的畫面長什麼樣、怎麼選</summary><div class="d">
 <p>11-10 實拍到的字（Claude Code 改版可能換字）：</p>
@@ -703,8 +731,8 @@ total&#9;0&#9;-&#9;-</pre></div>
 <div class="say"><q>起一隻下屬去做 X，做完寄信給你</q><button class="cp" type="button">複製</button></div>
 <p>從殼看它有哪些下屬：</p>
 <div class="cmd"><pre><code>aoscall $X kernel ls -l</code></pre><button class="cp" type="button">複製</button></div>
-<p>進某隻下屬的畫面（再 attach）：</p>
-<div class="cmd"><pre><code>aoscall $X/kernel/procs/&lt;id&gt; eca open</code></pre><button class="cp" type="button">複製</button></div>
+<p>進某隻下屬的畫面：</p>
+<div class="cmd"><pre><code>aoscall $X/kernel/procs/&lt;id&gt; eca open -a</code></pre><button class="cp" type="button">複製</button></div>
 
 <details><summary>eca-claude 實際下的是哪幾行</summary><div class="d">
 <p>它的 system 指到 <code>$AOS_HOME/doc/agent.md</code>，裡面就是這幾行。這是 agent 的視角，<code>$AOS_AGENT_SELF</code> 是它自己的根；它用畫面裡的 Bash 下。</p>
@@ -816,7 +844,7 @@ now	Current time in UTC (2026-12-09T08:00:00Z); local: true gives local time wit
 <div class="cmd"><pre><code>cd ~/aos9/run/main/kernel/procs/eca-claude</code></pre><button class="cp" type="button">複製</button></div>
 <div class="cmd"><pre><code>aoscall</code></pre><button class="cp" type="button">複製</button></div>
 <div class="cmd"><pre><code>agent say "hello"</code></pre><button class="cp" type="button">複製</button></div>
-<p class="note">提示字前面多一段 <code>[aos 最後兩層路徑]</code>，看到它就是在介面裡。</p>
+<p class="note">提示字前面多一段 <code>[aos 最後兩層路徑]</code>，看到它就是在介面裡。進畫面在這裡只要打 <code>eca open -a</code>。</p>
 
 <details><summary>Tab 能補什麼</summary><div class="d">
 <ul>
@@ -830,8 +858,9 @@ now	Current time in UTC (2026-12-09T08:00:00Z); local: true gives local time wit
 <p>預設是真的指令贏：資料夾裡就算有叫 <code>ls</code> 的入口，打 <code>ls</code> 還是平常的 <code>ls</code>。</p>
 <p>想讓這個資料夾的入口贏，在介面裡打這行，下一行起生效：</p>
 <div class="cmd"><pre><code>AOSCALL_PREFER=target</code></pre><button class="cp" type="button">複製</button></div>
-<p>改回來：</p>
+<p>改回來（或 <code>unset AOSCALL_PREFER</code>）：</p>
 <div class="cmd"><pre><code>AOSCALL_PREFER=command</code></pre><button class="cp" type="button">複製</button></div>
+<p>想每次都是 target，在 <code>~/.zshrc</code> 寫 <code>export AOSCALL_PREFER=target</code> 就好（名字不帶 <code>AOS_</code>，export 了也不擋測試）。</p>
 <p><code>cd</code>、<code>exit</code> 和 zsh 內建的指令永遠不會被蓋掉。</p>
 </div></details>
 
@@ -875,10 +904,10 @@ now	Current time in UTC (2026-12-09T08:00:00Z); local: true gives local time wit
     M118,420 V434 H132
     M142,444 V506 M142,458 H156 M142,482 H156 M142,506 H156"/>
   <text class="tm tb" x="16" y="30">~/aos9/</text>
-  <text class="tm tb" x="40" y="54">home -&gt; home-20261209c</text><text class="tl tb" x="300" y="54">AOS_HOME 指這個連結</text>
-  <text class="tm" x="40" y="78">home-20261209/</text><text class="ts" x="300" y="78">舊版，留著可退回</text>
-  <text class="tm" x="40" y="102">home-20261209b/</text><text class="ts" x="300" y="102">舊版</text>
-  <text class="tm tb" x="40" y="126">home-20261209c/</text><text class="tl" x="300" y="126">現在這版（第十七輪），裝完就不再寫</text>
+  <text class="tm tb" x="40" y="54">home -&gt; home-&lt;日期&gt;</text><text class="tl tb" x="300" y="54">AOS_HOME 指這個連結</text>
+  <text class="tm" x="40" y="78">home-&lt;舊日期&gt;/</text><text class="ts" x="300" y="78">舊版，留著可退回</text>
+  <text class="tm" x="40" y="102">…</text><text class="ts" x="300" y="102">每裝一版多一個夾</text>
+  <text class="tm tb" x="40" y="126">home-&lt;日期&gt;/</text><text class="tl" x="300" y="126">現在這版，裝完就不再寫</text>
   <text class="tm" x="64" y="150">bin/</text><text class="ts" x="300" y="150">人打的指令：kernel aoscall aos9-up aos9-down …</text>
   <text class="tm" x="64" y="174">lib/</text><text class="ts" x="300" y="174">程式本體</text>
   <text class="tm" x="64" y="198">src/</text><text class="ts" x="300" y="198">能被 kernel exec 起的原始碼夾：eca-claude/ eca-claude-sub/ …</text>
@@ -903,10 +932,9 @@ now	Current time in UTC (2026-12-09T08:00:00Z); local: true gives local time wit
 <details><summary>完整的樹（文字版，含每個夾裡有什麼）</summary><div class="d">
 <div class="term"><div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="name">~/aos9/</span></div>
 <pre>~/aos9/
-├── home -&gt; home-20261209c      ← AOS_HOME 指這個連結
-├── home-20261209/               舊版（留著可退回）
-├── home-20261209b/              舊版
-├── home-20261209c/              現在這版（第十七輪）
+├── home -&gt; home-&lt;日期&gt;        ← AOS_HOME 指這個連結
+├── home-&lt;舊日期&gt;/              舊版（留著可退回；每裝一版多一個夾）
+├── home-&lt;日期&gt;/                現在這版
 │   ├── bin/    人打的指令：kernel aoscall aos9-up aos9-down aos-mcp eca-llm llm-kernel layout-check
 │   │           schema-check iface-check iface-ls iface-test aos-directive（13 支，全是連到 lib/ 的連結）
 │   ├── lib/    程式本體：agent-1207/ checkers/ aostool/ aos9/
@@ -932,10 +960,10 @@ now	Current time in UTC (2026-12-09T08:00:00Z); local: true gives local time wit
 
 <details><summary>幾件要知道的事（哪些能刪、金鑰與對話放哪）</summary><div class="d">
 <ul>
-  <li><code>home-20261209c/</code> 裝完就不再寫，整棵可以換掉或刪掉。</li>
+  <li><code>home-&lt;日期&gt;/</code> 裝完就不再寫，整棵可以換掉或刪掉。</li>
   <li>金鑰與每台機器的設定不放 <code>$AOS_HOME</code>。</li>
   <li>Claude Code 的對話本身在 Claude Code 自己的設定夾裡（<code>~/.claude/projects/…</code>），不在 <code>run/</code>。</li>
-  <li><code>home-20261209</code>、<code>home-20261209b</code> 是 12-09 稍早裝的兩版。</li>
+  <li>看現在是哪一版：<code>readlink ~/aos9/home</code>。</li>
 </ul>
 </div></details>
 </section>
@@ -950,9 +978,9 @@ now	Current time in UTC (2026-12-09T08:00:00Z); local: true gives local time wit
   <text class="tm mid" x="112" y="106">~/aos9/home</text>
   <text class="ts mid" x="112" y="124">連結（AOS_HOME 指它）</text>
   <rect class="b" x="430" y="16" width="190" height="38" rx="8"/>
-  <text class="tm mid" x="525" y="40">home-20261209b/</text><text class="ts" x="630" y="40">舊版</text>
+  <text class="tm mid" x="525" y="40">home-&lt;舊日期&gt;/</text><text class="ts" x="630" y="40">舊版</text>
   <rect class="bo" x="430" y="90" width="190" height="38" rx="8"/>
-  <text class="tm mid" x="525" y="114">home-20261209c/</text><text class="tl" x="630" y="114">現在這版</text>
+  <text class="tm mid" x="525" y="114">home-&lt;日期&gt;/</text><text class="tl" x="630" y="114">現在這版</text>
   <rect class="bn" x="430" y="164" width="190" height="38" rx="8"/>
   <text class="tm mid" x="525" y="188">home-&lt;新夾名&gt;</text><text class="ts" x="630" y="188">新裝的</text>
   <path class="ar" d="M200,109 H428" style="stroke-width:2.4"/>
@@ -971,6 +999,7 @@ now	Current time in UTC (2026-12-09T08:00:00Z); local: true gives local time wit
 </figure>
 
 <p class="lead">換版＝裝到新夾、停、把連結改指新夾、起。退回也一樣，只是連結指回舊夾。</p>
+<div class="warn"><b>從 <code>home-20261209d</code>（或更舊）換到新版：一定要先用舊版的 <code>aos9-down</code> 把畫面關掉，再換連結。</b>舊版的畫面開在你平常那台 tmux 上，新版只看畫面自己那台，看不到它；新版會當成沒開，直接再起一個 Claude Code，跟舊畫面的對話撞在一起。照下面的順序打（第 3 步在換連結之前，打到的就是舊版），就不會出事。</div>
 
 <h3>換新版</h3>
 <ol class="steps">
@@ -985,7 +1014,7 @@ now	Current time in UTC (2026-12-09T08:00:00Z); local: true gives local time wit
 <h3>退回舊版（只換連結）</h3>
 <ol class="steps">
   <li><div class="cmd"><pre><code>aos9-down</code></pre><button class="cp" type="button">複製</button></div></li>
-  <li><div class="cmd"><pre><code>ln -sfn home-20261209b ~/aos9/home</code></pre><button class="cp" type="button">複製</button></div></li>
+  <li><div class="cmd"><pre><code>ln -sfn home-&lt;舊夾名&gt; ~/aos9/home</code></pre><button class="cp" type="button">複製</button></div></li>
   <li><div class="cmd"><pre><code>aos9-up</code></pre><button class="cp" type="button">複製</button></div></li>
 </ol>
 
@@ -994,6 +1023,7 @@ now	Current time in UTC (2026-12-09T08:00:00Z); local: true gives local time wit
 
 <details><summary>為什麼換連結前一定要先 aos9-down</summary><div class="d">
 <p>跑著的程式是從舊夾起的，換了連結也不會換掉。要先停、換連結、再起。</p>
+<p>從 <code>home-20261209d</code> 換過來時還多一個原因：只有舊版的 <code>aos9-down</code> 找得到開在你平常那台 tmux 上的舊畫面。已經先換了連結的話，把連結換回舊版、打 <code>aos9-down</code>、再換回新版、<code>aos9-up</code>。</p>
 </div></details>
 
 <details><summary>換版會不會丟對話和信</summary><div class="d">
@@ -1008,7 +1038,7 @@ now	Current time in UTC (2026-12-09T08:00:00Z); local: true gives local time wit
 
 <details><summary>確認跑著的真的是新版</summary><div class="d">
 <div class="cmd"><pre><code>pgrep -af "$HOME/aos9"</code></pre><button class="cp" type="button">複製</button></div>
-<p>印出來的行裡會出現實際的夾名，例如 <code>…/home-20261209c/lib/agent-1207/timerproc …</code>。</p>
+<p>印出來的行裡會出現實際的夾名，例如 <code>…/home-&lt;日期&gt;/lib/agent-1207/timerproc …</code>。</p>
 </div></details>
 
 <details><summary>出事了，全部退回</summary><div class="d">
@@ -1082,7 +1112,7 @@ error: aos9-up: AOS_HOME is not set (home.md rule 1)</pre></div>
 
 <div class="card">
 <h3>② 畫面沒反應、外面問不進去</h3>
-<p>先看這兩個狀態。最常見的原因：第一次的信任沒按，attach 進去按就好。</p>
+<p>先看這兩個狀態。最常見的原因：第一次的信任沒按，用 <code>aoscall $X eca open -a</code> 進去按就好。</p>
 <div class="cmd"><pre><code>aoscall $X eca peek status</code></pre><button class="cp" type="button">複製</button></div>
 <div class="cmd"><pre><code>aoscall $X agent status</code></pre><button class="cp" type="button">複製</button></div>
 <details><summary>其他原因：斜線開頭的話、busy 很久</summary><div class="d">
@@ -1130,7 +1160,7 @@ error: aos9-up: AOS_HOME is not set (home.md rule 1)</pre></div>
 <p>照它列的 pid 看。<code>aos9-down</code> 不替你殺。</p>
 <div class="cmd"><pre><code>pgrep -af "$HOME/aos9"</code></pre><button class="cp" type="button">複製</button></div>
 <details><summary>常見原因與它會印的訊息</summary><div class="d">
-<p>tmux 伺服器若是 eca 開的、你又在裡面開了別的 session，它會留著。這不是 aos 的行程沒停。</p>
+<p>每個 eca 畫面的 tmux 伺服器會被整台收掉；你平常那台 tmux 不碰，它還在不算 aos 沒停乾淨。</p>
 <p>它可能印的訊息：</p>
 <pre class="msg">aos9-down: error: kernel main did not stop in 30 s (~/aos9/run/main; pid N)</pre>
 <pre class="msg">aos9-down: error: still running with ~/aos9/run/main in their command line (not killed by aos9-down): &lt;pid…&gt;</pre>
@@ -1144,24 +1174,21 @@ error: aos9-up: AOS_HOME is not set (home.md rule 1)</pre></div>
 <h2><span class="no">10</span>小抄</h2>
 <figure class="fig">
 <svg viewBox="0 0 760 96" role="img" aria-labelledby="f9">
-  <title id="f9">平常的一輪：起、開畫面、進去、交代、離開、停</title>
-  <rect class="bo" x="8" y="16" width="108" height="64" rx="8"/>
-  <text class="t tb mid" x="62" y="43">起</text><text class="tn mid" x="62" y="65">aos9-up</text>
-  <path class="ar" d="M116,48 H132"/>
-  <rect class="b" x="134" y="16" width="108" height="64" rx="8"/>
-  <text class="t tb mid" x="188" y="43">開畫面</text><text class="tn mid" x="188" y="65">eca open</text>
-  <path class="ar" d="M242,48 H259"/>
-  <rect class="b" x="261" y="16" width="108" height="64" rx="8"/>
-  <text class="t tb mid" x="315" y="43">進去</text><text class="tn mid" x="315" y="65">tmux attach</text>
-  <path class="ar" d="M369,48 H385"/>
-  <rect class="ba" x="387" y="16" width="108" height="64" rx="8"/>
-  <text class="t tb mid" x="441" y="43">交代事情</text><text class="tn mid" x="441" y="65">agent ask</text>
-  <path class="ar" d="M495,48 H512"/>
-  <rect class="b" x="514" y="16" width="108" height="64" rx="8"/>
-  <text class="t tb mid" x="568" y="43">離開不關</text><text class="tn mid" x="568" y="65">Ctrl-b d</text>
-  <path class="ar" d="M622,48 H638"/>
-  <rect class="b" x="640" y="16" width="112" height="64" rx="8"/>
-  <text class="t tb mid" x="696" y="43">停</text><text class="tn mid" x="696" y="65">aos9-down</text>
+  <title id="f9">平常的一輪：起、進畫面、交代、離開、停</title>
+  <rect class="bo" x="8" y="16" width="132" height="64" rx="8"/>
+  <text class="t tb mid" x="74" y="43">起</text><text class="tn mid" x="74" y="65">aos9-up</text>
+  <path class="ar" d="M140,48 H160"/>
+  <rect class="b" x="162" y="16" width="132" height="64" rx="8"/>
+  <text class="t tb mid" x="228" y="43">進畫面</text><text class="tn mid" x="228" y="65">eca open -a</text>
+  <path class="ar" d="M294,48 H314"/>
+  <rect class="ba" x="316" y="16" width="132" height="64" rx="8"/>
+  <text class="t tb mid" x="382" y="43">交代事情</text><text class="tn mid" x="382" y="65">打字／agent ask</text>
+  <path class="ar" d="M448,48 H468"/>
+  <rect class="b" x="470" y="16" width="132" height="64" rx="8"/>
+  <text class="t tb mid" x="536" y="43">離開不關</text><text class="tn mid" x="536" y="65">Ctrl-a d</text>
+  <path class="ar" d="M602,48 H622"/>
+  <rect class="b" x="624" y="16" width="128" height="64" rx="8"/>
+  <text class="t tb mid" x="688" y="43">停</text><text class="tn mid" x="688" y="65">aos9-down</text>
 </svg>
 </figure>
 
@@ -1171,8 +1198,7 @@ error: aos9-up: AOS_HOME is not set (home.md rule 1)</pre></div>
 <tr><td class="k"><code>AOS9_CWD=~/repo/aos aos9-up</code></td><td>起</td><td><button class="cp" type="button">複製</button></td></tr>
 <tr><td class="k"><code>aos9-down</code></td><td>停</td><td><button class="cp" type="button">複製</button></td></tr>
 <tr><td class="k"><code>X=~/aos9/run/main/kernel/procs/eca-claude</code></td><td>設 X＝eca-claude 的根</td><td><button class="cp" type="button">複製</button></td></tr>
-<tr><td class="k"><code>aoscall $X eca open</code></td><td>開畫面，印名字</td><td><button class="cp" type="button">複製</button></td></tr>
-<tr><td class="k"><code>tmux attach -t &lt;名字&gt;</code></td><td>進畫面；<kbd>Ctrl</kbd>-<kbd>b</kbd> <kbd>d</kbd> 離開不關（tmux 預設）</td><td><button class="cp" type="button">複製</button></td></tr>
+<tr><td class="k"><code>aoscall $X eca open -a</code></td><td>進畫面（沒開就開）；<kbd>Ctrl</kbd>-<kbd>a</kbd> <kbd>d</kbd> 離開不關</td><td><button class="cp" type="button">複製</button></td></tr>
 <tr><td class="k"><code>aoscall $X eca close</code></td><td>關畫面，對話留著</td><td><button class="cp" type="button">複製</button></td></tr>
 <tr><td class="k"><code>aoscall $X agent ask '一句話'</code></td><td>問，等答案</td><td><button class="cp" type="button">複製</button></td></tr>
 <tr><td class="k"><code>aoscall $X agent say '一句話'</code></td><td>交代，不等</td><td><button class="cp" type="button">複製</button></td></tr>
@@ -1188,7 +1214,7 @@ error: aos9-up: AOS_HOME is not set (home.md rule 1)</pre></div>
 </section>
 
 <footer>
-<p>事實來源：proto9/install/README.md、proto9/tool/README.md（aoscall 介面）、aos9-up、aos9-down、doc/agent.md、原型 agent-1207；實跑：2026-12-09 在乾淨副本上</p>
+<p>事實來源：proto9/install/README.md、proto9/tool/README.md（aoscall 介面）、aoscall、ecalib.py、agenteca.py、aos9-up、aos9-down、doc/agent.md、原型 agent-1207；實跑：2026-12-09 在乾淨副本上</p>
 <p><a href="#top">回到最上面</a></p>
 </footer>
 
