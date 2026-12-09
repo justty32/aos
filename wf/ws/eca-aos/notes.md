@@ -115,3 +115,8 @@
 - **12-09 14:38**：`cq-split-1209` 交了（`7f320a1bc`；`commit_queue.py` 拆成五支＋測試兩支，101／0、33 個呼叫對拍逐字相同；`commit-request` 跑的是工作樹那份；它在 `wf/public/改文件與知識庫.md` 多加一句「先放新模組、最後才換主檔」，已告訴他）。他問 `setsid …` 那行與硬切斷細節，講了；他提（第 295 段）kernel 載入時看到 running 的就順便叫起來，我擺兩個邊緣狀況，他「做，等這件。」→ 加給 `p9-prefix-install-1209`（排在裝新版之前；`aos9-up` 補救段拿掉）。**那條線交了之後傳給規範線的有兩件**：eca「停就關畫面」、kernel 第24條「還記 running 的也起」。HANDOFF 與待辦清單裡「`commit_queue.py` 911 行要不要拆」兩處已過時，下次改 HANDOFF 時拿掉。
 
 - **12-09 14:46**：他問怎麼從零起 kernel／agent、想讓 PATH 只給 `aoscall`（隨即說「喔這個我自己來就好」），我照檔案內容答了一版；他（第 296 段）「派吧，走一遍然後補進使用指南」＋問 `kernel $K` 的含義與 `lookup shallow`。派 opus `p9-newagent-1209`：scratch 裡裝一份、實際走一遍、寫回報與指南片段，**第一階段做完就停**；指南本體現在 `p9-prefix-install-1209` 在改，等它交了我再傳訊息叫 newagent 線把片段放進指南（兩份）。
+
+- **12-09 14:49**：`p9-prefix-install-1209` 交了：`a36b21d36`（前綴鍵 Ctrl-]）、`8d926b7fc`（eca 一停畫面跟著關；kernel 再起時還記 running 的也起，名冊多記 pid，舊的還活著時不起不殺、那一步回 1；`aos9-up` 的 lost／revive 拿掉；`aos9-down` 留一段收殘留畫面的保險）。三套 1618／0、111／0、113／0。**新版已裝進 `~/aos9/home-20261209e`**（裝的是 `8d926b7fc`，帶 `aos-directive`；`home` 連結仍指 d）。換版步驟：`aos9-down`（舊版）→ `ln -sfn home-20261209e ~/aos9/home` → `aos9-up` → `aoscall ~/aos9/run/main/kernel/procs/eca-claude eca open -a`（離開 Ctrl-] d）。
+  - 坑：**測試叫到真的 claude 約十次以內**（暫存路徑太長、tmux socket 建不起來時的退路）；`kernlib.py` 408 行超過 300；測試 16.4 的 `$TAB`；真 CLI 沒驗。→ 派 opus `p9-kernlib-split-1209`（拆 kernlib、擋掉叫真 claude 的退路、修 16.4；不改行為；不動 `home-20261209e`）。
+  - 續派：規範線寫 eca「停就關畫面」與 kernel 第24條等（舊的還活著那個處理記成拿不準）；newagent 線指南可以動了、第一階段完直接做第二階段。
+  - 學到的：任務書寫了「≤300 行」它還是交了 408 行的檔、只在坑裡提一句——收件時要自己對這條；暫存夾名字要給短的（`p9ks` 這種），長線名直接當夾名會撞 sock 107 字上限。
