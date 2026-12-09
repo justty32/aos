@@ -4,17 +4,17 @@ aos 的安裝程式：把原型 `proto9/experiments/agent-1207` 那一套加上 
 
 ← [proto9](../README.md)｜佈局：[spec/aos/home.md](../spec/aos/home.md)｜原型：[experiments/agent-1207](../experiments/agent-1207/README.md)｜洞：[洞160起-第十四輪-安裝](../../proto8/thinking/2026-12/08/洞160起-第十四輪-安裝.md)
 
-12-08 第十四輪之二做的最小一版。12-08 一開始因為 `.gitignore` 的 `install/` 擋著，叫過 `proto9/installer/`；同一天使用者說「把repo的.gitignore改掉」，`.gitignore` 加了例外 `!proto9/install/`，改回 `proto9/install/`。`test.sh` 52 項 PASS、0 FAIL（約 15 秒，不連網）。12-09 第十四輪之三：接上 eca（`aos-mcp`、`eca-llm` 進 `bin/`，`src/eca` 範例）與 `AOS_USER`（假的殼設定測 `aos-user`），修掉洞 162（`iface/tool` 找得到 `lib/checkers/tool_lib.py`）；`test.sh` 增為 62 項 PASS、0 FAIL。`proto9/home` 那兩條連結同一天拿掉了（[home/README](../home/README.md)），要一個 `$AOS_HOME` 就用這支裝。
+12-08 第十四輪之二做的最小一版。12-08 一開始因為 `.gitignore` 的 `install/` 擋著，叫過 `proto9/installer/`；同一天使用者說「把repo的.gitignore改掉」，`.gitignore` 加了例外 `!proto9/install/`，改回 `proto9/install/`。`test.sh` 52 項 PASS、0 FAIL（約 15 秒，不連網）。12-09 第十四輪之三：接上 eca（`aos-mcp`、`eca-llm` 進 `bin/`，`src/eca` 範例）與 `AOS_USER`（假的殼設定測 `aos-user`），修掉洞 162（`iface/tool` 找得到 `lib/checkers/tool_lib.py`）；`test.sh` 增為 62 項 PASS、0 FAIL。`proto9/home` 那兩條連結同一天拿掉了（[home/README](../home/README.md)），要一個 `$AOS_HOME` 就用這支裝。12-09 接手計劃第 6 步（線 p9-step6-1209，[計劃](../../proto8/thinking/2026-12/09/proto9接手proto8計劃-1209.md)）：裝進最小工具包（`tool/base`、`lib/aostool`）、eca 的出廠原始碼夾 `src/eca-claude`、給 agent 讀的短文件 `doc/agent.md`、起停指令 `aos9-up`／`aos9-down`；同天使用者第 250、251 段「沒有使用者專區了」，`user-brain`、`aos-user` 與 `AOS_USER` 的提示改成要加 `--user-zone` 才裝（程式還在 `lib/agent-1207/`，下一輪再拿掉）；`test.sh` 102 項 PASS、0 FAIL。**第 7 步（裝到 `~/aos9`）照最後一節「第 7 步照著裝」做。**
 
 ## 怎麼裝
 
 ```sh
-proto9/install/install ~/某個新夾      # 目的夾要不存在或是空的；不是空的就退 2、什麼都不動（舊的自己刪掉再裝）
+proto9/install/install [--notes 路徑] [--user-zone] ~/某個新夾   # 目的夾要不存在或是空的；不是空的就退 2、什麼都不動
 export AOS_HOME=~/某個新夾              # 絕對路徑、不能有空白（home.md 第1條）
 export PATH=$AOS_HOME/bin:$PATH
 ```
 
-這兩行寫進自己的殼設定（例如 `~/.bashrc`）；安裝程式不碰殼設定，裝完只把這兩行印出來。人腦 B 起來以後（下面「怎麼起」），再在殼設定加 `export AOS_USER=<K>/kernel/procs/<B>`（使用者專區檔頭：絕對路徑，跟 AOS_HOME 一樣設在殼設定裡），之後 `aos-user <子指令>` 就是對 B 叫 `user <子指令>`。B 的位置要起了才知道、kernel 換了會變（洞 169）。
+這兩行寫進自己的殼設定（例如 `~/.bashrc`）；安裝程式不碰殼設定，裝完只把這兩行印出來。`--notes`：eca 的筆記檔（寫進 `src/eca-claude/notes_path` 與它的 system 最後一行；相對路徑從 eca 工作的夾算），預設 `wf/ws/eca-aos/notes.md`（`wf/tools/compact_reload.sh` 頂層沒有 notes_path 時用的就是這一夾）。`--user-zone`：多裝 `bin/user-brain`、`bin/aos-user`、印 `AOS_USER` 的提示；預設不裝（12-09 起沒有使用者專區）。
 
 全部用**複製**的；樹裡的連結都是相對的、只指向樹裡面，裝完把 repo 拿掉也能跑。裝完整棵去掉別人的寫入權（`chmod -R go-w`），也先把 Python 模組編好（不然第一次跑會在 `lib/` 寫 `__pycache__`，違反第12條）。**不要裝到 `~/aos-home`**（那是使用者正在用的舊 aos）。
 
@@ -23,25 +23,39 @@ export PATH=$AOS_HOME/bin:$PATH
 ```
 $AOS_HOME/
 ├── bin/       人會打的指令，全是連到 lib/ 的相對連結：
-│              kernel aoscall layout-check llm-kernel user-brain aos-user aos-mcp eca-llm
+│              kernel aoscall layout-check llm-kernel aos-mcp eca-llm aos9-up aos9-down
 │              schema-check iface-check iface-ls iface-test（檢查器）aos-directive（有的話）
+│              （--user-zone 才有：user-brain aos-user）
 ├── lib/
 │   ├── agent-1207/   原型的程式與 Python 模組，維持原本的相對位置（agent-src、timerproc、mail-exec、
 │   │                 fake-llm、eca-llm、aos-mcp、builtin/、llm/litellm、*.py；不含 tests、docs、run.sh、real.sh、eca.sh、defs、tools）
-│   └── checkers/     proto9/py 的 schema-check、iface-check、iface-ls、iface-test、iface_lib.py、tool_lib.py、
-│                     proto8 編出來的 aos-directive（有的話）
+│   ├── checkers/     proto9/py 的 schema-check、iface-check、iface-ls、iface-test、iface_lib.py、tool_lib.py、
+│   │                 proto8 編出來的 aos-directive（有的話）
+│   ├── aostool/      最小工具包的共用模組（proto9/tool/lib/aostool）
+│   └── aos9/         aos9-up、aos9-down（這夾的同名檔）
 ├── src/
 │   ├── alice/        原型的 defs/alice（範例 agent 原始碼夾；.exec、工具、hook 的連結改指到樹裡）
 │   ├── eca/          原型的 defs/eca（eca 的範例：llm 是樹裡的 eca-llm claude --model haiku）
+│   ├── eca-claude/   要用的 eca（計劃 R4）：.exec、agent/llm（eca-llm claude ＋權限旗標，模型用 Claude Code 自己的預設、
+│   │                 帳號照 env 的 CLAUDE_CONFIG_DIR）、agent/system.md（這夾的 eca-claude-system.md ＋筆記那一行）、
+│   │                 agent/tools/（連到 tool/base 七支）、agent/hooks/new_mail/notify/mail_notify、notes_path
 │   └── llm/          llm kernel 的原始碼夾：.exec → llm-kernel、llm/conf.json（出廠只有示範的假模型 fake，沒有金鑰）
 ├── tool/demo/        原型的 tools/（echo、fail、notool、add/、sleep/）
-├── iface/            proto9/iface（tool、tools、tools-cases）
-└── doc/              README.md（這一頁）、agent-1207.md（原型的 README）、home.md（佈局條文）
+├── tool/base/        最小工具包七支：now json_get json_ls index_view mail_send mail_ls mail_show（proto9/tool/base）
+├── iface/            proto9/iface（tooldef、tool、tools、tools-cases）
+└── doc/              README.md（這一頁）、agent.md（給 agent 讀的短文件，這夾的同名檔）、agent-1207.md（原型的 README）、home.md（佈局條文）
 ```
 
 跑起來的東西（kernel 的根、agent 的本體、log）一律放在 `$AOS_HOME` 外面（第11條），例如 `~/.aos/`。
 
-## 怎麼起 kernel 與一隻 agent
+## 起停：aos9-up、aos9-down
+
+安裝程式附的兩支小腳本（不進規範），`--help` 有全文：
+
+- `aos9-up`：起 kernel `main`（根在 `$AOS9_RUN/main`；`AOS9_RUN` 沒設＝`$AOS_HOME` 旁邊的 `run`，例如 `~/aos9/home` → `~/aos9/run`）。kernel 第一次起（還沒跑過任何東西）時順便 `kernel exec --cwd $AOS9_CWD $AOS_HOME/src/eca-claude`（`AOS9_CWD` 沒設＝`$HOME`）。`$AOS9_RUN/<名>.env` 每有一份就多起一個 kernel `<名>`，檔裡的 `NAME=value` 原樣放進那個 kernel 的 env（例如 `CLAUDE_CONFIG_DIR=…/.claude-alt`，第二個帳號）；值不印。kernel 的 env：拿掉 `AOS_HOME` 以外的 `AOS_*`、`$AOS_HOME/bin` 放 PATH 最前面。**直接關機（或 `kill -9`）之後**：kernel 名單上還記著 running 的，起好 kernel 後一隻隻 `kernel start` 回來，每隻底下的下屬也一樣往下；人自己 kill 的（記 stopped）不動。已經起著的 kernel 不碰，所以重複叫不會出事。
+- `aos9-down`：每個 kernel `ctl stop`（kernel 把手上的都改記 sleeping，下次 `aos9-up` 會叫醒），等它真的停；再把每隻 agent 的 eca 畫面（tmux session）關掉、等裡面的 CLI 結束；最後看還有沒有命令列帶著那個 kernel 根的行程，有就列出、退 1（不替你殺）。已經停了的不碰。
+
+## 怎麼起 kernel 與一隻 agent（手動）
 
 ```sh
 mkdir -p ~/.aos/run && K=~/.aos/run/K
@@ -49,7 +63,6 @@ kernel $K &                                            # 起一個 kernel
 aoscall $K kernel exec $AOS_HOME/src/alice             # 印 alice
 aoscall $K/kernel/procs/alice agent ask 'use add {"a": 2, "b": 3}'   # tool results: 5（假模型）
 aoscall $K kernel exec $AOS_HOME/src/llm               # 起 llm kernel（印它的名字）；llm models 會列出 fake
-aoscall $K kernel exec $AOS_HOME/bin/user-brain        # 起人腦 B；AOS_USER=$K/kernel/procs/<它> aos-user ls
 aoscall $K kernel exec $AOS_HOME/src/eca              # 一隻 eca（要裝好、登入好的 Claude Code；換 CLI：agent llm set $AOS_HOME/bin/eca-llm codex --model …）
 aoscall $K/kernel/procs/eca eca open                   # 開畫面，最後一行是名字：tmux attach -t <名字>
 aoscall $K kernel kill alice; kill %1                  # 停
@@ -61,10 +74,49 @@ aoscall $K kernel kill alice; kill %1                  # 停
 
 ## 驗收
 
-`proto9/install/test.sh > out.txt 2>&1`：裝到 `~/.aos/scratch/install/test-<時間>-XXXX/home`（不刪）→ 照 home.md 對各夾、`bin/` 只有指令、連結不出樹、沒有金鑰、樹裡沒有 repo 的路徑 → `AOS_HOME` 指過去、只用裝出來的那一份起 kernel、alice、llm kernel、user-brain，假模型問兩題 ；`$AOS_HOME/iface/tool`、`iface/tools` 量一支合的與一支不合的工具（洞 162）；暫存夾裡一份假的殼設定（`AOS_HOME`、`PATH`、`AOS_USER`）給一個乾淨的 bash 讀，`aos-user ls` 回 0；`bin/aos-mcp` 當 MCP 伺服器列 alice 的工具、叫 add；`src/eca` 起得來、`eca peek status`（不起 CLI、不叫模型）→ 停掉 → 比對整棵樹跑前跑後（路徑、型別、權限、大小、修改時間、連結）一樣（第12條）→ 確認沒留行程。最後一行 `TOTAL: N PASS, M FAIL`。不連網、不花額度；等待一律輪詢。
+`proto9/install/test.sh > out.txt 2>&1`：裝到 `~/.aos/scratch/install/test-<時間>-XXXX/home`（不刪；另裝一份帶 `--notes`、`--user-zone` 的 `home2`，使用者專區那幾項用它）→ 照 home.md 對各夾、`bin/` 只有指令、連結不出樹、沒有金鑰、樹裡沒有 repo 的路徑 → `AOS_HOME` 指過去、只用裝出來的那一份起 kernel、alice、llm kernel、user-brain，假模型問兩題 ；`$AOS_HOME/iface/tool`、`iface/tools` 量一支合的與一支不合的工具（洞 162）；暫存夾裡一份假的殼設定（`AOS_HOME`、`PATH`、`AOS_USER`）給一個乾淨的 bash 讀，`aos-user ls` 回 0；`bin/aos-mcp` 當 MCP 伺服器列 alice 的工具、叫 add；`src/eca` 起得來、`eca peek status`（不起 CLI、不叫模型）→ 停掉 → 比對整棵樹跑前跑後（路徑、型別、權限、大小、修改時間、連結）一樣（第12條）→ 確認沒留行程；第 6 節（第 6 步）：`tool/base` 七支各過 `iface/tooldef`、`src/eca-claude` 的連結與 notes_path、system＋`doc/agent.md` ≤ 3 KB，`aos9-up` 起 kernel 與 eca、`tools ls` 七支、叫 now／json_get／mail_ls、`aos-mcp` 列七支、重複 `aos9-up`、`alt.env` 起第二個 kernel（env 傳得到工具）、eca 底下派一隻、`kill -9` 整群＋停機時寄一封信 → `aos9-up` 三隻都回來、信收到了、log 沒 Traceback → `aos9-down` 沒留行程、名單都記 sleeping → 再 up 叫醒、再 down。最後一行 `TOTAL: N PASS, M FAIL`。不連網、不花額度；等待一律輪詢。
+
+## 第 7 步照著裝（使用者在 `~/aos9` 裝真的；第 6 步沒有做這些）
+
+先做：殼設定裡 proto8 那段（`~/.zshrc` 第 120～126 行、`~/.bashrc` 第 127～133 行）已經拿掉——不然 eca 裡 Claude Code 的 Bash 讀殼設定時 PATH 會被換成 proto8 的（計劃第八節第 3、4 條）。
+
+```sh
+# 1. 裝（帶日期的夾＋連結，換版時只換連結；計劃第八節第 8 條）
+mkdir -p ~/aos9 && cd ~/repo/aos
+proto9/install/install ~/aos9/home-$(date +%Y%m%d)
+ln -sfn home-$(date +%Y%m%d) ~/aos9/home
+```
+
+```sh
+# 2. 殼設定（~/.zshrc 與 ~/.bashrc 各加這兩行；自己加）
+export AOS_HOME="$HOME/aos9/home"
+export PATH="$AOS_HOME/bin:$PATH"
+```
+
+```sh
+# 3. 開一個新視窗，起（eca 在 ~/repo/aos 工作；AOS9_CWD 只有第一次起用得到）
+AOS9_CWD=~/repo/aos aos9-up          # 印 kernel main is up、started the eca、kernel ls -l 一行 running
+X=~/aos9/run/main/kernel/procs/eca-claude
+aoscall $X agent tools ls            # 七支
+aoscall $X eca open                  # 最後一行是畫面名字：tmux attach -t <名字>；第一次會問信不信任這個夾，答了 /mcp 才看得到 aos
+aoscall $X agent ask -- '一句話'      # 不開畫面也答，跟畫面是同一段對話
+# 換模型（預設是 Claude Code 自己的預設）：aoscall $X agent llm set $(aoscall $X agent llm) --model opus
+# 第二個帳號（R8）：echo "CLAUDE_CONFIG_DIR=$HOME/.claude-alt" > ~/aos9/run/alt.env; aos9-up   # 多一個 kernel alt 與它的 eca
+```
+
+```sh
+# 4. 停、確認
+aos9-down                            # 每個 kernel 印 stopped、畫面印 closed；退 0
+pgrep -af "$HOME/aos9"               # 沒東西（tmux 若是 eca 開的、你又在裡面開了別的 session，它會留著，見洞 171）
+# 隔天開機（或 17:00 直接關機後）：aos9-up 就好，被關機收掉的會叫回來
+```
+
+出事退回：`aos9-down`（停不乾淨就照它列的 pid 看）→ 殼設定那兩行拿掉 → 開新視窗；`~/aos9` 整夾要不要刪你自己定（裡面 `run/` 是對話與信，Claude 的對話本身在 `~/.claude/projects/-home-guanyu-repo-aos/`）。換新版：`install` 到新的日期夾 → `aos9-down` → `ln -sfn` 換連結 → `aos9-up`；退回舊版一樣只換連結。
 
 ## 還沒做的
 
+- 第 6 步自己定的與留著的洞：[洞170起-第6步](../../proto8/thinking/2026-12/09/洞170起-第6步.md)（171 tmux 伺服器會留著、172 關機後由 `aos9-up` 叫回來、173 話裡有 `--` 要先加 `--`、174 下屬拿到頂層的筆記路徑、175 eca 的模型與權限旗標、176 畫面第一次要答信任、177 收信提醒的字）。
+- 使用者專區（`user-brain`、`aos-user`、`AOS_USER`）預設不裝，程式與測試還在，下一輪拿掉。
 - ~~`iface/tool` 找不到 `tool_lib.py`（洞 162）~~：12-09 修了，照自己的位置先找 `../lib/checkers/`、再找 `../py/`。
 - 真的 CLI（Claude Code、codex、pi）不在 `test.sh` 裡測；要測用原型的 `eca.sh`（在 repo 裡跑）。
 - `aos-directive` 是 proto8 編出來的執行檔，有就複製、沒有就只印一句提醒（`schema-check` 的 `$ref`、`$env` 會改去 `PATH` 找）。

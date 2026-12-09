@@ -2,8 +2,15 @@
 # install: copies the agent-1207 prototype (proto9/experiments/agent-1207) and the checkers of proto9/py into a new
 # $AOS_HOME laid out as proto9/spec/aos/home.md says: bin/ lib/ src/ tool/ iface/ doc/. Everything is copied (no link back
 # into the repo); links made here are relative and stay inside the tree, so the tree can be moved or the repo removed.
-# usage: install <dest>      dest: an absolute or relative path that does not exist yet or is an empty folder;
-#                            anything else is refused (exit 2) -- remove the old tree yourself first (home.md rule 12).
+# Also the base tool pack (proto9/tool: tool/base/, lib/aostool/), the eca source folder src/eca-claude, doc/agent.md and
+# the start/stop scripts aos9-up, aos9-down (step 6 of the proto9 takeover plan).
+# usage: install [--notes PATH] [--user-zone] <dest>
+#        dest: an absolute or relative path that does not exist yet or is an empty folder; anything else is refused
+#              (exit 2) -- remove the old tree yourself first (home.md rule 12).
+#        --notes: the eca's notes file, written into src/eca-claude/notes_path and its system text (a path from the
+#              folder the eca works in, or absolute; default wf/ws/eca-aos/notes.md).
+#        --user-zone: also put user-brain and aos-user into bin/ and say how to set AOS_USER. Off by default: the user
+#              zone is gone (the user is an ordinary agent, 12-09); the programs stay in lib/agent-1207/ for now.
 # exit: 0 installed, 1 a step failed (the half-made tree is left for you to look at), 2 bad use.
 set -u
 umask 022
@@ -11,11 +18,24 @@ REPO=$(cd "$(dirname "$(realpath "$0")")/../.." && pwd) || exit 1
 P=$REPO/proto9/experiments/agent-1207        # the prototype: read only, never changed
 PY=$REPO/proto9/py                           # the checkers
 IF=$REPO/proto9/iface
+TP=$REPO/proto9/tool                         # the base tool pack
+IN=$REPO/proto9/install                      # this folder: the eca's system text, doc/agent.md, aos9-up, aos9-down
 LIBNAME=agent-1207                           # lib/agent-1207/ keeps the prototype's own relative layout
 
 die() { echo "error: install: $*"; exit "${2:-1}"; }
-[ $# -eq 1 ] || die "usage: install <dest>  (a new or empty folder; it becomes AOS_HOME)" 2
-case "$1" in -h|--help) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
+case "${1:-}" in -h|--help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
+NOTES=wf/ws/eca-aos/notes.md
+UZ=
+while [ $# -gt 1 ]; do
+  case "$1" in
+    --notes) [ $# -ge 3 ] || die "usage: install [--notes PATH] [--user-zone] <dest>" 2
+             NOTES=$2; shift 2
+             case "$NOTES" in ''|*$'\n'*) die "--notes takes one line, not empty" 2;; esac;;
+    --user-zone) UZ=1; shift;;
+    *) break;;
+  esac
+done
+[ $# -eq 1 ] || die "usage: install [--notes PATH] [--user-zone] <dest>  (a new or empty folder; it becomes AOS_HOME)" 2
 D=$1
 if [ -e "$D" ] || [ -L "$D" ]; then
   [ -d "$D" ] && [ ! -L "$D" ] || die "$D exists and is not a folder; refusing" 2
@@ -27,7 +47,7 @@ case "$D" in *[[:space:]]*) die "$D has white space in it; AOS_HOME cannot (home
 [ -d "$P" ] || die "the prototype is not at $P"
 
 L=$D/lib/$LIBNAME
-mkdir -p "$D/bin" "$D/lib" "$D/src" "$D/tool" "$D/iface" "$D/doc" "$L" "$D/lib/checkers" || die "mkdir failed"
+mkdir -p "$D/bin" "$D/lib" "$D/src" "$D/tool" "$D/iface" "$D/doc" "$L" "$D/lib/checkers" "$D/lib/aos9" || die "mkdir failed"
 
 # lib/agent-1207: the programs and the Python modules, plus builtin/ and llm/ (found by their place next to the programs).
 # Left out: defs/ (goes to src/), tools/ (goes to tool/demo/), the tests, the docs, the last outputs, __pycache__.
@@ -51,7 +71,12 @@ else echo "install: note: no aos-directive at $AD; schema-check will look on PAT
 # tool/demo: the prototype's example tools (one pack); file tools stay files, folder tools stay folders.
 mkdir -p "$D/tool/demo" && cp -a "$P/tools/." "$D/tool/demo/" || die "copy tools failed"
 
-# iface/: proto9/iface as it is.
+# tool/base + lib/aostool: the base tool pack (proto9/tool/README.md: each tool finds lib/aostool/ above it).
+mkdir -p "$D/tool/base" "$D/lib/aostool" && cp -a "$TP/base/." "$D/tool/base/" \
+  && cp -a "$TP/lib/aostool/." "$D/lib/aostool/" || die "copy the base tool pack failed"
+rm -rf "$D/lib/aostool/__pycache__"
+
+# iface/: proto9/iface as it is (tooldef, and the old tool, tools, tools-cases).
 cp -a "$IF/." "$D/iface/" || die "copy iface failed"
 
 # src/<name>: each source folder of defs/. Links into the prototype are made again as relative links to the same
@@ -98,18 +123,40 @@ cat > "$D/src/llm/llm/conf.json" <<EOF || die "write conf.json failed"
  "presets": []}
 EOF
 
+# src/eca-claude: the eca to use (plan R4): its llm is the tree's eca-llm on Claude Code (the account is the env's
+# CLAUDE_CONFIG_DIR, none = ~/.claude; the model is Claude Code's own default), the seven base tools, the new_mail hook,
+# a short system text, notes_path (read by wf/tools/compact_reload.sh after a compact).
+E=$D/src/eca-claude
+mkdir -p "$E/agent/tools" "$E/agent/hooks/new_mail/notify" || die "make src/eca-claude failed"
+ln -s ../../lib/$LIBNAME/agent-src "$E/.exec" || die "link src/eca-claude/.exec failed"
+echo "../../../lib/$LIBNAME/eca-llm claude --tools Read,Write,Edit,Glob,Grep,Bash,Agent,Skill --permission-mode dontAsk --allowedTools Read,Glob,Grep,Write,Edit,Bash,mcp__aos" \
+  > "$E/agent/llm" || die "write src/eca-claude/agent/llm failed"
+for t in "$D"/tool/base/*/; do
+  t=$(basename "$t"); ln -s "../../../../tool/base/$t" "$E/agent/tools/$t" || die "link tool $t failed"
+done
+ln -s ../../../../../../lib/$LIBNAME/builtin/mail_notify "$E/agent/hooks/new_mail/notify/mail_notify" || die "link mail_notify failed"
+{ cat "$IN/eca-claude-system.md" && echo "Your notes: $NOTES (from the folder you work in, unless absolute); read them first, keep them current."; } \
+  > "$E/agent/system.md" || die "write src/eca-claude/agent/system.md failed"
+echo "$NOTES" > "$E/notes_path" || die "write src/eca-claude/notes_path failed"
+
+# lib/aos9 + bin: aos9-up and aos9-down, the start and stop scripts that come with this install (not in any spec).
+for c in aos9-up aos9-down; do
+  cp "$IN/$c" "$D/lib/aos9/$c" && chmod 755 "$D/lib/aos9/$c" || die "copy $c failed"
+done
+
 # bin/: what a person types, as relative links into lib/ (the programs find their neighbours through the real path).
-for c in kernel aoscall layout-check llm-kernel user-brain aos-user aos-mcp eca-llm; do
+for c in kernel aoscall layout-check llm-kernel aos-mcp eca-llm ${UZ:+user-brain aos-user}; do
   ln -s "../lib/$LIBNAME/$c" "$D/bin/$c" || die "link bin/$c failed"
 done
 for c in schema-check iface-check iface-ls iface-test; do
   ln -s "../lib/checkers/$c" "$D/bin/$c" || die "link bin/$c failed"
 done
+for c in aos9-up aos9-down; do ln -s "../lib/aos9/$c" "$D/bin/$c" || die "link bin/$c failed"; done
 [ -e "$D/lib/checkers/aos-directive" ] && { ln -s ../lib/checkers/aos-directive "$D/bin/aos-directive" || die "link aos-directive failed"; }
 
 # doc/: how to use it, and the prototype's README as it was.
 cp "$REPO/proto9/install/README.md" "$D/doc/README.md" && cp "$P/README.md" "$D/doc/agent-1207.md" \
-  && cp "$REPO/proto9/spec/aos/home.md" "$D/doc/home.md" || die "copy doc failed"
+  && cp "$REPO/proto9/spec/aos/home.md" "$D/doc/home.md" && cp "$IN/agent.md" "$D/doc/agent.md" || die "copy doc failed"
 
 # compile the modules now: python would otherwise write lib/*/__pycache__ on the first run (home.md rule 12).
 python3 -m compileall -q "$D/lib" >/dev/null || die "compileall failed"
@@ -118,4 +165,7 @@ python3 -m compileall -q "$D/lib" >/dev/null || die "compileall failed"
 chmod -R go-w "$D" || die "chmod failed"
 echo "installed: $D"
 echo "next: in your shell's profile: export AOS_HOME=$D; export PATH=\$AOS_HOME/bin:\$PATH"
-echo "      and, once your brain B runs (aoscall <K> kernel exec \$AOS_HOME/bin/user-brain): export AOS_USER=<K>/kernel/procs/<B>  (user.md: then aos-user <command> talks to B)"
+echo "      then aos9-up starts a kernel and the eca (src/eca-claude), aos9-down stops them (doc/README.md)"
+if [ -n "$UZ" ]; then
+  echo "      and, once your brain B runs (aoscall <K> kernel exec \$AOS_HOME/bin/user-brain): export AOS_USER=<K>/kernel/procs/<B>  (user.md: then aos-user <command> talks to B)"
+fi

@@ -1,0 +1,39 @@
+How an aos agent looks at itself, reads and sends mail, starts an agent under it, and finds its tools (short, for agents).
+
+# aos for an agent
+
+You are a running aos agent. Your root is `$AOS_AGENT_SELF` (a folder); `$AOS_HOME` is the install.
+Talk to any aos thing with `aoscall <root> <words...>` (stdin goes along; the exit code is its answer: 0 ok).
+
+## Yourself
+
+    aoscall "$AOS_AGENT_SELF" agent status      # idle / busy / ...
+    aoscall "$AOS_AGENT_SELF" agent tools ls    # your tools (the same ones the MCP server "aos" shows)
+    aoscall "$AOS_AGENT_SELF" agent tokens      # what you have used
+    aoscall "$AOS_AGENT_SELF" src               # the source folder you were started from
+    aoscall "$AOS_AGENT_SELF" log               # your log
+
+## Mail
+
+Use the tools: `mail_send` (`to`: the other agent's root, or `re`: the number of a letter you got; `status`: REQUEST,
+PROGRESS, DONE, BLOCKED, NEEDS-USER or FAILED; `title`; `text`), `mail_ls`, `mail_show` (`n`; the letter is gone after
+reading unless `keep`). New mail comes to you as a line starting with `[mail]`.
+
+## An agent under you
+
+You are also a kernel: agents you start are yours.
+
+    id=$(aoscall "$AOS_AGENT_SELF" kernel exec --cwd "$PWD" "$AOS_HOME/src/eca-claude" | tail -n 1)
+    sub=$AOS_AGENT_SELF/kernel/procs/$id
+    aoscall "$sub" agent ask -- 'one short question'  # waits for its answer (-- : the text may hold --words)
+    aoscall "$sub" agent say -- 'work to do; mail me (my root is ...) when done'   # does not wait
+    aoscall "$AOS_AGENT_SELF" kernel ls -l             # yours, and how they are
+    aoscall "$AOS_AGENT_SELF" kernel kill "$id"        # stop it (kept: kernel start "$id" runs it again)
+
+Its model is Claude Code's default; to change it before giving it work:
+`aoscall "$sub" agent llm` prints its llm line; `aoscall "$sub" agent llm set <that line, with --model ...>`.
+
+## Tools
+
+The base tools are in `$AOS_HOME/tool/base/<name>/` (`tooldef.json` says what each takes). Add one to yourself:
+`aoscall "$AOS_AGENT_SELF" agent tools add <absolute path>`.

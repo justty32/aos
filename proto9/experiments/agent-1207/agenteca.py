@@ -11,6 +11,8 @@ import ecalib as E
 from agentbase import log, reply
 
 PEEKABLE = ('status', 'usage')
+# what the screen's CLI gets from this agent's env, not from the tmux server's (ours; hole 170)
+SCREEN_ENV = ('AOS_HOME', 'PATH', 'CLAUDE_CONFIG_DIR', 'CODEX_HOME')
 USAGE = 'usage: eca open [-a] | close | watch | peek <command>   (peek: ' + ', '.join(PEEKABLE) + ')'
 
 
@@ -110,9 +112,17 @@ class EcaMixin:
         argv, keep = E.screen_argv(kind, flags, self.proc, sid, system)
         if keep:
             E.write_session(self.proc, kind, keep)     # eca rule 6: the llm path goes on with this conversation
-        cmd = ' '.join(shlex.quote(a) for a in argv)
+        # the pane's env is the tmux server's, not ours (a server someone else started keeps its own): the names that
+        # pick the CLI's account and the aos tree go over as ours, set or unset (step 6, hole 170)
+        envs, unset = [], []
+        for v in SCREEN_ENV:
+            if v in os.environ:
+                envs += ['-e', f'{v}={os.environ[v]}']
+            else:
+                unset += ['-u', v]
+        cmd = ' '.join(shlex.quote(a) for a in (['env'] + unset if unset else []) + argv)
         rc, msg = tmux('new-session', '-d', '-s', name, '-x', '200', '-y', '50', '-c', self.cwd or self.proc,
-                       '-e', f'{E.SELF_ENV}={self.proc}', cmd)
+                       '-e', f'{E.SELF_ENV}={self.proc}', *envs, cmd)
         if rc != 0:
             return reply(out, 1, f'eca open: tmux new-session exited {rc}: {msg.strip()[:300]}')
         log(f'eca: screen open: {name} ({kind})')

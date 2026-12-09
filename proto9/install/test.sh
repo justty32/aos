@@ -2,6 +2,8 @@
 # test.sh: checks proto9/install/install -- installs into a new scratch folder, checks the tree against
 # proto9/spec/aos/home.md, then runs a kernel and an agent from the installed copy only (fake model, no network)
 # and checks the installed tree did not change. Prints PASS/FAIL per item and "TOTAL: N PASS, M FAIL".
+# Step 6: also the base tool pack, src/eca-claude, doc/agent.md and aos9-up/aos9-down (start, run again, a cut-off with
+# kill -9 and a letter put in while it is down, stop, wake), all with the fake model.
 # usage: proto9/install/test.sh > out.txt 2>&1      scratch: ~/.aos/scratch/install/test-<time>-XXXX/ (left in place)
 [ -n "${INSTALL_TEST_CAPPED:-}" ] || INSTALL_TEST_CAPPED=1 exec timeout -k 10 300 "$0" "$@"
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
@@ -33,13 +35,20 @@ OUT=$("$HERE/install" "$H" 2>&1); rc=$?
 OUT=$("$HERE/install" "$W/with space" 2>&1); rc=$?
 [ $rc = 2 ] && ok "1.3 a dest with white space -> 2 (home.md rule 1)" || no "1.3 a dest with white space -> 2" "rc=$rc"
 rm -rf "$W/with space"
+H2=$W/home2       # a second install with --user-zone (the user zone is off by default since 12-09; its tests use this one)
+OUT=$("$HERE/install" --notes some/where/notes.md --user-zone "$H2" 2>&1); rc=$?
+[ $rc = 0 ] && [ "$(cat "$H2/src/eca-claude/notes_path")" = some/where/notes.md ] && grep -q '^Your notes: some/where/notes.md ' "$H2/src/eca-claude/agent/system.md" \
+  && ok "1.4 install --notes some/where/notes.md -> 0; src/eca-claude/notes_path and the system text name it" || no "1.4 install --notes" "rc=$rc: $OUT"
+[ -x "$H2/bin/user-brain" ] && [ -x "$H2/bin/aos-user" ] && printf '%s' "$OUT" | grep -q AOS_USER \
+  && ok "1.5 install --user-zone: bin/user-brain, bin/aos-user and the AOS_USER hint" || no "1.5 install --user-zone" "$OUT"
 
 echo; echo "# 2. the layout (home.md)"
 for d in bin lib src tool iface doc; do c "2.1 \$AOS_HOME/$d/ is a folder (rules 2-7)" test -d "$H/$d" -a ! -L "$H/$d"; done
 c "2.2 nothing else at the top" bash -c '[ "$(ls -A "$0" | tr "\n" " ")" = "bin doc iface lib src tool " ]' "$H"
-for x in kernel aoscall layout-check llm-kernel user-brain aos-user aos-mcp eca-llm schema-check iface-check iface-ls iface-test; do
+for x in kernel aoscall layout-check llm-kernel aos-mcp eca-llm schema-check iface-check iface-ls iface-test aos9-up aos9-down; do
   c "2.3 bin/$x: a link into lib/, executable (rules 2, 8, 9)" bash -c '[ -L "$0" ] && [ -x "$0" ] && case "$(realpath "$0")" in "$1"/lib/*) true;; *) false;; esac' "$H/bin/$x" "$H"
 done
+c "2.3b by default no user zone: no bin/user-brain, bin/aos-user (12-09: the user is an ordinary agent)" bash -c '[ ! -e "$0/bin/user-brain" ] && [ ! -e "$0/bin/aos-user" ]' "$H"
 c "2.4 bin/ holds only executables (rule 8)" bash -c 'for f in "$0"/bin/*; do [ -f "$f" ] && [ -x "$f" ] || exit 1; done' "$H"
 c "2.5 no .py module in bin/ (libraries go to lib/, rule 8)" bash -c '! ls "$0"/bin | grep -q "\.py$"' "$H"
 c "2.6 src/alice: a source folder kernel exec can start (.exec runs) (rules 4, 9)" test -x "$H/src/alice/.exec"
@@ -54,6 +63,27 @@ c "2.14 no key in the tree: no *.key, conf.json has no key_file (rule 13)" bash 
 c "2.15 nothing in the tree names the repo (no path back into it)" bash -c '! grep -rIl -- "$1" "$0"' "$H" "$(cd "$HERE/../.." && pwd)"
 c "2.16 src/eca: an eca's source folder: .exec runs, agent/llm is the tree's own eca-llm (a relative path inside the tree; round 14)" \
   bash -c '[ -x "$0/src/eca/.exec" ] && read -r f r < "$0/src/eca/agent/llm" && case "$f" in /*) false;; esac && [ "$(realpath -m "$0/src/eca/agent/$f")" = "$0/lib/agent-1207/eca-llm" ] && [ -x "$0/src/eca/agent/$f" ]' "$H"
+
+# step 6: the base tool pack, the eca source folder, doc/agent.md, aos9-up/down
+TOOLS="index_view json_get json_ls mail_ls mail_send mail_show now"
+c "2.17 tool/base/ holds the seven base tools, lib/aostool/ their module (home.md rules 3, 5)" \
+  bash -c '[ "$(ls "$0/tool/base" | tr "\n" " ")" = "$1 " ] && [ -f "$0/lib/aostool/__init__.py" ]' "$H" "$TOOLS"
+for t in $TOOLS; do
+  OUT=$("$H/iface/tooldef" "$H/tool/base/$t" 2>&1); rc=$?
+  [ $rc = 0 ] && [ "$OUT" = ok ] && ok "2.18 \$AOS_HOME/iface/tooldef tool/base/$t -> ok (tooldef 0.2.0)" || no "2.18 iface/tooldef tool/base/$t" "rc=$rc: $OUT"
+done
+E=$H/src/eca-claude
+c "2.19 src/eca-claude: .exec runs; agent/llm is the tree's eca-llm on claude (relative, inside the tree)" \
+  bash -c '[ -x "$0/.exec" ] && read -r f c r < "$0/agent/llm" && case "$f" in /*) false;; esac && [ "$c" = claude ] && [ "$(realpath -m "$0/agent/$f")" = "$1/lib/agent-1207/eca-llm" ]' "$E" "$H"
+c "2.20 src/eca-claude/agent/tools: the seven base tools, links into tool/base" \
+  bash -c 'for t in $2; do [ "$(realpath "$0/agent/tools/$t")" = "$1/tool/base/$t" ] || exit 1; done; [ "$(ls "$0/agent/tools" | wc -l)" = 7 ]' "$E" "$H" "$TOOLS"
+c "2.21 src/eca-claude: new_mail notify hook mail_notify; notes_path wf/ws/eca-aos/notes.md (the default)" \
+  bash -c '[ "$(realpath "$0/agent/hooks/new_mail/notify/mail_notify")" = "$1/lib/agent-1207/builtin/mail_notify" ] && [ "$(cat "$0/notes_path")" = wf/ws/eca-aos/notes.md ]' "$E" "$H"
+c "2.22 the eca's system text plus doc/agent.md: 3 KB at most together (plan R5)" \
+  bash -c '[ $(( $(wc -c < "$0/agent/system.md") + $(wc -c < "$1/doc/agent.md") )) -le 3072 ]' "$E" "$H"
+for x in aos9-up aos9-down; do
+  c "2.23 bin/$x: a link into lib/aos9/, executable" bash -c '[ -L "$0" ] && [ -x "$0" ] && [ "$(realpath "$0")" = "$1/lib/aos9/$2" ]' "$H/bin/$x" "$H" "$x"
+done
 
 export AOS_HOME=$H
 export PATH=$H/bin:/usr/bin:/bin
@@ -96,21 +126,21 @@ OUT=$(aoscall "$LK" llm models 2>&1); rc=$?
 [ $rc = 0 ] && printf '%s\n' "$OUT" | grep -q '^fake	' && ok "4.8 the llm kernel from src/llm: llm models -> fake (the shipped example)" || no "4.8 llm models" "rc=$rc: $OUT"
 OUT=$(printf '{"system": "", "history": [{"role": "user", "text": "hi"}], "tools": []}' | aoscall "$LK" llm call --model fake 2>&1); rc=$?
 [ $rc = 0 ] && printf '%s' "$OUT" | grep -q '"text"' && ok "4.9 llm call --model fake -> a reply" || no "4.9 llm call --model fake" "rc=$rc: $OUT"
-OUT=$(aoscall "$K" kernel exec "$H/bin/user-brain" 2>&1); rc=$?
+OUT=$(aoscall "$K" kernel exec "$H2/bin/user-brain" 2>&1); rc=$?
 B=$K/kernel/procs/$(printf '%s\n' "$OUT" | tail -1)
-[ $rc = 0 ] && ok "4.10 kernel exec \$AOS_HOME/bin/user-brain -> 0" || no "4.10 kernel exec user-brain" "rc=$rc: $OUT"
+[ $rc = 0 ] && ok "4.10 kernel exec bin/user-brain (the --user-zone install) -> 0" || no "4.10 kernel exec user-brain" "rc=$rc: $OUT"
 waitfor '[ -S "$B/.sock" ]' 300 || true
-OUT=$(AOS_USER=$B aos-user ls 2>&1); rc=$?
+OUT=$(AOS_USER=$B "$H2/bin/aos-user" ls 2>&1); rc=$?
 [ $rc = 0 ] && ok "4.11 bin/aos-user ls (AOS_USER=B) -> 0" || no "4.11 aos-user ls" "rc=$rc: $OUT"
 # user.md header and rule 5: AOS_USER (absolute) is set in the shell's profile like AOS_HOME; here a fake profile in the run
 # folder, read by a fresh bash that has no AOS_* of its own (the real profile is never touched)
 PROF=$R/fake-profile
-printf 'export AOS_HOME=%s\nexport PATH=$AOS_HOME/bin:/usr/bin:/bin\nexport AOS_USER=%s\n' "$H" "$B" > "$PROF"
+printf 'export AOS_HOME=%s\nexport PATH=$AOS_HOME/bin:/usr/bin:/bin\nexport AOS_USER=%s\n' "$H2" "$B" > "$PROF"
 OUT=$(env -u AOS_HOME -u AOS_USER bash --noprofile --norc -c '. "$0"; aos-user ls; echo "rc=$?"; aoscall "$AOS_USER" state' "$PROF" 2>&1); rc=$?
 printf '%s\n' "$OUT" | grep -q '^rc=0$' && printf '%s\n' "$OUT" | tail -1 | grep -q '^running$' \
   && ok "4.12 a fake shell profile sets AOS_HOME, PATH, AOS_USER: a new shell runs aos-user ls -> 0, aoscall \$AOS_USER state -> running (user.md header, rule 5)" \
   || no "4.12 aos-user through a fake profile" "rc=$rc: $(printf '%s' "$OUT" | tail -3)"
-OUT=$(env -u AOS_USER aos-user ls 2>&1); rc=$?
+OUT=$(env -u AOS_USER "$H2/bin/aos-user" ls 2>&1); rc=$?
 [ $rc = 2 ] && printf '%s\n' "$OUT" | head -1 | grep -q '^error: aos-user: AOS_USER' && ok "4.13 aos-user with no AOS_USER -> 2, 'error: aos-user: AOS_USER ...'" || no "4.13 aos-user with no AOS_USER -> 2" "rc=$rc: $OUT"
 # aos mcp from bin/ (round 14): an MCP server over stdio for one agent's own tools
 OUT=$(printf '%s\n' '{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "0"}}}' \
@@ -143,6 +173,82 @@ AFTER=$(snap)
 [ "$BEFORE" = "$AFTER" ] && ok "5.3 \$AOS_HOME is the same after the run: nothing written into it (rule 12)" \
   || no "5.3 \$AOS_HOME unchanged (rule 12)" "$(diff <(printf '%s\n' "$BEFORE") <(printf '%s\n' "$AFTER") | head -5)"
 c "5.4 the running things are under the run folder, not AOS_HOME (rule 11)" test -d "$K/kernel/procs"
+
+echo; echo "# 6. aos9-up / aos9-down (step 6): the eca from src/eca-claude, a second kernel, a cut-off, stop, wake"
+R9=$W/run9; export AOS9_RUN=$R9 AOS9_CWD=$W
+X=$R9/main/kernel/procs/eca-claude
+OUT=$(aos9-up 2>&1); rc=$?
+[ $rc = 0 ] && printf '%s\n' "$OUT" | grep -q "^aos9-up: started the eca: $X " && printf '%s\n' "$OUT" | grep -q "^eca-claude	running	$H/src/eca-claude$" \
+  && ok "6.1 aos9-up -> 0: kernel main at \$AOS9_RUN/main, the eca from src/eca-claude running" || no "6.1 aos9-up" "rc=$rc: $OUT"
+OUT=$(aoscall "$X" cwd 2>&1)
+[ "$OUT" = "$W" ] && ok "6.2 the eca's cwd is AOS9_CWD" || no "6.2 the eca's cwd" "$OUT"
+OUT=$(aoscall "$X" agent tools ls 2>&1); rc=$?
+[ $rc = 0 ] && [ "$(printf '%s\n' "$OUT" | cut -f1 | tr '\n' ' ')" = "$TOOLS " ] && ok "6.3 X agent tools ls: the seven base tools" || no "6.3 tools ls" "rc=$rc: $OUT"
+OUT=$(echo '{}' | aoscall "$X" agent tools call now 2>&1); rc=$?
+[ $rc = 0 ] && printf '%s' "$OUT" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$' && ok "6.4 tools call now -> a UTC time" || no "6.4 tools call now" "rc=$rc: $OUT"
+printf '{"a": {"b": [1, 2]}}\n' > "$W/j.json"
+OUT=$(echo '{"path": "j.json#/a/b"}' | aoscall "$X" agent tools call json_get 2>&1); rc=$?
+[ $rc = 0 ] && [ "$OUT" = "[1, 2]" -o "$OUT" = "[1,2]" ] && ok "6.5 tools call json_get j.json#/a/b (relative to the eca's cwd) -> [1, 2]" || no "6.5 tools call json_get" "rc=$rc: $OUT"
+OUT=$(echo '{}' | aoscall "$X" agent tools call mail_ls 2>&1); rc=$?
+[ $rc = 0 ] && [ "$OUT" = "[no letters]" ] && ok "6.6 tools call mail_ls -> [no letters]" || no "6.6 tools call mail_ls" "rc=$rc: $OUT"
+OUT=$(printf '%s\n' '{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "0"}}}' \
+  '{"jsonrpc": "2.0", "id": 2, "method": "tools/list"}' '{"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "now", "arguments": {}}}' \
+  | timeout 60 aos-mcp "$X" 2>&1); rc=$?
+[ $rc = 0 ] && printf '%s\n' "$OUT" | python3 -c '
+import json, sys
+r = {m["id"]: m for m in map(json.loads, sys.stdin) if "id" in m}
+names = " ".join(sorted(t["name"] for t in r[2]["result"]["tools"]))
+sys.exit(0 if names == sys.argv[1] and not r[3]["result"]["isError"] else 1)' "$TOOLS" && ok "6.7 aos-mcp X: tools/list = the seven, tools/call now -> not an error" || no "6.7 aos-mcp on the eca" "rc=$rc: $(printf '%s' "$OUT" | head -c 300)"
+OUT=$(aos9-up 2>&1); rc=$?
+[ $rc = 0 ] && printf '%s\n' "$OUT" | grep -q '^aos9-up: kernel main is up already' && [ "$(aoscall "$R9/main" kernel ls | wc -l)" = 1 ] \
+  && ok "6.8 aos9-up again -> 0, 'up already', still one eca" || no "6.8 aos9-up again" "rc=$rc: $OUT"
+# a second kernel from <name>.env; its env reaches the agents (a tool that prints it)
+printf 'AOS9_TEST_MARK=alt-kernel\n# a comment\n' > "$R9/alt.env"
+mkdir -p "$W/envtool" && printf '#!/bin/sh\nprintf "%%s\\n" "$AOS9_TEST_MARK"\n' > "$W/envtool/.exec" && chmod +x "$W/envtool/.exec" \
+  && printf '{"name": "envtool", "description": "Print a mark.", "inputSchema": {"type": "object", "properties": {}}}\n' > "$W/envtool/tooldef.json"
+XA=$R9/alt/kernel/procs/eca-claude
+OUT=$(aos9-up 2>&1); rc=$?
+aoscall "$XA" agent tools add "$W/envtool" >/dev/null 2>&1
+OUT2=$(echo '{}' | aoscall "$XA" agent tools call envtool 2>&1)
+[ $rc = 0 ] && printf '%s\n' "$OUT" | grep -q "^aos9-up: started the eca: $XA " && [ "$OUT2" = alt-kernel ] \
+  && ok "6.9 \$AOS9_RUN/alt.env -> aos9-up starts kernel alt with that env and its own eca (a tool there sees AOS9_TEST_MARK)" || no "6.9 alt.env" "rc=$rc: $OUT | $OUT2"
+# a subagent under the eca; the fake model so the letter below is answered without a CLI
+OUT=$(aoscall "$X" kernel exec --cwd "$W" "$H/src/eca-claude" 2>&1); rc=$?
+XS=$X/kernel/procs/$(printf '%s\n' "$OUT" | tail -1)
+waitfor '[ -S "$XS/.sock" ]' 100 || true
+aoscall "$X" agent llm set "$H/lib/agent-1207/fake-llm" >/dev/null 2>&1
+[ $rc = 0 ] && [ "$(aoscall "$XS" state 2>&1)" = running ] && ok "6.10 X kernel exec src/eca-claude -> a subagent under the eca (doc/agent.md)" || no "6.10 subagent" "rc=$rc: $OUT"
+# the cut-off: kill -9 everything of this scratch folder (like a machine turned off), then a letter while it is down
+for p in $(pgrep -f -- "$W"); do kill -9 "$p" 2>/dev/null; done
+waitfor '[ -z "$(pgrep -f -- "$W")" ]' 100 && ok "6.11 kill -9 every process of the scratch folder (a cut-off)" || no "6.11 kill -9" "$(pgrep -af -- "$W")"
+printf '{"id": 1, "from": "/nowhere/sender", "to": "%s", "at": "2026-12-09T00:00:00Z", "status": "PROGRESS", "title": "while you were down"}' "$X" \
+  | aoscall "$X/agent/mail" put >/dev/null 2>&1
+c "6.12 a letter put while it is down goes to its spool" bash -c '[ -n "$(ls "$0/agent/mail/spool")" ]' "$X"
+OUT=$(aos9-up 2>&1); rc=$?
+[ $rc = 0 ] && printf '%s\n' "$OUT" | grep -q "^aos9-up: started again: $X " && printf '%s\n' "$OUT" | grep -q "^aos9-up: started again: $XS " \
+  && printf '%s\n' "$OUT" | grep -q "^aos9-up: started again: $XA " \
+  && ok "6.13 aos9-up after the cut-off -> 0: the eca, its subagent and the alt eca started again" || no "6.13 aos9-up after a cut-off" "rc=$rc: $OUT"
+c "6.14 ... each answers state: running" bash -c 'for x in "$@"; do [ "$(aoscall "$x" state)" = running ] || exit 1; done' "$X" "$XS" "$XA"
+waitfor '[ "$(aoscall "$X" agent status)" = idle ] && aoscall "$X" agent history ls | grep -q "while you were down"' 200 \
+  && ok "6.15 the letter put while it was down came in (new_mail: the eca was told and answered)" || no "6.15 the letter came in" "$(aoscall "$X" agent history ls 2>&1 | tail -2)"
+OUT=$(aoscall "$X" log 2>&1)
+! printf '%s' "$OUT" | grep -q Traceback && ok "6.16 no Traceback in the eca's log" || no "6.16 Traceback in the log"
+OUT=$(aos9-down 2>&1); rc=$?
+[ $rc = 0 ] && printf '%s\n' "$OUT" | grep -q '^aos9-down: kernel main stopped' && printf '%s\n' "$OUT" | grep -q '^aos9-down: kernel alt stopped' \
+  && ok "6.17 aos9-down -> 0: kernels main and alt stopped" || no "6.17 aos9-down" "rc=$rc: $OUT"
+waitfor '[ -z "$(pgrep -f -- "$W")" ]' 50 && ok "6.18 ... no process left with the scratch folder in its command line" || no "6.18 processes left" "$(pgrep -af -- "$W")"
+c "6.19 ... the registries say sleeping (the eca in main and alt, the subagent in the eca's)" \
+  bash -c 'for f in "$0/main/kernel/registry.json" "$0/alt/kernel/registry.json" "$1/kernel/registry.json"; do grep -q "\"status\": \"sleeping\"" "$f" && ! grep -q "\"status\": \"running\"" "$f" || exit 1; done' "$R9" "$X"
+OUT=$(aos9-down 2>&1); rc=$?
+[ $rc = 0 ] && printf '%s\n' "$OUT" | grep -q '^aos9-down: kernel main is down already' && ok "6.20 aos9-down again -> 0, 'down already'" || no "6.20 aos9-down again" "rc=$rc: $OUT"
+OUT=$(aos9-up 2>&1); rc=$?
+[ $rc = 0 ] && ! printf '%s\n' "$OUT" | grep -q 'started' && waitfor '[ "$(aoscall "$XS" state 2>&1)" = running ]' 100 \
+  && ok "6.21 aos9-up after aos9-down -> 0: the kernels wake their procs (nothing started again, no new eca)" || no "6.21 aos9-up after down" "rc=$rc: $OUT"
+OUT=$(aos9-down 2>&1); rc=$?
+[ $rc = 0 ] && waitfor '[ -z "$(pgrep -f -- "$W")" ]' 50 && ok "6.22 aos9-down -> 0, nothing left" || no "6.22 aos9-down" "rc=$rc: $OUT"
+AFTER=$(snap)
+[ "$BEFORE" = "$AFTER" ] && ok "6.23 \$AOS_HOME still the same: aos9-up/down and the eca wrote nothing into it (rule 12)" \
+  || no "6.23 \$AOS_HOME unchanged" "$(diff <(printf '%s\n' "$BEFORE") <(printf '%s\n' "$AFTER") | head -5)"
 
 echo; echo "TOTAL: $PASS PASS, $FAIL FAIL"
 [ "$FAIL" = 0 ]

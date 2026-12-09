@@ -1,0 +1,115 @@
+#!/bin/bash
+# aos9-up: starts the kernels of one aos install and, on a kernel's first start, its eca; brings back what a cut-off
+# kernel (a machine turned off, kill -9) left marked stopped. Safe to run again: a kernel that is up is left alone.
+# usage: aos9-up            (no arguments)
+# env:   AOS_HOME   the install (required; home.md rule 1)
+#        AOS9_RUN   where the kernels run (home.md rule 11); default: the folder next to AOS_HOME named run
+#        AOS9_CWD   the eca's cwd, used only when a kernel starts for the first time; default: $HOME
+# kernels: "main" always, at $AOS9_RUN/main; one more for each $AOS9_RUN/<name>.env (lines NAME=value, put in that
+#          kernel's env as they are, e.g. CLAUDE_CONFIG_DIR=/home/me/.claude-alt; main.env is main's). Values are never
+#          printed.
+# first start of a kernel (it has never run a proc): kernel exec --cwd $AOS9_CWD $AOS_HOME/src/eca-claude.
+# after a cut-off: the procs its registry still had as running are started again (kernel start), and inside each of
+#          them the subagents it still had as running, and so on down; procs someone stopped stay stopped.
+# exit: 0 all up, 1 something did not come up (said on stdout), 2 bad use.
+set -u
+case "${1:-}" in -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
+[ $# -eq 0 ] || { echo "error: aos9-up: no arguments (see aos9-up --help)"; exit 2; }
+[ -n "${AOS_HOME:-}" ] || { echo "error: aos9-up: AOS_HOME is not set (home.md rule 1)"; exit 2; }
+case "$AOS_HOME" in /*) ;; *) echo "error: aos9-up: AOS_HOME must be absolute"; exit 2;; esac
+[ -x "$AOS_HOME/bin/kernel" ] || { echo "error: aos9-up: no kernel at $AOS_HOME/bin/kernel"; exit 2; }
+RUN=${AOS9_RUN:-$(dirname "$AOS_HOME")/run}
+case "$RUN" in /*) ;; *) echo "error: aos9-up: AOS9_RUN must be absolute"; exit 2;; esac
+CWD=${AOS9_CWD:-$HOME}
+[ -d "$CWD" ] || { echo "error: aos9-up: AOS9_CWD $CWD is not a folder"; exit 2; }
+ECA=$AOS_HOME/src/eca-claude
+CALL=$AOS_HOME/bin/aoscall
+mkdir -p "$RUN" || { echo "error: aos9-up: cannot make $RUN"; exit 1; }
+BAD=0
+
+# up ROOT: does ROOT answer "state" with running (5 s at most)?
+up() { [ "$(timeout -k 1 5 "$CALL" "$1" state </dev/null 2>/dev/null | head -n 1)" = running ]; }
+# waitup ROOT: up within 15 s
+waitup() { local i=0; while [ $i -lt 75 ]; do up "$1" && return 0; sleep 0.2; i=$((i+1)); done; return 1; }
+# lost ROOT: the ids ROOT's registry has as exec'd and running (it ended without putting them to sleep)
+lost() {
+  python3 -c 'import json, sys
+try:
+    d = json.load(open(sys.argv[1]))
+except Exception:
+    sys.exit(0)
+for i, e in d.items():
+    if isinstance(e, dict) and e.get("kind") == "exec" and e.get("status") == "running":
+        print(i)' "$1/kernel/registry.json"
+}
+# revive ROOT ID...: ROOT is up again; start each lost ID under it, then the ones each of them lost, and so on down
+revive() {
+  local root=$1 id x sub; shift
+  for id in "$@"; do
+    x=$root/kernel/procs/$id
+    sub=$(lost "$x")                       # read before it starts: it marks them stopped when it loads
+    if out=$(timeout -k 1 30 "$CALL" "$root" kernel start "$id" </dev/null 2>&1) && waitup "$x"; then
+      echo "aos9-up: started again: $x (it was running when its kernel was cut off)"
+      # shellcheck disable=SC2086
+      [ -n "$sub" ] && revive "$x" $sub
+    else
+      echo "aos9-up: warning: could not start $x again: $(printf '%s' "$out" | tail -n 1)"; BAD=1
+    fi
+  done
+}
+
+names=main
+for f in "$RUN"/*.env; do
+  [ -f "$f" ] || continue
+  n=$(basename "$f" .env)
+  case "$n" in main) ;; *[!A-Za-z0-9_-]*|'') echo "aos9-up: warning: $f: not a kernel name, skipped"; continue;; *) names="$names $n";; esac
+done
+
+for n in $names; do
+  K=$RUN/$n
+  if up "$K"; then
+    echo "aos9-up: kernel $n is up already: $K"
+    continue
+  fi
+  first=
+  [ -s "$K/kernel/registry.json" ] && [ "$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))))' "$K/kernel/registry.json" 2>/dev/null)" != 0 ] || first=1
+  gone=$(lost "$K")
+  # the kernel's env: ours without AOS_* (AOS_HOME stays), $AOS_HOME/bin first on PATH, then <name>.env
+  envs=()
+  for v in $(env | sed -n 's/^\(AOS_[A-Za-z0-9_]*\)=.*/\1/p'); do
+    case "$v" in AOS_HOME) ;; *) envs+=(-u "$v");; esac
+  done
+  case ":$PATH:" in *":$AOS_HOME/bin:"*) P=$PATH;; *) P=$AOS_HOME/bin:$PATH;; esac
+  sets=("PATH=$P")
+  if [ -f "$RUN/$n.env" ]; then
+    while IFS= read -r line || [ -n "$line" ]; do
+      case "$line" in ''|'#'*) continue;; esac
+      case "${line%%=*}" in *[!A-Za-z0-9_]*|[0-9]*|'') echo "aos9-up: warning: $RUN/$n.env: a line that is not NAME=value, skipped"; continue;; esac
+      case "$line" in *=*) sets+=("$line");; *) echo "aos9-up: warning: $RUN/$n.env: a line that is not NAME=value, skipped";; esac
+    done < "$RUN/$n.env"
+  fi
+  mkdir -p "$K"
+  ( cd / && exec setsid env "${envs[@]}" "${sets[@]}" "$AOS_HOME/bin/kernel" "$K" </dev/null >/dev/null 2>&1 ) &
+  echo $! > "$RUN/$n.pid"
+  if ! waitup "$K"; then
+    echo "aos9-up: error: kernel $n did not come up at $K (see $K/log)"; BAD=1; continue
+  fi
+  echo "aos9-up: kernel $n is up: $K (pid $(cat "$RUN/$n.pid"))"
+  # shellcheck disable=SC2086
+  [ -n "$gone" ] && revive "$K" $gone
+  if [ -n "$first" ]; then
+    if out=$(timeout -k 1 30 "$CALL" "$K" kernel exec --cwd "$CWD" "$ECA" </dev/null 2>&1); then
+      id=$(printf '%s\n' "$out" | tail -n 1)
+      echo "aos9-up: started the eca: $K/kernel/procs/$id (cwd $CWD)"
+    else
+      echo "aos9-up: error: kernel exec $ECA failed: $(printf '%s' "$out" | tail -n 1)"; BAD=1
+    fi
+  fi
+done
+
+for n in $names; do
+  up "$RUN/$n" || continue
+  echo "--- kernel $n ($RUN/$n): kernel ls -l"
+  timeout -k 1 10 "$CALL" "$RUN/$n" kernel ls -l </dev/null 2>&1
+done
+exit $BAD
