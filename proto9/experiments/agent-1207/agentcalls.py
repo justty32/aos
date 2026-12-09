@@ -1,4 +1,5 @@
 # agentcalls.py: the calls a running agent answers on PROC/.sock and PROC/agent/.sock -- the proc's own (ctl stop, state, src, log, cwd), the kernel domain handed to kernlib, and "agent ..." dispatched to the parts, with "agent history ..."; a mixin of agent.Agent.
+import argparse
 import copy, json, os
 
 import aoslib as L
@@ -80,8 +81,12 @@ class CallsMixin:
             if sub == 'ask':
                 p.add_argument('-t', '--timeout', type=float, default=ASK_TIMEOUT)
                 p.add_argument('-k', '--keep-waiting', action='store_true')    # rule 14: do not end when the round stops
-            p.add_argument('text', nargs='*')     # words starting with "-" go after "--" (argparse)
+            # hole 173 (round 15): the first word that is not a flag starts the words, all of them taken as they are
+            # (argparse REMAINDER: "--model x" in the words is words); a "--" in front is still taken away
+            p.add_argument('text', nargs=argparse.REMAINDER)
             a = p.parse_args(rest)
+            if a.text[:1] == ['--']:
+                a.text = a.text[1:]
             if sub == "ask" and a.timeout <= 0:
                 raise L.UsageError('agent ask: -t must be more than 0 seconds')
             if a.frm is not None and from_check(a.frm):

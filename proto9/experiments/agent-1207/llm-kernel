@@ -60,6 +60,7 @@ class LLMKernel(P.Proc):
             conf = {}
         if not isinstance(conf, dict):
             conf = {}
+        self.conf_dir = os.path.dirname(path)      # llm kernel 0.3.2 rule 1: a relative path in the list is from its folder
         lim = conf.get('limit', LIMIT)
         self.limit = lim if isinstance(lim, int) and lim >= 1 else LIMIT
         for m in conf.get('models') or []:
@@ -76,6 +77,10 @@ class LLMKernel(P.Proc):
         P.write_file(os.path.join(self.dir, 'models'), self.models_text())       # rule 1: the same as "llm models"
         P.write_file(os.path.join(self.dir, 'presets'), self.presets_text())     # rule 2: the same as "llm presets"
 
+    def from_conf(self, p):
+        """llm kernel 0.3.2 rule 1: a relative path written in S/llm/conf.json is from the folder that file is in."""
+        return p if p.startswith('/') else os.path.normpath(os.path.join(self.conf_dir, p))
+
     def model_in(self, m):
         if not isinstance(m, dict):
             return 'not an object'
@@ -89,8 +94,9 @@ class LLMKernel(P.Proc):
             return 'give one of "llm" (a root and its argv) or "openai" ({"url", "model"})'
         if kind == ['llm']:
             if not (isinstance(m['llm'], list) and m['llm'] and all(isinstance(x, str) for x in m['llm'])
-                    and m['llm'][0].startswith('/')):
-                return '"llm" is [an absolute root, its argv...]'
+                    and m['llm'][0]):
+                return '"llm" is [a root, its argv...] (a relative root is from the folder of conf.json)'
+            m = dict(m, llm=[self.from_conf(m['llm'][0])] + list(m['llm'][1:]))
         elif not (isinstance(m['openai'], dict) and isinstance(m['openai'].get('url'), str)
                   and isinstance(m['openai'].get('model'), str)):
             return '"openai" is {"url", "model"}'
@@ -100,8 +106,9 @@ class LLMKernel(P.Proc):
         key = None
         if m.get('key_file') is not None:      # rule 6: a file outside any root, 0600
             kf = m['key_file']
-            if not isinstance(kf, str) or not kf.startswith('/'):
-                return '"key_file" is an absolute path'
+            if not isinstance(kf, str) or not kf:
+                return '"key_file" is a path (a relative one is from the folder of conf.json)'
+            kf = self.from_conf(kf)
             try:
                 st = os.stat(kf)
             except OSError:
@@ -630,7 +637,7 @@ class LLMKernel(P.Proc):
 
     # ----- start and stop (proc rules 1, 5; llm kernel rule 4) -----
     def up(self):
-        self.set_state('running')    # proc rule 2 (as user-brain)
+        self.set_state('running')    # proc rule 2
         self.update_state()
         self.log(f'up: {self.root} (src {self.src}; {len(self.models)} models, {len(self.presets)} presets, '
                  f'at most {self.limit} at once)')

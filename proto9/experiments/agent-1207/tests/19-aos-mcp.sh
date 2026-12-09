@@ -125,7 +125,7 @@ c "19.9 ... it tried --resume first, then --session-id; the id kept is the same"
 # the eca domain (eca rules 1-4) on an agent whose llm is eca-llm: what starts no CLI
 newagent; E19=$P
 xt "19.10 eca rule 5: agent llm set <eca-llm> claude --model haiku -> 0 (the agent is an eca now: ours, no separate mark)" 0 '' "$C" "$E19" agent llm set "$ME/eca-llm" claude --model haiku
-xt "19.10 eca rule 4: peek status -> 0 at once: the agent's status, the CLI, the conversation, the screen" 0 '^agent: idle$' "$C" "$E19" eca peek status
+xt "19.10 eca rule 4: peek status -> 0 at once: the agent's status (its first line as it is, no agent: prefix, eca 0.3.0), the CLI, the conversation, the screen" 0 '^idle$' "$C" "$E19" eca peek status
 c "19.10 ... (cli: claude --model haiku; session: none yet; screen: closed)" bash -c 'printf "%s\n" "$0" | grep -qx "cli: claude --model haiku" && printf "%s\n" "$0" | grep -qx "session: none yet" && printf "%s\n" "$0" | grep -qx "screen: closed"' "$OUT"
 xt "19.10 ... the / may be left out or written: peek /usage -> 0 (what agent tokens says)" 0 '' "$C" "$E19" eca peek /usage
 xt "19.10 ... another command (compact) -> non-0: use X agent say /compact, and what can be peeked" E2 'cannot peek /compact: .*agent say /compact.*Can peek: status, usage$' "$C" "$E19" eca peek compact

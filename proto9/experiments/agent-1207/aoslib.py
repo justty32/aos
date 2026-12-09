@@ -512,13 +512,14 @@ def cannot_start_why(root):
 
 
 def call_capture(root, argv, data=b'', timeout=None, cancel=None, env=None, procs=None, cwd=None, nostart=None,
-                 partial=False):
+                 partial=False, stderr=subprocess.STDOUT):
     """One call with all of stdin given and all output collected: (exit code, text). Over .sock / .in/.out the code is
     the N of the reply's trailer (stripped), 125 with an English line when there is none (base spec, call rule 6).
     124 = timed out, 130 = cancelled (both kill the callee's process group when we started it).
     nostart (a dict): for hooks and the llm, where "could not be started" is its own case (hook rule 12, agent rule 16):
     then nostart['why'] is set (English) -- nothing there, a plain file (not printed then), cannot exec, cannot connect.
-    partial: on a timeout or a cancel, give what the callee had printed so far instead of "timed out" / "cancelled"."""
+    partial: on a timeout or a cancel, give what the callee had printed so far instead of "timed out" / "cancelled".
+    stderr: where a self-executed callee's stderr goes (joined to stdout unless told; X tooldef: away, tooldef 0.3.0)."""
     r = resolve(root, argv)
     if nostart is not None and (not r or r[0] == 'file'):
         nostart['why'] = cannot_start_why(root)
@@ -550,7 +551,7 @@ def call_capture(root, argv, data=b'', timeout=None, cancel=None, env=None, proc
     if kind == 'exec':
         try:
             p = subprocess.Popen([target] + rest, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                 stderr=subprocess.STDOUT, start_new_session=True, env=env, cwd=cwd)
+                                 stderr=stderr, start_new_session=True, env=env, cwd=cwd)
         except OSError as e:
             if nostart is not None:
                 nostart['why'] = f'{target}: {e.strerror or e}'
@@ -853,7 +854,8 @@ def validate(v, s, path='$'):
 # ---------- tooldef v0.1.0 ----------
 
 def read_tooldef(target, timeout=10):
-    """Folder: X/tooldef.json and X itself callable. File: `X tooldef` prints the JSON. Raises ValueError."""
+    """tooldef 0.3.0 rule 1. Folder: X/tooldef.json and X itself callable. File: callable (a plain file that cannot
+    be run is no tool), `X tooldef` prints the JSON on stdout (stderr apart). Raises ValueError."""
     if os.path.isdir(target):
         if not method(target):
             raise ValueError(f'{target}: folder has no .exec or .sock (cannot be called)')
@@ -865,7 +867,7 @@ def read_tooldef(target, timeout=10):
     else:
         if not method(target):
             raise ValueError(f'{target}: not executable and not a socket')
-        rc, out = call_capture(target, ['tooldef'], b'', timeout=timeout)
+        rc, out = call_capture(target, ['tooldef'], b'', timeout=timeout, stderr=subprocess.DEVNULL)   # stdout only (0.3.0)
         if rc != 0:
             raise ValueError(f'`{target} tooldef` exited {rc}: {out.strip()[:200]}')
         try:
@@ -874,5 +876,12 @@ def read_tooldef(target, timeout=10):
             raise ValueError(f'`{target} tooldef` did not print JSON: {e}')
     if not isinstance(td, dict) or not isinstance(td.get('name'), str) or not td['name'] \
             or not isinstance(td.get('description'), str) or not isinstance(td.get('inputSchema'), dict):
-        raise ValueError(f'{target}: tooldef needs "name" (string), "description" (string), "inputSchema" (object)')
+        raise ValueError(f'{target}: tooldef needs "name" (string), "description" (string, may be empty), '
+                         f'"inputSchema" (object)')
+    if not TOOL_NAME.fullmatch(td['name']):
+        raise ValueError(f'{target}: tooldef "name" is 1-64 of A-Z a-z 0-9 _ - (tooldef 0.3.0 rule 1), not '
+                         f'{json.dumps(td["name"])[:80]}')
     return td
+
+
+TOOL_NAME = re.compile(r'[A-Za-z0-9_-]{1,64}')     # tooldef 0.3.0 rule 1
