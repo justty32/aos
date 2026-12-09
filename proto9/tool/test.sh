@@ -1,0 +1,187 @@
+#!/bin/bash
+# test.sh: checks the minimal tool pack (proto9/tool: base/ seven tools + lib/aostool) -- each tool folder against tooldef, each tool run by hand, then on running agents of the agent-1207 prototype (source tools/ and tools add, tools ls -j, tools call each, the fake model calling them, mail between two agents), all from a copy of the pack outside the repo. Prints PASS/FAIL per item and "TOTAL: N PASS, M FAIL".
+# usage: proto9/tool/test.sh PROTO [PACK [SCRATCH]] > out.txt 2>&1
+#   PROTO   a folder holding the agent-1207 prototype (kernel, aoscall, agent-src, fake-llm), e.g. a `git archive` copy of it
+#   PACK    the pack (holds base/ and lib/); default: the folder this script is in
+#   SCRATCH where to make test-<time>-XXXX/ (left in place); default: ~/.aos/scratch/tool
+# Needs no network and no real model; starts one kernel and kills only what it started.
+[ -n "${TOOL_TEST_CAPPED:-}" ] || TOOL_TEST_CAPPED=1 exec timeout -k 10 300 "$0" "$@"
+for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
+umask 022
+if [ $# -lt 1 ] || [ $# -gt 3 ]; then echo "usage: test.sh PROTO [PACK [SCRATCH]]"; exit 2; fi
+PROTO=$(cd "$1" 2>/dev/null && pwd) || { echo "error: test.sh: no folder $1"; exit 2; }
+PACK=$(cd "${2:-$(dirname "$(realpath "$0")")}" 2>/dev/null && pwd) || { echo "error: test.sh: no folder $2"; exit 2; }
+SCR=${3:-$HOME/.aos/scratch/tool}
+for x in kernel aoscall agent-src fake-llm; do
+  [ -x "$PROTO/$x" ] || { echo "error: test.sh: $PROTO/$x is missing (PROTO must be the agent-1207 prototype)"; exit 2; }
+done
+[ -d "$PACK/base" ] && [ -f "$PACK/lib/aostool/__init__.py" ] || { echo "error: test.sh: $PACK has no base/ and lib/aostool/"; exit 2; }
+mkdir -p "$SCR" || exit 2
+W=$(mktemp -d "$SCR/test-$(date +%Y%m%d-%H%M%S)-XXXX") || exit 2
+echo "scratch: $W"
+TOOLS="now json_get json_ls index_view mail_send mail_ls mail_show"
+C=$PROTO/aoscall
+PASS=0; FAIL=0; KPID=
+ok() { PASS=$((PASS+1)); echo "PASS $1"; }
+no() { FAIL=$((FAIL+1)); echo "FAIL $1${2:+ -- $2}"; }
+c() { local n=$1; shift; if "$@" >/dev/null 2>&1; then ok "$n"; else no "$n"; fi; }
+# waitfor COND TENTHS: poll a condition every 0.1 s, up to TENTHS tries (no fixed sleep)
+waitfor() { local i=0; while [ $i -lt "$2" ]; do eval "$1" && return 0; sleep 0.1; i=$((i+1)); done; return 1; }
+# r NAME JSON: run a tool of the copy by hand in $D; sets OUT and RC
+r() { OUT=$(cd "$D" && printf '%s' "$2" | "$TP/base/$1/.exec" 2>&1); RC=$?; }
+# tc ROOT NAME JSON: `ROOT agent tools call NAME` with JSON on stdin; sets OUT and RC
+tc() { OUT=$(printf '%s' "$3" | "$C" "$1" agent tools call "$2" 2>&1); RC=$?; }
+# want ITEM RC REGEX: PASS when the last call returned RC and its output matches the extended REGEX
+want() { if [ "$RC" = "$2" ] && printf '%s\n' "$OUT" | grep -Eq -- "$3"; then ok "$1"; else no "$1" "rc=$RC: $(printf '%s' "$OUT" | head -3)"; fi; }
+cleanup() { [ -n "$KPID" ] && kill "$KPID" 2>/dev/null; wait 2>/dev/null; }
+trap cleanup EXIT
+snap() { find "$TP" -printf '%P %y %m %s %T@ %l\n' | LC_ALL=C sort; }
+TIME='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$'
+
+echo "# 1. a copy of the pack outside the repo"
+TP=$W/pack
+mkdir -p "$TP" && cp -R "$PACK/base" "$PACK/lib" "$TP/" && ok "1.1 copied base/ and lib/ to the scratch folder" || no "1.1 copy the pack"
+c "1.2 no __pycache__ in the copy" bash -c '[ -z "$(find "$0" -name __pycache__)" ]' "$TP"
+c "1.3 no link in the copy (nothing points back)" bash -c '[ -z "$(find "$0" -type l)" ]' "$TP"
+for p in "$PACK" "$(dirname "$(dirname "$PACK")")"; do
+  c "1.4 nothing in the copy names $p" bash -c '! grep -rIlF -- "$1" "$0"' "$TP" "$p"
+done
+BEFORE=$(snap)
+
+echo; echo "# 2. the tool folders (tooldef 0.2.0 rule 1)"
+c "2.1 base/ holds the seven tools and nothing else" bash -c '[ "$(ls -A "$0" | LC_ALL=C sort | tr "\n" " ")" = "index_view json_get json_ls mail_ls mail_send mail_show now " ]' "$TP/base"
+for t in $TOOLS; do
+  c "2.2 $t/.exec is an executable file (a folder is called through .exec, base call rule 2)" test -f "$TP/base/$t/.exec" -a -x "$TP/base/$t/.exec"
+  OUT=$(python3 -I - "$TP/base/$t/tooldef.json" "$t" <<'EOF' 2>&1
+import json, sys
+td = json.load(open(sys.argv[1], encoding="utf-8"))
+assert isinstance(td, dict), "not an object"
+assert td.get("name") == sys.argv[2], "name is not the folder's"
+d = td.get("description")
+assert isinstance(d, str) and d and "\n" not in d, "description is not one line"
+assert len(d) <= 120, "description is %d chars (keep it short)" % len(d)
+s = td.get("inputSchema")
+assert isinstance(s, dict) and s.get("type") == "object", "inputSchema is not a JSON Schema with type object"
+assert isinstance(s.get("properties", {}), dict), "properties is not an object"
+assert all(k in s.get("properties", {}) for k in s.get("required", [])), "a required key is not in properties"
+EOF
+  ) && ok "2.3 $t/tooldef.json: name, a short one-line description, inputSchema type object" || no "2.3 $t/tooldef.json" "$OUT"
+done
+
+echo; echo "# 3. run by hand (no agent; relative paths from the cwd)"
+D=$W/data; mkdir -p "$D/sub"
+printf '{"a": {"b": [1, 2, {"c": "x"}]}, "s": "hello"}\n' > "$D/d.json"
+printf '# Top\nintro\n## One\n- k: v\n## Two\n```json\n{"z": 1}\n```\n' > "$D/d.md"
+printf '{"x": {"description": "the x thing"}, "y": "plain y", "z": {"description": "zed", "index": "z/_index.json"}}\n' > "$D/sub/_index.json"
+r now '{}'; want "3.1 now {} -> UTC time" 0 "$TIME"
+r now '{"local": true}'; want "3.2 now {local: true} -> local time with offset and weekday" 0 '^[0-9-]{10}T[0-9:]{8}[+-][0-9]{2}:[0-9]{2} [A-Z][a-z]+day$'
+r now ''; want "3.3 now with empty stdin = {}" 0 "$TIME"
+r json_get '{"path": "d.json#/a/b/2"}'; want "3.4 json_get d.json#/a/b/2 -> {\"c\":\"x\"}" 0 '^\{"c":"x"\}$'
+r json_get "{\"path\": \"$D/d.json#/s\"}"; want "3.5 json_get with an absolute path" 0 '^"hello"$'
+r json_get '{"path": "d.json", "max_bytes": 5}'; want "3.6 json_get past max_bytes -> [too big] ..., exit 0" 0 '^\[too big\] object, 2 keys'
+r json_get '{"path": "d.md#/One/k"}'; want "3.7 json_get on .md: a list item by its key" 0 '^"v"$'
+r json_get '{"path": "nope.json"}'; want "3.8 json_get on a missing file -> exit 1, error: FileMissing" 1 '^json_get: error: FileMissing '
+r json_get '{"path": "d.json#/a/zz"}'; want "3.9 json_get on a missing key -> exit 1, error: PointerMissing" 1 '^json_get: error: PointerMissing .*has: b'
+r json_get '{"path": "d.json#a"}'; want "3.10 json_get d.json#a -> exit 1, error: PointerBad" 1 '^json_get: error: PointerBad '
+r json_get '{"path": "d.json", "what": 1}'; want "3.11 an unknown key -> exit 1, error: ArgumentsBad" 1 '^json_get: error: ArgumentsBad unknown key what'
+r json_get '[1]'; want "3.12 arguments not an object -> exit 1, error: ArgumentsBad" 1 '^json_get: error: ArgumentsBad '
+r json_ls '{"path": "d.json"}'; want "3.13 json_ls d.json -> object, 2 keys / a / s" 0 '^object, 2 keys$'
+[ "$(printf '%s\n' "$OUT" | tail -2 | tr '\n' ' ')" = "a s " ] && ok "3.14 json_ls lists a and s" || no "3.14 json_ls lists a and s" "$OUT"
+r json_ls '{"path": "d.json", "long": true, "depth": 3, "limit": 2}'; want "3.15 json_ls long, depth 3, limit 2 -> a/b with type and size, then [more]" 0 '^\[more\] 0 to 1 of 6 shown; next: "offset": 2$'
+printf '%s\n' "$OUT" | grep -q '^a/b	array	3 items	15 bytes$' && ok "3.16 json_ls long: a/b TAB array TAB 3 items TAB 15 bytes" || no "3.16 json_ls long" "$OUT"
+r json_ls '{"path": "d.md#/Top"}'; want "3.17 json_ls on .md: the headings under Top" 0 '^object, 3 keys$'
+r index_view '{"path": "sub"}'; want "3.18 index_view sub -> [index] sub/_index.json, 3 entries" 0 '^\[index\] sub/_index.json, 3 entries$'
+printf '%s\n' "$OUT" | grep -q '^z	zed	index: sub/z/_index.json$' && ok "3.19 index_view: KEY TAB description TAB index: path" || no "3.19 index_view lines" "$OUT"
+r index_view '{"path": "sub", "key": "y"}'; want "3.20 index_view key y -> one entry" 0 '^y	plain y$'
+r index_view '{"path": "d.json"}'; want "3.21 index_view on a file without _index -> [no index] ..., exit 0" 0 '^\[no index\] '
+r index_view '{}'; want "3.22 index_view {} -> exit 1, error: ArgumentsBad" 1 '^index_view: error: ArgumentsBad '
+for t in mail_send mail_ls mail_show; do
+  case $t in mail_send) a='{"to": "/x", "status": "DONE", "title": "t"}';; mail_show) a='{"n": 1}';; *) a='{}';; esac
+  r $t "$a"; want "3.23 $t without AOS_AGENT_SELF -> exit 1, error: SelfMissing" 1 "^$t: error: SelfMissing "
+  OUT=$(cd "$D" && printf '%s' "$a" | AOS_AGENT_SELF=$W/nobody "$TP/base/$t/.exec" 2>&1); RC=$?
+  want "3.24 $t when that agent is not running -> exit 1, error: AgentDown" 1 "^$t: error: AgentDown "
+done
+r mail_send '{"status": "DONE", "title": "t"}'; want "3.25 mail_send without to or re -> exit 1, error: ArgumentsBad" 1 '^mail_send: error: ArgumentsBad give to'
+r mail_send '{"to": "/x", "status": "MAYBE", "title": "t"}'; want "3.26 mail_send with a status not in the six -> exit 1" 1 '^mail_send: error: ArgumentsBad status must be one of'
+H=$W/home; mkdir -p "$H/tool" "$H/lib" && cp -R "$TP/base" "$H/tool/" && cp -R "$TP/lib/aostool" "$H/lib/"
+OUT=$(printf '{}' | "$H/tool/base/now/.exec" 2>&1); RC=$?
+want "3.27 in the installed layout (\$AOS_HOME/tool/base/<tool>, \$AOS_HOME/lib/aostool; home.md rules 3, 5) the tools find lib/" 0 "$TIME"
+mkdir -p "$W/nolib/base" && cp -R "$TP/base/now" "$W/nolib/base/"
+OUT=$(printf '{}' | "$W/nolib/base/now/.exec" 2>&1); RC=$?
+want "3.28 without lib/aostool in a folder above -> exit 1, error: ModuleMissing" 1 '^now: error: ModuleMissing '
+
+echo; echo "# 4. on running agents (the prototype; fake model)"
+# a long kernel root, so the agents' .sock paths pass the 108-byte limit of unix sockets (call.py goes through /proc/self/fd)
+K=$W/$(printf 'k%.0s' $(seq 1 60))/K; mkdir -p "$(dirname "$K")"
+"$PROTO/kernel" "$K" > "$W/kernel.out" 2>&1 & KPID=$!
+waitfor '[ -S "$K/.sock" ]' 300 && ok "4.1 kernel K is up" || no "4.1 kernel K is up" "$(head -3 "$W/kernel.out")"
+for a in alice bob; do
+  mkdir -p "$W/defs/$a/agent/tools"
+  ln -s "$PROTO/agent-src" "$W/defs/$a/.exec"
+  echo "$PROTO/fake-llm --model t" > "$W/defs/$a/agent/llm"
+done
+for t in $TOOLS; do ln -s "$TP/base/$t" "$W/defs/alice/agent/tools/$t"; done      # alice: the tools in its source folder
+OUT=$("$C" "$K" kernel exec --cwd "$D" "$W/defs/alice" 2>&1); A=$K/kernel/procs/$(printf '%s\n' "$OUT" | tail -1)
+OUT2=$("$C" "$K" kernel exec "$W/defs/bob" 2>&1); B=$K/kernel/procs/$(printf '%s\n' "$OUT2" | tail -1)
+waitfor '[ -S "$A/.sock" ] && [ -S "$B/.sock" ]' 300 && ok "4.2 alice (cwd = the data folder) and bob are up" || no "4.2 alice and bob are up" "$OUT / $OUT2"
+[ ${#A} -gt 108 ] && ok "4.3 the agents' roots are longer than 108 bytes (${#A})" || no "4.3 long roots" "${#A}"
+RC=0; for t in $TOOLS; do o=$("$C" "$B" agent tools add "$TP/base/$t" 2>&1) || { RC=$?; OUT=$o; }; done
+want "4.4 bob: agent tools add <abs path> for each of the seven -> 0" 0 ''
+for P in "$A" "$B"; do
+  n=$(basename "$P")
+  OUT=$("$C" "$P" agent tools ls -j 2>&1); RC=$?
+  GOT=$(printf '%s\n' "$OUT" | python3 -I -c 'import json, sys; print(" ".join(sorted(json.loads(l)["name"] for l in sys.stdin if l.strip())))' 2>&1)
+  [ $RC = 0 ] && [ "$GOT" = "index_view json_get json_ls mail_ls mail_send mail_show now" ] && ok "4.5 $n: agent tools ls -j -> the seven" || no "4.5 $n: tools ls -j" "rc=$RC: $GOT"
+  DESC=$(printf '%s\n' "$OUT" | grep '"name": "now"' | python3 -I -c 'import json, sys; print(json.loads(sys.stdin.read())["description"])' 2>&1)
+  [ "$DESC" = "$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["description"])' "$TP/base/now/tooldef.json")" ] \
+    && ok "4.6 $n: the description sent to the model is the tooldef's" || no "4.6 $n: description" "$DESC"
+done
+tc "$A" now '{}'; want "4.7 tools call now -> UTC time" 0 "$TIME"
+tc "$A" json_get '{"path": "d.json#/a/b/2"}'; want "4.8 tools call json_get with a relative path (from alice's cwd)" 0 '^\{"c":"x"\}$'
+tc "$B" json_get "{\"path\": \"$D/d.json#/s\"}"; want "4.9 tools call json_get with an absolute path (bob)" 0 '^"hello"$'
+tc "$A" json_ls '{"path": "d.json"}'; want "4.10 tools call json_ls" 0 '^object, 2 keys$'
+tc "$A" index_view '{"path": "sub"}'; want "4.11 tools call index_view" 0 '^\[index\] sub/_index.json, 3 entries$'
+tc "$A" json_get '{"path": "nope.json"}'; want "4.12 tools call json_get on a missing file -> 4 (it ran and failed)" 4 'error: FileMissing'
+tc "$A" json_get '{"path": 3}'; [ "$RC" != 0 ] && [ "$RC" != 4 ] && ok "4.13 tools call json_get with path 3 -> not run (the agent checks inputSchema), rc $RC" || no "4.13 bad args not run" "rc=$RC: $OUT"
+tc "$B" mail_ls '{}'; want "4.14a bob: mail_ls on an empty mailbox -> [no letters]" 0 '^\[no letters\]$'
+tc "$A" mail_send "{\"to\": \"$B\", \"status\": \"REQUEST\", \"title\": \"hello there\", \"text\": \"line one\\nline two\", \"keep\": true}"
+want "4.14 alice: mail_send to bob, REQUEST -> 0, last line the number" 0 '^[0-9]+$'
+AN=$(printf '%s\n' "$OUT" | tail -1)
+tc "$B" mail_ls '{}'; want "4.15 bob: mail_ls -> the letter: in, new, REQUEST, from alice, the title" 0 "^[0-9]+	in	new	REQUEST	$A	[^	]+	hello there$"
+BN=$(printf '%s\n' "$OUT" | grep 'hello there' | cut -f1)
+tc "$B" mail_ls '{"new": true}'; want "4.16 bob: mail_ls new -> it" 0 'hello there$'
+tc "$B" mail_show "{\"n\": $BN, \"keep\": true}"; want "4.17 bob: mail_show n keep -> the title and the text" 0 'hello there'
+printf '%s\n' "$OUT" | grep -q 'line two' && ok "4.18 mail_show prints the text" || no "4.18 mail_show text" "$OUT"
+tc "$B" mail_ls '{"new": true}'; [ $RC = 0 ] && ! printf '%s\n' "$OUT" | grep -q 'hello there' && ok "4.19 after show keep it is seen, not new" || no "4.19 seen" "rc=$RC: $OUT"
+tc "$B" mail_send "{\"re\": $BN, \"status\": \"DONE\", \"title\": \"done it\"}"; want "4.20 bob: mail_send re -> 0 (back to alice)" 0 '^[0-9]+$'
+tc "$A" mail_ls '{"all": true}'; want "4.21 alice: mail_ls all -> bob's DONE" 0 "^[0-9]+	in	new	DONE	$B	[^	]+	done it$"
+printf '%s\n' "$OUT" | grep -q "^$AN	out	" && ok "4.22 alice kept its own copy (keep: true)" || no "4.22 keep" "$OUT"
+RN=$(printf '%s\n' "$OUT" | grep 'done it$' | cut -f1)
+tc "$A" mail_show "{\"n\": $RN}"; want "4.23 alice: mail_show the reply -> re is its own letter" 0 "re: $AN"
+tc "$A" mail_ls '{"all": true}'; [ $RC = 0 ] && ! printf '%s\n' "$OUT" | grep -q 'done it$' && ok "4.24 read without keep -> gone" || no "4.24 gone after reading" "rc=$RC: $OUT"
+tc "$A" mail_show '{"n": 999}'; want "4.25 mail_show a number that is not there -> 4, the agent's English reason" 4 '.'
+tc "$A" mail_send "{\"to\": \"$W/nobody\", \"status\": \"DONE\", \"title\": \"t\"}"; want "4.26 mail_send to a root that is no agent -> 4" 4 '.'
+tc "$A" mail_ls '{"n": 1}'; want "4.27 mail_ls n 1 -> at most one line" 0 '.'
+[ "$(printf '%s\n' "$OUT" | grep -c .)" -le 1 ] && ok "4.28 mail_ls n 1 printed one line" || no "4.28 mail_ls n 1" "$OUT"
+OUT=$("$C" "$A" agent ask 'use now {}' 2>&1); RC=$?
+want "4.29 the model calls now (fake model: use now {})" 0 'tool results: [0-9]{4}-[0-9]{2}-[0-9]{2}T'
+OUT=$("$C" "$A" agent ask 'use json_get {"path": "d.json#/s"}' 2>&1); RC=$?
+want "4.30 the model calls json_get (relative path from alice's cwd)" 0 'tool results: "hello"'
+OUT=$("$C" "$A" agent ask "use mail_send {\"to\": \"$B\", \"status\": \"PROGRESS\", \"title\": \"from the model\"}" 2>&1); RC=$?
+want "4.31 the model calls mail_send" 0 'tool results: [0-9]+'
+tc "$B" mail_ls '{"new": true}'; want "4.32 bob got the model's letter, from alice" 0 "	PROGRESS	$A	[^	]+	from the model$"
+
+echo; echo "# 5. stop"
+for p in "$A" "$B"; do "$C" "$K" kernel kill "$(basename "$p")" >/dev/null 2>&1; done
+kill "$KPID" 2>/dev/null
+waitfor '! kill -0 "$KPID" 2>/dev/null' 300 && ok "5.1 the kernel ended" || no "5.1 the kernel ended"
+KPID=
+waitfor '[ -z "$(pgrep -f -- "$W")" ]' 300 && ok "5.2 no process left with the scratch folder in its command line" || no "5.2 no process left" "$(pgrep -af -- "$W")"
+AFTER=$(snap)
+[ "$BEFORE" = "$AFTER" ] && ok "5.3 the pack's copy is the same after the run: no __pycache__, nothing written" \
+  || no "5.3 the pack's copy unchanged" "$(diff <(printf '%s\n' "$BEFORE") <(printf '%s\n' "$AFTER") | head -5)"
+BUGS=$(grep -rh '^Traceback' "$W" --include='*log' --include='*.out' 2>/dev/null | head -3)
+[ -z "$BUGS" ] && ok "5.4 no Traceback in the logs" || no "5.4 no Traceback in the logs" "$BUGS"
+
+echo; echo "TOTAL: $PASS PASS, $FAIL FAIL"
+[ "$FAIL" = 0 ]

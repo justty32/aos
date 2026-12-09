@@ -1,0 +1,66 @@
+proto9 的最小工具包：七支工具（時間、讀 JSON／md、看 index、寄信收信），每支照 tooldef 0.2.0 包成一個工具夾，只用 Python 標準庫。
+
+# proto9/tool：最小工具包
+
+← [proto9](../README.md)｜規格：[proto9接手proto8計劃-1209](../../proto8/thinking/2026-12/09/proto9接手proto8計劃-1209.md) 的 R2｜規範：[tooldef](../spec/aos/tooldef.md)、[mail](../spec/aos/mail.md)、[agent](../spec/aos/agent.md) 第17條、[安裝佈局](../spec/aos/home.md) 第3、5條
+
+12-09 線 p9-tools-1209 做的（使用者第 225、238、245 段：用 proto8 現成那幾支包成新規範的工具夾，給 agent 讀的越短越好）。
+
+## 有哪幾支
+
+| 工具 | 做什麼 | 從哪來 |
+|---|---|---|
+| `now` | 現在的 UTC 時間；`{"local": true}` 印本機時間帶時區與星期 | proto8 `peek_now_time` 改名 |
+| `json_get` | `檔#/指標` 那一格的值，一行 JSON；太大印 `[too big]`；也讀 .md（標題當鍵） | proto8 `json_get` |
+| `json_ls` | 列 `檔#/指標` 底下的鍵或索引，一行一個；`long` 加型別大小、`depth` 往下幾層 | proto8 `json_ls` |
+| `index_view` | 透過 index（`_index.json` 等）看一個夾或一格：一行「鍵 TAB 說明」 | proto8 `index_view` |
+| `mail_send` | 寄信：`to`（對方 agent 的根，絕對路徑）或 `re`（回哪一封）；`status`、`title`、`text`、`keep` | 新寫，接 `$AOS_AGENT_SELF agent mail send … -j` |
+| `mail_ls` | 列自己的信（號碼、in/out、new/seen、status、對方、時間、標題）；`new`、`all`、`n`；空的印 `[no letters]` | 新寫，接 `agent mail ls` |
+| `mail_show` | 看第 `n` 封；看完就沒，`keep` 留著 | 新寫，接 `agent mail show` |
+
+參數一律是 stdin 的一個 JSON 物件（tooldef 第2條），結果印 stdout；失敗印一行 `<工具>: error: <代號> <原因>`、退 1。相對路徑照 cwd 算（agent 叫工具時 cwd 是 agent 的，agent 第28條）。三支 mail 靠 env 的 `AOS_AGENT_SELF` 知道自己是哪隻（agent 第17條：agent 叫工具時會給），要那隻 agent 在跑（mail 第4條）。
+
+## 夾裡有什麼
+
+```
+proto9/tool/
+├── base/<工具>/     一支一夾：.exec（入口）＋ tooldef.json
+├── lib/aostool/     共用的 Python 模組（.exec 往上找第一個有 lib/aostool/ 的夾）
+│   ├── toolio.py    讀參數、照 tooldef.json 驗、印錯誤行（從 proto8 tool_io.py 刪減）
+│   ├── jsondoc.py   讀 JSON／md 的一格、get、ls（proto8 是叫 C++ 的 aos-json，這裡照它的輸出改寫成 Python）
+│   ├── index.py     index_view（從 proto8 index.py 抄，只改讀檔那幾處）
+│   ├── mdpath.py、refpath.py   照抄 proto8，程式沒改
+│   ├── call.py      經 X/.sock 叫一次、拆收尾（只做 .sock；長路徑走 /proc/self/fd）
+│   └── mail.py      三支 mail 的參數 → `agent mail …` 的 argv
+└── test.sh
+```
+
+跟 proto8 那幾支不一樣的地方：參數只走 stdin（沒有旗標、`--help`）；錯誤行只印 stdout；沒有 `$AOS_WS`（相對路徑照 cwd）；上限只看參數（不看 `AOS_JSON_MAX_*`）；`json_get`／`json_ls` 不再叫 `aos-json`。不依賴原型、`proto9/py`、`proto9/iface`、proto8 的任何東西。
+
+## 怎麼加進一隻 agent
+
+兩種都行（agent 第17條、agent・原始碼第4條）：
+
+```sh
+aoscall X agent tools add "$(realpath proto9/tool/base/now)"     # 跑著的 agent，一支一支加（只收絕對路徑）
+ln -s /…/tool/base/now S/agent/tools/now                         # 寫進原始碼夾，起來就有
+```
+
+裝進 `$AOS_HOME` 時（安裝佈局第3、5條）：`base/` → `$AOS_HOME/tool/base/`、`lib/aostool/` → `$AOS_HOME/lib/aostool/`。工具會往上找到 `$AOS_HOME/lib/aostool/`，搬到哪都不用改程式。
+
+## 怎麼測
+
+```sh
+P=~/.aos/scratch/<線名>/src; mkdir -p "$P"
+git archive HEAD proto9/experiments/agent-1207 | tar -x -C "$P"      # 原型的乾淨複本（不要用別人正在改的工作樹）
+proto9/tool/test.sh "$P/proto9/experiments/agent-1207" proto9/tool ~/.aos/scratch/<線名> > out.txt 2>&1
+```
+
+第一個參數是原型夾（要有 `kernel`、`aoscall`、`agent-src`、`fake-llm`）；第二個是工具包（預設＝腳本所在的夾）；第三個是暫存放哪（預設 `~/.aos/scratch/tool`，留著不刪）。不連網、用假模型；整支 300 秒上限；只收自己起的 kernel。最後一行 `TOTAL: N PASS, M FAIL`。
+
+它做的：把工具包抄到暫存夾、從那份跑（確認不指回 repo）；七個 tooldef.json 的格式；每支直接跑（含錯誤）；照安裝佈局擺一次看找不找得到 lib；起一個 kernel 和兩隻 agent（根基故意超過 108 bytes），一隻用原始碼夾的 `agent/tools/`、一隻用 `tools add`，`tools ls -j`、每支 `tools call`、假模型叫 `now`／`json_get`／`mail_send`、兩隻互寄信回信；最後沒留行程、工具包那份沒被寫東西。12-09 在 `964a23cea` 的原型複本上跑：91 PASS、0 FAIL，約 3 秒。
+
+## 還沒做的
+
+- 沒過 `iface-check`：tooldef 0.2.0 還沒有介面檔（`proto9/iface/tool` 是 12-06 的舊格式，認 `NAME.json`），`test.sh` 第 2 節自己照 tooldef 第1條查。
+- 安裝程式還沒裝它（第十四輪或下一步接）。

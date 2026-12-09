@@ -1,0 +1,26 @@
+{
+ "name": "json_get",
+ "description": "The value at FILE#/POINTER as one line of JSON (FILE alone = the whole file). Also reads .md: headings are keys.",
+ "inputSchema": {
+  "type": "object",
+  "properties": {
+   "path": {
+    "type": "string",
+    "description": "FILE#/POINTER, e.g. cfg.json#/a/0"
+   },
+   "max_bytes": {
+    "type": "integer",
+    "minimum": 1,
+    "description": "size limit, default 8000"
+   },
+   "full": {
+    "type": "boolean",
+    "description": "true = print however big"
+   }
+  },
+  "required": [
+   "path"
+  ],
+  "additionalProperties": false
+ }
+}

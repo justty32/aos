@@ -1,0 +1,32 @@
+{
+ "name": "index_view",
+ "description": "Show a folder, FILE or FILE#/POINTER through its index (_index.json): KEY TAB description per entry.",
+ "inputSchema": {
+  "type": "object",
+  "properties": {
+   "path": {
+    "type": "string",
+    "description": "the folder, FILE or FILE#/POINTER"
+   },
+   "index": {
+    "type": "string",
+    "description": "read this index instead (or laid over path's)"
+   },
+   "key": {
+    "type": "string",
+    "description": "show only this entry"
+   },
+   "offset": {
+    "type": "integer",
+    "minimum": 0,
+    "description": "first one to show"
+   },
+   "limit": {
+    "type": "integer",
+    "minimum": 1,
+    "description": "most to show, default 200"
+   }
+  },
+  "additionalProperties": false
+ }
+}

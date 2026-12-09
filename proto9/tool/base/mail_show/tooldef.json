@@ -1,0 +1,21 @@
+{
+ "name": "mail_show",
+ "description": "Show letter n. It is gone after reading unless keep is true.",
+ "inputSchema": {
+  "type": "object",
+  "properties": {
+   "n": {
+    "type": "integer",
+    "minimum": 1
+   },
+   "keep": {
+    "type": "boolean",
+    "description": "true = keep it"
+   }
+  },
+  "required": [
+   "n"
+  ],
+  "additionalProperties": false
+ }
+}

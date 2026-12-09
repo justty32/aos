@@ -1,0 +1,14 @@
+{
+ "name": "now",
+ "description": "Current time in UTC (2026-12-09T08:00:00Z); local: true gives local time with offset and weekday.",
+ "inputSchema": {
+  "type": "object",
+  "properties": {
+   "local": {
+    "type": "boolean",
+    "description": "true = local time"
+   }
+  },
+  "additionalProperties": false
+ }
+}

@@ -1,0 +1,23 @@
+{
+ "name": "mail_ls",
+ "description": "List your letters: number, in/out, new/seen, status, other agent, time, title.",
+ "inputSchema": {
+  "type": "object",
+  "properties": {
+   "new": {
+    "type": "boolean",
+    "description": "true = only unread letters you got"
+   },
+   "all": {
+    "type": "boolean",
+    "description": "true = all, not just the last 20"
+   },
+   "n": {
+    "type": "integer",
+    "minimum": 1,
+    "description": "the last n"
+   }
+  },
+  "additionalProperties": false
+ }
+}

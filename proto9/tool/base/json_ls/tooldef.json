@@ -1,0 +1,36 @@
+{
+ "name": "json_ls",
+ "description": "List the keys or indexes at FILE#/POINTER, one per line. Also reads .md: headings are keys.",
+ "inputSchema": {
+  "type": "object",
+  "properties": {
+   "path": {
+    "type": "string",
+    "description": "FILE#/POINTER, e.g. cfg.json#/a"
+   },
+   "long": {
+    "type": "boolean",
+    "description": "true = add type and size"
+   },
+   "depth": {
+    "type": "integer",
+    "minimum": 1,
+    "description": "levels to list, default 1"
+   },
+   "offset": {
+    "type": "integer",
+    "minimum": 0,
+    "description": "first one to show"
+   },
+   "limit": {
+    "type": "integer",
+    "minimum": 1,
+    "description": "most to show, default 200"
+   }
+  },
+  "required": [
+   "path"
+  ],
+  "additionalProperties": false
+ }
+}

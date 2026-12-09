@@ -1,0 +1,17 @@
+#!/usr/bin/env python3
+# mail_send/.exec: send a letter from this agent: `$AOS_AGENT_SELF agent mail send ... -j` (mail rule 7; the logic is in lib/aostool/mail.py).
+import os, sys
+sys.dont_write_bytecode = True                  # 不在工具夾、lib/ 留 __pycache__（$AOS_HOME 裡不寫東西，安裝佈局第12條）
+HERE = os.path.dirname(os.path.realpath(__file__))
+LIB = HERE                                      # 往上找第一個有 lib/aostool/ 的夾：repo 是 proto9/tool/lib，裝好是 $AOS_HOME/lib
+while LIB != os.path.dirname(LIB) and not os.path.isfile(os.path.join(LIB, "lib", "aostool", "__init__.py")):
+    LIB = os.path.dirname(LIB)
+sys.path.insert(0, os.path.join(LIB, "lib"))
+try:
+    from aostool import mail  # noqa: E402
+except ModuleNotFoundError as e:
+    if e.name != "aostool":
+        raise
+    print("mail_send: error: ModuleMissing no lib/aostool/ in any folder above this tool (%s)" % HERE)
+    sys.exit(1)
+mail.main("send", HERE)

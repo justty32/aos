@@ -1,0 +1,45 @@
+{
+ "name": "mail_send",
+ "description": "Send a letter. Give to (another agent's root path), or re (the number of a letter you got) to reply to its sender.",
+ "inputSchema": {
+  "type": "object",
+  "properties": {
+   "to": {
+    "type": "string",
+    "description": "absolute root path of the agent"
+   },
+   "re": {
+    "type": "integer",
+    "description": "number of the letter you answer"
+   },
+   "status": {
+    "type": "string",
+    "enum": [
+     "REQUEST",
+     "PROGRESS",
+     "DONE",
+     "BLOCKED",
+     "NEEDS-USER",
+     "FAILED"
+    ]
+   },
+   "title": {
+    "type": "string",
+    "minLength": 1,
+    "description": "one line"
+   },
+   "text": {
+    "type": "string"
+   },
+   "keep": {
+    "type": "boolean",
+    "description": "true = keep a copy in your mailbox"
+   }
+  },
+  "required": [
+   "status",
+   "title"
+  ],
+  "additionalProperties": false
+ }
+}
