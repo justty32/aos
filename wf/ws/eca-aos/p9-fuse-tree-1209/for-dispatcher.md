@@ -4,7 +4,7 @@
 
 ← [eca-aos 工作夾](../README.md)
 
-**DONE**：做好了，能逛。不用裝任何東西（純 Python 標準庫，直接講 `/dev/fuse` 的協定，經 `fusermount3` 掛上）。只有**一種樹**（照 kernel 一層層往下），同一次掛載擺兩個頂層夾：`normals/` 不篩、`agents/` 只留符合 agent 介面的。在暫存 kernel 上 `test.sh` 47 項 PASS、0 FAIL；**第二版（第 324、325 段）加了 `--have`、`--nohave`、`--view` 可用逗號列**；對 `~/aos9/run/main` 唯讀掛過一次、看得到 `eca-claude`、已卸掉。
+**DONE**：做好了，能逛。不用裝任何東西（純 Python 標準庫，直接講 `/dev/fuse` 的協定，經 `fusermount3` 掛上）。只有**一種樹**（照 kernel 一層層往下），同一次掛載擺兩個頂層夾：`normals/` 不篩、`agents/` 只留符合 agent 介面的。在暫存 kernel 上 `test.sh` 66 項 PASS、0 FAIL；**第三版（第 327～330 段）：掛著時 `p9ft.sh view`／`unview` 當場換夾（甲），`have=…`、`nohave=…` 當夾名隨打隨有（乙）**；**第二版（第 324、325 段）加了 `--have`、`--nohave`、`--view` 可用逗號列**；對 `~/aos9/run/main` 唯讀掛過一次、看得到 `eca-claude`、已卸掉。
 
 ## 1. 使用者要打的幾行
 
@@ -25,7 +25,22 @@ $P/p9ft.sh down                      # 卸掉（先 cd 出來比較乾淨；沒�
   $P/p9ft.sh up --nohave llm,kernel --view plain                  # 是 llm 或 kernel 的都拿掉
   $P/p9ft.sh up --root <別的 kernel 根> --have agent,eca --view ecas
   ```
-  換選項要先 `down` 再 `up`（已經掛著時 `up` 不重掛）。
+  換全域的 `--have`／`--nohave` 要先 `down` 再 `up`（已經掛著時 `up` 不重掛）。
+- 掛著時當場換夾（第 327、328 段，甲）：
+  ```sh
+  $P/p9ft.sh view                  # 列出現在的夾與規則（最後兩行是全域的 have、nohave）
+  $P/p9ft.sh view agents=kernel    # 把 agents 這個夾的規則換掉；站在裡面的殼下一次 ls 就是新的
+  $P/p9ft.sh view tmp=eca          # 當場多一個夾（逗號可一次列幾個：view a,b=x）
+  $P/p9ft.sh view agents           # 沒有 =介面：改成不另外篩
+  $P/p9ft.sh unview tmp            # 當場拿掉一個夾
+  ```
+- 夾名寫成規則、不用宣告（第 329、330 段，乙）：
+  ```sh
+  cd ~/.aos/scratch/p9ft/mnt/have=agent,eca         # 只留同時是 agent 和 eca 的
+  cd ~/.aos/scratch/p9ft/mnt/nohave=kernel
+  cd ~/.aos/scratch/p9ft/mnt/have=agent,nohave=kernel     # 不用引號的寫法
+  cd ~/.aos/scratch/p9ft/mnt/'have=agent;nohave=kernel'   # 他給的寫法，要引號（不然 ; 把指令切成兩個）
+  ```
 - 前景跑：`$P/p9ft <掛載點>`，Ctrl-C 就卸。
 - **萬一卡住**：`fusermount3 -u ~/.aos/scratch/p9ft/mnt`（有殼站在裡面時加 `-z`）；`$P/p9ft.sh status` 看還在不在。
 
@@ -64,6 +79,8 @@ $ cd tmnt/normals/department-a/group-1/workman-1 && aoscall . agent say 'hello, 
    - `--nohave q,k`：符合 q、k **任一個**的就拿掉。
    - `--view p1,p2,p3=x`：頂層夾的清單，逗號分開，`--view` 給幾次都收。`p1` 只套全域的 `--have`／`--nohave`；`p3=x` 再加上只留符合 x 的。一個夾只能寫一個介面（`p3=x+y` 回 2），也沒有各夾自己的 nohave。
    - 都不給時預設 `normals,agents=agent`。
+   - **當場換（甲）**：`p9ft.sh view`／`unview` 經掛載點旁邊的控制 socket `<掛載點>.ctl`（預設 `~/.aos/scratch/p9ft/mnt.ctl`，權限 600）把話交給掛著的那隻；按掛載點找，不找行程、不放進唯讀的樹裡。`view` 不帶參數＝列出；`view 名字=介面` 換或加；`view 名字` 改成不另外篩；逗號一次列幾個。全域的 `--have`／`--nohave` 照樣疊在新規則上。沒掛著時：一行 `error: no p9ft is running on …`、返回 1。拿掉不在的夾：返回 1、列出現有的；**不准拿掉最後一個夾**（返回 1，先加一個再拿）；寫錯回 2；這些都什麼都不改。當場改全域的 `--have`／`--nohave` 沒做（他沒要）；做得到，控制 socket 多收兩個字、把每個夾的規則重算就好。
+   - **規則當夾名（乙）**：掛載點底下 `have=…`、`nohave=…` 的夾隨打隨有，`ls` 不列。寫法：用 `;` 分兩段（`have=a,c;nohave=b`，他給的，殼裡要引號），或不用引號的別名 `have=a,c,nohave=b`（逗號分開的每一個字，帶 `=` 的開新的一組，不帶的接前一組；介面名不收 `=`，不會混）。順序不拘，同一個鍵只能出現一次。跟全域的 `--have`／`--nohave` 疊加。宣告的夾名本來就不收 `=`，不會撞。寫錯（不認得的鍵、空的、介面名有怪字、同鍵兩次）就當不存在：No such file or directory。裡面的節點、`@real`、往上提都跟宣告的夾一樣。我原本想用 `+` 接兩段，改照他的 `;` 與頂層建議的逗號。
    - 寫錯回 2、一行英文說明是哪一個：介面名字只收英文字母、數字、`_`、`-`；夾名不能有 `/`、`=`、`,`，也不能以 `.`、`@` 開頭；夾名重複；同一個介面同時在 `--have` 與 `--nohave`（那就什麼都不剩）。
 2. **被篩掉的中間節點：往上提**（hoist）。不符合的節點不出現，它底下符合的接到它原本的位置。另一種做法是**留著當路過的夾**（例如 `agents/department-a/group-1/workman-1`，路過的夾裡不放 `.sock`），這版沒做，他試了想要再加。往上提時撞名，後來的叫 `名字@上一層名字`。
 3. **「符合 kernel 介面」怎麼判：只讀檔**——`X/kernel/procs` 是資料夾（kernel 第14條）。符合的才往下逛，底下是 `X/kernel/procs/` 裡的每一項；不符合的是葉子。
@@ -77,13 +94,15 @@ $ cd tmnt/normals/department-a/group-1/workman-1 && aoscall . agent say 'hello, 
 
 ## 4. 測了什麼、沒測什麼、已知的坑
 
-`test.sh`（47 項，約 20 秒）：在 `git archive HEAD` 的乾淨複本上起暫存 kernel，假模型 `fake-llm`，照 `tests/nocli.sh` 把 claude／codex／pi 從 PATH 拿掉，開頭清掉 `AOS_*`。測了：兩種檢視的內容、帶 as-kernel 的 agent 底下有下屬、`@real`／`@state`、唯讀（mkdir、touch 被拒）、從節點夾裡 `aoscall . agent say／ask`、`kernel ls`、`state`；新起的 proc 馬上出現、kill 的留著但 `@state`／`.sock` 消失、`rm --kill` 的馬上不見、`kernel add` 的連結出現、站著的節點被刪後 `ls .` 報錯；SIGTERM、Ctrl-C、外面 `fusermount3 -u`、殼站在裡面時 SIGTERM、`kill -9` 都卸乾淨、行程都結束；`--view kernels=kernel`；第二版：`--have agent,kernel` 要兩個都符合、`--nohave llm,kernel` 任一個就拿掉、`--have` 和 `k=kernel` 疊加、逗號列夾加上重複給 `--view`、六種寫錯的錯誤訊息；kernel 停著時照樣能掛、列得出 kernel 留著的 proc、頂層沒有 `@state`、`.sock`；參數錯回 2、掛載點不空拒絕。
+`test.sh`（66 項，約 20 秒）：在 `git archive HEAD` 的乾淨複本上起暫存 kernel，假模型 `fake-llm`，照 `tests/nocli.sh` 把 claude／codex／pi 從 PATH 拿掉，開頭清掉 `AOS_*`。測了：兩種檢視的內容、帶 as-kernel 的 agent 底下有下屬、`@real`／`@state`、唯讀（mkdir、touch 被拒）、從節點夾裡 `aoscall . agent say／ask`、`kernel ls`、`state`；新起的 proc 馬上出現、kill 的留著但 `@state`／`.sock` 消失、`rm --kill` 的馬上不見、`kernel add` 的連結出現、站著的節點被刪後 `ls .` 報錯；SIGTERM、Ctrl-C、外面 `fusermount3 -u`、殼站在裡面時 SIGTERM、`kill -9` 都卸乾淨、行程都結束；`--view kernels=kernel`；第二版：`--have agent,kernel` 要兩個都符合、`--nohave llm,kernel` 任一個就拿掉、`--have` 和 `k=kernel` 疊加、逗號列夾加上重複給 `--view`、六種寫錯的錯誤訊息；第三版：`view` 列出、`view agents=kernel` 後 `ls` 立刻變、站在那個夾裡的殼下一次 `ls` 是新的、一次加兩個夾、`view agents` 改成不篩、`unview`、拿掉不在的夾回 1、拿掉最後的夾被拒、寫錯回 2、沒掛著回 1；`have=agent` 不宣告也能進但 `ls` 不列、`have=agent,kernel`、`nohave=kernel`、`'have=agent;nohave=kernel'` 與 `have=agent,nohave=kernel` 結果一樣、規則夾裡 cd 與 `@real`、寫錯是 No such file、和 `--have kernel` 疊加；kernel 停著時照樣能掛、列得出 kernel 留著的 proc、頂層沒有 `@state`、`.sock`；參數錯回 2、掛載點不空拒絕。
 
 沒測：在 `aoscall` 互動介面（zsh）裡站在節點夾 Tab 補完；很多 proc 時的速度（每一層都重新列，往上提的檢視要往下掃整棵）；namespace（其他 mount namespace 看不到這個掛載：只有掛的人那個 namespace 看得到，沒有 `allow_other`，別的帳號也看不到）。
 
 已知的坑：
 - **kernel 停著時**：樹照列（`kernel/procs/` 還在），只是沒有 `@state`、`.sock`；`aoscall .` 會回連不上。
 - **proc 剛被 kill -9**：`X/state`、`X/.sock` 可能還在（kernel 還沒收），`@state` 會說 running、`aoscall .` 連不上；最上面的 kernel 被 kill -9 也一樣（agent-1207 README 第 297 段那條）。
+- **站在被 `unview` 拿掉的夾裡**：下一次 `ls` 報 No such file（同節點被刪），`cd ..` 回掛載點就好；同名的夾再 `view` 回來，殼原地 `ls` 又看得到。
+- **被 `kill -9` 時** `<掛載點>.ctl` 留著；下一次 `up` 發現沒人回就換掉它，不用手動清。
 - **站著的節點被刪**：殼的 cwd 變成不存在的夾，`ls` 報 No such file；`cd ..` 回來就好。
 - **原型不釋放節點編號**（FORGET 不處理），長時間掛著逛很多會慢慢吃一點記憶體；卸了重掛就清。
 - 根或掛載點彼此在裡面會被拒絕；真的位置若連回掛載點本身，當作不在（不然會自己等自己）。
@@ -91,4 +110,4 @@ $ cd tmnt/normals/department-a/group-1/workman-1 && aoscall . agent say 'hello, 
 
 ## 5. 檔案與 commit
 
-`wf/ws/eca-aos/p9-fuse-tree-1209/`：`p9ft`（主程式）、`fuselow.py`（FUSE 協定）、`tree.py`（樹與篩選）、`p9ft.sh`（起停）、`test.sh`（測試）、這份。每個檔都不到 300 行。第一版 commit `f077531de`；第二版（`--have`、`--nohave`、`--view` 逗號）見交件訊息。
+`wf/ws/eca-aos/p9-fuse-tree-1209/`：`p9ft`（主程式）、`fuselow.py`（FUSE 協定）、`tree.py`（樹與篩選）、`ctl.py`（掛著時換夾的控制 socket）、`p9ft.sh`（起停）、`test.sh`（測試）、這份。每個檔都不到 300 行。第一版 commit `f077531de`；第二版（`--have`、`--nohave`、`--view` 逗號）`f7b3d077b`；第三版（甲、乙）見交件訊息。

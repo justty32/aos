@@ -9,7 +9,7 @@ A node folder holds its child nodes, plus
     @real  -> the real place (absolute; cd there)
     @state -> the real X/state when it is there (cat @state: running / stopping; gone = stopped)
     .sock  -> the real X/.sock when it is there (so `aoscall . agent say hi` works from inside the node folder)"""
-import os, re
+import os, re, threading
 
 MAXDEPTH = 16          # how deep a view looks (also stops loops made by `kernel add` links)
 META = ('@real', '@state')
@@ -39,10 +39,39 @@ def procs(real):
 
 
 class Tree:
-    def __init__(self, root, views, mnt=None):
+    def __init__(self, root, views, mnt=None, have=(), nohave=()):
+        """views: [(name, iface or None)]; have / nohave: the mount-wide --have / --nohave, put into every folder."""
         self.root = os.path.abspath(root)
-        self.views = dict(views)      # name -> rule (have, nohave), order kept
+        self.have, self.nohave = tuple(have), tuple(nohave)
+        self.views = {}               # name -> (iface or None, rule); order kept; changed by ctl while mounted
+        self.lock = threading.Lock()
+        for n, i in views:
+            self.set_view(n, i)
         self.mnt = os.path.realpath(mnt) if mnt else None
+
+    def rule(self, have=(), nohave=()):
+        return tuple(dict.fromkeys(self.have + tuple(have))), tuple(dict.fromkeys(self.nohave + tuple(nohave)))
+
+    def set_view(self, name, iface):
+        with self.lock:
+            self.views[name] = (iface, self.rule([iface] if iface else []))
+
+    def drop_view(self, name):
+        with self.lock:
+            self.views.pop(name, None)
+
+    def list_views(self):
+        with self.lock:
+            return [(n, v[0]) for n, v in self.views.items()]
+
+    def top_rule(self, name):
+        """The rule of a top folder: a declared one, or a folder named as a rule (have=a,b+nohave=c), or None."""
+        with self.lock:
+            v = self.views.get(name)
+        if v is not None:
+            return v[1]
+        r = parse_rule_name(name)
+        return None if r is None else self.rule(*r)
 
     def inside_mount(self, real):
         """A real path that leads back into our own mount would make us wait on ourselves: treat it as not there."""
@@ -86,9 +115,10 @@ class Tree:
 
     def node(self, path):
         """(real, rule) for a node path (view, n1, n2, ...), or None."""
-        if not path or path[0] not in self.views:
+        rule = self.top_rule(path[0]) if path else None
+        if rule is None:
             return None
-        rule, real = self.views[path[0]], self.root
+        real = self.root
         for n in path[1:]:
             real = self.children(real, rule).get(n)
             if real is None:
@@ -97,7 +127,7 @@ class Tree:
 
     def entries(self, path):
         if path == ():
-            return {v: ('dir', None) for v in self.views}
+            return {v: ('dir', None) for v, _ in self.list_views()}
         if path[-1] in META or path[-1] == '.sock':
             return None
         nd = self.node(path)
@@ -111,6 +141,39 @@ class Tree:
         if os.path.lexists(os.path.join(real, '.sock')):
             ents['.sock'] = ('link', os.path.join(real, '.sock'))
         return ents
+
+
+    def lookup(self, path, name):
+        """Like entries(path).get(name), but a top folder named as a rule is there without being listed."""
+        if path == () and self.top_rule(name) is not None:
+            return ('dir', None)
+        ents = self.entries(path)
+        return None if ents is None else ents.get(name)
+
+
+def parse_rule_name(name):
+    """A top folder named as a rule (user paragraph 330): "have=a,b", "nohave=q", "have=a,c;nohave=b" (";" needs quotes
+    in a shell) and the same without quotes "have=a,c,nohave=b": split on ";" and ",", a word with "=" starts a group,
+    one without goes on the group before. Either order, each key at most once. Returns (have, nohave) lists, or None
+    when the name is not such a rule (then it is simply not there: No such file or directory)."""
+    groups = {}
+    key = None
+    for word in name.replace(';', ',').split(','):
+        k, eq, v = word.partition('=')
+        if eq:
+            if k not in ('have', 'nohave') or k in groups:
+                return None
+            key, groups[k] = k, []
+        elif key is None:
+            return None
+        else:
+            v = word
+        if not iface_ok(v):
+            return None
+        groups[key].append(v)
+    if not groups:
+        return None
+    return groups.get('have', []), groups.get('nohave', [])
 
 
 def plain(x):

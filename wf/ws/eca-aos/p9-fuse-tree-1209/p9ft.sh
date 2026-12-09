@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# p9ft.sh: starts and stops the p9ft mount in the background (pid and log in the scratch folder) -- up [p9ft options], down, status.
+# p9ft.sh: starts and stops the p9ft mount in the background (pid and log in the scratch folder) -- up [p9ft options], down, status; view / unview change its top folders while it is mounted.
 # usage: p9ft.sh up [--root K] [--have A,B] [--nohave Q,K] [--view P1,P2=X]   (p9ft options, passed on; mounts on $P9FT_MNT, default ~/.aos/scratch/p9ft/mnt)
-#        p9ft.sh down | status
+#        p9ft.sh down | status | view [NAME[=IFACE],..] | unview NAME,..   (view / unview change top folders while mounted)
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 S=$HOME/.aos/scratch/p9ft
@@ -31,6 +31,8 @@ down)
   if mounted; then fusermount3 -u "$MNT" 2> /dev/null || fusermount3 -u -z "$MNT"; fi
   if mounted; then echo "error: $MNT is still mounted; run: fusermount3 -u -z $MNT"; exit 1; fi
   echo "unmounted $MNT" ;;
+view|unview)
+  exec "$HERE/p9ft" --ctl "$MNT" "$@" ;;
 status)
   if alive; then echo "up: pid $(cat "$PIDF"), $(mounted && echo mounted || echo NOT mounted) on $MNT"
   else echo "down$(mounted && echo "; but $MNT is still mounted: fusermount3 -u $MNT")"; fi ;;

@@ -2,6 +2,7 @@
 """Mount: fd = mount(mnt) (fusermount3 hands over the /dev/fuse fd on a socketpair, with auto_unmount so a killed server
 still gets unmounted). serve(fd, fs) answers requests until the mount goes away. fs has one method:
     fs.entries(path) -> dict name -> ('dir', None) | ('link', target)   or None when path is not a dir (any more)
+    fs.lookup(path, name) -> the same for one name (may find names entries() does not list)
 path is a tuple of names from the mount root (() is the root). Nothing is cached: every entry and attr is valid 0 s."""
 import errno, fcntl, os, socket, stat, struct, subprocess, time
 
@@ -106,8 +107,7 @@ class Server:
         """('dir', None) | ('link', target) | None, read fresh."""
         if path == ():
             return ('dir', None)
-        ents = self.fs.entries(path[:-1])
-        return None if ents is None else ents.get(path[-1])
+        return self.fs.lookup(path[:-1], path[-1])
 
     def attr(self, ino, kind):
         if kind[0] == 'dir':
@@ -136,8 +136,7 @@ class Server:
             return self.reply(unique, err=errno.ESTALE)
         if op == LOOKUP:
             name = data.split(b'\0', 1)[0].decode(errors='surrogateescape')
-            ents = self.fs.entries(path)
-            kind = None if ents is None else ents.get(name)
+            kind = self.fs.lookup(path, name)
             if kind is None:
                 return self.reply(unique, err=errno.ENOENT)
             ino = self.nodeid(path + (name,))
