@@ -1,10 +1,11 @@
-"""call：照 aos 基礎通用規範 0.3.0・呼叫第4條找到要叫的、叫一次（第2、3、6條）——自己執行、.sock、.in/.out 都收；交給對方的拆掉收尾 \\0exit N\\n，N 就是返回碼，沒收尾算 125。
+"""call：照 aos 基礎通用規範 0.4.0・呼叫第4條找到要叫的、叫一次（第2、3、6條）——自己執行、.sock、.in/.out 都收；交給對方的拆掉收尾 \\0exit N\\n，N 就是返回碼，沒收尾算 125。
 
 找法（第4條）：預設從深的開始——順著 argv 往下走（只認單純的名字：不含 /、不以 - 開頭、不是 . 或 ..、不是空的；走到不存在的就停，
 N/a.sock、N/a.in＋N/a.out 在就算 N/a 在），從最深的試起，叫不動退一層，最後才是 N；N/.aosm 寫 "lookup": "shallow" 的改成從淺的開始。
 叫不動的普通檔最後才算：從深到淺都沒有叫得動的、走到的最深處是這種檔，才印出它（剩下的 argv 與 stdin 不理）。.exec 不另外算。
 所以 mail 的工具叫 `X agent mail send …` 時，X 跑著的話是 X/agent/mail/.exec（mail 第4條那支）接、它再轉給 X；長出來的領域也叫得到。
 完整的找法在原型的 aoscall／aoslib.py，這包不依賴它，自己照條文寫一份（12-09 第十五輪，原本只連 X/.sock）。
+第一行（argv）照第3條a：帶空白、換行、空的、以 " 開頭的參數寫成 JSON 字串（12-09 第十七輪，原本用空白接起來）。
 unix socket 的路徑上限約 108 bytes；長的經 /proc/self/fd/<夾的 fd>/<檔名> 連（Linux，原型 aoslib.py 也是這樣）。"""
 import json
 import os
@@ -53,7 +54,7 @@ def method(p):
     if _kind(p + ".sock") == "s":
         return "sock", p + ".sock"
     if k == "d" and _kind(os.path.join(p, ".in")) == "p" and _kind(os.path.join(p, ".out")) == "p":
-        return "inout", os.path.join(p, "")
+        return "inout", os.path.join(p, ".")       # base + "in" = N/.in (round 17: was N/in, never reached)
     if _kind(p + ".in") == "p" and _kind(p + ".out") == "p":
         return "inout", p + "."
     return None
@@ -159,8 +160,18 @@ def _inout(base, line, data, timeout):
     return b"".join(out)
 
 
+def argv_line(argv):
+    """第3條a（基礎通用規範 0.4.0）的發起端：寫進 .sock 或 .in 的第一行。參數裡有空白（TAB、換行也算）、是空的、或以 " 開頭的，
+    寫成一個 JSON 字串；其餘照原樣；用一個空白接起來、換行結束。原型 aoslib.argv_line 是同一個寫法，這包不依賴它，自己照條文寫一份。"""
+    def q(a):
+        if a == "" or a.startswith('"') or any(ch.isspace() for ch in a):
+            return json.dumps(a, ensure_ascii=False)
+        return a
+    return (" ".join(q(a) for a in argv) + "\n").encode()
+
+
 def call(root, argv, data=b"", timeout=120):
-    """(返回碼, 回覆的 bytes；交給對方的收尾已拆)。argv 的每個字不能有空白（基礎通用規範・呼叫第7條），呼叫的人自己擋。
+    """(返回碼, 回覆的 bytes；交給對方的收尾已拆)。argv 的字可以帶空白、換行：走 .sock、.in/.out 時照第3條a寫成 JSON 字串。
     沒有能叫的、連不上：丟 NotRunning。"""
     r = resolve(root, argv)
     if not r:
@@ -176,6 +187,6 @@ def call(root, argv, data=b"", timeout=120):
         except subprocess.TimeoutExpired as e:
             return 124, (e.stdout or b"") + ("timed out after %ss: %s\n" % (timeout, where)).encode()
         return p.returncode if 0 <= p.returncode <= 255 else 1, p.stdout
-    line = (" ".join(rest) + "\n").encode()
+    line = argv_line(rest)
     buf = _sock(where, line, data, timeout) if kind == "sock" else _inout(where, line, data, timeout)
     return _strip(buf, root)

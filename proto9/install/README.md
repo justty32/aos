@@ -100,6 +100,7 @@ X=~/aos9/run/main/kernel/procs/eca-claude
 aoscall $X agent tools ls            # 七支
 aoscall $X eca open                  # 最後一行是畫面名字：tmux attach -t <名字>；第一次會問信不信任這個夾，答了 /mcp 才看得到 aos
 aoscall $X agent ask '一句話'         # 不開畫面也答，跟畫面是同一段對話
+# 畫面開著時也答：話投進畫面裡的 Claude Code（擴充 eca-a2a，第十七輪起預設開著）；不要的話在 agent/llm 的 claude 後面寫 --no-a2a
 # 換模型（預設是 Claude Code 自己的預設）：aoscall $X agent llm set $(aoscall $X agent llm) --model opus
 # 第二個帳號（R8）：echo "CLAUDE_CONFIG_DIR=$HOME/.claude-alt" > ~/aos9/run/alt.env; aos9-up   # 多一個 kernel alt 與它的 eca
 ```

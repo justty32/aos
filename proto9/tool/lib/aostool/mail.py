@@ -1,7 +1,7 @@
 """mail：mail_send、mail_ls、mail_show 三支薄殼共用的部分——把工具的參數 JSON 轉成 `$AOS_AGENT_SELF agent mail send|ls|show …`（mail 0.2.2 第7、8條），回覆原樣印出、返回碼原樣交回。
 
 自己是哪隻 agent 靠 env 的 AOS_AGENT_SELF（agent・執行中的本體第17條：agent 叫工具時會給）；沒有就不叫。
-寄件人一律是信箱的主人（mail 第1條），所以這幾支不收「寄件人」。標題放進 -j 的 JSON（argv 不能帶空白，基礎通用規範・呼叫第7條）。"""
+寄件人一律是信箱的主人（mail 第1條），所以這幾支不收「寄件人」。標題放進 -j 的 JSON（第十七輪以前 argv 不能帶空白；基礎通用規範 0.4.0 第3條a 起可以帶，這裡照舊走 -j）。"""
 import json
 import os
 import sys
@@ -13,8 +13,8 @@ def argv_of(op, a):
     """參數 JSON → mail 子指令的 argv 與 stdin。"""
     if op == "send":
         to = a.get("to")
-        if to is not None and (not to.startswith("/") or any(ch.isspace() for ch in to)):
-            toolio.die("ArgumentsBad", "to must be an absolute path without white space (the root of an agent)")
+        if to is not None and not to.startswith("/"):
+            toolio.die("ArgumentsBad", "to must be an absolute path (the root of an agent)")
         if to is None and "re" not in a:
             toolio.die("ArgumentsBad", "give to (the root of an agent) or re (the number of a letter you got)")
         argv = ["send", "--status", a["status"]] + (["--to", to] if to else []) + \

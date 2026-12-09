@@ -157,16 +157,22 @@ def screen_argv(cli, flags, root, sid, system):
     return argv + mcp_argv(cli, root), (None if sid else keep)
 
 
-def own_opts(flags):
-    """eca-llm's own flags, right after the CLI's name and before the CLI's flags (ours, round 16): --a2a (the extension
-    eca-a2a is carried: while the screen is open, this round's words go into the screen's CLI) and --a2a-wait S (T of
-    eca-a2a rule 3, default 30 s; it carries the extension too). -> ({'a2a': bool, 'wait': float}, the CLI's flags).
-    A bad --a2a-wait value raises ValueError."""
-    opts, i = {'a2a': False, 'wait': A2A_WAIT}, 0
+A2A_CLIS = ('claude',)     # eca-a2a: the CLIs with an inbox here (codex and pi: none), the implementation's to say
+
+
+def own_opts(flags, cli=None):
+    """eca-llm's own flags, right after the CLI's name and before the CLI's flags (ours, round 16; round 17: on by default,
+    the user's part 263): the extension eca-a2a (while the screen is open, this round's words go into the screen's CLI) is
+    on where the CLI has an inbox (A2A_CLIS); --no-a2a turns it off; --a2a is still taken and changes nothing (the last of
+    the two counts); --a2a-wait S sets T of eca-a2a rule 3 (default 30 s). It is off too when the CLI's flags have their
+    own --settings (ours, hole 197: theirs is neither merged nor overridden). cli: the CLI's name (None: not looked at).
+    -> ({'a2a': bool, 'wait': float, 'off': why it is off or ''}, the CLI's flags). A bad --a2a-wait value raises
+    ValueError."""
+    opts, i, no = {'a2a': True, 'wait': A2A_WAIT, 'off': ''}, 0, False
     while i < len(flags):
         f = flags[i]
-        if f == '--a2a':
-            opts['a2a'] = True
+        if f in ('--a2a', '--no-a2a'):
+            no = f == '--no-a2a'
             i += 1
         elif f == '--a2a-wait' or f.startswith('--a2a-wait='):
             v = f.split('=', 1)[1] if '=' in f else (flags[i + 1] if i + 1 < len(flags) else '')
@@ -176,11 +182,19 @@ def own_opts(flags):
                 raise ValueError(f'--a2a-wait wants seconds (a number >= 0), not "{v}"')
             if not w >= 0:
                 raise ValueError(f'--a2a-wait wants seconds (a number >= 0), not "{v}"')
-            opts['a2a'], opts['wait'] = True, w
+            opts['wait'] = w
             i += 1 if '=' in f else 2
         else:
             break
-    return opts, list(flags[i:])
+    rest = list(flags[i:])
+    if cli is not None and cli not in A2A_CLIS:
+        opts['off'] = f'{cli} has no inbox'
+    elif no:
+        opts['off'] = '--no-a2a'
+    elif any(f == '--settings' or f.startswith('--settings=') for f in rest):
+        opts['off'] = "the CLI's flags have their own --settings, left as they are (hole 197)"
+    opts['a2a'] = not opts['off']
+    return opts, rest
 
 
 def split_llm(llm):
@@ -199,6 +213,6 @@ def a2a_of(llm):
     if split_llm(llm) is None:
         return None
     try:
-        return own_opts(llm[2:])[0]
+        return own_opts(llm[2:], llm[1])[0]
     except ValueError:
         return None

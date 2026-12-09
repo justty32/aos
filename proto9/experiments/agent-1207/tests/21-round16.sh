@@ -157,8 +157,8 @@ xt "21.6 ... listen <id> -> the answer" 0 'cli: aos-notify: late one' "$C" "$X21
 c "21.6 ... so the CLI got it twice and answered twice (eca-a2a 'not sure' 7; hole 182)" bash -c '[ "$(grep -c "^aos-notify|late one|" "$0")" = 2 ] && [ "$(grep -c "\"ev\": \"stop\".*late one" "$1")" = 2 ]' "$E21/got.log" "$EV21"
 
 # --- rule 7: no inbox told (the hook never ran), codex and pi have none, a bad --a2a-wait ---
-IN='{"system": "", "history": [], "tools": [], "round": [{"id": "m1", "text": "hi"}]}' xt "21.7 eca-a2a rule 7: codex with --a2a while its screen is open -> 1 (not 3), it has no inbox: blocked" E1 'codex has no inbox.*eca-a2a rule 7' env AOS_AGENT_SELF="$X21E" "$ME/eca-llm" codex --a2a
-IN='{"system": "", "history": [], "tools": [], "round": [{"id": "m1", "text": "hi"}]}' xt "21.7 ... pi too" E1 'pi has no inbox' env AOS_AGENT_SELF="$X21E" "$ME/eca-llm" pi --a2a --model x
+IN='{"system": "", "history": [], "tools": [], "round": [{"id": "m1", "text": "hi"}]}' xt "21.7 codex with --a2a while its screen is open -> 1 (not 3): no inbox, so eca-a2a is off (round 17): blocked as eca rule 6" E1 'no answer by this path.*eca-a2a is off: codex has no inbox' env AOS_AGENT_SELF="$X21E" "$ME/eca-llm" codex --a2a
+IN='{"system": "", "history": [], "tools": [], "round": [{"id": "m1", "text": "hi"}]}' xt "21.7 ... pi too" E1 'eca-a2a is off: pi has no inbox' env AOS_AGENT_SELF="$X21E" "$ME/eca-llm" pi --a2a --model x
 IN='{"system": "", "history": [], "tools": [], "round": [{"id": "m1", "text": "hi"}]}' xt "21.7 ... codex without --a2a: the round-15 line (eca 0.4.0 rule 6)" E1 'the eca screen is open \(tmux session [^)]*\): no answer by this path' env AOS_AGENT_SELF="$X21E" "$ME/eca-llm" codex
 IN='{"system": "", "history": [], "tools": [], "round": [{"id": "m1", "text": "hi"}]}' xt "21.7 ... --a2a-wait x -> 2" E2 'a2a-wait wants seconds' "$ME/eca-llm" claude --a2a-wait x
 xt "21.7 (agent ctl cancel: nothing; close the screen)" 0 '' "$C" "$X21E" eca close
@@ -184,10 +184,10 @@ c "21.8 ... (claude -p ran once; no ctl retry was given)" [ "$(grep -c . "$E21/r
 
 # --- hole 180 without the extension: the rounds blocked while the screen was open run again at eca close ---
 mode21 normal
-xt "21.9 without --a2a: agent llm set <eca-llm> claude" 0 '' "$C" "$X21E" agent llm set "$ME/eca-llm" claude
+xt "21.9 without eca-a2a (round 17: on by default, so --no-a2a): agent llm set <eca-llm> claude --no-a2a" 0 '' "$C" "$X21E" agent llm set "$ME/eca-llm" claude --no-a2a
 xt "21.9 ... eca open" 0 '' "$C" "$X21E" eca open
-xt "21.9 ... peek status: four lines, no a2a line (as round 15)" 0 '' "$C" "$X21E" eca peek status
-c "21.9 ... (4 lines)" [ "$(lines)" = 4 ]
+xt "21.9 ... peek status: the fifth line a2a: off (--no-a2a) (round 17)" 0 '^a2a: off \(--no-a2a\)$' "$C" "$X21E" eca peek status
+c "21.9 ... (5 lines)" [ "$(lines)" = 5 ]
 x "$C" "$X21E" agent ask blocked first; IB21=$(printf '%s\n' "$OUT" | tail -1)
 t "21.9 ... ask while the screen is open: blocked (eca 0.4.0 rule 6), 3; it does not say ctl retry any more" T 'the eca screen is open .*runs again by itself'
 IN='{"id": 1, "from": "/some/sender", "to": "/elsewhere", "at": "2026-12-09T01:02:03Z", "status": "REQUEST", "title": "mail 21", "text": "body"}' xt "21.9 ... a letter comes in (its notice joins the stopped round, blocked too)" 0 '' "$C" "$X21E" agent mail put
@@ -209,7 +209,7 @@ xt "21.9 ... that round was not run again (still waiting)" 0 '^waiting: ' "$C" "
 xt "21.9 ... (agent ctl cancel)" 0 '' "$C" "$X21E" agent ctl cancel
 
 # --- hole 180: the screen goes some other way (tmux kill-session): the agent sees it (a thread, while such a round waits) ---
-xt "21.10 (without --a2a, eca open)" 0 '' "$C" "$X21E" agent llm set "$ME/eca-llm" claude
+xt "21.10 (without eca-a2a: --no-a2a, eca open)" 0 '' "$C" "$X21E" agent llm set "$ME/eca-llm" claude --no-a2a
 xt "21.10 ... (eca open)" 0 '' "$C" "$X21E" eca open
 x "$C" "$X21E" agent ask blocked then killed; IK21=$(printf '%s\n' "$OUT" | tail -1)
 t "21.10 ask while open: blocked, 3" T 'the eca screen is open'
@@ -222,9 +222,9 @@ newagent; A21=$P; waitfor '[ -S "$A21/.sock" ]' 200
 T1=$(date +%s%N)
 xt "21.11 hole 179: agent ask hi -t 5 -> the words are hi (and -t 5 the timeout)" 0 '^echo: hi$' "$C" "$A21" agent ask hi -t 5
 xt "21.11 ... one-shot S agent ask \"fix the -t bug\" (one argument, S runs itself) -> the words as they are" 0 '^echo: fix the -t bug$' "$C" "$S" agent ask "fix the -t bug"
-# over a .sock the argv line is split on blanks (base spec call rule 3a), so one quoted argument becomes words again:
-# the user's paragraph 262 has the caller put the double quotes back; the prototype does that in round 17, not here
-xt "21.11 ... the running agent (over .sock): agent ask \"fix the -t bug\" -> 2 for now: the line was split on blanks, -t got bug (round 17: paragraph 262)" E2 'invalid float value' "$C" "$A21" agent ask "fix the -t bug"
+# round 17 (base spec 0.4.0 call rule 3a, the user's paragraph 262): over a .sock the caller puts the double quotes back,
+# so one quoted argument is one argument there too (round 16 got 2 here: the line was split on blanks)
+xt "21.11 ... the running agent (over .sock): agent ask \"fix the -t bug\" -> the words as they are (round 17: rule 3a)" 0 '^echo: fix the -t bug$' "$C" "$A21" agent ask "fix the -t bug"
 IN='fix the -t bug' xt "21.11 ... the same words on stdin (agent rule 1) -> as they are" 0 '^echo: fix the -t bug$' "$C" "$A21" agent ask
 xt "21.11 ... agent ask -- fix the -t bug -> after --, all is words" 0 '^echo: fix the -t bug$' "$C" "$A21" agent ask -- fix the -t bug
 xt "21.11 ... agent ask hi -t 5 there -> a flag among the words eats its value; the words: hi there" 0 '^echo: hi there$' "$C" "$A21" agent ask hi -t 5 there

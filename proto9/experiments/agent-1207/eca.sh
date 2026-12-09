@@ -1,5 +1,5 @@
 #!/bin/bash
-# eca.sh: the eca (spec eca.md 0.4.0 since round 15) against the real CLIs, run it yourself (not part of run.sh: it spends tokens and needs the CLIs' own logins) -- for each of Claude Code (haiku), codex and pi (their smallest model): one kernel, one eca agent whose llm is ./eca-llm <cli>, a tool "codeword" (prints a random word) added with agent tools add; ask 1: call codeword through the aos MCP server (./aos-mcp = agent tools call) and reply with the word; ask 2: the same conversation remembers it (eca rule 6); first and last the screen: eca open (a tmux session running the CLI; first before any conversation, hole 165, then on the asks' conversation), peek status says open, eca close, no tmux session left. Two model calls per CLI (three since round 15: the blocked round answered after close, by itself since round 16, hole 180; codex and pi: with --a2a blocked too, they have no inbox). Round 16, Claude Code only: the extension eca-a2a (a2a_real below): a screen opened with --a2a in a folder the CLI already trusts (a new one under ECA_A2A_PARENT, default /tmp), asks from outside go into it (idle, with --from, while busy in a tool typed in the screen, /compact blocked, --a2a-wait 0 blocked and answered late, the screen killed mid-turn and the round run again on the llm path); about ten model calls. Since round 16 a tmux server of its own. A CLI not on PATH, or whose first answer says it is not logged in, is SKIPped with the reason. usage: ./eca.sh [claude|codex|pi ...] > eca-out.txt 2>&1   (models: ECA_CLAUDE_MODEL, ECA_CODEX_MODEL, ECA_PI_MODEL)
+# eca.sh: the eca (spec eca.md 0.4.0 since round 15) against the real CLIs, run it yourself (not part of run.sh: it spends tokens and needs the CLIs' own logins) -- for each of Claude Code (haiku), codex and pi (their smallest model): one kernel, one eca agent whose llm is ./eca-llm <cli>, a tool "codeword" (prints a random word) added with agent tools add; ask 1: call codeword through the aos MCP server (./aos-mcp = agent tools call) and reply with the word; ask 2: the same conversation remembers it (eca rule 6); first and last the screen: eca open (a tmux session running the CLI; first before any conversation, hole 165, then on the asks' conversation), peek status says open, eca close, no tmux session left. Two model calls per CLI (three since round 15: the blocked round answered after close, by itself since round 16, hole 180; codex and pi: with --a2a blocked too, they have no inbox). Round 16, Claude Code only: the extension eca-a2a (a2a_real below; on by default since round 17, the main part sets --no-a2a): a screen opened in a folder the CLI already trusts (a new one under ECA_A2A_PARENT, default /tmp), asks from outside go into it (idle, with --from, while busy in a tool typed in the screen, /compact blocked, --a2a-wait 0 blocked and answered late, the screen killed mid-turn and the round run again on the llm path); about ten model calls. Since round 16 a tmux server of its own. A CLI not on PATH, or whose first answer says it is not logged in, is SKIPped with the reason. usage: ./eca.sh [claude|codex|pi ...] > eca-out.txt 2>&1   (models: ECA_CLAUDE_MODEL, ECA_CODEX_MODEL, ECA_PI_MODEL)
 cd "$(dirname "$0")" || exit 2
 [ -n "$ECA_SH_CAPPED" ] || ECA_SH_CAPPED=1 exec timeout -k 10 1800 "$0" "$@"   # the whole run is capped at 1800 s (900 before round 16)
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
@@ -45,7 +45,9 @@ cat > /dev/null; echo "The code word is $WORD"; date +%s%N > "$W/called-$cli"
 EOF
   chmod +x "$TOOL"
   "$C" "$E" agent tools add "$TOOL" > /dev/null
-  "$C" "$E" agent llm set "$ME/eca-llm" "$cli" --model "${MODEL[$cli]}" > /dev/null
+  # round 17: eca-a2a is on by default (claude); this part is about the screen without it, so --no-a2a (run.sh 21, 22
+  # and the a2a part below test it on)
+  "$C" "$E" agent llm set "$ME/eca-llm" "$cli" --no-a2a --model "${MODEL[$cli]}" > /dev/null
   # the screen before any conversation (hole 165): open, peek, close, nothing typed; the asks below must still work
   x "$C" "$E" eca open; NAME0=$(printf '%s\n' "$OUT" | tail -1); SCREENS+=("$NAME0")
   c "eca 第1條 ($cli): eca open before any conversation -> 0, a tmux session: $(show "$OUT")" bash -c '[ "$0" = 0 ] && tmux has-session -t "=$1"' "$RC" "$NAME0"
@@ -80,11 +82,12 @@ EOF
   x "$C" "$E" agent ask -t 60 'Reply with only the word blue, nothing else.'; IDB=$(printf '%s\n' "$OUT" | tail -1)
   c "eca 第6條 0.4.0 ($cli): agent ask while the screen is open -> 3 (one llm call that failed: the round stops, the words kept), says the screen is open: $(show "$OUT")" bash -c '[ "$0" = 3 ] && printf "%s" "$1" | grep -q "the eca screen is open"' "$RC" "$OUT"
   if [ "$cli" != claude ]; then
-    # eca-a2a (round 16): codex and pi have no inbox here: with --a2a, blocked all the same (eca-a2a rule 7); no model call
+    # eca-a2a (round 16; on by default since round 17): codex and pi have no inbox here, so it is off for them: blocked
+    # as eca rule 6 says, --a2a written or not; no model call
     "$C" "$E" agent llm set "$ME/eca-llm" "$cli" --a2a --model "${MODEL[$cli]}" > /dev/null
     x "$C" "$E" agent ask -t 60 'Reply with only the word blue, nothing else.'
-    c "eca-a2a 第7條 ($cli): with --a2a, agent ask while the screen is open -> 3, $cli has no inbox: blocked: $(show "$OUT")" bash -c '[ "$0" = 3 ] && printf "%s" "$1" | grep -q "has no inbox"' "$RC" "$OUT"
-    "$C" "$E" agent llm set "$ME/eca-llm" "$cli" --model "${MODEL[$cli]}" > /dev/null
+    c "eca-a2a ($cli): with --a2a, agent ask while the screen is open -> 3, $cli has no inbox (eca-a2a off): blocked: $(show "$OUT")" bash -c '[ "$0" = 3 ] && printf "%s" "$1" | grep -q "has no inbox"' "$RC" "$OUT"
+    "$C" "$E" agent llm set "$ME/eca-llm" "$cli" --no-a2a --model "${MODEL[$cli]}" > /dev/null
   fi
   x "$C" "$E" eca close
   c "eca 第2條 ($cli): eca close -> 0 (not answering), the tmux session is gone" bash -c '[ "$0" = 0 ] && ! tmux has-session -t "=$1" 2>/dev/null' "$RC" "$NAME"
@@ -94,7 +97,7 @@ EOF
   "$C" "$K" kernel kill "$ID" > /dev/null
 done
 
-# eca-a2a 0.2.0 with the real Claude Code (round 16): the screen opened with --a2a, asks from outside go into it
+# eca-a2a 0.2.0 with the real Claude Code (round 16; on by default since round 17): asks from outside go into the screen
 a2a_real() {
   local cli=claude ID2 E2 NAMEA EV W1 W2 W3 W5 SW t1 n
   echo; echo "# claude: eca-a2a (model ${MODEL[claude]})"
@@ -114,9 +117,9 @@ if [ "\$1" = tooldef ]; then echo '{"name": "slowword", "description": "Waits 12
 cat > /dev/null; sleep 12; echo "The slow word is $SW"
 EOF
   chmod +x "$W/slowword"; "$C" "$E2" agent tools add "$W/slowword" > /dev/null
-  "$C" "$E2" agent llm set "$ME/eca-llm" claude --a2a --model "${MODEL[claude]}" > /dev/null
+  "$C" "$E2" agent llm set "$ME/eca-llm" claude --model "${MODEL[claude]}" > /dev/null     # round 17: on by default, no --a2a
   x "$C" "$E2" eca open; NAMEA=$(printf '%s\n' "$OUT" | tail -1); SCREENS+=("$NAMEA")
-  c "eca-a2a (claude): eca open with --a2a -> 0, a tmux session: $(show "$OUT")" bash -c '[ "$0" = 0 ] && tmux has-session -t "=$1"' "$RC" "$NAMEA"
+  c "eca-a2a (claude): eca open (eca-a2a on by default, round 17) -> 0, a tmux session: $(show "$OUT")" bash -c '[ "$0" = 0 ] && tmux has-session -t "=$1"' "$RC" "$NAMEA"
   if ! waitfor 'grep -q "\"ev\": \"start\"" "$EV" 2>/dev/null' 600; then
     if tmux capture-pane -p -t "=$NAMEA:" 2>/dev/null | grep -qi 'trust'; then
       skip "claude eca-a2a: the screen asks whether to trust $A2ACWD (we do not answer it: it would write ~/.claude.json); set ECA_A2A_PARENT to a folder Claude Code trusts"
@@ -158,12 +161,12 @@ for l in sys.stdin:
   c "eca-a2a 第8條 (claude): ask /compact -> 3, not put in, blocked: $(show "$OUT")" bash -c '[ "$0" = 3 ] && printf "%s" "$1" | grep -q "starts with \"/\""' "$RC" "$OUT"
   "$C" "$E2" agent ctl cancel > /dev/null
   # rules 3, 7 with T = 0: no receipt in time -> blocked; the CLI takes it in anyway and answers late; run again -> answered twice
-  "$C" "$E2" agent llm set "$ME/eca-llm" claude --a2a --a2a-wait 0 --model "${MODEL[claude]}" > /dev/null
+  "$C" "$E2" agent llm set "$ME/eca-llm" claude --a2a-wait 0 --model "${MODEL[claude]}" > /dev/null
   W5=d$(od -An -N4 -tx4 /dev/urandom | tr -d ' ')
   x "$C" "$E2" agent ask -t 60 "Reply with only the word $W5, nothing else."; I5=$(printf '%s\n' "$OUT" | tail -1)
   c "eca-a2a 第3、7條 (claude): --a2a-wait 0: no receipt within 0 s -> 3, blocked: $(show "$OUT")" bash -c '[ "$0" = 3 ] && printf "%s" "$1" | grep -q "within 0 s"' "$RC" "$OUT"
   c "eca-a2a 第3條 (claude): ... but the CLI took it in and answered it later (no one waiting for that answer)" waitfor "grep '\"ev\": \"stop\"' \"$EV\" | grep -q $W5" 1200
-  "$C" "$E2" agent llm set "$ME/eca-llm" claude --a2a --model "${MODEL[claude]}" > /dev/null
+  "$C" "$E2" agent llm set "$ME/eca-llm" claude --a2a --model "${MODEL[claude]}" > /dev/null     # --a2a is still taken (changes nothing)
   "$C" "$E2" agent ctl retry > /dev/null
   x "$C" "$E2" agent listen "$I5"
   c "eca-a2a (claude): ... ctl retry: put in again and answered: $(show "$OUT")" bash -c '[ "$0" = 0 ] && printf "%s" "$1" | grep -q "$2"' "$RC" "$OUT" "$W5"

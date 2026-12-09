@@ -104,13 +104,13 @@ PATH="$W/eca20/bin:\$PATH" exec "$ME/eca-llm" "\$@"
 EOF
 chmod +x "$W/eca20/bin/claude" "$W/eca20/eca-llm"
 newagent; E20=$P; waitfor '[ -S "$E20/.sock" ]' 200
-"$C" "$E20" agent llm set "$W/eca20/eca-llm" claude > /dev/null
+"$C" "$E20" agent llm set "$W/eca20/eca-llm" claude --no-a2a > /dev/null     # round 17: eca-a2a is on by default; this part is the screen without it
 xt "20.9 an eca (its llm is eca-llm claude, a stand-in claude): ask with no screen -> the CLI answers" 0 'cli: .*before the screen' "$C" "$E20" agent ask before the screen
 SN20=aos-eca-$(printf '%s' "$E20" | sha1sum | cut -c1-10)
 tmux new-session -d -s "$SN20" sleep 300      # the screen of eca rule 1 (same name; a tmux of run.sh's own)
 xt "20.9 ... peek status: screen open (the same tmux session name)" 0 "^screen: open \\(tmux attach -t $SN20\\)" "$C" "$E20" eca peek status
 : > "$W/eca20/ran.log"
-IN='{"system": "", "history": [], "tools": [], "round": [{"id": "m1", "text": "hi"}]}' xt "20.9 eca 0.4.0 rule 6: eca-llm while the screen is open -> 1 (not 3), one English line, says the screen is open" E1 '^error: eca-llm: the eca screen is open' env AOS_AGENT_SELF="$E20" "$W/eca20/eca-llm" claude
+IN='{"system": "", "history": [], "tools": [], "round": [{"id": "m1", "text": "hi"}]}' xt "20.9 eca 0.4.0 rule 6: eca-llm while the screen is open -> 1 (not 3), one English line, says the screen is open" E1 '^error: eca-llm: the eca screen is open' env AOS_AGENT_SELF="$E20" "$W/eca20/eca-llm" claude --no-a2a
 c "20.9 ... (one line; no CLI started)" bash -c '[ "$(printf "%s\n" "$0" | grep -c .)" = 1 ] && [ ! -s "$1" ]' "$OUT" "$W/eca20/ran.log"
 x "$C" "$E20" agent ask while the screen is open; IE20=$(printf '%s\n' "$OUT" | tail -1)
 t "20.9 ... agent ask while it is open: one llm call that failed (agent rule 14: the round stops, 3)" T 'llm failed: .*the eca screen is open'

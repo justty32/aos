@@ -209,7 +209,7 @@ class ToolsMixin:
             bad = not_absolute('agent tools add', a.target)
             if bad:
                 return reply(out, *bad)
-            if a.desc == '-':      # our own: a description with spaces cannot ride in argv over .sock (call format 7)
+            if a.desc == '-':      # our own (from round 11, when blanks could not ride over .sock; since base 0.4.0 rule 3a they can)
                 a.desc = stdin.read().decode('utf-8', 'replace').strip()
             path = os.path.normpath(a.target)
             try:

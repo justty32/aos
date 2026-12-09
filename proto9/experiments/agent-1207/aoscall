@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# aoscall: the base spec's call rules from the shell (also: "X agent say|ask|chat" gets --from $AOS_AGENT_SELF when that is set and no --from is given, agent rule 36) -- `aoscall ROOT [argv...]` finds what to call by rule 4 (base 0.3.0: down only over plain names, deep first, a plain file last; "shallow" if ROOT/.aosm says so), then self-executes it, writes argv+stdin to its .sock or .in/.out, or prints it when it is a plain file. Exit: the callee's code -- when self-executed its own; over .sock / .in/.out the N of the reply's trailer "\0exit N\n" (rule 6), which is stripped (so pipes, tail -1 and $(...) see no NUL); 125 when the reply ended without a trailer (an English line says so and points at the other side's log); 127 nothing to call, 126 cannot connect / cannot read, 2 usage.
+# aoscall: the base spec's call rules from the shell (also: "X agent say|ask|chat" gets --from $AOS_AGENT_SELF when that is set and no --from is given, agent rule 36) -- `aoscall ROOT [argv...]` finds what to call by rule 4 (base 0.3.0: down only over plain names, deep first, a plain file last; "shallow" if ROOT/.aosm says so), then self-executes it, writes argv+stdin to its .sock or .in/.out (base 0.4.0 rule 3a: an argument with a blank, a newline or a leading ", or an empty one, goes as a JSON string, so the other side gets the same argv), or prints it when it is a plain file. Exit: the callee's code -- when self-executed its own; over .sock / .in/.out the N of the reply's trailer "\0exit N\n" (rule 6), which is stripped (so pipes, tail -1 and $(...) see no NUL); 125 when the reply ended without a trailer (an English line says so and points at the other side's log); 127 nothing to call, 126 cannot connect / cannot read, 2 usage.
 import os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
@@ -8,10 +8,7 @@ import aoslib as L
 if len(sys.argv) < 2:
     print('error: usage: aoscall ROOT [argv...]   (stdin goes to the callee)')
     sys.exit(2)
-root, argv = sys.argv[1], sys.argv[2:]
-if any('\n' in a for a in argv):
-    print('error: aoscall: an argument holds a newline; argv is one line')
-    sys.exit(2)
+root, argv = sys.argv[1], sys.argv[2:]     # base spec 0.4.0 call rule 3a: blanks and newlines are quoted back (aoslib)
 
 
 def add_from(root, argv):

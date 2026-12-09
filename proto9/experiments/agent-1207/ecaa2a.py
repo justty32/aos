@@ -7,6 +7,8 @@ import stat
 import time
 import uuid
 
+import ecalib as E
+
 HERE = os.path.dirname(os.path.realpath(__file__))
 HOOK = os.path.join(HERE, 'eca-a2a-hook')
 NOTIFY = 'aos-notify'          # eca-a2a rule 2: the sender when a sentence has no "from" (user 12-09 paragraph 256)
@@ -20,7 +22,7 @@ NAME_MAX = 64
 # said inside every message: it is not a Claude session that wrote it, so no SendMessage back (proto8 cli_a2a.NOTE)
 NOTE = ('(put into this screen by aos for its agent, not sent by a Claude session: answer in your normal reply; do not '
         'use SendMessage for it)')
-HAS_INBOX = ('claude',)        # eca-a2a: which CLIs have an inbox is the implementation's (codex and pi: none here)
+HAS_INBOX = E.A2A_CLIS          # eca-a2a: which CLIs have an inbox is the implementation's (codex and pi: none here)
 
 
 def a2a_dir(root):

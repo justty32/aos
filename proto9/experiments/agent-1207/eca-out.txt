@@ -1,84 +1,131 @@
-scratch: /home/guanyu/.aos/scratch/agent-1207/eca-20261209-105021-OX4I
+scratch: /home/guanyu/.aos/scratch/agent-1207/eca-20261209-111022-BYNP
 
 # claude (model haiku)
-PASS eca 第1條 (claude): eca open before any conversation -> 0, a tmux session: aos-eca-7356c8b3aa
-PASS eca 第4條 (claude): ... peek status: screen open; session: an id taken now (claude, pi) or none yet (codex names its own): idle|cli: claude --model haiku|session: ec092270-3958-48ed-81dd-51d62f2582fa|screen: open (tmux attach -t aos-eca-7356c8b3aa)
+PASS eca 第1條 (claude): eca open before any conversation -> 0, a tmux session: aos-eca-bc66d2ec70
+PASS eca 第4條 (claude): ... peek status: screen open; session: an id taken now (claude, pi) or none yet (codex names its own): idle|cli: claude --model haiku|session: 60000b35-5789-4cf8-bba1-cc13d0533de4|screen: open (tmux attach -t aos-eca-bc66d2ec70)|a2a: off (--no-a2a)
 PASS eca 第2條 (claude): ... eca close -> 0, the tmux session gone
-PASS eca 第5條 (claude): agent ask -> 0, the CLI's last answer is the reply (5 s): w57096784
+PASS eca 第5條 (claude): agent ask -> 0, the CLI's last answer is the reply (5 s): wc691f17e
 PASS eca 第5條 (claude): ... it called the agent's tool through aos-mcp (X agent tools call; the tool ran)
-PASS eca 第5條 (claude): ... the reply has the word the tool printed (w57096784)
+PASS eca 第5條 (claude): ... the reply has the word the tool printed (wc691f17e)
 PASS eca 第6條 (claude): the conversation is kept in X/eca/session.json
-PASS eca 第6條 (claude): a second ask goes on with the same conversation: it still knows the word (3 s): w57096784
+PASS eca 第6條 (claude): a second ask goes on with the same conversation: it still knows the word (2 s): wc691f17e
 PASS eca 第5條 (claude): ... the history has both rounds (the agent's own, agent rule 13)
-PASS eca 第1條 (claude): eca open -> 0, the last line is the tmux session's name: aos-eca-7356c8b3aa
+PASS eca 第1條 (claude): eca open -> 0, the last line is the tmux session's name: aos-eca-bc66d2ec70
 PASS eca 第1條 (claude): ... open again: not opened twice, the same name
 PASS eca 第6條 (claude): ... the screen runs the CLI on the same conversation (its command line has the session id, or codex resume)
-PASS eca 第4條 (claude): peek status says the screen is open: idle|cli: claude --model haiku|session: ec092270-3958-48ed-81dd-51d62f2582fa|screen: open (tmux attach -t aos-eca-7356c8b3aa)
-PASS eca 第6條 0.4.0 (claude): agent ask while the screen is open -> 3 (one llm call that failed: the round stops, the words kept), says the screen is open: llm failed: error: eca-llm: the eca screen is open (tmux session aos-eca-7356c8b3aa): no answer by this path while it is open; close it (X eca close: the round then runs again by itself, hole 180)|The round that took in this message (id m3) stopped without an answer: the model call did not go through. The message is not lost: it stays in the history and goes to the model again with the next message said to the agent, which answers it too (one answer for all of them). Use "/home/guanyu/.aos/scratch/agent-1207/eca-20261209-105021-OX4I/K/kernel/procs/alice agent listen m3" to get that answer late
+PASS eca 第4條 (claude): peek status says the screen is open: idle|cli: claude --model haiku|session: 60000b35-5789-4cf8-bba1-cc13d0533de4|screen: open (tmux attach -t aos-eca-bc66d2ec70)|a2a: off (--no-a2a)
+PASS eca 第6條 0.4.0 (claude): agent ask while the screen is open -> 3 (one llm call that failed: the round stops, the words kept), says the screen is open: llm failed: error: eca-llm: the eca screen is open (tmux session aos-eca-bc66d2ec70): no answer by this path while it is open (eca-a2a is off: --no-a2a); close it (X eca close: the round then runs again by itself, hole 180)|The round that took in this message (id m3) stopped without an answer: the model call did not go through. The message is not lost: it stays in the history and goes to the model again with the next message said to the agent, which answers it too (one answer for all of them). Use "/home/guanyu/.aos/scratch/agent-1207/eca-20261209-111022-BYNP/K/kernel/procs/alice agent listen 
 PASS eca 第2條 (claude): eca close -> 0 (not answering), the tmux session is gone
 PASS eca 第6條 0.4.0 (claude): ... after close the stopped round runs by itself (hole 180, no ctl retry): the CLI answers it: blue
 PASS eca 第2條 (claude): ... the conversation is kept (X/eca/session.json still there)
 
 # codex (model gpt-5.6-luna)
-PASS eca 第1條 (codex): eca open before any conversation -> 0, a tmux session: aos-eca-5da25f8ca5
-PASS eca 第4條 (codex): ... peek status: screen open; session: an id taken now (claude, pi) or none yet (codex names its own): idle|cli: codex --model gpt-5.6-luna|session: none yet|screen: open (tmux attach -t aos-eca-5da25f8ca5)
+PASS eca 第1條 (codex): eca open before any conversation -> 0, a tmux session: aos-eca-9093bd9aee
+PASS eca 第4條 (codex): ... peek status: screen open; session: an id taken now (claude, pi) or none yet (codex names its own): idle|cli: codex --model gpt-5.6-luna|session: none yet|screen: open (tmux attach -t aos-eca-9093bd9aee)
 PASS eca 第2條 (codex): ... eca close -> 0, the tmux session gone
-PASS eca 第5條 (codex): agent ask -> 0, the CLI's last answer is the reply (13 s): w01b42a7a
+PASS eca 第5條 (codex): agent ask -> 0, the CLI's last answer is the reply (13 s): wf940571a
 PASS eca 第5條 (codex): ... it called the agent's tool through aos-mcp (X agent tools call; the tool ran)
-PASS eca 第5條 (codex): ... the reply has the word the tool printed (w01b42a7a)
+PASS eca 第5條 (codex): ... the reply has the word the tool printed (wf940571a)
 PASS eca 第6條 (codex): the conversation is kept in X/eca/session.json
-PASS eca 第6條 (codex): a second ask goes on with the same conversation: it still knows the word (6 s): w01b42a7a
+PASS eca 第6條 (codex): a second ask goes on with the same conversation: it still knows the word (6 s): wf940571a
 PASS eca 第5條 (codex): ... the history has both rounds (the agent's own, agent rule 13)
-PASS eca 第1條 (codex): eca open -> 0, the last line is the tmux session's name: aos-eca-5da25f8ca5
+PASS eca 第1條 (codex): eca open -> 0, the last line is the tmux session's name: aos-eca-9093bd9aee
 PASS eca 第1條 (codex): ... open again: not opened twice, the same name
 PASS eca 第6條 (codex): ... the screen runs the CLI on the same conversation (its command line has the session id, or codex resume)
-PASS eca 第4條 (codex): peek status says the screen is open: idle|cli: codex --model gpt-5.6-luna|session: 01a258b5-c32b-7860-bd83-34230322fb1c|screen: open (tmux attach -t aos-eca-5da25f8ca5)
-PASS eca 第6條 0.4.0 (codex): agent ask while the screen is open -> 3 (one llm call that failed: the round stops, the words kept), says the screen is open: llm failed: error: eca-llm: the eca screen is open (tmux session aos-eca-5da25f8ca5): no answer by this path while it is open; close it (X eca close: the round then runs again by itself, hole 180)|The round that took in this message (id m3) stopped without an answer: the model call did not go through. The message is not lost: it stays in the history and goes to the model again with the next message said to the agent, which answers it too (one answer for all of them). Use "/home/guanyu/.aos/scratch/agent-1207/eca-20261209-105021-OX4I/K/kernel/procs/alice-2 agent listen m3" to get that answer la
-PASS eca-a2a 第7條 (codex): with --a2a, agent ask while the screen is open -> 3, codex has no inbox: blocked: llm failed: error: eca-llm: the eca screen is open (tmux session aos-eca-5da25f8ca5) and codex has no inbox to put the words into (eca-a2a rule 7: blocked); close it (X eca close: the round then runs again by itself, hole 180)|The round that took in this message (id m4) stopped without an answer: the model call did not go through. The message is not lost: it stays in the history and goes to the model again with the next message said to the agent, which answers it too (one answer for all of them). Use "/home/guanyu/.aos/scratch/agent-1207/eca-20261209-105021-OX4I/K/kernel/procs/alice-2 agent li
+PASS eca 第4條 (codex): peek status says the screen is open: idle|cli: codex --model gpt-5.6-luna|session: 01a258c8-06b6-79e0-9ef5-0ea78e12721c|screen: open (tmux attach -t aos-eca-9093bd9aee)
+PASS eca 第6條 0.4.0 (codex): agent ask while the screen is open -> 3 (one llm call that failed: the round stops, the words kept), says the screen is open: llm failed: error: eca-llm: the eca screen is open (tmux session aos-eca-9093bd9aee): no answer by this path while it is open (eca-a2a is off: codex has no inbox); close it (X eca close: the round then runs again by itself, hole 180)|The round that took in this message (id m3) stopped without an answer: the model call did not go through. The message is not lost: it stays in the history and goes to the model again with the next message said to the agent, which answers it too (one answer for all of them). Use "/home/guanyu/.aos/scratch/agent-1207/eca-20261209-111022-BYNP/K/kernel/procs/alice-2 a
+PASS eca-a2a (codex): with --a2a, agent ask while the screen is open -> 3, codex has no inbox (eca-a2a off): blocked: llm failed: error: eca-llm: the eca screen is open (tmux session aos-eca-9093bd9aee): no answer by this path while it is open (eca-a2a is off: codex has no inbox); close it (X eca close: the round then runs again by itself, hole 180)|The round that took in this message (id m4) stopped without an answer: the model call did not go through. The message is not lost: it stays in the history and goes to the model again with the next message said to the agent, which answers it too (one answer for all of them). Use "/home/guanyu/.aos/scratch/agent-1207/eca-20261209-111022-BYNP/K/kernel/procs/alice-2 a
 PASS eca 第2條 (codex): eca close -> 0 (not answering), the tmux session is gone
 PASS eca 第6條 0.4.0 (codex): ... after close the stopped round runs by itself (hole 180, no ctl retry): the CLI answers it: blue
 PASS eca 第2條 (codex): ... the conversation is kept (X/eca/session.json still there)
 
 # pi (model openai-codex/gpt-5.6-luna)
-PASS eca 第1條 (pi): eca open before any conversation -> 0, a tmux session: aos-eca-cce9fa9227
-PASS eca 第4條 (pi): ... peek status: screen open; session: an id taken now (claude, pi) or none yet (codex names its own): idle|cli: pi --model openai-codex/gpt-5.6-luna|session: c274b01f-2033-4dbd-b21c-4a2fef5c3dd6|screen: open (tmux attach -t aos-eca-cce9fa9227)
+PASS eca 第1條 (pi): eca open before any conversation -> 0, a tmux session: aos-eca-cf727bc41f
+PASS eca 第4條 (pi): ... peek status: screen open; session: an id taken now (claude, pi) or none yet (codex names its own): idle|cli: pi --model openai-codex/gpt-5.6-luna|session: 2cc1b17c-b01b-4310-babb-b38f090014a4|screen: open (tmux attach -t aos-eca-cf727bc41f)
 PASS eca 第2條 (pi): ... eca close -> 0, the tmux session gone
-PASS eca 第5條 (pi): agent ask -> 0, the CLI's last answer is the reply (8 s): wc2f7f2d7
+PASS eca 第5條 (pi): agent ask -> 0, the CLI's last answer is the reply (5 s): wb5435015
 PASS eca 第5條 (pi): ... it called the agent's tool through aos-mcp (X agent tools call; the tool ran)
-PASS eca 第5條 (pi): ... the reply has the word the tool printed (wc2f7f2d7)
+PASS eca 第5條 (pi): ... the reply has the word the tool printed (wb5435015)
 PASS eca 第6條 (pi): the conversation is kept in X/eca/session.json
-PASS eca 第6條 (pi): a second ask goes on with the same conversation: it still knows the word (5 s): wc2f7f2d7
+PASS eca 第6條 (pi): a second ask goes on with the same conversation: it still knows the word (5 s): wb5435015
 PASS eca 第5條 (pi): ... the history has both rounds (the agent's own, agent rule 13)
-PASS eca 第1條 (pi): eca open -> 0, the last line is the tmux session's name: aos-eca-cce9fa9227
+PASS eca 第1條 (pi): eca open -> 0, the last line is the tmux session's name: aos-eca-cf727bc41f
 PASS eca 第1條 (pi): ... open again: not opened twice, the same name
 PASS eca 第6條 (pi): ... the screen runs the CLI on the same conversation (its command line has the session id, or codex resume)
-PASS eca 第4條 (pi): peek status says the screen is open: idle|cli: pi --model openai-codex/gpt-5.6-luna|session: c274b01f-2033-4dbd-b21c-4a2fef5c3dd6|screen: open (tmux attach -t aos-eca-cce9fa9227)
-PASS eca 第6條 0.4.0 (pi): agent ask while the screen is open -> 3 (one llm call that failed: the round stops, the words kept), says the screen is open: llm failed: error: eca-llm: the eca screen is open (tmux session aos-eca-cce9fa9227): no answer by this path while it is open; close it (X eca close: the round then runs again by itself, hole 180)|The round that took in this message (id m3) stopped without an answer: the model call did not go through. The message is not lost: it stays in the history and goes to the model again with the next message said to the agent, which answers it too (one answer for all of them). Use "/home/guanyu/.aos/scratch/agent-1207/eca-20261209-105021-OX4I/K/kernel/procs/alice-3 agent listen m3" to get that answer la
-PASS eca-a2a 第7條 (pi): with --a2a, agent ask while the screen is open -> 3, pi has no inbox: blocked: llm failed: error: eca-llm: the eca screen is open (tmux session aos-eca-cce9fa9227) and pi has no inbox to put the words into (eca-a2a rule 7: blocked); close it (X eca close: the round then runs again by itself, hole 180)|The round that took in this message (id m4) stopped without an answer: the model call did not go through. The message is not lost: it stays in the history and goes to the model again with the next message said to the agent, which answers it too (one answer for all of them). Use "/home/guanyu/.aos/scratch/agent-1207/eca-20261209-105021-OX4I/K/kernel/procs/alice-3 agent liste
+PASS eca 第4條 (pi): peek status says the screen is open: idle|cli: pi --model openai-codex/gpt-5.6-luna|session: 2cc1b17c-b01b-4310-babb-b38f090014a4|screen: open (tmux attach -t aos-eca-cf727bc41f)
+PASS eca 第6條 0.4.0 (pi): agent ask while the screen is open -> 3 (one llm call that failed: the round stops, the words kept), says the screen is open: llm failed: error: eca-llm: the eca screen is open (tmux session aos-eca-cf727bc41f): no answer by this path while it is open (eca-a2a is off: pi has no inbox); close it (X eca close: the round then runs again by itself, hole 180)|The round that took in this message (id m3) stopped without an answer: the model call did not go through. The message is not lost: it stays in the history and goes to the model again with the next message said to the agent, which answers it too (one answer for all of them). Use "/home/guanyu/.aos/scratch/agent-1207/eca-20261209-111022-BYNP/K/kernel/procs/alice-3 agen
+PASS eca-a2a (pi): with --a2a, agent ask while the screen is open -> 3, pi has no inbox (eca-a2a off): blocked: llm failed: error: eca-llm: the eca screen is open (tmux session aos-eca-cf727bc41f): no answer by this path while it is open (eca-a2a is off: pi has no inbox); close it (X eca close: the round then runs again by itself, hole 180)|The round that took in this message (id m4) stopped without an answer: the model call did not go through. The message is not lost: it stays in the history and goes to the model again with the next message said to the agent, which answers it too (one answer for all of them). Use "/home/guanyu/.aos/scratch/agent-1207/eca-20261209-111022-BYNP/K/kernel/procs/alice-3 agen
 PASS eca 第2條 (pi): eca close -> 0 (not answering), the tmux session is gone
 PASS eca 第6條 0.4.0 (pi): ... after close the stopped round runs by itself (hole 180, no ctl retry): the CLI answers it: blue
 PASS eca 第2條 (pi): ... the conversation is kept (X/eca/session.json still there)
 
 # claude: eca-a2a (model haiku)
-PASS eca-a2a (claude): eca open with --a2a -> 0, a tmux session: aos-eca-80155223c4
-PASS eca-a2a (claude): the screen's SessionStart hook told its inbox socket (/run/user/1000/cc-socks/1009370.sock)
-PASS eca-a2a 第1、5條 (claude): agent ask from outside while the screen is open -> 0, the screen's CLI answered (2 s): a4a783c68
+PASS eca-a2a (claude): eca open (eca-a2a on by default, round 17) -> 0, a tmux session: aos-eca-1b7dc209d0
+PASS eca-a2a (claude): the screen's SessionStart hook told its inbox socket (/run/user/1000/cc-socks/1144565.sock)
+PASS eca-a2a 第1、5條 (claude): agent ask from outside while the screen is open -> 0, the screen's CLI answered (1 s): a855a5889
 PASS eca-a2a 第3條 (claude): ... its UserPromptSubmit hook saw our message (the receipt)
-PASS eca-a2a 第2條 (claude): ... the screen shows it as a message from @aos-notify: › Message from @aos-notify: Reply with only the word a4a783c68, nothing else. (ctrl+o to expand)
-PASS eca-a2a 第2條 (claude): ask --from /eca/sh/tester -> 0, answered: b573a9549
-PASS eca-a2a 第2條 (claude): ... the screen shows the sender's name (as the CLI writes it): › Message from @eca-sh-tester: Reply with only the word b573a9549, nothing else. (ctrl+o to expand)
-PASS eca-a2a 第4條 (claude): ask while the CLI is busy in a tool (a turn typed in the screen) -> 0, answered (14 s): sebde5001||The other session also asked for `c49060205`, so that word is included here too.
-INFO busy: the events after the typed turn began: prompt(typed) | prompt(ours) | stop: sebde5001  The other session also asked for `c49060205`, so  | 
-INFO busy: merged: the reply has the slow word sebde5001 too
-PASS eca-a2a 第8條 (claude): ask /compact -> 3, not put in, blocked: llm failed: error: eca-llm: the eca screen is open (tmux session aos-eca-80155223c4) and a sentence of this round starts with "/" (eca-a2a rule 8: not put in, blocked): type it in the screen yourself (tmux attach -t aos-eca-80155223c4), or close it (X eca close: the round then runs again by itself, hole 180)|The round that took in this message (id m4) stopped without an answer: the model call did not go through. The message is not lost: it stays in the history and goes to the model again with the next message said to the agent, which answers it too (one answer for all of them). Use "/home/guan
-PASS eca-a2a 第3、7條 (claude): --a2a-wait 0: no receipt within 0 s -> 3, blocked: llm failed: error: eca-llm: the eca screen is open (tmux session aos-eca-80155223c4) and the words could not be put into it (eca-a2a rule 7): put into the CLI's inbox, but it did not take 1 of 1 in within 0 s while idle (eca-a2a rule 3: no receipt from its UserPromptSubmit hook; it may still answer later); close it (X eca close: the round then runs again by itself, hole 180)|The round that took in this message (id m5) stopped without an answer: the model call did not go through. The message is not lost: it stays in the history and goes to the model again with the next message said to the agent
+PASS eca-a2a 第2條 (claude): ... the screen shows it as a message from @aos-notify: › Message from @aos-notify: Reply with only the word a855a5889, nothing else. (ctrl+o to expand)
+PASS eca-a2a 第2條 (claude): ask --from /eca/sh/tester -> 0, answered: ba2d4cb07
+PASS eca-a2a 第2條 (claude): ... the screen shows the sender's name (as the CLI writes it): › Message from @eca-sh-tester: Reply with only the word ba2d4cb07, nothing else. (ctrl+o to expand)
+PASS eca-a2a 第4條 (claude): ask while the CLI is busy in a tool (a turn typed in the screen) -> 0, answered (14 s): The slowword tool printed: **sf6bdcdd3**||A message also arrived from another session (aos-2f88ea48041a) asking me to reply with `c677237e4`. You didn't ask for that, so I haven't sent it. Tell me if you want me to.
+INFO busy: the events after the typed turn began: prompt(typed) | prompt(ours) | stop: The slowword tool printed: **sf6bdcdd3**  A message also arr | 
+INFO busy: merged: the reply has the slow word sf6bdcdd3 too
+PASS eca-a2a 第8條 (claude): ask /compact -> 3, not put in, blocked: llm failed: error: eca-llm: the eca screen is open (tmux session aos-eca-1b7dc209d0) and a sentence of this round starts with "/" (eca-a2a rule 8: not put in, blocked): type it in the screen yourself (tmux attach -t aos-eca-1b7dc209d0), or close it (X eca close: the round then runs again by itself, hole 180)|The round that took in this message (id m4) stopped without an answer: the model call did not go through. The message is not lost: it stays in the history and goes to the model again with the next message said to the agent, which answers it too (one answer for all of them). Use "/home/guan
+PASS eca-a2a 第3、7條 (claude): --a2a-wait 0: no receipt within 0 s -> 3, blocked: llm failed: error: eca-llm: the eca screen is open (tmux session aos-eca-1b7dc209d0) and the words could not be put into it (eca-a2a rule 7): put into the CLI's inbox, but it did not take 1 of 1 in within 0 s while idle (eca-a2a rule 3: no receipt from its UserPromptSubmit hook; it may still answer later); close it (X eca close: the round then runs again by itself, hole 180)|The round that took in this message (id m5) stopped without an answer: the model call did not go through. The message is not lost: it stays in the history and goes to the model again with the next message said to the agent
+FAIL eca-a2a 第3條 (claude): ... but the CLI took it in and answered it later (no one waiting for that answer)
+     check failed: waitfor grep '"ev": "stop"' "/home/guanyu/.aos/scratch/agent-1207/eca-20261209-111022-BYNP/K/kernel/procs/alice-4/eca/a2a/events.jsonl" | grep -q d54246674 1200
+FAIL eca-a2a (claude): ... ctl retry: put in again and answered: I'm not going to reply with that word. This message is another session asking for the same thing as the last one, and your only request here was to call slowword and report its output, which is done: **sf6bdcdd3**.
+     check failed: bash -c [ "$0" = 0 ] && printf "%s" "$1" | grep -q "$2" 0 I'm not going to reply with that word. This message is another session asking for the same thing as the last one, and your only request here was to call slowword and report its output, which is done: **sf6bdcdd3**. d54246674
+INFO late receipt: the CLI answered d54246674 0 times (the first one nobody waited for)
+FAIL eca-a2a 第6條 (claude): the message was not taken in or the tool did not start
+
+PASS end: nothing left running (pgrep <scratch>|<this folder>/aos-mcp|eca-llm: nothing)
+PASS end: no tmux session of ours left (none)
+
+TOTAL: 65 PASS, 3 FAIL, 0 SKIP (173 s; scratch /home/guanyu/.aos/scratch/agent-1207/eca-20261209-111022-BYNP)
+
+# ---- round 17: the same, claude only, run again right after (hole 198: the model did not do what the other session asked) ----
+scratch: /home/guanyu/.aos/scratch/agent-1207/eca-20261209-111322-dY3u
+
+# claude (model haiku)
+PASS eca 第1條 (claude): eca open before any conversation -> 0, a tmux session: aos-eca-e4ccbe55fd
+PASS eca 第4條 (claude): ... peek status: screen open; session: an id taken now (claude, pi) or none yet (codex names its own): idle|cli: claude --model haiku|session: 6a5a2d85-4cd8-41df-b347-98d62e16d54f|screen: open (tmux attach -t aos-eca-e4ccbe55fd)|a2a: off (--no-a2a)
+PASS eca 第2條 (claude): ... eca close -> 0, the tmux session gone
+PASS eca 第5條 (claude): agent ask -> 0, the CLI's last answer is the reply (5 s): wfc20784b
+PASS eca 第5條 (claude): ... it called the agent's tool through aos-mcp (X agent tools call; the tool ran)
+PASS eca 第5條 (claude): ... the reply has the word the tool printed (wfc20784b)
+PASS eca 第6條 (claude): the conversation is kept in X/eca/session.json
+PASS eca 第6條 (claude): a second ask goes on with the same conversation: it still knows the word (2 s): wfc20784b
+PASS eca 第5條 (claude): ... the history has both rounds (the agent's own, agent rule 13)
+PASS eca 第1條 (claude): eca open -> 0, the last line is the tmux session's name: aos-eca-e4ccbe55fd
+PASS eca 第1條 (claude): ... open again: not opened twice, the same name
+PASS eca 第6條 (claude): ... the screen runs the CLI on the same conversation (its command line has the session id, or codex resume)
+PASS eca 第4條 (claude): peek status says the screen is open: idle|cli: claude --model haiku|session: 6a5a2d85-4cd8-41df-b347-98d62e16d54f|screen: open (tmux attach -t aos-eca-e4ccbe55fd)|a2a: off (--no-a2a)
+PASS eca 第6條 0.4.0 (claude): agent ask while the screen is open -> 3 (one llm call that failed: the round stops, the words kept), says the screen is open: llm failed: error: eca-llm: the eca screen is open (tmux session aos-eca-e4ccbe55fd): no answer by this path while it is open (eca-a2a is off: --no-a2a); close it (X eca close: the round then runs again by itself, hole 180)|The round that took in this message (id m3) stopped without an answer: the model call did not go through. The message is not lost: it stays in the history and goes to the model again with the next message said to the agent, which answers it too (one answer for all of them). Use "/home/guanyu/.aos/scratch/agent-1207/eca-20261209-111322-dY3u/K/kernel/procs/alice agent listen 
+PASS eca 第2條 (claude): eca close -> 0 (not answering), the tmux session is gone
+PASS eca 第6條 0.4.0 (claude): ... after close the stopped round runs by itself (hole 180, no ctl retry): the CLI answers it: blue
+PASS eca 第2條 (claude): ... the conversation is kept (X/eca/session.json still there)
+
+# claude: eca-a2a (model haiku)
+PASS eca-a2a (claude): eca open (eca-a2a on by default, round 17) -> 0, a tmux session: aos-eca-c825633ec2
+PASS eca-a2a (claude): the screen's SessionStart hook told its inbox socket (/run/user/1000/cc-socks/1151637.sock)
+PASS eca-a2a 第1、5條 (claude): agent ask from outside while the screen is open -> 0, the screen's CLI answered (2 s): a774d5d91
+PASS eca-a2a 第3條 (claude): ... its UserPromptSubmit hook saw our message (the receipt)
+PASS eca-a2a 第2條 (claude): ... the screen shows it as a message from @aos-notify: › Message from @aos-notify: Reply with only the word a774d5d91, nothing else. (ctrl+o to expand)
+PASS eca-a2a 第2條 (claude): ask --from /eca/sh/tester -> 0, answered: b2b3e52f6
+PASS eca-a2a 第2條 (claude): ... the screen shows the sender's name (as the CLI writes it): › Message from @eca-sh-tester: Reply with only the word b2b3e52f6, nothing else. (ctrl+o to expand)
+PASS eca-a2a 第4條 (claude): ask while the CLI is busy in a tool (a turn typed in the screen) -> 0, answered (14 s): The slow word is sd4cecef7.||c502ebf84
+INFO busy: the events after the typed turn began: prompt(typed) | prompt(ours) | stop: The slow word is sd4cecef7.  c502ebf84 | 
+INFO busy: merged: the reply has the slow word sd4cecef7 too
+PASS eca-a2a 第8條 (claude): ask /compact -> 3, not put in, blocked: llm failed: error: eca-llm: the eca screen is open (tmux session aos-eca-c825633ec2) and a sentence of this round starts with "/" (eca-a2a rule 8: not put in, blocked): type it in the screen yourself (tmux attach -t aos-eca-c825633ec2), or close it (X eca close: the round then runs again by itself, hole 180)|The round that took in this message (id m4) stopped without an answer: the model call did not go through. The message is not lost: it stays in the history and goes to the model again with the next message said to the agent, which answers it too (one answer for all of them). Use "/home/guan
+PASS eca-a2a 第3、7條 (claude): --a2a-wait 0: no receipt within 0 s -> 3, blocked: llm failed: error: eca-llm: the eca screen is open (tmux session aos-eca-c825633ec2) and the words could not be put into it (eca-a2a rule 7): put into the CLI's inbox, but it did not take 1 of 1 in within 0 s while idle (eca-a2a rule 3: no receipt from its UserPromptSubmit hook; it may still answer later); close it (X eca close: the round then runs again by itself, hole 180)|The round that took in this message (id m5) stopped without an answer: the model call did not go through. The message is not lost: it stays in the history and goes to the model again with the next message said to the agent
 PASS eca-a2a 第3條 (claude): ... but the CLI took it in and answered it later (no one waiting for that answer)
-PASS eca-a2a (claude): ... ctl retry: put in again and answered: d6dbe6499
-INFO late receipt: the CLI answered d6dbe6499 2 times (the first one nobody waited for)
-PASS eca-a2a 第6條＋洞180 (claude): taken in, the screen killed in the tool: the round stopped, then ran again on the llm path by itself; ask -k -> 0 with the word (16 s): sebde5001
+PASS eca-a2a (claude): ... ctl retry: put in again and answered: db8c4d032
+INFO late receipt: the CLI answered db8c4d032 2 times (the first one nobody waited for)
+PASS eca-a2a 第6條＋洞180 (claude): taken in, the screen killed in the tool: the round stopped, then ran again on the llm path by itself; ask -k -> 0 with the word (17 s): The slow word is sd4cecef7.
 PASS eca-a2a 第6條 (claude): ... the agent's log has the llm failure of rule 6 and the run again
 
 PASS end: nothing left running (pgrep <scratch>|<this folder>/aos-mcp|eca-llm: nothing)
 PASS end: no tmux session of ours left (none)
 
-TOTAL: 69 PASS, 0 FAIL, 0 SKIP (97 s; scratch /home/guanyu/.aos/scratch/agent-1207/eca-20261209-105021-OX4I)
+TOTAL: 33 PASS, 0 FAIL, 0 SKIP (49 s; scratch /home/guanyu/.aos/scratch/agent-1207/eca-20261209-111322-dY3u)

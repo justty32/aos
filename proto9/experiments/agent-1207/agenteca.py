@@ -239,9 +239,8 @@ class EcaMixin:
             scr = (f'open (tmux attach -t {self.screen_name()})' if self.screen_up() else 'closed')
             a2a = self.eca_a2a() or {}
             more = ''
-            if a2a.get('a2a'):      # round 16: only when the extension is carried (the four lines stay as they were)
-                more = (f'a2a: on, wait {a2a["wait"]:g} s\n' if kind in A2A.HAS_INBOX else
-                        f'a2a: on, but {kind} has no inbox: blocked while the screen is open\n')
+            if kind in A2A.HAS_INBOX:      # round 17: on by default; a fifth line either way (codex, pi: none, as before)
+                more = (f'a2a: on, wait {a2a["wait"]:g} s\n' if a2a.get('a2a') else f'a2a: off ({a2a.get("off")})\n')
             out.write(f'{st}\ncli: {" ".join([kind] + flags)}\nsession: {sid or "none yet"}\nscreen: {scr}\n{more}')
             return 0
         return self.h_agent(['tokens'], b'', out)       # usage: what agent tokens says (agent rule 40)

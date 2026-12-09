@@ -6,7 +6,7 @@
 
 ## 現在的樣子
 
-**結論（12-09，第十六輪做完）：擴充 [eca-a2a](../../spec/aos/ext/eca-a2a.md) 0.2.0 做了（只有 Claude Code；llm 的 argv 寫 `--a2a` 才開），洞 179、180、181 照使用者選的甲做了；`./run.sh` 1424 項 PASS、0 FAIL，`./eca.sh` 69 項 PASS、0 FAIL、0 SKIP，見 [各輪紀錄](docs/各輪紀錄.md) 第十六輪，洞在 [洞182起-第十六輪](../../../proto8/thinking/2026-12/09/洞182起-第十六輪.md)。** 第十五輪的結論：找法改成預設從深的開始（出廠定義夾放 `.aosm` shallow）、使用者專區拿掉、幾件小的與 eca 畫面開著時擋掉，見下一段「照的規範」與 [各輪紀錄](docs/各輪紀錄.md) 第十五輪；測試數字在各輪紀錄。** 第十四輪的結論：第十三輪的那些，加上 eca 0.2.0（接真的 Claude Code、codex、pi，經 aos mcp 叫得到 agent 的工具）、aos mcp（`aos-mcp`，規範還沒有，自己定的）、擴充 llm-self，跟上基礎通用規範 0.2.0 與 llm kernel 0.3.0；`./run.sh` 1358 項 PASS、0 FAIL（約 185（184～188）秒，不連網），`./eca.sh`（真的 CLI，要跑才跑）47 項 PASS、0 FAIL、0 SKIP（36 秒），`./real.sh` 這次 proxy 沒開、印 SKIP（上一次的結果照舊在 `real-out.txt`）。** 這輪的在 [各輪紀錄](docs/各輪紀錄.md) 的「第十四輪之三」，洞在 [洞164起-第十四輪](../../../proto8/thinking/2026-12/09/洞164起-第十四輪.md)；安裝成 `$AOS_HOME` 用 [`proto9/install/`](../../install/README.md)。
+**結論（12-09，第十七輪做完）：走 `.sock`、`.in/.out` 時帶空白、換行、空的、以 `"` 開頭的參數由發起端寫成 JSON 字串、收的那邊讀回來（基礎通用規範 0.4.0 呼叫第3條a；寫一行、讀一行是 `aoslib.argv_line`／`read_argv_line`），`agent ask "hi hello"` 經 `.sock` 跟自己執行收到的一樣；擴充 eca-a2a 改成預設開著（使用者第 263 段，`--no-a2a` 關）；測試數字見 [各輪紀錄](docs/各輪紀錄.md) 第十七輪，洞在 [洞191起-第十七輪](../../../proto8/thinking/2026-12/09/洞191起-第十七輪.md)。** 第十六輪的結論：擴充 [eca-a2a](../../spec/aos/ext/eca-a2a.md) 0.2.0 做了（只有 Claude Code；llm 的 argv 寫 `--a2a` 才開），洞 179、180、181 照使用者選的甲做了；`./run.sh` 1424 項 PASS、0 FAIL，`./eca.sh` 69 項 PASS、0 FAIL、0 SKIP，見 [各輪紀錄](docs/各輪紀錄.md) 第十六輪，洞在 [洞182起-第十六輪](../../../proto8/thinking/2026-12/09/洞182起-第十六輪.md)。** 第十五輪的結論：找法改成預設從深的開始（出廠定義夾放 `.aosm` shallow）、使用者專區拿掉、幾件小的與 eca 畫面開著時擋掉，見下一段「照的規範」與 [各輪紀錄](docs/各輪紀錄.md) 第十五輪；測試數字在各輪紀錄。** 第十四輪的結論：第十三輪的那些，加上 eca 0.2.0（接真的 Claude Code、codex、pi，經 aos mcp 叫得到 agent 的工具）、aos mcp（`aos-mcp`，規範還沒有，自己定的）、擴充 llm-self，跟上基礎通用規範 0.2.0 與 llm kernel 0.3.0；`./run.sh` 1358 項 PASS、0 FAIL（約 185（184～188）秒，不連網），`./eca.sh`（真的 CLI，要跑才跑）47 項 PASS、0 FAIL、0 SKIP（36 秒），`./real.sh` 這次 proxy 沒開、印 SKIP（上一次的結果照舊在 `real-out.txt`）。** 這輪的在 [各輪紀錄](docs/各輪紀錄.md) 的「第十四輪之三」，洞在 [洞164起-第十四輪](../../../proto8/thinking/2026-12/09/洞164起-第十四輪.md)；安裝成 `$AOS_HOME` 用 [`proto9/install/`](../../install/README.md)。
 
 第十三輪的結論（12-08）：base、kernel、proc、hook（agent 與 llm kernel 兩邊）、llm、agent-src、tooldef、agent、timer、mail、擴充 goal、tools-call、compact，加上這輪的 llm kernel 與使用者專區都做了；`./run.sh` 1305 項 PASS、0 FAIL（約 400（385～417） 秒，不連網），`./real.sh` 用 `chatgpt-gpt-6-sol` 36 項 PASS、0 FAIL（約 50 秒）。** 這輪做了什麼、哪幾條沒測到，寫在 [各輪紀錄](docs/各輪紀錄.md) 的「第十三輪」；碰到的洞在 [洞134起-第十三輪](../../../proto8/thinking/2026-12/08/洞134起-第十三輪.md)。**第十四輪之一（12-08 16:20）**：做了擴充 llm-self 0.1.0（agent 叫 llm 時給 `AOS_AGENT_SELF`）與使用者專區 0.2.1 第 3 條新補的那句（answer 時 U 正在停算叫不動），測試是第 18 節，`./run.sh` 結果見各輪紀錄「第十四輪之一」；第十四輪其餘的（eca、安裝程式、proto9/home 退場）12-09 做完（上面）。12-08 第十二輪之後拆過檔（報告在 [原型拆檔-1208](../../../proto8/thinking/2026-12/08/原型拆檔-1208.md)）。
 
@@ -51,8 +51,8 @@
 | `llm/litellm` | 真的 llm：llm 介面 ⇄ OpenAI chat completions，打本機 LiteLLM proxy；只准 `chatgpt-*`／`gpt-*`；不讀、不送、不印任何金鑰（轉換的部分第十三輪搬進 `oailib.py`，跟 llm kernel 共用） |
 | `llm-kernel` | llm kernel L：原始碼夾 S 的 `.exec`（`S/.exec` 連到它，模型與 preset 登記在 `S/llm/conf.json`，每次起來讀一次）；`kernel exec S` 起成一隻 proc：`L llm models|presets|status|call|queue|tokens|hook …`、`ctl stop`、`state`、`log`；忙閒（idle／busy／stopping）在 `L llm status`（＝`llm state`）與可讀檔 `L/llm/status`，`L/state` 只有 running／stopping（llm kernel 0.3.0）；模型可以是另一個 llm（根基＋argv，金鑰走 env）或 L 自己問的 OpenAI 式網址（`"openai"`，金鑰只放 Authorization） |
 | `aos-mcp` | 第十四輪：aos mcp，一支 stdio 的 MCP 伺服器，替一隻 agent（參數或 `AOS_AGENT_SELF`）列它自己的工具（`X agent tools ls -j`）、叫它的工具（`X agent tools call`）；取消、清單變了會通知 |
-| `eca-llm` | 第十四輪：eca 的 llm（eca 第 5 條，CLI 轉接）：`eca-llm claude|codex|pi [旗標]`，一輪叫一次 CLI（接上 `aos-mcp`、接同一個對話），回 CLI 最後的回答 |
-| `eca.sh` | 第十四輪：接真的 CLI 的測試，要跑才跑（不進 `run.sh`）：`./eca.sh [claude|codex|pi] > eca-out.txt 2>&1`；第十六輪加了真的 Claude Code 的 eca-a2a |
+| `eca-llm` | 第十四輪：eca 的 llm（eca 第 5 條，CLI 轉接）：`eca-llm claude|codex|pi [旗標]`，一輪叫一次 CLI（接上 `aos-mcp`、接同一個對話），回 CLI 最後的回答；第十七輪起 claude 預設帶 eca-a2a（`--no-a2a` 關） |
+| `eca.sh` | 第十四輪：接真的 CLI 的測試，要跑才跑（不進 `run.sh`）：`./eca.sh [claude|codex|pi] > eca-out.txt 2>&1`；第十六輪加了真的 Claude Code 的 eca-a2a；第十七輪起前半段寫 `--no-a2a`（看沒開 a2a 的畫面），a2a 那段不寫（預設開著） |
 | `eca-a2a-hook` | 第十六輪：eca-a2a 掛在畫面裡 Claude Code 的 hook（`--settings` 給的）：`eca-a2a-hook X`，把收件口、收到了、答完了各記一行到 `X/eca/a2a/events.jsonl`，不印東西、一律返回 0 |
 
 程式庫（Python 模組，都在這一層；`agent.py` 的各部分是 `Agent` 類別的 mixin）：
@@ -97,7 +97,7 @@
 | `run.sh`、`out.txt` | 一鍵驗收與上一次的結果；`run.sh` 依序 source 下面的檔 |
 | `tests/lib.sh` | 共用函式：`ok`、`no`、`x`、`t`、`xt`、`c`、`waitfor` 與幾個小查詢 |
 | `tests/fixtures.sh` | 第 1 節之前的準備：測試用的 hook、工具、`.in/.out` 與 `.sock` 小伺服器、kernel `$K`、`newagent` |
-| `tests/01-call-format.sh` … `tests/21-round16.sh`、`tests/13-end.sh` | 每一節一個檔（見下一節的表）；第 17 節是第十三輪（llm kernel；使用者專區那段第十五輪拿掉），第 18 節是第十四輪之一（擴充 llm-self；使用者專區那段第十五輪拿掉），第 19 節是第十四輪之三（aos mcp 當 MCP client 打、`eca-llm` 與 eca 領域不起 CLI 的部分），第 20 節是第十五輪（找法從深的開始、llm 回 3 再失敗再答、洞 173、畫面開著時擋掉、llm kernel 相對路徑、tooldef 0.3.0），第 21 節是第十六輪（eca-a2a 用假的 `claude` 與假收件口、洞 179～181） |
+| `tests/01-call-format.sh` … `tests/22-round17.sh`、`tests/13-end.sh` | 每一節一個檔（見下一節的表）；第 17 節是第十三輪（llm kernel；使用者專區那段第十五輪拿掉），第 18 節是第十四輪之一（擴充 llm-self；使用者專區那段第十五輪拿掉），第 19 節是第十四輪之三（aos mcp 當 MCP client 打、`eca-llm` 與 eca 領域不起 CLI 的部分），第 20 節是第十五輪（找法從深的開始、llm 回 3 再失敗再答、洞 173、畫面開著時擋掉、llm kernel 相對路徑、tooldef 0.3.0），第 21 節是第十六輪（eca-a2a 用假的 `claude` 與假收件口、洞 179～181），第 22 節是第十七輪（第3條a：自己執行、`.sock`、`.in/.out`、kernel procs 拿到一樣的參數，三種格式不對，`proto9/tool` 的 call.py；eca-a2a 預設開著） |
 | `eca.sh`、`eca-out.txt` | 接真的 CLI 跑 eca 與上一次的結果（不在 PATH 或沒登入的標 SKIP） |
 | `real.sh`、`real-out.txt` | 真模型跑幾題與上一次的結果（proxy 沒開就 SKIP） |
 
@@ -116,21 +116,21 @@
 
 | 規範（版號） | 在哪做 | run.sh 節 | 沒做、沒測的 |
 |---|---|---|---|
-| [base](../../spec/aos/base.md) 0.3.0（呼叫規則、佈局；第4條找法預設從深的開始〔第十五輪〕；第9條是建議，layout-check 只提醒） | `aoslib.py`（`resolve`）、`aoscall`、`layout-check`；出廠定義夾的 `.aosm` | 1、4.2、4.3、14（14.8、14.12～14.14）、15.3、20.1～20.5 | |
+| [base](../../spec/aos/base.md) 0.4.0（呼叫規則、佈局；第4條找法預設從深的開始〔第十五輪〕；第3條a 帶空白的參數寫成 JSON 字串〔第十七輪〕；第9條是建議，layout-check 只提醒） | `aoslib.py`（`resolve`）、`aoscall`、`layout-check`；出廠定義夾的 `.aosm` | 1、4.2、4.3、14（14.8、14.12～14.14）、15.3、20.1～20.5 | |
 | [kernel](../../spec/aos/kernel.md) 0.3.0 | `kernlib.py`、`kernel`；agent 也是 kernel：`agent.py` 的 `run`、`agentcalls.py` | 2、14、15.1 | |
 | [proc](../../spec/aos/proc.md) 0.4.1 | `agent.py`（state、status）、`agentcalls.py`（ctl stop、state、src、log、cwd、未知呼叫回 2） | 3、14.5、15.2 | |
 | [hook](../../spec/aos/hook.md) 0.1.0 | agent 這邊 `agenthook.py`；llm kernel 這邊 `llm-kernel` | 10、15.4、17.9～17.11 | 第 13 條（同時是 agent 和 llm kernel 的物件）：原型沒有這種物件，沒測到（洞 143） |
 | [llm](../../spec/aos/llm.md) 0.1.0 | `agentround.py`（叫 llm、擱著）、`fake-llm`、`llm/litellm` | 8、8a、8c、8b、15.5；real.sh | |
 | [agent-src](../../spec/aos/agent-src.md) 0.2.0 | `agent-src`、`agentsrc.py`、`agent.py` 的 `ask_once` | 4、15.7 | |
 | [tooldef](../../spec/aos/tooldef.md) 0.4.0（第十五輪：name 的字、description 可空、只讀 stdout；第十六輪：叫工具也只交 stdout，stderr 只記位元組數） | `aoslib.read_tooldef`、`agenttools.py`、`tools/` | 9、20.11、21.12 | |
-| [agent](../../spec/aos/agent.md) 0.2.2（第1條話跟旗標怎麼分照 0.4.0，第十六輪，`aoslib.parse_words`） | `agent.py` 與各 mixin：說話 `agenttalk`、一輪 `agentround`、工具 `agenttools`、事件與 hook `agenthook`、ctl `agentctl`、history 與各呼叫 `agentcalls`、存檔與再起 `agent.py`、用量 `agentusage`、timer `agenttimer`、mail `agentmail` | 5、6、7、11、14、15.5、16.1、21.11 | 第 42 條（不記帳）沒東西做；第1條加引號的一句經 `.sock` 會被拆開（等第十七輪）；goal set、mail send、compact 也照第1條分，比條文多（洞 190） |
+| [agent](../../spec/aos/agent.md) 0.2.2（第1條話跟旗標怎麼分照 0.4.0，第十六輪，`aoslib.parse_words`） | `agent.py` 與各 mixin：說話 `agenttalk`、一輪 `agentround`、工具 `agenttools`、事件與 hook `agenthook`、ctl `agentctl`、history 與各呼叫 `agentcalls`、存檔與再起 `agent.py`、用量 `agentusage`、timer `agenttimer`、mail `agentmail` | 5、6、7、11、14、15.5、16.1、21.11 | 第 42 條（不記帳）沒東西做；goal set、mail send、compact 也照第1條分，比條文多（洞 190） |
 | [timer](../../spec/aos/timer.md) 0.2.1（agent 第 51～55 條） | `timerproc`、`agenttimer.py` | 16.3 | 第 4 條「最多晚 1 秒」只測了每秒叫得到；第 5 條的休眠、時鐘往後調；第 9、10 條沒東西做 |
 | [mail](../../spec/aos/mail.md) 0.2.2（agent 第 56～60 條） | `agentmail.py`、`mail-exec`、`builtin/mail_notify` | 16.4 | 第 10 條沒東西做；put 碰到「正在起、`.sock` 還沒開」那一瞬間 |
 | [ext/goal](../../spec/aos/ext/goal.md) 0.1.0 | `agentgoal.py`、`builtin/goal_done`、`builtin/goal_remind` | 12 | |
 | [ext/tools-call](../../spec/aos/ext/tools-call.md) 0.1.0 | `agenttools.py` 的 `tools_call` | 15.6；real.sh 4d | |
 | [ext/llm-self](../../spec/aos/ext/llm-self.md) 0.1.0（第十四輪） | `agenttools.py` 的 `llm_env`（`agentround.py`、`agentcompact.py` 叫 llm 時用）；第 2 條靠 `aoscall` 原本就有的補 `--from` | 18.1～18.2、9.6 | 第 1 條第二句（llm 走 `.sock`、`.in/.out` 拿不到 env）管不到、沒測；compact 叫 llm 也給，沒另測 |
 | [eca](../../spec/aos/eca.md) 0.5.0（第十四輪做；第十五輪：peek status 第一行不加 `agent: `、畫面開著時 llm 那條路擋掉；第十六輪：close 後重跑） | `agenteca.py`（第 1～4 條，畫面是 tmux）、`eca-llm`、`ecalib.py`（第 5、6、8 條）、`aos-mcp`（第 5 條的工具） | 19、20.9、21.9、21.10；`eca.sh`（真的 CLI） | 第 1 條 `-a` 只有自己執行時能用，原型的 eca 領域只經 `.sock` 來，一律回 2；第 3 條 watch 只看得到 history（CLI 自己叫的工具看不到）；第 2 條：畫面不是 close 關的也重跑，比條文多（洞 187）；第 7 條照規範不管 |
-| [ext/eca-a2a](../../spec/aos/ext/eca-a2a.md) 0.2.0（第十六輪） | `ecaa2a.py`、`eca-a2a-hook`、`eca-llm`、`agenteca.py`（開畫面時的 `--settings`） | 21.1～21.10；`eca.sh`（真的 Claude Code） | 只有 Claude Code 有收件口；開關是 llm argv 的 `--a2a`（洞 183）；格式靠 Claude Code 沒寫成文件的內部做法（洞 182）；回覆不帶 usage；畫面的資料夾要信任過（洞 185） |
+| [ext/eca-a2a](../../spec/aos/ext/eca-a2a.md) 0.2.0（第十六輪；第十七輪起預設開著，使用者第 263 段） | `ecaa2a.py`、`eca-a2a-hook`、`eca-llm`、`agenteca.py`（開畫面時的 `--settings`） | 21.1～21.10；`eca.sh`（真的 Claude Code） | 只有 Claude Code 有收件口；開關是 llm argv 的 `eca-llm` 自己的旗標：第十六輪寫 `--a2a` 才開（洞 183），第十七輪起不寫就開、`--no-a2a` 關、CLI 的旗標裡有自己的 `--settings` 也當作沒開（洞 197）；格式靠 Claude Code 沒寫成文件的內部做法（洞 182）；回覆不帶 usage；畫面的資料夾要信任過（洞 185） |
 | aos mcp（規範還沒有，第十四輪自己定的） | `aos-mcp` | 19；`eca.sh` | 條文見 [docs/自己定的.md](docs/自己定的.md) 第十四輪之三、洞 166 |
 | [ext/compact](../../spec/aos/ext/compact.md) 0.1.1 | `agentcompact.py`、`builtin/compact_auto` | 16.2；real.sh 4e | 第 6 條的「沒設 llm」（llm 沒辦法取消設定）；第 10 條是提醒 |
 | [llm-kernel](../../spec/aos/llm-kernel.md) 0.3.2（忙閒搬進 `L/llm/status`，第十四輪；`conf.json` 的相對路徑，第十五輪） | `llm-kernel`、`proclib.py`、`oailib.py` | 17.1～17.15、20.10；real.sh 6 | 第 6 條「從 L 的 env 讀金鑰」做了沒測（要另起一個帶金鑰 env 的 kernel，第 10 條又說別這樣做）；第 10 條是提醒；第 4 條「整個斷線」只認 `.sock` 進來的（L 不開 `.in/.out`） |
@@ -146,6 +146,7 @@
 
 ## 洞在哪
 
+- 第十七輪（191 起）：[洞191起-第十七輪](../../../proto8/thinking/2026-12/09/洞191起-第十七輪.md)
 - 第十六輪（182 起）：[洞182起-第十六輪](../../../proto8/thinking/2026-12/09/洞182起-第十六輪.md)；第十五輪（178～181）：[洞178起-第十五輪](../../../proto8/thinking/2026-12/09/洞178起-第十五輪.md)
 - 第十四輪之三（164 起）：[洞164起-第十四輪](../../../proto8/thinking/2026-12/09/洞164起-第十四輪.md)；第十四輪之二（安裝，160～163）：[洞160起-第十四輪-安裝](../../../proto8/thinking/2026-12/08/洞160起-第十四輪-安裝.md)
 - 第十三輪（134 起）：[洞134起-第十三輪](../../../proto8/thinking/2026-12/08/洞134起-第十三輪.md)
