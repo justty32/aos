@@ -143,8 +143,8 @@ class EcaMixin:
                        '-e', f'{E.SELF_ENV}={self.proc}', *envs, cmd)
         if rc != 0:
             return reply(out, 1, f'eca open: tmux new-session exited {rc}: {msg.strip()[:300]}')
-        # the server is this screen's own: its prefix is Ctrl-a, not the Ctrl-b of the user's own tmux, so a nested attach
-        # does not clash (user 12-09 paragraph 288); the status line says how to detach, also when attached by hand
+        # the server is this screen's own: its prefix is Ctrl-], not the Ctrl-b of the user's own tmux, so a nested attach
+        # does not clash (user 12-09 paragraphs 288, 292); the status line says how to detach, also when attached by hand
         rc2, msg2 = tmux(self.root(), *E.SCREEN_KEYS)
         if rc2 != 0:
             log(f'eca: warning: could not set the screen\'s keys (tmux exited {rc2}: {msg2.strip()[:200]})')

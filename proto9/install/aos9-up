@@ -106,7 +106,7 @@ for n in $names; do
     if kcall "$K" kernel exec --cwd "$CWD" "$ECA"; then
       id=$(printf '%s\n' "$out" | tail -n 1)
       echo "aos9-up: started the eca: $K/kernel/procs/$id (cwd $CWD)"
-      # one line to paste: opens its screen (or finds it open) and puts this terminal on it (eca open -a; detach: Ctrl-a d)
+      # one line to paste: opens its screen (or finds it open) and puts this terminal on it (eca open -a; detach: Ctrl-] d)
       echo "aos9-up: its screen: aoscall $K/kernel/procs/$id eca open -a"
     else
       echo "aos9-up: error: kernel exec $ECA failed: $(printf '%s' "$out" | tail -n 1)"; BAD=1

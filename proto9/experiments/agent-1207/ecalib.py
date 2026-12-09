@@ -94,10 +94,10 @@ def attach_cmd(root):
     return f'tmux -L {n} attach -t {n}'
 
 
-# set on the screen's own server when it opens (user 12-09 paragraph 288): prefix Ctrl-a (Ctrl-a Ctrl-a sends one to the
-# CLI), no Ctrl-b, and the detach keys on the status line; attach() below sets them again
-SCREEN_KEYS = ('set-option', '-g', 'prefix', 'C-a', ';', 'set-option', '-g', 'prefix2', 'None', ';', 'unbind-key', 'C-b',
-               ';', 'bind-key', 'C-a', 'send-prefix', ';', 'set-option', '-g', 'status-right', ' detach: Ctrl-a d ')
+# set on the screen's own server when it opens (user 12-09 paragraphs 288, 292): prefix Ctrl-] (Ctrl-] Ctrl-] sends one to
+# the CLI), no Ctrl-b, and the detach keys on the status line; attach() below sets them again
+SCREEN_KEYS = ('set-option', '-g', 'prefix', 'C-]', ';', 'set-option', '-g', 'prefix2', 'None', ';', 'unbind-key', 'C-b',
+               ';', 'bind-key', 'C-]', 'send-prefix', ';', 'set-option', '-g', 'status-right', ' detach: Ctrl-] d ')
 
 
 def attach(name):
@@ -109,7 +109,7 @@ def attach(name):
                    stderr=subprocess.DEVNULL)
     env = dict(os.environ)
     nested = env.pop('TMUX', '') != ''
-    print(f'attaching to {name}{", nested in your tmux" if nested else ""}; detach: Ctrl-a d', flush=True)
+    print(f'attaching to {name}{", nested in your tmux" if nested else ""}; detach: Ctrl-] d', flush=True)
     try:
         os.execvpe('tmux', ['tmux', '-L', name, 'attach', '-t', '=' + name], env)
     except OSError as e:
