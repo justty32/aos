@@ -32,7 +32,7 @@
 ```
 
 - `--files`／`--rm` 的路徑從 repo 根算，`--msg-file` 從你所在的資料夾算；結果看 stdout 最後一行 JSON（`DONE` 加雜湊，或錯誤原文）；先 `--dry-run` 看會交什麼。
-- 日索引（`thinking/<年-月>/<日>/README.md`）、月索引（`thinking/<年-月>/README.md`）、`wf/progress.json` 不交整檔，用 `--op`（`day_upsert`、`month_bump`、`month_set`、`progress_upsert`、`progress_delete`）。生成的 `_index.json`、code map 由排隊重生，不要列進 `--files`（`proto8/knowledge/` 底下手寫的 `_index.json` 例外，照一般檔交）。
+- 日索引（`thinking/<年-月>/<日>/README.md`）、月索引（`thinking/<年-月>/README.md`）、`wf/progress.json` 不交整檔，用 `--op`（`day_upsert`、`month_bump`、`month_set`、`progress_upsert`、`progress_delete`；換 `wf/progress.json` 頂層 `_description` 用 `progress_desc_set`）。生成的 `_index.json`、code map 由排隊重生，不要列進 `--files`（`proto8/knowledge/` 底下手寫的 `_index.json` 例外，照一般檔交）。
 - 交之前 `git diff -- 檔` 確認只有自己的字；**不 push**。
 - **誰放行**：照你的任務書。沒寫就是（11-23 第 6 題）：掛著的位子在自己範圍內先交後報（回報附雜湊）；跨範圍、帶 `--rm`、要跑 `install.py`、動活樹的先問 eca-aos，每批寄它：檔案清單、`git diff --stat`、怎麼驗的；Claude 子 agent 與打雜工不交件，產物給派它的人。放行的前提：在乾淨複本（`git archive`）測過並附結果；要在 repo 裡跑 `install.py`（＝換掉活樹正在用的 `bin/`、`lib/`）或動到活樹直接讀的 `proto8/knowledge`、`frontend` 時先寫暫存檔再改名、跑定向測試、原檔有備份；用 commit-request（共用索引加 `--op`）；不撞別線 claim 的檔。跟鐵律有出入的，eca-aos 問使用者。（11-14 舊樹這一步由各部部長放行，工作室沒有部長。）更多：[07「commit」](aos-teams/07-預設流程與agent-fsm.md)、[patch-and-commit](../../public/patch-and-commit.md)。
 

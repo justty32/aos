@@ -1,5 +1,5 @@
 #!/bin/bash
-# test_commit_queue.sh — 在 repo 外的暫存 clone 上測 commit_queue.py（兩線同時、別人 staged、索引列合併、claim 擋下、生成器失敗、CAS、半途被殺、生成物、month_set、進度檔 progress.json 的兩個 op（含 what／next 寫成 $ref）、單檔大小門檻與放行名單）；不碰來源 repo
+# test_commit_queue.sh — 在 repo 外的暫存 clone 上測 commit_queue.py（兩線同時、別人 staged、索引列合併、claim 擋下、生成器失敗、CAS、半途被殺、生成物、month_set、進度檔 progress.json 的三個 op（含 what／next 寫成 $ref、換 _description）、單檔大小門檻與放行名單）；不碰來源 repo
 # 用法：test_commit_queue.sh <來源 repo> <repo 外的暫存夾>   每次在暫存夾下開一個新的 run-<時間> 子夾，不刪任何東西
 set -u
 [ -n "${BASH_VERSION:-}" ] || { echo "not bash" >&2; exit 1; }
@@ -253,6 +253,16 @@ check "the md is in the same commit" in_commit main wf/progress/t13r.md
 check "what / next kept as {\"\$ref\": ...}" bash -c "git show main:wf/progress.json | python3 -c 'import json,sys;e=json.load(sys.stdin)[\"open\"][\"t13r\"];sys.exit(0 if e[\"what\"]=={\"\$ref\":\"progress/t13r.md\"} and e[\"next\"]=={\"\$ref\":\"progress/t13r.md#/x\"} else 1)'"
 cq submit --line ok-a --msg-file "$(msg t13s m13s)" --op '{"op":"progress_delete","key":"t13r"}' > "$RUN/t13s.out" 2>&1; E=$?
 check "delete the \$ref entry ($E)" bash -c "[ $E = 0 ] && ! pj keys | grep -qx t13r"
+
+echo "== T13t progress.json: progress_desc_set replaces the top-level _description only"
+N0=$(pj keys | wc -l)
+cq submit --line ok-a --msg-file "$(msg t13t m13t)" --op '{"op":"progress_desc_set","text":"t13t 說明"}' > "$RUN/t13t.out" 2>&1; E=$?
+check "desc set ($E): _description replaced, open untouched" bash -c "[ $E = 0 ] && [ \"\$(git show main:wf/progress.json | python3 -c 'import json,sys;print(json.load(sys.stdin)[\"_description\"])')\" = 't13t 說明' ] && [ \$(pj keys | wc -l) = $N0 ]"
+B=$(head_)
+cq submit --line ok-a --msg-file "$(msg t13u m13u)" --op '{"op":"progress_desc_set","text":"t13t 說明"}' > "$RUN/t13u.out" 2>&1; E=$?
+check "same text again → nothing to commit (BLOCKED $E)" bash -c "[ $E = 2 ] && [ $(head_) = $B ]"
+cq submit --line ok-a --msg-file "$(msg t13v m13v)" --op '{"op":"progress_desc_set","text":" "}' > "$RUN/t13v.out" 2>&1; E=$?
+check "empty text → refused ($E)" [ $E = 3 ]
 
 echo "== T14 single-file size limit: over the limit refused, big_ok from main lets it in, a lower limit refuses, bad config falls back"
 CFG=wf/tools/commit_queue.json

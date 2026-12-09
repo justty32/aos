@@ -17,6 +17,7 @@
       status 是 open｜等使用者｜暫停｜凍結；flow、next、see、since 可省（since 省了就沿用舊的，新條用今天）
       what、next 也可以寫成 {"$ref": "progress/<key>.md"}：大段內文放 md，路徑照 $ref 慣例從 wf/ 算；只查形狀，不查檔在不在
   {"op": "progress_delete", "key": "short-name"}                 刪那一鍵（沒有這鍵只警告）
+  {"op": "progress_desc_set", "text": "…"}                       wf/progress.json 頂層的 _description 整段換成 text（非空字串；一樣就什麼都不改）
 路徑：--files／--rm 的相對路徑從 repo 根算（不管 cwd）；--msg-file、--ops-file 從 cwd 算。
 單檔大小：--files 點名的每個檔在工作樹的大小（bytes；符號連結看連結本身）超過門檻，整個申請不收（FAILED RequestBad，exit 3），什麼都不 commit。
   太大＝本該放 temp/ 的東西被交進來（使用者 11-22 決定 C）。門檻預設 1 MB（MAX_FILE_BYTES）；wf/tools/commit_queue.json 的 max_file_bytes 改門檻、
@@ -157,10 +158,10 @@ def month_path(date):
 def check_op(op):
     kind = op.get("op")
     need = {"day_upsert": ("date", "name", "link", "summary"), "month_bump": ("date", "segment"), "month_set": ("date",),
-            "progress_upsert": ("key",), "progress_delete": ("key",)}
+            "progress_upsert": ("key",), "progress_delete": ("key",), "progress_desc_set": ("text",)}
     if kind not in need:
         raise Stop("FAILED", "OpBad", EXIT["invalid"],
-                   f"unknown op {kind!r} (day_upsert, month_bump, month_set, progress_upsert, progress_delete)")
+                   f"unknown op {kind!r} (day_upsert, month_bump, month_set, progress_upsert, progress_delete, progress_desc_set)")
     if kind == "month_set" and (isinstance(op.get("count"), bool) or not isinstance(op.get("count"), int) or op["count"] < 0):
         raise Stop("FAILED", "OpBad", EXIT["invalid"], "month_set: count must be a non-negative integer")
     for k in need[kind]:
@@ -171,7 +172,7 @@ def check_op(op):
     for k in ("name", "link", "summary", "segment"):
         if k in op and ("|" in op[k] or "\n" in op[k]):
             raise Stop("FAILED", "OpBad", EXIT["invalid"], f"{kind}: {k} must not contain '|' or a newline (use ｜)")
-    if kind.startswith("progress_") and not PROGRESS_KEY_RE.fullmatch(op["key"]):
+    if kind in ("progress_upsert", "progress_delete") and not PROGRESS_KEY_RE.fullmatch(op["key"]):
         raise Stop("FAILED", "OpBad", EXIT["invalid"], f"{kind}: key must be lowercase letters, digits and '-' ({op['key']!r})")
     if kind == "progress_upsert":
         check_progress_entry(op.get("entry"))
@@ -217,7 +218,7 @@ def op_target(op):
 
 
 def apply_progress(text, op):
-    """progress.json 的兩個 op：只動 open 底下那一鍵，其餘鍵與順序照舊；寫回固定 indent=2。"""
+    """progress.json 的三個 op：upsert／delete 只動 open 底下那一鍵，desc_set 只換頂層 _description；其餘鍵與順序照舊；寫回固定 indent=2。"""
     try:
         doc = json.loads(text)
     except ValueError as e:
@@ -225,8 +226,10 @@ def apply_progress(text, op):
     if not isinstance(doc, dict) or not isinstance(doc.get("open"), dict):
         raise ValueError(f"no 'open' object in {PROGRESS}")
     open_ = doc["open"]
-    key = op["key"]
-    if op["op"] == "progress_delete":
+    key = op.get("key")
+    if op["op"] == "progress_desc_set":
+        doc["_description"] = op["text"]
+    elif op["op"] == "progress_delete":
         if key not in open_:
             return text, f"progress_delete: no key {key!r}"
         del open_[key]
