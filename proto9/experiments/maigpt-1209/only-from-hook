@@ -1,0 +1,7 @@
+#!/bin/sh
+# only-from-hook: an optional blockable before_call hook for the MaiGPT llm kernel -- lets a call through only when its --from is a line of <this file>.allow (llm kernel rules 15-18; --from is self-reported, so this only stops mistakes). Add: L llm hook before_call add -b /abs/only-from-hook
+allow="$0.allow"
+from=$(python3 -c 'import json, sys; print(json.load(sys.stdin).get("from", "-"))') || { echo "only-from-hook: the event is not JSON"; exit 1; }
+if [ -f "$allow" ] && grep -qxF -- "$from" "$allow"; then exit 0; fi
+echo "only-from-hook: \"$from\" may not use MaiGPT (not a line of $allow)"
+exit 1

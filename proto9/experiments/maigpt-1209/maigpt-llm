@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+# maigpt-llm: an llm (aos llm interface 0.1.0) that asks MaiGPT through the bridge -- reads {"system", "history", "tools"} on stdin, flattens it into one prompt for a new chat, prints {"text": ...}; tools are ignored and no calls are ever returned. Exit 0 answered, 1 not answered (reason in English on stdout), 2 bad stdin or argv.
+"""usage: maigpt-llm [--bridge URL] [--timeout S] [--token-file F] [--print-prompt]"""
+import argparse
+import json
+import socket
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+
+BRIDGE = 'http://127.0.0.1:47319'
+TIMEOUT = 180
+CONNECT = 5          # ours: seconds to reach the bridge at all
+TAIL = ('---\nAbove is a conversation. Reply to the last [user] message only, as the assistant. '
+        'Write the reply text only, without any [tag] lines.')
+NAME = 'maigpt-llm'
+
+
+def fail(rc, msg):
+    sys.stdout.write(f'{NAME}: {msg}\n')
+    sys.stdout.flush()
+    return rc
+
+
+def flatten(req):
+    """llm interface rule 3 -> one prompt. Raises ValueError on a bad shape."""
+    if not isinstance(req, dict):
+        raise ValueError('stdin is not a JSON object')
+    system, history = req.get('system', ''), req.get('history')
+    if not isinstance(system, str):
+        raise ValueError('"system" is not a string')
+    if not isinstance(history, list) or not history:
+        raise ValueError('"history" is not a non-empty list')
+    parts = ['[aos]']      # design 5: the chats aos makes show as [aos] in MaiGPT's list
+    if system.strip():
+        parts.append('[system]\n' + system.strip('\n'))
+    for i, m in enumerate(history):
+        if not isinstance(m, dict) or m.get('role') not in ('user', 'assistant', 'tool') or not isinstance(m.get('text', ''), str):
+            raise ValueError(f'history[{i}] is not {{"role": "user|assistant|tool", "text": "..."}}')
+        role, text = m['role'], m.get('text', '')
+        if role == 'tool':
+            parts.append(f'[tool result {m.get("id", "")}]'.replace(' ]', ']') + '\n' + text)
+        elif role == 'assistant' and m.get('calls'):
+            names = ', '.join(str(c.get('name')) for c in m['calls'] if isinstance(c, dict))
+            parts.append('[assistant]\n' + text + (f'\n(called tools: {names})' if names else ''))
+        else:
+            parts.append(f'[{role}]\n' + text)
+    if not any(isinstance(m, dict) and m.get('role') == 'user' for m in history):
+        raise ValueError('"history" has no user message')
+    return '\n\n'.join(parts + [TAIL])
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(prog=NAME, add_help=True)
+    ap.add_argument('--bridge', default=BRIDGE)
+    ap.add_argument('--timeout', type=float, default=TIMEOUT)
+    ap.add_argument('--token-file')
+    ap.add_argument('--print-prompt', action='store_true', help='print the flattened prompt and exit (no bridge)')
+    try:
+        args = ap.parse_args(argv)
+    except SystemExit as e:
+        if e.code == 0:
+            return 0
+        return fail(2, f'bad argv: {" ".join(argv)} (usage: {NAME} [--bridge URL] [--timeout S] [--token-file F])')
+    raw = sys.stdin.buffer.read()
+    try:
+        req = json.loads(raw.decode('utf-8'))
+        prompt = flatten(req)
+    except (ValueError, UnicodeDecodeError) as e:
+        return fail(2, f'bad stdin: {e}')
+    if args.print_prompt:
+        sys.stdout.write(prompt + '\n')
+        return 0
+    token = '1'
+    if args.token_file:
+        try:
+            with open(args.token_file, encoding='utf-8') as fh:
+                token = fh.read().strip()
+        except OSError as e:
+            return fail(1, f'cannot read the token file: {e.strerror}')
+    u = urllib.parse.urlsplit(args.bridge)
+    try:       # a quick look first, so a dead address fails in seconds, not after the whole timeout
+        socket.create_connection((u.hostname or '127.0.0.1', u.port or 80), timeout=CONNECT).close()
+    except ConnectionRefusedError:
+        return fail(1, f'the bridge is not running at {args.bridge} (start it: bridge --port N)')
+    except OSError as e:
+        return fail(1, f'cannot reach the bridge at {args.bridge}: {e.strerror or e}')
+    data = json.dumps({'prompt': prompt, 'timeout': args.timeout}, ensure_ascii=False).encode('utf-8')
+    r = urllib.request.Request(args.bridge.rstrip('/') + '/ask', data=data, method='POST',
+                               headers={'Content-Type': 'application/json', 'X-Aos-Bridge': token})
+    try:
+        with urllib.request.urlopen(r, timeout=args.timeout + 20) as resp:
+            res = json.loads(resp.read().decode('utf-8'))
+    except urllib.error.HTTPError as e:
+        try:
+            msg = json.loads(e.read().decode('utf-8')).get('error')
+        except (ValueError, UnicodeDecodeError, AttributeError):
+            msg = None
+        return fail(1, f'not answered (bridge said {e.code}): {msg or e.reason}')
+    except urllib.error.URLError as e:
+        if isinstance(e.reason, ConnectionRefusedError):
+            return fail(1, f'the bridge is not running at {args.bridge} (start it: bridge --port N)')
+        return fail(1, f'cannot reach the bridge at {args.bridge}: {e.reason}')
+    except (socket.timeout, TimeoutError):
+        return fail(1, f'no word from the bridge in {args.timeout + 20:g} s')
+    except (ConnectionError, ValueError, UnicodeDecodeError) as e:
+        return fail(1, f'the bridge connection broke: {e}')
+    if not isinstance(res, dict) or not isinstance(res.get('text'), str):
+        return fail(1, 'the bridge sent something that is not {"text": ...}')
+    sys.stdout.write(json.dumps({'text': res['text']}, ensure_ascii=False) + '\n')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

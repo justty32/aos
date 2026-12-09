@@ -1,0 +1,357 @@
+#!/usr/bin/env python3
+# bridge: the always-on middle piece between maigpt-llm (asked by the llm kernel) and the Tampermonkey script in the MaiGPT tab -- an HTTP server on 127.0.0.1 only (stdlib), one question at a time to the tab (the rest wait in line), long poll for the script, heartbeats while it answers, no conversation text in the log unless --log-content.
+"""usage: bridge [--port N] [--port-file F] [--timeout S] [--gone S] [--token-file F] [--log-content]
+
+Callers (maigpt-llm):
+  POST /ask            {"prompt": "...", "timeout": S}  -> 200 {"text"} | 4xx/5xx {"error"}
+                       503 no tab is polling, 504 timed out, 502 the tab failed or went away, 400 bad request
+Script (the MaiGPT tab):
+  GET  /script/next?wait=S   long poll: 200 {"id", "prompt", "timeout"} or 204 (nothing yet)
+  POST /script/beat?ms=N     {"id"?, "chars"?}; held N ms (at most 2000), then {"cancel": bool, "why"}
+  POST /script/answer        {"id", "text"} or {"id", "error"} -> 200 {"ok": true} | 410 (the question is gone)
+  POST /script/log           {"line"} -> written to the bridge log as "script: <line>"
+Anyone:
+  GET  /status               {"script": "online|offline", "polling", "last_seen_s", "waiting", "current"}
+Every request must carry the header X-Aos-Bridge (any value; with --token-file, the token in that file). A web page
+cannot send a custom header to another origin without a preflight, and this server never answers a preflight.
+"""
+import argparse
+import collections
+import http.server
+import json
+import os
+import select
+import socket
+import sys
+import threading
+import time
+import urllib.parse
+
+PORT = 47319          # ours: the default port
+TIMEOUT = 180         # design 4: a question gets 180 s (in line and answering)
+GONE = 10             # ours: no poll / heartbeat from the tab for this long while it has a question -> it went away
+ONLINE_GRACE = 5      # ours: the tab counts as online this long after its last long poll ended
+MAX_WAIT = 30         # ours: a long poll is held at most this long
+MAX_BODY = 8 << 20    # ours: 8 MiB per request
+
+
+def now():
+    return time.time()
+
+
+class Job:
+    def __init__(self, jid, prompt, timeout):
+        self.id, self.prompt, self.timeout = jid, prompt, timeout
+        self.t0 = now()
+        self.deadline = self.t0 + timeout
+        self.state = 'waiting'        # waiting -> given -> done
+        self.given_at = None
+        self.last_beat = None
+        self.cancel = None            # why the tab is to press stop
+        self.result = None            # (http status, dict)
+        self.chars = 0
+
+
+class Bridge:
+    def __init__(self, args):
+        self.args = args
+        self.lock = threading.Condition()
+        self.queue = collections.deque()
+        self.current = None
+        self.jobs = {}
+        self.next_id = 1
+        self.polling = 0
+        self.last_seen = 0.0
+        self.logf = sys.stderr
+        self.token = None
+        if args.token_file:
+            with open(args.token_file, encoding='utf-8') as fh:
+                self.token = fh.read().strip()
+
+    def log(self, msg):
+        line = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()) + ' bridge: ' + msg
+        with self.lock:
+            print(line, file=self.logf, flush=True)
+
+    def online(self):
+        return self.polling > 0 or now() - self.last_seen < ONLINE_GRACE
+
+    # ----- the caller side -----
+    def ask(self, prompt, timeout, gone_caller):
+        """Wait for the answer; gone_caller() says whether the caller hung up. -> (status, dict)"""
+        with self.lock:
+            if not self.online():
+                return 503, {'error': 'no MaiGPT tab is polling the bridge (is Chrome open on the MaiGPT tab whose '
+                                      'address ends in #aos, with the script on?)'}
+            job = Job(self.next_id, prompt, timeout)
+            self.next_id += 1
+            self.jobs[job.id] = job
+            ahead = len(self.queue) + (self.current is not None)
+            self.queue.append(job)
+            self.lock.notify_all()
+        self.log(f'ask {job.id}: in, {len(prompt)} chars, timeout {timeout:g} s, '
+                 f'{ahead} ahead in line' + (f'; prompt: {json.dumps(prompt, ensure_ascii=False)}'
+                                                          if self.args.log_content else ''))
+        while True:
+            with self.lock:
+                self.lock.wait(0.25)
+                if job.result is not None:
+                    break
+                t = now()
+                why = None
+                if gone_caller():
+                    why = 'caller'
+                elif t > job.deadline:
+                    why = 'timeout'
+                elif job.state == 'given' and t - job.last_beat > self.args.gone:
+                    why = 'gone'
+                elif job.state == 'waiting' and not self.online():
+                    why = 'offline'
+                if why:
+                    self.end_job(job, why)
+                    break
+        st, res = job.result
+        if st == 200:
+            self.log(f'ask {job.id}: answered, {len(res.get("text", ""))} chars, {now() - job.t0:.1f} s'
+                     + (f'; answer: {json.dumps(res.get("text", ""), ensure_ascii=False)}' if self.args.log_content else ''))
+        else:
+            self.log(f'ask {job.id}: not answered ({st}) after {now() - job.t0:.1f} s: {res.get("error")}')
+        return st, res
+
+    def end_job(self, job, why):
+        """lock held. The question ends without an answer; a tab that has it is told to press stop."""
+        texts = {
+            'caller': (499, 'the caller hung up'),
+            'timeout': (504, f'no answer in {job.timeout:g} s' + (' (it was still waiting in line)'
+                                                                  if job.state == 'waiting' else
+                                                                  f' (the tab had written {job.chars} chars)')),
+            'gone': (502, f'the MaiGPT tab went away mid-answer (nothing heard from it for {self.args.gone:g} s; '
+                          f'tab closed, Chrome closed or the page reloaded?)'),
+            'offline': (503, 'the MaiGPT tab stopped polling while the question waited in line'),
+        }
+        st, msg = texts[why]
+        if job.state == 'waiting':
+            try:
+                self.queue.remove(job)
+            except ValueError:
+                pass
+        elif job.state == 'given':
+            job.cancel = why
+            if self.current is job:
+                self.current = None
+        job.state = 'done'
+        job.result = (st, {'error': msg})
+        self.lock.notify_all()
+
+    # ----- the script side -----
+    def next(self, wait, gone_poller):
+        """gone_poller() says whether the tab's connection closed (tab closed while polling): then no question is
+        given to it."""
+        end = now() + min(max(wait, 0), MAX_WAIT)
+        with self.lock:
+            self.polling += 1
+            self.last_seen = now()
+            try:
+                while True:
+                    if gone_poller():
+                        return 204, None
+                    if self.current is None and self.queue:
+                        job = self.queue.popleft()
+                        job.state, job.given_at, job.last_beat = 'given', now(), now()
+                        self.current = job
+                        self.lock.notify_all()
+                        break
+                    left = end - now()
+                    if left <= 0:
+                        return 204, None
+                    self.lock.wait(min(left, 0.5))
+            finally:
+                self.polling -= 1
+                self.last_seen = now()
+        self.log(f'ask {job.id}: given to the tab')
+        return 200, {'id': job.id, 'prompt': job.prompt, 'timeout': max(1, int(job.deadline - now()))}
+
+    def beat(self, body, ms):
+        jid = body.get('id')
+        with self.lock:
+            self.last_seen = now()
+            job = self.jobs.get(jid) if jid is not None else None
+            if job is not None:
+                job.last_beat = now()
+                if isinstance(body.get('chars'), int):
+                    job.chars = body['chars']
+        time.sleep(min(max(ms, 0), 2000) / 1000.0)
+        with self.lock:
+            self.last_seen = now()
+            if job is None:
+                return 200, {'cancel': False}
+            job.last_beat = now()
+            if job.cancel or job.state == 'done':
+                return 200, {'cancel': True, 'why': job.cancel or 'done'}
+            return 200, {'cancel': False}
+
+    def answer(self, body):
+        jid = body.get('id')
+        with self.lock:
+            self.last_seen = now()
+            job = self.jobs.pop(jid, None)
+            if self.current is job and job is not None:
+                self.current = None
+            if job is None or job.state != 'given':
+                self.lock.notify_all()
+                return 410, {'error': f'question {jid} is not open any more'}
+            job.state = 'done'
+            if isinstance(body.get('text'), str):
+                job.result = (200, {'text': body['text']})
+            else:
+                job.result = (502, {'error': 'the MaiGPT tab said: ' + str(body.get('error') or 'no text')})
+            self.lock.notify_all()
+        return 200, {'ok': True}
+
+    def status(self):
+        with self.lock:
+            return 200, {'script': 'online' if self.online() else 'offline', 'polling': self.polling,
+                         'last_seen_s': round(now() - self.last_seen, 1) if self.last_seen else None,
+                         'waiting': len(self.queue), 'current': self.current.id if self.current else None}
+
+    def sweep(self):
+        """drop finished jobs the tab never answered for (their ids stay unknown -> 410)."""
+        while True:
+            time.sleep(5)
+            with self.lock:
+                for jid in [j for j, job in self.jobs.items() if job.state == 'done' and now() - job.t0 > 600]:
+                    del self.jobs[jid]
+
+
+def make_handler(br):
+    class H(http.server.BaseHTTPRequestHandler):
+        protocol_version = 'HTTP/1.1'
+
+        def log_message(self, fmt, *a):      # no access log (it would carry nothing useful)
+            pass
+
+        def send(self, st, obj):
+            data = b'' if obj is None else json.dumps(obj, ensure_ascii=False).encode('utf-8')
+            try:
+                self.send_response(st if st != 499 else 400)
+                if obj is not None:
+                    self.send_header('Content-Type', 'application/json; charset=utf-8')
+                self.send_header('Content-Length', str(len(data)))
+                self.send_header('Cache-Control', 'no-store')
+                self.end_headers()
+                self.wfile.write(data)
+            except OSError:
+                pass
+
+        def allowed(self):
+            got = self.headers.get('X-Aos-Bridge')
+            if not got or (br.token is not None and got != br.token):
+                self.send(403, {'error': 'missing or wrong X-Aos-Bridge header'})
+                return False
+            return True
+
+        def body(self):
+            n = int(self.headers.get('Content-Length') or 0)
+            if n > MAX_BODY:
+                raise ValueError(f'body over {MAX_BODY} bytes')
+            raw = self.rfile.read(n) if n else b'{}'
+            obj = json.loads(raw.decode('utf-8'))
+            if not isinstance(obj, dict):
+                raise ValueError('body is not a JSON object')
+            return obj
+
+        def gone_caller(self):
+            try:
+                r, _, _ = select.select([self.connection], [], [], 0)
+                return bool(r) and self.connection.recv(1, socket.MSG_PEEK) == b''
+            except OSError:
+                return True
+
+        def do_OPTIONS(self):       # never allow a cross-origin preflight
+            self.send(403, {'error': 'no'})
+
+        def do_GET(self):
+            u = urllib.parse.urlsplit(self.path)
+            q = urllib.parse.parse_qs(u.query)
+            if not self.allowed():
+                return
+            try:
+                if u.path == '/status':
+                    return self.send(*br.status())
+                if u.path == '/script/next':
+                    return self.send(*br.next(float(q.get('wait', ['25'])[0]), self.gone_caller))
+            except Exception as e:      # noqa: BLE001 -- one bad request must not stop the bridge
+                br.log(f'BUG in GET {u.path}: {e!r}')
+                return self.send(500, {'error': 'internal error'})
+            self.send(404, {'error': f'no {u.path}'})
+
+        def do_POST(self):
+            u = urllib.parse.urlsplit(self.path)
+            q = urllib.parse.parse_qs(u.query)
+            if not self.allowed():
+                return
+            try:
+                body = self.body()
+            except (ValueError, UnicodeDecodeError) as e:
+                return self.send(400, {'error': f'bad request: {e}'})
+            try:
+                if u.path == '/ask':
+                    p, t = body.get('prompt'), body.get('timeout', br.args.timeout)
+                    if not isinstance(p, str) or not p.strip():
+                        return self.send(400, {'error': 'bad request: "prompt" is a non-empty string'})
+                    if not isinstance(t, (int, float)) or t <= 0:
+                        return self.send(400, {'error': 'bad request: "timeout" is a positive number'})
+                    return self.send(*br.ask(p, float(t), self.gone_caller))
+                if u.path == '/script/beat':
+                    return self.send(*br.beat(body, float(q.get('ms', ['0'])[0])))
+                if u.path == '/script/answer':
+                    return self.send(*br.answer(body))
+                if u.path == '/script/log':
+                    br.log('script: ' + str(body.get('line', ''))[:500].replace('\n', ' '))
+                    return self.send(200, {'ok': True})
+            except Exception as e:      # noqa: BLE001
+                br.log(f'BUG in POST {u.path}: {e!r}')
+                return self.send(500, {'error': 'internal error'})
+            self.send(404, {'error': f'no {u.path}'})
+    return H
+
+
+class Server(http.server.ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(prog='bridge', description='MaiGPT bridge: maigpt-llm <-> the MaiGPT tab (127.0.0.1 only)')
+    ap.add_argument('--port', type=int, default=PORT, help=f'port on 127.0.0.1 (default {PORT}; 0 = any free one)')
+    ap.add_argument('--port-file', help='write the port here once listening')
+    ap.add_argument('--timeout', type=float, default=TIMEOUT, help=f'default seconds per question (default {TIMEOUT})')
+    ap.add_argument('--gone', type=float, default=GONE, help=f'seconds without a heartbeat before the tab counts as gone (default {GONE})')
+    ap.add_argument('--token-file', help='X-Aos-Bridge must equal the token in this file')
+    ap.add_argument('--log-content', action='store_true', help='also log the full prompt and answer (off by default)')
+    args = ap.parse_args(argv)
+    br = Bridge(args)
+    try:
+        srv = Server(('127.0.0.1', args.port), make_handler(br))
+    except OSError as e:
+        print(f'bridge: cannot listen on 127.0.0.1:{args.port}: {e.strerror}', file=sys.stderr)
+        return 1
+    port = srv.server_address[1]
+    if args.port_file:
+        tmp = args.port_file + '.tmp'
+        with open(tmp, 'w') as fh:
+            fh.write(f'{port}\n')
+        os.replace(tmp, args.port_file)
+    threading.Thread(target=br.sweep, daemon=True).start()
+    br.log(f'up on 127.0.0.1:{port} (timeout {args.timeout:g} s, gone after {args.gone:g} s, '
+           f'content {"logged" if args.log_content else "not logged"})')
+    try:
+        srv.serve_forever(poll_interval=0.5)
+    except KeyboardInterrupt:
+        pass
+    br.log('down')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+# fake-script: a stand-in for the Tampermonkey script, speaking the same protocol to the bridge (long poll /script/next, /script/beat heartbeats, /script/answer) -- for testing the bridge and maigpt-llm without a browser. It prints one line per event (got, answered, cancelled, failed, vanished).
+"""usage: fake-script --bridge URL [--mode echo|slow|fail|vanish|wrong] [--slow S] [--count N]
+echo: answers "You said (N chars): <the last [user] block>"; slow: beats for S seconds first (stops when the bridge
+says cancel); fail: answers with an error; vanish: takes the question, beats once, exits; wrong: posts an answer for
+a question id that is not open. --count N: stop after N questions (default: never)."""
+import argparse
+import json
+import sys
+import time
+import urllib.error
+import urllib.request
+
+
+def http(base, method, path, body=None, timeout=40):
+    data = None if body is None else json.dumps(body, ensure_ascii=False).encode('utf-8')
+    r = urllib.request.Request(base + path, data=data, method=method,
+                               headers={'Content-Type': 'application/json', 'X-Aos-Bridge': '1'})
+    try:
+        with urllib.request.urlopen(r, timeout=timeout) as resp:
+            raw = resp.read()
+            return resp.status, (json.loads(raw.decode('utf-8')) if raw else None)
+    except urllib.error.HTTPError as e:
+        raw = e.read()
+        return e.code, (json.loads(raw.decode('utf-8')) if raw else None)
+
+
+def last_user(p):
+    i = p.rfind('[user]\n')
+    s = p if i < 0 else p[i + 7:]
+    for sep in ('\n\n[', '\n\n---'):
+        j = s.find(sep)
+        if j >= 0:
+            s = s[:j]
+    return s
+
+
+def say(line):
+    print(line, flush=True)
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(prog='fake-script')
+    ap.add_argument('--bridge', required=True)
+    ap.add_argument('--mode', default='echo', choices=['echo', 'slow', 'fail', 'vanish', 'wrong'])
+    ap.add_argument('--slow', type=float, default=5)
+    ap.add_argument('--count', type=int, default=0)
+    a = ap.parse_args(argv)
+    base = a.bridge.rstrip('/')
+    done = 0
+    while not a.count or done < a.count:
+        try:
+            st, job = http(base, 'GET', '/script/next?wait=5', timeout=20)
+        except (urllib.error.URLError, OSError):
+            time.sleep(0.5)
+            continue
+        if st != 200 or not job:
+            continue
+        jid, prompt = job['id'], job['prompt']
+        say(f'got {jid} {len(prompt)}')
+        done += 1
+        if a.mode == 'vanish':
+            http(base, 'POST', '/script/beat?ms=100', {'id': jid, 'chars': 3})
+            say(f'vanished {jid}')
+            return 0
+        if a.mode == 'slow':
+            end, why = time.time() + a.slow, None
+            while time.time() < end:
+                _, r = http(base, 'POST', '/script/beat?ms=500', {'id': jid, 'chars': 1})
+                if r and r.get('cancel'):
+                    why = r.get('why')
+                    break
+            if why:
+                say(f'cancelled {jid} {why}')
+                st, _ = http(base, 'POST', '/script/answer', {'id': jid, 'error': 'cancelled by the bridge: ' + why})
+                say(f'answer-status {jid} {st}')
+                continue
+        if a.mode == 'fail':
+            http(base, 'POST', '/script/answer', {'id': jid, 'error': 'MaiGPT said: 請求太頻繁，請稍後再試 (429)'})
+            say(f'failed {jid}')
+            continue
+        text = f'You said ({len(last_user(prompt))} chars): {last_user(prompt)}'
+        st, _ = http(base, 'POST', '/script/answer', {'id': jid + 1000 if a.mode == 'wrong' else jid, 'text': text})
+        say(f'answered {jid} {st}')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<!-- fake-chat.html: a fake chat page shaped like the 12-09 MaiGPT screenshots (新對話 in a side list, one round send/stop button, answers written out bit by bit, a thinking line, a tool row when done, an ask-back panel, an error line, a login page) for testing maigpt.user.js without the real site. Magic words in the last [user] block: SLOW, TOO FAST, LOG ME OUT, ASK BACK. ?draft=text prefills the box; ?inject=1 loads gm-shim.js and maigpt.test.user.js. -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>fake MaiGPT</title>
+<style>
+  body { font-family: sans-serif; margin: 0; display: flex; height: 100vh; }
+  #side { width: 220px; border-right: 1px solid #ddd; padding: 12px; }
+  #side .nav-new { cursor: pointer; display: block; margin-bottom: 12px; }
+  .conv { display: flex; justify-content: space-between; padding: 4px; }
+  .conv.current { background: #eef; }
+  #main { flex: 1; display: flex; flex-direction: column; padding: 12px; }
+  #msgs { flex: 1; overflow: auto; }
+  .msg.user { text-align: right; margin: 8px; }
+  .msg.bot { margin: 8px; white-space: pre-wrap; }
+  .think { color: #888; }
+  .err { color: #c00; margin: 8px; }
+  #box { border: 1px solid #ccc; border-radius: 16px; padding: 8px; display: flex; }
+  #q { flex: 1; height: 60px; border: 0; }
+  #go { width: 40px; height: 40px; border-radius: 20px; }
+  #ask { border: 1px solid #ccc; border-radius: 12px; padding: 8px; margin: 8px; }
+  .dlg { position: fixed; top: 40%; left: 40%; background: #fff; border: 1px solid #000; padding: 16px; }
+</style>
+</head>
+<body>
+<div id="side">
+  <a class="nav-new"><span>＋</span> <span>新對話</span></a>
+  <div>所有對話</div>
+  <div id="recent"></div>
+</div>
+<div id="main">
+  <h2 id="title">新對話</h2>
+  <div id="msgs"></div>
+  <div id="box"><textarea id="q" placeholder="請輸入您想問的問題"></textarea><button id="go" data-state="send" disabled>↑</button></div>
+</div>
+<script>
+'use strict';
+// a little "React-like" state: the text that gets sent is the state, updated only by input events
+const S = { draft: '', busy: false, timer: null, convs: [], cur: null, n: 0 };
+const $ = (s) => document.querySelector(s);
+const q = $('#q'), go = $('#go'), msgs = $('#msgs');
+function paint() {
+  go.dataset.state = S.busy ? 'stop' : 'send';
+  go.textContent = S.busy ? '■' : '↑';
+  go.disabled = !S.busy && !S.draft.trim();
+  const r = $('#recent');
+  r.innerHTML = '';
+  for (const c of S.convs) {
+    const d = document.createElement('div');
+    d.className = 'conv' + (c === S.cur ? ' current' : '');
+    d.innerHTML = '<span class="t"></span><button class="del">刪除</button>';
+    d.querySelector('.t').textContent = c.title;
+    d.querySelector('.del').onclick = () => confirmDelete(c);
+    r.appendChild(d);
+  }
+}
+q.addEventListener('input', () => { S.draft = q.value; paint(); });
+document.querySelector('.nav-new').addEventListener('click', () => {
+  if (S.busy) return;
+  S.cur = null; msgs.innerHTML = ''; $('#title').textContent = '新對話';
+  const a = $('#ask'); if (a) a.remove();
+  paint();
+});
+function confirmDelete(c) {
+  const d = document.createElement('div');
+  d.className = 'dlg';
+  d.innerHTML = '<div>確定刪除？</div><button class="ok">確定</button><button class="no">取消</button>';
+  d.querySelector('.ok').onclick = () => {
+    S.convs = S.convs.filter((x) => x !== c);
+    if (S.cur === c) { S.cur = null; msgs.innerHTML = ''; }
+    document.title = 'fake MaiGPT (' + S.convs.length + ' chats)';
+    d.remove(); paint();
+  };
+  d.querySelector('.no').onclick = () => d.remove();
+  document.body.appendChild(d);
+}
+function lastUser(p) {
+  const i = p.lastIndexOf('[user]\n');
+  if (i < 0) return p;
+  let s = p.slice(i + 7);
+  const j = s.search(/\n\n(\[|---)/);
+  return j < 0 ? s : s.slice(0, j);
+}
+function send() {
+  const text = S.draft;
+  if (!text.trim()) return;
+  S.draft = ''; q.value = '';
+  if (!S.cur) {
+    S.cur = { title: text.split('\n')[0].slice(0, 20) };
+    S.convs.unshift(S.cur);
+    $('#title').textContent = S.cur.title;
+    document.title = 'fake MaiGPT (' + S.convs.length + ' chats)';
+  }
+  const u = document.createElement('div');
+  u.className = 'msg user'; u.textContent = text; msgs.appendChild(u);
+  const said = lastUser(text);
+  if (said.includes('TOO FAST')) {
+    const e = document.createElement('div');
+    e.className = 'err'; e.textContent = '請求太頻繁，請稍後再試 (429)';
+    setTimeout(() => { msgs.appendChild(e); }, 300);
+    paint();
+    return;
+  }
+  const b = document.createElement('div');
+  b.className = 'msg bot';
+  b.innerHTML = '<div class="think">已思考 ›</div><div class="body"></div>';
+  const body = b.querySelector('.body');
+  let reply = 'You said (' + said.length + ' chars): ' + said;
+  let step = Math.max(7, Math.ceil(reply.length / 80)), every = 30;
+  if (said.includes('SLOW')) { reply = 'slow '.repeat(100); step = 1; every = 300; }
+  if (said.includes('LOG ME OUT')) reply = 'bye';
+  if (said.includes('ASK BACK')) reply = '你還沒說要做什麼。先選一個方向。';
+  S.busy = true; paint();
+  setTimeout(() => {
+    if (!S.busy) return;      // stopped before the answer began
+    msgs.appendChild(b);
+    let k = 0;
+    S.timer = setInterval(() => {
+      k += step;
+      body.textContent = reply.slice(0, k);
+      if (k >= reply.length) finish(b, said);
+    }, every);
+  }, 400);
+}
+function finish(b, said, stopped) {
+  clearInterval(S.timer); S.timer = null; S.busy = false;
+  if (!b) { paint(); return; }
+  if (stopped) b.querySelector('.body').textContent += ' (stopped)';
+  const t = document.createElement('div');
+  t.className = 'tools'; t.innerHTML = '<button class="copy">複製</button> 👍 👎';
+  b.appendChild(t);
+  paint();
+  if (!stopped && said.includes('ASK BACK')) {
+    const a = document.createElement('div');
+    a.id = 'ask';
+    a.innerHTML = '<div class="q">你希望這支程式做什麼？</div><div class="opt">基礎練習</div><div class="opt">資料結構</div>' +
+      '<div><input placeholder="輸入其他答案..."><button class="skip">略過</button></div>';
+    a.querySelector('.skip').onclick = () => a.remove();
+    msgs.after(a);
+  }
+  if (!stopped && said.includes('LOG ME OUT')) {
+    setTimeout(() => { document.body.innerHTML = '<form id="login"><h1>請登入</h1><input name="u"></form>'; }, 2000);
+  }
+}
+go.addEventListener('click', () => {
+  if (S.busy) {
+    const bots = msgs.querySelectorAll('.msg.bot');
+    finish(bots[bots.length - 1], '', true);
+    return;
+  }
+  send();
+});
+const P = new URLSearchParams(location.search);
+if (P.get('draft')) { q.value = P.get('draft'); S.draft = q.value; }
+paint();
+if (P.get('inject') === '1') {
+  for (const src of ['gm-shim.js', 'maigpt.test.user.js']) {
+    const s = document.createElement('script');
+    s.src = src; s.async = false;
+    document.body.appendChild(s);
+  }
+}
+</script>
+</body>
+</html>
