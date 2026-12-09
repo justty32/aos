@@ -30,7 +30,7 @@ proto9/tool/
 │   ├── jsondoc.py   讀 JSON／md 的一格、get、ls（proto8 是叫 C++ 的 aos-json，這裡照它的輸出改寫成 Python）
 │   ├── index.py     index_view（從 proto8 index.py 抄，只改讀檔那幾處）
 │   ├── mdpath.py、refpath.py   照抄 proto8，程式沒改
-│   ├── call.py      經 X/.sock 叫一次、拆收尾（只做 .sock；長路徑走 /proc/self/fd）
+│   ├── call.py      照基礎通用規範 0.3.0・呼叫第4條找（預設深的先）、叫一次、拆收尾（自己執行、.sock、.in/.out；長路徑走 /proc/self/fd）
 │   └── mail.py      三支 mail 的參數 → `agent mail …` 的 argv
 └── test.sh
 ```
@@ -58,9 +58,14 @@ proto9/tool/test.sh "$P/proto9/experiments/agent-1207" proto9/tool ~/.aos/scratc
 
 第一個參數是原型夾（要有 `kernel`、`aoscall`、`agent-src`、`fake-llm`）；第二個是工具包（預設＝腳本所在的夾）；第三個是暫存放哪（預設 `~/.aos/scratch/tool`，留著不刪）。不連網、用假模型；整支 300 秒上限；只收自己起的 kernel。最後一行 `TOTAL: N PASS, M FAIL`。
 
-它做的：把工具包抄到暫存夾、從那份跑（確認不指回 repo）；七個 tooldef.json 的格式；每支直接跑（含錯誤）；照安裝佈局擺一次看找不找得到 lib；起一個 kernel 和兩隻 agent（根基故意超過 108 bytes），一隻用原始碼夾的 `agent/tools/`、一隻用 `tools add`，`tools ls -j`、每支 `tools call`、假模型叫 `now`／`json_get`／`mail_send`、兩隻互寄信回信；最後沒留行程、工具包那份沒被寫東西。12-09 在 `964a23cea` 的原型複本上跑：91 PASS、0 FAIL，約 3 秒。
+它做的：把工具包抄到暫存夾、從那份跑（確認不指回 repo）；七個 tooldef.json 的格式；每支直接跑（含錯誤）；照安裝佈局擺一次看找不找得到 lib；起一個 kernel 和兩隻 agent（根基故意超過 108 bytes），一隻用原始碼夾的 `agent/tools/`、一隻用 `tools add`，`tools ls -j`、每支 `tools call`、假模型叫 `now`／`json_get`／`mail_send`、兩隻互寄信回信；最後沒留行程、工具包那份沒被寫東西。12-09 在 `964a23cea` 的原型複本上跑：91 PASS、0 FAIL，約 3 秒；第十五輪加 2.9～2.14 與 4.33～4.37 後在 `b65c826a9` 的原型複本上跑：113 PASS、0 FAIL。
 
 ## 還沒做的
 
-- 沒過 `iface-check`：tooldef 0.2.0 還沒有介面檔（`proto9/iface/tool` 是 12-06 的舊格式，認 `NAME.json`），`test.sh` 第 2 節自己照 tooldef 第1條查。
-- 安裝程式還沒裝它（第十四輪或下一步接）。
+- ~~沒過 `iface-check`~~：12-09 已有 `proto9/iface/tooldef`，`test.sh` 第 2 節用 `iface-check` 拿它量（2.4～2.14）。
+
+## 12-09 第十五輪改的
+
+- 安裝程式已經裝它（`proto9/install/install`：`base/` → `$AOS_HOME/tool/base/`、`lib/aostool/` → `$AOS_HOME/lib/aostool/`，接手計劃第 6 步）。
+- `call.py` 原本只連 `X/.sock`、不往下找；改成照基礎通用規範 0.3.0・呼叫第4條找：預設從深的開始、只走單純的名字、叫不動的普通檔最後才算、`X/.aosm` 寫 `"lookup": "shallow"` 的改回淺的先。所以三支 mail 叫 `X agent mail …` 時，X 跑著的話由 `X/agent/mail/.exec`（mail 第4條那支）接、它再轉給 X；X 停著時那支會說 X 沒在跑（exit 1，它的英文原樣印出）；什麼都沒有才是 `AgentDown`。長出來的領域（例如 `X/llm/call`）也叫得到（`test.sh` 4.33～4.37）。
+- `test.sh` 第 2 節加 tooldef 0.3.0 那幾句（2.9～2.14：name 只收英數與 `_-`、1～64 字；description 可以空；沒有執行權的純文字檔不算；`X tooldef` 只讀 stdout），`proto9/iface/tooldef` 跟著改。

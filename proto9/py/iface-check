@@ -35,7 +35,7 @@ Output (spec 6.2): fits: stdout "ok", exit 0; does not fit: "path: reason" lines
       written after stdout (so line 1 stays the answer even when stderr is merged into stdout).
   --run=no        run nothing, write nothing: compare layouts only. Nodes that need running are skipped (a
                   warning) and count as fitting; if A itself needs running, 2.
-  --wait=SECONDS  limit for each checker run and each rule 3 answer (default 5); a checker past it is killed and
+  --wait=SECONDS  limit for each checker run and each rule 3 answer (default 3, iface-check 0.2.0); a checker past it is killed and
                   counts as "does not fit"; a rule 3 answer past it is 2.
   --with=PROGRAM  the program for rule 2, for every readable leaf without x (one program, no arguments; looked up
                   in PATH if it has no "/"). See how a tree will be read, without running it: iface-ls A."""
@@ -49,7 +49,7 @@ PROG = "iface-check"
 
 
 class Opts:
-    run, wait, with_ = True, 5.0, None
+    run, wait, with_ = True, 3.0, None
 
 
 class Out:

@@ -1,23 +1,26 @@
 #!/usr/bin/env python3
-# tooldef: the tooldef 0.2.0 interface (iface rule 1: an executable checker) -- `tooldef X` tells whether X describes itself as a tool (tooldef rule 1) and can be called; it measures the shape only, not how X behaves when called.
+# tooldef: the tooldef 0.3.0 interface (iface rule 1: an executable checker) -- `tooldef X` tells whether X describes itself as a tool (tooldef rule 1) and can be called; it measures the shape only, not how X behaves when called.
 """usage: tooldef X      (X = a tool: a folder, or an executable file)
-X fits tooldef 0.2.0 when:
+X fits tooldef 0.3.0 when:
   1. X is a folder: X/tooldef.json is a plain file (a link to one is fine) holding one JSON object (UTF-8), and X can
      be called: X/.exec an executable file, X/.sock a socket, or X/.in and X/.out both FIFOs; or X.sock, or X.in and
      X.out, next to X (base call rules 2-4; the same reading as "callable" in iface rule 5). Only file types and the x
      bit are looked at; nothing in X is run.
-     X is an executable file: `X tooldef` (stdin empty, at most 2 seconds) exits 0 and its stdout is one JSON object.
-     X is anything else (a socket, a plain file without x, missing): does not fit, or cannot tell for a socket
-     (this checker does not call sockets).
-  2. That object has "name": a non-empty string; "description": a string; "inputSchema": a JSON object. Other keys
-     are allowed. inputSchema is not checked any further (whether it is a good JSON Schema is not measured).
+     X is an executable file: `X tooldef` (stdin empty, at most 2 seconds) exits 0 and its stdout is one JSON object
+     (stdout only: its stderr is kept apart and dropped).
+     X is anything else (a socket, a plain file without x -- a plain text file is no tool --, missing): does not fit,
+     or cannot tell for a socket (this checker does not call sockets).
+  2. That object has "name": 1 to 64 of the letters A-Z a-z, the digits 0-9, "_" and "-" (it need not be the folder's
+     name); "description": a string (it may be empty); "inputSchema": a JSON object. Other keys are allowed.
+     inputSchema is not checked any further (whether it is a good JSON Schema is not measured).
 Not measured (behavior, tooldef rule 2): that X takes its arguments as JSON on stdin, prints its result on stdout and
 exits 0 on success. That needs calling X with arguments, which is a test, not a check (iface-check rule 5).
 Answer (iface rule 1): stdout line 1 "ok" and exit 0 = fits; one "path: reason" a line and exit 1 = does not fit;
 "error: ..." and exit 2 = cannot tell or bad usage. Nothing on stderr. When running `X tooldef`, AOS_PROC_SELF and
 AOS_AGENT_SELF are left out of its env (iface-check rule 6), its stderr is dropped."""
-import json, os, signal, stat, subprocess, sys
+import json, os, re, signal, stat, subprocess, sys
 
+NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")     # tooldef 0.3.0 rule 1
 WAIT = 2.0                                     # seconds for `X tooldef` (iface-check waits 3 s in all by default)
 
 
@@ -90,10 +93,10 @@ def from_exec(x):
 def shape(where, d):
     """tooldef rule 1, the content: the reasons it is off, one a line."""
     out = []
-    if not (isinstance(d.get("name"), str) and d["name"]):
-        out.append('%s: "name" %s, want a non-empty string' % (where, said(d, "name")))
+    if not (isinstance(d.get("name"), str) and NAME.fullmatch(d["name"])):
+        out.append('%s: "name" %s, want 1-64 of A-Z a-z 0-9 _ - (tooldef 0.3.0 rule 1)' % (where, said(d, "name")))
     if not isinstance(d.get("description"), str):
-        out.append('%s: "description" %s, want a string' % (where, said(d, "description")))
+        out.append('%s: "description" %s, want a string (it may be empty)' % (where, said(d, "description")))
     if not isinstance(d.get("inputSchema"), dict):
         out.append('%s: "inputSchema" %s, want a JSON object (a JSON Schema)' % (where, said(d, "inputSchema")))
     return out

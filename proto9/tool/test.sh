@@ -84,6 +84,21 @@ if [ -x "$IC" ] && [ -x "$IF" ]; then
   OUT=$("$IC" "$IF" "$BAD/no-name" 2>&1); RC=$?; want "2.6 a fake tool without \"name\" does not fit" 1 'no-name/tooldef.json: "name" is missing'
   OUT=$("$IC" "$IF" "$BAD/schema-str" 2>&1); RC=$?; want "2.7 a fake tool whose inputSchema is a string does not fit" 1 'schema-str/tooldef.json: "inputSchema" is "object", want a JSON object'
   OUT=$("$IC" "$IF" "$BAD/no-entry" 2>&1); RC=$?; want "2.8 a tooldef.json in a folder with no .exec does not fit (not callable)" 1 'no-entry: not callable'
+  # tooldef 0.3.0 rule 1 (round 15): name only letters, digits, _ and -, 1-64; description may be ""; a plain text file
+  # without the x bit is no tool; `X tooldef` is read from stdout only (stderr apart)
+  for b in name-space name-65 name-han desc-empty; do mkdir -p "$BAD/$b"; printf '#!/bin/sh\ncat\n' > "$BAD/$b/.exec"; chmod +x "$BAD/$b/.exec"; done
+  printf '{"name": "two words", "description": "d", "inputSchema": {"type": "object"}}\n' > "$BAD/name-space/tooldef.json"
+  printf '{"name": "%s", "description": "d", "inputSchema": {"type": "object"}}\n' "$(printf 'a%.0s' $(seq 1 65))" > "$BAD/name-65/tooldef.json"
+  printf '{"name": "工具", "description": "d", "inputSchema": {"type": "object"}}\n' > "$BAD/name-han/tooldef.json"
+  printf '{"name": "Ok_name-64", "description": "", "inputSchema": {"type": "object"}}\n' > "$BAD/desc-empty/tooldef.json"
+  OUT=$("$IC" "$IF" "$BAD/name-space" 2>&1); RC=$?; want "2.9 tooldef 0.3.0: a name with a blank does not fit" 1 'name-space/tooldef.json: "name" is "two words", want 1-64 of'
+  OUT=$("$IC" "$IF" "$BAD/name-65" 2>&1); RC=$?; want "2.10 ... a name of 65 letters does not fit" 1 'name-65/tooldef.json: "name" '
+  OUT=$("$IC" "$IF" "$BAD/name-han" 2>&1); RC=$?; want "2.11 ... a name in Chinese does not fit" 1 'name-han/tooldef.json: "name" '
+  OUT=$("$IC" "$IF" "$BAD/desc-empty" 2>&1); RC=$?; want "2.12 ... an empty description fits (name Ok_name-64)" 0 '^ok$'
+  printf 'just some notes\n' > "$BAD/notes.txt"
+  OUT=$("$IC" "$IF" "$BAD/notes.txt" 2>&1); RC=$?; want "2.13 ... a plain text file without the x bit is no tool" 1 'notes.txt: a plain file without the x bit'
+  printf '#!/bin/sh\n[ "$1" = tooldef ] || exit 1\necho "noise on stderr" >&2\necho '"'"'{"name": "loud", "description": "d", "inputSchema": {"type": "object"}}'"'"'\n' > "$BAD/loud"; chmod +x "$BAD/loud"
+  OUT=$("$IC" "$IF" "$BAD/loud" 2>&1); RC=$?; want "2.14 ... a file tool that says things on stderr: X tooldef is read from stdout only, so it fits" 0 '^ok$'
 else
   no "2.4 the tooldef interface" "$IC or $IF is not there (they are looked for next to the pack: PACK/../py, PACK/../iface)"
 fi
@@ -190,6 +205,21 @@ want "4.30 the model calls json_get (relative path from alice's cwd)" 0 'tool re
 OUT=$("$C" "$A" agent ask "use mail_send {\"to\": \"$B\", \"status\": \"PROGRESS\", \"title\": \"from the model\"}" 2>&1); RC=$?
 want "4.31 the model calls mail_send" 0 'tool results: [0-9]+'
 tc "$B" mail_ls '{"new": true}'; want "4.32 bob got the model's letter, from alice" 0 "	PROGRESS	$A	[^	]+	from the model$"
+
+# lib/aostool/call.py finds what to call by base spec 0.3.0 call rule 4 (deep first; round 15): a domain grown in
+# alice's own folder is reached; ".." is not walked; a plain file comes last
+pc() { OUT=$(printf '' | python3 -B -c 'import sys; sys.path.insert(0, sys.argv[1]); from aostool import call
+try:
+    rc, out = call.call(sys.argv[2], sys.argv[3:])
+except call.NotRunning as e:
+    print("NotRunning: %s" % e); sys.exit(99)
+sys.stdout.write(out.decode()); sys.exit(rc)' "$TP/lib" "$@" 2>&1); RC=$?; }
+mkdir -p "$A/llm" && printf '#!/bin/sh\necho "llm/call of alice got: $*"\n' > "$A/llm/call" && chmod +x "$A/llm/call"
+pc "$A" llm call hi; want "4.33 call.py (rule 4, deep first): alice grows \$A/llm/call; call(A, llm call hi) reaches it" 0 '^llm/call of alice got: hi$'
+pc "$A/llm" call hi; want "4.34 ... call(A/llm, call hi) is the same" 0 '^llm/call of alice got: hi$'
+pc "$A" llm .. llm call; [ "$RC" != 0 ] && ! printf '%s' "$OUT" | grep -q 'llm/call of' && ok "4.35 ... '..' is not walked: call(A, llm .. llm call) goes to alice itself (not a path), rc $RC" || no "4.35 .. not walked" "rc=$RC: $OUT"
+pc "$A" state; want "4.36 ... call(A, state): the readable A/state comes last, alice answers (running)" 0 '^running$'
+pc "$W/nobody" agent mail ls; want "4.37 ... nothing there -> NotRunning (the mail tools say AgentDown)" 99 '^NotRunning: nothing to call'
 
 echo; echo "# 5. stop"
 for p in "$A" "$B"; do "$C" "$K" kernel kill "$(basename "$p")" >/dev/null 2>&1; done

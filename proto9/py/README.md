@@ -4,6 +4,8 @@ proto9 的乾淨實作（Python）：照 `experiments/iface-modules-1205/` 的 9
 
 **12-09 起（原型第十四輪）：這裡的 kernel（`aos-kernel`、`aos-kclient`）與 agent（`agent`、`agent-client`、`alice/`、`tool-call`、`tool-ls`）已被 [`../experiments/agent-1207/`](../experiments/agent-1207/README.md) 取代**——照 `proto9/spec/aos/` 規範的 kernel、agent、llm kernel、使用者專區、eca 都在那裡，裝成 `$AOS_HOME` 用 [`../install/install`](../install/README.md)。這夾的舊 kernel、agent 不再改、也不裝；還在用的是檢查器（`schema-check`、`iface-check`、`iface-ls`、`iface-test` 與 `iface_lib.py`、`tool_lib.py`），安裝程式把它們複製到 `$AOS_HOME/lib/checkers/`、`bin/` 放連結。下面是當時的紀錄，照原樣留著。
 
+**12-09 第十五輪**：舊的 `aos-call` 不照基礎通用規範 0.3.0・呼叫第4條（找法預設從深的開始），也不做 `.sock`、`.in/.out`；它已被原型的 [`aoscall`](../experiments/agent-1207/aoscall) 取代，不再改。`iface-check` 的 `--wait` 預設從 5 秒改成 3 秒（介面檢查程式 0.2.0）。
+
 **結論：demo 4 塊都合；跑起來的 alice 也合測試版 proc-test、agent-test，與瘦身後的正式版 proc-release、agent-release；kernel 合 kernel-release。** 使用者 12-05 把 `state` 該有哪幾行（題 6）、kernel 的 `ns`（題 7）、`.aos/decl` 的格式（題 8）都改成 DLC，正式版瘦身後程式不用動。一個 kernel（起、看名冊、kill）、一支 agent 程式、一個 agent 原始碼夾範例 `alice/`。`tests/run.sh` 107 項照預期（12-05 傍晚加 DLC 4 項；12-05 晚加正式版 3 項；深夜加 obey 33 項；傍晚加「沒有可寫 cgroup」17 項、`--obey=` 錯字回 125 加 3 項；12-06 入口改名加 `aos-call` 認 `.aos/.exec` 4 項；`.aos` 是檔退 126 加 1 項；12-07 照呼叫格式改成只認 `.exec`，`aos-call` 那段重寫成 10 項）（`tests/out.txt`）；kill 後那格當場不見；跑完沒有殘留行程、cgroup、暫存夾。模型是假的（`fake-llm`），不連網。
 
 測試版只在 agent 加了一樣東西：**`P/ctl <字>`**。alice 只認一個字 `stop`（做完手上這一步就結束，退 0）；不認得的字退 2、stderr 印一行（題 5＝a）。認哪些字寫在 `agent` 的 `CTL` 表，要加減改那一行附近就好。kernel、`state`、`.aos/decl` 都沒改。
