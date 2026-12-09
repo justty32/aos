@@ -1,0 +1,30 @@
+#!/bin/sh
+# hu: the human's small helper for the agent human-llm runs: list what waits (talk on the desk, new mail), answer a parked round, read and send mail as that agent.
+# Usage: X=<the agent's root>  (or pass it with -x X)
+#   hu [-x X] wait                 talk rounds parked for you + new mail
+#   hu [-x X] answer <id> <text>   answer the parked round that has message <id> (then the asker's listen gets it)
+#   hu [-x X] read <n>             mail show --keep <n>
+#   hu [-x X] reply <n> <status> <title>   (body on stdin) mail send --re <n>
+#   hu [-x X] mail <to-root> <status> <title>  (body on stdin) mail send --to
+#   hu [-x X] say|ask <root> <text>        talk to another agent as X (--from X)
+set -e
+[ "$1" = -x ] && { X=$2; shift 2; }
+[ -n "$X" ] || { echo "hu: set X to the agent's root (or -x X)"; exit 2; }
+D=$X/human-desk
+cmd=$1; shift || true
+case $cmd in
+  wait)
+    for f in "$D"/pending/*.json; do [ -e "$f" ] && { echo "talk: $(basename "$f" .json)"; cat "$f"; }; done
+    aoscall "$X" agent mail ls --new ;;
+  answer)
+    id=$1; shift; mkdir -p "$D/answer"
+    key=$(cd "$D/pending" && ls | sed -n "s/\.json\$//; /\(^\|+\)$id\(+\|\$\)/p" | head -1)
+    [ -n "$key" ] || { echo "hu: no parked round with $id"; exit 1; }
+    printf '%s\n' "$*" > "$D/answer/$key"
+    aoscall "$X" agent ctl retry "$id" ;;
+  read) aoscall "$X" agent mail show --keep "$1" ;;
+  reply) n=$1; st=$2; shift 2; aoscall "$X" agent mail send --re "$n" --status "$st" "$@" ;;
+  mail) to=$1; st=$2; shift 2; aoscall "$X" agent mail send --to "$to" --status "$st" "$@" ;;
+  say|ask) to=$1; shift; aoscall "$to" agent "$cmd" --from "$X" -- "$*" ;;
+  *) sed -n '3,10p' "$0"; exit 2 ;;
+esac

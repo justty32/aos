@@ -1,0 +1,5 @@
+#!/bin/bash
+# pi (fake, for the p9hu test): stands in for the pi CLI; "-p" answers a fixed line, otherwise it is the human's console in the eca screen (a plain bash with a banner).
+for a in "$@"; do [ "$a" = -p ] && { echo "This is a human, not a model. Your message was received; the reply will come back by mail."; exit 0; }; done
+echo "human console for $AOS_AGENT_SELF"; echo "new mail: aoscall \$AOS_AGENT_SELF agent mail ls --new"
+exec bash --norc -i
