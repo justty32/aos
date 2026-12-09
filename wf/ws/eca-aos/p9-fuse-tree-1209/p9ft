@@ -6,12 +6,15 @@ sys.dont_write_bytecode = True     # nothing written next to the program
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import fuselow, tree
 
-USAGE = '''usage: p9ft [--root K] [--view NAME[=IFACE]]... MOUNTPOINT
+USAGE = '''usage: p9ft [--root K] [--have A,B,..] [--nohave Q,K,..] [--view P1,P2,P3=X,..]... MOUNTPOINT
   Mounts a read-only tree of the aos kernel K (default ~/aos9/run/main) on MOUNTPOINT (an empty folder) and serves it
   in the foreground until SIGTERM or Ctrl-C, then unmounts it.
-  Each --view adds a top folder: NAME shows every proc; NAME=IFACE shows only the procs fitting IFACE
-  (kernel: has kernel/procs/; any other name N: has the domain folder N/), the ones under a proc left out are lifted
-  up to its place. Default views: normals  agents=agent
+  --have A,B     keep only the procs fitting every one of A, B (in every top folder)
+  --nohave Q,K   leave out the procs fitting any one of Q, K (in every top folder)
+  --view P1,P2=X the top folders: P1 has what --have/--nohave keep; P2=X keeps, on top of that, only the procs
+                 fitting X (one interface each). --view may be given more than once. Default: normals,agents=agent
+  Fits: kernel = has kernel/procs/; any other name N = has the domain folder N/ (read from the disk, nothing called).
+  A proc left out does not show; the procs under it are lifted up to its place.
   In every node folder: the child procs, @real -> the real place, @state -> its state file, .sock -> its socket.
   Stuck? fusermount3 -u MOUNTPOINT'''
 
@@ -22,13 +25,13 @@ def log(msg):
 
 
 def main(argv):
-    root, views, rest = os.path.expanduser('~/aos9/run/main'), [], []
+    root, views, rest, have, nohave = os.path.expanduser('~/aos9/run/main'), [], [], [], []
     it = iter(argv)
     for a in it:
         if a in ('-h', '--help'):
             print(USAGE)
             return 0
-        if a in ('--root', '--view'):
+        if a in ('--root', '--view', '--have', '--nohave'):
             v = next(it, None)
             if v is None:
                 print(f'error: {a} needs a value\n{USAGE}')
@@ -37,7 +40,10 @@ def main(argv):
                 root = v
             else:
                 try:
-                    views.append(tree.parse_view(v))
+                    if a == '--view':
+                        views += tree.parse_views(v)
+                    else:
+                        (have if a == '--have' else nohave).extend(tree.parse_ifaces(a, v))
                 except ValueError as e:
                     print(f'error: {e}')
                     return 2
@@ -52,8 +58,13 @@ def main(argv):
     mnt = os.path.abspath(rest[0])
     views = views or [('normals', None), ('agents', 'agent')]
     if len({n for n, _ in views}) != len(views):
-        print('error: two views with the same name')
+        print('error: --view: two top folders with the same name')
         return 2
+    both = sorted(set(have) & set(nohave))
+    if both:
+        print(f'error: {",".join(both)} in both --have and --nohave: nothing would be kept')
+        return 2
+    rules = [(n, (tuple(dict.fromkeys(have + ([i] if i else []))), tuple(nohave))) for n, i in views]
     if not os.path.isdir(root):
         print(f'error: the kernel root {root} is not a folder')
         return 2
@@ -64,7 +75,7 @@ def main(argv):
     if rr == rm or rr.startswith(rm + '/') or rm.startswith(rr + '/'):
         print('error: the mount point and the kernel root must not be inside each other')
         return 2
-    t = tree.Tree(root, views, mnt)       # before mounting: realpath(mnt) after it would wait on ourselves
+    t = tree.Tree(root, rules, mnt)       # before mounting: realpath(mnt) after it would wait on ourselves
     wd, wd_pipe = fuselow.watchdog(mnt)
     try:
         fd = fuselow.mount(mnt)
@@ -90,7 +101,7 @@ def main(argv):
 
     for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         signal.signal(sig, on_signal)
-    log(f'mounted {mnt} (root {root}; views: {" ".join(n + ("=" + i if i else "") for n, i in views)}); pid {os.getpid()}')
+    log(f'mounted {mnt} (root {root}; views: {",".join(n + ("=" + i if i else "") for n, i in views)}; have: {",".join(have) or "-"}; nohave: {",".join(nohave) or "-"}); pid {os.getpid()}')
     try:
         fuselow.Server(fd, t).serve(log)       # ends when the mount is gone (ENODEV)
     finally:

@@ -4,7 +4,7 @@
 
 ← [eca-aos 工作夾](../README.md)
 
-**DONE**：做好了，能逛。不用裝任何東西（純 Python 標準庫，直接講 `/dev/fuse` 的協定，經 `fusermount3` 掛上）。只有**一種樹**（照 kernel 一層層往下），同一次掛載擺兩個頂層夾：`normals/` 不篩、`agents/` 只留符合 agent 介面的。在暫存 kernel 上 `test.sh` 38 項 PASS、0 FAIL；對 `~/aos9/run/main` 唯讀掛過一次、看得到 `eca-claude`、已卸掉。
+**DONE**：做好了，能逛。不用裝任何東西（純 Python 標準庫，直接講 `/dev/fuse` 的協定，經 `fusermount3` 掛上）。只有**一種樹**（照 kernel 一層層往下），同一次掛載擺兩個頂層夾：`normals/` 不篩、`agents/` 只留符合 agent 介面的。在暫存 kernel 上 `test.sh` 47 項 PASS、0 FAIL；**第二版（第 324、325 段）加了 `--have`、`--nohave`、`--view` 可用逗號列**；對 `~/aos9/run/main` 唯讀掛過一次、看得到 `eca-claude`、已卸掉。
 
 ## 1. 使用者要打的幾行
 
@@ -18,13 +18,20 @@ aoscall . agent say "hello, how are you"   # 站在節點夾裡直接對那隻�
 $P/p9ft.sh down                      # 卸掉（先 cd 出來比較乾淨；沒出來也卸得掉）
 ```
 
-- 別的 kernel 或別的篩法：`$P/p9ft.sh up --root <kernel 根> --view normals --view agents=agent --view kernels=kernel`。
+- 選項（第 324、325 段；`p9ft.sh up` 後面的照原樣交給 `p9ft`）：
+  ```sh
+  $P/p9ft.sh up --view normals,agents=agent,kernels=kernel        # 三個頂層夾
+  $P/p9ft.sh up --have agent --view all,k=kernel                  # 全部只留 agent；k 再只留同時是 kernel 的
+  $P/p9ft.sh up --nohave llm,kernel --view plain                  # 是 llm 或 kernel 的都拿掉
+  $P/p9ft.sh up --root <別的 kernel 根> --have agent,eca --view ecas
+  ```
+  換選項要先 `down` 再 `up`（已經掛著時 `up` 不重掛）。
 - 前景跑：`$P/p9ft <掛載點>`，Ctrl-C 就卸。
 - **萬一卡住**：`fusermount3 -u ~/.aos/scratch/p9ft/mnt`（有殼站在裡面時加 `-z`）；`$P/p9ft.sh status` 看還在不在。
 
 ## 2. 長什麼樣（暫存 kernel 上實跑）
 
-暫存樹：kernel `K` 底下 `department-a`（kernel）、`boss`（agent）；`department-a` 底下 `group-1`（kernel）、`lead-a`（帶 as-kernel 的 agent）；`group-1` 底下 `workman-1`、`workman-2`（agent）；`lead-a` 底下 `helper-1`（agent）。名字照第 128 段的例子取。
+暫存樹：kernel `K` 底下 `department-a`（kernel）、`boss`（只是 agent）；`department-a` 底下 `group-1`（kernel）、`lead-a`（agent 也是 kernel）；`group-1` 底下 `workman-1`（agent 也是 kernel）、`workman-2`（只是 agent）；`lead-a` 底下 `helper-1`（agent 也是 kernel）。「agent 也是 kernel」的用原型的 `defs/alice`（帶 as-kernel，起來就有 `kernel/procs/`），「只是 agent」的用 `defs/human`。名字照第 128 段的例子取。
 
 ```
 $ cd tmnt && ls
@@ -52,7 +59,12 @@ $ cd tmnt/normals/department-a/group-1/workman-1 && aoscall . agent say 'hello, 
 
 ## 3. 替使用者定的事
 
-1. **只有一種樹，篩選是選項**（第 318～320 段）：`--view 名字` 不篩；`--view 名字=介面` 只留符合那個介面的。一個檢視只認一個介面，不做排除、不做多條件。預設兩個頂層夾：`normals`（不篩）、`agents=agent`。
+1. **只有一種樹，篩選是選項**（第 318～320 段；第二版照第 324、325 段，頂層的讀法）：
+   - `--have a,b,c`：整個掛載只留**同時符合** a、b、c 的節點。
+   - `--nohave q,k`：符合 q、k **任一個**的就拿掉。
+   - `--view p1,p2,p3=x`：頂層夾的清單，逗號分開，`--view` 給幾次都收。`p1` 只套全域的 `--have`／`--nohave`；`p3=x` 再加上只留符合 x 的。一個夾只能寫一個介面（`p3=x+y` 回 2），也沒有各夾自己的 nohave。
+   - 都不給時預設 `normals,agents=agent`。
+   - 寫錯回 2、一行英文說明是哪一個：介面名字只收英文字母、數字、`_`、`-`；夾名不能有 `/`、`=`、`,`，也不能以 `.`、`@` 開頭；夾名重複；同一個介面同時在 `--have` 與 `--nohave`（那就什麼都不剩）。
 2. **被篩掉的中間節點：往上提**（hoist）。不符合的節點不出現，它底下符合的接到它原本的位置。另一種做法是**留著當路過的夾**（例如 `agents/department-a/group-1/workman-1`，路過的夾裡不放 `.sock`），這版沒做，他試了想要再加。往上提時撞名，後來的叫 `名字@上一層名字`。
 3. **「符合 kernel 介面」怎麼判：只讀檔**——`X/kernel/procs` 是資料夾（kernel 第14條）。符合的才往下逛，底下是 `X/kernel/procs/` 裡的每一項；不符合的是葉子。
 4. **「符合 agent 介面」怎麼判：只讀檔**——`X/agent` 是資料夾（領域夾，基礎通用規範・呼叫第9條）。別的名字 N 也一樣，看 `X/N` 是不是資料夾，所以 `--view x=eca`、`x=llm` 也能用。規範沒有 kernel、agent 的介面檔（`$AOS_HOME/iface/` 只有 tooldef、tool、tools），所以沒走介面通用規範的檢查程式。**一個呼叫都沒發**（判斷與列樹只有 stat、listdir、readlink）。停了的 agent（`state`、`agent/status` 已拿掉）照樣算 agent，因為 `X/agent/` 夾還在。
@@ -65,7 +77,7 @@ $ cd tmnt/normals/department-a/group-1/workman-1 && aoscall . agent say 'hello, 
 
 ## 4. 測了什麼、沒測什麼、已知的坑
 
-`test.sh`（38 項，約 15 秒）：在 `git archive HEAD` 的乾淨複本上起暫存 kernel，假模型 `fake-llm`，照 `tests/nocli.sh` 把 claude／codex／pi 從 PATH 拿掉，開頭清掉 `AOS_*`。測了：兩種檢視的內容、帶 as-kernel 的 agent 底下有下屬、`@real`／`@state`、唯讀（mkdir、touch 被拒）、從節點夾裡 `aoscall . agent say／ask`、`kernel ls`、`state`；新起的 proc 馬上出現、kill 的留著但 `@state`／`.sock` 消失、`rm --kill` 的馬上不見、`kernel add` 的連結出現、站著的節點被刪後 `ls .` 報錯；SIGTERM、Ctrl-C、外面 `fusermount3 -u`、殼站在裡面時 SIGTERM、`kill -9` 都卸乾淨、行程都結束；`--view kernels=kernel`；kernel 停著時照樣能掛、列得出 kernel 留著的 proc、頂層沒有 `@state`、`.sock`；參數錯回 2、掛載點不空拒絕。
+`test.sh`（47 項，約 20 秒）：在 `git archive HEAD` 的乾淨複本上起暫存 kernel，假模型 `fake-llm`，照 `tests/nocli.sh` 把 claude／codex／pi 從 PATH 拿掉，開頭清掉 `AOS_*`。測了：兩種檢視的內容、帶 as-kernel 的 agent 底下有下屬、`@real`／`@state`、唯讀（mkdir、touch 被拒）、從節點夾裡 `aoscall . agent say／ask`、`kernel ls`、`state`；新起的 proc 馬上出現、kill 的留著但 `@state`／`.sock` 消失、`rm --kill` 的馬上不見、`kernel add` 的連結出現、站著的節點被刪後 `ls .` 報錯；SIGTERM、Ctrl-C、外面 `fusermount3 -u`、殼站在裡面時 SIGTERM、`kill -9` 都卸乾淨、行程都結束；`--view kernels=kernel`；第二版：`--have agent,kernel` 要兩個都符合、`--nohave llm,kernel` 任一個就拿掉、`--have` 和 `k=kernel` 疊加、逗號列夾加上重複給 `--view`、六種寫錯的錯誤訊息；kernel 停著時照樣能掛、列得出 kernel 留著的 proc、頂層沒有 `@state`、`.sock`；參數錯回 2、掛載點不空拒絕。
 
 沒測：在 `aoscall` 互動介面（zsh）裡站在節點夾 Tab 補完；很多 proc 時的速度（每一層都重新列，往上提的檢視要往下掃整棵）；namespace（其他 mount namespace 看不到這個掛載：只有掛的人那個 namespace 看得到，沒有 `allow_other`，別的帳號也看不到）。
 
@@ -79,4 +91,4 @@ $ cd tmnt/normals/department-a/group-1/workman-1 && aoscall . agent say 'hello, 
 
 ## 5. 檔案與 commit
 
-`wf/ws/eca-aos/p9-fuse-tree-1209/`：`p9ft`（主程式）、`fuselow.py`（FUSE 協定）、`tree.py`（樹與篩選）、`p9ft.sh`（起停）、`test.sh`（測試）、這份。每個檔都不到 300 行。程式與這份第一版：commit `f077531de`。
+`wf/ws/eca-aos/p9-fuse-tree-1209/`：`p9ft`（主程式）、`fuselow.py`（FUSE 協定）、`tree.py`（樹與篩選）、`p9ft.sh`（起停）、`test.sh`（測試）、這份。每個檔都不到 300 行。第一版 commit `f077531de`；第二版（`--have`、`--nohave`、`--view` 逗號）見交件訊息。

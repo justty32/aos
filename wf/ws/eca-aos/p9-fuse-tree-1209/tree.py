@@ -1,6 +1,7 @@
-# tree.py: what the p9ft mount shows -- views of one aos kernel tree (procs under X/kernel/procs), each view optionally keeping only the nodes that fit one interface; read fresh from the disk on every call, files only.
-"""A view is (name, iface): iface None = every proc; iface 'agent' = only the procs that fit the agent interface, a
-proc that does not fit is left out and the procs under it (it may be a kernel) are lifted up to its place ("hoist").
+# tree.py: what the p9ft mount shows -- views of one aos kernel tree (procs under X/kernel/procs), each view keeping only the nodes that fit what --have / --nohave / NAME=IFACE ask for; read fresh from the disk on every call, files only.
+"""A view is (name, rule), rule = (have, nohave): a proc is kept when it fits every interface in have and none in nohave
+(both empty = every proc). The mount-wide --have / --nohave go into every view; NAME=IFACE adds IFACE to that view's have.
+A proc that is not kept is left out and the procs under it (it may be a kernel) are lifted up to its place ("hoist").
 Fits, judged by reading the folder only (nothing is called, nothing connected to):
     kernel: X/kernel/procs is a folder (kernel rule 14: X/kernel/procs/<id> is each proc's runtime body)
     other name N (agent, eca, llm, ...): X/N is a folder (base call rule 9: a domain's calls live in X/<domain>/)
@@ -8,7 +9,7 @@ A node folder holds its child nodes, plus
     @real  -> the real place (absolute; cd there)
     @state -> the real X/state when it is there (cat @state: running / stopping; gone = stopped)
     .sock  -> the real X/.sock when it is there (so `aoscall . agent say hi` works from inside the node folder)"""
-import os
+import os, re
 
 MAXDEPTH = 16          # how deep a view looks (also stops loops made by `kernel add` links)
 META = ('@real', '@state')
@@ -20,6 +21,11 @@ def fits(real, iface):
     if iface == 'kernel':
         return os.path.isdir(os.path.join(real, 'kernel', 'procs'))
     return os.path.isdir(os.path.join(real, iface))
+
+
+def keep(real, rule):
+    have, nohave = rule
+    return all(fits(real, i) for i in have) and not any(fits(real, i) for i in nohave)
 
 
 def procs(real):
@@ -35,7 +41,7 @@ def procs(real):
 class Tree:
     def __init__(self, root, views, mnt=None):
         self.root = os.path.abspath(root)
-        self.views = dict(views)      # name -> iface or None (order kept)
+        self.views = dict(views)      # name -> rule (have, nohave), order kept
         self.mnt = os.path.realpath(mnt) if mnt else None
 
     def inside_mount(self, real):
@@ -48,8 +54,8 @@ class Tree:
             return True
         return r == self.mnt or r.startswith(self.mnt + '/')
 
-    def children(self, real, iface, depth=0, seen=None):
-        """name -> real path of the nodes shown under the node at real, in a view keeping iface."""
+    def children(self, real, rule, depth=0, seen=None):
+        """name -> real path of the nodes shown under the node at real, in a view with this rule."""
         out = {}
         if depth > MAXDEPTH:
             return out
@@ -62,10 +68,10 @@ class Tree:
             if key in seen:
                 continue
             seen.add(key)
-            if fits(c, iface):
+            if keep(c, rule):
                 out[self.unique(out, n, os.path.basename(real))] = c
             else:                               # hoist: what fits under it takes its place
-                for m, r in self.children(c, iface, depth + 1, seen).items():
+                for m, r in self.children(c, rule, depth + 1, seen).items():
                     out[self.unique(out, m, n)] = r
         return out
 
@@ -79,15 +85,15 @@ class Tree:
         return cand
 
     def node(self, path):
-        """(real, iface) for a node path (view, n1, n2, ...), or None."""
+        """(real, rule) for a node path (view, n1, n2, ...), or None."""
         if not path or path[0] not in self.views:
             return None
-        iface, real = self.views[path[0]], self.root
+        rule, real = self.views[path[0]], self.root
         for n in path[1:]:
-            real = self.children(real, iface).get(n)
+            real = self.children(real, rule).get(n)
             if real is None:
                 return None
-        return real, iface
+        return real, rule
 
     def entries(self, path):
         if path == ():
@@ -97,8 +103,8 @@ class Tree:
         nd = self.node(path)
         if nd is None:
             return None
-        real, iface = nd
-        ents = {n: ('dir', None) for n in self.children(real, iface)}
+        real, rule = nd
+        ents = {n: ('dir', None) for n in self.children(real, rule)}
         ents['@real'] = ('link', real)
         if os.path.lexists(os.path.join(real, 'state')):
             ents['@state'] = ('link', os.path.join(real, 'state'))
@@ -107,10 +113,31 @@ class Tree:
         return ents
 
 
-def parse_view(s):
-    """"NAME" (every proc) or "NAME=IFACE" (only procs fitting IFACE). Returns (name, iface) or raises ValueError."""
-    name, _, iface = s.partition('=')
-    ok = lambda x: x and '/' not in x and x not in ('.', '..') and not x.startswith(('@', '.'))
-    if not ok(name) or ('=' in s and not ok(iface)):
-        raise ValueError(f'bad view "{s}": want NAME or NAME=IFACE (plain names, e.g. agents=agent)')
-    return name, (iface or None)
+def plain(x):
+    return bool(x) and '/' not in x and '=' not in x and ',' not in x and x not in ('.', '..') and not x.startswith(('@', '.'))
+
+
+def iface_ok(x):
+    """An interface name is a domain name (or kernel): letters, digits, "_", "-" (no "+": one interface per --view item)."""
+    return bool(re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_-]*', x))
+
+
+def parse_ifaces(opt, s):
+    """--have / --nohave value: "a,b,c" -> ['a', 'b', 'c'] (plain names). Raises ValueError."""
+    out = s.split(',')
+    for x in out:
+        if not iface_ok(x):
+            raise ValueError(f'{opt}: bad interface name "{x}" in "{s}": want plain names split by commas, e.g. {opt} agent,kernel')
+    return out
+
+
+def parse_views(s):
+    """--view value: "p1,p2,p3=x" -> [('p1', None), ('p2', None), ('p3', 'x')]. Raises ValueError."""
+    out = []
+    for item in s.split(','):
+        name, eq, iface = item.partition('=')
+        if not plain(name) or (eq and not iface_ok(iface)):
+            raise ValueError(f'--view: bad item "{item}" in "{s}": want NAME or NAME=IFACE split by commas '
+                             f'(plain names, one interface each), e.g. --view normals,agents=agent')
+        out.append((name, iface or None))
+    return out

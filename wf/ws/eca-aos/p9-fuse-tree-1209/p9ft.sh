@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # p9ft.sh: starts and stops the p9ft mount in the background (pid and log in the scratch folder) -- up [p9ft options], down, status.
-# usage: p9ft.sh up [--root K] [--view NAME[=IFACE]]...   (mounts on $P9FT_MNT, default ~/.aos/scratch/p9ft/mnt)
+# usage: p9ft.sh up [--root K] [--have A,B] [--nohave Q,K] [--view P1,P2=X]   (p9ft options, passed on; mounts on $P9FT_MNT, default ~/.aos/scratch/p9ft/mnt)
 #        p9ft.sh down | status
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -19,7 +19,7 @@ up)
   nohup "$HERE/p9ft" "$@" "$MNT" >> "$LOGF" 2>&1 < /dev/null &
   echo $! > "$PIDF"
   for _ in $(seq 50); do mounted && break; kill -0 "$(cat "$PIDF")" 2> /dev/null || break; sleep 0.1; done
-  if mounted; then echo "mounted on $MNT (pid $(cat "$PIDF"); log $LOGF)"; echo "  cd $MNT/normals   or   cd $MNT/agents"
+  if mounted; then echo "mounted on $MNT (pid $(cat "$PIDF"); log $LOGF)"; echo "  top folders: $(ls "$MNT" | tr "\n" " ")(cd $MNT/<one>)"
   else echo "error: did not mount; the last lines of $LOGF:"; tail -n 5 "$LOGF"; rm -f "$PIDF"; exit 1; fi ;;
 down)
   if alive; then

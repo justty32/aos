@@ -27,7 +27,8 @@ trap cleanup EXIT
 
 # names as in user paragraph 128: a source folder's basename is its proc id, so the defs are linked under those names
 for n in department-a group-1; do ln -s "$P/defs/kernel" "$S/defs/$n"; done
-for n in workman-1 workman-2 lead-a helper-1 boss; do ln -s "$P/defs/alice" "$S/defs/$n"; done
+for n in workman-1 lead-a helper-1; do ln -s "$P/defs/alice" "$S/defs/$n"; done      # alice carries as-kernel: agent and kernel
+for n in workman-2 boss; do ln -s "$P/defs/human" "$S/defs/$n"; done                  # human does not: an agent only
 kernel "$K" > /dev/null 2>&1 & KPID=$!
 for _ in $(seq 50); do [ -S "$K/.sock" ] && break; sleep 0.1; done
 X() { T aoscall "$@" > /dev/null 2>&1; }
@@ -87,6 +88,24 @@ echo "== unmount"
 kill -TERM "$FPID"; ok "SIGTERM: unmounted, process gone" wait_gone
 ok "mounts again" start_fs
 fusermount3 -u "$M"; ok "fusermount3 -u from outside: the process ends by itself" wait_gone
+ls1() { ls "$1" | tr '\n' ' '; }
+echo "== --have / --nohave / --view lists"
+ok "--have agent,kernel: only procs fitting both" "start_fs --have agent,kernel --view both && [ \"\$(ls1 $M/both)\" = '@real @state lead-a workman-1 ' ] && [ \"\$(ls1 $M/both/lead-a)\" = '@real @state helper-1 ' ]"
+show "ls $M/both"
+kill -TERM "$FPID"; wait_gone
+ok "--nohave kernel: fitting any one is left out, what is under it lifted" "start_fs --nohave llm,kernel --view nk && [ \"\$(ls1 $M/nk)\" = '@real @state workman-2 ' ]"
+show "ls $M/nk"
+kill -TERM "$FPID"; wait_gone
+ok "--have agent with NAME=kernel: both apply; comma list and a repeated --view" "start_fs --have agent --view a,k=kernel --view c && [ \"\$(ls1 $M)\" = 'a c k ' ] && [ \"\$(ls1 $M/a)\" = '@real @state lead-a workman-1 workman-2 ' ] && [ \"\$(ls1 $M/k)\" = '@real @state lead-a workman-1 ' ] && [ \"\$(ls1 $M/a/lead-a)\" = '@real @state helper-1 ' ]"
+show "ls $M $M/a $M/k"
+kill -TERM "$FPID"; wait_gone
+bad() { local out; out=$("$HERE/p9ft" --root "$K" "$@" "$M"); [ $? = 2 ] && echo "    $out" && ! mounted; }
+ok "--have with a bad name: 2, says which" "bad --have agent,a/b | grep -q 'bad interface name \"a/b\"'"
+ok "--nohave with an empty name: 2" "bad --nohave agent, | grep -q 'bad interface name'"
+ok "--view a=b=c: 2" "bad --view 'x,y=b=c' | grep -q 'bad item \"y=b=c\"'"
+ok "--view x=a+b (two interfaces in one folder): 2" "bad --view 'x=a+b' | grep -q 'bad item'"
+ok "--view the same name twice: 2" "bad --view a,b --view a | grep -q 'same name'"
+ok "the same interface in --have and --nohave: 2" "bad --have agent --nohave kernel,agent | grep -q 'in both'"
 ok "mounts again (custom views)" "start_fs --view all --view kernels=kernel --view agents=agent"
 show "ls $M $M/kernels"
 ok "kernels=kernel keeps only kernels" "[ \"\$(ls $M/kernels | tr '\n' ' ')\" = '@real @state department-a ' ]"
