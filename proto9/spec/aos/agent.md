@@ -1,10 +1,13 @@
 這份是 aos agent・執行中的本體的現在全文（主線；goal、compact、tools-call、as-kernel 是另外的擴充，在 ext/）；UA 哪條到這裡哪條看 [map/agent.md](map/agent.md)。
 
-aos agent・執行中的本體 0.3.0（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.1.0、agent・原始碼 ≥ 0.2.0、timer ≥ 0.2.0、mail ≥ 0.2.0；領域爲agent；本身是一個aos proc，有ctl stop、state、src）：
+aos agent・執行中的本體 0.4.0（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.1.0、agent・原始碼 ≥ 0.2.0、timer ≥ 0.2.0、mail ≥ 0.2.0；領域爲agent；本身是一個aos proc，有ctl stop、state、src）：
 
 ## 對話：say、ask、listen、chat 與返回碼
 
-    1.say：交一句話給它。話走stdin；人用的時候也可以直接寫在argv後面（X agent say 幫我看一下log，剩下的argv用空白接回一句話）。
+    1.say：交一句話給它。話走stdin；人用的時候也可以直接寫在argv後面（X agent say 幫我看一下log）。
+      寫在argv後面時，話跟旗標這樣分：從第一個不是旗標的字起算話，好幾個字用空白接回一句；話後面又碰到-開頭的字，就當旗標讀（帶值的旗標吃掉後面那個字當值），其餘不是旗標的字都是話。例如 X agent ask hi -t 5：話是 hi，-t 5 是旗標。旗標寫在話前面也一樣。
+        話裡要有-開頭的字：整句加引號成一個參數（X agent ask "fix the -t bug"：一個參數裡面的-t不算旗標），或在話前面寫 --（X agent ask -- fix the -t bug：--之後全算話）。
+        不認得的-開頭的字（例如 -x）：返回碼2（叫法不對，同第12條），不收下，stdout用英文說明。
       收下就回、不等做完；返回碼0表示收下，stdout最後一行爲這句話的id。
     2.ask：同say，但等到有回答；stdout爲回答。
       等太久：-t S（--timeout S）設上限，預設600秒；逾時返回碼非0，並看這句話走到哪（返回碼3見第5條）：
