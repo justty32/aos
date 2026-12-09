@@ -157,3 +157,4 @@
 - 12-09 16:33：FUSE 樹第二版選項交了（`f7b3d077b`，`--have`／`--nohave`／`--view p1,p2,p3=x`，47 項過；第 326 段他確認讀法）。第 327～329 段：加「掛著時當場換／加／拿掉夾的規則」（`p9ft.sh view …`／`unview …`）與「規則寫在路徑裡的夾」（`mnt/have=agent,eca/`），兩個共存；已 SendMessage 給 `p9-fuse-tree-1209`。在跑：ext 第三筆、FUSE 這一筆。16:45 推 main。
 
 - 12-09 16:36：他說「整理一下，我要compact」（第三次）。HANDOFF 整條換成 16:35 版。第 330 段：FUSE 路徑合寫 `have=a;nohave=b`（殼的 `;` 坑已告訴他，另收逗號別名是我加的）。compact 後：等 ext 第三筆與 FUSE 第三版的通知；16:45～17:00 推 main（claims 空才推）。
+- 12-09 16:39　第三次 compact 後。他說把 FUSE 樹的程式搬進 `proto9/tool`（第 331 段）、又問「或是tools？」（第 332 段；查過只有 `proto9/tool`）。續 FUSE 線（agentId `a0fbb32c9644e7bac`）做第四筆：搬成 `proto9/tool/p9ft/`、不進 `base/`、測試不併進 tool/test.sh 的 113。`第316段起.md` 已過 10240，下一段開 `第333段起.md`。還沒 push。
