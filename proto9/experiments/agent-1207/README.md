@@ -42,7 +42,7 @@
 | 檔 | 做什麼 |
 |---|---|
 | `kernel` | kernel 常駐：`kernel K` 開 `K/.sock`、`K/kernel/.sock` 與 `K/kernel/<子指令>.sock`，事情交給 `kernlib.Kernel` |
-| `aoscall` | 給殼用的呼叫：`aoscall ROOT [argv...]`，stdin 照轉，返回碼是對方的（走 `.sock`／`.in/.out` 的是收尾的 N，沒收尾 125） |
+| `aoscall` | 給殼用的呼叫：`aoscall ROOT [argv...]`，stdin 照轉，返回碼是對方的（走 `.sock`／`.in/.out` 的是收尾的 N，沒收尾 125）；在終端機上不帶參數＝進一個子 zsh 的介面（`aoscallsh.py`、`aoscall-shell.zsh`，說明在 [工具包 README](../../tool/README.md)「給人用的：aoscall 介面」，測試 `tests/shell.sh`） |
 | `agent-src` | 原始碼夾的 `.exec`（`defs/alice/.exec` 連到它）：不帶 argv、有 `AOS_PROC_SELF` 就起成一隻跑著的 agent（叫 `agent.run`）；`agent ask` 一次性；`agent llm|system|tools|hook` 唯讀 |
 | `timerproc` | timer 0.2.0 的 timer proc（agent 起、不登記在 kernel；stdin 結束就停） |
 | `mail-exec` | `X/agent/mail/.exec` 連到它：X 跑著就轉給 `X/agent/.sock`，停著時 put 放進 `X/agent/mail/spool/` |

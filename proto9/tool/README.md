@@ -60,6 +60,26 @@ proto9/tool/test.sh "$P/proto9/experiments/agent-1207" proto9/tool ~/.aos/scratc
 
 它做的：把工具包抄到暫存夾、從那份跑（確認不指回 repo）；七個 tooldef.json 的格式；每支直接跑（含錯誤）；照安裝佈局擺一次看找不找得到 lib；起一個 kernel 和兩隻 agent（根基故意超過 108 bytes），一隻用原始碼夾的 `agent/tools/`、一隻用 `tools add`，`tools ls -j`、每支 `tools call`、假模型叫 `now`／`json_get`／`mail_send`、兩隻互寄信回信；最後沒留行程、工具包那份沒被寫東西。12-09 在 `964a23cea` 的原型複本上跑：91 PASS、0 FAIL，約 3 秒；第十五輪加 2.9～2.14 與 4.33～4.37 後在 `b65c826a9` 的原型複本上跑：113 PASS、0 FAIL。
 
+## 給人用的：`aoscall` 介面（12-09，使用者第 282、283 段）
+
+在終端機直接打 `aoscall`（不帶參數）會進一個**還是 zsh** 的介面，像 ssh 進去一樣；`exit` 或 Ctrl-D 出來。目標＝現在所在的資料夾，`cd` 到哪目標就跟到哪，提示字前面多一段 `[aos <最後兩層>]`。
+
+```sh
+cd ~/aos9/run/main/kernel/procs/eca-claude   # 一隻跑著的 agent 的根（aos9-up 起的 eca）
+aoscall                                # 進去
+agent say "hello world"                # = aoscall $PWD agent say "hello world"
+agent <Tab>                            # 列出 say ask chat … mail
+ls; git status; cd ..                  # 平常的指令照舊
+exit
+```
+
+- **你的 zsh 設定照樣讀**：alias、提示字、外掛、歷史都在（暫時換一個 `ZDOTDIR`，裡面先讀你原本的再加我們的；你的 `~/.zshrc` 沒被改，暫時夾一進去就刪掉）。
+- **zsh 不認得的第一個字**：這個資料夾的 aos 那邊有這個入口（底下有這個名字，或跑著的 agent 的用法裡有這個字）才整行轉給 `aoscall $PWD …`，引號、stdin、管線、返回碼都原樣；沒有就交回你原本的 `command_not_found_handler`（Ubuntu 的 command-not-found 也照舊），都沒有就是平常的 `zsh: command not found`。資料夾本身是一支 `.exec`（或問不到用法）時照轉，失敗會多印一行 `aoscall: "X" is not a command; the line went to the aos target …`。
+- **Tab**：第一個字多補這個資料夾的入口；入口後面補它下一層（資料夾底下的名字，加上跑著的 agent 用法裡的字）。沒在跑的 agent 補不出 `say`、`ask`（子指令只有跑著的 agent 自己知道）。
+- **同名誰贏**：預設真的指令贏（資料夾裡有 `ls` 也還是平常的 `ls`）。在介面裡打 `AOS_CALL_PREFER=target`，下一行起這個資料夾的入口贏（zsh 內建指令、`cd`、`exit` 這些永遠不蓋）；改回 `AOS_CALL_PREFER=command` 或 `unset AOS_CALL_PREFER` 就回來。**不要 `export`**：`run.sh` 等測試看到環境裡有 `AOS_*` 會拒跑。
+- 在介面裡再打一次 `aoscall`：不會再進一層，印一行 `already inside`。不是在終端機上（腳本、管線、`< /dev/null`）不帶參數：照舊印用法、退 2。沒裝 zsh：印 `zsh not found`、退 127。
+- 程式在原型夾（`aoscall`、`aoscallsh.py`、`aoscall-shell.zsh`，安裝後在 `$AOS_HOME/lib/agent-1207/`）；測試 `proto9/experiments/agent-1207/tests/shell.sh`（自己一支，不掛進 `run.sh`）。不支援 bash；powerlevel10k 的 instant prompt 這類自己管提示字的沒專門測過。
+
 ## 還沒做的
 
 - ~~沒過 `iface-check`~~：12-09 已有 `proto9/iface/tooldef`，`test.sh` 第 2 節用 `iface-check` 拿它量（2.4～2.14）。

@@ -91,6 +91,8 @@ c "2.25 src/llm/llm/conf.json: the fake model's llm is a relative path (llm kern
   python3 -c 'import json, os, sys; m = json.load(open(sys.argv[1] + "/src/llm/llm/conf.json"))["models"][0]["llm"][0]; sys.exit(0 if not m.startswith("/") and os.path.realpath(os.path.join(sys.argv[1], "src/llm/llm", m)) == sys.argv[1] + "/lib/agent-1207/fake-llm" else 1)' "$H"
 c "2.26 every src/*/.aosm says lookup shallow (round 15, aos-原話 part 255)" \
   python3 -c 'import glob, json, os, sys; d = sorted(glob.glob(sys.argv[1] + "/src/*/")); sys.exit(0 if d and all(os.path.isfile(x + ".aosm") and json.load(open(x + ".aosm")) == {"lookup": "shallow"} for x in d) else 1)' "$H"
+c "2.27 lib/agent-1207/ has aoscallsh.py and aoscall-shell.zsh (a bare aoscall on a terminal: a child zsh, aoscall-shell-1209); zsh -n passes where zsh is" \
+  bash -c '[ -f "$0/aoscallsh.py" ] && [ -f "$0/aoscall-shell.zsh" ] && { ! command -v zsh >/dev/null || zsh -n "$0/aoscall-shell.zsh"; }' "$H/lib/agent-1207"
 for x in aos9-up aos9-down; do
   c "2.23 bin/$x: a link into lib/aos9/, executable" bash -c '[ -L "$0" ] && [ -x "$0" ] && [ "$(realpath "$0")" = "$1/lib/aos9/$2" ]' "$H/bin/$x" "$H" "$x"
 done

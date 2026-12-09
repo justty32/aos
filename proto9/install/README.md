@@ -57,6 +57,8 @@ $AOS_HOME/
 - `aos9-up`：起 kernel `main`（根在 `$AOS9_RUN/main`；`AOS9_RUN` 沒設＝`$AOS_HOME` 旁邊的 `run`，例如 `~/aos9/home` → `~/aos9/run`）。kernel 第一次起（還沒跑過任何東西）時順便 `kernel exec --cwd $AOS9_CWD $AOS_HOME/src/eca-claude`（`AOS9_CWD` 沒設＝`$HOME`）。`$AOS9_RUN/<名>.env` 每有一份就多起一個 kernel `<名>`，檔裡的 `NAME=value` 原樣放進那個 kernel 的 env（例如 `CLAUDE_CONFIG_DIR=…/.claude-alt`，第二個帳號）；值不印。kernel 的 env：拿掉 `AOS_HOME` 以外的 `AOS_*`、`$AOS_HOME/bin` 放 PATH 最前面。**直接關機（或 `kill -9`）之後**：kernel 名單上還記著 running 的，起好 kernel 後一隻隻 `kernel start` 回來，每隻底下的下屬也一樣往下；人自己 kill 的（記 stopped）不動。已經起著的 kernel 不碰，所以重複叫不會出事。
 - `aos9-down`：每個 kernel `ctl stop`（kernel 把手上的都改記 sleeping，下次 `aos9-up` 會叫醒），等它真的停；再把每隻 agent 的 eca 畫面（tmux session）關掉、等裡面的 CLI 結束；最後看還有沒有命令列帶著那個 kernel 根的行程，有就列出、退 1（不替你殺）。已經停了的不碰。
 
+在終端機直接打 `aoscall`（不帶參數）會進一個還是 zsh 的介面，目標是所在的資料夾、跟著 `cd` 走，裡面直接打 `agent say "hello"`、按 Tab 看能接什麼；說明在 [工具包 README「給人用的：aoscall 介面」](../tool/README.md)。
+
 ## 怎麼起 kernel 與一隻 agent（手動）
 
 ```sh
