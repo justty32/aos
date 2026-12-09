@@ -1,6 +1,6 @@
 這份是 aos eca agent 規範現在的全文：一隻有畫面的 agent，承繼 agent 規範，把畫面裡的 CLI 當 llm 接口用。
 
-aos eca agent 0.7.0（需要 基礎通用規範 ≥ 0.1.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0；另一份，專門給eca，領域爲eca；承繼agent規範，第一版：把CLI當llm接口用）：
+aos eca agent 0.8.0（需要 基礎通用規範 ≥ 0.1.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0；另一份，專門給eca，領域爲eca；承繼agent規範，第一版：把CLI當llm接口用）：
     這是一隻有畫面的agent：畫面是跑在tmux裡的CLI（例如Claude Code），一個畫面開在自己的一台tmux伺服器。
     切法：X eca <子指令>。
     eca承繼agent規範：agent規範每一條在eca上照舊，不換讀法。這份只加eca自己的。
@@ -9,7 +9,10 @@ aos eca agent 0.7.0（需要 基礎通用規範 ≥ 0.1.0、agent・執行中的
 
     1.open：把畫面開起來（已經開著就不重開）。畫面開在它自己的一台tmux伺服器，伺服器的名字就是畫面的名字（不是使用者平常那台）。
         stdout最後一行爲畫面的名字xxx，用 tmux -L xxx attach -t xxx 接上。
-        -a／--attach：開完直接接上（只有自己執行時能用）。
+        -a／--attach：開完把叫的人的終端機接上畫面。接上是呼叫端做的事（agent那邊沒有終端機）：
+            呼叫端的stdin、stdout都是終端機時，把-a拿掉照常叫open，拿stdout最後一行的畫面名xxx接上（人已經在tmux裡也照接）；
+                open失敗時返回碼是它的、不接；接上之後返回碼是接畫面那支的。
+            呼叫端不在終端機上時，-a照樣送到agent：返回碼非0，stdout一句英文說明只有在終端機上叫才接得上，畫面不開。
     2.close：關掉畫面（連那一台tmux伺服器整個收掉），對話保留。正在回答時拒絕關，返回碼非0。
         畫面不在了之後，畫面開著時照第6條擋下而停著的輪，自動照 X agent ctl retry 重跑（agent・執行中的本體第31條）；別的原因停著的、擱著的（agent・執行中的本體第30條）不管。close不等重跑做完，返回碼只看畫面關掉了沒有。
         畫面不在了＝第6條的「畫面開著」不成立了：close關的，或不是close（那台tmux被關掉、CLI自己結束）都算。不是close關的，多久發現、怎麼發現，是實作。
