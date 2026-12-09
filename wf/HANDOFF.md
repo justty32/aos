@@ -14,12 +14,21 @@
 
 ## 2026-12-09 午 16:35（公司 WSL，頂層，Fable 5.2，**aos 體系裡的 `eca-claude` session**，跑在 `~/aos9` 的 `home-20261209d`）——他第三次 compact；**一條線在跑**（`p9-ext-switch-1209` 第三筆；`p9-fuse-tree-1209` 第三版 16:34 已交）；**16:45～17:00 要 push**
 
-**16:40 更新（先讀這段，下面 16:35 寫的「還在跑」「要 push」以這段為準）**
-- **push 已推**：16:40 推 `main` 到 `a2ef3573f`（99 筆，fast-forward）。之後交的（規範線那一筆、這份交接）留到晚上或明天的常設時間。
-- **ext 第三筆已交** `f9c43f258`（`run.sh` 1802/0、install 136/0、tool 113/0；我對過 commit 在、程式檔都 ≤300 行）：三級各一份 `X/ext/meta.json`、`X/agent/meta.json`、`X/eca/meta.json`，鍵 `ext`／`ext-added`／`ext-deleted`；`save.json` 拿掉 `doms`／`exts`／`eca_exts`。它替他定的六件（放 `X/ext/meta.json` 不放 `X/meta.json`；三份一律都寫、不是 eca 的也有 `eca/` 夾；舊本體整份搬進 `ext`；檔壞掉警告不覆寫；本體不放 `.aosm`；單純 kernel 不留檔）已報他、等他回。另修 `aosfind.py` bind 遇 EINTR 重試。**已問他要不要裝 `home-20261209i`，還沒答**（沒答不裝）。
-- **FUSE 樹已搬進 `proto9/tool/p9ft/`**（第 331、332 段；`a2ef3573f`，66 項過；原夾只剩 `for-dispatcher.md`）。他要打的改成 `P=~/repo/aos/proto9/tool/p9ft`，其餘指令不變。測試不併進 `proto9/tool/test.sh` 的 113；沒有 `/dev/fuse` 或 `fusermount3` 時印 SKIP 退 0。`proto9/install/install` 只抄 `proto9/tool` 的 `base/` 與 `lib/aostool/`，**裝新版不會帶 p9ft**，他照舊從 repo 跑。
-- **還在跑一條**：規範線（opus，agentId `af0dec2e42892cff1`，線 `p9-shell-spec-1209`）照程式對擴充通用規範、洞 237，程式線替他定的六件記成洞；它自己等到 17:01 才交件。通知回來後對 commit 在不在、報他新洞編號。
-- 原話檔：`第316段起.md` 寫到第 332 段、已過 10240，**下一段開 `第333段起.md`**（改入口表與上一份導航）。
+**16:56 更新（先讀這段；下面 16:35 寫的「還在跑」「要 push」以這段為準）**
+- **push**：16:40 推過一次（到 `a2ef3573f`）；他 16:54 說「現在4:54PM」，下班前再推一次（見本段最後一行寫的 commit）。之後兩條線才交的留到晚上 23:00 或明天。
+- **FUSE 樹已搬進 `proto9/tool/p9ft/`**（第 331、332 段；`a2ef3573f`，66 項過；原夾只剩 `for-dispatcher.md`）。他要打的改成 `P=~/repo/aos/proto9/tool/p9ft`，其餘指令不變。測試不併進 `proto9/tool/test.sh` 的 113。`proto9/install/install` 只抄 `proto9/tool` 的 `base/` 與 `lib/aostool/`，裝新版不會帶 p9ft。
+- **ext 清單這一塊他連改了八句（第 333～340 段，原話在 `proto9/spec/aos-原話/第333段起.md`，接手先讀）**，現在的定案：
+  - 本體 meta.json 四個鍵 `ext`（現在有的全部）、`ext-original`、`ext-added`、`ext-deleted`（335）；X 這一級放 `X/meta.json`（333）；那一級在才寫那一級的檔，不是 eca 的沒有 `eca/` 夾（335）。
+  - 子領域以後會更多，程式不可以寫死（336）。
+  - 「原始碼夾有 `S/agent/` 就算有 agent 領域」收回（337）。一級的 meta.json 只寫自己底下那一層；最上層清單寫全部領域（agent、eca、kernel 都寫）；`.aosm` 只指這一層的 meta，每一級自己一個，鍵 `"meta"`；原始碼夾與本體同一個樣子（338、339）。
+  - 舊寫法不做相容，當作沒有舊的（340）。**meta.json 是登記的結果，不是有沒有某個領域的定義**；物件可以有領域卻沒登記；程式靠它要自己承擔風險（340）。
+  - 頂層的讀法、他還沒確認的：起來時以 `ext` 為準、另外三個是記錄；原始碼夾的清單＝起來時要帶哪些、本體的清單＝登記；先帶上成功了才登記。
+- **還在跑兩條（通知會回來；不輪詢）**：
+  - 程式線 `p9-ext-switch-1209`（opus，agentId `a64676ef220ed28fa`）：第三筆已交 `f9c43f258`（三級 meta.json，1802/0、136/0、113/0）。現在做第四筆起：`X/meta.json`、eca 才寫、四個鍵、子領域收成一處登記（驗收：測試裡登記一個假的第三個子領域不改別處就能用）、各級 `.aosm`、最上層清單寫全、repo 裡原始碼夾全改新寫法、**不做任何舊相容（連第三筆的 save.json 搬家也拿掉）**、問「現在有沒有這個領域」以實際為準不讀 meta.json。交了：自己對 commit 在、程式檔 ≤300 行、三套數字 → 報他「替使用者定的事」→ 叫規範線照程式再對一遍。
+  - 規範線 `p9-shell-spec-1209`（opus，agentId `af0dec2e42892cff1`）：已交到 `85f9350f3`（擴充通用規範 0.6.0、eca 0.13.0、agent・原始碼 0.4.0；第 333～339 段都進了）。現在在寫第 340 段（meta.json 是登記那條原則、理順 338／339 的措辭、洞 241、249 標已裁）。它提醒：eca 第9條把「看 llm」那條認法拿掉是照頂層的讀法，洞 250（清單寫了 eca 但 llm 不是 CLI 轉接或反過來）開著。
+- **等他回**：要不要裝 `home-20261209i`（頂層建議等程式線這幾筆交了再裝；他沒答就不裝）；洞 242（meta.json 寫壞時 `add` 的只在記憶裡）、243（單純 kernel 要不要也有 `.aosm`＋meta.json）、244、250。
+- 做事方式補一條：**他說現在是初期、不要替舊格式做相容**，任務書不要再自己加「相容舊的」。
+- 原話檔寫到第 340 段，在 `第333段起.md`（約 7 KB；下一段寫前先 `wc -c`）。
 
 **一句話**：他 13:44 在 aos 體系裡開這個 session（「事情盡量交給agent做(大部分時候你就直接用claude task subagent)，你就負責跟我交流。普通工作交給opus，簡單工作與雜活交給sonnet。agent做事前也要讀過wf/規矩，簡單工作與雜活除外。」）。第二次 compact（15:55）之後：`src/human`、ext 領域、ext 規範、拆檔、`home-20261209g`／`h` 都交了；他新開了 FUSE 樹原型並連改幾次選項（第 316～330 段）。今天 13:40 之後的都沒 push（16:33 時領先 `origin/main` 93 筆）。
 
