@@ -14,6 +14,13 @@
 
 ## 2026-12-09 午 16:35（公司 WSL，頂層，Fable 5.2，**aos 體系裡的 `eca-claude` session**，跑在 `~/aos9` 的 `home-20261209d`）——他第三次 compact；**一條線在跑**（`p9-ext-switch-1209` 第三筆；`p9-fuse-tree-1209` 第三版 16:34 已交）；**16:45～17:00 要 push**
 
+**16:40 更新（先讀這段，下面 16:35 寫的「還在跑」「要 push」以這段為準）**
+- **push 已推**：16:40 推 `main` 到 `a2ef3573f`（99 筆，fast-forward）。之後交的（規範線那一筆、這份交接）留到晚上或明天的常設時間。
+- **ext 第三筆已交** `f9c43f258`（`run.sh` 1802/0、install 136/0、tool 113/0；我對過 commit 在、程式檔都 ≤300 行）：三級各一份 `X/ext/meta.json`、`X/agent/meta.json`、`X/eca/meta.json`，鍵 `ext`／`ext-added`／`ext-deleted`；`save.json` 拿掉 `doms`／`exts`／`eca_exts`。它替他定的六件（放 `X/ext/meta.json` 不放 `X/meta.json`；三份一律都寫、不是 eca 的也有 `eca/` 夾；舊本體整份搬進 `ext`；檔壞掉警告不覆寫；本體不放 `.aosm`；單純 kernel 不留檔）已報他、等他回。另修 `aosfind.py` bind 遇 EINTR 重試。**已問他要不要裝 `home-20261209i`，還沒答**（沒答不裝）。
+- **FUSE 樹已搬進 `proto9/tool/p9ft/`**（第 331、332 段；`a2ef3573f`，66 項過；原夾只剩 `for-dispatcher.md`）。他要打的改成 `P=~/repo/aos/proto9/tool/p9ft`，其餘指令不變。測試不併進 `proto9/tool/test.sh` 的 113；沒有 `/dev/fuse` 或 `fusermount3` 時印 SKIP 退 0。`proto9/install/install` 只抄 `proto9/tool` 的 `base/` 與 `lib/aostool/`，**裝新版不會帶 p9ft**，他照舊從 repo 跑。
+- **還在跑一條**：規範線（opus，agentId `af0dec2e42892cff1`，線 `p9-shell-spec-1209`）照程式對擴充通用規範、洞 237，程式線替他定的六件記成洞；它自己等到 17:01 才交件。通知回來後對 commit 在不在、報他新洞編號。
+- 原話檔：`第316段起.md` 寫到第 332 段、已過 10240，**下一段開 `第333段起.md`**（改入口表與上一份導航）。
+
 **一句話**：他 13:44 在 aos 體系裡開這個 session（「事情盡量交給agent做(大部分時候你就直接用claude task subagent)，你就負責跟我交流。普通工作交給opus，簡單工作與雜活交給sonnet。agent做事前也要讀過wf/規矩，簡單工作與雜活除外。」）。第二次 compact（15:55）之後：`src/human`、ext 領域、ext 規範、拆檔、`home-20261209g`／`h` 都交了；他新開了 FUSE 樹原型並連改幾次選項（第 316～330 段）。今天 13:40 之後的都沒 push（16:33 時領先 `origin/main` 93 筆）。
 
 **還在跑的（通知會回來；不輪詢；兩條都交代了 16:42～17:00 不 claim 不 submit）**

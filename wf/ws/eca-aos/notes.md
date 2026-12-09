@@ -158,3 +158,4 @@
 
 - 12-09 16:36：他說「整理一下，我要compact」（第三次）。HANDOFF 整條換成 16:35 版。第 330 段：FUSE 路徑合寫 `have=a;nohave=b`（殼的 `;` 坑已告訴他，另收逗號別名是我加的）。compact 後：等 ext 第三筆與 FUSE 第三版的通知；16:45～17:00 推 main（claims 空才推）。
 - 12-09 16:39　第三次 compact 後。他說把 FUSE 樹的程式搬進 `proto9/tool`（第 331 段）、又問「或是tools？」（第 332 段；查過只有 `proto9/tool`）。續 FUSE 線（agentId `a0fbb32c9644e7bac`）做第四筆：搬成 `proto9/tool/p9ft/`、不進 `base/`、測試不併進 tool/test.sh 的 113。`第316段起.md` 已過 10240，下一段開 `第333段起.md`。還沒 push。
+- 12-09 16:41　ext 第三筆交了（`f9c43f258`）、FUSE 樹搬進 `proto9/tool/p9ft/`（`a2ef3573f`）；16:40 推了 `main`（99 筆）。規範線在對洞 237，17:01 後才交。問了他要不要裝 `home-20261209i`，還沒答。HANDOFF 加了「16:40 更新」一段。
