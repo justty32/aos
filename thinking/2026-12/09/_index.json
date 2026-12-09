@@ -1,0 +1,50 @@
+{
+ "MaiGPT網頁聊天最小版做法-1209.md": {
+  "description": "12-09 MaiGPT 網頁聊天接進 llm kernel 的最小版做法（只擬、不做）"
+ },
+ "README.md": {
+  "description": "proto8 討論紀錄：2026-12-09"
+ },
+ "proto9接手proto8計劃-1209.md": {
+  "description": "總結（半頁）"
+ },
+ "proto9整夾整理-盤點": {
+  "description": "分檔夾：proto9 整夾整理：盤點與去留表"
+ },
+ "proto9整夾整理-盤點.md": {
+  "description": "proto9 整夾整理：盤點與去留表"
+ },
+ "proto9整夾整理-結果.md": {
+  "description": "proto9 整夾整理：結果"
+ },
+ "找法改deep實測-1209.diff": {
+  "description": "the 12-09 experiment on a clean copy (not committed to the prototype): base lookup default deep in aoslib.py, two switches for the variants, run.sh s…"
+ },
+ "找法改deep實測-1209.md": {
+  "description": "找法改成預設從深的開始：在原型乾淨複本上實測（12-09）"
+ },
+ "洞164起-第十四輪.md": {
+  "description": "新的洞"
+ },
+ "洞170起-第6步.md": {
+  "description": "170 eca.md 第 1、6 條：畫面裡的 CLI 拿到的是 tmux 伺服器的 env，不是 agent 的"
+ },
+ "洞178起-第十五輪.md": {
+  "description": "178 kernel 被 kill -9 再起來時，一瞬間會先碰到舊的、比較深的 `.sock`"
+ },
+ "洞182起-第十六輪.md": {
+  "description": "182 投進收件口靠的是 Claude Code 沒寫成文件的內部格式"
+ },
+ "洞191起-第十七輪.md": {
+  "description": "191 TAB 算不算「空白」"
+ },
+ "規範夾tidy-盤點與交接書": {
+  "description": "分檔夾：結論"
+ },
+ "規範夾tidy-盤點與交接書.md": {
+  "description": "結論"
+ },
+ "跑到一半多長出一個領域-1209.md": {
+  "description": "開場"
+ }
+}
