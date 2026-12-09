@@ -18,3 +18,4 @@
 | [規範夾tidy-盤點與交接書](規範夾tidy-盤點與交接書.md) | proto9/spec 整理交接書定稿：經過通通刪、先精簡再拆；S1～S3 精簡、D 刪舊檔、T 拆檔，照單刪清單在 06～09 |
 | [proto9整夾整理-盤點](proto9整夾整理-盤點.md) | 第 276 段 proto9 整夾整理的盤點與去留表（AI 擬，唯讀）：留 10 項、進 archive 25 項（816 檔、約 11.4 MB）；py 的 6 支檢查器與 iface/ 安裝程式在用、不能整夾走；三題等使用者（py 與 iface、舊規範四檔、maigpt-1209） |
 | [proto9整夾整理-結果](proto9整夾整理-結果.md) | 第 276 段 proto9 整夾整理做完（照盤點、第 279 段全照甲）：901 個追蹤檔照原相對路徑搬進 proto9/archive/，四筆 commit 全是改名、沒刪檔；留下 9 項，experiments 只剩 agent-1207、maigpt-1209；乾淨複本上 install 107／0、tool 113／0、run.sh 1536／0 跟今早一樣；搬家造成的斷鏈只剩 install/README.md:7（install 別線在動，列給調度者），沒追蹤的建置產物原地沒動 |
+| [規範夾tidy-報告](規範夾tidy-報告.md) | proto9/spec 整理做完：每檔只留最後結果、沿革看 git 與 tag spec-1209、原話只放原話檔；條文沒動（只有基礎通用規範 0.4.1）；spec 838 KB→463 KB、map 392 KB→123 KB、壞連結 0；還留著：18 份 md 超過 8 KB、根層 iface.md 幾處舊路徑、llm 返回碼3一題等使用者 |
