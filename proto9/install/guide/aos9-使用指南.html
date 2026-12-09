@@ -246,7 +246,7 @@ svg .mono{font-family:var(--mono)}
   <text class="tm mid" x="665" y="244">eca-claude-sub</text>
   <text class="ts mid" x="665" y="266">不帶筆記的 eca</text>
   <text class="ts mid" x="665" y="286">也有自己的畫面</text>
-  <text class="ts mid" x="665" y="340">eca-claude 用</text>
+  <text class="ts mid" x="665" y="340">eca-claude 請 main</text>
   <text class="ts mid" x="665" y="358">kernel exec 起的</text>
   <path class="ar ara" d="M490,236 H598"/>
   <text class="tn lb mid" x="545" y="227">agent ask/say</text>
@@ -275,7 +275,7 @@ svg .mono{font-family:var(--mono)}
 <dl>
   <dt>kernel</dt><dd>管 proc 的程式，負責起（exec）、停（kill）、列（ls）、停了再起（start）。</dd>
   <dt>proc</dt><dd>kernel 起來、在跑的一個東西。一隻 agent 就是一個 proc。</dd>
-  <dt>agent</dt><dd>有對話、模型（llm）、工具、hook、信箱的 proc。agent 也是 kernel：它可以在自己底下起別的 agent（下屬）。</dd>
+  <dt>agent</dt><dd>有對話、模型（llm）、工具、hook、信箱的 proc。原始碼夾的清單列了 as-kernel 的 agent 也是 kernel，可以在自己底下起別的 agent；附的 eca-claude 沒列，它的下屬是請管它的 kernel（main）起的，跟它平放（第 10 節「帶哪些擴充」）。</dd>
   <dt>eca</dt><dd>有「畫面」的 agent。畫面是開在 tmux 裡的 Claude Code，這個 Claude Code 同時是它的模型。</dd>
   <dt>根</dt><dd>一個資料夾路徑，對它用 <code>aoscall &lt;根&gt; &lt;字…&gt;</code> 說話。</dd>
   <dt>tmux</dt><dd>終端機分身程式。eca 的畫面是一個 tmux session，開在它自己的一台 tmux 伺服器上。</dd>
@@ -295,8 +295,8 @@ svg .mono{font-family:var(--mono)}
 </div></details>
 
 <details><summary>下屬的根在哪</summary><div class="d">
-<p>在 eca-claude 的根底下：</p>
-<div class="cmd np"><pre><code>~/aos9/run/main/kernel/procs/eca-claude/kernel/procs/&lt;id&gt;</code></pre><button class="cp" type="button">複製</button></div>
+<p>跟 eca-claude 平放，在 kernel main 底下（eca-claude 不帶 as-kernel）：</p>
+<div class="cmd np"><pre><code>~/aos9/run/main/kernel/procs/&lt;id&gt;</code></pre><button class="cp" type="button">複製</button></div>
 </div></details>
 
 <details><summary>想多起一個 kernel（例如第二個帳號）</summary><div class="d">
@@ -386,7 +386,7 @@ eca-claude&#9;running&#9;~/aos9/home/src/eca-claude</pre></div>
 </div></details>
 
 <details><summary>直接關機或 kill -9 之後怎麼辦</summary><div class="d">
-<p>照樣打 <code>aos9-up</code>。kernel 起來時<b>自己</b>把當時在跑的 agent 起回來，那隻 agent 再把它的下屬起回來；你自己 kill 的（stopped）不動。<code>aos9-up</code> 最後印的 <code>kernel ls -l</code> 會看到它們是 running。</p>
+<p>照樣打 <code>aos9-up</code>。kernel 起來時<b>自己</b>把當時在跑的 agent 起回來（下屬也在 main 底下，一起起回來）；你自己 kill 的（stopped）不動。<code>aos9-up</code> 最後印的 <code>kernel ls -l</code> 會看到它們是 running。</p>
 <p>只有 kernel 死了、agent 還活著（機器沒關）的話，kernel 不會再起第二隻，也不會去殺舊的：<code>kernel ls -l</code> 記 sleeping，kernel 的 log 寫：</p>
 <pre class="msg">&lt;id&gt; did not wake: &lt;id&gt; is still running from before this kernel started (…)</pre>
 <p>舊的那隻自己停掉之後，打 <code>aoscall ~/aos9/run/main kernel start &lt;id&gt;</code> 起回來。</p>
@@ -712,8 +712,8 @@ total&#9;0&#9;-&#9;-</pre></div>
   <text class="tl lb mid" x="140" y="79">說一句話</text>
   <rect class="ba" x="190" y="30" width="190" height="118" rx="8"/>
   <text class="t tb mid" x="285" y="72">eca-claude</text>
-  <text class="ts mid" x="285" y="96">在自己底下起下屬</text>
-  <text class="ts mid" x="285" y="116">（agent 也是 kernel）</text>
+  <text class="ts mid" x="285" y="96">請 kernel main 起下屬</text>
+  <text class="ts mid" x="285" y="116">（它自己不是 kernel）</text>
   <rect class="bo" x="570" y="30" width="182" height="118" rx="8"/>
   <text class="t tb mid" x="661" y="62">下屬</text>
   <text class="tm mid" x="661" y="86">eca-claude-sub</text>
@@ -733,20 +733,21 @@ total&#9;0&#9;-&#9;-</pre></div>
 
 <p class="lead">直接跟 eca-claude 說這句就好（句子裡的 X 換成你要它做的事，不是上面的 $X）：</p>
 <div class="say"><q>起一隻下屬去做 X，做完寄信給你</q><button class="cp" type="button">複製</button></div>
-<p>從殼看它有哪些下屬：</p>
-<div class="cmd"><pre><code>aoscall $X kernel ls -l</code></pre><button class="cp" type="button">複製</button></div>
+<p>從殼看有哪些下屬（跟 eca-claude 一起列在 main 底下）：</p>
+<div class="cmd"><pre><code>aoscall ~/aos9/run/main kernel ls -l</code></pre><button class="cp" type="button">複製</button></div>
 <p>進某隻下屬的畫面：</p>
-<div class="cmd"><pre><code>aoscall $X/kernel/procs/&lt;id&gt; eca open -a</code></pre><button class="cp" type="button">複製</button></div>
+<div class="cmd"><pre><code>aoscall ~/aos9/run/main/kernel/procs/&lt;id&gt; eca open -a</code></pre><button class="cp" type="button">複製</button></div>
 
 <details><summary>eca-claude 實際下的是哪幾行</summary><div class="d">
-<p>它的 system 指到 <code>$AOS_HOME/doc/agent.md</code>，裡面就是這幾行。這是 agent 的視角，<code>$AOS_AGENT_SELF</code> 是它自己的根；它用畫面裡的 Bash 下。</p>
+<p>它的 system 指到 <code>$AOS_HOME/doc/agent.md</code>，裡面就是這幾行。這是 agent 的視角，<code>$AOS_AGENT_SELF</code> 是它自己的根，<code>$K</code> 是管它的 kernel（main）；它用畫面裡的 Bash 下。</p>
 <div class="term"><div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="name">doc/agent.md 原文（agent 自己打，你不用打）</span></div>
-<pre>id=$(aoscall "$AOS_AGENT_SELF" kernel exec --cwd "$PWD" "$AOS_HOME/src/eca-claude-sub" | tail -n 1)
-sub=$AOS_AGENT_SELF/kernel/procs/$id
+<pre>K=${AOS_AGENT_SELF%/kernel/procs/*}
+id=$(aoscall "$K" kernel exec --cwd "$PWD" "$AOS_HOME/src/eca-claude-sub" | tail -n 1)
+sub=$K/kernel/procs/$id
 aoscall "$sub" agent ask 'one short question'     # waits for its answer
 aoscall "$sub" agent say 'work to do; mail me (my root is ...) when done'      # does not wait
-aoscall "$AOS_AGENT_SELF" kernel ls -l             # yours, and how they are
-aoscall "$AOS_AGENT_SELF" kernel kill "$id"        # stop it (kept: kernel start "$id" runs it again)</pre></div>
+aoscall "$K" kernel ls -l                 # all under that kernel (you too), and how they are
+aoscall "$K" kernel kill "$id"            # stop it (kept: kernel start "$id" runs it again)</pre></div>
 </div></details>
 
 <details><summary>下屬是什麼樣的 agent</summary><div class="d">
@@ -927,7 +928,7 @@ now	Current time in UTC (2026-12-09T08:00:00Z); local: true gives local time wit
   <text class="tm tb" x="136" y="438">eca-claude/</text><text class="tl tb" x="300" y="438">eca-claude 的根（= X）</text>
   <text class="tm" x="160" y="462">log</text><text class="ts" x="300" y="462">eca-claude 的 log</text>
   <text class="tm" x="160" y="486">agent/</text><text class="ts" x="300" y="486">mail/（信箱）status timer/ …</text>
-  <text class="tm" x="160" y="510">kernel/</text><text class="ts" x="300" y="510">它自己當 kernel：procs/&lt;下屬 id&gt;/ …</text>
+  <text class="tm" x="136" y="510">&lt;下屬 id&gt;/</text><text class="ts" x="300" y="510">下屬的根，跟 eca-claude 平放</text>
 </svg>
 </figure>
 
@@ -955,11 +956,11 @@ now	Current time in UTC (2026-12-09T08:00:00Z); local: true gives local time wit
             ├── registry.json    kernel 的名單（誰、狀態、從哪個原始碼夾起）
             ├── *.sock           kernel 的呼叫入口
             └── procs/
-                └── eca-claude/  eca-claude 的根（= X）
-                    ├── log
-                    ├── state
-                    ├── agent/   mail/（信箱）status timer/ …
-                    └── kernel/  它自己當 kernel：procs/&lt;下屬 id&gt;/ …</pre></div>
+                ├── eca-claude/  eca-claude 的根（= X）
+                │   ├── log
+                │   ├── state
+                │   └── agent/   mail/（信箱）status timer/ …
+                └── &lt;下屬 id&gt;/   下屬的根，跟 eca-claude 平放</pre></div>
 </div></details>
 
 <details><summary>幾件要知道的事（哪些能刪、金鑰與對話放哪）</summary><div class="d">
@@ -1080,7 +1081,7 @@ now	Current time in UTC (2026-12-09T08:00:00Z); local: true gives local time wit
   <text class="t" x="50" y="145">叫不到別的 agent</text>
   <path class="ar" d="M288,140 H326"/>
   <rect class="bt" x="328" y="118" width="424" height="44" rx="8"/>
-  <text class="tt" x="342" y="145"><tspan style="fill:var(--term-p)">$ </tspan>aoscall $X kernel ls -l</text>
+  <text class="tt" x="342" y="145"><tspan style="fill:var(--term-p)">$ </tspan>aoscall ~/aos9/run/main kernel ls -l</text>
 
   <rect class="b" x="8" y="172" width="280" height="44" rx="8"/>
   <circle class="nb" cx="30" cy="194" r="11"/><text class="nt" x="30" y="198.5">4</text>
@@ -1134,13 +1135,13 @@ error: aos9-up: AOS_HOME is not set (home.md rule 1)</pre></div>
 <div class="card">
 <h3>③ 叫不到別的 agent</h3>
 <p>多半是根的路徑打錯，或那隻停了。先列出來看 id 和狀態。</p>
-<div class="cmd"><pre><code>aoscall $X kernel ls -l</code></pre><button class="cp" type="button">複製</button></div>
+<div class="cmd"><pre><code>aoscall ~/aos9/run/main kernel ls -l</code></pre><button class="cp" type="button">複製</button></div>
 <details><summary>退 127、退 126、顯示 stopped 各怎麼辦</summary><div class="d">
 <ul>
   <li><code>aoscall</code> 退 127，印 <code>nothing to call at &lt;根&gt; …</code>：根的路徑打錯，用上面那條看 id。</li>
   <li>退 126（連不上）：那個 kernel 沒在跑，打 <code>aos9-up</code>。</li>
   <li><code>kernel ls -l</code> 顯示 <code>stopped</code>：把它起回來（停了的不會被信叫醒）。
-    <div class="cmd"><pre><code>aoscall $X kernel start &lt;id&gt;</code></pre><button class="cp" type="button">複製</button></div></li>
+    <div class="cmd"><pre><code>aoscall ~/aos9/run/main kernel start &lt;id&gt;</code></pre><button class="cp" type="button">複製</button></div></li>
 </ul>
 </div></details>
 </div>
@@ -1248,7 +1249,7 @@ alice-2&#9;running&#9;~/aos9/home/src/alice</pre></div>
 <div class="cmd"><pre><code>aoscall $K kernel kill alice-2</code></pre><button class="cp" type="button">複製</button></div>
 <div class="cmd"><pre><code>aoscall $K kernel start alice-2</code></pre><button class="cp" type="button">複製</button></div>
 <p><code>kill</code> 之後 <code>kernel ls -l</code> 記 stopped，<code>start</code> 接著原本的對話。</p>
-<div class="warn"><code>kernel start</code> <b>不重讀原始碼夾</b>，用的是它上次的設定。改了原始碼夾，要再 <code>kernel exec</code> 一隻新的（新 id）；或改跑著的那隻：<code>aoscall $X agent llm set …</code>、<code>aoscall $X agent tools add &lt;絕對路徑&gt;</code>。</div>
+<div class="warn"><code>kernel start</code> <b>不重讀原始碼夾</b>，用的是它上次的設定（帶哪些擴充也是）。改了原始碼夾，要再 <code>kernel exec</code> 一隻新的（新 id）；或改跑著的那隻：<code>aoscall $X agent llm set …</code>、<code>aoscall $X agent tools add &lt;絕對路徑&gt;</code>。</div>
 </div></details>
 
 <details><summary>不經 kernel，一次性問</summary><div class="d">
@@ -1277,6 +1278,20 @@ echo&#9;Say the text back.</pre></div>
 <tr><td><code>agent/llm</code> 只寫名字（例如 <code>fake-llm</code>）</td><td><code>llm failed: …/agent/fake-llm: no such file</code>：不去 PATH 找，一律當成從 <code>agent/</code> 這一夾算的路徑</td></tr>
 </tbody></table></div>
 <p>要一隻 eca（Claude Code 當腦），把 <code>agent/llm</code> 那行換成 <code>$AOS_HOME/src/eca-claude-sub/agent/llm</code> 那種寫法（<code>eca-llm claude …</code>，路徑寫絕對的）；那會叫真的 Claude Code、花額度。</p>
+</div></details>
+
+<details><summary>帶哪些擴充（agent/meta.json）：沒寫就不帶</summary><div class="d">
+<p>goal、compact、tools-call、llm-self、as-kernel、aos-mcp 是 agent 的擴充，eca-a2a 是 eca 的。一隻帶哪些，寫在原始碼夾裡：<code>.aosm</code> 只指路，清單寫在它指到的那份 meta 的 <code>"ext"</code>。</p>
+<div class="cmd np"><pre><code>echo '{"lookup": "shallow", "agent": "agent/meta.json"}' &gt; $D/.aosm
+echo '{"ext": ["as-kernel", "goal"]}' &gt; $D/agent/meta.json</code></pre><button class="cp" type="button">複製</button></div>
+<ul>
+  <li>路徑從原始碼夾算（也可以寫絕對的）。eca 的寫 <code>"eca": "eca/meta.json"</code>，那份裡 <code>{"ext": ["eca-a2a"]}</code>。</li>
+  <li><b>沒寫就不帶</b>：<code>.aosm</code> 沒有 <code>"agent"</code>、指到的檔不在、裡面沒有 <code>"ext"</code>，都是一個也不帶，只有主線的功能。上面「從空資料夾做一隻」做出來的 dan 就是這樣。</li>
+  <li>沒帶的叫了回 2，印 <code>… does not carry the extension …</code>：例如 <code>aoscall $X kernel ls</code>（as-kernel）、<code>agent goal</code>、<code>agent compact</code>、<code>agent tools call</code>（tools-call）。</li>
+  <li>沒帶 as-kernel 的不是 kernel：沒有 <code>$X/kernel/</code>，它的工具拿到的 <code>AOS_KERNEL</code> 是管它的那個 kernel，它要起別的 agent 就請那個 kernel 起，起出來跟它平放。附的 <code>eca-claude</code>、<code>eca-claude-sub</code> 就是這樣；<code>alice</code>、<code>eca</code> 全列。</li>
+  <li>清單裡寫了認不得的名字：照樣起，<code>agent status</code> 多一行 <code>warning: agent extension "…" … is not known here</code>，<code>$X/log</code> 也有。meta 不是 JSON、<code>"ext"</code> 不是一串名字：當作沒帶，同樣一行警告。</li>
+  <li>什麼時候讀：第一次起來（<code>kernel exec</code>）時讀，之後跟 llm、system 一樣存在它自己那份裡，<code>kernel kill</code>／<code>start</code>、kernel 停了再起都照舊。改了清單要生效，得 <code>kernel rm --kill &lt;id&gt;</code> 再 <code>kernel exec</code> 一隻（對話不會帶過去）。</li>
+</ul>
 </div></details>
 
 <details><summary>抄一份現成的再改</summary><div class="d">
@@ -1400,8 +1415,7 @@ tool results: HELLO</pre></div>
 <tr><td class="k"><code>cd $X; aoscall</code></td><td>進 aoscall 介面，之後直接打 <code>agent say '一句話'</code>；<code>exit</code> 出來</td><td><button class="cp" type="button">複製</button></td></tr>
 <tr><td class="k"><code>aoscall $X agent status</code></td><td>idle / busy</td><td><button class="cp" type="button">複製</button></td></tr>
 <tr><td class="k"><code>aoscall $X eca peek status</code></td><td>畫面、a2a、session</td><td><button class="cp" type="button">複製</button></td></tr>
-<tr><td class="k"><code>aoscall $X kernel ls -l</code></td><td>它的下屬</td><td><button class="cp" type="button">複製</button></td></tr>
-<tr><td class="k"><code>aoscall ~/aos9/run/main kernel ls -l</code></td><td>kernel main 管的 agent</td><td><button class="cp" type="button">複製</button></td></tr>
+<tr><td class="k"><code>aoscall ~/aos9/run/main kernel ls -l</code></td><td>kernel main 管的 agent（eca-claude 與它的下屬）</td><td><button class="cp" type="button">複製</button></td></tr>
 <tr><td class="k"><code>aoscall $X log</code></td><td>最後 20 行 log</td><td><button class="cp" type="button">複製</button></td></tr>
 <tr><td class="k"><code>readlink ~/aos9/home</code></td><td>現在是哪一版</td><td><button class="cp" type="button">複製</button></td></tr>
 <tr><td class="k"><code>pgrep -af "$HOME/aos9"</code></td><td>還有什麼在跑</td><td><button class="cp" type="button">複製</button></td></tr>

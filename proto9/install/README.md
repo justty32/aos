@@ -33,13 +33,14 @@ $AOS_HOME/
 │   ├── aostool/      最小工具包的共用模組（proto9/tool/lib/aostool）
 │   └── aos9/         aos9-up、aos9-down（這夾的同名檔）
 ├── src/
-│   ├── alice/        原型的 defs/alice（範例 agent 原始碼夾；.exec、工具、hook 的連結改指到樹裡）
+│   ├── alice/        原型的 defs/alice（範例 agent 原始碼夾；.exec、工具、hook 的連結改指到樹裡；擴充全列，第 299 段）
 │   ├── eca/          原型的 defs/eca（eca 的範例：llm 是樹裡的 eca-llm claude --model haiku）
 │   ├── eca-claude/   要用的 eca（計劃 R4）：.exec、agent/llm（eca-llm claude --dangerously-skip-permissions：功能全開、什麼都不問〔第十七輪〕，模型用 Claude Code 自己的預設、
 │   │                 帳號照 env 的 CLAUDE_CONFIG_DIR）、agent/system.md（這夾的 eca-claude-system.md ＋筆記那一行）、
-│   │                 agent/tools/（連到 tool/base 七支）、agent/hooks/new_mail/notify/mail_notify、notes_path
+│   │                 agent/tools/（連到 tool/base 七支）、agent/hooks/new_mail/notify/mail_notify、notes_path；
+│   │                 .aosm 指到 agent/meta.json（ext：as-kernel 以外的五個，第 300 段：它不是 kernel）與 eca/meta.json（eca-a2a）
 │   ├── kernel/       原型的 defs/kernel（12-09 第 297 段）：.exec → 樹裡的 kernel、.aosm；`aoscall K kernel exec $AOS_HOME/src/kernel` 在 K 底下起一個 kernel（掛在上一層底下，跟著睡、跟著醒）
-│   ├── eca-claude-sub/ 同上但沒有 notes_path、system 沒有筆記那一行：eca 在自己底下派下屬時用它（doc/agent.md；洞 174）
+│   ├── eca-claude-sub/ 同上但沒有 notes_path、system 沒有筆記那一行：eca 派下屬時用它（請管它的 kernel 起，跟它平放；doc/agent.md；洞 174）
 │   └── llm/          llm kernel 的原始碼夾：.exec → llm-kernel、llm/conf.json（出廠只有示範的假模型 fake，沒有金鑰；路徑是相對的，從 conf.json 所在的夾算）
 ├── tool/demo/        原型的 tools/（echo、fail、notool、add/、sleep/）
 ├── tool/base/        最小工具包七支：now json_get json_ls index_view mail_send mail_ls mail_show（proto9/tool/base）

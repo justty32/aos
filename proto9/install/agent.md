@@ -1,4 +1,4 @@
-How an aos agent looks at itself, reads and sends mail, starts an agent under it, and finds its tools (short, for agents).
+How an aos agent looks at itself, reads and sends mail, starts another agent, and finds its tools (short, for agents).
 
 # aos for an agent
 
@@ -21,14 +21,16 @@ reading unless `keep`). New mail comes to you as a line starting with `[mail]`.
 
 ## An agent under you
 
-You are also a kernel: agents you start are yours. `src/eca-claude-sub` is the eca without your notes.
+You are no kernel (your source does not list as-kernel): ask the kernel over you (your root is `$K/kernel/procs/<id>`);
+what you start sits beside you there. `src/eca-claude-sub` is the eca without your notes.
 
-    id=$(aoscall "$AOS_AGENT_SELF" kernel exec --cwd "$PWD" "$AOS_HOME/src/eca-claude-sub" | tail -n 1)
-    sub=$AOS_AGENT_SELF/kernel/procs/$id
+    K=${AOS_AGENT_SELF%/kernel/procs/*}
+    id=$(aoscall "$K" kernel exec --cwd "$PWD" "$AOS_HOME/src/eca-claude-sub" | tail -n 1)
+    sub=$K/kernel/procs/$id
     aoscall "$sub" agent ask 'one short question'     # waits for its answer
     aoscall "$sub" agent say 'work to do; mail me (my root is ...) when done'      # does not wait
-    aoscall "$AOS_AGENT_SELF" kernel ls -l             # yours, and how they are
-    aoscall "$AOS_AGENT_SELF" kernel kill "$id"        # stop it (kept: kernel start "$id" runs it again)
+    aoscall "$K" kernel ls -l                 # all under that kernel (you too), and how they are
+    aoscall "$K" kernel kill "$id"            # stop it (kept: kernel start "$id" runs it again)
 
 Its model is Claude Code's default; to change it before giving it work:
 `aoscall "$sub" agent llm` prints its llm line; `aoscall "$sub" agent llm set <that line, with --model ...>`.

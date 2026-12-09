@@ -89,8 +89,10 @@ c "2.24 src/eca-claude-sub (hole 174): .exec runs, the same llm line, tools and 
   bash -c '[ -x "$0-sub/.exec" ] && [ "$(cat "$0-sub/agent/llm")" = "$(cat "$0/agent/llm")" ] && [ "$(ls "$0-sub/agent/tools" | wc -l)" = 7 ] && [ -e "$0-sub/agent/hooks/new_mail/notify/mail_notify" ] && [ ! -e "$0-sub/notes_path" ] && ! grep -q "^Your notes" "$0-sub/agent/system.md"' "$E"
 c "2.25 src/llm/llm/conf.json: the fake model's llm is a relative path (llm kernel 0.3.2 rule 1, hole 161) to lib/agent-1207/fake-llm" \
   python3 -c 'import json, os, sys; m = json.load(open(sys.argv[1] + "/src/llm/llm/conf.json"))["models"][0]["llm"][0]; sys.exit(0 if not m.startswith("/") and os.path.realpath(os.path.join(sys.argv[1], "src/llm/llm", m)) == sys.argv[1] + "/lib/agent-1207/fake-llm" else 1)' "$H"
-c "2.26 every src/*/.aosm says lookup shallow (round 15, aos-原話 part 255)" \
-  python3 -c 'import glob, json, os, sys; d = sorted(glob.glob(sys.argv[1] + "/src/*/")); sys.exit(0 if d and all(os.path.isfile(x + ".aosm") and json.load(open(x + ".aosm")) == {"lookup": "shallow"} for x in d) else 1)' "$H"
+c "2.26 every src/*/.aosm says lookup shallow (round 15, aos-原話 part 255; it may point at metas too, part 299)" \
+  python3 -c 'import glob, json, os, sys; d = sorted(glob.glob(sys.argv[1] + "/src/*/")); sys.exit(0 if d and all(os.path.isfile(x + ".aosm") and json.load(open(x + ".aosm")).get("lookup") == "shallow" for x in d) else 1)' "$H"
+c "2.26b the agents in src/ carry what every agent carried before, the two eca-claude ones without as-kernel (user 12-09 paragraphs 299, 300): .aosm -> agent/meta.json, eca/meta.json" \
+  python3 -c 'import json, sys; A = ["as-kernel", "goal", "compact", "tools-call", "llm-self", "aos-mcp"]; r = sys.argv[1] + "/src/"; ok = all(json.load(open(r + s + "/.aosm")).get("agent") == "agent/meta.json" and sorted(json.load(open(r + s + "/agent/meta.json"))["ext"]) == sorted(A if s in ("alice", "eca") else A[1:]) and json.load(open(r + s + "/eca/meta.json"))["ext"] == ["eca-a2a"] for s in ("alice", "eca", "eca-claude", "eca-claude-sub")); sys.exit(0 if ok and "agent" not in json.load(open(r + "kernel/.aosm")) else 1)' "$H"
 c "2.27 lib/agent-1207/ has aoscallsh.py and aoscall-shell.zsh (a bare aoscall on a terminal: a child zsh, aoscall-shell-1209); zsh -n passes where zsh is" \
   bash -c '[ -f "$0/aoscallsh.py" ] && [ -f "$0/aoscall-shell.zsh" ] && { ! command -v zsh >/dev/null || zsh -n "$0/aoscall-shell.zsh"; }' "$H/lib/agent-1207"
 for x in aos9-up aos9-down; do
@@ -234,12 +236,15 @@ aoscall "$XA" agent tools add "$W/envtool" >/dev/null 2>&1
 OUT2=$(echo '{}' | aoscall "$XA" agent tools call envtool 2>&1)
 [ $rc = 0 ] && printf '%s\n' "$OUT" | grep -q "^aos9-up: started the eca: $XA " && [ "$OUT2" = alt-kernel ] \
   && ok "6.9 \$AOS9_RUN/alt.env -> aos9-up starts kernel alt with that env and its own eca (a tool there sees AOS9_TEST_MARK)" || no "6.9 alt.env" "rc=$rc: $OUT | $OUT2"
-# a subagent under the eca; the fake model so the letter below is answered without a CLI
-OUT=$(aoscall "$X" kernel exec --cwd "$W" "$H/src/eca-claude-sub" 2>&1); rc=$?
-XS=$X/kernel/procs/$(printf '%s\n' "$OUT" | tail -1)
+# a subagent of the eca: the eca carries no as-kernel (user 12-09 paragraph 300), so it goes under the kernel over it
+# (${X%/kernel/procs/*} = kernel main, doc/agent.md); the fake model so the letter below is answered without a CLI
+OUT0=$(aoscall "$X" kernel ls 2>&1); rc0=$?
+OUT=$(aoscall "${X%/kernel/procs/*}" kernel exec --cwd "$W" "$H/src/eca-claude-sub" 2>&1); rc=$?
+XS=$R9/main/kernel/procs/$(printf '%s\n' "$OUT" | tail -1)
 waitfor '[ -S "$XS/.sock" ]' 100 || true
 aoscall "$X" agent llm set "$H/lib/agent-1207/fake-llm" >/dev/null 2>&1
-[ $rc = 0 ] && [ "$(aoscall "$XS" state 2>&1)" = running ] && ok "6.10 X kernel exec src/eca-claude-sub -> a subagent under the eca (doc/agent.md)" || no "6.10 subagent" "rc=$rc: $OUT"
+[ $rc0 = 2 ] && [ ! -e "$X/kernel" ] && ok "6.10a the eca is no kernel: X kernel ls -> 2, no X/kernel (no as-kernel in its list, paragraph 300)" || no "6.10a eca no kernel" "rc=$rc0: $OUT0"
+[ $rc = 0 ] && [ "$(aoscall "$XS" state 2>&1)" = running ] && ok "6.10 the kernel over the eca: kernel exec src/eca-claude-sub -> a subagent beside the eca (doc/agent.md)" || no "6.10 subagent" "rc=$rc: $OUT"
 SS=$(aoscall "$XS" src 2>&1)
 [ "$SS" = "$H/src/eca-claude-sub" ] && [ ! -e "$SS/notes_path" ] && ok "6.10b ... its source folder (X src) is src/eca-claude-sub, with no notes_path: it does not get the top eca's notes (hole 174)" || no "6.10b subagent's source" "$SS"
 # the cut-off: kill -9 everything of this scratch folder (like a machine turned off), then a letter while it is down
@@ -269,8 +274,8 @@ printf '%s\n' "$OUT" | grep -q "^aos9-down: closed a screen left over: $SG" && !
   && ok "6.17c ... a screen left over (no eca to close it) closed by aos9-down, said apart" || no "6.17c left-over screen" "$OUT"
 tmux kill-server 2>/dev/null     # the stand-in "user's" server, in this test's TMUX_TMPDIR
 waitfor '[ -z "$(pgrep -f -- "$W")" ]' 50 && ok "6.18 ... no process left with the scratch folder in its command line" || no "6.18 processes left" "$(pgrep -af -- "$W")"
-c "6.19 ... the registries say sleeping (the eca in main and alt, the subagent in the eca's)" \
-  bash -c 'for f in "$0/main/kernel/registry.json" "$0/alt/kernel/registry.json" "$1/kernel/registry.json"; do grep -q "\"status\": \"sleeping\"" "$f" && ! grep -q "\"status\": \"running\"" "$f" || exit 1; done' "$R9" "$X"
+c "6.19 ... the registries say sleeping (the eca and its subagent in main, the eca in alt)" \
+  bash -c 'for f in "$0/main/kernel/registry.json" "$0/alt/kernel/registry.json"; do grep -q "\"status\": \"sleeping\"" "$f" && ! grep -q "\"status\": \"running\"" "$f" || exit 1; done' "$R9" "$X"
 OUT=$(aos9-down 2>&1); rc=$?
 [ $rc = 0 ] && printf '%s\n' "$OUT" | grep -q '^aos9-down: kernel main is down already' && ok "6.20 aos9-down again -> 0, 'down already'" || no "6.20 aos9-down again" "rc=$rc: $OUT"
 OUT=$(aos9-up 2>&1); rc=$?

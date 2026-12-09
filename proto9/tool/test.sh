@@ -156,6 +156,8 @@ for a in alice bob; do
   mkdir -p "$W/defs/$a/agent/tools"
   ln -s "$PROTO/agent-src" "$W/defs/$a/.exec"
   echo "$PROTO/fake-llm --model t" > "$W/defs/$a/agent/llm"
+  # they carry tools-call (the tests below call tools from outside; user 12-09 paragraph 299: S/.aosm -> meta "ext")
+  echo '{"agent": "agent/meta.json"}' > "$W/defs/$a/.aosm"; echo '{"ext": ["tools-call"]}' > "$W/defs/$a/agent/meta.json"
 done
 for t in $TOOLS; do ln -s "$TP/base/$t" "$W/defs/alice/agent/tools/$t"; done      # alice: the tools in its source folder
 OUT=$("$C" "$K" kernel exec --cwd "$D" "$W/defs/alice" 2>&1); A=$K/kernel/procs/$(printf '%s\n' "$OUT" | tail -1)

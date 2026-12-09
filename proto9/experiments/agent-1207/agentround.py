@@ -110,7 +110,7 @@ class RoundMixin:
             if blocked is not None:
                 return self.finish(r, 1, f'llm blocked: the before_llm hook "{blocked[0]}" blocked it: {blocked[1]}', stall=True)
             with self.cv:
-                llm = list(self.llm)
+                llm = self.llm_argv()     # eca-a2a unlisted: eca-llm gets --a2a-unlisted (agentext)
             if not llm:      # agent rule 16: never called out: "exit" is null
                 self.fire('llm_failed', {'exit': None, 'reason': 'no llm set'})
                 return self.finish(r, 1, 'llm failed: no llm set', stall=True)

@@ -2,17 +2,22 @@
 import json, os
 
 import aoslib as L
+from agentext import read_ext
 from agentbase import HOOK_TIMEOUT, check_event, check_hook_event
 
 
 # ---------- the source folder (source v0.1.3) ----------
 
 def load_source(S):
-    """Defaults of a source folder S: S/agent/{llm,system,tools/,hooks/<event>/{notify,blockable}/}. Warnings go to
+    """Defaults of a source folder S: S/agent/{llm,system,tools/,hooks/<event>/{notify,blockable}/}, and the extensions
+    it carries (d['ext'], d['eca_ext']: agentext.read_ext). Warnings go to
     d['warnings'] (never stderr here): the running one shows them in its status and logs them when it starts; the links
     to nothing among them are in d['broken'] too, which agent-src prints on stderr for the one-shot S commands."""
     ad = os.path.join(S, 'agent')
     d = {'llm_line': '', 'llm': [], 'system': '', 'history': [], 'tools': {}, 'hooks': {}, 'warnings': [], 'broken': []}
+    d['ext'], w1 = read_ext(S, 'agent')       # user 12-09 paragraph 299: S/.aosm -> the meta's "ext"
+    d['eca_ext'], w2 = read_ext(S, 'eca')
+    d['warnings'] += w1 + w2
     log = d['warnings'].append       # no S/agent/cwd any more (source v0.1.5, part 126): the cwd is the proc's, not the agent's
     p, raw, _ = L.read_named(ad, 'llm')
     if p:

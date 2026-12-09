@@ -116,7 +116,7 @@ chmod +x "$W/h/pwdhook" "$W/pwdllm"
 "$C" "$PSC" agent tools add "$W/t/pwdtool" >/dev/null; "$C" "$PSC" agent hook done add "$W/h/pwdhook" >/dev/null
 "$C" "$PSC" agent llm set "$W/pwdllm" >/dev/null
 xt "14.5 ... cwd set <abs> on it -> 0" 0 '' "$C" "$PSC" cwd set "$W/wd3"
-xt "14.5 ... then its tool runs in the proc's cwd (running agent v0.1.13)" 0 "^tool results: cwd=$W/wd3 kernel=$PSC\$" "$C" "$PSC" agent ask 'use pwdtool {}'
+xt "14.5 ... then its tool runs in the proc's cwd (running agent v0.1.13); AOS_KERNEL = the kernel over it (its source lists no as-kernel, paragraph 299)" 0 "^tool results: cwd=$W/wd3 kernel=$K\$" "$C" "$PSC" agent ask 'use pwdtool {}'
 c "14.5 ... and so do its llm and hooks" waitfor '[ "$(cat "$W/pwdllm.out" 2>/dev/null)" = "$W/wd3" -a "$(cat "$W/pwdhook.out" 2>/dev/null)" = "$W/wd3" ]'
 
 # a running agent is a kernel for its subagents (agent v0.1.10); AOS_KERNEL (kernel v0.1.5); the kernel stops -> sleeping

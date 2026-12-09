@@ -2,7 +2,6 @@
 import json, os, tempfile, threading, time
 
 import aoslib as L
-import kernlib
 from agentbase import SELF_ENV, TOOL_FAILED, TOOL_TIMEOUT, log, not_absolute, reply
 from agentsrc import tool_get, tool_jsons, tool_lines
 
@@ -65,7 +64,7 @@ class ToolsMixin:
         env = dict(os.environ)
         if self.proc:
             env[SELF_ENV] = self.proc
-            env[kernlib.KERNEL_ENV] = self.proc     # our own: a tool that starts a subagent hangs it under this agent
+            env.update(self.kernel_env())     # as-kernel: ours (a subagent hangs under it); else the kernel over it
         return env
 
     def llm_env(self):
@@ -73,7 +72,7 @@ class ToolsMixin:
         AOS_KERNEL); so a say/ask/chat it sends through aoscall without --from gets --from this agent (rule 2, agent rule
         36). Only when the llm is self-executed: over .sock or .in/.out env does not cross (base call rule 7)."""
         env = dict(os.environ)
-        if self.proc:
+        if self.proc and self.has_ext('llm-self'):     # only with the extension (user 12-09 paragraph 299)
             env[SELF_ENV] = self.proc
         return env
 
@@ -184,7 +183,9 @@ class ToolsMixin:
                 tools, descs = dict(self.tools), dict(self.descs)
             out.write(tool_jsons(tools, descs, self.warn) if a.json else tool_lines(tools, descs))
             return 0
-        if sub == 'call':     # the extension tools-call
+        if sub == 'call':     # the extension tools-call (only when the source lists it, user 12-09 paragraph 299)
+            if not self.has_ext('tools-call'):
+                raise L.UsageError(self.ext_missing('tools call'))
             if len(rest) != 1:
                 raise L.UsageError('usage: agent tools call <name>   (the args JSON on stdin; none = {})')
             rc, text, raw = self.tools_call(rest[0], stdin.read().decode('utf-8', 'replace'), conn)

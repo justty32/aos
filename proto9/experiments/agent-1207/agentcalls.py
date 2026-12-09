@@ -48,7 +48,9 @@ class CallsMixin:
                     self.timer.set_cwd(c)
                 return 0
             raise L.UsageError('usage: cwd | cwd set <absolute folder>')
-        if head == 'kernel' and self.kernel is not None:     # agent v0.1.10: X kernel exec ... (three cuts, as a kernel)
+        if head == 'kernel':     # as-kernel: X kernel exec ... (three cuts); without it no kernel here (agent rule 27)
+            if self.kernel is None:
+                raise L.UsageError(self.ext_missing('kernel'))
             return self.kernel.cmd(rest, stdin, out)
         if head in ('state', 'status'):    # the proc's state (= the file PROC/state); the agent's is "agent status"
             out.write(read_file(os.path.join(self.proc, 'state')) if self.proc else 'running\n')
@@ -167,6 +169,8 @@ class CallsMixin:
             return self.h_tools(rest, stdin, out, getattr(out, 'c', None))
         if sub == 'hook':
             return self.h_hook(rest, out)
+        if sub in ('goal', 'compact') and not self.has_ext(sub):     # user 12-09 paragraph 299: not in the ext list
+            raise L.UsageError(self.ext_missing(sub))
         if sub == 'goal':
             return self.h_goal(rest, stdin, out)
         if sub == 'tokens':      # agent rule 40

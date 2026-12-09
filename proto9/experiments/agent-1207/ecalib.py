@@ -196,6 +196,9 @@ def screen_argv(cli, flags, root, sid, system):
 A2A_CLIS = ('claude',)     # eca-a2a: the CLIs with an inbox here (codex and pi: none), the implementation's to say
 
 
+UNLISTED_WHY = 'the source does not list eca-a2a (its .aosm "eca" meta, "ext")'
+
+
 def own_opts(flags, cli=None):
     """eca-llm's own flags, right after the CLI's name and before the CLI's flags (ours, round 16; round 17: on by default,
     the user's part 263): the extension eca-a2a (while the screen is open, this round's words go into the screen's CLI) is
@@ -204,10 +207,12 @@ def own_opts(flags, cli=None):
     own --settings (ours, hole 197: theirs is neither merged nor overridden). cli: the CLI's name (None: not looked at).
     -> ({'a2a': bool, 'wait': float, 'off': why it is off or ''}, the CLI's flags). A bad --a2a-wait value raises
     ValueError."""
-    opts, i, no = {'a2a': True, 'wait': A2A_WAIT, 'off': ''}, 0, False
+    opts, i, no, unlisted = {'a2a': True, 'wait': A2A_WAIT, 'off': ''}, 0, False, False
     while i < len(flags):
         f = flags[i]
-        if f in ('--a2a', '--no-a2a'):
+        if f == '--a2a-unlisted':     # put in by the agent: its source does not list eca-a2a (user 12-09 paragraph 299)
+            unlisted, i = True, i + 1
+        elif f in ('--a2a', '--no-a2a'):
             no = f == '--no-a2a'
             i += 1
         elif f == '--a2a-wait' or f.startswith('--a2a-wait='):
@@ -225,6 +230,8 @@ def own_opts(flags, cli=None):
     rest = list(flags[i:])
     if cli is not None and cli not in A2A_CLIS:
         opts['off'] = f'{cli} has no inbox'
+    elif unlisted:
+        opts['off'] = UNLISTED_WHY
     elif no:
         opts['off'] = '--no-a2a'
     elif any(f == '--settings' or f.startswith('--settings=') for f in rest):

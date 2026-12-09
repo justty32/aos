@@ -71,7 +71,7 @@ class EcaMixin:
     def eca_a2a(self):
         """eca-llm's own options ({'a2a', 'wait'}; round 16) or None."""
         with self.cv:
-            return E.a2a_of(list(self.llm))
+            return self.ext_a2a(E.a2a_of(list(self.llm)))     # eca-a2a off when the source does not list it
 
     def screen_name(self):
         return E.screen_name(self.root())     # eca-llm finds the same name from AOS_AGENT_SELF (eca 0.4.0 rule 6)

@@ -1,4 +1,4 @@
-# agent.py: the running agent of the agent-1207 prototype -- this file is the Agent class (its state, status, warnings, what it keeps across a restart), run (a running agent) and ask_once (a one-shot), the parts are mixins in agent*.py: agenttalk, agentround, agenttools, agenthook, agentusage, agentctl, agentcompact, agentgoal, agentcalls (the calls), agentmail; with agentbase (shared constants and helpers), agentsrc (a source folder) and agenttimer (the timer proc) (spec-1208: agent.md 0.2.1 -- talk, ctl, history, llm, tools, hooks, restart, cwd, parked rounds and retry, --from, being stopped, usage (tokens, the event llm), timer (rules 51-55: the timer proc is ./timerproc) and mail (rules 56-60, mail 0.2.1: agentmail.py, X/agent/mail/.exec = ./mail-exec); extensions goal, tools-call and compact; on hook.md, llm.md, proc.md, kernel.md and the base spec's call rules; it was running body v0.1.0-v0.1.13) -- one process serving PROC/.sock (all argv), PROC/agent/.sock (argv after "agent") and, as a kernel for its subagents, PROC/kernel/ (kernlib); writing PROC/state (the proc's: running|stopping), PROC/agent/status (the agent's: idle|busy|paused|stopping), its own log PROC/log ("X log" prints it) and what it keeps across a restart, PROC/agent/save.json (the timer proc keeps its list in PROC/agent/timer/list.json); exit codes go back in the reply's trailer (rule 6), 3 = taken, do not send again (ask, ctl pause -t); PROC = AOS_PROC_SELF from kernel exec; also loads an agent source folder (source v0.1.5: no cwd of its own) and runs in-process for a one-shot `S agent ask`.
+# agent.py: the running agent of the agent-1207 prototype -- this file is the Agent class (its state, status, warnings, what it keeps across a restart), run (a running agent) and ask_once (a one-shot), the parts are mixins in agent*.py: agenttalk, agentround, agenttools, agenthook, agentusage, agentctl, agentcompact, agentgoal, agentcalls (the calls), agentmail, agentext (which extensions it carries: S/.aosm -> meta "ext", user 12-09 paragraph 299); with agentbase (shared constants and helpers), agentsrc (a source folder) and agenttimer (the timer proc) (spec-1208: agent.md 0.2.1 -- talk, ctl, history, llm, tools, hooks, restart, cwd, parked rounds and retry, --from, being stopped, usage (tokens, the event llm), timer (rules 51-55: the timer proc is ./timerproc) and mail (rules 56-60, mail 0.2.1: agentmail.py, X/agent/mail/.exec = ./mail-exec); extensions goal, tools-call and compact; on hook.md, llm.md, proc.md, kernel.md and the base spec's call rules; it was running body v0.1.0-v0.1.13) -- one process serving PROC/.sock (all argv), PROC/agent/.sock (argv after "agent") and, with the extension as-kernel, PROC/kernel/ (kernlib); writing PROC/state (the proc's: running|stopping), PROC/agent/status (the agent's: idle|busy|paused|stopping), its own log PROC/log ("X log" prints it) and what it keeps across a restart, PROC/agent/save.json (the timer proc keeps its list in PROC/agent/timer/list.json); exit codes go back in the reply's trailer (rule 6), 3 = taken, do not send again (ask, ctl pause -t); PROC = AOS_PROC_SELF from kernel exec; also loads an agent source folder (source v0.1.5: no cwd of its own) and runs in-process for a one-shot `S agent ask`.
 import collections, copy, json, os, signal, sys, threading
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
@@ -6,7 +6,7 @@ import aoslib as L
 import kernlib
 import agentmail
 import agentcalls, agentcompact, agentctl, agentgoal, agenthook, agentround, agenttalk, agenttools, agentusage
-import agenteca
+import agenteca, agentext
 from agentbase import (ASK_TIMEOUT, HOOK_ENV, LOG, MAIL_EXEC, MAX_WARNINGS, PROC_ENV, SELF_ENV, TAKEN, TIMED_OUT,
                        drop_files, from_check, log, read_text, write_file)     # agent-src reads some of these off agent
 from agentsrc import hook_lines, load_source, tool_get, tool_jsons, tool_lines     # agent-src reads some of these off agent
@@ -16,14 +16,15 @@ from agenttimer import TimerLink
 
 class Agent(agenthook.HookMixin, agenttalk.TalkMixin, agentround.RoundMixin, agenttools.ToolsMixin,
             agentusage.UsageMixin, agentctl.CtlMixin, agentcompact.CompactMixin, agentgoal.GoalMixin,
-            agentcalls.CallsMixin, agentmail.MailMixin, agenteca.EcaMixin):
+            agentcalls.CallsMixin, agentmail.MailMixin, agenteca.EcaMixin, agentext.ExtMixin):
     def __init__(self, proc=None, src=''):
         # v0.1.4 gives AOS_AGENT_SELF to tools only; one inherited from whoever started us (e.g. this is a one-shot
         # `S agent ask` run inside another agent's tool) must not reach our hooks, llm or tools. One agent per process.
         # Likewise AOS_PROC_SELF (kernel v0.1.0): read once by run(); a tool or hook is also run with no argv, and one that is
         # an agent source folder must not take it for "kernel exec started me here".
         # user-advice 12-07: drop all three inherited ones (AOS_HOOK_EVENT too: a hook that runs a one-shot ask), give only ours.
-        for v in (SELF_ENV, PROC_ENV, HOOK_ENV, kernlib.KERNEL_ENV):   # AOS_KERNEL too: tools get ours, see run_tool
+        self.up_kernel = os.environ.get(kernlib.KERNEL_ENV)    # the kernel over it: its tools get it without as-kernel
+        for v in (SELF_ENV, PROC_ENV, HOOK_ENV, kernlib.KERNEL_ENV):   # AOS_KERNEL too: tools get ours, see tool_env
             os.environ.pop(v, None)
         self.proc, self.src = proc, src
         self.cv = threading.Condition(threading.RLock())
@@ -34,7 +35,8 @@ class Agent(agenthook.HookMixin, agenttalk.TalkMixin, agentround.RoundMixin, age
         self.cwd = None           # proc v0.1.2 cwd (the proc's; the agent has none of its own, v0.1.13): where its tools,
                                   # hooks and llm run (None = the caller's, a one-shot)
         self.cwd_set = None       # one given by "cwd set" (kept across a restart, so it wins then)
-        self.kernel = None        # agent v0.1.10: a running agent is a kernel for its subagents (PROC/kernel/)
+        self.kernel = None        # as-kernel: a running agent is a kernel for its subagents (PROC/kernel/), agentext
+        self.exts, self.eca_exts = [], []     # the extensions it carries (user 12-09 paragraph 299; kept: SAVED)
         self.inbox, self.answers, self.known = [], {}, set()
         self.round = None
         self.stalled = None       # v0.1.3: {"ids", "added", "reason"} of a round that stopped (llm failed / before_llm blocked)
@@ -67,7 +69,7 @@ class Agent(agenthook.HookMixin, agenttalk.TalkMixin, agentround.RoundMixin, age
         self.update_state()
 
     def apply_source(self, d):
-        self.llm, self.system = list(d['llm']), d['system']
+        self.llm, self.system, self.exts, self.eca_exts = list(d['llm']), d['system'], list(d['ext']), list(d['eca_ext'])
         self.history = copy.deepcopy(d['history'])
         self.tools = dict(d['tools'])
         self.descs = {}
@@ -76,7 +78,7 @@ class Agent(agenthook.HookMixin, agenttalk.TalkMixin, agentround.RoundMixin, age
         self.update_state()
 
     # ----- kept across a restart (kernel start / wake, agent rules 26, 34): PROC/agent/save.json -----
-    SAVED = ('n', 'llm', 'system', 'history', 'tools', 'descs', 'hooks', 'goal', 'cwd_set', 'usage', 'mail')
+    SAVED = ('n', 'llm', 'system', 'history', 'tools', 'descs', 'hooks', 'goal', 'cwd_set', 'usage', 'mail', 'exts', 'eca_exts')
 
     def group_out(self, g, where):
         """A stopped round for save.json: its history entries by their place in the history (they are the same objects)."""
@@ -191,8 +193,7 @@ class Agent(agenthook.HookMixin, agenttalk.TalkMixin, agentround.RoundMixin, age
 
 
 def place_mail_exec(proc):
-    """agent rule 57: X/agent/mail/.exec, so a letter can still be put while it is stopped or asleep (mail rule 4); put
-    on the first start and left there (a symlink to ./mail-exec)."""
+    """agent rule 57: X/agent/mail/.exec (a link to ./mail-exec), so a letter goes in while it is stopped (mail rule 4)."""
     d = os.path.join(proc, 'agent', 'mail')
     os.makedirs(d, exist_ok=True)
     e = os.path.join(d, '.exec')
@@ -231,8 +232,9 @@ def run(S, proc):
     if restored:
         a.cwd = a.cwd_set or a.cwd
         log(f'restored from {ad}/save.json ({len(a.history)} history lines)')
+    a.ext_warn_unknown()         # user 12-09 paragraph 299: a name in the ext list not known here
     a.update_state()
-    a.kernel = kernlib.Kernel(proc)
+    a.kernel_open()              # only with as-kernel (agentext)
     place_mail_exec(proc)
     a.timer = TimerLink(a)       # started after started (agent rule 53); a timer call before that waits for it
     sp, asp = os.path.join(proc, '.sock'), os.path.join(ad, '.sock')
@@ -244,12 +246,11 @@ def run(S, proc):
             a.save()
     srvs = [L.serve(sp, a.handle, 'agent'), L.serve(asp, agent_sock, 'agent')]
     a.srvs = srvs
-    a.kernel.serve()
+    a.kernel_serve()
     signal.signal(signal.SIGTERM, lambda *_: a.stop())
     signal.signal(signal.SIGINT, lambda *_: a.stop())
     log(f'up: {proc} (src {S}, cwd {a.cwd})')
-    a.kernel.log(f'up: {proc} (the kernel of agent {proc})')
-    a.kernel.wake_all()
+    a.kernel_wake()
     # agent rule 58: it can take calls; the letters the .exec put while it was stopped are taken in (numbered) now ...
     rows = a.mail_take_spool()
     # agent rule 21: started -- it can take calls now and the procs it started are awake; before it starts any work.
@@ -271,7 +272,7 @@ def run(S, proc):
     # the calls in flight end (listen: "agent stopped"; a chat sees the end of its stdin) and get their trailers out;
     # the subagents go to sleep with it (they wake when it starts again)
     L.stop_serving_all(srvs, 2)       # also takes our own .sock entries away (call rule 3)
-    a.kernel.shutdown()
+    a.kernel_down()
     a.wait_hooks(2)
     a.screen_stop_wait(5)    # eca (user 12-09 paragraph 294): its screen closes with it (started by stop())
     a.save()
@@ -282,8 +283,7 @@ def run(S, proc):
 
 def ask_once(S, text, queue=False, timeout=ASK_TIMEOUT, frm=None):
     """Source v0.1.1 `S agent ask`: start one in-process, give it the sentence, print the answer, end it.
-    -t (our own here, like the running ask): on timeout the one-shot agent is ended either way, so nothing answers later.
-    A failed or blocked llm call answers "llm failed|blocked: ..." at once (no next round can come), -k or not."""
+    -t (ours): on timeout it is ended either way; a failed or blocked llm call answers at once, -k or not."""
     a = Agent(None, S)
     a.oneshot = True
     a.apply_source(load_source(S))

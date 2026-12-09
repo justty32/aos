@@ -57,7 +57,7 @@ class CompactMixin:
                 return 0, 'nothing to compact'      # compact rule 2: no event; it goes on (rule 5)
             snap = list(h[:end])
             seg = copy.deepcopy(snap)
-            system, llm = self.system, list(self.llm)
+            system, llm = self.system, self.llm_argv()
             ev = self.compact_ev
         if not llm:
             self.fire('llm_failed', {'exit': None, 'reason': 'no llm set', 'compact': True})
