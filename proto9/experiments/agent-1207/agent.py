@@ -78,7 +78,7 @@ class Agent(agenthook.HookMixin, agenttalk.TalkMixin, agentround.RoundMixin, age
         self.update_state()
 
     # ----- kept across a restart (kernel start / wake, agent rules 26, 34): PROC/agent/save.json -----
-    SAVED = ('n', 'llm', 'system', 'history', 'tools', 'descs', 'hooks', 'goal', 'cwd_set', 'usage', 'mail', 'doms', 'exts', 'eca_exts')
+    SAVED = ('n', 'llm', 'system', 'history', 'tools', 'descs', 'hooks', 'goal', 'cwd_set', 'usage', 'mail')
 
     def group_out(self, g, where):
         """A stopped round for save.json: its history entries by their place in the history (they are the same objects)."""
@@ -232,7 +232,7 @@ def run(S, proc):
     if restored:
         a.cwd = a.cwd_set or a.cwd
         log(f'restored from {ad}/save.json ({len(a.history)} history lines)')
-    a.ext_warn_unknown()         # user 12-09 paragraph 299: a name in the ext list not known here
+    a.ext_load()                 # the ext lists: X/ext, X/agent, X/eca meta.json (agentext; 12-09 paragraphs 299, 321-323)
     a.update_state()
     a.kernel_open()              # only when X ext has kernel (agentext)
     place_mail_exec(proc)

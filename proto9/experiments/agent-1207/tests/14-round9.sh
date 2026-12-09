@@ -135,7 +135,7 @@ xt "14.6 ... through the agent: X kernel procs <id> ..." 0 '^echo: via the agent
 xt "14.7 a proc with .sock answers state itself (= the file X/state)" 0 '^running$' "$C" "$PSUB" state
 c "14.7 ... and log (= the file X/log)" eval 'x "$C" "$PSUB" log; [ "$RC" = 0 -a "$OUT" = "$(cat "$PSUB/log")" ]'
 xt "14.8 layout-check on a kernel with an agent and its subagent: ok (base spec 0.2.0 call rule 9)" 0 '^ok$' "$ME/layout-check" "$W/K3"
-c "14.8 ... (the tops: K has .sock ext/ kernel/ log state; the agent .sock state log agent/ ext/ kernel/; ext/: 12-09 paragraphs 310-314)" bash -c '[ "$(ls -A "$0" | tr "\n" " ")" = ".sock ext kernel log state " -a "$(ls -A "$1" | tr "\n" " ")" = ".sock agent ext kernel log state " ]' "$W/K3" "$P3"
+c "14.8 ... (the tops: K has .sock ext/ kernel/ log state; the agent .sock state log agent/ eca/ ext/ kernel/; ext/: 12-09 paragraphs 310-314; eca/ holds its eca ext list, X/eca/meta.json: 321-323)" bash -c '[ "$(ls -A "$0" | tr "\n" " ")" = ".sock ext kernel log state " -a "$(ls -A "$1" | tr "\n" " ")" = ".sock agent eca ext kernel log state " ]' "$W/K3" "$P3"
 kill "$K3P"; waitfor '! kill -0 $K3P 2>/dev/null' 300
 c "14.9 the kernel stops (SIGTERM): its agent and the agent's subagent end too" waitfor '[ -z "$(procof "$W/K3/kernel/procs/.*")" ]' 200
 c "14.9 ... marked sleeping (kernel v0.1.4), the subagent too (in the agent's kernel)" bash -c 'grep -q "\"status\": \"sleeping\"" "$0/kernel/registry.json" && grep -q "\"status\": \"sleeping\"" "$1/kernel/registry.json"' "$W/K3" "$P3"

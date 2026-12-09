@@ -6,7 +6,16 @@ from aosargs import err_text
 
 def unix_addr(path, op):
     """op(addr) for a unix socket path (bind or connect). An AF_UNIX path holds at most 107 bytes, and roots nest
-    (K/kernel/procs/<id>/kernel/procs/<id>/...); a longer one goes through /proc/self/fd/<the folder's fd>/<name> (Linux)."""
+    (K/kernel/procs/<id>/kernel/procs/<id>/...); a longer one goes through /proc/self/fd/<the folder's fd>/<name> (Linux).
+    A signal caught while it binds (EINTR: Python does not retry bind) tries again (a SIGTERM to an agent starting up)."""
+    while True:
+        try:
+            return addr_once(path, op)
+        except InterruptedError:
+            continue
+
+
+def addr_once(path, op):
     if len(path.encode()) < 100:
         return op(path)
     fd = os.open(os.path.dirname(path) or '.', os.O_RDONLY | os.O_DIRECTORY)

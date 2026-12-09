@@ -203,3 +203,88 @@
 
 - patch 在 `~/.aos/scratch/p9ex2/ext-levels.patch`，是套上新 HEAD 之前的那一版。套上去時 README 兩處有衝突，手動解了。之後又改了 `agent.py` 的訊號順序與使用指南，都在 `~/.aos/scratch/p9ex2/n` 裡。
 - 真的 Claude Code 沒跑，所以「開著的畫面要重開，eca-a2a 才投得進去」這點只照程式推，沒實測。
+
+## 第三筆：ext 清單存在本體自己的 meta.json（使用者第 321～323 段，擴充通用規範 0.2.0 第6條）
+
+### 結論
+
+- 清單不再放 `save.json`。每一級在跑著的本體裡一份 meta.json，一個檔三個鍵：
+  - `"ext"`：一開始有的，第一次起來時從原始碼夾那一級抄進來。
+  - `"ext-added"`：後來 `ext add` 的。
+  - `"ext-deleted"`：被移除掉的。
+- 現在帶的＝`ext`＋`ext-added`－`ext-deleted`。起來之後只看本體這份，不回寫原始碼夾。
+- 停著時手改本體那份，再起就算數（有測試，32.4）。
+- 對話歷史、goal、信箱等照舊留在 `save.json`；只搬了 `doms`、`exts`、`eca_exts` 三個鍵。
+- `X/eca ext` 照第 321 段不做。
+
+### 實際行為（白話，給規範線照寫）
+
+- 放哪（第6條「另定」，原型定）：
+  - X 這一級（kernel 這類平級領域）：`X/ext/meta.json`
+  - agent 那一級：`X/agent/meta.json`
+  - eca 那一級：`X/eca/meta.json`
+- 例：`X/agent/meta.json` ＝ `{"ext": ["compact"], "ext-added": ["goal"]}`。
+- 第一次起來（那一級還沒有檔）：
+  - 原始碼夾那一級的清單寫成 `{"ext": [...]}`。
+  - 三份每隻都寫。不是 eca 的也有 `X/eca/meta.json`，因為 llm 換成 `eca-llm` 就是 eca。
+- `add <名字>`：
+  - 名字加進 `"ext-added"`，當場寫檔。
+  - 名字原本在 `"ext-deleted"` 裡的，先從那裡拿掉；原本在 `"ext"` 裡的，就不再加進 `"ext-added"`。
+- `"ext-deleted"`：`rm` 還沒有，沒有指令寫它；只會讀、算數。
+- 舊的本體搬家：
+  - `save.json` 裡有 `doms`／`exts`／`eca_exts`、但沒有那一級 meta.json 的，起來時整串搬進 `"ext"`。舊的分不出哪些是後來 add 的，所以全放 `"ext"`。
+  - log 記一行 `moved the <級> ext list from save.json to <檔>`；`save.json` 下次寫時就沒有這三個鍵。
+  - 更舊、連這三個鍵都沒有的，照原始碼夾現在的清單，跟以前一樣。
+- meta.json 寫壞（不是 JSON、不是物件）：
+  - `agent status` 一行 warning，log 也記一行。
+  - 這次照沒有它時的清單跑（舊 `save.json` 的，否則原始碼夾的）。
+  - 不覆寫那個檔；這次 `add` 的只留在記憶裡。修好再起。
+- 認不得的名字：warning 從 `in the source's <級> ext list` 改成 `in the <級> ext list`，因為現在可能是本體那份手改的。
+- 單純的 kernel 不存檔，`K ext ls` 固定 `kernel`。
+- 一次性的 `S agent ask` 沒有本體，照舊每次讀原始碼夾。
+
+### 替使用者定的事（這一筆）
+
+1. X 這一級放 `X/ext/meta.json`，不放 `X/meta.json`。理由：基礎通用規範呼叫第9條建議頂層只放呼叫格式與 proc 的東西，而 `X/ext/` 本來就是 `X ext` 的夾。
+2. 本體不放 `.aosm`：位置固定，不用指路，也不會動到 aoscall 的找法（`.aosm` 有 `lookup`）。
+3. 三份每隻都寫，所以不是 eca 的本體頂層也多一個 `eca/` 夾。測試 14.8 跟著改：agent 的頂層從 `.sock agent ext kernel log state` 變成 `.sock agent eca ext kernel log state`。
+4. 舊 `save.json` 搬家時整串進 `"ext"`，不猜哪些是 add 的。
+5. 寫壞的 meta.json 不覆寫、只警告。
+6. 單純的 kernel 不存檔。
+7. 頂層的讀法照做：
+   - 「現在帶的」＝ext＋ext-added－ext-deleted。
+   - 手改的 `ext-deleted` 算數，但沒有指令寫它。
+   - 只搬清單，其餘留 `save.json`。
+
+### 改了哪些檔（這一筆）
+
+- 新檔：`experiments/agent-1207/tests/32-ext-meta.sh`（第 32 節，26 項）。
+- 原型：
+  - `extdom.py`：本體 meta 的讀、寫、算，`ExtList` 的 add 寫進 `ext-added`。
+  - `agentext.py`：`ext_load` 取代 `ext_warn_unknown`。
+  - `agent.py`：`SAVED` 拿掉三個鍵，起來時叫 `ext_load`。仍是 299 行。
+  - `run.sh`
+  - 測試：`tests/14-round9.sh`（14.8）、`tests/30-ext.sh`（30.7 warning 文字、30.10 註解）、`tests/31-ext-domain.sh`（31.5 標題）。
+- 文件：`README.md`、`docs/自己定的.md`（新小節「續之二」）、`install/guide/aos9-使用指南.html`（第 10 節加一點「它自己那份在哪」）。
+- 使用指南：桌面那份換新，兩份 `cmp` 相同。
+- `install/agent.md`（doc/agent.md）、`install/README.md` 沒有講清單存哪，所以沒改。
+- 每檔 ≤300 行。
+
+### 順手修的（這一筆）
+
+- `aosfind.py`（拆檔線 p9-split-1209 剛拆出來的）`unix_addr`：bind 時收到訊號（EINTR），Python 不會自己重試，所以現在會再試一次。
+  - 新 HEAD 上跑 `run.sh` 時，第 26 節碰到一次：測試對一隻剛起的 agent 送 SIGTERM，正好在它開 `X/kernel` 的 sock 時，log 留下一段 Traceback，13.3 因此 FAIL。
+  - 起因是第二筆把 SIGTERM 的處理裝到開 sock 之前；以前在那個時候收到 SIGTERM 是直接死，不留 Traceback。
+  - 修好後重跑全綠。
+
+### 測試（第三筆；從 HEAD 5dc5aab90，含拆檔，解的乾淨複本，三套分開依序跑，PATH 已拿掉真的 CLI）
+
+| 套 | 第二筆 | 這次 |
+|---|---|---|
+| `run.sh` | 1776／0 | **1802／0**：第 32 節新的 26 項 |
+| `install/test.sh` | 136／0 | **136／0** |
+| `tool/test.sh` | 113／0 | **113／0** |
+
+- 複本在 `~/.aos/scratch/p9ex3/b`。舊 HEAD 的複本 `~/.aos/scratch/p9ex3/c` 也跑過一次 run.sh，1802／0。
+- 交件時 HEAD 是 bb941b4dd；5dc5aab90 之後的提交沒有動到 `proto9/experiments`、`proto9/install`、`proto9/tool`。
+- 工作樹裡 `proto9/spec/aos-原話/第316段起.md` 有一筆不是這條線改的，沒帶進這次提交。

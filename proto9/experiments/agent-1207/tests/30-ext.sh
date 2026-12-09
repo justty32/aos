@@ -62,12 +62,12 @@ c "30.6 ... the subagent woke with it" waitfor '[ "$(ast "$SUB30")" = idle ]' 20
 # --- a name not known ---
 mk30 "$W/s30u" '{"ext": ["goal", "as-kernel", "nosuch"]}' '{"ext": ["kernel", "other"]}'; up30 "$W/s30u"
 c "30.7 agent ext [goal, as-kernel, nosuch], meta.json [kernel, other]: it starts all the same" [ "$(ast "$X30")" = idle ]
-xt "30.7 ... agent status: a warning line for nosuch" 0 '^warning: "nosuch" in the source.s agent ext list is not known here' "$C" "$X30" agent status
-c "30.7 ... as-kernel in the agent's list is not known any more (kernel is X's own now)" has 'warning: "as-kernel" in the source'"'"'s agent ext list is not known here (known: goal, compact, tools-call, llm-self, aos-mcp); left out'
-c "30.7 ... and one for other in X's own list" has 'warning: "other" in the source'"'"'s top-level ext list is not known here (known: kernel, agent, eca); left out'
+xt "30.7 ... agent status: a warning line for nosuch" 0 '^warning: "nosuch" in the agent ext list is not known here' "$C" "$X30" agent status
+c "30.7 ... as-kernel in the agent's list is not known any more (kernel is X's own now)" has 'warning: "as-kernel" in the agent ext list is not known here (known: goal, compact, tools-call, llm-self, aos-mcp); left out'
+c "30.7 ... and one for other in X's own list" has 'warning: "other" in the top-level ext list is not known here (known: kernel, agent, eca); left out'
 xt "30.7 ... kernel on: X kernel ls -> 0; goal on" 0 '' "$C" "$X30" kernel ls
 xt "30.7 ... agent goal -> 0" 0 '' "$C" "$X30" agent goal
-c "30.7 ... X/log has the warning from the start" grep -q 'agent: warning: "nosuch" in the source' "$X30/log"
+c "30.7 ... X/log has the warning from the start" grep -q 'agent: warning: "nosuch" in the agent ext list' "$X30/log"
 "$C" "$K" kernel rm --kill "$I30" > /dev/null
 
 # --- no meta; a meta that is not JSON ---
@@ -80,7 +80,7 @@ xt "30.9 a meta that is not JSON: none carried, one warning" 0 '^warning: .*/s30
 xt "30.9 ... (X kernel ls -> 2)" E2 'no kernel' "$C" "$X30" kernel ls
 "$C" "$K" kernel rm --kill "$I30" > /dev/null
 
-# --- when it is read: the first start; kept across kill / start (save.json), like llm and system ---
+# --- when it is read: the first start; kept across kill / start (its own X/agent/meta.json, section 32) ---
 mk30 "$W/s30t" '{"ext": ["goal"]}'; up30 "$W/s30t"
 xt "30.10 ext [goal]: agent goal -> 0" 0 '' "$C" "$X30" agent goal
 printf '{"ext": []}\n' > "$W/s30t/agent/meta.json"

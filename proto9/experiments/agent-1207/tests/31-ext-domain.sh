@@ -38,7 +38,7 @@ c "31.4 ... X agent ext ls: goal" [ "$OUT" = goal ]
 xt "31.5 kernel kill -> 0" 0 '' "$C" "$K" kernel kill "$I30"
 c "31.5 ... the subagent stopped with it" waitfor "[ -z \"\$(procof '$SUB31')\" ]" 200
 xt "31.5 kernel start -> 0" 0 '' "$C" "$K" kernel start "$I30"
-c "31.5 ... the subagent woke with it (as-kernel kept, save.json)" waitfor '[ "$(ast "$SUB31")" = idle ]' 200
+c "31.5 ... the subagent woke with it (kernel kept, X/ext/meta.json)" waitfor '[ "$(ast "$SUB31")" = idle ]' 200
 x "$C" "$X30" ext ls; c "31.5 ... X ext ls the same after the restart" [ "$OUT" = "agent
 kernel" ]
 xt "31.5 ... X agent ext ls the same" 0 '^goal$' "$C" "$X30" "${EA[@]}" ls
