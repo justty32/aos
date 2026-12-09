@@ -12,13 +12,13 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-09 午 16:35（公司 WSL，頂層，Fable 5.2，**aos 體系裡的 `eca-claude` session**，跑在 `~/aos9` 的 `home-20261209d`）——他第三次 compact；**兩條線在跑**（`p9-ext-switch-1209` 第三筆、`p9-fuse-tree-1209` 第三版）；**16:45～17:00 要 push**
+## 2026-12-09 午 16:35（公司 WSL，頂層，Fable 5.2，**aos 體系裡的 `eca-claude` session**，跑在 `~/aos9` 的 `home-20261209d`）——他第三次 compact；**一條線在跑**（`p9-ext-switch-1209` 第三筆；`p9-fuse-tree-1209` 第三版 16:34 已交）；**16:45～17:00 要 push**
 
 **一句話**：他 13:44 在 aos 體系裡開這個 session（「事情盡量交給agent做(大部分時候你就直接用claude task subagent)，你就負責跟我交流。普通工作交給opus，簡單工作與雜活交給sonnet。agent做事前也要讀過wf/規矩，簡單工作與雜活除外。」）。第二次 compact（15:55）之後：`src/human`、ext 領域、ext 規範、拆檔、`home-20261209g`／`h` 都交了；他新開了 FUSE 樹原型並連改幾次選項（第 316～330 段）。今天 13:40 之後的都沒 push（16:33 時領先 `origin/main` 93 筆）。
 
 **還在跑的（通知會回來；不輪詢；兩條都交代了 16:42～17:00 不 claim 不 submit）**
 - `p9-ext-switch-1209` **第三筆**（opus，agentId `a64676ef220ed28fa`）：ext 的清單不存 `save.json`，改存**本體自己的 meta.json**，一個檔三個鍵 `ext`（一開始有的，第一次起來從原始碼夾抄進來）／`ext-added`（後來 add 的）／`ext-deleted`（被移除的；`rm` 仍不做，所以只是認得、手寫會生效）；三級各一份；只搬 ext 的清單，對話、goal、信箱照舊留 `save.json`；舊本體要相容；加「停掉後手改本體 meta.json 再起要生效」的測試。它從拆檔前的 HEAD 起步，交件前要對齊新 HEAD（`32ac3485f` 之後）重跑三套。**交了之後**：①自己對「程式檔 ≤300 行」（`agent.py` 299）與三套數字 → 報他；②叫規範線（opus，agentId `af0dec2e42892cff1`，線 `p9-shell-spec-1209`）把洞 237（本體 meta.json 三級各放哪、有沒有 `.aosm`、單純 kernel 怎麼辦）照程式線做的對一遍、仍記成洞不自己裁；③**問他要不要再裝一版 `home-20261209i`**（h 不含這一筆；他只同意過 h）。
-- `p9-fuse-tree-1209` **第三版**（opus，agentId `a0fbb32c9644e7bac`；工作樹裡 `wf/ws/eca-aos/p9-fuse-tree-1209/` 有它改到一半的檔與新檔 `ctl.py`，**是它的，不要動**）：加甲＝掛著時當場換／加／拿掉頂層夾的規則（`p9ft.sh view agents=kernel`、`p9ft.sh view tmp=eca`、`p9ft.sh unview tmp`，順手加列出現有夾的打法）；加乙＝規則寫在路徑裡的夾，隨打隨有、`ls mnt/` 不列（`cd mnt/have=agent,eca/`）；合寫照他給的 `have=a;nohave=b`（**殼裡不加引號會被 `;` 切開**，已告訴他），另收一種不用引號的別名（頂層建議 `have=a,nohave=b`，**別名是頂層加的、他還沒說要不要**）。16:40 前沒全綠就 17:00 後交。交了報他新的範例指令與它替他定的事。
+- `p9-fuse-tree-1209` **第三版——16:34 已交 `e97dbe0d4`、已報他**（66 項過；新檔 `ctl.py`，控制 socket 在 `<掛載點>.ctl`；不准拿掉最後一個夾；`p9ft.sh view` 不帶參數列出現有的夾；當場改全域 have／nohave 沒做、做得到。這條線已結束，要再改用 SendMessage 續 agentId `a0fbb32c9644e7bac`）。內容：加甲＝掛著時當場換／加／拿掉頂層夾的規則（`p9ft.sh view agents=kernel`、`p9ft.sh view tmp=eca`、`p9ft.sh unview tmp`，順手加列出現有夾的打法）；加乙＝規則寫在路徑裡的夾，隨打隨有、`ls mnt/` 不列（`cd mnt/have=agent,eca/`）；合寫照他給的 `have=a;nohave=b`（**殼裡不加引號會被 `;` 切開**，已告訴他），另收一種不用引號的別名（頂層建議 `have=a,nohave=b`，**別名是頂層加的、他還沒說要不要**）。16:40 前沒全綠就 17:00 後交。交了報他新的範例指令與它替他定的事。
 
 **FUSE 樹原型現況（他說「晚一點我再去試試看」）**
 - 在 `wf/ws/eca-aos/p9-fuse-tree-1209/`（`p9ft`、`fuselow.py`、`tree.py`、`p9ft.sh`、`test.sh`、`for-dispatcher.md`）；純 Python 標準庫講 `/dev/fuse` 協定、經 `fusermount3` 掛，沒裝東西。已交：`f077531de`、`0411a443d`（第一版）、`f7b3d077b`（`--have a,b`＝同時符合才留、`--nohave q,k`＝符合任一個就排除、`--view p1,p2,p3=x`＝頂層夾清單，`=x` 是那個夾再只留符合 x 的；預設 `normals,agents=agent`；47 項過）。
