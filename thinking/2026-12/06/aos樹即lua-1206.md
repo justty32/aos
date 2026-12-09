@@ -1,6 +1,6 @@
 使用者 12-06 晚的靈感「把整棵 aos 檔案樹當成 Lua：read／write／exec＝get／set／call，介面＝Go 的 interface、強制實作時就是 class define，也能當 function define」攤開來看：哪裡對得準、哪裡對不上、推得出哪些設計依據、跟今天已定的規則有沒有出入、給他的題（線 lua-lens-1206，fable，只讀只想，沒改程式）。
 
-← [2026-12-06](README.md)｜規範：[proto9/spec/iface.md](../../../proto9/spec/iface.md)、[proto9/spec/tool.md](../../../proto9/spec/tool.md)｜今天相關的：[只留aosm-1206](只留aosm-1206.md)、[agent-tool基於介面-1206](agent-tool基於介面-1206.md)、[四合一agent-1206](四合一agent-1206.md)
+← [2026-12-06](README.md)｜規範：[proto9/spec/iface.md](../../../proto9/spec/iface.md)、[proto9/spec/tool.md](../../../proto9/archive/spec/tool.md)｜今天相關的：[只留aosm-1206](只留aosm-1206.md)、[agent-tool基於介面-1206](agent-tool基於介面-1206.md)、[四合一agent-1206](四合一agent-1206.md)
 
 # aos 樹即 Lua
 

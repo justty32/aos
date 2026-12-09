@@ -17,7 +17,7 @@
 - 他第 156 段前半：「他除了測試，還有給eca使用之外，感覺就沒啥用了。你說給人類用？人類會自己用shell下argv...」——這個指令主要給測試與 eca 用，人類會自己用 shell 下 argv。背景認知，條文不因此改。
 - 「不問，但要讓你知道的」（不等 agent 閒）main 當面講過，他沒反對，寫進第 3 條。
 
-下面「結論」「方案比較」「拍板題」是答題前的草擬，留著當過程；以「條文（已寫進 user-advice）」與 05 為準。答題前的條文擬稿（v0.1.13【擬】，含 `"via"`）已經拿掉，原文在 git 歷史 `18a604112` 這份 README。網頁：[`proto9/docs/pages/drafts-1207/tools-call.html`](../../../../proto9/docs/pages/drafts-1207/tools-call.html)（已改成定案版）。
+下面「結論」「方案比較」「拍板題」是答題前的草擬，留著當過程；以「條文（已寫進 user-advice）」與 05 為準。答題前的條文擬稿（v0.1.13【擬】，含 `"via"`）已經拿掉，原文在 git 歷史 `18a604112` 這份 README。網頁：[`proto9/docs/pages/drafts-1207/tools-call.html`](../../../../proto9/archive/docs/pages/drafts-1207/tools-call.html)（已改成定案版）。
 
 ## 條文（已寫進 user-advice）
 

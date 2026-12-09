@@ -26,7 +26,7 @@
 - 「不問，AI 取的」那一串照擬稿（「這四題都按推薦」蓋到），仍標 AI 取的。
 - 擬稿寫的時候還沒有的版本，這次都對過：started（v0.1.14）、擱著（v0.1.15）、`--from`（v0.1.16）、tools call（v0.1.17）、log 併進 proc（proc v0.1.4）、kernel kill 的 5 秒（kernel v0.1.6）。對出來的改動在 05 第五節。
 
-下面「結論」「方案比較」「拍板題」是答題前的草擬，留著當過程；以「條文（已寫進 user-advice）」與 05 為準。答題前的擬稿（timer v0.1.0【擬】＋執行中的本體 v0.1.14【擬】）已經拿掉，原文在 git 歷史 `6466bcda4` 這份 README。網頁：[`proto9/docs/pages/drafts-1207/timer.html`](../../../../proto9/docs/pages/drafts-1207/timer.html)（已改成定案版）。
+下面「結論」「方案比較」「拍板題」是答題前的草擬，留著當過程；以「條文（已寫進 user-advice）」與 05 為準。答題前的擬稿（timer v0.1.0【擬】＋執行中的本體 v0.1.14【擬】）已經拿掉，原文在 git 歷史 `6466bcda4` 這份 README。網頁：[`proto9/docs/pages/drafts-1207/timer.html`](../../../../proto9/archive/docs/pages/drafts-1207/timer.html)（已改成定案版）。
 
 ## 條文（已寫進 user-advice）
 

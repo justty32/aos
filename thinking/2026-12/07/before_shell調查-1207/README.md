@@ -12,7 +12,7 @@
 
 **這版是定案版。** 第 136～140 段改向後重擬，第 146 段答完唯一的拍板題，條文寫進 `proto9/user-advice/20261207-aos呼叫格式.md` 的**執行中的本體 v0.1.14**（跟 hook補事件那份同一版）。改了什麼看 [06-第146到147段定案](06-第146到147段定案.md)；下午那版（加 `before_shell` 事件、tooldef 加 `"shell"` 鍵、4 題拍板）留底在 [05-第136到138段改向](05-第136到138段改向.md)。01～04 是下午的調查過程，沒動。原型還沒動。
 
-網頁：[`proto9/docs/pages/drafts-1207/before_shell.html`](../../../../proto9/docs/pages/drafts-1207/before_shell.html)。
+網頁：[`proto9/docs/pages/drafts-1207/before_shell.html`](../../../../proto9/archive/docs/pages/drafts-1207/before_shell.html)。
 
 ## 使用者第 146 段已答完（12-07 晚上在家）
 

@@ -26,7 +26,7 @@
 - **meta 就在同一層時不算成員**：第 170 段「啊？那不如…」回的是「meta 放在介面夾裡會變成一格」這個麻煩；條文寫成 `.aosm` 指到的 meta 在同一層時不算成員——這是**調度者的讀法**，要當面確認。（第 177 段「都按推薦」：確認了，不算成員。）
 - `"meta"` 的寫法、路徑怎麼算、meta 是 JSON 檔、兩張名單的組合等是 AI 取的，清單在 05 第四節。
 
-下面「結論」「方案比較」「拍板題」是答題前的草擬，留著當過程；以「條文（已寫進 user-advice）」與 05 為準。答題前的擬稿（介面通用規範 v0.3【擬】、layout-check 用詞寫的 `iface/root`）已經拿掉，原文在 git 歷史 `574078848` 這份 README。網頁：[`proto9/docs/pages/drafts-1207/layout-words.html`](../../../../proto9/docs/pages/drafts-1207/layout-words.html)（已改成定案版）。
+下面「結論」「方案比較」「拍板題」是答題前的草擬，留著當過程；以「條文（已寫進 user-advice）」與 05 為準。答題前的擬稿（介面通用規範 v0.3【擬】、layout-check 用詞寫的 `iface/root`）已經拿掉，原文在 git 歷史 `574078848` 這份 README。網頁：[`proto9/docs/pages/drafts-1207/layout-words.html`](../../../../proto9/archive/docs/pages/drafts-1207/layout-words.html)（已改成定案版）。
 
 ## 條文（已寫進 user-advice）
 

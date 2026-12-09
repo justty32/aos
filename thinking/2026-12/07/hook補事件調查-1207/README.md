@@ -11,7 +11,7 @@
 
 **這版是定案版。** 第 136～139 段改向後重擬（`-r` 改成 `-b` 的 stdout），第 146、147 段答完 6 題，條文寫進 `proto9/user-advice/20261207-aos呼叫格式.md` 的**執行中的本體 v0.1.14**（版號 AI 取的；草擬佔位的 v0.1.17 不用）。改了什麼看 [06-第146到147段定案](06-第146到147段定案.md)；下午的 `-r` 擬稿留底在 [05-第136到138段改向](05-第136到138段改向.md)。01～04 是下午的調查過程，沒動。原型還沒動。
 
-網頁：[`proto9/docs/pages/drafts-1207/hook-started-rewrite.html`](../../../../proto9/docs/pages/drafts-1207/hook-started-rewrite.html)。
+網頁：[`proto9/docs/pages/drafts-1207/hook-started-rewrite.html`](../../../../proto9/archive/docs/pages/drafts-1207/hook-started-rewrite.html)。
 
 ## 使用者第 146、147 段已答完（12-07 晚上在家）
 

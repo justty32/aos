@@ -1,6 +1,6 @@
 # agent-first-1204：第一版 agent 介面，能讓你摸到三個大題的小原型
 
-**結論：照 [agent介面規劃-1204](../../../thinking/2026-12/04/agent介面規劃-1204.md) 第 4 節的「第一版對外六樣」做出來了**（入口 `.aos/.meta/call`、`say`、`ask`、`state`、`.aos/proc`、一份宣告檔），主迴圈照你 11-06 的 `func agent(llm, prompts, tools)` 一行一行對得上。三個還沒裁的大題，每題的做法都是開關，`demo-q1.sh`～`demo-q3.sh` 把兩（三）種並排跑給你看。接得上 [kernel-first-1204](../kernel-first-1204/README.md)：`K/exec alice` 出現在 `K/procs/alice`，`K/procs_ctl kill alice` 回 0 時那格已經不見。`aos-here` 依 cwd 找直接 call 起的 agent。`python3 tests/run.py` 76 項全過（約 30 秒），跑完不留行程、cgroup、暫存夾、`__pycache__`。
+**結論：照 [agent介面規劃-1204](../../../../thinking/2026-12/04/agent介面規劃-1204.md) 第 4 節的「第一版對外六樣」做出來了**（入口 `.aos/.meta/call`、`say`、`ask`、`state`、`.aos/proc`、一份宣告檔），主迴圈照你 11-06 的 `func agent(llm, prompts, tools)` 一行一行對得上。三個還沒裁的大題，每題的做法都是開關，`demo-q1.sh`～`demo-q3.sh` 把兩（三）種並排跑給你看。接得上 [kernel-first-1204](../kernel-first-1204/README.md)：`K/exec alice` 出現在 `K/procs/alice`，`K/procs_ctl kill alice` 回 0 時那格已經不見。`aos-here` 依 cwd 找直接 call 起的 agent。`python3 tests/run.py` 76 項全過（約 30 秒），跑完不留行程、cgroup、暫存夾、`__pycache__`。
 
 **開關的預設都是規劃推薦的那個（甲＝a）。這份不替你定方向**，只讓兩種做法都摸得到。模型是假的（`lib/fake_llm.py`，照腳本回、不連網）；換成真的只要把 `alice/llm` 這個連結換掉。
 
@@ -66,7 +66,7 @@ kill $K; rm -rf $T; unset AOS_AGENT_RUN                   # 9. 收：停 kernel�
 - 從連結走進來的 cwd 查得到（兩邊都比解開後的路徑）；子夾查不到上層的；cwd 跑到一半被改名，用新名字查得到（讀的是它「現在」的 cwd，沒有舊紀錄要對）。
 - 掃到 `.aos/proc` 走不進去的 `P`（被 `kill -9` 留下的）只跳過、不刪：`aos-here` 是查詢工具，而它掃的 `$XDG_RUNTIME_DIR/aos/proc` 是所有自己擺夾的 proc 共用的地方（12-04 晚改；原本會順手刪）。
 - 經 kernel 起的不在這裡找，從那個 kernel 的 `procs/` 找【擬】。
-- 選項與 12-04 下午那一版的實測在 [依cwd找-1204](../../../thinking/2026-12/04/依cwd找-1204.md)（頂端的註說明為什麼收成這樣）。
+- 選項與 12-04 下午那一版的實測在 [依cwd找-1204](../../../../thinking/2026-12/04/依cwd找-1204.md)（頂端的註說明為什麼收成這樣）。
 
 ## 三題各自怎麼試
 
@@ -118,7 +118,7 @@ agent-first-1204/
 
 ## 主迴圈怎麼對到 pseudo code
 
-`lib/agent.py` 的 `Agent.agent()`，註解標了兩種號碼：`11-06:` 引你原文那一行；`L<n>` 是 [agent介面pseudo-1204](../../../thinking/2026-12/04/agent介面pseudo-1204.md) 第 3 節那段的行號。
+`lib/agent.py` 的 `Agent.agent()`，註解標了兩種號碼：`11-06:` 引你原文那一行；`L<n>` 是 [agent介面pseudo-1204](../../../../thinking/2026-12/04/agent介面pseudo-1204.md) 第 3 節那段的行號。
 
 | 你的 11-06 | pseudo 第 3 節 | 這裡 |
 |---|---|---|

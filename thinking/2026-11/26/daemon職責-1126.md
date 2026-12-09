@@ -2,7 +2,7 @@
 
 # daemon 的職責（11-26 午後，公司）
 
-← [2026-11-26](README.md)｜前情：[daemon當容器-1125](../25/daemon當容器-1125.md)（做減法、五樣）、[aospl循址與元介面-1126](aospl循址與元介面-1126.md)、[sky-1125 小實驗](../../../proto9/experiments/sky-1125/README.md)
+← [2026-11-26](README.md)｜前情：[daemon當容器-1125](../25/daemon當容器-1125.md)（做減法、五樣）、[aospl循址與元介面-1126](aospl循址與元介面-1126.md)、[sky-1125 小實驗](../../../proto9/archive/experiments/sky-1125/README.md)
 
 使用者原話逐字在 [9p-proc-1125](../25/9p-proc-1125.md) 第 64 段起。這份只留整理後的原意、定了的、還沒定的。
 

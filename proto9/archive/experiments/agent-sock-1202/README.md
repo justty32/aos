@@ -2,7 +2,7 @@
 
 # agent-sock-1202
 
-← [proto9](../../README.md)｜為什麼做：[fsm-agent寫檔量測與常駐化-1202](../../../thinking/2026-12/02/fsm-agent寫檔量測與常駐化-1202.md)（第六輪照的是「預設存讀的地方」到最後那幾節）｜照的概念與規範：頂層 [concept](../../../spec/concept.md)、[spec](../../../spec/README.md) 第 1、2、3 條；[proto9 spec](../../spec/README.md) 第 7、8、44 條｜第三輪照的設計頁：`~/.aos/scratch/agent-sock-1202/design/agent-sock.html`
+← [proto9](../../../README.md)｜為什麼做：[fsm-agent寫檔量測與常駐化-1202](../../../../thinking/2026-12/02/fsm-agent寫檔量測與常駐化-1202.md)（第六輪照的是「預設存讀的地方」到最後那幾節）｜照的概念與規範：頂層 [concept](../../../../spec/concept.md)、[spec](../../../../spec/README.md) 第 1、2、3 條；[proto9 spec](../../../spec/README.md) 第 7、8、44 條｜第三輪照的設計頁：`~/.aos/scratch/agent-sock-1202/design/agent-sock.html`
 
 第九輪只改了這個夾。沒跑 install.py。沒碰 `~/aos-home/.stack` 的活 agent。暫存在 `~/.aos/scratch/agent-sock-1202/round9/`（修前的第八輪程式備份在 `round9/dest-before/`，探針與輸出在 `round9/probes/`）。測試、e2e、`perf.py`、`real.py`、`real2.py` 用的 `XDG_RUNTIME_DIR` 都是自己的暫存夾。
 

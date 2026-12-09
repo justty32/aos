@@ -2,7 +2,7 @@
 
 # 除了檔案還有哪些路（11-27，家機，小實驗）
 
-← [proto9](../../README.md)｜量的對象：[aos-daemon](../../cpp/aos-daemon/README.md)｜背景：[daemon職責-1126](../../../thinking/2026-11/26/daemon職責-1126.md) 第 26（`net`）、27（seccomp）、29（准開 user namespace）、38（預設 subuid，還沒做）、46（看得到什麼是路由、行程之間是牆）條｜寫法照 [sky-1125](../sky-1125/README.md)
+← [proto9](../../../README.md)｜量的對象：[aos-daemon](../../cpp/aos-daemon/README.md)｜背景：[daemon職責-1126](../../../../thinking/2026-11/26/daemon職責-1126.md) 第 26（`net`）、27（seccomp）、29（准開 user namespace）、38（預設 subuid，還沒做）、46（看得到什麼是路由、行程之間是牆）條｜寫法照 [sky-1125](../sky-1125/README.md)
 
 **為什麼量**：使用者 11-27 的說法是「daemon 擋下系統呼叫與網路，proc 只能用 Unix 路徑（aoslua）拿東西，kernel 遮得住檔案就管得住一切」——等於硬逼出一個 Plan 9 虛擬機。這要成立，前提是「除了檔案沒有別的路」。這裡把別的路一條一條試過，看現在封得多完整。**沒改 aos-daemon 的任何檔**；要改才能封的寫成建議。
 

@@ -479,7 +479,7 @@ eca-aos 答可以；卡點是整隻擠在 `agentd.py` 一個檔，多隻同時�
 
 > 你不是fable嗎？先做架構啊
 
-→ eca-aos 親手寫了 [`proto9/experiments/agent-sock-1202/架構.md`](../../../proto9/experiments/agent-sock-1202/架構.md)（整份【擬】）。重點：固定的部分放 `core/`（一個檔做一件事）、功能放 `parts/`（一樣一個檔，用 `attach(agent)` 做五種登記：指令、模型的工具、聽事件、狀態欄位、跟著存檔）；`use/` 裡的工具全是同一支 `client.py`，不懂任何指令，照 agent 回的做；請求改成 `{"op", "args", "stdin", "cwd"}`，舊寫法照收。`ctl pause`／`resume` 是 `core/` 的閘，併進拆檔那一輪。
+→ eca-aos 親手寫了 [`proto9/experiments/agent-sock-1202/架構.md`](../../../proto9/archive/experiments/agent-sock-1202/架構.md)（整份【擬】）。重點：固定的部分放 `core/`（一個檔做一件事）、功能放 `parts/`（一樣一個檔，用 `attach(agent)` 做五種登記：指令、模型的工具、聽事件、狀態欄位、跟著存檔）；`use/` 裡的工具全是同一支 `client.py`，不懂任何指令，照 agent 回的做；請求改成 `{"op", "args", "stdin", "cwd"}`，舊寫法照收。`ctl pause`／`resume` 是 `core/` 的閘，併進拆檔那一輪。
 
 > 工具這個我不懂你在說啥。
 

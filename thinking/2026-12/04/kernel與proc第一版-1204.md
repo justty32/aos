@@ -15,7 +15,7 @@
 3. **名冊只有活著的（定，第 17 段）。** 被 kill、自己結束、當掉，那一格就沒了。沒有 `forget`、沒有死掉的格、沒有 `status`、名冊不記結束碼。一格算不算數＝**`.aos/proc` 走得進去，而且不是殭屍**（定，第 21 段）。
 4. **kill 一個 kernel＝它和它底下的一整棵、連同它們直接 call 出來的，全部跟著死**（定，第 21 段）。用什麼圈住（cgroup、PID namespace…）是 kernel 實作的自由，不進介面。這條只管 K 自己 exec 起的；add 進來的 kernel 看它 add 時寫的 obey（12-05 第 61、62 段）。
 5. **結束碼只有一個去處：起它的那次 call 的回傳。** 背景起的也一樣（試過）。
-6. **`add`＝在名冊放一個連結**，指到一個已經在跑、有 `.aos/proc` 的夾。納入之後 kernel 能做的只有：列出來、用名字走到它、kill 它；kill 要它 add 時勾了 `kill`（`procs_ctl add <名> <路徑> [obey 字…]`，沒寫 obey＝同意被 kill：12-05 第 65 段改了第 17 段題 B 甲那句；條文 [spec/obey.md](../../../proto9/spec/obey.md)）。`stop`／`start` 不經 kernel，是那隻自己 `ctl` 的事，整件延後。
+6. **`add`＝在名冊放一個連結**，指到一個已經在跑、有 `.aos/proc` 的夾。納入之後 kernel 能做的只有：列出來、用名字走到它、kill 它；kill 要它 add 時勾了 `kill`（`procs_ctl add <名> <路徑> [obey 字…]`，沒寫 obey＝同意被 kill：12-05 第 65 段改了第 17 段題 B 甲那句；條文 [spec/obey.md](../../../proto9/archive/spec/obey.md)）。`stop`／`start` 不經 kernel，是那隻自己 `ctl` 的事，整件延後。
 7. **proc 介面第一版剩三樣**：`.aos/proc`（必須）、`ctl`、`state`。第 2 版加的 `status` 拿掉、`src` 延後。
 8. 跟舊裁定不合的兩處（死掉的格、被 add 的服從程度）已由第 17 段裁了（題 A 甲、題 B 甲）；11-25 的「一行一道，寫進去不等」由第 21 段取代。做完要看的行為一條一條在第 8 節。
 
@@ -47,7 +47,7 @@
 | `procs_ctl add <名> <路徑> [obey 字…]` | 把一個已經在跑、具有 aos proc 介面的東西納入管理（第 12、13 段）；後面接 obey 的字（`stop`、`kill`、`tree`、`none`、`tree=<cgroup>`），沒寫＝只有 `kill`（12-05 第 63、65、69 段） | `<路徑>/.aos/proc` 走得進一支活的、不是殭屍的行程 | 名冊上只有 K 自己起的 |
 | `/.aos/kernel/…`（放進裡面的入口） | 裡面的 proc 才 call 得到頭上的 `exec`、`procs_ctl` | — | 裡面的只能直接 call（算自己的一部分），沒辦法 add 自己（11-29 定：選配） |
 
-**`procs_ctl` 是一支用 call 的小程式**（定，第 21 段；取代 11-25 的「一行一道，寫進去不等」）：`K/procs_ctl kill <名>`、`K/procs_ctl add <名> <路徑>`，跟 `K/exec` 同一個樣子，會回結果碼。以下【擬】（照實驗 [kernel-kill-1204](../../../proto9/experiments/kernel-kill-1204/README.md) 的 `aos-kctl`）：
+**`procs_ctl` 是一支用 call 的小程式**（定，第 21 段；取代 11-25 的「一行一道，寫進去不等」）：`K/procs_ctl kill <名>`、`K/procs_ctl add <名> <路徑>`，跟 `K/exec` 同一個樣子，會回結果碼。以下【擬】（照實驗 [kernel-kill-1204](../../../proto9/archive/experiments/kernel-kill-1204/README.md) 的 `aos-kctl`）：
 - 第一版只有 `kill`、`add` 兩個字。起東西只走 `exec`，`procs_ctl` 不收 `exec`。
 - 結果碼：**0** 成了（kill 一個不在的名字也算成了）、**1** 被拒（原因印在 stderr）、**2** 那行寫錯、**125** kernel 沒在答（kernel 死了，馬上回，不會卡）。
 - 程式本身設成唯讀。照舊習慣 `echo "kill x" > K/procs_ctl` 會得到「Permission denied」，什麼都沒做（不設唯讀的話會把程式本身蓋掉，試過）。
@@ -60,7 +60,7 @@
 - **`stop`／`start`**（第 15 段，看法：「感覺也是需要那個掛著的proc具備相關介面」）：名冊既然走得到它的夾，要停就直接對 `procs/<名>/ctl` 說，kernel 不用轉手。第一版 `procs_ctl` 不收這兩個字；整件延後（第 14 段）。
 - **沒有 aos proc 介面的不能 add**（第 13 段字面）。門檻很低：替一支普通行程建一個夾、放 `.aos/proc -> /proc/<PID>`，兩行就有，誰都能替它擺。所以 `add` 只收路徑，不收單獨一個 PID。
 - 邊緣：
-  - **誰能 call `procs_ctl`，誰就能借 kernel 的權限 kill。** 同帳號下沒有差別（本來就 kill 得到）；kernel 權限較大時才有差。add 時沒寫 obey＝同意被 kill（12-05 第 65 段改了第 17 段題 B 甲那句）；add 的人也可以寫 `none`，那隻只列在名冊上、kill 它被拒（[spec/obey.md](../../../proto9/spec/obey.md)）。
+  - **誰能 call `procs_ctl`，誰就能借 kernel 的權限 kill。** 同帳號下沒有差別（本來就 kill 得到）；kernel 權限較大時才有差。add 時沒寫 obey＝同意被 kill（12-05 第 65 段改了第 17 段題 B 甲那句）；add 的人也可以寫 `none`，那隻只列在名冊上、kill 它被拒（[spec/obey.md](../../../proto9/archive/spec/obey.md)）。
   - **add 進來的不在 K 的圈裡**（不是 K 起的）【擬】：只勾 `kill` 時，kill 它只收得到 `.aos/proc` 那一支，它直接 call 出來的留下來（試過）；要連它起的一起殺，add 時勾 `tree`：它是 kernel 就先請它清名冊，不是就交出 cgroup（12-05 第 66、69 段）。反過來，**K 死的時候，被 add 進來的只消失名冊上那條連結，它自己照活**（K 自己結束時不動 add 進來的、不看 obey：定，12-05 第 69 段）——除非它本來就在某個要死的圈裡（例：它是 K 底下某隻直接 call 出來的，見第 5 節的 helper），那就跟著死（第 21 段定的）；或 K 自己是被上層 add、勾了 `tree` 的，上層 kill K 時會先請 K 把名冊上的全 kill，這時 add 進 K 的照各自寫的 obey 被 kill 或拒絕（12-05 第 66、69 段）。
   - **PID 會被重用**：K 在 add 當下拿一個 pidfd，之後 kill 與「它死了沒」都用它，不會打到別人（實作，不是介面；試過）。
   - **跨 PID namespace** 的 `.aos/proc` 在 K 眼中會指到別的行程；第一版 add 只對同一個 PID namespace 成立。
@@ -139,7 +139,7 @@ $AOS_ROOT/
 | **延後** | 停與繼續（`stop`／`start`，要那隻自己有介面）；停著的格再 call 一次就回來；`src`；兩種樹同一套佈局、整棵搬走（遠期）；殘留（root 被 `kill -9`、add 進來的留下的夾）；擋冒名；機制與環境的宣告（等 decl 新格式）；「其他東西」被 call；起的時候指定名字；只從名冊拿掉不殺 | 第 14、15、17 段 |
 | **新的** | `add`＝放連結；名冊只有活著的、以 `.aos/proc` 為準；結束碼只回給那次 call | 第 12、13、15 段推出來，第 17 段定 |
 | **12-04 午** | kill 一個 kernel 整棵跟著死；判一格加「不是殭屍」；`procs_ctl` 改成 call 的小程式 | 定，第 21 段 |
-| **12-05** | obey：add 時接在後面寫、`K/exec --obey=` 起的時候寫；kill 沒勾 `kill` 的回 1；`tree` 的殺法（條文 [spec/obey.md](../../../proto9/spec/obey.md)） | 定，12-05 第 62～69 段 |
+| **12-05** | obey：add 時接在後面寫、`K/exec --obey=` 起的時候寫；kill 沒勾 `kill` 的回 1；`tree` 的殺法（條文 [spec/obey.md](../../../proto9/archive/spec/obey.md)） | 定，12-05 第 62～69 段 |
 
 第 14 段的「停」我讀成「還活著、暫停」（Linux 的 SIGSTOP 那種）；第 2 版的 `stopped` 是「結束了」。第 3 版裡結束了就是沒了，暫停是後續，兩個不再共用一個字。
 
@@ -154,7 +154,7 @@ $AOS_ROOT/
 - add 進來的自己結束（退 5）：起它的人拿到 5；kernel 1 ms 後拿掉那格，結束碼一樣拿不到。
 - `kill -9` kernel 之後再死一隻：名冊還列著兩格，沒人清；逐格看 `.aos/proc`，活的死的判得對。
 
-之後 [kernel-kill-1204](../../../proto9/experiments/kernel-kill-1204/README.md) 試了第 21 段那三題：cgroup 與 PID namespace 圈住一整棵（不靠底下的 kernel 配合）、殭屍那段時間與判活成本、`procs_ctl` 做成 call 的小程式（結果碼、kernel 死了回 125、唯讀擋 `echo >`）。還沒試的：跨 PID namespace 的 add、PID 被重用的情形、kernel 的 `exec` 把呼叫者的 stdin／stdout 接過去。原型 [kernel-first-1204](../../../proto9/experiments/kernel-first-1204/README.md) 已照 12-04 午的改（14:2x；只用 cgroup v2 一種圈法，第 8 節十條都跑得出來，它的 README 有逐條指令）。做出來跟本檔不完全一樣的幾處（本檔沒改，等使用者）：起不來時那格會先出現幾 ms 再消失；kill 一個 kernel 時正在等它 `exec` 的呼叫者拿到 125；同帳號的 proc 自己寫上層的 `cgroup.procs` 就逃出圈；kernel 好好結束（SIGTERM）時只刪自己擺的東西、夾空了才連夾刪；圈不了的機器上 `kill` 一律回 1（連 add 進來的）。
+之後 [kernel-kill-1204](../../../proto9/archive/experiments/kernel-kill-1204/README.md) 試了第 21 段那三題：cgroup 與 PID namespace 圈住一整棵（不靠底下的 kernel 配合）、殭屍那段時間與判活成本、`procs_ctl` 做成 call 的小程式（結果碼、kernel 死了回 125、唯讀擋 `echo >`）。還沒試的：跨 PID namespace 的 add、PID 被重用的情形、kernel 的 `exec` 把呼叫者的 stdin／stdout 接過去。原型 [kernel-first-1204](../../../proto9/archive/experiments/kernel-first-1204/README.md) 已照 12-04 午的改（14:2x；只用 cgroup v2 一種圈法，第 8 節十條都跑得出來，它的 README 有逐條指令）。做出來跟本檔不完全一樣的幾處（本檔沒改，等使用者）：起不來時那格會先出現幾 ms 再消失；kill 一個 kernel 時正在等它 `exec` 的呼叫者拿到 125；同帳號的 proc 自己寫上層的 `cgroup.procs` 就逃出圈；kernel 好好結束（SIGTERM）時只刪自己擺的東西、夾空了才連夾刪；圈不了的機器上 `kill` 一律回 1（連 add 進來的）。
 
 ## 8. 相關行為（做完要看的）
 

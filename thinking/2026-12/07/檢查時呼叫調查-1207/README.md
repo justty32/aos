@@ -26,7 +26,7 @@
 - 06 第四節「出廠那支的規則內容」（`readonly` 預設放哪些、六個種類怎麼認）只當參考，不進條文。
 - 同一批寫進的還有執行中的本體 v0.1.21（agent 不做 proc 的 `ctl pause`），見 [複合領域盟約調查-1207/05](../複合領域盟約調查-1207/05-第174到175段定位.md)。
 
-答題前的原草擬（介面通用規範 v0.2 加第 6 條、I11 六份介面檔、`iface-who`）已經不走了，README 舊版原文在 git 歷史 `a4969257b`；換方向後的擬稿在 [06](06-照新方向重擬.md)。網頁：[`proto9/docs/pages/drafts-1207/check-calls.html`](../../../../proto9/docs/pages/drafts-1207/check-calls.html)（已改成定案版）。
+答題前的原草擬（介面通用規範 v0.2 加第 6 條、I11 六份介面檔、`iface-who`）已經不走了，README 舊版原文在 git 歷史 `a4969257b`；換方向後的擬稿在 [06](06-照新方向重擬.md)。網頁：[`proto9/docs/pages/drafts-1207/check-calls.html`](../../../../proto9/archive/docs/pages/drafts-1207/check-calls.html)（已改成定案版）。
 
 ## 條文（已寫進 user-advice）
 

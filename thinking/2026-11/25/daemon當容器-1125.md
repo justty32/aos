@@ -2,7 +2,7 @@
 
 # daemon 當容器、kernel 接住名字（11-25 晚，家機）
 
-← [2026-11-25](README.md)｜前情：[9p-proc-1125](9p-proc-1125.md)（第 30 段是這次的原話）、[proto9 介面草稿](../../../proto9/docs/01-aos-proc介面草稿.md)、[aos 的目標（11-24）](../24/aos的目標-1124/README.md)
+← [2026-11-25](README.md)｜前情：[9p-proc-1125](9p-proc-1125.md)（第 30 段是這次的原話）、[proto9 介面草稿](../../../proto9/archive/docs/01-aos-proc介面草稿.md)、[aos 的目標（11-24）](../24/aos的目標-1124/README.md)
 
 這份由家機 `main` 寫。方向是使用者的；下面「我的讀法」「建議」「傾向」都還沒有他的話。
 
@@ -281,7 +281,7 @@ kernel 做的全是決定：排程（誰醒、誰凍住）、額度（token、CP
 9. 加做（做得到才做）：用 subuid 讓兩隻 proc 各用一個帳號，互相讀不到對方的檔。
 10. 加做（做得到才做）：用 cgroup 凍住、解凍一隻沒提供界面的 proc，示範「粗的手段」。
 
-**結果**（11-25 23:0x 回來，十項全過；main 自己重跑一次也是 10 PASS，跑完沒留下行程、掛載、cgroup、systemd unit）。做法、量到的數字、撞到的坑都在 [sky-1125 README](../../../proto9/experiments/sky-1125/README.md)。跟前後幾輪接得上的發現：
+**結果**（11-25 23:0x 回來，十項全過；main 自己重跑一次也是 10 PASS，跑完沒留下行程、掛載、cgroup、systemd unit）。做法、量到的數字、撞到的坑都在 [sky-1125 README](../../../proto9/archive/experiments/sky-1125/README.md)。跟前後幾輪接得上的發現：
 
 - daemon 是 1 號，同 uid 的 proc 讀 `/proc/1/root` 就看到整台機器；daemon 自己設 non-dumpable，一行就擋掉。兄弟之間的那幾條（`/proc/<PID>/root`、environ、送訊號、abstract socket，第八輪量到的）每隻 proc 進一個自己的 Landlock domain 就全擋，不用 root。第九輪定了天空不是牆，所以加不加是選項。
 - 「只能往下傳自己有的」要拿真實的檔來判，不能只比路徑：起的一方放一個 symlink，就能把 daemon 帶出去（實測把整個 home 交出去過）。身分、網路、/proc、/dev 也要判。

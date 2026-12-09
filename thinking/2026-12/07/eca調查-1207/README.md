@@ -16,7 +16,7 @@
 
 全部是推薦與【擬】，沒有一條已定；規範檔、原型都沒動，沒有起任何 CLI 或模型。
 
-**12-07 晚上改過一處：因第 136～140 段，before_shell 事件不做**（要擋 shell 指令改成在 before_tool 掛 `-b` 的攔截程式；第 146、147 段後寫進執行中的本體 v0.1.14，before_tool 的 `-b` 能擋也能改參數）。所以下面原本寫「eca 發 before_shell」的地方（結論第 5 點、eca v0.1.4 擬稿第 3 條、對照表、第 6 題）都改成「CLI 的 Bash 要不要經過 before_tool 的 hook」；第 6 題照樣留給你答。網頁：[`proto9/docs/pages/drafts-1207/eca.html`](../../../../proto9/docs/pages/drafts-1207/eca.html)（桌面 `aos-規範草擬-1207/` 也有一份）。
+**12-07 晚上改過一處：因第 136～140 段，before_shell 事件不做**（要擋 shell 指令改成在 before_tool 掛 `-b` 的攔截程式；第 146、147 段後寫進執行中的本體 v0.1.14，before_tool 的 `-b` 能擋也能改參數）。所以下面原本寫「eca 發 before_shell」的地方（結論第 5 點、eca v0.1.4 擬稿第 3 條、對照表、第 6 題）都改成「CLI 的 Bash 要不要經過 before_tool 的 hook」；第 6 題照樣留給你答。網頁：[`proto9/docs/pages/drafts-1207/eca.html`](../../../../proto9/archive/docs/pages/drafts-1207/eca.html)（桌面 `aos-規範草擬-1207/` 也有一份）。
 
 ## 結論
 

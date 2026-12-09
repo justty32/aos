@@ -24,7 +24,7 @@
 - 第 159 段問的「全名 aos proc kernel 要不要寫進 kernel 規範」你沒答，kernel 規範沒動。
 - 第 160 段「--from這塊感覺可以拉抬到通用函數規範那邊...初步想法啦，先幫我記起來」：記進 user-advice「先放著的」，沒寫條文。
 
-下面「結論」「方案比較」「拍板題」是答題前的草擬，留著當過程；以「條文（已寫進 user-advice）」與 05 為準。答題前的五版擬稿（v0.1.0～v0.1.4【擬】，含額度 `budget` 與返回碼 4）已經拿掉，原文在 git 歷史 `09302c02b` 這份 README。網頁：[`proto9/docs/pages/drafts-1207/llm-kernel.html`](../../../../proto9/docs/pages/drafts-1207/llm-kernel.html)（已改成定案版）。
+下面「結論」「方案比較」「拍板題」是答題前的草擬，留著當過程；以「條文（已寫進 user-advice）」與 05 為準。答題前的五版擬稿（v0.1.0～v0.1.4【擬】，含額度 `budget` 與返回碼 4）已經拿掉，原文在 git 歷史 `09302c02b` 這份 README。網頁：[`proto9/docs/pages/drafts-1207/llm-kernel.html`](../../../../proto9/archive/docs/pages/drafts-1207/llm-kernel.html)（已改成定案版）。
 
 ## 條文（已寫進 user-advice）
 

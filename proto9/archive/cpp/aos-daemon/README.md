@@ -2,7 +2,7 @@ aos-daemon：照「daemon 只提供資訊與工具、判斷全交給 init」重�
 
 # aos-daemon（proto9，11-26）
 
-← [proto9](../../README.md)｜設計：[daemon職責-1126](../../../thinking/2026-11/26/daemon職責-1126.md)（第 1～8 條；「實作時定的」第 1～37 條；第 39～45、50 條＝疊 daemon 等新版 Linux、舊版照跑講明風險、不用 bwrap、`beneath`／`real`、init 重起前清舊 cgroup、外面那一層改 slave、收掉 `daemon_access: ptrace`、審查小事；第 38、47 條還在跟使用者談；第 48 條（`events`）11-29 照推薦做了【擬】；第 46 條（看得到什麼是路由、行程之間是牆）是立場，其中「每隻自己一個 PID namespace」先不做；第 49 條（FUSE kernel）是待辦；見下面「還沒做的」）、[daemon當容器-1125](../../../thinking/2026-11/25/daemon當容器-1125.md)（五樣）｜前身：[sky-1125 小實驗](../../experiments/sky-1125/README.md)（Python 玩具，這裡照它的做法改寫成 C++）｜用的庫：[aos-procfs](../aos-procfs/README.md)
+← [proto9](../../../README.md)｜設計：[daemon職責-1126](../../../../thinking/2026-11/26/daemon職責-1126.md)（第 1～8 條；「實作時定的」第 1～37 條；第 39～45、50 條＝疊 daemon 等新版 Linux、舊版照跑講明風險、不用 bwrap、`beneath`／`real`、init 重起前清舊 cgroup、外面那一層改 slave、收掉 `daemon_access: ptrace`、審查小事；第 38、47 條還在跟使用者談；第 48 條（`events`）11-29 照推薦做了【擬】；第 46 條（看得到什麼是路由、行程之間是牆）是立場，其中「每隻自己一個 PID namespace」先不做；第 49 條（FUSE kernel）是待辦；見下面「還沒做的」）、[daemon當容器-1125](../../../../thinking/2026-11/25/daemon當容器-1125.md)（五樣）｜前身：[sky-1125 小實驗](../../experiments/sky-1125/README.md)（Python 玩具，這裡照它的做法改寫成 C++）｜用的庫：[aos-procfs](../aos-procfs/README.md)
 
 舊的 proto9 aos-daemon（照舊前提做的：判卡住、自動重起、register）11-26 使用者說收掉，最後一版在 commit `068bfb2fb`；這支原本叫 aos-daemon2，收掉舊的後改名。
 
@@ -679,7 +679,7 @@ Landlock 的 domain 管兩種檔案系統的權限：建 block 裝置（本來�
 ### init
 
 - daemon 掛好目錄、印出 export 那行後第一件事起它（daemon 設定檔沒有 `init` 就不起，見上面「沒有 init」）。預設它是唯一不進 Landlock 的 proc（設定寫 `locks.landlock: true` 就進，見下面）。
-- **怎麼碰 daemon 的目錄**（使用者 11-26 定，[daemon職責-1126](../../../thinking/2026-11/26/daemon職責-1126.md)「實作時定的」第 2 條；只剩一種做法）：目錄在自己天空裡的 **`daemon_path`**（預設 `/aos`），有 cgroup 時 cgroup 夾在 **`dirname(daemon_path)/cgroup`**（預設 `/cgroup`）；**一個 cap 都沒有**（bounding set 也清空），跟其他 proc 一樣；`AOS_ROOT` 是 `daemon_path`。
+- **怎麼碰 daemon 的目錄**（使用者 11-26 定，[daemon職責-1126](../../../../thinking/2026-11/26/daemon職責-1126.md)「實作時定的」第 2 條；只剩一種做法）：目錄在自己天空裡的 **`daemon_path`**（預設 `/aos`），有 cgroup 時 cgroup 夾在 **`dirname(daemon_path)/cgroup`**（預設 `/cgroup`）；**一個 cap 都沒有**（bounding set 也清空），跟其他 proc 一樣；`AOS_ROOT` 是 `daemon_path`。
 - **`daemon_access: ptrace` 收掉了**（使用者 11-26 定，daemon職責第 45 條；審查「值得想」第 9 條）：以前另有一種「留 CAP_SYS_PTRACE、走 `/proc/1/cwd`」的做法（第 2 條的「保留 A」），代價是 init 能 ptrace daemon；掛進天空的做法已經完全取代它，留著只多一條要測、要守的路。現在設定寫 `"ptrace"` daemon 起不來（退出碼 2，見「設定檔」）；程式裡留 CAP_SYS_PTRACE 的那段、`locks` 的那兩行、`status` 的 `ptrace /proc/1/cwd`、測試都拿掉了。
 - **怎麼掛進去**：daemon 的目錄是小世界裡的一個 FUSE 掛載，只在 daemon 的 mount namespace 裡。起 init 的子行程 fork 出來時還在小世界，**先 `open_tree(OPEN_TREE_CLONE)` 把小世界的 `/aos`（與 `/cgroup`）複製成還沒掛上的掛載**，再進原本那一層拿天空的來源；組天空時（根改唯讀之前）用 `mount_setattr`（nosuid、nodev、可寫）＋`move_mount` 掛到天空的 `daemon_path`、`dirname(daemon_path)/cgroup`。還沒掛上的掛載可以掛進別的 mount namespace（天空的 bind 本來就這樣做），所以不用任何新權限。FUSE 只放跟 daemon 同 uid 的行程進來、`ctl` 是 0200，init 用天空裡的 0 號就讀寫得到，跟 caps 無關。實測（`access` 組）：caps 全 0、讀得到 `/aos/status`、寫 `/aos/ctl` 的 `start` 等到 `alive` 才回、失敗是 `EIO`、原因在 `/aos/status`、`kill`／`forget` 後 `/aos/procs/<名>` 走不到；讀 `/proc/1/cwd` 是 `EACCES`。
 - **`daemon_path`**（使用者 11-26 定）：目錄放哪由 init 的設定定，cgroup 夾一定放在它旁邊的 `cgroup`（`daemon_path` `/run/aos` → cgroup 夾在 `/run/cgroup`）。**為什麼 cgroup 夾跟著放旁邊**：`procs/<名>/cgroup` 是相對連結 `../../../cgroup/p-…`。小世界裡 `/aos` 旁邊是 `/cgroup`，init 的天空擺成一樣（目錄旁邊就是 `cgroup`），連結在兩邊都通（外面走 `/proc/<PID>/cwd` 時解在 daemon 的根裡，照舊通；`dpath` 組驗了 `/run/aos/procs/w/cgroup/pids.max` 讀得到）。所以 init 的天空設定不能自己用這兩個地方與底下：daemon 起不來（退出碼 2，說明原因）；`ctl` 的 `mount`／`umount` 也不准動這兩個地方（照設定的位置算，`daemon_path` 不是 `/aos` 時 `/aos` 就是一般的地方）。天空設定在這兩個地方的**上面**放東西可以（例 `{"type": "tmpfs", "dst": "/run"}` 再 `daemon_path` `/run/aos`）；放的是唯讀的 bind（例 `daemon_path` `/usr/aos` 而 `/usr` 是唯讀 bind）就建不了掛載點，init 起不來，照「起不來也算死一次」走重起規則。
@@ -796,7 +796,7 @@ Landlock 的 domain 管兩種檔案系統的權限：建 block 裝置（本來�
 
 ### `.aos` 與 `.aosm`（12-06 起不擺介面宣告【擬】）
 
-daemon 的目錄與每隻 `procs/<名>/` 是 aos-procfs 的唯讀節點（夾 0555、檔 0444，寫、建、刪都 `EACCES`），`.aos` 照 proto9 spec 第 1 條保留給 aos（11-27 從舊寫法 `__meta` 改名，[pi沙箱-1127](../../../thinking/2026-11/27/pi沙箱-1127.md)「定了的」第 3 條）：
+daemon 的目錄與每隻 `procs/<名>/` 是 aos-procfs 的唯讀節點（夾 0555、檔 0444，寫、建、刪都 `EACCES`），`.aos` 照 proto9 spec 第 1 條保留給 aos（11-27 從舊寫法 `__meta` 改名，[pi沙箱-1127](../../../../thinking/2026-11/27/pi沙箱-1127.md)「定了的」第 3 條）：
 
 | 路徑（以 daemon 的目錄起算） | 內容 |
 |---|---|
@@ -806,15 +806,15 @@ daemon 的目錄與每隻 `procs/<名>/` 是 aos-procfs 的唯讀節點（夾 05
 | `procs/<名>/.aos/kernel/`、`procs/<名>/.aos/kernel/exec` | 在這隻的包裡起 CMD 的入口 |
 | `procs/<名>/.aosm` | `{"description": "…"}`：這隻 proc 的夾的說明（`PROC_DESCRIPTION`） |
 
-- **12-06 拿掉的**：`.aos/decl/`（`aos/ctl/file/{path,busy,error}`、`aos/procctl/commands`、`aos/jsonpath`、`aos/description`、每隻的 `aos/proc`）與舊名 `.aos/interfaces`（指到 `decl` 的 symlink）、`.aos/exec`（入口的另一個節點）。依據：「`.aos/decl/<介面名>` 擺著就算有這個介面」那套 12-06 從 proto9 規範拿掉了，「有沒有某個介面」改成拿介面去量（[spec/README.md](../../spec/README.md)「一、`.aos`」開頭；使用者 12-04「先前那種.aos/decl/xxx在，那代表他宣稱自己有xxx介面這套，應該就丟棄了」）；舊名本來就寫明「只留這一版」，使用者 12-06「舊痕跡可以清」。以前的形狀與理由看 git 歷史（拿掉以前最後一版在 commit `736d7ced3`）。
-- **【擬】說明放 `.aosm` 的 `description`**：使用者 12-06 定 `.aosm` 是一夾一份講自己的 JSON、「介紹」的鍵叫 `description`（[spec/iface.md](../../spec/iface.md) §4.6），這裡就把原本 `aos/description` 的說明搬過去。以前分檔宣告的 `ctl` 寫法（一次寫一行、`EBUSY`＝別人那一道還在做、過一下再寫，原因在 `status` 的 `aos_ctl_error`）與收哪些指令，改寫進 daemon 目錄那份說明的最後一句。`.aosm` 只是說明，`iface-check` 只解析、列出，不改變判斷。
+- **12-06 拿掉的**：`.aos/decl/`（`aos/ctl/file/{path,busy,error}`、`aos/procctl/commands`、`aos/jsonpath`、`aos/description`、每隻的 `aos/proc`）與舊名 `.aos/interfaces`（指到 `decl` 的 symlink）、`.aos/exec`（入口的另一個節點）。依據：「`.aos/decl/<介面名>` 擺著就算有這個介面」那套 12-06 從 proto9 規範拿掉了，「有沒有某個介面」改成拿介面去量（[spec/README.md](../../../spec/README.md)「一、`.aos`」開頭；使用者 12-04「先前那種.aos/decl/xxx在，那代表他宣稱自己有xxx介面這套，應該就丟棄了」）；舊名本來就寫明「只留這一版」，使用者 12-06「舊痕跡可以清」。以前的形狀與理由看 git 歷史（拿掉以前最後一版在 commit `736d7ced3`）。
+- **【擬】說明放 `.aosm` 的 `description`**：使用者 12-06 定 `.aosm` 是一夾一份講自己的 JSON、「介紹」的鍵叫 `description`（[spec/iface.md](../../../spec/iface.md) §4.6），這裡就把原本 `aos/description` 的說明搬過去。以前分檔宣告的 `ctl` 寫法（一次寫一行、`EBUSY`＝別人那一道還在做、過一下再寫，原因在 `status` 的 `aos_ctl_error`）與收哪些指令，改寫進 daemon 目錄那份說明的最後一句。`.aosm` 只是說明，`iface-check` 只解析、列出，不改變判斷。
 - **【擬】入口照佈局認位置**：見下面「入口」的「它怎麼找到 `ctl`」。
 - init 從自己天空的 `daemon_path` 讀得到 `/aos/.aosm`、`/aos/procs/<名>/.aosm`，寫不了（`EACCES`）；`/aos/.aos/decl` 是 `ENOENT`。說明列的每個指令寫進 `ctl` 都不是 `CommandUnknown`，沒列的字是（`iface` 組驗了）。
 - 入口寫死的 `CTL_PATH`、`CTL_BUSY`、`CTL_ERROR_FILE`、`CTL_ERROR_KEY`（`entry.c` 四個 `#define`，12-01 審查 L6）跟 daemon 目錄那份說明逐一對：`entry` 組讀 `entry.c` 的這四個，說明裡要有 `ctl takes one line per write`、`EBUSY`、`the aos_ctl_error line of status`，編好的入口裡也要有 `\naos_ctl_error: ` 那串。
 
 ### 入口：`.aos/kernel/exec` 與 `procs/<名>/.aos/kernel/exec`（完全體規劃 T3【擬】(使用者 11-30「都先按推薦」「做」；可以單獨撤)；改了、有測試、審過三輪（三輪都沒有高風險；第一輪一個中風險修了；低風險改了、未再審））
 
-背景：[完全體規劃-1130](../../../thinking/2026-11/30/完全體規劃-1130.md) 第四節說 kernel 是一個有入口 `K/.aos/kernel/exec` 的目錄，`aos-run CMD --kernel K` 就是跑那個入口，起東西的標準起點是入口，`ctl` 變成 daemon 自己藏在入口後面的做法。daemon 的目錄是 aos-procfs 的唯讀節點，以前放不進入口（[kernel-exec-1129](../../experiments/kernel-exec-1129/README.md) 的 1a），實驗只好在 daemon 旁邊另放一個夾。現在 daemon 自己擺。這一節的選擇都是【擬】(使用者 11-30「都先按推薦」「做」；可以單獨撤)。
+背景：[完全體規劃-1130](../../../../thinking/2026-11/30/完全體規劃-1130.md) 第四節說 kernel 是一個有入口 `K/.aos/kernel/exec` 的目錄，`aos-run CMD --kernel K` 就是跑那個入口，起東西的標準起點是入口，`ctl` 變成 daemon 自己藏在入口後面的做法。daemon 的目錄是 aos-procfs 的唯讀節點，以前放不進入口（[kernel-exec-1129](../../experiments/kernel-exec-1129/README.md) 的 1a），實驗只好在 daemon 旁邊另放一個夾。現在 daemon 自己擺。這一節的選擇都是【擬】(使用者 11-30「都先按推薦」「做」；可以單獨撤)。
 
 **用法**（外面與 init 一樣，init 把 `$AOS_ROOT` 換成它的 `/aos`）：
 
@@ -997,9 +997,9 @@ aos-run CMD --kernel $AOS_ROOT/procs/<名>
 
 ### 在另一隻的包裡起（`start -in`，使用者 11-29 第 5 題甲）
 
-> **第三次審查（11-29，fable 只讀 `b99e666f4`）：沒有高風險。** `start -in` 與 `net {proc}` 沒有中、高風險；剩下的 `ctl mount`／`umount` M1～M3（今天以前就有的程式）已在 `d236481f1` 修掉並審過，見「`ctl mount`／`umount` 只進 daemon 開的那份」；當時列的是：M1（中，uid 0 的 proc 可以趁 `ctl mount` 暫時拿掉根的唯讀時一直開著寫入，讓根恢復唯讀失敗、從此可寫，`spawn.cpp:1364` 沒檢查回傳）、M2（中，`ctl umount` 的路徑中段會跟著 proc 放的 symlink，卸到別的掛載）、M3（低～中，`ctl mount` 建掛載點時用 daemon 的權限跟著 proc 的 symlink 建空夾／空檔）、L1～L3（低）。都要管理者下 `ctl mount`／`umount` 才會觸發。**M1～M3 修了、等審查**（見「`ctl mount`／`umount` 只進 daemon 開的那份」開頭那段）。細節：[thinking pack實驗-1129 第 14.3 節](../../../thinking/2026-11/29/pack實驗-1129.md#143-第三次審查fable只讀-b99e666f4沒有高風險)。下面是第二次審查那一輪改了哪些（N1～N5，已過第三次審查）。
+> **第三次審查（11-29，fable 只讀 `b99e666f4`）：沒有高風險。** `start -in` 與 `net {proc}` 沒有中、高風險；剩下的 `ctl mount`／`umount` M1～M3（今天以前就有的程式）已在 `d236481f1` 修掉並審過，見「`ctl mount`／`umount` 只進 daemon 開的那份」；當時列的是：M1（中，uid 0 的 proc 可以趁 `ctl mount` 暫時拿掉根的唯讀時一直開著寫入，讓根恢復唯讀失敗、從此可寫，`spawn.cpp:1364` 沒檢查回傳）、M2（中，`ctl umount` 的路徑中段會跟著 proc 放的 symlink，卸到別的掛載）、M3（低～中，`ctl mount` 建掛載點時用 daemon 的權限跟著 proc 的 symlink 建空夾／空檔）、L1～L3（低）。都要管理者下 `ctl mount`／`umount` 才會觸發。**M1～M3 修了、等審查**（見「`ctl mount`／`umount` 只進 daemon 開的那份」開頭那段）。細節：[thinking pack實驗-1129 第 14.3 節](../../../../thinking/2026-11/29/pack實驗-1129.md#143-第三次審查fable只讀-b99e666f4沒有高風險)。下面是第二次審查那一輪改了哪些（N1～N5，已過第三次審查）。
 
-> 第二次審查（11-29，審 2b1631ab6）找到 N1（高）、N2（中）、N3～N4（低）、N5（小事），下面是這一輪改了哪些；改完的程式過了第三次審查。細節：[thinking pack實驗-1129 第 14.2 節](../../../thinking/2026-11/29/pack實驗-1129.md#142-第二次審查fable只讀-2b1631ab6一個新的高風險)。
+> 第二次審查（11-29，審 2b1631ab6）找到 N1（高）、N2（中）、N3～N4（低）、N5（小事），下面是這一輪改了哪些；改完的程式過了第三次審查。細節：[thinking pack實驗-1129 第 14.2 節](../../../../thinking/2026-11/29/pack實驗-1129.md#142-第二次審查fable只讀-2b1631ab6一個新的高風險)。
 >
 > 第二次審查的 N1～N5 這一輪做了什麼（`inpacksec` 組新加 13 條、`livens` 1 條；先寫測試、對改之前的程式跑）：
 > - **N1（高）PARENT 開自己的 user namespace 再 `chroot`，daemon 照 `/proc/<PID>/root` 把那裡當它的根**：a299b44a5（審查 F2 的修補）已經擋掉前提——PARENT 的主行程不在 daemon 的 user namespace 就不起，而 `chroot` 一定要先開自己的 user namespace。新測試（uid 1 的 PARENT `unshare(CLONE_NEWUSER)` 後 `chroot` 到自己可寫、底下有遮罩、天空裡有 `/proc` 的 bind；另一隻只開 user namespace）在 a299b44a5 上就是兩隻都 `EIO StartFailed … user namespace that is not the daemon's`、不留結果、bind 裡沒多東西；在 2b1631ab6 上只開 user namespace 那隻照起。這一輪再照審查建議加四道：(1) 不用 `/proc/<PID>/root`，`setns` 進 PARENT 的 mount namespace 後的 `/` 就是根；(2) mount namespace 的身分（起 PARENT 時量的）在起 child 的子行程裡、做任何事之前先對；(3) 根要是 daemon 給 PARENT 組的那塊：tmpfs、唯讀、掛載 id 跟 PARENT 起動時量的一樣、mountinfo 裡在 `/`，不然 `StartFailed the root of PARENT's ns is not the read-only tmpfs the daemon made for it`；(4) 根上的每個掛載改成 `openat2(RESOLVE_IN_ROOT | RESOLVE_NO_SYMLINKS | RESOLVE_NO_MAGICLINKS)` 開、確認開到的就是 mountinfo 那一筆（或疊在它上面同一位置的），再從 fd `open_tree`；(5) 抄 PARENT 根那塊 tmpfs 最多 4096 個條目，超過就不起（`StartFailed copy the parent's root: it holds more than 4096 entries …`）。(1)、(3)、(4) 在前提被擋住時碰不到，所以沒有能從外面觸發的測試，只驗了正常的 `start -in` 都過這幾道。
@@ -1008,7 +1008,7 @@ aos-run CMD --kernel $AOS_ROOT/procs/<名>
 > - **N4（低）child 的掛載點跟著 symlink 走、用 daemon 的權限建**：`start -in` 時建 child 的掛載點一段 symlink 都不准經過（`StartFailed mount point … (a symlink is on the way; give the real path)`）；要建夾、空檔或 child 設定裡的 symlink 時，在從 PARENT 拿來的掛載上用 PARENT 的 uid 建（PARENT 自己建不了的就 `Permission denied`），只有在 daemon 這次新開的（child 的根、tmpfs、`proc`、`dev`、蓋在 PARENT tmpfs 上的那塊）才用 daemon 的權限。測試：PARENT 在可寫的 `/work` 放 `dl -> sub`、child 掛在 `/work/dl/x`，改之前起得來、外面的 `proj/sub/x` 被建出來；uid 1 的 PARENT、child 掛在 uid 1 寫不了的夾裡，改之前 daemon 替它建了（child 的 symlink 條目放在那裡也一樣）。
 > - **N5（小事）**：`setfsgid` 也確認換到了（以前只查 `setfsuid`）；child 進的 PARENT 的 network namespace 要是 PARENT 起動時量的那份（不一樣就 `StartFailed … not the one it started with`；前提同樣被 a299b44a5 擋住，沒有測試）。
 
-> **第一次審查（11-29，審 7557211f2）的 6 條**（`inpacksec` 組 18 條，改之前 10 條失敗；這段說的是第一次的）：以前 child 的天空是照 PARENT 的設定與掛載表的**路徑字串**重放，PARENT 能靠子掛載、可寫處的 symlink、改資料夾名字、掛載的先後、外面後來掛的，讓 child 拿到 PARENT 自己沒有的（例：PARENT 唯讀的 `.git` 在 child 裡可寫、PARENT 用 tmpfs 遮住的東西 child 看得到）。現在改成**進 PARENT 的 mount namespace、照它「現在真的」那棵掛載樹複製**，所以遮罩、唯讀的子掛載都在它們真的在的地方。審查的 8 條：1～5 修了；6（stdout／stderr 寫到 PARENT 外面、加 PARENT 沒有的 `proc`／`dev`）修了；7、8 是限制，寫在下面。細節：[thinking pack實驗-1129 第 14 節](../../../thinking/2026-11/29/pack實驗-1129.md#14-第-1-題甲start--in做完與審查結果)。
+> **第一次審查（11-29，審 7557211f2）的 6 條**（`inpacksec` 組 18 條，改之前 10 條失敗；這段說的是第一次的）：以前 child 的天空是照 PARENT 的設定與掛載表的**路徑字串**重放，PARENT 能靠子掛載、可寫處的 symlink、改資料夾名字、掛載的先後、外面後來掛的，讓 child 拿到 PARENT 自己沒有的（例：PARENT 唯讀的 `.git` 在 child 裡可寫、PARENT 用 tmpfs 遮住的東西 child 看得到）。現在改成**進 PARENT 的 mount namespace、照它「現在真的」那棵掛載樹複製**，所以遮罩、唯讀的子掛載都在它們真的在的地方。審查的 8 條：1～5 修了；6（stdout／stderr 寫到 PARENT 外面、加 PARENT 沒有的 `proc`／`dev`）修了；7、8 是限制，寫在下面。細節：[thinking pack實驗-1129 第 14 節](../../../../thinking/2026-11/29/pack實驗-1129.md#14-第-1-題甲start--in做完與審查結果)。
 
 `start -in PARENT CONFIG_PATH`：在跑著的 PARENT 的「包」裡起一隻（下面叫 child）。使用者 11-29 經 main「先照推薦」定的：殺 PARENT 連包裡一起殺、PARENT 死了包裡的跟著走、child 設定裡的路徑是 PARENT 天空裡的路徑、uid 要跟 PARENT 一樣（或 PARENT 是 uid 0）、先只給 init 與外面叫（普通 proc 本來就沒有 `ctl`，不用另外擋）。`inpack` 組驗了下面每一條。
 
@@ -1223,7 +1223,7 @@ aos-run CMD --kernel $AOS_ROOT/procs/<名>
 - `--cgroup auto` 重跑自己時只把 daemon 設定檔與 `--init` 的路徑換成絕對路徑，其他參數照原樣。
 - proc 的 stdout／stderr 沒設就是 `/dev/null`（**使用者 11-26 定**；含 init；daemon 自己的 stdout 只印 export 那行（印完 daemon 與起動那一層都把 fd 1 換成 `/dev/null`，11-30【擬】，見上面「印完 export 那行就放開 stdout」）、stderr 只有 daemon 自己的訊息）；stdin 是 `/dev/null`；每隻 `setsid`。
 - `AOS_ROOT` 只給 init（`daemon_path` 或 `/proc/1/cwd`）；其他 proc 不給（讀不到 daemon 的目錄），設定裡寫了也拿掉。`AOS_NAME` 每隻都給。**（使用者 11-26 定：照這樣）**
-- 名字的意思是「根 kernel 的資料夾」（從自己站的地方看過去：init 是 `daemon_path`，外面是 `/proc/<PID>/cwd`）。11-26～11-30 這個變數叫 `AOS_DAEMON`（11-26 從 `AOS_ROOT` 改過去，見 [daemon職責-1126](../../../thinking/2026-11/26/daemon職責-1126.md) 第 8 條）；11-30 改回 `AOS_ROOT`【擬】（使用者 11-30「都先按推薦」，[完全體規劃-1130](../../../thinking/2026-11/30/完全體規劃-1130.md) 題 4），daemon 印的 export 那行也跟著改成 `export AOS_ROOT=…`。舊名 `AOS_DAEMON` 現在沒有特殊意思【擬】：設定的 `env` 寫了就當一般環境變數照傳（init 與其他 proc 都照拿到，daemon 不拿掉它）。proto8 的 `AOS_DAEMON` 是 proto8 自己的，跟這裡無關。
+- 名字的意思是「根 kernel 的資料夾」（從自己站的地方看過去：init 是 `daemon_path`，外面是 `/proc/<PID>/cwd`）。11-26～11-30 這個變數叫 `AOS_DAEMON`（11-26 從 `AOS_ROOT` 改過去，見 [daemon職責-1126](../../../../thinking/2026-11/26/daemon職責-1126.md) 第 8 條）；11-30 改回 `AOS_ROOT`【擬】（使用者 11-30「都先按推薦」，[完全體規劃-1130](../../../../thinking/2026-11/30/完全體規劃-1130.md) 題 4），daemon 印的 export 那行也跟著改成 `export AOS_ROOT=…`。舊名 `AOS_DAEMON` 現在沒有特殊意思【擬】：設定的 `env` 寫了就當一般環境變數照傳（init 與其他 proc 都照拿到，daemon 不拿掉它）。proto8 的 `AOS_DAEMON` 是 proto8 自己的，跟這裡無關。
 - `forget` 時那隻的 cgroup 夾裡還有它留下的行程就拒；`forget -k` 先清（**使用者 11-26 定**）。
 - Landlock 的規則只管「建 block 裝置」一種，用意只在進一個自己的 domain；沒有 Landlock 的核心上 init 以外的 proc 一律起不來。
 - subuid 最多用 65535 個（uid 0～65535）。

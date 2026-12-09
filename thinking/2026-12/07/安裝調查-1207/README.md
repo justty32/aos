@@ -9,7 +9,7 @@
 - 第 113 段：「甲」（bin／lib／src／tool／iface／doc，執行中的不放 `$AOS_HOME`，例如 `~/.aos/`）→ UA「aos安裝佈局（$AOS_HOME）v0.1.0」
 - 第 124 段：「…但剩下的都得做。」（安裝在剩下的清單裡）；第 129 段：「剩下的就一次全派出去吧」
 
-全部是推薦與【擬】，沒有一條已定；規範檔、原型都沒動，這台機器上沒裝任何東西（`~/.local`、`~/.aos` 都沒碰；只在暫存夾手鋪一棵試過）。網頁：[`proto9/docs/pages/drafts-1207/install.html`](../../../../proto9/docs/pages/drafts-1207/install.html)。
+全部是推薦與【擬】，沒有一條已定；規範檔、原型都沒動，這台機器上沒裝任何東西（`~/.local`、`~/.aos` 都沒碰；只在暫存夾手鋪一棵試過）。網頁：[`proto9/docs/pages/drafts-1207/install.html`](../../../../proto9/archive/docs/pages/drafts-1207/install.html)。
 
 ## 結論
 

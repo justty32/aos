@@ -17,7 +17,7 @@ main 問「現在進條文（縮成介面檢查程式的第三種規則）、先
 
 （以下是答題前的草擬，留著當想法。）
 
-全部是推薦與【擬】，沒有一條已定；規範檔、程式、原型都沒動。網頁：[`proto9/docs/pages/drafts-1207/auto-checker.html`](../../../../proto9/docs/pages/drafts-1207/auto-checker.html)。
+全部是推薦與【擬】，沒有一條已定；規範檔、程式、原型都沒動。網頁：[`proto9/docs/pages/drafts-1207/auto-checker.html`](../../../../proto9/archive/docs/pages/drafts-1207/auto-checker.html)。
 
 ## 結論
 

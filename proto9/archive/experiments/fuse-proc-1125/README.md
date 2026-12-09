@@ -2,7 +2,7 @@
 
 # FUSE 版玩具 aos proc 小實驗（11-25，spike，不是正式實作）
 
-需求來源：[9p-proc-1125](../../../thinking/2026-11/25/9p-proc-1125.md)。檔案：
+需求來源：[9p-proc-1125](../../../../thinking/2026-11/25/9p-proc-1125.md)。檔案：
 
 | 檔 | 是什麼 |
 |---|---|
@@ -241,7 +241,7 @@ name: q8                                                           ← 讀得到
 
 再對照：從 bwrap 裡 `ls /proc/<外面的普通 zsh PID>/cwd/` 也是 Permission denied。所以**擋住的是 `/proc/<PID>/cwd` 這條路，不是 FUSE**。這台 `/usr/bin/bwrap` 不是 setuid，一定開新的 user namespace（裡面 `CapEff` 全 0、`NoNewPrivs 1`）；原因推測是 `/proc/<PID>/cwd` 的 ptrace 讀權限檢查跨不過 user namespace（沒深查）。FUSE 這邊：uid 對應回同一個 1000 時沒有 allow_other 也放行（上面直接路徑讀得到）。
 
-別的 Linux 帳號：**沒測**（不能 sudo、沒有第二個帳號）。照文件（`man mount.fuse3` 的 allow_other 一節）：沒有 `allow_other` 時只有掛的那個人能進，**連 root 都不行**；這台 `/etc/fuse.conf` 沒開 `user_allow_other`，所以一般使用者也不能加 `allow_other`。另外 `/proc/<PID>/cwd` 本身就要過 ptrace 檢查，別的帳號本來就走不進（[9p-proc-1125](../../../thinking/2026-11/25/9p-proc-1125.md) 已記）。
+別的 Linux 帳號：**沒測**（不能 sudo、沒有第二個帳號）。照文件（`man mount.fuse3` 的 allow_other 一節）：沒有 `allow_other` 時只有掛的那個人能進，**連 root 都不行**；這台 `/etc/fuse.conf` 沒開 `user_allow_other`，所以一般使用者也不能加 `allow_other`。另外 `/proc/<PID>/cwd` 本身就要過 ptrace 檢查，別的帳號本來就走不進（[9p-proc-1125](../../../../thinking/2026-11/25/9p-proc-1125.md) 已記）。
 
 ### 問題 9：行數與改寫成 C++
 

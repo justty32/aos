@@ -2,11 +2,11 @@
 
 # mini-sandbox（11-27，家機 Manjaro 6.18）
 
-← [proto9](../README.md)｜**效能成本：[PERF.md](PERF.md)**（每種 kernel 每層多少、攤平前後、靜態 vs FUSE、pi-sandbox 那條路；重跑用 [`perf/bench.py`](perf/README.md)，使用者 11-27 晚「有幫我記錄效能成本嗎」）｜使用者定的：[pi沙箱-1127](../../thinking/2026-11/27/pi沙箱-1127.md) 定了的第 10 條｜依據（不進 git，家機）：`~/.aos/scratch/proto9-smallproto-1127/net-report.md`（最小底層與網路模組調查）、`uid-report.md`（切 uid 調查）、給使用者看的 `report.html`｜旁邊那一版：[pi-sandbox](../pi-sandbox/README.md)（從零組天空、seccomp、`/llm`，跟這版並存、不被取代）
+← [proto9](../../README.md)｜**效能成本：[PERF.md](PERF.md)**（每種 kernel 每層多少、攤平前後、靜態 vs FUSE、pi-sandbox 那條路；重跑用 [`perf/bench.py`](perf/README.md)，使用者 11-27 晚「有幫我記錄效能成本嗎」）｜使用者定的：[pi沙箱-1127](../../../thinking/2026-11/27/pi沙箱-1127.md) 定了的第 10 條｜依據（不進 git，家機）：`~/.aos/scratch/proto9-smallproto-1127/net-report.md`（最小底層與網路模組調查）、`uid-report.md`（切 uid 調查）、給使用者看的 `report.html`｜旁邊那一版：[pi-sandbox](../pi-sandbox/README.md)（從零組天空、seccomp、`/llm`，跟這版並存、不被取代）
 
-> **12-02：跟上 proto9 spec 12-01 的改名。** 宣告夾 `.aos/interfaces` 改叫 `.aos/decl`（使用者 12-01 定，當時寫在 [spec](../spec/README.md) 第一節）。這個夾的程式、測試與資料夾直接換成新名、不留舊名（只有 aos-daemon 那一版新舊都認）；這份 README 裡 12-01 以前的紀錄也一律改寫成新名（講的是同一個東西）。
+> **12-02：跟上 proto9 spec 12-01 的改名。** 宣告夾 `.aos/interfaces` 改叫 `.aos/decl`（使用者 12-01 定，當時寫在 [spec](../../spec/README.md) 第一節）。這個夾的程式、測試與資料夾直接換成新名、不留舊名（只有 aos-daemon 那一版新舊都認）；這份 README 裡 12-01 以前的紀錄也一律改寫成新名（講的是同一個東西）。
 >
-> **12-06：** 「`.aos/decl/<介面名>` 擺著就算有這個介面」那套已從 proto9 規範拿掉（現行出處：[spec](../spec/README.md)「一、`.aos`」開頭；「有沒有某個介面」改成拿介面去量，見 [iface.md](../spec/iface.md)），aos-daemon 的 `.aos/decl/` 與舊名 `.aos/interfaces`、`.aos/exec` 也拿掉了（說明改放 `.aosm`）。這個夾的llm kernel、網路 kernel 照舊擺 `.aos/decl/aos/llm/`、`.aos/decl/aos/net/`（`relay` 從 `llm/` 找 socket），還沒跟上：要換成什麼還沒定，等使用者裁。
+> **12-06：** 「`.aos/decl/<介面名>` 擺著就算有這個介面」那套已從 proto9 規範拿掉（現行出處：[spec](../../spec/README.md)「一、`.aos`」開頭；「有沒有某個介面」改成拿介面去量，見 [iface.md](../../spec/iface.md)），aos-daemon 的 `.aos/decl/` 與舊名 `.aos/interfaces`、`.aos/exec` 也拿掉了（說明改放 `.aosm`）。這個夾的llm kernel、網路 kernel 照舊擺 `.aos/decl/aos/llm/`、`.aos/decl/aos/net/`（`relay` 從 `llm/` 找 socket），還沒跟上：要換成什麼還沒定，等使用者裁。
 
 我自己定的標【擬】。
 
@@ -963,7 +963,7 @@ pi 繞不過它，靠這幾件（都有驗收項）：
 
 ## 第二段問的六題（使用者 11-27 晚都選推薦，做法見「第三段：六題怎麼做」）
 
-原話：「都先按照推薦，我還在外面爽玩」（經 main 轉述，記在 [pi沙箱-1127](../../thinking/2026-11/27/pi沙箱-1127.md) 定了的第 10 條最後一點）。下面是當時的題目，原樣留著；選的是標「推薦」的那個。順序誰在外層已確認（前面＝外層），不再問。
+原話：「都先按照推薦，我還在外面爽玩」（經 main 轉述，記在 [pi沙箱-1127](../../../thinking/2026-11/27/pi沙箱-1127.md) 定了的第 10 條最後一點）。下面是當時的題目，原樣留著；選的是標「推薦」的那個。順序誰在外層已確認（前面＝外層），不再問。
 
 1. **kernel 的名字去哪裡找**
    - 甲（推薦）：`$AOS_HOME/kernels/<名字>.json`（跟 `knowledge/`、`templates/` 同一層），另外可用環境變數加別的夾、或直接寫路徑。pi 在裡面會怎樣：都一樣，差在你去哪裡改設定。
@@ -1086,7 +1086,7 @@ pi 繞不過它，靠這幾件（都有驗收項）：
 | `fake_brain.py` | 第三段：劇本腦（從 pi-sandbox 原樣抄） |
 | `relay.js` | 第三段：llm kernel 放進宣告夾的小轉接（從 pi-sandbox 抄，預設讀 `$AOS_ENV`、收絕對路徑）；第五段：沒設 `AOS_ENV` 讀 `/` |
 | `llm_test.py` | 第三段：llm 嵌套驗收（pi `--fake` 有／沒網路、429、繞不過、llm 在網路 kernel 裡、llm 疊 llm、自動遮蔽、`--model` 時真模型一次、跑前跑後比對）；第四段加寫錯疊法被拒、`state` 累計 |
-| [`proto8/kernels/`](../../proto8/kernels/README.md) | 第三段：照名字找的 kernel 設定（`aos/base-low.json` 等；第二段在這個夾的 `kernels/`，搬過去了） |
+| [`proto8/kernels/`](../../../proto8/kernels/README.md) | 第三段：照名字找的 kernel 設定（`aos/base-low.json` 等；第二段在這個夾的 `kernels/`，搬過去了） |
 | `bundle_test.py` | 第五段：一包 kernel（展開順序、巢狀、循環與太深報錯、混著寫、同名衝突、展開後的自動遮蔽與 `KernelOrderBad`）、每一格的 `name`／`layer`／`from` 對得上 `.aos/kernels`、唯讀鎖（pi 那層與再開一層都拆不掉、經 D-Bus 從外面寫得到）、狀態檔頭兩行與照常更新、跑前跑後比對 |
 | `stack_test.py` | 第二段：層疊實測（不同 kernel 疊、同一種疊兩層、沙箱裡開沙箱、pi `--fake`、跑前跑後比對）；第三段改逗號、加自動遮蔽兩項；第六段：uid 寫在中間改成要起得來、寫鬆的警告改看一行摘要 |
 | `chain.py` | 第六段：名字變成真正跑的那一串（從 `mini.py` 搬出來的找名字、展開一包，加 `merge`、`use`／`replace`／`without`、去重、uid 排最裡、兩個 llm 沒串起來就拒絕、`KernelOrderBad`、自動遮蔽、攤平計畫、算 user namespace 層數） |

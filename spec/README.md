@@ -48,4 +48,4 @@
 
 > 來源：eca-aos 12-02 的推薦，使用者回「都按照推薦就好。」；「不該自己造出來」是做 agent-sock-1202 時碰到的，使用者回「可以都先用推薦」。
 
-第 2、3 條由來：[三種用法與看用之分-1202](../thinking/2026-12/02/三種用法與看用之分-1202.md)。現在照這兩條做的程式：proto9 的 [agent-sock-1202](../proto9/experiments/agent-sock-1202/README.md)（工具只能執行、`sock` 與具名管道只能寫）。
+第 2、3 條由來：[三種用法與看用之分-1202](../thinking/2026-12/02/三種用法與看用之分-1202.md)。現在照這兩條做的程式：proto9 的 [agent-sock-1202](../proto9/archive/experiments/agent-sock-1202/README.md)（工具只能執行、`sock` 與具名管道只能寫）。

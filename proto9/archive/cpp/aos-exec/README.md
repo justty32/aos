@@ -2,7 +2,7 @@ aos-exec（proto9）：從 proto8 的 aos-exec 抄進來、拿掉 `AOS_STACK` �
 
 # aos-exec（proto9，11-25）
 
-← [proto9](../../README.md)｜前身：[proto8 aos-exec](../../../proto8/cpp/aos-exec/README.md)（規則全文在它的 `docs/01..05`）
+← [proto9](../../../README.md)｜前身：[proto8 aos-exec](../../../../proto8/cpp/aos-exec/README.md)（規則全文在它的 `docs/01..05`）
 
 ## 它是什麼、跟 proto8 那支差在哪
 
@@ -46,7 +46,7 @@ argv 陣列的 `argv[0]` 帶 `/` 又 exec 不了時，會在前面插 `aos-exec`
 
 ## 入口照給的路徑開（11-30）
 
-【擬】使用者 11-30「都先按推薦」（[完全體規劃-1130](../../../thinking/2026-11/30/完全體規劃-1130.md) 的題 3 甲：aos-exec 照給的路徑開、不解開）。起因是 [kernel-exec-1129](../../experiments/kernel-exec-1129/README.md) 的 3a、3c：經 `/proc/<PID>/cwd/…` 叫入口時，以前的 `realpath` 解出來是那隻 proc 自己 mount namespace 裡的路徑，呼叫者這邊沒有就 `Internal cannot cd into : …`，剛好有同一條路徑就跑了呼叫者這邊的另一個檔。
+【擬】使用者 11-30「都先按推薦」（[完全體規劃-1130](../../../../thinking/2026-11/30/完全體規劃-1130.md) 的題 3 甲：aos-exec 照給的路徑開、不解開）。起因是 [kernel-exec-1129](../../experiments/kernel-exec-1129/README.md) 的 3a、3c：經 `/proc/<PID>/cwd/…` 叫入口時，以前的 `realpath` 解出來是那隻 proc 自己 mount namespace 裡的路徑，呼叫者這邊沒有就 `Internal cannot cd into : …`，剛好有同一條路徑就跑了呼叫者這邊的另一個檔。
 
 **規則**：XXX、資料夾裡挑到的入口、字串轉向的目標、`$ref` 的檔，一律照給的路徑開、cd、exec，不解開捷徑。相對的從目前目錄算（字串轉向從寫著它的那個檔所在的資料夾算，跟以前一樣）。印出來的路徑（`AOS_CF`、`AOS_CD`、錯誤訊息）整理字面時只拿掉 `.` 與重複的 `/`，`x/..` 只在 `x` 是真的、進得去的資料夾（`lstat` 看不是捷徑、有 x 權限）時才消掉，`x` 是捷徑（含 `/proc/<PID>/cwd`）、不在或進不去就留著 `..`（`src/util/files.cpp` 的 `shown_walk`）。找檔不照這個字串走，見下面〈審過一輪之後〉。
 

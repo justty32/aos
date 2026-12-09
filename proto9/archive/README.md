@@ -42,3 +42,4 @@ proto9 的封存區：不照現行規範的舊實驗、舊實作與舊規範，�
 | `proto9/experiments/try-1205/` | 2026-12-09 | 12-05 給使用者親手玩的 root kernel→llm kernel→fsm agent 一套 |
 | `proto9/py/` 的舊部分（`agent`、`agent-client`、`alice/`、`aos-call`、`aos-kclient`、`aos-kernel`、`aos_kernel_lib.py`、`fake-llm`、`tool-call`、`tool-ls`、`tests/`） | 2026-12-09 | 12-05～12-07 的舊 kernel、agent 與全部測試，已被 `experiments/agent-1207/` 取代；6 支檢查器還有安裝程式在用，留在 `proto9/py/`（第 279 段第 1 題甲）。`archive/py/README.md` 是當時 `proto9/py/README.md` 的原文 |
 | `proto9/spec/concept.md`、`tool.md`、`obey.md` | 2026-12-09 | 12-01～12-06 的舊規範：proto9 概念 8 條、舊 tool 介面、舊 kernel 的 obey；現行規範在 `proto9/spec/aos/`（第 279 段第 2 題甲；`iface.md` 跟檢查器留在原地） |
+| `proto9/spec/README.md` 的舊內容 | 2026-12-09 | 12-01～12-06 的舊規範入口（含舊的第 1～43 條），原文放成 `archive/spec/README.md`；原位置換成短入口 |

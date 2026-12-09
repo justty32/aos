@@ -2,7 +2,7 @@ proto9 fsm agent 的重新規劃（fable，線 fsm-plan-1205）：一支約 170 
 
 # fsm agent 規劃（12-05 傍晚，家機）
 
-← 原話：[介面表示規範-1205](介面表示規範-1205.md) 第 70、71 段｜第一版試玩組：[try-1205](../../../proto9/experiments/try-1205/README.md)｜介面模組：[iface-modules-1205](../../../proto9/experiments/iface-modules-1205/README.md)
+← 原話：[介面表示規範-1205](介面表示規範-1205.md) 第 70、71 段｜第一版試玩組：[try-1205](../../../proto9/archive/experiments/try-1205/README.md)｜介面模組：[iface-modules-1205](../../../proto9/archive/experiments/iface-modules-1205/README.md)
 
 我自己推的標【擬】。丟棄式原型在家機 `~/.aos/scratch/fsm-plan-1205/proto/`（不在 repo），下面的數字都是它用假模型實跑量的。
 
@@ -76,7 +76,7 @@ proto9 fsm agent 的重新規劃（fable，線 fsm-plan-1205）：一支約 170 
 | 外接的格 | 原始碼夾裡一個能 call 的東西 | 沒有模組管它（見下） | `aos-call <表裡的 exec>` | 表裡寫的路徑 |
 | 對話 | 跑起來那格的 `say`、`ask`（工具）、`prompts`（工具） | agent-demo；`.aos/.meta/call` 連到 `ask`＝call 活著的夾就是問它 | 現成的 `py/agent-client` 原樣，走 `P/.agent.sock` | 那格的路徑 |
 | 被 kernel 起 | `K/exec 原始碼夾` → `aos-call` → `.aos/.meta/call` | kernel-release、agent-src-demo | kernel 叫它，它不用做事 | — |
-| 被 kill、obey | kernel 記憶裡的開關，殺整個 cgroup（手上的格、工具、llm 一起收） | [obey 條文](../../../proto9/spec/obey.md) | **agent 這邊 0 行**；SIGTERM 退 143 | — |
+| 被 kill、obey | kernel 記憶裡的開關，殺整個 cgroup（手上的格、工具、llm 一起收） | [obey 條文](../../../proto9/archive/spec/obey.md) | **agent 這邊 0 行**；SIGTERM 退 143 | — |
 | `ctl` | 工具，一個字 | proc-release（不認得的字退非 0） | `agent-client`；認 `stop`、`state` | 那格的路徑 |
 | `state` | 給人看的檔 | proc-release＋DLC proc-state（`aos_name`、`aos_pid`） | 起來時寫一次 | 那格的路徑 |
 | 宣告 | `.aos/decl`，一個 JSON 物件 | agent-release＋DLC agent-decl | 連到原始碼夾那份 | — |

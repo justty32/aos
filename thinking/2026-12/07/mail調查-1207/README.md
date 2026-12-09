@@ -16,7 +16,7 @@
 - 第 124 段：「…但剩下的都得做。」
 - 第 125 段（專區擬稿）：「使用者專區那個我覺得好，就是把人類當llm，這樣之後有需要，可以無縫銜接讓AI做使用者這套。」
 
-全部是推薦與【擬】，沒有一條已定；規範檔、原型都沒動。網頁：[`proto9/docs/pages/drafts-1207/mail.html`](../../../../proto9/docs/pages/drafts-1207/mail.html)（桌面 `aos-規範草擬-1207/` 也有一份）。
+全部是推薦與【擬】，沒有一條已定；規範檔、原型都沒動。網頁：[`proto9/docs/pages/drafts-1207/mail.html`](../../../../proto9/archive/docs/pages/drafts-1207/mail.html)（桌面 `aos-規範草擬-1207/` 也有一份）。
 
 ## 結論
 

@@ -1,6 +1,6 @@
 使用者 12-06 親手寫的 aos kernel 規範 v0.1.0～0.1.2 與 aos proc 規範 v0.1.0：「要不要把一堆 .in/.out/.sock 合成一個 ctl」怎麼選、規範裡的洞與修法、怎麼寫成 aos 介面、quad-1206 要改哪些（線 kernel-spec-fable-1206，fable，只讀只想，沒改程式）。
 
-← [2026-12-06](README.md)｜現行規格：[proto9/spec/README.md](../../../proto9/spec/README.md)（第 12～18 條）、[iface.md](../../../proto9/spec/iface.md)（規則 3 在 §4.3）、[tool.md](../../../proto9/spec/tool.md)｜實驗：[quad-1206](../../../proto9/experiments/quad-1206/README.md)｜同日：[argon](aos樹即lua-argon-1206.md)、[neon](aos樹即lua-neon-1206.md)
+← [2026-12-06](README.md)｜現行規格：[proto9/spec/README.md](../../../proto9/spec/README.md)（第 12～18 條）、[iface.md](../../../proto9/spec/iface.md)（規則 3 在 §4.3）、[tool.md](../../../proto9/archive/spec/tool.md)｜實驗：[quad-1206](../../../proto9/archive/experiments/quad-1206/README.md)｜同日：[argon](aos樹即lua-argon-1206.md)、[neon](aos樹即lua-neon-1206.md)
 
 # kernel／proc 規範草稿：socket 要不要合、洞在哪、怎麼寫成介面
 
@@ -175,7 +175,7 @@
 - `kill` 回 0 是「送出去了」還是「已經不在了」？現在的實作是等那格不見才回 0，而且**殺一個不存在的 id 也回 0**（當成早就做完）。建議照現在的寫進規範。
 - `ctl stop` 回 0 是「收到了」還是「已經停了」？現在是等到真的結束才回。但 agent 可能正在等模型回話，等好幾分鐘；走 `.out` 的話一秒內給不出「已經停了」。建議：0＝收到了；停了沒，看 `state` 或那格還在不在。
 - kernel「對底下的 proc 具有砍掉的能力」是必須。現在的 aos-kernel 在沒有可寫的 cgroup v2 時，會拒絕殺自己起的（回 1）。照新規範這算不合，要退回去殺行程本身。
-- 砍的時候連它起的東西一起砍嗎（它自己也是 kernel 的情形）？現在由 obey 決定（[obey.md](../../../proto9/spec/obey.md)）。新規範沒提 obey，建議寫一句「砍的範圍由 kernel 決定」或引用 obey。
+- 砍的時候連它起的東西一起砍嗎（它自己也是 kernel 的情形）？現在由 obey 決定（[obey.md](../../../proto9/archive/spec/obey.md)）。新規範沒提 obey，建議寫一句「砍的範圍由 kernel 決定」或引用 obey。
 
 ### 2.8 add／rm
 
@@ -264,7 +264,7 @@ iface/
 
 ### 3.4 動作旁邊放 `NAME.json`【擬】
 
-- `kernel/exec`、`kernel/kill`、`kernel/ls` 每支旁邊放一份 [tool.md](../../../proto9/spec/tool.md) 的 `NAME.json`，`kernel/` 整格就同時合 `tools` 介面，agent 可以直接把它掛成工具。quad 的 `spawn`／`ps`／`kill` 現在是另外包的一層，到時候可以變薄。
+- `kernel/exec`、`kernel/kill`、`kernel/ls` 每支旁邊放一份 [tool.md](../../../proto9/archive/spec/tool.md) 的 `NAME.json`，`kernel/` 整格就同時合 `tools` 介面，agent 可以直接把它掛成工具。quad 的 `spawn`／`ps`／`kill` 現在是另外包的一層，到時候可以變薄。
 - 卡點：tool 的參數是一個 JSON 物件，規範的參數是普通的字。兩種都收，或包裝留著，之後再說。這也是甲、丙比乙好的一個理由（乙沒有一支一支的東西可以放說明）。
 
 ---

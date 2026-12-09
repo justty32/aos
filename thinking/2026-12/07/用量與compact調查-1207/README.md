@@ -28,7 +28,7 @@
 - agent 自己的事件（before_llm、llm、llm_failed）在寫摘要那次帶 `"compact": true`，是 AI 取的（第 7 題只說送給 llm 的不帶）。
 - 擬稿的 `-n`、`compact auto`／`compact check`、`compacted/` 備份夾、事件裡的 `"n"`、`"file"`、`"auto"` 跟著答案拿掉。
 
-答題前的擬稿、方案比較與拍板題在 git 歷史 `0b5ceacd9` 這份 README 與 [05](05-對過今晚的決定.md)（對過今晚決定的版本）。網頁：[`proto9/docs/pages/drafts-1207/usage-compact.html`](../../../../proto9/docs/pages/drafts-1207/usage-compact.html)（還是答題前的版本，還沒改）。
+答題前的擬稿、方案比較與拍板題在 git 歷史 `0b5ceacd9` 這份 README 與 [05](05-對過今晚的決定.md)（對過今晚決定的版本）。網頁：[`proto9/docs/pages/drafts-1207/usage-compact.html`](../../../../proto9/archive/docs/pages/drafts-1207/usage-compact.html)（還是答題前的版本，還沒改）。
 
 ## 條文（已寫進 user-advice）
 

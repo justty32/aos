@@ -2,7 +2,7 @@
 
 # kernels
 
-← [proto8](../README.md)｜用它的程式：[proto9/mini-sandbox](../../proto9/mini-sandbox/README.md)（說明、驗收都在那邊）
+← [proto8](../README.md)｜用它的程式：[proto9/mini-sandbox](../../proto9/archive/mini-sandbox/README.md)（說明、驗收都在那邊）
 
 - **怎麼找**：`mini.py` 先找 `$MINI_KERNELS_PATH`（冒號分隔的夾，可不設），再找 `$AOS_HOME/kernels/`；第一個找到的算。兩個都沒設就報錯、什麼都不跑。
 - **一份長這樣**：`{"description": "一行英文", "program": "cg_kernel.py", "config": {…}}`。`program` 只寫檔名＝mini 自己的程式（跟 `mini.py` 同一夾）；寫了 `/` 才當路徑（`$變數`、`~` 會展開，相對路徑從這份 json 的夾算）【擬】。`config` 各 kernel 自己的欄位，見 mini-sandbox 的 README。

@@ -18,7 +18,7 @@
 
 （以下是答題前的草擬，留著當想法。）
 
-全部是推薦與【擬】，沒有一條已定；規範檔、原型都沒動。網頁：[`proto9/docs/pages/drafts-1207/compound-pact.html`](../../../../proto9/docs/pages/drafts-1207/compound-pact.html)。
+全部是推薦與【擬】，沒有一條已定；規範檔、原型都沒動。網頁：[`proto9/docs/pages/drafts-1207/compound-pact.html`](../../../../proto9/archive/docs/pages/drafts-1207/compound-pact.html)。
 
 ## 結論
 

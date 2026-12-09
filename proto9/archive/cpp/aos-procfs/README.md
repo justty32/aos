@@ -2,7 +2,7 @@ aos-procfs：讓一支行程用 FUSE（不靠 libfuse，自己照 `linux/fuse.h`
 
 # aos-procfs（proto9 第一塊正式程式，11-25）
 
-← [proto9](../../README.md)｜介面：[01-aos-proc介面草稿](../../docs/01-aos-proc介面草稿.md)｜前身：[Python 玩具 fuse-proc-1125](../../experiments/fuse-proc-1125/README.md)
+← [proto9](../../../README.md)｜介面：[01-aos-proc介面草稿](../../docs/01-aos-proc介面草稿.md)｜前身：[Python 玩具 fuse-proc-1125](../../experiments/fuse-proc-1125/README.md)
 
 ## 夾裡有什麼
 
@@ -151,7 +151,7 @@ demo 的參數：`NAME MOUNTPOINT [--threads N] [--socket] [--ctl-wait] [--no-ma
 
 ## 事件流 `events`（`Fs::add_events`，11-29）【擬】改了、有測試、審查中
 
-使用者 11-29 18:42「都先按照推薦」：aos-daemon 的目錄要有一個 `events` 檔，讀的時候會等（[daemon職責-1126](../../../thinking/2026-11/26/daemon職責-1126.md) 第 48 條；調查在 `~/.aos/scratch/daemon-gaps-1129/gaps.md` 缺口 2 的乙）。這一步只做庫裡的一種新節點與 demo、測試；aos-daemon 接上（收屍、起動、`forget` 各推一行）是下一步。
+使用者 11-29 18:42「都先按照推薦」：aos-daemon 的目錄要有一個 `events` 檔，讀的時候會等（[daemon職責-1126](../../../../thinking/2026-11/26/daemon職責-1126.md) 第 48 條；調查在 `~/.aos/scratch/daemon-gaps-1129/gaps.md` 缺口 2 的乙）。這一步只做庫裡的一種新節點與 demo、測試；aos-daemon 接上（收屍、起動、`forget` 各推一行）是下一步。
 
 **給擁有者（daemon）的**：`Events& ev = fs.add_events("events", limits);`（`mount` 之前），之後隨時 `ev.push("…")`。庫在前面加序號：讀的人看到的一行是 `<序號> <文字>`（例 `17 2026-11-29T09:30:01Z agent.tool3 state alive -> dead (exit 0)`，文字長什麼樣是 daemon 的事）。文字裡的換行與控制字元換成空白，超過 `max_line` 截掉（不切半個 UTF-8 字）。
 
@@ -194,7 +194,7 @@ demo 的參數：`NAME MOUNTPOINT [--threads N] [--socket] [--ctl-wait] [--no-ma
 
 ## 拿掉整棵（`Fs::remove_tree`，11-26）
 
-使用者 11-26 定 daemon 的 `procs/<名字>/` 要是真的夾、`forget` 了就消失（[daemon職責-1126](../../../thinking/2026-11/26/daemon職責-1126.md)「實作時定的」第 4 條）。以前掛上之後夾、檔都能加（`add_dir`、`add_text` 一直可以），但只拿得掉 symlink 與 socket。現在多一個 `remove_tree(path)`，原本的 `remove` 一個字沒改。
+使用者 11-26 定 daemon 的 `procs/<名字>/` 要是真的夾、`forget` 了就消失（[daemon職責-1126](../../../../thinking/2026-11/26/daemon職責-1126.md)「實作時定的」第 4 條）。以前掛上之後夾、檔都能加（`add_dir`、`add_text` 一直可以），但只拿得掉 symlink 與 socket。現在多一個 `remove_tree(path)`，原本的 `remove` 一個字沒改。
 
 **做什麼**：拿著節點表的鎖，把那個節點跟底下全部從表上拿掉，再叫核心丟掉那個名字的快取，然後回 true。可以拿夾、純文字、json、symlink、socket，也可以只拿一個檔（`procs/x/state` 這種）。
 

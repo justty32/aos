@@ -2,11 +2,11 @@
 
 # pi-sandbox（11-27，家機 6.18）
 
-← [proto9](../README.md)｜方案：最小方案報告（家機 `~/.aos/scratch/proto9-minplan-1127/report.md`，不進 git）第 1、3、5、7 節｜原型：[pi-sandbox-1127](../experiments/pi-sandbox-1127/README.md)（這裡是它搬正，原型夾沒動）｜使用者定的：[pi沙箱-1127](../../thinking/2026-11/27/pi沙箱-1127.md) 第 1～8 條與「天空的佈局」｜daemon：[aos-daemon](../cpp/aos-daemon/README.md)（這件的 #1、#2 與 vsock 在那邊改，同一批交）｜對照表：[compare.md](compare.md)
+← [proto9](../../README.md)｜方案：最小方案報告（家機 `~/.aos/scratch/proto9-minplan-1127/report.md`，不進 git）第 1、3、5、7 節｜原型：[pi-sandbox-1127](../experiments/pi-sandbox-1127/README.md)（這裡是它搬正，原型夾沒動）｜使用者定的：[pi沙箱-1127](../../../thinking/2026-11/27/pi沙箱-1127.md) 第 1～8 條與「天空的佈局」｜daemon：[aos-daemon](../cpp/aos-daemon/README.md)（這件的 #1、#2 與 vsock 在那邊改，同一批交）｜對照表：[compare.md](compare.md)
 
-> **12-02：跟上 proto9 spec 12-01 的改名。** 宣告夾 `.aos/interfaces` 改叫 `.aos/decl`（使用者 12-01 定，當時寫在 [spec](../spec/README.md) 第一節）。這個夾的程式、測試與資料夾直接換成新名、不留舊名（只有 aos-daemon 那一版新舊都認）；這份 README 裡 12-01 以前的紀錄也一律改寫成新名（講的是同一個東西）。
+> **12-02：跟上 proto9 spec 12-01 的改名。** 宣告夾 `.aos/interfaces` 改叫 `.aos/decl`（使用者 12-01 定，當時寫在 [spec](../../spec/README.md) 第一節）。這個夾的程式、測試與資料夾直接換成新名、不留舊名（只有 aos-daemon 那一版新舊都認）；這份 README 裡 12-01 以前的紀錄也一律改寫成新名（講的是同一個東西）。
 >
-> **12-06：** 「`.aos/decl/<介面名>` 擺著就算有這個介面」那套已從 proto9 規範拿掉（現行出處：[spec](../spec/README.md)「一、`.aos`」開頭；「有沒有某個介面」改成拿介面去量，見 [iface.md](../spec/iface.md)），aos-daemon 的 `.aos/decl/` 與舊名 `.aos/interfaces`、`.aos/exec` 也拿掉了（說明改放 `.aosm`）。這個夾的llm kernel 照舊擺 `.aos/decl/aos/llm/`（`relay` 從那裡找 socket），還沒跟上：要換成什麼還沒定，等使用者裁。
+> **12-06：** 「`.aos/decl/<介面名>` 擺著就算有這個介面」那套已從 proto9 規範拿掉（現行出處：[spec](../../spec/README.md)「一、`.aos`」開頭；「有沒有某個介面」改成拿介面去量，見 [iface.md](../../spec/iface.md)），aos-daemon 的 `.aos/decl/` 與舊名 `.aos/interfaces`、`.aos/exec` 也拿掉了（說明改放 `.aosm`）。這個夾的llm kernel 照舊擺 `.aos/decl/aos/llm/`（`relay` 從那裡找 socket），還沒跟上：要換成什麼還沒定，等使用者裁。
 
 我自己定的標【擬】。
 
@@ -129,7 +129,7 @@ info 那幾項在 aos-pi 都擋住，只有 `unshare_userns` 是通的（見下�
 
 1. **vsock 穿過 `net none`**（必過項；**已補**，aos-daemon 內建擋單加了這條【擬】，見 [vs-codex-srt](../cpp/aos-daemon/vs-codex-srt.md)）：Linux 的 vsock 不分 network namespace，家機有 `vsock_loopback` 模組，外面 `bind((VMADDR_CID_ANY, port))` 監聽，沙箱裡 `connect((1, port))` 就連上了。外面有在 vsock 上聽的服務（VM 管理程式之類）時，pi 的 shell 碰得到它們。srt（`seccomp-vsock-block`）與 Codex（`seccomp.rs` 的 `deny_vsock`）都在 seccomp 擋 `socket(AF_VSOCK)`。做法：`socket`／`socketpair` 的第一個參數是 `AF_VSOCK` 就回 EPERM。
 2. **SysV、mqueue**：舊 daemon 沒擋；新 daemon 每隻自己一份 IPC namespace 之後擋住了。
-3. **巢狀 user namespace 開得起來**（info）：`unshare(CLONE_NEWUSER)` 在 aos-pi、Codex 裡都成功，srt 擋。aos-daemon README 寫明內建擋單「不擋開 namespace 與 mount」（為了以後疊 daemon）。開了只是在自己的天空裡再分一層，碰不到外面；但它讓核心裡更多程式碼被沙箱碰到（核心的洞那條，最小方案第 4 節第 10 條）。**使用者定甲：照舊不擋**（使用者 11-27 午經 main 轉述「都先用推薦」，[pi沙箱-1127](../../thinking/2026-11/27/pi沙箱-1127.md) 定了的第 9 條）。
+3. **巢狀 user namespace 開得起來**（info）：`unshare(CLONE_NEWUSER)` 在 aos-pi、Codex 裡都成功，srt 擋。aos-daemon README 寫明內建擋單「不擋開 namespace 與 mount」（為了以後疊 daemon）。開了只是在自己的天空裡再分一層，碰不到外面；但它讓核心裡更多程式碼被沙箱碰到（核心的洞那條，最小方案第 4 節第 10 條）。**使用者定甲：照舊不擋**（使用者 11-27 午經 main 轉述「都先用推薦」，[pi沙箱-1127](../../../thinking/2026-11/27/pi沙箱-1127.md) 定了的第 9 條）。
 
 ## 漏給 Linux 的（照最小方案第 4 節，這版都沒變）
 
