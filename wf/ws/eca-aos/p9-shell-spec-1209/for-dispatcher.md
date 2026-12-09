@@ -55,3 +55,25 @@ README 一覽（主線 15 個，加擴充通用規範一列）、「誰需要誰
 - agent・執行中的本體第61條、eca 第11條沒寫存在哪，不用改。
 - 洞 228（存在 save.json 的哪幾個鍵）、洞 231（`X/eca ext` 切法）改記已裁：第 321～323 段、第 321 段，從拿不準拿掉、出處表記段號。
 - 新洞：234（ext-deleted 在改選乙之後照樣算數是頂層的讀法）、235（鍵名 ext-added 是頂層舉的例）、236（rm 沒做，ext-deleted 目前沒有指令會寫）、237（本體那份 meta.json 三級各放哪、有沒有 .aosm 指路、單純 kernel 怎麼辦，等程式線 p9-ext-switch-1209 第三筆交件後對；只搬 ext 清單是頂層讀法）。
+
+## 續二：跟程式線第三筆（f9c43f258）對本體 meta.json（洞 237）
+
+- 擴充通用規範 0.2.0 → 0.3.0（README 一覽跟上）。第6條原本「放在本體的哪裡另定」改成照原型寫，程式線替他定的標「暫定（洞 N）」：
+  - 起來之後只看本體這份、停著時改了下次起來算（第 323 段「之後只看本體這份」推得出，照寫）。
+  - 現在帶的＝ext＋ext-added－ext-deleted；add 記進 ext-added、當場寫檔、先從 ext-deleted 拿掉（暫定，洞 244）。
+  - 放哪：X 這一級 X/meta.json（第 333 段，使用者當場裁）、X/<領域>/meta.json；本體不放 .aosm（暫定，洞 239）。
+- 洞 237 已對：拆成下面幾個新洞。
+- 新洞（都在 map/ext-common.md）：
+  - 238：X 這一級放哪——第 333 段已裁成 X/meta.json，從拿不準拿掉；出處表註明程式 f9c43f258 還是 X/ext/meta.json、改動在路上。
+  - 239：本體裡不放 .aosm。
+  - 240：三份每隻都寫，不是 eca 的頂層也多一個 eca/ 夾。
+  - 241：舊 save.json 的 doms／exts／eca_exts 整串搬進 "ext"。
+  - 242：meta.json 寫壞時警告、照沒檔時的清單跑、不覆寫，這時 add 的只在記憶裡。
+  - 243：單純的 kernel 不留檔、K ext ls 固定印 kernel。
+  - 244：「現在帶的」怎麼算、add 時從 ext-deleted 拿掉，是頂層讀法。
+- 規範與程式對不上的：
+  - X 這一級：條文寫 X/meta.json（第 333 段），程式 f9c43f258 還是 X/ext/meta.json（程式線第四筆在改）。
+  - 洞 242：meta.json 寫壞時 add 的不寫檔，停了就沒了，跟第3條「停了再起還在」對不上。
+  - 洞 241：條文只寫第一次起來從原始碼夾抄；原型對舊本體是從 save.json 搬，不是從原始碼夾。
+  - 其他照程式對過沒有出入（extdom.py add、carried、meta_path；agentext.py ext_load；tests/32-ext-meta.sh）。
+- 16:42～17:00 沒 claim、沒 submit；頂層說 push 已推完後才交。
