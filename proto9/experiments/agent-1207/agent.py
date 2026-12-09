@@ -217,7 +217,7 @@ def run(S, proc):
     LOG['on'] = True
     write_file(os.path.join(proc, 'state'), 'running\n', ad)
     sl = os.path.join(proc, 'status')
-    if os.path.islink(sl):       # rounds 1-8 kept a link PROC/status -> state; the top level holds proc entries only now
+    if os.path.islink(sl):       # rounds 1-8 kept a link PROC/status -> state; the top level holds proc entries only now (the recommended layout, base spec 0.2.0 call rule 9)
         os.unlink(sl)
     if not os.path.lexists(os.path.join(ad, 'state')):      # agent: state = status
         os.symlink('status', os.path.join(ad, 'state'))

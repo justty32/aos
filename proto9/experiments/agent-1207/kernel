@@ -21,7 +21,7 @@ PROC_USAGE = 'the proc calls here: state | status | log | ctl stop'
 
 
 def set_state(s):
-    tmp = os.path.join(K, 'kernel', '.state.tmp')      # the temp file is not at the top level (call rule 9)
+    tmp = os.path.join(K, 'kernel', '.state.tmp')      # the temp file is not at the top level (recommended layout, base spec 0.2.0 call rule 9)
     with open(tmp, 'w') as fh:
         fh.write(s + '\n')
     os.replace(tmp, STATE)

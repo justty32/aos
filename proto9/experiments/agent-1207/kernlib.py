@@ -56,8 +56,8 @@ def tail_lines(path, start, n=TAIL):
 
 
 class Kernel:
-    """One kernel rooted at K: everything of its own is under K/kernel/ (the "wrapped in subdomains" rule, call format
-    v0.0.10 rule 9). procs: id -> {"kind": exec|add, "target", "cwd", "status": running|stopped|sleeping, "popen"}."""
+    """One kernel rooted at K: everything of its own is under K/kernel/ (the recommended "wrapped in subdomains" layout,
+    base spec 0.2.0 call rule 9). procs: id -> {"kind": exec|add, "target", "cwd", "status": running|stopped|sleeping, "popen"}."""
 
     def __init__(self, root):
         self.K = os.path.abspath(root)

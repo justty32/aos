@@ -2,7 +2,7 @@
 echo; echo "# 3. proc v0.1.0"
 newagent; PID_=$(procof "$K/kernel/procs/$ID")
 c "3.2 X/state is a readable file: the proc's state, running" [ "$(cat "$P/state")" = running ]
-c "3.2 there is no X/status file any more (call format v0.0.10 rule 9: the top level holds proc entries, state log src)" [ ! -e "$P/status" -a ! -L "$P/status" ]
+c "3.2 there is no X/status file any more (base spec 0.2.0 call rule 9: the recommended top level holds proc entries, state log src)" [ ! -e "$P/status" -a ! -L "$P/status" ]
 xt "3.2 'X state' as a call: the proc's" 0 '^running$' "$C" "$P" state
 xt "3.2 'X status' as a call" 0 '^running$' "$C" "$P" status
 xt "3.2 the agent's own status is apart (agent v0.1.1): X agent status" 0 '^idle$' "$C" "$P" agent status

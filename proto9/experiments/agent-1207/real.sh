@@ -89,7 +89,7 @@ s0=$(date +%s); ANS=$("$C" "$P" agent ask -t 120 "What was the result of the ver
 echo "     asked in $(( $(date +%s) - s0 )) s; answer: $(printf '%s' "$ANS" | head -c 300 | tr '\n' ' ')"
 c "4c ... the model still knows the first sum ($SUM)" bash -c '[ "$1" = 0 ] && printf "%s" "$0" | tr -d ", " | grep -q "$2"' "$ANS" "$RC" "$SUM"
 OUT=$("$ME/layout-check" "$K" 2>&1); RC=$?
-c "4c layout-check on the kernel and its agent: ok (call format v0.0.10 rule 9)" [ "$RC" = 0 -a "$OUT" = ok ]
+c "4c layout-check on the kernel and its agent: ok (base spec 0.2.0 call rule 9)" [ "$RC" = 0 -a "$OUT" = ok ]
 
 # 4d. round 11 (spec-1208): tools call (extension tools-call), --from (agent rules 35-37), ask -> 3 when the agent is stopped (agent rule 44)
 OUT=$(printf '{"a": 40, "b": 2}' | "$C" "$P" agent tools call add 2>&1); RC=$?

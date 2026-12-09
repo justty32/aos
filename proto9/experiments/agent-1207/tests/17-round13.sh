@@ -1,4 +1,4 @@
-# tests/17-round13.sh: run.sh section 17 (round 13: the llm kernel, llm-kernel.md 0.2.0, ./llm-kernel; the user area, user.md 0.2.0, ./user-brain and ./aos-user); sourced by run.sh in order, it goes on from the state the sections before it left (the kernel $K, newagent, the test .sock servers). Every wait polls a condition (the machine is often loaded). Not a script of its own.
+# tests/17-round13.sh: run.sh section 17 (round 13: the llm kernel, llm-kernel.md 0.2.0, since round 14 0.3.0, ./llm-kernel; the user area, user.md 0.2.0, ./user-brain and ./aos-user); sourced by run.sh in order, it goes on from the state the sections before it left (the kernel $K, newagent, the test .sock servers). Every wait polls a condition (the machine is often loaded). Not a script of its own.
 echo; echo "# 17. round 13: the llm kernel (llm kernel 0.2.0) and the user area (user area 0.2.0)"
 
 # --- the llm kernel L: a source folder whose .exec is ./llm-kernel and whose llm/conf.json lists the models ---
@@ -44,10 +44,12 @@ x "$C" "$K" kernel exec "$LS"; L17=$K/kernel/procs/$(printf '%s\n' "$OUT" | tail
 t "17.1 llm kernel 定位: L is a proc -- kernel exec <a source folder whose .exec is llm-kernel> -> 0" 0 '^lk$'
 waitfor '[ -S "$L17/.sock" ]' 200      # kernel exec does not wait for the .sock
 LPID=$(procof "$L17")
-xt "17.1 ... L state: the first line is idle (nothing sent or waiting)" 0 '^idle$' "$C" "$L17" state
+xt "17.1 ... L state: running (the proc's state; llm kernel 0.3.0 定位: idle / busy are the llm domain's own now)" 0 '^running$' "$C" "$L17" state
+xt "17.1 ... L llm status: the first line is idle (nothing sent or waiting; llm kernel 0.3.0 定位)" 0 '^idle$' "$C" "$L17" llm status
+c "17.1 ... the readable file L/llm/status is the same, and L llm state (= llm status) too" bash -c '[ "$(cat "$0/llm/status")" = idle ] && [ "$("$1" "$0" llm state)" = idle ]' "$L17" "$C"
 xt "17.1 ... L log: <time> llm: up ... (proc rules 11, 14)" 0 "^$TS llm: up: $L17 " "$C" "$L17" log
 c "17.1 ... a model whose key file is open to others is left out, a preset named -x too (both said in L/log)" bash -c 'grep -q "llm: model .openkey. left out: its key file .* is open to others" "$0/log" && grep -q "llm: preset .-x. left out" "$0/log"' "$L17"      # 規範沒寫，原型取的（洞 134）
-xt "17.1 ... layout-check: L's top holds .sock state log llm/ only (base spec call rule 9)" 0 '^ok$' "$ME/layout-check" "$L17"
+xt "17.1 ... layout-check: L's top holds .sock state log llm/ only (base spec 0.2.0 call rule 9)" 0 '^ok$' "$ME/layout-check" "$L17"
 c "17.1 ... (its top: .sock llm log state)" bash -c '[ "$(ls -A "$0" | tr "\n" " ")" = ".sock llm log state " ]' "$L17"
 xt "17.1 ... L/llm <sub> is the same call (L/llm/.sock; base spec call rule 4)" 0 '^running 0/2 waiting 0$' "$C" "$L17/llm" queue
 xt "17.1 ... a call L does not know -> 2, nothing done (proc rule 6)" 2 'unknown call' "$C" "$L17" agent status
@@ -106,10 +108,11 @@ waitfor '"$C" "$L17" llm queue | grep -q "^running 2/2 waiting 0$"' 200
 waitfor '"$C" "$L17" llm queue | grep -q "^running 2/2 waiting 1$"' 200
 xt "17.7 llm kernel 第4條: at most 2 sending (limit 2 in conf.json); the third waits: llm queue 'running 2/2 waiting 1'" 0 '^running 2/2 waiting 1$' "$C" "$L17" llm queue
 c "17.7 ... then one line each: running TAB seconds TAB model TAB the name it gave, the running first (qa, qb), then qc waiting" bash -c 'printf "%s\n" "$0" | sed -n "2,4p" | cut -f1,3,4 | tr "\n\t" "| " | grep -qx "running fast qa|running fast qb|waiting small qc|" && printf "%s\n" "$0" | sed -n 2p | cut -f2 | grep -qx "[0-9]*"' "$OUT"
-xt "17.7 ... state busy while some are sent or wait (llm kernel 定位)" 0 '^busy$' "$C" "$L17" state
+xt "17.7 ... llm status busy while some are sent or wait (llm kernel 0.3.0 定位)" 0 '^busy$' "$C" "$L17" llm status
+xt "17.7 ... (the proc's state stays running)" 0 '^running$' "$C" "$L17" state
 wait $QA $QB $QC
 c "17.7 ... all three answered (the third after one of the first two: first come, first sent)" bash -c 'grep -q "echo: slow 2" "$0/q17.a" && grep -q "echo: slow 2" "$0/q17.b" && grep -q "echo: slow 1" "$0/q17.c"' "$W"
-waitfor '[ "$(cat "$L17/state")" = idle ]' 100
+waitfor '[ "$(cat "$L17/llm/status")" = idle ]' 100
 xt "17.7 ... idle again: queue 'running 0/2 waiting 0'" 0 '^running 0/2 waiting 0$' "$C" "$L17" llm queue
 "$C" "$L17" llm call --model fast --from h1 < <(req 'slow 4') > /dev/null 2>&1 & QA=$!
 "$C" "$L17" llm call --model fast --from h2 < <(req 'slow 4') > /dev/null 2>&1 & QB=$!
@@ -221,6 +224,7 @@ wait $QC; QCR=$?
 c "17.13 llm kernel 第4條: the waiting one gets 'stopping', 1, at once" bash -c '[ "$0" = 1 ] && grep -qx "llm kernel $1: stopping" "$2"' "$QCR" "$L17" "$W/s17.c"
 IN=$(req hi) xt "17.13 ... a new one while stopping: 'stopping', 1" 1 "^llm kernel $L17: stopping$" "$C" "$L17" llm call --model fast      # 規範沒寫，原型取的（洞 139）
 xt "17.13 ... state: stopping" 0 '^stopping$' "$C" "$L17" state
+xt "17.13 ... llm status: stopping too (llm kernel 0.3.0 定位)" 0 '^stopping$' "$C" "$L17" llm status
 wait $QA; QAR=$?; wait $QB; QBR=$?
 c "17.13 ... the ones being sent are answered first (0)" bash -c '[ "$0" = 0 -a "$1" = 0 ] && grep -q "echo: slow 2" "$2" && grep -q "echo: slow 2" "$3"' "$QAR" "$QBR" "$W/s17.a" "$W/s17.b"
 c "17.13 ... then L ends: kernel ls -l says stopped, its .sock taken away" waitfor 'lsl "$K" "lk${TAB}stopped${TAB}$LS" && [ ! -e "$L17/.sock" ]' 200

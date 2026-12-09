@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-# layout-check: the base spec's call rule 9 ("wrapped in subdomains"; was call format v0.0.10 rule 9) -- `layout-check ROOT...`: the top level of a root may hold only the call format's entries (.sock .in .out .exec .iface .aosm) and the proc's (state log src; status, ctl, cwd laid out as files or folders; logs and a log with an extension, proc rule 17); everything else goes in a domain folder X/<domain>/. Also checks the roots of the procs a kernel keeps (X/kernel/procs/<id>, real folders; an added one is a link and not ours to check). Prints one line per violation and exits 1; none: prints "ok", exits 0; 2 = usage or a root that is not there.
+# layout-check: the base spec 0.2.0 call rule 9 (a recommendation: "the top level of a root is best wrapped in subdomains"; a root laid out otherwise is not wrong, layout-check only notes it) -- `layout-check ROOT...`: the recommended top level of a root holds only the call format's entries (.sock .in .out .exec .iface .aosm) and the proc's (state log src; status, ctl, cwd laid out as files or folders; logs and a log with an extension, proc rule 17); everything else is recommended to go in a domain folder X/<domain>/. Also looks at the roots of the procs a kernel keeps (X/kernel/procs/<id>, real folders; an added one is a link and not ours to look at). Prints one "note: ..." line per entry off the recommended layout and still exits 0; all as recommended: prints "ok", exits 0; 2 = usage or a root that is not there.
 import os, sys
 
 CALL = ('.sock', '.in', '.out', '.exec', '.iface', '.aosm')
-PROC = ('state', 'log', 'src', 'status', 'ctl', 'cwd', 'logs')     # call rule 9 + proc rule 17 (logs, log.<ext>)
+PROC = ('state', 'log', 'src', 'status', 'ctl', 'cwd', 'logs')     # base spec 0.2.0 call rule 9 (recommended) + proc rule 17 (logs, log.<ext>)
 
 
 def proc_name(n):
     return n in PROC or (n.startswith('log.') and len(n) > 4)
 
 
-def check(root, bad):
+def check(root, notes):
     if not os.path.isdir(root):      # a root that is itself a file (an executable, a socket) has no top level to check
         return
     for n in sorted(os.listdir(root)):
@@ -20,24 +20,26 @@ def check(root, bad):
         if os.path.isdir(p) and not os.path.islink(p):
             continue                 # a domain folder: X/<domain>/
         kind = 'a link' if os.path.islink(p) else 'a folder' if os.path.isdir(p) else 'a file'
-        bad.append(f'{p}: {kind} at the top level of {root}; only {" ".join(CALL)} (call format), {" ".join(PROC)} '
-                   f'(proc) and domain folders may be there: move it into {root}/<domain>/')
+        notes.append(f'note: {p}: {kind} at the top level of {root}; the recommended layout keeps only {" ".join(CALL)} '
+                     f'(call format), {" ".join(PROC)} (proc) and domain folders there: it is best moved into {root}/<domain>/ '
+                     f'(base spec 0.2.0 call rule 9; a recommendation, not an error)')
     pd = os.path.join(root, 'kernel', 'procs')
     if os.path.isdir(pd):
         for n in sorted(os.listdir(pd)):
             p = os.path.join(pd, n)
             if os.path.isdir(p) and not os.path.islink(p):
-                check(p, bad)
+                check(p, notes)
 
 
 if len(sys.argv) < 2 or sys.argv[1] in ('-h', '--help'):
-    print('error: usage: layout-check ROOT...   (prints the violations of base spec call rule 9, or "ok")')
+    print('error: usage: layout-check ROOT...   (notes what is off the layout recommended by base spec 0.2.0 call rule 9, '
+          'one "note:" line each, or prints "ok"; exits 0 either way)')
     sys.exit(2)
-bad = []
+notes = []
 for r in sys.argv[1:]:
     if not os.path.lexists(r):
         print(f'error: layout-check: {r} is not there')
         sys.exit(2)
-    check(os.path.abspath(r), bad)
-sys.stdout.write(''.join(x + '\n' for x in bad) or 'ok\n')
-sys.exit(1 if bad else 0)
+    check(os.path.abspath(r), notes)
+sys.stdout.write(''.join(x + '\n' for x in notes) or 'ok\n')
+sys.exit(0)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# llm-kernel: the llm kernel L of the agent-1207 prototype (spec-1208 llm-kernel.md, llm kernel 0.2.0, on proc.md, hook.md, llm.md and the base spec's call rules) -- the `.exec` of a source folder S (S/.exec is a symlink to this file; S/llm/conf.json is its list of models and presets, the way to register them here, read at each start): run with no argv and AOS_PROC_SELF=L by kernel exec, it serves L/.sock and L/llm/.sock; the proc's calls (ctl stop, state, log) and "llm models|presets|call|queue|tokens|hook ...". A call goes through: its argv and stdin checked (2), the before_call hooks (5 when one blocks), the queue (at most "limit" sending at once, first come first sent), then the model -- another llm (a root and its argv; the key in its env) or an OpenAI chat completions URL asked by L itself (the key in the Authorization header). Exit codes: 0 answered, 1 not answered (the model failed, L stopping), 2 bad call, 3 passed on from the model, 5 blocked by a hook. Keys stay here: read from a 0600 file outside any root or from L's own env, never in argv, stdin, stdout, state, log or under L/llm/; a model's output has them replaced by ***. Each call that ends (but a bad call) adds one JSON line to L/llm/ledger/<UTC date>; "llm tokens" adds them up. State: idle, busy, stopping; log lines "<time> llm: ..." on stderr (L/log), never the conversation.
+# llm-kernel: the llm kernel L of the agent-1207 prototype (spec-1208 llm-kernel.md, now llm kernel 0.3.0, on proc.md, hook.md, llm.md and the base spec's call rules) -- the `.exec` of a source folder S (S/.exec is a symlink to this file; S/llm/conf.json is its list of models and presets, the way to register them here, read at each start): run with no argv and AOS_PROC_SELF=L by kernel exec, it serves L/.sock and L/llm/.sock; the proc's calls (ctl stop, state, log) and "llm models|presets|status|call|queue|tokens|hook ...". A call goes through: its argv and stdin checked (2), the before_call hooks (5 when one blocks), the queue (at most "limit" sending at once, first come first sent), then the model -- another llm (a root and its argv; the key in its env) or an OpenAI chat completions URL asked by L itself (the key in the Authorization header). Exit codes: 0 answered, 1 not answered (the model failed, L stopping), 2 bad call, 3 passed on from the model, 5 blocked by a hook. Keys stay here: read from a 0600 file outside any root or from L's own env, never in argv, stdin, stdout, state, log or under L/llm/; a model's output has them replaced by ***. Each call that ends (but a bad call) adds one JSON line to L/llm/ledger/<UTC date>; "llm tokens" adds them up. The proc's state (L/state): running, stopping; the llm kernel's own status ("llm status" = "llm state", the readable file L/llm/status, llm kernel 0.3.0): idle, busy, stopping; log lines "<time> llm: ..." on stderr (L/log), never the conversation.
 import http.client, json, os, re, select, socket, sys, threading, time, urllib.parse
 
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -20,7 +20,7 @@ FROM_MAX = 256                 # llm kernel rule 3
 TAIL = 20                      # llm kernel rule 5: at most 20 lines of what a failed model printed
 KEY_TO_ENV = 'LLM_API_KEY'     # ours: the env name a self-executed model gets its key in (rule 9), unless "key_to_env"
 DAY_RE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
-USAGE = ('usage: llm models | presets | call [<preset>] [--model <name>] [flags...] [--from <name>] | queue | '
+USAGE = ('usage: llm models | presets | status (= state) | call [<preset>] [--model <name>] [flags...] [--from <name>] | queue | '
          'tokens [--day YYYY-MM-DD] | hook ls [-a] | hook <event> add [-b] [-t S] [--name N] <target> | '
          'hook <event> rm <name> | hook <event> ls')
 
@@ -47,6 +47,7 @@ class LLMKernel(P.Proc):
         self.ledger_lock = threading.Lock()
         self.hooks = {}              # event -> {name: {"target", "blockable", "timeout"}} (kept in L/llm/hooks.json)
         self.hookq, self.hook_worker, self.hook_busy = [], None, False
+        self.llm_status = None       # what L/llm/status holds now (idle|busy|stopping)
 
     # ----- the list of models and presets (llm kernel rules 1, 2; how they are registered is ours: S/llm/conf.json) -----
     def load(self):
@@ -240,6 +241,13 @@ class LLMKernel(P.Proc):
         if sub == 'presets' and not rest:
             out.write(self.presets_text())
             return 0
+        if sub in ('status', 'state') and not rest:      # llm kernel 0.3.0: its own status, apart from the proc's L/state
+            try:
+                with open(os.path.join(self.dir, 'status')) as fh:
+                    out.write(fh.read())
+            except OSError:
+                out.write(self.status_now() + '\n')
+            return 0
         if sub == 'call':
             return self.call(rest, stdin, out)
         if sub == 'queue' and not rest:
@@ -268,9 +276,18 @@ class LLMKernel(P.Proc):
                 s += f'{e["state"]}\t{int(now - (e["sent"] if e["state"] == "running" else e["t"]))}\t{e["model"]}\t{e["frm"]}\n'
         return s
 
-    def update_state(self):
+    def status_now(self):
         with self.cv:
-            self.set_state('stopping' if self.stopping else 'busy' if self.q else 'idle')
+            return 'stopping' if self.stopping else 'busy' if self.q else 'idle'
+
+    def update_state(self):
+        """llm kernel 0.3.0: idle / busy / stopping go in L/llm/status (written when it changes, as L/llm/models is
+        written); the proc's L/state holds only running / stopping (proclib)."""
+        with self.cv:
+            s = self.status_now()
+            if s != self.llm_status:
+                self.llm_status = s
+                P.write_file(os.path.join(self.dir, 'status'), s + '\n')
 
     def call(self, argv, stdin, out):
         t0 = time.time()
@@ -613,6 +630,7 @@ class LLMKernel(P.Proc):
 
     # ----- start and stop (proc rules 1, 5; llm kernel rule 4) -----
     def up(self):
+        self.set_state('running')    # proc rule 2 (as user-brain)
         self.update_state()
         self.log(f'up: {self.root} (src {self.src}; {len(self.models)} models, {len(self.presets)} presets, '
                  f'at most {self.limit} at once)')

@@ -75,7 +75,7 @@ OUT=$(aoscall "$A" agent ask 'use add {"a": 2, "b": 3}' 2>&1); rc=$?
 OUT=$(aoscall "$A" agent ask hi 2>&1); rc=$?
 [ $rc = 0 ] && [ "$OUT" = "echo: hi" ] && ok "4.5 agent ask hi -> 'echo: hi'" || no "4.5 agent ask hi" "rc=$rc: $OUT"
 OUT=$(layout-check "$K" 2>&1); rc=$?
-[ $rc = 0 ] && ok "4.6 bin/layout-check K -> ok" || no "4.6 layout-check K" "rc=$rc: $OUT"
+[ $rc = 0 ] && [ "$OUT" = ok ] && ok "4.6 bin/layout-check K -> ok (base spec 0.2.0 call rule 9)" || no "4.6 layout-check K" "rc=$rc: $OUT"
 OUT=$(aoscall "$K" kernel exec "$H/src/llm" 2>&1); rc=$?
 LN=$(printf '%s\n' "$OUT" | tail -1); LK=$K/kernel/procs/$LN
 [ $rc = 0 ] && ok "4.7 kernel exec \$AOS_HOME/src/llm -> 0 ($LN)" || no "4.7 kernel exec src/llm" "rc=$rc: $OUT"
