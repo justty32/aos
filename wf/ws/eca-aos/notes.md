@@ -149,3 +149,5 @@
 - 12-09 16:11：第 318、319 段：FUSE 樹只有一種（照 kernel 排），加選項選排除／僅留（例：僅留符合 agent 介面的）。已 SendMessage 給 `p9-fuse-tree-1209` 改做法；選項樣子與被篩掉的中間節點怎麼顯示交給它定、列成替他定的事。
 
 - 12-09 16:14：`p9-ext-switch-1209` 第二筆交了（`3bb726339`，run.sh 1776/0、install 136/0、tool 113/0；新 `extdom.py`、`X ext add kernel` 不重起）。接著派：①規範線（SendMessage 續 `p9-shell-spec-1209`）寫 ext 通用規範、改 as-kernel、洞 215～223 對一遍；②新線 `p9-split-1209`（opus）拆 `aoslib.py` 等四個超長檔、沒在用的封存（第 316、320 段）。三條線都交代 16:42～17:00 不 claim 不 submit。規範交了之後裝 `home-20261209h`（第 316 段，只新建夾）。原話檔第 318～320 段的時刻改成「前後」（我先前寫的是估的）。
+
+- 12-09 16:20：規範線交了 ext 通用規範（`f98d65587`：`ext-common.md` 0.1.0、as-kernel 0.2.0、agent 本體 0.6.0 第61條、eca 0.11.0；洞 215、222 已裁；新洞 224～233，232＝as-kernel 檔名與位置要提給他）。`home-20261209h` 裝好（用 `f98d65587`；`home` 仍指 d；我唯讀對過）。FUSE 樹原型交了（`f077531de`、`0411a443d`；`wf/ws/eca-aos/p9-fuse-tree-1209/p9ft.sh up|down`；他說晚一點試）。第 321～323 段：`X/eca ext` 不做；ext 清單改存本體 meta.json（乙：`ext`／`ext-added`／`ext-deleted`，`rm` 仍不做）。已叫 `p9-ext-switch-1209` 做第三筆、規範線跟一筆。在跑：ext 第三筆、規範、`p9-split-1209`。h 不含第三筆；之後要不要再裝一版（i）要問他。
