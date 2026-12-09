@@ -1,4 +1,4 @@
-aos proc 第9～19條（log（log併進proc規範，不另出log規範）；ctl、state 歸proc）：proc.md 拆出來的分件，字照原樣搬。
+aos proc 第9～19條（log（log併進proc規範，不另出log規範）；ctl、state 歸proc）。
 ← [入口 proc.md](../proc.md)｜上一份 [01-stop-pause](01-stop-pause.md)
 
 ## log（log併進proc規範，不另出log規範）

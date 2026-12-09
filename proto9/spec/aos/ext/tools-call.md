@@ -1,4 +1,4 @@
-這份是 aos agent 的擴充 tools-call 的現在全文：外面的人經 agent 叫它的一支工具；從 agent・執行中的本體切出來的，UA 哪條到這裡哪條看 [../map/agent.md](../map/agent.md)。
+這份是 aos agent 的擴充 tools-call 的現在全文：外面的人經 agent 叫它的一支工具；UA 哪條到這裡哪條看 [../map/agent.md](../map/agent.md)。
 
 aos agent 擴充 tools-call 0.1.0（需要 agent・執行中的本體 ≥ 0.2.0、proc ≥ 0.2.0；在 agent・執行中的本體第5條加一個返回碼4，那條「其他非0」換成指3、4以外）：
     1.tools call <名字>：外面的人經它叫它的一支工具。參數json走stdin（空的當 {}），原樣交給工具（before_tool的-b改過，就交改過的，照agent・執行中的本體第22條）。

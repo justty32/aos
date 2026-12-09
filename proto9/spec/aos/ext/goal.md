@@ -1,4 +1,4 @@
-這份是 aos agent 的擴充 goal 的現在全文：給 agent 一個目標、它自己停下來時就提醒它；從 agent・執行中的本體切出來的，UA 哪條到這裡哪條看 [../map/agent.md](../map/agent.md)。
+這份是 aos agent 的擴充 goal 的現在全文：給 agent 一個目標、它自己停下來時就提醒它；UA 哪條到這裡哪條看 [../map/agent.md](../map/agent.md)。
 
 aos agent 擴充 goal 0.2.0（需要 agent・執行中的本體 ≥ 0.4.0）：
     1.goal：給它一個目標，它自己停下來時就提醒它，直到目標完成。是hook＋tool＋emit的語法糖，沒有另外的機制。

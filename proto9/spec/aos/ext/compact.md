@@ -1,4 +1,4 @@
-這份是 aos agent 的擴充 compact 的現在全文：對話太長時把前面一大段換成一則摘要；從 agent・執行中的本體切出來的，UA 哪條到這裡哪條看 [../map/agent.md](../map/agent.md)。
+這份是 aos agent 的擴充 compact 的現在全文：對話太長時把前面一大段換成一則摘要；UA 哪條到這裡哪條看 [../map/agent.md](../map/agent.md)。
 
 aos agent 擴充 compact 0.2.0（需要 agent・執行中的本體 ≥ 0.4.0、proc ≥ 0.2.0）：
     compact：對話太長時，把前面一大段換成一則摘要。跟goal（擴充goal第1條）一樣是語法糖：ctl pause（agent・執行中的本體第7條）＋問一次自己的llm（agent・執行中的本體第14條）＋history summarize（agent・執行中的本體第13條）＋ctl resume（agent・執行中的本體第7條），再用emit（agent・執行中的本體第20條）發事件，沒有另外的機制。system不動。

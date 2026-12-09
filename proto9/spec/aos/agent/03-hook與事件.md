@@ -1,4 +1,4 @@
-aos agent・執行中的本體 第19～25條（hook 與事件）：agent.md 拆出來的分件，字照原樣搬。
+aos agent・執行中的本體 第19～25條（hook 與事件）。
 ← [入口 agent.md](../agent.md)｜上一份 [02-llm-tools](02-llm-tools.md)｜下一份 [04-再起-擱著-發話者](04-再起-擱著-發話者.md)
 
 ## hook 與事件

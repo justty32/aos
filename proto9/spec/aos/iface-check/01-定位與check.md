@@ -1,4 +1,4 @@
-aos 介面檢查程式 第1～6條（定位；check 與答法）：iface-check.md 拆出來的分件，字照原樣搬。
+aos 介面檢查程式 第1～6條（定位；check 與答法）。
 ← [入口 iface-check.md](../iface-check.md)｜下一份 [02-規則與kind](02-規則與kind.md)
 
 ## 定位

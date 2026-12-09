@@ -1,4 +1,4 @@
-這份是 aos agent 的擴充 aos-mcp 的現在全文：一支 MCP 伺服器，把一隻 agent 的工具給外面的 CLI（例如 Claude Code）叫；照原型的做法寫，出處看 [../map/ext-aos-mcp.md](../map/ext-aos-mcp.md)。
+這份是 aos agent 的擴充 aos-mcp 的現在全文：一支 MCP 伺服器，把一隻 agent 的工具給外面的 CLI（例如 Claude Code）叫；出處看 [../map/ext-aos-mcp.md](../map/ext-aos-mcp.md)。
 
 aos agent 擴充 aos-mcp 0.1.0（需要 agent・執行中的本體 ≥ 0.2.0、擴充tools-call ≥ 0.1.0；不換主線的句子）：
     aos mcp：一支MCP伺服器（stdio），把一隻agent的工具當成MCP的工具給外面叫。MCP的訊息怎麼收送照MCP；這份只寫它替agent做的事。

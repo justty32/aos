@@ -1,4 +1,4 @@
-這份是 aos eca agent 規範現在的全文：一隻有畫面的 agent，承繼 agent 規範，第一版把畫面裡的 CLI 當 llm 接口用。
+這份是 aos eca agent 規範現在的全文：一隻有畫面的 agent，承繼 agent 規範，把畫面裡的 CLI 當 llm 接口用。
 
 aos eca agent 0.6.0（需要 基礎通用規範 ≥ 0.1.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0；另一份，專門給eca，領域爲eca；承繼agent規範，第一版：把CLI當llm接口用）：
     這是一隻有畫面的agent：畫面是跑在tmux裡的CLI（例如Claude Code）。

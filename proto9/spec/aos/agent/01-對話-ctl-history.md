@@ -1,4 +1,4 @@
-aos agent・執行中的本體 第1～13條（對話：say、ask、listen、chat 與返回碼；agent ctl 與 status；history 與 system）：agent.md 拆出來的分件，字照原樣搬。
+aos agent・執行中的本體 第1～13條（對話：say、ask、listen、chat 與返回碼；agent ctl 與 status；history 與 system）。
 ← [入口 agent.md](../agent.md)｜下一份 [02-llm-tools](02-llm-tools.md)
 
 ## 對話：say、ask、listen、chat 與返回碼

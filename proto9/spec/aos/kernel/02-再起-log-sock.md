@@ -1,4 +1,4 @@
-aos kernel 第18～33條（停了再起（proto8的三對裡，start、sleep／wake歸kernel）；log；收拾死掉的proc留下的.sock）：kernel.md 拆出來的分件，字照原樣搬。
+aos kernel 第18～33條（停了再起（proto8的三對裡，start、sleep／wake歸kernel）；log；收拾死掉的proc留下的.sock）。
 ← [入口 kernel.md](../kernel.md)｜上一份 [01-exec-kill-add](01-exec-kill-add.md)
 
 ## 停了再起（proto8的三對裡，start、sleep／wake歸kernel）

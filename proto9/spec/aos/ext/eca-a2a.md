@@ -1,4 +1,4 @@
-這份是 aos eca agent 的擴充 eca-a2a 的現在全文：eca 的畫面開著時，llm那條路的話改投進開著的畫面、由畫面裡的CLI答；照 proto8 的做法寫、使用者第 256、263 段定的，出處看 [../map/ext-eca-a2a.md](../map/ext-eca-a2a.md)。
+這份是 aos eca agent 的擴充 eca-a2a 的現在全文：eca 的畫面開著時，llm那條路的話改投進開著的畫面、由畫面裡的CLI答；出處看 [../map/ext-eca-a2a.md](../map/ext-eca-a2a.md)。
 
 aos eca agent 擴充 eca-a2a 0.3.1（需要 eca agent ≥ 0.6.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0；在eca 第6條「畫面開著時，llm那條路直接擋掉」前面加一步：先照第1條投進畫面，投不進去才照那句擋掉（第7條））：
     收件口：畫面裡的CLI自己開的、讓別的行程傳話進來的口（例如Claude Code的跨session傳訊：每個session一條unix socket）。投進去的話，CLI當成有人傳來的話來答，不動人在輸入框打到一半的字。
