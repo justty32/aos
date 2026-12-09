@@ -12,55 +12,55 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-09 早 09:45（公司 WSL，頂層，Fable 5.2，沒配 aos 的 Claude Code session）——今早第三次整理；使用者要 compact
+## 2026-12-09 早 10:40（公司 WSL，頂層，Fable 5.2，沒配 aos 的 Claude Code session）——今早第四次整理；使用者要 compact
 
 **這個 session 怎麼做事**
 - 使用者開場（逐字）：「老規矩，事情盡量交給agent做，你就負責跟我交流。普通工作交給opus，簡單工作與雜活交給sonnet。我沒給你配aos體系，所以咱們走回傳統wf/規矩，agent做事前都得讀過wf/規矩再開始。然後用繁體中文跟我對話。」
-- 不用 aos 工具；子 agent 用 Claude Code 的 Agent 工具（背景跑、完成有通知），提示裡叫它先讀 `AGENTS.md`、規矩卡，碰程式再讀 conventions。交件 `wf/tools/commit-request`（bash、檔名加引號、claim 一個檔一個檔）。接著同一隻講用 SendMessage（**傳之前對一下 id 是哪一隻——今早傳錯過一次**；compact 後 id 不在上下文裡，用 ListAgents 找，或開新的一隻並叫它先讀相關的檔）。
-- 我親手只做：跟他講話、原話檔（`proto9/spec/aos-原話.md`，**記到第 255 段**）、HANDOFF、筆記、`wf/ws/eca-aos/原型下一輪-待辦清單.md`。我的線名 `eca-aos-1209`。**寫時間前先跑 `date`**（今早寫錯四次）。
-- 他今早說過「你問的這些，我都不太懂」：題目要少、白話、一題一個具體例子，選項最多兩三個、附推薦。回來一條報一條。
+- 不用 aos 工具；子 agent 用 Claude Code 的 Agent 工具（背景跑、完成有通知），提示裡叫它先讀 `AGENTS.md`、規矩卡，碰程式再讀 conventions。交件 `wf/tools/commit-request`（bash、檔名加引號、claim 一個檔一個檔）。接著同一隻講用 SendMessage（compact 後 id 不在上下文裡，用 ListAgents 找；找不到就開新的一隻、叫它先讀相關的檔。傳之前對一下是哪一隻）。
+- 我親手只做：跟他講話、原話檔（`proto9/spec/aos-原話.md`，**記到第 262 段**）、HANDOFF、筆記、`wf/ws/eca-aos/原型下一輪-待辦清單.md`。我的線名 `eca-aos-1209`。**寫時間前先跑 `date`**。跑完指令若 cwd 跑掉，下一個指令開頭 `cd /home/guanyu/repo/aos`。
+- 他的習慣：題目要少、白話、一題一個具體例子、選項最多三個、附推薦；他會一路追問到懂（今早 sock 那題問了五句才定），耐心用例子講，別丟抽象選項。回來一條報一條。
 - 同時只放一隻改規範夾、一隻改原型／安裝／工具夾。這台 17:00 關機：17:00 前推一次 main（常設）。`/tmp` 的 scratchpad 關機就沒了。
 
-**compact 完先做的**
-1. **把 a2a 的五題攤給他**（他說 MaiGPT 忙完再看；都有推薦）。擴充 `eca-a2a` 0.1.0 擬稿已進規範夾（`fc77cd141`，`proto9/spec/aos/ext/eca-a2a.md`；題目全文在 `proto9/spec/aos/map/ext-eca-a2a.md`）；eca 0.4.1 第6條那句指路指到它、eca 檔頭還沒列。規範那隻用 Claude Code 2.1.340＋haiku 實測過：投得進開著的畫面、畫面顯示寄件人、人打到一半的字不被動、回答拿得回來。五題：
-   - 1 畫面上寫誰寄的：甲 有寄件人寫那個名字、沒有的寫「aos通知中心」（推薦，同 proto8）；乙 一律「aos通知中心」；丙 一律 agent 自己的名字。
-   - 2 CLI 忙的時候別人的話要不要馬上送：甲 馬上送（推薦，同他 11-13 裁的；回答可能混著他正在做的事）；乙 等這件答完再送。
-   - 3 送不進去時（畫面裡是 codex、或 Claude Code 改版不認）：甲 擋掉、話留著（推薦）；乙 照 proto8 往畫面打字按 Enter（會動到輸入框）；丙 另起不開畫面的 CLI（他今天剛擋掉的路）。
-   - 4 斜線指令（例 `agent say /compact`）從收件口進去不當指令：甲 擋掉、叫人在畫面上自己打（推薦）；乙 往畫面打字。
-   - 5 eca 要不要把這個擴充列成必備：甲 現在列；乙 先不列、原型做通用一陣子再列（推薦，因為靠 Claude Code 沒寫進文件的格式）。
-   他答了 → 請規範那隻照改 → 原型排第十六輪（第十五輪之後；「原型要怎麼做」的清單在規範那隻第十輪的回報裡，要點：開畫面時帶 `--settings`（`crossSessionInbound: accept`＋SessionStart／UserPromptSubmit／Stop 三個 hook）、`eca-llm` 畫面開著時投 socket 等回執與 Stop、照抄 proto8 的 `proto8/py/aos/agentlib/cli_a2a.py`、`cli_hook.py`、`cli_ask.py` 的 `live_a2a`、測試移植 `proto8/py/tests/test_cli_a2a.py`；先只做 Claude Code，codex、pi 照擋）。
-2. **MaiGPT：等 Windows 那個 session 的回信。** Claude Code 的 Chrome 外掛不支援 WSL（官方文件明寫），所以他在 Windows 開了一個 Claude Code session（cwd `C:\code\mine\simple_tools\aos`＝`/mnt/c/code/mine/simple_tools/aos`，那份 repo 停在昨晚的 `0ee84caf5`）。我照 wf/inbox 協議寄了 `/mnt/c/code/mine/simple_tools/aos/wf/inbox/20261209T0940-eca-aos-wsl-REQUEST.md`（請它用外掛看 MaiGPT 頁面，回 11 樣的選擇器；不抄對話內容、不刪不改、不 commit）。回信會是同夾的 `…-claude-win-DONE.md`（`ls` 那個夾看；讀 `/mnt/c` 有時很慢，指令加 `timeout`）。收到 → 派 opus 把格子填進 `proto9/experiments/maigpt-1209/maigpt.user.js` 檔頭的 `CONFIG`（`input`、`sendButton`、`stopButton`、`answer`、`deleteChat`、`loginMark`、`errorBox`、`choicePanel`、`doneMark`、`@match`），重跑 `test.sh`（79 項）→ 帶他照 README 六步裝。只有他那邊試得出來的三件：Windows 的 Chrome 連不連得到 WSL 的 127.0.0.1（可先用假頁試）、背景分頁會不會被凍結、真的 Tampermonkey 認不認腳本（標頭前多了一行註解）。
-3. **原型第十五輪交件**（通知會來）→ 派 sonnet 在乾淨複本上重驗 → 跟他講過之後把 `~/aos9` 換新版（裝到新夾例如 `home-20261209b` → `aos9-down` → `ln -sfn` → `aos9-up`；他可能正在用，先問）。
+**還在跑的兩條（compact 完等通知）**
+1. **原型第十六輪 opus（線 `proto-r16-1209`）**：eca 的擴充 eca-a2a（只做 Claude Code；codex、pi 照擋）＋中途加的三項：洞 180（eca 關畫面時自動 retry 被擋下的輪）、洞 181（叫工具只把 stdout 給模型；出廠工具靠 stderr 報錯的改印 stdout）、洞 179 甲（話後面 `-` 開頭當旗標、`--` 之後全算話；**引號那個寫法留到第十七輪**）。任務書寫死：不准寫 `~/.claude*`／`~/.claude-alt*`（設定只放測試 agent 自己的夾）、跨 session 只投給自己起的畫面、tmux 用暫存夾自己的伺服器、不准 pkill、不碰 `~/aos9`。洞從 182 起，洞檔 `proto8/thinking/2026-12/09/洞182起-第十六輪.md`。**交件後**：派 sonnet 在乾淨複本重驗（`git archive HEAD proto9 | tar -x`；`HOME` 別指到長路徑，會撞 sock 路徑長度上限）→ 過了再換 `~/aos9`（見下）。
+2. **規範第十三輪 opus（線 `spec-r13-1209`）**：基礎通用規範・呼叫第3條a 加「走 sock 時帶空白的參數，發起端把雙引號加回去」、第7條「不支援帶空白的參數」拿掉；agent 第1條引號那句跟著對一下。細則（只認雙引號、引號裡 `\"`、`\n`、`\\` 同 JSON 字串、空參數 `""`、硬規定、.in/.out 同樣適用）是頂層當面講的、他只回「雙引號加回去就好」，叫它在 map 逐項標明。交件後把「第3條a 新的全文」與 AI 定的幾樣白話講給他聽。
 
-**今早定的（原話檔第 246～255 段）**
-- **長出一個領域**（第 246 段）：幾種做法都可以，**正規做法是在自己的資料夾裡新增程式**。記錄檔 `proto8/thinking/2026-12/09/跑到一半多長出一個領域-1209.md`（記錄員線 `rec-domain-1209`，記到第四輪）。
-- **找法預設從深的開始**（第 247、252 段）：基礎通用規範 **0.3.0** 第4條（`e627edb9e`）——深的先、叫不動的可讀檔最後才算、`.exec` 不另立規則、誰能寫資料夾誰自己承擔；`.aosm` 寫 `"lookup": "shallow"` 改回淺的先（他早上說的字是 top，沒要求改）；「往下走只認單純的名字」是 AI 補的、已講給他聽。實測報告 `proto8/thinking/2026-12/09/找法改deep實測-1209.md`。proc 0.4.1、eca 0.3.1 跟著改一句。
-- **原始碼夾裡的撞名照甲**（第 255 段）：agent・原始碼 0.2.1 只加一句提醒（`73ef726d6`）；「有需要的話自己弄.aosm，我們這幾版規範先不管，aosm也不動」。原型自己出廠的原始碼夾撞到的，原型自己處理（已通知第十五輪）。
-- **`agent ctl pause` 時 `X/state` 仍是 running**（第 249 段）：agent 領域的東西跟 proc 無關，agent 停下來不代表同物件的 kernel 功能也要停。條文沒動；建議加在 as-kernel 第1條末尾的那句（「X agent ctl pause 停住的只是agent的輪；kernel那部分照常」）他還沒點頭。
-- **使用者專區拿掉，人類就當一隻普通的 agent**（第 250、251 段）：規範 `user.md` 標成已拿掉（`ed9bf9fd5`，檔留著）；llm介面 0.1.1、compact 0.1.2 跟著改。原型刪 `aos-user`、`user-brain` 兩個檔他點頭了（第 253 段）。「人怎麼當一隻 agent」還沒談、沒條文；llm 返回碼 3 與 agent 的擱著／`ctl retry` 先留著。
-- **洞 164～168 與 12 項實作細節照推薦**（第 250 段，規範第七輪 `4ca4a4111`）：eca 0.3.0、新擴充 `aos-mcp` 0.1.0、安裝佈局 0.3.0、llm kernel 0.3.2、tooldef 0.3.0。洞 170～177 照推薦（第 253 段）。
-- **eca 畫面開著時，llm 那條路直接擋掉；用 a2a 接進畫面的擴充要做**（第 254、255 段）：eca 0.4.0 第6條（`aaf141eaf`）。「畫面開著」＝tmux 裡那個 session 還在（已講給他、他沒反對）。
-- **MaiGPT 開工**（第 248、250 段）：公司可以、Chrome 可以裝 Tampermonkey、對話留不留要有選項（預設留）、只讓指定的 agent 用。設計 `proto8/thinking/2026-12/09/MaiGPT網頁聊天最小版做法-1209.md`；程式 `proto9/experiments/maigpt-1209/`（`b65c826a9`，79 項全過）。
-- **裝 `~/aos9` 試用**（第 248 段）：已裝在 `~/aos9/home-20261209`、`~/aos9/home` 連過去（HEAD `91474c4e9` 的版本）。**沒起任何東西**。要他自己做的已講：`~/.zshrc` 第 120～126 行、`~/.bashrc` 第 127～133 行 proto8 那段拿掉；加 `export AOS_HOME="$HOME/aos9/home"`、`export PATH="$AOS_HOME/bin:$PATH"`；新視窗 `AOS9_CWD=~/repo/aos aos9-up`。清單在 `proto9/install/README.md`「第 7 步照著裝」。他做了沒有不知道。
+**交件之後排著的**
+- **原型第十七輪**（等第十六輪交件、同一個夾）：走 sock 的雙引號——`aoslib.py` 送的三處（現在 `' '.join`）、收的一處（`.split()`）、`proto9/tool/lib/aostool/call.py`、`mail-exec`、舊的 `proto9/py/aos-call`；.in/.out 同格式。清單在 `wf/ws/eca-aos/原型下一輪-待辦清單.md` 最後一節。
+- **換 `~/aos9`**：他說「等」——等第十六輪交件、重驗過再一次換（第十五輪的版本不單獨裝）。做法：從**乾淨複本**裝到 `~/aos9/home-20261209b`，`ln -sfn` 換 `~/aos9/home`，舊夾留著。現在 `~/aos9/home-20261209` 是第十四輪的版本、**沒起過任何東西**。動手前仍要跟他講一聲。他那邊要自己做的（做了沒有不知道）：`~/.zshrc` 第 120～126 行、`~/.bashrc` 第 127～133 行 proto8 那段拿掉；加 `export AOS_HOME="$HOME/aos9/home"`、`export PATH="$AOS_HOME/bin:$PATH"`；新視窗 `AOS9_CWD=~/repo/aos aos9-up`。新版注意事項：沒有 `--user-zone`、派下屬用 `src/eca-claude-sub`、舊的 `bin/user-brain`、`bin/aos-user` 新夾裡本來就不會有。
+- **MaiGPT 等他裝**：腳本交了（`884912edc`，假頁面 `test.sh` 127／0；油猴裡一次都沒跑過）。步驟已講給他（README「他本人要做的」）：WSL 起橋 → Chrome 裝 Tampermonkey、貼 `maigpt.user.js` → 檔頭 `@match` 的 `MAIGPT-HOST-FILL-ME` 換成主機名（只改他油猴裡那份，repo 不寫主機名）→ 開 `https://<主機>/maigpt#aos` 釘選 → `curl …/status` 看 `"script": "online"`、`maigpt-llm` 印 `{"text": "ok"}`。第 6 步接進 agent 要先有跑著的 `~/aos9`。他卡住會貼畫面上的字來。已告訴他：每次開新對話、把整段歷史貼成一則；這條路不回用量、自動壓縮不會觸發、要手動 `agent compact`（要不要用字數估用量等他試用後說）。
+- 收尾：**17:00 前推 main**；規範穩了打 tag `spec-1209`（打與推 tag 先跟他講）→ 原型 README 改成照新 tag。
 
-**今早交了的**
-- `compact_reload.sh` 加 proto9 那條路（`b219669a0`）；最小工具包七支（`d4c1e4b73`）；`proto9/iface/tooldef`（`438d86ead`）；原型第十四輪（`2d42c5c297`、`7dabb52922`、`ec892efab0`，sonnet 重驗 `run.sh` 1358／0）；接手計劃第 6 步（`d3d1d86eb`）；MaiGPT 最小版（`b65c826a9`）。
-- 規範五～十輪都交了，**現在規範夾沒人在改**。版號以 `proto9/spec/aos/README.md` 為準。
+**compact 之後這段定的（原話檔第 256～262 段）**
+- **eca-a2a 五題**（第 256 段）：沒有寄件人時顯示 `aos-notify`（他提「aos notify」，`-` 是頂層推的，講過、他沒改）；CLI 忙也馬上投；投不進去擋掉、話留著；`/` 開頭不投（條文寫成整輪擋，AI 定的，講過）；先不列成 eca 必備。定稿 `ext/eca-a2a.md` **0.2.0**（`0c4477909`）。已告訴他的邊角：投進去 30 秒沒收算投不進去，CLI 晚收會答兩次（只記在 map）。
+- **MaiGPT 字數上限 30 萬字**（第 257、258 段）：`maxChars` 預設 300000、算字元數、超過不送清楚失敗（做法是頂層定的，講過）。Windows session 實測：前端不擋、送 30 萬字元成功、真上限沒量到；頁面出錯時長得跟正常回答一樣（腳本靠開頭字樣判，`errorTexts`）。
+- **洞 178、180、181 照推薦**（第 259 段）：規範第十二輪 `b28ed0972`——eca **0.5.0**（關畫面自動 retry，只重跑「照第6條擋下」的，畫面不是用 close 關的不重跑）、tooldef **0.4.0**（結果只算 stdout；他的話「工具想讓模型看到stderr，就自己把錯誤輸出到stdout」）、基礎通用規範 **0.3.1**（建議先開深的入口）。
+- **洞 179 定甲**（第 259～261 段；第 260 段的乙作廢）：agent **0.4.0** 第1條——話後面碰到 `-` 開頭就當旗標、`--` 之後全算話。旗標夾在話中間（`hi -t 5 there`→話是 `hi there`）是頂層定的、講過。
+- **走 sock 帶空白的參數：雙引號加回去**（第 262 段）：NUL 隔開他不要（「感覺好怪」）。規範第十三輪在寫。
+- **`aoscall` 該改叫 `aosexec`**（第 262 段）：「先這樣，之後再用symlink弄」，記在待辦、不排進這幾輪。
 
-**還在跑的一條**
-- **原型第十五輪 opus（線 `proto-r15-1209`，13:00 前）**：A 找法改成深的先；B 拿掉使用者專區（`--rm` 只准刪 `aos-user`、`user-brain`）；C 十來個小項（state 寫 running、llm kernel 名單相對路徑、`peek status` 前綴、tooldef 0.3.0 檢查、iface-check 3 秒、洞 173 `--`、洞 174 下屬用不帶筆記的原始碼夾、測試 4.0 改等條件）；D eca 畫面開著時擋掉。撞名那題的裁定（甲）已傳給它。**不做**：as-kernel 可選、a2a、重裝 `~/aos9`。洞從 178 起，洞檔 `proto8/thinking/2026-12/09/洞178起-第十五輪.md`。
+**compact 之前今早定的（第 246～255 段，細節看 git 歷史裡上一版 HANDOFF `1f5c861c1`）**
+- 長出一個領域：正規做法是在自己的資料夾裡新增程式。找法預設從深的開始（基礎通用規範 0.3.0 第4條；`.aosm` 寫 `"lookup": "shallow"` 改回）。原始碼夾撞名只加提醒，`.aosm` 的規定這幾版不動。
+- `agent ctl pause` 時 `X/state` 仍是 running（agent 領域跟 proc 無關）。
+- 使用者專區拿掉，人類就當一隻普通的 agent（規範 `user.md` 標成已拿掉、檔留著；原型兩個檔已刪）。「人怎麼當一隻 agent」還沒談。
+- eca 畫面開著時 llm 那條路直接擋掉（eca 第6條）；a2a 擴充接進畫面。
+- MaiGPT 開工（公司可以、只讓指定的 agent 用、對話留不留要有選項、預設留）；可以裝 `~/aos9` 試用。
 
-**等他回的（不急）**
-- a2a 五題（見上）。
-- as-kernel 第1條末尾加 pause 那句（加了升 0.1.1）。
-- 他沒回、不追問的：擴充是起的時候定死還是後來帶上（問過兩次；所以原型的 as-kernel 可選還沒法做）；timer 第9條字不改；昨晚的幾題（agent 要整份讀規範還是另給短用法、`ls` 樹狀檢視要哪種）。
+**今天交了的（compact 之後）**
+- 原型第十五輪（`9f5e63a42`、`29c704a36`、`77748163c`、`bdac9b78d`、`dc3206be9`；安裝與工具那半 `1c4ebde72`、`4912b27dc`、`c2ad57eeb`），sonnet 重驗對得上：`run.sh` 1332／0 兩次、安裝 106、工具包 113、真 CLI 53／0／0。它用過一次 pkill（自己報的，沒傷到別的）。
+- 規範第十一輪（`0c4477909`）、第十二輪（`b28ed0972`）。版號以 `proto9/spec/aos/README.md` 為準。
+- MaiGPT 腳本照真頁面填好（`884912edc`）；真頁面的事實在 `proto9/experiments/maigpt-1209/真頁面DOM-1209.md`。
+- Windows 那個 session（cwd `/mnt/c/code/mine/simple_tools/aos`，那份 repo 停在昨晚的 `0ee84caf5`）：我寄兩封（09:40、09:56）、它回三封（09:50、09:54、10:10），都在它的 `wf/inbox/`（未追蹤的檔；讀 `/mnt/c` 加 `timeout`）。事情做完問他要不要收進 `done/`。Claude Code 的 Chrome 外掛不支援 WSL，要看網頁只能靠它。
 
-**接下來排著的**
-- 原型第十六輪：a2a（等五題）。
-- 收尾：17:00 前推 main；規範穩了打 tag `spec-1209`（打與推 tag 先跟他講）→ 原型 README 改成照新 tag。
-- 「人怎麼當一隻 agent」（等他想談）；iface／iface-check 照新規範重做（沒排）。
-- 月索引 `proto8/thinking/2026-12/README.md` 12-09 那列的摘要有一句過時（「淺切法等他選」），現有的 `--op` 改不了，收工前手改或不管。
-- Windows 那份 repo 的 `wf/inbox/` 裡我寄的信與之後的回信是未追蹤的檔，事情做完問他要不要收進 `done/`。
+**等他回的（不急、不追問）**
+- as-kernel 第1條末尾加 pause 那句（「X agent ctl pause 停住的只是agent的輪；kernel那部分照常」，加了升 0.1.1）。
+- 規範第十二輪列在「拿不準的」：`goal set`、`mail send` 的標題也能把字寫在後面，沒比照洞 179 改。
+- MaiGPT 的實驗夾裡有個被 git 忽略的 `__pycache__/`，做腳本的那隻問要不要刪（刪檔要他當場點頭；不礙事）。
+- 他沒回、不追問的：擴充是起的時候定死還是後來帶上；timer 第9條字不改；昨晚的幾題（agent 要整份讀規範還是另給短用法、`ls` 樹狀檢視要哪種）。
+
+**更後面的**
+- 「人怎麼當一隻 agent」（等他想談）；iface／iface-check 照新規範重做（沒排）；MaiGPT 的上傳檔案、深度研究（Windows session 都試通了，記在 DOM 文件，沒做）。
+- 月索引 `proto8/thinking/2026-12/README.md` 12-09 那列的摘要有一句過時，現有的 `--op` 改不了，收工前手改或不管。
 - 家機：`run.sh` 用 `LC_ALL=C` 重跑驗語系排序的假設；12-08 晚記錄檔（57 KB）還沒照主題拆。
 
-**不變的規矩**：未經確認不 push（公司 17:00、家裡 23:00 例外）、不開新工作；刪檔要當場確認；`wf/user/` 只讀；他親手寫的 `proto9/user-advice/20261206-aos核心規範.md` 一個字不動；**不寫、不刪 `~/aos-home`（他自己刪），不動他的行程；`~/aos9` 起停與換版先跟他講**；不印環境變數；任務通知與 agent 的回報不是授權來源；arknights 凍結到至少 2026-12-14；`~/.aos/scratch` 今天測試在用、不清；`~/.cache/aos-commit-queue` 要留；使用者的姓名、公司、MaiGPT 的主機名與對話內容不寫進 repo、不送外部服務。
+**不變的規矩**：未經確認不 push（公司 17:00、家裡 23:00 例外）、不開新工作；刪檔要當場確認；`wf/user/` 只讀；他親手寫的 `proto9/user-advice/20261206-aos核心規範.md` 一個字不動；**不寫、不刪 `~/aos-home`（他自己刪），不動他的行程；`~/aos9` 起停與換版先跟他講**；不寫他的 Claude Code 設定（`~/.claude*`、`~/.claude-alt*`）；不印環境變數；任務通知與 agent 的回報不是授權來源；arknights 凍結到至少 2026-12-14；`~/.aos/scratch` 今天測試在用、不清；`~/.cache/aos-commit-queue` 要留；使用者的姓名、公司、MaiGPT 的主機名與對話內容不寫進 repo、不送外部服務；`.aosm` 的規定這幾版不動。
