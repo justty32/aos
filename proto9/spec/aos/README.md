@@ -20,7 +20,7 @@
 
 呼叫格式沒有自己的檔：它併進了 [base.md](base.md)（aos 基礎通用規範）的「二、通則：呼叫」，所有領域都要守。
 
-介面通用規範以本夾的 [iface.md](iface.md) 為準；根層的 [iface.md](../iface.md)、[obey.md](../../archive/spec/obey.md) 只剩程式照著做、本夾還沒寫到的細則，不算規定；規定以本夾為準。
+介面通用規範以本夾的 [iface.md](iface.md) 為準；根層的 [iface.md](../iface.md) 只剩程式照著做、本夾還沒寫到的細則，不算規定（舊的 [obey.md](../../archive/spec/obey.md) 已進 `proto9/archive/spec/`）；規定以本夾為準。
 
 基礎通用規範：
 
@@ -46,6 +46,12 @@
 | [iface.md](iface.md) | 介面通用規範 | 0.3.0 | 基礎通用規範 ≥ 0.1.0 |
 | [iface-check.md](iface-check.md) | 介面檢查程式 | 0.2.1 | 基礎通用規範 ≥ 0.1.0、介面通用規範 ≥ 0.3.0、proc ≥ 0.2.0、kernel ≥ 0.2.0 |
 | [home.md](home.md) | 安裝佈局（$AOS_HOME） | 0.3.0 | kernel ≥ 0.2.0、tooldef ≥ 0.2.0（不是呼叫格式上的規範） |
+
+工具包（1 個；給人用的，不是呼叫規則本身，別的實作不必有）：
+
+| 檔 | 系列 | 版號 | 需要 |
+|---|---|---|---|
+| [tool-shell.md](tool-shell.md) | aoscall介面 | 0.1.0 | 基礎通用規範 ≥ 0.4.0、proc ≥ 0.2.0 |
 
 已拿掉的（檔留著，裡面只寫拿掉了；拿掉前的全文看 git 歷史）：
 
@@ -90,6 +96,7 @@ eca、agent 本體主線、llm介面 ← 擴充 eca-a2a
 基礎通用規範、proc、hook介面、llm介面、kernel ← llm kernel
 基礎通用規範、介面通用規範、proc、kernel ← 介面檢查程式
 kernel、tooldef ← 安裝佈局
+基礎通用規範、proc ← aoscall介面（工具包）
 ```
 
 有幾對是互相需要的：proc 與 kernel、agent 本體主線與 agent・原始碼、agent 本體主線與 timer、agent 本體主線與 mail（另外 proc → agent・原始碼 → kernel → proc 繞成一圈）。這是照條文實際用到的照實列的，沒有為了不成圈而少列（使用者第 214 段第 1 題）。「需要」只列條文裡直接用到的；只是舉例、拿來比、提醒、說明出處的引用不列，每個檔列了誰、沒列誰各因為哪一條，在 `map/` 那個檔的「檔頭的需要」一節。

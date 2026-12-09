@@ -1,4 +1,4 @@
-「aoscall 不帶參數進一個還是 zsh 的介面」如果要寫進工具包規範，條文大概長這樣（AI 擬的草稿，正式規範 `proto9/spec/aos/` 沒動、沒升版號，等使用者看了再說）。
+「aoscall 不帶參數進一個還是 zsh 的介面」如果要寫進工具包規範，條文大概長這樣（AI 擬的草稿，正式規範 `proto9/spec/aos/` 沒動、沒升版號，等使用者看了再說）。使用者第 286 段說可以收進規範：已照原型實際的行為收成 [`proto9/spec/aos/tool-shell.md`](../../../proto9/spec/aos/tool-shell.md)（aoscall介面 0.1.0），收進的那個 commit（線 p9-shell-spec-1209）之後以規範為準，這份不再改；最後一節四點記成洞 202～205（[map/tool-shell.md](../../../proto9/spec/aos/map/tool-shell.md)）。
 
 # aoscall 介面：條文草稿（12-09）
 
