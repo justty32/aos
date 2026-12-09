@@ -34,7 +34,7 @@ mkdir -p "$D/bin" "$D/lib" "$D/src" "$D/tool" "$D/iface" "$D/doc" "$L" "$D/lib/c
 for f in "$P"/*; do
   b=$(basename "$f")
   case "$b" in
-    defs|tools|tests|docs|__pycache__|run.sh|real.sh|out.txt|real-out.txt|README.md) continue;;
+    defs|tools|tests|docs|__pycache__|run.sh|real.sh|eca.sh|out.txt|real-out.txt|eca-out.txt|README.md) continue;;
   esac
   cp -a "$f" "$L/" || die "copy $b failed"
 done
@@ -99,7 +99,7 @@ cat > "$D/src/llm/llm/conf.json" <<EOF || die "write conf.json failed"
 EOF
 
 # bin/: what a person types, as relative links into lib/ (the programs find their neighbours through the real path).
-for c in kernel aoscall layout-check llm-kernel user-brain aos-user; do
+for c in kernel aoscall layout-check llm-kernel user-brain aos-user aos-mcp eca-llm; do
   ln -s "../lib/$LIBNAME/$c" "$D/bin/$c" || die "link bin/$c failed"
 done
 for c in schema-check iface-check iface-ls iface-test; do
@@ -117,4 +117,5 @@ python3 -m compileall -q "$D/lib" >/dev/null || die "compileall failed"
 # no write permission left for anyone but the owner; nothing under $D is written by aos itself (home.md rule 12).
 chmod -R go-w "$D" || die "chmod failed"
 echo "installed: $D"
-echo "next: export AOS_HOME=$D  (and add \$AOS_HOME/bin to PATH)"
+echo "next: in your shell's profile: export AOS_HOME=$D; export PATH=\$AOS_HOME/bin:\$PATH"
+echo "      and, once your brain B runs (aoscall <K> kernel exec \$AOS_HOME/bin/user-brain): export AOS_USER=<K>/kernel/procs/<B>  (user.md: then aos-user <command> talks to B)"

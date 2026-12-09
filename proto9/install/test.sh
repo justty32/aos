@@ -37,7 +37,7 @@ rm -rf "$W/with space"
 echo; echo "# 2. the layout (home.md)"
 for d in bin lib src tool iface doc; do c "2.1 \$AOS_HOME/$d/ is a folder (rules 2-7)" test -d "$H/$d" -a ! -L "$H/$d"; done
 c "2.2 nothing else at the top" bash -c '[ "$(ls -A "$0" | tr "\n" " ")" = "bin doc iface lib src tool " ]' "$H"
-for x in kernel aoscall layout-check llm-kernel user-brain aos-user schema-check iface-check iface-ls iface-test; do
+for x in kernel aoscall layout-check llm-kernel user-brain aos-user aos-mcp eca-llm schema-check iface-check iface-ls iface-test; do
   c "2.3 bin/$x: a link into lib/, executable (rules 2, 8, 9)" bash -c '[ -L "$0" ] && [ -x "$0" ] && case "$(realpath "$0")" in "$1"/lib/*) true;; *) false;; esac' "$H/bin/$x" "$H"
 done
 c "2.4 bin/ holds only executables (rule 8)" bash -c 'for f in "$0"/bin/*; do [ -f "$f" ] && [ -x "$f" ] || exit 1; done' "$H"
@@ -52,6 +52,8 @@ c "2.12 every link stays inside the tree (copied, not linked back to the repo)" 
 c "2.13 every link resolves" bash -c '[ -z "$(find "$0" -xtype l)" ]' "$H"
 c "2.14 no key in the tree: no *.key, conf.json has no key_file (rule 13)" bash -c '[ -z "$(find "$0" -name "*.key")" ] && ! grep -q key_file "$0/src/llm/llm/conf.json"' "$H"
 c "2.15 nothing in the tree names the repo (no path back into it)" bash -c '! grep -rIl -- "$1" "$0"' "$H" "$(cd "$HERE/../.." && pwd)"
+c "2.16 src/eca: an eca's source folder: .exec runs, agent/llm is the tree's own eca-llm (a relative path inside the tree; round 14)" \
+  bash -c '[ -x "$0/src/eca/.exec" ] && read -r f r < "$0/src/eca/agent/llm" && case "$f" in /*) false;; esac && [ "$(realpath -m "$0/src/eca/agent/$f")" = "$0/lib/agent-1207/eca-llm" ] && [ -x "$0/src/eca/agent/$f" ]' "$H"
 
 export AOS_HOME=$H
 export PATH=$H/bin:/usr/bin:/bin
@@ -60,6 +62,16 @@ echo; echo "# 3. the checkers from bin/ (rule 2)"
 for x in schema-check iface-check iface-ls iface-test; do c "3.1 $x --help -> 0" "$x" --help; done
 OUT=$(iface-ls "$H/iface/tools" 2>&1); rc=$?
 [ $rc = 0 ] && ok "3.2 iface-ls \$AOS_HOME/iface/tools -> 0" || no "3.2 iface-ls \$AOS_HOME/iface/tools -> 0" "rc=$rc: $(printf '%s' "$OUT" | head -2)"
+# hole 162: iface/tool found tool_lib.py at ../py (only there in the repo); the installed copy has it in lib/checkers/
+mkdir -p "$R/tt" && printf '#!/bin/sh\necho hi\n' > "$R/tt/hi" && chmod +x "$R/tt/hi" \
+  && printf '{"name": "hi", "description": "Say hi.", "inputSchema": {"type": "object", "properties": {}}}\n' > "$R/tt/hi.json" \
+  && printf '#!/bin/sh\n' > "$R/tt/bad" && chmod +x "$R/tt/bad"
+OUT=$("$H/iface/tool" "$R/tt/hi" 2>&1); rc=$?
+[ $rc = 0 ] && [ -z "$OUT" ] && ok "3.3 \$AOS_HOME/iface/tool <a tool that fits> -> 0, nothing printed (hole 162: finds lib/checkers/tool_lib.py)" || no "3.3 iface/tool from the tree (hole 162)" "rc=$rc: $(printf '%s' "$OUT" | head -3)"
+OUT=$("$H/iface/tool" "$R/tt/bad" 2>&1); rc=$?
+[ $rc = 1 ] && printf '%s\n' "$OUT" | grep -q "^$R/tt/bad.json: " && ! printf '%s' "$OUT" | grep -q Traceback && ok "3.4 ... a tool without T.json -> 1, one 'path: reason' line, no Traceback" || no "3.4 iface/tool on a tool that does not fit -> 1" "rc=$rc: $(printf '%s' "$OUT" | head -3)"
+OUT=$("$H/iface/tools" "$R/tt" 2>&1); rc=$?
+[ $rc = 1 ] && ! printf '%s' "$OUT" | grep -q Traceback && ok "3.5 \$AOS_HOME/iface/tools <the folder> -> 1 (it runs iface/tool next to it; bad does not fit)" || no "3.5 iface/tools from the tree" "rc=$rc: $(printf '%s' "$OUT" | head -3)"
 
 BEFORE=$(snap)
 echo; echo "# 4. run from the installed copy only (AOS_HOME=$H; running things under $R, rule 11)"
@@ -90,9 +102,39 @@ B=$K/kernel/procs/$(printf '%s\n' "$OUT" | tail -1)
 waitfor '[ -S "$B/.sock" ]' 300 || true
 OUT=$(AOS_USER=$B aos-user ls 2>&1); rc=$?
 [ $rc = 0 ] && ok "4.11 bin/aos-user ls (AOS_USER=B) -> 0" || no "4.11 aos-user ls" "rc=$rc: $OUT"
+# user.md header and rule 5: AOS_USER (absolute) is set in the shell's profile like AOS_HOME; here a fake profile in the run
+# folder, read by a fresh bash that has no AOS_* of its own (the real profile is never touched)
+PROF=$R/fake-profile
+printf 'export AOS_HOME=%s\nexport PATH=$AOS_HOME/bin:/usr/bin:/bin\nexport AOS_USER=%s\n' "$H" "$B" > "$PROF"
+OUT=$(env -u AOS_HOME -u AOS_USER bash --noprofile --norc -c '. "$0"; aos-user ls; echo "rc=$?"; aoscall "$AOS_USER" state' "$PROF" 2>&1); rc=$?
+printf '%s\n' "$OUT" | grep -q '^rc=0$' && printf '%s\n' "$OUT" | tail -1 | grep -q '^running$' \
+  && ok "4.12 a fake shell profile sets AOS_HOME, PATH, AOS_USER: a new shell runs aos-user ls -> 0, aoscall \$AOS_USER state -> running (user.md header, rule 5)" \
+  || no "4.12 aos-user through a fake profile" "rc=$rc: $(printf '%s' "$OUT" | tail -3)"
+OUT=$(env -u AOS_USER aos-user ls 2>&1); rc=$?
+[ $rc = 2 ] && printf '%s\n' "$OUT" | head -1 | grep -q '^error: aos-user: AOS_USER' && ok "4.13 aos-user with no AOS_USER -> 2, 'error: aos-user: AOS_USER ...'" || no "4.13 aos-user with no AOS_USER -> 2" "rc=$rc: $OUT"
+# aos mcp from bin/ (round 14): an MCP server over stdio for one agent's own tools
+OUT=$(printf '%s\n' '{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "0"}}}' \
+  '{"jsonrpc": "2.0", "method": "notifications/initialized"}' '{"jsonrpc": "2.0", "id": 2, "method": "tools/list"}' \
+  '{"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "add", "arguments": {"a": 2, "b": 3}}}' \
+  | AOS_AGENT_SELF=$A timeout 60 aos-mcp 2>&1); rc=$?
+[ $rc = 0 ] && printf '%s\n' "$OUT" | python3 -c '
+import json, sys
+r = {m["id"]: m for m in map(json.loads, sys.stdin) if "id" in m}
+names = sorted(t["name"] for t in r[2]["result"]["tools"])
+ok = "add" in names and "echo" in names and r[3]["result"]["content"][0]["text"].strip() == "5" and not r[3]["result"]["isError"]
+sys.exit(0 if ok else 1)' && ok "4.14 bin/aos-mcp (AOS_AGENT_SELF=alice): initialize, tools/list has add and echo, tools/call add {2,3} -> 5" \
+  || no "4.14 bin/aos-mcp" "rc=$rc: $(printf '%s' "$OUT" | head -c 400)"
+# the eca example source (round 14): starts, its llm is the tree's eca-llm; peek status needs no CLI and calls no model
+OUT=$(aoscall "$K" kernel exec "$H/src/eca" 2>&1); rc=$?
+EN=$(printf '%s\n' "$OUT" | tail -1); EA=$K/kernel/procs/$EN
+waitfor '[ -S "$EA/.sock" ]' 300 || true
+OUT2=$(aoscall "$EA" eca peek status 2>&1); rc2=$?
+[ $rc = 0 ] && [ $rc2 = 0 ] && printf '%s\n' "$OUT2" | grep -q '^cli: claude --model haiku$' && printf '%s\n' "$OUT2" | grep -q '^screen: closed$' \
+  && ok "4.15 kernel exec \$AOS_HOME/src/eca -> an eca; eca peek status -> cli: claude --model haiku, screen: closed (no model call)" \
+  || no "4.15 src/eca + eca peek status" "rc=$rc/$rc2: $OUT | $OUT2"
 
 echo; echo "# 5. stop"
-for p in alice "$LN" "$(basename "$B")"; do aoscall "$K" kernel kill "$p" >/dev/null 2>&1; done
+for p in alice "$LN" "$(basename "$B")" "$EN"; do aoscall "$K" kernel kill "$p" >/dev/null 2>&1; done
 kill "$KPID" 2>/dev/null
 waitfor '! kill -0 "$KPID" 2>/dev/null' 300 && ok "5.1 the kernel ended" || no "5.1 the kernel ended"
 KPID=

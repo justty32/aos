@@ -15,7 +15,12 @@ jsonschema; stdout line 1 "error: ...").
 JSON Schema checks use the jsonschema package when python sees it, else a small builtin subset."""
 import os, sys
 sys.dont_write_bytecode = True
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "py"))
+HERE = os.path.dirname(os.path.realpath(__file__))
+# where tool_lib.py is: an installed AOS_HOME has it in lib/checkers/ (proto9/install), the repo in py/ (hole 162)
+for _d in (os.path.join(HERE, "..", "lib", "checkers"), os.path.join(HERE, "..", "py")):
+    if os.path.isfile(os.path.join(_d, "tool_lib.py")):
+        sys.path.insert(0, _d)
+        break
 import tool_lib  # noqa: E402
 
 if len(sys.argv) != 2 or sys.argv[1].startswith("-"):
