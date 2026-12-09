@@ -186,6 +186,8 @@
   - → **`proto9/spec/` 到一個段落後照 wf 的 tidy 流程（`wf/workflows/tidy/`）拆檔＋整理**。〔頂層的讀法：「一個段落」＝規範第十四輪交件、規範夾沒人在改的時候；先派唯讀的盤點，搬檔等那時再動；刪檔照舊要他當場確認〕
 - 第 265 段（12-09 早 11:06，公司，接上一段。頂層剛派了唯讀的盤點，他補一句：）：「全部都要拆，不分原話啥的」
   - → **`proto9/spec/` 裡過大的檔全都拆，原話檔也拆**，不因爲是原話、是變更表、是條文全文就留著不動。〔頂層的讀法與補的：原話檔照段號區間拆、段號不變、他的原文一字不少、原路徑留當入口；條文全文拆的時候條號不重編、版號不變〕
+- 第 266 段（12-09 早 11:18，公司。`~/aos9` 換成第十六輪了，他改好殼設定、問完 `aos9-up` 與 `AOS9_CWD` 之後說：）：「啊，那個eca-claude啊，可以的話我希望他能夠跟我不經過proto9 aos體系起來的一樣，各種功能都有。不然以前我用proto8的時候，我想弄artifact，artifact沒有，也沒辦法跟claude自己的子agent傳遞訊息」
+  - → **安裝附的 `eca-claude`，裡面的 Claude Code 要跟他平常直接開的一樣、各種功能都有**（artifact、跟 Claude 自己的子 agent 傳訊息都要能用）。〔頂層查到的原因：`src/eca-claude/agent/llm` 帶了 `--tools Read,Write,Edit,Glob,Grep,Bash,Agent,Skill`（內建工具只剩這八樣，沒有 SendMessage、ToolSearch 等）與 `--permission-mode dontAsk --allowedTools …,mcp__aos`（清單外的一律拒絕，artifact 那個 MCP 也在清單外）。權限要怎麼放，另問他〕
 
 ## 先放著的（從 UA 帶過來，之後在這裡更新）
 
