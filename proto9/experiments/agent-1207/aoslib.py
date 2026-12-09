@@ -1,4 +1,4 @@
-# aoslib.py: shared pieces of the agent-1207 prototype -- the aos base spec's call rules (spec-1208 base.md section 2; was call format v0.0.9-v0.0.12) (rule 4 lookup: down only, shallow first or "deep" from .aosm; self-exec, .sock, .in/.out FIFOs, a plain file prints itself; rule 6: a reply handed over ends with the trailer "\0exit N\n", the caller strips it and N is the exit code, no trailer = failed, 125), a tiny unix-socket server (sends the trailer; on stop, ends the input of the calls in flight and waits for them), long socket paths through /proc/self/fd, an argparse that raises, the unix-path check, a daemon's own log file, the find-a-file rule, role-JSON reading, a small JSON Schema subset, tooldef reading.
+# aoslib.py: shared pieces of the agent-1207 prototype -- the aos base spec's call rules (spec-1208 base.md section 2; was call format v0.0.9-v0.0.12) (rule 4 lookup, base spec 0.3.0: down only, deep first, a plain file last, "shallow" from .aosm; self-exec, .sock, .in/.out FIFOs, a plain file prints itself; rule 6: a reply handed over ends with the trailer "\0exit N\n", the caller strips it and N is the exit code, no trailer = failed, 125), a tiny unix-socket server (sends the trailer; on stop, ends the input of the calls in flight and waits for them), long socket paths through /proc/self/fd, an argparse that raises, the unix-path check, a daemon's own log file, the find-a-file rule, role-JSON reading, a small JSON Schema subset, tooldef reading.
 import argparse, json, os, re, select, signal, socket, stat, subprocess, sys, threading, time
 
 ERR = 'error: '      # our habit only (no longer how a failure is told: that is the exit code, call format v0.0.9 rule 6)
@@ -186,39 +186,52 @@ def is_plain_file(p):
 
 
 def lookup_mode(root):
-    """"shallow" (the default) or "deep" when ROOT/.aosm (JSON) says {"lookup": "deep"}. Only the given root's .aosm is read."""
+    """"deep" (the default since base spec 0.3.0 call rule 4) or "shallow" when ROOT/.aosm (JSON) says {"lookup": "shallow"}
+    ("deep" there is the default too; a bad or missing .aosm is the default). Only the given root's .aosm is read."""
     try:
         with open(os.path.join(root, '.aosm'), encoding='utf-8') as fh:
             v = json.load(fh)
-        return 'deep' if isinstance(v, dict) and v.get('lookup') == 'deep' else 'shallow'
+        return 'shallow' if isinstance(v, dict) and v.get('lookup') == 'shallow' else 'deep'
     except (OSError, ValueError):
-        return 'shallow'
+        return 'deep'
 
 
 def _name_ok(a):
-    return bool(a) and '/' not in a and a not in ('.', '..')
+    """Rule 4 (base spec 0.3.0): going down, only plain names: no "/", not starting with "-", not "." or "..", not empty."""
+    return bool(a) and '/' not in a and a not in ('.', '..') and not a.startswith('-')
+
+
+def _there(q):
+    """Rule 4: going down stops where nothing is there; N/a.sock, or N/a.in with N/a.out, count as N/a being there."""
+    return os.path.lexists(q) or method(q) is not None
 
 
 def resolve(root, argv):
-    """Rule 4: (N, a b c) == (N/a, b c). Down only, never up. Shallow (default): N callable -> all of argv to N; else
-    N/a, and so on. Deep (.aosm "lookup": "deep"): from the deepest N/a/b/c, one level back while it cannot be called.
-    Where the search ends on a plain file (no exec bit, not a socket), calling it = printing it; the rest of argv and
-    stdin are ignored. Returns (kind, target, rest_argv) with kind exec|sock|inout|file, or None."""
+    """Rule 4 (base spec 0.3.0): (N, a b c) == (N/a, b c). Down only, never up. Deep (the default): walk down argv over
+    plain names (_name_ok) while the next one is there, to the deepest N/a/b/c; try from there: callable (rules 2, 3:
+    self-exec, .exec, .sock, .in/.out) -> the rest of argv to it; else one level back, and so on, N itself last. A plain
+    file (no exec bit, not a socket) counts last: only when nothing on the way is callable and the deepest reached is such
+    a file, calling it = printing it; the rest of argv and stdin are ignored. Shallow (N/.aosm "lookup": "shallow"): N
+    callable -> all of argv to N; else N/a, and so on (a plain file met on the way is printed). .exec is nothing apart:
+    N/a/.exec is N/a called. Returns (kind, target, rest_argv) with kind exec|sock|inout|file, or None."""
     root = os.path.abspath(root)
     if lookup_mode(root) == 'deep':
         chain, p = [(root, 0)], root
         for k, a in enumerate(argv):
             if not os.path.isdir(p) or not _name_ok(a):
                 break
-            p = os.path.join(p, a)
+            q = os.path.join(p, a)
+            if not _there(q):
+                break
+            p = q
             chain.append((p, k + 1))
-        last = chain[-1][0]
         for p, k in reversed(chain):
             m = method(p)
             if m:
                 return m[0], m[1], list(argv[k:])
-            if p == last and is_plain_file(p):
-                return 'file', p, list(argv[k:])
+        p, k = chain[-1]
+        if is_plain_file(p):
+            return 'file', p, list(argv[k:])
         return None
     p = root
     for k in range(len(argv) + 1):

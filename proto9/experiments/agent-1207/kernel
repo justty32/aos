@@ -55,8 +55,8 @@ def top(argv, stdin, out):
 set_state('running')
 signal.signal(signal.SIGTERM, lambda *_: done.set())
 signal.signal(signal.SIGINT, lambda *_: done.set())
+k.serve()     # K/kernel/... first, K/.sock last: once K/.sock answers, the deeper ones do too (rule 4 looks deep first)
 top_srv = L.serve(os.path.join(K, '.sock'), top, 'kernel')
-k.serve()
 k.log(f'up: {K}')
 k.wake_all()
 while not done.wait(0.2):

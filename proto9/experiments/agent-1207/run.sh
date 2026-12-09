@@ -42,6 +42,7 @@ PASS=0; FAIL=0
 . "$ME/tests/17-round13.sh"
 . "$ME/tests/18-round14.sh"
 . "$ME/tests/19-aos-mcp.sh"
+. "$ME/tests/20-round15.sh"
 . "$ME/tests/13-end.sh"
 
 echo

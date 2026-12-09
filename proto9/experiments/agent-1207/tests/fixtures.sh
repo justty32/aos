@@ -65,9 +65,9 @@ printf '#!/bin/sh\n# errer: writes to stderr only\necho to-stderr >&2\n' > "$W/e
 mkdir -p "$W/both"; printf '#!/bin/sh\necho via-exec\n' > "$W/both/.exec"
 cat > "$W/envproc" <<EOF
 #!/bin/sh
-# envproc: a bare proc for kernel exec: records its argv count and AOS_PROC_SELF, writes state there, then sleeps
+# envproc: a bare proc for kernel exec: records its argv count and AOS_PROC_SELF, writes state (running, proc 0.4.x) there, then sleeps
 echo "argc=\$# self=\${AOS_PROC_SELF:-none} kernel=\${AOS_KERNEL:-none} cwd=\$(pwd)" > "$W/envproc.out"
-echo idle > "\$AOS_PROC_SELF/state"
+echo running > "\$AOS_PROC_SELF/state"
 echo envproc-said-this-on-stdout; echo envproc-said-this-on-stderr >&2
 exec sleep 120
 EOF
@@ -96,9 +96,9 @@ s = HTTPServer(('127.0.0.1', 0), H)
 open(os.path.join(D, 'oai.port.tmp'), 'w').write(str(s.server_address[1])); os.replace(os.path.join(D, 'oai.port.tmp'), os.path.join(D, 'oai.port'))
 s.serve_forever()
 EOF
-mkdir -p "$W/look/sub" "$W/deep/sub" "$W/badaosm/sub"
-for d in look deep badaosm; do printf '#!/bin/sh\necho "%s-exec: $*"\n' "$d" > "$W/$d/.exec"; printf '#!/bin/sh\necho "sub-exec: $*"\n' > "$W/$d/sub/.exec"; echo "notes text" > "$W/$d/notes"; chmod +x "$W/$d/.exec" "$W/$d/sub/.exec"; done
-echo '{"lookup": "deep"}' > "$W/deep/.aosm"; echo 'not json' > "$W/badaosm/.aosm"
+mkdir -p "$W/look/sub" "$W/deep/sub" "$W/badaosm/sub" "$W/shallow/sub"
+for d in look deep badaosm shallow; do printf '#!/bin/sh\necho "%s-exec: $*"\n' "$d" > "$W/$d/.exec"; printf '#!/bin/sh\necho "sub-exec: $*"\n' > "$W/$d/sub/.exec"; echo "notes text" > "$W/$d/notes"; chmod +x "$W/$d/.exec" "$W/$d/sub/.exec"; done
+echo '{"lookup": "deep"}' > "$W/deep/.aosm"; echo 'not json' > "$W/badaosm/.aosm"; echo '{"lookup": "shallow"}' > "$W/shallow/.aosm"
 cat > "$W/ioserver.py" <<'PYEOF'
 # ioserver.py: serves BASE+"in" / BASE+"out" (call format 3b, two FIFOs): reads one request until the writer closes .in,
 # replies "io argv=[line 1] stdin=[the rest]" on .out, then the trailer "\0exit 0\n" (v0.0.9 rule 6; not with MODE

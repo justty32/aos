@@ -25,7 +25,7 @@ xt "2.5 ... add the same: x://y is not a unix path" E '^error: kernel .*: kernel
 x "$C" "$K" kernel exec "$W/envproc"; EID=$(printf '%s\n' "$OUT" | tail -1)
 t "2.1 exec a bare proc (a shell script)" 0 '^envproc$'
 c "2.1 ... it got no argv, AOS_PROC_SELF = K/kernel/procs/envproc (absolute), AOS_KERNEL = K (kernel v0.1.5), cwd there" waitfor '[ "$(cat "$W/envproc.out" 2>/dev/null)" = "argc=0 self=$K/kernel/procs/envproc kernel=$K cwd=$K/kernel/procs/envproc" ]'
-c "2.1 ... and wrote its state there" [ "$(first "$K/kernel/procs/$EID/state")" = idle ]
+c "2.1 ... and wrote its state there (running: proc 0.4.x, the first line is running or stopping)" [ "$(first "$K/kernel/procs/$EID/state")" = running ]
 c "2.1 ... what it printed (stdout and stderr) is in its log, PROC/log (kernel v0.1.3), nowhere else" bash -c 'grep -qx envproc-said-this-on-stdout "$0/kernel/procs/envproc/log" && grep -qx envproc-said-this-on-stderr "$0/kernel/procs/envproc/log" && [ "$(grep -rls -D skip envproc-said-this "$0" "$1" | wc -l)" = 1 ]' "$K" "$W/kernel.log"
 c "2.1 the kernel writes its own log into K/log (kernel rule 29; no K/kernel/log any more); what it was started with gets nothing" bash -c 'grep -qE "^$2 kernel: up: $0\$" "$0/log" && [ ! -e "$0/kernel/log" ] && [ ! -s "$1" ]' "$K" "$W/kernel.log" "$TS"
 xt "2.1 ... kill it (through the root K/kernel/kill: the kernel serves K/kernel/kill.sock)" 0 '' "$C" "$K/kernel/kill" "$EID"

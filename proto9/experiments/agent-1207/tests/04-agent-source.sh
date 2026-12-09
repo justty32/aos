@@ -1,6 +1,7 @@
 # tests/04-agent-source.sh: run.sh section 4 (agent source v0.1.0-0.1.3); sourced by run.sh in order, it goes on from the state the sections before it left (the kernel $K, the agents and variables). Not a script of its own.
 echo; echo "# 4. agent source v0.1.0-0.1.3"
 newagent; P4=$P
+waitfor '[ -S "$P4/.sock" ]' 200      # kernel exec does not wait for the .sock (a busy machine: round 15)
 xt "4.0 kernel exec S starts one; src points back to S" 0 "^$S\$" "$C" "$P4" src
 xt "4.1 S agent ask: one-shot answer" 0 '^echo: one shot$' "$C" "$S" agent ask one shot
 xt "4.1 ... with S's tools" 0 '^tool results: 5$' "$C" "$S" agent ask 'use add {"a": 2, "b": 3}'
@@ -20,7 +21,11 @@ xt "4.2 S agent hook ls (events and counts)" 0 "^before_tool${TAB}1\$" "$C" "$S"
 xt "4.2 S agent hook ls -a" 0 "^before_tool${TAB}deny-danger${TAB}blockable${TAB}" "$C" "$S" agent hook ls -a
 xt "4.2 S agent hook before_tool ls" 0 "^deny-danger${TAB}blockable${TAB}" "$C" "$S" agent hook before_tool ls
 xt "4.2 read-only: S agent system set -> 2" E2 'read-only' "$C" "$S" agent system set
-xt "4.2 read-only: S agent tools add -> 2" E2 'read-only' "$C" "$S" agent tools add "$ME/tools/fail"
+xt "4.2 read-only: S agent tools add -> 2 (S/.aosm says shallow: the source answers before its tool named add, ours, round 15)" E2 'read-only' "$C" "$S" agent tools add "$ME/tools/fail"
+# base 0.3.0 rule 4 with no .aosm: the same folder without it (its agent/ is S's): the tool named add is called first
+SN=$W/src-noaosm; mkdir -p "$SN"; ln -s "$ME/agent-src" "$SN/.exec"; ln -s "$S/agent" "$SN/agent"
+x "$C" "$SN" agent tools add "$ME/tools/fail"; c "4.2 base 0.3.0 rule 4: a source folder with no .aosm: S agent tools add -> the tool named add is called first (exit 1), not read-only" bash -c '[ "$0" = 1 ] && ! printf "%s" "$1" | grep -q read-only' "$RC" "$OUT"
+xt "4.2 ... a file that is not callable is not called first (agent llm: the source answers)" 0 'fake-llm' "$C" "$SN" agent llm
 mkdir -p "$W/src-empty"; ln -s "$ME/agent-src" "$W/src-empty/.exec"
 x "$C" "$W/src-empty" agent llm; c "4.2 nothing there -> llm prints empty" [ "$RC" = 0 -a -z "$OUT" ]
 x "$C" "$W/src-empty" agent system; c "4.2 ... system prints empty" [ "$RC" = 0 -a -z "$OUT" ]
@@ -48,10 +53,15 @@ xt "4.3 .json with one entry" 0 '^one entry$' "$C" "$F" agent system
 echo "exact" > "$F/agent/system"
 xt "4.3 find rule: N itself first" 0 '^exact$' "$C" "$F" agent system
 xt "4.3 llm is found by the same rule (llm.txt)" 0 'fake-llm --model from-txt$' "$C" "$F" agent llm
-F2=$W/src-f2; mkdir -p "$F2/agent"; ln -s "$ME/agent-src" "$F2/.exec"; mkfifo "$F2/agent/system.in" "$F2/agent/system.out"
+F2=$W/src-f2; mkdir -p "$F2/agent"; ln -s "$ME/agent-src" "$F2/.exec"; printf '{"lookup": "shallow"}\n' > "$F2/.aosm"; mkfifo "$F2/agent/system.in" "$F2/agent/system.out"
 echo "plain sock-named" > "$F2/agent/system.sock"; ln -s "$K/.sock" "$F2/agent/llm.sock"
-xt "4.3 find rule x .sock/.in/.out names (user-advice 12-07, part 69): a plain system.sock is content; the FIFOs system.in/.out are not" 0 '^plain sock-named$' "$C" "$F2" agent system
+xt "4.3 find rule x .sock/.in/.out names (user-advice 12-07, part 69), F2/.aosm shallow: a plain system.sock is content; the FIFOs system.in/.out are not" 0 '^plain sock-named$' "$C" "$F2" agent system
 x "$C" "$F2" agent llm; c "4.3 ... a real socket llm.sock is not content (skipped): llm prints empty" [ "$RC" = 0 -a -z "$OUT" ]
+# base 0.3.0 rule 4 with no .aosm: the FIFOs and the real socket are called first (deep first)
+rm "$F2/.aosm"
+xt "4.3 base 0.3.0 rule 4: no .aosm: FIFOs system.in/.out are called first (nobody reads them) -> 126" E126 'cannot use' "$C" "$F2" agent system
+xt "4.3 ... a real socket llm.sock is called first (here the kernel: unknown call) -> 2" E2 'unknown call' "$C" "$F2" agent llm
+printf '{"lookup": "shallow"}\n' > "$F2/.aosm"
 mkdir -p "$F/agent/hooks/received/notify" "$F/agent/hooks/done/blockable" "$F/agent/hooks/before_received/blockable"
 ln -s "$W/h/log-ev" "$F/agent/hooks/received/notify/log-ev"; ln -s "$W/h/always-no" "$F/agent/hooks/done/blockable/always-no"
 ln -s "$W/h/deny-word" "$F/agent/hooks/before_received/blockable/deny-word"

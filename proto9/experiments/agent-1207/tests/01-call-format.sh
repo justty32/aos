@@ -5,15 +5,24 @@ xt "1.2 self-exec a folder (N/.exec <argv>)" 0 'fake-llm --model alice-1' "$C" "
 IN='stdin is ignored' xt "1.4 S/agent cannot be called, so S/agent llm goes down to S/agent/llm, a plain file: printed as is" 0 '^\.\./\.\./\.\./fake-llm --model alice-1$' "$C" "$S/agent" llm
 c "1.4 ... (just its content)" [ "$OUT" = "$(cat "$S/agent/llm")" ]
 IN='ignored' xt "1.4 a plain file as the root: printed; the rest of argv and stdin are ignored" 0 '^\.\./\.\./\.\./fake-llm --model alice-1$' "$C" "$S/agent/llm" more args
-xt "1.4 down only, shallow first: N callable -> all of argv to N (look/sub/.exec is not used)" 0 '^look-exec: sub x$' "$C" "$W/look" sub x
+xt "1.4 base spec 0.3.0 rule 4: deep first by default: look sub x -> look/sub/.exec gets x (not look/.exec)" 0 '^sub-exec: x$' "$C" "$W/look" sub x
 xt "1.4 ... N/a when given as the root" 0 '^sub-exec: x$' "$C" "$W/look/sub" x
 xt "1.4 never up: look/nosuch cannot be called -> nothing (look/.exec above it is not tried)" E127 'nothing to call at .*look/nosuch \(looked down only' "$C" "$W/look/nosuch" x
 xt "1.4 ... nor S/agent/nosuch (S/.exec is above)" E127 'nothing to call' "$C" "$S/agent/nosuch"
-xt "1.4 shallow: look notes -> look/.exec gets 'notes'" 0 '^look-exec: notes$' "$C" "$W/look" notes
-xt "1.4 .aosm {\"lookup\": \"deep\"}: the deepest callable wins (deep/sub/.exec)" 0 '^sub-exec: x$' "$C" "$W/deep" sub x
+xt "1.4 a plain file counts last: look notes -> look/.exec gets 'notes' (look/notes is not printed while look is callable)" 0 '^look-exec: notes$' "$C" "$W/look" notes
+xt "1.4 ... the same with more argv: look notes extra -> look/.exec gets it all" 0 '^look-exec: notes extra$' "$C" "$W/look" notes extra
+xt "1.4 ... nothing callable on the way and the deepest is a folder: S/agent tools -> nothing to call" E127 'nothing to call' "$C" "$S/agent" tools
+xt "1.4 going down stops where nothing is there: look nosub x -> look/.exec gets it all" 0 '^look-exec: nosub x$' "$C" "$W/look" nosub x
+xt "1.4 ... and at the first name that is not plain: look -x sub -> look/.exec (a leading -)" 0 '^look-exec: -x sub$' "$C" "$W/look" -x sub
+xt "1.4 ... look .. look sub -> look/.exec (.. is not walked)" 0 '^look-exec: \.\. look sub$' "$C" "$W/look" .. look sub
+xt "1.4 ... look . sub -> look/.exec (. is not walked)" 0 '^look-exec: \. sub$' "$C" "$W/look" . sub
+xt "1.4 ... look sub/../sub x -> look/.exec (a name with / is not walked, though it names look/sub)" 0 '^look-exec: sub/\.\./sub x$' "$C" "$W/look" sub/../sub x
+xt "1.4 .aosm {\"lookup\": \"shallow\"}: N callable -> all of argv to N (shallow/sub/.exec is not used)" 0 '^shallow-exec: sub x$' "$C" "$W/shallow" sub x
+xt "1.4 ... shallow: shallow notes -> shallow/.exec gets 'notes'" 0 '^shallow-exec: notes$' "$C" "$W/shallow" notes
+xt "1.4 .aosm {\"lookup\": \"deep\"} is the default too: the deepest callable wins (deep/sub/.exec)" 0 '^sub-exec: x$' "$C" "$W/deep" sub x
 xt "1.4 ... deep: cannot call deep/nosub -> one level back (deep/.exec gets it all)" 0 '^deep-exec: nosub x$' "$C" "$W/deep" nosub x
-xt "1.4 ... deep: the deepest is a plain file -> printed" 0 '^notes text$' "$C" "$W/deep" notes extra
-xt "1.4 ... a bad .aosm counts as the default (shallow)" 0 '^badaosm-exec: sub x$' "$C" "$W/badaosm" sub x
+xt "1.4 ... deep: the deepest is a plain file, deep/.exec above it is callable -> deep/.exec gets it (the file counts last)" 0 '^deep-exec: notes extra$' "$C" "$W/deep" notes extra
+xt "1.4 ... a bad .aosm counts as the default (deep)" 0 '^sub-exec: x$' "$C" "$W/badaosm" sub x
 xt "1.3a .sock: X kernel ls" 0 '' "$C" "$K" kernel ls; A1=$OUT
 newagent; A0=$ID
 x "$C" "$K" kernel ls; A1=$OUT

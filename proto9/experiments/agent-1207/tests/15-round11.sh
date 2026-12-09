@@ -37,11 +37,12 @@ cat > "$W/sockproc" <<EOF
 import os, socket, time
 X = os.environ['AOS_PROC_SELF']
 keep = []
+os.chdir(X)      # relative names: a long scratch path would pass the 107 bytes of a unix socket path (round 15)
 def sk(p):
-    os.makedirs(os.path.dirname(p), exist_ok=True)
+    os.makedirs(os.path.dirname(p) or '.', exist_ok=True)
     s = socket.socket(socket.AF_UNIX); s.bind(p); s.listen(1); keep.append(s)
 for p in ('.sock', 'dom.sock', 'dom/.sock', 'deep/x/.sock'):
-    sk(os.path.join(X, p))
+    sk(p)
 for p in ('.in', '.out', 'io.in', 'io.out', 'dom/.in', 'dom/.out'):
     os.mkfifo(os.path.join(X, p))
 open(os.path.join(X, 'plain.sock'), 'w').write('a plain file\n')
