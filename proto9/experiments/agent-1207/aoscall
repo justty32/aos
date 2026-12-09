@@ -17,7 +17,7 @@ if any('\n' in a for a in argv):
 def add_from(root, argv):
     """agent rule 36: the one who sends "X agent say|ask|chat" adds --from $AOS_AGENT_SELF when its own env has one and argv
     has no --from (env does not cross a .sock: the agent that gets it cannot see ours). Cuts: X agent say ..., X/agent say
-    ..., X/agent/say ... (only a --from among the flags before the words counts)."""
+    ..., X/agent/say ... (a --from before a "--" counts, among or after the words too: hole 179)."""
     me = os.environ.get('AOS_AGENT_SELF', '')
     if not me.startswith('/'):
         return argv
@@ -31,17 +31,10 @@ def add_from(root, argv):
         k = 0
     else:
         return argv
-    i = k      # only the flags before the words count (hole 173: from the first word on, all is words)
-    while i < len(argv):
-        a = argv[i]
-        if a == '--from' or a.startswith('--from='):
-            return argv
-        if a in ('-t', '--timeout'):
-            i += 2
-        elif a in ('--queue', '-k', '--keep-waiting') or a.startswith('--timeout='):
-            i += 1
-        else:
-            break
+    # hole 179 (choice a): a word starting with "-" is a flag wherever it is, so a --from anywhere before a "--" counts
+    head = argv[k:argv.index('--')] if '--' in argv[k:] else argv[k:]
+    if any(a == '--from' or a.startswith('--from=') for a in head):
+        return argv
     return argv[:k] + ['--from', me] + argv[k:]
 
 

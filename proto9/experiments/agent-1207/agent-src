@@ -31,7 +31,7 @@ def main(argv):
         p.add_argument('--from', dest='frm')     # agent rule 35 (aoscall adds it from AOS_AGENT_SELF, rule 36); kept with the message
         p.add_argument('-k', '--keep-waiting', action='store_true')   # taken for the same argv as a running ask; a one-shot
         p.add_argument('text', nargs='*')                              # has no next round, so a failed llm call fails at once
-        a = p.parse_args(rest)
+        a = L.parse_words(p, rest)     # hole 179 (choice a): flags among or after the words too
         if a.timeout <= 0:
             raise L.UsageError('agent ask: -t must be more than 0 seconds')
         text = A.read_text(a.text, sys.stdin.buffer if not a.text else None)

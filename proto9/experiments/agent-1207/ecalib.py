@@ -10,6 +10,10 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 AOS_MCP = os.path.join(HERE, 'aos-mcp')
 CLIS = ('claude', 'codex', 'pi')
 SELF_ENV = 'AOS_AGENT_SELF'
+A2A_WAIT = 30.0       # eca-a2a rule 3: T, 30 s unless --a2a-wait says otherwise
+# every English line eca-llm prints when the screen stops the llm path has this in it; a round stopped with it is retried
+# when the screen goes (hole 180, agenteca.py)
+SCREEN_MARK = 'the eca screen'
 
 
 def eca_dir(root):
@@ -153,8 +157,48 @@ def screen_argv(cli, flags, root, sid, system):
     return argv + mcp_argv(cli, root), (None if sid else keep)
 
 
+def own_opts(flags):
+    """eca-llm's own flags, right after the CLI's name and before the CLI's flags (ours, round 16): --a2a (the extension
+    eca-a2a is carried: while the screen is open, this round's words go into the screen's CLI) and --a2a-wait S (T of
+    eca-a2a rule 3, default 30 s; it carries the extension too). -> ({'a2a': bool, 'wait': float}, the CLI's flags).
+    A bad --a2a-wait value raises ValueError."""
+    opts, i = {'a2a': False, 'wait': A2A_WAIT}, 0
+    while i < len(flags):
+        f = flags[i]
+        if f == '--a2a':
+            opts['a2a'] = True
+            i += 1
+        elif f == '--a2a-wait' or f.startswith('--a2a-wait='):
+            v = f.split('=', 1)[1] if '=' in f else (flags[i + 1] if i + 1 < len(flags) else '')
+            try:
+                w = float(v)
+            except ValueError:
+                raise ValueError(f'--a2a-wait wants seconds (a number >= 0), not "{v}"')
+            if not w >= 0:
+                raise ValueError(f'--a2a-wait wants seconds (a number >= 0), not "{v}"')
+            opts['a2a'], opts['wait'] = True, w
+            i += 1 if '=' in f else 2
+        else:
+            break
+    return opts, list(flags[i:])
+
+
 def split_llm(llm):
-    """The agent's llm argv -> (cli, flags) when it is eca-llm, else None (then the agent is no eca)."""
+    """The agent's llm argv -> (cli, the CLI's flags) when it is eca-llm, else None (then the agent is no eca). eca-llm's
+    own flags (own_opts) are left out; a2a_of gives them."""
     if not llm or os.path.basename(os.path.realpath(llm[0])) != 'eca-llm' or len(llm) < 2 or llm[1] not in CLIS:
         return None
-    return llm[1], list(llm[2:])
+    try:
+        return llm[1], own_opts(llm[2:])[1]
+    except ValueError:
+        return llm[1], list(llm[2:])
+
+
+def a2a_of(llm):
+    """The agent's llm argv -> eca-llm's own options (own_opts), or None when it is no eca or they are bad."""
+    if split_llm(llm) is None:
+        return None
+    try:
+        return own_opts(llm[2:])[0]
+    except ValueError:
+        return None

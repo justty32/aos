@@ -92,7 +92,7 @@ class GoalMixin:
             p.add_argument('-n', '--nudges', type=int, default=GOAL_NUDGES)
             p.add_argument('-m', '--max', type=int)      # v0.1.7: reminders in all; none = no cap
             p.add_argument('text', nargs='*')
-            a = p.parse_args(rest)
+            a = L.parse_words(p, rest)     # hole 179: flags among or after the words too, -- as say/ask
             if a.nudges < 1:
                 raise L.UsageError('agent goal set: -n must be 1 or more')
             if a.max is not None and a.max < 1:

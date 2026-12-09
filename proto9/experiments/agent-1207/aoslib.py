@@ -23,6 +23,18 @@ class AP(argparse.ArgumentParser):
         raise UsageError(message or self.format_usage().strip())
 
 
+def parse_words(p, argv, key='text'):
+    """Words on argv (hole 179, choice a; agent 0.4.0 rule 1; agent say/ask, and the same for every subcommand that
+    takes words: goal set, mail send, compact): a word starting with "-" is a flag wherever it is (a flag with a value
+    eats the next word), the other words are the words; after the first "--" all is words. p has a positional key
+    (nargs="*"). argparse's parse_intermixed_args does not keep what follows "--" as words (Python 3.12), so that part
+    is cut off first."""
+    head, tail = (argv[:argv.index('--')], argv[argv.index('--') + 1:]) if '--' in argv else (argv, [])
+    a = p.parse_intermixed_args(head)
+    setattr(a, key, list(getattr(a, key)) + list(tail))
+    return a
+
+
 def err_text(text):
     """The stdout of a failed command: line 1 starts with "error: " (added unless it is there already). Only a habit of
     ours since call format v0.0.9: the exit code tells failure, over .sock and .in/.out too."""

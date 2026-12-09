@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# eca-llm: the eca's llm (eca rule 5), a CLI adapter -- `eca-llm claude|codex|pi [CLI flags, e.g. --model haiku]`, called as an llm (llm interface rules 3-5: {"system", "history", "tools"} on stdin, one reply {"text"} on stdout): it hands this round's sentences (the agent's "round", agent rule 29) to the CLI on the agent's conversation (the session id kept in X/eca/session.json, X = $AOS_AGENT_SELF, extension llm-self) and answers with the CLI's last answer, no calls (the CLI calls the agent's tools itself, through aos-mcp = X agent tools call). No AOS_AGENT_SELF (a one-shot S agent ask): a conversation of its own that is not kept, no tools. Exit 0 answered; 1 the CLI failed (the reason in English on stdout); 2 a bad call.
+# eca-llm: the eca's llm (eca rule 5), a CLI adapter -- `eca-llm claude|codex|pi [--a2a] [--a2a-wait S] [CLI flags, e.g. --model haiku]`, called as an llm (llm interface rules 3-5: {"system", "history", "tools"} on stdin, one reply {"text"} on stdout): it hands this round's sentences (the agent's "round", agent rule 29) to the CLI on the agent's conversation (the session id kept in X/eca/session.json, X = $AOS_AGENT_SELF, extension llm-self) and answers with the CLI's last answer, no calls (the CLI calls the agent's tools itself, through aos-mcp = X agent tools call). No AOS_AGENT_SELF (a one-shot S agent ask): a conversation of its own that is not kept, no tools. While the screen is open (eca rule 6): blocked, or with --a2a (round 16, the extension eca-a2a, ecaa2a.py) the words go into the screen's CLI. Exit 0 answered; 1 the CLI failed (the reason in English on stdout); 2 a bad call.
 import json
 import os
 import subprocess
@@ -38,6 +38,43 @@ def prompt_of(req):
     return '\n\n'.join(out)
 
 
+def round_items(req):
+    """This round's sentences as [{"text", "from"?}] (agent rule 29 "round"; without it, the user lines after the last
+    assistant line, as prompt_of)."""
+    rnd = req.get('round')
+    items = rnd if isinstance(rnd, list) and rnd else None
+    if items is None:
+        items = []
+        for h in req.get('history') or []:
+            if isinstance(h, dict) and h.get('role') == 'assistant':
+                items = []
+            elif isinstance(h, dict) and h.get('role') == 'user':
+                items.append(h)
+    return [i for i in items if isinstance(i, dict) and str(i.get('text', '')).strip()]
+
+
+def into_screen(cli, req, root, wait):
+    """eca-a2a 0.2.0 (round 16): the screen is open and the extension is carried: put this round's sentences into the
+    screen's CLI (rule 1) and answer with its turn (rule 5); what cannot go in is blocked as eca rule 6 says (rule 7)."""
+    import ecaa2a as A
+    name = E.screen_name(root)
+    head = f'the eca screen is open (tmux session {name})'
+    then = 'close it (X eca close: the round then runs again by itself, hole 180)'
+    items = round_items(req)
+    if cli not in A.HAS_INBOX:
+        return fail(1, f'{head} and {cli} has no inbox to put the words into (eca-a2a rule 7: blocked); {then}')
+    if A.slashed(items):
+        return fail(1, f'{head} and a sentence of this round starts with "/" (eca-a2a rule 8: not put in, blocked): type '
+                       f'it in the screen yourself (tmux attach -t {name}), or {then}')
+    rc, text = A.run(root, items, wait, lambda: E.screen_open(root))
+    if rc == 0:
+        sys.stdout.write(json.dumps({'text': text}, ensure_ascii=False) + '\n')
+        return 0
+    if text.startswith('blocked: '):
+        return fail(1, f'{head} and the words could not be put into it (eca-a2a rule 7): {text[9:]}; {then}')
+    return fail(1, text)
+
+
 def tail(text):
     lines = [x for x in text.strip().splitlines() if x.strip()]
     return ' | '.join(lines[-TAIL:])[:1500]
@@ -45,8 +82,12 @@ def tail(text):
 
 def main(argv):
     if not argv or argv[0] not in E.CLIS:
-        return fail(2, f'usage: eca-llm {"|".join(E.CLIS)} [CLI flags...]   (an llm: the request JSON on stdin)')
-    cli, flags = argv[0], argv[1:]
+        return fail(2, f'usage: eca-llm {"|".join(E.CLIS)} [--a2a] [--a2a-wait S] [CLI flags...]   (an llm: the request JSON on stdin)')
+    cli = argv[0]
+    try:
+        opts, flags = E.own_opts(argv[1:])      # --a2a, --a2a-wait S: eca-llm's own (round 16, eca-a2a)
+    except ValueError as e:
+        return fail(2, str(e))
     try:
         req = json.loads(sys.stdin.read() or '{}')
     except ValueError as e:
@@ -59,10 +100,12 @@ def main(argv):
     root = os.environ.get(E.SELF_ENV, '')
     root = root if root.startswith('/') and os.path.isdir(root) else ''
     if root and E.screen_open(root):
+        if opts['a2a']:
+            return into_screen(cli, req, root, opts['wait'])
         # eca 0.4.0 rule 6: while the screen is open the llm path is blocked, no CLI started; non-0 and not 3 (llm rule
         # 5): for the agent one llm call that failed (agent rule 14: the round stops, the words kept)
         return fail(1, f'the eca screen is open (tmux session {E.screen_name(root)}): no answer by this path while it is '
-                       f'open; close it (X eca close) and run the round again (X agent ctl retry)')
+                       f'open; close it (X eca close: the round then runs again by itself, hole 180)')
     if not E.found(cli):
         return fail(1, f'{cli} is not on PATH')
     sid = E.read_session(root, cli) if root else ''

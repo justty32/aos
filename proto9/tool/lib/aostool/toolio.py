@@ -2,7 +2,8 @@
 
 跟 proto8 不同的地方：
 - 參數只走 stdin（tooldef 0.2.0 第2條），沒有旗標映射、--help。
-- 錯誤行只印 stdout（tooldef 第2條：stdout 是給模型看的結果；agent 叫工具時 stderr 也併進 stdout，印兩邊會重複）。
+- 錯誤行只印 stdout（tooldef 第2條：stdout 是給模型看的結果；洞 181 使用者 12-09 定甲：agent 叫工具時只把 stdout 給模型，stderr 不給）。
+  沒接住的例外也印一行錯誤到 stdout（start 裝的 excepthook），traceback 照舊去 stderr。
 - 相對路徑照 cwd 算（agent 叫工具時 cwd 是 agent 的，agent・執行中的本體第28條），不再有 $AOS_WS。
 """
 import json
@@ -20,6 +21,16 @@ def start(name):
     NAME = name
     signal.signal(signal.SIGINT, lambda signum, frame: sys.exit(130))
     signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+    sys.excepthook = _crashed
+
+
+def _crashed(kind, value, tb):
+    """沒接住的例外：stdout 印一行錯誤（模型只看得到 stdout，洞 181），traceback 照舊給 stderr，退 1。"""
+    try:
+        print(error_line("Crashed", "%s: %s" % (kind.__name__, value)), flush=True)
+    except Exception:
+        pass
+    sys.__excepthook__(kind, value, tb)
 
 
 def error_line(code, reason):

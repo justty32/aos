@@ -258,7 +258,7 @@ class MailMixin:
         p.add_argument('--keep', action='store_true')
         p.add_argument('-j', '--json', action='store_true')
         p.add_argument('title', nargs='*')
-        a = p.parse_args(rest)
+        a = L.parse_words(p, rest, 'title')     # hole 179: flags among or after the words too, -- as say/ask
         if a.status not in STATUSES:
             raise L.UsageError(f'agent mail send: --status must be one of {" ".join(STATUSES)} (mail rule 3)')
         if a.to is None and a.re is None:

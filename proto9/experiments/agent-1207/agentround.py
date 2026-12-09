@@ -219,3 +219,5 @@ class RoundMixin:
         if rc == 0:     # "tools" = how many tool calls ran in this round
             self.fire('done', {'ids': r['ids'], 'answer': text, 'tools': r['tools_used'], 'pending': pending})
         self.save()
+        if stall and not self.oneshot and not self.stopping:
+            self.screen_watch(text)     # hole 180 (agenteca.py): a round an eca's open screen stopped runs when it goes

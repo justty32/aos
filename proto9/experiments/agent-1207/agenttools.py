@@ -1,10 +1,23 @@
 # agenttools.py: the tools of a running agent (spec-1208 tooldef.md, agent rules 17-18, 22-24) and the extension tools-call: the tooldefs sent to the model, running a tool call, "agent tools call" from outside, and the "agent tools" calls; a mixin of agent.Agent.
-import json, os, threading, time
+import json, os, tempfile, threading, time
 
 import aoslib as L
 import kernlib
-from agentbase import SELF_ENV, TOOL_FAILED, TOOL_TIMEOUT, not_absolute, reply
+from agentbase import SELF_ENV, TOOL_FAILED, TOOL_TIMEOUT, log, not_absolute, reply
 from agentsrc import tool_get, tool_jsons, tool_lines
+
+
+def stderr_away(name, fh):
+    """Hole 181 (user 12-09 paragraph 259, choice a): a tool's stderr is not given to the model (tooldef rule 2: stdout is
+    the result; a tool that wants the model to see an error prints it on stdout). Ours: it is dropped; the process log gets
+    one line with how many bytes, not what they say (proc rule 15: no conversation in the log)."""
+    try:
+        n = fh.seek(0, os.SEEK_END)
+        fh.close()
+    except (OSError, ValueError):
+        return
+    if n:
+        log(f'tool {name}: {n} bytes on stderr, not given to the model (stdout only, hole 181)')
 
 
 def watch_hangup(conn, ev, why):
@@ -83,8 +96,10 @@ class ToolsMixin:
         if blocked is not None:
             return f'blocked: {blocked[1]}', False
         t0 = time.time()
+        err = tempfile.TemporaryFile()
         rc, out = L.call_capture(path, [], json.dumps(args2, ensure_ascii=False).encode(), timeout=TOOL_TIMEOUT,
-                                 cancel=r['cancel'], env=self.tool_env(), procs=self.children, cwd=self.cwd)
+                                 cancel=r['cancel'], env=self.tool_env(), procs=self.children, cwd=self.cwd, stderr=err)
+        stderr_away(name, err)
         sec = round(time.time() - t0, 3)
         r['tools_used'] += 1
         ok = rc == 0
@@ -131,9 +146,11 @@ class ToolsMixin:
                 threading.Thread(target=watch_hangup, args=(conn, ev, why), daemon=True).start()
             ns = {}
             t0 = time.time()
+            err = tempfile.TemporaryFile()
             rc, out = L.call_capture(path, [], json.dumps(args2, ensure_ascii=False).encode(), timeout=TOOL_TIMEOUT,
                                      cancel=ev, env=self.tool_env(), procs=self.children, cwd=self.cwd, nostart=ns,
-                                     partial=True)
+                                     partial=True, stderr=err)
+            stderr_away(name, err)
             sec = round(time.time() - t0, 3)
         finally:
             with self.cv:

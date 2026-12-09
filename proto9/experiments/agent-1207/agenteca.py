@@ -1,16 +1,19 @@
-# agenteca.py: the eca's screen (eca rules 1-4, 6): "X eca open [-a] | close | watch | peek <command>" for an agent whose llm is eca-llm (its CLI in a tmux session on the same conversation as the llm path, ecalib.py); a mixin of agent.Agent.
+# agenteca.py: the eca's screen (eca rules 1-4, 6; round 16: the screen of eca-a2a, and the rounds it stopped run again when it goes, hole 180): "X eca open [-a] | close | watch | peek <command>" for an agent whose llm is eca-llm (its CLI in a tmux session on the same conversation as the llm path, ecalib.py); a mixin of agent.Agent.
 import hashlib
 import os
 import shlex
 import signal
 import subprocess
+import threading
 import time
 
 import aoslib as L
+import ecaa2a as A2A
 import ecalib as E
 from agentbase import log, reply
 
 PEEKABLE = ('status', 'usage')
+SCREEN_POLL = 1.0      # hole 180: how often a round the screen stopped looks whether the screen is still there
 # what the screen's CLI gets from this agent's env, not from the tmux server's (ours; hole 170)
 SCREEN_ENV = ('AOS_HOME', 'PATH', 'CLAUDE_CONFIG_DIR', 'CODEX_HOME')
 USAGE = 'usage: eca open [-a] | close | watch | peek <command>   (peek: ' + ', '.join(PEEKABLE) + ')'
@@ -56,12 +59,17 @@ def end_cli(pids, grace=5.0):
 
 
 class EcaMixin:
-    """eca 0.2.0 rules 1-4 and 6 (the screen); rule 5 (the llm) is ./eca-llm. An agent is an eca when its llm is
+    """eca 0.2.0 rules 1-4 and 6 (the screen; since round 16 also eca-a2a's --settings and hole 180); rule 5 (the llm) is ./eca-llm. An agent is an eca when its llm is
     eca-llm (ours: no separate mark in the source)."""
 
     def eca_cli(self):
         with self.cv:
             return E.split_llm(list(self.llm))
+
+    def eca_a2a(self):
+        """eca-llm's own options ({'a2a', 'wait'}; round 16) or None."""
+        with self.cv:
+            return E.a2a_of(list(self.llm))
 
     def screen_name(self):
         return E.screen_name(self.root())     # eca-llm finds the same name from AOS_AGENT_SELF (eca 0.4.0 rule 6)
@@ -108,6 +116,13 @@ class EcaMixin:
         with self.cv:
             system = self.system
         sid = E.read_session(self.proc, kind)
+        a2a = self.eca_a2a() or {}
+        if a2a.get('a2a') and kind in A2A.HAS_INBOX:
+            # eca-a2a (round 16): the screen's Claude Code takes messages from outside (crossSessionInbound accept) and
+            # its hooks tell us the inbox, the receipts and the answers; only through --settings <a file of this agent>,
+            # nothing of the user's own settings is written
+            A2A.reset(self.proc)
+            flags = flags + ['--settings', A2A.write_settings(self.proc)]
         argv, keep = E.screen_argv(kind, flags, self.proc, sid, system)
         if keep:
             E.write_session(self.proc, kind, keep)     # eca rule 6: the llm path goes on with this conversation
@@ -144,7 +159,52 @@ class EcaMixin:
             return reply(out, 1, f'eca close: tmux kill-session exited {rc}: {msg.strip()[:300]}')
         end_cli(pids)
         log(f'eca: screen closed: {self.screen_name()}')
+        self.retry_screen_blocked('closed by eca close')
         return 0
+
+    # ----- hole 180 (user 12-09 paragraph 259, choice a): the rounds the open screen stopped run again when it goes -----
+    def screen_blocked(self):
+        """(with self.cv held) the ids of the stopped round when the screen stopped it (its reason has
+        ecalib.SCREEN_MARK: eca-llm blocked it while the screen was open, eca-a2a could not put it in, or the screen went
+        before the CLI answered it); else []."""
+        st = self.stalled
+        return list(st['ids']) if st and E.SCREEN_MARK in (st.get('reason') or '') else []
+
+    def retry_screen_blocked(self, why):
+        """The screen is gone: what it stopped runs again (as agent ctl retry); a round stopped for another reason waits."""
+        with self.cv:
+            ids = self.screen_blocked()
+        if not ids:
+            return
+        rc, _ = self.ctl('retry', mid=ids[0])
+        if rc == 0:
+            log(f'eca: screen {why}: the round it stopped runs again ({len(ids)} sentences)')
+
+    def screen_watch(self, reason):
+        """A round just stopped. When the screen stopped it, watch (a thread of this agent, polling tmux every
+        SCREEN_POLL s, only while such a round waits) for the screen to go some other way than eca close (tmux killed,
+        the CLI quit), then run it again (hole 180)."""
+        if E.SCREEN_MARK not in (reason or '') or not self.proc:
+            return
+        with self.cv:
+            if getattr(self, 'screen_watching', False):
+                return
+            self.screen_watching = True
+
+        def watch():
+            try:
+                while True:
+                    with self.cv:
+                        if self.stopping or not self.screen_blocked():
+                            return
+                    if not self.screen_up():
+                        self.retry_screen_blocked('gone (not by eca close)')
+                        return
+                    time.sleep(SCREEN_POLL)
+            finally:
+                with self.cv:
+                    self.screen_watching = False
+        threading.Thread(target=watch, daemon=True).start()
 
     def eca_watch(self, out):
         """eca rule 3: follow what it does, until this round is answered (ours: the history lines added, one a line
@@ -177,6 +237,11 @@ class EcaMixin:
                 st = self.state
             sid = E.read_session(self.proc, kind)
             scr = (f'open (tmux attach -t {self.screen_name()})' if self.screen_up() else 'closed')
-            out.write(f'{st}\ncli: {" ".join([kind] + flags)}\nsession: {sid or "none yet"}\nscreen: {scr}\n')
+            a2a = self.eca_a2a() or {}
+            more = ''
+            if a2a.get('a2a'):      # round 16: only when the extension is carried (the four lines stay as they were)
+                more = (f'a2a: on, wait {a2a["wait"]:g} s\n' if kind in A2A.HAS_INBOX else
+                        f'a2a: on, but {kind} has no inbox: blocked while the screen is open\n')
+            out.write(f'{st}\ncli: {" ".join([kind] + flags)}\nsession: {sid or "none yet"}\nscreen: {scr}\n{more}')
             return 0
         return self.h_agent(['tokens'], b'', out)       # usage: what agent tokens says (agent rule 40)
