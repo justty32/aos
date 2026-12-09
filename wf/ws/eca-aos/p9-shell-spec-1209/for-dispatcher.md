@@ -77,3 +77,12 @@ README 一覽（主線 15 個，加擴充通用規範一列）、「誰需要誰
   - 洞 241：條文只寫第一次起來從原始碼夾抄；原型對舊本體是從 save.json 搬，不是從原始碼夾。
   - 其他照程式對過沒有出入（extdom.py add、carried、meta_path；agentext.py ext_load；tests/32-ext-meta.sh）。
 - 16:42～17:00 沒 claim、沒 submit；頂層說 push 已推完後才交。
+
+## 續三：本體 meta.json 換四個鍵、是 eca 才寫 eca/（使用者第 335 段）
+
+- 擴充通用規範 0.3.0 → 0.4.0（鍵名換了，不相容），README 一覽跟上。
+- 第6條：四個鍵 "ext"（現在有的全部）、"ext-original"（一開始有的，第一次起來從原始碼夾抄；原始碼夾那份照舊叫 "ext"）、"ext-added"、"ext-deleted"——他給的，照寫不標暫定。是 eca 才寫 X/eca/meta.json、不是 eca 的沒有 eca/ 夾——照寫。
+- 標暫定的：四個鍵怎麼一起動（起來時以 ext 為準、寫檔時四個一致、add 記進 ext 與 ext-added、停著時手改 ext 算數、對不上以 ext 為準）→ 洞 244 改寫來收；「那一級不在就不寫那一級的檔」推到別的領域 → 新洞 245。
+- 已裁、從拿不準拿掉：洞 240（第 335 段甲）；洞 234、235（ext-deleted 算不算、鍵名 ext-added：四個鍵名是他自己給的）。
+- 洞 241 改寫：舊 save.json 搬家照頂層讀法整份進 ext-original 與 ext。
+- 跟程式對不上：程式 f9c43f258 還是三個鍵、每隻都寫 eca/ 夾、X 這一級放 X/ext/meta.json；程式線第四筆在改，map 已註明。
