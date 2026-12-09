@@ -33,15 +33,18 @@
 - 基礎通用規範 **0.2.0**（`3dfb42128` → `41502b6c8`）：呼叫第9條整條改成建議；補「各領域可以規定得比這條嚴」「layout-check 只提醒、不算錯」。各領域那幾句「放在 X/<領域>/ 底下」與 kernel 第30條不改字。
 - llm kernel **0.3.0**（`a5dffec9c`）：`L llm status`／`L/llm/status` 第一行 idle、busy、stopping；`L/state` 只有 running、stopping。
 - proc **0.3.0**（`0621d9ce1`）：第19條 ctl、state 歸 proc。
-- agent 第27條搬成擴充 **`as-kernel`**、eca 不列（`98a0d9795`、`5ef462f20`；**這一輪的回報我還沒收到**，各檔版號、要問他的題目看回報或 `proto9/spec/aos/README.md`）。
+- agent 第27條搬成擴充 **`as-kernel`** 0.1.0、eca 不列（`98a0d9795`、`5ef462f20`）：agent・執行中的本體 **0.3.0**（第27條只留一句指路：沒帶的不合 kernel 規範，要起別的 proc 用 `AOS_KERNEL` 請管它的 kernel 起、平放）；kernel **0.3.1**（第29、33條的引用改指擴充）。
+- proc **0.4.0**、llm kernel **0.3.1**、使用者專區 **0.2.2**（`2a750e5db`，第 245 段照推薦）：proc 第2條定 state 第一行是 running、stopping 其中一個；第18條的警告改成在各領域自己的 status。
+- **規範那隻留給他的（08:45 回報，還沒問他）**：(a) timer 第9條「要到點叫醒，把 timer 加在管它的那隻 agent 上」——推薦字不改；後果是沒帶 as-kernel 的 agent 起出來、平放在上層 kernel 底下的子 agent，沒有東西能定時叫醒。(b) 帶不帶擴充是起的時候定死、還是跑著的 agent 後來才帶上——跟「長出一個領域」同一題，談那題時一起講；原型現在一律帶、沒有地方表示帶不帶。(c) 請他確認：proc 升 0.4.0 而不是 0.3.1（這版起 state 只能寫這兩個字，算多一件要守的事；他要修正號就改）。(d) 請他確認：`ctl pause` 停住時 `X/state` 照字面還是 running，要看停住沒有看各領域自己的 status（只寫在 `map/proc.md`，沒進條文）。
+- 原型下一輪要跟上的清單我抄在 `wf/ws/eca-aos/原型下一輪-待辦清單.md`（as-kernel 變成可選、`tests/fixtures.sh` 的 envproc 寫 idle 要改成 running 等）。
 - 「v0.1.x 在各領域都是最嚴格簡單的那版、v0.0.x 是錯誤百出的初期概念構想」是**建議**（第 241、242 段），條文沒寫、版號沒動。
 - 接手 proto8：**不交接、整個打掉重來**（第 242 段：舊對話、舊 eca 都不帶）；**`~/aos-home` 他自己動手刪、隨時會不見**（第 243 段），`~/aos-home` 以外 proto8 剩的（殼設定那段、`~/.aos/user`、`~/.aos/stack`、舊端點名單）也是他自己清；`~/.aos/scratch` 今天測試在用、跑完再清；`~/.cache/aos-commit-queue` 要留。計劃 `proto8/thinking/2026-12/09/proto9接手proto8計劃-1209.md`（`9c45b2f2a`）：11 項準備好、9 步；查過刪之前不用抄東西、`commit-request` 與 compact hook 都不靠 `~/aos-home`。
 - 原型基準綠：`0553217f3`（2.1 改成等條件；`timerproc` 存檔加鎖），`run.sh` 連三次 1321／0（一輪約 172 秒，**要用絕對路徑叫、輸出不要接 `head`**）。沒處理的偶發：16.3「t1 skipped」（出現一次）。
 - 評估報告改了（`f75d12641`：接他平常的 Chrome profile）。
 - 筆記：12-08 流水帳搬到分日檔（`f966f9528`）；主檔現況與 12-09 流水帳（`259761c2f`）。
 
-**08:40 還在跑的（完成會有通知；回來要做的寫在後面）**
-1. **規範夾 opus（線 `base-art9-1209`）**：第五輪 as-kernel 已交、回報未到；正在做第六輪——proc 第2條補「state 第一行是 running、stopping 其中一個」、llm kernel（→0.3.1）與使用者專區（→0.2.2）那兩句改成「state照proc規範」、proc 第18條警告改成「各領域自己的 status」（第 245 段照推薦）。回來：更新原話檔第 244、245 段的指路；它列的題目（已知有 timer 第9條定時叫醒怎麼寫、帶不帶擴充是起時定死還是後來可加）拿去問他；它列的「原型要跟著變的」（agent 當 kernel 那段變成可選）排下一輪原型。
+**08:45 還在跑的三條（第 2～4；完成會有通知；回來要做的寫在後面）**
+1. **規範夾 opus（線 `base-art9-1209`）**：**08:45 六輪都交完、現在沒在跑**（規範夾空著）；原話檔第 244、245 段的指路已更新。它留的四樣見上面「規範那隻留給他的」。
 2. **第十四輪原型 opus（線 `proto-r14-1209`）**：任務書先改、甲（layout-check 改提醒、`L llm status`）已交 `11fec1447`、乙 aos mcp（照抄 proto8 的 `aos-mcp`）、丙（eca 接真 CLI：Claude Code 預設帳號＋haiku、codex、pi，獨立腳本；`proto9/home` 兩條連結退場，`--rm` 我已放行；`proto9/py/README.md`；安裝程式接 eca 與 `AOS_USER`；洞 162）。洞從 164 起、洞檔 `proto8/thinking/2026-12/09/洞164起-第十四輪.md`。16:00 前交完。回來：我自己（派 sonnet）重跑驗一次 → 洞（153 起沒問的、160～163、164 起）整理成題目問他，連同昨天子二留的那題（`retry` 叫得到、接著 `U agent status` 叫不到時照舊標 gone，還是改成回 3）。
 3. **最小工具包 opus（線 `p9-tools-1209`）**：7 支（`json_get`、`json_ls`、`index_view`、`now`、`mail_send`、`mail_ls`、`mail_show`）放新夾 `proto9/tool/`，在 `git archive` 的乾淨複本上測。15:30 前交。
 4. **`compact_reload.sh` opus（線 `compact-reload-p9-1209`）**：只加 proto9 那條路（有 `AOS_AGENT_SELF`）；順便驗沒有 `~/aos-home`、`AOS_STACK` 指到不存在的夾時不會炸。

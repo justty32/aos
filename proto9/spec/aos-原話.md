@@ -120,10 +120,10 @@
   - → **`X/ctl`、`X/state` 是 proc 規範的，其他子領域別碰**；等他考慮清楚再開放。**條文 12-09 早已改**（`0621d9ce1`，proc 0.3.0 加第19條「ctl、state 歸proc」；讀 state、叫 `X ctl stop` 停別人照舊可以）。查到往 `X/state` 定字的只有兩句（llm kernel 定位那行、使用者專區第6條，都是 running、stopping），沒有哪個領域往 `X/ctl` 加子指令。還沒裁的兩題：state 裡寫什麼字歸誰定；proc 第18條「還沒處理的警告在status第二行之後」。
   - → **`~/aos-home` 他自己動手刪**；計劃照「直接沒有 aos-home」寫。agent 照舊不碰 `~/aos-home`。
 - 第 244 段（12-09 早 08:2x，公司，接著上一段。回的是頂層早上問的「第27條歸 dlc 怎麼切」兩題：1「是整條第27條搬去擴充、主線一個字都不留嗎？」2「沒帶擴充的 agent 要起別的 agent，就是走 `AOS_KERNEL` 平放（請管它的 kernel 起，起出來跟自己平放），對嗎？」他說：）：「第27條兩題 <- 對」
-  - → **agent・執行中的本體第27條（agent 也合 kernel 規範）整條搬成一個具名擴充，主線不留**；沒帶這個擴充的 agent 要起別的 agent，用 `AOS_KERNEL` 請管它的 kernel 起、起出來跟自己平放。條文要改（12-09 早，等 proc 那一輪交了接著派 opus）；擴充的名字、eca 要不要列這個擴充，頂層問了再補。
+  - → **agent・執行中的本體第27條（agent 也合 kernel 規範）整條搬成一個具名擴充，主線不留**；沒帶這個擴充的 agent 要起別的 agent，用 `AOS_KERNEL` 請管它的 kernel 起、起出來跟自己平放。**條文 12-09 早已改**（`98a0d9795`、`5ef462f20`：新檔 `ext/as-kernel.md` 0.1.0；agent・執行中的本體 0.3.0，第27條留一句指路；kernel 0.3.1 第29、33條的引用改指擴充）；名字與 eca 不列在第 245 段定了。
   - → 頂層同時攤的五件連帶的事（平放時誰起的誰不負責停、timer 第9條定時叫醒的例子、樹狀檢視的上下級、eca 帶不帶、起的時候定死還是跑到一半可以加），他這句沒逐條回。
 - 第 245 段（12-09 早，公司，接著上一段。頂層列了五樣請他裁：1 `X/state` 裡寫什麼字歸誰定——推薦 proc 補一句「第一行是 running、stopping 其中一個」，llm kernel 與使用者專區那兩句改成「state 照 proc 規範」；2 proc 第18條「還沒處理的警告在status第二行之後」——推薦改成「在各領域自己的 status 第二行之後（例如 X agent status）」；3 `~/aos-home` 以外 proto8 剩的（殼設定那段、`~/.aos/user`、`~/.aos/stack`、舊的端點名單）要不要一起清——推薦都清、端點名單不抄，`~/.aos/scratch` 等當天測試跑完再清，也是他自己動手；4 接手計劃後面的幾步（最小工具包 7 支、`compact_reload.sh` 加 proto9 那條路）要不要開工、跟第十四輪同時做；5 第27條那個擴充的名字與 eca 帶不帶——不回就照 `as-kernel`、eca 不帶。他說：）：「都按照推薦，4也派吧」
-  - → **proc 規範定 `X/state` 第一行的字：running、stopping 其中一個**；llm kernel、使用者專區那兩句改成照 proc 規範。**proc 第18條的警告改成在各領域自己的 status**。12-09 早派 opus 改。
+  - → **proc 規範定 `X/state` 第一行的字：running、stopping 其中一個**；llm kernel、使用者專區那兩句改成照 proc 規範。**proc 第18條的警告改成在各領域自己的 status**。**條文 12-09 早已改**（`2a750e5db`：proc 0.4.0、llm kernel 0.3.1、使用者專區 0.2.2）。規範那隻自己判斷、還沒給他確認的兩樣：proc 升 0.4.0 而不是 0.3.1（理由：這版起 state 只能寫這兩個字，是多了一件要守的事）；`ctl pause` 停住時 `X/state` 照字面還是 running。
   - → **第27條搬出去的擴充叫 `as-kernel`，eca 不列這個擴充。**
   - → `~/aos-home` 以外 proto8 剩的都清、端點名單不抄（他自己動手）。
   - → 接手計劃的最小工具包、`compact_reload.sh` 兩步開工（12-09 早派 opus）。
