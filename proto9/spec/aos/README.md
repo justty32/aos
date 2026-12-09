@@ -28,22 +28,23 @@
 |---|---|---|---|
 | [base.md](base.md) | aos 基礎通用規範 | 0.4.1 | 不需要別人（所有領域都要遵守的一整份，只分版本、不拆擴充） |
 
-主線（14 個）：
+主線（15 個）：
 
 | 檔 | 系列 | 版號 | 需要 |
 |---|---|---|---|
 | [kernel.md](kernel.md) | kernel | 0.5.0 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0 |
 | [proc.md](proc.md) | proc | 0.5.0 | 基礎通用規範 ≥ 0.1.0、kernel ≥ 0.2.0、agent・原始碼 ≥ 0.2.0 |
-| [agent-src.md](agent-src.md) | agent・原始碼 | 0.3.0 | 基礎通用規範 ≥ 0.1.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0 |
-| [agent.md](agent.md) | agent・執行中的本體 | 0.5.0 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.1.0、agent・原始碼 ≥ 0.2.0、timer ≥ 0.2.0、mail ≥ 0.2.0 |
+| [agent-src.md](agent-src.md) | agent・原始碼 | 0.3.1 | 基礎通用規範 ≥ 0.1.0、擴充通用規範 ≥ 0.1.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0 |
+| [agent.md](agent.md) | agent・執行中的本體 | 0.6.0 | 基礎通用規範 ≥ 0.1.0、擴充通用規範 ≥ 0.1.0、proc ≥ 0.2.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.1.0、agent・原始碼 ≥ 0.2.0、timer ≥ 0.2.0、mail ≥ 0.2.0 |
 | [timer.md](timer.md) | agent 的子領域 timer | 0.2.1 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0、kernel ≥ 0.2.0、hook介面 ≥ 0.1.0 |
 | [mail.md](mail.md) | agent 的子領域 mail | 0.3.0 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、agent・執行中的本體 ≥ 0.4.0、kernel ≥ 0.2.0 |
 | [tooldef.md](tooldef.md) | tooldef | 0.4.0 | 基礎通用規範 ≥ 0.1.0 |
 | [hook.md](hook.md) | hook介面 | 0.1.0 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0 |
 | [llm.md](llm.md) | llm介面 | 0.1.1 | 基礎通用規範 ≥ 0.1.0、tooldef ≥ 0.2.0 |
-| [eca.md](eca.md) | eca agent | 0.10.0 | 基礎通用規範 ≥ 0.1.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0 |
+| [eca.md](eca.md) | eca agent | 0.11.0 | 基礎通用規範 ≥ 0.1.0、擴充通用規範 ≥ 0.1.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0 |
 | [llm-kernel.md](llm-kernel.md) | llm kernel | 0.3.2 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.1.0、kernel ≥ 0.2.0 |
 | [iface.md](iface.md) | 介面通用規範 | 0.3.0 | 基礎通用規範 ≥ 0.1.0 |
+| [ext-common.md](ext-common.md) | 擴充通用規範 | 0.1.0 | 基礎通用規範 ≥ 0.4.0 |
 | [iface-check.md](iface-check.md) | 介面檢查程式 | 0.2.1 | 基礎通用規範 ≥ 0.1.0、介面通用規範 ≥ 0.3.0、proc ≥ 0.2.0、kernel ≥ 0.2.0 |
 | [home.md](home.md) | 安裝佈局（$AOS_HOME） | 0.3.0 | kernel ≥ 0.2.0、tooldef ≥ 0.2.0（不是呼叫格式上的規範） |
 
@@ -67,7 +68,7 @@
 | [ext/compact.md](ext/compact.md) | compact | 0.2.0 | agent・執行中的本體 ≥ 0.4.0、proc ≥ 0.2.0 |
 | [ext/tools-call.md](ext/tools-call.md) | tools-call | 0.1.0 | agent・執行中的本體 ≥ 0.2.0、proc ≥ 0.2.0；在 agent・執行中的本體第5條加一個返回碼4，那條「其他非0」換成指3、4以外 |
 | [ext/llm-self.md](ext/llm-self.md) | llm-self | 0.1.0 | agent・執行中的本體 ≥ 0.2.0；換掉agent・執行中的本體第36條裡「hook、llm、人的殼沒有AOS_AGENT_SELF，不會自動帶」那一句 |
-| [ext/as-kernel.md](ext/as-kernel.md) | as-kernel | 0.1.0 | agent・執行中的本體 ≥ 0.3.0、kernel ≥ 0.2.0、proc ≥ 0.2.0；在agent・執行中的本體第21、53條的停與再起順序裡各加一步 |
+| [ext/as-kernel.md](ext/as-kernel.md) | as-kernel（X這一級的kernel領域，不算agent的擴充） | 0.2.0 | 擴充通用規範 ≥ 0.1.0、agent・執行中的本體 ≥ 0.3.0、kernel ≥ 0.2.0、proc ≥ 0.2.0；在agent・執行中的本體第21、53條的停與再起順序裡各加一步 |
 | [ext/aos-mcp.md](ext/aos-mcp.md) | aos-mcp | 0.1.0 | agent・執行中的本體 ≥ 0.2.0、擴充tools-call ≥ 0.1.0 |
 | [ext/eca-a2a.md](ext/eca-a2a.md) | eca-a2a | 0.3.1 | eca agent ≥ 0.6.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0；在eca 第6條「畫面開著時，llm那條路直接擋掉」前面加一步（先投進畫面，投不進去才擋） |
 
@@ -78,21 +79,21 @@
 箭頭左邊是被需要的。一行一個檔，左邊就是那個檔頭「需要」列的全部。
 
 ```
-基礎通用規範 ← tooldef、介面通用規範
+基礎通用規範 ← tooldef、介面通用規範、擴充通用規範
 基礎通用規範、kernel、agent・原始碼 ← proc
 基礎通用規範、proc ← kernel
-基礎通用規範、kernel、tooldef、agent 本體主線 ← agent・原始碼
+基礎通用規範、擴充通用規範、kernel、tooldef、agent 本體主線 ← agent・原始碼
 基礎通用規範、proc ← hook介面
 基礎通用規範、tooldef ← llm介面
-基礎通用規範、proc、kernel、tooldef、hook介面、llm介面、agent・原始碼、timer、mail ← agent 本體主線
+基礎通用規範、擴充通用規範、proc、kernel、tooldef、hook介面、llm介面、agent・原始碼、timer、mail ← agent 本體主線
 agent 本體主線 ← 擴充 goal、llm-self
 agent 本體主線、proc ← 擴充 compact、tools-call
-agent 本體主線、kernel、proc ← 擴充 as-kernel
+擴充通用規範、agent 本體主線、kernel、proc ← as-kernel（X這一級的kernel領域）
 agent 本體主線、擴充 tools-call ← 擴充 aos-mcp（除了這行，擴充彼此不需要）
 eca、agent 本體主線、llm介面 ← 擴充 eca-a2a
 基礎通用規範、proc、agent 本體主線、kernel、hook介面 ← timer（子領域）
 基礎通用規範、proc、agent 本體主線、kernel ← mail（子領域）
-基礎通用規範、agent 本體主線、llm介面＋擴充 goal、compact、tools-call、llm-self、aos-mcp ← eca
+基礎通用規範、擴充通用規範、agent 本體主線、llm介面＋擴充 goal、compact、tools-call、llm-self、aos-mcp ← eca
 基礎通用規範、proc、hook介面、llm介面、kernel ← llm kernel
 基礎通用規範、介面通用規範、proc、kernel ← 介面檢查程式
 kernel、tooldef ← 安裝佈局

@@ -1,6 +1,6 @@
 這份是 aos agent・原始碼的現在全文（agent 的定義，還沒跑起來的那一份）；UA 哪條到這裡哪條看 [map/agent-src.md](map/agent-src.md)。
 
-aos agent・原始碼 0.3.0（需要 基礎通用規範 ≥ 0.1.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0；領域爲agent）：
+aos agent・原始碼 0.3.1（需要 基礎通用規範 ≥ 0.1.0、擴充通用規範 ≥ 0.1.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0；領域爲agent）：
     這是agent的定義，還沒跑起來。
 
 ## 起成一隻
@@ -37,6 +37,5 @@ aos agent・原始碼 0.3.0（需要 基礎通用規範 ≥ 0.1.0、kernel ≥ 0
 
 ## 帶哪些擴充
 
-    7.這份定義起成的那隻帶哪些agent的擴充，寫成一串名字：S/.aosm 的 "agent" 指出agent的meta在哪（基礎通用規範・呼叫第8條「meta的位置由X/.aosm指出」；例如 "agent": "agent/meta.json"，相對路徑從S算），
-        那份meta是一個JSON物件，它的 "ext" 是一串擴充的短名字（例如 ["as-kernel", "goal"]）。列了的才帶，沒列的不帶。
-        .aosm本身只指路，清單不直接寫在.aosm裡。
+    7.這份定義起成的那隻帶哪些，照擴充通用規範第5條寫在S的meta裡：agent的擴充（例如goal）寫在S/.aosm的 "agent" 指到的那份（例如 "agent": "agent/meta.json"）；
+        X這一級多帶的平級領域（例如kernel）寫在S/.aosm指出的最上層那份。這份定義本身就是agent，最上層不用寫agent。列了的才帶，沒列的不帶。

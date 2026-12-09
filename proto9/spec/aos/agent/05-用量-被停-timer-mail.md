@@ -1,4 +1,4 @@
-aos agent・執行中的本體 第38～60條（用量；被停時還在等的；接上 timer；接上 mail）。
+aos agent・執行中的本體 第38～61條（用量；被停時還在等的；接上 timer；接上 mail；接上 ext）。
 ← [入口 agent.md](../agent.md)｜上一份 [04-再起-擱著-發話者](04-再起-擱著-發話者.md)
 
 ## 用量
@@ -74,3 +74,9 @@ aos agent・執行中的本體 第38～60條（用量；被停時還在等的；
         之後每次有人叫mail的子指令也順便收一次：能收話之前已經往下落到.exec的，可能晚一點才放好。
     59.預設的通知hook就是 S/agent/hooks/new_mail/notify/mail_notify（agent・原始碼第4條的擺法）。
     60.停的時候（proc 第5條、kernel 第3條最多5秒）：基礎通用規範・呼叫第3條要拿掉的 X/.sock、X/agent/.sock 這些，開始停時就先拿掉，不等回完手上的；之後來的put照mail 第4條落到.exec。手上的send、put回完才停。
+
+## 接上 ext
+
+    61.agent照擴充通用規範接上ext，兩級：
+        X ext ls、X ext add <名字>：X這個根基帶了哪些平級的領域（agent本身、eca、帶了kernel領域時的kernel）；當場帶得上的是kernel（擴充as-kernel第1條）。
+        X agent ext ls、X agent ext add <名字>：agent自己的擴充（goal、compact、tools-call、llm-self、aos-mcp），帶上之後下一個呼叫起就算。

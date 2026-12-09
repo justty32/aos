@@ -1,0 +1,50 @@
+線 p9-shell-spec-1209 給 eca-aos 的回報：ext 定案（使用者第 309～315 段）寫進規範夾的這一筆。
+
+# p9-shell-spec-1209：ext 定案寫進規範
+
+← [eca-aos](../README.md)
+
+## 結論
+
+- 新開 `proto9/spec/aos/ext-common.md`：擴充通用規範 0.1.0（需要 基礎通用規範 ≥ 0.4.0），出處 `map/ext-common.md`。只寫使用者定了的：每一級各管自己底下的（`X ext`、`X agent ext`、`X eca ext`）、ls、add（當場、不重起、存進本體、不回寫原始碼夾）、rm 這版沒有、清單分級寫在 meta。基礎通用規範・版本號第3條沒動。
+- 照原型 `3bb726339`（`extdom.py`、`agentext.py`、`tests/31-ext-domain.sh`）與它的回報「第二筆」一節對過。
+
+## 版號
+
+| 檔 | 舊 | 新 | 改了什麼 |
+|---|---|---|---|
+| ext-common.md（擴充通用規範） | — | 0.1.0 | 新檔 |
+| ext/as-kernel.md | 0.1.0 | 0.2.0 | 改寫成「X 這一級多帶的 kernel 領域」（`X ext add kernel`、最上層 meta 列 kernel），不算 agent 的擴充；檔名沒動 |
+| agent-src.md（agent・原始碼） | 0.3.0 | 0.3.1 | 第7條改成照擴充通用規範第5條：agent 的寫在 "agent" 那份、kernel 這種平級領域寫在最上層那份；檔頭加需要擴充通用規範 |
+| agent.md（agent・執行中的本體） | 0.5.0 | 0.6.0 | 新的第61條「接上 ext」（分件 05 檔頭與入口表的範圍改 38～61）；檔頭加需要擴充通用規範 |
+| eca.md（eca agent） | 0.10.0 | 0.11.0 | 第11條改成 `X eca ext ls／add` 接上擴充通用規範；檔頭加需要擴充通用規範 |
+| kernel.md | 0.5.0 | 不動 | 單純 kernel 的 `K ext ls` 是程式線做的，記成洞 230，kernel 檔頭沒加需要 |
+
+README 一覽（主線 15 個，加擴充通用規範一列）、「誰需要誰」、ext/README 那張表與指路句、map/README 都跟上。
+
+## 洞
+
+改記已裁（從拿不準拿掉、出處記段號）：
+- 洞 215（一個領域一份 meta）：第 314 段。
+- 洞 222（跑著的 agent 成為 kernel）：第 309、314 段（`X ext add kernel`、不重起）。
+
+留著：216、217、218（補了一句跑著時已有 ext add）、219、220、221、223。
+
+新開：
+- 224：名字「擴充通用規範」是頂層舉的例、檔名 `ext-common.md` 是 AI 取的。
+- 225：最上層 meta 的鍵名 `meta` 是頂層取的，條文沒寫死。
+- 226：ls 的輸出格式與 `not-known`。
+- 227：add 的四種結果與返回碼。
+- 228：存在哪（`save.json` 的 `doms`、`exts`、`eca_exts`）。
+- 229：新開 `X/ext/.sock`，頂層多一個 `ext/` 夾、`X/ext` 切法。
+- 230：單純的 kernel 也有 `K ext ls`，kernel 規範沒聲明需要。
+- 231：`X eca ext` 只有 eca 收、`X/eca ext` 沒做。
+- 232：as-kernel 的檔名與名字（不算 agent 擴充了，檔還在 ext/、併在 map/agent.md）。
+- 233：agent 第61條沒寫的細節（X ext ls 列不列 agent 本身、X 那一級寫 agent／eca 沒作用、agent 清單寫 as-kernel 算認不得）。
+
+224～231 在 `map/ext-common.md`，232、233 在 `map/agent/03-拿不準與需要.md`。
+
+## 要頂層看的
+
+- as-kernel 要不要改名或搬出 ext/（洞 232）：照交代，檔名沒動、內容改寫。
+- 跟原型回報對不上的：無。回報列的「替使用者定的八件事」都記成洞（第4、5件併進 233，第7件是 229，第8件的訊息字樣不進條文）。

@@ -1,6 +1,6 @@
 這份是 aos eca agent 規範現在的全文：一隻有畫面的 agent，承繼 agent 規範，把畫面裡的 CLI 當 llm 接口用。
 
-aos eca agent 0.10.0（需要 基礎通用規範 ≥ 0.1.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0；另一份，專門給eca，領域爲eca；承繼agent規範，第一版：把CLI當llm接口用）：
+aos eca agent 0.11.0（需要 基礎通用規範 ≥ 0.1.0、擴充通用規範 ≥ 0.1.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0；另一份，專門給eca，領域爲eca；承繼agent規範，第一版：把CLI當llm接口用）：
     這是一隻有畫面的agent：畫面是跑在tmux裡的CLI（例如Claude Code），一個畫面開在自己的一台tmux伺服器。
     切法：X eca <子指令>。
     eca承繼agent規範：agent規範每一條在eca上照舊，不換讀法。這份只加eca自己的。
@@ -52,5 +52,5 @@ aos eca agent 0.10.0（需要 基礎通用規範 ≥ 0.1.0、agent・執行中�
 
 ## 帶哪些 eca 的擴充
 
-    11.eca自己的擴充（例如eca-a2a）另寫一份清單：定義夾S的 S/.aosm 的 "eca" 指出eca的meta在哪（例如 "eca": "eca/meta.json"，相對路徑從S算），
-        那份meta是一個JSON物件，它的 "ext" 是一串eca擴充的短名字。列了的才帶，沒列的不帶。agent的擴充照舊寫在 "agent" 指到的那份（agent・原始碼第7條）。
+    11.eca那一級照擴充通用規範接上ext：X eca ext ls、X eca ext add <名字> 看與當場帶上eca自己的擴充（例如eca-a2a）。
+        一開始帶哪些，寫在定義夾S的 S/.aosm 的 "eca" 指到的那份meta（例如 "eca": "eca/meta.json"；擴充通用規範第5條）；列了的才帶，沒列的不帶。agent的擴充照舊寫在 "agent" 指到的那份（agent・原始碼第7條）。

@@ -22,6 +22,7 @@
 | [iface.md](iface.md) | [../iface.md](../iface.md) |
 | [iface-check.md](iface-check.md) | [../iface-check.md](../iface-check.md) |
 | [home.md](home.md) | [../home.md](../home.md) |
+| [ext-common.md](ext-common.md) | [../ext-common.md](../ext-common.md) |
 | [tool-shell.md](tool-shell.md) | [../tool-shell.md](../tool-shell.md) |
 | [agent.md](agent.md)（併在一起） | [../ext/goal.md](../ext/goal.md) |
 | [agent.md](agent.md)（併在一起） | [../ext/compact.md](../ext/compact.md) |
