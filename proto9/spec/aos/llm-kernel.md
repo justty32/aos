@@ -1,6 +1,6 @@
 這份是 aos llm kernel 的現在全文：llm 領域的 kernel，擋在模型端點前面排程，管模型名單、preset、call、排隊、返回碼、金鑰、用量與 hook。
 
-aos llm kernel 0.2.1（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.1.0、kernel ≥ 0.2.0；領域爲llm）：
+aos llm kernel 0.3.0（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.1.0、kernel ≥ 0.2.0；領域爲llm）：
 
 ## 定位
 
@@ -8,7 +8,8 @@ aos llm kernel 0.2.1（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、ho
         大家都直接叫某個llm端點，背後那個實際的端點就要承壓；llm kernel擋在中間當降壓器，請求進到最後的端點之前，先在它這裡排程。
         它管的不是proc，所以沒有kernel規範的exec、kill、ls、procs。
     llm kernel是一隻proc，背後接真正的端點；它的 llm call 就是一個llm（llm介面第1條說的那種可呼叫的東西）。以下根基寫成L。
-        L本身叫得動（.sock）；state（status）、log、ctl stop照proc規範。state第一行是 idle、busy、stopping 其中一個：有在送或排著的是busy，都沒有是idle，開始停之後是stopping。
+        L本身叫得動（.sock）；state（status）、log、ctl stop照proc規範。state：running、stopping（開始停之後是stopping）。
+        llm status（＝llm state）：llm kernel自己的狀態，跟proc的L/state各管各的。第一行是 idle、busy、stopping 其中一個：有在送或排著的是busy，都沒有是idle，開始停之後是stopping；後面怎麼寫不管。可讀檔 L/llm/status 的內容跟它一樣。
         切法：L llm <子指令>。llm kernel自己的檔都放 L/llm/ 底下（基礎通用規範・呼叫第9條）。
         log照proc 第10～18條：L自己記的行寫成 <時間> llm: …；不記對話內容。
 

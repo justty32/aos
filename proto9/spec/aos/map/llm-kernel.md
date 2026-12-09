@@ -95,6 +95,25 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 - 第13條：被擋下的照第17條記一行、rc 5，所以算一次；呼叫的人斷線的也記一行，照「行數」也算。
 - 檔頭的需要不變。
 
+### 0.3.0（2026-12-09，不相容的改動）
+
+idle、busy 搬進llm自己的領域：L/state 只留proc的狀態，llm kernel忙不忙改看 llm status（L/llm/status）。照舊版讀 L state 第一行看 idle、busy 的，這版讀不到，算不相容；X 還是0，照基礎通用規範・版本號第1條升中間一位（先例：kernel 0.3.0 升中間一位）。依據：使用者第 240 段（見 [../../aos-原話.md](../../aos-原話.md)）「llm kernel會把東西丟到X/state，不是不行，但我會建議放到自己領域內。」、第 241 段第2題「要」（頂層問的是「idle／busy 搬到 X/llm/ 底下、X/state 只留 proc 規範定的」）。條號不變。
+
+| 條 | 改前 | 改後 | 依據 |
+|---|---|---|---|
+| 檔頭 | aos llm kernel 0.2.1（… | aos llm kernel 0.3.0（… | 升號 |
+| 定位第二段第一行 | …ctl stop照proc規範。state第一行是 idle、busy、stopping 其中一個：有在送或排著的是busy，都沒有是idle，開始停之後是stopping。 | …ctl stop照proc規範。state：running、stopping（開始停之後是stopping）。 | 第 240、241 段 |
+| 定位第二段（上一行下面，新的一行） | （無） | llm status（＝llm state）：llm kernel自己的狀態，跟proc的L/state各管各的。第一行是 idle、busy、stopping 其中一個：有在送或排著的是busy，都沒有是idle，開始停之後是stopping；後面怎麼寫不管。可讀檔 L/llm/status 的內容跟它一樣。 | 第 240、241 段 |
+
+- 寫法比照 agent・執行中的本體第8條（X agent status（＝X agent state）、「跟proc的X/state各管各的」「第一行是…其中一個；後面怎麼寫不管」）；可讀檔那句比照本檔第1、2條的 L/llm/models、L/llm/presets。L/state 的寫法比照使用者專區第6條 B 的「state：running、stopping」。
+- 沒加新條號：搬之前這件事就寫在定位那段（不編號），照原位置改，新的一行也放在那裡。
+- stopping 兩邊都有：L/state 照proc（同使用者專區的B），llm status 照原本的三個字。開始停之後兩邊第一行都是stopping。
+- 第4條沒改：那裡的 stopping 是 llm call 回給呼叫的人的那句話，不是狀態；「停的途中L照樣收呼叫：llm call回stopping，其他照答」的「其他」本來就包括 llm status。
+- 第7條沒改：那裡的 state 指的是 L/state（proc的），照樣不放金鑰；llm status 的輸出算 stdout、L/llm/status 在「L/llm/ 底下的任何檔」裡，兩樣原本就列到了。
+- llm status 第一行之後要不要多給東西（例如排隊數）沒加：排隊看 llm queue（第4條）。
+- 別份規範沒有讀 L 的 state 第一行的句子（agent、eca、使用者專區、llm介面、hook介面、ext/ 都查過），沒有跟著改的。
+- 檔頭的需要不變。
+
 ## 佔位一覽（7 種、7 處，之後照別組的對照表換掉）
 
 | 佔位 | 在哪 | 指到 |
