@@ -8,7 +8,7 @@ aos = **「資料夾＝程式」的 AI agent 體系**，本體是 **[`proto8/`](
 
 **先知道 aos 體系，再讀本 repo 的規矩，兩邊都走 aos index**（使用者 11-13 晚：「寫進AGENT.md，跟他說要先知道aos體系(給他知識庫連結)，然後去讀一些規矩，並引導他看到common/user那塊，並且是走aos index這條，這算是引入了wf這套公共知識庫這樣。」）：
 
-1. **aos 體系**：讀知識庫入口 `$AOS_HOME/knowledge/aos/_description.md`（八個詞、五條規則）；其餘用 aos 工具 `index_view` 看 `$AOS_HOME/knowledge/aos`，一行一項「名 TAB 一句話」，要哪項再 `json_get`。
+1. **aos 體系**：讀知識庫入口 `$AOS_HOME/knowledge/aos/_description.md`（八個詞、五條規則）；其餘用 aos 工具 `index_view` 看 `$AOS_HOME/knowledge/aos`，一行一項「名 TAB 一句話」，要哪項再 `json_get`。`$AOS_HOME` 底下沒有 `knowledge/`（例如跑在 proto9 的 home 裡）時，改讀 repo 裡的 `proto8/knowledge/aos/_description.md`，其餘項目直接看 `proto8/knowledge/aos/` 那個夾。
 2. **本 repo 的規矩**：把 `wf/` 當成一套公共知識庫，同樣用 `index_view` 往下走（`wf/…` 是 repo 根相對路徑；在樹裡的 `repo-aos`，aos 工具的相對路徑本來就從 repo 根算，知識庫那邊則寫絕對路徑）——`index_view wf/workflows` 看有哪些工作流與共用區；`common` 那格是使用者偏好與慣例所在（code map 11-13 搬到 `wf/knowledge/code-map.json`），`common/` 沒有自己的 index，直接讀 **`wf/workflows/common/user.md`**（這位使用者的偏好與確認邊界，每個 session 都要先讀）與 `common/conventions.md`（碰原始碼才讀）。沒有 `index_view` 的環境就照下面各條的連結讀。
 
 - 每個 session 先掃三軸：信（樹內 `mailbox_peek`、樹外 `ls wf/inbox/*.md`；有信先讀，見 [inbox](wf/workflows/inbox.json)）→ [wf/progress.json](wf/progress.json)（open 進度；等使用者的條目 status 寫「等使用者」，有使用者專區的機器新題照舊寄專區 `aos-user send`；使用者 11-18 選項框「併進進度檔後退場 (Recommended)」，`WAIT_USER.md` 退場）。兩份都只列 open，空就跳過。第三軸是 **[`wf/user/`](wf/user/)＝使用者本人的專屬區**（人的地盤：agent 只讀、叫了才寫，裡面的檔使用者隨時會改名或刪，別處不連到裡面的單一檔）：`git status --short -- wf/user` 加 `git log --name-only <上次讀到的 commit>..HEAD -- wf/user`，有新的就讀，讀到哪記在自己地盤的 `user-seen.json`；壓縮後 `compact_reload.sh` 會再印一次檔名（使用者 11-22「剩下都按照推薦」，第 4 題 b；規矩全文在那個夾的 README）。

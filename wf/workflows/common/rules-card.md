@@ -2,7 +2,7 @@
 
 ← [AGENTS.md](../../../AGENTS.md)｜[user.md](user.md)
 
-這張卡是 `AGENTS.md`、`user.md`、`aos-teams.md` 等原文的濃縮，**原文為準**，對不上照原文；每條後面的連結是出處。改原文的人順手改卡（使用者 11-17 待裁網頁 wf-6 選 a，[答案](../../../thinking/2026-11/17/待裁網頁-答案.md)）。派工時讀「知識庫入口 `$AOS_HOME/knowledge/aos/_description.md`＋本卡＋任務書」；簡單工作與雜活可免讀（[aos-teams「讀規矩」](../dispatch/aos-teams.md#誰做什麼)）。
+這張卡是 `AGENTS.md`、`user.md`、`aos-teams.md` 等原文的濃縮，**原文為準**，對不上照原文；每條後面的連結是出處。改原文的人順手改卡（使用者 11-17 待裁網頁 wf-6 選 a，[答案](../../../thinking/2026-11/17/待裁網頁-答案.md)）。派工時讀「知識庫入口 `$AOS_HOME/knowledge/aos/_description.md`＋本卡＋任務書」（若 `$AOS_HOME` 底下沒有 `knowledge/`，例如跑在 proto9 的 home 裡，就改讀 repo 裡的 `proto8/knowledge/aos/_description.md`，其餘項目直接看 `proto8/knowledge/aos/` 那個夾）；簡單工作與雜活可免讀（[aos-teams「讀規矩」](../dispatch/aos-teams.md#誰做什麼)）。
 
 ## 鐵律（[AGENTS.md](../../../AGENTS.md#分層思想本專案的組織原則)）
 
