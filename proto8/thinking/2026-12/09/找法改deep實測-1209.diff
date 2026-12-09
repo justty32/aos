@@ -1,0 +1,71 @@
+# 找法改deep實測-1209.diff: the 12-09 experiment on a clean copy (not committed to the prototype): base lookup default deep in aoslib.py, two switches for the variants, run.sh scratch path
+diff --git a/proto9/experiments/agent-1207/aoslib.py b/proto9/experiments/agent-1207/aoslib.py
+index 818aafe..c13aaa2 100644
+--- a/proto9/experiments/agent-1207/aoslib.py
++++ b/proto9/experiments/agent-1207/aoslib.py
+@@ -186,13 +186,14 @@ def is_plain_file(p):
+ 
+ 
+ def lookup_mode(root):
+-    """"shallow" (the default) or "deep" when ROOT/.aosm (JSON) says {"lookup": "deep"}. Only the given root's .aosm is read."""
++    """"deep" (the default since the 12-09 experiment) or "shallow" when ROOT/.aosm (JSON) says {"lookup": "shallow"}.
++    Only the given root's .aosm is read."""
+     try:
+         with open(os.path.join(root, '.aosm'), encoding='utf-8') as fh:
+             v = json.load(fh)
+-        return 'deep' if isinstance(v, dict) and v.get('lookup') == 'deep' else 'shallow'
++        return 'shallow' if isinstance(v, dict) and v.get('lookup') == 'shallow' else 'deep'
+     except (OSError, ValueError):
+-        return 'shallow'
++        return 'deep'
+ 
+ 
+ def _name_ok(a):
+@@ -206,19 +207,30 @@ def resolve(root, argv):
+     stdin are ignored. Returns (kind, target, rest_argv) with kind exec|sock|inout|file, or None."""
+     root = os.path.abspath(root)
+     if lookup_mode(root) == 'deep':
++        # walk down over plain names only (no "/", no leading "-", not "." or "..", not empty); stop at the first one
++        # that is not, or where nothing is there (N/a.sock, N/a.in+N/a.out count as there: rule 4's other spelling)
+         chain, p = [(root, 0)], root
+         for k, a in enumerate(argv):
+-            if not os.path.isdir(p) or not _name_ok(a):
++            if not os.path.isdir(p) or not _name_ok(a) or a.startswith('-'):
+                 break
+-            p = os.path.join(p, a)
++            if os.environ.get('DEEPLOOKUP_EXECSTOP') and is_exe_file(os.path.join(p, '.exec')):
++                break       # experiment: a folder with its own .exec owns what is below it
++            q = os.path.join(p, a)
++            if not (os.path.lexists(q) or method(q)):
++                break
++            p = q
+             chain.append((p, k + 1))
+-        last = chain[-1][0]
++        filelast = os.environ.get('DEEPLOOKUP_VARIANT') == 'filelast'    # experiment: a plain file only when nothing is callable
+         for p, k in reversed(chain):
+             m = method(p)
+             if m:
+                 return m[0], m[1], list(argv[k:])
+-            if p == last and is_plain_file(p):
++            if not filelast and (k == len(argv) or k == 0) and is_plain_file(p):   # a plain file only when argv is used up on it (N itself: as before)
+                 return 'file', p, list(argv[k:])
++        if filelast:
++            for p, k in reversed(chain):
++                if (k == len(argv) or k == 0) and is_plain_file(p):
++                    return 'file', p, list(argv[k:])
+         return None
+     p = root
+     for k in range(len(argv) + 1):
+diff --git a/proto9/experiments/agent-1207/run.sh b/proto9/experiments/agent-1207/run.sh
+index 88d172f..ff97fa4 100755
+--- a/proto9/experiments/agent-1207/run.sh
++++ b/proto9/experiments/agent-1207/run.sh
+@@ -8,7 +8,7 @@ unset AGENT_BODY      # the old name (before AOS_AGENT_SELF); 9.6 checks tools n
+ export PYTHONDONTWRITEBYTECODE=1
+ umask 022
+ ME=$PWD; C=$ME/aoscall; S=$ME/defs/alice; T0=$(date +%s)
+-SCR=$HOME/.aos/scratch/agent-1207; mkdir -p "$SCR" || exit 2
++SCR=$HOME/.aos/scratch/deep-lookup-1209/runs; mkdir -p "$SCR" || exit 2
+ W=$(mktemp -d "$SCR/run-$(date +%Y%m%d-%H%M%S)-XXXX") || exit 2     # new and empty; left in place on purpose
+ echo "scratch: $W"
+ K=$W/K; BG=()
