@@ -10,4 +10,4 @@
 | [llm-self.md](llm-self.md) | llm-self | 0.1.0 | agent・執行中的本體 ≥ 0.2.0；換掉agent・執行中的本體第36條裡「hook、llm、人的殼沒有AOS_AGENT_SELF，不會自動帶」那一句 |
 | [as-kernel.md](as-kernel.md) | as-kernel | 0.1.0 | agent・執行中的本體 ≥ 0.3.0、kernel ≥ 0.2.0、proc ≥ 0.2.0；在agent・執行中的本體第21、53條的停與再起順序裡各加一步 |
 | [aos-mcp.md](aos-mcp.md) | aos-mcp | 0.1.0 | agent・執行中的本體 ≥ 0.2.0、擴充tools-call ≥ 0.1.0 |
-| [eca-a2a.md](eca-a2a.md) | eca-a2a | 0.3.0 | eca agent ≥ 0.6.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0；在eca 第6條「畫面開著時，llm那條路直接擋掉」前面加一步（先投進畫面，投不進去才擋） |
+| [eca-a2a.md](eca-a2a.md) | eca-a2a | 0.3.1 | eca agent ≥ 0.6.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0；在eca 第6條「畫面開著時，llm那條路直接擋掉」前面加一步（先投進畫面，投不進去才擋） |
