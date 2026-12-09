@@ -12,12 +12,12 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-09 晚 21:46（**家機**，頂層，Opus 5.5，aos 體系裡的 `eca-claude` session，跑在家機 `~/aos9`）——他要 compact（今晚第二次）；**今晚不做正事**，沒有線在跑
+## 2026-12-09 晚 21:46（**家機**，頂層，Opus 5.5，aos 體系裡的 `eca-claude` session，跑在家機 `~/aos9`）——他要 compact（今晚第二次）；**今晚不做正事**；21:57 補第二次 compact 後的（llm kernel、eca 不要 llm）
 
 **這個 session 的授權與做法**
 - 開場（逐字）：「晚上好，現在這是在家裏，我給你配了aos體系。老規矩，事情盡量交給agent做，你就負責跟我交流。普通工作交給opus，簡單工作與雜活交給sonnet。agent做事前也要讀過wf/規矩，簡單工作與雜活除外。請用繁體中文跟我對話。」隨即：「咱們今天先不要做正事」——他只想了解 aos 體系怎麼運作。**沒派任何線，不要主動開工**；他問什麼就查什麼、講給他聽（唯讀查 `~/aos9`、讀程式與規範）。
 - 他中途用 `/model` 把這個 session 換成 Opus 5.5（commit 署名照系統提示寫 Opus 5.5）。
-- **push**：家裡 23:00 常設例外推一次 `main`（先 `commit-request claims` 看沒有線在交件 → `git fetch` → 能 fast-forward 才推，不 force）。現在本機領先遠端：`c2a1a6f01`、`d382fa1a6`、`20a5130ce`、`1a383ff76`，加上這次 compact 前的交接 commit。
+- **push**：家裡 23:00 常設例外推一次 `main`（先 `commit-request claims` 看沒有線在交件 → `git fetch` → 能 fast-forward 才推，不 force）。現在本機領先遠端：`c2a1a6f01`、`d382fa1a6`、`20a5130ce`、`1a383ff76`、`a103529c4`，加上 21:57 的原話與 thinking 兩筆。
 
 **今晚講給他聽的（他問的、都是唯讀查的）**
 - 整體運作：資料夾＝程式、呼叫格式（根基＋argv＋stdin → stdout＋返回碼；`.exec`／`.sock`／`.in.out`；從深往淺找；可讀檔＝印內容）、proc／kernel／agent／eca、原始碼夾與本體、ext 分級、規範→原型→安裝→`~/aos9/run`。
@@ -27,12 +27,16 @@
 - `~/aos9/home` 逐夾逐檔講了一遍（bin、src、tool、lib/agent-1207 各檔、lib/aos9、aostool、checkers、iface、doc）。
 - （第一次 compact 後）思想實驗「審核 kernel」：收開新 kernel 的申請、模型判、准了掛到上一層。他補充：像 llm kernel、程式執行的樣子（或全走信、程式是寄信的包裝）、申請先累積、給判的 agent 類似 mail ls／show 的工具；**一秒規則以後可能拿掉**。他說都只是討論，記在 `thinking/2026-12/09/審核kernel-討論-1209.md`（sonnet 線寫、`1a383ff76`），**沒有決定、不是待辦**。
 - FUSE 樹（`proto9/tool/p9ft/`）：講了做到哪（白天第 317～332 段四筆都交了、線回報寫 DONE，待辦清單沒有它的項目）；子 agent 起來會即時反映（不快取，下一次 `ls` 就看到；不送變更通知，站著不動畫面不會自己跳）；沒帶 as-kernel 的 eca-claude 起的下屬跟它平放。他要掛起來看子 agent 冒出來——「這個等明天」（要在 aos9 起一隻 agent，到時再問）。
+- （第二次 compact 後）llm kernel 怎麼運作（照 0.3.2 講：call、排隊、返回碼 0／1／2／3／5、金鑰、流水帳、before_call hook）；agent 怎麼接（`S/llm/conf.json` 登記 → `kernel exec S` → `X agent llm set /abs/L llm call <preset> --from X`）。aos9 的 `src/llm` 只登記假模型、沒有 agent 接它。
+- **eca 不要 llm**（第 346 段）：他說沒有 llm 這一層、CLI 本身就是那隻的才叫 eca；現在吃 llm 格式的（agent 迴圈每輪叫 `eca-llm`）其實是普通 agent，嚴格說應轉去「llm eca」規範。「這是另外一條路」，**沒說要做、不是待辦**；記在 `thinking/2026-12/09/eca不要llm-討論-1209.md`（sonnet 線寫）。明天談中途插話（第 342 段）時可一起拿出來。
 
-**他今晚定的（原話 `proto9/spec/aos-原話/第333段起.md` 第 341～344 段；尾檔約 9.5 KB，寫下一段前先 `wc -c`，過 10240 開 `第344段起.md`）**
+**他今晚定的（原話 `proto9/spec/aos-原話/第333段起.md` 第 341～344 段、`第345段起.md` 第 345～346 段；寫下一段接在 `第345段起.md`）**
 - 341：補全不可以寫死（現況已是），之後慢慢改進。
 - 342：**eca 畫面關著（`claude -p` 在跑）時中途要能插話，「這個功能必須有」**；明天（12-10）談怎麼做。proto8 做過：`proto8/py/aos/agentlib/cli_stream.py`（`--input-format stream-json --replay-user-messages`、stdin 不關、數 `isReplay`），實測 `thinking/2026-11/14/wake-1114/02-實測.md`（`claude -p` 也有收件 socket）。要談的四件寫在待辦清單「12-09 21:20 補」。
 - 343：之後要有一個 hook，**發現東西累積太多時把舊的清掉**（例：`events.jsonl`）；待辦清單「12-09 21:25 補」。
 - 344：審核 kernel 只是討論（記 thinking 備用）；他提到 kernel 的一秒規則以後可能拿掉（沒定）。
+- 345：問 llm kernel 怎麼運作、agent 怎麼接（問句，沒改規範）。
+- 346：**他的看法：沒有 llm 的才叫 eca；現在的 eca 其實是普通 agent，應轉去「llm eca」規範**（沒定要做；記 thinking）。
 
 **白天公司那邊留下的（16:58 收工時的狀態，沒變；細節看 git 歷史裡上一版 HANDOFF `782135e85`）**
 - 程式線 `p9-ext-switch-1209` 第四筆沒交，只在**公司那台**的 `~/.aos/scratch/p9ex4/b`（家機沒有這個夾，已確認）；第五件沒動，打算怎麼做寫在 `wf/ws/eca-aos/p9-ext-switch-1209/for-dispatcher.md` 最上面。兩個 agentId 都不能續，要重派。
