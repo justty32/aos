@@ -79,3 +79,5 @@
   - 學到的：他中途放寬規矩（可以裝）時，用 SendMessage 把放寬的那一件與仍然不准的逐條寫給跑著的隊，比等它交件再另派一趟快。
 
 - **12-09 13:40**：他說「按照wf/規矩整理收尾吧，接下來我就是用aos體系來開了」（第 285 段）。收尾做了：例行查中文版知識庫（三頁過期，線 `kbzh-1209` 補了 `c1812e355`）、查日索引（齊）、progress 加 `proto9-next`（`a61a0e354`）、HANDOFF 整條換成收尾版、推 `main`（常設例外；tag 沒推）。查行程時看到他 13:30 已經起了 aos9（kernel、tmux 畫面），沒碰。
+
+- **12-09 13:44**：他在 aos 體系裡開了新 session（`~/aos9` 的 `eca-claude`，Fable 5.2；aos 工具：now、json_get、json_ls、index_view、mail_send、mail_ls、mail_show）。開場逐字：「午安，這是在公司WSL，aos體系中，請先通讀wf/規矩。然後一樣，事情盡量交給agent做(大部分時候你就直接用claude task subagent)，你就負責跟我交流。普通工作交給opus，簡單工作與雜活交給sonnet。agent做事前也要讀過wf/規矩，簡單工作與雜活除外。並且用繁體中文跟我說話。」讀了 AGENTS、user 與三份分檔、規矩卡、aos-teams、WORKFLOWS、progress、HANDOFF、`$AOS_HOME/doc/agent.md`。三軸：信箱空、`wf/user` 沒新的（只有搬 thinking 那筆換路徑）、工作樹乾淨、claims 空。子 agent 照他說的用 Claude Code 自己的。等他開口。
