@@ -143,6 +143,15 @@ agent・執行中的本體 0.3.0 把第27條（agent 也合 kernel 規範）整�
 - 第33條多「帶擴充as-kernel的」幾個字：只改括號的話，「agent也是kernel」會被讀成每隻 agent 都是。
 - 檔頭的需要不變：這兩處照舊是說明，不列（見下面「檔頭的需要」）。
 
+## 基礎通用規範 0.3.0（找法改成從深的開始）之後查過，不改字
+
+使用者第 252 段（見 [../../aos-原話.md](../../aos-原話.md)）選甲：基礎通用規範・呼叫第4條的找法改成預設從深的開始、叫不動的可讀檔最後才算、.exec不另外算、誰能寫那個夾誰承擔（基礎通用規範 0.3.0；實測見 [找法改deep實測-1209](../../../../proto8/thinking/2026-12/09/找法改deep實測-1209.md)）。這份照新找法查過一遍：
+
+- 切法行「X kernel <子指令>、X/kernel <子指令>、X/kernel/<子指令> 都叫得到」：照舊成立。從深的開始時 X kernel kill <id> 直接走到 X/kernel/kill.sock（原型的擺法，算 X/kernel/kill/.sock），跟 X/kernel/kill <id> 同一個入口。
+- 第13、14條 procs <id> 轉呼叫：從深的開始時，X kernel procs <id> … 會先走到 X/kernel/procs/<id>（那隻proc的本體）。它叫得動（跑著、有.sock）就由那隻proc直接答、不經kernel，第14條本來就說兩者相同；那隻proc停著（.sock 已拿掉）時退回 X/kernel/.sock，由kernel轉、補停著的說明；<id> 不存在時走不下去，也退回kernel，照第13條回127。實測的 c 類（K kernel procs <id> log 被當成印整份 K/kernel/procs/<id>/log，kernel 收不到）是照字面改才踩到的，「可讀檔最後才算」之後不會。
+- 叫的人跟 kernel 用不同找法時（例如叫的人用淺的先、kernel 轉的時候用深的先），同一個呼叫可能有不同結果（實測的正面示範）；規範只有一種預設，照它做就一樣。
+- 第30條只收兩層的 sock：不改。更深的（例如帶擴充as-kernel的agent開的 X/kernel/kill.sock）硬死時留著，從深的開始會先連到它；連不上照呼叫第3條當它沒在跑，跟 X 本身沒在跑一樣。淺的先時 X/.sock 收掉之後一樣會走到它，不是新的情形。
+
 ## 拿不準的
 
 1. **第15條的「（就是AOS_PROC_SELF）」**：v0.1.3 把這句限成只管 add 進來的；可是 add 進來的不是 kernel 起的，沒拿到 AOS_PROC_SELF。照 v0.1.3 的話只加了限定，括號照原字留著，沒改。12-08 使用者第 214 段第 5 題：拿掉「（就是AOS_PROC_SELF）」（見上面「字動了哪些」第1項）。05a 發現 2 提的「kernel自己決定的地方」這幾個字照留，沒改。

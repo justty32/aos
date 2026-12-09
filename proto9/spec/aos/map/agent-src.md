@@ -35,6 +35,13 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 
 這節寫的〔→…〕佔位已於 12-08 統一換成新條號，見 [refs.md](refs.md)。
 
+## 基礎通用規範 0.3.0（找法改成從深的開始）之後查過，不改字
+
+使用者第 252 段（見 [../../aos-原話.md](../../aos-原話.md)）選甲：基礎通用規範・呼叫第4條的找法改成預設從深的開始、叫不動的可讀檔最後才算、.exec不另外算、誰能寫那個夾誰承擔（基礎通用規範 0.3.0；實測見 [找法改deep實測-1209](../../../../proto8/thinking/2026-12/09/找法改deep實測-1209.md)）。這份照新找法查過一遍：
+
+- 第4條「對上基礎通用規範・呼叫第4條：S agent system 就是 S/agent/system，是直接讀的檔」照舊：S 有 .exec（第1條），S agent system 照找法其實由 S/.exec 答，答的是同一份；S/agent/system 是可讀檔、最後才算。
+- **撞名**（實測 b 類 4.2、4.3）：S/agent/tools/<名字> 的名字剛好是 S agent tools 的子指令（ls、get，或照第2、3條要回「不認得、非0」的 add、rm、call、set…），而那支工具叫得動（資料夾有 .exec，或是可執行檔），從深的開始會先叫到那支工具，不是 S/.exec。S/agent 底下的 FIFO system.in／system.out（算 S/agent/system/.in、.out）、llm.sock 也一樣會搶。照第 252 段由放的人承擔；這版不改字，選項（加一句提醒、建議定義夾的 S/.aosm 寫 "lookup": "shallow"、在 tooldef 保留名字）列在報告給他裁。
+
 ## 拿不準的
 
 1. **檔頭的「需要」只寫了基礎通用規範**：照任務書給的樣子寫。條文其實還用到 kernel（第1條 kernel exec、第2條 AOS_PROC_SELF）、proc（第2條「同proc」、第5條）、tooldef（第4條「合tooldef介面」）、agent・執行中的本體（第1條、第3條「同一組名字」、第5條）。UA 版頭也只寫呼叫格式，所以沒加；要加的話是 kernel ≥ 0.2.0、proc ≥ 0.2.0、tooldef ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0。12-08 使用者第 214 段第 1 題：補上 kernel、tooldef、agent・執行中的本體；proc 判成拿來比與說明，沒列。見下面「檔頭的需要」。

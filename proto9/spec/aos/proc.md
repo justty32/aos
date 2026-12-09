@@ -1,6 +1,6 @@
 這份是 aos proc 規範現在的全文。
 
-aos proc 0.4.0（需要 基礎通用規範 ≥ 0.1.0、kernel ≥ 0.2.0、agent・原始碼 ≥ 0.2.0）：
+aos proc 0.4.1（需要 基礎通用規範 ≥ 0.1.0、kernel ≥ 0.2.0、agent・原始碼 ≥ 0.2.0）：
     這是一個執行期本體。
 
 ## ctl stop、state、src
@@ -13,7 +13,7 @@ aos proc 0.4.0（需要 基礎通用規範 ≥ 0.1.0、kernel ≥ 0.2.0、agent�
     3.src：stdout的最後一行爲啓動此proc所用的原始碼或原始定義位置。不限於unix路徑，也可爲空值。此項爲可選，未實現即代表沒有原始碼。
     4.X本身叫得動的proc（有.sock、.exec，或.in/.out），自己也要收 state（status）與 log 兩個呼叫：X state 的stdout就是 X/state 的內容，X log 的照第16條。
         沒有X/log（第9條：不提供）時，X log 返回碼非0，stdout用英文說明。
-        基礎通用規範・呼叫第4條預設只往下、淺的先：X本身叫得動，整串argv就交給X，走不到「印出X/state」；第2條的「照基礎通用規範・呼叫第4條，X state 呼叫也就是印出它」，對這種proc要靠這條才成立。
+        基礎通用規範・呼叫第4條叫不動的可讀檔最後才算：X本身叫得動，X state 就交給X，走不到「印出X/state」；第2條的「照基礎通用規範・呼叫第4條，X state 呼叫也就是印出它」，對這種proc要靠這條才成立。
     5.ctl stop（或被kernel kill讓它自己停時，kernel 第3條）：停之前先回完手上的呼叫，每個都送完收尾（基礎通用規範・呼叫第6條），不讓發起端拿到沒收尾的125。
         還在等、一時答不了的呼叫（例如agent的listen），照各領域的說法馬上回一個結果再停（例如agent回 agent stopped、返回碼1，見agent・執行中的本體第43條）。
         開始停之後不收新的呼叫；各領域的規範另有說的照它（例如llm kernel 第4條）。回完要多久是實作；kernel kill最多給5秒。

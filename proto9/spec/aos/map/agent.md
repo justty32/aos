@@ -425,6 +425,16 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 
 - llm 回3時 compact 怎麼辦，第6條本來就寫了（不擱著、不發parked、只發compact_failed），不靠第10條。
 
+## 基礎通用規範 0.3.0（找法改成從深的開始）之後查過，不改字
+
+使用者第 252 段（見 [../../aos-原話.md](../../aos-原話.md)）選甲：基礎通用規範・呼叫第4條的找法改成預設從深的開始、叫不動的可讀檔最後才算、.exec不另外算、誰能寫那個夾誰承擔（基礎通用規範 0.3.0；實測見 [找法改deep實測-1209](../../../../proto8/thinking/2026-12/09/找法改deep實測-1209.md)）。這份照新找法查過一遍：
+
+- X/agent/status 等可讀檔：可讀檔最後才算，X 跑著時 X agent status 照舊由 X/agent/.sock 答；X 停著才印檔，-j 這類多的 argv 照舊不理。實測 a 類（U agent status 被印成檔）是照字面改才踩到的。
+- 第56、57條 mail：從深的開始之後 X agent mail … 都先走到 X/agent/mail/.exec，第57條第三行「X跑著時….exec把它交給X」本來就寫了，結果一樣（見 [mail.md](mail.md) 同名小節）。
+- 第26條「怎麼存是實作」：agent 把工具、hook 存在 X/agent/ 底下時，不要在 X agent tools add、X agent tools ls 這類子指令的路徑上放叫得動的東西（例如把一支叫 add 的工具連成 X/agent/tools/add），否則從深的開始會先叫到它。這是實作要避開的，條文沒寫；由放的人承擔（呼叫第4條最後一行）。
+- 實測的正面示範：跑著的 X 在自己夾裡加 X/llm/call，X llm call … 就叫得到，在叫的人的行程裡跑；X 停著也照跑，再起還在（第 246 段的正規做法）。
+- 擴充as-kernel第1條的三種切法：同 kernel（見 [kernel.md](kernel.md) 同名小節）。
+
 ## 拿不準的
 
 1. **切法是規劃者照條文切的，使用者沒逐條看過**（只同意「拉 goal、compact、tools-call、llm-self 四樣」的方向）。照條文讀下來，主線沒有哪一條少了擴充就讀不通；下面第 2～5 項是 AI 為了「主線不講擴充」多切的幾處，可以退回去。
