@@ -1,4 +1,4 @@
-這份是 [agent.md](../agent.md)（aos agent・執行中的本體 0.3.0，主線）與四個從它切出來的擴充 [ext/goal.md](../ext/goal.md)、[ext/compact.md](../ext/compact.md)、[ext/tools-call.md](../ext/tools-call.md)、[ext/as-kernel.md](../ext/as-kernel.md)（goal、tools-call、as-kernel 各 0.1.0，compact 0.1.1；as-kernel 是 12-09 切的）的對照表：UA 的 agent規範・執行中的本體 v0.1.0～v0.1.27 每一版每一條搬到哪個檔哪一條、字動了哪些、拿不準的。12-08 hook 再切出去成 [hook.md](../hook.md)（aos hook介面 0.1.0），本體 v0.1.5、v0.1.14 第2條、v0.1.20 第2條有一部分句子現在在那份；那份每句的出處在 [map/hook.md](hook.md)。同一天「呼叫 llm 的格式」也切出去成 [llm.md](../llm.md)（aos llm介面 0.1.0；使用者第 211 段「都按照推薦」、第 212 段「好，就照這個切法」），本體 v0.1.3、v0.1.15 第1、2、5條、v0.1.16 第3條、v0.1.18 有一部分句子現在在那份；那份每句的出處在 [map/llm.md](llm.md)。
+這份是 [agent.md](../agent.md)（aos agent・執行中的本體 0.3.0，主線）與四個從它切出來的擴充 [ext/goal.md](../ext/goal.md)、[ext/compact.md](../ext/compact.md)、[ext/tools-call.md](../ext/tools-call.md)、[ext/as-kernel.md](../ext/as-kernel.md)（goal、tools-call、as-kernel 各 0.1.0，compact 0.1.2；as-kernel 是 12-09 切的）的對照表：UA 的 agent規範・執行中的本體 v0.1.0～v0.1.27 每一版每一條搬到哪個檔哪一條、字動了哪些、拿不準的。12-08 hook 再切出去成 [hook.md](../hook.md)（aos hook介面 0.1.0），本體 v0.1.5、v0.1.14 第2條、v0.1.20 第2條有一部分句子現在在那份；那份每句的出處在 [map/hook.md](hook.md)。同一天「呼叫 llm 的格式」也切出去成 [llm.md](../llm.md)（aos llm介面 0.1.0；使用者第 211 段「都按照推薦」、第 212 段「好，就照這個切法」），本體 v0.1.3、v0.1.15 第1、2、5條、v0.1.16 第3條、v0.1.18 有一部分句子現在在那份；那份每句的出處在 [map/llm.md](llm.md)。
 
 UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261207-aos呼叫格式.md) 條文區（執行中的本體在第 237～601 行）。基礎通用規範＝[proto9/spec/aos/base.md](../base.md)。切法照 [主線重整提案 03 第三節](../../../../proto8/thinking/2026-12/08/主線重整-1208/03-整理後的樣子.md)。
 
@@ -413,6 +413,17 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 - 別的檔：kernel 第29條第三行、第33條原本引agent・執行中的本體第27條，改成引擴充as-kernel第1條（kernel 0.3.0 → 0.3.1，見 [kernel.md](kernel.md)）。timer 第9條「把timer加在管它的那隻agent上（例如 P agent timer add --at 09:00 -- P kernel wake 3）」沒有引第27條的字，沒改；管它的是 agent 只在那隻帶了這個擴充時才會有，意思要不要跟著改是題目。timer 第1條「不在X/kernel/procs」、mail 第10條「例如它的子agent」、kernel 第4條「例如起一隻子agent」照原字留：沒帶擴充時前一句照樣成立（X/kernel 不存在），後兩句是舉例，平放起的也叫得成子 agent。
 - eca agent 的檔頭不加 as-kernel（第 245 段定的）；eca.md 裡沒有靠「eca 自己是 kernel」的句子。
 - agent.md 檔頭的需要不變：kernel 還有第7、26條（start、wake）、第27條的指路（kernel 第4條）、第28條（kernel 第5條）、第35條、第44、53、60條（kernel 第3條）用到。
+
+### ext/compact.md 0.1.2（2026-12-09，修正）
+
+使用者第 251 段「好，就拿掉。沒有使用者專區了」：使用者專區拿掉（見 [user.md](user.md)「拿掉」）。第10條整條是對使用者專區的提醒（不是禁令），留空號，升最後一位。
+
+| 條 | 改前 | 改後 |
+|---|---|---|
+| 檔頭 | aos agent 擴充 compact 0.1.1（… | aos agent 擴充 compact 0.1.2（… |
+| 第10條 | 10.提醒（不是禁令）：身體是人腦（使用者專區 開頭）時，寫摘要那次送去的跟平常一樣，人腦分不出來，會開一題給人；brain回3，這次compact馬上算失敗。那一題答了也送不回去（沒有停著的輪），不理它或drop掉就好。 | 10.（已拿掉） |
+
+- llm 回3時 compact 怎麼辦，第6條本來就寫了（不擱著、不發parked、只發compact_failed），不靠第10條。
 
 ## 拿不準的
 

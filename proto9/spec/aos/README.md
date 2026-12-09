@@ -31,7 +31,7 @@
 |---|---|---|---|
 | [base.md](base.md) | aos 基礎通用規範 | 0.2.0 | 不需要別人（所有領域都要遵守的一整份，只分版本、不拆擴充） |
 
-主線（15 個）：
+主線（14 個）：
 
 | 檔 | 系列 | 版號 | 需要 |
 |---|---|---|---|
@@ -43,20 +43,25 @@
 | [mail.md](mail.md) | agent 的子領域 mail | 0.2.2 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0、kernel ≥ 0.2.0 |
 | [tooldef.md](tooldef.md) | tooldef | 0.3.0 | 基礎通用規範 ≥ 0.1.0 |
 | [hook.md](hook.md) | hook介面 | 0.1.0 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0 |
-| [llm.md](llm.md) | llm介面 | 0.1.0 | 基礎通用規範 ≥ 0.1.0、tooldef ≥ 0.2.0 |
+| [llm.md](llm.md) | llm介面 | 0.1.1 | 基礎通用規範 ≥ 0.1.0、tooldef ≥ 0.2.0 |
 | [eca.md](eca.md) | eca agent | 0.3.0 | 基礎通用規範 ≥ 0.1.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0 |
-| [user.md](user.md) | 使用者專區 | 0.2.2 | 基礎通用規範 ≥ 0.1.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0、proc ≥ 0.2.0、kernel ≥ 0.2.0、安裝佈局 ≥ 0.2.0 |
 | [llm-kernel.md](llm-kernel.md) | llm kernel | 0.3.2 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.1.0、kernel ≥ 0.2.0 |
 | [iface.md](iface.md) | 介面通用規範 | 0.3.0 | 基礎通用規範 ≥ 0.1.0 |
 | [iface-check.md](iface-check.md) | 介面檢查程式 | 0.2.0 | 基礎通用規範 ≥ 0.1.0、介面通用規範 ≥ 0.3.0、proc ≥ 0.2.0、kernel ≥ 0.2.0 |
 | [home.md](home.md) | 安裝佈局（$AOS_HOME） | 0.3.0 | kernel ≥ 0.2.0、tooldef ≥ 0.2.0（不是呼叫格式上的規範） |
+
+已拿掉的（檔留著，裡面只寫拿掉了；拿掉前的全文看 git 歷史）：
+
+| 檔 | 系列 | 最後一版 | 拿掉 |
+|---|---|---|---|
+| [user.md](user.md) | 使用者專區 | 0.2.2 | 2026-12-09，第 251 段（沒有使用者專區了，人類就當成一隻普通的 agent） |
 
 擴充（6 個，在 [ext/](ext/README.md)；都是 agent 執行中的本體的擴充；aos-mcp 需要 tools-call，其他彼此不需要）：
 
 | 檔 | 擴充 | 版號 | 需要 |
 |---|---|---|---|
 | [ext/goal.md](ext/goal.md) | goal | 0.1.0 | agent・執行中的本體 ≥ 0.2.0 |
-| [ext/compact.md](ext/compact.md) | compact | 0.1.1 | agent・執行中的本體 ≥ 0.2.0、proc ≥ 0.2.0 |
+| [ext/compact.md](ext/compact.md) | compact | 0.1.2 | agent・執行中的本體 ≥ 0.2.0、proc ≥ 0.2.0 |
 | [ext/tools-call.md](ext/tools-call.md) | tools-call | 0.1.0 | agent・執行中的本體 ≥ 0.2.0、proc ≥ 0.2.0；在 agent・執行中的本體第5條加一個返回碼4，那條「其他非0」換成指3、4以外 |
 | [ext/llm-self.md](ext/llm-self.md) | llm-self | 0.1.0 | agent・執行中的本體 ≥ 0.2.0；換掉agent・執行中的本體第36條裡「hook、llm、人的殼沒有AOS_AGENT_SELF，不會自動帶」那一句 |
 | [ext/as-kernel.md](ext/as-kernel.md) | as-kernel | 0.1.0 | agent・執行中的本體 ≥ 0.3.0、kernel ≥ 0.2.0、proc ≥ 0.2.0；在agent・執行中的本體第21、53條的停與再起順序裡各加一步 |
@@ -82,7 +87,6 @@ agent 本體主線、kernel、proc ← 擴充 as-kernel
 agent 本體主線、擴充 tools-call ← 擴充 aos-mcp（除了這行，擴充彼此不需要）
 基礎通用規範、proc、agent 本體主線、kernel、hook介面 ← timer（子領域）
 基礎通用規範、proc、agent 本體主線、kernel ← mail（子領域）
-基礎通用規範、agent 本體主線（用到 llm set、擱著與 ctl retry、cancel <id>、--from）、llm介面、proc、kernel、安裝佈局 ← 使用者專區
 基礎通用規範、agent 本體主線、llm介面＋擴充 goal、compact、tools-call、llm-self、aos-mcp ← eca
 基礎通用規範、proc、hook介面、llm介面、kernel ← llm kernel
 基礎通用規範、介面通用規範、proc、kernel ← 介面檢查程式
@@ -107,7 +111,7 @@ kernel、tooldef ← 安裝佈局
 |---|---|---|---|
 | `spec-1208` | 2026-12-08 | 基礎通用規範 0.1.0；主線：kernel 0.2.0、proc 0.2.0、agent・原始碼 0.2.0、agent・執行中的本體 0.2.0、timer 0.2.0、mail 0.2.0、tooldef 0.2.0、hook介面 0.1.0、llm介面 0.1.0、eca agent 0.2.0、使用者專區 0.2.0、llm kernel 0.2.0、介面通用規範 0.3.0、介面檢查程式 0.2.0、安裝佈局 0.2.0；擴充：goal 0.1.0、compact 0.1.0、tools-call 0.1.0、llm-self 0.1.0 | 第一個 tag（名字是使用者第 211 段第 3 題同意的）。等於 UA 凍結時（第 215 段）各系列的意思，加上當天從 agent・執行中的本體與 llm kernel 切出來的 hook介面、llm介面，與第一次寫成條文的擴充 llm-self |
 
-tag 之後改過的——mail 0.2.1（2026-12-08，第 216 段）；kernel 0.3.0、agent・執行中的本體 0.2.1（2026-12-08，第 217 段）；timer 0.2.1、mail 0.2.2、agent・執行中的本體 0.2.2、擴充 compact 0.1.1（2026-12-08，第 221 段）；llm kernel 0.2.1、使用者專區 0.2.1（2026-12-08，第 223 段）；proc 0.2.1（2026-12-08，第 224 段）；基礎通用規範 0.1.1（2026-12-09，第 238 段）；基礎通用規範 0.2.0（2026-12-09，第 240 段）；llm kernel 0.3.0（2026-12-09，第 240、241 段）；proc 0.3.0（2026-12-09，第 243 段）；agent・執行中的本體 0.3.0、kernel 0.3.1、擴充 as-kernel 0.1.0（2026-12-09，第 239、244、245 段）；proc 0.4.0、llm kernel 0.3.1、使用者專區 0.2.2（2026-12-09，第 245 段）；eca agent 0.3.0、擴充 aos-mcp 0.1.0、安裝佈局 0.3.0、llm kernel 0.3.2、tooldef 0.3.0（2026-12-09，第 250 段）。
+tag 之後改過的——mail 0.2.1（2026-12-08，第 216 段）；kernel 0.3.0、agent・執行中的本體 0.2.1（2026-12-08，第 217 段）；timer 0.2.1、mail 0.2.2、agent・執行中的本體 0.2.2、擴充 compact 0.1.1（2026-12-08，第 221 段）；llm kernel 0.2.1、使用者專區 0.2.1（2026-12-08，第 223 段）；proc 0.2.1（2026-12-08，第 224 段）；基礎通用規範 0.1.1（2026-12-09，第 238 段）；基礎通用規範 0.2.0（2026-12-09，第 240 段）；llm kernel 0.3.0（2026-12-09，第 240、241 段）；proc 0.3.0（2026-12-09，第 243 段）；agent・執行中的本體 0.3.0、kernel 0.3.1、擴充 as-kernel 0.1.0（2026-12-09，第 239、244、245 段）；proc 0.4.0、llm kernel 0.3.1、使用者專區 0.2.2（2026-12-09，第 245 段）；eca agent 0.3.0、擴充 aos-mcp 0.1.0、安裝佈局 0.3.0、llm kernel 0.3.2、tooldef 0.3.0（2026-12-09，第 250 段）；使用者專區拿掉（最後一版 0.2.2）、llm介面 0.1.1、擴充 compact 0.1.2（2026-12-09，第 251 段）。
 
 ## 還沒定的放哪
 

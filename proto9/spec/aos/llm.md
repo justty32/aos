@@ -1,6 +1,6 @@
-這份是 aos llm介面的現在全文：叫一個 llm 時 stdin、stdout、返回碼怎麼寫；agent・執行中的本體、llm kernel、eca、使用者專區都照它，出處看 [map/llm.md](map/llm.md)。
+這份是 aos llm介面的現在全文：叫一個 llm 時 stdin、stdout、返回碼怎麼寫；agent・執行中的本體、llm kernel、eca都照它，出處看 [map/llm.md](map/llm.md)。
 
-aos llm介面 0.1.0（需要 基礎通用規範 ≥ 0.1.0、tooldef ≥ 0.2.0；承繼基礎通用規範的呼叫，加上問模型的stdin、stdout與返回碼）：
+aos llm介面 0.1.1（需要 基礎通用規範 ≥ 0.1.0、tooldef ≥ 0.2.0；承繼基礎通用規範的呼叫，加上問模型的stdin、stdout與返回碼）：
 
 ## llm 是什麼、誰照這份
 
@@ -11,7 +11,6 @@ aos llm介面 0.1.0（需要 基礎通用規範 ≥ 0.1.0、tooldef ≥ 0.2.0；
             agent・執行中的本體：它用的模型（X agent llm 印的那個）就是一個llm，它是叫的人（agent・執行中的本體第14條）。
             llm kernel：它的 llm call 就是一個llm（llm kernel 開頭的「定位」、第3條）。
             eca：eca的llm（X agent llm印的那個）是一支CLI轉接，照這份被叫（eca 第5條）。
-            使用者專區：人腦B符合llm的介面，brain 給U當llm叫（使用者專區 開頭、第2條）。
 
 ## stdin、stdout
 
@@ -22,7 +21,7 @@ aos llm介面 0.1.0（需要 基礎通用規範 ≥ 0.1.0、tooldef ≥ 0.2.0；
 ## 返回碼
 
     5.返回碼：0表示回了；非0表示這次沒問成，原因在stdout。
-        返回碼3：收下了，還沒有答案（例如背後是人，見使用者專區 第2條）。
+        返回碼3：收下了，還沒有答案。
         llm的3有固定意思，別的失敗不要用3。
 
 ## 多帶的鍵

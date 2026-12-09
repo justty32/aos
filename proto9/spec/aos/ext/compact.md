@@ -1,6 +1,6 @@
 這份是 aos agent 的擴充 compact 的現在全文：對話太長時把前面一大段換成一則摘要；從 agent・執行中的本體切出來的，UA 哪條到這裡哪條看 [../map/agent.md](../map/agent.md)。
 
-aos agent 擴充 compact 0.1.1（需要 agent・執行中的本體 ≥ 0.2.0、proc ≥ 0.2.0）：
+aos agent 擴充 compact 0.1.2（需要 agent・執行中的本體 ≥ 0.2.0、proc ≥ 0.2.0）：
     compact：對話太長時，把前面一大段換成一則摘要。跟goal（擴充goal第1條）一樣是語法糖：ctl pause（agent・執行中的本體第7條）＋問一次自己的llm（agent・執行中的本體第14條）＋history summarize（agent・執行中的本體第13條）＋ctl resume（agent・執行中的本體第7條），再用emit（agent・執行中的本體第20條）發事件，沒有另外的機制。system不動。
         X agent compact [-k|--keep K] [指示]：壓一次，等做完才回。指示也可以走stdin（同goal set），是給寫摘要的模型看的（例如「檔案路徑與還沒做完的事都要留」）。
         1.停：先ctl pause，停在兩步之間（idle就馬上停；正在一輪中間，等到下一個兩步之間）。停著的期間新來的話照收，做完才收進來（就是pause）。
@@ -38,7 +38,7 @@ aos agent 擴充 compact 0.1.1（需要 agent・執行中的本體 ≥ 0.2.0、p
             沒有before_compact：要擋，掛-b在before_llm，看 "compact": true。
         8.規範不做自動壓：要的人自己掛hook（看用量的，見agent・執行中的本體第41條的llm事件）或用timer（timer 第2條）去叫 X agent compact。出廠附一支這樣的hook當語法糖；放哪、門檻怎麼帶、怎麼防重複觸發是實作，不在這份條文。
         9.沒有要存進本體的東西：停了再起時（agent・執行中的本體第26條）沒做完的compact不接著做，history照停時的樣子。
-        10.提醒（不是禁令）：身體是人腦（使用者專區 開頭）時，寫摘要那次送去的跟平常一樣，人腦分不出來，會開一題給人；brain回3，這次compact馬上算失敗。那一題答了也送不回去（沒有停著的輪），不理它或drop掉就好。
+        10.（已拿掉）
         11.用量（agent・執行中的本體第39條）：
             last：compact寫摘要那一次不算；compact換過對話之後也變成不知道，下一次問模型才又有。
             total：compact那幾次也算。

@@ -2,7 +2,7 @@
 
 ← [aos 規範夾](../README.md)
 
-檔名跟規範檔同名；擴充的叫 `ext-<短名字>.md`。從 agent・執行中的本體切出來的三個擴充 goal、compact、tools-call 沒有自己的檔，對照表併在 [agent.md](agent.md)。llm-self 在 UA 裡沒有條文，[ext-llm-self.md](ext-llm-self.md) 列的是每一句的出處。[hook.md](hook.md) 列的是 hook介面每一句從切之前的 agent.md、llm-kernel.md 哪裡來；[llm.md](llm.md) 列的是 llm介面每一句從切之前的 agent.md 哪裡來，以及別的檔指到「呼叫 llm」的佔位怎麼改。
+檔名跟規範檔同名；擴充的叫 `ext-<短名字>.md`。從 agent・執行中的本體切出來的擴充 goal、compact、tools-call、as-kernel 沒有自己的檔，對照表併在 [agent.md](agent.md)。aos-mcp 照原型寫的，[ext-aos-mcp.md](ext-aos-mcp.md) 列每一句的出處。llm-self 在 UA 裡沒有條文，[ext-llm-self.md](ext-llm-self.md) 列的是每一句的出處。[hook.md](hook.md) 列的是 hook介面每一句從切之前的 agent.md、llm-kernel.md 哪裡來；[llm.md](llm.md) 列的是 llm介面每一句從切之前的 agent.md 哪裡來，以及別的檔指到「呼叫 llm」的佔位怎麼改。
 
 | 對照表 | 規範檔 |
 |---|---|
@@ -16,7 +16,7 @@
 | [hook.md](hook.md) | [../hook.md](../hook.md) |
 | [llm.md](llm.md) | [../llm.md](../llm.md) |
 | [eca.md](eca.md) | [../eca.md](../eca.md) |
-| [user.md](user.md) | [../user.md](../user.md) |
+| [user.md](user.md) | [../user.md](../user.md)（已拿掉，12-09 第 251 段） |
 | [llm-kernel.md](llm-kernel.md) | [../llm-kernel.md](../llm-kernel.md) |
 | [iface.md](iface.md) | [../iface.md](../iface.md) |
 | [iface-check.md](iface-check.md) | [../iface-check.md](../iface-check.md) |
@@ -25,4 +25,6 @@
 | [agent.md](agent.md)（併在一起） | [../ext/compact.md](../ext/compact.md) |
 | [agent.md](agent.md)（併在一起） | [../ext/tools-call.md](../ext/tools-call.md) |
 | [ext-llm-self.md](ext-llm-self.md) | [../ext/llm-self.md](../ext/llm-self.md) |
+| [agent.md](agent.md)（併在一起） | [../ext/as-kernel.md](../ext/as-kernel.md) |
+| [ext-aos-mcp.md](ext-aos-mcp.md) | [../ext/aos-mcp.md](../ext/aos-mcp.md) |
 | [refs.md](refs.md)（總表） | 各規範檔裡的跨檔引用佔位，12-08 換成什麼新條號 |

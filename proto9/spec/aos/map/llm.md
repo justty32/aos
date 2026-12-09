@@ -1,4 +1,4 @@
-這份是 [llm.md](../llm.md)（aos llm介面 0.1.0）的對照表：每一條、每一句是從切之前的 agent.md 哪一條來的（＝UA 哪版哪條）、字動了哪些、別的檔的佔位怎麼處理、拿不準的。
+這份是 [llm.md](../llm.md)（aos llm介面 0.1.1）的對照表：每一條、每一句是從切之前的 agent.md 哪一條來的（＝UA 哪版哪條）、字動了哪些、別的檔的佔位怎麼處理、拿不準的。
 
 UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261207-aos呼叫格式.md) 條文區。12-08 使用者第 211 段「都按照推薦」（四題的第 1 題：「呼叫 llm 的格式」要不要也像 hook 一樣獨立成一套介面規範，推薦獨立成「llm 介面」）、第 212 段「好，就照這個切法」：叫的人與被叫的 llm 之間的約定（llm 是可呼叫的東西、stdin 與一則的形狀、stdout 一則回覆、返回碼 0／非0／3 的意思、多帶的鍵用不到的一方不理、接哪一家由 llm 自己轉換）進這份；agent 拿到結果之後自己怎麼辦（`llm`、`llm set`、沒問成或擱著之後這一輪怎樣、`parked`、`ctl retry`、`llm_failed` 與 `exit`、不自動重試、`"round"`、`"ids"` 填什麼、用量）留在 [agent.md](../agent.md)；`llm call` 的旗標、preset、模型名單、金鑰、返回碼 1／2／5、流水帳、`usage` 鍵留在 [llm-kernel.md](../llm-kernel.md)。判斷原則跟 hook 那次一樣：講「叫的人與被叫的 llm 之間怎麼講話」的進這份，講「agent 拿到結果之後自己怎麼辦」的留 agent。
 
@@ -89,6 +89,19 @@ agent.md、llm-kernel.md、eca.md、user.md 這次怎麼改的，各在 [map/age
 mail.md、kernel.md、proc.md、home.md、iface.md、iface-check.md、tooldef.md、agent-src.md、ext/goal.md、ext/tools-call.md 沒有指到「呼叫 llm」的佔位。
 
 已於 12-08 統一換成新條號，見 [refs.md](refs.md)。
+
+### 0.1.1（2026-12-09，修正）
+
+使用者第 251 段（見 [../../aos-原話.md](../../aos-原話.md)）「好，就拿掉。沒有使用者專區了，我重新強調。對，就是把人類當普通agent」：使用者專區拿掉（見 [user.md](user.md)「拿掉」）。這份三處提到它，都是舉例、列表，llm 的格式與返回碼的意思沒變，升最後一位。
+
+| 條 | 改前 | 改後 |
+|---|---|---|
+| 檔頭 | aos llm介面 0.1.0（… | aos llm介面 0.1.1（… |
+| 第一行 | agent・執行中的本體、llm kernel、eca、使用者專區都照它 | agent・執行中的本體、llm kernel、eca都照它 |
+| 第2條 | 使用者專區：人腦B符合llm的介面，brain 給U當llm叫（使用者專區 開頭、第2條）。 | （整行拿掉） |
+| 第5條 | 返回碼3：收下了，還沒有答案（例如背後是人，見使用者專區 第2條）。 | 返回碼3：收下了，還沒有答案。 |
+
+- 返回碼3照留：agent・執行中的本體（第5、14、16條等，擱著）與擴充 compact 第6條都用到它。拿掉使用者專區之後，規範裡沒有哪一種 llm 自己會回3了（llm kernel 第4條只是把後面回的3原樣轉回）；要不要留，是題目。
 
 ## 拿不準的
 

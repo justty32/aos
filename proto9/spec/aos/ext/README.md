@@ -5,7 +5,7 @@
 | 檔 | 擴充 | 版號 | 需要 |
 |---|---|---|---|
 | [goal.md](goal.md) | goal | 0.1.0 | agent・執行中的本體 ≥ 0.2.0 |
-| [compact.md](compact.md) | compact | 0.1.1 | agent・執行中的本體 ≥ 0.2.0、proc ≥ 0.2.0 |
+| [compact.md](compact.md) | compact | 0.1.2 | agent・執行中的本體 ≥ 0.2.0、proc ≥ 0.2.0 |
 | [tools-call.md](tools-call.md) | tools-call | 0.1.0 | agent・執行中的本體 ≥ 0.2.0、proc ≥ 0.2.0；在 agent・執行中的本體第5條加一個返回碼4，那條「其他非0」換成指3、4以外 |
 | [llm-self.md](llm-self.md) | llm-self | 0.1.0 | agent・執行中的本體 ≥ 0.2.0；換掉agent・執行中的本體第36條裡「hook、llm、人的殼沒有AOS_AGENT_SELF，不會自動帶」那一句 |
 | [as-kernel.md](as-kernel.md) | as-kernel | 0.1.0 | agent・執行中的本體 ≥ 0.3.0、kernel ≥ 0.2.0、proc ≥ 0.2.0；在agent・執行中的本體第21、53條的停與再起順序裡各加一步 |
