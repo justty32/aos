@@ -44,6 +44,7 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 | 第10條（eca 被停時畫面跟著關、正在答照停、再起不開畫面、被畫面擋下的輪再起時照第2條重跑） | 第 292 段（eca 的停比較特殊）、第 294 段（停時畫面跟著關；第 293 段的乙作廢）；照原型 `agenteca.py` 的 `screen_stop_start`、`screen_after_start`（`tests/25-stopclose.sh`）寫。被停的那幾種借agent・執行中的本體第44條的說法，所以檔頭不必多列kernel；「例如被SIGKILL收掉」是原型的現況，AI 寫成例子 |
 | 第11條（帶哪些 eca 的擴充寫在 `.aosm` 的 `"eca"` 指到的 meta） | 第 299 段（他舉的例就是 `"eca": "eca/meta.json"`）；照原型 `agentext.py`、`ecalib.py`（commit 136d13810）。一個領域一份 meta 第 314 段定了（洞 215 已裁）；第11條改成接上擴充通用規範的 X eca ext，第 313～315 段 |
 | 第11條第二、三行改寫（S/eca/.aosm 指 eca 那一級的 meta；eca 算不算最上層領域暫定） | 第 338 段（各級自己的 .aosm）；「S/eca/.aosm」是照他講 agent 那一級的例子類推；洞 248 在 [ext-common.md](ext-common.md)。程式還是舊寫法 |
+| 第9條改寫（最上層清單寫了 eca 才算 eca）、第11條第三行 | 第 339 段（eca 跟 agent 同一套認法；洞 248 已裁）；原型看 llm 是不是 eca-llm 那條認法不再是規範，程式線正在改；清單與 llm 對不上記成洞 250（[ext-common.md](ext-common.md)） |
 
 ## 拿不準的
 
