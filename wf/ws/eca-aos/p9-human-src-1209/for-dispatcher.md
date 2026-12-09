@@ -79,8 +79,13 @@ aoscall $K kernel kill human; aoscall $K kernel start human       # 停、再起
 
 ## home-20261209g
 
-（交件後裝；結果補在下一次提交，見下面「裝 home-20261209g」。）
+**裝了**（15:55）。做法：`git archive 652b3ae96 proto9` 解到 `~/.aos/scratch/p9hs/g`，照 f 把 `proto8/bin/aos-directive` 放進那份的 `proto8/bin/`（f 的 `bin/` 有 aos-directive），清掉 `AOS_*` 後 `g/proto9/install/install ~/aos9/home-20261209g`（不帶 `--notes`，`notes_path` 是預設 `wf/ws/eca-aos/notes.md`，跟 f 一樣）。只新建這一夾。
+
+裝完唯讀檢查（全對）：`readlink ~/aos9/home` 仍是 `home-20261209d`；`bin/` 13 支、名單跟 f 一樣（`diff` 無差）；`src/` 比 f 只多 `human`；`src/eca-claude/agent/meta.json` 是 `{"ext": ["goal", "compact", "tools-call", "llm-self", "aos-mcp"]}`（沒 as-kernel）；`src/human/agent/meta.json` `{"ext": ["llm-self"]}`、`agent/llm` `../../../lib/agent-1207/human-llm --mode ack`；`lib/agent-1207/hu`、`human-llm`、`lib/checkers/aos-directive` 在；沒有指不到的連結、樹裡沒有 repo 路徑。沒起、沒停任何東西；`~/aos9/run/` 與其他版本夾沒碰。收尾 `pgrep -af .aos/scratch/p9hs` 沒有殘留行程。
 
 ## 交的檔
+
+第一次提交 `652b3ae96`（程式、測試、指南、文件、這份）；這份補 home-20261209g 的結果另交一次。
+
 
 `proto9/experiments/agent-1207/{defs/human/.aosm,defs/human/.exec,defs/human/agent/llm,defs/human/agent/meta.json,defs/human/agent/system.md,human-llm,hu,mail-exec,README.md,docs/自己定的.md}`、`proto9/install/{test.sh,test-human.sh,README.md,guide/aos9-使用指南.html}`、這份。
