@@ -7,7 +7,9 @@ Callers (maigpt-llm):
                        503 no tab is polling, 504 timed out, 502 the tab failed or went away, 400 bad request
 Script (the MaiGPT tab):
   GET  /script/next?wait=S   long poll: 200 {"id", "prompt", "timeout"} or 204 (nothing yet)
-  POST /script/beat?ms=N     {"id"?, "chars"?}; held N ms (at most 2000), then {"cancel": bool, "why"}
+  POST /script/beat?ms=N     {"id"?, "chars"?, "quiet"?}; held N ms (at most 2000), then {"cancel": bool, "why"}
+                       "quiet": S = the tab may go quiet for up to S s from now (at most 600; a long message
+                       freezes the page): not counted as gone before that
   POST /script/answer        {"id", "text"} or {"id", "error"} -> 200 {"ok": true} | 410 (the question is gone)
   POST /script/log           {"line"} -> written to the bridge log as "script: <line>"
 Anyone:
@@ -47,6 +49,7 @@ class Job:
         self.state = 'waiting'        # waiting -> given -> done
         self.given_at = None
         self.last_beat = None
+        self.quiet_until = 0.0        # the tab said it may be quiet until then (a page busy with a long message)
         self.cancel = None            # why the tab is to press stop
         self.result = None            # (http status, dict)
         self.chars = 0
@@ -103,7 +106,7 @@ class Bridge:
                     why = 'caller'
                 elif t > job.deadline:
                     why = 'timeout'
-                elif job.state == 'given' and t - job.last_beat > self.args.gone:
+                elif job.state == 'given' and t - job.last_beat > self.args.gone and t > job.quiet_until:
                     why = 'gone'
                 elif job.state == 'waiting' and not self.online():
                     why = 'offline'
@@ -180,6 +183,9 @@ class Bridge:
                 job.last_beat = now()
                 if isinstance(body.get('chars'), int):
                     job.chars = body['chars']
+                q = body.get('quiet')
+                if isinstance(q, (int, float)) and not isinstance(q, bool) and q > 0:
+                    job.quiet_until = max(job.quiet_until, now() + min(q, 600))
         time.sleep(min(max(ms, 0), 2000) / 1000.0)
         with self.lock:
             self.last_seen = now()

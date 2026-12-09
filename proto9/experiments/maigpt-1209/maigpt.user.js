@@ -1,10 +1,10 @@
-// maigpt.user.js: the Tampermonkey script for the MaiGPT tab -- asks the bridge (127.0.0.1) for questions by long poll, opens a new chat, types the question, waits for the answer to finish, sends it back; everything about how the page looks is in the CONFIG block below.
+// maigpt.user.js: the Tampermonkey script for the MaiGPT tab -- asks the bridge (127.0.0.1) for questions by long poll, opens a new chat (picks the model and thinking effort if set), types the question, waits for the answer's finished mark, sends the text back, and deletes that chat only if told to; everything about how the page looks is in the CONFIG block below (filled from the real page on 12-09, see 真頁面DOM-1209.md).
 // ==UserScript==
 // @name         aos MaiGPT bridge
 // @namespace    aos-maigpt-1209
-// @version      0.1.0
-// @description  Answers aos questions in the MaiGPT tab whose address ends in #aos (via the bridge on 127.0.0.1).
-// @match        https://MAIGPT-HOST-FILL-ME/*
+// @version      0.2.0
+// @description  Answers aos questions in the MaiGPT tab that was first opened with #aos at the end of its address (via the bridge on 127.0.0.1).
+// @match        https://MAIGPT-HOST-FILL-ME/maigpt*
 // @grant        GM_xmlhttpRequest
 // @grant        GM_getValue
 // @grant        GM_setValue
@@ -20,42 +20,82 @@
   'use strict';
 
   // ==CONFIG==
-  // Everything that depends on how the MaiGPT page looks. "FILL-ME" = to be filled from the F12 screenshots.
-  // A "target" is: a CSS selector string; or {text: 'visible text'} (the smallest element whose text is exactly that,
-  // optionally {text, within: 'css'}); or a function (doc) => element.
+  // Everything that depends on how the MaiGPT page looks; filled from the real page on 12-09 (真頁面DOM-1209.md).
+  // No data-v-... or css-... names: those are build hashes and change with every new version of the page.
+  // A "target" is: a CSS selector string; or {text: 'visible text', tag?: 'button', within?: 'css'} (the smallest
+  // element, of that tag if given, whose text is exactly that); or a function (doc) => element; or null = not used.
   const CONFIG = {
     bridge: 'http://127.0.0.1:47319',   // the bridge (WSL); Windows reaches WSL's 127.0.0.1 by localhost forwarding
     token: '1',                         // sent as X-Aos-Bridge; put the token here if the bridge runs with --token-file
-    tabMarker: '#aos',                  // only a tab opened with this at the end of its address works for aos
+    tabMarker: '#aos',                  // a tab first opened with this at the end of its address works for aos (remembered per tab)
     keepChats: true,                    // keep the chats aos made (the Tampermonkey menu flips it; kept per browser)
+    model: null,                        // e.g. 'Claude Sonnet 5.5': picked in each new chat before the first message, by the
+                                        // start of the choice's text; null = leave the model the page has
+    effort: null,                       // thinking effort: '預設' | '關閉' | '低' | '中' | '高' (models tagged 思考 only); null = leave it
+    maxChars: 300000,                   // the most characters sent in one message (as textarea.value.length counts them); longer =
+                                        // not sent, failed. 300000 set by the user on 12-09 (300000 went through fine there,
+                                        // more was not tried); null = no limit. The box's maxlength and a read-back are checked anyway.
 
-    input: 'FILL-ME',                   // the input box (textarea or contenteditable); placeholder 請輸入您想問的問題 on 12-09
-    sendButton: 'FILL-ME',              // the send button (on 12-09 the round button at the bottom right)
-    stopButton: 'FILL-ME',              // there only while an answer is being written (12-09: the same round button shows a square)
-    answer: 'FILL-ME',                  // every answer box; the last one is the newest
-    newChat: [{ text: '新對話' }],       // steps clicked in order to open a new chat (12-09 screenshot: 新對話 at the top of the list)
-    deleteChat: null,                   // steps to delete the current chat, e.g. [menu, {text: '刪除'}, {text: '確定'}]; null = never delete (logged)
-    loginMark: null,                    // a target there only on the login page (null = do not check)
-    errorBox: null,                     // a target holding an error message (too fast, too long); null = do not check
-    doneMark: null,                     // a target that shows under each finished answer (12-09: the copy / thumbs row); null = quiet rule only
-    choicePanel: null,                  // the panel where MaiGPT asks back with options (seen 12-09); null = not looked for
-    choiceSkip: [{ text: '略過' }],      // steps that close that panel (12-09 screenshot: 略過)
+    input: 'textarea[name="text"]',                     // a plain textarea (Vue); may take a second or two to show up
+    sendButton: 'button.ant-btn-circle.ant-btn-primary', // disabled while the box is empty
+    stopButton: 'button.stop-response-btn',             // replaces the send button while an answer is being written
+    question: '.message-item.message-client',           // one per message sent; a new one = the page took the message
+    answer: '.message-item.message-agent',              // one per answer, oldest first; the last one is the newest
+    answerText: '.message-content-with-citations',      // the answer's text inside it (not the 已思考 part)
+    doneMark: '[data-testid="message-feedback-actions"]', // the copy / like / dislike / fork row, inside a finished answer
+    // an error looks just like an answer (same box, text, row): a finished answer whose text STARTS with one of these failed
+    errorTexts: ['很抱歉，系統暫時無法處理您的請求'],
+    // the 深度研究 (deep research) tag: it stays on after sending, so a new chat still having it gets it removed first
+    researchChip: 'button.selected-chip[title="深度研究"]',
+    // steps clicked in order to open a new chat: the 新對話 button of the side list (the all-chats page has a second
+    // one, so with two the one nearest to the side list's #maigpt-recent-section wins)
+    newChat: [(d) => {
+      const bs = Array.from(d.querySelectorAll('button')).filter((b) => (b.textContent || '').trim() === '新對話');
+      const side = d.querySelector('#maigpt-recent-section');
+      if (bs.length < 2 || !side) return bs[0] || null;
+      const up = (b) => { let n = 0; for (let a = b.parentElement; a; a = a.parentElement, n++) if (a.contains(side)) return n; return 1e9; };
+      return bs.sort((x, y) => up(x) - up(y))[0];
+    }],
+    chatId() { return new URLSearchParams(location.search).get('conversation'); },   // this chat's id (from the address)
+    offPage(loc) { return /\/chats\/?$/.test(loc.pathname); },   // the all-chats page (/maigpt/chats): go back before a question
+    homeUrl(loc) { return loc.origin + '/maigpt'; },
 
-    quietMs: 2000,                      // done = no stop button and the answer has not changed for this long
-    startMs: 30000,                     // the answer box must show up within this after sending
-    readyMs: 15000,                     // after opening a new chat, the input box must be there and empty within this
+    modelButton: 'button.model-selector-trigger',       // aria-label "選擇模型: <model>"
+    modelNow(el) { return (el.getAttribute('aria-label') || el.textContent || '').replace(/^[^:：]*[:：]\s*/, '').trim(); },
+    modelOption: '.model-selector-panel [role="option"]',
+    effortButton: 'button.thinking-trigger',            // only with models tagged 思考; its text is the current effort
+    effortOption: '.thinking-effort-popover button.thinking-opt',
+    effortLabel(el) { const l = el.querySelector('.thinking-opt__label'); return ((l || el).textContent || '').trim(); },
+
+    deleteChat: {                       // used only when "keep chats" is off; null = never delete (logged)
+      item: '#maigpt-recent-section .conversation-item',   // one per chat in the side list
+      current: '.bg-gray-200\\/60',                         // the class the open chat's item has
+      menu: 'button[aria-label="更多操作"]',                 // inside the item (hidden until hover; a script click works)
+      del: '.ant-dropdown:not(.ant-dropdown-hidden) li[data-menu-id="delete"]',
+      confirm: '.ant-modal-confirm .ant-btn-dangerous',     // 確認 in the 刪除對話 box
+      notice: '.ant-message-notice',                        // the note at the top; 2-3 s after 確認 it says noticeText
+      noticeText: '刪除成功',
+      doneMs: 10000,                                        // wait this long for the note or the item to go
+    },
+    // NOT SEEN: the login page; guessed as "neither the input box nor the side list is there"
+    loginMark: (d) => (!d.querySelector('textarea[name="text"]') && !d.querySelector('#maigpt-recent-section') ? d.body : null),
+    errorBox: null,                     // NOT SEEN: where an error (too fast, too long) shows; null = not looked for
+    choicePanel: null,                  // NOT SEEN on the real page: the panel where MaiGPT asks back; null = not looked for
+    choiceSkip: [{ text: '略過' }],      // steps that close that panel
+
+    sentMs: 10000,                      // the sent message must show up as a new question within this after sending
+    slowMsPer1000: 300,                 // plus this per 1000 chars (12-09: the page froze ~45 s on a 300000-char message);
+                                        // also added to startMs and told to the bridge, so a frozen page is not taken for gone
+    startMs: 30000,                     // an answer must show up within this after sending
+    endMs: 5000,                        // no stop button and no finished mark for this long = the answer ended unfinished
+    graceMs: 15000,                     // the script gives up this long after the bridge's limit (if the bridge cannot say stop)
+    readyMs: 15000,                     // the input box must be there (and, after clicking newChat, empty) within this
     stepMs: 400,                        // pause between clicks
 
-    // how to put the question into the input box (a React textarea needs the native setter and an input event)
+    // put the question into the input box: Vue listens for input events, so the native setter plus an input event
+    // (the script then checks that the send button became clickable)
     setInput(el, text) {
       el.focus();
-      if (el.isContentEditable) {
-        const sel = el.ownerDocument.getSelection();
-        sel.selectAllChildren(el);
-        if (!el.ownerDocument.execCommand('insertText', false, text)) el.textContent = text;
-        el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
-        return;
-      }
       const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
       Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, text);
       el.dispatchEvent(new Event('input', { bubbles: true }));
@@ -63,16 +103,12 @@
     },
     // the text now in the input box (to see whether someone is typing there)
     inputText(el) { return el.isContentEditable ? el.innerText : el.value; },
-    // the answer text from an answer box
+    // the answer text from its answerText element (rendered markdown, as shown)
     readAnswer(el) { return el.innerText; },
-    // the answer text from the ask-back panel (its question and options), added after the answer
+    // the text of the ask-back panel (its question and options), added after the answer
     readChoice(el) { return el.innerText; },
-    // is the answer finished? s = {stopShown, quietMs, text, answers, doneMarks}
-    isDone(s, cfg) {
-      if (s.stopShown || !s.text.trim()) return false;
-      if (cfg.doneMark != null && s.doneMarks >= s.answers) return s.quietMs >= 300;
-      return s.quietMs >= cfg.quietMs;
-    },
+    // is the newest answer finished? s = {stopShown, doneShown, text}
+    isDone(s) { return s.doneShown && !s.stopShown; },
   };
   // ==/CONFIG==
 
@@ -80,8 +116,8 @@
   const doc = document;
 
   // ----- this tab or not -----
-  // The marker is looked at on load only; the tab then stays the aos tab (sessionStorage is per tab), because opening
-  // a new chat may change the address and drop the marker.
+  // The marker is looked at on load only and remembered in sessionStorage (per tab, kept over reloads): clicking
+  // 新對話 changes the address to ?inboxId=...&conversation=... and the marker is gone.
   try {
     if (location.hash === CONFIG.tabMarker || location.href.endsWith(CONFIG.tabMarker)) sessionStorage.setItem('aos-maigpt-tab', '1');
   } catch (e) { /* no sessionStorage: then only with the marker */ }
@@ -135,72 +171,182 @@
       return null;
     }
   }
+  // tell the bridge the page may freeze for up to s seconds (typing or sending a long message)
+  async function quiet(s) {
+    try { await http('POST', '/script/beat?ms=0', job ? { id: job.id, chars, quiet: Math.ceil(s) } : {}, 10000); } catch (e) { /* the bridge's own rule then */ }
+  }
+  // the first truthy fn() within ms, else null
+  async function waitFor(fn, ms) {
+    const end = Date.now() + ms;
+    for (;;) {
+      const v = fn();
+      if (v) return v;
+      if (Date.now() > end) return null;
+      await pause(250);
+    }
+  }
 
   // ----- the page -----
   function find(t, all) {
-    if (t == null || t === 'FILL-ME') return all ? [] : null;
+    if (t == null) return all ? [] : null;
     if (typeof t === 'function') { const e = t(doc); return all ? (e ? [e] : []) : e; }
     if (typeof t === 'string') return all ? Array.from(doc.querySelectorAll(t)) : doc.querySelector(t);
     if (t.text != null) {
       const root = t.within ? doc.querySelector(t.within) : doc.body;
       if (!root) return all ? [] : null;
-      const hits = Array.from(root.querySelectorAll('*')).filter((e) => (e.textContent || '').trim() === t.text);
+      const hits = Array.from(root.querySelectorAll(t.tag || '*')).filter((e) => (e.textContent || '').trim() === t.text);
       const leaves = hits.filter((e) => !hits.some((o) => o !== e && e.contains(o)));
       return all ? leaves : (leaves[0] || null);
     }
     return all ? [] : null;
   }
   const shown = (e) => !!e && e.isConnected && !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length);
-  const notSet = (k) => CONFIG[k] === 'FILL-ME' || (Array.isArray(CONFIG[k]) && CONFIG[k].some((s) => s === 'FILL-ME'));
+  const flat = (s) => (s || '').replace(/\s+/g, ' ').trim();
+  function escape() {
+    const t = doc.activeElement || doc.body;
+    t.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }));
+  }
 
   async function clickSteps(steps, what) {
     for (let i = 0; i < steps.length; i++) {
-      let el = null;
-      for (let t = 0; t < 10 && !el; t++) { el = find(steps[i]); if (!el) await pause(300); }
+      const el = await waitFor(() => find(steps[i]), 3000);
       if (!el) throw new Error(`${what}: step ${i + 1} not found on the page (settings "${what}")`);
       el.click();
       await pause(CONFIG.stepMs);
     }
   }
 
-  async function openNewChat() {
-    await clickSteps(CONFIG.newChat, 'newChat');
-    const end = Date.now() + CONFIG.readyMs;
-    for (;;) {
-      const inp = find(CONFIG.input);
-      if (inp && !CONFIG.inputText(inp).trim() && find(CONFIG.answer, true).length === 0) return inp;
-      if (Date.now() > end) throw new Error(`no empty new chat within ${CONFIG.readyMs / 1000} s after clicking newChat`);
-      await pause(300);
+  // login page: seen three times over 4 s, so a page still drawing itself (the input part can be blank a second or two) does not count
+  async function loggedOut() {
+    for (let i = 0; i < 3; i++) {
+      if (CONFIG.loginMark == null || !shown(find(CONFIG.loginMark))) return false;
+      if (i < 2) await pause(2000);
     }
+    return true;
   }
-
-  async function deleteChat() {
-    if (!CONFIG.deleteChat || !CONFIG.deleteChat.length) {
-      log('chat kept although "keep chats" is off: no deleteChat steps in the settings yet');
-      return;
-    }
-    try {
-      await clickSteps(CONFIG.deleteChat, 'deleteChat');
-      log('chat deleted');
-    } catch (e) {
-      log('chat not deleted: ' + e.message);
-    }
-  }
-
-  async function sendButton() {
-    for (let t = 0; t < 20; t++) {
-      const b = find(CONFIG.sendButton);
-      if (b && !b.disabled && b.getAttribute('aria-disabled') !== 'true') return b;
-      await pause(250);
-    }
-    throw new Error('the send button is not there or stays disabled (settings "sendButton")');
-  }
-
-  function loggedOut() { return CONFIG.loginMark != null && shown(find(CONFIG.loginMark)); }
   function pageError() {
     if (CONFIG.errorBox == null) return null;
     const e = find(CONFIG.errorBox);
     return shown(e) && (e.innerText || '').trim() ? e.innerText.trim().slice(0, 500) : null;
+  }
+
+  // opens a new chat; returns its id from the address (null if the address has none)
+  async function openNewChat() {
+    const before = CONFIG.chatId();
+    await clickSteps(CONFIG.newChat, 'newChat');
+    const ready = await waitFor(() => {
+      const inp = find(CONFIG.input);
+      return inp && !CONFIG.inputText(inp).trim() && find(CONFIG.answer, true).length === 0;
+    }, CONFIG.readyMs);
+    if (!ready) throw new Error(`no empty new chat within ${CONFIG.readyMs / 1000} s after clicking newChat`);
+    const id = await waitFor(() => { const i = CONFIG.chatId(); return i && i !== before ? i : null; }, 3000);
+    if (!id) log('the new chat has no new conversation id in the address (it will not be deleted)');
+    return id;
+  }
+
+  // does the choice's text t name the model m? (m is the start of t, and the next character does not go on with the name)
+  function names(t, m) {
+    const a = flat(t); const b = flat(m);
+    return a.startsWith(b) && !/^[A-Za-z0-9.]/.test(a.slice(b.length));
+  }
+  async function pickModel() {
+    const m = CONFIG.model;
+    if (m == null) return;
+    const trig = await waitFor(() => find(CONFIG.modelButton), 5000);
+    if (!trig) throw new Error('the model button is not on the page (settings "modelButton")');
+    const now = CONFIG.modelNow(trig);
+    if (names(now, m) || names(m, now)) return;
+    trig.click();
+    const opts = await waitFor(() => { const o = find(CONFIG.modelOption, true); return o.length ? o : null; }, 3000);
+    if (!opts) throw new Error(`the model list did not open (is the model locked because the chat has started?); wanted "${m}"`);
+    const hits = opts.filter((o) => names(o.textContent, m));
+    if (hits.length !== 1) {
+      const all = opts.map((o) => flat(o.innerText).split(' (')[0]).join(', ');
+      escape();
+      throw new Error(`model "${m}" ${hits.length ? 'matches more than one choice' : 'is not in the model list'} (choices: ${all}); not sent`);
+    }
+    hits[0].click();
+    const ok = await waitFor(() => { const b = find(CONFIG.modelButton); return b && names(hits[0].textContent, CONFIG.modelNow(b)); }, 3000);
+    if (find(CONFIG.modelOption)) escape();
+    if (!ok) throw new Error(`could not switch the model to "${m}" (the page still shows "${CONFIG.modelNow(find(CONFIG.modelButton) || trig)}"); not sent`);
+    log(`model set to ${m}`);
+  }
+  async function pickEffort() {
+    const e = CONFIG.effort;
+    if (e == null) return;
+    // it may show up late (seen 12-09), so wait for it
+    const trig = await waitFor(() => { const t = find(CONFIG.effortButton); return shown(t) ? t : null; }, CONFIG.readyMs);
+    if (!trig) {
+      const b = find(CONFIG.modelButton);
+      throw new Error(`effort "${e}" is set but no thinking-effort button showed up in ${CONFIG.readyMs / 1000} s ` +
+        `(model "${b ? CONFIG.modelNow(b) : '?'}" may not think); not sent`);
+    }
+    if (flat(trig.textContent) === e) return;
+    trig.click();
+    const opts = await waitFor(() => { const o = find(CONFIG.effortOption, true); return o.length ? o : null; }, 3000);
+    if (!opts) throw new Error(`the thinking-effort list did not open; wanted "${e}"`);
+    const hit = opts.find((o) => CONFIG.effortLabel(o) === e);
+    if (!hit) {
+      const all = opts.map((o) => CONFIG.effortLabel(o)).join(', ');
+      escape();
+      throw new Error(`effort "${e}" is not among the choices (${all}); not sent`);
+    }
+    hit.click();
+    const ok = await waitFor(() => { const b = find(CONFIG.effortButton); return b && flat(b.textContent) === e; }, 3000);
+    if (find(CONFIG.effortOption)) escape();
+    if (!ok) throw new Error(`could not set the thinking effort to "${e}"; not sent`);
+    log(`effort set to ${e}`);
+  }
+
+  // a 深度研究 tag left on from before would turn the question into deep research (and spend credits): remove it.
+  // NOT SEEN how its × is built; tried in turn: a child showing ×, a child svg, the tag itself.
+  async function dropResearch() {
+    const chip = () => { const c = find(CONFIG.researchChip); return shown(c) ? c : null; };
+    if (!CONFIG.researchChip || !chip()) return;
+    const hit = (e) => e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: W }));
+    const tries = [
+      (c) => Array.from(c.querySelectorAll('*')).find((e) => /^[×✕✖xX]$/.test((e.textContent || '').trim())),
+      (c) => c.querySelector('svg'),
+      (c) => c,
+    ];
+    for (const t of tries) {
+      const c = chip();
+      if (!c) break;
+      const e = t(c);
+      if (!e) continue;
+      hit(e);
+      if (await waitFor(() => !chip(), 1500)) break;
+    }
+    if (chip()) throw new Error('the 深度研究 (deep research) tag is on and could not be removed; not sent');
+    log('deep research tag removed before sending');
+  }
+
+  // types the question and checks that the page took all of it (nothing cut) and the send button became clickable;
+  // on any doubt the box is emptied and nothing is sent
+  async function typeQuestion(text, slow) {
+    const inp = await waitFor(() => find(CONFIG.input), CONFIG.readyMs);
+    if (!inp) throw new Error('the input box is not on the page (settings "input")');
+    const clear = () => { try { CONFIG.setInput(inp, ''); } catch (e) { /* leave it */ } };
+    if (inp.maxLength > 0 && text.length > inp.maxLength) {
+      throw new Error(`input too long: ${text.length} chars, limit ${inp.maxLength} (the input box's maxlength); not sent`);
+    }
+    await quiet((CONFIG.sentMs + slow) / 1000 + 15);
+    CONFIG.setInput(inp, text);
+    const back = CONFIG.inputText(inp) || '';
+    if (back.length !== text.length) {
+      clear();
+      throw new Error(`input too long: ${text.length} chars, but the input box kept ${back.length} (cut by the page); not sent`);
+    }
+    const btn = await waitFor(() => {
+      const b = find(CONFIG.sendButton);
+      return b && !b.disabled && b.getAttribute('aria-disabled') !== 'true' ? b : null;
+    }, 3000 + slow);
+    if (btn) return btn;
+    const had = !!find(CONFIG.sendButton);
+    clear();
+    throw new Error(had
+      ? 'the send button stayed disabled after typing: the page did not take the text (see CONFIG.setInput)'
+      : 'the send button is not on the page (settings "sendButton")');
   }
 
   // MaiGPT may ask back with a panel of options: its text goes after the answer, and the panel is closed (skipped).
@@ -215,67 +361,158 @@
   }
 
   async function work(q) {
-    for (const k of ['input', 'sendButton', 'stopButton', 'answer', 'newChat']) {
-      if (notSet(k)) throw new Error(`the script's settings are not filled in yet ("${k}" is FILL-ME)`);
+    const prompt = q.prompt.replace(/\r\n?/g, '\n');   // a textarea keeps \n only
+    if (CONFIG.maxChars != null && prompt.length > CONFIG.maxChars) {
+      throw new Error(`input too long: ${prompt.length} chars, limit ${CONFIG.maxChars} (CONFIG.maxChars); not sent`);
     }
-    if (loggedOut()) throw new Error('login expired: the MaiGPT tab shows the login page (log in again in that tab)');
-    const now = find(CONFIG.input);
-    if (!now) throw new Error('the input box is not on the page (settings "input"); is the tab on the chat page?');
-    if (CONFIG.inputText(now).trim()) throw new Error('the input box already has text in it (someone typing in the aos tab?); left as it is');
-    if (shown(find(CONFIG.stopButton))) throw new Error('an answer is still being written in the aos tab; not started');
-    const inp = await openNewChat();
-    CONFIG.setInput(inp, q.prompt);
+    if (CONFIG.offPage(location)) {
+      log(`question ${q.id}: the tab is on the all-chats page; opening a new chat from the side list`);
+    } else {
+      const now = await waitFor(() => find(CONFIG.input), CONFIG.readyMs);
+      if (!now) {
+        if (await loggedOut()) throw new Error('login expired: the MaiGPT tab shows the login page (log in again in that tab)');
+        throw new Error(`the input box is not on the page after ${CONFIG.readyMs / 1000} s (settings "input"); is the tab on the chat page?`);
+      }
+      if (CONFIG.inputText(now).trim()) throw new Error('the input box already has text in it (someone typing in the aos tab?); left as it is');
+      if (shown(find(CONFIG.stopButton))) throw new Error('an answer is still being written in the aos tab; not started');
+    }
+    job.chat = await openNewChat();
+    await pickModel();
+    await pickEffort();
+    await dropResearch();
+    const slow = Math.round(prompt.length / 1000 * CONFIG.slowMsPer1000);
+    const btn = await typeQuestion(prompt, slow);
     await pause(CONFIG.stepMs);
-    (await sendButton()).click();
-    log(`question ${q.id}: sent, ${q.prompt.length} chars`);
+    const before = find(CONFIG.answer, true).length;
+    const asked = find(CONFIG.question, true).length;
+    await quiet((CONFIG.sentMs + slow) / 1000 + 15);
+    btn.click();
+    job.sent = true;
+    log(`question ${q.id}: sent, ${prompt.length} chars`);
     const t0 = Date.now();
-    let last = null;
-    let changed = Date.now();
+    if (!await waitFor(() => find(CONFIG.question, true).length > asked, CONFIG.sentMs + slow)) {
+      const err = pageError();
+      const inp = find(CONFIG.input);
+      if (inp && CONFIG.inputText(inp)) { try { CONFIG.setInput(inp, ''); } catch (e) { /* leave it */ } }   // not left full for the next one
+      throw new Error(`the page did not take the message: no new question showed up within ${Math.round((CONFIG.sentMs + slow) / 1000)} s after sending ` +
+        `(${prompt.length} chars; too long for the page?)` + (err ? '; MaiGPT said: ' + err : ''));
+    }
+    // counted from when the tab got the question, like the bridge's own limit
+    const limit = Math.max(1000, (q.timeout || 180) * 1000 + CONFIG.graceMs);
+    let endedAt = null;
     for (;;) {
       const why = await pause(500);
       const stop = find(CONFIG.stopButton);
+      const stopShown = shown(stop);
       if (why) {
-        if (shown(stop)) { stop.click(); log(`question ${q.id}: stop clicked (${why})`); }
+        if (stopShown) { stop.click(); log(`question ${q.id}: stop clicked (${why})`); }
         throw new Error('cancelled by the bridge: ' + why);
+      }
+      if (Date.now() - job.t0 > limit) {
+        if (stopShown) { stop.click(); log(`question ${q.id}: stop clicked (own limit)`); }
+        throw new Error(`no finished answer in ${Math.round(limit / 1000)} s (the script's own limit)`);
       }
       const err = pageError();
       if (err) throw new Error('MaiGPT said: ' + err);
-      if (loggedOut()) throw new Error('login expired: the MaiGPT tab went to the login page (log in again in that tab)');
-      const boxes = find(CONFIG.answer, true);
-      if (!boxes.length) {
-        if (Date.now() - t0 > CONFIG.startMs) throw new Error(`no answer showed up in ${CONFIG.startMs / 1000} s after sending`);
+      if (await loggedOut()) throw new Error('login expired: the MaiGPT tab went to the login page (log in again in that tab)');
+      const items = find(CONFIG.answer, true);
+      if (items.length <= before) {
+        if (!stopShown && Date.now() - t0 > CONFIG.startMs + slow) throw new Error(`no answer showed up in ${Math.round((CONFIG.startMs + slow) / 1000)} s after sending`);
         continue;
       }
-      const text = CONFIG.readAnswer(boxes[boxes.length - 1]) || '';
-      if (text !== last) { last = text; changed = Date.now(); chars = text.length; }
-      const s = { stopShown: shown(stop), quietMs: Date.now() - changed, text, answers: boxes.length,
-        doneMarks: CONFIG.doneMark == null ? 0 : find(CONFIG.doneMark, true).length };
-      if (CONFIG.isDone(s, CONFIG)) return text.trim() + await askedBack(q);
+      const last = items[items.length - 1];
+      const body = last.querySelector(CONFIG.answerText);
+      const text = body ? (CONFIG.readAnswer(body) || '') : '';
+      chars = text.length;
+      const doneShown = !!last.querySelector(CONFIG.doneMark);
+      if (CONFIG.isDone({ stopShown, doneShown, text })) {
+        if (!text.trim()) throw new Error('the answer finished with no text in it (settings "answerText"?)');
+        const said = text.trim();
+        if ((CONFIG.errorTexts || []).some((e) => e && said.startsWith(e))) {
+          throw new Error('page returned its error message: ' + said.split('\n')[0].slice(0, 200));
+        }
+        return text.trim() + await askedBack(q);
+      }
+      if (stopShown || doneShown) { endedAt = null; continue; }
+      if (endedAt == null) endedAt = Date.now();
+      else if (Date.now() - endedAt >= CONFIG.endMs) {
+        throw new Error(`the answer ended without its finished mark (stopped in the tab, or an error on the page?); ${text.length} chars were written`);
+      }
+    }
+  }
+
+  // ----- deleting the chat this question made (only that one) -----
+  const hasId = (e, id) => [e, ...e.querySelectorAll('*')].some((x) => Array.from(x.attributes).some((a) => a.value.includes(id)));
+  function chatItem(D, id) {
+    const items = find(D.item, true);
+    const byId = items.filter((e) => hasId(e, id));
+    if (byId.length) return byId.length === 1 ? byId[0] : null;
+    if (CONFIG.chatId() !== id) return null;
+    const cur = items.filter((e) => e.matches(D.current));
+    return cur.length === 1 ? cur[0] : null;
+  }
+  async function deleteSteps(D, id) {
+    if (!id) throw new Error('the address had no conversation id when aos opened the chat');
+    if (CONFIG.chatId() !== id) throw new Error('the tab now shows another chat, not the one aos opened');
+    const item = await waitFor(() => chatItem(D, id), 5000);
+    if (!item) throw new Error('could not tell which side-list item is the chat aos opened');
+    const menu = item.querySelector(D.menu);
+    if (!menu) throw new Error('no menu button on the chat\'s side-list item (settings "deleteChat.menu")');
+    menu.click();
+    const del = await waitFor(() => find(D.del), 3000);
+    if (!del) throw new Error('the delete choice did not show up in the menu (settings "deleteChat.del")');
+    if (CONFIG.chatId() !== id) throw new Error('the tab switched to another chat while the menu was open');
+    del.click();
+    const ok = await waitFor(() => { const b = find(D.confirm); return shown(b) ? b : null; }, 3000);
+    const old = new Set(find(D.notice, true));    // a note from an earlier delete may still be up
+    if (ok) ok.click();
+    // done = a new "deleted" note, or the page has left this chat and no item carries its id (the user may be adding
+    // or deleting chats at the same time, so the number of items says nothing)
+    const said = () => find(D.notice, true).some((n) => !old.has(n) && (n.textContent || '').includes(D.noticeText));
+    const left = () => CONFIG.chatId() !== id && !find(D.item, true).some((e) => hasId(e, id)) && !item.isConnected;
+    const gone = await waitFor(() => said() || left(), D.doneMs || 10000);
+    if (!gone) {
+      throw new Error((ok ? 'no "deleted" note and still in the side list' : 'no confirm box showed up and the chat is still in the side list') +
+        ` ${(D.doneMs || 10000) / 1000} s after`);
+    }
+    log(ok ? 'chat deleted' : 'chat deleted (no confirm box showed up)');
+  }
+  async function deleteChat(id) {
+    if (!CONFIG.deleteChat) { log('chat kept although "keep chats" is off: no deleteChat settings'); return; }
+    try {
+      await deleteSteps(CONFIG.deleteChat, id);
+    } catch (e) {
+      escape();
+      log('chat not deleted: ' + e.message);
     }
   }
 
   async function handle(q) {
-    job = q;
+    job = { id: q.id, sent: false, chat: null, t0: Date.now() };
     chars = 0;
     const t0 = Date.now();
     let res;
-    let made = false;
     try {
       res = { id: q.id, text: await work(q) };
-      made = true;
     } catch (e) {
       res = { id: q.id, error: e.message || String(e) };
-      made = /cancelled|MaiGPT said|no answer showed/.test(res.error);
     }
+    const { sent, chat } = job;
     job = null;
     try { await http('POST', '/script/answer', res, 15000); } catch (e) { /* the bridge times it out */ }
     log(`question ${q.id}: ${res.text != null ? 'answered, ' + res.text.length + ' chars' : 'failed: ' + res.error} (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
-    if (made && !keepChats()) await deleteChat();
+    if (sent && !keepChats()) await deleteChat(chat);
   }
 
   async function loop() {
     log(`up in this tab; keep chats: ${keepChats() ? 'yes' : 'no'}`);
     for (;;) {
+      if (CONFIG.offPage(location)) {   // the all-chats page has no input box: back to the chat page (a reload; the tab stays the aos tab)
+        log('on the all-chats page; going back to the chat page');
+        await localSleep(300);
+        location.assign(CONFIG.homeUrl(location));
+        return;
+      }
       let r;
       try {
         r = await http('GET', '/script/next?wait=25', null, 40000);
