@@ -26,7 +26,7 @@
 - **他沒回答的邊緣狀況**：不追問、不列待辦。
 - **proto8 一律當成沒有舊版**：不寫遷移、不做舊格式相容、不留舊名提示。
 - **不寫 Claude Code 自動記憶**：值得留的寫進 `wf/` 對應的檔。
-- **子 agent 模型**：普通工作 opus、簡單與雜活 sonnet、高難度規劃 fable；改寫使用者的概念／規範條文不算簡單，不派 sonnet。蒐集與雜活用 sol（agent-fsm）；寫程式與重要的施工用 Claude（使用者 11-23）；不走 codex、不用 terra。
+- **子 agent 模型**：普通工作 opus、簡單與雜活 sonnet、高難度規劃 fable；改寫使用者的概念／規範條文不算簡單，不派 sonnet。蒐集與雜活用 sol（agent-fsm）；寫程式與重要的施工用 Claude（使用者 11-23）；不走 codex、不用 terra。**派線流程（使用者 12-09）**：大部分任務＝opus 帶隊指揮 sonnet 蒐集 → 另一個 opus 彙總 → fable 設計規劃與架構 → opus 細化（可多個）→ opus 帶隊指揮 sonnet 實作；低難度任務（含 tidy）直接 opus 帶隊指揮 sonnet。使用者點名用 codex CLI 時：astra 當 opus、sol 當 sonnet，一定設 goal，少寫少跑測試（原話在 [aos-teams](../dispatch/aos-teams.md)）。
 - **需求不清時先發想**，不急著出計劃、架構、待裁題（[user/03](user/03-討論紀錄與規劃.md#需求不清時先發想不急著規劃2026-11-14-定)）。
 - **arknights 凍結到至少 2026-12-14**：不開線、不碰 `~/code/playground-ak5`。
 - **額度緊時**停下、告訴使用者，不自己換帳號。
