@@ -1,5 +1,5 @@
 #!/bin/bash
-# test_compact_reload.sh — 在 repo 外的暫存夾搭一棵小樹測 compact_reload.sh：HANDOFF 空時印 progress open 條目（一般字串、$ref、壞 $ref）、頂層照貼 HANDOFF 第一條、subagent 不貼 HANDOFF／progress 改指向 $AOS_STACK/notes_path、wf/user 只印還沒讀的檔名（另搭一棵 git 樹）；不碰來源 repo
+# test_compact_reload.sh — 在 repo 外的暫存夾搭一棵小樹測 compact_reload.sh：HANDOFF 空時印 progress open 條目（一般字串、$ref、壞 $ref）、頂層照貼 HANDOFF 第一條、subagent 不貼 HANDOFF／progress 改指向 $AOS_STACK/notes_path、wf/user 只印還沒讀的檔名（另搭一棵 git 樹）、proto9 的 agent（假的 AOS_AGENT_SELF、假的 aoscall）從原始碼夾的 notes_path 找筆記、AOS_KERNEL 是 agent 才算下屬、問不到或卡住也照常結束；不碰來源 repo
 # 用法：test_compact_reload.sh <repo 外的暫存夾>   每次開一個新的 run-<時間> 子夾，不刪任何東西
 set -u
 [ -n "${BASH_VERSION:-}" ] || { echo "not bash" >&2; exit 1; }
@@ -161,6 +161,106 @@ printf 'wf/ws/eca-aos/kid/notes.md\n' > "$S2/notes_path"
 OUT_G5="$RUN/out-user-sub.txt"
 grun AOS_PARENT_STACK=/x/parent AOS_STACK="$S2" AOS_WS="$G" > "$OUT_G5" 2>&1
 check "subagent: seen record lives next to its notes" grep -qxF -- "No seen record at $G/wf/ws/eca-aos/kid/user-seen.json (or it has no \"commit\"); look with: git log --name-only -- wf/user" "$OUT_G5"
+
+# proto9 的 agent：假的 aoscall（記下 stdin、照樣自己執行對方）、假的 agent（回 src）、假的 kernel（是不是 agent）
+B9="$RUN/bin9"; H9="$RUN/home9"; SRC9="$RUN/src9"
+mkdir -p "$B9" "$H9/bin" "$SRC9" "$RUN/stdin9" || exit 1
+cat > "$B9/aoscall" <<EOF
+#!/bin/sh
+r=\$1; shift
+cat > "$RUN/stdin9/\$\$"
+exec "\$r" "\$@"
+EOF
+cp -p "$B9/aoscall" "$H9/bin/aoscall"
+mk9() { printf '#!/bin/sh\n%s\n' "$2" > "$1" && chmod +x "$1"; }
+mk9 "$RUN/agent9" "[ \"\$1\" = src ] && { echo 'a line before'; echo '$SRC9'; exit 0; }; echo 'error: unknown call'; exit 1"
+mk9 "$RUN/agent9-nosrc" "[ \"\$1\" = src ] && { echo; exit 0; }; exit 1"
+mk9 "$RUN/agent9-slow" "sleep 30"
+mk9 "$RUN/kernel9" "echo 'error: kernel: unknown call'; exit 1"
+mk9 "$RUN/kernel9-agent" "[ \"\$1 \$2\" = 'agent status' ] && { echo idle; exit 0; }; exit 1"
+chmod +x "$B9/aoscall" "$H9/bin/aoscall" || exit 1
+printf 'wf/ws/p9/notes.md\n' > "$SRC9/notes_path"
+NOTE9="Your own notes are $T/wf/ws/p9/notes.md; read them now, before anything else."
+# PATH 裡拿掉真的 aoscall（裝過 proto9 的機器會有），結果才不看機器
+NOAC=$(printf '%s\n' "$PATH" | tr ':' '\n' | while read -r d; do [ -n "$d" ] && [ ! -x "$d/aoscall" ] && printf '%s:' "$d"; done)
+NOAC=${NOAC%:}
+run9() { printf '{"source":"compact"}\n' | run PATH="$B9:$NOAC" "$@"; }
+
+OUT_P1="$RUN/out-p9-top.txt"
+run9 AOS_AGENT_SELF="$RUN/agent9" > "$OUT_P1" 2>&1
+check "proto9 top level: exit 0" test $? = 0
+check "proto9 top level: HANDOFF first entry pasted" grep -qxF -- '上層的祕密內文。' "$OUT_P1"
+check "proto9 top level: notes section names the agent" grep -qxF -- "===== your own notes (you are the aos agent $RUN/agent9) =====" "$OUT_P1"
+check "proto9 top level: relative notes_path joined to the repo root" grep -qxF -- "$NOTE9" "$OUT_P1"
+check "proto9 top level: no subagent sentence" bash -c "! grep -qF 'not yours' '$OUT_P1'"
+check "proto9: aoscall got no stdin (the hook's JSON stays out)" bash -c "[ -n \"\$(ls '$RUN/stdin9')\" ] && ! find '$RUN/stdin9' -type f -size +0 | grep -q ."
+STRIP9="$RUN/out-p9-top-stripped.txt"
+awk '
+    { line[NR] = $0 }
+    /^===== your own notes / && !h { h = NR }
+    END { for (i = 1; i <= NR; i++) if (!(h && i >= h - 1 && i <= h + 1)) print line[i] }
+' "$OUT_P1" > "$STRIP9"
+check "proto9 top level: old output kept, only the notes section is new" cmp -s "$OUT_NG" "$STRIP9"
+
+OUT_P2="$RUN/out-p9-kernel.txt"
+run9 AOS_AGENT_SELF="$RUN/agent9" AOS_KERNEL="$RUN/kernel9" > "$OUT_P2" 2>&1
+check "proto9: AOS_KERNEL that is not an agent → top level" cmp -s "$OUT_P1" "$OUT_P2"
+
+OUT_P3="$RUN/out-p9-sub.txt"
+run9 AOS_AGENT_SELF="$RUN/agent9" AOS_KERNEL="$RUN/kernel9-agent" > "$OUT_P3" 2>&1
+check "proto9 subagent: exit 0" test $? = 0
+check "proto9 subagent: HANDOFF not pasted" bash -c "! grep -qF '上層的祕密內文' '$OUT_P3'"
+check "proto9 subagent: says it is the parent's" grep -qxF -- "wf/HANDOFF.md (and wf/progress.json) is your parent's handoff, not yours (you are the aos agent $RUN/agent9; your parent is the agent $RUN/kernel9-agent)." "$OUT_P3"
+check "proto9 subagent: points to its notes" grep -qxF -- "$NOTE9" "$OUT_P3"
+check "proto9 subagent: no separate notes section" bash -c "! grep -qF '===== your own notes' '$OUT_P3'"
+check "proto9 subagent: user.md still pasted" grep -qxF -- '# user 測試' "$OUT_P3"
+
+OUT_P4="$RUN/out-p9-over-proto8.txt"
+run9 AOS_AGENT_SELF="$RUN/agent9" AOS_PARENT_STACK=/x/parent AOS_STACK="$S" AOS_WS=/w > "$OUT_P4" 2>&1
+check "proto9 wins over AOS_PARENT_STACK/AOS_STACK" cmp -s "$OUT_P1" "$OUT_P4"
+
+OUT_P5="$RUN/out-p9-empty.txt"
+run9 AOS_AGENT_SELF= AOS_STACK="$S" AOS_WS=/w > "$OUT_P5" 2>&1
+check "empty AOS_AGENT_SELF: old output unchanged" cmp -s "$OUT_NG" "$OUT_P5"
+
+printf '  /abs/p9 notes.md  ' > "$SRC9/notes_path"
+OUT_P6="$RUN/out-p9-abs.txt"
+run9 AOS_AGENT_SELF="$RUN/agent9" > "$OUT_P6" 2>&1
+check "proto9: absolute notes_path kept as is" grep -qxF -- 'Your own notes are /abs/p9 notes.md; read them now, before anything else.' "$OUT_P6"
+
+GENERIC9='Your own notes are the file your system text names; read them now, before anything else.'
+rm -f "$SRC9/notes_path"
+OUT_P7="$RUN/out-p9-nonotes.txt"
+run9 AOS_AGENT_SELF="$RUN/agent9" > "$OUT_P7" 2>&1
+check "proto9: no notes_path in the source folder → system text" grep -qxF -- "$GENERIC9" "$OUT_P7"
+printf 'wf/ws/p9/notes.md\n' > "$SRC9/notes_path"
+
+OUT_P8="$RUN/out-p9-nosrc.txt"
+run9 AOS_AGENT_SELF="$RUN/agent9-nosrc" > "$OUT_P8" 2>&1
+check "proto9: empty src → system text" grep -qxF -- "$GENERIC9" "$OUT_P8"
+
+OUT_P9="$RUN/out-p9-home.txt"
+printf '' | run PATH="$NOAC" AOS_HOME="$H9" AOS_AGENT_SELF="$RUN/agent9" > "$OUT_P9" 2>&1
+check "proto9: aoscall found in \$AOS_HOME/bin when not on PATH" grep -qxF -- "$NOTE9" "$OUT_P9"
+
+OUT_P10="$RUN/out-p9-noaoscall.txt"
+printf '' | run PATH="$NOAC" AOS_AGENT_SELF="$RUN/agent9" AOS_KERNEL="$RUN/kernel9-agent" > "$OUT_P10" 2>&1
+check "proto9 without aoscall: exit 0" test $? = 0
+check "proto9 without aoscall: system text, HANDOFF pasted" bash -c "grep -qxF -- '$GENERIC9' '$OUT_P10' && grep -qxF -- '上層的祕密內文。' '$OUT_P10'"
+
+OUT_P11="$RUN/out-p9-slow.txt"
+t0=$(date +%s)
+run9 AOS_AGENT_SELF="$RUN/agent9-slow" > "$OUT_P11" 2>&1
+rc=$?; t1=$(date +%s)
+check "proto9, src call hangs: exit 0 within 15 s" test $rc = 0 -a $((t1 - t0)) -lt 15
+check "proto9, src call hangs: system text" grep -qxF -- "$GENERIC9" "$OUT_P11"
+
+# git 樹：讀到哪記在 proto9 筆記檔同一夾
+printf 'wf/ws/eca-aos/p9kid/notes.md\n' > "$SRC9/notes_path"
+OUT_P12="$RUN/out-p9-user.txt"
+printf '' | env -i PATH="$B9:$NOAC" HOME="$HOME" GIT_CEILING_DIRECTORIES="$RUN" AOS_AGENT_SELF="$RUN/agent9" sh "$G/wf/tools/compact_reload.sh" > "$OUT_P12" 2>&1
+check "proto9: notes in the git tree" grep -qxF -- "Your own notes are $G/wf/ws/eca-aos/p9kid/notes.md; read them now, before anything else." "$OUT_P12"
+check "proto9: seen record lives next to its notes" grep -qxF -- "No seen record at $G/wf/ws/eca-aos/p9kid/user-seen.json (or it has no \"commit\"); look with: git log --name-only -- wf/user" "$OUT_P12"
 echo
 echo "run folder: $RUN"
 echo "PASS $PASS  FAIL $FAIL"

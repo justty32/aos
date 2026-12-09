@@ -6,6 +6,9 @@
 # subagent（AOS_PARENT_STACK 不是空的）不貼 HANDOFF／progress（那是上層的），改印一句指向自己的筆記（$AOS_STACK/notes_path）；user.md 照貼。
 # 最後印 wf/user（使用者專屬區）還沒讀的檔名、不印全文：還沒交的改動，加上「上次讀到的 commit」之後交過的；讀到哪記在 agent 自己地盤的 user-seen.json
 # （筆記檔 notes_path 同一夾；頂層沒有 notes_path 就用 wf/ws/eca-aos/）。沒有 wf/user 夾或不是 git 工作樹就整段不印。
+# proto9 的 agent（AOS_AGENT_SELF 不是空的，優先於上面 proto8 那兩條）：用 aoscall 問它 src 拿原始碼夾，筆記路徑是那夾的 notes_path 一行
+# （相對路徑從 repo 根算）；AOS_KERNEL 答得了 agent status（它是一隻 agent）就算下屬，不貼 HANDOFF／progress；不是下屬照貼，後面多印一段筆記。
+# 兩次 aoscall 各限 5 秒、stdin 給 /dev/null；找不到 aoscall（PATH 或 $AOS_HOME/bin）或問不到，就改叫它看系統文字。
 root="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "$0")/../.." && pwd)}"
 user="$root/wf/workflows/common/user.md"
 handoff="$root/wf/HANDOFF.md"
@@ -77,7 +80,44 @@ case "$notes" in
     ""|/*) ;;
     *) notes="${AOS_WS:-$root}/$notes" ;;
 esac
-if [ -n "${AOS_PARENT_STACK:-}" ]; then
+# proto9 的 agent：筆記從原始碼夾的 notes_path 找；下屬看 AOS_KERNEL 是不是一隻 agent
+agent9="${AOS_AGENT_SELF:-}"
+sub9=""
+src9=""
+if [ -n "$agent9" ]; then
+    notes=""
+    call9=""
+    if command -v aoscall >/dev/null 2>&1; then
+        call9=aoscall
+    elif [ -n "${AOS_HOME:-}" ] && [ -x "$AOS_HOME/bin/aoscall" ]; then
+        call9="$AOS_HOME/bin/aoscall"
+    fi
+    if [ -n "$call9" ] && command -v timeout >/dev/null 2>&1; then
+        # 「X src」的 stdout 最後一行是原始碼位置（proc 第3條）；不是資料夾就當沒有
+        src9=$(timeout -k 1 5 "$call9" "$agent9" src </dev/null 2>/dev/null | tail -n 1)
+        [ -n "$src9" ] && [ -d "$src9" ] || src9=""
+        if [ -n "$src9" ] && [ -f "$src9/notes_path" ]; then
+            notes=$(sed -n '1{s/^[[:space:]]*//;s/[[:space:]]*$//;p;}' "$src9/notes_path")
+            case "$notes" in
+                ""|/*) ;;
+                *) notes="$root/$notes" ;;
+            esac
+        fi
+        if [ -n "${AOS_KERNEL:-}" ] && timeout -k 1 5 "$call9" "$AOS_KERNEL" agent status </dev/null >/dev/null 2>&1; then
+            sub9=1
+        fi
+    fi
+fi
+if [ -n "$sub9" ]; then
+    # proto9 的下屬：HANDOFF 與 progress 是上層的，不貼；改指向自己的筆記
+    echo "===== wf/HANDOFF.md left out: you are a subagent ====="
+    echo "wf/HANDOFF.md (and wf/progress.json) is your parent's handoff, not yours (you are the aos agent $agent9; your parent is the agent $AOS_KERNEL)."
+    if [ -n "$notes" ]; then
+        echo "Your own notes are $notes; read them now, before anything else."
+    else
+        echo "Your own notes are the file your system text names; read them now, before anything else."
+    fi
+elif [ -z "$agent9" ] && [ -n "${AOS_PARENT_STACK:-}" ]; then
     # subagent：HANDOFF 與 progress 是上層的，不貼；改指向自己的筆記
     echo "===== wf/HANDOFF.md left out: you are a subagent ====="
     echo "wf/HANDOFF.md (and wf/progress.json) is your parent's handoff, not yours (your parent's stack is $AOS_PARENT_STACK)."
@@ -92,6 +132,16 @@ elif [ -n "$entry" ]; then
 else
     echo "===== wf/HANDOFF.md 沒有交接條目，改看 wf/progress.json 的 open 條目 ====="
     if [ -f "$progress" ]; then print_progress "$progress"; else echo "（找不到 $progress）"; fi
+fi
+# proto9 的 agent、不是下屬：HANDOFF 照上面貼，這裡再指向自己的筆記
+if [ -n "$agent9" ] && [ -z "$sub9" ]; then
+    echo
+    echo "===== your own notes (you are the aos agent $agent9) ====="
+    if [ -n "$notes" ]; then
+        echo "Your own notes are $notes; read them now, before anything else."
+    else
+        echo "Your own notes are the file your system text names; read them now, before anything else."
+    fi
 fi
 
 # wf/user：只印檔名（使用者 11-22 待裁第 4 題 b）
