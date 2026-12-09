@@ -120,6 +120,14 @@ echo "$p $rest" > "$NEW/agent/llm"
 - 第一遍試 `.aosm` 時，用 `rm` 刪了一個我自己幾秒前在 scratch 建的 `.aosm`（違反「scratch 也不刪」）；之後的變化都開新夾，沒再刪。
 - 第一遍用過兩次 `kernel rm --kill`（`bob`、`dan`），那會刪掉 scratch 裡那隻的本體夾；第二遍沒用。
 
+## 第二階段：放進指南
+
+- 以 `8d926b7fc` 的指南為底，那一節放成**第 10 節「自己起 kernel、自己做一隻 agent」**，在「小抄」前面；小抄改成第 11 節（`#s11`），目錄多一顆「10 自己做 agent」。指南裡沒有別處提到「第 10 節」，不用改別的節號。
+- 檔頭那行註解加「自己起 kernel 與做 agent」，頁尾事實來源加 agent-src、agentsrc.py、kernlib.py。
+- 片段的工具腳本那框改成能複製的框（片段檔同步改），`guide-section.html` 的內容逐字就是指南裡那一節。
+- 用 headless chromium 把這節畫出來看過：圖、指令框、摺疊、表格都正常；整份標籤成對、id 不重複。
+- 桌面那份（`/mnt/c/Users/*/Desktop/aos9-使用指南.html`）整份換成 repo 那份，`cmp` 相同；桌面只動了這一個檔。
+
 ## 行程
 
 開工前 `pgrep -af` 存在 scratch 的 `pg-before.txt`（沒有 `p9-newagent-1209` 的）。我起過三個 kernel（pid 1901460、1919527、1920366，都記在 `pids.txt`），都用 `ctl stop` 收；收尾 `pgrep -af p9-newagent-1209` 只剩查詢自己，三個 pid 都不在了。eca 的畫面兩台 tmux 伺服器都已經沒在跑（`/tmp/tmux-1000/` 留著兩個沒人接的 socket 檔：`aos-eca-2b84d23ebb`、`aos-eca-3177a4c75e`，沒刪）。活體系 `~/aos9` 只讀、沒碰。

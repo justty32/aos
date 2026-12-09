@@ -126,14 +126,14 @@ warning: source tool skipped: …/agent/tools/add: not executable and not a sock
 
 <details><summary>加一支自己的工具</summary><div class="d">
 <p>工具是一支有執行權的程式：帶 <code>tooldef</code> 參數時印一行 JSON 說自己是誰；平常從 stdin 讀 JSON 參數，結果印到 stdout。放進 <code>agent/tools/</code> 就是那隻的預設工具。</p>
-<div class="term"><div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="name">$D/agent/tools/shout</span></div>
-<pre>#!/bin/sh
+<p>存成 <code>$D/agent/tools/shout</code>：</p>
+<div class="cmd np"><pre><code>#!/bin/sh
 # shout: says the text back in capitals
 if [ "$1" = tooldef ]; then
   echo '{"name": "shout", "description": "Say the text back in capitals.", "inputSchema": {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]}}'
   exit 0
 fi
-python3 -c 'import json, sys; print(json.load(sys.stdin)["text"].upper())'</pre></div>
+python3 -c 'import json, sys; print(json.load(sys.stdin)["text"].upper())'</code></pre><button class="cp" type="button">複製</button></div>
 <div class="cmd"><pre><code>chmod +x $D/agent/tools/shout</code></pre><button class="cp" type="button">複製</button></div>
 <div class="term"><div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="name">驗、用</span><button class="cp" type="button">複製指令</button></div>
 <pre><span class="p">$ </span><span class="c">iface-check $AOS_HOME/iface/tooldef $D/agent/tools/shout</span>
