@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+# tooldef: the tooldef 0.2.0 interface (iface rule 1: an executable checker) -- `tooldef X` tells whether X describes itself as a tool (tooldef rule 1) and can be called; it measures the shape only, not how X behaves when called.
+"""usage: tooldef X      (X = a tool: a folder, or an executable file)
+X fits tooldef 0.2.0 when:
+  1. X is a folder: X/tooldef.json is a plain file (a link to one is fine) holding one JSON object (UTF-8), and X can
+     be called: X/.exec an executable file, X/.sock a socket, or X/.in and X/.out both FIFOs; or X.sock, or X.in and
+     X.out, next to X (base call rules 2-4; the same reading as "callable" in iface rule 5). Only file types and the x
+     bit are looked at; nothing in X is run.
+     X is an executable file: `X tooldef` (stdin empty, at most 2 seconds) exits 0 and its stdout is one JSON object.
+     X is anything else (a socket, a plain file without x, missing): does not fit, or cannot tell for a socket
+     (this checker does not call sockets).
+  2. That object has "name": a non-empty string; "description": a string; "inputSchema": a JSON object. Other keys
+     are allowed. inputSchema is not checked any further (whether it is a good JSON Schema is not measured).
+Not measured (behavior, tooldef rule 2): that X takes its arguments as JSON on stdin, prints its result on stdout and
+exits 0 on success. That needs calling X with arguments, which is a test, not a check (iface-check rule 5).
+Answer (iface rule 1): stdout line 1 "ok" and exit 0 = fits; one "path: reason" a line and exit 1 = does not fit;
+"error: ..." and exit 2 = cannot tell or bad usage. Nothing on stderr. When running `X tooldef`, AOS_PROC_SELF and
+AOS_AGENT_SELF are left out of its env (iface-check rule 6), its stderr is dropped."""
+import json, os, signal, stat, subprocess, sys
+
+WAIT = 2.0                                     # seconds for `X tooldef` (iface-check waits 3 s in all by default)
+
+
+def kind(p):
+    """'d' folder, 'x' executable plain file, 'f' other plain file, 's' socket, 'p' FIFO, '?' other; None missing."""
+    try:
+        m = os.stat(p).st_mode                 # follows links: a link to a tool is that tool
+    except OSError:
+        return None
+    if stat.S_ISDIR(m): return "d"
+    if stat.S_ISREG(m): return "x" if os.access(p, os.X_OK) else "f"
+    if stat.S_ISSOCK(m): return "s"
+    if stat.S_ISFIFO(m): return "p"
+    return "?"
+
+
+def folder_callable(x):
+    """base call rules 2-4 for a folder X, by file types and the x bit only."""
+    return (kind(x + "/.exec") == "x" or kind(x + "/.sock") == "s"
+            or (kind(x + "/.in") == "p" and kind(x + "/.out") == "p")
+            or kind(x + ".sock") == "s" or (kind(x + ".in") == "p" and kind(x + ".out") == "p"))
+
+
+def from_file(j):
+    """(object, None) or (None, why): the JSON object in plain file j."""
+    k = kind(j)
+    if k is None: return None, "missing" if not os.path.lexists(j) else "a broken link"
+    if k not in ("f", "x"): return None, "not a plain file"
+    try:
+        with open(j, "rb") as f: return as_object(f.read())
+    except OSError as e:
+        return None, "cannot read: %s" % e.strerror
+
+
+def as_object(b):
+    try:
+        d = json.loads(b.decode("utf-8"))
+    except UnicodeDecodeError:
+        return None, "not UTF-8"
+    except ValueError as e:
+        return None, "not JSON (%s)" % e
+    return (d, None) if isinstance(d, dict) else (None, "not a JSON object")
+
+
+class CantTell(Exception):
+    pass
+
+
+def from_exec(x):
+    """(object, None) or (None, why): run `X tooldef` and read its stdout. CantTell when it does not end in time."""
+    env = {k: v for k, v in os.environ.items() if k not in ("AOS_PROC_SELF", "AOS_AGENT_SELF")}
+    try:
+        p = subprocess.Popen([x, "tooldef"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                             stderr=subprocess.DEVNULL, env=env, start_new_session=True)
+    except OSError as e:
+        return None, "cannot run `%s tooldef`: %s" % (x, e.strerror)
+    try:
+        out, _ = p.communicate(timeout=WAIT)
+    except subprocess.TimeoutExpired:
+        try: os.killpg(p.pid, signal.SIGKILL)
+        except OSError: pass
+        p.communicate()
+        raise CantTell("`%s tooldef` did not end within %gs" % (x, WAIT))
+    if p.returncode != 0:
+        return None, "`%s tooldef` exited %d (want 0 and the tooldef JSON on stdout)" % (x, p.returncode)
+    d, why = as_object(out)
+    return d, why and "`%s tooldef` stdout: %s" % (x, why)
+
+
+def shape(where, d):
+    """tooldef rule 1, the content: the reasons it is off, one a line."""
+    out = []
+    if not (isinstance(d.get("name"), str) and d["name"]):
+        out.append('%s: "name" %s, want a non-empty string' % (where, said(d, "name")))
+    if not isinstance(d.get("description"), str):
+        out.append('%s: "description" %s, want a string' % (where, said(d, "description")))
+    if not isinstance(d.get("inputSchema"), dict):
+        out.append('%s: "inputSchema" %s, want a JSON object (a JSON Schema)' % (where, said(d, "inputSchema")))
+    return out
+
+
+def said(d, k):
+    return "is missing" if k not in d else "is %s" % json.dumps(d[k])[:60]
+
+
+def check(x):
+    k = kind(x)
+    if k is None:
+        return ["%s: %s" % (x, "missing" if not os.path.lexists(x) else "a broken link")]
+    if k == "d":
+        x = x.rstrip("/") or "/"
+        out = [] if folder_callable(x) else [
+            "%s: not callable (want an executable .exec, a socket .sock, or FIFOs .in and .out, in it or next to it)" % x]
+        j = x + "/tooldef.json"
+        d, why = from_file(j)
+        return out + (["%s: %s" % (j, why)] if why else shape(j, d))
+    if k == "x":
+        d, why = from_exec(x)
+        return ["%s: %s" % (x, why)] if why else shape("`%s tooldef`" % x, d)
+    if k == "s":
+        raise CantTell("%s: a socket; this checker does not call sockets to get `X tooldef`" % x)
+    if k == "f":
+        return ["%s: a plain file without the x bit (want a folder with tooldef.json, or an executable file)" % x]
+    return ["%s: not a folder and not an executable file" % x]
+
+
+def main(argv):
+    if argv in (["-h"], ["--help"]):
+        print(__doc__)
+        return 0
+    if len(argv) != 1 or not argv[0] or argv[0].startswith("-"):
+        print("error: tooldef: want one argument, the tool X (usage: tooldef X)")
+        return 2
+    try:
+        why = check(argv[0])
+    except CantTell as e:
+        print("error: tooldef: %s" % e)
+        return 2
+    sys.stdout.write("".join(w + "\n" for w in why) or "ok\n")
+    return 1 if why else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

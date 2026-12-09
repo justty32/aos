@@ -1,8 +1,9 @@
 #!/bin/bash
-# test.sh: checks the minimal tool pack (proto9/tool: base/ seven tools + lib/aostool) -- each tool folder against tooldef, each tool run by hand, then on running agents of the agent-1207 prototype (source tools/ and tools add, tools ls -j, tools call each, the fake model calling them, mail between two agents), all from a copy of the pack outside the repo. Prints PASS/FAIL per item and "TOTAL: N PASS, M FAIL".
+# test.sh: checks the minimal tool pack (proto9/tool: base/ seven tools + lib/aostool) -- each tool folder against tooldef (its own reading, then proto9/py/iface-check with the interface proto9/iface/tooldef, also on a few bad fake tools), each tool run by hand, then on running agents of the agent-1207 prototype (source tools/ and tools add, tools ls -j, tools call each, the fake model calling them, mail between two agents), all from a copy of the pack outside the repo. Prints PASS/FAIL per item and "TOTAL: N PASS, M FAIL".
 # usage: proto9/tool/test.sh PROTO [PACK [SCRATCH]] > out.txt 2>&1
 #   PROTO   a folder holding the agent-1207 prototype (kernel, aoscall, agent-src, fake-llm), e.g. a `git archive` copy of it
-#   PACK    the pack (holds base/ and lib/); default: the folder this script is in
+#   PACK    the pack (holds base/ and lib/); default: the folder this script is in. PACK/../py/iface-check and
+#           PACK/../iface/tooldef are used for section 2 (as in the repo: proto9/tool, proto9/py, proto9/iface)
 #   SCRATCH where to make test-<time>-XXXX/ (left in place); default: ~/.aos/scratch/tool
 # Needs no network and no real model; starts one kernel and kills only what it started.
 [ -n "${TOOL_TEST_CAPPED:-}" ] || TOOL_TEST_CAPPED=1 exec timeout -k 10 300 "$0" "$@"
@@ -67,6 +68,25 @@ assert all(k in s.get("properties", {}) for k in s.get("required", [])), "a requ
 EOF
   ) && ok "2.3 $t/tooldef.json: name, a short one-line description, inputSchema type object" || no "2.3 $t/tooldef.json" "$OUT"
 done
+# the interface check: proto9/py/iface-check with the tooldef interface proto9/iface/tooldef, both next to the pack
+IC=$(dirname "$PACK")/py/iface-check; IF=$(dirname "$PACK")/iface/tooldef
+if [ -x "$IC" ] && [ -x "$IF" ]; then
+  for t in $TOOLS; do
+    OUT=$("$IC" "$IF" "$TP/base/$t" 2>&1); RC=$?
+    want "2.4 $t fits the tooldef interface (iface-check iface/tooldef)" 0 '^ok$'
+  done
+  BAD=$W/bad
+  for b in no-tooldef no-name schema-str; do mkdir -p "$BAD/$b"; printf '#!/bin/sh\ncat\n' > "$BAD/$b/.exec"; chmod +x "$BAD/$b/.exec"; done
+  printf '{"description": "d", "inputSchema": {"type": "object"}}\n' > "$BAD/no-name/tooldef.json"
+  printf '{"name": "x", "description": "d", "inputSchema": "object"}\n' > "$BAD/schema-str/tooldef.json"
+  mkdir -p "$BAD/no-entry" && cp "$TP/base/now/tooldef.json" "$BAD/no-entry/"
+  OUT=$("$IC" "$IF" "$BAD/no-tooldef" 2>&1); RC=$?; want "2.5 a fake tool without tooldef.json does not fit" 1 'no-tooldef/tooldef.json: missing$'
+  OUT=$("$IC" "$IF" "$BAD/no-name" 2>&1); RC=$?; want "2.6 a fake tool without \"name\" does not fit" 1 'no-name/tooldef.json: "name" is missing'
+  OUT=$("$IC" "$IF" "$BAD/schema-str" 2>&1); RC=$?; want "2.7 a fake tool whose inputSchema is a string does not fit" 1 'schema-str/tooldef.json: "inputSchema" is "object", want a JSON object'
+  OUT=$("$IC" "$IF" "$BAD/no-entry" 2>&1); RC=$?; want "2.8 a tooldef.json in a folder with no .exec does not fit (not callable)" 1 'no-entry: not callable'
+else
+  no "2.4 the tooldef interface" "$IC or $IF is not there (they are looked for next to the pack: PACK/../py, PACK/../iface)"
+fi
 
 echo; echo "# 3. run by hand (no agent; relative paths from the cwd)"
 D=$W/data; mkdir -p "$D/sub"

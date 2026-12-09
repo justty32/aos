@@ -1,4 +1,4 @@
-aos 自己的介面放這裡（`$AOS_HOME/iface/`，proto9 的 home 裡 `iface -> ../iface`）：目前是 tool 介面與 tools 介面（12-06 晚，線 tool-iface-1206）。
+aos 自己的介面放這裡（`$AOS_HOME/iface/`，proto9 的 home 裡 `iface -> ../iface`）：目前是 tooldef 介面（12-09，線 tooldef-iface-1209，照 tooldef 0.2.0），與 12-06 舊格式的 tool 介面、tools 介面（線 tool-iface-1206）。
 
 # proto9/iface：aos 自己的介面
 
@@ -8,7 +8,8 @@ aos 自己的介面放這裡（`$AOS_HOME/iface/`，proto9 的 home 裡 `iface -
 
 | 檔 | 是什麼 | 用法 |
 |---|---|---|
-| `tool` | tool 介面（規則 1 的可執行檢查程式）：叫得動＋旁邊一份好的 `NAME.json`（`name`、`description`、`inputSchema` 是 JSON Schema） | `iface/tool tools/upper`；0 合（不印）、1 不合、2 用錯或判不了（判不了時 stdout 第一行 `error: …`）；資料夾工具只認 `.exec` 入口（12-07） |
+| `tooldef` | tooldef 介面，照 [tooldef 0.2.0](../spec/aos/tooldef.md)（規則 1 的可執行檢查程式）：資料夾 X 要有 `X/tooldef.json`（一個 JSON 物件：`name` 非空字串、`description` 字串、`inputSchema` 物件，別的鍵不管）而且叫得動（`.exec` 可執行、`.sock`、`.in`＋`.out`，或旁邊的 `X.sock`、`X.in`＋`X.out`，只看型態與執行權）；X 是可執行檔時跑一次 `X tooldef`（stdin 空、2 秒內）讀它的 stdout | `iface-check iface/tooldef <工具>`，或直接 `iface/tooldef <工具>`；stdout 第一行 `ok`＋0 合、一行一個 `路徑: 原因`＋1 不合、`error: …`＋2 判不了或用錯（X 是 socket、`X tooldef` 超過 2 秒）。**這份只量形狀**：參數 JSON 走 stdin、結果走 stdout、返回碼（tooldef 第 2 條）是行為，要真的叫才知道，不量；`inputSchema` 只量是物件，不驗它是不是一份對的 JSON Schema。用法例：`proto9/tool/test.sh` 第 2 節 |
+| `tool` | **12-06 的舊格式**（認 `NAME.json`、參數走 argv，不合現在的 tooldef；新的量法用上面的 `tooldef`）。tool 介面（規則 1 的可執行檢查程式）：叫得動＋旁邊一份好的 `NAME.json`（`name`、`description`、`inputSchema` 是 JSON Schema） | `iface/tool tools/upper`；0 合（不印）、1 不合、2 用錯或判不了（判不了時 stdout 第一行 `error: …`）；資料夾工具只認 `.exec` 入口（12-07） |
 | `tools` | tools 介面：一個工具夾，裡面每支都合 `tool` | `iface/tools alice/tools` |
 | `tools-cases` | `tools` 的 `iface-test` 夾具（腳本，造 ok/bad/why；6 好例、23 壞例） | `iface-test iface/tools iface/tools-cases` |
 
