@@ -12,7 +12,7 @@
 | 第1條 | `aoscall` 不帶參數且 stdin、stdout 都是終端機才進 `aoscallsh.enter()`（exec `zsh -i`）；否則照舊用法、退 2；沒 zsh 退 127、起不來 126；`aoscall-shell.zsh` 的 `aoscall()` 印 `already inside`、回 0 | 第 282 段（進一個像 repl、ssh 的介面） |
 | 第2條 | 暫時的 `ZDOTDIR`：`.zshenv` 換回原本的 ZDOTDIR 讀使用者的 `.zshenv`，`.zshrc` 先刪暫時夾、再讀使用者的 `.zshrc`；Ubuntu 全域 compinit 延到之後；測試 2.10、2.11、3.1 | 第 282 段（介面要還是 zsh） |
 | 第3條 | 提示字前加 `[aos %2~]`，每次 precmd 放到最後再補一次；測試 2.1、2.8 | 第 282 段（目標是 cwd）；第 283 段（目標跟著 `cd` 走） |
-| 第4條 | 包一層 `command_not_found_handler`；`aoscallsh.py has` 回 0（是入口）、1（不是）、3（目標自己吃任何字，照轉）；測試 1.2、1.4、2.3～2.5、3.4、3.5 | 第 282 段（裡面直接打 agent 的指令） |
+| 第4條 | 包一層 `command_not_found_handler`；`aoscallsh.py has` 回 0（是入口）、1（不是）、3（目標自己吃任何字，照轉）；測試 1.2、1.4、2.3～2.5、3.4、3.5 | 第 282 段（裡面直接打 agent 的指令）；`.exec` 根裡打錯字照轉，第 298 段他裁維持（洞 203 甲） |
 | 第5條 | `aoscallsh.py words`、`parse_usage`、`probe`（2 秒上限、只對 `.sock`、`.in/.out`）；`compdef` 掛在 `-command-` 與 `-first-`；測試 1.3、1.5、2.9、4.1 | 第 282 段（打入口、空白、Tab 列出能做什麼） |
 | 第6條 | `_aos_refresh`：變數設成 `target` 時每個入口定義一個函式、先存起使用者同名的函式與 alias，chpwd 或改設時還原；precmd 看值有沒有變；測試 1.4、2.6、3.2、3.3 | 第 283 段（吃環境變數決定，預設真的指令贏）；變數名 `AOSCALL_PREFER` 照第 287 段（原型原本叫 `AOS_CALL_PREFER`，改名由程式線做） |
 
@@ -34,9 +34,8 @@
 
 ## 拿不準的
 
-1. **洞 203：`.exec` 根裡打錯字照轉**（第4條）：在一個 `.exec` 定義夾的根裡打錯字，會被送進那支 `.exec`（它通常回用法錯誤，再多印一行說明）。另一個選法是一律不轉、只轉補全認得的字。條文照原型寫照轉。
-2. **洞 204：沒在跑的 agent 補不出子指令**（第5條）：`say`、`ask` 這些只在程式裡，agent 規範沒有「列出自己子指令」的出口，所以沒在跑的 agent 補不出來。要的話得在 agent 規範加一條（例如 `X agent` 不帶字回的用法要列全、或 `.aosm` 放子指令表）。另外第5條認的用法樣子（`usage: a|b ...`）也只是原型各支程式的習慣，proc 第6條只要求「英文說明」。
-3. **洞 205：只做 zsh**（第1、2條）：bash 沒做；powerlevel10k 的 instant prompt、zinit 延後 compinit 這類自己管提示字或補全的設定沒專門測。條文照原型寫 zsh。
+1. **洞 204：沒在跑的 agent 補不出子指令**（第5條）：`say`、`ask` 這些只在程式裡，agent 規範沒有「列出自己子指令」的出口，所以沒在跑的 agent 補不出來。要的話得在 agent 規範加一條（例如 `X agent` 不帶字回的用法要列全、或 `.aosm` 放子指令表）。另外第5條認的用法樣子（`usage: a|b ...`）也只是原型各支程式的習慣，proc 第6條只要求「英文說明」。
+2. **洞 205：只做 zsh**（第1、2條）：bash 沒做；powerlevel10k 的 instant prompt、zinit 延後 compinit 這類自己管提示字或補全的設定沒專門測。條文照原型寫 zsh。
 
 ## 檔頭的需要
 

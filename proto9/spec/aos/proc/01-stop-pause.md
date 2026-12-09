@@ -8,6 +8,8 @@ aos proc 第1～8條（ctl stop、state、src；ctl pause、ctl resume 與 cwd�
       第一行是 running、stopping 其中一個（開始停之後是stopping）；後面怎麼寫不管。
       status視同state，兩個名字是同一個東西，用哪個都可以。
       X本身爲檔案時沒有X/state可讀，改用 X state 呼叫，stdout即爲狀態。
+      proc結束了（停完、被收掉）就拿掉自己的X/state，不留一個寫著stopping的舊檔；所以對結束了的proc叫 X state 叫不到（返回碼非0）。
+        來不及拿的（例如被SIGKILL收掉），由起它的kernel收拾（kernel 第30條）；沒有人起它的（最上層的kernel），留下的照舊留著。
     3.src：stdout的最後一行爲啓動此proc所用的原始碼或原始定義位置。不限於unix路徑，也可爲空值。此項爲可選，未實現即代表沒有原始碼。
     4.X本身叫得動的proc（有.sock、.exec，或.in/.out），自己也要收 state（status）與 log 兩個呼叫：X state 的stdout就是 X/state 的內容，X log 的照第16條。
         沒有X/log（第9條：不提供）時，X log 返回碼非0，stdout用英文說明。

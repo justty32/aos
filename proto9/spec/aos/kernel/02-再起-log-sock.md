@@ -1,4 +1,4 @@
-aos kernel 第18～33條（停了再起（proto8的三對裡，start、sleep／wake歸kernel）；log；收拾死掉的proc留下的.sock）。
+aos kernel 第18～34條（停了再起（proto8的三對裡，start、sleep／wake歸kernel）；log；收拾死掉的proc留下的.sock；kernel 底下的 kernel）。
 ← [入口 kernel.md](../kernel.md)｜上一份 [01-exec-kill-add](01-exec-kill-add.md)
 
 ## 停了再起（proto8的三對裡，start、sleep／wake歸kernel）
@@ -38,9 +38,16 @@ aos kernel 第18～33條（停了再起（proto8的三對裡，start、sleep／w
 
     30.exec起的proc一結束（自己停的、被kill或sleep收掉的、kernel停時收掉的、當掉的、被別人SIGKILL的），kernel就把它本體X上留下的呼叫入口拿掉（基礎通用規範・呼叫第3條）：
         X/.sock、X/.in、X/.out；X/<名字>.sock、X/<名字>.in、X/<名字>.out；X/<名字>/.sock、X/<名字>/.in、X/<名字>/.out。只看這兩層，X/kernel/procs 底下的（它起的proc的）不碰。
+        連同它的X/state（proc 第2條：結束了的proc不留X/state）；這個是普通檔，照拿。
         只拿真的是sock、FIFO的；普通檔、資料夾、連結不碰。
         時機：proc是kernel起的子行程，結束時kernel馬上知道；先收拾，再記stopped或sleeping（第19條）。kill、sleep照第3條等它結束（最多5秒）再收拾，收拾完才回。
         正常停的proc已經自己拿掉，kernel找不到就算了，不算錯。
     31.add進來的proc：起停不歸kernel管（第25條），kernel不替它收拾。
     32.kernel自己沒來得及收就死了（第24條「自己處理」）：它起的proc留下的照舊留著；kernel再起時不另外掃（第24條照樣起還記running的那幾隻，是起、不是收拾）。
     33.帶擴充as-kernel的agent也是kernel（擴充as-kernel第1條）：它起的proc一樣照第30～32條收。
+
+## kernel 底下的 kernel
+
+    34.kernel自己也可以被另一個kernel（或帶擴充as-kernel的agent）用exec起，成爲它底下的一個proc：照第1條，不帶argv、以AOS_PROC_SELF爲自己的根基K。
+        這時它照proc規範答必答的呼叫（ctl stop、state、log）；K/log由起它的那一方開好接好（第27～29條），它自己不另開。它起的proc拿到的AOS_KERNEL是K（第4條）。
+        被上一層kill、sleep（或自己ctl stop）就是第24條的「kernel停時」：還在跑的先收掉、記sleeping，再結束；被上一層start、wake就是「kernel再起時」：照第24條叫醒，一層層往下。

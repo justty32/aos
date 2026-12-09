@@ -36,6 +36,7 @@ aos agent・執行中的本體 第1～13條（對話：say、ask、listen、chat
         把停掉的叫起來（start／wake）要碰kernel，由kernel 第22、23條接上。
     8.X agent status（＝X agent state）：agent自己的狀態，跟proc的X/state各管各的。第一行是 idle、busy、paused、stopping 其中一個；後面怎麼寫不管。
         要細看它正在呼叫工具、正在產字等，後續再說。
+        agent結束了（停完、被收掉）就跟X/state一起（proc 第2條）拿掉擺成檔的X/agent/status；所以對結束了的agent叫 X agent status 叫不到（返回碼非0）。
         警告：agent的指令一律不往stderr印東西（stderr預設跟stdout混在一起，會混進答案），警告寫進status第二行之後；失敗的原因照第5條寫在stdout。
     9.ctl cancel：不給id照舊全丟——正在做的這一輪照第7條丟掉；這一輪已經停下（第14條的沒問成或被擋）時，丟掉停著的那幾句（從history拿掉）。
       不管丟的是正在跑的那一輪還是停著的話，都發內建事件 cancelled：事件JSON帶 "agent"（第19條）與 "ids": [被丟掉的話的id, ...]。
