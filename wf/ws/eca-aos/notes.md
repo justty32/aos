@@ -101,3 +101,5 @@
 - **12-09 14:13**：他問「所以aos9-attach還需要嗎」，我答不太需要、建議拿掉；他（第 290 段）「不要了，拿掉」。已 SendMessage 叫程式線不做 `aos9-attach`（寫了沒交的搬去它的 scratch，不留在 repo），接畫面邏輯只給 `eca open -a` 用；Ctrl-a 前綴鍵、刪兩段測試照舊。使用指南那一趟到時候不寫 `aos9-attach`。
 
 - **12-09 14:20**：程式線續做交了（`48d1818cf`；三套 1583／0、110／0、113／0）。`eca open -a`：`aoscall` 只認「最後一個字是 `-a`／`--attach` 且 stdin、stdout 都是終端機」，拿掉 `-a` 叫 `eca open`、取最後一行畫面名、在呼叫端接（tmux 裡自動畫中畫，程式在 `ecalib.attach`）；不是終端機時 `-a` 照送、agent 回 2、**不開畫面**（程式線定的）。前綴鍵 Ctrl-a（Ctrl-b 拿掉、狀態列寫 detach）。`aos9-up` 印 `aoscall <X> eca open -a`。`aos9-attach` 沒交、搬到 `~/.aos/scratch/p9-catchup-1209/dropped/`。`install/test.sh` 1.6、2.3b 刪了。坑：真 CLI 沒驗；Ctrl-a 在 Claude Code 與殼裡是回行首、要按兩次（要告訴他，可能想換鍵）。已續派：規範線改 eca 第1條 `-a` 那句；雜項線補使用指南（接畫面、Ctrl-a、換版前先舊版 `aos9-down`、版本行）。
+
+- **12-09 14:22**：規範線交 eca 0.8.0（`31ba8a506`；第1條 `-a`＝接上是呼叫端做的事；洞 206、207）。他答（第 291 段）「1. 丙，還是保持單純吧。2.甲」＝洞 206 不動（只留在 eca）、洞 207 維持不開畫面。已叫規範線把 `map/eca.md` 那兩項照規矩拿掉。Ctrl-a 要不要換鍵他還沒回（不追）。
