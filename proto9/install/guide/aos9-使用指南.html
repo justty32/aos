@@ -276,7 +276,7 @@ svg .mono{font-family:var(--mono)}
 <dl>
   <dt>kernel</dt><dd>管 proc 的程式，負責起（exec）、停（kill）、列（ls）、停了再起（start）。</dd>
   <dt>proc</dt><dd>kernel 起來、在跑的一個東西。一隻 agent 就是一個 proc。</dd>
-  <dt>agent</dt><dd>有對話、模型（llm）、工具、hook、信箱的 proc。原始碼夾的清單列了 as-kernel 的 agent 也是 kernel，可以在自己底下起別的 agent；附的 eca-claude 沒列，它的下屬是請管它的 kernel（main）起的，跟它平放（第 10 節「帶哪些擴充」）。</dd>
+  <dt>agent</dt><dd>有對話、模型（llm）、工具、hook、信箱的 proc。<code>ext ls</code> 有 kernel 的 agent 也是 kernel，可以在自己底下起別的 agent；附的 eca-claude 一開始不是，它的下屬是請管它的 kernel（main）起的，跟它平放；跟它說「請你成為 kernel 吧」它就當場變成 kernel（第 10 節「帶哪些擴充」）。</dd>
   <dt>eca</dt><dd>有「畫面」的 agent。畫面是開在 tmux 裡的 Claude Code，這個 Claude Code 同時是它的模型。</dd>
   <dt>根</dt><dd>一個資料夾路徑，對它用 <code>aoscall &lt;根&gt; &lt;字…&gt;</code> 說話。</dd>
   <dt>tmux</dt><dd>終端機分身程式。eca 的畫面是一個 tmux session，開在它自己的一台 tmux 伺服器上。</dd>
@@ -296,7 +296,7 @@ svg .mono{font-family:var(--mono)}
 </div></details>
 
 <details><summary>下屬的根在哪</summary><div class="d">
-<p>跟 eca-claude 平放，在 kernel main 底下（eca-claude 不帶 as-kernel）：</p>
+<p>跟 eca-claude 平放，在 kernel main 底下（eca-claude 不是 kernel 時；成為 kernel 之後起的在 <code>…/procs/eca-claude/kernel/procs/&lt;id&gt;</code>）：</p>
 <div class="cmd np"><pre><code>~/aos9/run/main/kernel/procs/&lt;id&gt;</code></pre><button class="cp" type="button">複製</button></div>
 </div></details>
 
@@ -740,14 +740,14 @@ total&#9;0&#9;-&#9;-</pre></div>
 <div class="cmd"><pre><code>aoscall ~/aos9/run/main/kernel/procs/&lt;id&gt; eca open -a</code></pre><button class="cp" type="button">複製</button></div>
 
 <details><summary>eca-claude 實際下的是哪幾行</summary><div class="d">
-<p>它的 system 指到 <code>$AOS_HOME/doc/agent.md</code>，裡面就是這幾行。這是 agent 的視角，<code>$AOS_AGENT_SELF</code> 是它自己的根，<code>$K</code> 是管它的 kernel（main）；它用畫面裡的 Bash 下。</p>
+<p>它的 system 指到 <code>$AOS_HOME/doc/agent.md</code>，裡面就是這幾行。這是 agent 的視角，<code>$AOS_AGENT_SELF</code> 是它自己的根，<code>$K</code> 是它自己（它是 kernel 時）或管它的 kernel（main）；它用畫面裡的 Bash 下。使用者叫它成為 kernel 時，它跑 <code>aoscall "$AOS_AGENT_SELF" ext add kernel</code>。</p>
 <div class="term"><div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="name">doc/agent.md 原文（agent 自己打，你不用打）</span></div>
-<pre>K=${AOS_AGENT_SELF%/kernel/procs/*}
+<pre>K=$AOS_AGENT_SELF; aoscall "$K" ext ls | grep -qx kernel || K=${K%/kernel/procs/*}
 id=$(aoscall "$K" kernel exec --cwd "$PWD" "$AOS_HOME/src/eca-claude-sub" | tail -n 1)
 sub=$K/kernel/procs/$id
 aoscall "$sub" agent ask 'one short question'     # waits for its answer
 aoscall "$sub" agent say 'work to do; mail me (my root is ...) when done'      # does not wait
-aoscall "$K" kernel ls -l                 # all under that kernel (you too), and how they are
+aoscall "$K" kernel ls -l                 # all under that kernel, and how they are
 aoscall "$K" kernel kill "$id"            # stop it (kept: kernel start "$id" runs it again)</pre></div>
 </div></details>
 
@@ -1281,17 +1281,25 @@ echo&#9;Say the text back.</pre></div>
 <p>要一隻 eca（Claude Code 當腦），把 <code>agent/llm</code> 那行換成 <code>$AOS_HOME/src/eca-claude-sub/agent/llm</code> 那種寫法（<code>eca-llm claude …</code>，路徑寫絕對的）；那會叫真的 Claude Code、花額度。</p>
 </div></details>
 
-<details><summary>帶哪些擴充（agent/meta.json）：沒寫就不帶</summary><div class="d">
-<p>goal、compact、tools-call、llm-self、as-kernel、aos-mcp 是 agent 的擴充，eca-a2a 是 eca 的。一隻帶哪些，寫在原始碼夾裡：<code>.aosm</code> 只指路，清單寫在它指到的那份 meta 的 <code>"ext"</code>。</p>
-<div class="cmd np"><pre><code>echo '{"lookup": "shallow", "agent": "agent/meta.json"}' &gt; $D/.aosm
-echo '{"ext": ["as-kernel", "goal"]}' &gt; $D/agent/meta.json</code></pre><button class="cp" type="button">複製</button></div>
+<details><summary>帶哪些擴充（ext）：沒寫就不帶，跑著也能當場帶上</summary><div class="d">
+<p>每一級都有自己的 ext，管的是它底下那一級帶了什麼：</p>
 <ul>
-  <li>路徑從原始碼夾算（也可以寫絕對的）。eca 的寫 <code>"eca": "eca/meta.json"</code>，那份裡 <code>{"ext": ["eca-a2a"]}</code>。</li>
-  <li><b>沒寫就不帶</b>：<code>.aosm</code> 沒有 <code>"agent"</code>、指到的檔不在、裡面沒有 <code>"ext"</code>，都是一個也不帶，只有主線的功能。上面「從空資料夾做一隻」做出來的 dan 就是這樣。</li>
-  <li>沒帶的叫了回 2，印 <code>… does not carry the extension …</code>：例如 <code>aoscall $X kernel ls</code>（as-kernel）、<code>agent goal</code>、<code>agent compact</code>、<code>agent tools call</code>（tools-call）。</li>
-  <li>沒帶 as-kernel 的不是 kernel：沒有 <code>$X/kernel/</code>，它的工具拿到的 <code>AOS_KERNEL</code> 是管它的那個 kernel，它要起別的 agent 就請那個 kernel 起，起出來跟它平放。附的 <code>eca-claude</code>、<code>eca-claude-sub</code> 就是這樣；<code>alice</code>、<code>eca</code> 全列。</li>
-  <li>清單裡寫了認不得的名字：照樣起，<code>agent status</code> 多一行 <code>warning: agent extension "…" … is not known here</code>，<code>$X/log</code> 也有。meta 不是 JSON、<code>"ext"</code> 不是一串名字：當作沒帶，同樣一行警告。</li>
-  <li>什麼時候讀：第一次起來（<code>kernel exec</code>）時讀，之後跟 llm、system 一樣存在它自己那份裡，<code>kernel kill</code>／<code>start</code>、kernel 停了再起都照舊。改了清單要生效，得 <code>kernel rm --kill &lt;id&gt;</code> 再 <code>kernel exec</code> 一隻（對話不會帶過去）。</li>
+  <li><code>aoscall $X ext ls</code>：$X 身上有哪些平級的領域，例如 <code>agent</code>、<code>eca</code>、<code>kernel</code>。有 <code>kernel</code> 就是 kernel，可以在自己底下起別的 agent。</li>
+  <li><code>aoscall $X agent ext ls</code>：agent 自己的擴充（goal、compact、tools-call、llm-self、aos-mcp）。</li>
+  <li><code>aoscall $X eca ext ls</code>：eca 的擴充（eca-a2a），只有 eca 收。</li>
+</ul>
+<p>原始碼夾裡怎麼寫：<code>.aosm</code> 只指路，清單寫在它指到的那份 meta 的 <code>"ext"</code>。</p>
+<div class="cmd np"><pre><code>echo '{"lookup": "shallow", "meta": "meta.json", "agent": "agent/meta.json"}' &gt; $D/.aosm
+echo '{"ext": ["kernel"]}' &gt; $D/meta.json
+echo '{"ext": ["goal"]}' &gt; $D/agent/meta.json</code></pre><button class="cp" type="button">複製</button></div>
+<ul>
+  <li>路徑從原始碼夾算（也可以寫絕對的）。最上層的 <code>meta.json</code> 只寫額外多帶的平級領域（目前只有 <code>kernel</code>），agent 本來就有、不用寫。eca 的寫 <code>"eca": "eca/meta.json"</code>，那份裡 <code>{"ext": ["eca-a2a"]}</code>。</li>
+  <li><b>沒寫就不帶</b>：<code>.aosm</code> 沒有那個鍵、指到的檔不在、裡面沒有 <code>"ext"</code>，都是一個也不帶。上面做出來的 dan 就是這樣：不是 kernel，也沒有 goal。</li>
+  <li><b>跑著也能帶上</b>，不用重起、對話不丟：<div class="cmd"><pre><code>aoscall $X ext add kernel</code></pre><button class="cp" type="button">複製</button></div>當場就是 kernel（<code>aoscall $X kernel ls</code> 叫得到）；<code>aoscall $X agent ext add goal</code>、<code>aoscall $X eca ext add eca-a2a</code> 同理。帶上的記在它自己那份裡，停了再起還在；原始碼夾不會被改。拿掉（rm）還沒有。</li>
+  <li>沒帶的叫了回 2：<code>aoscall $X kernel ls</code> 印 <code>this agent is no kernel …</code>；<code>agent goal</code>、<code>agent compact</code>、<code>agent tools call</code> 印 <code>… does not carry the extension …</code>。</li>
+  <li>不是 kernel 的 agent：它的工具拿到的 <code>AOS_KERNEL</code> 是管它的那個 kernel，要起別的 agent 就請那個 kernel 起，起出來跟它平放。附的 <code>eca-claude</code>、<code>eca-claude-sub</code> 就是這樣（跟它說「請你成為 kernel 吧」，它會自己跑 <code>ext add kernel</code>）；<code>alice</code>、<code>eca</code> 是 kernel。</li>
+  <li>清單裡寫了認不得的名字：照樣起，<code>agent status</code> 多一行 <code>warning: "…" in the source's … ext list is not known here</code>，<code>$X/log</code> 也有；<code>ext ls</code> 照實列、後面標 <code>not-known</code>。</li>
+  <li>原始碼夾的清單只在第一次起來（<code>kernel exec</code>）時讀，之後 <code>kernel kill</code>／<code>start</code> 都用它自己記的。</li>
 </ul>
 </div></details>
 

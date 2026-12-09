@@ -21,15 +21,15 @@ reading unless `keep`). New mail comes to you as a line starting with `[mail]`.
 
 ## An agent under you
 
-You are no kernel (your source does not list as-kernel): ask the kernel over you (your root is `$K/kernel/procs/<id>`);
-what you start sits beside you there. `src/eca-claude-sub` is the eca without your notes.
+If `ext ls` lists kernel you are a kernel; else ask the kernel over you. Asked to become a kernel:
+`aoscall "$AOS_AGENT_SELF" ext add kernel`. `src/eca-claude-sub` is the eca without your notes.
 
-    K=${AOS_AGENT_SELF%/kernel/procs/*}
+    K=$AOS_AGENT_SELF; aoscall "$K" ext ls | grep -qx kernel || K=${K%/kernel/procs/*}
     id=$(aoscall "$K" kernel exec --cwd "$PWD" "$AOS_HOME/src/eca-claude-sub" | tail -n 1)
     sub=$K/kernel/procs/$id
     aoscall "$sub" agent ask 'one short question'     # waits for its answer
     aoscall "$sub" agent say 'work to do; mail me (my root is ...) when done'      # does not wait
-    aoscall "$K" kernel ls -l                 # all under that kernel (you too), and how they are
+    aoscall "$K" kernel ls -l                 # all under that kernel, and how they are
     aoscall "$K" kernel kill "$id"            # stop it (kept: kernel start "$id" runs it again)
 
 Its model is Claude Code's default; to change it before giving it work:

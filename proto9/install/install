@@ -154,8 +154,9 @@ mkeca "$D/src/eca-claude-sub" ""
 # S/.exec, not by a deeper S/agent/llm. The ones from defs/ bring their own .aosm.
 echo '{"lookup": "shallow"}' > "$D/src/llm/.aosm" || die "write src/llm/.aosm failed"
 # The two ecas also say which extensions they carry (user 12-09 paragraph 299): .aosm points "agent" and "eca" at a meta
-# each, its "ext" lists them: all that every agent carried before except as-kernel (user 12-09 paragraph 300: "eca-claude
-# 先不要列as-kernel"), so an eca is no kernel: what it starts goes under the kernel over it ($AOS_KERNEL).
+# each, its "ext" lists them: all that every agent carried before; no "meta" (X's own list, where kernel would be: user
+# 12-09 paragraphs 300, 313, 314), so an eca is no kernel until "X ext add kernel": what it starts goes under the kernel
+# over it.
 for s in eca-claude eca-claude-sub; do
   echo '{"lookup": "shallow", "agent": "agent/meta.json", "eca": "eca/meta.json"}' > "$D/src/$s/.aosm" \
     && echo '{"ext": ["goal", "compact", "tools-call", "llm-self", "aos-mcp"]}' > "$D/src/$s/agent/meta.json" \

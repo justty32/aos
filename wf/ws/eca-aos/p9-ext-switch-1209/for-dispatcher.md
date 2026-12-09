@@ -109,3 +109,97 @@
 - 中間有一次 run.sh 紅了 30.5「log 有 kernel 那行」。原因是測試讀 log 時那一行還沒寫進去（單獨起一隻看，那行是有的）。已改成輪詢等，再跑一次全綠。
 - 另一次跟 tool/test.sh 同時跑，25.7、13.2 紅了。這兩項以前就記過偶發紅；分開跑之後全綠。
 - 最後一輪：run.sh 用的複本含最後版的 `tests/30-ext.sh`。install/test.sh、tool/test.sh 用的複本只差在 `tests/30-ext.sh` 那一處輪詢，這兩套用不到那個檔。
+
+## 第二筆：ext 每一級都有、跑著時當場帶上（使用者第 309～314 段）
+
+### 結論
+
+- **ext 每一級都有一份，管它底下那一級帶了什麼**：
+  - `X ext`：X 身上有哪些平級的領域（agent、eca、kernel）。
+  - `X agent ext`：agent 自己的擴充（goal、compact、tools-call、llm-self、aos-mcp）。
+  - `X eca ext`：eca 的擴充（eca-a2a）。
+  - 子指令都是 `ls`、`add <名字>`。
+- **「成為 kernel」就是 `X ext add kernel`**：當場生效、不重起，eca 的畫面不關、對話不丟。原本 agent 清單裡的 as-kernel 搬到 X 這一級，改名 kernel。
+- **程式**：新的 `extdom.py`（不依賴 agent），一份清單（`ExtList`）是一個單位。agent 把三份清單接上去，各級的入口只是分派裡的一行。單純的 kernel 也接上了：`K ext ls` 印 `kernel`。
+- 三套測試結果見最後一節。
+
+### 實際行為（白話，給規範線照寫）
+
+- **原始碼夾怎麼寫**：
+  - X 這一級的清單：`.aosm` 寫 `"meta": "meta.json"`，那份裡 `{"ext": ["kernel"]}`。〔頂層的讀法：鍵名 `meta` 是頂層取的，接基礎通用規範・呼叫第8條「meta的位置由X/.aosm指出」〕
+  - agent 的照舊：`"agent": "agent/meta.json"`。eca 的照舊：`"eca": "eca/meta.json"`。
+  - 最上層的清單只寫額外多帶的平級領域：原始碼夾本身就是 agent，不用寫 agent。〔頂層的讀法〕
+  - 沒寫就不帶。
+- **`ls`**：
+  - 一行一個名字；那一級認不得的，後面加 TAB `not-known`。
+  - `X ext ls` 先列本來就有的：agent，llm 是 `eca-llm` 的再列 eca。接著列清單裡的（kernel）。
+- **`add`**（四種結果）：
+  - 已經有的：回 0，印 `it carries <名> already`。
+  - 這一級認得、能當場帶上的：回 0，印 `carries <名> now`。存進 `save.json`（鍵 `doms`、`exts`、`eca_exts`），停了再起還在，**原始碼夾不改**。
+  - 認得但不能當場帶上的（X 那一級的 agent、eca）：回 1，印 `cannot be taken on while running`。
+  - 認不得的、agent 正在停的：回 1，什麼都不做。
+  - X 那一級能當場帶上的只有 kernel。
+- **切法**：
+  - `X ext …`、`X/ext …`（新開 `X/ext/.sock`，所以 X 的頂層多一個 `ext/` 夾）。
+  - `X agent ext …`、`X/agent ext …`。
+  - `X eca ext …`：只有 eca 收，不是 eca 的回 2 `no eca`。`X/eca ext …` 這種切法沒做，因為 `X/eca/` 底下沒有 sock。
+- **`X ext add kernel` 當場做的事**：
+  - 同一個行程裡建 `X/kernel/procs/`、開 `X/kernel/` 的 sock，log 寫一行 `ext add: kernel`。
+  - 之後叫的工具拿到的 `AOS_KERNEL` 是它自己；`X kernel …` 三種切法都通；停與再起多了「它起的 proc」那一步。
+  - **拿到舊值的**：開著的畫面裡的 Claude Code 本來就沒有 `AOS_KERNEL`，`doc/agent.md` 改成問 `ext ls`；已經起了、還沒結束的工具行程是舊的；之前請上層起的下屬照舊掛在上層，不會搬過來。
+- **agent 那一級當場帶上**：goal、compact、tools-call 的呼叫每次都查清單，加了之後下一個呼叫就算。llm-self 從下一次叫 llm 起給 env。
+- **eca-a2a 當場帶上**：
+  - 下一次叫 `eca-llm` 起，不再插 `--a2a-unlisted`。
+  - `peek status` 的 a2a 那行馬上變 on。
+  - 已經開著的畫面當初沒寫 a2a 的設定（hook 與收件口），要關掉重開才投得進去。
+- **eca-a2a 經這套接得上，判斷是好做**：它只是 eca 那一級的一份清單，`agenteca` 與 agent 叫 llm 時本來就是每次查。
+- **單純的 kernel**：`K ext ls` 印 `kernel`，`K/ext ls` 也通。`add kernel` 回 0（已帶），`add agent` 等回 1。
+- **安裝帶的 `doc/agent.md`**：
+  - 先用 `ext ls | grep -qx kernel` 看自己是不是 kernel：是就在自己底下起下屬，不是就請管它的 kernel 起。
+  - 寫了一句「使用者叫你成為 kernel 時，跑 `aoscall "$AOS_AGENT_SELF" ext add kernel`」。
+- **現成的原始碼夾**：
+  - `defs/alice`、`defs/eca`：最上層 `meta.json` 列 kernel；agent 清單照舊全列，但不再有 as-kernel。
+  - `eca-claude`、`eca-claude-sub`：沒有 `"meta"`，所以不是 kernel。
+  - `defs/human`（另一條線新加的）不用改：它的 agent 清單 `["llm-self"]` 本來就有效，沒寫 `"meta"`，所以不是 kernel。
+- **`rm` 沒做**（第 311 段）。要做的話難在哪：
+  - **kernel**：底下還有它起的 proc，要先決定這些怎麼辦（一起停、搬給上層、還是拒絕）；sock 收掉之後，正在叫的要斷。
+  - **goal**：存著的 goal 與它自己掛的 hook、工具要一起拿掉，否則 hook 會叫到不存在的呼叫。
+  - **compact**：正在壓的那一次要先等它做完，或放棄。
+  - **tools-call**：外面正在叫的那幾支工具要收掉。
+  - **llm-self**：只是下次不給 env，簡單。
+  - **eca-a2a**：已經開著的畫面裡的設定還在，要關掉重開。
+
+### 順手修的
+
+- `run.sh` 的 25.7 原本就記過偶發紅，這一筆的改動下連紅三次。原因：kernel 停的那一刻，剛起來的 agent 已經在回呼叫（例如 `eca open`），但 SIGTERM 的處理還沒掛上，於是被預設行為直接殺掉，畫面沒跟著關。現在 `agent.run` 改成先掛 SIGTERM／SIGINT 的處理、再開 sock。
+
+### 替使用者定的事（這一筆）
+
+1. `ls` 的輸出：一行一個名字，認不得的加 TAB `not-known`；X 那一級先列本來就有的領域，再列清單。
+2. `add` 的返回碼與字：已經有的回 0（`it carries … already`）、帶上回 0（`carries … now`）、不能當場的回 1（`cannot be taken on while running`）、認不得的回 1；都是英文一行。
+3. 存檔的鍵名：`doms`、`exts`、`eca_exts`。
+4. X 那一級的清單裡寫了 agent、eca：不警告，也沒有作用。
+5. agent 那一級的清單裡寫 as-kernel：算認不得，照現有的警告。
+6. `X eca ext` 只有 eca 收；`X/eca ext` 這種切法沒做。
+7. 新開 `X/ext/.sock` 和 `K/ext/.sock`，所以 agent 與 kernel 的頂層都多一個 `ext/` 夾；測試 14.8 跟著改。
+8. 沒帶 kernel 時叫 `X kernel …`，訊息改成 `this agent is no kernel ("X ext ls" has no kernel; "X ext add kernel" makes it one)`。
+
+### 改了哪些檔（這一筆）
+
+- 新檔：`experiments/agent-1207/extdom.py`、`tests/31-ext-domain.sh`、`defs/alice/meta.json`、`defs/eca/meta.json`。
+- 改的檔：
+  - 原型：`agent.py`（300 行，沒有變長）、`agentext.py`、`agentcalls.py`、`agentsrc.py`、`kernel`、`defs/{alice,eca}/.aosm`、`defs/{alice,eca}/agent/meta.json`、`run.sh`、`tests/14-round9.sh`（14.8）、`tests/30-ext.sh`、`README.md`、`docs/自己定的.md`。
+  - 安裝：`install/install`（只改註解）、`install/test.sh`（只改 2.26b 那一行，293 行）、`install/agent.md`、`install/README.md`、`install/guide/aos9-使用指南.html`（第 1、10 節與 eca-claude 下的那幾行）。
+- 使用指南：桌面那份換新，兩份 `cmp` 相同。
+- 每檔 ≤300 行。
+
+### 測試（第二筆；從 HEAD d43e37cae 解的乾淨複本套上 patch，三套分開依序跑，PATH 已拿掉真的 CLI）
+
+| 套 | 基準 | 這次 |
+|---|---|---|
+| `run.sh` | 1734／0 | **1776／0**：第 31 節新的 39 項；第 30 節改了幾項 |
+| `install/test.sh` | 136／0 | **136／0** |
+| `tool/test.sh` | 113／0 | **113／0** |
+
+- patch 在 `~/.aos/scratch/p9ex2/ext-levels.patch`，是套上新 HEAD 之前的那一版。套上去時 README 兩處有衝突，手動解了。之後又改了 `agent.py` 的訊號順序與使用指南，都在 `~/.aos/scratch/p9ex2/n` 裡。
+- 真的 Claude Code 沒跑，所以「開著的畫面要重開，eca-a2a 才投得進去」這點只照程式推，沒實測。

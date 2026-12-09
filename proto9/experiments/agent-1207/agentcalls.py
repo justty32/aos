@@ -18,7 +18,7 @@ class CallsMixin:
             self.save()
 
     def handle1(self, argv, stdin, out):
-        usage = 'usage: ctl stop | state | status | src | log | cwd [set <abs>] | kernel ... | agent ... | eca ... (an eca)'
+        usage = 'usage: ctl stop | state | status | src | log | cwd [set <abs>] | ext ls|add ... | kernel ... | agent ... | eca ... (an eca)'
         if not argv:
             raise L.UsageError(usage)
         head, rest = argv[0], argv[1:]
@@ -48,7 +48,11 @@ class CallsMixin:
                     self.timer.set_cwd(c)
                 return 0
             raise L.UsageError('usage: cwd | cwd set <absolute folder>')
-        if head == 'kernel':     # as-kernel: X kernel exec ... (three cuts); without it no kernel here (agent rule 27)
+        if head == 'ext':        # X ext: the domains on X (user 12-09 paragraphs 313, 314; extdom.py, agentext.ext_plug)
+            return self.ext_call('X', rest, out)
+        if head == 'eca' and rest[:1] == ['ext'] and self.eca_cli() is not None:     # X eca ext: eca-a2a
+            return self.ext_call('eca', rest[1:], out)
+        if head == 'kernel':     # X ext has kernel: X kernel exec ... (three cuts); else no kernel here (agent rule 27)
             if self.kernel is None:
                 raise L.UsageError(self.ext_missing('kernel'))
             return self.kernel.cmd(rest, stdin, out)
@@ -73,7 +77,7 @@ class CallsMixin:
     def h_agent(self, argv, stdin, out):
         if not argv:
             raise L.UsageError('usage: agent say|ask|listen|chat|ctl|status|history|system|llm|tools|hook|emit|goal|tokens|'
-                               'compact|timer|mail ...')
+                               'compact|timer|mail|ext ...')
         sub, rest = argv[0], argv[1:]
         if sub in ('say', 'ask'):
             p = L.AP(f'agent {sub}')
@@ -194,6 +198,8 @@ class CallsMixin:
             rc, text = self.timer.call(rest, data)
             out.write(text)
             return rc
+        if sub == 'ext':         # X agent ext: goal, compact, tools-call, llm-self, aos-mcp
+            return self.ext_call('agent', rest, out)
         if sub == 'mail':        # agent rule 56
             return self.h_mail(rest, stdin, out)
         if sub == 'emit':

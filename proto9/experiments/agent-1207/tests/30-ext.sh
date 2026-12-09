@@ -1,5 +1,5 @@
-# tests/30-ext.sh: run.sh section 30 (12-09, user paragraph 299, line p9-ext-switch-1209): which extensions an agent carries -- S/.aosm points "agent" (and "eca") at a meta, its "ext" lists them; a source with an empty list, one with as-kernel only, one with a name not known, no meta at all, a meta that is not JSON; the list is read on the first start and kept across kernel kill / start like llm and system. Sourced by run.sh in order. Not a script of its own.
-echo; echo "# 30. extensions: S/.aosm -> meta \"ext\" (as-kernel, goal, compact, tools-call, llm-self, eca-a2a)"
+# tests/30-ext.sh: run.sh section 30 (12-09, user paragraphs 299, 313, 314, line p9-ext-switch-1209): which extensions an agent carries -- S/.aosm points "agent" (and "eca") at a meta, its "ext" lists them; a source with an empty list, one with as-kernel only, one with a name not known, no meta at all, a meta that is not JSON; the list is read on the first start and kept across kernel kill / start like llm and system. Sourced by run.sh in order. Not a script of its own.
+echo; echo "# 30. extensions: S/.aosm -> meta \"ext\" (X's own: kernel; agent: goal, compact, tools-call, llm-self; eca: eca-a2a)"
 
 cat > "$W/t/kenv" <<'EOF'
 #!/bin/sh
@@ -10,18 +10,19 @@ fi
 cat >/dev/null; echo "kernel=${AOS_KERNEL:-none}"
 EOF
 chmod +x "$W/t/kenv"
-mk30() {   # mk30 <folder> <the meta's JSON, or "" for no .aosm key>: a source folder with fake-llm and the tool kenv
+mk30() {   # mk30 <folder> <the agent meta's JSON, or "" for no .aosm key> [X's own meta, e.g. {"ext": ["kernel"]}]: a source folder with fake-llm and the tool kenv
   mkdir -p "$1/agent/tools"; ln -s "$ME/agent-src" "$1/.exec"; echo "$ME/fake-llm" > "$1/agent/llm"
   ln -s "$W/t/kenv" "$1/agent/tools/kenv"; ln -s "$ME/tools/echo" "$1/agent/tools/echo"
   if [ -n "$2" ]; then echo '{"lookup": "shallow", "agent": "agent/meta.json"}' > "$1/.aosm"; printf '%s\n' "$2" > "$1/agent/meta.json"
   else echo '{"lookup": "shallow"}' > "$1/.aosm"; fi
+  [ -z "${3-}" ] || { python3 -c 'import json, sys; p = sys.argv[1] + "/.aosm"; d = json.load(open(p)); d["meta"] = "meta.json"; json.dump(d, open(p, "w"))' "$1"; printf '%s\n' "$3" > "$1/meta.json"; }
 }
 up30() { newagent "$1"; X30=$P; I30=$ID; waitfor '[ -S "$X30/.sock" ] && [ "$(ast "$X30")" = idle ]' 200; }
 
 # --- an empty list: only the main line ---
 mk30 "$W/s30e" '{"ext": []}'; up30 "$W/s30e"
 c "30.1 ext []: kernel exec -> it runs (idle)" [ "$(ast "$X30")" = idle ]
-xt "30.1 ... X kernel ls -> 2, says as-kernel is not carried" E2 'does not carry the extension as-kernel' "$C" "$X30" kernel ls
+xt "30.1 ... X kernel ls -> 2, says it is no kernel" E2 'this agent is no kernel' "$C" "$X30" kernel ls
 xt "30.1 ... X/kernel ls -> 127 (no X/kernel)" 127 '' "$C" "$X30/kernel" ls
 xt "30.1 ... X/kernel/ls -> 127" 127 '' "$C" "$X30/kernel/ls"
 c "30.1 ... no X/kernel/ folder at all" [ ! -e "$X30/kernel" ]
@@ -37,12 +38,12 @@ xt "30.4 kernel kill -> 0 (stopped: no 'procs it started' step)" 0 '' "$C" "$K" 
 c "30.4 ... its log has no line of a kernel part of its own" eval '! grep -q "the kernel of agent" "$X30/log"'
 xt "30.4 kernel start -> 0, still no kernel" 0 '' "$C" "$K" kernel start "$I30"
 waitfor '[ "$(ast "$X30")" = idle ]' 200
-xt "30.4 ... X kernel ls -> 2 again" E2 'as-kernel' "$C" "$X30" kernel ls
+xt "30.4 ... X kernel ls -> 2 again" E2 'no kernel' "$C" "$X30" kernel ls
 "$C" "$K" kernel rm --kill "$I30" > /dev/null
 
-# --- as-kernel only ---
-mk30 "$W/s30k" '{"ext": ["as-kernel"]}'; up30 "$W/s30k"
-xt "30.5 ext [as-kernel]: X kernel ls -> 0" 0 '' "$C" "$X30" kernel ls
+# --- a kernel too (X's own meta: kernel; paragraphs 313, 314), no agent extension ---
+mk30 "$W/s30k" '{"ext": []}' '{"ext": ["kernel"]}'; up30 "$W/s30k"
+xt "30.5 meta.json ext [kernel]: X kernel ls -> 0" 0 '' "$C" "$X30" kernel ls
 xt "30.5 ... X/kernel ls -> 0 (the cut by path)" 0 '' "$C" "$X30/kernel" ls
 c "30.5 ... X/kernel/procs/ is there" [ -d "$X30/kernel/procs" ]
 waitfor 'grep -q "the kernel of agent" "$X30/log"' 100 && ok "30.5 ... its log has the line of its kernel part" || no "30.5 ... its log has the line of its kernel part" "$(tail -4 "$X30/log" | tr '\n' '|')"
@@ -59,21 +60,24 @@ c "30.6 ... the subagent woke with it" waitfor '[ "$(ast "$SUB30")" = idle ]' 20
 "$C" "$K" kernel rm --kill "$I30" > /dev/null
 
 # --- a name not known ---
-mk30 "$W/s30u" '{"ext": ["as-kernel", "nosuch"]}'; up30 "$W/s30u"
-c "30.7 ext [as-kernel, nosuch]: it starts all the same" [ "$(ast "$X30")" = idle ]
-xt "30.7 ... agent status: a warning line for nosuch" 0 '^warning: agent extension "nosuch" in the source.s ext list is not known here' "$C" "$X30" agent status
-xt "30.7 ... as-kernel still on: X kernel ls -> 0" 0 '' "$C" "$X30" kernel ls
-c "30.7 ... X/log has the warning from the start" grep -q 'agent: warning: agent extension "nosuch"' "$X30/log"
+mk30 "$W/s30u" '{"ext": ["goal", "as-kernel", "nosuch"]}' '{"ext": ["kernel", "other"]}'; up30 "$W/s30u"
+c "30.7 agent ext [goal, as-kernel, nosuch], meta.json [kernel, other]: it starts all the same" [ "$(ast "$X30")" = idle ]
+xt "30.7 ... agent status: a warning line for nosuch" 0 '^warning: "nosuch" in the source.s agent ext list is not known here' "$C" "$X30" agent status
+c "30.7 ... as-kernel in the agent's list is not known any more (kernel is X's own now)" has 'warning: "as-kernel" in the source'"'"'s agent ext list is not known here (known: goal, compact, tools-call, llm-self, aos-mcp); left out'
+c "30.7 ... and one for other in X's own list" has 'warning: "other" in the source'"'"'s top-level ext list is not known here (known: kernel, agent, eca); left out'
+xt "30.7 ... kernel on: X kernel ls -> 0; goal on" 0 '' "$C" "$X30" kernel ls
+xt "30.7 ... agent goal -> 0" 0 '' "$C" "$X30" agent goal
+c "30.7 ... X/log has the warning from the start" grep -q 'agent: warning: "nosuch" in the source' "$X30/log"
 "$C" "$K" kernel rm --kill "$I30" > /dev/null
 
 # --- no meta; a meta that is not JSON ---
 mk30 "$W/s30n" ''; up30 "$W/s30n"
-xt "30.8 no \"agent\" in .aosm: none carried (X kernel ls -> 2)" E2 'as-kernel' "$C" "$X30" kernel ls
+xt "30.8 no \"agent\" in .aosm: none carried (X kernel ls -> 2)" E2 'no kernel' "$C" "$X30" kernel ls
 xt "30.8 ... and no warning" 0 '' "$C" "$X30" agent status; c "30.8 ... (one line)" [ "$(lines)" = 1 ]
 "$C" "$K" kernel rm --kill "$I30" > /dev/null
 mk30 "$W/s30b" 'not json'; up30 "$W/s30b"
 xt "30.9 a meta that is not JSON: none carried, one warning" 0 '^warning: .*/s30b/agent/meta.json: cannot read it as JSON' "$C" "$X30" agent status
-xt "30.9 ... (X kernel ls -> 2)" E2 'as-kernel' "$C" "$X30" kernel ls
+xt "30.9 ... (X kernel ls -> 2)" E2 'no kernel' "$C" "$X30" kernel ls
 "$C" "$K" kernel rm --kill "$I30" > /dev/null
 
 # --- when it is read: the first start; kept across kill / start (save.json), like llm and system ---

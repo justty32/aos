@@ -1,54 +1,12 @@
-# agentext.py: which extensions an agent carries (user 12-09 paragraph 299) -- S/.aosm points a domain at its meta ("agent": "agent/meta.json", "eca": "eca/meta.json"; a path from S, or absolute) and that meta's "ext" lists the extensions; no key, no meta file or no "ext" = none carried, only the main line. read_ext reads it; ExtMixin (a mixin of agent.Agent) answers has_ext and does what the switch changes: as-kernel (X kernel ..., X/kernel/, AOS_KERNEL for its tools, the procs it started on stop and start), llm-self (AOS_AGENT_SELF for the llm), eca-a2a (eca-llm's own --a2a-unlisted); goal, compact and tools-call are switched where their calls are (agentcalls, agenttools).
-import json, os
-
+# agentext.py: how an agent plugs in ext (extdom.py; user 12-09 paragraphs 299, 309-314) and what each switch does -- three levels, a list each (read from the source on the first start, kept in save.json): X ext (self.doms: kernel, the domain taken on beside agent; agent, and eca for an eca, it has anyway), X agent ext (self.exts: goal, compact, tools-call, llm-self, aos-mcp), X eca ext (self.eca_exts: eca-a2a); ExtMixin (a mixin of agent.Agent): has_ext / has_dom, the calls, X/ext/.sock, and the switches: kernel (X kernel ..., X/kernel/, AOS_KERNEL for its tools, the procs it started on stop and start; taken on while running: made and served at once), llm-self (AOS_AGENT_SELF for the llm), eca-a2a (eca-llm's own --a2a-unlisted); goal, compact and tools-call are switched where their calls are (agentcalls, agenttools).
 import kernlib
 from agentbase import log
+from extdom import ExtList, read_ext, unknown     # noqa: F401  (read_ext: agentsrc takes it from here)
 
-KNOWN = {'agent': ('goal', 'compact', 'tools-call', 'llm-self', 'as-kernel', 'aos-mcp'), 'eca': ('eca-a2a',)}
+KNOWN = {'meta': ('kernel',), 'agent': ('goal', 'compact', 'tools-call', 'llm-self', 'aos-mcp'), 'eca': ('eca-a2a',)}
+FIXED = ('agent', 'eca')        # X ext: domains known that cannot be taken on while running
 UNLISTED = '--a2a-unlisted'     # eca-llm's own flag (ours): eca-a2a is not in the source's eca ext list
-CALLS = {'goal': 'goal', 'compact': 'compact', 'tools call': 'tools-call', 'kernel': 'as-kernel'}
-
-
-def read_ext(S, domain):
-    """S/.aosm -> the meta of `domain` -> its "ext": (the names as written, dropping repeats; warnings). Nothing there
-    (no .aosm, not JSON, no key, the meta not there, no "ext") is none and says nothing; a meta or a list written wrong
-    is none too, with one warning."""
-    try:
-        with open(os.path.join(S, '.aosm'), encoding='utf-8') as fh:
-            m = json.load(fh)
-    except (OSError, ValueError):
-        return [], []
-    if not isinstance(m, dict) or domain not in m:
-        return [], []
-    rel = m[domain]
-    if not isinstance(rel, str) or not rel:
-        return [], [f'{S}/.aosm: "{domain}" is not a path to a meta file; no {domain} extensions carried']
-    p = os.path.normpath(rel if os.path.isabs(rel) else os.path.join(S, rel))
-    if not os.path.isfile(p):
-        return [], []
-    try:
-        with open(p, encoding='utf-8') as fh:
-            d = json.load(fh)
-    except (OSError, ValueError) as e:
-        return [], [f'{p}: cannot read it as JSON ({e}); no {domain} extensions carried']
-    if not isinstance(d, dict):
-        return [], [f'{p}: not a JSON object; no {domain} extensions carried']
-    if 'ext' not in d:
-        return [], []
-    ext = d['ext']
-    if not isinstance(ext, list) or not all(isinstance(x, str) for x in ext):
-        return [], [f'{p}: "ext" is not a list of names; no {domain} extensions carried']
-    out = []
-    for x in ext:
-        if x not in out:
-            out.append(x)
-    return out, []
-
-
-def unknown(domain, names):
-    """A warning for each name in the list this prototype does not know (it is left out; the agent starts anyway)."""
-    return [f'{domain} extension "{n}" in the source\'s ext list is not known here (known: {", ".join(KNOWN[domain])}); '
-            'left out' for n in names if n not in KNOWN[domain]]
+CALLS = {'goal': 'goal', 'compact': 'compact', 'tools call': 'tools-call'}
 
 
 class ExtMixin:
@@ -59,24 +17,59 @@ class ExtMixin:
         with self.cv:
             return name in self.exts or name in self.eca_exts
 
+    def has_dom(self, name):
+        with self.cv:
+            return name in self.doms
+
     def ext_missing(self, call):
-        """The usage line of a call that belongs to an extension this agent does not carry (rc 2, nothing done)."""
+        """The usage line of a call that belongs to something this agent does not carry (rc 2, nothing done)."""
+        if call == 'kernel':
+            return 'kernel: this agent is no kernel ("X ext ls" has no kernel; "X ext add kernel" makes it one); nothing done'
         e = CALLS[call]
         where = f'{self.src}/.aosm' if self.src else 'S/.aosm'
-        return (f'{"agent " if call != "kernel" else ""}{call}: this agent does not carry the extension {e} (it is not '
-                f'in the "ext" list of the meta {where} points "agent" at); nothing done')
+        return (f'agent {call}: this agent does not carry the extension {e} (it is not in the "ext" list of the meta '
+                f'{where} points "agent" at; "X agent ext add {e}" takes it on); nothing done')
+
+    def ext_plug(self):
+        """The three lists of this agent (extdom.ExtList), under its lock, saved after each call: self.extd["X"] (X ext),
+        ["agent"] (X agent ext), ["eca"] (X eca ext). Taking on kernel makes and serves the kernel part at once."""
+        def can_add():
+            return 'the agent is stopping' if self.stopping else ''
+        top = ExtList('X', KNOWN['meta'], lambda: self.doms, self.cv, can_add, self.save,
+                      base=lambda: ['agent'] + (['eca'] if self.eca_cli() is not None else []), fixed=FIXED)
+        top.on_add['kernel'] = self.kernel_take_on
+        self.extd = {'X': top, 'agent': ExtList('agent', KNOWN['agent'], lambda: self.exts, self.cv, can_add, self.save),
+                     'eca': ExtList('eca', KNOWN['eca'], lambda: self.eca_exts, self.cv, can_add, self.save)}
+        return self.extd
+
+    def ext_call(self, level, argv, out):
+        """The thin entry: "ext ..." at X, "agent ext ...", "eca ext ..." (agentcalls)."""
+        d = getattr(self, 'extd', None) or self.ext_plug()
+        return d[level].call(argv, out)
+
+    def ext_serve(self):
+        """X/ext/.sock, put with the other sockets of a running agent (taken away with them when it stops)."""
+        self.srvs.append(self.ext_plug()['X'].serve(self.proc, 'agent'))
+        self.kernel_serve()
+
+    def kernel_take_on(self):
+        if self.kernel_open():
+            self.kernel_serve()
+            self.kernel.log(f'up: {self.proc} (the kernel of agent {self.proc}, taken on while running)')
+        log('ext add: kernel (a kernel from now on)')
 
     def ext_warn_unknown(self):
         """After the source and what was kept are in: a warning (status, and a log line) for each name not known."""
         with self.cv:
-            ws = unknown('agent', self.exts) + unknown('eca', self.eca_exts)
+            ws = (unknown(KNOWN['meta'] + FIXED, 'top-level', self.doms) + unknown(KNOWN['agent'], 'agent', self.exts) +
+                  unknown(KNOWN['eca'], 'eca', self.eca_exts))
         for w in ws:
             log('warning: ' + w)
             self.warn(w)
 
-    # ----- as-kernel (ext/as-kernel.md; without it agent rule 27: no X/kernel, its tools ask the kernel over it) -----
+    # ----- the kernel domain (was the extension as-kernel, ext/as-kernel.md; without it agent rule 27: no X/kernel, its tools ask the kernel over it) -----
     def kernel_env(self):
-        """AOS_KERNEL for its tools: itself with as-kernel; else the kernel that manages it (the AOS_KERNEL it was
+        """AOS_KERNEL for its tools: itself when it is a kernel too; else the kernel that manages it (the AOS_KERNEL it was
         started with, kernel rule 4), none when it had none."""
         if not self.proc:
             return {}
@@ -85,11 +78,13 @@ class ExtMixin:
         return {kernlib.KERNEL_ENV: self.up_kernel} if self.up_kernel else {}
 
     def kernel_open(self):
-        """The kernel part is made only when needed and only once: on a start that carries as-kernel; a later "become a
-        kernel now" (user 12-09 paragraph 300, not a call yet) would be: add 'as-kernel' to self.exts (saved), then
-        kernel_open() and kernel_serve() while it runs; nothing else of the agent changes."""
-        if self.kernel is None and self.proc and self.has_ext('as-kernel'):
-            self.kernel = kernlib.Kernel(self.proc)     # makes X/kernel/procs/
+        """The kernel part is made only when needed and only once: on a start whose X ext has kernel, or "X ext add
+        kernel" while it runs (kernel_take_on, then kernel_serve). True = made now."""
+        with self.cv:
+            if self.kernel is None and self.proc and self.has_dom('kernel'):
+                self.kernel = kernlib.Kernel(self.proc)     # makes X/kernel/procs/
+                return True
+        return False
 
     def kernel_serve(self):
         if self.kernel is not None:

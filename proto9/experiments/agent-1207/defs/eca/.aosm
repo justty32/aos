@@ -1,1 +1,1 @@
-{"lookup": "shallow", "agent": "agent/meta.json", "eca": "eca/meta.json"}
+{"lookup": "shallow", "meta": "meta.json", "agent": "agent/meta.json", "eca": "eca/meta.json"}

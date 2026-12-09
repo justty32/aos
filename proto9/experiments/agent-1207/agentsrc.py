@@ -17,7 +17,8 @@ def load_source(S):
     d = {'llm_line': '', 'llm': [], 'system': '', 'history': [], 'tools': {}, 'hooks': {}, 'warnings': [], 'broken': []}
     d['ext'], w1 = read_ext(S, 'agent')       # user 12-09 paragraph 299: S/.aosm -> the meta's "ext"
     d['eca_ext'], w2 = read_ext(S, 'eca')
-    d['warnings'] += w1 + w2
+    d['doms'], w3 = read_ext(S, 'meta')        # user 12-09 paragraphs 313, 314: X's own (kernel), "meta": "meta.json"
+    d['warnings'] += w3 + w1 + w2
     log = d['warnings'].append       # no S/agent/cwd any more (source v0.1.5, part 126): the cwd is the proc's, not the agent's
     p, raw, _ = L.read_named(ad, 'llm')
     if p:
