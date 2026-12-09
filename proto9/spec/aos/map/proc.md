@@ -1,4 +1,4 @@
-這份是 [proc.md](../proc.md)（aos proc 0.2.1）的對照表：UA 的 proc規範 v0.1.0～v0.1.5 每一版每一條搬到新檔哪一條、字動了哪些、拿不準的。
+這份是 [proc.md](../proc.md)（aos proc 0.3.0）的對照表：UA 的 proc規範 v0.1.0～v0.1.5 每一版每一條搬到新檔哪一條、字動了哪些、拿不準的。
 
 UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261207-aos呼叫格式.md) 條文區（proc 在第 141～202 行）。基礎通用規範＝[proto9/spec/aos/base.md](../base.md)。
 
@@ -105,6 +105,21 @@ llm kernel 0.2.1 第4條補了「停的途中L照樣收呼叫：llm call回stopp
 
 - 為什麼：不補的話，只讀 proc 的人會以為 llm kernel 做錯了。另一條路是不改 proc、只靠 llm kernel 的對照表註明，沒採。
 - 只動這一句，「例如llm kernel 第4條」是舉例，檔頭的需要不加 llm kernel（照下面「檔頭的需要」的判準）。
+- 別份檔頭的「需要 proc ≥ 0.2.0」不動。
+
+### 0.3.0（2026-12-09，加新的規定）
+
+使用者第 243 段（見 [../../aos-原話.md](../../aos-原話.md)）：「proc規範那邊。就是說X/ctl和X/state，我擔心他會變成公共廁所...我希望目前的規範都說其他子領域的別碰。等以後我考慮清楚了再來開放。」加第19條（新的小節「ctl、state 歸proc」，加在最後）。給別的領域加了一條限制：照舊版在 state 裡定自己的字、在 ctl 底下加子指令的，這版不合；X 還是0，照基礎通用規範・版本號第1條升中間一位（先例：kernel 0.3.0、llm kernel 0.3.0）。舊條號不動。
+
+| 條 | 改前 | 改後 | 依據 |
+|---|---|---|---|
+| 檔頭 | aos proc 0.2.1（… | aos proc 0.3.0（… | 升號 |
+| 第19條（新） | （無） | 19.ctl與state（含別名status）是proc規範的：X ctl …、X state，連同擺成檔或夾時的 X/ctl、X/state、X/status。其他領域不往裡面加自己的東西：不加ctl的子指令、不改ctl現有子指令的意思，不定state的內容。這是現在的規定；以後要不要開放，到時候再定。／自己領域的狀態與操控放在自己領域底下，例如 X agent status、X agent ctl、L llm status。／讀state、叫 X ctl stop 停別人，照舊可以。停的時候自己領域怎麼回完手上的呼叫，照第5條由各領域說。 | 使用者第 243 段 |
+
+- 「目前的規範都說」照 proc 講一次：別的檔不重抄這句。
+- 最後一行留給第5條：停時「照各領域的說法馬上回一個結果再停」（agent 第43、44、47、53條，擴充 tools-call、compact，llm kernel 第4條）講的是那個領域自己手上的呼叫怎麼收尾，不是往ctl加子指令，照舊。
+- 「X agent status」「X agent ctl」「L llm status」是舉例，檔頭的需要不加 agent、llm kernel。
+- 還沒對齊、等使用者裁的：llm kernel 定位那行與使用者專區第6條都寫「state：running、stopping」，是在定state的字，跟這條的「不定state的內容」對不上；而 proc 自己沒說state寫哪些字。這兩句這次沒改。第18條「還沒處理的警告在status第二行之後」說的status是哪一個（proc的X/status，還是 X agent status 這種領域自己的），也一起等裁。
 - 別份檔頭的「需要 proc ≥ 0.2.0」不動。
 
 ## 拿不準的

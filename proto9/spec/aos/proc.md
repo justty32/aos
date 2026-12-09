@@ -1,6 +1,6 @@
 這份是 aos proc 規範現在的全文。
 
-aos proc 0.2.1（需要 基礎通用規範 ≥ 0.1.0、kernel ≥ 0.2.0、agent・原始碼 ≥ 0.2.0）：
+aos proc 0.3.0（需要 基礎通用規範 ≥ 0.1.0、kernel ≥ 0.2.0、agent・原始碼 ≥ 0.2.0）：
     這是一個執行期本體。
 
 ## ctl stop、state、src
@@ -65,3 +65,9 @@ aos proc 0.2.1（需要 基礎通用規範 ≥ 0.1.0、kernel ≥ 0.2.0、agent�
         log記上面都沒有的：起來、停了、沒人接得到的內部錯誤、target的原始輸出。回覆裡已經有的原因，不必再抄進log。
     提醒：stdout接到檔案時多半整塊緩衝，字會晚到，行程被砍時最後幾行會丟；stderr不會，所以第11條說往stderr印。
           target的cwd是本體夾時（kernel 第5條），別在那裡自己開一個叫log（或log.*）的檔。
+
+## ctl、state 歸proc
+
+    19.ctl與state（含別名status）是proc規範的：X ctl …、X state，連同擺成檔或夾時的 X/ctl、X/state、X/status。其他領域不往裡面加自己的東西：不加ctl的子指令、不改ctl現有子指令的意思，不定state的內容。這是現在的規定；以後要不要開放，到時候再定。
+        自己領域的狀態與操控放在自己領域底下，例如 X agent status、X agent ctl、L llm status。
+        讀state、叫 X ctl stop 停別人，照舊可以。停的時候自己領域怎麼回完手上的呼叫，照第5條由各領域說。
