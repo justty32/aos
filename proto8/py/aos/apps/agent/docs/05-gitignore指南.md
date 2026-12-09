@@ -1,12 +1,12 @@
 # gitignore 指南：自行選擇要帶走的狀態與只留本機的檔。
 
-← [aos-agent](../README.md)｜[可選 stack 範本](../stack.gitignore)｜[逐類依據](../../../../../thinking/2026-11/10/two-machines/gitignore_classes.json)
+← [aos-agent](../README.md)｜[可選 stack 範本](../stack.gitignore)｜[逐類依據](../../../../../../thinking/2026-11/10/two-machines/gitignore_classes.json)
 
 你可以把 stack 放進自己的專案 repo，也可以分開管理、放在 repo 外。`defs/`、`stacks/` 都只是例子；名字、數量、位置由你決定。aos 不替你放 `.gitignore`，不替你操作 git，也不以這份指南或檢查工具擋住啟動。
 
 ## 要留什麼、擋什麼
 
-`.gitignore` 只決定哪些尚未追蹤的檔不加入 git，並不刪檔，也不會讓已追蹤的檔自動退出 git。下表說的是用途；完整檔名、寫入者與實跑觀察見[分類表](../../../../../thinking/2026-11/10/two-machines/gitignore_classes.json)。
+`.gitignore` 只決定哪些尚未追蹤的檔不加入 git，並不刪檔，也不會讓已追蹤的檔自動退出 git。下表說的是用途；完整檔名、寫入者與實跑觀察見[分類表](../../../../../../thinking/2026-11/10/two-machines/gitignore_classes.json)。
 
 | 類別 | 例子 | 為什麼 |
 |---|---|---|

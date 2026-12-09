@@ -19,7 +19,7 @@ kb_md_shape.py convert DIR [--write] [--map FILE] [--keep PATH]…
   `_index`（每項只有 description）    `# _index` 底下一個 `名字: 一句話` 清單（md 頁自己的 index）。
 每頁換完用 proto8/py/aos/mdpath.py 把舊 json 的每個葉值從新 md 讀回來比（文字比到結尾換行之前）；哪個鍵底下有葉值讀不回來，那個鍵整個退回 json 區塊再比一次。
 跟 kb_md.py 的分工：kb_md.py 搬「有標題的文章」（內容逐字不動）；這支換「沒有標題的資料」的形狀（字不少，但排法變了）。
-出處：使用者 11-21 晚「wf/剩下的也換一換」；規劃 proto8/thinking/2026-11/21/知識庫-骨架加md-規劃-1121/15。純標準庫＋aos.mdpath。"""
+出處：使用者 11-21 晚「wf/剩下的也換一換」；規劃 thinking/2026-11/21/知識庫-骨架加md-規劃-1121/15。純標準庫＋aos.mdpath。"""
 import json
 import os
 import re

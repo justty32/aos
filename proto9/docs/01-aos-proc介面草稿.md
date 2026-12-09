@@ -2,7 +2,7 @@ aos proc 介面草稿第 1 版：一個 aos proc 的目錄長什麼樣、每個�
 
 # aos proc 介面（草稿第 1 版，11-25）
 
-← [proto9](../README.md)｜原話與每輪定了什麼：[9P proc 談話紀錄](../../proto8/thinking/2026-11/25/9p-proc-1125.md)
+← [proto9](../README.md)｜原話與每輪定了什麼：[9P proc 談話紀錄](../../thinking/2026-11/25/9p-proc-1125.md)
 
 **怎麼讀這頁**：每一條前面有一個記號。
 
@@ -137,7 +137,7 @@ proto8 的 `updated_at`、`responded_at`、`boot_id`、`started_at_ticks` 沒收
 | `aos_persists` | 它要留的東西在哪（硬碟上的真實位置） |
 | `aos_mailbox` | 它掛了的時候，信投到哪 |
 
-> obey（被 kernel 管的那隻願意配合 kernel 到什麼程度：`stop`、`kill`、`tree` 三個開關，或 `none`）不寫在 proc 自己的 `settings`。被登記進來的，接在登記那一行後面寫（12-05 的 `procs_ctl add 名 路徑 kill tree`，就是這頁的 `register`），沒寫＝只有 `kill`；kernel 自己起的，寫在 `K/exec --obey=字,字 目標` 裡，沒寫＝三樣全開；kernel 只記在自己的記憶裡，不另外擺檔。條文在 [spec/obey.md](../spec/obey.md)（使用者 [12-05 第 62～69 段](../../proto8/thinking/2026-12/05/介面表示規範-1205.md)）。
+> obey（被 kernel 管的那隻願意配合 kernel 到什麼程度：`stop`、`kill`、`tree` 三個開關，或 `none`）不寫在 proc 自己的 `settings`。被登記進來的，接在登記那一行後面寫（12-05 的 `procs_ctl add 名 路徑 kill tree`，就是這頁的 `register`），沒寫＝只有 `kill`；kernel 自己起的，寫在 `K/exec --obey=字,字 目標` 裡，沒寫＝三樣全開；kernel 只記在自己的記憶裡，不另外擺檔。條文在 [spec/obey.md](../spec/obey.md)（使用者 [12-05 第 62～69 段](../../thinking/2026-12/05/介面表示規範-1205.md)）。
 
 【定】persists 在哪，以 proc 自己在 `settings` 說的為準；daemon 起它之後來讀。daemon 可以給預設位置，在 `/tmp` 開一塊。proc 沒說就死了，daemon 就不知道。
 

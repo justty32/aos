@@ -2,7 +2,7 @@
 
 ← [cpp](../README.md)
 
-idle-polling 第 2 刀（11-25）。使用者 11-24「閒置輪詢這塊就是乖乖用C++重寫，並且考慮各種優化方向」，答題「1.a」＝C++ 閘＋小程式、「2.收」＝閒著時的行為差異接受、保底拍 60 秒。規劃：[thinking/2026-11/24/閒置輪詢C++重寫-1124](../../thinking/2026-11/24/閒置輪詢C++重寫-1124/README.md)。
+idle-polling 第 2 刀（11-25）。使用者 11-24「閒置輪詢這塊就是乖乖用C++重寫，並且考慮各種優化方向」，答題「1.a」＝C++ 閘＋小程式、「2.收」＝閒著時的行為差異接受、保底拍 60 秒。規劃：[thinking/2026-11/24/閒置輪詢C++重寫-1124](../../../thinking/2026-11/24/閒置輪詢C++重寫-1124/README.md)。
 
 閒著的 agent 每 300 ms 起一支 Python（eca 的 `aos-eca-turn`、agent-fsm 的 `idle.py`），一拍幾十到一百多 ms CPU，整棵樹閒著也吃掉 4 核上下（[report-1124](../../../wf/ws/eca-aos/eca-aos-core/report-1124.md) 第 3 節）。`aos-idle` 掛在 loop.json 的 `gate`（[aos-loop](../aos-loop/docs/01-用法.md) 第 1 刀加的鍵），每拍先問它；它確定沒事就退 10，aos-loop 這拍不起身體。一次約 1.3 ms CPU。
 

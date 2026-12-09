@@ -13,13 +13,13 @@
 - **蒐集與雜活交給 sol（打雜工）**，掛不起來才由 sonnet 的 Claude 子 agent 補位；**寫程式與重要的施工用 Claude**，照對照表改名、搬檔、套格式這類不必判斷的機械式施工可以給 sol（使用者 11-23「蒐集算打雜，但施工這塊，如果是重要的部分，那確實還是得用claude」「尤其是寫程式」，七題第 4、5 題，見 [wf/org](../../../org/README.md)）。11-14 那句讓 sol 也做實作的話，實作那一半已被 11-23 這兩句取代（原話留底在 [03 檔尾](03-使用者原話.md)）。設計判斷仍由 opus 和 fable 做，sol 只照圖紙做。
 - **fable 設計**：只做頂層規劃與設計；**規劃用的材料只用 opus 備好的匯總**、不廣讀 repo（使用者 11-07 午「他所需要的資材必須是我們準備給他的」），規矩照[入口「讀規矩」](../aos-teams.md)先讀知識庫入口與[規矩卡](../../common/rules-card.md)；fable 可再派 fable 子 agent。輪間、輪中都可以跑，次數不限；實作時 fable 不即時參與。
 - **Argon 審**：opus 細化之後、交實作之前送 Argon 跑一次，(A) 審查 (B) 提案（指令與格式見 [05](05-同機session與Argon.md#argon-是參與者不只審稿)）。opus 逐條寫採納／不採納與理由，改完的計劃才算定稿。
-- **astra 不當常設隊長**：線星實測 astra 當門能跑，但不比 gpt 隊省，次數和 token 多 10～50%（[astra-kernel-1114](../../../../proto8/thinking/2026-11/14/astra-kernel-1114.md)），所以由各線的 opus 直接指揮 sol、驗收（使用者 11-14 答「按照推薦」）。
+- **astra 不當常設隊長**：線星實測 astra 當門能跑，但不比 gpt 隊省，次數和 token 多 10～50%（[astra-kernel-1114](../../../../thinking/2026-11/14/astra-kernel-1114.md)），所以由各線的 opus 直接指揮 sol、驗收（使用者 11-14 答「按照推薦」）。
 - **做到一半發現圖紙沒寫到**、要重新規劃的地方，回頭走這條流程，不邊做邊定。
 - 施工仍要使用者另外點頭（鐵律 2）。
 
-**需求還不清楚時先不走這條**（使用者 11-14 早「你們太早就開始規劃實作與架構了…可以先發想，類似頭腦風暴那樣」）：先發散出點子與可丟棄的小實驗，需求浮出來再規劃，見 [user/03「需求不清時先發想」](../../common/user/03-討論紀錄與規劃.md#需求不清時先發想不急著規劃2026-11-14-定)；第一次照這樣跑的是 [11-14 aos-brainstorm](../../../../proto8/thinking/2026-11/14/aos-brainstorm/README.md)。
+**需求還不清楚時先不走這條**（使用者 11-14 早「你們太早就開始規劃實作與架構了…可以先發想，類似頭腦風暴那樣」）：先發散出點子與可丟棄的小實驗，需求浮出來再規劃，見 [user/03「需求不清時先發想」](../../common/user/03-討論紀錄與規劃.md#需求不清時先發想不急著規劃2026-11-14-定)；第一次照這樣跑的是 [11-14 aos-brainstorm](../../../../thinking/2026-11/14/aos-brainstorm/README.md)。
 
-這條鏈的使用者原話在 [03「11-13 晚」](03-使用者原話.md#使用者-11-13-晚原話工作流程)與 [03「11-13 23:40」](03-使用者原話.md#使用者-11-13-2340-原話正統規劃流程)（那兩段裡的 sonnet 搜集、astra 帶 sol 已被上面 11-14 的話取代）；第一次照這條跑的是 [any-resource-os](../../../../proto8/thinking/2026-11/13/any-resource-os.md)。
+這條鏈的使用者原話在 [03「11-13 晚」](03-使用者原話.md#使用者-11-13-晚原話工作流程)與 [03「11-13 23:40」](03-使用者原話.md#使用者-11-13-2340-原話正統規劃流程)（那兩段裡的 sonnet 搜集、astra 帶 sol 已被上面 11-14 的話取代）；第一次照這條跑的是 [any-resource-os](../../../../thinking/2026-11/13/any-resource-os.md)。
 
 ## sol 走 agent-fsm
 
@@ -30,7 +30,7 @@
   - `llm.json` 內容是 `{"model": "sol", "reasoning_effort": "high"}`（llm kernel 範本 11-21 起沒有 `sol-high`）。`model` 填的是 **endpoint pack 名**，pack 由 llm kernel 擁有（知識庫 `aos/brain.md`）。
   - `AOS_LLM_KERNEL` 由掛的人那邊（上層 daemon 那一列）傳下來，包裡沒有 `.env`（11-23 刪了；[kits/card](../kits/card.md) 第 1 步）：公司那台 11-23 起是 `~/aos-home/.stack/procs/llm`（llm kernel 掛在 `~/aos-home` 的根底下）。還沒改成 `~/aos-home` 一套的機器，掛的人在 `subagent add` 的 `envs` 帶，或自己在定義夾放 `.env`（11-23 是家機，llm kernel 自己一台、stack 是 `~/aos-home/.llm-stack`，見[換機說明書](../../dev-env/03-換機.md)）。
 - **蒐集和施工不用 terra**，只用 sol；terra 只用在使用者點名的地方（例如全景頁的小幫手）。
-- **怎麼掛、怎麼驗收**：步驟在 [kits/card](../kits/card.md)，包的內容與已知限制在 [kits](../kits/README.md)，帶 sol 的心得在 [sol-crew](../../../public/sol-crew.md)。蒐集員、審稿員用「看」包，不抄別線的 system.txt（使用者 11-14「都按照推薦」，[onboard-1114](../../../../proto8/thinking/2026-11/14/onboard-1114.md)）。
+- **怎麼掛、怎麼驗收**：步驟在 [kits/card](../kits/card.md)，包的內容與已知限制在 [kits](../kits/README.md)，帶 sol 的心得在 [sol-crew](../../../public/sol-crew.md)。蒐集員、審稿員用「看」包，不抄別線的 system.txt（使用者 11-14「都按照推薦」，[onboard-1114](../../../../thinking/2026-11/14/onboard-1114.md)）。
 - **自己掛 kernel 或 agent 不用先問**（使用者 11-14「然後有需要的，可以自己掛kernel或agent。」）：掛在暫存樹（`~/.aos/scratch/<線名-日期>/`，使用者 11-15 裁「4.a」）的 aos 裡，自己記 pid、收尾收乾淨，活樹照舊不動。
 - **隊長的 shell 是 zsh，範例指令要分詞的一律包 `bash -c`**（11-14 ok-misc 與頂層各踩一次：ok-misc 因此把一封信寄錯對象，頂層開線失敗一次）：zsh 的 `$VAR` 不分詞，`for p in "a b"; do set -- $p; …` 切不開、`for f in $(cat list)` 只跑一圈。一次對多隻 agent 下指令、逐行讀清單這類寫法，寫成 `bash -c 'for n in a b c; do …; done'`（清單直接寫在 `in` 後面），或 `bash -c 'mapfile -t F < list; for f in "${F[@]}"; do …; done'`；清 `AOS_*` 的腳本同理要是 bash（[06 硬規則第 2 條](06-公司WSL活樹與任務書硬規則.md)）。另見 [pitfalls「隊長的 shell」的「zsh 不分詞」](../../../public/pitfalls.md#隊長的-shellbash-工具)。
 - **蒐集員的交件要先想好怎麼落地**（ok-view 11-14 踩到）：只掛 look、gadgets、json、index 的蒐集員只有 JSON 寫入，寫不出 Markdown。任務書擇一寫明：① 「全文放在最後一則回答裡」，隊長用 `subagent listen`（`last: 1`）或 `aos-agent history -t <名字> ls -j` 取出存檔；② 先替它掛寫檔的包：定義的 `tools.json` 的 `$override` 加 `lib/packs/ws-write.json`（工具 `ws_write`：只能寫進自己的工作區，一次上限 256 KiB，不刪檔；38271da3b，換樹後活樹才有），任務書寫明交件檔名。
@@ -56,7 +56,7 @@
 - **看結果**：stdout 最後一行是 JSON（雜湊或錯誤原文）。exit 0 是做完；exit 2 是被擋（例如別條線 claim 著那個檔），回應裡寫著是誰，去信協調。
 - **直接 `git commit` 會被 `.git/hooks/pre-commit` 擋下**（使用者 11-14「1.好。2.好」）；人要手動 commit 時加 `--no-verify`。
 - **指令在哪**：任務書與範例一律寫全路徑。家機 2026-11-14 暫時有一個連結 `~/.local/bin/commit-request` 指到 `wf/tools/commit-request`，直接打 `commit-request` 也找得到；這是過渡，之後會拔掉，所以別依賴它。
-- 完整用法、其他 exit 碼、`--dry-run`、`--rm`、`doctor`：[commit-queue-1114「申請者用法」](../../../../proto8/thinking/2026-11/14/commit-queue-1114.md#申請者用法各線照這樣改)；新資料夾、中文檔名、共用的 progress.json 條目這些坑：[patch-and-commit](../../../public/patch-and-commit.md)。
+- 完整用法、其他 exit 碼、`--dry-run`、`--rm`、`doctor`：[commit-queue-1114「申請者用法」](../../../../thinking/2026-11/14/commit-queue-1114.md#申請者用法各線照這樣改)；新資料夾、中文檔名、共用的 progress.json 條目這些坑：[patch-and-commit](../../../public/patch-and-commit.md)。
 
 ## 回報
 
@@ -66,11 +66,11 @@
 
 - **部長做的**（舊樹）：收線的回報、放行或擋下 commit、協調。寫活樹、push、刪檔、開線或關線，部長不自己做，轉給頂層。現在這些由 eca-aos 管：位子在自己範圍內先交後報，跨範圍、帶 `--rm`、要跑 `install.py`、動活樹的先問 eca-aos（第 6 題）。
 - **小廝 `xiaosi`**（舊樹的 sonnet eca）管使用者專區、通知和群發，並彙整部長的信給頂層；寄到頂層的信由頂層照中轉表轉給部長。工作室沒有小廝。
-- 這套的由來：使用者 11-14「太多的請求...你可以派一個claude subagent幫你寫程式…可以另外弄個sonnet agent，幫你當小廝，重要的事情馬上給你，普通通知每隔一段時間再給你」。gate 自動初步處理的紀錄在 [gate-auto-1114](../../../../proto8/thinking/2026-11/14/gate-auto-1114.md)，commit 排隊的紀錄在 [commit-queue-1114](../../../../proto8/thinking/2026-11/14/commit-queue-1114.md)。
+- 這套的由來：使用者 11-14「太多的請求...你可以派一個claude subagent幫你寫程式…可以另外弄個sonnet agent，幫你當小廝，重要的事情馬上給你，普通通知每隔一段時間再給你」。gate 自動初步處理的紀錄在 [gate-auto-1114](../../../../thinking/2026-11/14/gate-auto-1114.md)，commit 排隊的紀錄在 [commit-queue-1114](../../../../thinking/2026-11/14/commit-queue-1114.md)。
 
 ### 寄信怎麼寫
 
-各線與它們底下的隊長都適用（頂層 11-14 採用；出處 skyrim 的「領導轉發三條規矩」，見 [skyrim-agentctl 02、04](../../../../proto8/thinking/2026-11/14/skyrim-agentctl/04-wf改稿.md)）：
+各線與它們底下的隊長都適用（頂層 11-14 採用；出處 skyrim 的「領導轉發三條規矩」，見 [skyrim-agentctl 02、04](../../../../thinking/2026-11/14/skyrim-agentctl/04-wf改稿.md)）：
 
 1. **標題寫你的判斷，不轉貼隊員原話**：「線 X 做完，Y 已 commit（雜湊）」「線 X 卡在 Z，已試過 A、B」；不寫「完成」「報告」「sol 回報如下」。
 2. **標題或第一句標明你要什麼**：要使用者裁（status `NEEDS-USER`）、要 eca-aos 給資源或放行（`BLOCKED`）、只是報備（`PROGRESS`／`DONE`）。收信的人只看 status 與標題分輕重，寫錯就會被排進定時彙整或被誤當急件。
@@ -87,7 +87,7 @@
 - 工作區是 `wf/temp/<名字>`（已 gitignore；11-22 起改了，見下一條）。
 - 這些 eca 自己也可以開 gate，在底下掛 sol 的 agent-fsm。
 
-**11-22 新定（家機搬進 repo 裡的 stack 之後；11-23 起那個資料夾叫 `.stack`）**：使用者 11-22「然後工作區仍然就是~/repo/aos」「現在就是讓他們有自己的私有地盤這樣」（[01-決定與調查](../../../../proto8/thinking/2026-11/22/工作區與stack-1122/01-決定與調查.md)）。
+**11-22 新定（家機搬進 repo 裡的 stack 之後；11-23 起那個資料夾叫 `.stack`）**：使用者 11-22「然後工作區仍然就是~/repo/aos」「現在就是讓他們有自己的私有地盤這樣」（[01-決定與調查](../../../../thinking/2026-11/22/工作區與stack-1122/01-決定與調查.md)）。
 
 - repo 那棵樹的 stack：兩台都是 `~/aos-home/.stack/procs/repo-aos`（公司那台 11-24 起、家機 11-24 晚起，repo 裡都已經沒有 `.stack`；定義 `wf/tree/root/`；每台各有各的、不跟著 git 搬，使用者 11-23）。兩台的 repo 那棵都是 `~/aos-home` 根底下的子 daemon（列 `repo-aos`；公司那台 11-23 起、家機 11-24 晚起）。家機頂層是住在裡面的 `main`，底下掛 eca-aos-kb、eca-aos-templates、eca-aos-core 三個位子（[wf/org](../../../org/README.md) 的「家機」那段）；公司那台頂層是 eca-aos。上面四條是公司那台舊樹（`~/aos-home`）的做法。
 - 線與隊員的工作區一律是 repo 根 `~/repo/aos`；草稿、任務書、自己做的定義夾放私有地盤 `wf/ws/<上層>/<名>/`（照掛的層級嵌套），不進 git 的放地盤裡的 `temp/`（[wf/ws](../../../ws/README.md)）。

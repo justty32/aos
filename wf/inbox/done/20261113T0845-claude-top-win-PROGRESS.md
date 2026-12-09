@@ -31,7 +31,7 @@ reply-to: 不需回信
 - `~/aos-home`：從零重搭的新樹（根 `_clock`、`_sweeper`、`foreman`；領班；一隻 `eca_main`＝opus、花費無上限、26 支 aos 工具、system 指 knowledge；沒建問腦總機），樹停著。存檔一份在 `~/aos-saves/aos-home-1113-0825`。
 - 已刪：舊 `~/aos-home`、`~/repo/aos-tools`、`~/repo/simple_tools/aos`、`~/code/playground*` 八夾（含全部備份）。
 - 沒有殘留的 `aos-` 行程。
-- 桌面手冊：Windows 桌面 `aos-home-手冊.html`，原稿在 `proto8/thinking/2026-11/13/aos-home-手冊.html`。
+- 桌面手冊：Windows 桌面 `aos-home-手冊.html`，原稿在 `thinking/2026-11/13/aos-home-手冊.html`。
 
 **子 agent 回報、頂層沒逐項重驗的**：全套測試 66 夾 1354 例只紅既有 4 支（aos-agent `test_daemon_down` 2 支、box_check 2 支）；opus 真問一句、存檔讀檔、加一隻再拿掉都實跑過。細節在今天的 thinking 夾與日誌。
 
@@ -53,7 +53,7 @@ reply-to: 不需回信
 3. repo 裡還有示範舊路徑 `~/repo/aos-tools/proto8` 的地方（幾份 `.env` 註解、`templates/tests/test_paths_move.py` 的斷言、兩份 docs），沒改；要改得連測試一起改。
 4. `~/.local/lib` 一帶有改名留著的 `aos-proto8.pth.bak-1113-aos-tools`，可刪。
 5. 下班前的 push。
-6. 之後可以接的（昨晚 HANDOFF 的順序，使用者還沒挑）：① 主 session 接 aos（`proto8/thinking/2026-11/12/wf-to-aos/02-寄信給人與主session.md`）② 外部 MCP 接真的別人寫的 stdio server（要下載、先問）③ `wf/wait-user/01-要你裁的.md` 待裁各題（可用選項框一題一題問）④ eca_tidy 剩兩件。
+6. 之後可以接的（昨晚 HANDOFF 的順序，使用者還沒挑）：① 主 session 接 aos（`thinking/2026-11/12/wf-to-aos/02-寄信給人與主session.md`）② 外部 MCP 接真的別人寫的 stdio server（要下載、先問）③ `wf/wait-user/01-要你裁的.md` 待裁各題（可用選項框一題一題問）④ eca_tidy 剩兩件。
 
 本信辦完照規矩 `mv` 進 `wf/inbox/done/`。
 

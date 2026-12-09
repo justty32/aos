@@ -11,7 +11,7 @@
   Found by cwd with aos-here (it scans those P and reads P/.aos/proc/cwd; nothing extra is kept).
   Log lines go to stderr: "agent[PID] <CLOCK_MONOTONIC seconds> <event>".
 Comments "11-06:" quote the user's pseudo code (wf/user/advice/20261106.md); "L<n>" are the line numbers of
-the loop in proto8/thinking/2026-12/04/agent介面pseudo-1204.md section 3.
+the loop in thinking/2026-12/04/agent介面pseudo-1204.md section 3.
 """
 import sys
 sys.dont_write_bytecode = True

@@ -1,6 +1,6 @@
 # arknights-kb 盤點：aos 現在能做到哪（只陳述現況與實測，11-07 opus 隊員）
 
-← [arknights-kb](../../../../../proto8/thinking/2026-11/07/arknights-kb/README.md)｜試驗場：`~/code/playground-ak/`（說明在該夾 `README.md`）｜撞到的問題：[不足清單](../../../../../proto8/thinking/2026-11/07/arknights-kb/不足清單.md)
+← [arknights-kb](../../../../../thinking/2026-11/07/arknights-kb/README.md)｜試驗場：`~/code/playground-ak/`（說明在該夾 `README.md`）｜撞到的問題：[不足清單](../../../../../thinking/2026-11/07/arknights-kb/不足清單.md)
 
 本檔只寫事實（檔案路徑＋實測），不提設計。路徑相對 `proto8/`。
 
@@ -13,7 +13,7 @@
 - **think 自動帶根**：`fsm.json` 的 think 格 `brain.py --memory memory`＝每次組請求前叫一次 `memory read`，根接在 system 後面。
 - **`lib/agent/memory_export`**：`{"path"?, "max_bytes"? (預設 50000)}`，把整棵（或子樹）印成一份 Markdown 給人看。
 - **`knowledge/aos`**：112 KB、約 25 檔；根＋`world`、`me/`、`agents/`、`brain`、`status`、`errors/`、`rules`、`cli/`；全英文。
-- **K7 `memory_write`：沒有實作**。`lib/agent/memory_write/` 不存在；[05-實作步驟草稿](../../../../../proto8/thinking/2026-11/05/knowledge-write/05-實作步驟草稿.md) W1～W10 全部沒做（含 W1 的 `find` 跟捷徑、W2 的共用模組 `memory_fs.py`）。現在 `find` 用 `grep -r`，不跟子層捷徑，所以「捷徑掛多庫」的 find 找不到捷徑後的庫。
+- **K7 `memory_write`：沒有實作**。`lib/agent/memory_write/` 不存在；[05-實作步驟草稿](../../../../../thinking/2026-11/05/knowledge-write/05-實作步驟草稿.md) W1～W10 全部沒做（含 W1 的 `find` 跟捷徑、W2 的共用模組 `memory_fs.py`）。現在 `find` 用 `grep -r`，不跟子層捷徑，所以「捷徑掛多庫」的 find 找不到捷徑後的庫。
 
 ## 2. agent
 

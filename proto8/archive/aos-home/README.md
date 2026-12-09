@@ -1,6 +1,6 @@
 # aos-home：把五夾抄進樹的 copy_tree.py（env.sh 11-17 搬到 proto8/env.sh）
 
-← [archive](../README.md)｜搭樹十七步：[ops-notes-to-aos ③](../../thinking/2026-11/12/ops-notes-to-aos.md#3-寫-envsh)｜11-13 搭的那棵：[aos-home](../../thinking/2026-11/13/aos-home.md)
+← [archive](../README.md)｜搭樹十七步：[ops-notes-to-aos ③](../../../thinking/2026-11/12/ops-notes-to-aos.md#3-寫-envsh)｜11-13 搭的那棵：[aos-home](../../../thinking/2026-11/13/aos-home.md)
 
 11-17 封存（路徑-6 A）：樹裡的程式直接指 repo，不再抄樹；這裡不測、不維護。
 
@@ -8,7 +8,7 @@
 
 ## copy_tree.py：抄五夾，每夾記下抄自哪個 commit
 
-活樹的 `lib`／`templates`／`knowledge`／`py`／`kernel` 是 repo 的複本，原本看不出抄自哪一版（[agents-feedback T05](../../thinking/2026-11/13/agents-feedback-1113-題目.md#t05-知識庫複本落後正本看不出新舊)）。這支照 [aos-teams/06 停樹換檔的做法](../../../wf/workflows/dispatch/aos-teams/06-公司WSL活樹與任務書硬規則.md#停樹換檔的做法)抄（來源是 `git archive <commit>`，不抄工作樹；每夾先解到樹裡的暫存夾、寫好來源檔，再改名換上），每夾留一份 `.aos-source.json`：
+活樹的 `lib`／`templates`／`knowledge`／`py`／`kernel` 是 repo 的複本，原本看不出抄自哪一版（[agents-feedback T05](../../../thinking/2026-11/13/agents-feedback-1113-題目.md#t05-知識庫複本落後正本看不出新舊)）。這支照 [aos-teams/06 停樹換檔的做法](../../../wf/workflows/dispatch/aos-teams/06-公司WSL活樹與任務書硬規則.md#停樹換檔的做法)抄（來源是 `git archive <commit>`，不抄工作樹；每夾先解到樹裡的暫存夾、寫好來源檔，再改名換上），每夾留一份 `.aos-source.json`：
 
 ```json
 {"description": "Where this folder was copied from: ...", "commit": "<完整 hash>", "ref": "HEAD", "copied_at": "2026-11-13T22:03:36+08:00", "from": "/home/…/repo/aos/proto8/knowledge", "how": "git archive"}
@@ -21,7 +21,7 @@ python3 ~/repo/aos/proto8/extras/aos-home/copy_tree.py --stamp-only --ref <hash>
 ```
 
 - `--dry-run` 只印；工作樹有沒 commit 的改動＝每夾一行提醒（那些改動不會進樹）。樹在 repo 裡、ref 不是 commit、夾名不在五夾裡都報錯不動。
-- 不停樹、不碰行程：樹跑著時換 `py`、`templates` 的後果由呼叫者負責；只重抄 `knowledge`、`lib` 可以不停（[ops-notes-to-aos ⑯](../../thinking/2026-11/12/ops-notes-to-aos.md#16-repo-更新後只重抄-lib-或-knowledge)）。
+- 不停樹、不碰行程：樹跑著時換 `py`、`templates` 的後果由呼叫者負責；只重抄 `knowledge`、`lib` 可以不停（[ops-notes-to-aos ⑯](../../../thinking/2026-11/12/ops-notes-to-aos.md#16-repo-更新後只重抄-lib-或-knowledge)）。
 - `--stamp-only` 寫的 `how` 是 `stamp-only`：內容沒經這支核對，只是照呼叫者說的記。
 - 檔名以點開頭，`index_view` 與 `_index.json` 都不列它；agent 從知識庫 `aos/_description.json` 那句知道去看 `knowledge/.aos-source.json`。沒有這個檔＝手抄的、版本不明。
 

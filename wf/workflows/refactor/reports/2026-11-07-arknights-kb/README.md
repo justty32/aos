@@ -1,6 +1,6 @@
 arknights-kb 整份由 AI 寫的大檔，照晚審第 11 題（使用者 11-07 傍晚選 A）從 thinking 搬來；thinking 原處只留三到五行結論加連結。
 
-← [同層：晚審](../2026-11-07-晚審/README.md)｜原處 [arknights-kb](../../../../../proto8/thinking/2026-11/07/arknights-kb/README.md)｜裁定 [晚審 04b 第 11 題](../2026-11-07-晚審/04b-要使用者裁定-續.md)
+← [同層：晚審](../2026-11-07-晚審/README.md)｜原處 [arknights-kb](../../../../../thinking/2026-11/07/arknights-kb/README.md)｜裁定 [晚審 04b 第 11 題](../2026-11-07-晚審/04b-要使用者裁定-續.md)
 
 | 檔 | 內容 |
 |---|---|

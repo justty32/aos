@@ -2,7 +2,7 @@
 
 # pi 住進沙箱（11-27，家機，原型「甲」）
 
-← [proto9](../../README.md)｜用的 daemon：[aos-daemon](../../cpp/aos-daemon/README.md)｜前情：[sky-1125](../sky-1125/README.md) 第 5 項（llm proxy 當唯一出口）與「Claude Code 住進天空」那條沒做的、[channels-1127](../channels-1127/README.md)（還開著哪些路）｜為什麼做：[9p-proc-1125](../../../proto8/thinking/2026-11/25/9p-proc-1125.md) 第 151～154 段（一個讓 LLM agent 安全行動的沙箱，以 pi 為目標、四種基礎工具；基於 Plan 9／aoslua；選配與介面是核心功能；原型照「甲」：pi 整隻在沙箱裡，連腦也只能經路徑）｜介面宣告的規矩：[aospl循址與元介面-1126](../../../proto8/thinking/2026-11/26/aospl循址與元介面-1126.md) 第 26～30、46 條
+← [proto9](../../README.md)｜用的 daemon：[aos-daemon](../../cpp/aos-daemon/README.md)｜前情：[sky-1125](../sky-1125/README.md) 第 5 項（llm proxy 當唯一出口）與「Claude Code 住進天空」那條沒做的、[channels-1127](../channels-1127/README.md)（還開著哪些路）｜為什麼做：[9p-proc-1125](../../../thinking/2026-11/25/9p-proc-1125.md) 第 151～154 段（一個讓 LLM agent 安全行動的沙箱，以 pi 為目標、四種基礎工具；基於 Plan 9／aoslua；選配與介面是核心功能；原型照「甲」：pi 整隻在沙箱裡，連腦也只能經路徑）｜介面宣告的規矩：[aospl循址與元介面-1126](../../../thinking/2026-11/26/aospl循址與元介面-1126.md) 第 26～30、46 條
 
 **沒改 aos-daemon 的任何檔**；要改才做得好的寫在下面「給 aos-daemon 的建議」。我自己定的東西標【擬】。
 

@@ -1,6 +1,6 @@
 這份是 [ext/eca-a2a.md](../ext/eca-a2a.md) 的出處：每一句從哪來、proto8 跟 proto9 不一樣而 AI 自己挑的地方、AI 定的沒問過的、檔頭的需要、還開著的拿不準。
 
-UA 裡沒有條文，照 proto8 的做法寫，使用者第 256、263 段定的。照的 proto8：[eca-a2a-notify](../../../../proto8/thinking/2026-11/13/eca-a2a-notify.md)（調查、三個做法、11-13 兩題裁定）與分檔 [01-盤點](../../../../proto8/thinking/2026-11/13/eca-a2a-notify/01-盤點.md)、[02-a2a機制與實測](../../../../proto8/thinking/2026-11/13/eca-a2a-notify/02-a2a機制與實測.md)、[a2a-施工結果](../../../../proto8/thinking/2026-11/13/a2a-施工結果.md)；程式 `proto8/py/aos/agentlib/cli_a2a.py`、`cli_ask.py`（`live_a2a`）、`cli_hook.py`、`cli_screen.py`。
+UA 裡沒有條文，照 proto8 的做法寫，使用者第 256、263 段定的。照的 proto8：[eca-a2a-notify](../../../../thinking/2026-11/13/eca-a2a-notify.md)（調查、三個做法、11-13 兩題裁定）與分檔 [01-盤點](../../../../thinking/2026-11/13/eca-a2a-notify/01-盤點.md)、[02-a2a機制與實測](../../../../thinking/2026-11/13/eca-a2a-notify/02-a2a機制與實測.md)、[a2a-施工結果](../../../../thinking/2026-11/13/a2a-施工結果.md)；程式 `proto8/py/aos/agentlib/cli_a2a.py`、`cli_ask.py`（`live_a2a`）、`cli_hook.py`、`cli_screen.py`。
 
 ## 每一句的出處
 

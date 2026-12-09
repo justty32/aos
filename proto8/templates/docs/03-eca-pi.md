@@ -1,6 +1,6 @@
 # eca-pi：把 pi coding agent 當成一隻 aos agent（kind pi，rpc 一輪＋畫面）
 
-← [templates/agents/eca-pi](../agents/eca-pi/README.md)｜同類：[01-eca-claude](01-eca-claude.md)｜研究與裁定：[thinking 11-18 eca-pi](../../thinking/2026-11/18/eca-pi/README.md)
+← [templates/agents/eca-pi](../agents/eca-pi/README.md)｜同類：[01-eca-claude](01-eca-claude.md)｜研究與裁定：[thinking 11-18 eca-pi](../../../thinking/2026-11/18/eca-pi/README.md)
 
 使用者 11-18：「1.做成第三種。2.甲。3.先全開。4.我是打算拿它來代替codex。5.對。6.開」，下午改口「算了，不要釘版吧，太麻煩了」，傍晚「codex身留下，pi coding agent要做畫面，去吧。每輪生一行外掛，目前就先這樣。…接著做乙丙吧。」所以：pi 是 eca 的第三種身（跟 claude、codex 並列）、權限照 pi 原樣全開、用使用者自己裝的那份 pi、codex 那種身照留；非互動那條走乙案（`pi --mode rpc`，回答途中收信），另有丙案的畫面（tmux＋aos 的 pi 外掛）。甲案（`--mode json`）沒留：乙完全涵蓋甲。
 
@@ -23,7 +23,7 @@
    | 家機 | fnm：`~/.local/share/fnm/node-versions/v24.14.1/installation/bin`（pi 也在這裡） | `export PATH="$HOME/.local/share/fnm/node-versions/v24.14.1/installation/bin:$HOME/.local/bin:$PATH"` |
 
 2. **登入**：用 pi 自己登 ChatGPT 訂閱：在終端機跑 `pi`，打 `/login`，選 OpenAI（Sign in with ChatGPT）。登入檔在 `~/.pi/agent/auth.json`，aos 不讀不改。**pi 自己的預設模型要是登入過的供應商**，不然寫明 `llm.json` 的 `model`：家機 11-18 的 pi 預設是 `deepseek`、又留著一份過期的 anthropic 登入，`llm.json` 是 `{}` 時第一輪就 `CliFailed`（原因是 anthropic 的 `Refresh token expired`），改寫 `{"model": "openai-codex/gpt-6.1-sol"}` 就好。
-3. 想釘版（使用者裁了不釘，這段只當參考）：在一個專用資料夾 `npm install --ignore-scripts --save-exact @earendil-works/pi-coding-agent@<版本>`、留 `package-lock.json`，之後 `npm ci` 重裝，PATH 指那裡的 `node_modules/.bin`；理由與事故表見 [05-供應鏈](../../thinking/2026-11/18/eca-pi/05-供應鏈.md)。
+3. 想釘版（使用者裁了不釘，這段只當參考）：在一個專用資料夾 `npm install --ignore-scripts --save-exact @earendil-works/pi-coding-agent@<版本>`、留 `package-lock.json`，之後 `npm ci` 重裝，PATH 指那裡的 `node_modules/.bin`；理由與事故表見 [05-供應鏈](../../../thinking/2026-11/18/eca-pi/05-供應鏈.md)。
 
 ## 一輪怎麼跑（沒開畫面；11-18 實測 pi 1.5.2）
 
@@ -88,7 +88,7 @@ pi --mode rpc --no-approve --session-dir $AOS_STACK/pi/pi-sessions --session-id 
 
 ## 11-18 實跑
 
-**公司 WSL（甲案時，暫存樹，照[重建步驟單](../../thinking/2026-11/17/重建步驟單.md)起 start-eca 再掛一隻 eca-pi）**：假端點（`PI_CODING_AGENT_DIR` 指暫存夾的 `models.json`）上問、續問、叫 aos 工具、`/status`、`/compact`（history 換成摘要、同一個 id）、`ctl stop`＋`ctl start`、`ctl set-def`；真模型（ChatGPT 訂閱）問、續問、pi 自己的 bash、aos 的 `mcp__aos__peek_now_time` 四句都對。
+**公司 WSL（甲案時，暫存樹，照[重建步驟單](../../../thinking/2026-11/17/重建步驟單.md)起 start-eca 再掛一隻 eca-pi）**：假端點（`PI_CODING_AGENT_DIR` 指暫存夾的 `models.json`）上問、續問、叫 aos 工具、`/status`、`/compact`（history 換成摘要、同一個 id）、`ctl stop`＋`ctl start`、`ctl set-def`；真模型（ChatGPT 訂閱）問、續問、pi 自己的 bash、aos 的 `mcp__aos__peek_now_time` 四句都對。
 
 **家機（乙＋丙案，pi 1.5.2、tmux 3.7c、ChatGPT 訂閱的 `openai-codex/gpt-6.1-sol`；暫存夾 `~/.aos/scratch/eca-pi-home-1118/`，本機 HEAD 的 clone 套這條線的改動、`install.py`、start-eca 換掛一隻 eca-pi，`-w ws`）**：
 

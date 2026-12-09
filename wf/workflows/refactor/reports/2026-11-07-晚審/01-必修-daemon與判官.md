@@ -13,19 +13,19 @@
 
 - **檔:行**：`proto8/impls/aos-daemon/src/daemon/adopt.cpp:162`（`if (finishing || mode == "sleep")`）、`:181`、`:185`
 - **問題**：正常收工的路徑在隊長審 diff 時補了「stop 途中留 stopped」，當機復原這條路沒有跟著改，同一件事因此有兩種結果。B 新加 `stop_mode` 本來就是為了不靠猜，這裡卻被 `finishing` 旗標蓋過，等於兩套機制在決定同一件事。A1 重現過。
-- **對照**：`proto8/thinking/2026-11/07/arknights-kb/07-停不下與消失.md:53`「收工時正在 stop 的照 stop 留 stopped」。
+- **對照**：`thinking/2026-11/07/arknights-kb/07-停不下與消失.md:53`「收工時正在 stop 的照 stop 留 stopped」。
 - **建議**：stopping 的列只看 `stop_mode`。`finishing` 只留給「表上還是 running」的列。補一格「收工途中 kill -9」測試，stop、rm 各一。
 
 ## 3. prune 把「add＋sleep／stop 剛登記、還沒建 stack」的列當成無限久，`--apply` 會直接移除
 
 - **檔:行**：`proto8/py/daemon_ctl/table.py:221`（`changed is None or …` 算入選）、`:172-173`
 - **問題**：照設計，add＋stop／sleep 同時寄的列本來就不建 stack（`reconcile.cpp:172-185`）。prune 卻把「缺 stack」當成「很久沒動」，任何 `--older-than` 都會選到它。A1 重現過。
-- **對照**：使用者原話是「清理上次修改是很久以前的」（`proto8/thinking/2026-11/07/daemon-prune/README.md`），剛登記的不算很久以前。
+- **對照**：使用者原話是「清理上次修改是很久以前的」（`thinking/2026-11/07/daemon-prune/README.md`），剛登記的不算很久以前。
 - **建議**：缺 stack 的一律不選，只在自檢裡印出來；自檢也排除 pid、code 都是 null 的待起列。
 
 ## 4. 「收工時誰睡下」在文件裡有三種說法，跟程式不合
 
-- **檔:行**：`proto8/impls/aos-daemon/docs/06-結束碼等.md:12`、`08-當機復原與已知限制.md:10`、`proto8/cmd/aos-agent/README.md:96`、`proto8/knowledge/aos/cli/daemon.md:11`、`proto8/thinking/2026-11/07/arknights-kb/08-daemon不分類實作結果.md:82`。另外 `docs/03-起-停-暫停.md:26` 已由 `92ee2e713` 改了一半，還沒涵蓋 rm 途中。
+- **檔:行**：`proto8/impls/aos-daemon/docs/06-結束碼等.md:12`、`08-當機復原與已知限制.md:10`、`proto8/cmd/aos-agent/README.md:96`、`proto8/knowledge/aos/cli/daemon.md:11`、`thinking/2026-11/07/arknights-kb/08-daemon不分類實作結果.md:82`。另外 `docs/03-起-停-暫停.md:26` 已由 `92ee2e713` 改了一半，還沒涵蓋 rm 途中。
 - **問題**：08:82 是 codex 原版（含 stopping 一律睡下），07:53 記的是隊長改過的版本，程式照 07 做，五份文件卻跟著 08。
 - **對照**：conventions「程式碼 > code map > 文檔」。
 - **建議**：先照第 1、2 條把程式定案，再把這六處統一成一句：「收工時 running 的睡下，stop 途中的留 stopped，rm 途中的拿掉；收工途中被 kill -9 也一樣」。
@@ -58,6 +58,6 @@
 ## 9. 已經轉寄給 daemon 的信，判官重起後可能回「沒掛」，daemon 卻照樣套用
 
 - **檔:行**：`proto8/lib/aos/judge/_entry:380-383`、`:400-403`、`:426-429`（到期檢查與格子判斷），都排在防重檢查 `:233-236` 前面
-- **問題**：判官在「已送出、還沒 done」之間死掉。重起時如果期限已過，或格子剛好滿了，寄件人會收到 `applied:false`，daemon 那邊卻照樣掛上。另外 keep_ordered 關著時，防重只看 ctl 的 `new/`；daemon 已經把信收進 `cur/` 的話就查不到，這條重送路還在。edge-1107 E2 寫成「已修」（`proto8/thinking/2026-11/07/edge-1107/README.md:75`），這兩個窗口卻沒有記。B1 重現過。
+- **問題**：判官在「已送出、還沒 done」之間死掉。重起時如果期限已過，或格子剛好滿了，寄件人會收到 `applied:false`，daemon 那邊卻照樣掛上。另外 keep_ordered 關著時，防重只看 ctl 的 `new/`；daemon 已經把信收進 `cur/` 的話就查不到，這條重送路還在。edge-1107 E2 寫成「已修」（`thinking/2026-11/07/edge-1107/README.md:75`），這兩個窗口卻沒有記。B1 重現過。
 - **對照**：使用者 E2 裁定「若會丟信或回信對不上，選代價最小的順序並記下」。
 - **建議**：把「轉寄過了嗎」的檢查移到期限檢查之前。關著時 `new/`、`cur/` 都要看，開著時查對照表；查到就直接 done。做不到的話，就在 `kernel/docs/02-kernel-modes.md` 和 E2 寫明這兩個窗口。

@@ -2,7 +2,7 @@
 
 ← [入口](README.md)｜上一份 [02](02-必修-memory與條文.md)｜下一份 [03 設計問題](03-設計問題.md)
 
-路徑沒特別寫的，都相對於 `proto8/thinking/2026-11/07/`。
+路徑沒特別寫的，都相對於 `thinking/2026-11/07/`。
 
 ## 19. 當天索引缺列、狀態寫成「未 commit」
 
@@ -12,8 +12,8 @@
   - `daemon-prune/README.md:1`、`:9`：寫「未 commit」。
   - `arknights-kb/README.md:3`（knowledge-write「未實作」）、`:58`／`:61`（同一件事寫兩次，「三題待裁」和「6 題」打架）、`:64-78`（分檔目錄缺 04～10，也缺 07）。
   - `arknights-kb/03-W1到W4施工結果.md:5`、`:100`：寫「未 commit」「未列入生成冊」，但生成冊已經收了。
-  - `proto8/thinking/2026-11/05/knowledge-write/README.md:5`：寫「只規劃、沒改程式」。
-  - `proto8/thinking/2026-11/06/os-impl/README.md:41`：沒寫 09 的 A 已經被 B 翻掉。
+  - `thinking/2026-11/05/knowledge-write/README.md:5`：寫「只規劃、沒改程式」。
+  - `thinking/2026-11/06/os-impl/README.md:41`：沒寫 09 的 A 已經被 B 翻掉。
 - **建議**：補列、改狀態，目錄補齊；os-impl README 句尾加上「已被 11-07 B 翻」並連到 07。
 
 ## 20. 不足清單和交棒落後於 P1～P5 與 B

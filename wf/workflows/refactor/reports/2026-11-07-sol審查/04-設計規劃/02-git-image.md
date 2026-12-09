@@ -18,14 +18,14 @@ git-image 調查數據、gitignore 建議與 Z 隊落地（`04185730c`、`cf5799
 
 ### 1. 「只留最新一份」的食譜，本機 `.git` 照樣平方膨脹
 - **類別**：設計（食譜）｜**嚴重度**：錯誤行為（已實測）
-- **檔:行**：`proto8/cmd/aos-agent/docs/04-搬家/02-image保存與邊界.md:34,46-52`；量測腳本 `proto8/thinking/2026-11/06/git-image/scripts/gitimage_bench.py:368-373`
+- **檔:行**：`proto8/cmd/aos-agent/docs/04-搬家/02-image保存與邊界.md:34,46-52`；量測腳本 `thinking/2026-11/06/git-image/scripts/gitimage_bench.py:368-373`
 - **commit／哪隊**：`cf5799221`（Z 隊，sol）寫的食譜，`57e55e650`（P8，sol）把它搬進分檔
 - **問題**：
   - 03 說「squash 後 `.git`＝一份 image」，但那個數字是量測腳本另外跑了 `reflog expire --expire=now --all`＋`gc --prune=now` 才量出來的。
   - 食譜沒有這兩步，反而叫你 `git config gc.auto 0`（關掉 git 的自動清理）。舊版本還被 reflog（git 自己的「上一版在哪」備忘）抓著，自動清理也關了，所以永遠不會釋放。
   - 我照食譜原樣實測（20 隻 agent、每次凍住前跑 10 輪、凍住 20 次，遠端是本機的 bare repo）：本機 `.git` 從 0.7 MB 長到 72 MB，自建的遠端也一樣大；補上兩步清理之後只剩 4.8 MB。食譜說的「要等 git 清理」，在 `gc.auto 0` 底下永遠等不到。
   - 另外，`rm --cached .` 每次都把整份 image 重新雜湊一遍。小事，但 add 的時間會跟著整份 image 長。
-- **使用者原話**：「只留最新一份 (Recommended)」（`proto8/thinking/2026-11/06/git-image/README.md:48`，選項框原文）；調查原題「是否會導致膨脹無法遏止」（同檔:7）
+- **使用者原話**：「只留最新一份 (Recommended)」（`thinking/2026-11/06/git-image/README.md:48`，選項框原文）；調查原題「是否會導致膨脹無法遏止」（同檔:7）
 - **建議**：可以直接修。push 之後加 `git reflog expire --expire=now --all && git gc --prune=now`（tag 指著的版本照樣留著）。自建遠端的話，遠端也要定期 gc。
 
 ### 2. `push --force` 沒防呆，搞混兩台時會無聲丟掉新的 image
@@ -41,7 +41,7 @@ git-image 調查數據、gitignore 建議與 Z 隊落地（`04185730c`、`cf5799
 
 ### 3. log 與 archive 擋掉＝紀錄只留原機器，沒問過使用者；換機器時還會被刪
 - **類別**：代定｜**嚴重度**：方向性代定（輕）
-- **檔:行**：`proto8/cmd/aos-agent/stack.gitignore:39-45`；`proto8/thinking/2026-11/06/git-image/05-其他手段與衝突.md:28`（N-16 衝突「只列不判」）；`02-image保存與邊界.md:59`
+- **檔:行**：`proto8/cmd/aos-agent/stack.gitignore:39-45`；`thinking/2026-11/06/git-image/05-其他手段與衝突.md:28`（N-16 衝突「只列不判」）；`02-image保存與邊界.md:59`
 - **commit／哪隊**：`04185730c` 建議、`cf5799221` 落地（都是 sol）
 - **問題**：
   - 方向題只有三題（歷史、request、垃圾桶）。「stderr、live.jsonl、turns、transcripts、archive 都不進 image」這件事沒有單獨問。05 自己也說擋 `archive/` 跟 N-16（信箱可以選擇留歸檔）會衝突，只是「今天沒人用 `--keep`」。

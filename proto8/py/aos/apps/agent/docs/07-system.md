@@ -4,7 +4,7 @@
 
 **一句話**：`aos-agent system set` 在這隻的 stack 放一份自己的 system 文字，它在就**整份**用它、不在就用定義那份；`reset` 刪掉回到定義的。給腦用的同一件事是工具 `self_system`。
 
-使用者 11-11：「然後我們現在的工具沒辦法讓agent修改自身的system prompt，幫我看看是不是要添加一個self_settings工具，或是整合進self_history。」選項框裁：單獨一支工具（人用 `aos-agent system`、腦用 `self_system`）、「fsm 取代、eca 附加」、「只給 reset、不擋」。決定與代定在 [thinking self-system](../../../../../thinking/2026-11/11/self-system/README.md)。
+使用者 11-11：「然後我們現在的工具沒辦法讓agent修改自身的system prompt，幫我看看是不是要添加一個self_settings工具，或是整合進self_history。」選項框裁：單獨一支工具（人用 `aos-agent system`、腦用 `self_system`）、「fsm 取代、eca 附加」、「只給 reset、不擋」。決定與代定在 [thinking self-system](../../../../../../thinking/2026-11/11/self-system/README.md)。
 
 ## 宣告
 
@@ -33,4 +33,4 @@ aos-agent system reset [-y]             # 刪自己那份；終端會問、-y �
 
 沒給動作＝`get`。`set` 不給檔而 stdin 是終端＝`ArgumentsBad`（不卡住等你打字）。畫面開著時 `set`／`reset` 照做，stderr 一行提醒「要重開畫面才生效」。同一份定義掛了別的名字時提醒「只改了這隻的」（同 `llm`）。
 
-`llm set system=…` 不是改 system：`ArgumentsBad`、什麼都不存（同一次給的別的鍵也不存），錯誤行指到 `aos-agent system set`；`self_llm` 給 `settings.system` 同樣 `ArgumentsBad`、指到 `self_system`（使用者 11-11「報錯並指路」，[backlog-rulings](../../../../../thinking/2026-11/11/backlog-rulings.md)）。
+`llm set system=…` 不是改 system：`ArgumentsBad`、什麼都不存（同一次給的別的鍵也不存），錯誤行指到 `aos-agent system set`；`self_llm` 給 `settings.system` 同樣 `ArgumentsBad`、指到 `self_system`（使用者 11-11「報錯並指路」，[backlog-rulings](../../../../../../thinking/2026-11/11/backlog-rulings.md)）。

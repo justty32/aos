@@ -2,9 +2,9 @@ aos 的安裝程式：把原型 `proto9/experiments/agent-1207` 那一套加上 
 
 # proto9/install：安裝程式
 
-← [proto9](../README.md)｜佈局：[spec/aos/home.md](../spec/aos/home.md)｜原型：[experiments/agent-1207](../experiments/agent-1207/README.md)｜洞：[洞160起-第十四輪-安裝](../../proto8/thinking/2026-12/08/洞160起-第十四輪-安裝.md)
+← [proto9](../README.md)｜佈局：[spec/aos/home.md](../spec/aos/home.md)｜原型：[experiments/agent-1207](../experiments/agent-1207/README.md)｜洞：[洞160起-第十四輪-安裝](../../thinking/2026-12/08/洞160起-第十四輪-安裝.md)
 
-12-08 第十四輪之二做的最小一版。12-08 一開始因為 `.gitignore` 的 `install/` 擋著，叫過 `proto9/installer/`；同一天使用者說「把repo的.gitignore改掉」，`.gitignore` 加了例外 `!proto9/install/`，改回 `proto9/install/`。`test.sh` 52 項 PASS、0 FAIL（約 15 秒，不連網）。12-09 第十四輪之三：接上 eca（`aos-mcp`、`eca-llm` 進 `bin/`，`src/eca` 範例）與 `AOS_USER`（假的殼設定測 `aos-user`），修掉洞 162（`iface/tool` 找得到 `lib/checkers/tool_lib.py`）；`test.sh` 增為 62 項 PASS、0 FAIL。`proto9/home` 那兩條連結同一天拿掉了（[home/README](../home/README.md)），要一個 `$AOS_HOME` 就用這支裝。12-09 接手計劃第 6 步（線 p9-step6-1209，[計劃](../../proto8/thinking/2026-12/09/proto9接手proto8計劃-1209.md)）：裝進最小工具包（`tool/base`、`lib/aostool`）、eca 的出廠原始碼夾 `src/eca-claude`、給 agent 讀的短文件 `doc/agent.md`、起停指令 `aos9-up`／`aos9-down`；同天使用者第 250、251 段「沒有使用者專區了」，`user-brain`、`aos-user` 與 `AOS_USER` 的提示改成要加 `--user-zone` 才裝（程式還在 `lib/agent-1207/`，下一輪再拿掉）；`test.sh` 102 項 PASS、0 FAIL。12-09 第十五輪（線 proto-r15-1209）：使用者專區整個拿掉（`--user-zone` 沒了）；出廠 `src/llm/llm/conf.json` 改寫相對路徑（llm kernel 0.3.2 第1條，洞 161）；多裝 `src/eca-claude-sub`（不帶筆記的 eca，給下屬用，洞 174）；`aos9-up` 碰到剛起的 kernel 子 sock 還沒綁好時重試（找法改成深的先之後撞到的）；`src/*` 每夾放一份 `.aosm`（`{"lookup": "shallow"}`，使用者第 255 段：定義夾裡跟子指令同名的檔歸實作管）：`S agent llm` 由 `S/.exec` 答，不被更深的 `S/agent/llm` 接走（defs 來的那兩夾自己帶）；`test.sh` 106 項 PASS、0 FAIL。**第 7 步（裝到 `~/aos9`）照最後一節「第 7 步照著裝」做。**
+12-08 第十四輪之二做的最小一版。12-08 一開始因為 `.gitignore` 的 `install/` 擋著，叫過 `proto9/installer/`；同一天使用者說「把repo的.gitignore改掉」，`.gitignore` 加了例外 `!proto9/install/`，改回 `proto9/install/`。`test.sh` 52 項 PASS、0 FAIL（約 15 秒，不連網）。12-09 第十四輪之三：接上 eca（`aos-mcp`、`eca-llm` 進 `bin/`，`src/eca` 範例）與 `AOS_USER`（假的殼設定測 `aos-user`），修掉洞 162（`iface/tool` 找得到 `lib/checkers/tool_lib.py`）；`test.sh` 增為 62 項 PASS、0 FAIL。`proto9/home` 那兩條連結同一天拿掉了（[home/README](../home/README.md)），要一個 `$AOS_HOME` 就用這支裝。12-09 接手計劃第 6 步（線 p9-step6-1209，[計劃](../../thinking/2026-12/09/proto9接手proto8計劃-1209.md)）：裝進最小工具包（`tool/base`、`lib/aostool`）、eca 的出廠原始碼夾 `src/eca-claude`、給 agent 讀的短文件 `doc/agent.md`、起停指令 `aos9-up`／`aos9-down`；同天使用者第 250、251 段「沒有使用者專區了」，`user-brain`、`aos-user` 與 `AOS_USER` 的提示改成要加 `--user-zone` 才裝（程式還在 `lib/agent-1207/`，下一輪再拿掉）；`test.sh` 102 項 PASS、0 FAIL。12-09 第十五輪（線 proto-r15-1209）：使用者專區整個拿掉（`--user-zone` 沒了）；出廠 `src/llm/llm/conf.json` 改寫相對路徑（llm kernel 0.3.2 第1條，洞 161）；多裝 `src/eca-claude-sub`（不帶筆記的 eca，給下屬用，洞 174）；`aos9-up` 碰到剛起的 kernel 子 sock 還沒綁好時重試（找法改成深的先之後撞到的）；`src/*` 每夾放一份 `.aosm`（`{"lookup": "shallow"}`，使用者第 255 段：定義夾裡跟子指令同名的檔歸實作管）：`S agent llm` 由 `S/.exec` 答，不被更深的 `S/agent/llm` 接走（defs 來的那兩夾自己帶）；`test.sh` 106 項 PASS、0 FAIL。**第 7 步（裝到 `~/aos9`）照最後一節「第 7 步照著裝」做。**
 
 ## 怎麼裝
 
@@ -122,7 +122,7 @@ pgrep -af "$HOME/aos9"               # 沒東西（tmux 若是 eca 開的、你�
 
 ## 還沒做的
 
-- 第 6 步自己定的與留著的洞：[洞170起-第6步](../../proto8/thinking/2026-12/09/洞170起-第6步.md)（171 tmux 伺服器會留著、172 關機後由 `aos9-up` 叫回來、173 話裡有 `--` 要先加 `--`（第十五輪原型改成話照原樣收）、174 下屬拿到頂層的筆記路徑（第十五輪多裝 `src/eca-claude-sub`）、175 eca 的模型與權限旗標、176 畫面第一次要答信任、177 收信提醒的字）。
+- 第 6 步自己定的與留著的洞：[洞170起-第6步](../../thinking/2026-12/09/洞170起-第6步.md)（171 tmux 伺服器會留著、172 關機後由 `aos9-up` 叫回來、173 話裡有 `--` 要先加 `--`（第十五輪原型改成話照原樣收）、174 下屬拿到頂層的筆記路徑（第十五輪多裝 `src/eca-claude-sub`）、175 eca 的模型與權限旗標、176 畫面第一次要答信任、177 收信提醒的字）。
 - ~~`iface/tool` 找不到 `tool_lib.py`（洞 162）~~：12-09 修了，照自己的位置先找 `../lib/checkers/`、再找 `../py/`。
 - 真的 CLI（Claude Code、codex、pi）不在 `test.sh` 裡測；要測用原型的 `eca.sh`（在 repo 裡跑）。
 - `aos-directive` 是 proto8 編出來的執行檔，有就複製、沒有就只印一句提醒（`schema-check` 的 `$ref`、`$env` 會改去 `PATH` 找）。

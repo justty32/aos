@@ -1,6 +1,6 @@
 # user_zone_guard（不是給腦的工具）：before_tool 的 hook handler，aos 工具的參數路徑落在使用者專區、又不在它的 mailbox/ 底下（工具也不是唯讀）就擋
 
-← [使用者專區段 2 施工](../../../../thinking/2026-11/13/user-zone-plan/08-段2施工.md)｜知識庫 [aos/user_zone.md](../../../../knowledge/aos/user_zone.md)
+← [使用者專區段 2 施工](../../../../../thinking/2026-11/13/user-zone-plan/08-段2施工.md)｜知識庫 [aos/user_zone.md](../../../../knowledge/aos/user_zone.md)
 
 - 做什麼、怎麼認路徑：看 `_entry` 檔頭；`_entry --help` 印英文用法。
 - 只是紀律加一道、不是保證：eca 的 `before_tool` 只看得到 aos 工具，CLI 自己的 Bash／Write 擋不到（知識庫 `aos/body.md`）。

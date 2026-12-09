@@ -17,10 +17,10 @@
       "what": "線 6（家機搬家）、線 7（改現行文件）11-22 已完成。11-23：公司那台已起樹，題 4 使用者定「這台的llm kernel放~/aos-home/llm」，線 8 做完；同天使用者把 stack 改名 `.stack`、讓 git 忽略、不跟著機器搬（「直接變成.stack，然後把它git ignore，就這樣。換機那一套就不用了。」，線 dot-stack-1123），換機 commit 不做了，工具 `wf/tools/stack-commit`、`wf/tools/home-move-1122/` 與 `commit_queue.py` 的 `--stack-commit` 配套 11-23 已刪（使用者「換機工具那幾個檔、幾份 .bak-1123* 備份。 <- 都刪掉。」，線 rm-stack-commit-1123）。11-14 要的正規工作區與 stack 分配由 11-22 的規劃與線 1～5、9 做掉；併來的 rebuild-aos-home 被 11-22 決定 D 蓋過（`~/aos-home` 往後只裝這台的 llm kernel）。剩：併來的 home-cleanup：`~/.aos/scratch`（9.1 GB）、`~/.claude/projects`（2.5 GB）、`~/.cache/aos-*` 四夾、`~/.stack` 舊信箱，使用者 11-18 晚選項框「先不清」，`~/.aos/scratch` 用完怎麼收使用者 11-15 說之後自己定；跟搬家退路 `~/aos-home.old-1122/` 什麼時候刪一起等使用者點頭（刪檔要使用者本人說）",
       "next": "使用者 11-25 早（逐字）「一、可以，都可以動手」→ 公司這台 11-25 已清：~/.aos/scratch 刪完成的五夾（ok-fsmwrap、switch-1124、tri-split-1124、tri-split-1124b、eca-aos-kb-1123；正在用的 core／kb／templates 三夾留著），2.8G→1.7G；~/.claude/projects 刪 35 個指向已不存在測試路徑的夾（/mnt/c 與 repo-aos 等真專案留著），1.2G→1.1G；~/.cache/aos-commit-queue 是 commit-request 在用，不刪；~/.stack、~/aos-home.old-1122 這台本來就沒有。家機那份（9.1G 那批與 aos-home.old-1122）等家機時照同一判準清。",
       "see": [
-        "[_stack 規劃](../proto8/thinking/2026-11/22/工作區與stack-1122/02-規劃.md)",
+        "[_stack 規劃](../thinking/2026-11/22/工作區與stack-1122/02-規劃.md)",
         "[每台設定說明書](workflows/dev-env/03-換機.md)",
-        "[留底 38](../proto8/thinking/2026-11/17/session-log-瘦身留底/04-第35到38條.md#t38)",
-        "[progress 整理-1122](../proto8/thinking/2026-11/22/progress整理-1122/README.md)"
+        "[留底 38](../thinking/2026-11/17/session-log-瘦身留底/04-第35到38條.md#t38)",
+        "[progress 整理-1122](../thinking/2026-11/22/progress整理-1122/README.md)"
       ],
       "since": "2026-11-18"
     },
@@ -54,7 +54,7 @@
       "what": "方向轉 proto9 後沒動；回 proto8 時從留底挑回來；含 mine_arena／ops 的回信對象",
       "next": "",
       "see": [
-        "[留底](../proto8/thinking/2026-12/08/progress-proto8尾巴留底.md)"
+        "[留底](../thinking/2026-12/08/progress-proto8尾巴留底.md)"
       ],
       "since": "2026-12-08"
     }

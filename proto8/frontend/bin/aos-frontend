@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """aos-frontend - one local page that shows every agent and proc on the daemon table as a tree,
 the user-zone letters waiting for the user (answer them right there), and lets the user say
-one line to an agent. Phase 0 + phase 1 of proto8/thinking/2026-11/14/view-1114 (no model anywhere):
+one line to an agent. Phase 0 + phase 1 of thinking/2026-11/14/view-1114 (no model anywhere):
 phase 1 adds team folders, the relay mailbox (letters with body.zone "view/1") and an aide that only carries facts.
 
 usage: aos-frontend [--port 8767] [--home DIR] serve     run the page on 127.0.0.1 (foreground)
@@ -604,7 +604,7 @@ def load_zone():
 
 
 # ---- phase 1: team folders, relay letters (view/1), the aide's tick ---------------------
-# Plan: proto8/thinking/2026-11/14/view-1114/03-計劃.md §4 phase 1 + §8 + §10. No model calls anywhere.
+# Plan: thinking/2026-11/14/view-1114/03-計劃.md §4 phase 1 + §8 + §10. No model calls anywhere.
 
 VIEW_ZONE = "view/1"
 VIEW_KINDS = ("report", "beat", "pass", "post")

@@ -1,6 +1,6 @@
 # kits — 派 fsm agent 時用的配給包（system prompt＋工具＋功能＋權限），P0 先做「看」包
 
-← [dispatch](../README.md)｜規劃 [onboard-1114](../../../../proto8/thinking/2026-11/14/onboard-1114.md)（計劃 03 §9～§11）｜維護者 repo-aos｜11-14 使用者「都按照推薦」，開 P0
+← [dispatch](../README.md)｜規劃 [onboard-1114](../../../../thinking/2026-11/14/onboard-1114.md)（計劃 03 §9～§11）｜維護者 repo-aos｜11-14 使用者「都按照推薦」，開 P0
 
 **結論**：派蒐集員（或審稿員）時不要再抄別線的 system.txt，照 [card.md](card.md) 第 1 步把 `gather/` 蓋到 agent-fsm 範本上就好。
 

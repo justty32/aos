@@ -11,7 +11,7 @@ C 隊審 tick-time 落進條文的部分（T7 `d6c38be3`、T5 `2f4e2dc3`、T6＋
 - **檔:行**：`proto8/docs/NORMS/10-基礎設施-定義與工作區/07-hub-型環境變數與父子交代/03-AOS_-變數的四種性質.md:22`（錯）；同檔 `:24`（對）
 - **commit／哪隊**：`:22` 是 `c56e53751`（K 隊，條文合併是 sol）；`:24` 是 `3bada8a0a`（R 隊 sol）
 - **問題**：`:22` 寫「設了但指不到時照退路走、印一行 `warning:`」，同段又把 `AOS_TICK` 的退路定成「沒設退牆鐘」——照字面讀，時鐘檔不在＝退牆鐘；`AOS_KERNEL` 指錯＝改寄 daemon 的 ctl 信箱。使用者裁的是時鐘檔不在＝當第 0 格、Q5 選項明寫「不改退路」只印 warning；程式也是這樣（`proto8/impls/aos-util/src/tick.cpp:70-73` 缺檔回 0）。隊長問的「沒設」跟「設了指不到」被混在一起，就混在這一行。F 隊 [06 第 1 條](../06-special-cases抽核/01-發現.md) 從程式那側也抓到同一句。
-- **使用者原話**：「當第 0 格 (Recommended)」（`proto8/thinking/2026-11/05/tick-time/04-T線實作結果.md:19`）；「印 warning (Recommended)」＝「設了但指不到＝印 warning 行、不報錯、不改退路」（`proto8/thinking/2026-11/06/env-portability/README.md:32`）
+- **使用者原話**：「當第 0 格 (Recommended)」（`thinking/2026-11/05/tick-time/04-T線實作結果.md:19`）；「印 warning (Recommended)」＝「設了但指不到＝印 warning 行、不報錯、不改退路」（`thinking/2026-11/06/env-portability/README.md:32`）
 - **建議**：直接修：`:22` 那半句改讀成「設了但指不到時**不改原本行為**（`AOS_TICK`＝當第 0 格；`AOS_KERNEL`＝照用那個信箱），只多印一行 `warning:`」；退路只講「沒設」。
 
 ### 2. N-67 ② 寫「跨樹信的毫秒 deadline 在 T4」並標已實作，但 T4 隊長代定「不改格式」，信裡期限仍是秒或 ISO 字串
@@ -19,7 +19,7 @@ C 隊審 tick-time 落進條文的部分（T7 `d6c38be3`、T5 `2f4e2dc3`、T6＋
 - **檔:行**：`proto8/docs/NORMS/10-基礎設施-定義與工作區/09-N-67.md:7`
 - **commit／哪隊**：`7864becd`（lift-to-norms 第二輪）＋`a858fe1a0` 的已實作註（tick 隊，sol 寫、opus 收）
 - **問題**：使用者在 daemon-board 題 1 選的字面是「信裡用毫秒」；T4 隊長代定 4 把它讀成「跨樹用牆鐘、不用 tick」，所以 `priority.deadline` 照舊收 ISO 8601 或 epoch 秒。這個讀法可能就是使用者的意思，但它翻掉了原話字面，而 N-67 ② 還寫「已實作」，讀的人會以為信裡已是毫秒。
-- **使用者原話**：「1「信裡用毫秒」」（`proto8/thinking/2026-11/06/daemon-board/README.md:30`）；選項正文「① 信裡跨樹的期限一律毫秒（第②類「對外」）」（`daemon-board/02-能帶來什麼-續.md:24`）
+- **使用者原話**：「1「信裡用毫秒」」（`thinking/2026-11/06/daemon-board/README.md:30`）；選項正文「① 信裡跨樹的期限一律毫秒（第②類「對外」）」（`daemon-board/02-能帶來什麼-續.md:24`）
 - **建議**：擺給使用者：A（推薦）照代定讀——「毫秒」＝「用牆鐘、不用 tick」，格式不改，N-67 ② 加註「T4 沒改格式（代定 4，可翻）」；B 照字面改成 epoch 毫秒，要再動 llm kernel 跟寄信端。
 
 ### 3. 時鐘剛起、第一格還沒寫時，每個行程都印「指不到」warning——正常狀態被印成異常

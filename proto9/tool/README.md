@@ -2,7 +2,7 @@ proto9 的最小工具包：七支工具（時間、讀 JSON／md、看 index、
 
 # proto9/tool：最小工具包
 
-← [proto9](../README.md)｜規格：[proto9接手proto8計劃-1209](../../proto8/thinking/2026-12/09/proto9接手proto8計劃-1209.md) 的 R2｜規範：[tooldef](../spec/aos/tooldef.md)、[mail](../spec/aos/mail.md)、[agent](../spec/aos/agent.md) 第17條、[安裝佈局](../spec/aos/home.md) 第3、5條
+← [proto9](../README.md)｜規格：[proto9接手proto8計劃-1209](../../thinking/2026-12/09/proto9接手proto8計劃-1209.md) 的 R2｜規範：[tooldef](../spec/aos/tooldef.md)、[mail](../spec/aos/mail.md)、[agent](../spec/aos/agent.md) 第17條、[安裝佈局](../spec/aos/home.md) 第3、5條
 
 12-09 線 p9-tools-1209 做的（使用者第 225、238、245 段：用 proto8 現成那幾支包成新規範的工具夾，給 agent 讀的越短越好）。
 

@@ -1,6 +1,6 @@
 """agent_hooks - the agent family's hook remote: open once (the definition's hookeds with the stack's copy on top), then one line per point; dropping a letter, a blocked tool's default text and tool_added's list live only here.
 
-Design: proto8/thinking/2026-11/20/aos-hook-plan-1120/04 "agent 一家" (11-20 the user "宣告式＋小函式都做"); since 11-21 (line
+Design: thinking/2026-11/20/aos-hook-plan-1120/04 "agent 一家" (11-20 the user "宣告式＋小函式都做"); since 11-21 (line
 top-1121-hooknew, the user's fourth layer) the rules (what blocks, what may change, condition) are the agent family's own
 in aos.agentlib.hooks, and the engine aos.hook_run only runs handlers. The list is read again on every fire (an added hook
 counts from the next event). Errors go to the fail(code, sentence) given to open: what fail raises goes out as it is; if

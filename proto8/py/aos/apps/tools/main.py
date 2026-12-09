@@ -1,6 +1,6 @@
 """aos-tools [--file F] add|rm|ls|get|call|override … — 管理工具登記（可 $override 另一份只記差異）、環境與小格，三種工具一律經 aos-exec 從 stdin 呼叫。
 
-設計與代定：proto8/thinking/2026-10/28/aos-tools/README.md。白話：tools.json 是「這隻 agent 的工具通訊錄」，
+設計與代定：thinking/2026-10/28/aos-tools/README.md。白話：tools.json 是「這隻 agent 的工具通訊錄」，
 aos agent 想問腦之前先 `aos-tools ls --json` 拿工具清單，腦要叫工具時 `aos-tools call 名`；
 claude code 之類經 aos-mcp 吃同一份（aos-mcp 只是包在這支上面的翻譯櫃台）。
 這支只留子命令與 main；同夾另有 helps（英文說明）、common（共用小零件）、tooldef（讀工具定義與快取）、registry（登記檔與 $override 疊法）。

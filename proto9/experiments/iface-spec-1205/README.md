@@ -1,6 +1,6 @@
 # iface-spec-1205：介面表示規範的例子與實跑
 
-條文在 [`spec/iface.md`](../../spec/iface.md)，使用者原話在 [介面表示規範-1205](../../../proto8/thinking/2026-12/05/介面表示規範-1205.md)，還沒回的小【擬】在 [open.md](open.md)。這夾只放能跑的東西，小原型，丟掉也不可惜。
+條文在 [`spec/iface.md`](../../spec/iface.md)，使用者原話在 [介面表示規範-1205](../../../thinking/2026-12/05/介面表示規範-1205.md)，還沒回的小【擬】在 [open.md](open.md)。這夾只放能跑的東西，小原型，丟掉也不可惜。
 
 - `meta.schema.json`：`.schema.json` 本身怎麼寫才合法（擴展版 2020-12 meta-schema）。
 - `check.py`：先組裝（`$ref`、`$env` 交給 proto8 的 `aos-directive`，再疊 `$override`），再驗 meta-schema。0 合法，2 寫壞。

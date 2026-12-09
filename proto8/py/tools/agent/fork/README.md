@@ -1,6 +1,6 @@
 # fork — 把當下的自己複製一份，給它一個 goal，只收回短結論（11-11）
 
-← [lib](../../../README.md)｜記錄：[thinking 11-11 fork-and-do-task/01-fork](../../../../thinking/2026-11/11/fork-and-do-task/01-fork.md)
+← [lib](../../../README.md)｜記錄：[thinking 11-11 fork-and-do-task/01-fork](../../../../../thinking/2026-11/11/fork-and-do-task/01-fork.md)
 
 使用者 11-11：「一種是fork，也就是自身的各種東西複製一份，然後等他跑好後留下結論，這其實有點像subagent的變體。」裁「一律連對話複製」。開分身、等結論、抄帳、收掉這套照搬 do_task（原 thought）11-11 那版；「用別的定義」那條路（`from`、`AOS_DO_TASK_FROM`）拿掉。
 

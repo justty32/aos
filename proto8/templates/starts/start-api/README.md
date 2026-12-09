@@ -2,7 +2,7 @@
 
 ← [templates](../../README.md)｜另一包：[start-eca](../start-eca/README.md)（Claude Code 當腦）｜初始 kernel 由哪幾塊組成：[kernel 入口「初始 kernel」](../../kernels/README.md#初始-kernel買了板子之後灌什麼)
 
-使用者 11-17 裁 L-10 A（做起手範本）、L-7 C（樹裡一份薄 `env.sh`，轉去 `$AOS_HOME/env.sh`；`AOS_HOME` 沒設就報錯），見 [08-要裁的題](../../../thinking/2026-11/17/cpp-py-改名/08-要裁的題.md)。11-20 改成 llm kernel 掛在同一塊板子上（使用者「掛同一塊板子」）、加一份選裝、預設不開的權限站（使用者「加一份選裝、預設不開」），題目與答案在 [aos-init-kernel-1120](../../../thinking/2026-11/20/aos-init-kernel-1120/06-使用者已答.md)。完整的安裝六步與更新五步在 [重建步驟單](../../../thinking/2026-11/17/重建步驟單.md)。
+使用者 11-17 裁 L-10 A（做起手範本）、L-7 C（樹裡一份薄 `env.sh`，轉去 `$AOS_HOME/env.sh`；`AOS_HOME` 沒設就報錯），見 [08-要裁的題](../../../../thinking/2026-11/17/cpp-py-改名/08-要裁的題.md)。11-20 改成 llm kernel 掛在同一塊板子上（使用者「掛同一塊板子」）、加一份選裝、預設不開的權限站（使用者「加一份選裝、預設不開」），題目與答案在 [aos-init-kernel-1120](../../../../thinking/2026-11/20/aos-init-kernel-1120/06-使用者已答.md)。完整的安裝六步與更新五步在 [重建步驟單](../../../../thinking/2026-11/17/重建步驟單.md)。
 
 ## 用法
 
@@ -59,4 +59,4 @@ aos-daemon-ctl -d .stack stop ann && aos-daemon-ctl -d .stack start ann   # 3. a
 
 `root/`、`llm/`、`perm/`、`agents/ann/` 是原範本的逐字抄本，只差上表那幾處（`agents/ann/` 跟範本一樣不帶格程式，執行時從 `$AOS_HOME/lib` 拿）；改了原範本要同步抄過來，[templates/tests/test_start.py](../../tests/test_start.py) 會逐檔比對、不一樣就紅。`env.sh` 兩包是同一份。
 
-repo 更新後，已經抄出去的樹哪些要重抄（`env.sh` 幾乎不用；各格的程式、接線檔可能要）見 [14-更新與重新複製](../../../thinking/2026-11/17/cpp-py-改名/14-更新與重新複製.md)。
+repo 更新後，已經抄出去的樹哪些要重抄（`env.sh` 幾乎不用；各格的程式、接線檔可能要）見 [14-更新與重新複製](../../../../thinking/2026-11/17/cpp-py-改名/14-更新與重新複製.md)。

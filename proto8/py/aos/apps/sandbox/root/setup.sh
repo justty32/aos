@@ -8,7 +8,7 @@
 # --help＝英文說明印 stdout、退 0。錯：stderr 一行 `setup.sh: error: 代號 原因`、退 1（11-05 stdio-unify）。
 # 預設乾跑：只把要做的指令印出來，什麼都不動。看過沒問題再用 root 跑一次：
 #   sudo sh proto8/py/aos/apps/sandbox/root/setup.sh --apply
-# 設計與為什麼：proto8/thinking/2026-10/24/sandbox.md（「要 root 的步驟」、S17）。
+# 設計與為什麼：thinking/2026-10/24/sandbox.md（「要 root 的步驟」、S17）。
 # 不要 root 的那半（bwrap 看得到什麼、斷網、s6-softlimit 上限）現在就能用，不必跑這支。
 # 誰能用 kernel、碰哪些檔都交給 Linux 的使用者、群組、權限位（使用者 10-24「只要我們預先設定好使用者，設定好權限，一切都好說」）。
 set -eu

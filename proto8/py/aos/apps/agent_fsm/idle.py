@@ -8,7 +8,7 @@
 # hook（圖紙 thinking/2026-11/10/self-family/hook；經 py/aos/agentlib/agent_hooks.py 的遙控器 H，11-20 hook 介面第 2 刀）：好信接進 history 之前
 #   before_queue（H.take_letter：可改 content；攔下＝aos-post done 丟掉、不進 history、不算好信、mailbox_warning.txt 寫一行是哪個 hook 丟的），
 #   接進去並 done 之後 after_queue。hook 停下（HookFailed／HooksBad）時還沒 done 的信留在 cur/、下次重跑再接（P-12）。
-# 錯：stderr 一行「agent-fsm: error: 代號 原因」、退 1、history 不接（P-20）。aos-post 的 stderr 不攔、原樣透出（stdio-unify R10）。--help 印英文用法；Ctrl-C 退 130。設計：proto8/thinking/2026-11/04/loop-fsm-agent/01-設計.md § 3。
+# 錯：stderr 一行「agent-fsm: error: 代號 原因」、退 1、history 不接（P-20）。aos-post 的 stderr 不攔、原樣透出（stdio-unify R10）。--help 印英文用法；Ctrl-C 退 130。設計：thinking/2026-11/04/loop-fsm-agent/01-設計.md § 3。
 # on_clock（11-11 thinking/2026-11/11/clock-hook）：這格建好 queue 之後、收信之前先 H.clock_tick()——時鐘走到了的 on_clock hook 才跑（handler 預設什麼都不做、history 不多東西）；沒有這種 hook＝只讀清單。
 # goal（11-11 thinking/2026-11/11/goal/02，使用者「當agent自己停下來時(在沒有新user prompt的情況下，自己不再呼叫工具)，自動丟goal給他」）：
 #   收不到信（信優先）、history 最後一則是沒有 tool_calls 的 assistant（或 history 還空：外面先 set 的 goal 當開場題目，11-11 稍後使用者「也丟，當開場題目」）、

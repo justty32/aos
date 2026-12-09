@@ -1,6 +1,6 @@
 # proto8/py/aos/apps/clock_register — 時鐘登記表：每 N 個 cycle、一次、或照牆鐘排程寄一封信
 
-← [cmd](../../../docs/05-commands.md)｜時鐘本體：[aos-clock](../clock/README.md)｜紀錄：[thinking 11-10 clock-letters](../../../../thinking/2026-11/10/clock-letters/README.md)
+← [cmd](../../../docs/05-commands.md)｜時鐘本體：[aos-clock](../clock/README.md)｜紀錄：[thinking 11-10 clock-letters](../../../../../thinking/2026-11/10/clock-letters/README.md)
 
 使用者 11-10 晚「時鐘這塊幫我改成寄信好了，不要用跑任意aos函數。」「指令是aos-clock-register嗎？」：時鐘檔旁邊放一張**登記表**，每格寫「每幾個 cycle、寄到哪個箱子、寄什麼字」。`aos-clock` 每走一格，新數字除得盡的格就各寄一封（用 `aos-post send`）。最常用的是**定時叫醒一隻 agent**：箱子寫它的 `queue/`，信就當一則 user 訊息進它的對話。
 
@@ -33,7 +33,7 @@ aos-clock-register rm ann-wake
   - `by`＝誰登記的，給 `ls`／人看（預設 `$AOS_WS`＞`$AOS_STACK`＞`$AOS_CF`＞cwd；工具填 agent 名字）。
   - 搬家：登記表跟時鐘檔一起帶走（two-machines 分類 G094）；暫存 `.clock_register.json.PID` 不帶（G095）。
 - **什麼時候寄**：`aos-clock` 寫好新數字 n 之後，`n % every == 0` 的格各寄一封。**對齊整數倍**（every 10＝cycle 10、20、30…），不是從登記那刻起算。
-- **排法四選一**（11-13 線鐘 [wake-timer](../../../../thinking/2026-11/13/wake-timer.md)，使用者「loop fsm有叫醒自己的工具嗎，類似crontime這種」）：
+- **排法四選一**（11-13 線鐘 [wake-timer](../../../../../thinking/2026-11/13/wake-timer.md)，使用者「loop fsm有叫醒自己的工具嗎，類似crontime這種」）：
   - `--every N`＝上面那條，格 `{"every": N}`，留著。
   - `--after N`＝再過 N 個 cycle 寄一次：格 `{"at_cycle": 現在＋N}`，新 cycle ≥ 它就寄、寄完拿掉。樹睡著 cycle 不走，等待也不走。
   - `--at WHEN`＝牆鐘某時刻寄一次（本機時區）：`HH:MM`（今天，已過＝明天）、`YYYY-MM-DD HH:MM[:SS]`、`+N` 加 `s`／`m`／`h`／`d`；已過的絕對時刻＝`ArgumentsBad`。格 `{"at_time": "2026-11-13T21:30:00+08:00"}`，寄完拿掉。

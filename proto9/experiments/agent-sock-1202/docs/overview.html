@@ -1080,7 +1080,7 @@ agentd[1433730]: loaded 2 turns (6 messages) from .aos/agent/saved.jsonl</code><
         <li><b><code>ctl state</code> 比第七輪慢一點</b>（0.57 → 1.2～1.6 ms）：回的欄位變多了，沒細查是哪一欄。</li>
         <li>沒量：<code>ctl load</code> 讀大存檔的時間、DNS 很慢時的影響（都在 agent 那條執行緒裡同步做）。</li>
       </ul>
-      <p class="small muted">來源：<code>results/round8-perf.txt</code>、<code>results/round8-e2e-1.txt</code>、README「效能」表；舊數字：<code>proto8/thinking/2026-12/02/fsm-agent寫檔量測與常駐化-1202.md</code>「量到的」。<code>python3 -I</code> 那一個數字是我寫這頁時量的。</p>
+      <p class="small muted">來源：<code>results/round8-perf.txt</code>、<code>results/round8-e2e-1.txt</code>、README「效能」表；舊數字：<code>thinking/2026-12/02/fsm-agent寫檔量測與常駐化-1202.md</code>「量到的」。<code>python3 -I</code> 那一個數字是我寫這頁時量的。</p>
     </div>
   </details>
 </section>
@@ -1320,7 +1320,7 @@ agentd[1433730]: loaded 2 turns (6 messages) from .aos/agent/saved.jsonl</code><
 </section>
 
 <footer>
-  <span>來源：<code>proto9/experiments/agent-sock-1202/</code> 的 <code>README.md</code>、<code>架構.md</code>、<code>parts/README.md</code>、<code>results/round8-*.txt</code>；<code>proto8/thinking/2026-12/02/fsm-agent寫檔量測與常駐化-1202.md</code>；<code>spec/concept.md</code>、<code>spec/README.md</code>；第三次審查 <code>review3-agent-sock-1202/report.md</code> 與修正回報 <code>r8/g-review-fixes/REPORT.md</code>。</span>
+  <span>來源：<code>proto9/experiments/agent-sock-1202/</code> 的 <code>README.md</code>、<code>架構.md</code>、<code>parts/README.md</code>、<code>results/round8-*.txt</code>；<code>thinking/2026-12/02/fsm-agent寫檔量測與常駐化-1202.md</code>；<code>spec/concept.md</code>、<code>spec/README.md</code>；第三次審查 <code>review3-agent-sock-1202/report.md</code> 與修正回報 <code>r8/g-review-fixes/REPORT.md</code>。</span>
   <span>「我實際跑的」幾段：12-02 16:27～16:28，在實驗夾的複本上（那時 repo 正在合審查修正，複本已含部分修正），<code>XDG_RUNTIME_DIR</code> 指到自己的暫存夾，接 localhost:4000 的 chatgpt-gpt-6-luna。</span>
 </footer>
 

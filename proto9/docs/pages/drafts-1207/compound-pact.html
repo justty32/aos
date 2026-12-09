@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 12-07 規範草擬：複合領域的盟約（想法草稿、未定：第 174 段「先寫一份idea草稿就好，不急着定」；他定了兩件：兩個 pause 是不同的東西〔執行中的本體 v0.1.21〕、AOS_KERNEL 規範不管）——定位、結論、圖、擬稿、方案比較、6 題（不問了）；自包含、不連外網。來源：proto8/thinking/2026-12/07/複合領域盟約調查-1207/ -->
+<!-- 12-07 規範草擬：複合領域的盟約（想法草稿、未定：第 174 段「先寫一份idea草稿就好，不急着定」；他定了兩件：兩個 pause 是不同的東西〔執行中的本體 v0.1.21〕、AOS_KERNEL 規範不管）——定位、結論、圖、擬稿、方案比較、6 題（不問了）；自包含、不連外網。來源：thinking/2026-12/07/複合領域盟約調查-1207/ -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
@@ -93,7 +93,7 @@ svg .ah-pink{fill:var(--pink)}
 <li><b>兩個 pause 是不同的東西</b>：「agent ctl pause和proc ctl pause是不同的東西，不要混爲一談。」第 175 段「1按推薦」：agent 這版不做 proc 的 <code>X ctl pause</code>／<code>X ctl resume</code>，叫了回 2（叫法不對）、不做事；要停住 agent 的那一輪照舊用 <code>X agent ctl pause</code>。條文：<b>執行中的本體 v0.1.21</b>（已寫進 user-advice）。<code>X/state</code> 不因 <code>agent ctl pause</code> 改，是 AI 的讀法。所以擬稿裡<b>盟約一 b、c 與 proc v0.1.5【擬】不成立</b>（下面標了作廢）；原型把兩個 pause 做成同一件事，要改成 agent 拒收 <code>X ctl pause</code>。</li>
 <li><b><code>AOS_KERNEL</code> 規範不管</b>：第 175 段「2.這邊，我們沒有規定要不要給AOS_KERNEL吧，這個我們就不管了」——agent 叫工具、hook、llm 時給不給、給誰都不寫。<b>盟約一 e 不成立</b>。</li>
 </ol>
-<p class="muted">第 5 題（停的時間差，洞 92）：你說「timeout的時間差確實是問題，，幫我開fable想想複合領域盟約能不能規定這塊」，fable 的想法草稿在 <a href="../../../../proto8/thinking/2026-12/07/複合領域盟約調查-1207/06-停的時間差.md"><code>複合領域盟約調查-1207/06-停的時間差.md</code></a>。第 182 段講給你聽了，你說「1.乙。要的話自己建議用cgroup處理，倒是可以用一個after_stop的hook做一些處理。2.這塊關於時間的我還需要沉澱思考，先不管」：兩題都不進條文——proc 被硬殺時它起的 kernel 不一併收（要的自己用 cgroup），時間先不管；<code>after_stop</code> hook 記成想法（只能掛在 kernel 上、kernel 還沒有 hook 機制，跟 kernel 的 timer 一起列下一版 kernel 規範候選，調度者的讀法）。第 2、3 題（誰贏、怎麼宣告）不問了，留在草稿。詳細看同夾的 <code>05-第174到175段定位.md</code>。</p>
+<p class="muted">第 5 題（停的時間差，洞 92）：你說「timeout的時間差確實是問題，，幫我開fable想想複合領域盟約能不能規定這塊」，fable 的想法草稿在 <a href="../../../../thinking/2026-12/07/複合領域盟約調查-1207/06-停的時間差.md"><code>複合領域盟約調查-1207/06-停的時間差.md</code></a>。第 182 段講給你聽了，你說「1.乙。要的話自己建議用cgroup處理，倒是可以用一個after_stop的hook做一些處理。2.這塊關於時間的我還需要沉澱思考，先不管」：兩題都不進條文——proc 被硬殺時它起的 kernel 不一併收（要的自己用 cgroup），時間先不管；<code>after_stop</code> hook 記成想法（只能掛在 kernel 上、kernel 還沒有 hook 機制，跟 kernel 的 timer 一起列下一版 kernel 規範候選，調度者的讀法）。第 2、3 題（誰贏、怎麼宣告）不問了，留在草稿。詳細看同夾的 <code>05-第174到175段定位.md</code>。</p>
 </section>
 <p class="muted" style="margin-top:20px">（以下是答題前的草擬，留著當想法。）</p>
 <p class="lead">你在第 60 段說「後續有需要再去出一版新規範，用於這種複合領域的盟約」。這頁是照正規流程擬出來的版本：先給結論和圖，再給條文擬稿，最後 6 題請你拍板。全部是推薦，沒有一條已定；規範檔與原型都沒動。</p>
@@ -425,7 +425,7 @@ $ aoscall K kernel kill 3     # A 回完手上的、同時讓 B 睡（最多 3 �
 
 <article class="card" id="q5">
 <h3><span class="qid">第 5 題</span>也是 kernel 的 agent 被上層收掉時，怎麼在 5 秒內停完（洞 92）</h3>
-<p class="why"><b>不進條文</b>：第 174 段「timeout的時間差確實是問題，，幫我開fable想想複合領域盟約能不能規定這塊」；fable 的想法草稿在 <a href="../../../../proto8/thinking/2026-12/07/複合領域盟約調查-1207/06-停的時間差.md"><code>複合領域盟約調查-1207/06-停的時間差.md</code></a>。第 182 段：「1.乙。要的話自己建議用cgroup處理，倒是可以用一個after_stop的hook做一些處理。2.這塊關於時間的我還需要沉澱思考，先不管」。</p>
+<p class="why"><b>不進條文</b>：第 174 段「timeout的時間差確實是問題，，幫我開fable想想複合領域盟約能不能規定這塊」；fable 的想法草稿在 <a href="../../../../thinking/2026-12/07/複合領域盟約調查-1207/06-停的時間差.md"><code>複合領域盟約調查-1207/06-停的時間差.md</code></a>。第 182 段：「1.乙。要的話自己建議用cgroup處理，倒是可以用一個after_stop的hook做一些處理。2.這塊關於時間的我還需要沉澱思考，先不管」。</p>
 <div class="tbl"><table>
 <thead><tr><th></th><th>做法</th><th>結果</th><th>代價</th></tr></thead>
 <tbody>
@@ -522,7 +522,7 @@ $ aoscall K kernel kill 3     # A 回完手上的、同時讓 B 睡（最多 3 �
 <li>第 122 段：「before_shell 事件、llm kernel 規範、檢查時准做哪些呼叫、複合領域盟約、比佈局常用詞、依格式自動配檢查程式 &lt;- 逐一派正規流程去擬，擬好一個就弄一個html」</li>
 <li>第 129 段：「剩下的就一次全派出去吧」</li>
 <li>現行條文：<code>proto9/user-advice/20261207-aos呼叫格式.md</code> 呼叫格式 v0.0.10 第 9 條、proc v0.1.0～v0.1.3、kernel v0.1.4～v0.1.6、執行中的本體 v0.1.1、v0.1.9、v0.1.10、v0.1.12、v0.1.13；「先放著的」盟約、<code>AOS_KERNEL</code> 那兩條。原型洞 12、66、85、92、96、97、99（<code>proto9/experiments/agent-1207/README.md</code>）。</li>
-<li>調查全文：<code>proto8/thinking/2026-12/07/複合領域盟約調查-1207/</code>（README、01 蒐集三份、02 匯總、03 fable 方案、04 細化）。</li>
+<li>調查全文：<code>thinking/2026-12/07/複合領域盟約調查-1207/</code>（README、01 蒐集三份、02 匯總、03 fable 方案、04 細化）。</li>
 </ul>
 </details>
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # board_ls - aos-comm board ls 的包裝：我這張 daemon 表上每隻一行布告欄（名字、mode、doing、等誰、幾點回），最後一行計數；scope deep 再往下走有表的那幾隻。
-# 圖紙：proto8/thinking/2026-11/14/board-1114/ 02 §2.5、§5.1；純包裝。介面：stdin {scope?: team|deep, only?: dnd|away|waiting|waiting_user}。結果：aos-comm 的文字原樣。
+# 圖紙：thinking/2026-11/14/board-1114/ 02 §2.5、§5.1；純包裝。介面：stdin {scope?: team|deep, only?: dnd|away|waiting|waiting_user}。結果：aos-comm 的文字原樣。
 import os, signal, sys
 NAME = "board_ls"
 HELP = """\

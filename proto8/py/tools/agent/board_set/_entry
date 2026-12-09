@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # board_set - aos-comm board set 的包裝，目標＝叫我的那隻 agent 的根（05 A2：工具小格 <root>/tools/board_set 認回 <root>，aos-comm 照 $AOS_STACK 認）：整張換掉自己的布告欄。
-# 圖紙：proto8/thinking/2026-11/14/board-1114/ 02 §5.1（整張換掉、waiting_on 保留；dnd 沒給到期 2h、away 12h）；純包裝（同 mailbox_*）。
+# 圖紙：thinking/2026-11/14/board-1114/ 02 §5.1（整張換掉、waiting_on 保留；dnd 沒給到期 2h、away 12h）；純包裝（同 mailbox_*）。
 # 介面：stdin {mode, text?, doing?, back_in? | back_at?, back_text?, expires_in? | expires_at?, accept?, allow_from?, wake_on_urgent?, deputy?, clear_on_start?}。結果：寫好的整張（一行 JSON）。
 import json, os, signal, sys
 NAME = "board_set"

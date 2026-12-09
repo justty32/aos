@@ -1,6 +1,6 @@
 """hooks - the agent family's own hook rules (agent-fsm cells, aos-eca-turn, aos-mcp): which of its points can be blocked, which keys a hook may change, what condition compares; its hookeds lists (the definition's with the stack's copy on top); tool_added's list.
 
-The user 11-21 chose the fourth layer (proto8/thinking/2026-11/21/aos-hook-簡化-1121/07): the engine (aos.hook_run) only runs
+The user 11-21 chose the fourth layer (thinking/2026-11/21/aos-hook-簡化-1121/07): the engine (aos.hook_run) only runs
 handlers and gives back exit codes and stdout; "發事件的程式自己決定" what they mean, and the agent family keeps its rules here,
 in code, not in a declaration (declarations are "只是參考"). Kept as before: exit 10 blocks before_queue / before_tool;
 a JSON object on stdout changes content / arguments; condition = only for these tool names / error codes (the user's

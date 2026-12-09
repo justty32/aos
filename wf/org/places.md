@@ -14,7 +14,7 @@
 | 在講「誰負責什麼、做完交給誰」嗎？ | `wf/org/`（只放入口與角色卡） |
 | 在講「一類事怎麼做」、大家共用嗎？ | `wf/workflows/`；坑與做法投 [wf/public](../public/README.md)，對 aos 的意見投 [wf/advices](../advices/README.md) |
 | 是某個位子自己的筆記、提案、草稿、任務書、自己做的定義夾嗎？ | 它的地盤 `wf/ws/<上層>/<名>/`（[規矩](../ws/README.md)） |
-| 是討論紀錄、調查、規劃、報告嗎？ | 當天的 `proto8/thinking/<年-月>/<日>/` |
+| 是討論紀錄、調查、規劃、報告嗎？ | 當天的 `thinking/<年-月>/<日>/` |
 | 是還沒做完的事嗎？ | [wf/progress.json](../progress.json)；要換 session 的交接寫 [HANDOFF](../HANDOFF.md) |
 | 是要問使用者的題嗎？ | 使用者專區；沒有專區的機器照 user.md「wf/user」那列 |
 | 是暫存、log、跑出來的產物、抄來的複本嗎？ | 地盤的 `temp/`（不進 git）；暫存樹在 `~/.aos/scratch/<線名-日期>/` |

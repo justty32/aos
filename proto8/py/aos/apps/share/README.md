@@ -1,6 +1,6 @@
 # aos-share：替共用夾與點名使用者的檔案設定 ACL
 
-← [cmd](../../../docs/05-commands.md)｜出處：[kernel-limits-plan 08](../../../../thinking/2026-11/13/kernel-limits-plan/08-群組用法.md)
+← [cmd](../../../docs/05-commands.md)｜出處：[kernel-limits-plan 08](../../../../../thinking/2026-11/13/kernel-limits-plan/08-群組用法.md)
 
 ```sh
 aos-share [--dry-run] KIND PATH (--group G | --uid U)...
@@ -29,7 +29,7 @@ aos-share --help
 
 ## 體檢與退回：`check`、`reset`
 
-出處：[sec-1114 10 第 1 期施工 1b](../../../../thinking/2026-11/14/sec-1114/10-第1期施工.md)。兩個子命令要寫在**第一個字**（`aos-share check …`）；寫在旗標後面（`aos-share --dry-run check …`）照舊當 KIND 看，報 `ArgumentsBad`，六種 KIND 的用法、輸出、錯誤代號都沒變。`-R`（＝`--recursive`）兩個都收：PATH 底下每一項也算，走的時候 symlink 跳過、不跟進去（PATH 本身是 symlink 就跟過去）。
+出處：[sec-1114 10 第 1 期施工 1b](../../../../../thinking/2026-11/14/sec-1114/10-第1期施工.md)。兩個子命令要寫在**第一個字**（`aos-share check …`）；寫在旗標後面（`aos-share --dry-run check …`）照舊當 KIND 看，報 `ArgumentsBad`，六種 KIND 的用法、輸出、錯誤代號都沒變。`-R`（＝`--recursive`）兩個都收：PATH 底下每一項也算，走的時候 symlink 跳過、不跟進去（PATH 本身是 symlink 就跟過去）。
 
 `aos-share check [-R] [--list-acl] PATH...`：唯讀，一行一個問題，最後一行 `total: N`（N＝上面的行數）；N 大於 0 退 1，否則退 0。ACL 直接讀 `system.posix_acl_access`／`system.posix_acl_default`（getfacl 讀的同一份），不需要 getfacl。
 

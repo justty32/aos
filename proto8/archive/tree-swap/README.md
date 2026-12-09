@@ -1,6 +1,6 @@
 # tree-swap：停樹後把一棵樹的程式複本換成某個 commit 的版本；C++ 平常樹在跑時就換
 
-← [archive](../README.md)｜規格：[aos-teams/06「停樹換檔的做法」](../../../wf/workflows/dispatch/aos-teams/06-公司WSL活樹與任務書硬規則.md#停樹換檔的做法)｜11-13 晚預演與給使用者的單子：[tree-swap-1113](../../thinking/2026-11/13/tree-swap-1113.md)
+← [archive](../README.md)｜規格：[aos-teams/06「停樹換檔的做法」](../../../wf/workflows/dispatch/aos-teams/06-公司WSL活樹與任務書硬規則.md#停樹換檔的做法)｜11-13 晚預演與給使用者的單子：[tree-swap-1113](../../../thinking/2026-11/13/tree-swap-1113.md)
 
 11-17 封存（路徑-6 A）：樹裡的程式直接指 repo，不再抄樹；這裡不測、不維護。
 
@@ -25,5 +25,5 @@
 - **「樹在跑」怎麼算**：樹裡每個 `.stack` 底下的 `state.json`（root、ws 的 daemon 和每隻 agent 的 loop 都有）記著 `pid`＋`started_at_ticks`＋`boot_id`，三樣對得上 `/proc` 且不是殭屍＝還活著；判法跟 `aos-daemon-ctl` 的 `check_alive`（[poke.py](../../py/daemon_ctl/poke.py)）一樣。tmux、claude、wl-copy、全景頁、殼的環境變數和 cwd 都不看（原話見上方換樹步驟）。
 - **路徑**用環境變數改：`TS_TREE`（預設 `~/aos-home`）、`TS_REPO`、`TS_BACKUP_ROOT`（預設 `~/.aos/saves/tree-swap`，`LAST` 記最近一份）；`build.sh` 另吃 `TS_BUILD`、`TS_BIN_ROOT`。
 - **不刪任何東西**（使用者 11-14「不刪，連自己剛建的暫存也不刪」）：四支裡沒有 `rm`。`check`／`stamp`／`verify` 解出來的暫存夾、`copy` 換下來的舊夾（`old/`）、`rollback` 換下來的那份（`rb-old/`）都留在 `$TS_BACKUP_ROOT/run-<時間>-<pid>-<swap|rollback>/`；每次結束（含 RED）印 `kept ...` 列出留下哪些夾、各多大。一次 `swap.sh all` 約多留四份程式夾（活樹約 6 MB 一份）加 `backup` 那份；`build.sh` 每次的編譯夾也留著；刪不刪由使用者收工時決定。
-- **釘 pin 時查帳的格式**：查這次要換的 commit 有沒有改到存在 stack 裡的帳或名冊的格式（例：`subagents.json`）。有的話，換樹前先收子或重建帳，並列成步驟表的一步。腳本不換 stack，所以不會替你做這件，也擋不下來。例：c3c1877ea（線框批 6）把 subagents.json 的 stack 從相對路徑改成絕對路徑，明寫「舊帳不認、不遷移，升級前先收子或重建帳」。11-14 換樹的步驟表漏了這一步，換完 ok-release 第一次呼叫 subagent，4 隻子的名冊就被清掉。子還在表上照跑，父卻管不到它們（11-14 的步驟表：[tree-swap-1114](../../thinking/2026-11/14/tree-swap-1114.md)）。
+- **釘 pin 時查帳的格式**：查這次要換的 commit 有沒有改到存在 stack 裡的帳或名冊的格式（例：`subagents.json`）。有的話，換樹前先收子或重建帳，並列成步驟表的一步。腳本不換 stack，所以不會替你做這件，也擋不下來。例：c3c1877ea（線框批 6）把 subagents.json 的 stack 從相對路徑改成絕對路徑，明寫「舊帳不認、不遷移，升級前先收子或重建帳」。11-14 換樹的步驟表漏了這一步，換完 ok-release 第一次呼叫 subagent，4 隻子的名冊就被清掉。子還在表上照跑，父卻管不到它們（11-14 的步驟表：[tree-swap-1114](../../../thinking/2026-11/14/tree-swap-1114.md)）。
 - **在 repo 裡直接 build**：樹在跑時也可以，風險使用者自己承擔；建議走 `build.sh --install`，它編在 repo 外、九支都成功才用 rename 換、會列出哪些正在跑。

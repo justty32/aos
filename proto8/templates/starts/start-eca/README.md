@@ -2,7 +2,7 @@
 
 ← [templates](../../README.md)｜另一包：[start-api](../start-api/README.md)（aos 自己的 agent-fsm，問 llm kernel）
 
-使用者 11-17 裁 L-10 A（做起手範本）、L-7 C（樹裡一份薄 `env.sh`，轉去 `$AOS_HOME/env.sh`；`AOS_HOME` 沒設就報錯），見 [08-要裁的題](../../../thinking/2026-11/17/cpp-py-改名/08-要裁的題.md)。完整的安裝六步與更新五步在 [重建步驟單](../../../thinking/2026-11/17/重建步驟單.md)。
+使用者 11-17 裁 L-10 A（做起手範本）、L-7 C（樹裡一份薄 `env.sh`，轉去 `$AOS_HOME/env.sh`；`AOS_HOME` 沒設就報錯），見 [08-要裁的題](../../../../thinking/2026-11/17/cpp-py-改名/08-要裁的題.md)。完整的安裝六步與更新五步在 [重建步驟單](../../../../thinking/2026-11/17/重建步驟單.md)。
 
 ## 用法
 
@@ -34,4 +34,4 @@ aos-daemon-ctl -d .stack shutdown                          # 關樹；再起＝�
 
 `root/`、`agents/ann/` 是原範本的逐字抄本，只差上表那幾處；改了原範本要同步抄過來，[templates/tests/test_start.py](../../tests/test_start.py) 會逐檔比對、不一樣就紅。`env.sh` 兩包是同一份。
 
-repo 更新後，已經抄出去的樹哪些要重抄見 [14-更新與重新複製](../../../thinking/2026-11/17/cpp-py-改名/14-更新與重新複製.md)。
+repo 更新後，已經抄出去的樹哪些要重抄見 [14-更新與重新複製](../../../../thinking/2026-11/17/cpp-py-改名/14-更新與重新複製.md)。

@@ -1,5 +1,5 @@
 # zone.py - 使用者專區的函式庫＋指令列（aos-user 的本體）：init、send、ls、show、answer、reply、ok、door、announce、verify、tick、notify；網頁 web.py 也只呼叫這裡。
-# 規劃：~/repo/aos/proto8/thinking/2026-11/13/user-zone-plan.md（段 1、段 2）。專區＝使用者的 stack，mailbox/ 是標準 aos-post 信箱。
+# 規劃：~/repo/aos/thinking/2026-11/13/user-zone-plan.md（段 1、段 2）。專區＝使用者的 stack，mailbox/ 是標準 aos-post 信箱。
 # 「回了才消」：看＝new/→cur/；只有回信寄出成功才把信從 cur/ 搬到 done/<月>/<信名>/（原信＋reply.json）。從不呼叫會刪信的 read。
 # 段 2（11-13 晚「專區第二階段可以開始了」）：tick＝收件檢查（schema、每寄件人每小時上限）→不合的搬 rejected/<信名>/＋reason.txt 並退信；
 #   new/ 裡還沒通知過的信跳 notify-send；有 deadline 的題到期前 24 小時、過期各提醒一次。狀態全記在 log.jsonl（checked／rejected／notified／reminded）。

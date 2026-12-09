@@ -23,7 +23,7 @@
   big_ok 放行（repo 根相對路徑或 glob）。設定從 HEAD 讀：改它要先交件，誰放行過什麼查得到；不在或讀不懂＝預設值並警告。--rm、--op 不查。
 結果：stderr 給人看，stdout 最後一行 JSON {"status": DONE|BLOCKED|FAILED, "code", "commit", "files", "generated", "warnings", "hint"}。
 exit：0 DONE、1 內部錯誤、2 BLOCKED、3 申請不合格、4 生成器失敗、5 忙碌（等鎖逾時）、6 repo 狀態異常。
-設計與測試：proto8/thinking/2026-11/14/commit-queue-1114.md。純標準庫；不改訊息、不開分支、不 push、不刪共用工作樹裡的非生成檔。
+設計與測試：thinking/2026-11/14/commit-queue-1114.md。純標準庫；不改訊息、不開分支、不 push、不刪共用工作樹裡的非生成檔。
 """
 import argparse
 import datetime
@@ -47,7 +47,7 @@ PROGRESS = "wf/progress.json"
 PROGRESS_FIELDS = ("title", "status", "flow", "what", "next", "see", "since")   # 條目欄位與寫回的順序
 PROGRESS_STATUS = ("open", "等使用者", "暫停", "凍結")
 PROGRESS_KEY_RE = re.compile(r"[a-z0-9][a-z0-9-]*")
-SHARED_RE = re.compile(r"proto8/thinking/\d{4}-\d\d/(\d\d/)?README\.md")
+SHARED_RE = re.compile(r"thinking/\d{4}-\d\d/(\d\d/)?README\.md")
 STALE_MIN = 120          # claim 超過這麼多分鐘，擋下時標 stale
 CONFIG = "wf/tools/commit_queue.json"   # 可調的設定（單檔門檻、放行名單）；從 HEAD 讀
 MAX_FILE_BYTES = 1048576 # 單檔大小門檻的預設值（1 MB）；設定檔沒給或讀不懂就用這個
@@ -147,11 +147,11 @@ class Git:
 # ---------------------------------------------------------------- 共用索引檔的操作（全部冪等）
 
 def day_path(date):
-    return f"proto8/thinking/{date[:7]}/{date[8:10]}/README.md"
+    return f"thinking/{date[:7]}/{date[8:10]}/README.md"
 
 
 def month_path(date):
-    return f"proto8/thinking/{date[:7]}/README.md"
+    return f"thinking/{date[:7]}/README.md"
 
 
 def check_op(op):
@@ -701,7 +701,7 @@ class Queue:
             if path in head:
                 shared_old[path] = head[path]
                 text, mode = g.cat(head[path][1]).decode("utf-8"), head[path][0]
-            elif path.endswith("/README.md") and path.count("/") == 4:      # 新的一天：用範本開日索引
+            elif path.endswith("/README.md") and path.count("/") == 3:      # 新的一天：用範本開日索引
                 date = targets[path][0]["date"]
                 text, mode = DAY_TEMPLATE.format(date=date, month=date[:7]), "100644"
             else:
@@ -825,8 +825,8 @@ class Queue:
         rep = {"cache": self.cache, "holder": read_json(os.path.join(self.cache, "holder.json"), {}),
                "journal": read_json(self.journal, None), "claims": self.claims()}
         rep["staged_in_shared_index"] = [p for p in g.out(["diff", "--cached", "--name-only", "-z", REF]).split("\0") if p]
-        shared = [PROGRESS] + [p for p in g.out(["ls-files", "-z", "--", "proto8/thinking/*/README.md",
-                                                     "proto8/thinking/*/*/README.md"]).split("\0") if p]
+        shared = [PROGRESS] + [p for p in g.out(["ls-files", "-z", "--", "thinking/*/README.md",
+                                                     "thinking/*/*/README.md"]).split("\0") if p]
         rep["shared_files_dirty"] = [p for p in g.out(["diff", "--name-only", "-z", REF, "--"] + shared).split("\0") if p]
         if repair:
             with Lock(self.cache, "doctor", wait):

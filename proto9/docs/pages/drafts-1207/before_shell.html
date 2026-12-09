@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 12-07 規範草擬第一條：攔截 shell 指令（原 before_shell；第 136～140 段後重擬、第 146 段定案：不加事件，before_tool 掛 -b 的攔截程式，條文進執行中的本體 v0.1.14）——結論、圖、範例、條文、已答的 1 題；自包含、不連外網。來源：proto8/thinking/2026-12/07/before_shell調查-1207/ -->
+<!-- 12-07 規範草擬第一條：攔截 shell 指令（原 before_shell；第 136～140 段後重擬、第 146 段定案：不加事件，before_tool 掛 -b 的攔截程式，條文進執行中的本體 v0.1.14）——結論、圖、範例、條文、已答的 1 題；自包含、不連外網。來源：thinking/2026-12/07/before_shell調查-1207/ -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
@@ -347,7 +347,7 @@ shell-guard</pre>
 
 <details>
 <summary>下午的舊版（before_shell 事件）</summary>
-<p>下午擬的是新的內建事件 <code>before_shell</code>：tooldef 加 <code>"shell": "/command"</code> 指出指令在哪一欄，加的人可以 <code>tools add --shell</code> 蓋掉；hook 只能放行或擋；4 題拍板。第 136～140 段之後作廢，全文、新舊對照、連帶要改的別的擬稿（tools call、eca、盟約）留在 <code>proto8/thinking/2026-12/07/before_shell調查-1207/05-第136到138段改向.md</code>。</p>
+<p>下午擬的是新的內建事件 <code>before_shell</code>：tooldef 加 <code>"shell": "/command"</code> 指出指令在哪一欄，加的人可以 <code>tools add --shell</code> 蓋掉；hook 只能放行或擋；4 題拍板。第 136～140 段之後作廢，全文、新舊對照、連帶要改的別的擬稿（tools call、eca、盟約）留在 <code>thinking/2026-12/07/before_shell調查-1207/05-第136到138段改向.md</code>。</p>
 </details>
 
 <details>
@@ -362,7 +362,7 @@ shell-guard</pre>
 <li>第 140 段：「乙」</li>
 <li>第 146 段：「都按推薦。但2.stdout寫壞的話就放行，風險自己承擔。3.我會希望可選...但這塊以後再做吧。4.先甲就好，以後有需要再做別的。」</li>
 <li>現行條文：<code>proto9/user-advice/20261207-aos呼叫格式.md</code> 執行中的本體 v0.1.4（tools）、v0.1.5（hook、<code>-b</code>、「能執行任意指令的工具…規範不限」）、v0.1.14（這次寫進的：before_tool 的 <code>-b</code> 能改參數、v0.1.5 那句接半句）、tooldef 介面 v0.1.0。</li>
-<li>調查全文：<code>proto8/thinking/2026-12/07/before_shell調查-1207/</code>（README、06 定案、05 改向、01 蒐集三份、02 匯總、03 fable 方案、04 細化）。</li>
+<li>調查全文：<code>thinking/2026-12/07/before_shell調查-1207/</code>（README、06 定案、05 改向、01 蒐集三份、02 匯總、03 fable 方案、04 細化）。</li>
 </ul>
 </details>
 

@@ -93,7 +93,7 @@
    "quotes": [
     {
      "text": "「通用kernel，我原本預期他就是能管准入也能管排隊...或許可以做選項？」",
-     "cite": "proto8/thinking/2026-11/06/os-concepts/README.md:22"
+     "cite": "thinking/2026-11/06/os-concepts/README.md:22"
     }
    ],
    "details": [
@@ -174,7 +174,7 @@
    "quotes": [
     {
      "text": "「由寄信者自己設定。然後30秒？這不該是固定值，同樣該由寄信者自己設定。判官會輔助。」",
-     "cite": "proto8/thinking/2026-11/06/os-impl/README.md:14"
+     "cite": "thinking/2026-11/06/os-impl/README.md:14"
     }
    ],
    "details": [
@@ -212,7 +212,7 @@
    "quotes": [
     {
      "text": "「好，關於暫停這塊我有話說：我知道linux有原生暫停，但我想要的是暫停後能遷移。」",
-     "cite": "proto8/thinking/2026-11/06/daemon-board/README.md:13"
+     "cite": "thinking/2026-11/06/daemon-board/README.md:13"
     }
    ],
    "details": [
@@ -249,7 +249,7 @@
    "quotes": [
     {
      "text": "「好，都按照推薦」（推薦第 1 條是「做 os-impl C5『留一格給高優先』，跟判官排隊同一步排」）",
-     "cite": "proto8/thinking/2026-11/05/no-pid/19-P9邊緣實測.md:51、:53"
+     "cite": "thinking/2026-11/05/no-pid/19-P9邊緣實測.md:51、:53"
     }
    ],
    "details": [
@@ -287,7 +287,7 @@
    "quotes": [
     {
      "text": "「印 warning (Recommended)」（選項說明：設了但指不到＝印 warning 行、不報錯、不改退路）",
-     "cite": "proto8/thinking/2026-11/06/env-portability/README.md:32"
+     "cite": "thinking/2026-11/06/env-portability/README.md:32"
     }
    ],
    "details": [
@@ -325,7 +325,7 @@
    "quotes": [
     {
      "text": "「1「信裡用毫秒」」",
-     "cite": "proto8/thinking/2026-11/06/daemon-board/README.md:30"
+     "cite": "thinking/2026-11/06/daemon-board/README.md:30"
     }
    ],
    "details": [
@@ -363,7 +363,7 @@
    "quotes": [
     {
      "text": "「那兩題都按照推薦。」、「當第 0 格 (Recommended)」——你沒有直接講過「判卡住要不要跟著時鐘停」。",
-     "cite": "proto8/thinking/2026-11/05/tick-time/03-11-06-裁定與新設計.md:76、:40"
+     "cite": "thinking/2026-11/05/tick-time/03-11-06-裁定與新設計.md:76、:40"
     }
    ],
    "details": [
@@ -400,7 +400,7 @@
    "quotes": [
     {
      "text": "「心跳這塊就直接看pid就好，從檔案判斷...檔案的更新本來就會受到多方面因素影響，這其實不太好…我們的aos-daemon-ctl問詢也是一個方式，兩者並存。」",
-     "cite": "proto8/thinking/2026-11/02/state-window/01-使用者原文-11-02-逐字.md:11"
+     "cite": "thinking/2026-11/02/state-window/01-使用者原文-11-02-逐字.md:11"
     }
    ],
    "details": [
@@ -439,7 +439,7 @@
    "quotes": [
     {
      "text": "「心跳這塊就直接看pid就好，從檔案判斷...檔案的更新本來就會受到多方面因素影響，這其實不太好…我們的aos-daemon-ctl問詢也是一個方式，兩者並存。」",
-     "cite": "proto8/thinking/2026-11/02/state-window/01-使用者原文-11-02-逐字.md:11"
+     "cite": "thinking/2026-11/02/state-window/01-使用者原文-11-02-逐字.md:11"
     }
    ],
    "details": [
@@ -478,7 +478,7 @@
    "quotes": [
     {
      "text": "「接著把daemon的stack、我做事的資料夾(ws)，一起直接複製到另一個地方。實現無痛遷移。」",
-     "cite": "proto8/thinking/2026-11/05/portable-flow/README.md:11"
+     "cite": "thinking/2026-11/05/portable-flow/README.md:11"
     }
    ],
    "details": [
@@ -635,7 +635,7 @@
    "quotes": [
     {
      "text": "「我們一大堆daemon在跑，總會有幾個daemon可能卡住，或是crash，那怎麼辦...你有啥好想法嗎。」",
-     "cite": "proto8/thinking/2026-11/05/no-pid/README.md:13"
+     "cite": "thinking/2026-11/05/no-pid/README.md:13"
     }
    ],
    "details": [
@@ -672,7 +672,7 @@
    "quotes": [
     {
      "text": "你選「開幾個常用短名」，選項說明是「例如 -h、-q、-j（--json），每支指令各自定」",
-     "cite": "proto8/thinking/2026-11/06/human-cli/README.md:16"
+     "cite": "thinking/2026-11/06/human-cli/README.md:16"
     }
    ],
    "details": [
@@ -715,7 +715,7 @@
    "quotes": [
     {
      "text": "「去調查現在有哪些是\"特例\"……某項特例往後可能還會有更多(其好處超過壞處很多)，是否值得成為慣例」",
-     "cite": "proto8/thinking/2026-11/06/special-cases/README.md:7"
+     "cite": "thinking/2026-11/06/special-cases/README.md:7"
     }
    ],
    "details": [
@@ -754,7 +754,7 @@
    "quotes": [
     {
      "text": "「1. C-52 讀法 →「不認身份、可認公開介面 (Recommended)」」；選項正文：「上層可以依賴下層公開宣告的介面（標頭、schema、`interfaces.json`）」",
-     "cite": "proto8/thinking/2026-11/06/special-cases/README.md；05-衝突與方向題.md 題 1"
+     "cite": "thinking/2026-11/06/special-cases/README.md；05-衝突與方向題.md 題 1"
     }
    ],
    "details": [
@@ -793,7 +793,7 @@
    "quotes": [
     {
      "text": "「寄信不回，等同於呼叫失敗，想想看，假如你平常打API呼叫某個saas服務，他沒回代表啥？有可能他在忙，有可能你的要求他不認得，也可能他掛了。」",
-     "cite": "proto8/thinking/2026-11/05/no-pid/README.md:13"
+     "cite": "thinking/2026-11/05/no-pid/README.md:13"
     }
    ],
    "details": [
@@ -830,7 +830,7 @@
    "quotes": [
     {
      "text": "「2. `think/request.json`：「改成可重建、擋掉」。wait 沒有 pending 且 `request.json` 不在時，退 11 回 think 重組」（你選的是引號內那句，後半是選項說明）",
-     "cite": "proto8/thinking/2026-11/06/git-image/README.md:49"
+     "cite": "thinking/2026-11/06/git-image/README.md:49"
     }
    ],
    "details": [
@@ -867,7 +867,7 @@
    "quotes": [
     {
      "text": "「或者改成--env-file xxx搭配--envs K=V...也不錯，兩者並存吧。」",
-     "cite": "proto8/thinking/2026-11/05/no-pid/03-找daemon與脫鉤.md"
+     "cite": "thinking/2026-11/05/no-pid/03-找daemon與脫鉤.md"
     }
    ],
    "details": [
@@ -904,7 +904,7 @@
    "quotes": [
     {
      "text": "「這一層更接近訊息的queue概念，請求的投遞倒是可以用信箱概念，但也可以用queue概念」",
-     "cite": "proto8/thinking/2026-10/29/agent-bob/04-頂層對八題的再想.md:17"
+     "cite": "thinking/2026-10/29/agent-bob/04-頂層對八題的再想.md:17"
     }
    ],
    "details": [
@@ -941,7 +941,7 @@
    "quotes": [
     {
      "text": "「這一層更接近訊息的queue概念，請求的投遞倒是可以用信箱概念，但也可以用queue概念」",
-     "cite": "proto8/thinking/2026-10/29/agent-bob/04-頂層對八題的再想.md:17"
+     "cite": "thinking/2026-10/29/agent-bob/04-頂層對八題的再想.md:17"
     }
    ],
    "details": [
@@ -1017,7 +1017,7 @@
    "quotes": [
     {
      "text": "「2.子資料夾就是子動作，我覺得這個最好，但這個之後實作的時候我要看一眼，怕有些問題。」",
-     "cite": "proto8/thinking/2026-11/05/json-argv/07-使用者回覆-11-05晚.md:13"
+     "cite": "thinking/2026-11/05/json-argv/07-使用者回覆-11-05晚.md:13"
     }
    ],
    "details": [
@@ -1053,16 +1053,16 @@
    "why": "",
    "quotes": [
     {
-     "text": "沒有針對這題的原話。34-1：P-44 原句是「旗標位置才認」；你說的「P-44改吧」指的是另一句（末句改成 aos_flags 包 tool_io），不是這一處。（proto8/thinking/2026-11/05/json-argv/07-使用者回覆-11-05晚.md:27）",
+     "text": "沒有針對這題的原話。34-1：P-44 原句是「旗標位置才認」；你說的「P-44改吧」指的是另一句（末句改成 aos_flags 包 tool_io），不是這一處。（thinking/2026-11/05/json-argv/07-使用者回覆-11-05晚.md:27）",
      "cite": "背景說明，非使用者原話；05-代定盤點/01a-未裁逐條-1～6.md §6"
     }
    ],
    "details": [
-    "34-1：P-44 原句是「旗標位置才認」；你說的「P-44改吧」指的是另一句（末句改成 aos_flags 包 tool_io），不是這一處。（proto8/thinking/2026-11/05/json-argv/07-使用者回覆-11-05晚.md:27）",
+    "34-1：P-44 原句是「旗標位置才認」；你說的「P-44改吧」指的是另一句（末句改成 aos_flags 包 tool_io），不是這一處。（thinking/2026-11/05/json-argv/07-使用者回覆-11-05晚.md:27）",
     "34-2：「我發現我們做出來的程式，輸出的各種東西，裡面都有中文...全都用英文吧」（wf/workflows/common/conventions.md 引）",
-    "34-3：沒找到原話，fable 自己定的不做清單。（proto8/thinking/2026-11/06/human-cli/README.md:48）",
-    "34-4：「『建議』經 daemon」（proto8/thinking/2026-11/06/os-concepts/README.md:9）；fable 在檔內自己標了「偏離」，但方向題沒帶給你。",
-    "34-5：「子daemon管好自己，父daemon只看他有沒有活着，子daemon的其他東西父daemon別碰。盡量解耦合。」（proto8/thinking/2026-11/05/no-pid/17-P7實作結果.md:58）；「照舊保留」被寫在「使用者裁定」段裡，沒有引語。",
+    "34-3：沒找到原話，fable 自己定的不做清單。（thinking/2026-11/06/human-cli/README.md:48）",
+    "34-4：「『建議』經 daemon」（thinking/2026-11/06/os-concepts/README.md:9）；fable 在檔內自己標了「偏離」，但方向題沒帶給你。",
+    "34-5：「子daemon管好自己，父daemon只看他有沒有活着，子daemon的其他東西父daemon別碰。盡量解耦合。」（thinking/2026-11/05/no-pid/17-P7實作結果.md:58）；「照舊保留」被寫在「使用者裁定」段裡，沒有引語。",
     "順帶一提：fable 盤出 8 處程式直接碰 Linux 行程、沒經 daemon（父殺自己起的子、鎖），判「不算衝突」，理由是父管自己的子是基本功能、鎖不是行程機制。不用回，掃一眼就好。",
     "…/05-代定盤點/01b-未裁逐條-7～12.md §7～§12"
    ],
@@ -1100,11 +1100,11 @@
     }
    ],
    "details": [
-    "34-1：P-44 原句是「旗標位置才認」；你說的「P-44改吧」指的是另一句（末句改成 aos_flags 包 tool_io），不是這一處。（proto8/thinking/2026-11/05/json-argv/07-使用者回覆-11-05晚.md:27）",
+    "34-1：P-44 原句是「旗標位置才認」；你說的「P-44改吧」指的是另一句（末句改成 aos_flags 包 tool_io），不是這一處。（thinking/2026-11/05/json-argv/07-使用者回覆-11-05晚.md:27）",
     "34-2：「我發現我們做出來的程式，輸出的各種東西，裡面都有中文...全都用英文吧」（wf/workflows/common/conventions.md 引）",
-    "34-3：沒找到原話，fable 自己定的不做清單。（proto8/thinking/2026-11/06/human-cli/README.md:48）",
-    "34-4：「『建議』經 daemon」（proto8/thinking/2026-11/06/os-concepts/README.md:9）；fable 在檔內自己標了「偏離」，但方向題沒帶給你。",
-    "34-5：「子daemon管好自己，父daemon只看他有沒有活着，子daemon的其他東西父daemon別碰。盡量解耦合。」（proto8/thinking/2026-11/05/no-pid/17-P7實作結果.md:58）；「照舊保留」被寫在「使用者裁定」段裡，沒有引語。",
+    "34-3：沒找到原話，fable 自己定的不做清單。（thinking/2026-11/06/human-cli/README.md:48）",
+    "34-4：「『建議』經 daemon」（thinking/2026-11/06/os-concepts/README.md:9）；fable 在檔內自己標了「偏離」，但方向題沒帶給你。",
+    "34-5：「子daemon管好自己，父daemon只看他有沒有活着，子daemon的其他東西父daemon別碰。盡量解耦合。」（thinking/2026-11/05/no-pid/17-P7實作結果.md:58）；「照舊保留」被寫在「使用者裁定」段裡，沒有引語。",
     "順帶一提：fable 盤出 8 處程式直接碰 Linux 行程、沒經 daemon（父殺自己起的子、鎖），判「不算衝突」，理由是父管自己的子是基本功能、鎖不是行程機制。不用回，掃一眼就好。",
     "…/05-代定盤點/01b-未裁逐條-7～12.md §7～§12"
    ],
@@ -1137,16 +1137,16 @@
    "why": "",
    "quotes": [
     {
-     "text": "沒有針對這題的原話。34-3：沒找到原話，fable 自己定的不做清單。（proto8/thinking/2026-11/06/human-cli/README.md:48）",
+     "text": "沒有針對這題的原話。34-3：沒找到原話，fable 自己定的不做清單。（thinking/2026-11/06/human-cli/README.md:48）",
      "cite": "背景說明，非使用者原話；05-代定盤點/01a-未裁逐條-1～6.md §6"
     }
    ],
    "details": [
-    "34-1：P-44 原句是「旗標位置才認」；你說的「P-44改吧」指的是另一句（末句改成 aos_flags 包 tool_io），不是這一處。（proto8/thinking/2026-11/05/json-argv/07-使用者回覆-11-05晚.md:27）",
+    "34-1：P-44 原句是「旗標位置才認」；你說的「P-44改吧」指的是另一句（末句改成 aos_flags 包 tool_io），不是這一處。（thinking/2026-11/05/json-argv/07-使用者回覆-11-05晚.md:27）",
     "34-2：「我發現我們做出來的程式，輸出的各種東西，裡面都有中文...全都用英文吧」（wf/workflows/common/conventions.md 引）",
-    "34-3：沒找到原話，fable 自己定的不做清單。（proto8/thinking/2026-11/06/human-cli/README.md:48）",
-    "34-4：「『建議』經 daemon」（proto8/thinking/2026-11/06/os-concepts/README.md:9）；fable 在檔內自己標了「偏離」，但方向題沒帶給你。",
-    "34-5：「子daemon管好自己，父daemon只看他有沒有活着，子daemon的其他東西父daemon別碰。盡量解耦合。」（proto8/thinking/2026-11/05/no-pid/17-P7實作結果.md:58）；「照舊保留」被寫在「使用者裁定」段裡，沒有引語。",
+    "34-3：沒找到原話，fable 自己定的不做清單。（thinking/2026-11/06/human-cli/README.md:48）",
+    "34-4：「『建議』經 daemon」（thinking/2026-11/06/os-concepts/README.md:9）；fable 在檔內自己標了「偏離」，但方向題沒帶給你。",
+    "34-5：「子daemon管好自己，父daemon只看他有沒有活着，子daemon的其他東西父daemon別碰。盡量解耦合。」（thinking/2026-11/05/no-pid/17-P7實作結果.md:58）；「照舊保留」被寫在「使用者裁定」段裡，沒有引語。",
     "順帶一提：fable 盤出 8 處程式直接碰 Linux 行程、沒經 daemon（父殺自己起的子、鎖），判「不算衝突」，理由是父管自己的子是基本功能、鎖不是行程機制。不用回，掃一眼就好。",
     "…/05-代定盤點/01b-未裁逐條-7～12.md §7～§12"
    ],
@@ -1179,16 +1179,16 @@
    "why": "",
    "quotes": [
     {
-     "text": "沒有針對這題的原話。34-4：「『建議』經 daemon」（proto8/thinking/2026-11/06/os-concepts/README.md:9）；fable 在檔內自己標了「偏離」，但方向題沒帶給你。",
+     "text": "沒有針對這題的原話。34-4：「『建議』經 daemon」（thinking/2026-11/06/os-concepts/README.md:9）；fable 在檔內自己標了「偏離」，但方向題沒帶給你。",
      "cite": "背景說明，非使用者原話；05-代定盤點/01a-未裁逐條-1～6.md §6"
     }
    ],
    "details": [
-    "34-1：P-44 原句是「旗標位置才認」；你說的「P-44改吧」指的是另一句（末句改成 aos_flags 包 tool_io），不是這一處。（proto8/thinking/2026-11/05/json-argv/07-使用者回覆-11-05晚.md:27）",
+    "34-1：P-44 原句是「旗標位置才認」；你說的「P-44改吧」指的是另一句（末句改成 aos_flags 包 tool_io），不是這一處。（thinking/2026-11/05/json-argv/07-使用者回覆-11-05晚.md:27）",
     "34-2：「我發現我們做出來的程式，輸出的各種東西，裡面都有中文...全都用英文吧」（wf/workflows/common/conventions.md 引）",
-    "34-3：沒找到原話，fable 自己定的不做清單。（proto8/thinking/2026-11/06/human-cli/README.md:48）",
-    "34-4：「『建議』經 daemon」（proto8/thinking/2026-11/06/os-concepts/README.md:9）；fable 在檔內自己標了「偏離」，但方向題沒帶給你。",
-    "34-5：「子daemon管好自己，父daemon只看他有沒有活着，子daemon的其他東西父daemon別碰。盡量解耦合。」（proto8/thinking/2026-11/05/no-pid/17-P7實作結果.md:58）；「照舊保留」被寫在「使用者裁定」段裡，沒有引語。",
+    "34-3：沒找到原話，fable 自己定的不做清單。（thinking/2026-11/06/human-cli/README.md:48）",
+    "34-4：「『建議』經 daemon」（thinking/2026-11/06/os-concepts/README.md:9）；fable 在檔內自己標了「偏離」，但方向題沒帶給你。",
+    "34-5：「子daemon管好自己，父daemon只看他有沒有活着，子daemon的其他東西父daemon別碰。盡量解耦合。」（thinking/2026-11/05/no-pid/17-P7實作結果.md:58）；「照舊保留」被寫在「使用者裁定」段裡，沒有引語。",
     "順帶一提：fable 盤出 8 處程式直接碰 Linux 行程、沒經 daemon（父殺自己起的子、鎖），判「不算衝突」，理由是父管自己的子是基本功能、鎖不是行程機制。不用回，掃一眼就好。",
     "…/05-代定盤點/01b-未裁逐條-7～12.md §7～§12"
    ],
@@ -1221,16 +1221,16 @@
    "why": "",
    "quotes": [
     {
-     "text": "沒有針對這題的原話。34-5：「子daemon管好自己，父daemon只看他有沒有活着，子daemon的其他東西父daemon別碰。盡量解耦合。」（proto8/thinking/2026-11/05/no-pid/17-P7實作結果.md:58）；「照舊保留」被寫在「使用者裁定」段裡，沒有引語。",
+     "text": "沒有針對這題的原話。34-5：「子daemon管好自己，父daemon只看他有沒有活着，子daemon的其他東西父daemon別碰。盡量解耦合。」（thinking/2026-11/05/no-pid/17-P7實作結果.md:58）；「照舊保留」被寫在「使用者裁定」段裡，沒有引語。",
      "cite": "背景說明，非使用者原話；05-代定盤點/01a-未裁逐條-1～6.md §6"
     }
    ],
    "details": [
-    "34-1：P-44 原句是「旗標位置才認」；你說的「P-44改吧」指的是另一句（末句改成 aos_flags 包 tool_io），不是這一處。（proto8/thinking/2026-11/05/json-argv/07-使用者回覆-11-05晚.md:27）",
+    "34-1：P-44 原句是「旗標位置才認」；你說的「P-44改吧」指的是另一句（末句改成 aos_flags 包 tool_io），不是這一處。（thinking/2026-11/05/json-argv/07-使用者回覆-11-05晚.md:27）",
     "34-2：「我發現我們做出來的程式，輸出的各種東西，裡面都有中文...全都用英文吧」（wf/workflows/common/conventions.md 引）",
-    "34-3：沒找到原話，fable 自己定的不做清單。（proto8/thinking/2026-11/06/human-cli/README.md:48）",
-    "34-4：「『建議』經 daemon」（proto8/thinking/2026-11/06/os-concepts/README.md:9）；fable 在檔內自己標了「偏離」，但方向題沒帶給你。",
-    "34-5：「子daemon管好自己，父daemon只看他有沒有活着，子daemon的其他東西父daemon別碰。盡量解耦合。」（proto8/thinking/2026-11/05/no-pid/17-P7實作結果.md:58）；「照舊保留」被寫在「使用者裁定」段裡，沒有引語。",
+    "34-3：沒找到原話，fable 自己定的不做清單。（thinking/2026-11/06/human-cli/README.md:48）",
+    "34-4：「『建議』經 daemon」（thinking/2026-11/06/os-concepts/README.md:9）；fable 在檔內自己標了「偏離」，但方向題沒帶給你。",
+    "34-5：「子daemon管好自己，父daemon只看他有沒有活着，子daemon的其他東西父daemon別碰。盡量解耦合。」（thinking/2026-11/05/no-pid/17-P7實作結果.md:58）；「照舊保留」被寫在「使用者裁定」段裡，沒有引語。",
     "順帶一提：fable 盤出 8 處程式直接碰 Linux 行程、沒經 daemon（父殺自己起的子、鎖），判「不算衝突」，理由是父管自己的子是基本功能、鎖不是行程機制。不用回，掃一眼就好。",
     "…/05-代定盤點/01b-未裁逐條-7～12.md §7～§12"
    ],

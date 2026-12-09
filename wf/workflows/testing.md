@@ -2,10 +2,10 @@
 
 ← [WORKFLOWS](../WORKFLOWS.md)
 
-改完怎麼確認沒壞。**沒有統一的自動測試**：使用者「感覺proto8/test已經成為我們的負擔了，能夠精簡嗎？我希望能大刪特刪」「激進版，不用說，甚至我希望整個刪掉也OK。」「ctest也可以刪掉吧」「這個鐵律刪掉，不用ctest」——不設 ctest、沒有整批的 `proto8/tests`（盤點：[thinking 11-04 tests-trim](../../proto8/thinking/2026-11/04/tests-trim.md)）。統一必跑的只有「**build 得過**」；各處有一些定向測試，改到哪就挑那處既有的定向測試跑（[prefix-fixes 坑-55](../../proto8/thinking/2026-11/04/tests-trim.md)）；其餘行為對不對靠手跑。
+改完怎麼確認沒壞。**沒有統一的自動測試**：使用者「感覺proto8/test已經成為我們的負擔了，能夠精簡嗎？我希望能大刪特刪」「激進版，不用說，甚至我希望整個刪掉也OK。」「ctest也可以刪掉吧」「這個鐵律刪掉，不用ctest」——不設 ctest、沒有整批的 `proto8/tests`（盤點：[thinking 11-04 tests-trim](../../thinking/2026-11/04/tests-trim.md)）。統一必跑的只有「**build 得過**」；各處有一些定向測試，改到哪就挑那處既有的定向測試跑（[prefix-fixes 坑-55](../../thinking/2026-11/04/tests-trim.md)）；其餘行為對不對靠手跑。
 
 **何時用**：改完程式要確認沒壞、重構前要記基準。
-**何時不用**：環境還沒裝好、不知道指令哪來 → [dev-env](dev-env.md)；build 紅了要查成因 → 只讀直接查、筆記寫進當天的 proto8/thinking（舊的 investigation 工作流 11-17 已封存）。
+**何時不用**：環境還沒裝好、不知道指令哪來 → [dev-env](dev-env.md)；build 紅了要查成因 → 只讀直接查、筆記寫進當天的 thinking（舊的 investigation 工作流 11-17 已封存）。
 
 ## Done when
 
@@ -35,10 +35,10 @@
 開發時只重編一支：`make -C proto8/cpp -j8 BINDIR=$AOS_HOME/bin aos-exec`（或直接重跑 install.py，C++ 沒改時幾秒）。
 
 - **跑測試前**：測試跑的是安裝產物（`bin/`、`lib/`），先在要測的那份 proto8 跑過 `python3 install.py`（改了 `py/` 或 `cpp/` 都要重跑才生效；11-18 S3 起沒有「存檔即生效」）；很多 Python 測試靠 PATH 上有指令，先 `export AOS_HOME=<那份 proto8> && source $AOS_HOME/env.sh`（在 bash 裡；11-18 S6 起 `env.sh` 不替你設 `AOS_HOME`，沒設報 `EnvBad`）。乾淨複本（`git archive`）不帶 `bin/ lib/ include/`，要在複本的 proto8 自己跑一次 install.py。
-- **每個要跑測試的殼，先 `source "$AOS_HOME/env.sh"`**：下面每條指令都假設已經做過；沒做會冒一堆 `No such file or directory: 'aos-exec'`，看起來像程式壞了、其實是 PATH 上沒有 `bin/`（[重建步驟單「要知道的」](../../proto8/thinking/2026-11/17/重建步驟單.md#要知道的)）。
+- **每個要跑測試的殼，先 `source "$AOS_HOME/env.sh"`**：下面每條指令都假設已經做過；沒做會冒一堆 `No such file or directory: 'aos-exec'`，看起來像程式壞了、其實是 PATH 上沒有 `bin/`（[重建步驟單「要知道的」](../../thinking/2026-11/17/重建步驟單.md#要知道的)）。
 - **測試夾在哪、怎麼跑**：共用模組與 install 的測試在 `proto8/py/tests/`（`python3 -m unittest discover -s proto8/py/tests`）；指令的測試在 `proto8/py/tests/apps/<名>/`，**不是套件、要逐夾跑**（`for d in proto8/py/tests/apps/*/; do python3 -m unittest discover -s "$d" -t "$d"; done`）；工具的測試在各工具夾的 `tests/`（`proto8/py/tools/…/<工具>/tests`）；C++ 的在 `proto8/cpp/<專案>/tests`；範本的在 `proto8/templates/tests/`（子夾名有 `-`，逐夾跑）。
 - **frontend 測試**：走 `proto8/frontend/tests/run.sh`（它要求環境沒有 `AOS_*`）。`test_slash` 把暫存夾寫死成 `~/.aos/scratch/ok-pano-b`，夾不在會有 28 個 FileNotFoundError；先設 `VIEW_TEST_TMP=<自己的暫存夾>` 再跑就全綠（50 支、跳過 7 支）。
-- **`wf/tools/tests`**：`python3 -m unittest` 跑 53 支。`test_commit_queue.sh` 不在 unittest 裡，另外跑：`bash wf/tools/tests/test_commit_queue.sh <來源 repo> <暫存夾>`；要有當天的 `proto8/thinking/<年-月>/<日>/README.md`（沒有就 SKIP、退 1），git 身分要寫在 `.gitconfig`（它不吃 `GIT_AUTHOR_*` 環境變數）。
+- **`wf/tools/tests`**：`python3 -m unittest` 跑 53 支。`test_commit_queue.sh` 不在 unittest 裡，另外跑：`bash wf/tools/tests/test_commit_queue.sh <來源 repo> <暫存夾>`；要有當天的 `thinking/<年-月>/<日>/README.md`（沒有就 SKIP、退 1），git 身分要寫在 `.gitconfig`（它不吃 `GIT_AUTHOR_*` 環境變數）。
 - **`check.py` 腳本**：`templates/tests/image-move-check`、`templates/kernels/tests/kernel-chain-check` 不是 unittest，discover 會顯示 0 支；直接跑 `python3 proto8/templates/tests/image-move-check/check.py`、`python3 proto8/templates/kernels/tests/kernel-chain-check/check.py`（成功退 0；用已裝的 aos 指令，不 build、不安裝）。
 
 Python 的原始碼在 `proto8/py/`（套件 `py/aos/`、指令本體 `py/aos/apps/<名>/`、工具 `py/tools/{base,aos,agent}/`；11-18 S3～S5 從 `lib/`、`cmd/` 搬來），`install.py` 把它抄成 `proto8/lib/`、照 `py/entries.json` 在 `proto8/bin/` 生指令入口；`proto8/templates/`（含 kernel 範本 `templates/kernels/`）不用裝、原地就是成品；agent-fsm 的格 11-24 起不在範本裡，在 `py/aos/apps/agent_fsm/`，跟其他 Python 一樣要 `install.py` 裝進 `lib/` 才生效。要確認就手跑（用法在各自的 README）。aos 的程式都不動 PATH，手跑時把 `proto8/bin/` 放進 PATH（`source $AOS_HOME/env.sh` 一次放好；舊的 `cmd/install.sh` 11-18 S5 收掉了）。

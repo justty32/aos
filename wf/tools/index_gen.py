@@ -16,15 +16,15 @@
 一句話怎麼認：md 有 `# _description`（優先）或 `# description` 那一節就取它自己內文的第一個非空行，沒有才取第一個標題（跳過叫 `_index`、`index` 的標題；分檔取導航行的「涵蓋：…」；
 11-21 晚 thinking 2026-11/21/知識庫-骨架加md-規劃-1121/01，節照 proto8/py/aos/mdpath.py 的尋法）；夾取它的 README.md／INDEX.md（工具夾取 _tooldef.json／_metainfo.json），都沒有就取 `_entry` 檔頭（跳過 shebang 的第一個註解行），再沒有就取同名 `夾.md` 的（分檔夾）；
 都沒有時用設定檔的通用句（usual_dirs／usual_files：tests、src、.gitignore 這類名字就說明用途的）；json 取 description／summary／$comment／title（knowledge 節點取 `_description` 那段的標題；`_description.json` 整份是一段正文、同樣取標題），
-一段文字寫成字串或字串陣列（一行一個元素）都認（使用者 11-13，proto8/thinking/2026-11/13/text-as-string-array.md）：description 那幾個鍵是陣列時取第一行有字的；
+一段文字寫成字串或字串陣列（一行一個元素）都認（使用者 11-13，thinking/2026-11/13/text-as-string-array.md）：description 那幾個鍵是陣列時取第一行有字的；
 夾沒有 README.md／INDEX.md 時取它的 `_description.json`；
 wf-table 資料檔寫出處與欄位；程式檔照 codemap_lib 的認法；html 取 <title>。連結語法、粗體去掉，只留字。
 同一次也寫逐檔 code map：proto8 每個頂層夾一份 wf/knowledge/code-map/proto8/<夾>.json（tree 巢狀、葉子＝檔頭一句話；範圍在 index_gen.json 的 codemap 段；
 沒檔頭也不該有的資料檔照 codemap.data_files 補說明；跟檔頭對不上＝CodemapStale、退 1；
-認法函式在 `codemap_lib.py`；規劃 proto8/thinking/2026-11/13/wf-into-aos-plan/08-fable-codemap規劃.md），
+認法函式在 `codemap_lib.py`；規劃 thinking/2026-11/13/wf-into-aos-plan/08-fable-codemap規劃.md），
 與三張依賴表 wf/knowledge/code-map/deps/<名>.json（wf-table/1：cpp.json＝proto8/cpp/Makefile 的誰連誰、py.json＝Python 誰 import 哪些 aos 模組、
 bin.json＝bin/ 每支指令對到哪個原始碼；認法在 `codemap_deps.py`；11-18 換 Makefile 後重建，原本讀 CMakeLists）。
-格式出處：proto8/thinking/2026-11/12/index.md、index-link.md；規格與代定：proto8/thinking/2026-11/13/index-build.md。查對用 index_check.py。
+格式出處：thinking/2026-11/12/index.md、index-link.md；規格與代定：thinking/2026-11/13/index-build.md。查對用 index_check.py。
 純標準庫；只讀檔頭、Makefile 與 import 行的文字，不跑任何程式。
 """
 import fnmatch
@@ -281,7 +281,7 @@ def codemap_cfg(cfg):
 
 def codemap_tables(root, cfg):
     """逐檔 code map：proto8 每個頂層夾一份 `<夾>.json`（頂層單檔進 proto8.json），回 ({檔名: 表}, 取不到一句話的列)。
-    形狀（11-13 線遷 code map，proto8/thinking/2026-11/13/wf-into-aos-plan/08-fable-codemap規劃.md §1.2）：
+    形狀（11-13 線遷 code map，thinking/2026-11/13/wf-into-aos-plan/08-fable-codemap規劃.md §1.2）：
     `tree` 照資料夾巢狀，字串＝檔、物件＝夾，值＝檔頭一句話（取不到＝""）；工具夾三個契約檔併成一格 `名/`。
     沒有檔頭、也不該加的資料檔與第三方檔（提示詞 .txt、VERSION、LICENSE、json.hpp…）照設定 codemap.data_files
     （proto8 相對路徑的 glob → 一句話，手寫的優先於檔頭）給說明、不算缺。

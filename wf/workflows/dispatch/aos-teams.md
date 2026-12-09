@@ -13,7 +13,7 @@
 - **「簡單工作」的界線**（使用者 11-06 確認：「1.對。2.是。」）：雜活、純文字小改、查找盤點、跑指令收結果才算簡單，才給 sonnet（補位時）。**碰程式碼邏輯、改寫使用者的概念／規範條文不算簡單**，不給 sonnet（使用者 09-30「不要 sonnet」「就 opus」；見 [common/user「子 agent 模型」](../common/user.md)）。
 - **一般 agent 再派子 agent，模型隨意**（使用者 11-06 第 1 句）；sol 隊員一張單只做一件事，要多人由派工的人多掛幾隻。
 - **正規的任務派線流程（使用者 12-09 講明）**：「一條正規的任務派線流程是讓一個opus帶隊、指揮sonnet蒐集資料、另一個opus彙總並交給fable、fable設計規劃與架構、另一個opus細化(可以多個)、opus帶隊指揮sonnet實作。此流程可適用於大部分任務，低難度任務可以簡單讓opus帶隊指揮sonnet即可。tidy這塊感覺也可以」。下一條「正統流程」的各站照這段對人；兩段對不上的地方以這段為準。
-- **使用者點名用 codex CLI 時**（12-09，搬 `proto8/thinking` 那件；平常仍照上面「不走 codex」）：「codex cli這塊其模型的能力評級大約是：astra等同opus，sol等同sonnet，派線方式可以嫁接入我們先前提到的那個。然後請一定要設置goal，因為astra/sol都很容易做到一半就停下來。還有，gpt系模型很喜歡寫測試和做測試，搞到有八成的時間都浪費在測試上，請讓他盡量少寫測試、做測試，只做必要的就好。」做法：由一隻 opus 指揮，astra 坐 opus 的位子、sol 坐 sonnet 的位子；每次開工先打 `/fast`（使用者 12-09「然後叫codex的時候，記得用/fast指令讓他變快」）、再設 goal 並確認設上；任務書明寫不寫測試、每批只跑一次指定的檢查。
+- **使用者點名用 codex CLI 時**（12-09，搬 `thinking` 那件；平常仍照上面「不走 codex」）：「codex cli這塊其模型的能力評級大約是：astra等同opus，sol等同sonnet，派線方式可以嫁接入我們先前提到的那個。然後請一定要設置goal，因為astra/sol都很容易做到一半就停下來。還有，gpt系模型很喜歡寫測試和做測試，搞到有八成的時間都浪費在測試上，請讓他盡量少寫測試、做測試，只做必要的就好。」做法：由一隻 opus 指揮，astra 坐 opus 的位子、sol 坐 sonnet 的位子；每次開工先打 `/fast`（使用者 12-09「然後叫codex的時候，記得用/fast指令讓他變快」）、再設 goal 並確認設上；任務書明寫不寫測試、每批只跑一次指定的檢查。
 - **要規劃就走正統流程**：sol 蒐集 → opus 匯總 → fable 設計 → opus 細化成計劃 → Argon 審 → 採納表 → 施工（寫程式與重要的施工由 Claude 做，機械式的可給 sol；11-23）。需求還不清楚時先發想、不急著規劃。細節 [07](aos-teams/07-預設流程與agent-fsm.md)。
 - **讀規矩**（使用者 11-06 第 1、5 句、11-13）：派出去的 agent 做事前先讀知識庫入口 `$AOS_HOME/knowledge/aos/_description.md`，再讀[規矩卡](../common/rules-card.md)（使用者 11-17 待裁網頁 wf-6 選 a，取代通讀 wf/ 規矩；碰程式再讀 conventions，當線隊長、要派隊員再讀本卡）；**簡單工作與雜活例外**（可免讀），對子 agent 一樣成立。任務書開頭寫明，往下派時也寫進子任務書。用配給包的蒐集員、審稿員照包裡的分級：只讀知識庫入口加站台層（[kits](kits/README.md)）。
 - **開隊前先把打算講給使用者聽**，等他回應或糾正再派；他可能在手機上、回得慢，問題與選項照發、附預設建議。問他的題目寄專區（下面第 2 件）。
@@ -32,7 +32,7 @@
 ```
 
 - `--files`／`--rm` 的路徑從 repo 根算，`--msg-file` 從你所在的資料夾算；結果看 stdout 最後一行 JSON（`DONE` 加雜湊，或錯誤原文）；先 `--dry-run` 看會交什麼。
-- 日索引（`proto8/thinking/<年-月>/<日>/README.md`）、月索引（`proto8/thinking/<年-月>/README.md`）、`wf/progress.json` 不交整檔，用 `--op`（`day_upsert`、`month_bump`、`month_set`、`progress_upsert`、`progress_delete`）。生成的 `_index.json`、code map 由排隊重生，不要列進 `--files`（`proto8/knowledge/` 底下手寫的 `_index.json` 例外，照一般檔交）。
+- 日索引（`thinking/<年-月>/<日>/README.md`）、月索引（`thinking/<年-月>/README.md`）、`wf/progress.json` 不交整檔，用 `--op`（`day_upsert`、`month_bump`、`month_set`、`progress_upsert`、`progress_delete`）。生成的 `_index.json`、code map 由排隊重生，不要列進 `--files`（`proto8/knowledge/` 底下手寫的 `_index.json` 例外，照一般檔交）。
 - 交之前 `git diff -- 檔` 確認只有自己的字；**不 push**。
 - **誰放行**：照你的任務書。沒寫就是（11-23 第 6 題）：掛著的位子在自己範圍內先交後報（回報附雜湊）；跨範圍、帶 `--rm`、要跑 `install.py`、動活樹的先問 eca-aos，每批寄它：檔案清單、`git diff --stat`、怎麼驗的；Claude 子 agent 與打雜工不交件，產物給派它的人。放行的前提：在乾淨複本（`git archive`）測過並附結果；要在 repo 裡跑 `install.py`（＝換掉活樹正在用的 `bin/`、`lib/`）或動到活樹直接讀的 `proto8/knowledge`、`frontend` 時先寫暫存檔再改名、跑定向測試、原檔有備份；用 commit-request（共用索引加 `--op`）；不撞別線 claim 的檔。跟鐵律有出入的，eca-aos 問使用者。（11-14 舊樹這一步由各部部長放行，工作室沒有部長。）更多：[07「commit」](aos-teams/07-預設流程與agent-fsm.md)、[patch-and-commit](../../public/patch-and-commit.md)。
 

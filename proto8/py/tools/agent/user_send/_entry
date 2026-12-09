@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # user_send - aos-user send 的包裝，寄件人＝叫我的那隻自己：給沒 shell 的身（agent-fsm、gpt 隊）寄一封照專區規矩的信進使用者專區 ~/.aos/user/mailbox。
-# 使用者 11-13 晚「專區第二階段可以開始了」；規劃 proto8/thinking/2026-11/13/user-zone-plan/04 段 2「aos 工具 user_send 給沒 shell 的身；範本預設不掛，誰要誰加」。
+# 使用者 11-13 晚「專區第二階段可以開始了」；規劃 thinking/2026-11/13/user-zone-plan/04 段 2「aos 工具 user_send 給沒 shell 的身；範本預設不掛，誰要誰加」。
 # 介面：stdin {kind, title, what?, questions?, done_when?, urgent?, deadline?, default_if_silent?, risk?, dedupe_key?, origin?, status?}；
 #   from＝我在 daemon 表上的名字，回信地址＝我的 stack/mailbox，信封寄件人＝我的 stack（叫 aos-user 時 AOS_STACK 換成我的 stack，不是這個工具的小格）。
 #   格式照專區 schema 驗（aos-user 那邊驗，不合＝SchemaBad、沒寄）。結果：寄出的信名一行加一句說明。

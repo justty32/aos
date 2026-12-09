@@ -5,7 +5,7 @@
 只改結構、不改行為。方法在 [STRUCTURE](../../STRUCTURE.md)，本檔只管流程。
 
 **何時用**：STRUCTURE 門檻超標（單檔過大、資料夾雜亂），或使用者要求整理。
-**何時不用**：順手改了行為 → [feature-dev](../feature-dev/README.md)；還沒搞懂現況 → 只讀直接查、筆記寫進當天的 proto8/thinking（舊的 investigation 工作流 11-17 已封存）。
+**何時不用**：順手改了行為 → [feature-dev](../feature-dev/README.md)；還沒搞懂現況 → 只讀直接查、筆記寫進當天的 thinking（舊的 investigation 工作流 11-17 已封存）。
 
 ## Done when
 
@@ -24,7 +24,7 @@
 | 檔案 | 內容 |
 |------|------|
 | [moving-things.md](moving-things.md) | 搬檔／改目錄名／拆 repo：六類會斷的東西與驗證程序 |
-| [reports/](reports/) | 各輪重構與審查的舊報告，一輪一夾；11-17 起凍結，新的報告寫進當天的 `proto8/thinking/<月>/<日>/`（使用者 11-17 待裁網頁 wf-5ii 選 a） |
+| [reports/](reports/) | 各輪重構與審查的舊報告，一輪一夾；11-17 起凍結，新的報告寫進當天的 `thinking/<月>/<日>/`（使用者 11-17 待裁網頁 wf-5ii 選 a） |
 | `archive/` | 封存（索引在它的 README；11-17 已刪，見 git 歷史 c97d6ade8） |
 
 ## 交接

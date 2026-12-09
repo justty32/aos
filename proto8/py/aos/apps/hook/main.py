@@ -1,7 +1,7 @@
 """aos-hook - fire a hook event from any program (C++, shell, ...): run the handlers hooked on it and print each one's exit code and stdout.
 
-Design: proto8/thinking/2026-11/20/aos-hook-plan-1120/05 (the user 11-20: "任何子程式，含非Python"); since 11-21 the user's
-fourth layer (proto8/thinking/2026-11/21/aos-hook-簡化-1121/07: "簡化到第四層"; timeout "留著"; exit code "用旗標選"):
+Design: thinking/2026-11/20/aos-hook-plan-1120/05 (the user 11-20: "任何子程式，含非Python"); since 11-21 the user's
+fourth layer (thinking/2026-11/21/aos-hook-簡化-1121/07: "簡化到第四層"; timeout "留著"; exit code "用旗標選"):
 it does one thing, through the engine aos.hook_run. Blocking, changing fields, conditions and failure rules are the
 firing program's ("發事件的程式自己決定", 11-21 8th); declarations are never read ("宣告這東西只是參考"). Line top-1121-hooknew.
 The templates' loop.json fire the loop points with it, --stop-on-nonzero, so aos-loop reads the handler's own exit code.

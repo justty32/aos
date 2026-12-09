@@ -2,9 +2,9 @@
 
 # try-1205：從 root kernel 到 fsm agent 的試玩組（12-05，家機）
 
-← [proto9](../../README.md)｜fsm agent 的規劃：[fsm-agent規劃-1205](../../../proto8/thinking/2026-12/05/fsm-agent規劃-1205.md)（fable）｜用到的現成程式：[py/](../../py/README.md)（aos-kernel、aos-call、agent-client 原樣叫用）、[pi-sandbox/llm_kernel.py](../../pi-sandbox/README.md)（原樣叫用）｜量的介面：[iface-modules-1205](../iface-modules-1205/README.md)
+← [proto9](../../README.md)｜fsm agent 的規劃：[fsm-agent規劃-1205](../../../thinking/2026-12/05/fsm-agent規劃-1205.md)（fable）｜用到的現成程式：[py/](../../py/README.md)（aos-kernel、aos-call、agent-client 原樣叫用）、[pi-sandbox/llm_kernel.py](../../pi-sandbox/README.md)（原樣叫用）｜量的介面：[iface-modules-1205](../iface-modules-1205/README.md)
 
-使用者 12-05（逐字，依序）：「幫我弄一套從root kernel，普通kernel，到fsm agent的吧。對了，順便弄一個llm kernel，讓fsm agent接上。」→「1.好。2.老實說，proto8的fsm好是好，但就是要一直寫檔，我不太喜歡，我現在想要的是一個超輕量型的普通proc，各種外接的東西都能跟aos體系對上(界面)，所以應該說是甲。」→「可以讓fable去重新規劃fsm。我的要求就是KISS，然後盡量從aos體系長出來，並且超級輕量。」→（`state` 要不要每換格重寫）「甲」。原話全文在 [介面表示規範-1205](../../../proto8/thinking/2026-12/05/介面表示規範-1205.md) 第 70～72 段。
+使用者 12-05（逐字，依序）：「幫我弄一套從root kernel，普通kernel，到fsm agent的吧。對了，順便弄一個llm kernel，讓fsm agent接上。」→「1.好。2.老實說，proto8的fsm好是好，但就是要一直寫檔，我不太喜歡，我現在想要的是一個超輕量型的普通proc，各種外接的東西都能跟aos體系對上(界面)，所以應該說是甲。」→「可以讓fable去重新規劃fsm。我的要求就是KISS，然後盡量從aos體系長出來，並且超級輕量。」→（`state` 要不要每換格重寫）「甲」。原話全文在 [介面表示規範-1205](../../../thinking/2026-12/05/介面表示規範-1205.md) 第 70～72 段。
 
 我自己定的標【擬】。
 
@@ -64,7 +64,7 @@ git -C ~/repo/aos checkout -- proto9/experiments/try-1205/bob/fsm.json    # 玩�
 - **say 和 ask 差在哪**：`say`＝把話丟過去就走，印的那串數字只是收據（現在沒有任何地方能拿它查東西）；答案寫進對話，用 `$B/prompts` 看。要等答案就用 `ask`。
 - **在哪一格**：問 `$B/ctl state`（`stage`、`queue`）；`$B/state` 只有 `aos_name`、`aos_pid`，起來時寫一次就不再動（定・使用者 12-05「甲」）。邊問邊看：另開一個殼 `watch -n0.2 $B/ctl state`。
 - `$B/ask`、`$B/say` 不給話：在終端機上印用法、回 2；用管線給（`echo hi | $B/say`）才從那裡讀。`$B/ctl` 不給字：列出它認得的字（`state`、`stop`），回 2。
-- `procs_ctl kill` 一個名冊上沒有的名字回 0：kernel 規格寫「kill 一個不在的名字也算成了」（[kernel與proc第一版-1204](../../../proto8/thinking/2026-12/04/kernel與proc第一版-1204.md) 第 2 節，那段是【擬】）。
+- `procs_ctl kill` 一個名冊上沒有的名字回 0：kernel 規格寫「kill 一個不在的名字也算成了」（[kernel與proc第一版-1204](../../../thinking/2026-12/04/kernel與proc第一版-1204.md) 第 2 節，那段是【擬】）。
 - fake 版的腦每次回答前停 0.5 秒（`./try up --fake --fake-delay 0` 關掉），所以 `sleep 0.3` 看得到 `stage: think`；劇本認 `upper` 與 `now tool` 兩句，各叫各的工具，其他問題回 `FAKE OK …`。
 - 每次 `./try up` 都把 `~/.aos/scratch/try-1205/log/` 裡的 log 清空重寫。
 
@@ -95,7 +95,7 @@ root kernel   ~/.aos/scratch/try-1205/root              py/aos-kernel（從殼�
 
 ## fsm agent 是什麼
 
-照 fable 的規劃（[fsm-agent規劃-1205](../../../proto8/thinking/2026-12/05/fsm-agent規劃-1205.md)，標【擬】的照它標）：
+照 fable 的規劃（[fsm-agent規劃-1205](../../../thinking/2026-12/05/fsm-agent規劃-1205.md)，標【擬】的照它標）：
 
 - **一支普通 proc**，記憶只有兩樣：現在在哪一格、整段對話。kernel 起它、kill 它、圈它，跟起一支 `sleep` 一樣。
 - **表**：原始碼夾的 `fsm.json`，格式照 proto8 aos-fsm（`start`、`states`、`exec`、`next`；`next` 字串只接 0，物件照碼查、`"*"` 接其他）。最小三格：`idle`（wait）→ `think` → `tool` → `think` → `idle`。起來時查一次，指到不存在的格就起不來、退 1。

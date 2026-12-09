@@ -20,7 +20,7 @@
 ## 2026-12-05 午前（家機，main 換成 Opus 5.5）
 
 - 開場讀了 AGENTS、user.md、規矩卡、HANDOFF、這份筆記；`wf/user` 自 11-25 沒變（`user-seen.json` 沒更新）；信箱沒信；origin 沒新的。
-- 使用者講「介面該用什麼方式表示」規範，逐字記在 `proto8/thinking/2026-12/05/介面表示規範-1205.md`（第 1～16 段），派了三隻 fable（第一行、JSON Schema 對到 `.aos/`、`.schema.json` 當介面），報告照全文存同夾。題目一次一題問，他都答了（第 3、4、10～13 段裁定）。
+- 使用者講「介面該用什麼方式表示」規範，逐字記在 `thinking/2026-12/05/介面表示規範-1205.md`（第 1～16 段），派了三隻 fable（第一行、JSON Schema 對到 `.aos/`、`.schema.json` 當介面），報告照全文存同夾。題目一次一題問，他都答了（第 3、4、10～13 段裁定）。
 - 10:30 鬧鐘（session 內 cron，已用掉）→ 派 opus 改頁；main 整份讀過、改四處、用 publish_files 同 slug 重發（`1796437969-2edc`），源檔交 `31013cfa5`。昨晚留在工作樹的頁改動就此收掉。
 - **規範初稿 opus 在背景跑**，產出在 `~/.aos/scratch/iface-spec-1205/`；回來後讀過、轉述、問他放哪，再派原型第五版。
 - commit-request 新的一天：日索引 `05/README.md` 不能當 `--files` 交（「shared index file」），直接送 `day_upsert` op，佇列自己會建檔。
@@ -54,12 +54,12 @@
   - 退 0：跟使用者說一句推好了。
   - 退 1：自己 `git fetch origin`，遠端沒有新東西就 `git push origin main`（常設授權；只推 main、不 force），再看 main-alt 那一輪出了什麼事（它的 stack 夾 `~/aos-home/.stack/procs/repo-aos/procs/main-alt/` 的 `history.jsonl` 最後一則、`state.json`）——那是 20:32 新裝的程式第一次真的走 `--resume`。
   - main-alt 推完可能寄一封短信給我（它的鐘的指示：HANDOFF 第一條寫的窗口是 main 就寄），收到就讀掉。
-- **compact 後他要聊**（聊什麼沒說）。他講想法就照規矩逐字續記進 `proto8/thinking/2026-12/04/aos底下與元表-1204.md`（現在到第 31 段），只記不評；方向由他定，我擺選項、推薦與後果。聊到介面的話先讀：原型 `proto9/experiments/iface-tree-1204/README.md`、設計 `proto8/thinking/2026-12/04/介面寫法-1204.md`、題目與 12 條小【擬】 `proto8/thinking/2026-12/04/介面寫法待定-1204.md`。等他回的只有 `table` 這個字要不要換（不催）。
+- **compact 後他要聊**（聊什麼沒說）。他講想法就照規矩逐字續記進 `thinking/2026-12/04/aos底下與元表-1204.md`（現在到第 31 段），只記不評；方向由他定，我擺選項、推薦與後果。聊到介面的話先讀：原型 `proto9/experiments/iface-tree-1204/README.md`、設計 `thinking/2026-12/04/介面寫法-1204.md`、題目與 12 條小【擬】 `thinking/2026-12/04/介面寫法待定-1204.md`。等他回的只有 `table` 這個字要不要換（不催）。
 - 開新工作、跑 install.py、刪檔、23:00 以外的 push 都要先問。
 
 **今晚的授權（使用者逐字）**：「事情盡量交給agent做，開多少agent都可以。你就負責跟我交流」；19:5x 對三件事「都好，我在忙別的，你先隨意」；20:4x 對 install.py 原地寫執行檔的毛病「修」。回覆要先結論、短、白話。子 agent：普通 opus、難的規劃 fable；每隻給自己的暫存子夾、不 commit，我看過或另派唯讀審才走 commit-request 交（線名 `home-main-1204`；attribution 用 Fable 5.2 那兩行）。各隻的報告全文存在 `~/.aos/scratch/pull-1204/`（這台才有）。
 
-**使用者 21:0x～21:1x 回了兩次（第 30、31 段，已逐字記進 `proto8/thinking/2026-12/04/aos底下與元表-1204.md`）**
+**使用者 21:0x～21:1x 回了兩次（第 30、31 段，已逐字記進 `thinking/2026-12/04/aos底下與元表-1204.md`）**
 - 第 30 段：「1. 不要用xxx/.aos/kernel-01，這太醜了，想辦法。2.好」——題 2 定（樹取代 `schema.json`、叫回「介面」、`spec/iface/<名>/`、`AOS_IFACE`、JSON Schema 退成葉子格式之一；我轉述時漏了「可選的 `check` 換成介面可以被 call」，那項仍【擬】，已跟他講）；題 1 全名被否決。
 - 我提「表還是 `X/.aos/kernel/`，表名＝介面名去掉最後那段編號；`.aos/proc` 用『疊兩次要求的位置不當表』處理」。
 - 第 31 段：「還是太醜...就不能kernel-a01的定義那邊，kernel-a01/.aos內說，他要用kernel當那個嗎」——我答可以：介面在自己的 `.aos/table` 寫一行 `kernel`（Lua／JSON 寫在跳脫區的 `table`）；物件有擺 `X/.aos/kernel/` 就去那裡找，沒擺看物件本身；沒寫的介面（proc-a01、agent-a01）沒有表，所以 `.aos/proc` 不會被當表、不用特例；decl 也能帶這一行。`table` 這個字是我先起的，跟他說了可以換。**他還沒回這則。**
@@ -122,7 +122,7 @@
 ## 2026-12-01 晚（家機，main 換成 Fable 5.2）
 
 - **開場**：pull 了公司當天的 25 個 commit（到 `8edfafe72`）。公司那邊定的：不做 aos inst 格式、aos-run／aos-exec 擱著；入口 `.aos/exec`→`.aos/kernel/exec`、`.aos/interfaces`→`.aos/decl`（程式還沒跟上）；開了頂層 `spec/` 與 `proto9/spec/`；push 在公司是 17:00、回家才 23:00；11-30 留的那題（不加 `&` 的 eval）使用者早上答甲。
-- **今晚只討論、沒寫程式、沒改 spec**。使用者直接跟 main 談（中途要我 `/model` 換成 Fable）。他定的方向（都【擬】，原話逐字在 `proto8/thinking/2026-12/01/全都選配與三層架構-1201.md` 第一～七則、`v1規範草稿-1201.md` 第四～十則）：
+- **今晚只討論、沒寫程式、沒改 spec**。使用者直接跟 main 談（中途要我 `/model` 換成 Fable）。他定的方向（都【擬】，原話逐字在 `thinking/2026-12/01/全都選配與三層架構-1201.md` 第一～七則、`v1規範草稿-1201.md` 第四～十則）：
   - aos 全都選配、連最核心的也是，沒配的漏給 Linux；三層＝概念（固定）／規範（參考、也可選）／實作（各家，repo 只做基礎）。「隨意點」——別把例子當規定一條條追問。
   - decl 是主觀宣稱，別人自己驗、自己記（就是現有的 aos index，不限 notes，之後接 agent 記憶架構）；規範不附檢查。
   - 目標場景：`~/aos/procs/bob`、`./say "hello"`、看 `.aos/decl/kernel`、`echo "exec …" >> bob/.aos/kernel/procs_ctl`（名字沒定）。
@@ -143,14 +143,14 @@
 ## 2026-11-30 凌晨（家機）
 
 - 23:00 push 完：main-alt 推了 89 個 commit（`abc26be28..b5210ce2f`），我 fetch 核對過，ahead 0。
-- 使用者 23:00 後直接跟 main-alt 聊（深聊筆記第 5 輪），睡前說「可以順便去做一些規劃」。main-alt 交了規劃筆記 `proto8/thinking/2026-11/30/完全體規劃-1130.md`、小試驗 `proto9/experiments/kernel-exec-1129/`（32 項 30 過 2 敗），網頁 `~/.aos/scratch/plan-1130/report.html` 請 main 上傳。凌晨我以為 Artifact 工具不見了、回了 BLOCKED，其實是查錯地方（它不是延後載入的工具，ToolSearch 找不到是正常的）；11-30 白天傳了：https://claude.ai/artifact/8JARPAsW6bXep6QjVEz8DA 。頁上四題等使用者，回了轉給 main-alt；題 3 選甲、要動現有程式的小試驗，使用者說做才做。
+- 使用者 23:00 後直接跟 main-alt 聊（深聊筆記第 5 輪），睡前說「可以順便去做一些規劃」。main-alt 交了規劃筆記 `thinking/2026-11/30/完全體規劃-1130.md`、小試驗 `proto9/experiments/kernel-exec-1129/`（32 項 30 過 2 敗），網頁 `~/.aos/scratch/plan-1130/report.html` 請 main 上傳。凌晨我以為 Artifact 工具不見了、回了 BLOCKED，其實是查錯地方（它不是延後載入的工具，ToolSearch 找不到是正常的）；11-30 白天傳了：https://claude.ai/artifact/8JARPAsW6bXep6QjVEz8DA 。頁上四題等使用者，回了轉給 main-alt；題 3 選甲、要動現有程式的小試驗，使用者說做才做。
 
 ## 2026-11-29 白天（家機，main 換成 Fable 5.2）
 
 - **使用者在外面玩，用手機**；規矩照舊：讀檔、實測、寫程式、寫網頁都 main-alt 做，main 只傳話、上傳網頁、替他擋不用問的題。
 - **他這天說的方向**（原話在深聊筆記第 4 輪與 pack實驗-1129）：檔案那半「隨便指定幾個資料夾…只要他底下有.aos，並且符合指定介面（檔案佈局），那他就能當kernel子層」「指定這幾個之後我們的程式會自動做合併覆蓋，配上指定的資源限制，最後弄出一層kernel pack」。之後三次「都先按照推薦」——都是「先」，不是定案。
 - **兩張新網頁**：pack 欄位對照 https://claude.ai/artifact/62DqGk16cbaB7HGHXebsYc ；pack 小實驗（一直更新同一頁，原始檔 `~/.aos/scratch/pack-1129/report.html`）https://claude.ai/artifact/HNGwqtQGJXBZVR7itykpBD 。
-- **做出來的**（都在 `proto9/experiments/pack-1129/` 與 aos-daemon，每件單獨 commit）：`pack` 工具（check／build／show／run）、四種子層、攔截排隊示範、mini 換 pack、daemon 的 overlay 一層一層交、FUSE 不准進 overlay、`start -in`（一包套一包）、`"net": {"proc": …}` 與 `"role": "net"`。細節看 `proto8/thinking/2026-11/29/pack實驗-1129.md`。
+- **做出來的**（都在 `proto9/experiments/pack-1129/` 與 aos-daemon，每件單獨 commit）：`pack` 工具（check／build／show／run）、四種子層、攔截排隊示範、mini 換 pack、daemon 的 overlay 一層一層交、FUSE 不准進 overlay、`start -in`（一包套一包）、`"net": {"proc": …}` 與 `"role": "net"`。細節看 `thinking/2026-11/29/pack實驗-1129.md`。
 - **審查三輪**：套包第一輪 3 高 3 中、第二輪又 1 高（chroot），第三輪沒有高風險。順帶修掉 11-26 起的舊洞（ctl mount 唯讀可被 mount_setattr 改成可寫）。家機在用的 aos 樹跑的是 proto8 的 daemon，不受影響。
 - **教訓**：測試全過不等於鎖沒變鬆——我轉述過一次「鎖沒變鬆」，隔一則就得更正。動到鎖的改動，先等只讀審查回來再跟使用者說安全；文件在再審通過前不寫「已修」。停損點（第三輪還有高風險就停、問要不要 revert）要一開始就講好。
 - **ctl mount 的三個舊洞（M1～M3）也修了、審過**（`d236481f1`）。修法帶來一個用法改變：目標路徑經過 symlink 一律拒（要寫 `/usr/lib/x` 不寫 `/lib/x`）。main-alt 推薦甲（只跟 daemon 建在唯讀根上的 symlink），main 選乙先交；**使用者 11-29 下午回「乙」，定了**。
@@ -176,14 +176,14 @@
 - **網頁**：
   - 11-28 kernel 全景 https://claude.ai/artifact/1bPJg61vAWtt7cGReY2Ban（main 做的；原始檔在 scratchpad，機器重開後可能不在了）。
   - main-alt 做的兩套通用介面 https://claude.ai/artifact/CsMjkvyAZW6rAvydxFCbRk（推薦 A；六題等使用者）。
-- **11-28 晚到 11-29 早**：使用者直接跟 main-alt 深聊「極致自定義環境」，筆記在 `proto8/thinking/2026-11/28/深聊-極致自定義環境-1128.md`。11-29 早上兩題經 main 用選項問，都選推薦：pack 格式拿 aos-daemon 的 proc 設定當底（拿掉 argv）；攔截先做「接上 proc 的資料夾」加「同一路徑換成小啟動程式」。已轉給 main-alt。
+- **11-28 晚到 11-29 早**：使用者直接跟 main-alt 深聊「極致自定義環境」，筆記在 `thinking/2026-11/28/深聊-極致自定義環境-1128.md`。11-29 早上兩題經 main 用選項問，都選推薦：pack 格式拿 aos-daemon 的 proc 設定當底（拿掉 argv）；攔截先做「接上 proc 的資料夾」加「同一路徑換成小啟動程式」。已轉給 main-alt。
 - **11-29 規矩**：使用者出門，用手機跟 main 談；「今天還是一樣，先把main-alt那個賬號的額度消耗完」。讀檔、查資料、實測、寫網頁都交給 main-alt，main 只傳話和上傳網頁。
 - **還開著**：四封停著的信、六題、下一題推薦「mini 怎麼接進 aos 樹」（main 沒有草稿）。main 沒欠信。
 
 ## 2026-11-25 晚（家機）
 
 - **開場 pull**：公司 51 個 commit（proto9 開了：介面草稿、aos-procfs、aos-daemon、aos-exec）；家機沒推的 core 筆記 commit 跟公司同檔衝突，兩邊都留、rebase 接上。本地比 origin 多那 1 個（加上之後的）；**沒有 push 授權**。
-- **proto9 做減法（線 home-proto9-1125）**：使用者「我決定做減法」——procs/<名>/ 底下不規定（ctl、sock 歸之後的 agent 界面）、daemon 當沙箱／container 給底下假的天空、kernel 接特定呼叫。我派兩隻 sonnet 蒐集（程式、報告與前例），實測不用 root 讓天空裡多一支 /usr/bin/draw 接到外面的 kernel 行程；回答與三題（讀法對不對、PID namespace 開不開、先做小實驗、誰做）記在 [daemon當容器-1125](../../../proto8/thinking/2026-11/25/daemon當容器-1125.md)，原話補進 9p-proc-1125 第 30 段；progress `proto9-sky-1125`（等使用者）。只是討論，沒開工、草稿沒動。
+- **proto9 做減法（線 home-proto9-1125）**：使用者「我決定做減法」——procs/<名>/ 底下不規定（ctl、sock 歸之後的 agent 界面）、daemon 當沙箱／container 給底下假的天空、kernel 接特定呼叫。我派兩隻 sonnet 蒐集（程式、報告與前例），實測不用 root 讓天空裡多一支 /usr/bin/draw 接到外面的 kernel 行程；回答與三題（讀法對不對、PID namespace 開不開、先做小實驗、誰做）記在 [daemon當容器-1125](../../../thinking/2026-11/25/daemon當容器-1125.md)，原話補進 9p-proc-1125 第 30 段；progress `proto9-sky-1125`（等使用者）。只是討論，沒開工、草稿沒動。
 - **第二輪（第 31 段）**：使用者定——攔截用第一種；界面＝檔案布局＋格式＋在指定條件下存取得到（權限、限時回應），做得到就是那個東西；不提供界面 daemon 也能粗管；要當 kernel 就跟 daemon 登記、kernel 可疊；天空由起它的 proc 決定。我回：界面是量出來的（`_metainfo` 客觀那半）、卡住收進「不再符合界面」、daemon 手段分兩級；建議三條（提供與選用分開、只能往下傳自己有的、起來時定好記成表）；kernel 疊 kernel 跟「回答只用記憶」衝突→改「只能往下問、不繞圈、帶期限」。四題＋perm-kernel 是哪種，記在同一夾「第二輪」。
 - **第三輪（第 32、33 段）**：使用者定 PID namespace 開（「daemon的死活是使用者必須保証的東西，也是他必須承擔的風險」，取代下午「daemon 掛了底下還活著的不管」）；他還在想 daemon 是不是只管權限／帳號切換、資源與排程歸 kernel。我實測 PID ns 1 號死整片收、subuid 100000:65536 加 newuidmap 在、user@1000 的 cgroup 可寫；回：daemon＝唯一碰 Linux 權力的五樣（起收行程、組天空、給身分、起動前上鎖、發開關），kernel＝所有決定（機制與政策分開）；跨權力邊界才疊 daemon。記在同一夾「第三輪」。
 - **第四輪（第 34 段）**：繞圈不限制（自行承擔）、推薦用名字不用 PID、其餘照推薦、kernel 依賴鏈軟性檢查（登記時報依賴、起的人自己問、daemon 可選「不准成圈、拒登記」）；「可以來做小實驗，隨意做」。我實測跑著的 proc 的天空改得了（nsenter 進去 mount，t=4 看到）。派 opus 子 agent 做 `proto9/experiments/sky-1125/`（十項，見同一夾「第四輪」），它不 commit，回來我重跑、查殘留再交。
@@ -197,7 +197,7 @@
 
 ## 2026-11-24 晚（家機）
 
-- **聊 aos 的目標（compact 後，模型換 fable）**：使用者口述六層目標（尋址與 index、_entry、_metainfo 與九軸、aos proc 界面、agent、kernel），要我派 opus 帶 sonnet 蒐集後再想。原話照他交代整理進 `wf/user/advice/`（`3cbaa0d34`）。蒐集報告、我的第一輪反饋、原話都在 [aos的目標-1124](../../../proto8/thinking/2026-11/24/aos的目標-1124/README.md)；**三題等他**（proc 界面要不要先寫一頁規格、九軸定不定稿、kernel 要不要拿非 LLM 的資源實測），progress `aos-goals-1124`。他 23:10 睡，回來接著談；這是聊想法，沒派工，別自己開工。
+- **聊 aos 的目標（compact 後，模型換 fable）**：使用者口述六層目標（尋址與 index、_entry、_metainfo 與九軸、aos proc 界面、agent、kernel），要我派 opus 帶 sonnet 蒐集後再想。原話照他交代整理進 `wf/user/advice/`（`3cbaa0d34`）。蒐集報告、我的第一輪反饋、原話都在 [aos的目標-1124](../../../thinking/2026-11/24/aos的目標-1124/README.md)；**三題等他**（proc 界面要不要先寫一頁規格、九軸定不定稿、kernel 要不要拿非 LLM 的資源實測），progress `aos-goals-1124`。他 23:10 睡，回來接著談；這是聊想法，沒派工，別自己開工。
 - **第二輪（23:1x）**：使用者「最後兩分鐘，再來一次回答，回答好後記錄下來並push：你覺得未來該怎麼發展？順帶一體_metainfo我確實打算拿他當kernel的判斷標準，並且有所謂客觀主觀的後續發展。」——我答了五步順序與客觀（能不能）／主觀（值不值得），記在同一夾 README「第二輪」；照他說的推了這一次。`_metainfo` 當 kernel 判斷標準是**他說的方向**，五步順序是我的意見、沒定。
 - **第三輪（23:1x）**：使用者更正「我是說，在kernel之上」——他問的是 kernel 之上還有什麼，我第二輪答偏成路線順序。重答：kernel 之上是「改結構的那一層」（把 aos 這棵樹當硬體；生長／Aurbis Development Pattern 的位置；耦合度這類只能量的資源歸這層；主觀屬性在這層用），再上是「多個主人之間」（身分、信譽、交換），最頂是人。記在同一夾 README「第三輪」，照同一句「回答好後記錄下來並push」又推了一次。**之後沒有 push 授權。**
 - **23:00 那次推已用掉**：使用者改口「那之前推就好」（23:10 前），22:58 推了 `be448758e..3cbaa0d34`（21 個 commit），鐘 `push-2300` 拿掉了。**現在沒有 push 授權**；之後的 commit（thinking 那夾、這份筆記）只在本地，要帶去公司得他再說推。

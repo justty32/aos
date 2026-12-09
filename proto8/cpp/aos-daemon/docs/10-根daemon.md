@@ -31,7 +31,7 @@ aos-daemon-ctl --daemon /absolute/image ping
 
 <details><summary>時鐘只放在根</summary>
 
-樹要時鐘就讓根帶（使用者 11-09「大家也通常只在root daemon才開」，[thinking clock-decouple](../../../thinking/2026-11/09/clock-decouple/README.md)）：根的 daemon.json `procs` 加一列、根的定義資料夾 `.env` 加一行，底下的子 daemon 什麼都不寫，照繼承聽根的鐘。
+樹要時鐘就讓根帶（使用者 11-09「大家也通常只在root daemon才開」，[thinking clock-decouple](../../../../thinking/2026-11/09/clock-decouple/README.md)）：根的 daemon.json `procs` 加一列、根的定義資料夾 `.env` 加一行，底下的子 daemon 什麼都不寫，照繼承聽根的鐘。
 
 ```json
 {"procs": {"_clock": {"exec": {"argv": ["aos-clock", {"$env": "AOS_DAEMON", "$path": "clock"}]}, "interval_ms": 1000, "auto_restart": true, "stuck_after_ms": 10000},

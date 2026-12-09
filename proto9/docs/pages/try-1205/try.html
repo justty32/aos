@@ -98,7 +98,7 @@ th{background:var(--out)}
 <li><b>一格</b>＝任何 <code>aos-call</code> 叫得動的東西（一支程式，或帶 <code>.aos/.exec</code> 的資料夾；資料夾被執行時先找 <code>.aos/.exec</code>，沒有才找 <code>.exec</code>）。整段對話從 stdin 進；stdout 不印＝對話不變，印了＝整份新的對話；結束碼選下一格，表裡接不住的碼回 <code>start</code>。</li>
 <li>唯一內建的格是 <code>wait</code>：先把答案交給在等的 <code>ask</code>，再睡到有人說話。閒著不輪詢、不吃 CPU。</li>
 <li><b>跑的時候不寫檔</b>：<code>state</code> 起來時寫一次（名字、PID），在哪一格問 <code>ctl state</code>（定・使用者 12-05「甲」）。</li>
-<li>規劃是 fable 寫的：<code>proto8/thinking/2026-12/05/fsm-agent規劃-1205.md</code>。</li>
+<li>規劃是 fable 寫的：<code>thinking/2026-12/05/fsm-agent規劃-1205.md</code>。</li>
 </ul></details>
 <details><summary>跟 proto8 的 agent-fsm 比：照了什麼、沒照什麼</summary><ul>
 <li><b>照的</b>：<code>fsm.json</code> 的格式原樣（<code>start</code>、<code>states</code>、<code>exec</code>、<code>next</code>）；主程式只看結束碼、不管格裡怎麼做；加狀態＝表加一格；格是獨立的程式，什麼語言都行。</li>

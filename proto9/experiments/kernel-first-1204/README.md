@@ -1,6 +1,6 @@
 # kernel-first-1204：第一版 aos kernel 與 proc 介面，親手試的小原型
 
-**結論：照 [kernel與proc第一版-1204](../../../proto8/thinking/2026-12/04/kernel與proc第一版-1204.md)（第 3 版，12-04 午照第 21、22 段改過的）做出來了：能起、能 kill，就這樣。** 三支程式：`aos-call`（call 的分派）、`aos-kernel`（最小的 kernel，Python 標準庫）、`aos-kclient`（`K/exec` 與 `K/procs_ctl` 背後的那支小程式）。kernel 起的每一隻各放進自己的 cgroup，所以 kill 一隻＝連它直接 call 出來的一起收，kill 一個 kernel＝底下一整棵一起收，`setsid` 也逃不掉。`procs_ctl` 是 call 的小程式，會回結果碼；kernel 死了馬上回 125。規格第 8 節十條行為都跑得出來（下面「介面與行為」）。`python3 tests/run.py` 73 項全過，約 20 秒，跑完不留行程、cgroup、暫存夾。
+**結論：照 [kernel與proc第一版-1204](../../../thinking/2026-12/04/kernel與proc第一版-1204.md)（第 3 版，12-04 午照第 21、22 段改過的）做出來了：能起、能 kill，就這樣。** 三支程式：`aos-call`（call 的分派）、`aos-kernel`（最小的 kernel，Python 標準庫）、`aos-kclient`（`K/exec` 與 `K/procs_ctl` 背後的那支小程式）。kernel 起的每一隻各放進自己的 cgroup，所以 kill 一隻＝連它直接 call 出來的一起收，kill 一個 kernel＝底下一整棵一起收，`setsid` 也逃不掉。`procs_ctl` 是 call 的小程式，會回結果碼；kernel 死了馬上回 125。規格第 8 節十條行為都跑得出來（下面「介面與行為」）。`python3 tests/run.py` 73 項全過，約 20 秒，跑完不留行程、cgroup、暫存夾。
 
 12-04 午改版（使用者第 21 段「都按照推薦」、第 23 段「極輕量、單純，KISS原則」）：`procs_ctl` 從具名管道改成 call 的小程式；kill 改成用 cgroup 圈；判活加「不是殭屍」。具名管道那套整個刪了；`aos-kexec` 併進 `aos-kclient`。
 
@@ -128,7 +128,7 @@ kernel 起來時看自己所在的 cgroup 能不能寫（這台：systemd 交給
 ## 沒做的
 
 - 規格說延後、或使用者說不做的：停／繼續、再起、`status`、`src`、`forget`、服從程度與擋冒名、起的時候指定名字、只從名冊拿掉不殺、搬走。
-  - （12-05 晚補：obey 定了——一組開關 `stop`、`kill`、`tree`，add 時設定，沒寫只有 `kill`；見 [12-05 第 61～63 段](../../../proto8/thinking/2026-12/05/介面表示規範-1205.md)。）
+  - （12-05 晚補：obey 定了——一組開關 `stop`、`kill`、`tree`，add 時設定，沒寫只有 `kill`；見 [12-05 第 61～63 段](../../../thinking/2026-12/05/介面表示規範-1205.md)。）
 - call `X/m` 的查找、放進裡面的入口 `/.aos/kernel/…`、namespace。
 
 ## 量到的數字

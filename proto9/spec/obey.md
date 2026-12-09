@@ -1,4 +1,4 @@
-這份是 [proto9/py/aos-kernel](../py/aos-kernel) 照著做的 obey（12-05）：被 kernel 管的那隻願意配合到什麼程度。現行的 [aos/kernel.md](aos/kernel.md) 沒有 obey，kill 以那份為準；這份只管 py/aos-kernel、aos-kclient 與 tests/run.sh 第 6 節。條文裡的「第 N 段」是 [介面表示規範-1205](../../proto8/thinking/2026-12/05/介面表示規範-1205.md) 的段號。
+這份是 [proto9/py/aos-kernel](../py/aos-kernel) 照著做的 obey（12-05）：被 kernel 管的那隻願意配合到什麼程度。現行的 [aos/kernel.md](aos/kernel.md) 沒有 obey，kill 以那份為準；這份只管 py/aos-kernel、aos-kclient 與 tests/run.sh 第 6 節。條文裡的「第 N 段」是 [介面表示規範-1205](../../thinking/2026-12/05/介面表示規範-1205.md) 的段號。
 
 # obey
 

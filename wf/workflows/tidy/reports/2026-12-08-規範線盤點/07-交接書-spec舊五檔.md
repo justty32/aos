@@ -28,7 +28,7 @@
 
 | 產物 | 路徑 |
 |---|---|
-| 報告（五檔改前改後的第一行、README 開頭改前改後、bytes） | `/home/guanyu/repo/aos/proto8/thinking/2026-12/<動手那天>/tidy-spec-old.md`（用 `day_upsert` 登記） |
+| 報告（五檔改前改後的第一行、README 開頭改前改後、bytes） | `/home/guanyu/repo/aos/thinking/2026-12/<動手那天>/tidy-spec-old.md`（用 `day_upsert` 登記） |
 
 報告最後一段「以後任務書該點名的做法」。
 

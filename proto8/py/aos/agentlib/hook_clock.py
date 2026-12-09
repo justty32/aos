@@ -1,6 +1,6 @@
 """hook_clock - the agent's on_clock hooks: read the clock, compare with the cycle recorded last time, run the hook only when it is due (clock_tick); the first check after a loop start runs at once.
 
-Design: proto8/thinking/2026-11/11/clock-hook (the user 11-11 "hook就可以添加一個類型……去看指定的clock proc……每隔十個cycle就幹嘛，
+Design: thinking/2026-11/11/clock-hook (the user 11-11 "hook就可以添加一個類型……去看指定的clock proc……每隔十個cycle就幹嘛，
 或是透過cycle換算，若超過十秒就幹嘛"; decided inside the process, a handler starts only when due). Moved out of hooks.py
 11-20 (file size). The entry keys (CLOCK_KEYS) and their checks stay in hooks.py. Caller: the agent_hooks remote (clock_tick).
 11-21 (line top-1121-hooknew, the user's fourth layer: aos-hook fire does nothing agent-specific): "a loop start" is no

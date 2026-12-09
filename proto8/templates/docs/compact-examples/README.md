@@ -4,7 +4,7 @@ compact 前後 hook 的範例 handler（compact 第 5 刀，11-25）：給人抄
 
 ← [agent-fsm 說明「壓縮前後的 hook」](../02-agent-fsm.md#壓縮前後的-hook)｜[eca-claude 說明「壓縮前後的 hook 點」](../01-eca-claude.md)
 
-使用者 11-21：「compact這塊，反正各agent有需要的，可以自訂自己的compact程式和流程」；11-25 對 compact 第 5 刀（範例 handler）說「做」。所以這裡是**給人抄的範例**：範本（agent-fsm、eca-claude）預設一支都不掛，要用就掛到自己那隻上。預設把 todo 補回對話會碰到 11-11 T1「不帶，腦自己查」（[06-衝突 第 2 條](../../../thinking/2026-11/21/compact-改進規劃-1121/06-衝突.md)），所以不預設；各家自己的 agent 掛是那隻自己的事。
+使用者 11-21：「compact這塊，反正各agent有需要的，可以自訂自己的compact程式和流程」；11-25 對 compact 第 5 刀（範例 handler）說「做」。所以這裡是**給人抄的範例**：範本（agent-fsm、eca-claude）預設一支都不掛，要用就掛到自己那隻上。預設把 todo 補回對話會碰到 11-11 T1「不帶，腦自己查」（[06-衝突 第 2 條](../../../../thinking/2026-11/21/compact-改進規劃-1121/06-衝突.md)），所以不預設；各家自己的 agent 掛是那隻自己的事。
 
 | 檔 | 掛哪一點 | 做什麼 | 哪種身體 |
 |---|---|---|---|

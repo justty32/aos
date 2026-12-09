@@ -118,7 +118,7 @@ footer{color:var(--muted);font-size:14px;margin-top:32px}
 </section>
 
 <footer>
-  <p>來源：<code>proto8/thinking/2026-12/06/aos樹即lua-1206.md</code>（fable）、<code>aos樹即lua-argon-1206.md</code>（Argon）、<code>aos樹即lua-neon-1206.md</code>（Neon）、<code>proto9/experiments/quad-1206/README.md</code>（四合一第 5 刀）、<code>proto9/spec/iface.md</code>、<code>proto9/spec/tool.md</code>。「推薦」是報告寫的推薦；「現況」是這幾刀先做了、你可以撤的【擬】。</p>
+  <p>來源：<code>thinking/2026-12/06/aos樹即lua-1206.md</code>（fable）、<code>aos樹即lua-argon-1206.md</code>（Argon）、<code>aos樹即lua-neon-1206.md</code>（Neon）、<code>proto9/experiments/quad-1206/README.md</code>（四合一第 5 刀）、<code>proto9/spec/iface.md</code>、<code>proto9/spec/tool.md</code>。「推薦」是報告寫的推薦；「現況」是這幾刀先做了、你可以撤的【擬】。</p>
 </footer>
 </main>
 
@@ -214,7 +214,7 @@ const G = [
  d:`<ul><li>fable 題 1（stdout 當回傳值）與題 2（「否」跟「壞了」分開）合成這題，兩題 fable 都推甲。只要一半也行，回覆時寫「A1 甲（只要前半）」。</li>
 <li>依據：Lua 的 <code>pcall</code>、Go 的 <code>v, ok := x.(T)</code> 都把「答案是否」和「出錯」分開。現在只有 <code>iface-check</code>、tool 介面自己用 1／2 分（tool.md §4），v0.1 只說 0 與非 0；tool、funcs 已經把 stdout 當答案回給模型，基礎卻寫「先不管」。</li>
 <li>Argon、Neon 沒單獨出題；Neon 原則二說呼叫邊界要「明確歸責」（叫的人傳錯，還是工具吐錯），方向相同。</li></ul>
-<p class="src">報告：proto8/thinking/2026-12/06/aos樹即lua-1206.md「給他的題」題 1、2｜commit 1e489c296</p>`},
+<p class="src">報告：thinking/2026-12/06/aos樹即lua-1206.md「給他的題」題 1、2｜commit 1e489c296</p>`},
 {id:'A2', t:'一支程式被執行時，怎麼知道「我是哪一個」？',
  o:[
   {k:'甲', rec:'推薦', x:'明著告訴它：執行時多給一個環境變數（環境變數＝程式啟動時拿到的一組「名字＝值」），說「你是這個夾」。', c:'代價：exec 的約定多一條；但經過連結、入口搬家都不怕。'},

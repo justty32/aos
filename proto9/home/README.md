@@ -14,4 +14,4 @@ proto9 以前的固定 AOS_HOME（`bin -> ../py`、`iface -> ../iface` 兩條連
 
 ## 以前寫的「export AOS_HOME=…/proto9/home」
 
-12-06～12-08 的筆記、教學頁（`proto9/docs/pages/` 底下幾頁）、`experiments/try-1205/README.md` 與 `proto8/thinking/` 裡的調查寫著 `export AOS_HOME=~/repo/aos/proto9/home`；那些是當時的紀錄，不改。照著做現在會找不到 `$AOS_HOME/bin/…`：改裝一份（上面），或在 `proto9/py` 的測試裡照舊用 `tests/aos-home.sh` 在暫存夾另做一個。
+12-06～12-08 的筆記、教學頁（`proto9/docs/pages/` 底下幾頁）、`experiments/try-1205/README.md` 與 `thinking/` 裡的調查寫著 `export AOS_HOME=~/repo/aos/proto9/home`；那些是當時的紀錄，不改。照著做現在會找不到 `$AOS_HOME/bin/…`：改裝一份（上面），或在 `proto9/py` 的測試裡照舊用 `tests/aos-home.sh` 在暫存夾另做一個。

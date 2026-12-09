@@ -4,7 +4,7 @@
 
 **一句話**：在 agent 身上掛「某件事發生時跑這支」——信要進對話、工具要跑／跑完、腦叫失敗、多了工具、起來／停下、每一格前後、時鐘走到了；被跑的那支從 stdin 收到一份事件 JSON，在能改、能攔的點上還能改掉或攔下那件事。
 
-使用者 11-10 晚：「還有self_hook，用於在有東西進到queue，或是一些事件發生，比如呼叫了某特定工具，比如brain呼叫失敗，或是新增了某些特定工具之類時，執行指定aos函數。」設計在 [圖紙](../../../../../thinking/2026-11/10/self-family/hook/01-圖紙.md)；11-21 使用者把整套簡化成「第四層」（[現在怎麼寫](../../../../../thinking/2026-11/21/hook-新格式施工-1121/01-現在怎麼寫.md)）：
+使用者 11-10 晚：「還有self_hook，用於在有東西進到queue，或是一些事件發生，比如呼叫了某特定工具，比如brain呼叫失敗，或是新增了某些特定工具之類時，執行指定aos函數。」設計在 [圖紙](../../../../../../thinking/2026-11/10/self-family/hook/01-圖紙.md)；11-21 使用者把整套簡化成「第四層」（[現在怎麼寫](../../../../../../thinking/2026-11/21/hook-新格式施工-1121/01-現在怎麼寫.md)）：
 
 - **引擎**（[py/aos/hook_run.py](../../../hook_run.py)）只做一件事：照名字一個一個起 handler、交回各自的退出碼與 stdout。框架站、`aos-hook fire` 用的同一份。
 - **agent 一家自己的規矩**（哪些點能攔、能改哪些鍵、`condition` 比什麼、失敗怎麼算）寫在程式 [py/aos/agentlib/hooks.py](../../../agentlib/hooks.py) 的 `POINTS`；agent-fsm 四格、aos-eca-turn、aos-mcp、`aos-agent hook` 共用它。
@@ -36,7 +36,7 @@
 
 ## 起來與停下
 
-使用者 11-11 選「起來與停下」、掛哪層選「aos-loop 自己加」、sleep 算停下（「算。然後hook這邊可以細分出更多細類。目前就先這樣就好。」；[thinking clock-hook](../../../../../thinking/2026-11/11/clock-hook/README.md)）。aos-loop 只認通用的 `on_start`／`on_stop` 鍵（[aos-loop 01](../../../../../cpp/aos-loop/docs/01-用法.md)），範本的 loop.json 把它們接到 [`aos-hook fire`](../../hook/README.md)：`aos-hook fire -q --stop-on-nonzero --def $AOS_CD after_start|after_stop`，照這隻 `interfaces.json` 的 `hookeds` 跑。事件 JSON 只有共通三欄；`after_stop` 的碼、訊號、原因 handler 自己讀環境變數 `AOS_LOOP_CODE`、`AOS_LOOP_SIGNAL`、`AOS_LOOP_CAUSE`。
+使用者 11-11 選「起來與停下」、掛哪層選「aos-loop 自己加」、sleep 算停下（「算。然後hook這邊可以細分出更多細類。目前就先這樣就好。」；[thinking clock-hook](../../../../../../thinking/2026-11/11/clock-hook/README.md)）。aos-loop 只認通用的 `on_start`／`on_stop` 鍵（[aos-loop 01](../../../../../cpp/aos-loop/docs/01-用法.md)），範本的 loop.json 把它們接到 [`aos-hook fire`](../../hook/README.md)：`aos-hook fire -q --stop-on-nonzero --def $AOS_CD after_start|after_stop`，照這隻 `interfaces.json` 的 `hookeds` 跑。事件 JSON 只有共通三欄；`after_stop` 的碼、訊號、原因 handler 自己讀環境變數 `AOS_LOOP_CODE`、`AOS_LOOP_SIGNAL`、`AOS_LOOP_CAUSE`。
 
 - 跑得到：起來（`ctl add`／`start`、開門 wake、auto_restart 重起都是新起一支）；停下（`ctl stop`＝`AOS_LOOP_CODE` 0、`sleep`／`rm`／daemon 收工＝SIGTERM、碼 143、訊號 15、身體失敗＝那個碼）。
 - 跑不到：kill -9（之後 auto_restart 重起會有一次 `after_start`、中間沒有 `after_stop`）；daemon 被 kill -9 後 adopt 接回的 loop 沒重起，不會再跑 `after_start`。pause 不算停下（loop 還活著）。
@@ -69,7 +69,7 @@
 - **第一次立刻跑**（使用者 11-11 選「起來就先觸發一次」：「一起來立刻跑一次，之後照間隔。每次睡醒、重起也都會先跑一次。」）：沒有狀態檔、時鐘換了、cycle 倒退（根重起、換台）、或是換了一次 loop（狀態檔記著當時 `<stack>/state.json` 的 `boot_id`、`pid`、`started_at_ticks`，對不上＝ctl add／start、開門 wake、auto_restart，含 kill -9 之後的重起）＝馬上跑一次並記基準，事件 `first: true`、`last_cycle: null`、`missed: 0`。所以不管 loop.json 有沒有接 `on_start`，起來後第一次看時鐘一定跑一次；範本的 `timer` 因此每次起來都跑一次 hook_noop（什麼都不做，無害）。
 - **時鐘不在**（`AOS_CLOCK` 沒設、檔不在、內容壞、proc 不在表上）＝不跑、不讓 agent 停；warning 只在原因變了時印一次（記在狀態檔）。
 - handler 不讓腦看到任何東西（history 不多一則）；要叫腦就自己往事件 `stack` 的 `queue` 寄信（`aos-post send STACK/queue`，body `{"role": "user", "content": "…"}`）。stdout 不讀；失敗＝一行 warning（`on_clock` 不能攔）；`timeout_ms` 照通用語意。先記再跑：handler 失敗也不會每拍重跑。
-- 兩個 hook 看同一個時鐘＝各記各的狀態檔。範本 agent-fsm、eca-claude 預設帶一格 `timer`（每 300000 ms、[hook_noop](../../../../tools/agent/hook_noop/_entry) 什麼都不做）當掛點，用同名蓋過去就換成自己的；另帶一格 `mail_notify`（每 60000 ms＝每 1 分鐘、[mail_notify](../../../../tools/agent/mail_notify/_entry)：有還沒通知過的新信才往 queue 寄一則 `[aos] new_mail: …`；`first`（起來、睡醒、重起那次）照 `notified.json` 比：睡前提醒過的不再提、睡著時新到的提醒一次，全新起來（沒有 `notified.json`，且 agent stack 的 `history.jsonl` 不在或是空的）＝只把信箱裡已經在等的記成已知；跑過的 stack（有非空 history）當睡醒，在等的提醒一次；[mail-notify](../../../../../thinking/2026-11/11/mail-notify.md)，間隔與 `first` 照使用者 11-11「每 1 分鐘」「只提醒新到的」「睡著時新到的要提」，[backlog-rulings](../../../../../thinking/2026-11/11/backlog-rulings.md)）。同一隻掛幾個 on_clock 都行，各自的間隔、各自的狀態檔（daemon 的時鐘是基礎間隔，每個 hook 各自除頻）；`hook rm mail_notify`＝免打擾、`hook add --replace -n mail_notify --event on_clock --every-ms N …`＝改間隔。
+- 兩個 hook 看同一個時鐘＝各記各的狀態檔。範本 agent-fsm、eca-claude 預設帶一格 `timer`（每 300000 ms、[hook_noop](../../../../tools/agent/hook_noop/_entry) 什麼都不做）當掛點，用同名蓋過去就換成自己的；另帶一格 `mail_notify`（每 60000 ms＝每 1 分鐘、[mail_notify](../../../../tools/agent/mail_notify/_entry)：有還沒通知過的新信才往 queue 寄一則 `[aos] new_mail: …`；`first`（起來、睡醒、重起那次）照 `notified.json` 比：睡前提醒過的不再提、睡著時新到的提醒一次，全新起來（沒有 `notified.json`，且 agent stack 的 `history.jsonl` 不在或是空的）＝只把信箱裡已經在等的記成已知；跑過的 stack（有非空 history）當睡醒，在等的提醒一次；[mail-notify](../../../../../../thinking/2026-11/11/mail-notify.md)，間隔與 `first` 照使用者 11-11「每 1 分鐘」「只提醒新到的」「睡著時新到的要提」，[backlog-rulings](../../../../../../thinking/2026-11/11/backlog-rulings.md)）。同一隻掛幾個 on_clock 都行，各自的間隔、各自的狀態檔（daemon 的時鐘是基礎間隔，每個 hook 各自除頻）；`hook rm mail_notify`＝免打擾、`hook add --replace -n mail_notify --event on_clock --every-ms N …`＝改間隔。
 
 ## 回話協定
 
@@ -85,7 +85,7 @@ agent 自己發的點（表上前七個）照 `agentlib/hooks.py` 的 `POINTS` �
 
 ## 選項
 
-**鍵名與事件名**照 C#／Java 的 hook 慣例（[tonight-rulings](../../../../../thinking/2026-11/10/tonight-rulings/README.md)；使用者 11-10「hook這塊，主要走A, 但filter改condition。」）。引擎只看 `event`、`handler`、`timeout_ms`；其餘是 agent 一家自己的鍵。
+**鍵名與事件名**照 C#／Java 的 hook 慣例（[tonight-rulings](../../../../../../thinking/2026-11/10/tonight-rulings/README.md)；使用者 11-10「hook這塊，主要走A, 但filter改condition。」）。引擎只看 `event`、`handler`、`timeout_ms`；其餘是 agent 一家自己的鍵。
 
 | 鍵（`add` 的旗標） | 意思 | 預設 |
 |---|---|---|

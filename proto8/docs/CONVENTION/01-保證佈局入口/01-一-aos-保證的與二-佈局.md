@@ -6,7 +6,7 @@ aos 保證的底——六個環境變數（`AOS_ENTRY`、`AOS_WS`、`AOS_STACK`�
 
 ## 二、佈局（每檔一句）
 
-狀態表一律寫在 `fsm.json`（§ 10 使用者「好主意」）；每一格是一個資料夾程式或一張單子（P-09；待裁網頁 條文-10-佈局P09 選 A），範本的格是單子、叫範本資料夾裡的一支程式檔（P-27）。fsm 停在哪格記在 stack 的 `stage.txt`（使用者 11-04 題 10「fsm改名，嘗試用同義詞」，[four-elements 07](../../../thinking/2026-11/04/four-elements/07-實作步驟.md) 步 3；fsm.json 的 `start`／`states` 不改），不寫 trace（N-39）。標準範本是走 queue 的 [templates/agents/agent-fsm](../../../templates/README.md#agent-fsm)（P-27、P-08）：`_entry` 是沒 `+x` 的 JSON，四格 idle／think／wait／act 都是單子叫範本裡的 python，沒有資料夾格。下面這棵樹照那一夾現在有的檔寫（逐檔的完整說明在 [agent-fsm 說明](../../../templates/docs/02-agent-fsm.md)）。
+狀態表一律寫在 `fsm.json`（§ 10 使用者「好主意」）；每一格是一個資料夾程式或一張單子（P-09；待裁網頁 條文-10-佈局P09 選 A），範本的格是單子、叫範本資料夾裡的一支程式檔（P-27）。fsm 停在哪格記在 stack 的 `stage.txt`（使用者 11-04 題 10「fsm改名，嘗試用同義詞」，[four-elements 07](../../../../thinking/2026-11/04/four-elements/07-實作步驟.md) 步 3；fsm.json 的 `start`／`states` 不改），不寫 trace（N-39）。標準範本是走 queue 的 [templates/agents/agent-fsm](../../../templates/README.md#agent-fsm)（P-27、P-08）：`_entry` 是沒 `+x` 的 JSON，四格 idle／think／wait／act 都是單子叫範本裡的 python，沒有資料夾格。下面這棵樹照那一夾現在有的檔寫（逐檔的完整說明在 [agent-fsm 說明](../../../templates/docs/02-agent-fsm.md)）。
 
 ```
 agent-fsm/                 一個 agent＝一個資料夾程式（§ 1）
@@ -42,10 +42,10 @@ workspace/                 ＝$AOS_WS，使用者的（§ 2）；範本不在裡
     tools/<登記名>/        工具的小格＝它的 stack（P-17）；工具真的寫東西才建
 ```
 
-上面 stack 那幾列是在空工作區實跑三拍（空 queue 一拍、投一封信後兩拍，停在 `wait`、還沒寄）看到的，加上 `wait.py`、`act.py` 檔頭寫的 `pending.txt`、`reply/`、`tools/<登記名>/`。測試不放在範本裡，在 [`templates/tests/agent-fsm/`](../../../templates/README.md)；範本裡沒有捷徑（symlink），工具都登記 lib 那格，`cp -r` 抄到哪都能跑（使用者 11-10「啊？範本不該有tests。有的話就跟着抄。」，[tonight-rulings](../../../thinking/2026-11/10/tonight-rulings/README.md) 題 5；[templates-cp](../../../thinking/2026-11/10/templates-cp/README.md)）。
+上面 stack 那幾列是在空工作區實跑三拍（空 queue 一拍、投一封信後兩拍，停在 `wait`、還沒寄）看到的，加上 `wait.py`、`act.py` 檔頭寫的 `pending.txt`、`reply/`、`tools/<登記名>/`。測試不放在範本裡，在 [`templates/tests/agent-fsm/`](../../../templates/README.md)；範本裡沒有捷徑（symlink），工具都登記 lib 那格，`cp -r` 抄到哪都能跑（使用者 11-10「啊？範本不該有tests。有的話就跟着抄。」，[tonight-rulings](../../../../thinking/2026-11/10/tonight-rulings/README.md) 題 5；[templates-cp](../../../../thinking/2026-11/10/templates-cp/README.md)）。
 
 stack 樹就是呼叫樹：工具的小格在 `.stack/tools/<登記名>/`，工具自己再叫別人就再往下長一層 `tools/<名>/`（P-38、P-17）。
 
 被叫的沒給工作區就沿用呼叫方的 `AOS_WS`，要另放才明給 `--ws`（使用者「移除P-32」）。
 
-**時鐘**只放在**根** daemon——根的 daemon.json `procs` 帶一列跑 `aos-clock` 的普通 proc（範本名 `_clock`）＋根定義資料夾 `.env` 一行 `AOS_CLOCK=${AOS_STACK}/clock`；`kernel/*` 等子 daemon 範本預設不帶，照繼承聽外層的鐘，有特殊需求的由人手動加。aos-daemon 程式不認時鐘、沒有 `clock` key。使用者 11-09「預設聽外層。然後開clock這個選項，daemon設定檔預設是不開。大家也通常只在root daemon才開，除非有特殊需求。」（[thinking clock-decouple](../../../thinking/2026-11/09/clock-decouple/README.md)；寫法見 [aos-daemon docs/02](../../../cpp/aos-daemon/docs/02-看寫法決定怎麼起.md#時鐘普通一列)）。
+**時鐘**只放在**根** daemon——根的 daemon.json `procs` 帶一列跑 `aos-clock` 的普通 proc（範本名 `_clock`）＋根定義資料夾 `.env` 一行 `AOS_CLOCK=${AOS_STACK}/clock`；`kernel/*` 等子 daemon 範本預設不帶，照繼承聽外層的鐘，有特殊需求的由人手動加。aos-daemon 程式不認時鐘、沒有 `clock` key。使用者 11-09「預設聽外層。然後開clock這個選項，daemon設定檔預設是不開。大家也通常只在root daemon才開，除非有特殊需求。」（[thinking clock-decouple](../../../../thinking/2026-11/09/clock-decouple/README.md)；寫法見 [aos-daemon docs/02](../../../cpp/aos-daemon/docs/02-看寫法決定怎麼起.md#時鐘普通一列)）。

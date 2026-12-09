@@ -1,6 +1,6 @@
 # 11-07 sol 審查 B 區：lift-to-norms 那批條文（N-65～N-67、C-76～C-83、P-45／P-46、附註改讀）跟使用者原話對不對
 
-← [01-設定檔](01-設定檔.md)｜審的是 `76297cae1`（第一輪：NORMS／CONVENTION 由 codex sol 寫、CONCEPTS 由 claude opus 寫）與 `7864becdc`（第二輪：C-83、N-67，claude）；規劃在 [lift-to-norms](../../../../../proto8/thinking/2026-11/06/lift-to-norms/README.md)。B 隊（fable 隊長＋三個 opus 分 NORMS／CONCEPTS／CONVENTION），11-07。只出報告、沒改任何檔。
+← [01-設定檔](01-設定檔.md)｜審的是 `76297cae1`（第一輪：NORMS／CONVENTION 由 codex sol 寫、CONCEPTS 由 claude opus 寫）與 `7864becdc`（第二輪：C-83、N-67，claude）；規劃在 [lift-to-norms](../../../../../thinking/2026-11/06/lift-to-norms/README.md)。B 隊（fable 隊長＋三個 opus 分 NORMS／CONCEPTS／CONVENTION），11-07。只出報告、沒改任何檔。
 
 ## 這區白話總結
 

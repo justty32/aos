@@ -1,6 +1,6 @@
 """hook_point - where a definition's hook files are (the "hooks" and "hookeds" keys at the top of its interfaces.json, directives allowed) and how to read hook point declarations.
 
-Design: the user 11-21 (proto8/thinking/2026-11/21/hook-points-格式-使用者審-1121.md, 6th to 8th): one declaration file is
+Design: the user 11-21 (thinking/2026-11/21/hook-points-格式-使用者審-1121.md, 6th to 8th): one declaration file is
 an object whose keys are hook ids, each with a required input schema, other keys free ("硬性規定要有id，要有input
 schema，剩下其他key就是想放啥放啥"); interfaces.json says "hooks" (what can be hooked) and "hookeds" (what is hooked), a file
 name or an array of them, "interfaces.json必須支援指示詞"; kernel 11-21 1st/2nd: both keys at the top of interfaces.json.

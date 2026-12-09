@@ -1,6 +1,6 @@
 # proto8/py/aos/apps/hook — aos-hook 指令（讓任何子程式提供 hook 點），與 aos-loop 那一層的 hook 點宣告
 
-← [cmd](../../../docs/05-commands.md)｜**hook 總文件（整套怎麼回事）：[docs/](docs/README.md)**｜跑 hook 的引擎：[aos.hook_run](../../hook_run.py)｜讀被勾清單：[aos.hook_lists](../../hook_lists.py)｜interfaces.json 的 hooks／hookeds 與宣告：[aos.hook_point](../../hook_point.py)｜現在的樣子：[hook 新格式施工 01](../../../../thinking/2026-11/21/hook-新格式施工-1121/01-現在怎麼寫.md)（設計沿革：[aos-hook-plan-1120](../../../../thinking/2026-11/20/aos-hook-plan-1120/05-發事件指令.md)、[aos-hook-簡化-1121](../../../../thinking/2026-11/21/aos-hook-簡化-1121/07-使用者已答.md)）
+← [cmd](../../../docs/05-commands.md)｜**hook 總文件（整套怎麼回事）：[docs/](docs/README.md)**｜跑 hook 的引擎：[aos.hook_run](../../hook_run.py)｜讀被勾清單：[aos.hook_lists](../../hook_lists.py)｜interfaces.json 的 hooks／hookeds 與宣告：[aos.hook_point](../../hook_point.py)｜現在的樣子：[hook 新格式施工 01](../../../../../thinking/2026-11/21/hook-新格式施工-1121/01-現在怎麼寫.md)（設計沿革：[aos-hook-plan-1120](../../../../../thinking/2026-11/20/aos-hook-plan-1120/05-發事件指令.md)、[aos-hook-簡化-1121](../../../../../thinking/2026-11/21/aos-hook-簡化-1121/07-使用者已答.md)）
 
 | 檔 | 是什麼 |
 |---|---|
@@ -69,11 +69,11 @@ else if (r.code != 0) { /* a hook failed; aos-hook printed its error line */ }
 - **stdout**：一行 JSON `{"event": EVENT, "hooks": [{"hook": 名, "code": 退出碼, "stdout": "…", "error": null}, …]}`；逾時或起不來的那個 `code` 是 `null`、`error` 是原因（stderr 另一行 warning）。沒人掛＝`"hooks": []`。
 - **結束碼**：0＝跑完了（不管 handler 退什麼；沒人掛也是 0）。`--stop-on-nonzero`＝第一個退非 0 的就停、用它的碼退出：10 不印錯誤行（N-43 的「不」）；其他碼印 `aos-hook: error: HookFailed hook NAME (event EVENT) exited N`；逾時／起不來＝退 1、`HookFailed`。1＝錯，stderr 一行 `aos-hook: error: CODE reason`、stdout 不印：`ArgumentsBad`、`HooksBad`、`InterfaceBad`、`StackMissing`、`HookFailed`，以及 `FlagUnknown`、`CommandUnknown`。
 - **範本與編譯出的 loop.json**：`on_start`／`on_stop` 一律接 `aos-hook fire -q --stop-on-nonzero --def $AOS_CD after_start|after_stop`；`on_before_run`／`on_after_run` 只在編譯時有 hook 掛那兩點才寫進去，手寫範本預設不接。handler 的退出碼因此原樣給 aos-loop：`before_run` 退 10＝跳過這圈；其他非 0（四個點都一樣，`after_run` 退 10 也算）＝loop 收工。
-- 誰都能發事件、替別人的 stack 跑 hook：不擋（[設計 05「邊緣」](../../../../thinking/2026-11/20/aos-hook-plan-1120/05-發事件指令.md#邊緣)）；handler 裡再叫 `aos-hook fire` 是連鎖觸發，不檢測。
+- 誰都能發事件、替別人的 stack 跑 hook：不擋（[設計 05「邊緣」](../../../../../thinking/2026-11/20/aos-hook-plan-1120/05-發事件指令.md#邊緣)）；handler 裡再叫 `aos-hook fire` 是連鎖觸發，不檢測。
 
 ## 成本
 
-每發一次＝起一支 Python（沒人掛約 36 毫秒；數字在[施工紀錄](../../../../thinking/2026-11/20/aos-hook-k4-1120.md#耗時)）；有 handler 時再加 handler 自己的。Python 寫的提供者直接 import 引擎（`aos.hook_run`），沒有這筆。
+每發一次＝起一支 Python（沒人掛約 36 毫秒；數字在[施工紀錄](../../../../../thinking/2026-11/20/aos-hook-k4-1120.md#耗時)）；有 handler 時再加 handler 自己的。Python 寫的提供者直接 import 引擎（`aos.hook_run`），沒有這筆。
 
 ## 測試
 

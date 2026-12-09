@@ -1,6 +1,6 @@
 ← [入口](../02-條文-lift-to-norms.md)｜涵蓋：CONCEPTS 那一路發現 1～5（C-47 寫反、C-83 ③、C-78、C-42 續、C-44 過時）｜上一份 [02b](02b-NORMS-6～10.md)｜下一份 [03b-CONCEPTS-6～10](03b-CONCEPTS-6～10.md)
 
-路徑相對 `proto8/docs/CONCEPTS/`；`TH/`＝`proto8/thinking/2026-11/`。image 範圍、C-81 三類四類在 01a／01b，這裡不重講。
+路徑相對 `proto8/docs/CONCEPTS/`；`TH/`＝`thinking/2026-11/`。image 範圍、C-81 三類四類在 01a／01b，這裡不重講。
 
 ## 1. C-47 的 11-06 註「掛不掛由 daemon 做」跟 C-47 自己的定義相反
 - **類別**：條文｜**嚴重度**：跟原話不符

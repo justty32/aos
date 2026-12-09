@@ -25,7 +25,7 @@
 
 ## 裡外同一個樣子：pack 夾本身就是一個 kernel 的夾（T4，11-30）【擬】（使用者 11-30「都先按推薦」「做」；可以單獨撤）
 
-**狀態：改了、有測試、審過一輪（低風險修了、未再審）**（見〈[第一輪審查](#第一輪審查11-30)〉）。出處：[完全體規劃-1130](../../../proto8/thinking/2026-11/30/完全體規劃-1130.md) 第二節讀法 4、5、6 與第四節（kernel 的佈局：`K/.aos/kernel/exec`、`K/.aos/decl/aos/description`）、[kernel-exec-1129](../kernel-exec-1129/README.md) 量到的「同一包外面看與裡面看不一樣、裡面沒有 `/.aos/kernel/exec`」。這一節以前各節寫的 `OUT/aos/…` 現在都是 `OUT/.aos/pack/…`（`OUT/aos` 留成指過去的 symlink，見下），子層的說明改放 `.aos/decl/aos/description`；全部改動列在下面〈用法改了什麼〉那張表。
+**狀態：改了、有測試、審過一輪（低風險修了、未再審）**（見〈[第一輪審查](#第一輪審查11-30)〉）。出處：[完全體規劃-1130](../../../thinking/2026-11/30/完全體規劃-1130.md) 第二節讀法 4、5、6 與第四節（kernel 的佈局：`K/.aos/kernel/exec`、`K/.aos/decl/aos/description`）、[kernel-exec-1129](../kernel-exec-1129/README.md) 量到的「同一包外面看與裡面看不一樣、裡面沒有 `/.aos/kernel/exec`」。這一節以前各節寫的 `OUT/aos/…` 現在都是 `OUT/.aos/pack/…`（`OUT/aos` 留成指過去的 symlink，見下），子層的說明改放 `.aos/decl/aos/description`；全部改動列在下面〈用法改了什麼〉那張表。
 
 ### 佈局
 
@@ -491,11 +491,11 @@ daemon 那邊什麼都不用改：`/run` 的 bind 本來就連底下的掛載（
 
 ## 在另一隻 pack 的包裡起（`--inside`、`--in`；11-29，使用者第 5 題甲）
 
-> **第三次審查（11-29，fable 只讀 `b99e666f4`）：沒有高風險。** `start -in` 與 `net {proc}` 沒有中、高風險；剩下的 `ctl mount`／`umount` M1～M3（今天以前就有的程式）已在 `d236481f1` 修掉並審過（沒有高風險）；當時列的是：M1（中，uid 0 的 proc 可以趁 `ctl mount` 暫時拿掉根的唯讀時一直開著寫入，讓根恢復唯讀失敗、從此可寫，`spawn.cpp:1364` 沒檢查回傳）、M2（中，`ctl umount` 的路徑中段會跟著 proc 放的 symlink，卸到別的掛載）、M3（低～中，`ctl mount` 建掛載點時用 daemon 的權限跟著 proc 的 symlink 建空夾／空檔）、L1～L3（低）。都要管理者下 `ctl mount`／`umount` 才會觸發。細節：[thinking pack實驗-1129 第 14.3 節](../../../proto8/thinking/2026-11/29/pack實驗-1129.md#143-第三次審查fable只讀-b99e666f4沒有高風險)。下面是第二次審查那一輪改了哪些（N1～N5，已過第三次審查）。
+> **第三次審查（11-29，fable 只讀 `b99e666f4`）：沒有高風險。** `start -in` 與 `net {proc}` 沒有中、高風險；剩下的 `ctl mount`／`umount` M1～M3（今天以前就有的程式）已在 `d236481f1` 修掉並審過（沒有高風險）；當時列的是：M1（中，uid 0 的 proc 可以趁 `ctl mount` 暫時拿掉根的唯讀時一直開著寫入，讓根恢復唯讀失敗、從此可寫，`spawn.cpp:1364` 沒檢查回傳）、M2（中，`ctl umount` 的路徑中段會跟著 proc 放的 symlink，卸到別的掛載）、M3（低～中，`ctl mount` 建掛載點時用 daemon 的權限跟著 proc 的 symlink 建空夾／空檔）、L1～L3（低）。都要管理者下 `ctl mount`／`umount` 才會觸發。細節：[thinking pack實驗-1129 第 14.3 節](../../../thinking/2026-11/29/pack實驗-1129.md#143-第三次審查fable只讀-b99e666f4沒有高風險)。下面是第二次審查那一輪改了哪些（N1～N5，已過第三次審查）。
 
-> 第二次審查（11-29，審 2b1631ab6）的 N1～N5 這一輪改了哪些（改完的程式過了第三次審查）：N1（高，PARENT 開自己的 user namespace 再 `chroot`，daemon 照 `/proc/<pid>/root` 把那裡當它的根）的前提已經被 a299b44a5 擋住（PARENT 的主行程離開 daemon 的 user namespace 就不起；測試在 a299b44a5 上就拒、在 2b1631ab6 上只開 user namespace 的那隻照起），這一輪再加：不用 `/proc/<pid>/root`、對根是 daemon 給 PARENT 組的那塊（tmpfs、唯讀、掛載 id 一樣）、根上的掛載不經 symlink 開並對掛載 id、抄 PARENT 的根最多 4096 個條目；N2（中，`ctl mount` 同樣照 `/proc/<pid>/root`）同樣改；N3（低，`stdout`／`stderr` 是 PARENT 放的 FIFO 會卡 10 秒）改成先看過是一般的檔才開；N4（低，child 的掛載點跟著 PARENT 放的 symlink、用 daemon 的權限建）改成不准經過 symlink、在 PARENT 的掛載上用 PARENT 的 uid 建；N5（小事）`setfsgid` 也查、child 進的 network namespace 要是 PARENT 起動時那份。細節：[aos-daemon 的 README](../../cpp/aos-daemon/README.md)「在另一隻的包裡起」、[thinking pack實驗-1129 第 14.2 節](../../../proto8/thinking/2026-11/29/pack實驗-1129.md#142-第二次審查fable只讀-2b1631ab6一個新的高風險)。
+> 第二次審查（11-29，審 2b1631ab6）的 N1～N5 這一輪改了哪些（改完的程式過了第三次審查）：N1（高，PARENT 開自己的 user namespace 再 `chroot`，daemon 照 `/proc/<pid>/root` 把那裡當它的根）的前提已經被 a299b44a5 擋住（PARENT 的主行程離開 daemon 的 user namespace 就不起；測試在 a299b44a5 上就拒、在 2b1631ab6 上只開 user namespace 的那隻照起），這一輪再加：不用 `/proc/<pid>/root`、對根是 daemon 給 PARENT 組的那塊（tmpfs、唯讀、掛載 id 一樣）、根上的掛載不經 symlink 開並對掛載 id、抄 PARENT 的根最多 4096 個條目；N2（中，`ctl mount` 同樣照 `/proc/<pid>/root`）同樣改；N3（低，`stdout`／`stderr` 是 PARENT 放的 FIFO 會卡 10 秒）改成先看過是一般的檔才開；N4（低，child 的掛載點跟著 PARENT 放的 symlink、用 daemon 的權限建）改成不准經過 symlink、在 PARENT 的掛載上用 PARENT 的 uid 建；N5（小事）`setfsgid` 也查、child 進的 network namespace 要是 PARENT 起動時那份。細節：[aos-daemon 的 README](../../cpp/aos-daemon/README.md)「在另一隻的包裡起」、[thinking pack實驗-1129 第 14.2 節](../../../thinking/2026-11/29/pack實驗-1129.md#142-第二次審查fable只讀-2b1631ab6一個新的高風險)。
 
-> **第一次審查（11-29）的 6 條**（aos-daemon 那邊：child 的天空改成進 PARENT 的 mount namespace、照它真的掛載樹複製，不再照路徑字串重放；child 給的路徑在 PARENT 裡開、一段 symlink 都不准經過、用 PARENT 的 uid 算權限）：PARENT 放 symlink、改資料夾名字、靠掛載先後，都拿不到 PARENT 自己沒有的了。跟著改的一樣：child 的 `stdout`、`stderr` 現在也是 PARENT 天空裡的路徑，`pack run --in` 把它們放在 PARENT 的 `/tmp/.pack-<名>.out`／`.err`、從外面經 `/proc/<PARENT 的 PID>/root` 讀（PARENT 看得到、改得到這兩個檔）（11-29 傍晚改：檔名加亂數 `/tmp/.pack-<名>-<亂數>.out`，用 openat2 從 PARENT 的根開、一段 symlink 都不跟、`O_EXCL` 新建，讀回用同一個開著的檔，見〈安全審查修了什麼〉H2）。留下的限制（Landlock ABI 小於 6 時 abstract socket 兩邊互通；child 沒自己的 `memory.max` 時能把整包推到 OOM）與細節見 [aos-daemon 的 README](../../cpp/aos-daemon/README.md)「在另一隻的包裡起」、[thinking pack實驗-1129 第 14 節](../../../proto8/thinking/2026-11/29/pack實驗-1129.md#14-第-1-題甲start--in做完與審查結果)。
+> **第一次審查（11-29）的 6 條**（aos-daemon 那邊：child 的天空改成進 PARENT 的 mount namespace、照它真的掛載樹複製，不再照路徑字串重放；child 給的路徑在 PARENT 裡開、一段 symlink 都不准經過、用 PARENT 的 uid 算權限）：PARENT 放 symlink、改資料夾名字、靠掛載先後，都拿不到 PARENT 自己沒有的了。跟著改的一樣：child 的 `stdout`、`stderr` 現在也是 PARENT 天空裡的路徑，`pack run --in` 把它們放在 PARENT 的 `/tmp/.pack-<名>.out`／`.err`、從外面經 `/proc/<PARENT 的 PID>/root` 讀（PARENT 看得到、改得到這兩個檔）（11-29 傍晚改：檔名加亂數 `/tmp/.pack-<名>-<亂數>.out`，用 openat2 從 PARENT 的根開、一段 symlink 都不跟、`O_EXCL` 新建，讀回用同一個開著的檔，見〈安全審查修了什麼〉H2）。留下的限制（Landlock ABI 小於 6 時 abstract socket 兩邊互通；child 沒自己的 `memory.max` 時能把整包推到 OOM）與細節見 [aos-daemon 的 README](../../cpp/aos-daemon/README.md)「在另一隻的包裡起」、[thinking pack實驗-1129 第 14 節](../../../thinking/2026-11/29/pack實驗-1129.md#14-第-1-題甲start--in做完與審查結果)。
 
 aos-daemon 加了 `start -in PARENT CONFIG`（見 [aos-daemon 的 README](../../cpp/aos-daemon/README.md)「在另一隻的包裡起」）：child 的 cgroup 開在 PARENT 的夾底下、天空是 PARENT 那棵掛載樹的複本再加 child 自己的條目（**路徑是 PARENT 天空裡的**）、PARENT 是 `net none` 時進同一份 network namespace、先上 PARENT 的 seccomp、PARENT 死了 child 跟著走。pack 這邊接上兩樣：
 
@@ -1063,7 +1063,7 @@ $ ./pack run $T/pp -- /bin/sh -c 'wc -c /proc/interrupts /proc/stat /proc/loadav
 
 ### 4. inotify 上限（main-alt 先前量的，這次沒重做）
 
-照 [pack實驗-1129 第 9 節](../../../proto8/thinking/2026-11/29/pack實驗-1129.md)：每個 user namespace 各一份 inotify 上限，新開的 ns 裡 `max_inotify_instances` 從 2147483647 起算（不繼承外面的 1024）；ns 的 root 能自己改小；上一層的上限照樣管底下（外層設 2，裡面再開一層看到的也是 2147483647，開第 3 個一樣 `EMFILE`）；沒對照的子帳號讀得到、寫不了。對 pack：daemon 起的 proc 能力全清，自己改不了，要「每包 inotify 上限」得由 daemon 在放掉能力前替它寫（要新欄位、改 daemon，沒做）。
+照 [pack實驗-1129 第 9 節](../../../thinking/2026-11/29/pack實驗-1129.md)：每個 user namespace 各一份 inotify 上限，新開的 ns 裡 `max_inotify_instances` 從 2147483647 起算（不繼承外面的 1024）；ns 的 root 能自己改小；上一層的上限照樣管底下（外層設 2，裡面再開一層看到的也是 2147483647，開第 3 個一樣 `EMFILE`）；沒對照的子帳號讀得到、寫不了。對 pack：daemon 起的 proc 能力全清，自己改不了，要「每包 inotify 上限」得由 daemon 在放掉能力前替它寫（要新欄位、改 daemon，沒做）。
 
 ## 拿 mini 現有的東西換成 pack（miniswap/）
 

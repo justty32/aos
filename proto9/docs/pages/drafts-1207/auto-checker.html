@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 12-07 規範草擬第六條：依格式自動配檢查程式（想法草稿、未定：第 176 段選乙，不進條文）——定位、結論、圖、擬稿、方案比較、6 題（不問了）；自包含、不連外網。來源：proto8/thinking/2026-12/07/依格式自動配調查-1207/ -->
+<!-- 12-07 規範草擬第六條：依格式自動配檢查程式（想法草稿、未定：第 176 段選乙，不進條文）——定位、結論、圖、擬稿、方案比較、6 題（不問了）；自包含、不連外網。來源：thinking/2026-12/07/依格式自動配調查-1207/ -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
@@ -91,7 +91,7 @@ svg .ah-pink{fill:var(--pink)}
 <li>介面檢查程式規範（第 165～167、173 段）只定檢查程式對外的樣子、規則用 <code>ls</code>／<code>add</code>／<code>rm</code> 看與改；擬稿卻綁在 <code>iface-check</code> 這支實作（<code>--format</code> 旗標、表放 <code>$AOS_HOME/iface/format/</code>）。</li>
 <li>介面通用規範 v0.2（第 169、170 段）：<code>.aosm</code> 只指路，iface 的規則寫在 iface 領域的 meta；擬稿卻把例外寫在 <code>.aosm</code> 的 <code>"format"</code>。版號 v0.4 也對不上。</li>
 </ol>
-<p class="muted">以後要做時的方向（<b>調度者的想法，你沒選</b>，只記著）：改成介面檢查程式的第三種規則 <code>format</code>（<code>C iface format ls</code>、<code>add &lt;格式名&gt; &lt;程式&gt;</code>、<code>rm &lt;格式名&gt;</code>），例外寫進 iface 領域的 meta、跟 <code>"layout"</code> 並排。詳細看 <code>proto8/thinking/2026-12/07/依格式自動配調查-1207/05-第176段定位.md</code>。</p>
+<p class="muted">以後要做時的方向（<b>調度者的想法，你沒選</b>，只記著）：改成介面檢查程式的第三種規則 <code>format</code>（<code>C iface format ls</code>、<code>add &lt;格式名&gt; &lt;程式&gt;</code>、<code>rm &lt;格式名&gt;</code>），例外寫進 iface 領域的 meta、跟 <code>"layout"</code> 並排。詳細看 <code>thinking/2026-12/07/依格式自動配調查-1207/05-第176段定位.md</code>。</p>
 </section>
 <p class="muted" style="margin-top:20px">（以下是答題前的草擬，留著當想法。）</p>
 <p class="lead">你在第 77 段說「然後甲這塊感覺也不錯，記下來，以後出一版更聰明的。不然有時候我會想要.json用json schema，.py用py lint之類」。這頁是照正規流程擬出來的那一版：先給結論和圖，再給條文擬稿，最後 6 題請你拍板。全部是推薦，沒有一條已定；規範檔、程式、原型都沒動。</p>
@@ -479,7 +479,7 @@ iface-test：--format 原樣傳給 iface-check。</pre>
 <li>第 77 段：「然後甲這塊感覺也不錯，記下來，以後出一版更聰明的。不然有時候我會想要.json用json schema，.py用py lint之類」</li>
 <li>第 122 段：「before_shell 事件、llm kernel 規範、檢查時准做哪些呼叫、複合領域盟約、比佈局常用詞、依格式自動配檢查程式 &lt;- 逐一派正規流程去擬，擬好一個就弄一個html」；第 129 段：「剩下的就一次全派出去吧」</li>
 <li>現行條文：<code>proto9/spec/iface.md</code> §4.2（規則 2、<code>--with</code>）、§4.6（<code>.aosm</code>）、§6、§9 第 3 條（<code>.aos</code> 的 <code>format</code>，12-05 第 11 段）、§12 第 4 條；<code>proto9/user-advice/20261207-aos呼叫格式.md</code> 安裝佈局 v0.1.0。</li>
-<li>調查全文：<code>proto8/thinking/2026-12/07/依格式自動配調查-1207/</code>（README、01 蒐集三份、02 匯總、03 fable 方案、04 細化）。</li>
+<li>調查全文：<code>thinking/2026-12/07/依格式自動配調查-1207/</code>（README、01 蒐集三份、02 匯總、03 fable 方案、04 細化）。</li>
 </ul>
 </details>
 

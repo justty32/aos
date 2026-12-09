@@ -1,6 +1,6 @@
 # fake-mcp-http：假的 http MCP server（Bearer＋自簽 CA），給外部 MCP 測試用；只聽 127.0.0.1、只用假 token
 
-← [lib](../../docs/04-共用模組.md)（11-17 從 extras 搬來）｜出處：[external-mcp 05](../../../thinking/2026-11/12/external-mcp/05-http-bearer試接.md)、[06](../../../thinking/2026-11/12/external-mcp/06-施工結果.md)
+← [lib](../../docs/04-共用模組.md)（11-17 從 extras 搬來）｜出處：[external-mcp 05](../../../../thinking/2026-11/12/external-mcp/05-http-bearer試接.md)、[06](../../../../thinking/2026-11/12/external-mcp/06-施工結果.md)
 
 `server.py`（標準庫、沒有 `mcp` 套件也能跑）：最小 Streamable HTTP——POST 收 JSON-RPC、回 `application/json`；`initialize` 給 `Mcp-Session-Id`；通知回 202；GET 回 405；DELETE 回 200。工具兩支：`echo`（回 `echo: <text>`）、`list_threads`（兩筆固定假資料）。Authorization 不對＝401＋`WWW-Authenticate: Bearer`。每個請求在 log 記一行 JSON：方法、工具名、`auth` 是 `ok`／`wrong`／`missing`（**不記 token 的值**）。
 

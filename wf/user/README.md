@@ -2,7 +2,7 @@
 
 # wf/user：使用者專屬區
 
-← [AGENTS.md](../../AGENTS.md)｜當初的規劃：[使用者專區-1122](../../proto8/thinking/2026-11/22/使用者專區-1122/README.md)（六題的選項與後果在它的 04-待裁）
+← [AGENTS.md](../../AGENTS.md)｜當初的規劃：[使用者專區-1122](../../thinking/2026-11/22/使用者專區-1122/README.md)（六題的選項與後果在它的 04-待裁）
 
 使用者 11-22：「開一個wf/user，這就是這個repo的使用者專屬區，並且可以去規劃相關的用法」
 
@@ -19,7 +19,7 @@
 
 現在有的：
 
-- `advice/`：使用者 9 月起親手寫的設計意見稿（非 AI 產出），11-22 從 `proto8/thinking/user-advice/` 整夾 `git mv` 搬來（第 6 題 b）。舊紀錄裡寫的 `proto8/thinking/user-advice/…`（更早寫成 `proto8/user-advice/…`）指的就是這裡；照「舊紀錄不回頭改」，那些連結不修。
+- `advice/`：使用者 9 月起親手寫的設計意見稿（非 AI 產出），11-22 從 `thinking/user-advice/` 整夾 `git mv` 搬來（第 6 題 b）。舊紀錄裡寫的 `thinking/user-advice/…`（更早寫成 `proto8/user-advice/…`）指的就是這裡；照「舊紀錄不回頭改」，那些連結不修。
 - `private/`：不想公開的東西放這裡，不進 git（第 1 題 a，根 `.gitignore` 那行）。要留、只是不公開；換台不會跟著走，要自己帶。
 
 ## 這裡的東西不保證穩定

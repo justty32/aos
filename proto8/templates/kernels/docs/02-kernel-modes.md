@@ -2,7 +2,7 @@
 
 ## kernel 與框架站：三種擺法（daemon 的身體、loop proc、鏈的中間站）
 
-使用者 11-05：「daemon是硬體……kernel和daemon，兩者其實可以合一，就是說，daemon他收請求，按照請求去掛proc到自己身上」「能包盡量包啦」；11-11：「我覺得kernel定義要改一下，回歸初始，變成"資源管理+排程"。」（[CONCEPTS C-47](../../../docs/CONCEPTS/04-kernel.md)、[thinking 11-11 kernel](../../../thinking/2026-11/11/kernel/README.md)）。框架的圖紙：[thinking 11-12 kernel-framework](../../../thinking/2026-11/12/kernel-framework/README.md)。
+使用者 11-05：「daemon是硬體……kernel和daemon，兩者其實可以合一，就是說，daemon他收請求，按照請求去掛proc到自己身上」「能包盡量包啦」；11-11：「我覺得kernel定義要改一下，回歸初始，變成"資源管理+排程"。」（[CONCEPTS C-47](../../../docs/CONCEPTS/04-kernel.md)、[thinking 11-11 kernel](../../../../thinking/2026-11/11/kernel/README.md)）。框架的圖紙：[thinking 11-12 kernel-framework](../../../../thinking/2026-11/12/kernel-framework/README.md)。
 
 **一句話：請求寄到哪，那裡對寄件人就是 kernel**（資源管理＋排程；要不要處理、什麼時候執行由收件那邊說了算，啥都不管也是一種管理）。一般 proc 只寄 `$AOS_KERNEL`、不管背後信會去哪；收件的 proc 不必知道自己是 kernel。
 
@@ -34,14 +34,14 @@
 - **寄件人的期限**：信 body 的選填 `queue_wait_ms` 必須是非負整數。`0`＝不排，沒格就拒。正值從信封 `sent_at` 起按牆鐘算，不是從站第一次看到信起算；到期不轉、回 `SlotMissing` 並收信，就算當下有格也拒，不能補掛。`queue: false` 時也先拒已過期的信。沒有期限就一直排。**期限用牆鐘；凍住期間牆鐘照走，醒來第一輪已過期的排隊信一起拒絕；要跨凍住排隊，用 `--on-queued ok`。**（使用者裁定 sol 審查 #6）`--on-queued ok` 不帶期限，表示信可能永遠排著。（使用者裁定 sol 審查 #4）
 - **有序信**：`keep_ordered` 選填布林，沒寫或 `null` 都是 `false`（使用者裁定 sol 審查 #3）。關的時候，有序信用去掉序號的尾名當一般信轉寄：**經過站不保有序，下游回信的 `in_reply_to` 是尾名，要對得上請寄一般信**。（代定、可翻案：[晚審 04](../../../../wf/workflows/refactor/reports/2026-11-07-晚審/04-要使用者裁定.md)）開的時候照有序轉寄，信名會變，站在 `$AOS_STACK/forwarded.json` 記一列防重。
 - **回信先回我**：`reply_via_me: true` 時，轉寄的信把 `reply_to` 改成站自己的 `$AOS_STACK/replies/`，並在 `forwarded.json` 記 `{轉寄後信名: {"letter": 原信名, "reply_to": 原回信箱, "sender": 原寄件人}}`。之後每輪收 `replies/`，用原信名代回原回信箱。原信沒 `reply_to` 就不改。代回寄不進去或原回信箱不在了＝一行 warning、收掉，不重試（寄件人本來就靠自己的逾時）。`keep_ordered` 與 `reply_via_me` 是兩個獨立的鍵：只開 `keep_ordered` 時下游直接回，回信對到的是轉寄後的新信名；要保有序又要回信對得上原信，兩個都開。（使用者 11-13 待裁頁 `kf-t1:A*`：兩個開關各自獨立、照字面）
-- **`aos-agent ctl` 怎麼收到拒信**（[edge-agent 題 2](../../../thinking/2026-11/05/edge-agent/README.md)，使用者選「加 --reply-to 等回信」）：`aos-agent ctl add` 等每封都帶共用回信信箱（`$AOS_STACK/daemon_reply/`，人殼＝`<daemon stack>/procs_requests/reply/`），站不放行＝立刻 `AddRejected`（start／wake 被 `max_running` 擋＝`CtlRejected`）＋站的代號與原因，不用等滿 `--timeout-s`（預設 30 秒）（[aos-agent README「等回信」](../../../py/aos/apps/agent/README.md)）。
+- **`aos-agent ctl` 怎麼收到拒信**（[edge-agent 題 2](../../../../thinking/2026-11/05/edge-agent/README.md)，使用者選「加 --reply-to 等回信」）：`aos-agent ctl add` 等每封都帶共用回信信箱（`$AOS_STACK/daemon_reply/`，人殼＝`<daemon stack>/procs_requests/reply/`），站不放行＝立刻 `AddRejected`（start／wake 被 `max_running` 擋＝`CtlRejected`）＋站的代號與原因，不用等滿 `--timeout-s`（預設 30 秒）（[aos-agent README「等回信」](../../../py/aos/apps/agent/README.md)）。
 
 ### `AOS_KERNEL`＝一般 proc 寄請求的地方
 
 - 值＝一般 proc 送 syscall 請求的信箱資料夾（C-47「一律寄 `AOS_KERNEL`」）；現在收的是 `procs_*` 信，形狀跟 daemon 的 ctl 信箱一模一樣，所以 daemon 的 ctl 信箱本身就是最基礎的那個。
 - **沒設＝kernel 就是 daemon**：寄到 `$AOS_DAEMON` 的 ctl 信箱（不報錯）。`AOS_DAEMON` 也沒設時，再找 cwd 的 `./.stack`，也不是資料夾才 `DaemonMissing`（[N-63「`AOS_DAEMON` 沒設＝找 cwd 的 `./.stack`」](../../../docs/NORMS/10-基礎設施-定義與工作區/07-hub-型環境變數與父子交代/02-N-63-實例-AOS_DAEMON與沒有AOS_HUB.md)）。
 - **有設**：`aos-agent ctl` 的 `procs_*` 信改寄到 `$AOS_KERNEL`。站當 daemon 身體時設成 `<daemon 的 stack>/requests`，當 loop proc 時設成 `<那個 proc 的 stack>/requests`；可以由人設，或寫進 daemon 的 `.env` 帶給子項。
-- **`aos-daemon-ctl` 不看它、一律直寄 daemon**（使用者 11-07 選項框「aos-daemon-ctl 永遠直寄」，[os-impl 08](../../../thinking/2026-11/06/os-impl/08-aos-daemon-ctl永遠直寄實作結果.md)）：它是「指名 daemon」的工具，直寄＝不經過站，有 Linux 權限就能用。使用者 11-13 裁定照現況：`aos-daemon-ctl` 是人直接敲板子的保底，「只能經過 kernel」只約束 proc（[裁定落地-1113](../../../thinking/2026-11/13/裁定落地-1113.md)）。
+- **`aos-daemon-ctl` 不看它、一律直寄 daemon**（使用者 11-07 選項框「aos-daemon-ctl 永遠直寄」，[os-impl 08](../../../../thinking/2026-11/06/os-impl/08-aos-daemon-ctl永遠直寄實作結果.md)）：它是「指名 daemon」的工具，直寄＝不經過站，有 Linux 權限就能用。使用者 11-13 裁定照現況：`aos-daemon-ctl` 是人直接敲板子的保底，「只能經過 kernel」只約束 proc（[裁定落地-1113](../../../../thinking/2026-11/13/裁定落地-1113.md)）。
 - 站自己要把信轉去哪，照三段找：`kernel.json` 的 `next`；沒寫看站自己環境的 `AOS_KERNEL`（指到自己的 `requests/` 就跳過）；再沒有才是 `$AOS_DAEMON` 的 ctl 信箱（[入口「下一站怎麼找」](../README.md)）。所以站自己繼承到指向自己的 `AOS_KERNEL` 也沒事（跳過、照舊轉給自己那台 daemon）。整棵樹 export `AOS_KERNEL` 時，沒寫 `next` 的站也會繼承到它：指到自己才跳過，指到別站就把信轉給那一站。不想要就在起那一站的殼 `unset AOS_KERNEL`，或明寫 `next`。（同使用者 11-13 對 llm kernel 的備註「可以用unset吧」。）問腦的 llm kernel 用另一個變數 `AOS_LLM_KERNEL`（[01](01-llm-kernel.md)）。
 
 ### 誰能繞過 kernel：靠 Linux 權限
@@ -245,7 +245,7 @@ cat $T/me/box4/new/*/letter.json                                 # 兩封都是 
 
 使用者 11-13：「讓agent成為kernel，我期望看到的景象是：一個普通的agent隨便弄些hook、json設定啥的，就可以收請求了。請求進來後agent收到通知，他自己判斷要不要過，然後再去轉送」。做法是把框架站掛在 agent 自己身上，站多一個判決「先留著」（`hold`）：信留在站裡，agent 表態之後由站照平常的路轉寄或回拒信。
 
-一隻普通的 eca 兩次工具呼叫就成為 kernel（真 haiku 實跑過，通知、工具呼叫、回信原文在 [thinking 11-13 eca-as-kernel 02](../../../thinking/2026-11/13/eca-as-kernel/02-正式版實跑.md)）：
+一隻普通的 eca 兩次工具呼叫就成為 kernel（真 haiku 實跑過，通知、工具呼叫、回信原文在 [thinking 11-13 eca-as-kernel 02](../../../../thinking/2026-11/13/eca-as-kernel/02-正式版實跑.md)）：
 
 ```text
 self_tools  {"op": "add", "path": "<AOS_HOME>/lib/tools/agent/kernel_gate"}

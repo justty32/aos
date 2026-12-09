@@ -11,7 +11,7 @@
 
 ## 規矩：結掉的去哪
 
-`AGENTS.md`「只列 open，完成即移除、不留已完成清單」；`wf/progress/README.md`「條目關掉時同名的 md 也該收掉；刪檔照鐵律 2 要授權」。所以結掉的**直接刪那一鍵**（走 `commit-request --op progress_delete`），commit 訊息列出刪了哪些與理由（照 12-05 那次的寫法）；內容靠 git 歷史找。要留一份可讀的底，前例是 11-17 的 `proto8/thinking/2026-11/17/session-log-瘦身留底.md`。
+`AGENTS.md`「只列 open，完成即移除、不留已完成清單」；`wf/progress/README.md`「條目關掉時同名的 md 也該收掉；刪檔照鐵律 2 要授權」。所以結掉的**直接刪那一鍵**（走 `commit-request --op progress_delete`），commit 訊息列出刪了哪些與理由（照 12-05 那次的寫法）；內容靠 git 歷史找。要留一份可讀的底，前例是 11-17 的 `thinking/2026-11/17/session-log-瘦身留底.md`。
 
 ## 清單
 

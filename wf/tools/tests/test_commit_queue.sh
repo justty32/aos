@@ -18,7 +18,7 @@ if [ -n "${CQ_OVERLAY:-}" ]; then
   git commit -q -m "test overlay" || exit 1
 fi
 DAY=$(date +%Y-%m-%d); DD=${DAY:8:2}; YM=${DAY:0:7}
-DAYDIR="proto8/thinking/$YM/$DD"
+DAYDIR="thinking/$YM/$DD"
 if [ ! -f "$DAYDIR/README.md" ]; then echo "SKIP: $DAYDIR/README.md not in the clone" >&2; exit 1; fi
 cq() { python3 "$TOOL" --repo "$R" --cache "$C" --wait 60 "$@"; }
 PASS=0; FAIL=0
@@ -76,14 +76,14 @@ cat > "$RUN/ops3.json" <<EOF
  {"op":"month_bump","date":"$DAY","segment":"丙線一段"},
  {"op":"progress_upsert","key":"t1b","entry":{"title":"t1b","status":"等使用者","what":"乙線改過","see":["[x](x.md)"],"since":"2000-01-01"}}]
 EOF
-CNT0=$(git show main:proto8/thinking/$YM/README.md | grep -F "| [$DAY]($DD/README.md) |" | awk -F'|' '{print $3+0}')
+CNT0=$(git show main:thinking/$YM/README.md | grep -F "| [$DAY]($DD/README.md) |" | awk -F'|' '{print $3+0}')
 cq submit --line ok-c --files "$DAYDIR/t3.md" --msg-file "$(msg t3 m3)" --ops-file "$RUN/ops3.json" > "$RUN/t3.out" 2>&1; E=$?
 check "exit 0" [ $E = 0 ]
 check "HEAD has t1a and t3 rows, no hand row" bash -c "git show main:$DAYDIR/README.md | grep -qF '[t1a](t1a.md)' && git show main:$DAYDIR/README.md | grep -qF '| [t3](t3.md) | 丙線 |' && ! git show main:$DAYDIR/README.md | grep -qF hand.md"
 check "shared index holds HEAD's day index (hand row not staged)" [ -z "$(git diff --cached --name-only -- "$DAYDIR/README.md")" ]
 check "working tree day index has hand row and t3 row" bash -c "grep -qF hand.md $DAYDIR/README.md && grep -qF '[t3](t3.md)' $DAYDIR/README.md"
-CNT1=$(git show main:proto8/thinking/$YM/README.md | grep -F "| [$DAY]($DD/README.md) |" | awk -F'|' '{print $3+0}')
-check "month count +1 ($CNT0 -> $CNT1) and segment there" bash -c "[ $CNT1 = $((CNT0+1)) ] && git show main:proto8/thinking/$YM/README.md | grep -F '[$DAY]' | grep -qF '；丙線一段 |'"
+CNT1=$(git show main:thinking/$YM/README.md | grep -F "| [$DAY]($DD/README.md) |" | awk -F'|' '{print $3+0}')
+check "month count +1 ($CNT0 -> $CNT1) and segment there" bash -c "[ $CNT1 = $((CNT0+1)) ] && git show main:thinking/$YM/README.md | grep -F '[$DAY]' | grep -qF '；丙線一段 |'"
 check "progress entry replaced in place, only once" bash -c "[ \"\$(pj open.t1b.what)\" = 乙線改過 ] && [ \"\$(pj open.t1b.status)\" = 等使用者 ] && [ \"\$(pj open.t1b.since)\" = 2000-01-01 ] && [ \"\$(pj keys | grep -cx t1b)\" = 1 ] && [ \"\$(pj keys | tail -1)\" = t1b ]"
 cq submit --line ok-c --files "$DAYDIR/t3.md" --msg-file "$(msg t3b m3b)" --op "{\"op\":\"month_bump\",\"date\":\"$DAY\",\"segment\":\"丙線一段\"}" > "$RUN/t3b.out" 2>&1; E=$?
 check "same month segment again → nothing to commit (BLOCKED $E)" [ $E = 2 ]
@@ -155,7 +155,7 @@ check "ops-only submit ok ($E), row renamed not duplicated" bash -c "[ $E = 0 ] 
 NEXT="2099-12-31"
 printf '# t10 新的一天\n' > "$DAYDIR/t10.md"
 cq submit --line ok-a --files "$DAYDIR/t10.md" --msg-file "$(msg t10b m10b)" --op "{\"op\":\"day_upsert\",\"date\":\"$NEXT\",\"name\":\"x\",\"link\":\"x.md\",\"summary\":\"新一天\"}" > "$RUN/t10b.out" 2>&1; E=$?
-check "new day index created from template ($E)" bash -c "[ $E = 0 ] && git show main:proto8/thinking/2099-12/31/README.md | head -1 | grep -qF '2099-12-31' && git show main:proto8/thinking/2099-12/31/README.md | grep -qF '| [x](x.md) | 新一天 |'"
+check "new day index created from template ($E)" bash -c "[ $E = 0 ] && git show main:thinking/2099-12/31/README.md | head -1 | grep -qF '2099-12-31' && git show main:thinking/2099-12/31/README.md | grep -qF '| [x](x.md) | 新一天 |'"
 cq submit --line ok-a --files "$DAYDIR/t10.md" --msg-file "$RUN/m10b" > "$RUN/t10c.out" 2>&1; E=$?
 check "same request again → DONE AlreadyCommitted ($E)" bash -c "[ $E = 0 ] && grep -q AlreadyCommitted $RUN/t10c.out"
 chmod +x "$DAYDIR/t10.md"
@@ -170,13 +170,13 @@ wait $PS; E=$?; wait $PL
 check "edited while waiting → BLOCKED ($E)" bash -c "[ $E = 2 ] && grep -q ChangedWhileWaiting $RUN/t10e.out"
 
 echo "== T11 month_set: set the day count, summary untouched, same value again is a no-op, bad count refused"
-MROW0=$(git show main:proto8/thinking/$YM/README.md | grep -F "| [$DAY]($DD/README.md) |" | awk -F'|' '{print $4}')
+MROW0=$(git show main:thinking/$YM/README.md | grep -F "| [$DAY]($DD/README.md) |" | awk -F'|' '{print $4}')
 cq submit --line ok-a --msg-file "$(msg t11 m11)" --op "{\"op\":\"month_set\",\"date\":\"$DAY\",\"count\":77}" > "$RUN/t11.out" 2>&1; E=$?
-CNT=$(git show main:proto8/thinking/$YM/README.md | grep -F "| [$DAY]($DD/README.md) |" | awk -F'|' '{print $3+0}')
-MROW1=$(git show main:proto8/thinking/$YM/README.md | grep -F "| [$DAY]($DD/README.md) |" | awk -F'|' '{print $4}')
-check "month_set ok ($E), count is 77, one row for the day" bash -c "[ $E = 0 ] && [ $CNT = 77 ] && [ \$(git show main:proto8/thinking/$YM/README.md | grep -cF '| [$DAY]($DD/README.md) |') = 1 ]"
+CNT=$(git show main:thinking/$YM/README.md | grep -F "| [$DAY]($DD/README.md) |" | awk -F'|' '{print $3+0}')
+MROW1=$(git show main:thinking/$YM/README.md | grep -F "| [$DAY]($DD/README.md) |" | awk -F'|' '{print $4}')
+check "month_set ok ($E), count is 77, one row for the day" bash -c "[ $E = 0 ] && [ $CNT = 77 ] && [ \$(git show main:thinking/$YM/README.md | grep -cF '| [$DAY]($DD/README.md) |') = 1 ]"
 check "summary cell untouched" [ "$MROW0" = "$MROW1" ]
-check "working tree month index clean" [ -z "$(git status --porcelain -- proto8/thinking/$YM/README.md)" ]
+check "working tree month index clean" [ -z "$(git status --porcelain -- thinking/$YM/README.md)" ]
 B=$(head_)
 cq submit --line ok-a --msg-file "$(msg t11b m11b)" --op "{\"op\":\"month_set\",\"date\":\"$DAY\",\"count\":77}" > "$RUN/t11b.out" 2>&1; E=$?
 check "same count again → nothing to commit (BLOCKED $E), main unchanged" bash -c "[ $E = 2 ] && [ $(head_) = $B ]"
@@ -187,8 +187,8 @@ check "negative count → refused ($E)" [ $E = 3 ]
 cq submit --line ok-a --msg-file "$(msg t11e m11e)" --op "{\"op\":\"month_set\",\"date\":\"$YM-00\",\"count\":1}" > "$RUN/t11e.out" 2>&1; E=$?
 check "no row for that day → BLOCKED ($E), main unchanged" bash -c "[ $E = 2 ] && [ $(head_) = $B ]"
 cq submit --line ok-a --msg-file "$(msg t11f m11f)" --op "{\"op\":\"month_bump\",\"date\":\"$DAY\",\"segment\":\"丁線一段\"}" --op "{\"op\":\"month_set\",\"date\":\"$DAY\",\"count\":5}" > "$RUN/t11f.out" 2>&1; E=$?
-CNT=$(git show main:proto8/thinking/$YM/README.md | grep -F "| [$DAY]($DD/README.md) |" | awk -F'|' '{print $3+0}')
-check "bump then set in one request ($E): count is 5 and the new segment is there" bash -c "[ $E = 0 ] && [ $CNT = 5 ] && git show main:proto8/thinking/$YM/README.md | grep -F '[$DAY]' | grep -qF '；丁線一段 |'"
+CNT=$(git show main:thinking/$YM/README.md | grep -F "| [$DAY]($DD/README.md) |" | awk -F'|' '{print $3+0}')
+check "bump then set in one request ($E): count is 5 and the new segment is there" bash -c "[ $E = 0 ] && [ $CNT = 5 ] && git show main:thinking/$YM/README.md | grep -F '[$DAY]' | grep -qF '；丁線一段 |'"
 
 echo "== T12 knowledge _index.json is hand-written: accepted; other _index.json still refused"
 KI=proto8/knowledge/aos/cli/_index.json

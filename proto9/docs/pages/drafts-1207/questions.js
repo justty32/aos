@@ -3,7 +3,7 @@
 // 匯出時寫成「[topic] 題號：選項」，題號就是 id 斜線後面那段。
 (function () {
   function O(key, text, consequence) { return { key: key, text: text, consequence: consequence || '' }; }
-  var R = 'proto8/thinking/2026-12/07/';
+  var R = 'thinking/2026-12/07/';
 
   window.AOS_QUESTIONS = [
     {
@@ -1156,7 +1156,7 @@
       topic: '原型第九輪的洞 83～99',
       page: '',
       readme: 'proto9/experiments/agent-1207/README.md',
-      intro: '每個洞：甲＝照原型 README 寫的「建議」，乙＝不照（請在備註寫你要的）。建議裡有兩條路的，選甲時可在備註說哪條。洞 84 已解（第 126 段甲），不列。12-08 第 193 段「都按推薦，洞那兩題也是。」之後全部標已答：洞 87 寫 `added`（kernel v0.1.10）；洞 90 連帶的被停時還在等的 `ask` 回 3（執行中的本體 v0.1.26）；洞 83、93、95 照現在、不加（算被「都按推薦」蓋到，調度者的讀法）；洞 92 第 182 段先不管；其他被條文答掉或先不管，分類見 `proto8/thinking/2026-12/07/洞83到99-對過今晚的決定.md`。',
+      intro: '每個洞：甲＝照原型 README 寫的「建議」，乙＝不照（請在備註寫你要的）。建議裡有兩條路的，選甲時可在備註說哪條。洞 84 已解（第 126 段甲），不列。12-08 第 193 段「都按推薦，洞那兩題也是。」之後全部標已答：洞 87 寫 `added`（kernel v0.1.10）；洞 90 連帶的被停時還在等的 `ask` 回 3（執行中的本體 v0.1.26）；洞 83、93、95 照現在、不加（算被「都按推薦」蓋到，調度者的讀法）；洞 92 第 182 段先不管；其他被條文答掉或先不管，分類見 `thinking/2026-12/07/洞83到99-對過今晚的決定.md`。',
       questions: [
         { id: '洞83', title: '洞 83　unix socket 路徑太長（最多 107 位元組）',
           context: '子 agent 的 sock 一層套一層，第二層就超過，bind 直接失敗。原型改用 `/proc/self/fd/<夾的 fd>/<檔名>` 繞過（只有 Linux 有）。',

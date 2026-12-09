@@ -7,7 +7,7 @@
     --quiet 不印最後一行總數。
   夾的 index 是哪一份：有 `_index.json` 用它；沒有才用 `_index.md`（整份當字典式清單：一項 `鍵: 一句話`）。
   每個問題一行 `index_check: error: 代號 哪一份: 說明`，最後一行總數；有問題退 1，沒有退 0。只讀、不改任何檔。
-  只查四種（使用者 11-21「index_check感覺是毒瘤，實作的時候拜託整個重寫」，規劃 proto8/thinking/2026-11/21/知識庫-骨架加md-規劃-1121/10-index_check.md）：
+  只查四種（使用者 11-21「index_check感覺是毒瘤，實作的時候拜託整個重寫」，規劃 thinking/2026-11/21/知識庫-骨架加md-規劃-1121/10-index_check.md）：
     IndexBad     那份 index 讀不出來、或最上層不是物件（`_index.md`＝沒有任何 `鍵: 值` 的項）；某一項不是「非空字串」（＝description）、
                  不是「帶非空 description（字串或字串陣列）的物件」、也不是 `{"$ref": …}`（description 寫成 `{"$ref": …}` 也算）；`index` 欄有寫但不是非空字串。
     EntryGone    鍵 `#` 左邊的檔或夾不在；鍵帶 `#/位置` 時那個位置讀不到（json 照 RFC 6901，`.md` 照 proto8/py/aos/mdpath.py）。

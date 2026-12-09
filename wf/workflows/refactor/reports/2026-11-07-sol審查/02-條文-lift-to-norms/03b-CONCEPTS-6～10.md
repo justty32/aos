@@ -1,6 +1,6 @@
 ← [入口](../02-條文-lift-to-norms.md)｜涵蓋：CONCEPTS 那一路發現 6～10（R6 例子、板子比喻用詞、C-16 比喻來源、C-75 少半句、C-80 對 C-83）｜上一份 [03a-CONCEPTS-1～5](03a-CONCEPTS-1～5.md)｜下一份 [04-CONVENTION](04-CONVENTION.md)
 
-路徑相對 `proto8/docs/CONCEPTS/`；`TH/`＝`proto8/thinking/2026-11/`。image 範圍、C-81 三類四類在 01a／01b，這裡不重講。
+路徑相對 `proto8/docs/CONCEPTS/`；`TH/`＝`thinking/2026-11/`。image 範圍、C-81 三類四類在 01a／01b，這裡不重講。
 
 ## 6. C-54 R6：例子 `deadline_at_ticks` 實作裡不存在
 - **類別**：條文｜**嚴重度**：品質

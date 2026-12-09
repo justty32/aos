@@ -6,7 +6,7 @@
 
 **12-07 照 aos 呼叫格式 v0.0.8 改（[spec/iface.md](../../spec/iface.md) §13）**：入口搬出 `.aos/`——`agent-src-demo/.iface`、`kernel-demo/procs/.iface`、`demo/prog/.exec`；`agent-src-layout/.aos/`（當時用來說「物件要有 `.aos` 夾」，`.exec` 住在裡面）跟著拿掉；物件 `S` 的入口改成 `S/.exec`。`iface-check` 改讀 stdout（第一行 `ok` 才算合），所以 `demo/prog`、`demo/kernel-like` 這兩個被執行就印一行的假程式，當介面時現在是「不合」（iface.md §3 第 2 條說的代價）；介面那格是檢查器時不比檔夾（§4.5 第 2 條），`Kexecdir` 兩邊都判合了；`schema-check` 判不了改印 `error: …`，`nothing-here` 量 1205 介面檔變成 2。`run.sh` 照舊 77 項全照預期，對不上的仍是 4 處（換了一處，見下表）。12-07 下午使用者定了物件不在時 schema-check 回 1、印 `物件: missing`（agent 第 92 段，總題目頁第 7 題甲），`nothing-here` 量 1205 介面檔回到 1，跟資料夾寫法一樣，對不上的剩 3 處。
 
-依據：`proto9/spec/iface.md` §1（使用者 12-06 親手寫的 v0.1）規則 4、5，與 §4.4、§4.5；fable 12-06 報告第 4.3 節的樣子、第 5 節第 4 刀（`proto8/thinking/2026-12/06/照v0.1重想-1206.md`）。`.aos`、`.aos/.meta` 這些名字使用者之後還要定規範，這裡只照 v0.1 原文用入口名字，沒有另外發明名字（12-07 起是 `.iface`、`.exec`，不在 `.aos/` 裡）。
+依據：`proto9/spec/iface.md` §1（使用者 12-06 親手寫的 v0.1）規則 4、5，與 §4.4、§4.5；fable 12-06 報告第 4.3 節的樣子、第 5 節第 4 刀（`thinking/2026-12/06/照v0.1重想-1206.md`）。`.aos`、`.aos/.meta` 這些名字使用者之後還要定規範，這裡只照 v0.1 原文用入口名字，沒有另外發明名字（12-07 起是 `.iface`、`.exec`，不在 `.aos/` 裡）。
 
 ## 三種寫法
 

@@ -1,6 +1,6 @@
 ← [入口](../02-條文-lift-to-norms.md)｜涵蓋：CONVENTION 那一路（sol 第一輪）的發現｜上一份 [03b](03b-CONCEPTS-6～10.md)｜下一份 [05-三題裁定-不收抽查-已核對](05-三題裁定-不收抽查-已核對.md)
 
-路徑相對 `proto8/docs/CONVENTION/02-題目stack停錯腦/`；`TH/`＝`proto8/thinking/2026-11/`。九短名、wait 退 11 在 01a，這裡不重講。
+路徑相對 `proto8/docs/CONVENTION/02-題目stack停錯腦/`；`TH/`＝`thinking/2026-11/`。九短名、wait 退 11 在 01a，這裡不重講。
 
 ## 1. P-44 還寫「C++ 短名排在 S7 併完之後」，當天中午就做完了
 - **類別**：條文｜**嚴重度**：品質（已實作寫成未做）

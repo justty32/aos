@@ -15,7 +15,7 @@
     OLD 每一頁的每一篇文章照表到 NEW 用 mdpath 讀出來逐字比（舊文字先套同一張表的路徑替換），分「一樣／只差結尾一個換行／不一樣／尋不到」四類；
     留 json 的頁要沒變（除了換掉的路徑）；NEW 裡所有 aos/…、wf/… 的 md 路徑（同 proto8/py/tests/test_knowledge_paths.py 的找法）都要讀得到。
     不一樣、尋不到、留 json 的頁變了、路徑讀不到，任一非空就退 1。
-  規劃：proto8/thinking/2026-11/21/知識庫-骨架加md-規劃-1121/04、06。純標準庫＋proto8/py/aos 的 mdpath。
+  規劃：thinking/2026-11/21/知識庫-骨架加md-規劃-1121/04、06。純標準庫＋proto8/py/aos 的 mdpath。
 """
 import json
 import os

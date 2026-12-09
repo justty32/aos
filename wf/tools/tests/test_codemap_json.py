@@ -33,7 +33,7 @@ class CodemapJsonTests(unittest.TestCase):
                           ('proto8/knowledge/rules.json', json.dumps('# Rules\n\nnever')),
                           ('proto8/lib/page.html', '<html><head><title>Page</title></head></html>\n'),
                           ('proto8/cpp/foo/src/f.cpp', '// f.cpp - foo body.\n'),
-                          ('proto8/thinking/skip.md', '# skipped\n'),
+                          ('thinking/skip.md', '# skipped\n'),
                           ('proto8/lib/README.md', '# not listed\n')]:
             path = self.root / rel
             path.parent.mkdir(parents=True, exist_ok=True)

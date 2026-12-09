@@ -1,6 +1,6 @@
 """hook_run - the hook engine, kept minimal: run the handlers hooked on one event (name order), hand each the event JSON, give back each one's exit code and stdout.
 
-Design: the user 11-21 chose the fourth layer (proto8/thinking/2026-11/21/aos-hook-簡化-1121/07: "簡化到第四層", "庫也極簡",
+Design: the user 11-21 chose the fourth layer (thinking/2026-11/21/aos-hook-簡化-1121/07: "簡化到第四層", "庫也極簡",
 timeout "留著"): blocking, changing fields, conditions, on_error and types are not here; the program that fires the event
 decides what an exit code or a stdout means ("發事件的程式自己決定", 11-21 8th). aos-hook fire, the agent family
 (aos.agentlib.hooks) and the kernel all run handlers through this file. Line top-1121-hooknew.

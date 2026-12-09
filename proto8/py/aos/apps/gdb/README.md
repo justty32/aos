@@ -1,10 +1,10 @@
 # aos-gdb — 在 Python REPL 裡對一隻已在跑的 agent 下斷點：條件成立就把它停下來，看完再續（入口 `aos.py`、遙控器 `a = agent.attach(名)`；斷點全在 `a.bp` 底下，以斷點為核心增刪改查）
 
-← [cmd](../../../docs/05-commands.md)｜入口：[py/aos/py](../../py/__init__.py)｜斷點與讀檔：[py/aos/gdb](../../gdb/__init__.py)｜handler：[gdb_trigger](../../../tools/agent/gdb_trigger/_entry)｜觀察者本體：[gdb_watch](../../../tools/agent/gdb_watch/_entry)｜圖紙：[aos-gdb-1119](../../../../thinking/2026-11/19/aos-gdb-1119/README.md)、[第一版紀錄](../../../../thinking/2026-11/19/aos-gdb-lib-第一版.md)、[第二版紀錄](../../../../thinking/2026-11/19/aos-gdb-lib-第二版.md)、[整套 Python 庫](../../../../thinking/2026-11/19/aos-pylib-1119/README.md)、[施工紀錄](../../../../thinking/2026-11/19/aos-pylib-施工.md)、[控制動作紀錄](../../../../thinking/2026-11/19/aos-gdb-動詞-1119.md)
+← [cmd](../../../docs/05-commands.md)｜入口：[py/aos/py](../../py/__init__.py)｜斷點與讀檔：[py/aos/gdb](../../gdb/__init__.py)｜handler：[gdb_trigger](../../../tools/agent/gdb_trigger/_entry)｜觀察者本體：[gdb_watch](../../../tools/agent/gdb_watch/_entry)｜圖紙：[aos-gdb-1119](../../../../../thinking/2026-11/19/aos-gdb-1119/README.md)、[第一版紀錄](../../../../../thinking/2026-11/19/aos-gdb-lib-第一版.md)、[第二版紀錄](../../../../../thinking/2026-11/19/aos-gdb-lib-第二版.md)、[整套 Python 庫](../../../../../thinking/2026-11/19/aos-pylib-1119/README.md)、[施工紀錄](../../../../../thinking/2026-11/19/aos-pylib-施工.md)、[控制動作紀錄](../../../../../thinking/2026-11/19/aos-gdb-動詞-1119.md)
 
 使用者 11-19 的定義：斷點＝「特定條件發生時，暫停loop或fsm，停下來等待檢閱」，「能把他停下來的都可以」，「hook不用動」；第二版：「stop_before_tool不就是在工具開始前停下嗎？丙可以繼續」。hook 機制、daemon、aos-agent 都沒改。
 
-介面（使用者 11-19「斷點這塊，我覺得他的架構就是以斷點為核心， 增刪改查。然後a.xxx這塊，感覺就是aos-agent xxxx」；整套 Python 庫的選項框裁定：入口 `aos.py`、遙控器式、建斷點 `a.bp.add.before_tool("x")`、讀檔收進 `a.look`，見 [aos-pylib-1119/07](../../../../thinking/2026-11/19/aos-pylib-1119/07-使用者裁定.md)）：
+介面（使用者 11-19「斷點這塊，我覺得他的架構就是以斷點為核心， 增刪改查。然後a.xxx這塊，感覺就是aos-agent xxxx」；整套 Python 庫的選項框裁定：入口 `aos.py`、遙控器式、建斷點 `a.bp.add.before_tool("x")`、讀檔收進 `a.look`，見 [aos-pylib-1119/07](../../../../../thinking/2026-11/19/aos-pylib-1119/07-使用者裁定.md)）：
 
 - **`a.xxx`＝`aos-agent xxx`**，一個呼叫＝一條指令，由入口的通用代理翻（`a.X.Y(ARG, flag=v)`＝`aos-agent --daemon D --target 名 X Y --flag v ARG`；`a.say`、`a.listen`、`a.ctl.state(json=True)`、`a.tools.add(…)`、`a.hook.ls()`…，`aos-agent` 以後加的子指令自動有）。
 - **兩個延伸**（不是 `aos-agent` 子指令，只在庫裡）：`a.bp` 斷點、`a.look` 讀 stack 的檔（`where`、`history(n)`、`observed(n)`、`request`、`queue`、`stderr(n)`、`file(rel)`）。`a` 上其他不是子指令的名字當場 `AttributeError`。
@@ -12,7 +12,7 @@
 
 ## 控制：`resume`、`step`、`pause`（照 IDE／gdb）
 
-使用者 11-19：「我記得有step into還是啥的，參考那些ide」；選項框選「resume/step 自己等到停」（像 gdb 的 continue：放行後卡著，等到下次停下才回來、印出停在哪；不再有 wait 這個方法（11-20 起要不等，是三個動作的 `wait=False`，見下面）；Ctrl-C 只是不等了，agent 照跑）；「放行但那次工具不跑」那個方法「不該有這個方法」（拿掉了）；「現在停」選「改 a.bp.pause() (Recommended)」（VS Code 的「停一下」叫 Pause；aos 的 `ctl stop` 是把整隻停掉）。紀錄：[aos-gdb-動詞-1119](../../../../thinking/2026-11/19/aos-gdb-動詞-1119.md)。
+使用者 11-19：「我記得有step into還是啥的，參考那些ide」；選項框選「resume/step 自己等到停」（像 gdb 的 continue：放行後卡著，等到下次停下才回來、印出停在哪；不再有 wait 這個方法（11-20 起要不等，是三個動作的 `wait=False`，見下面）；Ctrl-C 只是不等了，agent 照跑）；「放行但那次工具不跑」那個方法「不該有這個方法」（拿掉了）；「現在停」選「改 a.bp.pause() (Recommended)」（VS Code 的「停一下」叫 Pause；aos 的 `ctl stop` 是把整隻停掉）。紀錄：[aos-gdb-動詞-1119](../../../../../thinking/2026-11/19/aos-gdb-動詞-1119.md)。
 
 ```
 b = a.bp.add.before_tool("write")
@@ -23,7 +23,7 @@ a.bp.step()        # 走一格，又停
 a.bp.resume()      # 繼續，等下一次停
 ```
 
-**不等：`wait=False`**（使用者 11-20 選項框：加 wait= 的是「暫停 a.bp.pause()」、不等時「回一個可以查的物件。用is_done()」、resume／step「三個都加」；紀錄 [aos-gdb-wait-1120](../../../../thinking/2026-11/20/aos-gdb-wait-1120.md)）。三個動作都只收這一個參數，預設 `wait=True`＝上面那樣等；`wait=False`＝動作送出去就回一個 `Pending`，等它停下的那段在背景（同一個 Python 行程裡的一條執行緒）跑：
+**不等：`wait=False`**（使用者 11-20 選項框：加 wait= 的是「暫停 a.bp.pause()」、不等時「回一個可以查的物件。用is_done()」、resume／step「三個都加」；紀錄 [aos-gdb-wait-1120](../../../../../thinking/2026-11/20/aos-gdb-wait-1120.md)）。三個動作都只收這一個參數，預設 `wait=True`＝上面那樣等；`wait=False`＝動作送出去就回一個 `Pending`，等它停下的那段在背景（同一個 Python 行程裡的一條執行緒）跑：
 
 ```
 p = a.bp.resume(wait=False)   # 放行就回
@@ -103,7 +103,7 @@ b.fired       # Failed: breakpoint 3: it is gone from ann (removed); a.bp.ls() l
 | 觀察者（`a.bp.add.watch(...)`，另一支 proc） | 暫停：看到時 `ctl pause` 目標 | 晚一格（輪詢檔，約 every_ms＋一格） | 同上 |
 | `a.bp.pause()`（不靠斷點） | 暫停：`aos-agent ctl pause --no-wait`，等到真的停下 | 這一格做完 | 同上 |
 
-扣住時要知道的（都實測過，見[第二版紀錄](../../../../thinking/2026-11/19/aos-gdb-lib-第二版.md)）：
+扣住時要知道的（都實測過，見[第二版紀錄](../../../../../thinking/2026-11/19/aos-gdb-lib-第二版.md)）：
 - 表上照寫 `running`（它卡在 act 那一格裡，`stage.txt`＝act），**這是刻意的**：aos-agent 與 daemon 不知道 gdb 的存在，兩者解耦合（使用者 11-19 裁定，之後也不讓它們讀 `gdb/` 的檔）。要看是不是停在斷點，用 `a.bp.why()`、`a.bp.held()`（`a.bp.stopped()` 也認得）。信照收進信箱，續了再處理。
 - 扣著時別人下 `ctl pause`：放行後工具照跑，這一格做完才停（`a.bp.why()` 會說「then it pauses」）；`ctl stop` 一樣要等放行後才真的停（這段時間表上是 `stopping`，`ctl stop` 本身會一直等到它預設的 30 秒；要馬上停用 `ctl sleep`）。
 - 扣著時 `ctl sleep`、`rm`、daemon 收工（都是 TERM）：那一格被收掉，**工具沒跑**，字條記 `hold_ended`；醒來重跑同一個工具呼叫時**直接再扣住**（不再判條件，`once` 也照扣），放行後只跑一次。
@@ -209,7 +209,7 @@ aos-agent: error: HooksMissing bob does not declare hooks (...); to fix it in an
 
 ## hook 宣告當參考：`--hooks FILE`、`--def-hooks`
 
-使用者 11-21：「4.要做，我覺得可以在gdb啓動時給他選項，跟他說可以參考這份宣告，然後再去做一些事情。」（原排的 hook 第 6 刀；同日的原則「宣告只是參考」；紀錄 [gdb-參考宣告-1121](../../../../thinking/2026-11/21/gdb-參考宣告-1121.md)）。宣告就是 hook 總文件 [02](../hook/docs/02-宣告格式.md) 那種 `hooks.json`（物件，鍵是點的 id，值裡有 `input` schema 與自由鍵）。
+使用者 11-21：「4.要做，我覺得可以在gdb啓動時給他選項，跟他說可以參考這份宣告，然後再去做一些事情。」（原排的 hook 第 6 刀；同日的原則「宣告只是參考」；紀錄 [gdb-參考宣告-1121](../../../../../thinking/2026-11/21/gdb-參考宣告-1121.md)）。宣告就是 hook 總文件 [02](../hook/docs/02-宣告格式.md) 那種 `hooks.json`（物件，鍵是點的 id，值裡有 `input` schema 與自由鍵）。
 
 ```sh
 aos-gdb -d .stack --def-hooks ann                          # 讀 ann 的定義 interfaces.json 最外層 "hooks" 指的那幾份（範本＝aos-loop 四點＋agent-fsm 那份）
@@ -262,7 +262,7 @@ event after_tool at breakpoint 2 (gdb_0002); fields in the order the declaration
 
 - **不擋**：檔不在、不是 JSON、點沒有 `input`＝一行 `aos-gdb: warning: cannot read hook points ...; going on without it`（REPL 裡是 `hooks.load: warning:`），其他檔照讀、REPL 照開；`--def-hooks` 沒給 NAME、定義沒有 `"hooks"`、問不到定義在哪＝一行 warning。宣告沒寫的點照樣下得了（gdb 預設的種類一個不少）。
 - **一個 REPL 一份**：`hooks` 是整個 REPL 共用的（接好幾隻時不分隻）；在 aos-gdb 以外的 python 裡是 `from aos.gdb import decl; decl.current`。
-- **沒做**：扣住還是暫停不從宣告讀（`phase: before`＋`block: true` 的 before_run、before_compact 照舊是暫停；宣告的點一律暫停），原因與選項見[紀錄](../../../../thinking/2026-11/21/gdb-參考宣告-1121.md)；`key`（認哪一次）不讀；`output` schema 不用；tab 補不到事件欄位名（`ev["` 後面）。
+- **沒做**：扣住還是暫停不從宣告讀（`phase: before`＋`block: true` 的 before_run、before_compact 照舊是暫停；宣告的點一律暫停），原因與選項見[紀錄](../../../../../thinking/2026-11/21/gdb-參考宣告-1121.md)；`key`（認哪一次）不讀；`output` schema 不用；tab 補不到事件欄位名（`ev["` 後面）。
 
 ## 檔與防呆
 
@@ -270,5 +270,5 @@ event after_tool at breakpoint 2 (gdb_0002); fields in the order the declaration
 - hook 照名字的字典順序跑；號碼補零，所以同一事件上 `gdb_0002` 排在 `gdb_0010` 前面（號碼小的先扣住）。自己取的名字排在全部號碼後面（字母在數字後）。
 - 觀察者：`<daemon>/procs/gdbw_<id>/watch.json`、`watch_state.json`、`watch_loop.json`（交給 `aos-daemon-ctl add` 的那份；同夾的 `loop.json` 是 daemon 自己寫的）。
 - 觸發器是一個普通 hook（11-21 起 hook 沒有 `on_error`、`intercept` 這兩個選項）：handler `gdb_trigger` stdout 什麼都不印、自己壞了（讀不到設定、寫不了檔）只印一行 warning 並退 0，所以條件或 handler 壞了，agent 只多一行 warning，不會掛掉、不會被 daemon 連環重起；handler 什麼都擋不下工具。扣住型不限時（等人）；暫停型 15 秒（sh／py 條件 40 秒）。
-- shell 這邊沒有對應的 `a.bp.*` 指令（要 `aos-bp ...` 還是 `aos-gdb bp ...` 待使用者裁，見[第二版紀錄末節](../../../../thinking/2026-11/19/aos-gdb-lib-第二版.md)；照 C-86 兩者都不進 `aos-agent`）。
+- shell 這邊沒有對應的 `a.bp.*` 指令（要 `aos-bp ...` 還是 `aos-gdb bp ...` 待使用者裁，見[第二版紀錄末節](../../../../../thinking/2026-11/19/aos-gdb-lib-第二版.md)；照 C-86 兩者都不進 `aos-agent`）。
 - 沒做：一包現成觸發器（丁）、`on_clock`、eca 身（claude、codex 當腦）上的扣住沒測（before_tool 在 aos-mcp 裡跑，扣太久 CLI 那邊可能自己逾時）。

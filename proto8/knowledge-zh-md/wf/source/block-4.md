@@ -4,7 +4,7 @@
 
 ---
 
-第 4 塊：dev（開發類）的八條工作流、它們的記憶骨架、通用規則。來源是 workflows 模板 repo 的備料 `aos-prep/dev/`（備料把模板的 md 原稿轉成 json 節點；每份備料自己記的模板原稿與 commit 留在 `template_files`、`prep_commit`）。搬遷紀錄與代定在 aos repo 的 `proto8/thinking/2026-11/13/workflows-into-aos.md`。
+第 4 塊：dev（開發類）的八條工作流、它們的記憶骨架、通用規則。來源是 workflows 模板 repo 的備料 `aos-prep/dev/`（備料把模板的 md 原稿轉成 json 節點；每份備料自己記的模板原稿與 commit 留在 `template_files`、`prep_commit`）。搬遷紀錄與代定在 aos repo 的 `thinking/2026-11/13/workflows-into-aos.md`。
 
 # block
 

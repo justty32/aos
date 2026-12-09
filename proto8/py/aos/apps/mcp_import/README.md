@@ -1,6 +1,6 @@
 # aos-mcp-import：連一次外部 MCP server，把它的工具凍結進同一份 server 檔，疊進 tools.json 就是一包工具；sync 重問、印差異、`--yes` 才寫
 
-← [cmd](../../../docs/05-commands.md)｜圖紙：[external-mcp 07 步 5](../../../../thinking/2026-11/12/external-mcp/07-fsm施工單.md#步-5cmdaos-mcp-import)、[步 7](../../../../thinking/2026-11/12/external-mcp/07-fsm施工單.md#步-7aos-mcp-import-sync)｜server 檔：[aos-mcp-launch](../mcp_launch/README.md)
+← [cmd](../../../docs/05-commands.md)｜圖紙：[external-mcp 07 步 5](../../../../../thinking/2026-11/12/external-mcp/07-fsm施工單.md#步-5cmdaos-mcp-import)、[步 7](../../../../../thinking/2026-11/12/external-mcp/07-fsm施工單.md#步-7aos-mcp-import-sync)｜server 檔：[aos-mcp-launch](../mcp_launch/README.md)
 
 ```sh
 aos-mcp-import [--only A,B | --except C,D] [--timeout-s N] SERVER_FILE

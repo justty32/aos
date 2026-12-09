@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # board_read - aos-comm board show 的包裝：讀一隻的布告欄（名字、user、me＝叫我的那隻 agent 的根），併 daemon 表的 phase、busy，標 stale／overdue／clock_odd／asleep。
-# 圖紙：proto8/thinking/2026-11/14/board-1114/ 02 §2.4、§5.1、05 A7、A14；純包裝。介面：stdin {who?}（不給＝me）。結果：一行 JSON；沒貼＝board 是 null，不是錯。
+# 圖紙：thinking/2026-11/14/board-1114/ 02 §2.4、§5.1、05 A7、A14；純包裝。介面：stdin {who?}（不給＝me）。結果：一行 JSON；沒貼＝board 是 null，不是錯。
 import json, os, signal, sys
 NAME = "board_read"
 HELP = """\

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 12-07 規範草擬：eca（搬移 I5）——12-08 第 188、189 段定案版：結論、答案、圖、例子、照字面的後果、拿不準的、eca agent規範v0.1.1 全文；答題前的結論、圖、擬稿與 7 題收在展開裡；自包含、不連外網。來源：proto8/thinking/2026-12/07/eca調查-1207/ -->
+<!-- 12-07 規範草擬：eca（搬移 I5）——12-08 第 188、189 段定案版：結論、答案、圖、例子、照字面的後果、拿不準的、eca agent規範v0.1.1 全文；答題前的結論、圖、擬稿與 7 題收在展開裡；自包含、不連外網。來源：thinking/2026-12/07/eca調查-1207/ -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
@@ -249,7 +249,7 @@ idle</pre>
         人在畫面上自己打的：不算一輪，status、history、事件都不反映。
         CLI自己的工具（例如Bash、Write）：不經agent，不驗參數，不發before_tool、tool；要擋，用CLI自己的hook。
         CLI自己動了它的對話（例如自己壓、人打/clear、/compact）：history不跟著改。</pre>
-<p class="src">哪幾句是你的原話、哪幾句是 AI 的讀法，逐句對照在 <code>proto8/thinking/2026-12/07/eca調查-1207/06-第188到189段定案.md</code> 第四節。</p>
+<p class="src">哪幾句是你的原話、哪幾句是 AI 的讀法，逐句對照在 <code>thinking/2026-12/07/eca調查-1207/06-第188到189段定案.md</code> 第四節。</p>
 </details>
 
 <details id="notin">
@@ -748,7 +748,7 @@ $ aoscall $X agent history rm 1-2                       # 改到過去的：下�
 <li>第 103 段：「…搬移這塊，第一題用甲。」第 124 段：「proto8的工具，裡面很多都是我覺得其實不需要的，這塊之後可以慢慢磨，先不管。全景頁這塊也先不管，這是一個爛攤子，我之後會整個重新規劃。但剩下的都得做。」第 129 段：「剩下的就一次全派出去吧」</li>
 <li>現行條文：<code>proto9/user-advice/20261207-aos呼叫格式.md</code> 的 eca v0.1.0、執行中的本體 v0.1.0～v0.1.13、原始碼 v0.1.0～v0.1.5、呼叫格式 v0.0.11。</li>
 <li>同一天的擬稿：複合領域盟約、tools call、用量與 compact、檢查時呼叫；before_shell 那份第 136～140、146 段定了（條文在執行中的本體 v0.1.14）。</li>
-<li>調查全文：<code>proto8/thinking/2026-12/07/eca調查-1207/</code>（README、01 蒐集三份、02 匯總、03 fable 方案、04 細化）。</li>
+<li>調查全文：<code>thinking/2026-12/07/eca調查-1207/</code>（README、01 蒐集三份、02 匯總、03 fable 方案、04 細化）。</li>
 </ul>
 </details>
 </details>
@@ -760,7 +760,7 @@ $ aoscall $X agent history rm 1-2                       # 改到過去的：下�
 <li>第 189 段：「1.我自己在畫面上打的，目前是管不著的，以後再看看要不要新開一版規範看看能不能攔截到並處理，比如claude code有hook機制。2.不管，要擋用自己的hook。有需要的話另開規範，規定要提供相關實作。3.不管，同樣，有需要的話另開規範，說明這個要攔截到並提供aos agent hook。 簡單來說，就是我們這第一版eca規範，他就是純純把他當LLM接口再用，其他東西管不著」</li>
 <li>第 189 段之前 main 說的前提（他沒反對、接著答了剩下 3 個）：「eca 的 llm 就是一支 CLI 轉接，照 agent v0.1.3 的 llm 呼叫格式被叫，回一則只有 text、沒有 calls 的回覆，一輪等於問一次 llm」。</li>
 <li>現行條文：<code>proto9/user-advice/20261207-aos呼叫格式.md</code> 的 eca v0.1.0、v0.1.1；執行中的本體 v0.1.3（呼叫 llm）、v0.1.16（<code>--from</code>）、v0.1.17（tools call）、v0.1.22（compact）、v0.1.23（用量）。</li>
-<li>調查全文：<code>proto8/thinking/2026-12/07/eca調查-1207/</code>（README、01 蒐集三份、02 匯總、03 fable 方案、04 細化、05 對過今晚的決定、06 第 188 到 189 段定案）。</li>
+<li>調查全文：<code>thinking/2026-12/07/eca調查-1207/</code>（README、01 蒐集三份、02 匯總、03 fable 方案、04 細化、05 對過今晚的決定、06 第 188 到 189 段定案）。</li>
 </ul>
 </details>
 

@@ -1,5 +1,5 @@
 # aos/apps/agent/hook.py - 管 agent 自己那份被勾清單（stack 裡的 hookeds 檔，疊在定義那份上，同名蓋過、null 關掉）：ls、get、add、rm、reset。
-# 圖紙：proto8/thinking/2026-11/10/self-family/hook/01-圖紙.md § 4、§ 5。讀清單、驗格一律用 py/aos/agentlib/hooks.py，這裡只管命令列與寫 stack 那份。
+# 圖紙：thinking/2026-11/10/self-family/hook/01-圖紙.md § 4、§ 5。讀清單、驗格一律用 py/aos/agentlib/hooks.py，這裡只管命令列與寫 stack 那份。
 # 11-21（線 top-1121-hooknew，使用者「簡化到第四層」）：旗標只剩 --event、-n、--timeout-ms、--replace、--path-json，加 agent 自己留的
 #   --condition（「只攔某支工具」，使用者「1.對。」）與 on_clock 的四個鍵；清單在 interfaces.json 最外層的 hookeds；事件名不驗（宣告只是參考）；
 #   沒有旗標檔了：before_run／after_run 要 loop.json 接上線才會發，沒接就提醒一行。

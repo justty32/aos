@@ -1,6 +1,6 @@
 # wf/tree：`.stack` 那棵樹的定義（子 daemon，不帶時鐘，只帶清道夫）
 
-← [wf](../)｜規劃：[02-規劃 線 5](../../proto8/thinking/2026-11/22/工作區與stack-1122/02-規劃.md#線-5根那份小定義進-repo)
+← [wf](../)｜規劃：[02-規劃 線 5](../../thinking/2026-11/22/工作區與stack-1122/02-規劃.md#線-5根那份小定義進-repo)
 
 `root/` 是 repo 那棵（表上 `repo-aos`）那台 daemon 的定義（資料夾名字還叫 `root`，但它已經不是根，見下一段）：表上只有 `_sweeper`，agent 之後用 `aos-agent ctl add` 掛上去（表上存相對 `.stack` 的路徑）。`.stack` 被 git 忽略、每台各有各的，不跟著 git 搬（使用者 11-23）；這份定義跟著 git 走，兩台起的都用它。llm kernel 與權限站**不在這裡**，各台自己跑、放在 repo 外（使用者 11-22 決定 E）。
 

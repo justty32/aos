@@ -15,7 +15,7 @@
 - **templates**＝複製出去用的 agent 範本，與掛在 daemon 上的 kernel 範本（`templates/kernels/`，11-17 從頂層 `kernel/` 併進來）。
 - **archive**＝不再維護、留著參考的東西（11-17 extras 解散時建）。
 
-**路徑規則一**（11-17 使用者裁「路徑-1 A」）：aos 的程式全住在 `AOS_HOME` 指的那個 proto8 裡；家裡的用自己的位置找鄰居，家外的（抄出去的範本格、工具、定義）只經 `AOS_HOME` 找進來，沒設就報 `HomeMissing`、不猜。`AOS_HOME` 由人一台設一次（`env.sh` 不替你設，11-18 S6）；每個視窗先 `source $AOS_HOME/env.sh`，或在樹裡 `source env.sh`（起手範本帶的薄的那份，轉去家裡這份）。新使用者的安裝六步與更新五步在[重建步驟單](thinking/2026-11/17/重建步驟單.md)。
+**路徑規則一**（11-17 使用者裁「路徑-1 A」）：aos 的程式全住在 `AOS_HOME` 指的那個 proto8 裡；家裡的用自己的位置找鄰居，家外的（抄出去的範本格、工具、定義）只經 `AOS_HOME` 找進來，沒設就報 `HomeMissing`、不猜。`AOS_HOME` 由人一台設一次（`env.sh` 不替你設，11-18 S6）；每個視窗先 `source $AOS_HOME/env.sh`，或在樹裡 `source env.sh`（起手範本帶的薄的那份，轉去家裡這份）。新使用者的安裝六步與更新五步在[重建步驟單](../thinking/2026-11/17/重建步驟單.md)。
 
 | 資料夾 | 收什麼 |
 |---|---|
@@ -30,14 +30,14 @@
 | [kernels/](kernels/README.md) | proto9 `mini-sandbox` 照名字找的 kernel 設定（`--kernels aos/base-low,aos/llm/fake`；一個名字＝一份 `<名字>.json`；使用者 11-27 定放 `$AOS_HOME/kernels/`）。跟上一列 `templates/kernels/`（proto8 掛在 daemon 上的 llm-kernel 等範本）是兩回事 |
 | [knowledge/](knowledge/README.md) | 出廠內容樹：普通資料夾＋`.json`，用一般檔案／json 工具讀；第一本是 `aos/`——給小模型的 aos 體系說明（英文） |
 | [archive/](archive/README.md) | 封存（11-17 重建：langs、tree-swap、aos-home；清單在它的 README） |
-| [thinking/](thinking/README.md) | 討論紀錄（使用者原文、決定、結論）；使用者自己的意見稿 11-22 搬到 repo 根的 [`wf/user/advice/`](../wf/user/advice/) |
+| [thinking/](../thinking/README.md) | 討論紀錄（使用者原文、決定、結論）；使用者自己的意見稿 11-22 搬到 repo 根的 [`wf/user/advice/`](../wf/user/advice/) |
 
-**以 [CONCEPTS.md](docs/CONCEPTS.md) 為準**（概念層：名詞、規則 C-01～C-92，作廢的號只留在表上；只收使用者說過的）。圖解兩頁（10-20 的狀態）：概念層 https://claude.ai/artifact/QJjGNnKFhKeS7r1f5bHzu7 、實作想法 https://claude.ai/artifact/ATizWpsmAa2qutXWZ2owjm （HTML 源在 scratchpad/pages/proto8-concepts.html、proto8-impl.html）。實作上的想法在 [restart §3g](thinking/2026-10/11/restart/README.md)（10-11 晚口述：inst→loop→daemon→tick-tock→kernel→agent→閉環）。
+**以 [CONCEPTS.md](docs/CONCEPTS.md) 為準**（概念層：名詞、規則 C-01～C-92，作廢的號只留在表上；只收使用者說過的）。圖解兩頁（10-20 的狀態）：概念層 https://claude.ai/artifact/QJjGNnKFhKeS7r1f5bHzu7 、實作想法 https://claude.ai/artifact/ATizWpsmAa2qutXWZ2owjm （HTML 源在 scratchpad/pages/proto8-concepts.html、proto8-impl.html）。實作上的想法在 [restart §3g](../thinking/2026-10/11/restart/README.md)（10-11 晚口述：inst→loop→daemon→tick-tock→kernel→agent→閉環）。
 
 ## 現況
 
-- **資料夾＝程式**（使用者 10-19 定）：aos 只訂六個環境變數和一支 `aos-exec [--ws WS] XXX [args...]`；入口四種、`XXX` 的找法、`#/` 尋址、`+x` 但沒 `#!` 的檔用 `/bin/sh` 跑（§ 21「不擋」、§ 22「乙」）都在 [NORMS/10](docs/NORMS/10-基礎設施-定義與工作區.md)（N-57～N-62）。巢狀由程式自己訂子 stack；這次要做啥隨意。10-16 那套作廢；原話與裁定在 [thinking/2026-10/19/ideas/README.md](thinking/2026-10/19/ideas/README.md)（使用者：「那是帶著鐐銬跳舞跳得很棒，終究不如我們現在直接把鐐銬拿掉」）。
-- **實作**：[cpp/](cpp/README.md) 是唯一實作（C／C++；使用者 10-23「python版本可以刪掉了。aos-exec/loop/daemon都用C++」，fsm 也用 C++、時鐘先留 Python，[py/aos/apps/](py/docs/05-commands.md) 是 Python 的 aos-clock 等），命令列有 aos-exec、aos-loop、aos-fsm、aos-daemon 等（全表見它的 README）；刻意沒有 aos-inst 命令列。loop／daemon／fsm 格「要跑什麼」那一格叫 `exec`（使用者「exec，loop／daemon 的 run 也一起改 exec」，[thinking](thinking/2026-10/23/naming.md)）。
+- **資料夾＝程式**（使用者 10-19 定）：aos 只訂六個環境變數和一支 `aos-exec [--ws WS] XXX [args...]`；入口四種、`XXX` 的找法、`#/` 尋址、`+x` 但沒 `#!` 的檔用 `/bin/sh` 跑（§ 21「不擋」、§ 22「乙」）都在 [NORMS/10](docs/NORMS/10-基礎設施-定義與工作區.md)（N-57～N-62）。巢狀由程式自己訂子 stack；這次要做啥隨意。10-16 那套作廢；原話與裁定在 [thinking/2026-10/19/ideas/README.md](../thinking/2026-10/19/ideas/README.md)（使用者：「那是帶著鐐銬跳舞跳得很棒，終究不如我們現在直接把鐐銬拿掉」）。
+- **實作**：[cpp/](cpp/README.md) 是唯一實作（C／C++；使用者 10-23「python版本可以刪掉了。aos-exec/loop/daemon都用C++」，fsm 也用 C++、時鐘先留 Python，[py/aos/apps/](py/docs/05-commands.md) 是 Python 的 aos-clock 等），命令列有 aos-exec、aos-loop、aos-fsm、aos-daemon 等（全表見它的 README）；刻意沒有 aos-inst 命令列。loop／daemon／fsm 格「要跑什麼」那一格叫 `exec`（使用者「exec，loop／daemon 的 run 也一起改 exec」，[thinking](../thinking/2026-10/23/naming.md)）。
 - **kernel** 已有 [templates/kernels/](templates/kernels/README.md) 的 llm-kernel（問腦）、daemon-kernel 與 procs-kernel（通用 kernel 的站的兩種掛法）；底層用 cpp 的 `aos-daemon`／`aos-loop`。tasks 仍無實作，待照新做法重寫（[NORMS 待定](docs/NORMS/08-待定.md)）；時鐘是 `py/aos/apps/clock`，腦的工具呼叫範本是 `templates/agents/agent-fsm`、慣例 [P-41](docs/CONVENTION.md)。
 
 ## 入口
@@ -49,11 +49,11 @@
 - **[templates/](templates/README.md)**：`eca-claude`（外部 coding agent 範本）與 `agent-fsm`（aos 自己的 loop／fsm agent 範本，idle／think／wait／act 四格；格的程式在 `py/aos/apps/agent_fsm/`，裝好在 `lib/`，範本只是給人抄的定義），都用 `aos-agent ctl add` 掛（宣告在 `interfaces.json`）；`agent-fsm` 的 think 組請求、wait 經 [templates/kernels/](templates/kernels/README.md) 的 llm-kernel 寄信與收回信。
 - **[templates/kernels/](templates/kernels/README.md)**：llm-kernel 的啟動與問腦用法、daemon-kernel／procs-kernel 的框架站接法。
 - **10-24 一天的嘗試**（使用者「我隨便說，你隨便做，反正只是嘗試」；代定都可翻案，一覽在 [session log 10-24](../wf/session_logs/2026-10-parts/12-10-24.md#2026-10-24)）：[lib/](py/README.md)（工具＝函式庫）、給人用的 say／listen（在 [aos-agent](py/aos/apps/agent/README.md) 裡）、[aos-mcp](py/aos/apps/mcp/README.md)、[aos-grow](py/aos/apps/grow/README.md)（函數成長）、[langs/](archive/langs/README.md)（Janet、Lua 寫 aos；11-17 封存）、[aos-sandbox](py/aos/apps/sandbox/README.md)（Linux 權限與沙箱）。
-- **[thinking/](thinking/README.md)**：討論紀錄，一天一份，使用者的話照原意記、AI 的話標明是 AI 的。
+- **[thinking/](../thinking/README.md)**：討論紀錄，一天一份，使用者的話照原意記、AI 的話標明是 AI 的。
 - **[docs/notes/](docs/notes/README.md)**：AI 寫的參考筆記（不是規範、不算數）：拿外面現成的東西跟 aos 對照，例如 [跟 s6、runit 的對照](docs/notes/s6-runit.md)。
 - 之前乾淨的兩個時刻，要回頭看的：九月初 ideas 13 章（舊入口已封存，看 git 歷史）、十月初 proto7 核心 spec 與 設計原則。
 - 使用者自己的草稿與意見稿：[`wf/user/advice/`](../wf/user/advice/)（9 月草稿 2026-09-19～24 與之後一天一份；11-22 從 `thinking/user-advice/` 搬過去，那夾是使用者的地盤，檔名可能會變）。
-- 這兩個月做過什麼、每一代長什麼樣：[thinking/2026-10/11/restart/README.md](thinking/2026-10/11/restart/README.md) 第一節。
+- 這兩個月做過什麼、每一代長什麼樣：[thinking/2026-10/11/restart/README.md](../thinking/2026-10/11/restart/README.md) 第一節。
 
 ## 規矩（使用者 10-11 定）
 

@@ -1,6 +1,6 @@
 ← [入口](../02-條文-lift-to-norms.md)｜涵蓋：NORMS 那一路發現 6～10（AOS_TICK_INTERVAL 傳法、毫秒字面、N-03／性質表引文、語氣過硬）｜上一份 [02a-NORMS-1～5](02a-NORMS-1～5.md)｜下一份 [03a-CONCEPTS-1～5](03a-CONCEPTS-1～5.md)
 
-路徑相對 `proto8/docs/NORMS/`；`TH/`＝`proto8/thinking/2026-11/`。要使用者裁的（N-66 對 C-52、時鐘停住、P7 mtime）在 01b，這裡不重講。
+路徑相對 `proto8/docs/NORMS/`；`TH/`＝`thinking/2026-11/`。要使用者裁的（N-66 對 C-52、時鐘停住、P7 mtime）在 01b，這裡不重講。
 
 ## 6. `AOS_TICK_INTERVAL` 歸 ④ 旋鈕「寫在定義 .env」，跟 daemon 往下設「近的贏」不合
 - **類別**：條文｜**嚴重度**：品質

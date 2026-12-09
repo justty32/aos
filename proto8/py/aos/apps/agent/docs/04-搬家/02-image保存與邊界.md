@@ -15,7 +15,7 @@
 
 | 檔 | 放哪 | 做什麼 |
 |---|---|---|
-| [`stack.gitignore`](../../stack.gitignore) | `cp stack.gitignore ws/.stack/.gitignore`（每台 daemon stack 各一份） | 擋暫存、鎖、可重建檔、log 與計數器 `counter_*.txt`、狀態檔壞掉時的留證檔 `*.bad-*`（11-09 使用者裁：擋掉，不自動清）（[完整規則與理由](../../../../../../thinking/2026-11/06/git-image/04-gitignore建議.md)），包含 `think/request.json`；保留 state、state_flux（`ctl_seq` 讓 stop→start 不被同一道 stop 再停；暫存 `.state_flux.json` 被 `**/.*` 擋）、procs 表、history、stage、pending、在途 `new/`／`cur/`／問腦回信、設定覆蓋層與額度帳 |
+| [`stack.gitignore`](../../stack.gitignore) | `cp stack.gitignore ws/.stack/.gitignore`（每台 daemon stack 各一份） | 擋暫存、鎖、可重建檔、log 與計數器 `counter_*.txt`、狀態檔壞掉時的留證檔 `*.bad-*`（11-09 使用者裁：擋掉，不自動清）（[完整規則與理由](../../../../../../../thinking/2026-11/06/git-image/04-gitignore建議.md)），包含 `think/request.json`；保留 state、state_flux（`ctl_seq` 讓 stop→start 不被同一道 stop 再停；暫存 `.state_flux.json` 被 `**/.*` 擋）、procs 表、history、stage、pending、在途 `new/`／`cur/`／問腦回信、設定覆蓋層與額度帳 |
 | [`stack.gitattributes`](../../stack.gitattributes) | `cp stack.gitattributes <git repo 根>/.gitattributes` | `* -text`：一律不轉換行（放根＝定義的 `_entry` 也管到） |
 
 `.gitignore` 放 `.stack` 裡而不是 ws 根：放 ws 根也擋得對 image，但 `**/tmp/`、`**/.*` 會連你 ws 裡自己的 `tmp/`、`.env` 一起擋。
@@ -24,7 +24,7 @@ WSL 實測（試驗場）：Ctrl-C → `cp -a` 整份到 `/tmp` 另一處 → �
 
 ## git image：專門 repo、只留最新一份（11-06 使用者裁定）
 
-image 放**專門的 repo**；每次整棵 daemon 睡著後，建立沒有父 commit 的 **orphan commit**，用 `push --force-with-lease` 更新 `main`。要留下的版本先打 tag；定義與 ws 成果照樣一起帶，原始碼 repo 的歷史不跟著改。三題裁定見 [git-image](../../../../../../thinking/2026-11/06/git-image/README.md)。
+image 放**專門的 repo**；每次整棵 daemon 睡著後，建立沒有父 commit 的 **orphan commit**，用 `push --force-with-lease` 更新 `main`。要留下的版本先打 tag；定義與 ws 成果照樣一起帶，原始碼 repo 的歷史不跟著改。三題裁定見 [git-image](../../../../../../../thinking/2026-11/06/git-image/README.md)。
 
 第一次在 image 根設定（以下 `P` 是 proto8 的絕對路徑；根下有 `ws/`、定義資料夾；遠端用專門的 image repo，將 `IMAGE_REPO_URL` 換成其網址）：
 

@@ -2,7 +2,7 @@ aos-comm 是 comm/1 協議的命令列；本批（board-1114 批 1）只有布�
 
 # proto8/py/aos/apps/comm — aos-comm：布告欄（comm/1）
 
-← [cmd](../../../docs/05-commands.md)｜圖紙：[board-1114](../../../../thinking/2026-11/14/board-1114/)（02 稿 §一、§2、§5.2、§5.3、§7；03 計劃；05 採納表 A2、A7、A13、A14、A16、P1；衝突時 05 優先）｜格式：[schema/comm/1](../../../schema/comm/1/README.md)
+← [cmd](../../../docs/05-commands.md)｜圖紙：[board-1114](../../../../../thinking/2026-11/14/board-1114/)（02 稿 §一、§2、§5.2、§5.3、§7；03 計劃；05 採納表 A2、A7、A13、A14、A16、P1；衝突時 05 優先）｜格式：[schema/comm/1](../../../schema/comm/1/README.md)
 
 每隻 proc 在自己的 stack 貼一張布告欄 `<stack>/board.json`（`format: board/1`）：在忙什麼、能不能打擾、在等誰。讀寫與算法都在 [`py/aos/comm`](../../comm/__init__.py)，這支只派發與印；給腦用的是 `board_set`、`board_clear`、`board_wait`、`board_read`、`board_ls`（[`py/tools/agent/board_*`](../../../tools/agent/board_set/_entry)，包 [`py/packs/comm.json`](../../../packs/comm.json)），都是這支的純包裝。信件分級、頻道、`comm_tick` 是之後的批。
 

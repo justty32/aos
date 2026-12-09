@@ -10,7 +10,7 @@ proto9 的乾淨實作（Python）：照 `experiments/iface-modules-1205/` 的 9
 
 測試版只在 agent 加了一樣東西：**`P/ctl <字>`**。alice 只認一個字 `stop`（做完手上這一步就結束，退 0）；不認得的字退 2、stderr 印一行（題 5＝a）。認哪些字寫在 `agent` 的 `CTL` 表，要加減改那一行附近就好。kernel、`state`、`.aos/decl` 都沒改。
 
-- 依據：使用者 12-05 第 30 段（逐字）「有了介面，實作也可以開始了吧」；第 31 段選 b＝新開一份乾淨的實作，照 9 塊介面重寫，用 python，demo → 測試版 → 正式版，舊實驗能用的程式碼直接拿，每過一階段用 aos-fits 量（12-05 晚起改成直接執行介面檔，見下面 schema-check 一節）。原話在 `../../proto8/thinking/2026-12/05/介面表示規範-1205.md`。
+- 依據：使用者 12-05 第 30 段（逐字）「有了介面，實作也可以開始了吧」；第 31 段選 b＝新開一份乾淨的實作，照 9 塊介面重寫，用 python，demo → 測試版 → 正式版，舊實驗能用的程式碼直接拿，每過一階段用 aos-fits 量（12-05 晚起改成直接執行介面檔，見下面 schema-check 一節）。原話在 `../../thinking/2026-12/05/介面表示規範-1205.md`。
 - 驗收標準：`../experiments/iface-modules-1205/`（介面在 `iface/`，每個都是可執行的介面檔：`iface/kernel-demo 物件`，0 合）。
 
 ## 現在到哪
@@ -99,7 +99,7 @@ py/
 
 ### 工具基於介面（12-06 晚，線 tool-iface-1206）
 
-依據使用者 12-06 晚（逐字）：「都先按照推薦，我人還在外面玩。對了，.aosm不要濫用，以及可以去做結構化參數了，善用json和json schema」（對 fable 的 [agent-tool基於介面-1206](../../proto8/thinking/2026-12/06/agent-tool基於介面-1206.md)）。條文 [spec/tool.md](../spec/tool.md)。
+依據使用者 12-06 晚（逐字）：「都先按照推薦，我人還在外面玩。對了，.aosm不要濫用，以及可以去做結構化參數了，善用json和json schema」（對 fable 的 [agent-tool基於介面-1206](../../thinking/2026-12/06/agent-tool基於介面-1206.md)）。條文 [spec/tool.md](../spec/tool.md)。
 
 - **一支工具＝叫得動的 `tools/NAME`＋旁邊一份 `tools/NAME.json`**（`name`、`description`、`inputSchema`，照 MCP 的形狀）；合 tool 介面 [`../iface/tool`](../iface/tool) 的才算。描述放旁邊、單檔與資料夾一樣，是【擬】（spec/tool.md §2）。
 - **給模型看**：`tool-ls TOOLS`（每支經 `iface-check` 量，合的描述原樣進清單）。try-1205 的 `llm-ask` 叫它；`fake-llm` 不看清單。

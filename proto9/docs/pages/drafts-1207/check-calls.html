@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 12-07 規範草擬第三條：介面檢查程式規範（原題「檢查時准做哪些呼叫」；定案：第 165～167 段換方向、第 173 段答完，介面檢查程式規範 v0.1.0～v0.1.2，配套 proc v0.1.5、kernel v0.1.9、原始碼 v0.1.6）——結論、結果、圖、用起來的樣子、條文、AI 的讀法；自包含、不連外網。來源：proto8/thinking/2026-12/07/檢查時呼叫調查-1207/ -->
+<!-- 12-07 規範草擬第三條：介面檢查程式規範（原題「檢查時准做哪些呼叫」；定案：第 165～167 段換方向、第 173 段答完，介面檢查程式規範 v0.1.0～v0.1.2，配套 proc v0.1.5、kernel v0.1.9、原始碼 v0.1.6）——結論、結果、圖、用起來的樣子、條文、AI 的讀法；自包含、不連外網。來源：thinking/2026-12/07/檢查時呼叫調查-1207/ -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
@@ -331,7 +331,7 @@ aos agent規範v0.1.6・原始碼（依呼叫格式v0.0.12；不認得的呼叫�
 <li>配套三小版：版號 proc v0.1.5、kernel v0.1.9、原始碼 v0.1.6（各系列下一個空號）；多補的半句（沒做的可選項、沒給子指令、被 kernel exec 起的照舊）。</li>
 <li>出廠那支的規則內容（<code>agent-src</code> 這個種類、<code>readonly</code> 預設不放 <code>agent tools ls</code>、英文句子）只當參考，不進條文。</li>
 </ul>
-<p class="src">全文：UA「AI 自己加的或改的」最後一項；<code>proto8/thinking/2026-12/07/檢查時呼叫調查-1207/07-第173到174段定案.md</code> 第四節。</p>
+<p class="src">全文：UA「AI 自己加的或改的」最後一項；<code>thinking/2026-12/07/檢查時呼叫調查-1207/07-第173到174段定案.md</code> 第四節。</p>
 </details>
 
 <details>
@@ -360,7 +360,7 @@ aos agent規範v0.1.6・原始碼（依呼叫格式v0.0.12；不認得的呼叫�
 <details>
 <summary>答題前：原草擬（改介面通用規範 v0.2 加第 6 條）與它的 5 題，已不走</summary>
 <p>原草擬要在介面通用規範開 v0.2、加第 6 條「判斷時對 target 只准唯讀呼叫」，附一張現有唯讀呼叫的表、I11 的六份介面檔與 <code>iface-who</code>。你第 165～167 段換了方向：不改介面通用規範、不綁 iface-check，另開這份規範。原草擬的 5 題（唯讀表寫哪、什麼時候可以叫、要改東西才判得出來、逾時、iface-who 走哪）不問了：第 1 題變成 C 的 <code>readonly</code>；第 2 題變成 <code>kind</code> 的認法＋配套三小版；第 3、4 題寫死在 v0.1.0（測試不算檢查、等太久算判不了）；第 5 題跟著 <code>iface-who</code> 留給實作。v0.2 這個號後來給了比佈局常用詞。</p>
-<p class="src">原文：<code>proto8/thinking/2026-12/07/檢查時呼叫調查-1207/</code> 的 03、04 與 git 歷史 <code>a4969257b</code> 的 README；去留對照在 06 第五節。</p>
+<p class="src">原文：<code>thinking/2026-12/07/檢查時呼叫調查-1207/</code> 的 03、04 與 git 歷史 <code>a4969257b</code> 的 README；去留對照在 06 第五節。</p>
 </details>
 
 <details>
@@ -372,7 +372,7 @@ aos agent規範v0.1.6・原始碼（依呼叫格式v0.0.12；不認得的呼叫�
 <li>第 167 段：「都按推薦」</li>
 <li>第 173 段：「都按推薦，rules留著。然後關於timeout這塊我希望可以設置，預設3秒。」</li>
 <li>第 174 段（timeout 兩個邊緣這段沒回；「timeout的時間差」說的是盟約的停的時間差）：「agent ctl pause和proc ctl pause是不同的東西，不要混爲一談。timeout的時間差確實是問題，，幫我開fable想想複合領域盟約能不能規定這塊。…」</li>
-<li>調查全文：<code>proto8/thinking/2026-12/07/檢查時呼叫調查-1207/</code>（README、01～04、06 重擬、07 定案）；條文在 <code>proto9/user-advice/20261207-aos呼叫格式.md</code>。</li>
+<li>調查全文：<code>thinking/2026-12/07/檢查時呼叫調查-1207/</code>（README、01～04、06 重擬、07 定案）；條文在 <code>proto9/user-advice/20261207-aos呼叫格式.md</code>。</li>
 </ul>
 </details>
 

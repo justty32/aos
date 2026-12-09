@@ -1,5 +1,5 @@
 # aos/apps/mailbox/__init__.py - aos-mailbox 本體：找我的 stack、四個子命令（where、peek、read、send）、叫 aos-post 命令列。
-# 設計與代定：proto8/thinking/2026-11/10/mailbox/01-設計.md。信箱＝<stack>/mailbox/（aos-post 的 tmp/ new/ cur/，留著的進 archive/）。
+# 設計與代定：thinking/2026-11/10/mailbox/01-設計.md。信箱＝<stack>/mailbox/（aos-post 的 tmp/ new/ cur/，留著的進 archive/）。
 # peek 只讀 new/*/letter.json（aos-post 沒有只看不拿的子命令）；其餘都交給 aos-post（init、send、take、see、done）。
 import json
 import os

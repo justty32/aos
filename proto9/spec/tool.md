@@ -2,7 +2,7 @@ tool 規範：agent 的工具＝合 tooldef 介面 v0.1.0 的東西（12-07 取�
 
 # tool 規範
 
-← [proto9 規範](README.md)｜呼叫格式與 tooldef 原文：[aos呼叫格式](../user-advice/20261207-aos呼叫格式.md)｜介面怎麼判：[iface.md](iface.md)｜12-06 設計報告：[agent-tool基於介面-1206](../../proto8/thinking/2026-12/06/agent-tool基於介面-1206.md)（fable）
+← [proto9 規範](README.md)｜呼叫格式與 tooldef 原文：[aos呼叫格式](../user-advice/20261207-aos呼叫格式.md)｜介面怎麼判：[iface.md](iface.md)｜12-06 設計報告：[agent-tool基於介面-1206](../../thinking/2026-12/06/agent-tool基於介面-1206.md)（fable）
 
 **一句話：一支工具＝一個合 [tooldef 介面 v0.1.0](../user-advice/20261207-aos呼叫格式.md) 的東西 `X`（照呼叫格式叫得動的檔案或資料夾）：資料夾讀 `X/tooldef.json`、檔案呼叫 `X tooldef`，拿到 `{"name", "description", "inputSchema"}`；叫它時照呼叫格式、參數 JSON 走 stdin，stdout 是給模型看的結果。agent 用 `X agent tools add <絕對路徑>` 註冊（agent 執行中的本體 v0.1.4），叫之前先拿 `inputSchema` 驗參數。12-06 的「`tools/` 裡 `NAME` 旁邊一份 `NAME.json`、參數走 argv 一個 JSON 字串」退場。**
 

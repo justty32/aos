@@ -1,7 +1,7 @@
 """refs_check - defs check 的「叫的東西在不在」：工具路徑、會被執行的程式（入口、loop、狀態格、hook）、腦設定的型別（線 aos-check-refs-1119）。
 
 使用者 11-19 下午選項框（對照 C 第 1 題）選「只放進檢查指令」：「編譯不管，跑 agent_def check 才查。要記得跑。」——agent.py --compile 不動。
-缺口出處：proto8/thinking/2026-11/19/aos-vs-c-1119 的 G1。規則照執行時：
+缺口出處：thinking/2026-11/19/aos-vs-c-1119 的 G1。規則照執行時：
 - 工具：交給 aos-tools --file 表 ls -l（agent 跑起來拿工具清單的同一支，$override 照疊、指示詞照解）；它標 broken 的那支＝problem
   （執行時那支會被略過、只在 stderr 留一行，腦看不到它）。
 - 程式：入口（aos-agent.entry）的 argv；入口是 aos-loop／aos-fsm 時跟著讀它的設定檔：loop 的 exec、on_start、on_stop、on_before_run、on_after_run，exec 指到的

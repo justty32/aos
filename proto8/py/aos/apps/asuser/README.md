@@ -1,6 +1,6 @@
 # aos-asuser：免 root 換成 subuid 執行程式或救援檔案
 
-← [cmd](../../../docs/05-commands.md)｜出處：[kernel-limits-plan 03](../../../../thinking/2026-11/13/kernel-limits-plan/03-opus細化.md)
+← [cmd](../../../docs/05-commands.md)｜出處：[kernel-limits-plan 03](../../../../../thinking/2026-11/13/kernel-limits-plan/03-opus細化.md)
 
 ```sh
 aos-asuser [--group sub:G] [--env-all] [--git-safe DIR] [--dry-run] sub:N -- PROG [ARGS...]

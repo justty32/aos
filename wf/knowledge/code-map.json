@@ -88,7 +88,7 @@
   {"want": "信箱（寄、認領、處理完、撤回）與鎖", "where": "proto8/cpp/aos-post、proto8/cpp/aos-lock"},
   {"want": "$ref 與 index 的路徑字串怎麼算（# 左邊檔案系統、右邊 json 內部）", "where": "Python：proto8/py/aos/refpath.py；C++：proto8/cpp/aos-directive/src/ref.cpp；共用測試表 proto8/py/tests/ref_path_cases.json"},
   {"want": "腦的工具長怎樣、契約", "where": "proto8/py/README.md；逐支一句話在 wf/knowledge/code-map/proto8/py.json#/tree/tools"},
-  {"want": "怎麼建、怎麼裝", "where": "proto8/install.py（呼叫 proto8/cpp/Makefile）；步驟在 proto8/thinking/2026-11/17/重建步驟單.md"}
+  {"want": "怎麼建、怎麼裝", "where": "proto8/install.py（呼叫 proto8/cpp/Makefile）；步驟在 thinking/2026-11/17/重建步驟單.md"}
  ],
  "truth_order": "code > proto8/docs 的 NORMS 這類 normative 規格 > schema/examples > 各程式 README > code map > 其他 docs",
  "truth_rules": [

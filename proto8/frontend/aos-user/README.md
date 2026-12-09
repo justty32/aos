@@ -1,6 +1,6 @@
 # aos-user：使用者專區的指令與網頁（agent 寄「要你裁／驗／試／做／知道」的信進 `~/.aos/user/mailbox`，你列、看、回，回了才消）
 
-規劃與裁定：`proto8/thinking/2026-11/13/user-zone-plan.md`。**新家在 `proto8/frontend/aos-user/`，跟著 git 走**：11-13 晚使用者裁 U12 原本放在 `~/aos-home/ws/tools`、不進 git，本體 11-18 隨舊樹刪掉；11-22 從 11-14 的抄本搬進 repo（規劃 `proto8/thinking/2026-11/22/aos-user新家-1122/`，使用者選第 1 題 a）。`proto8/frontend/bin/aos-user` 是連到同夾 `aos-user` 的符號連結，`source $AOS_HOME/env.sh` 就在 PATH 上，換台 `git pull` 就有、不用跑 `install.py`。專區的資料每台一份，留在 `~/.aos/user/`，不進 git（第 3 題 a）。給 agent 的說明在知識庫 `aos/user_zone.md`。
+規劃與裁定：`thinking/2026-11/13/user-zone-plan.md`。**新家在 `proto8/frontend/aos-user/`，跟著 git 走**：11-13 晚使用者裁 U12 原本放在 `~/aos-home/ws/tools`、不進 git，本體 11-18 隨舊樹刪掉；11-22 從 11-14 的抄本搬進 repo（規劃 `thinking/2026-11/22/aos-user新家-1122/`，使用者選第 1 題 a）。`proto8/frontend/bin/aos-user` 是連到同夾 `aos-user` 的符號連結，`source $AOS_HOME/env.sh` 就在 PATH 上，換台 `git pull` 就有、不用跑 `install.py`。專區的資料每台一份，留在 `~/.aos/user/`，不進 git（第 3 題 a）。給 agent 的說明在知識庫 `aos/user_zone.md`。
 
 ## 你最常用的
 

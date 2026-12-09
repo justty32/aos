@@ -1,6 +1,6 @@
 """aos.gdb.trigger - 條件觸發器的共用零件：觸發器檔（trigger.json）長什麼樣、條件怎麼判、連續幾次才算、停的時候留的字條（gdb/log.jsonl）與停在事件前的「扣住」檔（gdb/hold.json）、斷點號碼的計數器（gdb/next_id.json）；REPL 那邊（aos.gdb）、hook handler（gdb_trigger）與觀察者（gdb_watch）都用這份。
 
-圖紙：proto8/thinking/2026-11/19/aos-gdb-1119（乙案）、08-Argon審與採納、aos-gdb-lib-第一版.md、aos-gdb-lib-第二版.md。使用者 11-19：斷點＝「特定條件發生時，
+圖紙：thinking/2026-11/19/aos-gdb-1119（乙案）、08-Argon審與採納、aos-gdb-lib-第一版.md、aos-gdb-lib-第二版.md。使用者 11-19：斷點＝「特定條件發生時，
 暫停loop或fsm，停下來等待檢閱」，條件主要由 hook 承載、「hook不用動」；第二版：「stop_before_tool不就是在工具開始前停下嗎？」。
 所以這裡不改 hook 機制：觸發器就是一個普通 hook，handler 是同一支 gdb_trigger，它讀自己小格（$AOS_STACK＝<agent stack>/hookeds/<名>/）裡的
 trigger.json 判條件，成立時照事件分兩種停法（how）：

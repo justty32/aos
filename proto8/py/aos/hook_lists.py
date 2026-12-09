@@ -1,6 +1,6 @@
 """hook_lists - read hookeds lists (what is hooked: a JSON object {hook name: entry or null}) in order, a later file overriding an earlier one by name.
 
-Design: the user 11-21 (proto8/thinking/2026-11/21/hook-points-格式-使用者審-1121.md, 6th and 7th: "hooks.json, hookeds.json,
+Design: the user 11-21 (thinking/2026-11/21/hook-points-格式-使用者審-1121.md, 6th and 7th: "hooks.json, hookeds.json,
 hooks表示有哪些鉤子，hookeds表示有哪些被勾着"; aos-hook-簡化-1121/07: "簡化到第四層", "庫也極簡"); line top-1121-hooknew.
 The one reader of hookeds lists: aos-hook fire, the agent family (aos.agentlib.hooks) and the kernel all read theirs here.
 It checks only what the engine itself needs (a name it can make a folder of, an event, a handler, timeout_ms); every

@@ -2,7 +2,7 @@
 # fork - 把叫我的那隻「當下的自己」複製一份（同一份定義＋它 stack 裡改過的 tools／llm／hooks／system＋整段對話），給它一個 goal，只拿回短結論；分身的過程不進叫我的那隻的 history
 # 使用者 11-11：「他有兩種實現方式，一種是fork，也就是自身的各種東西複製一份，然後等他跑好後留下結論，這其實有點像subagent的變體。」
 #   選項框：「把fork單獨拉出來做為工具。do_task改成save/load模式。」「一律連對話複製」「拿掉這個能力」（用別的定義；要的話自己用 subagent 組）。
-#   施工記錄與代定：proto8/thinking/2026-11/11/fork-and-do-task/01-fork.md。開小幫手、等結論、抄帳、收掉這套程式照搬 do_task（原 thought）11-11 那版。
+#   施工記錄與代定：thinking/2026-11/11/fork-and-do-task/01-fork.md。開小幫手、等結論、抄帳、收掉這套程式照搬 do_task（原 thought）11-11 那版。
 #   之後使用者「eca不給fork。」：只給 agent-fsm 的身體；history 裡找不到叫到一半的 tool call（eca）＝BodyUnsupported、叫它改用 subagent（判法同 do_task）。
 # 介面（py/docs/01 的契約）：stdin 一份 {"goal", "max_chars"?, "timeout_s"?, "timeout_cycles"?, "keep"?}，沒有 op；別的鍵＝ArgumentsBad（tool_io）。
 #   goal 必要（要做什麼、要帶回什麼）；max_chars 預設 600（結論超過就截、尾加 [truncated]）；timeout_s 預設 0＝不限（11-15 起，以前 600）、有限非負數；keep 預設 false。

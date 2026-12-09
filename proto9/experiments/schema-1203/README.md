@@ -1,6 +1,6 @@
 # schema-1203：aos schema 檢查的第一版
 
-**結論：照 `proto8/thinking/2026-12/03/五層介面規劃-1203.md` 第 8 節做出來了，能用。** `aos-tree2json` 把一個夾轉成 JSON，`aos-check` 拿 `schema/aos/{meta,proc,agent,kernel}/schema.json` 去對；14 個測試全過。慢的地方是 Python 載入 `jsonschema` 這個套件：檢查一次約 0.15～0.2 秒（量的），比規劃裡估的「29 ms 再加載入驗證器」貴很多，主要貴在載入。平常分辨一個東西仍然是 1 次 `stat`，不用跑這個。
+**結論：照 `thinking/2026-12/03/五層介面規劃-1203.md` 第 8 節做出來了，能用。** `aos-tree2json` 把一個夾轉成 JSON，`aos-check` 拿 `schema/aos/{meta,proc,agent,kernel}/schema.json` 去對；14 個測試全過。慢的地方是 Python 載入 `jsonschema` 這個套件：檢查一次約 0.15～0.2 秒（量的），比規劃裡估的「29 ms 再加載入驗證器」貴很多，主要貴在載入。平常分辨一個東西仍然是 1 次 `stat`，不用跑這個。
 
 ## 用法
 

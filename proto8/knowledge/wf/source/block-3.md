@@ -1,4 +1,4 @@
-第 3 塊：kernel 的四條薄工作流、它們的記憶骨架、鐵律、派發通則、活清單寫法。來源是 workflows 模板 repo 的備料 `aos-prep/kernel/`（備料把模板的 md 原稿轉成 json 節點；每份備料自己記的模板原稿與 commit 留在 `template_files`、`prep_commit`）。搬遷紀錄與代定在 aos repo 的 `proto8/thinking/2026-11/13/workflows-into-aos.md`。
+第 3 塊：kernel 的四條薄工作流、它們的記憶骨架、鐵律、派發通則、活清單寫法。來源是 workflows 模板 repo 的備料 `aos-prep/kernel/`（備料把模板的 md 原稿轉成 json 節點；每份備料自己記的模板原稿與 commit 留在 `template_files`、`prep_commit`）。搬遷紀錄與代定在 aos repo 的 `thinking/2026-11/13/workflows-into-aos.md`。
 
 # block
 

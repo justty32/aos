@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # user_verify - aos-user verify 的包裝（唯讀）：給沒 shell 的身（agent-fsm、gpt 隊）驗「這封回信真的是使用者從專區回的」（L1：寄件人是專區、跟專區 done/ 的副本逐欄一樣、專區 log 有同一筆）。
-# 使用者 11-13 晚「都按照推薦」（線專段 2 待裁第 2 題：加唯讀 user_verify，授權上跟有 shell 的 aos-user verify 同等）；規劃 proto8/thinking/2026-11/13/user-zone-plan/08-段2施工.md。
+# 使用者 11-13 晚「都按照推薦」（線專段 2 待裁第 2 題：加唯讀 user_verify，授權上跟有 shell 的 aos-user verify 同等）；規劃 thinking/2026-11/13/user-zone-plan/08-段2施工.md。
 # 介面：stdin {letter}；letter 沒有 /＝信名，在叫我的那隻自己的信箱找（stack/mailbox/new/、cur/ 再 archive/）；有 /＝信資料夾路徑（相對＝接 $AOS_WS）。
 #   mailbox_read 會把專區回信留在 archive/，讀後仍可用信名驗。結果：ok 一行；不合＝VerifyBad（aos-user 的錯誤行照轉）、退 1。
 # 找 aos-user 跟 user_send 同一套：$AOS_USER_TOOL ＞ $AOS_WS/tools/aos-user/aos-user ＞ PATH。不寫任何檔。需要 PATH 上有 aos-agent（信名查法要知道我的 stack）。

@@ -7,7 +7,7 @@
 **優先級（衝突或時間不夠時，依序保持一致）：** 程式碼 > code map > 文檔。
 **code map 與程式碼衝突時：以程式碼為準，立即修正 code map。**
 
-**日常規則**（逐檔表由程式生成，使用者裁「七題照推薦」，[thinking arch-refactor](../../../../proto8/thinking/2026-11/05/arch-refactor/README.md)）：
+**日常規則**（逐檔表由程式生成，使用者裁「七題照推薦」，[thinking arch-refactor](../../../../thinking/2026-11/05/arch-refactor/README.md)）：
 1. **修改前**：先讀 [`wf/knowledge/code-map.json`](../../../knowledge/code-map.json)（`domains` 找到夾），再用 `json_get` 查逐檔表 `wf/knowledge/code-map/proto8/<頂層夾>.json#/tree/<夾>`，只讀列出的檔——不要讀無關領域的檔案。
 2. **檔頭一句話就是 code map 的來源**：每個程式檔第一行（腳本跳過 shebang 的第一行、Python 可以是 docstring 第一行；JSON 用 `description`）寫「它負責什麼」一句話。新增檔一定要寫；職責變了改那一句。
 3. **交件走 `wf/tools/commit-request`，生成器由排隊跑**（鐵律 3，11-14 改；各線不自己跑、不 `git add`，用法見 [aos-teams/07](../../dispatch/aos-teams/07-預設流程與agent-fsm.md)）；沒有 commit-request 的機器才自己在 commit 前跑 `python3 wf/tools/index_gen.py --apply`（一支：程式區的 `_index.json` 與 `wf/knowledge/code-map/` 逐檔表一次重生；11-13 使用者「code map這塊，就按照推薦。」），生成物跟程式同一個 commit；不帶 `--apply`＝只檢查（不一致印 `CodemapStale`／`IndexStale`、退 1）。`wf/knowledge/code-map/` 底下不要手改；一句話空或只寫檔名只算數不擋，順手補。

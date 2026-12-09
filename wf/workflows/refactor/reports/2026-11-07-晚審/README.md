@@ -44,5 +44,5 @@
 
 ## 範圍外但順手看到的
 
-- `proto8/thinking/2026-11/07/` 下的 evolve-design、kb-scale、kernel-nest、tool-evolve 開審時還沒 commit（之後 15:34～15:37 有進 commit），不在本次範圍。
+- `thinking/2026-11/07/` 下的 evolve-design、kb-scale、kernel-nest、tool-evolve 開審時還沒 commit（之後 15:34～15:37 有進 commit），不在本次範圍。
 - 16:02 的 `92ee2e713` 已把 `impls/aos-daemon/docs/03-起-停-暫停.md:26` 改成「stopping 的留 stopped」，必修 4 已扣掉這處。但它的寫法仍沒涵蓋「rm 途中」，跟必修 1 的程式問題要一起改。

@@ -6,7 +6,7 @@
 
 - **檔:行**：`proto8/lib/agent/memory_write/writing.py:84`、`:93-101`
 - **問題**：父節點如果是 `j.json`，程式照樣走「葉升級成資料夾」：把 JSON 原文寫進 `j/README.md`，再刪掉 `j.json`。工具回報成功。可是 61a7ed360 剛加的 `read j#/x` 從此變成 `TargetBad`，`ls` 的摘要也變成整串 JSON。審查員 D 實測過。
-- **對照**：K7 圖紙 `proto8/thinking/2026-11/05/knowledge-write/02-寫入設計.md:15` 只說「父節點是葉（**父.md**）時先升級」；C-56。
+- **對照**：K7 圖紙 `thinking/2026-11/05/knowledge-write/02-寫入設計.md:15` 只說「父節點是葉（**父.md**）時先升級」；C-56。
 - **建議**：父節點是 `.json` 葉時直接報 `PathBad`，不升級。補一條測試。
 
 ## 11. rm 一個資料夾節點的同時在它底下 add，兩邊都回成功，新寫的節點卻被刪掉
@@ -47,14 +47,14 @@
 ## 16. 「直接修」只改了條文，thinking 裡被判錯的舊說法還在
 
 - **檔:行**：
-  - #26：`proto8/thinking/2026-11/03/procs/11-實作時代定-11-03-晚-實作者照原則.md:22`、`proto8/thinking/2026-11/06/lift-to-norms/README.md:20`，兩處還寫「11-06 改讀」
-  - #24：`proto8/thinking/2026-11/06/special-cases/04-升格建議與慣例草稿.md:68`（K7 多出的例外還在）
+  - #26：`thinking/2026-11/03/procs/11-實作時代定-11-03-晚-實作者照原則.md:22`、`thinking/2026-11/06/lift-to-norms/README.md:20`，兩處還寫「11-06 改讀」
+  - #24：`thinking/2026-11/06/special-cases/04-升格建議與慣例草稿.md:68`（K7 多出的例外還在）
   - #8：同檔 `:52`（K3「照退路走」）；同檔 `:7` 卻自稱「已同步裁定」
 - **建議**：改成跟 N-28:71 一樣的說法（11-06 是翻案，不是改讀）。K3、K7 各加一行註，或把第 7 行的「已同步」收窄。
 
 ## 17. #3 的 thinking 裁定段把使用者的備註刪掉了
 
-- **檔:行**：`proto8/thinking/2026-11/05/kernel-daemon/README.md:70`、`proto8/thinking/2026-11/06/os-impl/README.md:68`，兩處都只寫「3B*」
+- **檔:行**：`thinking/2026-11/05/kernel-daemon/README.md:70`、`thinking/2026-11/06/os-impl/README.md:68`，兩處都只寫「3B*」
 - **對照**：原文是「3B*（備註：我希望這是可選的。默認是不帶有序。）」；user/03 規定 thinking 只留原文。
 - **建議**：兩處都逐字補上括號裡的備註。
 
