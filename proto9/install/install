@@ -146,6 +146,13 @@ mkeca() {   # mkeca <folder> <notes path, or empty for none>
 mkeca "$D/src/eca-claude" "$NOTES"
 mkeca "$D/src/eca-claude-sub" ""
 
+# .aosm with {"lookup": "shallow"} in each source folder made here (round 15; the user, aos-原話 part 255: a definition
+# folder whose files are named like its subcommands is the implementation's business): "S agent llm" is answered by
+# S/.exec, not by a deeper S/agent/llm. The ones from defs/ bring their own .aosm.
+for s in llm eca-claude eca-claude-sub; do
+  echo '{"lookup": "shallow"}' > "$D/src/$s/.aosm" || die "write src/$s/.aosm failed"
+done
+
 # lib/aos9 + bin: aos9-up and aos9-down, the start and stop scripts that come with this install (not in any spec).
 for c in aos9-up aos9-down; do
   cp "$IN/$c" "$D/lib/aos9/$c" && chmod 755 "$D/lib/aos9/$c" || die "copy $c failed"

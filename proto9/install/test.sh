@@ -87,6 +87,8 @@ c "2.24 src/eca-claude-sub (hole 174): .exec runs, the same llm line, tools and 
   bash -c '[ -x "$0-sub/.exec" ] && [ "$(cat "$0-sub/agent/llm")" = "$(cat "$0/agent/llm")" ] && [ "$(ls "$0-sub/agent/tools" | wc -l)" = 7 ] && [ -e "$0-sub/agent/hooks/new_mail/notify/mail_notify" ] && [ ! -e "$0-sub/notes_path" ] && ! grep -q "^Your notes" "$0-sub/agent/system.md"' "$E"
 c "2.25 src/llm/llm/conf.json: the fake model's llm is a relative path (llm kernel 0.3.2 rule 1, hole 161) to lib/agent-1207/fake-llm" \
   python3 -c 'import json, os, sys; m = json.load(open(sys.argv[1] + "/src/llm/llm/conf.json"))["models"][0]["llm"][0]; sys.exit(0 if not m.startswith("/") and os.path.realpath(os.path.join(sys.argv[1], "src/llm/llm", m)) == sys.argv[1] + "/lib/agent-1207/fake-llm" else 1)' "$H"
+c "2.26 every src/*/.aosm says lookup shallow (round 15, aos-原話 part 255)" \
+  python3 -c 'import glob, json, os, sys; d = sorted(glob.glob(sys.argv[1] + "/src/*/")); sys.exit(0 if d and all(os.path.isfile(x + ".aosm") and json.load(open(x + ".aosm")) == {"lookup": "shallow"} for x in d) else 1)' "$H"
 for x in aos9-up aos9-down; do
   c "2.23 bin/$x: a link into lib/aos9/, executable" bash -c '[ -L "$0" ] && [ -x "$0" ] && [ "$(realpath "$0")" = "$1/lib/aos9/$2" ]' "$H/bin/$x" "$H" "$x"
 done
@@ -140,6 +142,15 @@ waitfor '[ -S "$MK/.sock" ]' 300 || true
 OUT2=$(printf '{"system": "", "history": [{"role": "user", "text": "hi"}], "tools": []}' | aoscall "$MK" llm call --model fake 2>&1); rc2=$?
 [ $rc = 0 ] && [ $rc2 = 0 ] && aoscall "$MK" llm models | grep -q '^fake	' && printf '%s' "$OUT2" | grep -q '"text"' \
   && ok "4.10 the whole tree copied elsewhere: its src/llm still lists fake and llm call --model fake answers (hole 161)" || no "4.10 moved tree's llm kernel" "rc=$rc/$rc2: $OUT | $OUT2"
+OUT=$(aoscall "$H/src/eca-claude" agent llm 2>&1); rc=$?
+[ $rc = 0 ] && [ "$OUT" = "$(cat "$H/src/eca-claude/agent/llm")" ] && ok "4.10b S agent llm: src/eca-claude answers itself (its .aosm says shallow)" || no "4.10b S agent llm" "rc=$rc: $OUT"
+# in the moved copy, make S/agent/llm callable: with .aosm (shallow) S/.exec still answers; without it (deep first) the file does
+SE=$MV/src/eca-claude; chmod u+w "$SE/agent" "$SE/agent/llm" "$SE"
+printf '#!/bin/sh\necho from-the-deeper-file\n' > "$SE/agent/llm" && chmod 755 "$SE/agent/llm"
+OUT=$(aoscall "$SE" agent llm 2>&1)
+rm -f "$SE/.aosm"; OUT2=$(aoscall "$SE" agent llm 2>&1)
+! printf '%s' "$OUT" | grep -q from-the-deeper-file && [ "$OUT2" = from-the-deeper-file ] \
+  && ok "4.10c a callable S/agent/llm: with src's .aosm S answers 'agent llm'; without it the deeper file does (call rule 4)" || no "4.10c .aosm shallow" "$OUT | $OUT2"
 # aos mcp from bin/ (round 14): an MCP server over stdio for one agent's own tools
 OUT=$(printf '%s\n' '{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "0"}}}' \
   '{"jsonrpc": "2.0", "method": "notifications/initialized"}' '{"jsonrpc": "2.0", "id": 2, "method": "tools/list"}' \
