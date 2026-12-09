@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+# aos-mcp: an MCP server (stdio JSON-RPC) that shows one running agent's tools to an outside CLI (Claude Code, codex, pi) -- `aos-mcp [X]` (X = the agent's root, absolute; none = $AOS_AGENT_SELF): tools/list = `X agent tools ls -j` (asked again each time), tools/call = `X agent tools call <name>` with the arguments on stdin (extension tools-call; 0 = the result, 4 = isError: it ran and failed, other = isError: it did not run, the agent's English reason); each call in its own thread; notifications/cancelled closes that call's connection (tools-call rule 4: the agent stops the tool); after a call, a changed list sends notifications/tools/list_changed. Copied in shape from proto8's aos-mcp (proto8/py/aos/apps/mcp/), standard library only. Our own (no spec has aos mcp yet): docs/自己定的.md.
+import json
+import os
+import subprocess
+import sys
+import threading
+
+NAME = 'aos-mcp'
+PROTOCOL = '2025-06-18'          # answered when the client names no version
+HERE = os.path.dirname(os.path.realpath(__file__))
+AOSCALL = os.path.join(HERE, 'aoscall')
+USAGE = ('usage: aos-mcp [X]   (X: the root of a running agent, an absolute path; none: $AOS_AGENT_SELF) -- '
+         'serves X\'s tools (X agent tools ls -j / X agent tools call) as MCP tools over stdio')
+
+
+class Server:
+    def __init__(self, root):
+        self.root = root
+        self.out_lock = threading.Lock()
+        self.jobs_lock = threading.Lock()
+        self.jobs = {}               # json(request id) -> {"proc": Popen or None, "cancelled": bool}
+        self.threads = []
+        self.shown = None            # the last list given out (to send list_changed when it changes)
+        self.shown_lock = threading.Lock()
+
+    # ----- out -----
+    def send(self, *objs):
+        line = ''.join(json.dumps(o, ensure_ascii=False) + '\n' for o in objs)
+        with self.out_lock:
+            try:
+                sys.stdout.write(line)
+                sys.stdout.flush()
+            except (BrokenPipeError, ValueError):
+                pass
+
+    # ----- the agent -----
+    def run(self, argv, stdin=b'', job=None):
+        """aoscall X <argv> -> (exit code, stdout text). A job gets the process, so a cancel can close it."""
+        try:
+            p = subprocess.Popen([AOSCALL, self.root] + argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                 stderr=subprocess.STDOUT)
+        except OSError as e:
+            return 127, f'{NAME}: cannot run {AOSCALL}: {e}\n'
+        if job is not None:
+            with self.jobs_lock:
+                job['proc'] = p
+                stop = job['cancelled']
+            if stop:
+                p.terminate()
+        out, _ = p.communicate(stdin)
+        return p.returncode, out.decode('utf-8', 'replace')
+
+    def tools(self):
+        """-> the MCP tool list, or raises RuntimeError(English) when the agent cannot list them."""
+        rc, out = self.run(['agent', 'tools', 'ls', '-j'])
+        if rc != 0:
+            raise RuntimeError(f'{NAME}: "{self.root} agent tools ls -j" exited {rc}: {out.strip()[:500]}')
+        got = []
+        for line in out.splitlines():
+            if not line.strip():
+                continue
+            try:
+                td = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(td, dict) or not isinstance(td.get('name'), str):
+                continue
+            got.append({'name': td['name'], 'description': td.get('description') or '',
+                        'inputSchema': td.get('inputSchema') or {'type': 'object', 'properties': {}}})
+        return got
+
+    def relist(self, notify):
+        try:
+            now = json.dumps(self.tools(), sort_keys=True)
+        except RuntimeError:
+            return []
+        with self.shown_lock:
+            changed, self.shown = now != self.shown, now
+        return [{'jsonrpc': '2.0', 'method': 'notifications/tools/list_changed'}] if notify and changed else []
+
+    # ----- requests -----
+    def handle(self, msg, job=None):
+        method, params, mid = msg.get('method'), msg.get('params') or {}, msg.get('id')
+        if mid is None:
+            return None              # a notification: no reply
+        if method == 'initialize':
+            result = {'protocolVersion': params.get('protocolVersion') or PROTOCOL,
+                      'capabilities': {'tools': {'listChanged': True}},
+                      'serverInfo': {'name': NAME, 'version': '0.1.0'}}
+        elif method == 'ping':
+            result = {}
+        elif method == 'tools/list':
+            try:
+                tools = self.tools()
+            except RuntimeError as e:
+                return {'jsonrpc': '2.0', 'id': mid, 'error': {'code': -32603, 'message': str(e)}}
+            with self.shown_lock:
+                self.shown = json.dumps(tools, sort_keys=True)
+            result = {'tools': tools}
+        elif method == 'tools/call':
+            name, args = params.get('name'), params.get('arguments')
+            if not isinstance(name, str) or not name:
+                return {'jsonrpc': '2.0', 'id': mid, 'error': {'code': -32602, 'message': 'tools/call needs "name"'}}
+            if args is None:
+                args = {}
+            rc, out = self.run(['agent', 'tools', 'call', name], json.dumps(args, ensure_ascii=False).encode(), job)
+            if rc != 0 and not out.strip():
+                out = f'{NAME}: "agent tools call {name}" exited {rc} with nothing on stdout\n'
+            result = {'content': [{'type': 'text', 'text': out}], 'isError': rc != 0}
+        else:
+            return {'jsonrpc': '2.0', 'id': mid, 'error': {'code': -32601, 'message': f'method not supported: {method}'}}
+        return {'jsonrpc': '2.0', 'id': mid, 'result': result}
+
+    def spawn(self, msg):
+        key = json.dumps(msg['id'])
+        job = {'proc': None, 'cancelled': False}
+        with self.jobs_lock:
+            self.jobs[key] = job
+
+        def go():
+            try:
+                reply = self.handle(msg, job)
+            finally:
+                with self.jobs_lock:
+                    if self.jobs.get(key) is job:
+                        del self.jobs[key]
+            notes = self.relist(True)
+            if job['cancelled']:
+                reply = None     # MCP: a cancelled request gets no reply
+            self.send(*([reply] if reply is not None else []) + notes)
+
+        t = threading.Thread(target=go, daemon=True)
+        self.threads = [x for x in self.threads if x.is_alive()] + [t]
+        t.start()
+
+    def cancel(self, rid):
+        with self.jobs_lock:
+            job = self.jobs.get(json.dumps(rid))
+            if job is None:
+                return
+            job['cancelled'] = True
+            p = job['proc']
+        if p is not None and p.poll() is None:
+            p.terminate()        # aoscall ends: the connection closes whole (tools-call rule 4)
+
+    def serve(self):
+        for line in sys.stdin:
+            if not line.strip():
+                continue
+            try:
+                msg = json.loads(line)
+            except ValueError as e:
+                self.send({'jsonrpc': '2.0', 'id': None, 'error': {'code': -32700, 'message': f'not JSON: {e}'}})
+                continue
+            if not isinstance(msg, dict):
+                self.send({'jsonrpc': '2.0', 'id': None, 'error': {'code': -32600, 'message': 'must be a JSON object'}})
+                continue
+            method = msg.get('method')
+            if method == 'tools/call' and msg.get('id') is not None:
+                self.spawn(msg)
+                continue
+            if method == 'notifications/cancelled':
+                rid = (msg.get('params') or {}).get('requestId')
+                if rid is not None:
+                    self.cancel(rid)
+                continue
+            reply = self.handle(msg)
+            if reply is not None:
+                self.send(reply)
+        for t in list(self.threads):     # stdin closed: every call read gets its reply first
+            t.join()
+
+
+def main(argv):
+    if argv and argv[0] in ('-h', '--help'):
+        print(USAGE)
+        return 0
+    if len(argv) > 1:
+        print(f'error: {NAME}: one root at most; {USAGE}')
+        return 2
+    root = argv[0] if argv else os.environ.get('AOS_AGENT_SELF', '')
+    if not root.startswith('/'):
+        print(f'error: {NAME}: no agent root (give X, an absolute path, or set AOS_AGENT_SELF); {USAGE}')
+        return 2
+    try:
+        Server(root).serve()
+    except KeyboardInterrupt:
+        return 130
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

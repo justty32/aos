@@ -6,6 +6,7 @@ import aoslib as L
 import kernlib
 import agentmail
 import agentcalls, agentcompact, agentctl, agentgoal, agenthook, agentround, agenttalk, agenttools, agentusage
+import agenteca
 from agentbase import (ASK_TIMEOUT, HOOK_ENV, LOG, MAIL_EXEC, MAX_WARNINGS, PROC_ENV, SELF_ENV, TAKEN, TIMED_OUT,
                        from_check, log, read_text, write_file)     # agent-src reads some of these off agent
 from agentsrc import hook_lines, load_source, tool_get, tool_jsons, tool_lines     # agent-src reads some of these off agent
@@ -15,7 +16,7 @@ from agenttimer import TimerLink
 
 class Agent(agenthook.HookMixin, agenttalk.TalkMixin, agentround.RoundMixin, agenttools.ToolsMixin,
             agentusage.UsageMixin, agentctl.CtlMixin, agentcompact.CompactMixin, agentgoal.GoalMixin,
-            agentcalls.CallsMixin, agentmail.MailMixin):
+            agentcalls.CallsMixin, agentmail.MailMixin, agenteca.EcaMixin):
     def __init__(self, proc=None, src=''):
         # v0.1.4 gives AOS_AGENT_SELF to tools only; one inherited from whoever started us (e.g. this is a one-shot
         # `S agent ask` run inside another agent's tool) must not reach our hooks, llm or tools. One agent per process.

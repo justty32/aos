@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+# eca-llm: the eca's llm (eca rule 5), a CLI adapter -- `eca-llm claude|codex|pi [CLI flags, e.g. --model haiku]`, called as an llm (llm interface rules 3-5: {"system", "history", "tools"} on stdin, one reply {"text"} on stdout): it hands this round's sentences (the agent's "round", agent rule 29) to the CLI on the agent's conversation (the session id kept in X/eca/session.json, X = $AOS_AGENT_SELF, extension llm-self) and answers with the CLI's last answer, no calls (the CLI calls the agent's tools itself, through aos-mcp = X agent tools call). No AOS_AGENT_SELF (a one-shot S agent ask): a conversation of its own that is not kept, no tools. Exit 0 answered; 1 the CLI failed (the reason in English on stdout); 2 a bad call.
+import json
+import os
+import subprocess
+import sys
+import tempfile
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import ecalib as E     # noqa: E402
+
+TAIL = 8               # lines of the CLI's own output kept in a failure
+
+
+def fail(rc, msg):
+    sys.stdout.write(f'error: eca-llm: {msg}\n')
+    return rc
+
+
+def prompt_of(req):
+    """This round's sentences (agent rule 29 "round"; with --from, rule 37); without "round", the user lines after the
+    last assistant line."""
+    rnd = req.get('round')
+    items = rnd if isinstance(rnd, list) and rnd else None
+    if items is None:
+        items = []
+        for h in req.get('history') or []:
+            if isinstance(h, dict) and h.get('role') == 'assistant':
+                items = []
+            elif isinstance(h, dict) and h.get('role') == 'user':
+                items.append(h)
+    out = []
+    for i in items:
+        if not isinstance(i, dict):
+            continue
+        t = str(i.get('text', ''))
+        out.append(f'[from {i["from"]}] {t}' if i.get('from') else t)
+    return '\n\n'.join(out)
+
+
+def tail(text):
+    lines = [x for x in text.strip().splitlines() if x.strip()]
+    return ' | '.join(lines[-TAIL:])[:1500]
+
+
+def main(argv):
+    if not argv or argv[0] not in E.CLIS:
+        return fail(2, f'usage: eca-llm {"|".join(E.CLIS)} [CLI flags...]   (an llm: the request JSON on stdin)')
+    cli, flags = argv[0], argv[1:]
+    try:
+        req = json.loads(sys.stdin.read() or '{}')
+    except ValueError as e:
+        return fail(2, f'stdin is not JSON ({e})')
+    if not isinstance(req, dict):
+        return fail(2, 'stdin is not a JSON object')
+    text = prompt_of(req)
+    if not text.strip():
+        return fail(2, 'nothing to say: no sentence in this round')
+    if not E.found(cli):
+        return fail(1, f'{cli} is not on PATH')
+    root = os.environ.get(E.SELF_ENV, '')
+    root = root if root.startswith('/') and os.path.isdir(root) else ''
+    sid = E.read_session(root, cli) if root else ''
+    tmpd = tempfile.mkdtemp(prefix='eca-llm-')
+    last = os.path.join(tmpd, 'last.txt')
+    try:
+        cmd, on_stdin, keep = E.turn_argv(cli, flags, root, sid, req.get('system') or '', last)
+        if keep and root:
+            E.write_session(root, cli, keep)      # before the turn: a first turn that fails leaves no orphan
+        if not on_stdin:
+            cmd = cmd + ['--', text]
+        try:
+            p = subprocess.run(cmd, input=text.encode() if on_stdin else b'', stdout=subprocess.PIPE,
+                               stderr=subprocess.PIPE)
+            out, err = p.stdout.decode('utf-8', 'replace'), p.stderr.decode('utf-8', 'replace')
+            if cli == 'claude' and sid and p.returncode != 0 and 'No conversation found' in out + err:
+                # the id was taken when the screen opened and nothing was typed there: no such conversation yet, so
+                # start it under the same id (eca rule 6; hole 165)
+                i = cmd.index('--resume')
+                cmd = cmd[:i] + ['--session-id', sid] + cmd[i + 2:]
+                p = subprocess.run(cmd, input=text.encode(), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                out, err = p.stdout.decode('utf-8', 'replace'), p.stderr.decode('utf-8', 'replace')
+        except OSError as e:
+            return fail(1, f'cannot run {cli}: {e}')
+        if cli == 'claude':
+            try:
+                d = json.loads(out)
+            except ValueError:
+                d = None
+            if p.returncode != 0 or not isinstance(d, dict) or d.get('is_error'):
+                why = d.get('result') if isinstance(d, dict) else tail(err or out)
+                return fail(1, f'claude exited {p.returncode}: {str(why)[:1500]}')
+            reply = {'text': str(d.get('result') or '')}
+            u = d.get('usage')
+            if isinstance(u, dict) and isinstance(u.get('input_tokens'), int):
+                reply['usage'] = {'in': u['input_tokens'] + int(u.get('cache_read_input_tokens') or 0)
+                                  + int(u.get('cache_creation_input_tokens') or 0),
+                                  'out': int(u.get('output_tokens') or 0)}
+        elif cli == 'codex':
+            thread = ''
+            for line in out.splitlines():
+                try:
+                    ev = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(ev, dict) and ev.get('type') == 'thread.started':
+                    thread = ev.get('thread_id') or thread
+            if root and not sid and thread:
+                E.write_session(root, cli, thread)
+            if p.returncode != 0 or not os.path.exists(last):
+                return fail(1, f'codex exited {p.returncode}: {tail(err)}')
+            with open(last, encoding='utf-8', errors='replace') as fh:
+                reply = {'text': fh.read().strip()}
+        else:
+            if p.returncode != 0:
+                return fail(1, f'pi exited {p.returncode}: {tail(err or out)}')
+            reply = {'text': out.strip()}
+    finally:
+        for f in os.listdir(tmpd):
+            os.unlink(os.path.join(tmpd, f))
+        os.rmdir(tmpd)
+    sys.stdout.write(json.dumps(reply, ensure_ascii=False) + '\n')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

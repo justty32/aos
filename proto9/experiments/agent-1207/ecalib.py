@@ -1,0 +1,141 @@
+# ecalib.py: what eca-llm (the eca's llm, eca rule 5) and agenteca.py (the screen, eca rules 1-4, 6) share -- the three CLIs (Claude Code, codex, pi): the argv to run one turn without a screen and the argv of the screen, both on the same conversation (eca rule 6: the CLI's session id kept in X/eca/session.json), with aos-mcp attached so the CLI sees the agent's tools (eca rule 5: through X agent tools call).
+import json
+import os
+import shutil
+import uuid
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+AOS_MCP = os.path.join(HERE, 'aos-mcp')
+CLIS = ('claude', 'codex', 'pi')
+SELF_ENV = 'AOS_AGENT_SELF'
+
+
+def eca_dir(root):
+    d = os.path.join(root, 'eca')
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def read_session(root, cli):
+    """-> the CLI's session id this agent goes on with, or '' (none yet, or one of another CLI)."""
+    try:
+        with open(os.path.join(root, 'eca', 'session.json')) as fh:
+            d = json.load(fh)
+    except (OSError, ValueError):
+        return ''
+    if isinstance(d, dict) and d.get('cli') == cli and isinstance(d.get('session'), str):
+        return d['session']
+    return ''
+
+
+def write_session(root, cli, sid):
+    d = eca_dir(root)
+    tmp = os.path.join(d, '.session.json.tmp')
+    with open(tmp, 'w') as fh:
+        json.dump({'cli': cli, 'session': sid}, fh)
+        fh.write('\n')
+    os.replace(tmp, os.path.join(d, 'session.json'))
+
+
+def new_id():
+    return str(uuid.uuid4())
+
+
+def mcp_argv(cli, root):
+    """The flags that attach aos-mcp (the agent's own tools) to one run of the CLI. root '' = no running agent: none."""
+    if not root:
+        return []
+    if cli == 'claude':
+        f = os.path.join(eca_dir(root), 'mcp.json')
+        with open(f, 'w') as fh:
+            json.dump({'mcpServers': {'aos': {'command': AOS_MCP, 'args': [root]}}}, fh)
+            fh.write('\n')
+        # not --strict-mcp-config: the person's own MCP servers stay (proto8 cli_mcp.py)
+        return ['--mcp-config', f, '--allowedTools', 'mcp__aos']
+    if cli == 'codex':
+        # codex does not hand its own env to an MCP server (proto8, 11-11): the root goes in args, PATH in env
+        env = '{%s = %s, PATH = %s}' % (SELF_ENV, json.dumps(root), json.dumps(os.environ.get('PATH', os.defpath)))
+        return ['-c', 'mcp_servers.aos.command=' + json.dumps(AOS_MCP), '-c', 'mcp_servers.aos.args=' + json.dumps([root]),
+                '-c', 'mcp_servers.aos.env=' + env, '-c', 'mcp_servers.aos.default_tools_approval_mode="approve"']
+    # pi: a one-line extension registering the server (proto8 cli_pi.py)
+    f = os.path.join(eca_dir(root), 'pi-aos-mcp.mjs')
+    server = {'command': AOS_MCP, 'args': [root], 'exposure': 'direct', 'description': 'the aos tools of this agent'}
+    with open(f, 'w') as fh:
+        fh.write('// written by eca-llm before each pi run; do not edit\n'
+                 'export default function (pi) { pi.registerMcpServer("aos", %s); }\n' % json.dumps(server))
+    return ['-e', f]
+
+
+def found(cli):
+    return shutil.which(cli) is not None
+
+
+def turn_argv(cli, flags, root, sid, system, last_file=None):
+    """One turn without a screen (the llm path). -> (argv, the prompt goes on stdin?, the session id to keep or None).
+    sid '' = a new conversation (claude and pi: we name it; codex names its own thread, read back from its events)."""
+    keep = None
+    if cli == 'claude':
+        argv = ['claude', '-p', '--output-format', 'json'] + flags
+        if root:
+            if sid:
+                argv += ['--resume', sid]
+            else:
+                keep = new_id()
+                argv += ['--session-id', keep]
+        else:
+            argv += ['--no-session-persistence']
+        if system:
+            argv += ['--append-system-prompt', system]
+        return argv + mcp_argv(cli, root), True, keep
+    if cli == 'codex':
+        argv = ['codex', 'exec'] + (['resume', sid] if sid else []) + flags
+        if system:
+            argv += ['-c', 'developer_instructions=' + json.dumps(system, ensure_ascii=False)]
+        argv += mcp_argv(cli, root) + ['--skip-git-repo-check', '--json', '-o', last_file]
+        if not root:
+            argv += ['--ephemeral']
+        return argv + ['-'], True, None
+    argv = ['pi', '-p', '--no-approve'] + flags
+    if root:
+        keep = sid or new_id()
+        argv += ['--session-dir', os.path.join(eca_dir(root), 'pi-sessions'), '--session-id', keep]
+        keep = None if sid else keep
+    else:
+        argv += ['--no-session']
+    if system:
+        argv += ['--append-system-prompt', system]
+    return argv + mcp_argv(cli, root), False, keep
+
+
+def screen_argv(cli, flags, root, sid, system):
+    """The interactive CLI in the screen, on the same conversation as the llm path (eca rule 6). -> (argv, the session
+    id to keep or None). codex with no conversation yet: a new one that the llm path does not know (codex names it)."""
+    keep = None
+    if cli == 'claude':
+        argv = ['claude'] + flags
+        if sid:
+            argv += ['--resume', sid]
+        else:
+            keep = new_id()
+            argv += ['--session-id', keep]
+        if system:
+            argv += ['--append-system-prompt', system]
+        return argv + mcp_argv(cli, root), keep
+    if cli == 'codex':
+        argv = ['codex'] + (['resume', sid] if sid else []) + flags
+        if system:
+            argv += ['-c', 'developer_instructions=' + json.dumps(system, ensure_ascii=False)]
+        return argv + mcp_argv(cli, root), None
+    keep = sid or new_id()
+    argv = ['pi', '--no-approve'] + flags + ['--session-dir', os.path.join(eca_dir(root), 'pi-sessions'),
+                                              '--session-id', keep]
+    if system:
+        argv += ['--append-system-prompt', system]
+    return argv + mcp_argv(cli, root), (None if sid else keep)
+
+
+def split_llm(llm):
+    """The agent's llm argv -> (cli, flags) when it is eca-llm, else None (then the agent is no eca)."""
+    if not llm or os.path.basename(os.path.realpath(llm[0])) != 'eca-llm' or len(llm) < 2 or llm[1] not in CLIS:
+        return None
+    return llm[1], list(llm[2:])
