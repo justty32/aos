@@ -24,6 +24,7 @@ class CtlMixin:
         # agent rule 60: X/.sock and X/agent/.sock go the moment it starts to stop (the calls in hand are still answered);
         # a put after this finds X/agent/mail/.exec (mail rule 4)
         L.stop_listening(self.srvs)
+        self.screen_stop_start()        # eca (user 12-09 paragraph 294): its screen closes with it, a round in hand or not
         if self.timer is not None:      # agent rule 53: the timer first (no more times; the calls it runs are ended)
             self.timer.stop()
         self.update_state()

@@ -242,20 +242,24 @@ printf '{"id": 1, "from": "/nowhere/sender", "to": "%s", "at": "2026-12-09T00:00
   | aoscall "$X/agent/mail" put >/dev/null 2>&1
 c "6.12 a letter put while it is down goes to its spool" bash -c '[ -n "$(ls "$0/agent/mail/spool")" ]' "$X"
 OUT=$(aos9-up 2>&1); rc=$?
-[ $rc = 0 ] && printf '%s\n' "$OUT" | grep -q "^aos9-up: started again: $X " && printf '%s\n' "$OUT" | grep -q "^aos9-up: started again: $XS " \
-  && printf '%s\n' "$OUT" | grep -q "^aos9-up: started again: $XA " \
-  && ok "6.13 aos9-up after the cut-off -> 0: the eca, its subagent and the alt eca started again" || no "6.13 aos9-up after a cut-off" "rc=$rc: $OUT"
+[ $rc = 0 ] && ! printf '%s\n' "$OUT" | grep -q "started again" \
+  && waitfor '( for x in "$X" "$XS" "$XA"; do [ "$(aoscall "$x" state 2>/dev/null)" = running ] || exit 1; done )' 200 \
+  && ok "6.13 aos9-up after the cut-off -> 0: each kernel itself starts again the eca, its subagent and the alt eca (paragraph 295)" || no "6.13 aos9-up after a cut-off" "rc=$rc: $OUT"
 c "6.14 ... each answers state: running" bash -c 'for x in "$@"; do [ "$(aoscall "$x" state)" = running ] || exit 1; done' "$X" "$XS" "$XA"
 waitfor '[ "$(aoscall "$X" agent status)" = idle ] && aoscall "$X" agent history ls | grep -q "while you were down"' 200 \
   && ok "6.15 the letter put while it was down came in (new_mail: the eca was told and answered)" || no "6.15 the letter came in" "$(aoscall "$X" agent history ls 2>&1 | tail -2)"
 OUT=$(aoscall "$X" log 2>&1)
 ! printf '%s' "$OUT" | grep -q Traceback && ok "6.16 no Traceback in the eca's log" || no "6.16 Traceback in the log"
 tmux -L "$SX" new-session -d -s "$SX" sleep 300; tmux new-session -d -s usermark sleep 300   # a stand-in screen; a "user's" tmux
+GX=$(dirname "$X")/ghost; mkdir -p "$GX"; SG=aos-eca-$(printf '%s' "$GX" | sha1sum | cut -c1-10)   # a screen nobody closes (no agent)
+tmux -L "$SG" new-session -d -s "$SG" sleep 300
 OUT=$(aos9-down 2>&1); rc=$?
 [ $rc = 0 ] && printf '%s\n' "$OUT" | grep -q '^aos9-down: kernel main stopped' && printf '%s\n' "$OUT" | grep -q '^aos9-down: kernel alt stopped' \
   && ok "6.17 aos9-down -> 0: kernels main and alt stopped" || no "6.17 aos9-down" "rc=$rc: $OUT"
-printf '%s\n' "$OUT" | grep -q "^aos9-down: closed the screen $SX" && ! tmux -L "$SX" has-session 2>/dev/null && tmux has-session -t =usermark \
-  && ok "6.17b ... the screen's own tmux server ended whole; the other (default) tmux server untouched" || no "6.17b screen server" "$OUT"
+printf '%s\n' "$OUT" | grep -q "^aos9-down: the screen $SX closed with its eca" && ! tmux -L "$SX" has-session 2>/dev/null && tmux has-session -t =usermark \
+  && ok "6.17b ... the eca closed its own screen as it stopped (paragraph 294; its tmux server gone); the other (default) tmux server untouched" || no "6.17b screen server" "$OUT"
+printf '%s\n' "$OUT" | grep -q "^aos9-down: closed a screen left over: $SG" && ! tmux -L "$SG" has-session 2>/dev/null \
+  && ok "6.17c ... a screen left over (no eca to close it) closed by aos9-down, said apart" || no "6.17c left-over screen" "$OUT"
 tmux kill-server 2>/dev/null     # the stand-in "user's" server, in this test's TMUX_TMPDIR
 waitfor '[ -z "$(pgrep -f -- "$W")" ]' 50 && ok "6.18 ... no process left with the scratch folder in its command line" || no "6.18 processes left" "$(pgrep -af -- "$W")"
 c "6.19 ... the registries say sleeping (the eca in main and alt, the subagent in the eca's)" \

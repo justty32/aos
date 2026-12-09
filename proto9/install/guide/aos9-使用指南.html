@@ -181,7 +181,7 @@ svg .mono{font-family:var(--mono)}
 
 <header class="top" id="top">
   <h1>aos9 使用指南</h1>
-  <p class="ver">版本：<b>repo 現在的程式</b>（12-09 下午：畫面開在自己的 tmux、<code>eca open -a</code>、前綴鍵 <kbd>Ctrl</kbd>-<kbd>]</kbd>、<code>AOSCALL_PREFER</code>）・2026-12-09</p>
+  <p class="ver">版本：<b>repo 現在的程式</b>（12-09 下午：畫面開在自己的 tmux、<code>eca open -a</code>、前綴鍵 <kbd>Ctrl</kbd>-<kbd>]</kbd>、eca 停就關畫面、被切斷後由 kernel 自己起回來、<code>AOSCALL_PREFER</code>）・2026-12-09</p>
   <p class="ver">你裝著的 <code>home-20261209d</code> 還是舊的：<b>接畫面與 <code>AOSCALL_PREFER</code> 這幾處，要重裝新版之後才是這份寫的樣子</b>（重裝前先看第 8 節的提醒）。</p>
   <details><summary>還沒重裝時（home-20261209d 以前）怎麼接畫面</summary><div class="d">
   <p>兩步：先 open 拿名字，再用你平常那台 tmux 接；離開按 <kbd>Ctrl</kbd>-<kbd>b</kbd> 再按 <kbd>d</kbd>（tmux 預設）。</p>
@@ -377,15 +377,18 @@ eca-claude&#9;running&#9;~/aos9/home/src/eca-claude</pre></div>
 </div></details>
 
 <details><summary>停的時候實際做了什麼</summary><div class="d">
-<p>kernel 把它管的 agent 都記成 sleeping，下次 <code>aos9-up</code> 自動叫醒；接著把每個 eca 畫面的 tmux 伺服器整台收掉（你平常那台不碰），等畫面裡的 Claude Code 結束。畫面開著時會多印一行：</p>
-<pre class="msg">aos9-down: closed the screen aos-eca-&lt;10碼&gt; (and its tmux server, tmux -L aos-eca-&lt;10碼&gt;)</pre>
+<p>kernel 把它管的 agent 都記成 sleeping，下次 <code>aos9-up</code> 自動叫醒。每隻 eca 停的時候<b>自己把畫面關掉</b>（那台畫面自己的 tmux 伺服器整台收掉，你平常那台不碰），等畫面裡的 Claude Code 結束；對話留著。畫面開著時會多印一行：</p>
+<pre class="msg">aos9-down: the screen aos-eca-&lt;10碼&gt; closed with its eca (the eca closed it as it stopped)</pre>
+<p>被 kill -9 切斷、沒來得及自己關的畫面，<code>aos9-down</code> 會另外收掉，印的是另一行：</p>
+<pre class="msg">aos9-down: closed a screen left over: aos-eca-&lt;10碼&gt; (its eca did not close it: cut off, or not running; …)</pre>
+<p>再 <code>aos9-up</code> 時畫面不會自己開回來，要看就再打一次 <code>aoscall $X eca open -a</code>。</p>
 </div></details>
 
 <details><summary>直接關機或 kill -9 之後怎麼辦</summary><div class="d">
-<p>照樣打 <code>aos9-up</code>。它會把當時在跑的 agent 和它們的下屬一隻隻叫回來；你自己 kill 的不動。會看到：</p>
-<pre class="msg">aos9-up: started again: &lt;根&gt; (it was running when its kernel was cut off)</pre>
-<p>叫不回來的會印：</p>
-<pre class="msg">aos9-up: warning: could not start &lt;根&gt; again: &lt;原因&gt;</pre>
+<p>照樣打 <code>aos9-up</code>。kernel 起來時<b>自己</b>把當時在跑的 agent 起回來，那隻 agent 再把它的下屬起回來；你自己 kill 的（stopped）不動。<code>aos9-up</code> 最後印的 <code>kernel ls -l</code> 會看到它們是 running。</p>
+<p>只有 kernel 死了、agent 還活著（機器沒關）的話，kernel 不會再起第二隻，也不會去殺舊的：<code>kernel ls -l</code> 記 sleeping，kernel 的 log 寫：</p>
+<pre class="msg">&lt;id&gt; did not wake: &lt;id&gt; is still running from before this kernel started (…)</pre>
+<p>舊的那隻自己停掉之後，打 <code>aoscall ~/aos9/run/main kernel start &lt;id&gt;</code> 起回來。</p>
 </div></details>
 
 <details><summary>退出碼與參數</summary><div class="d">
@@ -469,7 +472,7 @@ aos-eca-0123456789</pre></div>
 <div class="cmd"><pre><code>aoscall $X eca close</code></pre><button class="cp" type="button">複製</button></div>
 <p>它正在回答時會拒絕，等這一輪答完再關：</p>
 <pre class="msg">error: eca close: it is answering (agent status: busy); close it after this round</pre>
-<p>畫面本來就沒開時印 <code>no screen open</code>。</p>
+<p>畫面本來就沒開時印 <code>no screen open</code>。停掉這隻 eca（<code>kernel kill</code>、<code>aos9-down</code>）畫面也會跟著關，對話一樣留著。</p>
 </div></details>
 
 <details><summary>不進畫面，看它在做什麼</summary><div class="d">

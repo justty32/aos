@@ -2,6 +2,7 @@
 import json, os, shutil, signal, subprocess, threading, time
 
 import aoslib as L
+import kernold
 
 PROC_ENV, KERNEL_ENV = 'AOS_PROC_SELF', 'AOS_KERNEL'     # kernel v0.1.0, v0.1.5
 KILL_WAIT = 5          # user-advice 12-07: kill waits 5 s after SIGTERM before SIGKILL
@@ -84,7 +85,10 @@ class Kernel:
     # ----- the registry (stopped procs are kept, kernel v0.1.4) -----
     def save(self):
         with self.lock:      # one writer at a time: they share the temp file
-            d = {i: {k: e[k] for k in ('kind', 'target', 'cwd', 'status')} for i, e in self.procs.items()}
+            # pid (ours): of one running now, so a kernel started again after a cut-off can tell it is still alive
+            d = {i: dict({k: e[k] for k in ('kind', 'target', 'cwd', 'status')},
+                         pid=e['popen'].pid if e.get('popen') is not None and e['status'] == 'running' else None)
+                 for i, e in self.procs.items()}
             tmp = self.reg + '.tmp'
             with open(tmp, 'w') as fh:
                 json.dump(d, fh, indent=1)
@@ -98,9 +102,9 @@ class Kernel:
             return
         for i, e in d.items():
             e = dict(e, popen=None, done=None)
-            if e['kind'] == 'exec' and e['status'] == 'running':     # we ended without putting it to sleep: lost it
-                e['status'] = 'stopped'
-                self.log(f'{i} was running when this kernel last ended without stopping it: marked stopped')
+            if e['kind'] == 'exec' and e['status'] == 'running':     # we ended without putting it to sleep (cut off)
+                e['status'] = 'sleeping'       # user 12-09 paragraph 295: it starts again, with the sleeping ones
+                self.log(f'{i} was running when this kernel was cut off: it starts again with the sleeping ones')
             self.procs[i] = e
 
     # ----- serving -----
@@ -114,7 +118,8 @@ class Kernel:
             self.servers.append(L.serve(sp, lambda argv, stdin, out, sub=sub: self.cmd([sub] + argv, stdin, out), 'kernel'))
 
     def wake_all(self):
-        """kernel v0.1.4: the procs put to sleep when the kernel last stopped wake up when it starts again."""
+        """kernel v0.1.4: the procs put to sleep when the kernel last stopped wake up when it starts again; so do the ones
+        it was running when it was cut off (user 12-09 paragraph 295; load() marked them sleeping)."""
         with self.lock:
             ids = [i for i, e in self.procs.items() if e['status'] == 'sleeping']
         for i in ids:
@@ -160,6 +165,10 @@ class Kernel:
             if not m or m[0] != 'exec':
                 e['status'] = 'stopped'
                 return 1, f'cannot start {e["target"]}: it cannot be self-executed (no executable, no .exec)'
+            old = kernold.still_there(proc, e.get('pid'), PROC_ENV)
+            if old:     # user 12-09 paragraph 295: never two on one root; the old one is not ours to kill (kernel rule 32)
+                return 1, (f'{pid_} is still running from before this kernel started ({old}): not started a second time '
+                           f'on {proc}; it stays {e["status"]} here (stop the old one, then "kernel start {pid_}")')
             lp = os.path.join(proc, 'log')
             # kernel rule 28, proc rules 12-13: open PROC/log (appending, 0600), trim it, write the separator, join it
             with L.open_proc_log(lp, 'kernel', e['target']) as lf:
@@ -329,7 +338,7 @@ class Kernel:
         if e['status'] not in ('stopped', 'sleeping'):     # kernel rule 22: stopped or sleeping, both
             return self.fail(out, f'{i} is {e["status"]}, not stopped or sleeping')
         rc, msg = self.launch(i)
-        return self.fail(out, msg + f' It is kept, stopped: "kernel start {i}" runs it again, "kernel rm --kill {i}" '
+        return self.fail(out, msg + f' It is kept, {e["status"]}: "kernel start {i}" runs it again, "kernel rm --kill {i}" '
                                     'deletes it.') if rc else 0
 
     def c_wake(self, i, e, out):

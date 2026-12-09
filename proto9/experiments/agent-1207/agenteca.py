@@ -1,4 +1,4 @@
-# agenteca.py: the eca's screen (eca rules 1-4, 6; round 16: the screen of eca-a2a, and the rounds it stopped run again when it goes, hole 180): "X eca open [-a] | close | watch | peek <command>" for an agent whose llm is eca-llm (its CLI in a tmux session on the same conversation as the llm path, ecalib.py); a mixin of agent.Agent.
+# agenteca.py: the eca's screen (eca rules 1-4, 6; round 16: the screen of eca-a2a, and the rounds it stopped run again when it goes, hole 180; user 12-09 paragraph 294: the screen closes when the eca stops, screen_stop_start): "X eca open [-a] | close | watch | peek <command>" for an agent whose llm is eca-llm (its CLI in a tmux session on the same conversation as the llm path, ecalib.py); a mixin of agent.Agent.
 import hashlib
 import os
 import shlex
@@ -41,10 +41,11 @@ def alive(pid):
         return False
 
 
-def end_cli(pids, grace=5.0):
-    """The CLI in the pane gets SIGHUP from tmux but may take seconds to end (Claude Code does): wait up to grace s, then
-    SIGTERM, then SIGKILL, so close returns with the CLI (and the aos-mcp it started) gone (ours)."""
-    for sig, wait in ((None, grace), (signal.SIGTERM, 3.0), (signal.SIGKILL, 2.0)):
+def end_cli(pids, waits=(5.0, 3.0, 2.0)):
+    """The CLI in the pane gets SIGHUP from tmux but may take seconds to end (Claude Code does): wait up to waits[0] s,
+    then SIGTERM (waits[1] s), then SIGKILL (waits[2] s), so close returns with the CLI (and the aos-mcp it started) gone
+    (ours)."""
+    for sig, wait in zip((None, signal.SIGTERM, signal.SIGKILL), waits):
         left = [p for p in pids if alive(p)]
         if not left:
             return
@@ -161,15 +162,59 @@ class EcaMixin:
             busy = self.state == 'busy'
         if busy:
             return reply(out, 1, 'eca close: it is answering (agent status: busy); close it after this round')
-        rc, pids = tmux(self.root(), 'list-panes', '-s', '-t', '=' + self.screen_name(), '-F', '#{pane_pid}')
-        pids = [int(x) for x in pids.split() if x.isdigit()] if rc == 0 else []
-        rc, msg = tmux(self.root(), 'kill-session', '-t', '=' + self.screen_name())
+        rc, msg = self.screen_shut()
         if rc != 0:
-            return reply(out, 1, f'eca close: tmux kill-session exited {rc}: {msg.strip()[:300]}')
-        end_cli(pids)
+            return reply(out, 1, f'eca close: {msg}')
         log(f'eca: screen closed: {self.screen_name()}')
         self.retry_screen_blocked('closed by eca close')
         return 0
+
+    def screen_shut(self, waits=(5.0, 3.0, 2.0)):
+        """Close the screen, the conversation kept (eca close, and the eca stopping): its tmux server ended whole (the
+        server is the screen's own), then the CLI in it waited for (end_cli). (0, '') or (rc, what went wrong)."""
+        rc, pids = tmux(self.root(), 'list-panes', '-a', '-F', '#{pane_pid}')
+        pids = [int(x) for x in pids.split() if x.isdigit()] if rc == 0 else []
+        rc, msg = tmux(self.root(), 'kill-server')
+        if rc != 0:
+            return rc, f'tmux kill-server exited {rc}: {msg.strip()[:300]}'
+        end_cli(pids, waits)
+        return 0, ''
+
+    # ----- user 12-09 paragraph 294: the screen is part of the eca, it closes when the eca stops -----
+    def screen_stop_start(self):
+        """stop() (ctl stop; SIGTERM: kernel kill, the kernel stopping): close the open screen in a thread, busy or not (the
+        stop cuts a round in hand as always, agent rule 26); inside the kernel's 5 s before SIGKILL (1.5 + 1.5 + 0.5 s)."""
+        if not self.proc or self.oneshot:
+            return
+
+        def shut():
+            if not self.screen_up():
+                return
+            rc, msg = self.screen_shut((1.5, 1.5, 0.5))
+            log(f'eca: screen closed with the agent stopping: {self.screen_name()}' if rc == 0 else
+                f'eca: warning: could not close the screen as it stopped: {msg}')
+        self.screen_stopper = threading.Thread(target=shut, daemon=True)
+        self.screen_stopper.start()
+
+    def screen_stop_wait(self, timeout):     # run() before it ends
+        t = getattr(self, 'screen_stopper', None)
+        if t is not None:
+            t.join(timeout)
+
+    def screen_after_start(self):
+        """Started again: no screen is opened (eca open does). A round its screen stopped runs again now (eca rule 2, hole
+        180), or is watched as before when a screen was left open (the agent cut off with kill -9 could not close it)."""
+        if not self.proc:
+            return
+        with self.cv:
+            ids = self.screen_blocked()
+            reason = self.stalled.get('reason') if ids else ''
+        if not ids:
+            return
+        if self.screen_up():
+            self.screen_watch(reason)
+        else:
+            self.retry_screen_blocked('not open when it started again')
 
     # ----- hole 180 (user 12-09 paragraph 259, choice a): the rounds the open screen stopped run again when it goes -----
     def screen_blocked(self):

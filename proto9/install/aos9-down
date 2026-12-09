@@ -1,13 +1,14 @@
 #!/bin/bash
 # aos9-down: stops what aos9-up started -- each kernel under AOS9_RUN gets "ctl stop" (it puts its procs to sleep, so the
-# next aos9-up wakes them), then the eca screens of every agent under it are closed -- each is a tmux server of its own
-# (tmux -L <screen name>), ended whole; the user's own tmux is never touched -- and their CLIs waited for.
+# next aos9-up wakes them; an eca closes its own screen as it stops, user 12-09 paragraph 294), then any eca screen
+# still open under it (left over: an eca cut off with kill -9, or not running) is closed -- each is a tmux server of its
+# own (tmux -L <screen name>), ended whole; the user's own tmux is never touched -- and its CLI waited for.
 # Safe to run again: a kernel that is down is left alone.
 # usage: aos9-down          (no arguments)
 # env:   AOS_HOME (required), AOS9_RUN (default: the folder next to AOS_HOME named run) -- the same as aos9-up
 # exit: 0 all stopped and nothing of ours left running, 1 something is left (listed on stdout), 2 bad use.
 set -u
-case "${1:-}" in -h|--help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
+case "${1:-}" in -h|--help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
 [ $# -eq 0 ] || { echo "error: aos9-down: no arguments (see aos9-down --help)"; exit 2; }
 [ -n "${AOS_HOME:-}" ] || { echo "error: aos9-down: AOS_HOME is not set (home.md rule 1)"; exit 2; }
 case "$AOS_HOME" in /*) ;; *) echo "error: aos9-down: AOS_HOME must be absolute"; exit 2;; esac
@@ -31,6 +32,7 @@ for K in "$RUN"/*/; do
   K=${K%/}; n=$(basename "$K")
   [ -d "$K/kernel" ] || continue
   pid=$(cat "$RUN/$n.pid" 2>/dev/null)
+  before=; command -v tmux >/dev/null 2>&1 && for s in $(screens "$K"); do tmux -L "$s" list-sessions >/dev/null 2>&1 && before="$before $s"; done
   if up "$K"; then
     timeout -k 1 10 "$CALL" "$K" ctl stop </dev/null >/dev/null 2>&1
     i=0
@@ -44,12 +46,15 @@ for K in "$RUN"/*/; do
     echo "aos9-down: kernel $n is down already: $K"
   fi
   rm -f "$RUN/$n.pid"
-  # the screens: close each one still open, then wait for the CLI in it (and what it started) to end
+  # the screens: each eca closed its own as it stopped; one still open is left over: close it, wait for its CLI to end
   if command -v tmux >/dev/null 2>&1; then
     for s in $(screens "$K"); do
+      if ! tmux -L "$s" list-sessions >/dev/null 2>&1; then
+        case " $before " in *" $s "*) echo "aos9-down: the screen $s closed with its eca (the eca closed it as it stopped)";; esac
+        continue
+      fi
       # each screen runs on a tmux server of its own, named like the screen (tmux -L <name>; ecalib.py, user 12-09
       # paragraph 287): ending that whole server ends the screen and leaves the user's own tmux alone
-      tmux -L "$s" list-sessions >/dev/null 2>&1 || continue
       pids=$(tmux -L "$s" list-panes -a -F '#{pane_pid}' 2>/dev/null)
       tmux -L "$s" kill-server 2>/dev/null
       for sig in 0 TERM KILL; do
@@ -59,7 +64,7 @@ for K in "$RUN"/*/; do
         [ "$sig" = 0 ] || kill -s "$sig" $left 2>/dev/null
         i=0; while [ $i -lt 50 ]; do left2=; for p in $left; do alive "$p" && left2=1; done; [ -z "$left2" ] && break; sleep 0.1; i=$((i+1)); done
       done
-      echo "aos9-down: closed the screen $s (and its tmux server, tmux -L $s)"
+      echo "aos9-down: closed a screen left over: $s (its eca did not close it: cut off, or not running; its tmux server, tmux -L $s, ended)"
     done
   fi
   left=$(pgrep -f -- "$K" 2>/dev/null | tr '\n' ' ')

@@ -261,6 +261,7 @@ def run(S, proc):
         a.timer.start()      # agent rule 53: the timer after started
     t = threading.Thread(target=a.loop, daemon=True)
     t.start()
+    a.screen_after_start()   # eca (user 12-09 paragraph 294): no screen comes back; a round its screen stopped runs again
     while t.is_alive():
         t.join(0.2)
     a.timer.stop()           # agent rule 53: the timer first (stop() did it already), then the procs it started
@@ -270,6 +271,7 @@ def run(S, proc):
     L.stop_serving_all(srvs, 2)       # also takes our own .sock entries away (call rule 3)
     a.kernel.shutdown()
     a.wait_hooks(2)
+    a.screen_stop_wait(5)    # eca (user 12-09 paragraph 294): its screen closes with it (started by stop())
     a.save()
     log('stopped')
     return 0

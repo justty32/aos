@@ -60,6 +60,9 @@ if cut is not None and sys.stdin.isatty() and sys.stdout.isatty():
     sys.stdout.flush()
     lines = text.splitlines()
     name = lines[-1].strip() if lines else ''
+    if rc == 127:
+        print(f'aoscall: the agent at {root} is not running, or not there (nothing answers "eca open"): no screen to open or '
+              'attach; start it first (kernel start <id>, or aos9-up), then run this again')
     if rc != 0:
         sys.exit(rc)
     import ecalib
