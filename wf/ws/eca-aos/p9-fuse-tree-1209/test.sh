@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# test.sh: tries p9ft on a scratch aos kernel tree (fake model only, real model CLIs off PATH): both views, fresh reads after a proc comes and goes, calling a proc from inside its node folder, and a clean unmount on SIGTERM, Ctrl-C, kill -9 and a shell sitting inside.
+# usage: test.sh [SCRATCH]   (default ~/.aos/scratch/p9ft; the clean copy of the repo is made there with git archive)
+set -u
+for v in $(compgen -e | grep '^AOS_'); do unset "$v"; done
+HERE=$(cd "$(dirname "$0")" && pwd)
+S=${1:-$HOME/.aos/scratch/p9ft}
+REPO=$(git -C "$HERE" rev-parse --show-toplevel)
+rm -rf "$S/repo" "$S/defs" "$S/K" && mkdir -p "$S/repo" "$S/defs" "$S/tmnt"
+git -C "$REPO" archive HEAD proto9 | tar -x -C "$S/repo"
+P=$S/repo/proto9/experiments/agent-1207
+. "$P/tests/nocli.sh"
+nocli_path test.sh || exit 2
+export PATH=$P:$PATH        # kernel, aoscall
+K=$S/K M=$S/tmnt PASS=0 FAIL=0 KPID= FPID=
+ok() { if eval "$2"; then PASS=$((PASS + 1)); echo "PASS: $1"; else FAIL=$((FAIL + 1)); echo "FAIL: $1"; fi; }
+T() { timeout 10 "$@"; }
+mounted() { mount | grep -q " $M type fuse.p9ft"; }
+start_fs() { "$HERE/p9ft" --root "$K" "$@" "$M" > "$S/fs.log" 2>&1 & FPID=$!
+  for _ in $(seq 50); do mounted && return 0; sleep 0.1; done; return 1; }
+wait_gone() { for _ in $(seq 60); do kill -0 "$FPID" 2> /dev/null || break; sleep 0.1; done
+  for _ in $(seq 30); do mounted || return 0; sleep 0.1; done; return 1; }
+show() { echo "\$ $*"; (eval "$*") 2>&1 | sed 's/^/    /'; }
+cleanup() { mounted && fusermount3 -u -z "$M"; [ -n "$FPID" ] && kill "$FPID" 2> /dev/null
+  [ -n "$KPID" ] && kill "$KPID" 2> /dev/null && wait "$KPID" 2> /dev/null; }
+trap cleanup EXIT
+
+# names as in user paragraph 128: a source folder's basename is its proc id, so the defs are linked under those names
+for n in department-a group-1; do ln -s "$P/defs/kernel" "$S/defs/$n"; done
+for n in workman-1 workman-2 lead-a helper-1 boss; do ln -s "$P/defs/alice" "$S/defs/$n"; done
+kernel "$K" > /dev/null 2>&1 & KPID=$!
+for _ in $(seq 50); do [ -S "$K/.sock" ] && break; sleep 0.1; done
+X() { T aoscall "$@" > /dev/null 2>&1; }
+X "$K" kernel exec "$S/defs/department-a"; X "$K" kernel exec "$S/defs/boss"
+D=$K/kernel/procs/department-a
+for _ in $(seq 50); do [ -S "$D/kernel/.sock" ] && break; sleep 0.1; done
+X "$D" kernel exec "$S/defs/group-1"; X "$D" kernel exec "$S/defs/lead-a"
+G=$D/kernel/procs/group-1
+for _ in $(seq 50); do [ -S "$G/kernel/.sock" ] && [ -S "$D/kernel/procs/lead-a/.sock" ] && break; sleep 0.1; done
+X "$G" kernel exec "$S/defs/workman-1"; X "$G" kernel exec "$S/defs/workman-2"
+X "$D/kernel/procs/lead-a" kernel exec "$S/defs/helper-1"
+sleep 1
+ok "scratch tree is up" "[ -S $G/kernel/procs/workman-1/.sock ] && [ -S $D/kernel/procs/lead-a/kernel/procs/helper-1/.sock ]"
+
+echo "== views"
+ok "mounts" start_fs
+show "cd $M && ls"
+show "cd $M/normals && ls"
+show "cd $M/normals/department-a && ls -l"
+show "cd $M/normals/department-a/group-1 && ls"
+show "cd $M/agents && ls"
+show "cd $M/agents/lead-a && ls -A"
+ok "normals: kernel department-a holds group-1 and lead-a" "[ \"\$(ls $M/normals/department-a | tr '\n' ' ')\" = '@real @state group-1 lead-a ' ]"
+ok "normals: path of paragraph 128 (department-a/group-1/workman-1)" "[ -d $M/normals/department-a/group-1/workman-1 ]"
+ok "normals: an agent carrying as-kernel has its procs under it" "[ -d $M/normals/department-a/lead-a/helper-1 ]"
+ok "normals: a leaf agent (no kernel/procs) has no children" "[ \"\$(ls $M/normals/boss | tr '\n' ' ')\" = '@real @state ' ]"
+ok "agents: kernels that are not agents are left out, what is under them lifted" "[ \"\$(ls $M/agents | tr '\n' ' ')\" = '@real @state boss helper-1 lead-a workman-1 workman-2 ' ] || [ \"\$(ls $M/agents | tr '\n' ' ')\" = '@real @state boss lead-a workman-1 workman-2 ' ]"
+ok "agents: an agent's procs stay under it" "[ -d $M/agents/lead-a/helper-1 ]"
+ok "@real points to the real root" "[ \"\$(readlink $M/normals/department-a/group-1/workman-1/@real)\" = $G/kernel/procs/workman-1 ]"
+ok "cd @real lands in the real root" "[ \"\$(cd -P $M/agents/workman-1/@real && pwd)\" = $G/kernel/procs/workman-1 ]"
+ok "cat @state" "[ \"\$(cat $M/agents/workman-1/@state)\" = running ]"
+ok "a name that is not there: ENOENT" "! ls $M/normals/nobody > /dev/null 2>&1"
+ok "read-only: mkdir refused" "! mkdir $M/normals/x 2> /dev/null"
+ok "read-only: a file cannot be made" "! touch $M/normals/x 2> /dev/null"
+
+echo "== calling from inside a node folder (.sock link)"
+show "cd $M/normals/department-a/group-1/workman-1 && aoscall . agent say 'hello, how are you'; echo exit \$?"
+ok "aoscall . agent ask from inside the node" "(cd $M/normals/department-a/group-1/workman-1 && T aoscall . agent ask 'hi there') | grep -q ."
+ok "aoscall . kernel ls from a kernel node" "[ \"\$(cd $M/normals/department-a && T aoscall . kernel ls | sort | tr '\n' ' ')\" = 'group-1 lead-a ' ]"
+ok "aoscall . state" "[ \"\$(cd $M/agents/boss && T aoscall . state)\" = running ]"
+
+echo "== fresh reads"
+X "$G" kernel exec "$P/defs/alice"
+ok "a new proc shows up at once" "[ -d $M/normals/department-a/group-1/alice ] && [ -d $M/agents/alice ]"
+X "$G" kernel kill workman-2
+ok "a stopped proc stays (kernel keeps it) but its @state and .sock go" "[ -d $M/normals/department-a/group-1/workman-2 ] && [ ! -e $M/normals/department-a/group-1/workman-2/@state ] && [ ! -e $M/normals/department-a/group-1/workman-2/.sock ]"
+X "$G" kernel rm --kill alice
+ok "a removed proc is gone at once" "[ ! -e $M/normals/department-a/group-1/alice ] && [ ! -e $M/agents/alice ]"
+X "$G" kernel add "$D/kernel/procs/lead-a"
+show "ls $M/normals/department-a/group-1"
+ok "an added proc (a link) shows up; @real is the link under procs" "[ -d $M/normals/department-a/group-1/lead-a ]"
+ok "same root twice under one view: shown once" "[ \$(ls $M/agents | grep -c '^lead-a') = 1 ]"
+X "$G" kernel rm lead-a
+ok "a node folder you stand in goes away: ls says so" "(cd $M/normals/boss && X $K kernel rm --kill boss && ! ls . > /dev/null 2>&1)"
+
+echo "== unmount"
+kill -TERM "$FPID"; ok "SIGTERM: unmounted, process gone" wait_gone
+ok "mounts again" start_fs
+fusermount3 -u "$M"; ok "fusermount3 -u from outside: the process ends by itself" wait_gone
+ok "mounts again (custom views)" "start_fs --view all --view kernels=kernel --view agents=agent"
+show "ls $M $M/kernels"
+ok "kernels=kernel keeps only kernels" "[ \"\$(ls $M/kernels | tr '\n' ' ')\" = '@real @state department-a ' ]"
+kill -INT "$FPID"; ok "Ctrl-C (SIGINT): unmounted" wait_gone
+ok "mounts again" start_fs
+(cd "$M/normals" && sleep 3) & SH=$!
+sleep 0.3; kill -TERM "$FPID"; ok "SIGTERM with a shell sitting inside: lazy unmount, process ends" wait_gone
+wait "$SH" 2> /dev/null
+ok "mounts again" start_fs
+kill -9 "$FPID"; ok "kill -9: auto_unmount (fusermount3's watcher) takes it away" wait_gone
+mounted && fusermount3 -u "$M"
+ok "kernel stopped: mounts, the root still lists what the kernel keeps" "start_fs && kill $KPID && wait $KPID; KPID=; ls $M/normals | grep -q department-a"
+ok "kernel stopped: no @state, no .sock at the top" "[ ! -e $M/normals/@state ] && [ ! -e $M/normals/.sock ]"
+kill -TERM "$FPID"; ok "unmounted" wait_gone
+ok "bad args: 2" "$HERE/p9ft --view a/b $M > /dev/null; [ \$? = 2 ]"
+ok "mount point not empty: refused" "! $HERE/p9ft --root $K $S > /dev/null"
+grep -i 'traceback\|error' "$S/fs.log" && FAIL=$((FAIL + 1))
+echo "TOTAL: $PASS PASS, $FAIL FAIL"

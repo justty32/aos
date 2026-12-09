@@ -1,0 +1,221 @@
+# fuselow.py: a tiny read-only FUSE server in plain Python (no libfuse): mounts through fusermount3, speaks the /dev/fuse protocol, serves dirs and symlinks from a callback.
+"""Mount: fd = mount(mnt) (fusermount3 hands over the /dev/fuse fd on a socketpair, with auto_unmount so a killed server
+still gets unmounted). serve(fd, fs) answers requests until the mount goes away. fs has one method:
+    fs.entries(path) -> dict name -> ('dir', None) | ('link', target)   or None when path is not a dir (any more)
+path is a tuple of names from the mount root (() is the root). Nothing is cached: every entry and attr is valid 0 s."""
+import errno, fcntl, os, socket, stat, struct, subprocess, time
+
+LOOKUP, FORGET, GETATTR, READLINK, OPEN, READ, STATFS, RELEASE = 1, 2, 3, 5, 14, 15, 17, 18
+GETXATTR, LISTXATTR, FLUSH, INIT, OPENDIR, READDIR, RELEASEDIR = 22, 23, 25, 26, 27, 28, 29
+ACCESS, INTERRUPT, DESTROY, BATCH_FORGET = 34, 36, 38, 42
+WRITE_OPS = {4, 6, 8, 9, 10, 11, 12, 13, 16, 21, 24, 35, 43, 45}   # setattr symlink mknod mkdir unlink rmdir rename link write setxattr removexattr create fallocate rename2
+NO_REPLY = {FORGET, BATCH_FORGET, INTERRUPT}
+IN_HDR = struct.Struct('<IIQQIIIHH')      # len opcode unique nodeid uid gid pid total_extlen padding (40 bytes)
+OUT_HDR = struct.Struct('<IiQ')           # len error unique (16 bytes)
+ATTR = struct.Struct('<QQQQQQIIIIIIIIII')  # ino size blocks atime mtime ctime (3 nsec) mode nlink uid gid rdev blksize flags (88)
+BUFSIZE = 1 << 20
+
+
+def mount(mnt, fsname='p9ft'):
+    """Mount mnt (an empty dir we own) read-only; returns the /dev/fuse fd. Raises OSError with an English message when fusermount3 fails."""
+    a, b = socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)
+    opts = f'ro,nosuid,nodev,noatime,fsname={fsname},subtype={fsname}'
+    env = {k: v for k, v in os.environ.items() if not k.startswith('AOS_')}
+    env['_FUSE_COMMFD'] = str(b.fileno())
+    p = subprocess.Popen(['fusermount3', '-o', opts, '--', mnt], env=env, pass_fds=[b.fileno()],
+                         stdin=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    b.close()
+    a.settimeout(10)
+    try:
+        _, fds, _, _ = socket.recv_fds(a, 8, 1)
+    except (OSError, socket.timeout):
+        fds = []
+    if not fds:
+        err = b''
+        try:
+            p.wait(timeout=5)
+            err = p.stderr.read()
+        except subprocess.TimeoutExpired:
+            p.kill()
+        a.close()
+        raise OSError(f'fusermount3 could not mount {mnt}: {err.decode(errors="replace").strip() or "no fd came back"}')
+    a.close()
+    p.wait()                            # without auto_unmount fusermount3 is done once the fd is passed
+    p.stderr.close()
+    return fds[0]
+
+
+def is_mounted(mnt):
+    try:
+        with open('/proc/self/mounts', encoding='utf-8', errors='replace') as fh:
+            return any(ln.split()[1:3] == [mnt, 'fuse.p9ft'] for ln in fh if len(ln.split()) > 2)
+    except OSError:
+        return False
+
+
+def watchdog(mnt):
+    """Fork, before mounting (so the child never holds the /dev/fuse fd), a child that waits for us to end however we end
+    (kill -9 too: the pipe's write end closes) and then takes the mount away if it is still there. Returns (pid, w): close w and wait for pid when done.
+    (fusermount3's own auto_unmount did not unmount after kill -9 here, fusermount3 3.14 on WSL.)"""
+    r, w = os.pipe()
+    pid = os.fork()
+    if pid == 0:
+        try:
+            os.close(w)
+            os.setsid()                 # a Ctrl-C at the terminal reaches the server only; the server tells us by ending
+            while os.read(r, 1):
+                pass
+            if is_mounted(mnt):
+                unmount(mnt)
+        finally:
+            os._exit(0)
+    os.close(r)
+    os.set_inheritable(w, False)
+    return pid, w
+
+
+def unmount(mnt):
+    """fusermount3 -u, and -u -z (lazy) when something still sits in it (a shell's cwd). True when it is gone."""
+    for args in (['-u'], ['-u', '-z']):
+        r = subprocess.run(['fusermount3', *args, '--', mnt], stdin=subprocess.DEVNULL,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if r.returncode == 0:
+            return True
+    return False
+
+
+class Server:
+    def __init__(self, fd, fs, uid=None, gid=None):
+        self.fd, self.fs = fd, fs
+        self.uid = os.getuid() if uid is None else uid
+        self.gid = os.getgid() if gid is None else gid
+        self.ids = {(): 1}            # path -> nodeid (never forgotten: a prototype; ids stay stable while mounted)
+        self.paths = {1: ()}
+        self.dirs = {}                # fh -> list of (name, type, ino) snapshot taken at opendir
+        self.nfh = 1
+        self.t0 = int(time.time())
+
+    def nodeid(self, path):
+        i = self.ids.get(path)
+        if i is None:
+            i = len(self.paths) + 1
+            self.ids[path], self.paths[i] = i, path
+        return i
+
+    def what(self, path):
+        """('dir', None) | ('link', target) | None, read fresh."""
+        if path == ():
+            return ('dir', None)
+        ents = self.fs.entries(path[:-1])
+        return None if ents is None else ents.get(path[-1])
+
+    def attr(self, ino, kind):
+        if kind[0] == 'dir':
+            mode, size, nlink = stat.S_IFDIR | 0o555, 0, 2
+        else:
+            mode, size, nlink = stat.S_IFLNK | 0o777, len(kind[1].encode()), 1
+        t = self.t0
+        return ATTR.pack(ino, size, 0, t, t, t, 0, 0, 0, mode, nlink, self.uid, self.gid, 0, 4096, 0)
+
+    def reply(self, unique, body=b'', err=0):
+        try:
+            os.write(self.fd, OUT_HDR.pack(OUT_HDR.size + (0 if err else len(body)), -err, unique) + (b'' if err else body))
+        except OSError as e:
+            if e.errno not in (errno.ENOENT,):     # ENOENT: the request was interrupted meanwhile
+                raise
+
+    def handle(self, op, unique, nid, data):
+        path = self.paths.get(nid)
+        if op == INIT:
+            major, minor = struct.unpack_from('<II', data)
+            body = struct.pack('<IIIIHHIIHHI', 7, min(minor, 31), 0, 0, 16, 12, 65536, 1, 0, 0, 0) + b'\0' * 28
+            return self.reply(unique, body)
+        if op in WRITE_OPS:
+            return self.reply(unique, err=errno.EROFS)
+        if path is None:
+            return self.reply(unique, err=errno.ESTALE)
+        if op == LOOKUP:
+            name = data.split(b'\0', 1)[0].decode(errors='surrogateescape')
+            ents = self.fs.entries(path)
+            kind = None if ents is None else ents.get(name)
+            if kind is None:
+                return self.reply(unique, err=errno.ENOENT)
+            ino = self.nodeid(path + (name,))
+            return self.reply(unique, struct.pack('<QQQQII', ino, 0, 0, 0, 0, 0) + self.attr(ino, kind))
+        if op == GETATTR:
+            kind = self.what(path)
+            if kind is None:
+                return self.reply(unique, err=errno.ENOENT)
+            return self.reply(unique, struct.pack('<QII', 0, 0, 0) + self.attr(nid, kind))
+        if op == READLINK:
+            kind = self.what(path)
+            if kind is None or kind[0] != 'link':
+                return self.reply(unique, err=errno.EINVAL if kind else errno.ENOENT)
+            return self.reply(unique, kind[1].encode(errors='surrogateescape'))
+        if op == OPENDIR:
+            ents = self.fs.entries(path)
+            if ents is None:
+                return self.reply(unique, err=errno.ENOENT)
+            lst = [('.', 4, nid), ('..', 4, 1)]
+            for n, k in ents.items():
+                lst.append((n, 4 if k[0] == 'dir' else 10, self.nodeid(path + (n,))))
+            fh, self.nfh = self.nfh, self.nfh + 1
+            self.dirs[fh] = lst
+            return self.reply(unique, struct.pack('<QII', fh, 0, 0))
+        if op == READDIR:
+            fh, off, size = struct.unpack_from('<QQI', data)
+            out = b''
+            lst = self.dirs.get(fh, [])
+            for k in range(off, len(lst)):
+                n, typ, ino = lst[k]
+                nb = n.encode(errors='surrogateescape')
+                ent = struct.pack('<QQII', ino, k + 1, len(nb), typ) + nb
+                ent += b'\0' * (-len(ent) % 8)
+                if len(out) + len(ent) > size:
+                    break
+                out += ent
+            return self.reply(unique, out)
+        if op == RELEASEDIR:
+            fh = struct.unpack_from('<Q', data)[0]
+            self.dirs.pop(fh, None)
+            return self.reply(unique)
+        if op == STATFS:
+            return self.reply(unique, struct.pack('<QQQQQIIII', 0, 0, 0, 0, 0, 4096, 255, 4096, 0) + b'\0' * 24)
+        if op == ACCESS:
+            mask = struct.unpack_from('<I', data)[0]
+            return self.reply(unique, err=errno.EROFS if mask & 2 else 0)
+        if op == OPEN:
+            return self.reply(unique, err=errno.EISDIR if self.what(path) == ('dir', None) else errno.ENOENT)
+        if op in (GETXATTR, LISTXATTR):
+            return self.reply(unique, err=errno.ENOSYS)
+        return self.reply(unique, err=errno.ENOSYS)
+
+    def serve(self, log=None):
+        """Answer requests until the mount is gone (ENODEV) or DESTROY. Exceptions in one request become EIO."""
+        while True:
+            try:
+                buf = os.read(self.fd, BUFSIZE)
+            except OSError as e:
+                if e.errno in (errno.ENOENT, errno.EINTR, errno.EAGAIN):
+                    continue
+                if e.errno == errno.ENODEV:
+                    return
+                raise
+            if len(buf) < IN_HDR.size:
+                continue
+            ln, op, unique, nid = IN_HDR.unpack_from(buf)[:4]
+            data = buf[IN_HDR.size:ln]
+            if op == DESTROY:
+                self.reply(unique)
+                return
+            if op in NO_REPLY:
+                continue
+            try:
+                self.handle(op, unique, nid, data)
+            except Exception as e:      # one bad request must not take the mount down
+                if log:
+                    log(f'error: request {op} on {self.paths.get(nid)}: {type(e).__name__}: {e}')
+                try:
+                    self.reply(unique, err=errno.EIO)
+                except OSError:
+                    pass

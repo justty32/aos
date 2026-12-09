@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+# p9ft: mounts a read-only FUSE tree of an aos kernel's procs (views normals/ and agents/ by default) and serves it until SIGTERM / Ctrl-C, then unmounts.
+import os, signal, sys, threading, time
+
+sys.dont_write_bytecode = True     # nothing written next to the program
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import fuselow, tree
+
+USAGE = '''usage: p9ft [--root K] [--view NAME[=IFACE]]... MOUNTPOINT
+  Mounts a read-only tree of the aos kernel K (default ~/aos9/run/main) on MOUNTPOINT (an empty folder) and serves it
+  in the foreground until SIGTERM or Ctrl-C, then unmounts it.
+  Each --view adds a top folder: NAME shows every proc; NAME=IFACE shows only the procs fitting IFACE
+  (kernel: has kernel/procs/; any other name N: has the domain folder N/), the ones under a proc left out are lifted
+  up to its place. Default views: normals  agents=agent
+  In every node folder: the child procs, @real -> the real place, @state -> its state file, .sock -> its socket.
+  Stuck? fusermount3 -u MOUNTPOINT'''
+
+
+def log(msg):
+    sys.stderr.write(f'p9ft: {time.strftime("%H:%M:%S")} {msg}\n')
+    sys.stderr.flush()
+
+
+def main(argv):
+    root, views, rest = os.path.expanduser('~/aos9/run/main'), [], []
+    it = iter(argv)
+    for a in it:
+        if a in ('-h', '--help'):
+            print(USAGE)
+            return 0
+        if a in ('--root', '--view'):
+            v = next(it, None)
+            if v is None:
+                print(f'error: {a} needs a value\n{USAGE}')
+                return 2
+            if a == '--root':
+                root = v
+            else:
+                try:
+                    views.append(tree.parse_view(v))
+                except ValueError as e:
+                    print(f'error: {e}')
+                    return 2
+        elif a.startswith('-'):
+            print(f'error: unknown option {a}\n{USAGE}')
+            return 2
+        else:
+            rest.append(a)
+    if len(rest) != 1:
+        print(f'error: give exactly one MOUNTPOINT\n{USAGE}')
+        return 2
+    mnt = os.path.abspath(rest[0])
+    views = views or [('normals', None), ('agents', 'agent')]
+    if len({n for n, _ in views}) != len(views):
+        print('error: two views with the same name')
+        return 2
+    if not os.path.isdir(root):
+        print(f'error: the kernel root {root} is not a folder')
+        return 2
+    if not os.path.isdir(mnt) or os.listdir(mnt):
+        print(f'error: the mount point {mnt} must be an empty folder')
+        return 2
+    rr, rm = os.path.realpath(root), os.path.realpath(mnt)
+    if rr == rm or rr.startswith(rm + '/') or rm.startswith(rr + '/'):
+        print('error: the mount point and the kernel root must not be inside each other')
+        return 2
+    t = tree.Tree(root, views, mnt)       # before mounting: realpath(mnt) after it would wait on ourselves
+    wd, wd_pipe = fuselow.watchdog(mnt)
+    try:
+        fd = fuselow.mount(mnt)
+    except OSError as e:
+        print(f'error: {e}')
+        os.close(wd_pipe)
+        os.waitpid(wd, 0)
+        return 1
+    done = threading.Event()
+    state = {'gone': None}
+
+    def unmounter():
+        """Off the serving thread: fusermount3 may look at the mount, and only the serving thread can answer that."""
+        state['gone'] = fuselow.unmount(mnt)
+        if not done.wait(3):           # lazily detached and something still holds it: end anyway (the fd closes)
+            log(f'unmounted {mnt} (lazy: something was still in it)')
+            os._exit(0)
+
+    def on_signal(sig, _frame):
+        if not state.get('started'):
+            state['started'] = True
+            threading.Thread(target=unmounter, daemon=True).start()
+
+    for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(sig, on_signal)
+    log(f'mounted {mnt} (root {root}; views: {" ".join(n + ("=" + i if i else "") for n, i in views)}); pid {os.getpid()}')
+    try:
+        fuselow.Server(fd, t).serve(log)       # ends when the mount is gone (ENODEV)
+    finally:
+        done.set()
+        os.close(fd)
+        os.close(wd_pipe)
+    try:
+        os.waitpid(wd, 0)                 # the watchdog ends once we are done (it sees the mount gone)
+    except OSError:
+        pass
+    if state['gone'] is None:             # the mount went away by itself (someone ran fusermount3 -u)
+        state['gone'] = True
+    log(f'unmounted {mnt}' if state['gone'] else f'could not unmount {mnt}: run fusermount3 -u {mnt}')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))
