@@ -2,6 +2,8 @@
 
 ← [aos 規範夾](../README.md)（規矩與誰需要誰在那裡；版號規則在 [aos 基礎通用規範](../base.md)「三、通則：版本號」）
 
+一隻agent實際帶了哪幾個，寫在它定義夾的meta裡：agent的擴充見[agent・原始碼第7條](../agent-src.md)，eca的擴充（eca-a2a）見[eca 第11條](../eca.md)。
+
 | 檔 | 擴充 | 版號 | 需要 |
 |---|---|---|---|
 | [goal.md](goal.md) | goal | 0.2.0 | agent・執行中的本體 ≥ 0.4.0 |

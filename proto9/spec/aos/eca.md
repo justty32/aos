@@ -1,6 +1,6 @@
 這份是 aos eca agent 規範現在的全文：一隻有畫面的 agent，承繼 agent 規範，把畫面裡的 CLI 當 llm 接口用。
 
-aos eca agent 0.9.0（需要 基礎通用規範 ≥ 0.1.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0；另一份，專門給eca，領域爲eca；承繼agent規範，第一版：把CLI當llm接口用）：
+aos eca agent 0.10.0（需要 基礎通用規範 ≥ 0.1.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0；另一份，專門給eca，領域爲eca；承繼agent規範，第一版：把CLI當llm接口用）：
     這是一隻有畫面的agent：畫面是跑在tmux裡的CLI（例如Claude Code），一個畫面開在自己的一台tmux伺服器。
     切法：X eca <子指令>。
     eca承繼agent規範：agent規範每一條在eca上照舊，不換讀法。這份只加eca自己的。
@@ -49,3 +49,8 @@ aos eca agent 0.9.0（需要 基礎通用規範 ≥ 0.1.0、agent・執行中的
         正在回答時照樣停、照樣關，不照第2條拒絕；那一輪照agent・執行中的本體第26條（停的時候還沒答完的話留著，再起後跟下一句一起送）。
         再起時（agent・執行中的本體第26條）不自動開畫面，要畫面自己open。
         畫面開著時照第6條擋下而停著的輪：再起時畫面不在，照第2條自動重跑；畫面還在（停的時候沒關成，例如被SIGKILL收掉），照第2條等畫面不在了再重跑。
+
+## 帶哪些 eca 的擴充
+
+    11.eca自己的擴充（例如eca-a2a）另寫一份清單：定義夾S的 S/.aosm 的 "eca" 指出eca的meta在哪（例如 "eca": "eca/meta.json"，相對路徑從S算），
+        那份meta是一個JSON物件，它的 "ext" 是一串eca擴充的短名字。列了的才帶，沒列的不帶。agent的擴充照舊寫在 "agent" 指到的那份（agent・原始碼第7條）。

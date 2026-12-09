@@ -17,7 +17,7 @@
 | [hook.md](hook.md) | [../hook.md](../hook.md) |
 | [llm.md](llm.md) | [../llm.md](../llm.md) |
 | [eca.md](eca.md) | [../eca.md](../eca.md) |
-| — | [../user.md](../user.md)（已拿掉，沒有出處表） |
+| — | [../user.md](../user.md)（已拿掉，沒有出處表；檔裡「人類就是一隻普通的agent…」那句出自第 303、304、307 段） |
 | [llm-kernel.md](llm-kernel.md) | [../llm-kernel.md](../llm-kernel.md) |
 | [iface.md](iface.md) | [../iface.md](../iface.md) |
 | [iface-check.md](iface-check.md) | [../iface-check.md](../iface-check.md) |

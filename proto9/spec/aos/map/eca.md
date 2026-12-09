@@ -42,6 +42,7 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 | 第6條「還沒有對話時就open」 | 第 250 段第 1 題（洞 165 甲） |
 | 第9條（哪一隻是 eca） | 照推薦做的 12 項（洞 168 前半）；放最後、新小節 |
 | 第10條（eca 被停時畫面跟著關、正在答照停、再起不開畫面、被畫面擋下的輪再起時照第2條重跑） | 第 292 段（eca 的停比較特殊）、第 294 段（停時畫面跟著關；第 293 段的乙作廢）；照原型 `agenteca.py` 的 `screen_stop_start`、`screen_after_start`（`tests/25-stopclose.sh`）寫。被停的那幾種借agent・執行中的本體第44條的說法，所以檔頭不必多列kernel；「例如被SIGKILL收掉」是原型的現況，AI 寫成例子 |
+| 第11條（帶哪些 eca 的擴充寫在 `.aosm` 的 `"eca"` 指到的 meta） | 第 299 段（他舉的例就是 `"eca": "eca/meta.json"`）；照原型 `agentext.py`、`ecalib.py`（commit 136d13810）。一個領域一份 meta 是頂層的讀法，見 [agent-src.md](agent-src.md) 拿不準的洞 215 |
 
 ## 拿不準的
 
@@ -54,8 +55,9 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 7. **close 不等重跑做完、返回碼只看畫面關掉了沒有**（第2條第二行）：AI 定的，沒問過；重跑的答案照舊用 listen 拿，同 ctl retry 的返回碼0「排上了，不等做完」。
 8. **一輪先因爲別的原因停下、之後畫面開著時有人說話、併進同一輪又被第6條擋下**：這輪最後一次是被第6條擋的，算在第2條要重跑的裡面（條文字面這樣讀）；AI 定的，沒問過。
 9. **帶了擴充eca-a2a時**：投不進去的（eca-a2a 第7條）與有斜線開頭句子的（eca-a2a 第8條）都是「照eca 第6條擋掉」，算在第2條「照第6條擋下而停著的輪」裡，畫面不在了一樣自動重跑；eca 的字不提擴充。這是 AI 的讀法。
+10. **洞 221：eca 與 llm-self 綁在一起**：檔頭寫 eca 需要擴充llm-self，可是有了開關之後，定義夾的 meta 可以不列 llm-self；原型裡沒列 llm-self 的 eca 找不到自己是哪隻（第8條），會變成一次性的對話。要不要在第11條或檔頭寫明「eca 的 meta 一定要列 llm-self」等他定。
 
 ## 檔頭的需要
 
 - 列了誰、因為哪一條：基礎通用規範（UA 版頭依呼叫格式）；agent・執行中的本體（開頭「eca承繼agent規範」、第6條）；llm介面（第5條「照llm介面第3～5條被叫」）；擴充 goal、compact、tools-call、llm-self（出處 第 207 段；條文裡第5條引擴充tools-call第1條、第8條寫「（擴充llm-self）」，goal、compact 條文沒引，照第 207 段列）；擴充aos-mcp（第5條「經 aos mcp（擴充aos-mcp）叫」，理由見 [ext-aos-mcp.md](ext-aos-mcp.md)「拿不準的」第 1 項）。
-- 沒列的引用：擴充eca-a2a（第6條「見擴充eca-a2a」是指路、說明，不算需要；第 256 段照推薦先不列成每隻 eca 都要會的）。
+- 沒列的引用：agent・原始碼（第11條「agent的擴充照舊寫在 "agent" 指到的那份（agent・原始碼第7條）」是指路）；擴充eca-a2a（第6條「見擴充eca-a2a」是指路、說明，不算需要；第 256 段照推薦先不列成每隻 eca 都要會的）。
