@@ -1,0 +1,76 @@
+aos agent・執行中的本體 第38～60條（用量；被停時還在等的；接上 timer；接上 mail）：agent.md 拆出來的分件，字照原樣搬。
+← [入口 agent.md](../agent.md)｜上一份 [04-再起-擱著-發話者](04-再起-擱著-發話者.md)
+
+## 用量
+
+    38.llm回覆的 "usage"（第15條、llm介面第7條、llm kernel 第11條）：agent讀它。
+        不是物件、或in、out不是0以上的整數，當沒帶，不算錯（這則回覆照樣用）。別的鍵（例如 "cached"）原樣留著、不看。
+        in含不含走快取的那部分不規定，各家自己處理；agent照llm回的數用。
+        沒帶就是不知道：agent不自己估，不補0。
+        用量不放進history的那一則：history ls -j、送給llm的history都跟以前一樣。
+    39.agent自己記兩樣：
+        last：最近一次問模型的usage，原樣；那一次沒帶就是不知道。
+        total：從這隻agent第一次起來到現在，問成了幾次（返回碼0、回覆讀得懂）、其中幾次帶了usage、in與out各加起來多少。別的鍵不加。
+        兩樣都存進本體，加進第26條接著用的那一串：停了再起接著算。沒有歸零的指令。
+    40.X agent tokens：印兩行。
+            last TAB in TAB out
+            total TAB 次數 TAB in TAB out
+        不知道的寫 -（last不知道；total裡一次usage都沒有）。有幾次沒帶usage，多印第三行 (N calls without usage)。
+        last的in大約就是現在這份對話有多大；total是總共花了多少。兩個不要混用。
+        -j：印一行JSON {"last": usage原樣或null, "total": {"calls": N, "known": N, "in": N, "out": N}}。
+        跟llm kernel 第13條的 L llm tokens 同一個字，不叫usage（eca的peek usage是另一件事）。
+        這版只有最近一次與累計；要看更多（例如按天、按模型）以後再開新版。
+    41.內建事件 llm：問完一次模型（返回碼0、回覆讀得懂）就發。事件JSON：{"agent", "sec": 花了幾秒（可以有小數）}；回覆有讀得懂的usage（第38條）就多帶 "usage": 原樣；讀不懂的當沒帶，事件也不帶。
+        列在第19條的現有事件裡（所以第20條的emit不能發它）。
+        tool（第24條）、llm_failed（第16條）的事件JSON也多帶 "sec"；llm_failed的exit是null（根本沒叫出去）的不帶。
+    42.每一次的紀錄（帳）規範不定，agent不自己記：要留的掛notify hook在llm、tool上自己寫。照proc 第17條的建議，不叫log、不放X/log。
+        用llm kernel的，L那邊本來就有流水帳（llm kernel 第12條）。
+
+## 被停時還在等的
+
+    43.ctl stop（proc 第5條）時：還在等回答的listen馬上回，返回碼1，stdout用英文說明agent停了（例如 agent stopped），送完收尾再停。
+    44.agent被停（ctl stop，或被kernel收掉時讓它自己停：kernel 第3條的kill，以及照它收的kernel 第23、24條的sleep、kernel停時）：還在等回答的ask馬上回，返回碼3，送完收尾再停（proc 第5條）。
+        照第5條那個3的意思：這句已經收下，不要重送。第26條停的時候還沒答完的話留著，再起後會答。
+        stdout用英文說明agent停了、這句還留著、再起後會答、之後用 listen <id> 拿，最後一行爲這句的id。stdout（英文）例如：
+          agent stopped. The message (id 42) is kept: it will be answered after the agent is started again. Use "X agent listen 42" to get the answer then.
+          42
+        還在排隊、沒收進一輪的也一樣回3：第26條說停的時候還沒答完的話都留著，不像第2條-t逾時那樣退回。
+        加-k（第14條）的也照這條回3：-k是等到被答到或-t逾時，可是停的時候還在等的呼叫要馬上回（proc 第5條）。
+        被硬收掉（例如kernel 第3條等滿5秒之後的SIGKILL）的agent回不了，這條管不到；呼叫的人拿到的照基礎通用規範・呼叫第6條。
+    45.agent被停時還在等回答的ask（第44條）在第5條「返回碼3只用在」的清單裡。
+    46.listen照第43條，返回碼1，不動。
+    47.agent被停（同第44條：ctl stop，或被kernel收掉時讓它自己停）時，chat正在等回答的那一句照第44條的樣子回：chat不再讀下一句，馬上以返回碼3結束，送完收尾再停（proc 第5條）。
+        照第5條那個3的意思：這句已經收下，不要重送。第26條停的時候還沒答完的話留著，再起後會答。
+        stdout用英文說明agent停了、這句還留著、再起後會答、之後用 listen <id> 拿，最後一行爲這句的id。stdout（英文）例如：
+          agent stopped. The message (id 42) is kept: it will be answered after the agent is started again. Use "X agent listen 42" to get the answer then.
+          42
+        這句還在排隊、沒收進一輪的，與chat加-k（第14條）的，也照這條回3（同第44條）。
+        被硬收掉的agent回不了，這條管不到；呼叫的人拿到的照基礎通用規範・呼叫第6條（同第44條）。
+    48.chat結束時的返回碼（第4條、第6條）：照第47條結束的chat一律回3；前面有被拒或失敗的句子（返回碼1）也回3，同第6條「1與3並存回3」。
+        stdout最後一行是被停時正在等的那句的id。前面還有別的句子停在沒問成或擱著的輪（第14條、第30條）的，那些照第26條、第34條留著，最後一行照樣是正在等的那句。
+    49.agent被停時chat裡還在等回答的那一句（第47條）在第5條「返回碼3只用在」的清單裡。
+    50.listen照第43條，返回碼1，不動。
+
+## 接上 timer
+
+    51.有timer子領域（timer規範）：X agent timer <子指令>、X/agent timer <子指令>。
+    52.第26條「接著的設定」加一項timer：名單、編號、各自的排法與格子、錯過了補不補（timer 第2條的--missed）、上次的返回碼；還沒叫的只叫一次的也留著。再起時錯過的照timer 第5條。
+    53.agent停時（ctl stop、被kernel kill、被sleep）先停timer（不再到點，正在叫的收掉）；整個停照proc 第5條、kernel 第3條（最多5秒）。
+      再起時（第26條）的順序：能收話、發started（第21條）、開timer。第一次起來也是發started之後才開timer。
+      timer還沒開好時收到的 X agent timer …（例如started的hook叫的），agent等它開好再轉。
+    54.timer那隻proc自己當掉，agent再開；連續三次起不來就不再開，警告寫進status（第8條），這時 X agent timer … 返回碼非0，stdout用英文說明。
+        什麼算起不來由實作定；agent停了再起（第26條）時，連續起不來的次數從頭算。
+    55.agent沒了（例如被kill -9），timer那隻proc自己結束，不留下來亂叫。
+
+## 接上 mail
+
+    56.有mail子領域（mail規範）：X agent mail <子指令>、X/agent mail <子指令>；put另外多一種切法 X/agent/mail put（mail 第4條）。
+    57.X/agent/mail/.exec（mail 第4條）：停著、睡著時要在，別的agent才寄得進來。什麼時候擺、從哪來、它怎麼把信放好，是實作。
+        信箱怎麼存照第26條「怎麼存是實作」；只有.exec這個位置寫死，因爲基礎通用規範・呼叫第4條要往下找得到它。
+        X跑著時，落到.exec的呼叫（例如 X/agent/mail put），.exec把它交給X：X/agent/mail … 與 X agent mail … 兩種切法，跑著時結果一樣。
+    58.第26條「接著的設定」加一項：信箱（收進來的信、號碼、看過沒）。
+        停著、睡著時由.exec放好的信，等它起來再收。起來時（第53條的順序）：能收話之後，先把.exec放好的信收進來、編號；發started之後，有收到的就合成一次發new_mail（mail 第9條）。
+        起來到合成的那次new_mail發完之前，mail的子指令等著，發完才做。
+        之後每次有人叫mail的子指令也順便收一次：能收話之前已經往下落到.exec的，可能晚一點才放好。
+    59.預設的通知hook就是 S/agent/hooks/new_mail/notify/mail_notify（agent・原始碼第4條的擺法）。
+    60.停的時候（proc 第5條、kernel 第3條最多5秒）：基礎通用規範・呼叫第3條要拿掉的 X/.sock、X/agent/.sock 這些，開始停時就先拿掉，不等回完手上的；之後來的put照mail 第4條落到.exec。手上的send、put回完才停。
