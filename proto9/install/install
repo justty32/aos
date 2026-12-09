@@ -3,14 +3,13 @@
 # $AOS_HOME laid out as proto9/spec/aos/home.md says: bin/ lib/ src/ tool/ iface/ doc/. Everything is copied (no link back
 # into the repo); links made here are relative and stay inside the tree, so the tree can be moved or the repo removed.
 # Also the base tool pack (proto9/tool: tool/base/, lib/aostool/), the eca source folder src/eca-claude, doc/agent.md and
-# the start/stop scripts aos9-up, aos9-down (step 6 of the proto9 takeover plan).
-# usage: install [--notes PATH] [--user-zone] <dest>
+# the start/stop scripts aos9-up, aos9-down (step 6 of the proto9 takeover plan), and src/eca-claude-sub (the same eca
+# without the notes: the one an eca starts under itself, hole 174).
+# usage: install [--notes PATH] <dest>
 #        dest: an absolute or relative path that does not exist yet or is an empty folder; anything else is refused
 #              (exit 2) -- remove the old tree yourself first (home.md rule 12).
 #        --notes: the eca's notes file, written into src/eca-claude/notes_path and its system text (a path from the
-#              folder the eca works in, or absolute; default wf/ws/eca-aos/notes.md).
-#        --user-zone: also put user-brain and aos-user into bin/ and say how to set AOS_USER. Off by default: the user
-#              zone is gone (the user is an ordinary agent, 12-09); the programs stay in lib/agent-1207/ for now.
+#              folder the eca works in, or absolute; default wf/ws/eca-aos/notes.md). Not in src/eca-claude-sub.
 # exit: 0 installed, 1 a step failed (the half-made tree is left for you to look at), 2 bad use.
 set -u
 umask 022
@@ -23,19 +22,17 @@ IN=$REPO/proto9/install                      # this folder: the eca's system tex
 LIBNAME=agent-1207                           # lib/agent-1207/ keeps the prototype's own relative layout
 
 die() { echo "error: install: $*"; exit "${2:-1}"; }
-case "${1:-}" in -h|--help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
+case "${1:-}" in -h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
 NOTES=wf/ws/eca-aos/notes.md
-UZ=
 while [ $# -gt 1 ]; do
   case "$1" in
-    --notes) [ $# -ge 3 ] || die "usage: install [--notes PATH] [--user-zone] <dest>" 2
+    --notes) [ $# -ge 3 ] || die "usage: install [--notes PATH] <dest>" 2
              NOTES=$2; shift 2
              case "$NOTES" in ''|*$'\n'*) die "--notes takes one line, not empty" 2;; esac;;
-    --user-zone) UZ=1; shift;;
     *) break;;
   esac
 done
-[ $# -eq 1 ] || die "usage: install [--notes PATH] [--user-zone] <dest>  (a new or empty folder; it becomes AOS_HOME)" 2
+[ $# -eq 1 ] || die "usage: install [--notes PATH] <dest>  (a new or empty folder; it becomes AOS_HOME)" 2
 D=$1
 if [ -e "$D" ] || [ -L "$D" ]; then
   [ -d "$D" ] && [ ! -L "$D" ] || die "$D exists and is not a folder; refusing" 2
@@ -113,12 +110,12 @@ done
 
 # src/llm: a source folder for the llm kernel (llm-kernel.md: S/.exec -> llm-kernel, S/llm/conf.json). As shipped it
 # lists one example model, the fake model of the prototype, and no key (home.md rule 13): put your own models and key
-# files in a copy of this folder outside AOS_HOME. conf.json takes absolute paths, so the fake model's path is written
-# at install time (moving the tree breaks only this example).
+# files in a copy of this folder outside AOS_HOME. The fake model's path is relative, from the folder conf.json is in
+# (llm kernel 0.3.2 rule 1), so the tree can be moved (hole 161).
 mkdir -p "$D/src/llm/llm" && ln -s ../../lib/$LIBNAME/llm-kernel "$D/src/llm/.exec" || die "make src/llm failed"
 cat > "$D/src/llm/llm/conf.json" <<EOF || die "write conf.json failed"
 {"models": [
-  {"name": "fake", "about": "the prototype's fake model (no network; an example)", "llm": ["$L/fake-llm"], "flags": []}
+  {"name": "fake", "about": "the prototype's fake model (no network; an example)", "llm": ["../../../lib/$LIBNAME/fake-llm"], "flags": []}
  ],
  "presets": []}
 EOF
@@ -126,18 +123,28 @@ EOF
 # src/eca-claude: the eca to use (plan R4): its llm is the tree's eca-llm on Claude Code (the account is the env's
 # CLAUDE_CONFIG_DIR, none = ~/.claude; the model is Claude Code's own default), the seven base tools, the new_mail hook,
 # a short system text, notes_path (read by wf/tools/compact_reload.sh after a compact).
-E=$D/src/eca-claude
-mkdir -p "$E/agent/tools" "$E/agent/hooks/new_mail/notify" || die "make src/eca-claude failed"
-ln -s ../../lib/$LIBNAME/agent-src "$E/.exec" || die "link src/eca-claude/.exec failed"
-echo "../../../lib/$LIBNAME/eca-llm claude --tools Read,Write,Edit,Glob,Grep,Bash,Agent,Skill --permission-mode dontAsk --allowedTools Read,Glob,Grep,Write,Edit,Bash,mcp__aos" \
-  > "$E/agent/llm" || die "write src/eca-claude/agent/llm failed"
-for t in "$D"/tool/base/*/; do
-  t=$(basename "$t"); ln -s "../../../../tool/base/$t" "$E/agent/tools/$t" || die "link tool $t failed"
-done
-ln -s ../../../../../../lib/$LIBNAME/builtin/mail_notify "$E/agent/hooks/new_mail/notify/mail_notify" || die "link mail_notify failed"
-{ cat "$IN/eca-claude-system.md" && echo "Your notes: $NOTES (from the folder you work in, unless absolute); read them first, keep them current."; } \
-  > "$E/agent/system.md" || die "write src/eca-claude/agent/system.md failed"
-echo "$NOTES" > "$E/notes_path" || die "write src/eca-claude/notes_path failed"
+# src/eca-claude-sub (hole 174): the same eca without notes_path and without the notes line in its system text, for
+# the agents an eca starts under itself (doc/agent.md), so they do not take the top eca's notes as theirs.
+mkeca() {   # mkeca <folder> <notes path, or empty for none>
+  local E=$1 t
+  mkdir -p "$E/agent/tools" "$E/agent/hooks/new_mail/notify" || die "make $E failed"
+  ln -s ../../lib/$LIBNAME/agent-src "$E/.exec" || die "link $E/.exec failed"
+  echo "../../../lib/$LIBNAME/eca-llm claude --tools Read,Write,Edit,Glob,Grep,Bash,Agent,Skill --permission-mode dontAsk --allowedTools Read,Glob,Grep,Write,Edit,Bash,mcp__aos" \
+    > "$E/agent/llm" || die "write $E/agent/llm failed"
+  for t in "$D"/tool/base/*/; do
+    t=$(basename "$t"); ln -s "../../../../tool/base/$t" "$E/agent/tools/$t" || die "link tool $t failed"
+  done
+  ln -s ../../../../../../lib/$LIBNAME/builtin/mail_notify "$E/agent/hooks/new_mail/notify/mail_notify" || die "link mail_notify failed"
+  if [ -n "$2" ]; then
+    { cat "$IN/eca-claude-system.md" && echo "Your notes: $2 (from the folder you work in, unless absolute); read them first, keep them current."; } \
+      > "$E/agent/system.md" || die "write $E/agent/system.md failed"
+    echo "$2" > "$E/notes_path" || die "write $E/notes_path failed"
+  else
+    cp "$IN/eca-claude-system.md" "$E/agent/system.md" || die "write $E/agent/system.md failed"
+  fi
+}
+mkeca "$D/src/eca-claude" "$NOTES"
+mkeca "$D/src/eca-claude-sub" ""
 
 # lib/aos9 + bin: aos9-up and aos9-down, the start and stop scripts that come with this install (not in any spec).
 for c in aos9-up aos9-down; do
@@ -145,7 +152,7 @@ for c in aos9-up aos9-down; do
 done
 
 # bin/: what a person types, as relative links into lib/ (the programs find their neighbours through the real path).
-for c in kernel aoscall layout-check llm-kernel aos-mcp eca-llm ${UZ:+user-brain aos-user}; do
+for c in kernel aoscall layout-check llm-kernel aos-mcp eca-llm; do
   ln -s "../lib/$LIBNAME/$c" "$D/bin/$c" || die "link bin/$c failed"
 done
 for c in schema-check iface-check iface-ls iface-test; do
@@ -166,6 +173,3 @@ chmod -R go-w "$D" || die "chmod failed"
 echo "installed: $D"
 echo "next: in your shell's profile: export AOS_HOME=$D; export PATH=\$AOS_HOME/bin:\$PATH"
 echo "      then aos9-up starts a kernel and the eca (src/eca-claude), aos9-down stops them (doc/README.md)"
-if [ -n "$UZ" ]; then
-  echo "      and, once your brain B runs (aoscall <K> kernel exec \$AOS_HOME/bin/user-brain): export AOS_USER=<K>/kernel/procs/<B>  (user.md: then aos-user <command> talks to B)"
-fi

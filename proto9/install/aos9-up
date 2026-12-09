@@ -31,6 +31,11 @@ BAD=0
 up() { [ "$(timeout -k 1 5 "$CALL" "$1" state </dev/null 2>/dev/null | head -n 1)" = running ]; }
 # waitup ROOT: up within 15 s
 waitup() { local i=0; while [ $i -lt 75 ]; do up "$1" && return 0; sleep 0.2; i=$((i+1)); done; return 1; }
+# kcall ROOT ARGV...: aoscall ROOT ARGV (30 s cap), again while it says it cannot connect (exit 126) for up to 10 s:
+# since base spec 0.3.0 call rule 4 (deep first) "K kernel start" goes to K/kernel/start.sock, and after a cut-off
+# that is the dead kernel's socket until the new kernel has bound it again (it binds K/.sock first; round 15)
+kcall() { local i=0 rc; while :; do out=$(timeout -k 1 30 "$CALL" "$@" </dev/null 2>&1); rc=$?
+  [ $rc = 126 ] && [ $i -lt 50 ] || return $rc; sleep 0.2; i=$((i+1)); done; }
 # lost ROOT: the ids ROOT's registry has as exec'd and running (it ended without putting them to sleep)
 lost() {
   python3 -c 'import json, sys
@@ -48,7 +53,7 @@ revive() {
   for id in "$@"; do
     x=$root/kernel/procs/$id
     sub=$(lost "$x")                       # read before it starts: it marks them stopped when it loads
-    if out=$(timeout -k 1 30 "$CALL" "$root" kernel start "$id" </dev/null 2>&1) && waitup "$x"; then
+    if kcall "$root" kernel start "$id" && waitup "$x"; then
       echo "aos9-up: started again: $x (it was running when its kernel was cut off)"
       # shellcheck disable=SC2086
       [ -n "$sub" ] && revive "$x" $sub
@@ -98,7 +103,7 @@ for n in $names; do
   # shellcheck disable=SC2086
   [ -n "$gone" ] && revive "$K" $gone
   if [ -n "$first" ]; then
-    if out=$(timeout -k 1 30 "$CALL" "$K" kernel exec --cwd "$CWD" "$ECA" </dev/null 2>&1); then
+    if kcall "$K" kernel exec --cwd "$CWD" "$ECA"; then
       id=$(printf '%s\n' "$out" | tail -n 1)
       echo "aos9-up: started the eca: $K/kernel/procs/$id (cwd $CWD)"
     else

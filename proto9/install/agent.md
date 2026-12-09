@@ -21,12 +21,12 @@ reading unless `keep`). New mail comes to you as a line starting with `[mail]`.
 
 ## An agent under you
 
-You are also a kernel: agents you start are yours.
+You are also a kernel: agents you start are yours. `src/eca-claude-sub` is the eca without your notes.
 
-    id=$(aoscall "$AOS_AGENT_SELF" kernel exec --cwd "$PWD" "$AOS_HOME/src/eca-claude" | tail -n 1)
+    id=$(aoscall "$AOS_AGENT_SELF" kernel exec --cwd "$PWD" "$AOS_HOME/src/eca-claude-sub" | tail -n 1)
     sub=$AOS_AGENT_SELF/kernel/procs/$id
-    aoscall "$sub" agent ask -- 'one short question'  # waits for its answer (-- : the text may hold --words)
-    aoscall "$sub" agent say -- 'work to do; mail me (my root is ...) when done'   # does not wait
+    aoscall "$sub" agent ask 'one short question'     # waits for its answer
+    aoscall "$sub" agent say 'work to do; mail me (my root is ...) when done'      # does not wait
     aoscall "$AOS_AGENT_SELF" kernel ls -l             # yours, and how they are
     aoscall "$AOS_AGENT_SELF" kernel kill "$id"        # stop it (kept: kernel start "$id" runs it again)
 

@@ -35,12 +35,14 @@ OUT=$("$HERE/install" "$H" 2>&1); rc=$?
 OUT=$("$HERE/install" "$W/with space" 2>&1); rc=$?
 [ $rc = 2 ] && ok "1.3 a dest with white space -> 2 (home.md rule 1)" || no "1.3 a dest with white space -> 2" "rc=$rc"
 rm -rf "$W/with space"
-H2=$W/home2       # a second install with --user-zone (the user zone is off by default since 12-09; its tests use this one)
-OUT=$("$HERE/install" --notes some/where/notes.md --user-zone "$H2" 2>&1); rc=$?
+H2=$W/home2       # a second install with --notes
+OUT=$("$HERE/install" --notes some/where/notes.md "$H2" 2>&1); rc=$?
 [ $rc = 0 ] && [ "$(cat "$H2/src/eca-claude/notes_path")" = some/where/notes.md ] && grep -q '^Your notes: some/where/notes.md ' "$H2/src/eca-claude/agent/system.md" \
   && ok "1.4 install --notes some/where/notes.md -> 0; src/eca-claude/notes_path and the system text name it" || no "1.4 install --notes" "rc=$rc: $OUT"
-[ -x "$H2/bin/user-brain" ] && [ -x "$H2/bin/aos-user" ] && printf '%s' "$OUT" | grep -q AOS_USER \
-  && ok "1.5 install --user-zone: bin/user-brain, bin/aos-user and the AOS_USER hint" || no "1.5 install --user-zone" "$OUT"
+[ ! -e "$H2/src/eca-claude-sub/notes_path" ] && ! grep -q '^Your notes' "$H2/src/eca-claude-sub/agent/system.md" \
+  && ok "1.4b ... src/eca-claude-sub has no notes_path and no notes line (hole 174)" || no "1.4b eca-claude-sub without notes"
+OUT=$("$HERE/install" --user-zone "$W/home3" 2>&1); rc=$?
+[ $rc = 2 ] && [ ! -e "$W/home3" ] && ok "1.6 install --user-zone -> 2, usage (the user zone is gone, 12-09; round 15)" || no "1.6 install --user-zone -> 2" "rc=$rc: $OUT"
 
 echo; echo "# 2. the layout (home.md)"
 for d in bin lib src tool iface doc; do c "2.1 \$AOS_HOME/$d/ is a folder (rules 2-7)" test -d "$H/$d" -a ! -L "$H/$d"; done
@@ -48,7 +50,7 @@ c "2.2 nothing else at the top" bash -c '[ "$(ls -A "$0" | tr "\n" " ")" = "bin 
 for x in kernel aoscall layout-check llm-kernel aos-mcp eca-llm schema-check iface-check iface-ls iface-test aos9-up aos9-down; do
   c "2.3 bin/$x: a link into lib/, executable (rules 2, 8, 9)" bash -c '[ -L "$0" ] && [ -x "$0" ] && case "$(realpath "$0")" in "$1"/lib/*) true;; *) false;; esac' "$H/bin/$x" "$H"
 done
-c "2.3b by default no user zone: no bin/user-brain, bin/aos-user (12-09: the user is an ordinary agent)" bash -c '[ ! -e "$0/bin/user-brain" ] && [ ! -e "$0/bin/aos-user" ]' "$H"
+c "2.3b no user zone: no bin/user-brain, bin/aos-user (12-09: the user is an ordinary agent)" bash -c '[ ! -e "$0/bin/user-brain" ] && [ ! -e "$0/bin/aos-user" ]' "$H"
 c "2.4 bin/ holds only executables (rule 8)" bash -c 'for f in "$0"/bin/*; do [ -f "$f" ] && [ -x "$f" ] || exit 1; done' "$H"
 c "2.5 no .py module in bin/ (libraries go to lib/, rule 8)" bash -c '! ls "$0"/bin | grep -q "\.py$"' "$H"
 c "2.6 src/alice: a source folder kernel exec can start (.exec runs) (rules 4, 9)" test -x "$H/src/alice/.exec"
@@ -81,6 +83,10 @@ c "2.21 src/eca-claude: new_mail notify hook mail_notify; notes_path wf/ws/eca-a
   bash -c '[ "$(realpath "$0/agent/hooks/new_mail/notify/mail_notify")" = "$1/lib/agent-1207/builtin/mail_notify" ] && [ "$(cat "$0/notes_path")" = wf/ws/eca-aos/notes.md ]' "$E" "$H"
 c "2.22 the eca's system text plus doc/agent.md: 3 KB at most together (plan R5)" \
   bash -c '[ $(( $(wc -c < "$0/agent/system.md") + $(wc -c < "$1/doc/agent.md") )) -le 3072 ]' "$E" "$H"
+c "2.24 src/eca-claude-sub (hole 174): .exec runs, the same llm line, tools and hook as src/eca-claude; no notes_path, no notes line" \
+  bash -c '[ -x "$0-sub/.exec" ] && [ "$(cat "$0-sub/agent/llm")" = "$(cat "$0/agent/llm")" ] && [ "$(ls "$0-sub/agent/tools" | wc -l)" = 7 ] && [ -e "$0-sub/agent/hooks/new_mail/notify/mail_notify" ] && [ ! -e "$0-sub/notes_path" ] && ! grep -q "^Your notes" "$0-sub/agent/system.md"' "$E"
+c "2.25 src/llm/llm/conf.json: the fake model's llm is a relative path (llm kernel 0.3.2 rule 1, hole 161) to lib/agent-1207/fake-llm" \
+  python3 -c 'import json, os, sys; m = json.load(open(sys.argv[1] + "/src/llm/llm/conf.json"))["models"][0]["llm"][0]; sys.exit(0 if not m.startswith("/") and os.path.realpath(os.path.join(sys.argv[1], "src/llm/llm", m)) == sys.argv[1] + "/lib/agent-1207/fake-llm" else 1)' "$H"
 for x in aos9-up aos9-down; do
   c "2.23 bin/$x: a link into lib/aos9/, executable" bash -c '[ -L "$0" ] && [ -x "$0" ] && [ "$(realpath "$0")" = "$1/lib/aos9/$2" ]' "$H/bin/$x" "$H" "$x"
 done
@@ -126,22 +132,14 @@ OUT=$(aoscall "$LK" llm models 2>&1); rc=$?
 [ $rc = 0 ] && printf '%s\n' "$OUT" | grep -q '^fake	' && ok "4.8 the llm kernel from src/llm: llm models -> fake (the shipped example)" || no "4.8 llm models" "rc=$rc: $OUT"
 OUT=$(printf '{"system": "", "history": [{"role": "user", "text": "hi"}], "tools": []}' | aoscall "$LK" llm call --model fake 2>&1); rc=$?
 [ $rc = 0 ] && printf '%s' "$OUT" | grep -q '"text"' && ok "4.9 llm call --model fake -> a reply" || no "4.9 llm call --model fake" "rc=$rc: $OUT"
-OUT=$(aoscall "$K" kernel exec "$H2/bin/user-brain" 2>&1); rc=$?
-B=$K/kernel/procs/$(printf '%s\n' "$OUT" | tail -1)
-[ $rc = 0 ] && ok "4.10 kernel exec bin/user-brain (the --user-zone install) -> 0" || no "4.10 kernel exec user-brain" "rc=$rc: $OUT"
-waitfor '[ -S "$B/.sock" ]' 300 || true
-OUT=$(AOS_USER=$B "$H2/bin/aos-user" ls 2>&1); rc=$?
-[ $rc = 0 ] && ok "4.11 bin/aos-user ls (AOS_USER=B) -> 0" || no "4.11 aos-user ls" "rc=$rc: $OUT"
-# user.md header and rule 5: AOS_USER (absolute) is set in the shell's profile like AOS_HOME; here a fake profile in the run
-# folder, read by a fresh bash that has no AOS_* of its own (the real profile is never touched)
-PROF=$R/fake-profile
-printf 'export AOS_HOME=%s\nexport PATH=$AOS_HOME/bin:/usr/bin:/bin\nexport AOS_USER=%s\n' "$H2" "$B" > "$PROF"
-OUT=$(env -u AOS_HOME -u AOS_USER bash --noprofile --norc -c '. "$0"; aos-user ls; echo "rc=$?"; aoscall "$AOS_USER" state' "$PROF" 2>&1); rc=$?
-printf '%s\n' "$OUT" | grep -q '^rc=0$' && printf '%s\n' "$OUT" | tail -1 | grep -q '^running$' \
-  && ok "4.12 a fake shell profile sets AOS_HOME, PATH, AOS_USER: a new shell runs aos-user ls -> 0, aoscall \$AOS_USER state -> running (user.md header, rule 5)" \
-  || no "4.12 aos-user through a fake profile" "rc=$rc: $(printf '%s' "$OUT" | tail -3)"
-OUT=$(env -u AOS_USER "$H2/bin/aos-user" ls 2>&1); rc=$?
-[ $rc = 2 ] && printf '%s\n' "$OUT" | head -1 | grep -q '^error: aos-user: AOS_USER' && ok "4.13 aos-user with no AOS_USER -> 2, 'error: aos-user: AOS_USER ...'" || no "4.13 aos-user with no AOS_USER -> 2" "rc=$rc: $OUT"
+# hole 161: the tree moved (a copy elsewhere): its llm kernel still finds the fake model (conf.json is relative)
+MV=$W/moved/home; mkdir -p "$W/moved" && cp -a "$H" "$MV"
+OUT=$(aoscall "$K" kernel exec "$MV/src/llm" 2>&1); rc=$?
+MN=$(printf '%s\n' "$OUT" | tail -1); MK=$K/kernel/procs/$MN
+waitfor '[ -S "$MK/.sock" ]' 300 || true
+OUT2=$(printf '{"system": "", "history": [{"role": "user", "text": "hi"}], "tools": []}' | aoscall "$MK" llm call --model fake 2>&1); rc2=$?
+[ $rc = 0 ] && [ $rc2 = 0 ] && aoscall "$MK" llm models | grep -q '^fake	' && printf '%s' "$OUT2" | grep -q '"text"' \
+  && ok "4.10 the whole tree copied elsewhere: its src/llm still lists fake and llm call --model fake answers (hole 161)" || no "4.10 moved tree's llm kernel" "rc=$rc/$rc2: $OUT | $OUT2"
 # aos mcp from bin/ (round 14): an MCP server over stdio for one agent's own tools
 OUT=$(printf '%s\n' '{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "0"}}}' \
   '{"jsonrpc": "2.0", "method": "notifications/initialized"}' '{"jsonrpc": "2.0", "id": 2, "method": "tools/list"}' \
@@ -164,7 +162,7 @@ OUT2=$(aoscall "$EA" eca peek status 2>&1); rc2=$?
   || no "4.15 src/eca + eca peek status" "rc=$rc/$rc2: $OUT | $OUT2"
 
 echo; echo "# 5. stop"
-for p in alice "$LN" "$(basename "$B")" "$EN"; do aoscall "$K" kernel kill "$p" >/dev/null 2>&1; done
+for p in alice "$LN" "$MN" "$EN"; do aoscall "$K" kernel kill "$p" >/dev/null 2>&1; done
 kill "$KPID" 2>/dev/null
 waitfor '! kill -0 "$KPID" 2>/dev/null' 300 && ok "5.1 the kernel ended" || no "5.1 the kernel ended"
 KPID=
@@ -213,11 +211,13 @@ OUT2=$(echo '{}' | aoscall "$XA" agent tools call envtool 2>&1)
 [ $rc = 0 ] && printf '%s\n' "$OUT" | grep -q "^aos9-up: started the eca: $XA " && [ "$OUT2" = alt-kernel ] \
   && ok "6.9 \$AOS9_RUN/alt.env -> aos9-up starts kernel alt with that env and its own eca (a tool there sees AOS9_TEST_MARK)" || no "6.9 alt.env" "rc=$rc: $OUT | $OUT2"
 # a subagent under the eca; the fake model so the letter below is answered without a CLI
-OUT=$(aoscall "$X" kernel exec --cwd "$W" "$H/src/eca-claude" 2>&1); rc=$?
+OUT=$(aoscall "$X" kernel exec --cwd "$W" "$H/src/eca-claude-sub" 2>&1); rc=$?
 XS=$X/kernel/procs/$(printf '%s\n' "$OUT" | tail -1)
 waitfor '[ -S "$XS/.sock" ]' 100 || true
 aoscall "$X" agent llm set "$H/lib/agent-1207/fake-llm" >/dev/null 2>&1
-[ $rc = 0 ] && [ "$(aoscall "$XS" state 2>&1)" = running ] && ok "6.10 X kernel exec src/eca-claude -> a subagent under the eca (doc/agent.md)" || no "6.10 subagent" "rc=$rc: $OUT"
+[ $rc = 0 ] && [ "$(aoscall "$XS" state 2>&1)" = running ] && ok "6.10 X kernel exec src/eca-claude-sub -> a subagent under the eca (doc/agent.md)" || no "6.10 subagent" "rc=$rc: $OUT"
+SS=$(aoscall "$XS" src 2>&1)
+[ "$SS" = "$H/src/eca-claude-sub" ] && [ ! -e "$SS/notes_path" ] && ok "6.10b ... its source folder (X src) is src/eca-claude-sub, with no notes_path: it does not get the top eca's notes (hole 174)" || no "6.10b subagent's source" "$SS"
 # the cut-off: kill -9 everything of this scratch folder (like a machine turned off), then a letter while it is down
 for p in $(pgrep -f -- "$W"); do kill -9 "$p" 2>/dev/null; done
 waitfor '[ -z "$(pgrep -f -- "$W")" ]' 100 && ok "6.11 kill -9 every process of the scratch folder (a cut-off)" || no "6.11 kill -9" "$(pgrep -af -- "$W")"
