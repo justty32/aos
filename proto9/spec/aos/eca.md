@@ -1,6 +1,6 @@
 這份是 aos eca agent 規範現在的全文：一隻有畫面的 agent，承繼 agent 規範，第一版把畫面裡的 CLI 當 llm 接口用。
 
-aos eca agent 0.4.0（需要 基礎通用規範 ≥ 0.1.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0；另一份，專門給eca，領域爲eca；承繼agent規範，第一版：把CLI當llm接口用）：
+aos eca agent 0.4.1（需要 基礎通用規範 ≥ 0.1.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0；另一份，專門給eca，領域爲eca；承繼agent規範，第一版：把CLI當llm接口用）：
     這是一隻有畫面的agent：畫面是跑在tmux裡的CLI（例如Claude Code）。
     切法：X eca <子指令>。
     eca承繼agent規範：agent規範每一條在eca上照舊，不換讀法。這份只加eca自己的。
@@ -25,7 +25,7 @@ aos eca agent 0.4.0（需要 基礎通用規範 ≥ 0.1.0、agent・執行中的
         怎麼接同一個對話、轉接怎麼對上history，是實作。
         畫面開著時，llm那條路直接擋掉，不另起CLI：返回碼非0（不用3，llm介面第5條），stdout一句英文說明畫面開著。agent那邊就是一次沒問成（agent・執行中的本體第14條：那一輪停下、話留著）；信照樣收進信箱。
         畫面開著＝第1條印的那個畫面xxx還在（tmux裡有xxx）；有沒有人接上不管。
-        把話接進開著的畫面（例如a2a），以後另出擴充。
+        把話接進開著的畫面，見擴充eca-a2a：帶了它的，畫面開著時先投進畫面，投不進去才照上面擋掉。
         還沒有對話時就open：畫面上那段算不算同一個對話是實作；從llm那條路的第一輪起，才保證是同一個對話。
     7.這版不管下面三樣，以後有需要另開規範：
         人在畫面上自己打的：不算一輪，status、history、事件都不反映。
