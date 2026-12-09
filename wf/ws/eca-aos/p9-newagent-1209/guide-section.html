@@ -1,0 +1,156 @@
+<!-- 使用指南的一節（線 p9-newagent-1209）：自己起 kernel、自己做一隻 agent；放在「小抄」前面，節號放進去時照當時的指南排 -->
+<!-- ============ 10 自己起 kernel、自己做 agent ============ -->
+<section id="s10">
+<h2><span class="no">10</span>自己起 kernel、自己做一隻 agent</h2>
+<figure class="fig">
+<svg viewBox="0 0 760 236" role="img" aria-labelledby="fnew">
+  <title id="fnew">一個原始碼夾，最少兩樣東西；kernel exec 起成一隻跑著的 agent，或不經 kernel 一次性問</title>
+  <rect class="ba" x="8" y="20" width="250" height="150" rx="10"/>
+  <text class="t tb" x="22" y="46">原始碼夾 <tspan class="mono">~/aos9/my/dan</tspan></text>
+  <text class="tm" x="22" y="76">.exec</text>
+  <text class="ts" x="78" y="76">→ 連到 agent-src（連結）</text>
+  <text class="tm" x="22" y="102">agent/llm</text>
+  <text class="ts" x="112" y="102">一行：模型的絕對路徑</text>
+  <text class="ts" x="22" y="134">可不要：<tspan class="mono ff">agent/system.md</tspan>、</text>
+  <text class="ts" x="22" y="154"><tspan class="mono ff">agent/tools/</tspan>、<tspan class="mono ff">.aosm</tspan></text>
+  <path class="ar ara" d="M258,70 H474"/>
+  <text class="tl lb mid" x="366" y="62"><tspan class="mono">kernel exec</tspan>（最後一行是 id）</text>
+  <rect class="bo" x="476" y="20" width="276" height="100" rx="10"/>
+  <text class="t tb" x="490" y="48">跑著的 agent</text>
+  <text class="tn" x="490" y="74">~/aos9/try/kernel/procs/dan</text>
+  <text class="ts" x="490" y="100">agent ask、status、kill、start</text>
+  <rect class="b" x="476" y="140" width="276" height="56" rx="10"/>
+  <text class="t" x="490" y="164">kernel <tspan class="mono">~/aos9/try</tspan></text>
+  <text class="ts" x="490" y="184">夾不在也行，自己建</text>
+  <path class="ln dash" d="M614,140 V120"/>
+  <path class="ar dash" d="M133,170 V214 H474"/>
+  <text class="tl lb mid" x="320" y="206">一次性：<tspan class="mono">aoscall 原始碼夾 agent ask …</tspan>（問完就收）</text>
+</svg>
+</figure>
+
+<p class="lead">一隻 agent 就是一個原始碼夾，最少只要兩樣：<code>.exec</code>（連到 <code>agent-src</code> 的連結）和 <code>agent/llm</code>（一行）。自己起一個 kernel，<code>kernel exec</code> 那個夾，它就跑起來了。</p>
+<div class="cmd"><pre><code>K=~/aos9/try; setsid kernel $K &lt;/dev/null &gt;/dev/null 2&gt;&amp;1 &amp;</code></pre><button class="cp" type="button">複製</button></div>
+<div class="cmd"><pre><code>aoscall $K kernel exec $AOS_HOME/src/alice</code></pre><button class="cp" type="button">複製</button></div>
+<p class="note"><code>alice</code> 是附的範例，模型是假的（不連網、不花額度）：<code>aoscall $K/kernel/procs/alice agent ask hi</code> 答 <code>echo: hi</code>。</p>
+
+<details><summary>起一個自己的 kernel、停它</summary><div class="d">
+<p>根基夾不存在也可以，kernel 自己建。放在 <code>~/aos9/run/</code> 外面：那底下的每個 kernel 都會被 <code>aos9-down</code> 停掉。路徑保持短（unix socket 的路徑上限約 107 字）。</p>
+<div class="term"><div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="name">起</span><button class="cp" type="button">複製指令</button></div>
+<pre><span class="p">$ </span><span class="c">K=~/aos9/try; setsid kernel $K &lt;/dev/null &gt;/dev/null 2&gt;&amp;1 &amp;</span>
+<span class="p">$ </span><span class="c">aoscall $K state</span>
+running
+<span class="p">$ </span><span class="c">aoscall $K kernel ls -l</span>
+</pre></div>
+<p>停：</p>
+<div class="cmd"><pre><code>aoscall $K ctl stop</code></pre><button class="cp" type="button">複製</button></div>
+<p>停了之後用同一行再起，它管的 agent 全部回來（eca 也是，畫面不會自己開）。</p>
+<div class="warn">停了以後 <code>aoscall $K state</code> 還是印 <code>stopping</code>：kernel 走了，留下的 <code>state</code> 檔被當成普通檔印出來。要確認真的停了，看 <code>pgrep -af "$K"</code> 沒東西。</div>
+</div></details>
+
+<details><summary>在 kernel 底下起 agent、id 怎麼來</summary><div class="d">
+<ul>
+  <li>id 就是原始碼夾的夾名，不能自己取；同名的已經有了（含停掉留著的），就加 <code>-2</code>、<code>-3</code>。</li>
+  <li>它的根是 <code>$K/kernel/procs/&lt;id&gt;</code>。</li>
+  <li><code>--cwd</code> 給它工作夾；不給就是它自己的本體夾。</li>
+  <li>原始碼夾與 <code>--cwd</code> 都只收絕對路徑。</li>
+</ul>
+<div class="term"><div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="name">同一個夾 exec 兩次</span><button class="cp" type="button">複製指令</button></div>
+<pre><span class="p">$ </span><span class="c">aoscall $K kernel exec $AOS_HOME/src/alice</span>
+alice
+<span class="p">$ </span><span class="c">aoscall $K kernel exec --cwd $PWD $AOS_HOME/src/alice</span>
+alice-2
+<span class="p">$ </span><span class="c">aoscall $K kernel ls -l</span>
+alice&#9;running&#9;~/aos9/home/src/alice
+alice-2&#9;running&#9;~/aos9/home/src/alice</pre></div>
+<p>給相對路徑時：</p>
+<pre class="msg">error: kernel ~/aos9/try: kernel exec: "src/alice" is a relative path; only absolute paths are taken here (…). Give an absolute path instead, e.g. $(realpath src/alice)</pre>
+<p>腳本裡拿 id：</p>
+<div class="cmd"><pre><code>id=$(aoscall $K kernel exec --cwd $PWD $AOS_HOME/src/alice | tail -n 1); X=$K/kernel/procs/$id</code></pre><button class="cp" type="button">複製</button></div>
+</div></details>
+
+<details><summary>停一隻、再起一隻；改了原始碼夾要怎麼生效</summary><div class="d">
+<div class="cmd"><pre><code>aoscall $K kernel kill alice-2</code></pre><button class="cp" type="button">複製</button></div>
+<div class="cmd"><pre><code>aoscall $K kernel start alice-2</code></pre><button class="cp" type="button">複製</button></div>
+<p><code>kill</code> 之後 <code>kernel ls -l</code> 記 stopped，<code>start</code> 接著原本的對話。</p>
+<div class="warn"><code>kernel start</code> <b>不重讀原始碼夾</b>，用的是它上次的設定。改了原始碼夾，要再 <code>kernel exec</code> 一隻新的（新 id）；或改跑著的那隻：<code>aoscall $X agent llm set …</code>、<code>aoscall $X agent tools add &lt;絕對路徑&gt;</code>。</div>
+</div></details>
+
+<details><summary>不經 kernel，一次性問</summary><div class="d">
+<p>對原始碼夾直接 <code>agent ask</code>：臨時起一隻、答完就收。也能唯讀看它的預設。</p>
+<div class="term"><div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="name">一次性</span><button class="cp" type="button">複製指令</button></div>
+<pre><span class="p">$ </span><span class="c">aoscall $AOS_HOME/src/alice agent ask hi</span>
+echo: hi
+<span class="p">$ </span><span class="c">aoscall $AOS_HOME/src/alice agent tools ls</span>
+add&#9;Add two numbers.
+echo&#9;Say the text back.</pre></div>
+</div></details>
+
+<details><summary>從空資料夾做一隻（一步一步）</summary><div class="d">
+<ol class="steps">
+  <li>開夾、連 <code>.exec</code>：<div class="cmd"><pre><code>D=~/aos9/my/dan; mkdir -p $D/agent; ln -s $AOS_HOME/lib/agent-1207/agent-src $D/.exec</code></pre><button class="cp" type="button">複製</button></div></li>
+  <li>寫 <code>agent/llm</code>，一行，第一個字是模型程式的<b>絕對路徑</b>，後面是它的參數。這裡用假模型：<div class="cmd"><pre><code>echo "$AOS_HOME/lib/agent-1207/fake-llm" &gt; $D/agent/llm</code></pre><button class="cp" type="button">複製</button></div></li>
+  <li>（可不要）系統提示：<div class="cmd"><pre><code>echo "You are dan." &gt; $D/agent/system.md</code></pre><button class="cp" type="button">複製</button></div></li>
+  <li>起來、問：<div class="cmd"><pre><code>aoscall $K kernel exec $D</code></pre><button class="cp" type="button">複製</button></div><div class="cmd"><pre><code>aoscall $K/kernel/procs/dan agent ask hi</code></pre><button class="cp" type="button">複製</button></div></li>
+</ol>
+<p>少了東西時會看到：</p>
+<div class="tw"><table>
+<thead><tr><th>夾裡有什麼</th><th>會看到</th></tr></thead>
+<tbody>
+<tr><td>空的</td><td><code>kernel exec</code> 回 1：<code>cannot start …: it cannot be self-executed (no executable, no .exec)</code></td></tr>
+<tr><td>只有 <code>.exec</code></td><td>起得來，但每句都是 <code>llm failed: no llm set</code>（跑著的可以再 <code>agent llm set</code>）</td></tr>
+<tr><td><code>agent/llm</code> 只寫名字（例如 <code>fake-llm</code>）</td><td><code>llm failed: …/agent/fake-llm: no such file</code>：不去 PATH 找，一律當成從 <code>agent/</code> 這一夾算的路徑</td></tr>
+</tbody></table></div>
+<p>要一隻 eca（Claude Code 當腦），把 <code>agent/llm</code> 那行換成 <code>$AOS_HOME/src/eca-claude-sub/agent/llm</code> 那種寫法（<code>eca-llm claude …</code>，路徑寫絕對的）；那會叫真的 Claude Code、花額度。</p>
+</div></details>
+
+<details><summary>抄一份現成的再改</summary><div class="d">
+<p>直接 <code>cp -a</code> 抄到別處會壞：附的夾裡 <code>.exec</code>、工具、hook 的連結和 <code>agent/llm</code> 那行都是相對路徑，換了位置就指到不存在的地方。抄完用下面這段把它們換成絕對路徑：</p>
+<div class="cmd np"><pre><code>SRC=$AOS_HOME/src/alice; NEW=~/aos9/my/cat
+cp -a "$SRC" "$NEW"
+(cd "$SRC" &amp;&amp; find . -type l) | while read -r l; do
+  ln -sfn "$(realpath -s -m "$(dirname "$SRC/$l")/$(readlink "$SRC/$l")")" "$NEW/$l"; done
+read -r p rest &lt; "$NEW/agent/llm"
+case $p in /*) ;; *) p=$(realpath -s -m "$SRC/agent/$p");; esac
+echo "$p $rest" &gt; "$NEW/agent/llm"</code></pre><button class="cp" type="button">複製</button></div>
+<p>之後改 <code>$NEW/agent/system.md</code>、加減工具，<code>kernel exec $NEW</code>。抄 <code>eca-claude-sub</code> 也是同一段。</p>
+<ul>
+  <li><code>realpath -s</code> 是故意的：保留 <code>~/aos9/home</code> 這個連結，換版之後抄出來的 agent 跟著用新版。</li>
+  <li>不要用 <code>cp -rL</code>：<code>.exec</code> 會變成一份副本，起不來（<code>No module named 'aoslib'</code>）。</li>
+  <li><code>.exec</code> 也不能寫成包一層的小腳本，一定要是連結：<code>agent-src</code> 靠 <code>.exec</code> 所在的夾認出原始碼夾。</li>
+</ul>
+<p>沒換好時會看到：</p>
+<pre class="msg">error: nothing to call at ~/aos9/my/cat (looked down only: …)          ← .exec 斷了
+error: llm failed: ~/aos9/lib/agent-1207/fake-llm: no such file        ← agent/llm 那行還是相對的
+warning: source tool skipped: …/agent/tools/add: not executable and not a socket   ← 工具連結斷了（agent status 才看得到）</pre>
+</div></details>
+
+<details><summary>加一支自己的工具</summary><div class="d">
+<p>工具是一支有執行權的程式：帶 <code>tooldef</code> 參數時印一行 JSON 說自己是誰；平常從 stdin 讀 JSON 參數，結果印到 stdout。放進 <code>agent/tools/</code> 就是那隻的預設工具。</p>
+<div class="term"><div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="name">$D/agent/tools/shout</span></div>
+<pre>#!/bin/sh
+# shout: says the text back in capitals
+if [ "$1" = tooldef ]; then
+  echo '{"name": "shout", "description": "Say the text back in capitals.", "inputSchema": {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]}}'
+  exit 0
+fi
+python3 -c 'import json, sys; print(json.load(sys.stdin)["text"].upper())'</pre></div>
+<div class="cmd"><pre><code>chmod +x $D/agent/tools/shout</code></pre><button class="cp" type="button">複製</button></div>
+<div class="term"><div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="name">驗、用</span><button class="cp" type="button">複製指令</button></div>
+<pre><span class="p">$ </span><span class="c">iface-check $AOS_HOME/iface/tooldef $D/agent/tools/shout</span>
+ok
+<span class="p">$ </span><span class="c">aoscall $D agent tools ls</span>
+shout&#9;Say the text back in capitals.
+<span class="p">$ </span><span class="c">aoscall $D agent ask 'use shout {"text": "hello"}'</span>
+tool results: HELLO</pre></div>
+<ul>
+  <li>忘了 <code>chmod +x</code>：<code>agent tools ls</code> 不列它，也不警告。</li>
+  <li>已經在跑的那隻看不到新放的工具，要另外加：<code>aoscall $K/kernel/procs/dan agent tools add $D/agent/tools/shout</code>（只收絕對路徑）。</li>
+  <li><code>use shout {…}</code> 是假模型的寫法：叫它用某支工具。真模型自己決定要不要用。</li>
+</ul>
+</div></details>
+
+<details><summary>.aosm 要不要寫</summary><div class="d">
+<p>附的夾都有一個 <code>.aosm</code>，內容 <code>{"lookup": "shallow"}</code>。自己做的不寫，一般也一樣能用。只有 <code>agent/llm</code> 被設成有執行權時才有差：沒寫的話 <code>aoscall $D agent llm</code> 會去執行那個檔、印出一段 Python 錯誤。照抄一份比較保險：</p>
+<div class="cmd"><pre><code>echo '{"lookup": "shallow"}' &gt; $D/.aosm</code></pre><button class="cp" type="button">複製</button></div>
+</div></details>
+</section>
