@@ -79,4 +79,4 @@ $ cd tmnt/normals/department-a/group-1/workman-1 && aoscall . agent say 'hello, 
 
 ## 5. 檔案與 commit
 
-`wf/ws/eca-aos/p9-fuse-tree-1209/`：`p9ft`（主程式）、`fuselow.py`（FUSE 協定）、`tree.py`（樹與篩選）、`p9ft.sh`（起停）、`test.sh`（測試）、這份。每個檔都不到 300 行。commit 編號見最後的訊息（交件後補）。
+`wf/ws/eca-aos/p9-fuse-tree-1209/`：`p9ft`（主程式）、`fuselow.py`（FUSE 協定）、`tree.py`（樹與篩選）、`p9ft.sh`（起停）、`test.sh`（測試）、這份。每個檔都不到 300 行。程式與這份第一版：commit `f077531de`。
