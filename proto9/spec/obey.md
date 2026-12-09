@@ -1,8 +1,6 @@
-obey 的條文（12-05）：被 kernel 管的那隻願意配合 kernel 到什麼程度，怎麼寫、kernel 怎麼照做。12-08 起現行規範在 [aos/](aos/README.md)，本檔是 12-01～12-06 的版本：obey 沒有搬進 [aos/kernel.md](aos/kernel.md)，kernel 的 kill 以那份為準；本檔不算現行。
+這份是 [proto9/py/aos-kernel](../py/aos-kernel) 照著做的 obey（12-05）：被 kernel 管的那隻願意配合到什麼程度。現行的 [aos/kernel.md](aos/kernel.md) 沒有 obey，kill 以那份為準；這份只管 py/aos-kernel、aos-kclient 與 tests/run.sh 第 6 節。條文裡的「第 N 段」是 [介面表示規範-1205](../../proto8/thinking/2026-12/05/介面表示規範-1205.md) 的段號。
 
 # obey
-
-**地位**：使用者 12-05 第 62～69 段原話（[介面表示規範-1205](../../proto8/thinking/2026-12/05/介面表示規範-1205.md)）定的，收在這一處。每條標「定・12-05 第 N 段」。實作在 [`py/aos-kernel`](../py/aos-kernel)（不帶狀態的那半在 [`py/aos_kernel_lib.py`](../py/aos_kernel_lib.py)），測試在 [`py/tests/run.sh`](../py/tests/run.sh) 第 6 節。
 
 ## 是什麼
 
