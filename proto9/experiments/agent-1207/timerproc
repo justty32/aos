@@ -69,6 +69,7 @@ class Timers:
         self.path = os.path.join(self.dir, 'list.json')
         self.cv = threading.Condition(threading.RLock())
         self.out_lock = threading.Lock()
+        self.save_lock = threading.Lock()     # one writer of list.json at a time: they share the temp file
         self.timers = {}        # name -> timer (insertion order = add order)
         self.n = 0              # the last t<N> given (timer rule 2: on, never again)
         self.cwd = os.getcwd()
@@ -95,12 +96,13 @@ class Timers:
                 self.timers[t['name']] = t
 
     def save(self):
-        with self.cv:
-            d = json.dumps({'n': self.n, 'timers': list(self.timers.values())}, ensure_ascii=False)
         tmp = os.path.join(self.dir, '.list.json.tmp')
-        with open(tmp, 'w') as fh:
-            fh.write(d)
-        os.replace(tmp, self.path)
+        with self.save_lock:     # two calls ending at once (both saving) once lost the temp file to each other's rename
+            with self.cv:        # the list as it is now, taken inside the lock: an older one is never written over a newer
+                d = json.dumps({'n': self.n, 'timers': list(self.timers.values())}, ensure_ascii=False)
+            with open(tmp, 'w') as fh:
+                fh.write(d)
+            os.replace(tmp, self.path)
 
     def send(self, d):
         with self.out_lock:

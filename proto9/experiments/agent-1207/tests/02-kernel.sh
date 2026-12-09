@@ -10,7 +10,7 @@ c "2.1 the agent runs with AOS_PROC_SELF = PROC = K/kernel/procs/<id> (pid $APID
 c "2.1 ... run with no argv (cmdline: the interpreter, then S/.exec, nothing more)" [ "$(tr '\0' '\n' < /proc/$APID/cmdline | tail -n +2 | tr '\n' ' ')" = "$S/.exec " ]
 c "2.1 ... PROC is a real folder there, not a link (user-advice 12-07, part 101); no K/bodies/" [ -d "$P" -a ! -L "$P" -a ! -e "$K/bodies" ]
 c "2.1 ... the agent opened .sock and wrote the proc's state there (running) and its own status (agent/status: idle)" [ -S "$P/.sock" -a "$(first "$P/state")" = running -a "$(first "$P/agent/status")" = idle ]
-c "2.1 ... and writes its own log lines on its stderr, which the kernel joined to PROC/log (proc rules 11, 12, 14: '<time> agent: ...')" grep -qE "^$TS agent: up: $P \(src $S, cwd $P\)\$" "$P/log"
+c "2.1 ... and writes its own log lines on its stderr, which the kernel joined to PROC/log (proc rules 11, 12, 14: '<time> agent: ...'; the line comes once its other sockets are open, after PROC/.sock, so wait for it)" waitfor 'grep -qE "^$TS agent: up: $P \(src $S, cwd $P\)\$" "$P/log"'
 xt "2.1 exec a non-runnable target -> 1" E 'cannot start' "$C" "$K" kernel exec "$W/t"
 x sh -c "cd \"$ME\" && \"$C\" \"$K\" kernel exec defs/alice"
 t "2.1 exec a relative path -> error, English, says use an absolute path" E '"defs/alice" is a relative path; only absolute paths are taken.*\$\(realpath defs/alice\)'
