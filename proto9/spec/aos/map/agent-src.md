@@ -24,6 +24,7 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 | 使用者第 299 段（甲，.aosm 只指路、清單寫在它指到的 meta）；第 313～315 段（清單分級、跟著擴充通用規範：一個領域一份 meta，洞 215 由第 314 段答掉；「成為 kernel」走 X ext add kernel、不重起，洞 222 由第 309、314 段答掉） | 第7條（小節「帶哪些擴充」） | 照原型 `agentext.py`（commit 136d13810，`tests/30-ext.sh`）；例子的 `"agent": "agent/meta.json"` 照他舉的 eca 那個寫法類推 |
 | 第 337 段（收回「有 S/agent/ 就算有 agent 領域」） | 第7條拿掉「這份定義本身就是agent，最上層不用寫agent」 | 同一個意思；拿掉之後怎麼認與最上層要不要全寫，見擴充通用規範的洞 246、247（[ext-common.md](ext-common.md)） |
 | 第 338 段（一級一份、各級自己的 .aosm） | 第7條改寫：最上層寫有哪些領域、S/agent/.aosm 指 agent 那一級的 meta | 程式還是舊寫法（`"agent": "agent/meta.json"` 寫在最上層 `.aosm`），程式線之後才改 |
+| 第 340 段（具備哪些領域不是純看 meta.json、meta.json 是登記的結果） | 第7條補兩行；第一行「也就是起來時要帶哪些」 | 「不是純看 meta.json」是他的原話；「S 的清單＝起來時要帶哪些、本體那份＝登記、以實際為準」是頂層理順的讀法，照擴充通用規範第5、7條的寫法標暫定（洞 251，在 [ext-common.md](ext-common.md)） |
 
 ## 拿不準的
 
