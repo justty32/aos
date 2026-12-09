@@ -13,6 +13,6 @@ aos 自己的介面放這裡（`$AOS_HOME/iface/`，proto9 的 home 裡 `iface -
 | `tools` | tools 介面：一個工具夾，裡面每支都合 `tool` | `iface/tools alice/tools` |
 | `tools-cases` | `tools` 的 `iface-test` 夾具（腳本，造 ok/bad/why；6 好例、23 壞例） | `iface-test iface/tools iface/tools-cases` |
 
-在自己的殼裡試：`export AOS_HOME=~/repo/aos/proto9/home`，再 `$AOS_HOME/iface/tool $AOS_HOME/bin/alice/tools/upper; echo $?`（home 的 `bin` 連到 `py/`，`alice` 順便在裡面）。測試在 `py/tests/tool.sh`。
+在自己的殼裡試：`proto9/install/install <新的空夾>` 裝一份、`export AOS_HOME=<那個夾>`，再 `$AOS_HOME/iface/tool <某工具>; echo $?`（12-09 前是指到 `proto9/home`，已退場；`tool` 照自己的位置找 `tool_lib.py`：裝出來的樹在 `lib/checkers/`，repo 裡在 `py/`）。也可以不裝，直接 `proto9/iface/tool proto9/py/alice/tools/upper`。測試在 `py/tests/tool.sh`。
 
 **退場中（12-07）**：這兩塊是 12-06 的 tool 介面（`NAME.json`、參數走 argv）。12-07 的 tooldef（[spec/tool.md](../spec/tool.md)：只認 `tooldef.json`、參數 JSON 走 stdin）跟它不一致，照 tool.md 第 7 節列著、還沒改；12-07 只小改了入口（只認 `.exec`）與判不了時印 `error: …`。照新規範做的在 [`experiments/agent-1207`](../experiments/agent-1207/README.md)。

@@ -2,6 +2,8 @@ proto9 的乾淨實作（Python）：照 `experiments/iface-modules-1205/` 的 9
 
 # proto9/py：照介面重寫的實作（demo → 測試版 → 正式版）
 
+**12-09 起（原型第十四輪）：這裡的 kernel（`aos-kernel`、`aos-kclient`）與 agent（`agent`、`agent-client`、`alice/`、`tool-call`、`tool-ls`）已被 [`../experiments/agent-1207/`](../experiments/agent-1207/README.md) 取代**——照 `proto9/spec/aos/` 規範的 kernel、agent、llm kernel、使用者專區、eca 都在那裡，裝成 `$AOS_HOME` 用 [`../install/install`](../install/README.md)。這夾的舊 kernel、agent 不再改、也不裝；還在用的是檢查器（`schema-check`、`iface-check`、`iface-ls`、`iface-test` 與 `iface_lib.py`、`tool_lib.py`），安裝程式把它們複製到 `$AOS_HOME/lib/checkers/`、`bin/` 放連結。下面是當時的紀錄，照原樣留著。
+
 **結論：demo 4 塊都合；跑起來的 alice 也合測試版 proc-test、agent-test，與瘦身後的正式版 proc-release、agent-release；kernel 合 kernel-release。** 使用者 12-05 把 `state` 該有哪幾行（題 6）、kernel 的 `ns`（題 7）、`.aos/decl` 的格式（題 8）都改成 DLC，正式版瘦身後程式不用動。一個 kernel（起、看名冊、kill）、一支 agent 程式、一個 agent 原始碼夾範例 `alice/`。`tests/run.sh` 107 項照預期（12-05 傍晚加 DLC 4 項；12-05 晚加正式版 3 項；深夜加 obey 33 項；傍晚加「沒有可寫 cgroup」17 項、`--obey=` 錯字回 125 加 3 項；12-06 入口改名加 `aos-call` 認 `.aos/.exec` 4 項；`.aos` 是檔退 126 加 1 項；12-07 照呼叫格式改成只認 `.exec`，`aos-call` 那段重寫成 10 項）（`tests/out.txt`）；kill 後那格當場不見；跑完沒有殘留行程、cgroup、暫存夾。模型是假的（`fake-llm`），不連網。
 
 測試版只在 agent 加了一樣東西：**`P/ctl <字>`**。alice 只認一個字 `stop`（做完手上這一步就結束，退 0）；不認得的字退 2、stderr 印一行（題 5＝a）。認哪些字寫在 `agent` 的 `CTL` 表，要加減改那一行附近就好。kernel、`state`、`.aos/decl` 都沒改。
@@ -72,7 +74,7 @@ py/
 - 只看物件：名字、是檔是夾、權限、擁有者、群組；**不開物件裡的檔、不執行任何東西**（測試放了一個 FIFO 與一支會留記號的腳本，都沒被碰）。
 - 有 `jsonschema` 套件就用它，沒有就用內建的小驗證器（只認介面實際用到的那幾個關鍵字，不認得的就回 2、叫你裝 jsonschema）。測試每一項都兩種各跑一次（內建那次用 `python3 -s`，看不到家目錄裝的套件），兩邊印的要一字不差。
 - `schema-check --schema 介面檔` 印組好的那份；`tail -n +2 介面檔` 就是原本的 JSON。
-- 指令與檢查器的位置是 `$AOS_HOME/bin/<指令>`（使用者 12-06 原本說「比如$AOS_HOME/tool/schema-check之類」；12-07 agent 第 113 段 `$AOS_HOME` 照 apt 裝完的樣子，檢查器放 `bin/`、`tool/` 改放出廠工具包，條文「aos安裝佈局（$AOS_HOME）v0.1.0」在 [`../user-advice/20261207-aos呼叫格式.md`](../user-advice/20261207-aos呼叫格式.md)）。`iface-test` 找 `$AOS_HOME/bin/iface-check`。要在自己的殼裡直接執行介面檔，把 `AOS_HOME` 指到 proto9 的固定 home：`export AOS_HOME=<repo>/proto9/home`（`bin` 連到這個夾，見 [`../home/README.md`](../home/README.md)）；測試則用 `. tests/aos-home.sh <暫存夾>` 另做一個暫存的。
+- 指令與檢查器的位置是 `$AOS_HOME/bin/<指令>`（使用者 12-06 原本說「比如$AOS_HOME/tool/schema-check之類」；12-07 agent 第 113 段 `$AOS_HOME` 照 apt 裝完的樣子，檢查器放 `bin/`、`tool/` 改放出廠工具包，條文「aos安裝佈局（$AOS_HOME）v0.1.0」在 [`../user-advice/20261207-aos呼叫格式.md`](../user-advice/20261207-aos呼叫格式.md)）。`iface-test` 找 `$AOS_HOME/bin/iface-check`。要在自己的殼裡直接執行介面檔，用安裝程式裝一份 `$AOS_HOME`（[`../install/README.md`](../install/README.md)；12-09 前是指到 proto9 的固定 home `proto9/home`，已退場，見 [`../home/README.md`](../home/README.md)）；測試則用 `. tests/aos-home.sh <暫存夾>` 另做一個暫存的。
 - 測試：`tests/schema-check.sh > tests/schema-check.out.txt 2>&1`，39 項（12-07 下午加物件不在、合時印 `ok`、提醒排在答案後 6 項）。
 
 跑起來那隻的夾 `P`＝kernel 開的格 `K/procs/<名>`：`.aos/proc`（kernel 擺的）、`llm`、`tools`、`.aos/decl`（連回原始碼夾）、`prompts`、`say`、`ask`、`ctl`、`.exec -> ask`、`state`、`.agent.sock`（say／ask／ctl 找它用的，實作不是介面）。`say` 最後擺：在＝準備好了。

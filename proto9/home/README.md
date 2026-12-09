@@ -1,25 +1,17 @@
-proto9 自己的固定 AOS_HOME：`bin` 連到 `../py`、`iface` 連到 `../iface`，把 `AOS_HOME` 指到這裡就能叫 `$AOS_HOME/bin/<指令>`、直接執行介面檔。
+proto9 以前的固定 AOS_HOME（`bin -> ../py`、`iface -> ../iface` 兩條連結），12-09 原型第十四輪已退場：兩條連結拿掉了，要一個 `$AOS_HOME` 改用安裝程式 `proto9/install/install` 裝一份。
 
-# proto9/home：proto9 的固定 AOS_HOME
+# proto9/home：已退場（12-09）
+
+**現在怎麼做**：`proto9/install/install <一個新的空夾>` 裝出一份照 [安裝佈局](../spec/aos/home.md) 的 `$AOS_HOME`（`bin/ lib/ src/ tool/ iface/ doc/`，全部複製、不連回 repo），再 `export AOS_HOME=<那個夾>`、把 `$AOS_HOME/bin` 加進 `PATH`。用法見 [`../install/README.md`](../install/README.md)。測試裝到 `~/.aos/scratch/` 底下的暫存夾，不寫 `~/aos-home`。
+
+**為什麼退場**：這個夾的 `bin` 連到整個 `proto9/py`（舊的 kernel、agent 與檢查器混在一起，`*_lib.py` 也在 `bin/` 裡），不合 12-07 之後的安裝佈局；新的 kernel、agent 在 `experiments/agent-1207`，安裝程式把它與檢查器照佈局擺好。使用者 12-08 當場確認兩條連結可以拿掉（HANDOFF 有記），第十四輪照做。夾裡只剩這份說明。
+
+## 當初的由來（原話照原字）
 
 使用者 12-06 原檔：「預期是會有一個$AOS_HOME環境變數，我們可以找到我們aos的標準實作，比如$AOS_HOME/tool/schema-check之類。」被問要不要真的有一個 `$AOS_HOME/tool/`：「E.我們這套是用來徹底替代proto8的，所以可以用AOS_HOME。」
 
-12-07 下午（agent 第 112、113 段）改成照 apt 裝完的樣子：「我預期是$AOS_HOME就是一個有bin, lib, tool, src等等的東西，想想看，就是我們sudo apt安裝之後會長啥樣的」——`bin/`（人會打的指令，含 schema-check、iface-check 這類檢查器）、`lib/`、`src/`（出廠原始碼）、`tool/`（出廠工具包 `tool/<包>/<工具>/`）、`iface/`、`doc/`；執行中的東西不放這裡。條文在 [`../user-advice/20261207-aos呼叫格式.md`](../user-advice/20261207-aos呼叫格式.md)「aos安裝佈局（$AOS_HOME）v0.1.0」。所以原本的 `tool -> ../py` 換成 `bin -> ../py`；`tool/` 以後放出廠工具包，現在還沒有。
+12-07 下午（agent 第 112、113 段）改成照 apt 裝完的樣子：「我預期是$AOS_HOME就是一個有bin, lib, tool, src等等的東西，想想看，就是我們sudo apt安裝之後會長啥樣的」——`bin/`（人會打的指令）、`lib/`、`src/`（出廠原始碼）、`tool/`（出廠工具包）、`iface/`、`doc/`；執行中的東西不放這裡。那時把原本的 `tool -> ../py` 換成 `bin -> ../py`。條文後來成了規範 [安裝佈局](../spec/aos/home.md)。
 
-## 怎麼用
+## 以前寫的「export AOS_HOME=…/proto9/home」
 
-另開一個殼（這個殼的 `AOS_HOME` 會被換掉，不要在裡面操作活樹）：
-
-```sh
-export AOS_HOME=~/repo/aos/proto9/home
-$AOS_HOME/bin/iface-check proto9/experiments/iface-dir-1206/iface/kernel-demo <某個 kernel 夾>
-proto9/experiments/iface-modules-1205/iface/agent-src-demo proto9/py/alice; echo $?   # 介面檔直接執行，0＝合
-```
-
-## 裡面有什麼
-
-- `bin -> ../py`：整個 `proto9/py` 夾。指令（`schema-check`、`iface-check`、`aos-kernel`、`agent`…）都在那裡，以後加新指令不用再補連結。夾裡也有 `README.md`、`tests/`、`alice/` 與 `*_lib.py`（照佈局該在 `lib/`），它們不是指令，原型階段放著無妨。介面檔第一行 `#!/usr/bin/env -S ${AOS_HOME}/bin/schema-check` 就是找這裡。
-- `iface -> ../iface`：aos 自己的介面（12-06 晚起：`tool`、`tools`，見 [`../iface/README.md`](../iface/README.md)）；`$AOS_HOME/iface/tool 某工具` 量一支工具。
-- `aos-directive`：`schema-check` 找它（`$ref`、`$env` 要用）是先找 `$AOS_HOME/bin`、再找 `PATH`；`proto9/py` 裡沒有它，所以靠你殼裡 `PATH` 上那支（proto8 編出來的）。`bin` 是連結、不是夾，repo 的 `.gitignore`（`bin/` 只擋資料夾）不會擋掉它。
-
-測試不用這個夾：各測試開頭用 `proto9/py/tests/aos-home.sh` 在暫存夾另做一個同樣佈局的 home（`bin/` 底下逐支連到 `proto9/py` 的程式，外加 `aos-directive`），不靠殼裡的 `AOS_HOME`。
+12-06～12-08 的筆記、教學頁（`proto9/docs/pages/` 底下幾頁）、`experiments/try-1205/README.md` 與 `proto8/thinking/` 裡的調查寫著 `export AOS_HOME=~/repo/aos/proto9/home`；那些是當時的紀錄，不改。照著做現在會找不到 `$AOS_HOME/bin/…`：改裝一份（上面），或在 `proto9/py` 的測試裡照舊用 `tests/aos-home.sh` 在暫存夾另做一個。
