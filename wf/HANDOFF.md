@@ -12,12 +12,12 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-09 晚 21:46（**家機**，頂層，Opus 5.5，aos 體系裡的 `eca-claude` session，跑在家機 `~/aos9`）——他要 compact（今晚第二次）；**今晚不做正事**；21:57 補第二次 compact 後的（llm kernel、eca 不要 llm）
+## 2026-12-09 晚 22:08（**家機**，頂層，Opus 5.5，aos 體系裡的 `eca-claude` session，跑在家機 `~/aos9`）——他要 compact（今晚第三次）；**今晚不做正事**，沒有線在跑；21:46 版之後補了 llm kernel、eca 不要 llm、tooldef
 
 **這個 session 的授權與做法**
 - 開場（逐字）：「晚上好，現在這是在家裏，我給你配了aos體系。老規矩，事情盡量交給agent做，你就負責跟我交流。普通工作交給opus，簡單工作與雜活交給sonnet。agent做事前也要讀過wf/規矩，簡單工作與雜活除外。請用繁體中文跟我對話。」隨即：「咱們今天先不要做正事」——他只想了解 aos 體系怎麼運作。**沒派任何線，不要主動開工**；他問什麼就查什麼、講給他聽（唯讀查 `~/aos9`、讀程式與規範）。
 - 他中途用 `/model` 把這個 session 換成 Opus 5.5（commit 署名照系統提示寫 Opus 5.5）。
-- **push**：家裡 23:00 常設例外推一次 `main`（先 `commit-request claims` 看沒有線在交件 → `git fetch` → 能 fast-forward 才推，不 force）。現在本機領先遠端：`c2a1a6f01`、`d382fa1a6`、`20a5130ce`、`1a383ff76`、`a103529c4`，加上 21:57 的原話與 thinking 兩筆。
+- **push**：家裡 23:00 常設例外推一次 `main`（先 `commit-request claims` 看沒有線在交件 → `git fetch` → 能 fast-forward 才推，不 force）。現在本機領先遠端：`c2a1a6f01`、`d382fa1a6`、`20a5130ce`、`1a383ff76`、`a103529c4`、`a9a78eb3d`、`002b46b70`、`5d4f31381`、`861c2da4a`、`9b85e5d8e`，加上 22:08 這筆交接。
 
 **今晚講給他聽的（他問的、都是唯讀查的）**
 - 整體運作：資料夾＝程式、呼叫格式（根基＋argv＋stdin → stdout＋返回碼；`.exec`／`.sock`／`.in.out`；從深往淺找；可讀檔＝印內容）、proc／kernel／agent／eca、原始碼夾與本體、ext 分級、規範→原型→安裝→`~/aos9/run`。
@@ -29,14 +29,15 @@
 - FUSE 樹（`proto9/tool/p9ft/`）：講了做到哪（白天第 317～332 段四筆都交了、線回報寫 DONE，待辦清單沒有它的項目）；子 agent 起來會即時反映（不快取，下一次 `ls` 就看到；不送變更通知，站著不動畫面不會自己跳）；沒帶 as-kernel 的 eca-claude 起的下屬跟它平放。他要掛起來看子 agent 冒出來——「這個等明天」（要在 aos9 起一隻 agent，到時再問）。
 - （第二次 compact 後）llm kernel 怎麼運作（照 0.3.2 講：call、排隊、返回碼 0／1／2／3／5、金鑰、流水帳、before_call hook）；agent 怎麼接（`S/llm/conf.json` 登記 → `kernel exec S` → `X agent llm set /abs/L llm call <preset> --from X`）。aos9 的 `src/llm` 只登記假模型、沒有 agent 接它。
 - **eca 不要 llm**（第 346 段）：他說沒有 llm 這一層、CLI 本身就是那隻的才叫 eca；現在吃 llm 格式的（agent 迴圈每輪叫 `eca-llm`）其實是普通 agent，嚴格說應轉去「llm eca」規範。「這是另外一條路」，**沒說要做、不是待辦**；記在 `thinking/2026-12/09/eca不要llm-討論-1209.md`（sonnet 線寫）。明天談中途插話（第 342 段）時可一起拿出來。
+- 普通程式怎麼接進 aos（他問三層）：通用呼叫（可執行檔或 `.exec`，argv＋stdin→stdout＋返回碼；子指令靠呼叫第4條往下找；空呼叫印 `usage:` 給補全；常駐就開 `.sock` 或交 kernel 起成 proc）→ 領域（加入現有的照該領域規範，例如當 llm、當 hook；自己開就放 `X/<領域>/`、meta.json 登記只是結果）→ tooldef（`tooldef.json` 或檔案答 `X tooldef`；吃 JSON stdin、只交 stdout；常包一層小殼把 JSON 轉 argv；`X agent tools add /abs/…` 或放 `S/agent/tools/`）。
 
-**他今晚定的（原話 `proto9/spec/aos-原話/第333段起.md` 第 341～344 段、`第345段起.md` 第 345～346 段；寫下一段接在 `第345段起.md`）**
+**他今晚定的（原話 `proto9/spec/aos-原話/第333段起.md` 第 341～344 段、`第345段起.md` 第 345～349 段；寫下一段接在 `第345段起.md`）**
 - 341：補全不可以寫死（現況已是），之後慢慢改進。
 - 342：**eca 畫面關著（`claude -p` 在跑）時中途要能插話，「這個功能必須有」**；明天（12-10）談怎麼做。proto8 做過：`proto8/py/aos/agentlib/cli_stream.py`（`--input-format stream-json --replay-user-messages`、stdin 不關、數 `isReplay`），實測 `thinking/2026-11/14/wake-1114/02-實測.md`（`claude -p` 也有收件 socket）。要談的四件寫在待辦清單「12-09 21:20 補」。
 - 343：之後要有一個 hook，**發現東西累積太多時把舊的清掉**（例：`events.jsonl`）；待辦清單「12-09 21:25 補」。
 - 344：審核 kernel 只是討論（記 thinking 備用）；他提到 kernel 的一秒規則以後可能拿掉（沒定）。
 - 345：問 llm kernel 怎麼運作、agent 怎麼接（問句，沒改規範）。
-- 347、348：tooldef 之後可加規範讓任何叫得動的物件答 **`X tooldef`**（不帶 `--`，他定的）；明天談。
+- 347～349：tooldef 之後可加規範讓任何叫得動的物件答 **`X tooldef`**（不帶 `--`，他定的）；**`tooldef.json` 與 `tooldef` 要共存**（不改名併掉）；誰先等明天談。「tooldef 就到這裏」。
 - 346：**他的看法：沒有 llm 的才叫 eca；現在的 eca 其實是普通 agent，應轉去「llm eca」規範**（沒定要做；記 thinking）。
 
 **白天公司那邊留下的（16:58 收工時的狀態，沒變；細節看 git 歷史裡上一版 HANDOFF `782135e85`）**
@@ -44,7 +45,7 @@
 - 規範線交到 `c4b3e09f8`；agent・原始碼第7條還是舊措辭，程式線交了之後要叫規範線照程式對一遍。
 - ext 清單的定案（第 333～340 段）：`X/meta.json`、eca 才寫 `eca/`、四個鍵 `ext`／`ext-original`／`ext-added`／`ext-deleted`、子領域不寫死、各級 `.aosm` 用 `"meta"` 指自己那一層、原始碼夾與本體同樣子、不做舊相容、meta.json 是登記不是定義。
 - 等他回：要不要裝 `home-20261209i`（建議等第四、五筆交了）；洞 242、243、244、250、251 與更早一堆洞（不急不追問）。
-- **明天（12-10）**：iface／iface-check 重做（他說開始才開）；eca 中途插話（第 342 段）；tooldef 讓任何叫得動的物件答 `X tooldef`（第 347、348 段，寫法定了不帶 `--`，其餘待辦清單「22:06 補」）；可能掛 FUSE 樹看子 agent 即時出現（起 agent 前先問）。
+- **明天（12-10）**：iface／iface-check 重做（他說開始才開）；eca 中途插話（第 342 段）；tooldef 讓任何叫得動的物件答 `X tooldef`（第 347～349 段，寫法定了不帶 `--`、與 `tooldef.json` 共存，其餘待辦清單「22:06 補」）；可能掛 FUSE 樹看子 agent 即時出現（起 agent 前先問）。
 
 **做事方式（不變）**
 - 子 agent 用 Claude Code 的 Agent 工具：普通 opus、簡單與雜活 sonnet；任務書開頭叫它讀 `wf/workflows/common/rules-card.md`、`proto9/README.md`、`proto9/spec/aos/README.md`。任務書必寫：`~/aos9` 只准唯讀；清 `AOS_*` 才跑測試；`git archive` 乾淨複本、暫存夾短名；不叫真模型；走 `commit-request`、不 push、不刪檔；程式檔 ≤300 行；不准 pkill／killall；不要自己加「相容舊的」。

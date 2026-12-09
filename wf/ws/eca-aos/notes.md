@@ -166,3 +166,4 @@
 - 12-09 21:46　第一次 compact 後：審核 kernel 思想實驗（第 344 段，純討論，sonnet 線記進 `thinking/2026-12/09/審核kernel-討論-1209.md`，`1a383ff76`）；FUSE 樹講了現況（做完、即時但不推通知），掛起來看等明天。他又要 compact，HANDOFF 換成 21:46 版。23:00 推 main。
 - 12-09 21:57　第二次 compact 後：講 llm kernel 怎麼運作、agent 怎麼接（第 345 段）；他說沒有 llm 的才叫 eca、現在的 eca 其實是普通 agent，應轉去「llm eca」規範（第 346 段，純討論）。原話開新檔 `第345段起.md`（上一份過 9.8 KB）；thinking 交 sonnet 線寫 `eca不要llm-討論-1209.md`。HANDOFF 21:46 版補兩條。
 - 12-09 22:06　他問普通程式怎麼接進 aos（通用呼叫→領域→tooldef）；他想 tooldef 之後加規範讓任何叫得動的物件答 `X tooldef`（第 347 段），寫法定為不帶 `--`（第 348 段），其餘明天談，待辦清單「22:06 補」。
+- 12-09 22:08　他說 `tooldef.json` 與 `tooldef` 要共存（第 349 段），tooldef 今晚到此；要 compact（今晚第三次），HANDOFF 換成 22:08 版。
