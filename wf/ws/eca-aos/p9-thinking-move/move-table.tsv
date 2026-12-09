@@ -1,0 +1,167 @@
+batch	old	new	reason
+B1	proto8/thinking/2026-11/25/9p-proc-1125.md	proto9/thinking/2026-11/25/9p-proc-1125.md	proto9 的起點：使用者口述 9P aos proc 介面、當天「直接起proto9」
+B1	proto8/thinking/2026-11/25/aos-proc介面架構規劃-1125/00-共同說明.md	proto9/thinking/2026-11/25/aos-proc介面架構規劃-1125/00-共同說明.md	proto9 介面架構的十六份事前報告（proto9/README 引用）
+B1	proto8/thinking/2026-11/25/aos-proc介面架構規劃-1125/README.md	proto9/thinking/2026-11/25/aos-proc介面架構規劃-1125/README.md	proto9 介面架構的十六份事前報告（proto9/README 引用）
+B1	proto8/thinking/2026-11/25/aos-proc介面架構規劃-1125/報告/01-aos-loop現況.md	proto9/thinking/2026-11/25/aos-proc介面架構規劃-1125/報告/01-aos-loop現況.md	proto9 介面架構的十六份事前報告（proto9/README 引用）
+B1	proto8/thinking/2026-11/25/aos-proc介面架構規劃-1125/報告/02-aos-daemon現況.md	proto9/thinking/2026-11/25/aos-proc介面架構規劃-1125/報告/02-aos-daemon現況.md	proto9 介面架構的十六份事前報告（proto9/README 引用）
+B1	proto8/thinking/2026-11/25/aos-proc介面架構規劃-1125/報告/03-agent-fsm身體與stack現況.md	proto9/thinking/2026-11/25/aos-proc介面架構規劃-1125/報告/03-agent-fsm身體與stack現況.md	proto9 介面架構的十六份事前報告（proto9/README 引用）
+B1	proto8/thinking/2026-11/25/aos-proc介面架構規劃-1125/報告/04-eca身體與stack現況.md	proto9/thinking/2026-11/25/aos-proc介面架構規劃-1125/報告/04-eca身體與stack現況.md	proto9 介面架構的十六份事前報告（proto9/README 引用）
+B1	proto8/thinking/2026-11/25/aos-proc介面架構規劃-1125/報告/05-信與IPC現況.md	proto9/thinking/2026-11/25/aos-proc介面架構規劃-1125/報告/05-信與IPC現況.md	proto9 介面架構的十六份事前報告（proto9/README 引用）
+B1	proto8/thinking/2026-11/25/aos-proc介面架構規劃-1125/報告/06-路徑、環境變數與命名現況.md	proto9/thinking/2026-11/25/aos-proc介面架構規劃-1125/報告/06-路徑、環境變數與命名現況.md	proto9 介面架構的十六份事前報告（proto9/README 引用）
+B1	proto8/thinking/2026-11/25/aos-proc介面架構規劃-1125/報告/07-9P與Plan9原樣.md	proto9/thinking/2026-11/25/aos-proc介面架構規劃-1125/報告/07-9P與Plan9原樣.md	proto9 介面架構的十六份事前報告（proto9/README 引用）
+B1	proto8/thinking/2026-11/25/aos-proc介面架構規劃-1125/報告/10-前例-服務目錄與監督者.md	proto9/thinking/2026-11/25/aos-proc介面架構規劃-1125/報告/10-前例-服務目錄與監督者.md	proto9 介面架構的十六份事前報告（proto9/README 引用）
+B1	proto8/thinking/2026-11/25/aos-proc介面架構規劃-1125/報告/12-_metainfo、index與proc目錄.md	proto9/thinking/2026-11/25/aos-proc介面架構規劃-1125/報告/12-_metainfo、index與proc目錄.md	proto9 介面架構的十六份事前報告（proto9/README 引用）
+B1	proto8/thinking/2026-11/25/aos-proc介面架構規劃-1125/報告/13-文件、測試與活樹的遷移衝擊.md	proto9/thinking/2026-11/25/aos-proc介面架構規劃-1125/報告/13-文件、測試與活樹的遷移衝擊.md	proto9 介面架構的十六份事前報告（proto9/README 引用）
+B1	proto8/thinking/2026-11/25/aos-proc介面架構規劃-1125/報告/14-kernel過去的規劃對照新模型.md	proto9/thinking/2026-11/25/aos-proc介面架構規劃-1125/報告/14-kernel過去的規劃對照新模型.md	proto9 介面架構的十六份事前報告（proto9/README 引用）
+B1	proto8/thinking/2026-11/25/aos-proc介面架構規劃-1125/報告/15-權限過去的規劃對照新模型.md	proto9/thinking/2026-11/25/aos-proc介面架構規劃-1125/報告/15-權限過去的規劃對照新模型.md	proto9 介面架構的十六份事前報告（proto9/README 引用）
+B1	proto8/thinking/2026-11/25/aos-proc介面架構規劃-1125/報告/16-過去定案與新模型的衝突檢查.md	proto9/thinking/2026-11/25/aos-proc介面架構規劃-1125/報告/16-過去定案與新模型的衝突檢查.md	proto9 介面架構的十六份事前報告（proto9/README 引用）
+B1	proto8/thinking/2026-11/25/aos-proc介面架構規劃-1125/報告/17-open進度總掃描.md	proto9/thinking/2026-11/25/aos-proc介面架構規劃-1125/報告/17-open進度總掃描.md	proto9 介面架構的十六份事前報告（proto9/README 引用）
+B1	proto8/thinking/2026-11/25/aos-proc介面架構規劃-1125/報告/18-ctl、status、settings的候選寫法.md	proto9/thinking/2026-11/25/aos-proc介面架構規劃-1125/報告/18-ctl、status、settings的候選寫法.md	proto9 介面架構的十六份事前報告（proto9/README 引用）
+B1	proto8/thinking/2026-11/25/aos-proc介面架構規劃-1125/報告/20-送訊息兩條路的細節.md	proto9/thinking/2026-11/25/aos-proc介面架構規劃-1125/報告/20-送訊息兩條路的細節.md	proto9 介面架構的十六份事前報告（proto9/README 引用）
+B1	proto8/thinking/2026-11/25/aos-proc介面架構規劃-1125/報告/_index.json	(刪，排隊的 index_gen 在新位置重生)	proto9 介面架構的十六份事前報告（proto9/README 引用）
+B1	proto8/thinking/2026-11/25/daemon當容器-1125.md	proto9/thinking/2026-11/25/daemon當容器-1125.md	daemon 減法、sky-1125 實驗（proto9/experiments）
+B1	proto8/thinking/2026-11/26/README.md	proto9/thinking/2026-11/26/README.md	整天：aospl 循址、daemon 職責（proto9/cpp/aos-daemon）、kernel-1126，都是 proto9 介面的討論
+B1	proto8/thinking/2026-11/26/aospl循址與元介面-1126.md	proto9/thinking/2026-11/26/aospl循址與元介面-1126.md	整天：aospl 循址、daemon 職責（proto9/cpp/aos-daemon）、kernel-1126，都是 proto9 介面的討論
+B1	proto8/thinking/2026-11/26/daemon職責-1126.md	proto9/thinking/2026-11/26/daemon職責-1126.md	整天：aospl 循址、daemon 職責（proto9/cpp/aos-daemon）、kernel-1126，都是 proto9 介面的討論
+B1	proto8/thinking/2026-11/26/kernel-1126.md	proto9/thinking/2026-11/26/kernel-1126.md	整天：aospl 循址、daemon 職責（proto9/cpp/aos-daemon）、kernel-1126，都是 proto9 介面的討論
+B1	proto8/thinking/2026-11/27/README.md	proto9/thinking/2026-11/27/README.md	pi 沙箱（proto9/pi-sandbox、experiments/pi-sandbox-1127）
+B1	proto8/thinking/2026-11/27/pi沙箱-1127.md	proto9/thinking/2026-11/27/pi沙箱-1127.md	pi 沙箱（proto9/pi-sandbox、experiments/pi-sandbox-1127）
+B1	proto8/thinking/2026-11/28/README.md	proto9/thinking/2026-11/28/README.md	aos 通用介面兩套、極致自定義環境深聊（proto9/mini-sandbox 一脈）
+B1	proto8/thinking/2026-11/28/aos通用介面兩套-1128.md	proto9/thinking/2026-11/28/aos通用介面兩套-1128.md	aos 通用介面兩套、極致自定義環境深聊（proto9/mini-sandbox 一脈）
+B1	proto8/thinking/2026-11/28/深聊-極致自定義環境-1128.md	proto9/thinking/2026-11/28/深聊-極致自定義環境-1128.md	aos 通用介面兩套、極致自定義環境深聊（proto9/mini-sandbox 一脈）
+B1	proto8/thinking/2026-11/29/README.md	proto9/thinking/2026-11/29/README.md	pack 實驗（proto9/experiments/pack-1129）
+B1	proto8/thinking/2026-11/29/pack實驗-1129.md	proto9/thinking/2026-11/29/pack實驗-1129.md	pack 實驗（proto9/experiments/pack-1129）
+B1	proto8/thinking/2026-11/29/pack欄位對照-1129.md	proto9/thinking/2026-11/29/pack欄位對照-1129.md	pack 實驗（proto9/experiments/pack-1129）
+B1	proto8/thinking/2026-11/30/README.md	proto9/thinking/2026-11/30/README.md	完全體規劃（aos-run、kernel-exec、aos-boot 實驗在 proto9）
+B1	proto8/thinking/2026-11/30/完全體規劃-1130.md	proto9/thinking/2026-11/30/完全體規劃-1130.md	完全體規劃（aos-run、kernel-exec、aos-boot 實驗在 proto9）
+B2	proto8/thinking/2026-12/01/README.md	proto9/thinking/2026-12/01/README.md	整天：v1 規範、proto9/spec 開夾、kernel 與 decl、全都選配（aos 規範的討論）
+B2	proto8/thinking/2026-12/01/proto9-kernel與decl-1201.md	proto9/thinking/2026-12/01/proto9-kernel與decl-1201.md	整天：v1 規範、proto9/spec 開夾、kernel 與 decl、全都選配（aos 規範的討論）
+B2	proto8/thinking/2026-12/01/v1規範草稿-1201.md	proto9/thinking/2026-12/01/v1規範草稿-1201.md	整天：v1 規範、proto9/spec 開夾、kernel 與 decl、全都選配（aos 規範的討論）
+B2	proto8/thinking/2026-12/01/不要inst格式-1201.md	proto9/thinking/2026-12/01/不要inst格式-1201.md	整天：v1 規範、proto9/spec 開夾、kernel 與 decl、全都選配（aos 規範的討論）
+B2	proto8/thinking/2026-12/01/以unix路徑為核心-1201.md	proto9/thinking/2026-12/01/以unix路徑為核心-1201.md	整天：v1 規範、proto9/spec 開夾、kernel 與 decl、全都選配（aos 規範的討論）
+B2	proto8/thinking/2026-12/01/全都選配與三層架構-1201.md	proto9/thinking/2026-12/01/全都選配與三層架構-1201.md	整天：v1 規範、proto9/spec 開夾、kernel 與 decl、全都選配（aos 規範的討論）
+B2	proto8/thinking/2026-12/02/README.md	proto9/thinking/2026-12/02/README.md	三種用法（頂層 spec 條文）、agent-sock-1202（proto9 實驗）
+B2	proto8/thinking/2026-12/02/fsm-agent寫檔量測與常駐化-1202.md	proto9/thinking/2026-12/02/fsm-agent寫檔量測與常駐化-1202.md	三種用法（頂層 spec 條文）、agent-sock-1202（proto9 實驗）
+B2	proto8/thinking/2026-12/02/三種用法與看用之分-1202.md	proto9/thinking/2026-12/02/三種用法與看用之分-1202.md	三種用法（頂層 spec 條文）、agent-sock-1202（proto9 實驗）
+B2	proto8/thinking/2026-12/03/README.md	proto9/thinking/2026-12/03/README.md	五層介面規劃與裁定（proto9/docs/pages/interfaces-1203）
+B2	proto8/thinking/2026-12/03/一晚上的想法-1203.md	proto9/thinking/2026-12/03/一晚上的想法-1203.md	五層介面規劃與裁定（proto9/docs/pages/interfaces-1203）
+B2	proto8/thinking/2026-12/03/五層介面對照1125-1203.md	proto9/thinking/2026-12/03/五層介面對照1125-1203.md	五層介面規劃與裁定（proto9/docs/pages/interfaces-1203）
+B2	proto8/thinking/2026-12/03/五層介面待定-1203.md	proto9/thinking/2026-12/03/五層介面待定-1203.md	五層介面規劃與裁定（proto9/docs/pages/interfaces-1203）
+B2	proto8/thinking/2026-12/03/五層介面規劃-1203.md	proto9/thinking/2026-12/03/五層介面規劃-1203.md	五層介面規劃與裁定（proto9/docs/pages/interfaces-1203）
+B3	proto8/thinking/2026-12/04/README.md	proto9/thinking/2026-12/04/README.md	整天：物件與元表、kernel／proc／agent 介面第一版（proto9 實驗 kernel-first、agent-first、iface-tree）
+B3	proto8/thinking/2026-12/04/_index.json	(刪，排隊的 index_gen 在新位置重生)	整天：物件與元表、kernel／proc／agent 介面第一版（proto9 實驗 kernel-first、agent-first、iface-tree）
+B3	proto8/thinking/2026-12/04/agent介面pseudo-1204.md	proto9/thinking/2026-12/04/agent介面pseudo-1204.md	整天：物件與元表、kernel／proc／agent 介面第一版（proto9 實驗 kernel-first、agent-first、iface-tree）
+B3	proto8/thinking/2026-12/04/agent介面簽章-1204.md	proto9/thinking/2026-12/04/agent介面簽章-1204.md	整天：物件與元表、kernel／proc／agent 介面第一版（proto9 實驗 kernel-first、agent-first、iface-tree）
+B3	proto8/thinking/2026-12/04/agent介面規劃-1204.md	proto9/thinking/2026-12/04/agent介面規劃-1204.md	整天：物件與元表、kernel／proc／agent 介面第一版（proto9 實驗 kernel-first、agent-first、iface-tree）
+B3	proto8/thinking/2026-12/04/aos底下與元表-1204.md	proto9/thinking/2026-12/04/aos底下與元表-1204.md	整天：物件與元表、kernel／proc／agent 介面第一版（proto9 實驗 kernel-first、agent-first、iface-tree）
+B3	proto8/thinking/2026-12/04/kernel與proc待定-1204.md	proto9/thinking/2026-12/04/kernel與proc待定-1204.md	整天：物件與元表、kernel／proc／agent 介面第一版（proto9 實驗 kernel-first、agent-first、iface-tree）
+B3	proto8/thinking/2026-12/04/kernel與proc第一版-1204.md	proto9/thinking/2026-12/04/kernel與proc第一版-1204.md	整天：物件與元表、kernel／proc／agent 介面第一版（proto9 實驗 kernel-first、agent-first、iface-tree）
+B3	proto8/thinking/2026-12/04/kernel與proc第一版待定-1204.md	proto9/thinking/2026-12/04/kernel與proc第一版待定-1204.md	整天：物件與元表、kernel／proc／agent 介面第一版（proto9 實驗 kernel-first、agent-first、iface-tree）
+B3	proto8/thinking/2026-12/04/kernel與proc重想-1204.md	proto9/thinking/2026-12/04/kernel與proc重想-1204.md	整天：物件與元表、kernel／proc／agent 介面第一版（proto9 實驗 kernel-first、agent-first、iface-tree）
+B3	proto8/thinking/2026-12/04/kernel被kill之後-1204.md	proto9/thinking/2026-12/04/kernel被kill之後-1204.md	整天：物件與元表、kernel／proc／agent 介面第一版（proto9 實驗 kernel-first、agent-first、iface-tree）
+B3	proto8/thinking/2026-12/04/三介面方向-1204.md	proto9/thinking/2026-12/04/三介面方向-1204.md	整天：物件與元表、kernel／proc／agent 介面第一版（proto9 實驗 kernel-first、agent-first、iface-tree）
+B3	proto8/thinking/2026-12/04/介面寫法-1204.md	proto9/thinking/2026-12/04/介面寫法-1204.md	整天：物件與元表、kernel／proc／agent 介面第一版（proto9 實驗 kernel-first、agent-first、iface-tree）
+B3	proto8/thinking/2026-12/04/介面寫法待定-1204.md	proto9/thinking/2026-12/04/介面寫法待定-1204.md	整天：物件與元表、kernel／proc／agent 介面第一版（proto9 實驗 kernel-first、agent-first、iface-tree）
+B3	proto8/thinking/2026-12/04/依cwd找-1204.md	proto9/thinking/2026-12/04/依cwd找-1204.md	整天：物件與元表、kernel／proc／agent 介面第一版（proto9 實驗 kernel-first、agent-first、iface-tree）
+B3	proto8/thinking/2026-12/04/外面怎麼做-1204.md	proto9/thinking/2026-12/04/外面怎麼做-1204.md	整天：物件與元表、kernel／proc／agent 介面第一版（proto9 實驗 kernel-first、agent-first、iface-tree）
+B3	proto8/thinking/2026-12/04/家機重看-1204.md	proto9/thinking/2026-12/04/家機重看-1204.md	整天：物件與元表、kernel／proc／agent 介面第一版（proto9 實驗 kernel-first、agent-first、iface-tree）
+B3	proto8/thinking/2026-12/04/對照1203-1204.md	proto9/thinking/2026-12/04/對照1203-1204.md	整天：物件與元表、kernel／proc／agent 介面第一版（proto9 實驗 kernel-first、agent-first、iface-tree）
+B3	proto8/thinking/2026-12/04/物件與元表待定-1204.md	proto9/thinking/2026-12/04/物件與元表待定-1204.md	整天：物件與元表、kernel／proc／agent 介面第一版（proto9 實驗 kernel-first、agent-first、iface-tree）
+B3	proto8/thinking/2026-12/04/物件與元表架構-1204.md	proto9/thinking/2026-12/04/物件與元表架構-1204.md	整天：物件與元表、kernel／proc／agent 介面第一版（proto9 實驗 kernel-first、agent-first、iface-tree）
+B4	proto8/thinking/2026-12/05/JSON-Schema介面-1205.md	proto9/thinking/2026-12/05/JSON-Schema介面-1205.md	介面表示規範、fsm-agent 規劃（proto9/spec/iface.md、try-1205）
+B4	proto8/thinking/2026-12/05/JSON-Schema對到aos-1205.md	proto9/thinking/2026-12/05/JSON-Schema對到aos-1205.md	介面表示規範、fsm-agent 規劃（proto9/spec/iface.md、try-1205）
+B4	proto8/thinking/2026-12/05/README.md	proto9/thinking/2026-12/05/README.md	介面表示規範、fsm-agent 規劃（proto9/spec/iface.md、try-1205）
+B4	proto8/thinking/2026-12/05/fsm-agent規劃-1205.md	proto9/thinking/2026-12/05/fsm-agent規劃-1205.md	介面表示規範、fsm-agent 規劃（proto9/spec/iface.md、try-1205）
+B4	proto8/thinking/2026-12/05/介面改可執行檔-盤點-1205.md	proto9/thinking/2026-12/05/介面改可執行檔-盤點-1205.md	介面表示規範、fsm-agent 規劃（proto9/spec/iface.md、try-1205）
+B4	proto8/thinking/2026-12/05/介面表示規範-1205.md	proto9/thinking/2026-12/05/介面表示規範-1205.md	介面表示規範、fsm-agent 規劃（proto9/spec/iface.md、try-1205）
+B4	proto8/thinking/2026-12/05/第一行-1205.md	proto9/thinking/2026-12/05/第一行-1205.md	介面表示規範、fsm-agent 規劃（proto9/spec/iface.md、try-1205）
+B4	proto8/thinking/2026-12/06/README.md	proto9/thinking/2026-12/06/README.md	照 v0.1 重想、.aosm、tool 介面、四合一 agent（proto9/spec、py、quad-1206）
+B4	proto8/thinking/2026-12/06/agent-tool基於介面-1206.md	proto9/thinking/2026-12/06/agent-tool基於介面-1206.md	照 v0.1 重想、.aosm、tool 介面、四合一 agent（proto9/spec、py、quad-1206）
+B4	proto8/thinking/2026-12/06/aosmi-metai-可行性-1206.md	proto9/thinking/2026-12/06/aosmi-metai-可行性-1206.md	照 v0.1 重想、.aosm、tool 介面、四合一 agent（proto9/spec、py、quad-1206）
+B4	proto8/thinking/2026-12/06/aos樹即lua-1206.md	proto9/thinking/2026-12/06/aos樹即lua-1206.md	照 v0.1 重想、.aosm、tool 介面、四合一 agent（proto9/spec、py、quad-1206）
+B4	proto8/thinking/2026-12/06/aos樹即lua-argon-1206.md	proto9/thinking/2026-12/06/aos樹即lua-argon-1206.md	照 v0.1 重想、.aosm、tool 介面、四合一 agent（proto9/spec、py、quad-1206）
+B4	proto8/thinking/2026-12/06/aos樹即lua-neon-1206.md	proto9/thinking/2026-12/06/aos樹即lua-neon-1206.md	照 v0.1 重想、.aosm、tool 介面、四合一 agent（proto9/spec、py、quad-1206）
+B4	proto8/thinking/2026-12/06/kernel-proc規範-fable-1206.md	proto9/thinking/2026-12/06/kernel-proc規範-fable-1206.md	照 v0.1 重想、.aosm、tool 介面、四合一 agent（proto9/spec、py、quad-1206）
+B4	proto8/thinking/2026-12/06/只留aosm-1206.md	proto9/thinking/2026-12/06/只留aosm-1206.md	照 v0.1 重想、.aosm、tool 介面、四合一 agent（proto9/spec、py、quad-1206）
+B4	proto8/thinking/2026-12/06/四合一agent-1206.md	proto9/thinking/2026-12/06/四合一agent-1206.md	照 v0.1 重想、.aosm、tool 介面、四合一 agent（proto9/spec、py、quad-1206）
+B4	proto8/thinking/2026-12/06/基礎實作怎麼做-fable報告-1206.md	proto9/thinking/2026-12/06/基礎實作怎麼做-fable報告-1206.md	照 v0.1 重想、.aosm、tool 介面、四合一 agent（proto9/spec、py、quad-1206）
+B4	proto8/thinking/2026-12/06/基礎實作怎麼做-fable報告2-1206.md	proto9/thinking/2026-12/06/基礎實作怎麼做-fable報告2-1206.md	照 v0.1 重想、.aosm、tool 介面、四合一 agent（proto9/spec、py、quad-1206）
+B4	proto8/thinking/2026-12/06/照v0.1重想-1206.md	proto9/thinking/2026-12/06/照v0.1重想-1206.md	照 v0.1 重想、.aosm、tool 介面、四合一 agent（proto9/spec、py、quad-1206）
+B5	proto8/thinking/2026-12/07/README.md	proto9/thinking/2026-12/07/README.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/_index.json	(刪，排隊的 index_gen 在新位置重生)	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/agent介面-1207.md	proto9/thinking/2026-12/07/agent介面-1207.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/before_shell調查-1207/05-第136到138段改向.md	proto9/thinking/2026-12/07/before_shell調查-1207/05-第136到138段改向.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/before_shell調查-1207/06-第146到147段定案.md	proto9/thinking/2026-12/07/before_shell調查-1207/06-第146到147段定案.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/before_shell調查-1207/README.md	proto9/thinking/2026-12/07/before_shell調查-1207/README.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/eca調查-1207/05-對過今晚的決定.md	proto9/thinking/2026-12/07/eca調查-1207/05-對過今晚的決定.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/eca調查-1207/06-第188到189段定案.md	proto9/thinking/2026-12/07/eca調查-1207/06-第188到189段定案.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/eca調查-1207/README.md	proto9/thinking/2026-12/07/eca調查-1207/README.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/error回報調查-1207/README.md	proto9/thinking/2026-12/07/error回報調查-1207/README.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/hook補事件調查-1207/05-第136到138段改向.md	proto9/thinking/2026-12/07/hook補事件調查-1207/05-第136到138段改向.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/hook補事件調查-1207/06-第146到147段定案.md	proto9/thinking/2026-12/07/hook補事件調查-1207/06-第146到147段定案.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/hook補事件調查-1207/README.md	proto9/thinking/2026-12/07/hook補事件調查-1207/README.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/llm-kernel調查-1207/05-第158到161段定案.md	proto9/thinking/2026-12/07/llm-kernel調查-1207/05-第158到161段定案.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/llm-kernel調查-1207/README.md	proto9/thinking/2026-12/07/llm-kernel調查-1207/README.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/log規範調查-1207/05-第141到145段定案.md	proto9/thinking/2026-12/07/log規範調查-1207/05-第141到145段定案.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/log規範調查-1207/README.md	proto9/thinking/2026-12/07/log規範調查-1207/README.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/mail調查-1207/05-對過今晚的決定.md	proto9/thinking/2026-12/07/mail調查-1207/05-對過今晚的決定.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/mail調查-1207/06-第180到181段定案.md	proto9/thinking/2026-12/07/mail調查-1207/06-第180到181段定案.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/mail調查-1207/07-第190到191段改丙.md	proto9/thinking/2026-12/07/mail調查-1207/07-第190到191段改丙.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/mail調查-1207/README.md	proto9/thinking/2026-12/07/mail調查-1207/README.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/proto8搬proto9調查-1207/README.md	proto9/thinking/2026-12/07/proto8搬proto9調查-1207/README.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/timer調查-1207/05-第163到164段定案.md	proto9/thinking/2026-12/07/timer調查-1207/05-第163到164段定案.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/timer調查-1207/README.md	proto9/thinking/2026-12/07/timer調查-1207/README.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/tools-call調查-1207/05-第156到158段定案.md	proto9/thinking/2026-12/07/tools-call調查-1207/05-第156到158段定案.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/tools-call調查-1207/README.md	proto9/thinking/2026-12/07/tools-call調查-1207/README.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/使用者專區調查-1207/05-第148到154段定案.md	proto9/thinking/2026-12/07/使用者專區調查-1207/05-第148到154段定案.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/使用者專區調查-1207/README.md	proto9/thinking/2026-12/07/使用者專區調查-1207/README.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/依格式自動配調查-1207/01-蒐集-proto8.md	proto9/thinking/2026-12/07/依格式自動配調查-1207/01-蒐集-proto8.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/依格式自動配調查-1207/01-蒐集-業界.md	proto9/thinking/2026-12/07/依格式自動配調查-1207/01-蒐集-業界.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/依格式自動配調查-1207/01-蒐集-規範與原型.md	proto9/thinking/2026-12/07/依格式自動配調查-1207/01-蒐集-規範與原型.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/依格式自動配調查-1207/02-匯總.md	proto9/thinking/2026-12/07/依格式自動配調查-1207/02-匯總.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/依格式自動配調查-1207/03-fable方案.md	proto9/thinking/2026-12/07/依格式自動配調查-1207/03-fable方案.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/依格式自動配調查-1207/04-細化.md	proto9/thinking/2026-12/07/依格式自動配調查-1207/04-細化.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/依格式自動配調查-1207/05-第176段定位.md	proto9/thinking/2026-12/07/依格式自動配調查-1207/05-第176段定位.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/依格式自動配調查-1207/README.md	proto9/thinking/2026-12/07/依格式自動配調查-1207/README.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/呼叫格式-1207.md	proto9/thinking/2026-12/07/呼叫格式-1207.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/安裝調查-1207/05-對過今晚的決定.md	proto9/thinking/2026-12/07/安裝調查-1207/05-對過今晚的決定.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/安裝調查-1207/06-第192段定案.md	proto9/thinking/2026-12/07/安裝調查-1207/06-第192段定案.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/安裝調查-1207/README.md	proto9/thinking/2026-12/07/安裝調查-1207/README.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/檢查時呼叫調查-1207/04-細化.md	proto9/thinking/2026-12/07/檢查時呼叫調查-1207/04-細化.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/檢查時呼叫調查-1207/06-照新方向重擬.md	proto9/thinking/2026-12/07/檢查時呼叫調查-1207/06-照新方向重擬.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/檢查時呼叫調查-1207/07-第173到174段定案.md	proto9/thinking/2026-12/07/檢查時呼叫調查-1207/07-第173到174段定案.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/檢查時呼叫調查-1207/README.md	proto9/thinking/2026-12/07/檢查時呼叫調查-1207/README.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/比佈局常用詞調查-1207/05-第169到170段定案.md	proto9/thinking/2026-12/07/比佈局常用詞調查-1207/05-第169到170段定案.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/比佈局常用詞調查-1207/README.md	proto9/thinking/2026-12/07/比佈局常用詞調查-1207/README.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/洞83到99-對過今晚的決定.md	proto9/thinking/2026-12/07/洞83到99-對過今晚的決定.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/用量與compact調查-1207/05-對過今晚的決定.md	proto9/thinking/2026-12/07/用量與compact調查-1207/05-對過今晚的決定.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/用量與compact調查-1207/06-第178到179段定案.md	proto9/thinking/2026-12/07/用量與compact調查-1207/06-第178到179段定案.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/用量與compact調查-1207/README.md	proto9/thinking/2026-12/07/用量與compact調查-1207/README.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/複合領域盟約調查-1207/01-蒐集-proto8.md	proto9/thinking/2026-12/07/複合領域盟約調查-1207/01-蒐集-proto8.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/複合領域盟約調查-1207/01-蒐集-業界.md	proto9/thinking/2026-12/07/複合領域盟約調查-1207/01-蒐集-業界.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/複合領域盟約調查-1207/01-蒐集-規範與原型.md	proto9/thinking/2026-12/07/複合領域盟約調查-1207/01-蒐集-規範與原型.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/複合領域盟約調查-1207/02-匯總.md	proto9/thinking/2026-12/07/複合領域盟約調查-1207/02-匯總.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/複合領域盟約調查-1207/03-fable方案.md	proto9/thinking/2026-12/07/複合領域盟約調查-1207/03-fable方案.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/複合領域盟約調查-1207/04-細化.md	proto9/thinking/2026-12/07/複合領域盟約調查-1207/04-細化.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/複合領域盟約調查-1207/05-第174到175段定位.md	proto9/thinking/2026-12/07/複合領域盟約調查-1207/05-第174到175段定位.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/複合領域盟約調查-1207/06-停的時間差.md	proto9/thinking/2026-12/07/複合領域盟約調查-1207/06-停的時間差.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/複合領域盟約調查-1207/README.md	proto9/thinking/2026-12/07/複合領域盟約調查-1207/README.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/規範草稿-v008-1207.md	proto9/thinking/2026-12/07/規範草稿-v008-1207.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B5	proto8/thinking/2026-12/07/題單篩-1207.md	proto9/thinking/2026-12/07/題單篩-1207.md	整天：呼叫格式、規範草稿 v0.0.8、agent 介面與各調查線（proto9 規範）
+B6	proto8/thinking/2026-12/08/主線重整-1208/01-版號規則.md	proto9/thinking/2026-12/08/主線重整-1208/01-版號規則.md	proto9 規範主線重整提案
+B6	proto8/thinking/2026-12/08/主線重整-1208/02-盤點.md	proto9/thinking/2026-12/08/主線重整-1208/02-盤點.md	proto9 規範主線重整提案
+B6	proto8/thinking/2026-12/08/主線重整-1208/03-整理後的樣子.md	proto9/thinking/2026-12/08/主線重整-1208/03-整理後的樣子.md	proto9 規範主線重整提案
+B6	proto8/thinking/2026-12/08/主線重整-1208/04-怎麼動手與邊緣狀況.md	proto9/thinking/2026-12/08/主線重整-1208/04-怎麼動手與邊緣狀況.md	proto9 規範主線重整提案
+B6	proto8/thinking/2026-12/08/主線重整-1208/05a-檢查報告-kernel等七份.md	proto9/thinking/2026-12/08/主線重整-1208/05a-檢查報告-kernel等七份.md	proto9 規範主線重整提案
+B6	proto8/thinking/2026-12/08/主線重整-1208/05b-檢查報告-agent與hook與llm.md	proto9/thinking/2026-12/08/主線重整-1208/05b-檢查報告-agent與hook與llm.md	proto9 規範主線重整提案
+B6	proto8/thinking/2026-12/08/主線重整-1208/05c-檢查報告-timer等四份與引用.md	proto9/thinking/2026-12/08/主線重整-1208/05c-檢查報告-timer等四份與引用.md	proto9 規範主線重整提案
+B6	proto8/thinking/2026-12/08/主線重整-1208/05d-第二批改動複核.md	proto9/thinking/2026-12/08/主線重整-1208/05d-第二批改動複核.md	proto9 規範主線重整提案
+B6	proto8/thinking/2026-12/08/主線重整-1208/README.md	proto9/thinking/2026-12/08/主線重整-1208/README.md	proto9 規範主線重整提案
+B6	proto8/thinking/2026-12/08/洞100起-第十一輪.md	proto9/thinking/2026-12/08/洞100起-第十一輪.md	原型 agent-1207 第十一輪的洞
+B6	proto8/thinking/2026-12/08/洞115起-第十二輪.md	proto9/thinking/2026-12/08/洞115起-第十二輪.md	原型第十二輪的洞
+B6	proto8/thinking/2026-12/08/洞134起-第十三輪.md	proto9/thinking/2026-12/08/洞134起-第十三輪.md	原型第十三輪的洞
+B6	proto8/thinking/2026-12/08/原型拆檔-1208.md	proto9/thinking/2026-12/08/原型拆檔-1208.md	原型 agent-1207 拆檔報告
+B6	proto8/thinking/2026-12/08/模仿proto8要做到哪-1208.md	proto9/thinking/2026-12/08/模仿proto8要做到哪-1208.md	proto9 要做到哪才能接手 proto8
+B6	proto8/thinking/2026-12/08/洞160起-第十四輪-安裝.md	proto9/thinking/2026-12/08/洞160起-第十四輪-安裝.md	proto9/install 第十四輪的洞
+B6	proto8/thinking/2026-12/08/網頁聊天接llm介面評估-1208.md	proto9/thinking/2026-12/08/網頁聊天接llm介面評估-1208.md	MaiGPT 包成 proto9 的 llm 介面評估
+B6	proto8/thinking/2026-12/08/proto9日常使用情境-1208.md	proto9/thinking/2026-12/08/proto9日常使用情境-1208.md	proto9 接手後的日常使用情境
