@@ -92,3 +92,5 @@
   - 程式線：`af2d0e871`（回報 `wf/ws/eca-aos/p9-catchup-1209/for-dispatcher.md`）。清單裡的小項大多第十五輪就做了；這次：工具名字兩處補檢查、`aos9-up --help`、`tests/shell.sh` 掛進 `run.sh` 第 23 節、`AOSCALL_PREFER` 改名、**eca 畫面一個畫面一台 tmux 伺服器**（`tmux -L aos-eca-<sha1 前 10 碼>`，`eca open` 最後一行仍是名字、前一行多 `attach: …`；`aos9-down` 整台收）。三套測試 1573／0、112／0、113／0。實測：agent 停著 `say`／`ask` 回 127（連 kernel 被 kill -9 且 sock 還在才 126）；介面裡 `agent ask` 不接 stdin 不會卡。真 CLI 的 `eca.sh` 沒跑。
   - **換 `~/aos9` 前要先用舊版 `aos9-down`**（新版看不到開在他平常那台 tmux 上的舊畫面）；換版＝這個 session 的畫面會關，先寫 HANDOFF。
   - 要問他的三小題：伺服器一個畫面一台還是一棵樹一台；人已在 tmux 裡怎麼接（包一支指令）；`install/test.sh` 1.6、2.3b 兩段刪不刪。
+
+- **12-09 14:08**：他答（第 288 段）「都按照推薦」＝一個畫面一台維持；包 `aos9-attach`（tmux 內自動畫中畫、aos 那台前綴鍵換 Ctrl-a）；`install/test.sh` 1.6、2.3b 刪。原話開了新分件 `第288段起.md`（入口表與上一份導航已改）。SendMessage 續派：程式線做 `aos9-attach` 與刪兩段；規範線改 eca 第1條等 tmux 字。**程式線交了之後**：續派雜項線（或新派）補使用指南——接畫面改成 `aos9-attach`、人在 tmux 裡怎麼接、第 1 節圖的版本夾名、換版前要先 `aos9-down`；桌面那份一起換。`p9-tails2-1209` 交了（`850e05a99`）。
