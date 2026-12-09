@@ -57,6 +57,18 @@
         "[留底](../thinking/2026-12/08/progress-proto8尾巴留底.md)"
       ],
       "since": "2026-12-08"
+    },
+    "proto9-next": {
+      "title": "proto9／aos9：沒排進 12-09 的待辦（之後在 aos 體系裡做）",
+      "status": "open",
+      "flow": "",
+      "what": "12-09 傳統 session 收尾時留下的：規範的洞 185／186／188／199～201、iface 與 iface-check 重做、namespace kernel、eca 當 kernel、「人怎麼當一隻 agent」、aos9-down 後 tmux 伺服器還留著、aoscall 介面的尾巴（條文草稿等他看、AOS_CALL_PREFER 前綴、沒在跑的 agent 補不出子指令）、搬 thinking 與整理 proto9 留下的過時字樣。使用者 12-09 第 278、285 段：這些之後在 aos 體系裡做。",
+      "next": "他在 aos 體系裡挑；等他的小題列在 HANDOFF",
+      "see": [
+        "[待辦清單](ws/eca-aos/原型下一輪-待辦清單.md)",
+        "[HANDOFF](HANDOFF.md)"
+      ],
+      "since": "2026-12-09"
     }
   }
 }
