@@ -1,11 +1,6 @@
-這份是擴充 aos-mcp 的出處表：[ext/aos-mcp.md](../ext/aos-mcp.md) 在 UA 裡沒有條文，是照原型的做法寫的；這裡列每一句從哪來、原型哪些沒寫進條文、拿不準的。
+這份是 [ext/aos-mcp.md](../ext/aos-mcp.md) 的出處：UA 裡沒有條文，照原型寫；這裡列每一句從哪來、原型哪些沒寫進條文、檔頭的需要、還開著的拿不準。
 
-## 由來
-
-- 原型第十四輪之三碰到的洞 166（[洞164起-第十四輪](../../../../proto8/thinking/2026-12/09/洞164起-第十四輪.md)）：eca 第5條說 CLI 要用工具時經 `X agent tools call` 叫，沒說 CLI 怎麼知道有哪些工具、怎麼叫；三家 CLI 都認 MCP，規範沒有 aos mcp 的條文。推薦甲：另開一份擴充「aos mcp 0.1.0」，照原型寫。
-- 使用者第 250 段（見 [../../aos-原話.md](../../aos-原話.md)）「這三題：1,2都按推薦」：洞 166 照甲。
-- 照的原型：`proto9/experiments/agent-1207/aos-mcp` 與 `docs/自己定的.md`「第十四輪之三：aos mcp 與 eca」的 aos mcp 那段。只寫介面看得到的行為。
-- 短名字 `aos-mcp`：AI 取的，跟原型的程式名一樣（擴充的短名字只用英文小寫、數字、`-`）。是 agent 的擴充，因為它做的事全是叫一隻 agent 的 `tools ls -j`、`tools call`。
+依據使用者第 250 段（洞 166 照甲）；照的原型是 `proto9/experiments/agent-1207/aos-mcp` 與 `docs/自己定的.md`「第十四輪之三：aos mcp 與 eca」的 aos mcp 那段，只寫介面看得到的行為。
 
 ## 每一句的出處
 
@@ -31,10 +26,8 @@
 1. **eca 列了這個擴充**：eca 第5條改成「經 aos mcp（擴充aos-mcp）叫，它再經 X agent tools call 叫」，檔頭加 aos-mcp。理由：eca 的 CLI 叫工具現在就是靠它；沒定的話不同實作的 aos mcp 可能不相容（洞 166 甲的理由）；拿掉這個引用，第5條就不知道 CLI 怎麼叫得到工具。後果：以後有不認 MCP 的 CLI，eca 要另改。
 2. **返回碼4與其他非0都算 isError**：tools-call 第2條分「跑了但失敗」與「沒跑」，MCP 那邊不分；要分的看 stdout。
 3. **「被取消的那次不回」**：原型不回，照寫；MCP 的取消通知本來就是叫對方不必再回那個請求。
-4. **需要 agent・執行中的本體 ≥ 0.2.0**：用的 `tools ls -j`（第18條）0.2.0 就有，不必 0.3.0。
 
 ## 檔頭的需要
 
 - agent・執行中的本體 ≥ 0.2.0（第2條 `X agent tools ls -j`，第18條）、擴充tools-call ≥ 0.1.0（第3條 `tools call`、第4條 斷線就是取消）。
 - 沒列的引用：tooldef（第2條「照tooldef的 name、description、inputSchema」，tools ls -j 印的本來就是 tooldef，說明而已）；env 的 AOS_AGENT_SELF 是誰給的（agent・執行中的本體第17條、擴充llm-self）沒寫進條文。
-- 這是第一個需要別的擴充的擴充；README 的「擴充彼此不需要」跟著改。
