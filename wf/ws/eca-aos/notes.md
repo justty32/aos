@@ -141,3 +141,5 @@
 - 12-09 15:48：第 310、311 段：ext 不是 agent 的子領域（我讀錯一次），是**自己一個領域**，切法 `X ext ls／add`，agent 與 eca 的擴充都經它；清單位置不搬；`ext rm` 先不做。已更正給 `p9-ext-switch-1209`（還在 scratch 複本裡做）。規範要新開一份 ext 領域，等原型交了再叫規範線。
 - 12-09 15:51：第 312～314 段定案（前面讀錯兩次）：**ext 每一級各管自己底下的**——`X ext ls／add kernel`（X 帶哪些平級領域；成為 kernel 是這一級的事）、`X agent ext ls／add goal`（agent 裡面的）、`X eca ext`；規範自己一份；清單分級（最上層 meta＋各領域 meta）。`ext rm` 不做。已傳給 `p9-ext-switch-1209`。教訓：他說「獨立出來」「子領域」時先用指令樣子跟他對，不要自己補完。
 - 12-09 15:55：他第二次要 compact。HANDOFF 換成 15:55 版（兩條線在跑與交了之後的順序、第 298～315 段摘要、ext 定案、push 提醒）。compact 後先讀 HANDOFF，等 `p9-human-src-1209` 的通知，再叫 `p9-ext-switch-1209` 套 patch。
+
+- 12-09 16:03：`p9-human-src-1209` 交了（`652b3ae96`、`d43e37cae`），我對過（新檔行數、沒叫真模型、`home` 還是 d、g 裝好）。已 SendMessage 叫 `p9-ext-switch-1209` 從新 HEAD 套 patch 交件，時限 16:40。第 316 段：ask 預設回固定的話（現況）；舊的超長檔要拆、沒在用的封存（四個檔都在用→拆；要等 ext 交了才能派，會撞檔）；tmux socket 不清；ext 規範交了之後裝 h（只新建夾、不動 `home`）。原話檔開了 `第316段起.md`。
