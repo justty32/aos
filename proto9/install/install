@@ -121,7 +121,7 @@ cat > "$D/src/llm/llm/conf.json" <<EOF || die "write conf.json failed"
 EOF
 
 # src/eca-claude: the eca to use (plan R4): its llm is the tree's eca-llm on Claude Code (the account is the env's
-# CLAUDE_CONFIG_DIR, none = ~/.claude; the model is Claude Code's own default), the seven base tools, the new_mail hook,
+# CLAUDE_CONFIG_DIR, none = ~/.claude; the model is Claude Code's own default; all its features, nothing asked), the seven base tools, the new_mail hook,
 # a short system text, notes_path (read by wf/tools/compact_reload.sh after a compact).
 # src/eca-claude-sub (hole 174): the same eca without notes_path and without the notes line in its system text, for
 # the agents an eca starts under itself (doc/agent.md), so they do not take the top eca's notes as theirs.
@@ -129,7 +129,10 @@ mkeca() {   # mkeca <folder> <notes path, or empty for none>
   local E=$1 t
   mkdir -p "$E/agent/tools" "$E/agent/hooks/new_mail/notify" || die "make $E failed"
   ln -s ../../lib/$LIBNAME/agent-src "$E/.exec" || die "link $E/.exec failed"
-  echo "../../../lib/$LIBNAME/eca-llm claude --tools Read,Write,Edit,Glob,Grep,Bash,Agent,Skill --permission-mode dontAsk --allowedTools Read,Glob,Grep,Write,Edit,Bash,mcp__aos" \
+  # round 17 (the user's parts 266-267): Claude Code as when the person starts it by hand, every feature on and nothing
+  # asked: no --tools/--permission-mode/--allowedTools limits, --dangerously-skip-permissions (it does anything without
+  # asking, also when no one is watching); eca-llm still adds --mcp-config <aos-mcp> --allowedTools mcp__aos itself
+  echo "../../../lib/$LIBNAME/eca-llm claude --dangerously-skip-permissions" \
     > "$E/agent/llm" || die "write $E/agent/llm failed"
   for t in "$D"/tool/base/*/; do
     t=$(basename "$t"); ln -s "../../../../tool/base/$t" "$E/agent/tools/$t" || die "link tool $t failed"

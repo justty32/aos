@@ -35,7 +35,7 @@ $AOS_HOME/
 ├── src/
 │   ├── alice/        原型的 defs/alice（範例 agent 原始碼夾；.exec、工具、hook 的連結改指到樹裡）
 │   ├── eca/          原型的 defs/eca（eca 的範例：llm 是樹裡的 eca-llm claude --model haiku）
-│   ├── eca-claude/   要用的 eca（計劃 R4）：.exec、agent/llm（eca-llm claude ＋權限旗標，模型用 Claude Code 自己的預設、
+│   ├── eca-claude/   要用的 eca（計劃 R4）：.exec、agent/llm（eca-llm claude --dangerously-skip-permissions：功能全開、什麼都不問〔第十七輪〕，模型用 Claude Code 自己的預設、
 │   │                 帳號照 env 的 CLAUDE_CONFIG_DIR）、agent/system.md（這夾的 eca-claude-system.md ＋筆記那一行）、
 │   │                 agent/tools/（連到 tool/base 七支）、agent/hooks/new_mail/notify/mail_notify、notes_path
 │   ├── eca-claude-sub/ 同上但沒有 notes_path、system 沒有筆記那一行：eca 在自己底下派下屬時用它（doc/agent.md；洞 174）
@@ -77,6 +77,12 @@ aoscall $K kernel kill alice; kill %1                  # 停
 `proto9/install/test.sh > out.txt 2>&1`：裝到 `~/.aos/scratch/install/test-<時間>-XXXX/home`（不刪；另裝一份帶 `--notes` 的 `home2`，看筆記路徑寫進去、`src/eca-claude-sub` 沒有；`--user-zone` 回 2）→ 照 home.md 對各夾、`bin/` 只有指令、連結不出樹、沒有金鑰、樹裡沒有 repo 的路徑 → `AOS_HOME` 指過去、只用裝出來的那一份起 kernel、alice、llm kernel，假模型問兩題；整棵複製到別處後那份的 llm kernel 照樣叫得到 fake（洞 161）；`$AOS_HOME/iface/tool`、`iface/tools` 量一支合的與一支不合的工具（洞 162）；`bin/aos-mcp` 當 MCP 伺服器列 alice 的工具、叫 add；`src/eca` 起得來、`eca peek status`（不起 CLI、不叫模型）→ 停掉 → 比對整棵樹跑前跑後（路徑、型別、權限、大小、修改時間、連結）一樣（第12條）→ 確認沒留行程；第 6 節（第 6 步）：`tool/base` 七支各過 `iface/tooldef`、`src/eca-claude` 的連結與 notes_path、system＋`doc/agent.md` ≤ 3 KB，`aos9-up` 起 kernel 與 eca、`tools ls` 七支、叫 now／json_get／mail_ls、`aos-mcp` 列七支、重複 `aos9-up`、`alt.env` 起第二個 kernel（env 傳得到工具）、eca 底下用 `src/eca-claude-sub` 派一隻（它的 `src` 沒有 notes_path）、`kill -9` 整群＋停機時寄一封信 → `aos9-up` 三隻都回來、信收到了、log 沒 Traceback → `aos9-down` 沒留行程、名單都記 sleeping → 再 up 叫醒、再 down。最後一行 `TOTAL: N PASS, M FAIL`。不連網、不花額度；等待一律輪詢。
 
 ## 第 7 步照著裝（使用者在 `~/aos9` 裝真的；第 6 步沒有做這些）
+
+**先知道（第十七輪，使用者第 266、267 段）**：`src/eca-claude`（與 `eca-claude-sub`）裡的 Claude Code 跟你平常直接開的一樣，各種功能都有（內建工具全開、你帳號上的 MCP 與 claude.ai 連接器照樣在、子 agent、SendMessage），而且帶 `--dangerously-skip-permissions`：**這隻 agent 做任何事都不會問人，連沒人看著時也是**（從 `agent ask`、mail、別的 agent 投進來的話也一樣）。不要的話，把 `agent/llm` 那行的 `--dangerously-skip-permissions` 換成你要的權限旗標（`aoscall $X agent llm set …`）。
+
+他本人要做的（原型不替你做，因為要寫你的 `~/.claude*`）：
+- 第一次在某個夾開畫面時，Claude Code 會問信不信任這個夾（洞 185）；第一次用 `--dangerously-skip-permissions` 的帳號可能另跳一個要你確認的警告。兩種都是 `tmux attach -t <名字>` 進去自己按一次；沒按之前畫面裡的 hook 不跑，從外面問的話投不進去，照 eca 第6條擋下（關掉畫面後那輪會自己重跑）。12-09 第十七輪在這台機器上用預設帳號實測：沒跳這個警告，也沒被政策擋（洞 199）。
+- 公司的機器若用政策關掉這個模式，Claude Code 會拒絕或不理這個旗標；原型不會自己換別的權限做法，看到的訊息請帶回來定。
 
 先做：殼設定裡 proto8 那段（`~/.zshrc` 第 120～126 行、`~/.bashrc` 第 127～133 行）已經拿掉——不然 eca 裡 Claude Code 的 Bash 讀殼設定時 PATH 會被換成 proto8 的（計劃第八節第 3、4 條）。
 

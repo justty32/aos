@@ -77,6 +77,8 @@ done
 E=$H/src/eca-claude
 c "2.19 src/eca-claude: .exec runs; agent/llm is the tree's eca-llm on claude (relative, inside the tree)" \
   bash -c '[ -x "$0/.exec" ] && read -r f c r < "$0/agent/llm" && case "$f" in /*) false;; esac && [ "$c" = claude ] && [ "$(realpath -m "$0/agent/$f")" = "$1/lib/agent-1207/eca-llm" ]' "$E" "$H"
+c "2.19b ... its flags: --dangerously-skip-permissions only, no --tools/--permission-mode/--allowedTools (round 17, the user's parts 266-267)" \
+  bash -c 'read -r f c r < "$0/agent/llm" && [ "$r" = --dangerously-skip-permissions ]' "$E"
 c "2.20 src/eca-claude/agent/tools: the seven base tools, links into tool/base" \
   bash -c 'for t in $2; do [ "$(realpath "$0/agent/tools/$t")" = "$1/tool/base/$t" ] || exit 1; done; [ "$(ls "$0/agent/tools" | wc -l)" = 7 ]' "$E" "$H" "$TOOLS"
 c "2.21 src/eca-claude: new_mail notify hook mail_notify; notes_path wf/ws/eca-aos/notes.md (the default)" \

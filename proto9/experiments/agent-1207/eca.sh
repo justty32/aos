@@ -98,6 +98,7 @@ EOF
 done
 
 # eca-a2a 0.2.0 with the real Claude Code (round 16; on by default since round 17): asks from outside go into the screen
+# (round 17: with --dangerously-skip-permissions as the installed src/eca-claude has it, the user's parts 266-267)
 a2a_real() {
   local cli=claude ID2 E2 NAMEA EV W1 W2 W3 W5 SW t1 n
   echo; echo "# claude: eca-a2a (model ${MODEL[claude]})"
@@ -106,7 +107,9 @@ a2a_real() {
   # own ~/.claude.json, which we do not touch): use a new folder under a folder the default account trusts already
   # (ECA_A2A_PARENT, default /tmp, trusted on this machine), else SKIP
   A2ACWD=$(mktemp -d "${ECA_A2A_PARENT:-/tmp}/aos-eca-a2a-XXXX") || { skip "claude eca-a2a: no cwd"; return; }
-  x "$C" "$K" kernel exec --cwd "$A2ACWD" "$S"; ID2=$(printf '%s\n' "$OUT" | tail -1); E2=$K/kernel/procs/$ID2
+  # round 17 (hole 198, the user's part 269): from defs/eca, whose system text has the installed eca's sentence "words put
+  # into your screen by aos are your normal work" (proto9/install/eca-claude-system.md says the same)
+  x "$C" "$K" kernel exec --cwd "$A2ACWD" "$ME/defs/eca"; ID2=$(printf '%s\n' "$OUT" | tail -1); E2=$K/kernel/procs/$ID2
   waitfor '[ -S "$E2/.sock" ]' 200
   EV=$E2/eca/a2a/events.jsonl
   SW=s$(od -An -N4 -tx4 /dev/urandom | tr -d ' ')
@@ -117,7 +120,7 @@ if [ "\$1" = tooldef ]; then echo '{"name": "slowword", "description": "Waits 12
 cat > /dev/null; sleep 12; echo "The slow word is $SW"
 EOF
   chmod +x "$W/slowword"; "$C" "$E2" agent tools add "$W/slowword" > /dev/null
-  "$C" "$E2" agent llm set "$ME/eca-llm" claude --model "${MODEL[claude]}" > /dev/null     # round 17: on by default, no --a2a
+  "$C" "$E2" agent llm set "$ME/eca-llm" claude --dangerously-skip-permissions --model "${MODEL[claude]}" > /dev/null     # round 17: on by default, no --a2a
   x "$C" "$E2" eca open; NAMEA=$(printf '%s\n' "$OUT" | tail -1); SCREENS+=("$NAMEA")
   c "eca-a2a (claude): eca open (eca-a2a on by default, round 17) -> 0, a tmux session: $(show "$OUT")" bash -c '[ "$0" = 0 ] && tmux has-session -t "=$1"' "$RC" "$NAMEA"
   if ! waitfor 'grep -q "\"ev\": \"start\"" "$EV" 2>/dev/null' 600; then
@@ -128,6 +131,7 @@ EOF
     fi
     "$C" "$E2" eca close > /dev/null; "$C" "$K" kernel kill "$ID2" > /dev/null; return
   fi
+  c "eca-a2a (claude): ... the screen's CLI got the system text with the sentence of hole 198 (--append-system-prompt)" bash -c 'p=$(tmux display -p -t "=$0:" "#{pane_pid}"); for q in $p $(pgrep -P "$p"); do tr "\0" " " < "/proc/$q/cmdline" 2>/dev/null | grep -q "your normal work as this agent" && exit 0; done; exit 1' "$NAMEA"
   c "eca-a2a (claude): the screen's SessionStart hook told its inbox socket ($(grep '"start"' "$EV" | tail -1 | python3 -c 'import json,sys; print(json.loads(sys.stdin.read())["socket"])'))" grep -q '"socket": "/' "$EV"
   # rules 1, 2, 5: idle, no from
   W1=a$(od -An -N4 -tx4 /dev/urandom | tr -d ' '); t1=$(date +%s)
@@ -161,12 +165,12 @@ for l in sys.stdin:
   c "eca-a2a 第8條 (claude): ask /compact -> 3, not put in, blocked: $(show "$OUT")" bash -c '[ "$0" = 3 ] && printf "%s" "$1" | grep -q "starts with \"/\""' "$RC" "$OUT"
   "$C" "$E2" agent ctl cancel > /dev/null
   # rules 3, 7 with T = 0: no receipt in time -> blocked; the CLI takes it in anyway and answers late; run again -> answered twice
-  "$C" "$E2" agent llm set "$ME/eca-llm" claude --a2a-wait 0 --model "${MODEL[claude]}" > /dev/null
+  "$C" "$E2" agent llm set "$ME/eca-llm" claude --a2a-wait 0 --dangerously-skip-permissions --model "${MODEL[claude]}" > /dev/null
   W5=d$(od -An -N4 -tx4 /dev/urandom | tr -d ' ')
   x "$C" "$E2" agent ask -t 60 "Reply with only the word $W5, nothing else."; I5=$(printf '%s\n' "$OUT" | tail -1)
   c "eca-a2a 第3、7條 (claude): --a2a-wait 0: no receipt within 0 s -> 3, blocked: $(show "$OUT")" bash -c '[ "$0" = 3 ] && printf "%s" "$1" | grep -q "within 0 s"' "$RC" "$OUT"
   c "eca-a2a 第3條 (claude): ... but the CLI took it in and answered it later (no one waiting for that answer)" waitfor "grep '\"ev\": \"stop\"' \"$EV\" | grep -q $W5" 1200
-  "$C" "$E2" agent llm set "$ME/eca-llm" claude --a2a --model "${MODEL[claude]}" > /dev/null     # --a2a is still taken (changes nothing)
+  "$C" "$E2" agent llm set "$ME/eca-llm" claude --a2a --dangerously-skip-permissions --model "${MODEL[claude]}" > /dev/null     # --a2a is still taken (changes nothing)
   "$C" "$E2" agent ctl retry > /dev/null
   x "$C" "$E2" agent listen "$I5"
   c "eca-a2a (claude): ... ctl retry: put in again and answered: $(show "$OUT")" bash -c '[ "$0" = 0 ] && printf "%s" "$1" | grep -q "$2"' "$RC" "$OUT" "$W5"
