@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- aos9 使用指南：起停、畫面、交代工作、換版與出狀況（第十七輪） -->
+<!-- aos9 使用指南：起停、畫面、交代工作、aoscall 介面、換版與出狀況（第十七輪＋aoscall 介面） -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
@@ -181,17 +181,18 @@ svg .mono{font-family:var(--mono)}
 
 <header class="top" id="top">
   <h1>aos9 使用指南</h1>
-  <p class="ver">版本：<b>原型第十七輪</b>・<code>home-20261209c</code>・2026-12-09</p>
+  <p class="ver">版本：<b>原型第十七輪＋aoscall 介面</b>・<code>home-20261209d</code>・2026-12-09</p>
   <nav class="toc" aria-label="目錄">
     <a href="#s1">1 總圖</a>
     <a href="#s2">2 起與停</a>
     <a href="#s3">3 進畫面</a>
     <a href="#s4">4 第一次要做的事</a>
     <a href="#s5">5 交代事情</a>
-    <a href="#s6">6 東西放在哪</a>
-    <a href="#s7">7 換版與退回</a>
-    <a href="#s8">8 出狀況</a>
-    <a href="#s9">9 小抄</a>
+    <a href="#s6">6 aoscall 介面</a>
+    <a href="#s7">7 東西放在哪</a>
+    <a href="#s8">8 換版與退回</a>
+    <a href="#s9">9 出狀況</a>
+    <a href="#s10">10 小抄</a>
   </nav>
   <p class="tools-row"><button class="btn" type="button" id="tg">展開全部細節</button></p>
 </header>
@@ -562,6 +563,14 @@ export PATH="$AOS_HOME/bin:$PATH"</code></pre><button class="cp" type="button">�
 <div class="cmd"><pre><code>aoscall $X eca open</code></pre><button class="cp" type="button">複製</button></div>
 <div class="cmd"><pre><code>tmux attach -t &lt;名字&gt;</code></pre><button class="cp" type="button">複製</button></div>
 
+<details><summary>信任的畫面長什麼樣、怎麼選</summary><div class="d">
+<p>11-10 實拍到的字（Claude Code 改版可能換字）：</p>
+<pre class="msg">Quick safety check: Is this a project you created or one you trust? …
+❯ No, exit
+  Yes, I trust this folder
+Enter to confirm · Esc to cancel</pre>
+<p><b>游標預設停在 No, exit</b>，直接按 Enter 會選到離開。先把游標移到 <code>Yes, I trust this folder</code> 再按 Enter。12-09 實際按過，之後正常。</p>
+</div></details>
 <details><summary>沒按信任之前會怎樣</summary><div class="d">
 <p>畫面裡的 hook 不跑，外面 <code>agent ask</code> 的話投不進去，會看到這句：</p>
 <pre class="msg">blocked: the CLI in the screen has told no inbox yet (no SessionStart seen: the screen was opened without eca-a2a, or the CLI waits on a question such as trusting the folder; attach to look)</pre>
@@ -760,9 +769,98 @@ now	Current time in UTC (2026-12-09T08:00:00Z); local: true gives local time wit
 </div></details>
 </section>
 
-<!-- ============ 6 東西放在哪 ============ -->
+<!-- ============ 6 aoscall 介面 ============ -->
 <section id="s6">
-<h2><span class="no">6</span>東西都放在哪</h2>
+<h2><span class="no">6</span>aoscall 介面：不用每次打 aoscall $X</h2>
+<figure class="fig">
+<svg viewBox="0 0 760 216" role="img" aria-labelledby="fsh">
+  <title id="fsh">aoscall 介面三步：cd 過去打 aoscall、直接打 agent say、exit 出來</title>
+  <rect class="b" x="8" y="8" width="236" height="200" rx="10"/>
+  <rect class="b" x="262" y="8" width="236" height="200" rx="10"/>
+  <rect class="b" x="516" y="8" width="236" height="200" rx="10"/>
+  <path class="ar" d="M244,66 H260"/>
+  <path class="ar" d="M498,66 H514"/>
+
+  <text class="t tb" x="22" y="34">① 進去</text>
+  <rect class="bt" x="20" y="46" width="212" height="58" rx="6"/>
+  <text class="tt" x="30" y="69"><tspan style="fill:var(--term-p)">$ </tspan>cd $X</text>
+  <text class="tt" x="30" y="92"><tspan style="fill:var(--term-p)">$ </tspan>aoscall</text>
+  <text class="ts" x="22" y="134">不帶參數，進去還是 zsh</text>
+  <text class="ts" x="22" y="156">像 ssh 進去一樣</text>
+  <text class="ts" x="22" y="182">目標＝你現在所在的資料夾</text>
+
+  <text class="t tb" x="276" y="34">② 直接打</text>
+  <rect class="bt" x="274" y="46" width="212" height="58" rx="6"/>
+  <text class="tt" x="284" y="69" style="fill:#6cc3e8">[aos procs/eca-claude]</text>
+  <text class="tt" x="284" y="92"><tspan style="fill:var(--term-p)">$ </tspan>agent say "hello"</text>
+  <text class="ts" x="276" y="134">等於</text>
+  <text class="tn" x="276" y="154">aoscall $PWD agent say "hello"</text>
+  <text class="ts" x="276" y="182">cd 到哪，目標就跟到哪</text>
+
+  <text class="t tb" x="530" y="34">③ 出來</text>
+  <rect class="bt" x="528" y="46" width="90" height="40" rx="6"/>
+  <text class="tt" x="540" y="71"><tspan style="fill:var(--term-p)">$ </tspan>exit</text>
+  <text class="ts" x="628" y="71">或</text>
+  <rect class="key" x="648" y="48" width="56" height="36" rx="7"/>
+  <text class="tm mid" x="676" y="71" style="font-size:14px">Ctrl</text>
+  <text class="t mid" x="712" y="72">+</text>
+  <rect class="key" x="720" y="48" width="26" height="36" rx="6"/>
+  <text class="tm mid" x="733" y="71" style="font-size:14px">d</text>
+  <text class="tl" x="530" y="126">提示字前面那段 [aos …]</text>
+  <text class="tl" x="530" y="146">不見了，就是出來了</text>
+  <text class="ts" x="530" y="182">平常的指令（ls、git、cd）照舊</text>
+</svg>
+</figure>
+
+<p class="lead">在 eca-claude 的根打不帶參數的 <code>aoscall</code>，就進到一個還是 zsh 的介面；在裡面直接打 <code>agent say "…"</code>，不用再寫 <code>aoscall $X</code>。<code>exit</code> 或 <kbd>Ctrl</kbd>-<kbd>d</kbd> 出來。</p>
+<div class="cmd"><pre><code>cd ~/aos9/run/main/kernel/procs/eca-claude</code></pre><button class="cp" type="button">複製</button></div>
+<div class="cmd"><pre><code>aoscall</code></pre><button class="cp" type="button">複製</button></div>
+<div class="cmd"><pre><code>agent say "hello"</code></pre><button class="cp" type="button">複製</button></div>
+<p class="note">提示字前面多一段 <code>[aos 最後兩層路徑]</code>，看到它就是在介面裡。</p>
+
+<details><summary>Tab 能補什麼</summary><div class="d">
+<ul>
+  <li>第一個字：除了平常的指令，多補這個資料夾的入口（例如 <code>agent</code>）。</li>
+  <li>入口後面：補它下一層。打 <code>agent </code> 再按 <kbd>Tab</kbd>，會列出 <code>say</code>、<code>ask</code>、<code>chat</code>……<code>mail</code>。</li>
+  <li>agent 沒在跑時補不出 <code>say</code>、<code>ask</code>（這些字只有跑著的 agent 自己知道）。</li>
+</ul>
+</div></details>
+
+<details><summary>同名時誰贏（AOSCALL_PREFER）</summary><div class="d">
+<p>預設是真的指令贏：資料夾裡就算有叫 <code>ls</code> 的入口，打 <code>ls</code> 還是平常的 <code>ls</code>。</p>
+<p>想讓這個資料夾的入口贏，在介面裡打這行，下一行起生效：</p>
+<div class="cmd"><pre><code>AOSCALL_PREFER=target</code></pre><button class="cp" type="button">複製</button></div>
+<p>改回來：</p>
+<div class="cmd"><pre><code>AOSCALL_PREFER=command</code></pre><button class="cp" type="button">複製</button></div>
+<p><code>cd</code>、<code>exit</code> 和 zsh 內建的指令永遠不會被蓋掉。</p>
+</div></details>
+
+<details><summary>打了 zsh 不認得的字會怎樣</summary><div class="d">
+<ul>
+  <li>這個資料夾的 aos 那邊有這個入口：整行轉給 <code>aoscall $PWD …</code>，引號、管線、返回碼都照原樣。</li>
+  <li>沒有：照你原本的設定處理（例如 Ubuntu 的「要不要裝這個套件」提示），都沒有就是平常的 <code>zsh: command not found</code>。</li>
+  <li>資料夾本身就是一支程式時照轉；失敗會多印一行：
+    <pre class="msg">aoscall: "X" is not a command; the line went to the aos target …</pre></li>
+</ul>
+</div></details>
+
+<details><summary>我的 zsh 設定還在嗎</summary><div class="d">
+<p>在。alias、提示字、外掛、歷史都照樣讀；你的 <code>~/.zshrc</code> 沒被改。只支援 zsh，不支援 bash。</p>
+</div></details>
+
+<details><summary>幾種特別情況（再打一次 aoscall、在腳本裡、沒裝 zsh）</summary><div class="d">
+<ul>
+  <li>在介面裡再打一次 <code>aoscall</code>：不會再進一層，只印
+    <pre class="msg">aoscall: already inside (the target is the current folder; exit or Ctrl-D leaves)</pre></li>
+  <li>不是在終端機上（腳本、管線）打不帶參數的 <code>aoscall</code>：照舊印用法、退 2。</li>
+  <li>沒裝 zsh：印 <code>zsh not found</code>、退 127；<code>aoscall 根 指令…</code> 的寫法照樣能用。</li>
+</ul>
+</div></details>
+</section>
+
+<!-- ============ 7 東西放在哪 ============ -->
+<section id="s7">
+<h2><span class="no">7</span>東西都放在哪</h2>
 <figure class="fig">
 <svg viewBox="0 0 760 530" role="img" aria-labelledby="f6">
   <title id="f6">~/aos9 底下的資料夾樹</title>
@@ -842,9 +940,9 @@ now	Current time in UTC (2026-12-09T08:00:00Z); local: true gives local time wit
 </div></details>
 </section>
 
-<!-- ============ 7 換版與退回 ============ -->
-<section id="s7">
-<h2><span class="no">7</span>換版與退回</h2>
+<!-- ============ 8 換版與退回 ============ -->
+<section id="s8">
+<h2><span class="no">8</span>換版與退回</h2>
 <figure class="fig">
 <svg viewBox="0 0 760 256" role="img" aria-labelledby="f7">
   <title id="f7">換版與退回都只是把連結改指另一個夾</title>
@@ -923,9 +1021,9 @@ now	Current time in UTC (2026-12-09T08:00:00Z); local: true gives local time wit
 </div></details>
 </section>
 
-<!-- ============ 8 出狀況 ============ -->
-<section id="s8">
-<h2><span class="no">8</span>出狀況先看哪裡</h2>
+<!-- ============ 9 出狀況 ============ -->
+<section id="s9">
+<h2><span class="no">9</span>出狀況先看哪裡</h2>
 <figure class="fig">
 <svg viewBox="0 0 760 280" role="img" aria-labelledby="f8">
   <title id="f8">五種狀況，各先下哪一條指令</title>
@@ -1041,9 +1139,9 @@ error: aos9-up: AOS_HOME is not set (home.md rule 1)</pre></div>
 </div>
 </section>
 
-<!-- ============ 9 小抄 ============ -->
-<section id="s9">
-<h2><span class="no">9</span>小抄</h2>
+<!-- ============ 10 小抄 ============ -->
+<section id="s10">
+<h2><span class="no">10</span>小抄</h2>
 <figure class="fig">
 <svg viewBox="0 0 760 96" role="img" aria-labelledby="f9">
   <title id="f9">平常的一輪：起、開畫面、進去、交代、離開、停</title>
@@ -1078,6 +1176,7 @@ error: aos9-up: AOS_HOME is not set (home.md rule 1)</pre></div>
 <tr><td class="k"><code>aoscall $X eca close</code></td><td>關畫面，對話留著</td><td><button class="cp" type="button">複製</button></td></tr>
 <tr><td class="k"><code>aoscall $X agent ask '一句話'</code></td><td>問，等答案</td><td><button class="cp" type="button">複製</button></td></tr>
 <tr><td class="k"><code>aoscall $X agent say '一句話'</code></td><td>交代，不等</td><td><button class="cp" type="button">複製</button></td></tr>
+<tr><td class="k"><code>cd $X; aoscall</code></td><td>進 aoscall 介面，之後直接打 <code>agent say '一句話'</code>；<code>exit</code> 出來</td><td><button class="cp" type="button">複製</button></td></tr>
 <tr><td class="k"><code>aoscall $X agent status</code></td><td>idle / busy</td><td><button class="cp" type="button">複製</button></td></tr>
 <tr><td class="k"><code>aoscall $X eca peek status</code></td><td>畫面、a2a、session</td><td><button class="cp" type="button">複製</button></td></tr>
 <tr><td class="k"><code>aoscall $X kernel ls -l</code></td><td>它的下屬</td><td><button class="cp" type="button">複製</button></td></tr>
@@ -1089,7 +1188,7 @@ error: aos9-up: AOS_HOME is not set (home.md rule 1)</pre></div>
 </section>
 
 <footer>
-<p>事實來源：proto9/install/README.md、aos9-up、aos9-down、doc/agent.md、原型 agent-1207；實跑：2026-12-09 在乾淨副本上</p>
+<p>事實來源：proto9/install/README.md、proto9/tool/README.md（aoscall 介面）、aos9-up、aos9-down、doc/agent.md、原型 agent-1207；實跑：2026-12-09 在乾淨副本上</p>
 <p><a href="#top">回到最上面</a></p>
 </footer>
 
