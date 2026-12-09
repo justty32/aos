@@ -95,6 +95,18 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 - 第13條：被擋下的照第17條記一行、rc 5，所以算一次；呼叫的人斷線的也記一行，照「行數」也算。
 - 檔頭的需要不變。
 
+### 0.3.1（2026-12-09，修正）
+
+使用者第 245 段（見 [../../aos-原話.md](../../aos-原話.md)）「都按照推薦，4也派吧」：頂層列的第 1 題（`X/state` 裡寫什麼字歸誰定，推薦 proc 補「第一行是 running、stopping 其中一個」，llm kernel 與使用者專區那兩句改成照 proc 規範）、第 2 題（proc 第18條的警告改成在各領域自己的 status）照推薦。state寫哪些字改由proc 第2條定（proc 0.4.0），這裡不再自己列；L/state 的字跟著 proc 照舊是 running、stopping，意思沒變，升最後一位。
+
+| 條 | 改前 | 改後 | 依據 |
+|---|---|---|---|
+| 檔頭 | aos llm kernel 0.3.0（… | aos llm kernel 0.3.1（… | 升號 |
+| 定位第二段第一行 | L本身叫得動（.sock）；state（status）、log、ctl stop照proc規範。state：running、stopping（開始停之後是stopping）。 | L本身叫得動（.sock）；state（status）、log、ctl stop照proc規範。 | 第 245 段第 1 題 |
+
+- 這行本來就寫了「state（status）…照proc規範」，所以只拿掉後面那句，不另寫。llm status 那行（idle、busy、stopping）不動。
+- 檔頭的需要不變。
+
 ### 0.3.0（2026-12-09，不相容的改動）
 
 idle、busy 搬進llm自己的領域：L/state 只留proc的狀態，llm kernel忙不忙改看 llm status（L/llm/status）。照舊版讀 L state 第一行看 idle、busy 的，這版讀不到，算不相容；X 還是0，照基礎通用規範・版本號第1條升中間一位（先例：kernel 0.3.0 升中間一位）。依據：使用者第 240 段（見 [../../aos-原話.md](../../aos-原話.md)）「llm kernel會把東西丟到X/state，不是不行，但我會建議放到自己領域內。」、第 241 段第2題「要」（頂層問的是「idle／busy 搬到 X/llm/ 底下、X/state 只留 proc 規範定的」）。條號不變。

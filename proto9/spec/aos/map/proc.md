@@ -1,4 +1,4 @@
-這份是 [proc.md](../proc.md)（aos proc 0.3.0）的對照表：UA 的 proc規範 v0.1.0～v0.1.5 每一版每一條搬到新檔哪一條、字動了哪些、拿不準的。
+這份是 [proc.md](../proc.md)（aos proc 0.4.0）的對照表：UA 的 proc規範 v0.1.0～v0.1.5 每一版每一條搬到新檔哪一條、字動了哪些、拿不準的。
 
 UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261207-aos呼叫格式.md) 條文區（proc 在第 141～202 行）。基礎通用規範＝[proto9/spec/aos/base.md](../base.md)。
 
@@ -106,6 +106,25 @@ llm kernel 0.2.1 第4條補了「停的途中L照樣收呼叫：llm call回stopp
 - 為什麼：不補的話，只讀 proc 的人會以為 llm kernel 做錯了。另一條路是不改 proc、只靠 llm kernel 的對照表註明，沒採。
 - 只動這一句，「例如llm kernel 第4條」是舉例，檔頭的需要不加 llm kernel（照下面「檔頭的需要」的判準）。
 - 別份檔頭的「需要 proc ≥ 0.2.0」不動。
+
+### 0.4.0（2026-12-09，加新的規定）
+
+使用者第 245 段（見 [../../aos-原話.md](../../aos-原話.md)）「都按照推薦，4也派吧」：頂層列的第 1 題（`X/state` 裡寫什麼字歸誰定，推薦 proc 補「第一行是 running、stopping 其中一個」，llm kernel 與使用者專區那兩句改成照 proc 規範）、第 2 題（proc 第18條的警告改成在各領域自己的 status）照推薦。
+
+版號：0.3.0 時哪個 proc 往 X/state 第一行寫什麼字都合規範，這版起只能是 running、stopping 其中一個——給每個 proc 加了一件要守的事，照 kernel 0.3.0（「給kernel加了一件要做的事…算加新東西，升中間一位」）與 proc 0.3.0 的先例升中間一位：0.3.0 → 0.4.0。本來就寫 running、stopping 的（規範裡的 llm kernel、使用者專區的 B，原型的 agent、kernel、llm kernel、user-brain）不受影響；原型測試用的 envproc 往 state 寫 idle，照這版不合。
+
+| 條 | 改前 | 改後 | 依據 |
+|---|---|---|---|
+| 檔頭 | aos proc 0.3.0（… | aos proc 0.4.0（… | 升號 |
+| 第2條 | （加在「state：X/state是一個可讀檔案…X state 呼叫也就是印出它。」下面） | 第一行是 running、stopping 其中一個（開始停之後是stopping）；後面怎麼寫不管。 | 第 245 段第 1 題 |
+| 第18條 | …現在的狀況看state、status；還沒處理的警告在status第二行之後；… | …現在的狀況看state、status；還沒處理的警告在各領域自己的 status 第二行之後（例如 X agent status）；… | 第 245 段第 2 題 |
+| 第19條 | …不改ctl現有子指令的意思，不定state的內容。… | …不改ctl現有子指令的意思，不定state的內容（state寫什麼照第2條）。… | 第 245 段第 1 題（跟第2條對齊） |
+
+- 第2條：字照第四輪的推薦；「（開始停之後是stopping）」是 llm kernel 定位原本的括號，搬過來一起定。「後面怎麼寫不管」比照 agent・執行中的本體第8條、llm kernel 的 llm status。
+- 第18條：0.3.0 起 X/status 就是 X/state（第2條、第19條），其他領域不往裡寫；警告的實際位置本來就在各領域自己的 status（agent・執行中的本體第8、18、54條寫進 X agent status）。
+- 跟著改的：llm kernel 定位那行拿掉「state：running、stopping（開始停之後是stopping）。」（llm kernel 0.3.1），使用者專區第6條「state：running、stopping。」改成「state照proc規範。」（使用者專區 0.2.2）。0.3.0 一節最後「還沒對齊、等使用者裁的」那兩句與第18條，到這版對齊了。
+- 第7條的 ctl pause（可選）停住時第一行寫什麼沒另定：照這版的字，行程還在就是 running。
+- 檔頭的需要不變；別份檔頭的「需要 proc ≥ 0.2.0」不動。
 
 ### 0.3.0（2026-12-09，加新的規定）
 

@@ -1,12 +1,13 @@
 這份是 aos proc 規範現在的全文。
 
-aos proc 0.3.0（需要 基礎通用規範 ≥ 0.1.0、kernel ≥ 0.2.0、agent・原始碼 ≥ 0.2.0）：
+aos proc 0.4.0（需要 基礎通用規範 ≥ 0.1.0、kernel ≥ 0.2.0、agent・原始碼 ≥ 0.2.0）：
     這是一個執行期本體。
 
 ## ctl stop、state、src
 
     1.ctl stop：讓自身停止。返回碼0表示成功。
     2.state：X/state是一個可讀檔案，直接讀取，內容即爲目前的狀態。照基礎通用規範・呼叫第4條，X state 呼叫也就是印出它。
+      第一行是 running、stopping 其中一個（開始停之後是stopping）；後面怎麼寫不管。
       status視同state，兩個名字是同一個東西，用哪個都可以。
       X本身爲檔案時沒有X/state可讀，改用 X state 呼叫，stdout即爲狀態。
     3.src：stdout的最後一行爲啓動此proc所用的原始碼或原始定義位置。不限於unix路徑，也可爲空值。此項爲可選，未實現即代表沒有原始碼。
@@ -61,13 +62,13 @@ aos proc 0.3.0（需要 基礎通用規範 ≥ 0.1.0、kernel ≥ 0.2.0、agent�
         X/logs/ 由各子領域自己開、寫、清，kernel不碰（不修剪、不寫分隔行）；X log 只印 X/log，不管 X/logs/。
         X/logs/ 算proc規範的，跟 X/log 一樣可以放在根基頂層（基礎通用規範・呼叫第9條「proc規範的」也包括 logs 與帶副檔名的 log）。
         建議：給程式讀的紀錄（對話、用量、帳、事件）不叫log，不放 X/log 與 X/logs/，放自己領域底下、取別的名字。
-    18.建議：log只是給人看的經過，不當正本。現在的狀況看state、status；還沒處理的警告在status第二行之後；這次呼叫的成敗與原因在返回碼與stdout；對話在history；要通知程式的走事件（hook）。
+    18.建議：log只是給人看的經過，不當正本。現在的狀況看state、status；還沒處理的警告在各領域自己的 status 第二行之後（例如 X agent status）；這次呼叫的成敗與原因在返回碼與stdout；對話在history；要通知程式的走事件（hook）。
         log記上面都沒有的：起來、停了、沒人接得到的內部錯誤、target的原始輸出。回覆裡已經有的原因，不必再抄進log。
     提醒：stdout接到檔案時多半整塊緩衝，字會晚到，行程被砍時最後幾行會丟；stderr不會，所以第11條說往stderr印。
           target的cwd是本體夾時（kernel 第5條），別在那裡自己開一個叫log（或log.*）的檔。
 
 ## ctl、state 歸proc
 
-    19.ctl與state（含別名status）是proc規範的：X ctl …、X state，連同擺成檔或夾時的 X/ctl、X/state、X/status。其他領域不往裡面加自己的東西：不加ctl的子指令、不改ctl現有子指令的意思，不定state的內容。這是現在的規定；以後要不要開放，到時候再定。
+    19.ctl與state（含別名status）是proc規範的：X ctl …、X state，連同擺成檔或夾時的 X/ctl、X/state、X/status。其他領域不往裡面加自己的東西：不加ctl的子指令、不改ctl現有子指令的意思，不定state的內容（state寫什麼照第2條）。這是現在的規定；以後要不要開放，到時候再定。
         自己領域的狀態與操控放在自己領域底下，例如 X agent status、X agent ctl、L llm status。
         讀state、叫 X ctl stop 停別人，照舊可以。停的時候自己領域怎麼回完手上的呼叫，照第5條由各領域說。
