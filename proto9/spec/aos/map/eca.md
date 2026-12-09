@@ -45,6 +45,7 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 | 第11條（帶哪些 eca 的擴充寫在 `.aosm` 的 `"eca"` 指到的 meta） | 第 299 段（他舉的例就是 `"eca": "eca/meta.json"`）；照原型 `agentext.py`、`ecalib.py`（commit 136d13810）。一個領域一份 meta 第 314 段定了（洞 215 已裁）；第11條改成接上擴充通用規範的 X eca ext，第 313～315 段 |
 | 第11條第二、三行改寫（S/eca/.aosm 指 eca 那一級的 meta；eca 算不算最上層領域暫定） | 第 338 段（各級自己的 .aosm）；「S/eca/.aosm」是照他講 agent 那一級的例子類推；洞 248 在 [ext-common.md](ext-common.md)。程式還是舊寫法 |
 | 第9條改寫（最上層清單寫了 eca 才算 eca）、第11條第三行 | 第 339 段（eca 跟 agent 同一套認法；洞 248 已裁）；原型看 llm 是不是 eca-llm 那條認法不再是規範，程式線正在改；清單與 llm 對不上記成洞 250（[ext-common.md](ext-common.md)） |
+| 第9條再改寫（要它起來就是 eca 就寫進原始碼夾最上層清單；是不是 eca 以實際為準、本體清單是登記） | 「寫進最上層清單」出自第 339 段；「以實際為準、清單是登記」是頂層照第 340 段理順的讀法（洞 251，在 [ext-common.md](ext-common.md)）。程式線正在改 |
 
 ## 拿不準的
 
