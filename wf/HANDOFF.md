@@ -14,6 +14,13 @@
 
 ## 2026-12-09 午 12:40（公司 WSL，頂層，Fable 5.2，沒配 aos 的 Claude Code session）——今天排的整理全收了；他要 compact；沒有 agent 在跑
 
+**13:30 補（compact 之後發生的，先讀這段）**
+- 他說 `aoscall` 介面現在就做（第 283 段：跟著 `cd` 走、同名誰贏吃環境變數預設真指令贏、算工具包）；又說「aos9我停掉了，可以裝」（第 284 段）。原話檔記到第 284 段（尾檔約 9.1 KB，下一段多半要開新檔）。
+- 一隊做完交了：`60d3476ec`（程式、測試、README、條文草稿）、`d0f155b1d`（回報 `wf/ws/eca-aos/p9-aoscall-shell/for-dispatcher.md`）。新檔 `proto9/experiments/agent-1207/aoscallsh.py`、`aoscall-shell.zsh`、`tests/shell.sh`（27/0，沒掛進 `run.sh`）；三套 1536/0、108/0、113/0。變數叫 `AOS_CALL_PREFER`（`command` 預設／`target`），不要 export。正式規範沒動，草稿在 `thinking/2026-12/09/aoscall介面-條文草稿-1209.md`。
+- **`~/aos9/home` 現在指 `home-20261209d`**（含這個介面；沒起過）。舊三個 home 與 `run/` 沒動。
+- 等他：試介面；看條文草稿要不要進規範；`AOS_CALL_PREFER` 要不要換掉 `AOS_` 前綴；沒在跑的 agent 補不出 `say`／`ask`（要補得改 agent 規範）。這些坑記在待辦清單尾巴。
+- 沒有 agent 在跑，還沒 push（17:00 前照例推一次 `main`；`spec-1209` tag 先問他）。
+
 **這個 session 怎麼做事**
 - 使用者開場（逐字）：「老規矩，事情盡量交給agent做，你就負責跟我交流。普通工作交給opus，簡單工作與雜活交給sonnet。我沒給你配aos體系，所以咱們走回傳統wf/規矩，agent做事前都得讀過wf/規矩再開始。然後用繁體中文跟我對話。」
 - **派線流程**（已抄進 `wf/workflows/dispatch/aos-teams.md` 與規矩卡）：大部分任務＝opus 帶隊指揮 sonnet 蒐集→另一個 opus 彙總→fable 設計→opus 細化→opus 帶隊指揮 sonnet 實作；**低難度（含 tidy）＝opus 帶隊、sonnet 動手**。他點名用 codex CLI 時：astra≈opus、sol≈sonnet、先 `/fast`、一定設 goal 並確認設上、少寫少跑測試。
