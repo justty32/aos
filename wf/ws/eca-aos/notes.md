@@ -81,3 +81,5 @@
 - **12-09 13:40**：他說「按照wf/規矩整理收尾吧，接下來我就是用aos體系來開了」（第 285 段）。收尾做了：例行查中文版知識庫（三頁過期，線 `kbzh-1209` 補了 `c1812e355`）、查日索引（齊）、progress 加 `proto9-next`（`a61a0e354`）、HANDOFF 整條換成收尾版、推 `main`（常設例外；tag 沒推）。查行程時看到他 13:30 已經起了 aos9（kernel、tmux 畫面），沒碰。
 
 - **12-09 13:44**：他在 aos 體系裡開了新 session（`~/aos9` 的 `eca-claude`，Fable 5.2；aos 工具：now、json_get、json_ls、index_view、mail_send、mail_ls、mail_show）。開場逐字：「午安，這是在公司WSL，aos體系中，請先通讀wf/規矩。然後一樣，事情盡量交給agent做(大部分時候你就直接用claude task subagent)，你就負責跟我交流。普通工作交給opus，簡單工作與雜活交給sonnet。agent做事前也要讀過wf/規矩，簡單工作與雜活除外。並且用繁體中文跟我說話。」讀了 AGENTS、user 與三份分檔、規矩卡、aos-teams、WORKFLOWS、progress、HANDOFF、`$AOS_HOME/doc/agent.md`。三軸：信箱空、`wf/user` 沒新的（只有搬 thinking 那筆換路徑）、工作樹乾淨、claims 空。子 agent 照他說的用 Claude Code 自己的。等他開口。
+
+- **12-09 13:50**：他答（第 286 段）「1.能派的就先派，需要深入討論的就先放著。2.正常、試用起來還可以、可以收進規範。」原話檔記了（尾檔 10179 bytes，**下一段要開新檔 `第287段起.md`**）。派三條線（opus 帶隊）：`p9-shell-spec-1209`（條文收進規範＋規範夾過時路徑）、`p9-catchup-1209`（原型尾巴盤點與小項）、`p9-tails-1209`（progress 的 `_description` op、index_gen_desc、使用指南補段）。領地互不重疊；都不准裝進 `~/aos9`；16:40 前交完。洞 201 沒派（沒有他的原話），要問他。清單在待辦清單「13:50 補」。
