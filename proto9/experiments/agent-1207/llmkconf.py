@@ -1,0 +1,191 @@
+# llmkconf.py: the llm kernel's models and presets and how a call's argv is read (from llm-kernel, 12-09: the 300-line limit) -- S/llm/conf.json (llm kernel rules 1, 2; registering them there is ours), llm models and llm presets, llm call's argv (rule 3): the preset, --model, the flags, --from.
+import json, os
+
+import proclib as P
+from llmkbase import FLAGS, LIMIT, MODEL_TIMEOUT, FROM_MAX, KEY_TO_ENV, Bad
+
+
+class ConfMixin:
+    """The models and presets, and reading a call (a mixin of llm-kernel's LLMKernel)."""
+
+    # ----- the list of models and presets (llm kernel rules 1, 2; how they are registered is ours: S/llm/conf.json) -----
+    def load(self):
+        path = os.path.join(self.src, 'llm', 'conf.json')
+        try:
+            with open(path, encoding='utf-8') as fh:
+                conf = json.load(fh)
+        except (OSError, ValueError) as e:
+            self.log(f'no usable {path} ({type(e).__name__}); no models')
+            conf = {}
+        if not isinstance(conf, dict):
+            conf = {}
+        self.conf_dir = os.path.dirname(path)      # llm kernel 0.3.2 rule 1: a relative path in the list is from its folder
+        lim = conf.get('limit', LIMIT)
+        self.limit = lim if isinstance(lim, int) and lim >= 1 else LIMIT
+        for m in conf.get('models') or []:
+            why = self.model_in(m)
+            if why:
+                self.log(f'model {str(m.get("name") if isinstance(m, dict) else m)[:60]!r} left out: {why}')
+        for p in conf.get('presets') or []:
+            why = self.preset_in(p)
+            if why:
+                self.log(f'preset {str(p.get("name") if isinstance(p, dict) else p)[:60]!r} left out: {why}')
+        for m in conf.get('models') or []:     # ours: a key read from L's env leaves it, so the hooks and models L runs
+            if isinstance(m, dict) and isinstance(m.get('key_env'), str):     # do not get it (only a model's own, rule 9)
+                os.environ.pop(m['key_env'], None)
+        P.write_file(os.path.join(self.dir, 'models'), self.models_text())       # rule 1: the same as "llm models"
+        P.write_file(os.path.join(self.dir, 'presets'), self.presets_text())     # rule 2: the same as "llm presets"
+
+    def from_conf(self, p):
+        """llm kernel 0.3.2 rule 1: a relative path written in S/llm/conf.json is from the folder that file is in."""
+        return p if p.startswith('/') else os.path.normpath(os.path.join(self.conf_dir, p))
+
+    def model_in(self, m):
+        if not isinstance(m, dict):
+            return 'not an object'
+        name = m.get('name')
+        if not isinstance(name, str) or not name or name.startswith('-') or any(c.isspace() for c in name):
+            return 'a name is a word that does not start with "-"'
+        if name in self.models:
+            return 'the name is taken'
+        kind = [k for k in ('llm', 'openai') if k in m]
+        if len(kind) != 1:
+            return 'give one of "llm" (a root and its argv) or "openai" ({"url", "model"})'
+        if kind == ['llm']:
+            if not (isinstance(m['llm'], list) and m['llm'] and all(isinstance(x, str) for x in m['llm'])
+                    and m['llm'][0]):
+                return '"llm" is [a root, its argv...] (a relative root is from the folder of conf.json)'
+            m = dict(m, llm=[self.from_conf(m['llm'][0])] + list(m['llm'][1:]))
+        elif not (isinstance(m['openai'], dict) and isinstance(m['openai'].get('url'), str)
+                  and isinstance(m['openai'].get('model'), str)):
+            return '"openai" is {"url", "model"}'
+        flags = m.get('flags', [k for k, _ in FLAGS.values()])
+        if not isinstance(flags, list) or any(f not in [k for k, _ in FLAGS.values()] for f in flags):
+            return f'"flags" lists some of {", ".join(k for k, _ in FLAGS.values())}'
+        key = None
+        if m.get('key_file') is not None:      # rule 6: a file outside any root, 0600
+            kf = m['key_file']
+            if not isinstance(kf, str) or not kf:
+                return '"key_file" is a path (a relative one is from the folder of conf.json)'
+            kf = self.from_conf(kf)
+            try:
+                st = os.stat(kf)
+            except OSError:
+                return f'its key file {kf} is not there'
+            if st.st_mode & 0o077:
+                return f'its key file {kf} is open to others (mode {st.st_mode & 0o777:o}; it must be 600)'
+            if os.path.realpath(kf).startswith(os.path.realpath(self.root) + '/'):
+                return f'its key file {kf} is under the llm kernel\'s own root (anyone could print it)'
+            with open(kf, encoding='utf-8') as fh:
+                key = fh.read().strip()
+        elif m.get('key_env') is not None:     # rule 6: or L's own env
+            key = os.environ.get(str(m['key_env']), '') or None
+            if key is None:
+                return f'its key is to come from ${m["key_env"]}, which is not set'
+        self.models[name] = {'name': name, 'about': str(m.get('about', '')).replace('\t', ' ').replace('\n', ' '),
+                             'llm': m.get('llm'), 'openai': m.get('openai'), 'flags': flags,
+                             'efforts': m.get('efforts'), 'key_to_env': str(m.get('key_to_env') or KEY_TO_ENV),
+                             'timeout': m.get('timeout') if isinstance(m.get('timeout'), (int, float)) else MODEL_TIMEOUT}
+        if key:
+            self.keys[name] = key
+        return None
+
+    def preset_in(self, p):
+        if not isinstance(p, dict):
+            return 'not an object'
+        name = p.get('name')
+        if not isinstance(name, str) or not name or name.startswith('-') or any(c.isspace() for c in name):
+            return 'a preset name does not start with "-" and has no blank or TAB (rule 2)'
+        if name in self.presets:
+            return 'the name is taken'
+        args = p.get('args') or []
+        if not isinstance(args, list) or not all(isinstance(a, str) for a in args):
+            return '"args" is a list of strings (argv)'
+        try:
+            _, mod, fl, frm = self.parse(args)
+        except Bad as e:
+            return str(e)
+        if mod is not None or frm is not None:
+            return '--model and --from are not taken in "args" (the model is "model")'
+        model = p.get('model')
+        if model not in self.models:
+            return f'model "{model}" is not in the list'
+        try:
+            self.check_flags(model, fl)
+        except Bad as e:
+            return str(e)
+        self.presets[name] = {'model': model, 'args': list(args), 'flags': fl}
+        return None
+
+    def models_text(self):
+        return ''.join(f'{n}\t{m["about"]}\n' for n, m in self.models.items())
+
+    def presets_text(self):
+        return ''.join(f'{n}\t{p["model"]}\t{" ".join(p["args"])}\n' for n, p in self.presets.items())
+
+    # ----- llm call: the argv (rule 3) -----
+    def parse(self, argv):
+        """-> (preset or None, --model or None, {flag key: value} in the order given, --from or None); raises Bad."""
+        preset = mod = frm = None
+        fl = {}
+        i = 0
+        if argv and not argv[0].startswith('-'):
+            preset, i = argv[0], 1
+        while i < len(argv):
+            a = argv[i]
+            if not a.startswith('--'):
+                raise Bad(f'"{a}" is not a flag (the preset, when given, comes first)')
+            name, eq, val = a.partition('=')
+            if name not in FLAGS and name not in ('--model', '--from'):
+                raise Bad(f'unknown flag "{name}"; the flags are --model, {", ".join(FLAGS)}, --from')
+            if not eq:
+                if i + 1 >= len(argv):
+                    raise Bad(f'{name} needs a value')
+                val = argv[i + 1]
+                i += 1
+            i += 1
+            if name == '--model':
+                mod = val
+            elif name == '--from':
+                if not val or len(val) > FROM_MAX:
+                    raise Bad(f'--from is a name of 1 to {FROM_MAX} characters')
+                frm = val
+            else:
+                key, typ = FLAGS[name]
+                try:
+                    v = typ(val)
+                except ValueError:
+                    raise Bad(f'{name} takes {"a number" if typ is float else "a whole number" if typ is int else "a word"}, '
+                              f'not "{val}"')
+                if typ is str and not v:
+                    raise Bad(f'{name} is empty')
+                fl.pop(key, None)
+                fl[key] = v
+        return preset, mod, fl, frm
+
+    def check_flags(self, model, fl):
+        m = self.models[model]
+        for k, v in fl.items():
+            if k not in m['flags']:
+                raise Bad(f'model "{model}" does not take --{k.replace("_", "-")} (it takes: '
+                          f'{", ".join("--" + f.replace("_", "-") for f in m["flags"]) or "none"})')
+            if k == 'effort' and isinstance(m.get('efforts'), list) and v not in m['efforts']:
+                raise Bad(f'model "{model}" takes --effort {"|".join(map(str, m["efforts"]))}, not "{v}"')
+
+    def resolve_call(self, argv):
+        preset, mod, fl, frm = self.parse(argv)
+        if preset is not None and preset not in self.presets:
+            raise Bad(f'unknown preset "{preset}"; presets: {", ".join(self.presets) or "(none)"}')
+        if preset is None and mod is None:
+            raise Bad('give a preset or --model (there is no default model)')
+        model = mod if mod is not None else self.presets[preset]['model']
+        if model not in self.models:
+            raise Bad(f'unknown model "{model}"; models: {", ".join(self.models) or "(none)"}')
+        merged = dict(self.presets[preset]['flags']) if preset is not None else {}
+        for k, v in fl.items():
+            merged[k] = v
+        self.check_flags(model, merged)      # rule 3: the preset's and the call's together, as that model sees them
+        return preset, model, merged, frm or '-'
+
+    def fail_text(self, msg):
+        return f'llm kernel {self.root}: {msg}'

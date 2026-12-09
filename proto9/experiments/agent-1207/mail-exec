@@ -4,7 +4,7 @@ import os, socket, sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import aoslib as L
-import agentmail as M
+import mailspool as M
 
 HERE = os.path.abspath(sys.argv[0])      # X/agent/mail/.exec: do not follow the symlink
 X = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
