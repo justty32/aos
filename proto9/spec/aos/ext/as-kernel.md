@@ -1,4 +1,4 @@
-這份是 aos agent 的擴充 as-kernel 的現在全文：帶了它的 agent 也是一個 kernel，它起的子 agent 掛在它自己底下；從 agent・執行中的本體第27條整條搬出來的（名字 as-kernel、eca agent 先不帶它，兩樣都是暫定），UA 哪條到這裡哪條看 [../map/agent.md](../map/agent.md)。
+這份是 aos agent 的擴充 as-kernel 的現在全文：帶了它的 agent 也是一個 kernel，它起的子 agent 掛在它自己底下；從 agent・執行中的本體第27條整條搬出來的，UA 哪條到這裡哪條看 [../map/agent.md](../map/agent.md)。
 
 aos agent 擴充 as-kernel 0.1.0（需要 agent・執行中的本體 ≥ 0.3.0、kernel ≥ 0.2.0、proc ≥ 0.2.0；在agent・執行中的本體第21、53條的停與再起順序裡各加一步（第2條）；第27條那句講的是沒帶這個擴充的agent，不換）：
     1.執行中的本體也合kernel規範：X kernel <子指令>、X/kernel <子指令>、X/kernel/<子指令> 三種切法都叫得到。

@@ -59,7 +59,7 @@
 | [ext/compact.md](ext/compact.md) | compact | 0.1.1 | agent・執行中的本體 ≥ 0.2.0、proc ≥ 0.2.0 |
 | [ext/tools-call.md](ext/tools-call.md) | tools-call | 0.1.0 | agent・執行中的本體 ≥ 0.2.0、proc ≥ 0.2.0；在 agent・執行中的本體第5條加一個返回碼4，那條「其他非0」換成指3、4以外 |
 | [ext/llm-self.md](ext/llm-self.md) | llm-self | 0.1.0 | agent・執行中的本體 ≥ 0.2.0；換掉agent・執行中的本體第36條裡「hook、llm、人的殼沒有AOS_AGENT_SELF，不會自動帶」那一句 |
-| [ext/as-kernel.md](ext/as-kernel.md) | as-kernel（暫定名） | 0.1.0 | agent・執行中的本體 ≥ 0.3.0、kernel ≥ 0.2.0、proc ≥ 0.2.0；在agent・執行中的本體第21、53條的停與再起順序裡各加一步 |
+| [ext/as-kernel.md](ext/as-kernel.md) | as-kernel | 0.1.0 | agent・執行中的本體 ≥ 0.3.0、kernel ≥ 0.2.0、proc ≥ 0.2.0；在agent・執行中的本體第21、53條的停與再起順序裡各加一步 |
 
 每個檔的對照表在 [map/](map/README.md)，檔名同名；擴充 goal、compact、tools-call、as-kernel 是從 agent・執行中的本體切出來的，對照表併在 [map/agent.md](map/agent.md)，llm-self 的在 [map/ext-llm-self.md](map/ext-llm-self.md)。hook介面是 12-08 從 agent・執行中的本體與 llm kernel 切出來的（第 209、210 段），對照表在 [map/hook.md](map/hook.md)。llm介面（呼叫 llm 的格式）是同一天從 agent・執行中的本體切出來的（第 211、212 段），對照表在 [map/llm.md](map/llm.md)。
 

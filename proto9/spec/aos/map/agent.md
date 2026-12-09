@@ -391,7 +391,7 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 
 ### agent.md 0.3.0、ext/as-kernel.md 0.1.0（2026-12-09，第27條搬去擴充 as-kernel）
 
-使用者第 239 段（見 [../../aos-原話.md](../../aos-原話.md)）：「agent怎麽會帶kernel規範...喔，子agent。Hmm，這應該要屬於dlc類別，因爲很多時候不需要子agent功能」；第 244 段回頂層問的兩題（1 整條第27條搬去擴充、主線一個字都不留；2 沒帶擴充的 agent 要起別的 agent，走 `AOS_KERNEL` 平放）：「第27條兩題 <- 對」。擴充的名字 as-kernel、eca agent 先不帶它，兩樣都是頂層暫定的，他還沒定；ext/as-kernel.md 第一行寫明了暫定。
+使用者第 239 段（見 [../../aos-原話.md](../../aos-原話.md)）：「agent怎麽會帶kernel規範...喔，子agent。Hmm，這應該要屬於dlc類別，因爲很多時候不需要子agent功能」；第 244 段回頂層問的兩題（1 整條第27條搬去擴充、主線一個字都不留；2 沒帶擴充的 agent 要起別的 agent，走 `AOS_KERNEL` 平放）：「第27條兩題 <- 對」。擴充的名字 as-kernel、eca agent 不帶它：第一筆（98a0d9795）時是頂層暫定的，ext/as-kernel.md 第一行與兩張擴充表寫了暫定；使用者第 245 段「都按照推薦」定了這兩樣，同一天拿掉暫定的字（只動第一行與表，條文與檔頭沒動，版號不升）。
 
 主線拿掉一整條，是不相容的改動（照著 0.2.x 讀的實作，agent 本來就是 kernel），照同一天 kernel、llm kernel、proc 升 0.3.0 的先例升中間一位：agent・執行中的本體 0.2.2 → 0.3.0。條號不重排（[../README.md](../README.md)「拿掉的條留空號（寫「（已拿掉）」）」）；第27條留空號，空號後面接一句指路。
 
@@ -411,7 +411,7 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 - 第21、53條：沒帶擴充的 agent 沒有「它起的proc」（平放的歸管它的 kernel），留著那幾個字會指到空號；搬去擴充第2條，比照 12-08 把第26條設定那一串裡的「goal」搬去 ext/goal 第3條的做法。
 - 樹狀檢視（第 239 段當晚講的：照路徑換算靠的是下屬掛在上司自己底下）：只有帶這個擴充的 agent 起的才掛在它底下；沒帶的平放，路徑上看不出誰起的誰。條文沒寫這件事。
 - 別的檔：kernel 第29條第三行、第33條原本引agent・執行中的本體第27條，改成引擴充as-kernel第1條（kernel 0.3.0 → 0.3.1，見 [kernel.md](kernel.md)）。timer 第9條「把timer加在管它的那隻agent上（例如 P agent timer add --at 09:00 -- P kernel wake 3）」沒有引第27條的字，沒改；管它的是 agent 只在那隻帶了這個擴充時才會有，意思要不要跟著改是題目。timer 第1條「不在X/kernel/procs」、mail 第10條「例如它的子agent」、kernel 第4條「例如起一隻子agent」照原字留：沒帶擴充時前一句照樣成立（X/kernel 不存在），後兩句是舉例，平放起的也叫得成子 agent。
-- eca agent 的檔頭不加 as-kernel（暫定）；eca.md 裡沒有靠「eca 自己是 kernel」的句子。
+- eca agent 的檔頭不加 as-kernel（第 245 段定的）；eca.md 裡沒有靠「eca 自己是 kernel」的句子。
 - agent.md 檔頭的需要不變：kernel 還有第7、26條（start、wake）、第27條的指路（kernel 第4條）、第28條（kernel 第5條）、第35條、第44、53、60條（kernel 第3條）用到。
 
 ## 拿不準的
