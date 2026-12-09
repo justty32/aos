@@ -65,7 +65,7 @@ def into_screen(cli, req, root, wait):
         return fail(1, f'{head} and {cli} has no inbox to put the words into (eca-a2a rule 7: blocked); {then}')
     if A.slashed(items):
         return fail(1, f'{head} and a sentence of this round starts with "/" (eca-a2a rule 8: not put in, blocked): type '
-                       f'it in the screen yourself (tmux attach -t {name}), or {then}')
+                       f'it in the screen yourself ({E.attach_cmd(root)}), or {then}')
     rc, text = A.run(root, items, wait, lambda: E.screen_open(root))
     if rc == 0:
         sys.stdout.write(json.dumps({'text': text}, ensure_ascii=False) + '\n')

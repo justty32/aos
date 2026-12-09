@@ -1,4 +1,4 @@
-# tests/17-round13.sh: run.sh section 17 (round 13: the llm kernel, llm-kernel.md 0.2.0, since round 14 0.3.0, ./llm-kernel; the user area that was here, ./user-brain and ./aos-user, was taken out in round 15); sourced by run.sh in order, it goes on from the state the sections before it left (the kernel $K, newagent, the test .sock servers). Every wait polls a condition (the machine is often loaded). Not a script of its own.
+# tests/17-round13.sh: run.sh section 17 (round 13: the llm kernel, llm-kernel.md 0.2.0, since round 14 0.3.0, ./llm-kernel); sourced by run.sh in order, it goes on from the state the sections before it left (the kernel $K, newagent, the test .sock servers). Every wait polls a condition (the machine is often loaded). Not a script of its own.
 echo; echo "# 17. round 13: the llm kernel (llm kernel 0.2.0)"
 
 # --- the llm kernel L: a source folder whose .exec is ./llm-kernel and whose llm/conf.json lists the models ---
@@ -243,6 +243,5 @@ c "17.15 ... its ledger line says rc 1" grep -q '"from": "k1".*"rc": 1}' "$LG"
 c "17.15 ... its fake-llm (--max-tokens 4242) is not left running" bash -c '! pgrep -f "$0/fake-llm --max-tokens 4242" > /dev/null' "$ME"
 "$C" "$K" kernel start lk > /dev/null; waitfor '[ -S "$L17/.sock" ]' 200
 
-# the user area (17.20-17.34, ./user-brain, ./aos-user) was taken out in round 15: there is no user area any more
-# (aos-原話 part 251); an llm that answers 3 is covered by section 20 (20.7)
+# an llm that answers 3 is covered by section 20 (20.7)
 kill "$FO17" 2>/dev/null; wait "$FO17" 2>/dev/null      # the fake OpenAI server of this section

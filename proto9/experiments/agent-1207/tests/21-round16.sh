@@ -107,6 +107,8 @@ xt "21.1 eca-llm's own flags (ours): agent llm set <eca-llm> claude --a2a --a2a-
 xt "21.1 ... peek status: the cli line has the CLI's flags only; a fifth line a2a: on, wait 2 s" 0 '^a2a: on, wait 2 s$' "$C" "$X21E" eca peek status
 c "21.1 ... (cli: claude)" bash -c 'printf "%s\n" "$0" | grep -qx "cli: claude"' "$OUT"
 xt "21.1 eca open -> 0, the screen's name" 0 "^$SN21\$" "$C" "$X21E" eca open
+c "21.1 ... (user 12-09 paragraph 287) the line before the name: attach: tmux -L <name> attach -t <name>" [ "$(printf '%s\n' "$OUT" | tail -2 | head -1)" = "attach: tmux -L $SN21 attach -t $SN21" ]
+c "21.1 ... the screen is on its own tmux server (tmux -L <name>), not on the default one" bash -c 'tmux -L "$0" has-session -t "=$0" && ! tmux has-session -t "=$0" 2>/dev/null' "$SN21"
 c "21.1 ... the screen's claude got --settings <X/eca/a2a/settings.json> (nothing of the user's own settings written)" waitfor 'grep -q -- "--settings $X21E/eca/a2a/settings.json" "$E21/screen-argv.log"' 200
 c "21.1 ... the settings: crossSessionInbound accept, SessionStart, UserPromptSubmit and Stop run eca-a2a-hook <X>" python3 -c 'import json,sys
 d=json.load(open(sys.argv[1]))
@@ -174,7 +176,7 @@ mode21 die
 xt "21.8 (eca open)" 0 '' "$C" "$X21E" eca open
 waitfor 'grep -q "\"ev\": \"start\"" "$EV21"' 200
 IN='{"system": "", "history": [], "tools": [], "round": [{"id": "m1", "text": "hi"}]}' xt "21.8 eca-a2a rule 6: taken in, then the CLI quits (the screen goes) -> 1 (not 3), says the screen closed before the turn finished" E1 'the eca screen closed before the CLI finished' env AOS_AGENT_SELF="$X21E" "$ME/eca-llm" claude --a2a --a2a-wait 2
-c "21.8 ... (the screen is gone)" bash -c '! tmux has-session -t "=$0" 2>/dev/null' "$SN21"
+c "21.8 ... (the screen is gone)" bash -c '! tmux -L "$0" has-session -t "=$0" 2>/dev/null' "$SN21"
 xt "21.8 (eca open again)" 0 '' "$C" "$X21E" eca open
 waitfor 'grep -q "\"ev\": \"start\"" "$EV21"' 200
 : > "$E21/ran.log"
@@ -213,7 +215,7 @@ xt "21.10 (without eca-a2a: --no-a2a, eca open)" 0 '' "$C" "$X21E" agent llm set
 xt "21.10 ... (eca open)" 0 '' "$C" "$X21E" eca open
 x "$C" "$X21E" agent ask blocked then killed; IK21=$(printf '%s\n' "$OUT" | tail -1)
 t "21.10 ask while open: blocked, 3" T 'the eca screen is open'
-tmux kill-session -t "=$SN21"
+tmux -L "$SN21" kill-session -t "=$SN21"
 xt "21.10 hole 180: the screen killed with tmux (not eca close): the round runs by itself within a few s" 0 '^cli -p: blocked then killed$' "$C" "$X21E" agent listen "$IK21"
 "$C" "$K21" kernel rm --kill "$I21" > /dev/null
 

@@ -6,6 +6,8 @@
 
 ## 現在的樣子
 
+**12-09 補（線 p9-catchup-1209）**：eca 的畫面改開在自己的一台 tmux 伺服器（`tmux -L <畫面名>`，不開在使用者平常那台；`eca open` 最後一行照舊是畫面名，前一行印 `attach: tmux -L <名> attach -t <名>`；`peek status` 的 screen 行同；使用者第 287 段）；`aoscall` 介面的 `AOS_CALL_PREFER` 改名 `AOSCALL_PREFER`（第 287 段，舊名不認）；`agent tools add --name` 與 `aos-mcp` 也照 tooldef 第1條檢查名字；`tests/shell.sh` 掛進 `run.sh` 第 23 節；`run.sh` 的暫存夾可用 `RUN_SH_SCRATCH` 指定。
+
 **結論（12-09，第十七輪做完）：走 `.sock`、`.in/.out` 時帶空白、換行、空的、以 `"` 開頭的參數由發起端寫成 JSON 字串、收的那邊讀回來（基礎通用規範 0.4.0 呼叫第3條a；寫一行、讀一行是 `aoslib.argv_line`／`read_argv_line`），`agent ask "hi hello"` 經 `.sock` 跟自己執行收到的一樣；擴充 eca-a2a 改成預設開著（使用者第 263 段，`--no-a2a` 關）；安裝附的 `eca-claude` 改成 Claude Code 功能全開、`--dangerously-skip-permissions` 什麼都不問（第 266、267 段），系統提示加一句「aos 投進來的話是你的工作」（洞 198 甲，第 269 段）；照的規範改成 tag `spec-1209`；測試數字見 [各輪紀錄](docs/各輪紀錄.md) 第十七輪，洞在 [洞191起-第十七輪](../../../thinking/2026-12/09/洞191起-第十七輪.md)。** 第十六輪的結論：擴充 [eca-a2a](../../spec/aos/ext/eca-a2a.md) 0.2.0 做了（只有 Claude Code；llm 的 argv 寫 `--a2a` 才開），洞 179、180、181 照使用者選的甲做了；`./run.sh` 1424 項 PASS、0 FAIL，`./eca.sh` 69 項 PASS、0 FAIL、0 SKIP，見 [各輪紀錄](docs/各輪紀錄.md) 第十六輪，洞在 [洞182起-第十六輪](../../../thinking/2026-12/09/洞182起-第十六輪.md)。** 第十五輪的結論：找法改成預設從深的開始（出廠定義夾放 `.aosm` shallow）、使用者專區拿掉、幾件小的與 eca 畫面開著時擋掉，見下一段「照的規範」與 [各輪紀錄](docs/各輪紀錄.md) 第十五輪；測試數字在各輪紀錄。** 第十四輪的結論：第十三輪的那些，加上 eca 0.2.0（接真的 Claude Code、codex、pi，經 aos mcp 叫得到 agent 的工具）、aos mcp（`aos-mcp`，規範還沒有，自己定的）、擴充 llm-self，跟上基礎通用規範 0.2.0 與 llm kernel 0.3.0；`./run.sh` 1358 項 PASS、0 FAIL（約 185（184～188）秒，不連網），`./eca.sh`（真的 CLI，要跑才跑）47 項 PASS、0 FAIL、0 SKIP（36 秒），`./real.sh` 這次 proxy 沒開、印 SKIP（上一次的結果照舊在 `real-out.txt`）。** 這輪的在 [各輪紀錄](docs/各輪紀錄.md) 的「第十四輪之三」，洞在 [洞164起-第十四輪](../../../thinking/2026-12/09/洞164起-第十四輪.md)；安裝成 `$AOS_HOME` 用 [`proto9/install/`](../../install/README.md)。
 
 第十三輪的結論（12-08）：base、kernel、proc、hook（agent 與 llm kernel 兩邊）、llm、agent-src、tooldef、agent、timer、mail、擴充 goal、tools-call、compact，加上這輪的 llm kernel 與使用者專區都做了；`./run.sh` 1305 項 PASS、0 FAIL（約 400（385～417） 秒，不連網），`./real.sh` 用 `chatgpt-gpt-6-sol` 36 項 PASS、0 FAIL（約 50 秒）。** 這輪做了什麼、哪幾條沒測到，寫在 [各輪紀錄](docs/各輪紀錄.md) 的「第十三輪」；碰到的洞在 [洞134起-第十三輪](../../../thinking/2026-12/08/洞134起-第十三輪.md)。**第十四輪之一（12-08 16:20）**：做了擴充 llm-self 0.1.0（agent 叫 llm 時給 `AOS_AGENT_SELF`）與使用者專區 0.2.1 第 3 條新補的那句（answer 時 U 正在停算叫不動），測試是第 18 節，`./run.sh` 結果見各輪紀錄「第十四輪之一」；第十四輪其餘的（eca、安裝程式、proto9/home 退場）12-09 做完（上面）。12-08 第十二輪之後拆過檔（報告在 [原型拆檔-1208](../../../thinking/2026-12/08/原型拆檔-1208.md)）。
@@ -74,11 +76,11 @@
 | `agentgoal.py` | 擴充 goal：`agent goal …`、提醒 |
 | `agentcalls.py` | 收到的呼叫怎麼分：proc 自己的（`ctl stop`、`state`、`src`、`log`、`cwd`）、`kernel …` 交給 kernlib、`agent …` 分給各部分、`agent history …` |
 | `agentmail.py` | mail 0.2.2：信的檢查、spool（`mail-exec` 也用）、`MailMixin`（put、send、ls、show、rm、new_mail） |
-| `proclib.py` | 第十三輪：不是 agent 的 proc 的共用部分（現在只有 `llm-kernel` 用；`user-brain` 第十五輪拿掉了）（寫 `X/state`、開 `X/.sock` 與 `X/<領域>/.sock`、`ctl stop`／`state`／`log`、SIGTERM、看叫的人有沒有整個斷線） |
+| `proclib.py` | 第十三輪：不是 agent 的 proc 的共用部分（現在只有 `llm-kernel` 用）（寫 `X/state`、開 `X/.sock` 與 `X/<領域>/.sock`、`ctl stop`／`state`／`log`、SIGTERM、看叫的人有沒有整個斷線） |
 | `oailib.py` | 第十三輪：llm 介面 ⇄ OpenAI chat completions 的轉換（從 `llm/litellm` 搬出來，`llm-kernel` 也用） |
 | `ecalib.py` | 第十四輪：`eca-llm` 與 `agenteca.py` 共用：三家 CLI 的命令列（一輪的、畫面的）、怎麼接 `aos-mcp`、對話 id 記在 `X/eca/session.json`；第十六輪：`eca-llm` 自己的旗標 `--a2a`、`--a2a-wait` |
 | `ecaa2a.py` | 第十六輪：擴充 eca-a2a：寫畫面的 `--settings`、讀 hook 記的事件、把話投進 Claude Code 的收件口、等收到與答完 |
-| `agenteca.py` | 第十四輪：eca 領域（`EcaMixin`）：`X eca open|close|watch|peek`，畫面是 tmux |
+| `agenteca.py` | 第十四輪：eca 領域（`EcaMixin`）：`X eca open|close|watch|peek`，畫面是 tmux（12-09 起每個畫面自己一台伺服器 `tmux -L <畫面名>`，不開在使用者平常那台；`ecalib.tmux_argv`、`attach_cmd`） |
 | `agenttimer.py` | agent 這邊的 timer：`TimerLink` 起 `./timerproc`、用 JSON 行講話、當掉再開、把 `agent timer …` 交給它 |
 
 範例與出廠的：
@@ -97,7 +99,9 @@
 | `run.sh`、`out.txt` | 一鍵驗收與上一次的結果；`run.sh` 依序 source 下面的檔 |
 | `tests/lib.sh` | 共用函式：`ok`、`no`、`x`、`t`、`xt`、`c`、`waitfor` 與幾個小查詢 |
 | `tests/fixtures.sh` | 第 1 節之前的準備：測試用的 hook、工具、`.in/.out` 與 `.sock` 小伺服器、kernel `$K`、`newagent` |
-| `tests/01-call-format.sh` … `tests/22-round17.sh`、`tests/13-end.sh` | 每一節一個檔（見下一節的表）；第 17 節是第十三輪（llm kernel；使用者專區那段第十五輪拿掉），第 18 節是第十四輪之一（擴充 llm-self；使用者專區那段第十五輪拿掉），第 19 節是第十四輪之三（aos mcp 當 MCP client 打、`eca-llm` 與 eca 領域不起 CLI 的部分），第 20 節是第十五輪（找法從深的開始、llm 回 3 再失敗再答、洞 173、畫面開著時擋掉、llm kernel 相對路徑、tooldef 0.3.0），第 21 節是第十六輪（eca-a2a 用假的 `claude` 與假收件口、洞 179～181），第 22 節是第十七輪（第3條a：自己執行、`.sock`、`.in/.out`、kernel procs 拿到一樣的參數，三種格式不對，`proto9/tool` 的 call.py；eca-a2a 預設開著） |
+| `tests/01-call-format.sh` … `tests/22-round17.sh`、`tests/13-end.sh` | 每一節一個檔（見下一節的表）；第 17 節是第十三輪（llm kernel），第 18 節是第十四輪之一（擴充 llm-self），第 19 節是第十四輪之三（aos mcp 當 MCP client 打、`eca-llm` 與 eca 領域不起 CLI 的部分），第 20 節是第十五輪（找法從深的開始、llm 回 3 再失敗再答、洞 173、畫面開著時擋掉、llm kernel 相對路徑、tooldef 0.3.0），第 21 節是第十六輪（eca-a2a 用假的 `claude` 與假收件口、洞 179～181），第 22 節是第十七輪（第3條a：自己執行、`.sock`、`.in/.out`、kernel procs 拿到一樣的參數，三種格式不對，`proto9/tool` 的 call.py；eca-a2a 預設開著） |
+| `tests/23-catchup.sh` | 第 23 節（12-09 線 p9-catchup-1209）：`agent tools add --name` 與 `aos-mcp` 兩邊的工具名字（tooldef 第1條）；跑 `tests/shell.sh`、把它的 PASS／FAIL 算進總數 |
+| `tests/shell.sh`、`tests/shell_pty.py` | `aoscall` 介面（不帶參數進的 zsh）的測試，自己開 pty、不用終端機，要 zsh；單獨跑 `tests/shell.sh [原型夾]`，`run.sh` 第 23 節也跑它 |
 | `eca.sh`、`eca-out.txt` | 接真的 CLI 跑 eca 與上一次的結果（不在 PATH 或沒登入的標 SKIP） |
 | `real.sh`、`real-out.txt` | 真模型跑幾題與上一次的結果（proxy 沒開就 SKIP） |
 

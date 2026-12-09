@@ -1,12 +1,13 @@
 #!/bin/bash
-# shell.sh: tests of the aoscall shell (bare `aoscall` starts a zsh with the aos entries of the folder); usage: tests/shell.sh [PROTO]
+# shell.sh: tests of the aoscall shell (bare `aoscall` starts a zsh with the aos entries of the folder; a pty of its own, no terminal needed); also run by run.sh section 23; usage: tests/shell.sh [PROTO]   (env SHELL_SH_SCRATCH: where test-<time>-XXXX/ goes)
 [ -n "$SHELL_SH_CAPPED" ] || SHELL_SH_CAPPED=1 exec timeout -k 10 120 bash "$0" "$@"   # the whole run is capped at 120 s
 P=$(cd "${1:-$(dirname "$0")/..}" && pwd) || exit 2
 HERE=$(cd "$(dirname "$0")" && pwd)
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
 export PYTHONDONTWRITEBYTECODE=1
-mkdir -p ~/.aos/scratch/aoscall-shell
-W=$(mktemp -d ~/.aos/scratch/aoscall-shell/test-$(date +%Y%m%d-%H%M%S)-XXXX) || exit 2
+SCR=${SHELL_SH_SCRATCH:-$HOME/.aos/scratch/aoscall-shell}     # run.sh section 23 gives its own scratch
+mkdir -p "$SCR" || exit 2
+W=$(mktemp -d "$SCR/test-$(date +%Y%m%d-%H%M%S)-XXXX") || exit 2
 mkdir -p "$W/tmp" "$W/o"
 PASS=0; FAIL=0
 ok() { PASS=$((PASS+1)); echo "PASS $1"; }
@@ -151,7 +152,7 @@ exit
 X
 pty s2 "$W/t1" "$W/home-b" "ZDOTDIR=$W/home-b/zd"
 cat > "$W/s3.steps" <<'X'
-AOS_CALL_PREFER=target
+AOSCALL_PREFER=target
 whence -w print > $TW/14
 ls -l </dev/null > $TW/32
 cd ../t2
@@ -192,7 +193,7 @@ else no "2.11 exit -> EXIT 0, .zshrc unchanged, no extra files in home" "$ex; ex
 
 echo "# 3. ZDOTDIR, prefer, no handler"
 eq "3.1 ZDOTDIR home: ZD_MARK=1 and ZDOTDIR restored" "$(rd 31a | tr -d '\r') $(rd 31b | tr -d '\r')" "1 $W/home-b/zd"
-eq "3.2 AOS_CALL_PREFER=target: ls -l goes to t1/ls" "$(rd 32 | tr -d '\r')" '["-l"]'
+eq "3.2 AOSCALL_PREFER=target: ls -l goes to t1/ls" "$(rd 32 | tr -d '\r')" '["-l"]'
 r33=$(rd 33)
 if grep -qx agent <<<"$r33" && ! grep -q '^\[' <<<"$r33"; then ok "3.3 after cd to t2, ls is the real ls again"; else no "3.3 after cd to t2, ls is the real ls again" "$r33"; fi
 eq "3.4 no handler: zsh's own message, 127" "$(rd 34 | tr -d '\r') $(rd 34rc | tr -d '\r')" "zsh: command not found: nosuch2 127"

@@ -4,12 +4,12 @@
 # and checks the installed tree did not change. Prints PASS/FAIL per item and "TOTAL: N PASS, M FAIL".
 # Step 6: also the base tool pack, src/eca-claude, doc/agent.md and aos9-up/aos9-down (start, run again, a cut-off with
 # kill -9 and a letter put in while it is down, stop, wake), all with the fake model.
-# usage: proto9/install/test.sh > out.txt 2>&1      scratch: ~/.aos/scratch/install/test-<time>-XXXX/ (left in place)
+# usage: proto9/install/test.sh > out.txt 2>&1      scratch: ${INSTALL_TEST_SCRATCH:-~/.aos/scratch/install}/test-<time>-XXXX/ (left in place)
 [ -n "${INSTALL_TEST_CAPPED:-}" ] || INSTALL_TEST_CAPPED=1 exec timeout -k 10 300 "$0" "$@"
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
 umask 022
 HERE=$(cd "$(dirname "$(realpath "$0")")" && pwd)
-SCR=$HOME/.aos/scratch/install; mkdir -p "$SCR" || exit 2
+SCR=${INSTALL_TEST_SCRATCH:-$HOME/.aos/scratch/install}; mkdir -p "$SCR" || exit 2
 W=$(mktemp -d "$SCR/test-$(date +%Y%m%d-%H%M%S)-XXXX") || exit 2
 echo "scratch: $W"
 H=$W/home          # the AOS_HOME under test
@@ -21,7 +21,7 @@ no() { FAIL=$((FAIL+1)); echo "FAIL $1${2:+ -- $2}"; }
 c() { local n=$1; shift; if "$@" >/dev/null 2>&1; then ok "$n"; else no "$n"; fi; }
 # waitfor COND TENTHS: poll a condition every 0.1 s, up to TENTHS tries (no fixed sleep)
 waitfor() { local i=0; while [ $i -lt "$2" ]; do eval "$1" && return 0; sleep 0.1; i=$((i+1)); done; return 1; }
-cleanup() { [ -n "$KPID" ] && kill "$KPID" 2>/dev/null; wait 2>/dev/null; }
+cleanup() { [ -n "$KPID" ] && kill "$KPID" 2>/dev/null; for s in "$W"/tmux/tmux-*/*; do [ -S "$s" ] && tmux -S "$s" kill-server 2>/dev/null; done; wait 2>/dev/null; }
 trap cleanup EXIT
 snap() { find "$H" -printf '%P %y %m %s %T@ %l\n' | LC_ALL=C sort; }
 
@@ -95,6 +95,8 @@ c "2.27 lib/agent-1207/ has aoscallsh.py and aoscall-shell.zsh (a bare aoscall o
   bash -c '[ -f "$0/aoscallsh.py" ] && [ -f "$0/aoscall-shell.zsh" ] && { ! command -v zsh >/dev/null || zsh -n "$0/aoscall-shell.zsh"; }' "$H/lib/agent-1207"
 for x in aos9-up aos9-down; do
   c "2.23 bin/$x: a link into lib/aos9/, executable" bash -c '[ -L "$0" ] && [ -x "$0" ] && [ "$(realpath "$0")" = "$1/lib/aos9/$2" ]' "$H/bin/$x" "$H" "$x"
+  c "2.28 $x --help -> 0, its header only (ends with the exit line, no line of the script itself)" \
+    bash -c 'o=$("$0" --help) && [ "$(printf "%s\n" "$o" | tail -1 | cut -c1-5)" = "exit:" ] && ! printf "%s\n" "$o" | grep -q -e "^set -u" -e "case \""' "$H/bin/$x"
 done
 
 export AOS_HOME=$H
@@ -189,10 +191,13 @@ c "5.4 the running things are under the run folder, not AOS_HOME (rule 11)" test
 
 echo; echo "# 6. aos9-up / aos9-down (step 6): the eca from src/eca-claude, a second kernel, a cut-off, stop, wake"
 R9=$W/run9; export AOS9_RUN=$R9 AOS9_CWD=$W
-X=$R9/main/kernel/procs/eca-claude
+unset TMUX; export TMUX_TMPDIR=$W/tmux; mkdir -p "$TMUX_TMPDIR"     # tmux servers of this test only (never the user's)
+X=$R9/main/kernel/procs/eca-claude; SX=aos-eca-$(printf '%s' "$X" | sha1sum | cut -c1-10)
 OUT=$(aos9-up 2>&1); rc=$?
 [ $rc = 0 ] && printf '%s\n' "$OUT" | grep -q "^aos9-up: started the eca: $X " && printf '%s\n' "$OUT" | grep -q "^eca-claude	running	$H/src/eca-claude$" \
   && ok "6.1 aos9-up -> 0: kernel main at \$AOS9_RUN/main, the eca from src/eca-claude running" || no "6.1 aos9-up" "rc=$rc: $OUT"
+printf '%s\n' "$OUT" | grep -qxF "aos9-up: its screen: aoscall $X eca open; then: tmux -L $SX attach -t $SX" \
+  && ok "6.1b ... prints how to open and attach to its screen (its own tmux server, tmux -L <name>)" || no "6.1b attach line" "$OUT"
 OUT=$(aoscall "$X" cwd 2>&1)
 [ "$OUT" = "$W" ] && ok "6.2 the eca's cwd is AOS9_CWD" || no "6.2 the eca's cwd" "$OUT"
 OUT=$(aoscall "$X" agent tools ls 2>&1); rc=$?
@@ -248,9 +253,13 @@ waitfor '[ "$(aoscall "$X" agent status)" = idle ] && aoscall "$X" agent history
   && ok "6.15 the letter put while it was down came in (new_mail: the eca was told and answered)" || no "6.15 the letter came in" "$(aoscall "$X" agent history ls 2>&1 | tail -2)"
 OUT=$(aoscall "$X" log 2>&1)
 ! printf '%s' "$OUT" | grep -q Traceback && ok "6.16 no Traceback in the eca's log" || no "6.16 Traceback in the log"
+tmux -L "$SX" new-session -d -s "$SX" sleep 300; tmux new-session -d -s usermark sleep 300   # a stand-in screen; a "user's" tmux
 OUT=$(aos9-down 2>&1); rc=$?
 [ $rc = 0 ] && printf '%s\n' "$OUT" | grep -q '^aos9-down: kernel main stopped' && printf '%s\n' "$OUT" | grep -q '^aos9-down: kernel alt stopped' \
   && ok "6.17 aos9-down -> 0: kernels main and alt stopped" || no "6.17 aos9-down" "rc=$rc: $OUT"
+printf '%s\n' "$OUT" | grep -q "^aos9-down: closed the screen $SX" && ! tmux -L "$SX" has-session 2>/dev/null && tmux has-session -t =usermark \
+  && ok "6.17b ... the screen's own tmux server ended whole; the other (default) tmux server untouched" || no "6.17b screen server" "$OUT"
+tmux kill-server 2>/dev/null     # the stand-in "user's" server, in this test's TMUX_TMPDIR
 waitfor '[ -z "$(pgrep -f -- "$W")" ]' 50 && ok "6.18 ... no process left with the scratch folder in its command line" || no "6.18 processes left" "$(pgrep -af -- "$W")"
 c "6.19 ... the registries say sleeping (the eca in main and alt, the subagent in the eca's)" \
   bash -c 'for f in "$0/main/kernel/registry.json" "$0/alt/kernel/registry.json" "$1/kernel/registry.json"; do grep -q "\"status\": \"sleeping\"" "$f" && ! grep -q "\"status\": \"running\"" "$f" || exit 1; done' "$R9" "$X"

@@ -13,7 +13,7 @@
 #          them the subagents it still had as running, and so on down; procs someone stopped stay stopped.
 # exit: 0 all up, 1 something did not come up (said on stdout), 2 bad use.
 set -u
-case "${1:-}" in -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
+case "${1:-}" in -h|--help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
 [ $# -eq 0 ] || { echo "error: aos9-up: no arguments (see aos9-up --help)"; exit 2; }
 [ -n "${AOS_HOME:-}" ] || { echo "error: aos9-up: AOS_HOME is not set (home.md rule 1)"; exit 2; }
 case "$AOS_HOME" in /*) ;; *) echo "error: aos9-up: AOS_HOME must be absolute"; exit 2;; esac
@@ -106,6 +106,9 @@ for n in $names; do
     if kcall "$K" kernel exec --cwd "$CWD" "$ECA"; then
       id=$(printf '%s\n' "$out" | tail -n 1)
       echo "aos9-up: started the eca: $K/kernel/procs/$id (cwd $CWD)"
+      # its screen runs on a tmux server of its own named like it (ecalib.py: aos-eca-<sha1 of the root>[:10])
+      s=aos-eca-$(printf '%s' "$K/kernel/procs/$id" | sha1sum | cut -c1-10)
+      echo "aos9-up: its screen: aoscall $K/kernel/procs/$id eca open; then: tmux -L $s attach -t $s"
     else
       echo "aos9-up: error: kernel exec $ECA failed: $(printf '%s' "$out" | tail -n 1)"; BAD=1
     fi

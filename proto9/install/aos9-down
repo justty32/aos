@@ -1,12 +1,13 @@
 #!/bin/bash
 # aos9-down: stops what aos9-up started -- each kernel under AOS9_RUN gets "ctl stop" (it puts its procs to sleep, so the
-# next aos9-up wakes them), then the eca screens (tmux sessions) of every agent under it are closed and their CLIs
-# waited for. Safe to run again: a kernel that is down is left alone.
+# next aos9-up wakes them), then the eca screens of every agent under it are closed -- each is a tmux server of its own
+# (tmux -L <screen name>), ended whole; the user's own tmux is never touched -- and their CLIs waited for.
+# Safe to run again: a kernel that is down is left alone.
 # usage: aos9-down          (no arguments)
 # env:   AOS_HOME (required), AOS9_RUN (default: the folder next to AOS_HOME named run) -- the same as aos9-up
 # exit: 0 all stopped and nothing of ours left running, 1 something is left (listed on stdout), 2 bad use.
 set -u
-case "${1:-}" in -h|--help) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
+case "${1:-}" in -h|--help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
 [ $# -eq 0 ] || { echo "error: aos9-down: no arguments (see aos9-down --help)"; exit 2; }
 [ -n "${AOS_HOME:-}" ] || { echo "error: aos9-down: AOS_HOME is not set (home.md rule 1)"; exit 2; }
 case "$AOS_HOME" in /*) ;; *) echo "error: aos9-down: AOS_HOME must be absolute"; exit 2;; esac
@@ -18,7 +19,7 @@ BAD=0
 
 up() { [ "$(timeout -k 1 5 "$CALL" "$1" state </dev/null 2>/dev/null | head -n 1)" = running ]; }
 alive() { [ -n "$1" ] && kill -0 "$1" 2>/dev/null && ! grep -q '^[^)]*) Z' "/proc/$1/stat" 2>/dev/null; }
-# screens K: the tmux session names of the eca screens of every proc root under K (agenteca.py: aos-eca-<sha1[:10]>)
+# screens K: the tmux session (= server) names of the eca screens of every proc root under K (agenteca.py: aos-eca-<sha1[:10]>)
 screens() {
   find "$1" -type d -path '*/kernel/procs/*' 2>/dev/null | while IFS= read -r d; do
     [ "$(basename "$(dirname "$d")")" = procs ] || continue
@@ -46,9 +47,11 @@ for K in "$RUN"/*/; do
   # the screens: close each one still open, then wait for the CLI in it (and what it started) to end
   if command -v tmux >/dev/null 2>&1; then
     for s in $(screens "$K"); do
-      tmux has-session -t "=$s" 2>/dev/null || continue
-      pids=$(tmux list-panes -s -t "=$s" -F '#{pane_pid}' 2>/dev/null)
-      tmux kill-session -t "=$s" 2>/dev/null
+      # each screen runs on a tmux server of its own, named like the screen (tmux -L <name>; ecalib.py, user 12-09
+      # paragraph 287): ending that whole server ends the screen and leaves the user's own tmux alone
+      tmux -L "$s" list-sessions >/dev/null 2>&1 || continue
+      pids=$(tmux -L "$s" list-panes -a -F '#{pane_pid}' 2>/dev/null)
+      tmux -L "$s" kill-server 2>/dev/null
       for sig in 0 TERM KILL; do
         left=; for p in $pids; do alive "$p" && left="$left $p"; done
         [ -z "$left" ] && break
@@ -56,7 +59,7 @@ for K in "$RUN"/*/; do
         [ "$sig" = 0 ] || kill -s "$sig" $left 2>/dev/null
         i=0; while [ $i -lt 50 ]; do left2=; for p in $left; do alive "$p" && left2=1; done; [ -z "$left2" ] && break; sleep 0.1; i=$((i+1)); done
       done
-      echo "aos9-down: closed the screen $s"
+      echo "aos9-down: closed the screen $s (and its tmux server, tmux -L $s)"
     done
   fi
   left=$(pgrep -f -- "$K" 2>/dev/null | tr '\n' ' ')

@@ -2,11 +2,13 @@
 # aos-mcp: an MCP server (stdio JSON-RPC) that shows one running agent's tools to an outside CLI (Claude Code, codex, pi) -- `aos-mcp [X]` (X = the agent's root, absolute; none = $AOS_AGENT_SELF): tools/list = `X agent tools ls -j` (asked again each time), tools/call = `X agent tools call <name>` with the arguments on stdin (extension tools-call; 0 = the result, 4 = isError: it ran and failed, other = isError: it did not run, the agent's English reason); each call in its own thread; notifications/cancelled closes that call's connection (tools-call rule 4: the agent stops the tool); after a call, a changed list sends notifications/tools/list_changed. Copied in shape from proto8's aos-mcp (proto8/py/aos/apps/mcp/), standard library only. Our own (no spec has aos mcp yet): docs/自己定的.md.
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
 
 NAME = 'aos-mcp'
+TOOL_NAME = re.compile(r'[A-Za-z0-9_-]{1,64}')     # tooldef 0.3.0 rule 1: a name the agent gives that is not this is left out
 PROTOCOL = '2025-06-18'          # answered when the client names no version
 HERE = os.path.dirname(os.path.realpath(__file__))
 AOSCALL = os.path.join(HERE, 'aoscall')
@@ -65,6 +67,10 @@ class Server:
             except ValueError:
                 continue
             if not isinstance(td, dict) or not isinstance(td.get('name'), str):
+                continue
+            if not TOOL_NAME.fullmatch(td['name']):
+                sys.stderr.write(f'{NAME}: warning: tool {json.dumps(td["name"])[:80]} left out: a name is 1-64 of '
+                                 f'A-Z a-z 0-9 _ - (tooldef rule 1)\n')
                 continue
             got.append({'name': td['name'], 'description': td.get('description') or '',
                         'inputSchema': td.get('inputSchema') or {'type': 'object', 'properties': {}}})

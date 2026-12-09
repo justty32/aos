@@ -1,4 +1,4 @@
-# tests/18-round14.sh: run.sh section 18 (round 14, part one: the extension llm-self 0.1.0, ext/llm-self.md, in the agent; the user area part, 18.3-18.4, was taken out in round 15); sourced by run.sh in order, it goes on from the state the sections before it left (the kernel $K, newagent, $SX of section 9, the brain $B17 of section 17). Every wait polls a condition (the machine is often loaded). Not a script of its own.
+# tests/18-round14.sh: run.sh section 18 (round 14, part one: the extension llm-self 0.1.0, ext/llm-self.md, in the agent); sourced by run.sh in order, it goes on from the state the sections before it left (the kernel $K, newagent, $SX of section 9, the brain $B17 of section 17). Every wait polls a condition (the machine is often loaded). Not a script of its own.
 echo; echo "# 18. round 14: extension llm-self 0.1.0"
 
 # --- extension llm-self: the llm gets AOS_AGENT_SELF (rule 1); what it says through aoscall gets --from this agent (rule 2) ---
@@ -23,4 +23,3 @@ xt "18.2 ... the llm writes its own --from (it answers)" 0 "^self=$A18\$" "$C" "
 c "18.2 ... that --from is kept as it is" waitfor '"$C" "$T18" agent history ls 2>/dev/null | grep -q "user (from /elsewhere/agent)${TAB}said by the llm (/elsewhere/agent)"' 200
 # not tested: an llm over .sock or .in/.out gets no env (rule 1's second sentence: not ours to give); the compact extension's llm call gets it the same way (same function)
 
-# 18.3-18.4 (user area rule 3, a fake U for ./user-brain) were taken out in round 15: there is no user area any more

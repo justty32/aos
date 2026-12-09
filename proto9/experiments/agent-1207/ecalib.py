@@ -77,8 +77,21 @@ def found(cli):
 
 
 def screen_name(root):
-    """The tmux session of eca rule 1 for the agent at root (ours: one per root, a name tmux takes, no dots or colons)."""
+    """The tmux session of eca rule 1 for the agent at root (ours: one per root, a name tmux takes, no dots or colons).
+    It is also the name of the tmux server it runs on (tmux -L <name>: one server per screen, never the user's default
+    server; user 12-09 paragraph 287, choice a), so aos9-down can end that server and nothing of the user's."""
     return 'aos-eca-' + hashlib.sha1(root.encode()).hexdigest()[:10]
+
+
+def tmux_argv(root):
+    """tmux on the screen's own server (tmux -L <screen name>; its socket is $TMUX_TMPDIR/tmux-<uid>/<name>)."""
+    return ['tmux', '-L', screen_name(root)]
+
+
+def attach_cmd(root):
+    """What a person types to see the screen (printed by eca open, peek status, eca-llm's messages, aos9-up)."""
+    n = screen_name(root)
+    return f'tmux -L {n} attach -t {n}'
 
 
 def screen_open(root):
@@ -86,7 +99,7 @@ def screen_open(root):
     if not root or not found('tmux'):
         return False
     try:
-        p = subprocess.run(['tmux', 'has-session', '-t', '=' + screen_name(root)], stdin=subprocess.DEVNULL,
+        p = subprocess.run(tmux_argv(root) + ['has-session', '-t', '=' + screen_name(root)], stdin=subprocess.DEVNULL,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
     except (OSError, subprocess.TimeoutExpired):
         return False

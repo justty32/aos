@@ -19,9 +19,10 @@ SCREEN_ENV = ('AOS_HOME', 'PATH', 'CLAUDE_CONFIG_DIR', 'CODEX_HOME')
 USAGE = 'usage: eca open [-a] | close | watch | peek <command>   (peek: ' + ', '.join(PEEKABLE) + ')'
 
 
-def tmux(*argv):
+def tmux(root, *argv):
+    """tmux on the screen's own server (ecalib.tmux_argv: tmux -L <screen name>, never the user's default server)."""
     try:
-        p = subprocess.run(['tmux'] + list(argv), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+        p = subprocess.run(E.tmux_argv(root) + list(argv), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                            stderr=subprocess.STDOUT, timeout=20)
     except (OSError, subprocess.TimeoutExpired) as e:
         return 127, str(e)
@@ -75,7 +76,7 @@ class EcaMixin:
         return E.screen_name(self.root())     # eca-llm finds the same name from AOS_AGENT_SELF (eca 0.4.0 rule 6)
 
     def screen_up(self):
-        return tmux('has-session', '-t', '=' + self.screen_name())[0] == 0
+        return tmux(self.root(), 'has-session', '-t', '=' + self.screen_name())[0] == 0
 
     def h_eca(self, argv, stdin, out):
         cli = self.eca_cli()
@@ -90,7 +91,7 @@ class EcaMixin:
         if sub == 'open':
             if rest in (['-a'], ['--attach']):     # eca rule 1: only when it runs itself; this came over a socket
                 return reply(out, 2, f'open -a attaches only when you run it yourself; open it, then run '
-                                     f'"tmux attach -t {self.screen_name()}"')
+                                     f'"{E.attach_cmd(self.root())}"')
             if rest:
                 raise L.UsageError(USAGE)
             return self.eca_open(cli, out)
@@ -103,10 +104,12 @@ class EcaMixin:
         raise L.UsageError(USAGE)
 
     def eca_open(self, cli, out):
-        """eca rule 1: open the screen (not again when it is open); the last line is its name."""
+        """eca rule 1: open the screen (not again when it is open); the last line is its name, the line before it the
+        command that attaches to it (the screen has a tmux server of its own, tmux -L <name>: user 12-09 paragraph 287)."""
         name = self.screen_name()
+        attach = f'attach: {E.attach_cmd(self.root())}\n'     # ours: how to see it; the last line is the name (rule 1)
         if self.screen_up():
-            out.write(name + '\n')
+            out.write(attach + name + '\n')
             return 0
         kind, flags = cli
         if not E.found('tmux'):
@@ -135,12 +138,12 @@ class EcaMixin:
             else:
                 unset += ['-u', v]
         cmd = ' '.join(shlex.quote(a) for a in (['env'] + unset if unset else []) + argv)
-        rc, msg = tmux('new-session', '-d', '-s', name, '-x', '200', '-y', '50', '-c', self.cwd or self.proc,
+        rc, msg = tmux(self.root(), 'new-session', '-d', '-s', name, '-x', '200', '-y', '50', '-c', self.cwd or self.proc,
                        '-e', f'{E.SELF_ENV}={self.proc}', *envs, cmd)
         if rc != 0:
             return reply(out, 1, f'eca open: tmux new-session exited {rc}: {msg.strip()[:300]}')
-        log(f'eca: screen open: {name} ({kind})')
-        out.write(f'{name}\n')
+        log(f'eca: screen open: {name} ({kind}; attach: {E.attach_cmd(self.root())})')
+        out.write(attach + f'{name}\n')
         return 0
 
     def eca_close(self, out):
@@ -152,9 +155,9 @@ class EcaMixin:
             busy = self.state == 'busy'
         if busy:
             return reply(out, 1, 'eca close: it is answering (agent status: busy); close it after this round')
-        rc, pids = tmux('list-panes', '-s', '-t', '=' + self.screen_name(), '-F', '#{pane_pid}')
+        rc, pids = tmux(self.root(), 'list-panes', '-s', '-t', '=' + self.screen_name(), '-F', '#{pane_pid}')
         pids = [int(x) for x in pids.split() if x.isdigit()] if rc == 0 else []
-        rc, msg = tmux('kill-session', '-t', '=' + self.screen_name())
+        rc, msg = tmux(self.root(), 'kill-session', '-t', '=' + self.screen_name())
         if rc != 0:
             return reply(out, 1, f'eca close: tmux kill-session exited {rc}: {msg.strip()[:300]}')
         end_cli(pids)
@@ -236,7 +239,7 @@ class EcaMixin:
             with self.cv:
                 st = self.state
             sid = E.read_session(self.proc, kind)
-            scr = (f'open (tmux attach -t {self.screen_name()})' if self.screen_up() else 'closed')
+            scr = (f'open ({E.attach_cmd(self.root())})' if self.screen_up() else 'closed')
             a2a = self.eca_a2a() or {}
             more = ''
             if kind in A2A.HAS_INBOX:      # round 17: on by default; a fifth line either way (codex, pi: none, as before)

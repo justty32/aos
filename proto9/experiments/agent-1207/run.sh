@@ -1,5 +1,5 @@
 #!/bin/bash
-# run.sh: one-shot check of the agent-1207 prototype -- since round 11 against spec tag spec-1208 (proto9/spec/aos/): base call rules, kernel, proc, hook (agent side), llm, agent-src, tooldef, agent (usage, timer, mail since round 12), mail, timer, extensions goal, tools-call and compact, and since round 13 the llm kernel (./llm-kernel; the user area of rounds 13-14 was taken out in round 15); section 15 is round 11, section 16 round 12, section 17 round 13, sections 18 and 19 round 14 (19: ./aos-mcp, and ./eca-llm with the eca domain where no CLI is started; the real CLIs are ./eca.sh), section 20 round 15 (rule 4 deep first, eca 0.4.0 rule 6), section 21 round 16 (eca-a2a with a stand-in Claude Code, holes 179-181), section 22 round 17 (base spec 0.4.0 call rule 3a: arguments with blanks over .sock and .in/.out; eca-a2a on by default), the older sections cite the 12-07 user-advice versions they were written for (changed where spec-1208 says otherwise). Prints PASS/FAIL per item and a total. includes llm/litellm against a fake OpenAI server (no network). Over .sock and .in/.out the exit code comes back in the trailer, so every failure is checked by its exit code. The shared functions are in tests/lib.sh, the setup in tests/fixtures.sh, each section in tests/<NN>-<name>.sh, sourced here in this order (they share their state: one section alone does not run). usage: ./run.sh > out.txt 2>&1
+# run.sh: one-shot check of the agent-1207 prototype -- since round 11 against spec tag spec-1208 (proto9/spec/aos/): base call rules, kernel, proc, hook (agent side), llm, agent-src, tooldef, agent (usage, timer, mail since round 12), mail, timer, extensions goal, tools-call and compact, and since round 13 the llm kernel (./llm-kernel); section 15 is round 11, section 16 round 12, section 17 round 13, sections 18 and 19 round 14 (19: ./aos-mcp, and ./eca-llm with the eca domain where no CLI is started; the real CLIs are ./eca.sh), section 20 round 15 (rule 4 deep first, eca 0.4.0 rule 6), section 21 round 16 (eca-a2a with a stand-in Claude Code, holes 179-181), section 22 round 17 (base spec 0.4.0 call rule 3a: arguments with blanks over .sock and .in/.out; eca-a2a on by default), section 23 the 12-09 catch-up (tooldef names in tools add --name and aos-mcp; tests/shell.sh, the aoscall shell, run from here and counted in: it needs zsh), the older sections cite the 12-07 user-advice versions they were written for (changed where spec-1208 says otherwise). Prints PASS/FAIL per item and a total. includes llm/litellm against a fake OpenAI server (no network). Over .sock and .in/.out the exit code comes back in the trailer, so every failure is checked by its exit code. The shared functions are in tests/lib.sh, the setup in tests/fixtures.sh, each section in tests/<NN>-<name>.sh, sourced here in this order (they share their state: one section alone does not run). usage: ./run.sh > out.txt 2>&1   (scratch: $RUN_SH_SCRATCH, default ~/.aos/scratch/agent-1207; keep it short: a .sock path is at most 107 bytes)
 cd "$(dirname "$0")" || exit 2
 [ -n "$RUN_SH_CAPPED" ] || RUN_SH_CAPPED=1 exec timeout -k 10 900 "$0" "$@"   # the whole run is capped at 900 s (a loaded machine; 600 until round 12)
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
@@ -8,12 +8,12 @@ unset AGENT_BODY      # the old name (before AOS_AGENT_SELF); 9.6 checks tools n
 export PYTHONDONTWRITEBYTECODE=1
 umask 022
 ME=$PWD; C=$ME/aoscall; S=$ME/defs/alice; T0=$(date +%s)
-SCR=$HOME/.aos/scratch/agent-1207; mkdir -p "$SCR" || exit 2
+SCR=${RUN_SH_SCRATCH:-$HOME/.aos/scratch/agent-1207}; mkdir -p "$SCR" || exit 2
 W=$(mktemp -d "$SCR/run-$(date +%Y%m%d-%H%M%S)-XXXX") || exit 2     # new and empty; left in place on purpose
 echo "scratch: $W"
-unset TMUX; export TMUX_TMPDIR=$W/tmux; mkdir -p "$TMUX_TMPDIR"     # a tmux server of our own (section 20: eca screens), not the user's
+unset TMUX; export TMUX_TMPDIR=$W/tmux; mkdir -p "$TMUX_TMPDIR"     # tmux servers of our own (each eca screen has one, tmux -L <name>: under this folder), not the user's
 K=$W/K; BG=()
-cleanup() { for p in "${BG[@]}"; do kill "$p" 2>/dev/null; done; tmux kill-server 2>/dev/null; wait 2>/dev/null; }
+cleanup() { for p in "${BG[@]}"; do kill "$p" 2>/dev/null; done; for s in "$TMUX_TMPDIR"/tmux-*/*; do [ -S "$s" ] && tmux -S "$s" kill-server 2>/dev/null; done; wait 2>/dev/null; }
 trap cleanup EXIT
 trap 'echo "run.sh: stopped by a signal (the 900 s cap?)"; exit 124' TERM
 
@@ -46,6 +46,7 @@ PASS=0; FAIL=0
 . "$ME/tests/20-round15.sh"
 . "$ME/tests/21-round16.sh"
 . "$ME/tests/22-round17.sh"
+. "$ME/tests/23-catchup.sh"
 . "$ME/tests/13-end.sh"
 
 echo

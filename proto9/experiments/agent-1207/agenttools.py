@@ -217,6 +217,8 @@ class ToolsMixin:
             except ValueError as e:
                 return reply(out, 1, f'not a tool (tooldef v0.1.0): {e}')
             name = a.name or td['name']
+            if not L.TOOL_NAME.fullmatch(name):     # the name sent to the model (tools ls -j), so tooldef rule 1 too
+                return reply(out, 2, f'--name is 1-64 of A-Z a-z 0-9 _ - (tooldef rule 1), not {json.dumps(name)[:80]}')
             with self.cv:
                 if name in self.tools:
                     return reply(out, 1, f'name "{name}" is taken (use --name)')

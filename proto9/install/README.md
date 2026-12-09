@@ -14,7 +14,7 @@ export AOS_HOME=~/某個新夾              # 絕對路徑、不能有空白（h
 export PATH=$AOS_HOME/bin:$PATH
 ```
 
-這兩行寫進自己的殼設定（例如 `~/.bashrc`）；安裝程式不碰殼設定，裝完只把這兩行印出來。`--notes`：eca 的筆記檔（寫進 `src/eca-claude/notes_path` 與它的 system 最後一行；相對路徑從 eca 工作的夾算），預設 `wf/ws/eca-aos/notes.md`（`wf/tools/compact_reload.sh` 頂層沒有 notes_path 時用的就是這一夾）；`src/eca-claude-sub` 不帶它。沒有使用者專區（12-09 使用者第 250、251 段：人就當一隻普通的 agent），`--user-zone` 第十五輪拿掉了。
+這兩行寫進自己的殼設定（例如 `~/.bashrc`）；安裝程式不碰殼設定，裝完只把這兩行印出來。`--notes`：eca 的筆記檔（寫進 `src/eca-claude/notes_path` 與它的 system 最後一行；相對路徑從 eca 工作的夾算），預設 `wf/ws/eca-aos/notes.md`（`wf/tools/compact_reload.sh` 頂層沒有 notes_path 時用的就是這一夾）；`src/eca-claude-sub` 不帶它。
 
 全部用**複製**的；樹裡的連結都是相對的、只指向樹裡面，裝完把 repo 拿掉也能跑。裝完整棵去掉別人的寫入權（`chmod -R go-w`），也先把 Python 模組編好（不然第一次跑會在 `lib/` 寫 `__pycache__`，違反第12條）。**不要裝到 `~/aos-home`**（那是使用者正在用的舊 aos）。
 
@@ -55,7 +55,7 @@ $AOS_HOME/
 安裝程式附的兩支小腳本（不進規範），`--help` 有全文：
 
 - `aos9-up`：起 kernel `main`（根在 `$AOS9_RUN/main`；`AOS9_RUN` 沒設＝`$AOS_HOME` 旁邊的 `run`，例如 `~/aos9/home` → `~/aos9/run`）。kernel 第一次起（還沒跑過任何東西）時順便 `kernel exec --cwd $AOS9_CWD $AOS_HOME/src/eca-claude`（`AOS9_CWD` 沒設＝`$HOME`）。`$AOS9_RUN/<名>.env` 每有一份就多起一個 kernel `<名>`，檔裡的 `NAME=value` 原樣放進那個 kernel 的 env（例如 `CLAUDE_CONFIG_DIR=…/.claude-alt`，第二個帳號）；值不印。kernel 的 env：拿掉 `AOS_HOME` 以外的 `AOS_*`、`$AOS_HOME/bin` 放 PATH 最前面。**直接關機（或 `kill -9`）之後**：kernel 名單上還記著 running 的，起好 kernel 後一隻隻 `kernel start` 回來，每隻底下的下屬也一樣往下；人自己 kill 的（記 stopped）不動。已經起著的 kernel 不碰，所以重複叫不會出事。
-- `aos9-down`：每個 kernel `ctl stop`（kernel 把手上的都改記 sleeping，下次 `aos9-up` 會叫醒），等它真的停；再把每隻 agent 的 eca 畫面（tmux session）關掉、等裡面的 CLI 結束；最後看還有沒有命令列帶著那個 kernel 根的行程，有就列出、退 1（不替你殺）。已經停了的不碰。
+- `aos9-down`：每個 kernel `ctl stop`（kernel 把手上的都改記 sleeping，下次 `aos9-up` 會叫醒），等它真的停；再把每隻 agent 的 eca 畫面關掉、等裡面的 CLI 結束（每個畫面開在它自己的一台 tmux 伺服器上，名字跟畫面一樣：`tmux -L aos-eca-…`；`aos9-down` 把那一台整個收掉，你平常的 tmux 不碰，12-09 使用者第 287 段）；最後看還有沒有命令列帶著那個 kernel 根的行程，有就列出、退 1（不替你殺）。已經停了的不碰。
 
 在終端機直接打 `aoscall`（不帶參數）會進一個還是 zsh 的介面，目標是所在的資料夾、跟著 `cd` 走，裡面直接打 `agent say "hello"`、按 Tab 看能接什麼；說明在 [工具包 README「給人用的：aoscall 介面」](../tool/README.md)。
 
@@ -68,7 +68,7 @@ aoscall $K kernel exec $AOS_HOME/src/alice             # 印 alice
 aoscall $K/kernel/procs/alice agent ask 'use add {"a": 2, "b": 3}'   # tool results: 5（假模型）
 aoscall $K kernel exec $AOS_HOME/src/llm               # 起 llm kernel（印它的名字）；llm models 會列出 fake
 aoscall $K kernel exec $AOS_HOME/src/eca              # 一隻 eca（要裝好、登入好的 Claude Code；換 CLI：agent llm set $AOS_HOME/bin/eca-llm codex --model …）
-aoscall $K/kernel/procs/eca eca open                   # 開畫面，最後一行是名字：tmux attach -t <名字>
+aoscall $K/kernel/procs/eca eca open                   # 開畫面，最後一行是名字，前一行是接法：tmux -L <名字> attach -t <名字>
 aoscall $K kernel kill alice; kill %1                  # 停
 ```
 
@@ -108,7 +108,7 @@ export PATH="$AOS_HOME/bin:$PATH"
 AOS9_CWD=~/repo/aos aos9-up          # 印 kernel main is up、started the eca、kernel ls -l 一行 running
 X=~/aos9/run/main/kernel/procs/eca-claude
 aoscall $X agent tools ls            # 七支
-aoscall $X eca open                  # 最後一行是畫面名字：tmux attach -t <名字>；第一次會問信不信任這個夾，答了 /mcp 才看得到 aos
+aoscall $X eca open                  # 最後一行是畫面名字，前一行 attach: tmux -L <名字> attach -t <名字>（整行貼上就接上；aos9-up 第一次起 eca 時也印這行）；第一次會問信不信任這個夾，答了 /mcp 才看得到 aos
 aoscall $X agent ask '一句話'         # 不開畫面也答，跟畫面是同一段對話
 # 畫面開著時也答：話投進畫面裡的 Claude Code（擴充 eca-a2a，第十七輪起預設開著）；不要的話在 agent/llm 的 claude 後面寫 --no-a2a
 # 換模型（預設是 Claude Code 自己的預設）：aoscall $X agent llm set $(aoscall $X agent llm) --model opus
@@ -118,7 +118,7 @@ aoscall $X agent ask '一句話'         # 不開畫面也答，跟畫面是同�
 ```sh
 # 4. 停、確認
 aos9-down                            # 每個 kernel 印 stopped、畫面印 closed；退 0
-pgrep -af "$HOME/aos9"               # 沒東西（tmux 若是 eca 開的、你又在裡面開了別的 session，它會留著，見洞 171）
+pgrep -af "$HOME/aos9"               # 沒東西（每個畫面自己一台 tmux 伺服器，aos9-down 整台收掉；洞 171 那種留著的情形沒了）
 # 隔天開機（或 17:00 直接關機後）：aos9-up 就好，被關機收掉的會叫回來
 ```
 

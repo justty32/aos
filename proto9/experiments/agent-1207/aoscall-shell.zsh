@@ -1,4 +1,4 @@
-# aoscall-shell.zsh: sourced by the zsh that a bare `aoscall` starts (after the user's own .zshrc) -- "[aos <dir>]" on the prompt, a word zsh does not know goes to `aoscall $PWD ...` when $PWD's aos side has it (else to the user's own command_not_found_handler), Tab offers $PWD's aos entries and what follows them; AOS_CALL_PREFER=target lets $PWD's entries win over real commands of the same name (default: command).
+# aoscall-shell.zsh: sourced by the zsh that a bare `aoscall` starts (after the user's own .zshrc) -- "[aos <dir>]" on the prompt, a word zsh does not know goes to `aoscall $PWD ...` when $PWD's aos side has it (else to the user's own command_not_found_handler), Tab offers $PWD's aos entries and what follows them; AOSCALL_PREFER=target lets $PWD's entries win over real commands of the same name (default: command).
 # Needs $_aos_call (the aoscall program) and $_aos_py (python + aoscallsh.py), set by the temporary .zshrc that sources this.
 autoload -Uz add-zsh-hook
 typeset -g _aos_mode= _aos_pfx='%F{cyan}[aos %2~]%f '
@@ -31,7 +31,7 @@ _aos_wrap_cnf() {
   }
 }
 
-# AOS_CALL_PREFER=target: a function per entry of $PWD (the user's function / alias of that name kept and put back when
+# AOSCALL_PREFER=target: a function per entry of $PWD (the user's function / alias of that name kept and put back when
 # leaving); never over a zsh builtin, a reserved word, a name starting with "_", or cd exit logout builtin command aoscall.
 _aos_refresh() {
   setopt localoptions extendedglob      # the name pattern below uses "#"
@@ -40,7 +40,7 @@ _aos_refresh() {
   for f in ${(k)_aos_savef}; do functions[$f]=$_aos_savef[$f]; done
   for f in ${(k)_aos_savea}; do aliases[$f]=$_aos_savea[$f]; done
   _aos_fns=(); _aos_savef=(); _aos_savea=(); _aos_wc=()
-  _aos_mode=${AOS_CALL_PREFER:-command}
+  _aos_mode=${AOSCALL_PREFER:-command}
   [[ $_aos_mode == target ]] || return 0
   for f in ${(f)"$($_aos_py words "$PWD" </dev/null 2>/dev/null)"}; do
     [[ $f == [A-Za-z0-9][A-Za-z0-9_.+-]# ]] || continue
@@ -57,7 +57,7 @@ _aos_refresh() {
 _aos_precmd() {
   [[ $PROMPT == "$_aos_pfx"* ]] || PROMPT=$_aos_pfx$PROMPT
   _aos_wc=()
-  [[ ${AOS_CALL_PREFER:-command} == $_aos_mode ]] || _aos_refresh
+  [[ ${AOSCALL_PREFER:-command} == $_aos_mode ]] || _aos_refresh
   _aos_wrap_cnf
 }
 _aos_last() { precmd_functions=(${precmd_functions:#_aos_precmd} _aos_precmd) }
@@ -74,7 +74,7 @@ _aos_c_args() {
   _aos_c_args1 && return 0
   [[ -n $_aos_prev_first ]] && $_aos_prev_first "$@" }
 _aos_c_args1() { (( CURRENT == 2 )) || return 1; local w=$words[1]; [[ $w == */* ]] && return 1
-  [[ ${AOS_CALL_PREFER:-command} != target ]] && (( $+commands[$w] || $+builtins[$w] || $+functions[$w] || $+aliases[$w] )) && return 1
+  [[ ${AOSCALL_PREFER:-command} != target ]] && (( $+commands[$w] || $+builtins[$w] || $+functions[$w] || $+aliases[$w] )) && return 1
   _aos_words $w; (( $#reply )) || return 1
   compadd -X 'aos' -a reply; _compskip=all }
 _aos_prev_cmd=$_comps[-command-]; _aos_prev_first=$_comps[-first-]

@@ -76,9 +76,9 @@ exit
 - **你的 zsh 設定照樣讀**：alias、提示字、外掛、歷史都在（暫時換一個 `ZDOTDIR`，裡面先讀你原本的再加我們的；你的 `~/.zshrc` 沒被改，暫時夾一進去就刪掉）。
 - **zsh 不認得的第一個字**：這個資料夾的 aos 那邊有這個入口（底下有這個名字，或跑著的 agent 的用法裡有這個字）才整行轉給 `aoscall $PWD …`，引號、stdin、管線、返回碼都原樣；沒有就交回你原本的 `command_not_found_handler`（Ubuntu 的 command-not-found 也照舊），都沒有就是平常的 `zsh: command not found`。資料夾本身是一支 `.exec`（或問不到用法）時照轉，失敗會多印一行 `aoscall: "X" is not a command; the line went to the aos target …`。
 - **Tab**：第一個字多補這個資料夾的入口；入口後面補它下一層（資料夾底下的名字，加上跑著的 agent 用法裡的字）。沒在跑的 agent 補不出 `say`、`ask`（子指令只有跑著的 agent 自己知道）。
-- **同名誰贏**：預設真的指令贏（資料夾裡有 `ls` 也還是平常的 `ls`）。在介面裡打 `AOS_CALL_PREFER=target`，下一行起這個資料夾的入口贏（zsh 內建指令、`cd`、`exit` 這些永遠不蓋）；改回 `AOS_CALL_PREFER=command` 或 `unset AOS_CALL_PREFER` 就回來。**不要 `export`**：`run.sh` 等測試看到環境裡有 `AOS_*` 會拒跑。
+- **同名誰贏**：預設真的指令贏（資料夾裡有 `ls` 也還是平常的 `ls`）。在介面裡打 `AOSCALL_PREFER=target`，下一行起這個資料夾的入口贏（zsh 內建指令、`cd`、`exit` 這些永遠不蓋）；改回 `AOSCALL_PREFER=command` 或 `unset AOSCALL_PREFER` 就回來。要每次都是 target 就在 `~/.zshrc` 寫 `export AOSCALL_PREFER=target`：名字不帶 `AOS_` 前綴（12-09 使用者第 287 段改名，原名 `AOS_CALL_PREFER` 不再認），export 了測試也照跑。
 - 在介面裡再打一次 `aoscall`：不會再進一層，印一行 `already inside`。不是在終端機上（腳本、管線、`< /dev/null`）不帶參數：照舊印用法、退 2。沒裝 zsh：印 `zsh not found`、退 127。
-- 程式在原型夾（`aoscall`、`aoscallsh.py`、`aoscall-shell.zsh`，安裝後在 `$AOS_HOME/lib/agent-1207/`）；測試 `proto9/experiments/agent-1207/tests/shell.sh`（自己一支，不掛進 `run.sh`）。不支援 bash；powerlevel10k 的 instant prompt 這類自己管提示字的沒專門測過。
+- 程式在原型夾（`aoscall`、`aoscallsh.py`、`aoscall-shell.zsh`，安裝後在 `$AOS_HOME/lib/agent-1207/`）；測試 `proto9/experiments/agent-1207/tests/shell.sh`（自己一支，單獨跑得動；`run.sh` 第 23 節也跑它、數字算進總數；要 zsh，不用終端機）。不支援 bash；powerlevel10k 的 instant prompt 這類自己管提示字的沒專門測過。
 
 ## 還沒做的
 

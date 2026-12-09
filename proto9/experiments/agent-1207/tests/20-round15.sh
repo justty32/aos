@@ -49,8 +49,8 @@ xt "20.5 ... K20 kernel ls -> 126 too" E126 'connect' "$C" "$K20" kernel ls
 rm -f "$X21/.sock" "$X21/agent/.sock" "$X21"/kernel/*.sock "$X21/kernel/.sock" "$K20/.sock" "$K20"/kernel/*.sock "$K20/kernel/.sock"
 xt "20.5 ... with the .sock files taken away by hand: X21 state prints the file (what the proc wrote last)" 0 '^running$' "$C" "$X21" state
 
-# --- an llm that answers 3 (taken, no answer yet), then fails, then answers: what 17.29 tested with ./user-brain (round 15
-# took the user area out; agent rules 14, 30, 31: a parked round, retry while the llm fails, more words join it) ---
+# --- an llm that answers 3 (taken, no answer yet), then fails, then answers (agent rules 14, 30, 31: a parked round, retry
+# while the llm fails, more words join it) ---
 cat > "$W/llm20" <<EOF
 #!/bin/sh
 # llm20: an llm for section 20: exits 3 while $W/llm20.park is there, 1 while $W/llm20.fail is there, else is fake-llm
@@ -107,8 +107,8 @@ newagent; E20=$P; waitfor '[ -S "$E20/.sock" ]' 200
 "$C" "$E20" agent llm set "$W/eca20/eca-llm" claude --no-a2a > /dev/null     # round 17: eca-a2a is on by default; this part is the screen without it
 xt "20.9 an eca (its llm is eca-llm claude, a stand-in claude): ask with no screen -> the CLI answers" 0 'cli: .*before the screen' "$C" "$E20" agent ask before the screen
 SN20=aos-eca-$(printf '%s' "$E20" | sha1sum | cut -c1-10)
-tmux new-session -d -s "$SN20" sleep 300      # the screen of eca rule 1 (same name; a tmux of run.sh's own)
-xt "20.9 ... peek status: screen open (the same tmux session name)" 0 "^screen: open \\(tmux attach -t $SN20\\)" "$C" "$E20" eca peek status
+tmux -L "$SN20" new-session -d -s "$SN20" sleep 300      # the screen of eca rule 1 (same name, on its own server tmux -L <name>; under run.sh's TMUX_TMPDIR)
+xt "20.9 ... peek status: screen open (the same tmux session name, its own server: the whole attach command)" 0 "^screen: open \\(tmux -L $SN20 attach -t $SN20\\)" "$C" "$E20" eca peek status
 : > "$W/eca20/ran.log"
 IN='{"system": "", "history": [], "tools": [], "round": [{"id": "m1", "text": "hi"}]}' xt "20.9 eca 0.4.0 rule 6: eca-llm while the screen is open -> 1 (not 3), one English line, says the screen is open" E1 '^error: eca-llm: the eca screen is open' env AOS_AGENT_SELF="$E20" "$W/eca20/eca-llm" claude --no-a2a
 c "20.9 ... (one line; no CLI started)" bash -c '[ "$(printf "%s\n" "$0" | grep -c .)" = 1 ] && [ ! -s "$1" ]' "$OUT" "$W/eca20/ran.log"
@@ -121,7 +121,7 @@ LET20='{"id": 1, "from": "/some/sender", "to": "/elsewhere", "at": "2026-12-09T0
 IN=$LET20 xt "20.9 ... mail still goes into the mailbox (put -> 0)" 0 '' "$C" "$E20" agent mail put
 xt "20.9 ... (mail ls lists it)" 0 'mail while the screen is open' "$C" "$E20" agent mail ls
 c "20.9 ... the new-mail notice (the source's notify hook says it) goes with the stopped round and is blocked too: waiting: 2 ids" waitfor '"$C" "$E20" agent status | grep -qE "^waiting: m[0-9]+ m[0-9]+ "' 200
-tmux kill-session -t "=$SN20"
+tmux -L "$SN20" kill-session -t "=$SN20"
 xt "20.9 ... screen closed: peek status says closed" 0 '^screen: closed$' "$C" "$E20" eca peek status
 # round 16, hole 180 (choice a): the agent sees the screen go and runs the stopped round again by itself (no ctl retry)
 xt "20.9 ... the CLI answers the stopped round by itself (hole 180): listen <id> -> the CLI's answer" 0 '^cli: ' "$C" "$E20" agent listen "$IE20"
