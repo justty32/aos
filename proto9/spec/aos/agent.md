@@ -1,6 +1,6 @@
-這份是 aos agent・執行中的本體的現在全文（主線；goal、compact、tools-call 是另外的擴充，在 ext/）；UA 哪條到這裡哪條看 [map/agent.md](map/agent.md)。
+這份是 aos agent・執行中的本體的現在全文（主線；goal、compact、tools-call、as-kernel 是另外的擴充，在 ext/）；UA 哪條到這裡哪條看 [map/agent.md](map/agent.md)。
 
-aos agent・執行中的本體 0.2.2（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.1.0、agent・原始碼 ≥ 0.2.0、timer ≥ 0.2.0、mail ≥ 0.2.0；領域爲agent；本身是一個aos proc，有ctl stop、state、src）：
+aos agent・執行中的本體 0.3.0（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.1.0、agent・原始碼 ≥ 0.2.0、timer ≥ 0.2.0、mail ≥ 0.2.0；領域爲agent；本身是一個aos proc，有ctl stop、state、src）：
 
 ## 對話：say、ask、listen、chat 與返回碼
 
@@ -122,7 +122,7 @@ aos agent・執行中的本體 0.2.2（需要 基礎通用規範 ≥ 0.1.0、pro
             true＝第一次起來，從原始碼起；false＝停掉或睡著之後被再起，接著本體裡存的東西起來（第26條）。
             再起時存的東西讀不回來、只好從原始碼重來的，也算true。
             分不出是start還是wake，也不帶上次是怎麼停的。
-        什麼時候發：能收話之後、它起的proc叫醒之後（第27條），開始做事之前。hook回頭叫它（say、emit、status…）叫得到。
+        什麼時候發：能收話之後，開始做事之前。hook回頭叫它（say、emit、status…）叫得到。
             不保證是這次起來的第一個事件；不等hook跑完。
         只通知：不是before_開頭，-b掛不上。hook失敗（返回碼非0、當掉、逾時）不影響它起來；要它停，hook自己叫 "agent" 的 ctl stop。
         第一次起來時，收得到的只有原始碼預設掛的（S/agent/hooks/started/notify/，agent・原始碼第4條）；跑著時才掛上的，下一次再起才收得到（第26條）。
@@ -155,17 +155,14 @@ aos agent・執行中的本體 0.2.2（需要 基礎通用規範 ≥ 0.1.0、pro
     25.hook叫不起來：照hook介面第12條，放行，不算擋。
         before_tool的-b叫不起來時，那支當成沒改參數（第22條）。
 
-## 停了再起、agent 也是 kernel、cwd
+## 停了再起、起別的 proc、cwd
 
     26.被kernel再起（kernel 第22、23條的start、wake）時，接著原本體裡的history與設定（system、llm、tools、hook，以及cwd（第28條）），不從原始碼重來。
         所以agent要把這些存進自己的本體（照基礎通用規範・呼叫第9條，放在 X/agent/ 底下）；怎麼存、什麼格式是實作。
         話的id接著編，不跟停之前的重複。
         停的時候還沒答完的話，照第14條「沒問成」那樣留在history裡，等下一輪一起送；再起之後是idle（不是paused）。
         停時還沒收進那一輪的話（在等下次問模型的，包括 --queue 排隊的）也一樣：停時沒答完的，再起後一律跟下一句一起送，不再各自一輪。擱著的照第34條。
-    27.執行中的本體也合kernel規範：X kernel <子指令>、X/kernel <子指令>、X/kernel/<子指令> 三種切法都叫得到。
-        它起的子agent（或任何proc）掛在 X/kernel/procs/<proc id>（也就是 $AOS_AGENT_SELF/kernel/procs/<proc id>）。
-        它起的proc拿到的 AOS_KERNEL（kernel 第4條）就是它自己的根基。
-      agent停時，它起的一起停（就是kernel 第24條的「kernel停時」：還在跑的收掉、記sleeping，agent再起時叫醒）。
+    27.（已拿掉，搬去擴充as-kernel）沒帶擴充as-kernel的agent不合kernel規範；要起別的proc，就用 AOS_KERNEL（kernel 第4條）請管它的kernel起，起出來的跟它平放，不掛在它底下。
     28.agent沒有自己的cwd。X cwd、X cwd set <絕對路徑> 就是proc 第8條的cwd（proc的子指令，不在agent子領域裡）；agent是一個proc，所以收。
       起來時的cwd：kernel exec給了--cwd就用它；沒給，是本體夾（kernel 第5條）。不看原始碼（agent・原始碼第5條：沒有S agent cwd）。
         被kernel再起（第26條）時，cwd set換過的照接著用（第26條說的cwd就是這個proc的cwd）。
@@ -260,8 +257,8 @@ aos agent・執行中的本體 0.2.2（需要 基礎通用規範 ≥ 0.1.0、pro
 
     51.有timer子領域（timer規範）：X agent timer <子指令>、X/agent timer <子指令>。
     52.第26條「接著的設定」加一項timer：名單、編號、各自的排法與格子、錯過了補不補（timer 第2條的--missed）、上次的返回碼；還沒叫的只叫一次的也留著。再起時錯過的照timer 第5條。
-    53.agent停時（ctl stop、被kernel kill、被sleep）先停timer（不再到點，正在叫的收掉），再照第27條停它起的proc；整個停照proc 第5條、kernel 第3條（最多5秒）。
-      再起時（第26條）的順序：能收話、叫醒它起的proc（第27條）、發started（第21條）、開timer。第一次起來也是發started之後才開timer。
+    53.agent停時（ctl stop、被kernel kill、被sleep）先停timer（不再到點，正在叫的收掉）；整個停照proc 第5條、kernel 第3條（最多5秒）。
+      再起時（第26條）的順序：能收話、發started（第21條）、開timer。第一次起來也是發started之後才開timer。
       timer還沒開好時收到的 X agent timer …（例如started的hook叫的），agent等它開好再轉。
     54.timer那隻proc自己當掉，agent再開；連續三次起不來就不再開，警告寫進status（第8條），這時 X agent timer … 返回碼非0，stdout用英文說明。
         什麼算起不來由實作定；agent停了再起（第26條）時，連續起不來的次數從頭算。

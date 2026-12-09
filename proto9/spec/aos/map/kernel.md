@@ -1,4 +1,4 @@
-這份是 [kernel.md](../kernel.md)（aos kernel 0.3.0）的對照表：UA 的 kernel規範 v0.1.0～v0.1.10 每一版每一條搬到新檔哪一條、字動了哪些、拿不準的。
+這份是 [kernel.md](../kernel.md)（aos kernel 0.3.1）的對照表：UA 的 kernel規範 v0.1.0～v0.1.10 每一版每一條搬到新檔哪一條、字動了哪些、拿不準的。
 
 UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261207-aos呼叫格式.md) 條文區（kernel 在第 65～140 行）。基礎通用規範＝[proto9/spec/aos/base.md](../base.md)。
 
@@ -129,6 +129,20 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 - 第29條：放這條，是因為洞 101 就是從這條要最上層的kernel自己把log接到 K/log 來的，「最上層的kernel」這個說法也是這條的；放第1條（exec）或「共通的規矩」都不貼。必答的是哪幾個沒另列清單，只指 proc 第1條（ctl stop）、第2條（state，status同它）、第4條（叫得動的proc要收state與log）；proc 第3條src、第7條ctl pause／resume、第8條cwd 是可選的，不在裡面。
 - 檔頭的需要不變：proc 本來就列了（第3、27～29條），第29條這句也是用到proc。
 
+### 0.3.1（2026-12-09，修正）
+
+agent・執行中的本體 0.3.0 把第27條（agent 也合 kernel 規範）整條搬去擴充 as-kernel（使用者第 239、244 段；見 [agent.md](agent.md) 的「agent.md 0.3.0、ext/as-kernel.md 0.1.0」）。kernel 這兩句原本引的第27條成了空號，引用改指擴充；kernel 要做的事沒變，升最後一位。
+
+| 條 | 改前 | 改後 |
+|---|---|---|
+| 檔頭 | aos kernel 0.3.0（… | aos kernel 0.3.1（… |
+| 第29條第三行 | agent同時是kernel時（agent・執行中的本體第27條）只有一份 X/log；… | agent同時是kernel時（擴充as-kernel第1條）只有一份 X/log；… |
+| 第33條 | agent也是kernel（agent・執行中的本體第27條）：它起的proc一樣照第30～32條收。 | 帶擴充as-kernel的agent也是kernel（擴充as-kernel第1條）：它起的proc一樣照第30～32條收。 |
+
+- 兩句留在 kernel、只改引用，不搬進擴充：兩句講的是 kernel 自己的 log 與收拾怎麼做，是任何當 kernel 的都要照的（擴充 as-kernel 第1條本來就說帶它的 agent 合整份 kernel 規範）；夾的規矩「擴充寫明換掉主線哪一句」說的是擴充換掉它所擴充的那條主線（agent・執行中的本體）的句子，as-kernel 沒有換掉 kernel 的句子。主線引擴充有先例（timer、mail 的條文引擴充goal第1條、擴充tools-call第5條）。
+- 第33條多「帶擴充as-kernel的」幾個字：只改括號的話，「agent也是kernel」會被讀成每隻 agent 都是。
+- 檔頭的需要不變：這兩處照舊是說明，不列（見下面「檔頭的需要」）。
+
 ## 拿不準的
 
 1. **第15條的「（就是AOS_PROC_SELF）」**：v0.1.3 把這句限成只管 add 進來的；可是 add 進來的不是 kernel 起的，沒拿到 AOS_PROC_SELF。照 v0.1.3 的話只加了限定，括號照原字留著，沒改。12-08 使用者第 214 段第 5 題：拿掉「（就是AOS_PROC_SELF）」（見上面「字動了哪些」第1項）。05a 發現 2 提的「kernel自己決定的地方」這幾個字照留，沒改。
@@ -149,4 +163,4 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
   - 基礎通用規範：切法行（呼叫第4條）、第1、8、13條（呼叫第6條）、第14條（呼叫第4條）、第26、29條（呼叫第9條）、第30條（呼叫第3條）。
   - proc：第3條（給它最多5秒回完手上的呼叫，proc 第5條）、第27～29條（log 照proc 第9～18條、第11～14、17條）。
 - 互相需要：proc 的檔頭也列了 kernel（proc 第5、8條），照實列。
-- 沒列的引用：agent・執行中的本體第27條（第29條末行「agent同時是kernel時（…）」、第33條「agent也是kernel（…）」）：括號是說明 agent 在哪裡被定成 kernel；寫 kernel 的人不必照 agent 規範也知道這兩句要做什麼。第10條「同proc 第6條」、第21條「proc 第2條」是拿來比、提醒（proc 已列）。
+- 沒列的引用：agent・執行中的本體第27條（12-09 起改指擴充as-kernel第1條；第29條末行「agent同時是kernel時（…）」、第33條「agent也是kernel（…）」）：括號是說明 agent 在哪裡被定成 kernel；寫 kernel 的人不必照 agent 規範也知道這兩句要做什麼。第10條「同proc 第6條」、第21條「proc 第2條」是拿來比、提醒（proc 已列）。

@@ -1,4 +1,4 @@
-這份是 [agent.md](../agent.md)（aos agent・執行中的本體 0.2.2，主線）與三個從它切出來的擴充 [ext/goal.md](../ext/goal.md)、[ext/compact.md](../ext/compact.md)、[ext/tools-call.md](../ext/tools-call.md)（goal、tools-call 各 0.1.0，compact 0.1.1）的對照表：UA 的 agent規範・執行中的本體 v0.1.0～v0.1.27 每一版每一條搬到哪個檔哪一條、字動了哪些、拿不準的。12-08 hook 再切出去成 [hook.md](../hook.md)（aos hook介面 0.1.0），本體 v0.1.5、v0.1.14 第2條、v0.1.20 第2條有一部分句子現在在那份；那份每句的出處在 [map/hook.md](hook.md)。同一天「呼叫 llm 的格式」也切出去成 [llm.md](../llm.md)（aos llm介面 0.1.0；使用者第 211 段「都按照推薦」、第 212 段「好，就照這個切法」），本體 v0.1.3、v0.1.15 第1、2、5條、v0.1.16 第3條、v0.1.18 有一部分句子現在在那份；那份每句的出處在 [map/llm.md](llm.md)。
+這份是 [agent.md](../agent.md)（aos agent・執行中的本體 0.3.0，主線）與四個從它切出來的擴充 [ext/goal.md](../ext/goal.md)、[ext/compact.md](../ext/compact.md)、[ext/tools-call.md](../ext/tools-call.md)、[ext/as-kernel.md](../ext/as-kernel.md)（goal、tools-call、as-kernel 各 0.1.0，compact 0.1.1；as-kernel 是 12-09 切的）的對照表：UA 的 agent規範・執行中的本體 v0.1.0～v0.1.27 每一版每一條搬到哪個檔哪一條、字動了哪些、拿不準的。12-08 hook 再切出去成 [hook.md](../hook.md)（aos hook介面 0.1.0），本體 v0.1.5、v0.1.14 第2條、v0.1.20 第2條有一部分句子現在在那份；那份每句的出處在 [map/hook.md](hook.md)。同一天「呼叫 llm 的格式」也切出去成 [llm.md](../llm.md)（aos llm介面 0.1.0；使用者第 211 段「都按照推薦」、第 212 段「好，就照這個切法」），本體 v0.1.3、v0.1.15 第1、2、5條、v0.1.16 第3條、v0.1.18 有一部分句子現在在那份；那份每句的出處在 [map/llm.md](llm.md)。
 
 UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261207-aos呼叫格式.md) 條文區（執行中的本體在第 237～601 行）。基礎通用規範＝[proto9/spec/aos/base.md](../base.md)。切法照 [主線重整提案 03 第三節](../../../../proto8/thinking/2026-12/08/主線重整-1208/03-整理後的樣子.md)。
 
@@ -14,7 +14,7 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 | llm | 14～16 |
 | tools | 17～18 |
 | hook 與事件 | 19～25 |
-| 停了再起、agent 也是 kernel、cwd | 26～28 |
+| 停了再起、起別的 proc、cwd | 26～28（第27條 12-09 搬去 ext/as-kernel，留空號與一句指路） |
 | 擱著與重跑 | 29～34 |
 | 發話者 --from | 35～37 |
 | 用量 | 38～42 |
@@ -22,7 +22,7 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 | 接上 timer | 51～55 |
 | 接上 mail | 56～60 |
 
-三個擴充：goal 3 條、compact 12 條（另有沒編號的前言兩行）、tools-call 8 條。
+四個擴充：goal 3 條、compact 12 條（另有沒編號的前言兩行）、tools-call 8 條、as-kernel 2 條。
 
 ## 對照表
 
@@ -48,7 +48,7 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 | 本體 v0.1.8 末兩行（被丟掉的話、cancelled 是內建事件名；沒編號） | 第11條 | 另成一條 |
 | 本體 v0.1.9 第1段（接著原本體裡的history與設定）與三個子行 | 第26條 | 設定那一串裡的「goal」去了 ext/goal 第3條；「v0.1.11的cwd」照 v0.1.13 改 |
 | 本體 v0.1.9 末行「v0.1.1那句…由kernel v0.1.4接上」 | 第7條最後一行 | 不另成條，直接把第7條那句改成現在算數的 |
-| 本體 v0.1.10 agent也是kernel | 第27條 | 一版一條 |
+| 本體 v0.1.10 agent也是kernel | ext/as-kernel 第1條 | 一版一條；12-08 在第27條，12-09 整條搬去擴充 as-kernel（見「字動了哪些」的 agent.md 0.3.0） |
 | 本體 v0.1.11 cwd；ws退場 | 不搬 | 被 v0.1.13 整條取代（v0.1.13 版頭「取代v0.1.11」）；「ws 退場、用 cwd」那半在第28條 |
 | 本體 v0.1.12 第1條 goal 的 N | ext/goal 第2條 | 擴充 goal |
 | 本體 v0.1.12 第2條 chat 1與3並存回3 | 第6條 |  |
@@ -389,6 +389,31 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 - 第3條「照樣發before_llm、llm_failed」照原字：llm_failed本來就只在第16條說的那幾種失敗時發，回3不在裡面（agent・執行中的本體第16條「llm回3不發llm_failed」）。
 - 檔頭的需要不變。
 
+### agent.md 0.3.0、ext/as-kernel.md 0.1.0（2026-12-09，第27條搬去擴充 as-kernel）
+
+使用者第 239 段（見 [../../aos-原話.md](../../aos-原話.md)）：「agent怎麽會帶kernel規範...喔，子agent。Hmm，這應該要屬於dlc類別，因爲很多時候不需要子agent功能」；第 244 段回頂層問的兩題（1 整條第27條搬去擴充、主線一個字都不留；2 沒帶擴充的 agent 要起別的 agent，走 `AOS_KERNEL` 平放）：「第27條兩題 <- 對」。擴充的名字 as-kernel、eca agent 先不帶它，兩樣都是頂層暫定的，他還沒定；ext/as-kernel.md 第一行寫明了暫定。
+
+主線拿掉一整條，是不相容的改動（照著 0.2.x 讀的實作，agent 本來就是 kernel），照同一天 kernel、llm kernel、proc 升 0.3.0 的先例升中間一位：agent・執行中的本體 0.2.2 → 0.3.0。條號不重排（[../README.md](../README.md)「拿掉的條留空號（寫「（已拿掉）」）」）；第27條留空號，空號後面接一句指路。
+
+| 檔・條 | 改前 | 改後 |
+|---|---|---|
+| agent.md 第一行 | （主線；goal、compact、tools-call 是另外的擴充，在 ext/） | （主線；goal、compact、tools-call、as-kernel 是另外的擴充，在 ext/） |
+| agent.md 檔頭 | aos agent・執行中的本體 0.2.2（… | aos agent・執行中的本體 0.3.0（… |
+| agent.md 第21條 | 什麼時候發：能收話之後、它起的proc叫醒之後（第27條），開始做事之前。 | 什麼時候發：能收話之後，開始做事之前。 |
+| agent.md 小節 | 停了再起、agent 也是 kernel、cwd | 停了再起、起別的 proc、cwd |
+| agent.md 第27條 | 執行中的本體也合kernel規範：…（四行） | （已拿掉，搬去擴充as-kernel）沒帶擴充as-kernel的agent不合kernel規範；要起別的proc，就用 AOS_KERNEL（kernel 第4條）請管它的kernel起，起出來的跟它平放，不掛在它底下。 |
+| agent.md 第53條 | …先停timer（不再到點，正在叫的收掉），再照第27條停它起的proc；整個停照… | …先停timer（不再到點，正在叫的收掉）；整個停照… |
+| agent.md 第53條 | 再起時（第26條）的順序：能收話、叫醒它起的proc（第27條）、發started（第21條）、開timer。 | 再起時（第26條）的順序：能收話、發started（第21條）、開timer。 |
+| ext/as-kernel.md 第1條 | （agent.md 第27條） | 照原字搬，四行一字不改 |
+| ext/as-kernel.md 第2條 | （agent.md 第21、53條講「它起的proc」的三處） | 停時「再照第1條停它起的proc」、再起時「叫醒它起的proc（第1條）」照第53條原字的順序寫回去；「started在它起的proc叫醒之後才發」是第21條那半句 |
+
+- 第27條的指路：「起出來的跟它平放」是第 244 段第 2 題的話；「它停時那些不跟著停」這類推論沒寫進條文——平放的 proc 歸管它的 kernel，本來就照 kernel 規範起停，第27條拿掉之後主線也沒有哪一句叫它停別人。
+- 第21、53條：沒帶擴充的 agent 沒有「它起的proc」（平放的歸管它的 kernel），留著那幾個字會指到空號；搬去擴充第2條，比照 12-08 把第26條設定那一串裡的「goal」搬去 ext/goal 第3條的做法。
+- 樹狀檢視（第 239 段當晚講的：照路徑換算靠的是下屬掛在上司自己底下）：只有帶這個擴充的 agent 起的才掛在它底下；沒帶的平放，路徑上看不出誰起的誰。條文沒寫這件事。
+- 別的檔：kernel 第29條第三行、第33條原本引agent・執行中的本體第27條，改成引擴充as-kernel第1條（kernel 0.3.0 → 0.3.1，見 [kernel.md](kernel.md)）。timer 第9條「把timer加在管它的那隻agent上（例如 P agent timer add --at 09:00 -- P kernel wake 3）」沒有引第27條的字，沒改；管它的是 agent 只在那隻帶了這個擴充時才會有，意思要不要跟著改是題目。timer 第1條「不在X/kernel/procs」、mail 第10條「例如它的子agent」、kernel 第4條「例如起一隻子agent」照原字留：沒帶擴充時前一句照樣成立（X/kernel 不存在），後兩句是舉例，平放起的也叫得成子 agent。
+- eca agent 的檔頭不加 as-kernel（暫定）；eca.md 裡沒有靠「eca 自己是 kernel」的句子。
+- agent.md 檔頭的需要不變：kernel 還有第7、26條（start、wake）、第27條的指路（kernel 第4條）、第28條（kernel 第5條）、第35條、第44、53、60條（kernel 第3條）用到。
+
 ## 拿不準的
 
 1. **切法是規劃者照條文切的，使用者沒逐條看過**（只同意「拉 goal、compact、tools-call、llm-self 四樣」的方向）。照條文讀下來，主線沒有哪一條少了擴充就讀不通；下面第 2～5 項是 AI 為了「主線不講擴充」多切的幾處，可以退回去。
@@ -422,7 +447,7 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 - 列了誰、因為哪一條：
   - 基礎通用規範：第5、16、22、26、28、36、44、57、60條照呼叫第3、4、6、7、9條。
   - proc：第12條（proc 第7條的 ctl pause 返回碼2）、第22條（照proc 第11、14條進 X/log）、第28條（就是proc 第8條的cwd）、第43、44、47、53、60條（照proc 第5條停）。
-  - kernel：第7、26條（kernel 第22、23條的 start、wake）、第27條（也合kernel規範）、第28條（kernel 第5條）、第35條（照kernel 第9條認）、第44、53、60條（kernel 第3條）。
+  - kernel：第7、26條（kernel 第22、23條的 start、wake）、第27條（也合kernel規範；12-09 起是指路那句的 AOS_KERNEL，kernel 第4條）、第28條（kernel 第5條）、第35條（照kernel 第9條認）、第44、53、60條（kernel 第3條）。
   - tooldef：第17條（要合tooldef介面，tooldef 第1、2條）。
   - hook介面：第19、20、22、25條。
   - llm介面：第13、14、15、29、30、33、37、38條。
@@ -445,6 +470,11 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 - 改後：agent・執行中的本體 ≥ 0.2.0、proc ≥ 0.2.0
 - 列了：proc（新列）：第4條「時間照proc 第14條，寫成 …」（UTC 與寫法照它）。
 - 沒列的引用：擴充goal第1條（前言「跟goal…一樣是語法糖」、第7條「同goal」，拿來比）；timer 第2條（第8條「要的人自己掛hook…或用timer去叫」，是建議的做法）；使用者專區 開頭（第10條提醒）。
+
+### ext/as-kernel.md
+
+- 12-09 新寫：agent・執行中的本體 ≥ 0.3.0（第27條空號與指路是 0.3.0 才有的；0.2.x 的第27條就是這個擴充的第1條）、kernel ≥ 0.2.0（第1條「合kernel規範」、kernel 第4、24條；第2條 kernel 第3條）、proc ≥ 0.2.0（第2條「整個停照proc 第5條」）。
+- 主線的字不換：第27條的指路講的是沒帶這個擴充的 agent。第21、53條的順序裡各加一步，照 tools-call「在第5條加一個返回碼4」的寫法寫在檔頭。
 
 ### ext/tools-call.md
 

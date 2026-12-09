@@ -1,6 +1,6 @@
 這份是 aos kernel 規範現在的全文。
 
-aos kernel 0.3.0（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0；領域爲kernel）：
+aos kernel 0.3.1（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0；領域爲kernel）：
     切法：X kernel <子指令>、X/kernel <子指令>、X/kernel/<子指令> 都叫得到（基礎通用規範・呼叫第4條）。
 
 ## exec 與 kill
@@ -70,7 +70,7 @@ aos kernel 0.3.0（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0；領域
         kernel只管根基頂層的 X/log；X/logs/ 不碰（不修剪、不寫分隔行，proc 第17條）。proc結束時kernel不往它的log寫結束行（怎麼結束的看 ls -l 與kernel自己的log）。
     29.kernel自己的log放kernel自己的 K/log（K是kernel的根基）：kernel要記就往自己的stderr印，照proc 第11、12條接到 K/log（被別人exec起的由起它的那一方接好；最上層的kernel自己把stdout、stderr接到 K/log）。
         基礎通用規範・呼叫第9條「kernel自己的log放 X/kernel/log…等以後log的規範出來，才允許放 X/log」說的就是這條：log併進proc規範（proc 第9～18條），kernel自己的log放 X/log。
-        agent同時是kernel時（agent・執行中的本體第27條）只有一份 X/log；kernel那部分的行首寫 kernel:（照proc 第14條，<時間> kernel: <一句話>）。
+        agent同時是kernel時（擴充as-kernel第1條）只有一份 X/log；kernel那部分的行首寫 kernel:（照proc 第14條，<時間> kernel: <一句話>）。
         最上層的kernel（沒有人起它的）也是一個proc，答proc的必答呼叫（proc 第1、2、4條：ctl stop、state（status）、log）。
 
 ## 收拾死掉的proc留下的.sock
@@ -82,4 +82,4 @@ aos kernel 0.3.0（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0；領域
         正常停的proc已經自己拿掉，kernel找不到就算了，不算錯。
     31.add進來的proc：起停不歸kernel管（第25條），kernel不替它收拾。
     32.kernel自己沒來得及收就死了（第24條「自己處理」）：它起的proc留下的照舊留著；kernel再起時不另外掃。
-    33.agent也是kernel（agent・執行中的本體第27條）：它起的proc一樣照第30～32條收。
+    33.帶擴充as-kernel的agent也是kernel（擴充as-kernel第1條）：它起的proc一樣照第30～32條收。
