@@ -4,6 +4,28 @@
 
 ← [eca-aos](../README.md)
 
+
+## 12-09 下班時的現況
+
+- **第三筆**：做完已交，commit f9c43f258。
+- **第四筆的四件**（X/meta.json、eca 才寫、四個鍵、子領域登記在一處）：全做完，**還沒交**。
+  - 改好的在暫存複本 `~/.aos/scratch/p9ex4/b`（從 HEAD 725ef6cd8 解的），repo 工作樹裡沒有這筆的改動。
+  - 只改 X/meta.json 的那一版已跑 run.sh 1806／0。
+  - 四件合起來那一版，第一次跑 run.sh 是 1817／5。5 項都在第 33 節，是測試自己的錯：假子領域的 `.exec` 用 `runpy` 改到 `argv[0]`，另外 `X ext add fake` 的期待值寫錯；兩處都已改。
+  - 改完後的三套正在跑（下班時跑到 run.sh 第 19 節），結果寫在 `~/.aos/scratch/p9ex4/run3.out`、`inst.out`、`tool.out`。**沒有看到三套全綠就沒交**。
+  - 回報草稿在 `~/.aos/scratch/p9ex4/report4.md`，含替使用者定的事、以後加一個子領域改哪裡。
+- **第五件**（各級自己的 .aosm＋meta.json、不做舊相容、meta.json 是登記的結果）：**沒開始寫程式**，只讀了第 337～340 段、想好了做法：
+  - 原始碼夾與本體每級一個 `.aosm` 的 `"meta"` 指那一級的 meta.json；最上層的清單寫 agent、eca、kernel。
+  - 拿掉第三筆的舊 `save.json` 搬家。
+  - 起來時照清單帶，實際帶上了才登記：清單寫了 eca 但 llm 不是 eca-llm 就不登記、警告一行；llm 是 eca-llm 但清單沒寫 eca 就照實際登記。
+  - 「現在有沒有這個領域」看實際，不讀 meta.json。
+  - ExtList.add 改成先帶上、成功了才寫檔。
+  - repo 裡要改的原始碼夾：`defs/alice`、`defs/eca`、`defs/human`、`install/install` 生的 eca-claude／eca-claude-sub，以及測試裡的 `mk30`、`fixtures.sh` 等。`defs/kernel` 是單純 kernel，不動。
+- **下一步**：
+  1. 看 `~/.aos/scratch/p9ex4/run3.out`、`inst.out`、`tool.out`。三套全綠就把 `b` 裡改的檔搬進工作樹，連 report4.md 一起交第四筆。不綠就先修。
+  2. 第五件從第四筆交出去的 HEAD 開新複本做，另交一筆。
+- **手上沒有沒放掉的 claim。**
+
 ## 結論
 
 - `S/.aosm` 只指路（`"agent": "agent/meta.json"`、`"eca": "eca/meta.json"`），清單寫在 meta 的 `"ext"`；沒寫就不帶。
