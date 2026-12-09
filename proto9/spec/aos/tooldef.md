@@ -1,10 +1,12 @@
 這份是 aos tooldef 的現在全文：一支可以拿來當工具的函數怎麼描述自己、怎麼被叫。
 
-aos tooldef 0.2.0（需要 基礎通用規範 ≥ 0.1.0；承繼基礎通用規範的呼叫，加上tool的JSON Schema描述）：
+aos tooldef 0.3.0（需要 基礎通用規範 ≥ 0.1.0；承繼基礎通用規範的呼叫，加上tool的JSON Schema描述）：
 
 ## 描述與呼叫
 
     一個可以拿來當工具的函數。
     1.描述：X爲資料夾時讀 X/tooldef.json（只認這個名字，不套找檔規則）；X爲檔案時，X tooldef 的stdout就是那份json。
       內容：{"name": "...", "description": "...", "inputSchema": {JSON Schema}}
-    2.呼叫：照呼叫格式，參數json走stdin；stdout爲結果（給模型看的）；返回碼0表示成功，非0表示失敗，結果照樣交給模型。
+      name只用英文字母、數字、_、-，1～64字，不必跟資料夾同名。description可以是空字串。
+      X爲檔案時：沒有執行權的純文字檔不算工具；X tooldef 只讀stdout，stderr分開。
+    2.呼叫：照呼叫格式，參數json走stdin；stdout爲結果（給模型看的）；返回碼0表示成功，非0表示失敗，結果照樣交給模型。失敗時stdout寫什麼不另外定。

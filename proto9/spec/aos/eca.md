@@ -1,6 +1,6 @@
 這份是 aos eca agent 規範現在的全文：一隻有畫面的 agent，承繼 agent 規範，第一版把畫面裡的 CLI 當 llm 接口用。
 
-aos eca agent 0.2.0（需要 基礎通用規範 ≥ 0.1.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0；擴充 goal、compact、tools-call、llm-self 各 ≥ 0.1.0；另一份，專門給eca，領域爲eca；承繼agent規範，第一版：把CLI當llm接口用）：
+aos eca agent 0.3.0（需要 基礎通用規範 ≥ 0.1.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0；另一份，專門給eca，領域爲eca；承繼agent規範，第一版：把CLI當llm接口用）：
     這是一隻有畫面的agent：畫面是跑在tmux裡的CLI（例如Claude Code）。
     eca承繼agent規範：agent規範每一條在eca上照舊，不換讀法。這份只加eca自己的。
 
@@ -12,17 +12,24 @@ aos eca agent 0.2.0（需要 基礎通用規範 ≥ 0.1.0、agent・執行中的
     3.watch：跟著看它在做什麼，這一輪答完就結束。隨時可以退出，退出不影響它。
     4.peek <指令>：馬上回那個指令的結果，不排隊、不進對話。前面的/可以省略，會自動補上：peek status 就是 peek /status。
         現有：status、usage。
+        status的第一行跟 X agent status 的第一行一樣，後面怎麼寫是實作；usage跟 X agent tokens 一樣。
         其他指令（context要問活著的畫面；compact、clear會改對話）不能peek：返回碼非0，stdout說請改用 X agent say /xxx，並列出能peek的。不會自動轉成排隊。
         要peek context之類的，以後另開新版本。
 
 ## llm：CLI 轉接
 
     5.eca的llm（X agent llm印的那個）是一支CLI轉接：照llm介面第3～5條被叫，把這一次交給CLI（例如Claude Code）做完才回。
-        CLI自己叫工具，所以回覆不帶calls，text是CLI這次最後的回答。stdin的tools那幾支，CLI要用時經 X agent tools call（擴充tools-call第1條）叫。
+        CLI自己叫工具，所以回覆不帶calls，text是CLI這次最後的回答。stdin的tools那幾支，CLI要用時經 aos mcp（擴充aos-mcp）叫，它再經 X agent tools call（擴充tools-call第1條）叫。
     6.畫面（第1條的open）裡跑的就是這支CLI，跟llm那條路是同一個對話。畫面關著時，話照樣要答（say、ask照agent規範）。
         怎麼接同一個對話、轉接怎麼對上history，是實作。
+        畫面上是打開那一刻的對話，加上人自己在畫面上打的；別人經agent問的（走llm那條路的）那幾輪，不會出現在已經開著的畫面上。要看最新的，就關掉再開（close、open）。
+        還沒有對話時就open：畫面上那段算不算同一個對話是實作；從llm那條路的第一輪起，才保證是同一個對話。
     7.這版不管下面三樣，以後有需要另開規範：
         人在畫面上自己打的：不算一輪，status、history、事件都不反映。
         CLI自己的工具（例如Bash、Write）：不經agent，不驗參數，不發before_tool、tool；要擋，用CLI自己的hook。
         CLI自己動了它的對話（例如自己壓、人打/clear、/compact）：history不跟著改。
     8.CLI轉接從env的 AOS_AGENT_SELF 知道自己替哪隻agent做事（擴充llm-self）。
+
+## 哪一隻是 eca
+
+    9.llm（X agent llm印的那個）是CLI轉接（第5條）的agent才算eca。對不是eca的agent叫 X eca …，返回碼非0。
