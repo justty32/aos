@@ -12,7 +12,7 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-09 早 09:35（公司 WSL，頂層，Fable 5.2，沒配 aos 的 Claude Code session）——今早第二次整理；討論告一段落，等三條線交件
+## 2026-12-09 早 09:23（公司 WSL，頂層，Fable 5.2，沒配 aos 的 Claude Code session）——今早第二次整理；討論告一段落，等三條線交件
 
 **這個 session 怎麼做事**
 - 使用者開場（逐字）：「老規矩，事情盡量交給agent做，你就負責跟我交流。普通工作交給opus，簡單工作與雜活交給sonnet。我沒給你配aos體系，所以咱們走回傳統wf/規矩，agent做事前都得讀過wf/規矩再開始。然後用繁體中文跟我對話。」
@@ -35,7 +35,7 @@
 - `compact_reload.sh` 加 proto9 那條路（`b219669a0`）；最小工具包七支（`d4c1e4b73`）；`proto9/iface/tooldef`（`438d86ead`）；原型第十四輪（aos mcp、eca 接真 CLI、安裝程式；`2d42c5c297`、`7dabb52922`、`ec892efab0`，sonnet 重驗 `run.sh` 1358／0、安裝 62、工具包 102、`eca.sh` 47）；接手計劃第 6 步（`d3d1d86eb`：安裝程式補齊、`src/eca-claude`、短文件 `doc/agent.md`、`aos9-up`／`aos9-down`；安裝測試 102、真 Claude Code haiku 試過派下屬與 `kill -9` 後叫回來）。
 - 規範五～九輪都交了，現在規範夾沒人在改。版號以 `proto9/spec/aos/README.md` 為準。
 
-**09:35 還在跑的（完成會有通知）**
+**09:23 還在跑的（完成會有通知）**
 1. **原型第十五輪 opus（線 `proto-r15-1209`，13:00 前）**：A 找法改成深的先；B 拿掉使用者專區（`--rm` 只准刪 `aos-user`、`user-brain`）；C 十來個小項（state 寫 running、llm kernel 名單相對路徑、`peek status` 前綴、tooldef 0.3.0 檢查、iface-check 3 秒、洞 173 `--`、洞 174 下屬用不帶筆記的原始碼夾、測試 4.0 改等條件）；D eca 畫面開著時擋掉（條文已傳給它）。**不做**：as-kernel 可選、a2a、重裝 `~/aos9`。洞從 178 起。**它在等一題**：定義夾 S 裡的撞名（測試 4.2、4.3）——我問了他、還沒回（甲 條文加提醒；乙 定義夾放 `S/.aosm` 寫 `"lookup": "shallow"`，推薦乙加甲那句）；他答了要傳給它，並請規範那隻（上一隻規範 agent，SendMessage 可續）改 agent-src。
    回來要做：派 sonnet 在乾淨複本上重驗 → 跟他講過之後把 `~/aos9` 換新版（裝到新夾例如 `home-20261209b` → `aos9-down` → `ln -sfn` → `aos9-up`；他可能正在用，先問）。
 2. **MaiGPT opus（線 `maigpt-build-1209`，11:30 前）**：做在新夾 `proto9/experiments/maigpt-1209/`（橋、小殼 `maigpt-llm`、Tampermonkey 腳本骨架、假聊天頁、`test.sh`）；網頁長相的東西集中在腳本檔頭設定區，等截圖再填。回來：報給他、提醒截圖。
