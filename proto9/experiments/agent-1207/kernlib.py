@@ -199,6 +199,10 @@ class Kernel(KernelCalls):
         call entries it left (kernel rule 30), then mark it (stopped, or sleeping when that is why it was ended)."""
         p.wait()
         gone = cleanup_entries(os.path.join(self.pdir, pid_))
+        try:      # user 12-09 paragraph 297: one cut off (kill -9) leaves its PROC/state saying running; it ended, so it goes
+            os.unlink(os.path.join(self.pdir, pid_, 'state'))
+        except OSError:
+            pass
         with self.lock:
             if e.get('popen') is p:
                 e['status'] = e.pop('ending', None) or 'stopped'

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# agent-src: the `.exec` of an agent source folder S (spec-1208 agent-src.md, agent source 0.2.0; S/.exec is a symlink to this file): run with no argv and AOS_PROC_SELF=PROC (what kernel exec does, kernel rule 1) it becomes a running agent there; `agent ask` is one-shot; `agent llm|system|tools ls [-j]|tools get|hook ls` show S's defaults, read-only; anything else (tools call too: tools-call rule 8) exits 2 and does nothing (source rule 2). A failure exits non-0 and says why in English on stdout ("error: " in front, our habit); a one-shot ask never exits 3 (1 when its llm fails, the reason on one line; 124 on -t); nothing goes to stderr.
+# agent-src: the `.exec` of an agent source folder S (spec-1208 agent-src.md, agent source 0.2.0; S/.exec is a symlink to this file): run with no argv and AOS_PROC_SELF=PROC (what kernel exec does, kernel rule 1) it becomes a running agent there; `agent ask` is one-shot; `agent llm|system|tools ls [-j]|tools get|hook ls` show S's defaults, read-only; anything else (tools call too: tools-call rule 8) exits 2 and does nothing (source rule 2). A failure exits non-0 and says why in English on stdout ("error: " in front, our habit); a one-shot ask never exits 3 (1 when its llm fails, the reason on one line; 124 on -t); only a tool or hook link to nothing in the source goes to stderr, a "warning: " line each.
 import os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
@@ -10,6 +10,13 @@ S = os.path.dirname(os.path.abspath(sys.argv[0]))   # argv[0] is S/.exec: do not
 USAGE = ('usage: AOS_PROC_SELF=<absolute proc root> S   (no argv: what kernel exec does)\n'
          '       S agent ask [--queue] [--from <abs>] [-t S] [-k] [text...]\n'
          '       S agent llm | system | tools ls [-j] | tools get <name> | hook ls [-a] | hook <event> ls\n')
+
+
+def warn(d):
+    """user 12-09 paragraph 297: a tool or hook link to nothing in S is said on stderr, one "warning: " line each, for the
+    one-shot S commands (the other warnings stay quiet here; the running agent has them all in its status and log)."""
+    for w in d['broken']:
+        sys.stderr.write(f'warning: {w}\n')
 
 
 def main(argv):
@@ -41,10 +48,12 @@ def main(argv):
             rc, msg = A.from_check(a.frm)
             sys.stdout.write(L.err_text(msg))
             return rc
+        warn(A.load_source(S))
         rc, ans = A.ask_once(S, text, a.queue, a.timeout, os.path.normpath(a.frm) if a.frm else None)
         sys.stdout.write(L.err_text(ans) if rc else ans + '\n')
         return rc
     d = A.load_source(S)
+    warn(d)
     if sub == 'llm' and not rest:
         print(d['llm_line'])
         return 0

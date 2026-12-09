@@ -53,6 +53,7 @@ done
 c "2.4 bin/ holds only executables (rule 8)" bash -c 'for f in "$0"/bin/*; do [ -f "$f" ] && [ -x "$f" ] || exit 1; done' "$H"
 c "2.5 no .py module in bin/ (libraries go to lib/, rule 8)" bash -c '! ls "$0"/bin | grep -q "\.py$"' "$H"
 c "2.6 src/alice: a source folder kernel exec can start (.exec runs) (rules 4, 9)" test -x "$H/src/alice/.exec"
+c "2.6b src/kernel: a kernel's source folder (.exec -> lib/agent-1207/kernel; user 12-09 paragraph 297)" bash -c '[ -x "$0/src/kernel/.exec" ] && [ "$(realpath "$0/src/kernel/.exec")" = "$(realpath "$0/lib/agent-1207/kernel")" ]' "$H"
 c "2.7 src/llm: the llm kernel's source folder (.exec + llm/conf.json)" test -x "$H/src/llm/.exec" -a -f "$H/src/llm/llm/conf.json"
 c "2.8 tool/<pack>/<tool>: tool/demo/echo and tool/demo/add/tooldef.json (rules 5, 10)" test -x "$H/tool/demo/echo" -a -f "$H/tool/demo/add/tooldef.json"
 c "2.9 no 'packs' anywhere (rule 10)" bash -c '[ -z "$(find "$0" -name packs)" ]' "$H"
@@ -177,8 +178,12 @@ OUT2=$(aoscall "$EA" eca peek status 2>&1); rc2=$?
   && ok "4.15 kernel exec \$AOS_HOME/src/eca -> an eca; eca peek status -> cli: claude --model haiku, screen: closed (no model call)" \
   || no "4.15 src/eca + eca peek status" "rc=$rc/$rc2: $OUT | $OUT2"
 
+OUT=$(aoscall "$K" kernel exec "$H/src/kernel" 2>&1); rc=$?; KN=$(printf '%s\n' "$OUT" | tail -1); K2=$K/kernel/procs/$KN
+[ $rc = 0 ] && waitfor '[ "$(aoscall "$K2" state 2>/dev/null)" = running ]' 300 && [ "$(aoscall "$K2" kernel exec "$H/src/alice" 2>&1)" = alice ] \
+  && waitfor '[ "$(aoscall "$K2/kernel/procs/alice" agent ask hi 2>&1)" = "echo: hi" ]' 100 \
+  && ok "4.16 kernel exec src/kernel: a kernel under the kernel; an alice under it answers (user 12-09 paragraph 297)" || no "4.16 kernel under kernel" "rc=$rc: $OUT"
 echo; echo "# 5. stop"
-for p in alice "$LN" "$MN" "$EN"; do aoscall "$K" kernel kill "$p" >/dev/null 2>&1; done
+for p in alice "$LN" "$MN" "$EN" "$KN"; do aoscall "$K" kernel kill "$p" >/dev/null 2>&1; done
 kill "$KPID" 2>/dev/null
 waitfor '! kill -0 "$KPID" 2>/dev/null' 300 && ok "5.1 the kernel ended" || no "5.1 the kernel ended"
 KPID=

@@ -1218,7 +1218,9 @@ running
 <p>停：</p>
 <div class="cmd"><pre><code>aoscall $K ctl stop</code></pre><button class="cp" type="button">複製</button></div>
 <p>停了之後用同一行再起，它管的 agent 全部回來（eca 也是，畫面不會自己開）。</p>
-<div class="warn">停了以後 <code>aoscall $K state</code> 還是印 <code>stopping</code>：kernel 走了，留下的 <code>state</code> 檔被當成普通檔印出來。要確認真的停了，看 <code>pgrep -af "$K"</code> 沒東西。</div>
+<p>停完 <code>aoscall $K state</code> 就沒人接了：返回 127、印 <code>error: nothing to call at …</code>。kernel 走的時候把 <code>state</code> 檔一起收掉，所以不會再看到舊的 <code>stopping</code>。agent 也一樣：停了的那隻 <code>aoscall $X state</code>、<code>aoscall $X agent status</code> 都回 127，要看它是停著還是睡著，問 kernel：<code>aoscall $K kernel ls -l</code>。</p>
+<div class="cmd"><pre><code>aoscall $K state; echo $?</code></pre><button class="cp" type="button">複製</button></div>
+<div class="note">被 <code>kill -9</code> 硬砍的 kernel 來不及收：<code>$K/state</code> 留著寫 running，<code>$K/.sock</code> 也留著；這時 <code>aoscall $K state</code> 連不上、回 126（不是 running），用同一行再起就好。kernel 底下被硬砍的 agent，由 kernel 替它收掉 <code>state</code>。</div>
 </div></details>
 
 <details><summary>在 kernel 底下起 agent、id 怎麼來</summary><div class="d">
@@ -1295,7 +1297,9 @@ echo "$p $rest" &gt; "$NEW/agent/llm"</code></pre><button class="cp" type="butto
 <p>沒換好時會看到：</p>
 <pre class="msg">error: nothing to call at ~/aos9/my/cat (looked down only: …)          ← .exec 斷了
 error: llm failed: ~/aos9/lib/agent-1207/fake-llm: no such file        ← agent/llm 那行還是相對的
-warning: source tool skipped: …/agent/tools/add: not executable and not a socket   ← 工具連結斷了（agent status 才看得到）</pre>
+warning: source tool skipped: …/agent/tools/add: a link to nothing (…)    ← 工具連結斷了
+warning: source hook …/agent/hooks/…: a link to nothing (…); it is kept and fails when called   ← hook 連結斷了</pre>
+<p>連結斷了的警告：一次性的 <code>aoscall 原始碼夾 agent tools ls</code>、<code>hook ls</code>、<code>agent ask</code> 印在前面幾行；<code>kernel exec</code> 起成一隻的，在 <code>aoscall $X agent status</code> 的 <code>warning:</code> 行和 <code>$X/log</code> 裡。照樣起得來，只是那支工具不給模型、那個 hook 一叫就失敗。</p>
 </div></details>
 
 <details><summary>加一支自己的工具</summary><div class="d">
@@ -1317,15 +1321,46 @@ shout&#9;Say the text back in capitals.
 <span class="p">$ </span><span class="c">aoscall $D agent ask 'use shout {"text": "hello"}'</span>
 tool results: HELLO</pre></div>
 <ul>
-  <li>忘了 <code>chmod +x</code>：<code>agent tools ls</code> 不列它，也不警告。</li>
+  <li>忘了 <code>chmod +x</code>：<code>agent tools ls</code> 不列它，也不警告（起成一隻後 <code>agent status</code> 才有 <code>warning:</code> 行）。</li>
   <li>已經在跑的那隻看不到新放的工具，要另外加：<code>aoscall $K/kernel/procs/dan agent tools add $D/agent/tools/shout</code>（只收絕對路徑）。</li>
   <li><code>use shout {…}</code> 是假模型的寫法：叫它用某支工具。真模型自己決定要不要用。</li>
 </ul>
 </div></details>
 
 <details><summary>.aosm 要不要寫</summary><div class="d">
-<p>附的夾都有一個 <code>.aosm</code>，內容 <code>{"lookup": "shallow"}</code>。自己做的不寫，一般也一樣能用。只有 <code>agent/llm</code> 被設成有執行權時才有差：沒寫的話 <code>aoscall $D agent llm</code> 會去執行那個檔、印出一段 Python 錯誤。照抄一份比較保險：</p>
+<p>附的夾都有一個 <code>.aosm</code>，內容 <code>{"lookup": "shallow"}</code>。自己做的不寫，一般也一樣能用。只有 <code>agent/llm</code> 被設成有執行權時才有差：沒寫的話 <code>aoscall $D agent llm</code> 會去執行那個一行文字檔，回 126、印一行 <code>error: aoscall: cannot run …: Exec format error</code>。照抄一份比較保險：</p>
 <div class="cmd"><pre><code>echo '{"lookup": "shallow"}' &gt; $D/.aosm</code></pre><button class="cp" type="button">複製</button></div>
+</div></details>
+
+<h3>kernel 底下再起一個 kernel</h3>
+<figure class="fig">
+<svg viewBox="0 0 760 120" role="img" aria-labelledby="fkk">
+  <title id="fkk">kernel exec src/kernel：在 kernel 底下起一個 kernel，它底下再起 agent；上一層睡、它跟著把底下的放去睡</title>
+  <rect class="b" x="8" y="30" width="200" height="60" rx="10"/>
+  <text class="t tb" x="22" y="56">kernel <tspan class="mono">$K</tspan></text>
+  <text class="ts" x="22" y="78">你起的</text>
+  <path class="ar ara" d="M208,60 H272"/>
+  <rect class="bo" x="274" y="30" width="230" height="60" rx="10"/>
+  <text class="t tb" x="288" y="56">kernel <tspan class="mono">$K2</tspan></text>
+  <text class="tn" x="288" y="78">$K/kernel/procs/kernel</text>
+  <path class="ar ara" d="M504,60 H548"/>
+  <rect class="bo" x="550" y="30" width="202" height="60" rx="10"/>
+  <text class="t tb" x="564" y="56">agent <tspan class="mono">alice</tspan></text>
+  <text class="tn" x="564" y="78">$K2/kernel/procs/alice</text>
+  <text class="tl lb mid" x="380" y="112">上一層 sleep／kill／停：$K2 先把 alice 放去睡再走；起回來時 alice 跟著回來</text>
+</svg>
+</figure>
+<p class="lead">附的 <code>src/kernel</code> 是一個 kernel 的原始碼夾。<code>kernel exec</code> 它，就在那個 kernel 底下多一個 kernel，可以一層一層往下掛。</p>
+<div class="cmd"><pre><code>aoscall $K kernel exec $AOS_HOME/src/kernel</code></pre><button class="cp" type="button">複製</button></div>
+<div class="cmd"><pre><code>K2=$K/kernel/procs/kernel; aoscall $K2 kernel exec $AOS_HOME/src/alice</code></pre><button class="cp" type="button">複製</button></div>
+<details><summary>它怎麼跟著上一層睡、醒</summary><div class="d">
+<ul>
+  <li>它是上一層的一隻 proc：<code>aoscall $K kernel ls -l</code> 列 <code>kernel running …/src/kernel</code>；它的 log 在 <code>$K2/log</code>（上一層開的）。</li>
+  <li>上一層 <code>kernel sleep kernel</code>、<code>kernel kill kernel</code>，或上一層自己停：它先把自己底下的全部放去睡（記 sleeping），再結束。</li>
+  <li>上一層 <code>kernel wake</code>／<code>kernel start</code>，或上一層再起：它回來，把底下睡著的叫醒；上次被硬砍時還在跑的也起回來。</li>
+  <li>叫法三種都通：直接 <code>aoscall $K2 kernel ls -l</code>；經上一層 <code>aoscall $K kernel procs kernel kernel ls -l</code>；底下的 agent 直接用根基 <code>aoscall $K2/kernel/procs/alice agent ask hi</code>。</li>
+  <li>它只管「能掛、能停、能再起」，沒有權限、配額這些。手動帶參數叫 <code>src/kernel/.exec</code> 會回 2：要自己起最上面那個，照舊用 <code>kernel $K</code>。</li>
+</ul>
 </div></details>
 </section>
 

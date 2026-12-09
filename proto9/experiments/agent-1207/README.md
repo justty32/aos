@@ -10,6 +10,8 @@
 
 **12-09 補（線 p9-prefix-install-1209）**：畫面那台的前綴鍵 Ctrl-a 改成 Ctrl-]（第 292 段）。**eca 一停畫面跟著關**（第 294 段）：`ctl stop`、`kernel kill`、kernel 停時放去睡，三種都由 `stop()` 起一條執行緒收掉畫面那台 tmux 伺服器、等 CLI 結束（`agenteca.screen_stop_start`，跟 `eca close` 共用 `screen_shut`）；正在答也照停、不拒絕；再起來不自動開畫面，之前被畫面擋下的輪在再起時照 eca 第2條自動重跑（`screen_after_start`）。**kernel 再起時把上次還記 running 的起回來**（第 295 段）：`kernlib.load` 改記 sleeping、跟 sleeping 的一起叫醒；起之前 `kernold.still_there` 看舊的還在不在（名冊多記 pid，查 pid 與 env 的 `AOS_PROC_SELF`，或 `X/.sock` 還收連線），還在就不起第二隻、不殺、維持原狀態並寫 log。`run.sh` 第 25、26 節。
 
+**12-09 補（線 p9-kernlib-split-1209，第 297 段）**：**停了就不留 state**：proc 正常結束（`ctl stop`、SIGTERM、kernel kill／sleep、上一層停）時把自己的 `X/state` 拿掉，agent 連 `X/agent/status` 一起拿掉，於是 `X state`、`X agent status` 回 127（沒東西可叫），不再印舊的 `stopping`；kernel 底下的 proc 被 kill -9 時，kernel 收它留下的 `.sock` 那時也把 `X/state` 拿掉；最上面的 kernel 被 kill -9 則 `K/state`（running）與 `K/.sock` 都留著，`K state` 連不上回 126。**原始碼夾裡指不到東西的工具／hook 連結**：一次性的 `S agent …` 在 stderr 印 `warning: …: a link to nothing (…)`，跑著的在 `agent status` 的 warning 行與 `X/log`；照樣起得來（工具略過、hook 留著，一叫就失敗）。**`aoscall` 不再印 Traceback**：有執行權卻不是程式的檔回 126、一行 `error: aoscall: cannot run …`；其他沒接住的例外一行 `error: aoscall: <種類>: …`、回 1。**kernel 能掛在 kernel 底下**：`defs/kernel`（裝好是 `src/kernel`）的 `.exec` 連到 `./kernel`，不帶參數、有 `AOS_PROC_SELF` 時以它當 K；跟著上一層睡、醒、再起，底下的樹一起回來（`run.sh` 第 28 節）。`kernlib.py` 拆出 `kerncalls.py`；測試開頭由 `tests/nocli.sh` 擋掉真的 `claude`／`codex`／`pi`（第 27 節）。
+
 **結論（12-09，第十七輪做完）：走 `.sock`、`.in/.out` 時帶空白、換行、空的、以 `"` 開頭的參數由發起端寫成 JSON 字串、收的那邊讀回來（基礎通用規範 0.4.0 呼叫第3條a；寫一行、讀一行是 `aoslib.argv_line`／`read_argv_line`），`agent ask "hi hello"` 經 `.sock` 跟自己執行收到的一樣；擴充 eca-a2a 改成預設開著（使用者第 263 段，`--no-a2a` 關）；安裝附的 `eca-claude` 改成 Claude Code 功能全開、`--dangerously-skip-permissions` 什麼都不問（第 266、267 段），系統提示加一句「aos 投進來的話是你的工作」（洞 198 甲，第 269 段）；照的規範改成 tag `spec-1209`；測試數字見 [各輪紀錄](docs/各輪紀錄.md) 第十七輪，洞在 [洞191起-第十七輪](../../../thinking/2026-12/09/洞191起-第十七輪.md)。** 第十六輪的結論：擴充 [eca-a2a](../../spec/aos/ext/eca-a2a.md) 0.2.0 做了（只有 Claude Code；llm 的 argv 寫 `--a2a` 才開），洞 179、180、181 照使用者選的甲做了；`./run.sh` 1424 項 PASS、0 FAIL，`./eca.sh` 69 項 PASS、0 FAIL、0 SKIP，見 [各輪紀錄](docs/各輪紀錄.md) 第十六輪，洞在 [洞182起-第十六輪](../../../thinking/2026-12/09/洞182起-第十六輪.md)。** 第十五輪的結論：找法改成預設從深的開始（出廠定義夾放 `.aosm` shallow）、使用者專區拿掉、幾件小的與 eca 畫面開著時擋掉，見下一段「照的規範」與 [各輪紀錄](docs/各輪紀錄.md) 第十五輪；測試數字在各輪紀錄。** 第十四輪的結論：第十三輪的那些，加上 eca 0.2.0（接真的 Claude Code、codex、pi，經 aos mcp 叫得到 agent 的工具）、aos mcp（`aos-mcp`，規範還沒有，自己定的）、擴充 llm-self，跟上基礎通用規範 0.2.0 與 llm kernel 0.3.0；`./run.sh` 1358 項 PASS、0 FAIL（約 185（184～188）秒，不連網），`./eca.sh`（真的 CLI，要跑才跑）47 項 PASS、0 FAIL、0 SKIP（36 秒），`./real.sh` 這次 proxy 沒開、印 SKIP（上一次的結果照舊在 `real-out.txt`）。** 這輪的在 [各輪紀錄](docs/各輪紀錄.md) 的「第十四輪之三」，洞在 [洞164起-第十四輪](../../../thinking/2026-12/09/洞164起-第十四輪.md)；安裝成 `$AOS_HOME` 用 [`proto9/install/`](../../install/README.md)。
 
 第十三輪的結論（12-08）：base、kernel、proc、hook（agent 與 llm kernel 兩邊）、llm、agent-src、tooldef、agent、timer、mail、擴充 goal、tools-call、compact，加上這輪的 llm kernel 與使用者專區都做了；`./run.sh` 1305 項 PASS、0 FAIL（約 400（385～417） 秒，不連網），`./real.sh` 用 `chatgpt-gpt-6-sol` 36 項 PASS、0 FAIL（約 50 秒）。** 這輪做了什麼、哪幾條沒測到，寫在 [各輪紀錄](docs/各輪紀錄.md) 的「第十三輪」；碰到的洞在 [洞134起-第十三輪](../../../thinking/2026-12/08/洞134起-第十三輪.md)。**第十四輪之一（12-08 16:20）**：做了擴充 llm-self 0.1.0（agent 叫 llm 時給 `AOS_AGENT_SELF`）與使用者專區 0.2.1 第 3 條新補的那句（answer 時 U 正在停算叫不動），測試是第 18 節，`./run.sh` 結果見各輪紀錄「第十四輪之一」；第十四輪其餘的（eca、安裝程式、proto9/home 退場）12-09 做完（上面）。12-08 第十二輪之後拆過檔（報告在 [原型拆檔-1208](../../../thinking/2026-12/08/原型拆檔-1208.md)）。
@@ -45,7 +47,7 @@
 
 | 檔 | 做什麼 |
 |---|---|
-| `kernel` | kernel 常駐：`kernel K` 開 `K/.sock`、`K/kernel/.sock` 與 `K/kernel/<子指令>.sock`，事情交給 `kernlib.Kernel` |
+| `kernel` | kernel 常駐：`kernel K` 開 `K/.sock`、`K/kernel/.sock` 與 `K/kernel/<子指令>.sock`，事情交給 `kernlib.Kernel`；12-09 起不帶參數、有 `AOS_PROC_SELF` 時以它當 K（被別的 kernel `kernel exec` 起來，`defs/kernel`）；結束時把 `K/state` 拿掉 |
 | `aoscall` | 給殼用的呼叫：`aoscall ROOT [argv...]`，stdin 照轉，返回碼是對方的（走 `.sock`／`.in/.out` 的是收尾的 N，沒收尾 125）；在終端機上不帶參數＝進一個子 zsh 的介面（`aoscallsh.py`、`aoscall-shell.zsh`，說明在 [工具包 README](../../tool/README.md)「給人用的：aoscall 介面」，測試 `tests/shell.sh`） |
 | `agent-src` | 原始碼夾的 `.exec`（`defs/alice/.exec` 連到它）：不帶 argv、有 `AOS_PROC_SELF` 就起成一隻跑著的 agent（叫 `agent.run`）；`agent ask` 一次性；`agent llm|system|tools|hook` 唯讀 |
 | `timerproc` | timer 0.2.0 的 timer proc（agent 起、不登記在 kernel；stdin 結束就停） |
@@ -92,6 +94,7 @@
 | 檔 | 做什麼 |
 |---|---|
 | `defs/eca/` | 第十四輪：eca 的範例原始碼夾：`.exec`、`agent/llm`（`eca-llm claude --model haiku`）、`agent/system.md` |
+| `defs/kernel/` | 12-09（第 297 段）：kernel 的原始碼夾，`.exec` 連到 `./kernel`、`.aosm` shallow；`kernel exec` 它就在那個 kernel 底下起一個 kernel（不帶參數、根基是 `AOS_PROC_SELF`，log 由上一層開好；上一層 sleep／kill／自己停時它把底下的放去睡再結束，起回來時叫醒）。手動帶參數叫它的 `.exec` 回 2 |
 | `defs/alice/` | 範例原始碼夾：`.exec`、`agent/llm`、`agent/system.md`、`agent/tools/{echo,add}`、`agent/hooks/before_tool/blockable/deny-danger`、`agent/hooks/new_mail/notify/mail_notify` |
 | `tools/` | 範例工具：`echo`、`fail`、`notool`（檔案）、`add/`、`sleep/`（資料夾＋`tooldef.json`） |
 | `builtin/` | 出廠附的：`goal_done`（工具）、`goal_remind`（done 的 notify hook）、`mail_notify`（new_mail 的 notify hook）、`compact_auto`（llm 的 notify hook，預設不掛） |
@@ -107,6 +110,8 @@
 | `tests/23-catchup.sh` | 第 23 節（12-09 線 p9-catchup-1209）：`agent tools add --name` 與 `aos-mcp` 兩邊的工具名字（tooldef 第1條）；跑 `tests/shell.sh`、把它的 PASS／FAIL 算進總數 |
 | `tests/nocli.sh` | 12-09：測試的保險，`run.sh`、`install/test.sh`、`tool/test.sh` 一開頭 source：PATH 上放著 `claude`、`codex`、`pi` 的夾整個拿掉（之後還找得到就拒跑，`python3` 之類跟著被拿掉也拒跑），暫存夾超過 72 字拒跑（畫面那台 tmux 的 socket 在它底下 34 字，socket 路徑最多 107 字；`aoslib` 會繞過長路徑，tmux 不會）；所以忘了放假 CLI 的測試只會拿到「not on PATH」，叫不到真的。`eca.sh`、`real.sh` 不 source |
 | `tests/27-nocli.sh` | 第 27 節（12-09 線 p9-kernlib-split-1209）：用只會留記號的「真」CLI 驗 `tests/nocli.sh` 擋得住：拿掉那夾後 `eca-llm claude` 回 not on PATH、記號沒出現；`python3` 跟 `claude` 同夾、暫存夾太長，`run.sh` 都在第一項之前拒跑 |
+| `tests/28-kernkern.sh` | 第 28 節（12-09 第 297 段）：kernel 底下的 kernel，兩層、三層（kernel → kernel → kernel → agent）；`ls -l`、`procs`、直接叫根基；上一層 sleep／wake、kill／start、自己停再起、整棵 kill -9 後 start，樹都回來 |
+| `tests/29-pits.sh` | 第 29 節（12-09 第 297 段）：停了的 proc 不留 `X/state`、`X/agent/status`（`X state` 回 127；kill -9 的由 kernel 拿掉）；原始碼夾裡指不到東西的工具／hook 連結有警告；`aoscall` 碰到有執行權的文字檔一行英文、回 126 |
 | `tests/shell.sh`、`tests/shell_pty.py` | `aoscall` 介面（不帶參數進的 zsh）的測試，自己開 pty、不用終端機，要 zsh；單獨跑 `tests/shell.sh [原型夾]`，`run.sh` 第 23 節也跑它 |
 | `eca.sh`、`eca-out.txt` | 接真的 CLI 跑 eca 與上一次的結果（不在 PATH 或沒登入的標 SKIP） |
 | `real.sh`、`real-out.txt` | 真模型跑幾題與上一次的結果（proxy 沒開就 SKIP） |

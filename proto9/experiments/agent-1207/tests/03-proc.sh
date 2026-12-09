@@ -25,5 +25,5 @@ xt "3.4 ... and the call K log (the top kernel answers the proc calls, proc rule
 xt "3.4 ... K kernel log -> 2 (no such kernel call, kernel rule 10)" E2 'unknown command "log"' "$C" "$K" kernel log
 xt "3.1 ctl stop -> 0 (its reply, trailer and all, is out before the process ends)" 0 '' "$C" "$P" ctl stop
 c "3.1 ... the process ends" waitfor '! kill -0 $PID_ 2>/dev/null'
-c "3.1 ... its state file says stopping" [ "$(first "$P/state")" = stopping ]
+c "3.1 ... its state file is gone with it (user 12-09 paragraph 297; it said stopping before)" [ ! -e "$P/state" ]
 c "3.1 ... the kernel keeps it, stopped (kernel v0.1.4)" waitfor '"$C" "$K" kernel ls -l | grep -q "^$ID${TAB}stopped${TAB}"'

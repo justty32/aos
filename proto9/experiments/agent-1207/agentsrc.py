@@ -9,9 +9,10 @@ from agentbase import HOOK_TIMEOUT, check_event, check_hook_event
 
 def load_source(S):
     """Defaults of a source folder S: S/agent/{llm,system,tools/,hooks/<event>/{notify,blockable}/}. Warnings go to
-    d['warnings'] (never stderr): the running one shows them in its status; the read-only S commands drop them."""
+    d['warnings'] (never stderr here): the running one shows them in its status and logs them when it starts; the links
+    to nothing among them are in d['broken'] too, which agent-src prints on stderr for the one-shot S commands."""
     ad = os.path.join(S, 'agent')
-    d = {'llm_line': '', 'llm': [], 'system': '', 'history': [], 'tools': {}, 'hooks': {}, 'warnings': []}
+    d = {'llm_line': '', 'llm': [], 'system': '', 'history': [], 'tools': {}, 'hooks': {}, 'warnings': [], 'broken': []}
     log = d['warnings'].append       # no S/agent/cwd any more (source v0.1.5, part 126): the cwd is the proc's, not the agent's
     p, raw, _ = L.read_named(ad, 'llm')
     if p:
@@ -32,6 +33,10 @@ def load_source(S):
         if n.startswith('.'):
             continue
         path = os.path.join(td_dir, n)
+        if os.path.islink(path) and not os.path.exists(path):     # user 12-09 paragraph 297: said plainly
+            log(f'source tool skipped: {path}: a link to nothing ({os.readlink(path)})')
+            d['broken'].append(d['warnings'][-1])
+            continue
         try:
             name = L.read_tooldef(path)['name']
         except ValueError as e:
@@ -55,6 +60,10 @@ def load_source(S):
                 log(f'source hooks skipped: {kd}: only before_ events can be blockable')
                 continue
             for n in sorted(os.listdir(kd)):
+                hp = os.path.join(kd, n)
+                if not n.startswith('.') and os.path.islink(hp) and not os.path.exists(hp):    # user 12-09 paragraph 297
+                    log(f'source hook {hp}: a link to nothing ({os.readlink(hp)}); it is kept and fails when called')
+                    d['broken'].append(d['warnings'][-1])
                 if not n.startswith('.'):
                     d['hooks'].setdefault(ev, {})[n] = {'target': os.path.join(kd, n), 'blockable': kind == 'blockable',
                                                        'timeout': HOOK_TIMEOUT}

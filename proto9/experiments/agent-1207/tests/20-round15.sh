@@ -16,7 +16,7 @@ xt "20.1 ... X state -> running (X/.sock answers; X/state counts last)" 0 '^runn
 xt "20.1 ... X log -> X's process answers (proc rule 16; X/log counts last)" 0 "agent: up" "$C" "$X20" log
 xt "20.2 X stopped (kernel kill): X llm call hi still runs X/llm/call (in the caller's process)" 0 '' "$C" "$K" kernel kill "$I20"
 xt "20.2 ... X llm call hi -> llm/call got: hi" 0 '^llm/call got: hi$' "$C" "$X20" llm call hi
-xt "20.2 ... X state -> the readable file X/state (nothing callable on the way; X/.sock was taken away)" 0 '^stopping$|^running$' "$C" "$X20" state
+xt "20.2 ... X state -> 127 (X/.sock was taken away and, since user 12-09 paragraph 297, X/state too)" 127 '' "$C" "$X20" state
 xt "20.3 X started again (kernel start): X/llm/call is still there" 0 '' "$C" "$K" kernel start "$I20"
 waitfor '[ -S "$X20/.sock" ] && [ -S "$X20/agent/.sock" ]' 200
 xt "20.3 ... X llm call hi -> llm/call got: hi" 0 '^llm/call got: hi$' "$C" "$X20" llm call hi

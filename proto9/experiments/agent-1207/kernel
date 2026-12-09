@@ -1,20 +1,28 @@
 #!/usr/bin/env python3
-# kernel: a tiny aos kernel daemon (spec-1208 kernel.md, kernel 0.2.0, on the base spec's call rules; the work is kernlib.Kernel) -- `kernel K` serves K/.sock (argv "kernel ..."; and, as the top proc nobody started, the proc calls state, status, log, ctl stop), K/kernel/.sock (the same without "kernel") and K/kernel/<sub>.sock; exec'd procs live in K/kernel/procs/<id> (their stdout+stderr go into its log), stopped ones are kept (start, rm --kill); nobody opened a log for it, so it joins its own stdout and stderr to K/log (kernel rule 29, proc rule 12); every reply ends with the trailer "\0exit N\n" (call rule 6). Runs until SIGTERM or "K ctl stop", then puts the procs it runs to sleep (they wake when it starts again) and takes its own call entries away (call rule 3).
+# kernel: a tiny aos kernel daemon (spec-1208 kernel.md, kernel 0.2.0, on the base spec's call rules; the work is kernlib.Kernel) -- `kernel K` serves K/.sock (argv "kernel ..."; and, as the top proc nobody started, the proc calls state, status, log, ctl stop), K/kernel/.sock (the same without "kernel") and K/kernel/<sub>.sock; exec'd procs live in K/kernel/procs/<id> (their stdout+stderr go into its log), stopped ones are kept (start, rm --kill); nobody opened a log for it, so it joins its own stdout and stderr to K/log (kernel rule 29, proc rule 12); with no argv and AOS_PROC_SELF=K (kernel exec of a source folder whose .exec links here, e.g. defs/kernel) it is a proc under another kernel: its log was opened by that one, it is put to sleep and woken with the tree under it (user 12-09 paragraph 297); every reply ends with the trailer "\0exit N\n" (call rule 6). Runs until SIGTERM or "K ctl stop", then puts the procs it runs to sleep (they wake when it starts again) and takes its own call entries away (call rule 3).
 import os, signal, sys, threading
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import aoslib as L
 import kernlib
 
-if len(sys.argv) != 2:
-    print('error: usage: kernel K   (K: a folder to serve; made if missing)')
+# user 12-09 paragraph 297: with no argv and an absolute AOS_PROC_SELF it is a proc another kernel (or an agent) started
+# with kernel exec: K = that root, and the one that started it has joined its stdout and stderr to K/log already
+SELF = os.environ.get('AOS_PROC_SELF', '')
+as_source = os.path.basename(sys.argv[0]) == '.exec'      # run as S/.exec (a source folder): only what kernel exec does
+if len(sys.argv) == 1 and SELF.startswith('/'):
+    K, started = os.path.normpath(SELF), True
+elif len(sys.argv) == 2 and not as_source:
+    K, started = os.path.abspath(sys.argv[1]), False
+else:
+    print('error: usage: kernel K   (K: a folder to serve; made if missing)\n'
+          '       AOS_PROC_SELF=<absolute root> kernel   (no argv: what kernel exec does; S/.exec takes only this)')
     sys.exit(2)
 for v in ('AOS_AGENT_SELF', 'AOS_PROC_SELF', 'AOS_HOOK_EVENT', 'AOS_KERNEL'):   # inherited ones are not ours to pass on
     os.environ.pop(v, None)
-K = os.path.abspath(sys.argv[1])
 os.makedirs(K, exist_ok=True)
-# kernel rule 29 / proc rules 12-13: the top kernel joins its own stdout and stderr to K/log (trimmed, a separator line, 0600)
-L.open_log(os.path.join(K, 'log'), 'kernel', K)
+if not started:     # kernel rule 29 / proc rules 12-13: the top kernel joins its own stdout and stderr to K/log
+    L.open_log(os.path.join(K, 'log'), 'kernel', K)
 k = kernlib.Kernel(K)
 STATE = os.path.join(K, 'state')
 PROC_USAGE = 'the proc calls here: state | status | log | ctl stop'
@@ -63,3 +71,7 @@ while not done.wait(0.2):
     pass
 set_state('stopping')
 k.shutdown([top_srv])     # stop_serving takes our own .sock entries away (call rule 3)
+try:      # user 12-09 paragraph 297: ended, K/state goes too, so "K state" is not answered (127) instead of an old "stopping"
+    os.unlink(STATE)
+except OSError:
+    pass

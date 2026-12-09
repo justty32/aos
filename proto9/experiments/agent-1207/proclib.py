@@ -125,6 +125,10 @@ class Proc:
             pass
         L.stop_serving_all(self.srvs, 2)
         self.down()
+        try:      # user 12-09 paragraph 297: ended, X/state goes too ("X state" is not answered, 127)
+            os.unlink(os.path.join(self.root, 'state'))
+        except OSError:
+            pass
         self.log('stopped')
         return 0
 

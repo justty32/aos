@@ -181,3 +181,13 @@ def read_file(path):
             return fh.read()
     except OSError:
         return ''
+
+
+def drop_files(*paths):
+    """Take these files away if they are there (user 12-09 paragraph 297: an agent that ended leaves no PROC/state and no
+    PROC/agent/status saying it is still there)."""
+    for p in paths:
+        try:
+            os.unlink(p)
+        except OSError:
+            pass

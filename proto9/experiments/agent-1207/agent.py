@@ -8,7 +8,7 @@ import agentmail
 import agentcalls, agentcompact, agentctl, agentgoal, agenthook, agentround, agenttalk, agenttools, agentusage
 import agenteca
 from agentbase import (ASK_TIMEOUT, HOOK_ENV, LOG, MAIL_EXEC, MAX_WARNINGS, PROC_ENV, SELF_ENV, TAKEN, TIMED_OUT,
-                       from_check, log, read_text, write_file)     # agent-src reads some of these off agent
+                       drop_files, from_check, log, read_text, write_file)     # agent-src reads some of these off agent
 from agentsrc import hook_lines, load_source, tool_get, tool_jsons, tool_lines     # agent-src reads some of these off agent
 from agenttimer import TimerLink
 
@@ -224,6 +224,8 @@ def run(S, proc):
         os.symlink('status', os.path.join(ad, 'state'))
     a = Agent(proc, S)
     a.apply_source(load_source(S))
+    for w in a.warnings:         # user 12-09 paragraph 297: a broken link in the source shows in X/log too, not only in status
+        log('warning: ' + w)
     a.cwd = os.getcwd()          # the proc's cwd: kernel exec --cwd, else PROC (kernel rule 5); no source default (agent rule 28)
     restored = a.restore()
     if restored:
@@ -273,6 +275,7 @@ def run(S, proc):
     a.wait_hooks(2)
     a.screen_stop_wait(5)    # eca (user 12-09 paragraph 294): its screen closes with it (started by stop())
     a.save()
+    drop_files(os.path.join(proc, 'state'), os.path.join(ad, 'status'))   # 12-09 paragraph 297: ended, X state is not answered
     log('stopped')
     return 0
 
