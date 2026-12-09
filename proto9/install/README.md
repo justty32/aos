@@ -27,7 +27,7 @@ $AOS_HOME/
 │              schema-check iface-check iface-ls iface-test（檢查器）aos-directive（有的話）
 ├── lib/
 │   ├── agent-1207/   原型的程式與 Python 模組，維持原本的相對位置（agent-src、timerproc、mail-exec、
-│   │                 fake-llm、eca-llm、aos-mcp、builtin/、llm/litellm、*.py；不含 tests、docs、run.sh、real.sh、eca.sh、defs、tools）
+│   │                 fake-llm、eca-llm、aos-mcp、human-llm、hu、builtin/、llm/litellm、*.py；不含 tests、docs、run.sh、real.sh、eca.sh、defs、tools）
 │   ├── checkers/     proto9/py 的 schema-check、iface-check、iface-ls、iface-test、iface_lib.py、tool_lib.py、
 │   │                 proto8 編出來的 aos-directive（有的話）
 │   ├── aostool/      最小工具包的共用模組（proto9/tool/lib/aostool）
@@ -41,6 +41,8 @@ $AOS_HOME/
 │   │                 .aosm 指到 agent/meta.json（ext：as-kernel 以外的五個，第 300 段：它不是 kernel）與 eca/meta.json（eca-a2a）
 │   ├── kernel/       原型的 defs/kernel（12-09 第 297 段）：.exec → 樹裡的 kernel、.aosm；`aoscall K kernel exec $AOS_HOME/src/kernel` 在 K 底下起一個 kernel（掛在上一層底下，跟著睡、跟著醒）
 │   ├── eca-claude-sub/ 同上但沒有 notes_path、system 沒有筆記那一行：eca 派下屬時用它（請管它的 kernel 起，跟它平放；doc/agent.md；洞 174）
+│   ├── human/        原型的 defs/human（12-09 第 303、304、307 段）：你自己當一隻 agent。.exec、agent/llm（樹裡的 human-llm --mode ack：沒有模型，ask 馬上回一句固定的英文）、
+│   │                 agent/system.md 一句、.aosm 指到 agent/meta.json（ext 只列 llm-self）；不掛新信通知。小幫手 lib/agent-1207/hu（看等著的、答、切模式）
 │   └── llm/          llm kernel 的原始碼夾：.exec → llm-kernel、llm/conf.json（出廠只有示範的假模型 fake，沒有金鑰；路徑是相對的，從 conf.json 所在的夾算）
 ├── tool/demo/        原型的 tools/（echo、fail、notool、add/、sleep/）
 ├── tool/base/        最小工具包七支：now json_get json_ls index_view mail_send mail_ls mail_show（proto9/tool/base）
@@ -52,7 +54,7 @@ $AOS_HOME/
 
 ## 起停：aos9-up、aos9-down
 
-給人看的圖解操作指南（起停、進畫面、交代工作、換版、出狀況；第十七輪）：[guide/aos9-使用指南.html](guide/aos9-使用指南.html)。
+給人看的圖解操作指南（起停、進畫面、交代工作、換版、出狀況；第十七輪；12-09 第 11 節「你自己當一隻 agent」）：[guide/aos9-使用指南.html](guide/aos9-使用指南.html)。
 
 安裝程式附的兩支小腳本（不進規範），`--help` 有全文：
 
@@ -75,13 +77,27 @@ aoscall $K/kernel/procs/eca eca open                   # 開畫面，最後一�
 aoscall $K kernel kill alice; kill %1                  # 停
 ```
 
+**你自己當一隻 agent**（12-09 第 303、304、307 段）：`aoscall $K kernel exec $AOS_HOME/src/human` 起一隻叫 `human` 的 agent，裡面沒有模型，由你本人用寄信處理（`X=$K/kernel/procs/human`）。
+
+```sh
+aoscall $X agent mail ls --new                      # 看新信；mail show --keep <n> 讀
+echo 內文 | aoscall $X agent mail send --re 1 --status DONE 標題      # 回信（寄件人自動是 human）
+echo 內文 | aoscall $X agent mail send --to $A --status REQUEST 標題  # 主動寄
+aoscall $A agent ask --from $X 話                   # 以 human 的身分對別的 agent 說話
+alias hu=$AOS_HOME/lib/agent-1207/hu; export X      # 小幫手
+hu mode park                                        # 別人 ask 你時擱著等你答（預設 ack：馬上回一句固定的英文）
+hu wait; hu answer m2 答案                          # 看等著的、答（問的人 agent listen m2 拿到）；hu cancel m2 不答；hu mode ack 切回
+```
+
+不會主動提醒有新信（第 304、307 段：不需要）；不掛新信通知 hook。停了再起（`kernel kill`／`start human`）信、對話、模式、擱著的話都在。圖解在指南第 11 節。
+
 `aos-mcp`：一支 stdio 的 MCP 伺服器，`aos-mcp <agent 的根>`（或 env `AOS_AGENT_SELF`）列那隻 agent 的工具、叫它的工具；eca 的 `eca-llm` 每次叫 CLI 時自己接上它，別的 MCP client 也可以接。
 
 要接真模型、加自己的模型：把 `src/llm` 整夾複製到 `$AOS_HOME` 外面再改 `llm/conf.json`（金鑰檔也放外面，第13條）；或照原型 README 用 `agent llm set $AOS_HOME/lib/agent-1207/llm/litellm --model …`。
 
 ## 驗收
 
-`proto9/install/test.sh > out.txt 2>&1`：裝到 `~/.aos/scratch/install/test-<時間>-XXXX/home`（不刪；另裝一份帶 `--notes` 的 `home2`，看筆記路徑寫進去、`src/eca-claude-sub` 沒有）→ 照 home.md 對各夾、`bin/` 只有指令、連結不出樹、沒有金鑰、樹裡沒有 repo 的路徑 → `AOS_HOME` 指過去、只用裝出來的那一份起 kernel、alice、llm kernel，假模型問兩題；整棵複製到別處後那份的 llm kernel 照樣叫得到 fake（洞 161）；`$AOS_HOME/iface/tool`、`iface/tools` 量一支合的與一支不合的工具（洞 162）；`bin/aos-mcp` 當 MCP 伺服器列 alice 的工具、叫 add；`src/eca` 起得來、`eca peek status`（不起 CLI、不叫模型）→ 停掉 → 比對整棵樹跑前跑後（路徑、型別、權限、大小、修改時間、連結）一樣（第12條）→ 確認沒留行程；第 6 節（第 6 步）：`tool/base` 七支各過 `iface/tooldef`、`src/eca-claude` 的連結與 notes_path、system＋`doc/agent.md` ≤ 3 KB，`aos9-up` 起 kernel 與 eca、`tools ls` 七支、叫 now／json_get／mail_ls、`aos-mcp` 列七支、重複 `aos9-up`、`alt.env` 起第二個 kernel（env 傳得到工具）、eca 底下用 `src/eca-claude-sub` 派一隻（它的 `src` 沒有 notes_path）、`kill -9` 整群＋停機時寄一封信 → `aos9-up` 三隻都回來、信收到了、log 沒 Traceback → `aos9-down` 沒留行程、名單都記 sleeping → 再 up 叫醒、再 down。最後一行 `TOTAL: N PASS, M FAIL`。不連網、不花額度；等待一律輪詢。
+`proto9/install/test.sh > out.txt 2>&1`：裝到 `~/.aos/scratch/install/test-<時間>-XXXX/home`（不刪；另裝一份帶 `--notes` 的 `home2`，看筆記路徑寫進去、`src/eca-claude-sub` 沒有）→ 照 home.md 對各夾、`bin/` 只有指令、連結不出樹、沒有金鑰、樹裡沒有 repo 的路徑 → `AOS_HOME` 指過去、只用裝出來的那一份起 kernel、alice、llm kernel，假模型問兩題；整棵複製到別處後那份的 llm kernel 照樣叫得到 fake（洞 161）；`$AOS_HOME/iface/tool`、`iface/tools` 量一支合的與一支不合的工具（洞 162）；`bin/aos-mcp` 當 MCP 伺服器列 alice 的工具、叫 add；`src/eca` 起得來、`eca peek status`（不起 CLI、不叫模型）→ 停掉 → 比對整棵樹跑前跑後（路徑、型別、權限、大小、修改時間、連結）一樣（第12條）→ 確認沒留行程；第 6 節（第 6 步）：`tool/base` 七支各過 `iface/tooldef`、`src/eca-claude` 的連結與 notes_path、system＋`doc/agent.md` ≤ 3 KB，`aos9-up` 起 kernel 與 eca、`tools ls` 七支、叫 now／json_get／mail_ls、`aos-mcp` 列七支、重複 `aos9-up`、`alt.env` 起第二個 kernel（env 傳得到工具）、eca 底下用 `src/eca-claude-sub` 派一隻（它的 `src` 沒有 notes_path）、`kill -9` 整群＋停機時寄一封信 → `aos9-up` 三隻都回來、信收到了、log 沒 Traceback → `aos9-down` 沒留行程、名單都記 sleeping → 再 up 叫醒、再 down；第 7 節（`test-human.sh`，12-09 第 303、304、307 段）：`src/human` 起得來、alice 寄信它 `mail ls`／`show` 讀得到、沒掛通知（對話是空的）、它回信與主動寄信 alice 收得到、別人 ask 拿到那句固定的話、`hu mode park` 後 ask 回 3、`hu wait` 看得到、`hu answer` 後 `listen` 拿到答案、`ctl cancel` 掉的下次 `hu wait` 清掉、停了再起信與模式與擱著的都在、`hu mode ack` 切回。最後一行 `TOTAL: N PASS, M FAIL`。不連網、不花額度；等待一律輪詢。
 
 ## 第 7 步照著裝（使用者在 `~/aos9` 裝真的；第 6 步沒有做這些）
 

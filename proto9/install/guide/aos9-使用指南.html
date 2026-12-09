@@ -202,7 +202,8 @@ svg .mono{font-family:var(--mono)}
     <a href="#s8">8 換版與退回</a>
     <a href="#s9">9 出狀況</a>
     <a href="#s10">10 自己做 agent</a>
-    <a href="#s11">11 小抄</a>
+    <a href="#s11">11 你自己當一隻 agent</a>
+    <a href="#s12">12 小抄</a>
   </nav>
   <p class="tools-row"><button class="btn" type="button" id="tg">展開全部細節</button></p>
 </header>
@@ -1379,9 +1380,119 @@ tool results: HELLO</pre></div>
 </div></details>
 </section>
 
-<!-- ============ 11 小抄 ============ -->
+<!-- ============ 11 你自己當一隻 agent ============ -->
 <section id="s11">
-<h2><span class="no">11</span>小抄</h2>
+<h2><span class="no">11</span>你自己當一隻 agent</h2>
+<figure class="fig">
+<svg viewBox="0 0 760 200" role="img" aria-labelledby="fhu">
+  <title id="fhu">src/human 起成一隻叫 human 的 agent：別的 agent 寄信給它、對它 ask；你用 mail 讀信回信，用 --from 以它的身分說話</title>
+  <rect class="b" x="8" y="20" width="200" height="70" rx="10"/>
+  <text class="t tb" x="22" y="48">別的 agent（alice、eca）</text>
+  <text class="ts" x="22" y="72">寄信、say／ask</text>
+  <path class="ar ara" d="M208,46 H290"/>
+  <text class="tl lb mid" x="249" y="38">信、話</text>
+  <rect class="bo" x="292" y="20" width="230" height="110" rx="10"/>
+  <text class="t tb" x="306" y="48">agent <tspan class="mono">human</tspan></text>
+  <text class="tn" x="306" y="72">$K/kernel/procs/human</text>
+  <text class="ts" x="306" y="96">沒有模型：ask 馬上回一句固定的話</text>
+  <text class="ts" x="306" y="118">（或擱著等你答）</text>
+  <path class="ar ara" d="M522,60 H590"/>
+  <rect class="ba" x="592" y="20" width="160" height="110" rx="10"/>
+  <text class="t tb" x="606" y="48">你（終端機）</text>
+  <text class="ts" x="606" y="74">mail ls／show</text>
+  <text class="ts" x="606" y="96">mail send --re／--to</text>
+  <text class="ts" x="606" y="118">say／ask --from $X</text>
+  <path class="ar dash" d="M672,130 V170 H110 V90"/>
+  <text class="tl lb mid" x="390" y="186">你回的信、你說的話：寄件人、發話者都是 human</text>
+</svg>
+</figure>
+
+<p class="lead">附的 <code>src/human</code> 是「你」：一隻普通的 agent，只是裡面沒有模型，由你本人用寄信處理。起來之後別的 agent 照平常寄信給它、對它說話；你在自己的終端機讀信、回信。它不會主動提醒你有新信，要你自己看。</p>
+<div class="cmd"><pre><code>K=~/aos9/run/main; aoscall $K kernel exec $AOS_HOME/src/human</code></pre><button class="cp" type="button">複製</button></div>
+<div class="cmd"><pre><code>X=$K/kernel/procs/human</code></pre><button class="cp" type="button">複製</button></div>
+<p class="note">印 <code>human</code>（id 就是夾名）。kernel main 是 <code>aos9-up</code> 起的那個；它停（<code>aos9-down</code>）時 human 跟著停，再起時跟著回來。別的 agent 寄信給你：<code>--to ~/aos9/run/main/kernel/procs/human</code>。</p>
+
+<h3>看信、讀信</h3>
+<div class="cmd"><pre><code>aoscall $X agent mail ls --new</code></pre><button class="cp" type="button">複製</button></div>
+<div class="cmd"><pre><code>aoscall $X agent mail show --keep 1</code></pre><button class="cp" type="button">複製</button></div>
+<details><summary>實際的輸出</summary><div class="d">
+<div class="term"><div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="name">alice 寄來一封</span><button class="cp" type="button">複製指令</button></div>
+<pre><span class="p">$ </span><span class="c">aoscall $X agent mail ls</span>
+1	in	new	REQUEST	…/procs/alice	2026-12-09T07:46:12Z	check log
+<span class="p">$ </span><span class="c">aoscall $X agent mail show --keep 1</span>
+n: 1
+dir: in
+id: 1
+from: …/procs/alice
+to: …/procs/human
+at: 2026-12-09T07:46:12Z
+status: REQUEST
+title: check log
+text: please check the log</pre></div>
+<ul>
+  <li>一行一封：號碼、in／out、new（還沒看）或 seen、狀態、寄件人、時間、標題。<code>--new</code> 只列還沒看的。</li>
+  <li><code>show</code> 不加 <code>--keep</code> 讀完就拿掉；加了留著，記成 seen。</li>
+  <li>信存在 human 自己那裡，停著時寄來的也收得到，起來後一起列出。</li>
+</ul>
+</div></details>
+
+<h3>回信、主動寄信</h3>
+<p>內文從 stdin 給，最後是標題；寄件人自動是 human，不用另外寫。</p>
+<div class="cmd"><pre><code>echo "nothing odd in it" | aoscall $X agent mail send --re 1 --status DONE "log looks fine"</code></pre><button class="cp" type="button">複製</button></div>
+<div class="cmd"><pre><code>A=$K/kernel/procs/alice; echo "lunch at 12?" | aoscall $X agent mail send --to $A --status REQUEST "a question"</code></pre><button class="cp" type="button">複製</button></div>
+<p class="note">印的數字是這封在你信箱裡的號碼。對方那邊多一封寄件人是 human 的信；對方有新信通知的話（alice、eca 都有），它會被叫起來跑一輪。</p>
+
+<h3>以 human 的身分對別的 agent 說話</h3>
+<div class="cmd"><pre><code>aoscall $A agent ask --from $X "hi from the human"</code></pre><button class="cp" type="button">複製</button></div>
+<p class="note">要寫 <code>--from $X</code>：你的終端機不是 agent，不寫的話對方記的發話者是空的。寫了，對方的 <code>agent history ls</code> 記 <code>user (from …/procs/human)</code>。</p>
+
+<h3>別人 ask 你時</h3>
+<p>預設（ack）：<b>馬上回一句固定的英文</b>，問的人不會卡住，真正的回覆你之後用信寄。</p>
+<pre class="msg">This is a human, not a model. Your message was received; the reply will come back by mail (agent mail), not here.</pre>
+<p>想讓問的人等你親口答（park，擱著）：用小幫手 <code>hu</code> 切過去。</p>
+<div class="cmd"><pre><code>alias hu=$AOS_HOME/lib/agent-1207/hu; export X</code></pre><button class="cp" type="button">複製</button></div>
+<div class="cmd"><pre><code>hu mode park</code></pre><button class="cp" type="button">複製</button></div>
+<div class="cmd"><pre><code>hu wait</code></pre><button class="cp" type="button">複製</button></div>
+<div class="cmd"><pre><code>hu answer m2 "yes, after lunch"</code></pre><button class="cp" type="button">複製</button></div>
+<details><summary>擱著是怎麼走的（實際的輸出）</summary><div class="d">
+<div class="term"><div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="name">alice 問、你答</span><button class="cp" type="button">複製指令</button></div>
+<pre><span class="p">$ </span><span class="c">aoscall $X agent ask --from $A "can you review PR 12?"</span>
+waiting for the human to answer (round m2); it stays parked until then
+The model took the round with this message (id m2) but has no answer yet (it exited 3), so the round is parked: …
+m2
+<span class="p">$ </span><span class="c">aoscall $X agent status</span>
+idle
+parked: m2 (the model took the round, no answer yet: …; agent ctl retry reruns it)
+<span class="p">$ </span><span class="c">hu wait</span>
+talk: m2
+{"at": "2026-12-09T07:46:17Z", "round": [{"id": "m2", "text": "can you review PR 12?", "from": "…/procs/alice"}]}
+<span class="p">$ </span><span class="c">hu answer m2 "yes, after lunch"</span>
+<span class="p">$ </span><span class="c">aoscall $X agent listen m2</span>
+yes, after lunch</pre></div>
+<ul>
+  <li>問的人的 <code>ask</code> 馬上回返回碼 3、最後一行是那句話的 id（<code>m2</code>）；你答了之後，它用 <code>agent listen m2</code> 拿到你的答案（<code>ask -k</code> 一直等的也接得上）。</li>
+  <li><code>hu wait</code> 列等你答的話，再列還沒看的信。</li>
+  <li>不想答：<code>hu cancel m2</code>（那句從對話拿掉、也從等著的清單拿掉）。直接用 <code>aoscall $X agent ctl cancel m2</code> 也行，下次 <code>hu wait</code> 會把它清掉。</li>
+  <li>切回馬上回一句：<code>hu mode ack</code>。切換不用重起；停了再起也記得是哪一種。</li>
+  <li>等著的話放在 <code>$X/human-desk/</code>（<code>pending/</code> 是等你的、<code>done/</code> 是答過或拿掉的）。</li>
+</ul>
+</div></details>
+
+<h3>停了再起</h3>
+<div class="cmd"><pre><code>aoscall $K kernel kill human</code></pre><button class="cp" type="button">複製</button></div>
+<div class="cmd"><pre><code>aoscall $K kernel start human</code></pre><button class="cp" type="button">複製</button></div>
+<details><summary>停著的時候會怎樣</summary><div class="d">
+<ul>
+  <li>別人照樣寄得進來：寄的人看到 <code>…/procs/human is not running; the letter will be read when it starts.</code>，返回 0。</li>
+  <li>對它 say／ask 不行：返回 127、<code>error: nothing to call at …/procs/human …</code>。</li>
+  <li>起回來：舊的信（看過的記 seen）、停著時寄來的信、對話、模式（ack／park）、還擱著的話都在，<code>hu answer</code> 照樣答得上。</li>
+</ul>
+</div></details>
+</section>
+
+<!-- ============ 12 小抄 ============ -->
+<section id="s12">
+<h2><span class="no">12</span>小抄</h2>
 <figure class="fig">
 <svg viewBox="0 0 760 96" role="img" aria-labelledby="f9">
   <title id="f9">平常的一輪：起、進畫面、交代、離開、停</title>
@@ -1423,7 +1534,7 @@ tool results: HELLO</pre></div>
 </section>
 
 <footer>
-<p>事實來源：proto9/install/README.md、proto9/tool/README.md（aoscall 介面）、aoscall、ecalib.py、agenteca.py、aos9-up、aos9-down、doc/agent.md、原型 agent-1207（第 10 節另看 agent-src、agentsrc.py、kernlib.py）；實跑：2026-12-09 在乾淨副本上</p>
+<p>事實來源：proto9/install/README.md、proto9/tool/README.md（aoscall 介面）、aoscall、ecalib.py、agenteca.py、aos9-up、aos9-down、doc/agent.md、原型 agent-1207（第 10 節另看 agent-src、agentsrc.py、kernlib.py；第 11 節另看 human-llm、hu、install/test-human.sh）；實跑：2026-12-09 在乾淨副本上</p>
 <p><a href="#top">回到最上面</a></p>
 </footer>
 

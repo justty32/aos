@@ -287,5 +287,7 @@ AFTER=$(snap)
 [ "$BEFORE" = "$AFTER" ] && ok "6.23 \$AOS_HOME still the same: aos9-up/down and the eca wrote nothing into it (rule 12)" \
   || no "6.23 \$AOS_HOME unchanged" "$(diff <(printf '%s\n' "$BEFORE") <(printf '%s\n' "$AFTER") | head -5)"
 
+. "$HERE/test-human.sh"     # section 7: src/human (user 12-09 paragraphs 303, 304, 307)
+
 echo; echo "TOTAL: $PASS PASS, $FAIL FAIL"
 [ "$FAIL" = 0 ]

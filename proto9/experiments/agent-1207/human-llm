@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+# human-llm: the "llm" of an agent that a human runs (no model): --mode ack answers every round at once with a fixed line; --mode park leaves the round on a desk and parks it (exit 3) until the human writes an answer (see hu).
+"""Usage: human-llm --mode ack|park [--desk DIR]
+
+Called by the agent (llm rules 3-5): stdin {"system", "history", "tools", "round": [{"id", "text", "from"?}, ...]}.
+ack : prints {"text": "This is a human. ..."} and exits 0.
+park: the round's key is its ids joined with "+". If DESK/answer/<key> is there, prints it as the reply (and moves
+      it to DESK/done/); otherwise writes DESK/pending/<key>.json (the round, with each "from") and exits 3
+      (taken, no answer yet: the agent parks the round, agent rule 30). The human answers with hu, which writes
+      the answer file and calls "agent ctl retry <id>".
+DESK defaults to $AOS_AGENT_SELF/human-desk (the agent gives the llm AOS_AGENT_SELF, extension llm-self).
+"""
+import json, os, sys, time
+
+ACK = ('This is a human, not a model. Your message was received; '
+       'the reply will come back by mail (agent mail), not here.')
+
+
+def main():
+    args = sys.argv[1:]
+    mode = args[args.index('--mode') + 1] if '--mode' in args else 'ack'
+    req = json.load(sys.stdin)
+    rnd = req.get('round') or []
+    if mode == 'ack':
+        print(json.dumps({'text': ACK}))
+        return 0
+    if mode != 'park':
+        print(f'human-llm: unknown mode {mode!r} (ack or park)')
+        return 2
+    desk = args[args.index('--desk') + 1] if '--desk' in args else None
+    if not desk:
+        me = os.environ.get('AOS_AGENT_SELF')
+        if not me:
+            print('human-llm: no --desk and no AOS_AGENT_SELF')
+            return 1
+        desk = os.path.join(me, 'human-desk')
+    key = '+'.join(str(r.get('id')) for r in rnd) or 'none'
+    ans = os.path.join(desk, 'answer', key)
+    if os.path.exists(ans):
+        with open(ans, encoding='utf-8') as f:
+            text = f.read().rstrip('\n')
+        os.makedirs(os.path.join(desk, 'done'), exist_ok=True)
+        os.replace(ans, os.path.join(desk, 'done', key))
+        pend = os.path.join(desk, 'pending', key + '.json')
+        if os.path.exists(pend):
+            os.replace(pend, os.path.join(desk, 'done', key + '.json'))
+        print(json.dumps({'text': text}, ensure_ascii=False))
+        return 0
+    os.makedirs(os.path.join(desk, 'pending'), exist_ok=True)
+    with open(os.path.join(desk, 'pending', key + '.json'), 'w', encoding='utf-8') as f:
+        json.dump({'at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), 'round': rnd}, f, ensure_ascii=False)
+        f.write('\n')
+    print(f'waiting for the human to answer (round {key}); it stays parked until then')
+    return 3
+
+
+if __name__ == '__main__':
+    sys.exit(main())

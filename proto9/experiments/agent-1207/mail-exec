@@ -31,7 +31,8 @@ def main(argv):
         def write(b):
             sys.stdout.buffer.write(b)
             sys.stdout.buffer.flush()
-        return L.call_stream(ASOCK, ['mail'] + argv, sys.stdin.buffer, write)
+        rc = L.call_stream(ASOCK, ['mail'] + argv, sys.stdin.buffer, write)
+        os._exit(rc)     # as aoscall: do not wait for the stdin pump thread (a stdin left open made python abort, 134)
     if argv[:1] == ['put']:
         if len(argv) != 1:
             sys.stdout.write(L.err_text('usage: mail put   (the letter, a JSON object, on stdin)'))
