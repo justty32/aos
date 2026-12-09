@@ -190,6 +190,9 @@
   - → **安裝附的 `eca-claude`，裡面的 Claude Code 要跟他平常直接開的一樣、各種功能都有**（artifact、跟 Claude 自己的子 agent 傳訊息都要能用）。〔頂層查到的原因：`src/eca-claude/agent/llm` 帶了 `--tools Read,Write,Edit,Glob,Grep,Bash,Agent,Skill`（內建工具只剩這八樣，沒有 SendMessage、ToolSearch 等）與 `--permission-mode dontAsk --allowedTools …,mcp__aos`（清單外的一律拒絕，artifact 那個 MCP 也在清單外）。權限要怎麼放，另問他〕
 - 第 267 段（12-09 早 11:19，公司，接上一段。頂層問權限怎麼放：甲＝全部功能都開、全部不問（推薦）；乙＝全部功能都開、問不問照他自己 Claude Code 的設定。他答：）：「甲。然後我還想要用--dangerously-skip-permissions」
   - → **`eca-claude` 的 Claude Code：全部功能都開、全部不問，用 `--dangerously-skip-permissions`**。原本的 `--tools …`、`--permission-mode dontAsk --allowedTools …` 拿掉。〔`eca-claude-sub`（派下屬用的）比照，是頂層補的〕
+- 第 268 段（12-09 早 11:20，公司，緊接上一段，頂層正把「全開」派給原型第十七輪時他連說兩句：）：「總之全開。反正之後我們會做namespace kernel」「慫別玩、玩別慫」
+  - → **權限就是全開**，不留保守的退路。
+  - → **之後要做 namespace kernel**（他提到的下一步：隔離交給那種 kernel，不靠 CLI 的權限旗標）。現在不排，記著。〔括號裡是頂層的讀法〕
 
 ## 先放著的（從 UA 帶過來，之後在這裡更新）
 
