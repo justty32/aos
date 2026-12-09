@@ -14,7 +14,9 @@ aos kernel 第18～33條（停了再起（proto8的三對裡，start、sleep／w
     23.sleep <proc id>：當場收掉（收法同kill），記sleeping。
       wake <proc id>：叫醒sleeping的（做法同start）；不是sleeping的，返回碼非0（停掉的用start）。
     24.kernel停時，還在跑的proc一起收掉、記sleeping；kernel再起時，自動叫醒記sleeping的。
-        kernel沒來得及收就死了（例如被kill -9），自己處理。
+        kernel沒來得及收就死了（例如被kill -9），自己處理；不過名單上還記running的（上次沒來得及收），kernel再起時也跟記sleeping的一起照樣起。
+        照樣起之前先確認那隻舊的不在了：同一個根基上舊的還活著，就不起第二隻、也不收掉舊的，那一步算失敗（記sleeping，kernel的log記一句英文）；
+            之後對它start、wake，舊的還活著時一樣失敗（返回碼非0，stdout用英文說明）。怎麼確認舊的在不在是實作。
     25.start、sleep、wake只管exec起的：對add進來的返回碼非0（它的起停不歸kernel管）。對正在跑的start、wake，對已經停的sleep，返回碼非0。失敗時stdout用英文說明。
     26.名單與狀態存在哪是實作（照基礎通用規範・呼叫第9條，放在X/kernel/底下）。
 
@@ -40,5 +42,5 @@ aos kernel 第18～33條（停了再起（proto8的三對裡，start、sleep／w
         時機：proc是kernel起的子行程，結束時kernel馬上知道；先收拾，再記stopped或sleeping（第19條）。kill、sleep照第3條等它結束（最多5秒）再收拾，收拾完才回。
         正常停的proc已經自己拿掉，kernel找不到就算了，不算錯。
     31.add進來的proc：起停不歸kernel管（第25條），kernel不替它收拾。
-    32.kernel自己沒來得及收就死了（第24條「自己處理」）：它起的proc留下的照舊留著；kernel再起時不另外掃。
+    32.kernel自己沒來得及收就死了（第24條「自己處理」）：它起的proc留下的照舊留著；kernel再起時不另外掃（第24條照樣起還記running的那幾隻，是起、不是收拾）。
     33.帶擴充as-kernel的agent也是kernel（擴充as-kernel第1條）：它起的proc一樣照第30～32條收。

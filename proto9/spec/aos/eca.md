@@ -1,6 +1,6 @@
 這份是 aos eca agent 規範現在的全文：一隻有畫面的 agent，承繼 agent 規範，把畫面裡的 CLI 當 llm 接口用。
 
-aos eca agent 0.8.0（需要 基礎通用規範 ≥ 0.1.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0；另一份，專門給eca，領域爲eca；承繼agent規範，第一版：把CLI當llm接口用）：
+aos eca agent 0.9.0（需要 基礎通用規範 ≥ 0.1.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0；另一份，專門給eca，領域爲eca；承繼agent規範，第一版：把CLI當llm接口用）：
     這是一隻有畫面的agent：畫面是跑在tmux裡的CLI（例如Claude Code），一個畫面開在自己的一台tmux伺服器。
     切法：X eca <子指令>。
     eca承繼agent規範：agent規範每一條在eca上照舊，不換讀法。這份只加eca自己的。
@@ -42,3 +42,10 @@ aos eca agent 0.8.0（需要 基礎通用規範 ≥ 0.1.0、agent・執行中的
 ## 哪一隻是 eca
 
     9.llm（X agent llm印的那個）是CLI轉接（第5條）的agent才算eca。對不是eca的agent叫 X eca …，返回碼非0。
+
+## eca 被停
+
+    10.eca被停（agent・執行中的本體第44條那幾種：ctl stop，或被kernel收掉時讓它自己停）時，畫面開著就跟著關：做法同第2條的close（連那一台tmux伺服器整個收掉），對話保留。
+        正在回答時照樣停、照樣關，不照第2條拒絕；那一輪照agent・執行中的本體第26條（停的時候還沒答完的話留著，再起後跟下一句一起送）。
+        再起時（agent・執行中的本體第26條）不自動開畫面，要畫面自己open。
+        畫面開著時照第6條擋下而停著的輪：再起時畫面不在，照第2條自動重跑；畫面還在（停的時候沒關成，例如被SIGKILL收掉），照第2條等畫面不在了再重跑。
