@@ -1,4 +1,4 @@
-「aoscall 不帶參數進一個還是 zsh 的介面」如果要寫進工具包規範，條文大概長這樣（AI 擬的草稿，正式規範 `proto9/spec/aos/` 沒動、沒升版號，等使用者看了再說）。使用者第 286 段說可以收進規範：已照原型實際的行為收成 [`proto9/spec/aos/tool-shell.md`](../../../proto9/spec/aos/tool-shell.md)（aoscall介面 0.1.0），收進的那個 commit（線 p9-shell-spec-1209）之後以規範為準，這份不再改；最後一節四點記成洞 202～205（[map/tool-shell.md](../../../proto9/spec/aos/map/tool-shell.md)）。
+「aoscall 不帶參數進一個還是 zsh 的介面」如果要寫進工具包規範，條文大概長這樣（AI 擬的草稿，正式規範 `proto9/spec/aos/` 沒動、沒升版號，等使用者看了再說）。使用者第 286 段說可以收進規範：已照原型實際的行為收成 [`proto9/spec/aos/tool-shell.md`](../../../proto9/spec/aos/tool-shell.md)（aoscall介面 0.1.0），收進的那個 commit（線 p9-shell-spec-1209）之後以規範為準，這份不再改；最後一節四點記成洞 202～205，其中洞 202（變數名）第 287 段已裁、從拿不準拿掉（[map/tool-shell.md](../../../proto9/spec/aos/map/tool-shell.md)）。
 
 # aoscall 介面：條文草稿（12-09）
 
@@ -36,7 +36,7 @@
 
 ## 跟原型對不上、或還沒想清楚的（給他看）
 
-- 第 6 條的變數現在在介面裡設普通殼變數就生效；`export` 也行，但原型的 `run.sh` 看到環境裡有任何 `AOS_*` 會拒跑，所以說明寫「不要 export」。要不要換一個不撞的名字（例如不帶 `AOS_` 前綴），等他定。
+- 第 6 條的變數現在在介面裡設普通殼變數就生效；`export` 也行，但原型的 `run.sh` 看到環境裡有任何 `AOS_*` 會拒跑，所以說明寫「不要 export」。要不要換一個不撞的名字（例如不帶 `AOS_` 前綴），等他定。**已裁（第 287 段）：改名 `AOSCALL_PREFER`，不帶 `AOS_` 前綴；規範 aoscall介面 0.2.0 第6條照這個寫。**
 - 第 4 條「目標自己是一支執行檔就照轉」：在一個 `.exec` 定義夾的根裡打錯字，會被送進那支 `.exec`（它通常回用法錯誤）。另一個選法是一律不轉、只轉補全認得的字。
 - 第 5 條：沒在跑的 agent 補不出 `say`、`ask`（子指令只在程式裡，agent 規範沒有「列出自己子指令」的出口）。要的話得在 agent 規範加一條（例如 `X agent` 不帶字回的用法要列全、或 `.aosm` 放子指令表）。
 - 只做了 zsh；bash 沒做。powerlevel10k 的 instant prompt、zinit 延後 compinit 沒專門測。

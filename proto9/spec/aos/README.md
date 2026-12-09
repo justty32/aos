@@ -51,7 +51,7 @@
 
 | 檔 | 系列 | 版號 | 需要 |
 |---|---|---|---|
-| [tool-shell.md](tool-shell.md) | aoscall介面 | 0.1.0 | 基礎通用規範 ≥ 0.4.0、proc ≥ 0.2.0 |
+| [tool-shell.md](tool-shell.md) | aoscall介面 | 0.2.0 | 基礎通用規範 ≥ 0.4.0、proc ≥ 0.2.0 |
 
 已拿掉的（檔留著，裡面只寫拿掉了；拿掉前的全文看 git 歷史）：
 
