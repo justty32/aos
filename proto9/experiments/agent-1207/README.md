@@ -6,11 +6,11 @@
 
 ## 現在的樣子
 
-**結論（12-09，第十四輪做完）：第十三輪的那些，加上 eca 0.2.0（接真的 Claude Code、codex、pi，經 aos mcp 叫得到 agent 的工具）、aos mcp（`aos-mcp`，規範還沒有，自己定的）、擴充 llm-self，跟上基礎通用規範 0.2.0 與 llm kernel 0.3.0；`./run.sh` 1358 項 PASS、0 FAIL（約 185（184～188）秒，不連網），`./eca.sh`（真的 CLI，要跑才跑）47 項 PASS、0 FAIL、0 SKIP（36 秒），`./real.sh` 這次 proxy 沒開、印 SKIP（上一次的結果照舊在 `real-out.txt`）。** 這輪的在 [各輪紀錄](docs/各輪紀錄.md) 的「第十四輪之三」，洞在 [洞164起-第十四輪](../../../proto8/thinking/2026-12/09/洞164起-第十四輪.md)；安裝成 `$AOS_HOME` 用 [`proto9/install/`](../../install/README.md)。
+**結論（12-09，第十五輪做完）：找法改成預設從深的開始（出廠定義夾放 `.aosm` shallow）、使用者專區拿掉、幾件小的與 eca 畫面開著時擋掉，見下一段「照的規範」與 [各輪紀錄](docs/各輪紀錄.md) 第十五輪；測試數字在各輪紀錄。** 第十四輪的結論：第十三輪的那些，加上 eca 0.2.0（接真的 Claude Code、codex、pi，經 aos mcp 叫得到 agent 的工具）、aos mcp（`aos-mcp`，規範還沒有，自己定的）、擴充 llm-self，跟上基礎通用規範 0.2.0 與 llm kernel 0.3.0；`./run.sh` 1358 項 PASS、0 FAIL（約 185（184～188）秒，不連網），`./eca.sh`（真的 CLI，要跑才跑）47 項 PASS、0 FAIL、0 SKIP（36 秒），`./real.sh` 這次 proxy 沒開、印 SKIP（上一次的結果照舊在 `real-out.txt`）。** 這輪的在 [各輪紀錄](docs/各輪紀錄.md) 的「第十四輪之三」，洞在 [洞164起-第十四輪](../../../proto8/thinking/2026-12/09/洞164起-第十四輪.md)；安裝成 `$AOS_HOME` 用 [`proto9/install/`](../../install/README.md)。
 
 第十三輪的結論（12-08）：base、kernel、proc、hook（agent 與 llm kernel 兩邊）、llm、agent-src、tooldef、agent、timer、mail、擴充 goal、tools-call、compact，加上這輪的 llm kernel 與使用者專區都做了；`./run.sh` 1305 項 PASS、0 FAIL（約 400（385～417） 秒，不連網），`./real.sh` 用 `chatgpt-gpt-6-sol` 36 項 PASS、0 FAIL（約 50 秒）。** 這輪做了什麼、哪幾條沒測到，寫在 [各輪紀錄](docs/各輪紀錄.md) 的「第十三輪」；碰到的洞在 [洞134起-第十三輪](../../../proto8/thinking/2026-12/08/洞134起-第十三輪.md)。**第十四輪之一（12-08 16:20）**：做了擴充 llm-self 0.1.0（agent 叫 llm 時給 `AOS_AGENT_SELF`）與使用者專區 0.2.1 第 3 條新補的那句（answer 時 U 正在停算叫不動），測試是第 18 節，`./run.sh` 結果見各輪紀錄「第十四輪之一」；第十四輪其餘的（eca、安裝程式、proto9/home 退場）12-09 做完（上面）。12-08 第十二輪之後拆過檔（報告在 [原型拆檔-1208](../../../proto8/thinking/2026-12/08/原型拆檔-1208.md)）。
 
-照的規範：tag `spec-1208` 的各檔，加上 tag 之後改過的——kernel 0.3.0、agent・執行中的本體 0.2.2、mail 0.2.2、timer 0.2.1、擴充 compact 0.1.1；12-09 第十四輪之三跟上基礎通用規範 0.2.0（呼叫第9條變成建議：`layout-check` 只提醒、返回 0）與 llm kernel 0.3.0（忙閒搬進 `L llm status`／`L/llm/status`，`L/state` 只有 running／stopping），做了 [eca](../../spec/aos/eca.md) 0.2.0（接真的 Claude Code、codex、pi）與規範還沒有的 aos mcp；同天 08:37 改的 proc 0.4.0（`X/state` 第一行只能 running、stopping）、llm kernel 0.3.1、使用者專區 0.2.2 也對過：原型的 agent、kernel、llm kernel、user-brain 本來就只寫這兩個字，不用改。第 221 段補的 11 句（timer、mail、agent、compact）第十三輪逐條對過：都是原型本來的做法；只有 agent 第 58 條「起來到合成的 new_mail 發完之前，mail 的子指令等著」原型原本最多等 10 秒，這輪改成照條文一直等。
+照的規範：tag `spec-1208` 的各檔，加上 tag 之後改過的——kernel 0.3.0、agent・執行中的本體 0.2.2、mail 0.2.2、timer 0.2.1、擴充 compact 0.1.1；12-09 第十四輪之三跟上基礎通用規範 0.2.0（呼叫第9條變成建議：`layout-check` 只提醒、返回 0）與 llm kernel 0.3.0（忙閒搬進 `L llm status`／`L/llm/status`，`L/state` 只有 running／stopping），做了 [eca](../../spec/aos/eca.md) 0.2.0（接真的 Claude Code、codex、pi）與規範還沒有的 aos mcp；同天 08:37 改的 proc 0.4.0（`X/state` 第一行只能 running、stopping）、llm kernel 0.3.1、使用者專區 0.2.2 也對過：原型的 agent、kernel、llm kernel、user-brain 本來就只寫這兩個字，不用改。**12-09 第十五輪**：基礎通用規範 0.3.0（呼叫第4條找法預設從深的開始、叫不動的普通檔最後才算；出廠定義夾放 `.aosm` 寫 shallow，使用者第 255 段）、使用者專區整個拿掉（`user-brain`、`aos-user` 刪了，使用者第 251 段）、proc 0.4.1、llm kernel 0.3.2（`conf.json` 裡的相對路徑從它那一夾算）、tooldef 0.3.0（name 的字、description 可以空、只讀 stdout）、eca 0.4.0（peek status 第一行不加 `agent: `；畫面開著時 llm 那條路擋掉）；洞 173 修了（`agent ask`／`say` 話裡 `--` 開頭的字照原樣收）。洞 178～181 在 [proto8/thinking/2026-12/09/洞178起-第十五輪](../../../proto8/thinking/2026-12/09/洞178起-第十五輪.md)。第 221 段補的 11 句（timer、mail、agent、compact）第十三輪逐條對過：都是原型本來的做法；只有 agent 第 58 條「起來到合成的 new_mail 發完之前，mail 的子指令等著」原型原本最多等 10 秒，這輪改成照條文一直等。
 
 ## 怎麼跑
 
@@ -50,8 +50,6 @@
 | `fake-llm` | 假模型：最後幾句 user 寫 `use NAME {json}` 就回 call；`slow S`、`llmfail`、`badjson`、`park`、`usage A B`、`show …` 等 |
 | `llm/litellm` | 真的 llm：llm 介面 ⇄ OpenAI chat completions，打本機 LiteLLM proxy；只准 `chatgpt-*`／`gpt-*`；不讀、不送、不印任何金鑰（轉換的部分第十三輪搬進 `oailib.py`，跟 llm kernel 共用） |
 | `llm-kernel` | llm kernel L：原始碼夾 S 的 `.exec`（`S/.exec` 連到它，模型與 preset 登記在 `S/llm/conf.json`，每次起來讀一次）；`kernel exec S` 起成一隻 proc：`L llm models|presets|status|call|queue|tokens|hook …`、`ctl stop`、`state`、`log`；忙閒（idle／busy／stopping）在 `L llm status`（＝`llm state`）與可讀檔 `L/llm/status`，`L/state` 只有 running／stopping（llm kernel 0.3.0）；模型可以是另一個 llm（根基＋argv，金鑰走 env）或 L 自己問的 OpenAI 式網址（`"openai"`，金鑰只放 Authorization） |
-| `user-brain` | 使用者專區的人腦 B：`kernel exec <它>` 起成一隻 proc：`B user body add|rm|ls`、`brain --body U`、`ls [-a] [-j]`、`show [-c K]`、`answer`、`drop`、`say`、`ask`、`watch`；題與身體存在 `B/user/brain.json` |
-| `aos-user` | 人打的指令：`aos-user <子指令>` 就是 `$AOS_USER user <子指令>`（安裝程式放進 `$AOS_HOME/bin/`，`proto9/install/test.sh` 4.12 用暫存夾裡一份假的殼設定測） |
 | `aos-mcp` | 第十四輪：aos mcp，一支 stdio 的 MCP 伺服器，替一隻 agent（參數或 `AOS_AGENT_SELF`）列它自己的工具（`X agent tools ls -j`）、叫它的工具（`X agent tools call`）；取消、清單變了會通知 |
 | `eca-llm` | 第十四輪：eca 的 llm（eca 第 5 條，CLI 轉接）：`eca-llm claude|codex|pi [旗標]`，一輪叫一次 CLI（接上 `aos-mcp`、接同一個對話），回 CLI 最後的回答 |
 | `eca.sh` | 第十四輪：接真的 CLI 的測試，要跑才跑（不進 `run.sh`）：`./eca.sh [claude|codex|pi] > eca-out.txt 2>&1` |
@@ -75,7 +73,7 @@
 | `agentgoal.py` | 擴充 goal：`agent goal …`、提醒 |
 | `agentcalls.py` | 收到的呼叫怎麼分：proc 自己的（`ctl stop`、`state`、`src`、`log`、`cwd`）、`kernel …` 交給 kernlib、`agent …` 分給各部分、`agent history …` |
 | `agentmail.py` | mail 0.2.2：信的檢查、spool（`mail-exec` 也用）、`MailMixin`（put、send、ls、show、rm、new_mail） |
-| `proclib.py` | 第十三輪：`llm-kernel` 與 `user-brain` 共用的 proc 部分（寫 `X/state`、開 `X/.sock` 與 `X/<領域>/.sock`、`ctl stop`／`state`／`log`、SIGTERM、看叫的人有沒有整個斷線） |
+| `proclib.py` | 第十三輪：不是 agent 的 proc 的共用部分（現在只有 `llm-kernel` 用；`user-brain` 第十五輪拿掉了）（寫 `X/state`、開 `X/.sock` 與 `X/<領域>/.sock`、`ctl stop`／`state`／`log`、SIGTERM、看叫的人有沒有整個斷線） |
 | `oailib.py` | 第十三輪：llm 介面 ⇄ OpenAI chat completions 的轉換（從 `llm/litellm` 搬出來，`llm-kernel` 也用） |
 | `ecalib.py` | 第十四輪：`eca-llm` 與 `agenteca.py` 共用：三家 CLI 的命令列（一輪的、畫面的）、怎麼接 `aos-mcp`、對話 id 記在 `X/eca/session.json` |
 | `agenteca.py` | 第十四輪：eca 領域（`EcaMixin`）：`X eca open|close|watch|peek`，畫面是 tmux |
@@ -97,7 +95,7 @@
 | `run.sh`、`out.txt` | 一鍵驗收與上一次的結果；`run.sh` 依序 source 下面的檔 |
 | `tests/lib.sh` | 共用函式：`ok`、`no`、`x`、`t`、`xt`、`c`、`waitfor` 與幾個小查詢 |
 | `tests/fixtures.sh` | 第 1 節之前的準備：測試用的 hook、工具、`.in/.out` 與 `.sock` 小伺服器、kernel `$K`、`newagent` |
-| `tests/01-call-format.sh` … `tests/19-aos-mcp.sh`、`tests/13-end.sh` | 每一節一個檔（見下一節的表）；第 17 節是第十三輪（llm kernel、使用者專區），第 18 節是第十四輪之一（擴充 llm-self、使用者專區第 3 條新補的那句），第 19 節是第十四輪之三（aos mcp 當 MCP client 打、`eca-llm` 與 eca 領域不起 CLI 的部分） |
+| `tests/01-call-format.sh` … `tests/20-round15.sh`、`tests/13-end.sh` | 每一節一個檔（見下一節的表）；第 17 節是第十三輪（llm kernel；使用者專區那段第十五輪拿掉），第 18 節是第十四輪之一（擴充 llm-self；使用者專區那段第十五輪拿掉），第 19 節是第十四輪之三（aos mcp 當 MCP client 打、`eca-llm` 與 eca 領域不起 CLI 的部分），第 20 節是第十五輪（找法從深的開始、llm 回 3 再失敗再答、洞 173、畫面開著時擋掉、llm kernel 相對路徑、tooldef 0.3.0） |
 | `eca.sh`、`eca-out.txt` | 接真的 CLI 跑 eca 與上一次的結果（不在 PATH 或沒登入的標 SKIP） |
 | `real.sh`、`real-out.txt` | 真模型跑幾題與上一次的結果（proxy 沒開就 SKIP） |
 
@@ -116,24 +114,23 @@
 
 | 規範（版號） | 在哪做 | run.sh 節 | 沒做、沒測的 |
 |---|---|---|---|
-| [base](../../spec/aos/base.md) 0.2.0（呼叫規則、佈局；第9條是建議，layout-check 只提醒） | `aoslib.py`、`aoscall`、`layout-check` | 1、14（14.8、14.12～14.14）、15.3 | |
+| [base](../../spec/aos/base.md) 0.3.0（呼叫規則、佈局；第4條找法預設從深的開始〔第十五輪〕；第9條是建議，layout-check 只提醒） | `aoslib.py`（`resolve`）、`aoscall`、`layout-check`；出廠定義夾的 `.aosm` | 1、4.2、4.3、14（14.8、14.12～14.14）、15.3、20.1～20.5 | |
 | [kernel](../../spec/aos/kernel.md) 0.3.0 | `kernlib.py`、`kernel`；agent 也是 kernel：`agent.py` 的 `run`、`agentcalls.py` | 2、14、15.1 | |
-| [proc](../../spec/aos/proc.md) 0.2.0 | `agent.py`（state、status）、`agentcalls.py`（ctl stop、state、src、log、cwd、未知呼叫回 2） | 3、14.5、15.2 | |
+| [proc](../../spec/aos/proc.md) 0.4.1 | `agent.py`（state、status）、`agentcalls.py`（ctl stop、state、src、log、cwd、未知呼叫回 2） | 3、14.5、15.2 | |
 | [hook](../../spec/aos/hook.md) 0.1.0 | agent 這邊 `agenthook.py`；llm kernel 這邊 `llm-kernel` | 10、15.4、17.9～17.11 | 第 13 條（同時是 agent 和 llm kernel 的物件）：原型沒有這種物件，沒測到（洞 143） |
 | [llm](../../spec/aos/llm.md) 0.1.0 | `agentround.py`（叫 llm、擱著）、`fake-llm`、`llm/litellm` | 8、8a、8c、8b、15.5；real.sh | |
 | [agent-src](../../spec/aos/agent-src.md) 0.2.0 | `agent-src`、`agentsrc.py`、`agent.py` 的 `ask_once` | 4、15.7 | |
-| [tooldef](../../spec/aos/tooldef.md) 0.2.0 | `aoslib.read_tooldef`、`agenttools.py`、`tools/` | 9 | |
+| [tooldef](../../spec/aos/tooldef.md) 0.3.0（第十五輪：name 的字、description 可空、只讀 stdout） | `aoslib.read_tooldef`、`agenttools.py`、`tools/` | 9、20.11 | |
 | [agent](../../spec/aos/agent.md) 0.2.2 | `agent.py` 與各 mixin：說話 `agenttalk`、一輪 `agentround`、工具 `agenttools`、事件與 hook `agenthook`、ctl `agentctl`、history 與各呼叫 `agentcalls`、存檔與再起 `agent.py`、用量 `agentusage`、timer `agenttimer`、mail `agentmail` | 5、6、7、11、14、15.5、16.1 | 第 42 條（不記帳）沒東西做 |
 | [timer](../../spec/aos/timer.md) 0.2.1（agent 第 51～55 條） | `timerproc`、`agenttimer.py` | 16.3 | 第 4 條「最多晚 1 秒」只測了每秒叫得到；第 5 條的休眠、時鐘往後調；第 9、10 條沒東西做 |
 | [mail](../../spec/aos/mail.md) 0.2.2（agent 第 56～60 條） | `agentmail.py`、`mail-exec`、`builtin/mail_notify` | 16.4 | 第 10 條沒東西做；put 碰到「正在起、`.sock` 還沒開」那一瞬間 |
 | [ext/goal](../../spec/aos/ext/goal.md) 0.1.0 | `agentgoal.py`、`builtin/goal_done`、`builtin/goal_remind` | 12 | |
 | [ext/tools-call](../../spec/aos/ext/tools-call.md) 0.1.0 | `agenttools.py` 的 `tools_call` | 15.6；real.sh 4d | |
 | [ext/llm-self](../../spec/aos/ext/llm-self.md) 0.1.0（第十四輪） | `agenttools.py` 的 `llm_env`（`agentround.py`、`agentcompact.py` 叫 llm 時用）；第 2 條靠 `aoscall` 原本就有的補 `--from` | 18.1～18.2、9.6 | 第 1 條第二句（llm 走 `.sock`、`.in/.out` 拿不到 env）管不到、沒測；compact 叫 llm 也給，沒另測 |
-| [eca](../../spec/aos/eca.md) 0.2.0（第十四輪） | `agenteca.py`（第 1～4 條，畫面是 tmux）、`eca-llm`、`ecalib.py`（第 5、6、8 條）、`aos-mcp`（第 5 條的工具） | 19；`eca.sh`（真的 CLI） | 第 1 條 `-a` 只有自己執行時能用，原型的 eca 領域只經 `.sock` 來，一律回 2；第 3 條 watch 只看得到 history（CLI 自己叫的工具看不到）；第 6 條畫面開著時 llm 那條路另起 CLI，畫面上不即時（洞 164、165）；第 7 條照規範不管 |
+| [eca](../../spec/aos/eca.md) 0.4.0（第十四輪做；第十五輪：peek status 第一行不加 `agent: `、畫面開著時 llm 那條路擋掉） | `agenteca.py`（第 1～4 條，畫面是 tmux）、`eca-llm`、`ecalib.py`（第 5、6、8 條）、`aos-mcp`（第 5 條的工具） | 19、20.9；`eca.sh`（真的 CLI） | 第 1 條 `-a` 只有自己執行時能用，原型的 eca 領域只經 `.sock` 來，一律回 2；第 3 條 watch 只看得到 history（CLI 自己叫的工具看不到）；第 6 條畫面開著時擋掉的那幾輪，關掉後要有人 `ctl retry`（洞 180）；第 7 條照規範不管 |
 | aos mcp（規範還沒有，第十四輪自己定的） | `aos-mcp` | 19；`eca.sh` | 條文見 [docs/自己定的.md](docs/自己定的.md) 第十四輪之三、洞 166 |
 | [ext/compact](../../spec/aos/ext/compact.md) 0.1.1 | `agentcompact.py`、`builtin/compact_auto` | 16.2；real.sh 4e | 第 6 條的「沒設 llm」（llm 沒辦法取消設定）；第 10 條是提醒 |
-| [llm-kernel](../../spec/aos/llm-kernel.md) 0.3.0（忙閒搬進 `L/llm/status`，第十四輪） | `llm-kernel`、`proclib.py`、`oailib.py` | 17.1～17.15；real.sh 6 | 第 6 條「從 L 的 env 讀金鑰」做了沒測（要另起一個帶金鑰 env 的 kernel，第 10 條又說別這樣做）；第 10 條是提醒；第 4 條「整個斷線」只認 `.sock` 進來的（L 不開 `.in/.out`） |
-| [user](../../spec/aos/user.md) 0.2.2（第 3 條新補的那句第十四輪做） | `user-brain`、`aos-user`、`proclib.py` | 17.20～17.34、18.3～18.4；`proto9/install/test.sh` 4.11～4.13 | 開頭「B 的位置由 env 的 AOS_USER 指出、設在殼設定裡」與第 5 條的 `$AOS_HOME/bin/aos-user`：安裝程式裝進 `bin/`，用暫存夾裡一份假的殼設定測（洞 169：B 的位置要起了才知道）；第 5 條「網頁、有畫面的 agent（eca）」不做；第 7 條是提醒；第 6 條的 ctl stop 回完手上的呼叫只測了 watch 那條 |
+| [llm-kernel](../../spec/aos/llm-kernel.md) 0.3.2（忙閒搬進 `L/llm/status`，第十四輪；`conf.json` 的相對路徑，第十五輪） | `llm-kernel`、`proclib.py`、`oailib.py` | 17.1～17.15、20.10；real.sh 6 | 第 6 條「從 L 的 env 讀金鑰」做了沒測（要另起一個帶金鑰 env 的 kernel，第 10 條又說別這樣做）；第 10 條是提醒；第 4 條「整個斷線」只認 `.sock` 進來的（L 不開 `.in/.out`） |
 
 每一條怎麼做、哪一項測的，第十一輪、第十二輪的逐條寫在 [各輪紀錄](docs/各輪紀錄.md) 的「第十一輪」「第十二輪」兩節；規範沒寫、原型自己取的，`tests/` 裡註「規範沒寫，原型取的（洞 N）」。
 
@@ -142,7 +139,7 @@
 - **第十四輪做完的**：[eca](../../spec/aos/eca.md)、[ext/llm-self](../../spec/aos/ext/llm-self.md)、aos mcp、[home](../../spec/aos/home.md)（安裝佈局：`proto9/install/`，見它的 README）。
 - **還沒排的**：[iface](../../spec/aos/iface.md)、[iface-check](../../spec/aos/iface-check.md) 照新規範重做（現在是 `proto9/py` 的舊檢查器）；agent 第 27 條（agent 也合 kernel 規範）搬成擴充後原型怎麼拆（12-09 第 244 段，下一輪）。
 
-新東西放哪：不是 agent 的一隻 proc（像 `llm-kernel`、`user-brain`）各自一支程式，proc 的共用部分在 `proclib.py`；agent 的新部分照現在的樣子另開一個 `agent<名>.py` 的 mixin（共用常數放 `agentbase.py`），在 `agent.py` 的 `class Agent(...)` 加上它、在 `agentcalls.py` 的 `h_agent` 分過去；新的測試開新的一節 `tests/<節號>-<名>.sh`，在 `run.sh` 的 source 清單裡加在 `13-end.sh` 之前。
+新東西放哪：不是 agent 的一隻 proc（像 `llm-kernel`）各自一支程式，proc 的共用部分在 `proclib.py`；agent 的新部分照現在的樣子另開一個 `agent<名>.py` 的 mixin（共用常數放 `agentbase.py`），在 `agent.py` 的 `class Agent(...)` 加上它、在 `agentcalls.py` 的 `h_agent` 分過去；新的測試開新的一節 `tests/<節號>-<名>.sh`，在 `run.sh` 的 source 清單裡加在 `13-end.sh` 之前。
 
 ## 洞在哪
 
