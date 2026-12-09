@@ -42,7 +42,7 @@
   "description": "aos 規範"
  },
  "thinking": {
-  "description": "proto8 的討論紀錄，按月／日／子項存，只留使用者原文、決定、結論與未決；要查某個設計決定的出處、使用者原話或還沒裁的題時進去，月份 README 一天一列"
+  "description": "整個 repo 的討論紀錄（11 月以前多半是 proto8 時期的；12-09 從 proto8/thinking 搬到頂層），按月／日／子項存，只留使用者原文、決定、結論與未決；要查某個設計決定的出處、使用者原話或還沒裁的題時進去，月份 README 一天一列"
  },
  "wf": {
   "description": "工作流系統（agent 怎麼在這個 repo 做事）：派發表 WORKFLOWS、專案地圖 INDEX、各工作流 workflows/、進度與待使用者、日誌 session_logs、信件 inbox、工具腳本 tools",
