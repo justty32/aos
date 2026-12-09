@@ -155,3 +155,5 @@
 - 12-09 16:27：拆檔線交了（`32ac3485f`；`aoslib.py`→七個 `aos*.py`＋12 行轉名字、`llm-kernel`、`timerproc`、`agentmail.py`、測試 15／16 各拆兩半；沒有可封存的；數字不變 1776/136/113），回報檔我代交（`5dc5aab90`）。規範跟上 ext 清單存本體 meta.json（`b94537ce7`，ext-common 0.2.0，洞 228、231 已裁，新洞 234～237）。第 324、325 段：FUSE 樹選項改成 `--have a,b --nohave c,d --view p1,p2,p3=x`，已 SendMessage 給 `p9-fuse-tree-1209`（讀法是我的，等他試）。在跑：ext 第三筆、FUSE 改選項。
 
 - 12-09 16:33：FUSE 樹第二版選項交了（`f7b3d077b`，`--have`／`--nohave`／`--view p1,p2,p3=x`，47 項過；第 326 段他確認讀法）。第 327～329 段：加「掛著時當場換／加／拿掉夾的規則」（`p9ft.sh view …`／`unview …`）與「規則寫在路徑裡的夾」（`mnt/have=agent,eca/`），兩個共存；已 SendMessage 給 `p9-fuse-tree-1209`。在跑：ext 第三筆、FUSE 這一筆。16:45 推 main。
+
+- 12-09 16:36：他說「整理一下，我要compact」（第三次）。HANDOFF 整條換成 16:35 版。第 330 段：FUSE 路徑合寫 `have=a;nohave=b`（殼的 `;` 坑已告訴他，另收逗號別名是我加的）。compact 後：等 ext 第三筆與 FUSE 第三版的通知；16:45～17:00 推 main（claims 空才推）。
