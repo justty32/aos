@@ -2,6 +2,10 @@
 # test.sh: tries p9ft on a scratch aos kernel tree (fake model only, real model CLIs off PATH): both views, fresh reads after a proc comes and goes, calling a proc from inside its node folder, and a clean unmount on SIGTERM, Ctrl-C, kill -9 and a shell sitting inside.
 # usage: test.sh [SCRATCH]   (default ~/.aos/scratch/p9ft; the clean copy of the repo is made there with git archive)
 set -u
+if [ ! -c /dev/fuse ] || ! command -v fusermount3 > /dev/null 2>&1; then
+  echo "SKIP: p9ft needs /dev/fuse and fusermount3 (not on this machine); nothing tested"
+  echo "TOTAL: 0 PASS, 0 FAIL (skipped)"; exit 0
+fi
 for v in $(compgen -e | grep '^AOS_'); do unset "$v"; done
 HERE=$(cd "$(dirname "$0")" && pwd)
 S=${1:-$HOME/.aos/scratch/p9ft}

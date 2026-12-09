@@ -9,7 +9,7 @@
 ## 1. 使用者要打的幾行
 
 ```sh
-P=~/repo/aos/wf/ws/eca-aos/p9-fuse-tree-1209
+P=~/repo/aos/proto9/tool/p9ft     # 第四筆起搬到這裡
 $P/p9ft.sh up                        # 掛起來：根是 ~/aos9/run/main，掛在 ~/.aos/scratch/p9ft/mnt
 cd ~/.aos/scratch/p9ft/mnt/normals   # 照 kernel 逛：ls、cd eca-claude …
 cd ~/.aos/scratch/p9ft/mnt/agents    # 只看 agent
@@ -110,4 +110,20 @@ $ cd tmnt/normals/department-a/group-1/workman-1 && aoscall . agent say 'hello, 
 
 ## 5. 檔案與 commit
 
-`wf/ws/eca-aos/p9-fuse-tree-1209/`：`p9ft`（主程式）、`fuselow.py`（FUSE 協定）、`tree.py`（樹與篩選）、`ctl.py`（掛著時換夾的控制 socket）、`p9ft.sh`（起停）、`test.sh`（測試）、這份。每個檔都不到 300 行。第一版 commit `f077531de`；第二版（`--have`、`--nohave`、`--view` 逗號）`f7b3d077b`；第三版（甲、乙）見交件訊息。
+（第四筆起程式在 `proto9/tool/p9ft/`，這夾只留這份回報）原本在 `wf/ws/eca-aos/p9-fuse-tree-1209/`：`p9ft`（主程式）、`fuselow.py`（FUSE 協定）、`tree.py`（樹與篩選）、`ctl.py`（掛著時換夾的控制 socket）、`p9ft.sh`（起停）、`test.sh`（測試）、這份。每個檔都不到 300 行。第一版 commit `f077531de`；第二版（`--have`、`--nohave`、`--view` 逗號）`f7b3d077b`；第三版（甲、乙）見交件訊息。
+
+## 第四筆：搬進 proto9/tool（使用者 12-09 第 331、332 段）
+
+- **放哪**：`proto9/tool/p9ft/`，自成一個子夾，六個檔（`p9ft`、`fuselow.py`、`tree.py`、`ctl.py`、`p9ft.sh`、`test.sh`）是搬過去的，原夾只留這份回報。沒放進 `base/`（那裡一支一夾、照 tooldef 包給 agent），也沒動 `lib/aostool/`：它給人用、不包 tooldef，跟 README 裡「給人用的：`aoscall` 介面」同一類，所以在 README 那節後面補了一節「給人用的：`p9ft/` 掛樹」，「夾裡有什麼」的樹多一行 `p9ft/`。
+- **路徑**：程式都照自己所在的夾找同伴（`p9ft` 用 `realpath(__file__)`，`p9ft.sh`、`test.sh` 用 `$(dirname "$0")`，`test.sh` 用 `git rev-parse` 找 repo 頂端），搬了不用改；預設掛載點 `~/.aos/scratch/p9ft/mnt`、預設根 `~/aos9/run/main`、控制 socket `~/.aos/scratch/p9ft/mnt.ctl` 都沒變。
+- **使用者現在要打的**：
+  ```sh
+  P=~/repo/aos/proto9/tool/p9ft
+  $P/p9ft.sh up                      # 或加 --have / --nohave / --view
+  cd ~/.aos/scratch/p9ft/mnt/normals # 或 agents、have=agent,nohave=kernel、'have=agent;nohave=kernel'
+  $P/p9ft.sh view agents=kernel      # 掛著時換；view 列出、view tmp=eca 加、unview tmp 拿掉
+  $P/p9ft.sh down                    # 卡住：fusermount3 -u ~/.aos/scratch/p9ft/mnt
+  ```
+- **測試**：新位置 `proto9/tool/p9ft/test.sh` 整套重跑 66 PASS、0 FAIL（跟搬之前一樣）。**沒接進 `proto9/tool/test.sh`**（照頂層的傾向：那支的 113 是別的線的基準，沒動它），p9ft 的單獨跑。新加：沒有 `/dev/fuse` 或 `fusermount3` 時印 `SKIP: …` 與 `TOTAL: 0 PASS, 0 FAIL (skipped)`、退 0（用拿掉 `fusermount3` 的 PATH 試過）。
+- **第 6 點，唯讀查的**：`proto9/install/install` **不會**把 p9ft 帶進版本夾。它從 `proto9/tool` 只抄 `base/`（→ `$AOS_HOME/tool/base/`）與 `lib/aostool/`（→ `$AOS_HOME/lib/aostool/`）兩處（`install` 第 71～74 行），不是整夾抄；所以下次裝新版，`~/aos9/home-…` 裡不會有 p9ft，使用者照舊從 repo 跑。要它進版本夾得另外改安裝程式（沒改）。
+- **替他定的**：放 `proto9/tool/p9ft/`（理由見上）；測試不算進工具包的數字、沒 FUSE 就跳過；不進安裝。
