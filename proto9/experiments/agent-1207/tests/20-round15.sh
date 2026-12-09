@@ -76,14 +76,15 @@ xt "20.7 ... the llm answers again: ctl retry -> 0" 0 '' "$C" "$A20" agent ctl r
 xt "20.7 ... one answer for the whole round: listen <the second id>" 0 '^echo: first part \| second part$' "$C" "$A20" agent listen "$IB20"
 xt "20.7 ... listen <the first id> too (agent rule 3)" 0 '^echo: first part \| second part$' "$C" "$A20" agent listen "$IA20"
 
-# --- hole 173: words starting with -- in ask / say are words (the first word that is not a flag starts them) ---
-xt "20.8 agent ask <words with --model in them> -> the words as they are (hole 173)" 0 '^echo: tell it to use --model haiku$' "$C" "$A20" agent ask tell it to use --model haiku
+# --- hole 173: words starting with -- in ask / say (round 16, hole 179: after "--", or one quoted argument) ---
+# round 16, hole 179 (choice a) replaces hole 173's reading: words starting with -- go after "--" or in one quoted argument
+xt "20.8 agent ask -- <words with --model in them> -> the words as they are (hole 173; since round 16 after --)" 0 '^echo: tell it to use --model haiku$' "$C" "$A20" agent ask -- tell it to use --model haiku
 xt "20.8 ... flags before the words still count (-t 5)" 0 '^echo: -k is a word here$' "$C" "$A20" agent ask -t 5 -- -k is a word here
-xt "20.8 ... a flag after the first word is a word" 0 '^echo: hi -t 5$' "$C" "$A20" agent ask hi -t 5
-xt "20.8 ... say too" 0 '^m[0-9]+$' "$C" "$A20" agent say note --queue is a word
+xt "20.8 ... a flag after the first word is a flag (hole 179; round 15 took it as words)" 0 '^echo: hi$' "$C" "$A20" agent ask hi -t 5
+xt "20.8 ... say too, after --" 0 '^m[0-9]+$' "$C" "$A20" agent say -- note --queue is a word
 SD20=$(printf '%s\n' "$OUT" | tail -1)
 xt "20.8 ... (its answer)" 0 '^echo: note --queue is a word$' "$C" "$A20" agent listen "$SD20"
-xt "20.8 ... aoscall adds --from when a --from is only in the words (agent rule 36)" 0 '^echo: tell --from x$' env AOS_AGENT_SELF=/some/self "$C" "$A20" agent ask tell --from x
+xt "20.8 ... aoscall adds --from when a --from is only in the words after -- (agent rule 36)" 0 '^echo: tell --from x$' env AOS_AGENT_SELF=/some/self "$C" "$A20" agent ask -- tell --from x
 "$C" "$A20" agent history ls > "$W/h20.txt" 2>&1
 c "20.8 ... (in the history: from /some/self, the words as they are)" grep -q "user (from /some/self)${TAB}tell --from x" "$W/h20.txt"
 
@@ -122,8 +123,8 @@ xt "20.9 ... (mail ls lists it)" 0 'mail while the screen is open' "$C" "$E20" a
 c "20.9 ... the new-mail notice (the source's notify hook says it) goes with the stopped round and is blocked too: waiting: 2 ids" waitfor '"$C" "$E20" agent status | grep -qE "^waiting: m[0-9]+ m[0-9]+ "' 200
 tmux kill-session -t "=$SN20"
 xt "20.9 ... screen closed: peek status says closed" 0 '^screen: closed$' "$C" "$E20" eca peek status
-xt "20.9 ... ctl retry -> 0: the CLI answers the stopped round now" 0 '' "$C" "$E20" agent ctl retry
-xt "20.9 ... (listen <id>: the CLI's answer)" 0 '^cli: ' "$C" "$E20" agent listen "$IE20"
+# round 16, hole 180 (choice a): the agent sees the screen go and runs the stopped round again by itself (no ctl retry)
+xt "20.9 ... the CLI answers the stopped round by itself (hole 180): listen <id> -> the CLI's answer" 0 '^cli: ' "$C" "$E20" agent listen "$IE20"
 c "20.9 ... (the CLI ran)" [ -s "$W/eca20/ran.log" ]
 "$C" "$K" kernel rm --kill "$(basename "$E20")" > /dev/null
 
