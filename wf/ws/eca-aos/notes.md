@@ -153,3 +153,5 @@
 - 12-09 16:20：規範線交了 ext 通用規範（`f98d65587`：`ext-common.md` 0.1.0、as-kernel 0.2.0、agent 本體 0.6.0 第61條、eca 0.11.0；洞 215、222 已裁；新洞 224～233，232＝as-kernel 檔名與位置要提給他）。`home-20261209h` 裝好（用 `f98d65587`；`home` 仍指 d；我唯讀對過）。FUSE 樹原型交了（`f077531de`、`0411a443d`；`wf/ws/eca-aos/p9-fuse-tree-1209/p9ft.sh up|down`；他說晚一點試）。第 321～323 段：`X/eca ext` 不做；ext 清單改存本體 meta.json（乙：`ext`／`ext-added`／`ext-deleted`，`rm` 仍不做）。已叫 `p9-ext-switch-1209` 做第三筆、規範線跟一筆。在跑：ext 第三筆、規範、`p9-split-1209`。h 不含第三筆；之後要不要再裝一版（i）要問他。
 
 - 12-09 16:27：拆檔線交了（`32ac3485f`；`aoslib.py`→七個 `aos*.py`＋12 行轉名字、`llm-kernel`、`timerproc`、`agentmail.py`、測試 15／16 各拆兩半；沒有可封存的；數字不變 1776/136/113），回報檔我代交（`5dc5aab90`）。規範跟上 ext 清單存本體 meta.json（`b94537ce7`，ext-common 0.2.0，洞 228、231 已裁，新洞 234～237）。第 324、325 段：FUSE 樹選項改成 `--have a,b --nohave c,d --view p1,p2,p3=x`，已 SendMessage 給 `p9-fuse-tree-1209`（讀法是我的，等他試）。在跑：ext 第三筆、FUSE 改選項。
+
+- 12-09 16:33：FUSE 樹第二版選項交了（`f7b3d077b`，`--have`／`--nohave`／`--view p1,p2,p3=x`，47 項過；第 326 段他確認讀法）。第 327～329 段：加「掛著時當場換／加／拿掉夾的規則」（`p9ft.sh view …`／`unview …`）與「規則寫在路徑裡的夾」（`mnt/have=agent,eca/`），兩個共存；已 SendMessage 給 `p9-fuse-tree-1209`。在跑：ext 第三筆、FUSE 這一筆。16:45 推 main。
