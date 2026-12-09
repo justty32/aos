@@ -36,6 +36,7 @@
 - 343：之後要有一個 hook，**發現東西累積太多時把舊的清掉**（例：`events.jsonl`）；待辦清單「12-09 21:25 補」。
 - 344：審核 kernel 只是討論（記 thinking 備用）；他提到 kernel 的一秒規則以後可能拿掉（沒定）。
 - 345：問 llm kernel 怎麼運作、agent 怎麼接（問句，沒改規範）。
+- 347、348：tooldef 之後可加規範讓任何叫得動的物件答 **`X tooldef`**（不帶 `--`，他定的）；明天談。
 - 346：**他的看法：沒有 llm 的才叫 eca；現在的 eca 其實是普通 agent，應轉去「llm eca」規範**（沒定要做；記 thinking）。
 
 **白天公司那邊留下的（16:58 收工時的狀態，沒變；細節看 git 歷史裡上一版 HANDOFF `782135e85`）**
@@ -43,7 +44,7 @@
 - 規範線交到 `c4b3e09f8`；agent・原始碼第7條還是舊措辭，程式線交了之後要叫規範線照程式對一遍。
 - ext 清單的定案（第 333～340 段）：`X/meta.json`、eca 才寫 `eca/`、四個鍵 `ext`／`ext-original`／`ext-added`／`ext-deleted`、子領域不寫死、各級 `.aosm` 用 `"meta"` 指自己那一層、原始碼夾與本體同樣子、不做舊相容、meta.json 是登記不是定義。
 - 等他回：要不要裝 `home-20261209i`（建議等第四、五筆交了）；洞 242、243、244、250、251 與更早一堆洞（不急不追問）。
-- **明天（12-10）**：iface／iface-check 重做（他說開始才開）；eca 中途插話（第 342 段）；可能掛 FUSE 樹看子 agent 即時出現（起 agent 前先問）。
+- **明天（12-10）**：iface／iface-check 重做（他說開始才開）；eca 中途插話（第 342 段）；tooldef 讓任何叫得動的物件答 `X tooldef`（第 347、348 段，寫法定了不帶 `--`，其餘待辦清單「22:06 補」）；可能掛 FUSE 樹看子 agent 即時出現（起 agent 前先問）。
 
 **做事方式（不變）**
 - 子 agent 用 Claude Code 的 Agent 工具：普通 opus、簡單與雜活 sonnet；任務書開頭叫它讀 `wf/workflows/common/rules-card.md`、`proto9/README.md`、`proto9/spec/aos/README.md`。任務書必寫：`~/aos9` 只准唯讀；清 `AOS_*` 才跑測試；`git archive` 乾淨複本、暫存夾短名；不叫真模型；走 `commit-request`、不 push、不刪檔；程式檔 ≤300 行；不准 pkill／killall；不要自己加「相容舊的」。
