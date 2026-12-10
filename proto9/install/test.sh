@@ -264,7 +264,8 @@ OUT=$(aoscall "$X" log 2>&1)
 ! printf '%s' "$OUT" | grep -q Traceback && ok "6.16 no Traceback in the eca's log" || no "6.16 Traceback in the log"
 tmux -L "$SX" new-session -d -s "$SX" sleep 300; tmux new-session -d -s usermark sleep 300   # a stand-in screen; a "user's" tmux
 GX=$(dirname "$X")/ghost; mkdir -p "$GX"; SG=aos-eca-$(printf '%s' "$GX" | sha1sum | cut -c1-10)   # a screen nobody closes (no agent)
-tmux -L "$SG" new-session -d -s "$SG" sleep 300
+tmux -L "$SG" new-session -d -s "$SG" sleep 300; tmux -L "$SG" new-session -d -s more sleep 300   # two sessions: the whole server must end
+SXP=$(tmux -L "$SX" display-message -p '#{pid}'); SGP=$(tmux -L "$SG" display-message -p '#{pid}')   # the two servers' processes
 OUT=$(aos9-down 2>&1); rc=$?
 [ $rc = 0 ] && printf '%s\n' "$OUT" | grep -q '^aos9-down: kernel main stopped' && printf '%s\n' "$OUT" | grep -q '^aos9-down: kernel alt stopped' \
   && ok "6.17 aos9-down -> 0: kernels main and alt stopped" || no "6.17 aos9-down" "rc=$rc: $OUT"
@@ -272,6 +273,8 @@ printf '%s\n' "$OUT" | grep -q "^aos9-down: the screen $SX closed with its eca" 
   && ok "6.17b ... the eca closed its own screen as it stopped (paragraph 294; its tmux server gone); the other (default) tmux server untouched" || no "6.17b screen server" "$OUT"
 printf '%s\n' "$OUT" | grep -q "^aos9-down: closed a screen left over: $SG" && ! tmux -L "$SG" has-session 2>/dev/null \
   && ok "6.17c ... a screen left over (no eca to close it) closed by aos9-down, said apart" || no "6.17c left-over screen" "$OUT"
+[ -n "$SXP" ] && [ -n "$SGP" ] && waitfor '! kill -0 "$SXP" 2>/dev/null && ! kill -0 "$SGP" 2>/dev/null' 50 \
+  && ok "6.17d ... both screens' tmux server processes ended (not only their sessions; the left-over socket files may stay, paragraph 316)" || no "6.17d server processes" "pids $SXP $SGP"
 tmux kill-server 2>/dev/null     # the stand-in "user's" server, in this test's TMUX_TMPDIR
 waitfor '[ -z "$(pgrep -f -- "$W")" ]' 50 && ok "6.18 ... no process left with the scratch folder in its command line" || no "6.18 processes left" "$(pgrep -af -- "$W")"
 c "6.19 ... the registries say sleeping (the eca and its subagent in main, the eca in alt)" \
