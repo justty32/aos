@@ -1,0 +1,258 @@
+// fake-chat.js: the state, the input box, the model and effort buttons, sending and the answers of fake-chat.html (see its first comment); the side list is in fake-chat-side.js.
+'use strict';
+const MODELS = [
+  ['Claude Haiku 5.5 (Bedrock)', ['預設', '多模態', '思考']],
+  ['Claude Sonnet 5.5 (Bedrock)', ['多模態', '思考']],
+  ['Gemini 3.8 (Vertex AI)', ['多模態', '思考']],
+  ['GPT-6.1 Sol (Bedrock)', ['多模態']],
+  ['GPT-6.1 Terra (Bedrock)', ['多模態']],
+  ['GPT-6 Luna (Bedrock)', ['多模態']],
+  ['Grok 4.7 (Bedrock)', ['多模態']],
+];
+const EFFORTS = [['預設', '跟隨助理設定'], ['關閉', '不進行思考'], ['低', '更快回應'], ['中', '平衡速度與深度'], ['高', '更深入的推理']];
+const $ = (s) => document.querySelector(s);
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => (Math.random() * 16 | 0).toString(16)));
+const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
+// the chats, kept over reloads: {next, convs: [{id, title, msgs: [{r: 'u'|'a', t}], old?}]}; a chat is in it from its first message
+const DB = JSON.parse(localStorage.getItem('aosFakeConvs') || '{"next": 1, "convs": []}');
+const save = () => localStorage.setItem('aosFakeConvs', JSON.stringify(DB));
+const newId = () => { const id = 'f' + DB.next++; save(); return id; };
+// the page's own state (Vue-like): the text that gets sent is S.draft, changed only by input events
+const S = {
+  draft: '', busy: false, timer: null, btn: 'send', cur: null, panel: null,
+  model: localStorage.getItem('fake-model') || 'Grok 4.7 (Bedrock)',
+  effort: localStorage.getItem('fake-effort') || '預設',
+};
+const msgs = $('#msgs');
+const P = new URLSearchParams(location.search);
+const LIM = { maxlength: +P.get('maxlength') || 0, cut: +P.get('cut') || 0, block: +P.get('block') || 0, lateeffort: +P.get('lateeffort') || 0, freeze: +P.get('freeze') || 0 };
+S.research = P.get('research');
+// the input part: a new one each time it is drawn, and drawn a moment late (on load and after 新對話), as on the real page
+function dropBox() { const b = $('#box'); if (b) b.remove(); }
+function drawBox(later) {
+  dropBox();
+  setTimeout(() => {
+    dropBox();
+    const b = el('<div id="box"><textarea data-v-e927d4f2="" name="text" placeholder="請輸入您想問的問題" class="w-full resize-none outline-transparent bg-transparent"></textarea>' +
+      '<div id="row"><span id="chip-slot"></span><button type="button" aria-label="新增">+</button><span id="think-slot"></span><span id="model-slot"></span><span id="btn-slot"></span></div></div>');
+    const t = b.querySelector('textarea');
+    if (LIM.maxlength) t.maxLength = LIM.maxlength;
+    t.value = S.draft;
+    t.addEventListener('input', () => {
+      if (LIM.cut && t.value.length > LIM.cut) t.value = t.value.slice(0, LIM.cut);   // a page that cuts what is typed
+      S.draft = t.value; paint();
+    });
+    $('main').appendChild(b);
+    S.effortAt = Date.now() + LIM.lateeffort;
+    if (LIM.lateeffort) setTimeout(paint, LIM.lateeffort + 10);
+    paint();
+  }, later);
+}
+const ta = () => $('#box textarea') || { value: '' };
+const short = (m) => m.replace(/ \(.*\)$/, '');
+const thinks = () => MODELS.find((m) => m[0] === S.model)[1].includes('思考');
+function setAddress(id) { history.pushState(null, '', location.pathname + (id ? '?conversation=' + id : '')); }
+function closePanels() { for (const p of document.querySelectorAll('.model-selector-panel, .thinking-effort-popover')) p.remove(); S.panel = null; }
+
+function paint() {
+  // the send / stop button: swapped whole (never the same element), with a gap where neither is there
+  paintSide();
+  const slot = $('#btn-slot');
+  if (!slot) return;
+  const have = slot.firstChild ? slot.firstChild.dataset.kind : 'none';
+  if (have !== S.btn) {
+    slot.innerHTML = '';
+    if (S.btn === 'send') {
+      const b = el('<button data-v-e927d4f2="" class="css-n8qk3n ant-btn ant-btn-circle ant-btn-primary transition-all duration-300" type="button" data-kind="send"><svg class="iconify iconify--ion" viewBox="0 0 512 512" width="14" height="14"><path d="M256 64v384" stroke="#fff"/></svg></button>');
+      b.onclick = send;
+      slot.appendChild(b);
+    } else if (S.btn === 'stop') {
+      const b = el('<button data-v-e927d4f2="" class="css-n8qk3n ant-btn ant-btn-circle ant-btn-default stop-response-btn" type="button" data-kind="stop"><svg class="iconify iconify--mdi" viewBox="0 0 24 24" width="14" height="14"><rect x="6" y="6" width="12" height="12"/></svg></button>');
+      b.onclick = () => stopNow(' (stopped)');
+      slot.appendChild(b);
+    }
+  }
+  if (S.btn === 'send') slot.firstChild.disabled = !S.draft.trim();
+  // the model button and, for models that think, the effort button
+  const ms = $('#model-slot');
+  ms.innerHTML = '';
+  const mb = el('<button type="button" class="model-selector-trigger"></button>');
+  mb.setAttribute('aria-label', '選擇模型: ' + short(S.model));
+  mb.textContent = short(S.model);
+  mb.onclick = modelClick;
+  ms.appendChild(mb);
+  const ts = $('#think-slot');
+  ts.innerHTML = '';
+  const cs = $('#chip-slot');
+  cs.innerHTML = '';
+  if (S.research) {
+    const c = el('<button type="button" class="selected-chip inline-flex items-center gap-1.5 px-3 py-1 text-sm font-medium rounded-full border" title="深度研究">深度研究<span class="chip-x">×</span></button>');
+    c.querySelector('.chip-x').onclick = (ev) => { ev.stopPropagation(); if (S.research === '1') { S.research = null; paint(); } };
+    cs.appendChild(c);
+  }
+  if (thinks() && Date.now() >= (S.effortAt || 0)) {
+    const tb = el('<button type="button" class="thinking-trigger"></button>');
+    tb.textContent = S.effort;
+    tb.onclick = effortClick;
+    ts.appendChild(tb);
+  }
+}
+function modelClick() {
+  if (S.cur && S.cur.msgs.length) {     // the real page: 對話開始後即無法更換模型
+    const t = el('<div class="ant-tooltip">對話開始後即無法更換模型</div>');
+    document.body.appendChild(t); setTimeout(() => t.remove(), 1500);
+    return;
+  }
+  if (S.panel === 'model') { closePanels(); return; }
+  closePanels(); S.panel = 'model';
+  const p = el('<div class="model-selector-panel"><input role="combobox" aria-label="搜尋模型…"></div>');
+  MODELS.forEach(([name, tags], i) => {
+    const o = el('<div role="option"></div>');
+    o.id = 'model-selector-v-7-option-' + i;
+    o.setAttribute('aria-selected', String(name === S.model));
+    o.innerHTML = '<span class="name"></span>' + tags.map((t) => '<span class="tag">' + t + '</span>').join('');
+    o.querySelector('.name').textContent = name;
+    o.onclick = () => { S.model = name; localStorage.setItem('fake-model', name); closePanels(); paint(); };
+    p.appendChild(o);
+  });
+  document.body.appendChild(p);
+}
+function effortClick() {
+  if (S.panel === 'effort') { closePanels(); return; }
+  closePanels(); S.panel = 'effort';
+  const p = el('<div class="ant-popover thinking-effort-popover"><div class="ant-popover-title">思考力度</div></div>');
+  for (const [label, about] of EFFORTS) {
+    const b = el('<button type="button" class="thinking-opt"><span class="thinking-opt__label"></span><span class="thinking-opt__desc"></span></button>');
+    if (label === S.effort) b.classList.add('thinking-opt--active');
+    b.querySelector('.thinking-opt__label').textContent = label;
+    b.querySelector('.thinking-opt__desc').textContent = about;
+    b.onclick = () => { S.effort = label; localStorage.setItem('fake-effort', label); closePanels(); paint(); };
+    p.appendChild(b);
+  }
+  document.body.appendChild(p);
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  closePanels();
+  for (const d of document.querySelectorAll('.ant-dropdown')) d.classList.add('ant-dropdown-hidden');
+});
+
+// the messages of a chat, drawn as the page does after a reload (and when it is picked in the side list)
+function show(c) {
+  msgs.innerHTML = '';
+  c.msgs.forEach((m, k) => {
+    const u = m.r === 'u';
+    const e = el('<div class="max-w-full message-item ' + (u ? 'message-client' : 'message-agent') + '"><div class="' + (u ? 'markdown-renderer' : 'message-content-with-citations') + '"><p class="paragraph-node"></p></div></div>');
+    e.setAttribute('index', String(k)); e.querySelector('p').textContent = m.t;
+    if (!u) e.appendChild(el('<div data-testid="message-feedback-actions"><div>複製</div></div>'));
+    msgs.appendChild(e);
+  });
+}
+function send() {
+  const text = S.draft;
+  if (!text.trim() || S.busy) return;
+  if (LIM.block && text.length > LIM.block) return;     // a page that refuses long messages without a word
+  S.draft = ''; ta().value = '';
+  if (LIM.freeze && text.length > 5000) {   // the page freezes on a long message, then shows it a moment later
+    setTimeout(() => { const end = Date.now() + LIM.freeze; while (Date.now() < end) { /* frozen */ } setTimeout(() => sent(text), 500); }, 0);
+    return;
+  }
+  sent(text);
+}
+function sent(text) {
+  if (!S.cur) { S.cur = { id: newId(), title: null, msgs: [] }; setAddress(S.cur.id); }
+  const c = S.cur;
+  if (!c.msgs.length) { c.title = text.split('\n')[0].slice(0, 20); DB.convs.unshift(c); }
+  c.msgs.push({ r: 'u', t: text }); save();
+  const n = msgs.querySelectorAll('.message-item').length;   // (index of this message)
+  const u = el('<div class="max-w-full message-item message-client" message-controller="[object Object]"><div class="markdown-renderer"><p class="paragraph-node" typewriter="false"></p></div></div>');
+  u.setAttribute('index', String(n + 1)); u.id = 'message-item-' + uuid();
+  u.querySelector('p').textContent = text;
+  msgs.appendChild(u);
+  const said = text;
+  S.busy = true; S.btn = 'none'; paint();
+  setTimeout(() => { if (S.busy) { S.btn = 'stop'; paint(); } }, 200);      // the gap: neither button there
+  if (said.includes('TOO FAST')) {
+    setTimeout(() => { msgs.appendChild(el('<div class="fake-error">請求太頻繁，請稍後再試 (429)</div>')); S.busy = false; S.btn = 'send'; paint(); }, 500);
+    return;
+  }
+  const turn = c.msgs.filter((m) => m.r === 'u').length;
+  let reply = 'turn ' + turn + ' on ' + c.id + ': you said ' + said.length + ' chars, ends ' + said.slice(-20);
+  let step = Math.max(7, Math.ceil(reply.length / 80)), every = 30;
+  if (said.includes('SLOW') || said.includes('STOP ME')) { reply = 'slow '.repeat(100); step = 1; every = 300; }
+  if (said.includes('LOG ME OUT')) reply = 'bye';
+  if (said.includes('ASK BACK')) reply = '你還沒說要做什麼。先選一個方向。';
+  if (said.includes('SORRY')) reply = '很抱歉，系統暫時無法處理您的請求。請稍後再試。\nSorry, the system is temporarily unable to process your request. Please try again later.';
+  if (S.research) reply = 'DEEP RESEARCH PLAN (1 of 7 sub-questions). 是否要依照此研究計畫進行？';
+  if (said.includes('ECHO ALL')) reply = said;
+  if (said.includes('WHICH MODEL')) reply = 'model: ' + S.model + ', effort: ' + (thinks() ? S.effort : '-');
+  if (said.includes('WHERE')) reply = 'address: ' + location.search + location.hash;
+  if (said.includes('HOW MANY CHATS')) reply = 'chats in the side list: ' + DB.convs.map((x) => x.id).sort().join(' ');
+  if (said.includes('UNMARKED')) c.unmarked = true;
+  const a = el('<div class="max-w-full message-item message-agent" message-controller="[object Object]"></div>');
+  a.setAttribute('index', String(n)); a.id = 'message-item-' + uuid();
+  if (!(thinks() && S.effort === '關閉')) {
+    a.appendChild(el('<div class="reasoning"><button type="button" class="reasoning-trigger">已思考</button><div class="markdown-renderer"><p class="paragraph-node">THINKING: what does the user want here</p></div></div>'));
+  }
+  const body = el('<div class="message-content-with-citations"></div>');
+  a.appendChild(body);
+  setTimeout(() => {
+    if (!S.busy) return;
+    msgs.appendChild(a);
+    let k = 0;
+    S.timer = setInterval(() => {
+      k += step;
+      // the renderer is rebuilt on every tick (a long answer may be redrawn while it is written)
+      const r = el('<div class="markstream-vue markdown-renderer stream-markdown"><p class="paragraph-node" typewriter="true"></p></div>');
+      r.querySelector('p').textContent = reply.slice(0, k);
+      body.replaceChildren(r);
+      if (said.includes('STOP ME') && k >= 8) { stopNow(''); return; }      // stopped in the tab: no finished row
+      if (k >= reply.length) finish(a, said, c, reply);
+    }, every);
+  }, 600);
+}
+function stopNow(note) {
+  clearInterval(S.timer); S.timer = null; S.busy = false; S.btn = 'none'; paint();
+  const bodies = msgs.querySelectorAll('.message-agent .message-content-with-citations p');
+  if (note && bodies.length) bodies[bodies.length - 1].textContent += note;
+  setTimeout(() => { S.btn = 'send'; paint(); }, 300);
+}
+function finish(a, said, c, reply) {
+  clearInterval(S.timer); S.timer = null; S.busy = false;
+  c.msgs.push({ r: 'a', t: reply }); save();
+  S.btn = 'none';                       // the stop button goes and the row shows up at the same moment
+  a.appendChild(el('<span class="time">10:00</span>'));
+  a.appendChild(el('<div data-testid="message-feedback-actions" class="flex cursor-pointer text-xs"><div data-testid="message-feedback-copy">複製</div>' +
+    '<div data-testid="message-feedback-like">讚</div><div data-testid="message-feedback-dislike">倒讚</div><div data-testid="message-feedback-fork">分支</div></div>'));
+  paint();
+  setTimeout(() => { S.btn = 'send'; paint(); }, 300);
+  if (said.includes('ASK BACK')) {
+    const p = el('<div id="ask"><div class="q">你希望這支程式做什麼？</div><div class="opt">基礎練習</div><div class="opt">資料結構</div>' +
+      '<div><input placeholder="輸入其他答案..."><button type="button" class="skip">略過</button></div></div>');
+    p.querySelector('.skip').onclick = () => p.remove();
+    msgs.after(p);
+  }
+  if (said.includes('NEW ID')) history.replaceState(null, '', location.pathname + '?conversation=' + uuid());
+  if (said.includes('LOG ME OUT')) setTimeout(() => { document.body.innerHTML = '<form id="login"><h1>請登入</h1><input name="u"></form>'; }, 2000);
+  if (said.includes('RELOAD ME')) setTimeout(() => location.reload(), 1500);
+  if (said.includes('ALL CHATS')) setTimeout(showChats, 1500);
+}
+
+if (P.get('seed') && !DB.convs.some((x) => x.old)) {   // a chat the script did not open
+  DB.convs.push({ id: newId(), title: 'old chat', old: true, msgs: [{ r: 'u', t: 'an older question' }, { r: 'a', t: 'an older answer' }] }); save();
+}
+if (P.get('conversation')) {            // opened by its address: the chat's earlier messages, or an empty page
+  const c = DB.convs.find((x) => x.id === P.get('conversation'));
+  if (c) { S.cur = c; show(c); } else $('#title').textContent = '找不到這段對話';
+}
+if (P.get('draft')) S.draft = P.get('draft');
+paint();
+if (P.get('view') === 'chats') showChats(true); else drawBox(1000);
+if (P.get('inject') === '1') sessionStorage.setItem('fake-inject', '1');
+if (sessionStorage.getItem('fake-inject') === '1') {
+  for (const src of ['gm-shim.js', 'maigpt.test.user.js']) {
+    const s = document.createElement('script');
+    s.src = src; s.async = false;
+    document.body.appendChild(s);
+  }
+}

@@ -14,8 +14,4 @@
     return v == null ? d : JSON.parse(v);
   };
   window.GM_setValue = function (k, v) { localStorage.setItem('gm:' + k, JSON.stringify(v)); };
-  window.GM_registerMenuCommand = function () {};
-  // ?keep=0 / ?keep=1 sets the "keep chats" value the way the Tampermonkey menu would
-  const keep = new URLSearchParams(location.search).get('keep');
-  if (keep != null) window.GM_setValue('keepChats', keep === '1');
 }());
