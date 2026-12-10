@@ -141,7 +141,7 @@ rm -f "$L/meta.json"; printf '{"description": "x", "meta": {"other": "y"}}' > "$
 
 echo "# 8. rules, readonly, kind (rules 7-9)"
 ic iface rules; want "8.1 rules: readonly and kind, NAME TAB ACTIONS TAB words" 0 $'^readonly\tls,add,rm\t'
-DEF=$'agent status\neca ext ls\nkernel ls'
+DEF=$'agent status\neca ext ls\nkernel ls\nwca ext ls\nwebchat status'
 ic iface readonly ls; [ $RC = 0 ] && [ "$OUT" = "$DEF" ] && ok "8.2 readonly ls at first: the calls the kinds make" || no "8.2" "$OUT"
 ic iface readonly add kernel ls -l; [ $RC = 0 ] && [ -z "$OUT" ] && ok "8.3 readonly add kernel ls -l -> 0" || no "8.3" "$OUT"
 ic iface readonly add state; ic iface readonly ls; want "8.4 ... ls shows both, one a line" 0 '^kernel ls -l$'
@@ -150,10 +150,15 @@ ic iface readonly add "two words"; [ $RC = 1 ] && ok "8.6 a word with a blank ->
 ic iface readonly rm kernel ls -x; [ $RC = 1 ] && ok "8.7 removing one not there (kernel ls -x) -> 1" || no "8.7" "rc=$RC"
 ic iface readonly rm state; ic iface readonly ls; [ "$OUT" = "$DEF"$'\nkernel ls -l' ] && ok "8.8 rm state -> kept: ls shows the rest" || no "8.8" "$OUT"
 [ "$(cat "$W/home/.aos/iface-check/readonly")" = "$OUT" ] && ok "8.9 kept in ~/.aos/iface-check/ (outside \$AOS_HOME)" || no "8.9"
-ic iface kind ls; [ $RC = 0 ] && [ "$(printf '%s\n' "$OUT" | cut -f1 | tr '\n' ' ')" = "agent eca kernel " ] && ok "8.10 kind ls: agent, eca, kernel (one file each in kinds/)" || no "8.10" "$OUT"
+ic iface kind ls; [ $RC = 0 ] && [ "$(printf '%s\n' "$OUT" | cut -f1 | tr '\n' ' ')" = "agent eca kernel wca webchat " ] && ok "8.10 kind ls: agent, eca, kernel, wca, webchat (one file each in kinds/)" || no "8.10" "$OUT"
 printf '%s\n' "$OUT" | grep -q $'^agent\t[^\t]*\tagent status$' && ok "8.11 ... NAME TAB how TAB the call" || no "8.11" "$OUT"
 ic iface kind add x; [ $RC != 0 ] && printf '%s' "$OUT" | grep -q 'not supported' && ok "8.12 kind add -> not supported" || no "8.12" "$OUT"
-ic iface check nokind "$T/f"; want "8.13 a kind not on kind ls -> 2, lists the kinds" 2 "^error: .*no kind 'nokind' .*agent, eca, kernel"
+ic iface check nokind "$T/f"; want "8.13 a kind not on kind ls -> 2, lists the kinds" 2 "^error: .*no kind 'nokind' .*agent, eca, kernel, wca, webchat"
+
+WK=$W/wk; mkdir -p "$WK/w"; x "$WK/w/.exec" "echo called > \"$WK/w.called\""; printf '{"meta": "meta.json"}' > "$WK/w/.aosm"; printf '{"ext": ["wca"]}' > "$WK/w/meta.json"
+ic iface check wca "$WK/w"; [ "$RC" = 0 ] && [ "$OUT" = ok ] && [ ! -e "$WK/w.called" ] && ok "8.14 wca listed in the meta's ext -> ok, nothing called" || no "8.14" "rc=$RC $OUT $(ls "$WK")"
+x "$WK/wc" 'case "$*" in "webchat status") echo idle;; *) exit 1;; esac'; ic iface check webchat "$WK/wc"; want "8.15 webchat status answering idle -> webchat, ok" 0 '^ok$'
+x "$WK/wr" 'case "$*" in "webchat status") echo running;; *) exit 1;; esac'; ic iface check webchat "$WK/wr"; want "8.16 webchat status answering running -> 1, not of kind webchat" 1 "not of kind webchat .*'running'"
 
 echo "# 9. the interfaces next door (proto9/iface) through iface-check"
 IF=$(cd "$HERE/../iface" 2>/dev/null && pwd)

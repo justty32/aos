@@ -1,0 +1,5 @@
+{
+  "how": "Looks at TARGET/.aosm and the meta its \"meta\" points to: wca in that meta's \"ext\" list is a wca agent, nothing called. Otherwise (no .aosm, no meta, not readable, not listed) calls TARGET wca ext ls: exit 0 is a wca agent; nothing there answering it or another exit is not.",
+  "ext": "wca",
+  "calls": [["wca", "ext", "ls"]]
+}
