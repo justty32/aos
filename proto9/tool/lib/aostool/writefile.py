@@ -184,10 +184,14 @@ def work(a):
     note = " (made folder %s)" % ", ".join(made) if made else ""
     n = len(content.encode("utf-8"))
     if was is None:
-        return "wrote %s: %d bytes, a new file%s" % (path, n, note)
+        return "wrote %s: %s, a new file%s" % (path, nbytes(n), note)
     if mode == "append":
-        return "appended %d bytes to %s: now %d bytes" % (n, path, size)
-    return "wrote %s: %d bytes, in place of the old %d bytes" % (path, n, was)
+        return "appended %s to %s: now %s" % (nbytes(n), path, nbytes(size))
+    return "wrote %s: %s, in place of the old %s" % (path, nbytes(n), nbytes(was))
+
+
+def nbytes(n):
+    return "1 byte" if n == 1 else "%d bytes" % n
 
 
 def main(here):

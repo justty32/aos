@@ -140,6 +140,8 @@ for t in mail_send mail_ls mail_show; do
 done
 r mail_send '{"status": "DONE", "title": "t"}'; want "3.25 mail_send without to or re -> exit 1, error: ArgumentsBad" 1 '^mail_send: error: ArgumentsBad give to'
 r mail_send '{"to": "/x", "status": "MAYBE", "title": "t"}'; want "3.26 mail_send with a status not in the six -> exit 1" 1 '^mail_send: error: ArgumentsBad status must be one of'
+r mail_send '{"re": 1, "re_id": 2, "status": "DONE", "title": "t"}'; want "3.26b mail_send with re and re_id -> exit 1, error: ArgumentsBad not both" 1 '^mail_send: error: ArgumentsBad give re .* or re_id .*not both$'
+r mail_send '{"re_id": 2, "status": "DONE", "title": "t"}'; want "3.26c mail_send re_id without to -> exit 1, says to give to (the from: line)" 1 '^mail_send: error: ArgumentsBad re_id needs to as well'
 H=$W/home; mkdir -p "$H/tool" "$H/lib" && cp -R "$TP/base" "$H/tool/" && cp -R "$TP/lib/aostool" "$H/lib/"
 OUT=$(printf '{}' | "$H/tool/base/now/.exec" 2>&1); RC=$?
 want "3.27 in the installed layout (\$AOS_HOME/tool/base/<tool>, \$AOS_HOME/lib/aostool; home.md rules 3, 5) the tools find lib/" 0 "$TIME"
@@ -226,6 +228,23 @@ pc "$A/llm" call hi; want "4.34 ... call(A/llm, call hi) is the same" 0 '^llm/ca
 pc "$A" llm .. llm call; [ "$RC" != 0 ] && ! printf '%s' "$OUT" | grep -q 'llm/call of' && ok "4.35 ... '..' is not walked: call(A, llm .. llm call) goes to alice itself (not a path), rc $RC" || no "4.35 .. not walked" "rc=$RC: $OUT"
 pc "$A" state; want "4.36 ... call(A, state): the readable A/state comes last, alice answers (running)" 0 '^running$'
 pc "$W/nobody" agent mail ls; want "4.37 ... nothing there -> NotRunning (the mail tools say AgentDown)" 99 '^NotRunning: nothing to call'
+
+# replying to a letter already read and gone (user 12-10 paragraph 360; mail rule 7's way: --to, and "re" in the -j JSON)
+tc "$A" mail_send "{\"to\": \"$B\", \"status\": \"REQUEST\", \"title\": \"read and gone\", \"keep\": true}"; GN=$(printf '%s\n' "$OUT" | tail -1)
+want "4.38 alice: mail_send REQUEST to bob, kept (its number there is the letter's id)" 0 '^[0-9]+$'
+BG=$("$C" "$B" agent mail ls 2>&1 | grep 'read and gone$' | cut -f1)
+tc "$B" mail_show "{\"n\": $BG}"; want "4.39 bob: mail_show it without keep -> shows its id: and from: lines (then it is gone)" 0 "^id: $GN$"
+printf '%s\n' "$OUT" | grep -q "^from: $A$" && ok "4.40 ... and from: alice" || no "4.40 from line" "$OUT"
+tc "$B" mail_send "{\"re\": $BG, \"status\": \"DONE\", \"title\": \"late\"}"
+want "4.41 bob: mail_send re to the gone letter -> 4, and a line telling the model to give to and re_id" 4 '^mail_send: a letter read without keep is gone: to answer it, give "to" \(its "from:" line\) and "re_id"' 
+tc "$B" mail_send "{\"to\": \"$A\", \"re_id\": $GN, \"status\": \"DONE\", \"title\": \"answered gone\"}"; want "4.42 bob: mail_send to + re_id -> 0" 0 '^[0-9]+$'
+RG=$("$C" "$A" agent mail ls 2>&1 | grep 'answered gone$' | cut -f1)
+tc "$A" mail_show "{\"n\": $RG}"; want "4.43 alice gets it with re = her letter, and sees which one it answers" 0 "^re letter: #$GN read and gone$"
+printf '%s\n' "$OUT" | grep -q "^re: $GN$" && ok "4.44 ... re: $GN" || no "4.44 re line" "$OUT"
+tc "$B" mail_send "{\"to\": \"$A\", \"re\": 999, \"status\": \"DONE\", \"title\": \"t\"}"; want "4.45 mail_send to + re with a number not there -> 4, the same hint" 4 '^mail_send: a letter read without keep is gone'
+OUT=$("$C" "$B" agent ask "use mail_send {\"to\": \"$A\", \"re_id\": $GN, \"status\": \"FAILED\", \"title\": \"model re_id\"}" 2>&1); RC=$?
+want "4.46 the model calls mail_send with to + re_id" 0 'tool results: [0-9]+'
+tc "$A" mail_ls '{"new": true}'; want "4.47 alice got the model's reply" 0 "	FAILED	$B	[^	]+	model re_id$"
 
 . "$PACK/test-files.sh"      # 4f: read_file, list_dir, write_file (by hand, then through alice, bob and the fake model)
 

@@ -758,7 +758,7 @@ aoscall "$K" kernel kill "$id"            # stop it (kept: kernel start "$id" ru
 <details><summary>信怎麼寄、收到時長什麼樣</summary><div class="d">
 <p>下屬做完用工具 <code>mail_send</code> 寄信回報。欄位：</p>
 <ul>
-  <li><code>to</code>：對方的根；或 <code>re</code>：回某封信的號碼。</li>
+  <li><code>to</code>：對方的根；或 <code>re</code>：回某封信的號碼（信還留在信箱裡時）。那封讀完已經不見了，就給 <code>to</code>（它的寄件人）加 <code>re_id</code>（它的 id）。</li>
   <li><code>status</code>：只能是 REQUEST、PROGRESS、DONE、BLOCKED、NEEDS-USER、FAILED。</li>
   <li><code>title</code>：一行；<code>text</code>：內文。</li>
 </ul>
@@ -781,7 +781,7 @@ aoscall "$K" kernel kill "$id"            # stop it (kept: kernel start "$id" ru
 <tr><td class="k"><code>json_ls</code></td><td>列出某個位置底下的鍵；也讀 .md。</td></tr>
 <tr><td class="k"><code>list_dir</code></td><td>列一個夾：名字、是檔還是夾還是連結、大小或連結指到哪。</td></tr>
 <tr><td class="k"><code>mail_ls</code></td><td>列出自己的信。</td></tr>
-<tr><td class="k"><code>mail_send</code></td><td>寄信，或回某一封信。</td></tr>
+<tr><td class="k"><code>mail_send</code></td><td>寄信，或回某一封信（信還在用 re；讀完不見了用 to＋re_id）。</td></tr>
 <tr><td class="k"><code>mail_show</code></td><td>看第 n 封信；讀完就刪，除非 keep。</td></tr>
 <tr><td class="k"><code>now</code></td><td>現在時間（UTC，也可以要當地時間）。</td></tr>
 <tr><td class="k"><code>read_file</code></td><td>原樣印一個文字檔；大的分段讀，最後一行告訴它下次從第幾行接。</td></tr>
@@ -796,8 +796,8 @@ json_get	The value at FILE#/POINTER as one line of JSON (FILE alone = the whole 
 json_ls	List the keys or indexes at FILE#/POINTER, one per line. Also reads .md: headings are keys.
 list_dir	List a folder, one line each: name TAB file/folder/link TAB size or link target.
 mail_ls	List your letters: number, in/out, new/seen, status, other agent, time, title.
-mail_send	Send a letter. Give to (another agent's root path), or re (the number of a letter you got) to reply to its sender.
-mail_show	Show letter n. It is gone after reading unless keep is true.
+mail_send	Send a letter, or reply: re = a letter still in your mailbox; one already gone: to = its from, re_id = its id.
+mail_show	Show letter n. It is gone after reading unless keep is true; to reply later, note its from: and id: lines.
 now	Current time in UTC (2026-12-09T08:00:00Z); local: true gives local time with offset and weekday.
 read_file	Print a text file as it is. A big one comes a part at a time: a last line [more] says the next "start".
 write_file	Write text to a file under the cwd (only there). Makes missing folders. mode: new (default), replace, append.</pre></div>

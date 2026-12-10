@@ -59,6 +59,8 @@
 
 ## 4. 要使用者決定的事
 
+**已裁**（原話第 360、361 段）：第 1 題甲、第 2 題甲（「都按推薦。」）、第 3 題甲（「算了，還是不擋好了。甲」），三題都照現在的做法，不用改程式。小毛病修第二件，見第 7 節。
+
 1. **沒給工作夾的 agent，寫檔要不要一律擋？** 例子：`kernel exec` 沒帶 `--cwd` 起的 agent，cwd 就是它自己的本體夾，現在 write_file 一律回「OwnBody… Ask for a work folder」。選項：
    - 甲、照現在擋（**推薦**：本體夾裡是它自己的狀態，蓋掉 `.sock` 或 history，它自己就壞了）。
    - 乙、只擋本體夾裡已經有的檔，新檔可以寫。
@@ -84,4 +86,30 @@
 - **真的會卡住的 FUSE 掛載沒測**：限時是用「把 LIMIT 改成 1 秒、跑一個永遠不回的工作」測的。真的卡在核心裡的那條執行緒收不回來，程式是直接 `os._exit`，不等它。
 - 寫檔沒有對付「別的行程在同一時間把夾換成連結」的完整測試；每一段都用 `O_NOFOLLOW` 開在上一段的 fd 底下，照理已經擋住，但沒寫專門的競爭測試。
 - cwd 本身是 `/` 的 agent，write_file 等於哪裡都寫得進去，沒有另外擋。
-- 寫檔回報的英文有「1 bytes」這種單複數沒分的小毛病，沒修。
+
+## 7. 追加：mail_send 補上「帶收件人，同時帶回哪一封」（原話第 360 段）
+
+**做好了，也測過。** 探路時 luna 遇到的情況（mail_show 讀完信、信被刪，再用 `re` 回就失敗），現在有路可走，模型也會被告訴該怎麼走。
+
+- **為什麼不是直接 `to`＋`re`**：信裡的 `"re"` 填的是原信的 `"id"`，也就是那封在寄件人信箱裡的號碼，跟它在自己信箱裡的號碼 `n` 不一樣（mail 第6條）。信不在了，工具就查不到它的 id。如果讓 `re` 跟著有沒有給 `to` 換意思，模型給錯數字時不會報錯，只會把錯的 id 默默寄出去。所以我另開一個參數（替使用者定的）：
+  - `re`：意思不變，是信箱裡**還在**的那封的號碼，轉成 `--re`；可以再加 `to` 改寄到別處。
+  - `re_id`（新參數）：那封**讀完不在了**的時候用，填它的 id（mail_show 印出的 `id:` 那行），而且一定要同時給 `to`（mail_show 印出的 `from:` 那行）。這就是 mail 第7條的退路：用 `--to` 寄，`"re"` 放進 `-j` 的 JSON。
+  - 錯誤：`re` 和 `re_id` 同時給，或給了 `re_id` 沒給 `to`，都回 `ArgumentsBad`，並說明該怎麼給。
+- **模型怎麼知道要改用 re_id**：用 `re` 回信、信卻已經不在時，工具會在 agent 的英文錯誤後面多印一行：`mail_send: a letter read without keep is gone: to answer it, give "to" (its "from:" line) and "re_id" (its "id:" line), as mail_show printed them, instead of "re"`。
+- **說明也改了**：
+  - mail_send 的說明改成：`Send a letter, or reply: re = a letter still in your mailbox; one already gone: to = its from, re_id = its id.`
+  - mail_show 的說明多一句：要晚點回信，先記下 `from:` 和 `id:` 那兩行。
+  - eca 的 `doc/agent.md` 信件那段改寫得更短。它跟 system 合計有 3 KB 上限（install/test.sh 2.22），現在是 816＋2242＝3058 bytes。
+  - 使用指南、`tool/README.md` 也跟上。
+- **順手修了**：write_file 回報的「1 bytes」改成「1 byte」。
+- **測試**：`tool/test.sh` 加了 12 項，都用假模型。
+  - 照手打：3.26b、3.26c，兩種參數錯。
+  - 在跑著的 agent 上：4.38～4.47，依序是——
+    - alice 寄一封 REQUEST，bob 用 mail_show 讀完它（沒 keep，信就沒了）。
+    - bob 用 `re` 回，得到返回碼 4，外加那行提示。
+    - bob 改用 `to`＋`re_id` 回，成功；alice 收到的信 `re` 指回她自己寄的那封，`re letter:` 那行也對得上。
+    - `to`＋一個不存在的號碼，一樣得到那行提示。
+    - 假模型自己叫 `to`＋`re_id` 回信，alice 收得到。
+- **乾淨複本**（`aa3c8e3b2` 加上這次的改動）：`tool/test.sh` 201／0（p9ft 107／0）、`install/test.sh` 141／0、`agent-1207/run.sh` 1847／0。
+- **沒動的**：mail_show 讀完就刪、`agent ask` 做不到也回 0，這兩件規範就是這樣寫，照使用者說的不動。
+
