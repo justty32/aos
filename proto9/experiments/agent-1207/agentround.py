@@ -151,8 +151,12 @@ class RoundMixin:
                 # too, but not with a null exit (it never went out)
                 self.fire('llm_failed', {'exit': None, 'reason': reason} if 'why' in ns else
                           {'exit': rc, 'reason': reason, 'sec': sec})
-                return self.finish(r, 1, f'llm failed: {reason}', stall=True)
+                done = self.finish(r, 1, f'llm failed: {reason}', stall=True)
+                if 'why' not in ns:
+                    self.wca_over(rc, r['ids'])     # wca rule 10: webchat-llm's 6 -> compact, then ctl retry (agentwca)
+                return done
             self.llm_done(reply, sec)
+            self.wca_warnings(reply)      # wca rules 8, 11: webchat-llm's warnings into status and X/log (agentwca)
             calls = reply.get('calls') or []
             entry = {'role': 'assistant', 'text': reply.get('text', '')}
             if calls:

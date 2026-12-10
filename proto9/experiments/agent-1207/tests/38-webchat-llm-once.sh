@@ -45,7 +45,7 @@ c "38.1 ... nor in webchat-llm's stderr" bash -c '! grep -q -e HELLO38UNIQ -e SY
 w38 b 700; WB38=$WC
 BIG=$(python3 -c 'import json; print(json.dumps({"system": "SYSB38", "history": [{"role": "user" if i % 2 == 0 else "assistant", "text": f"MSG{i} " + "x" * 120} for i in range(8)]}))')
 IN=$BIG; wlt "38.5 limit 700, eight messages of ~125 chars -> 0" 0 '"warnings"' -- "$WB38"
-c "38.5 ... one warning, and one English line on stderr with only counts" bash -c 'python3 -c "import json,sys; d=json.loads(sys.argv[1]); assert len(d[\"warnings\"]) == 1" "$0" && [ "$(wc -l < "$1")" = 1 ] && grep -qE "^webchat-llm: cut [0-9]+ of 8 messages \([0-9]+ chars over a page limit of 700\)\$" "$1"' "$OUT" "$W/wl.err"
+c "38.5 ... one warning in the reply, English with only counts; nothing on stderr (an agent joins it to stdout)" bash -c 'python3 -c "import json,re,sys; d=json.loads(sys.argv[1]); assert len(d[\"warnings\"]) == 1 and re.fullmatch(r\"cut [0-9]+ of 8 messages \([0-9]+ chars over a page limit of 700\)\", d[\"warnings\"][0]), d" "$0" && [ ! -s "$1" ]' "$OUT" "$W/wl.err"
 c "38.5 ... the page got the marker line, the newest message, not the oldest, and at most 700 chars" fl38 fp38b "any(e['ev'] == 'job' and '[aos: ' in e['text'] and ' earlier messages cut to fit the page limit]' in e['text'] and 'MSG7 ' in e['text'] and 'MSG0 ' not in e['text'] and len(e['text'].encode('utf-16-le')) // 2 <= 700 for e in L)"
 c "38.5 ... [system] is still there" fl38 fp38b "any('[system]\nSYSB38' in e['text'] for e in L)"
 IN=$(python3 -c 'import json; print(json.dumps({"system": "", "history": [{"role": "user", "text": "BEGMARK38 " + "y" * 1500 + " ENDMARK38"}]}))')

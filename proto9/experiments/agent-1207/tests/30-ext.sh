@@ -64,7 +64,7 @@ mk30 "$W/s30u" '{"ext": ["goal", "as-kernel", "nosuch"]}' '{"ext": ["kernel", "o
 c "30.7 agent ext [goal, as-kernel, nosuch], meta.json [kernel, other]: it starts all the same" [ "$(ast "$X30")" = idle ]
 xt "30.7 ... agent status: a warning line for nosuch" 0 '^warning: "nosuch" in the agent ext list is not known here' "$C" "$X30" agent status
 c "30.7 ... as-kernel in the agent's list is not known any more (kernel is X's own now)" has 'warning: "as-kernel" in the agent ext list is not known here (known: goal, compact, tools-call, llm-self, aos-mcp); not taken on'
-c "30.7 ... and one for other in X's own list" has 'warning: "other" in the top-level ext list is not known here (known: kernel, agent, eca); not taken on'
+c "30.7 ... and one for other in X's own list" has 'warning: "other" in the top-level ext list is not known here (known: kernel, agent, eca, wca); not taken on'
 xt "30.7 ... kernel on: X kernel ls -> 0; goal on" 0 '' "$C" "$X30" kernel ls
 xt "30.7 ... agent goal -> 0" 0 '' "$C" "$X30" agent goal
 c "30.7 ... X/log has the warning from the start" grep -q 'agent: warning: "nosuch" in the agent ext list' "$X30/log"

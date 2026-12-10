@@ -1,5 +1,5 @@
 #!/bin/bash
-# test.sh: checks maigpt.user.js (the page half of a webchat proc, line p9-wca-1210) end to end: 2) the script in a throwaway headless Chromium on fake-chat.html, working for a real webchat proc W started from a clean copy of the agent-1207 prototype (skipped without --proto, or when no headless Chromium is found). Prints PASS/FAIL per item and the totals. (Step 8 of the line adds a section 3 here: wca asking through W.)
+# test.sh: checks maigpt.user.js (the page half of a webchat proc, line p9-wca-1210) end to end: 2) the script in a throwaway headless Chromium on fake-chat.html, working for a real webchat proc W started from a clean copy of the agent-1207 prototype (skipped without --proto, or when no headless Chromium is found). Prints PASS/FAIL per item and the totals. 3) a wca (defs/wca-fake, its llm webchat-llm) asking through such a W and the script (skipped as 2).
 # usage: test.sh <work dir (new or empty; left in place)> [--proto <a copy of proto9/experiments/agent-1207>] [--headless <chrome-headless-shell>|none]
 ME=$(cd "$(dirname "$0")" && pwd)
 W=${1:?usage: test.sh <work dir> [--proto DIR] [--headless PATH|none]}; shift
@@ -138,7 +138,41 @@ open(out, "w", encoding="utf-8").write(s2)' "$ME/maigpt.user.js" "$ME/fake-confi
   c "2.99 the kernel ended; W with it" waitfor "[ -z \"\$(pgrep -f '$K/')\" ]" 100
 fi
 
-# (step 8 of the line: section 3, a wca on a webchat proc, goes here)
+echo; echo "# 3. a wca asking through the webchat proc and the script (defs/wca-fake of --proto, its llm webchat-llm <W>)"
+if [ -z "$PROTO" ] || [ "$HL" = none ] || [ ! -x "$HL" ]; then
+  echo "SKIP 3.* (as section 2)"
+else
+  K=$W/K3; S=$W/S3; PORT=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
+  mkdir -p "$S/webchat"; ln -sfn "$PROTO/webchat" "$S/.exec"; echo '{"lookup": "shallow"}' > "$S/.aosm"
+  echo '{"port": '$PORT', "limit": null, "running": 1, "gap": 0, "timeout": 60, "features": ["rm"], "gone": 3}' > "$S/webchat/conf.json"
+  "$PROTO/kernel" "$K" > "$W/kernel3.log" 2>&1 & KP=$!; BG+=("$KP")
+  waitfor "[ -S '$K/.sock' ]" 100
+  x "$C" "$K" kernel exec "$S"; WC=$K/kernel/procs/$(printf '%s\n' "$OUT" | tail -1); up
+  mkscript; browser WCA3 'inject=1'     # a new profile of its own (2's names are taken)
+  c "3.0 (setup) the tab polls the second W" waitfor '[ "$(st1)" = idle ]' 150
+  A=$W/A3; cp -r "$PROTO/defs/wca-fake" "$A"; ln -sfn "$PROTO/agent-src" "$A/.exec"; ln -sfn "$PROTO/tools/echo" "$A/agent/tools/echo"
+  echo "$PROTO/webchat-llm $WC" > "$A/agent/llm"
+  x "$C" "$K" kernel exec "$A"; X=$K/kernel/procs/$(printf '%s\n' "$OUT" | tail -1)
+  waitfor "[ \"\$('$C' '$X' agent status 2>/dev/null | head -1)\" = idle ]" 100
+  x "$C" "$X" ext ls; t "3.1 the agent is a wca (X ext ls has wca)" 0 '^wca$'
+  x "$C" "$X" agent ask first wca words; t "3.2 ask -> 0: a new chat, the whole conversation pasted" 0 '^turn 1 on f[0-9]+: '
+  F1=$(printf '%s\n' "$OUT" | grep -o 'on f[0-9]*' | cut -c4-)
+  x "$C" "$X" agent ask second; t "3.3 ask again -> 0: turn 2 of the same chat (only the new message went)" 0 "^turn 2 on $F1: "
+  x "$C" "$X" wca conv; t "3.3 ... X wca conv: W TAB its id" 0 "^$WC$(printf '\t')c[0-9]+\$"
+  x "$C" "$X" wca new; t "3.4 X wca new -> 0" 0 ''
+  x "$C" "$X" agent ask third; t "3.4 ... the next ask: turn 1 of a new chat" 0 '^turn 1 on f[0-9]+: '
+  F2=$(printf '%s\n' "$OUT" | grep -o 'on f[0-9]*' | cut -c4-)
+  x "$C" "$X" agent ask HOW MANY CHATS; t "3.4 ... the old chat was taken off the side list, the new one is there" 0 "^chats in the side list: "
+  c "3.4 ... (the list: $OUT)" bash -c "printf '%s\n' '$OUT' | grep -qw '$F2' && ! printf '%s\n' '$OUT' | grep -qw '$F1'"
+  x "$C" "$A" agent ask one-shot words; t "3.5 the one-shot S agent ask -> 0: a chat of its own" 0 '^turn 1 on f[0-9]+: '
+  F3=$(printf '%s\n' "$OUT" | grep -o 'on f[0-9]*' | cut -c4-)
+  x "$C" "$X" agent ask HOW MANY CHATS; t "3.5 ... (the side list again)" 0 "^chats in the side list: "
+  c "3.5 ... the one-shot's chat was taken off after the answer (the list: $OUT)" bash -c "[ '$F3' != '$F2' ] && printf '%s\n' '$OUT' | grep -qw '$F2' && ! printf '%s\n' '$OUT' | grep -qw '$F3'"
+  c "3.98 X/log and W/log: none of the test sentences" bash -c "! grep -q -e 'first wca words' -e 'one-shot words' '$X/log' '$WC/log'"
+  done_with
+  kill "$KP"; waitfor "! kill -0 $KP 2>/dev/null" 100
+  c "3.99 the kernel ended; W and the wca with it" waitfor "[ -z \"\$(pgrep -f '$K/')\" ]" 100
+fi
 cleanup
 sleep 0.5
 LEFT=$(pgrep -af -- "$W" | grep -v -e 'test\.sh' -e pgrep)

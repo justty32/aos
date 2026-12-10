@@ -2,7 +2,6 @@
 import hashlib
 import json
 import os
-import sys
 
 import wcllmcall as C
 import wcllmtext as T
@@ -132,7 +131,6 @@ def answer(req, args, budget, x):
         if bad:
             warn = f'the old conversation {old} on {keep.get("webchat") or w} was not taken off the page ({bad}); W still knows it'
             warnings.append(warn)
-            sys.stderr.write(f'webchat-llm: {warn}\n')
     reply = {'text': out, 'calls': calls}
     if warnings:
         reply['warnings'] = warnings
@@ -155,8 +153,7 @@ def shape(req, hist, k, lim, ids, rec, warnings):
         cut, warn = T.fit(req, lim)
     except T.TooBig as e:
         return 5, str(e)
-    sys.stderr.write(f'webchat-llm: {warn}\n')
-    warnings.append((warn, cut))
+    warnings.append((warn, cut))      # in the reply only, never on stderr (the agent joins it to stdout)
     return 0, None
 
 

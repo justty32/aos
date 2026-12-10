@@ -29,9 +29,8 @@ def answer_once(req, args, budget):
     except T.TooBig as e:
         return 5, str(e)
     warnings = []
-    if warn:
+    if warn:      # in the reply only: the agent joins an llm's stderr to its stdout, and logs the warnings itself
         warnings.append(warn)
-        sys.stderr.write(f'{NAME}: {warn}\n')
     rc, conv, text = C.send_new(args.w, prompt, args.model, args.effort, budget)
     if rc:
         return rc, text
@@ -39,7 +38,6 @@ def answer_once(req, args, budget):
         bad = C.rm(args.w, conv, budget)
         if bad:
             warnings.append(bad)
-            sys.stderr.write(f'{NAME}: {bad}\n')
     out, calls = T.read_calls(text, req.get('tools'))
     reply = {'text': out, 'calls': calls}
     if warnings:
