@@ -101,7 +101,7 @@
 
 ## 順手看到的（不是這次的範圍，沒動）
 
-- 實測第三種情況（`kill -9` 掉 kernel 的行程群組）：`aos9-down` 收了畫面之後，還列出 eca 的 `timerproc` 活著，退 1。`aos9-down` 照設計只列出、不殺，那隻是我自己核對過 cwd、命令列之後收掉的。`timerproc` 的檔頭寫「stdin 結束就退出」，可是到我手動收掉時它都還活著；原因沒查，也沒查 agent 本身當時死了沒有。真的斷電不會這樣，只有「只把 kernel 那群 kill -9」才會碰到。
+- 實測第三種情況（只把 kernel 的行程群組 `kill -9`）：eca 本身**不在那個群組裡，所以還活著**，成了沒有 kernel 的孤兒。它的 `timerproc` 也因為 agent 還在而活著，這是對的。`aos9-down` 收了畫面，然後只列出 `timerproc`、退 1，**卻沒列出 eca 本身**：`aos9-down` 是用 `pgrep -f <K>` 找剩下的，而 eca 的命令列是 `<AOS_HOME>/src/eca-claude/.exec`，裡面沒有 K（K 在它的環境變數 `AOS_PROC_SELF` 裡）。兩隻都是我核對過 cwd 之後自己收掉的。真的斷電不會這樣，只有「kernel 自己被 kill -9、底下的 agent 還活著」才會碰到；之後 `aos9-up` 起的 kernel 會照洞 208 的做法「舊的還活著時不起不殺」。要不要讓 `aos9-down` 也認得這種孤兒，沒做，留給頂層判斷。
 - `/tmp/tmux-1000/` 現在只剩 `default` 一個 socket 檔，今天開機時清掉了。
 
 ## 交件前數字
