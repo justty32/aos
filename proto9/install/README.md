@@ -23,11 +23,11 @@ export PATH=$AOS_HOME/bin:$PATH
 ```
 $AOS_HOME/
 ├── bin/       人會打的指令，全是連到 lib/ 的相對連結：
-│              kernel aoscall layout-check llm-kernel aos-mcp eca-llm aos9-up aos9-down
+│              kernel aoscall layout-check llm-kernel aos-mcp eca-llm webchat webchat-llm aos9-up aos9-down
 │              iface-check（檢查器）
 ├── lib/
 │   ├── agent-1207/   原型的程式與 Python 模組，維持原本的相對位置（agent-src、timerproc、mail-exec、
-│   │                 fake-llm、eca-llm、aos-mcp、human-llm、hu、builtin/、llm/litellm、*.py；不含 tests、docs、run.sh、real.sh、eca.sh、defs、tools）
+│   │                 fake-llm、eca-llm、aos-mcp、human-llm、hu、webchat、webchat-llm、builtin/、llm/litellm、*.py；不含 tests、docs、run.sh、run-webchat.sh、real.sh、eca.sh、defs、tools）
 │   ├── checkers/     proto9/py 的 iface-check 與它的模組（ifacecall.py、ifacejudge.py、ifacekind.py、ifacelayout.py）、kinds/
 │   ├── aostool/      最小工具包的共用模組（proto9/tool/lib/aostool）
 │   └── aos9/         aos9-up、aos9-down（這夾的同名檔）
@@ -42,7 +42,9 @@ $AOS_HOME/
 │   ├── eca-claude-sub/ 同上但沒有 notes_path、system 沒有筆記那一行：eca 派下屬時用它（請管它的 kernel 起，跟它平放；doc/agent.md；洞 174）
 │   ├── human/        原型的 defs/human（12-09 第 303、304、307 段）：你自己當一隻 agent。.exec、agent/llm（樹裡的 human-llm --mode ack：沒有模型，ask 馬上回一句固定的英文）、
 │   │                 agent/system.md 一句、每一級一個 .aosm（"meta"）：meta.json（agent）、agent/meta.json（ext 只列 llm-self）；不掛新信通知。小幫手 lib/agent-1207/hu（看等著的、答、切模式）
-│   └── llm/          llm kernel 的原始碼夾：.exec → llm-kernel、llm/conf.json（出廠只有示範的假模型 fake，沒有金鑰；路徑是相對的，從 conf.json 所在的夾算）
+│   ├── llm/          llm kernel 的原始碼夾：.exec → llm-kernel、llm/conf.json（出廠只有示範的假模型 fake，沒有金鑰；路徑是相對的，從 conf.json 所在的夾算）
+│   └── webchat-maigpt/ webchat proc 的原始碼夾（12-10，線 p9-wca-1210）：.exec → 樹裡的 webchat、.aosm shallow、webchat/conf.json（`{"port": 41319, "limit": 300000, "running": 1, "gap": 2, "timeout": 240, "token_file": null, "max_sends": null, "features": ["rm"]}`；不含任何網址，網址只在使用者自己那份油猴腳本的 `@match`；埠 41319 不在這台 WSL 的隨機埠範圍裡）。`aoscall $K kernel exec $AOS_HOME/src/webchat-maigpt` 起一隻 W；頁面那半見 [maigpt-1209](../experiments/maigpt-1209/README.md)
+│   （另外 defs/ 裡的 `webchat-fake`、`wca-fake`〔12-10 的測試用夾，.exec 與工具連結同樣改指到樹裡〕也一起進 src/）
 ├── tool/demo/        原型的 tools/（echo、fail、notool、add/、sleep/）
 ├── tool/base/        最小工具包七支：now json_get json_ls index_view mail_send mail_ls mail_show（proto9/tool/base）
 ├── iface/            proto9/iface（tooldef、tools）

@@ -43,11 +43,10 @@ OUT=$("$HERE/install" --notes some/where/notes.md "$H2" 2>&1); rc=$?
   && ok "1.4 install --notes some/where/notes.md -> 0; src/eca-claude/notes_path and the system text name it" || no "1.4 install --notes" "rc=$rc: $OUT"
 [ ! -e "$H2/src/eca-claude-sub/notes_path" ] && ! grep -q '^Your notes' "$H2/src/eca-claude-sub/agent/system.md" \
   && ok "1.4b ... src/eca-claude-sub has no notes_path and no notes line (hole 174)" || no "1.4b eca-claude-sub without notes"
-
 echo; echo "# 2. the layout (home.md)"
 for d in bin lib src tool iface doc; do c "2.1 \$AOS_HOME/$d/ is a folder (rules 2-7)" test -d "$H/$d" -a ! -L "$H/$d"; done
 c "2.2 nothing else at the top" bash -c '[ "$(ls -A "$0" | tr "\n" " ")" = "bin doc iface lib src tool " ]' "$H"
-for x in kernel aoscall layout-check llm-kernel aos-mcp eca-llm iface-check aos9-up aos9-down; do
+for x in kernel aoscall layout-check llm-kernel aos-mcp eca-llm iface-check webchat webchat-llm aos9-up aos9-down; do
   c "2.3 bin/$x: a link into lib/, executable (rules 2, 8, 9)" bash -c '[ -L "$0" ] && [ -x "$0" ] && case "$(realpath "$0")" in "$1"/lib/*) true;; *) false;; esac' "$H/bin/$x" "$H"
 done
 c "2.4 bin/ holds only executables (rule 8)" bash -c 'for f in "$0"/bin/*; do [ -f "$f" ] && [ -x "$f" ] || exit 1; done' "$H"
@@ -55,6 +54,7 @@ c "2.5 no .py module in bin/ (libraries go to lib/, rule 8)" bash -c '! ls "$0"/
 c "2.6 src/alice: a source folder kernel exec can start (.exec runs) (rules 4, 9)" test -x "$H/src/alice/.exec"
 c "2.6b src/kernel: a kernel's source folder (.exec -> lib/agent-1207/kernel; user 12-09 paragraph 297)" bash -c '[ -x "$0/src/kernel/.exec" ] && [ "$(realpath "$0/src/kernel/.exec")" = "$(realpath "$0/lib/agent-1207/kernel")" ]' "$H"
 c "2.7 src/llm: the llm kernel's source folder (.exec + llm/conf.json)" test -x "$H/src/llm/.exec" -a -f "$H/src/llm/llm/conf.json"
+c "2.7b src/webchat-maigpt: .exec -> lib/agent-1207/webchat, .aosm shallow, webchat/conf.json is JSON with port 41319 and no address (no 'http')" bash -c '[ "$(realpath "$0/src/webchat-maigpt/.exec")" = "$(realpath "$0/lib/agent-1207/webchat")" ] && [ -x "$0/src/webchat-maigpt/.exec" ] && [ "$(cat "$0/src/webchat-maigpt/.aosm")" = "{\"lookup\": \"shallow\"}" ] && python3 -c "import json,sys; sys.exit(0 if json.load(open(sys.argv[1]))[\"port\"] == 41319 else 1)" "$0/src/webchat-maigpt/webchat/conf.json" && ! grep -q http "$0/src/webchat-maigpt/webchat/conf.json"' "$H"
 c "2.8 tool/<pack>/<tool>: tool/demo/echo and tool/demo/add/tooldef.json (rules 5, 10)" test -x "$H/tool/demo/echo" -a -f "$H/tool/demo/add/tooldef.json"
 c "2.9 no 'packs' anywhere (rule 10)" bash -c '[ -z "$(find "$0" -name packs)" ]' "$H"
 c "2.10 iface/tooldef and iface/tools (rule 6)" test -x "$H/iface/tooldef" -a -x "$H/iface/tools"
@@ -103,11 +103,10 @@ done
 
 export AOS_HOME=$H
 export PATH=$H/bin:/usr/bin:/bin
-cd "$R" || exit 2
-echo; echo "# 3. the checkers from bin/ (rule 2)"
+cd "$R" || exit 2; echo; echo "# 3. the checkers from bin/ (rule 2)"
 c "3.1 iface-check --help -> 0" iface-check --help
 OUT=$(iface-check iface kind ls 2>&1); rc=$?
-[ $rc = 0 ] && [ "$(printf '%s\n' "$OUT" | cut -f1 | tr '\n' ' ')" = "agent eca kernel " ] && ok "3.2 iface-check iface kind ls: agent, eca, kernel (lib/checkers/kinds/)" || no "3.2 iface-check iface kind ls" "rc=$rc: $(printf '%s' "$OUT" | head -3)"
+[ $rc = 0 ] && [ "$(printf '%s\n' "$OUT" | cut -f1 | tr '\n' ' ')" = "agent eca kernel wca webchat " ] && ok "3.2 iface-check iface kind ls: agent, eca, kernel, wca, webchat (lib/checkers/kinds/)" || no "3.2 iface-check iface kind ls" "rc=$rc: $(printf '%s' "$OUT" | head -3)"
 OUT=$(iface-check iface check "$H/iface/tooldef" "$H/tool/base/now" 2>&1); rc=$?
 [ $rc = 0 ] && [ "$OUT" = ok ] && ok "3.3 iface-check iface check \$AOS_HOME/iface/tooldef tool/base/now -> ok" || no "3.3 iface-check iface/tooldef tool/base/now" "rc=$rc: $(printf '%s' "$OUT" | head -3)"
 mkdir -p "$R/tt" && printf '#!/bin/sh\necho hi\n' > "$R/tt/hi" && chmod +x "$R/tt/hi" && printf '#!/bin/sh\n' > "$R/tt/bad" && chmod +x "$R/tt/bad"
