@@ -4,7 +4,7 @@ argv) -> (rc, text). A request is one JSON line ["view", "a=x,b"] / ["unview", "
 line {"rc": n, "out": "..."}. rc: 0 done, 1 refused (nothing changed), 2 bad words (nothing changed)."""
 import json, os, socket, threading
 
-import tree as T
+import rules as R
 
 
 def path_for(mnt):
@@ -17,18 +17,14 @@ def describe(t):
 
 
 def handle(argv, t):
-    have, nohave = t.have, t.nohave
-    return _handle(argv, t, have, nohave)
-
-
-def _handle(argv, t, have, nohave):
+    nohave = t.nohave
     if argv == ['view']:
         return 0, describe(t)
     if len(argv) != 2 or argv[0] not in ('view', 'unview'):
         return 2, 'error: usage: view | view NAME[=IFACE][,...] | unview NAME[,...]\n'
     if argv[0] == 'view':
         try:
-            items = T.parse_views(argv[1])
+            items = R.parse_views(argv[1])
         except ValueError as e:
             return 2, f'error: {e}\n'
         if len({n for n, _ in items}) != len(items):
@@ -86,6 +82,8 @@ def serve(path, t, log):
                     rc, out = handle(argv, t)
                     if rc == 0 and argv[0] in ('view', 'unview') and len(argv) == 2:
                         log(f'{argv[0]} {argv[1]}')
+                        if argv[0] == 'view':
+                            warn_missing(t, [i for _, i in R.parse_views(argv[1]) if i], log)
                 except Exception as e:      # a bad request must not stop the server
                     rc, out = 2, f'error: bad request: {type(e).__name__}: {e}\n'
                 try:
@@ -97,14 +95,21 @@ def serve(path, t, log):
     return s
 
 
+def warn_missing(t, names, log):
+    """One log line for the interfaces no proc in the tree fits (most likely a typo); nothing is refused."""
+    gone = t.missing(names)
+    if gone:
+        log(f'warning: no proc under {t.root} fits {",".join(gone)} (yet): a folder keeping only {"it" if len(gone) == 1 else "them"} shows nothing')
+
+
 def stop(s, path):
-    try:
+    """Close the control socket and take its file away (called once at the start of the shutdown and again at the end)."""
+    if s is not None:
         s.close()
-    finally:
-        try:
-            os.unlink(path)
-        except OSError:
-            pass
+    try:
+        os.unlink(path)
+    except OSError:
+        pass
 
 
 def call(path, argv):

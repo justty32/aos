@@ -1,53 +1,39 @@
-# tree.py: what the p9ft mount shows -- views of one aos kernel tree (procs under X/kernel/procs), each view keeping only the nodes that fit what --have / --nohave / NAME=IFACE ask for; read fresh from the disk on every call, files only.
+# tree.py: what the p9ft mount shows -- views of one aos kernel tree (procs under X/kernel/procs), each view keeping only the nodes that fit what --have / --nohave / NAME=IFACE ask for; read from the disk through disk.py, each folder's list kept for a short time (--cache).
 """A view is (name, rule), rule = (have, nohave): a proc is kept when it fits every interface in have and none in nohave
 (both empty = every proc). The mount-wide --have / --nohave go into every view; NAME=IFACE adds IFACE to that view's have.
 A proc that is not kept is left out and the procs under it (it may be a kernel) are lifted up to its place ("hoist").
-Fits, judged by reading the folder only (nothing is called, nothing connected to):
-    kernel: X/kernel/procs is a folder (kernel rule 14: X/kernel/procs/<id> is each proc's runtime body)
-    other name N (agent, eca, llm, ...): X/N is a folder (base call rule 9: a domain's calls live in X/<domain>/)
+How a proc fits an interface: disk.py (its registration first, then its folders; nothing is called).
+Under one node: the kept procs right under it keep their names; a lifted one whose name is taken there becomes
+NAME@P (P: the proc it was lifted out of; NAME@P2, NAME@P3 .. when that is taken too). A place already shown higher up
+on the way here (a link back up: `kernel add` can make one) is not shown again, and one real place shows once per folder.
 A node folder holds its child nodes, plus
-    @real  -> the real place (absolute; cd there)
-    @state -> the real X/state when it is there (cat @state: running / stopping; gone = stopped)
-    .sock  -> the real X/.sock when it is there (so `aoscall . agent say hi` works from inside the node folder)"""
-import os, re, threading
+    @real  -> the real place (a link; cd there -- from there on it is the real body: what you write there is written)
+    @state    a read-only copy of the real X/state when it is there (cat @state: running / stopping; gone = stopped)
+    .sock  -> the real X/.sock when it is there (so `aoscall . agent say hi` works from inside the node folder)
+Each node's list is kept for ttl seconds (0: read every time): a change on the disk shows at most ttl seconds later."""
+import os, threading, time
 
-MAXDEPTH = 16          # how deep a view looks (also stops loops made by `kernel add` links)
-META = ('@real', '@state')
+import disk as D
+import rules as R
 
-
-def fits(real, iface):
-    if iface is None:
-        return True
-    if iface == 'kernel':
-        return os.path.isdir(os.path.join(real, 'kernel', 'procs'))
-    return os.path.isdir(os.path.join(real, iface))
-
-
-def keep(real, rule):
-    have, nohave = rule
-    return all(fits(real, i) for i in have) and not any(fits(real, i) for i in nohave)
-
-
-def procs(real):
-    """The proc ids under the kernel at real (sorted), [] when it is not a kernel or cannot be read."""
-    d = os.path.join(real, 'kernel', 'procs')
-    try:
-        names = os.listdir(d)
-    except OSError:
-        return []
-    return sorted(n for n in names if not n.startswith('.') and not n.startswith('@'))
+MAXDEPTH = 16          # how deep one folder's list looks down through procs that are left out
+META = ('@real', '@state', '.sock')
 
 
 class Tree:
-    def __init__(self, root, views, mnt=None, have=(), nohave=()):
-        """views: [(name, iface or None)]; have / nohave: the mount-wide --have / --nohave, put into every folder."""
+    def __init__(self, root, views, mnt=None, have=(), nohave=(), ttl=1.0, log=None):
+        """views: [(name, iface or None)]; have / nohave: the mount-wide --have / --nohave, put into every folder.
+        Made before mounting: it takes the real paths of root and mnt then."""
+        self.disk = D.Disk(mnt, log)
         self.root = os.path.abspath(root)
+        self.rroot = self.disk.real(self.root) or self.root
         self.have, self.nohave = tuple(have), tuple(nohave)
+        self.ttl = ttl
         self.views = {}               # name -> (iface or None, rule); order kept; changed by ctl while mounted
         self.lock = threading.Lock()
+        self.cache = {}               # (rule, node path) -> (until, info); used by the serving thread only
         for n, i in views:
             self.set_view(n, i)
-        self.mnt = os.path.realpath(mnt) if mnt else None
 
     def rule(self, have=(), nohave=()):
         return tuple(dict.fromkeys(self.have + tuple(have))), tuple(dict.fromkeys(self.nohave + tuple(nohave)))
@@ -65,142 +51,134 @@ class Tree:
             return [(n, v[0]) for n, v in self.views.items()]
 
     def top_rule(self, name):
-        """The rule of a top folder: a declared one, or a folder named as a rule (have=a,b+nohave=c), or None."""
+        """The rule of a top folder: a declared one, or a folder named as a rule (have=a,b,nohave=c), or None (also
+        when it would keep nothing: a name both in have and nohave, counting --have / --nohave)."""
         with self.lock:
             v = self.views.get(name)
         if v is not None:
             return v[1]
-        r = parse_rule_name(name)
-        return None if r is None else self.rule(*r)
+        r = R.parse_rule_name(name)
+        if r is None:
+            return None
+        rule = self.rule(*r)
+        return None if set(rule[0]) & set(rule[1]) else rule
 
-    def inside_mount(self, real):
-        """A real path that leads back into our own mount would make us wait on ourselves: treat it as not there."""
-        if not self.mnt:
-            return False
-        try:
-            r = os.path.realpath(real)
-        except OSError:
-            return True
-        return r == self.mnt or r.startswith(self.mnt + '/')
-
-    def children(self, real, rule, depth=0, seen=None):
-        """name -> real path of the nodes shown under the node at real, in a view with this rule."""
-        out = {}
-        if depth > MAXDEPTH:
-            return out
-        seen = set() if seen is None else seen
-        for n in procs(real):
-            c = os.path.join(real, 'kernel', 'procs', n)
-            if self.inside_mount(c):
+    def collect(self, joined, rx, rule, anc, seen, depth):
+        """[(name, lifted out of, path, real path, places passed)] of the nodes under the node at rx: first the kept
+        procs right under it, then (depth first, by name) the ones lifted up out of the procs left out."""
+        here, hidden = [], []
+        for n, crx in self.disk.procs(rx):
+            if crx in anc or crx in seen:      # a link back up (would go round forever) / shown already in this folder
                 continue
-            key = os.path.realpath(c)
-            if key in seen:
-                continue
-            seen.add(key)
-            if keep(c, rule):
-                out[self.unique(out, n, os.path.basename(real))] = c
-            else:                               # hoist: what fits under it takes its place
-                for m, r in self.children(c, rule, depth + 1, seen).items():
-                    out[self.unique(out, m, n)] = r
+            seen.add(crx)
+            cj = joined + '/kernel/procs/' + n
+            (here if self.disk.keep(crx, rule) else hidden).append((n, cj, crx))
+        out = [(n, None, cj, crx, frozenset()) for n, cj, crx in here]
+        if depth < MAXDEPTH:
+            for n, cj, crx in hidden:
+                for m, frm, mj, mrx, via in self.collect(cj, crx, rule, anc | {crx}, seen, depth + 1):
+                    out.append((m, frm or n, mj, mrx, via | {crx}))
         return out
 
-    @staticmethod
-    def unique(out, name, parent):
-        if name not in out:
-            return name
-        k, cand = 2, f'{name}@{parent}'
-        while cand in out:
-            cand, k = f'{name}@{parent}{k}', k + 1
-        return cand
+    def kids(self, joined, rx, rule, anc):
+        """name -> (path, real path, places passed) under one node; names made unique as the module says."""
+        out = {}
+        found = self.collect(joined, rx, rule, anc, set(), 0)
+        for n, frm, cj, crx, via in found:
+            if frm is None:
+                out[n] = (cj, crx, via)
+        for n, frm, cj, crx, via in found:
+            if frm is None:
+                continue
+            name, k = n, 2
+            if name in out:
+                name = f'{n}@{frm}'
+            while name in out:
+                name, k = f'{n}@{frm}{k}', k + 1
+            out[name] = (cj, crx, via)
+        return out
+
+    def info(self, rule, path):
+        """(path, real path, places on the way, kids) of the node at path (names under the top folder), or None."""
+        now = time.monotonic()
+        hit = self.cache.get((rule, path))
+        if hit is not None and hit[0] > now:
+            return hit[1]
+        if not path:
+            joined, rx, anc = self.root, self.rroot, frozenset([self.rroot])
+        else:
+            up = self.info(rule, path[:-1])
+            k = None if up is None else up[3].get(path[-1])
+            if k is None:
+                return None
+            joined, rx, via = k
+            anc = up[2] | via | {rx}
+        got = (joined, rx, anc, self.kids(joined, rx, rule, anc))
+        if self.ttl > 0:
+            if len(self.cache) > 4096:
+                self.cache = {k: v for k, v in self.cache.items() if v[0] > now}
+            self.cache[(rule, path)] = (now + self.ttl, got)
+        return got
 
     def node(self, path):
-        """(real, rule) for a node path (view, n1, n2, ...), or None."""
+        """info() for a mount path (top folder, n1, n2, ...), or None."""
         rule = self.top_rule(path[0]) if path else None
-        if rule is None:
-            return None
-        real = self.root
-        for n in path[1:]:
-            real = self.children(real, rule).get(n)
-            if real is None:
-                return None
-        return real, rule
+        return None if rule is None else self.info(rule, tuple(path[1:]))
+
+    def meta(self, nd, name):
+        joined, rx = nd[0], nd[1]
+        if name == '@real':
+            return ('link', joined)
+        if name == '@state' and self.disk.lexists(rx, 'state'):
+            return ('file', os.path.join(rx, 'state'))
+        if name == '.sock' and self.disk.lexists(rx, '.sock'):
+            return ('link', os.path.join(joined, '.sock'))
+        return None
 
     def entries(self, path):
+        """name -> ('dir', None) | ('link', target) | ('file', real path) in the folder at path, or None."""
         if path == ():
             return {v: ('dir', None) for v, _ in self.list_views()}
-        if path[-1] in META or path[-1] == '.sock':
+        if path[-1] in META:
             return None
         nd = self.node(path)
         if nd is None:
             return None
-        real, rule = nd
-        ents = {n: ('dir', None) for n in self.children(real, rule)}
-        ents['@real'] = ('link', real)
-        if os.path.lexists(os.path.join(real, 'state')):
-            ents['@state'] = ('link', os.path.join(real, 'state'))
-        if os.path.lexists(os.path.join(real, '.sock')):
-            ents['.sock'] = ('link', os.path.join(real, '.sock'))
+        ents = {n: ('dir', None) for n in nd[3]}
+        for m in META:
+            e = self.meta(nd, m)
+            if e is not None:
+                ents[m] = e
         return ents
-
 
     def lookup(self, path, name):
         """Like entries(path).get(name), but a top folder named as a rule is there without being listed."""
-        if path == () and self.top_rule(name) is not None:
+        if path == ():
+            return ('dir', None) if self.top_rule(name) is not None else None
+        if path[-1] in META:
+            return None
+        nd = self.node(path)
+        if nd is None:
+            return None
+        if name in nd[3]:
             return ('dir', None)
-        ents = self.entries(path)
-        return None if ents is None else ents.get(name)
+        return self.meta(nd, name) if name in META else None
 
+    def read(self, real):
+        """The bytes of a file entry (@state), or None when it is gone."""
+        b = self.disk.read(real, D.FILE_MAX)
+        return None if b is None else b[:D.FILE_MAX]
 
-def parse_rule_name(name):
-    """A top folder named as a rule (user paragraph 330): "have=a,b", "nohave=q", "have=a,c;nohave=b" (";" needs quotes
-    in a shell) and the same without quotes "have=a,c,nohave=b": split on ";" and ",", a word with "=" starts a group,
-    one without goes on the group before. Either order, each key at most once. Returns (have, nohave) lists, or None
-    when the name is not such a rule (then it is simply not there: No such file or directory)."""
-    groups = {}
-    key = None
-    for word in name.replace(';', ',').split(','):
-        k, eq, v = word.partition('=')
-        if eq:
-            if k not in ('have', 'nohave') or k in groups:
-                return None
-            key, groups[k] = k, []
-        elif key is None:
-            return None
-        else:
-            v = word
-        if not iface_ok(v):
-            return None
-        groups[key].append(v)
-    if not groups:
-        return None
-    return groups.get('have', []), groups.get('nohave', [])
-
-
-def plain(x):
-    return bool(x) and '/' not in x and '=' not in x and ',' not in x and x not in ('.', '..') and not x.startswith(('@', '.'))
-
-
-def iface_ok(x):
-    """An interface name is a domain name (or kernel): letters, digits, "_", "-" (no "+": one interface per --view item)."""
-    return bool(re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_-]*', x))
-
-
-def parse_ifaces(opt, s):
-    """--have / --nohave value: "a,b,c" -> ['a', 'b', 'c'] (plain names). Raises ValueError."""
-    out = s.split(',')
-    for x in out:
-        if not iface_ok(x):
-            raise ValueError(f'{opt}: bad interface name "{x}" in "{s}": want plain names split by commas, e.g. {opt} agent,kernel')
-    return out
-
-
-def parse_views(s):
-    """--view value: "p1,p2,p3=x" -> [('p1', None), ('p2', None), ('p3', 'x')]. Raises ValueError."""
-    out = []
-    for item in s.split(','):
-        name, eq, iface = item.partition('=')
-        if not plain(name) or (eq and not iface_ok(iface)):
-            raise ValueError(f'--view: bad item "{item}" in "{s}": want NAME or NAME=IFACE split by commas '
-                             f'(plain names, one interface each), e.g. --view normals,agents=agent')
-        out.append((name, iface or None))
-    return out
+    def missing(self, names):
+        """The names (interfaces) no proc anywhere under the root fits (for a warning: a typo shows nothing)."""
+        left, seen, todo = set(names), {self.rroot}, [(self.rroot, 0)]
+        while todo and left:
+            rx, depth = todo.pop()
+            for _, crx in self.disk.procs(rx):
+                if crx in seen:
+                    continue
+                seen.add(crx)
+                left -= {i for i in left if self.disk.fits(crx, i)}
+                if depth < 64:
+                    todo.append((crx, depth + 1))
+        return sorted(left)

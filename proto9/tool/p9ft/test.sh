@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# test.sh: tries p9ft on a scratch aos kernel tree (fake model only, real model CLIs off PATH): both views, fresh reads after a proc comes and goes, calling a proc from inside its node folder, and a clean unmount on SIGTERM, Ctrl-C, kill -9 and a shell sitting inside.
-# usage: test.sh [SCRATCH]   (default ~/.aos/scratch/p9ft; the clean copy of the repo is made there with git archive)
+# test.sh: tries p9ft on a scratch aos kernel tree (fake model only, real model CLIs off PATH): both views, reads after a proc comes and goes, calling a proc from inside its node folder, a clean unmount on SIGTERM, Ctrl-C, kill -9 and a shell sitting inside; then test-more.sh on fake folder trees and p9ft.sh.
+# usage: test.sh [SCRATCH [PROTO]]   (SCRATCH default ~/.aos/scratch/p9ft-test, wiped and made again; PROTO: the agent-1207
+#   prototype to use as it is -- default: a copy of it put in SCRATCH, by git archive HEAD when this folder is in a git
+#   work tree, else copied from ../../experiments/agent-1207; ../../py is taken the same way for one check)
 set -u
 if [ ! -c /dev/fuse ] || ! command -v fusermount3 > /dev/null 2>&1; then
   echo "SKIP: p9ft needs /dev/fuse and fusermount3 (not on this machine); nothing tested"
@@ -8,24 +10,39 @@ if [ ! -c /dev/fuse ] || ! command -v fusermount3 > /dev/null 2>&1; then
 fi
 for v in $(compgen -e | grep '^AOS_'); do unset "$v"; done
 HERE=$(cd "$(dirname "$0")" && pwd)
-S=${1:-$HOME/.aos/scratch/p9ft}
-REPO=$(git -C "$HERE" rev-parse --show-toplevel)
-rm -rf "$S/repo" "$S/defs" "$S/K" && mkdir -p "$S/repo" "$S/defs" "$S/tmnt"
-git -C "$REPO" archive HEAD proto9 | tar -x -C "$S/repo"
-P=$S/repo/proto9/experiments/agent-1207
+S=${1:-$HOME/.aos/scratch/p9ft-test}
+case $S in /*) ;; *) S=$PWD/$S ;; esac
+grep -qF " $S/" /proc/self/mounts && { echo "error: something is still mounted under $S; unmount it first"; exit 2; }
+rm -rf "$S/repo" "$S/defs" "$S/K" "$S/F" "$S/F2" "$S/home" "$S/fs.log" "$S/sm.log" "$S/sm.pid"
+mkdir -p "$S/repo/proto9/experiments" "$S/defs" "$S/tmnt" "$S/home" || exit 2
+if [ -n "${2:-}" ]; then
+  P=$2 PY=$(cd "$2/../../py" 2> /dev/null && pwd)
+else
+  P=$S/repo/proto9/experiments/agent-1207 PY=$S/repo/proto9/py
+  if REPO=$(git -C "$HERE" rev-parse --show-toplevel 2> /dev/null); then
+    git -C "$REPO" archive HEAD proto9/experiments/agent-1207 proto9/py | tar -x -C "$S/repo"
+  else
+    cp -r "$HERE/../../experiments/agent-1207" "$S/repo/proto9/experiments/" && { [ ! -d "$HERE/../../py" ] || cp -r "$HERE/../../py" "$S/repo/proto9/"; }
+  fi
+fi
 . "$P/tests/nocli.sh"
 nocli_path test.sh || exit 2
 export PATH=$P:$PATH        # kernel, aoscall
 K=$S/K M=$S/tmnt PASS=0 FAIL=0 KPID= FPID=
+ROOT=$K
 ok() { if eval "$2"; then PASS=$((PASS + 1)); echo "PASS: $1"; else FAIL=$((FAIL + 1)); echo "FAIL: $1"; fi; }
-T() { timeout 10 "$@"; }
-mounted() { mount | grep -q " $M type fuse.p9ft"; }
-start_fs() { "$HERE/p9ft" --root "$K" "$@" "$M" > "$S/fs.log" 2>&1 & FPID=$!
+T() { timeout -k 2 10 "$@"; }
+soon() { for _ in $(seq 25); do eval "$1" && return 0; sleep 0.1; done; return 1; }     # within the 1 s cache (and some)
+mounted() { grep -qF " $M fuse.p9ft " /proc/self/mounts; }
+start_fs() { "$HERE/p9ft" --root "$ROOT" "$@" "$M" >> "$S/fs.log" 2>&1 & FPID=$!
   for _ in $(seq 50); do mounted && return 0; sleep 0.1; done; return 1; }
 wait_gone() { for _ in $(seq 60); do kill -0 "$FPID" 2> /dev/null || break; sleep 0.1; done
   for _ in $(seq 30); do mounted || return 0; sleep 0.1; done; return 1; }
 show() { echo "\$ $*"; (eval "$*") 2>&1 | sed 's/^/    /'; }
-cleanup() { mounted && fusermount3 -u -z "$M"; [ -n "$FPID" ] && kill "$FPID" 2> /dev/null
+ours() { [ -n "$1" ] && grep -q "$HERE/p9ft" "/proc/$1/cmdline" 2> /dev/null; }     # a pid we started that still runs p9ft
+cleanup() { ours "$FPID" && kill -9 "$FPID"; mounted && fusermount3 -u -z "$M"
+  SP=$(cat "$S/sm.pid" 2> /dev/null); ours "$SP" && kill -9 "$SP"
+  grep -qF " $S/sm fuse.p9ft " /proc/self/mounts && fusermount3 -u -z "$S/sm"
   [ -n "$KPID" ] && kill "$KPID" 2> /dev/null && wait "$KPID" 2> /dev/null; }
 trap cleanup EXIT
 
@@ -74,19 +91,19 @@ ok "aoscall . agent ask from inside the node" "(cd $M/normals/department-a/group
 ok "aoscall . kernel ls from a kernel node" "[ \"\$(cd $M/normals/department-a && T aoscall . kernel ls | sort | tr '\n' ' ')\" = 'group-1 lead-a ' ]"
 ok "aoscall . state" "[ \"\$(cd $M/agents/boss && T aoscall . state)\" = running ]"
 
-echo "== fresh reads"
+echo "== reads after a change (within the 1 s cache)"
 X "$G" kernel exec "$P/defs/alice"
-ok "a new proc shows up at once" "[ -d $M/normals/department-a/group-1/alice ] && [ -d $M/agents/alice ]"
+ok "a new proc shows up" "soon '[ -d $M/normals/department-a/group-1/alice ] && [ -d $M/agents/alice ]'"
 X "$G" kernel kill workman-2
-ok "a stopped proc stays (kernel keeps it) but its @state and .sock go" "[ -d $M/normals/department-a/group-1/workman-2 ] && [ ! -e $M/normals/department-a/group-1/workman-2/@state ] && [ ! -e $M/normals/department-a/group-1/workman-2/.sock ]"
+ok "a stopped proc stays (kernel keeps it) but its @state and .sock go" "soon '[ -d $M/normals/department-a/group-1/workman-2 ] && [ ! -e $M/normals/department-a/group-1/workman-2/@state ] && [ ! -e $M/normals/department-a/group-1/workman-2/.sock ]'"
 X "$G" kernel rm --kill alice
-ok "a removed proc is gone at once" "[ ! -e $M/normals/department-a/group-1/alice ] && [ ! -e $M/agents/alice ]"
+ok "a removed proc goes" "soon '[ ! -e $M/normals/department-a/group-1/alice ] && [ ! -e $M/agents/alice ]'"
 X "$G" kernel add "$D/kernel/procs/lead-a"
+ok "an added proc (a link) shows up; @real is the link under procs" "soon '[ -d $M/normals/department-a/group-1/lead-a ]'"
 show "ls $M/normals/department-a/group-1"
-ok "an added proc (a link) shows up; @real is the link under procs" "[ -d $M/normals/department-a/group-1/lead-a ]"
 ok "same root twice under one view: shown once" "[ \$(ls $M/agents | grep -c '^lead-a') = 1 ]"
 X "$G" kernel rm lead-a
-ok "a node folder you stand in goes away: ls says so" "(cd $M/normals/boss && X $K kernel rm --kill boss && ! ls . > /dev/null 2>&1)"
+ok "a node folder you stand in goes away: ls says so" "(cd $M/normals/boss && X $K kernel rm --kill boss && soon '! ls . > /dev/null 2>&1')"
 
 echo "== unmount"
 kill -TERM "$FPID"; ok "SIGTERM: unmounted, process gone" wait_gone
@@ -110,6 +127,7 @@ ok "--view a=b=c: 2" "bad --view 'x,y=b=c' | grep -q 'bad item \"y=b=c\"'"
 ok "--view x=a+b (two interfaces in one folder): 2" "bad --view 'x=a+b' | grep -q 'bad item'"
 ok "--view the same name twice: 2" "bad --view a,b --view a | grep -q 'same name'"
 ok "the same interface in --have and --nohave: 2" "bad --have agent --nohave kernel,agent | grep -q 'in both'"
+ok "--view x=agent with --nohave agent: 2" "bad --view x=agent --nohave agent | grep -q 'would keep nothing'"
 echo "== view / unview while mounted; folders named as rules"
 C() { "$HERE/p9ft" --ctl "$M" "$@"; }
 ok "mounts (default folders)" start_fs
@@ -140,15 +158,17 @@ ok "kernels=kernel keeps only kernels" "[ \"\$(ls $M/kernels | tr '\n' ' ')\" = 
 kill -INT "$FPID"; ok "Ctrl-C (SIGINT): unmounted" wait_gone
 ok "mounts again" start_fs
 (cd "$M/normals" && sleep 3) & SH=$!
-sleep 0.3; kill -TERM "$FPID"; ok "SIGTERM with a shell sitting inside: lazy unmount, process ends" wait_gone
+sleep 0.3; kill -TERM "$FPID"; ok "SIGTERM with a shell sitting inside: lazy unmount, process ends, $M.ctl gone" "wait_gone && [ ! -e $M.ctl ]"
 wait "$SH" 2> /dev/null
 ok "mounts again" start_fs
-kill -9 "$FPID"; ok "kill -9: auto_unmount (fusermount3's watcher) takes it away" wait_gone
+kill -9 "$FPID"; ok "kill -9: p9ft's watchdog takes the mount away" wait_gone
 mounted && fusermount3 -u "$M"
 ok "kernel stopped: mounts, the root still lists what the kernel keeps" "start_fs && kill $KPID && wait $KPID; KPID=; ls $M/normals | grep -q department-a"
 ok "kernel stopped: no @state, no .sock at the top" "[ ! -e $M/normals/@state ] && [ ! -e $M/normals/.sock ]"
 kill -TERM "$FPID"; ok "unmounted" wait_gone
 ok "bad args: 2" "$HERE/p9ft --view a/b $M > /dev/null; [ \$? = 2 ]"
 ok "mount point not empty: refused" "! $HERE/p9ft --root $K $S > /dev/null"
-grep -i 'traceback\|error' "$S/fs.log" && FAIL=$((FAIL + 1))
+. "$HERE/test-more.sh"
+ok "no Traceback, no error line in the logs" "! grep -h 'Traceback\|: error' $S/fs.log $S/sm.log"
 echo "TOTAL: $PASS PASS, $FAIL FAIL"
+[ "$FAIL" = 0 ]

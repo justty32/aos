@@ -1,26 +1,43 @@
 #!/usr/bin/env bash
-# p9ft.sh: starts and stops the p9ft mount in the background (pid and log in the scratch folder) -- up [p9ft options], down, status; view / unview change its top folders while it is mounted.
-# usage: p9ft.sh up [--root K] [--have A,B] [--nohave Q,K] [--view P1,P2=X]   (p9ft options, passed on; mounts on $P9FT_MNT, default ~/.aos/scratch/p9ft/mnt)
+# p9ft.sh: starts and stops the p9ft mount in the background (pid and log next to the mount point) -- up [p9ft options], down, status; view / unview change its top folders while it is mounted.
+# usage: p9ft.sh up [--root K] [--have A,B] [--nohave Q,K] [--view P1,P2=X] [--cache S]   (p9ft options, passed on;
+#          mounts on $P9FT_MNT, default ~/.aos/scratch/p9ft/mnt; pid in MNT.pid, log in MNT.log, control socket MNT.ctl)
 #        p9ft.sh down | status | view [NAME[=IFACE],..] | unview NAME,..   (view / unview change top folders while mounted)
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
-S=$HOME/.aos/scratch/p9ft
-MNT=${P9FT_MNT:-$S/mnt}
-PIDF=$S/p9ft.pid LOGF=$S/p9ft.log
-mounted() { grep -q " $MNT fuse.p9ft " /proc/self/mounts; }
+MNT=${P9FT_MNT:-$HOME/.aos/scratch/p9ft/mnt}
+case $MNT in /*) ;; *) MNT=$PWD/$MNT ;; esac
+MNT=${MNT%/}
+PIDF=$MNT.pid LOGF=$MNT.log
+mounted() { grep -qF " $MNT fuse.p9ft " /proc/self/mounts; }
 alive() { [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF")" 2> /dev/null; }
+stale() { mounted && ! stat "$MNT" > /dev/null 2>&1; }      # p9ft killed with its watchdog: Transport endpoint is not connected
+left() { echo "error: $MNT is a mount left behind by a p9ft that was killed; take it away first: fusermount3 -u $MNT"; }
 case ${1:-} in
 up)
   shift
-  if alive; then echo "already up: pid $(cat "$PIDF"), mounted on $MNT"; exit 0; fi
+  if alive; then
+    if [ $# -gt 0 ]; then
+      echo "error: already up (pid $(cat "$PIDF"), mounted on $MNT); these options were not used: $*"
+      echo "  to mount again with them: p9ft.sh down, then p9ft.sh up ...; to change top folders while mounted: p9ft.sh view"
+      exit 1
+    fi
+    echo "already up: pid $(cat "$PIDF"), mounted on $MNT"; exit 0
+  fi
+  stale && { left; exit 1; }
   mounted && { echo "error: $MNT is still mounted by something else; run: fusermount3 -u $MNT"; exit 1; }
   mkdir -p "$MNT"
   for v in $(compgen -e | grep '^AOS_'); do unset "$v"; done
+  FROM=$(( $(stat -c %s "$LOGF" 2> /dev/null || echo 0) + 1 ))       # this run's part of the log starts here
   nohup "$HERE/p9ft" "$@" "$MNT" >> "$LOGF" 2>&1 < /dev/null &
   echo $! > "$PIDF"
   for _ in $(seq 50); do mounted && break; kill -0 "$(cat "$PIDF")" 2> /dev/null || break; sleep 0.1; done
   if mounted; then echo "mounted on $MNT (pid $(cat "$PIDF"); log $LOGF)"; echo "  top folders: $(ls "$MNT" | tr "\n" " ")(cd $MNT/<one>)"
-  else echo "error: did not mount; the last lines of $LOGF:"; tail -n 5 "$LOGF"; rm -f "$PIDF"; exit 1; fi ;;
+  else
+    ERR=$(tail -c +"$FROM" "$LOGF" | grep -E '(^|: )error: ' | tail -n 1)
+    if [ -n "$ERR" ]; then echo "error: did not mount: ${ERR#error: }"; else echo "error: did not mount; the end of $LOGF:"; tail -c +"$FROM" "$LOGF" | tail -n 5; fi
+    rm -f "$PIDF"; exit 1
+  fi ;;
 down)
   if alive; then
     kill -TERM "$(cat "$PIDF")"
@@ -35,7 +52,8 @@ view|unview)
   exec "$HERE/p9ft" --ctl "$MNT" "$@" ;;
 status)
   if alive; then echo "up: pid $(cat "$PIDF"), $(mounted && echo mounted || echo NOT mounted) on $MNT"
+  elif stale; then echo "down; but $MNT is a mount left behind by a p9ft that was killed: fusermount3 -u $MNT"
   else echo "down$(mounted && echo "; but $MNT is still mounted: fusermount3 -u $MNT")"; fi ;;
 *)
-  sed -n '3,4p' "$0" | sed 's/^# //'; exit 2 ;;
+  sed -n '3,5p' "$0" | sed 's/^# //'; exit 2 ;;
 esac

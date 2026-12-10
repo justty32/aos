@@ -240,4 +240,10 @@ BUGS=$(grep -rh '^Traceback' "$W" --include='*log' --include='*.out' 2>/dev/null
 [ -z "$BUGS" ] && ok "5.4 no Traceback in the logs" || no "5.4 no Traceback in the logs" "$BUGS"
 
 echo; echo "TOTAL: $PASS PASS, $FAIL FAIL"
-[ "$FAIL" = 0 ]
+
+# 6. p9ft, the FUSE tree (p9ft/test.sh): its own count, indented, not in the TOTAL above
+echo; echo "# 6. p9ft (p9ft/test.sh; counted on its own)"
+if [ -x "$PACK/p9ft/test.sh" ]; then
+  "$PACK/p9ft/test.sh" "$W/p9ft" "$PROTO" 2>&1 | sed 's/^/  /'; P9RC=${PIPESTATUS[0]}
+else echo "  SKIP: no $PACK/p9ft/test.sh"; P9RC=0; fi
+[ "$FAIL" = 0 ] && [ "$P9RC" = 0 ]
