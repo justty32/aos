@@ -41,6 +41,9 @@ if (LIM.hidden) {
   window.requestAnimationFrame = () => ++n;   // asked for, never run
   window.cancelAnimationFrame = () => {};
 }
+// raf=1 (kept in this tab): the same swap on the browser's own frames, nothing faked (for a tab the browser really hides)
+if (P.get('raf')) sessionStorage.setItem('fake-raf', '1');
+LIM.raf = LIM.hidden || sessionStorage.getItem('fake-raf') === '1';
 const frame = (cb) => requestAnimationFrame(() => requestAnimationFrame(cb));   // as Vue's <Transition> waits
 // the input part: a new one each time it is drawn, and drawn a moment late (on load and after 新對話), as on the real page
 function dropBox() { const b = $('#box'); if (b) b.remove(); }

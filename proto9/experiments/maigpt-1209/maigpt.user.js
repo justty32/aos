@@ -230,15 +230,24 @@
   }
   if (CONFIG.frames) {
     const raf = W.requestAnimationFrame.bind(W); const caf = W.cancelAnimationFrame.bind(W);
+    const native = new Map();   // asked for while visible and not run yet: id -> {cb, nid}
+    const later = () => { if (CONFIG.frames === 'timer' && !frames.timer && frames.q.length) frames.timer = setTimeout(runFrames, 16); };
     W.requestAnimationFrame = function (cb) {
-      if (doc.visibilityState === 'visible') return raf(cb);
       const id = -(++frames.n);
-      frames.q.push({ id, cb });
-      if (CONFIG.frames === 'timer' && !frames.timer) frames.timer = setTimeout(runFrames, 16);
+      if (doc.visibilityState === 'visible') native.set(id, { cb, nid: raf((t) => { native.delete(id); cb(t); }) });
+      else { frames.q.push({ id, cb }); later(); }
       return id;
     };
-    W.cancelAnimationFrame = function (id) { if (id < 0) frames.q = frames.q.filter((f) => f.id !== id); else caf(id); };
-    doc.addEventListener('visibilitychange', () => { if (doc.visibilityState === 'visible') runFrames(); });
+    W.cancelAnimationFrame = function (id) {
+      const n = native.get(id);
+      if (n) { caf(n.nid); native.delete(id); } else frames.q = frames.q.filter((f) => f.id !== id);
+    };
+    doc.addEventListener('visibilitychange', () => {
+      if (doc.visibilityState === 'visible') { runFrames(); return; }
+      // a frame asked for just before the tab was hidden would never come (12-10, claude-win): taken over here
+      for (const [id, n] of native) { caf(n.nid); frames.q.push({ id, cb: n.cb }); }
+      native.clear(); later();
+    });
   }
   // tell W the page may freeze for up to s seconds (typing or sending a long message); also says the phase now
   async function quiet(s) {
@@ -643,6 +652,7 @@
         if (!said && CONFIG.choicePanel != null) await waitFor(() => (shown(find(CONFIG.choicePanel)) ? true : null), 2000);
         const asked = await askedBack(q);
         if (!said && !asked) throw new Error('the answer finished with no text in it (settings "answerText"?)');
+        if (q.conv == null) remember(CONFIG.chatId());   // again: a chat opened by the address may get its id only after the first message
         return { text: (said + asked).trim(), conv: CONFIG.chatId() };
       }
       if (stopShown || doneShown) { endedAt = null; continue; }
