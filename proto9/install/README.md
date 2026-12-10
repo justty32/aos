@@ -24,12 +24,11 @@ export PATH=$AOS_HOME/bin:$PATH
 $AOS_HOME/
 ├── bin/       人會打的指令，全是連到 lib/ 的相對連結：
 │              kernel aoscall layout-check llm-kernel aos-mcp eca-llm aos9-up aos9-down
-│              schema-check iface-check iface-ls iface-test（檢查器）aos-directive（有的話）
+│              iface-check（檢查器）
 ├── lib/
 │   ├── agent-1207/   原型的程式與 Python 模組，維持原本的相對位置（agent-src、timerproc、mail-exec、
 │   │                 fake-llm、eca-llm、aos-mcp、human-llm、hu、builtin/、llm/litellm、*.py；不含 tests、docs、run.sh、real.sh、eca.sh、defs、tools）
-│   ├── checkers/     proto9/py 的 schema-check、iface-check、iface-ls、iface-test、iface_lib.py、tool_lib.py、
-│   │                 proto8 編出來的 aos-directive（有的話）
+│   ├── checkers/     proto9/py 的 iface-check 與它的模組（ifacecall.py、ifacejudge.py、ifacekind.py、ifacelayout.py）、kinds/
 │   ├── aostool/      最小工具包的共用模組（proto9/tool/lib/aostool）
 │   └── aos9/         aos9-up、aos9-down（這夾的同名檔）
 ├── src/
@@ -46,7 +45,7 @@ $AOS_HOME/
 │   └── llm/          llm kernel 的原始碼夾：.exec → llm-kernel、llm/conf.json（出廠只有示範的假模型 fake，沒有金鑰；路徑是相對的，從 conf.json 所在的夾算）
 ├── tool/demo/        原型的 tools/（echo、fail、notool、add/、sleep/）
 ├── tool/base/        最小工具包七支：now json_get json_ls index_view mail_send mail_ls mail_show（proto9/tool/base）
-├── iface/            proto9/iface（tooldef、tool、tools、tools-cases）
+├── iface/            proto9/iface（tooldef、tools）
 └── doc/              README.md（這一頁）、agent.md（給 agent 讀的短文件，這夾的同名檔）、agent-1207.md（原型的 README）、home.md（佈局條文）
 ```
 
@@ -97,7 +96,7 @@ hu wait; hu answer m2 答案                          # 看等著的、答（問
 
 ## 驗收
 
-`proto9/install/test.sh > out.txt 2>&1`：裝到 `~/.aos/scratch/install/test-<時間>-XXXX/home`（不刪；另裝一份帶 `--notes` 的 `home2`，看筆記路徑寫進去、`src/eca-claude-sub` 沒有）→ 照 home.md 對各夾、`bin/` 只有指令、連結不出樹、沒有金鑰、樹裡沒有 repo 的路徑 → `AOS_HOME` 指過去、只用裝出來的那一份起 kernel、alice、llm kernel，假模型問兩題；整棵複製到別處後那份的 llm kernel 照樣叫得到 fake（洞 161）；`$AOS_HOME/iface/tool`、`iface/tools` 量一支合的與一支不合的工具（洞 162）；`bin/aos-mcp` 當 MCP 伺服器列 alice 的工具、叫 add；`src/eca` 起得來、`eca peek status`（不起 CLI、不叫模型）→ 停掉 → 比對整棵樹跑前跑後（路徑、型別、權限、大小、修改時間、連結）一樣（第12條）→ 確認沒留行程；第 6 節（第 6 步）：`tool/base` 七支各過 `iface/tooldef`、`src/eca-claude` 的連結與 notes_path、system＋`doc/agent.md` ≤ 3 KB，`aos9-up` 起 kernel 與 eca、`tools ls` 七支、叫 now／json_get／mail_ls、`aos-mcp` 列七支、重複 `aos9-up`、`alt.env` 起第二個 kernel（env 傳得到工具）、eca 底下用 `src/eca-claude-sub` 派一隻（它的 `src` 沒有 notes_path）、`kill -9` 整群＋停機時寄一封信 → `aos9-up` 三隻都回來、信收到了、log 沒 Traceback → `aos9-down` 沒留行程、名單都記 sleeping → 再 up 叫醒、再 down；第 7 節（`test-human.sh`，12-09 第 303、304、307 段）：`src/human` 起得來、alice 寄信它 `mail ls`／`show` 讀得到、沒掛通知（對話是空的）、它回信與主動寄信 alice 收得到、別人 ask 拿到那句固定的話、`hu mode park` 後 ask 回 3、`hu wait` 看得到、`hu answer` 後 `listen` 拿到答案、`ctl cancel` 掉的下次 `hu wait` 清掉、停了再起信與模式與擱著的都在、`hu mode ack` 切回。最後一行 `TOTAL: N PASS, M FAIL`。不連網、不花額度；等待一律輪詢。
+`proto9/install/test.sh > out.txt 2>&1`：裝到 `~/.aos/scratch/install/test-<時間>-XXXX/home`（不刪；另裝一份帶 `--notes` 的 `home2`，看筆記路徑寫進去、`src/eca-claude-sub` 沒有）→ 照 home.md 對各夾、`bin/` 只有指令、連結不出樹、沒有金鑰、樹裡沒有 repo 的路徑 → `AOS_HOME` 指過去、只用裝出來的那一份起 kernel、alice、llm kernel，假模型問兩題；整棵複製到別處後那份的 llm kernel 照樣叫得到 fake（洞 161）；`bin/iface-check` 列種類、拿 `iface/tooldef`、`iface/tools` 量工具，alice 起來後照種類判 agent、eca、kernel；`bin/aos-mcp` 當 MCP 伺服器列 alice 的工具、叫 add；`src/eca` 起得來、`eca peek status`（不起 CLI、不叫模型）→ 停掉 → 比對整棵樹跑前跑後（路徑、型別、權限、大小、修改時間、連結）一樣（第12條）→ 確認沒留行程；第 6 節（第 6 步）：`tool/base` 七支各過 `iface/tooldef`、`src/eca-claude` 的連結與 notes_path、system＋`doc/agent.md` ≤ 3 KB，`aos9-up` 起 kernel 與 eca、`tools ls` 七支、叫 now／json_get／mail_ls、`aos-mcp` 列七支、重複 `aos9-up`、`alt.env` 起第二個 kernel（env 傳得到工具）、eca 底下用 `src/eca-claude-sub` 派一隻（它的 `src` 沒有 notes_path）、`kill -9` 整群＋停機時寄一封信 → `aos9-up` 三隻都回來、信收到了、log 沒 Traceback → `aos9-down` 沒留行程、名單都記 sleeping → 再 up 叫醒、再 down；第 7 節（`test-human.sh`，12-09 第 303、304、307 段）：`src/human` 起得來、alice 寄信它 `mail ls`／`show` 讀得到、沒掛通知（對話是空的）、它回信與主動寄信 alice 收得到、別人 ask 拿到那句固定的話、`hu mode park` 後 ask 回 3、`hu wait` 看得到、`hu answer` 後 `listen` 拿到答案、`ctl cancel` 掉的下次 `hu wait` 清掉、停了再起信與模式與擱著的都在、`hu mode ack` 切回。最後一行 `TOTAL: N PASS, M FAIL`。不連網、不花額度；等待一律輪詢。
 
 ## 第 7 步照著裝（使用者在 `~/aos9` 裝真的；第 6 步沒有做這些）
 
@@ -148,7 +147,7 @@ pgrep -af "$HOME/aos9"               # 沒東西（每個畫面自己一台 tmux
 - 第 6 步自己定的與留著的洞：[洞170起-第6步](../../thinking/2026-12/09/洞170起-第6步.md)（171 tmux 伺服器會留著、172 關機後由 `aos9-up` 叫回來、173 話裡有 `--` 要先加 `--`（第十五輪原型改成話照原樣收）、174 下屬拿到頂層的筆記路徑（第十五輪多裝 `src/eca-claude-sub`）、175 eca 的模型與權限旗標、176 畫面第一次要答信任、177 收信提醒的字）。
 - ~~`iface/tool` 找不到 `tool_lib.py`（洞 162）~~：12-09 修了，照自己的位置先找 `../lib/checkers/`、再找 `../py/`。
 - 真的 CLI（Claude Code、codex、pi）不在 `test.sh` 裡測；要測用原型的 `eca.sh`（在 repo 裡跑）。
-- `aos-directive` 是 proto8 編出來的執行檔，有就複製、沒有就只印一句提醒（`schema-check` 的 `$ref`、`$env` 會改去 `PATH` 找）。
+- 12-10 起只裝 `iface-check`：`schema-check`、`iface-ls`、`iface-test` 與 `iface/tool` 照使用者第 342 段③甲進了 `proto9/archive/`，只有 schema-check 用的 proto8 `aos-directive` 也不再抄。
 - ~~`src/llm/llm/conf.json` 寫的是裝的時候的絕對路徑，整棵搬走後這個示範模型會壞（洞 161）~~：第十五輪 llm kernel 照 0.3.2 第1條收相對路徑，出廠的改寫相對的，`test.sh` 4.10 測整棵複製到別處。
 - 沒有「升級」：目的夾不是空的就拒絕；要換就整棵刪掉重裝（第12條允許整棵換掉）。
 - 沒有 `--uninstall`、沒有裝進系統（`/usr/local`）的選項。

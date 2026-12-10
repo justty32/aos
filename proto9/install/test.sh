@@ -47,7 +47,7 @@ OUT=$("$HERE/install" --notes some/where/notes.md "$H2" 2>&1); rc=$?
 echo; echo "# 2. the layout (home.md)"
 for d in bin lib src tool iface doc; do c "2.1 \$AOS_HOME/$d/ is a folder (rules 2-7)" test -d "$H/$d" -a ! -L "$H/$d"; done
 c "2.2 nothing else at the top" bash -c '[ "$(ls -A "$0" | tr "\n" " ")" = "bin doc iface lib src tool " ]' "$H"
-for x in kernel aoscall layout-check llm-kernel aos-mcp eca-llm schema-check iface-check iface-ls iface-test aos9-up aos9-down; do
+for x in kernel aoscall layout-check llm-kernel aos-mcp eca-llm iface-check aos9-up aos9-down; do
   c "2.3 bin/$x: a link into lib/, executable (rules 2, 8, 9)" bash -c '[ -L "$0" ] && [ -x "$0" ] && case "$(realpath "$0")" in "$1"/lib/*) true;; *) false;; esac' "$H/bin/$x" "$H"
 done
 c "2.4 bin/ holds only executables (rule 8)" bash -c 'for f in "$0"/bin/*; do [ -f "$f" ] && [ -x "$f" ] || exit 1; done' "$H"
@@ -57,7 +57,7 @@ c "2.6b src/kernel: a kernel's source folder (.exec -> lib/agent-1207/kernel; us
 c "2.7 src/llm: the llm kernel's source folder (.exec + llm/conf.json)" test -x "$H/src/llm/.exec" -a -f "$H/src/llm/llm/conf.json"
 c "2.8 tool/<pack>/<tool>: tool/demo/echo and tool/demo/add/tooldef.json (rules 5, 10)" test -x "$H/tool/demo/echo" -a -f "$H/tool/demo/add/tooldef.json"
 c "2.9 no 'packs' anywhere (rule 10)" bash -c '[ -z "$(find "$0" -name packs)" ]' "$H"
-c "2.10 iface/tool and iface/tools (rule 6)" test -x "$H/iface/tool" -a -x "$H/iface/tools"
+c "2.10 iface/tooldef and iface/tools (rule 6)" test -x "$H/iface/tooldef" -a -x "$H/iface/tools"
 c "2.11 doc/README.md (rule 7)" test -s "$H/doc/README.md"
 c "2.12 every link stays inside the tree (copied, not linked back to the repo)" bash -c 'find "$0" -type l | while read -r l; do case "$(realpath -m "$l")" in "$0"/*) ;; *) echo "$l"; exit 1;; esac; done | grep -q . && exit 1; exit 0' "$H"
 c "2.13 every link resolves" bash -c '[ -z "$(find "$0" -xtype l)" ]' "$H"
@@ -105,19 +105,18 @@ export AOS_HOME=$H
 export PATH=$H/bin:/usr/bin:/bin
 cd "$R" || exit 2
 echo; echo "# 3. the checkers from bin/ (rule 2)"
-for x in schema-check iface-check iface-ls iface-test; do c "3.1 $x --help -> 0" "$x" --help; done
-OUT=$(iface-ls "$H/iface/tools" 2>&1); rc=$?
-[ $rc = 0 ] && ok "3.2 iface-ls \$AOS_HOME/iface/tools -> 0" || no "3.2 iface-ls \$AOS_HOME/iface/tools -> 0" "rc=$rc: $(printf '%s' "$OUT" | head -2)"
-# hole 162: iface/tool found tool_lib.py at ../py (only there in the repo); the installed copy has it in lib/checkers/
-mkdir -p "$R/tt" && printf '#!/bin/sh\necho hi\n' > "$R/tt/hi" && chmod +x "$R/tt/hi" \
-  && printf '{"name": "hi", "description": "Say hi.", "inputSchema": {"type": "object", "properties": {}}}\n' > "$R/tt/hi.json" \
-  && printf '#!/bin/sh\n' > "$R/tt/bad" && chmod +x "$R/tt/bad"
-OUT=$("$H/iface/tool" "$R/tt/hi" 2>&1); rc=$?
-[ $rc = 0 ] && [ -z "$OUT" ] && ok "3.3 \$AOS_HOME/iface/tool <a tool that fits> -> 0, nothing printed (hole 162: finds lib/checkers/tool_lib.py)" || no "3.3 iface/tool from the tree (hole 162)" "rc=$rc: $(printf '%s' "$OUT" | head -3)"
-OUT=$("$H/iface/tool" "$R/tt/bad" 2>&1); rc=$?
-[ $rc = 1 ] && printf '%s\n' "$OUT" | grep -q "^$R/tt/bad.json: " && ! printf '%s' "$OUT" | grep -q Traceback && ok "3.4 ... a tool without T.json -> 1, one 'path: reason' line, no Traceback" || no "3.4 iface/tool on a tool that does not fit -> 1" "rc=$rc: $(printf '%s' "$OUT" | head -3)"
+c "3.1 iface-check --help -> 0" iface-check --help
+OUT=$(iface-check iface kind ls 2>&1); rc=$?
+[ $rc = 0 ] && [ "$(printf '%s\n' "$OUT" | cut -f1 | tr '\n' ' ')" = "agent eca kernel " ] && ok "3.2 iface-check iface kind ls: agent, eca, kernel (lib/checkers/kinds/)" || no "3.2 iface-check iface kind ls" "rc=$rc: $(printf '%s' "$OUT" | head -3)"
+OUT=$(iface-check iface check "$H/iface/tooldef" "$H/tool/base/now" 2>&1); rc=$?
+[ $rc = 0 ] && [ "$OUT" = ok ] && ok "3.3 iface-check iface check \$AOS_HOME/iface/tooldef tool/base/now -> ok" || no "3.3 iface-check iface/tooldef tool/base/now" "rc=$rc: $(printf '%s' "$OUT" | head -3)"
+mkdir -p "$R/tt" && printf '#!/bin/sh\necho hi\n' > "$R/tt/hi" && chmod +x "$R/tt/hi" && printf '#!/bin/sh\n' > "$R/tt/bad" && chmod +x "$R/tt/bad"
 OUT=$("$H/iface/tools" "$R/tt" 2>&1); rc=$?
-[ $rc = 1 ] && ! printf '%s' "$OUT" | grep -q Traceback && ok "3.5 \$AOS_HOME/iface/tools <the folder> -> 1 (it runs iface/tool next to it; bad does not fit)" || no "3.5 iface/tools from the tree" "rc=$rc: $(printf '%s' "$OUT" | head -3)"
+[ $rc = 1 ] && ! printf '%s' "$OUT" | grep -q Traceback && ok "3.4 \$AOS_HOME/iface/tools <a folder of tools that do not fit> -> 1 (it runs iface/tooldef next to it)" || no "3.4 iface/tools from the tree" "rc=$rc: $(printf '%s' "$OUT" | head -3)"
+OUT=$(iface-check iface check "$H/iface/tools" "$H/tool/base" 2>&1); rc=$?
+[ $rc = 0 ] && [ "$OUT" = ok ] && ok "3.5 iface-check iface check \$AOS_HOME/iface/tools \$AOS_HOME/tool/base -> ok" || no "3.5 iface-check iface check iface/tools tool/base" "rc=$rc: $(printf '%s' "$OUT" | head -3)"
+OUT=$(iface-check iface check "$H/iface/tooldef" tool/base/now 2>&1); rc=$?
+[ $rc = 2 ] && printf '%s' "$OUT" | grep -q '^error: .*not an absolute path' && ok "3.6 ... a relative target -> 2, error: on stdout (iface-check rule 1)" || no "3.6 iface-check with a relative target" "rc=$rc: $OUT"
 
 BEFORE=$(snap)
 echo; echo "# 4. run from the installed copy only (AOS_HOME=$H; running things under $R, rule 11)"
@@ -128,6 +127,12 @@ OUT=$(aoscall "$K" kernel exec "$H/src/alice" 2>&1); rc=$?
 [ $rc = 0 ] && [ "$(printf '%s\n' "$OUT" | tail -1)" = alice ] && ok "4.2 aoscall K kernel exec \$AOS_HOME/src/alice -> 0, alice" || no "4.2 kernel exec src/alice" "rc=$rc: $OUT"
 A=$K/kernel/procs/alice
 waitfor '[ -S "$A/.sock" ] && [ -S "$A/agent/.sock" ]' 300 && ok "4.3 alice is up (its .sock under K, not under AOS_HOME)" || no "4.3 alice is up"
+OUT=$(iface-check iface check agent "$A" 2>&1); rc=$?
+[ $rc = 0 ] && [ "$OUT" = ok ] && ok "4.3b iface-check iface check agent <alice> -> ok (registered in its meta.json)" || no "4.3b iface-check agent alice" "rc=$rc: $OUT"
+OUT=$(iface-check iface check eca "$A" 2>&1); rc=$?
+[ $rc = 1 ] && printf '%s' "$OUT" | grep -q "^$A: not of kind eca (\`eca ext ls\` answered exit" && ok "4.3c ... eca <alice> -> 1 (not registered; asked alice eca ext ls over its .sock)" || no "4.3c iface-check eca alice" "rc=$rc: $OUT"
+OUT=$(iface-check iface check kernel "$K" 2>&1); rc=$?
+[ $rc = 0 ] && [ "$OUT" = ok ] && ok "4.3d ... kernel <K> -> ok" || no "4.3d iface-check kernel K" "rc=$rc: $OUT"
 OUT=$(aoscall "$A" agent ask 'use add {"a": 2, "b": 3}' 2>&1); rc=$?
 [ $rc = 0 ] && printf '%s' "$OUT" | grep -q 'tool results: 5' && ok "4.4 agent ask 'use add {a:2,b:3}' (fake model, tool from tool/demo) -> 'tool results: 5'" || no "4.4 agent ask" "rc=$rc: $OUT"
 OUT=$(aoscall "$A" agent ask hi 2>&1); rc=$?

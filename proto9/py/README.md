@@ -4,7 +4,7 @@ proto9/py：介面檢查程式 iface-check，照現行規範 iface-check 0.2.1 �
 
 ← [proto9](../README.md)
 
-照 [`../spec/aos/iface-check.md`](../spec/aos/iface-check.md)（0.2.1）與 [`../spec/aos/iface.md`](../spec/aos/iface.md)（0.3.0）做。使用者 12-10 第 342 段：做滿含 kind（①乙）、認種類先看登記再看實際（②丙）、只留 iface-check（③甲）、舊細則 `spec/iface.md` 不照（④丙）。舊的 `schema-check`、`iface-ls`、`iface-test`、`iface_lib.py`、`tool_lib.py` 還在這夾、照舊的 `spec/iface.md` 做，等安裝的測試跟上就照③甲搬進 [`../archive/py/`](../archive/py/)（`iface-test` 已改成用新的叫法叫 iface-check）；更早的舊程式與測試 12-09 就搬了，說明在 [`../archive/py/README.md`](../archive/py/README.md)。
+照 [`../spec/aos/iface-check.md`](../spec/aos/iface-check.md)（0.2.1）與 [`../spec/aos/iface.md`](../spec/aos/iface.md)（0.3.0）做。使用者 12-10 第 342 段：做滿含 kind（①乙）、認種類先看登記再看實際（②丙）、只留 iface-check（③甲）、舊細則 `spec/iface.md` 不照（④丙）。舊的 `schema-check`、`iface-ls`、`iface-test`、`iface_lib.py`、`tool_lib.py` 12-10 搬進 [`../archive/py/`](../archive/py/)；更早的舊程式與測試 12-09 就搬了，說明在 [`../archive/py/README.md`](../archive/py/README.md)。
 
 | 檔 | 做什麼 |
 |---|---|
@@ -17,5 +17,5 @@ proto9/py：介面檢查程式 iface-check，照現行規範 iface-check 0.2.1 �
 | `test.sh`、`test-kind.sh` | 測試：`proto9/py/test.sh [工作夾]`，用 `HOME=工作夾/home` 跑，存的設定不碰自己的家目錄 |
 
 - **存的東西**：預設時限與 readonly 名單存在 `~/.aos/iface-check/`（不在 `$AOS_HOME` 底下，安裝佈局規範第 12 條）。readonly 還沒 add／rm 過時，就是各種類要叫的那幾個。
-- **誰在用**：[`../install/install`](../install/install) 把 iface-check 與它的模組、`kinds/`（還有上面那五支舊的）抄進 `$AOS_HOME/lib/checkers/`，`bin/iface-check` 連過去；[`../tool/test.sh`](../tool/test.sh) 直接叫 `../py/iface-check`；[`../iface/tools`](../iface/tools) 跑旁邊的 `tooldef`。
+- **誰在用**：[`../install/install`](../install/install) 把這夾（測試除外）抄進 `$AOS_HOME/lib/checkers/`，`bin/iface-check` 連過去；[`../tool/test.sh`](../tool/test.sh) 直接叫 `../py/iface-check`；[`../iface/tools`](../iface/tools) 跑旁邊的 `tooldef`。
 - **規範沒寫、這支自己定的**：寫在 `ifacejudge.py` 檔頭標 own 的那幾條，與 [`wf/ws/eca-aos/p9-iface-redo-1210/for-dispatcher.md`](../../wf/ws/eca-aos/p9-iface-redo-1210/for-dispatcher.md) 的「替使用者定的事」。

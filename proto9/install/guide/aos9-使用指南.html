@@ -942,11 +942,11 @@ now	Current time in UTC (2026-12-09T08:00:00Z); local: true gives local time wit
 ├── home-&lt;舊日期&gt;/              舊版（留著可退回；每裝一版多一個夾）
 ├── home-&lt;日期&gt;/                現在這版
 │   ├── bin/    人打的指令：kernel aoscall aos9-up aos9-down aos-mcp eca-llm llm-kernel layout-check
-│   │           schema-check iface-check iface-ls iface-test aos-directive（13 支，全是連到 lib/ 的連結）
+│   │           iface-check（9 支，全是連到 lib/ 的連結）
 │   ├── lib/    程式本體：agent-1207/ checkers/ aostool/ aos9/
 │   ├── src/    能被 kernel exec 起的原始碼夾：eca-claude/ eca-claude-sub/ eca/ alice/ llm/
 │   ├── tool/   base/（七支工具）demo/（echo fail notool add sleep）
-│   ├── iface/  介面定義（tooldef tool tools tools-cases）
+│   ├── iface/  介面定義（tooldef tools）
 │   └── doc/    README.md agent.md agent-1207.md home.md
 └── run/                         跑起來的東西（對話、信、log）——換版不動它
     ├── main.pid
@@ -1341,7 +1341,7 @@ fi
 python3 -c 'import json, sys; print(json.load(sys.stdin)["text"].upper())'</code></pre><button class="cp" type="button">複製</button></div>
 <div class="cmd"><pre><code>chmod +x $D/agent/tools/shout</code></pre><button class="cp" type="button">複製</button></div>
 <div class="term"><div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="name">驗、用</span><button class="cp" type="button">複製指令</button></div>
-<pre><span class="p">$ </span><span class="c">iface-check $AOS_HOME/iface/tooldef $D/agent/tools/shout</span>
+<pre><span class="p">$ </span><span class="c">iface-check iface check $AOS_HOME/iface/tooldef $D/agent/tools/shout</span>
 ok
 <span class="p">$ </span><span class="c">aoscall $D agent tools ls</span>
 shout&#9;Say the text back in capitals.

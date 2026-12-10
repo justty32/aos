@@ -56,15 +56,10 @@ for f in "$P"/*; do
   cp -a "$f" "$L/" || die "copy $b failed"
 done
 
-# lib/checkers: the checkers of proto9/py with the modules they import (iface-check: ifacecall.py, ifacejudge.py,
-# ifacekind.py, ifacelayout.py and its kinds/); aos-directive (proto8's, used by schema-check for $ref and $env) is
-# copied too when it is there.
-for f in iface-check ifacecall.py ifacejudge.py ifacekind.py ifacelayout.py kinds schema-check iface-ls iface-test iface_lib.py tool_lib.py; do
+# lib/checkers: the checker of proto9/py, iface-check, with the modules it imports and its kinds/ (one file a kind).
+for f in iface-check ifacecall.py ifacejudge.py ifacekind.py ifacelayout.py kinds; do
   cp -a "$PY/$f" "$D/lib/checkers/" || die "copy $f failed"
 done
-AD=$REPO/proto8/bin/aos-directive
-if [ -x "$AD" ]; then cp -a "$AD" "$D/lib/checkers/" || die "copy aos-directive failed"
-else echo "install: note: no aos-directive at $AD; schema-check will look on PATH for it" >&2; fi
 
 # tool/demo: the prototype's example tools (one pack); file tools stay files, folder tools stay folders.
 mkdir -p "$D/tool/demo" && cp -a "$P/tools/." "$D/tool/demo/" || die "copy tools failed"
@@ -74,7 +69,7 @@ mkdir -p "$D/tool/base" "$D/lib/aostool" && cp -a "$TP/base/." "$D/tool/base/" \
   && cp -a "$TP/lib/aostool/." "$D/lib/aostool/" || die "copy the base tool pack failed"
 rm -rf "$D/lib/aostool/__pycache__"
 
-# iface/: proto9/iface as it is (tooldef, and the old tool, tools, tools-cases).
+# iface/: proto9/iface as it is (tooldef, tools).
 cp -a "$IF/." "$D/iface/" || die "copy iface failed"
 
 # src/<name>: each source folder of defs/. Links into the prototype are made again as relative links to the same
@@ -176,11 +171,8 @@ done
 for c in kernel aoscall layout-check llm-kernel aos-mcp eca-llm; do
   ln -s "../lib/$LIBNAME/$c" "$D/bin/$c" || die "link bin/$c failed"
 done
-for c in schema-check iface-check iface-ls iface-test; do
-  ln -s "../lib/checkers/$c" "$D/bin/$c" || die "link bin/$c failed"
-done
+ln -s ../lib/checkers/iface-check "$D/bin/iface-check" || die "link bin/iface-check failed"
 for c in aos9-up aos9-down; do ln -s "../lib/aos9/$c" "$D/bin/$c" || die "link bin/$c failed"; done
-[ -e "$D/lib/checkers/aos-directive" ] && { ln -s ../lib/checkers/aos-directive "$D/bin/aos-directive" || die "link aos-directive failed"; }
 
 # doc/: how to use it, and the prototype's README as it was.
 cp "$REPO/proto9/install/README.md" "$D/doc/README.md" && cp "$P/README.md" "$D/doc/agent-1207.md" \
