@@ -2,7 +2,7 @@
 // ==UserScript==
 // @name         aos webchat MaiGPT
 // @namespace    aos-maigpt-1209
-// @version      0.3.2
+// @version      0.3.3
 // @description  The MaiGPT tab first opened with #aos at the end of its address works for aos's webchat proc (on 127.0.0.1): sends messages, reads answers, deletes the chats it opened.
 // @match        https://MAIGPT-HOST-FILL-ME/maigpt*
 // @grant        GM_xmlhttpRequest
@@ -88,11 +88,12 @@
     endMs: 5000,                        // no stop button and no finished mark for this long = the answer ended unfinished
     graceMs: 15000,                     // the script gives up this long after W's limit (if W cannot say stop)
     readyMs: 15000,                     // the input box must be there (and, after clicking newChat, empty) within this
+    settleMs: 300,                      // after clicking newChat the new input box (another element) must stay the same this long
     openedMs: 20000,                    // a chat opened by its address must show its earlier messages within this, else it is gone
     stepMs: 400,                        // pause between clicks
 
-    // put the question into the input box: Vue listens for input events, so the native setter plus an input event
-    // (the script then checks that the send button became clickable)
+    // put the question into the input box: Vue listens for input events, so the native setter plus an input event.
+    // Used to empty the box too. (12-10: works on the real page, the button lights in ~11 ms; without the input event it does not)
     setInput(el, text) {
       el.focus();
       const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
@@ -100,6 +101,40 @@
       el.dispatchEvent(new Event('input', { bubbles: true }));
       el.dispatchEvent(new Event('change', { bubbles: true }));
     },
+    // the ways to type the question, tried in this order until the send button becomes clickable; the box is emptied
+    // and checked empty before each way, so the text is never in it twice. A way that throws is skipped.
+    fills: {
+      setter(el, text) { CONFIG.setInput(el, text); },
+      // the browser types it (its input events are trusted, as a person's are); select() first: it replaces, never adds
+      insertText(el, text) {
+        el.focus(); el.select();
+        if (!document.execCommand('insertText', false, text)) throw new Error('execCommand said no');
+      },
+      // the events a person's typing makes, around the native setter
+      events(el, text) {
+        el.focus(); el.click();
+        el.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Process' }));
+        el.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+        el.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertText', data: text }));
+        const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+        Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, text);
+        el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+        el.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: text }));
+        el.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, key: 'Process' }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      },
+      // the setter and the event taken from the page's own window (unsafeWindow), for a script run in a sandbox;
+      // skipped where unsafeWindow is this window. (No <script> put into the page: its CSP is not known.)
+      page(el, text) {
+        const P = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;   // eslint-disable-line no-undef
+        if (P === window) throw new Error('skipped, unsafeWindow is this window');
+        el.focus();
+        const proto = el.tagName === 'TEXTAREA' ? P.HTMLTextAreaElement.prototype : P.HTMLInputElement.prototype;
+        Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, text);
+        el.dispatchEvent(new P.InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+      },
+    },
+    fillOrder: ['setter', 'insertText', 'events', 'page'],
     // the text now in the input box (to see whether someone is typing there)
     inputText(el) { return el.isContentEditable ? el.innerText : el.value; },
     // the answer text from its answerText element (rendered markdown, as shown)
@@ -227,15 +262,35 @@
     return shown(e) && (e.innerText || '').trim() ? e.innerText.trim().slice(0, 500) : null;
   }
 
-  // opens a new chat; returns its id from the address (null if the address has none)
+  // the input box shown on the page (a hidden one with the same selector does not count)
+  const inputBox = () => find(CONFIG.input, true).find(shown) || null;
+  // the shown send button; with more than one, the one nearest to the input box
+  function sendBtn(inp) {
+    const all = find(CONFIG.sendButton, true).filter(shown);
+    if (all.length < 2 || !inp) return all[0] || null;
+    const near = (b) => { let n = 0; for (let a = inp.parentElement; a; a = a.parentElement, n++) if (a.contains(b)) return n; return 1e9; };
+    return all.sort((x, y) => near(x) - near(y))[0];
+  }
+
+  // opens a new chat; returns its id from the address (null if the address has none). After the click the real page
+  // keeps the old box (empty, still on the page) for 0.4-1 s, shows none for a moment, then draws a new one (12-10,
+  // claude-win): so the box must be another element than the one before the click, empty, and the same for settleMs.
+  // If the old one is still there after readyMs it is taken (a page that keeps it); typeQuestion types again if it goes.
   async function openNewChat() {
     const before = CONFIG.chatId();
+    const old = inputBox();
+    const t0 = Date.now();
     await clickSteps(CONFIG.newChat, 'newChat');
-    const ready = await waitFor(() => {
-      const inp = find(CONFIG.input);
-      return inp && !CONFIG.inputText(inp).trim() && find(CONFIG.answer, true).length === 0;
-    }, CONFIG.readyMs);
+    let cur = null; let since = 0;
+    const fresh = (inp) => {
+      if (!inp || CONFIG.inputText(inp).trim() || find(CONFIG.answer, true).length) { cur = null; return null; }
+      if (inp !== cur) { cur = inp; since = Date.now(); }
+      return Date.now() - since >= CONFIG.settleMs ? inp : null;
+    };
+    let ready = await waitFor(() => { const i = inputBox(); return fresh(i && i !== old ? i : null); }, CONFIG.readyMs);
+    if (!ready && shown(old) && !CONFIG.inputText(old).trim() && !find(CONFIG.answer, true).length) ready = old;
     if (!ready) throw new Error(`no empty new chat within ${CONFIG.readyMs / 1000} s after clicking newChat`);
+    job.boxNote = `new chat ready in ${((Date.now() - t0) / 1000).toFixed(1)} s, its input box ${!old ? 'drawn' : old === ready ? 'the same as before' : 'drawn anew'}`;
     const id = await waitFor(() => { const i = CONFIG.chatId(); return i && i !== before ? i : null; }, 3000);
     if (!id) log('the new chat has no new conversation id in the address (W cannot open it again or delete it)');
     return id;
@@ -316,32 +371,82 @@
     log('deep research tag removed before sending');
   }
 
+  // the send button's state, for the checks and the messages
+  const btnState = (b) => (!b ? 'missing' : b.disabled ? 'disabled' : b.getAttribute('aria-disabled') === 'true' ? 'aria-disabled' : 'enabled');
+  // where the script runs and what the page looks like, for a failure message (no text from the page)
+  function typingFacts(inp) {
+    const g = typeof GM_info !== 'undefined' ? GM_info : null;   // eslint-disable-line no-undef
+    const ins = find(CONFIG.input, true); const bs = find(CONFIG.sendButton, true);
+    return `tab ${doc.visibilityState}, window focus ${doc.hasFocus() ? 'yes' : 'no'}; ` +
+      `input boxes ${ins.filter(shown).length} shown of ${ins.length}` + (inp && inp.disabled ? ', the box disabled' : '') + (inp && inp.readOnly ? ', the box read-only' : '') +
+      `; send buttons ${bs.filter(shown).length} shown of ${bs.length}; ` +
+      (g ? `${g.scriptHandler || '?'} ${g.version || '?'}, sandbox ${g.sandboxMode || '?'}, inject into ${g.injectInto || '?'}` : 'no GM_info') +
+      `, unsafeWindow ${W === window ? 'is' : 'is not'} this window`;
+  }
+
   // types the question and checks that the page took all of it (nothing cut) and the send button became clickable;
-  // on any doubt the box is emptied and nothing is sent
-  async function typeQuestion(text, slow) {
-    const inp = await waitFor(() => find(CONFIG.input), CONFIG.readyMs);
-    if (!inp) throw new Error('the input box is not on the page (settings "input")');
-    const clear = () => { try { CONFIG.setInput(inp, ''); } catch (e) { /* leave it */ } };
-    if (inp.maxLength > 0 && text.length > inp.maxLength) {
-      throw new Error(`input too long: ${text.length} chars, limit ${inp.maxLength} (the input box's maxlength); not sent`);
+  // returns that button. The box is found again just before each try (the page may have drawn a new one); a way the
+  // page does not take is undone (the box emptied and checked empty) before the next; on any doubt nothing is sent.
+  async function typeQuestion(text, slow, q) {
+    const box = () => waitFor(inputBox, CONFIG.readyMs);
+    const first = await box();
+    if (!first) throw new Error('the input box is not on the page (settings "input")');
+    if (first.maxLength > 0 && text.length > first.maxLength) {
+      throw new Error(`input too long: ${text.length} chars, limit ${first.maxLength} (the input box's maxlength); not sent`);
     }
     await quiet((CONFIG.sentMs + slow) / 1000 + 15);
-    CONFIG.setInput(inp, text);
-    const back = CONFIG.inputText(inp) || '';
-    if (back.length !== text.length) {
-      clear();
-      throw new Error(`input too long: ${text.length} chars, but the input box kept ${back.length} (cut by the page); not sent`);
+    const tried = [];
+    const sofar = () => (tried.length ? tried.join('; ') : 'nothing yet');
+    let inp = first;
+    for (const way of CONFIG.fillOrder) {
+      for (let again = 0; again < 2; again++) {   // once more with the same way if the page drew a new box meanwhile
+        inp = await box();
+        if (!inp) throw new Error(`the input box went off the page while typing (tried ${sofar()})`);
+        const had = CONFIG.inputText(inp) || '';
+        if (had !== '') {
+          // the page may carry the text over into a new box; anything else is a person's text: left alone
+          if (had !== text || !tried.length) throw new Error(`the input box is not empty before typing with ${way}; nothing sent (tried ${sofar()})`);
+          await empty(inp);
+        }
+        try {
+          CONFIG.fills[way](inp, text);
+        } catch (e) {
+          tried.push(`${way}: ${e.message}`);
+          await empty(inp);
+          break;
+        }
+        const back = (CONFIG.inputText(inp) || '').length;
+        if (back > 0 && back < text.length) {
+          await empty(inp);
+          throw new Error(`input too long: ${text.length} chars, but the input box kept ${back} (cut by the page); not sent`);
+        }
+        let btn = null;
+        const took = () => inp.isConnected && CONFIG.inputText(inp) === text && btnState(btn = sendBtn(inp)) === 'enabled';
+        // taken = the button lit, and still so a moment later (the page did not draw the box anew in between)
+        let ok = back === text.length && !!await waitFor(took, 3000 + slow);
+        if (ok) { await pause(CONFIG.stepMs); ok = took(); }
+        if (ok) {
+          log(`job ${q.id}: typed with ${way}` + (job.boxNote ? `; ${job.boxNote}` : '') + (tried.length ? `; tried before: ${sofar()}` : ''));
+          return btn;
+        }
+        tried.push(`${way}: read back ${back} of ${text.length} chars, box ${inp.isConnected ? 'still on the page' : 'replaced by a new one'}, ` +
+          `send button ${btnState(sendBtn(inputBox()))}`);
+        await empty(inp);
+        if (inp.isConnected) break;
+        log(`job ${q.id}: the input box was replaced while typing with ${way}; typing again`);
+      }
     }
-    const btn = await waitFor(() => {
-      const b = find(CONFIG.sendButton);
-      return b && !b.disabled && b.getAttribute('aria-disabled') !== 'true' ? b : null;
-    }, 3000 + slow);
-    if (btn) return btn;
-    const had = !!find(CONFIG.sendButton);
-    clear();
-    throw new Error(had
-      ? 'the send button stayed disabled after typing: the page did not take the text (see CONFIG.setInput)'
-      : 'the send button is not on the page (settings "sendButton")');
+    throw new Error(`the send button stayed disabled after typing: the page did not take the text (tried ${sofar()}; ` +
+      `${typingFacts(inp)}` + (job.boxNote ? `; ${job.boxNote}` : '') + '; see CONFIG.fills)');
+  }
+  // empties the input box (and the shown one, if the page drew a new one); stops the job if text is left in it
+  async function empty(inp) {
+    for (const el of [inp, inputBox()]) {
+      if (!el || !el.isConnected || (CONFIG.inputText(el) || '') === '') continue;
+      try { CONFIG.setInput(el, ''); } catch (e) { /* the next way */ }
+      if ((CONFIG.inputText(el) || '') !== '') { try { el.focus(); el.select(); doc.execCommand('delete'); } catch (e) { /* checked below */ } }
+      if ((CONFIG.inputText(el) || '') !== '') throw new Error('the input box could not be emptied after a try that failed; left as it is, nothing sent');
+    }
   }
 
   // MaiGPT may ask back with a panel of options: its text goes after the answer, and the panel is closed (skipped).
@@ -352,7 +457,7 @@
     const t = (CONFIG.readChoice(p) || '').trim();
     try { await clickSteps(CONFIG.choiceSkip, 'choiceSkip'); } catch (e) { log(`job ${q.id}: ask-back panel not closed: ${e.message}`); }
     log(`job ${q.id}: MaiGPT asked back with a panel (${t.length} chars), added to the answer`);
-    return t ? '\n\n[MaiGPT asks back]\n' + t : '';
+    return '\n\n[MaiGPT asks back]\n' + (t || '(a panel was shown, but no text was read from it: settings "readChoice")');
   }
 
   // an error that tells W what happened (04a: notsent -> 1, sent -> 3, gone -> 4, human -> 5); a plain Error counts as
@@ -374,7 +479,7 @@
     if (CONFIG.choicePanel != null && shown(find(CONFIG.choicePanel))) {
       try { await clickSteps(CONFIG.choiceSkip, 'choiceSkip'); log(`job ${q.id}: an ask-back panel left from before was closed`); } catch (e) { /* the input check below says so */ }
     }
-    const inp = await waitFor(() => find(CONFIG.input), CONFIG.readyMs);
+    const inp = await waitFor(() => inputBox() || find(CONFIG.input), CONFIG.readyMs);   // the shown one, else a hidden one
     if (!inp) {
       if (await loggedOut()) throw fail('human', 'login expired: the MaiGPT tab shows the login page (log in again in that tab)');
       throw fail('human', `the input box is not on the page after ${CONFIG.readyMs / 1000} s: a screen the script does not know (settings "input")`);
@@ -418,19 +523,18 @@
     await dropResearch();
     job.phase = 'typing';
     const slow = Math.round(prompt.length / 1000 * CONFIG.slowMsPer1000);
-    const btn = await typeQuestion(prompt, slow);
-    await pause(CONFIG.stepMs);
+    const btn = await typeQuestion(prompt, slow, q);   // it paused stepMs after the button lit
     const before = find(CONFIG.answer, true).length;
     const asked = find(CONFIG.question, true).length;
     await quiet((CONFIG.sentMs + slow) / 1000 + 15);
-    btn.click();
+    (btn.isConnected ? btn : sendBtn(inputBox()) || btn).click();   // the page may have drawn the button anew meanwhile
     job.sent = true;
     job.phase = 'sent';
     log(`job ${q.id}: sent, ${prompt.length} chars`);
     const t0 = Date.now();
     if (!await waitFor(() => find(CONFIG.question, true).length > asked, CONFIG.sentMs + slow)) {
       const err = pageError();
-      const inp = find(CONFIG.input);
+      const inp = inputBox();
       if (inp && CONFIG.inputText(inp)) { try { CONFIG.setInput(inp, ''); } catch (e) { /* leave it */ } }   // not left full for the next one
       throw fail('notsent', `the page did not take the message: no new question showed up within ${Math.round((CONFIG.sentMs + slow) / 1000)} s after sending ` +
         `(${prompt.length} chars; too long for the page?)` + (err ? '; MaiGPT said: ' + err : ''));

@@ -25,12 +25,17 @@ const S = {
 };
 const msgs = $('#msgs');
 const P = new URLSearchParams(location.search);
-const LIM = { maxlength: +P.get('maxlength') || 0, cut: +P.get('cut') || 0, block: +P.get('block') || 0, lateeffort: +P.get('lateeffort') || 0, freeze: +P.get('freeze') || 0 };
+const LIM = { maxlength: +P.get('maxlength') || 0, cut: +P.get('cut') || 0, block: +P.get('block') || 0, lateeffort: +P.get('lateeffort') || 0, freeze: +P.get('freeze') || 0,
+  staybox: +P.get('staybox') || 0, trusted: !!P.get('trusted'), deaf: !!P.get('deaf') };
 S.research = P.get('research');
 // the input part: a new one each time it is drawn, and drawn a moment late (on load and after 新對話), as on the real page
 function dropBox() { const b = $('#box'); if (b) b.remove(); }
+// staybox=ms (the real page's timeline, measured 12-10): after 新對話 the address changes at 0.4 s, the old box stays
+// (empty, dead: typing in it does nothing) until ms, then none for 0.6 s, then a new one (fake-chat-side.js);
+// trusted: the box takes only the browser's own input events; deaf: it takes none
 function drawBox(later) {
-  dropBox();
+  const o = $('#box');
+  if (LIM.staybox && o) { o.dead = true; setTimeout(() => o.remove(), LIM.staybox); } else dropBox();
   setTimeout(() => {
     dropBox();
     const b = el('<div id="box"><textarea data-v-e927d4f2="" name="text" placeholder="請輸入您想問的問題" class="w-full resize-none outline-transparent bg-transparent"></textarea>' +
@@ -38,7 +43,8 @@ function drawBox(later) {
     const t = b.querySelector('textarea');
     if (LIM.maxlength) t.maxLength = LIM.maxlength;
     t.value = S.draft;
-    t.addEventListener('input', () => {
+    t.addEventListener('input', (e) => {
+      if (b.dead || LIM.deaf || (LIM.trusted && !e.isTrusted)) return;
       if (LIM.cut && t.value.length > LIM.cut) t.value = t.value.slice(0, LIM.cut);   // a page that cuts what is typed
       S.draft = t.value; paint();
     });
@@ -250,6 +256,9 @@ if (P.get('conversation')) {            // opened by its address: the chat's ear
   if (c) { S.cur = c; show(c); } else $('#title').textContent = '找不到這段對話';
 }
 if (P.get('draft')) S.draft = P.get('draft');
+if (P.get('decoy')) {                   // decoy=1: a hidden textarea and a disabled button that match the input box's and the send button's selectors, first in the page
+  document.body.prepend(el('<textarea name="text" style="display:none"></textarea>'), el('<button type="button" class="ant-btn ant-btn-circle ant-btn-primary" disabled>?</button>'));
+}
 paint();
 if (P.get('view') === 'chats') showChats(true); else drawBox(1000);
 if (P.get('inject') === '1') sessionStorage.setItem('fake-inject', '1');

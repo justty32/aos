@@ -19,15 +19,16 @@ document.querySelector('#side > button').addEventListener('click', () => {   // 
   if (S.busy) return;
   leaveChats();
   S.cur = { id: newId(), title: null, msgs: [] };      // in the side list only from its first message
-  setAddress(S.cur.id);                 // at once, as on the real page; the #aos is gone
+  const id = S.cur.id;                  // the address: at once (0.4 s with staybox, as measured 12-10); the #aos is gone
+  if (LIM.staybox) setTimeout(() => setAddress(id), 400); else setAddress(id);
   S.draft = '';
-  dropBox();
+  if (!LIM.staybox) dropBox();
   setTimeout(() => {                    // the page itself clears a moment later
     msgs.innerHTML = '';
     const a = $('.ask-tray'); if (a) a.remove();
     closePanels(); paint();
   }, 300);
-  drawBox(800);
+  drawBox(LIM.staybox ? LIM.staybox + 600 : 800);
 });
 // 所有對話: another view with its own 新對話 button (first in the page; on the fake it does nothing) and no input box
 function showChats(onLoad) {

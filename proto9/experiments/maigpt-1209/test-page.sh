@@ -80,11 +80,35 @@ c "2.27 ... and it clicked stop" waitfor "grep -q 'stop clicked (own limit)' '$W
 wc send --model 'Grok 4.7' --effort 高 WHICH MODEL; t "2.30 [2.26] an effort for a model that does not think: 1, not sent" 1 'effort "高" is set but no thinking-effort button showed up in 5 s \(model "Grok 4\.7"'
 done_with
 
-fresh L '{setInput(el, t) { el.value = t; }}'
+fresh L '{fillOrder: ["setter"], setInput(el, t) { el.value = t; }}'
 wc send typed without an input event; t "2.31 [2.27] typing the page does not take (no input event): 1, said so" 1 'the send button stayed disabled after typing: the page did not take the text'
 wc send again; t "2.31 ... the box was emptied (the next one fails the same way, not as 'someone typing')" 1 'the send button stayed disabled'
 done_with
 
+fresh L2 '{}' '&trusted=1'
+wc send a page that takes only real typing from the browser; t "2.31b (0.3.3) the setter is not taken, the browser's insertText is: 0" 0 'you said 51 chars'
+c "2.31b ... W/log: which way took it, and what the setter read back" grep -q 'script: job [0-9]*: typed with insertText; new chat ready in [0-9.]* s, its input box drawn anew; tried before: setter: read back 51 of 51 chars, box still on the page, send button disabled$' "$WC/log"
+done_with
+fresh L3 '{}' '&deaf=1'
+wc send nothing types here; t "2.31c (0.3.3) no way is taken: 1; each way, the box, the button, the tab and where the script runs" 1 'tried setter: read back 18 of 18 chars, box still on the page, send button disabled; insertText: read back 18 of 18 .*; events: read back 18 of 18 .*; page: skipped, unsafeWindow is this window; tab (visible|hidden), window focus (yes|no); input boxes 1 shown of 1; send buttons 1 shown of 1; no GM_info, unsafeWindow is this window; new chat ready in'
+wc send again; t "2.31c ... the box was emptied each time (the next one fails the same way, not as 'someone typing')" 1 'the send button stayed disabled after typing'
+done_with
+fresh L4 '{}' '&staybox=830'
+wc send -j a new chat whose box is drawn anew; U=$(printf '%s' "$OUT" | python3 -c 'import json,sys; print(json.loads(sys.stdin.read())["conv"])'); t "2.31d (0.3.3) 新對話 as measured on the real page (new address at 0.4 s, the old box until 0.83 s, a gap, a new box): typed into the new one, 0 (0.3.2 typed into the old one: 1)" 0 'you said 34 chars'
+c "2.31d ... W/log: typed at the first try, into the box drawn anew" bash -c "grep -q 'script: job [0-9]*: typed with setter; new chat ready in [0-9.]* s, its input box drawn anew$' '$WC/log' && ! grep -q 'replaced while typing' '$WC/log'"
+wc send --conv "$U" the same chat; t "2.31d ... the same chat again (no new chat, no new box): 0" 0 'you said 13 chars'
+c "2.31d ... (W/log has a typed-with-setter line with no new-chat note)" grep -q 'script: job [0-9]*: typed with setter$' "$WC/log"
+done_with
+fresh L6 '{readyMs: 1500}' '&staybox=4000'
+wc send the old box stays 4 s; t "2.31f (0.3.3) the old box outlasts readyMs (taken) and is swapped while typing: typed again into the new one, 0" 0 'you said 21 chars'
+c "2.31f ... W/log says the box was replaced, then typed" bash -c "grep -q 'the input box was replaced while typing with setter; typing again' '$WC/log' && grep -q 'typed with setter; new chat ready in [0-9.]* s, its input box the same as before; tried before: setter: read back 21 of 21 chars, box replaced by a new one' '$WC/log'"
+done_with
+fresh L7 '{}' '&decoy=1'
+wc send hidden box and a lookalike button first; t "2.31g (0.3.3) a hidden box and a disabled lookalike send button first in the page: the shown ones are used, 0" 0 'you said 39 chars'
+done_with
+fresh L5 '{readChoice: () => ""}'
+wc send ASK BACK EMPTY no words; t "2.31e (0.3.3) a panel whose words cannot be read (readChoice finds none): 0, says a panel was there" 0 'a panel was shown, but no text was read from it'
+done_with
 fresh M '{maxChars: 3000}' '&maxlength=1500'
 bigf 4000; big; t "2.32 [2.28] longer than CONFIG.maxChars: 1 before anything is sent" 1 'input too long: [0-9]+ chars, limit 3000 \(CONFIG.maxChars\); not sent'
 bigf 2000; big; t "2.32 ... longer than the input box's maxlength: 1, not sent" 1 "input too long: [0-9]+ chars, limit 1500 \(the input box's maxlength\); not sent"
