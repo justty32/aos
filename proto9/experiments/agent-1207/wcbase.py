@@ -3,7 +3,7 @@ import time
 
 USAGE = ('usage: webchat new [--model M] [--effort E] [--from N] | send [--conv ID] [-t S] [--from N] [-j] '
          '[--model M] [--effort E] [words...] | ls [-j] | rm ID | forget ID | queue | limit | status (= state) | '
-         'features | models | hook ...')
+         'features | hook ...')
 FROM_MAX = 256           # webchat rule 8
 ONLINE_GRACE = 5         # ours (04a): the tab is online this long after its last /script/next ended
 MAX_WAIT = 30            # ours: a long poll is held at most this long
@@ -15,7 +15,6 @@ CONF_DEFAULT = {'port': 47319, 'limit': 300000, 'running': 1, 'gap': 0, 'timeout
 FEATURES = {'rm': 'rm ID takes a conversation off the page',
             'model': 'new and send (without --conv) take --model NAME',
             'effort': 'new and send (without --conv) take --effort LEVEL',
-            'models': 'models lists the models the page offers',
             'hook': 'hook: before_send, asked once before a message joins the queue'}
 
 

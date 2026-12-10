@@ -1,4 +1,4 @@
-# wcconf.py: the settings of a webchat proc W -- S/webchat/conf.json of its source folder S (04a "原型怎麼做"): port (0 = any free one, written to W/webchat/port), limit (characters a message, null = none), running (sent at once), gap (seconds between two sends), timeout (send's default -t), token_file (X-Aos-Bridge must equal its content), max_sends (sends this W takes after it starts, null = no cap), features (rm, model, effort, models, hook) and gone (ours: seconds without a heartbeat before a tab that took a job counts as gone).
+# wcconf.py: the settings of a webchat proc W -- S/webchat/conf.json of its source folder S (04a "原型怎麼做"): port (0 = any free one, written to W/webchat/port), limit (characters a message, null = none), running (sent at once), gap (seconds between two sends), timeout (send's default -t), token_file (X-Aos-Bridge must equal its content), max_sends (sends this W takes after it starts, null = no cap), features (rm, model, effort, hook) and gone (ours: seconds without a heartbeat before a tab that took a job counts as gone).
 import json, os
 
 from wcbase import CONF_DEFAULT, FEATURES

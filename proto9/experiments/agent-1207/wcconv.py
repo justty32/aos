@@ -145,8 +145,56 @@ class ConvMixin:
         return self.sent(out, t0, cid, frm, n, r['rc'], r['text'], got)
 
     def before_queue(self, cid, frm, n):
-        """cv held: a refusal before the queue -> (rc, reason) or None (the before_send hook and max_sends: later steps)."""
+        """cv held: a refusal before the queue -> (rc, reason) or None. The checks in order (step 3 adds the
+        before_send hook before the budget); the budget counts a send only when it is let through."""
+        cap = self.conf['max_sends']
+        if cap is not None and self.nsends >= cap:
+            return 1, f'send budget used up (max_sends {cap}: this W takes no more sends; nothing sent)'
+        self.nsends += 1
         return None
+
+    # ----- rm (rule 4) -----
+    def c_rm(self, argv, out):
+        self.feature('rm', 'rm ID')
+        if len(argv) != 1 or argv[0].startswith('-'):
+            raise Bad('usage: webchat rm <id>')
+        cid, t0 = argv[0], time.time()
+        with self.cv:
+            c = self.convs['convs'].get(cid)
+            if c is None:
+                return self.rmed(out, cid, 4, f'no conversation {cid}')
+            if self.conv_busy(cid):
+                return self.rmed(out, cid, 1, f'{cid} is being sent to; try again later')
+            if c['page'] is None:           # never on the page: nothing to take off it
+                del self.convs['convs'][cid]
+                self.convs_save()
+                return self.rmed(out, cid, 0, '')
+            if self.stopping:
+                return self.rmed(out, cid, 1, 'stopping')
+            why = self.offline_why()
+            if why:
+                return self.rmed(out, cid, 5 if self.human else 1, f'offline: {why}')
+            self.jn += 1
+            job = Job(self.jn, 'rm', cid, c['page'], '', self.conf['timeout'], '-')
+            self.jobs[job.n] = job
+            self.q.append(job)
+            self.cv.notify_all()
+        self.status_changed()
+        self.wait_job(job, out)
+        r = job.result
+        if r['rc'] is None:
+            self.log(f'rm {cid} -> cancelled (the caller left)')
+            return 0
+        rc = 0 if r['rc'] == 4 else r['rc']          # the page says it is not there: that is what rm wanted
+        with self.cv:
+            if rc == 0 and cid in self.convs['convs']:
+                del self.convs['convs'][cid]
+                self.convs_save()
+        return self.rmed(out, cid, rc, r['text'])
+
+    def rmed(self, out, cid, rc, text):
+        self.log(f'rm {cid} -> {rc}')
+        return 0 if rc == 0 else P.reply(out, rc, self.fail_text(text))
 
     def keep(self, job, r):
         """cv held: what W keeps after a send (rule 5: a new one only on 0 or 3; rule 6's 4: W forgets it)."""
