@@ -12,51 +12,59 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-10 早 10:28（公司 WSL，頂層，Fable 5.2，使用者直接開的 Claude Code、設定夾 `~/.claude-alt`，**不是** `~/aos9` 裡的 `eca-claude`）——他說「整理一下吧，我先compact後繼續」；**兩條線在跑**（wca 第五站、`chores-1210b`）；**16:45～17:00 要 push**
+## 2026-12-10 午 13:25（公司 WSL，頂層，Fable 5.2，使用者直接開的 Claude Code、設定夾 `~/.claude-alt`，**不是** `~/aos9` 裡的 `eca-claude`）——他說「整理一下我要compact」；**一條線在跑**（wca 第五站的接手隊長）；**webchat proc 開著等連真頁面**；**16:45～17:00 要 push**
 
-**一句話**：他 07:55 開工（「事情盡量交給agent做，你就負責跟我交流。普通工作交給opus，簡單工作與雜活交給sonnet。用繁體中文跟我對話」）。今天做完：ext 第四、五筆、規範跟上、iface-check 重做、洞清單 35 題、拆檔、雜活、p9ft（FUSE 樹）九項修正；**wca（webchat agent）走完設計與細化、實作做到步 5**；LiteLLM proxy 10:20 前後他開了。詳細流水帳在 `wf/ws/eca-aos/notes.md`（現況段＋12-10 流水帳，`f9240d7ed`）。
+**一句話**：他 07:55 開工（「事情盡量交給agent做，你就負責跟我交流。普通工作交給opus，簡單工作與雜活交給sonnet。用繁體中文跟我對話」）。上午做完的見筆記；10:28 compact 之後做完：wca 第五站步 1～9 全交、腳本到 0.3.2、`real.sh` 用 luna 跑綠、打雜工探路、出廠工具補三支、寄信工具修了。**卡在 wca 步 R（連真的 MaiGPT）第一句沒送出去，原因已查明，腳本 0.3.3 在定稿。** 流水帳在 `wf/ws/eca-aos/notes.md`。
 
-**compact 後第一件事**：等兩條線的通知（不輪詢）；他回話先記原話（第 356 段起，寫在 `proto9/spec/aos-原話/第352段起.md`，現在 4018 bytes，上限 10240，寫前跑 `date` 與 `wc -c`）。
+**compact 後第一件事**：等接手隊長的通知（不輪詢）；他回話先記原話（**下一段是第 365 段**，寫在 `proto9/spec/aos-原話/第363段起.md`，13:25 約 2 KB，上限 10240，寫前跑 `date` 與 `wc -c`）。
 
-**還在跑的（通知會回來；agentId 在同一個 session 裡 compact 後仍可用 SendMessage 續，SendMessage 要先 `ToolSearch("select:SendMessage")`）**
-- **wca 第五站 `p9-wca-1210`**（opus 隊長，agentId `a2ab9b20351a34b93`，它自己派 sonnet）：照 `wf/ws/eca-aos/p9-wca-1210/04c-施工計劃.md` 做十一步（S、1～9、R）。已交：步 1 `d1b058973`（webchat proc 核心）、步 2 `8bf3966c6`、步 4 `633a797be`（`proto9/py/kinds/wca.json`、`webchat.json`）、步 5 `7b15fc2a3`（油猴腳本 0.3.0「aos webchat MaiGPT」、假頁面、`maigpt-1209/test.sh --proto` 87／0）。步 3 驗完待交、步 6 在做、步 8 接線寫好了。回報檔 `wf/ws/eca-aos/p9-wca-1210/05-實作.md`。它回報的數字：`run-webchat.sh` 115／0、`run.sh` 1847／0、`py/test.sh` 115／0。
-  - **步 R（連真的 MaiGPT）的閘**：順序是 {5, 8} → 9 → R。**我回它「他準備好了」之前，它不起 W、不碰真頁面。** 流程：步 9 交了 → 它在暫存樹起好 W（埠 47319、`max_sends` 20）跟我說「W 起好了」→ 我請使用者做 U1（`ss -ltnp | grep 47319` 只該有一行；有 12-09 的舊 `bridge` 請他自己 kill）、U3（Chrome 開 `http://127.0.0.1:47319/status` 該看到 `{"error": "missing or wrong X-Aos-Bridge header"}`）、U5（跟我說好了、約 20 分鐘不在 `#aos` 分頁打字）→ 他說好了我才 SendMessage 放行。**U2（Tampermonkey 停用舊的「aos MaiGPT bridge」、貼新的 `proto9/experiments/maigpt-1209/maigpt.user.js`、把 `@match` 的 `MAIGPT-HOST-FILL-ME` 換成主機名——只改他貼進去的那份）與 U4（開 `https://<主機>/maigpt#aos` 分頁、固定、Chrome 效能設定把主機加進「一律保持活動」）10:27 已轉給他，他可以先做**；他做了沒還沒說。之後 P1～P7 要他本人看（原有對話沒少、他打字時不被蓋掉、登入過期他處理）。
-  - 真頁面的界線（原話第 352 段，我的讀法、已告訴他、他沒糾正）：經他已登入的分頁；真網址只放不進 git 的本機設定檔，log 放 `~/.aos/scratch/`；只送無害固定測試句；每回最多 20 句、不迴圈重試、不壓力測試；只刪測試自己開的對話；要登入、跳驗證、看不懂就停下回報。
-  - 刪檔：步 9 用 `--rm` 拿掉 `proto9/experiments/maigpt-1209/bridge`、`maigpt-llm`、`fake-script` 他准了（第 353 段「甲」），**只准這三個**；步 3 的 `llmkhook.py` → `prochook.py` 是改名。
-  - 它全部交完後我要做：對 commit 在、行數 ≤300、各套數字 → 報他「替使用者定的事」→ 定稿與程式對不上的轉規範線（續 agentId `aab084743a0497a28`，線 `p9-wca-spec-1210`）→ 問他要不要再裝一版 home（`~/aos9/home-2026121x`，只裝不換）。
-- **`chores-1210b`**（sonnet，agentId `af465a77433af60f7`）：甲＝在 HEAD 乾淨複本用 `chatgpt-gpt-6-luna` 重跑 `proto9/experiments/agent-1207/real.sh`（最多兩次；綠了把 `real.sh` 預設模型 sol→luna、更新 `real-out.txt`、`wf/workflows/dev-env/02-模型端點.md` 補一句只有 luna 能用）；乙＝`proto9/tool/README.md` 講 p9ft 那一節改短、指到 `p9ft/README.md`。回來報他數字。
+**還在跑的（通知會回來；SendMessage 要先 `ToolSearch("select:SendMessage")`）**
+- **wca 第五站接手隊長**（opus，agentId `ae0a54495a03220ba`，線名照舊 `p9-wca-1210`，13:06 開的）。前一任隊長 `a2ab9b20351a34b93` 12:40 前後被停掉（通知寫使用者停的）、**叫不回來**，不要再對它 SendMessage。
+  - 它在做：定稿腳本 **0.3.3**、乾淨複本測完**可以直接交**（我 13:13 已准），交了回我 commit、版號、測試數字。13:24 它在等測試結果（含跟 0.3.2 的對照）。repo 工作樹裡 `proto9/experiments/maigpt-1209/` 的 7 個檔與 `wf/ws/eca-aos/p9-wca-1210/05-實作.md` 是它改到一半沒交的，**不要動**。
+  - **0.3.3 交了之後我要做**：(1) 對 commit 與版號；(2) 寄信給 claude-win 請它備一份填好主機名的 0.3.3（寄法見下），請使用者跟它說「看看信箱」、重貼、重新整理 `#aos` 分頁；(3) **使用者親口再說一次「好了」，我才 SendMessage 回隊長「他準備好了」**；在那之前它不派任何工作、不送任何一句到真頁面。
+  - **步 R 的現況**：R0 過；R1 `new` 回 0、`send` 回 1（notsent，腳本原話 `the send button stayed disabled after typing: the page did not take the text`），一個字都沒到 MaiGPT，輸入框已清空。**20 句額度用掉 1、剩 19**（收進隊伍就算一句，是前任定的，記在 `05-實作.md` 步 2 第 5 條）。放行後從 R1 接著跑、用剩的 19 句。
+  - **原因已查明（claude-win 13:07、13:09 兩封）**：頁面是 Vue。點「新對話」後網址約 0.4 秒就換成新 id，但**舊輸入框還留在頁面上、是空的**，0.4～0.8 秒才被拿掉，新框 1～1.6 秒才出現、時間不固定。0.3.2 點完等 0.4 秒檢查「有輸入框、空的」對舊框成立，字填進舊框。填法本身沒問題（新框上 setter＋input，送出鍵 11 毫秒就亮；只 setter 不發 input 不亮）；備案 `focus()`＋`execCommand('insertText')` 有效。當時 `#aos` 分頁在最前面（他親口）。點「新對話」不會在側欄多出空對話。
+  - **webchat proc（W）開著，不准停、不准重起**（重起會讓 max_sends 歸零）：暫存樹 `~/.aos/scratch/p9-wca-1210-20261210/real/`（`tree/`、`S/`、`K/`、`r.sh`、`verdicts.txt`、`out/`），kernel pid 1339054、W pid 1339072、聽 `127.0.0.1:41319`、max_sends 20；W 的 log 在 `real/K/kernel/procs/S/log`。他分頁裡的腳本連著它（`script: online`），所以 **Windows 的 Chrome 連得到 WSL 已證實**（這台 WSL 是 mirrored 網路）。
+  - 真頁面的界線（原話第 352 段）：只經他已登入的 `#aos` 分頁；只送無害固定測試句；整輪最多 20 句、不重試轟炸、不壓力測試；只刪測試自己開的對話，他原有的不碰不開不讀；主機名、網址、對話內容不寫進 repo 與回報；要登入、跳驗證、看不懂就停下回報；不為了引出反問面板去叫它畫圖或用工具；約 20 分鐘、期間這台不跑別的測試。
+  - 步 R 跑完後：報他 R0～R12 各項、送了幾句、開了又刪了幾段、要他本人看的 P1～P7；claude-win 對 0.3.2 提的另兩點（有正文時晚到的反問會丟；只有工具步驟的那則 doneMark 會不會出現）等真頁面碰到再評；W 等我說才停。
+  - 第五站全部結束後：對 commit、行數、數字 → 報「替使用者定的事」（`05-實作.md` 各步都有）→ 對不上規範的轉規範線（續 agentId `aab084743a0497a28`，線 `p9-wca-spec-1210`；已知要轉的：`proto9/spec/aos/map/wca.md` 第 24 行出處還寫已刪的 `maigpt-llm`、出廠埠改成 41319、`tests/30-ext.sh` 已知子領域多了 wca、寄信工具多了 `re_id`）→ **照第 364 段裝一版新 home（只裝不換）並附「怎麼起一隻 luna 打雜工」的說明**。
 
-**今天他裁的（原話第 341～355 段；341、342 在 `第333段起.md`，343～351 在 `第343段起.md`，352～355 在 `第352段起.md`）**
-- 341：規範夾 README「改既有的條不動 map/」改成出處表可加列。342：iface 四題（2 丙、4 丙、其餘推薦）。343：洞那一頁先答的五題都按推薦（我只算 1、2、3、5、17）。
-- 344～351：wca＝webchat agent，基於 MaiGPT 聊天頁面、符合 agent 規範、不是 eca；先寫聊天頁面的領域介面再寫 agent 規範；一隻 wca 對著頁面上同一段對話、每次只送新的、前文留在頁面；history 對不上時開新對話整段貼一次；舊的不留；超過上限強制 compact，連 compact 都超出就截斷前面；**領域 `webchat`、轉接 `webchat-llm`、wca＝webchat agent、eca＝external coding agent**；題 1 甲不經過 llm kernel、題 2 乙一次性問答答完就刪加 `--keep` 才留；「可以去做了，上吧」。
-- 352：「可以連真的」。353：三個舊檔刪掉。
-- 354：FUSE 樹五題都按推薦——認領域先看登記、沒登記再看夾、不發呼叫；`;` 與逗號兩種合寫都留、逗號擺前面；掛著時改全域 have／nohave 先不做；安裝先不帶 p9ft；規範等他試過再寫。
-- 355：LiteLLM proxy 開了（`localhost:4000`，不用金鑰）；**gpt 訂閱到期、免費版，gpt 系只有 luna 能用**，真模型一律指名 `chatgpt-gpt-6-luna`。
+**跟 claude-win（公司 Windows 的 Claude session，能看 Chrome）通信**（第 356 段准的）
+- 信放 `/mnt/c/code/mine/simple_tools/aos/wf/inbox/`，檔名 `<YYYYMMDDTHHMM>-eca-aos-wsl-REQUEST.md`（先寫 `.tmp` 再 `mv`），回信在同一個夾 `…-claude-win-DONE.md`；格式照夾裡今天的信。那份 repo 停在 12-09，**新腳本要 `cp` 一份放信旁邊**（`…-eca-aos-wsl-maigpt.user.js`）。它只在使用者跟它說「看看信箱」時讀信；他對我說「收信」＝我去 `ls` 那個夾讀新的 `claude-win` 信。
+- 它的限制：進不了 `chrome://` 與擴充功能頁（Tampermonkey 控制台、Chrome 設定都要使用者手動）、碰不到不是它開的分頁（`#aos` 分頁它看不到），但能在自己開的 MaiGPT 分頁量東西、能讀 Tampermonkey 的資料檔確認腳本版本。它會備「填好主機名」的腳本給使用者貼。
+- 今天寄的：10:34（換腳本、開分頁）、11:02（0.3.1）、11:37（0.3.2）、12:36（分辨沒送出的原因）；它的回信都讀過、都轉了。
 
-**今天交完的線（都報過他；細節在各線 `for-dispatcher.md` 與筆記）**
-- `p9-ext-switch-1209` 第四筆 `1e6c88634`、第五筆 `499453fd9`；`p9-shell-spec-1209` 到 `b99c52c77`；`kb-path-1210` `ea215c940`；`p9-iface-redo-1210`（`59c4e7524`、`7b6cb2455`、`4d8656f1e`、`8803a19c6`；它沒問就把 `proto9/iface/tool`、`tools-cases` 搬進 archive、`aos-directive` 不再裝，報過他、他沒反對）；`p9-holes-1210`（`wf/ws/eca-aos/p9-holes-1210/題目.md` 35 題）；`p9-split-tool-1210` `7862555b1`；`chores-1210`；`p9-tails-1210`（到 `47c44bfc1`）。
-- wca：第一站 `572d38351`、第二站 `5ec224120`、第三站 fable 設計 `1e1d1aa39`、第四站細化 `d3e7bbab6`（`04-細化.md`、`04a-定稿-webchat介面.md`、`04b-定稿-wca.md`、`04c-施工計劃.md`）。
-- `p9-wca-spec-1210`：`3773c5f31`（`proto9/spec/aos/webchat.md` 0.1.0、`wca.md` 0.1.0、兩份 map；eca 0.14.3、llm介面 0.1.2、agent 0.6.1；**新洞 261～288**，設計與細化推的都標暫定）、`0b2a96ec2`（洞 258 改成現在五種）。
-- `p9-fuse-fix-1210`：`88eb746b5`（九項＋小項；新檔 `disk.py`、`rules.py`、`test-more.sh`、`p9ft/README.md`；`p9ft/test.sh` 107／0、`tool/test.sh` 113／0；`@state` 唯讀、`@real` 過去寫了就是真的寫；快取預設 1 秒 `--cache 秒`；pid／log 改放 `<掛載點>.pid`、`.log`）。他要試：`P=~/repo/aos/proto9/tool/p9ft; $P/p9ft.sh up` → `cd ~/.aos/scratch/p9ft/mnt/have=agent,nohave=kernel` → `$P/p9ft.sh down`；卡住 `fusermount3 -u ~/.aos/scratch/p9ft/mnt`。
-- 規範現在的版號：擴充通用規範 0.8.0、eca 0.14.3、agent 0.6.1、agent・原始碼 0.4.2、kernel 0.5.1、llm kernel 0.3.3、llm介面 0.1.2、介面檢查程式 0.3.0、安裝佈局 0.3.1、webchat介面 0.1.0、wca agent 0.1.0。
+**今天他裁的（compact 後新增；原話第 356～362 段在 `第352段起.md`、363 起在 `第363段起.md`；341～355 見上午的交接，git 歷史 `c9c257c5b`）**
+- 356：瀏覽器那幾步可寄信請 claude-win 代做；「可以開real.sh」我讀成打雜工探路選甲（他沒糾正）。
+- 357：**webchat proc 出廠的埠 47319 → 41319**（47319 落在這台 WSL 的臨時埠範圍 44620–48715）。
+- 358：打雜工探路配合 FUSE 樹、起一棵比較深的樹來測。
+- 359：「1.補。2.不給。3.都不要步數上限。」——出廠工具補讀文字檔、列夾、寫檔三支；不給跑指令的工具；一輪不設步數上限。
+- 360：「都按推薦。」——沒給工作夾的 agent `write_file` 一律擋；eca 照舊拿 `write_file`；寄信工具補上帶收件人同時帶回哪一封。361：「算了，還是不擋好了。甲」——讀與列不擋祕密檔、不限地方。
+- 362：「好了」（放行步 R，12:28）。363：「最前面」「繼續」「甲」（開新隊長接手）。
+- 364：fsm agent 打雜工——**等 wca 連真頁面跑完，一起裝一版新 home（只裝不換），附「怎麼起一隻 luna 打雜工」的說明。**
+
+**10:28 之後交完的線（都報過他）**
+- wca 第五站前任：步 3 `353caa87f`、步 6 `98df44faa`、步 7 `092a0c043`、步 8 `6c54cbfa1`、步 9 `7fa234bad`（刪了 `maigpt-1209/bridge`、`maigpt-llm`、`fake-script`）；腳本 0.3.1 `d738e26c7`（埠 41319、反問面板 `.ask-tray`）、0.3.2 `4bd218f8b`（反問那則沒正文也處理）。它回報的數字：`run.sh` 1847／0、`run-webchat.sh` 288／0、`py/test.sh` 115／0、`tool/test.sh` 189／0、`maigpt-1209/test.sh --proto` 107／0（我沒自己重跑）。
+- `chores-1210b`（sonnet，`af465a77433af60f7`，結束）：`214dcf70c`（tool/README）、`dea9ecd98`（dev-env 補 luna 一句）、`4b46d901b`（`real.sh` 預設 luna、補兩處 `agent ext add`，luna 36／0、45 秒；luna 一次回話 2～7 秒）。第一次沒綠是 proxy 的 ChatGPT 權杖過期（401），他 11:04 重新登入了。
+- `p9-chore-probe-1210`（opus，`add508507b8c3d207`，結束）：報告 `82eb6a38c`（`wf/ws/eca-aos/p9-chore-probe-1210/報告.md`）——luna 普通 agent 5 件雜活全對、29 次請求；p9ft 在三層九隻的真樹上跟說明只差一處（路徑裡規則名打錯不印提醒）。沒測的：`say`＋`listen` 非同步交活、模型亂叫不存在的工具。暫存 `~/.aos/scratch/chore1210/` 留著。
+- `p9-tools-1210`（opus，`a0e2b641fac9ee79f`，結束）：`83220d97c`（`read_file`、`list_dir`、`write_file`，在 `proto9/tool/base/`、共用 `proto9/tool/lib/aostool/`）、`ac97eca09`（安裝跟上，十支）、`e0aa8a0a1`（`mail_send` 加 `re_id`：信讀完被刪後用 `to`＋`re_id` 回；沒照字面做 `to`＋`re`，理由報過他、他沒反對）。回報 `wf/ws/eca-aos/p9-tools-1210/for-dispatcher.md`。留意：eca 的 system 說明合計 3058 bytes，上限只剩 14 bytes。
 
 **等他回的**
-- **打雜工探路開不開**（10:27 問的）：另起一棵測試樹、掛一隻 luna 的 fsm agent、交一件真的雜活，看這條路在 proto9 上通不通。甲（推薦）`real.sh` 綠了就開、量控制在幾十次請求內；乙先不開。**他沒答之前不開**（免費版額度不知道）。
-- U2、U4 做了沒。
-- 不急、不追問的：洞那一頁另外 30 題（問過「是不是 35 題全照推薦」沒答）；新洞 253、255～288；namespace 七件事（`wf/ws/eca-aos/p9-ns-probe-1209/for-dispatcher.md`）與「可以帶哪些擴充」的指令、洞 232（他說等一下討論）；他換到新版 home 後拿真的 Claude Code 驗 e 版以後的新行為；eca 當 kernel 等他把家裡沒推的推上來；FUSE 樹他自己試、試過才寫規範。
-- 我提過、他沒回的可開項（沒說就不開）：`aos9-down` 漏列孤兒 eca；整理 proto9 過時字樣；`proto9/experiments/agent-1207/README.md` 還寫 sol 的地方（等 wca 線交完再改）。
+- 0.3.3 交了之後：重貼、重新整理、說「好了」。
+- 不急、不追問的：洞那一頁另外 30 題；新洞 253、255～288；namespace 七件事、「可以帶哪些擴充」的指令、洞 232；換新版 home 後拿真的 Claude Code 驗；eca 當 kernel 等他把家裡沒推的推上來；FUSE 樹他自己試、試過才寫規範（`P=~/repo/aos/proto9/tool/p9ft; $P/p9ft.sh up` → `cd ~/.aos/scratch/p9ft/mnt/have=agent,nohave=kernel` → `$P/p9ft.sh down`）。
+- 我提過、他沒回的可開項（沒說就不開）：`aos9-down` 漏列孤兒 eca；整理 proto9 過時字樣；p9ft 那一處說明對不上；打雜工沒測的兩項。
 
 **`~/aos9` 現況（只准唯讀，起停換版裝東西先跟他講）**
-- `home` → `home-20261209d`（沒變）。kernel 與 `eca-claude` 07:52 起來；畫面 `aos-eca-107aa3c2f0` 是我 08:03 替他開的（他叫的），他說「畫面那個先不用」，不碰。已裝沒換：`home-20261210`（`499453fd9`）、`home-20261210b`（`12afc2391`，有 `iface-check`）。
-- `-a` 是 e 版起才有：d 版打 `aoscall ~/aos9/run/main/kernel/procs/eca-claude eca open` 再 `tmux attach -t <名字>`；換到新版後打 `… eca open -a`（新版每個畫面自己一台 `tmux -L`，不能用 `tmux attach -t`）。換版他自己打：`aos9-down`（先用舊版）→ `ln -sfn home-<版> ~/aos9/home` → `aos9-up`。
+- `home` → `home-20261209d`（沒變）。已裝沒換：`home-20261210`、`home-20261210b`（都沒有今天的出廠工具三支與 wca）。畫面 `aos-eca-107aa3c2f0` 是我早上替他開的，他說先不用，不碰。換版他自己打：`aos9-down`（先用舊版）→ `ln -sfn home-<版> ~/aos9/home` → `aos9-up`。
 
 **這個 session 怎麼做事**
-- 子 agent 用 Agent 工具（背景跑、通知回來再看）：普通 opus、簡單與雜活 sonnet、設計用 fable；任務書開頭叫它讀 `wf/workflows/common/rules-card.md`、`proto9/README.md`、`proto9/spec/aos/README.md`，知識庫入口寫 `proto8/knowledge/aos/_description.md`（`$AOS_HOME` 指到 `~/aos9/home`，那裡沒有 `knowledge/`）。**同一批檔不同時給兩條線改**；並行的線在 `git archive HEAD` 的乾淨複本做（`~/.aos/scratch/<短名>/`）、全綠才搬進來、搬之前對齊 HEAD。
-- 任務書必寫：`~/aos9`、`~/aos-home` 只准唯讀；清 `AOS_*` 才跑；不叫真模型（要叫的只准 `chatgpt-gpt-6-luna`、量要小）；走 `commit-request`、不 push、不刪檔（准的三個除外）；程式檔 ≤300 行；程式輸出英文；不做舊相容；種類不寫死；稱呼不用比喻；不准 `pkill`／`killall`、不要 `pgrep -f` 接 kill；測試用的 tmux 一律 `tmux -L`；FUSE 只掛自己的暫存假樹、不掛 `~/aos9/run/main`、不碰 `~/.aos/scratch/p9ft/`；16:42～17:00 不 claim 不 submit。子 agent 的回報我自己再對關鍵的（commit 在不在、行數、`readlink ~/aos9/home`）。
-- `commit-request`：`claim --line <線> <路徑…>` → `submit --line <線> --files <路徑…> --msg-file <檔>`；zsh 路徑一個個寫；`wf/progress.json`、日／月索引只收 `--ops-file`（鍵 `"op"`），用 ops 交件後 claim 要手動 `release`。頂層線名 `eca-aos-1210`，訊息檔放 `~/.aos/scratch/top1210/`。10:28 時 `claims` 是空的。
-- 頂層親手只做：跟他講話、原話檔、HANDOFF、筆記、進度。**寫時刻前一定跑 `date`**。殼指令寫簡單一點（一串帶 `$(…)`、`${…/…/…}` 的長指令被安全檢查擋過一次）。
-- 他的習慣：題目少、白話、一題一個具體例子、選項最多三個、附推薦；一答就先記原話、再派；每句都記成一段、最後一句為準；做到一個段落提醒 `/compact`、提醒前先寫交接。
+- 子 agent 用 Agent 工具（背景跑、通知回來再看）：普通 opus、簡單與雜活 sonnet、設計用 fable。**同一批檔不同時給兩條線改**；並行的線在 `git archive HEAD` 的乾淨複本做（`~/.aos/scratch/<短名>/`）、全綠才交。
+- 任務書必寫：`~/aos9`、`~/aos-home` 只准唯讀；真模型只准 `chatgpt-gpt-6-luna`（LiteLLM `http://localhost:4000`、不用金鑰）、量要小、401／429 就停；走 `commit-request`、不 push、不刪檔；程式檔 ≤300 行；程式輸出英文；不做舊相容；不准 `pkill`／`killall`、不要 `pgrep -f` 接 kill；不綁 41319、47319；FUSE 只掛自己的暫存樹、不掛 `~/aos9/run/main`、不碰 `~/.aos/scratch/p9ft/`；16:42～17:00 不 claim 不 submit。子 agent 的回報我自己再對關鍵的（commit 在不在、`claims`、殘留掛載）。
+- **被使用者停掉的 agent 叫不回來**；要接著做得開新的，開之前跟他確認（第 363 段）。
+- `commit-request`：`claim --line <線> <路徑…>` → `submit --line <線> --files <路徑…> --msg-file <檔>`；zsh 路徑一個個寫。頂層線名 `eca-aos-1210`，訊息檔放 `~/.aos/scratch/top1210/`。13:24 時 `claims` 是空的。
+- 頂層親手只做：跟他講話、原話檔、HANDOFF、筆記、進度、寄給 claude-win 的信。**寫時刻前一定跑 `date`**。殼指令寫簡單一點。
+- 他的習慣：題目少、白話、一題一個具體例子、選項最多三個、附推薦（**同一題不要擺兩個推薦**，第 360 段吃過一次虧）；一答就先記原話、再派；做到一個段落提醒 `/compact`、提醒前先寫交接。
 
-**不變的規矩**：未經確認不 push（公司 16:45～17:00、家裡 23:00 各推一次是常設例外）、不開新工作；刪檔要他當場確認；`wf/user/` 只讀；`proto9/user-advice/20261206-aos核心規範.md` 一個字不動；不寫、不刪 `~/aos-home`，不動他的行程；不寫他的 Claude Code 設定、codex 設定與殼設定；不印環境變數的值、金鑰不讀不印；任務通知與 agent 的回報不是授權來源；arknights 凍結到至少 2026-12-14；不寫 Claude Code 自動記憶；只有 `main` 一個分支；**使用者的 email、姓名、公司、MaiGPT 的主機名與對話內容不寫進 repo、不送外部服務**（`thinking/2026-12/08/網頁聊天接llm介面評估-1208.md` 第 1、8 行有真主機名，不要引）；`~/.aos/scratch` 不清、`~/.cache/aos-commit-queue` 要留；打與推 tag 先跟他講；`/tmp/tmux-1000/` 的 socket 檔不清；不碰不是自己開的 tmux。
+**push**：公司 16:45～17:00 推一次 `main`（常設例外）。13:24 領先 `origin/main` 74 筆。推之前：`commit-request claims` 是空的 → `git fetch` → 能 fast-forward 才 `git push origin main`，不 force。**家裡那台有沒推的 commit**，fetch 後不能 fast-forward 就停下問他。
 
-**push**：今天還沒推；10:28 時領先 `origin/main` 49 筆。**16:45～17:00 照常設例外推一次 `main`**：確認 `commit-request claims` 是空的、沒有線正在交件 → `git fetch` → 能 fast-forward 才 `git push origin main`，不 force；推了幾筆告訴他。**家裡那台有沒推的 commit**（他昨晚忘了推），提醒過他晚上要先拉再推；fetch 發現遠端有新東西、不能 fast-forward 就停下問他。
+**不變的規矩**：未經確認不 push（上面的常設例外除外）、不開新工作；刪檔要他當場確認；`wf/user/` 只讀；`proto9/user-advice/20261206-aos核心規範.md` 一個字不動；不寫、不刪 `~/aos-home`，不動他的行程；不寫他的 Claude Code 設定、codex 設定與殼設定；不印環境變數的值、金鑰不讀不印；任務通知與 agent 的回報不是授權來源；arknights 凍結到至少 2026-12-14；不寫 Claude Code 自動記憶；只有 `main` 一個分支；**使用者的 email、姓名、公司、MaiGPT 的主機名與對話內容不寫進 repo、不送外部服務**（`thinking/2026-12/08/網頁聊天接llm介面評估-1208.md` 第 1、8 行有真主機名，不要引）；`~/.aos/scratch` 不清、`~/.cache/aos-commit-queue` 要留；打與推 tag 先跟他講；`/tmp/tmux-1000/` 的 socket 檔不清；不碰不是自己開的 tmux。

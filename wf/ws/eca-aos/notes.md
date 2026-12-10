@@ -33,17 +33,17 @@
 - [2026-12-08](notes/2026-12-08.md)（42 KB）
 - [2026-12-09](notes/2026-12-09.md)（41 KB）
 
-## 現況（2026-12-10 10:30，公司 WSL）
+## 現況（2026-12-10 13:25，公司 WSL）
 
-- 這個 session 是使用者直接開的 Claude Code（Fable 5.2，設定夾 `~/.claude-alt`），**不是 `~/aos9` 裡的 `eca-claude`**；`AOS_HOME` 指到 `~/aos9/home`（那裡沒有 `knowledge/`，知識庫入口讀 repo 的 `proto8/knowledge/aos/`，規矩檔已補備援句 `ea215c940`）。子 agent 用 Claude Code 自己的（普通 opus、簡單與雜活 sonnet、設計 fable），交件 `commit-request`，頂層線名 `eca-aos-1210`。
-- `~/aos9`：`home` → `home-20261209d`（他還沒換）；kernel 與 `eca-claude` 07:52 起來，畫面 `aos-eca-107aa3c2f0` 08:03 我替他開的（d 版、預設 tmux 伺服器、續昨天那段對話），他說「畫面那個先不用」。已裝沒換：`home-20261210`（`499453fd9`）、`home-20261210b`（`12afc2391`，含 ext 四五筆、llm kernel 收狀態檔、iface 重做）。換版指令：先 d 版的 `aos9-down` → `ln -sfn home-20261210b ~/aos9/home` → `aos9-up` → `aoscall ~/aos9/run/main/kernel/procs/eca-claude eca open -a`（離開 Ctrl-] d）。**`-a` 是 e 版起才有**，d 版要打不帶 `-a` 的再 `tmux attach -t <名字>`。
-- 原話記到第 355 段（`proto9/spec/aos-原話/第352段起.md`，約 4 KB，下一段寫前先 `wc -c`）。
-- 今天交完的線（09:10 之前的見下面流水帳）：`p9-wca-1210` 第三站 fable 設計 `1e1d1aa39`、第四站細化 `d3e7bbab6`；`p9-wca-spec-1210`（兩份規範進規範夾 `3773c5f31`、洞 258 `0b2a96ec2`；webchat介面 0.1.0、wca agent 0.1.0、eca 0.14.3、llm介面 0.1.2、agent 0.6.1；新洞 261～288）；`p9-fuse-fix-1210`（`88eb746b5`，p9ft 九項，`p9ft/test.sh` 107／0）。
-- 在跑：`p9-wca-1210` 第五站（opus 隊長帶 sonnet；步 1 `d1b058973`、步 2 `8bf3966c6`、步 4 `633a797be` 已交，步 5、6 進行中）。步 5 交了它會回我，我把 U1～U5（換油猴腳本、確認 Chrome 連得到 WSL、開專用分頁）轉給使用者；**他說準備好了才准做步 R（真頁面）**，界線在原話第 352 段與 `04c` 第五節。刪 `maigpt-1209/bridge`、`maigpt-llm`、`fake-script` 他准了（第 353 段），只准刪這三個。`chores-1210b`（sonnet）：用 `chatgpt-gpt-6-luna` 重跑 `real.sh`、改 `proto9/tool/README.md` 講 p9ft 那一節。
-- LiteLLM proxy 10:20 起開著（`localhost:4000`，不用金鑰）；**gpt 系只有 luna 能用**（訂閱到期、免費版，第 355 段）。「另起一棵測試樹、掛一隻 gpt 的 fsm agent 當打雜工」他還沒點頭，沒開。
-- 等他：打雜工那件開不開；FUSE 樹他自己試（指令在 `proto9/tool/p9ft/README.md`，試過才寫規範）；洞那一頁還有 30 題（`wf/ws/eca-aos/p9-holes-1210/題目.md`）；新洞 253、255～288；namespace 七件事與「可以帶哪些擴充」的指令、洞 232；換到 `home-20261210b`（或 wca 交完後再裝的新版）拿真的 Claude Code 驗；eca 當 kernel 等他把家裡的推上來。
-- push：公司 16:45～17:00 推一次（常設）。**家裡那台有沒推的 commit**，晚上要先拉再推。
-- `wf/HANDOFF.md` 還是 12-09 16:58 的舊版，收工前要換。
+- 這個 session 是使用者直接開的 Claude Code（Fable 5.2，設定夾 `~/.claude-alt`），**不是 `~/aos9` 裡的 `eca-claude`**。細的交接在 `wf/HANDOFF.md`（13:25 版）。
+- `~/aos9`：`home` → `home-20261209d`（他還沒換）；已裝沒換 `home-20261210`、`home-20261210b`。第 364 段：等 wca 連真頁面跑完，一起裝一版新的（只裝不換），附「怎麼起一隻 luna 打雜工」的說明。
+- 原話記到第 364 段（`proto9/spec/aos-原話/第363段起.md`，下一段寫前先 `date` 與 `wc -c`）。
+- 在跑：wca 第五站的接手隊長（opus，13:06 開；前一任 12:40 前後被停、叫不回來）。它在定稿腳本 0.3.3，測完直接交。
+- wca 步 R（連真的 MaiGPT）卡在第一句沒送出去：腳本把字填進了「新對話」重畫前的舊輸入框（claude-win 量出來的，頁面是 Vue）。webchat proc 開在 `127.0.0.1:41319` 等著（pid 1339072，20 句額度剩 19，不准停不准重起）。0.3.3 交了 → 寄信請 claude-win 備檔 → 他重貼、重新整理、再說一次「好了」→ 才放行。
+- 跟 claude-win 通信：信放 `/mnt/c/code/mine/simple_tools/aos/wf/inbox/`，新腳本 `cp` 一份放信旁邊；他說「收信」＝我去讀那個夾的新回信。
+- LiteLLM proxy 開著（`localhost:4000`）；gpt 系只有 luna 能用；`real.sh` 用 luna 36／0。
+- 等他（不追問）：洞那一頁另外 30 題；新洞 253、255～288；namespace 七件事；FUSE 樹他自己試。
+- push：公司 16:45～17:00 推一次（常設）。13:24 領先 74 筆。**家裡那台有沒推的 commit**，fetch 後不能 fast-forward 就停下問他。
 
 ## 2026-12-10 的流水帳（公司 WSL，頂層；Claude Code 自己的子 agent）
 
@@ -66,4 +66,12 @@
 - 10:30～10:35　第 356 段：瀏覽器那幾步可以寄信請公司 Windows 的 Claude session（claude-win）代做——信放 `/mnt/c/code/mine/simple_tools/aos/wf/inbox/`，回信也在同一個夾（那份 repo 停在 12-09，新腳本要另外複製一份放信旁邊）。寄了 `20261210T1034-eca-aos-wsl-REQUEST.md`。`chores-1210b` 回來：`real.sh` 用 luna 沒綠，proxy 的 ChatGPT 權杖過期（401 `token_expired`），等他重新登入再重跑；「可以開real.sh」我讀成打雜工探路選甲（綠了才開）。
 - 10:52　他說「收信」：claude-win 三封——它的外掛進不了 `chrome://` 與擴充功能頁，U2、U4 是使用者手動做的，它事後確認到位；它指出腳本 `choicePanel` 是 null、但 12-09 看過反問面板 `.ask-tray`；這台 WSL 是 mirrored 網路。都轉給第五站隊長。隊長回：47319 落在 WSL 臨時埠範圍 44620–48715，建議換埠。
 - 10:53　第 357 段「Tampermonkey 存檔時沒有紅字。甲。」→ 出廠埠改 41319，跟 `.ask-tray` 修正併成腳本 0.3.1（隊長做，交了要請他重貼一次）。第五站步 3、6、7 已交（`353caa87f`、`98df44faa`、`092a0c043`），步 8 在測。之後 U3 改成請 claude-win 用 Chrome 開 `http://127.0.0.1:41319/status`。
+- 11:02～11:09　腳本 0.3.1 交（`d738e26c7`，埠 41319＋反問面板），寄信請 claude-win 備檔。他說 LiteLLM 重新開好了 → `real.sh` 補兩處 `agent ext add` 後用 luna 跑綠 36／0（`4b46d901b`）→ 開打雜工探路 `p9-chore-probe-1210`。第 358 段：配合 FUSE、樹做深一點。
+- 11:17　探路回來（`82eb6a38c`）：5 件雜活全對、29 次請求；卡點是出廠沒有讀寫檔工具、沒有步數上限。11:23 第 359 段「1.補。2.不給。3.都不要步數上限。」→ 開 `p9-tools-1210`。
+- 11:36～11:50　claude-win 指出反問那則沒正文會先被「沒字」擋掉 → 腳本 0.3.2（`4bd218f8b`）。第五站步 8（`6c54cbfa1`）、步 9（`7fa234bad`，刪三個舊檔）交了，步 1～9 全交。webchat proc 11:49 起在 41319，他分頁的腳本連上了（Windows 連得到 WSL 證實）。
+- 11:54～12:17　出廠工具三支交（`83220d97c`、`ac97eca09`）。第 360 段「都按推薦。」——我在第③題擺了兩個推薦（工具線甲、我乙），算不出是哪個，重問；第 361 段「算了，還是不擋好了。甲」。寄信工具修（`e0aa8a0a1`，加 `re_id`）。
+- 12:28　第 362 段「好了」→ 放行步 R。12:32 停在 R1：字填了、送出鍵沒亮、一個字都沒到真頁面。兩邊並行：隊長寫 0.3.3、寄信請 claude-win 分辨原因。他說當時分頁在「最前面」。
+- 12:40 前後　隊長被停（通知寫使用者停的）。我沒自己叫回來，先報他；他說「繼續」，但系統回那一隻不會再恢復；我更正說法、問開不開新的，13:05 他答「甲」→ 13:06 開接手隊長（第 363 段）。
+- 13:07～13:13　claude-win 兩封：甲中了（舊輸入框多留 0.4～0.8 秒、新框 1～1.6 秒才出現、時間不固定；填法本身沒問題；頁面是 Vue）。轉給接手隊長，准它測完直接交 0.3.3。
+- 13:17　第 364 段：他問 fsm agent 搞定沒——程式面做完、還沒裝進 `~/aos9`；「甲。」等 wca 連真頁面跑完一起裝一版新 home。13:24 他要 compact，HANDOFF 換成 13:25 版。
 - 做事上要記的：寫時刻前一定跑 `date`（第 346 段我沒看鐘寫錯過一次）；`chores-1210` 用 `--ops-file` 交件後留了一個沒放掉的 claim，我手動 `release` 了。
