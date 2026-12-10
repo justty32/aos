@@ -1,5 +1,5 @@
 #!/bin/bash
-# test.sh: checks the minimal tool pack (proto9/tool: base/ seven tools + lib/aostool) -- each tool folder against tooldef (its own reading, then proto9/py/iface-check with the interface proto9/iface/tooldef, also on a few bad fake tools), each tool run by hand, then on running agents of the agent-1207 prototype (source tools/ and tools add, tools ls -j, tools call each, the fake model calling them, mail between two agents), all from a copy of the pack outside the repo. Prints PASS/FAIL per item and "TOTAL: N PASS, M FAIL".
+# test.sh: checks the minimal tool pack (proto9/tool: base/ ten tools + lib/aostool) -- each tool folder against tooldef (its own reading, then proto9/py/iface-check with the interface proto9/iface/tooldef, also on a few bad fake tools), each tool run by hand, then on running agents of the agent-1207 prototype (source tools/ and tools add, tools ls -j, tools call each, the fake model calling them, mail between two agents), the three file tools (test-files.sh, section 4f), all from a copy of the pack outside the repo. Prints PASS/FAIL per item and "TOTAL: N PASS, M FAIL".
 # usage: proto9/tool/test.sh PROTO [PACK [SCRATCH]] > out.txt 2>&1
 #   PROTO   a folder holding the agent-1207 prototype (kernel, aoscall, agent-src, fake-llm), e.g. a `git archive` copy of it
 #   PACK    the pack (holds base/ and lib/); default: the folder this script is in. PACK/../py/iface-check and
@@ -22,7 +22,7 @@ mkdir -p "$SCR" || exit 2
 W=$(mktemp -d "$SCR/test-$(date +%Y%m%d-%H%M%S)-XXXX") && W=$(cd "$W" && pwd) || exit 2     # absolute: iface-check takes absolute paths only
 nocli_scratch tool/test.sh "$W" || { rmdir "$W"; exit 2; }
 echo "scratch: $W"
-TOOLS="now json_get json_ls index_view mail_send mail_ls mail_show"
+TOOLS="now json_get json_ls index_view mail_send mail_ls mail_show read_file list_dir write_file"
 C=$PROTO/aoscall
 PASS=0; FAIL=0; KPID=
 ok() { PASS=$((PASS+1)); echo "PASS $1"; }
@@ -52,7 +52,7 @@ done
 BEFORE=$(snap)
 
 echo; echo "# 2. the tool folders (tooldef 0.2.0 rule 1)"
-c "2.1 base/ holds the seven tools and nothing else" bash -c '[ "$(ls -A "$0" | LC_ALL=C sort | tr "\n" " ")" = "index_view json_get json_ls mail_ls mail_send mail_show now " ]' "$TP/base"
+c "2.1 base/ holds the ten tools and nothing else" bash -c '[ "$(ls -A "$0" | LC_ALL=C sort | tr "\n" " ")" = "index_view json_get json_ls list_dir mail_ls mail_send mail_show now read_file write_file " ]' "$TP/base"
 for t in $TOOLS; do
   c "2.2 $t/.exec is an executable file (a folder is called through .exec, base call rule 2)" test -f "$TP/base/$t/.exec" -a -x "$TP/base/$t/.exec"
   OUT=$(python3 -I - "$TP/base/$t/tooldef.json" "$t" <<'EOF' 2>&1
@@ -167,12 +167,12 @@ OUT2=$("$C" "$K" kernel exec "$W/defs/bob" 2>&1); B=$K/kernel/procs/$(printf '%s
 waitfor '[ -S "$A/.sock" ] && [ -S "$B/.sock" ]' 300 && ok "4.2 alice (cwd = the data folder) and bob are up" || no "4.2 alice and bob are up" "$OUT / $OUT2"
 [ ${#A} -gt 108 ] && ok "4.3 the agents' roots are longer than 108 bytes (${#A})" || no "4.3 long roots" "${#A}"
 RC=0; for t in $TOOLS; do o=$("$C" "$B" agent tools add "$TP/base/$t" 2>&1) || { RC=$?; OUT=$o; }; done
-want "4.4 bob: agent tools add <abs path> for each of the seven -> 0" 0 ''
+want "4.4 bob: agent tools add <abs path> for each of the ten -> 0" 0 ''
 for P in "$A" "$B"; do
   n=$(basename "$P")
   OUT=$("$C" "$P" agent tools ls -j 2>&1); RC=$?
   GOT=$(printf '%s\n' "$OUT" | python3 -I -c 'import json, sys; print(" ".join(sorted(json.loads(l)["name"] for l in sys.stdin if l.strip())))' 2>&1)
-  [ $RC = 0 ] && [ "$GOT" = "index_view json_get json_ls mail_ls mail_send mail_show now" ] && ok "4.5 $n: agent tools ls -j -> the seven" || no "4.5 $n: tools ls -j" "rc=$RC: $GOT"
+  [ $RC = 0 ] && [ "$GOT" = "index_view json_get json_ls list_dir mail_ls mail_send mail_show now read_file write_file" ] && ok "4.5 $n: agent tools ls -j -> the ten" || no "4.5 $n: tools ls -j" "rc=$RC: $GOT"
   DESC=$(printf '%s\n' "$OUT" | grep '"name": "now"' | python3 -I -c 'import json, sys; print(json.loads(sys.stdin.read())["description"])' 2>&1)
   [ "$DESC" = "$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["description"])' "$TP/base/now/tooldef.json")" ] \
     && ok "4.6 $n: the description sent to the model is the tooldef's" || no "4.6 $n: description" "$DESC"
@@ -226,6 +226,8 @@ pc "$A/llm" call hi; want "4.34 ... call(A/llm, call hi) is the same" 0 '^llm/ca
 pc "$A" llm .. llm call; [ "$RC" != 0 ] && ! printf '%s' "$OUT" | grep -q 'llm/call of' && ok "4.35 ... '..' is not walked: call(A, llm .. llm call) goes to alice itself (not a path), rc $RC" || no "4.35 .. not walked" "rc=$RC: $OUT"
 pc "$A" state; want "4.36 ... call(A, state): the readable A/state comes last, alice answers (running)" 0 '^running$'
 pc "$W/nobody" agent mail ls; want "4.37 ... nothing there -> NotRunning (the mail tools say AgentDown)" 99 '^NotRunning: nothing to call'
+
+. "$PACK/test-files.sh"      # 4f: read_file, list_dir, write_file (by hand, then through alice, bob and the fake model)
 
 echo; echo "# 5. stop"
 for p in "$A" "$B"; do "$C" "$K" kernel kill "$(basename "$p")" >/dev/null 2>&1; done

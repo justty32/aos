@@ -1,4 +1,4 @@
-proto9 的最小工具包：七支工具（時間、讀 JSON／md、看 index、寄信收信），每支照 tooldef 0.2.0 包成一個工具夾，只用 Python 標準庫。
+proto9 的最小工具包：十支工具（時間、讀 JSON／md、看 index、寄信收信、讀文字檔、列夾、寫檔），每支照 tooldef 0.2.0 包成一個工具夾，只用 Python 標準庫。
 
 # proto9/tool：最小工具包
 
@@ -17,6 +17,9 @@ proto9 的最小工具包：七支工具（時間、讀 JSON／md、看 index、
 | `mail_send` | 寄信：`to`（對方 agent 的根，絕對路徑）或 `re`（回哪一封）；`status`、`title`、`text`、`keep` | 新寫，接 `$AOS_AGENT_SELF agent mail send … -j` |
 | `mail_ls` | 列自己的信（號碼、in/out、new/seen、status、對方、時間、標題）；`new`、`all`、`n`；空的印 `[no letters]` | 新寫，接 `agent mail ls` |
 | `mail_show` | 看第 `n` 封；看完就沒，`keep` 留著 | 新寫，接 `agent mail show` |
+| `read_file` | 原樣印一個文字檔；`start`（第幾行起）、`lines`（幾行）、`max_bytes`（預設 20000、最多 200000）；印不完最後一行 `[more] … next: "start": N` | 12-10 新寫（使用者第 359 段） |
+| `list_dir` | 列一個夾：一行「名字 TAB file／folder／link／fifo… TAB 大小或連結指到哪」；`depth`（最多 10）、`offset`、`limit`（預設 200） | 12-10 新寫 |
+| `write_file` | 寫檔，**只准寫在 cwd 底下**；`mode`：`new`（預設，已經有就不寫）、`replace`、`append`；缺的夾自己建 | 12-10 新寫 |
 
 參數一律是 stdin 的一個 JSON 物件（tooldef 第2條），結果印 stdout；失敗印一行 `<工具>: error: <代號> <原因>`、退 1。相對路徑照 cwd 算（agent 叫工具時 cwd 是 agent 的，agent 第28條）。三支 mail 靠 env 的 `AOS_AGENT_SELF` 知道自己是哪隻（agent 第17條：agent 叫工具時會給），要那隻 agent 在跑（mail 第4條）。
 
@@ -31,13 +34,24 @@ proto9/tool/
 │   ├── index.py     index_view（從 proto8 index.py 抄，只改讀檔那幾處）；12-10 照 300 行上限拆出兩個：
 │   │                indexmd.py（讀 md 的那幾支）、indexline.py（一項印成一行、解 $ref）
 │   ├── mdpath.py、refpath.py   照抄 proto8，程式沒改；12-10 mdpath.py 把一行一行的小零件（圍欄、標題、清單、表格）拆到 mdblock.py
+│   ├── fsguard.py   read_file、list_dir、write_file 共用：限時 15 秒、錯誤、種類名、找不到時指最近一個在的夾
+│   ├── readfile.py、listdir.py、writefile.py   那三支的本體
 │   ├── call.py      照基礎通用規範 0.3.0・呼叫第4條找（預設深的先）、叫一次、拆收尾（自己執行、.sock、.in/.out；長路徑走 /proc/self/fd）
 │   └── mail.py      三支 mail 的參數 → `agent mail …` 的 argv
 ├── p9ft/            給人用的掛樹（見下面「給人用的：p9ft/ 掛樹」；不是 agent 的工具、不裝）
-└── test.sh
+├── test.sh
+└── test-files.sh    test.sh 第 4f 節（那三支），由 test.sh 讀進來跑
 ```
 
 跟 proto8 那幾支不一樣的地方：參數只走 stdin（沒有旗標、`--help`）；錯誤行只印 stdout；沒有 `$AOS_WS`（相對路徑照 cwd）；上限只看參數（不看 `AOS_JSON_MAX_*`）；`json_get`／`json_ls` 不再叫 `aos-json`。不依賴原型、`proto9/py`、`proto9/iface`、proto8 的任何東西。
+
+## 讀檔、列夾、寫檔三支（12-10，線 p9-tools-1210）
+
+使用者 12-10 第 359 段答打雜工探路的三題：「1.補。2.不給。3.都不要步數上限。」——補這三支；**不給跑指令的工具、一輪不設步數上限**。
+
+- **寫的範圍**：只准寫在 cwd 底下。agent 的工作夾就是它這個 proc 的 cwd（agent・執行中的本體第28條：proto8 的工作夾不搬，用 proc 的 cwd；工具在 proc 的 cwd 跑）。不比字串前綴：從 cwd 開夾的 fd 一段段往下走，每段 `O_NOFOLLOW`，遇到連結自己讀出指向、接回去再走，每一跳都檢查；`..` 退到 cwd 上面、絕對路徑不在 cwd 底下、連結指出去（相對、絕對、連結套連結、最後一段本身是連結）都擋。先空走一遍全過了才真的建夾寫檔，被擋的那次什麼都不留。另外**不寫進 agent 自己的本體夾**（`AOS_AGENT_SELF`）：沒給 `--cwd` 起的 agent，cwd 就是本體夾（kernel 第5條），那裡是它的狀態——這時寫檔一律回 `OwnBody`，叫它要一個工作夾。
+- **讀與列的範圍不限**（使用者只限了寫）；只防卡住：碰檔案系統的事最多等 15 秒（FUSE 掛載不回、特殊檔），超過回 `TimedOut`；`read_file` 只開一般檔（fifo、裝置不開，所以不會等寫的人、不會讀 `/dev/zero` 讀不完）。
+- **錯誤**（一行 `<工具>: error: <代號> <原因>`、退 1；原因都說下一步怎麼做）：`FileMissing`（指最近一個在的夾叫它 list_dir）、`IsFolder`（讀檔給了夾 → 叫它用 list_dir）、`NotAFolder`（列夾給了檔 → 叫它用 read_file）、`NotText`（前 8192 bytes 有 NUL）、`NotAFile`（fifo 等）、`StartPastEnd`（說檔有幾行）、`NoPermission`、`TimedOut`；寫檔另有 `OutsideCwd`、`LinkOutside`、`LinkLoop`、`OwnBody`、`Exists`（叫它改 `replace` 或 `append`）、`HardLinked`（append 到有別的硬連結的檔；`replace` 是寫新檔再 rename，不改到別處那份）。不是合法 UTF-8 的照印、壞 byte 換 U+FFFD、多一行 `[note]`。
 
 ## 怎麼加進一隻 agent
 
@@ -60,7 +74,7 @@ proto9/tool/test.sh "$P/proto9/experiments/agent-1207" proto9/tool ~/.aos/scratc
 
 第一個參數是原型夾（要有 `kernel`、`aoscall`、`agent-src`、`fake-llm`）；第二個是工具包（預設＝腳本所在的夾）；第三個是暫存放哪（預設 `~/.aos/scratch/tool`，留著不刪）。不連網、用假模型；整支 300 秒上限；只收自己起的 kernel。最後一行 `TOTAL: N PASS, M FAIL`。
 
-它做的：把工具包抄到暫存夾、從那份跑（確認不指回 repo）；七個 tooldef.json 的格式；每支直接跑（含錯誤）；照安裝佈局擺一次看找不找得到 lib；起一個 kernel 和兩隻 agent（根基故意超過 108 bytes），一隻用原始碼夾的 `agent/tools/`、一隻用 `tools add`，`tools ls -j`、每支 `tools call`、假模型叫 `now`／`json_get`／`mail_send`、兩隻互寄信回信；最後沒留行程、工具包那份沒被寫東西。12-09 在 `964a23cea` 的原型複本上跑：91 PASS、0 FAIL，約 3 秒；第十五輪加 2.9～2.14 與 4.33～4.37 後在 `b65c826a9` 的原型複本上跑：113 PASS、0 FAIL。
+它做的：把工具包抄到暫存夾、從那份跑（確認不指回 repo）；十個 tooldef.json 的格式；每支直接跑（含錯誤）；照安裝佈局擺一次看找不找得到 lib；起一個 kernel 和兩隻 agent（根基故意超過 108 bytes），一隻用原始碼夾的 `agent/tools/`、一隻用 `tools add`，`tools ls -j`、每支 `tools call`、假模型叫 `now`／`json_get`／`mail_send`、兩隻互寄信回信；第 4f 節（`test-files.sh`）是讀檔、列夾、寫檔三支：每種讀法與錯誤、寫檔被擋的每一種逃法（並確認外面什麼都沒多）、限時、經 alice／bob／假模型叫；最後沒留行程、工具包那份沒被寫東西。12-10 加三支後在 `6b709ddc9` 的原型複本上跑：189 PASS、0 FAIL（第 4f 節 67 項）。12-09 在 `964a23cea` 的原型複本上跑：91 PASS、0 FAIL，約 3 秒；第十五輪加 2.9～2.14 與 4.33～4.37 後在 `b65c826a9` 的原型複本上跑：113 PASS、0 FAIL。
 
 ## 給人用的：`aoscall` 介面（12-09，使用者第 282、283 段）
 

@@ -1,0 +1,33 @@
+{
+ "name": "read_file",
+ "description": "Print a text file as it is. A big one comes a part at a time: a last line [more] says the next \"start\".",
+ "inputSchema": {
+  "type": "object",
+  "properties": {
+   "path": {
+    "type": "string",
+    "description": "the file, relative to the cwd or absolute"
+   },
+   "start": {
+    "type": "integer",
+    "minimum": 1,
+    "description": "first line to show, default 1"
+   },
+   "lines": {
+    "type": "integer",
+    "minimum": 1,
+    "description": "most lines to show"
+   },
+   "max_bytes": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 200000,
+    "description": "most bytes to show, default 20000"
+   }
+  },
+  "required": [
+   "path"
+  ],
+  "additionalProperties": false
+ }
+}
