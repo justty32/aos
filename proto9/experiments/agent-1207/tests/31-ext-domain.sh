@@ -1,4 +1,4 @@
-# tests/31-ext-domain.sh: run.sh section 31 (12-09, user paragraphs 309-314, line p9-ext-switch-1209): ext at each level, taken on while running -- X ext (the domains on X: agent, eca, kernel; "X ext add kernel" makes it a kernel at once, no restart: X/kernel/ made and served, its tools get AOS_KERNEL = itself, a subagent under it), X agent ext (goal, ...), X eca ext (eca-a2a); ls one name a line (a name not known: TAB not-known), add (kept across kill / start; the source's meta not written; already -> 0; not known or not now -> 1); a plain kernel: K ext ls = kernel. Uses section 30's mk30, up30 and the tool kenv. Sourced by run.sh in order. Not a script of its own.
+# tests/31-ext-domain.sh: run.sh section 31 (12-09, user paragraphs 309-314, line p9-ext-switch-1209): ext at each level, taken on while running -- X ext (the domains on X: agent, eca, kernel; "X ext add kernel" makes it a kernel at once, no restart: X/kernel/ made and served, its tools get AOS_KERNEL = itself, a subagent under it), X agent ext (goal, ...), X eca ext (eca-a2a); ls one name a line (what it has: a name not known was not taken on, user 12-09 paragraph 340), add (kept across kill / start; the source's meta not written; already -> 0; not known or not now -> 1); a plain kernel: K ext ls = kernel. Uses section 30's mk30, up30 and the tool kenv. Sourced by run.sh in order. Not a script of its own.
 echo; echo "# 31. ext at each level: X ext, X agent ext, X eca ext (ls, add; taken on while running)"
 EA=(agent ext); EE=(eca ext)
 
@@ -47,8 +47,9 @@ xt "31.5 ... X agent ext ls the same" 0 '^goal$' "$C" "$X30" "${EA[@]}" ls
 "$C" "$K" kernel rm --kill "$I30" > /dev/null
 
 mk30 "$W/s31u" '{"ext": ["goal", "nosuch"]}'; up30 "$W/s31u"
-xt "31.6 ext [goal, nosuch]: ls lists both, the one not known marked" 0 "^nosuch${TAB}not-known\$" "$C" "$X30" "${EA[@]}" ls
-c "31.6 ... (goal plain)" has goal
+x "$C" "$X30" "${EA[@]}" ls
+c "31.6 ext [goal, nosuch]: ls lists goal only (nosuch was not taken on: paragraph 340)" [ "$OUT" = goal ]
+c "31.6 ... and X/agent/meta.json registers goal only" grep -qx '{"ext": \["goal"\], "ext-original": \["goal"\]}' "$X30/agent/meta.json"
 "$C" "$K" kernel rm --kill "$I30" > /dev/null
 xt "31.7 a plain kernel: K ext ls -> kernel" 0 '^kernel$' "$C" "$K" ext ls
 xt "31.7 ... K/ext ls too" 0 '^kernel$' "$C" "$K/ext" ls

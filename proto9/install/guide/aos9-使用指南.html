@@ -1288,18 +1288,20 @@ echo&#9;Say the text back.</pre></div>
   <li><code>aoscall $X agent ext ls</code>：agent 自己的擴充（goal、compact、tools-call、llm-self、aos-mcp）。</li>
   <li><code>aoscall $X eca ext ls</code>：eca 的擴充（eca-a2a），只有 eca 收。</li>
 </ul>
-<p>原始碼夾裡怎麼寫：<code>.aosm</code> 只指路，清單寫在它指到的那份 meta 的 <code>"ext"</code>。</p>
-<div class="cmd np"><pre><code>echo '{"lookup": "shallow", "meta": "meta.json", "agent": "agent/meta.json"}' &gt; $D/.aosm
-echo '{"ext": ["kernel"]}' &gt; $D/meta.json
+<p>原始碼夾裡怎麼寫：每一級自己一個 <code>.aosm</code>，用 <code>"meta"</code> 指那一級的 meta，清單寫在那份 meta 的 <code>"ext"</code>。</p>
+<div class="cmd np"><pre><code>echo '{"lookup": "shallow", "meta": "meta.json"}' &gt; $D/.aosm
+echo '{"ext": ["agent", "kernel"]}' &gt; $D/meta.json
+echo '{"meta": "meta.json"}' &gt; $D/agent/.aosm
 echo '{"ext": ["goal"]}' &gt; $D/agent/meta.json</code></pre><button class="cp" type="button">複製</button></div>
 <ul>
-  <li>路徑從原始碼夾算（也可以寫絕對的）。最上層的 <code>meta.json</code> 只寫額外多帶的平級領域（目前只有 <code>kernel</code>），agent 本來就有、不用寫。eca 的寫 <code>"eca": "eca/meta.json"</code>，那份裡 <code>{"ext": ["eca-a2a"]}</code>。</li>
-  <li><b>沒寫就不帶</b>：<code>.aosm</code> 沒有那個鍵、指到的檔不在、裡面沒有 <code>"ext"</code>，都是一個也不帶。上面做出來的 dan 就是這樣：不是 kernel，也沒有 goal。</li>
+  <li>路徑從那一級的夾算（也可以寫絕對的）。最上層的 <code>meta.json</code> 寫這隻有哪些領域：<code>agent</code>、<code>eca</code>（llm 是 <code>eca-llm</code> 的）、<code>kernel</code>。eca 那一級寫在 <code>$D/eca/.aosm</code>（<code>{"meta": "meta.json"}</code>）與 <code>$D/eca/meta.json</code>（<code>{"ext": ["eca-a2a"]}</code>）。</li>
+  <li><b>沒寫就不帶</b>：那一級沒有 <code>.aosm</code>、沒有 <code>"meta"</code>、指到的檔不在、裡面沒有 <code>"ext"</code>，那一級都是一個也不帶。上面做出來的 dan 就是這樣：不是 kernel，也沒有 goal。</li>
+  <li><b>清單是「要帶哪些」，有沒有看實際</b>：agent 一直在；eca 看 llm 是不是 <code>eca-llm</code>；kernel 要真的起來了才算。最上層寫了 <code>eca</code>、llm 卻不是 <code>eca-llm</code>，照樣起，<code>agent status</code> 多一行 <code>warning: "eca" is in the top-level ext list but it is not there …</code>。</li>
   <li><b>跑著也能帶上</b>，不用重起、對話不丟：<div class="cmd"><pre><code>aoscall $X ext add kernel</code></pre><button class="cp" type="button">複製</button></div>當場就是 kernel（<code>aoscall $X kernel ls</code> 叫得到）；<code>aoscall $X agent ext add goal</code>、<code>aoscall $X eca ext add eca-a2a</code> 同理。帶上的記在它自己那份裡，停了再起還在；原始碼夾不會被改。拿掉（rm）還沒有。</li>
-  <li><b>它自己那份在哪</b>：跑起來的那隻每一級一份 <code>meta.json</code>：<code>$X/meta.json</code>（kernel 這類平級領域）、<code>$X/agent/meta.json</code>、<code>$X/eca/meta.json</code>（是 eca 才有）。裡面 <code>"ext"</code> 是現在帶的全部，<code>"ext-original"</code> 是一開始有的（第一次起來時從原始碼夾抄的），<code>"ext-added"</code> 是後來 <code>ext add</code> 的，<code>"ext-deleted"</code> 是拿掉的（現在沒有指令寫它）。例如 <code>{"ext": ["goal", "compact", "tools-call"], "ext-original": ["goal", "compact"], "ext-added": ["tools-call"]}</code>。停著時改 <code>"ext"</code>、再起就照新的帶。</li>
+  <li><b>它自己那份在哪</b>：跑起來的那隻每一級一份 <code>meta.json</code>（旁邊一個 <code>.aosm</code> 指著它），記的是實際帶上的：<code>$X/meta.json</code>（agent、eca、kernel 這些平級領域）、<code>$X/agent/meta.json</code>、<code>$X/eca/meta.json</code>（是 eca 才有）。裡面 <code>"ext"</code> 是現在帶的全部，<code>"ext-original"</code> 是一開始有的（第一次起來時從原始碼夾抄的），<code>"ext-added"</code> 是後來 <code>ext add</code> 的，<code>"ext-deleted"</code> 是拿掉的（現在沒有指令寫它）。例如 <code>{"ext": ["goal", "compact", "tools-call"], "ext-original": ["goal", "compact"], "ext-added": ["tools-call"]}</code>。停著時改 <code>"ext"</code>、再起就照新的帶（帶不上的不記）。跑著時改這些檔沒有作用。</li>
   <li>沒帶的叫了回 2：<code>aoscall $X kernel ls</code> 印 <code>this agent is no kernel …</code>；<code>agent goal</code>、<code>agent compact</code>、<code>agent tools call</code> 印 <code>… does not carry the extension …</code>。</li>
   <li>不是 kernel 的 agent：它的工具拿到的 <code>AOS_KERNEL</code> 是管它的那個 kernel，要起別的 agent 就請那個 kernel 起，起出來跟它平放。附的 <code>eca-claude</code>、<code>eca-claude-sub</code> 就是這樣（跟它說「請你成為 kernel 吧」，它會自己跑 <code>ext add kernel</code>）；<code>alice</code>、<code>eca</code> 是 kernel。</li>
-  <li>清單裡寫了認不得的名字：照樣起，<code>agent status</code> 多一行 <code>warning: "…" in the source's … ext list is not known here</code>，<code>$X/log</code> 也有；<code>ext ls</code> 照實列、後面標 <code>not-known</code>。</li>
+  <li>清單裡寫了認不得的名字：照樣起，<code>agent status</code> 多一行 <code>warning: "…" in the … ext list is not known here …; not taken on</code>，<code>$X/log</code> 也有；那個名字沒帶上，<code>ext ls</code> 不列。</li>
   <li>原始碼夾的清單只在第一次起來（<code>kernel exec</code>）時讀，之後 <code>kernel kill</code>／<code>start</code> 都用它自己記的。</li>
 </ul>
 </div></details>
@@ -1353,8 +1355,8 @@ tool results: HELLO</pre></div>
 </div></details>
 
 <details><summary>.aosm 要不要寫</summary><div class="d">
-<p>附的夾都有一個 <code>.aosm</code>，內容 <code>{"lookup": "shallow"}</code>。自己做的不寫，一般也一樣能用。只有 <code>agent/llm</code> 被設成有執行權時才有差：沒寫的話 <code>aoscall $D agent llm</code> 會去執行那個一行文字檔，回 126、印一行 <code>error: aoscall: cannot run …: Exec format error</code>。照抄一份比較保險：</p>
-<div class="cmd"><pre><code>echo '{"lookup": "shallow"}' &gt; $D/.aosm</code></pre><button class="cp" type="button">複製</button></div>
+<p>附的夾最上層都有一個 <code>.aosm</code>，有 <code>"lookup": "shallow"</code>（agent 的夾還有指清單的 <code>"meta"</code>，見上面「帶哪些擴充」）。自己做的不寫 <code>lookup</code>，一般也一樣能用。只有 <code>agent/llm</code> 被設成有執行權時才有差：沒寫的話 <code>aoscall $D agent llm</code> 會去執行那個一行文字檔，回 126、印一行 <code>error: aoscall: cannot run …: Exec format error</code>。照抄一份比較保險：</p>
+<div class="cmd"><pre><code>echo '{"lookup": "shallow", "meta": "meta.json"}' &gt; $D/.aosm</code></pre><button class="cp" type="button">複製</button></div>
 </div></details>
 
 <h3>kernel 底下再起一個 kernel</h3>

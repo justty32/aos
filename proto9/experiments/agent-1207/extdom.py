@@ -1,51 +1,48 @@
-# extdom.py: ext on its own, apart from agents (user 12-09 paragraphs 299, 309-314) -- every level may have an ext that says what the level under it carries: X ext (the domains on X side by side: agent, eca, kernel), X agent ext (goal, compact, ...), X eca ext (eca-a2a). read_ext reads one level's list from a source folder (S/.aosm points a key at a meta: "meta" for X's own, "agent", "eca"; its "ext" lists them; nothing written = none); the running thing keeps its own copy in a meta.json a level (meta_path, read_meta, carried, write_meta); ExtList is one level's list (the unit: ext ls, ext add <name>; what taking one on does is registered by the owner, e.g. the agent makes its kernel part for kernel). It knows nothing of agents; the plain kernel uses it too.
+# extdom.py: ext on its own, apart from agents (user 12-09 paragraphs 299, 309-314, 337-340; ext-common rules 1-7) -- every level may have an ext that says what the level under it carries: X ext (the domains on X side by side: agent, eca, kernel), X agent ext (goal, compact, ...), X eca ext (eca-a2a). Each level has a .aosm of its own whose "meta" points at that level's meta (a source folder's and a running thing's alike); read_ext reads one level's list from a source folder (nothing written = none); the running thing keeps its own copy, the register, in a meta.json a level (meta_path, read_meta, carried, enlist, write_meta: written after a thing is taken on, never read to tell what is there); ExtList is one level's list (the unit: ext ls, ext add <name>; what taking one on does is the owner's, e.g. the agent makes its kernel part for kernel, and only what was taken on is registered). It knows nothing of agents; the plain kernel uses it too.
 import json, os, threading
 
 import aoslib as L
 
-USAGE = 'ext ls | ext add <name>   (what the level under it carries; add takes one on now and keeps it)'
+USAGE = 'ext ls | ext add <name>   (what the level under it carries; add takes one on now and registers it)'
+AOSM = {'meta': 'meta.json'}       # a running thing's level: its .aosm points at its own meta.json (ext-common rule 6)
 
 
-def read_ext(S, domain):
-    """S/.aosm -> the meta of `domain` -> its "ext": (the names as written, dropping repeats; warnings). Nothing there
-    (no .aosm, not JSON, no key, the meta not there, no "ext") is none and says nothing; a meta or a list written wrong
-    is none too, with one warning."""
+def read_ext(d, level):
+    """d/.aosm -> its "meta" -> that meta's "ext" (d: the folder of one level of a source, e.g. S or S/agent; ext-common
+    rule 5): (the names as written, dropping repeats; warnings). Nothing there (no .aosm, not JSON, no "meta", the meta not
+    there, no "ext") is none and says nothing; a meta or a list written wrong is none too, with one warning."""
     try:
-        with open(os.path.join(S, '.aosm'), encoding='utf-8') as fh:
+        with open(os.path.join(d, '.aosm'), encoding='utf-8') as fh:
             m = json.load(fh)
     except (OSError, ValueError):
         return [], []
-    if not isinstance(m, dict) or domain not in m:
+    if not isinstance(m, dict) or 'meta' not in m:
         return [], []
-    rel = m[domain]
+    rel = m['meta']
     if not isinstance(rel, str) or not rel:
-        return [], [f'{S}/.aosm: "{domain}" is not a path to a meta file; no {domain} extensions carried']
-    p = os.path.normpath(rel if os.path.isabs(rel) else os.path.join(S, rel))
+        return [], [f'{d}/.aosm: "meta" is not a path to a meta file; nothing in the {level} ext list']
+    p = os.path.normpath(rel if os.path.isabs(rel) else os.path.join(d, rel))
     if not os.path.isfile(p):
         return [], []
     try:
         with open(p, encoding='utf-8') as fh:
-            d = json.load(fh)
+            doc = json.load(fh)
     except (OSError, ValueError) as e:
-        return [], [f'{p}: cannot read it as JSON ({e}); no {domain} extensions carried']
-    if not isinstance(d, dict):
-        return [], [f'{p}: not a JSON object; no {domain} extensions carried']
-    if 'ext' not in d:
+        return [], [f'{p}: cannot read it as JSON ({e}); nothing in the {level} ext list']
+    if not isinstance(doc, dict):
+        return [], [f'{p}: not a JSON object; nothing in the {level} ext list']
+    if 'ext' not in doc:
         return [], []
-    ext = d['ext']
-    if not isinstance(ext, list) or not all(isinstance(x, str) for x in ext):
-        return [], [f'{p}: "ext" is not a list of names; no {domain} extensions carried']
-    out = []
-    for x in ext:
-        if x not in out:
-            out.append(x)
-    return out, []
+    if not isinstance(doc['ext'], list) or not all(isinstance(x, str) for x in doc['ext']):
+        return [], [f'{p}: "ext" is not a list of names; nothing in the {level} ext list']
+    return names_of(doc['ext']), []
 
 
-# ----- the running thing's own copy (ext-common 0.2.0 rule 6; user 12-09 paragraphs 321-323, 335): one meta.json a
-# level, keys "ext" (all it carries now: what counts), "ext-original" (what it had at first: copied from the source on
-# the first start), "ext-added" (taken on later by add), "ext-deleted" (taken away: nothing writes it yet, there is no
-# rm). Where: X's own list in X/meta.json (user 12-09 paragraph 333), a domain's in X/<domain>/meta.json.
+# ----- the running thing's own copy, the register (ext-common rules 6, 7; user 12-09 paragraphs 321-323, 335, 340): one
+# meta.json a level, keys "ext" (all it carries now), "ext-original" (what it had on its first start), "ext-added" (taken
+# on later), "ext-deleted" (gone since). Written after a thing is taken on; what is there is told by what is there, not
+# by this file. Where: X's own list in X/meta.json (paragraph 333), a domain's in X/<domain>/meta.json, each with the
+# level's .aosm beside it (paragraph 339).
 KEYS = ('ext', 'ext-original', 'ext-added', 'ext-deleted')
 
 
@@ -74,14 +71,14 @@ def read_meta(p):
     else:
         why = '' if isinstance(d, dict) else 'not a JSON object'
     if why:
-        return None, [f'{p}: {why}; this run goes on with the list it would have had without it, and does not write '
-                      'it (fix it and start again)']
+        return None, [f'{p}: {why}; this run goes on with the source\'s list, and does not write it (fix it and start '
+                      'again)']
     return d, []
 
 
 def carried(doc):
-    """What it carries now: its "ext" (a hand edit of it counts as it is); with no "ext", ext-original + ext-added, less
-    ext-deleted."""
+    """What it had when it was last registered, to take on at a start: its "ext" (a hand edit of it counts as it is);
+    with no "ext", ext-original + ext-added, less ext-deleted."""
     if isinstance(doc.get('ext'), list):
         return names_of(doc['ext'])
     gone = names_of(doc.get('ext-deleted'))
@@ -89,38 +86,62 @@ def carried(doc):
 
 
 def first_doc(names):
-    """The doc of a level's first start: what it carries is what it had at first."""
+    """The register of a level's first start: what it carries is what it had at first."""
     return {'ext': list(names), 'ext-original': list(names)}
 
 
-def write_meta(p, doc, tmpdir=None):
-    """Only the three keys are ours: what else the file has now (another writer's keys) is kept as it is. tmpdir: where
-    the temp file goes (X/meta.json's in X/agent/, so the top of X gets no stray file even for a moment)."""
-    os.makedirs(os.path.dirname(p), exist_ok=True)
-    cur, _ = read_meta(p)
-    out = {k: v for k, v in (cur or {}).items() if k not in KEYS}
-    out.update({k: doc[k] for k in KEYS if k in doc})
-    tmp = os.path.join(tmpdir or os.path.dirname(p), '.meta.json.tmp')
+def enlist(doc, names):
+    """Register `names` (what it carries now) in doc, in place: "ext" = names; one new to it goes into "ext-added" (out
+    of "ext-deleted"), one gone into "ext-deleted", so the four keys agree."""
+    old = carried(doc)
+    doc['ext'] = list(names)
+    had = names_of(doc.get('ext-original')) + names_of(doc.get('ext-added'))
+    for n in names:
+        if n in names_of(doc.get('ext-deleted')):
+            doc['ext-deleted'] = [x for x in names_of(doc['ext-deleted']) if x != n]
+        if n not in had:
+            doc['ext-added'] = names_of(doc.get('ext-added')) + [n]
+    for n in old:
+        if n not in names and n in had and n not in names_of(doc.get('ext-deleted')):
+            doc['ext-deleted'] = names_of(doc.get('ext-deleted')) + [n]
+
+
+def write_json(p, out, tmpdir=None):
+    tmp = os.path.join(tmpdir or os.path.dirname(p), '.' + os.path.basename(p) + '.tmp')
     with open(tmp, 'w', encoding='utf-8') as fh:
         fh.write(json.dumps(out, ensure_ascii=False) + '\n')
     os.replace(tmp, p)
 
 
+def write_meta(p, doc, tmpdir=None):
+    """The level's meta.json and its .aosm ("meta": "meta.json"). Only the four keys and "meta" are ours: what else the
+    files have now (another writer's keys) is kept as it is. tmpdir: where the temp files go (X's in X/agent/, so the top
+    of X gets no stray file even for a moment)."""
+    d = os.path.dirname(p)
+    os.makedirs(d, exist_ok=True)
+    cur, _ = read_meta(p)
+    out = {k: v for k, v in (cur or {}).items() if k not in KEYS}
+    out.update({k: doc[k] for k in KEYS if k in doc})
+    write_json(p, out, tmpdir)
+    a, _ = read_meta(os.path.join(d, '.aosm'))
+    if (a or {}).get('meta') != AOSM['meta']:
+        write_json(os.path.join(d, '.aosm'), dict(a or {}, **AOSM), tmpdir)
+
+
 def unknown(known, level, names):
-    """A warning for each name in a level's list that it does not know (it is left out; the thing starts anyway)."""
-    return [f'"{n}" in the {level} ext list is not known here (known: {", ".join(known) or "none"}); left out'
+    """A warning for each name in a level's list that it does not know (it is not taken on, nor registered)."""
+    return [f'"{n}" in the {level} ext list is not known here (known: {", ".join(known) or "none"}); not taken on'
             for n in names if n not in known]
 
 
 class ExtList:
     """One level's list (the unit; user 12-09 paragraphs 313, 314: every level may have an ext, and it says what the level
     under it carries): X ext (the domains side by side on X: agent, eca, kernel), X agent ext (goal, compact, ...),
-    X eca ext (eca-a2a). level: its name in messages; known: the names that can be taken on; items(): the list kept
-    (changed in place); base(): names it has anyway, not kept in the list (e.g. "agent" for a running agent); fixed:
-    names known here that cannot be taken on while running; lock; on_add: {name: fn()} run after an add (outside the
-    lock); can_add(): '' or why nothing can be added now; after(): run after every call (e.g. save); meta: (path or
-    None, doc[, tmpdir]) of the thing's own copy (rule 6): an add goes into its "ext" (and "ext-added" when it was not
-    there at first) and is written at once."""
+    X eca ext (eca-a2a). level: its name in messages; known: the names that can be taken on; items(): the list of what
+    was taken on (changed in place); base(): what is there anyway, not kept in the list (e.g. "agent" for a running
+    agent); fixed: names known here that cannot be taken on while running; lock; on_add: {name: fn() -> '' or why it
+    could not be taken on}, run before it is registered; can_add(): '' or why nothing can be added now; after(): run after
+    every call (e.g. save); meta: (path or None, doc[, tmpdir]) of the register (rule 6), written once it was taken on."""
 
     def __init__(self, level, known, items, lock=None, can_add=None, after=None, base=None, fixed=(), meta=None):
         self.level, self.known, self.items = level, tuple(known), items
@@ -134,14 +155,9 @@ class ExtList:
             b = list(self.base()) if self.base else []
             return b + [n for n in self.items() if n not in b]
 
-    def ls_text(self):
-        """One name a line; a name not known at this level gets TAB not-known after it."""
-        ok = self.known + self.fixed + tuple(self.base() if self.base else ())
-        return ''.join(n + ('' if n in ok else '\tnot-known') + '\n' for n in self.names())
-
     def add(self, name):
-        """-> (rc, text): 0 taken on now, or carried already; 1 not known here, cannot be taken on while running, or
-        cannot now (nothing done)."""
+        """-> (rc, text): 0 taken on now and registered, or carried already; 1 not known here, cannot be taken on while
+        running, cannot now, or taking it on failed (nothing registered)."""
         if name in self.names():
             return 0, f'it carries {name} already'
         if name in self.fixed:
@@ -151,28 +167,25 @@ class ExtList:
                        f'{", ".join(self.known + self.fixed) or "none"}); nothing done')
         with self.lock:
             why = self.can_add() if self.can_add else ''
-            if why:
-                return 1, f'ext add: {why}; nothing done'
-            self.items().append(name)
+        if not why and self.on_add.get(name):
+            why = self.on_add[name]()       # take it on first (paragraph 340: registered only once it is there)
+        if why:
+            return 1, f'ext add: {why}; nothing registered'
+        with self.lock:
+            if name not in self.items():
+                self.items().append(name)
             if self.meta:
                 p, doc = self.meta[:2]
-                doc['ext'] = list(self.items())
-                if name in names_of(doc.get('ext-deleted')):
-                    doc['ext-deleted'] = [n for n in names_of(doc['ext-deleted']) if n != name]
-                if name not in names_of(doc.get('ext-original')) + names_of(doc.get('ext-added')):
-                    doc['ext-added'] = names_of(doc.get('ext-added')) + [name]
+                enlist(doc, self.names())
                 if p:
                     write_meta(p, doc, *self.meta[2:])
-        fn = self.on_add.get(name)
-        if fn:
-            fn()
         return 0, f'carries {name} now'
 
     def call(self, argv, out):
         """ls | add <name> (argv after "ext")."""
         try:
             if argv == ['ls']:
-                out.write(self.ls_text())
+                out.write(''.join(n + '\n' for n in self.names()))
                 return 0
             if len(argv) == 2 and argv[0] == 'add':
                 rc, text = self.add(argv[1])

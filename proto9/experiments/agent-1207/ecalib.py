@@ -196,7 +196,7 @@ def screen_argv(cli, flags, root, sid, system):
 A2A_CLIS = ('claude',)     # eca-a2a: the CLIs with an inbox here (codex and pi: none), the implementation's to say
 
 
-UNLISTED_WHY = 'the source does not list eca-a2a (its .aosm "eca" meta, "ext")'
+UNLISTED_WHY = 'its eca ext list has no eca-a2a ("X eca ext add eca-a2a" takes it on)'
 
 
 def own_opts(flags, cli=None):
