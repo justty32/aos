@@ -69,7 +69,7 @@
 **等他回的**
 - 明天三件（第 374 段，見最上「接下來第一件事」）。跑真頁面前要他親口放行。
 - 不急、不追問的：洞那一頁另外 30 題；新洞 253、255～288；namespace 七件事、「可以帶哪些擴充」的指令、洞 232；換新版 home 後拿真的 Claude Code 驗；eca 當 kernel（原本等他把家裡沒推的推上來——12-10 晚已合併；家機那 11 筆只有原話、thinking、待辦清單、HANDOFF、筆記，沒有程式）；FUSE 樹他自己試、試過才寫規範（`P=~/repo/aos/proto9/tool/p9ft; $P/p9ft.sh up` → `cd ~/.aos/scratch/p9ft/mnt/have=agent,nohave=kernel` → `$P/p9ft.sh down`）。
-- 我提過、他沒回的可開項（沒說就不開）：`aos9-down` 漏列孤兒 eca；整理 proto9 過時字樣；p9ft 那一處說明對不上；打雜工沒測的兩項。
+- 我提過、他沒回的可開項（沒說就不開）：整理 proto9 過時字樣；打雜工沒測的兩項。（`aos9-down` 漏列孤兒 eca → `544d3bafa`、p9ft 規則夾名打錯不印 warning → `8f90bf691`，12-10 晚家機照第 384 段「能做的就先做」修了；家機跑測試要注意：`codex` 在 `/usr/bin`，測試防護會把整個 `/usr/bin` 拿掉而拒跑，中文語系 p9ft 有 13 項因 `ls` 排序失敗——線是另做 PATH 連結夾＋`LC_ALL=C` 跑的，測試腳本沒改）
 
 **`~/aos9` 現況（只准唯讀，起停換版裝東西先跟他講）**
 - `home` → `home-20261209d`（沒變）。已裝沒換：`home-20261210`、`home-20261210b`（都沒有今天的出廠工具三支與 wca）。畫面 `aos-eca-107aa3c2f0` 是我早上替他開的，他說先不用，不碰。換版他自己打：`aos9-down`（先用舊版）→ `ln -sfn home-<版> ~/aos9/home` → `aos9-up`。
