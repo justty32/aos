@@ -33,15 +33,17 @@
 - [2026-12-08](notes/2026-12-08.md)（42 KB）
 - [2026-12-09](notes/2026-12-09.md)（41 KB）
 
-## 現況（2026-12-10 09:10，公司 WSL）
+## 現況（2026-12-10 10:30，公司 WSL）
 
 - 這個 session 是使用者直接開的 Claude Code（Fable 5.2，設定夾 `~/.claude-alt`），**不是 `~/aos9` 裡的 `eca-claude`**；`AOS_HOME` 指到 `~/aos9/home`（那裡沒有 `knowledge/`，知識庫入口讀 repo 的 `proto8/knowledge/aos/`，規矩檔已補備援句 `ea215c940`）。子 agent 用 Claude Code 自己的（普通 opus、簡單與雜活 sonnet、設計 fable），交件 `commit-request`，頂層線名 `eca-aos-1210`。
 - `~/aos9`：`home` → `home-20261209d`（他還沒換）；kernel 與 `eca-claude` 07:52 起來，畫面 `aos-eca-107aa3c2f0` 08:03 我替他開的（d 版、預設 tmux 伺服器、續昨天那段對話），他說「畫面那個先不用」。已裝沒換：`home-20261210`（`499453fd9`）、`home-20261210b`（`12afc2391`，含 ext 四五筆、llm kernel 收狀態檔、iface 重做）。換版指令：先 d 版的 `aos9-down` → `ln -sfn home-20261210b ~/aos9/home` → `aos9-up` → `aoscall ~/aos9/run/main/kernel/procs/eca-claude eca open -a`（離開 Ctrl-] d）。**`-a` 是 e 版起才有**，d 版要打不帶 `-a` 的再 `tmux attach -t <名字>`。
-- 原話記到第 349 段（`proto9/spec/aos-原話/第343段起.md`，約 7.5 KB，下一段寫前先 `wc -c`）。
-- 今天交完的線：`p9-ext-switch-1209`（第四筆 `1e6c88634`、第五筆 `499453fd9`）、`p9-shell-spec-1209`（到 `b99c52c77`；擴充通用規範 0.8.0、eca 0.14.2、agent・原始碼 0.4.2、kernel 0.5.1、llm kernel 0.3.3、介面檢查程式 0.3.0、安裝佈局 0.3.1）、`p9-iface-redo-1210`（`59c4e7524`、`7b6cb2455`、`4d8656f1e`、`8803a19c6`）、`p9-holes-1210`（`63d1d0f38`，35 題）、`p9-split-tool-1210`（`7862555b1`）、`p9-tails-1210`（`9034fa7c1`、`e5352b622`、`aa8de186e`、`47c44bfc1`）、`chores-1210`（`85d6cbe33`、`f0086543a`）、`kb-path-1210`（`ea215c940`）。
-- 在跑：`p9-wca-1210` 第三站（fable 設計；第一站 `572d38351`、第二站 `5ec224120`）。設計出來先給他看，他點頭才進第四站細化與實作。
-- 等他：洞那一頁還有 30 題沒答（`wf/ws/eca-aos/p9-holes-1210/題目.md`；他只答了 1、2、3、5、17）；新洞 253、255～260；namespace 七件事與「可以帶哪些擴充」的指令、洞 232（他說等一下討論）；換到 `home-20261210b` 後拿真的 Claude Code 驗 e 版以後的新行為；eca 當 kernel（他昨晚在家做了些東西沒 push，放著）。
-- push：公司 17:00 前推一次（常設）；09:07 時領先 `origin/main` 34 筆。**家裡那台有沒推的 commit**，晚上要先拉再推。
+- 原話記到第 355 段（`proto9/spec/aos-原話/第352段起.md`，約 4 KB，下一段寫前先 `wc -c`）。
+- 今天交完的線（09:10 之前的見下面流水帳）：`p9-wca-1210` 第三站 fable 設計 `1e1d1aa39`、第四站細化 `d3e7bbab6`；`p9-wca-spec-1210`（兩份規範進規範夾 `3773c5f31`、洞 258 `0b2a96ec2`；webchat介面 0.1.0、wca agent 0.1.0、eca 0.14.3、llm介面 0.1.2、agent 0.6.1；新洞 261～288）；`p9-fuse-fix-1210`（`88eb746b5`，p9ft 九項，`p9ft/test.sh` 107／0）。
+- 在跑：`p9-wca-1210` 第五站（opus 隊長帶 sonnet；步 1 `d1b058973`、步 2 `8bf3966c6`、步 4 `633a797be` 已交，步 5、6 進行中）。步 5 交了它會回我，我把 U1～U5（換油猴腳本、確認 Chrome 連得到 WSL、開專用分頁）轉給使用者；**他說準備好了才准做步 R（真頁面）**，界線在原話第 352 段與 `04c` 第五節。刪 `maigpt-1209/bridge`、`maigpt-llm`、`fake-script` 他准了（第 353 段），只准刪這三個。`chores-1210b`（sonnet）：用 `chatgpt-gpt-6-luna` 重跑 `real.sh`、改 `proto9/tool/README.md` 講 p9ft 那一節。
+- LiteLLM proxy 10:20 起開著（`localhost:4000`，不用金鑰）；**gpt 系只有 luna 能用**（訂閱到期、免費版，第 355 段）。「另起一棵測試樹、掛一隻 gpt 的 fsm agent 當打雜工」他還沒點頭，沒開。
+- 等他：打雜工那件開不開；FUSE 樹他自己試（指令在 `proto9/tool/p9ft/README.md`，試過才寫規範）；洞那一頁還有 30 題（`wf/ws/eca-aos/p9-holes-1210/題目.md`）；新洞 253、255～288；namespace 七件事與「可以帶哪些擴充」的指令、洞 232；換到 `home-20261210b`（或 wca 交完後再裝的新版）拿真的 Claude Code 驗；eca 當 kernel 等他把家裡的推上來。
+- push：公司 16:45～17:00 推一次（常設）。**家裡那台有沒推的 commit**，晚上要先拉再推。
+- `wf/HANDOFF.md` 還是 12-09 16:58 的舊版，收工前要換。
 
 ## 2026-12-10 的流水帳（公司 WSL，頂層；Claude Code 自己的子 agent）
 
@@ -55,4 +57,9 @@
 - 08:42　第 344 段：看 `wf/inbox`（空的）；派正規流程設計 wca（website chat agent，基於 MaiGPT、符合 agent 規範、不是 eca；先聊天頁面的接口、再 agent 規範）。開 `p9-wca-1210` 第一站。
 - 08:52～09:02　第 345 段「甲」（納入通用函數呼叫介面＝寫一份新的領域介面）；第 346、347 段（不要每次開新對話整段貼；wca 續頁面上同一段對話、只送新句，他答「對」）；第 348 段「乙」（history 對不上時開新對話整段貼一次）；第 349 段「舊的不留。超過上限就強制讓他compact。要是連送給maigpt做compact的都超出上限，那就強制截斷前面的」。第二站交 `5ec224120`，第三站（fable）09:00 前後派出。
 - 08:55 前後　iface 線交完三筆；它沒問就把 `iface/tool`、`iface/tools-cases` 搬進 archive、`aos-directive` 不再裝（已報他，他沒反對）。規範線對 iface（`b99c52c77`，新洞 255～260）。裝 `home-20261210b`。
+- 09:10～09:35　wca 第三站 fable 設計交 `1e1d1aa39`。第 350 段：「改叫webchat吧。剩下都按推薦。轉接用webchat-llm，領域是webchat。wca是webchat agent。eca是external coding agent。」第 351 段「可以去做了，上吧」→ 第四站細化（`d3e7bbab6`，施工十一步 S、1～9、R）。第 352 段「可以連真的」（界線是我的讀法，已告訴他，他沒糾正）。
+- 09:40　派第五站（opus 隊長）與規範搬家（`p9-wca-spec-1210`）。第 353 段「甲」：三個舊檔併進新的之後刪掉。
+- 09:50　他問 `proto9/tool/` 的 fuse 程式還有沒有要改的 → 派 opus 唯讀檢視，回來九項該改的＋五題。10:01 第 354 段「都按推薦。」→ 開 `p9-fuse-fix-1210`，10:24 交 `88eb746b5`（107／0；認領域先看登記再看夾；`@state` 唯讀；快取 1 秒）。
+- 09:55 前後　規範搬家交 `3773c5f31`（洞 261～288）；第五站步 1、步 4 交了，規範線跟上洞 258（`0b2a96ec2`）。
+- 10:05～10:26　他問還有啥、提傳統 fsm agent、開了 LiteLLM proxy，說只有 gpt luna 能用（第 355 段）。派 `chores-1210b`。
 - 做事上要記的：寫時刻前一定跑 `date`（第 346 段我沒看鐘寫錯過一次）；`chores-1210` 用 `--ops-file` 交件後留了一個沒放掉的 claim，我手動 `release` 了。
