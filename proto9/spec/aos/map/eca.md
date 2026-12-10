@@ -62,5 +62,5 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 
 ## 檔頭的需要
 
-- 列了誰、因為哪一條：基礎通用規範（UA 版頭依呼叫格式）；擴充通用規範（第11條 X eca ext，第 315 段）；agent・執行中的本體（開頭「eca承繼agent規範」、第6條）；llm介面（第5條「照llm介面第3～5條被叫」）；擴充 goal、compact、tools-call、llm-self（出處 第 207 段；條文裡第5條引擴充tools-call第1條、第8條寫「（擴充llm-self）」，goal、compact 條文沒引，照第 207 段列）；擴充aos-mcp（第5條「經 aos mcp（擴充aos-mcp）叫」，理由見 [ext-aos-mcp.md](ext-aos-mcp.md)「拿不準的」第 1 項）。
+- 列了誰、因為哪一條：基礎通用規範（UA 版頭依呼叫格式）；擴充通用規範（第11條 X eca ext，第 315 段；第9條引了擴充通用規範第7條，那條 0.7.0 才有，所以 ≥ 0.7.0）；agent・執行中的本體（開頭「eca承繼agent規範」、第6條）；llm介面（第5條「照llm介面第3～5條被叫」）；擴充 goal、compact、tools-call、llm-self（出處 第 207 段；條文裡第5條引擴充tools-call第1條、第8條寫「（擴充llm-self）」，goal、compact 條文沒引，照第 207 段列）；擴充aos-mcp（第5條「經 aos mcp（擴充aos-mcp）叫」，理由見 [ext-aos-mcp.md](ext-aos-mcp.md)「拿不準的」第 1 項）。
 - 沒列的引用：agent・原始碼（第11條「agent的擴充寫在agent那一級的（agent・原始碼第7條）」是指路）；擴充eca-a2a（第6條「見擴充eca-a2a」是指路、說明，不算需要；第 256 段照推薦先不列成每隻 eca 都要會的）。

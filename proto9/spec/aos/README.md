@@ -34,14 +34,14 @@
 |---|---|---|---|
 | [kernel.md](kernel.md) | kernel | 0.5.0 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0 |
 | [proc.md](proc.md) | proc | 0.5.0 | 基礎通用規範 ≥ 0.1.0、kernel ≥ 0.2.0、agent・原始碼 ≥ 0.2.0 |
-| [agent-src.md](agent-src.md) | agent・原始碼 | 0.4.1 | 基礎通用規範 ≥ 0.1.0、擴充通用規範 ≥ 0.1.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0 |
+| [agent-src.md](agent-src.md) | agent・原始碼 | 0.4.1 | 基礎通用規範 ≥ 0.1.0、擴充通用規範 ≥ 0.7.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0 |
 | [agent.md](agent.md) | agent・執行中的本體 | 0.6.0 | 基礎通用規範 ≥ 0.1.0、擴充通用規範 ≥ 0.1.0、proc ≥ 0.2.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.1.0、agent・原始碼 ≥ 0.2.0、timer ≥ 0.2.0、mail ≥ 0.2.0 |
 | [timer.md](timer.md) | agent 的子領域 timer | 0.2.1 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0、kernel ≥ 0.2.0、hook介面 ≥ 0.1.0 |
 | [mail.md](mail.md) | agent 的子領域 mail | 0.3.0 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、agent・執行中的本體 ≥ 0.4.0、kernel ≥ 0.2.0 |
 | [tooldef.md](tooldef.md) | tooldef | 0.4.0 | 基礎通用規範 ≥ 0.1.0 |
 | [hook.md](hook.md) | hook介面 | 0.1.0 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0 |
 | [llm.md](llm.md) | llm介面 | 0.1.1 | 基礎通用規範 ≥ 0.1.0、tooldef ≥ 0.2.0 |
-| [eca.md](eca.md) | eca agent | 0.14.0 | 基礎通用規範 ≥ 0.1.0、擴充通用規範 ≥ 0.1.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0 |
+| [eca.md](eca.md) | eca agent | 0.14.0 | 基礎通用規範 ≥ 0.1.0、擴充通用規範 ≥ 0.7.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0 |
 | [llm-kernel.md](llm-kernel.md) | llm kernel | 0.3.2 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.1.0、kernel ≥ 0.2.0 |
 | [iface.md](iface.md) | 介面通用規範 | 0.3.0 | 基礎通用規範 ≥ 0.1.0 |
 | [ext-common.md](ext-common.md) | 擴充通用規範 | 0.7.0 | 基礎通用規範 ≥ 0.4.0 |

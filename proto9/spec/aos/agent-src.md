@@ -1,6 +1,6 @@
 這份是 aos agent・原始碼的現在全文（agent 的定義，還沒跑起來的那一份）；UA 哪條到這裡哪條看 [map/agent-src.md](map/agent-src.md)。
 
-aos agent・原始碼 0.4.1（需要 基礎通用規範 ≥ 0.1.0、擴充通用規範 ≥ 0.1.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0；領域爲agent）：
+aos agent・原始碼 0.4.1（需要 基礎通用規範 ≥ 0.1.0、擴充通用規範 ≥ 0.7.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0；領域爲agent）：
     這是agent的定義，還沒跑起來。
 
 ## 起成一隻
