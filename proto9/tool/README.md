@@ -28,8 +28,9 @@ proto9/tool/
 ├── lib/aostool/     共用的 Python 模組（.exec 往上找第一個有 lib/aostool/ 的夾）
 │   ├── toolio.py    讀參數、照 tooldef.json 驗、印錯誤行（從 proto8 tool_io.py 刪減）
 │   ├── jsondoc.py   讀 JSON／md 的一格、get、ls（proto8 是叫 C++ 的 aos-json，這裡照它的輸出改寫成 Python）
-│   ├── index.py     index_view（從 proto8 index.py 抄，只改讀檔那幾處）
-│   ├── mdpath.py、refpath.py   照抄 proto8，程式沒改
+│   ├── index.py     index_view（從 proto8 index.py 抄，只改讀檔那幾處）；12-10 照 300 行上限拆出兩個：
+│   │                indexmd.py（讀 md 的那幾支）、indexline.py（一項印成一行、解 $ref）
+│   ├── mdpath.py、refpath.py   照抄 proto8，程式沒改；12-10 mdpath.py 把一行一行的小零件（圍欄、標題、清單、表格）拆到 mdblock.py
 │   ├── call.py      照基礎通用規範 0.3.0・呼叫第4條找（預設深的先）、叫一次、拆收尾（自己執行、.sock、.in/.out；長路徑走 /proc/self/fd）
 │   └── mail.py      三支 mail 的參數 → `agent mail …` 的 argv
 ├── p9ft/            給人用的掛樹（見下面「給人用的：p9ft/ 掛樹」；不是 agent 的工具、不裝）
