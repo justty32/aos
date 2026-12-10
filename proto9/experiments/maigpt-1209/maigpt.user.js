@@ -91,6 +91,16 @@
     settleMs: 300,                      // after clicking newChat the new input box (another element) must stay the same this long
     openedMs: 20000,                    // a chat opened by its address must show its earlier messages within this, else it is gone
     stepMs: 400,                        // pause between clicks
+    // A tab nobody can see (in the background, its window minimised) gets no animation frames from Chrome, and the page
+    // (Vue) takes each step of a swap -- the old input box going, the new one coming -- on the next frame: so after
+    // 新對話 it hangs (12-10, 13:31 and 15:58). NOT DECIDED which of these the real page needs (claude-win's 12-10 B, C):
+    // frames: null = the page's requestAnimationFrame left alone; 'pump' = while the tab is hidden, the frames the page
+    // asks for are run by the script at each of its own waits (every 250-500 ms, timed by W, so not slowed down);
+    // 'timer' = run by a setTimeout (which Chrome slows to once a second in a hidden tab).
+    frames: null,
+    // newChat: 'click' = the 新對話 button (above); 'address' = the tab loads homeUrl (a whole new page, no swap) and W
+    // hands the job back ("resumed"), as for a chat opened by its address
+    newChatBy: 'click',
 
     // put the question into the input box: Vue listens for input events, so the native setter plus an input event.
     // Used to empty the box too. (12-10: works on the real page, the button lights in ~11 ms; without the input event it does not)
@@ -201,7 +211,34 @@
     } catch (e) {
       await localSleep(ms);
       return null;
+    } finally {
+      runFrames();
     }
+  }
+
+  // ----- animation frames for a tab nobody can see (CONFIG.frames) -----
+  // The page's requestAnimationFrame (looked up by the page each time it is called) is put in front of: while the tab
+  // is visible it is the browser's own; while hidden the callbacks wait here and are run by runFrames (at each pause,
+  // or by a timer), and all of them as soon as the tab shows again. Set on the page's own window (unsafeWindow).
+  const frames = { q: [], n: 0, timer: null };
+  function runFrames() {
+    if (frames.timer) { clearTimeout(frames.timer); frames.timer = null; }
+    if (!frames.q.length) return;
+    const due = frames.q; frames.q = [];   // frames asked for while these run wait for the next round
+    const now = W.performance.now();
+    for (const f of due) { try { f.cb(now); } catch (e) { console.error(e); } }
+  }
+  if (CONFIG.frames) {
+    const raf = W.requestAnimationFrame.bind(W); const caf = W.cancelAnimationFrame.bind(W);
+    W.requestAnimationFrame = function (cb) {
+      if (doc.visibilityState === 'visible') return raf(cb);
+      const id = -(++frames.n);
+      frames.q.push({ id, cb });
+      if (CONFIG.frames === 'timer' && !frames.timer) frames.timer = setTimeout(runFrames, 16);
+      return id;
+    };
+    W.cancelAnimationFrame = function (id) { if (id < 0) frames.q = frames.q.filter((f) => f.id !== id); else caf(id); };
+    doc.addEventListener('visibilitychange', () => { if (doc.visibilityState === 'visible') runFrames(); });
   }
   // tell W the page may freeze for up to s seconds (typing or sending a long message); also says the phase now
   async function quiet(s) {
@@ -289,7 +326,11 @@
     };
     let ready = await waitFor(() => { const i = inputBox(); return fresh(i && i !== old ? i : null); }, CONFIG.readyMs);
     if (!ready && shown(old) && !CONFIG.inputText(old).trim() && !find(CONFIG.answer, true).length) ready = old;
-    if (!ready) throw new Error(`no empty new chat within ${CONFIG.readyMs / 1000} s after clicking newChat`);
+    if (!ready) {
+      throw new Error(`no empty new chat within ${CONFIG.readyMs / 1000} s after clicking newChat (the old input box ` +
+        `${!old ? 'was not there' : !old.isConnected ? 'went' : shown(old) ? 'is still shown' : 'is not shown'}; answers on the page ` +
+        `${find(CONFIG.answer, true).length}; ${typingFacts(inputBox())}; page frames ${CONFIG.frames || 'left alone'})`);
+    }
     job.boxNote = `new chat ready in ${((Date.now() - t0) / 1000).toFixed(1)} s, its input box ${!old ? 'drawn' : old === ready ? 'the same as before' : 'drawn anew'}`;
     const id = await waitFor(() => { const i = CONFIG.chatId(); return i && i !== before ? i : null; }, 3000);
     if (!id) log('the new chat has no new conversation id in the address (W cannot open it again or delete it)');
@@ -505,6 +546,26 @@
     throw fail('gone', `the chat did not open: ${CONFIG.chatId() === q.conv ? 'no earlier messages showed up' : 'the address went elsewhere'} within ${CONFIG.openedMs / 1000} s`);
   }
 
+  // CONFIG.newChatBy 'address': the tab loads homeUrl (the page reloads, W hands this job back "resumed"); back here,
+  // the new page must show an empty input box and no answers
+  async function newChatByAddress(q) {
+    if (!q.resumed) {
+      job.phase = 'opening';
+      await quiet(60);
+      log(`job ${q.id}: opening a new chat by the address (the tab reloads)`);
+      location.assign(CONFIG.homeUrl(location));
+      return false;
+    }
+    const t0 = Date.now();
+    const ready = await waitFor(() => { const i = inputBox(); return i && !CONFIG.inputText(i).trim() && !find(CONFIG.answer, true).length ? i : null; }, CONFIG.readyMs);
+    if (!ready) {
+      throw new Error(`no empty new chat within ${CONFIG.readyMs / 1000} s after loading the address (answers on the page ` +
+        `${find(CONFIG.answer, true).length}; ${typingFacts(inputBox())})`);
+    }
+    job.boxNote = `new chat by its address, ready in ${((Date.now() - t0) / 1000).toFixed(1)} s`;
+    return true;
+  }
+
   async function sendJob(q) {
     const prompt = q.text.replace(/\r\n?/g, '\n');   // a textarea keeps \n only
     if (CONFIG.maxChars != null && prompt.length > CONFIG.maxChars) {
@@ -512,7 +573,11 @@
     }
     if (CONFIG.offPage(location)) log(`job ${q.id}: the tab is on the all-chats page; going on from the side list`);
     if (!q.resumed) await pageFree(q);   // a reopened chat is checked after it shows (a deleted one may have no input box)
-    if (q.conv == null) {
+    if (q.conv == null && CONFIG.newChatBy === 'address') {
+      if (!await newChatByAddress(q)) return null;
+      await pickModel(q.model);
+      await pickEffort(q.effort);
+    } else if (q.conv == null) {
       await openNewChat();
       await pickModel(q.model);
       await pickEffort(q.effort);

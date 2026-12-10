@@ -28,6 +28,20 @@ const P = new URLSearchParams(location.search);
 const LIM = { maxlength: +P.get('maxlength') || 0, cut: +P.get('cut') || 0, block: +P.get('block') || 0, lateeffort: +P.get('lateeffort') || 0, freeze: +P.get('freeze') || 0,
   staybox: +P.get('staybox') || 0, trusted: !!P.get('trusted'), deaf: !!P.get('deaf') };
 S.research = P.get('research');
+// hidden=1 (kept in this tab over reloads): a tab nobody can see (in the background, its window minimised), as Chrome
+// has it: visibilityState hidden, no focus, and requestAnimationFrame callbacks never run (the page's frame() looks
+// requestAnimationFrame up each time, so a script may put its own in front); 新對話's swap waits for frames there
+if (P.get('hidden')) sessionStorage.setItem('fake-hidden', '1');
+LIM.hidden = sessionStorage.getItem('fake-hidden') === '1';
+if (LIM.hidden) {
+  Object.defineProperty(document, 'visibilityState', { get: () => 'hidden' });
+  Object.defineProperty(document, 'hidden', { get: () => true });
+  document.hasFocus = () => false;
+  let n = 0;
+  window.requestAnimationFrame = () => ++n;   // asked for, never run
+  window.cancelAnimationFrame = () => {};
+}
+const frame = (cb) => requestAnimationFrame(() => requestAnimationFrame(cb));   // as Vue's <Transition> waits
 // the input part: a new one each time it is drawn, and drawn a moment late (on load and after 新對話), as on the real page
 function dropBox() { const b = $('#box'); if (b) b.remove(); }
 // staybox=ms (the real page's timeline, measured 12-10): after 新對話 the address changes at 0.4 s, the old box stays

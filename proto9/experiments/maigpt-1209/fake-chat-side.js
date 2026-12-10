@@ -20,8 +20,16 @@ document.querySelector('#side > button').addEventListener('click', () => {   // 
   leaveChats();
   S.cur = { id: newId(), title: null, msgs: [] };      // in the side list only from its first message
   const id = S.cur.id;                  // the address: at once (0.4 s with staybox, as measured 12-10); the #aos is gone
-  if (LIM.staybox) setTimeout(() => setAddress(id), 400); else setAddress(id);
+  if (LIM.staybox || LIM.hidden) setTimeout(() => setAddress(id), 400); else setAddress(id);
   S.draft = '';
+  if (LIM.hidden) {                     // hidden=1: the old box (dead at once) and the messages go, then the new box comes, each a frame later
+    const o = $('#box'); if (o) o.dead = true;
+    frame(() => {
+      msgs.innerHTML = ''; const a = $('.ask-tray'); if (a) a.remove(); closePanels(); paint();
+      dropBox(); frame(() => drawBox(600));
+    });
+    return;
+  }
   if (!LIM.staybox) dropBox();
   setTimeout(() => {                    // the page itself clears a moment later
     msgs.innerHTML = '';

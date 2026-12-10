@@ -106,6 +106,26 @@ done_with
 fresh L7 '{}' '&decoy=1'
 wc send hidden box and a lookalike button first; t "2.31g (0.3.3) a hidden box and a disabled lookalike send button first in the page: the shown ones are used, 0" 0 'you said 39 chars'
 done_with
+# 2.39: a tab nobody can see (hidden=1: no animation frames, 新對話's swap waits for them), 12-10 13:31 and 15:58
+fresh H1 '{}' '&hidden=1'
+wc send a hidden tab; t "2.39a (13:31 again) hidden, frames left alone: the old box stays (taken after readyMs, dead): 1, says the tab is hidden" 1 'the send button stayed disabled after typing: .*tab hidden, window focus no; .*its input box the same as before'
+done_with
+fresh H2 '{}' '&hidden=1&seed=1&conversation=f1'
+wc send a hidden tab showing a chat; t "2.39b (15:58 again) ... the tab showed a chat with answers, they stay too: 1, no empty new chat, with the tab's facts" 1 'no empty new chat within 5 s after clicking newChat \(the old input box is still shown; answers on the page 1; tab hidden, window focus no; input boxes 1 shown of 1; .*; page frames left alone\)$'
+done_with
+fresh H3 "{frames: 'pump'}" '&hidden=1&seed=1&conversation=f1'
+wc send -j pumped frames; U=$(printf '%s' "$OUT" | python3 -c 'import json,sys; print(json.loads(sys.stdin.read())["conv"])'); t "2.39c frames 'pump': the script runs the page's frames at its waits, 新對話 goes through in the hidden tab: 0" 0 'you said 13 chars'
+c "2.39c ... W/log: typed into the box drawn anew" grep -q 'script: job [0-9]*: typed with setter; new chat ready in [0-9.]* s, its input box drawn anew$' "$WC/log"
+wc send --conv "$U" the same chat; t "2.39c ... the same chat again: 0" 0 'you said 13 chars'
+done_with
+fresh H4 "{frames: 'timer'}" '&hidden=1'
+wc send timer frames; t "2.39d frames 'timer': 0" 0 'you said 12 chars'
+done_with
+fresh H5 "{newChatBy: 'address'}" '&hidden=1&seed=1&conversation=f1'
+wc send by the address; t "2.39e newChatBy 'address': the tab loads a new chat page and W hands the job back: 0" 0 'you said 14 chars'
+c "2.39e ... W/log: reloaded, then typed into the new page's box" bash -c "grep -q 'opening a new chat by the address (the tab reloads)' '$WC/log' && grep -q 'typed with setter; new chat by its address, ready in' '$WC/log'"
+wc send by the address again; t "2.39e ... and again (a second reload): 0" 0 'you said 20 chars'
+done_with
 fresh L5 '{readChoice: () => ""}'
 wc send ASK BACK EMPTY no words; t "2.31e (0.3.3) a panel whose words cannot be read (readChoice finds none): 0, says a panel was there" 0 'a panel was shown, but no text was read from it'
 done_with
