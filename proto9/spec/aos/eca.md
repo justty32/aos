@@ -1,6 +1,6 @@
 這份是 aos eca agent 規範現在的全文：一隻有畫面的 agent，承繼 agent 規範，把畫面裡的 CLI 當 llm 接口用。
 
-aos eca agent 0.14.0（需要 基礎通用規範 ≥ 0.1.0、擴充通用規範 ≥ 0.7.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0；另一份，專門給eca，領域爲eca；承繼agent規範，第一版：把CLI當llm接口用）：
+aos eca agent 0.14.1（需要 基礎通用規範 ≥ 0.1.0、擴充通用規範 ≥ 0.7.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0；另一份，專門給eca，領域爲eca；承繼agent規範，第一版：把CLI當llm接口用）：
     這是一隻有畫面的agent：畫面是跑在tmux裡的CLI（例如Claude Code），一個畫面開在自己的一台tmux伺服器。
     切法：X eca <子指令>。
     eca承繼agent規範：agent規範每一條在eca上照舊，不換讀法。這份只加eca自己的。
@@ -41,9 +41,10 @@ aos eca agent 0.14.0（需要 基礎通用規範 ≥ 0.1.0、擴充通用規範 
 
 ## 哪一隻是 eca
 
-    9.要它起來就是eca，就把eca寫進原始碼夾的最上層清單（擴充通用規範第5條），跟agent同一套；是不是eca以實際為準，本體的清單是登記（擴充通用規範第7條）（這一句暫定，洞 251）。
+    9.是不是eca以實際為準，不是純看清單（擴充通用規範第7條）：例如llm是CLI轉接（第5條）、原始碼夾最上層清單沒寫eca的agent，也算eca，起來後照實際登記。
+        要它起來就是eca，就把eca寫進原始碼夾的最上層清單（擴充通用規範第5條），跟agent同一套；本體的清單是登記（這一句暫定，洞 251）。
         eca的llm（X agent llm印的那個）是CLI轉接（第5條）。
-        清單寫了eca、llm卻不是CLI轉接，或反過來，怎麼辦暫定（洞 250）。對不是eca的agent叫 X eca …，返回碼非0。
+        清單寫了eca、llm卻不是CLI轉接，怎麼辦暫定（洞 250）。對不是eca的agent叫 X eca …，返回碼非0。
 
 ## eca 被停
 
@@ -56,4 +57,4 @@ aos eca agent 0.14.0（需要 基礎通用規範 ≥ 0.1.0、擴充通用規範 
 
     11.eca那一級照擴充通用規範接上ext：X eca ext ls、X eca ext add <名字> 看與當場帶上eca自己的擴充（例如eca-a2a）。
         一開始帶哪些，寫在eca那一級自己的meta：S/eca/.aosm 指出它在哪（擴充通用規範第5條）；列了的才帶，沒列的不帶。agent的擴充寫在agent那一級的（agent・原始碼第7條）。
-        要它起來就帶eca，寫進最上層清單（第9條）。
+        要它起來就帶eca，寫進最上層清單（第9條，暫定）；是不是eca以實際為準（第9條）。
