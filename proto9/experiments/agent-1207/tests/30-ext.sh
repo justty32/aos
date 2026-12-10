@@ -93,6 +93,6 @@ xt "30.10 ... rm + exec again: the new list (goal -> 2)" E2 'extension goal' "$C
 # --- eca-a2a: eca-llm's own --a2a-unlisted, put in by the agent when its source does not list it ---
 x python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import ecalib as E; o = E.own_opts(["--a2a-unlisted", "--model", "x"], "claude"); print(o[0]["a2a"], o[0]["off"], o[1])' "$ME"
 t "30.11 eca-llm --a2a-unlisted: eca-a2a off, the reason says so, the flag not handed to the CLI" 0 "^False the source does not list eca-a2a .* \\['--model', 'x'\\]\$"
-x python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import agent; a = agent.Agent(None, ""); a.llm = [sys.argv[1] + "/eca-llm", "claude", "--model", "x"]; print(a.llm_argv()[1:3]); a.eca_exts = ["eca-a2a"]; print(a.llm_argv()[1:3])' "$ME"
+x python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import agent; a = agent.Agent(None, ""); a.llm = [sys.argv[1] + "/eca-llm", "claude", "--model", "x"]; print(a.llm_argv()[1:3]); a.extl["eca"] = ["eca-a2a"]; print(a.llm_argv()[1:3])' "$ME"
 t "30.11 an eca whose source does not list eca-a2a calls eca-llm claude --a2a-unlisted ...; listed: as set" 0 "^\\['claude', '--a2a-unlisted'\\]
 \\['claude', '--model'\\]\$"

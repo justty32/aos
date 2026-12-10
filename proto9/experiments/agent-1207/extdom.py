@@ -42,15 +42,15 @@ def read_ext(S, domain):
     return out, []
 
 
-# ----- the running thing's own copy (ext-common 0.2.0 rule 6; user 12-09 paragraphs 321-323): one meta.json a level,
-# keys "ext" (what it had at first: copied from the source on the first start), "ext-added" (taken on later by add),
-# "ext-deleted" (taken away: read and counted, nothing writes it yet -- there is no rm). Where (ours): X's own list in
-# X/ext/meta.json (the top of X keeps proc entries only, base call rule 9), a domain's in X/<domain>/meta.json.
-PLACE = {'X': 'ext', 'agent': 'agent', 'eca': 'eca'}
+# ----- the running thing's own copy (ext-common 0.2.0 rule 6; user 12-09 paragraphs 321-323, 335): one meta.json a
+# level, keys "ext" (all it carries now: what counts), "ext-original" (what it had at first: copied from the source on
+# the first start), "ext-added" (taken on later by add), "ext-deleted" (taken away: nothing writes it yet, there is no
+# rm). Where: X's own list in X/meta.json (user 12-09 paragraph 333), a domain's in X/<domain>/meta.json.
+KEYS = ('ext', 'ext-original', 'ext-added', 'ext-deleted')
 
 
 def meta_path(root, level):
-    return os.path.join(root, PLACE[level], 'meta.json')
+    return os.path.join(root, 'meta.json') if level == 'X' else os.path.join(root, level, 'meta.json')
 
 
 def names_of(v):
@@ -80,16 +80,29 @@ def read_meta(p):
 
 
 def carried(doc):
-    """What it carries now: ext + ext-added, less ext-deleted."""
+    """What it carries now: its "ext" (a hand edit of it counts as it is); with no "ext", ext-original + ext-added, less
+    ext-deleted."""
+    if isinstance(doc.get('ext'), list):
+        return names_of(doc['ext'])
     gone = names_of(doc.get('ext-deleted'))
-    return [n for n in names_of(names_of(doc.get('ext')) + names_of(doc.get('ext-added'))) if n not in gone]
+    return [n for n in names_of(names_of(doc.get('ext-original')) + names_of(doc.get('ext-added'))) if n not in gone]
 
 
-def write_meta(p, doc):
+def first_doc(names):
+    """The doc of a level's first start: what it carries is what it had at first."""
+    return {'ext': list(names), 'ext-original': list(names)}
+
+
+def write_meta(p, doc, tmpdir=None):
+    """Only the three keys are ours: what else the file has now (another writer's keys) is kept as it is. tmpdir: where
+    the temp file goes (X/meta.json's in X/agent/, so the top of X gets no stray file even for a moment)."""
     os.makedirs(os.path.dirname(p), exist_ok=True)
-    tmp = os.path.join(os.path.dirname(p), '.meta.json.tmp')
+    cur, _ = read_meta(p)
+    out = {k: v for k, v in (cur or {}).items() if k not in KEYS}
+    out.update({k: doc[k] for k in KEYS if k in doc})
+    tmp = os.path.join(tmpdir or os.path.dirname(p), '.meta.json.tmp')
     with open(tmp, 'w', encoding='utf-8') as fh:
-        fh.write(json.dumps(doc, ensure_ascii=False) + '\n')
+        fh.write(json.dumps(out, ensure_ascii=False) + '\n')
     os.replace(tmp, p)
 
 
@@ -106,7 +119,8 @@ class ExtList:
     (changed in place); base(): names it has anyway, not kept in the list (e.g. "agent" for a running agent); fixed:
     names known here that cannot be taken on while running; lock; on_add: {name: fn()} run after an add (outside the
     lock); can_add(): '' or why nothing can be added now; after(): run after every call (e.g. save); meta: (path or
-    None, doc) of the thing's own copy (rule 6), an add goes into its "ext-added" and is written at once."""
+    None, doc[, tmpdir]) of the thing's own copy (rule 6): an add goes into its "ext" (and "ext-added" when it was not
+    there at first) and is written at once."""
 
     def __init__(self, level, known, items, lock=None, can_add=None, after=None, base=None, fixed=(), meta=None):
         self.level, self.known, self.items = level, tuple(known), items
@@ -141,13 +155,14 @@ class ExtList:
                 return 1, f'ext add: {why}; nothing done'
             self.items().append(name)
             if self.meta:
-                p, doc = self.meta
+                p, doc = self.meta[:2]
+                doc['ext'] = list(self.items())
                 if name in names_of(doc.get('ext-deleted')):
                     doc['ext-deleted'] = [n for n in names_of(doc['ext-deleted']) if n != name]
-                if name not in carried(doc):
+                if name not in names_of(doc.get('ext-original')) + names_of(doc.get('ext-added')):
                     doc['ext-added'] = names_of(doc.get('ext-added')) + [name]
                 if p:
-                    write_meta(p, doc)
+                    write_meta(p, doc, *self.meta[2:])
         fn = self.on_add.get(name)
         if fn:
             fn()

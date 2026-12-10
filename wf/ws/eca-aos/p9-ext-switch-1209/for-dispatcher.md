@@ -5,26 +5,11 @@
 ← [eca-aos](../README.md)
 
 
-## 12-09 下班時的現況
+## 現況（12-10 早上，接手的隊長）
 
-- **第三筆**：做完已交，commit f9c43f258。
-- **第四筆的四件**（X/meta.json、eca 才寫、四個鍵、子領域登記在一處）：全做完，**還沒交**。
-  - 改好的在暫存複本 `~/.aos/scratch/p9ex4/b`（從 HEAD 725ef6cd8 解的），repo 工作樹裡沒有這筆的改動。
-  - 只改 X/meta.json 的那一版已跑 run.sh 1806／0。
-  - 四件合起來那一版，第一次跑 run.sh 是 1817／5。5 項都在第 33 節，是測試自己的錯：假子領域的 `.exec` 用 `runpy` 改到 `argv[0]`，另外 `X ext add fake` 的期待值寫錯；兩處都已改。
-  - 改完後的三套正在跑（下班時跑到 run.sh 第 19 節），結果寫在 `~/.aos/scratch/p9ex4/run3.out`、`inst.out`、`tool.out`。**沒有看到三套全綠就沒交**。
-  - 回報草稿在 `~/.aos/scratch/p9ex4/report4.md`，含替使用者定的事、以後加一個子領域改哪裡。
-- **第五件**（各級自己的 .aosm＋meta.json、不做舊相容、meta.json 是登記的結果）：**沒開始寫程式**，只讀了第 337～340 段、想好了做法：
-  - 原始碼夾與本體每級一個 `.aosm` 的 `"meta"` 指那一級的 meta.json；最上層的清單寫 agent、eca、kernel。
-  - 拿掉第三筆的舊 `save.json` 搬家。
-  - 起來時照清單帶，實際帶上了才登記：清單寫了 eca 但 llm 不是 eca-llm 就不登記、警告一行；llm 是 eca-llm 但清單沒寫 eca 就照實際登記。
-  - 「現在有沒有這個領域」看實際，不讀 meta.json。
-  - ExtList.add 改成先帶上、成功了才寫檔。
-  - repo 裡要改的原始碼夾：`defs/alice`、`defs/eca`、`defs/human`、`install/install` 生的 eca-claude／eca-claude-sub，以及測試裡的 `mk30`、`fixtures.sh` 等。`defs/kernel` 是單純 kernel，不動。
-- **下一步**：
-  1. 看 `~/.aos/scratch/p9ex4/run3.out`、`inst.out`、`tool.out`。三套全綠就把 `b` 裡改的檔搬進工作樹，連 report4.md 一起交第四筆。不綠就先修。
-  2. 第五件從第四筆交出去的 HEAD 開新複本做，另交一筆。
-- **手上沒有沒放掉的 claim。**
+- **第三筆**：commit f9c43f258。
+- **第四筆**（X/meta.json、eca 才寫、四個鍵、子領域登記在一處）：跟這段同一個 commit 交。三套在乾淨複本全綠（見最後「第四筆」的「測試」）。
+- **第五筆**（各級自己的 .aosm＋meta.json、不做舊相容、meta.json 是登記的結果）：寫程式中，另交一筆。
 
 ## 結論
 
@@ -310,3 +295,83 @@
 - 複本在 `~/.aos/scratch/p9ex3/b`。舊 HEAD 的複本 `~/.aos/scratch/p9ex3/c` 也跑過一次 run.sh，1802／0。
 - 交件時 HEAD 是 bb941b4dd；5dc5aab90 之後的提交沒有動到 `proto9/experiments`、`proto9/install`、`proto9/tool`。
 - 工作樹裡 `proto9/spec/aos-原話/第316段起.md` 有一筆不是這條線改的，沒帶進這次提交。
+
+
+## 第四筆：X/meta.json、eca 才寫、四個鍵、子領域登記在一處（使用者第 333、335、336 段）
+
+### 結論
+
+1. **X 這一級的清單放 `X/meta.json`**（第 333 段）。`X/agent/meta.json`、`X/eca/meta.json` 不動；`X/ext/` 夾與 `X ext …`、`X/ext …` 的叫法照舊。
+   - `X/ext/meta.json` 不相容，程式裡沒有讀舊位置的分支。
+   - 原型裡沒有別的程式會用到或寫 `X/meta.json`，所以不必共用，但寫法已照共用做：寫之前先讀檔，只換四個 ext 鍵，別的鍵原樣留著（測試 32.9）。
+   - 檔在、但四個鍵都沒有的，當作第一次起來。
+   - 暫存檔寫在 `X/agent/`，頂層連一下子都不會多出東西。
+   - **改了 `layout-check`**：頂層的 `meta.json` 算進建議的擺法。基礎通用規範呼叫第9條原本沒列它，不改的話 14.8 會多一行 note。規範線可能要跟著補。
+2. **eca 那一級在才寫 `X/eca/meta.json`**（第 335 段，甲）。
+   - 不是 eca 的本體沒有 `X/eca/` 夾，14.8 改回沒有 eca 的頂層列表。
+   - 本來不是 eca、之後 llm 換成 `eca-llm` 再起來的：那時才從原始碼夾抄（32.10）。
+   - 跑著時換成 eca 再 `X eca ext add`：在 add 時第一次寫，`"ext-original"` 是原始碼夾那份（31.4）。
+3. **四個鍵**（第 335 段）。
+   - `"ext"` 是現在帶的全部，`"ext-original"` 是第一次起來抄進來的，`"ext-added"`、`"ext-deleted"` 的意思照舊。
+   - 原始碼夾那份的鍵照舊叫 `"ext"`。
+   - `X … ext ls` 印的就是 `"ext"`。
+4. **子領域登記在一處**（第 336 段）。
+   - 登記的地方是 `agentext.py` 的 `register(名字, 認得的擴充, here=那一級在不在, old=舊 save.json 的鍵)`，現在兩筆：
+     - agent：一直在，舊鍵 `exts`。
+     - eca：llm 是 `eca-llm` 才在，舊鍵 `eca_exts`。
+   - 照登記表走的：
+     - `X ext ls` 列哪些子領域，在的才列。
+     - `X ext add <子領域>` 回 1。
+     - `X <領域> ext …` 的分派：`agentcalls` 裡不再有 `head == 'eca'` 的判斷，改成 `ext_here(head)`。
+     - 原始碼夾 `.aosm` 的讀法：`read_levels` 照登記的名字迴圈。
+     - meta.json 的位置、那一級在才寫、搬舊 `save.json`、認不得名字的警告。
+   - 清單在記憶裡是 `self.extl = {"X": [...], "agent": [...], "eca": [...]}`，不再是 `doms`、`exts`、`eca_exts` 三個屬性。
+   - 驗收：`tests/33-ext-subdomain.sh`。測試的原始碼夾用自己的 `.exec` 先 `agentext.register('fake', ('f1', 'f2'))` 再跑 `agent-src`；extdom.py 與分派都沒為它改，下面這些都成立：
+     - `X ext ls` 列出 fake。
+     - `X fake ext ls|add` 都通，認不得的有標記。
+     - `X/fake/meta.json` 寫對。
+     - 停了再起還在。
+     - 沒登記的 agent 叫 `X fake ext ls` 回 2。
+
+### 以後要加一個子領域，改哪裡
+
+- **一定要改的，只有一處**：在 `agentext.py` 的 `register('agent', …)` 那兩行下面加一行 `register('<名字>', ('<擴充>', …), here=lambda a: <那一級在不在>)`。一直都在的就不用寫 `here`；`old` 只有舊三個需要。
+- **擴充本身要有作用的話**：例如帶了某個名字就多給一個 env、多收一個呼叫，那是那個領域自己的程式。開關寫在用到它的地方，跟 goal、eca-a2a 現在一樣。
+- **要有自己的 `X/<領域>/.sock`、`X/<領域> ext …` 那種切法的話**：要自己開 sock，像 agent 的 `X/agent/.sock`。登記表不管這個；只登記的話，叫法是 `X <領域> ext …`，經 `X/.sock`。
+
+### 沒收進登記表的（照實）
+
+- 單純的 kernel 程式（`kernel`）的 `K ext ls` 裡，不能當場帶上的名單仍寫 `agent`、`eca`。它不 import agent 那邊的程式；要收的話得讓 kernel 也 import agentext。
+- `X/agent/.sock` 收 `ext …` 那條（`h_agent`）是 agent 領域自己的 sock，寫的是 `ext_call('agent', …)`。
+- 各擴充的開關讀自己那一級的清單：eca-a2a 讀 `extl['eca']`，goal 等走 `has_ext`。這是各領域自己的行為。
+
+### 替使用者定的事（這一筆，都算暫定）
+
+1. 起來時以 `"ext"` 為準；另外三個是記錄。
+2. 程式寫檔時四個鍵一致：ext＝ext-original＋ext-added－ext-deleted。
+3. 手改後對不上，不替它湊另外三個（32.4）。
+4. `add` 的寫法：
+   - 名字加進 `"ext"`。
+   - 名字在 `"ext-deleted"` 裡的，從那裡拿掉。調度說 add 只更新 `ext` 與 `ext-added`；我多拿掉這一步，好讓四個鍵保持一致。
+   - 名字不在 `"ext-original"`、`"ext-added"` 裡的，加進 `"ext-added"`。
+5. 沒有 `"ext"` 鍵的，用另外三個算（32.6）。第三筆那種三鍵的舊檔不特別認：沒裝進任何版本夾，外面沒有。
+6. 舊 `save.json` 搬家時，整串進 `"ext"` 與 `"ext-original"`。
+7. `X/meta.json` 共用的規則：只動四個鍵；四個鍵都沒有的，當第一次起來。
+8. `layout-check` 認得頂層的 `meta.json`。
+9. 不在的那一級，起來時清單照原始碼夾（或舊 `save.json`）放在記憶裡、不寫檔。
+   - 舊 `save.json` 有 `eca_exts`、但現在不是 eca 的，那份不搬：這種本體的 eca 清單本來就只會是原始碼夾那份，因為不是 eca 時沒法 add。
+10. 子領域登記的樣子：`register(name, known, here, old)`，`here` 收那隻 agent 當參數。
+
+### 測試（第四筆；從 HEAD 725ef6cd8 解的乾淨複本 `~/.aos/scratch/p9ex4/b`，三套分開依序跑，跑前清掉 `AOS_*`，PATH 已拿掉真的 CLI）
+
+| 套 | 第三筆 | 這次 |
+|---|---|---|
+| `run.sh` | 1802／0 | **1822／0**：第 33 節新的 11 項，第 32 節多 7 項，其他是第 14、30、31 節改了期望或多一兩項 |
+| `install/test.sh` | 136／0 | **136／0** |
+| `tool/test.sh` | 113／0 | **113／0** |
+
+- 12-10 早上接手時先重跑 run.sh：1821／1，紅的是 33.2。原因在測試自己：期待的字是 ERE，`(known: f1, f2)` 的括號沒跳脫，被當成分組，對不上輸出裡的括號。改成 `\(known: f1, f2\)` 後三套依序重跑，全綠（上表）。
+- 725ef6cd8 之後的提交（到交件時的 HEAD）沒有動到 `proto9/experiments`、`proto9/install`、`proto9/tool`；動到這個回報檔的只有前一隻記的「下班時的現況」，這次換掉了。
+- 使用指南的 Windows 桌面那份這次沒有換（不在交辦範圍裡）；repo 裡那份第 10 節改了一處。
+- 每檔 ≤300 行：`agent.py` 298、`agentcalls.py` 295、`agentext.py` 190、`extdom.py` 190、`agentsrc.py` 135、`layout-check` 46。
+

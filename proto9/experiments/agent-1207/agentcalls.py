@@ -50,8 +50,8 @@ class CallsMixin:
             raise L.UsageError('usage: cwd | cwd set <absolute folder>')
         if head == 'ext':        # X ext: the domains on X (user 12-09 paragraphs 313, 314; extdom.py, agentext.ext_plug)
             return self.ext_call('X', rest, out)
-        if head == 'eca' and rest[:1] == ['ext'] and self.eca_cli() is not None:     # X eca ext: eca-a2a
-            return self.ext_call('eca', rest[1:], out)
+        if rest[:1] == ['ext'] and self.ext_here(head):     # X <subdomain> ext (registered in agentext.DOMS)
+            return self.ext_call(head, rest[1:], out)
         if head == 'kernel':     # X ext has kernel: X kernel exec ... (three cuts); else no kernel here (agent rule 27)
             if self.kernel is None:
                 raise L.UsageError(self.ext_missing('kernel'))

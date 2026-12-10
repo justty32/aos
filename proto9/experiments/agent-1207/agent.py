@@ -36,7 +36,7 @@ class Agent(agenthook.HookMixin, agenttalk.TalkMixin, agentround.RoundMixin, age
                                   # hooks and llm run (None = the caller's, a one-shot)
         self.cwd_set = None       # one given by "cwd set" (kept across a restart, so it wins then)
         self.kernel = None        # X ext add kernel: a kernel for its subagents too (PROC/kernel/), agentext
-        self.doms, self.exts, self.eca_exts = [], [], []     # X ext, X agent ext, X eca ext (12-09 paras 299-314; kept)
+        self.extl = {}       # X ext, X <subdomain> ext: {level: names} (agentext; 12-09 paras 299-336; kept in meta.json)
         self.inbox, self.answers, self.known = [], {}, set()
         self.round = None
         self.stalled = None       # v0.1.3: {"ids", "added", "reason"} of a round that stopped (llm failed / before_llm blocked)
@@ -69,8 +69,7 @@ class Agent(agenthook.HookMixin, agenttalk.TalkMixin, agentround.RoundMixin, age
         self.update_state()
 
     def apply_source(self, d):
-        self.llm, self.system, self.doms = list(d['llm']), d['system'], list(d['doms'])
-        self.exts, self.eca_exts = list(d['ext']), list(d['eca_ext'])
+        self.llm, self.system, self.extl = list(d['llm']), d['system'], {k: list(v) for k, v in d['ext'].items()}
         self.history = copy.deepcopy(d['history'])
         self.tools, self.descs = dict(d['tools']), {}
         self.hooks = copy.deepcopy(d['hooks'])

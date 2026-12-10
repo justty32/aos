@@ -60,6 +60,7 @@ PASS=0; FAIL=0
 . "$ME/tests/30-ext.sh"
 . "$ME/tests/31-ext-domain.sh"
 . "$ME/tests/32-ext-meta.sh"
+. "$ME/tests/33-ext-subdomain.sh"
 . "$ME/tests/13-end.sh"
 
 echo

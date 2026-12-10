@@ -1,29 +1,63 @@
-# agentext.py: how an agent plugs in ext (extdom.py; user 12-09 paragraphs 299, 309-314) and what each switch does -- three levels, a list each (copied from the source on the first start into the agent's own X/ext/meta.json, X/agent/meta.json, X/eca/meta.json, read from there after: ext-common 0.2.0 rule 6): X ext (self.doms: kernel, the domain taken on beside agent; agent, and eca for an eca, it has anyway), X agent ext (self.exts: goal, compact, tools-call, llm-self, aos-mcp), X eca ext (self.eca_exts: eca-a2a); ExtMixin (a mixin of agent.Agent): has_ext / has_dom, the calls, X/ext/.sock, and the switches: kernel (X kernel ..., X/kernel/, AOS_KERNEL for its tools, the procs it started on stop and start; taken on while running: made and served at once), llm-self (AOS_AGENT_SELF for the llm), eca-a2a (eca-llm's own --a2a-unlisted); goal, compact and tools-call are switched where their calls are (agentcalls, agenttools).
+# agentext.py: how an agent plugs in ext (extdom.py; user 12-09 paragraphs 299, 309-314, 321-323, 333-336) and what each switch does -- a level for X and one for each subdomain registered in DOMS (agent, eca; one place, paragraph 336), a list each in self.extl (copied from the source on the first start into the agent's own X/meta.json, X/<subdomain>/meta.json -- a subdomain's only while it is there -- read from there after: ext-common rule 6): X ext (kernel, taken on beside the subdomains it has), X agent ext (goal, compact, tools-call, llm-self, aos-mcp), X eca ext (eca-a2a, for an eca); ExtMixin (a mixin of agent.Agent): has_ext / has_dom, the calls, X/ext/.sock, and the switches: kernel (X kernel ..., X/kernel/, AOS_KERNEL for its tools, the procs it started on stop and start; taken on while running: made and served at once), llm-self (AOS_AGENT_SELF for the llm), eca-a2a (eca-llm's own --a2a-unlisted); goal, compact and tools-call are switched where their calls are (agentcalls, agenttools).
 import json, os
 
 import kernlib
 from agentbase import log
-from extdom import ExtList, carried, meta_path, names_of, read_ext, read_meta, unknown, write_meta  # noqa: F401
-                                                  # (read_ext: agentsrc takes it from here)
+from extdom import KEYS, ExtList, carried, first_doc, meta_path, names_of, read_ext, read_meta, unknown, write_meta
 
-KNOWN = {'meta': ('kernel',), 'agent': ('goal', 'compact', 'tools-call', 'llm-self', 'aos-mcp'), 'eca': ('eca-a2a',)}
-FIXED = ('agent', 'eca')        # X ext: domains known that cannot be taken on while running
+
+# ----- the subdomains with an ext list of their own: registered here and nowhere else (user 12-09 paragraph 336) -----
+class Dom:
+    """One subdomain of an agent beside agent's own (X <name> ext ...): name; known: the extensions it can take on;
+    here(agent): whether the level is there now -- listed in "X ext ls", takes "X <name> ext ...", and its X/<name>/meta.json
+    is written only then (paragraph 335: the first start of the level is the first start it is there); old: its key in
+    a save.json from before paragraph 321."""
+
+    def __init__(self, name, known, here=None, old=None):
+        self.name, self.known, self.here, self.old = name, tuple(known), here or (lambda a: True), old
+
+
+DOMS = {}       # name -> Dom, in the order "X ext ls" lists them
+
+
+def register(name, known, here=None, old=None):
+    DOMS[name] = Dom(name, known, here, old)
+    return DOMS[name]
+
+
+register('agent', ('goal', 'compact', 'tools-call', 'llm-self', 'aos-mcp'), old='exts')
+register('eca', ('eca-a2a',), here=lambda a: a.eca_cli() is not None, old='eca_exts')
+TOP, TOP_OLD = ('kernel',), 'doms'    # X ext: what can be taken on beside the subdomains (kernel, agentext's own below)
 UNLISTED = '--a2a-unlisted'     # eca-llm's own flag (ours): eca-a2a is not in the source's eca ext list
 CALLS = {'goal': 'goal', 'compact': 'compact', 'tools call': 'tools-call'}
-LISTS = {'X': 'doms', 'agent': 'exts', 'eca': 'eca_exts'}     # level -> the attribute (and its old save.json key)
+
+
+def read_levels(S):
+    """load_source: every level's list from the source folder S (.aosm: "meta" for X's own, "<subdomain>" for each one
+    registered) -> ({level: names}, warnings)."""
+    out, ws = {}, []
+    for lv, key in [('X', 'meta')] + [(n, n) for n in DOMS]:
+        out[lv], w = read_ext(S, key)
+        ws += w
+    return out, ws
 
 
 class ExtMixin:
-    """The switch of each extension (user 12-09 paragraph 299): a mixin of agent.Agent. self.exts / self.eca_exts: the
-    lists it carries now; read from its own meta.json a level (ext_load), from the source (load_source) on the first start."""
+    """The switch of each extension (user 12-09 paragraph 299): a mixin of agent.Agent. self.extl: {level: the list it
+    carries now} ("X" and each subdomain in DOMS); read from its own meta.json a level (ext_load), from the source
+    (load_source) on the first start."""
 
     def has_ext(self, name):
         with self.cv:
-            return name in self.exts or name in self.eca_exts
+            return any(name in v for lv, v in self.extl.items() if lv != 'X')
 
     def has_dom(self, name):
         with self.cv:
-            return name in self.doms
+            return name in self.extl.get('X', ())
+
+    def ext_here(self, name):
+        """A registered subdomain that is there now (it takes "X <name> ext ...")."""
+        return name in DOMS and bool(DOMS[name].here(self))
 
     def ext_missing(self, call):
         """The usage line of a call that belongs to something this agent does not carry (rc 2, nothing done)."""
@@ -35,22 +69,22 @@ class ExtMixin:
                 f'{where} points "agent" at; "X agent ext add {e}" takes it on); nothing done')
 
     def ext_plug(self):
-        """The three lists of this agent (extdom.ExtList), under its lock, saved after each call: self.extd["X"] (X ext),
-        ["agent"] (X agent ext), ["eca"] (X eca ext). Taking on kernel makes and serves the kernel part at once."""
+        """The lists of this agent (extdom.ExtList), under its lock, saved after each call: self.extd["X"] (X ext), and one
+        a subdomain in DOMS (X agent ext, X eca ext, ...). Taking on kernel makes and serves the kernel part at once."""
         def can_add():
             return 'the agent is stopping' if self.stopping else ''
         m = getattr(self, 'extdocs', {})
-        top = ExtList('X', KNOWN['meta'], lambda: self.doms, self.cv, can_add, self.save, meta=m.get('X'),
-                      base=lambda: ['agent'] + (['eca'] if self.eca_cli() is not None else []), fixed=FIXED)
+        lst = lambda lv: lambda: self.extl.setdefault(lv, [])
+        top = ExtList('X', TOP, lst('X'), self.cv, can_add, self.save, meta=m.get('X'), fixed=tuple(DOMS),
+                      base=lambda: [n for n in DOMS if self.ext_here(n)])
         top.on_add['kernel'] = self.kernel_take_on
-        self.extd = {'X': top, 'agent': ExtList('agent', KNOWN['agent'], lambda: self.exts, self.cv, can_add, self.save,
-                                                meta=m.get('agent')),
-                     'eca': ExtList('eca', KNOWN['eca'], lambda: self.eca_exts, self.cv, can_add, self.save,
-                                    meta=m.get('eca'))}
+        self.extd = {'X': top}
+        for n, d in DOMS.items():
+            self.extd[n] = ExtList(n, d.known, lst(n), self.cv, can_add, self.save, meta=m.get(n))
         return self.extd
 
     def ext_call(self, level, argv, out):
-        """The thin entry: "ext ..." at X, "agent ext ...", "eca ext ..." (agentcalls)."""
+        """The thin entry: "ext ..." at X, "<subdomain> ext ..." (agentcalls)."""
         d = getattr(self, 'extd', None) or self.ext_plug()
         return d[level].call(argv, out)
 
@@ -67,9 +101,9 @@ class ExtMixin:
 
     def ext_load(self):
         """After the source and save.json are in: each level's list from the agent's own meta.json (ext-common 0.2.0
-        rule 6; user 12-09 paragraphs 321-323). Not there: an old save.json's doms / exts / eca_exts (moved, they go out
-        of save.json at its next write), else the source's list, go in as its "ext" and the file is written. Then a
-        warning (status, and a log line) for each name not known."""
+        rule 6; user 12-09 paragraphs 321-323, 333, 335). Not there (or none of the four keys in it): an old save.json's
+        list (moved: it goes out of save.json at its next write), else the source's, as "ext" and "ext-original", written
+        only while the level is there. Then a warning (status, and a log line) for each name not known."""
         self.extdocs, ws = {}, []
         if self.proc:
             try:
@@ -78,24 +112,25 @@ class ExtMixin:
             except (OSError, ValueError):
                 old = {}
             old = old if isinstance(old, dict) else {}
-            for lv, attr in LISTS.items():
-                p = meta_path(self.proc, lv)
+            for lv, ok, here in [('X', TOP_OLD, True)] + [(n, d.old, self.ext_here(n)) for n, d in DOMS.items()]:
+                p, tmp = meta_path(self.proc, lv), os.path.join(self.proc, 'agent') if lv == 'X' else None
                 doc, bad = read_meta(p)
                 ws += bad
-                if doc is None:
-                    doc = {'ext': names_of(old[attr]) if attr in old else list(getattr(self, attr))}
+                if doc is None or not any(k in doc for k in KEYS):   # X/meta.json: another writer's keys only
+                    doc = first_doc(names_of(old[ok]) if ok in old else self.extl.get(lv, []))
                     if bad:
                         p = None
-                    else:
-                        write_meta(p, doc)
-                        if attr in old:
+                    elif here:
+                        write_meta(p, doc, tmp)
+                        if ok in old:
                             log(f'moved the {lv} ext list from save.json to {p}')
                 with self.cv:
-                    setattr(self, attr, carried(doc))
-                self.extdocs[lv] = (p, doc)
+                    self.extl[lv] = carried(doc)
+                self.extdocs[lv] = (p, doc, tmp)
         with self.cv:
-            ws += (unknown(KNOWN['meta'] + FIXED, 'top-level', self.doms) + unknown(KNOWN['agent'], 'agent', self.exts) +
-                  unknown(KNOWN['eca'], 'eca', self.eca_exts))
+            ws += unknown(TOP + tuple(DOMS), 'top-level', self.extl.get('X', []))
+            for n, d in DOMS.items():
+                ws += unknown(d.known, n, self.extl.get(n, []))
         for w in ws:
             log('warning: ' + w)
             self.warn(w)
@@ -140,7 +175,7 @@ class ExtMixin:
         CLI's name (agent llm still prints it as set)."""
         import ecalib as E
         with self.cv:
-            llm, on = list(self.llm), 'eca-a2a' in self.eca_exts
+            llm, on = list(self.llm), 'eca-a2a' in self.extl.get('eca', ())
         if not on and E.split_llm(llm) is not None:
             llm.insert(2, UNLISTED)
         return llm
@@ -148,7 +183,7 @@ class ExtMixin:
     def ext_a2a(self, opts):
         """eca-llm's own options as the screen sees them (agenteca): eca-a2a off when the source does not list it."""
         with self.cv:
-            on = 'eca-a2a' in self.eca_exts
+            on = 'eca-a2a' in self.extl.get('eca', ())
         if opts and opts.get('a2a') and not on:
             import ecalib as E
             opts = dict(opts, a2a=False, off=E.UNLISTED_WHY)

@@ -4,6 +4,7 @@ import os, sys
 
 CALL = ('.sock', '.in', '.out', '.exec', '.iface', '.aosm')
 PROC = ('state', 'log', 'src', 'status', 'ctl', 'cwd', 'logs')     # base spec 0.2.0 call rule 9 (recommended) + proc rule 17 (logs, log.<ext>)
+EXT = ('meta.json',)    # X's own ext list, ext-common rule 6: the user put it at X/meta.json (12-09 paragraph 333)
 
 
 def proc_name(n):
@@ -15,13 +16,13 @@ def check(root, notes):
         return
     for n in sorted(os.listdir(root)):
         p = os.path.join(root, n)
-        if n in CALL or proc_name(n):
+        if n in CALL or n in EXT or proc_name(n):
             continue
         if os.path.isdir(p) and not os.path.islink(p):
             continue                 # a domain folder: X/<domain>/
         kind = 'a link' if os.path.islink(p) else 'a folder' if os.path.isdir(p) else 'a file'
         notes.append(f'note: {p}: {kind} at the top level of {root}; the recommended layout keeps only {" ".join(CALL)} '
-                     f'(call format), {" ".join(PROC)} (proc) and domain folders there: it is best moved into {root}/<domain>/ '
+                     f'(call format), {" ".join(PROC)} (proc), {" ".join(EXT)} (ext) and domain folders there: it is best moved into {root}/<domain>/ '
                      f'(base spec 0.2.0 call rule 9; a recommendation, not an error)')
     pd = os.path.join(root, 'kernel', 'procs')
     if os.path.isdir(pd):
