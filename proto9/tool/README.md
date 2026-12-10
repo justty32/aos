@@ -82,21 +82,19 @@ exit
 - 在介面裡再打一次 `aoscall`：不會再進一層，印一行 `already inside`。不是在終端機上（腳本、管線、`< /dev/null`）不帶參數：照舊印用法、退 2。沒裝 zsh：印 `zsh not found`、退 127。
 - 程式在原型夾（`aoscall`、`aoscallsh.py`、`aoscall-shell.zsh`，安裝後在 `$AOS_HOME/lib/agent-1207/`）；測試 `proto9/experiments/agent-1207/tests/shell.sh`（自己一支，單獨跑得動；`run.sh` 第 23 節也跑它、數字算進總數；要 zsh，不用終端機）。不支援 bash；powerlevel10k 的 instant prompt 這類自己管提示字的沒專門測過。
 
-## 給人用的：`p9ft/` 掛樹（12-09，使用者第 317～332 段）
+## 給人用的：`p9ft/` 掛樹（12-09，使用者第 317～332 段；12-10 第 354 段修）
 
-`p9ft/` 把一個 kernel 底下的 proc 掛成一棵唯讀的資料夾樹（FUSE），用普通的 `cd`、`ls` 逛；`normals/aaa/bbb` 的 `aaa` 要符合 kernel 介面才往下。給人用的，不包 tooldef，安裝程式也不裝它（只裝 `base/`、`lib/aostool/`）。只用 Python 標準庫，要有 `/dev/fuse` 與 `fusermount3`（不用 libfuse 的 Python 模組）。
+`p9ft/` 把一個 kernel 底下的 proc 掛成一棵唯讀的資料夾樹（FUSE），用普通的 `cd`、`ls` 逛。給人用的，不包 tooldef，安裝程式也不裝；只用 Python 標準庫，要有 `/dev/fuse` 與 `fusermount3`。
 
 ```sh
 P=~/repo/aos/proto9/tool/p9ft
 $P/p9ft.sh up                        # 掛 ~/aos9/run/main 到 ~/.aos/scratch/p9ft/mnt；夾 normals（不篩）、agents（只留 agent）
-$P/p9ft.sh up --have agent --nohave llm --view all,k=kernel   # 全域只留／拿掉，--view 列夾（名字=介面 再只留那個）
-$P/p9ft.sh view                      # 掛著時：列出夾；view agents=kernel 換規則、view tmp=eca 加、unview tmp 拿掉
-cd ~/.aos/scratch/p9ft/mnt/have=agent,nohave=kernel      # 規則當夾名，不用宣告；'have=agent;nohave=kernel' 要引號
-cd @real                             # 每個節點夾裡：@real 到真的位置、@state、藏著的 .sock（aoscall . agent say … 叫得到）
+cd ~/.aos/scratch/p9ft/mnt/have=agent,nohave=kernel   # 規則當夾名，逗號寫法不用引號
+cd @real                             # 節點夾裡：@real 過去就是真的本體（在那寫就是真的寫）；@state 是唯讀副本
 $P/p9ft.sh down
 ```
 
-卡住時：`fusermount3 -u ~/.aos/scratch/p9ft/mnt`（有殼站在裡面加 `-z`）。測試 `p9ft/test.sh` 單獨跑（不算進下面 `test.sh` 的數字）：起暫存 kernel、假模型，66 PASS、0 FAIL，約 20 秒；沒有 `/dev/fuse` 或 `fusermount3` 的機器印 `SKIP` 退 0。細節與替使用者定的事在 [線 p9-fuse-tree-1209 的回報](../../wf/ws/eca-aos/p9-fuse-tree-1209/for-dispatcher.md)。
+卡住時：`fusermount3 -u ~/.aos/scratch/p9ft/mnt`（有殼站在裡面加 `-z`）。測試 `p9ft/test.sh` 單獨跑，起暫存 kernel、假模型，107 PASS、0 FAIL，約 20 秒；`proto9/tool/test.sh` 最後也會叫它，數字分開印、不進前面的 113；沒有 `/dev/fuse` 或 `fusermount3` 的機器印 `SKIP` 退 0。全部用法（選項、`view` 換頂層夾、快取、殘留的掛載）見 [`p9ft/README.md`](p9ft/README.md)。
 
 ## 還沒做的
 
