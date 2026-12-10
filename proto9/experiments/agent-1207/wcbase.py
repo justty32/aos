@@ -10,7 +10,7 @@ MAX_WAIT = 30            # ours: a long poll is held at most this long
 MAX_BODY = 8 << 20       # ours: 8 MiB a request
 MAX_QUIET = 600          # ours: a tab may say it goes quiet for at most this long
 CODES = {'notsent': 1, 'sent': 3, 'gone': 4, 'human': 5}       # 04a: the page's codes -> send's exit codes (rule 6)
-CONF_DEFAULT = {'port': 47319, 'limit': 300000, 'running': 1, 'gap': 0, 'timeout': 240, 'token_file': None,
+CONF_DEFAULT = {'port': 41319, 'limit': 300000, 'running': 1, 'gap': 0, 'timeout': 240, 'token_file': None,
                 'max_sends': None, 'features': [], 'gone': 10}
 FEATURES = {'rm': 'rm ID takes a conversation off the page',
             'model': 'new and send (without --conv) take --model NAME',

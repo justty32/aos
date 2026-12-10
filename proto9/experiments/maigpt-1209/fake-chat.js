@@ -227,10 +227,13 @@ function finish(a, said, c, reply) {
   paint();
   setTimeout(() => { S.btn = 'send'; paint(); }, 300);
   if (said.includes('ASK BACK')) {
-    const p = el('<div id="ask"><div class="q">你希望這支程式做什麼？</div><div class="opt">基礎練習</div><div class="opt">資料結構</div>' +
-      '<div><input placeholder="輸入其他答案..."><button type="button" class="skip">略過</button></div></div>');
-    p.querySelector('.skip').onclick = () => p.remove();
-    msgs.after(p);
+    // the real one (seen 12-09): the panel takes the input box's place until an option or 略過 is clicked
+    const p = el('<div class="ask-tray ask-tray--single"><span class="ask-tray__label">你希望這支程式做什麼？</span>' +
+      '<button class="ask-tray__close-btn" aria-label="關閉"></button><button class="ask-tray__pill ask-tray__pill--active" tabindex="-1">基礎練習</button>' +
+      '<button class="ask-tray__pill" tabindex="-1">資料結構</button><button class="ask-tray__skip-btn">略過</button><div>↑↓ 切換 · Enter 選取 · Esc 略過</div></div>');
+    p.querySelector('.ask-tray__skip-btn').onclick = () => { p.remove(); drawBox(0); };
+    dropBox();
+    $('main').appendChild(p);
   }
   if (said.includes('NEW ID')) history.replaceState(null, '', location.pathname + '?conversation=' + uuid());
   if (said.includes('LOG ME OUT')) setTimeout(() => { document.body.innerHTML = '<form id="login"><h1>請登入</h1><input name="u"></form>'; }, 2000);

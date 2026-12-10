@@ -24,7 +24,7 @@ document.querySelector('#side > button').addEventListener('click', () => {   // 
   dropBox();
   setTimeout(() => {                    // the page itself clears a moment later
     msgs.innerHTML = '';
-    const a = $('#ask'); if (a) a.remove();
+    const a = $('.ask-tray'); if (a) a.remove();
     closePanels(); paint();
   }, 300);
   drawBox(800);

@@ -2,7 +2,7 @@
 // ==UserScript==
 // @name         aos webchat MaiGPT
 // @namespace    aos-maigpt-1209
-// @version      0.3.0
+// @version      0.3.1
 // @description  The MaiGPT tab first opened with #aos at the end of its address works for aos's webchat proc (on 127.0.0.1): sends messages, reads answers, deletes the chats it opened.
 // @match        https://MAIGPT-HOST-FILL-ME/maigpt*
 // @grant        GM_xmlhttpRequest
@@ -24,7 +24,7 @@
   // A "target" is: a CSS selector string; or {text: 'visible text', tag?: 'button', within?: 'css'} (the smallest
   // element, of that tag if given, whose text is exactly that); or a function (doc) => element; or null = not used.
   const CONFIG = {
-    webchat: 'http://127.0.0.1:47319',  // the webchat proc W (WSL); Windows reaches WSL's 127.0.0.1 by localhost forwarding
+    webchat: 'http://127.0.0.1:41319',  // the webchat proc W (WSL); Chrome on Windows reaches WSL's 127.0.0.1 (WSL networking mirrored, or NAT with localhost forwarding)
     token: '1',                         // sent as X-Aos-Bridge; put the token here if W's conf.json names a token_file
     tabMarker: '#aos',                  // a tab first opened with this at the end of its address works for aos (remembered per tab)
     // the model and thinking effort come with each job (webchat new / send --model, --effort): a model is picked by the
@@ -78,8 +78,8 @@
     // NOT SEEN: the login page; guessed as "neither the input box nor the side list is there"
     loginMark: (d) => (!d.querySelector('textarea[name="text"]') && !d.querySelector('#maigpt-recent-section') ? d.body : null),
     errorBox: null,                     // NOT SEEN: where an error (too fast, too long) shows; null = not looked for
-    choicePanel: null,                  // NOT SEEN on the real page: the panel where MaiGPT asks back; null = not looked for
-    choiceSkip: [{ text: '略過' }],      // steps that close that panel
+    choicePanel: '.ask-tray',           // the panel where MaiGPT asks back (seen 12-09 on GPT, drawing a picture: it takes the input box's place); null = not looked for
+    choiceSkip: ['.ask-tray__skip-btn'], // steps that close that panel (its button 略過)
 
     sentMs: 10000,                      // the sent message must show up as a new question within this after sending
     slowMsPer1000: 300,                 // plus this per 1000 chars (12-09: the page froze ~45 s on a 300000-char message);
@@ -105,7 +105,11 @@
     // the answer text from its answerText element (rendered markdown, as shown)
     readAnswer(el) { return el.innerText; },
     // the text of the ask-back panel (its question and options), added after the answer
-    readChoice(el) { return el.innerText; },
+    readChoice(el) {     // the question, then the options
+      const q = el.querySelector('.ask-tray__label');
+      if (!q) return el.innerText;
+      return q.innerText + '\n' + Array.from(el.querySelectorAll('.ask-tray__pill')).map((o) => '- ' + o.innerText).join('\n');
+    },
     // is the newest answer finished? s = {stopShown, doneShown, text}
     isDone(s) { return s.doneShown && !s.stopShown; },
   };
