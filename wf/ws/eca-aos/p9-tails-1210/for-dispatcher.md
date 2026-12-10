@@ -16,9 +16,9 @@
 
 | 套 | 開工前（HEAD `499453fd9`） | 第一筆交件前（HEAD `63d1d0f38`＋6.17d） | 第二筆交件前（再加 llm kernel 那件） |
 |---|---|---|---|
-| `proto9/experiments/agent-1207/run.sh` | 1844／0 | 1844／0 | 見文末 |
-| `proto9/install/test.sh` | 136／0 | 137／0（多 6.17d） | 見文末 |
-| `proto9/tool/test.sh` | 113／0 | 113／0 | 見文末 |
+| `proto9/experiments/agent-1207/run.sh` | 1844／0 | 1844／0 | 1847／0（多 17.13 兩項、17.15 一項） |
+| `proto9/install/test.sh` | 136／0 | 137／0（多 6.17d） | 137／0 |
+| `proto9/tool/test.sh` | 113／0 | 113／0 | 113／0 |
 
 ## 第 1 件：tmux 伺服器
 
@@ -107,4 +107,5 @@
 ## 交件前數字
 
 - 第一筆：run.sh 1844／0（284 秒）、install/test.sh 137／0、tool/test.sh 113／0（`~/.aos/scratch/tl1210/c3`）。
-- 第二筆：見下一行（交第二筆時補上）。
+- 第一筆 commit：`9034fa7c1`。
+- 第二筆（在 `9034fa7c1` 的樹上再加 llm kernel 那件，`~/.aos/scratch/tl1210/c4`）：run.sh 1847／0（258 秒）、install/test.sh 137／0、tool/test.sh 113／0。
