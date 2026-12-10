@@ -45,8 +45,8 @@
 | [llm-kernel.md](llm-kernel.md) | llm kernel | 0.3.3 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.1.0、kernel ≥ 0.2.0 |
 | [iface.md](iface.md) | 介面通用規範 | 0.3.0 | 基礎通用規範 ≥ 0.1.0 |
 | [ext-common.md](ext-common.md) | 擴充通用規範 | 0.8.0 | 基礎通用規範 ≥ 0.4.0 |
-| [iface-check.md](iface-check.md) | 介面檢查程式 | 0.2.1 | 基礎通用規範 ≥ 0.1.0、介面通用規範 ≥ 0.3.0、proc ≥ 0.2.0、kernel ≥ 0.2.0 |
-| [home.md](home.md) | 安裝佈局（$AOS_HOME） | 0.3.0 | kernel ≥ 0.2.0、tooldef ≥ 0.2.0（不是呼叫格式上的規範） |
+| [iface-check.md](iface-check.md) | 介面檢查程式 | 0.3.0 | 基礎通用規範 ≥ 0.1.0、介面通用規範 ≥ 0.3.0、擴充通用規範 ≥ 0.6.0、proc ≥ 0.2.0、kernel ≥ 0.2.0 |
+| [home.md](home.md) | 安裝佈局（$AOS_HOME） | 0.3.1 | kernel ≥ 0.2.0、tooldef ≥ 0.2.0（不是呼叫格式上的規範） |
 
 工具包（1 個；給人用的，不是呼叫規則本身，別的實作不必有）：
 
@@ -95,7 +95,7 @@ eca、agent 本體主線、llm介面 ← 擴充 eca-a2a
 基礎通用規範、proc、agent 本體主線、kernel ← mail（子領域）
 基礎通用規範、擴充通用規範、agent 本體主線、llm介面＋擴充 goal、compact、tools-call、llm-self、aos-mcp ← eca
 基礎通用規範、proc、hook介面、llm介面、kernel ← llm kernel
-基礎通用規範、介面通用規範、proc、kernel ← 介面檢查程式
+基礎通用規範、介面通用規範、擴充通用規範、proc、kernel ← 介面檢查程式
 kernel、tooldef ← 安裝佈局
 基礎通用規範、proc ← aoscall介面（工具包）
 ```
