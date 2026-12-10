@@ -1,0 +1,284 @@
+# wcpage.py: the page side of a webchat proc W (from 12-09's maigpt-1209/bridge; 04a "跟分頁的協定") -- Job (one send or rm on its way to the tab), the HTTP server on 127.0.0.1 the tab's script polls (X-Aos-Bridge on every request, no preflight answered), and PageMixin: /script/next (long poll; a job the tab is reopening a page for is handed back, "resumed"), /script/beat (heartbeats, phase opening|typing|sent, quiet; answers cancel), /script/answer (text, ok or an error with code notsent|sent|gone|human), /script/log, /status; whether the tab is online and why not.
+import http.server, json, select, socket, threading, time, urllib.parse
+
+from wcbase import ts, CODES, MAX_BODY, MAX_QUIET, MAX_WAIT, ONLINE_GRACE
+
+
+class Job:
+    """One send or rm for the tab. conv: W's id (None: a new conversation); page: the page's own id of it (None: not
+    on the page yet). state: waiting -> given -> done; result: {"rc", "text", "page"} once it ended."""
+
+    def __init__(self, n, op, conv, page, text, timeout, frm, model=None, effort=None):
+        self.n, self.op, self.conv, self.page, self.text = n, op, conv, page, text
+        self.frm, self.model, self.effort, self.timeout = frm, model, effort, timeout
+        self.t0 = time.time()
+        self.deadline = self.t0 + timeout
+        self.state, self.given_at, self.last_beat, self.phase = 'waiting', None, None, None
+        self.quiet_until = 0.0
+        self.resume = False      # the tab said "opening": the next /script/next gets this job again
+        self.cancel = None       # why the tab is to press stop
+        self.told = False        # the tab has been told to (a heartbeat answered cancel)
+        self.seen = None         # the page's id of the conversation as the tab last said it
+        self.result = None
+
+    def for_tab(self):
+        return {'id': self.n, 'op': self.op, 'conv': self.page, 'text': self.text,
+                'timeout': max(1, int(self.deadline - time.time())), 'model': self.model, 'effort': self.effort}
+
+
+class PageMixin:
+    """The tab's side of W (a mixin of webchat's WebchatProc): self.q (the jobs not ended, in order), self.jobs (all by
+    number, kept a while so a late answer gets 410), self.conf, self.token."""
+
+    def page_init(self):
+        self.jobs, self.q, self.jn = {}, [], 0
+        self.polling, self.last_seen, self.last_give = 0, 0.0, 0.0
+        self.human = None        # the tab said a person is needed (code human): offline with this reason until it polls again
+        srv = Server(('127.0.0.1', self.conf['port']), make_handler(self))
+        self.http = srv
+        threading.Thread(target=srv.serve_forever, kwargs={'poll_interval': 0.2}, daemon=True).start()
+        return srv.server_address[1]
+
+    def page_down(self):
+        try:
+            self.http.shutdown()
+            self.http.server_close()
+        except OSError:
+            pass
+
+    def online(self):
+        return self.polling > 0 or time.time() - self.last_seen < ONLINE_GRACE
+
+    def offline_why(self):
+        """None when the tab is there; else why not (English, one line: the second line of W/webchat/status)."""
+        with self.cv:
+            if self.human:
+                return f'the tab said a person is needed: {self.human}'
+            if self.online():
+                return None
+            if not self.last_seen:
+                return 'no tab has polled since W started'
+            return f'no tab is polling (the last one ended at {ts(self.last_seen)})'
+
+    def end_job(self, job, rc, text, page=None):
+        """cv held. The job ends with exit code rc (and a text: the answer for 0, the reason else)."""
+        if job.result is not None:
+            return
+        if job.state == 'given' and rc not in (0, 4, 5) and not job.cancel:
+            job.cancel = 'ended'
+        job.state = 'done'
+        job.result = {'rc': rc, 'text': text, 'page': page if page is not None else job.seen}
+        if job in self.q:
+            self.q.remove(job)
+        self.cv.notify_all()
+
+    def busy_convs(self):
+        return {j.conv for j in self.q if j.state == 'given' and j.conv}
+
+    def pick(self):
+        """cv held: the job the polling tab gets now, or None (webchat rule 8: first come first sent, at most
+        conf running at once, gap seconds between two, one at a time in a conversation)."""
+        for j in self.q:
+            if j.state == 'given' and j.resume:
+                return j
+        if self.stopping:
+            return None
+        if sum(1 for j in self.q if j.state == 'given') >= self.conf['running']:
+            return None
+        if time.time() - self.last_give < self.conf['gap']:
+            return None
+        busy = self.busy_convs()
+        for j in self.q:
+            if j.state == 'waiting' and not (j.conv and j.conv in busy):
+                return j
+        return None
+
+    # ----- the requests of the tab -----
+    def t_next(self, wait, gone_poller):
+        end = time.time() + min(max(wait, 0), MAX_WAIT)
+        with self.cv:
+            self.polling += 1
+            self.last_seen = time.time()
+            self.human = None
+            try:
+                while True:
+                    if gone_poller():
+                        return 204, None
+                    j = self.pick()
+                    if j is not None:
+                        if j.resume:
+                            j.resume = False
+                            d = dict(j.for_tab(), resumed=True)
+                        else:
+                            j.state, j.given_at = 'given', time.time()
+                            self.last_give = j.given_at
+                            d = j.for_tab()
+                        j.last_beat = time.time()
+                        self.cv.notify_all()
+                        return 200, d
+                    left = end - time.time()
+                    if left <= 0:
+                        return 204, None
+                    self.cv.wait(min(left, 0.2))
+            finally:
+                self.polling -= 1
+                self.last_seen = time.time()
+                self.status_changed()
+
+    def t_beat(self, body, ms):
+        with self.cv:
+            self.last_seen = time.time()
+            j = self.jobs.get(body.get('id'))
+            if j is not None and j.state == 'given':
+                j.last_beat = time.time()
+                ph = body.get('phase')
+                if ph in ('opening', 'typing', 'sent'):
+                    j.phase = ph
+                if isinstance(body.get('conv'), str) and body['conv']:
+                    j.seen = body['conv']
+                q = body.get('quiet')
+                if isinstance(q, (int, float)) and not isinstance(q, bool) and q > 0:
+                    j.quiet_until = max(j.quiet_until, time.time() + min(q, MAX_QUIET))
+                if ph == 'opening':
+                    j.resume = True
+                    j.quiet_until = max(j.quiet_until, time.time() + min(q or 30, MAX_QUIET))
+        time.sleep(min(max(ms, 0), 2000) / 1000.0)
+        with self.cv:
+            self.last_seen = time.time()
+            if j is None:
+                return 200, {'cancel': False}
+            if j.state == 'given':
+                j.last_beat = time.time()
+            if j.cancel or j.state == 'done':
+                j.told = True
+                self.cv.notify_all()
+                return 200, {'cancel': True, 'why': j.cancel or 'done'}
+            return 200, {'cancel': False}
+
+    def t_answer(self, body):
+        with self.cv:
+            self.last_seen = time.time()
+            j = self.jobs.get(body.get('id'))
+            if j is None or j.state != 'given':
+                if j is not None:
+                    j.told = True
+                self.cv.notify_all()
+                return 410, {'error': f'job {body.get("id")} is not open any more'}
+            j.told = True
+            page = body.get('conv') if isinstance(body.get('conv'), str) and body.get('conv') else None
+            if j.op == 'send' and isinstance(body.get('text'), str):
+                self.end_job(j, 0, body['text'], page)
+            elif j.op == 'rm' and body.get('ok') is True:
+                self.end_job(j, 0, '', page)
+            else:
+                err = str(body.get('error') or 'the tab gave no answer and no error')
+                code = body.get('code')
+                rc = CODES.get(code, 3 if j.phase == 'sent' else 1)
+                if code == 'human':
+                    self.human = ' '.join(err.split())[:200]
+                self.end_job(j, rc, err, page)
+            self.status_changed()
+        return 200, {'ok': True}
+
+    def t_status(self):
+        with self.cv:
+            return 200, {'script': 'online' if self.online() else 'offline', 'polling': self.polling,
+                         'last_seen_s': round(time.time() - self.last_seen, 1) if self.last_seen else None,
+                         'waiting': sum(1 for j in self.q if j.state == 'waiting'),
+                         'running': sum(1 for j in self.q if j.state == 'given')}
+
+    def sweep_jobs(self):
+        """cv held: forget ended jobs after 10 minutes (a late answer for one gets 410 then too)."""
+        now = time.time()
+        for n in [n for n, j in self.jobs.items() if j.state == 'done' and now - j.t0 > 600]:
+            del self.jobs[n]
+
+
+def make_handler(w):
+    class H(http.server.BaseHTTPRequestHandler):
+        protocol_version = 'HTTP/1.1'
+
+        def log_message(self, fmt, *a):      # no access log
+            pass
+
+        def send(self, st, obj):
+            data = b'' if obj is None else json.dumps(obj, ensure_ascii=False).encode('utf-8')
+            try:
+                self.send_response(st)
+                if obj is not None:
+                    self.send_header('Content-Type', 'application/json; charset=utf-8')
+                self.send_header('Content-Length', str(len(data)))
+                self.send_header('Cache-Control', 'no-store')
+                self.end_headers()
+                self.wfile.write(data)
+            except OSError:
+                pass
+
+        def allowed(self):
+            got = self.headers.get('X-Aos-Bridge')
+            if not got or (w.token is not None and got != w.token):
+                self.send(403, {'error': 'missing or wrong X-Aos-Bridge header'})
+                return False
+            return True
+
+        def body(self):
+            n = int(self.headers.get('Content-Length') or 0)
+            if n > MAX_BODY:
+                raise ValueError(f'body over {MAX_BODY} bytes')
+            obj = json.loads((self.rfile.read(n) if n else b'{}').decode('utf-8'))
+            if not isinstance(obj, dict):
+                raise ValueError('body is not a JSON object')
+            return obj
+
+        def gone_poller(self):
+            try:
+                r, _, _ = select.select([self.connection], [], [], 0)
+                return bool(r) and self.connection.recv(1, socket.MSG_PEEK) == b''
+            except OSError:
+                return True
+
+        def do_OPTIONS(self):       # never allow a cross-origin preflight
+            self.send(403, {'error': 'no'})
+
+        def do_GET(self):
+            u = urllib.parse.urlsplit(self.path)
+            q = urllib.parse.parse_qs(u.query)
+            if not self.allowed():
+                return
+            try:
+                if u.path == '/status':
+                    return self.send(*w.t_status())
+                if u.path == '/script/next':
+                    return self.send(*w.t_next(float(q.get('wait', ['25'])[0]), self.gone_poller))
+            except Exception as e:      # noqa: BLE001 -- one bad request must not stop W
+                w.log(f'BUG in GET {u.path}: {type(e).__name__}')
+                return self.send(500, {'error': 'internal error'})
+            self.send(404, {'error': f'no {u.path}'})
+
+        def do_POST(self):
+            u = urllib.parse.urlsplit(self.path)
+            q = urllib.parse.parse_qs(u.query)
+            if not self.allowed():
+                return
+            try:
+                body = self.body()
+            except (ValueError, UnicodeDecodeError) as e:
+                return self.send(400, {'error': f'bad request: {e}'})
+            try:
+                if u.path == '/script/beat':
+                    return self.send(*w.t_beat(body, float(q.get('ms', ['0'])[0])))
+                if u.path == '/script/answer':
+                    return self.send(*w.t_answer(body))
+                if u.path == '/script/log':
+                    w.log('script: ' + ' '.join(str(body.get('line', '')).split())[:300])
+                    return self.send(200, {'ok': True})
+            except Exception as e:      # noqa: BLE001
+                w.log(f'BUG in POST {u.path}: {type(e).__name__}')
+                return self.send(500, {'error': 'internal error'})
+            self.send(404, {'error': f'no {u.path}'})
+    return H
+
+
+class Server(http.server.ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True

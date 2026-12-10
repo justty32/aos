@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+# webchat: the webchat proc W of the agent-1207 prototype (webchat interface 0.1.0, on proc.md, hook.md and the base spec's call rules; 04a of line p9-wca-1210) -- one web chat page (one site, one signed-in account) made a proc you can call: the `.exec` of a source folder S (S/.exec links here; S/webchat/conf.json holds its settings, wcconf), run with no argv and AOS_PROC_SELF=W by kernel exec. It serves W/.sock and W/webchat/.sock (the proc's calls ctl stop, state, log; and "webchat new|send|ls|rm|forget|queue|limit|status|features|models|hook ...") and, for the tab's script, HTTP on 127.0.0.1 (wcpage). Exit codes: 0 answered, 1 not sent (try later), 2 bad call, 3 sent but no whole answer, 4 no such conversation, 5 a person is needed. W/webchat/status: offline (second line: why), idle, busy, stopping -- taken away when W ends; W/webchat/limit, W/webchat/port, W/webchat/convs.json. Its log lines "<time> webchat: ..." go to stderr (W/log), never a message, an answer or a page's id of a conversation (proc rule 15). The parts: wcbase (constants), wcconf (settings), wcconv (conversations and send), wcpage (the tab).
+import os, sys, threading, time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+import aoslib as L
+import proclib as P
+import wcconf
+from wcbase import FEATURES, USAGE, Bad
+from wcconv import ConvMixin
+from wcpage import PageMixin
+
+
+class WebchatProc(ConvMixin, PageMixin, P.Proc):
+    DOMAIN = 'webchat'
+
+    def __init__(self, root, src, conf):
+        super().__init__(root)
+        self.src, self.conf = src, conf
+        self.token = wcconf.read_token(conf)
+        self.wstatus = None       # what W/webchat/status holds now; 'ended' once it is taken away
+
+    def fail_text(self, msg):
+        return f'webchat {self.root}: {msg}'
+
+    # ----- the calls of the webchat domain -----
+    def dom(self, argv, stdin, out):
+        try:
+            return self.dom1(argv, stdin, out)
+        except (L.UsageError, Bad) as e:
+            return P.reply(out, 2, self.fail_text(str(e)))
+
+    def dom1(self, argv, stdin, out):
+        if not argv:
+            raise Bad(f'no command; {USAGE}')
+        sub, rest = argv[0], argv[1:]
+        if sub == 'send':
+            return self.c_send(rest, stdin, out)
+        if sub == 'new':
+            return self.c_new(rest, out)
+        if sub == 'ls':
+            return self.c_ls(rest, out)
+        if sub == 'forget':
+            return self.c_forget(rest, out)
+        if sub == 'queue' and not rest:
+            out.write(self.queue_text())
+            return 0
+        if sub == 'limit' and not rest:
+            out.write(self.limit_text())
+            return 0
+        if sub in ('status', 'state') and not rest:      # rule 10
+            try:
+                with open(os.path.join(self.dir, 'status')) as fh:
+                    out.write(fh.read())
+            except OSError:
+                out.write(self.status_text())
+            return 0
+        if sub == 'features' and not rest:               # rule 11
+            out.write(''.join(f'{f}\t{FEATURES[f]}\n' for f in self.conf['features']))
+            return 0
+        return P.reply(out, 2, self.fail_text(f'unknown call "webchat {" ".join(argv)}" (nothing done); {USAGE}'))
+
+    # ----- W/webchat/status (rule 10) -----
+    def status_text(self):
+        with self.cv:
+            if self.stopping:
+                return 'stopping\n'
+            why = self.offline_why()
+            if why:
+                return f'offline\n{why}\n'
+            return 'busy\n' if self.q else 'idle\n'
+
+    def status_changed(self):
+        s = self.status_text()
+        with self.cv:
+            if s == self.wstatus or self.wstatus == 'ended':
+                return
+            self.wstatus = s
+            P.write_file(os.path.join(self.dir, 'status'), s)
+
+    def ticker(self):
+        """offline is a matter of time (the tab's last poll): look again a few times a second; forget old jobs."""
+        while not self.end.wait(0.25):
+            self.status_changed()
+            with self.cv:
+                self.sweep_jobs()
+
+    # ----- start and stop (proc rules 1, 5; webchat rule 8) -----
+    def up(self):
+        port = self.port
+        P.write_file(os.path.join(self.dir, 'port'), f'{port}\n')
+        P.write_file(os.path.join(self.dir, 'limit'), self.limit_text())
+        self.set_state('running')
+        self.status_changed()
+        threading.Thread(target=self.ticker, daemon=True).start()
+        self.log(f'up: {self.root} (src {self.src}; 127.0.0.1:{port}; limit {self.limit_text().strip()}, '
+                 f'{self.conf["running"]} at once, gap {self.conf["gap"]:g} s, '
+                 f'{len(self.convs["convs"])} conversations known)')
+
+    def stopping_now(self):
+        """Rule 8: the waiting ones answer stopping (1); the ones on the page get stop pressed (3)."""
+        with self.cv:
+            for j in list(self.q):
+                if j.state == 'waiting':
+                    self.end_job(j, 1, 'stopping')
+                else:
+                    j.cancel = 'stopping'
+                    self.end_job(j, 3 if j.phase == 'sent' else 1, 'W is stopping; it pressed stop on the page')
+        self.status_changed()
+
+    def wait_done(self):
+        """Give the tab a few seconds to hear "cancel" for the ones it had, then end."""
+        end = time.time() + 3
+        with self.cv:
+            while time.time() < end and any(j.cancel and not j.told and j.given_at for j in self.jobs.values()):
+                self.cv.wait(0.1)
+
+    def down(self):
+        self.page_down()
+        with self.cv:
+            self.wstatus = 'ended'
+        for f in ('status', 'port'):
+            try:
+                os.unlink(os.path.join(self.dir, f))
+            except OSError:
+                pass
+
+
+def main(argv):
+    S = os.path.dirname(os.path.abspath(sys.argv[0]))      # S/.exec: do not follow the link
+    root = os.environ.get(P.PROC_ENV, '')
+    if argv or not root.startswith('/'):
+        sys.stdout.write(L.err_text(f'webchat: run me as the .exec of a source folder S (S/webchat/conf.json holds the '
+                                    f'settings) by kernel exec S: no argv, {P.PROC_ENV}=<the proc\'s root>; then call '
+                                    f'"<root> webchat ..."'))
+        return 2
+    os.environ.pop(P.PROC_ENV, None)
+    os.environ.pop('AOS_KERNEL', None)
+    try:
+        conf, warns = wcconf.load(S)
+        w = WebchatProc(root, S, conf)
+    except (wcconf.ConfError, OSError) as e:
+        L.logline('webchat', f'not started: {e}')
+        return 2
+    for x in warns:
+        w.log(x)
+    w.convs_load()
+    try:
+        w.port = w.page_init()
+    except OSError as e:
+        w.log(f'not started: cannot listen on 127.0.0.1:{conf["port"]}: {e.strerror or e}')
+        return 1
+    return w.run()
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

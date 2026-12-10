@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+# tests/fake-page: a stand-in for the tab's script of a webchat proc W (04a "跟分頁的協定"; from 12-09's maigpt-1209/fake-script) -- one or more tabs polling W's /script/next, a page in memory with many conversations (p1, p2...), and a mode read from a file before each job, so a test can change it: echo (answers "turn <n> on <page>: you said <N> chars, ends <the last 20>"), slow[:S] (beats for S s first, stops on cancel), notsent, sent, gone, human (then stops polling for --human-pause s), vanish:<phase> (one heartbeat with that phase, then quiet for --vanish-for s), calls (answers with an aos-calls block: the JSON in <mode file>.calls, or one call of echo). It appends one JSON line an event to --log (job, beat-cancel, answer, rm).
+"""usage: fake-page --port-file F [--mode-file M] [--log L] [--tabs N] [--slow S] [--human-pause S] [--vanish-for S]"""
+import argparse, json, sys, threading, time, urllib.error, urllib.request
+
+PAGES, LOCK, N = {}, threading.Lock(), [0]
+
+
+def chars(s):
+    return len(s.encode('utf-16-le')) // 2
+
+
+class Tab:
+    def __init__(self, a, name):
+        self.a, self.name = a, name
+
+    def base(self):
+        try:
+            with open(self.a.port_file) as fh:
+                return f'http://127.0.0.1:{int(fh.read().strip())}'
+        except (OSError, ValueError):
+            return None
+
+    def http(self, method, path, body=None, timeout=40):
+        b = self.base()
+        if b is None:
+            raise OSError('no port yet')
+        data = None if body is None else json.dumps(body, ensure_ascii=False).encode('utf-8')
+        r = urllib.request.Request(b + path, data=data, method=method,
+                                   headers={'Content-Type': 'application/json', 'X-Aos-Bridge': '1'})
+        try:
+            with urllib.request.urlopen(r, timeout=timeout) as resp:
+                raw = resp.read()
+                return resp.status, (json.loads(raw.decode('utf-8')) if raw else None)
+        except urllib.error.HTTPError as e:
+            raw = e.read()
+            return e.code, (json.loads(raw.decode('utf-8')) if raw else None)
+
+    def ev(self, **d):
+        if self.a.log:
+            d.update(tab=self.name, t=round(time.time(), 3))
+            with LOCK, open(self.a.log, 'a', encoding='utf-8') as fh:
+                fh.write(json.dumps(d, ensure_ascii=False) + '\n')
+
+    def mode(self):
+        try:
+            with open(self.a.mode_file) as fh:
+                return fh.read().strip() or 'echo'
+        except (OSError, TypeError):
+            return 'echo'
+
+    def beat(self, jid, phase, conv=None, ms=0, quiet=None):
+        body = {'id': jid, 'phase': phase}
+        if conv:
+            body['conv'] = conv
+        if quiet:
+            body['quiet'] = quiet
+        _, r = self.http('POST', f'/script/beat?ms={ms}', body)
+        if r and r.get('cancel'):
+            self.ev(ev='beat-cancel', id=jid, why=r.get('why'))
+            return True
+        return False
+
+    def answer(self, body):
+        st, _ = self.http('POST', '/script/answer', body)
+        self.ev(ev='answer', id=body['id'], status=st, code=body.get('code'), ok='text' in body or body.get('ok') is True)
+
+    def loop(self):
+        while True:
+            try:
+                st, job = self.http('GET', '/script/next?wait=2', timeout=10)
+            except (urllib.error.URLError, OSError, ValueError):
+                time.sleep(0.2)
+                continue
+            if st != 200 or not job:
+                continue
+            m = self.mode()
+            self.ev(ev='job', id=job['id'], op=job['op'], conv=job.get('conv'), text=job.get('text'),
+                    model=job.get('model'), effort=job.get('effort'), resumed=job.get('resumed', False), mode=m)
+            try:
+                self.one(job, m)
+            except (urllib.error.URLError, OSError, ValueError) as e:
+                self.ev(ev='error', id=job['id'], what=type(e).__name__)
+
+    def one(self, job, m):
+        jid, conv = job['id'], job.get('conv')
+        if job['op'] == 'rm':
+            if m == 'notsent':
+                return self.answer({'id': jid, 'error': 'not a chat this script opened', 'code': 'notsent'})
+            with LOCK:
+                PAGES.pop(conv, None)
+            self.ev(ev='rm', conv=conv)
+            return self.answer({'id': jid, 'ok': True})
+        if m == 'notsent':
+            return self.answer({'id': jid, 'error': 'the input box holds text a person typed', 'code': 'notsent'})
+        if m == 'human':
+            self.answer({'id': jid, 'error': 'the page shows a sign-in form', 'code': 'human'})
+            time.sleep(self.a.human_pause)
+            return
+        if m == 'gone' or (conv is not None and conv not in PAGES):
+            return self.answer({'id': jid, 'error': 'the conversation is not on the page', 'code': 'gone'})
+        if m.startswith('vanish'):
+            self.beat(jid, m.partition(':')[2] or 'sent')
+            time.sleep(self.a.vanish_for)
+            return
+        self.beat(jid, 'typing')
+        with LOCK:
+            if conv is None:
+                N[0] += 1
+                conv = f'p{N[0]}'
+                PAGES[conv] = []
+            PAGES[conv].append(job['text'])
+            turn = len(PAGES[conv])
+        if self.beat(jid, 'sent', conv):
+            return self.answer({'id': jid, 'error': 'stopped', 'code': 'sent', 'conv': conv})
+        if m == 'sent':
+            return self.answer({'id': jid, 'error': 'the page said: something went wrong', 'code': 'sent', 'conv': conv})
+        if m.startswith('slow'):
+            end = time.time() + float(m.partition(':')[2] or self.a.slow)
+            while time.time() < end:
+                if self.beat(jid, 'sent', conv, ms=200):
+                    return self.answer({'id': jid, 'error': 'stopped', 'code': 'sent', 'conv': conv})
+        t = job['text']
+        if m == 'calls':
+            try:
+                with open(self.a.mode_file + '.calls') as fh:
+                    calls = fh.read().strip()
+            except (OSError, TypeError):
+                calls = '[{"name": "echo", "args": {"text": "hi"}}]'
+            text = f'calling a tool\n```aos-calls\n{calls}\n```'
+        else:
+            text = f'turn {turn} on {conv}: you said {chars(t)} chars, ends {t[-20:]}'
+        self.answer({'id': jid, 'text': text, 'conv': conv})
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(prog='fake-page')
+    ap.add_argument('--port-file', required=True)
+    ap.add_argument('--mode-file')
+    ap.add_argument('--log')
+    ap.add_argument('--tabs', type=int, default=1)
+    ap.add_argument('--slow', type=float, default=5)
+    ap.add_argument('--human-pause', type=float, default=3)
+    ap.add_argument('--vanish-for', type=float, default=6)
+    a = ap.parse_args(argv)
+    ts = [threading.Thread(target=Tab(a, f't{i + 1}').loop, daemon=True) for i in range(a.tabs)]
+    for t in ts:
+        t.start()
+    try:
+        while True:
+            time.sleep(3600)
+    except KeyboardInterrupt:
+        return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))
