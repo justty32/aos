@@ -1,6 +1,6 @@
 使用者 12-06 傍晚的「餿主意」（介面夾自己的 `.aosm`、`.aos/.meta` 不算介面、先照它們做元行爲再 check；要描述 target 的這兩個就用 `.aosmi`、`.aos/.metai`）可不可行的評估：有條件可行，五題要他裁（線 aosmi-1206，fable，只讀只想，沒改程式）。
 
-← [2026-12-06](README.md)｜上一輪：[基礎實作怎麼做-fable報告2](基礎實作怎麼做-fable報告2-1206.md)｜規範：[proto9/spec/iface.md](../../../proto9/spec/iface.md)
+← [2026-12-06](README.md)｜上一輪：[基礎實作怎麼做-fable報告2](基礎實作怎麼做-fable報告2-1206.md)｜規範：[proto9/spec/iface.md](../../../proto9/archive/spec/iface.md)
 
 # `.aosmi`／`.metai` 可行性
 

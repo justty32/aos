@@ -20,7 +20,7 @@
 
 呼叫格式沒有自己的檔：它併進了 [base.md](base.md)（aos 基礎通用規範）的「二、通則：呼叫」，所有領域都要守。
 
-介面通用規範以本夾的 [iface.md](iface.md) 為準；根層的 [iface.md](../iface.md) 只剩程式照著做、本夾還沒寫到的細則，不算規定（舊的 [obey.md](../../archive/spec/obey.md) 已進 `proto9/archive/spec/`）；規定以本夾為準。
+介面通用規範以本夾的 [iface.md](iface.md) 為準；舊的細則 [iface.md](../../archive/spec/iface.md) 12-10 照使用者第 342 段④丙整份進了 `proto9/archive/spec/`，不算規定（舊的 [obey.md](../../archive/spec/obey.md) 已進 `proto9/archive/spec/`）；規定以本夾為準。
 
 基礎通用規範：
 

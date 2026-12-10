@@ -4,7 +4,7 @@
 
 > **12-02：跟上 proto9 spec 12-01 的改名。** 宣告夾 `.aos/interfaces` 改叫 `.aos/decl`，kernel 的入口從 `.aos/exec` 搬到 `.aos/kernel/exec`（使用者 12-01 定，當時寫在 [spec](../../../spec/README.md) 第一節；入口搬家見第 13～15 條）。這個夾的程式、測試與資料夾直接換成新名、不留舊名（只有 aos-daemon 那一版新舊都認）；這份 README 裡 12-01 以前的紀錄也一律改寫成新名（講的是同一個東西）；`results/` 裡的舊輸出照原樣留著，用的是舊名。
 >
-> **12-06：** 「`.aos/decl/<介面名>` 擺著就算有這個介面」那套已從 proto9 規範拿掉（現行出處：[spec](../../../spec/README.md)「一、`.aos`」開頭；「有沒有某個介面」改成拿介面去量，見 [iface.md](../../../spec/iface.md)），aos-daemon 的 `.aos/decl/` 與舊名 `.aos/interfaces`、`.aos/exec` 也拿掉了（說明改放 `.aosm`）。這個夾是當時的紀錄，程式與內文照舊不改。
+> **12-06：** 「`.aos/decl/<介面名>` 擺著就算有這個介面」那套已從 proto9 規範拿掉（現行出處：[spec](../../../spec/README.md)「一、`.aos`」開頭；「有沒有某個介面」改成拿介面去量，見 [iface.md](../../spec/iface.md)），aos-daemon 的 `.aos/decl/` 與舊名 `.aos/interfaces`、`.aos/exec` 也拿掉了（說明改放 `.aosm`）。這個夾是當時的紀錄，程式與內文照舊不改。
 
 > **11-30（T4）：pack 夾的佈局改了【擬】，改了、有測試、審過一輪（低風險修了、未再審）。** pack 的資訊從 `OUT/aos/` 搬到 `OUT/.aos/pack/`（`OUT/aos` 留成指過去的 symlink 一版），`OUT/.aos/kernel/exec` 是這包的入口、`OUT/.aos/decl/aos/description` 是它的說明；proc 裡的 `/.aos` 多了 `decl/`，`/.aos/kernel/exec` 只在有人接時才有（`pack build --exec FILE`）；子層的說明改放 `.aos/decl/aos/description`（`.aos/description` 是舊位置，照讀）。見〈[裡外同一個樣子](#裡外同一個樣子pack-夾本身就是一個-kernel-的夾t411-30擬使用者-11-30都先按推薦做可以單獨撤)〉。下面 11-29 寫的各節與它們的實際輸出是改之前的樣子（`OUT/aos/…`、`/.aos` 只有 `layers pack`），沒有逐處改寫，對照那一節的表。
 

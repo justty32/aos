@@ -7,8 +7,8 @@
 - **第一筆** `59c4e7524`：盤點與選項（四題）。
 - **使用者第 342 段**（12-10 08:28）：①乙 做滿含 kind；②丙 認種類先看登記、沒登記再看實際；③甲 只留 iface-check，iface-ls、iface-test、schema-check 連同 tool_lib.py、iface_lib.py 送 archive；④丙 舊 `spec/iface.md` 整份進 archive，那幾條小規矩不管。
 - **第二筆** `7b6cb2455`：新 iface-check（規範 iface-check 0.2.1、介面通用規範 0.3.0 全條）、kind 三種（agent、eca、kernel）、新 `iface/tools`、`tool/test.sh` 改新叫法、`install` 多抄新模組。舊的五支還在原位、照常能跑（`iface-test` 已改用新叫法），等下一筆。
-- **第三筆**（跟這段同一個 commit）：舊五支搬 `proto9/archive/py/`，`iface/tool`、`iface/tools-cases` 搬 `proto9/archive/iface/`（`iface/tool` 靠 `tool_lib.py`，留著就跑不動，所以一起搬）；`install` 只裝 iface-check，`install/test.sh`、安裝說明與指南跟上；`install/test.sh` 第 4 節對真的 alice、K 照種類判。
-- **第四筆**（第三筆之後）：舊 `proto9/spec/iface.md` 搬 `proto9/archive/spec/`，連到它的地方改指新位置。
+- **第三筆** `4d8656f1e`：舊五支搬 `proto9/archive/py/`，`iface/tool`、`iface/tools-cases` 搬 `proto9/archive/iface/`（`iface/tool` 靠 `tool_lib.py`，留著就跑不動，所以一起搬）；`install` 只裝 iface-check，`install/test.sh`、安裝說明與指南跟上；`install/test.sh` 第 4 節對真的 alice、K 照種類判。
+- **第四筆**（跟這段同一個 commit）：舊 `proto9/spec/iface.md` 搬 `proto9/archive/spec/iface.md`（④丙）。真的連到它的 28 個檔改指新位置（`proto9/spec/README.md`、`spec/aos/README.md`、`spec/aos/map/iface.md`、archive 裡 18 個、`thinking/2026-12/05`、`06` 裡 7 個），搬過去的那份自己的相對連結也跟著改；`proto9/README.md`、`spec/README.md`、`spec/aos/README.md` 說它「程式照著做」的那句改成「已進 archive、不算規定」。原話檔沒改（見下）。
 
 ## 測試（乾淨複本、`AOS_*` 清空、對齊當時的 HEAD）
 
@@ -30,5 +30,6 @@
 
 ## 還卡的
 
-- 第四筆：舊 `proto9/spec/iface.md` 搬 archive（④丙），接著做。
+- 原話檔裡提到舊路徑的（只是文字，沒有連結，照規矩不改）：`proto9/spec/aos-原話/第274段起.md`、`第333段起.md`、`proto9/user-advice/20261207-aos呼叫格式.md`（12 處）。`spec/aos/map/` 出處表裡寫的 `proto9/spec/iface.md §…` 是出處的舊路徑，也沒改。
+- 這條線交辦的都交了；沒有拿著的 claim。
 - 給規範線的洞（細節在 第二段.md）：安裝佈局第2條要拿掉 `schema-check`、`iface-ls`、`iface-test`；第6條的例子 `iface/tool` 要換（`iface/tool` 第三筆搬走了）；`.aosm` 的 `"meta"` 在介面通用規範第5條是物件、在擴充通用規範第5條是字串。

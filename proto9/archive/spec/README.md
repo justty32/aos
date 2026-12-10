@@ -2,7 +2,7 @@
 
 這份是 **proto9 自己的**規範。頂層 [`spec/README.md`](../../../spec/README.md) 的總原則（**規範沒寫的，就是允許**）與第 1 條（**能用 unix 路徑循址到的東西 `X`，`X/.aos` 就是 `X` 的 aos 屬性描述**）在 proto9 一樣成立，這裡不重抄、只連過去。這裡的條文都是 proto9 在頂層之上多加的；開發途中會斟酌擢升到頂層。概念在 [concept.md](concept.md)。
 
-**12-08 起現行規範在 [aos/](../../spec/aos/README.md)**（kernel、proc、agent…一個系列一個檔，寫法以那個夾自己的 README 為準）；本檔是 12-01～12-06 的版本。介面看 [aos/iface.md](../../spec/aos/iface.md)，工具描述看 [aos/tooldef.md](../../spec/aos/tooldef.md)。**本檔第 26～43 條（kernel pack、根基、daemon 與 init）沒有搬進 `aos/`，不算現行規範也不算作廢；要用時照 `aos/` 的規矩重寫進去。** 旁邊三份舊檔：[iface.md](../../spec/iface.md) 是使用者 12-06 親手寫的 aos介面通用規範 v0.1 舊原文加細則，以 `aos/iface.md` 為準（安裝佈局當時照 [aos 呼叫格式](../../user-advice/20261207-aos呼叫格式.md)「aos安裝佈局（$AOS_HOME）v0.1.0」）；[obey.md](obey.md) 是 12-05 的 obey（被 kernel 管的那隻願意配合到什麼程度），沒有搬進 `aos/kernel.md`，kernel 的 kill 以那份為準、不算現行；[tool.md](tool.md) 是 agent 的工具的條文（12-06 晚，使用者「都先按照推薦……對了，.aosm不要濫用，以及可以去做結構化參數了，善用json和json schema」），§1 以 `aos/tooldef.md` 為準，§2～§4 細則與 §7 舊程式清單照留。
+**12-08 起現行規範在 [aos/](../../spec/aos/README.md)**（kernel、proc、agent…一個系列一個檔，寫法以那個夾自己的 README 為準）；本檔是 12-01～12-06 的版本。介面看 [aos/iface.md](../../spec/aos/iface.md)，工具描述看 [aos/tooldef.md](../../spec/aos/tooldef.md)。**本檔第 26～43 條（kernel pack、根基、daemon 與 init）沒有搬進 `aos/`，不算現行規範也不算作廢；要用時照 `aos/` 的規矩重寫進去。** 旁邊三份舊檔：[iface.md](iface.md) 是使用者 12-06 親手寫的 aos介面通用規範 v0.1 舊原文加細則，以 `aos/iface.md` 為準（安裝佈局當時照 [aos 呼叫格式](../../user-advice/20261207-aos呼叫格式.md)「aos安裝佈局（$AOS_HOME）v0.1.0」）；[obey.md](obey.md) 是 12-05 的 obey（被 kernel 管的那隻願意配合到什麼程度），沒有搬進 `aos/kernel.md`，kernel 的 kill 以那份為準、不算現行；[tool.md](tool.md) 是 agent 的工具的條文（12-06 晚，使用者「都先按照推薦……對了，.aosm不要濫用，以及可以去做結構化參數了，善用json和json schema」），§1 以 `aos/tooldef.md` 為準，§2～§4 細則與 §7 舊程式清單照留。
 
 規矩（只管本檔）：
 
@@ -18,7 +18,7 @@
 
 ## 一、`.aos`（在頂層第 1 條之上加的）
 
-第 3～9、44 條（`.aos/decl/<介面名>` 擺著就算有這個介面，以及照這個寫法定的說明、名字、`aos/jsonpath`、`aos/util/suffix/in`／`out`）12-06 拿掉，號碼不再用。「有沒有某個介面」改成拿介面去量（[iface.md](../../spec/iface.md)）。
+第 3～9、44 條（`.aos/decl/<介面名>` 擺著就算有這個介面，以及照這個寫法定的說明、名字、`aos/jsonpath`、`aos/util/suffix/in`／`out`）12-06 拿掉，號碼不再用。「有沒有某個介面」改成拿介面去量（[iface.md](iface.md)）。
 
 > 來源（使用者 12-04，逐字）：「然後decl之後會改格式，先前那種.aos/decl/xxx在，那代表他宣稱自己有xxx介面這套，應該就丟棄了，或許會換成普通的json或一些其他東西去描述。」
 
@@ -26,8 +26,8 @@
 
 **`.aos` 這個名字保留給 aos，`.aos` 裡面的名字不再加 `__`（例 `.aos/kernel`、`.aos/decl`）。**
 
-- （12-07 改）資料夾的入口沒有 `.aos/` 那一層：被執行只認 `A/.exec`、當介面依序找 `A/.iface`、`A/.exec`；拿 A 當介面時 `.aos` 只是普通名字、不必是資料夾（[iface.md](../../spec/iface.md) §4.4、§4.5 第 3 條、§5，依呼叫格式第 2 條與 agent介面-1207 第 72 段）。下面 12-06 那句的「`.aos` 必須是資料夾」與「`.aos/.iface`、`.aos/.exec`」因此退場，留作出處。
-- （定，12-06；12-07 入口那半退場）`.aos` 必須是資料夾。看一個東西 `A` 時先看 `A/.aosm`，沒有才看 `A/.aos`；進了 `.aos` 先看 `.aos/.meta`，沒有就算了；`.aosm` 與 `.aos/.meta` 是什麼還沒定。`.aos/` 裡的佈局初版定死，包括 `.aos/.iface`、`.aos/.exec`（細節在 [iface.md](../../spec/iface.md)）。
+- （12-07 改）資料夾的入口沒有 `.aos/` 那一層：被執行只認 `A/.exec`、當介面依序找 `A/.iface`、`A/.exec`；拿 A 當介面時 `.aos` 只是普通名字、不必是資料夾（[iface.md](iface.md) §4.4、§4.5 第 3 條、§5，依呼叫格式第 2 條與 agent介面-1207 第 72 段）。下面 12-06 那句的「`.aos` 必須是資料夾」與「`.aos/.iface`、`.aos/.exec`」因此退場，留作出處。
+- （定，12-06；12-07 入口那半退場）`.aos` 必須是資料夾。看一個東西 `A` 時先看 `A/.aosm`，沒有才看 `A/.aos`；進了 `.aos` 先看 `.aos/.meta`，沒有就算了；`.aosm` 與 `.aos/.meta` 是什麼還沒定。`.aos/` 裡的佈局初版定死，包括 `.aos/.iface`、`.aos/.exec`（細節在 [iface.md](iface.md)）。
 
 > 來源（使用者 11-27，逐字）：「我覺得lua只是一個參考概念，或許我們應該遵從linux慣例？」「那就用.aos好了，這個簡化也很舒服，幸好現在proto9剛開始，還很好改。」
 > 來源（使用者 12-06，逐字）：「就先定一個簡單的：有.aosm，就先去讀.aosm，.aosm我還沒想好是啥，就先不管。沒有.aosm的話就去讀.aos，.aos必須是資料夾。然後.aos內要先讀.meta，也就是.aos/.meta，沒有的話就算了，.meta我也還沒想好是啥，就先不管。.aos/內的佈局，就包括先前說的.aos/.iface, .aos/.exec。好啦，我稍微透露一些：.aosm和.meta，他們的作用，我打算拿來當做一些比如指定.exec/.iface這類佈局的mapping或修改/選項等，但這是之後了，我們初版規範就先定死佈局。」

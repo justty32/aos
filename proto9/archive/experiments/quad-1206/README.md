@@ -5,7 +5,7 @@
 
 # quad-1206：四合一 agent（第 1～5 刀）
 
-← [proto9](../../../README.md)｜施工書：[四合一agent-1206](../../../../thinking/2026-12/06/四合一agent-1206.md)（第六節第 1～4 刀）｜介面怎麼判：[spec/iface.md](../../../spec/iface.md)
+← [proto9](../../../README.md)｜施工書：[四合一agent-1206](../../../../thinking/2026-12/06/四合一agent-1206.md)（第六節第 1～4 刀）｜介面怎麼判：[spec/iface.md](../../spec/iface.md)
 
 **結論：跑起來的 `quad` 那一格（`P＝K0/procs/quad`）同時合 7 份介面——`agent-running`、`agent-release`、`proc-release`、`kernel-release`、`kernel-ns`、新寫的 `kernel-13` 與組合介面 `quad-running`，全部回 0。** 在 P 裡起 `sleep` 與另一隻 agent（alice）都起得來、合各自的介面、問得到答案；`P/.aos/kernel/exec CMD` 把 CMD 的退出碼原樣傳回。兩種收法都乾淨：外面 `K0/procs_ctl kill quad`、裡面 `P/ctl stop`，agent、它的 kernel、kernel 起的東西全部不見，cgroup 也沒留。`py/aos-kernel` 改了兩行，`py/tests` 六套全部照舊（run.sh 109 項、iface-check 217、iface-ls 30、iface-test 40、schema-check 33、tool 88，輸出跟改之前一字不差）。夾具兩份 22 案全過。模型是假的（`fake-llm`），不連網。
 

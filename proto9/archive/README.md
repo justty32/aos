@@ -45,3 +45,4 @@ proto9 的封存區：不照現行規範的舊實驗、舊實作與舊規範，�
 | `proto9/spec/README.md` 的舊內容 | 2026-12-09 | 12-01～12-06 的舊規範入口（含舊的第 1～43 條），原文放成 `archive/spec/README.md`；原位置換成短入口 |
 | `proto9/py/` 的 `schema-check`、`iface-ls`、`iface-test`、`iface_lib.py`、`tool_lib.py` | 2026-12-10 | 照舊細則 `spec/iface.md` 做的介面檢查附屬工具；使用者第 342 段③甲只留照現行規範重做的 `iface-check`（線 p9-iface-redo-1210） |
 | `proto9/iface/tool`、`proto9/iface/tools-cases` | 2026-12-10 | 12-06 舊格式的 tool 介面（認 `NAME.json`，靠 `tool_lib.py`）與 `iface-test` 的夾具；現在量工具用 `iface/tooldef`、`iface/tools`（線 p9-iface-redo-1210） |
+| `proto9/spec/iface.md` | 2026-12-10 | 12-05～12-07 介面檢查程式（iface-check、iface-ls、iface-test、schema-check）照著做的細則與 schema-check 的格式；使用者第 342 段④丙整份進 archive，那幾條小規矩不管；現行規範是 `proto9/spec/aos/iface.md`、`iface-check.md`（線 p9-iface-redo-1210） |

@@ -807,7 +807,7 @@ daemon 的目錄與每隻 `procs/<名>/` 是 aos-procfs 的唯讀節點（夾 05
 | `procs/<名>/.aosm` | `{"description": "…"}`：這隻 proc 的夾的說明（`PROC_DESCRIPTION`） |
 
 - **12-06 拿掉的**：`.aos/decl/`（`aos/ctl/file/{path,busy,error}`、`aos/procctl/commands`、`aos/jsonpath`、`aos/description`、每隻的 `aos/proc`）與舊名 `.aos/interfaces`（指到 `decl` 的 symlink）、`.aos/exec`（入口的另一個節點）。依據：「`.aos/decl/<介面名>` 擺著就算有這個介面」那套 12-06 從 proto9 規範拿掉了，「有沒有某個介面」改成拿介面去量（[spec/README.md](../../../spec/README.md)「一、`.aos`」開頭；使用者 12-04「先前那種.aos/decl/xxx在，那代表他宣稱自己有xxx介面這套，應該就丟棄了」）；舊名本來就寫明「只留這一版」，使用者 12-06「舊痕跡可以清」。以前的形狀與理由看 git 歷史（拿掉以前最後一版在 commit `736d7ced3`）。
-- **【擬】說明放 `.aosm` 的 `description`**：使用者 12-06 定 `.aosm` 是一夾一份講自己的 JSON、「介紹」的鍵叫 `description`（[spec/iface.md](../../../spec/iface.md) §4.6），這裡就把原本 `aos/description` 的說明搬過去。以前分檔宣告的 `ctl` 寫法（一次寫一行、`EBUSY`＝別人那一道還在做、過一下再寫，原因在 `status` 的 `aos_ctl_error`）與收哪些指令，改寫進 daemon 目錄那份說明的最後一句。`.aosm` 只是說明，`iface-check` 只解析、列出，不改變判斷。
+- **【擬】說明放 `.aosm` 的 `description`**：使用者 12-06 定 `.aosm` 是一夾一份講自己的 JSON、「介紹」的鍵叫 `description`（[spec/iface.md](../../spec/iface.md) §4.6），這裡就把原本 `aos/description` 的說明搬過去。以前分檔宣告的 `ctl` 寫法（一次寫一行、`EBUSY`＝別人那一道還在做、過一下再寫，原因在 `status` 的 `aos_ctl_error`）與收哪些指令，改寫進 daemon 目錄那份說明的最後一句。`.aosm` 只是說明，`iface-check` 只解析、列出，不改變判斷。
 - **【擬】入口照佈局認位置**：見下面「入口」的「它怎麼找到 `ctl`」。
 - init 從自己天空的 `daemon_path` 讀得到 `/aos/.aosm`、`/aos/procs/<名>/.aosm`，寫不了（`EACCES`）；`/aos/.aos/decl` 是 `ENOENT`。說明列的每個指令寫進 `ctl` 都不是 `CommandUnknown`，沒列的字是（`iface` 組驗了）。
 - 入口寫死的 `CTL_PATH`、`CTL_BUSY`、`CTL_ERROR_FILE`、`CTL_ERROR_KEY`（`entry.c` 四個 `#define`，12-01 審查 L6）跟 daemon 目錄那份說明逐一對：`entry` 組讀 `entry.c` 的這四個，說明裡要有 `ctl takes one line per write`、`EBUSY`、`the aos_ctl_error line of status`，編好的入口裡也要有 `\naos_ctl_error: ` 那串。

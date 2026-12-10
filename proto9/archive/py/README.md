@@ -81,9 +81,9 @@ py/
 
 跑起來那隻的夾 `P`＝kernel 開的格 `K/procs/<名>`：`.aos/proc`（kernel 擺的）、`llm`、`tools`、`.aos/decl`（連回原始碼夾）、`prompts`、`say`、`ask`、`ctl`、`.exec -> ask`、`state`、`.agent.sock`（say／ask／ctl 找它用的，實作不是介面）。`say` 最後擺：在＝準備好了。
 
-**資料夾的入口 `.exec`（12-07 照 [aos 呼叫格式 v0.0.8](../../user-advice/20261207-aos呼叫格式.md) 第 2 條改，[spec/iface.md](../../spec/iface.md) §5）**：執行一個資料夾＝執行它的 `.exec`，必須是可執行檔；不在、不可執行或是資料夾都退 126，不往裡面再找一層。`.aos/` 那一層拿掉：`.aos/.exec` 不再是入口，`.aos` 是檔也只是普通名字（12-06 是先 `.aos/.exec` 再 `.exec`、`.aos` 必須是資料夾）。入口在哪，每支程式只寫在一處：`aos-call` 的 `ENTRIES`／`entry()`，`agent`、`agent-client`（與 `try-1205/fsm-agent`）的常數 `TAIL`／`TAILS`；`iface-check` 把資料夾當介面時找 `.iface`、再找 `.exec`（`iface_lib.ENTRIES`）；`.aosm` 是保留名、`aos-call` 不讀，那一處留了一行註解當以後的掛點（mapping 照呼叫格式第 8 條寫在 `.aosm` 指出的 meta 裡）。
+**資料夾的入口 `.exec`（12-07 照 [aos 呼叫格式 v0.0.8](../../user-advice/20261207-aos呼叫格式.md) 第 2 條改，[spec/iface.md](../spec/iface.md) §5）**：執行一個資料夾＝執行它的 `.exec`，必須是可執行檔；不在、不可執行或是資料夾都退 126，不往裡面再找一層。`.aos/` 那一層拿掉：`.aos/.exec` 不再是入口，`.aos` 是檔也只是普通名字（12-06 是先 `.aos/.exec` 再 `.exec`、`.aos` 必須是資料夾）。入口在哪，每支程式只寫在一處：`aos-call` 的 `ENTRIES`／`entry()`，`agent`、`agent-client`（與 `try-1205/fsm-agent`）的常數 `TAIL`／`TAILS`；`iface-check` 把資料夾當介面時找 `.iface`、再找 `.exec`（`iface_lib.ENTRIES`）；`.aosm` 是保留名、`aos-call` 不讀，那一處留了一行註解當以後的掛點（mapping 照呼叫格式第 8 條寫在 `.aosm` 指出的 meta 裡）。
 
-### 12-07 照呼叫格式改（[spec/iface.md](../../spec/iface.md) §13）
+### 12-07 照呼叫格式改（[spec/iface.md](../spec/iface.md) §13）
 
 依據：使用者 12-07 說 iface.md 過時、「幫我修掉」，iface.md 照 aos 呼叫格式 v0.0.8 改寫後，再說照 §13 改程式（agent介面-1207 第 79 段「甲」）。改了：
 
@@ -111,18 +111,18 @@ py/
 
 ### iface-check 與 iface-ls（12-06 下午，基礎實作第 2 刀，線 base-check-1206）
 
-依據使用者 12-06 下午（逐字）：「都按照推薦。A.description。D.如果資料夾內有.aosme，那就代表他必須有.aosm，其餘一些特殊的設定就放.aosm中。E.我們這套是用來徹底替代proto8的，所以可以用AOS_HOME。開始做吧」。條文在 [spec/iface.md](../../spec/iface.md) §4.2、§4.6、§6.1。
+依據使用者 12-06 下午（逐字）：「都按照推薦。A.description。D.如果資料夾內有.aosme，那就代表他必須有.aosm，其餘一些特殊的設定就放.aosm中。E.我們這套是用來徹底替代proto8的，所以可以用AOS_HOME。開始做吧」。條文在 [spec/iface.md](../spec/iface.md) §4.2、§4.6、§6.1。
 
 - **葉子有沒有 x 說了算**：可執行＝檢查程式，照跑；能讀不能執行＝描述（markdown、json、txt），算過、不出聲、不執行，第一行是 `#!` 也一樣。要用規則 2 判描述，明講 `--with=程式`。單獨拿描述當 A、沒給 `--with`：回 2，說要給程式。所以拿掉 x 的 12-05 介面檔現在要寫 `--with=schema-check` 才量。
 - **`.aosm`**：每個介面夾先讀它的 `.aosm`，當 JSON 物件解析；認得 `description`，其他鍵照留。不改變任何答案；壞了 `iface-check` 提醒一行（stdout、排在答案之後；12-07 下午前在 stderr）、`iface-ls` 標 `AOSM-BAD`。
-- **`.aosmi`（12-06 晚，線 aosmi-impl-1206，取代下午的 `.aosme`）**：一個普通節點、照規則 1～5 判，對到物件的 `.aosm`（空檔＝要有、而且是檔；可執行就執行 `.aosmi 物件/.aosm`）；多一個 i 剝一個（`.aosmii`＝要有 `.aosmi`）。保留字只有 `.aosm`：`.aosme`、`.aosi` 只是普通名字，`.aos/.meta` 不再是保留名、不讀。依據使用者 12-06 晚（逐字）：「先第一段。大致上我覺得可以都先按照推薦，然後可以多一個.aosi，用於表述要有.aos」，稍後「對了我突然想到，保留字只需要一個aosm就好了吧，放棄.aos/.meta和.aosi。然後，關於後面加i這件事，或許可以在aosm中做更進一步的詳細設定，比如替換，忽略等」；條文 [spec/iface.md](../../spec/iface.md) §4.7。再來他對 fable「只留aosm」兩題答「都按照推薦」：**介面夾裡的 `.aos/` 是普通資料夾**（`A/.aos/x`＝物件要有 `.aos/x`，疊兩次退場，入口照舊先判；§4.5 第 3 條），`.ifacei`／`.execi` 不內建、以後用 `.aosm` 設定講。改動在 `iface_lib.py`（`members()`）、`iface-check`、`iface-ls`（印 `escape for T/.aosm`、帶入口的夾裡標 ignored）。
+- **`.aosmi`（12-06 晚，線 aosmi-impl-1206，取代下午的 `.aosme`）**：一個普通節點、照規則 1～5 判，對到物件的 `.aosm`（空檔＝要有、而且是檔；可執行就執行 `.aosmi 物件/.aosm`）；多一個 i 剝一個（`.aosmii`＝要有 `.aosmi`）。保留字只有 `.aosm`：`.aosme`、`.aosi` 只是普通名字，`.aos/.meta` 不再是保留名、不讀。依據使用者 12-06 晚（逐字）：「先第一段。大致上我覺得可以都先按照推薦，然後可以多一個.aosi，用於表述要有.aos」，稍後「對了我突然想到，保留字只需要一個aosm就好了吧，放棄.aos/.meta和.aosi。然後，關於後面加i這件事，或許可以在aosm中做更進一步的詳細設定，比如替換，忽略等」；條文 [spec/iface.md](../spec/iface.md) §4.7。再來他對 fable「只留aosm」兩題答「都按照推薦」：**介面夾裡的 `.aos/` 是普通資料夾**（`A/.aos/x`＝物件要有 `.aos/x`，疊兩次退場，入口照舊先判；§4.5 第 3 條），`.ifacei`／`.execi` 不內建、以後用 `.aosm` 設定講。改動在 `iface_lib.py`（`members()`）、`iface-check`、`iface-ls`（印 `escape for T/.aosm`、帶入口的夾裡標 ignored）。
 - **`iface-ls A`**：不執行任何東西，列出每個節點會被怎麼對待；一眼看得出「這個葉子沒 x，所以只是描述」（`text … no x bit … chmod +x to make it a checker`）。
 - 拆檔：共用的讀法收在 `iface_lib.py`（找入口仍只有 `entry()` 一處，`.aosm` 從那裡傳進去當以後 mapping 的掛點）；`iface-check` 235 行、`iface-ls` 160 行、`iface_lib.py` 148 行（12-06 晚加 `.aosmi` 後）。
 - `--run=no` 時 socket 不再算「跳過」：它本來就不用執行或寫入，改成「規則 3 用不上、算過」那一類（`experiments/iface-dir-1206` 量活 kernel 時跳過的節點從 5 個變 4 個）。
 
 ### iface-test（12-06 下午，基礎實作第 3 刀，線 base-fixture-1206）
 
-夾具執行器：拿介面 A 去量一批「該合」與「該不合」的例子，一次看對不對。程式 [`py/iface-test`](../../py/iface-test)，測試 `py/tests/iface-test.sh`（40 項），示範夾具 `py/tests/iface-test-demo/`。條文在 [spec/iface.md](../../spec/iface.md) §6.2。
+夾具執行器：拿介面 A 去量一批「該合」與「該不合」的例子，一次看對不對。程式 [`py/iface-test`](../../py/iface-test)，測試 `py/tests/iface-test.sh`（40 項），示範夾具 `py/tests/iface-test-demo/`。條文在 [spec/iface.md](../spec/iface.md) §6.2。
 
 - **用法**：`iface-test [--one-sided] [--show] [--run=no] [--wait=秒] [--with=程式] 介面A 夾具`。每個案例交給 `iface-check` 量（`--run`、`--wait`、`--with` 原樣傳過去）。
 - **夾具**：一個只放 `ok/`、`bad/`、`why/` 的資料夾（`ok/名字` 必須合、`bad/名字` 必須不合、`why/名字` 是選填的文字檔，每個非空行都要出現在 `bad/名字` 的檢查輸出裡）；或是一個可執行的腳本，被叫時帶一個空的暫存夾，由它造出這三夾（用在 git 存不了的東西：空資料夾、x 以外的權限、FIFO），跑完暫存夾即刪。

@@ -44,7 +44,7 @@ demo 的玩法：kernel 的**起、看名冊、kill**（定・12-04 第 14 段�
 |---|---|---|---|
 | `proc-demo` | demo | `.aos/proc` 在（斷了＝不在） | 名冊每格看 `.aos/proc`：定・12-04 第 17、21 段（跟 12-05 第 8 段的衝突見題 1） |
 | `kernel-demo` | demo | `exec`（x）、`procs/`（夾，每個成員合 proc-demo，`.aos` 不算成員）、`procs_ctl`（x） | 必須只有 exec、其餘可選：定・12-04 第 15 段；`procs_ctl` 是 call 的小程式：定・12-04 第 21 段；demo 三樣都要：【擬】 |
-| `agent-src-demo` | demo | `.exec`（可執行檔，`-aaxaaaaaa`）、`llm`（x）、`prompts`（在就好）、`tools`（夾） | 資料夾被執行看 `.exec`（12-07 照 aos 呼叫格式 v0.0.8 第 2 條，12-06 是 `.aos/.exec`）、它必須是可執行檔：定・使用者 12-06（「.iface, .exec兩個都必須是可執行檔。」；[spec/iface.md](../../../spec/iface.md) §5）；寫成 `-`（一般檔）：【擬】；`agent(llm, prompts, tools)` 是使用者 11-06 的；其餘【擬】 |
+| `agent-src-demo` | demo | `.exec`（可執行檔，`-aaxaaaaaa`）、`llm`（x）、`prompts`（在就好）、`tools`（夾） | 資料夾被執行看 `.exec`（12-07 照 aos 呼叫格式 v0.0.8 第 2 條，12-06 是 `.aos/.exec`）、它必須是可執行檔：定・使用者 12-06（「.iface, .exec兩個都必須是可執行檔。」；[spec/iface.md](../../spec/iface.md) §5）；寫成 `-`（一般檔）：【擬】；`agent(llm, prompts, tools)` 是使用者 11-06 的；其餘【擬】 |
 | `agent-demo` | demo | agent-src-demo＋proc-demo＋`say`（x）、`ask`（x）、`state`（r） | `say` 必須：12-03 第 4 題（定）；跑起來的跟原始碼同形、`ask`、`state`：【擬】（agent介面規劃-1204） |
 | `proc-test` | 測試版 | proc-demo＋`ctl`（x）、`state`（r） | proc 直接用 `X/ctl`、`X/state`：定・12-05 第 8 段；ctl／state 歸 aos proc：定・12-04 第 7 段；ctl 是執行的：【擬】 |
 | `agent-test` | 測試版 | agent-demo＋proc-test（多 `ctl`）＋`.aos/decl`（在就好） | `.aos/decl` 是 meta 宣告檔：定・12-04 第 5 段；格式不管：【擬】 |

@@ -1,6 +1,6 @@
 使用者 12-06 晚的靈感「把整棵 aos 檔案樹當成 Lua：read／write／exec＝get／set／call，介面＝Go 的 interface、強制實作時就是 class define，也能當 function define」攤開來看：哪裡對得準、哪裡對不上、推得出哪些設計依據、跟今天已定的規則有沒有出入、給他的題（線 lua-lens-1206，fable，只讀只想，沒改程式）。
 
-← [2026-12-06](README.md)｜規範：[proto9/spec/iface.md](../../../proto9/spec/iface.md)、[proto9/spec/tool.md](../../../proto9/archive/spec/tool.md)｜今天相關的：[只留aosm-1206](只留aosm-1206.md)、[agent-tool基於介面-1206](agent-tool基於介面-1206.md)、[四合一agent-1206](四合一agent-1206.md)
+← [2026-12-06](README.md)｜規範：[proto9/spec/iface.md](../../../proto9/archive/spec/iface.md)、[proto9/spec/tool.md](../../../proto9/archive/spec/tool.md)｜今天相關的：[只留aosm-1206](只留aosm-1206.md)、[agent-tool基於介面-1206](agent-tool基於介面-1206.md)、[四合一agent-1206](四合一agent-1206.md)
 
 # aos 樹即 Lua
 
@@ -91,7 +91,7 @@ Lua 與 Go 都分（回 false 與出錯是兩回事）；現在只有 `iface-che
 
 | # | 哪裡對不上 | 遷就 aos 還是借 Lua |
 |---|---|---|
-| 1 | **write 比 set 寬**：set 是「這個鍵的值換成 v」；write 是「送一串 byte 過去」，可以是覆蓋也可以是追加（規則 3 明說兩種都行），對 FIFO、`ctl` 這類其實是下指令 | 遷就 aos：write 讀成「送一則訊息」（[iface.md](../../../proto9/spec/iface.md) §2 第 3 條已經這樣寫）。對普通檔它剛好等於 set。JavaScript 有現成的名字：屬性分「資料」與「存取器」兩種，對存取器賦值其實是跑一段程式。read 同理（`/proc` 的檔、agent 的 `state`） |
+| 1 | **write 比 set 寬**：set 是「這個鍵的值換成 v」；write 是「送一串 byte 過去」，可以是覆蓋也可以是追加（規則 3 明說兩種都行），對 FIFO、`ctl` 這類其實是下指令 | 遷就 aos：write 讀成「送一則訊息」（[iface.md](../../../proto9/archive/spec/iface.md) §2 第 3 條已經這樣寫）。對普通檔它剛好等於 set。JavaScript 有現成的名字：屬性分「資料」與「存取器」兩種，對存取器賦值其實是跑一段程式。read 同理（`/proc` 的檔、agent 的 `state`） |
 | 2 | **exec 的參數只有字串**（argv 與環境）；Lua 可以傳 table、傳函式 | 遷就 aos，但可以看清現在其實有兩種傳法：**傳值**（tool 的一包 JSON）與**傳參照**（傳路徑：規則 1 的 `<target>`、規則 3 的回覆路徑）。規則 3 把回覆路徑當參數，就是「回呼」 |
 | 3 | **exec 的回傳只有退出碼**；Lua 的 call 有回傳值，可以好幾個 | 題 1。另外 Lua 的 `pcall` 回「成不成」加結果〔L §6.1〕，Go 的 `v, ok := x.(T)` 回 ok、不 ok 不算當掉〔G Type assertions〕：都把「否」與「壞了」分開（題 2） |
 | 4 | **真的同時跑**：Lua 的 coroutine 只在自己喊 yield 時才停〔L §2.6〕，所以沒有兩邊同時改一個東西的問題；proc 隨時被切換，兩個 proc 可以同時寫同一個檔 | 遷就 aos，Lua 幫不上（「先寫暫存檔再改名」這類規矩照舊）。**但卡死那題可以借**：Lua 對不是停著的 coroutine 做 resume 會馬上回錯（實測：`cannot resume non-suspended coroutine`），不會等。四合一最大的坑是「兩隻互問、等到天荒地老」；借法是「agent 正忙時再被 ask，馬上回一個『忙』，不排隊」。這是逾時、深度上限之外的第三種擋法，只列 |

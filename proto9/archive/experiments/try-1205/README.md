@@ -152,7 +152,7 @@ root kernel   ~/.aos/scratch/try-1205/root              py/aos-kernel（從殼�
 | 普通 kernel | llm-kernel | 不合（1）：沒有 `sock`、`status`、`.aos/decl`，照預期 |
 | llm kernel、bob | kernel-release | 不合：沒有 `exec`、`procs`、`procs_ctl`，照預期 |
 
-兩個新介面檔都照 [spec/iface.md](../../../spec/iface.md) 的 aos 介面檔寫法（第一行 `#!` 指向 schema-check、下面純 JSON、可執行；12-05 晚以前叫 `x.schema.json`）、用 `$override` 疊在 iface-modules-1205 的模組上：
+兩個新介面檔都照 [spec/iface.md](../../spec/iface.md) 的 aos 介面檔寫法（第一行 `#!` 指向 schema-check、下面純 JSON、可執行；12-05 晚以前叫 `x.schema.json`）、用 `$override` 疊在 iface-modules-1205 的模組上：
 
 - `llm-kernel`【擬】＝proc-demo＋`sock`（在就好；介面只能說檔或夾，說不了 socket）＋`status`（r）＋`.aos/decl/aos/llm/` 六個檔（`kind`、`path`、`protocol`、`api`、`base`、`models`，r），照 `llm_kernel.py` 本來寫的。內容（`kind` 是不是 `socket`）量不到。
 - `fsm-agent`【擬】＝agent-release＋`fsm.json`（r）。
