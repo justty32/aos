@@ -103,7 +103,7 @@ hu wait; hu answer m2 答案                          # 看等著的、答（問
 **先知道（第十七輪，使用者第 266、267 段）**：`src/eca-claude`（與 `eca-claude-sub`）裡的 Claude Code 跟你平常直接開的一樣，各種功能都有（內建工具全開、你帳號上的 MCP 與 claude.ai 連接器照樣在、子 agent、SendMessage），而且帶 `--dangerously-skip-permissions`：**這隻 agent 做任何事都不會問人，連沒人看著時也是**（從 `agent ask`、mail、別的 agent 投進來的話也一樣）。不要的話，把 `agent/llm` 那行的 `--dangerously-skip-permissions` 換成你要的權限旗標（`aoscall $X agent llm set …`）。
 
 他本人要做的（原型不替你做，因為要寫你的 `~/.claude*`）：
-- 第一次在某個夾開畫面時，Claude Code 會問信不信任這個夾（洞 185）；第一次用 `--dangerously-skip-permissions` 的帳號可能另跳一個要你確認的警告。兩種都是 `tmux attach -t <名字>` 進去自己按一次；沒按之前畫面裡的 hook 不跑，從外面問的話投不進去，照 eca 第6條擋下（關掉畫面後那輪會自己重跑）。12-09 第十七輪在這台機器上用預設帳號實測：沒跳這個警告，也沒被政策擋（洞 199）。
+- 第一次在某個夾開畫面時，Claude Code 會問信不信任這個夾（洞 185）；第一次用 `--dangerously-skip-permissions` 的帳號可能另跳一個要你確認的警告。兩種都是 `aoscall <根基> eca open -a`（下面第 3 步的 `aoscall $X eca open -a`）接上畫面自己按一次，按完 `Ctrl-]` 再按 `d` 離開，畫面不關；沒按之前畫面裡的 hook 不跑，從外面問的話投不進去，照 eca 第6條擋下（關掉畫面後那輪會自己重跑）。12-09 第十七輪在這台機器上用預設帳號實測：沒跳這個警告，也沒被政策擋（洞 199）。
 - 公司的機器若用政策關掉這個模式，Claude Code 會拒絕或不理這個旗標；原型不會自己換別的權限做法，看到的訊息請帶回來定。
 
 先做：殼設定裡 proto8 那段（`~/.zshrc` 第 120～126 行、`~/.bashrc` 第 127～133 行）已經拿掉——不然 eca 裡 Claude Code 的 Bash 讀殼設定時 PATH 會被換成 proto8 的（計劃第八節第 3、4 條）。

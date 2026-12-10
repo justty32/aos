@@ -109,3 +109,11 @@
 - 第一筆：run.sh 1844／0（284 秒）、install/test.sh 137／0、tool/test.sh 113／0（`~/.aos/scratch/tl1210/c3`）。
 - 第一筆 commit：`9034fa7c1`。
 - 第二筆（在 `9034fa7c1` 的樹上再加 llm kernel 那件，`~/.aos/scratch/tl1210/c4`）：run.sh 1847／0（258 秒）、install/test.sh 137／0、tool/test.sh 113／0。
+
+## 第 5 件：安裝說明裡舊的接畫面打法（只改文件）
+
+- `proto9/install/README.md` 第 106 行（你說的第 107 行，現在是第 106 行）：原本寫「兩種都是 `tmux attach -t <名字>` 進去自己按一次」。改成用 `aoscall <根基> eca open -a`（第 3 步的 `aoscall $X eca open -a`）接上去按，按完 `Ctrl-]` 再按 `d` 離開、畫面不關。按鍵照 `ecalib.SCREEN_KEYS` 與接上前印的那行 `detach: Ctrl-] d`。
+- 同一份 README 其他講接畫面的地方都已經是新寫法，沒動：第 61 行（`eca open -a`、`Ctrl-]`）、第 75 行與第 129 行（`tmux -L <名字> attach -t <名字>`，`eca open` 印的接法）。
+- `proto9/install/guide/aos9-使用指南.html` 沒改。用 grep 掃過 `tmux attach`、`attach -t`、`Ctrl-b`，舊寫法只出現在第 186～193 行「還沒重裝時（home-20261209d 以前）怎麼接畫面」這段摺疊說明裡（第 189、191 行）。這段本來就是在講舊版 d，照你說的連 `AOS_CALL_PREFER` 那句一起留著。第 443 行「是 Ctrl-]，不是 Ctrl-b」是對的。其他接畫面的地方（第 409、449、453、469、595～597、853、1121、1533 行等）都已經是 `eca open -a`／`Ctrl-] d`／`tmux -L`。
+- `proto9/install/` 其他檔（`agent.md`、`eca-claude-system.md`、`aos9-up`、`aos9-down`、`test-human.sh`）裡沒有接畫面的舊打法。
+- 指南因為沒改，桌面那份不用跟著改。
