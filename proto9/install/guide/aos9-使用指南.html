@@ -1176,6 +1176,8 @@ error: aos9-up: AOS_HOME is not set (home.md rule 1)</pre></div>
 <p>它可能印的訊息：</p>
 <pre class="msg">aos9-down: error: kernel main did not stop in 30 s (~/aos9/run/main; pid N)</pre>
 <pre class="msg">aos9-down: error: still running with ~/aos9/run/main in their command line (not killed by aos9-down): &lt;pid…&gt;</pre>
+<pre class="msg">aos9-down: error: still running with AOS_PROC_SELF under ~/aos9/run/main, not in their command line (…): &lt;pid…&gt;</pre>
+<p>第二種是 kernel 被 <code>kill -9</code> 後還活著的 eca 這類：命令列沒有 <code>~/aos9</code>，上面那行 <code>pgrep</code> 找不到，照它列的 pid 看（<code>ps -o pid,args -p &lt;pid&gt;</code>）。</p>
 <pre class="msg">aos9-down: nothing to stop (~/aos9/run is not there)</pre>
 </div></details>
 </div>

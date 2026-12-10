@@ -3,12 +3,14 @@
 # next aos9-up wakes them; an eca closes its own screen as it stops, user 12-09 paragraph 294), then any eca screen
 # still open under it (left over: an eca cut off with kill -9, or not running) is closed -- each is a tmux server of its
 # own (tmux -L <screen name>), ended whole; the user's own tmux is never touched -- and its CLI waited for.
-# Safe to run again: a kernel that is down is left alone.
+# Last, anything still running of a kernel is listed (never killed): its root in the command line, or AOS_PROC_SELF
+# (the root a kernel gives each proc it starts) at or under it -- an eca whose kernel was killed with kill -9 has neither
+# K in its command line nor a kernel to stop it. Safe to run again: a kernel that is down is left alone.
 # usage: aos9-down          (no arguments)
 # env:   AOS_HOME (required), AOS9_RUN (default: the folder next to AOS_HOME named run) -- the same as aos9-up
 # exit: 0 all stopped and nothing of ours left running, 1 something is left (listed on stdout), 2 bad use.
 set -u
-case "${1:-}" in -h|--help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
+case "${1:-}" in -h|--help) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
 [ $# -eq 0 ] || { echo "error: aos9-down: no arguments (see aos9-down --help)"; exit 2; }
 [ -n "${AOS_HOME:-}" ] || { echo "error: aos9-down: AOS_HOME is not set (home.md rule 1)"; exit 2; }
 case "$AOS_HOME" in /*) ;; *) echo "error: aos9-down: AOS_HOME must be absolute"; exit 2;; esac
@@ -25,6 +27,20 @@ screens() {
   find "$1" -type d -path '*/kernel/procs/*' 2>/dev/null | while IFS= read -r d; do
     [ "$(basename "$(dirname "$d")")" = procs ] || continue
     printf 'aos-eca-%s\n' "$(printf '%s' "$d" | sha1sum | cut -c1-10)"
+  done
+}
+# by_env K: pids whose env has AOS_PROC_SELF=K or a path under it (a proc of K, or what it runs), not zombies, not
+# this script nor the shells that started it; only our own processes' env can be read, and only they matter
+by_env() {
+  local skip=" " p=$BASHPID q kv v
+  while [ -n "$p" ] && [ "$p" -gt 1 ]; do
+    skip="$skip$p "; q=$(sed 's/^.*) //' "/proc/$p/stat" 2>/dev/null | cut -d' ' -f2); p=$q
+  done
+  for q in /proc/[0-9]*; do
+    q=${q#/proc/}; v=
+    case "$skip" in *" $q "*) continue;; esac
+    while IFS= read -r -d '' kv; do case $kv in AOS_PROC_SELF=*) v=${kv#*=}; break;; esac; done 2>/dev/null < "/proc/$q/environ"
+    case "$v" in "$1"|"$1"/*) alive "$q" && printf '%s ' "$q";; esac
   done
 }
 
@@ -70,6 +86,10 @@ for K in "$RUN"/*/; do
   left=$(pgrep -f -- "$K" 2>/dev/null | tr '\n' ' ')
   if [ -n "$left" ]; then
     echo "aos9-down: error: still running with $K in their command line (not killed by aos9-down): $left"; BAD=1
+  fi
+  orph=; for p in $(by_env "$K"); do case " $left" in *" $p "*) ;; *) orph="$orph$p ";; esac; done
+  if [ -n "$orph" ]; then
+    echo "aos9-down: error: still running with AOS_PROC_SELF under $K, not in their command line (a proc of this kernel, or what it runs: e.g. an eca whose kernel was killed with kill -9; not killed by aos9-down): $orph"; BAD=1
   fi
 done
 exit $BAD
