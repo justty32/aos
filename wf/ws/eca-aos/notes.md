@@ -62,4 +62,8 @@
 - 09:50　他問 `proto9/tool/` 的 fuse 程式還有沒有要改的 → 派 opus 唯讀檢視，回來九項該改的＋五題。10:01 第 354 段「都按推薦。」→ 開 `p9-fuse-fix-1210`，10:24 交 `88eb746b5`（107／0；認領域先看登記再看夾；`@state` 唯讀；快取 1 秒）。
 - 09:55 前後　規範搬家交 `3773c5f31`（洞 261～288）；第五站步 1、步 4 交了，規範線跟上洞 258（`0b2a96ec2`）。
 - 10:05～10:26　他問還有啥、提傳統 fsm agent、開了 LiteLLM proxy，說只有 gpt luna 能用（第 355 段）。派 `chores-1210b`。
+- 10:28　他要 compact：HANDOFF 換成 10:28 版（`c9c257c5b`）。
+- 10:30～10:35　第 356 段：瀏覽器那幾步可以寄信請公司 Windows 的 Claude session（claude-win）代做——信放 `/mnt/c/code/mine/simple_tools/aos/wf/inbox/`，回信也在同一個夾（那份 repo 停在 12-09，新腳本要另外複製一份放信旁邊）。寄了 `20261210T1034-eca-aos-wsl-REQUEST.md`。`chores-1210b` 回來：`real.sh` 用 luna 沒綠，proxy 的 ChatGPT 權杖過期（401 `token_expired`），等他重新登入再重跑；「可以開real.sh」我讀成打雜工探路選甲（綠了才開）。
+- 10:52　他說「收信」：claude-win 三封——它的外掛進不了 `chrome://` 與擴充功能頁，U2、U4 是使用者手動做的，它事後確認到位；它指出腳本 `choicePanel` 是 null、但 12-09 看過反問面板 `.ask-tray`；這台 WSL 是 mirrored 網路。都轉給第五站隊長。隊長回：47319 落在 WSL 臨時埠範圍 44620–48715，建議換埠。
+- 10:53　第 357 段「Tampermonkey 存檔時沒有紅字。甲。」→ 出廠埠改 41319，跟 `.ask-tray` 修正併成腳本 0.3.1（隊長做，交了要請他重貼一次）。第五站步 3、6、7 已交（`353caa87f`、`98df44faa`、`092a0c043`），步 8 在測。之後 U3 改成請 claude-win 用 Chrome 開 `http://127.0.0.1:41319/status`。
 - 做事上要記的：寫時刻前一定跑 `date`（第 346 段我沒看鐘寫錯過一次）；`chores-1210` 用 `--ops-file` 交件後留了一個沒放掉的 claim，我手動 `release` 了。
