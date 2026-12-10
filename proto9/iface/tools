@@ -1,43 +1,49 @@
 #!/usr/bin/env python3
-# tools: the interface of a tools folder (rule 1: an executable checker) -- T is a folder and every tool in it fits the tool interface (iface/tool, next to this file).
-"""usage: tools T      (T = a tools folder, e.g. an agent's tools/)
-Members of T: a name starting with "." is not a tool (not looked at); NAME.json next to NAME is NAME's description,
-measured with it; NAME.json with no NAME does not fit (a description without its tool); every other name is a tool
-and must fit the tool interface: run  tool T/NAME  (its reason lines go through). An empty folder fits.
-Exit 0 = fits (prints nothing); 1 = does not (stdout: one "path: reason" a line); 2 = bad usage, or the tool
-interface could not tell (stdout line 1 "error: ...", then the rest).
-The same reading as py/tool-ls, which lists what fits for the model and hides the rest (an agent keeps running);
-this one is for measuring: every tool must fit."""
+# tools: the interface of a tools folder (iface rule 1: an executable checker) -- `tools T` tells whether T is a folder whose every member fits the tooldef interface (iface/tooldef next to this file), as agent-src asks of S/agent/tools/.
+"""usage: tools T      (T = a tools folder, e.g. an agent's S/agent/tools/)
+T fits when it is a folder and every member of it is a tool: it fits `tooldef` (the file next to this one; tooldef
+0.4.0 rule 1, shape only), whether a file, a folder or a link (agent-src: "S/agent/tools/: one tool each").
+Names starting with "." are not tools and are not looked at. An empty folder fits.
+Answer (iface rule 1): "ok" and exit 0 = fits; the members' reason lines and exit 1 = does not fit; "error: ..." and
+exit 2 = cannot tell (a member's tooldef could not tell, e.g. a socket, or `X tooldef` did not end in time) or bad
+usage. Nothing on stderr. The env goes to tooldef as it is (iface-check already took AOS_PROC_SELF and AOS_AGENT_SELF
+out when it runs this)."""
 import os, subprocess, sys
 
-HERE = os.path.dirname(os.path.realpath(__file__))
-if len(sys.argv) != 2 or sys.argv[1].startswith("-"):
-    print(__doc__, file=sys.stderr, end="")
-    sys.exit(2)
-t = sys.argv[1].rstrip("/") or "/"
-if not os.path.isdir(t):
-    print(f"{t}: {'missing' if not os.path.lexists(t) else 'is a file, want a folder'}")
-    sys.exit(1)
-try:
-    names = sorted(n for n in os.listdir(t) if not n.startswith("."))
-except OSError as e:
-    print(f"{t}: cannot read: {e.strerror}")
-    sys.exit(1)
-bad = cant = False
-lines = []                                          # held back: with a "cannot tell", line 1 must be "error: ..."
-for n in names:
-    if n.endswith(".json") and n[:-5] in names:
-        continue                                    # a tool's description, measured with it
-    if n.endswith(".json"):
-        lines.append(f"{t}/{n}: a description without its tool ({n[:-5]} is not there)\n")
-        bad = True
-        continue
-    p = subprocess.run([f"{HERE}/tool", f"{t}/{n}"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True)
-    bad |= p.returncode == 1
-    cant |= p.returncode not in (0, 1)
-    lines.append(p.stdout)
-if cant:
-    lines.insert(0, f"error: tools: the tool interface could not tell for some tool in {t}\n")
-sys.stdout.write("".join(lines))
-sys.stdout.flush()
-sys.exit(2 if cant else 1 if bad else 0)
+TOOLDEF = os.path.join(os.path.dirname(os.path.realpath(__file__)), "tooldef")
+
+
+def main(argv):
+    if argv in (["-h"], ["--help"]):
+        print(__doc__)
+        return 0
+    if len(argv) != 1 or not argv[0] or argv[0].startswith("-"):
+        print("error: tools: want one argument, the tools folder T (usage: tools T)")
+        return 2
+    t = argv[0].rstrip("/") or "/"
+    if not os.path.isdir(t):
+        print("%s: %s" % (t, "missing" if not os.path.lexists(t) else "not a folder (want a tools folder)"))
+        return 1
+    try: names = sorted(n for n in os.listdir(t) if not n.startswith("."))
+    except OSError as e:
+        print("error: tools: cannot read %s: %s" % (t, e.strerror))
+        return 2
+    why = []
+    for n in names:
+        try: p = subprocess.run([TOOLDEF, os.path.join(t, n)], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL)
+        except OSError as e:
+            print("error: tools: cannot run %s: %s" % (TOOLDEF, e.strerror))
+            return 2
+        out = p.stdout.decode("utf-8", "replace")
+        if p.returncode == 0: continue
+        if p.returncode == 2 or out.startswith("error:"):
+            print("error: tools: %s: %s" % (os.path.join(t, n), out.split("\n", 1)[0]))
+            return 2
+        why += out.rstrip("\n").split("\n")
+    sys.stdout.write("".join(w + "\n" for w in why) or "ok\n")
+    return 1 if why else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

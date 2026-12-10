@@ -19,7 +19,7 @@ for x in kernel aoscall agent-src fake-llm; do
 done
 [ -d "$PACK/base" ] && [ -f "$PACK/lib/aostool/__init__.py" ] || { echo "error: test.sh: $PACK has no base/ and lib/aostool/"; exit 2; }
 mkdir -p "$SCR" || exit 2
-W=$(mktemp -d "$SCR/test-$(date +%Y%m%d-%H%M%S)-XXXX") || exit 2
+W=$(mktemp -d "$SCR/test-$(date +%Y%m%d-%H%M%S)-XXXX") && W=$(cd "$W" && pwd) || exit 2     # absolute: iface-check takes absolute paths only
 nocli_scratch tool/test.sh "$W" || { rmdir "$W"; exit 2; }
 echo "scratch: $W"
 TOOLS="now json_get json_ls index_view mail_send mail_ls mail_show"
@@ -70,11 +70,11 @@ assert all(k in s.get("properties", {}) for k in s.get("required", [])), "a requ
 EOF
   ) && ok "2.3 $t/tooldef.json: name, a short one-line description, inputSchema type object" || no "2.3 $t/tooldef.json" "$OUT"
 done
-# the interface check: proto9/py/iface-check with the tooldef interface proto9/iface/tooldef, both next to the pack
+# the interface check: proto9/py/iface-check (iface-check iface check IFACE TARGET) with the tooldef interface proto9/iface/tooldef, both next to the pack
 IC=$(dirname "$PACK")/py/iface-check; IF=$(dirname "$PACK")/iface/tooldef
 if [ -x "$IC" ] && [ -x "$IF" ]; then
   for t in $TOOLS; do
-    OUT=$("$IC" "$IF" "$TP/base/$t" 2>&1); RC=$?
+    OUT=$("$IC" iface check "$IF" "$TP/base/$t" 2>&1); RC=$?
     want "2.4 $t fits the tooldef interface (iface-check iface/tooldef)" 0 '^ok$'
   done
   BAD=$W/bad
@@ -82,10 +82,10 @@ if [ -x "$IC" ] && [ -x "$IF" ]; then
   printf '{"description": "d", "inputSchema": {"type": "object"}}\n' > "$BAD/no-name/tooldef.json"
   printf '{"name": "x", "description": "d", "inputSchema": "object"}\n' > "$BAD/schema-str/tooldef.json"
   mkdir -p "$BAD/no-entry" && cp "$TP/base/now/tooldef.json" "$BAD/no-entry/"
-  OUT=$("$IC" "$IF" "$BAD/no-tooldef" 2>&1); RC=$?; want "2.5 a fake tool without tooldef.json does not fit" 1 'no-tooldef/tooldef.json: missing$'
-  OUT=$("$IC" "$IF" "$BAD/no-name" 2>&1); RC=$?; want "2.6 a fake tool without \"name\" does not fit" 1 'no-name/tooldef.json: "name" is missing'
-  OUT=$("$IC" "$IF" "$BAD/schema-str" 2>&1); RC=$?; want "2.7 a fake tool whose inputSchema is a string does not fit" 1 'schema-str/tooldef.json: "inputSchema" is "object", want a JSON object'
-  OUT=$("$IC" "$IF" "$BAD/no-entry" 2>&1); RC=$?; want "2.8 a tooldef.json in a folder with no .exec does not fit (not callable)" 1 'no-entry: not callable'
+  OUT=$("$IC" iface check "$IF" "$BAD/no-tooldef" 2>&1); RC=$?; want "2.5 a fake tool without tooldef.json does not fit" 1 'no-tooldef/tooldef.json: missing$'
+  OUT=$("$IC" iface check "$IF" "$BAD/no-name" 2>&1); RC=$?; want "2.6 a fake tool without \"name\" does not fit" 1 'no-name/tooldef.json: "name" is missing'
+  OUT=$("$IC" iface check "$IF" "$BAD/schema-str" 2>&1); RC=$?; want "2.7 a fake tool whose inputSchema is a string does not fit" 1 'schema-str/tooldef.json: "inputSchema" is "object", want a JSON object'
+  OUT=$("$IC" iface check "$IF" "$BAD/no-entry" 2>&1); RC=$?; want "2.8 a tooldef.json in a folder with no .exec does not fit (not callable)" 1 'no-entry: not callable'
   # tooldef 0.3.0 rule 1 (round 15): name only letters, digits, _ and -, 1-64; description may be ""; a plain text file
   # without the x bit is no tool; `X tooldef` is read from stdout only (stderr apart)
   for b in name-space name-65 name-han desc-empty; do mkdir -p "$BAD/$b"; printf '#!/bin/sh\ncat\n' > "$BAD/$b/.exec"; chmod +x "$BAD/$b/.exec"; done
@@ -93,14 +93,14 @@ if [ -x "$IC" ] && [ -x "$IF" ]; then
   printf '{"name": "%s", "description": "d", "inputSchema": {"type": "object"}}\n' "$(printf 'a%.0s' $(seq 1 65))" > "$BAD/name-65/tooldef.json"
   printf '{"name": "工具", "description": "d", "inputSchema": {"type": "object"}}\n' > "$BAD/name-han/tooldef.json"
   printf '{"name": "Ok_name-64", "description": "", "inputSchema": {"type": "object"}}\n' > "$BAD/desc-empty/tooldef.json"
-  OUT=$("$IC" "$IF" "$BAD/name-space" 2>&1); RC=$?; want "2.9 tooldef 0.3.0: a name with a blank does not fit" 1 'name-space/tooldef.json: "name" is "two words", want 1-64 of'
-  OUT=$("$IC" "$IF" "$BAD/name-65" 2>&1); RC=$?; want "2.10 ... a name of 65 letters does not fit" 1 'name-65/tooldef.json: "name" '
-  OUT=$("$IC" "$IF" "$BAD/name-han" 2>&1); RC=$?; want "2.11 ... a name in Chinese does not fit" 1 'name-han/tooldef.json: "name" '
-  OUT=$("$IC" "$IF" "$BAD/desc-empty" 2>&1); RC=$?; want "2.12 ... an empty description fits (name Ok_name-64)" 0 '^ok$'
+  OUT=$("$IC" iface check "$IF" "$BAD/name-space" 2>&1); RC=$?; want "2.9 tooldef 0.3.0: a name with a blank does not fit" 1 'name-space/tooldef.json: "name" is "two words", want 1-64 of'
+  OUT=$("$IC" iface check "$IF" "$BAD/name-65" 2>&1); RC=$?; want "2.10 ... a name of 65 letters does not fit" 1 'name-65/tooldef.json: "name" '
+  OUT=$("$IC" iface check "$IF" "$BAD/name-han" 2>&1); RC=$?; want "2.11 ... a name in Chinese does not fit" 1 'name-han/tooldef.json: "name" '
+  OUT=$("$IC" iface check "$IF" "$BAD/desc-empty" 2>&1); RC=$?; want "2.12 ... an empty description fits (name Ok_name-64)" 0 '^ok$'
   printf 'just some notes\n' > "$BAD/notes.txt"
-  OUT=$("$IC" "$IF" "$BAD/notes.txt" 2>&1); RC=$?; want "2.13 ... a plain text file without the x bit is no tool" 1 'notes.txt: a plain file without the x bit'
+  OUT=$("$IC" iface check "$IF" "$BAD/notes.txt" 2>&1); RC=$?; want "2.13 ... a plain text file without the x bit is no tool" 1 'notes.txt: a plain file without the x bit'
   printf '#!/bin/sh\n[ "$1" = tooldef ] || exit 1\necho "noise on stderr" >&2\necho '"'"'{"name": "loud", "description": "d", "inputSchema": {"type": "object"}}'"'"'\n' > "$BAD/loud"; chmod +x "$BAD/loud"
-  OUT=$("$IC" "$IF" "$BAD/loud" 2>&1); RC=$?; want "2.14 ... a file tool that says things on stderr: X tooldef is read from stdout only, so it fits" 0 '^ok$'
+  OUT=$("$IC" iface check "$IF" "$BAD/loud" 2>&1); RC=$?; want "2.14 ... a file tool that says things on stderr: X tooldef is read from stdout only, so it fits" 0 '^ok$'
 else
   no "2.4 the tooldef interface" "$IC or $IF is not there (they are looked for next to the pack: PACK/../py, PACK/../iface)"
 fi

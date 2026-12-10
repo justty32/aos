@@ -56,9 +56,10 @@ for f in "$P"/*; do
   cp -a "$f" "$L/" || die "copy $b failed"
 done
 
-# lib/checkers: the checkers of proto9/py with the module they import; aos-directive (proto8's, used by schema-check
-# for $ref and $env) is copied too when it is there.
-for f in schema-check iface-check iface-ls iface-test iface_lib.py tool_lib.py; do
+# lib/checkers: the checkers of proto9/py with the modules they import (iface-check: ifacecall.py, ifacejudge.py,
+# ifacekind.py, ifacelayout.py and its kinds/); aos-directive (proto8's, used by schema-check for $ref and $env) is
+# copied too when it is there.
+for f in iface-check ifacecall.py ifacejudge.py ifacekind.py ifacelayout.py kinds schema-check iface-ls iface-test iface_lib.py tool_lib.py; do
   cp -a "$PY/$f" "$D/lib/checkers/" || die "copy $f failed"
 done
 AD=$REPO/proto8/bin/aos-directive
