@@ -83,7 +83,7 @@ def serve(path, t, log):
                     if rc == 0 and argv[0] in ('view', 'unview') and len(argv) == 2:
                         log(f'{argv[0]} {argv[1]}')
                         if argv[0] == 'view':
-                            warn_missing(t, [i for _, i in R.parse_views(argv[1]) if i], log)
+                            t.warn_missing([i for _, i in R.parse_views(argv[1]) if i])
                 except Exception as e:      # a bad request must not stop the server
                     rc, out = 2, f'error: bad request: {type(e).__name__}: {e}\n'
                 try:
@@ -93,13 +93,6 @@ def serve(path, t, log):
 
     threading.Thread(target=loop, daemon=True).start()
     return s
-
-
-def warn_missing(t, names, log):
-    """One log line for the interfaces no proc in the tree fits (most likely a typo); nothing is refused."""
-    gone = t.missing(names)
-    if gone:
-        log(f'warning: no proc under {t.root} fits {",".join(gone)} (yet): a folder keeping only {"it" if len(gone) == 1 else "them"} shows nothing')
 
 
 def stop(s, path):

@@ -127,7 +127,7 @@ def main(argv):
         print('error: the mount point and the kernel root must not be inside each other')
         return 2
     t = tree.Tree(root, views, mnt, have, nohave, ttl, log)     # before mounting: realpath(mnt) after it would wait on ourselves
-    ctl.warn_missing(t, list(dict.fromkeys(have + nohave + [i for _, i in views if i])), log)
+    t.warn_missing(list(dict.fromkeys(have + nohave + [i for _, i in views if i])))
     wd, wd_pipe = fuselow.watchdog(mnt)
     try:
         fd = fuselow.mount(mnt)

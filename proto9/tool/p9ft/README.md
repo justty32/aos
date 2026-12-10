@@ -38,7 +38,7 @@ cd ~/.aos/scratch/p9ft/mnt/'have=agent;nohave=kernel' # 同上；; 要加引號�
 
 - **只有一種樹**，照 kernel 排：節點 X 的子節點是 `X/kernel/procs/` 裡的每個資料夾（裡面的普通檔不列）。
 - **被篩掉的節點不出現，它底下符合的往上提**到它的位置。撞名時**這一層本來的保留原名**，提上來的才改叫 `名字@P`（P 是它原本在底下的那個 proc）。
-- **符不符合某個介面，不發任何呼叫**（第 354 段）：先看登記——`X/.aosm` 的 `"meta"` 指到的 meta 裡 `"ext"` 有列這個名字就算；沒登記（沒有 `.aosm`、讀不到、不是 JSON、`"meta"` 不是字串、沒列）再看夾：`kernel` 看 `X/kernel/procs/` 是不是資料夾，其他名字 N 看 `X/N/`。介面名字沒寫死，`--have webchat`、`have=wca` 直接能用。樹裡沒有任何節點符合的名字，log 會印一行 warning（多半是打錯字），不擋。
+- **符不符合某個介面，不發任何呼叫**（第 354 段）：先看登記——`X/.aosm` 的 `"meta"` 指到的 meta 裡 `"ext"` 有列這個名字就算；沒登記（沒有 `.aosm`、讀不到、不是 JSON、`"meta"` 不是字串、沒列）再看夾：`kernel` 看 `X/kernel/procs/` 是不是資料夾，其他名字 N 看 `X/N/`。介面名字沒寫死，`--have webchat`、`have=wca` 直接能用。樹裡沒有任何節點符合的名字，log 會印一行 warning（多半是打錯字），不擋：起來時查 `--have`／`--nohave`／`--view` 的、`view` 換規則時查新的、第一次走進規則夾（`have=bogus`）時查夾名裡的；規則夾裡的名字查過一次就不再查，不會每次查找都印。
 - 每個節點夾裡：子節點、`@state`（真的 `X/state` 的**唯讀副本**，`cat @state` 看 running；停了就沒有）、`.sock`（藏著，連到真的 `X/.sock`）、`@real`（連到真的位置）。
 - **`@real` 是讓你過去真的位置的：`cd @real` 之後就是真的本體，在那裡寫就是真的寫。** 掛載本身是唯讀的（`mkdir`、`touch`、`echo x > @state` 都被拒）。
 - **繞圈**：連結指回路上已經走過的節點（例如 `lp/kernel/procs/back → lp`）不列，`find` 停得下來。同一個真位置在同一個夾裡只出現一次。

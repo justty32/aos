@@ -25,6 +25,8 @@ class Tree:
         """views: [(name, iface or None)]; have / nohave: the mount-wide --have / --nohave, put into every folder.
         Made before mounting: it takes the real paths of root and mnt then."""
         self.disk = D.Disk(mnt, log)
+        self.log = log
+        self.checked = set()          # interface names looked for already (warn_missing); a rule folder skips them
         self.root = os.path.abspath(root)
         self.rroot = self.disk.real(self.root) or self.root
         self.have, self.nohave = tuple(have), tuple(nohave)
@@ -60,6 +62,10 @@ class Tree:
         r = R.parse_rule_name(name)
         if r is None:
             return None
+        with self.lock:
+            new = [i for i in dict.fromkeys(r[0] + r[1]) if i not in self.checked]
+        if new:                       # a folder named as a rule: a name in it no proc fits is warned about once
+            self.warn_missing(new)
         rule = self.rule(*r)
         return None if set(rule[0]) & set(rule[1]) else rule
 
@@ -168,6 +174,16 @@ class Tree:
         """The bytes of a file entry (@state), or None when it is gone."""
         b = self.disk.read(real, D.FILE_MAX)
         return None if b is None else b[:D.FILE_MAX]
+
+    def warn_missing(self, names):
+        """One log line for the names no proc in the tree fits (most likely a typo); nothing is refused. The names are
+        then checked: a folder named as a rule warns only about names not checked before (not on every lookup)."""
+        with self.lock:
+            self.checked.update(names)
+        gone = self.missing(names)
+        if gone and self.log:
+            self.log(f'warning: no proc under {self.root} fits {",".join(gone)} (yet): a folder keeping only '
+                     f'{"it" if len(gone) == 1 else "them"} shows nothing')
 
     def missing(self, names):
         """The names (interfaces) no proc anywhere under the root fits (for a warning: a typo shows nothing)."""

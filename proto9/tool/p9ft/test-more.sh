@@ -28,6 +28,11 @@ ok "neither: not an agent" "[ ! -e $M/agents/none ]"
 ok "meta not JSON: falls back to the folder (agent/ there: an agent)" "[ -d $M/agents/broken ]"
 ok "\"meta\" not a string, no folder: not an agent" "[ ! -e $M/agents/broken2 ]"
 ok "a kind p9ft does not name anywhere (webchat), told by registration: have=webchat" "[ \"\$(ls1 $M/have=webchat)\" = '@real @state reg ' ]"
+nwarn() { grep -c "warning: no proc under $F fits $1 (yet)" "$S/fs.log"; }
+ok "a rule folder with a name no proc fits (have=bogus): one warning line, as --view t=nosuch gives" "ls $M/have=bogus > /dev/null && [ \$(nwarn bogus) = 1 ]"
+ok "the same name again in other rule folders: no second line" "ls $M/have=agent,nohave=bogus $M/nohave=bogus > /dev/null && [ \$(nwarn bogus) = 1 ]"
+ok "a name warned about at the start (nosuch) is not warned again in have=nosuch" "ls $M/have=nosuch > /dev/null && [ \$(nwarn nosuch) = 1 ]"
+ok "names some proc fits (have=agent,webchat): no warning" "ls $M/have=agent,webchat > /dev/null && ! grep -q 'fits agent\\|fits webchat' $S/fs.log"
 parity() { python3 -B -c '
 import os, sys; sys.path[:0] = sys.argv[1:3]
 import ifacekind, disk
