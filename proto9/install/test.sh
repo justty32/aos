@@ -67,8 +67,8 @@ c "2.16 src/eca: an eca's source folder: .exec runs, agent/llm is the tree's own
   bash -c '[ -x "$0/src/eca/.exec" ] && read -r f r < "$0/src/eca/agent/llm" && case "$f" in /*) false;; esac && [ "$(realpath -m "$0/src/eca/agent/$f")" = "$0/lib/agent-1207/eca-llm" ] && [ -x "$0/src/eca/agent/$f" ]' "$H"
 
 # step 6: the base tool pack, the eca source folder, doc/agent.md, aos9-up/down
-TOOLS="index_view json_get json_ls mail_ls mail_send mail_show now"
-c "2.17 tool/base/ holds the seven base tools, lib/aostool/ their module (home.md rules 3, 5)" \
+TOOLS="index_view json_get json_ls list_dir mail_ls mail_send mail_show now read_file write_file"
+c "2.17 tool/base/ holds the ten base tools, lib/aostool/ their module (home.md rules 3, 5)" \
   bash -c '[ "$(ls "$0/tool/base" | tr "\n" " ")" = "$1 " ] && [ -f "$0/lib/aostool/__init__.py" ]' "$H" "$TOOLS"
 for t in $TOOLS; do
   OUT=$("$H/iface/tooldef" "$H/tool/base/$t" 2>&1); rc=$?
@@ -79,14 +79,14 @@ c "2.19 src/eca-claude: .exec runs; agent/llm is the tree's eca-llm on claude (r
   bash -c '[ -x "$0/.exec" ] && read -r f c r < "$0/agent/llm" && case "$f" in /*) false;; esac && [ "$c" = claude ] && [ "$(realpath -m "$0/agent/$f")" = "$1/lib/agent-1207/eca-llm" ]' "$E" "$H"
 c "2.19b ... its flags: --dangerously-skip-permissions only, no --tools/--permission-mode/--allowedTools (round 17, the user's parts 266-267)" \
   bash -c 'read -r f c r < "$0/agent/llm" && [ "$r" = --dangerously-skip-permissions ]' "$E"
-c "2.20 src/eca-claude/agent/tools: the seven base tools, links into tool/base" \
-  bash -c 'for t in $2; do [ "$(realpath "$0/agent/tools/$t")" = "$1/tool/base/$t" ] || exit 1; done; [ "$(ls "$0/agent/tools" | wc -l)" = 7 ]' "$E" "$H" "$TOOLS"
+c "2.20 src/eca-claude/agent/tools: the ten base tools, links into tool/base" \
+  bash -c 'for t in $2; do [ "$(realpath "$0/agent/tools/$t")" = "$1/tool/base/$t" ] || exit 1; done; [ "$(ls "$0/agent/tools" | wc -l)" = 10 ]' "$E" "$H" "$TOOLS"
 c "2.21 src/eca-claude: new_mail notify hook mail_notify; notes_path wf/ws/eca-aos/notes.md (the default)" \
   bash -c '[ "$(realpath "$0/agent/hooks/new_mail/notify/mail_notify")" = "$1/lib/agent-1207/builtin/mail_notify" ] && [ "$(cat "$0/notes_path")" = wf/ws/eca-aos/notes.md ]' "$E" "$H"
 c "2.22 the eca's system text plus doc/agent.md: 3 KB at most together (plan R5)" \
   bash -c '[ $(( $(wc -c < "$0/agent/system.md") + $(wc -c < "$1/doc/agent.md") )) -le 3072 ]' "$E" "$H"
 c "2.24 src/eca-claude-sub (hole 174): .exec runs, the same llm line, tools and hook as src/eca-claude; no notes_path, no notes line" \
-  bash -c '[ -x "$0-sub/.exec" ] && [ "$(cat "$0-sub/agent/llm")" = "$(cat "$0/agent/llm")" ] && [ "$(ls "$0-sub/agent/tools" | wc -l)" = 7 ] && [ -e "$0-sub/agent/hooks/new_mail/notify/mail_notify" ] && [ ! -e "$0-sub/notes_path" ] && ! grep -q "^Your notes" "$0-sub/agent/system.md"' "$E"
+  bash -c '[ -x "$0-sub/.exec" ] && [ "$(cat "$0-sub/agent/llm")" = "$(cat "$0/agent/llm")" ] && [ "$(ls "$0-sub/agent/tools" | wc -l)" = 10 ] && [ -e "$0-sub/agent/hooks/new_mail/notify/mail_notify" ] && [ ! -e "$0-sub/notes_path" ] && ! grep -q "^Your notes" "$0-sub/agent/system.md"' "$E"
 c "2.25 src/llm/llm/conf.json: the fake model's llm is a relative path (llm kernel 0.3.2 rule 1, hole 161) to lib/agent-1207/fake-llm" \
   python3 -c 'import json, os, sys; m = json.load(open(sys.argv[1] + "/src/llm/llm/conf.json"))["models"][0]["llm"][0]; sys.exit(0 if not m.startswith("/") and os.path.realpath(os.path.join(sys.argv[1], "src/llm/llm", m)) == sys.argv[1] + "/lib/agent-1207/fake-llm" else 1)' "$H"
 c "2.26 every src/*/.aosm says lookup shallow (round 15, aos-原話 part 255; it may point at metas too, part 299)" \
@@ -211,7 +211,7 @@ printf '%s\n' "$OUT" | grep -qxF "aos9-up: its screen: aoscall $X eca open -a" \
 OUT=$(aoscall "$X" cwd 2>&1)
 [ "$OUT" = "$W" ] && ok "6.2 the eca's cwd is AOS9_CWD" || no "6.2 the eca's cwd" "$OUT"
 OUT=$(aoscall "$X" agent tools ls 2>&1); rc=$?
-[ $rc = 0 ] && [ "$(printf '%s\n' "$OUT" | cut -f1 | tr '\n' ' ')" = "$TOOLS " ] && ok "6.3 X agent tools ls: the seven base tools" || no "6.3 tools ls" "rc=$rc: $OUT"
+[ $rc = 0 ] && [ "$(printf '%s\n' "$OUT" | cut -f1 | tr '\n' ' ')" = "$TOOLS " ] && ok "6.3 X agent tools ls: the ten base tools" || no "6.3 tools ls" "rc=$rc: $OUT"
 OUT=$(echo '{}' | aoscall "$X" agent tools call now 2>&1); rc=$?
 [ $rc = 0 ] && printf '%s' "$OUT" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$' && ok "6.4 tools call now -> a UTC time" || no "6.4 tools call now" "rc=$rc: $OUT"
 printf '{"a": {"b": [1, 2]}}\n' > "$W/j.json"
@@ -226,7 +226,7 @@ OUT=$(printf '%s\n' '{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params
 import json, sys
 r = {m["id"]: m for m in map(json.loads, sys.stdin) if "id" in m}
 names = " ".join(sorted(t["name"] for t in r[2]["result"]["tools"]))
-sys.exit(0 if names == sys.argv[1] and not r[3]["result"]["isError"] else 1)' "$TOOLS" && ok "6.7 aos-mcp X: tools/list = the seven, tools/call now -> not an error" || no "6.7 aos-mcp on the eca" "rc=$rc: $(printf '%s' "$OUT" | head -c 300)"
+sys.exit(0 if names == sys.argv[1] and not r[3]["result"]["isError"] else 1)' "$TOOLS" && ok "6.7 aos-mcp X: tools/list = the ten, tools/call now -> not an error" || no "6.7 aos-mcp on the eca" "rc=$rc: $(printf '%s' "$OUT" | head -c 300)"
 OUT=$(aos9-up 2>&1); rc=$?
 [ $rc = 0 ] && printf '%s\n' "$OUT" | grep -q '^aos9-up: kernel main is up already' && [ "$(aoscall "$R9/main" kernel ls | wc -l)" = 1 ] \
   && ok "6.8 aos9-up again -> 0, 'up already', still one eca" || no "6.8 aos9-up again" "rc=$rc: $OUT"

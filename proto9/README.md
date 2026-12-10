@@ -12,7 +12,7 @@ proto9＝照 `spec/aos/` 規範做的 aos 第九版：規範、照規範的原�
 | [experiments/agent-1207/](experiments/agent-1207/README.md) | 照規範 tag `spec-1209` 做的 agent 原型：kernel、agent、llm kernel、eca、aos mcp |
 | [experiments/maigpt-1209/](experiments/maigpt-1209/README.md) | webchat proc 的頁面那半：MaiGPT 分頁上的 Tampermonkey 腳本（`maigpt.user.js`）與測它的假聊天網頁（webchat proc 本身與 wca 在 agent-1207） |
 | [install/](install/README.md) | 安裝程式：把 agent-1207、檢查器、工具包、介面照 `spec/aos/home.md` 抄成一棵 `$AOS_HOME` |
-| [tool/](tool/README.md) | 最小工具包：七支工具，照 tooldef 包好 |
+| [tool/](tool/README.md) | 最小工具包：十支工具（12-10 加讀文字檔、列夾、寫檔），照 tooldef 包好 |
 | [py/](py/README.md) | 介面檢查程式 `iface-check`（12-10 照現行規範 iface-check 0.2.1 重做，含 kind；舊的附屬工具進了 archive） |
 | [iface/](iface/README.md) | aos 自己的介面（`tooldef`、`tools`），安裝時整夾抄進 `$AOS_HOME/iface/` |
 | [user-advice/](user-advice/) | 使用者的規範原稿與口述稿（他的地盤，一字不動） |
