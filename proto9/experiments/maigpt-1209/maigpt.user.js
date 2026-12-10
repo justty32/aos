@@ -2,7 +2,7 @@
 // ==UserScript==
 // @name         aos webchat MaiGPT
 // @namespace    aos-maigpt-1209
-// @version      0.3.1
+// @version      0.3.2
 // @description  The MaiGPT tab first opened with #aos at the end of its address works for aos's webchat proc (on 127.0.0.1): sends messages, reads answers, deletes the chats it opened.
 // @match        https://MAIGPT-HOST-FILL-ME/maigpt*
 // @grant        GM_xmlhttpRequest
@@ -54,7 +54,7 @@
       return bs.sort((x, y) => up(x) - up(y))[0];
     }],
     chatId() { return new URLSearchParams(location.search).get('conversation'); },   // this chat's id (from the address)
-    chatUrl(loc, id) { return loc.origin + loc.pathname + '?conversation=' + encodeURIComponent(id); },   // opens chat id (NOT SEEN: whether ?inboxId= is needed too)
+    chatUrl(loc, id) { return loc.origin + loc.pathname + '?conversation=' + encodeURIComponent(id); },   // opens chat id (12-09: a chat opened from the side list has this address, no inboxId, and works)
     offPage(loc) { return /\/chats\/?$/.test(loc.pathname); },   // the all-chats page (/maigpt/chats): go back before a question
     homeUrl(loc) { return loc.origin + '/maigpt'; },
 
@@ -77,7 +77,7 @@
     },
     // NOT SEEN: the login page; guessed as "neither the input box nor the side list is there"
     loginMark: (d) => (!d.querySelector('textarea[name="text"]') && !d.querySelector('#maigpt-recent-section') ? d.body : null),
-    errorBox: null,                     // NOT SEEN: where an error (too fast, too long) shows; null = not looked for
+    errorBox: null,                     // a box where an error shows; null = not looked for (12-09: the one error seen was the answer's own text, no box, no class: errorTexts)
     choicePanel: '.ask-tray',           // the panel where MaiGPT asks back (seen 12-09 on GPT, drawing a picture: it takes the input box's place); null = not looked for
     choiceSkip: ['.ask-tray__skip-btn'], // steps that close that panel (its button 略過)
 
@@ -370,6 +370,10 @@
   // (a person typing there is not overwritten, nor taken away by opening another chat)
   async function pageFree(q) {
     if (CONFIG.offPage(location)) return;
+    // an ask-back panel left from before (shown after the last answer was taken, or a job that failed) hides the input box
+    if (CONFIG.choicePanel != null && shown(find(CONFIG.choicePanel))) {
+      try { await clickSteps(CONFIG.choiceSkip, 'choiceSkip'); log(`job ${q.id}: an ask-back panel left from before was closed`); } catch (e) { /* the input check below says so */ }
+    }
     const inp = await waitFor(() => find(CONFIG.input), CONFIG.readyMs);
     if (!inp) {
       if (await loggedOut()) throw fail('human', 'login expired: the MaiGPT tab shows the login page (log in again in that tab)');
@@ -461,12 +465,16 @@
       chars = text.length;
       const doneShown = !!last.querySelector(CONFIG.doneMark);
       if (CONFIG.isDone({ stopShown, doneShown, text })) {
-        if (!text.trim()) throw new Error('the answer finished with no text in it (settings "answerText"?)');
         const said = text.trim();
         if ((CONFIG.errorTexts || []).some((e) => e && said.startsWith(e))) {
           throw new Error('page returned its error message: ' + said.split('\n')[0].slice(0, 200));
         }
-        return { text: text.trim() + await askedBack(q), conv: CONFIG.chatId() };
+        // an answer that only asks back (12-09, GPT drawing: no text, only a tool step, and the panel in the input
+        // box's place) is still an answer: wait a moment for the panel when there is no text
+        if (!said && CONFIG.choicePanel != null) await waitFor(() => (shown(find(CONFIG.choicePanel)) ? true : null), 2000);
+        const asked = await askedBack(q);
+        if (!said && !asked) throw new Error('the answer finished with no text in it (settings "answerText"?)');
+        return { text: (said + asked).trim(), conv: CONFIG.chatId() };
       }
       if (stopShown || doneShown) { endedAt = null; continue; }
       if (endedAt == null) endedAt = Date.now();

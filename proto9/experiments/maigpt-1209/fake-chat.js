@@ -181,7 +181,7 @@ function sent(text) {
   let step = Math.max(7, Math.ceil(reply.length / 80)), every = 30;
   if (said.includes('SLOW') || said.includes('STOP ME')) { reply = 'slow '.repeat(100); step = 1; every = 300; }
   if (said.includes('LOG ME OUT')) reply = 'bye';
-  if (said.includes('ASK BACK')) reply = '你還沒說要做什麼。先選一個方向。';
+  if (said.includes('ASK BACK')) reply = said.includes('ASK BACK EMPTY') ? '' : '你還沒說要做什麼。先選一個方向。';
   if (said.includes('SORRY')) reply = '很抱歉，系統暫時無法處理您的請求。請稍後再試。\nSorry, the system is temporarily unable to process your request. Please try again later.';
   if (S.research) reply = 'DEEP RESEARCH PLAN (1 of 7 sub-questions). 是否要依照此研究計畫進行？';
   if (said.includes('ECHO ALL')) reply = said;
@@ -195,7 +195,8 @@ function sent(text) {
     a.appendChild(el('<div class="reasoning"><button type="button" class="reasoning-trigger">已思考</button><div class="markdown-renderer"><p class="paragraph-node">THINKING: what does the user want here</p></div></div>'));
   }
   const body = el('<div class="message-content-with-citations"></div>');
-  a.appendChild(body);
+  if (reply) a.appendChild(body);       // ASK BACK EMPTY: only a tool step, no text part (as seen 12-09)
+  else a.appendChild(el('<div class="tool-step">已使用工具</div>'));
   setTimeout(() => {
     if (!S.busy) return;
     msgs.appendChild(a);
@@ -232,8 +233,8 @@ function finish(a, said, c, reply) {
       '<button class="ask-tray__close-btn" aria-label="關閉"></button><button class="ask-tray__pill ask-tray__pill--active" tabindex="-1">基礎練習</button>' +
       '<button class="ask-tray__pill" tabindex="-1">資料結構</button><button class="ask-tray__skip-btn">略過</button><div>↑↓ 切換 · Enter 選取 · Esc 略過</div></div>');
     p.querySelector('.ask-tray__skip-btn').onclick = () => { p.remove(); drawBox(0); };
-    dropBox();
-    $('main').appendChild(p);
+    const show = () => { dropBox(); $('main').appendChild(p); };
+    if (said.includes('ASK BACK LATE')) setTimeout(show, 3000); else show();   // LATE: after the answer was taken
   }
   if (said.includes('NEW ID')) history.replaceState(null, '', location.pathname + '?conversation=' + uuid());
   if (said.includes('LOG ME OUT')) setTimeout(() => { document.body.innerHTML = '<form id="login"><h1>請登入</h1><input name="u"></form>'; }, 2000);

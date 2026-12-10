@@ -1,4 +1,4 @@
-# test-page.sh: items 2.11 on of test.sh (sourced by it, in its section 2): what maigpt.user.js does with the page -- sizes, the page's errors, the ask-back panel, model and effort, its own limits, a stopped answer, a tab that goes away, the 深度研究 tag, a frozen page. Not a script of its own; the helpers (wc, st1, mkscript, browser, done_with, c, t) are test.sh's. Old numbers (the bridge-era section 2) are in brackets.
+# test-page.sh: items 2.11 on of test.sh (sourced by it, in its section 2): what maigpt.user.js does with the page -- sizes, the page's errors, the ask-back panel, model and effort, its own limits, a stopped answer, a tab that goes away, the 深度研究 tag, a frozen page. Not a script of its own; the helpers (wc, st1, mkscript, browser, done_with, c, t) are test.sh's. Old numbers (the 12-09 section 2) are in brackets.
 online() { waitfor "curl -s -H 'X-Aos-Bridge: 1' http://127.0.0.1:$PORT/status | grep -q '\"polling\": [1-9]'" 150; }
 fresh() { mkscript "$2"; browser "$1" "inject=1${3}"; online; }     # fresh NAME OVERRIDES [&QUERY]: a new aos tab with the script as it is, OVERRIDES laid over
 bigf() { python3 -c 'import sys; open(sys.argv[2], "w", encoding="utf-8").write("x" * int(sys.argv[1]))' "$1" "$W/big.txt"; }
@@ -21,6 +21,12 @@ wc send 'quote it: 很抱歉，系統暫時無法處理您的請求'; t "2.15 [2
 wc send TOO FAST please; t "2.16 [2.3] the page shows an error line (errorBox set): 3 with its text" 3 'MaiGPT said: 請求太頻繁，請稍後再試 \(429\)'
 wc send ASK BACK please; t "2.17 [2.4] MaiGPT asks back with a panel (choicePanel set): 0, the answer plus the panel's question and options" 0 '\[MaiGPT asks back\]'
 c "2.17 ... the panel's text is in it, and it was closed with 略過 (W/log)" bash -c "printf '%s' '$OUT' | grep -q -e '你希望這支程式做什麼' && grep -q 'asked back with a panel' '$WC/log'"
+wc send ASK BACK EMPTY; t "2.17 an answer with no text, only the panel (as seen 12-09): 0, the panel's question and options are the answer" 0 '^\[MaiGPT asks back\]$'
+c "2.17 ... (its options too)" bash -c "printf '%s' '$OUT' | grep -q -e '^- 基礎練習$'"
+wc send after the empty one; t "2.17 ... the panel was closed, the input box is back: the next one works" 0 '^turn [0-9]+ on f[0-9]+: you said 19 chars'
+wc send ASK BACK LATE; t "2.17 a panel that shows only after the answer was taken: 0, the answer alone" 0 '^你還沒說要做什麼。先選一個方向。$'
+sleep 4; wc send after the late one; t "2.17 ... the next job closes it first and works (W/log says so)" 0 '^turn [0-9]+ on f[0-9]+: you said 18 chars'
+c "2.17 ... (W/log)" grep -q 'ask-back panel left from before was closed' "$WC/log"
 T0=$(date +%s); wc send STOP ME; t "2.18 [2.7] the answer is stopped in the tab (stop button gone, no feedback row): 3, said so" 3 'the answer ended without its finished mark .*; [0-9]+ chars were written'
 c "2.18 ... in seconds, not after the 60 s timeout (took $(( $(date +%s) - T0 )) s)" [ $(( $(date +%s) - T0 )) -lt 20 ]
 wc send WHICH MODEL; t "2.19 [2.8] no model or effort given: the page's own model is left as it is" 0 'model: Grok 4\.7 \(Bedrock\), effort: -$'
