@@ -17,6 +17,7 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 | 第2條 agent 那行 | 它用的模型（X agent llm 印的那個）就是一個llm，它是叫的人 | agent舊第14條第1、2行（本體 v0.1.3） | 「它用的模型，是一個可呼叫的東西」「X agent llm：印出現在用的llm」 |
 | 第2條 llm kernel 那行 | 它的 llm call 就是一個llm | llm-kernel.md 定位（llm kernel v0.1.0 開頭）原字、第3條「stdin、stdout照…呼叫llm」 | |
 | 第2條 eca 那行 | eca的llm（X agent llm印的那個）是一支CLI轉接，照這份被叫 | eca.md 第5條（eca v0.1.1 第1條）「eca的llm（X agent llm印的那個）是一支CLI轉接：照…的「呼叫llm」被叫」 | |
+| 第2條 wca 那行、第一行「wca都照它」 | wca的llm（X agent llm印的那個）是一支webchat轉接，照這份被叫 | —（UA 以後） | 第 344 段（wca 要符合 agent 規範）、第 350 段（名字 wca、webchat轉接）；照 [wca.md](../wca.md) 第1條，寫法對齊 eca 那行 |
 | 第3條 | stdin：{"system", "history", "tools"}／一則 = … | agent舊第14條「stdin：」兩行（本體 v0.1.3） | 原字；縮排改成這份的條 |
 | 第4條 | stdout：一則回覆 {"text", "calls"}；沒有calls就是最後的回答。 | agent舊第14條「stdout：」那行（本體 v0.1.3） | 原字 |
 | 第5條 第1行 | 返回碼：0表示回了；非0表示這次沒問成，原因在stdout。 | agent舊第14條「返回碼：」那行（本體 v0.1.3） | 原字 |
@@ -55,4 +56,4 @@ llm-kernel.md 沒有句子搬進來：它原本就是寫「照 agent 的呼叫ll
 ## 檔頭的需要
 
 - 列了誰、因為哪一條：基礎通用規範（檔頭「承繼基礎通用規範的呼叫」、第1條「呼叫llm照呼叫格式」）；tooldef（第3條 `"tools": [tooldef, ...]`，見上面拿不準第 1 項）。
-- 沒列的引用：agent・執行中的本體、llm kernel、eca（第2條「現在照這份的」名單是說誰採用它；第6條「例如agent多帶的…」、第7條「例如 "usage"…（llm kernel 第11條）」是舉例）。
+- 沒列的引用：agent・執行中的本體、llm kernel、eca、wca（第2條「現在照這份的」名單是說誰採用它；第6條「例如agent多帶的…」、第7條「例如 "usage"…（llm kernel 第11條）」是舉例）。

@@ -28,20 +28,22 @@
 |---|---|---|---|
 | [base.md](base.md) | aos 基礎通用規範 | 0.4.1 | 不需要別人（所有領域都要遵守的一整份，只分版本、不拆擴充） |
 
-主線（15 個）：
+主線（17 個）：
 
 | 檔 | 系列 | 版號 | 需要 |
 |---|---|---|---|
 | [kernel.md](kernel.md) | kernel | 0.5.1 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0 |
 | [proc.md](proc.md) | proc | 0.5.0 | 基礎通用規範 ≥ 0.1.0、kernel ≥ 0.2.0、agent・原始碼 ≥ 0.2.0 |
 | [agent-src.md](agent-src.md) | agent・原始碼 | 0.4.2 | 基礎通用規範 ≥ 0.1.0、擴充通用規範 ≥ 0.7.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0 |
-| [agent.md](agent.md) | agent・執行中的本體 | 0.6.0 | 基礎通用規範 ≥ 0.1.0、擴充通用規範 ≥ 0.1.0、proc ≥ 0.2.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.1.0、agent・原始碼 ≥ 0.2.0、timer ≥ 0.2.0、mail ≥ 0.2.0 |
+| [agent.md](agent.md) | agent・執行中的本體 | 0.6.1 | 基礎通用規範 ≥ 0.1.0、擴充通用規範 ≥ 0.1.0、proc ≥ 0.2.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.1.0、agent・原始碼 ≥ 0.2.0、timer ≥ 0.2.0、mail ≥ 0.2.0 |
 | [timer.md](timer.md) | agent 的子領域 timer | 0.2.1 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0、kernel ≥ 0.2.0、hook介面 ≥ 0.1.0 |
 | [mail.md](mail.md) | agent 的子領域 mail | 0.3.0 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、agent・執行中的本體 ≥ 0.4.0、kernel ≥ 0.2.0 |
 | [tooldef.md](tooldef.md) | tooldef | 0.4.0 | 基礎通用規範 ≥ 0.1.0 |
 | [hook.md](hook.md) | hook介面 | 0.1.0 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0 |
-| [llm.md](llm.md) | llm介面 | 0.1.1 | 基礎通用規範 ≥ 0.1.0、tooldef ≥ 0.2.0 |
-| [eca.md](eca.md) | eca agent | 0.14.2 | 基礎通用規範 ≥ 0.1.0、擴充通用規範 ≥ 0.7.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0 |
+| [llm.md](llm.md) | llm介面 | 0.1.2 | 基礎通用規範 ≥ 0.1.0、tooldef ≥ 0.2.0 |
+| [eca.md](eca.md) | eca agent | 0.14.3 | 基礎通用規範 ≥ 0.1.0、擴充通用規範 ≥ 0.7.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0 |
+| [webchat.md](webchat.md) | webchat介面 | 0.1.0 | 基礎通用規範 ≥ 0.4.0、proc ≥ 0.2.0、hook介面 ≥ 0.1.0 |
+| [wca.md](wca.md) | wca agent | 0.1.0 | 基礎通用規範 ≥ 0.1.0、擴充通用規範 ≥ 0.7.0、agent・執行中的本體 ≥ 0.2.0、proc ≥ 0.2.0、llm介面 ≥ 0.1.0、webchat介面 ≥ 0.1.0；擴充 compact、llm-self 各 ≥ 0.1.0 |
 | [llm-kernel.md](llm-kernel.md) | llm kernel | 0.3.3 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.1.0、kernel ≥ 0.2.0 |
 | [iface.md](iface.md) | 介面通用規範 | 0.3.0 | 基礎通用規範 ≥ 0.1.0 |
 | [ext-common.md](ext-common.md) | 擴充通用規範 | 0.8.0 | 基礎通用規範 ≥ 0.4.0 |
@@ -94,6 +96,8 @@ eca、agent 本體主線、llm介面 ← 擴充 eca-a2a
 基礎通用規範、proc、agent 本體主線、kernel、hook介面 ← timer（子領域）
 基礎通用規範、proc、agent 本體主線、kernel ← mail（子領域）
 基礎通用規範、擴充通用規範、agent 本體主線、llm介面＋擴充 goal、compact、tools-call、llm-self、aos-mcp ← eca
+基礎通用規範、proc、hook介面 ← webchat介面
+基礎通用規範、擴充通用規範、agent 本體主線、proc、llm介面、webchat介面＋擴充 compact、llm-self ← wca
 基礎通用規範、proc、hook介面、llm介面、kernel ← llm kernel
 基礎通用規範、介面通用規範、擴充通用規範、proc、kernel ← 介面檢查程式
 kernel、tooldef ← 安裝佈局

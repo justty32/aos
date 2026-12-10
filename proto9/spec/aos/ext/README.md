@@ -2,7 +2,7 @@
 
 ← [aos 規範夾](../README.md)（規矩與誰需要誰在那裡；版號規則在 [aos 基礎通用規範](../base.md)「三、通則：版本號」）
 
-一個跑著的東西每一級實際帶了哪幾個、怎麼看、怎麼當場帶上、原始碼夾裡怎麼寫，看[擴充通用規範](../ext-common.md)；agent的見[agent・原始碼第7條](../agent-src.md)，eca的（eca-a2a）見[eca 第11條](../eca.md)。as-kernel 現在是X這一級多帶的kernel領域，不算agent的擴充，檔還放這夾。
+一個跑著的東西每一級實際帶了哪幾個、怎麼看、怎麼當場帶上、原始碼夾裡怎麼寫，看[擴充通用規範](../ext-common.md)；agent的見[agent・原始碼第7條](../agent-src.md)，eca的（eca-a2a）見[eca 第11條](../eca.md)，wca的（這版還沒有）見[wca 第17條](../wca.md)。as-kernel 現在是X這一級多帶的kernel領域，不算agent的擴充，檔還放這夾。
 
 | 檔 | 擴充 | 版號 | 需要 |
 |---|---|---|---|
